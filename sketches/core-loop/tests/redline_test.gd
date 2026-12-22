@@ -78,12 +78,45 @@ func _rules() -> void:
 	var cooked := []
 	r.cooked_off.connect(func(_at: Vector3, force: float): cooked.append(force))
 	r.value = Redline.MAX
-	r.tick(Redline.COOK_OFF_S - 0.1, SpeedTier.CRUISE, Vector3.ZERO, 20.0)
+	r.tick(Redline.COOK_OFF_S - 0.1, SpeedTier.FAST, Vector3.ZERO, 20.0)
 	var waiting := cooked.is_empty() and r.redline()
-	r.tick(0.2, SpeedTier.CRUISE, Vector3.ZERO, 20.0)
+	r.tick(0.2, SpeedTier.FAST, Vector3.ZERO, 20.0)
 	_check("cook-off", waiting and cooked.size() == 1 and is_equal_approx(cooked[0], 20.0 * Redline.COOK_OFF_FORCE)
 			and r.value == 0.0 and r.cook_offs == 1,
 		"held %.1f s then blew at force %s" % [Redline.COOK_OFF_S + 0.1, str(cooked)])
+	for hz: int in [60, 90, 120]:
+		_earned_heat(hz)
+
+
+# Rolling alone never blows the shell up, slowing down always ends the fuse, and neither takes the smash's reward away.
+func _earned_heat(hz: int) -> void:
+	var r := Redline.new()
+	r.set_mode(Redline.ON)
+	var step := 1.0 / hz
+	for i in 120 * hz:
+		r.tick(step, SpeedTier.BLAZING)
+	_check("rolling alone stops short at %d Hz" % hz, is_equal_approx(r.value, Redline.ROLL_FILL_CAP) and r.cook_offs == 0,
+		"2 minutes at blazing: %.1f, %d cook-offs" % [r.value, r.cook_offs])
+	r.skim(SpeedTier.BLAZING)
+	var one_short := not r.redline()
+	r.tick(step, SpeedTier.BLAZING)
+	var kept := r.value > Redline.ROLL_FILL_CAP
+	r.skim(SpeedTier.BLAZING)
+	_check("near misses fill the rest at %d Hz" % hz, one_short and kept and r.redline(), "two on top of rolling: %.1f" % r.value)
+	r.tick(1.0, SpeedTier.FAST)
+	r.tick(step, SpeedTier.CRUISE)
+	_check("slowing down ends the fuse at %d Hz" % hz, r.fuse_left() < 0.0 and r.waited == 0.0 and r.value < Redline.MAX,
+		"one slow tick: %.1f, fuse %.1f" % [r.value, r.fuse_left()])
+	for i in 2 * hz:
+		r.tick(step, SpeedTier.CRUISE)
+	_check("a slam still pays while it cools at %d Hz" % hz, is_equal_approx(r.spend("slam", Vector3.ZERO, 20.0), 20.0 * Redline.BLAST_FORCE)
+			and r.spend("slam", Vector3.ZERO, 20.0) == 0.0, "one blast, then none")
+	for i in 4:
+		r.skim(SpeedTier.CRUISE)
+	for i in roundi((Redline.COOK_OFF_S + 0.1) * hz):
+		r.tick(step, SpeedTier.CRUISE)
+	_check("the reward lasts no longer than the fuse at %d Hz" % hz, r.spend("slam", Vector3.ZERO, 20.0) == 0.0 and r.cook_offs == 0,
+		"value %.1f" % r.value)
 
 
 func _sim(seconds: float) -> void:
@@ -220,12 +253,12 @@ func _run() -> void:
 	near_before = near.hp
 	red.value = Redline.MAX
 	near.global_position = centre + Vector3(2.0, 0.0, 0.0)
-	red.tick(Redline.COOK_OFF_S + 0.1, SpeedTier.CRUISE, centre, 0.0)
+	red.tick(Redline.COOK_OFF_S + 0.1, SpeedTier.FAST, centre, 0.0)
 	var cook: Array = _hits.filter(func(h: Array): return h[1] == Redline.COOK_OFF_SOURCE)
 	_check("a cook-off takes its share of the hull", cook.size() == 1
 			and is_equal_approx(float(cook[0][0]), _game.ctx.run.max_hp * Redline.COOK_OFF_SELF_HULL),
 		"cook-off hits %s, max hull %.1f" % [str(cook), _game.ctx.run.max_hp])
-	_check("a cook-off at rest still blasts", near.hp < near_before, "near lost %.1f" % (near_before - near.hp))
+	_check("a cook-off without force still blasts", near.hp < near_before, "near lost %.1f" % (near_before - near.hp))
 
 	near.queue_free()
 	far.queue_free()

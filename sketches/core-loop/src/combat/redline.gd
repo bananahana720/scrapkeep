@@ -5,6 +5,8 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const MAX := 100.0
 const FILL_BLAZING_PER_S := 12.0
 const FILL_SKIM := 25.0
+# Rolling warms the shell this far and no further. Only what the player does on top of it fills the rest.
+const ROLL_FILL_CAP := 70.0
 const DRAIN_PER_S := 20.0
 const HOT_AT := 50.0
 const WARM_AT := MAX * 0.25
@@ -32,6 +34,8 @@ var blast_props := Callable()
 var mode := OFF
 var value := 0.0
 var waited := 0.0
+# A full shell can be spent for as long as its fuse would burn, also while it cools.
+var spend_left := 0.0
 var rolled_s := 0.0
 var blazing_s := 0.0
 var skims := 0
@@ -129,6 +133,7 @@ func add_heat(amount: float) -> float:
 # Water over the shell takes heat away, at any speed.
 func quench(delta: float) -> void:
 	if on():
+		spend_left = 0.0
 		_set_value(value - (FILL_BLAZING_PER_S + DRAIN_PER_S) * delta)
 
 
@@ -170,15 +175,18 @@ func tick(delta: float, tier: int, at := Vector3.ZERO, force := 0.0) -> void:
 		blazing_s += delta
 	if mode != ON:
 		return
-	if value >= MAX:
+	spend_left = maxf(0.0, spend_left - delta)
+	if value >= MAX and tier >= SpeedTier.FAST:
 		waited += delta
 		if waited >= COOK_OFF_S:
+			spend_left = 0.0
 			_set_value(0.0)
 			cook_offs += 1
 			cooked_off.emit(at, maxf(force, COOK_OFF_MIN_SPEED) * COOK_OFF_FORCE)
 		return
 	if tier >= SpeedTier.BLAZING:
-		_set_value(value + FILL_BLAZING_PER_S * delta)
+		if value < ROLL_FILL_CAP:
+			_set_value(minf(value + FILL_BLAZING_PER_S * delta, ROLL_FILL_CAP))
 	elif tier < SpeedTier.FAST:
 		_set_value(value - DRAIN_PER_S * delta)
 
@@ -195,8 +203,9 @@ func skim(tier: int, at := Vector3.ZERO) -> bool:
 
 
 func spend(kind: String, at: Vector3, force: float) -> float:
-	if not redline() or not kind in SPEND_KINDS:
+	if not (redline() or spend_left > 0.0) or not kind in SPEND_KINDS:
 		return 0.0
+	spend_left = 0.0
 	_set_value(0.0)
 	detonations += 1
 	var blast := force * BLAST_FORCE
@@ -208,6 +217,7 @@ func spend(kind: String, at: Vector3, force: float) -> float:
 
 func clear() -> void:
 	waited = 0.0
+	spend_left = 0.0
 	if value != 0.0:
 		_set_value(0.0)
 
@@ -259,4 +269,5 @@ func _set_value(next: float) -> void:
 		return
 	changed.emit(value, band())
 	if band() == 3 and before != 3:
+		spend_left = COOK_OFF_S
 		redlined.emit()
