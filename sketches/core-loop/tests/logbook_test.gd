@@ -136,7 +136,7 @@ func _check_run(spawner, run, profile) -> void:
 		_game.flow._finish_stage()
 		if _game.flow.state_name() == "boss":
 			_game.ctx.boss.defeat()
-			_game.flow.physics_step(_game.flow.VICTORY_SECONDS + _game.flow.victory_veil + 1.0)
+			_game.flow.physics_step(_game.flow.VICTORY_SECONDS + _game.flow.victory_veil + _game.flow.WIN_TELL_CAP + 1.0)
 	_t.check("SR12 scripted full run ends won", run.over and _game.flow.run_won)
 	var tallies: Dictionary = run.tallies()
 	_t.eq("SR12 five run tallies equal independent signal ledger", tallies, _expected)
