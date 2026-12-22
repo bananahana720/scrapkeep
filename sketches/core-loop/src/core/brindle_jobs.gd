@@ -45,6 +45,14 @@ static func row(map_id: String) -> Dictionary:
 	return ROWS.get(map_id, {})
 
 
+# What there is to remark on when the ball comes by, as rows of moment_rows.gd. What you did for him counts once a stage.
+static func moments(first_time: bool) -> Array[String]:
+	var out: Array[String] = ["quiet_long"]
+	if first_time:
+		out.push_front("gave_away")
+	return out
+
+
 class Mind:
 	var moves: Dictionary
 	var state := "work"

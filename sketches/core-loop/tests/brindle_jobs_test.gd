@@ -3,6 +3,7 @@ extends SceneTree
 
 const Jobs := preload("res://src/core/brindle_jobs.gd")
 const BallSense := preload("res://src/combat/ball_sense.gd")
+const MomentRows := preload("res://src/core/moment_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
 const LENGTHS := {"desk_rise": 1.2, "desk_salute": 1.3, "desk_after_free": 4.0, "desk_bill": 1.4, "desk_after_bill": 4.0}
@@ -20,6 +21,7 @@ func _init() -> void:
 	_stays_at_the_desk()
 	_comes_back_early()
 	_far_away_is_nothing()
+	_speaks_of_known_moments()
 	for hz in RATES:
 		_weighs(hz, "heavier", "scale_write")
 		_weighs(hz, "much_heavier", "scale_impressed")
@@ -100,3 +102,9 @@ func _weighs(hz: int, found: String, last_move: String) -> void:
 	var what := "%d Hz, %s" % [hz, found if found != "" else "beside the plate"]
 	_t.eq("his moves at the scales, " + what, names, ["scale_rise", "scale_watch"] + (["scale_look"] if found != "" else []) + [last_move, "scale_work"])
 	_t.eq("he looks at the arm, at you, at the arm, " + what, eyes, [0.0, 1.0, 0.0] if found != "" else [])
+
+
+func _speaks_of_known_moments() -> void:
+	_t.eq("what you did for him counts once a stage", [Jobs.moments(true), Jobs.moments(false)], [["gave_away", "quiet_long"], ["quiet_long"]])
+	for moment in Jobs.moments(true):
+		_t.check("%s has a row" % moment, MomentRows.ROWS.has(moment))

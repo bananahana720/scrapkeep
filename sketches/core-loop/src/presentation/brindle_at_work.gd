@@ -24,6 +24,7 @@ var _row := {}
 var _stage := -1
 var _wanted: Array[String] = []
 var _hooked := true
+var _met := false
 
 
 func setup(context) -> void:
@@ -52,6 +53,7 @@ func _enter(stage: int) -> void:
 	_stage = stage
 	_row = Jobs.row(String(ctx.stages.of(stage).map))
 	_hooked = _was_hooked()
+	_met = false
 	if _row.is_empty() or AppShell.headless():
 		return
 	for path in _files():
@@ -97,8 +99,17 @@ func _process(delta: float) -> void:
 		move = mind.weighed(_weigh())
 	if move != "":
 		figure.play(move)
+	if move == mind.moves.rise and visible:
+		_tell()
 	figure.gaze.target = at
 	figure.gaze.attention = mind.attention()
+
+
+# Whoever hands out the lines hears that you are coming by.
+func _tell() -> void:
+	for moment in Jobs.moments(not _met):
+		ctx.events.moment_seen.emit(moment, {"by": "brindle", "place": String(ctx.stages.of(_stage).map)})
+	_met = true
 
 
 # He writes down what the ball really weighs.
