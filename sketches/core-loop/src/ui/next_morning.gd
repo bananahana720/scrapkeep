@@ -88,6 +88,7 @@ func _on_flow_changed(state: String) -> void:
 		_begin()
 	elif phase != OFF and state != "summary" and (phase == PAGE or not _rolling):
 		_close()
+		game.sync_holds()
 
 
 func _begin() -> void:

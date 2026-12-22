@@ -171,10 +171,10 @@ func _run() -> void:
 	_culprit()
 	await _from_a_later_park()
 	_game.flow.end_run_summary(true)
-	_t.check("M1 a won day is followed by a morning too, and leaves no killer", LastDay.mornings(profile) == 6 and LastDay.deaths(profile).size() == 5)
+	_t.check("M1 a won day is followed by a morning too, and leaves no killer", LastDay.mornings(profile) == 7 and LastDay.deaths(profile).size() == 6)
 
 	await _boot()
-	_t.eq("M1 the mornings are there after a new launch", LastDay.mornings(_game.ctx.profile), 6)
+	_t.eq("M1 the mornings are there after a new launch", LastDay.mornings(_game.ctx.profile), 7)
 	BackgroundLoads.settle()
 	_game.free()
 	_profiles()
@@ -208,6 +208,12 @@ func _from_a_later_park() -> void:
 	while _morning.busy():
 		_morning.step(DT)
 	SimClock.ticks = true
+
+	await _die("chaser")
+	_game.flow.enter_stage(1, Vector3.ZERO, false)
+	_t.check("M4 a park started from elsewhere takes the picture away and moves", _morning.phase == NextMorning.OFF and not paused
+		and root.canvas_cull_mask == NextMorning.ALL_LAYERS)
+	_game.flow.new_run()
 
 
 func _shell() -> Node3D:
