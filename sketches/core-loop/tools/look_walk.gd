@@ -86,14 +86,6 @@ func _run() -> void:
 		return
 	terrain.finish_scatter(stage)
 	game.presentation.park_props.finish()
-	# With an empty shader cache the game stands still behind its curtain until the first draws are done.
-	for i in WAIT_TICKS:
-		if not paused:
-			break
-		await process_frame
-	if paused:
-		_fail("the game never let go of its start curtain")
-		return
 	game.ctx.calm = true
 	game.run.set_max_hp(999999.0)
 	game.player.source = Intent.Scripted.new()
@@ -151,7 +143,13 @@ func _stop(spot: Vector3, terrain) -> void:
 	await _draw_stop(stops.size() - 1, terrain)
 
 
+# The workshop's card for a new part stops the game until somebody picks, and nobody does here.
+func _go_on() -> void:
+	paused = false
+
+
 func _draw_stop(index: int, terrain) -> void:
+	_go_on()
 	var spot := Vector3(stops[index].at[0], stops[index].heading, stops[index].at[1])
 	var point := Vector3(spot.x, terrain.height(spot.x, spot.z) + 0.95, spot.z)
 	for turn in turns.size():
@@ -546,6 +544,7 @@ func _ride(row: PackedStringArray, terrain) -> String:
 		else:
 			road.append(Vector2(row[i].to_float(), row[i + 1].to_float()))
 			i += 2
+	_go_on()
 	var start := road[0]
 	var ahead := Vector3(road[1].x - start.x, 0.0, road[1].y - start.y).normalized()
 	await _place(Vector3(start.x, terrain.height(start.x, start.y) + 1.0, start.y), ahead, SETTLE, -0.2)
