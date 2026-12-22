@@ -13,6 +13,7 @@ extends Node3D
 #   lip [wide, tall, long]    the same at the way out, where the player picks a line
 #   lead_m, turns, turn_m, tail_m   straight, turning (1 or -1 is once round, plus EASE_M), straight
 #   rise_deg, yaw_deg, bend_r       one bend at the end, up and to the side
+#   return_m           repeat the upward elbow to a half turn, then run back above the mouth
 #   water              metres a second
 #   grip               how hard the water pulls, as friction
 #   roof               half width of the rock back laid over it, 0 for none (needs the ground)
@@ -65,6 +66,7 @@ class Course extends RefCounted:
 	var bend_axis := Vector3.UP
 	var bend_angle := 0.0
 	var bend_at: Vector3
+	var return_m: float
 	var total: float
 	var water: float
 	var apron_m: float
@@ -90,8 +92,11 @@ class Course extends RefCounted:
 		bend_angle = first.z.angle_to(last)
 		if bend_angle > 0.001:
 			bend_axis = first.z.cross(last).normalized()
+		return_m = float(spec.get("return_m", 0.0))
+		if return_m > 0.0:
+			bend_angle *= roundf(PI / bend_angle)
 		bend_at = _straight_at(straight) + bend_axis.cross(first.z) * bend_r
-		total = straight + bend_r * bend_angle
+		total = straight + bend_r * bend_angle + return_m
 
 	func _straight_at(s: float) -> Vector3:
 		return start + first.z * s
@@ -111,7 +116,7 @@ class Course extends RefCounted:
 			return Transform3D(first, _straight_at(s))
 		var angle := minf((s - straight) / bend_r, bend_angle)
 		var bent := Basis(bend_axis, angle) * first
-		var past := maxf(0.0, s - total)
+		var past := maxf(0.0, s - (total - return_m))
 		return Transform3D(bent, bend_at - bend_axis.cross(bent.z) * bend_r + bent.z * past)
 
 	func half(s: float) -> Vector2:
@@ -222,12 +227,14 @@ class Course extends RefCounted:
 	# Metres down the tube, then across and up in the oval's own turned axes.
 	func locate(point: Vector3) -> Vector3:
 		var s := (point - start).dot(first.z)
-		if s > straight and bend_angle > 0.001:
+		if return_m > 0.0 and s <= straight and point.y > bend_at.y:
+			s = total - return_m + (straight - s)
+		elif s > straight and bend_angle > 0.001:
 			var out := point - bend_at
 			var from := -bend_axis.cross(first.z)
 			var angle := atan2(out.dot(first.z), out.dot(from))
 			s = straight + bend_r * clampf(angle, 0.0, bend_angle)
-			if angle > bend_angle or angle < -PI * 0.5:
+			if return_m == 0.0 and (angle > bend_angle or angle < -PI * 0.5):
 				var end := frame(total)
 				s = total + maxf(0.0, (point - end.origin).dot(end.basis.z))
 		var f := frame(s)
@@ -354,6 +361,8 @@ func build_next() -> bool:
 			add_child(made.body(Vector3.ZERO, run, Vector3.ZERO, grip))
 		"turn":
 			add_child(made.body(course.start, run, course.first.z * course.turn_rate * course.water, grip))
+		"return":
+			add_child(made.body(Vector3.ZERO, course.frame(course.total).basis.z * course.water, Vector3.ZERO, grip))
 		"bend":
 			add_child(made.body(course.bend_at, Vector3.ZERO, course.bend_axis * course.water / course.bend_r, grip))
 		"rock":
@@ -427,7 +436,8 @@ func hold_lens(point: Vector3, calm := 0.0) -> Vector3:
 static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: float,
 		apron: Array[PackedVector3Array], out: Dictionary) -> void:
 	var cuts := {"lead": Vector2(-way.mouth_m, way.lead), "turn": Vector2(way.lead, way.lead + way.turn),
-		"tail": Vector2(way.lead + way.turn, way.straight), "bend": Vector2(way.straight, way.total)}
+		"tail": Vector2(way.lead + way.turn, way.straight), "bend": Vector2(way.straight, way.total - way.return_m),
+		"return": Vector2(way.total - way.return_m, way.total)}
 	out["bore_mesh"] = []
 	for part: String in cuts:
 		var cut: Vector2 = cuts[part]
