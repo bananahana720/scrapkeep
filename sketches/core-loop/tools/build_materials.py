@@ -22,6 +22,7 @@ from pathlib import Path
 # Python's isolated mode leaves the script's own folder off the path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from material_build import TILES, build_tile  # noqa: E402
+import material_surfaces  # noqa: E402,F401  (adds its tiles to TILES)
 
 MAPS = {"diff": "Diffuse", "nor": "nor_gl", "rough": "Rough", "disp": "Displacement"}
 # Scan id -> real width of the scanned patch in metres (Poly Haven "dimensions").
