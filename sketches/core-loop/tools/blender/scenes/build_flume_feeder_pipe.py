@@ -41,10 +41,10 @@ FOOT_DEPTH = -36.0
 ABUT_TOP = 13.85
 
 SLOT_CONFIG = {
-    "feeder_staves": ("feeder_staves_map.png", 0.90, 0.0),
-    "feeder_trestle_wood": ("feeder_trestle_wood_map.png", 0.90, 0.0),
-    "feeder_iron_rust": ("feeder_iron_rust_map.png", 0.68, 0.56),
-    "feeder_dam_concrete": ("feeder_dam_concrete_map.png", 0.92, 0.0),
+    "feeder_staves": ((0.28, 0.24, 0.20, 1.0), 0.90, 0.0),
+    "feeder_trestle_wood": ((0.18, 0.13, 0.10, 1.0), 0.90, 0.0),
+    "feeder_iron_rust": ((0.21, 0.16, 0.13, 1.0), 0.68, 0.56),
+    "feeder_dam_concrete": ((0.38, 0.35, 0.30, 1.0), 0.92, 0.0),
 }
 
 
@@ -52,25 +52,19 @@ def reset_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def get_mat(slot):
-    m = bpy.data.materials.get(slot)
+def get_mat(slot, name_override=None):
+    mat_name = name_override or slot
+    m = bpy.data.materials.get(mat_name)
     if m is not None:
         return m
-    fname, rough, metal = SLOT_CONFIG[slot]
-    tex_path = os.path.join(TEX_DIR, fname)
-    m = bpy.data.materials.new(slot)
+    rgba, rough, metal = SLOT_CONFIG[slot]
+    m = bpy.data.materials.new(mat_name)
     m.use_nodes = True
-    nt = m.node_tree
-    bsdf = nt.nodes.get("Principled BSDF")
+    bsdf = m.node_tree.nodes.get("Principled BSDF")
     if bsdf:
+        bsdf.inputs["Base Color"].default_value = rgba
         bsdf.inputs["Roughness"].default_value = rough
         bsdf.inputs["Metallic"].default_value = metal
-        if os.path.exists(tex_path):
-            tex = nt.nodes.new("ShaderNodeTexImage")
-            img = bpy.data.images.load(tex_path, check_existing=True)
-            img.pack()
-            tex.image = img
-            nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
     return m
 
 
@@ -478,6 +472,11 @@ def build_feeder_pipe():
             sel.select_set(True)
             bpy.context.view_layer.objects.active = sel
             bpy.ops.object.modifier_apply(modifier=mod.name)
+            # Far LOD2 uses plain average colours (zero texture bindings or bytes).
+            if suf == "_lod2":
+                for mi, mat in enumerate(sel.data.materials):
+                    if mat is not None and mat.name in SLOT_CONFIG:
+                        sel.data.materials[mi] = get_mat(mat.name, name_override=f"{mat.name}_far")
             sel_list = [sel]
         p = os.path.join(OUT_DIR, f"flume_feeder_pipe{suf}.glb")
         write_glb(sel_list, p)
