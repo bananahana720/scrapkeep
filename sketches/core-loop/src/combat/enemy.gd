@@ -1,5 +1,6 @@
 extends CharacterBody3D
 
+const CampWork := preload("res://src/combat/camp_work.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const Palette := preload("res://src/core/palette.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
@@ -271,6 +272,7 @@ var _clips: Node
 var _clips_tried := false
 var _spec_armour := ""
 var _gait: EnemyGait
+var _work: CampWork
 var _arrival_ready := true
 var _arrival_seen_s := 0.0
 var _arrival_was_visible := false
@@ -868,6 +870,8 @@ func knockdown_left() -> float:
 
 
 func knock(direction: Vector3, force: float) -> void:
+	if at_work():
+		_work.alert()
 	if _dead or direction.length_squared() < 0.0001:
 		return
 	_flush_soa_clocks()
@@ -1140,6 +1144,8 @@ func impact_look() -> Dictionary:
 func take_damage(amount: float) -> float:
 	if _dead:
 		return 0.0
+	if amount > 0.0 and at_work():
+		_work.alert()
 	var removed := minf(amount, hp)
 	hp -= amount
 	if hp <= 0.0:
@@ -1156,6 +1162,7 @@ func telegraph() -> Node3D:
 
 
 func _die() -> void:
+	_leave_work()
 	_clear_elite_warning()
 	_dead = true
 	soa_dirty = true
@@ -1252,6 +1259,7 @@ const LIFE_TAGS: Array[StringName] = [
 
 
 func reset_for_pool() -> void:
+	_leave_work()
 	_dead = true
 	# A new life starts with the same pose as a freshly built hull.
 	basis = Basis.IDENTITY
@@ -1438,6 +1446,36 @@ func _flat_to_ball() -> Vector3:
 	var to: Vector3 = _ball() - global_position
 	to.y = 0.0
 	return to
+
+
+# Only assigned on delivery to a nest or an outpost, never on a road spawn.
+func start_work(player, facing: Vector3) -> bool:
+	var task: Dictionary = _Roster.row(kind).get("work", {})
+	if task.is_empty() or _work != null or _dead or is_telegraphing() or not _elite_attack.is_empty():
+		return false
+	if global_position.distance_squared_to(player.shown_position()) <= float(task.alert) ** 2:
+		return false
+	_work = CampWork.new()
+	add_child(_work)
+	_work.setup(task, player, facing, half_height / body_size)
+	_refresh_priority()
+	soa_dirty = true
+	set_lod_tier(LodTier.NEAR)
+	_sync_step_rate()
+	return true
+
+
+func at_work() -> bool:
+	return _work != null and _work.busy
+
+
+func _leave_work() -> void:
+	if _work == null:
+		return
+	_work.queue_free()
+	_work = null
+	_refresh_priority()
+	soa_dirty = true
 
 
 func can_rally() -> bool:
@@ -2097,6 +2135,13 @@ func _advance_lod_clocks(dt: float) -> void:
 
 
 func _lod_base_step(dt: float) -> void:
+	if _work != null:
+		if not _in_play():
+			return
+		if not _work.step(dt):
+			_leave_work()
+		elif at_work():
+			return
 	if not _elite_attack.is_empty() and _in_play() and is_instance_valid(target):
 		_step_elite_attack(dt)
 	if not _clips_tried:
@@ -2197,7 +2242,7 @@ func _dress_bake() -> void:
 func _refresh_priority() -> void:
 	# Vaults and site rogues use their fitted distance models. Only crew
 	# signals, active boss rigs and elite emblems need full-time animation.
-	_is_priority = kind in ["warden", "miniboss", "crew_fitter"] \
+	_is_priority = _work != null or kind in ["warden", "miniboss", "crew_fitter"] \
 		or leads_pack or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
 
@@ -2793,6 +2838,10 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 
 func should_step_lod(delta: float) -> float:
 	if _hitstop_frozen or _dead:
+		return 0.0
+	if at_work():
+		if not is_on_floor() or is_rallying():
+			_move_body(delta, Vector3.ZERO)
 		return 0.0
 	_flush_soa_clocks()
 	if _lod_mode == LodStepMode.MANUAL_TICK:
