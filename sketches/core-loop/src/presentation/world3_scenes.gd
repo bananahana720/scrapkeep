@@ -36,6 +36,7 @@ const SCENES := [
 		"yaw_deg": -150.3,
 		"y_offset": 0.36,
 		"slope_span_z": 0.0,
+		"door_patch": {"at": Vector3(-0.08, 0.125, 2.10), "size": Vector2(4.2, 3.6), "color": Color(1.0, 0.72, 0.28, 0.44)},
 		"node_materials": {
 			"Lamp": "amber_lamp",
 		},
@@ -48,7 +49,6 @@ const SCENES := [
 		"yaw_deg": -135.0,
 		"slope_span_z": 3.0,
 		"node_materials": {
-			"Lamp": "amber_lamp",
 			"Hit_frame": "hemp",
 		},
 	},
@@ -119,7 +119,40 @@ static func _build_scene(spec: Dictionary, map, ground: Callable) -> Node3D:
 			gi.visibility_range_end_margin = 4.0
 			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lvl == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(inst)
+	if spec.has("door_patch"):
+		var dp: Dictionary = spec["door_patch"]
+		node.add_child(_build_warm_patch(dp["at"], dp["size"], dp["color"]))
 	return node
+
+
+static func _build_warm_patch(at: Vector3, sz: Vector2, col: Color) -> MeshInstance3D:
+	var grad := Gradient.new()
+	grad.set_color(0, col)
+	grad.set_color(1, Color(col.r, col.g, col.b, 0.0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.35)
+	tex.fill_to = Vector2(0.5, 1.0)
+	tex.width = 128
+	tex.height = 128
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "w3_scene_door_patch"
+	mat.albedo_texture = tex
+	mat.albedo_color = Color.WHITE
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var qm := PlaneMesh.new()
+	qm.size = sz
+	var mi := MeshInstance3D.new()
+	mi.name = "DoorWarmPatch"
+	mi.mesh = qm
+	mi.position = at
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 
 static func _apply_node_materials(inst: Node3D, overrides: Dictionary, mat_cache: Dictionary) -> void:

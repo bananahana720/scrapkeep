@@ -1,20 +1,24 @@
-"""World 3 scene: w3_lightning_hut (low squat 3.0 x 2.5 m hut on unequal pegged posts).
+"""World 3 scene: w3_lightning_hut (timber-and-tarred-canvas hut on unequal posts).
 
-Low squat granite-and-timber keeper's hut perched on the sloped grey sailcloth
-terrace south of Needle Yard in the Crown. Because the ground is tilted cloth,
-the level floor deck stands on short lashed-and-pegged timber posts of unequal
-length with diagonal cross-braces and two timber steps up to the doorway.
-A single steady amber oil lamp burns behind a horn/linen pane beside the door
-(the only warm light in the deep shade there; never red). One bent burnt-black
-iron lightning rod rises off the low sod roof (distinct from the tall thin
-needles to the right), its down-cable running over two glazed ceramic insulators
-through the wall.
+World 3 rule: stone stands on stone; whatever sits on hanging cloth is
+timber and cloth. Low squat hut (3.0 x 2.5 m) built of upright silver-grey
+boards with visible vertical gaps, roofed with dark tarred canvas stretched
+over curved bent poles and lashed down with ropes to iron deck pegs.
+No stone walls, no sod, no gable temple.
+
+Stands on a level timber deck carried by short unequal lashed-and-pegged
+posts over the sloped grey sailcloth terrace south of Needle Yard in the
+Crown. The half-open doorway spills steady warm amber light (never red)
+out across the bench, jars, boots, glove, and sloped cloth, with warm
+slats glowing through the gaps between upright boards. One bent burnt-black
+iron lightning rod rises off the bent-pole roof, cable over glazed ceramic
+insulators through the wall.
 
 Node contract:
   - Base       (ash_spar, ash_beam, canvas)
-  - Lamp       (lamp — steady amber oil lamp behind horn/linen pane)
-  - Hit_bell   (cast_bronze) -> pivot at bell hook (-0.78, 1.56, 1.38), axis X
-  - Hit_spool  (cast_bronze) -> pivot at spool axle (0.98, 0.80, 1.62), axis X
+  - Lamp       (lamp — steady warm amber interior light + door gap + board slits)
+  - Hit_bell   (cast_bronze) -> pivot at bell hook (0.76, 1.56, 1.38), axis X
+  - Hit_spool  (cast_bronze) -> pivot at spool axle (-0.98, 0.96, 1.66), axis X
 
 Outputs:
   assets/models/world_three/w3_lightning_hut.glb
@@ -33,249 +37,279 @@ import _camp_w3_common as w3  # noqa: E402
 from _camp_w3_common import Part, cbox, gbeam, gcyl, ring_g  # noqa: E402
 import common  # noqa: E402
 
-C_GRANITE_A = (0.64, 0.63, 0.61)     # pale weathered granite block
-C_GRANITE_B = (0.50, 0.49, 0.48)     # darker granite block
-C_GRANITE_DK = (0.34, 0.34, 0.33)    # recessed dry joints
-C_SOD_TOP = (0.36, 0.40, 0.25)       # mossy mountain turf roof
-C_SOD_EDGE = (0.29, 0.28, 0.20)      # overhanging dry peat rim
-C_IRON_BURNT = (0.14, 0.14, 0.15)    # charred bent lightning rod & straps
+C_BOARD_A = (0.64, 0.61, 0.56)       # silver-grey weathered vertical board
+C_BOARD_B = (0.54, 0.52, 0.48)       # slightly darker weathered board
+C_BOARD_C = (0.70, 0.66, 0.60)       # sun-bleached pale board
+C_TAR_CANVAS = (0.21, 0.20, 0.19)    # dark tarred canvas roof
+C_TAR_EDGE = (0.28, 0.26, 0.24)      # frayed tarred hem
+C_IRON_BURNT = (0.13, 0.13, 0.14)    # bent rod, pegs, brackets
 C_INSULATOR = (0.48, 0.34, 0.22)     # glazed brown ceramic insulator
 C_BRASS = (0.86, 0.72, 0.38)         # bell, spark balls, jar caps
 C_COPPER = (0.78, 0.44, 0.28)        # copper wire spool
-C_GLASS = (0.78, 0.84, 0.82)         # cloudy thick glass jar
-C_RUBBER = (0.15, 0.15, 0.16)        # thick matte rubber boots
-C_GLOVE = (0.52, 0.42, 0.31)         # single work glove on a nail
-C_HEMP = (0.90, 0.81, 0.64)          # warm straw hemp lashings & bell cord
+C_GLASS = (0.82, 0.88, 0.84)         # cloudy thick glass jar (~1/3 larger)
+C_RUBBER = (0.14, 0.14, 0.15)        # thick matte rubber boots (~1/3 larger)
+C_GLOVE = (0.56, 0.44, 0.32)         # single work glove (~1/3 larger)
+C_HEMP = (0.90, 0.81, 0.64)          # warm straw hemp lashings & roof tie ropes
+C_AMBER = (1.00, 0.76, 0.32)         # steady warm amber oil lamp (never red)
 
-BELL_PIVOT = (-0.78, 1.56, 1.38)
-SPOOL_PIVOT = (0.98, 0.80, 1.62)
+BELL_PIVOT = (1.12, 1.56, 1.38)
+SPOOL_PIVOT = (-0.98, 0.96, 1.66)
 
 
 def _add_post_platform_and_steps(p):
-    """Level timber deck on short unequal-length lashed-and-pegged posts (tilted cloth)."""
-    # Heavy level plank platform deck (top at y = +0.10 m) covering hut + front bench/steps
-    cbox(p, "ash_beam", (3.56, 0.16, 3.68), (0.0, 0.02, 0.28), w3.C_HD_WOOD_LT, ch=0.022)
-    # Two outer girder beams running along X and Z under the deck
-    for sz in (-1.38, 1.94):
-        cbox(p, "ash_beam", (3.52, 0.18, 0.18), (0.0, -0.10, sz), w3.C_HD_WOOD_DK, ch=0.018)
-    for sx in (-1.62, 0.0, 1.62):
-        cbox(p, "ash_beam", (0.18, 0.18, 3.56), (sx, -0.10, 0.28), w3.C_HD_WOOD_DK, ch=0.018)
+    """Level timber deck on short unequal lashed-and-pegged posts (tilted cloth)."""
+    cbox(p, "ash_beam", (3.64, 0.16, 3.82), (0.0, 0.02, 0.34), w3.C_HD_WOOD_LT, ch=0.022)
+    for sz in (-1.38, 2.02):
+        cbox(p, "ash_beam", (3.58, 0.18, 0.18), (0.0, -0.10, sz), w3.C_HD_WOOD_DK, ch=0.018)
+    for sx in (-1.66, 0.0, 1.66):
+        cbox(p, "ash_beam", (0.18, 0.18, 3.68), (sx, -0.10, 0.34), w3.C_HD_WOOD_DK, ch=0.018)
 
-    # Six short unequal-length timber posts seated deeply into the 1-in-5 sloped canvas
-    # Local +X faces up-slope; +Z faces toward (0, -300) slightly down-slope
     post_specs = [
-        (-1.60, -1.36, -1.52),
+        (-1.64, -1.36, -1.52),
         (0.0,   -1.36, -1.52),
-        (1.60,  -1.36, -1.52),
-        (-1.60,  1.88, -1.52),
-        (0.0,    1.88, -1.52),
-        (1.60,   1.88, -1.52),
+        (1.64,  -1.36, -1.52),
+        (-1.64,  1.96, -1.52),
+        (0.0,    1.96, -1.52),
+        (1.64,   1.96, -1.52),
     ]
     for px, pz, bot_y in post_specs:
         h = 0.02 - bot_y
         cbox(p, "ash_spar", (0.20, h, 0.20), (px, bot_y + h * 0.5, pz), w3.C_HD_WOOD, ch=0.02)
-        # Foot collar sits near cloth contact level (-1.15..-0.55) so unequal lengths read clearly
         pad_y = -1.10 if px < -0.5 else (-0.82 if px < 0.5 else -0.56)
         cbox(p, "ash_beam", (0.40, 0.09, 0.40), (px, pad_y, pz), w3.C_HD_WOOD_DK, ch=0.015)
-        # Hemp lashing wraps binding each post head under the girder
         ring_g(p, "canvas", 0.11, 0.15, 0.08, segs=8, at=(px, -0.18, pz), color=C_HEMP)
         ring_g(p, "canvas", 0.11, 0.15, 0.06, segs=8, at=(px, -0.28, pz), color=C_HEMP)
 
-    # Diagonal cross-braces between front and side posts
-    gbeam(p, "ash_beam", (-1.56, -0.96, 1.88), (-0.04, -0.16, 1.88), 0.075, w3.C_HD_WOOD_DK)
-    gbeam(p, "ash_beam", (0.04, -0.86, 1.88), (1.56, -0.16, 1.88), 0.075, w3.C_HD_WOOD_DK)
-    gbeam(p, "ash_beam", (-1.60, -0.96, -1.32), (-1.60, -0.16, 1.84), 0.075, w3.C_HD_WOOD_DK)
-    gbeam(p, "ash_beam", (1.60, -0.64, -1.32), (1.60, -0.16, 1.84), 0.075, w3.C_HD_WOOD_DK)
+    # Diagonal cross-braces
+    gbeam(p, "ash_beam", (-1.60, -0.96, 1.96), (-0.04, -0.16, 1.96), 0.075, w3.C_HD_WOOD_DK)
+    gbeam(p, "ash_beam", (0.04, -0.86, 1.96), (1.60, -0.16, 1.96), 0.075, w3.C_HD_WOOD_DK)
+    gbeam(p, "ash_beam", (-1.64, -0.96, -1.32), (-1.64, -0.16, 1.92), 0.075, w3.C_HD_WOOD_DK)
+    gbeam(p, "ash_beam", (1.64, -0.64, -1.32), (1.64, -0.16, 1.92), 0.075, w3.C_HD_WOOD_DK)
 
-    # Two sturdy timber steps leading up to the front deck edge (+Z face), legs grounded deep
-    for step_i, (sy, sz, s_bot) in enumerate(((-0.24, 2.34, -1.52), (-0.54, 2.74, -1.52))):
-        cbox(p, "ash_beam", (1.16, 0.08, 0.34), (0.0, sy, sz), w3.C_HD_WOOD_LT, ch=0.015)
-        for sx in (-0.48, 0.48):
-            sh = sy - s_bot
-            cbox(p, "ash_spar", (0.12, sh, 0.12), (sx, s_bot + sh * 0.5, sz), w3.C_HD_WOOD_DK, ch=0.012)
-
-
-def _add_walls_door_and_window(p, lamp_p):
-    """Low squat 3.0 x 2.5 m dry-stone walls with recessed door, ajar plank leaf, and warm horn window."""
-    # Solid inner wall shell up to y = 1.92 m, plus closed gable triangles!
-    cbox(p, "canvas", (0.34, 1.86, 2.48), (-1.33, 1.01, 0.0), C_GRANITE_DK, ch=0.025)
-    cbox(p, "canvas", (0.34, 1.86, 2.48), (1.33, 1.01, 0.0), C_GRANITE_DK, ch=0.025)
-    cbox(p, "canvas", (3.00, 1.86, 0.34), (0.0, 1.01, -1.08), C_GRANITE_DK, ch=0.025)
-    cbox(p, "canvas", (1.06, 1.86, 0.34), (-0.97, 1.01, 1.08), C_GRANITE_DK, ch=0.025)
-    cbox(p, "canvas", (1.06, 1.86, 0.34), (0.97, 1.01, 1.08), C_GRANITE_DK, ch=0.025)
-    # Crisp triangular stone gable prisms under roof pitch (replaces stepped boxes!)
-    from _camp_w3_common import g as to_b
-    for gz_mid in (-1.08, 1.08):
-        z0, z1 = gz_mid - 0.18, gz_mid + 0.18
-        vf = [
-            p.bm.verts.new(to_b(-1.54, 1.88, z1)),
-            p.bm.verts.new(to_b(1.54, 1.88, z1)),
-            p.bm.verts.new(to_b(0.0, 2.40, z1)),
-        ]
-        vb = [
-            p.bm.verts.new(to_b(-1.54, 1.88, z0)),
-            p.bm.verts.new(to_b(1.54, 1.88, z0)),
-            p.bm.verts.new(to_b(0.0, 2.40, z0)),
-        ]
-        gfaces = [
-            p.bm.faces.new((vf[0], vf[1], vf[2])),
-            p.bm.faces.new((vb[2], vb[1], vb[0])),
-            p.bm.faces.new((vf[0], vb[0], vb[1], vf[1])),
-            p.bm.faces.new((vf[1], vb[1], vb[2], vf[2])),
-            p.bm.faces.new((vf[2], vb[2], vb[0], vf[0])),
-        ]
-        p.paint(gfaces, "canvas", C_GRANITE_DK)
-    # Gable barge-board rafters under the roof eaves overhang
-    for gz in (-1.36, 1.36):
-        gbeam(p, "ash_beam", (-1.72, 1.90, gz), (0.0, 2.42, gz), 0.065, w3.C_HD_WOOD_DK)
-        gbeam(p, "ash_beam", (1.72, 1.90, gz), (0.0, 2.42, gz), 0.065, w3.C_HD_WOOD_DK)
-
-    # Thick flat granite door lintel
-    cbox(p, "canvas", (1.38, 0.26, 0.42), (0.0, 1.76, 1.08), C_GRANITE_A, ch=0.03)
-    # Dark interior backing inside doorway
-    cbox(p, "canvas", (0.86, 1.62, 0.12), (0.0, 0.88, 0.72), (0.14, 0.13, 0.12), ch=0.01)
-
-    # Outer coursed granite blocks for real dry-stone relief
-    for ci in range(5):
-        cy = 0.28 + ci * 0.34
-        for i in range(5):
-            bx = -1.20 + i * 0.60 + (0.10 if ci % 2 else -0.06)
-            bx = max(-1.26, min(1.26, bx))
-            cbox(p, "canvas", (0.56, 0.31, 0.18), (bx, cy, -1.24),
-                 C_GRANITE_A if (i + ci) % 2 == 0 else C_GRANITE_B, ch=0.026)
-        for sx in (-1.48, 1.48):
-            for i in range(4):
-                bz = -0.92 + i * 0.62 + (0.09 if ci % 2 else -0.05)
-                bz = max(-0.98, min(0.98, bz))
-                cbox(p, "canvas", (0.18, 0.31, 0.58), (sx, cy, bz),
-                     C_GRANITE_B if (i + ci) % 2 == 0 else C_GRANITE_A, ch=0.026)
-        if ci < 4:
-            for fx in (-1.18, -0.74, 0.74, 1.18):
-                # Skip right-hand middle block for the warm amber horn/linen window pane!
-                if fx > 0.6 and ci == 2:
-                    continue
-                cbox(p, "canvas", (0.40, 0.31, 0.18), (fx, cy, 1.24),
-                     C_GRANITE_A if (int(fx * 3) + ci) % 2 == 0 else C_GRANITE_B, ch=0.026)
-
-    # Heavy weathered plank door set slightly ajar
-    cbox(p, "ash_beam", (0.78, 1.56, 0.08), (-0.06, 0.86, 0.92), w3.C_HD_WOOD_DK, ch=0.015, rot=(0, 0, -0.22))
-    cbox(p, "ash_beam", (0.74, 0.10, 0.10), (-0.06, 1.28, 0.96), w3.C_HD_WOOD, ch=0.01, rot=(0, 0, -0.22))
-    cbox(p, "ash_beam", (0.74, 0.10, 0.10), (-0.06, 0.44, 0.96), w3.C_HD_WOOD, ch=0.01, rot=(0, 0, -0.22))
-
-    # Small recessed amber oil-lamp window behind a linen/horn pane (+Z right of door, never red!)
-    wx, wy, wz = 0.96, 1.12, 1.24
-    cbox(p, "ash_beam", (0.58, 0.08, 0.16), (wx, wy + 0.24, wz + 0.04), w3.C_HD_WOOD_DK, ch=0.01)
-    cbox(p, "ash_beam", (0.58, 0.08, 0.16), (wx, wy - 0.24, wz + 0.04), w3.C_HD_WOOD_DK, ch=0.01)
-    cbox(p, "ash_spar", (0.08, 0.48, 0.16), (wx - 0.26, wy, wz + 0.04), w3.C_HD_WOOD_DK, ch=0.01)
-    cbox(p, "ash_spar", (0.08, 0.48, 0.16), (wx + 0.26, wy, wz + 0.04), w3.C_HD_WOOD_DK, ch=0.01)
-    # Warm steady amber glowing pane on dedicated Lamp node
-    cbox(lamp_p, "lamp", (0.44, 0.40, 0.06), (wx, wy, wz + 0.05), (0.98, 0.72, 0.28), ch=0.008)
-    # Matching tiny steady side lantern pane facing -X (seen immediately approaching from the line!)
-    cbox(p, "ash_beam", (0.14, 0.07, 0.40), (-1.50, 1.24, 0.44), w3.C_HD_WOOD_DK, ch=0.01)
-    cbox(p, "ash_beam", (0.14, 0.07, 0.40), (-1.50, 0.88, 0.44), w3.C_HD_WOOD_DK, ch=0.01)
-    cbox(lamp_p, "lamp", (0.06, 0.30, 0.32), (-1.50, 1.06, 0.44), (0.98, 0.72, 0.28), ch=0.006)
+    # Two broad timber steps facing the approach (+Z), legs grounded to -1.52 m
+    for sy, sz in ((-0.22, 2.40), (-0.50, 2.78)):
+        cbox(p, "ash_beam", (1.28, 0.08, 0.34), (0.0, sy, sz), w3.C_HD_WOOD_LT, ch=0.015)
+        for sx in (-0.52, 0.52):
+            sh = sy - (-1.52)
+            cbox(p, "ash_spar", (0.12, sh, 0.12), (sx, -1.52 + sh * 0.5, sz), w3.C_HD_WOOD_DK, ch=0.012)
 
 
-def _add_sod_roof_and_bent_rod(p):
-    """Low squat mossy sod roof + ONE bent burnt-black lightning rod (distinct from tall needles)."""
-    for sx in (-1.66, 1.66):
-        gcyl(p, "ash_beam", 0.09, 0.09, 2.98, segs=8, at=(sx, 1.90, 0.0), rot=(math.pi / 2, 0, 0), color=w3.C_HD_WOOD_DK)
-    for sz in (-1.40, 1.40):
-        gcyl(p, "ash_beam", 0.08, 0.08, 3.30, segs=8, at=(0.0, 1.88, sz), rot=(0, math.pi / 2, 0), color=w3.C_HD_WOOD_DK)
-    cbox(p, "canvas", (3.38, 0.22, 2.90), (0.0, 1.96, 0.0), C_SOD_EDGE, ch=0.06)
-    for sx in (-1.0, 1.0):
-        x_e = sx * 1.76
-        if sx < 0:
-            p00, p10, p11, p01 = (x_e, 1.92, -1.48), (0.0, 2.40, -1.48), (0.0, 2.40, 1.48), (x_e, 1.92, 1.48)
-        else:
-            p00, p10, p11, p01 = (0.0, 2.40, -1.48), (x_e, 1.92, -1.48), (x_e, 1.92, 1.48), (0.0, 2.40, 1.48)
-        w3.canvas_sheet(p, "canvas", p00, p10, p11, p01, thick=0.22, sag=-0.09, nx=4, nz=4,
-                        stripe_v=None, color=C_SOD_TOP, sag_dir=(0, -1, 0))
-    # Low stone chimney stub
-    cbox(p, "canvas", (0.48, 0.62, 0.48), (-0.78, 2.40, -0.58), C_GRANITE_B, ch=0.03)
-    cbox(p, "canvas", (0.58, 0.10, 0.58), (-0.78, 2.74, -0.58), C_GRANITE_A, ch=0.02)
+def _board_col(idx):
+    return (C_BOARD_A, C_BOARD_B, C_BOARD_C)[idx % 3]
 
-    # ONE thick bent burnt-black lightning rod rising off the roof ridge (NOT tall/straight like needles!)
-    cbox(p, "canvas", (0.44, 0.22, 0.44), (0.52, 2.34, 0.18), C_IRON_BURNT, ch=0.03)
-    rod_pts = [
-        (0.52, 2.38, 0.18),
-        (0.54, 3.18, 0.18),
-        (0.68, 3.68, 0.22),
-        (1.26, 4.18, 0.30),
-        (1.52, 4.86, 0.34),
-    ]
-    w3.rope_poly(p, "canvas", rod_pts, r=0.062, segs=7, color=C_IRON_BURNT)
-    # Two ribbed brown glazed ceramic insulators on the +X wall carrying the down-cable inside
-    for iy, iz in ((1.62, 0.18), (1.36, -0.18)):
-        gcyl(p, "canvas", 0.065, 0.065, 0.14, segs=8, at=(1.58, iy, iz), rot=(0, math.pi / 2, 0), color=C_INSULATOR)
-        ring_g(p, "canvas", 0.05, 0.095, 0.04, segs=8, at=(1.60, iy, iz), rot=(0, math.pi / 2, 0), color=C_INSULATOR)
+
+def _add_board_walls_and_lamp_door(p, lamp_p):
+    """Upright silver-grey boards with vertical gaps; whole doorway glows steady amber."""
+    # Four sturdy corner posts (ash_spar) + horizontal sill & top plate rails (ash_beam)
+    for sx in (-1.44, 1.44):
+        for sz in (-1.18, 1.18):
+            cbox(p, "ash_spar", (0.14, 1.88, 0.14), (sx, 1.04, sz), w3.C_HD_WOOD_DK, ch=0.015)
+    for sz in (-1.18, 1.18):
+        cbox(p, "ash_beam", (3.02, 0.12, 0.14), (0.0, 1.92, sz), w3.C_HD_WOOD_DK, ch=0.015)
+        cbox(p, "ash_beam", (3.02, 0.10, 0.14), (0.0, 0.14, sz), w3.C_HD_WOOD_DK, ch=0.012)
+    for sx in (-1.44, 1.44):
+        cbox(p, "ash_beam", (0.14, 0.12, 2.50), (sx, 1.92, 0.0), w3.C_HD_WOOD_DK, ch=0.015)
+        cbox(p, "ash_beam", (0.14, 0.10, 2.50), (sx, 0.14, 0.0), w3.C_HD_WOOD_DK, ch=0.012)
+
+    # Interior warm amber lamp core box slightly inset so glow shines out the open door AND every board gap!
+    cbox(lamp_p, "lamp", (2.68, 1.66, 2.18), (0.0, 1.00, 0.0), C_AMBER, ch=0.02)
+
+    # Upright weathered grey boards with ~3.5 cm gaps between boards!
+    # Back wall (-Z)
+    for i in range(11):
+        bx = -1.28 + i * 0.256
+        bh = 1.76 + (0.04 if i % 2 else 0.0)
+        cbox(p, "ash_spar", (0.215, bh, 0.055), (bx, 0.99, -1.19), _board_col(i), ch=0.008)
+
+    # Left (-X) and Right (+X) walls
+    for side_i, sx in enumerate((-1.45, 1.45)):
+        for i in range(9):
+            bz = -1.00 + i * 0.25
+            bh = 1.76 + (0.03 if (i + side_i) % 2 else -0.02)
+            cbox(p, "ash_spar", (0.055, bh, 0.212), (sx, 0.99, bz), _board_col(i + side_i * 2), ch=0.008)
+
+    # Front wall (+Z): wide open doorway (x = -0.52 .. +0.52, full height!)
+    for fx_list in ((-1.30, -1.04, -0.78, -0.54), (0.54, 0.78, 1.04, 1.30)):
+        for i, fx in enumerate(fx_list):
+            cbox(p, "ash_spar", (0.215, 1.76, 0.055), (fx, 0.99, 1.19), _board_col(i + 1), ch=0.008)
+    # Horizontal door lintel beam & side jamb posts framing the bright amber doorway
+    cbox(p, "ash_beam", (1.28, 0.12, 0.14), (0.0, 1.84, 1.20), w3.C_HD_WOOD_DK, ch=0.015)
+
+    # Heavy weathered plank door hinged at +0.52, swung wide open OUTWARD (+X, +Z) so bell & glow stay clear
+    ang_d = 0.88
+    dx_step = -math.cos(ang_d) * 0.145
+    dz_step = math.sin(ang_d) * 0.145
+    for di in range(4):
+        d = di + 0.35
+        dx = 0.56 + abs(dx_step) * d
+        dz = 1.24 + dz_step * d
+        cbox(p, "ash_spar", (0.155, 1.72, 0.07), (dx, 0.96, dz), _board_col(di + 2), ch=0.008, rot=(0, 0, ang_d))
+    mid_d = 1.85
+    for ly in (0.48, 1.44):
+        cbox(p, "ash_beam", (0.64, 0.10, 0.11),
+             (0.56 + abs(dx_step) * mid_d, ly, 1.24 + dz_step * mid_d),
+             w3.C_HD_WOOD_DK, ch=0.008, rot=(0, 0, ang_d))
+
+    # Vertical board infill under the curved tarred-canvas roof ends (slight dark gap kept sealed)
+    for gz in (-1.18, 1.18):
+        for i in range(9):
+            bx = -1.08 + i * 0.27
+            t = 1.0 - (bx / 1.35) ** 2
+            h = max(0.10, 0.56 * t)
+            cbox(p, "ash_spar", (0.23, h, 0.05), (bx, 1.92 + h * 0.5, gz), _board_col(i), ch=0.006)
+
+
+def _add_bent_pole_tarred_roof_and_rod(p):
+    """Dark tarred canvas stretched over curved bent wooden hoop poles, lashed to iron pegs."""
+    # Three curved bent-pole ribs arching low & squat over the hut (peak y = 2.48 m)
+    for rz in (-1.28, 0.0, 1.28):
+        pts = []
+        for i in range(9):
+            t = i / 8.0
+            ang = math.pi * (0.12 + 0.76 * t)
+            x = -math.cos(ang) * 1.88
+            y = 1.82 + math.sin(ang) * 0.68
+            pts.append((x, y, rz))
+        w3.rope_poly(p, "ash_beam", pts, r=0.055, segs=6, color=w3.C_HD_WOOD_DK)
+
+    # Dark tarred canvas shell stretched smoothly across the curved poles (sagging slightly between ribs)
+    nx = 8
+    nz = 6
+    ht = 0.025
+    top_g, bot_g = [], []
+    for j in range(nz + 1):
+        tv = j / float(nz)
+        z = -1.42 + 2.84 * tv
+        sag_z = 0.045 * abs(math.sin(tv * math.pi * 2.0))
+        rt, rb = [], []
+        for i in range(nx + 1):
+            tu = i / float(nx)
+            ang = math.pi * (0.09 + 0.82 * tu)
+            x = -math.cos(ang) * 1.96
+            y = 1.86 + math.sin(ang) * 0.71 - sag_z
+            nrm_x = -math.cos(ang) * 0.35
+            nrm_y = math.sin(ang)
+            nl = math.hypot(nrm_x, nrm_y) or 1.0
+            nrm_x /= nl
+            nrm_y /= nl
+            rt.append(p.bm.verts.new(w3.g(x + nrm_x * ht, y + nrm_y * ht, z)))
+            rb.append(p.bm.verts.new(w3.g(x - nrm_x * ht, y - nrm_y * ht, z)))
+        top_g.append(rt)
+        bot_g.append(rb)
+    faces = []
+    for j in range(nz):
+        for i in range(nx):
+            ft = p.bm.faces.new((top_g[j][i], top_g[j][i + 1], top_g[j + 1][i + 1], top_g[j + 1][i]))
+            fb = p.bm.faces.new((bot_g[j][i + 1], bot_g[j][i], bot_g[j + 1][i], bot_g[j + 1][i + 1]))
+            col = C_TAR_EDGE if (i == 0 or i == nx - 1 or j == 0 or j == nz - 1) else C_TAR_CANVAS
+            p.paint([ft, fb], "canvas", col)
+            faces.extend([ft, fb])
+    for i in range(nx):
+        p.paint([
+            p.bm.faces.new((bot_g[0][i], bot_g[0][i + 1], top_g[0][i + 1], top_g[0][i])),
+            p.bm.faces.new((top_g[nz][i], top_g[nz][i + 1], bot_g[nz][i + 1], bot_g[nz][i])),
+        ], "canvas", C_TAR_EDGE)
+    for j in range(nz):
+        p.paint([
+            p.bm.faces.new((top_g[j][0], top_g[j + 1][0], bot_g[j + 1][0], bot_g[j][0])),
+            p.bm.faces.new((bot_g[j][nx], bot_g[j + 1][nx], top_g[j + 1][nx], top_g[j][nx])),
+        ], "canvas", C_TAR_EDGE)
+
+    # Hemp hold-down ropes lashed over the tarred canvas down to forged iron pegs on the deck edges!
+    for rz in (-0.92, 0.0, 0.92):
+        for sx in (-1.0, 1.0):
+            ex = sx * 1.86
+            px = sx * 1.78
+            w3.rope_poly(p, "canvas", [
+                (ex, 1.98, rz),
+                (px + sx * 0.08, 1.10, rz),
+                (px, 0.16, rz),
+            ], r=0.024, segs=5, color=C_HEMP)
+            # Iron peg driven into deck rim
+            gcyl(p, "canvas", 0.032, 0.024, 0.24, segs=6, at=(px, 0.12, rz),
+                 rot=(0.0, sx * 0.25, 0.0), color=C_IRON_BURNT)
+
+    # ONE thick bent burnt-black lightning rod rising off the curved roof (same loved silhouette!)
+    cbox(p, "canvas", (0.42, 0.16, 0.42), (0.38, 2.48, 0.16), C_IRON_BURNT, ch=0.025)
     w3.rope_poly(p, "canvas", [
-        (0.62, 2.78, 0.18),
-        (1.76, 2.10, 0.22),
-        (1.66, 1.64, 0.18),
-        (1.66, 1.38, -0.18),
-        (1.42, 1.26, -0.18),
+        (0.38, 2.48, 0.16),
+        (0.42, 3.22, 0.16),
+        (0.60, 3.74, 0.22),
+        (1.20, 4.24, 0.30),
+        (1.48, 4.92, 0.34),
+    ], r=0.064, segs=7, color=C_IRON_BURNT)
+    # Glazed brown ceramic insulators + grounding cable down the +X board wall
+    for iy, iz in ((1.58, 0.18), (1.30, -0.18)):
+        gcyl(p, "canvas", 0.065, 0.065, 0.14, segs=8, at=(1.54, iy, iz), rot=(0, math.pi / 2, 0), color=C_INSULATOR)
+        ring_g(p, "canvas", 0.05, 0.095, 0.04, segs=8, at=(1.56, iy, iz), rot=(0, math.pi / 2, 0), color=C_INSULATOR)
+    w3.rope_poly(p, "canvas", [
+        (0.50, 2.86, 0.16),
+        (1.76, 2.18, 0.22),
+        (1.64, 1.60, 0.18),
+        (1.64, 1.32, -0.18),
+        (1.42, 1.20, -0.18),
     ], r=0.024, segs=5, color=C_IRON_BURNT)
 
 
 def _add_front_bench_and_props(p, detail=True):
-    """Bench out front with glass jars, brass caps, rubber boots, glove on nail, spark balls."""
-    bx, bz = 0.98, 1.62
-    cbox(p, "ash_beam", (1.48, 0.07, 0.42), (bx, 0.48, bz), w3.C_HD_WOOD_LT, ch=0.014)
-    for lx in (-0.56, 0.56):
-        cbox(p, "ash_spar", (0.10, 0.40, 0.34), (bx + lx, 0.28, bz), w3.C_HD_WOOD_DK, ch=0.012)
-    for sx in (-0.18, 0.18):
-        cbox(p, "ash_spar", (0.06, 0.34, 0.14), (SPOOL_PIVOT[0] + sx, 0.66, SPOOL_PIVOT[2]), w3.C_HD_WOOD_DK, ch=0.01)
+    """Oversized ~1/3 larger bench, jars, boots, glove on the approach (-X, +Z) side in the door glow."""
+    bx, bz = -0.98, 1.66
+    cbox(p, "ash_beam", (1.68, 0.09, 0.54), (bx, 0.56, bz), w3.C_HD_WOOD_LT, ch=0.016)
+    for lx in (-0.64, 0.64):
+        cbox(p, "ash_spar", (0.12, 0.48, 0.44), (bx + lx, 0.30, bz), w3.C_HD_WOOD_DK, ch=0.014)
+    for sx in (-0.22, 0.22):
+        cbox(p, "ash_spar", (0.07, 0.42, 0.16), (SPOOL_PIVOT[0] + sx, 0.78, SPOOL_PIVOT[2]), w3.C_HD_WOOD_DK, ch=0.012)
 
     bx_w, by_w, bz_w = BELL_PIVOT
-    gbeam(p, "ash_beam", (bx_w, by_w + 0.12, 1.22), (bx_w, by_w + 0.12, bz_w + 0.08), 0.035, w3.C_HD_WOOD_DK)
-    gbeam(p, "canvas", (bx_w, by_w + 0.12, bz_w), (bx_w, by_w, bz_w), 0.018, C_HEMP)
+    gbeam(p, "ash_beam", (bx_w, by_w + 0.14, 1.18), (bx_w, by_w + 0.14, bz_w + 0.10), 0.04, w3.C_HD_WOOD_DK)
+    gbeam(p, "canvas", (bx_w, by_w + 0.14, bz_w), (bx_w, by_w, bz_w), 0.020, C_HEMP)
 
     if not detail:
         return
 
+    # Three ~1/3 larger glass jars with brass caps sitting on the bench right beside the lit door
     for jx, jz, jh, jr in (
-        (bx - 0.52, bz - 0.05, 0.24, 0.068),
-        (bx - 0.34, bz + 0.06, 0.20, 0.058),
-        (bx - 0.46, bz + 0.09, 0.27, 0.062),
+        (bx + 0.54, bz - 0.08, 0.32, 0.092),
+        (bx + 0.34, bz + 0.08, 0.27, 0.078),
+        (bx + 0.48, bz + 0.12, 0.36, 0.084),
     ):
-        gcyl(p, "canvas", jr, jr, jh, segs=10, at=(jx, 0.51 + jh * 0.5, jz), color=C_GLASS)
-        gcyl(p, "canvas", jr * 0.82, jr * 0.82, 0.045, segs=10, at=(jx, 0.51 + jh + 0.02, jz), color=C_BRASS)
+        gcyl(p, "canvas", jr, jr, jh, segs=10, at=(jx, 0.60 + jh * 0.5, jz), color=C_GLASS)
+        gcyl(p, "canvas", jr * 0.82, jr * 0.82, 0.06, segs=10, at=(jx, 0.60 + jh + 0.025, jz), color=C_BRASS)
 
-    for rx_off, ryaw in ((-1.10, 0.12), (-0.90, -0.06)):
-        cbox(p, "canvas", (0.12, 0.10, 0.28), (rx_off, 0.14, 1.56), C_RUBBER, ch=0.02, rot=(0, 0, ryaw))
-        gcyl(p, "canvas", 0.065, 0.072, 0.28, segs=8, at=(rx_off, 0.30, 1.48), color=C_RUBBER)
+    # Thick dark rubber boots (~1/3 larger) right in the warm spill in front of the door threshold
+    for rx_off, ryaw in ((0.18, 0.16), (0.44, -0.08)):
+        cbox(p, "canvas", (0.16, 0.14, 0.38), (rx_off, 0.16, 1.66), C_RUBBER, ch=0.025, rot=(0, 0, ryaw))
+        gcyl(p, "canvas", 0.088, 0.096, 0.38, segs=8, at=(rx_off, 0.37, 1.56), color=C_RUBBER)
 
-    # One glove on a nail cleanly separated from the spark balls
-    gbeam(p, "canvas", (-0.54, 1.18, 1.24), (-0.54, 1.20, 1.36), 0.016, C_IRON_BURNT)
-    cbox(p, "canvas", (0.13, 0.22, 0.05), (-0.54, 1.06, 1.34), C_GLOVE, ch=0.016)
-    cbox(p, "canvas", (0.05, 0.09, 0.04), (-0.45, 1.08, 1.34), C_GLOVE, ch=0.012, rot=(0, 0, 0.4))
+    # One ~1/3 larger work glove hanging on a nail beside the glowing door jamb (-X side)
+    gbeam(p, "canvas", (-0.62, 1.44, 1.20), (-0.62, 1.46, 1.34), 0.02, C_IRON_BURNT)
+    cbox(p, "canvas", (0.18, 0.30, 0.07), (-0.62, 1.29, 1.32), C_GLOVE, ch=0.02)
+    cbox(p, "canvas", (0.07, 0.12, 0.05), (-0.50, 1.31, 1.32), C_GLOVE, ch=0.015, rot=(0, 0, 0.4))
 
-    for sx in (-0.22, 0.22):
-        gbeam(p, "canvas", (bx_w + sx, by_w - 0.14, 1.22), (bx_w + sx, by_w - 0.14, bz_w), 0.018, C_IRON_BURNT)
-        gcyl(p, "canvas", 0.058, 0.058, 0.095, segs=10, at=(bx_w + sx, by_w - 0.14, bz_w), color=C_BRASS)
+    # Two fixed brass spark-gap balls flanking Hit_bell
+    for sx in (-0.24, 0.24):
+        gbeam(p, "canvas", (bx_w + sx, by_w - 0.16, 1.18), (bx_w + sx, by_w - 0.16, bz_w), 0.02, C_IRON_BURNT)
+        gcyl(p, "canvas", 0.068, 0.068, 0.11, segs=10, at=(bx_w + sx, by_w - 0.16, bz_w), color=C_BRASS)
 
 
 def _add_hit_bell(parent):
-    """Small brass warning bell between the two spark-gap balls, pivoted on axis X."""
     bp = Part("Hit_bell")
     cx, cy, cz = BELL_PIVOT
-    gcyl(bp, "cast_bronze", 0.135, 0.052, 0.20, segs=12, at=(cx, cy - 0.14, cz), color=C_BRASS)
-    ring_g(bp, "cast_bronze", 0.105, 0.142, 0.03, segs=12, at=(cx, cy - 0.23, cz), color=C_BRASS)
-    gcyl(bp, "cast_bronze", 0.032, 0.032, 0.06, segs=8, at=(cx, cy - 0.26, cz), color=C_IRON_BURNT)
+    gcyl(bp, "cast_bronze", 0.155, 0.060, 0.23, segs=12, at=(cx, cy - 0.15, cz), color=C_BRASS)
+    ring_g(bp, "cast_bronze", 0.12, 0.165, 0.035, segs=12, at=(cx, cy - 0.26, cz), color=C_BRASS)
+    gcyl(bp, "cast_bronze", 0.038, 0.038, 0.07, segs=8, at=(cx, cy - 0.29, cz), color=C_IRON_BURNT)
     w3.finish_pivot(bp, BELL_PIVOT, parent=parent, weather=False)
 
 
 def _add_hit_spool(parent):
-    """Coiled copper wire spool on the front bench cradle, pivoted on axis X."""
     sp = Part("Hit_spool")
     cx, cy, cz = SPOOL_PIVOT
-    for sx in (-0.14, 0.14):
-        gcyl(sp, "cast_bronze", 0.21, 0.21, 0.032, segs=14, at=(cx + sx, cy, cz),
+    for sx in (-0.17, 0.17):
+        gcyl(sp, "cast_bronze", 0.27, 0.27, 0.038, segs=14, at=(cx + sx, cy, cz),
              rot=(0, math.pi / 2, 0), color=w3.C_HD_WOOD_DK)
-    gcyl(sp, "cast_bronze", 0.155, 0.155, 0.25, segs=14, at=(cx, cy, cz),
+    gcyl(sp, "cast_bronze", 0.20, 0.20, 0.30, segs=14, at=(cx, cy, cz),
          rot=(0, math.pi / 2, 0), color=C_COPPER)
-    gcyl(sp, "cast_bronze", 0.028, 0.028, 0.44, segs=8, at=(cx, cy, cz),
+    gcyl(sp, "cast_bronze", 0.034, 0.034, 0.54, segs=8, at=(cx, cy, cz),
          rot=(0, math.pi / 2, 0), color=C_IRON_BURNT)
     w3.finish_pivot(sp, SPOOL_PIVOT, parent=parent, weather=False)
 
@@ -286,11 +320,11 @@ def build(detail=True):
     base = Part("Base")
     lamp_p = Part("Lamp")
     _add_post_platform_and_steps(base)
-    _add_walls_door_and_window(base, lamp_p)
-    _add_sod_roof_and_bent_rod(base)
+    _add_board_walls_and_lamp_door(base, lamp_p)
+    _add_bent_pole_tarred_roof_and_rod(base)
     _add_front_bench_and_props(base, detail=detail)
     w3.finish_pivot(base, (0.0, 0.0, 0.0), parent=root)
-    w3.finish_pivot(lamp_p, (0.96, 1.12, 1.29), parent=root, weather=False)
+    w3.finish_pivot(lamp_p, (0.0, 1.00, 0.0), parent=root, weather=False)
     _add_hit_bell(root)
     _add_hit_spool(root)
     return root
@@ -318,7 +352,7 @@ def main():
     w3.export_w3(near_root, "w3_lightning_hut", max_tris=12000, max_draws=6)
     _export_dec(near_root, "w3_lightning_hut_lod1", ratio=0.52, max_tris=7000)
     lod2_root = build(detail=False)
-    _export_dec(lod2_root, "w3_lightning_hut_lod2", ratio=0.36, max_tris=4000)
+    _export_dec(lod2_root, "w3_lightning_hut_lod2", ratio=0.40, max_tris=4000)
 
 
 if __name__ == "__main__":
