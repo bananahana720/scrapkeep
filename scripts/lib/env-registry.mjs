@@ -39,6 +39,7 @@ export const TOOLING_ENV_KEYS = Object.freeze([
   "XDG_CONFIG_HOME",
   "XDG_DATA_HOME",
   "XDG_RUNTIME_DIR",
+  "XDG_STATE_HOME",
   "npm_execpath",
 ]);
 

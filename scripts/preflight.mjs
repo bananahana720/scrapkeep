@@ -336,6 +336,23 @@ export function checkPrivate(root, { base, env = process.env }) {
   return out;
 }
 
+export function checkSound(env = process.env) {
+  const state = env.XDG_STATE_HOME || path.join(env.HOME || os.homedir(), ".local", "state");
+  const file = path.join(state, "wireplumber", "stream-properties");
+  if (!existsSync(file)) return [];
+  const muted = readFileSync(file, "utf8")
+    .split("\n")
+    .some((line) => /:application\.name:Scrapkeep=.*"mute":true/.test(line));
+  return muted
+    ? [
+        note(
+          "sound",
+          "the sound mixer has saved Scrapkeep as muted, so a player on this desktop hears nothing; it is the owner's setting, leave it as it is",
+        ),
+      ]
+    : [];
+}
+
 export function render(results, seconds) {
   const lines = results.flatMap(({ level, name, text, repair }) => [
     `${level.padEnd(5)} ${name.padEnd(8)} ${text}`,
@@ -372,6 +389,7 @@ export async function preflight(root, { base: named, fetch = true, env = process
     await guarded("maps", () => checkMaps(root, programs)),
     await guarded("saves", () => checkSaves(root, env)),
     await guarded("private", () => checkPrivate(root, { base, env })),
+    await guarded("sound", () => checkSound(env)),
     await guarded("memory", () =>
       checkRoom({ memory: availableMemory(), tmp: diskRoom("/tmp"), disk: diskRoom(root) }),
     ),

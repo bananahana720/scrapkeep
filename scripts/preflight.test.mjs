@@ -10,6 +10,7 @@ import {
   checkBase,
   checkRoom,
   checkSaves,
+  checkSound,
   defaultBase,
   render,
   summarizeCpuq,
@@ -128,6 +129,32 @@ test("a missing word list is said out loud", () => {
       /does not exist/,
     );
   });
+});
+
+test("a saved mute is one note, and no saved mixer state is silence", () => {
+  const state = mkdtempSync(path.join(os.tmpdir(), "preflight-sound-"));
+  const env = { XDG_STATE_HOME: state };
+  const save = (name, mute) => {
+    mkdirSync(path.join(state, "wireplumber"), { recursive: true });
+    writeFileSync(
+      path.join(state, "wireplumber", "stream-properties"),
+      `[stream-properties]\nOutput/Audio:application.name:${name}={"volume":1.0, "mute":${mute}}\n`,
+    );
+  };
+  try {
+    assert.deepEqual(checkSound(env), []);
+    save("Scrapkeep", true);
+    assert.deepEqual(
+      checkSound(env).map(({ level }) => level),
+      ["note"],
+    );
+    save("Scrapkeep", false);
+    assert.deepEqual(checkSound(env), []);
+    save("scrapkeep-native-proofs", true);
+    assert.deepEqual(checkSound(env), []);
+  } finally {
+    rmSync(state, { recursive: true, force: true });
+  }
 });
 
 test("state folders outside the worktree are named, the usual ones are left alone", () => {
