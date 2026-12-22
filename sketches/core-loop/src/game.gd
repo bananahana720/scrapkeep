@@ -95,16 +95,12 @@ const MOTION_STATIC_SPECS := [
 	[WORLD_FX_PATH, "preferred"],
 	[FLOURISH_PLAYER_PATH, "reduced_motion"],
 ]
-const GAMEPLAY_BG_PATHS := [
+const PARK_BG_PATHS := [
 	CLASS_CARD_PATH,
 	CLASS_PREVIEW_PATH,
+	PLAYER_BALL_PATH,
+	CHASE_CAMERA_PATH,
 	WORLD_PATH,
-	COMBAT_PATH,
-	BUILD_PATH,
-	PRESENTATION_PATH,
-	BAKE_WARM_PATH,
-	HUD_PATH,
-	BOSS_PATH,
 	CONTEXT_PATH,
 	RUN_STATE_PATH,
 	BEACON_PATH,
@@ -116,6 +112,14 @@ const GAMEPLAY_BG_PATHS := [
 	OPENING_PATH,
 	WORLD_LOOK_PATH,
 	WORLD_FX_PATH,
+]
+const GAMEPLAY_BG_PATHS := [
+	COMBAT_PATH,
+	BUILD_PATH,
+	PRESENTATION_PATH,
+	BAKE_WARM_PATH,
+	HUD_PATH,
+	BOSS_PATH,
 	SCREEN_BUSY_PATH,
 	GRAPHICS_PRESET_PATH,
 	RADIO_DECK_PATH,
@@ -179,7 +183,6 @@ var ground_behind_menu := false
 var _park_covered := false
 var _first_start := false
 var _cache_marker := ""
-var _chase_mask := 0
 var dev := false:
 	set(value):
 		dev = value
@@ -268,6 +271,7 @@ var _pending_play_action := ""
 var _pending_pilot := -1
 var _gameplay_bg_queue: Array[String] = []
 var _gameplay_bg_inflight := ""
+var _park_scripts_total := 0
 var _gameplay_bg_total := 0
 var _gameplay_bg_done := 0
 var _gameplay_setup_step := -1
@@ -393,7 +397,7 @@ func _ready() -> void:
 			# Use its timestamp only for installations predating our marker.
 			_cache_marker = path + ".ready"
 			var launched := floori(Time.get_unix_time_from_system() - Time.get_ticks_msec() * 0.001)
-			_first_start = not FileAccess.file_exists(path) or (not FileAccess.file_exists(_cache_marker) and FileAccess.get_modified_time(path) > launched)
+			_first_start = not FileAccess.file_exists(_cache_marker) and (not FileAccess.file_exists(path) or FileAccess.get_modified_time(path) > launched)
 			_boot("first_start=%s" % _first_start)
 		var timeline := AppShell.flag_value("--film-timeline=", "", true)
 		if timeline != "" and OS.has_feature("editor"):
@@ -411,7 +415,7 @@ func _ready() -> void:
 
 # The card and title deck cover the chase camera. Only undo our own change.
 func cover_park(covered: bool) -> void:
-	if covered and _chase_mask:
+	if covered and _first_start:
 		return
 	if covered == _park_covered:
 		return
@@ -568,7 +572,20 @@ func _step_menu_music(delta: float) -> void:
 
 
 func _begin_gameplay_bg_load() -> void:
+	if not test_mode and not AppShell.headless():
+		var assets := preload("res://src/presentation/park_assets.gd").new()
+		add_child(assets)
+		assets.start(ctx.stages, events)
+		_boot("park_assets=%d" % assets.assigned_count())
 	_gameplay_bg_queue.clear()
+	for path in PARK_BG_PATHS:
+		_gameplay_bg_queue.append(path)
+	var worlds: Array = ctx.stages.worlds()
+	if not worlds.is_empty():
+		var key := Worlds.scenery_of(int(worlds[0]))
+		if SCENERY_PATHS.has(key):
+			_gameplay_bg_queue.append(SCENERY_PATHS[key])
+	_park_scripts_total = _gameplay_bg_queue.size()
 	for path in GAMEPLAY_BG_PATHS:
 		_gameplay_bg_queue.append(path)
 	# The lantern is the first thing to use these shader and texture sets.
@@ -583,8 +600,14 @@ func _begin_gameplay_bg_load() -> void:
 func _step_gameplay_bg_load() -> void:
 	if _gameplay_ready or not _menu_ready:
 		return
-	if _gameplay_setup_step >= 0:
+	# The player and park can be assembled while the same loader continues
+	# through combat and presentation. Keep script requests serial.
+	var loaded := _gameplay_bg_done == _gameplay_bg_total
+	if _gameplay_setup_step < 0 and _gameplay_bg_done >= _park_scripts_total:
+		_gameplay_setup_step = 0
+	if _gameplay_setup_step >= 0 and (_gameplay_setup_step < 2 or loaded):
 		_run_gameplay_setup_step()
+	if loaded:
 		if play_pending() and not _gameplay_ready and screens != null:
 			screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
 		return
@@ -596,6 +619,7 @@ func _step_gameplay_bg_load() -> void:
 				return
 			ResourceLoader.THREAD_LOAD_LOADED:
 				_bg_loaded[_gameplay_bg_inflight] = ResourceLoader.load_threaded_get(_gameplay_bg_inflight)
+				_boot("loaded " + _gameplay_bg_inflight.get_file())
 				_gameplay_bg_done += 1
 				_gameplay_bg_inflight = ""
 			_:
@@ -629,7 +653,6 @@ func _step_gameplay_bg_load() -> void:
 		# Read the workshop and pause menu while we build the world.
 		for step in RUN_MENU_STEPS:
 			_bg_queue.append(MENU_PATHS[step])
-		_gameplay_setup_step = 0
 
 
 func _run_gameplay_setup_step() -> void:
@@ -673,10 +696,9 @@ func _setup_gameplay_run() -> void:
 	add_child(camera)
 	camera.setup(player, tuning)
 	camera.apply_look_settings(settings_store())
-	if _first_start:
-		_chase_mask = camera.cam.cull_mask
-		camera.cam.cull_mask = 0
-		cover_park(false)
+	# The opaque menu covers the chase view. Draw each addition as it arrives
+	# so the first park does not submit every surface on the reveal frame.
+	cover_park(false)
 	beacon = _take_script(BEACON_PATH).new()
 	beacon.name = "Beacon"
 	add_child(beacon)
@@ -1249,7 +1271,7 @@ func workshop() -> Node:
 
 # Poll one ResourceLoader.load_threaded_request at a time; parallel preload requests deadlock in Godot.
 func _step_menu_modules_later() -> void:
-	if not _gameplay_ready and _gameplay_setup_step < 0:
+	if not _gameplay_ready and _gameplay_bg_done < _gameplay_bg_total:
 		return
 	if not _bg_inflight.is_empty():
 		match ResourceLoader.load_threaded_get_status(_bg_inflight):
@@ -1323,8 +1345,8 @@ func _ensure_next_world_scenery(stage: int) -> void:
 
 
 func _on_flow_changed_world_hooks(state: String) -> void:
-	if _chase_mask and state not in ["title", "class_select"] and launch_take != null and not launch_take.busy():
-		_restore_chase()
+	if _first_start and state not in ["title", "class_select"] and launch_take != null and not launch_take.busy():
+		_first_start = false
 	if state == "gates" and ctx != null and ctx.run != null:
 		_ensure_next_world_scenery(ctx.run.stage)
 
@@ -1985,7 +2007,7 @@ func _on_flow_changed(_state: String) -> void:
 
 func walk_input(live: bool) -> void:
 	if live:
-		_restore_chase()
+		_first_start = false
 	if keyboard != null:
 		keyboard.enabled = live
 		keyboard.walk = live
@@ -2089,16 +2111,9 @@ func _first_ground_ready() -> bool:
 	var ground = ctx.terrain.park_ground(1)
 	if ground == null or not ground.can_process():
 		return true
-	if _first_start and world.preparing_machines(1):
+	if world.preparing_machines(1):
 		return false
 	return ctx.terrain.is_ready(1)
-
-
-func _restore_chase() -> void:
-	if _chase_mask:
-		camera.cam.cull_mask = _chase_mask
-		_chase_mask = 0
-		_first_start = false
 
 
 func first_start() -> bool:
@@ -2149,9 +2164,6 @@ func _dam_drawn() -> bool:
 		var effects := get_node_or_null("WorldFx")
 		if effects != null:
 			effects.prepare_view()
-		if _chase_mask:
-			_restore_chase()
-			return false
 	return ctx.terrain.is_ready(run.stage)
 
 
@@ -2160,9 +2172,12 @@ func _say_first_control() -> void:
 		return
 	_first_control_said = true
 	if not _cache_marker.is_empty() and not FileAccess.file_exists(_cache_marker):
+		DirAccess.make_dir_recursive_absolute(_cache_marker.get_base_dir())
 		var marker := FileAccess.open(_cache_marker, FileAccess.WRITE)
 		if marker != null:
 			marker.close()
+		else:
+			push_warning("Cannot remember first start: " + error_string(FileAccess.get_open_error()))
 	print("SCRAPKEEP_FIRST_CONTROL ms=%d" % Time.get_ticks_msec())
 
 
@@ -2172,7 +2187,7 @@ func _begin_opening() -> void:
 
 
 func _on_take_finished() -> void:
-	_restore_chase()
+	_first_start = false
 	if flow.in_stage():
 		flow.show_start_card()
 

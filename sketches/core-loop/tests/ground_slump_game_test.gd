@@ -146,7 +146,10 @@ func _sample_geometry(state: Dictionary, label: String, elapsed: float) -> void:
 		Vector2(face_x_low + 18.0, face_z_mid),
 		Vector2(face_x_high, face_z_mid),
 	]
-	var vertices: PackedVector3Array = state.overlay.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var ramp := state.overlay.get_child(0) as MeshInstance3D
+	var material := ramp.material_override as ShaderMaterial
+	t.check(label + " uses the tailings surface", material != null and material.shader == load("res://assets/park/tailings.gdshader"))
+	var vertices: PackedVector3Array = ramp.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var progress := clampf(elapsed / fill_s, 0.0, 1.0)
 	for point in points:
 		var expected := _ramp_height(point.x, progress)

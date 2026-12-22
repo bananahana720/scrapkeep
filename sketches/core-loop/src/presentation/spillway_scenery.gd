@@ -135,7 +135,7 @@ const EXPOSED_FACES := {
 	"crib_wall_60x24x6": CONDUIT,
 	"anchor_block_16x28x8": CONDUIT,
 	"dam_apron_kicker": DECK,
-	"landmark_dam": preload("res://assets/park/spillway_glacis.tres"),
+	"landmark_dam": preload("res://assets/park/dam_concrete.tres"),
 }
 const SKY_LIGHT := preload("res://assets/park/spillway_skylight.tres")
 # Each cell holds the actual silhouette and height of the rock or steel overhead.
@@ -189,6 +189,7 @@ const RELIEF_SURFACES := {
 	"ShaleFan": preload("res://assets/park/spillway_scree.tres"),
 	"Foundry": FOUNDRY,
 	"Spindrift": preload("res://assets/park/spillway_chute.tres"),
+	"Outlet": preload("res://assets/park/spillway_jet.tres"),
 	"SeepGarden": preload("res://assets/park/spillway_rosette.tres"),
 	"Drift": preload("res://assets/park/spillway_spray.tres"),
 }

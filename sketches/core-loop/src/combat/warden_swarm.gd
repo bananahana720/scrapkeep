@@ -67,7 +67,9 @@ func mount_offset(warden, mount_clock: float) -> Vector3:
 	if warden.mounting != HEADFRAME:
 		return Vector3.ZERO
 	_prev_clock = clock
-	if warden.staggered():
+	# The brake can outlast the stagger. Finish its stroke before the
+	# bottom dwell takes over, or the collider snaps down the last metres.
+	if warden.staggered() or (dropping and height > 0.0):
 		if not dropping:
 			dropping = true
 			_drop_from = height
