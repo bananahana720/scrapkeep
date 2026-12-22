@@ -70,7 +70,7 @@ func _run() -> void:
 	t.check("no draft on the last impact", not game.build.gates.visible and not game.flow.presenting_gates())
 	for i in int(0.72 * Engine.physics_ticks_per_second):
 		await physics_frame
-	t.check("eye falls and opening stays empty", not game.build.gates.visible)
+	t.check("eye falls and opening stays empty", not game.build.gates.visible and game.build.gates.keep_clear_rects().is_empty())
 	for i in int(0.14 * Engine.physics_ticks_per_second):
 		await physics_frame
 	t.check("choice returns after the quiet", game.flow.presenting_gates() and game.build.gates.visible)

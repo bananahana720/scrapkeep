@@ -52,6 +52,11 @@ func build(w, lamp: Material, iron: Material) -> void:
 	warning.emission = Color("ff562c")
 	warning.emission_energy_multiplier = FlashGuard.emit(1.0)
 	warning.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# The rim follows a steep bank at the yard edge. Keep the rear
+	# arc out of the lens when the camera crosses the slope.
+	warning.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	warning.distance_fade_min_distance = 1.5
+	warning.distance_fade_max_distance = 4.0
 	_boil.material_override = warning
 	_lip.material_override = warning
 	for piece in [_pool, _boil, _lip]:
