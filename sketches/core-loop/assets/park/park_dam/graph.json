@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "aa8db4baa00199bc6c19c485c493c7d0a0a223c6be346e7f0e023966c0223c15",
+  "bake_sha256": "078e7bcbbc1bd523591c924d99b400bcd8ab89d013df29d19c066066c3b69276",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,8 +9,8 @@
       "rule": "sight"
     }
   ],
-  "bytes": 1126823,
-  "edges": 307880,
+  "bytes": 1125693,
+  "edges": 307838,
   "first_failed": "",
   "flags": {
     "deck": 12,
@@ -22,13 +22,13 @@
   },
   "full_visit_m": 1909,
   "full_visit_ratio": "1.743",
-  "graph_sha256": "aae625d1dddede43a8b26611dd4e04140f1ec57e89ce1140bcff654e70bad337",
+  "graph_sha256": "094fbde341af1519237bf92ce58836af8d8f47bbd0e1970af22c2666082e1e33",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 2422,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "f964ced2ac7740c11724eeeb6db107037f56ad480c6ff1f3edc6c5a91363a099",
+  "park_sha256": "4422c8805c809de2189631e59e58004160b3026868cd5fcedf4513bfe180eaf3",
   "pockets": [
     {
       "clear_ring": [],
@@ -215,7 +215,7 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 1095,
-    "farther_share": "0.092",
+    "farther_share": "0.093",
     "ok": true,
     "run": true
   },
@@ -317,11 +317,11 @@
         "viable": true
       }
     ],
-    "count": 113,
+    "count": 114,
     "crossings": {
       "drop": 79,
       "ride": 9,
-      "walk": 193
+      "walk": 194
     },
     "hidden": [
       {

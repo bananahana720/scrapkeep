@@ -23,7 +23,7 @@
    {
     "id": "rim_batch_conveyor",
     "kind": "conveyor",
-    "at": [60.0, -480.0],
+    "at": [2.0, -260.0],
     "yaw_deg": 135.0,
     "phase_s": 7.0
    }
