@@ -26,3 +26,5 @@ assets/music_ace/.gdignore
 # Local evidence (tools write here; the repo-root artifacts/local/ rule does not reach this folder).
 artifacts/local/
 .mcp/
+# The import writes the pictures inside Camp's GLBs out beside them.
+assets/models/camp/**/*.png
