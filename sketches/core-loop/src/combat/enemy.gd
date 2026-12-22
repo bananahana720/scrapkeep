@@ -1243,6 +1243,9 @@ const LIFE_TAGS: Array[StringName] = [
 
 func reset_for_pool() -> void:
 	_dead = true
+	# A new life starts with the same pose as a freshly built hull.
+	basis = Basis.IDENTITY
+	_clear_rank()
 	_knockdown_left = 0.0
 	_lod_shadow_state = -1
 	_status_dense = false
