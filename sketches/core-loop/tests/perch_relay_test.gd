@@ -24,14 +24,17 @@ class Rows extends Node3D:
 	var landmark := Node3D.new()
 
 
-class Bowl:
+# Combat receives a height sampler. Only the relay has the stage map.
+class Ground:
+	func height(_x, _z) -> float:
+		return 128.0
+
+
+class Bowl extends Ground:
 	var beacon := Vector2(0, 470)
 
 	func map():
 		return self
-
-	func height(_x, _z) -> float:
-		return 128.0
 
 
 func _initialize() -> void:
@@ -62,7 +65,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 	arena.add_child(hand)
 	var roller := Roller.new()
 	arena.add_child(roller)
-	hand.setup(roller, bowl, arena, func(): return true, 1.0, spec)
+	hand.setup(roller, Ground.new(), arena, func(): return true, 1.0, spec)
 	hand.set_physics_process(false)
 	hand.set_process(false)
 	var mind = hand.mount_driver
