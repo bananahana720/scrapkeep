@@ -1,7 +1,8 @@
 extends Node3D
 
 # The clock's one long hand. It swings round after the ball, comes down where the floor was marked, and lies there as
-# a ramp up into the Mind. It reads the ball and never writes to it.
+# a ramp up into the Mind. Its last metres are a bridge a ball rolls under, so the hand never walls the Mind off.
+# It reads the ball and never writes to it.
 
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -11,11 +12,13 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 enum Pose { UP, FALLING, DOWN, LIMP }
 
 const ROOT_R := 4.4
+const BRIDGE_R := 9.5
 const TIP_R := 27.0
-const ROOT_UP := 2.7
+const ROOT_UP := 3.2
+const BRIDGE_THICK := 0.5
 const TIP_UP := 0.06
 const TOP_HALF := 1.15
-const FLANK := 0.8
+const FLANK := 0.5
 const RISE := 1.25
 const STEPS := 14
 const LIFT := deg_to_rad(38.0)
@@ -25,6 +28,7 @@ const SINK_SECONDS := 1.4
 const TURN_RATE := 3.4
 const RAISE_RATE := 7.0
 const CLEAR := 1.3
+const UNDER := ROOT_UP - BRIDGE_THICK - CLEAR
 const STRIPES := 5
 const DROP_FROM := 0.86
 
@@ -44,11 +48,11 @@ var _edge: StandardMaterial3D
 static func height_at(r: float) -> float:
 	if r < ROOT_R or r > TIP_R:
 		return 0.0
-	return TIP_UP + (ROOT_UP - TIP_UP) * pow((TIP_R - r) / (TIP_R - ROOT_R), RISE)
+	return TIP_UP + (ROOT_UP - TIP_UP) * pow((TIP_R - maxf(r, BRIDGE_R)) / (TIP_R - BRIDGE_R), RISE)
 
 
 static func half_at(r: float) -> float:
-	return TOP_HALF + height_at(r) * FLANK
+	return TOP_HALF + (height_at(r) * FLANK if r >= BRIDGE_R else 0.0)
 
 
 func _init() -> void:
@@ -135,8 +139,10 @@ func surface(point: Vector3) -> float:
 	var local := point - global_position
 	var r := Vector3(local.x, 0.0, local.z).dot(heading)
 	var off := absf(local.dot(heading.cross(Vector3.UP)))
-	if r < ROOT_R or r > TIP_R or off > half_at(r):
+	if r < ROOT_R or r > TIP_R or off > half_at(r) or (r < BRIDGE_R and local.y < UNDER):
 		return -INF
+	if r < BRIDGE_R:
+		return global_position.y + ROOT_UP
 	return global_position.y + minf(height_at(r), (half_at(r) - off) / FLANK)
 
 
@@ -144,6 +150,8 @@ func over(ball: Vector3, margin: float) -> bool:
 	var local := ball - global_position
 	var r := Vector3(local.x, 0.0, local.z).dot(heading)
 	var off := absf(local.dot(heading.cross(Vector3.UP)))
+	if r < BRIDGE_R - margin and local.y < UNDER:
+		return false
 	return r > ROOT_R - margin and r < TIP_R + margin and off < half_at(clampf(r, ROOT_R, TIP_R)) + margin
 
 
@@ -184,7 +192,7 @@ static func _skin(solid: bool) -> PackedVector3Array:
 	var faces := PackedVector3Array()
 	var rows := []
 	for i in STEPS + 1:
-		var r := lerpf(ROOT_R, TIP_R, float(i) / STEPS)
+		var r := lerpf(BRIDGE_R, TIP_R, float(i) / STEPS)
 		var up := height_at(r)
 		var half := half_at(r)
 		rows.append([Vector3(r, -0.02, -half), Vector3(r, up, -TOP_HALF), Vector3(r, up, TOP_HALF), Vector3(r, -0.02, half)])
@@ -194,6 +202,13 @@ static func _skin(solid: bool) -> PackedVector3Array:
 		if not solid:
 			_quad(faces, rows[i][3], rows[i + 1][3], rows[i + 1][0], rows[i][0])
 	_quad(faces, rows[0][0], rows[0][1], rows[0][2], rows[0][3])
+	var ends := []
+	for r in [ROOT_R, BRIDGE_R]:
+		var low := ROOT_UP - BRIDGE_THICK
+		ends.append([Vector3(r, low, -TOP_HALF), Vector3(r, ROOT_UP, -TOP_HALF), Vector3(r, ROOT_UP, TOP_HALF), Vector3(r, low, TOP_HALF)])
+	for k in 4:
+		_quad(faces, ends[0][k], ends[1][k], ends[1][(k + 1) % 4], ends[0][(k + 1) % 4])
+	_quad(faces, ends[0][0], ends[0][1], ends[0][2], ends[0][3])
 	return faces
 
 
@@ -221,7 +236,7 @@ static func _blade() -> ArrayMesh:
 static func _chevrons() -> ArrayMesh:
 	var faces := PackedVector3Array()
 	for i in STRIPES:
-		var r := lerpf(TIP_R - 3.5, ROOT_R + 4.0, float(i) / (STRIPES - 1))
+		var r := lerpf(TIP_R - 3.5, BRIDGE_R + 2.5, float(i) / (STRIPES - 1))
 		for side in [-1.0, 1.0]:
 			var a := Vector3(r, height_at(r) + 0.05, side * TOP_HALF * 0.95)
 			var b := Vector3(r - 1.6, height_at(r - 1.6) + 0.05, 0.0)

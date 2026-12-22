@@ -1377,6 +1377,11 @@ func _at_ram_speed(speed: float) -> bool:
 	return speed >= SpeedTier.MULTIPLES[SpeedTier.CRUISE] * tuning.tier_cruise()
 
 
+# An open machine counts a slower roll as a hit than anything else does.
+func _rams(enemy: Node3D, speed: float) -> bool:
+	return _at_ram_speed(speed) or (enemy.has_method("ram_from") and speed >= enemy.ram_from())
+
+
 func _bow_ready() -> bool:
 	return state.tier >= SpeedTier.CRUISE or _at_ram_speed(state.planar_speed())
 
@@ -2097,7 +2102,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		redline.spend(STOMP, ball_position(), _landing_force(STOMP, -before.y))
 	elif _rebounding(enemy, before, normal):
 		_rebound(enemy, normal, before, planar, away)
-	elif _at_ram_speed(planar):
+	elif _rams(enemy, planar):
 		if _can_bowl(enemy):
 			var eid := enemy.get_instance_id()
 			_crushing[eid] = true
@@ -2176,7 +2181,7 @@ func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, aw
 	enemy.knock(away + Vector3.UP * 0.2, 6.0 * _landing_mult)
 	enemy.flash()
 	shockwave.emit(enemy.global_position, 0.8)
-	if _at_ram_speed(planar):
+	if _rams(enemy, planar):
 		_strike_body(enemy, RAM, planar, -before.dot(normal))
 		_bowl_if_killed(enemy, away, Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult))
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))

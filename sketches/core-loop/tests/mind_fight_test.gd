@@ -88,6 +88,7 @@ func _walk() -> void:
 	var blows := []
 	var shut_blows := 0
 	var covered_blows := 0
+	var covered_tries := 0
 	var front_blows := 0
 	var closed := 0
 	var frames := 0
@@ -119,7 +120,10 @@ func _walk() -> void:
 			var clear := "ram" if cover == MindGuard.TOP else "slam"
 			var before: int = mod.guard.blows
 			if cover != "":
-				_hit(mod, "slam" if clear == "ram" else "ram")
+				var wrong := "slam" if clear == "ram" else "ram"
+				if MindGuard.way_of(wrong, _game.ctx.player.ball_position().y - mod.room.global_position.y) == cover:
+					covered_tries += 1
+					_hit(mod, wrong)
 				if mod.guard.blows != before:
 					covered_blows += 1
 				if covers.is_empty() or covers.back() != cover:
@@ -140,6 +144,7 @@ func _walk() -> void:
 	_t.eq("a shut guard takes no blow", shut_blows, 0)
 	_t.eq("the last glove takes no blow from the front", front_blows, 0)
 	_t.eq("a blow by the covered way does not count", covered_blows, 0)
+	_t.check("and it was tried", covered_tries > 0, "%d tries" % covered_tries)
 	_t.check("the gloves cover the ram a rammer uses first, then the other way", covers.slice(0, 2) == [MindGuard.SIDES, MindGuard.TOP], "%s" % [covers])
 	for phase in [1, 2, 3]:
 		var cycles: Array = blows.filter(func(b): return b["phase"] == phase).map(func(b): return b["cycle"])

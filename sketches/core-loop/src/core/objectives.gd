@@ -20,6 +20,7 @@ const ROWS := {
 	"line_fight": {"glyph": "cat_defense", "words": "Hook, shoot, smash core"},
 	"mind_dodge": {"glyph": "cat_defense", "words": "Dodge the clock's hand"},
 	"mind_strike": {"glyph": "cat_damage", "words": "Hit it now"},
+	"mind_run_up": {"glyph": "cat_mobility", "words": "Back up, then ram it"},
 	"mind_over": {"glyph": "cat_damage", "words": "Go over the gloves"},
 	"mind_side": {"glyph": "cat_damage", "words": "Go under, hit its side"},
 	"mind_weight": {"glyph": "cat_damage", "words": "Hook a hanging weight"},

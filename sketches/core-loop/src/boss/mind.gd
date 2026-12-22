@@ -49,6 +49,11 @@ const SLAP_AT := deg_to_rad(55.0)
 const SLAP_RANGE := 19.0
 const SLAP_REST := 1.1
 const LOOSE_WARN := 1.0
+# An open Mind counts any honest roll. A ball that leans on its foot is told to back up.
+const RAM_FROM := 6.0
+const FOOT_R := 7.0
+const FOOT_CLEAR := 9.0
+const FOOT_SECONDS := 0.5
 
 var beat := MindBeat.new()
 var guard := MindGuard.new()
@@ -79,6 +84,7 @@ var _loose_since := 0.0
 var _step_off := Vector3.FORWARD
 var _slap_rest := 0.0
 var _behind := false
+var _leaning := 0.0
 
 
 func setup(ctx_ref) -> void:
@@ -144,6 +150,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_struck = false
 	_shut_due = false
 	_behind = false
+	_leaning = 0.0
 	guard = MindGuard.new()
 	beat = MindBeat.new()
 	beat.tempo(1)
@@ -290,6 +297,7 @@ func _physics_process(delta: float) -> void:
 	if not active() or not is_instance_valid(warden) or _in_transition() or clock < Rules.INTRO_SECONDS:
 		return
 	_step_husk_takeover(delta)
+	_step_foot(delta)
 	if phase == 3:
 		room.hang_weights(true)
 	if phase == LAST_PHASE:
@@ -325,6 +333,20 @@ func _rings_lit() -> Array:
 		else:
 			lit.append(0.0)
 	return lit
+
+
+func _step_foot(delta: float) -> void:
+	var ball: Vector3 = ctx.player.ball_position()
+	var out := Vector2(ball.x - warden.global_position.x, ball.z - warden.global_position.z).length()
+	var slow: bool = ctx.player.planar_velocity().length() < RAM_FROM
+	if out > FOOT_CLEAR or (_leaning < FOOT_SECONDS and not (slow and out < FOOT_R)):
+		_leaning = 0.0
+	elif slow:
+		_leaning += delta
+
+
+func ram_from() -> float:
+	return RAM_FROM
 
 
 func guard_open() -> bool:
@@ -704,6 +726,8 @@ func plate_reading(_warden = null) -> Dictionary:
 func job() -> String:
 	if not active() or not is_instance_valid(warden):
 		return ""
+	if guard_open() and not _struck and _leaning >= FOOT_SECONDS:
+		return "mind_run_up"
 	if phase == LAST_PHASE:
 		return "mind_strike" if guard_open() else "mind_behind"
 	if guard_open() and not _struck:
@@ -736,6 +760,7 @@ func objective_text() -> String:
 		return super()
 	return {"mind_dodge": "Keep off the marked line, then hit the Mind while its hand is down.",
 		"mind_strike": "The Mind is open. Hit it.",
+		"mind_run_up": "You are too close to hit it. Back up, then roll into it.",
 		"mind_over": "Its gloves cover the sides. Come in over the top.",
 		"mind_side": "Its gloves cover the top. Hit it from the side.",
 		"mind_weight": "Hook a hanging weight and hold on to jam the clock.",
