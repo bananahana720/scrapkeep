@@ -14,6 +14,7 @@ const Terrain := preload("res://src/world/terrain.gd")
 #   - a line spot lies on the driving line, because its rack hangs on the shoulder within NEAR_ROAD_M of it. Only a spot
 #     further than FAR_FROM_ROAD_M, on another way in, may leave it. That the line itself buys nothing is hook_rack_test's "past";
 #   - not within 12 m of an activity, a contraption or the start of a cable, because both would answer the same roll.
+#   - its whole rack stands 12 m clear of every cable: its start takes each ball near it, and its line is ridden through.
 # Also plants bad rows and asserts the checker rejects them.
 
 const LINES_PATH := "res://assets/park/%s/lines.json"
@@ -24,6 +25,8 @@ const CORRIDOR_CLEAR_Y := 1.6
 const MAX_ROUTE_ANGLE_DEG := 20.0
 const MIN_CLEAR_M := 40.0
 const ROW_CLEAR_M := 12.0
+# From the road point to the far post of the rack, on either shoulder.
+const RACK_REACH_M := 24.0
 const PROBE_SAMPLES := 12
 const NEAR_ROAD_M := 20.0
 const FAR_FROM_ROAD_M := 40.0
@@ -99,6 +102,14 @@ func _run() -> void:
 			var on_site := {"kind": "line", "at": Vector2(site[0], site[1]), "facing": Vector3.BACK}
 			var site_errs := _check_row(on_site, park, terrain, space, exclude, segs, siblings)
 			_report("planted ring on an activity rejected", site_errs.any(func(e: String): return e.begins_with("stands on")), "; ".join(site_errs))
+			var cable: Dictionary = park.park["contraption_rows"].filter(func(line: Dictionary) -> bool: return line["kind"] == "cable")[0]
+			var cable_from := Vector2(cable["from"][0], cable["from"][-1])
+			var cable_to := Vector2(cable["to"][0], cable["to"][-1])
+			var along := (cable_to - cable_from).normalized()
+			for spot: Array in [["halfway along", cable_from.lerp(cable_to, 0.5)], ["with its far post by the start of", cable_from + along.orthogonal() * (RACK_REACH_M + 5.0)]]:
+				var under := {"kind": "line", "at": spot[1], "facing": Vector3(along.x, 0.0, along.y)}
+				var under_errs := _check_row(under, park, terrain, space, exclude, segs, siblings)
+				_report("planted rack %s a cable rejected" % spot[0], under_errs.any(func(e: String): return e.begins_with("hangs in")), "; ".join(under_errs))
 
 	holder.queue_free()
 	await process_frame
@@ -194,6 +205,16 @@ func _check_row(row: Dictionary, park, terrain, space: PhysicsDirectSpaceState3D
 			var gap := at2.distance_to(Vector2(spot[0], spot[spot.size() - 1]))
 			if gap < ROW_CLEAR_M:
 				errs.append("stands on %s (%.1f m < %.0f m)" % [other["id"], gap, ROW_CLEAR_M])
+
+	var across := Vector2(-f2.y, f2.x) * RACK_REACH_M
+	for line in park.park["contraption_rows"]:
+		if line["kind"] != "cable":
+			continue
+		var from := Vector2(line["from"][0], line["from"][-1])
+		var to := Vector2(line["to"][0], line["to"][-1])
+		var near := Geometry2D.get_closest_points_between_segments(at2 - across, at2 + across, from, to)
+		if near[0].distance_to(near[1]) < ROW_CLEAR_M:
+			errs.append("hangs in the way of the cable %s (%.1f m < %.0f m)" % [line["id"], near[0].distance_to(near[1]), ROW_CLEAR_M])
 
 	return errs
 

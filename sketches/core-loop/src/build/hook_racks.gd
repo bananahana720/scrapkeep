@@ -28,6 +28,7 @@ const PART_REACH := 1.9
 # Every part hangs equally big, whatever its size on the ball. Part and tag must read 1.5 s before a hit at 25 m/s.
 const PART_M := 4.4
 const SHOW_YAW := 0.9
+const TWINS_MAX := 6
 const PLATE_SHARE := 0.6
 const TAG_Y := -2.0
 const TAG := Vector2(4.2, 2.7)
@@ -353,11 +354,31 @@ func _stock(stage: int) -> Array:
 		var left := from.filter(func(id: String) -> bool: return id not in ids)
 		if not left.is_empty():
 			ids.append(left[rng.randi_range(0, left.size() - 1)])
-	ids.append_array(Parts.roll_for_stage(rng, rarities, run.class_id(), run.parts, 2 - ids.size(), stage, ids + poor))
+	var looks := ids.map(_look_of)
+	var twins := []
+	while ids.size() < 2:
+		var next := Parts.roll_for_stage(rng, rarities, run.class_id(), run.parts, 1, stage, ids + poor + twins)
+		if next.is_empty():
+			ids.append_array(twins.slice(0, 2 - ids.size()))
+			break
+		if _look_of(next[0]) in looks and twins.size() < TWINS_MAX:
+			twins.append(next[0])
+			continue
+		ids.append(next[0])
+		looks.append(_look_of(next[0]))
 	var rows := ids.map(func(id: String) -> Dictionary:
 		return _ware(id))
 	rows.append(_last_row())
 	return rows
+
+
+# Two pieces of one shape and colour cannot be told apart from the road, so they never hang side by side.
+func _look_of(id: String) -> Array:
+	var piece := Accretion.piece(id)
+	var body: MeshInstance3D = piece.find_children("*", "MeshInstance3D", true, false)[0]
+	var look := [body.mesh, body.get_active_material(0)]
+	piece.free()
+	return look
 
 
 func _ware(id: String) -> Dictionary:
@@ -406,7 +427,8 @@ func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int)
 	var half := float(rows.size() - 1) * 0.5 * HOOK_GAP + POST_ROOM
 	for s: float in [-1.0, 1.0]:
 		_box(rack, Vector3(0.55, BEAM_Y + 1.5, 0.55), Vector3(s * half, (BEAM_Y - 1.5) * 0.5, 0.0), _frame)
-		var brace := _box(rack, Vector3(0.3, 3.2, 0.3), Vector3(s * (half - 1.0), BEAM_Y - 1.1, 0.0), _frame)
+		# Short enough to stay off the outer tags.
+		var brace := _box(rack, Vector3(0.3, 0.9, 0.3), Vector3(s * (half - 0.55), BEAM_Y - 0.55, 0.0), _frame)
 		brace.rotation.z = -s * 0.75
 	rack.beam = Node3D.new()
 	rack.beam.position.y = BEAM_Y
