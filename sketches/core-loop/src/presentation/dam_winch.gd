@@ -1,5 +1,6 @@
 extends Node3D
 
+const BossModel := preload("res://src/boss/boss_model.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Water := preload("res://src/world/park/dam_water.gd")
@@ -79,8 +80,9 @@ func _mount(parent: Node3D, scene: PackedScene, at := Vector3.ZERO) -> Node3D:
 	var item := scene.instantiate() as Node3D
 	parent.add_child(item)
 	item.position = at
-	if _trace and parent != _core:
-		for mesh in item.find_children("*", "MeshInstance3D", true, false):
+	for mesh: MeshInstance3D in item.find_children("*", "MeshInstance3D", true, false):
+		BossModel.colour_view(mesh)
+		if _trace and parent != _core:
 			_rigid.append(mesh)
 	return item
 
