@@ -98,7 +98,7 @@ func mount_offset(w, _time: float) -> Vector3:
 
 
 func plate_reading(_w) -> Dictionary:
-	return {"mount": "dam_face"}
+	return {"mount": "dam_face", "open": sheet_live()}
 
 
 func step(w, delta: float) -> void:

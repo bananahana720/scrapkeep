@@ -228,7 +228,7 @@ func _gate() -> void:
 	_t.check("the wanted packs open the clamp", not locks.locked(), "cleared %d of %d" % [locks.cleared, locks.packs_wanted()])
 	_t.eq("open clamp reports all pips lit", locks.pips_lit(), locks.packs_wanted())
 	_t.eq("the release plays once", _count("warden_gate_opened"), 1)
-	_t.eq("the open clamp hands the plate back to the dam Warden's own row", game.hud.objective_reading()["id"], "ride_sheet")
+	_t.eq("the open clamp hands the plate back to the dam Warden's own row", game.hud.objective_reading()["id"], "ride_sheet" if warden.mount_driver.sheet_live() else "")
 	await process_frame
 	_t.eq("the open clamp shows no crew marker", _crew_markers(game), [])
 	_t.check("the collar goes", locks._collar == null)

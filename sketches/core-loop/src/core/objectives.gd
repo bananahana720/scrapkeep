@@ -187,7 +187,7 @@ static func choose(reading: Dictionary) -> String:
 				if not r["engaged"]:
 					return "find_warden"
 				if r["mount"] == "dam_face":
-					return "ride_sheet"
+					return "ride_sheet" if r["open"] else ""
 				if r["clamp_shut"]:
 					return "break_clamp_crews"
 				if r["mount"] == "flume" and (r["staggered"] or not r["struggling"]):
