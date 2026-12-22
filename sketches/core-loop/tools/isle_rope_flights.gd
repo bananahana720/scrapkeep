@@ -1,7 +1,7 @@
 extends SceneTree
 
-# Records where a ball flies around the hanging island when only the sail key is held. No rope stands here: the paths go
-# to a file, so that any placing of the ropes can be judged against the same flights.
+# Records where a ball flies around the hanging island when only the sail key is held, and tells which of the fight's
+# ropes it meets. No rope stands here: the paths go to a file, so that any placing of them can be judged by the same flights.
 #   godot --headless --audio-driver Dummy --fixed-fps 90 --path sketches/core-loop --script res://tools/isle_rope_flights.gd \
 #     -- --out=/abs/flights.json --count=20
 # Real Jolt contacts, the real sail, drag and net, no enemies and no rescue.
@@ -11,7 +11,7 @@ const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const RideRail := preload("res://src/world/ride_rail.gd")
+const Fight := preload("res://src/combat/warden_islands.gd")
 
 const HZ := 90
 const EVERY := 3
@@ -26,7 +26,9 @@ const RIDES := {
 	"kite": [Vector3(284, 68, 18), Vector3(200, 113, 130), 34.0],
 	"roost": [Vector3(-285, 67, 115), Vector3(-165, 98, 330), 28.0],
 	"east_wheel": [Vector3(227, 84, 580.8), Vector3(183.5, 92, 569.2), 30.0],
-	"west_wheel": [Vector3(-61.25, 84, 298), Vector3(-49, 92, 342), 30.0]}
+	"west_wheel": [Vector3(-61.25, 84, 298), Vector3(-49, 92, 342), 30.0],
+	# The same wheel if its last cable ended nearer to the first rope.
+	"west_to_1": [Vector3(-61.25, 84, 298), Vector3(-44, 92, 325), 30.0]}
 const LATE_MOST := 0.6
 const SIDE_MOST := 3.0
 const TURN_MOST := 5.0
@@ -43,6 +45,7 @@ var count := 20
 var out := ""
 var jobs: Array[Dictionary] = []
 var done: Array[Dictionary] = []
+var fight := Fight.new()
 
 
 func _initialize() -> void:
@@ -93,8 +96,28 @@ func _run() -> void:
 	var file := FileAccess.open(out, FileAccess.WRITE)
 	file.store_string(JSON.stringify({"hz": HZ / EVERY, "flights": done}))
 	file.close()
+	_tell()
 	print("FLIGHTS %d %s" % [done.size(), out])
 	quit()
+
+
+func _tell() -> void:
+	var rows := {}
+	for row in done:
+		var key := "%s %d" % [row.way, row.speed]
+		if not rows.has(key):
+			rows[key] = {"of": 0, "hit": 0, "ropes": [0, 0, 0], "late": []}
+		var tally: Dictionary = rows[key]
+		tally.of += 1
+		if row.rope >= 0:
+			tally.hit += 1
+			tally.ropes[row.rope] += 1
+			tally.late.append(row.met_s)
+	for key: String in rows:
+		var tally: Dictionary = rows[key]
+		tally.late.sort()
+		print("ROPE %-18s hit %3d of %3d  ropes 1/2/3 = %s  after %s s" % [key, tally.hit, tally.of, tally.ropes,
+			"%.1f to %.1f" % [tally.late[0], tally.late[-1]] if tally.late else "-"])
 
 
 func _plan() -> void:
@@ -136,7 +159,7 @@ func _start(player: PlayerBall) -> Dictionary:
 	player.drive_basis = Basis.looking_at(job.look)
 	return {"player": player, "job": job, "ticks": 0, "thrown": -1, "down": 0,
 		"net": CatchNet.made_for(terrain.map(), tuning.f("gravity"), terrain.heights, tuning.f("cruise")),
-		"row": {"way": job.way, "speed": job.speed, "path": [], "thrown": -1}}
+		"row": {"way": job.way, "speed": job.speed, "path": [], "thrown": -1, "rope": -1, "met_s": 0.0}}
 
 
 func _over(trial: Dictionary) -> bool:
@@ -147,6 +170,9 @@ func _over(trial: Dictionary) -> bool:
 	var now := float(trial.ticks) / HZ
 	if trial.ticks % EVERY == 0:
 		trial.row.path.append([snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), int(player.kit.gliding), int(player.state.grounded)])
+	if trial.row.rope < 0 and (not job.net or trial.thrown >= 0):
+		trial.row.rope = fight.rope_at(terrain, p)
+		trial.row.met_s = snappedf(now, 0.01)
 	var push: Vector3 = trial.net.step(1.0 / HZ, p, v, -player.drive_basis.z, player.kit.gliding)
 	if push != Vector3.ZERO:
 		player.add_external_accel(push)

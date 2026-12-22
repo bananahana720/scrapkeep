@@ -1,0 +1,88 @@
+shader_type spatial;
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
+// Three thick strands laid into one rope from `foot` to `head`, all in the world's own metres.
+// VERTEX.y is the way along the rope, UV.x the way round a strand and UV2.x the strand's own angle.
+uniform vec3 foot;
+uniform vec3 head;
+uniform vec3 pluck;
+// Where it parted, how far the two ends have whipped away, how far the lower one has dropped, and how the upper one sways.
+uniform float cut_m;
+uniform float open : hint_range(0.0, 1.0);
+uniform float fall : hint_range(0.0, 1.0);
+uniform vec3 aside;
+uniform vec3 sway;
+uniform sampler2D hemp : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
+
+const float STRAND = 5.2;
+const float ORBIT = 6.0;
+const float LAY = 58.0;
+const float BAND_EVERY = 26.0;
+const float BAND = 4.6;
+const float TILE = 16.4;
+
+varying float along;
+varying float near_end;
+
+vec3 middle(float s, bool upper) {
+	float whole = distance(foot, head);
+	vec3 way = (head - foot) / whole;
+	float h = clamp(s / whole, 0.0, 1.0);
+	vec3 at = foot + way * s + pluck * (6.75 * h * (1.0 - h) * (1.0 - h));
+	if (open <= 0.0) { return at; }
+	if (upper) {
+		// It springs back up and hangs from the mountain.
+		float u = clamp((whole - s) / (whole - cut_m), 0.0, 1.0);
+		float left = whole - cut_m;
+		vec3 hang = head + vec3(0.0, -0.45, 0.0) * left * u + (sway - aside * 14.0 * (1.0 - fall)) * u * u;
+		return mix(at, hang, open);
+	}
+	// The other end lashes out to the side and drops over the edge.
+	float u = clamp(s / cut_m, 0.0, 1.0);
+	vec3 lash = normalize(aside + vec3(0.0, mix(0.45, -1.6, fall), 0.0) - vec3(way.x, 0.0, way.z) * 0.5);
+	return mix(at, foot + lash * cut_m * 0.85 * u, open);
+}
+
+void vertex() {
+	float s = VERTEX.y;
+	bool upper = s > cut_m;
+	vec3 at = middle(s, upper);
+	vec3 way = normalize(middle(s + 0.5, upper) - middle(s - 0.5, upper));
+	vec3 level = normalize(vec3(head.x - foot.x, 0.0, head.z - foot.z));
+	vec3 across = normalize(cross(way, level));
+	vec3 over = cross(across, way);
+	near_end = open > 0.0 ? 1.0 - smoothstep(0.0, 9.0, abs(s - cut_m)) : 0.0;
+	float lay = UV2.x + TAU * s / LAY;
+	vec3 out_from = across * cos(lay) + over * sin(lay);
+	float turn = UV.x * TAU;
+	vec3 round_strand = across * cos(turn) + over * sin(turn);
+	VERTEX = at + out_from * ORBIT * (1.0 + 0.55 * near_end) + round_strand * STRAND * (1.0 - 0.6 * near_end * near_end);
+	NORMAL = round_strand;
+	TANGENT = -across * sin(turn) + over * cos(turn);
+	BINORMAL = way;
+	along = s;
+	UV = vec2(UV.x * 2.0, s / TILE);
+}
+
+void fragment() {
+	// The ring of faces that would join the two ends.
+	if (open > 0.0 && abs(along - cut_m) < 1.05) { discard; }
+	if (!IN_SHADOW_PASS) {
+		float coverage = smoothstep(10.0, 16.0, length(VERTEX));
+		if (coverage <= fract(dot(FRAGCOORD.xy, vec2(0.75487767, 0.5698403))) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+			discard;
+		}
+	}
+	vec3 fibre = texture(hemp, UV).rgb;
+	float edge = (fibre.g - 0.5) * 1.4;
+	float from_band = abs(mod(along, BAND_EVERY) - BAND_EVERY * 0.5) + edge;
+	float tar = 1.0 - smoothstep(BAND * 0.5 - 0.35, BAND * 0.5 + 0.35, from_band);
+	vec3 base = fibre * vec3(1.0, 0.95, 0.86);
+	ALBEDO = mix(base, fibre * vec3(0.20, 0.17, 0.15), tar * (1.0 - near_end));
+	ROUGHNESS = mix(texture(grain, UV).r, 0.48, tar);
+	SPECULAR = 0.3;
+	NORMAL_MAP = texture(relief, UV).rgb;
+	NORMAL_MAP_DEPTH = 1.2;
+}

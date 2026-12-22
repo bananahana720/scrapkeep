@@ -1,9 +1,10 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
-const Strands := preload("res://src/combat/island_strands.gd")
+const Rope := preload("res://src/combat/island_rope.gd")
 const Braid := preload("res://assets/shaders/island_braid.gdshader")
 
+const JERK_M := 13.0
 const MODEL := "res://assets/models/world_three/iw_%s.glb"
 
 var eye: Node3D
@@ -12,12 +13,12 @@ var _iron := _dye(Color.WHITE)
 var _rims: Array[MeshInstance3D] = []
 var _ropes: Array[Node3D] = []
 var _lines: Array[MeshInstance3D] = []
-var _strands: Array[Strands] = []
+var _strands: Array[Rope] = []
 var _tail: Array[MeshInstance3D] = []
 var _winches: Array[Node3D] = []
+var _runs := PackedFloat32Array()
 var _tops: Array = []
 var _wind: Node3D
-var _lash: MeshInstance3D
 var _dark := _dye(Palette.CHARCOAL)
 var _gold := _dye(Palette.AMBER)
 var _shine := _dye(Palette.ANCIENT)
@@ -55,9 +56,6 @@ func build(terrain, feet: Array, tops: Array) -> void:
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	_tops = tops
-	for cord in Strands.CORDS:
-		for suffix in ["", "_lod1", "_lod2"]:
-			_shape("strand_" + cord + suffix)
 	for i in feet.size():
 		var foot: Vector3 = feet[i]
 		var deck: float = terrain.height(foot.x, foot.z)
@@ -68,10 +66,10 @@ func build(terrain, feet: Array, tops: Array) -> void:
 		rope.name = "Braid%d" % (i + 1)
 		add_child(rope)
 		_ropes.append(rope)
-		var cords := Strands.new()
+		var cords := Rope.new()
 		cords.name = "Cords"
 		rope.add_child(cords)
-		cords.build(foot, tops[i], _shapes)
+		cords.build(foot, tops[i])
 		_strands.append(cords)
 		_lines.append(_mesh(rope, _shape("tie"), _iron, "Tie"))
 		var drum := _hardware("winch")
@@ -81,8 +79,7 @@ func build(terrain, feet: Array, tops: Array) -> void:
 		# A rope that comes up out of the cloud is tied somewhere below it.
 		drum.visible = on_deck
 		_winches.append(drum)
-	_lash = _mesh(self, _shape("whip"), _iron, "Whip")
-	_lash.visible = false
+		_runs.append(0.0)
 	_wind = Node3D.new()
 	_wind.name = "Updraft"
 	add_child(_wind)
@@ -111,10 +108,17 @@ func pose(point: Vector3, ball: Vector3, gone: Array[bool], hits: int, opened: b
 		_rims[i].visible = i >= hits
 		var light := (1.9 if opened else 0.45) if i == hits else 0.0
 		_rims[i].material_override.set_shader_parameter("inner_light", light)
-		if _ropes[i].visible:
-			_strands[i].detail(ball)
-			if is_instance_valid(rig):
-				_span(_lines[i], _tops[i], rig.tie_point(_tops[i]), 9.0)
+		if _ropes[i].visible and is_instance_valid(rig):
+			_span(_lines[i], _tops[i], rig.tie_point(_tops[i]), 9.0)
+
+
+func advance(delta: float) -> void:
+	for i in _strands.size():
+		_strands[i].advance(delta)
+		# A drum whose rope is gone runs free and slows down.
+		if _runs[i] > 0.01:
+			_runs[i] *= exp(-0.7 * delta)
+			_winches[i].rotate_object_local(Vector3.RIGHT, _runs[i] * delta)
 
 
 func updraft(ball: Vector3, active: bool, clock: float) -> void:
@@ -127,45 +131,22 @@ func updraft(ball: Vector3, active: bool, clock: float) -> void:
 			streak.position.y = fposmod(clock * 16.0 + 7.0 * i, 24.0) - 4.0
 
 
-func loosen(index: int) -> void:
-	_swap_winch(index, "winch_one_broken")
-
-
-func _swap_winch(index: int, key: String) -> void:
-	var old := _winches[index]
-	var drum := _hardware(key)
-	drum.position = old.position
-	drum.visible = old.visible
-	old.free()
-	drum.name = "Winch"
-	_ropes[index].add_child(drum)
-	_winches[index] = drum
-
-
 func pluck(index: int, direction: Vector3, progress: float) -> void:
 	var pull := sin(PI * progress) * cos(TAU * progress)
 	_strands[index].bend(direction * pull * 12.0)
-	_winches[index].rotation.x = pull * 0.26
 
 
-func part_braid(index: int, height: float) -> void:
-	_swap_winch(index, "winch_both_broken")
-	_strands[index].cut(height, _shape("strand_torn"))
-
-
-func fray(index: int, t: float, base: Vector3, direction: Vector3, reach: float) -> void:
-	_lash.visible = t > 0.55 and t < 1.0
-	if _lash.visible:
-		var angle := (1.0 - smoothstep(0.55, 1.0, t)) * PI * 0.5
-		_span(_lash, base, base + (Vector3.UP * sin(angle) + direction * cos(angle)) * reach, 165.0)
-		_lash.position = base
-	_strands[index].spread(smoothstep(0.0, 0.55, t))
-	_ropes[index].visible = t < 1.0
+# The rope parts where the ball went through, and the jerk goes through the ones that still hold.
+func part_braid(index: int, at: Vector3, across: Vector3) -> void:
+	_strands[index].part(at)
+	_runs[index] = 14.0
+	for i in _strands.size():
+		if not _strands[i].parted:
+			_strands[i].jerk(across * JERK_M)
 
 
 func break_chain(at: Vector3) -> void:
 	_wind.visible = false
-	_lash.visible = false
 	for rope in _ropes:
 		rope.visible = false
 	for i in 15:

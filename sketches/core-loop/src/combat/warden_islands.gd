@@ -7,18 +7,19 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 # Each rope runs from a foot to the mountain, in the plane a ball flies in. So it meets every height of that flight.
 # The first one comes up out of the cloud before the bowl, on the line off the last deck.
-const FEET: Array[Vector3] = [Vector3(-16, 20, 228), Vector3(158, 46, 562), Vector3(-144, 46, 603)]
-const TOPS: Array[Vector3] = [Vector3(-26, 140, 441), Vector3(79, 140, 541), Vector3(-72, 154, 562)]
+const FEET: Array[Vector3] = [Vector3(-16, 20, 228), Vector3(158, 46, 562), Vector3(-122, 46, 405)]
+const TOPS: Array[Vector3] = [Vector3(-26, 140, 441), Vector3(79, 140, 541), Vector3(-70, 140, 496)]
 const BRAID := 11.15
 const EYE := 13.0
 const RAM := 8.0
 # Nothing on the ground touches a rope: below this height above the deck there is only the drum.
 const OFF_THE_DECK := 7.0
-# How far the mountain leans with so many ropes gone, how soon it answers and how long it rocks.
-const LEAN_DEG: Array[float] = [0.0, 11.0, 17.0, 24.0]
-const SINK_M: Array[float] = [0.0, 3.0, 7.0, 10.0]
-const ROCK_RATE := 1.7
-const ROCK_DAMP := 0.24
+# How far the mountain leans and drops with so many ropes gone, how soon it answers and how long it rocks.
+# It must lean farthest about a second after the cut: a little later it stands too high for the ball's own camera.
+const LEAN_DEG: Array[float] = [0.0, 12.0, 15.0, 20.0]
+const SINK_M: Array[float] = [0.0, 10.0, 14.0, 17.0]
+const ROCK_RATE := 2.7
+const ROCK_DAMP := 0.2
 const CENTRE := Vector3(0, 0, 520)
 # After a cut the Warden hangs still for the lurch, then comes down on the line the ball rolls.
 const LURCH_S := 0.7
@@ -32,6 +33,8 @@ const FLUNG_S := 1.9
 const FALL := 2.2
 const PLUCK_WARN := 0.9
 const BEATS := [1.6, 1.1]
+# The floor stays quiet from a cut until the Warden was hit or missed, and so long after that.
+const QUIET_S := 1.2
 const BALLAST_WARN := 1.15
 
 class Knots:
@@ -60,6 +63,8 @@ var _rig
 var _lean := Vector3.ZERO
 var _lean_speed := Vector3.ZERO
 var _lean_side := Vector3.RIGHT
+var _sink_speed := 0.0
+var _missed := false
 var _since_cut := INF
 var _hang := Vector3.ZERO
 var _swing_from := Vector3.ZERO
@@ -135,6 +140,7 @@ func step(w, delta: float) -> void:
 	if at.distance_to(w.home) < 300.0 and (cuts() > 0 or open()):
 		_attack(w, at, v, delta)
 	_step_marks(w, at, delta)
+	_view.advance(delta)
 	_view.pose(w.global_position, at, gone, hits, open(), _rig)
 	if open() and _flung < 0.0 and at.distance_to(w.global_position) <= EYE + Tuning.RADIUS and v.length() >= RAM:
 		_strike(w, v)
@@ -174,15 +180,13 @@ func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 	var rope := slice_at(i, at.y).slide(Vector3.UP) - CENTRE
 	_lean_side = across * (-1.0 if rope.dot(across) > 0.0 else 1.0)
 	_clear_marks()
-	_beats_left = 3 if cuts() < FEET.size() else 0
+	_missed = false
 	_next_string = _next_rope(i)
-	_reload = 1.1
-	_view.part_braid(i, at.y)
+	_view.part_braid(i, at, across)
+	if is_instance_valid(_rig):
+		_rig.shed_dust()
 	_signal_hit(w, v.length())
 	_sound(w, "warn_tether", at, 0.85)
-	var lane := Telegraph.lane(_view, w.terrain, Threat.Type.LANE, FEET[i], -(FEET[i] - CENTRE).slide(Vector3.UP).normalized(), 165.0, 12.0, 4.5, 1.0)
-	lane.name = "WhipLane"
-	_mark(lane, "whip", 1.0, i)
 
 
 func _next_rope(after: int) -> int:
@@ -193,7 +197,7 @@ func _next_rope(after: int) -> int:
 	return -1
 
 
-# A weight on a spring. It goes past where it will hang and rocks back, so that two seconds after a cut it leans farthest.
+# A weight on a spring. It goes past where it will hang and rocks back.
 func _rock(delta: float) -> void:
 	if _fall > 0.0:
 		return
@@ -203,10 +207,11 @@ func _rock(delta: float) -> void:
 	for k in steps:
 		_lean_speed += ((goal - _lean) * ROCK_RATE * ROCK_RATE - _lean_speed * 2.0 * ROCK_DAMP * ROCK_RATE) * h
 		_lean += _lean_speed * h
+		_sink_speed += ((SINK_M[cuts()] - island_sink) * ROCK_RATE * ROCK_RATE - _sink_speed * 2.0 * ROCK_DAMP * ROCK_RATE) * h
+		island_sink += _sink_speed * h
 	island_tilt_deg = _lean.length()
 	if island_tilt_deg > 0.001:
 		tilt_away = _lean / island_tilt_deg
-	island_sink = move_toward(island_sink, SINK_M[cuts()], delta * 4.0)
 
 
 # Where the mountain's tip has carried the hand that holds on to it.
@@ -252,6 +257,7 @@ func _swing_core(w, at: Vector3, v: Vector3, delta: float) -> void:
 	var passed := _meet_way.dot(at - w.global_position) > EYE * 2.0 and _swing > ARRIVE_S
 	if passed or _swing > MEET_S + MISSED_S:
 		# Missed. It swings up and through and comes down again on whatever line the ball has by then.
+		_missed = true
 		_swing = 0.0
 		_swing_from = _hang
 
@@ -278,6 +284,8 @@ func _strike(w, v: Vector3) -> void:
 	_flung = 0.0
 	_swing_from = _hang
 	_fling = heading * 62.0 + Vector3.UP * 34.0
+	_beats_left = 3
+	_reload = QUIET_S
 	_pay(w)
 
 
@@ -289,6 +297,9 @@ func _pay(w) -> void:
 
 func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 	_still = _still + delta if v.length() < 5.0 else 0.0
+	if open() and not _missed:
+		_reload = maxf(_reload, QUIET_S)
+		return
 	_reload = maxf(0.0, _reload - delta)
 	if _reload > 0.00001:
 		return
@@ -334,14 +345,12 @@ func _step_marks(w, at: Vector3, delta: float) -> void:
 		mark.set_progress(t)
 		if row.kind == "pluck":
 			_view.pluck(row.index, mark.dir, t)
-		elif row.kind == "whip":
-			_view.fray(row.index, t, mark.center, mark.dir, mark.length)
 		elif row.kind == "ballast":
 			row.stone.global_position = mark.center + Vector3.UP * (2.5 + 55.0 * (1.0 - t * t))
 		if t < 1.0:
 			continue
 		if not mark.contains(at) or w.deal_big_hit(Vector3.UP * 4.0):
-			_sound(w, "line_twang" if row.kind == "whip" else "womp", mark.center, 0.85)
+			_sound(w, "womp", mark.center, 0.85)
 		_erase(i)
 
 

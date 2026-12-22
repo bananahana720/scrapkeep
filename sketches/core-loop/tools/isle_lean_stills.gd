@@ -13,12 +13,12 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 
 const STAGE := 5
 # Seconds after the cut. The strip runs on for the Warden's swing.
-const LOOKS := [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0]
+const LOOKS := [0.0, 0.3, 0.6, 0.9, 1.2, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0]
+const TELL_EVERY_S := 0.5
 const CASES := [
-	{"name": "1_lip", "at": [-14, 0, 170], "way": 0, "speed": 22, "climb": 13, "press": 0.6, "look": [-18, 75, 320]},
-	{"name": "1_tram", "at": [-46, 106.7, 193], "way": 8, "speed": 28, "climb": 5.4, "press": 0.3},
-	{"name": "2_net_e", "at": [150, 0, 630], "way": 54, "speed": 24, "press": 0, "net": true, "look": [125, 85, 590], "seconds": 20},
-	{"name": "3_net_w", "at": [-150, 0, 630], "way": -54, "speed": 24, "press": 0, "net": true, "look": [-125, 85, 590], "seconds": 20},
+	{"name": "1_tram", "at": [-46, 106.7, 193], "way": 8.1, "speed": 28, "climb": 5.4, "press": 0.3},
+	{"name": "2_east_wheel", "at": [183.5, 90.7, 569.2], "way": -104.9, "speed": 30, "climb": 5.3, "press": 0.3},
+	{"name": "3_roost", "at": [-165, 96.7, 330], "way": 29.2, "speed": 28, "climb": 3.5, "press": 0.3},
 ]
 const TURN_RATE := 3.2
 const PITCH := -0.30
@@ -110,6 +110,8 @@ func _fly(row: Dictionary, driver) -> void:
 		if not saved_start and now > 0.3 and not row.get("net", false):
 			saved_start = true
 			await _save("%s_start" % row.name, driver)
+		if cut_at < 0 and ticks % roundi(rate * TELL_EVERY_S) == 0:
+			print("PATH %s %.1fs at=%s v=%s gliding=%s" % [row.name, now, p.snappedf(0.1), v.snappedf(0.1), _g.player.kit.gliding])
 		if cut_at < 0 and driver.cuts() > before:
 			cut_at = ticks
 			print("CUT %s at=%s v=%s after=%.2fs" % [row.name, p, v, now])
@@ -130,8 +132,19 @@ func _save(name: String, driver) -> void:
 		root.get_viewport().get_texture().get_image().save_png(_out.path_join(name + ".png"))
 	var p: Vector3 = _g.player.shown_position()
 	var cam := root.get_viewport().get_camera_3d()
-	print("STILL %s ball=%s speed=%.1f lean=%.1f warden=%s to_warden=%.0f hits=%d fov=%.0f pitch=%.2f" % [name, p, _g.player.state.velocity.length(),
-		driver.island_tilt_deg, _g.flow.warden.global_position, p.distance_to(_g.flow.warden.global_position), driver.hits, cam.fov, cam.global_rotation.x])
+	print("STILL %s ball=%s speed=%.1f lean=%.1f sink=%.1f tip=%s warden=%s to_warden=%.0f hits=%d fov=%.0f pitch=%.2f" % [name, p, _g.player.state.velocity.length(),
+		driver.island_tilt_deg, driver.island_sink, _tip(), _g.flow.warden.global_position, p.distance_to(_g.flow.warden.global_position), driver.hits, cam.fov, cam.global_rotation.x])
+
+
+# Where the mountain's tip stands in the picture, from its middle (0, 0) to its edges (-1 and 1, up is positive).
+func _tip() -> String:
+	var rig := get_first_node_in_group("island_rig")
+	var cam := root.get_viewport().get_camera_3d()
+	if rig == null or cam == null or cam.is_position_behind(rig.tip_point()):
+		return "behind"
+	var size := root.get_viewport().get_visible_rect().size
+	var at := cam.unproject_position(rig.tip_point()) / size * 2.0 - Vector2.ONE
+	return "(%.2f, %.2f)" % [at.x, -at.y]
 
 
 static func _vector(from: Array) -> Vector3:

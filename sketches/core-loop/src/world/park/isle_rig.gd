@@ -52,7 +52,8 @@ var _pilot
 var _road: StaticBody3D
 var _shade: Decal
 var _stamp: Decal
-const SHADE_REACH := 160.0
+var _dust: CPUParticles3D
+const SHADE_REACH := 300.0
 const CREST_AHEAD := 80.0
 const LIFT_TIME := 3.25
 
@@ -199,11 +200,11 @@ func allow_passage(body: PhysicsBody3D) -> void:
 	rim.fill_from = Vector2(0.5, 0.5)
 	rim.fill_to = Vector2(1.0, 0.5)
 	rim.gradient = Gradient.new()
-	rim.gradient.offsets = PackedFloat32Array([0.0, 0.76, 1.0])
+	rim.gradient.offsets = PackedFloat32Array([0.0, 0.9, 1.0])
 	rim.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
 	_shade.texture_albedo = rim
-	_shade.modulate = Color(0.065, 0.085, 0.16, 0.48)
-	_shade.size = Vector3(420, 74, 368)
+	_shade.modulate = Color(0.065, 0.085, 0.16, 0.6)
+	_shade.size = Vector3(230, 74, 200)
 	_shade.top_level = true
 	landmark.add_child(_shade)
 	_shade.global_position = rest.origin + Vector3.DOWN * 150.0
@@ -215,6 +216,60 @@ func allow_passage(body: PhysicsBody3D) -> void:
 	landmark.add_child(_stamp)
 	if tip != null:
 		body.add_collision_exception_with(tip)
+
+
+# Dust and grit run off the keel when the mountain jerks.
+func shed_dust() -> void:
+	if not is_instance_valid(_dust):
+		_dust = _keel_dust()
+		landmark.add_child(_dust)
+		_dust.position = TIP_LOCAL + Vector3.UP * 16.0
+	_dust.restart()
+	_dust.emitting = true
+
+
+static func _keel_dust() -> CPUParticles3D:
+	var puff := GradientTexture2D.new()
+	puff.fill = GradientTexture2D.FILL_RADIAL
+	puff.fill_from = Vector2(0.5, 0.5)
+	puff.fill_to = Vector2(1.0, 0.5)
+	puff.gradient = Gradient.new()
+	puff.gradient.offsets = PackedFloat32Array([0.0, 1.0])
+	puff.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+	var look := StandardMaterial3D.new()
+	look.albedo_texture = puff
+	look.vertex_color_use_as_albedo = true
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	# None of it is drawn close to the lens.
+	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	look.distance_fade_min_distance = 10.0
+	look.distance_fade_max_distance = 24.0
+	var card := QuadMesh.new()
+	card.material = look
+	var dust := CPUParticles3D.new()
+	dust.name = "KeelDust"
+	dust.mesh = card
+	dust.one_shot = true
+	dust.emitting = false
+	dust.explosiveness = 0.72
+	dust.amount = 44
+	dust.lifetime = 3.2
+	dust.local_coords = false
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(17, 15, 17)
+	dust.direction = Vector3.DOWN
+	dust.spread = 24.0
+	dust.initial_velocity_min = 3.0
+	dust.initial_velocity_max = 13.0
+	dust.gravity = Vector3.DOWN * 7.0
+	dust.scale_amount_min = 6.0
+	dust.scale_amount_max = 15.0
+	dust.color_ramp = Gradient.new()
+	dust.color_ramp.offsets = PackedFloat32Array([0.0, 0.12, 1.0])
+	dust.color_ramp.colors = PackedColorArray([Color(0.86, 0.82, 0.74, 0.0), Color(0.86, 0.82, 0.74, 0.5), Color(0.86, 0.82, 0.74, 0.0)])
+	return dust
 
 
 func stamp_shadow(point: Vector3, radius: float, progress: float) -> void:
