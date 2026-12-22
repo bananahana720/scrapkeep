@@ -2,6 +2,7 @@ extends Node3D
 
 const StrikeRig := preload("res://src/world/strike_rig.gd")
 
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const SmashKits := preload("res://src/world/smash_kits.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -349,6 +350,7 @@ var _thermal_quiet := 0.0
 var _glaze_quiet := 0.0
 var _gauge_mat: Material
 var _needle_mat: Material
+var _cable_mat: Material
 var _rust_mat: Material
 var _copper_mat: Material
 var _ring_mat: Material
@@ -424,6 +426,7 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_rust_mat = GuideMarks.make_world_pbr_material(world_num, Palette.RUST, 0.34, 0.76, 2.6)
 	_copper_mat = GuideMarks.make_world_pbr_material(world_num, Palette.COPPER, 0.62, 0.50, 2.4)
 	_ring_mat = GuideMarks.make_mouth_ring_material(world_num, 3.5)
+	_cable_mat = ClearViewProps.material(_needle_mat)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
 	_steam_mat = _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
 	_bite_ring_mat = GuideMarks.make_shackle_material()
@@ -1950,9 +1953,11 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var to: Vector3 = spec["to"]
 	var cable := MeshInstance3D.new()
 	cable.mesh = PropMeshes.grapple_cable_span(from.distance_to(to))
-	cable.material_override = _needle_mat
+	cable.material_override = _cable_mat
 	cable.position = (from + to) * 0.5
 	cable.basis = Basis.looking_at((to - from).normalized(), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
+	# The span is built along local Y. Keep its ends fixed and give the wire a 6 cm diameter.
+	cable.scale = Vector3(1.0 / 6.0, 1.0, 1.0 / 6.0)
 	add_child(cable)
 	var from_dir := to - from
 	var flat_from_dir := Vector3(from_dir.x, 0.0, from_dir.z)
@@ -1984,6 +1989,7 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		shackle.position = shackle.basis * (Vector3.UP * (float(spec["radius"]) + 0.35))
 		_range_part(shackle)
 		hook.add_child(shackle)
+		ClearViewProps.mark(hook)
 	var floor_at: Vector3 = ground.call(from.x, from.z, 0.0)
 	var clearance := from.y - floor_at.y - BALL_CLEARANCE
 	var bite_r := maxf(CABLE_BITE_MIN_R, minf(float(spec["radius"]) * 0.55, clearance))
@@ -2866,9 +2872,6 @@ func _dress_grapple_glb(model: Node3D) -> void:
 			var std := active as StandardMaterial3D
 			var mat_name := String(std.resource_name)
 			var has_vc := (mi.mesh is ArrayMesh) and ((mi.mesh as ArrayMesh).surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) != 0
-			var wants_boost := mat_name.contains("zip_glow") or mat_name.contains("zip_metal") or mat_name.contains("zip_enamel")
-			if (not has_vc or std.vertex_color_use_as_albedo) and not wants_boost:
-				continue
 			var key := std.get_instance_id()
 			if not _grapple_mats.has(key) or not is_instance_valid(_grapple_mats[key]):
 				var copy := std.duplicate() as StandardMaterial3D
@@ -2882,7 +2885,7 @@ func _dress_grapple_glb(model: Node3D) -> void:
 					copy.rim_enabled = true
 					copy.rim = 0.65 if mat_name.contains("zip_metal") else 0.55
 					copy.rim_tint = 0.65
-				_grapple_mats[key] = copy
+				_grapple_mats[key] = ClearViewProps.material(copy)
 			mi.set_surface_override_material(s, _grapple_mats[key])
 
 
@@ -2923,6 +2926,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 	if flat_dir.length_squared() > 0.01:
 		mast.basis = Basis.looking_at(flat_dir.normalized(), Vector3.UP)
 	_range_part(mast, PART_VIEW_END_M)
+	ClearViewProps.mark(mast)
 	mast.add_to_group(HordeCover.HULL_GROUP)
 	add_child(mast)
 

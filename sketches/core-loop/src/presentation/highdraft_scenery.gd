@@ -2082,10 +2082,16 @@ static func _tramways(root: Node3D, state: Node, map, ground: Callable, dress: D
 			rope.append_array(span)
 		else:
 			rope.append(sheave)
+	# _mesh returns private copies. Paint each surface once for all instances.
+	for mesh in [tower, bucket]:
+		for surface in mesh.get_surface_count():
+			mesh.surface_set_material(surface, ClearViewProps.material(mesh.surface_get_material(surface)))
 	_multi(root, "TramTowers", tower, towers)
 	if rope.size() < 2:
 		return
-	root.add_child(_line_view("HaulRope", [rope], ROPE_WIDTH * 2.0, ROPE_COLOUR, 0.06))
+	var haul_rope := _line_view("HaulRope", [rope], ROPE_WIDTH * 2.0, ROPE_COLOUR, 0.06)
+	ClearViewProps.mark(haul_rope)
+	root.add_child(haul_rope)
 	var count := BUCKETS_PER_LINE * (haul.size() - 1)
 	var cable := HighdraftFx.HaulRope.new(rope)
 	var hung: Array[Transform3D] = []

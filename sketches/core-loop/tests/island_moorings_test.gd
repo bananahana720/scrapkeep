@@ -1,0 +1,159 @@
+extends SceneTree
+
+const T := preload("res://tests/support/t.gd")
+const Warden := preload("res://src/combat/warden.gd")
+const Islands := preload("res://src/combat/warden_islands.gd")
+const Player := preload("res://src/movement/player_ball.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const Events := preload("res://src/core/game_events.gd")
+const IsleRig := preload("res://src/world/park/isle_rig.gd")
+
+class Bowl:
+	func height(_x: float, _z: float) -> float:
+		return 46.0
+
+	func heights(points: PackedVector2Array) -> PackedFloat64Array:
+		var out := PackedFloat64Array()
+		out.resize(points.size())
+		out.fill(46.0)
+		return out
+
+var t := T.new("island_moorings_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	physics_interpolation = false
+	var rate := Engine.physics_ticks_per_second
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		await _pass(hz)
+	Engine.physics_ticks_per_second = rate
+	quit(t.verdict())
+
+
+func _pass(hz: int) -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	var island := Node3D.new()
+	island.position = Vector3(0, 200, 520)
+	world.add_child(island)
+	var rig = IsleRig.attach(island)
+	var deck := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(360, 2, 360)
+	shape.shape = box
+	deck.add_child(shape)
+	world.add_child(deck)
+	deck.position = Vector3(0, 45, 520)
+	var still := deck.global_transform
+	var player := Player.new()
+	var events := Events.new()
+	world.add_child(events)
+	world.add_child(player)
+	player.source = Intent.Scripted.new()
+	player.setup(Tuning.new(), events, Vector3(0, 47, 450))
+	player.kit.open_sky = true
+	var hand := Warden.new()
+	world.add_child(hand)
+	hand.setup(player, Bowl.new(), world, Callable(), 1.0, {"stage": 5, "family": "mind",
+			"park_landmark": true, "harpoon_anchor": true, "mounting": "under_island", "anchor": [0, 66, 520]})
+	await physics_frame
+	await physics_frame
+	var driver = hand.mount_driver
+	if not t.check("park uses the braid fight", driver is Islands):
+		world.free()
+		return
+	var moorings := hand.get_node("Moorings")
+	if T.plant_active("--plant-rope"):
+		moorings.get_node("Braid3").hide()
+	var seen := moorings.find_children("Braid*", "Node3D", false, false).filter(func(rope): return rope.visible)
+	t.eq("three distinct ropes are visible", seen.size(), 3)
+	await _climb(player, hz)
+	hand.apply_posture_hit({"gain": 999.0, "shatter": true, "dealt": hand.max_hp})
+	hand.take_damage(hand.max_hp)
+	t.eq("a closed eye cannot be skipped", hand.chunks_left(), 3)
+	var roll := Vector3.BACK * 24.0
+	for i in 3:
+		if i == 1:
+			var foot: Vector3 = Islands.FEET[i] + Vector3.UP
+			player.reset_to(foot, roll)
+			for tick in 5:
+				await physics_frame
+			t.check("one pass takes one tooth", driver.turns == 1 and not driver.open)
+			player.reset_to(foot - Vector3.BACK * 25.0, roll)
+			await physics_frame
+			await physics_frame
+			player.reset_to(foot, roll)
+		else:
+			player.reset_to(Islands.slice_at(i, 85.0), roll)
+		for tick in 3:
+			await physics_frame
+		t.check("rope %d exposes the eye at %d Hz" % [i + 1, hz], driver.open)
+		for tick in hz:
+			await physics_frame
+		if T.plant_active("--plant-bowl"):
+			deck.rotation.x = 0.03
+		t.check("bowl stays still while island tilts", deck.global_transform == still and rig.tilt_deg > 0.0)
+		player.reset_to(hand.global_position, roll)
+		for tick in 3:
+			await physics_frame
+		t.eq("one contact per rope", driver.cleared, i + 1)
+		t.check("contact keeps the roll", player.state.velocity.dot(roll.normalized()) > 20.0)
+	player.reset_to(Vector3(-55, 47, 520))
+	for tick in hz:
+		await physics_frame
+	t.check("the broken hand goes ahead of the pilot", is_instance_valid(hand) and hand.global_position.z > 565.0)
+	for tick in hz * 6:
+		await physics_frame
+	t.check("released hand leaves the stage", not is_instance_valid(hand))
+	t.check("stationary deck after release", deck.global_transform == still)
+	t.near("keel meets the road", rig.tip_point().y, 52.0, 0.1)
+	t.check("the road lands toward the gate", rig.tip_point().z > 560.0 and rig.tip_point().z < 665.0)
+	var road := island.get_node_or_null("KeelRoad")
+	if t.check("road has a collision surface", road is StaticBody3D):
+		if T.plant_active("--plant-road"):
+			road.collision_layer = 0
+		await _roll_out(player, hz)
+	world.free()
+	await physics_frame
+
+
+func _climb(player: Player, hz: int) -> void:
+	for point in [Vector3(-135, 47, 490), Vector3(85, 47, 645), Vector3(0, 47, 420)]:
+		player.reset_to(point)
+		for tick in 6:
+			await physics_frame
+		player.source.press = {"jump_pressed": true}
+		player.source.hold = {"jump_held": not T.plant_active("--plant-lift")}
+		var high := 0.0
+		for tick in hz * 4:
+			await physics_frame
+			high = maxf(high, player.shown_position().y)
+			if high >= 76.0:
+				break
+		t.check("a way up within four seconds", high >= 76.0, "%s peaked at %.2f" % [point, high])
+		player.source.hold = {}
+
+
+func _roll_out(player: Player, hz: int) -> void:
+	player.reset_to(Vector3(0, 47.1, 450), Vector3.BACK * 18.0)
+	player.drive_basis = Basis.looking_at(Vector3.BACK)
+	player.source.hold = {"move": Vector2(0, 1)}
+	var high := 0.0
+	var slowest := INF
+	var at := player.shown_position()
+	for tick in hz * 18:
+		await physics_frame
+		at = player.shown_position()
+		high = maxf(high, at.y)
+		slowest = minf(slowest, player.state.velocity.z)
+		if at.z >= 660.0 or at.z < 430.0:
+			break
+	t.check("roll over the crest to the gate without a stop", high >= 52.6 and at.z >= 660.0 and absf(at.x) < 10.0 and slowest > 0.0,
+			"peak %.2f, low speed %.2f, exit %s" % [high, slowest, at])

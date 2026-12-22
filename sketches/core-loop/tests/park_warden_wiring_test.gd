@@ -335,7 +335,7 @@ func _check_park(game, path: String, stage: int) -> void:
 	if anchored:
 		t.check(label + " mount driver", w.mount_driver != null)
 		if w.mount_driver != null:
-			var script := family
+			var script := "islands" if mounting == "under_island" else family
 			if family == "reactor" and mounting == "dam_face":
 				script = "dam"
 			elif variant == "meltdown":

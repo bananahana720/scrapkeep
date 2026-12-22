@@ -165,6 +165,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float
 	_build_body()
 	if mount_driver != null and mount_driver.has_method("install"):
 		mount_driver.install(self)
+	_hook("prepare_mount", [self])
 
 
 func state_name() -> String:
@@ -552,6 +553,8 @@ func _kind_driver():
 	if _is_mounted_dam():
 		return preload("res://src/combat/warden_dam.gd").new()
 	var path := _driver_path(family)
+	if mounting == "under_island" and spec.get("park_landmark", false):
+		path = "res://src/combat/warden_islands.gd"
 	if not ResourceLoader.exists(path):
 		return null
 	var script = load(path)
@@ -1075,6 +1078,12 @@ func staggered() -> bool:
 
 func stagger_left() -> float:
 	return _posture.stagger_left
+
+
+func chunk_count() -> int:
+	if mount_driver != null and mount_driver.has_method("chunk_count"):
+		return mount_driver.chunk_count()
+	return BossPosture.CHUNKS
 
 
 func chunks_left() -> int:
