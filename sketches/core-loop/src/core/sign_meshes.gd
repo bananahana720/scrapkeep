@@ -1,7 +1,7 @@
 extends RefCounted
 
-# The sheet-steel and pipe a crew's sign is made of. In core so that whatever carries a sign can
-# cut one, whichever layer it lives in.
+# What a crew's sign is made of: sheet steel and pipe, sawn boards and timber, or sewn cloth. In core
+# so that whatever carries a sign can cut one, whichever layer it lives in.
 
 const Icons := preload("res://src/core/icon_shapes.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -10,6 +10,12 @@ const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const SHEET_M := 0.07
 const PIPE_RADIUS_M := 0.11
 const CELLS := 40
+const BOARD_M := 0.1
+# A board panel is wider than the shape sawn out of it, which keeps this share of its half width.
+const BOARD_MARGIN := 1.15
+const SAWN := 0.8
+# Half the gap between two planks, in the panel's own units.
+const GAP := 0.022
 
 
 # One metre of pipe, centred on its middle.
@@ -32,23 +38,79 @@ static func plate(glyph: String, width: float) -> ArrayMesh:
 
 static func _cut_plate(glyph: String, width: float) -> ArrayMesh:
 	var key: String = Icons.SHAPES.get(glyph, "disc")
+	var values := _sample(func(p: Vector2) -> float: return Icons.distance(key, p))
+	return _slab(values, width * 0.5 / _reach(values), SHEET_M * 0.5)
+
+
+# Planks side by side with the shape sawn out of them, for a lantern to shine through.
+static func board(glyph: String, width: float) -> ArrayMesh:
+	return PropMeshes.cached_mesh("crew_sign_board:%s:%.2f" % [glyph, width], _cut_board.bind(glyph, width))
+
+
+static func _cut_board(glyph: String, width: float) -> ArrayMesh:
+	var key: String = Icons.SHAPES.get(glyph, "disc")
+	var fit := SAWN / _reach(_sample(func(p: Vector2) -> float: return Icons.distance(key, p)))
+	var values := _sample(func(p: Vector2) -> float:
+		var d := maxf(maxf(absf(p.x), absf(p.y)) - 0.97, -Icons.distance(key, p / fit) * fit)
+		for seam: float in [-0.5, 0.0, 0.5]:
+			d = maxf(d, GAP - absf(p.y - seam))
+		return d)
+	return _slab(values, width * BOARD_MARGIN * 0.5, BOARD_M * 0.5)
+
+
+# A pennant's cloth: the hoist at x 0, streaming along +x to a swallow tail.
+static func cloth(length: float, hoist: float) -> ArrayMesh:
+	return PropMeshes.cached_mesh("crew_sign_cloth:%.2f:%.2f" % [length, hoist], _cut_cloth.bind(length, hoist))
+
+
+static func _cut_cloth(length: float, hoist: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var columns := 24
+	var rows := 6
+	var at := func(column: int, row: int) -> Vector3:
+		var share := float(column) / columns
+		var x := share * length
+		var y := (float(row) / rows - 0.5) * hoist * (1.0 - 0.62 * share)
+		# The notch: the middle rows stop short, so the fly ends in two tails.
+		x -= maxf(0.0, share - 0.75) * 4.0 * (1.0 - absf(float(row) / rows - 0.5) * 2.0) * length * 0.2
+		return Vector3(x, y, 0.0)
+	for column in columns:
+		for row in rows:
+			var quad: Array[Vector3] = [at.call(column, row), at.call(column + 1, row), at.call(column + 1, row + 1), at.call(column, row + 1)]
+			for i in [0, 2, 1, 0, 3, 2]:
+				st.set_normal(Vector3.BACK)
+				st.add_vertex(quad[i])
+	return st.commit()
+
+
+static func _sample(distance: Callable) -> PackedFloat32Array:
 	var values := PackedFloat32Array()
 	values.resize((CELLS + 1) * (CELLS + 1))
-	var reach := 0.0
 	for y in CELLS + 1:
 		for x in CELLS + 1:
-			var p := Vector2(x, y) * (2.0 / CELLS) - Vector2.ONE
-			var d: float = Icons.distance(key, p)
+			var d: float = distance.call(Vector2(x, y) * (2.0 / CELLS) - Vector2.ONE)
 			# The border stays outside the shape, so every outline closes.
 			if x == 0 or y == 0 or x == CELLS or y == CELLS:
 				d = maxf(d, 0.001)
 			values[y * (CELLS + 1) + x] = d
-			if d <= 0.0:
+	return values
+
+
+# How far the shape reaches from the middle, in sampled units.
+static func _reach(values: PackedFloat32Array) -> float:
+	var reach := 0.1
+	for y in CELLS + 1:
+		for x in CELLS + 1:
+			if values[y * (CELLS + 1) + x] <= 0.0:
+				var p := Vector2(x, y) * (2.0 / CELLS) - Vector2.ONE
 				reach = maxf(reach, maxf(absf(p.x), absf(p.y)))
-	var grow := width * 0.5 / maxf(reach, 0.1)
+	return reach
+
+
+static func _slab(values: PackedFloat32Array, grow: float, half: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half := SHEET_M * 0.5
 	for y in CELLS:
 		for x in CELLS:
 			var corners: Array[Vector2] = []

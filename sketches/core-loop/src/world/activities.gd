@@ -19,6 +19,7 @@ const Interact := preload("res://src/world/interact.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const OddsReadout := preload("res://src/build/odds_readout.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -1098,6 +1099,7 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 	if s.drawn:
 		s.rotation.y = -spec.get("turn", 0) * PI * 0.5
 	s.view = ActivityView.new()
+	s.view.world_row = Worlds.row(ctx.stages.world_of(ctx.run.stage))
 	s.add_child(s.view)
 	var presentation: Node = ctx.root.get_node_or_null("Presentation")
 	var tell_audio = presentation.audio if presentation != null and not s.interior.is_empty() else null

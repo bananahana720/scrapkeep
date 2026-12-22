@@ -19,6 +19,8 @@ const STAKE_CENTRE_M := 1.5
 
 var id := ""
 var sign_post: Node3D
+# The world's row, set before build(): it says how this world's crews make a sign.
+var world_row := {}
 var ring: Ring
 # What the site has to say. Nothing is written in the world: the HUD shows it while `speaking`.
 var text := ""
@@ -43,7 +45,7 @@ func build(activity_id: String, ring_radius: float, tell := {}, tell_audio = nul
 	cue_record = row
 	_tell_audio = tell_audio
 	var color := EventKinds.role_color(String(row.color))
-	sign_post = CrewSign.make(String(row.get("shape", "none")), color)
+	sign_post = CrewSign.make(String(row.get("shape", "none")), color, CrewSign.WIDTH_M, CrewSign.CENTRE_M, world_row)
 	sign_post.name = "CrewSign"
 	add_child(sign_post)
 	ring = make_ring(ring_radius, color)
