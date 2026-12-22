@@ -398,7 +398,7 @@ func _fire() -> void:
 		var step := k if row == 0 else k - 6 if row == 1 else k - 11
 		kit.rod(Vector3(-2.7 + 0.05 * sin(k), 0.14 + row * 0.24, -0.9 + step * 0.29 + row * 0.14),
 			Vector3(-4.1 + 0.12 * sin(k * 2.0), 0.14 + row * 0.24, -0.9 + step * 0.29 + row * 0.14), 0.13, "timber", 8, 0.11)
-	var holder := _hold(kit, "fire", {"light_0": Vector3(0.0, 1.9, 0.0), "fire": Vector3(0.0, 0.75, 0.0), "kettle": Vector3(0.45, 2.3, -0.1)})
+	var holder := _hold(kit, "fire", {"light_0": Vector3(0.0, 1.9, 0.0), "fire": Vector3(0.0, 0.75, 0.0)})
 	_solid_box(holder, Vector3(2.4, 1.4, 3.2), Vector3(0.0, 0.7, 0.0))
 	var flames := MeshInstance3D.new()
 	flames.name = "Flames"
@@ -412,6 +412,18 @@ func _fire() -> void:
 	burn.shader = load("res://assets/park/camp/camp_fire.gdshader")
 	flames.material_override = burn
 	holder.add_child(flames)
+	var steam := MeshInstance3D.new()
+	steam.name = "Steam"
+	var card := QuadMesh.new()
+	card.size = Vector2(1.5, 2.3)
+	steam.mesh = card
+	steam.position = Vector3(0.36, 2.32 + card.size.y * 0.5, -0.1)
+	steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	steam.extra_cull_margin = 1.5
+	var wisp := ShaderMaterial.new()
+	wisp.shader = load("res://assets/park/camp/camp_steam.gdshader")
+	steam.material_override = wisp
+	holder.add_child(steam)
 
 
 func _wagon() -> void:

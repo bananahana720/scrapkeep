@@ -22,7 +22,7 @@ const MATERIALS := {
 	"denim": ["nb3_w3_sailcloth_canopy", 0.9, Color(0.20, 0.24, 0.32), 0.0, 1.0],
 	"brass": ["w3_cast_bronze", 1.2, Color(1.1, 0.95, 0.70), 0.8, 0.8],
 }
-const GLOW := {"bulb": [Color("ffb45e"), 14.0], "lamp": [Color("ffe0ae"), 16.0], "dish": [Color("ffb765"), 2.4], "window": [Color("ff8a34"), 1.15], "ember": [Color("ff5a1c"), 3.0]}
+const GLOW := {"bulb": [Color("ffb45e"), 14.0], "lamp": [Color("ffe0ae"), 16.0], "dish": [Color("ffa045"), 1.5], "window": [Color("ff8a34"), 1.15], "ember": [Color("ff5a1c"), 3.0]}
 
 static var _cache := {}
 

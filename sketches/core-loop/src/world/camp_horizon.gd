@@ -5,8 +5,8 @@ extends RefCounted
 
 const WORKS := [
 	{"world": 1, "far": 1900.0, "bearing": 12.6},
-	{"world": 2, "far": 1550.0, "bearing": 27.0},
-	{"world": 3, "far": 2250.0, "bearing": 33.0},
+	{"world": 2, "far": 1550.0, "bearing": 30.5},
+	{"world": 3, "far": 2250.0, "bearing": 35.2},
 ]
 const CONCRETE := Color(0.50, 0.44, 0.40)
 const IRON := Color(0.20, 0.15, 0.14)
@@ -85,8 +85,8 @@ static func _shoulder(st: SurfaceTool, side: float, from: float, crest: float) -
 	const STEP := 6.0
 	var brow := func(out: float) -> float:
 		var rough := 5.0 * sin(out * 0.071 + side) + 3.0 * sin(out * 0.23 + side * 2.0) + 1.6 * sin(out * 0.61)
-		var top := crest + lerpf(4.0, 46.0, smoothstep(0.0, 26.0, out)) + (9.0 if side > 0.0 else 0.0)
-		var first := 70.0 if side > 0.0 else 104.0
+		var top := crest + lerpf(3.0, 30.0 if side > 0.0 else 17.0, smoothstep(0.0, 20.0, out))
+		var first := 92.0 if side > 0.0 else 150.0
 		top -= 52.0 * smoothstep(first, first + 16.0, out) + 118.0 * smoothstep(first + 34.0, first + 190.0, out)
 		return top + rough
 	for k in 58:
@@ -99,10 +99,10 @@ static func _shoulder(st: SurfaceTool, side: float, from: float, crest: float) -
 			var face := 14.0 + 6.0 * sin(out * 0.13) - 20.0 * smoothstep(0.0, 40.0, out)
 			rows.append([Vector3(x, high, -face), Vector3(x, high * 0.62, 6.0 - face), Vector3(x, high * 0.56, 16.0 - face), Vector3(x, -10.0, 95.0 - face)])
 		for level in 3:
-			var tint := ROCK * (0.92 + 0.12 * sin(k * 1.9 + level * 2.0))
+			var tint := ROCK * (0.94 + 0.03 * sin(k * 1.9) + 0.10 * sin(level * 2.0))
 			var quad: Array[Vector3] = [rows[0][level], rows[1][level], rows[1][level + 1], rows[0][level + 1]]
 			var way := (quad[3] - quad[0]).cross(quad[1] - quad[0]).normalized()
-			st.set_normal(way if way.z > 0.0 else -way)
+			st.set_normal((way * signf(way.z) + Vector3.BACK * 1.6).normalized())
 			st.set_color(tint)
 			for corner: int in [0, 1, 2, 0, 2, 3]:
 				st.add_vertex(quad[corner])

@@ -5,10 +5,8 @@ extends Node
 # Moss needs no row: the kettle has been on since before anyone came back.
 
 const ADDS := {}
-const STEAM_EVERY_S := 1.7
 
 var hub
-var _steam := 0.0
 
 
 static func attach(to) -> void:
@@ -23,12 +21,3 @@ func settle() -> void:
 	for id: String in hub.crew_standing():
 		if ADDS.has(id):
 			(ADDS[id] as Callable).call(hub)
-
-
-func _process(delta: float) -> void:
-	if not hub.walking:
-		return
-	_steam -= delta
-	if _steam <= 0.0:
-		_steam = STEAM_EVERY_S
-		hub.puff(hub.yard.point("fire", "kettle"), 2)

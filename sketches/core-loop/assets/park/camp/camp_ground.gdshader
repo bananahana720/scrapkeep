@@ -80,8 +80,9 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(soil.normal, 0.0)).xyz);
 	ALBEDO = soil.albedo;
 	AO = soil.occlusion;
-	ROUGHNESS = soil.roughness;
-	SPECULAR = 0.3;
+	// The wet rim is dark, and takes no shine from the lamps.
+	ROUGHNESS = mix(soil.roughness, max(soil.roughness, 0.62), wet);
+	SPECULAR = mix(0.3, 0.12, wet);
 	EMISSION = soil.albedo * last_sun(place, soil.normal, 1.0);
 	if (water > 0.0) {
 		// Standing water: a hand deep, brown below and the evening on top of it.
@@ -92,7 +93,7 @@ void fragment() {
 		float mirror = 0.03 + 0.97 * pow(1.0 - max(dot(-toward, face), 0.0), 5.0);
 		NORMAL = normalize((VIEW_MATRIX * vec4(mix(soil.normal, face, water), 0.0)).xyz);
 		ALBEDO = mix(ALBEDO, soil.albedo * 0.30, water);
-		ROUGHNESS = mix(ROUGHNESS, 0.05, water);
+		ROUGHNESS = water > 0.6 ? 0.05 : ROUGHNESS;
 		AO = mix(AO, 1.0, water);
 		EMISSION = mix(EMISSION, evening(place, back) * mirror, water);
 	}
