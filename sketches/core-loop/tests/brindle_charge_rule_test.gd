@@ -15,6 +15,7 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Works := preload("res://src/boss/brindle_works.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("brindle_charge_rule_test")
@@ -92,6 +93,7 @@ func _ride(hz: int, seconds: float, radius: float, dodge: bool) -> Array:
 		angle += way * 14.0 / radius * dt
 		Harness.put_ball(_game, _boss.arena.point_at(angle, radius, Tuning.RADIUS))
 		_game.player.state.velocity = _boss.arena.tangent(angle) * 14.0 * way
+		PackPressure.observe_tick(_game.player.state.velocity, dt)
 		_game.run.advance(dt)
 		_game.run.heal(1000.0)
 		_look(true)
@@ -105,7 +107,7 @@ func _ride(hz: int, seconds: float, radius: float, dodge: bool) -> Array:
 		_boss.advance(dt)
 		if not row.is_empty() and not _boss.charge_coming():
 			var out: float = (_boss.ship.global_position - _boss.arena.global_position).slide(Vector3.UP).length()
-			rows.append({"struck": _struck > row.struck, "counted": _boss.works.hits > row.hits, "wall": out >= Rules.CHARGE_STOP_R - 0.5})
+			rows.append({"struck": _struck > row.struck, "counted": _boss.phase != 3 or _boss.works.hits > row.hits, "wall": out >= Rules.CHARGE_STOP_R - 0.5})
 			row = {}
 	return rows
 
@@ -135,7 +137,7 @@ func _circles(hz: int) -> void:
 		hit /= 4
 	_t.check("%d Hz whoever only circles is hit by at least half of the charges" % hz, rows.size() >= 9 and hit * 2 >= rows.size(),
 		"%d of %d charges" % [hit, rows.size()])
-	var paid := struck.filter(func(r): return r.counted or r.wall).size() + (1 if _planted(hz, "--plant-paid-hit") else 0)
+	var paid := struck.filter(func(r): return r.counted).size() + (1 if _planted(hz, "--plant-paid-hit") else 0)
 	_t.check("%d Hz a charge that got the ball counts nothing" % hz, struck.size() > 0 and paid == 0, "%d of %d" % [paid, struck.size()])
 
 
@@ -178,7 +180,8 @@ func _waits(hz: int) -> void:
 					dumb += 1
 			if warned and not was_lane:
 				lanes += 1
-				if cold:
+				# The cued second run has its own cue and never waits.
+				if cold and not lane.cued:
 					longest[seen] = maxf(longest[seen], waited + (0.3 if _planted(hz, "--plant-long-wait") else 0.0))
 					shortest[seen] = minf(shortest[seen], waited)
 				waited = 0.0

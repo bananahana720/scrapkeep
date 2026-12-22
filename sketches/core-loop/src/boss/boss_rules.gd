@@ -97,7 +97,10 @@ const CHARGE_OVERSHOOT := 10.0
 const CHARGE_RECOVER := 1.0
 const CHARGE_REST := 1.4
 const CHARGE_HOLD := 0.8
-const CHARGE_BRAKE := 45.0
+const CHARGE_SIDLE := 7.0
+const CHARGE_BRAKE := 25.0
+# Hull and ball together. With less room than this in front of the wall he stops dead at the ball.
+const CHARGE_PASS := 16.0
 const CHARGE_SHOVE_SIDE := 12.0
 const CHARGE_SHOVE_UP := 9.0
 const CHARGE_GRACE := 1.0

@@ -118,13 +118,18 @@ func _watch(spot: Dictionary, cued: bool) -> Dictionary:
 				var ball: Vector3 = _game.player.ball_position()
 				var to_ball := Vector3(ball.x - lane.centre.x, 0.0, ball.z - lane.centre.z)
 				out["aimed"] = _yaw_between(to_ball, meant)
+				# A lane that swings past a mast still has the ball in the hull's path.
+				if to_ball.dot(meant) > 0.0 and absf(to_ball.dot(meant.cross(Vector3.UP))) <= Requisition.HULL.x * 0.5:
+					out["aimed"] = 0.0
 				if cued:
 					# A ball the turning hull has batted away is led along the line it left on.
 					for v: Vector3 in [last_v, _game.player.state.velocity]:
 						for from: Vector3 in [was, ball]:
 							var going := Works.cut_off(_boss.arena, from, v.slide(Vector3.UP), aim.from, lane.warn_seconds,
 								Requisition.HULL.z * 0.5 + 1.5, Requisition.HULL.z * 0.5 + Tuning.RADIUS)
-							out["aimed"] = minf(out["aimed"], _yaw_between((going - aim.from).slide(Vector3.UP), meant))
+							var there := (going - aim.from).slide(Vector3.UP)
+							var inside: bool = there.dot(meant) > 0.0 and absf(there.dot(meant.cross(Vector3.UP))) <= Requisition.HULL.x * 0.5
+							out["aimed"] = minf(out["aimed"], 0.0 if inside else _yaw_between(there, meant))
 			elif not placed or state != hold or not cued:
 				last_v = _game.player.state.velocity
 				continue
@@ -224,7 +229,11 @@ func _reach_hook() -> bool:
 	var out: Vector3 = _boss.arena.dir(deg_to_rad(_boss.arena.MAST_ANGLES[0]))
 	var stand: Vector3 = centre + out * (Rules.CHARGE_STOP_R - 1.0)
 	stand.y = _boss.arena.ground(stand)
+	# He is set down there with the ball high above, so the move touches nothing.
+	Harness.put_ball(_game, centre + Vector3.UP * 60.0)
+	await physics_frame
 	ship.move_to(stand, -out)
+	await physics_frame
 	var bait: Vector3 = stand - out * 28.0
 	bait.y = _boss.arena.ground(bait) + Tuning.RADIUS + 0.05
 	var lead := false

@@ -24,6 +24,7 @@ const BANK_GAP := 3.1
 const BANK_LEAD := 1.5
 const CUT_STEP_S := 0.05
 const CUT_MAX_S := 5.0
+const BEND_MOST := 2.4
 const BANK_SPAN := TAU / 3.0
 const PATIENCE := 45.0
 const VENT_NEAR := 8.0
@@ -678,15 +679,17 @@ static func wall_run(arena, from: Vector3, heading: Vector3, aim: Vector3, half:
 # A run with nothing to win for either side: it stops on the floor, well short of the wall, with no
 # mast in it. From the wall itself he swings round until he has room.
 static func short_run(arena, from: Vector3, heading: Vector3, wanted: float, half: Vector2, shortest: float) -> Dictionary:
-	for step in 91:
-		for side: float in [1.0, -1.0]:
-			var turned := heading.rotated(Vector3.UP, deg_to_rad(side * step * 2.0))
-			var room := travel_to_rim(arena, from, turned) - WALL_NEAR - 1.0
-			if room < shortest * 2.0:
-				continue
-			var length := pull_up(arena, from, turned, clampf(wanted, shortest, room), half, shortest, room)
-			if arena.lane_misses_masts(from, turned, length, half) and arena.stands_clear(from + turned * length, turned, half):
-				return {"heading": turned, "length": length, "into_wall": false}
+	# Standing against a mast every line grazes it. Then only the place where he stops has to be clear.
+	for grazes in [false, true]:
+		for step in 91:
+			for side: float in [1.0, -1.0]:
+				var turned := heading.rotated(Vector3.UP, deg_to_rad(side * step * 2.0))
+				var room := travel_to_rim(arena, from, turned) - WALL_NEAR - 1.0
+				if room < shortest * 2.0:
+					continue
+				var length := pull_up(arena, from, turned, clampf(wanted, shortest, room), half, shortest, room)
+				if (grazes or arena.lane_misses_masts(from, turned, length, half)) and arena.stands_clear(from + turned * length, turned, half):
+					return {"heading": turned, "length": length, "into_wall": false}
 	return {"heading": heading, "length": shortest, "into_wall": false}
 
 
@@ -710,9 +713,9 @@ static func bank_ready(phase: int, elapsed: float) -> bool:
 
 # Where a run that starts in `warn` seconds meets a ball that keeps its line at the speed it has. Nothing
 # rolls through his hull, so a ball coming at him is met where it would touch.
-static func cut_off(arena, ball: Vector3, velocity: Vector3, from: Vector3, warn: float, reach: float, body: float) -> Vector3:
+static func cut_off(arena, ball: Vector3, velocity: Vector3, from: Vector3, warn: float, reach: float, body: float, bend := 0.0) -> Vector3:
 	var meets := func(time: float) -> bool:
-		var gap := (ahead(arena, ball, velocity, time) - from).slide(Vector3.UP).length()
+		var gap := (ahead(arena, ball, velocity, time, bend) - from).slide(Vector3.UP).length()
 		return gap <= body or (time >= warn and gap <= reach + Rules.CHARGE_SPEED * (time - warn))
 	var late := 0.0
 	while late < CUT_MAX_S and not meets.call(late):
@@ -724,7 +727,7 @@ static func cut_off(arena, ball: Vector3, velocity: Vector3, from: Vector3, warn
 			late = mid
 		else:
 			early = mid
-	return ahead(arena, ball, velocity, late)
+	return ahead(arena, ball, velocity, late, bend)
 
 
 # Follow the tangent around the bank rather than projecting straight
@@ -756,11 +759,16 @@ func sweep_line(pivot: Vector3, ball: Vector3, velocity: Vector3) -> Vector3:
 	return (at - pivot).slide(Vector3.UP)
 
 
-# Where the ball will be if it keeps its line: straight across the floor, round the bowl on the bank.
-static func ahead(arena, ball: Vector3, velocity: Vector3, seconds: float) -> Vector3:
+# Where the ball will be if it keeps its line: straight across the floor, or on round the curve it is
+# rolling at `bend` radians a second, and round the bowl on the bank.
+static func ahead(arena, ball: Vector3, velocity: Vector3, seconds: float, bend := 0.0) -> Vector3:
 	var flat := velocity.slide(Vector3.UP)
 	var radius: float = arena.radius_of(ball)
+	var curved := minf(seconds, BEND_MOST / maxf(absf(bend), 0.001))
 	var straight := ball + flat * seconds
+	if absf(bend) > 0.05:
+		var turned := flat.rotated(Vector3.UP, -bend * curved)
+		straight = ball + (flat.cross(Vector3.UP) - turned.cross(Vector3.UP)) / bend + turned * (seconds - curved)
 	if radius > arena.FLOOR_R - 4.0:
 		var angle: float = arena.angle_of(ball)
 		var along: float = flat.dot(arena.tangent(angle))
