@@ -1,5 +1,6 @@
 extends "res://src/combat/enemy.gd"
 
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -82,6 +83,8 @@ var _clock := 0.0
 var _next := 0
 var _home := Vector3.ZERO
 var _hits_this_strike := 0
+var _feet: Array[int] = []
+var _gate := -1
 var _shape: CollisionShape3D
 var _body: Node3D
 var _hook: Node3D
@@ -202,6 +205,18 @@ func _fit(value: float) -> void:
 	capsule.radius = radius
 	capsule.height = maxf(half_height * 2.0, radius * 2.0 + 0.01)
 	_body.scale = Vector3.ONE * value
+	if _rig == null:
+		return
+	for id in _feet:
+		remove_shape_owner(id)
+	_feet = Footprint.attach(self, kind, half_height, value)
+	if kind == "rogue_crane":
+		_gate = Footprint.box(self, _gate_at(), Vector3(2.54, 2.42, 0.34) * value)
+		_feet.append(_gate)
+
+
+func _gate_at() -> Vector3:
+	return Vector3(0, maxf(-2.35, -2.22 + _lift), -6.9) * site_scale
 
 
 func beat() -> float:
@@ -622,6 +637,8 @@ func _pose_model(delta: float, blend: float) -> void:
 				lift = 1.2 * fill if state == State.WIND else (-1.4 if state == State.STRIKE else 0.0)
 			_lift = lerpf(_lift, lift, blend)
 			_bone("Leaf", Vector3(0.0, _lift, 0.0))
+			if _gate >= 0 and not is_equal_approx(shape_owner_get_transform(_gate).origin.y, _gate_at().y):
+				shape_owner_set_transform(_gate, Transform3D(Basis.IDENTITY, _gate_at()))
 		"rogue_skip":
 			var moved := global_position - _last if _last.is_finite() else Vector3.ZERO
 			moved.y = 0.0

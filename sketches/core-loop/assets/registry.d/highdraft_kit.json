@@ -88,8 +88,8 @@
     "recipe": "tools/blender/world_three/hd_needle.py",
     "note": "3 x 26 m lightning collector needle with Base footing, hinged Bend node pivoted at (0, 0.95, 0), and Lamp live/dead material switch."
    },
-   "exception": {"tris": 16000, "verts": 48000, "draws": 4},
-   "exception_why": "Separate Base (deck+bronze), hinged Bend (bronze), and switchable Lamp (lamp) = 4 draws."
+   "exception": {"tris": 16000, "verts": 48000, "draws": 5},
+   "exception_why": "Separate Base (ash_beam+cast_bronze), hinged Bend (cast_bronze), soot-switchable upper Collar (cast_bronze), and switchable Lamp (lightning) = 5 draws."
   },
   {
    "id": "hd_needle_lod1",
@@ -101,8 +101,8 @@
     "recipe": "tools/blender/world_three/hd_needle.py",
     "note": "Far LOD1 (45%) of hd_needle for 300 m visibility."
    },
-   "exception": {"tris": 16000, "verts": 48000, "draws": 4},
-   "exception_why": "Separate Base (deck+bronze), hinged Bend (bronze), and switchable Lamp (lamp) = 4 draws."
+   "exception": {"tris": 16000, "verts": 48000, "draws": 5},
+   "exception_why": "Separate Base (ash_beam+cast_bronze), hinged Bend (cast_bronze), soot-switchable upper Collar (cast_bronze), and switchable Lamp (lightning) = 5 draws."
   },
   {
    "id": "hd_canvas_end",

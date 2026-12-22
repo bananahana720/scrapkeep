@@ -26,10 +26,12 @@ const SKY_STUN_S := 2.0
 
 const SWING_S := 0.09
 const RETURN_S := 0.28
+const CARRY_PITCH := -1.25
 
 var swats := 0
 var sky_spanks := 0
 var sky_vaults := 0
+
 var _paddle: Node3D
 var _sweep_dir := Vector3.RIGHT
 var _swung := false
@@ -42,6 +44,7 @@ var _sky_spiked := false
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	super(target_ref, terrain_ref, root_ref, live_ref, threat, spec_ref)
+	_paddle.rotation = Vector3(CARRY_PITCH, 0.0, 0.0)
 	if _reaction_bus != null:
 		if not _reaction_bus.jumped.is_connected(_on_player_jumped):
 			_reaction_bus.jumped.connect(_on_player_jumped)
@@ -281,19 +284,23 @@ func _pose() -> void:
 			pitch = lerpf(0.55, -1.15, eased)
 		_paddle.rotation.x = pitch
 		return
-	_paddle.rotation.x = 0.0
+	var pitch := CARRY_PITCH
 	var swing := 0.0
 	if phase == Phase.WARN:
 		var u := clampf(_t / warn_seconds, 0.0, 1.0)
+		pitch = lerpf(CARRY_PITCH, 0.0, smoothstep(0.0, 0.75, u))
 		swing = -0.65 * (u * u * (3.0 - 2.0 * u))
 	elif phase == Phase.LIVE:
 		var u := clampf(_t / SWING_S, 0.0, 1.0)
 		var eased := 1.0 - pow(1.0 - u, 3.0)
+		pitch = 0.0
 		swing = lerpf(-0.65, 1.25, eased)
 	elif _return_t > 0.0:
 		_return_t = maxf(0.0, _return_t - get_physics_process_delta_time())
 		var r := _return_t / RETURN_S
+		pitch = CARRY_PITCH * smoothstep(1.0, 0.0, r)
 		swing = 1.25 * (r * r) * cos((1.0 - r) * PI * 0.65 * EnemyMotion.motion_scale)
+	_paddle.rotation.x = pitch
 	_paddle.rotation.y = swing * (1.0 if _strafe > 0.0 else -1.0)
 
 

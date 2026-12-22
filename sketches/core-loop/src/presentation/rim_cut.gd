@@ -67,8 +67,8 @@ static func place(parent: Node3D, sites, drive_advanced: Signal) -> void:
 	cut.rotation.y = atan2(heading.x, heading.z)
 	parent.add_child(cut)
 	_finish_surfaces(cut)
-	_work_lights(cut)
-	_skylights(cut)
+	_work_lights(cut, sites)
+	_skylights(cut, sites)
 	cut._connect_pump(drive_advanced)
 
 
@@ -162,31 +162,49 @@ static func spill_mesh(soft_near_m := 0.0) -> SphereMesh:
 	return globe
 
 
-static func _work_lights(cut: Node3D) -> void:
+static func _above_ground(cut: Node3D, sites, local_pos: Vector3, pad := 0.5) -> bool:
+	var wp := cut.to_global(local_pos)
+	return wp.y >= sites.height(Vector2(wp.x, wp.z)) + pad
+
+
+static func _work_lights(cut: Node3D, sites) -> void:
 	var globe := spill_mesh()
 	var pools := LightPools.new()
 	pools.name = "WorkLights"
 	for socket: Node3D in cut.find_children("Flood_*", "Node3D", true, false):
-		pools.add_pool(socket.position, Palette.SODIUM, 4.6)
-	pools.add_pool(Vector3(5, -9, 101), Color("ffd19a"), 4.8)
+		if _above_ground(cut, sites, socket.position):
+			pools.add_pool(socket.position, Palette.SODIUM, 4.6)
+	if _above_ground(cut, sites, Vector3(5, -9, 101)):
+		pools.add_pool(Vector3(5, -9, 101), Color("ffd19a"), 4.8)
 	for key in ["DriveLight", "DriveSpill"]:
-		pools.add_pool(cut.find_child(key, true, false).position, Color("279dff"), 3.6)
-	# Alternate work light and insulator spill down the bank, leaving dark gaps between pools.
+		var s: Node3D = cut.find_child(key, true, false)
+		if s != null and _above_ground(cut, sites, s.position):
+			pools.add_pool(s.position, Color("279dff"), 3.6)
+	# Alternate work light and insulator spill down the bank, skipping sockets buried in the rim walls.
 	for key in ["Tap_52", "Tap_101", "Tap_161"]:
-		pools.add_pool(cut.find_child(key, true, false).position, Color("48baff"), 7.2, 24.0)
+		var s: Node3D = cut.find_child(key, true, false)
+		if s != null and _above_ground(cut, sites, s.position):
+			pools.add_pool(s.position, Color("48baff"), 7.2, 24.0)
 	for key in ["Sconce_82", "Sconce_116", "Sconce_193"]:
-		pools.add_pool(cut.find_child(key, true, false).position, Palette.SODIUM, 8.4, 31.0)
+		var s: Node3D = cut.find_child(key, true, false)
+		if s != null and _above_ground(cut, sites, s.position):
+			pools.add_pool(s.position, Palette.SODIUM, 8.4, 31.0)
 	# The near hangers throw light obliquely across the landing and the bend.
-	pools.add_pool(cut.find_child("HaulLamp_08", true, false).position, Palette.SODIUM, 27.0, 54.0)
-	pools.add_pool(cut.find_child("HaulLamp_24", true, false).position, Palette.SODIUM, 22.0, 48.0)
-	pools.add_pool(cut.find_child("HaulLamp_40", true, false).position, Palette.SODIUM, 11.0, 44.0)
+	for spec in [["HaulLamp_08", 27.0, 54.0], ["HaulLamp_24", 22.0, 48.0], ["HaulLamp_40", 11.0, 44.0]]:
+		var s: Node3D = cut.find_child(spec[0], true, false)
+		if s != null and _above_ground(cut, sites, s.position):
+			pools.add_pool(s.position, Palette.SODIUM, float(spec[1]), float(spec[2]))
 	for key in ["HaulFeed_16", "HaulFeed_32"]:
-		pools.add_pool(cut.find_child(key, true, false).position, Color("48baff"), 15.0, 43.0)
+		var s: Node3D = cut.find_child(key, true, false)
+		if s != null and _above_ground(cut, sites, s.position):
+			pools.add_pool(s.position, Color("48baff"), 15.0, 43.0)
 	# The cradles rake the far floor. The broken prisms throw a colder pool beneath them.
 	for socket: Node3D in cut.find_children("Cradle_*", "Node3D", true, false):
-		pools.add_pool(socket.position, Palette.SODIUM, 23.0, 58.0)
+		if _above_ground(cut, sites, socket.position):
+			pools.add_pool(socket.position, Palette.SODIUM, 23.0, 58.0)
 	for socket: Node3D in cut.find_children("Vein_*", "Node3D", true, false):
-		pools.add_pool(socket.position, Color("48cfff"), 17.0, 58.0)
+		if _above_ground(cut, sites, socket.position):
+			pools.add_pool(socket.position, Color("48cfff"), 17.0, 58.0)
 	pools.build(globe)
 	cut.add_child(pools)
 	# Keep the moving light separate so the static buffer never needs another upload.
@@ -226,6 +244,13 @@ static func _finish_surfaces(cut: Node3D) -> void:
 			stone.shader = preload("res://src/presentation/rim_vault.gdshader")
 			stone.set_shader_parameter("stone", rock.get_shader_parameter("rock"))
 			view.material_override = stone
+			view.position.y += 28.0
+		elif view.name == &"SandstoneRoof":
+			view.material_override = rock
+			view.position.y += 18.0
+		elif view.name == &"SandstoneLower":
+			view.material_override = rock
+			view.position.y += 14.0
 		elif String(view.name).begins_with("Sandstone"):
 			view.material_override = rock
 		elif view.name == &"OreSkip":
@@ -244,21 +269,27 @@ static func _finish_surfaces(cut: Node3D) -> void:
 		GraphicsPreset.register_scenery(view)
 
 
-static func _skylights(cut: Node3D) -> void:
+static func _skylights(cut: Node3D, sites) -> void:
 	var volume := BoxMesh.new()
 	volume.size = Vector3.ONE * 2.0
 	var dust := ShaderMaterial.new()
 	dust.shader = SunDust
 	volume.material = dust
 	var slant := Basis(Quaternion(Vector3.UP, Vector3(-.39, .88, .27).normalized()))
-	# Openings along the sun direction, in the model's downhill frame. The last two
-	# strike different tiers on the way down the shaft.
-	var rifts := [Vector4(-6, 4, 37, 29), Vector4(10, -12, 103, 32), Vector4(18, -28, 160, 35),
+	# Openings along the sun direction, in the model's downhill frame. Skip any buried in the rim walls.
+	var raw_rifts := [Vector4(-6, 4, 37, 29), Vector4(10, -12, 103, 32), Vector4(18, -28, 160, 35),
 			Vector4(-73, -28, 209, 75), Vector4(-54, -28, 228, 60)]
+	var rifts: Array[Vector4] = []
+	for rift: Vector4 in raw_rifts:
+		if _above_ground(cut, sites, Vector3(rift.x, rift.y, rift.z), -rift.w * 0.5):
+			rifts.append(rift)
+	var cradles: Array[Node3D] = []
+	for lamp: Node3D in cut.find_children("Cradle_*", "Node3D", true, false):
+		if _above_ground(cut, sites, lamp.position):
+			cradles.append(lamp)
 	var shafts := MultiMesh.new()
 	shafts.transform_format = MultiMesh.TRANSFORM_3D
 	shafts.mesh = volume
-	var cradles := cut.find_children("Cradle_*", "Node3D", true, false)
 	shafts.use_custom_data = true
 	shafts.instance_count = rifts.size() + cradles.size()
 	for i in rifts.size():
