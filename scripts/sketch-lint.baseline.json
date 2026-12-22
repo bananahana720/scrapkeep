@@ -1055,7 +1055,7 @@
     "sketches/core-loop/tests/title_stage_test.gd": 8,
     "sketches/core-loop/tests/title_theme_test.gd": 2,
     "sketches/core-loop/tests/title_thump_test.gd": 4,
-    "sketches/core-loop/tests/tom_cockpit_snap_test.gd": 14,
+    "sketches/core-loop/tests/tom_cockpit_snap_test.gd": 13,
     "sketches/core-loop/tests/tom_deep_assets_wired_test.gd": 31,
     "sketches/core-loop/tests/tom_feel_presets_test.gd": 30,
     "sketches/core-loop/tests/tom_input_rebind_pad_test.gd": 21,

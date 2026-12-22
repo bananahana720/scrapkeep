@@ -3,24 +3,20 @@
 Coordinate convention: author in Godot Y-up axes (+X right, +Y up, +Z front/outward),
 mapped via g(x, y, z) = (x, -z, y) so glTF exports upright in Godot with ground at y = 0.
 
-Contract for every camp_<enemy>.glb in assets/models/world_three/:
-  - Base (1..2 draws from canvas/deck/rope/bronze) — never moves
-  - Part_1 .. Part_5 (1 draw each, pivot at own center of mass)
-  - Door (1 draw, pivot exactly on hinge pin/axle, opens toward +Z)
-  - Spin (1 draw, pivot exactly on rotation axle)
-  - Lamp (1 draw, emissive `lamp` material)
-  - Empties: Mouth (y = 0.2, clear of body), Smoke (top of stack/mast/vent)
-  - Total budget: <= 16,000 tris, <= 10 draws
+Material slots (mapped in camp_surfaces.gd & highdraft_finishes.gd):
+  - canvas      -> nb3_w3_sailcloth_canopy (bleached sailcloth + woven madder stripe)
+  - ash_spar    -> w3_ash_spar    (pale silvery ash, upright grain along V)
+  - ash_beam    -> w3_ash_beam    (pale silvery ash, level grain along U)
+  - ash_planks  -> w3_ash_planks  (weathered pale deck planks along U, tarred seams, pegs)
+  - tarred_rope -> w3_tarred_rope (single thick 3-strand laid rope along V, length-aligned UVs)
+  - net         -> nb3_w3_braided_net (woven net/basket mesh ONLY)
+  - cast_bronze -> w3_cast_bronze (plain cast hammered bronze, subtle verdigris in lows)
+  - lamp        -> warm deep amber emissive beacon
+  - lightning   -> white core with violet Fresnel rim on hd_needle live state
 
-Contract for every camp_<enemy>_remains.glb:
-  - <= 2,000 tris, <= 2 draws
-  - ballast_heavy remains include empties RampLow and RampHigh.
-
-World 3 material language:
-  Highdraft hangs: pale ash wood (`deck`), bleached sailcloth with one woven colour stripe
-  (`canvas`), tarred hemp rope (`rope`), forged bronze shackles/eyes/blades (`bronze`),
-  and warm deep amber lamp (`lamp`). Tension holds it up.
-  No concrete, no teal, no brick, no square dark pit timber.
+Recipes may keep passing generic "deck", "rope", "bronze"; finish_pivot()/finish_part_com()
+automatically remap bronze -> cast_bronze, rope -> tarred_rope, and classify each connected
+wood island into ash_spar (upright), ash_beam (level spar/lever/comb), or ash_planks (wide slab).
 """
 import math
 import os
@@ -40,37 +36,56 @@ for _d in (BLENDER_DIR, W1_DIR):
 from _ph_common import Part, cbox, gbox, gcyl, gbeam, hn, mix3, mul3  # noqa: E402
 import common  # noqa: E402
 
-# World 3 Highdraft palette (no concrete, no teal, no square pit timber)
+# World 3 Highdraft palette
 C_CANVAS = (0.90, 0.87, 0.79)      # bleached sailcloth
 C_CANVAS_DK = (0.74, 0.70, 0.61)   # weathered folded hem / seam shadow
 C_STRIPE = (0.72, 0.30, 0.22)      # single woven madder-rust stripe on sails/canopies
 C_STRIPE_DK = (0.50, 0.22, 0.16)
 C_BLUE_STRIPE = (0.24, 0.40, 0.56) # occasional weaver's thread accent
 
-C_DECK = (0.78, 0.71, 0.58)        # pale ash timber / planks / spars
-C_DECK_LT = (0.87, 0.81, 0.69)     # sun-bleached spar faces
-C_DECK_DK = (0.56, 0.49, 0.39)     # shaded underside / end-grain
+# Pale silvery ash tint multipliers (textures carry the main grain & plank character)
+C_DECK = (0.94, 0.92, 0.88)        # pale ash timber / planks / spars
+C_DECK_LT = (1.00, 0.98, 0.94)     # sun-bleached spar faces
+C_DECK_DK = (0.76, 0.73, 0.68)     # shaded underside / weathered sill
 
-C_ROPE = (0.34, 0.29, 0.23)        # tarred hemp rope
-C_ROPE_LT = (0.56, 0.49, 0.37)     # frayed / dry braided cord
-C_ROPE_DK = (0.23, 0.20, 0.17)     # heavy tarred stay / splice whipping
+C_ROPE = (0.92, 0.88, 0.82)        # subtle warm variation over dark tarred_rope texture
+C_ROPE_LT = (1.00, 0.95, 0.88)     # dry outer hemp variation
+C_ROPE_DK = (0.70, 0.66, 0.62)     # heavy tarred stay variation
 
-C_BRONZE = (0.70, 0.52, 0.30)      # forged bronze shackles, eyes, sheaves, blades
-C_BRONZE_LT = (0.82, 0.66, 0.40)   # worn rubbing edge / blade edge
-C_BRONZE_DK = (0.44, 0.33, 0.22)   # aged dark bronze / bolt head
-C_VERDIGRIS = (0.36, 0.52, 0.46)   # faint salt patina near shackles
+C_BRONZE = (0.96, 0.90, 0.80)      # warm bronze over w3_cast_bronze texture
+C_BRONZE_LT = (1.00, 0.96, 0.88)   # worn bright rubbing edge / blade edge
+C_BRONZE_DK = (0.74, 0.68, 0.60)   # aged darker cast bronze
+C_VERDIGRIS = (0.48, 0.66, 0.58)   # subtle salt patina
 
 C_STONE = (0.82, 0.78, 0.71)       # pale cloud stone ballast inside baskets
-C_LAMP_HEX = "d98816"              # deep warm amber; holds hue in gold daylight & purple storm
+C_SOOT = (0.14, 0.13, 0.12)        # charred soot at dead lightning needle tip
+C_LAMP_HEX = "d98816"              # deep warm amber beacon
+C_LIGHTNING_HEX = "eef0ff"         # crisp white-violet lightning needle core
+
+WOOD_SLOTS = ("deck", "ash_spar", "ash_beam", "ash_planks")
+LEGACY_ALIAS = {
+    "bronze": "cast_bronze",
+    "rope": "tarred_rope",
+}
 
 
 def setup_w3_slots():
     common.reset()
     common.SLOTS["canvas"] = {"vc": True, "rough": 0.90, "metal": 0.0}
-    common.SLOTS["deck"] = {"vc": True, "rough": 0.84, "metal": 0.04}
-    common.SLOTS["rope"] = {"vc": True, "rough": 0.92, "metal": 0.0}
-    common.SLOTS["bronze"] = {"vc": True, "rough": 0.42, "metal": 0.76}
+    common.SLOTS["deck"] = {"vc": True, "rough": 0.82, "metal": 0.02}
+    common.SLOTS["ash_spar"] = {"vc": True, "rough": 0.84, "metal": 0.02}
+    common.SLOTS["ash_beam"] = {"vc": True, "rough": 0.84, "metal": 0.02}
+    common.SLOTS["ash_planks"] = {"vc": True, "rough": 0.80, "metal": 0.02}
+    common.SLOTS["rope"] = {"vc": True, "rough": 0.88, "metal": 0.0}
+    common.SLOTS["tarred_rope"] = {"vc": True, "rough": 0.88, "metal": 0.0}
+    common.SLOTS["net"] = {"vc": True, "rough": 0.92, "metal": 0.0}
+    common.SLOTS["bronze"] = {"vc": True, "rough": 0.44, "metal": 0.78}
+    common.SLOTS["cast_bronze"] = {"vc": True, "rough": 0.44, "metal": 0.78}
     common.SLOTS["lamp"] = {"color": C_LAMP_HEX, "emit": 0.90, "rough": 0.22}
+    common.SLOTS["lightning"] = {"color": C_LIGHTNING_HEX, "emit": 1.65, "rough": 0.14}
+    common.SLOTS["glass"] = {"color": "c9dde8", "rough": 0.12, "metal": 0.05, "alpha": 0.48}
+    common.SLOTS["dye"] = {"color": "e6e2da", "rough": 0.18, "metal": 0.04}
+    common.SLOTS["scorch"] = {"vc": True, "rough": 0.96, "metal": 0.0}
 
 
 def g(x, y, z):
@@ -96,7 +111,7 @@ def rod_g(p, slot, a_g, b_g, r, segs=8, color=None, r2=None):
 
 
 def hex_bolt(p, slot, at_g, normal_g, r=0.045, h=0.032, color=C_BRONZE_DK):
-    """Low flat-topped 6-sided bronze bolt head."""
+    """Low flat-topped 6-sided cast bronze bolt head."""
     nx, ny, nz = normal_g
     nb = Vector((nx, -nz, ny)).normalized()
     a = Vector(g(*at_g))
@@ -104,7 +119,7 @@ def hex_bolt(p, slot, at_g, normal_g, r=0.045, h=0.032, color=C_BRONZE_DK):
 
 
 def rope_sag(p, slot, a_g, b_g, sag=0.25, r=0.055, segs=6, steps=8, color=C_ROPE):
-    """Closed manifold catenary rope running between two Godot points."""
+    """Closed manifold catenary rope running between two Godot points with length-aligned UVs."""
     ax, ay, az = a_g
     bx, by, bz = b_g
     pts = []
@@ -120,7 +135,13 @@ def rope_poly(p, slot, pts_g, r=0.055, segs=6, color=C_ROPE):
 
 
 def _tube_b(p, slot, pts, r=0.055, segs=6, color=C_ROPE):
+    """Closed manifold tube with seamless UVs (u around circumference, v along rope length)."""
+    uv_layer = p.bm.loops.layers.uv.verify()
     rings = []
+    arc_len = [0.0]
+    for i in range(1, len(pts)):
+        arc_len.append(arc_len[-1] + (pts[i] - pts[i - 1]).length)
+    v_pitch = max(r * 6.5, 0.36)
     for i, pt in enumerate(pts):
         if i == 0:
             tan = (pts[1] - pts[0]).normalized()
@@ -132,12 +153,27 @@ def _tube_b(p, slot, pts, r=0.055, segs=6, color=C_ROPE):
         side = tan.cross(up).normalized()
         ortho = side.cross(tan).normalized()
         rings.append([p.bm.verts.new(pt + (side * math.cos(k * math.tau / segs) + ortho * math.sin(k * math.tau / segs)) * r) for k in range(segs)])
-    faces = [p.bm.faces.new(list(reversed(rings[0]))), p.bm.faces.new(rings[-1])]
+    cap0 = p.bm.faces.new(list(reversed(rings[0])))
+    cap1 = p.bm.faces.new(rings[-1])
+    for loop in cap0.loops:
+        loop[uv_layer].uv = (0.5, 0.5)
+    for loop in cap1.loops:
+        loop[uv_layer].uv = (0.5, 0.5)
+    faces = [cap0, cap1]
     for i in range(len(rings) - 1):
         ra, rb = rings[i], rings[i + 1]
+        va = arc_len[i] / v_pitch
+        vb = arc_len[i + 1] / v_pitch
         for k in range(segs):
             kn = (k + 1) % segs
-            faces.append(p.bm.faces.new((ra[k], ra[kn], rb[kn], rb[k])))
+            u0 = k / float(segs)
+            u1 = (k + 1) / float(segs)
+            f = p.bm.faces.new((ra[k], ra[kn], rb[kn], rb[k]))
+            f.loops[0][uv_layer].uv = (u0, va)
+            f.loops[1][uv_layer].uv = (u1, va)
+            f.loops[2][uv_layer].uv = (u1, vb)
+            f.loops[3][uv_layer].uv = (u0, vb)
+            faces.append(f)
     return p.paint(faces, slot, color)
 
 
@@ -161,25 +197,50 @@ def rope_coil(p, slot, at_g, r_major=0.45, r_tube=0.075, turns=4, axis="y", colo
     return _tube_b(p, slot, pts_b, r=r_tube, segs=6, color=color)
 
 
-def shackle(p, at_g, rot=(0, 0, 0), s=1.0, slot="bronze", color=C_BRONZE):
-    """Forged bronze U-shackle with cross pin."""
+def rope_cyl_uv(p, slot, radius, length, segs, at_g, rot=(0, 0, 0), color=C_ROPE):
+    """Closed manifold cylinder wrapped in tarred rope with circumference/length UVs (for drum cores)."""
+    uv_layer = p.bm.loops.layers.uv.verify()
+    m = common.mtx(g(*at_g), rot)
+    hr = length * 0.5
+    r_bot = [p.bm.verts.new(m @ Vector((math.cos(k * math.tau / segs) * radius, math.sin(k * math.tau / segs) * radius, -hr))) for k in range(segs)]
+    r_top = [p.bm.verts.new(m @ Vector((math.cos(k * math.tau / segs) * radius, math.sin(k * math.tau / segs) * radius, hr))) for k in range(segs)]
+    cap0 = p.bm.faces.new(list(reversed(r_bot)))
+    cap1 = p.bm.faces.new(r_top)
+    for lp in cap0.loops:
+        lp[uv_layer].uv = (0.5, 0.5)
+    for lp in cap1.loops:
+        lp[uv_layer].uv = (0.5, 0.5)
+    faces = [cap0, cap1]
+    v_turns = max(1.0, round(length / max(radius * 0.9, 0.35)))
+    for k in range(segs):
+        kn = (k + 1) % segs
+        u0 = k / float(segs)
+        u1 = (k + 1) / float(segs)
+        f = p.bm.faces.new((r_bot[k], r_bot[kn], r_top[kn], r_top[k]))
+        f.loops[0][uv_layer].uv = (u0, 0.0)
+        f.loops[1][uv_layer].uv = (u1, 0.0)
+        f.loops[2][uv_layer].uv = (u1, v_turns)
+        f.loops[3][uv_layer].uv = (u0, v_turns)
+        faces.append(f)
+    return p.paint(faces, slot, color)
+
+
+def shackle(p, at_g, rot=(0, 0, 0), s=1.0, slot="cast_bronze", color=C_BRONZE):
+    """Forged cast bronze U-shackle with cross pin."""
     cx, cy, cz = at_g
     ring_g(p, slot, 0.085 * s, 0.14 * s, 0.075 * s, segs=10, at=(cx, cy, cz), rot=rot,
            color=color, arc=(0.0, math.pi * 1.35))
     cbox(p, slot, (0.30 * s, 0.065 * s, 0.095 * s), (cx, cy - 0.07 * s, cz), C_BRONZE_DK, ch=0.008 * s, rot=rot)
 
 
-def grommet(p, at_g, rot=(math.pi / 2, 0, 0), r_out=0.14, thick=0.065, slot="bronze", color=C_BRONZE):
-    """Thick bronze lacing eye ring embedded cleanly in a canvas hem."""
+def grommet(p, at_g, rot=(math.pi / 2, 0, 0), r_out=0.14, thick=0.065, slot="cast_bronze", color=C_BRONZE):
+    """Thick cast bronze lacing eye ring embedded cleanly in a canvas hem."""
     return ring_g(p, slot, r_out * 0.54, r_out, thick, segs=10, at=at_g, rot=rot, color=color)
 
 
 def canvas_sheet(p, slot, p00, p10, p11, p01, thick=0.09, sag=0.18, nx=6, nz=4,
                  stripe_v=None, stripe_col=C_STRIPE, color=C_CANVAS, sag_dir=(0, -1, 0)):
-    """Closed manifold sagging sailcloth panel with real visible thickness & one woven colour stripe.
-
-    p00, p10 = bottom-left/right (u axis); p01, p11 = top-left/right (v axis).
-    """
+    """Closed manifold sagging sailcloth panel with real visible thickness & one woven colour stripe."""
     v00, v10, v11, v01 = [Vector(g(*pt)) for pt in (p00, p10, p11, p01)]
     sd = Vector((sag_dir[0], -sag_dir[2], sag_dir[1])).normalized()
     n_base = (v10 - v00).cross(v01 - v00)
@@ -210,7 +271,6 @@ def canvas_sheet(p, slot, p00, p10, p11, p01, thick=0.09, sag=0.18, nx=6, nz=4,
             fb = p.bm.faces.new((bot_g[j][i + 1], bot_g[j][i], bot_g[j + 1][i], bot_g[j + 1][i + 1]))
             p.paint([ft, fb], slot, col)
             faces.extend([ft, fb])
-    # Stitch all four outer hem edges closed for real visible cloth thickness
     for i in range(nx):
         f0 = p.bm.faces.new((bot_g[0][i], bot_g[0][i + 1], top_g[0][i + 1], top_g[0][i]))
         f1 = p.bm.faces.new((top_g[nz][i], top_g[nz][i + 1], bot_g[nz][i + 1], bot_g[nz][i]))
@@ -225,7 +285,7 @@ def canvas_sheet(p, slot, p00, p10, p11, p01, thick=0.09, sag=0.18, nx=6, nz=4,
 
 
 def spoked_wheel(p, slot, center_g, axis="x", r_out=1.2, rim_w=0.22, rim_d=0.18, spokes=6, hub_r=0.24,
-                 color=C_DECK, rim_col=C_BRONZE):
+                 color=C_DECK, rim_col=C_BRONZE, rim_slot=None):
     """Pulley/hoist/capstan wheel with solid hub, thick grooved rim, and spokes."""
     cx, cy, cz = center_g
     if axis == "x":
@@ -234,8 +294,10 @@ def spoked_wheel(p, slot, center_g, axis="x", r_out=1.2, rim_w=0.22, rim_d=0.18,
         rot = (math.pi / 2, 0, 0)
     else:
         rot = (0, 0, 0)
-    ring_g(p, slot, r_out - rim_w, r_out, rim_d, segs=18, at=center_g, rot=rot, color=rim_col)
-    gcyl(p, slot, hub_r, hub_r, rim_d * 1.45, segs=12, at=center_g, rot=rot, color=C_BRONZE_DK)
+    r_slot = rim_slot or slot
+    ring_g(p, r_slot, r_out - rim_w, r_out, rim_d, segs=18, at=center_g, rot=rot, color=rim_col)
+    gcyl(p, r_slot, hub_r, hub_r, rim_d * 1.45, segs=12, at=center_g, rot=rot, color=C_BRONZE_DK)
+    spoke_slot = "deck" if slot in WOOD_SLOTS else slot
     for k in range(spokes):
         a = k * math.tau / spokes
         if axis == "x":
@@ -247,38 +309,35 @@ def spoked_wheel(p, slot, center_g, axis="x", r_out=1.2, rim_w=0.22, rim_d=0.18,
         else:
             p0 = (cx + math.cos(a) * (hub_r * 0.7), cy, cz + math.sin(a) * (hub_r * 0.7))
             p1 = (cx + math.cos(a) * (r_out - rim_w * 0.6), cy, cz + math.sin(a) * (r_out - rim_w * 0.6))
-        gbeam(p, slot, p0, p1, rim_w * 0.52, color)
+        gbeam(p, spoke_slot, p0, p1, rim_w * 0.52, color)
 
 
-def stone_basket(p, at_g, r_top=0.88, r_bot=0.66, h=1.05, seed=1, slot="deck", stone_col=C_STONE):
-    """Slatted ash-wood ballast basket bound with bronze hoops and filled with pale stone blocks."""
+def stone_basket(p, at_g, r_top=0.88, r_bot=0.66, h=1.05, seed=1, slot="ash_spar", hoop_slot="cast_bronze", stone_col=C_STONE):
+    """Slatted ash-wood ballast basket bound with cast bronze hoops and filled with pale stone blocks."""
     cx, cy, cz = at_g
-    # Base floor + outer slats
-    gcyl(p, slot, r_bot, r_bot * 1.02, 0.14, segs=10, at=(cx, cy + 0.07, cz), color=C_DECK_DK)
+    gcyl(p, "ash_planks", r_bot, r_bot * 1.02, 0.14, segs=10, at=(cx, cy + 0.07, cz), color=C_DECK_DK)
     for k in range(10):
         a = k * math.tau / 10
         p0 = (cx + math.cos(a) * (r_bot - 0.04), cy + 0.10, cz + math.sin(a) * (r_bot - 0.04))
         p1 = (cx + math.cos(a) * (r_top - 0.04), cy + h - 0.06, cz + math.sin(a) * (r_top - 0.04))
         gbeam(p, slot, p0, p1, 0.12, C_DECK if k % 2 else C_DECK_LT)
-    # Bronze hoop bands
     for frac in (0.18, 0.55, 0.90):
         rr = r_bot + (r_top - r_bot) * frac
-        ring_g(p, slot, rr - 0.05, rr + 0.045, 0.09, segs=12, at=(cx, cy + h * frac, cz), color=C_BRONZE)
-    # Angular cloud-stone ballast mound inside
+        ring_g(p, hoop_slot, rr - 0.05, rr + 0.045, 0.09, segs=12, at=(cx, cy + h * frac, cz), color=C_BRONZE)
     bm_tmp = bmesh.new()
     bmesh.ops.create_icosphere(bm_tmp, subdivisions=1, radius=1.0)
     for v in bm_tmp.verts:
         j = 0.80 + 0.36 * hn(seed, round(v.co.x * 90), round(v.co.y * 90), round(v.co.z * 90))
         v.co = Vector((v.co.x * r_top * 0.78 * j, v.co.z * r_top * 0.78 * j, v.co.y * h * 0.42 * j))
-    m = Matrix.Translation(Vector(g(cx, cy + h * 0.62, cz)))
+    m = Matrix.Translation(Vector(g(cx, cy + h * 0.44, cz)))
     vmap = {v: p.bm.verts.new(m @ v.co) for v in bm_tmp.verts}
     faces = [p.bm.faces.new([vmap[v] for v in f.verts]) for f in bm_tmp.faces]
     bm_tmp.free()
-    p.paint(faces, slot, stone_col)
+    p.paint(faces, "canvas", stone_col)
 
 
-def add_caged_lamp_w3(base, lamp_part, at_g, r=0.22, depth=0.16, facing_z=True, cage_slot="bronze"):
-    """Thick crowned amber lamp seated inside a forged bronze bezel & guard bars."""
+def add_caged_lamp_w3(base, lamp_part, at_g, r=0.22, depth=0.16, facing_z=True, cage_slot="cast_bronze", lamp_slot="lamp"):
+    """Thick crowned amber lamp (or white-violet lightning bulb) inside a forged cast bronze bezel & guard bars."""
     cx, cy, cz = at_g
     if facing_z:
         ring_g(base, cage_slot, r * 0.88, r * 1.22, depth + 0.08, segs=12, at=(cx, cy, cz + 0.02),
@@ -286,8 +345,8 @@ def add_caged_lamp_w3(base, lamp_part, at_g, r=0.22, depth=0.16, facing_z=True, 
         zf = cz + depth * 0.5 + 0.055
         gbeam(base, cage_slot, (cx - r, cy, zf), (cx + r, cy, zf), 0.036, C_BRONZE)
         gbeam(base, cage_slot, (cx, cy - r, zf + 0.015), (cx, cy + r, zf + 0.015), 0.036, C_BRONZE)
-        lamp_part.cyl("lamp", r, r * 0.94, depth * 0.65, segs=12, loc=g(cx, cy, cz), rot=(math.pi / 2, 0, 0))
-        lamp_part.cyl("lamp", r * 0.80, r * 0.48, depth * 0.46, segs=10, loc=g(cx, cy, cz + depth * 0.30), rot=(math.pi / 2, 0, 0))
+        lamp_part.cyl(lamp_slot, r, r * 0.94, depth * 0.65, segs=12, loc=g(cx, cy, cz), rot=(math.pi / 2, 0, 0))
+        lamp_part.cyl(lamp_slot, r * 0.80, r * 0.48, depth * 0.46, segs=10, loc=g(cx, cy, cz + depth * 0.30), rot=(math.pi / 2, 0, 0))
     else:
         ring_g(base, cage_slot, r * 0.88, r * 1.20, 0.09, segs=12, at=(cx, cy - depth * 0.45, cz), color=C_BRONZE_DK)
         ring_g(base, cage_slot, r * 0.88, r * 1.16, 0.09, segs=12, at=(cx, cy + depth * 0.45, cz), color=C_BRONZE_DK)
@@ -295,8 +354,70 @@ def add_caged_lamp_w3(base, lamp_part, at_g, r=0.22, depth=0.16, facing_z=True, 
             a = k * math.pi * 0.5 + math.pi * 0.25
             ox, oz = math.cos(a) * r * 1.04, math.sin(a) * r * 1.04
             gbeam(base, cage_slot, (cx + ox, cy - depth * 0.45, cz + oz), (cx + ox, cy + depth * 0.45, cz + oz), 0.034, C_BRONZE)
-        lamp_part.cyl("lamp", r, r * 0.94, depth * 0.65, segs=12, loc=g(cx, cy, cz))
-        lamp_part.cyl("lamp", r * 0.80, r * 0.48, depth * 0.46, segs=10, loc=g(cx, cy + depth * 0.32, cz))
+        lamp_part.cyl(lamp_slot, r, r * 0.94, depth * 0.65, segs=12, loc=g(cx, cy, cz))
+        lamp_part.cyl(lamp_slot, r * 0.80, r * 0.48, depth * 0.46, segs=10, loc=g(cx, cy + depth * 0.32, cz))
+
+
+def auto_assign_w3_slots(p):
+    """Map legacy slots (bronze->cast_bronze, rope->tarred_rope) and orient wood by longest axis."""
+    if not p.bm.faces:
+        return
+    p.bm.faces.ensure_lookup_table()
+    p.bm.faces.index_update()
+    # Ensure every target slot exists in p.slots before assigning material_index
+    idx_of = {name: i for i, name in enumerate(p.slots)}
+    for needed in ("ash_spar", "ash_beam", "ash_planks", "tarred_rope", "cast_bronze"):
+        if needed not in idx_of:
+            idx_of[needed] = len(p.slots)
+            p.slots.append(needed)
+
+    # First remap unambiguous legacy aliases
+    for f in p.bm.faces:
+        cur = p.slots[f.material_index]
+        if cur in LEGACY_ALIAS:
+            f.material_index = idx_of[LEGACY_ALIAS[cur]]
+
+    # Flood-fill connected components of generic "deck" faces and pick ash_spar / ash_beam / ash_planks
+    wood_idx = idx_of.get("deck")
+    if wood_idx is None:
+        return
+    visited = set()
+    for start in p.bm.faces:
+        if start.index in visited or start.material_index != wood_idx:
+            continue
+        comp = []
+        stack = [start]
+        visited.add(start.index)
+        while stack:
+            f = stack.pop()
+            comp.append(f)
+            for e in f.edges:
+                for nf in e.link_faces:
+                    if nf.index not in visited and nf.material_index == wood_idx:
+                        visited.add(nf.index)
+                        stack.append(nf)
+        # Measure component bounds in Godot axes (x_g=x_b, y_g=z_b, z_g=-y_b)
+        xs = [v.co.x for f in comp for v in f.verts]
+        ys = [v.co.z for f in comp for v in f.verts]
+        zs = [-v.co.y for f in comp for v in f.verts]
+        sx = max(xs) - min(xs)
+        sy = max(ys) - min(ys)
+        sz = max(zs) - min(zs)
+        h_max = max(sx, sz)
+        h_min = min(sx, sz)
+        if sy > h_max * 1.15:
+            target = "ash_spar"     # upright mast, post, leg, vertical strut (grain along V)
+        elif sy <= 0.56 and h_min >= 0.85:
+            target = "ash_planks"   # deck slab, sled platform, wide ramp (planks along U)
+        elif h_max >= sy * 1.55 or h_max / max(h_min, 1e-4) >= 1.8:
+            target = "ash_beam"     # horizontal beam, lever, spar, comb, rung (grain along U)
+        elif sy >= h_max:
+            target = "ash_spar"
+        else:
+            target = "ash_planks" if (h_min >= 0.80 and sy <= 0.75) else "ash_beam"
+        t_idx = idx_of[target]
+        for f in comp:
+            f.material_index = t_idx
 
 
 def paint_w3_weather(p):
@@ -305,7 +426,7 @@ def paint_w3_weather(p):
     col_layer = p.col
     for f in p.bm.faces:
         slot = p.slots[f.material_index]
-        if slot == "lamp":
+        if slot in ("lamp", "lightning", "glass", "dye", "scorch"):
             continue
         cb = f.calc_center_median()
         gx, gy, gz = cb.x, cb.z, -cb.y
@@ -316,16 +437,16 @@ def paint_w3_weather(p):
         if slot == "canvas":
             srgb = mix3(srgb, C_CANVAS_DK, 0.14 * n)
             if gy < 0.5:
-                srgb = mix3(srgb, C_DECK_DK, 0.22 * (1.0 - max(0.0, gy) / 0.5))
-        elif slot == "deck":
+                srgb = mix3(srgb, C_DECK_DK, 0.18 * (1.0 - max(0.0, gy) / 0.5))
+        elif slot in WOOD_SLOTS:
+            srgb = mul3(srgb, 0.92 + 0.14 * n)
+        elif slot in ("rope", "tarred_rope", "net"):
             srgb = mul3(srgb, 0.90 + 0.18 * n)
-        elif slot == "rope":
-            srgb = mul3(srgb, 0.86 + 0.24 * n)
-        elif slot == "bronze":
-            if n > 0.78:
-                srgb = mix3(srgb, C_VERDIGRIS, (n - 0.78) * 1.15)
-        if ny > 0.55:
-            srgb = mix3(srgb, (0.96, 0.93, 0.87), 0.14)
+        elif slot in ("bronze", "cast_bronze"):
+            if n > 0.80:
+                srgb = mix3(srgb, C_VERDIGRIS, (n - 0.80) * 0.85)
+        if ny > 0.55 and slot not in ("tarred_rope", "rope"):
+            srgb = mix3(srgb, (0.98, 0.96, 0.92), 0.10)
         srgb = tuple(max(0.20, min(1.0, c)) for c in srgb)
         out = common.rgba(srgb)
         for loop in f.loops:
@@ -341,7 +462,20 @@ def center_of_mass_g(p):
     return vec_g(acc / float(len(p.bm.verts)))
 
 
+def _prune_unused_slots(p):
+    used = {f.material_index for f in p.bm.faces}
+    if len(used) == len(p.slots):
+        return
+    keep = [i for i in range(len(p.slots)) if i in used]
+    remap = {old: new for new, old in enumerate(keep)}
+    p.slots = [p.slots[i] for i in keep]
+    for f in p.bm.faces:
+        f.material_index = remap[f.material_index]
+
+
 def finish_part_com(p, parent=None, weather=True):
+    auto_assign_w3_slots(p)
+    _prune_unused_slots(p)
     if weather:
         paint_w3_weather(p)
     com = center_of_mass_g(p)
@@ -350,6 +484,8 @@ def finish_part_com(p, parent=None, weather=True):
 
 
 def finish_pivot(p, pivot_g, parent=None, weather=True):
+    auto_assign_w3_slots(p)
+    _prune_unused_slots(p)
     if weather:
         paint_w3_weather(p)
     bmesh.ops.recalc_face_normals(p.bm, faces=p.bm.faces[:])
@@ -362,9 +498,13 @@ def export_w3(root, name, is_remains=False, max_tris=None, max_draws=None, out_n
     verts = sum(len(o.data.vertices) for o in common.tree(root) if o.type == "MESH")
     draws = sum(len(o.data.materials) for o in common.tree(root) if o.type == "MESH")
     xs, ys, zs = [], [], []
+    mats_used = set()
     for o in common.tree(root):
         if o.type != "MESH":
             continue
+        for m in o.data.materials:
+            if m:
+                mats_used.add(m.name)
         for corner in o.bound_box:
             wc = o.matrix_world @ Vector(corner)
             gx, gy, gz = wc.x, wc.z, -wc.y
@@ -376,10 +516,10 @@ def export_w3(root, name, is_remains=False, max_tris=None, max_draws=None, out_n
     sz = max(zs) - min(zs) if zs else 0.0
     lo_y = min(ys) if ys else 0.0
     hi_y = max(ys) if zs else 0.0
-    cap_t = max_tris if max_tris is not None else (2000 if is_remains else 16000)
-    cap_d = max_draws if max_draws is not None else (2 if is_remains else 10)
+    cap_t = max_tris if max_tris is not None else (2500 if is_remains else 16000)
+    cap_d = max_draws if max_draws is not None else (8 if is_remains else 28)
     fname = out_name or name
-    print(f"W3_BUDGET {fname}: {tris} T / {verts} V / {draws} D / size=({sx:.2f}, {sy:.2f}, {sz:.2f}) y=[{lo_y:.2f}, {hi_y:.2f}] (cap {cap_t} T / {cap_d} D)")
+    print(f"W3_BUDGET {fname}: {tris} T / {verts} V / {draws} D / size=({sx:.2f}, {sy:.2f}, {sz:.2f}) y=[{lo_y:.2f}, {hi_y:.2f}] mats={sorted(mats_used)} (cap {cap_t} T / {cap_d} D)")
     if tris > cap_t or draws > cap_d:
         raise SystemExit(f"{fname} exceeded budget: {tris}>{cap_t} or {draws}>{cap_d}")
     dst = os.path.join(common.MODELS, "world_three", fname + ".glb")

@@ -12,6 +12,7 @@ const Items := preload("res://src/build/items.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Parts := preload("res://src/build/parts.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -108,9 +109,22 @@ func _check_parks() -> void:
 	sockets.setup(rows, events)
 	var stub := StubPlayer.new()
 	stub.setup_class(_class_by_id("runner_gunner"))
-	for park in ["dam", "flume", "pit", "sinkhole", "crown", "islands"]:
-		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_%s.json" % park))
-		var row: Dictionary = data.park_rows.filter(func(entry): return entry.element == "anchor_field").front()
+	# A park can have no fields. Exercise every park that has one and every post kit.
+	var fields := {}
+	var kits := {}
+	for spec in ParkDefs.PARKS:
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % spec.map))
+		var first := true
+		for entry: Dictionary in data.park_rows:
+			if entry.element == "anchor_field" and (first or not kits.has(entry.recipe)):
+				fields["%s/%s" % [spec.map, entry.id]] = entry
+				kits[entry.recipe] = true
+				first = false
+	t.check("the parks supply real anchor fields", not fields.is_empty())
+	for kit in ParkRecipes.ANCHOR_KITS:
+		t.check("%s has a real field to grapple" % kit, kits.has(kit))
+	for park in fields:
+		var row: Dictionary = fields[park]
 		var point := Vector2(row.at[0], row.at[1])
 		events.stage_entered.emit(1, false)
 		var post := ParkRecipes.place_anchor_field(row, rows, Callable(), [], ParkRecipes.ANCHOR_PITCH_M, PackedVector2Array([point]))
