@@ -5705,8 +5705,6 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 		return
 	if ctx.run != null and ctx.run.consumable_grace_active():
 		return
-	if source == "warden_counter":
-		big = 1.0
 	# Nothing is a pull or a lure, which shoves and costs nothing. Anything else
 	# costs what the damage rule says, whatever number the attacker carries.
 	if amount > 0.0:
