@@ -13143,6 +13143,7 @@
     },
     {
       "id": "lookout_cutters",
+      "post": {"at": [22.0, -700.0], "yaw_deg": -90.0},
       "enemy": "line_cutter",
       "site": "lookout_mesa",
       "landform": "sky_island",
@@ -13976,6 +13977,10 @@
       ],
       "width_m": 5.8
     }
+  ],
+  "ring_rows": [
+   {"id": "ring_line", "kind": "line", "at": [-71, -370], "heading_deg": -72.4},
+   {"id": "ring_repair", "kind": "repair", "at": [0, 354], "heading_deg": -57.7}
   ],
   "survival_rows": [
     {

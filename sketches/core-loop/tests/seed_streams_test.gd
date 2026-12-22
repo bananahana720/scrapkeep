@@ -102,7 +102,7 @@ func _sell() -> void:
 	var shop = game.build.shop
 	var part_id := "boost_coil"
 	run.parts.clear()
-	var paid: int = int(round(Fabricators.price(part_id, run.parts.size()) * shop._price_scale()))
+	var paid: int = int(round(Fabricators.price(part_id, int(run.stage)) * shop._price_scale()))
 	run.parts.append(part_id)
 	for id in ["tread_plating", "dash_vane", "tread_plating", "dash_vane", "tread_plating", "dash_vane"]:
 		run.parts.append(id)

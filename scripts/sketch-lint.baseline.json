@@ -949,7 +949,7 @@
     "sketches/core-loop/tests/sable_bot_hands_test.gd": 33,
     "sketches/core-loop/tests/sable_kit_test.gd": 53,
     "sketches/core-loop/tests/sable_set_piece_test.gd": 20,
-    "sketches/core-loop/tests/scatter_rows_test.gd": 18,
+    "sketches/core-loop/tests/scatter_rows_test.gd": 17,
     "sketches/core-loop/tests/scenery_teardown_test.gd": 6,
     "sketches/core-loop/tests/scrap_leak_test.gd": 6,
     "sketches/core-loop/tests/scrap_pickup_asset_test.gd": 11,

@@ -73,6 +73,10 @@ func _tiers() -> void:
 			t.eq("%s rung %d plays the stepped file as it is" % [base, rung], got["pitch"], 1.0)
 		var beyond := SfxBank.resolve(base, Harmony.ratio(Harmony.pentatonic_step(9)))
 		t.eq("%s past the ladder holds at tier 5" % base, beyond["id"], "%s_5" % base)
+	for rung in range(5, 10):
+		var pitch := Harmony.ratio(Harmony.pentatonic_step(rung))
+		var tier := SfxBank.resolve("scrap_tick", pitch)
+		t.near("scrap rung %d keeps climbing above the last recording" % rung, float(tier.pitch) * Harmony.ratio(10), pitch, 0.0001)
 	# Rarity: the rung each rarity rings (common 0, rare 4, relic 5, evolved 7).
 	var rarity := {0: "rarity_bell_common", 4: "rarity_bell_rare", 5: "rarity_bell_epic", 7: "rarity_bell_epic"}
 	for rung in rarity:

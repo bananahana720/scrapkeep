@@ -93,12 +93,18 @@ func _run() -> void:
 	var piece := Contraptions.new()
 	holder.add_child(piece)
 	piece.begin(map, ground, 14.0, 26.0)
-	var calls := 0
+	var built := []
+	piece.item_built.connect(func(kind: String, _item: Dictionary): built.append(kind))
+	var slices_ok := true
 	while piece.unbuilt():
+		var before := built.size()
+		var continuing := piece.building_sheen()
 		piece.build_next()
-		calls += 1
+		slices_ok = slices_ok and built.size() == before + (0 if continuing else 1)
 	piece.finish()
-	t.check("contraptions build one device a call", calls == map.contraptions.size() and calls > 1, "%d calls, %d specs" % [calls, map.contraptions.size()])
+	var expected: Array = map.contraptions.map(func(spec): return spec.kind)
+	t.check("one device per call except finishing an existing glaze sheen", slices_ok and built == expected and built.size() > 1,
+		"built %s, expected %s" % [built, expected])
 	t.check("contraptions built a device a call match setup's", _devices(once) == _devices(piece), "%s vs %s" % [_devices(once), _devices(piece)])
 	t.check("contraptions built a device a call have setup's nodes where setup put them", _nodes(once) == _nodes(piece), "%d vs %d nodes" % [_nodes(once).size(), _nodes(piece).size()])
 

@@ -132,6 +132,7 @@ const MUSIC_LAYER_PREFIX := "layer_"
 const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest": "s", "pilot": "s", "prompt": "s"}
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
+const RING_FIELDS := {"id": "s", "kind": ["line", "repair"], "at": "v2", "heading_deg": "n"}
 const APPROACH_FIELDS := {"to": "s", "smoke": "v2"}
 const FAR_CARD_FIELDS := {"at": "v2", "to": "s"}
 const CABLE_FIELDS := {"id": "s", "pip": "n", "to": "s", "via": "a"}
@@ -255,6 +256,10 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 	var rescues := _rows(out, park, "rescue_rows", RESCUE_FIELDS) if park.has("rescue_rows") else {}
 	if park.has("survival_rows"):
 		_rows(out, park, "survival_rows", SURVIVAL_FIELDS)
+	if park.has("ring_rows"):
+		_rows(out, park, "ring_rows", RING_FIELDS)
+	if park.has("far_rooms"):
+		_fields(out, "park", park, {"far_rooms": "b"})
 	if park.has("wear_rows"):
 		var lanes := _rows(out, park, "wear_rows", WEAR_FIELDS)
 		for id in lanes:

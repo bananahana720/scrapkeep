@@ -2900,7 +2900,6 @@ const SPATIAL_POOL_SIZE := 16
 const SPATIAL_UNIT_M := 18.0
 const SPATIAL_MAX_M := 140.0
 const WEATHER_EVENT_POOL_SIZE := 4
-const PICKUP_PENT_STEPS := [0, 2, 4, 2, 5, 4, 2, 0]
 
 
 func _effective_priority(kind: String, priority_override := -1) -> int:
@@ -3992,7 +3991,11 @@ const SHELL_RETURN_SEMITONES := -5.0
 
 
 func _on_shell_air(_factor: float, rose: bool) -> void:
-	play("world_fact", 0.0, Harmony.ratio(SHELL_RISE_SEMITONES if rose else SHELL_RETURN_SEMITONES), "SFX", Rows.heard(EventKinds.world_row("shell_air_shift"), cue_context()))
+	# Each physics change has its own edge, even when a short sprint ends inside the spring cooldown.
+	var sound := Rows.heard(EventKinds.world_row("shell_air_shift"), cue_context())
+	if sound != "":
+		clear_sound_gap(sound)
+	play("world_fact", 0.0, Harmony.ratio(SHELL_RISE_SEMITONES if rose else SHELL_RETURN_SEMITONES), "SFX", sound)
 
 
 func park_transport(stage_s: float) -> Dictionary:
@@ -4478,6 +4481,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_beacon_rung = -1
 	_gates_announced = false
 	scrap_streak.reset()
+	cog_streak.reset()
 	kill_streak.reset()
 	reclaim_streak.reset()
 	_streak_landed_ms = kill_streak.last_ms
@@ -4590,22 +4594,20 @@ func _on_scrap(amount: int, _at: Vector3, _total: int) -> void:
 	var rung: int = scrap_streak.bump(SimClock.msec())
 	if not _admit_horde_event("scrap_collected", 1):
 		return
-	var step := int(PICKUP_PENT_STEPS[posmod(rung, PICKUP_PENT_STEPS.size())])
 	var combat_duck := -4.0 if _combat else 0.0
 	var gain_db := lerpf(-3.5, -1.0, clampf(float(amount) / 5.0, 0.0, 1.0)) + combat_duck
-	var jitter := 1.0 + _pitch_rng.randf_range(-0.025, 0.025)
-	play("scrap_collected", gain_db, Harmony.ratio(step) * jitter)
+	gain_db += _pitch_rng.randf_range(-3.0, 0.0)
+	play("scrap_collected", gain_db, Harmony.ratio(Harmony.pentatonic_step(rung)))
 
 
 func _on_cogs(amount: int, _total: int) -> void:
 	var rung: int = cog_streak.bump(SimClock.display_msec())
 	if not _admit_horde_event("cogs_collected", 1):
 		return
-	var step := int(PICKUP_PENT_STEPS[posmod(rung, PICKUP_PENT_STEPS.size())])
 	var combat_duck := -4.5 if _combat else -1.0
 	var gain_db := lerpf(-4.0, -1.5, clampf(float(amount) / 5.0, 0.0, 1.0)) + combat_duck
-	var jitter := 1.0 + _pitch_rng.randf_range(-0.025, 0.025)
-	play("cogs_collected", gain_db, Harmony.ratio(step) * jitter)
+	gain_db += _pitch_rng.randf_range(-3.0, 0.0)
+	play("cogs_collected", gain_db, Harmony.ratio(Harmony.pentatonic_step(rung)))
 
 
 func _on_enemy_spawned(enemy: Node3D, kind: String) -> void:
@@ -4785,7 +4787,7 @@ func _set_boss_phase_section(phase: int) -> void:
 
 func _trigger_boss_phase(phase: int) -> void:
 	_set_boss_phase_section(phase)
-	if engine != null and (engine.track == "waking" or _boss_arena_track == "waking"):
+	if engine != null and (MusicRows.phase_rockfall(engine.track) or MusicRows.phase_rockfall(_boss_arena_track)):
 		_duck(0.45, 0.85)
 		play("boss_phase_changed", 2.0, 0.86, "SFX", "rockfall_boom")
 		play("boss_phase_changed", 1.0, 0.8, "SFX", "crater_crump_sub_boom")

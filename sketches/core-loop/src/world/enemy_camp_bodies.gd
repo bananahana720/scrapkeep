@@ -25,6 +25,13 @@ const MATERIAL_SURFACES := {
 		"scorch": {"source": "w2", "kind": "quarry_iron", "keep_vcol": true, "scorch": true},
 		"lamp": {"source": "lamp"},
 	},
+	3: {
+		"canvas": {"source": "w3", "kind": "canvas", "keep_vcol": true},
+		"deck": {"source": "w3", "kind": "deck", "keep_vcol": true},
+		"rope": {"source": "w3", "kind": "rope", "keep_vcol": true},
+		"bronze": {"source": "w3", "kind": "bronze", "keep_vcol": true},
+		"lamp": {"source": "lamp"},
+	},
 }
 
 const DEFAULT_SPEC := {
@@ -161,8 +168,9 @@ const SPECS := {
 		"world": 2,
 		"model": "res://assets/models/world_two/camp_burrower.glb",
 		"remains_model": "res://assets/models/world_two/camp_burrower_remains.glb",
-		"size": Vector3(5.6, 6.8, 7.4),
-		"door": Vector3(0.0, 0.2, 4.5),
+		"size": Vector3(5.4, 6.76, 7.42),
+		"box_offset": Vector3(-0.12, 0.0, 0.16),
+		"door": Vector3(0.0, 0.2, 4.9),
 		"door_dir": Vector3(0.0, 0.0, 1.0),
 		"door_axis": "x",
 		"spin_axis": Vector3(0.0, 0.5547, -0.8321),
@@ -179,8 +187,8 @@ const SPECS := {
 		"world": 2,
 		"model": "res://assets/models/world_two/camp_prop_crew.glb",
 		"remains_model": "res://assets/models/world_two/camp_prop_crew_remains.glb",
-		"size": Vector3(7.4, 4.8, 5.2),
-		"door": Vector3(1.05, 0.2, 3.4),
+		"size": Vector3(7.28, 4.74, 4.95),
+		"door": Vector3(1.05, 0.2, 4.2),
 		"door_dir": Vector3(0.0, 0.0, 1.0),
 		"door_axis": "y",
 		"spin_axis": Vector3.BACK,
@@ -197,8 +205,9 @@ const SPECS := {
 		"world": 2,
 		"model": "res://assets/models/world_two/camp_drill_crew.glb",
 		"remains_model": "res://assets/models/world_two/camp_drill_crew_remains.glb",
-		"size": Vector3(6.2, 5.6, 8.4),
-		"door": Vector3(0.0, 0.2, 5.0),
+		"size": Vector3(6.06, 5.58, 8.32),
+		"box_offset": Vector3(0.0, 0.0, 0.21),
+		"door": Vector3(0.0, 0.2, 5.3),
 		"door_dir": Vector3(0.0, 0.0, 1.0),
 		"door_axis": "x",
 		"spin_axis": Vector3.BACK,
@@ -215,7 +224,7 @@ const SPECS := {
 		"world": 2,
 		"model": "res://assets/models/world_two/camp_pit_jaw.glb",
 		"remains_model": "res://assets/models/world_two/camp_pit_jaw_remains.glb",
-		"size": Vector3(6.3, 6.4, 5.1),
+		"size": Vector3(6.3, 6.35, 5.1),
 		"door": Vector3(0.0, 0.2, 3.6),
 		"door_dir": Vector3(0.0, 0.0, 1.0),
 		"door_axis": "x",
@@ -233,7 +242,7 @@ const SPECS := {
 		"world": 2,
 		"model": "res://assets/models/world_two/camp_lamp_swarm.glb",
 		"remains_model": "res://assets/models/world_two/camp_lamp_swarm_remains.glb",
-		"size": Vector3(6.0, 5.4, 4.4),
+		"size": Vector3(6.02, 5.36, 4.34),
 		"door": Vector3(0.0, 0.2, 3.0),
 		"door_dir": Vector3(0.0, 0.0, 1.0),
 		"door_axis": "x",
@@ -246,6 +255,100 @@ const SPECS := {
 		"color_trim": Palette.COPPER,
 		"color_accent": Palette.AMBER,
 		"remains_height": 0.86,
+	},
+	# World 3 — five Highdraft GLB pairs
+	"line_cutter": {
+		"world": 3,
+		"model": "res://assets/models/world_three/camp_line_cutter.glb",
+		"remains_model": "res://assets/models/world_three/camp_line_cutter_remains.glb",
+		"size": Vector3(4.975, 6.99, 5.75),
+		"box_offset": Vector3(-0.013, 0.0, 0.0),
+		"door": Vector3(0.0, 0.2, 5.15),
+		"door_dir": Vector3(0.0, 0.0, 1.0),
+		"door_axis": "y",
+		"spin_axis": Vector3.RIGHT,
+		"dust_kind": "timber",
+		"smoke": Vector3(0.0, 7.0, -0.55),
+		"tier": 2,
+		"shape": "w3_rope_shears",
+		"color_body": Palette.SAND,
+		"color_trim": Palette.RUST,
+		"color_accent": Palette.BRASS,
+		"remains_height": 2.36,
+	},
+	"kite_drone": {
+		"world": 3,
+		"model": "res://assets/models/world_three/camp_kite_drone.glb",
+		"remains_model": "res://assets/models/world_three/camp_kite_drone_remains.glb",
+		"size": Vector3(4.75, 4.993, 4.7),
+		"box_offset": Vector3(0.025, 0.0, 0.0),
+		"door": Vector3(0.0, 0.2, 4.05),
+		"door_dir": Vector3(0.0, 0.0, 1.0),
+		"door_axis": "x",
+		"spin_axis": Vector3.RIGHT,
+		"dust_kind": "timber",
+		"smoke": Vector3(0.0, 4.95, -0.45),
+		"tier": 2,
+		"shape": "w3_kite_winch",
+		"color_body": Palette.SAND,
+		"color_trim": Palette.BRASS,
+		"color_accent": Palette.RUST,
+		"remains_height": 1.84,
+	},
+	"anchor_crew": {
+		"world": 3,
+		"model": "res://assets/models/world_three/camp_anchor_crew.glb",
+		"remains_model": "res://assets/models/world_three/camp_anchor_crew_remains.glb",
+		"size": Vector3(8.04, 5.916, 6.1),
+		"door": Vector3(0.0, 0.2, 4.95),
+		"door_dir": Vector3(0.0, 0.0, 1.0),
+		"door_axis": "y",
+		"spin_axis": Vector3.UP,
+		"dust_kind": "timber",
+		"smoke": Vector3(0.0, 5.95, -1.12),
+		"tier": 3,
+		"shape": "w3_mooring_winch",
+		"color_body": Palette.SAND,
+		"color_trim": Palette.BRASS,
+		"color_accent": Palette.COPPER,
+		"remains_height": 1.475,
+	},
+	"ballast_heavy": {
+		"world": 3,
+		"model": "res://assets/models/world_three/camp_ballast_heavy.glb",
+		"remains_model": "res://assets/models/world_three/camp_ballast_heavy_remains.glb",
+		"size": Vector3(6.966, 9.0, 4.676),
+		"box_offset": Vector3(0.0, 0.0, 0.113),
+		"door": Vector3(0.0, 0.2, 4.3),
+		"door_dir": Vector3(0.0, 0.0, 1.0),
+		"door_axis": "x",
+		"spin_axis": Vector3.RIGHT,
+		"dust_kind": "timber",
+		"smoke": Vector3(0.0, 9.0, -0.35),
+		"tier": 4,
+		"shape": "w3_ballast_crane",
+		"color_body": Palette.SAND,
+		"color_trim": Palette.COPPER,
+		"color_accent": Palette.BRASS,
+		"remains_height": 1.657,
+	},
+	"gap_net": {
+		"world": 3,
+		"model": "res://assets/models/world_three/camp_gap_net.glb",
+		"remains_model": "res://assets/models/world_three/camp_gap_net_remains.glb",
+		"size": Vector3(8.95, 6.993, 3.85),
+		"door": Vector3(0.0, 0.2, 3.55),
+		"door_dir": Vector3(0.0, 0.0, 1.0),
+		"door_axis": "y",
+		"spin_axis": Vector3.RIGHT,
+		"dust_kind": "timber",
+		"smoke": Vector3(3.45, 6.95, 0.0),
+		"tier": 3,
+		"shape": "w3_net_loom",
+		"color_body": Palette.SAND,
+		"color_trim": Palette.RUST,
+		"color_accent": Palette.BRASS,
+		"remains_height": 3.173,
 	},
 }
 
@@ -379,10 +482,15 @@ static func remains_height(enemy_kind: String) -> float:
 	return float(spec_for(enemy_kind).get("remains_height", 1.4))
 
 
+# A model's ground origin need not be centred between its front and rear faces.
+static func _box_centre(spec: Dictionary) -> Vector3:
+	return Vector3.UP * (spec["size"] as Vector3).y * 0.5 + (spec.get("box_offset", Vector3.ZERO) as Vector3)
+
+
 static func make_piece_row(piece_id: String, enemy_kind: String, ground_pos: Vector3, yaw_deg: float,
 		hp: float, break_by: String, scrap_reward: int, draw_visuals: bool, callbacks: Dictionary = {}) -> Dictionary:
-	var size := size_for(enemy_kind)
-	var centre := Vector3(ground_pos.x, ground_pos.y + size.y * 0.5, ground_pos.z)
+	var spec := spec_for(enemy_kind)
+	var centre := ground_pos + Basis(Vector3.UP, deg_to_rad(yaw_deg)) * _box_centre(spec)
 	var visual: Node3D = build_visual(enemy_kind, true) if draw_visuals else null
 	var remains: Node3D = build_remains(enemy_kind) if draw_visuals else null
 	var on_hit_cb: Callable = callbacks.get("on_hit_fx", Callable())
@@ -391,7 +499,7 @@ static func make_piece_row(piece_id: String, enemy_kind: String, ground_pos: Vec
 		"kind": "enemy_camp",
 		"tier": tier_for(enemy_kind),
 		"at": centre,
-		"size": size,
+		"size": spec["size"],
 		"yaw_deg": yaw_deg,
 		"hp": maxf(1.0, hp),
 		"break_by": break_by,
@@ -435,8 +543,7 @@ static func build_visual(enemy_kind: String, unique_materials := true) -> Node3D
 		if inst is Node3D:
 			var model_root := inst as Node3D
 			model_root.name = "Model"
-			# GLB origin is already on the ground with +Z front; offset by -size.y * 0.5 inside wrapper centred at box mid.
-			model_root.position = Vector3(0.0, -size.y * 0.5, 0.0)
+			model_root.position = -_box_centre(spec)
 			root.add_child(model_root)
 			if _surface_applier.is_valid():
 				_surface_applier.call(model_root, world_num, unique_materials)
@@ -470,7 +577,7 @@ static func build_remains(enemy_kind: String) -> Node3D:
 		if inst is Node3D:
 			var model_root := inst as Node3D
 			model_root.name = "Remains"
-			model_root.position = Vector3(0.0, -size.y * 0.5, 0.0)
+			model_root.position = -_box_centre(spec)
 			root.add_child(model_root)
 			if _surface_applier.is_valid():
 				_surface_applier.call(model_root, world_num, false)
