@@ -155,17 +155,19 @@ void fragment() {
 		float e_lum = dot(eng_brick.col, vec3(0.299, 0.587, 0.114));
 		eng_brick.col = mix(vec3(e_lum), eng_brick.col, 0.16) * vec3(1.55, 1.50, 1.44);
 
-		vec2 b_uv1 = vec2(arc_u + p_seed2 * 2.4, -s + p_seed * 1.6) / vec2(4.6, 5.8);
-		vec2 b_dx1 = vec2(du.x, -ds.x) / vec2(4.6, 5.8);
-		vec2 b_dy1 = vec2(du.y, -ds.y) / vec2(4.6, 5.8);
-		SamplePBR red_brick = tex_grad(1.0, b_uv1, b_dx1, b_dy1);
-		float red_lum = dot(red_brick.col, vec3(0.299, 0.587, 0.114));
-		red_brick.col = mix(vec3(red_lum), red_brick.col, 0.14) * vec3(1.12, 1.08, 1.04);
-
 		float macro = fbm(vec2(ang * 14.0, s * 0.22));
 		float panel_var = (p_seed - 0.5) * 0.22;
-		float red_share = smoothstep(0.32, 0.78, macro + 0.20 * smoothstep(0.22, 0.60, slope_frac) + panel_var);
-		SamplePBR brick = mix_height(eng_brick, red_brick, red_share * 0.68);
+		float red_share = smoothstep(0.32, 0.78, macro + 0.20 * smoothstep(0.22, 0.60, slope_frac) + panel_var) * 0.68;
+		SamplePBR brick = eng_brick;
+		if (red_share > 0.02) {
+			vec2 b_uv1 = vec2(arc_u + p_seed2 * 2.4, -s + p_seed * 1.6) / vec2(4.6, 5.8);
+			vec2 b_dx1 = vec2(du.x, -ds.x) / vec2(4.6, 5.8);
+			vec2 b_dy1 = vec2(du.y, -ds.y) / vec2(4.6, 5.8);
+			SamplePBR red_brick = tex_grad(1.0, b_uv1, b_dx1, b_dy1);
+			float red_lum = dot(red_brick.col, vec3(0.299, 0.587, 0.114));
+			red_brick.col = mix(vec3(red_lum), red_brick.col, 0.14) * vec3(1.12, 1.08, 1.04);
+			brick = mix_height(eng_brick, red_brick, red_share);
+		}
 
 		// Patches of newer repair firebrick (also calm ash-dusted buff-grey).
 		float patch_cell = floor(s / 3.6);
@@ -184,11 +186,11 @@ void fragment() {
 
 		// Per-panel subtle age shift + grey-white kiln ash film so Brindle's dark green hull reads clearly!
 		brick.col *= 0.88 + 0.22 * p_seed2;
-		float ash_film = smoothstep(0.22, 0.82, slope_frac) * (0.42 + 0.30 * fbm(vec2(ang * 10.0, s * 0.16)));
+		float ash_film = smoothstep(0.22, 0.82, slope_frac) * (0.42 + 0.30 * macro);
 		brick.col = mix(brick.col, vec3(0.32, 0.31, 0.30), ash_film * 0.58);
 
 		// Drawn spalled holes showing rusted cast-iron cooling staves behind the brick.
-		float spall_field = fbm(vec2(ang * 22.0 + 3.1, s * 0.38 - 1.4));
+		float spall_field = n2(vec2(ang * 22.0 + 3.1, s * 0.38 - 1.4)) * 0.62 + n2(vec2(ang * 44.0 - 1.2, s * 0.76 + 2.3)) * 0.38;
 		float spall_zone = smoothstep(0.73, 0.77, spall_field) * smoothstep(0.12, 0.25, slope_frac) * (1.0 - smoothstep(0.78, 0.90, slope_frac));
 		float spall_rim = smoothstep(0.69, 0.73, spall_field) * (1.0 - spall_zone);
 		if (spall_zone > 0.01) {
@@ -213,13 +215,13 @@ void fragment() {
 		float h_joint = (1.0 - smoothstep(0.022, 0.065, dist_h)) * step(0.12, s) * step(s, slope_total - 0.2);
 
 		// Burnt black & vitrified slag glaze at the foot of the bank.
-		float burn_noise = fbm(vec2(ang * 18.0, s * 0.65));
+		float burn_noise = n2(vec2(ang * 18.0, s * 0.65)) * 0.65 + n2(vec2(ang * 36.0 + 4.2, s * 1.3)) * 0.35;
 		float foot_burn = 1.0 - smoothstep(0.0, 0.28 + 0.14 * burn_noise, slope_frac);
 		float foot_glaze = (1.0 - smoothstep(0.0, 0.14 + 0.08 * burn_noise, slope_frac)) * smoothstep(0.32, 0.68, burn_noise);
 
 		// Old frozen slag runs from pour spouts (15, 165, 255 deg) pouring down to the floor.
 		float spout_d = min(angle_diff(ang, radians(15.0)), min(angle_diff(ang, radians(165.0)), angle_diff(ang, radians(255.0))));
-		float slag_warp = (fbm(vec2(ang * 28.0, s * 0.28)) - 0.5) * 0.045;
+		float slag_warp = (burn_noise - 0.5) * 0.045;
 		float slag_w = mix(0.032, 0.085, (1.0 - slope_frac) * 0.75 + 0.25 * n2(vec2(s * 0.7, ang * 8.0)));
 		float slag_run = (1.0 - smoothstep(slag_w * 0.6, slag_w, spout_d + slag_warp));
 		float slag_edge = smoothstep(slag_w * 0.55, slag_w, spout_d + slag_warp) * (1.0 - smoothstep(slag_w, slag_w * 1.25, spout_d + slag_warp));
@@ -233,18 +235,18 @@ void fragment() {
 
 		// Dusty foundry sand settling near the top edge of the bank.
 		float top_dust = smoothstep(0.70, 0.99, slope_frac + (burn_noise - 0.5) * 0.18) * (1.0 - slag_run);
-		SamplePBR sand = tex_grad(11.0, vec2(arc_u, -s) / 3.5, vec2(du.x, -ds.x) / 3.5, vec2(du.y, -ds.y) / 3.5);
-		float sand_l = dot(sand.col, vec3(0.299, 0.587, 0.114));
-		sand.col = mix(vec3(sand_l), sand.col, 0.25) * vec3(0.44, 0.40, 0.36);
 
 		out_col = brick.col;
 		out_rough = brick.rough;
 		vec3 n_ts = brick.n_ts;
 
-		// Blend top dust softly into brick joints first (height-biased).
+		// Blend top dust softly into brick joints first (height-biased, fetch only where needed).
 		if (top_dust > 0.01) {
+			vec4 sand_ah = textureGrad(foundry_ah, vec3(vec2(arc_u, -s) / 3.5, 11.0), vec2(du.x, -ds.x) / 3.5, vec2(du.y, -ds.y) / 3.5);
+			float sand_l = dot(sand_ah.rgb, vec3(0.299, 0.587, 0.114));
+			vec3 sand_col = mix(vec3(sand_l), sand_ah.rgb, 0.25) * vec3(0.44, 0.40, 0.36);
 			float dust_amt = top_dust * smoothstep(0.15, 0.85, 1.0 - brick.h * 0.55) * 0.52;
-			out_col = mix(out_col, sand.col, dust_amt);
+			out_col = mix(out_col, sand_col, dust_amt);
 			out_rough = mix(out_rough, 0.94, dust_amt);
 		}
 
@@ -315,10 +317,7 @@ void fragment() {
 		iron.rough = mix(clamp(iron.rough * 0.92, 0.48, 0.82), 0.34, polish * 0.68);
 		float iron_metal = mix(0.42, 0.68, polish * 0.55);
 
-		// Cool pale ash-grey casting sand in joints (strictly grey, no orange!).
-		SamplePBR sand = tex_grad(11.0, p_xz / 3.2, dx_xz / 3.2, dy_xz / 3.2);
-		float s_lum = dot(sand.col, vec3(0.299, 0.587, 0.114));
-		sand.col = vec3(s_lum) * vec3(0.36, 0.37, 0.38);
+		// Cool pale ash-grey casting sand in joints (strictly grey, no orange!; fetch only in joints/edge).
 		float edge_sand = smoothstep(40.2, 43.8, r + (wear - 0.5) * 1.4) * (0.45 + 0.45 * wear);
 		float sand_mask = max(plate_joint, edge_sand * 0.58);
 
@@ -328,12 +327,17 @@ void fragment() {
 		vec3 n_ts = iron.n_ts;
 
 		// Blend foundry sand cleanly into joints & foot edges.
-		out_col = mix(out_col, sand.col, sand_mask * 0.85);
-		out_rough = mix(out_rough, 0.95, sand_mask);
-		out_metal = mix(out_metal, 0.0, sand_mask);
+		if (sand_mask > 0.01) {
+			SamplePBR sand = tex_grad(11.0, p_xz / 3.2, dx_xz / 3.2, dy_xz / 3.2);
+			float s_lum = dot(sand.col, vec3(0.299, 0.587, 0.114));
+			sand.col = vec3(s_lum) * vec3(0.36, 0.37, 0.38);
+			out_col = mix(out_col, sand.col, sand_mask * 0.85);
+			out_rough = mix(out_rough, 0.95, sand_mask);
+			out_metal = mix(out_metal, 0.0, sand_mask);
+			n_ts = mix(n_ts, sand.n_ts, sand_mask * 0.65);
+		}
 		out_ao *= mix(1.0, 0.50, plate_joint * 0.82);
 		out_col *= 1.0 - 0.22 * plate_bevel;
-		n_ts = mix(n_ts, sand.n_ts, sand_mask * 0.65);
 
 		// Two readable play rings (16-21 m, 30-36 m): worn, slightly brighter steel tracks.
 		float in_ring_a = smoothstep(RING_A_IN - 0.35, RING_A_IN + 0.35, r) * (1.0 - smoothstep(RING_A_OUT - 0.35, RING_A_OUT + 0.35, r));
@@ -406,20 +410,23 @@ void fragment() {
 		vec2 p_f = vec2(fract(u_shift / 3.0), fract(h_y / 1.5));
 		float p_seed = h21(p_cell + vec2(9.2, 4.4));
 
-		SamplePBR plate_a = tex_grad(6.0, vec2(arc_len, -h_y) / 3.0, vec2(du.x, -dy.x) / 3.0, vec2(du.y, -dy.y) / 3.0);
-		SamplePBR plate_b = tex_grad(7.0, vec2(arc_len + 1.4, -h_y) / 3.2, vec2(du.x, -dy.x) / 3.2, vec2(du.y, -dy.y) / 3.2);
-		SamplePBR plate = mix_height(plate_a, plate_b, step(0.42, p_seed) * 0.85);
-		plate.col *= 0.68 + 0.34 * p_seed;
-
-		// Overlap seams + crisp rivet rows along horizontal & vertical plate edges.
-		float seam_x = 1.0 - smoothstep(0.015, 0.045, min(p_f.x, 1.0 - p_f.x) * 3.0);
-		float seam_y = 1.0 - smoothstep(0.015, 0.045, min(p_f.y, 1.0 - p_f.y) * 1.5);
 		// Missing upper plates use pure angle cell so inner (r=60) and outer (r=62) faces align for true daylight holes.
 		float ang_cell = floor((ang + PI) / (TAU / 120.0));
 		float miss_seed = h21(vec2(ang_cell, row_i + 17.3));
 		float ang_f = fract((ang + PI) / (TAU / 120.0));
 		float missing = step(0.92, miss_seed) * step(3.0, h_y) * step(h_y, 5.75) * step(0.10, ang_f) * step(ang_f, 0.90) * step(0.10, p_f.y) * step(p_f.y, 0.90);
 		if (!IN_SHADOW_PASS && missing > 0.5) { discard; }
+
+		float plate_layer = (p_seed >= 0.42) ? 7.0 : 6.0;
+		vec2 p_uv = (p_seed >= 0.42) ? vec2(arc_len + 1.4, -h_y) / 3.2 : vec2(arc_len, -h_y) / 3.0;
+		vec2 p_dx = (p_seed >= 0.42) ? vec2(du.x, -dy.x) / 3.2 : vec2(du.x, -dy.x) / 3.0;
+		vec2 p_dy = (p_seed >= 0.42) ? vec2(du.y, -dy.y) / 3.2 : vec2(du.y, -dy.y) / 3.0;
+		SamplePBR plate = tex_grad(plate_layer, p_uv, p_dx, p_dy);
+		plate.col *= 0.68 + 0.34 * p_seed;
+
+		// Overlap seams + crisp rivet rows along horizontal & vertical plate edges.
+		float seam_x = 1.0 - smoothstep(0.015, 0.045, min(p_f.x, 1.0 - p_f.x) * 3.0);
+		float seam_y = 1.0 - smoothstep(0.015, 0.045, min(p_f.y, 1.0 - p_f.y) * 1.5);
 		float rivet_u = step(abs(p_f.y - 0.08), 0.032) + step(abs(p_f.y - 0.92), 0.032);
 		float rivet_dot_h = 1.0 - smoothstep(0.018, 0.036, length(vec2((fract(u_shift * 5.0) - 0.5) * 0.2, (p_f.y < 0.5 ? p_f.y - 0.08 : p_f.y - 0.92) * 1.5)));
 		float rivet_v = step(abs(p_f.x - 0.03), 0.024) + step(abs(p_f.x - 0.97), 0.024);
