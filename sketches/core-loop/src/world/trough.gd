@@ -18,6 +18,13 @@ const APRON_SUNK_M := 0.25
 # How far up the curl still counts as inside, as a share of the radius.
 const INSIDE_SHARE := 0.5
 const HOOP_EVERY := 4
+# The inside wall of a bend drops as the outside one is needed: from this share of the full lean, down to low by that one.
+const LIP_RUN_M := 12.0
+# How the water leaves the broken edge.
+const FALL_MPS := 7.0
+const FALL_GRAVITY := 14.0
+const FALL_STEPS := 14
+const LOW_FROM_TO := Vector2(0.12, 0.45)
 const SHELL := [Color(0.62, 0.60, 0.57), Color(0.55, 0.53, 0.51)]
 const HOOP := Color(0.40, 0.38, 0.37)
 const FLOOR := Color(0.47, 0.47, 0.48)
@@ -31,11 +38,15 @@ var arc_deg := 115.0
 var mouth_m := 0.0
 var mouth_len_m := 20.0
 var spans: Array[Vector2] = []
+# The span that falls in front of a rider, as an index into spans, or -1. `break_lip` is where the ball leaves the edge.
+var break_span := -1
+# The last spans, which the flood leaves standing for the fight at the end of the ride.
+var held_spans := 0
+var low_arc_deg := 115.0
+# The lift that throws a fallen ball back up, or "".
+var lift_id := ""
 # Where the fast water runs, as an angle up the wall from the middle of the floor, positive to the right.
 # It lies along the floor on a straight and climbs the outside wall of a bend.
-# Up from the hollow to the mouth again.
-var return_points := []
-var return_width := 0.0
 var lean_deg := 0.0
 var _lean := PackedFloat32Array()
 var _apron := PackedFloat32Array()
@@ -46,6 +57,8 @@ class Line extends RefCounted:
 	const NEAR_SEGMENTS := 5
 	const NEAR_M := 12.0
 	const ARC_STEPS := 20
+	const LIE_REACH := 2
+	const LIE_DOWN_M := 30.0
 
 	var _near := 0
 	var points := PackedVector3Array()
@@ -57,6 +70,29 @@ class Line extends RefCounted:
 		if not lead.is_empty() or ease_m > 0.0:
 			points = _resample(points)
 		runs.resize(points.size())
+		_measure()
+
+	# From here to there the floor falls away under a flying ball, and stays that much lower to the end.
+	func step_down(from: float, to: float, drop_m: float, lip_m: float, lip_run_m: float) -> void:
+		for i in points.size():
+			points[i].y += lip_m * smoothstep(from - lip_run_m, from, runs[i]) * (1.0 - smoothstep(from, to, runs[i])) - drop_m * smoothstep(from, to, runs[i])
+		_measure()
+
+	# From here on the line lies on the ground, and comes down to it over the first metres. The bumps are rounded off.
+	func lie_on(ground: Callable, from: float) -> void:
+		var first := _index(from) + 1
+		var heights := PackedFloat32Array()
+		for p in points:
+			heights.append(float(ground.call(p.x, p.z)))
+		for i in range(first, points.size()):
+			var sum := 0.0
+			for k in range(-LIE_REACH, LIE_REACH + 1):
+				sum += heights[clampi(i + k, 0, points.size() - 1)]
+			points[i].y = lerpf(points[i].y, sum / (LIE_REACH * 2 + 1), smoothstep(from, from + LIE_DOWN_M, runs[i]))
+		_measure()
+
+	func _measure() -> void:
+		total = 0.0
 		for i in range(1, points.size()):
 			total += points[i].distance_to(points[i - 1])
 			runs[i] = total
@@ -114,8 +150,14 @@ class Line extends RefCounted:
 		out.append(raw[raw.size() - 1])
 		return out
 
+	# The points stand evenly except where the floor steps down, so the even guess is walked to the right one.
 	func _index(d: float) -> int:
-		return clampi(floori(d / total * (points.size() - 1)), 0, points.size() - 2)
+		var i := clampi(floori(d / total * (points.size() - 1)), 0, points.size() - 2)
+		while i > 0 and runs[i] > d:
+			i -= 1
+		while i < points.size() - 2 and runs[i + 1] < d:
+			i += 1
+		return i
 
 	func until(d: float) -> PackedVector3Array:
 		var out := points.slice(0, _index(d) + 1)
@@ -178,15 +220,34 @@ static func from_row(row: Dictionary) -> Self:
 	out.mouth_len_m = float(row["mouth_len_m"])
 	out.line = Line.new(_corners(row["points"]), float(row["bend_radius_m"]), float(row["ease_m"]))
 	var from := float(row["stands_m"])
+	var gap: Dictionary = row.get("gap", {})
+	if not gap.is_empty():
+		out.line.step_down(float(gap["at_m"]), float(gap["at_m"]) + float(gap["len_m"]), float(gap["drop_m"]), float(gap["lip_m"]), LIP_RUN_M)
 	out.ground_line = Line.new(_corners(row["ground_points"]), float(row["bend_radius_m"]), 0.0, out.line.until(from))
-	var count := int(row["spans"])
-	for i in count:
-		out.spans.append(Vector2(lerpf(from, out.line.total, float(i) / count), lerpf(from, out.line.total, float(i + 1) / count)))
+	out.held_spans = int(row["held_spans"])
+	out._cut_spans(from, int(row["spans"]), gap)
 	out.lean_deg = float(row["lean_deg"])
-	out.return_points = _corners(row["return_points"])
-	out.return_width = float(row["return_width_m"])
+	out.lift_id = String(row.get("lift", ""))
+	out.low_arc_deg = rad_to_deg(acos(1.0 - float(row["low_wall_m"]) / out.radius))
 	out._lean_bends()
 	return out
+
+
+# `count` equal spans, or as near to equal as the breaking one between them allows. The held ones are what lies behind it.
+func _cut_spans(from: float, count: int, gap: Dictionary) -> void:
+	var stretches := [Vector2(from, line.total)]
+	if not gap.is_empty():
+		var at := float(gap["at_m"])
+		stretches = [Vector2(from, at), Vector2(at + float(gap["len_m"]), line.total)]
+	for stretch: Vector2 in stretches:
+		var parts := maxi(1, roundi(count * (stretch.y - stretch.x) / (line.total - from)))
+		if held_spans > 0 and break_span >= 0:
+			parts = held_spans
+		for i in parts:
+			spans.append(Vector2(lerpf(stretch.x, stretch.y, float(i) / parts), lerpf(stretch.x, stretch.y, float(i + 1) / parts)))
+		if not gap.is_empty() and break_span < 0:
+			break_span = spans.size()
+			spans.append(Vector2(stretch.y, stretch.y + float(gap["len_m"])))
 
 
 static func _corners(raw: Array) -> Array:
@@ -214,19 +275,33 @@ func seat_mouth(ground: Callable) -> void:
 		_apron.append(minf(float(ground.call(p.x, p.z)) - APRON_SUNK_M - p.y, 0.0))
 
 
+# Lays the way along the canyon floor on the real ground, so water that runs there never hangs over it.
+func seat_ground_line(ground: Callable) -> void:
+	ground_line.lie_on(ground, spans[0].x)
+
+
 func wall_height() -> float:
 	return radius * (1.0 - cos(deg_to_rad(arc_deg)))
 
 
+# How far up each wall goes here, left and right, as angles. In a bend the outside one stands and curls, and over the
+# inside one you see out.
+func arcs(d: float) -> Vector2:
+	var full := lerpf(MOUTH_ARC_DEG, arc_deg, _closed(d))
+	var lean_share := lean(d) / deg_to_rad(maxf(lean_deg, 1.0))
+	var low := func(share: float) -> float: return deg_to_rad(lerpf(full, minf(full, low_arc_deg), smoothstep(LOW_FROM_TO.x, LOW_FROM_TO.y, share)))
+	return Vector2(low.call(lean_share), low.call(-lean_share))
+
+
 func ring(d: float) -> PackedVector3Array:
-	var closed := _closed(d)
-	var arc := deg_to_rad(lerpf(MOUTH_ARC_DEG, arc_deg, closed))
-	var floor_half := lerpf(MOUTH_FLAT_M, flat, closed) * 0.5
+	var arc := arcs(d)
+	var floor_half := lerpf(MOUTH_FLAT_M, flat, _closed(d)) * 0.5
 	var at := line.at(d)
 	var side := line.side(d)
 	var out := PackedVector3Array()
 	for k in PROFILE + 1:
-		var a := lerpf(-arc, arc, float(k) / PROFILE)
+		var share := float(k) / PROFILE * 2.0 - 1.0
+		var a := share * (arc.x if share < 0.0 else arc.y)
 		out.append(at + side * (radius * sin(a) + floor_half * clampf(a / 0.12, -1.0, 1.0)) + Vector3.UP * radius * (1.0 - cos(a)))
 	if d < mouth_m + APRON_M and not _apron.is_empty():
 		var sunk := 1.0 - smoothstep(mouth_m, mouth_m + APRON_M, d)
@@ -275,7 +350,10 @@ func piece(from: float, to: float, origin := Transform3D.IDENTITY) -> Dictionary
 	var faces := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
 	for i in count:
+		var starts := lerpf(from, to, float(i) / count)
+		var ends := lerpf(from, to, float(i + 1) / count)
 		var hoop := roundi((from + (to - from) * i / count) / STEP_M) % HOOP_EVERY == 0
 		for k in PROFILE:
 			var a := rings[i][k]
@@ -290,11 +368,15 @@ func piece(from: float, to: float, origin := Transform3D.IDENTITY) -> Dictionary
 			for v in 6:
 				normals.append(normal)
 				colors.append(tone)
+			var left := float(k) / PROFILE * 2.0 - 1.0
+			var right := float(k + 1) / PROFILE * 2.0 - 1.0
+			uvs.append_array([Vector2(starts, left), Vector2(ends, right), Vector2(ends, left), Vector2(starts, left), Vector2(starts, right), Vector2(ends, right)])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = faces
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	return {"faces": faces, "arrays": arrays}
 
 
@@ -311,13 +393,13 @@ func bents(from: float, to: float, every_m: float) -> Array:
 # The water sheet: each vertex holds its floor point, the way across it, [metres along, -1 to 1 across]
 # and the lean of the fast water there.
 static func sheet(over: Line, from: float, lean_at := Callable()) -> Array:
-	const ACROSS := 8
+	const ACROSS := 14
 	var points := PackedVector3Array()
 	var sides := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var leans := PackedVector2Array()
 	var indices := PackedInt32Array()
-	var count := maxi(2, roundi((over.total - from) / STEP_M))
+	var count := maxi(2, roundi((over.total - from) / STEP_M * 2.0))
 	for i in count + 1:
 		var d := lerpf(from, over.total, float(i) / count)
 		for k in ACROSS + 1:
@@ -337,5 +419,40 @@ static func sheet(over: Line, from: float, lean_at := Callable()) -> Array:
 	arrays[Mesh.ARRAY_NORMAL] = sides
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_TEX_UV2] = leans
+	arrays[Mesh.ARRAY_INDEX] = indices
+	return arrays
+
+
+# The curtain off the broken edge: UV holds [-1 to 1 across, metres fallen], UV2.x how high over the floor it leaves.
+func fall_sheet(drop_m: float) -> Array:
+	var from := spans[break_span].x
+	var edge := ring(from)
+	var along := line.tangent(from)
+	var flat := Vector3(along.x, 0.0, along.z).normalized()
+	var floor_at := line.at(from).y
+	var last := sqrt(2.0 * drop_m / FALL_GRAVITY)
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var heights := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for j in FALL_STEPS + 1:
+		var time := last * j / FALL_STEPS
+		var fallen := 0.5 * FALL_GRAVITY * time * time
+		for k in edge.size():
+			points.append(edge[k] + flat * FALL_MPS * time + Vector3.DOWN * fallen)
+			normals.append(flat)
+			uvs.append(Vector2(float(k) / (edge.size() - 1) * 2.0 - 1.0, fallen))
+			heights.append(Vector2(edge[k].y - floor_at, 0.0))
+			if j > 0 and k > 0:
+				var b := j * edge.size() + k
+				var a := b - edge.size()
+				indices.append_array([a - 1, b - 1, a, a, b - 1, b])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = heights
 	arrays[Mesh.ARRAY_INDEX] = indices
 	return arrays

@@ -227,7 +227,7 @@ const ACT := [
 
 const OPEN := [
 	{"fact": "WORLD_ROWS:ancient_stirring", "traced": true, "plays": "src/world/event_director.gd:_advance_park", "pattern": "_park_world(selected, selected.row.telegraph.form, \"telegraph\")",
-		"what": "the ancient family's telegraph only prepares an overlay (ancient.gd handle, _prepare); nothing is drawn in the world until the land action. The announce toast and the edge marker do show, but name no place on the ground, so under the rule in this file the row stays open. Fires in the dam (toe_vents_wake) and the flume (bend_relic_wakes)", "severity": "info"},
+		"what": "the ancient family's telegraph only prepares an overlay (ancient.gd handle, _prepare); nothing is drawn in the world until the land action. The announce toast and the edge marker do show, but name no place on the ground, so under the rule in this file the row stays open. Fires in the dam (toe_vents_wake)", "severity": "info"},
 	{"fact": "music:riser_ancient", "traced": true, "plays": "src/world/event_director.gd:_advance_park", "pattern": "_park_world(selected, selected.row.telegraph.form, \"telegraph\")",
 		"what": "the riser that plays under ancient_stirring: the same missing mark in the world", "severity": "info"},
 	{"fact": "music:riser_mind_quote", "traced": false, "plays": "src/world/event_director.gd:_advance_park", "pattern": "_park_world(selected, selected.row.telegraph.form, \"telegraph\")",
@@ -277,7 +277,7 @@ const NOT_ACT := [
 	{"why": "a menu move, confirm or back: the page in use shows it, and audio.gd's one frame step (menu_sounds.gd) fires all three for every page", "traced": true,
 		"facts": ["site:audio.gd:_step_menu_sounds:menu_move", "site:audio.gd:_step_menu_sounds:menu_confirm", "site:audio.gd:_step_menu_sounds:menu_back"]},
 	{"why": "lands after its warning, which sounded and showed first; the result is already in view", "traced": false,
-		"facts": ["WORLD_ROWS:ground_slump_landed", "WORLD_ROWS:flood_landed", "WORLD_ROWS:fleet_landed", "WORLD_ROWS:cage_landed", "WORLD_ROWS:zipline_landed", "WORLD_ROWS:ancient_erupted", "WORLD_ROWS:boiler_landed", "WORLD_ROWS:lightning_landed", "WORLD_ROWS:crust_crack_landed", "WORLD_ROWS:drain_landed", "WORLD_ROWS:trestle_landed", "WORLD_ROWS:lightning_mark_landed", "WORLD_ROWS:reactor_landed", "WORLD_ROWS:sluice_landed", "WORLD_ROWS:cave_in_swap", "WORLD_ROWS:impact_swap"]},
+		"facts": ["WORLD_ROWS:ground_slump_landed", "WORLD_ROWS:flood_landed", "WORLD_ROWS:fleet_landed", "WORLD_ROWS:cage_landed", "WORLD_ROWS:zipline_landed", "WORLD_ROWS:ancient_erupted", "WORLD_ROWS:boiler_landed", "WORLD_ROWS:lightning_landed", "WORLD_ROWS:crust_crack_landed", "WORLD_ROWS:drain_landed", "WORLD_ROWS:trestle_landed", "WORLD_ROWS:trestle_wrecked", "WORLD_ROWS:lightning_mark_landed", "WORLD_ROWS:reactor_landed", "WORLD_ROWS:sluice_landed", "WORLD_ROWS:cave_in_swap", "WORLD_ROWS:impact_swap"]},
 	{"why": "a successful sling moves the ball, stretches the shell and kicks the camera with the same impulse", "traced": true,
 		"facts": ["site:juice.gd:_on_swing_launched:sling_kick"]},
 	{"why": "the harpoon line's own state, drawn by the line as the player works it", "traced": false,
