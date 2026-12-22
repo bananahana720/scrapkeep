@@ -29,18 +29,18 @@ OUT = ARGS[0]
 SIZE = int(ARGS[1]) if len(ARGS) > 1 else 2048
 STEM = os.path.splitext(OUT)[0]
 
-LONG, DEEP, EAVES, RIDGE = 4.4, 3.2, 2.25, 3.55
+LONG, DEEP, EAVES, RIDGE = 4.4, 3.2, 2.25, 4.50  # a steep roof: its point stands clear of the level bands in the rock behind
 PLATE_AT, PLATE_LONG, PLATE_WIDE = (0.0, 10.0), 6.0, 4.0
-PIVOT = v3((4.7, 3.7, 3.30))
+PIVOT = v3((4.7, 3.7, 3.75))
 BEAM_YAW = -28.0  # the fan looks at the ball that comes down the road, not square across it
-ARM_LONG = 2.15
+ARM_LONG = 2.60
 REST_DEG, FULL_DEG = -48.0, 62.0
 DESK = v3((-0.75, 3.30, 0.0))  # the tall desk he works at; he stands behind it, back to the wall
 DESK_TOP = 0.88
 
-BRICK, LIME, ROOF, WOOD, PAINT, IRON, CAST, DARK, STONE, BRASS, SLATE, PAPER, PALE, PEBBLE = range(1, 15)
-HUT, PLATE, ARM, COUNTER, RIDER, P1, P2, P3 = range(8)
-NODES = {HUT: "Hut", PLATE: "Plate", ARM: "Arm", COUNTER: "Counter", RIDER: "Rider", P1: "Pebble1", P2: "Pebble2", P3: "Pebble3"}
+BRICK, LIME, ROOF, WOOD, PAINT, IRON, CAST, DARK, STONE, BRASS, SLATE, PAPER, PALE, PEBBLE, GLASS = range(1, 16)
+HUT, PLATE, ARM, COUNTER, RIDER, P1, P2, P3, LAMP = range(9)
+NODES = {HUT: "Hut", PLATE: "Plate", ARM: "Arm", COUNTER: "Counter", RIDER: "Rider", P1: "Pebble1", P2: "Pebble2", P3: "Pebble3", LAMP: "LampGlass"}
 parts = []
 
 
@@ -204,12 +204,21 @@ for s in (1, -1):
     m = np.stack([v3((1, 0, 0)), down * s, out], 1).astype(F)
     block(v3((0, 0, RIDGE + 0.055)) + down * 0.13 + out * 0.036, (LONG + 2 * OVER + 0.02, 0.27, 0.012), IRON, turn=m, bevel=0.003)
     block(v3((0, s * (DEEP / 2 + 0.03), EAVES - 0.05)), (LONG + 0.30, 0.05, 0.15), PAINT)
-# A stove pipe with a hat, and the bracket that keeps it up.
-pipe = v3((-1.35, -0.72, 0))
-keep(body.lathe("pipe", pipe + v3((0, 0, 2.7)), (0, 0, 1), [(0.0, 0.0), (0.075, 0.0), (0.075, 0.75), (0.083, 0.76), (0.083, 0.82), (0.075, 0.83), (0.075, 1.55), (0.0, 1.55)], 14), IRON)
-keep(body.lathe("hat", pipe + v3((0, 0, 4.31)), (0, 0, 1), [(0.0, 0.10), (0.16, 0.0), (0.15, -0.008), (0.0, 0.09)], 14), IRON)
+# A stove pipe that has been hit once: straight through the roof, then leaning over the gable, with its hat askew.
+pipe = v3((-1.30, -0.62, 0))
+lean = v3((-0.24, 0.10, 1.0)) / np.linalg.norm(v3((-0.24, 0.10, 1.0)))
+knee = pipe + v3((0, 0, 4.42))
+keep(body.lathe("pipe", pipe + v3((0, 0, 2.9)), (0, 0, 1), [(0.0, 0.0), (0.095, 0.0), (0.095, 1.46), (0.108, 1.47), (0.108, 1.55), (0.0, 1.56)], 14), IRON)
+keep(body.lathe("pipe", knee, lean, [(0.0, -0.04), (0.104, -0.04), (0.104, 0.05), (0.093, 0.06), (0.093, 0.62), (0.104, 0.63), (0.104, 0.70), (0.093, 0.71), (0.093, 1.28), (0.0, 1.28)], 14), IRON)
+tip = body.frame(lean)
+crown = knee + lean * 1.46
+keep(body.lathe("hat", crown, lean + v3((-0.16, 0, 0)), [(0.0, 0.13), (0.20, 0.0), (0.19, -0.010), (0.0, 0.115)], 14), IRON)
 for a in (0, 120, 240):
-    keep(body.tube("leg", [pipe + v3((0.068 * math.cos(math.radians(a)), 0.068 * math.sin(math.radians(a)), 4.18)), pipe + v3((0.12 * math.cos(math.radians(a)), 0.12 * math.sin(math.radians(a)), 4.33))], [0.007, 0.007], 5), IRON)
+    way = tip @ v3((math.cos(math.radians(a)), math.sin(math.radians(a)), 0))
+    keep(body.tube("leg", [knee + lean * 1.22 + way * 0.088, crown + way * 0.15], [0.008, 0.008], 5), IRON)
+# A loft hatch in the gable the ball sees first.
+block((x0 - 0.02, 0, 3.05), (0.05, 0.62, 0.72), PAINT, bevel=0.006)
+block((x0 - 0.05, 0, 3.05), (0.03, 0.66, 0.08), WOOD, bevel=0.005)
 
 # The slate by the door, with room for two numbers.
 SL = v3((x0 + 0.38, front + 0.03, 1.46))
@@ -242,14 +251,14 @@ for i in range(n_):
 
 yaw = rot(z=BEAM_YAW)
 on = lambda x, y, z: PIVOT + yaw @ v3((x, y, z))  # -x looks at the ball, +y toward the road
-block((PIVOT[0], PIVOT[1], 1.86), (0.20, 0.20, 3.72), WOOD, turn=yaw, bevel=0.02, cell=0.4)
+block((PIVOT[0], PIVOT[1], PIVOT[2] / 2 + 0.21), (0.20, 0.20, PIVOT[2] + 0.42), WOOD, turn=yaw, bevel=0.02, cell=0.4)
 block((PIVOT[0], PIVOT[1], 0.10), (0.52, 0.52, 0.26), STONE, turn=yaw, bevel=0.03)
-for z in (0.42, 2.2, 3.62):
+for z in (0.42, 2.2, PIVOT[2] + 0.32):
     block((PIVOT[0], PIVOT[1], z), (0.225, 0.225, 0.06), IRON, turn=yaw, bevel=0.005)
 for s in (1, -1):
-    keep(body.tube("stay", [on(0, s * 0.95, -3.28), on(0, s * 0.10, -1.45)], [0.022, 0.022], 7), IRON)
-    block(on(0, s * 0.98, -3.27), (0.20, 0.20, 0.10), STONE, turn=yaw, bevel=0.02)
-keep(body.tube("rod", [on(0.13, 0.0, -3.2), on(0.13, 0.0, -0.10)], [0.016, 0.016], 7), IRON)
+    keep(body.tube("stay", [on(0, s * 0.95, 0.02 - PIVOT[2]), on(0, s * 0.10, -1.45)], [0.022, 0.022], 7), IRON)
+    block(on(0, s * 0.98, 0.03 - PIVOT[2]), (0.20, 0.20, 0.10), STONE, turn=yaw, bevel=0.02)
+keep(body.tube("rod", [on(0.13, 0.0, 0.10 - PIVOT[2]), on(0.13, 0.0, -0.10)], [0.016, 0.016], 7), IRON)
 # The fan: a sheet cut to the swing, its edge rolled, longer and longer marks toward the heavy end.
 R0, R1 = 0.34, 1.62
 swing = [math.radians(REST_DEG - 7 + (FULL_DEG - REST_DEG + 22) * i / 30) for i in range(31)]
@@ -294,6 +303,17 @@ for sx in (1, -1):
         block(D + v3((sx * 0.49, sy * 0.20, (DESK_TOP - 0.04) / 2)), (0.06, 0.06, DESK_TOP - 0.04), WOOD, bevel=0.008)
     block(D + v3((sx * 0.49, 0, 0.20)), (0.035, 0.36, 0.05), WOOD)
 block(D + v3((0, 0.225, DESK_TOP - 0.11)), (0.96, 0.025, 0.14), WOOD)
+# One lantern on a bent hook at the corner the ball comes from, as high as his face and out of the way of it.
+LIGHT = D + v3((-0.53, 0.42, 1.60))
+corner = D + v3((-0.53, 0.20, DESK_TOP - 0.03))
+keep(body.tube("hook", body.curve([corner, corner + v3((0, -0.02, 0.60)), corner + v3((0, 0.00, 1.06)), corner + v3((0, 0.12, 1.17)), LIGHT + v3((0, -0.01, 0.40)), LIGHT + v3((0, 0, 0.27))], 4), [0.012] * 21, 7), IRON)
+keep(body.lathe("lampfoot", LIGHT, (0, 0, 1), [(0.0, -0.165), (0.082, -0.165), (0.088, -0.150), (0.080, -0.105), (0.052, -0.090), (0.0, -0.090)], 18), IRON)
+keep(body.lathe("lamptop", LIGHT, (0, 0, 1), [(0.0, 0.088), (0.056, 0.088), (0.092, 0.098), (0.086, 0.112), (0.046, 0.150), (0.040, 0.190), (0.0, 0.198)], 18), IRON)
+keep(body.lathe("lampglass", LIGHT, (0, 0, 1), [(0.0, -0.090), (0.046, -0.090), (0.068, -0.030), (0.066, 0.030), (0.050, 0.088), (0.0, 0.088)], 18), GLASS, LAMP)
+for a in (45, 135, 225, 315):
+    way = v3((math.cos(math.radians(a)), math.sin(math.radians(a)), 0))
+    keep(body.tube("cage", [LIGHT + way * 0.076 + v3((0, 0, -0.12)), LIGHT + way * 0.084, LIGHT + way * 0.076 + v3((0, 0, 0.105))], [0.0045] * 3, 5), IRON)
+keep(body.tube("bail", [LIGHT + v3((0.075 * math.cos(a), 0, 0.12 + 0.15 * math.sin(a))) for a in np.linspace(0, math.pi, 11)], [0.0045] * 11, 5), IRON)
 # Open book, by his right paw.
 bk = D + v3((0.29, -0.02, DESK_TOP))
 block(bk + v3((0, 0, 0.007)), (0.46, 0.31, 0.012), PAINT, bevel=0.003)
@@ -397,8 +417,9 @@ sheet_no = np.floor((p[:, 0] + 3.0) / 0.686)
 tint = 0.82 + 0.30 * noise(np.stack([sheet_no * 1.7, np.sign(p[:, 1]) * 3.0, sheet_no * 0], 1), 1.0)
 rust_on = np.clip(rusty * 0.7 + ramp(grime + 0.12 * (tint - 1.0), 0.46, 0.64), 0, 1) * np.where(np.abs(sheet_no - 5) < 0.5, 0.25, 1.0)
 rust_col = lay(flat("6e3d22"), srgb("9a5a2c"), fine) * (0.8 + 0.4 * noise(p, 0.09))[:, None]
-paint((ROOF,), lay(flat("8f918c") * tint[:, None], rust_col, rust_on), 0.55 + 0.35 * rust_on, 0.65 * (1 - rust_on))
-paint((WOOD,), scan("weathered_planks", "Diffuse", 1.3) * 2.3 + 0.015, 0.84)
+rust_on *= 0.55
+paint((ROOF,), lay(flat("5b6365") * tint[:, None], rust_col, rust_on), 0.55 + 0.35 * rust_on, 0.65 * (1 - rust_on))
+paint((WOOD,), flat("543821") * np.clip(grey("weathered_planks", 1.3), 0.35, 1.9)[:, None], 0.84)  # the brown of the mine's own timber
 flakes = ramp(noise(p, 0.05) * 0.6 + fine * 0.4 + 0.10 * ramp(p[:, 2], 0.8, 0.2), 0.60, 0.68)
 paint((PAINT,), lay(flat("2f4a4c") * (0.85 + 0.3 * grime)[:, None], srgb("8a7458"), flakes * 0.85), 0.62 + 0.25 * flakes)
 paint((IRON,), lay(flat("35322f"), srgb("6a4028"), ramp(grime + (fine - 0.5) * 0.4, 0.44, 0.66) * 0.75), 0.60 + 0.2 * grime, 0.45)
@@ -418,6 +439,7 @@ bed = lay(lay(flat("3a2f29"), srgb("704327"), ramp(grime, 0.38, 0.62)), srgb("9c
 shine = stud * (0.35 + 0.65 * track)
 paint((CAST,), lay(lay(bed, srgb("5b4a3e"), stud * 0.7), srgb("a39a90"), shine * 0.8), 0.80 - 0.42 * shine, 0.75 * shine)
 paint((DARK,), flat("0d0c0b"), 0.35)
+paint((GLASS,), flat("ffcf8a"), 0.3)
 paint((BRASS,), lay(flat("a9803a"), srgb("4f4a2c"), ramp(fine * 0.6 + grime * 0.4, 0.5, 0.7) * 0.6), 0.34 + 0.2 * fine, 0.9)
 paint((SLATE,), lay(flat("23292b"), srgb("6d6f6b"), ramp(noise(p * v3((1, 1, 0.35)), 0.07), 0.55, 0.9) * 0.35), 0.72)
 paint((PALE,), lay(lay(flat("e6dcc4"), srgb("6a4028"), flakes * 0.7), srgb("b9a789"), ramp(grime, 0.45, 0.7) * 0.4), 0.60)
@@ -475,7 +497,7 @@ for key, name in NODES.items():
     for a_ in [a_.name for a_ in ob.data.attributes if a_.name in ("part", "node", "big")]:
         ob.data.attributes.remove(ob.data.attributes[a_])
 bpy.data.objects.remove(ALL)
-for name, at in (("SlateNow", SL + v3((0, 0.018, 0.13))), ("SlateLast", SL + v3((0, 0.018, -0.16))), ("Stand", D + v3((0, -0.62, 0))), ("PlateMiddle", (PX, PY, 0))):
+for name, at in (("SlateNow", SL + v3((0, 0.018, 0.13))), ("SlateLast", SL + v3((0, 0.018, -0.16))), ("Lamp", LIGHT), ("Stand", D + v3((0, -0.62, 0))), ("PlateMiddle", (PX, PY, 0))):
     e = bpy.data.objects.new(name, None)
     e.location = [float(x) for x in at]
     bpy.context.scene.collection.objects.link(e)

@@ -50,7 +50,7 @@ func build(scene: PackedScene, art: Dictionary) -> void:
 	mat.ao_texture = art.m
 	mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		view.material_override = mat
+		view.material_override = _flame(mat) if view.name == &"LampGlass" else mat
 		view.visibility_range_end = VIEW_END_M
 		view.set_meta("no_ink", true)
 	_arm = model.find_child("Arm", true, false)
@@ -64,6 +64,11 @@ func build(scene: PackedScene, art: Dictionary) -> void:
 # Where the weigher stands, and which way: his face is toward the road like the door.
 func stand() -> Node3D:
 	return find_child("Stand", true, false)
+
+
+# Where the lantern burns, as high as the weigher's face.
+func lamp() -> Node3D:
+	return find_child("Lamp", true, false)
 
 
 # What the slate says before the ball has been here in this run. 0 is an empty page.
@@ -95,6 +100,14 @@ func weigh(heft: float, last: float) -> Dictionary:
 
 func _turn_arm() -> void:
 	_arm.basis = _arm_rest * Basis(Vector3.RIGHT, deg_to_rad(lerpf(REST_DEG, FULL_DEG, scales.beam)))
+
+
+# The same painted surface, giving off its own colour.
+func _flame(paint: StandardMaterial3D) -> StandardMaterial3D:
+	var mat := paint.duplicate() as StandardMaterial3D
+	mat.emission_enabled = true
+	mat.emission_texture = paint.albedo_texture
+	return mat
 
 
 func _chalk(at: Node3D, colour: Color, pixel: float) -> Label3D:

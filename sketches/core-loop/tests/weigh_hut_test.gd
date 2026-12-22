@@ -32,7 +32,7 @@ func _run() -> void:
 
 func _hut() -> Hut:
 	var model := Node3D.new()
-	for part in ["Arm", "PlateMiddle", "SlateNow", "SlateLast", "Stand"]:
+	for part in ["Arm", "PlateMiddle", "SlateNow", "SlateLast", "Stand", "Lamp"]:
 		var node := Node3D.new()
 		node.name = part
 		model.add_child(node)

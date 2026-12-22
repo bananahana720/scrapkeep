@@ -15,6 +15,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const VIEW_END_M := 220.0
 # His book: the last weight he wrote down, kept from run to run.
 const BOOK := "brindle_last_weight"
+const FLAME := Color("ffc27a")
 
 var ctx
 var figure: Figure
@@ -25,11 +26,15 @@ var _stage := -1
 var _wanted: Array[String] = []
 var _hooked := true
 var _met := false
+# Never freed with a stage: a light that goes with one takes the renderer down.
+var _lantern: OmniLight3D
 
 
 func setup(context) -> void:
 	ctx = context
 	name = "BrindleAtWork"
+	_lantern = _light()
+	add_child(_lantern)
 	ctx.events.stage_entered.connect(func(stage: int, _retry: bool): _enter(stage))
 	ctx.events.stage_content_cleared.connect(func(_reason: String): _leave())
 	if ctx.terrain.is_ready(ctx.terrain.stage):
@@ -73,7 +78,10 @@ func _leave() -> void:
 		BackgroundLoads.drop(path)
 	_wanted.clear()
 	for child in get_children():
-		child.queue_free()
+		if child != _lantern:
+			child.queue_free()
+	if _lantern != null:
+		_lantern.visible = false
 	figure = null
 	hut = null
 	mind = null
@@ -156,6 +164,8 @@ func _stand(got: Dictionary) -> void:
 		hut.build(got[Hut.MODEL], _art(got, Hut.ART, Hut.ART_KINDS))
 		hut.write(0.0, _last_weight())
 		furniture = hut
+		_lantern.global_position = hut.lamp().global_position
+		_lantern.visible = true
 		place = hut.stand().global_transform
 	else:
 		furniture = (got[job.furniture] as PackedScene).instantiate() as Node3D
@@ -167,6 +177,20 @@ func _stand(got: Dictionary) -> void:
 	for view: GeometryInstance3D in figure.find_children("*", "GeometryInstance3D", true, false):
 		view.visibility_range_end = VIEW_END_M
 	_take_up_work()
+
+
+# The hut's one lantern: small, warm, and there to find his face from the road.
+func _light() -> OmniLight3D:
+	var light := OmniLight3D.new()
+	light.light_color = FLAME
+	light.light_energy = 1.6
+	light.omni_range = 3.6
+	light.light_specular = 0.2
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 70.0
+	light.distance_fade_length = 15.0
+	light.visible = false
+	return light
 
 
 func _art(got: Dictionary, path: String, kinds: Array) -> Dictionary:
