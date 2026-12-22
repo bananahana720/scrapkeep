@@ -82,7 +82,9 @@ export const NOTICES = ["NOTICE", "licenses"];
 
 export async function copyNotices(destination, from = project) {
   for (const rel of NOTICES)
-    await cp(path.join(from, rel), path.join(destination, rel), { recursive: true });
+    await cp(path.join(from, rel), path.join(destination, rel), {
+      recursive: true,
+    });
 }
 
 export function missingStems(manifest, directory, exists = existsSync) {
@@ -504,18 +506,25 @@ export function tarArgs(outDir, sha7, dirty = false, selfPlay = false) {
 }
 
 function run(command, args, options = {}) {
-  return spawnSync(command, args, {
+  const from = performance.now();
+  const result = spawnSync(command, args, {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
     timeout: 600_000,
     ...options,
   });
+  const seconds = Math.round((performance.now() - from) / 1000);
+  if (seconds >= 5)
+    console.log(`${seconds} s: ${path.basename(command)} ${args.slice(-3).join(" ")}`);
+  return result;
 }
 
 function bossSmoke(crash) {
   const smoke = runBossSmoke({
     runner: (command, args) =>
-      run(command, args, { timeout: (BOSS_SMOKE_QUEUE_WAIT_S + BOSS_SMOKE_TIMEOUT_S + 60) * 1000 }),
+      run(command, args, {
+        timeout: (BOSS_SMOKE_QUEUE_WAIT_S + BOSS_SMOKE_TIMEOUT_S + 60) * 1000,
+      }),
     queue: gpuQueue,
     binary,
     project,
@@ -642,7 +651,11 @@ async function main() {
 
   const presetText = await readFile(path.join(project, "export_presets.cfg"), "utf8");
   for (const name of [preset, proofPreset]) {
-    const included = checkPreset({ sketch: project, presetText, presetName: name });
+    const included = checkPreset({
+      sketch: project,
+      presetText,
+      presetName: name,
+    });
     if (included.problems.length > 0)
       fail(`export include check "${name}"\n` + included.problems.join("\n"));
   }
@@ -862,7 +875,9 @@ async function playWinProof(base, pack, proof) {
       : [],
   );
   for (const rel of proofLibraries(libraryFiles)) {
-    await mkdir(path.join(path.dirname(pack), path.dirname(rel)), { recursive: true });
+    await mkdir(path.join(path.dirname(pack), path.dirname(rel)), {
+      recursive: true,
+    });
     await copyFile(path.join(project, rel), path.join(path.dirname(pack), rel));
   }
   const out = path.join(base, "run");
@@ -895,7 +910,10 @@ async function playWinProof(base, pack, proof) {
       failure: failures.join("\n") + "\n" + botText.slice(-2000),
       summary: failures[0],
     };
-  return { ok: true, line: winProofLine(JSON.parse(rowsText.trim()), pack, proof) };
+  return {
+    ok: true,
+    line: winProofLine(JSON.parse(rowsText.trim()), pack, proof),
+  };
 }
 
 export async function playProofTries(proof, playOnce) {
