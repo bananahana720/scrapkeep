@@ -49,7 +49,7 @@ func setup(context, owner_combat) -> void:
 		_attempt(retry))
 	ctx.events.player_died.connect(_clear_flight)
 	if ctx.get("given") != null:
-		ctx.given.keep(GIVEN, _now)
+		ctx.given.keep(GIVEN, now)
 
 
 func enabled() -> bool:
@@ -113,21 +113,32 @@ func held() -> Array:
 	return out
 
 
-func _now() -> Dictionary:
+func now() -> Dictionary:
 	return {"id": active_id, "charges": charges + (1 if winding > 0.0 else 0), "progress": progress, "bonus": bonus, "granted": _granted}
 
 
 func _attempt(retry: bool) -> void:
 	if not retry:
-		var left: Variant = ctx.given.kept(GIVEN) if ctx.get("given") != null else null
-		if left is Dictionary and (left.get("id") == "" or not _row(String(left.get("id"))).is_empty()):
-			_take_back(left)
-		_saved = _now()
+		if ctx.get("given") != null:
+			take_up(ctx.given.kept(GIVEN))
+		_saved = now()
 		return
 	if _saved.is_empty():
 		return
 	_cancel_windup()
 	_take_back(_saved)
+
+
+# What a save says was held; anything that does not read as a held tool changes nothing.
+func take_up(left: Variant) -> void:
+	if not left is Dictionary or not left.get("id") is String:
+		return
+	if left.id != "" and not _kinds.has(left.id):
+		return
+	for key in ["charges", "progress", "bonus"]:
+		if typeof(left.get(key, 0)) not in [TYPE_INT, TYPE_FLOAT]:
+			return
+	_take_back(left)
 
 
 func _take_back(left: Dictionary) -> void:

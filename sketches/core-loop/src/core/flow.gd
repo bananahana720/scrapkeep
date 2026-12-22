@@ -553,6 +553,9 @@ func _forget_last_run() -> void:
 	run_won = false
 	supper_due = false
 	lap_stats = {}
+	_going_on = {}
+	if ctx.get("given") != null:
+		ctx.given.begin()
 	if "boss" in ctx and is_instance_valid(_home_boss):
 		ctx.boss = _home_boss
 	for module in _row_modules.values() + ([ctx.boss] if "boss" in ctx else []):
@@ -644,6 +647,8 @@ func resume_run() -> bool:
 		ctx.progress.reconcile_settled()
 	if ctx.build != null and ctx.build.has_method("sync_relics"):
 		ctx.build.sync_relics()
+	if _active_rack() != null:
+		_active_rack().take_up(doc.get("active"))
 	_apply_tree_picks()
 	var p: Array = doc["entry_velocity"]
 	if ctx.run.cleared:
@@ -748,6 +753,12 @@ func _add_run_marks(doc: Dictionary) -> void:
 		doc["codex_run"] = ctx.codex.run_marks()
 	if ctx.lamps.kept() < ctx.lamps.FULL:
 		doc["lamps"] = ctx.lamps.kept()
+	if _active_rack() != null:
+		doc["active"] = _active_rack().now()
+
+
+func _active_rack():
+	return ctx.build.active_rack() if ctx.build != null and ctx.build.has_method("active_rack") else null
 
 
 func _tree():
