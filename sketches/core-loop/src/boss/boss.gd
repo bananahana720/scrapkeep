@@ -673,6 +673,9 @@ func _machine_hit(part: String, done: bool) -> void:
 
 func _marked_hit(source: String) -> void:
 	var run = ctx.run
+	if run.has_method("big_hit"):
+		run.big_hit(source)
+		return
 	var amount: float = run.max_hp * (0.1 if run.armor_mode and run.mass > 0.0 else 0.2)
 	# These hits go through the suit. Use the same direct hull path as ride damage
 	# until RunState has a common marked-hit method.

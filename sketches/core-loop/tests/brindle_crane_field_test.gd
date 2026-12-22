@@ -260,11 +260,18 @@ func _check_sweeps(hz: int) -> void:
 	var markers = _game.hud.edge_markers
 	markers.objective_id = "shoot_magnets"
 	_check_winding_house(hz)
-	# Empty each loaded arm with a ram so it can sweep again.
-	for _tick in 18 * hz:
-		var load = _boss.works.nearest(_game.player.shown_position(), 1)
-		if load != null:
-			Harness.put_ball(_game, load.global_position, Vector3.RIGHT * 15.0)
+	# Take starboard first and port on the next pass, reversing the
+	# order of the handover for the second pair of sweeps.
+	var starboard_at := -1
+	var together := false
+	for _tick in 23 * hz:
+		var loads = _boss.works.loads
+		if starboard_at < 0 and not loads[1].is_dead():
+			together = not loads[0].is_dead()
+			starboard_at = _tick
+			Harness.put_ball(_game, loads[1].global_position, Vector3.RIGHT * 15.0)
+		elif starboard_at >= 0 and _tick - starboard_at >= hz and not loads[0].is_dead():
+			Harness.put_ball(_game, loads[0].global_position, Vector3.RIGHT * 15.0)
 		else:
 			Harness.put_ball(_game, _boss.arena.global_position + Vector3.UP * 30.0)
 		_boss.advance(1.0 / hz)
@@ -342,6 +349,7 @@ func _check_sweeps(hz: int) -> void:
 			ended[i] = ended[i] or (struck[i] and active[i] == null)
 		if strokes.all(func(s): return s.settled and s.cooled) and revealed == [true, true] and active != [null, null]:
 			break
+	_t.check("%d Hz both arms offer cargo together" % hz, together)
 	for stroke in strokes:
 		_t.check("%d Hz arm %d closes the charge ring on release" % [hz, stroke.arm],
 			stroke.closing and stroke.widest > 4.0 and stroke.tightest < 1.5)

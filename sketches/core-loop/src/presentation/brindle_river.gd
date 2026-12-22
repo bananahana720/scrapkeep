@@ -51,7 +51,7 @@ func build(arena: Node3D) -> void:
 
 func fit(mouth: MeshInstance3D, vents: Array[Node3D]) -> void:
 	_throat.reparent(mouth, false)
-	mouth.material_override = _heat
+	_core.material_override = mouth.material_override
 	for vent in vents:
 		_disc(vent, 0.73, 0.92, 0.0, _iron)
 		_disc(vent, 0.48, 1.04, 0.0, _teal)

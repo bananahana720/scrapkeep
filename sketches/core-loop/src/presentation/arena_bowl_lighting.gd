@@ -8,7 +8,7 @@ const Fx := preload("res://src/presentation/fx_library.gd")
 # Only the cupola, its doors and the nearby deck react to pressure. Preserve
 # the player's daylight, sky and fog throughout the entire fight.
 var _mouth: MeshInstance3D
-var _fire: OmniLight3D
+var _fire: StandardMaterial3D
 var _lamp: MeshInstance3D
 var _doors: Array[Node3D] = []
 var _open := false
@@ -22,12 +22,8 @@ func bind(world: Node, _environment: Environment) -> void:
 
 func mount(mouth: MeshInstance3D) -> void:
 	_mouth = mouth
-	_fire = OmniLight3D.new()
-	_fire.name = "FurnaceLight"
-	_fire.light_color = Color("ff9832")
-	_fire.omni_range = 17.0
-	_fire.position.y = 1.5
-	_mouth.add_child(_fire)
+	_fire = Palette.solid(Color("ff9832"), 0.48)
+	_mouth.material_override = _fire
 	var iron := Palette.solid(Palette.CHARCOAL)
 	for i in 2:
 		var hinge := Node3D.new()
@@ -70,10 +66,10 @@ func step(phase: int, open: bool, delta: float) -> void:
 	for i in 2:
 		_doors[i].rotation.z = (-1.0 if i else 1.0) * amount * 1.34
 	_lamp.visible = phase == 3
-	_fire.light_energy = FlashGuard.spike(0.48, lerpf(0.48, 5.2, amount))
+	_fire.emission_energy_multiplier = FlashGuard.emit(lerpf(0.48, 3.2, amount))
 
 
 func extinguish() -> void:
 	if is_instance_valid(_fire):
-		_fire.hide()
+		_fire.emission_enabled = false
 		_lamp.hide()
