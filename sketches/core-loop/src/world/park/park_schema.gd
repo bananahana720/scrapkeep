@@ -260,6 +260,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_rows(out, park, "survival_rows", SURVIVAL_FIELDS)
 	if park.has("ring_rows"):
 		_rows(out, park, "ring_rows", RING_FIELDS)
+	if park.has("far_rooms"):
+		_fields(out, "park", park, {"far_rooms": "b"})
 	if park.has("wear_rows"):
 		var lanes := _rows(out, park, "wear_rows", WEAR_FIELDS)
 		for id in lanes:

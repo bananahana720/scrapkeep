@@ -246,13 +246,6 @@
       "reason": "cracked wall has no cache; breaking it only grants the sprint_through codex note (no scrap or reward)"
     },
     {
-      "id": "park:arrives.speed_cruise",
-      "kind": "unread-key",
-      "path": "sketches/core-loop/src/world/park/park_*.json",
-      "key": "arrives.speed_cruise",
-      "reason": "arrival speed_cruise is copied into handover() and never applied when entering a stage"
-    },
-    {
       "id": "park:destructible_rows[].shortcut",
       "kind": "unread-key",
       "path": "sketches/core-loop/src/world/park/park_*.json",
@@ -300,13 +293,6 @@
       "path": "sketches/core-loop/src/world/park/park_*.json",
       "key": "exit.opens",
       "reason": "exit.opens is never read from handover(), so exit gate state ignores this field"
-    },
-    {
-      "id": "park:exit.speed_cruise",
-      "kind": "unread-key",
-      "path": "sketches/core-loop/src/world/park/park_*.json",
-      "key": "exit.speed_cruise",
-      "reason": "exit.speed_cruise is never read from handover(), so exit launches ignore this speed"
     },
     {
       "id": "park:home_rows[].reinforce.every_s",

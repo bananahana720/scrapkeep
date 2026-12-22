@@ -64,41 +64,60 @@ def rot_x(y, z, theta):
 
 
 def bursage(p, x, y, z, s, rng, dry=False, lean=False):
-    """A grey-green bursage mound; `dry` swaps in straw tones. `lean` (the scrub kinds, hundreds per park) drops a
-    blob and a stem and draws the rest unsubdivided: an 80-tri ico (subdiv 2) in place of a 20-tri one under a subsurf (120)."""
-    base = "a39a64" if dry else SAGE
-    blob = dict(style="flat", subdiv=2) if lean else dict(style="soft")
+    """A dusty desert bursage mound: woody root collar, overlapping irregular sage-olive foliage lobes,
+    and forked dry twigs emerging from the sides (never pale spheres with vertical toothpicks)."""
+    low_col = "5c593c" if dry else "546246"
+    mid_col = "8b8252" if dry else SAGE
+    hi_col = "a89e6c" if dry else SAGE_PALE
+    # Grounded dusty base collar anchoring shrub to terrain
+    p.cyl(0.46 * s, 0.14 * s, (x, y, z + 0.06 * s), tint("6a5c44", rng, 0.08), segs=6, r2=0.34 * s, style="hard")
+    n_lobes = 5 if lean else 6
+    for k in range(n_lobes):
+        a = k * (math.tau / n_lobes) + rng.uniform(-0.28, 0.28)
+        rad_out = (0.08 if k == 0 else rng.uniform(0.16, 0.28)) * s
+        hh = (0.28 if k == 0 else rng.uniform(0.15, 0.24)) * s
+        col = hi_col if k == 0 else (mid_col if k % 2 else low_col)
+        soft_ico(p, rng.uniform(0.22, 0.29) * s, (x + math.cos(a) * rad_out, y + math.sin(a) * rad_out, z + hh),
+                 tint(col, rng, 0.09), scale=(1.22, 0.96, 0.68), rot=(rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18), a),
+                 subdiv=1, style="round", jit=0.032 * s)
+    # Short forked woody twig tips angled outward from the shrub crown
     for k in range(3 if lean else 4):
-        a = k * 1.9 + rng.uniform(0, 1)
-        soft_ico(p, 0.3 * s, (x + math.cos(a) * 0.22 * s, y + math.sin(a) * 0.22 * s, z + 0.18 * s + 0.05 * k * s),
-              tint(base if k % 2 else (SAGE_PALE if not dry else "b0a674"), rng, 0.07),
-              scale=(1.0, 1.0, 0.75), **blob)
-    for k in range(2 if lean else 3):
-        a = k * 2.3 + 0.4
-        p.rod((x, y, z + 0.1 * s), (x + math.cos(a) * 0.3 * s, y + math.sin(a) * 0.3 * s, z + 0.65 * s),
-              0.018 * s, "a39a64", segs=5, style="flat" if lean else "round")
+        a = k * (math.tau / (3 if lean else 4)) + rng.uniform(-0.3, 0.3)
+        b_pt = (x + math.cos(a) * 0.14 * s, y + math.sin(a) * 0.14 * s, z + 0.16 * s)
+        m_pt = (x + math.cos(a) * 0.34 * s, y + math.sin(a) * 0.34 * s, z + 0.42 * s)
+        t_pt = (x + math.cos(a + 0.35) * 0.44 * s, y + math.sin(a + 0.35) * 0.44 * s, z + 0.56 * s)
+        p.rod(b_pt, m_pt, 0.026 * s, "6e6046", segs=4, r2=0.016 * s, style="hard")
+        p.rod(m_pt, t_pt, 0.016 * s, "877858", segs=4, r2=0.008 * s, style="hard")
 
 
 def cholla(p, x, y, z, s, rng, arms=2, lean=False):
-    """A jointed cholla: chunky segments, pale fuzz knobs (no spines to read as a creature). `lean` (the scrub kinds)
-    keeps one trunk knob, gives the trunk 6 sides and draws the knobs as 80-tri icos with no subsurf."""
-    col = "8c9a72"
-    top = z + 0.9 * s
+    """A jointed jumping cholla cactus: corky woody root collar, bowed ribbed segments separated by
+    narrow dark pinch joints, and raised spine-band rings (never smooth pipe elbows capped with balls)."""
+    col = "6d7c54"
+    col_hi = "87956a"
+    joint_col = "4a4d34"
+    top = z + 0.92 * s
     segs = 6 if lean else 7
-    knob = dict(style="flat", subdiv=2) if lean else dict(style="soft")
-    p.rod((x, y, z), (x, y, top), 0.1 * s, col, segs=segs, r2=0.085 * s)
-    for h in ((0.5,) if lean else (0.25, 0.5, 0.75)):
-        soft_ico(p, 0.12 * s, (x, y, z + 0.9 * s * h), "a9ae88", scale=(1.0, 1.0, 0.8), **knob)
+    # Corky woody root collar anchored cleanly to z=0
+    p.cyl(0.16 * s, 0.16 * s, (x, y, z + 0.07 * s), "655640", segs=6, r2=0.11 * s, style="hard")
+    # Main trunk built from two slightly bowed, pinched segments
+    mid_t = (x + 0.04 * s, y - 0.02 * s, z + 0.48 * s)
+    top_t = (x + 0.02 * s, y + 0.03 * s, top)
+    p.rod((x, y, z + 0.08 * s), mid_t, 0.095 * s, col, segs=segs, r2=0.115 * s, style="hard")
+    p.cyl(0.068 * s, 0.05 * s, mid_t, joint_col, segs=segs, style="hard")
+    p.rod(mid_t, top_t, 0.105 * s, col_hi, segs=segs, r2=0.085 * s, style="hard")
+    for frac in (0.28, 0.68):
+        p.cyl(0.118 * s, 0.03 * s, (x + 0.02 * s, y, z + 0.92 * s * frac), "b4b28a", segs=segs, style="hard")
     for k in range(arms):
-        a = k * math.pi + 0.8 + rng.uniform(-0.2, 0.2)
-        sx, sz = z + 0.5 * s + 0.12 * k * s, 0
-        start = (x, y, sx)
-        mid = (x + math.cos(a) * 0.35 * s, y + math.sin(a) * 0.35 * s, sx + 0.25 * s)
-        end = (x + math.cos(a) * 0.4 * s, y + math.sin(a) * 0.4 * s, sx + 0.7 * s)
-        p.rod(start, mid, 0.08 * s, col, segs=6)
-        p.rod(mid, end, 0.075 * s, tint(col, rng, 0.05), segs=6)
-        soft_ico(p, 0.11 * s, end, "a9ae88", scale=(1, 1, 0.85), **knob)
-    soft_ico(p, 0.12 * s, (x, y, top + 0.04 * s), "a9ae88", scale=(1, 1, 0.85), **knob)
+        a = k * math.pi + 0.8 + rng.uniform(-0.25, 0.25)
+        sx = z + 0.46 * s + 0.14 * k * s
+        start = (x + 0.03 * s, y, sx)
+        mid = (x + math.cos(a) * 0.34 * s, y + math.sin(a) * 0.34 * s, sx + 0.20 * s)
+        end = (x + math.cos(a) * 0.42 * s, y + math.sin(a) * 0.42 * s, sx + 0.66 * s)
+        p.rod(start, mid, 0.072 * s, col, segs=6, r2=0.088 * s, style="hard")
+        p.cyl(0.056 * s, 0.045 * s, mid, joint_col, segs=6, style="hard")
+        p.rod(mid, end, 0.088 * s, tint(col_hi, rng, 0.07), segs=6, r2=0.070 * s, style="hard")
+        p.cyl(0.098 * s, 0.028 * s, (end[0] * 0.85 + mid[0] * 0.15, end[1] * 0.85 + mid[1] * 0.15, end[2] - 0.14 * s), "b4b28a", segs=6, style="hard")
 
 
 def rock(p, x, y, z, r, rng, vein=False, col=HOST):
@@ -800,7 +819,7 @@ def change_house(p, v, rng):
         if blown and i >= 5:
             continue
         x = -w / 2 - 0.2 + (i + 0.5) * (w + 0.4) / sheets
-        p.box(((w + 0.4) / sheets + 0.02, d + 0.6, 0.06), (x, 0, roof_z + 0.18 - x * 0.04),
+        p.box(((w + 0.4) / sheets + 0.02, d + 0.6, 0.06), (x, 0, roof_z + 0.18 - x * 0.04 + 0.025 * (i % 2)),
               tint(P["tin"] if i % 2 else P["tin_dark"], rng, 0.05), rot=(0, 0.04, 0), style="fine")
     if blown:
         p.box((1.9, 1.0, 0.06), (w / 2 + 1.5, 1.1, 0.25), P["tin_dark"], rot=(0.15, 0.25, 0.5), style="fine")
