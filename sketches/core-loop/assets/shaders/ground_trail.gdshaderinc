@@ -1,5 +1,5 @@
-// What the ball left behind: a pressed groove with a low lip either side, and a wet stripe
-// out of water. src/presentation/ground_trail.gd writes the texels and holds the same numbers.
+// What the ball left behind: a pressed groove on soft ground, a faint scuff on rock and a wet
+// stripe out of water. It stays darker than any danger mark and never glows. src/presentation/ground_trail.gd writes the texels and holds the same numbers.
 #ifndef SCRAPKEEP_GROUND_TRAIL
 #define SCRAPKEEP_GROUND_TRAIL
 
@@ -39,8 +39,7 @@ void trail_mark(inout vec3 albedo, inout vec3 slope, inout float roughness, vec2
 	vec3 west = trail_at(p - vec2(STEP, 0.0));
 	vec3 south = trail_at(p + vec2(0.0, STEP));
 	vec3 north = trail_at(p - vec2(0.0, STEP));
-	float near = max(max(east.x, west.x), max(south.x, north.x));
-	if (max(mark.x, near) <= 0.0) {
+	if (max(mark.x, max(max(east.x, west.x), max(south.x, north.x))) <= 0.0) {
 		return;
 	}
 	float press = mark.x * seen;
@@ -50,15 +49,14 @@ void trail_mark(inout vec3 albedo, inout vec3 slope, inout float roughness, vec2
 		float slab = world_deposit_masks(vec3(p.x, 0.0, p.y), world_deposit_at(vec3(p.x, 0.0, p.y)), 0.0).b;
 		mark.z = max(mark.z, smoothstep(0.15, 0.55, slab));
 	}
-	// Soft ground: the floor of the groove is darker, the earth pushed out beside it paler,
-	// and the light falls down into it from either side.
+	// Soft ground: a darker groove the light falls down into. Nothing here is painted paler:
+	// the lit side of the lip is only the sun on its shape, and goes out in the shade.
 	float soft = 1.0 - mark.z;
-	float lip = clamp(near - mark.x, 0.0, 1.0) * seen;
-	albedo *= 1.0 + soft * (0.24 * lip - 0.24 * press);
-	slope += vec3(east.x - west.x, 0.0, south.x - north.x) * (0.9 * soft * seen);
+	albedo *= 1.0 - 0.24 * soft * press;
+	slope += vec3(east.x - west.x, 0.0, south.x - north.x) * (0.55 * soft * seen);
 	// Rock takes no groove: a broken pale scuff of ground-off stone.
 	float grain = world_patch(p * 7.0) * world_patch(p * 2.3 + 5.1);
-	albedo += (albedo * 1.1 + vec3(0.05, 0.038, 0.028)) * (mark.z * press * (1.0 - mark.y) * smoothstep(0.08, 0.34, grain));
+	albedo *= 1.0 + 0.3 * mark.z * press * (1.0 - mark.y) * smoothstep(0.08, 0.34, grain);
 	float wet = mark.y * press;
 	albedo *= 1.0 - 0.45 * wet;
 	roughness = mix(roughness, 0.22, wet);
