@@ -7,6 +7,7 @@ const Worlds := preload("res://src/core/worlds.gd")
 const SECRETS_PATH := "res://src/core/secrets.gd"
 const COMPANION_PATH := "res://src/core/companion.gd"
 const RUN_STATE_PATH := "res://src/core/run_state.gd"
+const GoalStops := preload("res://src/core/goal_stops.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const SHIFT_VARIANTS_PATH := "res://src/core/shift_variants.gd"
@@ -68,6 +69,8 @@ var _engaged := false
 var _sighted := false
 const SIGHT_SHARE := 3.5
 var _warden_at := Vector3.ZERO
+var _stops := GoalStops.new()
+var _stop_at := Vector3.INF
 const SEALED_CAP := 0.99
 const WARDEN_MATCH := 6.0
 var _warned := {}
@@ -1085,16 +1088,28 @@ func _place_ball(at: Vector3, velocity: Vector3, heading: Vector3, keep_aim := f
 		ctx.camera.snap(heading)
 
 
+# The next place to roll to on the way to the Warden. INF when the Warden itself is the goal.
+func goal_stop() -> Vector3:
+	return _stop_at if sealed and not _engaged else Vector3.INF
+
+
+func _show_stop() -> void:
+	var at := _stops.at()
+	_stop_at = Vector3(at.x, ctx.terrain.height(at.x, at.y), at.y) if at.is_finite() else Vector3.INF
+
+
 func _place_beacon() -> void:
 	_clear_exit_ride()
 	var def := stage_def()
 	var seconds: float = beacon_seconds_override if beacon_seconds_override >= 0.0 else def["beacon_seconds"]
 	var radius: float = def["beacon_radius"]
+	var stops: Array = []
 	if ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		var park_map := load(PARK_MAP_PATH) as Script
 		if park_map != null and is_instance_of(map, park_map) and map.ok:
 			radius = map.reach_m
+			stops = map.goal_stops
 	beacon.place(ctx.terrain.beacon_point(ctx.run.stage), seconds, radius, ctx.terrain if ctx.stages == ParkDefs else null)
 	if is_instance_valid(warden):
 		warden.queue_free()
@@ -1106,6 +1121,8 @@ func _place_beacon() -> void:
 	_warden_at = warden.global_position if warden != null else Vector3.ZERO
 	if warden == null:
 		sealed = false
+	_stops = GoalStops.new(stops)
+	_show_stop()
 
 
 func _spawn_warden() -> Node3D:
@@ -1177,6 +1194,8 @@ func physics_step(delta: float) -> void:
 			_finish_stage(crest)
 			return
 	var ball: Vector3 = ctx.player.ball_position()
+	if state == STAGE and _stops.pass_by(Vector2(ball.x, ball.z)):
+		_show_stop()
 	match state:
 		STAGE, BEACON:
 			if sealed and not is_instance_valid(warden):

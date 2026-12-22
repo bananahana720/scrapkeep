@@ -191,8 +191,13 @@ func targets() -> Array[Dictionary]:
 					out.append({"at": here + Vector3.UP * WHERE_LIFT_M, "kind": "warden_engaged", "icon": _row_icon(), "on_it": true})
 				return out
 			var marks := _mount_marks()
+			var next := _goal_stop()
+			if next.is_finite():
+				marks.clear()
 			out.append_array(marks)
-			if is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
+			if next.is_finite():
+				out.append({"at": next, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
+			elif is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
 				pass
 			elif flow.sealed and not marks.is_empty() and objective_id in Objectives.MACHINE_ROWS:
 				pass
@@ -222,6 +227,11 @@ func targets() -> Array[Dictionary]:
 					out.append({"at": target["at"], "kind": "boss_arena_entered", "icon": _row_icon(), "mark": true,
 						"tag": Objectives.tag(target["what"]) if target.get("show_tag", true) else ""})
 	return out
+
+
+# The next place to roll to where rock stands between the ball and the Warden. INF: the Warden itself.
+func _goal_stop() -> Vector3:
+	return game.flow.goal_stop() if game.flow.has_method("goal_stop") else Vector3.INF
 
 
 # The one place a fight sends the player to, on the ground. INF: nowhere right now. Null: this fight
@@ -824,7 +834,7 @@ func _step_mast(delta: float) -> void:
 	if mast == null:
 		return
 	var at := _job_place()
-	var place: Dictionary = mast.HANGS.get(String(game.ctx.stages.of(game.run.stage).get("map", "")), {}) if at.is_finite() else {}
+	var place: Dictionary = mast.HANGS.get(String(game.ctx.stages.of(game.run.stage).get("map", "")), {}) if at.is_finite() and not _goal_stop().is_finite() else {}
 	if not place.is_empty():
 		mast.hang_from(place)
 	elif at.is_finite():
@@ -839,6 +849,9 @@ func _job_place() -> Vector3:
 	var flow = game.flow
 	if not flow.in_play() or engaged or yard_locked or flow.state_name() not in ["stage", "beacon"]:
 		return Vector3.INF
+	var next := _goal_stop()
+	if next.is_finite():
+		return next
 	if flow.sealed and is_instance_valid(flow.warden):
 		return flow.warden.global_position
 	return game.beacon.global_position if game.beacon != null else Vector3.INF
