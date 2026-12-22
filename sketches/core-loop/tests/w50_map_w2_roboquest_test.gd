@@ -14,6 +14,7 @@ const ParkBake := preload("res://tools/park_bake.gd")
 const ParkGraphTool := preload("res://tools/park_graph.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkGround := preload("res://tests/support/park_ground.gd")
+const SmashKits := preload("res://src/world/smash_kits.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 
@@ -83,7 +84,9 @@ func _run() -> void:
 	_check_activities("park_sinkhole", sink, 5)
 
 	_check_destructibles("park_pit", pit, 14, 4, true)
-	_check_destructibles("park_sinkhole", sink, 12, 4, false)
+	# The Sinkhole's smash points: its kit rows filled out as the world builds them, the walking lamp aside.
+	_check_destructibles("park_sinkhole", sink, 34, 0, false)
+	_check_short_cut(sink)
 
 	_check_handovers(pit, sink, pit_map, sink_map)
 	_check_sight_and_verticality("park_pit", pit, pit_map)
@@ -182,7 +185,7 @@ func _check_activities(map_id: String, park: Dictionary, want_count: int) -> voi
 
 
 func _check_destructibles(map_id: String, park: Dictionary, want_count: int, min_shortcuts: int, check_struts: bool) -> void:
-	var rows: Array = park.get("destructible_rows", [])
+	var rows: Array = SmashKits.rows(park.get("destructible_rows", []), func(_x: float, _z: float) -> float: return 0.0, false)
 	t.eq("%s has %d destructible_rows" % [map_id, want_count], rows.size(), want_count)
 	var taken := {}
 	var shortcuts := 0
@@ -206,6 +209,27 @@ func _check_destructibles(map_id: String, park: Dictionary, want_count: int, min
 	if check_struts:
 		t.check("%s all destructibles clear scenic timber_rock_strut props by >= %.0f m (min %.1f m)" % [map_id, STRUT_CLEAR_M, worst_strut],
 			worst_strut >= STRUT_CLEAR_M)
+
+
+## A wall sold as a short cut has to close one: the crust wall stands in its own carved trench with
+## unbreakable rock either side.
+func _check_short_cut(sink: Dictionary) -> void:
+	var wall: Dictionary = {}
+	for row: Dictionary in sink["contraption_rows"]:
+		if row["id"] == "sealed_crosscut":
+			wall = row
+	var trench: Dictionary = {}
+	for row: Dictionary in sink["park_rows"]:
+		if row["id"] == "crosscut_drift":
+			trench = row
+	t.check("park_sinkhole crosscut is a carved trench", String(trench.get("stamp", "")) == "wash", str(trench))
+	var jambs := 0
+	for row: Dictionary in sink["destructible_rows"]:
+		if String(row["id"]).begins_with("sink_crosscut_jamb") and String(row["kit"]) == "rock_jamb":
+			var off := Vector2(float(row["at"][0]) - float(wall["at"][0]), float(row["at"][1]) - float(wall["at"][1]))
+			if off.length() <= float(wall["size"][0]):
+				jambs += 1
+	t.eq("park_sinkhole crust wall has rock either side", jambs, 2)
 
 
 func _check_handovers(pit: Dictionary, sink: Dictionary, pit_map: ParkMap, sink_map: ParkMap) -> void:
