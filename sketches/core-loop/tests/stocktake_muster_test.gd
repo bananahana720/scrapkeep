@@ -235,8 +235,7 @@ func _waits() -> void:
 		hemmed != Vector2.INF and acts.ground_fault(PackedVector2Array([HOME]), ring, s) == "taken" and acts.ground_fault(PackedVector2Array([map.beacon]), ring, s) == "taken"
 		and acts.ground_fault(PackedVector2Array([map.play_rect.position + Vector2(5.0, 5.0)]), ring, s) == "edge", "hemmed at %s" % hemmed)
 	# Read here on a 3 m grid of this test's own: the ring of the spot found with a rise does hold ground past the
-	# line, and no spot that fits holds ground 4 m past it or a slope 0.2 past RING_SLOPE (the rule reads at
-	# set angles, so a finer grid finds a little more).
+	# line, and no spot that fits holds ground 4 m past it or a slope 0.2 past RING_SLOPE on this independent grid.
 	var level := true
 	var steepest := 0.0
 	for at in open:

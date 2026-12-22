@@ -154,7 +154,7 @@ const PICKUP_HEIGHT := 3.0
 const RING_RISE_M := 10.0
 const RING_SLOPE := 0.45
 const SITE_PAD_M := 20.0
-const RING_READ_M := 3.0
+const RING_MIN_RUN_M := 6.0
 const MUSTER_WAIT_S := 20.0
 const CONTRAPTION_M := 6.0
 const SURVIVAL_KINDS := ["stocktake_yard", "stocktake_muster"]
@@ -2590,12 +2590,14 @@ func ground_fault(points: PackedVector2Array, ring: float, but: Site = null) -> 
 			keep.append({"at": Vector2(other.global_position.x, other.global_position.z), "r": float(other.rule.get("ring", 0.0)) + SITE_PAD_M})
 	var inside: Rect2 = map.play_rect.grow(-ring)
 	var reads := PackedVector2Array()
-	# The landing and the whole lap must clear the same ridges. Start six metres
-	# out so a short bump under the ball cannot veto an otherwise safe slope.
-	for band in range(2, int(ring / RING_READ_M) + 1):
-		var around := 6 * band
-		for k in around / 2:
-			var read := Vector2.RIGHT.rotated(TAU * k / around) * minf(ring, band * RING_READ_M)
+	# Check the same ground under a landing and every point of its lap.
+	# Radial spokes can straddle a narrow ledge between terrain vertices.
+	var cells := floori(ring / ParkTerrain.STEP)
+	for z in cells + 1:
+		for x in range(1 if z == 0 else -cells, cells + 1):
+			var read := Vector2(x, z) * ParkTerrain.STEP
+			if read.length() < RING_MIN_RUN_M or read.length() > ring:
+				continue
 			reads.append(read)
 			reads.append(-read)
 	var centres: PackedFloat64Array = ctx.terrain.heights(points)
