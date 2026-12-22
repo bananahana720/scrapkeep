@@ -16,7 +16,7 @@ const FALL := 2.2
 const RETURN_TIME := 4.0
 const PLUCK_WARN := 0.9
 const BEATS := [1.6, 1.1]
-const RETURN_SPOTS := [Vector3.ZERO, Vector3(92, -15, -46), Vector3(-94, -15, 30)]
+const RETURN_SPOTS := [Vector3.ZERO, Vector3(92, -15, -46), Vector3(-82, -15, 30)]
 const IMPACT_TIME := 1.15
 const TURN_TIME := 0.35
 
@@ -36,6 +36,7 @@ var tilt_away := Vector3.FORWARD
 var cleared := 0
 var open := false
 var turns := 0
+var plucks := 0
 var _inside := false
 var _view: Moorings
 var _rig
@@ -175,7 +176,13 @@ func step(w, delta: float) -> void:
 	tilt_away = (foot - w.home).slide(Vector3.UP).normalized()
 	_signal_hit(w, v.length())
 	_sound(w, "warn_tether", at, 0.85)
-	var lane := Telegraph.lane(_view, w.terrain, Threat.Type.LANE, foot, -tilt_away, 165.0, 12.0, 4.5, 1.0)
+	# The broken drum unwinds sideways. Leave the roll from the teeth
+	# to the eye clear, while an aerial cut still lashes straight across it.
+	var lash := -tilt_away
+	if _on_foot:
+		lash = lash.rotated(Vector3.UP, PI / 3.0)
+	var lane := Telegraph.lane(_view, w.terrain, Threat.Type.LANE, foot, lash, 165.0, 12.0, 4.5, 1.0)
+	lane.name = "WhipLane"
 	_mark(lane, "whip", 1.0)
 
 
@@ -265,9 +272,11 @@ func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 		# Commit early enough for a fast crossing to beat the string.
 		var lead := 0.50 if _beats_left == 1 else 0.72
 		var line := (at - foot + v * lead).slide(Vector3.UP)
-		var lane := Telegraph.lane(_view, w.terrain, Threat.Type.LANE, foot, line, 365.0, 14.0, 3.5, PLUCK_WARN)
+		var width := 13.0 if _beats_left == 1 else 14.0
+		var lane := Telegraph.lane(_view, w.terrain, Threat.Type.LANE, foot, line, 365.0, width, 3.5, PLUCK_WARN)
 		lane.name = "Pluck%d" % (index + 1)
 		_mark(lane, "pluck", PLUCK_WARN, index)
+		plucks += 1
 		var cut := cleared + int(open)
 		_sound(w, "line_twang", lane.center, 0.85 if cut == 1 else 1.28, "threat_lane")
 		_next_string = index + 1 if index + 1 < FEET.size() else first

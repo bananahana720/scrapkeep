@@ -4149,7 +4149,9 @@ func _to_gate(delta: float) -> void:
 	_gate_hop -= delta
 	if _gate_time > GATE_SWITCH_SECONDS and _gate_on_top and _island_gates:
 		_switch_gate()
-	var rolling_out: bool = _rope_approach != null and game.player.planar_velocity().dot(facing) > 6.0
+	# A fast turn across the threshold can face back into the bowl. Hopping
+	# while braking on that turn plants the ball just short of the gate.
+	var rolling_out: bool = _rope_approach != null and game.player.planar_velocity().length() > 6.0
 	if not rolling_out and _gate_time > GATE_HOP_SECONDS and _gate_hop <= 0.0 and game.player.state.grounded and along < 0.0 and along > -14.0:
 		_gate_hop = GATE_HOP_EVERY
 		source.press["jump_pressed"] = true

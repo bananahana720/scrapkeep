@@ -3131,7 +3131,8 @@ func _dress_warden_body(warden) -> void:
 		"players": body.find_children("*", "AnimationPlayer", true, false), "skeleton": null, "queue": [], "lost": [],
 		"dark": [], "final": false, "pose": null, "pose_base": Transform3D.IDENTITY, "perch_pose": {}, "lens": -1,
 		"seen": {"charging": false, "pulses": warden.pulses, "staggered": warden.staggered(),
-			"chunks": warden.chunks_left(), "rides": _driver_count(warden, "rides")}}
+			"chunks": warden.chunks_left(), "rides": _driver_count(warden, "rides"),
+			"plucks": _driver_count(warden, "plucks")}}
 	rec.skeleton = body.find_child("Skeleton3D", true, false) as Skeleton3D
 	_paint_body(body, rec)
 	if WARDEN_GLOW.has(warden.variant):
@@ -3394,6 +3395,11 @@ func _drive_body(rec: Dictionary) -> void:
 		if rides != seen.rides:
 			seen.rides = rides
 			_play_body(rec, ["hoist_ride"])
+	elif kind == "mind":
+		var plucks := _driver_count(warden, "plucks")
+		if plucks != seen.plucks:
+			seen.plucks = plucks
+			_play_body(rec, ["pulse"])
 
 
 func _body_pulse(rec: Dictionary) -> void:

@@ -111,6 +111,9 @@ func _pass(hz: int) -> void:
 			player.reset_to(Islands.slice_at(i, 85.0), roll)
 		for tick in 3:
 			await physics_frame
+		var lash = moorings.get_node("WhipLane")
+		var path: Vector3 = (hand.home - Islands.FEET[i]).slide(Vector3.UP).normalized()
+		t.eq("only a broken drum clears the line to the eye", lash.contains(Islands.FEET[i] + path * 18.0 + Vector3.UP), i != 1)
 		var cords := moorings.get_node("Braid%d/Cords" % (i + 1))
 		var piece := cords.get_child(0) as MeshInstance3D
 		var mat := piece.material_override as ShaderMaterial
@@ -157,6 +160,7 @@ func _pass(hz: int) -> void:
 			t.eq("second contact clears the phase", driver.cleared, i + 1)
 			t.check("the return keeps the roll", player.state.velocity.dot(roll.normalized()) > 20.0)
 	t.eq("last eye switches to the exit", driver.plate_reading(hand).rope_goal, "roll_gate")
+	t.eq("the hand plucks once for each of six notes", driver.plucks, 6)
 	player.reset_to(Vector3(-55, 47, 520))
 	for tick in hz:
 		await physics_frame
