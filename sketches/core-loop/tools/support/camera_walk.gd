@@ -20,6 +20,10 @@ const GRID := 129
 const WALL_STEEP := 1.19
 const WALL_FEEL := 0.3
 const WALL_FOOT := 1.5
+# A drop: so high over the ball's foot, so steep, and level again somewhere this near behind the ball.
+const DROP_HIGH := 1.8
+const DROP_CLIMB := 0.6
+const DROP_BACK := 48.0
 # How long the lens may take from the rock of a wall to its usual height.
 const OUT_S := 0.25
 const QUICK := 18.0
@@ -42,6 +46,12 @@ var rig: Chase
 var plain_arm := false
 # A planted fault: the lens stands where the whole ball fits, whatever the ground is like.
 var whole_ball := false
+# The ball flies where the ground falls away under it, as in the game. Otherwise it stays on the ground.
+var leaves := false
+# Seconds a pass takes before and after its place, together.
+var roll_s := ROLL_S
+# A planted fault: the lens comes this much nearer to the ball than the camera placed it.
+var nearer := 1.0
 # A planted fault: the camera is told the ground lies this much higher than it does.
 var told_up := 0.0
 # A planted fault: every picture forgets where the lens was, so nothing eases a step.
@@ -120,9 +130,9 @@ static func tally() -> Dictionary:
 # One pass along the wall with the view held at `bearing`, or turned at `turn` radians a second.
 func pass_by(at: Vector3, wall: Vector3, bearing: float, pitch: float, hz: int, speed: float, out: Dictionary, turn := 0.0) -> void:
 	var way := wall.cross(Vector3.UP).normalized()
-	var back := minf(_free(at, -way, speed * (WARM_S + ROLL_S * 0.5)), speed * (WARM_S + ROLL_S * 0.5))
-	var ahead := minf(_free(at, way, speed * ROLL_S * 0.5), speed * ROLL_S * 0.5)
-	var length := (back + ahead) / speed if speed > 0.0 else WARM_S + ROLL_S * 0.5
+	var back := minf(_free(at, -way, speed * (WARM_S + roll_s * 0.5)), speed * (WARM_S + roll_s * 0.5))
+	var ahead := minf(_free(at, way, speed * roll_s * 0.5), speed * roll_s * 0.5)
+	var length := (back + ahead) / speed if speed > 0.0 else WARM_S + roll_s * 0.5
 	var from := at - way * back
 	var step := 1.0 / hz
 	_ball.at = _on_floor(from, at.y)
@@ -134,9 +144,21 @@ func pass_by(at: Vector3, wall: Vector3, bearing: float, pitch: float, hz: int, 
 	var before := Vector3.INF
 	var seen_at := Vector3.ZERO
 	var shown := Vector3.INF
+	var gravity := Tuning.new().f("gravity")
+	var falls := 0.0
 	for tick in int(length * hz):
 		var now := tick * step
-		_ball.at = _on_floor(from + way * speed * now, _ball.at.y)
+		var next := from + way * speed * now
+		next = _on_floor(next, float(floor_at.call(next.x, next.z)) + 1.0 if leaves else _ball.at.y)
+		if leaves:
+			# On the ground the ball falls as fast as the ground does, and where that falls away faster it flies.
+			falls -= gravity * step
+			if _ball.at.y + falls * step > next.y:
+				next.y = _ball.at.y + falls * step
+			else:
+				falls = minf((next.y - _ball.at.y) / step, 0.0) if tick > 0 else 0.0
+			_ball.state.velocity.y = falls
+		_ball.at = next
 		rig.yaw += turn * step
 		physics += step * PHYSICS_HZ
 		if physics >= 1.0:
@@ -148,6 +170,8 @@ func pass_by(at: Vector3, wall: Vector3, bearing: float, pitch: float, hz: int, 
 		_opened = false
 		if not plain_arm:
 			rig.frame_pod(_told, _on_cut, shown)
+		if nearer != 1.0:
+			rig.cam.global_position = _ball.at + (rig.cam.global_position - _ball.at) * nearer
 		shown = rig.cam.global_position - _ball.at
 		var local: Vector3 = rig.cam.global_basis.inverse() * -shown
 		if now >= WARM_S and before.is_finite():
@@ -300,7 +324,7 @@ func _over(eye: Vector3) -> float:
 	var over := eye.y - float(floor_at.call(eye.x, eye.z))
 	if over >= Chase.CAM_FLOOR_CLEARANCE - 0.05:
 		return over
-	if _wall_between(eye):
+	if _wall_between(eye) or _drop_behind(eye):
 		_coming_out = OUT_S
 	return INF if _coming_out > 0.0 else over
 
@@ -319,6 +343,24 @@ func _wall_between(eye: Vector3) -> bool:
 		if slope.length() >= WALL_STEEP:
 			return true
 	return false
+
+
+# Whether the ball lies under the edge of a drop with the view up: from its foot the ground behind it climbs more than
+# DROP_HIGH within the lens' reach, somewhere as steep as DROP_CLIMB, and is level again within DROP_BACK behind the ball.
+func _drop_behind(eye: Vector3) -> bool:
+	if rig.cam.global_basis.z.y >= 0.0:
+		return false
+	var way := Vector2(eye.x - _ball.at.x, eye.z - _ball.at.z).normalized()
+	var at := func(far: float) -> float: return float(floor_at.call(_ball.at.x + way.x * far, _ball.at.z + way.y * far))
+	var climb := 0.0
+	var steep := 0.0
+	for i in 17:
+		climb = maxf(climb, at.call(i * 0.5 + 0.5) - at.call(0.0))
+		steep = maxf(steep, (at.call(i * 0.5 + 1.5) - at.call(i * 0.5)) / 1.5)
+	var level := false
+	for i in range(1, int(DROP_BACK / 6.0)):
+		level = level or absf(at.call(i * 6.0 + 6.0) - at.call(i * 6.0)) < 3.0
+	return level and climb > DROP_HIGH and steep > DROP_CLIMB
 
 
 func _told(x: float, z: float) -> float:
