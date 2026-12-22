@@ -21,16 +21,27 @@ const MATERIAL_SURFACES := {
 	2: {
 		"steel": {"source": "w2", "kind": "quarry_iron", "keep_vcol": true},
 		"timber": {"source": "w2", "kind": "timber_strut", "keep_vcol": true},
+		"timber_post": {"source": "w2", "kind": "timber_post", "keep_vcol": true},
+		"timber_beam": {"source": "w2", "kind": "timber_beam", "keep_vcol": true},
 		"rock": {"source": "w2", "kind": "basalt_stone", "keep_vcol": true},
+		"basalt_columns": {"source": "w2", "kind": "basalt_columns", "keep_vcol": true},
+		"basalt_hex": {"source": "w2", "kind": "basalt_hex", "keep_vcol": true},
 		"scorch": {"source": "w2", "kind": "quarry_iron", "keep_vcol": true, "scorch": true},
 		"lamp": {"source": "lamp"},
 	},
 	3: {
 		"canvas": {"source": "w3", "kind": "canvas", "keep_vcol": true},
-		"deck": {"source": "w3", "kind": "deck", "keep_vcol": true},
-		"rope": {"source": "w3", "kind": "rope", "keep_vcol": true},
-		"bronze": {"source": "w3", "kind": "bronze", "keep_vcol": true},
+		"deck": {"source": "w3", "kind": "ash_planks", "keep_vcol": true},
+		"ash_spar": {"source": "w3", "kind": "ash_spar", "keep_vcol": true},
+		"ash_beam": {"source": "w3", "kind": "ash_beam", "keep_vcol": true},
+		"ash_planks": {"source": "w3", "kind": "ash_planks", "keep_vcol": true},
+		"rope": {"source": "w3", "kind": "tarred_rope", "keep_vcol": true},
+		"tarred_rope": {"source": "w3", "kind": "tarred_rope", "keep_vcol": true},
+		"net": {"source": "w3", "kind": "net", "keep_vcol": true},
+		"bronze": {"source": "w3", "kind": "cast_bronze", "keep_vcol": true},
+		"cast_bronze": {"source": "w3", "kind": "cast_bronze", "keep_vcol": true},
 		"lamp": {"source": "lamp"},
+		"lightning": {"source": "lamp"},
 	},
 }
 
@@ -274,7 +285,7 @@ const SPECS := {
 		"color_body": Palette.SAND,
 		"color_trim": Palette.RUST,
 		"color_accent": Palette.BRASS,
-		"remains_height": 2.36,
+		"remains_height": 3.03,
 	},
 	"kite_drone": {
 		"world": 3,
@@ -293,7 +304,7 @@ const SPECS := {
 		"color_body": Palette.SAND,
 		"color_trim": Palette.BRASS,
 		"color_accent": Palette.RUST,
-		"remains_height": 1.84,
+		"remains_height": 4.14,
 	},
 	"anchor_crew": {
 		"world": 3,
@@ -311,7 +322,7 @@ const SPECS := {
 		"color_body": Palette.SAND,
 		"color_trim": Palette.BRASS,
 		"color_accent": Palette.COPPER,
-		"remains_height": 1.475,
+		"remains_height": 2.66,
 	},
 	"ballast_heavy": {
 		"world": 3,

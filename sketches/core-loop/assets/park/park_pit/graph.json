@@ -1,8 +1,8 @@
 {
-  "bake_sha256": "44f28ff5928d8b8c58967abab02f5ccbffe0112cb8cfbe895ccb806db3342481",
+  "bake_sha256": "7f724ca55bfa70642a504dc983ef6de76db18bc463bd20761fb87e2d7b4af575",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 792426,
+  "bytes": 794433,
   "edges": 307271,
   "first_failed": "",
   "flags": {
@@ -15,13 +15,13 @@
   },
   "full_visit_m": 1904,
   "full_visit_ratio": "2.109",
-  "graph_sha256": "fc391663150d0ac5e8e142bfc7c54edd7237bc0d91923397844ccbdbcc781e76",
+  "graph_sha256": "9943ed36bcb02b7acaa2a975f5ae56b8cfb465932b5fab6d07c26ad8ac313006",
   "line_errors": [],
   "line_path_nodes": 109,
   "longest_est_m": 4093,
   "map": "park_pit",
   "nodes": 40417,
-  "park_sha256": "15a4a6fc1474dacdc5d9667c3c14ed9de8a7e501fa6bff22c55439aa940724a6",
+  "park_sha256": "51b264b69451c329c9a8c6af7f48fa3d1d5db0bc70dbe4c0d9ca49efa04ceb0b",
   "pockets": [
     {
       "clear_ring": [],
@@ -321,18 +321,18 @@
         "viable": false
       }
     ],
-    "count": 80,
+    "count": 99,
     "crossings": {
-      "drop": 63,
+      "drop": 74,
       "ride": 9,
-      "walk": 113
+      "walk": 162
     },
     "hidden": [
       {
         "count": 1,
         "id": "adit_valve",
         "zones": [
-          "pit_bench_3.2"
+          "pit_bench_3.3"
         ]
       }
     ]

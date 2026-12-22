@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import {
+  appendFileSync,
+  readdirSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -14,7 +16,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { copySave } from "../scripts/lib/play-runtime.mjs";
+import { copySave, local } from "../scripts/lib/play-runtime.mjs";
 import { privateSink } from "../scripts/lib/film-sink.mjs";
 import { parseInputs } from "../scripts/lib/play-input.mjs";
 import { frames } from "../scripts/lib/play-movie.mjs";
@@ -173,3 +175,73 @@ test("a picture that is still being written waits for the next look", () =>
     assert.equal(seen.pos, 332 + Buffer.concat(whole).length);
     assert.equal(readFileSync(seen.final, "utf8"), "first picture!");
   }));
+
+test("an acknowledged act survives a partial picture and the next act catches up once", async () => {
+  mkdirSync(local, { recursive: true });
+  const dir = mkdtempSync(path.join(local, "partial-"));
+  const movie = path.join(dir, "play.avi");
+  const cursor = path.join(dir, "cursor.json");
+  const header = Buffer.alloc(332);
+  header.writeUInt32LE(48000, 308);
+  header.writeUInt16LE(16, 318);
+  header.write("movi", 328);
+  const picture = Buffer.from("00db\x04\0\0\0test");
+  const inputs = () =>
+    readFileSync(path.join(dir, "inputs.jsonl"), "utf8")
+      .trim()
+      .split("\n")
+      .map((row) => JSON.parse(row));
+  async function act(input, flush) {
+    const child = spawn(
+      process.execPath,
+      ["scripts/agent-play.mjs", "act", "--session", path.basename(dir), input],
+      {
+        env: { ...process.env, PATH: dir + ":" + process.env.PATH },
+      },
+    );
+    const exit = once(child, "close");
+    let errors = "";
+    child.stderr.on("data", (data) => {
+      errors += data;
+      if (flush && errors.includes("Retrying")) {
+        flush();
+        flush = null;
+      }
+    });
+    const inbox = path.join(dir, "in");
+    for (let i = 0; i < 200 && !readdirSync(inbox).some((file) => file.endsWith(".req.json")); i++)
+      await sleep(10);
+    const [file] = readdirSync(inbox);
+    const { id } = JSON.parse(readFileSync(path.join(inbox, file)));
+    rmSync(path.join(inbox, file));
+    writeFileSync(path.join(dir, "out", id + ".res.json"), "{}");
+    assert.equal((await exit)[0], 0, errors);
+    assert.deepEqual(readdirSync(inbox), []);
+    return errors;
+  }
+  try {
+    mkdirSync(path.join(dir, "in"));
+    writeFileSync(path.join(dir, "ready.json"), JSON.stringify({ ready: true, pid: process.pid }));
+    writeFileSync(cursor, JSON.stringify({ total: 30, pos: 332, size: "1600x900" }));
+    writeFileSync(movie, Buffer.concat([header, picture.subarray(0, -2)]));
+    writeFileSync(path.join(dir, "ffmpeg"), "#!/bin/sh\ncat >/dev/null\n", { mode: 0o755 });
+    assert.match(await act("W 0.03"), /Input played and saved/);
+    assert.deepEqual(inputs(), [{ at: 1, end: 31 / 30, input: "W 0.03" }]);
+    assert.equal(JSON.parse(readFileSync(cursor)).pos, 332);
+    appendFileSync(movie, Buffer.concat([picture.subarray(-2), picture.subarray(0, -2)]));
+    assert.match(
+      await act("D 0.03", () => appendFileSync(movie, picture.subarray(-2))),
+      /Retrying/,
+    );
+    assert.deepEqual(inputs(), [
+      { at: 1, end: 31 / 30, input: "W 0.03" },
+      { at: 31 / 30, end: 32 / 30, input: "D 0.03" },
+    ]);
+    const seen = JSON.parse(readFileSync(cursor));
+    assert.equal(seen.pos, 332 + 2 * picture.length);
+    assert.equal(seen.total, 32);
+    assert.equal(readFileSync(seen.final, "utf8"), "test");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

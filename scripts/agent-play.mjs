@@ -6,7 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { isPidAlive, parseSize, sendMailboxRequest, waitForReady } from "./dev-console.mjs";
 import { copySave, launch, local, savePath, userDir } from "./lib/play-runtime.mjs";
 import { fps, parseInputs } from "./lib/play-input.mjs";
-import { frames } from "./lib/play-movie.mjs";
+import { pictures, PendingFrame } from "./lib/play-movie.mjs";
 import { reach } from "./lib/play-reach.mjs";
 
 const help = `Play Scrapkeep offscreen with Godot and ffmpeg.
@@ -77,7 +77,7 @@ async function main() {
     child.unref();
     try {
       await waitForReady(out, { timeoutMs, pid: child.pid });
-      const first = frames(out, { size: values.size });
+      const first = await pictures(out, { size: values.size });
       writeFileSync(cursor, JSON.stringify(first));
       console.log(first.final);
     } catch (e) {
@@ -87,7 +87,8 @@ async function main() {
     return;
   }
   const prev = JSON.parse(readFileSync(cursor));
-  const at = prev.total / fps;
+  const played = prev.played ?? prev.total;
+  const at = played / fps;
   if (cmd === "stop") {
     const { pid } = JSON.parse(readFileSync(path.join(out, "ready.json")));
     if (isPidAlive(pid)) {
@@ -116,10 +117,19 @@ async function main() {
     { steps, debug: values.debug },
     { timeoutMs: timeoutMs + ((duration * 1000) / fps) * 5 },
   );
-  const result = frames(out, prev);
-  writeFileSync(cursor, JSON.stringify(result));
-  record("inputs", { at, end: result.total / fps, input });
-  console.log(result.strip + "\n" + result.final + "\n" + result.wav);
+  // quirk: The game has advanced even if the AVI writer is still buffering a picture.
+  prev.played = played + duration;
+  record("inputs", { at, end: prev.played / fps, input });
+  writeFileSync(cursor, JSON.stringify(prev));
+  try {
+    const result = await pictures(out, prev);
+    writeFileSync(cursor, JSON.stringify({ ...result, played: prev.played }));
+    console.log(result.strip + "\n" + result.final + "\n" + result.wav);
+  } catch (err) {
+    console.warn("Input played and saved. Do not repeat it.");
+    if (!(err instanceof PendingFrame)) throw err;
+    console.warn("The next act will pick up the missing pictures.");
+  }
   if (values.debug) console.log("ball", response.ball);
 }
 main().catch((err) => {
