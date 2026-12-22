@@ -57,41 +57,18 @@ SPOOL_PIVOT = (-0.98, 0.96, 1.66)
 
 
 def _add_post_platform_and_steps(p):
-    """Level timber deck on short unequal lashed-and-pegged posts (tilted cloth)."""
+    """Level timber deck and front stair stringers; ground-fitted legs built at runtime."""
     cbox(p, "ash_beam", (3.64, 0.16, 3.82), (0.0, 0.02, 0.34), w3.C_HD_WOOD_LT, ch=0.022)
     for sz in (-1.38, 2.02):
         cbox(p, "ash_beam", (3.58, 0.18, 0.18), (0.0, -0.10, sz), w3.C_HD_WOOD_DK, ch=0.018)
     for sx in (-1.66, 0.0, 1.66):
         cbox(p, "ash_beam", (0.18, 0.18, 3.68), (sx, -0.10, 0.34), w3.C_HD_WOOD_DK, ch=0.018)
 
-    post_specs = [
-        (-1.64, -1.36, -1.52),
-        (0.0,   -1.36, -1.52),
-        (1.64,  -1.36, -1.52),
-        (-1.64,  1.96, -1.52),
-        (0.0,    1.96, -1.52),
-        (1.64,   1.96, -1.52),
-    ]
-    for px, pz, bot_y in post_specs:
-        h = 0.02 - bot_y
-        cbox(p, "ash_spar", (0.20, h, 0.20), (px, bot_y + h * 0.5, pz), w3.C_HD_WOOD, ch=0.02)
-        pad_y = -1.10 if px < -0.5 else (-0.82 if px < 0.5 else -0.56)
-        cbox(p, "ash_beam", (0.40, 0.09, 0.40), (px, pad_y, pz), w3.C_HD_WOOD_DK, ch=0.015)
-        ring_g(p, "canvas", 0.11, 0.15, 0.08, segs=8, at=(px, -0.18, pz), color=C_HEMP)
-        ring_g(p, "canvas", 0.11, 0.15, 0.06, segs=8, at=(px, -0.28, pz), color=C_HEMP)
-
-    # Diagonal cross-braces
-    gbeam(p, "ash_beam", (-1.60, -0.96, 1.96), (-0.04, -0.16, 1.96), 0.075, w3.C_HD_WOOD_DK)
-    gbeam(p, "ash_beam", (0.04, -0.86, 1.96), (1.60, -0.16, 1.96), 0.075, w3.C_HD_WOOD_DK)
-    gbeam(p, "ash_beam", (-1.64, -0.96, -1.32), (-1.64, -0.16, 1.92), 0.075, w3.C_HD_WOOD_DK)
-    gbeam(p, "ash_beam", (1.64, -0.64, -1.32), (1.64, -0.16, 1.92), 0.075, w3.C_HD_WOOD_DK)
-
-    # Two broad timber steps facing the approach (+Z), legs grounded to -1.52 m
+    # Two broad timber steps facing the approach (+Z) carried on diagonal deck stringers
     for sy, sz in ((-0.22, 2.40), (-0.50, 2.78)):
         cbox(p, "ash_beam", (1.28, 0.08, 0.34), (0.0, sy, sz), w3.C_HD_WOOD_LT, ch=0.015)
-        for sx in (-0.52, 0.52):
-            sh = sy - (-1.52)
-            cbox(p, "ash_spar", (0.12, sh, 0.12), (sx, -1.52 + sh * 0.5, sz), w3.C_HD_WOOD_DK, ch=0.012)
+    for sx in (-0.52, 0.52):
+        gbeam(p, "ash_beam", (sx, -0.08, 1.98), (sx, -0.52, 2.86), 0.085, w3.C_HD_WOOD_DK)
 
 
 def _board_col(idx):
