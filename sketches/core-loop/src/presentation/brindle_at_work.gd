@@ -183,8 +183,8 @@ func _stand(got: Dictionary) -> void:
 func _light() -> OmniLight3D:
 	var light := OmniLight3D.new()
 	light.light_color = FLAME
-	light.light_energy = 1.6
-	light.omni_range = 3.6
+	light.light_energy = 1.1
+	light.omni_range = 2.6
 	light.light_specular = 0.2
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 70.0

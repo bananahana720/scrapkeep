@@ -555,10 +555,10 @@ for s in (1, -1):
     keep(gear, body.tube("wire", ring, [0.0036] * 21, 6, cap=False), GL, BRASS, node=SPECS)
     keep(glass, body.lathe("lens", c, ax, [(0.040, 0.0), (0.028, 0.003), (0.012, 0.0045), (0.0005, 0.005)], 20), GL, node=SPECS)
     hinge, tail = c + m @ v3((s * 0.040, 0, 0)), v3((s * 0.176, 0.045, 1.405))
-    arm = [hinge + (tail - hinge) * t for t in np.linspace(0, 1, 9)]
+    arm = body.curve([hinge, v3((s * 0.112, 0.235, 1.308)), v3((s * 0.146, 0.150, 1.318)), tail], 4)  # below the eye, then up to the ear
     q, n_ = on(HEAD, arm)
-    arm = [hinge] + [q[i] + n_[i] * max(0.012, 0.030 - 0.018 * i / 3) for i in range(1, 9)]
-    keep(gear, body.tube("arm", arm, [0.0030] * 9, 5), GL, BRASS, node=SPECS)
+    arm = [hinge] + [q[i] + n_[i] * 0.027 for i in range(1, 13)]
+    keep(gear, body.tube("arm", arm, [0.0032] * 13, 5), GL, BRASS, node=SPECS)
 keep(gear, body.tube("bridge", [(-0.027, 0.322, 1.322), (0, 0.334, 1.334), (0.027, 0.322, 1.322)], [0.0036] * 3, 6), GL, BRASS, node=SPECS)
 
 sling = [(0.150, 0.06, 1.150), (0.120, 0.20, 1.060), (0.0, 0.27, 0.920), (-0.160, 0.24, 0.740), (-0.290, 0.06, 0.640), (-0.20, -0.22, 0.720), (0.0, -0.24, 0.900), (0.120, -0.14, 1.080)]

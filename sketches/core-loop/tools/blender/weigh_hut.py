@@ -42,6 +42,8 @@ BRICK, LIME, ROOF, WOOD, PAINT, IRON, CAST, DARK, STONE, BRASS, SLATE, PAPER, PA
 HUT, PLATE, ARM, COUNTER, RIDER, P1, P2, P3, LAMP = range(9)
 NODES = {HUT: "Hut", PLATE: "Plate", ARM: "Arm", COUNTER: "Counter", RIDER: "Rider", P1: "Pebble1", P2: "Pebble2", P3: "Pebble3", LAMP: "LampGlass"}
 parts = []
+for o in list(bpy.data.objects):  # the start scene
+    bpy.data.objects.remove(o)
 
 
 def keep(ob, part, node=HUT):
@@ -417,8 +419,8 @@ sheet_no = np.floor((p[:, 0] + 3.0) / 0.686)
 tint = 0.82 + 0.30 * noise(np.stack([sheet_no * 1.7, np.sign(p[:, 1]) * 3.0, sheet_no * 0], 1), 1.0)
 rust_on = np.clip(rusty * 0.7 + ramp(grime + 0.12 * (tint - 1.0), 0.46, 0.64), 0, 1) * np.where(np.abs(sheet_no - 5) < 0.5, 0.25, 1.0)
 rust_col = lay(flat("6e3d22"), srgb("9a5a2c"), fine) * (0.8 + 0.4 * noise(p, 0.09))[:, None]
-rust_on *= 0.55
-paint((ROOF,), lay(flat("5b6365") * tint[:, None], rust_col, rust_on), 0.55 + 0.35 * rust_on, 0.65 * (1 - rust_on))
+rust_on *= 0.22
+paint((ROOF,), lay(flat("4a5256") * tint[:, None], rust_col, rust_on), 0.55 + 0.35 * rust_on, 0.65 * (1 - rust_on))
 paint((WOOD,), flat("543821") * np.clip(grey("weathered_planks", 1.3), 0.35, 1.9)[:, None], 0.84)  # the brown of the mine's own timber
 flakes = ramp(noise(p, 0.05) * 0.6 + fine * 0.4 + 0.10 * ramp(p[:, 2], 0.8, 0.2), 0.60, 0.68)
 paint((PAINT,), lay(flat("2f4a4c") * (0.85 + 0.3 * grime)[:, None], srgb("8a7458"), flakes * 0.85), 0.62 + 0.25 * flakes)
