@@ -222,7 +222,7 @@ func _nine_patch_hands() -> void:
 					var c := img.get_pixel(x, y)
 					if c.a > 0.5 and c.g > 0.55 and c.g - c.b > 0.25:
 						seam_hits += 1
-			_t.check("OLD_WORKS corner slice preserves glowing #9DFF3C seam inlay (%d px)" % seam_hits, seam_hits >= 4, "%d px" % seam_hits)
+			_t.check("OLD_WORKS wears the same steel as the others, with no glowing seam (%d px)" % seam_hits, seam_hits == 0, "%d px" % seam_hits)
 		var rail_max_delta := 0.0
 		for y in m:
 			var ref_px := img.get_pixel(128, y)

@@ -106,7 +106,7 @@ static func instrument_plate(fill := TRACK, edge := UiTokens.STEEL_EDGE) -> Styl
 	plate.bg_color = Color(fill, 0.99)
 	plate.border_color = edge
 	plate.set_border_width_all(1)
-	plate.set_corner_radius_all(4)
+	plate.set_corner_radius_all(UiTokens.RADIUS)
 	plate.shadow_size = 2
 	plate.shadow_color = OUTLINE
 	return plate

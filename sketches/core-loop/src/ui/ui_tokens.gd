@@ -29,7 +29,8 @@ const STEEL_EDGE := Palette.STEEL_RIM
 const STEEL_FILL := Palette.STEEL_PLATE
 # Second rank words on steel.
 const STEEL_QUIET := Palette.STEEL_QUIET
-const ALERT := Palette.HAZARD
+# The warning red, light enough to be read as words on a plate.
+const ALERT := Color("ff5a48")
 const COLORS := [INK, TEXT, ACCENT, LINE, ALERT]
 const THEME_PATH := "res://assets/ui/scrapkeep_theme.tres"
 

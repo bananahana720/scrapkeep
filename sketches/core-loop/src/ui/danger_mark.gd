@@ -2,6 +2,7 @@ extends Control
 
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 
 # How far out the wedge starts, its length and half its width, in pixels.
@@ -10,7 +11,7 @@ const LENGTH := 46.0
 const HALF := 17.0
 # Two cream arrowheads on the clear side.
 const ARROW := 15.0
-const ARROW_GAP := 26.0
+const ARROW_GAP := float(UiTokens.GAP_XL)
 const ARROW_INK := 9.0
 const ARROW_LINE := 4.5
 # Faster than this, an arrow against the way the ball rolls would ask it to brake.
@@ -109,7 +110,7 @@ static func arrowhead(base: Vector2, dir: Vector2, size: float) -> PackedVector2
 
 
 static func draw_arrowhead(canvas: CanvasItem, points: PackedVector2Array, scale_px := 1.0) -> void:
-	canvas.draw_polyline(points, Color(Palette.CHARCOAL, 0.7), ARROW_INK * scale_px, true)
+	canvas.draw_polyline(points, Color(UiTokens.INK, 0.7), ARROW_INK * scale_px, true)
 	canvas.draw_polyline(points, Palette.LEDGER_CREAM, ARROW_LINE * scale_px, true)
 
 

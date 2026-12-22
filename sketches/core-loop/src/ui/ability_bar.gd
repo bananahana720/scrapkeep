@@ -630,7 +630,7 @@ func _draw_disc(entry: Dictionary, rect: Rect2) -> void:
 	var r := rect.size.x * 0.5
 	var state: String = entry["state"]
 	var name := slot_name(entry)
-	draw_texture_rect(DISC, rect.grow(r * 0.12), false, Color(1.0, 1.0, 1.0, there))
+	draw_texture_rect(DISC, rect.grow(r * 0.12), false, Color(Color.WHITE, there))
 	var ready := usable(entry)
 	if ready:
 		draw_circle(mid, r * (FACE if charge_sections(entry).is_empty() else FACE_IN_RIM), Palette.LEDGER_CREAM, true, -1.0, true)
@@ -638,7 +638,7 @@ func _draw_disc(entry: Dictionary, rect: Rect2) -> void:
 	var ink := UiTokens.INK if ready else Color(Palette.LEDGER_CREAM, light)
 	var face := Rect2(mid - Vector2.ONE * r * PICTURE, Vector2.ONE * r * PICTURE * 2.0)
 	if entry.has("gear_mark"):
-		draw_texture_rect(entry.gear_mark, face, false, Color(1.0, 1.0, 1.0, light * there))
+		draw_texture_rect(entry.gear_mark, face, false, Color(Color.WHITE, light * there))
 	else:
 		# The bold shape, not the painted picture: that one brings a dark ground, and dark means not ready.
 		draw_texture_rect(Icons.shape(entry.get("shape", Icons.glyph_of(entry["icon"]))), face, false, ink)
