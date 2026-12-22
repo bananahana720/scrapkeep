@@ -52,6 +52,8 @@ func _brindle() -> void:
 		await physics_frame
 	await physics_frame
 	game.player.source = Intent.Scripted.new()
+	# The ball brakes all the time. Rolling away from the ship it would reach the lift's edge on some runs.
+	game.player.source.hold = {"brake_held": true}
 	Harness.start_run(game)
 	Harness.enter(game, Vector3(18.0, 0.0, 0.0))
 	await physics_frame
@@ -61,7 +63,7 @@ func _brindle() -> void:
 	Harness.put_ball(game, near)
 	game.ctx.camera.snap(Vector3.FORWARD)
 	await _settle(game)
-	_t.check("W1 in Brindle's arena the arm lifts when the ball is near the ship", _raised(game) > LIFT_SEEN, "raised %.3f rad" % _raised(game))
+	_t.check("W1 in Brindle's arena the arm lifts when the ball is near the ship", _raised(game) > LIFT_SEEN, "raised %.3f rad, %.1f m off, %.2f m/s" % [_raised(game), game.player.ball_position().distance_to(boss.ship.global_position), game.player.state.velocity.length()])
 	boss.exit_arena()
 	await _settle(game)
 	_t.check("W2 leaving the arena puts the arm back", _raised(game) < LIFT_SEEN, "raised %.3f rad" % _raised(game))
@@ -70,7 +72,7 @@ func _brindle() -> void:
 	Harness.put_ball(game, boss.ship.global_position + Vector3(0.0, 2.0, 6.0))
 	game.ctx.camera.snap(Vector3.FORWARD)
 	await _settle(game)
-	_t.check("W3 entering again lifts the arm again", _raised(game) > LIFT_SEEN, "raised %.3f rad" % _raised(game))
+	_t.check("W3 entering again lifts the arm again", _raised(game) > LIFT_SEEN, "raised %.3f rad, %.1f m off, %.2f m/s" % [_raised(game), game.player.ball_position().distance_to(boss.ship.global_position), game.player.state.velocity.length()])
 	Harness.defeat(game)
 	await _settle(game)
 	_t.check("W4 beating Brindle puts the arm back", _raised(game) < LIFT_SEEN, "raised %.3f rad" % _raised(game))
