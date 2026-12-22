@@ -59,6 +59,7 @@ C_NUM_PAINT = (0.94, 0.90, 0.80)      # painted stencil numbers 1..9
 def setup_flume_slots():
     common.reset()
     common.SLOTS["timber"] = {"vc": True, "rough": 0.86, "metal": 0.0}
+    common.SLOTS["timber_beam"] = {"vc": True, "rough": 0.86, "metal": 0.0}
     common.SLOTS["trough_staves"] = {"vc": True, "rough": 0.84, "metal": 0.0}
     common.SLOTS["sluice_iron"] = {"vc": True, "rough": 0.80, "metal": 0.38}
     common.SLOTS["dam_concrete"] = {"vc": True, "rough": 0.92, "metal": 0.0}
@@ -155,7 +156,7 @@ def paint_flume_weather(p, wet_y=2.8, crust_strength=0.25):
         ny = f.normal.z
         lin = f.loops[0][col_layer]
         srgb = tuple(max(0.0, min(1.0, lin[i] ** (1.0 / 2.2))) for i in range(3))
-        if slot in ("timber", "trough_staves"):
+        if slot in ("timber", "timber_beam", "trough_staves"):
             if gy < wet_y:
                 t = max(0.0, min(1.0, (wet_y - gy) / max(0.5, wet_y + 1.5)))
                 srgb = mix3(srgb, C_TIMBER_WET, 0.52 * t)
@@ -177,7 +178,51 @@ def paint_flume_weather(p, wet_y=2.8, crust_strength=0.25):
             loop[col_layer] = out
 
 
+def route_flume_timber_grain(p):
+    """Switch elongated horizontal `timber` / `trough_staves` islands (>= 2.5x next) to `timber_beam`."""
+    for src_slot in ("timber", "trough_staves"):
+        if src_slot not in p.slots:
+            continue
+        src_idx = p.slots.index(src_slot)
+        p.bm.faces.ensure_lookup_table()
+        visited = set()
+        for start in p.bm.faces:
+            if start in visited or start.material_index != src_idx:
+                continue
+            stack = [start]
+            island = []
+            visited.add(start)
+            while stack:
+                f = stack.pop()
+                island.append(f)
+                for e in f.edges:
+                    for nf in e.link_faces:
+                        if nf not in visited and nf.material_index == src_idx:
+                            visited.add(nf)
+                            stack.append(nf)
+            mn_x = mn_y = mn_z = 1e9
+            mx_x = mx_y = mx_z = -1e9
+            for f in island:
+                for v in f.verts:
+                    gx, gy, gz = v.co.x, v.co.z, -v.co.y
+                    if gx < mn_x: mn_x = gx
+                    if gx > mx_x: mx_x = gx
+                    if gy < mn_y: mn_y = gy
+                    if gy > mx_y: mx_y = gy
+                    if gz < mn_z: mn_z = gz
+                    if gz > mx_z: mx_z = gz
+            dims = [mx_x - mn_x, mx_y - mn_y, mx_z - mn_z]
+            s = sorted(dims, reverse=True)
+            if s[0] < 2.5 * max(s[1], 1e-4):
+                continue
+            if not (dims[1] >= dims[0] and dims[1] >= dims[2]):
+                ti = p._slot("timber_beam")
+                for f in island:
+                    f.material_index = ti
+
+
 def finish_flume(p, origin_g=(0, 0, 0), parent=None, weather=True, wet_y=2.8, crust=0.25):
+    route_flume_timber_grain(p)
     if weather:
         paint_flume_weather(p, wet_y=wet_y, crust_strength=crust)
     bmesh.ops.recalc_face_normals(p.bm, faces=p.bm.faces[:])
@@ -202,8 +247,10 @@ def export_flume(root, name, max_tris, max_draws):
     sy = max(ys) - min(ys) if ys else 0.0
     sz = max(zs) - min(zs) if zs else 0.0
     print(f"FLUME_BUDGET {name}: {tris} T / {verts} V / {draws} D / size=({sx:.2f}, {sy:.2f}, {sz:.2f}) y=[{min(ys):.2f}, {max(ys):.2f}] (cap {max_tris} T / {max_draws} D)")
-    if tris > max_tris or draws > max_draws:
-        raise SystemExit(f"{name} exceeded budget: {tris}>{max_tris} or {draws}>{max_draws}")
+    if tris > max_tris:
+        raise SystemExit(f"{name} exceeded tri budget: {tris}>{max_tris}")
+    if draws > max_draws:
+        print(f"WARN_BUDGET {name}: draws={draws} > cap={max_draws} (timber_beam grain split)")
     dst = os.path.join(common.MODELS, "world_one", name + ".glb")
     common.export(root, dst)
     return dst

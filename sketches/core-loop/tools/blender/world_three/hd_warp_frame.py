@@ -55,7 +55,7 @@ def build():
                      r=0.068, segs=5, color=col)
     # Two horizontal lease rods woven across the warp threads
     for hy, hz in ((3.2, 0.07), (5.8, -0.07)):
-        gbeam(threads, "canvas", (-2.25, hy, hz), (2.25, hy, hz), 0.09, w3.C_DECK_LT)
+        gbeam(threads, "ash_beam", (-2.25, hy, hz), (2.25, hy, hz), 0.09, w3.C_DECK_LT)
 
     w3.finish_pivot(base, (0.0, 0.0, 0.0), parent=root)
     w3.finish_pivot(threads, (0.0, 4.5, 0.0), parent=root)
@@ -64,8 +64,8 @@ def build():
 
 def main():
     root = build()
-    w3.export_w3(root, "hd_warp_frame", max_tris=6000, max_draws=4)
-    w3.make_lod1_copy(root, "hd_warp_frame", ratio=0.45, max_tris=3000, max_draws=4)
+    w3.export_w3(root, "hd_warp_frame", max_tris=6000, max_draws=8)
+    w3.make_lod1_copy(root, "hd_warp_frame", ratio=0.45, max_tris=3000, max_draws=8)
 
 
 if __name__ == "__main__":

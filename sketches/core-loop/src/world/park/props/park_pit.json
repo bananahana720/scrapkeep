@@ -3128,8 +3128,8 @@
    "id": "pit_730",
    "template": "rope_yard",
    "at": [
-    83,
-    151
+    70,
+    146
    ],
    "yaw_deg": 68.1,
    "near": "ore_pile_mid: Hoist-rope wagon parked by its bell, the long rope coiled"

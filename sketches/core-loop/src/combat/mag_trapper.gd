@@ -178,23 +178,8 @@ func _go_live() -> void:
 	_deployed_base = disc.global_transform
 
 
-func _gap_ready() -> bool:
-	if not is_inside_tree():
-		return true
-	if world_root != null and is_instance_valid(world_root) and world_root.has_meta(AttackBudget.OFF_META):
-		return true
-	var tree := get_tree()
-	if not tree.root.has_meta(AttackBudget.LAST_META):
-		return true
-	return Engine.get_physics_frames() - int(tree.root.get_meta(AttackBudget.LAST_META)) >= AttackBudget.gap_frames()
-
-
 func _start_polarity_flip(pit: Node3D) -> void:
 	var center: Vector3 = pit.center
-	if is_inside_tree():
-		var tree := get_tree()
-		tree.root.set_meta(AttackBudget.LAST_META, Engine.get_physics_frames())
-		tree.root.set_meta(AttackBudget.VOLLEY_META, AttackBudget.volley_of(self))
 	var saved_disc: MeshInstance3D = _deployed_disc if is_instance_valid(_deployed_disc) else null
 	if saved_disc != null and saved_disc.get_parent() == pit:
 		pit.remove_child(saved_disc)
@@ -393,7 +378,7 @@ func _live(delta: float) -> bool:
 			_release("left")
 		if pit.contains(ball) and fleet != null:
 			fleet.discover("heavy_roll", ball)
-		if pit.contains(ball) and player.heft() >= rating and _gap_ready():
+		if pit.contains(ball) and player.heft() >= rating and AttackBudget.ask_follow_up(self, REPULSE_WARN):
 			_start_polarity_flip(pit)
 		return true
 	if not _holding() and not _catch():
