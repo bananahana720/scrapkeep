@@ -14,12 +14,12 @@ const T := preload("res://tests/support/t.gd")
 
 const FROM := Vector3(0, 80, -400)
 const TO := Vector3(0, 122, -335)
-const ROW := {"beat": "halt", "at_m": 10, "pulls": 34}
+const ROW := {"beat": "halt", "at_m": 42, "size": 2.2, "pulls": 34}
 const FAR := Vector3(0, 80, -520)
 const RATES := [60, 90, 120]
 # The ball takes the cable within this radius of its foot.
 const REACH_M := 8.0
-const CLEAR_M := 4.0
+const CLEAR_M := 8.0
 
 var _t := T.new("tram_car_test")
 var _said: Array = []
@@ -69,7 +69,7 @@ func _beat_frees_it() -> void:
 		_t.check("%d Hz: the first blow leaves it wedged" % hz, not car.loose() and car.pull() == 0.0 and _said.is_empty())
 		_pass(car, beat, 0.5, hz)
 		_t.check("%d Hz: the second blow frees it" % hz, car.loose())
-		_t.check("%d Hz: it says so once, at its place" % hz, _said.size() == 1 and _said[0][0] == "halt" and _said[0][1].distance_to(FROM) < 12.0, str(_said))
+		_t.check("%d Hz: it says so once, at its place" % hz, _said.size() == 1 and _said[0][0] == "halt" and _said[0][1].distance_to(FROM.move_toward(TO, 42.0)) < 1.0, str(_said))
 		_t.check("%d Hz: now the cable pulls" % hz, car.pull() == 34.0)
 		_pass(car, beat, 4.0, hz)
 		_t.check("%d Hz: but not for ever" % hz, car.pull() == 0.0)

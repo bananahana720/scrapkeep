@@ -5,7 +5,8 @@ extends SceneTree
 # Flow rescue. Stop at the first point where Flow would have to intervene.
 # --park=park_crown flies another park. --rims lets every ball leave a deck's edge, rolling
 # or with a jump, with the stick let go, held outward, held any way, or turned every second.
-# --cases flies the falls a player reported. --unled lets a ball steer past its deck.
+# --sides rolls every ball over the first deck's east or west edge with the park's scenery built, and says when one
+# stands still out there. --trap adds a pocket under both edges that has to be found. --cases flies the falls a player reported. --unled lets a ball steer past its deck.
 const Terrain := preload("res://src/world/terrain.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -14,6 +15,7 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Flow := preload("res://src/core/flow.gd")
 const Activities := preload("res://src/world/activities.gd")
+const HighdraftScenery := preload("res://src/presentation/highdraft_scenery.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const LIMIT_S := 30
 const EDGE_STEP_M := 2.0
@@ -27,6 +29,14 @@ const SAMPLE_SEED := 672649
 const POOL := 64
 const JUMP_MOST := 15.0
 const TURNS_S := 1
+# --sides: the speeds at the edge, how far along the deck from the start, and how far to the side a ball aims.
+const SIDE_SPEEDS := [14.0, 20.0, 27.0]
+const SIDE_ALONG_M := Vector2(8.0, 58.0)
+const SIDE_TURN_RAD := 0.35
+# A ball slower than this for so long has got stuck, unless it is back on the deck, this far from the edge.
+const STILL_MPS := 0.5
+const STILL_S := 3
+const BACK_ON_M := 6.0
 
 class Park:
 	var DEFS := [{"map": "park_islands", "stage": 1, "world": 3}]
@@ -39,6 +49,8 @@ var count := 2000
 # Only balls that flew out over the gate.
 var past_gate := false
 var rims := false
+var sides := false
+var trap := false
 var cases := false
 var unled := false
 var park := Park.new()
@@ -57,7 +69,9 @@ func _initialize() -> void:
 		if arg.begins_with("--count="):
 			count = int(arg.trim_prefix("--count="))
 		past_gate = past_gate or arg == "--past-gate"
-		rims = rims or arg == "--rims"
+		trap = trap or arg == "--trap"
+		sides = sides or trap or arg == "--sides"
+		rims = rims or sides or arg == "--rims"
 		cases = cases or arg == "--cases"
 		unled = unled or arg == "--unled"
 		if arg.begins_with("--park="):
@@ -86,6 +100,13 @@ func _run() -> void:
 	while not terrain.is_ready(1) or not terrain.rows_ready(1):
 		await physics_frame
 	terrain.finish_scatter(1)
+	if sides:
+		HighdraftScenery.build_park(terrain.geometry_root(1), terrain.map(), null, terrain.ground_callable(1))
+		if trap:
+			_set_trap()
+		await physics_frame
+		var solids: Array = terrain.geometry_root(1).find_children("*Col*", "StaticBody3D", true, false).map(func(body): return String(body.name))
+		print("SOLIDS ", solids)
 	graph = Activities.shared_graph("res://assets/park/%s/graph.bin" % park.DEFS[0]["map"])
 	var trials := []
 	for i in mini(only.size() if only else count, POOL):
@@ -149,6 +170,13 @@ func _sample(player: PlayerBall) -> Dictionary:
 		start = _edge(places[rng.randi_range(0, places.size() - 1)], way)
 		speed = rng.randf_range(4.0, 60.0)
 		fall = -maxf(0.0, rng.randf_range(-JUMP_MOST, JUMP_MOST))
+		if sides:
+			var spawn: Vector3 = terrain.spawn_point(1)
+			angle = (PI * 0.5 if next % 2 == 0 else -PI * 0.5) + rng.randf_range(-SIDE_TURN_RAD, SIDE_TURN_RAD)
+			way = Vector3(sin(angle), 0.0, cos(angle))
+			start = _edge(spawn + Vector3.BACK * rng.randf_range(SIDE_ALONG_M.x, SIDE_ALONG_M.y), way)
+			speed = SIDE_SPEEDS[(next >> 1) % SIDE_SPEEDS.size()]
+			fall = 0.0
 		var stick := rng.randi_range(0, 3)
 		held = [Vector3.ZERO, way, way.rotated(Vector3.UP, rng.randf_range(0.0, TAU)), way][stick]
 		if stick == 3:
@@ -167,7 +195,7 @@ func _sample(player: PlayerBall) -> Dictionary:
 		player.drive_basis = Basis.looking_at(held)
 	var net = CatchNet.made_for(terrain.map(), tuning.f("gravity"), terrain.heights, tuning.f("cruise"))
 	next += 1
-	return {"player": player, "net": net, "way": way, "ticks": 0, "throws": 0, "rolled": 0, "turns": turns,
+	return {"player": player, "net": net, "way": way, "ticks": 0, "throws": 0, "rolled": 0, "still": 0, "turns": turns,
 		"start": [hz, next, start.x, start.z, speed, rad_to_deg(angle), fall],
 		"held": rad_to_deg(way.signed_angle_to(held, Vector3.UP)) if held != Vector3.ZERO else null}
 
@@ -182,6 +210,31 @@ func _edge(from: Vector3, way: Vector3) -> Vector3:
 			break
 		at = Vector3(next_at.x, ground, next_at.z)
 	return at + Vector3.UP * Tuning.RADIUS * 1.5 + way * EDGE_STEP_M
+
+
+# A gutter under each long side of the first deck, deep enough to hold any ball that rolls over.
+func _set_trap() -> void:
+	var spawn: Vector3 = terrain.spawn_point(1)
+	for side: float in [-1.0, 1.0]:
+		var rim := _edge(spawn + Vector3.BACK * SIDE_ALONG_M.y * 0.5, Vector3.RIGHT * side)
+		for part: Array in [[Vector3(10.0, -9.0, 0.0), Vector3(24.0, 1.0, 160.0)], [Vector3(21.0, 0.0, 0.0), Vector3(1.0, 30.0, 160.0)]]:
+			var body := StaticBody3D.new()
+			body.name = "TrapCol"
+			var shape := CollisionShape3D.new()
+			shape.shape = BoxShape3D.new()
+			shape.shape.size = part[1]
+			body.add_child(shape)
+			body.position = rim + part[0] * Vector3(side, 1.0, 1.0)
+			terrain.geometry_root(1).add_child(body, true)
+
+
+# On a deck, and no edge near.
+func _well_on(p: Vector3) -> bool:
+	for k in 8:
+		var near := p + Vector3.BACK.rotated(Vector3.UP, TAU * k / 8.0) * BACK_ON_M
+		if terrain.height(near.x, near.z) < terrain.map().sky_below():
+			return false
+	return true
 
 
 # Whether the landmark can be reached from the ground here.
@@ -209,7 +262,9 @@ func _done(trial: Dictionary) -> bool:
 		result = "buried"
 	elif player.state.on_floor() and terrain.height(p.x, p.z) > terrain.map().sky_below() and (trial.throws > 0 or not (rims or cases)):
 		result = "deck"
-	elif trial.rolled >= hz:
+	elif trial.still >= hz * STILL_S:
+		result = "stuck"
+	elif trial.rolled >= hz and (not sides or _well_on(p)):
 		# It never needed the net: a jump that came down on the deck again.
 		result = "deck"
 	elif trial.ticks >= hz * LIMIT_S:
@@ -240,6 +295,7 @@ func _done(trial: Dictionary) -> bool:
 	if push != Vector3.ZERO:
 		player.add_external_accel(push)
 	trial.ticks += 1
+	trial.still = trial.still + 1 if sides and v.length() < STILL_MPS else 0
 	trial.rolled = trial.rolled + 1 if player.state.on_floor() and terrain.height(p.x, p.z) > terrain.map().sky_below() else 0
 	if trial.turns != null and trial.ticks % (hz * TURNS_S) == 0:
 		player.drive_basis = Basis(Vector3.UP, trial.turns.randf_range(0.0, TAU))

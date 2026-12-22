@@ -1,6 +1,6 @@
 extends Node3D
 
-# A tram car that stands wedged near the foot of a cable. The first blow of the double beat shakes its wedge half out, the
+# A tram car that stands wedged on a cable. The first blow of the double beat shakes its wedge half out, the
 # second one frees it: the car shoots up the cable, and a ball that rides behind it is pulled along faster. A ball that
 # comes to the cable first knocks the wedge out itself and loses no speed by it. The car never stands in anybody's way.
 const Palette := preload("res://src/core/palette.gd")
@@ -31,6 +31,7 @@ var _from := Vector3.ZERO
 var _way := Vector3.ZERO
 var _length := 0.0
 var _at_m := 0.0
+var _size := 1.0
 var _place := ""
 var _pulls := 0.0
 var _beat
@@ -49,6 +50,7 @@ func setup(from: Vector3, to: Vector3, car_row: Dictionary) -> void:
 	_way = (to - from).normalized()
 	_length = from.distance_to(to)
 	_at_m = float(car_row["at_m"])
+	_size = float(car_row["size"])
 	_place = String(car_row["beat"])
 	_pulls = float(car_row["pulls"])
 	_car = Node3D.new()
@@ -83,7 +85,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, taken: bool) -> void:
 	if _loose:
 		if ball.distance_to(_from) > BACK_M:
 			reset()
-	elif taken or ball.distance_to(_rest()) < TOUCH_M:
+	elif taken or ball.distance_to(_rest()) < TOUCH_M * _size:
 		_let_loose(maxf(SPEED, velocity.length() * AHEAD_OF_BALL))
 
 
@@ -143,21 +145,21 @@ func _show(since: float) -> void:
 		swing = -0.5 * exp(-since * 1.5) * minf(since * 8.0, 1.0)
 	elif _shaken:
 		swing = SHAKE_RAD * sin(since * 26.0) * exp(-since / SHAKE_S)
-		slip = SLIPS_M * minf(since * 12.0, 1.0)
+		slip = SLIPS_M * _size * minf(since * 12.0, 1.0)
 	var at := _from + _way * minf(along, _length)
 	if along > _length:
 		var over := (along - _length) / _speed
 		at += (_way * _speed + facing.x * FALLS_ASIDE) * over + Vector3.DOWN * FALL * 0.5 * over * over
 		swing -= over * 2.0
 	_car.visible = not _loose or since < GONE_S
-	_car.transform = Transform3D(facing * Basis(Vector3.RIGHT, swing), at)
-	var chock := _rest() + _way * WEDGE_AHEAD_M + Vector3.UP * slip
-	var turn := Basis.looking_at(-_way, Vector3.UP) * Basis(Vector3.RIGHT, slip * 0.5)
+	_car.transform = Transform3D((facing * Basis(Vector3.RIGHT, swing)).scaled(Vector3.ONE * _size), at)
+	var chock := _rest() + _way * WEDGE_AHEAD_M * _size + Vector3.UP * slip
+	var turn := Basis.looking_at(-_way, Vector3.UP) * Basis(Vector3.RIGHT, slip * 0.5 / _size)
 	if _loose:
 		chock += facing * WEDGE_FLIES * since + Vector3.DOWN * FALL * 0.5 * since * since
 		turn = turn * Basis.from_euler(WEDGE_SPIN * since)
 	_wedge.visible = _car.visible
-	_wedge.transform = Transform3D(turn, chock)
+	_wedge.transform = Transform3D(turn.scaled(Vector3.ONE * _size), chock)
 
 
 # A wooden wedge as tall as a pilot, painted like a warning, so it is the first thing seen on the cable.

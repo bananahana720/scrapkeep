@@ -156,8 +156,8 @@ const MUSIC_LAYER_PREFIX := "layer_"
 const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest": "s", "pilot": "s", "prompt": "s"}
 const COUNTERWEIGHT_FIELDS := {"by": ["counterweight"], "skip": "v2", "wheel": "v2", "skip_yaw_deg": "n"}
 # "car" on a cable: a tram car wedged at_m up from its foot. The named place of the double beat frees it, and then it pulls
-# a ride along at this speed or faster.
-const CAR_FIELDS := {"beat": "s", "at_m": "n", "pulls": "n"}
+# a ride along at this speed or faster. size: how many times as big as its model.
+const CAR_FIELDS := {"beat": "s", "at_m": "n", "size": "n", "pulls": "n"}
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
 const SPILL_FIELDS := {"at": "v2", "up_deg": "n", "wall_m": "n", "notch_m": "n", "wide_m": "n", "cone_m": "n", "bend": "b"}
 const SUNK_FIELDS := {"id": "s", "rect": "a", "drop_m": "n"}
