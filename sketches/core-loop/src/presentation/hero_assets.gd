@@ -3209,9 +3209,9 @@ func _warden_finish(slot: String, family: String) -> Material:
 			mat.emission_enabled = true
 			mat.emission_energy_multiplier = 0.0
 			if WARDEN_PORCELAIN.has(family):
-				mat.vertex_color_use_as_albedo = false
-				mat.albedo_texture = null
-				mat.roughness = 0.32
+				mat.vertex_color_use_as_albedo = true
+				mat.albedo_color = Color.WHITE
+				mat.roughness = 0.24
 	return mat
 
 
