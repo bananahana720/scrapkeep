@@ -6,6 +6,7 @@ extends SceneTree
 
 const Companion := preload("res://src/core/companion.gd")
 const RunState := preload("res://src/core/run_state.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Hud := preload("res://src/ui/hud.gd")
@@ -115,8 +116,15 @@ func _check_hits(armor: bool) -> void:
 		absorbed.hp = 20.0
 		absorbed.mass = 100.0
 		absorbed.damage(1.0, "absorbed")
-		_report("armour-only hit at low hull", absorbed.hp == 20.0 and absorbed.escape_window_active,
-			"the existing damage contract counts an absorbed hit as a hit")
+		_report("shared hit at low hull", is_equal_approx(absorbed.hp, 20.0 - (1.0 - DamageRule.ARMOUR_SHARE))
+			and absorbed.mass < 100.0 and absorbed.escape_window_active,
+			"the armour takes its share, the hull the rest, and the low hull opens the window")
+		var deflected := _run(true)
+		deflected.hp = 20.0
+		deflected.deflect_hook = func(_source: String) -> bool: return true
+		deflected.damage(1.0, "deflected")
+		_report("deflected hit at low hull", deflected.hp == 20.0 and deflected.escape_window_active,
+			"a hit that costs nothing still counts as a hit")
 
 
 func _check_kill(armor: bool) -> void:
