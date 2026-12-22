@@ -14,6 +14,8 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 
 var t := T.new("run_tier_dials_test")
 var limits := {}
@@ -151,7 +153,8 @@ func _production() -> void:
 			var want := _expected(int(row.world), tier_value, steps)
 			var pos: Vector3 = game.player.ball_position()
 			pos.y = game.combat.ground.height_at(pos) + 1.0
-			game.player._rigid.global_position = pos
+			# At rest: from cruise speed up an ordinary strike glances off and costs nothing.
+			game.player.reset_to(pos)
 			var e = game.combat.spawn_enemy("chaser", pos)
 			var hp_want: float = Chaser.HP * float(row.threat) if tier_value == 0 else Chaser.HP * (float(row.threat) * want[0])
 			_same("production health tier %d stage %d" % [tier_value, row.stage], e.hp, hp_want)
@@ -160,9 +163,13 @@ func _production() -> void:
 			game.run.max_hp = 200.0
 			game.run.hp = 200.0
 			hits.clear()
+			# The paused clock never opens the gap between two hits.
+			LandingBook._reset()
 			e._begin_windup(Vector3.FORWARD)
 			e._check_hit(e._telegraph)
-			var damage_want: float = Chaser.DAMAGE if tier_value == 0 else Chaser.DAMAGE * want[1]
+			# The damage rule prices an ordinary hit by stage; the dials multiply that price.
+			var priced: float = DamageRule.ordinary(LandingBook.hit_share(int(row.stage)))
+			var damage_want: float = priced if tier_value == 0 else priced * want[1]
 			# The stage's challenge dial rides on top of the tier (the dam ships mob hits at x2).
 			damage_want *= ChallengeDials.stage_mult("mobs.damage", int(row.stage))
 			_same("production delivered hit tier %d stage %d" % [tier_value, row.stage], hits, [[damage_want, "chaser"]])
@@ -188,8 +195,10 @@ func _production() -> void:
 			_same("Warden stays excluded", warden.hp, float(game.combat.warden_spec(int(row.stage)).hp))
 			game.run.hp = 100.0
 			hits.clear()
+			LandingBook._reset()
 			warden.hit_player.emit(9.0, Vector3.ZERO)
-			_same("Warden damage stays excluded", hits, [[9.0, "warden"]])
+			# The same price as any ordinary hit, with no dial on top.
+			_same("Warden damage stays excluded", hits, [[priced, "warden"]])
 			print("PRODUCTION tier=%d stage=%d hp=%s damage=%s rest=%s" % [tier_value, row.stage, e.hp, damage_want, counter._rest])
 			warden.free()
 			counter.free()
