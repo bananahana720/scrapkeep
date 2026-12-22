@@ -6,6 +6,7 @@ extends MeshInstance3D
 
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const SHADER_PATH := "res://assets/shaders/ground_light.gdshader"
 
 # What the light does with its share; the shader's numbers.
@@ -23,6 +24,10 @@ const EDGE_M := 0.2
 const BELOW_M := 0.8
 const ABOVE_M := 1.2
 const DISC_SIDES := 12
+# Seconds the light takes to go out once the blow has landed. Out means safe.
+const OUT_S := 0.15
+# The mesh painter's marks that stand up in the air; everything else it drew lies on the floor.
+const STANDING_ROLES := ["band", "band_top", "trace", "trace_under"]
 
 static var _box: BoxMesh
 static var _drum: CylinderMesh
@@ -31,6 +36,11 @@ static var _material: ShaderMaterial
 var _key := []
 # Lowest and highest metres from the tilted ground plane that take the light.
 var _span := Vector2.ZERO
+# Below 1 for a lesser blow.
+var strength := 1.0
+# The edge alone, for a floor that shows its own heat.
+var hollow := false
+var _out := -1.0
 
 
 static func reset_for_tests() -> void:
@@ -65,6 +75,36 @@ func _init() -> void:
 	set_instance_shader_parameter("open_bits", Vector2i.ZERO)
 
 
+static func standing(marks: Array) -> Array:
+	return marks.filter(func(m: Dictionary) -> bool: return m["role"] in STANDING_ROLES)
+
+
+# The blow has landed: the whole zone is lit for the frame it hits and is gone OUT_S later.
+static func strike(parent: Node, d: Dictionary, ground := Callable()) -> Node3D:
+	var light: MeshInstance3D = load("res://src/combat/ground_light.gd").new()
+	light._out = 0.0
+	light.strength = FlashGuard.info(1.0)
+	parent.add_child(light)
+	var full := d.duplicate()
+	full["live"] = true
+	light.show_zone(full, ground)
+	return light
+
+
+func _ready() -> void:
+	set_process(_out >= 0.0)
+
+
+func _process(delta: float) -> void:
+	_out += delta
+	if _out >= OUT_S:
+		queue_free()
+		return
+	var share: Vector4 = get_instance_shader_parameter("fill")
+	share.w = strength * (1.0 - _out / OUT_S)
+	set_instance_shader_parameter("fill", share)
+
+
 # Which way a zone fills: toward where the blow goes.
 static func kind_of(d: Dictionary) -> int:
 	var type := int(d["type"])
@@ -76,7 +116,7 @@ static func kind_of(d: Dictionary) -> int:
 		return SHOT
 	if d["form"] == "lane":
 		# A body comes down the street, or everything in it is hit at once.
-		return SHOVE if type == Threat.Type.LANE or d.has("body_m") or d.has("front_m") else LANE
+		return SHOVE if Threat.travels(d) else LANE
 	return AREA
 
 
@@ -105,7 +145,7 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 	elif kind == SWEEP:
 		front = float(d["front"])
 		front_half = 0.35
-	if d.has("outline_only"):
+	if d.has("outline_only") or hollow:
 		share = 0.0
 	# A zone that stays dangerous stays full and its bars creep.
 	if live and float(d.get("live_age", 0.0)) > 0.15:
@@ -117,7 +157,7 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 		tone = Palette.SAND
 	set_instance_shader_parameter("band", Vector4(_span.x, _span.y, front, EDGE_M))
 	set_instance_shader_parameter("tone", tone)
-	set_instance_shader_parameter("fill", Vector4(share, kind, front_half, 1.0))
+	set_instance_shader_parameter("fill", Vector4(share, kind, front_half, strength))
 	var bits := Vector2i.ZERO
 	var open: Array = d.get("open", [])
 	for i in open.size():

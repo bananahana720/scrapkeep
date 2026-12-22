@@ -3,6 +3,7 @@ extends Node3D
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 
 enum Shape { SECTOR, ANNULUS, LANE }
 enum { WARN, LIVE, DONE }
@@ -43,6 +44,8 @@ var mechanic_tag := ""
 var prev_fraction := 0.0
 
 var _painter
+# The mark on the floor; the painter keeps only what stands up from it.
+var _light
 var _preceding_sweep
 var _driven := false
 var _built := false
@@ -51,7 +54,6 @@ var _open: Array[bool] = []
 var _bound := AABB()
 var _bound_stale := false
 var bound_merges := 0
-var _last_fill_tint := Color(-1.0, -1.0, -1.0, -1.0)
 var _last_paint_state := -1
 var _last_paint_progress := -1.0
 var _last_paint_front := -2.0
@@ -132,6 +134,8 @@ func _ready() -> void:
 	_painter.motion_class = {Threat.Type.WAVE: "swept", Threat.Type.LANE: "run"}.get(type, "fill")
 	_painter.area_class = "reach" if type == Threat.Type.PROJECTILE else "area"
 	add_child(_painter)
+	_light = GroundLight.new()
+	add_child(_light)
 	_paint(true)
 	_cut_bound()
 
@@ -212,7 +216,11 @@ func land() -> void:
 	if not is_inside_tree() or not is_hostile():
 		return
 	var floor: bool = _painter != null
-	Threat.flash(get_parent(), descriptor(), centre.y, DRAW_LIFT, _painter.ground if floor else Callable(),
+	var d := descriptor()
+	# The grammar still cracks the ground and throws dust; the light is already full, and an
+	# instant is the only type it would fill as well.
+	d["type"] = Threat.Type.PROJECTILE
+	Threat.flash(get_parent(), d, centre.y, DRAW_LIFT, _painter.ground if floor else Callable(),
 		_painter.ground_many if floor else Callable())
 
 
@@ -375,13 +383,24 @@ func painter():
 	return _painter
 
 
+func light():
+	return _light
+
+
+# For a floor that shows its own heat: the light keeps to the edge.
+func hollow_floor() -> void:
+	if _light != null:
+		_light.hollow = true
+		_light.show_zone(descriptor(), ground_at)
+
+
 func screen_bound_box() -> AABB:
 	if _painter == null or state == DONE:
 		return AABB()
 	if _bound_stale and not WarningBound.test_skip_hazard_merge:
 		_bound_stale = false
 		bound_merges += 1
-		_bound = _bound.merge(WarningBound.mesh_box(_painter))
+		_bound = _bound.merge(WarningBound.mesh_box(self))
 	return _bound
 
 
@@ -393,16 +412,18 @@ func _grow_bound() -> void:
 func _cut_bound() -> void:
 	if _bound.size != Vector3.ZERO or _painter == null or not is_hostile() or _open.has(true):
 		return
-	_bound = WarningBound.box(descriptor(), WarningBound.mesh_box(_painter))
+	_bound = WarningBound.box(descriptor(), WarningBound.mesh_box(self))
 
 
 func _paint(reshaped: bool) -> void:
 	if _painter == null:
 		return
 	_painter.visible = state != DONE
+	_light.visible = state != DONE
 	if state == DONE:
 		return
 	var d := descriptor()
+	_light.show_zone(d, ground_at)
 	var outline_only := d.has("outline_only")
 	# A committed rim is stationary. Upload it once and repaint on the first clear tick.
 	if _outline_drawn and outline_only and not reshaped:
@@ -413,20 +434,15 @@ func _paint(reshaped: bool) -> void:
 		if reshaped or not _built or outline_flipped:
 			_built = true
 			var base_marks := Threat.marks(d, false) if type == Threat.Type.INSTANT else Threat.static_marks(d)
-			if outline_only:
-				_painter.paint(base_marks, Threat.ALL_BUILD_LAYERS)
-			else:
-				_painter.paint(base_marks + Threat.driven_marks(d), Threat.ALL_BUILD_LAYERS)
+			if not outline_only:
+				base_marks += Threat.driven_marks(d)
+			_painter.paint(GroundLight.standing(base_marks), Threat.ALL_BUILD_LAYERS)
 		if not outline_only:
 			_painter.drive(Threat.drive(d))
-		var fill := Threat.fill_tint(d)
-		if fill != _last_fill_tint and (type == Threat.Type.INSTANT or _painter.has_layer("fill")):
-			_last_fill_tint = fill
-			_painter.tint("fill", fill)
 		return
 	if reshaped or not _built:
 		_built = true
-		_painter.paint(Threat.marks(d, false), Threat.STATIC_LAYERS)
+		_painter.paint(GroundLight.standing(Threat.marks(d, false)), Threat.STATIC_LAYERS)
 	var prog := float(d["progress"])
 	var fr := float(d.get("front", -1.0))
 	var need_motion := reshaped or outline_flipped or state != _last_paint_state \
@@ -439,8 +455,4 @@ func _paint(reshaped: bool) -> void:
 		_last_paint_progress = prog
 		_last_paint_front = fr
 		_last_paint_lane_front = lane_front
-		_painter.paint(Threat.marks(d, true), Threat.MOTION_LAYERS)
-	var fill := Threat.fill_tint(d)
-	if fill != _last_fill_tint and (type == Threat.Type.INSTANT or _painter.has_layer("fill")):
-		_last_fill_tint = fill
-		_painter.tint("fill", fill)
+		_painter.paint(GroundLight.standing(Threat.marks(d, true)), Threat.MOTION_LAYERS)
