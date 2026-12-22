@@ -126,6 +126,7 @@ func setup(ctx_ref) -> void:
 func _schedule_arena(stage: int) -> void:
 	set_process(false)
 	if AppShell.headless() or not ctx.stages.is_world_last(stage):
+		_drop_preparation()
 		return
 	var row: Dictionary = ctx.flow.boss_row(ctx.stages.world_of(stage))
 	if row.get("built", false) and row.get("script", "") == ctx.flow.SCENE_BOSS:
@@ -286,6 +287,8 @@ func exit_arena() -> void:
 
 
 func _on_flow_changed(flow_state: String) -> void:
+	if flow_state == "launch" and not ctx.stages.is_world_last(ctx.run.stage):
+		_schedule_arena(ctx.run.stage + 1)
 	if flow_state in ["title", "class_select", "summary"]:
 		_drop_preparation()
 		exit_arena()
