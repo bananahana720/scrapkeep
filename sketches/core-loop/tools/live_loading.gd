@@ -106,6 +106,7 @@ func _route() -> void:
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 	await _play(stage)
 	if "--live-boss" in OS.get_cmdline_user_args():
+		print("LIVE_AHEAD finished=%d" % int(not game.ctx.boss.is_processing()))
 		print("LIVE_BOSS ms=%d" % Time.get_ticks_msec())
 		game.flow.enter_boss(Vector3.ZERO)
 		await _play(stage, true)
@@ -150,6 +151,10 @@ func _play(stage: int, boss := false) -> void:
 	print("LIVE_%s stage=%d ms=%d" % ["ARENA" if boss else "ROLL", stage, Time.get_ticks_msec()])
 	var plant := "--plant-live-stall" in OS.get_cmdline_user_args() and stage == 1
 	var duration := 30000000 if stage == 1 and "--cold-30" in OS.get_cmdline_user_args() else 5500000
+	# The arena is built during the park before it, so how long that park lasts decides what is left.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--live-before-boss=") and stage > 1 and not boss:
+			duration = int(arg.get_slice("=", 1)) * 1000000
 	while Time.get_ticks_usec() - _playing_since < duration or _samples < 2:
 		await get_tree().process_frame
 		if get_tree().paused:

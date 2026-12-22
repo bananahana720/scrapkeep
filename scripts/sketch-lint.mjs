@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { checkPreset } from "./export-include-check.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
@@ -17,9 +17,24 @@ import {
 export { lintL25File, stripGdLineComment };
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 import { lintNames, sketchSources } from "./source-names.mjs";
+import { lintShaderText } from "./shader-text.mjs";
+import { lintSignalRed } from "./signal-red.mjs";
+import { lintOldLook } from "./old-look.mjs";
+import { namedParkBranches } from "./park-names.mjs";
+import { PARK_FOLDER, lintPropSizes } from "./prop-sizes.mjs";
+import { BINDINGS, lintKeyDefaults } from "./key-defaults.mjs";
 
 const root = REPO_ROOT;
 const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
+const KEY_DEFAULTS = JSON.parse(
+  readFileSync(path.join(root, "scripts", "key-defaults.json"), "utf8"),
+).actions;
+const SIZE_OFFENDERS = JSON.parse(
+  readFileSync(path.join(root, "scripts", "prop-size-offenders.json"), "utf8"),
+).offences;
+const REAL_SIZES = JSON.parse(
+  readFileSync(path.join(root, "scripts", "prop-real-sizes.json"), "utf8"),
+).kinds;
 const NAMES_DATA_FILE = path.join(root, "scripts", "sketch-lint-names.json");
 const BASELINED_RULES = ["L1", "L2", "L3", "L4"];
 const LIST_BASELINED_RULES = [...BASELINED_RULES, ...ARCH_LIST_RULES];
@@ -30,7 +45,14 @@ const COUNT_BASELINED_RULES = [
   "L19",
   "L20",
   "L26",
-  "L39",
+  "L41",
+  "L42",
+  "L43",
+  "L44",
+  "L45",
+  "L46",
+  "L47",
+  "L49",
 ];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
@@ -621,17 +643,38 @@ export const ID_COMPARE_LEGACY = {
   "src/combat/kest_kit.gd": { sites: 1, why: "pre-MG-16 pilot branch" },
   "src/combat/rivet_kit.gd": { sites: 1, why: "pre-MG-16 pilot branch" },
   "src/combat/tarn_claw.gd": { sites: 1, why: "pre-MG-16 pilot branch" },
-  "src/core/pilot_story.gd": { sites: 7, why: "pre-MG-16 pilot story branches" },
-  "src/movement/player_ball.gd": { sites: 4, why: "pre-MG-16 pilot/map branches" },
+  "src/core/pilot_story.gd": {
+    sites: 7,
+    why: "pre-MG-16 pilot story branches",
+  },
+  "src/movement/player_ball.gd": {
+    sites: 4,
+    why: "pre-MG-16 pilot/map branches",
+  },
   "src/presentation/audio.gd": { sites: 1, why: "pre-MG-16 park prefix check" },
-  "src/presentation/dig_scenery.gd": { sites: 3, why: "pre-MG-16 dig map checks" },
-  "src/presentation/grapple_rig.gd": { sites: 2, why: "pre-MG-16 pilot match arms" },
+  "src/presentation/dig_scenery.gd": {
+    sites: 3,
+    why: "pre-MG-16 dig map checks",
+  },
+  "src/presentation/grapple_rig.gd": {
+    sites: 2,
+    why: "pre-MG-16 pilot match arms",
+  },
   "src/presentation/hero_assets.gd": { sites: 1, why: "pre-MG-16 pilot check" },
-  "src/presentation/park_props.gd": { sites: 1, why: "pre-MG-16 park prefix check" },
+  "src/presentation/park_props.gd": {
+    sites: 1,
+    why: "pre-MG-16 park prefix check",
+  },
   "src/presentation/player_fx.gd": { sites: 1, why: "pre-MG-16 pilot check" },
   "src/presentation/quiet_gun.gd": { sites: 1, why: "pre-MG-16 pilot check" },
-  "src/presentation/sfx_bank.gd": { sites: 3, why: "pre-MG-16 map check and pilot match arms" },
-  "src/presentation/world_look.gd": { sites: 1, why: "pre-MG-16 park prefix check" },
+  "src/presentation/sfx_bank.gd": {
+    sites: 3,
+    why: "pre-MG-16 map check and pilot match arms",
+  },
+  "src/presentation/world_look.gd": {
+    sites: 1,
+    why: "pre-MG-16 park prefix check",
+  },
   "src/ui/class_preview.gd": { sites: 10, why: "pre-MG-16 pilot match arms" },
   "src/ui/ending_sequence.gd": {
     sites: 2,
@@ -1163,7 +1206,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/presentation/ambient_life.gd:_painted",
   "src/presentation/arena_bowl_dress.gd:_ahead",
   "src/presentation/arena_bowl_dress.gd:_reading",
-  "src/presentation/arena_bowl_dress.gd:_requested",
   "src/presentation/arena_mind_dress.gd:_kit_ahead",
   "src/presentation/arena_mind_dress.gd:_panorama_out",
   "src/presentation/arena_mind_dress.gd:_panorama_task",
@@ -1658,7 +1700,10 @@ function extractGdComment(line) {
     } else if (ch === '"' || ch === "'") {
       quote = ch;
     } else if (ch === "#") {
-      return { text: line.slice(i + 1).trim(), fullLine: line.slice(0, i).trim() === "" };
+      return {
+        text: line.slice(i + 1).trim(),
+        fullLine: line.slice(0, i).trim() === "",
+      };
     }
   }
   return null;
@@ -1800,7 +1845,11 @@ export function lintL21(sketchDir, relative, presets = ["Linux x64", "Linux x64 
   const presetText = readFileSync(presetPath, "utf8");
   const results = [];
   for (const presetName of presets) {
-    const { problems } = checkPreset({ sketch: sketchDir, presetText, presetName });
+    const { problems } = checkPreset({
+      sketch: sketchDir,
+      presetText,
+      presetName,
+    });
     for (const problem of problems) {
       results.push(
         finding("L21", `${relative}/export_presets.cfg`, 1, `[${presetName}] ${problem}`),
@@ -1987,6 +2036,21 @@ export function lintL26(file, text) {
       "test script has no assertion or verdict call; add real assertions (_t.check/_t.eq/assert/verdict) so faults cannot pass silently",
     ),
   ];
+}
+
+const scriptNewAsValue = /\b[A-Z]\w*\.new\b(?!\s*\()/;
+
+export function lintL40(file, text) {
+  return codeLines(maskGdStringsAndComments(text))
+    .filter((line) => scriptNewAsValue.test(line.raw))
+    .map((line) =>
+      finding(
+        "L40",
+        file,
+        line.number,
+        'a script\'s .new passed as a value does not compile in the exported game (the editor accepts it); write Callable(Script, "new"), because a lambda kept in a static var crashes the game when it quits',
+      ),
+    );
 }
 
 export const CONTACT_OWNERS = {
@@ -2380,6 +2444,36 @@ export function lintL39(file, rel, text) {
     );
 }
 
+export function lintL50(file, rel, text) {
+  if (rel === "src/core/background_loads.gd" || !text.includes("background_loads.gd")) return [];
+  const names = [
+    ...text.matchAll(
+      /\b(\w+)\s*:?=\s*(?:preload|load)\("res:\/\/src\/core\/background_loads\.gd"\)/g,
+    ),
+  ]
+    .map((match) => match[1])
+    .join("|");
+  if (!names) return [];
+  const code = maskGdStringsAndComments(text);
+  if (new RegExp(`\\b(?:${names})\\.request\\(`).test(code)) return [];
+  const leave = new RegExp(`\\b(?:${names})\\.(?:take|drop)\\(`);
+  return code
+    .split("\n")
+    .flatMap((line, i) =>
+      leave.test(line)
+        ? [
+            finding(
+              "L50",
+              file,
+              i + 1,
+              "takes or drops a background load this file never asked for, so another owner loses it and may freeze loading it again. Call request() for the path here first",
+              { unconditional: true },
+            ),
+          ]
+        : [],
+    );
+}
+
 const worldTexture = /\/assets\/(textures|models|cosmetics|park)\/.*\.import$/;
 const surfaceTexture = /\/assets\/textures\/pbr\/(?!.*_mask\.)/;
 
@@ -2430,6 +2524,15 @@ function sources(directory, extensions) {
     }));
 }
 
+function parkFiles(directory) {
+  const folder = path.join(directory, PARK_FOLDER);
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder)
+    .filter((name) => name.startsWith("park_") && name.endsWith(".json"))
+    .sort()
+    .map((name) => `${PARK_FOLDER}/${name}`);
+}
+
 export function lintSketch(sketch) {
   const directory = path.join(root, "sketches", sketch);
   const relative = `sketches/${sketch}`;
@@ -2439,6 +2542,7 @@ export function lintSketch(sketch) {
   const findings = [];
   const testFiles = sources(path.join(directory, "tests"), new Set([".gd"]));
   const seenTestRels = new Set();
+  const parks = parkFiles(directory).map((rel) => /park_(\w+)\.json$/.exec(rel)[1]);
   for (const file of testFiles) {
     findings.push(...lintL1(file.path, file.text));
     if (sketch === "core-loop") {
@@ -2451,6 +2555,8 @@ export function lintSketch(sketch) {
       findings.push(...lintL25File(file.path, file.text));
       findings.push(...lintL26(file.path, file.text));
       findings.push(...lintL28(file.path, rel, file.text));
+      for (const item of namedParkBranches(rel, file.text, parks))
+        findings.push(finding(item.rule, file.path, item.line, item.message));
     }
   }
   if (sketch === "core-loop") {
@@ -2503,6 +2609,8 @@ export function lintSketch(sketch) {
     findings.push(...lintL30(file.path, rel, file.text));
     findings.push(...lintL38(file.path, rel, file.text));
     findings.push(...lintL39(file.path, rel, file.text));
+    findings.push(...lintL50(file.path, rel, file.text));
+    findings.push(...lintL40(file.path, file.text));
   }
   if (sketch === "core-loop") {
     for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
@@ -2510,18 +2618,32 @@ export function lintSketch(sketch) {
     findings.push(...lintL14Baseline(seenSrcRels, relative));
     findings.push(...lintL21(directory, relative));
     const read = (rel) => readFileSync(path.join(directory, rel), "utf8");
-    for (const { rule, rel, line, message } of lintNames(sketchSources(directory), read))
-      findings.push(finding(rule, `${relative}/${rel}`, line, message));
+    const godotFiles = sketchSources(directory);
+    for (const { rule, rel, line, message, unconditional } of [
+      ...lintNames(godotFiles, read),
+      ...lintShaderText(godotFiles, read),
+      ...lintSignalRed(godotFiles, read),
+      ...lintOldLook(godotFiles, read),
+      ...lintPropSizes(parkFiles(directory), read, REAL_SIZES, SIZE_OFFENDERS),
+      ...lintKeyDefaults(read(BINDINGS), KEY_DEFAULTS),
+    ])
+      findings.push(finding(rule, `${relative}/${rel}`, line, message, { unconditional }));
     findings.push(...lintL6Owners(lit, relative));
     findings.push(...lintL27Owners(contacted, relative));
   }
   const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
   if (sketch === "core-loop") {
     const preloadedFiles = [
-      ...srcFiles.map((file) => ({ ...file, rel: file.path.slice(relative.length + 1) })),
+      ...srcFiles.map((file) => ({
+        ...file,
+        rel: file.path.slice(relative.length + 1),
+      })),
       ...toolFiles
         .filter((file) => file.path.endsWith(".gd"))
-        .map((file) => ({ ...file, rel: file.path.slice(relative.length + 1) })),
+        .map((file) => ({
+          ...file,
+          rel: file.path.slice(relative.length + 1),
+        })),
       ...sources(path.join(directory, "src"), new Set([".tscn"])).map((file) => ({
         ...file,
         rel: file.path.slice(relative.length + 1),
@@ -2535,7 +2657,11 @@ export function lintSketch(sketch) {
         text: readFileSync(mainTscn, "utf8"),
       });
     }
-    const arch = lintArch({ sketchDir: directory, prefix: relative, preloadedFiles });
+    const arch = lintArch({
+      sketchDir: directory,
+      prefix: relative,
+      preloadedFiles,
+    });
     findings.push(...arch.findings);
   }
   if (sketch === "core-loop") {

@@ -38,6 +38,7 @@ var _elapsed := 0.0
 var _water: MeshInstance3D
 var _pour: MeshInstance3D
 var _reflection: Decal
+var _edge: ShaderMaterial
 var _surface: ShaderMaterial
 var _lake: MeshInstance3D
 var _spans: Node3D
@@ -79,6 +80,7 @@ func _ready() -> void:
 	if AppShell.headless():
 		return
 	_surface = _water_material()
+	_edge = load(REACTOR).sheet_material()
 	_reservoir()
 	for i in 3:
 		var falls: Node3D = props.Anchor.make("spill_falls")
@@ -103,6 +105,9 @@ func release_gates(ride, heading: Vector3) -> void:
 		_swell = AudioEffectAmplify.new()
 		_swell.volume_db = -55.0
 		AudioServer.add_bus_effect(music, _swell)
+	if not _channel_mode:
+		_surface = preload("res://src/world/park/dam_water.gd").river_material()
+		_surface.set_shader_parameter("breadth", ride.width)
 	_surface.set_shader_parameter("roll_over", ride.run + 40.0 if _channel_mode else ride.bend + 30.0)
 	_surface.set_shader_parameter("keep_center", 1.0 if _channel_mode else 0.0)
 	_water = _channel_sheet(ride) if _channel_mode else _river_sheet(ride)
@@ -343,10 +348,12 @@ static func find_reactor(tree: SceneTree, at: Vector3) -> Node3D:
 	return best
 
 
-# The river that runs up the dam and over its crown: the path of its middle, in metres downstream and up.
+# Use the Warden's foam and chase-camera cutout on the two outer races.
+# The rising centre is a single strip with distance along the stream in UV.y.
 func _river_sheet(ride) -> MeshInstance3D:
 	var bend: float = ride.bend
 	var height: float = ride.rise
+	var width: float = ride.width
 	var path := PackedVector2Array([
 		Vector2(ride.APRON, -3.1), Vector2(-34.0, -2.8), Vector2(-28.0, -1.1),
 		Vector2(-20.0, -0.65), Vector2(0.0, 0.1), Vector2(9.0, 2.4),
@@ -355,7 +362,36 @@ func _river_sheet(ride) -> MeshInstance3D:
 		Vector2(bend + 6.0, height - 11.0), Vector2(bend + 12.0, height - 5.0),
 		Vector2(bend + 20.0, height - 1.5), Vector2(bend + 29.0, height),
 		Vector2(ride.run + 10.0, height)])
-	return _sheet("Spillway", ride, path, ride.APRON)
+	var mesh := ArrayMesh.new()
+	for edge in [false, true]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var distance: float = ride.APRON
+		for i in path.size():
+			if i > 0:
+				distance += path[i].distance_to(path[i - 1])
+			var half := width * 0.5
+			var xz := PackedFloat32Array([-half + 1.7, half - 1.7])
+			if edge:
+				xz = PackedFloat32Array([-half, -half + 1.7, half - 1.7, half])
+			for j in xz.size():
+				st.set_uv(Vector2(xz[j] / width + 0.5, distance))
+				st.set_color(Color(0.1, 0.25, 0.6))
+				st.add_vertex(Vector3(xz[j], path[i].y, path[i].x))
+				if i > 0 and j % 2 == 1:
+					var n := i * xz.size() + j
+					var prev := n - xz.size()
+					for index in [prev - 1, prev, n, n, n - 1, prev - 1]:
+						st.add_index(index)
+		st.set_material(_edge if edge else _surface)
+		st.commit(mesh)
+	var view := MeshInstance3D.new()
+	view.mesh = mesh
+	view.name = "Spillway"
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	landmark.add_child(view)
+	view.global_transform = Transform3D(Basis.IDENTITY, ride.foot)
+	return view
 
 
 func _channel_sheet(ride) -> MeshInstance3D:

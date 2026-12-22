@@ -12,12 +12,12 @@ const HELP = `Finds names that Godot reads wrongly and that stop a script or a s
 
   --sketch-dir DIR   the Godot project (default sketches/core-loop)
 
-L39  a shader function has a variable with the name of a uniform. Godot writes the uniform in its place, and the
+L41  a shader function has a variable with the name of a uniform. Godot writes the uniform in its place, and the
      graphics card refuses the shader or draws the wrong value. An include counts for every shader that reads it.
      An argument may have the name of a uniform: Godot keeps the two apart.
 L40  a script declares the same function twice, so it does not load.
 
-Old L39 findings are counted in scripts/sketch-lint.baseline.json. What only a graphics card can tell is asked by scripts/shader-check.mjs.`;
+Old L41 findings are counted in scripts/sketch-lint.baseline.json.`;
 
 const TYPE = "(?:float|u?int|bool|[biu]?vec[234]|mat[234]|sampler\\w+)";
 
@@ -120,7 +120,7 @@ export function lintNames(rels, read) {
   }
   for (const { file, line, name, shader } of hiddenByUniform(shaders))
     out.push({
-      rule: "L39",
+      rule: "L41",
       rel: file.slice("res://".length),
       line,
       message: `${name} is also a uniform of ${shader}, and Godot writes the uniform here. Give one of them another name`,
@@ -172,12 +172,12 @@ function main(argv) {
   }
   const known =
     JSON.parse(readFileSync(path.join(REPO_ROOT, "scripts/sketch-lint.baseline.json"), "utf8"))
-      .L39 ?? {};
+      .L41 ?? {};
   const all = lintNames(rels, read);
   const count = (item) =>
-    all.filter((other) => other.rule === "L39" && other.rel === item.rel).length;
+    all.filter((other) => other.rule === "L41" && other.rel === item.rel).length;
   const findings = all.filter(
-    (item) => item.rule !== "L39" || count(item) > (known[`${sketch}/${item.rel}`] ?? 0),
+    (item) => item.rule !== "L41" || count(item) > (known[`${sketch}/${item.rel}`] ?? 0),
   );
   for (const item of findings)
     console.log(`${item.rule} ${sketch}/${item.rel}:${item.line} ${item.message}`);

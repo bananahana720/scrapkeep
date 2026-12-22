@@ -17,7 +17,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { queueJob as consoleJob } from "../dev-console.mjs";
 import { queueJob as playJob } from "../play.mjs";
-import { queueTicket } from "./queue.mjs";
+import { outerLimit, queueTicket } from "./queue.mjs";
 
 const QUEUE = pathToFileURL(path.join(import.meta.dirname, "queue.mjs")).href;
 const JOB = { cores: 3, kind: "import", label: "import" };
@@ -89,7 +89,7 @@ test("a script starts itself again through the queue and keeps its arguments and
   await fakeHome((home) => {
     const file = script(
       home,
-      `await enterQueue({ cores: 2, kind: "headless", label: "t" });
+      `await enterQueue({ cores: 2, kind: "headless", label: "t" }, { limit: () => null });
 console.log("held=" + process.env.CPUQ_HELD, process.argv.slice(2).join(","));
 process.exit(7);`,
     );
@@ -111,7 +111,7 @@ test("stopping the outer script stops the queued run, leaving nothing behind", a
     const file = script(
       home,
       `import { writeFileSync } from "node:fs";
-await enterQueue({ cores: 2, kind: "headless", label: "t" });
+await enterQueue({ cores: 2, kind: "headless", label: "t" }, { limit: () => null });
 writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
 setTimeout(() => {}, 30000);`,
     );
@@ -150,4 +150,63 @@ test("only the commands that start a game ask for a place", () => {
   assert.equal(playJob(["play", "core-loop"]), null);
   assert.equal(playJob(["core-loop"]), null);
   assert.equal(playJob([]), null);
+});
+
+test("the shortest timeout above the caller is found, in seconds", () => {
+  const proc = {
+    "/proc/30/cmdline": "node\0x.mjs\0",
+    "/proc/30/stat": "30 (node) S 20 1",
+    "/proc/20/cmdline": "/usr/bin/timeout\0-k\x005\x0010m\0npm\0",
+    "/proc/20/stat": "20 (a ) b) S 10 1",
+    "/proc/10/cmdline": "timeout\x003h\0sh\0",
+    "/proc/10/stat": "10 (timeout) S 1 1",
+  };
+  assert.equal(
+    outerLimit(30, (file) => proc[file]),
+    600,
+  );
+  assert.equal(
+    outerLimit(10, (file) => proc[file]),
+    10800,
+  );
+  assert.equal(
+    outerLimit(40, () => {
+      throw new Error("no /proc");
+    }),
+    null,
+  );
+});
+
+const enters = (options = "") =>
+  `await enterQueue({ cores: 2, kind: "headless", label: "t" }${options});\nconsole.log("RAN");`;
+
+test("a job the queue never starts says so and exits 75", async () => {
+  await fakeHome((home, cpuq) => {
+    writeFileSync(cpuq, "#!/usr/bin/env bash\n# --kind) \nexit 0\n");
+    const run = spawnSync(process.execPath, [script(home, enters(", { limit: () => null }"))], {
+      env: bare(home),
+      encoding: "utf8",
+    });
+    assert.equal(run.status, 75, run.stderr);
+    assert.match(run.stderr, /never started, so there is no result/);
+    assert.doesNotMatch(run.stdout, /RAN/);
+  });
+});
+
+test("a call cut off under two hours is refused at the start line", async (context) => {
+  if (process.platform !== "linux") return context.skip("needs /proc and timeout");
+  if (outerLimit(process.pid) !== null) return context.skip("this test run is under a timeout");
+  await fakeHome((home) => {
+    const run = (limit) =>
+      spawnSync("timeout", [limit, process.execPath, script(home, enters())], {
+        env: bare(home),
+        encoding: "utf8",
+      });
+    const short = run("600");
+    assert.equal(short.status, 75, short.stderr);
+    assert.match(short.stderr, /Nothing was started/);
+    const long = run("2h");
+    assert.equal(long.status, 0, long.stderr);
+    assert.match(long.stdout, /RAN/);
+  });
 });
