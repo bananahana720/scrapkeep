@@ -10,6 +10,15 @@ const ARC := 6
 ## The wall never leans past this. The ball keeps its travel on faces up to about 63 degrees and takes a
 ## full impact on anything steeper, so a 60 degree bank turns it without costing speed.
 const BANK := PI / 3.0
+## Steps from one panel point of the trusses under a channel to the next, and from one pair of legs to the next.
+const BAY := 6
+const BENT := BAY * 3
+const LEG_M := 0.9
+const BEAM_M := 0.8
+const CHORD_DROP_M := 0.8
+const TRUSS_M := 2.4
+## Under a truss a ball has room to roll, or there is no truss.
+const HEADROOM_M := 2.6
 
 
 class Frame:
@@ -88,6 +97,42 @@ static func section(f: Frame) -> PackedVector3Array:
 
 static func depth(f: Frame) -> float:
 	return minf(f.wall, f.half / (sin(BANK) + cos(BANK))) * (1.0 - cos(BANK) + sin(BANK))
+
+
+## Where the truss on that side (-1 left, 1 right) hangs under the floor.
+static func chord(f: Frame, side: float) -> Vector3:
+	var r := minf(f.wall, f.half / (sin(BANK) + cos(BANK)))
+	var flat := f.half - r * (sin(BANK) + cos(BANK))
+	return f.at + f.right * side * maxf(2.4, flat * 0.86) - f.up * CHORD_DROP_M
+
+
+static func room_for_truss(f: Frame, ground: Callable) -> bool:
+	for side: float in [-1.0, 1.0]:
+		var p := chord(f, side)
+		if p.y - TRUSS_M - _ground_at(ground, p) < HEADROOM_M:
+			return false
+	return true
+
+
+## The pairs of legs that carry a channel, each as [left foot, left head, right foot, right head]. What is drawn and
+## what is solid both come from here.
+static func bents(path: Array[Frame], ground: Callable) -> Array[PackedVector3Array]:
+	var out: Array[PackedVector3Array] = []
+	for i in range(BENT, path.size(), BENT):
+		var drop := BEAM_M * 0.5 + 0.2 + (TRUSS_M if room_for_truss(path[i], ground) else 0.0)
+		var pair := PackedVector3Array()
+		for side: float in [-1.0, 1.0]:
+			var head := chord(path[i], side) + Vector3.DOWN * drop
+			var foot := Vector3(head.x, _ground_at(ground, head), head.z)
+			if head.y - foot.y > 1.2:
+				pair.append_array([foot, head])
+		if pair.size() == 4:
+			out.append(pair)
+	return out
+
+
+static func _ground_at(ground: Callable, p: Vector3) -> float:
+	return float(ground.call(p.x, p.z)) if ground.is_valid() else 0.0
 
 
 ## Vertical sides down to `floor_y` and a closed far end, so a ramp or a wedge has no underside to roll into.

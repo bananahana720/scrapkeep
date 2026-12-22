@@ -190,6 +190,20 @@ func _obey(order: PackedStringArray, terrain) -> String:
 					return "failed: reload %s" % path
 			await _frames(3)
 			return "reloaded %d" % (order.size() - 1)
+		"dress":
+			for path in order.slice(1):
+				var script: GDScript = load(path)
+				script.source_code = FileAccess.get_file_as_string(path)
+				if script.reload(true) != OK:
+					return "failed: dress %s" % path
+				script.set("_steel", null)
+				script.set("_concrete", null)
+				script.set("_glass", null)
+			var began := Time.get_ticks_msec()
+			game.world.rebuild_pipe_works()
+			began = Time.get_ticks_msec() - began
+			await _frames(3)
+			return "dressed in %d ms" % began
 		"global":
 			RenderingServer.global_shader_parameter_set(order[1], str_to_var(order[2]))
 			return "set %s" % order[1]

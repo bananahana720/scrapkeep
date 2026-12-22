@@ -7,6 +7,9 @@ const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const GantryCrane := preload("res://src/world/park/gantry_crane.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
+## A ridden kicker gave way. `carried` is the ball's velocity as it left.
+signal kicker_broke(id: String, carried: Vector3)
+
 const TINTS := {
 	"plain": Color(0.42, 0.44, 0.47),
 	"way_out": Color(0.10, 0.75, 0.70),
@@ -15,9 +18,6 @@ const TINTS := {
 }
 const KINDS := ["channel", "kicker", "pipe", "board", "crane"]
 const BAND_M := 4.0
-const STILT_EVERY_M := 16.0
-const SHARDS := 14
-const SHARD_LIFE_S := 1.1
 
 
 class Kicker:
@@ -39,7 +39,6 @@ class Flow:
 var _flows: Array[Flow] = []
 var _kickers: Array[Kicker] = []
 var _cranes := {}
-var _shards: Array = []
 var _materials := {}
 var _player: Node3D
 var _run: Object
@@ -95,6 +94,7 @@ func build(rows: Array, player: Node3D, run: Object, ground: Callable) -> void:
 				add_child(crane)
 				crane.setup(row, player, _box)
 				_cranes[String(row["id"])] = crane
+	load("res://src/presentation/pipe_look.gd").dress(self, rows, ground)
 
 
 func crane(id: String) -> Node3D:
@@ -123,18 +123,6 @@ func _physics_process(_delta: float) -> void:
 		k.ridden = on
 
 
-func _process(delta: float) -> void:
-	for shard in _shards.duplicate():
-		shard[2] -= delta
-		if shard[2] <= 0.0:
-			shard[0].queue_free()
-			_shards.erase(shard)
-			continue
-		shard[1].y -= 26.0 * delta
-		(shard[0] as Node3D).position += shard[1] * delta
-		(shard[0] as Node3D).rotate_x(delta * 9.0)
-
-
 func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 	var path: Array[PipeSweep.Frame] = paths[row["id"]]
 	var tris := PipeSweep.surface(path)
@@ -153,15 +141,23 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 		_flows.append(flow)
 	if not row.get("stilts", false):
 		return
-	var next := STILT_EVERY_M
-	for f: PipeSweep.Frame in path:
-		if f.run < next:
-			continue
-		next += STILT_EVERY_M
-		var base: float = _ground.call(f.at.x, f.at.z) if _ground.is_valid() else 0.0
-		var top := f.at.y - 0.6
-		if top - base > 3.0:
-			_box(self, Vector3(f.at.x, (top + base) * 0.5, f.at.z), Vector3(1.2, top - base, 1.2), "plain", true)
+	var legs := StaticBody3D.new()
+	legs.name = String(row["id"]) + "_legs"
+	legs.collision_layer = Augments.WORLD_MASK
+	legs.collision_mask = 0
+	add_child(legs)
+	for bent in PipeSweep.bents(path, _ground):
+		for k in [0, 2]:
+			_leg(legs, bent[k], bent[k + 1])
+
+
+func _leg(legs: StaticBody3D, foot: Vector3, head: Vector3) -> void:
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(PipeSweep.LEG_M, head.y - foot.y, PipeSweep.LEG_M)
+	shape.shape = box
+	shape.position = (foot + head) * 0.5
+	legs.add_child(shape)
 
 
 func _build_kicker(row: Dictionary) -> void:
@@ -305,23 +301,7 @@ func _shatter(k: Kicker, carried: Vector3) -> void:
 	k.intact = false
 	k.shape.set_deferred("disabled", true)
 	k.mesh.visible = false
-	var first: PipeSweep.Frame = k.path[0]
-	var last: PipeSweep.Frame = k.path[k.path.size() - 1]
-	var centre := (first.at + last.at) * 0.5
-	var length := last.run
-	# The tray the glass covered stays behind as a low frame.
-	for side: float in [-1.0, 1.0]:
-		_box(self, Vector3(centre.x, first.at.y + 0.1, centre.z) + first.right * side * first.half,
-			Vector3(0.3, 0.2, length), "breaks", false)
-	for i in SHARDS:
-		var shard := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.7, 0.12, 0.7)
-		shard.mesh = mesh
-		shard.material_override = _material("breaks")
-		add_child(shard)
-		var spread := Vector3((i % 4) - 1.5, 0.0, (i / 4) - 1.5)
-		shard.position = centre + spread * 1.4
-		_shards.append([shard, carried * 0.35 + spread * 4.0 + Vector3.UP * (6.0 + i % 3), SHARD_LIFE_S])
+	kicker_broke.emit(k.id, carried)
 	if _run != null and k.scrap > 0:
-		_run.add_scrap(k.scrap, centre)
+		var middle: PipeSweep.Frame = k.path[k.path.size() / 2]
+		_run.add_scrap(k.scrap, middle.at)
