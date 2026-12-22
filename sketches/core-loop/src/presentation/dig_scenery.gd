@@ -195,6 +195,9 @@ func _begin_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3
 	_scenery.add_child(_fx)
 	_fx.prepare(stage_root, map)
 	_sites = ParkSites.new(map, ground, stage)
+	var stone: ShaderMaterial = MaterialSlots.row("ground").park_surface.rock_material(map.park["map"])
+	if stone != null:
+		_dir_cache["stone"] = stone
 	_landmark_kind = String(map.park.get("landmark", {}).get("kind", ""))
 	_rng = RandomNumberGenerator.new()
 	_rng.seed = ("dig_scenery_" + String(map.park["map"])).hash()
