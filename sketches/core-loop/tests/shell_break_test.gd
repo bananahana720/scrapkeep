@@ -6,6 +6,7 @@ const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const ShellBurst := preload("res://src/presentation/shell_burst.gd")
+const ShellBreak := preload("res://src/presentation/shell_break.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -110,7 +111,7 @@ func _landing(kind: String, hz: int) -> void:
 	for view: MeshInstance3D in wreck.get_children():
 		var turn := (view.basis * (rest[view] as Basis).inverse()).get_rotation_quaternion()
 		spins[roundi(turn.get_angle() * hz * 10.0)] = true
-	_t.check("separate parts with different spins on " + label, wreck.get_child_count() == EnemyMotion.part_count(death)
+	_t.check("separate parts with different spins on " + label, wreck.get_child_count() == EnemyMotion.part_count(death) + ShellBreak.rolls(death.shell).size()
 		and meshes.size() >= 4 and spins.size() == wreck.get_child_count())
 	var first_contact := {}
 	var min_clearance := INF

@@ -827,6 +827,8 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 				enemy = Chaser.new()
 		if horde_pool.is_poolable_kind(kind) and "pooled_archetype" in enemy:
 			enemy.set("pooled_archetype", true)
+	if enemy is EnemyBase:
+		(enemy as EnemyBase).shove_body = bowl_body
 	enemy.position = ctx.root.global_transform.affine_inverse() * at
 	if enemy.get_parent() == null:
 		ctx.root.add_child(enemy)
@@ -5609,9 +5611,18 @@ func wreck_hit(victim: Node3D, to: Vector3, speed: float, damage: float) -> void
 	strike(victim, "pin", damage)
 
 
+func _hulks_full() -> bool:
+	return _hulks.size() >= (4 if spatial_hash.size() > HORDE_NEAR_CAP else 12)
+
+
+# A beaten machine shoved into a pack hits it like any other knocked one.
+func bowl_body(at: Vector3, velocity: Vector3, radius: float) -> void:
+	if not _hulks_full() and velocity.length() > Weapons.PIN_MIN_SPEED:
+		_hulks.append({"at": at, "vel": velocity, "radius": radius, "left": Weapons.HULK_SECONDS, "hit": {}, "mult": heft()})
+
+
 func bowl_hulk(enemy: Node3D, direction: Vector3, speed: float) -> void:
-	var hulk_cap := 4 if spatial_hash.size() > HORDE_NEAR_CAP else 12
-	if _hulks.size() >= hulk_cap:
+	if _hulks_full():
 		return
 	var flat := Vector3(direction.x, 0.0, direction.z)
 	if speed <= Weapons.PIN_MIN_SPEED or flat.length_squared() < 0.0001 or not is_instance_valid(enemy) or enemy.get("swarm") != null:

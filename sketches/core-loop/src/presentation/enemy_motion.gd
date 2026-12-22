@@ -68,6 +68,13 @@ static var _shard_mesh: ArrayMesh
 static var _shard_material: StandardMaterial3D
 static var _scatter_materials := {}
 static var _live_tags: Array = []
+# All machines together never leave more loose parts than this about.
+const LIVE_PARTS := 40
+const OWN_PARTS := 3
+const ROLL_REST := 2.4
+const ROLL_DRAG := 0.85
+const ROLL_FALLS := 1.6
+static var _live: Array = []
 static var _enemy_script: GDScript
 
 
@@ -78,6 +85,7 @@ static func reset_for_tests() -> void:
 	_shard_material = null
 	_scatter_materials.clear()
 	_live_tags.clear()
+	_live.clear()
 
 
 class ShiftOverTag extends Node3D:
@@ -456,6 +464,9 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 	if death.is_empty() or parent == null:
 		return null
 	var shell: Dictionary = death.get("shell", {})
+	var shed: Dictionary = wreck.get("shed", {})
+	if not shed.is_empty():
+		shell = {"kit": shed.kit, "size": float(shell.get("size", 1.0)) * float(shed.size), "paint": shell.get("paint", Palette.RUST)}
 	var finish: Dictionary = wreck.get("finish", {})
 	var crest: ArrayMesh = wreck.get("crest")
 	var sources := _parts_of(enemy) if shell.is_empty() else []
@@ -489,10 +500,17 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 		material = sources[0]["material"]
 	var throw := Vector3(direction.x, 0.0, direction.z)
 	throw = throw.normalized() if throw.length_squared() > 0.0001 else Vector3.ZERO
-	var count := mini(part_count(death), int(wreck.get("limit", PARTS_MAX)))
+	var count := mini(int(shed.get("parts", part_count(death))), int(wreck.get("limit", PARTS_MAX)))
 	var seed_hash := absi(hash(Vector3i(at.round())))
 	if not shell.is_empty() and throw.is_zero_approx():
 		throw = Vector3.FORWARD.rotated(Vector3.UP, TAU * (seed_hash % 31) / 31.0)
+	# Some kits are already cut from the machine itself.
+	var own := _own_parts(wreck.get("loose", [])) if not shell.is_empty() and not ShellBreak.KITS[shell.kit].get("own", false) else []
+	var wheels := ShellBreak.rolls(shell).size() if not shell.is_empty() and shed.is_empty() and moving and node.ground.is_valid() and not wreck.has("limit") else 0
+	if GraphicsPreset.current == "low":
+		wheels = mini(wheels, 1)
+	_make_room(count + wheels)
+	_live.append(node)
 	for i in count:
 		var piece := MeshInstance3D.new()
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -542,9 +560,156 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 			flight.burst = burst
 			if i == 0:
 				burst.fire(at, node._power, false, finish)
-		flight.merge({"node": piece, "turn": piece.basis, "aabb": piece.mesh.get_aabb(), "landed": false, "bounced": false})
+		var box := piece.mesh.get_aabb()
+		# The first piece carries the bowling line. The next ones are its own.
+		if i > 0 and i <= own.size() and piece.name != "AffixCrown":
+			box = _wear_own(piece, own[i - 1])
+		flight.merge({"node": piece, "turn": piece.basis, "aabb": box, "landed": false, "bounced": false})
 		node._pieces.append(flight)
+	for i in wheels:
+		var wheel := MeshInstance3D.new()
+		wheel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(wheel)
+		var flight := ShellBreak.mount_roll(wheel, i, shell, throw, speed)
+		wheel.set_meta("rim", flight.rim)
+		flight.merge({"node": wheel, "turn": wheel.basis, "aabb": wheel.mesh.get_aabb(), "landed": false, "bounced": false})
+		node._pieces.append(flight)
+		node.rest = ROLL_REST
 	return node
+
+
+# One part of an older body on its own, off a machine that may still be alive.
+static func fling(part: Node3D, parent: Node, direction: Vector3, land := Callable()) -> Node3D:
+	var own := _own_parts([part])
+	if own.is_empty():
+		return null
+	var view := MeshInstance3D.new()
+	view.mesh = own[0].mesh
+	view.material_override = own[0].material_override
+	for surface in own[0].get_surface_override_material_count():
+		view.set_surface_override_material(surface, own[0].get_surface_override_material(surface))
+	view.transform = own[0].global_transform
+	return fling_parts([{"node": view, "weight": 1.0, "rolls": false}], parent, direction, land)
+
+
+const FLING_SIDE := [0.0, 5.4, -5.8, 2.6, -2.9, 7.0]
+const FLING_UP := [6.4, 5.0, 7.2, 8.6, 4.4, 6.0]
+
+
+# Loose parts that still stand where they were, in the world: {node, weight,
+# rolls}. Light ones fly far, heavy ones drop. Round ones run on.
+static func fling_parts(rows: Array, parent: Node, direction: Vector3, land := Callable(), speed := 0.0, wreck := {}) -> Node3D:
+	var held := rows.filter(func(row) -> bool: return row.node is MeshInstance3D and row.node.mesh != null)
+	if held.is_empty() or parent == null:
+		return null
+	_make_room(held.size())
+	var node: Node3D = (load("res://src/presentation/enemy_motion.gd") as GDScript).new()
+	node.name = "LooseParts"
+	node._gravity = SHELL_GRAVITY
+	node._finish = wreck.get("finish", {})
+	node._power = float(wreck.get("weight", {}).get("fx_scale", 1.0))
+	node.seconds = SECONDS_MAX
+	if land.is_valid():
+		node.ground = land
+		node.rest = LAND_REST
+	parent.add_child(node)
+	var at: Vector3 = held[0].node.transform.origin
+	node.global_transform = Transform3D(Basis.IDENTITY, at)
+	_live.append(node)
+	var way := Vector3(direction.x, 0.0, direction.z).normalized()
+	if way.is_zero_approx():
+		way = Vector3.FORWARD
+	var side := Vector3.UP.cross(way)
+	for i in held.size():
+		var view: MeshInstance3D = held[i].node
+		var light := 1.0 / sqrt(maxf(0.25, float(held[i].weight)))
+		var world := view.transform
+		var rolls: bool = held[i].rolls and land.is_valid()
+		var piece := MeshInstance3D.new()
+		node.add_child(piece)
+		var box := _hold(piece, view, world, rolls)
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var lane: float = FLING_SIDE[i % FLING_SIDE.size()]
+		var flight := {"node": piece, "turn": piece.basis, "aabb": box, "landed": false, "bounced": false, "dust": false,
+			"velocity": (way * (4.0 + speed * 0.45) + side * lane + Vector3.UP * float(FLING_UP[i % FLING_UP.size()])) * light * motion_scale,
+			"spin": (way.cross(Vector3.UP) * -9.0 + Vector3.UP * lane * 0.4) * light * motion_scale}
+		if rolls:
+			var grown := world.basis.get_scale().x
+			var rim := Vector2(maxf(box.size.y, box.size.z), box.size.x) * 0.5
+			piece.set_meta("rim", rim)
+			flight.merge({"roll": rim.x * grown, "rim": rim, "size": grown, "rolled": 0.0, "tip": 0.0, "curl": 0.22 if lane <= 0.0 else -0.22})
+			node.rest = ROLL_REST
+		node._pieces.append(flight)
+	if not wreck.is_empty() and motion_scale > 0.0 and active():
+		var burst := ShellBurst.new()
+		var first: Dictionary = node._pieces[0]
+		first.node.add_child(burst)
+		first.burst = burst
+		first.dust = true
+		burst.fire(at, node._power, false, node._finish)
+	return node
+
+
+static func live_parts() -> int:
+	_live = _live.filter(func(held) -> bool: return is_instance_valid(held) and not held.is_queued_for_deletion())
+	return _live.reduce(func(sum: int, held) -> int: return sum + held._pieces.size(), 0)
+
+
+# The oldest wreck goes first. It has lain there longest.
+static func _make_room(wanted: int) -> void:
+	while live_parts() + wanted > LIVE_PARTS and not _live.is_empty():
+		_live.pop_front().queue_free()
+
+
+# One rigid mesh per named part. A mesh bent by a skeleton cannot leave it.
+static func _own_parts(loose: Array) -> Array:
+	var own := []
+	for part in loose:
+		if own.size() >= OWN_PARTS:
+			break
+		var best: MeshInstance3D = null
+		var meshes: Array = part.find_children("*", "MeshInstance3D", true, false)
+		if part is MeshInstance3D:
+			meshes.append(part)
+		for mi in meshes:
+			if mi.mesh == null or mi.skin != null or not mi.is_visible_in_tree():
+				continue
+			if best == null or mi.mesh.get_aabb().get_volume() > best.mesh.get_aabb().get_volume():
+				best = mi
+		if best != null:
+			own.append(best)
+	return own
+
+
+# A copy of one of the machine's own meshes takes the piece's place.
+static func _wear_own(piece: MeshInstance3D, source: MeshInstance3D) -> AABB:
+	var view := MeshInstance3D.new()
+	view.name = "Own"
+	view.mesh = source.mesh
+	view.material_override = source.material_override
+	for surface in source.get_surface_override_material_count():
+		view.set_surface_override_material(surface, source.get_surface_override_material(surface))
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	piece.mesh = null
+	return _hold(piece, view, source.global_transform, false)
+
+
+# The piece turns about the middle of what it holds, not about the machine it
+# sat on. A round part is held with its axle, its thinnest side, along x.
+static func _hold(piece: MeshInstance3D, view: MeshInstance3D, world: Transform3D, round_part: bool) -> AABB:
+	var box := view.mesh.get_aabb()
+	var middle := box.get_center()
+	var turn := Basis.IDENTITY
+	if round_part:
+		match box.size.min_axis_index():
+			Vector3.AXIS_Y:
+				turn = Basis(Vector3.BACK, -PI * 0.5)
+			Vector3.AXIS_Z:
+				turn = Basis(Vector3.UP, PI * 0.5)
+	view.transform = Transform3D(turn, turn * -middle)
+	piece.add_child(view)
+	piece.global_transform = world * Transform3D(turn.inverse(), middle)
+	return Transform3D(turn, Vector3.ZERO) * AABB(box.position - middle, box.size)
 
 
 static func _spin_for(death_style: String, out: Vector3) -> Vector3:
@@ -600,9 +765,18 @@ func floor_at(piece: MeshInstance3D) -> float:
 		return -INF
 	var at := global_transform * piece.position
 	var low := 0.0
-	if piece.mesh != null:
+	if piece.has_meta("rim"):
+		low = _rim_low(piece.basis, piece.get_meta("rim"))
+	elif piece.mesh != null:
 		low = maxf(0.0, -(Transform3D(piece.basis, Vector3.ZERO) * piece.mesh.get_aabb()).position.y)
 	return float(ground.call(at.x, at.z)) - global_position.y + low
+
+
+# How far a round part reaches below its middle. rim is its radius and half its
+# width in the mesh, with the axle along x.
+static func _rim_low(pose: Basis, rim: Vector2) -> float:
+	var axle := pose.x.normalized()
+	return (rim.x * sqrt(maxf(0.0, 1.0 - axle.y * axle.y)) + rim.y * absf(axle.y)) * pose.x.length()
 
 
 func life() -> float:
@@ -629,6 +803,9 @@ func _physics_process(delta: float) -> void:
 			if size < 1.0:
 				mi.basis = (piece.turn as Basis) * size
 			continue
+		if piece.has("roll") and piece.bounced:
+			_roll_on(piece, world, delta, size)
+			continue
 		var spin: Vector3 = (piece.spin as Vector3) * spin_mult
 		var turn: Basis = piece.turn
 		if spin.length_squared() > 0.0:
@@ -640,7 +817,7 @@ func _physics_process(delta: float) -> void:
 		if has_ground:
 			var at := world * pose.origin
 			at.y = float(ground.call(at.x, at.z))
-			var low := maxf(0.0, -(Transform3D(pose.basis, Vector3.ZERO) * (piece.aabb as AABB)).position.y)
+			var low := _rim_low(pose.basis, piece.rim) if piece.has("rim") else maxf(0.0, -(Transform3D(pose.basis, Vector3.ZERO) * (piece.aabb as AABB)).position.y)
 			var floor_y := at.y - world.origin.y + low
 			if pose.origin.y < floor_y:
 				pose.origin.y = floor_y
@@ -654,7 +831,40 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 
+# On its rim it runs like a wheel: downhill faster, uphill slower, and once it
+# is slow it tips over.
+func _roll_on(piece: Dictionary, world: Transform3D, delta: float, size: float) -> void:
+	var mi: MeshInstance3D = piece.node
+	var v: Vector3 = piece.velocity
+	var flat := Vector3(v.x, 0.0, v.z)
+	var speed := flat.length()
+	var way := flat / speed if speed > 0.01 else mi.basis.z.slide(Vector3.UP).normalized() * -1.0
+	var at := world * mi.position
+	var here := float(ground.call(at.x, at.z))
+	var slope := (float(ground.call(at.x + way.x, at.z + way.z)) - here)
+	speed = maxf(0.0, speed * exp(-ROLL_DRAG * delta) - GRAVITY * 0.4 * clampf(slope, -0.6, 0.6) * delta)
+	way = way.rotated(Vector3.UP, float(piece.curl) * delta)
+	if speed < ROLL_FALLS:
+		piece.tip = minf(PI * 0.5, float(piece.tip) + (0.4 + float(piece.tip) * 5.0) * delta)
+		speed = maxf(0.0, speed - 1.5 * delta)
+	piece.rolled = float(piece.rolled) + speed * delta / float(piece.roll)
+	v = Vector3(way.x * speed, v.y - _gravity * delta, way.z * speed)
+	var next := mi.position + v * delta
+	var stand := Basis(way.cross(Vector3.UP), Vector3.UP, -way)
+	var pose := Basis(way, float(piece.tip) * signf(piece.curl)) * stand * Basis(Vector3.RIGHT, -float(piece.rolled)) * Basis.from_scale(Vector3.ONE * size * float(piece.size))
+	var spot := world * next
+	var under := float(ground.call(spot.x, spot.z)) - world.origin.y + _rim_low(pose, piece.rim)
+	if next.y < under:
+		next.y = under
+		v.y = -v.y * BOUNCE if v.y < -2.5 else 0.0
+	piece.velocity = v
+	mi.transform = Transform3D(pose, next)
+
+
 func _bounce(piece: Dictionary, at: Vector3, v: Vector3) -> Vector3:
+	if piece.has("roll"):
+		piece.bounced = true
+		return Vector3(v.x * 0.9, -v.y * BOUNCE, v.z * 0.9)
 	var heavy: bool = piece.dust and not piece.bounced and v.y < -HEAVY_CONTACT
 	if heavy and piece.has("burst"):
 		piece.burst.land(at, _power, _finish, v, ground)

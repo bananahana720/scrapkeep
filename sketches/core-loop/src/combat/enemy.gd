@@ -1,6 +1,7 @@
 extends CharacterBody3D
 
 const CampWork := preload("res://src/combat/camp_work.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const Palette := preload("res://src/core/palette.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
@@ -142,6 +143,9 @@ var scrap_value := 3
 var last_damage_source := ""
 var _impact_look := {}
 var ringed_out := false
+# at, velocity, radius: what a shoved wreck of this machine does to a pack.
+var shove_body := Callable()
+var _shed_parts: Array[Node3D] = []
 var _ring_from := INF
 var weight := 1.0
 var accepts_crowd_steering := true
@@ -269,6 +273,8 @@ var _release_age := -1.0
 var _idle_clock := -1.0
 var _idle_period := 0.0
 var _clips: Node
+# The crew machine that is this enemy's body, for the kinds that have one.
+var machine: Node3D
 var _clips_tried := false
 var _spec_armour := ""
 var _gait: EnemyGait
@@ -1161,6 +1167,60 @@ func telegraph() -> Node3D:
 	return _telegraph if is_instance_valid(_telegraph) else null
 
 
+# What a body that stays needs to know once this node is gone.
+func off_shift_facts() -> Dictionary:
+	var player = target.player if is_instance_valid(target) and "player" in target else target
+	if ringed_out or OffShift.manner_of(kind) == "" or not is_instance_valid(player) or not player.has_method("shown_position"):
+		return {}
+	var bus := _reaction_bus
+	var shove := shove_body
+	return {"kind": kind, "radius": radius, "half_height": half_height, "player": player,
+		"number": int(machine.number) if is_instance_valid(machine) else -1,
+		"arrived": func(machine_kind: String, at: Vector3) -> void:
+			if is_instance_valid(bus) and bus.has_signal("pack_offshift"):
+				bus.pack_offshift.emit(machine_kind, at),
+		"report": func(at: Vector3, velocity: Vector3, size: float) -> void:
+			if shove.is_valid():
+				shove.call(at, velocity, size)
+			if is_instance_valid(bus) and bus.has_signal("world_fact"):
+				bus.world_fact.emit("off_shift_bumped", at)}
+
+
+# Throws one named part off this machine, alive or not. A crew machine lists its
+# own (Part_Disc). An older body takes a row of its clip parts ("claws",
+# "harpoon") or any node of the model.
+func shed_part(part_name: String, direction := Vector3.ZERO) -> bool:
+	if is_instance_valid(machine):
+		return _shed_machine_part(part_name, direction)
+	if not is_instance_valid(_clips) or not _clips.has_method("part_named"):
+		return false
+	var part: Node3D = _clips.part_named(part_name)
+	if part == null or not part.is_visible_in_tree():
+		return false
+	if EnemyMotion.fling(part, get_parent(), _shed_way(direction), _shed_floor()) == null:
+		return false
+	part.visible = false
+	_shed_parts.append(part)
+	return true
+
+
+func _shed_machine_part(part_name: String, direction: Vector3) -> bool:
+	for row in machine.parts():
+		if row.name == part_name:
+			var loose: Node3D = machine.take_off(part_name)
+			return loose != null and EnemyMotion.fling_parts([{"node": loose, "weight": row.weight, "rolls": row.rolls}],
+				get_parent(), _shed_way(direction), _shed_floor()) != null
+	return false
+
+
+func _shed_way(direction: Vector3) -> Vector3:
+	return direction if direction.length_squared() > 0.0001 else global_position - _reaction_ball()
+
+
+func _shed_floor() -> Callable:
+	return _terrain_height_cb if terrain != null else Callable()
+
+
 func _die() -> void:
 	_leave_work()
 	_clear_elite_warning()
@@ -1180,7 +1240,7 @@ func _die() -> void:
 		remove_from_group("windup_subject")
 	var horde := world_root != null and bool(world_root.get_meta("horde_active", false))
 	var pool := HordePool.for_root(world_root) as HordePool if horde else null
-	if pool != null:
+	if pool != null and (ringed_out or OffShift.manner_of(kind) == ""):
 		visible = false
 		set_physics_process(false)
 		var dir := _death_direction()
@@ -1220,6 +1280,8 @@ func shed_shell() -> void:
 	var dir := _death_direction()
 	var land := _terrain_height_cb if not ringed_out and terrain != null else Callable()
 	var wreck := _wreck()
+	if is_instance_valid(machine) and not ringed_out:
+		_clips = EnemyClips.last_second(self)
 	if ringed_out or not (is_instance_valid(_clips) and _clips.die(dir, land, wreck)):
 		EnemyMotion.scatter(self, kind, dir, land, 0.0, wreck)
 	if not ringed_out and is_ordinary_kind(kind):
@@ -1260,6 +1322,10 @@ const LIFE_TAGS: Array[StringName] = [
 
 func reset_for_pool() -> void:
 	_leave_work()
+	for part in _shed_parts:
+		if is_instance_valid(part):
+			part.visible = true
+	_shed_parts.clear()
 	_dead = true
 	# A new life starts with the same pose as a freshly built hull.
 	basis = Basis.IDENTITY

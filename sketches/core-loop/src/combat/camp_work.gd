@@ -1,8 +1,8 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
-const Foley := preload("res://src/presentation/foley_audio.gd")
 const Motion := preload("res://src/core/motion_prefs.gd")
+const SOUND := "res://assets/audio/foley/%s.wav"
 const HEAR_M := 160.0
 const TURN_S := 0.24
 
@@ -37,7 +37,14 @@ func setup(row: Dictionary, player, facing: Vector3, height: float) -> void:
 	_tool.position = Vector3(0, 0.1, -_spot)
 	_cue = row.cue
 	_fit(row.tool)
-	_sound = Foley.spatial_player("WorkSound", Foley.stream(row.sound), Foley.sfx_bus(), -12.0, 30.0, HEAR_M, self)
+	_sound = AudioStreamPlayer3D.new()
+	_sound.name = "WorkSound"
+	_sound.stream = load(SOUND % row.sound)
+	_sound.bus = &"SFX"
+	_sound.volume_db = -12.0
+	_sound.unit_size = 30.0
+	_sound.max_distance = HEAR_M
+	add_child(_sound)
 	step(0.0)
 
 

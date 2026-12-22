@@ -79,6 +79,9 @@ uniform float ink_fade_to = 70.0;
 instance uniform vec4 inst_flash_albedo = vec4(1.0, 1.0, 0.85, 0.0);
 instance uniform vec4 inst_emit_color = vec4(0.0, 0.0, 0.0, 0.0);
 instance uniform float inst_emit_energy = 0.0;
+// 0 is the paint as issued. Towards 1 it flakes off in patches down to old metal.
+instance uniform float inst_bare = 0.0;
+instance uniform float inst_dim = 0.0;
 
 varying vec3 v_local_pos;
 varying vec3 v_local_nrm;
@@ -115,6 +118,15 @@ void fragment() {
 			col *= (sx * w.x + sy * w.y + sz * w.z);
 		}
 	}
+	if (inst_bare > 0.0) {
+		vec3 q = v_local_pos * 2.6;
+		float flake = 0.5 + 0.25 * (sin(q.x * 1.7 + 2.0 * sin(q.y * 1.3)) + sin(q.z * 2.1 + 2.0 * sin(q.x * 1.1 + q.y)));
+		float gone = smoothstep(-0.03, 0.03, inst_bare * 0.86 - flake);
+		float edge = gone * (1.0 - smoothstep(0.03, 0.10, inst_bare * 0.86 - flake));
+		float grey = dot(col, vec3(0.30, 0.59, 0.11));
+		col = mix(col, (0.16 + 0.75 * sqrt(grey)) * vec3(0.72, 0.66, 0.55), gone);
+		col = mix(col, vec3(0.86, 0.80, 0.68), edge * 0.7);
+	}
 	float reaction = mask_reaction ? COLOR.a : 1.0;
 	col = mix(col, inst_flash_albedo.rgb, clamp(inst_flash_albedo.a, 0.0, 1.0) * reaction);
 	if (single_pass_outline) {
@@ -126,7 +138,7 @@ void fragment() {
 	ALBEDO = col;
 	// Only the visor warns. A strike also catches the dimly reflective armour.
 	float light_mask = inst_flash_albedo.a > 0.0 ? reaction : step(0.5, reaction);
-	EMISSION = surface_glow + inst_emit_color.rgb * (inst_emit_energy * light_mask);
+	EMISSION = (surface_glow + inst_emit_color.rgb * (inst_emit_energy * light_mask)) * (1.0 - inst_dim);
 	ROUGHNESS = mat_roughness * finish.x;
 	METALLIC = mat_metallic * finish.y;
 	SPECULAR = mat_specular;
