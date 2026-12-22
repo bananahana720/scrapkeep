@@ -26,7 +26,7 @@ const SURF_BEHIND_M := 8.0
 # Off the fast line the front leaves you behind: a ball that nobody steers must not keep up with it.
 const SURF_PUSH := Vector2(3.0, 19.0)
 const SURF_CAP_MPS := 40.0
-const BODY_M := 150.0
+const BODY_M := 300.0
 const BODY_MPS := Vector2(21.0, 35.0)
 const BODY_PUSH := Vector2(7.0, 15.0)
 const FAST_LINE_DEG := 18.0

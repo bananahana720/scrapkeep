@@ -9,7 +9,7 @@ render_mode cull_disabled;
 // UV.x is metres down the trough. UV2 is metres along the wall from the middle of the floor, and metres over the line
 // the old water left.
 uniform float front_m = -10000.0;
-uniform float body_m = 150.0;
+uniform float body_m = 300.0;
 uniform sampler2DArray boards_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray boards_nr : filter_linear_mipmap_anisotropic, repeat_enable;
 
