@@ -41,16 +41,23 @@ const TALLY_PILOT = "tally";
 const PARK_SEED = 2;
 const PARK_PILOT = "pylon_engineer";
 export const WIN_PROOFS = [
-  { label: "win proof", seed: WIN_SEED, dir: "" },
+  { label: "win proof", seed: WIN_SEED, table: "default", dir: "" },
   {
     label: "win proof (cannon)",
     seed: CANNON_SEED,
     pilot: CANNON_PILOT,
     policy: "completionist",
+    table: "default",
     dir: "cannon",
     timeoutS: 1800,
   },
-  { label: "win proof (tally)", seed: TALLY_SEED, pilot: TALLY_PILOT, dir: "tally" },
+  {
+    label: "win proof (tally)",
+    seed: TALLY_SEED,
+    pilot: TALLY_PILOT,
+    table: "default",
+    dir: "tally",
+  },
   {
     label: "win proof (park)",
     seed: PARK_SEED,
