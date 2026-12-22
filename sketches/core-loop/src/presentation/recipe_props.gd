@@ -55,6 +55,15 @@ static func scenery_finish(source: BaseMaterial3D) -> Material:
 
 
 static func _dig_stone(source: BaseMaterial3D, prefix: String) -> Material:
+	if prefix == "lava_channel":
+		return PropMeshes.cached_material("dig:lava_channel_shader", func() -> Material:
+			var mat := ShaderMaterial.new()
+			mat.shader = preload("res://assets/park/lava_channel.gdshader")
+			mat.set_shader_parameter("albedo_tex", load("res://assets/textures/pbr/nb3_w2_cinder_slag_albedo.png"))
+			mat.set_shader_parameter("normal_tex", Palette.look_normal("w2_cinder_slag"))
+			mat.set_shader_parameter("rough_tex", Palette.look_roughness("w2_cinder_slag"))
+			mat.set_shader_parameter("tile_metres", 9.0)
+			return mat)
 	# Silt and lava share a texture but take different tints and tile sizes.
 	return PropMeshes.cached_material("dig:" + prefix, func() -> Material:
 		var finish: Dictionary = STONE_FINISHES[prefix]

@@ -1158,18 +1158,158 @@ static func basalt_column_transform(spec: Dictionary, ground_y: float) -> Transf
 	return Transform3D(basis.scaled(Vector3.ONE * s), Vector3(at.x, ground_y - 0.8 * s, at.y))
 
 
-func _place_malpais_basalt(batches: Dictionary, sites: ParkSites) -> void:
-	var rib_path := _stone("basalt_column_rib.glb")
+static func _add_hex_column(st: SurfaceTool, cx: float, cz: float, radius: float, height: float, tilt_top_x: float, tilt_top_z: float, face_col: Color, edge_col: Color, cap_col: Color, base_y := 0.0) -> void:
+	# 6-sided basalt prism with lighter worn bevel strips along every vertical corner and broken top edge
+	# so warm lamp light and rim light trace every pencil edge in the dark.
+	var rib_frac := 0.20
+	var corners_b: Array[Vector3] = []
+	var corners_t: Array[Vector3] = []
+	for k in 6:
+		var ang := (float(k) + 0.5) * TAU / 6.0
+		var ox := cos(ang) * radius
+		var oz := sin(ang) * radius
+		var top_y := base_y + height + (ox * tilt_top_x + oz * tilt_top_z)
+		corners_b.append(Vector3(cx + ox, base_y, cz + oz))
+		corners_t.append(Vector3(cx + ox, top_y, cz + oz))
+	var top_center := Vector3(cx, base_y + height, cz)
+	for k in 6:
+		var k2 := (k + 1) % 6
+		var b0 := corners_b[k]
+		var b1 := corners_b[k2]
+		var t0 := corners_t[k]
+		var t1 := corners_t[k2]
+		var n := (b1 - b0).cross(t0 - b0).normalized()
+		var n_prev := (corners_b[k] - corners_b[(k + 5) % 6]).cross(Vector3.UP).normalized()
+		var n_next := (corners_b[(k + 2) % 6] - b1).cross(Vector3.UP).normalized()
+		var nl := (n + n_prev).normalized()
+		var nr := (n + n_next).normalized()
+		# Split each flat face into left bevel edge, dark middle face, and right bevel edge.
+		var bl := b0.lerp(b1, rib_frac)
+		var br := b0.lerp(b1, 1.0 - rib_frac)
+		var tl := t0.lerp(t1, rib_frac)
+		var tr := t0.lerp(t1, 1.0 - rib_frac)
+		# Left worn corner strip
+		_push_quad(st, b0, bl, tl, t0, nl, n, n, nl, edge_col, face_col, face_col, edge_col)
+		# Flat recessed dark face
+		_push_quad(st, bl, br, tr, tl, n, n, n, n, face_col, face_col, face_col, face_col)
+		# Right worn corner strip
+		_push_quad(st, br, b1, t1, tr, n, nr, nr, n, face_col, edge_col, edge_col, face_col)
+		# Broken top cap with lighter worn perimeter rim
+		var cap_n := (t0 - top_center).cross(t1 - top_center).normalized()
+		if cap_n.y < 0.0:
+			cap_n = -cap_n
+		st.set_color(cap_col)
+		st.set_normal(cap_n)
+		st.add_vertex(top_center)
+		st.set_color(edge_col.lerp(cap_col, 0.35))
+		st.set_normal((cap_n + nl * 0.45).normalized())
+		st.add_vertex(t0)
+		st.set_color(edge_col.lerp(cap_col, 0.35))
+		st.set_normal((cap_n + nr * 0.45).normalized())
+		st.add_vertex(t1)
+
+
+static func _push_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, na: Vector3, nb: Vector3, nc: Vector3, nd: Vector3, ca: Color, cb: Color, cc: Color, cd: Color) -> void:
+	st.set_color(ca); st.set_normal(na); st.add_vertex(a)
+	st.set_color(cb); st.set_normal(nb); st.add_vertex(b)
+	st.set_color(cc); st.set_normal(nc); st.add_vertex(c)
+	st.set_color(ca); st.set_normal(na); st.add_vertex(a)
+	st.set_color(cc); st.set_normal(nc); st.add_vertex(c)
+	st.set_color(cd); st.set_normal(nd); st.add_vertex(d)
+
+
+static func _build_basalt_bundle_mesh() -> ArrayMesh:
+	# Tightly packed honeycomb bundle of 16 hexagonal basalt columns (pencil pack).
+	# Heights vary from 0.40x to 1.0x (> 1/3 variation) inside every stand.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := 0.56
+	var dx := r * sqrt(3.0) * 0.99
+	var dz := r * 1.5 * 0.99
+	var cells := [
+		# Inner tall core (7)
+		[0.0, 0.0, 11.4, 0.14, -0.09],
+		[dx, 0.0, 10.1, -0.10, 0.15],
+		[-dx, 0.0, 9.2, 0.16, 0.11],
+		[dx * 0.5, dz, 10.8, 0.08, -0.18],
+		[-dx * 0.5, dz, 8.6, -0.15, -0.10],
+		[dx * 0.5, -dz, 9.6, 0.12, 0.14],
+		[-dx * 0.5, -dz, 10.4, -0.14, 0.08],
+		# Outer broken shelf ring (9)
+		[dx * 1.5, dz, 6.8, 0.22, -0.14],
+		[dx * 1.5, -dz, 7.6, -0.18, 0.20],
+		[-dx * 1.5, dz, 5.9, 0.16, 0.22],
+		[-dx * 1.5, -dz, 6.4, -0.20, -0.16],
+		[0.0, dz * 2.0, 5.2, 0.24, 0.10],
+		[0.0, -dz * 2.0, 6.9, -0.12, -0.22],
+		[dx * 2.0, 0.0, 4.8, 0.18, 0.16],
+		[-dx * 2.0, 0.0, 5.4, -0.22, 0.12],
+		[dx * 1.0, dz * 2.0, 4.5, 0.14, -0.24],
+	]
+	for i in cells.size():
+		var c: Array = cells[i]
+		var shade := float(i % 4) * 0.018
+		var face_c := Color(0.11 + shade, 0.115 + shade, 0.135 + shade)
+		var edge_c := Color(0.50 + shade, 0.51 + shade, 0.54 + shade)
+		var cap_c := Color(0.29 + shade, 0.28 + shade, 0.29 + shade)
+		_add_hex_column(st, float(c[0]), float(c[1]), r, float(c[2]), float(c[3]), float(c[4]), face_c, edge_c, cap_c, -0.6)
+	return st.commit()
+
+
+static func _build_basalt_rubble_mesh() -> ArrayMesh:
+	# Broken hexagonal column sections lying at the foot of each basalt stand.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var chunks := [
+		[Vector3(1.9, 0.45, 1.3), Vector3(0.4, 0.8, 1.15), 2.35, 0.50],
+		[Vector3(-1.7, 0.42, 1.5), Vector3(-0.3, 1.9, 1.25), 1.95, 0.48],
+		[Vector3(0.6, 0.36, 2.2), Vector3(1.2, 2.6, 1.38), 1.65, 0.44],
+		[Vector3(-2.1, 0.38, -1.1), Vector3(0.9, 0.4, 1.32), 2.10, 0.46],
+		[Vector3(2.2, 0.35, -0.9), Vector3(-0.6, 2.2, 1.42), 1.45, 0.42],
+	]
+	for i in chunks.size():
+		var ch: Array = chunks[i]
+		var tmp := SurfaceTool.new()
+		tmp.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_add_hex_column(tmp, 0.0, 0.0, float(ch[3]), float(ch[2]), 0.14, -0.10,
+			Color(0.12, 0.125, 0.145), Color(0.48, 0.49, 0.52), Color(0.28, 0.27, 0.28), -float(ch[2]) * 0.5)
+		var rot: Vector3 = ch[1]
+		var b := Basis.from_euler(Vector3(rot.z, rot.y, rot.x))
+		st.append_from(tmp.commit(), 0, Transform3D(b, ch[0]))
+	return st.commit()
+
+
+func _place_malpais_basalt(_batches: Dictionary, sites: ParkSites) -> void:
+	var specs := malpais_basalt_specs()
+	var bundle_mat := StandardMaterial3D.new()
+	bundle_mat.vertex_color_use_as_albedo = true
+	bundle_mat.roughness = 0.46
+	bundle_mat.metallic = 0.10
+	bundle_mat.cull_mode = BaseMaterial3D.CULL_BACK
+
+	var bundle_mm := MultiMesh.new()
+	bundle_mm.transform_format = MultiMesh.TRANSFORM_3D
+	bundle_mm.instance_count = specs.size()
+	bundle_mm.mesh = _build_basalt_bundle_mesh()
+
+	var rubble_mm := MultiMesh.new()
+	rubble_mm.transform_format = MultiMesh.TRANSFORM_3D
+	rubble_mm.instance_count = specs.size()
+	rubble_mm.mesh = _build_basalt_rubble_mesh()
+
 	var col_holder := Node3D.new()
 	col_holder.name = "BasaltColumnColliders"
 	_scenery.add_child(col_holder)
 	var glance_mat := basalt_glance_material()
-	for i in malpais_basalt_specs().size():
-		var spec: Dictionary = malpais_basalt_specs()[i]
+	for i in specs.size():
+		var spec: Dictionary = specs[i]
 		var at: Vector2 = spec["at"]
 		var s: float = float(spec["scale"])
-		var xf := basalt_column_transform(spec, sites.height(at))
-		_put(batches, rib_path, xf)
+		var gy: float = sites.height(at)
+		var xf := basalt_column_transform(spec, gy)
+		bundle_mm.set_instance_transform(i, xf)
+		var rub_basis := Basis(Vector3.UP, float(spec["yaw"]) * 1.7 + float(i) * 0.9).scaled(Vector3.ONE * s)
+		rubble_mm.set_instance_transform(i, Transform3D(rub_basis, Vector3(at.x, gy - 0.12, at.y)))
 		# Smooth low-friction cylindrical collider so a ball clipping a column at 30 m/s glances cleanly off.
 		var body := StaticBody3D.new()
 		body.name = "BasaltCol_%d" % i
@@ -1186,6 +1326,24 @@ func _place_malpais_basalt(batches: Dictionary, sites: ParkSites) -> void:
 		body.transform = Transform3D(col_basis, xf.origin)
 		body.add_child(shape_node)
 		col_holder.add_child(body)
+
+	var bundles_view := MultiMeshInstance3D.new()
+	bundles_view.name = "BasaltHexBundles"
+	bundles_view.multimesh = bundle_mm
+	bundles_view.material_override = bundle_mat
+	bundles_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bundles_view.visibility_range_end = 520.0
+	_scenery.add_child(bundles_view)
+	GraphicsPreset.register_scenery(bundles_view)
+
+	var rubble_view := MultiMeshInstance3D.new()
+	rubble_view.name = "BasaltFootRubble"
+	rubble_view.multimesh = rubble_mm
+	rubble_view.material_override = bundle_mat
+	rubble_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rubble_view.visibility_range_end = 340.0
+	_scenery.add_child(rubble_view)
+	GraphicsPreset.register_scenery(rubble_view)
 
 
 static func basalt_glance_material() -> PhysicsMaterial:
@@ -1241,6 +1399,50 @@ void fragment() {
 		shaft.visibility_range_end_margin = 0.0
 		holder.add_child(shaft)
 		_fx.skylight_shafts.append({"node": shaft, "phase": float(spec["phase"]), "base_alpha": float(spec["alpha"])})
+	_build_skylight_roof_collar(holder, Vector2(-246.0, -614.0), sites.height(Vector2(-246.0, -614.0)) + 68.0)
+
+
+func _build_skylight_roof_collar(parent: Node3D, center: Vector2, roof_y: float) -> void:
+	# Arched volcanic cavern roof framing the skylight hole high above the drop (1 draw call, zero shadows)
+	# so looking up reveals an organic rock ceiling with daylight pouring through, never a flat plate.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 28
+	var inner_r := 18.0
+	var mid_r := 44.0
+	var outer_r := 125.0
+	for i in segs:
+		var a0 := float(i) * TAU / float(segs)
+		var a1 := float(i + 1) * TAU / float(segs)
+		var j0 := 1.0 + 0.16 * sin(a0 * 3.0 + 0.4) + 0.09 * cos(a0 * 7.0)
+		var j1 := 1.0 + 0.16 * sin(a1 * 3.0 + 0.4) + 0.09 * cos(a1 * 7.0)
+		var ir0 := inner_r * j0
+		var ir1 := inner_r * j1
+		var p_in0 := Vector3(cos(a0) * ir0, roof_y + 4.5 + 2.5 * sin(a0 * 5.0), sin(a0) * ir0)
+		var p_in1 := Vector3(cos(a1) * ir1, roof_y + 4.5 + 2.5 * sin(a1 * 5.0), sin(a1) * ir1)
+		var p_lip0 := Vector3(cos(a0) * (mid_r * j0), roof_y - 4.0 + 3.0 * cos(a0 * 4.0), sin(a0) * (mid_r * j0))
+		var p_lip1 := Vector3(cos(a1) * (mid_r * j1), roof_y - 4.0 + 3.0 * cos(a1 * 4.0), sin(a1) * (mid_r * j1))
+		var p_out0 := Vector3(cos(a0) * outer_r, roof_y - 14.0 + 4.0 * sin(a0 * 3.0), sin(a0) * outer_r)
+		var p_out1 := Vector3(cos(a1) * outer_r, roof_y - 14.0 + 4.0 * sin(a1 * 3.0), sin(a1) * outer_r)
+		var col_rim := Color(0.28, 0.23, 0.19)
+		var col_mid := Color(0.065, 0.060, 0.068)
+		var col_far := Color(0.024, 0.023, 0.028)
+		var n_rim := Vector3(-cos(a0), -0.65, -sin(a0)).normalized()
+		var n_rim1 := Vector3(-cos(a1), -0.65, -sin(a1)).normalized()
+		_push_quad(st, p_in0, p_in1, p_lip1, p_lip0, n_rim, n_rim1, Vector3.DOWN, Vector3.DOWN, col_rim, col_rim, col_mid, col_mid)
+		_push_quad(st, p_lip0, p_lip1, p_out1, p_out0, Vector3.DOWN, Vector3.DOWN, Vector3.DOWN, Vector3.DOWN, col_mid, col_mid, col_far, col_far)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.90
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var roof := MeshInstance3D.new()
+	roof.name = "SkylightRoofCollar"
+	roof.mesh = st.commit()
+	roof.material_override = mat
+	roof.position = Vector3(center.x, 0.0, center.y)
+	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	roof.visibility_range_end = 420.0
+	parent.add_child(roof)
 
 
 func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:
@@ -1327,6 +1529,76 @@ func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:
 	bulbs.visibility_range_end = 420.0
 	holder.add_child(bulbs)
 	GraphicsPreset.register_scenery(bulbs)
+
+	# Sagging catenary wire built directly along the exact span tangent (1 draw call, zero rotation drift).
+	var wire_st := SurfaceTool.new()
+	wire_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wire_r := 0.08
+	for i in pts.size() - 1:
+		var a2: Vector2 = pts[i]
+		var b2: Vector2 = pts[i + 1]
+		var pa := Vector3(a2.x, sites.height(a2) + 4.42, a2.y)
+		var pb := Vector3(b2.x, sites.height(b2) + 4.42, b2.y)
+		var segs := 6
+		for s in segs:
+			var t0 := float(s) / float(segs)
+			var t1 := float(s + 1) / float(segs)
+			var p0 := pa.lerp(pb, t0) - Vector3(0.0, 1.35 * 4.0 * t0 * (1.0 - t0), 0.0)
+			var p1 := pa.lerp(pb, t1) - Vector3(0.0, 1.35 * 4.0 * t1 * (1.0 - t1), 0.0)
+			var dir := (p1 - p0).normalized()
+			var right := dir.cross(Vector3.UP).normalized() * wire_r
+			var up := right.normalized().cross(dir).normalized() * wire_r
+			for side in 4:
+				var ang0 := float(side) * PI * 0.5
+				var ang1 := float(side + 1) * PI * 0.5
+				var o0 := right * cos(ang0) + up * sin(ang0)
+				var o1 := right * cos(ang1) + up * sin(ang1)
+				var n0 := o0.normalized()
+				var n1 := o1.normalized()
+				_push_quad(wire_st, p0 + o0, p0 + o1, p1 + o1, p1 + o0, n0, n1, n1, n0, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE)
+	var wire := MeshInstance3D.new()
+	wire.name = "LampStringWire"
+	wire.mesh = wire_st.commit()
+	wire.material_override = post_mat
+	wire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wire.visibility_range_end = 380.0
+	holder.add_child(wire)
+
+	# Soft warm ground pools under each lamp post, oriented to the local ground slope (1 MultiMesh draw call).
+	var pool_shader := Shader.new()
+	pool_shader.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
+void fragment() {
+	vec2 d = UV * 2.0 - 1.0;
+	float fall = pow(max(0.0, 1.0 - dot(d, d)), 2.5);
+	ALBEDO = vec3(1.0, 0.64, 0.22) * fall * 0.34;
+	ALPHA = fall * 0.36;
+}
+"""
+	var pool_mat := ShaderMaterial.new()
+	pool_mat.shader = pool_shader
+	var pool_plane := PlaneMesh.new()
+	pool_plane.size = Vector2(11.0, 11.0)
+	var pool_mm := MultiMesh.new()
+	pool_mm.transform_format = MultiMesh.TRANSFORM_3D
+	pool_mm.instance_count = pts.size()
+	pool_mm.mesh = pool_plane
+	for i in pts.size():
+		var p: Vector2 = pts[i]
+		var gx := sites.height(p + Vector2(1.0, 0.0)) - sites.height(p - Vector2(1.0, 0.0))
+		var gz := sites.height(p + Vector2(0.0, 1.0)) - sites.height(p - Vector2(0.0, 1.0))
+		var n := Vector3(-gx, 2.0, -gz).normalized()
+		var t_vec := n.cross(Vector3.FORWARD).normalized()
+		var b_vec := t_vec.cross(n).normalized()
+		pool_mm.set_instance_transform(i, Transform3D(Basis(t_vec, n, b_vec), Vector3(p.x, sites.height(p) + 0.18, p.y)))
+	var pools := MultiMeshInstance3D.new()
+	pools.name = "LampGroundPools"
+	pools.multimesh = pool_mm
+	pools.material_override = pool_mat
+	pools.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pools.visibility_range_end = 380.0
+	holder.add_child(pools)
 
 
 func _build_command_cables(scenery: Node3D, sites: ParkSites, paths: Array) -> void:

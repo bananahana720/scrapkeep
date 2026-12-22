@@ -700,6 +700,8 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 	var shell_ranges: Array = r.get("shells", [])
 	var shells: Array = parts.get("shells", [])
 	for k in shells.size():
+		if String(row.get("recipe", "")) == "lava_channel" and String(shells[k].name).contains("detail2"):
+			continue
 		var sr: Array = shell_ranges[k] if k < shell_ranges.size() else [0.0, 0.0]
 		for f: Array in fits:
 			for view in _views(shells[k], node, body, f[0], baked, f[1]):

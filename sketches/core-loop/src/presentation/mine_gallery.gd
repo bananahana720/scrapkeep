@@ -33,6 +33,7 @@ var _bottom := PackedVector3Array()
 var _top := PackedVector3Array()
 var _spill := RimCut.LightPools.new()
 var _speed := 0.0
+var _is_sinkhole := false
 
 
 # All three exports use the park's axes. The smaller tiered arenas have their own frame.
@@ -55,12 +56,15 @@ static func hang(fx: DigFx, plan: Dictionary, frame := Transform3D.IDENTITY) -> 
 
 
 func _dress(plan: Dictionary) -> void:
+	_is_sinkhole = String(plan.model) == "sinkhole"
 	var stone := ShaderMaterial.new()
 	stone.shader = Stone
 	stone.set_shader_parameter("stone", load("res://assets/textures/pbr/nb3_w2_basalt_strata_albedo.png"))
+	stone.set_shader_parameter("sinkhole_mode", 1.0 if _is_sinkhole else 0.0)
 	var steel := ShaderMaterial.new()
 	steel.shader = Metal
 	steel.set_shader_parameter("iron", load("res://assets/textures/pbr/nb3_w2_quarry_iron_normal.png"))
+	steel.set_shader_parameter("sinkhole_mode", 1.0 if _is_sinkhole else 0.0)
 	for view: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		# The ceiling and pendants span the park. Their light is baked into
 		# the rock rather than redrawing the entire vault in every shadow split.
@@ -152,9 +156,9 @@ func _rake(density: float, lamps: Array[Vector3]) -> void:
 	for socket: Node3D in warm:
 		pools.add_pool(_spill_position(socket), Palette.SODIUM, 19.5 * size * size, 54.0)
 	for socket: Node3D in find_children("OreLode_*", "Node3D", true, false):
-		pools.add_pool(_spill_position(socket), Color("4ccfff"), 17.0 * size * size, 56.0)
+		pools.add_pool(_spill_position(socket), Color("d88438") if _is_sinkhole else Color("4ccfff"), 17.0 * size * size, 56.0)
 	for vent: Node3D in vents:
-		pools.add_pool(vent.position + Vector3.UP * 31.0, Color("6dcfff"), 18.0 * size * size, 66.0)
+		pools.add_pool(vent.position + Vector3.UP * 31.0, Color("f2e4c4") if _is_sinkhole else Color("6dcfff"), 18.0 * size * size, 66.0)
 	var local := transform.affine_inverse()
 	# Consecutive lamp hoods on one wall share a single patch of light.
 	var cursor := 0
@@ -174,7 +178,7 @@ func _rake(density: float, lamps: Array[Vector3]) -> void:
 	for i in _cars.instance_count:
 		_spill.add_pool(Vector3.ZERO, Palette.SODIUM, 15.5 * size * size, 47.0)
 	for i in _cages.instance_count:
-		_spill.add_pool(Vector3.ZERO, Color("61ceff"), 27.0 * size * size, 61.0)
+		_spill.add_pool(Vector3.ZERO, Color("e8a654") if _is_sinkhole else Color("61ceff"), 27.0 * size * size, 61.0)
 	_spill.build(bulb)
 	_spill.visibility_range_end = 0.0
 	add_child(_spill)
