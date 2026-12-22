@@ -89,6 +89,14 @@ func _framing(w) -> void:
 	var radius := pod.distance_to(cam.unproject_position(ball + cam.global_basis.x))
 	t.check("the eye clears the shell at bank range", pod.y - cam.unproject_position(eye).y > radius * 1.5)
 	t.check("the lift leaves the shot level", rig.aim_forward().dot(Vector3.RIGHT) > 0.9999)
+	game.player.reset_to(eye + Vector3(-15, -1.35, 0))
+	rig.snap(Vector3.RIGHT, 0.38)
+	await _frames(roundi(0.65 * Engine.physics_ticks_per_second))
+	ball = game.player.shown_position()
+	pod = cam.unproject_position(ball)
+	radius = pod.distance_to(cam.unproject_position(ball + cam.global_basis.x))
+	t.check("looking up the line keeps the eye beside the shell", absf(pod.x - cam.unproject_position(eye).x) > radius * 1.5)
+	t.near("the sight still points up the line", rig.aim_forward().y, sin(0.38), 0.001)
 
 
 func _spans(w) -> void:
