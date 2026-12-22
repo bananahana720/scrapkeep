@@ -1,15 +1,8 @@
 {
-  "bake_sha256": "337653901ed659744f866dde202979d696d142b0758bb90ff50e9d15a58a8ecd",
+  "bake_sha256": "76e175208300f010a16739f499cc2aa585d6c6eab76aac7061b2e1adae99fe46",
   "beacon_ok": true,
-  "breaches": [
-    {
-      "action": "move",
-      "detail": "within 40 m of the door: home chute_jaws (site nest_bench3_jaws)",
-      "pocket": "adit_valve",
-      "rule": "clear_ring"
-    }
-  ],
-  "bytes": 797082,
+  "breaches": [],
+  "bytes": 797042,
   "edges": 307271,
   "first_failed": "",
   "flags": {
@@ -22,13 +15,13 @@
   },
   "full_visit_m": 1904,
   "full_visit_ratio": "2.109",
-  "graph_sha256": "2ccf952114b864dddbf70f966aec4d2c3a654e3d3bf1192fbf4beec6bac2782a",
+  "graph_sha256": "701e9a4f937fbba2b549a57b42a50ac995ec2bd6a2dc1c527ff828e126bede93",
   "line_errors": [],
   "line_path_nodes": 109,
   "longest_est_m": 4093,
   "map": "park_pit",
   "nodes": 40417,
-  "park_sha256": "051ff10730f9775f21fc0290529d010d658f61454bf12724501fb7691b1c91c2",
+  "park_sha256": "68706bc0498212a5a9b954718550dca2da218320aea33f87457527ab94bc64ad",
   "pockets": [
     {
       "clear_ring": [],
@@ -168,9 +161,7 @@
       "site": "pit"
     },
     {
-      "clear_ring": [
-        "home chute_jaws (site nest_bench3_jaws)"
-      ],
+      "clear_ring": [],
       "d_landmark": 445,
       "d_spawn": 618,
       "detour_m": 196,
@@ -298,8 +289,8 @@
         "viable": false
       },
       {
-        "cost": 655.1,
-        "d_landmark": 395.0,
+        "cost": 663.1,
+        "d_landmark": 391.7,
         "name": "nest_bench3_jaws",
         "on_route": false,
         "rank": 0,

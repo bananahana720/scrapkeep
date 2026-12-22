@@ -5,6 +5,7 @@ extends Node3D
 ## since the fall began, so it ends the same at any physics rate.
 
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
@@ -41,6 +42,9 @@ const POUR_S := 1.2
 const BROW_FALL_S := 0.5
 const BROW_POSTS := 8
 const BROW_POST_Z := 1.75
+# Open enough to pour, low enough that the chase camera passes over it.
+const GATE_OPEN_DEG := 60.0
+const BIN_LEGS := [Vector2i(-1, -1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(1, 1)]
 # The fallen wedge's side profile as [z, y], matching pit_shored_brow_fallen.glb.
 const WEDGE := [Vector2(-2.6, 0.0), Vector2(5.8, 0.0), Vector2(5.4, 0.18), Vector2(1.8, 1.85),
 	Vector2(-1.4, 3.35), Vector2(-2.6, 3.55)]
@@ -299,9 +303,9 @@ func _make_bin(l: Load) -> void:
 	l.after = _model("pit_ore_bin_empty", l.origin, l.basis, l.root)
 	l.after.visible = false
 	_solid(l, Vector3(0.0, 9.5, 0.0), Vector3(9.4, 8.3, 9.4))
-	for x in [-3.85, 3.85]:
-		for z in [-3.85, 3.85]:
-			_part(l, "leg%d_%d" % [signi(int(x)), signi(int(z))], Vector3(x, 2.55, z), Vector3(0.95, 5.1, 0.95), 40.0)
+	l.data.legs = [_cut(l.whole, BIN_LEGS.size(), _leg_of), _cut(l.after, BIN_LEGS.size(), _leg_of)]
+	for leg: Vector2i in BIN_LEGS:
+		_part(l, "leg%d_%d" % [leg.x, leg.y], Vector3(3.85 * leg.x, 2.55, 3.85 * leg.y), Vector3(0.95, 5.1, 0.95), 40.0)
 	_part(l, "gate", Vector3(0.0, 3.4, 3.99), Vector3(3.4, 1.95, 0.4), 30.0)
 	var centre := l.world(Vector3(0.0, 0.0, HEAP_AHEAD_M))
 	centre.y = _height(centre)
@@ -329,11 +333,12 @@ func _make_bin(l: Load) -> void:
 func _make_brow(l: Load) -> void:
 	l.origin.y = _height(l.world(Vector3(0.0, 0.0, 2.0)))
 	l.whole = _model("pit_shored_brow", l.origin, l.basis, l.root)
-	l.data.posts = _cut_posts(l.whole)
+	l.data.posts = _cut(l.whole, BROW_POSTS, _post_of)
 	l.after = _model("pit_shored_brow_fallen", l.origin, l.basis, l.root)
 	l.after.visible = false
 	l.data.wall = [_solid(l, Vector3(0.0, 2.55, -1.35), Vector3(19.6, 5.1, 2.2)),
 		_solid(l, Vector3(0.0, 6.32, 0.0), Vector3(20.0, 3.25, 4.95))]
+	l.data.cap = _camera_block(l, Vector3(0.0, 6.32, 0.0), Vector3(20.0, 3.25, 4.95))
 	for i in BROW_POSTS:
 		_part(l, "post%d" % i, Vector3(_post_x(i), 2.4, BROW_POST_Z), Vector3(0.6, 4.8, 0.6), 30.0)
 	l.needs = 4
@@ -352,50 +357,69 @@ static func _post_x(i: int) -> float:
 	return -8.4 + 2.4 * i
 
 
-# The brow is one mesh. Its eight posts are cut out of it so each can be knocked away on its own.
-static func _cut_posts(brow: Node3D) -> Array:
-	var posts: Array = []
-	var source := brow.find_child("Base", true, false) as MeshInstance3D
+# The brow and the bin are one mesh each. The pieces the ball can knock away are cut out of it:
+# `slot_of` takes a triangle's middle and names the piece it belongs to, or -1 for what stays.
+static func _cut(model: Node3D, pieces: int, slot_of: Callable) -> Array:
+	var nodes: Array = []
+	var source := model.find_child("Base", true, false) as MeshInstance3D
 	if source == null:
-		return posts
-	var kept := ArrayMesh.new()
-	var cut: Array = []
-	for i in BROW_POSTS:
-		cut.append(ArrayMesh.new())
+		return nodes
+	var meshes: Array = []
+	for i in pieces + 1:
+		meshes.append(ArrayMesh.new())
 	for s in source.mesh.get_surface_count():
 		var arrays: Array = source.mesh.surface_get_arrays(s)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var sorted: Array = []
-		for i in BROW_POSTS + 1:
+		for i in pieces + 1:
 			sorted.append(PackedInt32Array())
 		for k in range(0, index.size(), 3):
-			var mid := (verts[index[k]] + verts[index[k + 1]] + verts[index[k + 2]]) / 3.0
-			var slot := BROW_POSTS
-			# The sill and the cap beam run the whole width and stay.
-			if absf(mid.z - BROW_POST_Z) < 0.4 and mid.y > 0.37 and mid.y < 4.5:
-				var i := roundi((mid.x + 8.4) / 2.4)
-				if i >= 0 and i < BROW_POSTS and absf(mid.x - _post_x(i)) < 0.4:
-					slot = i
+			var found: int = slot_of.call((verts[index[k]] + verts[index[k + 1]] + verts[index[k + 2]]) / 3.0)
+			var slot := pieces if found < 0 else found
 			var list: PackedInt32Array = sorted[slot]
 			list.append_array(PackedInt32Array([index[k], index[k + 1], index[k + 2]]))
 			sorted[slot] = list
-		for slot in BROW_POSTS + 1:
+		for slot in pieces + 1:
 			if (sorted[slot] as PackedInt32Array).is_empty():
 				continue
-			var mesh: ArrayMesh = kept if slot == BROW_POSTS else cut[slot]
+			var mesh: ArrayMesh = meshes[slot]
 			var piece := arrays.duplicate()
 			piece[Mesh.ARRAY_INDEX] = sorted[slot]
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, piece)
 			mesh.surface_set_material(mesh.get_surface_count() - 1, source.get_active_material(s))
-	source.mesh = kept
-	for i in BROW_POSTS:
+	source.mesh = meshes[pieces]
+	for i in pieces:
 		var node := MeshInstance3D.new()
-		node.name = "Post%d" % i
-		node.mesh = cut[i]
+		node.name = "Cut%d" % i
+		node.mesh = meshes[i]
 		source.add_child(node)
-		posts.append(node)
-	return posts
+		nodes.append(node)
+	return nodes
+
+
+static func _post_of(mid: Vector3) -> int:
+	# The sill and the cap beam run the whole width and stay.
+	if absf(mid.z - BROW_POST_Z) >= 0.4 or mid.y <= 0.37 or mid.y >= 4.5:
+		return -1
+	var i := roundi((mid.x + 8.4) / 2.4)
+	return i if i >= 0 and i < BROW_POSTS and absf(mid.x - _post_x(i)) < 0.4 else -1
+
+
+# The four corner legs, in BIN_LEGS order. The beams over them stay.
+static func _leg_of(mid: Vector3) -> int:
+	if absf(mid.x) < 3.3 or absf(mid.z) < 3.3 or mid.y >= 4.9:
+		return -1
+	return BIN_LEGS.find(Vector2i(signi(int(mid.x * 10.0)), signi(int(mid.z * 10.0))))
+
+
+# Only the camera meets this: it keeps the view out of what is drawn and has no other solid.
+func _camera_block(l: Load, centre: Vector3, size: Vector3) -> AnimatableBody3D:
+	var body := ChaseCamera.camera_body()
+	body.add_child(_box_shape(size, Vector3.ZERO))
+	l.root.add_child(body)
+	body.transform = Transform3D(l.basis, l.world(centre))
+	return body
 
 
 func _make_rick(l: Load) -> void:
@@ -520,6 +544,12 @@ func _show_broken(l: Load, part_id: String) -> void:
 	if l.data.has("props") and l.data.props.has(part):
 		l.data.props[part][0].visible = false
 		l.data.props[part][1].visible = true
+	elif l.data.has("legs") and part.begins_with("leg"):
+		var sides := part.trim_prefix("leg").split("_")
+		var leg := BIN_LEGS.find(Vector2i(int(sides[0]), int(sides[1])))
+		for model: Array in l.data.legs:
+			if leg >= 0 and leg < model.size():
+				(model[leg] as Node3D).visible = false
 	elif part.begins_with("post"):
 		var i := int(part.trim_prefix("post"))
 		if i < (l.data.posts as Array).size():
@@ -575,7 +605,7 @@ func _shudder(l: Load) -> void:
 	if l.kind == "ore_bin":
 		var gate := l.whole.find_child("Gate", true, false) as Node3D
 		if gate != null:
-			gate.rotation.x = -deg_to_rad(100.0) * clampf(l.t / float(WARN_S[l.kind]), 0.0, 1.0)
+			gate.rotation.x = -deg_to_rad(GATE_OPEN_DEG) * clampf(l.t / float(WARN_S[l.kind]), 0.0, 1.0)
 
 
 # The warning is over: the load starts to move.
@@ -615,6 +645,7 @@ func _advance(l: Load) -> void:
 		"shored_brow":
 			var u := clampf(l.t / BROW_FALL_S, 0.0, 1.0)
 			l.whole.transform = Transform3D(l.basis * Basis(Vector3.RIGHT, 0.12 * u * u), l.origin + Vector3.DOWN * 4.6 * u * u)
+			(l.data.cap as AnimatableBody3D).transform = l.whole.transform.translated_local(Vector3(0.0, 6.32, 0.0))
 			if u >= 1.0:
 				_land(l)
 		"log_rick":
@@ -751,6 +782,7 @@ func _settle_pose(l: Load) -> void:
 			for wall: StaticBody3D in l.data.wall:
 				wall.collision_layer = 0
 			l.data.wedge_body.collision_layer = 1
+			(l.data.cap as AnimatableBody3D).collision_layer = 0
 		"log_rick":
 			l.whole.visible = false
 			l.after.visible = true
