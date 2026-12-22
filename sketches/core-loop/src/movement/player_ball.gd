@@ -615,7 +615,42 @@ func gun_silent() -> bool:
 
 
 func _runs_through(body: Node3D) -> bool:
-	return gun_silent() and body.has_method("lets_through") and body.lets_through()
+	return (gun_silent() or leaping_at(body)) and body.has_method("lets_through") and body.lets_through()
+
+
+# Which machine a claw leap would go for; null when none is in reach.
+func offer_leap(body: Node3D) -> void:
+	kit.leap_aim = body
+
+
+func leaping_at(body: Node3D) -> bool:
+	return kit.leap_left > 0.0 and is_instance_valid(kit.leap_body) and body == kit.leap_body
+
+
+# Whether the ball has just hopped off this machine.
+func leapt_off(body: Node3D) -> bool:
+	return kit.leap_rest > 0.0 and is_instance_valid(kit.leap_body) and body == kit.leap_body
+
+
+# A leap that arrives gives the claw back and hops off the machine, keeping the speed it came with.
+func _leap_lands(body: Node3D) -> void:
+	abilities.grant(AbilityState.MOVEMENT)
+	link_chain(body)
+	chain.let_go()
+	kit.leap_left = minf(kit.leap_left, 0.05)
+	kit.leap_rest = Augments.LEAP_REST
+	if _runs_through(body):
+		var lift := maxf(0.0, Augments.LEAP_HOP - pre_contact_velocity().y)
+		add_external_accel(Vector3.UP * lift / get_physics_process_delta_time())
+
+
+# A machine in the claw is no obstacle for the ball that carries it.
+func carry(body: PhysicsBody3D) -> void:
+	exceptions.hold(body)
+
+
+func put_down(body) -> void:
+	exceptions.release(body)
 
 
 # A machine run through is thrown to its side of the road, never on ahead into the ball's way.
@@ -629,6 +664,9 @@ func _aside(body: Node3D, away: Vector3) -> Vector3:
 
 # Every machine run through fills the sprint again and is a link of the hook chain.
 func _ran_through(body: Node3D) -> void:
+	if leaping_at(body):
+		_leap_lands(body)
+		return
 	if not _runs_through(body):
 		return
 	kit.sprint_left = maxf(kit.sprint_left, abilities.slot(AbilityState.MOVEMENT).duration)
@@ -1029,7 +1067,9 @@ func _read_shift(delta := 0.0) -> void:
 		intent.movement_released = intent.movement_released or intent.shift_released
 		if intent.shift_pressed:
 			var wait: float = Harpoon.burst_wait(kit)
-			if wait <= 0.0:
+			if wait <= 0.0 and tree.knob("claw_leap") and not is_instance_valid(kit.leap_aim):
+				_fail("boost", "uncharged")
+			elif wait <= 0.0:
 				kit.movement_buffer = 0.0
 				intent.movement_pressed = true
 			elif wait <= Tuning.ACTION_BUFFER_S + 0.0001:
@@ -2151,6 +2191,8 @@ func _drives_contact(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
 func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 	if _crushing.has(enemy.get_instance_id()):
 		return
+	if leaping_at(enemy) and not _runs_through(enemy):
+		_leap_lands(enemy)
 	var closing := kit.line_closing
 	var landing := _begin_landing(enemy)
 	if landing:

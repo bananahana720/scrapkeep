@@ -69,6 +69,10 @@ func _show_turns() -> void:
 				_nozzle()
 			"charge_stack":
 				_charge_stack()
+			"jaw":
+				_jaw()
+			"grapnel":
+				_grapnel()
 
 
 func _pole_rack() -> void:
@@ -150,6 +154,33 @@ func _charge_stack() -> void:
 	_drum(Vector3(-0.85, 0.51, 0.42), 0.05, 0.33, dark)
 	for i in 3:
 		_drum(Vector3(-0.85, 0.40 + 0.11 * i, 0.42), 0.19, 0.06, brass)
+
+
+func _jaw() -> void:
+	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
+	var dark := _dark()
+	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), dark)
+	_box(Vector3(-0.85, 0.38, 0.42), Vector3(0.24, 0.07, 0.16), dark)
+	for side in [-1.0, 1.0]:
+		_bar(Vector3(-0.85 + side * 0.10, 0.40, 0.42), Vector3(-0.85 + side * 0.20, 0.53, 0.42), brass)
+		_bar(Vector3(-0.85 + side * 0.20, 0.53, 0.42), Vector3(-0.85 + side * 0.07, 0.66, 0.42), brass)
+
+
+func _grapnel() -> void:
+	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
+	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_bar(Vector3(-0.85, 0.35, 0.42), Vector3(-0.85, 0.65, 0.42), brass)
+	for side in [-1.0, 1.0]:
+		_bar(Vector3(-0.85, 0.64, 0.42), Vector3(-0.85 + side * 0.20, 0.50, 0.42), brass)
+
+
+func _bar(from: Vector3, to: Vector3, material: Material) -> void:
+	var shaft := CylinderMesh.new()
+	shaft.top_radius = 0.034
+	shaft.bottom_radius = 0.034
+	shaft.height = from.distance_to(to)
+	shaft.radial_segments = 8
+	_part(self, shaft, material, (from + to) * 0.5).basis = Basis(Quaternion(Vector3.UP, from.direction_to(to)))
 
 
 func _drum(at: Vector3, radius: float, height: float, material: Material) -> void:

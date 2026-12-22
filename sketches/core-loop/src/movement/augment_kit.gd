@@ -61,6 +61,11 @@ var sling_closing := false
 var fresh_pole: Node3D
 var fresh_left := 0.0
 var pass_fresh := false
+# The machine a claw leap would reach now, and the one the ball is on its way to.
+var leap_aim: Node3D
+var leap_body: Node3D
+var leap_left := 0.0
+var leap_rest := 0.0
 var pass_faces: Array[String] = []
 var mount_planted := false
 var mount_banked := 0.0
@@ -132,6 +137,8 @@ func tick_timers(delta: float) -> void:
 	mount_block = maxf(0.0, mount_block - delta)
 	pass_buffer = maxf(0.0, pass_buffer - delta)
 	fresh_left = maxf(0.0, fresh_left - delta)
+	leap_left = maxf(0.0, leap_left - delta)
+	leap_rest = maxf(0.0, leap_rest - delta)
 	reel_left = maxf(0.0, reel_left - delta)
 	if reel_left <= 0.0:
 		reel_body = null

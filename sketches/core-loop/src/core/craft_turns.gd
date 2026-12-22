@@ -40,6 +40,16 @@ const ROWS := {
 				"dead": ["k_tripwire", "k_trapper", "k_heavy_charge", "k_hitchhiker", "k_scorched", "k_daisy_chain"]},
 		]},
 	],
+	"tarn": [
+		{"after_world": 1, "pair": [
+			{"id": "turn_t_carry", "name": "Keep Hold", "effect": "Your clamp holds on. Fire throws the machine.",
+				"key": "special", "icon": "ab_tarn_special", "tags": ["close", "burst"],
+				"rig": "jaw", "knob": {"clamp_carry": true}, "dead": ["t_clamp_fever"]},
+			{"id": "turn_t_leap", "name": "Claw to Claw", "effect": "Claw onto a machine, then onto the next.",
+				"key": "movement", "icon": "ab_tarn_move", "tags": ["close", "mobility"],
+				"rig": "grapnel", "knob": {"claw_leap": true}, "dead": ["t_stalker", "t_vice_grip", "t_aftershock", "t_unbroken"]},
+		]},
+	],
 }
 
 

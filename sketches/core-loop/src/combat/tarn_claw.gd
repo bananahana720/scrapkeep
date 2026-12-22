@@ -3,6 +3,7 @@ extends Node
 signal snatch_swung(side: int)
 signal hurled
 
+const Augments := preload("res://src/movement/augments.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Ultimate := preload("res://src/combat/ultimate.gd")
@@ -122,7 +123,7 @@ func _release(enemy: Node3D) -> void:
 	hurls = hurls.filter(func(h): return h["enemy"] != enemy)
 	clamp_hurls = clamp_hurls.filter(func(h): return h["enemy"] != enemy)
 	if not seized.is_empty() and seized.get("enemy") == enemy:
-		seized = {}
+		_put_down()
 	if not drag.is_empty() and drag["target"] == enemy:
 		_stop_drag()
 	if not pendulum_guard.is_empty() and pendulum_guard.get("anchor_body") == enemy:
@@ -213,6 +214,7 @@ func step(delta: float) -> void:
 	_step_drag(delta)
 	_step_pendulum_guard(delta)
 	_step_clamp_hurl(delta)
+	_step_leap()
 	_step_beat3_lunge(delta)
 	_step_piece(delta)
 	for id in _cards.keys():
@@ -499,7 +501,7 @@ func _clear_piece() -> void:
 func _clear() -> void:
 	_stop_drag()
 	_stop_pendulum_guard()
-	seized = {}
+	_put_down()
 	clamp_hurls.clear()
 	last_clamp_hurl = {}
 	beat3_lunge = {}
@@ -521,6 +523,8 @@ func _seizable(enemy) -> bool:
 
 
 func try_seize(candidates: Array) -> Node3D:
+	if carrying():
+		return null
 	if not seized.is_empty():
 		_launch_seized()
 	var ball: Vector3 = ctx.player.ball_position()
@@ -543,10 +547,92 @@ func try_seize(candidates: Array) -> Node3D:
 		"claw_material": "worn_steel",
 	}
 	_hold(best)
+	if combat.ctx.player.tree.knob("clamp_carry"):
+		seized["keep"] = true
+		seized["struck"] = {}
+		ctx.player.carry(best)
 	return best
 
 
-func _launch_seized() -> Dictionary:
+# A clamp that holds on: the machine rides in front of the ball until fire throws it.
+func carrying() -> bool:
+	return bool(seized.get("keep", false))
+
+
+# Whether this is the machine in the clamp. Closing the clamp does not hurt what it holds.
+func holds(enemy) -> bool:
+	return carrying() and seized.get("enemy") == enemy
+
+
+func throw_carried() -> Dictionary:
+	if not carrying():
+		return {}
+	var held = seized.get("enemy")
+	var own: float = maxf(0.0, ctx.player.planar_velocity().dot(combat.flat_aim()))
+	var rec := _launch_seized(own)
+	ctx.player.put_down(held)
+	ctx.player.keep_chain()
+	return rec
+
+
+func _put_down() -> void:
+	if carrying():
+		ctx.player.put_down(seized.get("enemy"))
+	seized = {}
+
+
+func _step_carry(held: Node3D, delta: float) -> void:
+	var ball: Vector3 = ctx.player.ball_position()
+	var to: Vector3 = ball + combat.flat_aim() * Weapons.CARRY_OFFSET
+	held.end_throw()
+	held.velocity = ((to - held.global_position) / maxf(delta, 0.001)).limit_length(90.0)
+	held.move_and_slide()
+	var speed: float = ctx.player.planar_velocity().length()
+	var now: float = combat.sim_clock()
+	var struck: Dictionary = seized["struck"]
+	for other in _enemies():
+		if other == held or now < float(struck.get(other.get_instance_id(), -INF)):
+			continue
+		if other.global_position.distance_to(held.global_position) > Weapons.CLAMP_HURL_BOWL_RADIUS:
+			continue
+		struck[other.get_instance_id()] = now + Weapons.CARRY_HIT_GAP
+		var force: float = Weapons.CLAMP_HURL_BOWL_DAMAGE * combat.damage_mod(Weapons.CLAW_SWEEP) * clampf(speed / Weapons.CLAMP_HURL_SPEED, 0.25, 1.5)
+		if _protected(other):
+			combat.strike(other, "claw", force, "", "special")
+		else:
+			var aside: Vector3 = other.global_position - ball
+			combat.apply_kit_hit(other, "claw", force, Vector3(aside.x, 0.0, aside.z).normalized() + Vector3.UP * 0.25,
+				{"knock": Weapons.CLAMP_HURL_BOWL_KNOCK, "source": "special", "impact": "clamp"})
+		ctx.player.keep_chain()
+
+
+# The ring marks the machine the claw would leap to, so a press is never a guess.
+func _step_leap() -> void:
+	if not ctx.player.tree.knob("claw_leap"):
+		return
+	var ball: Vector3 = ctx.player.ball_position()
+	var aim: Vector3 = combat.flat_aim()
+	var best: Node3D = null
+	var best_score := INF
+	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
+	for enemy in combat.nearest_enemies(ball, Augments.LEAP_REACH, 12):
+		var to: Vector3 = enemy.global_position - ball
+		var angle := aim.angle_to(Vector3(to.x, 0.0, to.z))
+		if angle > deg_to_rad(35.0) or ctx.player.leaping_at(enemy) or ctx.player.leapt_off(enemy):
+			continue
+		var score := to.length() * (1.0 + angle)
+		if score < best_score and space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, enemy.global_position + Vector3.UP * 0.5, 1)).is_empty():
+			best_score = score
+			best = enemy
+	ctx.player.offer_leap(best)
+	if best != null:
+		ctx.player.indicator.set_shape("tarn_leap", ctx.player.yours({"kind": "ring", "centre": best.global_position,
+			"radius": 1.8, "full_radius": 1.8, "fill": 1.0}))
+	else:
+		ctx.player.indicator.clear("tarn_leap")
+
+
+func _launch_seized(own_speed := 0.0) -> Dictionary:
 	if seized.is_empty():
 		return {}
 	var enemy = seized.get("enemy")
@@ -566,7 +652,7 @@ func _launch_seized() -> Dictionary:
 	var rec := {
 		"enemy": enemy,
 		"dir": aim,
-		"speed": Weapons.CLAMP_HURL_SPEED,
+		"speed": Weapons.CLAMP_HURL_SPEED + own_speed,
 		"left": Weapons.CLAMP_HURL_FLIGHT_SECONDS,
 		"heft": heft_at_seize,
 		"hit": {},
@@ -595,6 +681,8 @@ func _step_clamp_hurl(delta: float) -> void:
 		var held = seized.get("enemy")
 		if not _alive(held):
 			seized = {}
+		elif carrying():
+			_step_carry(held, delta)
 		else:
 			seized["elapsed"] = float(seized["elapsed"]) + delta
 			seized["left"] = float(seized["left"]) - delta

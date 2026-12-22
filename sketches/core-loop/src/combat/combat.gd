@@ -1982,6 +1982,8 @@ func _physics_process(delta: float) -> void:
 	var cadence_rate: float = _rate(weapon) if not is_cards and not is_lob and p != null else 0.0
 	if intent.fire_pressed and ctx.player.gun_silent():
 		_refuse_cast(AbilityState.WEAPON, "jammed")
+	if intent.fire_pressed and _carrying():
+		get_node("TarnClaw").throw_carried()
 	var shots: Array = weapon_driver.step(delta, intent, weapon, p, cadence_rate,
 		_weapon_step_context(weapon, p, cadence_rate))
 	if _overclock_left > 0.0 and not shots.is_empty():
@@ -2330,7 +2332,7 @@ func _weapon_step_context(weapon: String, p: Resource, cadence_rate: float) -> D
 		"reload_rate_mult": reload_rate_mult,
 		"charge_rate": charge_rate,
 		"sprinting": bool(ctx.player.kit.sprinting),
-		"silent": ctx.player.gun_silent(),
+		"silent": ctx.player.gun_silent() or _carrying(),
 		"planar_speed": ctx.player.planar_velocity().length(),
 		"managed_gauge": is_lob,
 		"managed_commit": is_cards,
@@ -3817,6 +3819,11 @@ func _clamp_geometry(f: float) -> Dictionary:
 		"full_radius": Weapons.CLAMP_RADIUS_MAX, "fill": f})
 
 
+func _carrying() -> bool:
+	var claw = get_node_or_null("TarnClaw")
+	return claw != null and claw.carrying()
+
+
 func _fire_clamp(f: float, shape: Dictionary) -> void:
 	var prev_source := _forced_source
 	_forced_source = "special"
@@ -3828,8 +3835,16 @@ func _fire_clamp(f: float, shape: Dictionary) -> void:
 	var hit := 0
 	var pulled: Array = []
 	var candidates := spatial_hash.query_radius(centre, radius, 2.5) if spatial_hash.size() > 0 else _enemies_pool()
+	var seized_enemy: Node3D = null
+	var claw = get_node_or_null("TarnClaw")
+	var keeps: bool = _knob("clamp_carry") and claw != null and not _echoing
+	if keeps:
+		seized_enemy = claw.try_seize(candidates.filter(func(e): return not e.is_dead() and in_ring(centre, radius, e)))
 	for enemy in candidates:
 		if enemy.is_dead() or not in_ring(centre, radius, enemy):
+			continue
+		if keeps and claw.holds(enemy):
+			hit += 1
 			continue
 		_clamped[enemy.get_instance_id()] = _clock + seconds
 		_hit(enemy, "claw", damage, ball - enemy.global_position, Weapons.CLAMP_KNOCK, "", "special", "clamp")
@@ -3838,11 +3853,9 @@ func _fire_clamp(f: float, shape: Dictionary) -> void:
 		hit += 1
 	if not pulled.is_empty():
 		_check_gravity_ledger(centre, pulled)
-	var seized_enemy: Node3D = null
-	if not _echoing and not pulled.is_empty() and ctx.run != null and ctx.run.class_def != null and ctx.run.class_def.id == "tarn":
-		var tarn_claw = get_node_or_null("TarnClaw")
-		if tarn_claw != null and tarn_claw.has_method("try_seize"):
-			seized_enemy = tarn_claw.try_seize(pulled)
+	if not keeps and not _echoing and not pulled.is_empty() and ctx.run != null and ctx.run.class_def != null and ctx.run.class_def.id == "tarn":
+		if claw != null and claw.has_method("try_seize"):
+			seized_enemy = claw.try_seize(pulled)
 	effects.ring(centre, radius, ClassDef.TARN_COLOR)
 	last_burst = {"at": centre, "radius": radius, "damage": damage, "hit": hit, "kind": "clamp",
 		"breaks_props": false, "seized": seized_enemy != null}

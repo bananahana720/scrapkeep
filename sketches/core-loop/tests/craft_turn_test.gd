@@ -93,7 +93,7 @@ func _rows() -> void:
 					_t.check("%s names a real upgrade" % side["id"], UpgradeTree.index_of(id, gone) >= 0, gone)
 	_t.eq("nobody is owed a turn in world 1", CraftTurns.due(SABLE, 1), 0)
 	_t.eq("Sable is owed one in world 2", CraftTurns.due(SABLE, 2), 1)
-	_t.eq("a pilot without rows is owed none", CraftTurns.due("tarn", 4), 0)
+	_t.eq("a pilot without rows is owed none", CraftTurns.due("nobody", 4), 0)
 
 
 func _chain_grows() -> void:
