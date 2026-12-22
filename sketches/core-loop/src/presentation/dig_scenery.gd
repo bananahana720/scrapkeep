@@ -208,7 +208,7 @@ func _park_step() -> bool:
 			if _rim_rows.is_empty():
 				_phase = 1
 			else:
-				_park_rim_row(_batches, _sites, _rng, _rim_rows.pop_front())
+				_park_rim_row(_batches, _sites, _rng, _rim_rows.pop_front(), _landmark_kind == "sinkhole")
 		1:
 			_park_carts(_batches, _sites, _rng)
 			_park_valley_canon(_batches, _sites, _landmark_kind)
@@ -258,7 +258,7 @@ const PARK_RIM_KINDS := {"long": "cut_face_long.glb", "scoop": "cut_face_scoop.g
 const PARK_RIM_HALVES := {"long": 4.0, "scoop": 3.0}
 
 
-func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGenerator, row: Dictionary) -> void:
+func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGenerator, row: Dictionary, sinkhole := false) -> void:
 	if absf(float(row.get("size", [0.0, 0.0, 0.0])[1])) < 1.0:
 		return
 	for seat in sites.flank(row, PARK_RIM_SEATS, rng.randf_range(2.0, 6.0), rng):
@@ -285,7 +285,7 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 			path = _mech("strut_tall.glb" if rng.randf() < 0.55 else "strut_bent.glb")
 			s = rng.randf_range(2.0, 3.0)
 			any_yaw = false
-		elif roll < 0.85:
+		elif roll < 0.85 and not sinkhole:
 			path = _mech("shell_crescent.glb" if rng.randf() < 0.5 else "shell_saddle.glb")
 			s = rng.randf_range(2.2, 3.2)
 			bury = 0.05
