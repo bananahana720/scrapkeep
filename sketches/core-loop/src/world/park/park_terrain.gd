@@ -123,6 +123,7 @@ class BuildCancel extends RefCounted:
 # Worker-safe snapshot of build data: avoids capturing `self` (Node3D) in WorkerThreadPool tasks.
 class BuildState extends RefCounted:
 	var map_id := ""
+	var surface: RefCounted
 	var baked := false
 	var map: RefCounted
 	var berm_rows: Dictionary = {}
@@ -557,6 +558,8 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 func _make_build_state() -> BuildState:
 	var state := BuildState.new()
 	state.map_id = map_id
+	if terrain3d != null:
+		state.surface = MaterialSlots.row("ground").park_surface.new()
 	state.baked = baked
 	state.map = _map
 	state.berm_rows = berm_rows
@@ -570,6 +573,9 @@ func _make_build_state() -> BuildState:
 
 
 func _adopt_load(state: BuildState) -> void:
+	if state.surface != null:
+		terrain3d.visibility_changed.connect(_show_surface)
+		_show_surface()
 	heights = state.heights
 	holes = state.holes
 	under = state.under
@@ -580,6 +586,11 @@ func _adopt_load(state: BuildState) -> void:
 	_tints = state.tints
 	_surface_slots = state.surface_slots
 	_deck = state.deck
+
+
+func _show_surface() -> void:
+	if terrain3d.is_visible_in_tree():
+		_build.surface.activate()
 
 
 func _adopt_build(state: BuildState) -> void:
@@ -624,6 +635,8 @@ func _align_on_cut() -> void:
 
 
 func stop_build() -> void:
+	if is_instance_valid(terrain3d) and terrain3d.visibility_changed.is_connected(_show_surface):
+		terrain3d.visibility_changed.disconnect(_show_surface)
 	if RenderingServer.frame_pre_draw.is_connected(_align_on_cut):
 		RenderingServer.frame_pre_draw.disconnect(_align_on_cut)
 	_cancel.stop()
@@ -634,6 +647,8 @@ func stop_build() -> void:
 	if _group != -1:
 		WorkerThreadPool.wait_for_group_task_completion(_group)
 		_group = -1
+	if _build != null and _build.surface != null:
+		_build.surface.release()
 	_end_shape_build()
 	for holder_group in _holders:
 		if holder_group is Array:
@@ -725,6 +740,8 @@ func _load() -> void:
 static func _load_state(state: BuildState) -> void:
 	if state.cancel.is_stopped():
 		return
+	if state.surface != null:
+		state.surface.load_park(state.map_id)
 	var dir := bake_dir(state.map_id)
 	if state.baked:
 		state.heights = _read_zstd(dir + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
