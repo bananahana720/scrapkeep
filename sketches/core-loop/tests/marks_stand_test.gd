@@ -13,6 +13,8 @@ const T := preload("res://tests/support/t.gd")
 const REACH_M := 0.3
 const SETTLE_TICKS := 16
 const LOOK_DOWN_M := 80.0
+# Fixed so the shops land on the same ground every time; on this one a side of a Dam stall is over a drop.
+const SEED := 36
 
 var _t := T.new("marks_stand_test")
 var _game
@@ -33,6 +35,9 @@ func _physics_process(_delta: float) -> bool:
 	if _ticks == 0:
 		_game.flow.press_start()
 		_game.flow.choose_class(0)
+		_game.run.run_seed = SEED
+		_game.run.trade_memory.offers.clear()
+		_game.flow.enter_stage(_stage, Vector3.ZERO, false)
 	_ticks += 1
 	if _ticks < SETTLE_TICKS:
 		return false

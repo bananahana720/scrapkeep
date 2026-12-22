@@ -1150,18 +1150,26 @@ static func _range_tree(root: Node, end_m: float, skip: Node = null) -> void:
 		_range_tree(child, end_m, skip)
 
 
+# Each counter stands on its own ground, not at the height of the stall's middle: beside the
+# stall, else before or behind it where that side runs off an edge or into a face, else drawn in
+# close on the stall's own footing.
+func _seat_counter(s: Site, device: Node3D, side: float) -> void:
+	for offset: Vector3 in [Vector3(side * 4.0, 0.0, 0.0), Vector3(0.0, 0.0, side * 4.0), Vector3(side * 1.5, 0.0, 0.0)]:
+		device.position = offset
+		var stand := s.transform * offset
+		var drop: float = ctx.terrain.height(stand.x, stand.z) - stand.y
+		if absf(drop) <= COUNTER_SEAT_M:
+			device.position.y = drop
+			return
+
+
 func _build_trade(s: Site) -> void:
 	for i in TradePockets.devices(s.trade).size():
 		var spec: Dictionary = TradePockets.devices(s.trade)[i].duplicate()
 		spec["id"] = "trade_%d_%s_%d" % [ctx.run.stage, s.trade.interior_id, i]
 		var device := StakeDevices.new()
 		s.add_child(device)
-		device.position = Vector3(-4.0 if i == 0 else 4.0, 0.0, 0.0)
-		# Each counter stands on its own ground, not at the height of the stall's middle.
-		var stand := s.transform * device.position
-		var drop: float = ctx.terrain.height(stand.x, stand.z) - stand.y
-		if absf(drop) <= COUNTER_SEAT_M:
-			device.position.y += drop
+		_seat_counter(s, device, -1.0 if i == 0 else 1.0)
 		device.setup(ctx, ctx.root.get_node("Interact"), spec)
 		if _site_parent == null:
 			ctx.root.get_node("Interact").register(device)
