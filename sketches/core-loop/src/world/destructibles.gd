@@ -149,7 +149,6 @@ var _dust_clouds: Array = []
 var _active_dust: Array[Shard] = []
 var _active_shards: Array[Shard] = []
 var _moving: Array[Piece] = []
-var _work_shown := -1.0
 var _dust_mat: ShaderMaterial = null
 var _dust_mesh: ArrayMesh = null
 var _spray_calls := 0
@@ -204,6 +203,7 @@ class Piece extends RefCounted:
 	var spin_rate := 0.0
 	var spin_stopping := false
 	var strokes: Array[WorkStrokes.Stroke] = []
+	var work_shown := -1.0
 	var dust_kind := ""
 	var spark_scale := 1.0
 	var lamp_lit := true
@@ -1723,11 +1723,6 @@ func _run_fx(delta: float) -> void:
 	var calm := MotionPrefs.reduced_motion
 	var tick = _tick()
 	var work: float = tick.drawn_work() if tick != null and not calm else -1.0
-	# Work that has not moved on needs no new pose.
-	if work == _work_shown:
-		work = -1.0
-	elif work >= 0.0:
-		_work_shown = work
 	var eye := _eye()
 	for index in range(_moving.size() - 1, -1, -1):
 		var p := _moving[index]
@@ -1741,8 +1736,10 @@ func _run_fx(delta: float) -> void:
 			if p.spin_rate > 0.001:
 				p.spin_angle = fposmod(p.spin_angle + p.spin_rate * delta, TAU)
 				p.spin_node.basis = p.spin_home * Basis(p.spin_axis, p.spin_angle)
-		if work >= 0.0 and not p.strokes.is_empty() and p.centre.distance_squared_to(eye) < WORK_SEEN_M * WORK_SEEN_M:
+		# Work that has not moved on needs no new pose.
+		if work >= 0.0 and work != p.work_shown and not p.strokes.is_empty() and p.centre.distance_squared_to(eye) < WORK_SEEN_M * WORK_SEEN_M:
 			WorkStrokes.pose(p.strokes, work)
+			p.work_shown = work
 		if p.door_t > 0.0 and p.door_node != null and is_instance_valid(p.door_node) and p.intact:
 			p.door_t += delta
 			var open_s := 0.25

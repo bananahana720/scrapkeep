@@ -100,9 +100,9 @@ func _engage(stage: int) -> void:
 
 
 # The hum keeps its length. It is the choice of the next needle that waits, for less than one tick.
-func _strikes_on_tick(hum_s: float) -> bool:
+func _strikes_on_tick(hum_s: float, step_s: float) -> bool:
 	var tick = _world.ctx.get("work_tick")
-	return tick == null or not tick.going() or tick.until(hum_s) < hum_s + get_physics_process_delta_time()
+	return tick == null or not tick.going() or tick.until(hum_s) < hum_s + step_s
 
 
 func _relay_bolt(from: Vector3, to: Vector3) -> void:

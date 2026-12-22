@@ -4,7 +4,7 @@ extends Node
 # `"tick"`. With `"ends_with": "warden"` in it, the tick falls silent when that park's Warden does.
 # The double beat always has the right of way: nothing comes late while it falls or when it may be close.
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const BeatRows := preload("res://src/world/beat_rows.gd")
+const BeatWatch := preload("res://src/world/beat_watch.gd")
 
 # How far ahead a beat is looked for: the whole late tick, two seconds of peace and the beat's own lead.
 const BEAT_AHEAD_S := 4.5
@@ -17,8 +17,9 @@ const LOUD_DB := 13.0
 const LATE_DB := 4.0
 
 var ctx
+# Whose rows are the beats still to come in this park.
+var beats: BeatWatch
 var _row := {}
-var _beat_rows: Array = []
 var _crack := Vector2.ZERO
 
 
@@ -36,7 +37,6 @@ func setup(ctx_ref) -> void:
 func _on_stage_entered(stage: int, _retry: bool) -> void:
 	var def: Dictionary = ctx.flow.stage_def()
 	_row = def.get("tick", {})
-	_beat_rows = BeatRows.of(String(def.get("map", "")))
 	if def.has("tick"):
 		ctx.work_tick.start(int(ctx.run.run_seed), stage)
 	else:
@@ -66,21 +66,28 @@ static func crack_of(work: float) -> Vector2:
 	return Vector2(share, minf(share / CRACK_RISE, 1.0) * pow(1.0 - share, 2.0))
 
 
-# A beat waits at a place and falls when the ball gets there, so nobody knows it early. Any such place that
-# the ball is closing in on counts.
+# A beat waits at a place and falls when the ball gets there, so nobody knows it early. Any such place counts
+# that the ball is closing in on. One that comes in every run, or that
+# this player has yet to see, may also fall to a ball that creeps or stands near it.
 func beat_may_come() -> bool:
-	if ctx.player == null:
+	if ctx.player == null or beats == null:
 		return false
 	var at: Vector3 = ctx.player.shown_position()
 	var velocity: Vector3 = ctx.player.state.velocity
 	var ball := Vector2(at.x, at.z)
 	var going := Vector2(velocity.x, velocity.z)
-	return _beat_rows.any(func(row: Dictionary) -> bool:
-		return row.has("at") and beat_ahead(row["at"] - ball, going, float(row.get("near_m", 0.0))))
+	return beats.rows.any(func(row: Dictionary) -> bool:
+		return row.has("at") and (beat_ahead(row["at"] - ball, going, float(row.get("near_m", 0.0)))
+			or ((row.get("always", false) or beats.owed(row)) and beat_at_hand(row["at"] - ball, going))))
 
 
 static func beat_ahead(to: Vector2, going: Vector2, near_m := 0.0) -> bool:
 	return to.dot(going) > 0.0 and to.length() < maxf(BEAT_NEAR_M, going.length() * BEAT_AHEAD_S) + near_m
+
+
+# A slow ball, whichever way it rolls.
+static func beat_at_hand(to: Vector2, going: Vector2) -> bool:
+	return going.length() < BeatWatch.MIN_CLOSING_MPS and to.length() < maxf(BEAT_NEAR_M, BeatWatch.SLOW_NEAR_M)
 
 
 # One dry knock from the nearest machine at work. The whole park ticks, one is enough to hear it.

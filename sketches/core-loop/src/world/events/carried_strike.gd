@@ -14,7 +14,7 @@ const HEIGHT_M := 26.0
 const CHAIN_M := 15.0
 const CLOCK_EPS := 0.000001
 
-# (hum_s) -> bool: whether a needle that starts to hum now strikes on the park's tick. Unset, any moment will do.
+# (hum_s, step_s) -> bool: whether a needle that starts to hum on this step strikes on the park's tick. Unset, any moment will do.
 var on_tick := Callable()
 
 var _needles: Array[Vector3] = []
@@ -115,7 +115,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3) -> bool:
 		return tick_fuse(delta)
 	_dry += delta
 	if not _needle.is_finite():
-		if on_tick.is_valid() and not on_tick.call(HUM_S / _rate):
+		if on_tick.is_valid() and not on_tick.call(HUM_S / _rate, delta):
 			return false
 		_needle = StormSeek.ahead(_needles, ball, velocity, _retry)
 		_age = 0.0
