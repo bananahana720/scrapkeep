@@ -8,6 +8,7 @@ extends SceneTree
 #
 #   godot --headless --path sketches/core-loop --script res://tools/park_spill_rows.gd -- --map=park_pit [--picture=/tmp/a.png]
 
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkSpill := preload("res://src/world/park/park_spill.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const CliffBake := preload("res://tools/park_cliff_bake.gd")
@@ -97,10 +98,10 @@ func _keep_places(map_id: String, park: Dictionary) -> void:
 		if row.element == "ground" and row.stamp in WALL_STAMPS:
 			continue
 		if minf(row.size[0], row.size[2]) < PLACE_M and maxf(row.size[0], row.size[2]) < 480.0:
-			_keep_box(Vector2(row.at[0], row.at[1]), Vector2(row.size[0], row.size[2]) * 0.5 + Vector2.ONE * 4.0, row.yaw_deg)
+			_keep_box(Vector2(row.at[0], row.at[1]), ParkRecipes.floor_of(row) * 0.5 + Vector2.ONE * 4.0, row.yaw_deg)
 	# The landmark's model brings its own walls and fits the ground as the park lays it.
 	var mark: Dictionary = park.landmark
-	_keep_box(Vector2(mark.at[0], mark.at[1]), Vector2(mark.size[0], mark.size[2]) * 0.5 + Vector2.ONE * 4.0, mark.yaw_deg)
+	_keep_box(Vector2(mark.at[0], mark.at[1]), ParkRecipes.floor_of(mark) * 0.5 + Vector2.ONE * 4.0, mark.yaw_deg)
 	for lane: Dictionary in park.get("wear_rows", []):
 		_keep_line(lane.points, lane.width_m * 0.5 + 7.0)
 	for key: String in park:

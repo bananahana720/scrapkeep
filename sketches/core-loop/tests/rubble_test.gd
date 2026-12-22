@@ -4,6 +4,7 @@ extends SceneTree
 # already stops a ball, or sunk until no more than that is left to see, and never on a
 # line the map is built around. Measured on the baked stones. A big stone moved 4 m out
 # onto the floor, a sunk one lifted by 0.4 m and one put on a line must be caught.
+# None may lie under a model that lines the ground either, it would stick out through it.
 
 const T := preload("res://tests/support/t.gd")
 const CliffShape := preload("res://src/world/park/cliff_shape.gd")
@@ -11,6 +12,7 @@ const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const Rubble := preload("res://src/world/park/rubble.gd")
 const Bake := preload("res://tools/park_cliff_bake.gd")
 const ParkSpill := preload("res://src/world/park/park_spill.gd")
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkBake := preload("res://tools/park_region_bake.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const FROM_M := 0.35
@@ -28,6 +30,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	t.check("a row's length runs along z", ParkRecipes.floor_of({"size": [476, 8, 46]}) == Vector2(46, 476))
 	for map_id: String in ParkBake.ALL_MAPS:
 		if not CliffSkin.has_bake(map_id):
 			continue
@@ -38,6 +41,11 @@ func _run() -> void:
 		var bad := stones.filter(func(stone: Dictionary) -> bool: return stone.size >= FROM_M and not _may_lie(ground, lines, map_id, stone))
 		t.check("%s: big stones stay at a wall's foot and off the lines" % map_id, stones.size() > 1000 and bad.is_empty(),
 			"%d stones, %d wrong %s" % [stones.size(), bad.size(), bad.slice(0, 2)])
+		var rows: Array = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id)).park_rows
+		var linings := rows.filter(ParkRecipes.lines_ground)
+		var under := stones.filter(func(stone: Dictionary) -> bool: return _is_under(linings, Vector2(stone.x, stone.z)))
+		t.check("%s: no stone lies under a model that lines the ground" % map_id, not linings.is_empty() and under.is_empty(), "%d models, stones %s" % [linings.size(), under.slice(0, 2)])
+		t.check("%s: a stone under a lining is caught" % map_id, not linings.is_empty() and _is_under(linings, Vector2(linings[0].at[0], linings[0].at[1])))
 		var big: Array = stones.filter(func(stone: Dictionary) -> bool: return stone.size >= 1.0 and _to_wall(ground, Vector2(stone.x, stone.z)) <= 0.0).slice(0, 200)
 		var moved := 0
 		for stone: Dictionary in big:
@@ -76,6 +84,15 @@ func _may_lie(ground: CliffShape.Ground, lines: Dictionary, map_id: String, ston
 	# A heap is as deep as 0.65 of its length, any other stone may lie any way round.
 	var half: float = stone.size * (0.06 if stone.kind == Rubble.POST else 0.32 if stone.kind >= Rubble.SCREE else 0.5)
 	return _to_wall(ground, Vector2(stone.x, stone.z)) <= maxf(REACH_M - half, 0.05) or stone.kind < Rubble.STONES and _shows(ground, map_id, stone) <= FROM_M
+
+
+func _is_under(linings: Array, at: Vector2) -> bool:
+	for row: Dictionary in linings:
+		var off := (at - Vector2(row.at[0], row.at[1])).rotated(deg_to_rad(row.yaw_deg)).abs()
+		var half := ParkRecipes.floor_of(row) * 0.5
+		if off.x < half.x and off.y < half.y:
+			return true
+	return false
 
 
 # How far a block stands out of the ground on its lower side.

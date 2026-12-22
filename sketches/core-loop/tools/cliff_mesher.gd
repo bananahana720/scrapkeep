@@ -10,6 +10,7 @@ const TILE_M := 40.0
 # Cells along a tile and how far a point may move when flat faces are thinned out.
 const FINENESS := [[50, 0.08], [25, 0.25], [20, 0.6]]
 const SKIRT_M := 1.0
+const COARSER_M: Array[float] = [0.4, 1.4]
 # How far past its border a tile looks for what holds a piece of rock up. More than any overhang is wide.
 const HOLD_M := 12.0
 const SKIRT := Color(0.3, 0.0, 1.0, 1.0)
@@ -439,32 +440,41 @@ func _shade(normals: PackedVector3Array) -> void:
 		shade[p] = 1.0 - shut / 6.0
 
 
-# Points count from the tile's corner. The rock shader takes the lie of each face from the picture itself.
-func mesh() -> ArrayMesh:
+# Several built tiles as one mesh, so the renderer has fewer things to draw. Points count from `from`.
+# The rock shader takes the lie of each face from the picture itself.
+static func mesh_of(tiles: Array, from: Vector3) -> ArrayMesh:
+	var local := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	# The faces as they are, then the coarser lists the renderer takes once their error is under a pixel.
+	var lists: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+	for tile in tiles:
+		var first := local.size()
+		var mine := PackedVector3Array()
+		for p in tile.points.size():
+			mine.append(tile.points[p] - from)
+			colors.append(Color(tile.shade[p], tile.bare[p], 0.0) if tile.shade[p] >= 0.0 else SKIRT)
+		local.append_array(mine)
+		# The compact format needs normals. These are the mean over the faces around a point.
+		normals.append_array(tile._outward())
+		var list: PackedInt32Array = tile.faces
+		for level in lists.size():
+			if level > 0:
+				var thinner: PackedInt32Array = tile._thin(mine, tile.faces, COARSER_M[level - 1])
+				if thinner.size() < list.size() * 0.7:
+					list = thinner
+			for index in list:
+				lists[level].append(first + index)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	var local := PackedVector3Array()
-	var colors := PackedColorArray()
-	for p in points.size():
-		local.append(points[p] - corner)
-		colors.append(Color(shade[p], bare[p], 0.0) if shade[p] >= 0.0 else SKIRT)
 	arrays[Mesh.ARRAY_VERTEX] = local
-	# The compact format needs normals. These are the mean over the faces around a point.
-	arrays[Mesh.ARRAY_NORMAL] = _outward()
+	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = faces
+	arrays[Mesh.ARRAY_INDEX] = lists[0]
+	var coarser := {}
+	for level in COARSER_M.size():
+		if lists[level + 1].size() < lists[level].size():
+			coarser[COARSER_M[level]] = lists[level + 1]
 	var kit := ImporterMesh.new()
-	kit.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], _coarser(local), null, "", Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+	kit.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], coarser, null, "", Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 	return kit.get_mesh()
-
-
-# The renderer takes a coarser list of faces once its error is under a pixel.
-func _coarser(local: PackedVector3Array) -> Dictionary:
-	var out := {}
-	var last := faces.size()
-	for error: float in [0.4, 1.4]:
-		var list := _thin(local, faces, error)
-		if list.size() < last * 0.7:
-			out[error] = list
-			last = list.size()
-	return out

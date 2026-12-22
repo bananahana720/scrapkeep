@@ -25,12 +25,16 @@ const OUT_DIR := "res://assets/park"
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const TILES := 40
+# This many tiles a side go into one mesh.
+const JOINED := 2
 # A tile this close to a line a ball takes is of the first fineness, or of the second.
 const NEAR_M := [70.0, 210.0]
 const CONCRETE := 2
 # Models that bring their own rock, and how many metres it runs out past the box of their row.
 # The ground they stand on stays plain below them.
-const OWN_ROCK := {"landmark_sinkhole": 10.0, "tailwater_window": 38.0, "pit_haul_lane": 28.0}
+const OWN_ROCK := {"landmark_sinkhole": 10.0, "tailwater_window": 10.0, "pit_haul_lane": 10.0}
+# The same for a wall somebody built.
+const OWN_WALL_M := 2.0
 const THREADS := 7
 const TOOL_FILES := [
 	"res://tools/park_cliff_bake.gd",
@@ -93,13 +97,20 @@ static func bake(map_id: String, only := Rect2()) -> String:
 	var places := PackedVector3Array()
 	var corners := 0
 	var triangles := 0
+	var blocks := {}
 	for index in built.size():
 		if built[index] == null:
 			continue
 		corners += built[index].points.size()
 		triangles += built[index].faces.size() / 3
-		meshes.append(built[index].mesh())
-		places.append(built[index].corner)
+		var block := Vector2i(tiles[index] % TILES, tiles[index] / TILES) / JOINED
+		if not blocks.has(block):
+			blocks[block] = []
+		blocks[block].append(built[index])
+	for block: Vector2i in blocks:
+		var from := Vector3(block.x, 0.0, block.y) * JOINED * CliffMesher.TILE_M - Vector3(CliffShape.HALF, 0.0, CliffShape.HALF)
+		meshes.append(CliffMesher.mesh_of(blocks[block], from))
+		places.append(from)
 	var pack := Resource.new()
 	pack.set_meta(&"tiles", meshes)
 	pack.set_meta(&"places", places)
@@ -159,7 +170,12 @@ static func relay_stones(map_id: String) -> String:
 static func _lay_stones(map_id: String, ground: CliffShape.Ground) -> int:
 	var dir := "%s/%s" % [OUT_DIR, map_id]
 	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
-	var stones := ParkRubble.new(ground, read_skip(dir), map_id).lay(ParkSpill.rows_of(park))
+	var skip := read_skip(dir)
+	# A cell that touches the box even with one corner counts.
+	for row: Dictionary in park.park_rows:
+		if ParkRecipes.lines_ground(row):
+			_leave_out(skip, row, CliffShape.STEP * 0.75)
+	var stones := ParkRubble.new(ground, skip, map_id).lay(ParkSpill.rows_of(park))
 	var file := FileAccess.open_compressed(dir + "/rubble.bin", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if file == null:
 		return -1
@@ -181,7 +197,7 @@ static func _ground_of(map_id: String) -> CliffShape.Ground:
 		return null
 	for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [PARK_DIR, map_id]))["park_rows"]:
 		if String(row.recipe) != "" and row.at is Array and not ParkRecipes.rock_over_ground(row):
-			ground.keep_calm(Vector2(row.at[0], row.at[1]), Vector2(row.size[0], row.size[2]), float(row.yaw_deg))
+			ground.keep_calm(Vector2(row.at[0], row.at[1]), ParkRecipes.floor_of(row), float(row.yaw_deg))
 	return ground
 
 
@@ -203,7 +219,7 @@ static func fineness_of_tiles(path: String) -> PackedInt32Array:
 	return out
 
 
-# Poured concrete, holes and the ground under OWN_ROCK stay as they are.
+# Poured concrete, holes and the ground under OWN_ROCK and built walls stay as they are.
 static func read_ground(dir: String) -> CliffShape.Ground:
 	var file := FileAccess.open_compressed(dir + "/ground.bin", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if file == null:
@@ -222,15 +238,20 @@ static func read_skip(dir: String) -> PackedByteArray:
 			skip[k] = 1
 	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [PARK_DIR, dir.get_file()]))
 	for row: Dictionary in park.park_rows + [park.landmark]:
-		if not OWN_ROCK.has(String(row.recipe)):
-			continue
-		var side := CliffShape.SIDE - 1
-		var half := Vector2(row.size[0], row.size[2]) * 0.5 + Vector2.ONE * float(OWN_ROCK[String(row.recipe)])
-		for k in skip.size():
-			var off := (Vector2(k % side + 0.5, k / side + 0.5) * CliffShape.STEP - Vector2.ONE * CliffShape.HALF - Vector2(row.at[0], row.at[1])).rotated(deg_to_rad(row.yaw_deg))
-			if absf(off.x) < half.x and absf(off.y) < half.y:
-				skip[k] = 1
+		if OWN_ROCK.has(String(row.recipe)):
+			_leave_out(skip, row, OWN_ROCK[String(row.recipe)])
+		elif row.at is Array and ParkRecipes.wall_of_its_own(row):
+			_leave_out(skip, row, OWN_WALL_M)
 	return skip
+
+
+static func _leave_out(skip: PackedByteArray, row: Dictionary, margin: float) -> void:
+	var side := CliffShape.SIDE - 1
+	var half := ParkRecipes.floor_of(row) * 0.5 + Vector2.ONE * margin
+	for k in skip.size():
+		var off := (Vector2(k % side + 0.5, k / side + 0.5) * CliffShape.STEP - Vector2.ONE * CliffShape.HALF - Vector2(row.at[0], row.at[1])).rotated(deg_to_rad(row.yaw_deg))
+		if absf(off.x) < half.x and absf(off.y) < half.y:
+			skip[k] = 1
 
 
 static func tool_sha256() -> String:

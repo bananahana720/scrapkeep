@@ -33,7 +33,7 @@ bool hides_ball(vec3 eye, mat4 view, vec2 pixel) {
 	}
 	float share = eye.z / ball.z;
 	float off = length(eye.xy - ball.xy * share) / (horde_sight_ball.w * share);
-	return smoothstep(0.95, 1.2, off) <= fract(52.982 * fract(dot(pixel, vec2(0.06711, 0.00584))));
+	return smoothstep(1.02, 1.1, off) <= fract(52.982 * fract(dot(pixel, vec2(0.06711, 0.00584))));
 }
 
 void vertex() {

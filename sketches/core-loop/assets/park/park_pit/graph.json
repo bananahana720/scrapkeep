@@ -1,11 +1,11 @@
 {
-  "bake_sha256": "950cf1c770aae14f06c2de4c34ccef5423e6abe1a27f21b1288ee7bb838dc654",
+  "bake_sha256": "e716bc384bd3a9af7e03afd77f23efa394bc0b4241a7e525e1ec1ccb6684ed3c",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 844967,
-  "edges": 304039,
+  "bytes": 843535,
+  "edges": 304074,
   "files": {
-    "deposits.bin": "b274ba7ed64a4a8f104b3a6cea68b028d0ce575e61d2fc0813b3f30426831eaa"
+    "deposits.bin": "f4724f82299e8b60a0143bdda206f951c3f634b6af37ec41c53201b04ab3f6f1"
   },
   "first_failed": "",
   "flags": {
@@ -13,18 +13,18 @@
     "door_ok": 40033,
     "line": 289,
     "open": 40406,
-    "sight_ok": 5899,
+    "sight_ok": 5895,
     "under": 0
   },
   "full_visit_m": 2061,
   "full_visit_ratio": "2.283",
-  "graph_sha256": "01e4634e80e0400f93b8cefbabd5c2f2a67c40d16e8a9bf88696409ce6afa21b",
+  "graph_sha256": "f3ebb8dd7bb7110e8dbfeaf72dcf24170413c4a1e6da83cae0ca98a0eb2d735c",
   "line_errors": [],
   "line_path_nodes": 109,
   "longest_est_m": 3198,
   "map": "park_pit",
   "nodes": 40417,
-  "park_sha256": "0f809eeccd48877b3ad8489af2e86b034b84cf948f778fa2e6ac5bb15afae287",
+  "park_sha256": "00bb1be6edb509ae12bcd564c492505fa0a31ddb0ea7785543f3517f594f403d",
   "pockets": [
     {
       "clear_ring": [],
@@ -229,7 +229,7 @@
     "anchors": [
       {
         "cost": 1044.9,
-        "d_landmark": 366.4,
+        "d_landmark": 366.5,
         "name": "barge_apron",
         "on_route": false,
         "rank": 1,
@@ -269,14 +269,14 @@
       },
       {
         "cost": 781.0,
-        "d_landmark": 326.3,
+        "d_landmark": 332.0,
         "name": "conveyor_gallery_2",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 692.9,
+        "cost": 693.5,
         "d_landmark": 377.9,
         "name": "conveyor_gallery",
         "on_route": false,
@@ -308,7 +308,7 @@
         "viable": false
       },
       {
-        "cost": 537.5,
+        "cost": 538.1,
         "d_landmark": 467.3,
         "name": "west_bench_pad",
         "on_route": false,

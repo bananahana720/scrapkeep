@@ -9,6 +9,8 @@ const PAINT := "res://assets/park/rubble.gdshader"
 const STEP_M := 0.0256
 const DEEP_M := 300.0
 const CHUNK_M := 80.0
+# Stones seen from afar are drawn in larger lots: this many chunks a side.
+const LOT := 2
 # What tools/park_rubble.gd picks from, by number: four blocks, four stones, three heaps, a shelf.
 const MODELS := {
 	"w1": [
@@ -37,7 +39,7 @@ const SMALL_M := 0.35
 # Every small stone is tilted and stretched a little, by no more than this. Blocks lie nearly as they were laid.
 const TILT := 0.17
 const TALLEST := 1.2
-const SEEN_M := 340.0
+const SEEN_M := 380.0
 const SMALL_SEEN_M := 75.0
 
 var _path := ""
@@ -128,9 +130,11 @@ static func _read(path: String, chunks: Array[Dictionary]) -> void:
 	rng.seed = 1
 	var by_key := {}
 	for stone in read_stones(path):
-		var key := chunk_of(stone.x, stone.z)
+		var little: bool = stone.size < SMALL_M
+		var wide := CHUNK_M if little else CHUNK_M * LOT
+		var key := Vector3i(int((stone.x + 800.0) / wide), int((stone.z + 800.0) / wide), int(little))
 		if not by_key.has(key):
-			by_key[key] = {"at": Vector3((key.x + 0.5) * CHUNK_M - 800.0, 0.0, (key.y + 0.5) * CHUNK_M - 800.0), "sets": {}}
+			by_key[key] = {"at": Vector3((key.x + 0.5) * wide - 800.0, 0.0, (key.y + 0.5) * wide - 800.0), "sets": {}}
 			chunks.append(by_key[key])
 		var chunk: Dictionary = by_key[key]
 		var small: bool = stone.kind >= STONES and stone.kind < SCREE
@@ -138,7 +142,7 @@ static func _read(path: String, chunks: Array[Dictionary]) -> void:
 		var lie := Basis.from_euler(Vector3((rng.randf() - 0.5) * tilt, stone.yaw, (rng.randf() - 0.5) * tilt))
 		var stretch := lerpf(0.8, TALLEST, rng.randf())
 		lie = lie.scaled(Vector3(1.0, stretch if small else 1.0, 1.0) * stone.size)
-		var set_id := Vector2i(stone.kind, 1 if stone.size < SMALL_M else 0)
+		var set_id := Vector2i(stone.kind, int(little))
 		if not chunk.sets.has(set_id):
 			chunk.sets[set_id] = PackedFloat32Array()
 		chunk.sets[set_id].append_array([lie.x.x, lie.y.x, lie.z.x, stone.x - chunk.at.x, lie.x.y, lie.y.y, lie.z.y, stone.y, lie.x.z, lie.y.z, lie.z.z, stone.z - chunk.at.z])

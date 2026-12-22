@@ -20,7 +20,7 @@ const STRAY := 0
 # The camera keeps about this far from a steep face.
 const OUT_ALLOWED_M := 0.1
 const TILE_M := 40.0
-# Points this near the side of a tile belong to the next one too, points this near each other are one.
+# One drawn mesh holds several tiles. Points this near the side of a tile belong to the next one too, points this near each other are one.
 const SIDE_M := 2.1
 const WELD_M := 0.04
 
@@ -192,7 +192,7 @@ func _loose(tiles: Array, places: PackedVector3Array) -> PackedVector3Array:
 
 
 static func _to_side(at: Vector3) -> float:
-	return minf(minf(absf(at.x), absf(at.x - TILE_M)), minf(absf(at.z), absf(at.z - TILE_M)))
+	return minf(absf(at.x - snappedf(at.x, TILE_M)), absf(at.z - snappedf(at.z, TILE_M)))
 
 
 static func _at_map_edge(at: Vector3) -> bool:
