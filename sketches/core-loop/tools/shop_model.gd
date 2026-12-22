@@ -4,6 +4,7 @@ const StageDefs := preload("res://src/core/stage_defs.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Activities := preload("res://src/world/activities.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
+const RingRows := preload("res://src/core/ring_rows.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 
 
@@ -52,7 +53,7 @@ static func stage_rows(seeds: Array) -> Array:
 			if not maps.has(map_id):
 				maps[map_id] = Terrain.MAPS[map_id].new()
 			var map = maps[map_id]
-			var price := Fabricators.price(REFERENCE_PART, parts)
+			var price := Fabricators.price(REFERENCE_PART, stage)
 			var gears := _line_cogs(map, float(def.get("scrap_density", 1.0)))
 			var kill_scrap := float(def.get("kill_scrap", 1.0))
 			var kills := int(round(BOT_KILLS * rng.randf_range(1.0 - BOT_JITTER, 1.0 + BOT_JITTER)))
@@ -139,8 +140,8 @@ static func render(rows: Array) -> String:
 	var lines: Array[String] = []
 	lines.append("# Shop price-to-income report (SG16)")
 	lines.append("")
-	lines.append("Report only. No price is proposed or changed (owner item 4). Reference item `%s`, price = Fabricators.price(part, parts held on entering the stage). Income = cog wallet per stage (activities and kills pay scrap and equal cogs). Target band %.1f to %.1f." % [REFERENCE_PART, BAND.x, BAND.y])
-	lines.append("PAY_SCRAP %d, COG_PRICES part_base %s, part_growth %s, part_tier %s." % [Activities.PAY_SCRAP, Fabricators.COG_PRICES["part_base"], Fabricators.COG_PRICES["part_growth"], Fabricators.COG_PRICES["part_tier"]])
+	lines.append("Report only. No price is proposed or changed (owner item 4). Reference item `%s`, price = Fabricators.price(part, stage). Income = cog wallet per stage (activities and kills pay scrap and equal cogs). Target band %.1f to %.1f." % [REFERENCE_PART, BAND.x, BAND.y])
+	lines.append("PAY_SCRAP %d, RingRows stage 1 line %d, repeat growth %s, part_tier %s." % [Activities.PAY_SCRAP, RingRows.base_price(1, "line"), RingRows.LINE_REPEAT_GROWTH, RingRows.PART_TIER_MULT])
 	lines.append("")
 	lines.append("## Per stage, across seeds (min / mean / max)")
 	lines.append("")

@@ -5,7 +5,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Items := preload("res://src/build/items.gd")
 const Parts := preload("res://src/build/parts.gd")
-const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -16,7 +15,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 #   - buying a charge requires cogs even when scrap is plentiful;
 #   - the HUD's wallet reads run.cogs while playing;
 #   - the run summary carries cogs;
-#   - a fabricator hoop's label names cogs and WorldPrompt.parse still reads it as a fabricator;
+#   - a fabricator hoop's ring sign reads cogs and switches between poor and buy states;
 #   - the hoop is the authored recipe (no torus), standing across its line around the trigger band,
 #     and its steel wears the state tint: dark copper short of cogs, amber when you can buy;
 #   - an activity's payout adds cogs beside its mass;
@@ -115,17 +114,20 @@ func _hoop() -> void:
 	var at: Vector3 = _game.ctx.terrain.drop_point(-62.0, -70.0, 0.0)
 	var fab: Dictionary = fabs.add_at(at, Vector3(0.0, 0.0, 1.0), "long_spool")
 	fabs.step(Vector3(0.0, 500.0, 0.0), 0.016, 0, [])
-	var poor: String = fab["text"]
+	var poor_state: String = fabs.sign_state(fab)
+	var poor_words: PackedStringArray = fabs.sign_words(fab)
 	var poor_tint: Array = _tints(fab)
-	var price: int = fabs.price("long_spool", 0)
+	var price: int = fabs.price("long_spool", 1)
 	fabs.step(Vector3(0.0, 500.0, 0.0), 0.016, price + 100, [])
-	var ready: String = fab["text"]
+	var ready_state: String = fabs.sign_state(fab)
+	var ready_words: PackedStringArray = fabs.sign_words(fab)
 	var ready_tint: Array = _tints(fab)
 	_hoop_recipe(fab, poor_tint, ready_tint)
-	var parsed: Dictionary = WorldPrompt.parse(ready)
-	_check("hoop label", poor.contains("need %d cogs (have 0)" % price) and ready.contains("ROLL THROUGH: %d cogs" % price)
-			and not ready.contains("scrap") and parsed["icon"] == "obj_fabricator",
-		"short \"%s\"; ready \"%s\"; parsed icon %s" % [poor.replace("\n", " / "), ready.replace("\n", " / "), parsed["icon"]])
+	var has_prompt: bool = (fab["node"] as Node3D).get_node_or_null("Prompt") != null
+	_check("hoop sign", poor_state == "poor" and ready_state == "buy"
+			and poor_words.has(str(price)) and ready_words.has(str(price))
+			and not " ".join(ready_words).to_lower().contains("scrap") and not has_prompt,
+		"poor=%s %s; ready=%s %s; legacy_prompt=%s" % [poor_state, poor_words, ready_state, ready_words, str(has_prompt)])
 	fabs.clear()
 
 
@@ -139,7 +141,8 @@ func _tints(fab: Dictionary) -> Array:
 # SWAP-WAVE 12-F (2026-10-09): the greybox torus became the recipe hoop; these checks pin the swap.
 func _hoop_recipe(fab: Dictionary, poor_tint: Array, ready_tint: Array) -> void:
 	var node: Node3D = fab["node"]
-	var tori := node.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.mesh is TorusMesh)
+	var tori := node.find_children("*", "MeshInstance3D", true, false).filter(func(m):
+		return m.mesh is TorusMesh and String(m.name) != "InnerAura")
 	var base := node.find_children("fabricator_hoop_*", "MeshInstance3D", false, false)
 	var shells := node.find_children("*", "MeshInstance3D", false, false).filter(func(m): return m.has_meta(RecipeProps.META_FADE))
 	_check("hoop recipe views", tori.is_empty() and base.size() == 2 and shells.size() == RecipeProps.shell_rows("fabricator_hoop").size(),

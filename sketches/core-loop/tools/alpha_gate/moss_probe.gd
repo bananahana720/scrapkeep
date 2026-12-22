@@ -429,14 +429,16 @@ static func _hybrid(tree: SceneTree, game: Node, plant: String) -> Dictionary:
 		checks.scoped = ws.at_station() and not terminal.take("part")
 	game.player.reset_to(sites[0].global_position + Vector3.UP)
 	terminal.step()
-	checks.recast = scrapped and terminal.price() == terminal.RECAST and terminal.take("part") and run.parts.has(part)
+	var recast_cost: int = terminal.recast_price()
+	checks.recast = scrapped and terminal.price() == recast_cost and terminal.take("part") and run.parts.has(part)
 	var cell: Dictionary = terminal.cell()
 	checks.cell = not cell.is_empty() and terminal.take("cell") and run.parts.has(cell.part_id)
 	game.player.reset_to(game.flow.beacon.global_position + Vector3.UP)
 	run.hp = run.max_hp * 0.5
 	terminal.step()
 	var before: int = run.cogs
-	checks.repair = terminal.take("repair") and is_equal_approx(run.hp, run.max_hp * 0.85) and run.cogs == before - 15 and not terminal.draft_done
+	var repair_cost: int = terminal.repair_price()
+	checks.repair = terminal.take("repair") and is_equal_approx(run.hp, run.max_hp * 0.85) and run.cogs == before - repair_cost and not terminal.draft_done
 	game.flow.unseal()
 	await Util.step_frames(tree)
 	var gates = game.build.gates

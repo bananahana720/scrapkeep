@@ -173,7 +173,7 @@ func _sweep() -> void:
 					if String(o.get("cost_kind", "")) == "cogs":
 						cog_offers += 1
 						var tier_of: int = Parts.def(String(o["win"])).tier if Parts.def(String(o["win"])) != null else -1
-						var table := Fabricators.off_shelf_price(tier_of, 0)
+						var table := Fabricators.off_shelf_price(tier_of, int(run.stage))
 						if int(o["cost"]) == table:
 							priced_from_table += 1
 					ladder.append(o)
