@@ -333,8 +333,12 @@ func break_span(phase: int, root: Node3D) -> void:
 	if phase != 3:
 		return
 	_ended = true
+	# The wreck stands while the player rides out, and goes with the park whichever way they leave.
 	var events = get_parent().fleet.events()
-	events.stage_entered.connect(queue_free.unbind(2), CONNECT_ONE_SHOT)
+	events.stage_entered.connect(queue_free.unbind(2))
+	events.stage_content_cleared.connect(queue_free.unbind(1))
+	events.run_ended.connect(queue_free.unbind(1))
+	events.flow_changed.connect(_on_flow_changed)
 	reparent(root, true)
 	# Leave the snap audible, then clear the mix until the gates move.
 	# The river rig holds the music down through the first rush of water.
@@ -362,6 +366,11 @@ func break_span(phase: int, root: Node3D) -> void:
 	blow.tween_property(_lid, "position", Vector3(0, 30, 0), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	blow.tween_property(_lid, "position", Vector3(-15, 5.2, 24), 0.78).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	blow.parallel().tween_property(_lid, "rotation", Vector3(0, 0, PI * 0.5), 0.78)
+
+
+func _on_flow_changed(state: String) -> void:
+	if state == "title":
+		queue_free()
 
 
 func _exit_tree() -> void:

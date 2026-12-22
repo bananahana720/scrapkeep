@@ -211,3 +211,26 @@ export function scanChanges(root, { base, head = null, words }) {
   }
   return leaks;
 }
+
+// quirk: a line added in one commit and removed in the next is still published, so each commit is read.
+export function scanCommits(root, { commits, words }) {
+  const found = new Map();
+  for (const commit of commits) {
+    const [, ...parents] = gitExec(["rev-list", "--parents", "-n1", commit], { cwd: root }).split(
+      " ",
+    );
+    const sides = parents.map(
+      (base) =>
+        new Map(
+          scanChanges(root, { base, head: commit, words }).map((leak) => [
+            `${leak.where} ${leak.why}`,
+            leak,
+          ]),
+        ),
+    );
+    for (const [key, leak] of sides[0] ?? []) {
+      if (sides.every((side) => side.has(key))) found.set(key, leak);
+    }
+  }
+  return [...found.values()];
+}

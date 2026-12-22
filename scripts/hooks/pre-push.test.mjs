@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {
   HIGH_LOAD_RATIO,
   HOOK_BUDGET_S,
@@ -9,6 +13,7 @@ import {
   isHighLoad,
   parseHookArgs,
   parsePushStdin,
+  writtenFiles,
   planHookChecks,
 } from "./pre-push.mjs";
 
@@ -264,4 +269,35 @@ test("a changed script is handed to the load check, and a failure there stops th
   assert.deepEqual(result.ranLabels, ["load(1)"]);
   assert.match(ran[0][0], /load-check\.mjs$/);
   assert.deepEqual(ran[0].slice(1), ["sketches/core-loop/src/a.gd"]);
+});
+
+test("a merged trunk is not loaded again, but what the merge itself changed is", () => {
+  const cwd = mkdtempSync(path.join(os.tmpdir(), "pre-push-merge-"));
+  try {
+    const git = (...args) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
+        cwd,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+    const commit = (file, body) => {
+      writeFileSync(path.join(cwd, file), body);
+      git("add", file);
+      git("commit", "-q", "-m", file);
+    };
+    git("init", "-q", "-b", "main");
+    commit("both.gd", "a\n\n\n\n\n\nz\n");
+    git("branch", "trunk");
+    commit("both.gd", "mine\n\n\n\n\n\nz\n");
+    const published = git("rev-parse", "HEAD");
+    git("switch", "-q", "trunk");
+    commit("theirs.gd", "theirs\n");
+    commit("both.gd", "a\n\n\n\n\n\ntheirs\n");
+    const trunk = git("rev-parse", "HEAD");
+    git("switch", "-q", "main");
+    git("merge", "-q", "--no-edit", "trunk");
+    assert.deepEqual([...writtenFiles(["HEAD", "--not", published, trunk], { cwd })], ["both.gd"]);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
 });

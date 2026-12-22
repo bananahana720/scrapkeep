@@ -143,6 +143,8 @@ func _fight() -> void:
 	if module == _game.boss:
 		module._defeat("ram", _game.player.ball_position())
 		return
+	# The stand-in ball never dodges; this test pins the order of the run, not the ball's survival.
+	_game.run.hp = _game.run.max_hp
 	# The built world-two row selects the real stub module. Break its posture body
 	# through its hit seam; the module emits the boss defeat, then flow advances.
 	var warden = module.warden

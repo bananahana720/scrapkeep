@@ -49,6 +49,7 @@ const BALL_R := 1.0
 const NODE_GAP_M := 6.0
 const DROP_FROM_M := 12.0
 const DROP_MAX_M := 14.0
+# "park/row": who puts it right. A start nobody can meet yet stands here, and comes off once it is met.
 const UNMET := {}
 
 const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3}
