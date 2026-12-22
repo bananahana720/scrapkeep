@@ -2261,7 +2261,7 @@ func _dress_bake() -> void:
 		if role == "warden" or not use_single_pass:
 			InkOutline.apply(self, role, owned)
 		_cache_lod_nodes()
-		apply_shadow_lod(is_shadow_caster_kind() and lod_tier == LodTier.NEAR)
+		apply_shadow_lod(_casts_shadow() and lod_tier == LodTier.NEAR)
 		apply_outline_lod(lod_tier == LodTier.NEAR)
 
 
@@ -2277,8 +2277,13 @@ func is_horde_throttled_clip() -> bool:
 	return _lod_horde_active and not _is_priority
 
 
-# A machine is one mesh, so its shadow costs one draw. A body of twenty parts has to earn it.
+# Always drawn in full, never as one of the distant crowd.
 func is_shadow_caster_kind() -> bool:
+	return _is_priority
+
+
+# A machine is one mesh, so its shadow costs one draw. A body of twenty parts has to earn it.
+func _casts_shadow() -> bool:
 	return _is_priority or machine != null
 
 
@@ -2375,7 +2380,7 @@ func set_lod_tier(next_tier: int) -> void:
 	for col in _lod_colliders:
 		if is_instance_valid(col):
 			col.disabled = far
-	apply_shadow_lod(near and is_shadow_caster_kind() and (not _lod_horde_active or _lod_horde_rank < 2))
+	apply_shadow_lod(near and _casts_shadow() and (not _lod_horde_active or _lod_horde_rank < 2))
 	apply_outline_lod(near and (not _lod_horde_active or _lod_horde_rank < 3))
 	_sync_step_rate()
 
@@ -2459,7 +2464,7 @@ func set_lod_horde_context(rank: int, horde_active: bool, force := false) -> voi
 	if lod_tier == LodTier.FAR:
 		return
 	if lod_tier == LodTier.NEAR:
-		if is_shadow_caster_kind():
+		if _casts_shadow():
 			apply_shadow_lod(not horde_active or rank < 2)
 		apply_outline_lod(not horde_active or rank < 3)
 	_sync_step_rate()

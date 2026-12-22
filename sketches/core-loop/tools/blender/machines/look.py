@@ -50,6 +50,8 @@ for kind in opt.get("kinds", ",".join(world_one.ALL)).split(","):
     sc.display.shading.show_cavity = not black
     sc.display.shading.color_type = "SINGLE" if black else "VERTEX"
     sc.display.shading.single_color = (0, 0, 0)
+    # The game draws the outside of a face only. So does this.
+    sc.display.shading.show_backface_culling = True
     sc.display.render_aa = "16"
     sc.view_settings.view_transform = "Standard"
     sc.world = bpy.data.worlds.new("w")

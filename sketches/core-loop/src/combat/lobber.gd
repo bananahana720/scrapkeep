@@ -205,6 +205,11 @@ func _apply_rest_look() -> void:
 
 
 func muzzle_point() -> Vector3:
+	return machine.mouth() if machine != null else _pouch_point()
+
+
+# It judges cover from here, whatever its arm does.
+func _pouch_point() -> Vector3:
 	return global_position + POUCH * body_size
 
 
@@ -371,7 +376,7 @@ func _wants_cluster(to_ball: Vector3) -> bool:
 func _behind_cover() -> bool:
 	if not is_inside_tree() or get_world_3d() == null:
 		return false
-	var from := muzzle_point()
+	var from := _pouch_point()
 	var to := _ball() + Vector3.UP * 0.5
 	if from.distance_to(to) < 2.5:
 		return false
@@ -395,7 +400,7 @@ func _begin_cluster(to_ball: Vector3) -> void:
 		_cluster_dir, _cluster_dist + 3.0, CLUSTER_SPREAD_DEG * 0.5 + 6.0, CLUSTER_TELEGRAPH, 3.5, CLUSTER_FLIGHT)
 	_cluster_tele.owner_voice = "clank"
 	_cluster_tele.mechanic_tag = "vault_rise"
-	if world_root != null and is_inside_tree():
+	if machine == null and world_root != null and is_inside_tree():
 		FxLibrary.burst(world_root, "steam_puff", muzzle_point(), 6)
 
 
@@ -492,7 +497,8 @@ func _begin_prime_cue() -> void:
 	cue.bind(self)
 	world_root.add_child(cue)
 	_prime_cue = cue
-	FxLibrary.burst(world_root, "steam_puff", muzzle_point(), 4)
+	if machine == null:
+		FxLibrary.burst(world_root, "steam_puff", muzzle_point(), 4)
 
 
 func _clear_prime_cue() -> void:
@@ -601,6 +607,8 @@ func _watch_shot(landing: Vector3, duration: float) -> void:
 	_watch_launch = muzzle_point()
 	if machine != null:
 		machine.show_load(0.0)
+		if world_root != null and is_inside_tree():
+			FxLibrary.burst(world_root, "steam_puff", _watch_launch, 6)
 		return
 	_muzzle.visible = false
 

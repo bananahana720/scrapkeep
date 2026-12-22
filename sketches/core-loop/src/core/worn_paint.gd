@@ -3,12 +3,17 @@ extends RefCounted
 # A mesh from tools/blender/machines says what each face is made of; this says what that looks like here.
 
 const SHADER := preload("res://assets/shaders/worn_surface.gdshader")
+const LAMP := preload("res://assets/shaders/machine_lamp.gdshader")
+const LAMP_WARM := Color("ffe2a6")
+const LAMP_RED := Color("ff3420")
 # Rows of PAINTS in tools/blender/machines/kit.py.
-const PAINTS := [Color("3f8a84"), Color("8f3b24"), Color("2b2d30"), Color("ddcb9a"), Color("c07c26"), Color("46525a")]
+const PAINTS := [Color("3f8a84"), Color("6b3d2c"), Color("2b2d30"), Color("ddcb9a"), Color("c07c26"), Color("46525a")]
 const DUST := Color("9c6b48")
+# A machine between the camera and the ball fades from the second distance to the first.
+const LENS_FADE := Vector2(2.75, 4.5)
 
 static var _material: ShaderMaterial
-static var _glass: StandardMaterial3D
+static var _glass: ShaderMaterial
 
 
 static func reset_for_tests() -> void:
@@ -28,17 +33,20 @@ static func material() -> ShaderMaterial:
 		paints.resize(8)
 		_material.set_shader_parameter("paints", paints)
 		_material.set_shader_parameter("dust_color", DUST)
+		_material.set_shader_parameter("lamp_warm", LAMP_WARM)
+		_material.set_shader_parameter("lens_fade", LENS_FADE)
 	return _material
 
 
-# Dead glass. Whoever draws the warning lights it.
-static func glass() -> StandardMaterial3D:
+# The burning glass of a lamp. Each lamp says for itself how it burns: inst_lamp.
+static func glass() -> ShaderMaterial:
 	if _glass == null:
-		_glass = StandardMaterial3D.new()
+		_glass = ShaderMaterial.new()
+		_glass.shader = LAMP
 		_glass.resource_name = "lamp_glass"
-		_glass.albedo_color = Color("2a0806")
-		_glass.roughness = 0.35
-		_glass.metallic_specular = 0.4
+		_glass.set_shader_parameter("warm", LAMP_WARM)
+		_glass.set_shader_parameter("warning", LAMP_RED)
+		_glass.set_shader_parameter("lens_fade", LENS_FADE)
 	return _glass
 
 

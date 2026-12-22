@@ -151,6 +151,14 @@ func line_up(metres: float, line: Array[String]) -> String:
 	return "%d in a line, %.0f m ahead" % [line.size(), metres]
 
 
+func answer_line(pose_name: String, left: bool) -> String:
+	var done := 0
+	for unit in _line:
+		if is_instance_valid(unit) and unit.machine != null and unit.machine.answer(pose_name, left):
+			done += 1
+	return "%d of %d answer with %s" % [done, _line.size(), pose_name if pose_name != "" else "nothing"]
+
+
 func set_machines(on: bool) -> String:
 	MachineBody.enabled = on
 	return "enemies made from now on wear %s" % ("the built machines" if on else "the old look")

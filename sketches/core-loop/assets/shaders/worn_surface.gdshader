@@ -17,6 +17,8 @@ uniform sampler2D digits : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 dust_color : source_color = vec3(0.52, 0.33, 0.21);
 uniform float dust_amount : hint_range(0.0, 1.0) = 0.6;
 uniform float wet : hint_range(0.0, 1.0) = 0.0;
+// In a crowd the lamp is part of the one mesh. It burns there too.
+uniform vec3 lamp_warm : source_color = vec3(1.0, 0.88, 0.62);
 
 instance uniform vec4 inst_flash_albedo = vec4(1.0, 1.0, 0.85, 0.0);
 // 0 is the top coat as issued, 1 is all of it gone.
@@ -64,7 +66,7 @@ void fragment() {
 	float low = clamp((fract(row) - 0.1) / 0.8, 0.0, 1.0);
 	vec2 plate = COLOR.rg;
 	float wear = kind == NUMBER ? 0.0 : COLOR.r;
-	float sky = kind == NUMBER ? 1.0 : COLOR.g;
+	float sky = kind == NUMBER ? 0.85 : COLOR.g;
 	float oil = COLOR.b;
 
 	vec4 chips = scan(UV, 1.1, 2.0);
@@ -78,8 +80,8 @@ void fragment() {
 	vec4 iron = scan(UV, 1.6, 3.0);
 	float iron_tone = grey(iron.rgb) / 0.057;
 	vec4 worked = texture(surface_nr, vec3(UV / 0.9, 0.0));
-	vec3 bare = vec3(0.50, 0.485, 0.46) * mix(0.62, 1.0, clamp(iron_tone, 0.0, 1.5));
-	vec3 bright = vec3(0.74, 0.72, 0.68);
+	vec3 bare = vec3(0.56, 0.525, 0.47) * mix(0.62, 1.0, clamp(iron_tone, 0.0, 1.5));
+	vec3 bright = vec3(0.80, 0.76, 0.69);
 	vec4 rust_a = scan(UV, 1.2, 3.0);
 	vec4 rust_b = scan(UV, 1.6, 4.0);
 	vec3 rusty = mix(rust_a.rgb * 0.9, rust_b.rgb * 0.85, smoothstep(0.35, 0.6, broad.a));
@@ -124,7 +126,7 @@ void fragment() {
 			gone = primer;
 			under = vec3(0.035, 0.037, 0.045);
 		}
-		col = mix(fresh, vec3(0.20, 0.052, 0.028), primer);
+		col = mix(fresh, vec3(0.145, 0.052, 0.030), primer);
 		col = mix(col, under, gone);
 		rough = mix(kind == ENAMEL ? 0.24 : 0.56 + 0.16 * (1.0 - skin.a), mix(0.82, 0.50, rubbed), gone);
 		metal = gone * rubbed * 0.35;
@@ -136,7 +138,7 @@ void fragment() {
 		float shine = touched * sky;
 		col = mix(col, bright, shine * 0.8);
 		rough = mix(mix(0.62, 0.46, shine), 0.85, old);
-		metal = 0.35 * (1.0 - old);
+		metal = 0.12 * (1.0 - old);
 	} else if (kind == CAST) {
 		col = vec3(0.075, 0.072, 0.070) * mix(0.7, 1.35, clamp(iron_tone * 0.6, 0.0, 1.0));
 		float old = smoothstep(0.50, 0.75, weak + 0.25 * low);
@@ -153,7 +155,7 @@ void fragment() {
 		bump_depth = 1.1;
 	} else if (kind == RUBBER) {
 		float grain = grey(scan(UV, 0.6, 5.0).rgb) / 0.032;
-		col = vec3(0.028, 0.027, 0.026) * mix(0.75, 1.3, clamp(grain * 0.6, 0.0, 1.0)) + vec3(0.03) * wear;
+		col = vec3(0.050, 0.047, 0.044) * mix(0.75, 1.3, clamp(grain * 0.6, 0.0, 1.0)) + vec3(0.03) * wear;
 		rough = 0.84;
 		bump = texture(surface_nr, vec3(UV / 0.6, 5.0)).rgb;
 		bump_depth = 0.5;
@@ -193,6 +195,10 @@ void fragment() {
 		col = vec3(0.020, 0.024, 0.026);
 		rough = 0.07;
 		bump_depth = 0.0;
+		// Glass with the first paint is a lamp, any other is a window.
+		if (paint == 0) {
+			EMISSION = lamp_warm;
+		}
 	}
 
 	if (kind != GLASS) {

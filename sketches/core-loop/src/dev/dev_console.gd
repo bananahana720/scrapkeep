@@ -403,6 +403,8 @@ func _register() -> void:
 		return fight.spawn(args[0], DevCommands.whole(args, 1, 1), DevCommands.word(args, 2, ""), arrive))
 	commands.add("lineup", "<metres> <kind> [kind...]", "one of each side by side, so far in front of the ball", func(args: Array[String]):
 		return fight.line_up(args[0].to_float(), args.slice(1)) if args.size() > 1 else "!lineup <metres> <kind> [kind...]")
+	commands.add("answer", "[crouch|lean|hop|open|stumble|gather|wave|brace|hang] [left]", "hold the line-up in one of the poses that answer a ball; no name lets go", func(args: Array[String]):
+		return fight.answer_line(DevCommands.word(args, 0, ""), DevCommands.word(args, 1, "") == "left"))
 	commands.add("machines", "[on|off]", "whether new enemies wear the built machines or the old look", func(args: Array[String]):
 		return fight.set_machines(DevCommands.flag(args, 0, fight.MachineBody.enabled)))
 	commands.add("kinds", "[world]", "list enemy kinds, optionally for one world", func(args: Array[String]):

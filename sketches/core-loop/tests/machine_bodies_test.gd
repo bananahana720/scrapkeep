@@ -1,0 +1,245 @@
+extends SceneTree
+# The crew machines in assets/models/machines: what stands in the fight, that it changes nothing about
+# the fight, what a hit and a far view make of it, and that its parts come off and come back.
+
+const Game := preload("res://src/game.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
+const T := preload("res://tests/support/t.gd")
+
+const NEAR_TRIANGLES := 10000
+# The skin and the glass of its lamp.
+const DRAWS := 2
+const ANSWERS := {
+	"chaser": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
+	"lobber": ["wave", "hang"],
+}
+
+# Metres from the ball at which each starts a blow by itself.
+const CLOSE := {"chaser": 8.0, "lobber": 15.0}
+
+var _game
+var _t := T.new("machine_bodies_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+
+func _boot() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "slice"
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	_game.ctx.calm = true
+	_game.ctx.rng.seed = 11
+	_game.player.source = Intent.Scripted.new()
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	_game.run.set_max_hp(99999.0)
+	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
+	var spawn: Vector3 = _game.ctx.terrain.spawn_point(1)
+	_game.player.reset_to(_game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05))
+	_game.player.body().freeze = true
+	await _frames(3)
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+
+
+func _spawn(kind: String, metres := 15.0) -> Enemy:
+	var at: Vector3 = _game.player.ball_position() + Vector3(metres, 0.0, 0.0)
+	var enemy = _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(at.x, at.z, 2.1))
+	for i in 90:
+		if enemy.is_on_floor():
+			break
+		await _frames(1)
+	enemy.hp = 100000.0
+	enemy.max_hp = 100000.0
+	return enemy
+
+
+func _until_windup(enemy, ticks: int) -> bool:
+	for i in ticks:
+		if enemy.attack_phase_now() == TelegraphRecord.PHASE_STARTUP:
+			return true
+		await physics_frame
+	return false
+
+
+func _run() -> void:
+	await _boot()
+	for kind: String in MachineBody.BUILT:
+		await _stands(kind)
+		await _comes_apart(kind)
+		await _answers(kind)
+	await _throw()
+	await _interrupted()
+	await _reduced_motion()
+	_game.free()
+	_game = null
+	for kind: String in MachineBody.BUILT:
+		await _same_fight(kind)
+	quit(_t.verdict())
+
+
+func _stands(kind: String) -> void:
+	var enemy := await _spawn(kind)
+	var machine = enemy.machine
+	if not _t.check("%s is a crew machine" % kind, machine != null):
+		enemy.free()
+		return
+	var draws := 0
+	var triangles := 0
+	for part: MeshInstance3D in enemy.visual_root().find_children("*", "MeshInstance3D", true, false):
+		draws += part.mesh.get_surface_count()
+		triangles += part.mesh.get_faces().size() / 3
+	_t.check("%s is one skinned mesh" % kind, draws <= DRAWS and triangles > 1000 and triangles <= NEAR_TRIANGLES,
+		"%d draws, %d triangles" % [draws, triangles])
+	_t.eq("%s adds no body of its own to the physics" % kind, machine.find_children("*", "CollisionObject3D", true, false).size(), 0)
+	_t.check("%s carries one warning lamp" % kind, machine.find_children("WarningLamp", "Node3D", true, false).size() == 1)
+	var low := INF
+	for point in machine.crowd_mesh(enemy.reaction_pivot).get_faces():
+		low = minf(low, point.y)
+	_t.near("%s stands on the ground its collider stands on" % kind, low, -enemy.half_height, 0.08)
+	_t.check("%s is lit by a hit" % kind, enemy.shader_instances().has(machine.skin))
+	enemy.flash()
+	var flash = machine.skin.get_instance_shader_parameter("inst_flash_albedo")
+	_t.check("%s whitens on the hit tick and stays readable" % kind, flash is Vector4 and flash.w > 0.0 and flash.w < 0.55, str(flash))
+	_t.check("%s keeps its place in the crowd's one draw" % kind,
+		not enemy.is_shadow_caster_kind() and _game.combat.horde_pool.has_dressing(kind))
+	enemy.free()
+
+
+func _comes_apart(kind: String) -> void:
+	var enemy := await _spawn(kind)
+	var machine = enemy.machine
+	var whole: Array = machine.parts()
+	_t.check("%s breaks into big parts, a tool among them" % kind,
+		whole.size() >= 4 and whole.any(func(part): return part.tool), str(whole.map(func(part): return part.name)))
+	var near := true
+	for part in whole:
+		near = near and (part.at.origin as Vector3).distance_to(enemy.global_position) < 5.0
+	_t.check("%s hands its parts over where they are" % kind, near)
+	var tool: Dictionary = whole.filter(func(part): return part.tool)[0]
+	var loose: Node3D = machine.take_off(tool.name)
+	_t.check("%s gives up its tool once" % kind, loose != null and machine.take_off(tool.name) == null
+		and machine.parts().size() < whole.size() and loose.transform.is_equal_approx(tool.at))
+	if loose != null:
+		loose.free()
+	machine.settle()
+	_t.eq("%s has everything again in its next life" % kind, machine.parts().size(), whole.size())
+	enemy.free()
+
+
+func _answers(kind: String) -> void:
+	var enemy := await _spawn(kind)
+	enemy.set_physics_process(false)
+	var machine = enemy.machine
+	var missing := []
+	for pose: String in ANSWERS.get(kind, ["hang"]):
+		if not machine.answer(pose):
+			missing.append(pose)
+	_t.check("%s has every pose it is asked for" % kind, missing.is_empty(), str(missing))
+	_t.check("%s says so when it has no such pose" % kind, not machine.answer("no such pose"))
+	machine.answer("")
+	enemy.free()
+
+
+# The stones lie in the bucket until the blow, leave from its mouth at the top of the swing and are
+# loaded again before the next one.
+func _throw() -> void:
+	var enemy = await _spawn("lobber")
+	var machine = enemy.machine
+	var ready := true
+	var top := 0.0
+	var red := 0.0
+	for i in 600:
+		await physics_frame
+		if enemy.shots > 0:
+			break
+		ready = ready and machine.parts().any(func(part): return part.name == "load")
+		red = maxf(red, float(machine.skin.get_instance_shader_parameter("inst_lamp")))
+	top = enemy.muzzle_point().y - (enemy.global_position.y - enemy.half_height)
+	var bucket: Node3D = machine.skeleton.find_child("Muzzle", true, false)
+	_t.check("the stones lie in the bucket until it throws", ready and enemy.shots == 1)
+	_t.check("the lamp is red before the throw", red > 0.99, str(red))
+	_t.check("they leave from high up", top > 4.0, "%.2f m above its wheels" % top)
+	_t.check("they leave from the bucket", bucket != null and bucket.global_position.distance_to(enemy.muzzle_point()) < 0.6,
+		"%.2f m apart" % (bucket.global_position.distance_to(enemy.muzzle_point()) if bucket != null else INF))
+	_t.check("the bucket is empty after it", not machine.parts().any(func(part): return part.name == "load"))
+	var warned := await _until_windup(enemy, 600)
+	_t.check("it is loaded again when the next warning begins", warned and machine.parts().any(func(part): return part.name == "load"))
+	enemy.free()
+
+
+# A blow that is broken off leaves neither the pose nor the red lamp standing.
+func _interrupted() -> void:
+	for kind in ["chaser", "lobber"]:
+		var enemy = await _spawn(kind, CLOSE[kind])
+		await _until_windup(enemy, 600)
+		await _frames(24)
+		_t.eq("%s is winding up" % kind, enemy.machine.clip, "windup")
+		enemy.knockdown(1.0, Vector3.RIGHT)
+		await _frames(45)
+		_t.check("%s drops the wind-up and the red with it" % kind,
+			enemy.machine.clip != "windup" and float(enemy.machine.skin.get_instance_shader_parameter("inst_lamp")) < 0.01,
+			"%s, lamp %s" % [enemy.machine.clip, enemy.machine.skin.get_instance_shader_parameter("inst_lamp")])
+		enemy.free()
+
+
+# Nothing trembles or sways at rest with reduced motion.
+func _reduced_motion() -> void:
+	var before := EnemyMotion.motion_scale
+	EnemyMotion.motion_scale = 0.0
+	var enemy = await _spawn("lobber")
+	await _frames(60)
+	var bone: int = enemy.machine.skeleton.find_bone("LobberBucket")
+	var at: Transform3D = enemy.machine.skeleton.get_bone_global_pose(bone)
+	var moved := 0.0
+	for i in 30:
+		await physics_frame
+		moved = maxf(moved, enemy.machine.skeleton.get_bone_global_pose(bone).origin.distance_to(at.origin))
+	_t.check("reduced motion rests still", enemy.machine.clip == "rest" and moved < 0.001, "%s, %.4f m" % [enemy.machine.clip, moved])
+	EnemyMotion.motion_scale = before
+	enemy.free()
+
+
+# The same seconds with the machine and with the body it replaced: the fight must not know the difference.
+func _same_fight(kind: String) -> void:
+	var traces := []
+	for on in [true, false]:
+		MachineBody.enabled = on
+		await _boot()
+		var enemy = await _spawn(kind, CLOSE[kind])
+		var shape: CollisionShape3D = enemy.find_children("*", "CollisionShape3D", true, false)[0]
+		var trace := []
+		for frame in 600:
+			if frame == 400:
+				enemy.knock(Vector3.RIGHT, 14.0)
+			await physics_frame
+			var warning = enemy.telegraph()
+			trace.append([enemy.global_position, enemy.velocity, shape.global_transform, enemy.collision_layer, enemy.collision_mask,
+				{} if warning == null else warning.descriptor(), enemy.attack_phase_now(), enemy.attack_progress(), enemy.radius,
+				enemy.half_height, enemy.weight])
+		traces.append(trace)
+		_game.free()
+		_game = null
+	MachineBody.enabled = true
+	_t.check("%s attacked while it was watched" % kind, traces[0].any(func(tick): return tick[6] == TelegraphRecord.PHASE_STARTUP))
+	var first := -1
+	for frame in traces[0].size():
+		if traces[0][frame] != traces[1][frame]:
+			first = frame
+			break
+	_t.check("%s fights exactly as the body it replaced" % kind, first < 0,
+		"" if first < 0 else "tick %d: %s versus %s" % [first, traces[0][first], traces[1][first]])

@@ -144,12 +144,16 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		if kind in ["ballast_heavy", "gap_net"]:
 			_rim_parts = parts
 		EnemyModelKit.dress_enamel(kind, _material)
-		_eye = CrewLamp.fit(reaction_pivot, kind, world_root)
+		# A crew machine has its own lamp.
+		if machine == null:
+			_eye = CrewLamp.fit(reaction_pivot, kind, world_root)
 	else:
 		radius = CREW_RADIUS
 		half_height = CREW_HALF
 		if _crew != null and is_instance_valid(_crew):
 			_crew.visible = true
+		if machine != null:
+			machine.settle()
 		_reset_tool_for_pool()
 		if _eye != null and is_instance_valid(_eye):
 			_eye.visible = true
@@ -157,7 +161,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	if walk_speed > 0.0 and not kind in GAIT_SKIP:
 		if _gait == null:
 			_gait = EnemyGait.new()
-		_gait.steps = not EnemyClips.ROWS.has(kind) and Roster.CHASSIS.get(kind, {}).get("move_class", "") != "airborne"
+		_gait.steps = machine == null and not EnemyClips.ROWS.has(kind) and Roster.CHASSIS.get(kind, {}).get("move_class", "") != "airborne"
 		_sync_counter_reaction_bus()
 
 

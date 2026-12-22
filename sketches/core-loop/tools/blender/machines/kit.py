@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SKETCH = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 MATERIALS = ["painted", "steel", "cast", "rust", "rubber", "canvas", "timber", "brass", "glass", "rope", "enamel", "number", "stone"]
 PAINTS = ["petrol", "red_lead", "graphite", "cream", "ochre", "slate"]
-POSES = ["rest", "notice", "windup", "strike", "spent", "work", "off", "crouch", "stumble", "wave", "brace", "hang"]
+POSES = ["rest", "notice", "windup", "strike", "spent", "work", "off", "crouch", "stumble", "wave", "brace", "hang", "gather", "release", "lean", "hop", "open"]
 # Dust reaches this high, in metres.
 LOW = 1.3
 # Close-up only.
@@ -418,7 +418,7 @@ class Part:
             bm.verts.new(Vector(centre) + Vector((v.x * 1.15, v.y, v.z * 0.85)) * r * roll.uniform(0.85, 1.05))
         bmesh.ops.convex_hull(bm, input=bm.verts)
         bm.normal_update()
-        middle = Vector(centre)
+        middle = sum((v.co for v in bm.verts), Vector()) / len(bm.verts)
         for f in bm.faces:
             ring = [v.co.copy() for v in f.verts]
             if f.normal.dot(f.calc_center_median() - middle) < 0:
@@ -553,7 +553,7 @@ class Machine:
 
     def lamp(self, part, loc, aim, size=1.0, stalk=None):
         """The head: the one warning lamp on a joint, so that it can look at things. A cream barrel with
-        a tail vane behind, a hood in front. The glass is dead until the strike is coming."""
+        a tail vane behind, a hood in front. The game burns it: warm, and red for a blow."""
         base = self.parts[part]
         loc, aim = Vector(loc), Vector(aim).normalized()
         foot = loc - Vector((0, 0, 0.24 * size))
@@ -567,19 +567,21 @@ class Machine:
         m.translation = loc
         with p.on(m @ Matrix.Scale(size, 4)):
             p.lathe([(-0.40, 0), (-0.40, 0.07), (-0.33, 0.115), (-0.06, 0.150), (0.0, 0.150)], (0, 0, 0), None, 18, "painted", "cream", smooth=50)
-            p.lathe([(-0.02, 0.150), (0.0, 0.172), (0.08, 0.180), (0.08, 0.14), (0.03, 0.13)], (0, 0, 0), None, 18, "cast", "graphite")
+            # A light ring, then a dark dish round the lamp: this is what finds the machine from far away.
+            p.lathe([(-0.03, 0.150), (0.02, 0.245), (0.07, 0.258), (0.075, 0.226)], (0, 0, 0), None, 18, "painted", "cream", wear=0.3)
+            p.lathe([(0.075, 0.226), (0.03, 0.13)], (0, 0, 0), None, 18, "cast")
             p.lens = True
             p.lathe([(0.03, 0.13), (0.075, 0.115), (0.115, 0.07), (0.13, 0)], (0, 0, 0), None, 18, "glass", smooth=80)
             p.lens = False
             # The hood is a bent half sleeve above the glass. frame() puts up along +Y here.
-            p.lathe([(0.05, 0.186), (0.36, 0.205), (0.36, 0.188), (0.05, 0.168)], (0, 0, 0), None, 12, "painted", "cream", arc=200, start=-10)
+            p.lathe([(0.03, 0.262), (0.25, 0.270), (0.25, 0.250), (0.03, 0.238)], (0, 0, 0), None, 12, "painted", "cream", arc=200, start=-10)
             # The vane shows from behind and from the side which way it points.
             p.plate([(0.0, -0.36), (0.19, -0.44), (0.19, -0.66), (0.0, -0.56), (-0.09, -0.60), (-0.09, -0.42)], 0.03,
                     Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))), "painted", "cream", 0.006, edge=0.012)
             with p.detail():
-                for g in (0, 45, 90, 135):
+                for g in (0, 90):
                     c, s = math.cos(math.radians(g)), math.sin(math.radians(g))
-                    p.tube([(c * 0.165, s * 0.165, 0.07), (c * 0.13, s * 0.13, 0.15), (0, 0, 0.19), (-c * 0.13, -s * 0.13, 0.15), (-c * 0.165, -s * 0.165, 0.07)], 0.008, 5, "steel", steps=2)
+                    p.tube([(c * 0.228, s * 0.228, 0.072), (c * 0.13, s * 0.13, 0.15), (0, 0, 0.19), (-c * 0.13, -s * 0.13, 0.15), (-c * 0.228, -s * 0.228, 0.072)], 0.008, 5, "steel", steps=2)
         self.look = [["look", "Look", 0.3]]
         self.socket("WarningLamp", loc + aim * 0.1 * size, "Look", aim)
 
