@@ -263,7 +263,8 @@ export const LIGHT_OWNERS = {
   },
   "src/presentation/heat_view.gd": {
     sites: 1,
-    owner: "six lights that go to the nearest fires and one on the glowing ball, under presentation, session-lived",
+    owner:
+      "six lights that go to the nearest fires and one on the glowing ball, under presentation, session-lived",
   },
   "src/presentation/world_look.gd": {
     sites: 3,
