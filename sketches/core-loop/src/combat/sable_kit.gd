@@ -17,6 +17,10 @@ const Weapons := preload("res://src/combat/weapons.gd")
 
 const PLACES := 6
 const WIRE_RADIUS := 0.1
+const BOLT_WIDTH := 0.5
+const FORK_WIDTH := 0.22
+const SPARK_WIDTH := 0.09
+const BOLT_HEIGHT := 26.0
 
 var ctx
 var combat
@@ -192,20 +196,21 @@ func _yard_hook() -> void:
 func _step_storm(delta: float) -> void:
 	_storm_rest = maxf(0.0, _storm_rest - delta)
 	_spark -= delta
-	if not ctx.player.storming() or _spark > 0.0:
+	var full: bool = _drum >= 1.0 and ctx.player.tree.knob("storm_drum")
+	if (not ctx.player.storming() and not full) or _spark > 0.0:
 		return
 	_spark = Weapons.STORM_SPARK_S
 	_spark_turn += 2.4
 	var ball: Vector3 = ctx.player.ball_position()
 	var side := Vector3(cos(_spark_turn), 0.3, sin(_spark_turn))
-	combat.effects.arc(ball + side * 1.2, ball + side.rotated(Vector3.UP, 1.2) * 2.6, Palette.ARC)
+	combat.effects.bolt(ball + side * 1.2, ball + side.rotated(Vector3.UP, 1.2) * 2.4, Palette.ARC, SPARK_WIDTH)
 
 
 func _storm_hit(at: Vector3) -> void:
 	if not ctx.player.storming() or _storm_rest > 0.0:
 		return
 	_storm_rest = Weapons.STORM_REST
-	combat.discharge_at(at, Weapons.DISCHARGE_FULL_SPEED * Weapons.STORM_FORCE)
+	_strike(at, Weapons.DISCHARGE_FULL_SPEED * Weapons.STORM_FORCE, 0.5)
 
 
 func _step_ride(from: Vector3, to: Vector3) -> void:
@@ -241,7 +246,7 @@ func _call_home(at: Vector3) -> void:
 	var foot := Vector2(at.x, at.z)
 	var damage: float = Weapons.CALL_DAMAGE * combat.damage_mod(Weapons.PYLON_TURRET)
 	for place in from:
-		combat.effects.arc(place, at, Palette.ARC)
+		combat.effects.bolt(place, at, Palette.ARC, FORK_WIDTH)
 		var start := Vector2(place.x, place.z)
 		for enemy in combat.nearest_enemies((place + at) * 0.5, place.distance_to(at) * 0.5 + 6.0, 24):
 			var spot := Vector2(enemy.global_position.x, enemy.global_position.z)
@@ -251,10 +256,20 @@ func _call_home(at: Vector3) -> void:
 			struck[enemy] = true
 			combat.effects.arc(at, enemy.global_position, Palette.ARC)
 			combat.apply_kit_hit(enemy, "arc", damage, Vector3.UP, {"knock": 0.0, "source": "special", "impact": "arc"})
-	combat.discharge_at(at, Weapons.DISCHARGE_FULL_SPEED * Weapons.CALL_FORCE * from.size())
+	_strike(at, Weapons.DISCHARGE_FULL_SPEED * Weapons.CALL_FORCE * from.size(), 1.0)
 	_walls.clear()
 	combat.poles.use_up()
 	ctx.player.keep_chain()
+
+
+# A discharge that comes down as lightning, with a fork to every machine it reaches.
+func _strike(at: Vector3, speed: float, size: float) -> void:
+	var burst: Dictionary = combat.discharge_preview(speed)
+	combat.effects.bolt(at + Vector3.UP * BOLT_HEIGHT, at, Palette.ARC, BOLT_WIDTH * size)
+	for enemy in combat.nearest_enemies(at, burst["radius"], burst["targets"]):
+		combat.effects.bolt(at + Vector3.UP, enemy.global_position, Palette.ARC, FORK_WIDTH)
+	combat.effects.shockwave(at, burst["radius"], Palette.ARC)
+	combat.discharge_at(at, speed)
 
 
 func _let_go(at: Vector3) -> void:
@@ -262,5 +277,5 @@ func _let_go(at: Vector3) -> void:
 		return
 	var full := _drum
 	_drum = 0.0
-	combat.discharge_at(at, full * Weapons.DRUM_FORCE * Weapons.DISCHARGE_FULL_SPEED)
+	_strike(at, full * Weapons.DRUM_FORCE * Weapons.DISCHARGE_FULL_SPEED, full)
 	ctx.player.keep_chain()

@@ -148,6 +148,7 @@ func _drum(hz: int, first: String) -> void:
 	_t.check("rolling fills the drum, %s" % named, part > 0.2 and part < 0.8, "%.2f" % part)
 	await _wait(3.5)
 	_t.check("up to full, %s" % named, is_equal_approx(_combat.sable.charge(), 1.0), "%.2f" % _combat.sable.charge())
+	_t.check("and a full one crackles, %s" % named, _combat.effects.live_mark_count() > 1)
 	var ahead: Vector3 = _player.ball_position() + Vector3(0.0, 0.5, -14.0)
 	_machine(ahead)
 	var beside := _machine(ahead + Vector3(8.0, 0.0, 0.0))
@@ -160,4 +161,5 @@ func _drum(hz: int, first: String) -> void:
 	_source.hold = {}
 	await _roll(0.0)
 	await _wait(Weapons.DRUM_RUNS_OUT + 0.2)
+	_t.eq("an empty one is quiet, %s" % named, _combat.effects.live_mark_count(), 0)
 	_t.check("standing still it runs out, %s" % named, is_zero_approx(_combat.sable.charge()), "%.2f" % _combat.sable.charge())
