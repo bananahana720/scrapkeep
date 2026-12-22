@@ -1604,6 +1604,10 @@ func layout(size: Vector2) -> void:
 			chain_counter.position = Vector2(ability_bar.position.x + bar_size.x + BOTTOM_GAP, slot_mid - chain_counter.size.y * 0.5)
 	if pickup_lines != null:
 		pickup_lines.layout(size, PanelFx.POP_ROWS)
+		# Over the gauge and the purse, not across them.
+		for piece in [_health, _cogs]:
+			if piece != null:
+				pickup_lines.position.y = minf(pickup_lines.position.y, piece.position.y - pickup_lines.size.y)
 	if nixie_rail != null:
 		nixie_rail.place(Vector2(size.x - MARGIN, bottom.end.y - NixieRail.FLOOR))
 		if consumable_slot != null:
