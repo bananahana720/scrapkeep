@@ -1,189 +1,195 @@
-# smoke: solo timeout=360s (about 20 drives of the Dam's powerhouse pipes)
+# smoke: solo timeout=600s (about 20 drives of the Dam's powerhouse from the canal's lip)
 extends SceneTree
 
-const Game := preload("res://src/game.gd")
-const Intent := preload("res://src/movement/intent.gd")
-const StageLocks := preload("res://src/world/stage_locks.gd")
+const Drive := preload("res://tools/support/powerhouse_drive.gd")
+const Lines := preload("res://tools/support/powerhouse_lines.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The powerhouse pipes (park_dam.json pipe_rows), driven on the real Dam: up the red ramp, over the
-# roof, down the flowing spill pipe and out into the Warden's yard. The ball starts at the ramp on
-# three lanes at four speeds, the view turns with the travel as a player's would, and the drive is
-# read at the ramp foot, at the pipe's mouth and on the Warden's line. The test prints that table.
-#  - every row is accepted;
-#  - every drive reaches the yard, and at least 9 of 12 leave the pipe faster than they came to the
-#    ramp (the slice test fails a design under 7 in 10);
-#  - the same entry ends differently for a driver who boosts, brakes or steers;
-#  - a kicker ridden shatters and pays its scrap once;
-#  - the crane's hook is out of the harpoon's reach while the crane line is unfinished.
-# Planted: the same drive on a dry pipe must not leave faster than it came, so the speed check is
-# shown to fail before its passes are trusted.
+# The Dam's powerhouse (park_dam.json pipe_rows), driven by keyboard lines from the canal's lip
+# (tools/support/powerhouse_lines.gd). Each promise is checked and then shown to fail with its
+# mechanism taken away:
+#  - two ways, one landing: over the roof and through the hall both leave by the west side and reach
+#    the Warden; planted, a way-in door that will not break keeps the ball from the hall's exit;
+#  - an overshoot of the landing is turned back toward the fight; planted, without the banked wall
+#    it runs on west;
+#  - the roof grate gives way under a jump and a slam and holds under a ball that only rolls over it;
+#    planted, a grate that asks no weight breaks under the rolling ball;
+#  - the high road is reached from the crest and leaves higher than the roof way; planted, without
+#    its kick the same keys stay low;
+#  - skill pays: holding forward only is the slowest way out, and a boost, the grate and the high
+#    road each leave faster;
+#  - the ball is never hidden: every face of the building carries the see-through cut; planted, a
+#    plain mesh does not.
+# The harpoon also cannot take the gantry's hook, which no line may hang from.
 
-const LANES: Array[float] = [115.0, 124.0, 133.0]
-const SPEEDS: Array[float] = [22.0, 32.0, 40.0, 46.0]
-const START_Z := 399.0
-const LIP_Z := 215.0
-const LIP_SPEED := 14.0
-## The lane from the canyon lip that clears the gate standing on it.
-const LIP_LANE := 135.0
-const FOOT_Z := 420.0
-const MOUTH_X := 15.0
-const WARDEN_X := -8.0
-const PAST_Z := 500.0
-const DRIVE_S := 22.0
-const TURN_RATE := 150.0
+## The roof stands at 20; a way out below this left by the hall's door.
+const HALL_EXIT_Y := 16.0
+## Both ways come down and roll on at the Warden at least this fast.
+const ROLL_MPS := 25.0
+## The hall's last door throws the ball out at least this fast.
+const HALL_MPS := 50.0
+## What a skilled way out adds over holding forward.
+const PAYS_MPS := 3.0
+## How far west an overshoot may run before the wall has turned it.
+const TURNED_X := -30.0
 
 var _t := T.new("pipe_works_test")
-var _game
-var _rows: Array
+var _game: Node
+var _park: Dictionary
+var _lines: Dictionary
 
 
 func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _boot() -> void:
-	StageLocks.active = false
-	_game = Game.new()
-	_game.test_mode = true
-	_game.table = "park"
-	root.add_child(_game)
-	await process_frame
-	_game.player.source = Intent.Scripted.new()
-	_game.flow.press_start()
-	_game.flow.choose_class(0)
-	for i in 120:
-		await physics_frame
-	_game.ctx.calm = true
-	_game.run.set_max_hp(99999.0)
-	_rows = _game.ctx.terrain.map().park["pipe_rows"]
-
-
 func _run() -> void:
 	seed(1)
-	await _boot()
-	for row: Dictionary in _rows:
+	_game = await Drive.boot(self)
+	_park = _game.ctx.terrain.map().park
+	_lines = Lines.all()
+	for row: Dictionary in _park["pipe_rows"]:
 		_t.eq("row %s is accepted" % row["id"], PipeWorks.validate_row(row), "")
-	await _main_line()
-	await _from_the_lip()
-	await _inputs_matter()
-	await _kicker()
-	_hook_out_of_reach()
-	await _dry_pipe()
-	quit(_t.verdict())
-
-
-func _main_line() -> void:
-	var faster := 0
-	print("lane speed | ramp foot, pipe mouth, Warden line, seconds")
-	for lane in LANES:
-		for speed in SPEEDS:
-			var d: Dictionary = await _drive(lane, speed)
-			print("x%.0f %.0f | %.0f, %.0f, %.0f, %.1f" % [lane, speed, d.foot, d.mouth, d.warden, d.seconds])
-			_t.check("x%.0f %.0f reaches the yard" % [lane, speed], d.warden > 0.0)
-			faster += int(d.mouth > d.foot)
-	_t.check("drives leaving faster than they came", faster >= 9, "%d of 12" % faster)
-
-
-func _from_the_lip() -> void:
-	var d: Dictionary = await _drive(LIP_LANE, LIP_SPEED, "", LIP_Z)
-	print("lip x%.0f | %.0f, %.0f, %.0f, %.1f" % [LIP_LANE, d.foot, d.mouth, d.warden, d.seconds])
-	_t.check("from the lip the ball runs the whole line", d.warden > 0.0 and d.mouth > d.foot,
-		"ramp foot %.0f, pipe mouth %.0f" % [d.foot, d.mouth])
-
-
-func _inputs_matter() -> void:
-	var plain: Dictionary = await _drive(124.0, 40.0)
-	for name: String in ["boost", "brake", "steer"]:
-		var other: Dictionary = await _drive(124.0, 40.0, name)
-		var apart: float = (other.end as Vector3).distance_to(plain.end)
-		var gap := absf(other.warden - plain.warden)
-		_t.check("%s changes the drive" % name, apart > 4.0 or gap > 3.0,
-			"ends %.0f m and %.0f m/s apart" % [apart, gap])
-
-
-func _kicker() -> void:
-	_rebuild()
-	var works = _game.world.pipe_works
-	var scrap: int = _game.run.scrap
-	_t.check("the middle kicker starts whole", works.kicker_intact("kicker_mid"))
-	await _place(Vector3(124.0, 21.2, 488.0), Vector3(0.0, 0.0, 30.0))
-	for i in 90:
-		await physics_frame
-	_t.check("the middle kicker shatters once ridden", not works.kicker_intact("kicker_mid"))
-	_t.check("its tray pays scrap", _game.run.scrap > scrap, "%d to %d" % [scrap, _game.run.scrap])
-
-
-func _hook_out_of_reach() -> void:
+	var over: Dictionary = await _drive("over -3 v19")
+	await _two_ways(over)
+	await _overshoot()
+	await _grate(over)
+	await _high_road(over)
+	await _skill_pays(over)
+	_ball_in_sight()
 	var hook: CollisionObject3D = _game.world.pipe_works.crane("gantry").hook
 	_t.check("the harpoon cannot take the crane's hook", hook.collision_layer == 0
 		and not hook.is_in_group(Augments.ANCHOR_GROUP) and not hook.is_in_group(Augments.WORLD_ANCHOR_GROUP))
+	quit(_t.verdict())
 
 
-func _dry_pipe() -> void:
-	var speeds := {}
-	for row: Dictionary in _rows:
-		if row.has("flow_mps"):
-			speeds[row["id"]] = row["flow_mps"]
-			row.erase("flow_mps")
-	var d: Dictionary = await _drive(124.0, 46.0)
-	_t.check("planted: a dry pipe does not leave faster", d.mouth <= d.foot, "%.0f from %.0f" % [d.mouth, d.foot])
-	for row: Dictionary in _rows:
-		if speeds.has(row["id"]):
-			row["flow_mps"] = speeds[row["id"]]
+func _drive(name: String) -> Dictionary:
+	var d: Dictionary = await Drive.drive(self, _game, _lines[name])
+	print(Drive.describe(name, d))
+	return d
 
 
-func _rebuild() -> void:
+func _two_ways(over: Dictionary) -> void:
+	var through: Dictionary = await _drive("through -3 v19")
+	_t.check("over leaves by the roof", over.exit_mps > 0.0 and over.exit_y >= HALL_EXIT_Y, "y %.0f" % over.exit_y)
+	_t.check("through leaves by the hall door", through.exit_mps > 0.0 and through.exit_y < HALL_EXIT_Y,
+		"%.0f m/s at y %.0f" % [through.exit_mps, through.exit_y])
+	for way: Array in [["over", over], ["through", through]]:
+		_t.check("%s comes down and rolls on at the Warden" % way[0],
+			way[1].warden_s > 0.0 and way[1].roll_mps >= ROLL_MPS,
+			"%.1f s, rolling %.0f m/s" % [way[1].warden_s, way[1].roll_mps])
+	_t.check("the hall's door throws the ball out fast", through.exit_mps >= HALL_MPS, "%.0f m/s" % through.exit_mps)
+	var door := _row("destructible_rows", "hall_door_west")
+	door["drop_mps"] = 999.0
+	var shut: Dictionary = await _drive("through -3 v19")
+	_t.check("planted: a door that will not break keeps the ball from the hall's exit",
+		shut.exit_mps == 0.0 or shut.exit_y >= HALL_EXIT_Y, "%.0f m/s at y %.0f" % [shut.exit_mps, shut.exit_y])
+	door.erase("drop_mps")
+
+
+func _overshoot() -> void:
+	var turned: float = await _westmost()
+	var rows: Array = _park["pipe_rows"]
+	_park["pipe_rows"] = rows.filter(func(r): return r["id"] != "return_wall")
+	var bare: float = await _westmost()
+	_park["pipe_rows"] = rows
+	_t.check("an overshoot is turned back", turned > TURNED_X, "westmost x %.0f" % turned)
+	_t.check("planted: without the banked wall it runs on", bare <= TURNED_X, "westmost x %.0f" % bare)
+
+
+## A ball thrown far too fast down the landing, left alone: how far west it gets in six seconds.
+func _westmost() -> float:
 	_game.world.rebuild_pipe_works()
-
-
-func _place(at: Vector3, velocity: Vector3) -> void:
-	_game.player.source.hold = {}
-	_game.player.reset_to(at, velocity)
-	_game.camera.snap(Vector3.BACK)
-
-
-## One drive from `from_z`. `extra` is what the driver does besides pushing forward: "boost" on the
-## roof, "brake" on the roof, or "steer" across the pipe.
-func _drive(lane: float, speed: float, extra := "", from_z := START_Z) -> Dictionary:
-	_rebuild()
-	var ground: float = _game.ctx.terrain.height(lane, from_z)
-	var ahead: float = _game.ctx.terrain.height(lane, from_z + 4.0)
-	await _place(Vector3(lane, ground + 1.15, from_z), Vector3(0.0, ahead - ground, 4.0).normalized() * speed)
-	var out := {"foot": 0.0, "mouth": 0.0, "warden": 0.0, "seconds": 0.0, "end": Vector3.ZERO}
-	var ticks := 0
-	var rate := Engine.physics_ticks_per_second
-	while ticks < int(DRIVE_S * rate):
-		var at: Vector3 = _game.player.ball_position()
-		var velocity: Vector3 = _game.player.state.velocity
-		if Vector2(velocity.x, velocity.z).length() > 4.0:
-			var want := atan2(-velocity.x, -velocity.z)
-			if at.x < MOUTH_X:
-				want = atan2(at.x, at.z - 577.0)
-			_game.camera.yaw = rotate_toward(_game.camera.yaw, want, deg_to_rad(TURN_RATE) / rate)
-		var hold := {"move": Vector2(0, 1)}
-		var on_roof := at.z > 490.0 and at.z < 540.0 and at.y > 19.0
-		if on_roof and extra == "boost":
-			hold["shift_pressed"] = ticks % 90 == 0
-		elif on_roof and extra == "brake":
-			hold["move"] = Vector2(0, -1)
-		elif on_roof and extra == "steer":
-			hold["move"] = Vector2(1, 0.3)
-		_game.player.source.hold = hold
+	for i in 3:
 		await physics_frame
-		ticks += 1
-		at = _game.player.ball_position()
-		var now: float = _game.player.state.velocity.length()
-		if out.foot == 0.0 and at.z >= FOOT_Z:
-			out.foot = now
-		if at.z > PAST_Z:
-			if out.mouth == 0.0 and at.x <= MOUTH_X:
-				out.mouth = now
-			if at.x <= WARDEN_X:
-				out.warden = now
-				break
-	out.seconds = float(ticks) / rate
-	out.end = _game.player.ball_position()
+	var from := Vector3(40.0, 2.0, 563.0)
+	_game.player.source.hold = {}
+	_game.player.reset_to(from, Vector3(-55.0, 0.0, 9.0))
+	var west := from.x
+	for i in 6 * Engine.physics_ticks_per_second:
+		await physics_frame
+		west = minf(west, _game.player.shown_position().x)
+	return west
+
+
+func _grate(over: Dictionary) -> void:
+	var broke: Dictionary = await _drive("skill grate")
+	_t.eq("a jump and a slam break the grate", _game.ctx.destructibles.state_of("powerhouse_grate"), "shattered")
+	_t.check("it drops into the hall and out", broke.exit_mps > 0.0 and broke.exit_y < HALL_EXIT_Y,
+		"%.0f m/s at y %.0f" % [broke.exit_mps, broke.exit_y])
+	_t.check("the grate pays over holding forward", broke.exit_mps >= over.exit_mps + PAYS_MPS,
+		"%.0f against %.0f" % [broke.exit_mps, over.exit_mps])
+	await _roll_over_grate()
+	_t.eq("a ball only rolling over leaves it whole", _game.ctx.destructibles.state_of("powerhouse_grate"), "intact")
+	var row := _row("destructible_rows", "powerhouse_grate")
+	var weight: float = row["drop_mps"]
+	row.erase("drop_mps")
+	await _roll_over_grate()
+	_t.eq("planted: a grate that asks no weight breaks under it",
+		_game.ctx.destructibles.state_of("powerhouse_grate"), "shattered")
+	row["drop_mps"] = weight
+
+
+func _roll_over_grate() -> void:
+	_game.world.rebuild_pipe_works()
+	_game.world.rebuild_destructibles()
+	for i in 3:
+		await physics_frame
+	var at: Array = _row("destructible_rows", "powerhouse_grate")["at"]
+	_game.player.source.hold = {}
+	_game.player.reset_to(Vector3(float(at[0]), 21.05, float(at[2]) - 12.0), Vector3(0.0, 0.0, 14.0))
+	for i in 2 * Engine.physics_ticks_per_second:
+		await physics_frame
+
+
+func _high_road(over: Dictionary) -> void:
+	var high: Dictionary = await _drive("skill high")
+	_t.check("the high road leaves higher than the roof way", high.exit_y >= over.exit_y + 6.0,
+		"y %.0f against %.0f" % [high.exit_y, over.exit_y])
+	_t.check("the high road pays over holding forward", high.exit_mps >= over.exit_mps + PAYS_MPS,
+		"%.0f against %.0f" % [high.exit_mps, over.exit_mps])
+	var rows: Array = _park["pipe_rows"]
+	_park["pipe_rows"] = rows.filter(func(r): return r["id"] != "high_kick")
+	var low: Dictionary = await _drive("skill high")
+	_park["pipe_rows"] = rows
+	_t.check("planted: without its kick the same keys stay low", low.exit_y < over.exit_y + 6.0, "y %.0f" % low.exit_y)
+
+
+func _skill_pays(over: Dictionary) -> void:
+	var boosted: Dictionary = await _drive("skill boost")
+	_t.check("a boost on the bend pays over holding forward", boosted.exit_mps >= over.exit_mps + PAYS_MPS,
+		"%.0f against %.0f" % [boosted.exit_mps, over.exit_mps])
+	var unboosted: Dictionary = await _drive("over -3 v19")
+	_t.check("planted: the same keys without the boost do not pay", unboosted.exit_mps < over.exit_mps + PAYS_MPS,
+		"%.0f against %.0f" % [unboosted.exit_mps, over.exit_mps])
+
+
+## Names of solid-coloured meshes under `from` that would hide the ball.
+func _unmarked(from: Node) -> Array[String]:
+	var out: Array[String] = []
+	for view: MeshInstance3D in from.find_children("*", "MeshInstance3D", true, false):
+		var paint := view.material_override as StandardMaterial3D
+		if paint != null and paint.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+			out.append(str(view.get_parent().name))
 	return out
+
+
+func _ball_in_sight() -> void:
+	var bare := _unmarked(_game.world.pipe_works)
+	_t.check("every face of the building cuts away between eye and ball", bare.is_empty(), ", ".join(bare.slice(0, 5)))
+	var plain := Node3D.new()
+	var view := MeshInstance3D.new()
+	view.mesh = BoxMesh.new()
+	view.material_override = StandardMaterial3D.new()
+	plain.add_child(view)
+	_t.check("planted: a plain mesh does not", not _unmarked(plain).is_empty())
+	plain.free()
+
+
+func _row(table: String, id: String) -> Dictionary:
+	for row: Dictionary in _park[table]:
+		if row["id"] == id:
+			return row
+	return {}
