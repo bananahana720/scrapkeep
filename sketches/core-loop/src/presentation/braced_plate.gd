@@ -21,14 +21,26 @@ const ROTTEN := 0.12
 const SLAT_M := 0.42
 const JAMB_M := 0.55
 const PIECES := 26
-const LIFE_S := 2.4
+const MOST_PIECES := 60
+## Square metres of a plate that make one piece.
+const PIECE_M2 := 6.0
+## A piece still in the air after this long fell off the world.
+const LIFE_S := 8.0
 const GRAVITY := 26.0
+const WORLD_MASK := 1
+## A piece slower than this stays where it lands, and only on ground this level.
+const SKIP_MPS := 9.0
+const SKIP := 0.42
+const LIES_ON := 0.7
+const PROUD_M := 0.06
 
 
-## One piece that flies on and falls. Nothing of it is solid.
+## One piece that flies on, falls, skips and stays lying where it came to rest. Nothing of it is solid.
 class Shard extends Node3D:
 	var speed := Vector3.ZERO
 	var spin := Vector3.ZERO
+	## The way its plate faces, in its own space. It comes to rest on that side.
+	var face := Vector3.UP
 	var _age := 0.0
 
 	func _process(delta: float) -> void:
@@ -37,9 +49,23 @@ class Shard extends Node3D:
 			queue_free()
 			return
 		speed.y -= GRAVITY * delta
-		position += speed * delta
-		rotation += spin * delta
-		scale = Vector3.ONE * minf(1.0, (LIFE_S - _age) * 4.0)
+		var from := global_position
+		var way := PhysicsRayQueryParameters3D.create(from, from + speed * delta, WORLD_MASK)
+		var hit := get_world_3d().direct_space_state.intersect_ray(way) if speed.y < 0.0 else {}
+		if hit.is_empty():
+			global_position = from + speed * delta
+			rotation += spin * delta
+			return
+		var up: Vector3 = hit["normal"]
+		if speed.length() > SKIP_MPS or up.y < LIES_ON:
+			global_position = hit["position"] + up * PROUD_M
+			speed = speed.bounce(up) * SKIP
+			spin *= 0.6
+			return
+		var lies := global_basis * face
+		global_basis = Basis(Quaternion(lies.normalized(), up if lies.dot(up) > 0.0 else -up)) * global_basis
+		global_position = hit["position"] + up * PROUD_M
+		set_process(false)
 
 
 ## The two ways a plate of `size` spreads, and the way it faces. An upright one has its height second.
@@ -199,7 +225,7 @@ static func burst(parent: Node3D, place: Transform3D, size: Vector3, at: Vector3
 		else:
 			iron.bar(-axes[k - 4].normalized() * 1.4, axes[k - 4].normalized() * 1.4, axes[2], 0.3, 0.24, Iron.Paint.IRON if k == 4 else Iron.Paint.ORANGE)
 		kinds.append(_paint(iron))
-	for k in PIECES:
+	for k in clampi(roundi(axes[0].length() * axes[1].length() / PIECE_M2), PIECES, MOST_PIECES):
 		var spot := axes[0] * dice.randf_range(-0.45, 0.45) + axes[1] * dice.randf_range(-0.45, 0.45)
 		var away := spot - at
 		away -= axes[2] * away.dot(axes[2])
@@ -208,6 +234,7 @@ static func burst(parent: Node3D, place: Transform3D, size: Vector3, at: Vector3
 		var view := MeshInstance3D.new()
 		view.mesh = kinds[k % kinds.size()]
 		shard.add_child(view)
+		shard.face = axes[2]
 		parent.add_child(shard)
 		shard.transform = place * Transform3D(Basis(), spot)
 		shard.speed = carried * lerpf(0.75, 0.2, sqrt(reach)) * dice.randf_range(0.7, 1.1) \

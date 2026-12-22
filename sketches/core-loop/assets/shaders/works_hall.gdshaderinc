@@ -5,6 +5,8 @@ uniform vec3 hall_high = vec3(0.0);
 uniform vec3 hall_day : source_color = vec3(0.80, 0.86, 0.88);
 // Metres from one window to the next, half the width of one, and its sill and head above the floor.
 uniform vec4 hall_windows = vec4(8.0, 3.2, 9.0, 17.2);
+// From where to where along z the western wall has no window, because a door is there.
+uniform vec2 hall_blank = vec2(0.0);
 // What stands before the windows, as balls: middle and radius.
 uniform vec4 hall_bulks[4];
 // Fires that light the room: place and reach.
@@ -64,6 +66,9 @@ vec3 hall_mirror(vec3 at, vec3 normal, vec3 from_eye, float rough) {
 	float glass = mix(1.0, smoothstep(0.05, 0.08 + blur, bar.x) * smoothstep(0.05, 0.08 + blur, bar.y), 1.0 - smoothstep(0.1, 0.5, blur));
 	float seen = glass * (1.0 - smoothstep(hall_windows.y - blur, hall_windows.y + blur, aside))
 		* smoothstep(hall_windows.z - blur, hall_windows.z + blur, up) * (1.0 - smoothstep(hall_windows.w - blur, hall_windows.w + blur, up));
+	if (ray.x < 0.0 && wall.x < wall.z && hit.z > hall_blank.x && hit.z < hall_blank.y) {
+		seen = 0.0;
+	}
 	for (int k = 0; k < 4; k++) {
 		vec3 to = hall_bulks[k].xyz - at;
 		float near = clamp(dot(to, ray), 0.0, reach);

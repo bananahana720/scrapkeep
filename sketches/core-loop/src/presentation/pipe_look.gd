@@ -50,6 +50,8 @@ const PIER_WIDE_M := 1.1
 const SILL := 0.45
 const HEAD := 0.86
 const INSET_M := 0.22
+## A wall whose foot is this far over the floor stands on a girder.
+const DOOR_M := 5.0
 const PANES := 4
 const SHARDS := 34
 ## Panes that fell out whole.
@@ -240,16 +242,22 @@ static func _hall_of(rows: Array) -> AABB:
 ## Tells the wet surfaces where the windows of the room are, and which big things stand before them.
 static func _mirror(hall: AABB, rows: Array) -> void:
 	var bulks := PackedVector4Array()
+	# Over a wide doorway the wall has no windows.
+	var blank := Vector2.ZERO
 	for row: Dictionary in rows:
 		if row["kind"] == "prop" and row.has("solid") and float(row["solid"][1]) > BULK_M and bulks.size() < 4:
 			var size := Vector3(row["solid"][0], row["solid"][1], row["solid"][2])
 			bulks.append(Vector4(row["at"][0], row["at"][1] + size.y * 0.64, row["at"][2], maxf(size.x, size.z) * 0.57))
+		elif row["kind"] == "board" and float(row["size"][2]) > float(row["size"][0]) and float(row["at"][0]) < hall.get_center().x \
+				and not row.get("torn", false) and float(row["at"][1]) - float(row["size"][1]) * 0.5 > hall.position.y + DOOR_M:
+			blank = Vector2(row["at"][2] - row["size"][2] * 0.5, row["at"][2] + row["size"][2] * 0.5)
 	bulks.resize(4)
 	var low := hall.position - Vector3.UP * WALL_IN_M
 	var tall := hall.size.y + WALL_IN_M * 2.0
 	for wet: ShaderMaterial in [Iron.steel(), Iron.concrete()]:
 		wet.set_shader_parameter("hall_low", low)
 		wet.set_shader_parameter("hall_bulks", bulks)
+		wet.set_shader_parameter("hall_blank", blank)
 		wet.set_shader_parameter("hall_high", low + Vector3(hall.size.x, tall, hall.size.z) if hall.size != Vector3.ZERO else low)
 		wet.set_shader_parameter("hall_windows", Vector4(BAY_M, (BAY_M - PIER_WIDE_M) * 0.5, tall * SILL, tall * HEAD))
 
@@ -833,9 +841,31 @@ func slab(row: Dictionary) -> void:
 			var end := middle + long * way * 0.5 - thin * 0.5 - Vector3.UP * size.y * 0.5
 			stone.flat(end, thin, Vector3.UP * size.y, long * way, stone.pour(Iron.Scan.BOARDS))
 			stone.flat(middle - long * 0.5 - thin * 0.5 + Vector3.UP * way * size.y * 0.5, long, thin, Vector3.UP * way, stone.pour(Iron.Scan.STAINED))
+		if middle.y - size.y * 0.5 > _hall.position.y + DOOR_M:
+			_lintel(iron, middle - long * 0.5 - Vector3.UP * size.y * 0.5, long, thin)
 	stone.show(self, 0.0, Iron.concrete())
 	iron.show(self, IRON_RANGE_M)
 	glass.show(self, IRON_RANGE_M, Iron.glass())
+
+
+## The plate girder that carries a wall over a doorway: a riveted web on both faces, stiffened, and flanges under and
+## over it. `corner` is the lower end of the middle of the wall.
+func _lintel(iron: Iron, corner: Vector3, long: Vector3, thin: Vector3) -> void:
+	var along := long.normalized()
+	var deep := clampf(long.length() * 0.06, 0.9, 1.7)
+	var bays := maxi(2, roundi(long.length() / 1.9))
+	for way: float in [-1.0, 1.0]:
+		var out := thin.normalized() * way
+		var foot := corner + thin * 0.5 * way + out * 0.12
+		iron.daylight = _daylight(foot + out * 2.0)
+		for k in bays:
+			iron.flat(foot + long * k / bays, long / bays, Vector3.UP * deep, out, iron.tone(Iron.Rivets.EDGE, Iron.Paint.PRIMER))
+		for k in bays + 1:
+			iron.bar(foot + long * k / bays + out * 0.06, foot + long * k / bays + out * 0.06 + Vector3.UP * deep, out, 0.16, 0.12)
+		for y: float in [0.05, deep]:
+			iron.bar(foot + out * 0.1 + Vector3.UP * y, foot + long + out * 0.1 + Vector3.UP * y, Vector3.UP, 0.42, 0.1)
+	iron.flat(corner - thin * 0.5 - thin.normalized() * 0.3 - Vector3.UP * 0.01, along * long.length(), thin + thin.normalized() * 0.6, Vector3.DOWN,
+		iron.tone(Iron.Rivets.ROWS, Iron.Paint.PRIMER, 0.8))
 
 
 ## One face of a wall from its lower corner: piers flush with the solid face, bays set back between them, and a tall
