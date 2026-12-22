@@ -92,13 +92,17 @@ const NODE := "WorldLook"
 
 const TIME_ORDER := ["dawn", "morning", "noon", "afternoon", "golden", "dusk"]
 const STAGE_TIME := {1: "dawn", 2: "morning", 3: "noon", 4: "afternoon", 5: "golden", 6: "dusk"}
+# In the Spillway, ambient carries the cool sky. The light opposite the
+# sun stands in for warm sandstone across the cut, strongest on steep faces.
 const TIME_ROWS := {
 	"dawn": {"sun_rotation": Vector3(-8.0, -100.0, 0.0), "sun_color": Color("ffb878"), "sun_energy": 1.45,
-		"ambient": Color("8e8ec4"), "energy": 0.25, "ground_fill": 0.265, "fog_tint": Color("d8ccb8"),
+		"fill_color": Color("c7ad92"), "fill": 0.51, "horizon_fill": 0.10, "contact_radius": 1.15,
+		"ambient": Color("9191a5"), "energy": 0.25, "ground_fill": 0.265, "fog_tint": Color("d8ccb8"),
 		"grade": {"top": Color("587ec4"), "horizon": Color("ffd09c"), "recolor": 0.44, "highlight": 1.6,
 			"glow": Color("c87638"), "energy": 0.84}},
 	"morning": {"sun_rotation": Vector3(-28.0, -70.0, 0.0), "sun_color": Color("ffd292"), "sun_energy": 2.05,
-		"ambient": Color("96d2cc"), "energy": 0.26, "ground_fill": 0.265, "fog_tint": Color("c6e6e2"),
+		"fill_color": Color("c7ad92"), "fill": 0.51, "horizon_fill": 0.10, "contact_radius": 1.15,
+		"ambient": Color("b8cbc8"), "energy": 0.26, "ground_fill": 0.265, "fog_tint": Color("c6e6e2"),
 		"grade": {"top": Color("bfeaf0"), "horizon": Color("f6d4b4"), "recolor": 0.24, "highlight": 6.5,
 			"glow": Color("5a3818"), "energy": 1.0}},
 	"noon": {"sun_rotation": Vector3(-62.0, -40.0, 0.0), "sun_color": Color("fff1dc"), "sun_energy": 1.4,
@@ -139,22 +143,22 @@ const LOOK_ROWS := {
 		"seams": {"energy": 6.0}},
 }
 const DISTRICT_GRADES := {
-	"dam_intake": {"time": "dawn", "ambient": Color("9494d4"), "fog_tint": Color("c8d4e0"),
+	"dam_intake": {"time": "dawn", "ambient": Color("9898b0"), "fog_tint": Color("c8d4e0"),
 		"grade": {"top": Color("4e74c4"), "horizon": Color("ffd8ae"), "glow": Color("b4703c")},
 		"exposure_add": -0.04, "saturation_add": -0.04},
-	"dam_apron": {"time": "dawn", "ambient": Color("9a9ac2"), "fog_tint": Color("e4cca8"),
+	"dam_apron": {"time": "dawn", "ambient": Color("9c9cab"), "fog_tint": Color("e4cca8"),
 		"grade": {"top": Color("6c88bc"), "horizon": Color("ffc084"), "glow": Color("d27c34")},
 		"exposure_add": -0.02, "saturation_add": -0.02},
-	"dam_pump": {"time": "dawn", "ambient": Color("7e7eb2"), "fog_tint": Color("b4c2ce"),
+	"dam_pump": {"time": "dawn", "ambient": Color("818194"), "fog_tint": Color("b4c2ce"),
 		"grade": {"top": Color("48629c"), "horizon": Color("e8b688"), "glow": Color("965a34")},
 		"exposure_add": -0.08, "saturation_add": -0.06},
-	"flume_weir": {"time": "morning", "ambient": Color("86c2d6"), "fog_tint": Color("b6d8e8"),
+	"flume_weir": {"time": "morning", "ambient": Color("aabcc3"), "fog_tint": Color("b6d8e8"),
 		"grade": {"top": Color("b4e8f4"), "horizon": Color("e8d2c2"), "glow": Color("382618")},
 		"exposure_add": -0.06, "saturation_add": -0.03},
-	"flume_trestle": {"time": "morning", "ambient": Color("a8d0c4"), "fog_tint": Color("dce8d8"),
+	"flume_trestle": {"time": "morning", "ambient": Color("becac6"), "fog_tint": Color("dce8d8"),
 		"grade": {"top": Color("d4eee6"), "horizon": Color("f8cca8"), "glow": Color("683e18")},
 		"exposure_add": -0.04, "saturation_add": -0.04},
-	"flume_headhouse": {"time": "morning", "ambient": Color("9cd2e0"), "fog_tint": Color("dcf0ec"),
+	"flume_headhouse": {"time": "morning", "ambient": Color("bcccd1"), "fog_tint": Color("dcf0ec"),
 		"grade": {"top": Color("98d2ee"), "horizon": Color("fae0b8"), "glow": Color("543616")},
 		"exposure_add": -0.03, "saturation_add": -0.02},
 	"pit_moab_rim": {"time": "noon", "ambient": Color("567498"), "fog_tint": Color("48627a"),
@@ -439,7 +443,7 @@ static func environment(look: Dictionary, air: bool) -> Dictionary:
 	var grade_mod = load("res://src/presentation/world_grade.gd")
 	var values := {
 		"ambient_light_source": Environment.AMBIENT_SOURCE_COLOR,
-		"ssao_radius": 0.72, "ssao_intensity": 1.5, "ssao_detail": 0.52, "ssao_light_affect": 0.12,
+		"ssao_radius": look.get("contact_radius", 0.72), "ssao_intensity": 1.5, "ssao_detail": 0.52, "ssao_light_affect": 0.12,
 		"ambient_light_color": look.ambient, "ambient_light_energy": look.energy,
 		"tonemap_exposure": look.exposure, "adjustment_saturation": look.saturation,
 		"adjustment_contrast": grade_mod.contrast_for(look) if grade_mod != null else 1.05,
