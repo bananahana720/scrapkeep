@@ -33,6 +33,7 @@ compile. It needs no import cache and takes under 30 seconds. Run it after a mer
 
 const BUDGET_S = 20;
 const ALL_BUDGET_S = 900;
+const BASE_BUDGET_S = 10;
 const STARTUP_S = 9;
 const LOADER = "tools/load_check.gd";
 const GROUPS = ["src", "tools", "tests"];
@@ -151,9 +152,27 @@ export function readErrors(log) {
   return causes.length ? causes : errors;
 }
 
-// quirk: a script loads in up to 80 ms on a loaded PC; a change to a core file has over 1000 users.
-export const budgetSeconds = (changed, users) =>
-  BUDGET_S + Math.ceil(changed / 4) + Math.ceil(users / 10);
+const DECLARED =
+  /^[ \t]*(?:@\w+(?:\([^)\n]*\))?\s+)*(?:static\s+)?(?:const|var|func|signal|class_name)\s+(\w+).*$/gm;
+const declarations = (text) =>
+  new Map([...text.matchAll(DECLARED)].map((match) => [match[1], match[0].trim()]));
+
+// quirk: time can run out before the last user, so the users that can break are loaded first: those
+// quirk: that ask for a name this change took out or declares differently.
+export function atRiskFirst(users, texts, earlier) {
+  const names = earlier.flatMap(([rel, text]) => {
+    const now = declarations(texts.get(rel) ?? "");
+    const gone = texts.has(rel) ? [] : [path.posix.basename(rel, ".gd")];
+    return [...declarations(text)]
+      .filter(([name, line]) => now.get(name) !== line)
+      .map(([name]) => name)
+      .concat(gone);
+  });
+  if (!names.length) return users;
+  const asks = new RegExp(`\\b(?:${[...new Set(names)].join("|")})\\b`);
+  const risky = new Set(users.filter((rel) => asks.test(texts.get(rel))));
+  return [...risky, ...users.filter((rel) => !risky.has(rel))];
+}
 
 function loadScripts({ work, name, sketchDir, texts, earlier, plan, godot, seconds }) {
   const shadow = path.join(work, name);
@@ -223,9 +242,10 @@ export function loadCheck(
 ) {
   const sketchDir = path.join(root, sketch);
   const { first, users, all: every, texts } = scriptsToLoad(sketchDir, changed);
+  const earlier = base && !all ? textsAt(root, base, changed, sketch) : [];
   const list = all
     ? [...first, ...every.filter((rel) => !first.includes(rel) && rel !== LOADER)]
-    : [...first, ...users];
+    : [...first, ...atRiskFirst(users, texts, earlier)];
   if (!list.length) return { errors: [], already: [], planned: 0, loaded: 0, changed: 0 };
   const scratch = path.join(root, "artifacts", "local", "load-check");
   mkdirSync(scratch, { recursive: true });
@@ -246,16 +266,19 @@ export function loadCheck(
       }
       return steps;
     };
-    const seconds = budget ?? (all ? ALL_BUDGET_S : budgetSeconds(first.length, rest.length));
+    const seconds = budget ?? (all ? ALL_BUDGET_S : BUDGET_S + Math.ceil(first.length / 4));
     const run = (name, more) =>
       loadScripts({ work, sketchDir, texts, godot, seconds, name, ...more });
     const now = run("project", { plan: grouped });
     const sorted =
       base && !all
-        ? sortOut(now.errors, new Set(changed), (others) => {
-            const earlier = textsAt(root, base, changed, sketch);
-            return run("base", { earlier, plan: () => others.map(each) }).errors;
-          })
+        ? sortOut(
+            now.errors,
+            new Set(changed),
+            // quirk: a file this second look does not reach counts as newly broken.
+            (others) =>
+              run("base", { earlier, plan: () => others.map(each), seconds: BASE_BUDGET_S }).errors,
+          )
         : { errors: now.errors, already: [] };
     return {
       errors: [...sorted.errors, ...(all ? unknownConstants(texts) : [])],
@@ -285,6 +308,9 @@ function perFile(errors, sketch) {
   );
 }
 
+export const notReached = (count) =>
+  `load check: ${count} scripts NOT reached in the time there is; npm run sketch:load -- --all reads them all`;
+
 export function render(
   { errors, already = [], planned, loaded, changed, all },
   seconds,
@@ -305,9 +331,8 @@ export function render(
   } else if (unread) {
     lines.push(`load check: time ran out with ${unread} scripts not read ${took}`);
   } else {
-    const rest = loaded < planned ? `; ${planned - loaded} users of them not reached` : "";
     lines.push(
-      `load check: ${changed} changed and ${Math.max(loaded - changed, 0)} using them load${rest} ${took}`,
+      `load check: ${changed} changed and ${Math.max(loaded - changed, 0)} using them load ${took}`,
     );
   }
   if (already.length) {
@@ -316,6 +341,7 @@ export function render(
       `load check: ${files.size} other scripts were broken before this change and do not stop it, first ${sketch}/${already[0].file}:${already[0].line}`,
     );
   }
+  if (!all && planned > loaded) lines.push(notReached(planned - loaded));
   return lines.join("\n");
 }
 

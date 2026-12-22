@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
-  budgetSeconds,
+  atRiskFirst,
   buildShadow,
   loadCheck,
   passed,
@@ -108,7 +108,10 @@ test("a result says what a player would suffer, and running out of time is not a
   assert.match(text, /does not start/);
   assert.match(text, /src\/a\.gd:2 {2}Unexpected indent\./);
   assert.match(render({ errors: [], planned: 9, loaded: 0, changed: 2 }, 20), /time ran out/);
-  assert.match(render({ errors: [], planned: 9, loaded: 5, changed: 2 }, 20), /4 users .* reached/);
+  assert.match(
+    render({ errors: [], planned: 9, loaded: 5, changed: 2 }, 20),
+    /4 scripts NOT reached/,
+  );
 });
 
 test("every broken file is on the screen, and every error is in the list", () => {
@@ -136,9 +139,24 @@ test("a full load that ran out of time is not a pass", () => {
   assert.equal(passed({ ...short, all: false }), true);
 });
 
-test("a change with a thousand users is given the time to reach the last one", () => {
-  assert.ok(budgetSeconds(31, 1199) >= 1230 * 0.1, "a loaded PC must reach the last user");
-  assert.equal(budgetSeconds(1, 3), 22);
+test("the users that ask for a changed name are loaded first", () => {
+  const texts = new Map([
+    ["src/core.gd", "const KEPT := 1\nfunc near(a, b):\n\tpass\n"],
+    ["tests/a.gd", "print(Core.KEPT)"],
+    ["tests/y.gd", "Core.DAMAGE"],
+    ["tests/z.gd", "core.near(1)"],
+  ]);
+  const earlier = [["src/core.gd", "const KEPT := 1\nconst DAMAGE := 2\nfunc near(a):\n\tpass\n"]];
+  const users = ["tests/a.gd", "tests/y.gd", "tests/z.gd"];
+  assert.deepEqual(atRiskFirst(users, texts, earlier), ["tests/y.gd", "tests/z.gd", "tests/a.gd"]);
+  assert.deepEqual(atRiskFirst(users, texts, []), users);
+});
+
+test("how many scripts were not reached is the last thing said, errors or not", () => {
+  const short = { errors: [], planned: 900, loaded: 400, changed: 1 };
+  assert.match(render(short, 20).split("\n").at(-1), /500 scripts NOT reached/);
+  const broken = { ...short, errors: [{ file: "src/a.gd", line: 1, message: "gone" }] };
+  assert.match(render(broken, 20).split("\n").at(-1), /500 scripts NOT reached/);
 });
 
 const FAKE_GODOT = `#!/usr/bin/env node

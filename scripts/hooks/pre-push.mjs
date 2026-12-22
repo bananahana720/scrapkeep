@@ -114,15 +114,16 @@ export function checkPushedIdentity(revisions, { cwd = root, errLog = console.er
   return false;
 }
 
-function runStep(label, cmd, args, { cwd = root, spawn = spawnSync } = {}) {
+function runStep(label, cmd, args, { cwd = root, spawn = spawnSync, stdio = "inherit" } = {}) {
   const t0 = performance.now();
-  const ran = spawn(cmd, args, { cwd, stdio: "inherit" });
+  const ran = spawn(cmd, args, { cwd, stdio, encoding: "utf8" });
+  if (ran.stdout) process.stdout.write(ran.stdout);
   const ms = Math.round(performance.now() - t0);
   if (ran.error) {
     console.error(`pre-push[${label}]: failed to start ${cmd}: ${ran.error.message}`);
     return { ok: false, ms };
   }
-  return { ok: ran.status === 0, ms };
+  return { ok: ran.status === 0, ms, stdout: String(ran.stdout ?? "") };
 }
 
 function binPath(name, cwd = root) {
@@ -248,12 +249,15 @@ export function executeHookPlan(
   }
 
   if (plan.scripts?.length > 0) {
-    ranLabels.push(`load(${plan.scripts.length})`);
     const r = runStep(
       "load",
       process.execPath,
       [path.join(cwd, "scripts/load-check.mjs"), ...plan.scripts],
-      { cwd, spawn },
+      { cwd, spawn, stdio: ["inherit", "pipe", "inherit"] },
+    );
+    const unread = /(\d+) scripts NOT reached/.exec(r.stdout)?.[1];
+    ranLabels.push(
+      `load(${plan.scripts.length}${unread ? `, ${unread} scripts NOT reached` : ""})`,
     );
     loadMs = r.ms;
     if (!r.ok) ok = false;
