@@ -92,7 +92,7 @@ def build_pen_small():
             p.box("camp_plank", (0.05, 0.74, 0.11), loc=(wx, -depth * 0.5 - 0.34, rz), rgb=(0.18, 0.0, 0.16))
 
     # Nest of wire & folded blanket pad inside the pen + tiny bolted spare nuts!
-    p.ico("prop_blanket", 0.32, subdiv=1, loc=(-0.06, 0.06, 0.12), scale=(1.25, 1.05, 0.26), rgb=(0.0, 0.0, 0.0))
+    p.ico("prop_blanket", 0.32, subdiv=2, loc=(-0.06, 0.06, 0.11), scale=(1.25, 1.05, 0.24), rgb=(0.0, 0.0, 0.0))
     p.cyl("camp_brass", 0.048, 0.048, 0.038, segs=6, loc=(0.28, -0.18, 0.08), rgb=(0.0, 0.0, 0.05))
     p.cyl("camp_iron", 0.042, 0.042, 0.032, segs=6, loc=(0.36, -0.06, 0.078), rgb=(0.08, 0.0, 0.45))
     # Small coiled wire ring tucked beside the blanket
@@ -106,29 +106,43 @@ def build_pen_small():
 
 # --- 3. washing_line: two pipes, sagging cable, blanket, 2 shirts, 1 glove (R = wind) ---
 
-def _add_hanging_cloth(part, cx, cy, z_top, w, h, slot, nx=4, nz=4, sway=0.04):
-    """Hanging sheet with vertex colour RED = wind freedom (0 at top line, 1 at bottom hem!)."""
+def _add_garment(part, cx, cy, z_top, w, h, slot, is_shirt=True, sway=0.05):
+    """Shaped hanging shirt or draped blanket with vertex RED = wind freedom (0 top, 1 bottom)."""
     fg, bg = [], []
-    thick = 0.016
+    thick = 0.018
+    nx, nz = 6, 5
     for iz in range(nz + 1):
-        vf = iz / nz  # 0 at bottom, 1 at top line
+        vf = iz / nz  # 0 bottom, 1 top
         free = 1.0 - vf
         z = z_top - free * h
-        billow = math.sin(free * math.pi * 0.85) * sway
+        # Natural drape billow + waist/hem pinch for shirts, gentle fold sag for blankets
+        billow = math.sin(free * math.pi * 0.90) * sway
+        if is_shirt:
+            if vf > 0.78:
+                row_w = w * (0.96 + 0.08 * math.sin((vf - 0.78) * 12.0))
+            else:
+                row_w = w * (0.92 + 0.14 * free)
+        else:
+            row_w = w * (0.94 + 0.06 * math.sin(free * math.pi))
         rf, rb = [], []
         for ix in range(nx + 1):
             uf = ix / nx
-            x = cx - w * 0.5 + uf * w
-            ripple = 0.018 * math.sin(uf * math.pi * 2.5) * free
-            rf.append(part.bm.verts.new(Vector((x, cy + billow + ripple - thick * 0.5, z))))
-            rb.append(part.bm.verts.new(Vector((x, cy + billow + ripple + thick * 0.5, z))))
+            x = cx - row_w * 0.5 + uf * row_w
+            # Vertical fabric creases deepen toward bottom hem
+            ripple = (0.032 if not is_shirt else 0.022) * math.sin(uf * math.pi * 3.0) * free
+            hem_sag = -0.045 * (1.0 - (2.0 * uf - 1.0) ** 2) * free if not is_shirt else -0.022 * math.sin(uf * math.pi) * free
+            # Small neck dip at top center of shirts
+            neck_dip = -0.035 * max(0.0, 1.0 - abs(uf - 0.5) * 5.0) * vf if is_shirt else 0.0
+            zz = z + hem_sag + neck_dip
+            rf.append(part.bm.verts.new(Vector((x, cy + billow + ripple - thick * 0.5, zz))))
+            rb.append(part.bm.verts.new(Vector((x, cy + billow + ripple + thick * 0.5, zz))))
         fg.append(rf)
         bg.append(rb)
     faces = []
     for iz in range(nz):
         for ix in range(nx):
             faces.append(part.bm.faces.new((fg[iz][ix], fg[iz][ix + 1], fg[iz + 1][ix + 1], fg[iz + 1][ix])))
-            faces.append(p_face := part.bm.faces.new((bg[iz][ix], bg[iz + 1][ix], bg[iz + 1][ix + 1], bg[iz][ix + 1])))
+            faces.append(part.bm.faces.new((bg[iz][ix], bg[iz + 1][ix], bg[iz + 1][ix + 1], bg[iz][ix + 1])))
     for ix in range(nx):
         faces.append(part.bm.faces.new((fg[0][ix], bg[0][ix], bg[0][ix + 1], fg[0][ix + 1])))
         faces.append(part.bm.faces.new((fg[nz][ix], fg[nz][ix + 1], bg[nz][ix + 1], bg[nz][ix])))
@@ -136,7 +150,19 @@ def _add_hanging_cloth(part, cx, cy, z_top, w, h, slot, nx=4, nz=4, sway=0.04):
         faces.append(part.bm.faces.new((fg[iz][0], fg[iz + 1][0], bg[iz + 1][0], bg[iz][0])))
         faces.append(part.bm.faces.new((fg[iz][nx], bg[iz][nx], bg[iz + 1][nx], fg[iz + 1][nx])))
     part.paint(faces, slot, (0.0, 0.0, 0.0))
-    # Set RED = wind freedom (0.0 at pinned top line, 1.0 at bottom hem)
+    if slot.startswith("camp_"):
+        for f in faces:
+            for loop in f.loops:
+                frac = max(0.0, min(1.0, (z_top - loop.vert.co.z) / max(0.05, h)))
+                loop[part.col] = (frac, 0.0, 0.0, 1.0)
+
+
+def _add_sleeve(part, sx, sy, sz, side, length, slot, z_top, h):
+    """Tapered drooping shirt sleeve joined seamlessly to the shoulder."""
+    r1, r2 = 0.115, 0.088
+    p0 = (sx, sy, sz)
+    p1 = (sx + side * length, sy + 0.03, sz - length * 0.68)
+    faces = part.rod(slot, p0, p1, r1, r2=r2, segs=6, rgb=(0.0, 0.0, 0.0))
     for f in faces:
         for loop in f.loops:
             frac = max(0.0, min(1.0, (z_top - loop.vert.co.z) / max(0.05, h)))
@@ -164,22 +190,38 @@ def build_washing_line():
         x0, x1 = -half + t0 * span, -half + t1 * span
         p.rod("camp_iron", (x0, 0.0, cable_z(t0)), (x1, 0.0, cable_z(t1)), 0.011, segs=4, rgb=(0.06, 0.0, 0.44))
 
-    # Hanging wool blanket (left), two denim/canvas crew shirts (mid), one lone leather glove (right)!
-    _add_hanging_cloth(p, -1.45, 0.0, cable_z((-1.45 + half) / span), 1.08, 0.96, "camp_canvas", nx=4, nz=4, sway=0.06)
-    # Shirt 1 (body + sleeves)
-    z1 = cable_z((-0.18 + half) / span)
-    _add_hanging_cloth(p, -0.18, 0.0, z1, 0.56, 0.72, "camp_denim", nx=3, nz=3, sway=0.05)
-    p.box("camp_denim", (0.24, 0.025, 0.32), loc=(-0.52, 0.02, z1 - 0.20), rot=(0.0, 0.34, 0.0), rgb=(0.25, 0.0, 0.0))
-    p.box("camp_denim", (0.24, 0.025, 0.32), loc=(0.16, 0.02, z1 - 0.20), rot=(0.0, -0.34, 0.0), rgb=(0.25, 0.0, 0.0))
-    # Shirt 2
-    z2 = cable_z((0.92 + half) / span)
-    _add_hanging_cloth(p, 0.92, 0.0, z2, 0.52, 0.68, "camp_canvas", nx=3, nz=3, sway=0.07)
-    p.box("camp_canvas", (0.22, 0.025, 0.28), loc=(0.60, 0.02, z2 - 0.18), rot=(0.0, 0.36, 0.0), rgb=(0.25, 0.0, 0.0))
-    p.box("camp_canvas", (0.22, 0.025, 0.28), loc=(1.24, 0.02, z2 - 0.18), rot=(0.0, -0.36, 0.0), rgb=(0.25, 0.0, 0.0))
-    # One lone work glove pinned near the right end!
-    zg = cable_z((1.92 + half) / span)
-    p.box("camp_leather", (0.14, 0.032, 0.24), loc=(1.92, 0.0, zg - 0.14), rgb=(0.55, 0.0, 0.0))
-    p.box("camp_leather", (0.055, 0.030, 0.11), loc=(1.83, 0.0, zg - 0.12), rot=(0.0, 0.45, 0.0), rgb=(0.55, 0.0, 0.0))
+    # Draped wool blanket (left) with wooden clothespin pegs!
+    bx = -1.45
+    zb = cable_z((bx + half) / span)
+    _add_garment(p, bx, 0.0, zb, 0.96, 1.02, "camp_canvas", is_shirt=False, sway=0.075)
+    for px in (bx - 0.38, bx + 0.38):
+        p.box("camp_plank", (0.028, 0.048, 0.085), loc=(px, 0.0, zb + 0.012), rgb=(0.12, 0.0, 0.14))
+
+    # Shirt 1 (denim work shirt with drooping tapered sleeves & neck dip!)
+    s1x = -0.18
+    z1 = cable_z((s1x + half) / span)
+    _add_garment(p, s1x, 0.0, z1, 0.54, 0.74, "camp_denim", is_shirt=True, sway=0.055)
+    _add_sleeve(p, s1x - 0.23, 0.0, z1 - 0.10, -1.0, 0.34, "camp_denim", z1, 0.74)
+    _add_sleeve(p, s1x + 0.23, 0.0, z1 - 0.10, 1.0, 0.34, "camp_denim", z1, 0.74)
+    p.box("camp_plank", (0.024, 0.044, 0.075), loc=(s1x - 0.18, 0.0, z1 + 0.012), rgb=(0.12, 0.0, 0.14))
+    p.box("camp_plank", (0.024, 0.044, 0.075), loc=(s1x + 0.18, 0.0, z1 + 0.012), rgb=(0.12, 0.0, 0.14))
+
+    # Shirt 2 (canvas shirt)
+    s2x = 0.98
+    z2 = cable_z((s2x + half) / span)
+    _add_garment(p, s2x, 0.0, z2, 0.50, 0.68, "camp_canvas", is_shirt=True, sway=0.068)
+    _add_sleeve(p, s2x - 0.21, 0.0, z2 - 0.09, -1.0, 0.31, "camp_canvas", z2, 0.68)
+    _add_sleeve(p, s2x + 0.21, 0.0, z2 - 0.09, 1.0, 0.31, "camp_canvas", z2, 0.68)
+    p.box("camp_plank", (0.024, 0.044, 0.075), loc=(s2x - 0.16, 0.0, z2 + 0.012), rgb=(0.12, 0.0, 0.14))
+    p.box("camp_plank", (0.024, 0.044, 0.075), loc=(s2x + 0.16, 0.0, z2 + 0.012), rgb=(0.12, 0.0, 0.14))
+
+    # One lone cuffed leather work glove pinned near the right end!
+    gx = 1.92
+    zg = cable_z((gx + half) / span)
+    p.box("camp_plank", (0.026, 0.044, 0.072), loc=(gx, 0.0, zg + 0.012), rgb=(0.12, 0.0, 0.14))
+    p.box("camp_leather", (0.14, 0.048, 0.105), loc=(gx, 0.0, zg - 0.06), rgb=(0.25, 0.0, 0.0), bevel=0.012)
+    p.ico("camp_leather", 0.075, subdiv=1, loc=(gx, 0.0, zg - 0.17), scale=(0.95, 0.42, 1.05), rgb=(0.60, 0.0, 0.0))
+    p.rod("camp_leather", (gx - 0.048, 0.0, zg - 0.11), (gx - 0.115, 0.0, zg - 0.17), 0.024, r2=0.019, segs=6, rgb=(0.60, 0.0, 0.0))
 
     root = p.to_object(origin=(0.0, 0.0, 0.0))
     return root

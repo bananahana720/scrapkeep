@@ -49,11 +49,12 @@ def _add_stove(part, sx, sy):
         part.box("camp_iron", (wall_t, d, h), loc=(sx + side * (w * 0.5 - wall_t * 0.5), sy, z_bot + h * 0.5), rgb=(0.14, 0.0, 0.66))
     # Front lintel above door opening
     part.box("camp_iron", (w, wall_t, 0.14), loc=(sx, sy - d * 0.5 + wall_t * 0.5, z_top - 0.07), rgb=(0.12, 0.0, 0.70))
-    # Warm ember bed glowing inside the open firebox mouth behind 3 iron grate bars!
-    part.box("camp_ember", (w - 0.18, d - 0.22, 0.14), loc=(sx, sy + 0.06, z_bot + 0.13), rgb=(0.0, 0.0, 0.0))
+    # Warm ember bed glowing low on the hearth behind full-height iron grate bars!
+    part.box("camp_ember", (w - 0.18, d - 0.24, 0.09), loc=(sx, sy + 0.08, z_bot + 0.10), rgb=(0.0, 0.0, 0.0))
     for i in range(4):
         gx = sx - 0.21 + i * 0.14
-        part.rod("camp_iron", (gx, sy - d * 0.5 + 0.05, z_bot + 0.06), (gx, sy - d * 0.5 + 0.05, z_bot + 0.24), 0.015, segs=5, rgb=(0.08, 0.0, 0.80))
+        part.rod("camp_iron", (gx, sy - d * 0.5 + 0.05, z_bot + 0.05), (gx, sy - d * 0.5 + 0.05, z_bot + 0.44), 0.015, segs=5, rgb=(0.08, 0.0, 0.80))
+    part.rod("camp_iron", (sx - 0.26, sy - d * 0.5 + 0.05, z_bot + 0.24), (sx + 0.26, sy - d * 0.5 + 0.05, z_bot + 0.24), 0.013, segs=5, rgb=(0.08, 0.0, 0.80))
 
     # Heavy overhanging cast-iron cooktop with two burner lids.
     part.box("camp_iron", (w + 0.10, d + 0.10, 0.06), loc=(sx, sy, z_top + 0.03), rgb=(0.18, 0.0, 0.76))
@@ -116,7 +117,7 @@ def _add_prep_bench_and_props(part, bx, by):
 
     # 3. Round crusty loaf of bread with a steel kitchen knife stuck cleanly into it!
     lx, ly = bx - 0.34, by + 0.08
-    part.ico("prop_bread", 0.145, subdiv=1, loc=(lx, ly, top_z + 0.068), scale=(1.22, 0.92, 0.62), rot=(0.0, 0.0, -0.22), rgb=(0.0, 0.0, 0.0))
+    part.ico("prop_bread", 0.148, subdiv=2, loc=(lx, ly, top_z + 0.062), scale=(1.28, 0.96, 0.56), rot=(0.0, 0.0, -0.22), rgb=(0.0, 0.0, 0.0))
     # Kitchen knife blade angled down into the loaf + wooden handle rising above
     part.box("camp_worn", (0.010, 0.036, 0.21), loc=(lx + 0.02, ly - 0.01, top_z + 0.14), rot=(0.18, -0.44, 0.18), rgb=(0.0, 0.0, 0.04))
     part.box("camp_timber", (0.026, 0.032, 0.12), loc=(lx + 0.085, ly - 0.035, top_z + 0.26), rot=(0.18, -0.44, 0.18), rgb=(0.0, 0.0, 0.06))
@@ -138,9 +139,9 @@ def _add_prep_bench_and_props(part, bx, by):
 
     # 6. Half-peeled red apple with pale exposed flesh + curling peel ribbon!
     ax, ay = bx + 0.44, by - 0.16
-    part.ico("prop_apple_red", 0.064, subdiv=1, loc=(ax, ay, top_z + 0.058), scale=(1.0, 1.0, 0.90), rgb=(0.0, 0.0, 0.0))
+    part.ico("prop_apple_red", 0.064, subdiv=2, loc=(ax, ay, top_z + 0.058), scale=(1.0, 1.0, 0.90), rgb=(0.0, 0.0, 0.0))
     # Pale peeled top-front cap showing freshly cut flesh
-    part.ico("prop_apple_flesh", 0.056, subdiv=1, loc=(ax - 0.012, ay - 0.014, top_z + 0.072), scale=(0.90, 0.90, 0.72), rgb=(0.0, 0.0, 0.0))
+    part.ico("prop_apple_flesh", 0.055, subdiv=1, loc=(ax - 0.010, ay - 0.012, top_z + 0.066), scale=(0.86, 0.86, 0.64), rgb=(0.0, 0.0, 0.0))
     # Stem
     part.rod("camp_timber", (ax, ay, top_z + 0.105), (ax + 0.012, ay + 0.008, top_z + 0.145), 0.006, segs=4, rgb=(0.0, 0.0, 0.0))
     # Curling red peel ribbon resting beside the apple
