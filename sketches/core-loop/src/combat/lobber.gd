@@ -122,7 +122,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_swivel = Node3D.new()
 		_swivel.name = "LobberBody"
 		_visual_parent().add_child(_swivel)
-		machine = EnemyClips.stand_machine(kind, _swivel, -half_height, PI)
+		machine = EnemyClips.stand_machine(kind, _swivel, -half_height)
+		_steers_far_mesh = _swivel
 		return
 	var parts := _parts()
 	_material = Palette.solid(BODY_PAINT, 0.0, false)
@@ -256,6 +257,11 @@ func _physics_process(delta: float) -> void:
 		_contacts.hide()
 
 
+# The crowd draws it turned the same way, so nothing jumps when the near body takes over.
+func proxy_transform() -> Transform3D:
+	return global_transform * _swivel.transform if machine != null else global_transform
+
+
 func _step_attack(step_dt: float) -> void:
 	if not _in_play() or target == null or not is_on_floor():
 		_was_harpooned = false
@@ -299,7 +305,11 @@ func _step_attack(step_dt: float) -> void:
 		if _watch_flight > 0.0:
 			focus = (_watch_landing - global_position).lerp(to_ball, smoothstep(_watch_flight, _watch_flight + RELOAD, _clock))
 		var local := global_basis.inverse() * focus
-		_swivel.rotation.y = rotate_toward(_swivel.rotation.y, atan2(local.x, local.z), 4.6 * step_dt)
+		# A built machine faces -Z like every hull. The old carriage faces +Z.
+		var ahead := -local if machine != null else local
+		_swivel.rotation.y = rotate_toward(_swivel.rotation.y, atan2(ahead.x, ahead.z), 4.6 * step_dt)
+		if machine != null and is_proxy_rendered():
+			_proxy.follow(self)
 	if _cluster_active:
 		_step_cluster(step_dt)
 		return

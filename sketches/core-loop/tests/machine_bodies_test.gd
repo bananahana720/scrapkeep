@@ -4,6 +4,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
@@ -82,6 +83,8 @@ func _run() -> void:
 		await _stands(kind)
 		await _comes_apart(kind)
 		await _answers(kind)
+	for kind in ["chaser", "lobber"]:
+		await _faces_alike(kind)
 	await _throw()
 	await _interrupted()
 	await _reduced_motion()
@@ -152,6 +155,21 @@ func _answers(kind: String) -> void:
 	_t.check("%s has every pose it is asked for" % kind, missing.is_empty(), str(missing))
 	_t.check("%s says so when it has no such pose" % kind, not machine.answer("no such pose"))
 	machine.answer("")
+	enemy.free()
+
+
+# In the crowd's draw it looks the way its near body looks, so the change between the two does not show.
+func _faces_alike(kind: String) -> void:
+	var enemy := await _spawn(kind)
+	await _frames(45)
+	var near: Transform3D = enemy.machine.global_transform
+	enemy.set_proxy_rendered(true)
+	var crowd: InstanceBuffer = enemy.soa_proxy_buffer()
+	if _t.check("%s goes into the crowd's draw" % kind, crowd != null):
+		var far := crowd.pose(enemy.proxy_slot)
+		var to_ball: Vector3 = (_game.player.ball_position() - enemy.global_position).normalized()
+		_t.near("%s faces the same way near and far" % kind, rad_to_deg(far.basis.z.angle_to(near.basis.z)), 0.0, 3.0)
+		_t.check("%s faces the ball from the crowd" % kind, -far.basis.z.dot(to_ball) > 0.9, str(-far.basis.z.dot(to_ball)))
 	enemy.free()
 
 
