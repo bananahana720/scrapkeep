@@ -1,5 +1,6 @@
 extends Node3D
 
+const BlastWeight := preload("res://src/combat/blast_weight.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const Density := preload("res://src/presentation/density.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -33,6 +34,7 @@ var _sparks: Array = []
 var _beams: Array = []
 var _flair: Array = []
 var _mesh: ImmediateMesh
+var _weight: BlastWeight
 var _arc_rng := RandomNumberGenerator.new()
 var _mesh_accum := 0.0
 
@@ -56,6 +58,10 @@ func setup() -> void:
 	view.material_override = mat
 	view.top_level = true
 	add_child(view)
+	_weight = BlastWeight.new()
+	_weight.name = "BlastWeight"
+	add_child(_weight)
+	_weight.build()
 	set_process(false)
 
 
@@ -77,7 +83,11 @@ static func warm_views() -> Array[Node3D]:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.render_priority = PRIORITY
 	view.material_override = mat
-	return [view]
+	var out: Array[Node3D] = [view]
+	var weight := BlastWeight.new()
+	out.append_array(weight.warm_views())
+	weight.free()
+	return out
 
 
 func arc(from: Vector3, to: Vector3, color: Color) -> void:
@@ -129,6 +139,17 @@ func frost_flash(at: Vector3) -> void:
 	_add_flair({"kind": "frost", "at": at, "color": Palette.ICE}, PAYOFF_ALPHA, PAYOFF_LIFE, PAYOFF_CAP)
 
 
+# The smoke, dust and rubble of a demolition charge. It opens around the ball, wherever `ball_at` says it is.
+func blast(at: Vector3, radius: float) -> void:
+	if _weight != null:
+		_weight.blast(at, radius)
+
+
+func watch_ball(ball_at: Callable) -> void:
+	if _weight != null:
+		_weight.ball_at = ball_at
+
+
 func shockwave(at: Vector3, radius: float, color: Color) -> void:
 	_add_flair({"kind": "quake", "at": at, "radius": radius, "color": color}, PAYOFF_ALPHA, PAYOFF_LIFE, PAYOFF_CAP)
 
@@ -156,6 +177,8 @@ func _add_flair(entry: Dictionary, alpha: float, life: float, cap: int) -> void:
 
 
 func clear() -> void:
+	if _weight != null:
+		_weight.clear()
 	_beams.clear()
 	_flair.clear()
 	_arcs.clear()
