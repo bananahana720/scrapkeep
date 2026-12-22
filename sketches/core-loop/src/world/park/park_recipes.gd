@@ -1036,7 +1036,7 @@ static func clear_zones(park: Dictionary) -> Array:
 		ends[row["id"]] = [_v2(row["at"]) - half, _v2(row["at"]) + half]
 		if is_anchor_field(row):
 			fields[row.id] = _zone(row)
-		elif row["element"] != "ground" and row["element"] != "anchor_field" and not spans_park(row, park):
+		elif row["element"] != "ground" and row["element"] != "anchor_field" and not spans_park(row, park) and not is_deck(row):
 			out.append(_zone(row))
 	for row: Dictionary in park.get("activity_rows", []):
 		places[row["id"]] = [_v2(row["at"])]
@@ -1070,6 +1070,11 @@ static func clear_zones(park: Dictionary) -> Array:
 			if best > 0.001:
 				out.append({"a": leg[0], "b": leg[1], "half": ROUTE_LANE_HALF_M, "fields": fields})
 	return out
+
+
+# A canvas deck over open sky is the ground there, not a feature to keep clear.
+static func is_deck(row: Dictionary) -> bool:
+	return row["element"] == "sky_island" and String(row.get("stamp", "")) == "canopy"
 
 
 static func spans_park(row: Dictionary, park: Dictionary) -> bool:

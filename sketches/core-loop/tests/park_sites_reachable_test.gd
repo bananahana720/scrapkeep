@@ -242,7 +242,11 @@ func _check_point(label: String, at: Vector2, park: Dictionary, graph, holes: Pa
 		return "%s at %s is outside terrain grid" % [label, at]
 	if holes[cz * CELLS + cx] != 0:
 		return "%s at %s sits on a hole cell" % [label, at]
-	var node: int = graph.nearest(Vector3(at.x, 0.0, at.y))
+	# The ground the site stands on, or else the lowest open ground beside it, for a site on a ledge over the road. On a
+	# deck over open sky the lowest neighbour is the ground under the net, so the site's own ground is asked first.
+	var node: int = graph.nearest(at)
+	if not is_finite(graph.d_spawn_node(node)):
+		node = graph.nearest(Vector3(at.x, 0.0, at.y))
 	if node < 0:
 		return "%s at %s has no graph node" % [label, at]
 	var np: Vector3 = graph.position(node)

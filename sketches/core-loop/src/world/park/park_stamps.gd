@@ -149,7 +149,8 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			var c: Dictionary = f["canopy"]
 			var y_end := float(c.get("y_end", h))
 			var t := 0.5 + u
-			var flat := lerpf(h, y_end, t)
+			# Above 1 the deck drops steeply at its high end and levels off toward its low one.
+			var flat := lerpf(y_end, h, pow(1.0 - t, float(c.get("curve", 1.0))))
 			var across_m := v * width
 			var sag := float(c.get("sag", 0.0))
 			var sag_ramp := clampf(t * length / maxf(float(c.get("sag_ramp_m", 60.0)), 0.001), 0.0, 1.0)

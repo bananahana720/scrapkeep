@@ -1051,6 +1051,8 @@ static func check_one(inst: Dictionary, c: Context) -> Array:
 	var tall: bool = tier_of(inst) == "tall"
 	var fail := func(rule: String, detail: String) -> void:
 		out.append({"vignette": inst["vignette"], "kind": inst["kind"], "pos": pos, "rule": rule, "detail": detail})
+	if pos.y < c.map.sky_below():
+		fail.call("open_sky", "under the net, where nobody rolls")
 	var edge := c.line_distance(p) - r
 	var tier_need := LINE_CLEAR_TALL_M if tall else (LINE_CLEAR_MID_M if height > LOW_HEIGHT_M else LINE_CLEAR_LOW_M)
 	var kind_need := float(inst.get("line_clear_m", 0.0))
