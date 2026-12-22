@@ -41,6 +41,8 @@ var _struck := false
 var _entry_speed := 0.0
 var _recoil := 0.0
 var _reach := 0.0
+var _curl := 0.0
+var _returning := false
 var _clock := 0.0
 var _view
 var _trace := OS.has_environment("DAM_TRACE")
@@ -119,10 +121,7 @@ func step(w, delta: float) -> void:
 		if _trace:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
 	_clock += delta
-	# Breaking water behind the doors. The undertow reaches all the
-	# way down to the bed so even a slow roll cannot park inside.
-	if ball.z >= w.home.z - 10.0 and absf(ball.x - w.home.x) <= 46.0:
-		player.add_external_accel(Vector3.FORWARD * clampf((v.z + 28.0) * 6.0, 0.0, 95.0))
+	_bank(player, ball - w.home, Vector3(v.x, 0.0, v.z))
 	_recoil = move_toward(_recoil, 0.0, delta * 0.55)
 	# When all three doors open the drum can pay out across the whole
 	# rail. Move the machine to meet the rider, keeping contact physical.
@@ -200,6 +199,40 @@ func step(w, delta: float) -> void:
 		posture.contact = true
 		w.fleet.combat.strike(w, "ram", speed * player.heft(), w.family_point())
 		posture.contact = false
+
+
+func in_backwash() -> bool:
+	return _returning or _curl != 0.0
+
+
+# Two curved banks feed one another. At the doors the backwash curls
+# across the yard. At the lower lip it turns uphill again. The pressure
+# normal to the roll bends it without spending its forward speed.
+func _bank(player, at: Vector3, flat: Vector3) -> void:
+	if absf(at.x) > 48.0 or at.z < -118.0:
+		_curl = 0.0
+		_returning = false
+		return
+	var speed := flat.length()
+	var dir := flat.normalized()
+	if _curl == 0.0:
+		if at.z >= -10.0 and dir.z > -0.9:
+			_returning = true
+			_curl = -1.0 if at.x > 0.0 else 1.0
+		elif _returning and (at.z <= -90.0 or dir.z > 0.65):
+			_returning = false
+			if dir.z <= 0.65:
+				_curl = 1.0 if at.x > 0.0 else -1.0
+	var out := -1.0 if _returning else 1.0
+	if _curl != 0.0 and dir.z * out >= 0.995:
+		_curl = 0.0
+	if _curl != 0.0:
+		var bend := Vector3(dir.z, 0.0, -dir.x) * _curl
+		player.add_external_accel(bend * clampf(speed * speed / 10.5, 0.0, 160.0))
+	if (in_backwash() or (count.phase > 1 and speed > 6.0)) and not player.intent.brake_held:
+		if speed < 1.0 and at.z >= -10.0:
+			dir = Vector3.FORWARD
+		player.add_external_accel(dir * clampf((25.0 - speed) * 5.0, 0.0, 35.0))
 
 
 func log_position(w) -> Vector3:

@@ -6,7 +6,7 @@ const Count := preload("res://src/combat/dam_count.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Lamp := preload("res://assets/models/world_one/dw_ground_lamp.glb")
-const ROWS := 16
+const ROWS := 26
 const COLS := 18
 
 var _pool := MeshInstance3D.new()
@@ -42,7 +42,7 @@ func build(w, lamp: Material, iron: Material) -> void:
 	for i in ROWS + 1:
 		for j in COLS + 1:
 			var uv := Vector2(float(j) / COLS, float(i) / ROWS)
-			var at := Vector3((uv.x - 0.5) * 84.0, 0, -88.0 + 77.0 * uv.y)
+			var at := Vector3((uv.x - 0.5) * 84.0, 0, -114.0 + 128.0 * uv.y)
 			st.set_uv(uv)
 			st.add_vertex(_drape(w, at, 0.18))
 			if i and j:
@@ -51,7 +51,7 @@ func build(w, lamp: Material, iron: Material) -> void:
 					st.add_index(corner + k)
 	st.generate_normals()
 	_pool.mesh = st.commit()
-	_pool.material_override = Water.river_material(77.0, 84.0, true)
+	_pool.material_override = Water.river_material(128.0, 84.0, true)
 	var warning := StandardMaterial3D.new()
 	warning.albedo_color = Color("ff562c")
 	warning.emission_enabled = true
@@ -95,7 +95,7 @@ func _rim(w, centre: Vector3, size: Vector2) -> ArrayMesh:
 
 func pose(w, driver, base: Vector3) -> void:
 	var count = driver.count
-	_pool.visible = count.phase > 1
+	_pool.visible = count.phase > 1 or driver.in_backwash()
 	var line := Vector3(count.travel(), base.y, base.z)
 	var moved := line != _last
 	for i in 3:

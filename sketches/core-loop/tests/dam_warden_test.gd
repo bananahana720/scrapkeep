@@ -57,6 +57,17 @@ func _run() -> void:
 			returned = true
 			break
 	t.check("undertow returns a miss inside three seconds", returned, str([p.shown_position(), p.planar_velocity()]))
+	var quick := 0
+	var back := false
+	for tick in 7 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if p.planar_velocity().length() >= 15.0:
+			quick += 1
+		if p.planar_velocity().z >= 20.0 and p.shown_position().z < 520.0:
+			back = true
+			t.check("bank carries speed", quick >= (tick + 1) * 0.8)
+			break
+	t.check("lower bank returns the ball uphill without input", back, str([p.shown_position(), p.planar_velocity()]))
 	game.run.damage(1000000.0, "warden")
 	await physics_frame
 	game.flow.retry_stage()
