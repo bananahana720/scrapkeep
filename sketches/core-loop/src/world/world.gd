@@ -1012,6 +1012,7 @@ func _on_rogue_died(_at: Vector3, _scrap: int, body: Node3D) -> void:
 func _watch_ground(delta: float, ball: Vector3) -> void:
 	codex_world.advance(delta)
 	var grounded: bool = ctx.player.state.grounded
+	terrain.rolled(delta, ball, ctx.player.state.velocity, ctx.player.state.on_floor())
 	if _was_grounded and not grounded:
 		_discover(codex_world.note("airborne", {"at": ball, "off_kicker": terrain.map().near_kicker_lip(Vector2(ball.x, ball.z))}))
 	elif grounded and flood.in_basin(ball) and flood.surface_y() > terrain.height(ball.x, ball.z):

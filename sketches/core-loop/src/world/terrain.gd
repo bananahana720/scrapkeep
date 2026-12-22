@@ -19,7 +19,13 @@ const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const PerchPoints := preload("res://src/world/perch_points.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const SafeGround := preload("res://src/world/safe_ground.gd")
 
+const FREE_RUN_STEPS := 4
+const FREE_RUN_STEP_M := 2.5
+const FREE_RUN_SLOPE := 0.5
+const FREE_RUN_LIFT_M := 1.6
 const PARK_FILES := ["res://src/world/park/%s.json", "res://assets/park/%s_stage1.json"]
 const MAPS := {"spillway": Spillway, "gorge": Gorge, "reach": Reach, "dig": Dig, "highdraft": Highdraft, "dig_deep": DigDeep, "highdraft_crown": HighdraftCrown}
 
@@ -97,6 +103,7 @@ var _parent: Node3D
 var _used_frame := -1000
 var _changed_frame := -1000
 var _stage_rev := 0
+var _safe
 var _arena := false
 var _is_park: Array[bool] = []
 var _grounds: Array = []
@@ -394,6 +401,7 @@ func use(index: int) -> void:
 	stage = _ensure(target + 1) + 1
 	_arena = false
 	_stage_rev += 1
+	_safe = null
 	var m = map()
 	overlays.clear()
 	if "start_overlays" in m:
@@ -895,6 +903,52 @@ func contains(point: Vector3) -> bool:
 	_pad_rows()
 	var half := ParkTerrain.HALF if _is_park[stage - 1] else HALF
 	return absf(point.x) < half - 1.0 and absf(point.z) < half - 1.0
+
+
+# What a park remembers of the ground the ball rolled over, for `way_back`.
+func rolled(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> void:
+	if _safe_ground() != null:
+		_safe.roll(delta, ball, velocity, on_floor)
+
+
+# Where a ball that fell out goes, and how it moves there. In a park that is ground it stood on.
+func way_back(ball: Vector3, velocity: Vector3) -> Dictionary:
+	if _safe_ground() == null:
+		return {"at": rescue_point(ball), "velocity": Vector3(velocity.x, 0.0, velocity.z)}
+	var at: Vector2 = _safe.place()
+	return {"at": drop_point(at.x, at.y), "velocity": _safe.velocity()}
+
+
+func _safe_ground():
+	if _safe == null and _is_park[stage - 1]:
+		var m = map()
+		var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/%s/graph.bin" % m.park["map"])
+		if graph != null:
+			_safe = SafeGround.new(graph, m.play_rect, m.spawn, entry_heading(stage), free_run)
+	return _safe
+
+
+# Whether a ball can roll off from here: no step, wall or rock in the first metres of that way.
+func free_run(at: Vector2, way: Vector3) -> bool:
+	var points := PackedVector2Array()
+	for i in FREE_RUN_STEPS + 1:
+		points.append(at + Vector2(way.x, way.z) * FREE_RUN_STEP_M * i)
+	var ground := heights(points)
+	var query := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = Tuning.RADIUS
+	query.shape = ball
+	query.collision_mask = ParkRecipes.WORLD_LAYER
+	var space := _parent.get_world_3d().direct_space_state
+	for i in FREE_RUN_STEPS:
+		if ground[i + 1] - ground[i] > FREE_RUN_STEP_M * FREE_RUN_SLOPE:
+			return false
+		var from := Vector3(points[i].x, ground[i] + FREE_RUN_LIFT_M, points[i].y)
+		query.transform = Transform3D(Basis.IDENTITY, from)
+		query.motion = Vector3(points[i + 1].x, ground[i + 1] + FREE_RUN_LIFT_M, points[i + 1].y) - from
+		if space.cast_motion(query)[0] < 1.0:
+			return false
+	return true
 
 
 func rescue_point(near: Vector3) -> Vector3:
