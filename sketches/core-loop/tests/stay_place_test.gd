@@ -384,7 +384,7 @@ func _strikes(park: Dictionary) -> void:
 			t.eq("no new strike in the flight from the second thrower", fresh, 0)
 			var lay := await _lay_before_it_ended()
 			t.check("the storm rests until the ball has lain where it landed, and no longer",
-				absf(lay - g.world.strike_field().LANDED_S) < 2.5 / Engine.physics_ticks_per_second, "%.2f s on the ground" % lay)
+				absf(lay - 0.1) < 2.5 / Engine.physics_ticks_per_second, "%.2f s on the ground" % lay)
 			t.check("and after the landing they go on", await _drawn(rod))
 		else:
 			t.check("without the field the same flight gets one, so the test can see it", fresh > 0)
