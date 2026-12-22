@@ -9,10 +9,13 @@ const TroughRide := preload("res://src/world/trough_ride.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const SHELL := preload("res://src/world/trough_shell.gdshader")
 
-const BENT_EVERY_M := 12.0
-const LEG_M := 0.9
+const BENTS_PER_SPAN := 8
+# The two raking posts of a bent, as the timber models have them: thickness, half their width at the top, how far under
+# the floor line that is, and how much they spread per metre down.
+const LEG_M := 0.72
+const LEG_HALF_M := 6.0
+const LEG_TOP_M := 1.62
 const LEG_SPLAY := 0.16
-const TIMBER := Color(0.50, 0.47, 0.44)
 # A dropped span breaks in two, and the stretch between the halves is gone, so the hollow can still be crossed.
 const WRECK_SHARE := 0.40
 const FALL_GRAVITY := 16.0
@@ -21,6 +24,8 @@ const FALL_GRAVITY := 16.0
 const BURST_MPS := 9.0
 const BURST_GRAVITY := 26.0
 const HALF_LATE_S := 0.28
+# The tallest trestle is well under the ground after falling this far.
+const MIDDLE_GONE_M := 60.0
 const WRECK_ROLL := 0.20
 const WRECK_YAW := 0.16
 const RIDE_LEAD_S := 0.75
@@ -39,6 +44,8 @@ const FALL_LOOK_S: Array[float] = [0.0, 0.6, 1.2, 1.8]
 
 # Makes the node that shows the flood. Presentation sets it, so a game without pictures runs the same ride.
 static var _flood_view := Callable()
+# Makes what bakes and shows the timber. Without it the trestle can be run into and is not drawn.
+static var _timber_view := Callable()
 
 var model: TroughRide
 var trough: Trough
@@ -49,6 +56,7 @@ var _spans: Array[Span] = []
 # One body carries the whole running surface. Between two bodies the physics keeps the edges of a joint, and a fast ball trips on them.
 var _deck: StaticBody3D
 var _flood: Node3D
+var _timber: RefCounted
 var _task := -1
 var _baked := {}
 var _recock := 0.0
@@ -64,6 +72,7 @@ class Span extends Node3D:
 	var deck: CollisionShape3D
 	var legs: StaticBody3D
 	var halves: Array[Node3D] = []
+	var middle: Node3D
 	var rests: Array[Transform3D] = []
 	var wrecks: Array[StaticBody3D] = []
 	var smashed: Array[bool] = []
@@ -72,10 +81,15 @@ class Span extends Node3D:
 
 static func reset_for_tests() -> void:
 	_flood_view = Callable()
+	_timber_view = Callable()
 
 
 static func set_flood_view(make: Callable) -> void:
 	_flood_view = make
+
+
+static func set_timber_view(make: Callable) -> void:
+	_timber_view = make
 
 
 func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
@@ -88,7 +102,9 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 	trough.seat_mouth(_ground)
 	trough.seat_ground_line(_ground)
 	model = TroughRide.new(trough)
-	var bake := _bake.bind(trough, _wreck_frames(), _edge_drop(), _baked)
+	if _timber_view.is_valid():
+		_timber = _timber_view.call()
+	var bake := _bake.bind(trough, _wreck_frames(), _bents(), _timber, _edge_drop(), _baked)
 	if threaded:
 		_task = WorkerThreadPool.add_task(bake, false, "trough")
 	else:
@@ -123,7 +139,41 @@ func _edge_drop() -> float:
 	return maxf(edge.y - float(_ground.call(foot.x, foot.z)), 4.0)
 
 
-static func _bake(of: Trough, frames: Array, edge_drop: float, out: Dictionary) -> void:
+# Under every span, each with the ground its feet stand on.
+func _bents() -> Array:
+	return trough.spans.map(func(span: Vector2) -> Array:
+		return trough.bents(span.x, span.y, BENTS_PER_SPAN).map(func(bent: Dictionary) -> Dictionary:
+			var at: Vector3 = bent.at
+			var side: Vector3 = bent.side
+			var feet: Array[Vector3] = []
+			for way: float in [-1.0, 1.0]:
+				var foot := at + side * way * (LEG_HALF_M + (at.y - LEG_TOP_M - float(_ground.call(at.x, at.z))) * LEG_SPLAY)
+				foot.y = float(_ground.call(foot.x, foot.z))
+				feet.append(foot)
+			bent["feet"] = feet
+			bent["tall"] = at.y - minf(feet[0].y, feet[1].y)
+			bent["frame"] = Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), at)
+			return bent))
+
+
+# The bents of a span's first half, its middle and its second half, in the frame that piece is drawn in.
+static func _timber_pieces(timber: RefCounted, bents: Array, frames: Array) -> Array:
+	var out := []
+	for i in bents.size():
+		var pieces := [[], [], []]
+		for k: int in bents[i].size():
+			var share: float = (k + 0.5) / bents[i].size()
+			pieces[0 if share < WRECK_SHARE else (2 if share > 1.0 - WRECK_SHARE else 1)].append(bents[i][k])
+		for part in 3:
+			var origin: Transform3D = Transform3D.IDENTITY if part == 1 else frames[i * 2 + part / 2].frame
+			out.append(timber.bake(pieces[part].map(func(bent: Dictionary) -> Dictionary:
+				return {"frame": origin.affine_inverse() * bent.frame, "tall": bent.tall, "walls": bent.walls})))
+	return out
+
+
+static func _bake(of: Trough, frames: Array, bents: Array, timber: RefCounted, edge_drop: float, out: Dictionary) -> void:
+	out["bents"] = bents
+	out["timber"] = _timber_pieces(timber, bents, frames) if timber != null else []
 	out["mouth"] = _shape_and_mesh(of.piece(of.mouth_m, of.spans[0].x))
 	out["spans"] = of.spans.map(func(span: Vector2) -> ConcavePolygonShape3D: return _shape(of.piece(span.x, span.y).faces))
 	out["halves"] = frames.map(func(f: Dictionary) -> Array: return _shape_and_mesh(of.piece(f.from, f.to, f.frame)))
@@ -158,6 +208,8 @@ func ready_to_ride() -> bool:
 func _attach() -> void:
 	var shell := ShaderMaterial.new()
 	shell.shader = SHELL
+	if _timber != null:
+		_timber.dress_shell(shell)
 	var deck := _solid("TroughDeck", _baked.mouth[0])
 	deck.add_child(_view(_baked.mouth[1], shell))
 	for i in trough.spans.size():
@@ -211,7 +263,7 @@ func _build_span(i: int, shell: ShaderMaterial) -> Span:
 		span.add_child(node)
 		node.position = middle
 		node.add_child(_view(baked[1], shell))
-		_legs(from, from + share, node, span.legs)
+		_show_timber(i * 3 + half * 2, node)
 		var rest := _rest(from, share, i * 2 + half)
 		span.halves.append(node)
 		span.rests.append(rest)
@@ -222,8 +274,12 @@ func _build_span(i: int, shell: ShaderMaterial) -> Span:
 		span.wrecks.append(wreck)
 		span.smashed.append(i >= trough.spans.size() - trough.held_spans or _across_the_way_down(rest, trough.line.tangent(from + share * 0.5), share))
 	var middle_view := _view(_baked.middles[i][1], shell)
-	middle_view.name = "Middle"
-	span.add_child(middle_view)
+	span.middle = Node3D.new()
+	span.middle.name = "Middle"
+	span.add_child(span.middle)
+	span.middle.add_child(middle_view)
+	_show_timber(i * 3 + 1, span.middle)
+	_stand_legs(_baked.bents[i], span.legs)
 	return span
 
 
@@ -253,48 +309,23 @@ func _across_the_way_down(rest: Transform3D, along: Vector3, length: float) -> b
 	return false
 
 
-func _legs(from: float, to: float, view_parent: Node3D, body: StaticBody3D) -> void:
-	var box := BoxMesh.new()
-	box.size = Vector3.ONE
-	var beams: Array[Transform3D] = []
-	for bent in trough.bents(from, to, BENT_EVERY_M):
-		var at: Vector3 = bent[0]
-		var side: Vector3 = bent[1]
-		var foot_y: float = _ground.call(at.x, at.z)
-		var tall := at.y - foot_y
-		if tall < 1.5:
+func _show_timber(piece: int, parent: Node3D) -> void:
+	if _timber != null and _baked.timber[piece] != null:
+		parent.add_child(_timber.view(_baked.timber[piece]))
+
+
+func _stand_legs(bents: Array, body: StaticBody3D) -> void:
+	for bent: Dictionary in bents:
+		if bent.tall < LEG_TOP_M:
 			continue
-		for way: float in [-1.0, 1.0]:
-			var top := at + side * way * 5.2 + Vector3.UP * 1.1
-			var foot := at + side * way * (5.2 + tall * LEG_SPLAY)
-			foot.y = float(_ground.call(foot.x, foot.z)) - 0.5
-			var beam := _beam(foot, top, LEG_M)
-			beams.append(beam)
+		for i in 2:
+			var top: Vector3 = bent.at + bent.side * (LEG_HALF_M * (i * 2.0 - 1.0)) + Vector3.DOWN * LEG_TOP_M
+			var foot: Vector3 = bent.feet[i] + Vector3.DOWN * 0.5
 			var shape := BoxShape3D.new()
 			shape.size = Vector3(LEG_M, foot.distance_to(top), LEG_M)
 			var holder := _holder(shape)
 			body.add_child(holder)
-			holder.transform = beam.orthonormalized()
-			var low := at + side * -way * (5.2 + tall * LEG_SPLAY)
-			low.y = foot_y + 0.5
-			beams.append(_beam(low, top + Vector3.DOWN * 2.0, 0.35))
-		beams.append(_beam(at - side * 7.0 + Vector3.DOWN * 0.4, at + side * 7.0 + Vector3.DOWN * 0.4, 0.7))
-	if beams.is_empty():
-		return
-	var multi := MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.mesh = box
-	multi.instance_count = beams.size()
-	for i in beams.size():
-		multi.set_instance_transform(i, view_parent.transform.affine_inverse() * beams[i])
-	var view := MultiMeshInstance3D.new()
-	view.name = "Trestle"
-	view.multimesh = multi
-	var material := StandardMaterial3D.new()
-	material.albedo_color = TIMBER
-	material.roughness = 0.9
-	view.material_override = material
-	view_parent.add_child(view)
+			holder.transform = _beam(foot, top, LEG_M).orthonormalized()
 
 
 static func _beam(a: Vector3, b: Vector3, thick: float) -> Transform3D:
@@ -450,7 +481,6 @@ func _drop(i: int) -> void:
 	span.deck.disabled = true
 	for child in span.legs.get_children():
 		(child as CollisionShape3D).disabled = true
-	(span.get_node("Middle") as Node3D).visible = false
 	var reach := trough.spans[i]
 	var middle := trough.line.at((reach.x + reach.y) * 0.5)
 	_ctx.events.world_fact.emit("trestle_landed", middle)
@@ -474,16 +504,20 @@ func _step_falls(delta: float) -> void:
 		if span.falling < 0.0:
 			continue
 		span.falling += delta
-		var moving := false
+		var i := _spans.find(span)
+		var bursts := i == trough.break_span
+		# The stretch between the halves drops straight through and is gone. Nothing of it lies in the hollow.
+		var sunk := fallen_m(span.falling, bursts)
+		span.middle.position.y = -sunk
+		span.middle.visible = sunk < MIDDLE_GONE_M
+		var moving := span.middle.visible
 		for half in 2:
 			var node := span.halves[half]
 			var late := span.falling - half * HALF_LATE_S
 			if late <= 0.0:
 				moving = true
 				continue
-			var i := _spans.find(span)
 			var from := trough.line.at(_half_middle(i, half))
-			var bursts := i == trough.break_span
 			var rest := span.rests[half]
 			var height := maxf(from.y - rest.origin.y, 0.1)
 			var share := clampf(late / _lands_after(height, bursts), 0.0, 1.0)

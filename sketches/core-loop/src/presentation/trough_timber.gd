@@ -1,0 +1,156 @@
+extends RefCounted
+
+# The timber that holds the Flume's trough up: a cradle and a pair of raking legs under every bent, cut down to the
+# wall where the trough's wall is low. Models are read on the main thread, bake() runs on the course's worker, view() is
+# the main thread's again. Every piece of the trestle is one mesh, so a span that falls takes its timber along.
+
+const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
+
+const CRADLE := preload("res://assets/models/world_one/trough_cradle.glb")
+const LEGS := {
+	12.0: preload("res://assets/models/world_one/trough_legs_12.glb"),
+	24.0: preload("res://assets/models/world_one/trough_legs_24.glb"),
+	48.0: preload("res://assets/models/world_one/trough_legs_48.glb"),
+}
+# The legs hang under the cradle's cap beam.
+const LEGS_TOP := Vector3(0.0, -1.62, 0.0)
+# The cheek posts end this far over the wall they hold, and a wall this high keeps the whole cradle.
+const OVER_RIM_M := 0.2
+const FULL_WALL_M := 9.0
+const FAR_M := 620.0
+# The trough's own inner face. What the cradle has further in would stand in the ball's way and stop nothing.
+const INSIDE_M := 7.12
+const INSIDE_MID := Vector2(1.0, 7.0)
+# These stand in the dry canyon, so they take the sun-bleached tint and not the one for piles in a pond.
+const DRY_SLOTS: Array[String] = ["timber", "timber_beam"]
+
+var _cradle: Array[Dictionary] = []
+var _legs := {}
+var _dry := {}
+
+
+func _init() -> void:
+	_cradle = _surfaces(CRADLE)
+	for surface in _cradle:
+		for i in surface.points.size():
+			surface.points[i] = _outside(surface.points[i])
+	for tall: float in LEGS:
+		_legs[tall] = _surfaces(LEGS[tall])
+
+
+# `bents`: {"frame": where the trough's floor line crosses it, X to the right, "tall": metres down to the lower foot,
+# "walls": how high the left and the right wall stand there}. Null when there are none.
+func bake(bents: Array) -> ArrayMesh:
+	var by_slot := {}
+	for bent: Dictionary in bents:
+		var walls: Vector2 = bent.walls
+		for surface in _cradle:
+			_add(by_slot, _cut(surface, walls), bent.frame)
+		if bent.tall < -LEGS_TOP.y:
+			continue
+		for surface: Dictionary in _legs[_size(bent.tall + LEGS_TOP.y)]:
+			_add(by_slot, surface, bent.frame * Transform3D(Basis.IDENTITY, LEGS_TOP))
+	if by_slot.is_empty():
+		return null
+	var mesh := ArrayMesh.new()
+	for slot: String in by_slot:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = by_slot[slot].points
+		arrays[Mesh.ARRAY_NORMAL] = by_slot[slot].normals
+		arrays[Mesh.ARRAY_COLOR] = by_slot[slot].colors
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_name(mesh.get_surface_count() - 1, slot)
+	return mesh
+
+
+func view(mesh: ArrayMesh) -> MeshInstance3D:
+	var out := MeshInstance3D.new()
+	out.name = "Timber"
+	out.mesh = mesh
+	out.visibility_range_end = FAR_M
+	for i in mesh.get_surface_count():
+		out.set_surface_override_material(i, _material(mesh.surface_get_name(i)))
+	return out
+
+
+func _material(slot: String) -> ShaderMaterial:
+	if slot not in DRY_SLOTS:
+		return SpillwayScenery.w1_pbr_material(slot)
+	if not _dry.has(slot):
+		var canal: Dictionary = SpillwayScenery.W1_PBR_SETS["canal_timber"]
+		_dry[slot] = SpillwayScenery.w1_pbr_material(slot).duplicate()
+		_dry[slot].set_shader_parameter("tint_color", canal["tint"])
+		_dry[slot].set_shader_parameter("kind_id", int(canal["kind_id"]))
+	return _dry[slot]
+
+
+static func _outside(p: Vector3) -> Vector3:
+	var off := Vector2(maxf(absf(p.x) - INSIDE_MID.x, 0.0), p.y - INSIDE_MID.y)
+	if off.length() >= INSIDE_M or off.x == 0.0:
+		return p
+	off = off.normalized() * INSIDE_M
+	return Vector3((off.x + INSIDE_MID.x) * signf(p.x), off.y + INSIDE_MID.y, p.z)
+
+
+# The staves the trough itself is made of, dry and under water.
+func dress_shell(shell: ShaderMaterial) -> void:
+	var spec: Dictionary = SpillwayScenery.W1_PBR_SETS["trough_staves"]
+	shell.set_shader_parameter("staves", SpillwayScenery.w1_pbr_texture(spec["tex"], "albedo", spec["dir"]))
+	shell.set_shader_parameter("staves_wet", SpillwayScenery.w1_pbr_texture(spec["tex"], "wet_albedo", spec["dir"]))
+	shell.set_shader_parameter("tile_m", float(spec["scale"]))
+
+
+static func _size(tall: float) -> float:
+	for size: float in LEGS:
+		if size >= tall:
+			return size
+	return LEGS.keys().max()
+
+
+# Each surface as loose triangles, named after its material.
+static func _surfaces(model: PackedScene) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var root := model.instantiate()
+	for part: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		for s in part.mesh.get_surface_count():
+			var arrays := part.mesh.surface_get_arrays(s)
+			var points: PackedVector3Array = part.transform * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+			var normals: PackedVector3Array = Transform3D(part.transform.basis) * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+			var loose := {"slot": part.mesh.surface_get_material(s).resource_name,
+				"points": PackedVector3Array(), "normals": PackedVector3Array(), "colors": PackedColorArray()}
+			for i in arrays[Mesh.ARRAY_INDEX] as PackedInt32Array:
+				loose.points.append(points[i])
+				loose.normals.append(normals[i])
+				loose.colors.append(arrays[Mesh.ARRAY_COLOR][i] if arrays[Mesh.ARRAY_COLOR] != null else Color.WHITE)
+			out.append(loose)
+	root.free()
+	return out
+
+
+# Takes off what stands above a low wall, and flattens what reaches through its top.
+static func _cut(surface: Dictionary, walls: Vector2) -> Dictionary:
+	var tops := [walls.x + OVER_RIM_M, walls.y + OVER_RIM_M]
+	if minf(walls.x, walls.y) >= FULL_WALL_M:
+		return surface
+	var from: PackedVector3Array = surface.points
+	var out := {"slot": surface.slot, "points": PackedVector3Array(), "normals": PackedVector3Array(), "colors": PackedColorArray()}
+	for i in range(0, from.size(), 3):
+		var side := 0 if from[i].x + from[i + 1].x + from[i + 2].x < 0.0 else 1
+		var top: float = INF if walls[side] >= FULL_WALL_M else tops[side]
+		if minf(minf(from[i].y, from[i + 1].y), from[i + 2].y) >= top:
+			continue
+		for k in range(i, i + 3):
+			out.points.append(Vector3(from[k].x, minf(from[k].y, top), from[k].z))
+			out.normals.append(surface.normals[k])
+			out.colors.append(surface.colors[k])
+	return out
+
+
+static func _add(by_slot: Dictionary, surface: Dictionary, frame: Transform3D) -> void:
+	if not by_slot.has(surface.slot):
+		by_slot[surface.slot] = {"points": PackedVector3Array(), "normals": PackedVector3Array(), "colors": PackedColorArray()}
+	var into: Dictionary = by_slot[surface.slot]
+	into.points.append_array(frame * (surface.points as PackedVector3Array))
+	into.normals.append_array(Transform3D(frame.basis) * (surface.normals as PackedVector3Array))
+	into.colors.append_array(surface.colors)

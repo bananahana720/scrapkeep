@@ -17,7 +17,6 @@ const APRON_M := 10.0
 const APRON_SUNK_M := 0.25
 # How far up the curl still counts as inside, as a share of the radius.
 const INSIDE_SHARE := 0.5
-const HOOP_EVERY := 4
 # The inside wall of a bend drops as the outside one is needed: from this share of the full lean, down to low by that one.
 const LIP_RUN_M := 12.0
 # How the water leaves the broken edge.
@@ -25,9 +24,10 @@ const FALL_MPS := 7.0
 const FALL_GRAVITY := 14.0
 const FALL_STEPS := 14
 const LOW_FROM_TO := Vector2(0.12, 0.45)
-const SHELL := [Color(0.62, 0.60, 0.57), Color(0.55, 0.53, 0.51)]
-const HOOP := Color(0.40, 0.38, 0.37)
-const FLOOR := Color(0.47, 0.47, 0.48)
+const WALL := Color(0.62, 0.60, 0.57)
+const FLOOR := Color(0.50, 0.49, 0.48)
+const OUTSIDE := Color(0.55, 0.53, 0.51)
+const THICK_M := 0.35
 
 var id := ""
 var line: Line
@@ -310,6 +310,18 @@ func ring(d: float) -> PackedVector3Array:
 	return out
 
 
+# The outer face of the staves, one thickness off the inner one.
+func _skin(d: float) -> PackedVector3Array:
+	var out := ring(d)
+	var arc := arcs(d)
+	var side := line.side(d)
+	for k in out.size():
+		var share := float(k) / PROFILE * 2.0 - 1.0
+		var a := share * (arc.x if share < 0.0 else arc.y)
+		out[k] += (side * sin(a) + Vector3.DOWN * cos(a)) * THICK_M
+	return out
+
+
 func _lean_bends() -> void:
 	var raw := PackedFloat32Array()
 	for i in line.points.size():
@@ -345,16 +357,19 @@ func piece(from: float, to: float, origin := Transform3D.IDENTITY) -> Dictionary
 	var count := maxi(1, roundi((to - from) / STEP_M))
 	var inverse := origin.affine_inverse()
 	var rings: Array[PackedVector3Array] = []
+	var skins: Array[PackedVector3Array] = []
 	for i in count + 1:
-		rings.append(inverse * ring(lerpf(from, to, float(i) / count)))
+		var d := lerpf(from, to, float(i) / count)
+		rings.append(inverse * ring(d))
+		skins.append(inverse * _skin(d))
 	var faces := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var uvs := PackedVector2Array()
+	var across := PackedVector2Array()
 	for i in count:
 		var starts := lerpf(from, to, float(i) / count)
 		var ends := lerpf(from, to, float(i + 1) / count)
-		var hoop := roundi((from + (to - from) * i / count) / STEP_M) % HOOP_EVERY == 0
 		for k in PROFILE:
 			var a := rings[i][k]
 			var b := rings[i + 1][k]
@@ -364,16 +379,37 @@ func piece(from: float, to: float, origin := Transform3D.IDENTITY) -> Dictionary
 			var normal := (b - a).cross(d - a).normalized()
 			if normal.dot(inverse.basis * Vector3.UP) < 0.0 and k > PROFILE / 4 and k < PROFILE * 3 / 4:
 				normal = -normal
-			var tone: Color = HOOP if hoop else (FLOOR if absi(k * 2 + 1 - PROFILE) <= 3 else SHELL[k % 2])
+			var tone := FLOOR if absi(k * 2 + 1 - PROFILE) <= 3 else WALL
 			for v in 6:
 				normals.append(normal)
 				colors.append(tone)
 			var left := float(k) / PROFILE * 2.0 - 1.0
 			var right := float(k + 1) / PROFILE * 2.0 - 1.0
 			uvs.append_array([Vector2(starts, left), Vector2(ends, right), Vector2(ends, left), Vector2(starts, left), Vector2(starts, right), Vector2(ends, right)])
+	var drawn := faces.duplicate()
+	for i in count:
+		var starts := lerpf(from, to, float(i) / count)
+		var ends := lerpf(from, to, float(i + 1) / count)
+		var quads: Array[PackedVector3Array] = [
+			PackedVector3Array([rings[i][0], skins[i][0], skins[i + 1][0], rings[i + 1][0]]),
+			PackedVector3Array([skins[i][PROFILE], rings[i][PROFILE], rings[i + 1][PROFILE], skins[i + 1][PROFILE]])]
+		for k in PROFILE:
+			quads.append(PackedVector3Array([skins[i][k], skins[i][k + 1], skins[i + 1][k + 1], skins[i + 1][k]]))
+		for q in quads.size():
+			var c := quads[q]
+			drawn.append_array([c[0], c[1], c[2], c[0], c[2], c[3]])
+			var normal := (c[3] - c[0]).cross(c[1] - c[0]).normalized()
+			var edges := Vector2(-1.0, -1.0) if q == 0 else (Vector2.ONE if q == 1 else Vector2(q - 2, q - 1) / PROFILE * 2.0 - Vector2.ONE)
+			for v in 6:
+				normals.append(normal)
+				colors.append(OUTSIDE if q > 1 else WALL)
+			uvs.append_array([Vector2(starts, edges.x), Vector2(starts, edges.y), Vector2(ends, edges.y), Vector2(starts, edges.x), Vector2(ends, edges.y), Vector2(ends, edges.x)])
+	for uv in uvs:
+		across.append(Vector2(uv.y * (arcs(uv.x).x if uv.y < 0.0 else arcs(uv.x).y) * radius, 0.0))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = faces
+	arrays[Mesh.ARRAY_VERTEX] = drawn
+	arrays[Mesh.ARRAY_TEX_UV2] = across
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
@@ -381,12 +417,12 @@ func piece(from: float, to: float, origin := Transform3D.IDENTITY) -> Dictionary
 
 
 # Where each pair of legs stands under a stretch: the floor point and its side direction.
-func bents(from: float, to: float, every_m: float) -> Array:
+func bents(from: float, to: float, count: int) -> Array:
 	var out := []
-	var count := maxi(1, roundi((to - from) / every_m))
 	for i in count:
 		var d := lerpf(from, to, (i + 0.5) / count)
-		out.append([line.at(d), line.side(d)])
+		var arc := arcs(d)
+		out.append({"at": line.at(d), "side": line.side(d), "walls": Vector2(radius * (1.0 - cos(arc.x)), radius * (1.0 - cos(arc.y)))})
 	return out
 
 

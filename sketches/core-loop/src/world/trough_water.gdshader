@@ -7,6 +7,7 @@ render_mode cull_disabled, depth_prepass_alpha;
 const float NEAR_DEEP_M = 0.9;
 const float NEAR_M = 9.0;
 const float NEAR_OUT_M = 24.0;
+const float WASH_UNDER_M = 0.95;
 
 // VERTEX is the floor point, NORMAL the way across, UV [metres along, -1 to 1 across], UV2.x how far up the outside wall
 // of the bend the fast water leans. The crest climbs to there, and a thin tongue runs ahead of it where the push is strongest.
@@ -76,8 +77,9 @@ void vertex() {
 	float across = UV.y * half_m;
 	float bowl = radius_m - sqrt(max(radius_m * radius_m - across * across, 0.0));
 	float level = deep_m * edge + chop * step(0.4, deep_m) - 0.12;
-	// Where it runs wide it has no wall to climb, and stays level with the ball that floats on it.
-	float over_ball = max(horde_sight_ball.y - at.y, NEAR_DEEP_M);
+	// Where it runs wide it has no wall to climb, and washes round the lower half of the ball: higher up it would be cut
+	// away from in front of the eye, and the ground under it would look dry.
+	float over_ball = max(horde_sight_ball.y - at.y - WASH_UNDER_M, 0.3);
 	level = mix(level, min(level, mix(bowl + NEAR_DEEP_M, over_ball, wide) + chop * 0.3), open);
 	float up = max(level, (bowl + FILM_M) * film);
 	float lean = UV2.x * (1.0 - wide) * mix(1.0, 0.2, smoothstep(8.0, 40.0, back_m));

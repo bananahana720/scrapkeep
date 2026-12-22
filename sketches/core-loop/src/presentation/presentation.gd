@@ -37,6 +37,7 @@ const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const SiteBeats := preload("res://src/world/events/site_beats.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
 const TroughFlood := preload("res://src/presentation/trough_flood.gd")
+const TroughTimber := preload("res://src/presentation/trough_timber.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 
 
@@ -99,6 +100,7 @@ func setup(ctx_ref, staged := false) -> void:
 	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
 	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
 	TroughCourse.set_flood_view(TroughFlood.new)
+	TroughCourse.set_timber_view(TroughTimber.new)
 	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
 	CampSurfaces.prewarm(1)
 	if staged:
