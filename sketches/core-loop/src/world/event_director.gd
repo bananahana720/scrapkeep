@@ -385,6 +385,17 @@ func notify_activity(row_id: String) -> void:
 			state.pending += 1
 
 
+func trigger_event(row_id: String) -> bool:
+	for state in _park_states:
+		if state.row.id == row_id and not state.weather:
+			if state.phase in [WAITING, COOLDOWN]:
+				state.pending = maxi(1, int(state.pending) + 1)
+				state.ready_s = stage_time
+				_park_next_s = minf(_park_next_s, stage_time)
+				return true
+	return false
+
+
 func finish_activity(row_id: String) -> Array:
 	var facts := []
 	for state in _park_states:
@@ -557,6 +568,8 @@ func _park_triggered(state: Dictionary) -> bool:
 		"clock_tier":
 			if _park_fight:
 				return false
+			if int(state.pending) > 0:
+				return true
 			# Warnings already due on entry share the opening music bar.
 			var tier := int(state.row.trigger.value)
 			var tier_ready := _park_tier >= tier
