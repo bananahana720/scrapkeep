@@ -4,6 +4,7 @@ extends Node3D
 # things in their hands are far too big for real life, so they read from 13 m away. A person without a row here cheers.
 
 const FreedRun := preload("res://src/presentation/freed_run.gd")
+const PlainShapes := preload("res://src/presentation/plain_shapes.gd")
 
 const BRASS := Color(0.85, 0.66, 0.3)
 const STEEL := Color(0.72, 0.75, 0.78)
@@ -54,7 +55,7 @@ func setup(body: Node3D, animator: AnimationPlayer, person: String, ball: Vector
 	if body.get_parent() != null:
 		body.get_parent().remove_child(body)
 	add_child(body)
-	var span := _span(body)
+	var span := PlainShapes.span(body)
 	_feet = -span.x * body.scale.y
 	_tall = (span.y - span.x) * body.scale.y
 	run.setup(at - Vector3.UP * _feet, ball, velocity, ground)
@@ -173,87 +174,31 @@ func _exit_tree() -> void:
 		_thrown.queue_free()
 
 
-# How far a body reaches below and above its own middle, unscaled.
-static func _span(body: Node3D) -> Vector2:
-	var low := INF
-	var high := -INF
-	for view: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
-		if view.mesh == null:
-			continue
-		var at := Transform3D.IDENTITY
-		var node: Node = view
-		while node != body and node is Node3D:
-			at = (node as Node3D).transform * at
-			node = node.get_parent()
-		var box := at * view.mesh.get_aabb()
-		low = minf(low, box.position.y)
-		high = maxf(high, box.end.y)
-	return Vector2(low, high) if low < high else Vector2(0.0, 1.0)
-
-
 static func _thing(kind: String) -> Node3D:
 	var root := Node3D.new()
 	root.name = kind.capitalize()
 	match kind:
 		"key":
-			root.add_child(_piece(_ring(0.09, 0.19), BRASS, Vector3(0.0, 0.2, 0.0), Vector3(PI * 0.5, 0.0, 0.0)))
-			root.add_child(_piece(_rod(0.045, 0.42), BRASS, Vector3(0.0, -0.18, 0.0)))
-			root.add_child(_piece(_box(0.17, 0.07, 0.06), BRASS, Vector3(0.1, -0.34, 0.0)))
-			root.add_child(_piece(_box(0.13, 0.06, 0.06), BRASS, Vector3(0.08, -0.22, 0.0)))
+			root.add_child(PlainShapes.piece(PlainShapes.ring(0.09, 0.19), BRASS, Vector3(0.0, 0.2, 0.0), Vector3(PI * 0.5, 0.0, 0.0)))
+			root.add_child(PlainShapes.piece(PlainShapes.rod(0.045, 0.42), BRASS, Vector3(0.0, -0.18, 0.0)))
+			root.add_child(PlainShapes.piece(PlainShapes.box(0.17, 0.07, 0.06), BRASS, Vector3(0.1, -0.34, 0.0)))
+			root.add_child(PlainShapes.piece(PlainShapes.box(0.13, 0.06, 0.06), BRASS, Vector3(0.08, -0.22, 0.0)))
 		"padlock":
-			root.add_child(_piece(_box(0.5, 0.4, 0.2), BRASS, Vector3(0.0, -0.1, 0.0)))
-			root.add_child(_piece(_ring(0.13, 0.21), STEEL, Vector3(0.0, 0.12, 0.0), Vector3(PI * 0.5, 0.0, 0.0)))
+			root.add_child(PlainShapes.piece(PlainShapes.box(0.5, 0.4, 0.2), BRASS, Vector3(0.0, -0.1, 0.0)))
+			root.add_child(PlainShapes.piece(PlainShapes.ring(0.13, 0.21), STEEL, Vector3(0.0, 0.12, 0.0), Vector3(PI * 0.5, 0.0, 0.0)))
 		"plate":
-			root.add_child(_piece(_rod(0.35, 0.05), BRASS, Vector3.ZERO, Vector3(PI * 0.5, 0.0, 0.0)))
-			root.add_child(_piece(_rod(0.29, 0.07), ENAMEL, Vector3.ZERO, Vector3(PI * 0.5, 0.0, 0.0)))
+			root.add_child(PlainShapes.piece(PlainShapes.rod(0.35, 0.05), BRASS, Vector3.ZERO, Vector3(PI * 0.5, 0.0, 0.0)))
+			root.add_child(PlainShapes.piece(PlainShapes.rod(0.29, 0.07), ENAMEL, Vector3.ZERO, Vector3(PI * 0.5, 0.0, 0.0)))
 		"spoon":
-			root.add_child(_piece(_rod(0.03, 0.42), STEEL, Vector3(0.0, -0.1, 0.0)))
+			root.add_child(PlainShapes.piece(PlainShapes.rod(0.03, 0.42), STEEL, Vector3(0.0, -0.1, 0.0)))
 			var bowl := SphereMesh.new()
 			bowl.radius = 0.13
 			bowl.height = 0.32
-			root.add_child(_piece(bowl, STEEL, Vector3(0.0, 0.22, 0.0)))
+			root.add_child(PlainShapes.piece(bowl, STEEL, Vector3(0.0, 0.22, 0.0)))
 		"rope":
 			for i in 7:
-				root.add_child(_piece(_rod(0.075, 0.24), ROPE, Vector3(sin(i * 1.1) * 0.09, i * 0.2 - 0.6, 0.0), Vector3(0.0, 0.0, -cos(i * 1.1) * 0.45)))
-			root.add_child(_piece(_rod(0.14, 0.2), ROPE, Vector3(0.0, 0.85, 0.0)))
+				root.add_child(PlainShapes.piece(PlainShapes.rod(0.075, 0.24), ROPE, Vector3(sin(i * 1.1) * 0.09, i * 0.2 - 0.6, 0.0), Vector3(0.0, 0.0, -cos(i * 1.1) * 0.45)))
+			root.add_child(PlainShapes.piece(PlainShapes.rod(0.14, 0.2), ROPE, Vector3(0.0, 0.85, 0.0)))
 		"button":
-			root.add_child(_piece(_rod(0.16, 0.06), BUTTON, Vector3.ZERO))
+			root.add_child(PlainShapes.piece(PlainShapes.rod(0.16, 0.06), BUTTON, Vector3.ZERO))
 	return root
-
-
-static func _rod(radius: float, height: float) -> CylinderMesh:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = height
-	mesh.radial_segments = 20
-	return mesh
-
-
-static func _ring(inner: float, outer: float) -> TorusMesh:
-	var mesh := TorusMesh.new()
-	mesh.inner_radius = inner
-	mesh.outer_radius = outer
-	mesh.rings = 20
-	mesh.ring_segments = 8
-	return mesh
-
-
-static func _box(x: float, y: float, z: float) -> BoxMesh:
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(x, y, z)
-	return mesh
-
-
-static func _piece(mesh: Mesh, colour: Color, at: Vector3, turn := Vector3.ZERO) -> MeshInstance3D:
-	var view := MeshInstance3D.new()
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = colour
-	skin.metallic = 0.3
-	skin.roughness = 0.45
-	view.mesh = mesh
-	view.material_override = skin
-	view.position = at
-	view.rotation = turn
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return view
