@@ -1310,11 +1310,14 @@ static func _crown_secrets_and_trace(parent: Node3D, state: Node, map, ground: C
 
 # Secret 1: The Deaf Needle — silent leaning hollow needle with cracked amber seam.
 static func _build_deaf_needle(parent: Node3D, state: Updater, map, ground: Callable) -> void:
-	var spot: Dictionary = ParkDefs.WORLD_FINDS.crown_meander_seep.spots[0]
+	var find: Dictionary = ParkDefs.WORLD_FINDS.crown_meander_seep
+	var spot: Dictionary = find.spots[0]
 	var at := Vector2(spot.at[0], spot.at[1])
 	var by: float = _height(ground, map, at.x, at.y)
 	var holder := Node3D.new()
 	holder.name = "SecretDeafNeedle"
+	# The 25 m mast rises above the breakable lower section.
+	holder.scale = Vector3(find.size[0] / 3.04, 1.0, find.size[2] / 3.04)
 	holder.position = Vector3(at.x, by - 0.4, at.y)
 	holder.rotation = Vector3(0.0, deg_to_rad(-28.0), deg_to_rad(-7.0))
 	parent.add_child(holder)
@@ -1348,13 +1351,17 @@ static func _build_deaf_needle(parent: Node3D, state: Updater, map, ground: Call
 # Secret 2: Ledge Under the Edge — blinking radio lamp visible beneath thrower 1's arc.
 static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	# The shelf hangs out of reach. Its relay on the lip takes the hit.
-	var spot: Dictionary = ParkDefs.WORLD_FINDS.crown_apron_radio.spots[0]
+	var find: Dictionary = ParkDefs.WORLD_FINDS.crown_apron_radio
+	var spot: Dictionary = find.spots[0]
 	var at := Vector2(spot.at[0], spot.at[1])
 	var relay := (load(HD_DIR + "crown_meter_cabinet.glb") as PackedScene).instantiate() as Node3D
 	relay.name = "LedgeReceiver"
+	# Fit the cabinet to the whole receiver solid, including its depth.
+	relay.scale = Vector3(find.size[0], find.size[1], find.size[2]) / Vector3(1.42, 3.03, 0.98)
 	relay.rotation.y = atan2(spot.face[0], spot.face[1])
 	relay.position = Vector3(at.x, _height(ground, map, at.x, at.y) - 0.25, at.y)
 	parent.add_child(relay)
+	ClearViewProps.mark(relay)
 	state.fronts[at] = relay
 	var lip_y: float = _height(ground, map, at.x, at.y - 3.0)
 	var shelf_pos := Vector3(at.x, lip_y - 11.5, at.y - 12.0)
@@ -1440,8 +1447,8 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 	var holder := Node3D.new()
 	holder.name = "SecretStormShelter"
 	var facing := Vector2(room.face[0], room.face[1]).normalized()
-	# The recess extends 2.8 m behind the door. Centre it on the solid.
-	var front := at + facing * 1.4
+	var size := Vector3(room.size[0], room.size[1], room.size[2])
+	var front := at + facing * (size.z * 0.5)
 	holder.position = Vector3(front.x, by - 0.25, front.y)
 	state.fronts[at] = holder
 	holder.rotation.y = atan2(facing.x, facing.y)
@@ -1453,9 +1460,9 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 	# Back box / shelter recess (4 m wide x 5 m tall).
 	var body := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(4.6, 5.4, 2.8)
+	bm.size = size
 	body.mesh = bm
-	body.position = Vector3(0.0, 2.7, -1.4)
+	body.position = Vector3(0.0, size.y * 0.5, -size.z * 0.5)
 	body.material_override = frame_mat
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(body)
@@ -1490,6 +1497,7 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 	door.material_override = dmat
 	door.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hinge.add_child(door)
+	ClearViewProps.mark(holder)
 	# Soft spatial clank sound when door bangs shut (reuse SfxBank synthesized stream).
 	var stream: AudioStreamWAV = SfxBank.stream("dock_click")
 	var clank: AudioStreamPlayer3D = null

@@ -38,7 +38,7 @@ const STAGE_ROOMS := {
 		"log": "Bore log, deep shift: cut an alcove into the west cenote wall to cool the lamps. Left two chalk marks and a spare lamp wick.",
 	},
 	"highdraft_storm_bunker": {
-		"front": "own", "size": [4.6, 5.4, 2.8], "face": [1, 1],
+		"front": "own", "size": [4.6, 5.4, 3.2], "face": [1, 1],
 		"world": 3, "map": "park_crown", "site": "kite_raft", "at": [-208, -218], "skill": "grapple",
 		"name": "Crown Storm Bunker",
 		"log": "Wind watch: storm shelter bolted under the kite lines when the anemometer snapped. Door latch still holds. Somebody left the thermos capped.",

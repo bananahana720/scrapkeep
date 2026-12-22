@@ -44,18 +44,22 @@ func _run() -> void:
 
 
 func _check_fronts() -> void:
-	for id in ["crown_meander_seep", "crown_apron_radio", "highdraft_storm_bunker"]:
+	var fronts := {"crown_meander_seep": Vector3(6, 12, 6), "crown_apron_radio": Vector3(6, 4.5, 4),
+		"highdraft_storm_bunker": Vector3(4.6, 5.4, 3.2)}
+	for id in fronts:
 		var sites: Array = g.world.activities.sites.filter(func(s): return s.row_id == id)
 		t.check(id + " has no duplicate loot box", not g.world.interact.devices.any(
 			func(d): return is_instance_valid(d) and d.id == "find_" + id))
 		if not t.check(id + " has one breakable front", sites.size() == 1):
 			continue
 		var site = sites[0]
+		var solid := site.wall.get_child(0) as CollisionShape3D
+		t.eq(id + " fits its breakable scenery", solid.shape.size, fronts[id])
 		t.check(id + " is its own clue", site.get_meta("front", "") == "own"
 			and not site.view.visible and not site.view.ring.visible
 			and site.find_child("CacheShell", true, false) == null)
 		t.check(id + " holds back the log until the break", site.wall.name == "FrontWall"
-			and not site.get_node("FrontBoardMount").visible)
+			and not site.get_node("FrontBoardMount").visible and not site.get_node("RoomLog").visible)
 
 
 class Target extends Node3D:
