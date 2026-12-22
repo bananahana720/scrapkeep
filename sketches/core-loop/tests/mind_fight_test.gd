@@ -16,7 +16,7 @@ const T := preload("res://tests/support/t.gd")
 # mind_rounds_test drives the real ball.
 
 const FIGHT_CAP := 90 * 150
-const STATE_FRAMES := 90 * 10
+const STATE_FRAMES := 90 * 18
 const TICKS := 90.0
 const CLOSED := 90 * 6
 
