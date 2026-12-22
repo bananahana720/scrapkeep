@@ -141,14 +141,14 @@ void fragment() {
 	vec2 lumps = heap.xy * 1.6 + lump.yx * 3.2;
 	// Metres over the middle of the waves here: the troughs are dark, the tops thin and lighter, and the foam sits on them.
 	float high_m = swell.z + stands.x * body + (heap.z * 1.6 + lump.z * 3.2) * rough_head * 0.6;
-	float top = smoothstep(-0.05, 0.40, high_m);
+	float top = smoothstep(0.08, 0.62, high_m);
 
 	// White on the tops, coarse and thick at the head and sparse behind it, and torn where the water beats on the boards.
 	float drift = texture(water_waves, run / vec2(71.0, 23.0)).b;
 	float head = 1.0 - smoothstep(4.0, 40.0, torn);
-	float cover = mix(0.04, 0.20, smoothstep(0.40, 0.68, drift)) + 0.42 * top;
-	cover += 0.42 * (1.0 - smoothstep(0.0, 1.1, to_edge + (drift - 0.5) * 1.8));
-	cover = mix(cover, 0.30 + 0.52 * top, head) + loose * 0.4;
+	float cover = mix(0.03, 0.20, smoothstep(0.42, 0.70, drift)) + 0.62 * top;
+	cover += 0.85 * (1.0 - smoothstep(0.25, 1.7, to_edge + (drift - 0.5) * 2.2));
+	cover = mix(cover, 0.44 + 0.50 * top, head) + loose * 0.4;
 	// Its front stands over the boards like a wall, and under the lip there is no light and no foam.
 	float under = (1.0 - smoothstep(0.45, 1.0, up_share + ragged * 0.3)) * smoothstep(-1.0, 0.5, back_m) * (1.0 - smoothstep(4.0, 11.0, back_m)) * (1.0 - clear);
 	cover *= 1.0 - 0.85 * under;
@@ -157,7 +157,7 @@ void fragment() {
 	float way = slip_mps < 0.0 ? -1.0 : 1.0;
 	float strength = step(0.001, horde_sight_ball.w) * body * smoothstep(0.5, 9.0, abs(slip_mps));
 	vec3 wake = water_wake(vec2(dot(ball, way_along) * way, dot(ball, way_side)), 5.0 + abs(slip_mps), strength, 0.0, texture(water_foam, run / vec2(7.0, 4.0) + 0.21).r - 0.5);
-	cover += wake.x;
+	cover += wake.x * 0.75;
 
 	WaterRun w = water_run(at_m, TIME * FLOW_MPS, 1.7);
 	w.lean = (swell.xy + vec2(stands.y, 0.0) + lumps * rough_head * 0.7) * body;

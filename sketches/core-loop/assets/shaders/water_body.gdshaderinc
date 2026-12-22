@@ -16,10 +16,14 @@ const vec3 SILT_SWALLOWS = vec3(1.05, 0.92, 1.45);
 const vec3 SILT = vec3(0.128, 0.108, 0.070);
 // Still water behind a dam has dropped its silt: deep dark green.
 const vec3 STILL = vec3(0.022, 0.052, 0.036);
+// A river that runs clear over sand: dark olive. Teal is the player's.
+const vec3 OLIVE = vec3(0.040, 0.052, 0.022);
 // A flood carries the red banks with it. Its troughs are darker than wet wood, and light only gets through its crests.
-const vec3 FLOOD_DEEP = vec3(0.030, 0.020, 0.016);
-const vec3 FLOOD_LIT = vec3(0.105, 0.068, 0.050);
+const vec3 FLOOD_DEEP = vec3(0.026, 0.020, 0.017);
+const vec3 FLOOD_LIT = vec3(0.098, 0.070, 0.055);
 const vec3 CREAM = vec3(0.86, 0.83, 0.77);
+// Thin foam on a flood is more silt than air.
+const vec3 SCUM = vec3(0.330, 0.255, 0.195);
 
 // xy: slope along and across, z: metres up. `size` 5 makes the waves five times as long and as high.
 vec3 water_wave(vec2 at, float size) {
@@ -85,7 +89,7 @@ vec4 water_mirror(vec3 start, vec3 ray, mat4 projection, float dither) {
 	vec4 origin = projection * vec4(start, 1.0);
 	vec4 way = projection * vec4(ray, 0.0);
 	float near_m = 0.0;
-	float far_m = max(0.12, -start.z * 0.006) * (0.75 + 0.5 * dither);
+	float far_m = max(0.12, -start.z * 0.006) * (0.92 + 0.16 * dither);
 	for (int i = 0; i < 14; i++) {
 		vec4 clip = origin + far_m * way;
 		if (clip.w < 0.05 || max(abs(clip.x), abs(clip.y)) >= clip.w) {
@@ -213,7 +217,8 @@ WaterFace water_face(WaterRun w, mat3 frame, vec3 vertex, vec3 view, vec2 screen
 	float dither = fract(52.98 * fract(dot(pixel_at, vec2(0.0671, 0.00584))));
 	vec4 hit = f.white < 0.9 ? water_mirror(vertex, sky, projection, dither) : vec4(0.0);
 
-	vec3 foam = CREAM * mix(0.72, 1.0, thick) * mix(0.86, 1.08, froth);
+	vec3 foam = mix(CREAM * 0.72, SCUM, clamp(w.stirred, 0.0, 1.0) * (1.0 - far * 0.5));
+	foam = mix(foam, CREAM, thick) * mix(0.86, 1.08, froth);
 	f.albedo = mix(silt * (1.0 - through) * (1.0 - mirror), foam, f.white);
 	f.emission = bottom * through * (1.0 - mirror) * (1.0 - f.white);
 	f.mirror = hit;
