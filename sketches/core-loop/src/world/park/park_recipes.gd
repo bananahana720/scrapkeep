@@ -875,6 +875,11 @@ static func _node(row: Dictionary, parent: Node3D, ground: Callable) -> Node3D:
 	return node
 
 
+# A still body under that node which the ball rolls on.
+static func solid_body(node: Node3D) -> StaticBody3D:
+	return _body(node)
+
+
 static func _body(node: Node3D) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = "Collider"

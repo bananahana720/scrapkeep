@@ -301,7 +301,7 @@ export const LIGHT_OWNERS = {
   },
   "src/world/terrain.gd": { sites: 1, owner: "the world sun, session-lived" },
   "src/world/camp_hub.gd": {
-    sites: 1,
+    sites: 2,
     owner: "the camp hub's root under the game node, session-lived and hidden outside the walk",
   },
   "src/presentation/arena_bowl_lighting.gd": {

@@ -155,8 +155,8 @@ const MENU_MODULES_FRAMES_APART := 2
 
 
 const RESTART_HOLD := 0.5
-const GATE_OUT := 9.0
-const GATE_UP := 15.0
+const GATE_OUT := 34.0
+const GATE_UP := 12.0
 const HIT_STOP_MIN := 0.035
 const HIT_STOP_MAX := 0.08
 const HIT_STOP_SCALE := 1.0
@@ -268,6 +268,10 @@ var _menu_music: AudioStreamPlayer
 var _menu_ready := false
 var _gameplay_ready := false
 var _pending_play_action := ""
+var _camp_wanted := false
+# Set for as long as the game runs. The card takes its own mark away once it has faded.
+var _booted_in_steps := false
+const CAMP_WAIT := "Lighting the lamps"
 var _pending_pilot := -1
 var _gameplay_bg_queue: Array[String] = []
 var _park_scripts_total := 0
@@ -313,7 +317,7 @@ func gameplay_ready() -> bool:
 
 
 func play_pending() -> bool:
-	return _pending_pilot >= 0 or not _pending_play_action.is_empty()
+	return _pending_pilot >= 0 or _camp_wanted or not _pending_play_action.is_empty()
 
 
 func reduced_motion_on() -> bool:
@@ -357,6 +361,34 @@ func _step_roster() -> void:
 		flow.press_start()
 	if _bg_loaded.has(CLASS_PREVIEW_PATH):
 		screens.prepare_preview(_bg_loaded[CLASS_PREVIEW_PATH])
+
+
+# Camp goes up in short pieces on the title. Whoever wants in before it stands waits for the rest of them.
+func wait_for_camp() -> bool:
+	if not (_booted_in_steps or staged_boot_override) or _menu_step >= MENU_STEPS and camp_hub.built:
+		return false
+	_camp_wanted = true
+	return true
+
+
+func _step_camp() -> void:
+	const FRAME_USEC := 9000
+	if flow.state_name() != "title":
+		_camp_wanted = false
+		return
+	if _menu_step < MENU_STEPS:
+		if _bg_loaded.has(MENU_PATHS[_menu_step]) or _bg_queue.is_empty() and _bg_inflight.is_empty():
+			_menu_step_once()
+		screens.sync_play_waiting(true, 0.0, CAMP_WAIT)
+		return
+	var from := Time.get_ticks_usec()
+	var up: bool = camp_hub.build_a_little()
+	while not up and Time.get_ticks_usec() - from < FRAME_USEC:
+		up = camp_hub.build_a_little()
+	screens.sync_play_waiting(not up, camp_hub.how_built(), CAMP_WAIT)
+	if up:
+		_camp_wanted = false
+		screens.toggle_camp()
 
 
 func _run_play_action(action: String) -> void:
@@ -427,6 +459,7 @@ func cover_park(covered: bool) -> void:
 
 func prepare(report := Callable()) -> void:
 	if use_staged_boot():
+		_booted_in_steps = true
 		var menu_tasks: Dictionary[String, Callable] = {
 			"Waking the yard": _prepare_menu_core,
 			"Drawing the ledger": _prepare_menu_ui,
@@ -1264,6 +1297,8 @@ func _step_menu_modules_later() -> void:
 			BackgroundLoads.request(next_path)
 			_bg_inflight = next_path
 			break
+	if _gameplay_ready and _menu_step >= MENU_STEPS and flow != null and flow.state_name() == "title" and camp_hub != null and _bg_inflight.is_empty():
+		camp_hub.build_a_little()
 	if not _gameplay_ready or _menu_wait < 0 or _menu_step >= MENU_STEPS:
 		return
 	if get_tree().root.get_node_or_null("Boot") != null:
@@ -1696,6 +1731,8 @@ func _process(delta: float) -> void:
 		_step_roster()
 	if _menu_music != null:
 		_step_menu_music(delta)
+	if _camp_wanted:
+		_step_camp()
 	if test_mode:
 		return
 	_step_menu_modules_later()
@@ -2068,8 +2105,9 @@ func _fire_gate() -> void:
 	var out: Vector3 = camp_hub.zone_position("gate") - camp_hub.root.global_position
 	out.y = 0.0
 	out = out.normalized() if out.length() > 0.01 else Vector3.FORWARD
+	camp_hub.gate.fire()
 	player.set_frozen(false)
-	player.set_velocity_now(out * GATE_OUT + Vector3.UP * GATE_UP)
+	player.set_velocity_now(out * maxf(GATE_OUT, player.planar_velocity().length()) + Vector3.UP * GATE_UP)
 	_launch_whoosh()
 
 

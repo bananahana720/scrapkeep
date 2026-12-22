@@ -12,6 +12,7 @@ const HIGHDRAFT := Vector4(5, 7, 6, 4)
 const PARKS := {
 	"park_dam": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
 	"park_flume": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
+	"camp": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
 	"park_pit": {
 		"stack": "world_two", "beds": Vector4(12, 0, 1, 2), "floor": Vector4(7, 4, 3, 2),
 		"rock_shader": "res://assets/park/spillway_wall.gdshader",
@@ -87,6 +88,11 @@ static func rock_material(id: String) -> ShaderMaterial:
 	var rock := ShaderMaterial.new()
 	rock.shader = load(row.rock_shader)
 	return rock
+
+
+# What load_park reads, for whoever reads it in beforehand.
+static func files(id: String) -> Array[String]:
+	return [STACK % [PARKS[id].stack, "ah"], STACK % [PARKS[id].stack, "nr"]]
 
 
 func load_park(id: String, rows: Array) -> void:

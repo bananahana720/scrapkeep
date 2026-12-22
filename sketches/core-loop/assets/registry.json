@@ -453,6 +453,88 @@
    }
   },
   {
+   "id": "far_camp_collar_0",
+   "path": "res://assets/far/camp/collar_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_camp_collar_1",
+   "path": "res://assets/far/camp/collar_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_camp_collar_2",
+   "path": "res://assets/far/camp/collar_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_camp_collar_3",
+   "path": "res://assets/far/camp/collar_3.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_camp_collar_4",
+   "path": "res://assets/far/camp/collar_4.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
+   "id": "far_camp_own_0.webp",
+   "path": "res://assets/far/camp/own_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
+   "id": "far_camp_own_1.webp",
+   "path": "res://assets/far/camp/own_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: slopes, open sky, shore, sun and washes in grey."
+   }
+  },
+  {
    "id": "far_high_near_0",
    "path": "res://assets/far/high/near_0.glb",
    "class": "landform",
@@ -1983,6 +2065,61 @@
    }
   },
   {
+   "id": "far_sky_evening_fine_0.webp",
+   "path": "res://assets/far/sky/evening_fine_0.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py evening clear",
+    "source": "Original sky, worked out in tools/far_sky.py without a scan"
+   }
+  },
+  {
+   "id": "far_sky_evening_fine_1.webp",
+   "path": "res://assets/far/sky/evening_fine_1.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py evening clear",
+    "source": "Original sky, worked out in tools/far_sky.py without a scan"
+   }
+  },
+  {
+   "id": "far_sky_evening_fine_2.webp",
+   "path": "res://assets/far/sky/evening_fine_2.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py evening clear",
+    "source": "Original sky, worked out in tools/far_sky.py without a scan"
+   }
+  },
+  {
+   "id": "far_sky_evening_fine_3.webp",
+   "path": "res://assets/far/sky/evening_fine_3.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py evening clear",
+    "source": "Original sky, worked out in tools/far_sky.py without a scan"
+   }
+  },
+  {
+   "id": "far_sky_evening_light.hdr",
+   "path": "res://assets/far/sky/evening_light.hdr",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py evening clear",
+    "source": "Original sky, worked out in tools/far_sky.py without a scan"
+   }
+  },
+  {
    "id": "far_sky_golden_fine_0.webp",
    "path": "res://assets/far/sky/golden_fine_0.webp",
    "class": "texture",
@@ -2878,6 +3015,24 @@
     "recipe": "tools/blender/camp/dressing.py",
     "note": "Camp hub kit (storyboard 7, hub ring). Authored procedurally in this repository from kit.Surface parts (tools/blender/camp/_camp.py); no imported mesh, texture or scan. assets/models/camp/camp.PROVENANCE.txt. sha256 b03899b935ee922f8cd5a8e26b091db07f3a4c6be16c19ded1f37ca48a4146d9"
    }
+  },
+  {
+   "id": "camp_ground",
+   "path": "res://assets/models/camp/camp_ground.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/camp_ground.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original side canyon worn by water and rockfall in tools/camp_land.py",
+    "recipe": "python tools/camp_land.py"
+   },
+   "exception": {
+    "tris": 180000,
+    "verts": 92000,
+    "draws": 1
+   },
+   "exception_why": "All of Camp's ground in one draw; the ball rolls on a height map of its own (assets/park/camp/solid.bin)."
   },
   {
    "id": "camp_lamp_post",
@@ -55721,6 +55876,17 @@
    }
   },
   {
+   "id": "camp_marks.png",
+   "path": "res://assets/park/camp/marks.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_ground.gd",
+   "provenance": {
+    "source": "Tracks, gravel, damp and ruts worked out in tools/camp_land.py",
+    "recipe": "python tools/camp_land.py"
+   }
+  },
+  {
    "id": "spillway_cloud.png",
    "path": "res://assets/park/spillway_cloud.png",
    "class": "texture",
@@ -56266,8 +56432,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_normal()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -56277,8 +56443,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_roughness()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -56288,8 +56454,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_normal()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -56299,8 +56465,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_roughness()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -56310,8 +56476,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_normal()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -56321,8 +56487,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_roughness()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -56442,8 +56608,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + seamless tile PBR post-process (1024x1024, mipmapped lossless)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -56453,8 +56619,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + Sobel height-to-normal (1024x1024, compress/normal_map=1, mipmapped)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -56464,8 +56630,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + gouache roughness map (1024x1024, mipmapped)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -56607,8 +56773,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + tools/nano_banana/process_pbr_suite.py",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -56618,8 +56784,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -56629,8 +56795,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -56640,8 +56806,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + tools/nano_banana/process_pbr_suite.py",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -56651,8 +56817,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -56662,8 +56828,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57029,7 +57195,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/timber_pbr_bake.py (1024x1024 seamless square-sawn redwood timber bake)"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57039,8 +57206,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[timber_beam]",
    "provenance": {
-    "recipe": "tools/blender/world_one/timber_pbr_bake.py",
-    "note": "1024x1024 tileable horizontal-grain World 1 timber albedo map (90-deg twin of w1_timber)."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57050,8 +57217,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[timber_beam]",
    "provenance": {
-    "recipe": "tools/blender/world_one/timber_pbr_bake.py",
-    "note": "1024x1024 tileable horizontal-grain World 1 timber normal map (90-deg twin of w1_timber)."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57061,8 +57228,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[timber_beam]",
    "provenance": {
-    "recipe": "tools/blender/world_one/timber_pbr_bake.py",
-    "note": "1024x1024 tileable horizontal-grain World 1 timber roughness map (90-deg twin of w1_timber)."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57072,7 +57239,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/timber_pbr_bake.py (1024x1024 seamless Sobel normal)"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57082,7 +57250,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/timber_pbr_bake.py (1024x1024 seamless roughness)"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57232,8 +57401,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_beam]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable squared timber log albedo with horizontal grain."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57243,8 +57412,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_beam]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable normal map for horizontal timber beams."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57254,8 +57423,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_beam]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable roughness map for horizontal timber beams."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57265,8 +57434,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_post]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable squared timber log albedo with vertical grain."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57276,8 +57445,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_post]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable normal map for vertical timber posts."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57287,8 +57456,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_post]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable roughness map for vertical timber posts."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57298,9 +57467,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_beam level pale ash wood)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u",
-    "note": "Pale silvery ash beam/lever texture, straight grain strictly level along U, no plank joints, no metal."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57310,8 +57478,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_beam tangent-space normal)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57321,8 +57489,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_beam roughness)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57332,9 +57500,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd + src/presentation/highdraft_finishes.gd (weathered pale ash deck planks)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u",
-    "note": "Six weathered pale ash deck planks side by side along U, tarred seams, wooden pegs, footworn middle."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57344,8 +57511,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd + src/presentation/highdraft_finishes.gd (ash_planks tangent-space normal)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57355,8 +57522,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd + src/presentation/highdraft_finishes.gd (ash_planks roughness)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57366,9 +57533,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_spar upright pale ash wood)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v",
-    "note": "Pale silvery ash post/mast texture, straight grain strictly upright along V, no plank joints, no metal."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57378,8 +57544,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_spar tangent-space normal)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57389,8 +57555,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_spar roughness)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -57988,6 +58154,7 @@
   "camp_fire_pit",
   "camp_gap_net",
   "camp_gap_net_remains",
+  "camp_ground",
   "camp_hooker",
   "camp_hooker_remains",
   "camp_kite_drone",
@@ -58007,6 +58174,7 @@
   "camp_lockers_detail2",
   "camp_mag_trapper",
   "camp_mag_trapper_remains",
+  "camp_marks.png",
   "camp_moss_stall",
   "camp_moss_stall_detail1",
   "camp_moss_stall_detail2",
@@ -59352,6 +59520,13 @@
   "fabricator_hoop",
   "fabricator_hoop_detail1",
   "fabricator_hoop_detail2",
+  "far_camp_collar_0",
+  "far_camp_collar_1",
+  "far_camp_collar_2",
+  "far_camp_collar_3",
+  "far_camp_collar_4",
+  "far_camp_own_0.webp",
+  "far_camp_own_1.webp",
   "far_high_near_0",
   "far_high_near_0.webp",
   "far_high_near_1",
@@ -59483,6 +59658,11 @@
   "far_sky_dusk_fine_2.webp",
   "far_sky_dusk_fine_3.webp",
   "far_sky_dusk_light.hdr",
+  "far_sky_evening_fine_0.webp",
+  "far_sky_evening_fine_1.webp",
+  "far_sky_evening_fine_2.webp",
+  "far_sky_evening_fine_3.webp",
+  "far_sky_evening_light.hdr",
   "far_sky_golden_fine_0.webp",
   "far_sky_golden_fine_1.webp",
   "far_sky_golden_fine_2.webp",
