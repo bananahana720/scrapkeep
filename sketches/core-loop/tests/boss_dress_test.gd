@@ -120,17 +120,12 @@ func _run() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# W49-MAPS: the Mind's dress shows the Foreman's call-in and the HIRED stamp as cards that never
-# pause the tree or catch the mouse, and freeing the dress leaves neither behind.
+# W49-MAPS: the Mind's dress shows the HIRED stamp as a card that never pauses the tree or catches
+# the mouse, and freeing the dress leaves it behind nowhere. The Mind is introduced by its name
+# card alone, so the dress raises no card of its own when the fight opens.
 func _mind_cards() -> void:
 	var dress = MindDress.new()
 	root.add_child(dress)
-	dress.show_call_in()
-	var call: CanvasLayer = dress.get_node_or_null(MindDress.CALL_IN_NODE)
-	_report("the call-in card is a corner layer that lets clicks through", call != null and not paused
-		and (call.get_child(0) as Control).mouse_filter == Control.MOUSE_FILTER_IGNORE, "layer %s" % [call])
-	dress.dismiss_call_in()
-	_report("the call-in card dismisses", call.is_queued_for_deletion() and dress._call_in_left == 0.0, "")
 	dress.show_hired()
 	var hired: CanvasLayer = dress.get_node_or_null(MindDress.HIRED_NODE)
 	var stamp: Label = hired.find_child("Stamp", true, false) if hired != null else null
@@ -138,7 +133,7 @@ func _mind_cards() -> void:
 		and stamp.get_theme_color("font_color") != Palette.KINDNESS, "stamp %s" % [stamp])
 	root.remove_child(dress)
 	dress.free()
-	_report("freeing the dress frees both cards", not is_instance_valid(hired) and root.find_child(MindDress.HIRED_NODE, true, false) == null, "")
+	_report("freeing the dress frees its card", not is_instance_valid(hired) and root.find_child(MindDress.HIRED_NODE, true, false) == null, "")
 	# W49-MAPS B6: strictly one flat non-emissive Palette.KINDNESS (#D936B0) takeover panel on Mind casting.
 	var panel := MindDress.build_takeover_panel()
 	var plate := panel.get_node_or_null("Plate") as MeshInstance3D

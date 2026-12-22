@@ -293,6 +293,8 @@ func _set_chime(game: Node, audio) -> void:
 		var row: Dictionary = Synergies.ROWS[case[0]]
 		_pump_to(audio, engine.clock + 3000)
 		banner.dismiss(true)
+		# The stage's own cards hold the screen at a run's start; a set's banner waits for them.
+		game.ctx.screen_busy.drop_all()
 		audio.cue_log.clear()
 		engine.stinger_starts.clear()
 		var head := engine.clock
@@ -314,6 +316,7 @@ func _set_chime(game: Node, audio) -> void:
 	# A set finished in a fight: the banner is held, and the chime with it.
 	var held: Dictionary = Synergies.ROWS["hair_trigger"]
 	banner.dismiss(true)
+	game.ctx.screen_busy.drop_all()
 	audio.cue_log.clear()
 	# The screen's one gate holds the card (screen_busy.gd, wave 36): a busy source stands in for the fight.
 	var fight := [true]

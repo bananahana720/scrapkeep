@@ -57,6 +57,9 @@ var _last_hit_source := ""
 var _victory_left := 0.0
 var victory_plan := Callable()
 var victory_veil := 0.0
+# True while the win is still being told (hit, trophy, crew); the stage does not move on under it.
+var victory_waits := Callable()
+const WIN_TELL_CAP := 12.0
 var _victory_hold := 0.0
 var _engaged := false
 var _sighted := false
@@ -1109,7 +1112,7 @@ func physics_step(delta: float) -> void:
 		if not run_ends_after(ctx.run.stage):
 			_prewarm_next_stage_events()
 		_victory_left -= delta
-		if _victory_left <= 0.0:
+		if _victory_left <= 0.0 and (_victory_left < -WIN_TELL_CAP or not win_still_telling()):
 			_advance_from(ctx.run.stage)
 		return
 	if state == LAP:
@@ -1252,6 +1255,10 @@ func _on_boss_defeated() -> void:
 		_save_profile("profile_door_save")
 	_save_boss_won.call_deferred()
 	_set_state(VICTORY)
+
+
+func win_still_telling() -> bool:
+	return victory_waits.is_valid() and bool(victory_waits.call())
 
 
 func cut_victory(seconds: float) -> void:

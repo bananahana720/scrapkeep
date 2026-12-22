@@ -227,6 +227,10 @@ func setup(ctx_ref) -> void:
 	fabricators = Fabricators.new()
 	fabricators.name = "Fabricators"
 	ctx.root.add_child(fabricators)
+	fabricators.receipt.connect(func(text: String, color: Color):
+		var hud = ctx.root.get("hud")
+		if hud != null:
+			hud.toast(text, color))
 	field = ElementField.new()
 	field.name = "ElementField"
 	ctx.root.add_child(field)
