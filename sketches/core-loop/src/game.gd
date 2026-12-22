@@ -397,6 +397,8 @@ func _step_camp() -> void:
 
 
 func _run_play_action(action: String) -> void:
+	# A play pressed while the park loads runs before the first physics tick.
+	_listen_for_progress()
 	match action:
 		"resume":
 			if flow != null:
@@ -1711,12 +1713,17 @@ func _exit_tree() -> void:
 	DirAccess.remove_absolute(storage_dir)
 
 
+func _listen_for_progress() -> void:
+	if _progress_ready or not _gameplay_ready:
+		return
+	_progress_ready = true
+	progress.setup(events, run, ctx.profile, Callable(), codex)
+
+
 func _physics_process(delta: float) -> void:
 	if not _gameplay_ready:
 		return
-	if not _progress_ready:
-		_progress_ready = true
-		progress.setup(events, run, ctx.profile, Callable(), codex)
+	_listen_for_progress()
 	if _stop_ticks_left > 0:
 		_stop_ticks_left -= 1
 		if _stop_ticks_left == 0:

@@ -16,6 +16,7 @@ const MENU_STALL_S := 60.0
 const DEAD_WAIT_S := 2.0
 const REFUSED_WAIT_S := 2.0
 const EYES_READ_S := 3.0
+const ENDING_STALL_S := 300.0
 
 var _render_errors := preload("res://tools/render_errors.gd").new()
 var game: Node
@@ -36,6 +37,8 @@ var _ring_buys := {"line": 0, "repair": 0, "dear": 0}
 var _from := 0
 var _boss := false
 var _until := "2"
+var _ending_from := -1.0
+var _rolling := false
 var _stall := 120.0
 var _fight_end := -1.0
 var _exit_taken := false
@@ -173,8 +176,8 @@ func _ready() -> void:
 	if _keys and _from > 1:
 		push_error("self-play: --self-play-keys starts at the title; it cannot be used with --self-play-from")
 		get_tree().quit.call_deferred(2)
-	if _until != "win" and not (_until.is_valid_int() or (_until.begins_with("exit") and _until.trim_prefix("exit").is_valid_int())):
-		push_error("self-play: --self-play-until wants <stage>, exit<stage> or win, got '%s'" % _until)
+	if not _until in ["win", "title"] and not (_until.is_valid_int() or (_until.begins_with("exit") and _until.trim_prefix("exit").is_valid_int())):
+		push_error("self-play: --self-play-until wants <stage>, exit<stage>, win or title, got '%s'" % _until)
 		get_tree().quit.call_deferred(2)
 	if _headless_sim():
 		SimClock.ticks = true
@@ -246,6 +249,9 @@ func _step(delta: float) -> void:
 	if _menus:
 		_press_menus(state)
 		_watch_tick(delta)
+		return
+	if _ending_from >= 0.0:
+		_play_ending(state)
 		return
 	if _plant_death >= 0.0 and _death_step():
 		_watch_tick(delta)
@@ -341,6 +347,28 @@ func _new_run_key() -> Key:
 	if flow.continue_ready or usual == null or flow.classes.find(usual) != _driver.class_index:
 		return KEY_P
 	return KEY_SPACE
+
+
+# Watches the pictures and supper, rolls through the lap, and presses on from the run's numbers.
+func _play_ending(state: String) -> void:
+	if state == "title":
+		if _goal_at < 0.0:
+			_goal_at = _now()
+			print("self-play: back at the title at %.2f s" % _now())
+		elif _now() >= maxf(_goal_at + _hold, _min):
+			_end_run(0)
+		return
+	if _now() - _ending_from > ENDING_STALL_S:
+		print("self-play: ending stalled in '%s' at %.2f s" % [state, _now()])
+		_end_run(3)
+		return
+	if _rolling != (state == "lap"):
+		_rolling = state == "lap"
+		_send(KEY_W, _rolling)
+		_pressed_at = _now()
+	var numbers: bool = state == "summary" and not game.screens.ending_open()
+	if numbers and _key == KEY_NONE and _now() - _pressed_at >= EYES_READ_S * 2.0:
+		_press(KEY_ENTER)
 
 
 func _press(key: Key) -> void:
@@ -550,9 +578,13 @@ func _finish() -> void:
 	if _goal_at >= 0.0:
 		print("self-play: done at %.2f s" % _now())
 		_end_run(0)
-	elif outcome == "won" and _until == "win":
+	elif outcome == "won" and _until in ["win", "title"]:
 		print("self-play: run won at %.2f s" % _now())
-		_end_run(0)
+		if _until == "win":
+			_end_run(0)
+			return
+		_driver.source.hold = {}
+		_ending_from = _now()
 	elif outcome == "stalled" or outcome == "boss_stalled" or outcome == "fight_capped":
 		_stalled("exit" if _fight_end >= 0.0 else outcome)
 	else:

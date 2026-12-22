@@ -148,7 +148,8 @@ func _place_caches() -> void:
 	var root = game.ctx.get("root")
 	if terrain == null or root == null or not terrain.has_method("map") or terrain.map() == null:
 		return
-	RadioCache.spawn_for(String(terrain.map().title), _found, root, self, game.ctx.player)
+	var map = terrain.map()
+	RadioCache.spawn_for(String(map.title), _found, root, self, game.ctx.player, map.sky_below() if map.has_method("sky_below") else -INF)
 
 
 func _found(id: String) -> bool:
