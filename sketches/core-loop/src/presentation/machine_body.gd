@@ -10,7 +10,8 @@ const DIR := "res://assets/models/machines/"
 const BUILT := ["chaser", "lobber"]
 const REST := "rest"
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
-const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9}
+const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
+	"crouch": 0.16, "stumble": 0.10, "wave": 0.26, "brace": 0.2}
 const STRIKE_HOLD := 0.16
 const SPENT_HOLD := 0.60
 const NOTICE_HOLD := 0.7
@@ -20,6 +21,9 @@ const PULL := 0.5
 const COCKED := 0.9
 const TURN_SPRING := 90.0
 const TURN_DAMP := 9.0
+# Poses with a side are built for the right. This is the same pose for the left.
+const LEFT := ":left"
+const WAVE_S := 0.34
 const LEAN := 0.022
 const LEAN_MAX := 0.16
 const TREMBLE := 0.010
@@ -46,6 +50,8 @@ var _wheels := PackedFloat32Array()
 var _strike_age := -1.0
 var _notice_left := 0.0
 var _was_working := false
+var _answer := ""
+var _answer_left := false
 var _clock := 0.0
 var _last_at := Vector3.INF
 var _speed := 0.0
@@ -125,6 +131,7 @@ static func stock(kind_name: String) -> Dictionary:
 			off.append(Vector3(move[0], move[1], move[2]))
 			rot.append(Quaternion(move[3], move[4], move[5], move[6]).normalized())
 		row.poses[pose_name] = [off, rot]
+		row.poses[pose_name + LEFT] = _mirrored(row.names, off, rot)
 	built_scene.free()
 	var loose := (load(DIR + kind_name + "_parts.glb") as PackedScene).instantiate()
 	for piece in table.breaks:
@@ -134,6 +141,17 @@ static func stock(kind_name: String) -> Dictionary:
 	loose.free()
 	_stock[kind_name] = row
 	return row
+
+
+static func _mirrored(names: PackedStringArray, off: PackedVector3Array, rot: Array[Quaternion]) -> Array:
+	var other := off.duplicate()
+	var turned := rot.duplicate()
+	for i in names.size():
+		var twin := names.find(names[i].left(-1) + {"L": "R", "R": "L"}.get(names[i].right(1), "-"))
+		var from := twin if twin >= 0 else i
+		other[i] = Vector3(-off[from].x, off[from].y, off[from].z)
+		turned[i] = Quaternion(rot[from].x, -rot[from].y, -rot[from].z, rot[from].w)
+	return [other, turned]
 
 
 # One surface at rest, in the space of `pivot`, for a crowd's batch.
@@ -186,6 +204,7 @@ func settle() -> void:
 	_strike_age = -1.0
 	_notice_left = 0.0
 	_was_working = false
+	_answer = ""
 	_last_at = Vector3.INF
 	_speed = 0.0
 	_lean = Vector2.ZERO
@@ -193,6 +212,7 @@ func settle() -> void:
 	_load = 1.0
 	_gone.clear()
 	show_wear(0.0)
+	_write_sizes()
 	_write()
 
 
@@ -217,6 +237,7 @@ func _on_attack_phase(facts: Dictionary) -> void:
 # How much of what it throws is lying ready, 0 to 1.
 func show_load(amount: float) -> void:
 	_load = clampf(amount, 0.0, 1.0)
+	_write_sizes()
 
 
 # 0 is the Fleet's paint as issued, 1 is the old crew colours with the number showing.
@@ -225,6 +246,16 @@ func show_wear(amount: float) -> void:
 		return
 	_chip = amount
 	skin.set_instance_shader_parameter("inst_chip", amount)
+
+
+# How it answers a ball that comes at it, until told "": "crouch" and "stumble" have a side,
+# "wave" swings from side to side by itself, "brace" digs in. False if this kind has no such pose.
+func answer(pose_name: String, left := false) -> bool:
+	if pose_name != "" and not _row.poses.has(pose_name):
+		return false
+	_answer = pose_name
+	_answer_left = left
+	return true
 
 
 func _physics_process(delta: float) -> void:
@@ -241,7 +272,7 @@ func _physics_process(delta: float) -> void:
 		clip_time = 0.0
 	clip = _pose
 	clip_time += delta
-	_reach = minf(1.0, _reach + delta / float(REACH[_pose]))
+	_reach = minf(1.0, _reach + delta / float(REACH[_pose.trim_suffix(LEFT)]))
 	_aim(_pull())
 	_write()
 
@@ -260,6 +291,9 @@ func _choose(delta: float) -> String:
 		if _strike_age < STRIKE_HOLD + SPENT_HOLD:
 			return "spent"
 		_strike_age = -1.0
+	if _answer != "":
+		var left := fposmod(_clock, WAVE_S * 2.0) < WAVE_S if _answer == "wave" else _answer_left
+		return _answer + LEFT if left else _answer
 	var working: bool = enemy.at_work()
 	if _was_working and not working:
 		_notice_left = NOTICE_HOLD
@@ -333,6 +367,9 @@ func _write() -> void:
 			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
 		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)
 		skeleton.set_bone_pose_rotation(i, _row.into[i] * rot * _row.own[i])
+
+
+func _write_sizes() -> void:
 	for part_name in _row.pieces:
 		_shrink(_row.pieces[part_name].bone, 0.0 if _gone.has(part_name) else 1.0)
 	_shrink(String(_row.table.load), _load)
@@ -374,7 +411,7 @@ func take_off(part_name: String) -> Node3D:
 			var hung := take_off(other)
 			hung.transform = loose.transform.affine_inverse() * hung.transform
 			loose.add_child(hung)
-	_write()
+	_write_sizes()
 	return loose
 
 

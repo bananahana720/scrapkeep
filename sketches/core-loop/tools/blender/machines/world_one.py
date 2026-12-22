@@ -81,6 +81,10 @@ def chaser():
     m.pose("spent", ChaserBody=((0, 0.05, 0), (-9, 0, 4)), ChaserRam=((0, 0.80, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-62, 0, 14)))
     m.pose("work", ChaserBody=((0, 0, 0), (-4, 0, 0)), ChaserRam=((0, 0.30, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-10, 0, 0)))
     m.pose("off", ChaserBody=((0, 0, -0.06), (-5, 0, 7)), ChaserRam=((0, 0.55, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-70, 0, 20)))
+    # Answers to a ball that comes at it. Down on the springs of its right side, tool tucked in: that is the way it will jump.
+    m.pose("crouch", ChaserBody=((0.10, 0, -0.16), (0, 11, 0)), ChaserRam=((0, -0.34, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-66, 0, 0)),
+           WheelFR=((0.05, 0, 0.35), (0, 0, 0)), WheelRR=((0.05, 0, 0.33), (0, 0, 0)), WheelFL=((0, 0, -0.03), (0, 0, 0)), WheelRL=((0, 0, 0), (0, 0, 0)))
+    m.pose("stumble", ChaserBody=((0, 0.08, 0.10), (-13, -17, 12)), ChaserRam=((0, 0.45, 0), (0, 0, 0)), ChaserDisc=((0, 0, 0), (-70, 0, 26)))
     return m
 
 
@@ -152,6 +156,8 @@ def lobber():
     m.pose("spent", LobberArm=((0, 0, 0), (-104, 0, 0)), LobberBucket=((0, 0, 0), (-50, 0, 0)), LobberChassis=((0, 0, 0), (-3, 0, 0)))
     m.pose("work", LobberArm=((0, 0, 0), (-112, 0, 0)), LobberBucket=((0, 0, 0), (70, 0, 0)))
     m.pose("off", LobberArm=((0, 0, 0), (-112, 0, 0)), LobberBucket=((0, 0, 0), (62, 0, 0)), LobberChassis=((0, 0, -0.04), (-4, 0, 3)))
+    # Running away it swings the empty bucket to one side and the other over its roof, for the rest to see.
+    m.pose("wave", LobberBody=((0, 0, 0), (0, 0, -34)), LobberArm=((0, 0, 0), (-46, 0, 0)), LobberBucket=((0, 0, 0), (-48, 0, 0)), LobberChassis=((0, 0, 0.02), (-4, 5, 0)))
     return m
 
 
