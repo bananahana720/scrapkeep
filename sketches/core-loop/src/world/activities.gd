@@ -753,7 +753,7 @@ func survival_spec(map, kind: String) -> Dictionary:
 		return {}
 	var form := String(RULES[kind]["form"])
 	var rows: Array = map.survival_sites.filter(func(row: Dictionary) -> bool: return row["form"] == form)
-	if rows.is_empty() or not SurvivalCount.ROSTERS.has(ctx.stages.world_of(ctx.run.stage)):
+	if rows.is_empty() or not SurvivalCount.supports(ctx.stages.world_of(ctx.run.stage)):
 		return {}
 	if posmod(hash([ctx.rng.seed, ctx.run.run_seed, "survival_called_" + form]), int(RULES[kind].get("one_in", 1))) != 0:
 		return {}
