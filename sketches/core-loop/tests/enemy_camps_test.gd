@@ -114,6 +114,15 @@ func _physics_process(_delta: float) -> bool:
 			_ticks = 1
 		4:
 			_check_ram("weak", false)
+			_game.flow.enter_stage(3, Vector3.ZERO, false)
+			_phase = 5
+			_ticks = 1
+		5:
+			_start_ram(25.0, "dig_fast", "lamp_swarm", 50.0)
+			_phase = 6
+			_ticks = 1
+		6:
+			_check_ram("dig_fast", true, 25.0)
 			_game.queue_free()
 			quit(_t.verdict())
 			return true
@@ -121,21 +130,21 @@ func _physics_process(_delta: float) -> bool:
 
 
 # Use the real world tick and Jolt above the terrain so a slope cannot supply a rebound.
-func _start_ram(speed: float, id: String) -> void:
+func _start_ram(speed: float, id: String, kind := "chaser", hp := 60.0) -> void:
 	var at := Vector3(0, 300, 0)
 	var dest = _game.ctx.destructibles
-	dest.add_piece(EnemyCampBodies.make_piece_row(id, "chaser", at, 0, 60, "ram", 12, false))
+	dest.add_piece(EnemyCampBodies.make_piece_row(id, kind, at, 0, hp, "ram", 12, false))
 	var gap := speed * 0.06
-	_game.player.reset_to(at + Vector3(0, 2.5, -EnemyCampBodies.size_for("chaser").z * 0.5 - 1.0 - gap), Vector3.BACK * speed)
+	_game.player.reset_to(at + Vector3(0, 2.5, -EnemyCampBodies.size_for(kind).z * 0.5 - 1.0 - gap), Vector3.BACK * speed)
 
 
-func _check_ram(id: String, fast: bool) -> void:
+func _check_ram(id: String, fast: bool, speed := 14.0) -> void:
 	var dest = _game.ctx.destructibles
 	var v: Vector3 = _game.player.state.velocity
 	var hp: float = dest.hp_of(id)
 	var detail := "v=%s hp=%.1f" % [v, hp]
 	if fast:
-		_t.check("live ball rolls through at speed", hp == 0 and v.z > 14 * 0.85, detail)
+		_t.check("%s: live ball rolls through at speed" % id, dest.state_of(id) == "shattered" and v.z > speed * 0.85, detail)
 	else:
 		_t.check("Jolt rebounds from damaged solid machine", hp > 0 and hp < 60 and v.z < 0 and dest.body_of(id).collision_layer == 1, detail)
 
