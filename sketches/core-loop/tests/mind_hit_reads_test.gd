@@ -50,6 +50,7 @@ func _run() -> void:
 	await _reads()
 	await _late()
 	await _breaks()
+	await _back_up()
 	await _last_piece()
 	_plate.free()
 	_game.free()
@@ -172,6 +173,31 @@ func _late() -> void:
 		_put(5.0)
 		await _blow()
 		_t.eq("%s: and the next turn takes its blow" % row[0], _mod.guard.blows, 1)
+
+
+# A weight that falls right after a blow opens the guard again. The ball still lies where it struck, and is not told to back
+# up before that blow is a second old.
+func _back_up() -> void:
+	_mod.jump_to_phase(3)
+	await _until(func(): return _mod.phase == 3 and _mod.guard_open())
+	_put(5.0)
+	var hit := await _blow()
+	var told: float = _mod.clock
+	_t.eq("a blow in the weight phase counts", hit["sounds"], 1)
+	_mod.room.weight_fell.emit(_mod.warden.global_position)
+	var early := 0
+	var opened := false
+	while _mod.clock - told < Mind.STRUCK_SECONDS - 0.05:
+		_put(5.0)
+		await physics_frame
+		opened = opened or _mod.guard_open()
+		early += int(_mod.job() == "mind_run_up")
+	_t.check("the weight opens the guard again", opened)
+	_t.eq("nobody says back up while that blow is fresh", early, 0)
+	for i in 60:
+		_put(5.0)
+		await physics_frame
+	_t.eq("a ball that still leans on it is told then", _mod.job(), "mind_run_up")
 
 
 func _last_piece() -> void:

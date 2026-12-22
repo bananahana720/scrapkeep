@@ -1136,7 +1136,7 @@ func _lost() -> bool:
 func job() -> String:
 	if not active() or not is_instance_valid(warden):
 		return ""
-	if shows_open() and not _struck and _leaning >= FOOT_SECONDS:
+	if shows_open() and not _struck and not just_struck() and _leaning >= FOOT_SECONDS:
 		return "mind_run_up"
 	if phase == LAST_PHASE:
 		return "mind_strike" if guard_open() else "mind_behind"

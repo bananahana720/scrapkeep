@@ -43,13 +43,21 @@ const CASES := {
 	"slam_caps": {"state": "boss", "phase": 2},
 	"bait_charge": {"state": "boss", "phase": 3},
 	"ram_scooter": {"state": "boss", "phase": 4},
+	"mind_dodge": {"state": "boss", "phase": 1, "job": "mind_dodge"},
+	"mind_strike": {"state": "boss", "phase": 1, "job": "mind_strike"},
+	"mind_run_up": {"state": "boss", "phase": 1, "job": "mind_run_up"},
+	"mind_over": {"state": "boss", "phase": 2, "job": "mind_over"},
+	"mind_side": {"state": "boss", "phase": 2, "job": "mind_side"},
+	"mind_weight": {"state": "boss", "phase": 3, "job": "mind_weight"},
+	"mind_behind": {"state": "boss", "phase": 4, "job": "mind_behind"},
 }
 
 # The mounted reactor's road and Brindle's phase, each as one axis of the walk.
 const MOUNTS := [{}, {"mount": "dam_face", "open": true}, {"mount": "flume"}, {"mount": "plain"}]
 const PHASES := [{}, {"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 1, "open": true}, {"phase": 3, "open": true}, {"phase": 4}, {"phase": 9}, {"open": true}]
 const MOUNT_ROWS := ["ride_sheet", "line_fight"]
-const JOBS := [{"job": "slam_skip"}, {"job": "clear_skip"}, {"job": "ram_warden"}, {"job": "knock_prop"}]
+const JOBS := [{"job": "slam_skip"}, {"job": "clear_skip"}, {"job": "ram_warden"}, {"job": "knock_prop"},
+	{"job": "mind_dodge"}, {"job": "mind_strike"}, {"job": "mind_run_up"}, {"job": "mind_over"}, {"job": "mind_side"}, {"job": "mind_weight"}, {"job": "mind_behind"}]
 const PHASE_ROWS := ["shoot_magnets", "slam_caps", "bait_charge", "ram_scooter"]
 
 
