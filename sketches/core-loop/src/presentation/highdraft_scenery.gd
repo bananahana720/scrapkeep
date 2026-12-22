@@ -1870,7 +1870,7 @@ static func _place_world3_built_examples(parent: Node3D, map, ground: Callable) 
 	holder.name = "World3BuiltExamples"
 	parent.add_child(holder)
 	# Piece #1: 40 m timber sheerlegs mast on lookout_mesa east shoulder (all 4 stays grounded, clear of bullwheel & 30 m flight line).
-	# Round static colliders on the two splayed legs & rear stiffback so the ball glances off (every foot inside x 28..42).
+	# Round static colliders on the two splayed legs & rear stiffback so the ball glances off (feet: x 31.2..43.4, z -664.4..-655.0, clear of road & screens).
 	var sy: float = _height(ground, map, 34.0, -660.0)
 	var legs_node := _place_hd_one(holder, "SheerlegsExample", "hd_sheerlegs_40", Vector3(34.0, sy - 0.55, -660.0), deg_to_rad(-118.0), true)
 	if legs_node != null:
