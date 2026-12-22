@@ -73,10 +73,6 @@ class FakeKit extends RefCounted:
 
 class FakeBall extends RefCounted:
 	var kit := FakeKit.new()
-	var at := Vector3(10.0, 1.0, 20.0)
-
-	func shown_position() -> Vector3:
-		return at
 
 	func shown_position() -> Vector3:
 		return Vector3(10.0, 2.0, -80.0)
