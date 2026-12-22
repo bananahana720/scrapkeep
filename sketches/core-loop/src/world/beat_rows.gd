@@ -24,7 +24,7 @@ const ROWS := {
 	"park_sinkhole": [
 		{"id": "opening", "after_s": 2.2, "always": true},
 		{"id": "propped_room", "at": Vector2(0, -20)},
-		{"id": "black_lake", "at": Vector2(5, 167), "near_m": 45.0, "always": true},
+		{"id": "black_lake", "at": Vector2(5, 167), "near_m": 45.0, "always": true, "rest_s": 6.0},
 	],
 	"park_islands": [
 		{"id": "opening", "after_s": 2.2, "always": true},
