@@ -71,6 +71,7 @@ const SCENERY_PATHS := {
 	"dig_scenery": "res://src/presentation/dig_scenery.gd",
 	"highdraft_scenery": "res://src/presentation/highdraft_scenery.gd",
 }
+const FAR_LAND_PATH := "res://src/presentation/far_land.gd"
 const WORLD_LOOK_PATH := "res://src/presentation/world_look.gd"
 const BAKE_WARM_PATH := "res://src/presentation/bake_warm.gd"
 const BOSS_CODEX_PATH := "res://src/boss/codex_entries.gd"
@@ -1332,6 +1333,8 @@ func _dispatch_scenery_stage_entered(stage: int, retry: bool) -> void:
 		var script: Script = _hooked_scenery[key]
 		if script != null:
 			script.call("on_stage_entered", stage, retry, ctx)
+	if ctx.terrain != null:
+		load(FAR_LAND_PATH).stand(ctx.terrain.geometry_root(stage), String(ctx.stages.of(stage).get("map", "")), ctx.terrain.environment)
 
 
 func _ensure_next_world_scenery(stage: int) -> void:
