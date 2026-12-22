@@ -263,7 +263,7 @@ func _on_stage_entered(_stage: int, _retry: bool) -> void:
 	row = LockRows.row(String(map.title))
 	if run != null:
 		_job_left = LockRows.job(String(map.title), ParkDefs.rotation_seed(run)).get("needs", []).duplicate()
-	gate_open = gate_row().is_empty()
+	gate_open = gate_row().is_empty() or gate_row().get("open", false)
 	lock_state = "armed" if not lock_row().is_empty() else ""
 
 
