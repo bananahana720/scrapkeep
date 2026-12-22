@@ -60,7 +60,8 @@ const PinHash := preload("res://tests/support/pin_hash.gd")
 # 2026-11-26 park_dam floor line + prop clear re-pin (w52 correct): stage 1 park_dressing_1 re-pinned because
 # moving the park_dam floor scrap line off slot_fin_east shifts scatter keep-outs along that corridor. The others unchanged.
 # 2026-12-21 islands re-pin: tests/fixtures/pins/park_dressing_5.pin re-recorded, because stage 5 has new decks,
-# falls and cables, so the ground and the scatter keep-outs both moved. The others unchanged.
+# falls, cables, grapple posts and things to smash, so the ground and the scatter keep-outs both moved. The others
+# unchanged.
 const PINS := {
 	1: ["park_dam", 13],
 	2: ["park_flume", 13],

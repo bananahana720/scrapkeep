@@ -2,7 +2,7 @@ extends RefCounted
 
 # What people tied to the high decks: landing curves of patched sailcloth (rows with the "catch" stamp), long cloths
 # that hang over the bare cliff below them, rope and shackles along every edge a row calls "roped", and a cloth runner
-# with flags at its end over every worn way a row gives a "runner".
+# with flags at its end over every worn way a row gives a "runner". Also the traces that lead to a park's secrets.
 # It follows the ground and carries no collision.
 
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
@@ -36,6 +36,10 @@ const RUNNER_STEP_M := 2.0
 const RUNNER_FROM_M := 14.0
 const RUNNER_CELLS := 4
 const RUNNER_SPARE_M := 2.0
+# "dent": a mat a ball came down on. "patch": one new square on old cloth. "split_sail": a torn sail on a mast.
+const TRACE_M := {"dent": Vector2(7.0, 13.0), "patch": Vector2(9.0, 9.0), "split_sail": Vector2(5.0, 14.0)}
+const TRACE_DENT := Vector4(0.0, 6.5, 1.15, 3.0)
+const SPLIT_LEAN := 0.16
 const FLAG_BACK_M := 5.0
 const FLAG_ASIDE_M := 9.5
 const FLAG_M := Vector2(3.2, 13.0)
@@ -57,6 +61,8 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 	for row: Dictionary in map.park.get("wear_rows", []):
 		if row.has("runner"):
 			_runner(root, row, ground, kit)
+	for row: Dictionary in map.park.get("trace_rows", []):
+		_trace(root, row, ground, kit)
 	for piece: String in kit:
 		_place(root, piece, kit[piece])
 	_ropes(root, ropes)
@@ -210,6 +216,59 @@ static func _runner(root: Node3D, row: Dictionary, ground: Callable, kit: Dictio
 				flag.add_vertex(Vector3(p.x, mast.y + FLAG_UP_M - down * FLAG_M.y, p.y))
 		_weld(flag, 2, 8)
 		_show(root, "Flag_%s_%s" % [row["id"], "a" if side < 0.0 else "b"], flag, flag_cloth)
+
+
+# Small things that give a secret away to whoever looks.
+static func _trace(root: Node3D, row: Dictionary, ground: Callable, kit: Dictionary) -> void:
+	var kind := String(row["kind"])
+	var size: Vector2 = TRACE_M[kind]
+	var at := Vector2(float(row["at"][0]), float(row["at"][1]))
+	var yaw := deg_to_rad(float(row["yaw_deg"]))
+	var along := Vector2(sin(yaw), cos(yaw))
+	var across := Vector2(along.y, -along.x)
+	if kind == "split_sail":
+		var foot := _y(ground, at) - 0.3
+		_add(kit, "hd_mast", Transform3D(Basis.IDENTITY, Vector3(at.x, foot, at.y)))
+		var torn := _material(Vector4(0.0, 900.0, 1.0, 1.0), across, along)
+		torn.set_shader_parameter("canvas", RUNNER_COLOURS["madder"])
+		for side: float in [-1.0, 1.0]:
+			var half := SurfaceTool.new()
+			half.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for j in 9:
+				var down := j / 8.0
+				for i in 4:
+					var share := i / 3.0
+					# The tear opens further down, and its edge is ragged.
+					var u := side * (0.3 + size.x * share * (1.0 - 0.25 * down) + down * size.y * SPLIT_LEAN + (0.5 * sin(j * 2.7) if i == 0 else 0.0))
+					half.set_uv(Vector2(u, -down * size.y))
+					half.set_color(Color(down, 0.0, 0.0))
+					half.add_vertex(Vector3(at.x + across.x * u, foot + FLAG_UP_M - down * size.y * (1.0 - 0.18 * share), at.y + across.y * u))
+			_weld(half, 3, 8)
+			_show(root, "Trace_%s_%s" % [row["id"], "a" if side < 0.0 else "b"], half, torn)
+		return
+	var material: ShaderMaterial
+	if kind == "dent":
+		material = _material(TRACE_DENT, across, along)
+	else:
+		material = ShaderMaterial.new()
+		material.shader = RUNNER
+		material.set_shader_parameter("weave", load(WEAVE))
+		material.set_shader_parameter("cloth", RUNNER_COLOURS["ochre"])
+		material.set_shader_parameter("mark", RUNNER_MARKS.find("diamond"))
+		material.set_shader_parameter("mark_step", size.y)
+		material.set_shader_parameter("half_width", size.x * 0.5)
+	var mat := SurfaceTool.new()
+	mat.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in 7:
+		for i in 5:
+			var u := (i / 4.0 - 0.5) * size.x
+			var v := j / 6.0 * size.y
+			var p := at + across * u + along * (v - size.y * 0.5)
+			mat.set_uv(Vector2(u, v))
+			mat.set_color(Color.BLACK)
+			mat.add_vertex(Vector3(p.x, _y(ground, p) + RUNNER_LIFT_M, p.y))
+	_weld(mat, 4, 6)
+	_show(root, "Trace_" + String(row["id"]), mat, material)
 
 
 static func _rim(row: Dictionary, ground: Callable, kit: Dictionary) -> void:

@@ -144,6 +144,8 @@ const TIP_FIELDS := {"at": "v2", "size": "v2", "yaw_deg": "n", "rise_deg": "n"}
 const RUNNER_COLOURS := ["madder", "indigo", "ochre"]
 const RUNNER_MARKS := ["chevron", "diamond", "bar"]
 const RUNNER_FIELDS := {"colour": RUNNER_COLOURS, "mark": RUNNER_MARKS}
+# Small things that give a secret away: a mat a ball came down on, one new square on old cloth, a torn sail on a mast.
+const TRACE_FIELDS := {"id": "s", "kind": ["dent", "patch", "split_sail"], "at": "v2", "yaw_deg": "n"}
 const MUSIC_LAYER_PREFIX := "layer_"
 const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest": "s", "pilot": "s", "prompt": "s"}
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
@@ -281,6 +283,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		for row in park["ring_rows"]:
 			if row is Dictionary and row.has("y") and not (_is_num(row["y"]) and park.has("air")):
 				_add(out, String(row.get("id", "ring_rows")), "ring_height", "a ring hangs in the air only in a park with an air row, at a number y")
+	if park.has("trace_rows"):
+		_rows(out, park, "trace_rows", TRACE_FIELDS)
 	if park.has("smash_rows"):
 		var groups := _rows(out, park, "smash_rows", SMASH_FIELDS)
 		for id in groups:

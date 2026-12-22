@@ -66,6 +66,7 @@ const BLOW_M := 46.0
 const VEIL_FALL_S := 1.7
 const LAMP_BACK_M := 10.0
 const BOARD_M := 1.1
+const LAMP_CORD_M := 9.0
 const LAMP_COLOUR := Color("ffbe6a")
 const ROPE_COLOUR := Color("4a3b2e")
 
@@ -421,7 +422,7 @@ func hang_veil(group_id: String, at: Transform3D, size: Vector2) -> void:
 	glass.albedo_color = LAMP_COLOUR
 	glass.emission_enabled = true
 	glass.emission = LAMP_COLOUR
-	glass.emission_energy_multiplier = FlashGuard.whiten(1.6)
+	glass.emission_energy_multiplier = FlashGuard.whiten(0.7)
 	var ball := SphereMesh.new()
 	ball.radius = 0.9
 	ball.height = 2.2
@@ -433,13 +434,19 @@ func hang_veil(group_id: String, at: Transform3D, size: Vector2) -> void:
 		lamp.mesh = ball
 		lamp.position = Vector3(x, -size.y * 0.12 + absf(x) * 0.12, -LAMP_BACK_M)
 		holder.add_child(lamp)
+		var cord := MeshInstance3D.new()
+		cord.mesh = BoxMesh.new()
+		(cord.mesh as BoxMesh).size = Vector3(0.12, LAMP_CORD_M, 0.12)
+		cord.material_override = _rope_material()
+		cord.position = lamp.position + Vector3.UP * LAMP_CORD_M * 0.5
+		holder.add_child(cord)
 	# The light of the lamps on a cloth at the back of the slot. No real light, so nothing goes with the stage.
 	var back := MeshInstance3D.new()
-	back.mesh = _hung(size * Vector2(0.94, 0.8), Vector2i(8, 6), 0.15)
+	back.mesh = _hung(size * Vector2(0.94, 0.62), Vector2i(8, 6), 0.35)
 	var lit := _sail(CLOTH_COLOURS[2], 5.0)
-	lit.set_shader_parameter("lamp", Vector4(0.0, -size.y * 0.35, 19.0, 0.85))
+	lit.set_shader_parameter("lamp", Vector4(0.0, -size.y * 0.3, 11.0, 0.8))
 	back.material_override = lit
-	back.position = Vector3(0.0, size.y * 0.3, -LAMP_BACK_M * 1.3)
+	back.position = Vector3(0.0, size.y * 0.14, -LAMP_BACK_M * 1.5)
 	holder.add_child(back)
 	_veils[group_id] = sheet
 

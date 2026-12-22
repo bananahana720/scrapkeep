@@ -2047,10 +2047,7 @@
     {
       "id": "i014",
       "template": "patchwork_rock",
-      "at": [
-        -16.0,
-        -444.0
-      ],
+      "at": [-28.0, -446.0],
       "yaw_deg": -140.0,
       "near": "tram_halt"
     },
@@ -2277,10 +2274,7 @@
     {
       "id": "i041",
       "template": "chart_stones",
-      "at": [
-        270.0,
-        -22.0
-      ],
+      "at": [300.0, -46.0],
       "yaw_deg": 16.0,
       "near": "kite_roost"
     },
