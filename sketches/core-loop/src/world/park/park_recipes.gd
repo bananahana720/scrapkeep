@@ -112,7 +112,8 @@ const ROWS := {
 const DRAPED := ["lava_channel", "lava_wash", "lava_wash_short", "gallery_wash", "drift_wash"]
 const WASH_VARIANTS := ["lava_wash", "gallery_wash", "drift_wash"]
 # The channel's cooling lava marks the line, so its painted road edge stays off.
-const SHELLS_LEFT_OUT := ["lava_channel_detail2"]
+# The spire's stains were made for a smooth shaft and would hang in the air before its rock.
+const SHELLS_LEFT_OUT := ["lava_channel_detail2", "landmark_spire_detail2"]
 
 const ELEMENT_FACTS := {
 	"half_pipe": "ride_chute", "flow_line": "ride_chute", "tunnel": "ride_chute",
