@@ -242,8 +242,11 @@ func _chase_checks() -> void:
 	var after_synergy: String = _boss.state_name()
 	_report("synergy is not a catch", after_synergy == "eject", "a synergy strike with the ball on the scooter left the boss %s" % after_synergy)
 	_double.strike(scooter, "slam", 10.0)
-	_report("catch needs contact", after_far == "eject" and _boss.state_name() == "defeated",
-		"a slam-kind strike with the ball 7 m away left the boss %s; with the ball on the scooter it was %s" % [after_far, _boss.state_name()])
+	var after_near: String = _boss.state_name()
+	Harness.put_ball(_game, scooter.global_position + Vector3.UP * 1.8, Vector3.DOWN * 8.0)
+	_game.player.touch_body(scooter, Vector3.UP)
+	_report("catch needs contact", after_far == "eject" and after_near == "eject" and _boss.state_name() == "defeated",
+		"a slam-kind strike with the ball 7 m away left the boss %s, with the ball beside the scooter %s; the ball meeting the scooter left it %s" % [after_far, after_near, _boss.state_name()])
 
 
 # R on the boss death screen publishes stage_content_cleared("arena_retry") and enters

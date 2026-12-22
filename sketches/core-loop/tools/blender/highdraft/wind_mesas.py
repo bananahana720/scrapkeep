@@ -3,7 +3,7 @@
 blender -b --factory-startup --python-exit-code 1 --python tools/blender/highdraft/wind_mesas.py
 Append -- --horizon to export wind_horizon.glb.
 The close formations retain their fluting. The horizon uses a second,
-coarser pair with the same silhouettes and a handful of large crowns.
+coarser pair with the same silhouettes and a handful of flat pine pads.
 """
 
 import math
@@ -96,36 +96,42 @@ def stack(part, rng, origin, radii, beds, n):
     return [v.co.copy() for v in rows[-1]]
 
 
-def leaves(part, rng, p, width, height):
-    faces = part.ico("paint", 1, loc=p, scale=(width, .84 * width, height),
-                     rot=(0, rng.uniform(-.24, .24), rng.random() * 2),
-                     color=rng.choice(["628141", "4b7142", "527343", "37594a"]))
-    part.jitter(faces, rng, height * .21)
-    part.paint([f for f in faces if f.calc_center_median().z > p[2] + height * .26],
-               "paint", rng.choice(["b2bd51", "98ad4f", "819f46"]))
+def pad(part, rng, p, width):
+    """One flat layer of pine needles: a shallow cap with a torn rim, dark underneath."""
+    x, y, z = p
+    turn = rng.random() * math.tau
+    top = part.bm.verts.new((x, y, z + width * .24))
+    under = part.bm.verts.new((x, y, z - width * .08))
+    ring = []
+    for i in range(10):
+        a = turn + math.tau * i / 10
+        r = width * (rng.uniform(.78, 1.15) if i % 2 == 0 else rng.uniform(.38, .68))
+        ring.append(part.bm.verts.new((x + math.cos(a) * r, y + math.sin(a) * r * .8, z + rng.uniform(-.09, .07) * width)))
+    for i in range(10):
+        part.paint([part.bm.faces.new((ring[i - 1], ring[i], top))], "paint", rng.choice(["55633c", "4a5936", "626d44"]))
+        part.paint([part.bm.faces.new((ring[i], ring[i - 1], under))], "paint", "2c3626")
 
 
-def juniper(part, rng, x, y, z, size):
+def pine(part, rng, x, y, z, size):
+    """A cliff pine: a bent trunk and a few layered pads, all blown to one side."""
     def at(u, v, w):
         return Vector((x + u * size, y + v * size, z + w * size))
-    joint = at(.25, 0, .57)
-    part.rod("paint", at(0, 0, -.14), joint, .095 * size, 6, "453536", r2=.063 * size)
-    for u, v, w in ((-.19, 0, .81), (.51, 0, 1.15), (.84, .19, .74)):
+    knee, joint = at(-.05, .02, .3), at(.24, 0, .57)
+    part.rod("paint", at(0, 0, -.14), knee, .085 * size, 4, "453536", r2=.07 * size)
+    part.rod("paint", knee, joint, .07 * size, 4, "453536", r2=.05 * size)
+    for u, v, w, wide in ((-.16, .04, .8, .34), (.5, -.05, .98, .44), (.86, .17, .72, .34)):
         tip = at(u, v, w)
-        part.rod("paint", joint, tip, .06 * size, 5, "574039", r2=.03 * size)
-        for k in range(4):
-            leaves(part, rng, at(u + rng.uniform(-.25, .25), v + rng.uniform(-.19, .19),
-                                 w + rng.uniform(-.11, .1)), size * rng.uniform(.22, .37), size * .16)
+        part.rod("paint", joint, tip, .045 * size, 3, "574039", r2=.02 * size)
+        pad(part, rng, tip, wide * size)
+        pad(part, rng, at(u + .09, v + .05, w - .06), wide * size * .7)
 
 
 def cap(part, rng, rim, groups):
     for i in groups:
-        p = rim[i].copy()
-        for k in range(4):
-            leaves(part, rng, p.lerp(rim[i-1], k * .25), rng.uniform(3, 6), rng.uniform(2.2, 4.0))
-        for k in range(rng.randint(2, 6)):
-            p += Vector((rng.uniform(-.5, .8), .1, -3.7))
-            leaves(part, rng, p, rng.uniform(1.3, 3.1), 3.5)
+        p = rim[i].lerp(rim[i - 1], .08)
+        pine(part, rng, p.x * .96, p.y * .96, p.z, rng.uniform(9, 13))
+        p = rim[i].lerp(rim[i - 1], .55)
+        pad(part, rng, (p.x * .96, p.y * .96, p.z - .5), rng.uniform(2.2, 3.4))
 
 
 def build(part, rng, large):
@@ -136,8 +142,8 @@ def build(part, rng, large):
         stack(part, rng, (14, 13, 73), (12, 18, 30), TOWER, 12)
         stack(part, rng, (54, -1, 23), (19, 25, 52), TOWER, 13)
         cap(part, rng, rim, [3, 9, 13, 21, 24, 29])
-        juniper(part, rng, 34, -17, 87, 24)
-        juniper(part, rng, -31, 10, 137, 14)
+        pine(part, rng, 34, -17, 87, 24)
+        pine(part, rng, -31, 10, 137, 14)
         stack(part, rng, (34, 25, -16), (16, 14, 94), RIB, 11)
         stack(part, rng, (-35, -28, -5), (15, 14, 103), RIB, 9)
         stack(part, rng, (-49, 31, 25), (9, 12, 83), RIB, 9)
@@ -152,19 +158,12 @@ def build(part, rng, large):
         stack(part, rng, (22, -12, 20), (9, 13, 91), RIB, 9)
         stack(part, rng, (-18, -20, 2), (12, 11, 62), RIB, 10)
         stack(part, rng, (32, 7, 35), (8, 9, 59), RIB, 8)
-    for k in range(8):
-        rad = (72 if large else 34) * rng.uniform(.55, 1.3)
-        theta = rng.random() * math.tau
-        pos = (math.cos(theta) * rad, math.sin(theta) * rad, rng.uniform(-7, 45))
-        r = rng.uniform(1, 5)
-        faces = part.ico("paint", r, loc=pos, scale=(.86, .72, rng.uniform(.95, 2.5)), color="9c5741")
-        part.jitter(faces, rng, .3 * r)
     bmesh.ops.recalc_face_normals(part.bm, faces=list(part.bm.faces))
 
 
 def horizon(part, rng, large):
     # Keep the sharp breaks of the major beds, the split spires and the
-    # hanging groves. Smaller flutes would occupy less than a pixel out here.
+    # cliff pines. Smaller flutes would occupy less than a pixel out here.
     tower = [TOWER[i] for i in (0, 2, 3, 6, 10, 12, 13)]
     shelf = [SHELF[i] for i in (0, 3, 5, 7, 8, 12, 14, 15)]
     rib = [RIB[i] for i in (0, 2, 3, 4, 6, 7)]
@@ -178,14 +177,14 @@ def horizon(part, rng, large):
         stack(part, rng, (-35, -28, -5), (15, 14, 103), rib, 6)
         stack(part, rng, (22, -35, 13), (13, 14, 54), rib, 6)
         for p in (rim[1], rim[5], rim[8], rim[10], rim[14], peak[4]):
-            leaves(part, rng, p, 7, 4)
-            leaves(part, rng, p - Vector((0, 0, 4)), 4, 7)
+            pad(part, rng, p + Vector((0, 0, .3)), 7)
+            pad(part, rng, p + Vector((3, 0, 1.4)), 4)
         joint = Vector((36, -17, 99))
         part.rod("paint", (34, -17, 81), joint, 2.8, 4, "453536", r2=1.8)
         for d in [(-7, 1, 5), (1, 0, 10), (10, 2, 3)]:
             tip = joint + Vector(d)
             part.rod("paint", joint, tip, 1.8, 3, "574039", r2=1)
-            leaves(part, rng, tip, 9, 4.8)
+            pad(part, rng, tip, 9)
     else:
         rim = stack(part, rng, (0, 0, 0), (25, 28, 124), tower, 10)
         stack(part, rng, (20, 2, 16), (14, 17, 63), shelf, 7)
@@ -193,7 +192,7 @@ def horizon(part, rng, large):
         stack(part, rng, (-3, 19, -13), (14, 12, 99), rib, 6)
         stack(part, rng, (-18, -20, 2), (12, 11, 62), rib, 6)
         for p in (rim[0], rim[4], rim[7]):
-            leaves(part, rng, p, 5, 4.6)
+            pad(part, rng, p + Vector((0, 0, .3)), 6)
     bmesh.ops.recalc_face_normals(part.bm, faces=list(part.bm.faces))
 
 

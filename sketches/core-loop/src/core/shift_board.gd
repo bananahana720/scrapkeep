@@ -63,7 +63,7 @@ const SEEDS := {
 }
 
 const WORLD_RUNGS := {
-	"dig_warden": {"name": "Swarm Breaker", "text": "Break a Swarm Warden in the Dig.", "act": 2, "gate_rung": "brindle_routed",
+	"dig_warden": {"name": "Swarm Breaker", "text": "Break a Hive Warden in the Dig.", "act": 2, "gate_rung": "brindle_routed",
 		"when": {"earned": "dig_warden_broken"}, "stamp": "LOGGED", "pays": {"mark": "dig_warden"}},
 	"kest_freed": {"name": "Kest Freed", "text": "Dig out Kest in the upper bench.", "act": 2, "gate_rung": "brindle_routed",
 		"when": {"earned": "dig_rescued"}, "stamp": "HIRED", "pays": {"pilot": "demolitions_caster"}},

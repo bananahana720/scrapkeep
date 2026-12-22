@@ -60,6 +60,7 @@ var authored := true
 var _ring_material: StandardMaterial3D
 var _core_material: StandardMaterial3D
 var _ring: MeshInstance3D
+var _ring_retired := false
 var _core: MeshInstance3D
 var _collar: MeshInstance3D
 var _mast_proxy: MeshInstance3D
@@ -102,6 +103,10 @@ func setup() -> void:
 	_core.name = "FresnelCore"
 	_core.mesh = _bulb_mesh(lantern)
 	_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# A launched rider can pass right through the lantern. Keep its bright
+	# centre outside the chase boom, including the return trip.
+	_core.visibility_range_begin = 10.0
+	_core.visibility_range_begin_margin = 1.0
 	_core.material_override = _core_material
 	_core.position = _lens_centre if lantern else Vector3.UP * (MAST_HEIGHT + 1.5)
 	add_child(_core)
@@ -377,6 +382,7 @@ func place(at: Vector3, seconds: float, ring_radius: float, terrain = null) -> v
 	sealed = true
 	_last_tint = Color(-1.0, -1.0, -1.0, -1.0)
 	_last_f = -1.0
+	_ring_retired = false
 	_ring.scale = Vector3(radius, 1.0, radius)
 	_ring.position = Vector3.UP * 0.09
 	_ring.mesh = _ground_ring(terrain) if terrain != null else _torus_mesh()
@@ -421,6 +427,13 @@ func advance(delta: float, ball: Vector3, is_sealed := false) -> bool:
 	return false
 
 
+# A machine with its own floor warnings takes over once the rider arrives.
+# Keep the lantern and the capture volume working until the exit opens.
+func retire_ring() -> void:
+	_ring_retired = true
+	_ring.hide()
+
+
 func show_progress(value: float) -> void:
 	progress = clampf(value, 0.0, duration)
 	_refresh()
@@ -435,7 +448,7 @@ func open() -> void:
 func _refresh() -> void:
 	if _core_material == null:
 		return
-	_ring.visible = phase != READY
+	_ring.visible = phase != READY and not _ring_retired
 	var f := fraction()
 	var tint := tint_color()
 	var tint_changed := tint != _last_tint

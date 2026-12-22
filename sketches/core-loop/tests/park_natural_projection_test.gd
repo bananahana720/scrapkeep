@@ -219,7 +219,7 @@ func _run() -> void:
 	Engine.time_scale = 10.0
 	for frame in 4200:
 		await physics_frame
-		var state: Dictionary = handler.active.get("west_wash_flash_flood", {})
+		var state: Dictionary = handler.active.get("slot_flash_flood", {})
 		if not state.is_empty():
 			var phase: String = "telegraph" if state.phase == "telegraph" else "land"
 			if not phases.has(phase):

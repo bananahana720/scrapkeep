@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
@@ -19,6 +20,7 @@ const Interact := preload("res://src/world/interact.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const OddsReadout := preload("res://src/build/odds_readout.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -223,6 +225,7 @@ var _holders: Array = []
 var wards: Array = []
 var plates: Array = []
 var _pending_entries: Array = []
+var _housing_props: Array[Node3D] = []
 var _pending_wards: Array = []
 var _pending_plates: Array = []
 var _pending_bounties: Array = []
@@ -284,7 +287,6 @@ class Site extends Node3D:
 	var ticks := 0
 	var failed := false
 	var heal_paid := false
-	var tier_label: Label3D
 	var difficulty := 1.0
 	var refused_frame := -1
 	var round := 0
@@ -295,7 +297,6 @@ class Site extends Node3D:
 	var awaiting_round := false
 	var wave := 0
 	var spawn_positions: Array = []
-	var phase_view: Node3D
 	var drawn := false
 	var interior := {}
 	var interior_collision_ready := false
@@ -427,7 +428,9 @@ func setup(ctx_ref) -> void:
 
 
 func _exit_tree() -> void:
-	_settle_glbs()
+	for path: String in _loading_glbs:
+		BackgroundLoads.drop(path)
+	_loading_glbs.clear()
 	StageReaper.flush(self)
 	for id in _prep:
 		_settle(id)
@@ -555,6 +558,7 @@ func _enter_stage(retry: bool) -> void:
 		_uncover(ahead)
 	if _graph_map != "":
 		_build_wards_and_plates(map)
+		_build_housing_props()
 	StageModifier.set_air(stage_modifier)
 	_pending_stage = true
 
@@ -588,23 +592,23 @@ func _prefetch_activity_glbs() -> void:
 		return
 	for path in [POCKET_KIT, WARD_MODEL, CrackedCache.MODEL, AmbushAltar.MODEL, "res://assets/models/world_one/bet_crate.glb", FindKit.ROOMS, FindKit.MODEL, "res://assets/models/world_one/enemy_plated_brute.glb"]:
 		if not _loading_glbs.has(path) and not ResourceLoader.has_cached(path) and ResourceLoader.exists(path):
-			if ResourceLoader.load_threaded_request(path) == OK:
-				_loading_glbs.append(path)
+			BackgroundLoads.request(path)
+			_loading_glbs.append(path)
 
 
 func _poll_glbs() -> void:
 	for path: String in _loading_glbs.duplicate():
-		var status := ResourceLoader.load_threaded_get_status(path)
+		var status := BackgroundLoads.status(path)
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			ResourceLoader.load_threaded_get(path)
+			BackgroundLoads.take(path)
 		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_loading_glbs.erase(path)
 
 
 func _settle_glbs() -> void:
 	for path: String in _loading_glbs:
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_get(path)
+		if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			BackgroundLoads.take(path)
 	_loading_glbs.clear()
 
 
@@ -1023,6 +1027,10 @@ func clear() -> void:
 			node.queue_free()
 	wards.clear()
 	plates.clear()
+	for hp in _housing_props:
+		if is_instance_valid(hp):
+			hp.queue_free()
+	_housing_props.clear()
 	if defer_free and not dying.is_empty():
 		StageReaper.take(self, dying, 1500)
 	for shell in free_shells:
@@ -1102,6 +1110,8 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 		s.rule["face"] = spec["face"]
 	if spec.has("front"):
 		s.rule["front"] = spec["front"]
+	if spec.has("housing"):
+		s.rule["housing"] = spec["housing"]
 	if spec.has("workshop"):
 		s.rule["workshop"] = spec["workshop"]
 	if spec.has("size"):
@@ -1117,6 +1127,7 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 	if s.drawn:
 		s.rotation.y = -spec.get("turn", 0) * PI * 0.5
 	s.view = ActivityView.new()
+	s.view.world_row = Worlds.row(ctx.stages.world_of(ctx.run.stage))
 	s.add_child(s.view)
 	var presentation: Node = ctx.root.get_node_or_null("Presentation")
 	var tell_audio = presentation.audio if presentation != null and not s.interior.is_empty() else null
@@ -1174,8 +1185,12 @@ func _build_trade(s: Site) -> void:
 		var device := StakeDevices.new()
 		s.add_child(device)
 		device.position = Vector3(-4.0 if i == 0 else 4.0, 0.0, 0.0)
+		# Each counter stands on its own ground, not at the height of the stall's middle.
+		var stand := s.transform * device.position
+		var drop: float = ctx.terrain.height(stand.x, stand.z) - stand.y
+		if absf(drop) <= COUNTER_SEAT_M:
+			device.position.y += drop
 		device.setup(ctx, ctx.root.get_node("Interact"), spec)
-		s.view.clear_caption_above(device.signal_top())
 		if _site_parent == null:
 			ctx.root.get_node("Interact").register(device)
 		s.trade_devices.append(device)
@@ -1300,7 +1315,7 @@ func _activate_interior_collision(s: Site) -> void:
 
 
 func _build_altar(s: Site) -> void:
-	s.view.mount_signal(Vector3(0.0, 5.4, 1.15), 1.05)
+	s.view.spill_on_win(Vector3(0.0, 5.4, 1.15), 1.05)
 	s.cap = AmbushAltar.dress(s)
 	if s.cap != null:
 		return
@@ -1331,10 +1346,13 @@ func _build_cache(s: Site) -> void:
 			s.view.ring.visible = false
 		var fstate := SecretFronts.build(s, front_info, Callable(self, "_wall_body"))
 		s.wall = fstate["wall"]
+		if String(front_info.get("housing", "")) != "":
+			s.pedestal = s.to_global(fstate["reward_at"])
+			s.pedestal.y = ctx.terrain.height(s.pedestal.x, s.pedestal.z)
 		s.set_meta("front", String(front_info["front"]))
 		s.set_meta("front_state", fstate)
 		return
-	s.view.mount_signal(Vector3(0.0, WALL_HEIGHT * 0.5, 1.75), 1.36)
+	s.view.spill_on_win(Vector3(0.0, WALL_HEIGHT * 0.5, 1.75), 1.36)
 	if not _model_cache(s):
 		_greybox_cache(s)
 
@@ -1390,7 +1408,7 @@ func _dress_find(s: Site) -> void:
 	else:
 		_hang_board(s, "Find_" + id, f.name, f.log)
 	s.set_meta("find", id)
-	s.view.finish()
+	s.view.clear_mark()
 	if f.has("codex") and ctx.get("codex") != null:
 		ctx.codex.declare(f.codex)
 	if s.get_meta("front", "") == SecretFronts.OWN:
@@ -1698,6 +1716,7 @@ func _physics_process(delta: float) -> void:
 					and local.y >= 0.0 and local.y <= s.footprint.y:
 				_activate_interior_collision(s)
 		s.view.near(ball)
+		s.view.running(s.started)
 		if s.rule.finishes == "trade":
 			_watch_trade(s, ball)
 			continue
@@ -1759,7 +1778,6 @@ func _hand_metres(s: Site, ball: Vector3) -> float:
 func _build_pocket(s: Site, spec: Dictionary) -> void:
 	s.graph = spec.get("graph", _graph)
 	s.difficulty = clampf(float(spec.get("difficulty", 1.0)), 1.0, float(s.rule.get("difficulty_cap", 3.0)))
-	s.tier_label = s.view.word
 	_show_reward(s)
 	if "hazard" in s.rule.bundle:
 		_build_hazard(s)
@@ -1790,8 +1808,7 @@ func _show_reward(s: Site) -> void:
 	var suffix := "round_%d" % maxi(1, s.round) if s.id == "round_arena" else "clear"
 	s.reward_parts = _reward_parts(s, suffix)
 	var shown := stand_odds(s)
-	s.tier_label.text = "%s — Tier %d (%s)" % [s.rule.cue.word, shown.tier, shown.reward_text]
-	s.tier_label.modulate = ItemGen.RARITY[shown.reward_rarity].color
+	s.view.say("%s — Tier %d (%s)" % [s.rule.cue.word, shown.tier, shown.reward_text])
 
 
 func step_pocket(s: Site, delta: float, ball: Vector3) -> void:
@@ -1847,8 +1864,6 @@ func step_pocket(s: Site, delta: float, ball: Vector3) -> void:
 			if s.ticks > int(s.rule.limit_ticks):
 				s.failed = true
 				s.view.finish()
-				if s.tier_label != null:
-					s.tier_label.visible = false
 				for marker in s.target_views:
 					marker.visible = false
 				ctx.events.event_ended.emit(s.id, "lost")
@@ -1943,13 +1958,7 @@ func _cue(s: Site, phase: String) -> void:
 	var kind := String(s.rule.cue[phase])
 	var row := EventKinds.row(kind)
 	_activity_music(s.id, phase, kind)
-	if is_instance_valid(s.phase_view):
-		s.phase_view.queue_free()
-	s.phase_view = ActivityView._glyph(String(row.shape), row.color)
-	s.add_child(s.phase_view)
-	s.phase_view.position = Vector3.UP * 2.0
-	if s.view.word != null:
-		s.view.word.modulate = row.color
+	s.view.cue(String(row.shape), row.color)
 
 
 func _pocket_roll(s: Site, suffix: String, count := 1) -> Array:
@@ -2391,7 +2400,7 @@ func _build_relay(s: Site) -> void:
 	if _site_parent == null:
 		ctx.root.get_node("Interact").register(post)
 	s.stake_post = post
-	s.view.word.text = s.relay.stake_line()
+	s.view.say(s.relay.stake_line())
 
 
 func relay_pack_cost(s: Site) -> float:
@@ -2415,7 +2424,7 @@ func relay_standing(s: Site) -> int:
 func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 	var relay = s.relay
 	if not s.started:
-		s.view.word.text = relay.stake_line()
+		s.view.say(relay.stake_line())
 		s.relay_cooldown -= delta
 		if s.relay_cooldown > 0.0:
 			return
@@ -2436,7 +2445,7 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 	if relay.progress() - s.relay_shown >= RELAY_PROGRESS_STEP or (relay.progress() >= 1.0 and s.relay_shown < 1.0):
 		s.relay_shown = relay.progress()
 		ctx.events.event_progress.emit(s.id, s.relay_shown)
-	s.view.word.text = relay.status()
+	s.view.say(relay.status())
 	_compact_pack(s.pack)
 	s.relay_wave_s -= delta
 	s.relay_gap_s -= delta
@@ -2463,6 +2472,27 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 		ctx.events.event_ended.emit(s.id, "lost")
 		s.started = false
 		s.relay_cooldown = float(s.rule["retry_s"])
+
+
+func drop_next_span() -> bool:
+	for site in sites:
+		if is_instance_valid(site.course) and site.course.has_method("drop_next_span"):
+			site.course.drop_next_span()
+			return true
+	return false
+
+
+func pump_loop(origin: Vector3):
+	# Continue the mouth around the drum, along the inside of the bank.
+	var centre := Vector2(origin.x, origin.z)
+	var mouth := Vector2(-26, -22).normalized()
+	var route := PackedVector2Array()
+	for i in 49:
+		route.append(centre + mouth.rotated(-TAU * i / 48.0) * 26.0)
+	var surge := SurgeCourse.SurgeRun.new({"route": route, "ring": route[0]}, 24.0)
+	surge.front_start = -1.5 * surge.front_speed
+	surge.begin()
+	return surge
 
 
 func _build_surge(s: Site, spec: Dictionary) -> void:
@@ -2528,7 +2558,7 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 			_surge_begin(s)
 			return
 		s.surge_wait = float(s.rule["fallback_s"])
-		s.view.word.text = SURGE_WORDS.open
+		s.view.say(SURGE_WORDS.open if not s.course is TroughCourse else "")
 		sluice_opened.emit(s.surge_row)
 		return
 	if not s.surge_live:
@@ -2540,7 +2570,7 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 	var outcome: String = model.step(delta, ball, velocity)
 	ctx.player.add_external_accel(EventDirector.never_brake(s.course.shove(ball, velocity), velocity))
 	s.course.show_live(outcome == "", fmod(model.elapsed * 2.0, 1.0))
-	s.view.word.text = model.status()
+	s.view.say(model.status() if not s.course is TroughCourse else "")
 	if model.progress() - s.surge_shown >= RELAY_PROGRESS_STEP:
 		s.surge_shown = model.progress()
 		ctx.events.event_progress.emit(s.id, s.surge_shown)
@@ -2550,14 +2580,14 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 		if not s.surge_row.is_empty():
 			sluice_closed.emit(s.surge_row)
 		_finish(s, ball)
-		s.view.word.text = SURGE_WORDS.won
+		s.view.say(SURGE_WORDS.won)
 		s.inside_pickup = false
 	elif outcome == "lost":
 		s.surge_live = false
 		s.started = false
 		s.relay_cooldown = float(s.rule["retry_s"])
 		s.course.show_live(false, 0.0)
-		s.view.word.text = SURGE_WORDS.lost
+		s.view.say(SURGE_WORDS.lost)
 		ctx.events.event_ended.emit(s.id, "lost")
 		if not s.surge_row.is_empty():
 			sluice_closed.emit(s.surge_row)
@@ -2617,7 +2647,7 @@ func _watch_yard(s: Site, delta: float, ball: Vector3) -> void:
 			_yard_owe(s)
 		"pile":
 			_yard_owe(s)
-	s.view.say(str(yard.count))
+	s.view.say("%s %d" % [s.rule.cue.word, yard.count])
 	if s.yard_dress != null:
 		s.yard_dress.step(delta, yard.gate_open, [ball] + s.pack.map(func(enemy): return enemy.global_position))
 	if inside:
@@ -2916,16 +2946,8 @@ func _spawn_bounty(s: Site) -> void:
 
 
 func _bounty_crate(hauler: Node3D, color: Color) -> MeshInstance3D:
-	var glow := Palette.solid(color, 1.6)
-	glow.albedo_texture = Palette.painted_texture()
-	glow.uv1_triplanar = true
-	glow.uv1_scale = Vector3.ONE / 1.4
-	var crate := CrackedCache.model_part("CacheChest", hauler)
+	var crate := CrackedCache.painted_chest(hauler, color)
 	crate.transform = Transform3D(Basis.from_scale(Vector3(0.7, 0.73, 0.95)), Vector3.ZERO)
-	crate.material_override = glow
-	var lid := CrackedCache.model_part("CacheLid", crate)
-	lid.position = Vector3.UP * 1.35
-	lid.material_override = glow
 	return crate
 
 
@@ -2997,8 +3019,6 @@ func _finish(s: Site, at: Vector3) -> void:
 		if s.id != "round_arena":
 			_cue(s, "clear")
 	s.view.finish(true)
-	if s.tier_label != null:
-		s.tier_label.visible = false
 	if s.cap != null:
 		s.cap.visible = false
 	if s.id == "round_arena":
@@ -3111,6 +3131,14 @@ func _luck_id(s: Site) -> String:
 	return s.id
 
 
+# Pays for a thing found out in the park that has no site of its own.
+func pay_find(id: String, at: Vector3, rarities: Array) -> void:
+	var part := _roll(id, rarities)
+	if part != "":
+		ctx.run.add_part(part, "activity_cache")
+	WorldFx.fire("find_taken", at)
+
+
 func _roll(id: String, rarities: Array) -> String:
 	var picks := _roll_many(id, rarities, 1)
 	return String(picks[0]) if not picks.is_empty() else ""
@@ -3183,6 +3211,19 @@ const PLATE_H := 0.1
 const PLATE_FACE_RADIUS := 0.78
 const PLATE_FACE_RAISE := 0.06
 const PLATE_GLOW := 0.6
+# How far a trade counter may settle from its stall's height; further is a deck, not a slope.
+const COUNTER_SEAT_M := 4.0
+
+
+func _build_housing_props() -> void:
+	for row: Dictionary in ParkDefs.HOUSING_PROPS.get(_graph_map, []):
+		var at_arr: Array = row["at"]
+		var x := float(at_arr[0])
+		var z := float(at_arr[1])
+		var pos := Vector3(x, ctx.terrain.height(x, z), z)
+		var prop := SecretFronts.place_housing_prop(self, String(row["housing"]), pos, float(row.get("face_yaw_deg", 0.0)))
+		if prop != null:
+			_housing_props.append(prop)
 
 
 func _build_wards_and_plates(map) -> void:

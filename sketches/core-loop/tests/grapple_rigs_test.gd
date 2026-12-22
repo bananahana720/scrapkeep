@@ -448,6 +448,11 @@ func _check_cast(rate: int) -> void:
 	events.line_state_changed.emit("locked", null, contact, "")
 	view.step(delta)
 	t.check("%d Hz centred lock" % rate, view.brackets.visible and view.brackets.mesh.get_aabb().get_center().is_equal_approx(socket))
+	stub.kit.aim = {"state": Augments.AIM_REACH, "point": contact}
+	view.step(delta)
+	t.check("%d Hz a bare wall is marked by its ring alone, not a second cage" % rate, not view.brackets.visible)
+	stub.kit.aim = {"state": Augments.AIM_REACH, "point": contact, "socket": socket}
+	view.step(delta)
 	Augments.attach(stub.kit, start, contact, outward)
 	events.grapple_fired.emit(contact)
 	events.line_state_changed.emit("latched_world", null, contact, "")
@@ -494,6 +499,10 @@ func _check_cast(rate: int) -> void:
 	var lip := (cable[-6] + cable[-5]) * 0.5 - socket
 	t.check("%d Hz side load clears the jaw and ends at the socket" % rate, lip.dot(outward) > 0.5 and lip.y < -2.68 \
 		and ((cable[-2] + cable[-1]) * 0.5).is_equal_approx(socket) and stub.kit.anchor == contact)
+	for frame in rate / 2:
+		view.step(delta)
+		rig.step(delta)
+	t.check("%d Hz a held cable eye wears its jaws and ring, never the wall's mark" % rate, view.post_ring.visible and not sockets.holding())
 	stub.pos = start
 	events.grapple_fired.emit(contact)
 	view.step(delta)
@@ -519,6 +528,10 @@ func _check_cast(rate: int) -> void:
 	t.check("%d Hz reduced motion snaps open on unrelated hit" % rate, right.position.x == opened)
 	MotionPrefs.reduced_motion = saved
 	t.check("%d Hz reduced motion seats immediately without stale socket" % rate, view.post_ring.visible and view.cable_tip == contact)
+	for frame in rate / 2:
+		view.step(delta)
+		rig.step(delta)
+	t.check("%d Hz once held on a wall, the closed ring alone marks the anchor" % rate, not view.post_ring.visible and sockets.holding())
 	events.grapple_fired.emit(contact)
 	view.step(delta)
 	var target := Node3D.new()

@@ -406,44 +406,124 @@ def deck(root):
     part.ring(METAL, 62.1, 81.5, .5, segs=72, loc=(0, 0, DECK_Y - .25), color="4f5249")
     for k in range(36):
         a = k * math.tau / 36
-        beam(part, polar(a, 62.3, DECK_Y + .02), polar(a, 81.3, DECK_Y + .02), .1, "3e423c", .04)
+        beam(part, polar(a, 62.3, DECK_Y + .03), polar(a, 81.3, DECK_Y + .03), .12, "3e423c", .06)
+    bmesh.ops.recalc_face_normals(part.bm, faces=part.bm.faces[:])
     part.to_object(parent=root)
 
 
 def furnaces(root):
     part = common.Part("CupolaFurnaces")
     glow = common.Part("FurnaceGlow")
-    for degrees in FURNACES:
+    for idx, degrees in enumerate(FURNACES):
         a = math.radians(degrees)
         base = polar(a, FURNACE_R, DECK_Y)
         x, _, z = base
-        # Staggered clearances between stacked cupola shells guarantee 1.0000 manifold (0 shared cylinder seams)
-        part.cyl(METAL, 4.6, 4.2, 22.0, 20, loc=xyz((x, DECK_Y + 11.0, z)), color="57524a")
-        part.cyl(METAL, 4.16, 2.62, 5.1, 20, loc=xyz((x, DECK_Y + 24.45, z)), color="4b4a44")
-        part.cyl(METAL, 2.56, 2.38, 9.1, 16, loc=xyz((x, DECK_Y + 31.45, z)), color="44473f")
-        # Flared spark-arrester flue crown collar at top of stack
-        part.ring(COPPER, 2.34, 2.86, .55, segs=16, loc=xyz((x, DECK_Y + 35.72, z)), color="7d6449")
-        # Heavy copper boiler hoop straps + bustle blast-air ring & 4 tuyere feed pipes around cupola belly
-        for y in (DECK_Y + 4, DECK_Y + 12, DECK_Y + 20):
-            part.cyl(COPPER, 4.85, 4.85, .5, 20, loc=xyz((x, y, z)), color="7a5f45")
-        part.ring(METAL, 4.92, 5.45, .72, segs=16, loc=xyz((x, DECK_Y + 6.4, z)), color="484d45")
-        for k in range(4):
-            ta = a + k * math.pi * 0.5 + math.pi * 0.25
-            tx0, tz0 = x + math.cos(ta) * 5.2, z + math.sin(ta) * 5.2
-            tx1, tz1 = x + math.cos(ta) * 4.5, z + math.sin(ta) * 4.5
-            beam(part, (tx0, DECK_Y + 6.1, tz0), (tx1, DECK_Y + 2.4, tz1), .44, "685844", slot=COPPER)
-        part.ring(METAL, 4.65, 6.6, .32, segs=20, loc=xyz((x, DECK_Y + 16, z)), color="5c574a")
-        for k in range(8):
-            leg = a + k * math.tau / 8
-            beam(part, (x + math.cos(leg) * 6.3, DECK_Y, z + math.sin(leg) * 6.3),
-                 (x + math.cos(leg) * 6.3, DECK_Y + 15.84, z + math.sin(leg) * 6.3), .3, "4a4e47")
-        door = polar(a, FURNACE_R - 4.55, DECK_Y + 18.5)
-        box(part, (.6, 3.4, 3.6), door, "3b3e39", yaw=-a)
-        box(glow, (.2, 2.4, 2.6), polar(a, FURNACE_R - 4.85, DECK_Y + 18.5), "ffffff", slot=GLOW, yaw=-a)
-        tap = polar(a, FURNACE_R - 4.5, DECK_Y + 3.0)
-        box(part, (2.2, .5, 1.2), tap, "6b5a45", slot=COPPER, yaw=-a)
-        box(glow, (.3, .9, 1.0), polar(a, FURNACE_R - 4.65, DECK_Y + 2.1), "ffffff", slot=GLOW, yaw=-a)
-        glow.ring(GLOW, 1.7, 2.35, .3, segs=16, loc=xyz((x, DECK_Y + 36.1, z)), color="ffffff")
+        is_hero = (degrees == 140.0)
+        if is_hero:
+            # === HERO BLAST FURNACE STACK (shaft + bustle pipe + diagonal downcomer + dust catcher + skip headframe) ===
+            with part.region(bevel=0):
+                part.cyl(METAL, 6.2, 5.4, 24.0, 14, loc=xyz((x, DECK_Y + 12.0, z)), color="3d3c3a")
+                part.cyl(METAL, 5.36, 3.6, 12.0, 14, loc=xyz((x, DECK_Y + 30.0, z)), color="353635")
+                part.cyl(METAL, 3.56, 3.2, 10.0, 12, loc=xyz((x, DECK_Y + 41.0, z)), color="303231")
+                part.ring(COPPER, 3.0, 4.4, 1.1, segs=12, loc=xyz((x, DECK_Y + 46.2, z)), color="6c5440")
+                for y_off, rr in ((5.5, 6.55), (13.0, 6.2), (20.5, 5.85), (29.0, 4.8), (36.5, 3.95)):
+                    part.ring(COPPER if y_off in (5.5, 20.5) else METAL, rr - 0.35, rr + 0.35, 0.72, segs=14,
+                              loc=xyz((x, DECK_Y + y_off, z)), color="6a503a" if y_off in (5.5, 20.5) else "4a4b49")
+                part.ring(METAL, 6.4, 7.65, 1.75, segs=14, loc=xyz((x, DECK_Y + 8.6, z)), color="494846")
+                for k in range(6):
+                    ta = a + k * math.tau / 6.0
+                    tx0, tz0 = x + math.cos(ta) * 6.9, z + math.sin(ta) * 6.9
+                    tx1, tz1 = x + math.cos(ta) * 5.7, z + math.sin(ta) * 5.7
+                    beam(part, (tx0, DECK_Y + 7.9, tz0), (tx1, DECK_Y + 3.6, tz1), 0.52, "68503c", slot=COPPER)
+                for gy, gr in ((17.5, 7.9), (33.5, 6.0)):
+                    part.ring(METAL, gr - 2.1, gr, 0.38, segs=14, loc=xyz((x, DECK_Y + gy, z)), color="4e4d49")
+                    for k in range(6):
+                        leg = a + k * math.tau / 6.0
+                        beam(part, (x + math.cos(leg) * (gr - 0.35), DECK_Y, z + math.sin(leg) * (gr - 0.35)),
+                             (x + math.cos(leg) * (gr - 0.35), DECK_Y + gy, z + math.sin(leg) * (gr - 0.35)), 0.34, "3a3d3b")
+                dc_a = a + math.radians(15.0)
+                dc_x, dc_z = math.cos(dc_a) * (FURNACE_R + 7.5), math.sin(dc_a) * (FURNACE_R + 7.5)
+                part.cyl(METAL, 3.6, 3.6, 13.5, 12, loc=xyz((dc_x, DECK_Y + 12.8, dc_z)), color="42413f")
+                part.cyl(METAL, 0.85, 3.6, 5.2, 12, loc=xyz((dc_x, DECK_Y + 3.5, dc_z)), color="333230")
+                part.cyl(METAL, 3.55, 0.9, 3.2, 12, loc=xyz((dc_x, DECK_Y + 21.1, dc_z)), color="3a3937")
+                for k in range(4):
+                    la = dc_a + k * math.tau / 4.0
+                    beam(part, (dc_x + math.cos(la) * 3.4, DECK_Y, dc_z + math.sin(la) * 3.4),
+                         (dc_x + math.cos(la) * 3.4, DECK_Y + 12.0, dc_z + math.sin(la) * 3.4), 0.34, "2e302f")
+                p_top = polar(a, FURNACE_R + 1.2, DECK_Y + 46.0)
+                p_knee = (p_top[0] * 0.55 + dc_x * 0.45, DECK_Y + 51.0, p_top[2] * 0.55 + dc_z * 0.45)
+                p_bot = (dc_x, DECK_Y + 22.0, dc_z)
+                rod(part, p_top, p_knee, 1.35, "454341", segs=10, r2=1.3)
+                rod(part, p_knee, p_bot, 1.30, "42403e", segs=10, r2=1.25)
+                sb_a = a - math.radians(12.0)
+                sb_foot = polar(sb_a, FURNACE_R + 16.0, DECK_Y)
+                sb_head = polar(a, FURNACE_R + 2.0, DECK_Y + 48.0)
+                beam(part, sb_foot, sb_head, 1.4, "353636", 0.9)
+                # Wide bright open furnace hearth mouth behind Brindle (pale cream-gold silhouettes dark green hull!).
+                box(part, (1.2, 5.2, 7.6), polar(a, FURNACE_R - 6.0, DECK_Y + 4.4), "262728", yaw=-a)
+                box(glow, (0.35, 4.2, 6.2), polar(a, FURNACE_R - 6.4, DECK_Y + 4.2), "fff2c4", slot=GLOW, yaw=-a)
+                box(part, (0.8, 1.4, 3.6), polar(a, FURNACE_R - 6.0, DECK_Y + 21.0), "2b2d2b", yaw=-a)
+                box(glow, (0.25, 0.45, 2.6), polar(a, FURNACE_R - 6.3, DECK_Y + 21.0), "fff2c4", slot=GLOW, yaw=-a)
+                glow.ring(GLOW, 2.2, 3.1, 0.35, segs=12, loc=xyz((x, DECK_Y + 46.8, z)), color="ffffff")
+        else:
+            # Cupola furnaces (flanking stacks)
+            part.cyl(METAL, 4.6, 4.2, 22.0, 14, loc=xyz((x, DECK_Y + 11.0, z)), color="57524a")
+            part.cyl(METAL, 4.16, 2.62, 5.1, 14, loc=xyz((x, DECK_Y + 24.45, z)), color="4b4a44")
+            part.cyl(METAL, 2.56, 2.38, 9.1, 12, loc=xyz((x, DECK_Y + 31.45, z)), color="44473f")
+            part.ring(COPPER, 2.34, 2.86, .55, segs=12, loc=xyz((x, DECK_Y + 35.72, z)), color="7d6449")
+            for y in (DECK_Y + 4, DECK_Y + 12, DECK_Y + 20):
+                part.cyl(COPPER, 4.85, 4.85, .5, 14, loc=xyz((x, y, z)), color="7a5f45")
+            part.ring(METAL, 4.92, 5.45, .72, segs=12, loc=xyz((x, DECK_Y + 6.4, z)), color="484d45")
+            for k in range(4):
+                ta = a + k * math.pi * 0.5 + math.pi * 0.25
+                tx0, tz0 = x + math.cos(ta) * 5.2, z + math.sin(ta) * 5.2
+                tx1, tz1 = x + math.cos(ta) * 4.5, z + math.sin(ta) * 4.5
+                beam(part, (tx0, DECK_Y + 6.1, tz0), (tx1, DECK_Y + 2.4, tz1), .44, "685844", slot=COPPER)
+            part.ring(METAL, 4.65, 6.6, .32, segs=14, loc=xyz((x, DECK_Y + 16, z)), color="5c574a")
+            for k in range(8):
+                leg = a + k * math.tau / 8
+                beam(part, (x + math.cos(leg) * 6.3, DECK_Y, z + math.sin(leg) * 6.3),
+                     (x + math.cos(leg) * 6.3, DECK_Y + 15.84, z + math.sin(leg) * 6.3), .3, "4a4e47")
+            door = polar(a, FURNACE_R - 4.55, DECK_Y + 18.5)
+            box(part, (.6, 3.4, 3.6), door, "3b3e39", yaw=-a)
+            box(glow, (.2, 2.4, 2.6), polar(a, FURNACE_R - 4.85, DECK_Y + 18.5), "ffffff", slot=GLOW, yaw=-a)
+            tap = polar(a, FURNACE_R - 4.4, DECK_Y + 3.0)
+            box(part, (2.2, .5, 1.2), tap, "6b5a45", slot=COPPER, yaw=-a)
+            box(glow, (.3, .9, 1.0), polar(a, FURNACE_R - 4.45, DECK_Y + 2.1), "ffffff", slot=GLOW, yaw=-a)
+            glow.ring(GLOW, 1.7, 2.35, .3, segs=12, loc=xyz((x, DECK_Y + 36.1, z)), color="ffffff")
+
+    # === TALL BRICK/IRON SMELTER CHIMNEY (bearing 118 deg, r=92 m, rising to y=66 m) ===
+    with part.region(bevel=0):
+        ch_a = math.radians(118.0)
+        cx, _, cz = polar(ch_a, 92.0, DECK_Y)
+        part.cyl(METAL, 4.7, 3.9, 11.5, 12, loc=xyz((cx, DECK_Y + 5.25, cz)), color="3d2f29")
+        part.cyl(METAL, 3.85, 2.05, 42.0, 12, loc=xyz((cx, DECK_Y + 31.8, cz)), color="49332b")
+        for hy, hr in ((18.0, 3.38), (28.0, 2.95), (38.0, 2.52), (48.0, 2.15)):
+            part.ring(METAL, hr - 0.15, hr + 0.18, 0.45, segs=12, loc=xyz((cx, DECK_Y + hy, cz)), color="2b2a29")
+        part.ring(METAL, 1.95, 2.85, 1.35, segs=12, loc=xyz((cx, DECK_Y + 52.8, cz)), color="2c2827")
+
+        # === BROKEN CAST-HOUSE ROOF TRUSSES & HANGING SHEETS (partial open ribs behind the rim) ===
+        for deg in (25, 40, 200, 215, 230, 325):
+            ra = math.radians(deg)
+            p0 = polar(ra, 64.0, DECK_Y + 21.5)
+            p1 = polar(ra, 84.0, DECK_Y + 29.0)
+            p2 = polar(ra, 84.0, DECK_Y + 21.5)
+            beam(part, polar(ra, 64.0, DECK_Y), p0, 0.55, "323434")
+            beam(part, p0, p1, 0.48, "343635")
+            beam(part, p0, p2, 0.36, "343635")
+            beam(part, polar(ra, 74.0, DECK_Y + 21.5), polar(ra, 74.0, DECK_Y + 25.2), 0.24, "3d3f3d")
+            beam(part, polar(ra, 64.0, DECK_Y + 21.5), polar(ra, 74.0, DECK_Y + 25.2), 0.20, "3d3f3d")
+            beam(part, polar(ra, 74.0, DECK_Y + 21.5), polar(ra, 84.0, DECK_Y + 29.0), 0.20, "3d3f3d")
+            if deg in (40, 215):
+                box(part, (5.2, 0.16, 4.8), polar(ra, 69.5, DECK_Y + 23.0), "563c30", yaw=-ra)
+
+        # === SLAG HEAP WITH TAPPED GLOWING SEAM (outside furnace flank, bearing 152 deg) ===
+        sh_a = math.radians(152.0)
+        sh_x, _, sh_z = polar(sh_a, 94.0, DECK_Y)
+        part.cyl(SLAG, 11.5, 4.2, 8.5, 9, loc=xyz((sh_x, DECK_Y + 3.75, sh_z)), color="262527")
+        part.cyl(SLAG, 6.2, 1.8, 4.8, 7, loc=xyz((sh_x + 2.0, DECK_Y + 10.1, sh_z - 1.5)), color="1f1e21")
+        box(glow, (0.65, 2.2, 6.8), (sh_x - 3.2, DECK_Y + 4.4, sh_z + 1.0), "ffffff", slot=GLOW, yaw=-sh_a)
+
     part.to_object(parent=root)
     glow.to_object(parent=root)
 
@@ -521,6 +601,17 @@ def ingots(root):
                 size = (2.6, .4, .5) if cross else (.5, .4, 2.6)
                 box(part, size, tuple(at), "6a6b62" if (k + layer) % 3 else "7b6650", yaw=-a)
         box(part, (.05, .5, .8), polar(a, radius - 1.52, DECK_Y + .9), "a48f55", slot=COPPER, yaw=-a)
+    # Rows of tall cast-iron ingot moulds standing on flatcars (ref: ingot-molds-00.jpg)
+    with part.region(bevel=0):
+        for row_deg, r_row in ((28.0, 73.8), (116.0, 74.2), (324.0, 74.5)):
+            ra = math.radians(row_deg)
+            for k in range(3):
+                ang = ra + math.radians((k - 1.0) * 4.4)
+                # Seat flatcar chassis solidly down on yard deck via axle bolster skirt (zero floating gap).
+                box(part, (2.3, 0.86, 3.6), polar(ang, r_row, DECK_Y + 0.43), "333436", yaw=-ang)
+                part.cyl(METAL, 0.92, 0.72, 3.4, 8, loc=xyz(polar(ang, r_row, DECK_Y + 2.48)), color="494643")
+                for sgn in (-1.0, 1.0):
+                    box(part, (0.28, 0.35, 0.36), local(ang, r_row, DECK_Y + 3.53, sgn * 0.85), "5e5750", yaw=-ang)
     part.to_object(parent=root)
 
 
@@ -600,6 +691,25 @@ def crew_paint(name):
 def crew(root, name, pennant):
     """One plush crew member from its mojulo smooth shell, seat at the origin, facing +X: pear body, wide work hat,
     paddle tail, mittens up (docs/art/reference/bosses/crowd)."""
+    shell_glb = HERE / "shells" / (CREW_SHELLS[name] + ".glb")
+    if not shell_glb.exists() and MODEL.exists():
+        import bpy
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=str(MODEL))
+        new_objs = list(set(bpy.data.objects) - before)
+        kept = None
+        for obj in new_objs:
+            if obj.type == "MESH" and obj.name.split(".", 1)[0] == name:
+                kept = obj
+            else:
+                bpy.data.objects.remove(obj, do_unlink=True)
+        if kept is not None:
+            kept.parent = root
+            kept.name = name
+            kept.data.name = name + "_mesh"
+            kept.data.materials.clear()
+            kept.data.materials.append(common.material(PAINT))
+            return
     import kit
     kit.SHELLS = str(HERE / "shells")
     pieces, new = kit.import_shells(CREW_SHELLS[name])

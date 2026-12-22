@@ -112,26 +112,36 @@ Surface basalt_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 	return world_finish(floor_scan, p, n, pixel, max(wet, damp * 0.75));
 }
 
-// Cold rafts of crust split above the flowing core. Let the finest cracks
-// disappear when their width falls below the camera footprint.
+// Cold rafts of crust split above the flowing core. Cracks are 0.08 to 0.25 m wide:
+// dull red at the rim, bright orange only at the widest breaks, crust black beside them.
 vec3 basalt_lava(vec2 p, float pixel, inout vec3 albedo, inout float roughness) {
 	vec2 uv = (p * 0.5 + 400.5) / 801.0;
 	float heat = textureLod(world_lava, uv, 0.0).r;
 	if (heat <= 0.0) { return vec3(0.0); }
-	vec2 warp = vec2(world_patch(p * 0.18), world_patch(p * 0.13 + 1.8)) - 0.5;
-	vec2 q = p + warp * 3.9 + (world_patch(p * 0.67) - 0.5) * 0.82;
+	vec2 warp = vec2(world_patch(p * 0.19), world_patch(p * 0.14 + 1.8)) - 0.5;
+	vec2 q = p + warp * 3.1 + (world_patch(p * 0.71) - 0.5) * 0.55;
 	float distance_m = (1.0 - textureLod(world_lava, (q * 0.5 + 400.5) / 801.0, 0.0).r) * 8.0;
-	float crust = world_patch(q * 0.64) + 0.35 * world_patch(q * 2.3) + 0.15 * (world_patch(p * 5.8) - 0.5) * (1.0 - smoothstep(0.03, 0.12, pixel));
-	float flow = 1.0 - smoothstep(0.8, 2.4, distance_m + crust - 0.7);
+	float crust = world_patch(q * 0.68) + 0.34 * world_patch(q * 2.4) + 0.14 * (world_patch(p * 5.8) - 0.5) * (1.0 - smoothstep(0.03, 0.12, pixel));
 	float chip = (world_patch(p * 3.64) - 0.5) * (1.0 - smoothstep(0.04, 0.2, pixel));
-	float lip = abs(distance_m + 0.76 * crust + chip * 0.12 - 1.64);
-	float rim = (1.0 - smoothstep(0.018, 0.094 + pixel, lip)) * (1.0 - smoothstep(0.15, 0.51, pixel));
-	float split = abs(world_patch(q * 0.38) + 0.15 * crust + 0.027 * chip - 0.56);
-	float crack = (1.0 - smoothstep(0.003, 0.012 + 0.13 * pixel, split)) * (1.0 - smoothstep(0.06, 0.24, pixel));
-	float edge = 1.0 - smoothstep(1.5, 5.1, distance_m);
-	float lava = max(max(rim, crack * edge), flow * (1.0 - smoothstep(0.155, 0.29, crust)));
-	lava *= smoothstep(0.0, 0.36, heat) * (1.0 - 0.68 * smoothstep(0.61, 0.83, crust));
-	albedo *= 1.0 - edge * 0.19;
-	roughness = mix(roughness, 0.51, edge);
-	return mix(vec3(0.93, 0.042, 0.002), vec3(1.72, 0.19, 0.012), flow * lava) * lava;
+	// Width variation across flow so only the widest breaks flare orange (0.08..0.25 m wide cracks).
+	float widen = 0.5 + 0.5 * sin(p.x * 0.31 + p.y * 0.23 + crust * 3.6);
+	float half_w = mix(0.04, 0.125, widen);
+	float lip = abs(distance_m + 0.72 * crust + chip * 0.08 - 1.55);
+	float rim_red = (1.0 - smoothstep(half_w * 0.45, half_w * 1.15 + pixel * 0.6, lip)) * (1.0 - smoothstep(0.16, 0.50, pixel));
+	float rim_hot = (1.0 - smoothstep(0.015, half_w * 0.42 + pixel * 0.35, lip)) * smoothstep(0.62, 0.94, widen) * (1.0 - smoothstep(0.12, 0.38, pixel));
+	float split = abs(world_patch(q * 0.42) + 0.14 * crust + 0.02 * chip - 0.54);
+	float split_w = mix(0.010, 0.028, widen);
+	float crack_red = (1.0 - smoothstep(split_w * 0.45, split_w * 1.25 + 0.08 * pixel, split)) * (1.0 - smoothstep(0.10, 0.34, pixel));
+	float crack_hot = (1.0 - smoothstep(0.004, split_w * 0.40 + 0.04 * pixel, split)) * smoothstep(0.65, 0.95, widen) * (1.0 - smoothstep(0.08, 0.24, pixel));
+	float edge = 1.0 - smoothstep(1.2, 4.4, distance_m);
+	float gate = smoothstep(0.04, 0.42, heat) * edge;
+	// Dark cooled black basalt crust surrounds every crack (matches lava-channel-02.jpg).
+	float near_crack = smoothstep(0.0, 0.65, max(rim_red, crack_red) + edge * 0.55);
+	albedo *= mix(1.0, 0.10, near_crack);
+	roughness = mix(roughness, 0.44, near_crack * 0.8);
+	float hot = max(rim_hot, crack_hot) * gate;
+	float dull = max(rim_red, crack_red) * gate * (1.0 - hot);
+	vec3 col_red = vec3(0.55, 0.025, 0.002);
+	vec3 col_hot = vec3(1.90, 0.48, 0.045);
+	return col_red * dull + col_hot * hot;
 }

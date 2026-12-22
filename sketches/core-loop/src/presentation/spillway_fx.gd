@@ -197,5 +197,8 @@ func stand_on_landmark(landmark: Node3D) -> Node3D:
 	var a := Anchor.make(String(spot["set"]))
 	a.position = local + (spot["offset"] as Vector3)
 	landmark.add_child(a)
+	var rig = landmark.get_node_or_null("DamRig")
+	if rig != null:
+		rig.bind_curtain(a)
 	placed.append(a)
 	return a

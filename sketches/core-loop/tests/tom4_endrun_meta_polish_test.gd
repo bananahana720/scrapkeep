@@ -94,7 +94,6 @@ func _run() -> void:
 		await _capture_stills(_capture_dir)
 
 	UiTokens.reduced_motion = false
-	EndingSequence.reset_for_tests()
 	if is_instance_valid(_game):
 		_game.free()
 	quit(_t.verdict())
@@ -238,15 +237,15 @@ func _test_ending_sequence() -> void:
 
 	seq.elapsed = EndingSequence.WORLD_SECONDS * 3.0 + 1.0
 	seq.advance(0.0)
-	var rm_crater_a: Vector3 = seq.camera.position
+	var rm_supper_a: Vector3 = seq.camera.position
 	var rm_credits_y_a: float = seq._credits.position.y
 	seq.elapsed = EndingSequence.WORLD_SECONDS * 3.0 + 3.0
 	seq.advance(0.0)
-	var rm_crater_b: Vector3 = seq.camera.position
+	var rm_supper_b: Vector3 = seq.camera.position
 	var rm_credits_y_b: float = seq._credits.position.y
-	_t.check("ending reduced_motion holds crater camera at static overlook",
-		rm_crater_a.is_equal_approx(EndingSequence.CRATER_CAM_TO) and rm_crater_a.is_equal_approx(rm_crater_b),
-		"%s / %s" % [rm_crater_a, rm_crater_b])
+	_t.check("ending reduced_motion holds the supper camera still",
+		rm_supper_a.is_equal_approx(seq.supper.camera_from) and rm_supper_a.is_equal_approx(rm_supper_b),
+		"%s / %s" % [rm_supper_a, rm_supper_b])
 	_t.check("ending reduced_motion holds credits static within a page",
 		is_equal_approx(rm_credits_y_a, rm_credits_y_b),
 		"%s vs %s" % [rm_credits_y_a, rm_credits_y_b])
@@ -254,15 +253,15 @@ func _test_ending_sequence() -> void:
 	_set_reduced_motion(false)
 	seq.elapsed = EndingSequence.WORLD_SECONDS * 3.0 + 1.0
 	seq.advance(0.0)
-	var norm_crater_a: Vector3 = seq.camera.position
+	var norm_supper_a: Vector3 = seq.camera.position
 	var norm_credits_y_a: float = seq._credits.position.y
 	seq.elapsed = EndingSequence.WORLD_SECONDS * 3.0 + 9.0
 	seq.advance(0.0)
-	var norm_crater_b: Vector3 = seq.camera.position
+	var norm_supper_b: Vector3 = seq.camera.position
 	var norm_credits_y_b: float = seq._credits.position.y
-	_t.check("ending normal motion drops crater camera and scrolls credits",
-		norm_crater_a.distance_to(norm_crater_b) > 5.0 and absf(norm_credits_y_a - norm_credits_y_b) > 20.0,
-		"crater %s->%s credits %s->%s" % [norm_crater_a, norm_crater_b, norm_credits_y_a, norm_credits_y_b])
+	_t.check("ending normal motion eases in on supper and scrolls credits",
+		norm_supper_a.distance_to(norm_supper_b) > 1.0 and absf(norm_credits_y_a - norm_credits_y_b) > 20.0,
+		"supper %s->%s credits %s->%s" % [norm_supper_a, norm_supper_b, norm_credits_y_a, norm_credits_y_b])
 
 	seq.cancel()
 	seq.free()

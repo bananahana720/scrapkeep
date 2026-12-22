@@ -11,7 +11,7 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from skyislands import MODELS, Surf, col, dim, export, lerp
-from windward_mesa import UP, bush, check_closed, earth
+from windward_mesa import UP, check_closed, earth
 
 LENGTH = 96
 # Longitudinal stations include the rolled nose and the upturned tail.
@@ -158,65 +158,28 @@ def turbine(metal, rng):
             shoe = (6.5+side*(26.5+4*k), -9.5-2*k, 57-side*7+3*k)
             metal.chunk(shoe, (9, 12, 11), .24, k+7, col("854132"), top=.74)
             metal.chunk((shoe[0], shoe[1]+4, shoe[2]), (10, 2, 13), .24, k+5, col("b55f39"), top=.86)
-    for angle in (26, 38, 113, 121, 156, 162, 171, 179):
-        p = polar(angle, 30.8, -3.8)
-        bush(metal, rng, p, rng.uniform(1.7, 3.3))
-        for j in range(2):
-            x, y, z = p
-            tip = (x + 1.6*j, y - rng.uniform(3, 9), z - .4)
-            metal.rope((x+j, y, z), tip, .35, .6, col("5e8426"))
 
 
-def juniper(stone, rng, x, z, h):
-    px, py, pz = rock_point(x, z)
-    knee = (px-.2*h, py+.35*h, pz+.09*h)
-    stone.rope((px, py-.4, pz), knee, .17*h, .17*h, col("583628"))
-    for u, v, w in [(-.54, .68, .21), (.04, .93, .23), (.54, .81, -.14)]:
-        tip = (px+u*h, py+v*h, pz+w*h)
-        stone.rope(knee, tip, .082*h, .09*h, col("493129"))
-        for j in range(3):
-            c = (tip[0]+h*(j-1)*.16, tip[1]+rng.uniform(-.06, .06)*h, tip[2]+.04*h*j)
-            bush(stone, rng, c, rng.uniform(.22, .37)*h)
-
-
-def agave(stone, rng, at, h):
-    x, y, z = at
-    for j in range(11):
-        a = math.tau*j/11
-        u, v = math.sin(a), math.cos(a)
-        r = h*rng.uniform(.34, .89)
-        left = (x+r*.48*u-.15*h*v, y+.44*h, z+r*.48*v+.15*h*u)
-        right = (x+r*.48*u+.15*h*v, y+.44*h, z+r*.48*v-.15*h*u)
-        tip = (x+r*u, y+h*rng.uniform(.54, 1.32), z+r*v)
-        colors = [col(k) for k in ["145250", "8ab447", "f0dd55", "3e923a"]]
-        stone.poly([at, left, tip, right], colors, up=UP)
-
-
-def garden(stone, grass, rng):
-    for side, z, h in [(-1, 28, 4.7), (1, 45, 6.4), (-1, 78, 5.2)]:
-        juniper(stone, rng, rim(z, side)*.93, z, h)
+def rim_stones(pebbles, rng):
+    # Bare rock and grit only: the parks plant their own trees and grass.
     for i, z in enumerate(STATIONS[2:-2]):
         for side in (-1, 1):
             x = rim(z, side)
-            if i % 2 == 0:
-                bush(stone, rng, rock_point(x*.95, z, .15), rng.uniform(.7, 1.6))
-            for k in range(2):
-                pos = rock_point(x*rng.uniform(.86, .99), z+rng.uniform(-.9, .9), -.11)
-                grass.tuft(pos, rng.uniform(.62, 1.47), 3,
-                           col(rng.choice(["e6c03b", "96b933", "c5d74a"])), i*7+k)
-            if i % 2 == 1:
-                agave(stone, rng, rock_point(x*.91, z, -.22), rng.uniform(1.1, 2.2))
+            pos = rock_point(x*rng.uniform(.86, .99), z+rng.uniform(-.9, .9), -.08)
+            size = rng.uniform(.14, .42)
+            pebbles.chunk(pos, (size*1.3, size*.6, size), rng.uniform(0, math.tau), i*7+side,
+                          col(rng.choice(["953f29", "b98a63", "efd8a1"])), top=.6)
 
 
 def build(out):
     name = "sunwheel_bend"
     rng = random.Random(57287)
-    stone, body, grass, inlay = [Surf(name + suffix) for suffix in ("", "-col", "_detail1", "_detail2")]
+    stone, body, pebbles, inlay = [Surf(name + suffix) for suffix in ("", "-col", "_detail1", "_detail2")]
     sandstone(stone, body, inlay, rng)
     turbine(stone, rng)
-    garden(stone, grass, rng)
+    rim_stones(pebbles, rng)
     for key, parts, budget in [(name, [(stone, "elastomer"), (body, None)], (8000, 24000, 2)),
-                               (grass.name, [(grass, "elastomer")], (1500, 3000, 1)),
+                               (pebbles.name, [(pebbles, "elastomer")], (1500, 3000, 1)),
                                (inlay.name, [(inlay, "elastomer")], (1500, 3000, 1))]:
         result = export(key, parts, out)
         print(key, result["meshes"])

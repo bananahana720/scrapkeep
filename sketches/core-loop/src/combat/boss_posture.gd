@@ -59,6 +59,7 @@ var gain_in_frame := 0.0
 var staggers := 0
 var heavy_stagger := false
 var glances := 0
+var machine_open := false
 
 
 func _init(numbers := {}) -> void:
@@ -168,7 +169,7 @@ func cap_for(ratio: float) -> float:
 func _judge_core(result: Dictionary, hit: Dictionary) -> void:
 	var smash := bool(hit.get("smash", false))
 	var fast_ram := ram_shatters and String(hit.get("kind", "")) == "ram" and int(hit.get("tier", 0)) >= shatter_tier
-	if smash or fast_ram or (cracked and crack_stagger < staggers):
+	if smash or fast_ram or machine_open or (cracked and crack_stagger < staggers):
 		var max_hp := float(hit.get("max_hp", 0.0))
 		var take := mini(chunks, HEAVY_CHUNKS) if heavy_stagger and String(hit.get("kind", "")) == "ram" and (smash or fast_ram) else 1
 		result["shatter"] = true
@@ -212,6 +213,28 @@ func apply(result: Dictionary, frame: int) -> void:
 	assert(chunks >= 0 and chunks <= CHUNKS and posture >= 0.0 and posture <= FULL)
 
 
+# A place's machine holds the guard at a share of full. It never opens it by itself.
+func hold(share: float) -> void:
+	if not staggered:
+		posture = clampf(share * FULL, 0.0, HOLD_CAP)
+		idle = 0.0
+
+
+# A place's machine opens the guard outright for `seconds`. Any blow then takes one piece.
+func open(seconds: float, frame: int) -> void:
+	if staggered:
+		stagger_left = maxf(stagger_left, seconds)
+		return
+	posture = FULL
+	staggered = true
+	stagger_left = seconds
+	stagger_frame = frame
+	shattered_this_stagger = false
+	heavy_stagger = false
+	machine_open = true
+	staggers += 1
+
+
 func step(delta: float) -> void:
 	if staggered:
 		stagger_left -= delta
@@ -231,6 +254,13 @@ func step(delta: float) -> void:
 
 func _end_stagger() -> void:
 	staggered = false
+	machine_open = false
 	stagger_left = 0.0
 	posture = 0.0
 	idle = 0.0
+
+
+# A place's machine shuts the guard it opened, with no piece taken.
+func close() -> void:
+	if staggered:
+		_end_stagger()

@@ -66,7 +66,11 @@ func _initialize() -> void:
 		_allocation_noise.append(RefCounted.new())
 	node_added.connect(_on_node_added)
 	if not _settings.has("out"):
-		printerr("bot_run: usage: -- --out=<dir> --policy=skipper|completionist|random [--seeds=1,2,3,4] [--pilot=<class id>]")
+		printerr("bot_run: usage: -- --out=<dir> --policy=skipper|completionist|random [--seeds=1,2,3,4] [--pilot=<class id>] [--table=park]")
+		quit(2)
+		return
+	if not Game.TABLES.has(_table()):
+		printerr("bot_run: unknown --table=%s; use %s" % [_table(), ", ".join(Game.TABLES.keys())])
 		quit(2)
 		return
 	if _settings.has("pilot") and (String(_settings["pilot"]) == "" or BotDriver.class_index_for(0, String(_settings["pilot"])) < 0):
@@ -161,6 +165,11 @@ static func _parse(args: PackedStringArray) -> Dictionary:
 	return out
 
 
+# The bots play what players play. The older tables are for the tests that name them.
+func _table() -> String:
+	return String(_settings.get("table", Game.LAUNCH_TABLE))
+
+
 func _next() -> void:
 	_index += 1
 	if _index >= _seeds.size():
@@ -174,6 +183,7 @@ func _next() -> void:
 	seed(_seeds[_index])
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = _table()
 	_game.run_store_path = _out.path_join("entrance.json")
 	root.add_child(_game)
 	_driver = null
@@ -367,6 +377,7 @@ func _physics_process(delta: float) -> bool:
 	print("bot_run: %s seed %d (%s) -> %s at stage %d, %d ticks (%.1f s game), %.1f s wall"
 		% [record["policy"], record["seed"], record["class"], record["outcome"], record["stage_reached"],
 			record["ticks"], record["game_seconds"], wall])
+	print("bot_run: played table %s, last map %s" % [_table(), _game.flow.stage_def().get("map", "none")])
 	if BotProfile.enabled:
 		_bot_scope = null
 		BotProfile.finish(_out.path_join("profile-%d.json" % _seeds[_index]))

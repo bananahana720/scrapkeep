@@ -318,6 +318,14 @@ func _landmark_hum_fixture() -> void:
 	if not voices.is_empty():
 		t.check("landmark hum uses record-selected existing samples", voices.back().buf == preload("res://src/presentation/sfx_bank.gd").samples("beacon_hum"))
 		t.near("landmark hum uses shared sound trim", voices.back().gl, db_to_linear(preload("res://src/presentation/sfx_bank.gd").trim_db("beacon_hum")))
+	hum.landmark_hum_held = true
+	_advance(hum, boundary + Harmony.BAR)
+	var held: int = hum.layer_starts[layer]
+	_advance(hum, boundary + Harmony.BAR * 3)
+	t.eq("a held landmark hum starts no beat", hum.layer_starts[layer], held)
+	hum.landmark_hum_held = false
+	_advance(hum, boundary + Harmony.BAR * 4)
+	t.check("and beats again once it is let go", hum.layer_starts[layer] > held)
 	input.armour = 0.2
 	_advance(hum, boundary * 2 + 1)
 	t.eq("low armour releases landmark hum", hum.layer_target(layer), 0.0)
