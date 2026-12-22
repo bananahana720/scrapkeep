@@ -58,6 +58,7 @@ var _spent: Array[Node3D] = []
 var _down: Array[Dictionary] = []
 var _from_above: Node3D
 var _from_sides: Node3D
+var _from_behind: Node3D
 var _near: Array = []
 var _offer: Node3D
 var _offered := 0.0
@@ -100,6 +101,8 @@ func _init() -> void:
 		inward.rotation.y = PI - TAU * k / 4.0
 		_from_sides.add_child(inward)
 	add_child(_from_sides)
+	_from_behind = _arrow(lit)
+	add_child(_from_behind)
 
 
 func _process(_delta: float) -> void:
@@ -206,7 +209,7 @@ func _step_slap(hand: Node3D, delta: float) -> void:
 	hand.quaternion = hand.quaternion.slerp(palm, ease)
 
 
-# While the guard is `open`, an arrow shows the way in. `cover` names the way they block, `left` how many are left, `lone` the last glove that turns to face the ball.
+# While the guard is `open`, arrows show every way in; the way behind the last glove is always shown. `cover` names the way they block, `left` how many are left, `lone` the last glove that turns to face the ball.
 func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> void:
 	_clock += delta
 	_glow = maxf(0.0, _glow - delta)
@@ -235,10 +238,18 @@ func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> voi
 	var bob := 0.0 if MotionPrefs.reduced_motion else ARROW_BOB * absf(sin(_clock * 4.0))
 	_from_above.visible = open and cover == MindGuard.SIDES and not lone
 	_from_above.position.y = 8.6 + bob
-	_from_sides.visible = open and cover == MindGuard.TOP and not lone
+	_from_sides.visible = open and cover != MindGuard.SIDES and not lone
 	_from_sides.scale = Vector3.ONE + Vector3(1.0, 0.0, 1.0) * 0.12 * bob
+	_from_behind.visible = lone
+	_from_behind.position = -facing * (ARROW_R + bob) + Vector3.UP * 0.4
+	_from_behind.rotation.y = atan2(-facing.z, facing.x)
 	_step_flying(delta)
 	_step_down(delta)
+
+
+# The arrow that lies behind the last glove and points at the open side.
+func back_arrow() -> Node3D:
+	return _from_behind
 
 
 # The fight is over: the last glove is the one it will hold out, palm up.
@@ -250,6 +261,7 @@ func hold_out() -> void:
 		return
 	_from_above.visible = false
 	_from_sides.visible = false
+	_from_behind.visible = false
 	_hands.erase(_offer)
 
 

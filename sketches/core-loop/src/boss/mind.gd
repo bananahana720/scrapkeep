@@ -65,6 +65,8 @@ const OFFER_TICK := 0.9
 const WHIP_RATE := 5.0
 const WHIP_SECONDS := 1.2
 const QUIET_DOOR := 5.0
+# The air outside is heard again once the machine is quiet.
+const WIND := "high_wind_bed"
 # Where the gloves come down: ahead of the ball, by turns left and right of its way.
 const REST_AHEAD := 13.0
 const REST_ASIDE := 6.5
@@ -391,6 +393,8 @@ func _in_sight(ball: Vector3, far: float, wide: float) -> Vector3:
 # The win is played through: nothing holds the ball, and what falls stays out of its way.
 func _step_rest(delta: float) -> void:
 	hold_ball_in()
+	if rest.sky() > 0.0 and _sound() != null:
+		_sound().set_weather(WIND)
 	for k in rest.step(delta):
 		if k < MindRest.GLOVES - 1:
 			gloves.drop(_rest_at(k), MindRest.FALL)
@@ -821,6 +825,8 @@ func _enter_phase(next: int) -> void:
 		gloves.keep_one()
 	if phase == LAST_PHASE:
 		_loose_since = 0.0
+		if _sound() != null:
+			_sound().prepare_weather(WIND)
 		_slap_rest = SLAP_REST
 		guard.blows = MindGuard.BLOWS - MindGuard.LAST_BLOWS
 		var away: Vector3 = ctx.player.ball_position() - _hub()
@@ -891,7 +897,12 @@ func music_state() -> Dictionary:
 
 # The one thing to do now.
 func plate_reading(_warden = null) -> Dictionary:
-	return {"phase": phase if active() else 0, "open": guard_open(), "job": job(), "quiet": door_quiet()}
+	return {"phase": phase if active() else 0, "open": guard_open(), "job": job(), "quiet": door_quiet(), "stuck": _lost()}
+
+
+# Some turns of the clock without a blow, or a long chase after the last glove: the player needs to be told again.
+func _lost() -> bool:
+	return _loose_since >= TIRED_SECONDS if phase == LAST_PHASE else guard.idle_cycles >= MindGuard.STUCK_CYCLES
 
 
 func job() -> String:

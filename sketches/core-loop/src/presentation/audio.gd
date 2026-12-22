@@ -4278,6 +4278,7 @@ func _on_flow_changed(state: String) -> void:
 		_last_run_won = false
 		_title_visits += 1
 		title_theme("A")
+		set_weather("")
 	_flow_state = state
 	if engine != null:
 		engine.landmark_hum_held = state in ["boss", "victory"]
@@ -4299,6 +4300,15 @@ func mix_state() -> String:
 	_combat = MixRows.combat_after(_combat, _pressure)
 	var lounge := engine != null and engine.lounge
 	return MixRows.resolve(_flow_state, camp_open, engine.track if engine != null else "level", _boss_phase, lounge, _combat, _last_run_won)
+
+
+# Builds a bed on a worker, so that it can start at once later.
+func prepare_weather(sound_id: String) -> void:
+	_queue_weather_bake(sound_id)
+
+
+func weather_bed() -> String:
+	return _weather_bed_id
 
 
 func set_weather(sound_id: String) -> void:

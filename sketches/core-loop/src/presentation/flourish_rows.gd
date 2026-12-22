@@ -312,11 +312,11 @@ const ROWS := {
 	# The ball is the player's until the row ends. Nothing is written until the last glove is held out.
 	"mind_hired": {"priority": 3, "on": "rout", "boss": "mind", "settle": 0.3, "hold_cap": 3.6, "play_out": true,
 		"full": [
-			{"kind": "stamp", "at": GLOVE_OUT, "for": 1.2, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"},
-			{"kind": "caption", "at": GLOVE_OUT, "for": 1.2, "slot": "left_low",
+			{"kind": "stamp", "at": GLOVE_OUT, "for": 1.4, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"},
+			{"kind": "caption", "at": GLOVE_OUT, "for": 1.4, "slot": "left_low",
 				"text": ["Foreman: \"Humbled to announce I'm crew.\"", "Foreman: \"Humbled to announce my demotion.\""]},
 		],
-		"short": [{"kind": "stamp", "at": GLOVE_OUT, "for": 1.2, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
+		"short": [{"kind": "stamp", "at": GLOVE_OUT, "for": 1.4, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
 }
 
 

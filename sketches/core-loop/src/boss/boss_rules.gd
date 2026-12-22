@@ -1,5 +1,8 @@
 extends RefCounted
 
+# A target with this meta shows a hit by itself: no number and no sound word is written over it.
+const QUIET_HITS := &"quiet_hits"
+
 const POSTURE := {"curve": 2.0, "ram_shatters": false, "mult_max": 1.5}
 const MAX_HP := 4.0
 const MIND_FAMILIES := ["lane", "split_lane", "rush", "plate"]

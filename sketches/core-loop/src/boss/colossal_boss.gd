@@ -10,6 +10,7 @@ const WeakPart := preload("res://src/boss/weak_part.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
+const BossRules := preload("res://src/boss/boss_rules.gd")
 
 enum { IDLE, FIGHT, DEFEATED }
 const PAD_RADIUS := 36.0
@@ -74,6 +75,8 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	warden.setup(ctx.player, self, ctx.root, Callable(ctx.flow, "in_play"), 1.0, _warden_spec())
 	warden.died.connect(_on_warden_died)
 	warden.set_meta("plate_name", String(_row().get("name", "Warden")))
+	if _row().get("quiet_hits", false):
+		warden.set_meta(BossRules.QUIET_HITS, true)
 	_posture_seen = _posture_signature()
 	state = FIGHT
 	clock = 0.0

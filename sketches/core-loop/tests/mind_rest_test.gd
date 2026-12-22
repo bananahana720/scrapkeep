@@ -82,6 +82,7 @@ func _fall(game, mod) -> void:
 	var reds := []
 	mod.gloves.landed.connect(func(_at: Vector3): landed.append(snappedf(mod.rest.clock, 0.01)); reds.append(snappedf(mod.rest.red(), 0.01)))
 	var held := 0.0
+	var wind := 0.0
 	var held_until := 0.0
 	var way: Vector3 = Vector3.ZERO
 	while game.flow.state_name() == "victory" and seconds < 8.0:
@@ -91,11 +92,14 @@ func _fall(game, mod) -> void:
 			slowest = minf(slowest, player.planar_velocity().length())
 		if mod.rest.offering() and held == 0.0:
 			held = seconds
+		if wind == 0.0 and game.audio().weather_bed() == mod.WIND:
+			wind = mod.rest.clock - mod.rest.lands[-1]
 		if game.flow.hands_on():
 			held_until = seconds
 			way = player.planar_velocity()
 	print("mind rest: landed %s, red %s, held out %.2f, ball's own until %.2f, over at %.2f, slowest %.1f, last way %s" % [landed, reds, held, held_until, seconds, slowest, way])
 	_t.eq("four gloves come down", landed.size(), 4)
+	_t.check("the wind comes back when the last glove is down, and not before", wind > 0.0 and wind < 0.3, "%.2f s after it" % wind)
 	for k in range(1, landed.size()):
 		_t.check("glove %d lands well after the one before" % k, landed[k] - landed[k - 1] > 0.5, "%s" % [landed])
 	_t.check("the whole of it takes 4 to 6 s", seconds >= 4.0 and seconds <= 6.0, "%.2f s" % seconds)
