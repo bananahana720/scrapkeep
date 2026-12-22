@@ -1,6 +1,7 @@
 extends "res://src/world/stage_map.gd"
 
 # Flat ground with one ramp, one post to hook, one wall and one drop, all within a few seconds of the pack.
+# Whoever gets through the pack has 60 m of free run behind it.
 
 const Features := preload("res://src/world/features.gd")
 
@@ -9,12 +10,12 @@ const MIDDLE := Vector2(0.0, 0.0)
 const RAMP := {"at": Vector2(-34.0, 6.0), "dir": Vector2(0.0, 1.0), "length": 14.0, "width": 10.0, "lip": 4.0}
 const POST := Vector2(20.0, 10.0)
 const POST_HEIGHT := 13.0
-const WALL := {"at": Vector2(0.0, 30.0), "size": Vector3(26.0, 6.0, 1.6)}
+const WALL := {"at": Vector2(38.0, 30.0), "size": Vector3(26.0, 6.0, 1.6)}
 # A trench across the far side: a sheer lip towards the pack, a slope out of it beyond.
-const DROP_Z := 54.0
+const DROP_Z := 66.0
 const DROP_DEEP := 14.0
 const DROP_FLOOR := 30.0
-const DROP_WAY_OUT := 46.0
+const DROP_WAY_OUT := 44.0
 const TILE := 8.0
 
 
