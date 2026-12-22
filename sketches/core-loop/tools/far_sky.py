@@ -1,6 +1,7 @@
 """Pack a scanned sky for the dome beyond the land.
 
   python far_sky.py <name> <scan.hdr>     Radiance equirect, 8192 x 4096
+  python far_sky.py <name> clear          A cloudless evening, worked out instead of scanned
 
 The scan is split in two. A small HDR picture holds colour and the smooth fall of
 light. A large grey picture holds how far each fine point departs from it, in
@@ -112,5 +113,38 @@ def main(name, path):
     settings(OUT / f"{name}_light.hdr", "exact")
 
 
+# A cloudless sky with the sun on the horizon: colour at each height in degrees, towards the
+# sun, a quarter turn from it and away from it, where the pink band stands over the earth's own shade.
+EVENING = {
+    "up": [-2, 0, 3, 7, 13, 22, 36, 64],
+    "sun": [(1.50, .62, .20), (1.75, .78, .27), (1.55, .86, .38), (1.12, .80, .50), (.66, .64, .60), (.34, .47, .64), (.17, .31, .57), (.09, .19, .43)],
+    "side": [(.58, .40, .36), (.66, .45, .39), (.68, .50, .45), (.55, .49, .52), (.36, .43, .58), (.215, .345, .60), (.135, .26, .54), (.085, .175, .42)],
+    "away": [(.25, .27, .38), (.28, .30, .42), (.38, .34, .46), (.47, .38, .49), (.34, .36, .55), (.19, .30, .56), (.12, .235, .51), (.08, .165, .41)],
+}
+EVENING_SUN = 0.6
+
+
+def clear(name):
+    up = TOP - (np.arange(SMALL[1]) + 0.5) / SMALL[1] * (TOP - LOW)
+    turn = np.abs(((np.arange(SMALL[0]) + 0.5) / SMALL[0] - EVENING_SUN + 0.5) % 1 - 0.5) * 2
+    column = {k: np.stack([np.interp(up, EVENING["up"], np.log([c[i] for c in EVENING[k]])) for i in range(3)], 1) for k in ("sun", "side", "away")}
+    near = np.exp(-(turn / 0.30) ** 2)[None, :, None]
+    far = (0.5 - 0.5 * np.cos(np.pi * np.clip((turn - 0.35) / 0.6, 0, 1)))[None, :, None]
+    log = column["side"][:, None] * (1 - near) * (1 - far) + column["sun"][:, None] * near + column["away"][:, None] * far * (1 - near)
+    # Forward glow round the place where the sun went down.
+    glow = np.exp(-turn * 180 / 13) * np.exp(-np.maximum(up[:, None], 0) / 7)
+    sky = np.exp(log) * (1 + 1.5 * glow[..., None])
+    sky = ndimage.gaussian_filter(sky, (3, 6, 0), mode=("nearest", "wrap", "nearest"))
+    write_hdr(OUT / f"{name}_light.hdr", sky)
+    for i in range(4):  # no cloud, no fine shapes
+        path = OUT / f"{name}_fine_{i}.webp"
+        Image.fromarray(np.full((16, 16), 128, np.uint8), "L").save(path, "WEBP", lossless=True)
+        settings(path, "raw")
+    settings(OUT / f"{name}_light.hdr", "exact")
+
+
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    if sys.argv[2] == "clear":
+        clear(sys.argv[1])
+    else:
+        main(sys.argv[1], sys.argv[2])

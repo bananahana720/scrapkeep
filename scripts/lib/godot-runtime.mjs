@@ -101,6 +101,22 @@ export function buildGodotStateEnv(
   };
 }
 
+export function strayStateDirs(env, worktree, home = env.HOME ?? "") {
+  const allowed = path.join(worktree, "artifacts", "local") + path.sep;
+  return [
+    ["XDG_DATA_HOME", ".local/share"],
+    ["XDG_CONFIG_HOME", ".config"],
+    ["XDG_CACHE_HOME", ".cache"],
+  ]
+    .filter(([key, usual]) => {
+      const value = env[key];
+      if (!value) return false;
+      const dir = path.resolve(value);
+      return dir !== path.join(home, usual) && !dir.startsWith(allowed);
+    })
+    .map(([key]) => ({ key, value: env[key] }));
+}
+
 export function ensureGodotStateDirs(env) {
   for (const key of ["XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"]) {
     if (env?.[key]) mkdirSync(env[key], { recursive: true });

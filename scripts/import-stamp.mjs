@@ -15,6 +15,7 @@ import path from "node:path";
 import { isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { gitOptional } from "./lib/git.mjs";
 import { requireGodotBinary, resolveGodotBinary, scratchHomeEnv } from "./lib/godot-runtime.mjs";
+import { CORES, enterQueue } from "./lib/queue.mjs";
 
 export const DEFAULT_SKETCH = "sketches/core-loop";
 const STAMP = "scrapkeep-import.json";
@@ -429,6 +430,9 @@ function main(argv) {
 }
 
 if (isMain(import.meta.url)) {
+  if (process.argv[2] === "import") {
+    await enterQueue({ cores: CORES.import, kind: "import", label: "import" });
+  }
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (error) {
