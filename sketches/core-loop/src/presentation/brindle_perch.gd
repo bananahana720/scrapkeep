@@ -3,6 +3,8 @@ extends Node3D
 # Brindle works the overhead travelling hoist from a suspended chair.
 # Pick a point over the rolling line and let the trolley swing through
 # corners. Never move the player, aim or any attack with the trolley.
+const Parts := preload("res://src/presentation/brindle_parts.gd")
+const CHAIR := preload("res://assets/models/world_one/fd_chair.glb")
 const Polar := preload("res://src/presentation/brindle_polar.gd")
 const Rider := preload("res://src/presentation/brindle_rider.gd")
 const Cover := preload("res://src/combat/horde_cover.gd")
@@ -32,29 +34,13 @@ func build(arena, ship: Node3D, iron: Material) -> void:
 		seated.hide()
 	add_child(_man)
 	_man.name = "Signalman"
-	_man.position = Vector3.ZERO
+	_man.position = Vector3.DOWN * 0.2
 	_man.scale = Vector3.ONE * SIZE
 	var brass := Palette.solid(Palette.BRASS)
-	_beam(Vector3(3.5, 0.46, 2.7), Vector3(0, -0.51, 0), iron)
-	_beam(Vector3(3.6, 0.14, 2.75), Vector3(0, -0.24, 0), brass)
-	_beam(Vector3(2.6, 1.74, 0.32), Vector3(0, 0.53, 1.14), iron)
-	for sign_x in [-1.0, 1.0]:
-		var x: float = sign_x * 1.56
-		_beam(Vector3(0.37, 1.67, 0.44), Vector3(x, 0.52, 0.97), brass)
-		_beam(Vector3(0.51, 0.3, 0.55), Vector3(x, 1.4, 0.97), _lamp)
+	Parts.mount(self, CHAIR, _lamp)
 	Cover.register_hull(self)
 	add_child(_crane)
 	_crane.build(arena.global_position, iron, brass)
-
-
-func _beam(size: Vector3, at: Vector3, mat: Material) -> void:
-	var part := MeshInstance3D.new()
-	var bar := BoxMesh.new()
-	bar.size = size
-	part.mesh = bar
-	part.position = at
-	part.material_override = mat
-	add_child(part)
 
 
 func warn(seconds: float) -> void:

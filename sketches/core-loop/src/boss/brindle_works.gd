@@ -63,9 +63,10 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 		vents.append(vent)
 	_mouth = MeshInstance3D.new()
 	_mouth.name = "FurnaceThroat"
-	var lip := TorusMesh.new()
-	lip.inner_radius = 1.95
-	lip.outer_radius = 2.6
+	var lip := CylinderMesh.new()
+	lip.top_radius = 1.95
+	lip.bottom_radius = 1.95
+	lip.height = 0.08
 	_mouth.mesh = lip
 	_mouth.material_override = Palette.unshaded(Palette.HAZARD)
 	ship.add_child(_mouth)
@@ -90,7 +91,7 @@ func enter(phase: int) -> void:
 		_river.chair.occupied(phase < 4)
 		_river.stoke(phase == 3)
 	if _mouth != null:
-		_mouth.basis = Basis.IDENTITY
+		_mouth.basis = Basis(Vector3.RIGHT, -PI * 0.5)
 	if phase <= 2:
 		opened = 0
 	_idle = 0.0
@@ -106,8 +107,8 @@ func score(phase: int, at: Vector3, part := "cockpit") -> void:
 	if hits >= QUOTAS[phase]:
 		return
 	hits += 1
-	if phase == 1 and _river != null:
-		_river.fracture(hits)
+	if phase == 1 and _lighting != null:
+		_lighting.fracture(hits)
 	_burst.call(self, "brass_spark", at, 24)
 	_idle = 0.0
 	if _audio != null:
@@ -350,8 +351,6 @@ func shutdown() -> void:
 	_sight.rout = true
 	if _lighting != null:
 		_lighting.extinguish()
-	if _river != null:
-		_river.quench()
 	for i in 4:
 		_burst.call(self, "steam_puff", mouth() + Vector3.RIGHT.rotated(Vector3.UP, i * PI / 2.0) * 2.0, 16)
 	if _audio != null:

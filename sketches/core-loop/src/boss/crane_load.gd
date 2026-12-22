@@ -1,7 +1,8 @@
 extends AnimatableBody3D
 
 const Augments := preload("res://src/movement/augments.gd")
-const Gear := preload("res://src/build/crafted_ball_gear.gd")
+const Parts := preload("res://src/presentation/brindle_parts.gd")
+const BUNDLE := preload("res://assets/models/world_one/fd_bundle.glb")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const HANDLE_RADIUS := 2.05
@@ -45,34 +46,9 @@ func build(events) -> void:
 	sphere.radius = HANDLE_RADIUS
 	bite.shape = sphere
 	add_child(bite)
-	_bundle = Node3D.new()
-	add_child(_bundle)
-	# The very same bolted patches, cable spools and canisters that cling
-	# to the ball, bundled around the lifting eye.
-	var scrap := Palette.solid(Palette.ARC.lerp(Palette.RUST, 0.45), 0.16)
-	scrap.metallic = 0.34
-	scrap.roughness = 0.62
-	scrap.albedo_texture = Palette.painted_texture(128)
-	scrap.uv1_triplanar = true
-	scrap.uv1_scale = Vector3.ONE * 3.0
-	scrap.vertex_color_use_as_albedo = true
-	for i in 12:
-		var plate := MeshInstance3D.new()
-		plate.mesh = Gear.chunk_mesh(i if i % 2 else 0)
-		plate.material_override = scrap
-		var row := 1.0 if i < 6 else -1.0
-		var yaw := i * TAU / 6.0 + row * 0.18
-		plate.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 1.57 - row * 0.39)
-		plate.position = plate.basis.y * 1.07 + Vector3.UP * row * 0.21
-		plate.scale = Vector3.ONE * 4.2
-		_bundle.add_child(plate)
-	var eye := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 1.47
-	ring.outer_radius = 1.79
-	eye.mesh = ring
+	_bundle = Parts.mount(self, BUNDLE)
+	var eye := _bundle.find_child("Eye", true, false) as MeshInstance3D
 	eye.material_override = Palette.unshaded(Palette.ARC)
-	_bundle.add_child(eye)
 	_lash = MeshInstance3D.new()
 	var rope := CylinderMesh.new()
 	rope.top_radius = 0.08
