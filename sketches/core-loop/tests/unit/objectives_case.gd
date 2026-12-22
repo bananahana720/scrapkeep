@@ -54,7 +54,8 @@ const PHASE_ROWS := ["shoot_magnets", "slam_caps", "bait_charge", "ram_scooter"]
 
 
 # Stand-ins for what the reactor's mounting reads off a Warden: its spec, family and
-# mounting, where it hangs, whether it is staggered, and through its target the ball's line.
+# mounting, where it hangs, whether it is staggered, and through its target the ball's line
+# and place.
 class FakeKit extends RefCounted:
 	var hooked := false
 	var on_body := false
@@ -63,6 +64,10 @@ class FakeKit extends RefCounted:
 
 class FakeBall extends RefCounted:
 	var kit := FakeKit.new()
+	var at := Vector3(10.0, 1.0, 20.0)
+
+	func shown_position() -> Vector3:
+		return at
 
 
 class FakeWarden extends RefCounted:
