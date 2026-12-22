@@ -1,0 +1,231 @@
+{
+ "assets": [
+  {
+   "id": "w1_mooring_rope_albedo.png",
+   "path": "res://assets/textures/pbr/w1_mooring_rope_albedo.png",
+   "class": "tex",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
+    "note": "512x512 seamless pale dry 3-strand helical manila/hemp rope albedo (runs along V, wraps U)."
+   }
+  },
+  {
+   "id": "w1_mooring_rope_normal.png",
+   "path": "res://assets/textures/pbr/w1_mooring_rope_normal.png",
+   "class": "tex",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
+    "note": "512x512 seamless tangent-space normal map (+Y up) for mooring rope."
+   }
+  },
+  {
+   "id": "w1_mooring_rope_roughness.png",
+   "path": "res://assets/textures/pbr/w1_mooring_rope_roughness.png",
+   "class": "tex",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
+    "note": "512x512 seamless roughness map for mooring rope."
+   }
+  },
+  {
+   "id": "yard_bollard",
+   "path": "res://assets/models/world_one/yard_bollard.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard mooring bollard)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_bollard.py",
+    "solid_box": [1.68, 3.00, 2.28],
+    "note": "One-trunk grooved bollard, iron cap/shoe, raking backstay strut (+Z). Origin on ground. Hideable RopeTurns node; Empty RopeOut at (0, 2.20, -0.58)."
+   },
+   "exception": {"tris": 1500, "verts": 2400, "draws": 3},
+   "exception_why": "Base (timber, sluice_iron) + hideable RopeTurns (mooring_rope) = 3 draws."
+  },
+  {
+   "id": "yard_rope",
+   "path": "res://assets/models/world_one/yard_rope.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard straight tight mooring rope)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_rope.py",
+    "solid_box": [0.55, 0.55, 4.00],
+    "note": "0.55 m thick x 4.0 m straight tight 3-strand rope with flat ends for end-to-end tiling and 10% stretch. Origin at one end, runs -Z."
+   }
+  },
+  {
+   "id": "yard_rope_end",
+   "path": "res://assets/models/world_one/yard_rope_end.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard snapped mooring rope brush end)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_rope.py",
+    "solid_box": [1.18, 1.25, 1.97],
+    "note": "0.55 m rope end with 7 sprung-open brush strands. Origin at whole end, runs -Z."
+   }
+  },
+  {
+   "id": "yard_rope_heap",
+   "path": "res://assets/models/world_one/yard_rope_heap.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard coiled loose rope heap)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_rope.py",
+    "solid_box": [4.16, 0.76, 3.58],
+    "note": "Flat loose coils under 0.9 m so ball rolls cleanly over. Origin on ground."
+   }
+  },
+  {
+   "id": "yard_mooring_eye",
+   "path": "res://assets/models/world_one/yard_mooring_eye.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard iron bow mooring eye)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_mooring_eye.py",
+    "solid_box": [2.00, 1.56, 1.19],
+    "note": "Bolted iron bow plate and horizontal forged ring. Origin on plate back (z=0), ring toward -Z."
+   }
+  },
+  {
+   "id": "yard_bank_rib",
+   "path": "res://assets/models/world_one/yard_bank_rib.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard curved bank buttress rib)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_bank_rib.py",
+    "solid_box": [7.68, 7.03, 0.78],
+    "note": "Curved saddle touching outside of R_IN=7.0, SHELL=0.35 (R_OUT=7.35) arc up to 75 deg, two raking props, mudsill. Origin on floor line of wall; ball from +X."
+   },
+   "exception": {"tris": 1200, "verts": 2400, "draws": 3},
+   "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis, plus sluice_iron."
+  },
+  {
+   "id": "yard_bank_rib_detail1",
+   "path": "res://assets/models/world_one/yard_bank_rib_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard bank rib bolts overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_bank_rib.py",
+    "solid_box": [3.61, 5.79, 0.85],
+    "note": "Hex bolt heads on gusset straps (culled past 150 m)."
+   }
+  },
+  {
+   "id": "yard_barge_lit",
+   "path": "res://assets/models/world_one/yard_barge_lit.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard lived-in lit barge)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_barge.py",
+    "solid_box": [15.39, 12.57, 15.46],
+    "note": "barge.py hull profile with plank house, warm Light through gaps, ajar door with boot on sill, stove pipe, bent Aerial with lead-in wire. Nodes: Hull, House, Light, Aerial. Origin like barge.glb (deck y=1.0, keel y=-3.6)."
+   },
+   "exception": {"tris": 7000, "verts": 8000, "draws": 5},
+   "exception_why": "Hull (sluice_iron) + House (timber, timber_beam) + Light (lamp) + Aerial (sluice_iron) = 5 draws."
+  },
+  {
+   "id": "yard_barge_lit_detail1",
+   "path": "res://assets/models/world_one/yard_barge_lit_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard lit barge close-up bolts overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_barge.py",
+    "solid_box": [6.30, 2.16, 15.49],
+    "note": "Latch hex bolts and side window mullion bars (culled past 150 m)."
+   }
+  },
+  {
+   "id": "yard_barge_split",
+   "path": "res://assets/models/world_one/yard_barge_split.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard split open barge wreck)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_barge.py",
+    "solid_box": [21.52, 6.00, 14.70],
+    "note": "Same hull split along keel rolled outward 22 deg; clear >4.5 m entrance on -Z into open Room (cot, stove, shelf, lit radio dial). Nodes: Half_A, Half_B (keel pivots at ground y=0), Room, Light."
+   },
+   "exception": {"tris": 9000, "verts": 10000, "draws": 6},
+   "exception_why": "Half_A + Half_B (sluice_iron) + Room (timber, timber_beam, sluice_iron) + Light (lamp) = 6 draws."
+  },
+  {
+   "id": "yard_crate",
+   "path": "res://assets/models/world_one/yard_crate.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard slatted rope crate)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_stores.py",
+    "solid_box": [2.20, 1.98, 2.20],
+    "note": "Slatted timber crate with warning corners and coiled pale mooring_rope visible inside."
+   },
+   "exception": {"tris": 500, "verts": 1000, "draws": 3},
+   "exception_why": "Separate timber (vertical posts) and timber_beam (horizontal slats) for L36 grain direction, plus mooring_rope coil (3 draws)."
+  },
+  {
+   "id": "yard_crate_broken",
+   "path": "res://assets/models/world_one/yard_crate_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard smashed rope crate remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_stores.py",
+    "solid_box": [3.35, 0.27, 3.13],
+    "note": "Flat plank splinters under 0.5 m high, 1 draw."
+   }
+  },
+  {
+   "id": "yard_drum",
+   "path": "res://assets/models/world_one/yard_drum.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard ribbed steel tar drum)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_stores.py",
+    "solid_box": [1.70, 2.32, 1.70],
+    "note": "Ribbed steel tar drum with signal_orange hazard band and bung caps."
+   },
+   "exception": {"tris": 500, "verts": 1000, "draws": 2},
+   "exception_why": "Uses sluice_iron and signal_orange (2 draws)."
+  },
+  {
+   "id": "yard_drum_broken",
+   "path": "res://assets/models/world_one/yard_drum_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard crushed tar drum remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_stores.py",
+    "solid_box": [3.02, 0.39, 3.10],
+    "note": "Crushed steel drum over tar spill under 0.5 m high, 1 draw."
+   }
+  },
+  {
+   "id": "wasteway_log",
+   "path": "res://assets/models/world_one/wasteway_log.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard damming stop-log)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/wasteway_log.py",
+    "solid_box": [10.92, 1.21, 1.26],
+    "note": "Squared 11 m dam stop-log, wet/black below, lifting eyes at ends, hanging weed. Nodes: Half_L, Half_R meeting along interlocking splintered cut."
+   },
+   "exception": {"tris": 500, "verts": 1000, "draws": 4},
+   "exception_why": "Two independent breakable halves (Half_L, Half_R), each with timber_beam + forged sluice_iron end eye (4 draws)."
+  }
+ ]
+}
