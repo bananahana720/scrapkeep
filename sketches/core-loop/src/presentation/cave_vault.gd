@@ -21,7 +21,9 @@ const PARKS := {
 		"bed": [Vector2(-640, -74), Vector2(395, -102)], "seed": Vector2(0, -20), "box": Rect2(-404, -664, 712, 1088),
 		"low": 27.0, "high": 43.0, "top": 66.0,
 		"domes": [{"at": Vector2(0, -10), "r": 150.0, "high": 60.0}, {"at": Vector2(0, 350), "r": 150.0, "high": 58.0},
-			{"at": Vector2(-235, -590), "r": 120.0, "high": 56.0}],
+			{"at": Vector2(-235, -590), "r": 120.0, "high": 56.0},
+			# Room for a slow ball on the west gallery's steam jet, which flies 40 m high.
+			{"at": Vector2(-128, -84), "r": 60.0, "high": 58.0}],
 		"holes": [{"at": Vector2(-256, -582), "r": 50.0, "open": true}, {"at": Vector2(-188, -440), "r": 11.0}, {"at": Vector2(-7, -336), "r": 17.0, "bright": true},
 			{"at": Vector2(-318, -190), "r": 20.0}, {"at": Vector2(205, -180), "r": 14.0}, {"at": Vector2(-12, 34), "r": 25.0},
 			{"at": Vector2(64, -4), "r": 13.0, "open": true}, {"at": Vector2(172, 62), "r": 12.0}, {"at": Vector2(-226, 6), "r": 13.0},
