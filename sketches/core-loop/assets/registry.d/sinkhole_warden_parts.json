@@ -1,0 +1,71 @@
+{
+ "assets": [
+  {
+   "id": "bc_floor_whole",
+   "path": "res://assets/models/world_two/bc_floor_whole.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden sealed caisson floor wedge)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg wedge (r=8..40 m, repeats 16x for Ø80 floor): radial planks, 3 ring beams + sleepers (r=33,26,18), studs (r=26,18), iron straps, pale mud caulk. Origin floor center Y=0."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, and rock (pale mud caulk) shared across all 16 wedges (38,400 tris / 5 draws total, under 45k T / 6 D cap)."
+  },
+  {
+   "id": "bc_floor_bulged",
+   "path": "res://assets/models/world_two/bc_floor_bulged.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden bulged caisson floor wedge)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg wedge (r=8..40 m, repeats 16x): identical to whole for r>14 m; planks lift up to 12 cm inside r<=14 m with pulled nails and glowing under-floor fissure strips. Origin floor center Y=0."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, rock, and lamp (under-gap glow) shared across all 16 wedges (44,928 tris / 6 draws total, under 45k T / 6 D cap)."
+  },
+  {
+   "id": "bc_knock_plate_whole",
+   "path": "res://assets/models/world_two/bc_knock_plate_whole.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden horizontal knock plate whole)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_knock_plate.py",
+    "note": "Ø17 x 0.45 m horizontal iron manhole cover: gleaming worn hit ring, 16 locking teeth, 4 lifting eyes, chalk tally marks (rock slot). Origin center ground Y=0."
+   }
+  },
+  {
+   "id": "bc_knock_plate_dented",
+   "path": "res://assets/models/world_two/bc_knock_plate_dented.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden horizontal knock plate dented)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_knock_plate.py",
+    "note": "Ø17 m dented knock plate with concave hammered center crater, buckled ribs, popped bolts, twisted lifting eye, smeared chalk + extra slash. Origin center ground Y=0."
+   }
+  },
+  {
+   "id": "bc_knock_plate_torn",
+   "path": "res://assets/models/world_two/bc_knock_plate_torn.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden horizontal knock plate torn)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_knock_plate.py",
+    "note": "Ø17 m torn knock plate: ~120 deg sector peeled and curled up to Y~4.1 m with sheared silver edges, dangling lifting eye, black abyss liner below. Origin center ground Y=0."
+   }
+  }
+ ]
+}
