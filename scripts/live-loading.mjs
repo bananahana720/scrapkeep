@@ -41,6 +41,9 @@ if (args.includes("--help")) {
   console.log(
     "--first-start=park|brindle judges a first start on empty stores up to that place: no picture stands still for more than a second. --plant-still=PLACE stops the game for 1.5 s there, so the run must fail. Exit 75 means the machine was too full to tell.",
   );
+  console.log(
+    "--collect-materials, without --exe, writes the materials the game builds in code to assets/generated/code_materials.tres, which the export reads to ship their shaders finished.",
+  );
   console.log("Build the Linux proof executable with npm run sketch:export -- --self-play.");
   process.exit(0);
 }
@@ -125,6 +128,7 @@ const spec = hardenGamescopeLaunch(
       ...(earlyPlay ? ["--live-early-play"] : []),
       ...(boss ? ["--live-boss"] : []),
       ...(beforeBoss ? ["--live-before-boss=" + beforeBoss] : []),
+      ...(args.includes("--collect-materials") ? ["--collect-materials"] : []),
       ...(args.includes("--plant-menu-stall") ? ["--plant-menu-stall"] : []),
       ...(args.includes("--plant-live-stall") ? ["--plant-live-stall"] : []),
     ],
@@ -186,7 +190,7 @@ const timeout = setTimeout(
     finishCapture();
     process.kill(-child.pid, "SIGKILL");
   },
-  cold30 ? 480000 : 115000,
+  cold30 || args.includes("--collect-materials") ? 480000 : 115000,
 );
 function capture(node) {
   video = spawn(
