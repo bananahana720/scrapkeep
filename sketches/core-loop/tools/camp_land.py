@@ -259,12 +259,16 @@ def main(args):
     save_gcpf(OUT / "solid.bin", solid.astype(np.float32))
     k = int(2 * (SOLID - FLOOR))
     inner = fine[k:-k, k:-k].astype(np.float32)
-    near = net(inner, FLOOR, -1.0, 1, 2, 90000, 0, 1.2e-5, eye=0.0)
+    # Camp's ground is one draw inside its budget (assets/registry.json): 62000 and 28000 points.
+    near = net(inner, FLOOR, -1.0, 1, 2, 62000, 0, 1.2e-5, eye=0.0)
     outer = ground.copy()
     at = np.abs(c) <= FLOOR
     outer[np.ix_(at, at)] = inner[::4, ::4]
-    rest = net(outer, HALF, FLOOR, 2, 8, 34000, 0, 1e-4, eye=0.0)
-    write_glb(MODELS / "camp_ground.glb", {"Floor": near, "Rest": rest})
+    rest = net(outer, HALF, FLOOR, 2, 8, 28000, 0, 1e-4, eye=0.0)
+    # Both nets in one surface. Their seam keeps its two rows of points, each with its own normals.
+    ground_net = (np.concatenate([near[0], rest[0]]), np.concatenate([near[1], rest[1]]),
+                  np.concatenate([near[2], rest[2] + len(near[0])]).astype(np.uint32))
+    write_glb(MODELS / "camp_ground.glb", {"Ground": ground_net})
 
     # Marks at an eighth of a metre: packed by rolling, gravel, damp, and the ruts' own relief.
     m = (np.arange(2048) + 0.5) / 2048 * 2 * FLOOR - FLOOR
