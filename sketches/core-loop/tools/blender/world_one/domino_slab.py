@@ -62,19 +62,19 @@ def build_domino_slab():
         cz = 2.0
         col = fl.C_CONC_WET if idx == 0 else (fl.C_CONC_DK if idx % 2 == 1 else fl.C_CONC)
         # Main lift pour
-        cbox(conc, "dam_concrete", (w, h - 0.18, d), (0.0, y0 + (h - 0.18) * 0.5 + 0.09, cz), col, ch=0.08)
+        cbox(conc, "concrete", (w, h - 0.18, d), (0.0, y0 + (h - 0.18) * 0.5 + 0.09, cz), col, ch=0.08)
         # Recessed dark lift seam lip between pours
         if idx > 0:
-            cbox(conc, "dam_concrete", (w - 0.24, 0.28, d - 0.22), (0.0, y0, cz), fl.C_CONC_WET, ch=0.02)
+            cbox(conc, "concrete", (w - 0.24, 0.28, d - 0.22), (0.0, y0, cz), fl.C_CONC_WET, ch=0.02)
 
     # Sloped undercut wedge pocket on the -Z front falling foot face (shows why a wedge holds it up)
-    cbox(conc, "dam_concrete", (11.2, 1.85, 3.60), (0.0, 1.05, 1.90), fl.C_CONC_DK, ch=0.05)
+    cbox(conc, "concrete", (11.2, 1.85, 3.60), (0.0, 1.05, 1.90), fl.C_CONC_DK, ch=0.05)
 
     # Top beam seat shoulders (twin concrete cheek corbels cradling the old trough beam seat at y=48..50 m)
     for sx in (-1.0, 1.0):
-        cbox(conc, "dam_concrete", (2.6, 1.95, 4.02), (sx * 4.70, 49.02, 2.0), fl.C_CONC, ch=0.08)
+        cbox(conc, "concrete", (2.6, 1.95, 4.02), (sx * 4.70, 49.02, 2.0), fl.C_CONC, ch=0.08)
     # Recessed saddle bed in the middle
-    cbox(conc, "dam_concrete", (7.0, 0.90, 4.02), (0.0, 48.50, 2.0), fl.C_CONC_DK, ch=0.05)
+    cbox(conc, "concrete", (7.0, 0.90, 4.02), (0.0, 48.50, 2.0), fl.C_CONC_DK, ch=0.05)
 
     # Heavy bolted iron waist straps wrapping around lift seams at y = 10, 20, 30, 40 m
     for ly in (10.0, 20.0, 30.0, 40.0):
@@ -142,7 +142,7 @@ def build_domino_slab_fallen():
         lz = abs(z1 - z0) - (0.04 if idx > 0 else 0.0)
         cz = (z0 + z1) * 0.5 - (0.02 if idx > 0 else 0.0)
         col = fl.C_CONC_WET if idx == 0 else (fl.C_CONC_DK if idx % 2 == 1 else fl.C_CONC)
-        cbox(conc, "dam_concrete", (12.0, 4.0, lz), (0.0, 2.0, cz), col, ch=0.06)
+        cbox(conc, "concrete", (12.0, 4.0, lz), (0.0, 2.0, cz), col, ch=0.06)
         if idx > 0:
             # Side seam strap bands flush below top face (never bump ball rolling along y=4!)
             cbox(iron, "sluice_iron", (12.24, 3.86, 0.60), (0.0, 1.93, z0), fl.C_IRON_DK if idx == 1 else fl.C_RUST, ch=0.025)
@@ -150,17 +150,17 @@ def build_domino_slab_fallen():
     # Jagged concrete break lip at z=-34 (stays <= 4.0 y so ball drops smoothly onto broken fragment)
     for sx in (-4.2, -1.4, 1.4, 4.2):
         ext = 0.45 + 0.75 * hn(int(sx * 3), 2, 19)
-        cbox(conc, "dam_concrete", (2.65, 3.80, ext), (sx, 1.90, -34.0 - ext * 0.45), fl.C_CONC_DK, ch=0.05)
+        cbox(conc, "concrete", (2.65, 3.80, ext), (sx, 1.90, -34.0 - ext * 0.45), fl.C_CONC_DK, ch=0.05)
 
     # Broken top third chunk (12 m long) lying ahead at z in [-35.6, -47.6], seated solidly on y>=0.0
     # Slightly ramped downward from y=3.6 down to y=3.3 at far end so ball rolls cleanly off!
-    cbox(conc, "dam_concrete", (11.9, 3.45, 11.4), (0.35, 1.90, -41.6), fl.C_CONC, rot=(0.03, 0.0, 0.04), ch=0.06)
+    cbox(conc, "concrete", (11.9, 3.45, 11.4), (0.35, 1.90, -41.6), fl.C_CONC, rot=(0.03, 0.0, 0.04), ch=0.06)
     # Top beam seat cheek blocks at far end (z = -47.2, flanking sides outside center rolling path!)
     for sx in (-1.0, 1.0):
-        cbox(conc, "dam_concrete", (2.5, 1.60, 1.65), (0.35 + sx * 4.65, 3.90, -46.8), fl.C_CONC_DK, ch=0.05)
+        cbox(conc, "concrete", (2.5, 1.60, 1.65), (0.35 + sx * 4.65, 3.90, -46.8), fl.C_CONC_DK, ch=0.05)
     # Crumble filler blocks at ground y=0 bridging the crack gap visually (so rebar + chunk look grounded)
     for bx in (-4.4, -1.8, 1.0, 3.8):
-        cbox(conc, "dam_concrete", (2.2, 1.85, 2.2), (bx, 0.925, -35.2), fl.C_CONC_WET, ch=0.06)
+        cbox(conc, "concrete", (2.2, 1.85, 2.2), (bx, 0.925, -35.2), fl.C_CONC_WET, ch=0.06)
 
     # Twisted reinforcing steel rebar rods sticking across the fracture (seated below y=3.55 road plane!)
     for i in range(8):
@@ -188,6 +188,7 @@ def build_domino_wedge():
     root = common.empty("DominoWedge")
     wood = Part("WedgeWood")
     iron = Part("WedgeIron")
+    flag = Part("WedgeFlag")
 
     # Explicit Godot coords: X in [-1.45, +1.45], Y=height, Z=length in [-2.0, +2.0]
     w2 = 1.45
@@ -211,24 +212,20 @@ def build_domino_wedge():
     cbox(iron, "sluice_iron", (3.08, 0.56, 0.62), (0.0, 0.28, -1.78), fl.C_IRON_BRIGHT, ch=0.03)
     cbox(iron, "sluice_iron", (3.10, 0.34, 4.10), (0.0, 0.52, 0.0), fl.C_IRON_DK, ch=0.025)
     cbox(iron, "sluice_iron", (3.12, 0.32, 2.80), (0.0, 1.30, 0.62), fl.C_RUST, ch=0.02)
-    # Iron flag pole bolted solidly into tall rear heel
-    gcyl(iron, "sluice_iron", 0.09, 0.09, 2.85, (0.0, 3.22, 1.55), fl.C_IRON_DK, segs=8)
+    # Tall iron flag mast bolted solidly into rear heel (pops above 4 m so seen first at 60 m!)
+    gcyl(iron, "sluice_iron", 0.10, 0.10, 3.60, (0.0, 3.60, 1.55), fl.C_IRON_DK, segs=8)
 
-    # Finish weathered timber & iron FIRST so bright warning flag & strike stripe keep crisp red/cream!
-    fl.paint_flume_weather(wood, wet_y=0.4, crust_strength=0.04)
-    fl.paint_flume_weather(iron, wet_y=0.5, crust_strength=0.0)
-
-    # High-visibility painted warning pennant angled outward so it reads BOTH front-on and side-on!
-    cbox(wood, "timber", (1.68, 0.96, 0.14), (0.72, 4.02, 1.55), fl.C_HAZARD, ch=0.015)
-    cbox(wood, "timber", (1.28, 0.22, 0.18), (0.72, 4.02, 1.55), fl.C_NUM_PAINT, ch=0.01)
-    cbox(wood, "timber", (2.68, 0.42, 0.16), (0.0, 0.32, -2.08), fl.C_HAZARD, ch=0.01)
-    # Side chevron bars on both flanks so players rolling past at speed spot "HIT THIS WEDGE"
+    # Painted signal-orange flag + nose strike stripe + side chevrons on `signal_orange` (NO timber texture!)
+    cbox(flag, "signal_orange", (2.15, 1.24, 0.14), (0.98, 4.68, 1.55), (1.0, 1.0, 1.0), ch=0.015)
+    cbox(flag, "signal_orange", (1.60, 0.24, 0.18), (0.98, 4.68, 1.55), (0.98, 0.94, 0.86), ch=0.01)
+    cbox(flag, "signal_orange", (2.68, 0.42, 0.16), (0.0, 0.32, -2.08), (1.0, 1.0, 1.0), ch=0.01)
     for sx in (-1.0, 1.0):
-        cbox(wood, "timber", (0.14, 0.44, 3.10), (sx * 1.48, 0.92, 0.15), fl.C_HAZARD, ch=0.01)
+        cbox(flag, "signal_orange", (0.14, 0.44, 3.10), (sx * 1.48, 0.92, 0.15), (1.0, 1.0, 1.0), ch=0.01)
 
-    fl.finish_flume(wood, (0.0, 0.0, 0.0), parent=root, weather=False)
-    fl.finish_flume(iron, (0.0, 0.0, 0.0), parent=root, weather=False)
-    fl.export_flume(root, "domino_wedge", max_tris=900, max_draws=2)
+    fl.finish_flume(wood, (0.0, 0.0, 0.0), parent=root, wet_y=0.4, crust=0.04)
+    fl.finish_flume(iron, (0.0, 0.0, 0.0), parent=root, wet_y=0.5, crust=0.0)
+    fl.finish_flume(flag, (0.0, 0.0, 0.0), parent=root, weather=False)
+    fl.export_flume(root, "domino_wedge", max_tris=900, max_draws=3)
 
 
 if __name__ == "__main__":

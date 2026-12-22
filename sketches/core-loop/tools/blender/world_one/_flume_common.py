@@ -62,6 +62,8 @@ def setup_flume_slots():
     common.SLOTS["trough_staves"] = {"vc": True, "rough": 0.84, "metal": 0.0}
     common.SLOTS["sluice_iron"] = {"vc": True, "rough": 0.80, "metal": 0.38}
     common.SLOTS["dam_concrete"] = {"vc": True, "rough": 0.92, "metal": 0.0}
+    common.SLOTS["concrete"] = {"vc": True, "rough": 0.90, "metal": 0.0}
+    common.SLOTS["signal_orange"] = {"vc": True, "rough": 0.54, "metal": 0.08}
     common.SLOTS["warning_paint"] = {"vc": True, "rough": 0.70, "metal": 0.0}
 
 
@@ -166,7 +168,7 @@ def paint_flume_weather(p, wet_y=2.8, crust_strength=0.25):
             n = hn(round(gx * 2.0), round(gy * 2.0), round(gz * 2.0))
             if n > 0.74:
                 srgb = mix3(srgb, C_RUST, (n - 0.74) * 1.2)
-        elif slot == "dam_concrete":
+        elif slot in ("dam_concrete", "concrete"):
             n = hn(round(gx * 0.6), round(gy * 0.4), round(gz * 0.6))
             srgb = mul3(srgb, 0.90 + 0.16 * n)
         srgb = tuple(max(0.18, min(1.0, c)) for c in srgb)
