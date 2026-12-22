@@ -62,8 +62,8 @@ def build():
         ring_g(q_part, "canvas", 5.65, 6.95, 0.34, segs=8, at=(0.0, 6.02, 0.0),
                color=w3.C_CANVAS_DK, arc=(a0, a1))
         amid = (a0 + a1) * 0.5
-        gbeam(q_part, "canvas", (math.cos(amid) * 6.50, 5.2, math.sin(amid) * 6.50),
-              (math.cos(amid) * 6.50, 6.02, math.sin(amid) * 6.50), 0.32, w3.C_CANVAS_DK)
+        gbeam(q_part, "cast_bronze", (math.cos(amid) * 6.50, 5.2, math.sin(amid) * 6.50),
+              (math.cos(amid) * 6.50, 6.02, math.sin(amid) * 6.50), 0.32, w3.C_BRONZE_DK)
         w3.finish_part_com(q_part, parent=root)
 
     return root
@@ -71,8 +71,8 @@ def build():
 
 def main():
     root = build()
-    w3.export_w3(root, "hd_bullwheel", max_tris=12000, max_draws=8)
-    w3.make_lod1_copy(root, "hd_bullwheel", ratio=0.68, max_tris=5000, max_draws=8)
+    w3.export_w3(root, "hd_bullwheel", max_tris=12000, max_draws=14)
+    w3.make_lod1_copy(root, "hd_bullwheel", ratio=0.68, max_tris=5000, max_draws=14)
 
 
 if __name__ == "__main__":
