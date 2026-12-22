@@ -1,10 +1,12 @@
 extends "res://src/dev/heat_yard.gd"
 # Drives a park's ground before it is a park: `agent-play.mjs start --yard <name>` lays the heights (801 x 801, 2 m apart)
 # and what stands on them (<name>.json) in the sky above the first park. "round" and "climb" are kept in dev/grounds, packed;
-# others may lie as plain floats in artifacts/local/grounds. Key 8 goes on to the next ground, key 7 to the next phase of a fight.
+# others may lie as plain floats in artifacts/local/grounds. Key 8 goes on to the next ground, key 7 to the next phase of a fight,
+# key 5 to the end of the climb.
 
 const GreatBall := preload("res://src/world/great_ball.gd")
 const GreatClimb := preload("res://src/world/great_climb.gd")
+const GreatRest := preload("res://src/world/great_rest.gd")
 const GreatBout := preload("res://src/world/great_bout.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
@@ -30,10 +32,19 @@ const CROSS_S := 8.1
 
 # Half the way between two posts, from middle to middle.
 const GATE_HALF := 9.5
+# How wide the light from the hole falls.
+const DAY_ROUND_M := 19.0
+const DAY := Color(0.86, 0.93, 1.0)
 var land := PackedFloat32Array()
 var stone
 var climb
 var _posts: Array[StaticBody3D] = []
+var _end := GreatRest.new()
+var _daylight: SpotLight3D
+var _shaft: MeshInstance3D
+# Seconds since the hole threw the second small ball up, or below 0.
+var _mate_up := -1.0
+var _mate_v := Vector3.ZERO
 var climb_turns := 0
 var bout
 var _phase := 0
@@ -237,6 +248,18 @@ func _heave(rows: Array, turns: int) -> void:
 	climb.pushed.connect(_pushed)
 	climb.shoved.connect(_shoved)
 	climb.arrived.connect(func(): print("[heat] HOME"))
+	climb.rested.connect(func(): _end.begin(climb.centre() + Vector3.DOWN * (GreatBall.RADIUS - GreatBall.FLAT_M)))
+	_open_roof()
+	_end.daylight.connect(_day)
+	_end.drew_breath.connect(func():
+		print("[heat] BREATH")
+		_hear(to_global(climb.centre()), 3.0, 0.5, "steam_whistle_percussion_drop"))
+	_end.thrown.connect(func(v):
+		print("[heat] THROWN UP")
+		_mate_up = 0.0
+		_mate_v = Vector3.UP * GreatRest.UP
+		_throw(v))
+	_end.gone_up.connect(func(): print("[heat] THROUGH THE HOLE %.0f m off its middle" % Vector2(game.player.shown_position().x - climb.centre().x - global_position.x, game.player.shown_position().z - climb.centre().z - global_position.z).length()))
 	climb.knocked.connect(func(kind, at): _knock(kind, to_global(at)))
 	climb.body().let_go.connect(_slung)
 	_dress_stone(climb.body())
@@ -289,6 +312,80 @@ func _fight(plan: Dictionary) -> void:
 		_mouth_views.append(door)
 
 
+func _from_the_foot(turns := climb_turns) -> void:
+	_end.reset()
+	_mate_up = -1.0
+	_follower.visible = true
+	_let_in(0.0)
+	climb.reset(turns)
+
+
+# Key 5: the stone has just come over the top and the player is right behind it.
+func _to_the_end() -> void:
+	if bout != null:
+		_start_phase(GreatBout.THROWN)
+	_from_the_foot(0)
+	var way: Vector3 = climb.way()
+	var at: Vector3 = climb.centre() - way * 15.0
+	at.y = height(at.x, at.z) + Tuning.RADIUS + 0.1
+	game.player.reset_to(to_global(at), way * 6.0)
+	game.camera.yaw = atan2(-way.x, -way.z)
+
+
+# The second small ball goes up beside the first, a moment later, and is gone when it is through the hole.
+func _raise_mate(delta: float) -> void:
+	if _mate_up < 0.0 or not _follower.visible:
+		return
+	_mate_up += delta
+	if _mate_up < 0.15:
+		return
+	var beside: Vector3 = (climb.mate - climb.centre()).normalized() * 3.0
+	_mate_v += (_end.rise(_follower.position - beside, _mate_v) + Vector3.DOWN * GreatRest.GRAVITY) * delta
+	_follower.position += _mate_v * delta
+	_follower.visible = not _end.through(_follower.position)
+
+
+# A round of daylight from the hole above, and the dust that shows it.
+func _open_roof() -> void:
+	_daylight = SpotLight3D.new()
+	_daylight.light_color = DAY
+	_daylight.spot_range = GreatRest.HOLE_UP_M * 1.8
+	_daylight.spot_angle = rad_to_deg(atan(DAY_ROUND_M / GreatRest.HOLE_UP_M))
+	_daylight.spot_attenuation = 0.3
+	_daylight.shadow_enabled = true
+	_daylight.rotation.x = -PI * 0.5
+	add_child(_daylight)
+	_shaft = MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = GreatRest.HOLE_M
+	mesh.bottom_radius = DAY_ROUND_M
+	mesh.height = GreatRest.HOLE_UP_M
+	mesh.cap_top = false
+	mesh.cap_bottom = false
+	_shaft.mesh = mesh
+	var look := ShaderMaterial.new()
+	look.shader = Shader.new()
+	look.shader.code = "shader_type spatial;\nrender_mode unshaded, blend_add, cull_front, depth_draw_never, shadows_disabled;\nuniform float lit = 0.0;\nuniform vec3 day : source_color;\nvoid fragment() {\n\tfloat edge = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 1.5);\n\tALBEDO = day;\n\tALPHA = lit * edge * mix(0.34, 0.06, UV.y * 2.0);\n}"
+	look.set_shader_parameter("day", DAY)
+	_shaft.material_override = look
+	add_child(_shaft)
+	_let_in(0.0)
+
+
+func _let_in(much: float) -> void:
+	_daylight.light_energy = 14.0 * much
+	_shaft.visible = much > 0.0
+	_shaft.material_override.set_shader_parameter("lit", much)
+
+
+func _day() -> void:
+	print("[heat] DAYLIGHT")
+	_daylight.position = climb.centre() + Vector3.UP * GreatRest.HOLE_UP_M
+	_shaft.position = climb.centre() + Vector3.UP * (GreatRest.HOLE_UP_M * 0.5 - GreatBall.RADIUS)
+	create_tween().tween_method(_let_in, 0.0, 1.0, 3.0)
+	game.ctx.events.moment_seen.emit("radio_back", {})
+
+
 # One of the two posts of a way: a ball goes through between them, the stone does not.
 func _post(at: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -332,7 +429,7 @@ func _start_phase(phase: int) -> void:
 	_wake_ball(bout, fights)
 	_wake_ball(climb, not fights)
 	if not fights:
-		climb.reset(climb_turns)
+		_from_the_foot()
 	_ring_view.visible = phase == GreatBout.GROOVE
 	# Its landing breaks the posts of the way out, the last two.
 	for i in range(maxi(0, _posts.size() - 2), _posts.size()):
@@ -532,7 +629,7 @@ func place() -> void:
 	if bout != null:
 		_start_phase(_phase)
 	elif climb != null:
-		climb.reset(climb_turns)
+		_from_the_foot()
 	if stone == null:
 		return
 	var here: Vector3 = starts[lane][0]
@@ -562,6 +659,15 @@ func _physics_process(delta: float) -> void:
 			_start_phase((_phase + 1) % 4)
 		_was[KEY_7] = down
 		_report()
+	if climb != null:
+		var over := Input.is_physical_key_pressed(KEY_5)
+		if over and not _was.get(KEY_5, false):
+			_to_the_end()
+		_was[KEY_5] = over
+	_raise_mate(delta)
+	var breath := _end.step(delta, to_local(game.player.ball_position()), game.player.state.velocity)
+	if breath != Vector3.ZERO:
+		game.player.add_external_accel(breath)
 	var at: Vector3 = to_local(game.player.shown_position())
 	var top := height(at.x, at.z)
 	if absf(at.x) < HALF and absf(at.z) < HALF and at.y < top - UNDER_M:
@@ -575,9 +681,11 @@ func _process(delta: float) -> void:
 	if bout != null:
 		bout.get_meta("view").material_override.set_shader_parameter("heat", 1.0 if bout.hot else 0.0)
 		_glow_light.light_energy = 7.0 if bout.hot else 0.0
-		_follower.visible = climb.visible
+		if _mate_up < 0.0:
+			_follower.visible = climb.visible
 	if climb != null:
-		_follower.position = climb.mate
+		if _mate_up < 0.0:
+			_follower.position = climb.mate
 		_stone_view.material_override.set_shader_parameter("loose", 1.0 if climb.loose() else 0.0)
 	if stone == null:
 		return
@@ -587,3 +695,4 @@ func _process(delta: float) -> void:
 	if _grind_in <= 0.0 and stone.centre().distance_to(game.player.shown_position()) < 90.0:
 		_grind_in = GRIND_EVERY_S
 		_hear(stone.centre(), -4.0, clampf(0.5 + stone.now.speed / 80.0, 0.5, 1.1), "rock_grind_dust_hiss")
+

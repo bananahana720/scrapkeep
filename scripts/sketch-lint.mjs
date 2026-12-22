@@ -254,8 +254,9 @@ export function lintL5(text, tests, file = "sketches/core-loop/tests/QUARANTINE.
 
 export const LIGHT_OWNERS = {
   "src/dev/ground_yard.gd": {
-    sites: 1,
-    owner: "the light behind the round ball in a grey yard, dev only, kept until the game closes",
+    sites: 2,
+    owner:
+      "the light behind the round ball in a grey yard and the daylight at its end, dev only, kept until the game closes",
   },
   "src/dev/heat_yard.gd": {
     sites: 3,

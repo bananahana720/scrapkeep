@@ -128,6 +128,9 @@ func _open() -> void:
 	game.ctx.calm = true
 	# The park underneath sleeps: no goals, no events, no calls over the picture.
 	game.world.set_physics_process(false)
+	# Its crews would still aim at the ball from down there, and warn it of hits.
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		enemy.queue_free()
 	game.hud.quiet(true)
 	_build()
 	_dress_ball()
