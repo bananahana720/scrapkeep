@@ -28,7 +28,7 @@ const SEAT_HIGH := 0.62
 # pilot clip is seated. subject: the point the picture is of.
 const ROWS := {
 	1: {"subject": Vector3(0.0, 6.0, 26.0), "pilot": "runner_gunner", "freed_at": Vector3(1.9, 0.0, 4.4), "seat": "concrete",
-		"ball": [Vector3(-6.2, 0.0, 5.2), Vector3(-2.2, 0.0, 3.8)],
+		"ball": [Vector3(-6.2, 0.0, 5.2), Vector3(-1.4, 0.0, 3.8)],
 		"camera": [Vector3(-0.9, 3.0, -8.0), Vector3(0.5, 2.8, -6.6), Vector3(0.0, 1.5, 14.0), 40.0],
 		"light": {"top": Color("3f6cb4"), "horizon": Color("f6bd8c"), "sun": Color("ffcf98"), "sun_energy": 1.05,
 			"sun_rotation": Vector3(-24.0, -138.0, 0.0), "ambient": Color("8a94c8"), "ambient_energy": 0.46,
@@ -45,7 +45,7 @@ const ROWS := {
 			["park/landmark_dam", Vector3(8.0, -6.0, 215.0), 3.14159, 0.5]],
 		"builders": ["spillway_ground", "head_drum", "flood_marks", "wheel_rail"]},
 	2: {"subject": Vector3(3.0, 3.0, 28.0), "pilot": "demolitions_caster", "freed_at": Vector3(1.9, 0.0, 4.2), "seat": "shoring",
-		"ball": [Vector3(-6.2, 0.0, 5.0), Vector3(-2.3, 0.0, 3.8)],
+		"ball": [Vector3(-6.2, 0.0, 5.0), Vector3(-1.4, 0.0, 3.8)],
 		"camera": [Vector3(0.9, 3.0, -8.0), Vector3(-0.5, 2.8, -6.6), Vector3(0.0, 1.5, 14.0), 40.0],
 		"light": {"top": Color("1d2946"), "horizon": Color("c4845c"), "sun": Color("ffc48c"), "sun_energy": 1.25,
 			"sun_rotation": Vector3(-32.0, -122.0, 0.0), "ambient": Color("6674a8"), "ambient_energy": 0.6,
@@ -63,7 +63,7 @@ const ROWS := {
 			["park/dam_pool_rock", Vector3(-36.0, -1.4, 42.0), 2.1, 0.9]],
 		"builders": ["dig_ground", "lamp_rack", "drill_floor"]},
 	3: {"subject": Vector3(3.0, 3.0, 30.0), "pilot": "tally", "freed_at": Vector3(1.9, 0.0, 4.4), "seat": "timber",
-		"ball": [Vector3(-6.2, 0.0, 4.8), Vector3(-2.3, 0.0, 3.8)],
+		"ball": [Vector3(-6.2, 0.0, 4.8), Vector3(-1.4, 0.0, 3.8)],
 		"camera": [Vector3(-0.8, 3.0, -8.0), Vector3(0.6, 2.8, -6.6), Vector3(0.0, 1.5, 14.0), 40.0],
 		"light": {"top": Color("1f3d78"), "horizon": Color("f2a272"), "sun": Color("ffbd86"), "sun_energy": 1.35,
 			"sun_rotation": Vector3(-24.0, -134.0, 0.0), "ambient": Color("8a9ad8"), "ambient_energy": 0.66,
@@ -78,9 +78,9 @@ const ROWS := {
 	"supper": {"subject": Vector3(0.0, 1.5, 6.0),
 		# Whoever laid the leaves by the repair sheet, if the run got them home.
 		"leaves_from": "tally",
-		"camera": [Vector3(1.3, 4.3, -5.4), Vector3(1.6, 3.7, -3.2), Vector3(1.8, 2.0, 7.0), 40.0],
+		"camera": [Vector3(1.3, 5.2, -7.2), Vector3(1.6, 3.7, -3.2), Vector3(1.8, 2.0, 7.0), 40.0],
 		# A run that brought nobody home sits closer to the table, so it reads as one runner and a place held.
-		"camera_alone": [Vector3(1.5, 3.9, -3.6), Vector3(1.7, 3.5, -1.8), Vector3(1.9, 2.0, 6.0), 40.0],
+		"camera_alone": [Vector3(1.5, 4.9, -6.2), Vector3(1.7, 3.5, -1.8), Vector3(1.9, 2.0, 6.0), 40.0],
 		"light": {"top": Color("15265e"), "horizon": Color("e88a86"), "sun": Color("9db4ff"), "sun_energy": 0.7,
 			"sun_rotation": Vector3(-37.0, -145.0, 0.0), "ambient": Color("7088b4"), "ambient_energy": 0.5,
 			"fog": Color("4a5f94"), "haze": 0.0046},
@@ -644,7 +644,7 @@ func _build_washer(_freed: Array[String], _runner: String) -> void:
 	ring.rotation.x = PI * 0.5
 	var shadow := _shadow(Vector3.ZERO, Vector2(1.6, 0.8))
 	_movers.append(func(t: float, p: float):
-		washer.position = Vector3(lerpf(6.4, -0.4, p), 0.62, 2.0 + 0.4 * sin(p * 4.0))
+		washer.position = Vector3(lerpf(6.4, -0.4, p), 0.62, 7.5 + 0.4 * sin(p * 4.0))
 		washer.rotation.z = t * 2.6
 		shadow.position = Vector3(washer.position.x, 0.05, washer.position.z))
 
