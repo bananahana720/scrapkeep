@@ -58,13 +58,15 @@ var _pylon_lift := 0.0
 var _rib_flare := 0.0
 
 
+static var _claims := {}
+
+
 # Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
 static func prepare() -> void:
 	for key in PARTS:
 		var path: String = dir.path_join(PARTS[key][0])
-		if not AppShell.headless() and ResourceLoader.exists(path) \
-				and BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			BackgroundLoads.request(path)
+		if not AppShell.headless() and ResourceLoader.exists(path):
+			BackgroundLoads.claim(_claims, path)
 	if _sky_material == null and _panorama_task < 0:
 		var out := {}
 		_panorama_out = out
@@ -80,8 +82,7 @@ static func settle() -> void:
 		WorkerThreadPool.wait_for_task_completion(_panorama_task)
 		_panorama_task = -1
 		_panorama_out = {}
-	for key in PARTS:
-		BackgroundLoads.drop(dir.path_join(PARTS[key][0]))
+	BackgroundLoads.drop_claims(_claims)
 	_kit_ahead = {}
 
 
@@ -90,6 +91,7 @@ static func reset_for_tests() -> void:
 	dir = DIR
 	_sky_material = null
 	_boss_ceramic_cache.clear()
+	_claims.clear()
 
 
 static func warm_kit() -> bool:
@@ -105,9 +107,8 @@ static func warm_kit() -> bool:
 
 
 static func _take(path: String) -> Resource:
-	if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		return BackgroundLoads.take(path)
-	return load(path)
+	var held := BackgroundLoads.take_claimed(_claims, path)
+	return held if held != null else load(path)
 
 
 static func attach(module):

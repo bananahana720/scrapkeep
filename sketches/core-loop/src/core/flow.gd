@@ -197,7 +197,7 @@ func _module_for(world: int) -> Node:
 	if path == SCENE_BOSS:
 		return _scene_boss()
 	if not _row_modules.has(path):
-		_row_modules[path] = _load_module(path)
+		_row_modules[path] = load_module(path)
 	return _row_modules[path]
 
 
@@ -229,15 +229,19 @@ func _exit_tree() -> void:
 		(load(SLAG_BOWL_PATH) as Script).call("drop_ahead")
 
 
-func _load_module(path: String) -> Node:
+func load_module(path: String) -> Node:
 	if not ResourceLoader.exists(path):
 		warn_once("boss_script_" + path, "flow: boss script %s does not exist" % path)
 		return null
 	var script = _boss_reads.get(path)
 	if not script is Script:
-		script = BackgroundLoads.take(path) if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else null
-	if not script is Script:
-		script = load(path)
+		# A null read is one of ours still out: taken once, then held here.
+		var asked := _boss_reads.has(path) and _boss_reads[path] == null
+		script = BackgroundLoads.take(path) if asked else null
+		if not script is Script:
+			script = load(path)
+		if asked:
+			_boss_reads[path] = script
 	var module: Node = script.new()
 	add_child(module)
 	module.setup(ctx)
