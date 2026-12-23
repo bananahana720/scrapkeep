@@ -418,7 +418,7 @@ func _interrupted() -> void:
 # line in the air and is not covered here.
 func _own_blows() -> void:
 	for blow in ["windup", "charge"]:
-		var brute = await _spawn("plated_brute", 10.0 if blow == "charge" else CLOSE.plated_brute)
+		var brute = await _spawn("plated_brute", 14.0 if blow == "charge" else CLOSE.plated_brute)
 		# A slam that has landed readies the charge.
 		if blow == "charge":
 			brute.trigger_live()
