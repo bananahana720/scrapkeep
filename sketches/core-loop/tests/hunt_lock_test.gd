@@ -9,7 +9,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 # A hunted pair closes, in the real game.
 # (a) wherever the second half came from it closes once, a moment after it locked, with its own sound and
 #     without the ordinary pickup's; the ordinary marks of a woken pair and the discovery card stay away;
-#     a run loaded with both halves closes nothing;
+#     a run loaded with both halves closes nothing; neither half puts a card or its name on the screen;
 # (b) the first ram after the lock reaches 11 m, once, and hits what it shows; every later one 6 m;
 # (c) a wave runs out to its edge, stands on the ground, and ends; with reduced motion it stands still;
 # (d) the ball rolls as if none of it happened. Planted: a small push shows.
@@ -102,9 +102,16 @@ func _open_again() -> void:
 	_game.run.parts.clear()
 	_build.recompute()
 	_game.run.add_part(_first, "test")
+	_wordless("the first half")
 	_locked.clear()
 	_closed.clear()
 	_armed.clear()
+
+
+# Neither a card, shown or held for a calm moment, nor a name at the ball.
+func _wordless(what: String) -> void:
+	var on_screen: Array = [_first, _second].filter(func(id): return _game.presentation.has_find_card(id))
+	t.eq("(a) %s: no card, no name" % what, [on_screen, _game.hud.part_name.visible], [[], false])
 
 
 func _closes() -> void:
@@ -112,7 +119,10 @@ func _closes() -> void:
 		_open_again()
 		var pickups := _heard("part_gained")
 		var locks := _heard("hunt_closed")
+		var rewards := _heard("reward_common")
 		_game.run.add_part(_second, source)
+		_wordless("the second half, " + source)
+		t.eq("(a) %s: no reward sound of its own" % source, _heard("reward_common") - rewards, 0)
 		t.eq("(a) %s: it locks at once and has not closed yet" % source, [_locked, _closed], [[PAIR], []])
 		await _turn_home()
 		t.eq("(a) %s: it has closed, once" % source, [_locked, _closed], [[PAIR], [PAIR]])

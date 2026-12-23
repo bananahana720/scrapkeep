@@ -667,7 +667,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.events.stage_content_cleared.connect(func(_reason: String): _waiting_incoming.clear())
 	game.events.part_gained.connect(func(part_id: String, source: String):
 		if not source in EventKinds.CHOSEN_SOURCES:
-			if not Hunts.closes(part_id, game.run.parts):
+			if Hunts.pair_of(part_id) == "":
 				_name_part(part_id)
 		elif source == StartPicks.SOURCE and launch_card.showing() and launch_card.title == game.ctx.stages.of(game.run.stage).name:
 			launch_card.stamp_part(EquipmentMarks.for_id(part_id)))

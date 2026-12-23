@@ -502,6 +502,8 @@ func _show_synergy_banner(id: String, category: String, first_time: bool) -> voi
 
 
 func _on_part(part_id: String, source: String) -> void:
+	if Hunts.pair_of(part_id) != "":
+		return
 	if not auto_banner or not banner.cards or source in EventKinds.CHOSEN_SOURCES or ceremony.has_card(part_id) or ceremony.full():
 		return
 	var words := part_card(part_id)
