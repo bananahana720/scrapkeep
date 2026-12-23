@@ -156,6 +156,12 @@ const FIGHT_PARTS := {
 	"enemy_struck/grown_rattle": {"silent": true},
 }
 const LIGHT_HIT := "hit_tick"
+
+# Several attacks at once (warning_queue.gd). `full` voices are heard in full, the rest `back_db` lower. Warnings of one
+# kind that start within `together_s` are one voice when they come from one side of the ball (`same_side_deg` apart at most). A name speaks for a mark this near to it (`same_place_m`). What comes first
+# is the time left, plus the way to the landing from the ball's line `ahead_s` ahead at `closing_mps`.
+const WARNINGS := {"full": 2, "back_db": -9.0, "step_db_s": 90.0, "together_s": 0.15, "same_side_deg": 60.0, "same_place_m": 3.0,
+	"ahead_s": 2.0, "closing_mps": 15.0, "keeps_place_s": 0.2}
 const WARNING_FREE_S := 0.12
 
 

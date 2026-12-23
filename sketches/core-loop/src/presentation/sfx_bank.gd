@@ -123,7 +123,7 @@ const TRIM_DB := {
 	"womp": -8.0, "valve_womp_hiss": -8.0, "build_riser": -4.0, "stage_fade": -12.0,
 	"vault_rise": -6.0, "vault_drop": -2.0, "synergy_hit": -10.0,
 	"slow_dip": -9.0, "slow_rise": -9.0,
-	"threat_tick": -7.0, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -7.0, "threat_tear": -7.0, "stop_rev": -5.0,
+	"threat_tick": -9.0, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -5.0, "threat_tear": -8.5, "stop_rev": -5.0,
 	"warn_burrow": -7.0, "warn_bore": -7.0, "warn_lure": -7.0,
 	"warn_cut": -7.0, "warn_winch": -7.0, "warn_dive": -7.0,
 	"warn_tether": -7.0, "warn_flap": -7.0, "warn_reel": -7.0,
@@ -2315,8 +2315,7 @@ static func _threat_tick() -> PackedFloat32Array:
 		parts.append([_tone(0.03, _hz(63), _hz(63), "square_dark", 90.0), Synth.seconds(at), 0.35])
 		at += gap
 		gap *= 0.88
-	parts.append([_fm(0.4, _hz(75), 1.41, 3.0, 9.0), Synth.seconds(at), 1.0])
-	parts.append([_noise(0.06, 5000.0, 3000.0, 60.0), Synth.seconds(at), 0.5])
+	parts.append([_noise(0.26, 2600.0, 1400.0, 16.0), Synth.seconds(at), 0.8])
 	return _mix(parts)
 
 
@@ -2334,14 +2333,33 @@ static func _threat_whistle() -> PackedFloat32Array:
 
 
 const THREAT_HUM_HOLD := 3.0
+# In full until the player has heard it, then further back until the blow.
+const THREAT_HUM_FULL_S := 0.4
+const THREAT_HUM_SETTLED_S := 0.55
+const THREAT_HUM_TAIL := 0.38
+const THREAT_HUM_FLOOR_HZ := 170.0
 
 static func _threat_hum() -> PackedFloat32Array:
-	return _mix([[_tone(THREAT_HUM_HOLD, _hz(44), _hz(44), "saw_dark", 0.15), 0, 0.8],
+	var buf := _mix([[_tone(THREAT_HUM_HOLD, _hz(44), _hz(44), "saw_dark", 0.15), 0, 0.8],
 		[_tone(THREAT_HUM_HOLD, _hz(56), _hz(56), "square_dark", 0.2), 0, 0.5]], true)
+	for i in buf.size():
+		buf[i] *= lerpf(1.0, THREAT_HUM_TAIL, smoothstep(THREAT_HUM_FULL_S, THREAT_HUM_SETTLED_S, i * Synth.INV_RATE))
+	return Synth.declick(_mix([[_off_the_bass(_off_the_bass(buf, THREAT_HUM_FLOOR_HZ), THREAT_HUM_FLOOR_HZ), 0, 1.0]]), 0, 9600)
+
+
+# Takes a sound out of the band's bass, softly below `hz`.
+static func _off_the_bass(buf: PackedFloat32Array, hz: float) -> PackedFloat32Array:
+	var step := TAU * hz * Synth.INV_RATE
+	var follow := step / (step + 1.0)
+	var low := 0.0
+	for i in buf.size():
+		low += (buf[i] - low) * follow
+		buf[i] -= low
+	return buf
 
 
 static func _threat_tear() -> PackedFloat32Array:
-	return _mix([[_noise(0.18, 1800.0, 5200.0, 10.0), 0, 0.9], [_tone(0.18, _hz(56), _hz(51), "saw", 12.0), 0, 0.6]], true)
+	return _mix([[_noise(0.18, 1800.0, 5200.0, 10.0), 0, 0.9], [_tone(0.18, _hz(56), _hz(51), "saw", 12.0), 0, 0.21]], true)
 
 
 # An engine winding up: uneven firing strokes and exhaust noise that climb in
@@ -2416,9 +2434,9 @@ static func _warn_tether() -> PackedFloat32Array:
 
 
 static func _warn_flap() -> PackedFloat32Array:
-	return _mix([[_tone(0.42, _hz(51), _hz(56), "saw_dark", 2.5), 0, 0.7],
+	return _cut(_mix([[_tone(0.42, _hz(51), _hz(56), "saw_dark", 2.5), 0, 0.7],
 		[_fm(0.42, _hz(63), 2.1, 1.5, 3.0, 5.0), 0, 0.35],
-		[_noise(0.4, 600.0, 1600.0, 3.0, 0.12), Synth.seconds(0.05), 0.6]])
+		[_noise(0.4, 600.0, 1600.0, 3.0, 0.12), Synth.seconds(0.05), 0.6]]), 0.45, 6000)
 
 
 static func _warn_reel() -> PackedFloat32Array:
@@ -2967,8 +2985,9 @@ static func _heat_kettle() -> PackedFloat32Array:
 	var n := Synth.seconds(2.0)
 	var whistle := _tone(2.0, _hz(86), _hz(92), "sine", 0.0)
 	var breath := _noise(2.0, 5200.0, 7400.0, 0.0, 0.3)
+	# Quiet beside the tune until the last moments, then up to full heat.
 	for i in n:
-		var swell := 0.25 + 0.75 * float(i) / n
+		var swell := lerpf(0.12, 1.0, smoothstep(1.4, 2.0, i * Synth.INV_RATE))
 		whistle[i] *= swell
 		breath[i] *= swell
 	return _mix([[whistle, 0, 0.8], [breath, 0, 0.18]])
@@ -3784,10 +3803,13 @@ static func _world1_recipe(id: String) -> PackedFloat32Array:
 				[_letter(PURE, 81, step_s * 0.7, 0.0), Synth.seconds(step_s), 0.9],
 				[_letter(PURE, 86, step_s * 1.4, 0.0), Synth.seconds(step_s * 2.0), 0.75]])
 		"sluice_valve_warning":
-			return _mix([[_noise(0.025, 3200.0, 1800.0, 110.0, 0.002), 0, 0.55],
-				[_noise(0.025, 3600.0, 2000.0, 110.0, 0.002), Synth.seconds(0.08), 0.55],
-				[_noise(0.7, 1600.0, 3200.0, 2.2, 0.08), Synth.seconds(0.04), 0.35],
-				[_pure_fall(0.72, 80, 75, 1.9, 6.0, 0.18), Synth.seconds(0.06), 1.0]])
+			return _mix([[_noise(0.025, 2000.0, 1300.0, 110.0, 0.002), 0, 0.55],
+				# Two turns of a valve with a gap between them, where a shell is one long breath.
+				[_pure_fall(0.15, 80, 80, 8.0), Synth.seconds(0.03), 1.0],
+				[_noise(0.12, 1100.0, 1500.0, 14.0, 0.01), Synth.seconds(0.03), 0.3],
+				[_noise(0.025, 2000.0, 1300.0, 110.0, 0.002), Synth.seconds(0.33), 0.55],
+				[_noise(0.2, 1100.0, 1500.0, 9.0, 0.01), Synth.seconds(0.35), 0.3],
+				[_pure_fall(0.26, 75, 75, 6.0), Synth.seconds(0.35), 1.0]])
 		"sluice_valve_open":
 			return _mix([[_fm(0.09, 340.0, 2.7, 3.0, 28.0), 0, 0.75],
 				[_tone(0.28, 95.0, 40.0, "sine", 9.5), 0, 0.95],

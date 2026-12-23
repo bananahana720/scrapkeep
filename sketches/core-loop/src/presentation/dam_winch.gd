@@ -7,6 +7,7 @@ const GateWater := preload("res://src/presentation/gate_water.gd")
 const Ground := preload("res://src/presentation/dam_ground.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Fx := preload("res://src/presentation/fx_library.gd")
+const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 
 const MODELS := "res://assets/models/world_one/"
 const Eye := preload(MODELS + "dw_eye_drum.glb")
@@ -375,7 +376,7 @@ func pose(w, driver) -> void:
 
 
 func _play(sound_id: String, at: Vector3, pitch := 1.0) -> void:
-	var sound = preload("res://src/presentation/world_fx/world_fx_anchor.gd").WorldSound.audio
+	var sound = Anchor.WorldSound.audio
 	if is_instance_valid(sound):
 		sound.play_at("ride_sheet", at, 3.0, pitch, "SFX", sound_id)
 
@@ -400,8 +401,10 @@ func shrug() -> void:
 	Fx.burst(self, "slam_dust", at + Vector3(0.0, -2.0, -4.0), 16, Color("b9a68c"), Vector3.FORWARD, true)
 
 
-func whistle(at: Vector3) -> void:
-	_play("sluice_valve_warning", at)
+# The vent under `at` blows in `seconds`.
+func whistle(at: Vector3, seconds: float) -> void:
+	if is_instance_valid(Anchor.WorldSound.audio):
+		Anchor.WorldSound.audio.attack_warning("sluice_valve_warning", at, seconds, null, 1.0, -3.0)
 
 
 func burst(at: Vector3) -> void:

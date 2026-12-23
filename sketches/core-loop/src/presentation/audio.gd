@@ -11,6 +11,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
+const WarningQueue := preload("res://src/presentation/warning_queue.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 const Worlds := preload("res://src/core/worlds.gd")
@@ -248,6 +249,11 @@ var _spatial_pool: Array[AudioStreamPlayer3D] = []
 var _spatial_slots: Array[Dictionary] = []
 var _spatial_roomed := {}
 var _last_spatial_handle := {}
+var _warnings := WarningQueue.new()
+# Held voices on their way out: {speaker, slot, seq, left}.
+var _releasing: Array[Dictionary] = []
+const RELEASE_S := 0.06
+const RELEASE_DB_S := 700.0
 var _spatial_seq := 0
 var allow_spatial_without_live_output := false
 var _weather_bed_player: AudioStreamPlayer
@@ -863,6 +869,8 @@ func _exit_tree() -> void:
 	_spatial_slots.clear()
 	_spatial_roomed.clear()
 	_last_spatial_handle.clear()
+	_warnings.clear()
+	_releasing.clear()
 	_sfx = null
 	_lanes.clear()
 	_sfx_budget.clear()
@@ -1257,6 +1265,7 @@ func _process(delta: float) -> void:
 		_deferred_landmark_approach = -1.0
 		landmark_moment(_landmark_id(), deferred_approach)
 	_tend_weather(delta)
+	advance_warnings(delta)
 	if not _cannon_queue.is_empty():
 		_step_cannon_cues()
 	if not _ace_ahead.is_empty():
@@ -3508,18 +3517,23 @@ func _warn_threat(node) -> void:
 	var has_pos: bool = threat.has_method("threat_at")
 	var main_prio := int(row["priority"])
 	var layer_prio := maxi(0, main_prio - 1)
-	var base_db: float = PRIORITY_DB[main_prio] - PRIORITY_DB[Rows.priority(kind)]
+	var base_db := _warning_db(kind, main_prio)
 	var db: float = base_db - (_threat_distance_db(threat) if not has_pos else 0.0)
-	var sounded := play_at(kind, at_pos, base_db, 1.0, "SFX", row["sound"], main_prio) if has_pos else play(kind, db, 1.0, "SFX", row["sound"], main_prio)
-	var hum_handle: Variant = _last_spatial_handle.duplicate() if sounded and not _last_spatial_handle.is_empty() else null
+	var holds := kind in THREAT_RELEASE and threat.has_signal("went_live")
+	var one := WarningQueue.attack(threat, at_pos, clock, float(threat.get("warn_seconds")) if threat.get("warn_seconds") is float else 1.0)
+	var named := has_pos and _warnings.spoken_for(threat, at_pos, clock)
 	var attack_id := String(threat.get("attack_id")) if threat.get("attack_id") is String else ""
-	if attack_id != "":
-		var warn_cue := EventKinds.attack_warn_cue(attack_id)
-		if warn_cue != EventKinds.NONE and SfxBank.has_recipe(warn_cue):
-			if has_pos:
-				play_at(kind, at_pos, base_db, 1.0, "SFX", warn_cue, layer_prio)
-			else:
-				play(kind, db, 1.0, "SFX", warn_cue, layer_prio)
+	var warn_cue := EventKinds.attack_warn_cue(attack_id) if attack_id != "" else EventKinds.NONE
+	if not named and has_pos and warn_cue != EventKinds.NONE and SfxBank.has_recipe(warn_cue):
+		named = not _say_warning(kind, warn_cue, at_pos, base_db, main_prio, one).is_empty()
+	var voice := {}
+	var sounded := named
+	if has_pos and (holds or not named):
+		voice = _say_warning(kind, row["sound"], at_pos, base_db, main_prio, one, named)
+		sounded = not voice.is_empty()
+	elif not has_pos:
+		sounded = play(kind, db, 1.0, "SFX", row["sound"], main_prio)
+	var hum_handle: Variant = voice["handle"] if sounded and not voice.get("handle", {}).is_empty() else null
 	if _live_sfx_voices() < 12:
 		for layer in [threat.get("owner_voice"), threat.get("mechanic_tag")]:
 			# In a fight one warning is one sound; only a layer that warns of something itself stays.
@@ -3530,7 +3544,7 @@ func _warn_threat(node) -> void:
 					play(kind, db, 1.0, "SFX", layer, layer_prio)
 	if main_prio >= 2:
 		engine.duck(0.55, 0.35)
-	if kind in THREAT_RELEASE and threat.has_signal("went_live"):
+	if holds:
 		if sounded:
 			if hum_handle != null:
 				lane_hums[threat.get_instance_id()] = hum_handle
@@ -3541,6 +3555,111 @@ func _warn_threat(node) -> void:
 		threat.tree_exiting.connect(_end_hum.bind(threat.get_instance_id()), CONNECT_ONE_SHOT)
 
 
+# The named warning of an attack, heard from its attacker. `tele` is its mark on the floor, when it has one: the general
+# warning of that mark then stays away, and this one is as loud as that would have been.
+func attack_warning(sound: String, attacker: Vector3, seconds: float, tele: Node = null, pitch := 1.0, db := 0.0) -> void:
+	var strikes: Vector3 = tele.threat_at() if tele != null and tele.has_method("threat_at") else attacker
+	const KIND := "threat_projectile"
+	var priority := int(EventKinds.THREAT_ROWS[KIND]["priority"])
+	var one := WarningQueue.attack(tele, strikes, clock, seconds)
+	one["named"] = true
+	_say_warning(KIND, sound, attacker, _warning_db(KIND, priority) + db, priority, one, false, pitch)
+
+
+# A threat's own priority counts in full, where the table of kinds would lower it.
+func _warning_db(kind: String, priority: int) -> float:
+	return PRIORITY_DB[priority] - PRIORITY_DB[Rows.priority(kind)]
+
+
+# The voice that speaks for this attack, its own or the one it joins. Empty when nothing sounds.
+func _say_warning(kind: String, sound: String, at: Vector3, db: float, priority: int, one: Dictionary, under := false, pitch := 1.0) -> Dictionary:
+	var ball = ctx.player if ctx != null else null
+	var here: Vector3 = ball.shown_position() if ball != null and is_instance_valid(ball) and ball.has_method("shown_position") else at
+	var voice := _warnings.voice_for(sound, at, here, clock, under)
+	if not voice.is_empty():
+		voice["attacks"].append(one)
+		_bring_nearer(voice, at)
+		_log_cue([kind, sound, "joined", engine.clock, 1.0])
+		return voice
+	voice = _warnings.open(sound, at, one, clock, under)
+	_order_warnings()
+	voice["db"] = float(MixRows.WARNINGS["back_db"]) if voice["back"] else 0.0
+	if not play_at(kind, at, db + float(voice["db"]), pitch, "SFX", sound, priority):
+		_warnings.close(voice)
+		return {}
+	voice["handle"] = _last_spatial_handle.duplicate()
+	return voice
+
+
+func advance_warnings(delta: float) -> void:
+	_step_releases(delta)
+	if _warnings.voices().is_empty():
+		return
+	_order_warnings()
+	for voice in _warnings.voices():
+		var want := float(MixRows.WARNINGS["back_db"]) if voice["back"] else 0.0
+		var next := move_toward(float(voice["db"]), want, float(MixRows.WARNINGS["step_db_s"]) * delta)
+		_shift_voice(voice["handle"], next - float(voice["db"]))
+		voice["db"] = next
+
+
+# A held voice falls away from the moment it is let go, in a few frames, where a hard stop would click.
+func _step_releases(delta: float) -> void:
+	for i in range(_releasing.size() - 1, -1, -1):
+		var one := _releasing[i]
+		var speaker: AudioStreamPlayer3D = one["speaker"]
+		one["left"] = float(one["left"]) - delta
+		if not is_instance_valid(speaker) or int(one["seq"]) != int(_spatial_slots[int(one["slot"])]["seq"]):
+			_releasing.remove_at(i)
+		elif float(one["left"]) <= 0.0:
+			speaker.stop()
+			_releasing.remove_at(i)
+		else:
+			speaker.volume_db -= RELEASE_DB_S * delta
+
+
+func _order_warnings() -> void:
+	var ball = ctx.player if ctx != null else null
+	var here: bool = ball != null and is_instance_valid(ball) and ball.has_method("shown_position")
+	_warnings.order(clock, ball.shown_position() if here else Vector3.ZERO, ball.planar_velocity() if here else Vector3.ZERO,
+		func(voice: Dictionary) -> bool: return voice["handle"].is_empty() or _spatial_voice(voice["handle"]) != null)
+
+
+# One voice for several attackers is heard from the nearest.
+func _bring_nearer(voice: Dictionary, at: Vector3) -> void:
+	var speaker := _spatial_voice(voice["handle"])
+	var ball = ctx.player if ctx != null else null
+	if speaker == null or ball == null or not is_instance_valid(ball):
+		return
+	var here: Vector3 = ball.shown_position()
+	if at.distance_to(here) >= (voice["from"] as Vector3).distance_to(here):
+		return
+	_shift_voice(voice["handle"], danger_distance_db(distance_db(at), true) - danger_distance_db(distance_db(voice["from"]), true))
+	voice["from"] = at
+	speaker.global_position = at
+
+
+func _shift_voice(handle: Dictionary, db: float) -> void:
+	var speaker := _spatial_voice(handle)
+	if speaker == null or db == 0.0:
+		return
+	var idx := int(handle["slot"])
+	_spatial_slots[idx]["base_db"] = float(_spatial_slots[idx]["base_db"]) + db
+	if _spatial_roomed.has(idx):
+		_spatial_roomed[idx][0] = float(_spatial_roomed[idx][0]) + db
+	speaker.volume_db += db
+
+
+# The player of a held voice while it still sounds, or null.
+func _spatial_voice(handle: Dictionary) -> AudioStreamPlayer3D:
+	var idx := int(handle.get("slot", -1))
+	if idx < 0 or idx >= _spatial_slots.size():
+		return null
+	var slot: Dictionary = _spatial_slots[idx]
+	var speaker: AudioStreamPlayer3D = slot["player"]
+	return speaker if int(slot["seq"]) == int(handle["seq"]) and is_instance_valid(speaker) and speaker.playing else null
+
+
 # The engine of a hit booked on a slow ball, from where the attacker is. It is
 # pitched so its climb fills the warning, and stopped just before the hit.
 var rev_hums := {}
@@ -3548,18 +3667,24 @@ var rev_hums := {}
 
 func rev_start(id: int, at: Vector3, seconds: float) -> void:
 	var pitch := clampf(REV_SECONDS / maxf(seconds, 0.3), 0.7, 1.8)
-	if not play_at("threat_lane", at, 0.0, pitch, "SFX", REV_SOUND):
+	# It is booked on the ball, so nothing stands between the two but the time.
+	var struck: Vector3 = ctx.player.shown_position() if ctx != null and ctx.player != null else at
+	var voice := _say_warning("threat_lane", REV_SOUND, at, 0.0, -1, WarningQueue.attack(null, struck, clock, seconds), false, pitch)
+	if voice.is_empty():
 		return
 	var voices: Array = _voices.get(REV_SOUND, [])
-	rev_hums[id] = _last_spatial_handle.duplicate() if not _last_spatial_handle.is_empty() \
+	rev_hums[id] = voice["handle"] if not voice["handle"].is_empty() \
 		else (voices.back() if not voices.is_empty() else -1)
 
 
 func rev_stop(id: int) -> void:
 	if not rev_hums.has(id):
 		return
-	_stop_held_voice(rev_hums[id])
+	var held: Variant = rev_hums[id]
 	rev_hums.erase(id)
+	if held in rev_hums.values():
+		return
+	_stop_held_voice(held)
 	_log_cue(["threat_lane", REV_SOUND, "stop", engine.clock, 1.0])
 
 
@@ -3568,7 +3693,7 @@ func _release_threat(node: Node, kind: String) -> void:
 	if not is_instance_valid(node) or not node.is_inside_tree():
 		return
 	var row: Dictionary = EventKinds.THREAT_ROWS[kind]
-	var base_db: float = PRIORITY_DB[int(row["priority"])] - PRIORITY_DB[Rows.priority(kind)]
+	var base_db := _warning_db(kind, int(row["priority"]))
 	if node.has_method("threat_at"):
 		play_at(kind, node.threat_at() as Vector3, base_db, 1.0, "SFX", THREAT_RELEASE[kind])
 	else:
@@ -3578,8 +3703,12 @@ func _release_threat(node: Node, kind: String) -> void:
 func _end_hum(node_id: int) -> void:
 	if not lane_hums.has(node_id):
 		return
-	_stop_held_voice(lane_hums[node_id])
+	var held: Variant = lane_hums[node_id]
 	lane_hums.erase(node_id)
+	# One hum may speak for several lanes. It ends with the last of them.
+	if held in lane_hums.values():
+		return
+	_stop_held_voice(held)
 	_log_cue(["threat_lane", EventKinds.THREAT_ROWS["threat_lane"]["sound"], "stop", engine.clock, 1.0])
 
 
@@ -3592,7 +3721,12 @@ func _stop_held_voice(entry: Variant) -> void:
 			if String(slot["sound"]) == String(entry.get("sound", "")) and int(slot["seq"]) == int(entry.get("seq", -1)):
 				var p: AudioStreamPlayer3D = slot["player"]
 				if is_instance_valid(p) and p.playing:
-					p.stop()
+					# A slot of its own number, so nobody holds it any more and only a new voice can take it.
+					_spatial_seq += 1
+					slot["seq"] = _spatial_seq
+					slot["priority"] = 0
+					slot["sound"] = ""
+					_releasing.append({"speaker": p, "slot": idx, "seq": _spatial_seq, "left": RELEASE_S})
 				slot["playing"] = false
 				_spatial_roomed.erase(idx)
 	elif entry is int and _voice_live(int(entry)):

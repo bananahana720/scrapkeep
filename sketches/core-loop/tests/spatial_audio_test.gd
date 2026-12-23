@@ -173,32 +173,39 @@ func _test_room_ducking_on_spatial(audio) -> void:
 	_check("spatial crate volume restores after hold ends", is_equal_approx(pre_p.volume_db, pre_vol))
 
 
+# Five at one moment on one side are one hum from the nearest, and it sounds until the last of them has struck. Five one after
+# the other are five hums. Either way no chaser is ever without a sounding warning in the 16 slots.
 func _test_five_chasers_keep_all_main_warnings(audio) -> void:
-	_reset_pool(audio)
-	var threats: Array = []
-	var main_seqs: Array[int] = []
-	for i in 5:
-		var t := FakeThreat.new()
-		t.add_to_group("threat")
-		t.pos = Vector3(float(i - 2) * 10.0, 0.0, 20.0)
-		t.attack_id = "E04"
-		t.owner_voice = "destructible_scrap"
-		t.mechanic_tag = "destructible_wood"
-		root.add_child(t)
-		threats.append(t)
-		audio.clear_sound_gap()
-		audio.warn_threat_now(t)
-		var h: Variant = audio.lane_hums.get(t.get_instance_id(), null)
-		if h is Dictionary:
-			main_seqs.append(int(h["seq"]))
-	var alive_mains := 0
-	var main_sound := String(EventKinds.THREAT_ROWS["threat_lane"]["sound"])
-	for s in audio.spatial_slots():
-		if bool(s["playing"]) and String(s["sound"]) == main_sound and int(s["seq"]) in main_seqs:
-			alive_mains += 1
-	_check("all 5 simultaneous chaser main warnings stay alive in 16-slot pool", main_seqs.size() == 5 and alive_mains == 5, "mains=%d alive=%d" % [main_seqs.size(), alive_mains])
-	for t in threats:
-		t.free()
+	for apart_s in [0.0, 0.2]:
+		_reset_pool(audio)
+		audio.clock += 20.0
+		var threats: Array = []
+		for i in 5:
+			var t := FakeThreat.new()
+			t.add_to_group("threat")
+			t.pos = _game.player.shown_position() + Vector3(float(i - 2) * 4.0, 0.0, 20.0)
+			t.attack_id = "E04"
+			t.owner_voice = "destructible_scrap"
+			t.mechanic_tag = "destructible_wood"
+			root.add_child(t)
+			threats.append(t)
+			audio.clear_sound_gap()
+			audio.warn_threat_now(t)
+			audio.clock += apart_s
+		var seqs := {}
+		for i in threats.size():
+			var left := threats.slice(i)
+			for t in left:
+				var h: Variant = audio.lane_hums.get(t.get_instance_id(), null)
+				var slot: Dictionary = audio.spatial_slots()[int(h["slot"])] if h is Dictionary else {}
+				_check("%.1f s apart, chaser %d of 5 has a sounding warning until it strikes" % [apart_s, threats.find(t) + 1],
+					not slot.is_empty() and slot["player"].playing and int(slot["seq"]) == int(h["seq"]) and slot["sound"] == EventKinds.THREAT_ROWS["threat_lane"]["sound"])
+				if h is Dictionary:
+					seqs[int(h["seq"])] = true
+			threats[i].tree_exiting.emit()
+		_check("%.1f s apart they are %d" % [apart_s, seqs.size()], seqs.size() == (1 if apart_s == 0.0 else 5))
+		for t in threats:
+			t.free()
 
 
 func _test_danger_cap_and_planted_fault(audio) -> void:

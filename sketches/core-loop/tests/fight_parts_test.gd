@@ -78,6 +78,8 @@ func _rows() -> void:
 		if not SfxBank.has_recipe(sound) or not SfxBank.has_recipe(row.get("as", sound)):
 			wrong.append("%s has no sound" % key)
 	_t.eq("every row names real sounds and no warning", wrong, [])
+	_t.eq("a crash of the world is a small sound, what the ball breaks is a hit",
+		["boiler_burst", "destructible_timber"].map(func(id): return MixRows.lane_of(id, id in SfxBank.DANGER_SOUNDS)), ["", "hits"])
 	_t.check("the low check hears a low sound", _low_share(SfxBank.samples("land_thud")) > 0.5)
 	for key in MixRows.FIGHT_PARTS:
 		var id: String = MixRows.FIGHT_PARTS[key].get("as", "")
