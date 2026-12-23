@@ -44,13 +44,14 @@ func _init() -> void:
 
 
 # The ride pushes on, asked every physics step. `floor_at` is the ground under the ball, `reach` how far it rams.
+# Here and below a point of ground is Vector3.INF where there is none, and nothing is drawn there.
 func press(layer: String, shape: Dictionary, heading: Vector3, reach: float, floor_at: Vector3) -> void:
 	shapes[layer] = shape
 	if _ride.is_empty():
 		_ride = {"age": 0.0, "power": 0.0}
 	_ride.merge({"heading": heading, "reach": reach, "floor": floor_at, "since": 0.0}, true)
 	var ball: Vector3 = shape["origin"]
-	if ball.y - floor_at.y < TORN_UNDER and (_torn.is_empty() or _torn[-1]["at"].distance_to(floor_at) >= TORN_STEP):
+	if floor_at.is_finite() and ball.y - floor_at.y < TORN_UNDER and (_torn.is_empty() or _torn[-1]["at"].distance_to(floor_at) >= TORN_STEP):
 		_torn.append({"at": floor_at, "side": heading.cross(Vector3.UP).normalized() * TORN_HALF, "age": 0.0, "index": _torn[-1]["index"] + 1 if not _torn.is_empty() else 0})
 		if _torn.size() > TORN_CAP:
 			_torn.pop_front()
@@ -64,6 +65,8 @@ func wave(layer: String, shape: Dictionary, rows: Array) -> void:
 	_waves.append({"rows": rows, "age": 0.0, "heat": _flash()})
 	for side in rows:
 		for pair in side:
+			if not (pair[0].is_finite() and pair[1].is_finite()):
+				continue
 			_throw(pair[0].lerp(pair[1], 0.4), (pair[1] - pair[0]).normalized() + Vector3.UP * 0.6, 1, true)
 	set_process(true)
 
@@ -74,6 +77,8 @@ func ring(layer: String, shape: Dictionary, edge: Array) -> void:
 	var at: Vector3 = shape["origin"]
 	_rings.append({"at": at, "edge": edge, "age": 0.0, "heat": _flash()})
 	for i in edge.size():
+		if not edge[i].is_finite():
+			continue
 		var out := Vector3(edge[i].x - at.x, 0.0, edge[i].z - at.z).normalized() + Vector3.UP * 0.5
 		var from: Vector3 = Vector3(at.x, edge[i].y, at.z).lerp(edge[i], 0.5)
 		_throw(from, out, 1, i % 2 == 0)
@@ -139,7 +144,7 @@ func _draw_press(ball: Vector3) -> void:
 				var flow := 0.55 + 0.45 * sin(share * 6.0 - clock * FLOW + i * 1.7)
 				_ribbon(last, at, STREAK_WIDTH * (1.3 - share), power * flow * (1.0 - share * 0.8), share)
 			last = at
-	if ball.y - _ride["floor"].y > TORN_UNDER:
+	if not _ride["floor"].is_finite() or ball.y - _ride["floor"].y > TORN_UNDER:
 		return
 	# The ground it pushes aside, low, out to where the ride still rams.
 	for way in [-1.0, 1.0]:
@@ -166,6 +171,8 @@ func _draw_wave(wave: Dictionary) -> void:
 	var gone := 1.0 if MotionPrefs.reduced_motion else 1.0 - (1.0 - t) * (1.0 - t)
 	for side in wave["rows"]:
 		for i in range(1, side.size()):
+			if not (side[i - 1] + side[i]).all(func(point): return point.is_finite()):
+				continue
 			var a: Vector3 = side[i - 1][0].lerp(side[i - 1][1], gone) + LOW
 			var b: Vector3 = side[i][0].lerp(side[i][1], gone) + LOW
 			if absf(a.y - b.y) > GROUND_JUMP:
@@ -184,7 +191,7 @@ func _draw_ring(ring: Dictionary) -> void:
 	for i in edge.size():
 		var a: Vector3 = edge[i]
 		var b: Vector3 = edge[(i + 1) % edge.size()]
-		if absf(a.distance_to(at) - b.distance_to(at)) > GROUND_JUMP:
+		if not a.is_finite() or not b.is_finite() or absf(a.distance_to(at) - b.distance_to(at)) > GROUND_JUMP:
 			continue
 		var hot := _uneven(cold, i)
 		_ribbon(_lifted(Vector3(at.x, a.y, at.z).lerp(a, out) + LOW), _lifted(Vector3(at.x, b.y, at.z).lerp(b, out) + LOW), RING_WIDTH * (0.35 + 0.65 * hot), hot * ring["heat"], cold)

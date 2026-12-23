@@ -33,7 +33,7 @@ var _ball := Vector3.ZERO
 
 func _initialize() -> void:
 	_t = T.new("rivet_cutter_look_test")
-	_expected_checks = 26
+	_expected_checks = 33
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -52,6 +52,7 @@ func _run() -> void:
 	await _where_it_cuts()
 	await _in_front_of_the_ball()
 	_flashes()
+	await _seams()
 	await _calm()
 	var look := CutterBlade.material()
 	_t.check("danger marks and whatever stands in front win over the blade", not look.no_depth_test
@@ -166,6 +167,49 @@ func _flashes() -> void:
 		blade.advance(0.04)
 	_t.check("beats faster than the limit still flash at most three times a second", blade.flashes >= 4 and blade.flashes <= 4.0 / FlashGuard.MIN_PERIOD, "%d flashes in 4 s" % blade.flashes)
 	blade.free()
+
+
+# What a cut leaves behind: a seam on the ground and on the machine for about a second, sparks, and light that goes out.
+func _seams() -> void:
+	await _fresh()
+	_piece("foundry_cutter")
+	_ball = _player.ball_position()
+	_look_from("behind")
+	_hold_steps()
+	var target := _enemy("chaser", 8.0)
+	target.set_physics_process(false)
+	_aim_from(_ball, Vector3.RIGHT)
+	_kit.tech("foundry_cutter", 1, _ball, Vector3.RIGHT, 1.0)
+	_kit.blade.advance(0.03)
+	_t.check("a small cut throws sparks", _kit.blade.thrown() >= CutterBlade.BITE_SPARKS, str(_kit.blade.thrown()))
+	_t.check("and lights up the ground and what it hits", _lamps_lit() == 2, "%d lamps" % _lamps_lit())
+	for i in 14:
+		_kit.blade.advance(0.05)
+	_t.eq("the light goes out with the blade", _lamps_lit(), 0)
+	var ground: float = _combat.floor_at(_ball).y
+	var hull: float = _combat.enemy_hull(target)
+	var on_ground := 0
+	var on_machine := 0
+	for v in _corners():
+		on_ground += int(v.y - ground < 0.4 and absf(v.z - _ball.z) < 1.0)
+		on_machine += int(v.distance_to(target.global_position) < hull * 1.5 + 0.3 and v.y - ground > 0.4)
+	_t.check("0.7 s later its seam still glows on the ground and on the machine", on_ground > 20 and on_machine > 20, "%d and %d corners" % [on_ground, on_machine])
+	var before := _corners()
+	target.global_position += Vector3.FORWARD * 3.0
+	_kit.blade.advance(0.0)
+	_t.check("the seam stays on the machine", before != _corners())
+	target.free()
+	_kit.blade.advance(0.0)
+	var alone := 0
+	for v in _corners():
+		alone += int(v.y - ground > 0.6)
+	_t.eq("and goes with it", alone, 0)
+	_kit.blade.advance(0.4)
+	_t.check("after a second all of it is cold", not _kit.blade.lit())
+
+
+func _lamps_lit() -> int:
+	return _kit.blade.find_children("*", "OmniLight3D", false, false).filter(func(lamp): return lamp.visible and lamp.light_energy > 0.5).size()
 
 
 # A cut straight at the lens: with no ball to keep clear of, the same light does cross it.

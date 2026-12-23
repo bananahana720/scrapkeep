@@ -293,6 +293,11 @@ export const LIGHT_OWNERS = {
     owner:
       "the racks module under build, session-lived; its one lamp is moved and hidden, never freed",
   },
+  "src/combat/cutter_blade.gd": {
+    sites: 1,
+    owner:
+      "the two lamps of Rivet's cutter, under RivetKit in the combat module, session-lived; hidden when a cut fades or the kit is cleared, never freed",
+  },
   "src/presentation/great_show.gd": {
     sites: 2,
     owner:

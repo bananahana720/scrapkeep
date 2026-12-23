@@ -18,6 +18,7 @@ const SCAR_LIFE := 1.0
 const SEAM_SHARE := 0.045
 const SEAM_WIDTH := Vector2(0.3, 0.95)
 const RIM_WIDTH := 0.14
+const TRACE_BENDS := 10
 const GASH_BENDS := 8
 const GASH_ROUND := 0.95
 const GASH_WIDTH := 0.42
@@ -60,7 +61,8 @@ func _ready() -> void:
 		_lamps.append(lamp)
 
 
-# One straight cut. `shape` is the committed line, `ground` the points under it that it scorches.
+# One straight cut. `shape` is the committed line, `ground` the points under it that it scorches. High in the air it
+# scorches nothing, and a thin trace of the blade itself cools there instead.
 func beam(layer: String, shape: Dictionary, together := false, ground := PackedVector3Array()) -> void:
 	shapes[layer] = shape
 	var cover: Array = shape.get("cover", [])
@@ -68,6 +70,11 @@ func beam(layer: String, shape: Dictionary, together := false, ground := PackedV
 		"life": BEAM_LIFE, "heat": _cuts[-1]["heat"] if together and not _cuts.is_empty() else _flash()})
 	if ground.size() > 1:
 		_seams.append({"points": ground, "from": shape["origin"], "age": 0.0})
+	else:
+		var trace := PackedVector3Array()
+		for k in TRACE_BENDS + 1:
+			trace.append((shape["origin"] + CROWN as Vector3).lerp(shape["endpoint"], float(k) / TRACE_BENDS))
+		_seams.append({"points": trace, "air": true, "age": 0.0})
 	if not cover.is_empty():
 		touch(cover[0], cover[1])
 	set_process(true)
@@ -186,9 +193,12 @@ func _draw_seam(seam: Dictionary) -> void:
 	for i in range(1, points.size()):
 		var a := points[i - 1] + off
 		var b := points[i] + off
+		var hot := _uneven(cold, i)
+		if seam.has("air"):
+			_ribbon(a, b, RIM_WIDTH, RIM_ALPHA * hot, cold)
+			continue
 		if absf(a.y - b.y) > SEAM_JUMP:
 			continue
-		var hot := _uneven(cold, i)
 		_ribbon(_lifted(a), _lifted(b), (GASH_WIDTH if seam.has("on") else _seam_width(b.distance_to(seam["from"]))) * (0.35 + 0.65 * hot), hot, cold)
 
 
