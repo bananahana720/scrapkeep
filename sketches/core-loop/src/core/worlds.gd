@@ -40,7 +40,7 @@ const BOSSES := {
 
 # Worlds no run reaches yet, and their fights. Whoever lists the worlds does not see them; whoever asks for one by number does.
 const HELD_ROWS := [
-	{"id": 4, "name": "The Kilns", "boss": "great", "final": true, "scenery": "", "world_one_rules": false, "ending_log": [], "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}},
+	{"id": 4, "name": "The Embers", "boss": "great", "final": true, "scenery": "", "world_one_rules": false, "ending_log": [], "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}},
 ]
 # Its script comes with the table that has the stages (game.gd). Nothing is written over its end and no band plays it off. "pack": the band that plays, instead of the one of "music".
 const HELD_BOSSES := {
