@@ -11,6 +11,7 @@ extends SceneTree
 # PLANT --plant-open-sky -> [a sheer wall: no sky under the horizon]
 # PLANT --plant-bare -> [a 45 degree bank: what shows through open ground is painted as stone]
 # PLANT --plant-seen-through -> [the foot of the Dam's north bank: the land outside the park is never seen through the ground for longer than 0.2 s]
+# PLANT --plant-low-edge -> [the foot of the Dam's north bank: straight down over the low edge the ground is missing for no longer than it was]
 # PLANT --plant-dark-sky -> [the foot of the Dam's north bank: stone never covers sky or far land over the bank for longer than 0.1 s]
 # PLANT --plant-flickers -> [the foot of the Dam's north bank: no spot of the picture turns to stone and back more than once a second]
 # PLANT --plant-open-country -> [all that lies outside the park is stone behind a bank]
@@ -39,6 +40,9 @@ const DARK_S := 0.1
 const BANK_LONG_M := 21.0
 # Slower balls are watched for so long. Later the lens looks over the bank's low edge at the real sky.
 const BANK_LONG_S := 1.5
+# One roll goes on over that edge. A strip of ground a few metres thick is missing there and the real sky shows, which is
+# better than a dark lump in it. It took 0.27 s when this was written.
+const EDGE_ROLL := {"speed": 8.0, "way": PI, "turn": 45.0, "lasts": 0.3}
 const GRAVITY := 26.0
 # Rays far longer than any park is wide.
 const REACH := 900.0
@@ -498,6 +502,14 @@ func _looks_home(label: String, ball: Vector3, height: Callable) -> void:
 						note[what] = "%d m/s at %d degrees, view %d, %d Hz" % [case[1], k * 45, turn, case[0]]
 				walk.rig.free()
 	t.check("%s: the land outside the park is never seen through the ground for longer than 0.2 s" % label, most.abroad <= LOST_S + 0.01, "%.2f s, %s" % [most.abroad, note.abroad])
+	var edge := 0.0
+	for hz: int in RATES:
+		var walk := _look(height)
+		walk.stone = stone
+		var speed: float = EDGE_ROLL.speed * (0.5 if T.plant_active("--plant-low-edge") else 1.0)
+		edge = maxf(edge, walk.hold(ball, Vector3.FORWARD.rotated(Vector3.UP, EDGE_ROLL.way), speed, BANK_LONG_M / speed, (-up).rotated(Vector3.UP, deg_to_rad(EDGE_ROLL.turn)), 30.0, hz).abroad)
+		walk.rig.free()
+	t.check("%s: straight down over the low edge the ground is missing for no longer than it was" % label, edge <= EDGE_ROLL.lasts, "%.2f s" % edge)
 	t.check("%s: stone never covers sky or far land over the bank for longer than 0.1 s" % label, most.dark <= DARK_S, "%.2f s, %s" % [most.dark, note.dark])
 	t.check("%s: no spot of the picture turns to stone and back more than once a second" % label, most.turns <= 2, "%d turns, %s" % [most.turns, note.turns])
 
