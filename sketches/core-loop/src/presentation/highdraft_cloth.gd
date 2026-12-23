@@ -349,7 +349,11 @@ static func edge_pieces(row: Dictionary, ground: Callable) -> Dictionary:
 			var b := _y(ground, p + tangent * 8.0)
 			# Round a hole they follow the deck across their width too, or the net's rings would sink into them.
 			var climb := (_y(ground, p) - _y(ground, p + out * EDGE_WIDE_M)) / EDGE_WIDE_M if turn < 0.0 else 0.0
-			_add(kit, "hd_deck_edge", _seat(Vector3(p.x, (a + b) * 0.5 + up, p.y), tangent, out * turn, climb, (b - a) / 16.0))
+			var seat := _seat(Vector3(p.x, (a + b) * 0.5 + up, p.y), tangent, out * turn, climb, (b - a) / 16.0)
+			_add(kit, "hd_deck_edge", seat)
+			# The ground beside a hole is cut away in squares of two metres. More boards reach over that.
+			if turn < 0.0:
+				_add(kit, "hd_deck_back", seat)
 	if turn < 0.0:
 		_corners(f, ground, kit)
 	return kit

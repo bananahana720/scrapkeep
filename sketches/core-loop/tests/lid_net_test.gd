@@ -2,7 +2,8 @@ extends SceneTree
 
 # The net over the hole in front of the Islands' loom, and the planks round that hole.
 #   - every ring the net is tied to lies on a plank, and the edge of the net is near enough to be tied to it;
-#   - the boards over the corners of the hole end where the deck ends, so nothing that looks like floor lies over air;
+#   - the boards over the corners of the hole and behind the planks end where the deck ends, so nothing that looks like
+#     floor lies over air, and they lie in the ground, not above it;
 #   - the net's edge keeps clear of the planks, and its side at the hinge stays where it is when the net falls.
 # Rings in the wrong place and boards pushed out over the hole must be caught.
 
@@ -20,6 +21,9 @@ const ON_WOOD_M := 0.04
 const TIED_M := 1.15
 const HOLDS_M := 0.4
 const SPARE_M := 0.05
+# As thick as a board is.
+const BOARD_M := 0.22
+const PUSHED_M := {"hd_deck_corner": 0.5, "hd_deck_back": 2.5}
 
 var _t := T.new("lid_net_test")
 
@@ -46,7 +50,7 @@ func _run() -> void:
 	world.add_child(net)
 	net.setup(frame, height, hinge)
 	var pieces := Cloth.edge_pieces(row, ground)
-	_t.eq("planks along each side and boards over each corner", [pieces["hd_deck_edge"].size(), pieces["hd_deck_corner"].size()], [4, 4])
+	_t.eq("planks along each side, boards behind them and over each corner", [pieces["hd_deck_edge"].size(), pieces["hd_deck_back"].size(), pieces["hd_deck_corner"].size()], [4, 4, 4])
 
 	var rings: Array[Vector3] = []
 	for ring: Transform3D in net.ring_spots():
@@ -68,9 +72,11 @@ func _run() -> void:
 		still += 1 if p.distance_to(fallen * p) < 0.1 else 0
 	_t.eq("both ends of its side at the hinge stay there when it falls", still, 2)
 
-	var air := _over_air(pieces["hd_deck_corner"], height, 0.0)
-	_t.check("the boards over the corners lie on the deck", air == 0, "%d places over air" % air)
-	_t.check("boards pushed out by half a metre are caught", _over_air(pieces["hd_deck_corner"], height, 0.5) > 0)
+	for piece: String in ["hd_deck_corner", "hd_deck_back"]:
+		var lies := _on_deck(piece, pieces[piece], height, Vector3.ZERO)
+		_t.check("%s lies on the deck all over" % piece, lies.air == 0 and lies.above == 0 and lies.under == 0, str(lies))
+		_t.check("%s laid 20 cm higher is caught" % piece, _on_deck(piece, pieces[piece], height, Vector3.UP * 0.2).above > 0)
+		_t.check("%s pushed out over the hole is caught" % piece, _on_deck(piece, pieces[piece], height, Vector3.BACK * PUSHED_M[piece]).air > 0)
 	quit(_t.verdict())
 
 
@@ -124,12 +130,16 @@ func _to_edge(p: Vector3, edge: PackedVector3Array) -> float:
 	return near
 
 
-# Places on the boards that the deck under them would not carry a ball on. `out` pushes them over the hole.
-func _over_air(corners: Array, height: Callable, out: float) -> int:
-	var air := 0
-	var tops := _tops("hd_deck_corner")
-	for at: Transform3D in corners:
-		for p in tops:
-			var spot := at * Vector3(p.x, 0.0, p.y - SPARE_M + out)
-			air += 1 if height.call(spot.x, spot.z) < spot.y - HOLDS_M else 0
-	return air
+# Corners of the boards that lie over the hole, with their underside above the ground, or with their top under it.
+func _on_deck(piece: String, at: Array, height: Callable, moved: Vector3) -> Dictionary:
+	var found := {"air": 0, "above": 0, "under": 0, "highest": -INF, "lowest": INF}
+	for seat: Transform3D in at:
+		for p in _tops(piece):
+			var spot := seat * (Vector3(p.x, 0.0, p.y - SPARE_M) + moved)
+			var up: float = spot.y - height.call(spot.x, spot.z)
+			found.air += 1 if up > HOLDS_M else 0
+			found.above += 1 if up > BOARD_M else 0
+			found.under += 1 if up < 0.0 else 0
+			found.highest = maxf(found.highest, up)
+			found.lowest = minf(found.lowest, up)
+	return found
