@@ -11,7 +11,7 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 # read. A Warden whose name card introduces them gets no written line as well: it is only
 # spoken. A boss's own line comes when the card has gone.
 #
-#   W0     the story hears a sighting before the bubble does, so the reveal card is already
+#   W0     the cards hear a sighting before the bubble does, so the reveal card is already
 #          reading when the bubble asks
 #   W1-W3  by the game's real sighting: the flume Warden's reveal card comes up over the crew's
 #          hello; the hello goes down and takes its turn when the card has gone, and the
@@ -126,9 +126,9 @@ func _wardens_line() -> void:
 	var hello: String = _bubble.text
 	_t.check("the flume crew's hello is up", _bubble.visible and _bubble._exchange.size() > 1 and _bubble._exchange_index == 0, "bubble '%s'" % hello)
 	var heard: Array = _game.events.warden_sighted.get_connections().map(func(c): return c["callable"].get_object())
-	var story: int = heard.find(_game.presentation.spillway_story)
-	_t.check("W0 the story hears a sighting before the bubble", story >= 0 and story < heard.find(_bubble),
-		"story %d, bubble %d of %d listeners" % [story, heard.find(_bubble), heard.size()])
+	var cards: int = heard.find(_game.presentation.flourish_cues)
+	_t.check("W0 the cards hear a sighting before the bubble", cards >= 0 and cards < heard.find(_bubble),
+		"cards %d, bubble %d of %d listeners" % [cards, heard.find(_bubble), heard.size()])
 	_game.flow._read_sighting(_game.flow._warden_at)
 	_t.check("W1 the flume Warden's sighting plays its reveal card", _beat.id == "flume_warden_reveal" and _game.presentation.reading(),
 		"beat '%s', reading %s" % [_beat.id, _game.presentation.reading()])

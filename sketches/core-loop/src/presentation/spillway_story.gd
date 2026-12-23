@@ -12,6 +12,7 @@ const STOP_SCREENS := ["title", "class_select", "dead", "summary"]
 const STINGS := {"cold_open": "sting_cold_open", "rivet_freed": "sting_rivet_cage", "flume_warden_reveal": "sting_warden_reveal",
 	"spillway_clear": "sting_spillway_clear"}
 const WORLD_STINGS := {"dig_cold_open": "sting_cold_open", "kest_freed": "sting_rivet_cage", "swarm_warden_reveal": "sting_warden_reveal",
+	"gate_warden_reveal": "sting_warden_reveal", "lamp_warden_reveal": "sting_warden_reveal", "crown_warden_reveal": "sting_warden_reveal",
 	"highdraft_cold_open": "sting_cold_open", "tally_freed": "sting_rivet_cage",
 	"hand_warden_reveal": "sting_warden_reveal"}
 const ROWS := ["cold_open", "rivet_freed", "flume_warden_reveal", "spillway_clear"]
@@ -36,7 +37,6 @@ func setup(ctx_ref, flourish_player) -> void:
 	events.boss_defeated.connect(_on_boss_defeated)
 	events.stage_entered.connect(_on_stage_entered)
 	events.rescue_completed.connect(_on_rescue_completed)
-	events.warden_sighted.connect(_on_warden_sighted)
 	events.warden_engaged.connect(_on_warden_engaged)
 	events.beacon_unsealed.connect(_on_beacon_unsealed)
 	events.world_entered.connect(_on_world_entered)
@@ -125,20 +125,6 @@ func _on_warden_engaged(_stage: int) -> void:
 	if player.id in ROWS or player.queued().any(func(queued): return queued in ROWS):
 		_drop_clear()
 		player.stop_all()
-
-
-func _on_warden_sighted(stage: int) -> void:
-	if _revealed or not _in_world_one(stage) or ctx.flow == null:
-		return
-	var warden = ctx.flow.warden
-	if not is_instance_valid(warden):
-		return
-	var variant = warden.get("variant")
-	if not variant is String or variant != "meltdown":
-		return
-	if not _pending("flume_warden_reveal"):
-		_asked["flume_warden_reveal"] = true
-		player.play("flume_warden_reveal", -1, {"warden": warden})
 
 
 func _on_beacon_unsealed(stage: int) -> void:

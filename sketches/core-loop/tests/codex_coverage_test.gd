@@ -21,9 +21,11 @@ const PackMuster := preload("res://src/combat/pack_muster.gd")
 # elite (or, with no authored packs, the director's own packs and the row's ancient),
 # its map's activity sites, its Warden and the Warden's guard, the vault when the table
 # has one, the miniboss when the row has timed events, and the world bosses' summons. A
-# detector reference is a DETECTORS row naming a script whose source fires the entry's id.
+# detector reference is a DETECTORS row naming a script whose source fires the entry's id. An id in
+# DETECTOR_PENDING is the reverse: nothing fires it, or it has to come off that list.
 # Every combat page the codex lists is about a kind a park run can meet, with each park's
 # stand-ins cast; a page about one it cannot meet is listed only for a save that holds it.
+# PLANT --plant-silent-boss-trick -> [boss detector brindle_crane_drop]
 # PLANT --plant-shown -> [page mat_slip can be met]
 
 # Spawns written into code rather than a table, each cited where it happens.
@@ -34,6 +36,7 @@ const BOSS_SUMMONS := {
 	"mind": ["mind_hand"],  # boss/mind.gd: ctx.spawner.spawn_enemy("mind_hand", ...)
 }
 
+const FIRED_BY_ATTACK := ["mind_lane"]  # boss/mind.gd: a dodged attack fires "mind_" and its family
 # Pieces a boss makes that have no roster row but do have a codex page.
 const BOSS_PIECES := {"waking": ["crew_fitter"]}  # boss/waking.gd: spawn_enemy("crew_fitter", ...)
 
@@ -211,8 +214,9 @@ func _check_pages(t) -> void:
 func _check_combat_detectors(t) -> void:
 	for id in CombatCodex.ids():
 		var row: Dictionary = CombatCodex.DETECTORS.get(id, {})
-		t.check("combat detector " + id, not row.is_empty() and _fires(id, String(row.get("script", ""))),
-			"DETECTORS row %s" % [row])
+		var pending: bool = id in CombatCodex.DETECTOR_PENDING
+		t.check("combat detector " + id, not row.is_empty() and _fires(id, String(row.get("script", ""))) != pending,
+			"DETECTORS row %s, pending %s" % [row, pending])
 	for id in CombatCodex.DETECTORS:
 		t.check("detector row declared " + id, id in CombatCodex.ids())
 
@@ -231,5 +235,12 @@ func _check_world(t) -> void:
 
 
 func _check_bosses(t) -> void:
+	var names: Dictionary = (BossCodex as Script).get_script_constant_map()
 	for boss in Worlds.BOSSES:
 		t.check("boss rows " + boss, not BossCodex.for_boss(boss).is_empty())
+		var source := FileAccess.get_file_as_string(Worlds.BOSSES[boss]["script"])
+		for row in BossCodex.for_boss(boss):
+			var id: String = row["id"]
+			var fires: bool = id in FIRED_BY_ATTACK or source.contains("_discover(CodexEntries.%s," % names.find_key(id))
+			var pending: bool = id in BossCodex.DETECTOR_PENDING and not T.plant_active("--plant-silent-boss-trick")
+			t.check("boss detector " + id, fires != pending, "fires %s, pending %s" % [fires, pending])

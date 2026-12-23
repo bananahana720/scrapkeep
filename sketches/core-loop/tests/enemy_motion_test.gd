@@ -6,6 +6,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Roster := preload("res://src/combat/roster.gd")
+const ShellBreak := preload("res://src/presentation/shell_break.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
@@ -203,7 +204,8 @@ func _death(kind: String, index: int, label: String) -> void:
 	var made := _scatter_of(parent)
 	var death: Dictionary = WindupRows.ROWS[kind].death
 	var scatter: Node = made[made.size() - 1] if made.size() > before else null
-	_t.check(label + " pieces " + kind, scatter != null and scatter.get_child_count() == int(death.parts), "%d pieces, row %d" % [0 if scatter == null else scatter.get_child_count(), death.parts])
+	var row := int(death.parts) + (ShellBreak.rolls(death.shell).size() if scatter != null and scatter.ground.is_valid() else 0)
+	_t.check(label + " pieces " + kind, scatter != null and scatter.get_child_count() == row, "%d pieces, row %d" % [0 if scatter == null else scatter.get_child_count(), row])
 	if scatter == null:
 		return
 	var ref: WeakRef = weakref(scatter)

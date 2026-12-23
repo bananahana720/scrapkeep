@@ -444,7 +444,7 @@ func _hooks(player) -> void:
 	_game.flow.warden = VariantStub.new("meltdown")
 	root.add_child(_game.flow.warden)
 	events.warden_sighted.emit(last)
-	_t.eq("74 the meltdown Warden's sighting plays flume_warden_reveal", player.id, "flume_warden_reveal")
+	_t.eq("74 the Pump Warden's sighting plays flume_warden_reveal", player.id, "flume_warden_reveal")
 	player.advance(1.0)
 	events.warden_engaged.emit(last)
 	_t.check("74b the Warden's engagement ends the reveal: no card inside a fight", not player.playing and player.played.back().id == "flume_warden_reveal"
@@ -500,6 +500,7 @@ func _hooks(player) -> void:
 
 
 class VariantStub extends Node3D:
+	var family := "reactor"
 	var variant := ""
 
 	func _init(value: String) -> void:
