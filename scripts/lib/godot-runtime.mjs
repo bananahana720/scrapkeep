@@ -55,9 +55,9 @@ export function requireGodotBinary({
   return binary;
 }
 
-// Headless tests and the load check run on the engine from scripts/test-engine/build.sh where it is installed. It
-// starts the game in less time and reports the same. Deleting that file, or SCRAPKEEP_TEST_GODOT=stock, goes back.
-// Imports, exports and drawn runs stay on the stock engine, and so does any GODOT_BIN that is not a stock install.
+// quirk: Headless tests and the load check run on the engine from scripts/test-engine/build.sh where it is installed. It
+// quirk: starts the game in less time and reports the same. Deleting that file, or SCRAPKEEP_TEST_GODOT=stock, goes back.
+// quirk: Imports, exports and drawn runs stay on the stock engine, and so does any GODOT_BIN that is not a stock install.
 export function testGodot(
   stock,
   { env = process.env, exists = existsSync, home = os.homedir() } = {},

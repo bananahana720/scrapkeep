@@ -1,12 +1,14 @@
-// Runs tests on the stock engine and on the test engine, and says where their results differ.
-//   node scripts/test-engine/compare.mjs [--width N] name_test [name_test ...]
-// Every check line counts, with its numbers left out. Exit 1 when a test ends or checks differently.
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { resolveGodotBinary, testGodot, userDataEnv } from "../lib/godot-runtime.mjs";
 import { testFixedFps, testTimeoutMs } from "../sketch-smoke.mjs";
 
+const USAGE = `Usage: node scripts/test-engine/compare.mjs [--width N] name_test [name_test ...]
+
+Runs tests on the stock engine and on the test engine, and says where their results differ. Every
+check line counts, with its numbers left out. Ends with 1 when a test ends or checks differently.
+Build the test engine first: scripts/test-engine/build.sh`;
 const project = "sketches/core-loop";
 const out = path.resolve("artifacts/local/test-engine");
 const args = process.argv.slice(2);
@@ -14,7 +16,7 @@ const width = args[0] === "--width" ? Number(args.splice(0, 2)[1]) : 2;
 const stock = resolveGodotBinary();
 const fast = testGodot(stock);
 if (fast.binary === stock || args.length === 0) {
-  console.error("Name the tests, and build the engine first: scripts/test-engine/build.sh");
+  console.error(USAGE);
   process.exit(2);
 }
 mkdirSync(out, { recursive: true });
@@ -31,9 +33,13 @@ function run(name, side) {
       engine.binary,
       [
         "--headless",
-        ...["--audio-driver", "Dummy"],
+        "--audio-driver",
+        "Dummy",
         ...(fps ? ["--fixed-fps", String(fps)] : []),
-        ...["--path", project, "--script", `res://tests/${name}.gd`],
+        "--path",
+        project,
+        "--script",
+        `res://tests/${name}.gd`,
       ],
       { env: { ...process.env, ...engine.env, ...userDataEnv(home) } },
     );
