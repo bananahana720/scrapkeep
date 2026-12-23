@@ -1293,6 +1293,10 @@ func confirm_kit(text: String, mark: Texture2D, ink: Color, slot := "") -> void:
 	_offer_toast(text, ink, "diamond", 3, 0.72, mark)
 
 
+func tool_sign(slot: String) -> Texture2D:
+	return AbilitySlots.sign_in(game, slot)
+
+
 func kit_confirming() -> bool:
 	return _kit_arriving != null or _toast.has("kit") or _held_toast.has("kit") \
 		or (ability_bar != null and ability_bar.fitted_slot() != "")
