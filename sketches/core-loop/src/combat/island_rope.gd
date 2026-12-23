@@ -15,6 +15,10 @@ const DROP_S := 1.7
 const RING_HZ := 0.85
 const RING_DIES := 0.8
 const SWAY_M := 9.0
+# A knock that does not part it runs up to the mountain in about a second.
+const SHIVER_M := 5.0
+const SHIVER_MPS := 95.0
+const SHIVER_S := 1.1
 
 var parted := false
 var _step := STEP
@@ -27,6 +31,9 @@ var _since := 0.0
 var _ringing := INF
 var _ring := Vector3.ZERO
 var _pluck := Vector3.ZERO
+var _shiver := Vector3.ZERO
+var _shivers := INF
+var _knocked_m := 0.0
 
 
 func build(foot: Vector3, head: Vector3) -> void:
@@ -90,6 +97,18 @@ func jerk(displacement: Vector3) -> void:
 	_ringing = 0.0
 
 
+# Knocked at this height and not parted: a shiver runs up from there, to where it can be parted.
+func shiver(at: Vector3, way: Vector3) -> void:
+	_shiver = way * SHIVER_M
+	_shivers = 0.0
+	_knocked_m = clampf(inverse_lerp(_foot.y, _head.y, at.y), 0.0, 1.0) * _length
+
+
+# How far up the rope the shiver is, or -1.
+func shiver_at() -> float:
+	return _knocked_m + SHIVER_MPS * _shivers if _shivers < SHIVER_S else -1.0
+
+
 # Parts at this height. The lower end goes to the side the ball did not come through.
 func part(at: Vector3) -> void:
 	parted = true
@@ -107,6 +126,10 @@ func advance(delta: float) -> void:
 		_ringing += delta
 		ring = _ring * sin(TAU * RING_HZ * _ringing) * exp(-RING_DIES * _ringing)
 	_paint.set_shader_parameter("pluck", _pluck + ring)
+	if _shivers < SHIVER_S:
+		_shivers += delta
+		var throw := _shiver * smoothstep(0.0, 0.08, _shivers) * (1.0 - smoothstep(0.5 * SHIVER_S, SHIVER_S, _shivers))
+		_paint.set_shader_parameter("shiver", Vector4(throw.x, throw.y, throw.z, maxf(0.0, _knocked_m + SHIVER_MPS * _shivers)))
 	if not parted:
 		return
 	_since += delta
