@@ -35,6 +35,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = Game.YARD_TABLE
 	root.add_child(_game)
 	while _game.flow == null or _game.camera == null or _game.presentation == null:
 		await physics_frame
@@ -48,8 +49,9 @@ func _run() -> void:
 			continue
 		for way in WAYS:
 			var waits: Array[float] = []
-			for side in SIDES:
-				waits.append(await _meet(kind, way, TAU * side / SIDES))
+			# Two from each side: one circles the ball to the left, the next to the right.
+			for i in 2 * SIDES:
+				waits.append(await _meet(kind, way, TAU * floorf(i * 0.5) / SIDES))
 			print("lone_attack %s, ball %s: seconds to the first warning %s" % [kind, way, waits.map(func(s): return "%.1f" % s)])
 			_t.check("%s, ball %s: every one of them attacks soon" % [kind, way], waits.max() <= SOON_S,
 				"longest %.1f s" % waits.max())

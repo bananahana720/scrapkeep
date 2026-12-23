@@ -4,6 +4,7 @@ extends Node
 # Everything else is the real game: ball, camera, tools, combat, display.
 
 const YardTable := preload("res://src/dev/yard_table.gd")
+const YardMap := preload("res://src/dev/yard_map.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -117,6 +118,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _arrive() -> void:
+	if not game.ctx.terrain.map() is YardMap:
+		push_error("yard: the pack arrives in another park. Start with --yard=, or set the game's table to Game.YARD_TABLE.")
 	var ranks := PackMuster.ranks(row["kinds"])
 	var counts := {}
 	for i in ranks.size():

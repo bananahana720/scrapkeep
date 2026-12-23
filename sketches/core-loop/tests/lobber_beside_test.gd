@@ -47,6 +47,7 @@ func _run() -> void:
 func _open(row: String) -> void:
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = Game.YARD_TABLE
 	root.add_child(_game)
 	while _game.flow == null or _game.camera == null or _game.presentation == null:
 		await physics_frame
