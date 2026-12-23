@@ -22,7 +22,9 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 # A row without a model, or one with a part missing, waits until it is whole: nobody wishes for it yet. Nothing in the game needs a wish, and
 # whoever rolls past the thing loses nothing.
 const ROWS := {
-	"runner_gunner": {"wish": "Post. Wants a whistle.", "thanks": "Whistle. Half flat. Mine."},
+	"runner_gunner": {"model": "res://assets/models/camp/steam_whistle.glb", "map": "park_flume", "at": Vector2(122.0, 376.0), "post": 4.6,
+		"glints": true, "yard": {"at": Vector2(8.0, -5.0), "yaw": 0.0, "tall": 1.34, "pole": 3.6}, "does": "whistle",
+		"wish": "Post. Wants a whistle.", "thanks": "Whistle. Half flat. Mine."},
 	"tarn": {"model": "res://assets/models/camp/tractor_seat.glb", "map": "park_flume", "at": Vector2(111.0, 245.0), "post": 2.0, "stands": true,
 		"glints": true, "face": -95.0, "yard": {"at": Vector2(-6.5, -6.0), "yaw": 110.0, "tall": 1.5}, "does": "sit",
 		"wish": "An iron seat might hold me, I sometimes think.", "thanks": ""},
