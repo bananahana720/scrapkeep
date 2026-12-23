@@ -340,7 +340,7 @@ func show_next() -> void:
 	_equipment = EquipmentAtlas.for_id(id)
 	_ingredients = ingredients(id) if _equipment != null and style == "card" else []
 	_pictures = []
-	if clue_of.is_valid() and _ingredients.is_empty():
+	if style == "card" and clue_of.is_valid() and _ingredients.is_empty():
 		_pictures.assign(CluePictures.pair(String(clue_of.call(id))))
 	_icon.texture = _equipment if _equipment != null else CodexStyle.icon(item[1], item[7])
 	if _equipment != null and style == "banner":
@@ -355,7 +355,7 @@ func show_next() -> void:
 	_panel.accessibility_name = "%s. %s" % [_kicker.text, item[0]]
 	_title.text = item[0]
 	_body.text = item[2]
-	# The pictures say it. The sentence waits in the logbook.
+	# On the card the pictures say it, and the sentence waits in the logbook. The small banner draws none.
 	_body.visible = item[2] != "" and _pictures.is_empty() and not (style == "card" and _ingredients.size() == 2)
 	if _style_name == "card":
 		_hold = card_hold(item[2]) if _body.visible else HOLD
