@@ -519,55 +519,211 @@ C_BEAM_Y = SHELF_Y + 6.1
 C_BEAM_R = .28
 C_BEAM_ZS = (11.5, 16.0, 20.5, 25.0)
 C_BEAM_TIP = 8.0
+C_CRIB_TOP = 5.45
+C_CRIB_X0, C_CRIB_X1 = -11.4, C_WALL_FRONT
+C_CRIB_Z0, C_CRIB_Z1 = 7.5, 29.0
+C_POST_X = -4.25
+C_REAR_BASE_X = -10.8
+C_REAR_TOP_X = -7.4
+C_PLATE_Y = 14.2
+C_WIND_DIR = (0.12, 0.0, -1.0)
+
+# Neutral grey-form tones for the open wind harvester silhouette check before paint.
+G_STONE = ("828380", "6e706d", "4e504d")
+G_STONE_DARK = ("6c6d6a", "595b58", "3f403e")
+G_TIMBER = ("a5a39e", "908e88", "6a6864")
+G_BEAM = ("7e7b75", "696660", "484642")
+G_IRON = ("45484a", "35383a", "222426")
+G_LINEN = ("e1dfd9", "d0cec8", "a8a6a0")
+
+
+def _norm3(v):
+    ln = math.sqrt(dot(v, v))
+    return tuple(c / ln for c in v) if ln > 1e-9 else (0.0, 0.0, 1.0)
+
+
+def _eye_ring(surf, cx, cy, z, outer_r, tube_r, tone, segs=10):
+    """Vertical iron eye loop lying in the x-y plane so the hole reads from the approach."""
+    pts = [(cx + math.cos(2.0 * math.pi * k / segs) * outer_r, cy + math.sin(2.0 * math.pi * k / segs) * outer_r, z) for k in range(segs)]
+    for k in range(segs):
+        surf.rod(pts[k], pts[(k + 1) % segs], tube_r, tone, sides=6)
+
+
+def _wind_wheel(surf, center, radius, axle_dir, n_blades, tone_wood, tone_iron, tone_linen, phase=0.0):
+    """Open timber-and-linen sailwheel perpendicular to the wind axis."""
+    ax = _norm3(axle_dir)
+    up_ref = (0.0, 1.0, 0.0)
+    u = _norm3(cross(up_ref, ax))
+    v = _norm3(cross(ax, u))
+
+    def pt(s, t, d=0.0):
+        return (
+            center[0] + u[0] * s + v[0] * t + ax[0] * d,
+            center[1] + u[1] * s + v[1] * t + ax[1] * d,
+            center[2] + u[2] * s + v[2] * t + ax[2] * d,
+        )
+
+    # Heavy hub & axle collar
+    surf.rod(pt(0.0, 0.0, -0.85), pt(0.0, 0.0, 0.55), 0.36, tone_iron, sides=8)
+    surf.rod(pt(0.0, 0.0, -0.35), pt(0.0, 0.0, 0.35), 0.52, tone_wood, sides=8)
+
+    # Outer and inner open timber ring rims (gaps stay wide open to the sky)
+    ring_segs = n_blades * 2
+    for rr, tr in ((radius * 0.88, 0.085), (radius * 0.44, 0.07)):
+        ring = [pt(math.cos(2.0 * math.pi * k / ring_segs + phase) * rr, math.sin(2.0 * math.pi * k / ring_segs + phase) * rr, 0.0) for k in range(ring_segs)]
+        for k in range(ring_segs):
+            surf.rod(ring[k], ring[(k + 1) % ring_segs], tr, tone_wood, sides=5)
+
+    # Spokes + pitched flat linen sail vanes leaving wide open wedges between blades
+    for k in range(n_blades):
+        ang = 2.0 * math.pi * k / n_blades + phase
+        ca, sa = math.cos(ang), math.sin(ang)
+        ta, tb = -sa, ca
+        surf.rod(pt(ca * 0.32, sa * 0.32, 0.0), pt(ca * radius, sa * radius, 0.0), 0.11, tone_wood, sides=6)
+        r_in = radius * 0.34
+        r_out = radius * 0.96
+        w_in = radius * 0.11
+        w_out = radius * 0.24
+        pitch = 0.34  # vane twist along axle so it catches the wind & stays visible side-on
+        corners = [
+            pt(ca * r_in - ta * w_in * 0.2, sa * r_in - tb * w_in * 0.2, -0.05),
+            pt(ca * r_out - ta * w_out * 0.2, sa * r_out - tb * w_out * 0.2, -0.05),
+            pt(ca * r_out + ta * w_out, sa * r_out + tb * w_out, w_out * pitch),
+            pt(ca * r_in + ta * w_in, sa * r_in + tb * w_in, w_in * pitch),
+        ]
+        back = [tuple(p[i] + ax[i] * 0.06 for i in range(3)) for p in corners]
+        pts = corners + back
+        faces = [
+            (0, 1, 2, 3), (4, 5, 6, 7),
+            (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7),
+        ]
+        surf.add(pts, faces, tone_linen, mottle=0.05)
 
 
 def viga_pivot(base, col, d1, d2):
+    """Open timber wind harvester standing on a closed granite/log crib (lowest ~5 m real & solid)."""
     hx = C_W / 2
     r = base.rng
     poly = profile(C_LEN, C_RAMP)
-    strata(base, r, poly, -hx, hx, [(-8.0, -5.6, REDS), (-5.6, -3.2, CREAMS), (-3.2, -.5, REDS), (-.5, SHELF_Y + .1, SANDS)])
+    strata(base, r, poly, -hx, hx, [(-8.0, -5.0, [G_STONE_DARK]), (-5.0, -2.0, [G_STONE]), (-2.0, -.4, [G_STONE_DARK]), (-.4, SHELF_Y + .1, [G_STONE])])
     shelf_col(col, C_LEN, C_RAMP, -hx, hx)
-    cliff(base, col, r, -12.0, -hx, 3.0, C_LEN - 3.0, -8.0, SHELF_Y + 8.2, [REDS, CREAMS], col_front=-hx - 1.3)
-    base.box((-hx - 1.5, SHELF_Y, C_BEAM_ZS[0] - 3.0), (C_WALL_FRONT, SHELF_Y + 6.5, C_BEAM_ZS[-1] + 3.0), MASONRY, mottle=.08)
-    base.box((-hx, SHELF_Y + 6.5, C_BEAM_ZS[0] - 3.1), (C_WALL_FRONT + .2, SHELF_Y + 6.85, C_BEAM_ZS[-1] + 3.1), ADOBE, mottle=.06)
-    col.box((-hx, SHELF_Y, C_BEAM_ZS[0] - 3.0), (C_WALL_FRONT, SHELF_Y + 6.85, C_BEAM_ZS[-1] + 3.0))
-    for z in C_BEAM_ZS:
-        base.box((C_WALL_FRONT - .5, C_BEAM_Y - C_BEAM_R - .45, z - .4), (C_WALL_FRONT, C_BEAM_Y - C_BEAM_R, z + .4), CREAM)
-        # Stepped carved sandstone corbel brackets supporting each cantilevered viga pivot beam (outside clearance height)
-        base.box((C_WALL_FRONT - .2, C_BEAM_Y - C_BEAM_R - .95, z - .32), (C_WALL_FRONT + .45, C_BEAM_Y - C_BEAM_R - .42, z + .32), SANDTOP, mottle=.07)
-        base.box((C_WALL_FRONT - .1, C_BEAM_Y - C_BEAM_R - .45, z - .38), (C_WALL_FRONT + .85, C_BEAM_Y - C_BEAM_R - .02, z + .38), CREAM, mottle=.06)
-        base.rod_x(C_BEAM_Y, z, C_WALL_FRONT - .05, C_BEAM_TIP, C_BEAM_R, LOG)
-        base.rod_x(C_BEAM_Y, z, C_BEAM_TIP - .06, C_BEAM_TIP + .02, C_BEAM_R * .9, LOGEND)
-        base.rod_x(C_BEAM_Y, z, C_BEAM_TIP - 1.4, C_BEAM_TIP - .9, C_BEAM_R * 1.12, LOGEND)
-        col.box((C_WALL_FRONT - .05, C_BEAM_Y - C_BEAM_R, z - C_BEAM_R), (C_BEAM_TIP, C_BEAM_Y + C_BEAM_R, z + C_BEAM_R))
-    for k in range(5):
-        base.rock((r.uniform(-5.6, -4.0), SHELF_Y + .2, r.choice([r.uniform(6.0, 9.0), r.uniform(29.0, 31.5)])), (r.uniform(.8, 1.5), r.uniform(.6, 1.0), r.uniform(.8, 1.5)), SANDTOP)
 
-    d = d1
+    # 1. Real closed solid crib base (lowest ~5.45 m above y=0, matching collider 1:1)
+    base.box((C_CRIB_X0 - 0.6, -8.0, C_CRIB_Z0 - 0.5), (C_CRIB_X1, 0.6, C_CRIB_Z1 + 0.5), G_STONE_DARK, mottle=.08)
+    base.box((C_CRIB_X0, 0.6, C_CRIB_Z0), (C_CRIB_X1, SHELF_Y, C_CRIB_Z1), G_STONE, mottle=.08)
+    # Closed heavy timber-log crib walls above the shelf (y = 2.5..5.45)
+    base.box((C_CRIB_X0, SHELF_Y, C_CRIB_Z0), (C_CRIB_X1, C_CRIB_TOP - 0.25, C_CRIB_Z1), G_TIMBER, mottle=.09)
+    # Alternating notched log ends projecting along z ends so it reads as a crib, not a plain box
+    for row_i in range(5):
+        ly = SHELF_Y + 0.30 + row_i * 0.52
+        for lx in (C_CRIB_X0 + 0.45, C_CRIB_X0 + 2.4, C_CRIB_X0 + 4.4, C_CRIB_X0 + 6.4, C_CRIB_X1 - 0.55):
+            if row_i % 2 == 0:
+                base.rod((lx, ly, C_CRIB_Z0 - 0.48), (lx, ly, C_CRIB_Z0 + 0.12), 0.24, G_BEAM, sides=6)
+                base.rod((lx, ly, C_CRIB_Z1 - 0.12), (lx, ly, C_CRIB_Z1 + 0.48), 0.24, G_BEAM, sides=6)
+        if row_i % 2 == 1:
+            for lz in (C_CRIB_Z0 + 0.45, C_CRIB_Z1 - 0.45):
+                base.rod((C_CRIB_X0 - 0.48, ly, lz), (C_CRIB_X0 + 0.12, ly, lz), 0.24, G_BEAM, sides=6)
+    # Heavy crib cap sill beams
+    base.box((C_CRIB_X0 - 0.22, C_CRIB_TOP - 0.28, C_CRIB_Z0 - 0.22), (C_CRIB_X1 + 0.15, C_CRIB_TOP, C_CRIB_Z1 + 0.22), G_BEAM, mottle=.06)
+    # Exact solid crib collider (no hidden walls above C_CRIB_TOP)
+    col.box((C_CRIB_X0, -8.0, C_CRIB_Z0), (C_CRIB_X1, C_CRIB_TOP, C_CRIB_Z1))
+
+    # 2. Open timber harvester bents (4 main bents at C_BEAM_ZS + 2 end-brace frames)
+    end_zs = (8.4, 28.1)
     for z in C_BEAM_ZS:
-        d.box((C_WALL_FRONT - .05, C_BEAM_Y + C_BEAM_R - .02, z - .5), (C_WALL_FRONT + .02, C_BEAM_Y + C_BEAM_R + .55, z + .5), CREAM)
-        d.box((C_WALL_FRONT - .6, C_BEAM_Y - C_BEAM_R - .52, z - .5), (C_WALL_FRONT - .02, C_BEAM_Y - C_BEAM_R - .45, z + .5), ADOBE)
-    d.box((-hx, SHELF_Y + 6.85, C_BEAM_ZS[0] - 3.1), (C_WALL_FRONT + .22, SHELF_Y + 7.2, C_BEAM_ZS[0] - 2.8), CREAM)
-    d.box((-hx, SHELF_Y + 6.85, C_BEAM_ZS[-1] + 2.8), (C_WALL_FRONT + .22, SHELF_Y + 7.2, C_BEAM_ZS[-1] + 3.1), CREAM)
-    d.box((C_WALL_FRONT - .05, SHELF_Y + 6.85, C_BEAM_ZS[0] - 3.1), (C_WALL_FRONT + .22, SHELF_Y + 7.2, C_BEAM_ZS[-1] + 3.1), CREAM)
-    for k in range(12):
-        d.rock((r.uniform(-5.8, -4.0), SHELF_Y + .15, r.uniform(5.0, 33.0)), (r.uniform(.4, .9), r.uniform(.3, .6), r.uniform(.4, .9)), SANDTOP)
-    for k in range(14):
-        d.chip((r.uniform(-5.9, -4.4), SHELF_Y + .12, r.uniform(5.0, 33.0)), r.uniform(.3, .6), SANDTOP)
-    for k in range(12):
-        d.rock((hx - r.uniform(.2, 1.0), -r.uniform(.2, 3.5), r.uniform(6.0, 30.0)), (r.uniform(.7, 1.4), r.uniform(.4, .8), r.uniform(.7, 1.4)), RED)
+        # Front vertical post (strictly behind C_WALL_FRONT = -3.5)
+        base.box((C_POST_X - 0.28, C_CRIB_TOP, z - 0.28), (C_POST_X + 0.28, C_PLATE_Y + 0.35, z + 0.28), G_TIMBER, mottle=.07)
+        col.box((C_POST_X - 0.28, C_CRIB_TOP, z - 0.28), (C_POST_X + 0.28, C_PLATE_Y, z + 0.28))
+        # Rear battered main leg
+        base.rod((C_REAR_BASE_X, C_CRIB_TOP, z), (C_REAR_TOP_X, C_PLATE_Y + 0.2, z), 0.27, G_TIMBER, sides=6)
+        col.rod((C_REAR_BASE_X, C_CRIB_TOP, z), (C_REAR_TOP_X, C_PLATE_Y, z), 0.27, G_TIMBER, sides=4)
+        # Bent horizontal tie girts (beam level + mid + top cap)
+        base.box((-9.8, C_BEAM_Y - 0.22, z - 0.22), (C_POST_X + 0.2, C_BEAM_Y + 0.22, z + 0.22), G_BEAM, mottle=.06)
+        base.box((-8.7, 11.4 - 0.18, z - 0.18), (C_POST_X + 0.15, 11.4 + 0.18, z + 0.18), G_TIMBER, mottle=.06)
+        base.box((C_REAR_TOP_X - 0.6, C_PLATE_Y - 0.25, z - 0.24), (C_POST_X + 0.45, C_PLATE_Y + 0.28, z + 0.24), G_BEAM, mottle=.06)
+        # Open diagonal braces inside the bent
+        base.rod((C_REAR_BASE_X + 0.4, C_CRIB_TOP + 0.1, z), (C_POST_X, C_BEAM_Y - 0.15, z), 0.16, G_TIMBER, sides=5)
+        base.rod((C_POST_X, C_BEAM_Y + 0.15, z), (-8.3, 11.4, z), 0.14, G_TIMBER, sides=5)
+        base.rod((-8.3, 11.4, z), (C_POST_X, C_PLATE_Y - 0.1, z), 0.14, G_TIMBER, sides=5)
+
+    for z in end_zs:
+        base.box((C_POST_X - 0.22, C_CRIB_TOP, z - 0.22), (C_POST_X + 0.22, 13.0, z + 0.22), G_TIMBER, mottle=.07)
+        col.box((C_POST_X - 0.22, C_CRIB_TOP, z - 0.22), (C_POST_X + 0.22, 13.0, z + 0.22))
+        base.rod((C_REAR_BASE_X + 0.4, C_CRIB_TOP, z), (-7.8, 13.0, z), 0.23, G_TIMBER, sides=6)
+        base.box((-8.2, 12.75, z - 0.2), (C_POST_X + 0.2, 13.15, z + 0.2), G_BEAM, mottle=.06)
+        base.rod((C_REAR_BASE_X + 0.5, C_CRIB_TOP + 0.2, z), (C_POST_X, C_BEAM_Y, z), 0.15, G_TIMBER, sides=5)
+
+    # Longitudinal open plates & thin X-braces at outer bays (middle bays stay wide open to the sky)
+    base.box((C_POST_X - 0.22, C_BEAM_Y - 0.22, end_zs[0] - 0.3), (C_POST_X + 0.22, C_BEAM_Y + 0.22, end_zs[1] + 0.3), G_BEAM, mottle=.06)
+    col.box((C_POST_X - 0.22, C_BEAM_Y - 0.22, end_zs[0]), (C_POST_X + 0.22, C_BEAM_Y + 0.22, end_zs[1]))
+    base.box((C_POST_X - 0.22, C_PLATE_Y - 0.22, C_BEAM_ZS[0] - 0.3), (C_POST_X + 0.22, C_PLATE_Y + 0.22, C_BEAM_ZS[-1] + 0.3), G_BEAM, mottle=.06)
+    base.box((C_REAR_TOP_X - 0.22, C_PLATE_Y - 0.22, C_BEAM_ZS[0] - 0.3), (C_REAR_TOP_X + 0.22, C_PLATE_Y + 0.22, C_BEAM_ZS[-1] + 0.3), G_BEAM, mottle=.06)
+    base.box((C_REAR_BASE_X + 1.0, C_BEAM_Y - 0.2, end_zs[0]), (C_REAR_BASE_X + 1.4, C_BEAM_Y + 0.2, end_zs[1]), G_TIMBER, mottle=.06)
+    for za, zb in ((end_zs[0], C_BEAM_ZS[0]), (C_BEAM_ZS[-1], end_zs[1])):
+        base.rod((C_POST_X, C_CRIB_TOP + 0.2, za), (C_POST_X, C_BEAM_Y - 0.15, zb), 0.12, G_TIMBER, sides=5)
+        base.rod((C_POST_X, C_CRIB_TOP + 0.2, zb), (C_POST_X, C_BEAM_Y - 0.15, za), 0.12, G_TIMBER, sides=5)
+        base.rod((C_POST_X, C_BEAM_Y + 0.15, za), (C_POST_X, 12.9, zb), 0.11, G_TIMBER, sides=5)
+    # Corner knee-braces across the open middle bays (sky fills 90% of each bay)
+    for za, zb in ((C_BEAM_ZS[0], C_BEAM_ZS[1]), (C_BEAM_ZS[1], C_BEAM_ZS[2]), (C_BEAM_ZS[2], C_BEAM_ZS[3])):
+        base.rod((C_POST_X, C_PLATE_Y - 1.4, za), (C_POST_X, C_PLATE_Y - 0.1, za + 1.2), 0.12, G_TIMBER, sides=5)
+        base.rod((C_POST_X, C_PLATE_Y - 1.4, zb), (C_POST_X, C_PLATE_Y - 0.1, zb - 1.2), 0.12, G_TIMBER, sides=5)
+
+    # Raised open saddle pedestal carrying the crest wind wheel (z = 16.0..20.5)
+    for z in (C_BEAM_ZS[1], C_BEAM_ZS[2]):
+        base.rod((-7.4, C_PLATE_Y + 0.2, z), (-6.35, 17.8, z), 0.2, G_TIMBER, sides=6)
+        base.rod((-4.3, C_PLATE_Y + 0.2, z), (-5.45, 17.8, z), 0.2, G_TIMBER, sides=6)
+    base.box((-6.5, 17.4, C_BEAM_ZS[1] - 0.2), (-5.3, 18.0, C_BEAM_ZS[2] + 0.2), G_BEAM, mottle=.06)
+
+    # 3. Four cantilevered grapple beams with visible forged iron eyes at every tip
+    for z in C_BEAM_ZS:
+        base.rod_x(C_BEAM_Y, z, -10.2, C_BEAM_TIP, C_BEAM_R, G_BEAM, sides=8)
+        base.rod_x(C_BEAM_Y, z, C_BEAM_TIP - 0.55, C_BEAM_TIP + 0.05, C_BEAM_R * 1.18, G_IRON, sides=8)
+        base.rod_x(C_BEAM_Y, z, C_POST_X - 0.42, C_POST_X + 0.42, C_BEAM_R * 1.16, G_IRON, sides=8)
+        # Knee brace kept strictly outside the lane pad (-3.5 + 0.6 = -2.9) and clear above y = 8.0
+        base.rod((C_POST_X + 0.1, C_BEAM_Y - 1.3, z), (-3.0, C_BEAM_Y - 0.22, z), 0.15, G_TIMBER, sides=5)
+        # Forged iron eye hanging prominently at the beam tip
+        _eye_ring(base, C_BEAM_TIP + 0.34, C_BEAM_Y - 0.28, z, 0.52, 0.09, G_IRON, segs=10)
+        col.box((C_WALL_FRONT - .05, C_BEAM_Y - C_BEAM_R, z - C_BEAM_R), (C_BEAM_TIP, C_BEAM_Y + C_BEAM_R, z + C_BEAM_R))
+
+    # 4. Three open-spoked linen sailwheels aligned to Crown wind (-1, -0.12) -> local (+0.12, 0, -1)
+    # Upwind large wheel (east face, z = 28.8), crest wheel (z = 18.25), downwind wheel (west face, z = 7.6)
+    base.box((-6.45, 14.3, 27.9), (-5.85, 14.9, 29.0), G_IRON, mottle=.04)
+    _wind_wheel(base, (-6.15, 14.6, 29.0), 5.3, C_WIND_DIR, 6, G_TIMBER, G_IRON, G_LINEN, phase=0.22)
+
+    base.box((-6.2, 17.5, 18.0), (-5.6, 18.1, 18.9), G_IRON, mottle=.04)
+    _wind_wheel(base, (-5.9, 17.8, 18.25), 4.4, C_WIND_DIR, 6, G_TIMBER, G_IRON, G_LINEN, phase=0.72)
+
+    base.box((-6.45, 13.3, 7.2), (-5.85, 13.9, 8.6), G_IRON, mottle=.04)
+    _wind_wheel(base, (-6.15, 13.6, 7.45), 4.2, C_WIND_DIR, 6, G_TIMBER, G_IRON, G_LINEN, phase=1.18)
+
+    # Corner granite stones at the crib feet (no obstruction to lane)
+    for k in range(4):
+        base.rock((r.uniform(-5.6, -4.1), SHELF_Y + .2, r.choice([r.uniform(5.2, 7.0), r.uniform(29.8, 31.4)])), (r.uniform(.7, 1.3), r.uniform(.5, .9), r.uniform(.7, 1.3)), G_STONE_DARK)
+
+    # Mid detail shell (<= 120 m): corner guy lines, curb rails, base talus
+    d = d1
+    for z in (C_BEAM_ZS[0], C_BEAM_ZS[-1]):
+        d.rod((-4.25, C_PLATE_Y, z), (-4.25, SHELF_Y + 0.25, z - 4.8 if z == C_BEAM_ZS[0] else z + 4.8), 0.045, G_IRON, sides=4)
+        d.rod((C_REAR_TOP_X, C_PLATE_Y, z), (-11.3, C_CRIB_TOP - 0.1, z - 3.6 if z == C_BEAM_ZS[0] else z + 3.6), 0.045, G_IRON, sides=4)
+    for z in C_BEAM_ZS:
+        d.box((C_POST_X - 0.34, C_CRIB_TOP - 0.05, z - 0.34), (C_POST_X + 0.34, C_CRIB_TOP + 0.42, z + 0.34), G_IRON, mottle=.04)
+    for k in range(10):
+        d.rock((r.uniform(-5.8, -4.0), SHELF_Y + .12, r.choice([r.uniform(4.6, 7.4), r.uniform(29.2, 32.0)])), (r.uniform(.4, .85), r.uniform(.28, .55), r.uniform(.4, .85)), G_STONE)
+    for k in range(10):
+        d.rock((hx - r.uniform(.2, .9), -r.uniform(.2, 3.2), r.uniform(6.0, 30.0)), (r.uniform(.6, 1.3), r.uniform(.35, .75), r.uniform(.6, 1.3)), G_STONE_DARK)
+
+    # Near detail shell (<= 50 m): iron tie plates, beam collars, shelf stone chips
     d = d2
     cr = random.Random(78)
-    courses_front(d, C_WALL_FRONT, C_BEAM_ZS[0] - 2.9, C_BEAM_ZS[-1] + 2.9, SHELF_Y + .02, C_BEAM_Y - C_BEAM_R - .5, cr, MASONRY, 6, 7)
-    courses_front(d, C_WALL_FRONT, C_BEAM_ZS[0] - 2.9, C_BEAM_ZS[-1] + 2.9, C_BEAM_Y + C_BEAM_R + .6, SHELF_Y + 6.48, cr, MASONRY, 1, 7)
     for z in C_BEAM_ZS:
-        for k in range(6):
-            xk = cr.uniform(0.0, C_BEAM_TIP - 1.0)
-            d.box((xk, C_BEAM_Y + C_BEAM_R - .01, z - .08), (xk + cr.uniform(.12, .3), C_BEAM_Y + C_BEAM_R + .015, z + .08), CREAM, mottle=.1)
-    for k in range(40):
-        x, z = r.uniform(-3.4, hx - .4), r.uniform(C_RAMP + .5, C_LEN - C_RAMP - .5)
-        w = r.uniform(.12, .3)
-        d.box((x, SHELF_Y, z), (x + w, SHELF_Y + .025, z + w * r.uniform(.6, 1.2)), r.choice([RED, CREAM, ADOBE]), mottle=.2)
+        d.box((C_POST_X - 0.33, C_BEAM_Y - 0.36, z - 0.33), (C_POST_X + 0.33, C_BEAM_Y + 0.36, z + 0.33), G_IRON, mottle=.04)
+        d.box((C_POST_X - 0.32, C_PLATE_Y - 0.32, z - 0.32), (C_POST_X + 0.32, C_PLATE_Y + 0.32, z + 0.32), G_IRON, mottle=.04)
+        for xk in (0.2, 2.2, 4.4, 6.2):
+            d.rod_x(C_BEAM_Y, z, xk, xk + 0.22, C_BEAM_R * 1.1, G_IRON, sides=6)
+    for k in range(28):
+        x, z = cr.uniform(-3.3, hx - .4), cr.uniform(C_RAMP + .5, C_LEN - C_RAMP - .5)
+        w = cr.uniform(.14, .32)
+        d.box((x, SHELF_Y, z), (x + w, SHELF_Y + .025, z + w * cr.uniform(.6, 1.2)), G_STONE_DARK, mottle=.15)
     return "viga_pivot"
 
 
