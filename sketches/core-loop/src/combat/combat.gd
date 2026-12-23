@@ -3066,7 +3066,7 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 			_note_micro("long_barrel", {"dist": hit_dist, "knock": hit_knock})
 	var chip := Weapons.PIERCE_CHIP if bool(bolt.get("pierce_chip", false)) else CHIP
 	var element := "frost" if bool(bolt.get("hoar", false)) else ("heat" if ShotBits.has(acts, ShotBits.bit("heat")) else "")
-	var face := Bolts.face(enemy, point, bolt["dir"])
+	var face: Vector3 = (enemy as EnemyBase).armour_at(point, bolt["dir"]) if enemy is EnemyBase else point
 	_hit(enemy, bolt["kind"], damage, bolt["dir"], hit_knock, part, bolt.get("source", "weapon"), "", chip, point, element)
 	if bolt.has("charge") and is_instance_valid(enemy) and enemy is EnemyBase:
 		(enemy as EnemyBase).deepen_shot(float(bolt["charge"]))

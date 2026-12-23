@@ -2,7 +2,7 @@ extends Node3D
 
 # What a shot or a charge knocks off the thing it hits: sparks and torn bits from metal, shards and dust from rock,
 # splinters from wood, clods from sand, drops from water. Everything flies from the point of contact to one side and
-# a little up, away from the line of fire, so it shows the hit and does not hide it. Two fixed pools; the shader does the
+# a little up, off metal also back the way the shot came, so it shows the hit and does not hide it. Two fixed pools; the shader does the
 # flying, so a shot costs a few writes and the frames after it next to nothing. Drawn under every danger mark, and
 # gives off no light.
 
@@ -20,12 +20,13 @@ const BLAST_START := 0.4
 const NONE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 
 # One row per layer of what flies. "streak" lies along its flight, "tumble" turns over, "puff" is soft and faces the eye.
-# `out` and `up` are metres a second, `dark` is how far the tone goes towards charcoal. `charge` is how many a charge
+# `out` and `up` are metres a second, `dark` is how far the tone goes towards charcoal. `back` is how fast it
+# bounces back off a machine. `charge` is how many a charge
 # throws, `big` how much larger they are then: clods and stones are few, because dark lumps over a machine hide it.
 const THROWN := {
 	"metal": [
-		{"shape": "streak", "count": 7, "charge": 14, "big": 1.4, "size": Vector3(0.09, 0.09, 0.7), "out": Vector2(4.0, 9.0), "up": Vector2(0.5, 4.0), "life": 0.3, "tone": Palette.SAND, "dark": 0.0},
-		{"shape": "tumble", "count": 3, "charge": 6, "big": 1.6, "size": Vector3(0.26, 0.06, 0.18), "out": Vector2(2.5, 5.5), "up": Vector2(2.5, 5.0), "life": 0.6, "tone": Palette.STEEL, "dark": 0.2},
+		{"shape": "streak", "count": 7, "charge": 14, "big": 1.4, "size": Vector3(0.09, 0.09, 0.7), "out": Vector2(4.0, 9.0), "back": Vector2(4.0, 8.0), "up": Vector2(0.5, 4.0), "life": 0.3, "tone": Palette.SAND, "dark": 0.0},
+		{"shape": "tumble", "count": 3, "charge": 6, "big": 1.6, "size": Vector3(0.26, 0.06, 0.18), "out": Vector2(2.5, 5.5), "back": Vector2(2.0, 4.0), "up": Vector2(2.5, 5.0), "life": 0.6, "tone": Palette.STEEL, "dark": 0.2},
 	],
 	"rock": [
 		{"shape": "tumble", "count": 6, "charge": 4, "big": 1.8, "size": Vector3(0.2, 0.14, 0.26), "out": Vector2(1.5, 5.0), "up": Vector2(4.0, 9.0), "life": 0.7, "tone": Palette.SANDSTONE, "dark": 0.3},
@@ -114,16 +115,21 @@ func build() -> void:
 	set_process(false)
 
 
-# A shot flying along `flight` met `stuff` at this point. `normal` is the wall it met; a machine gives none, and its
-# bits all leave on one side and a little back the way the shot came, in front of it. `share` scales how much comes off.
+# A shot flying along `flight` met `stuff` at this point. `normal` is the wall it met; off a
+# machine, which gives none, the bits bounce back towards the shooter and to both sides. `share` scales how much comes off.
 func strike(stuff: String, at: Vector3, flight: Vector3, normal := Vector3.ZERO, share := 1.0) -> void:
 	var across := flight.cross(Vector3.UP).normalized()
 	if across == Vector3.ZERO:
 		across = Vector3.RIGHT
-	_side = -_side
-	var off := Vector3(normal.x, 0.0, normal.z) if normal != Vector3.ZERO else -Vector3(flight.x, 0.0, flight.z).normalized()
-	_throw(stuff, at, "count", share, func(out: float) -> Vector3:
-		var way := _side if normal == Vector3.ZERO else (1.0 if _rng.randf() < 0.5 else -1.0)
+	if normal == Vector3.ZERO:
+		var back := -Vector3(flight.x, 0.0, flight.z).normalized()
+		_throw(stuff, at, "count", share, func(out: float, row: Dictionary) -> Vector3:
+			_side = -_side
+			return across * _side * out + back * _rng.randf_range(row["back"].x, row["back"].y) if row.has("back") else across * _side * out)
+		return
+	var off := Vector3(normal.x, 0.0, normal.z)
+	_throw(stuff, at, "count", share, func(out: float, _row: Dictionary) -> Vector3:
+		var way := 1.0 if _rng.randf() < 0.5 else -1.0
 		return across * way * out + off * _rng.randf_range(1.0, 3.0))
 
 
@@ -134,7 +140,7 @@ func blast(stuff: String, at: Vector3, reach: float, sight := Vector3.FORWARD) -
 	if across == Vector3.ZERO:
 		across = Vector3.RIGHT
 	var hard := clampf(reach / 3.0, 0.8, 1.6)
-	_throw(stuff, at, "charge", 1.0, func(out: float) -> Vector3:
+	_throw(stuff, at, "charge", 1.0, func(out: float, _row: Dictionary) -> Vector3:
 		_side = -_side
 		return across.rotated(Vector3.UP, _rng.randf_range(-0.6, 0.6)) * _side * (out + 3.0) * hard, reach * BLAST_START)
 
@@ -182,7 +188,7 @@ func _throw(stuff: String, at: Vector3, many_of: String, times: float, way: Call
 		# Half as many streaks when flashes are reduced: they are the brightest thing here.
 		var count := float(row[many_of]) * times * (0.5 if FlashGuard.on and row["shape"] == "streak" else 1.0)
 		for i in maxi(1, roundi(count)):
-			var flight: Vector3 = way.call(_rng.randf_range(row["out"].x, row["out"].y))
+			var flight: Vector3 = way.call(_rng.randf_range(row["out"].x, row["out"].y), row)
 			var from := at + Vector3(flight.x, 0.0, flight.z).normalized() * start
 			flight.y = _rng.randf_range(row["up"].x, row["up"].y)
 			var spot: int = _next[many]

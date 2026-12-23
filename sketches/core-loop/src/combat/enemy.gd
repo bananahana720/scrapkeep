@@ -173,6 +173,7 @@ var _press := Vector3.ZERO
 var _press_until := 0
 var _reel_left := 0.0
 var _slow_left := 0.0
+var _slow := 0.0
 var _knockdown_left := 0.0
 var _rally_left := 0.0
 var _rally_target := Vector3.ZERO
@@ -311,6 +312,9 @@ var _has_phys_proc := false
 var _lod_geo_cached := false
 var _lod_geos: Array[GeometryInstance3D] = []
 var _hull_parts: Array[GeometryInstance3D] = []
+# In the machine's own space, measured once at the first shot that lands on it.
+var _shown_box := AABB()
+const ARMOUR_REACH := 3.0
 var _lod_colliders: Array[CollisionShape3D] = []
 var _lod_separation := Vector3.ZERO
 var _shoulder_push := Vector3.ZERO
@@ -909,11 +913,11 @@ func take_shot(hit: String, direction: Vector3, contact := Vector3.INF, share :=
 		return
 	var body: Dictionary = EventKinds.force_class(weight)
 	var along := Vector3(direction.x, 0.0, direction.z).normalized()
+	_knock.y *= float(body["hop"])
 	var side := 0.4 if knocks % 2 == 0 else -0.4
 	if contact.is_finite():
 		side = clampf((contact - global_position).cross(along).y / maxf(radius, 0.1) + 0.5 * side, -1.0, 1.0)
 	if float(row["reel_s"]) > 0.0 and bool(body["reels"]):
-		_knock.y *= float(body["hop"])
 		_reel_left = maxf(_reel_left, float(row["reel_s"]))
 		react("reel", along, true, false)
 	elif row["react"] != "":
@@ -921,7 +925,8 @@ func take_shot(hit: String, direction: Vector3, contact := Vector3.INF, share :=
 			react(body["rocks"], along.rotated(Vector3.UP, deg_to_rad(float(body["sway"])) * signf(side)), true, false)
 		else:
 			react(row["react"], along, true, false)
-	if float(row["press"]) > 0.0 and float(body["slow"]) > 0.0:
+	if float(row["slow"]) > 0.0 and bool(body["slows"]):
+		_slow = float(row["slow"])
 		_slow_left = EventKinds.SLOW_S
 		soa_dirty = true
 	_react_twist = float(body["blast_twist" if float(row["reel_s"]) > 0.0 else "twist"]) * side
@@ -959,11 +964,18 @@ func _step_press(delta: float) -> Vector3:
 	return Vector3.ZERO if _braced() else now
 
 
+# How much of its walk the guns leave a heavy machine right now. An attack is never slowed.
+func walk_share() -> float:
+	if _slow_left <= 0.0 or _braced():
+		return 1.0
+	return 1.0 - _slow * minf(1.0, _slow_left / EventKinds.SLOW_EASE)
+
+
 func _forced_stride(stride: Vector3, pressed: Vector3) -> Vector3:
 	if _reel_left > 0.0 and not _braced():
 		stride = Vector3.ZERO
-	if _slow_left > 0.0 and not _braced() and stride.length() < EventKinds.SLOW_UPTO:
-		stride *= 1.0 - float(EventKinds.force_class(weight)["slow"]) * minf(1.0, _slow_left / EventKinds.SLOW_EASE)
+	if stride.length() < EventKinds.SLOW_UPTO:
+		stride *= walk_share()
 	return stride * (1.0 - minf(1.0, pressed.length() / EventKinds.PRESS_STOPS_WALK)) + pressed
 
 
@@ -2345,6 +2357,28 @@ func _cache_lod_nodes() -> void:
 
 func hull_reach() -> float:
 	return maxf(radius, half_height) + 5.0
+
+
+# Where a shot on its way to `point` meets what one sees of this machine: the box round its parts, which stands
+# further out than the body the shot is tested against.
+func armour_at(point: Vector3, dir: Vector3) -> Vector3:
+	if not _shown_box.has_volume():
+		_shown_box = _measure_shown()
+	var met = _shown_box.intersects_segment(to_local(point - dir * ARMOUR_REACH), to_local(point + dir * 0.1))
+	return to_global(met) if met != null else point - dir * radius
+
+
+func _measure_shown() -> AABB:
+	_cache_lod_nodes()
+	var out := AABB(Vector3(-radius, -half_height, -radius), Vector3(radius, half_height, radius) * 2.0)
+	var most := out.grow(ARMOUR_REACH * 0.5)
+	for part in _lod_geos:
+		var view := part as MeshInstance3D
+		if is_instance_valid(view) and view.mesh != null and view.is_visible_in_tree() and not view.top_level:
+			var box := (global_transform.affine_inverse() * view.global_transform) * view.get_aabb()
+			if most.encloses(box):
+				out = out.merge(box)
+	return out
 
 
 func hull_parts() -> Array[GeometryInstance3D]:

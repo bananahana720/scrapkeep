@@ -16,6 +16,9 @@ class Dummy extends Node3D:
 	var radius := 1.4
 	var half_height := 1.6
 
+	func armour_at(point: Vector3, dir: Vector3) -> Vector3:
+		return point - dir * 1.7
+
 	func is_dead() -> bool:
 		return false
 
@@ -54,14 +57,11 @@ func _run() -> void:
 
 
 func _machine(chips: ShotChips, effects: Node3D) -> void:
-	var sides := {}
 	for shot in 6:
 		effects.strike("metal", Vector3.ZERO, Vector3.FORWARD)
-		var way := signf(chips.last[0].x)
-		sides[way] = true
-		_t.check("shot %d: every bit leaves up and to one side, none on into the machine" % shot,
-			chips.last.all(func(v): return v.y > 0.0 and signf(v.x) == way and v.z > 0.0 and v.z <= 3.0), str(chips.last))
-	_t.eq("one shot after another throws to either side", sides.size(), 2)
+		_t.check("shot %d: every bit bounces up and back at the shooter" % shot,
+			chips.last.all(func(v): return v.y > 0.0 and v.z >= 2.0), str(chips.last))
+		_t.check("shot %d: to both sides" % shot, chips.last.any(func(v): return v.x > 1.0) and chips.last.any(func(v): return v.x < -1.0), str(chips.last))
 	effects.clear()
 
 
@@ -156,3 +156,11 @@ func _bolt_arrives() -> void:
 			_t.check("and it is gone after a moment", drawn.visible_instance_count == 0 and arrived <= ceili(Bolts.SPENT_S * hz) + 1, said)
 			bolts.free()
 	dummy.free()
+	var look := {}
+	for id in ["arc_caster", "rapid_laser"]:
+		var bolt := {"weapon_id": id, "dir": Vector3.FORWARD, "shown": Vector3.FORWARD * 20.0, "travelled": 20.0,
+			"speed": {"arc_caster": 110.0, "rapid_laser": 190.0}[id], "color": Color.CYAN}
+		var size := Bolts.drawn_transform(bolt).basis.get_scale()
+		look[id] = {"wide": size.x, "long": size.z, "tone": Bolts.drawn_color(bolt, 1.0)}
+	_t.check("Rivet's shot is thicker and shorter than Sable's and has its own tone", look["rapid_laser"]["wide"] > look["arc_caster"]["wide"] * 1.5
+		and look["rapid_laser"]["long"] < look["arc_caster"]["long"] * 0.7 and look["rapid_laser"]["tone"] != look["arc_caster"]["tone"], str(look))

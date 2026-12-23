@@ -231,28 +231,29 @@ const REACTIONS := {
 }
 # What a weapon's hit does on top of its IMPACT shove. react: the pose it makes in place of the IMPACT row's, ""
 # keeps that one. A quick gun rattles: each kick is over before its next shot lands. press: speed in m/s that each
-# hit adds to a light machine's backward walk. reel_s: how long a heavy machine loses its step to a blast; it is
+# hit adds to a light machine's backward walk. slow: share of its walk a heavy machine loses while the hits come; with
+# the shove on top, every gun leaves it about half. reel_s: how long a heavy machine loses its step to a blast; it is
 # shorter than the reel one sees, so a bomb never holds a machine off for as long as it looks.
 const SHOT_FORCE := {
-	"runner": {"react": "rattle", "press": 2.0, "reel_s": 0.0},
-	"arc": {"react": "jolt", "press": 1.5, "reel_s": 0.0},
-	"turret": {"react": "jolt", "press": 2.0, "reel_s": 0.0},
-	"ledger": {"react": "", "press": 1.5, "reel_s": 0.0},
-	"cannon": {"react": "", "press": 2.5, "reel_s": 0.0},
-	"sticky": {"react": "", "press": 0.0, "reel_s": 0.7},
-	"line": {"react": "", "press": 0.0, "reel_s": 0.7},
-	"burst": {"react": "", "press": 0.0, "reel_s": 0.7},
-	"rocket": {"react": "", "press": 0.0, "reel_s": 0.5},
+	"runner": {"react": "rattle", "press": 2.0, "slow": 0.5, "reel_s": 0.0},
+	"arc": {"react": "jolt", "press": 1.5, "slow": 0.35, "reel_s": 0.0},
+	"turret": {"react": "jolt", "press": 2.0, "slow": 0.4, "reel_s": 0.0},
+	"ledger": {"react": "", "press": 1.5, "slow": 0.35, "reel_s": 0.0},
+	"cannon": {"react": "", "press": 2.5, "slow": 0.35, "reel_s": 0.0},
+	"sticky": {"react": "", "press": 0.0, "slow": 0.0, "reel_s": 0.7},
+	"line": {"react": "", "press": 0.0, "slow": 0.0, "reel_s": 0.7},
+	"burst": {"react": "", "press": 0.0, "slow": 0.0, "reel_s": 0.7},
+	"rocket": {"react": "", "press": 0.0, "slow": 0.0, "reel_s": 0.5},
 }
 # How a body of a given weight takes it, lightest first. press: share of the added walk. hop: share of a
-# blast's lift. twist, blast_twist: degrees the body turns when a shot or a blast hits it off its middle. rocks: the
+# hit's lift; at 0 the feet and the shadow under them stay down. twist, blast_twist: degrees the body turns when a shot or a blast hits it off its middle. rocks: the
 # pose a gun's hit gives it instead of the gun's own. sway: degrees that pose is swung off the line of fire towards the
-# unhit side, because a lean straight away from the player cannot be seen from the player's seat. slow: share of its
-# walk a gun's hits take off while they keep coming.
+# unhit side, because a lean straight away from the player cannot be seen from the player's seat. slows: whether a
+# gun's hits slow its walk.
 const FORCE_CLASS := [
-	{"id": "light", "upto": 1.7, "press": 1.0, "hop": 1.0, "twist": 30.0, "blast_twist": 60.0, "chips": 0.4, "reels": false, "rocks": "", "sway": 0.0, "slow": 0.0},
-	{"id": "middle", "upto": 2.5, "press": 0.5, "hop": 1.0, "twist": 24.0, "blast_twist": 40.0, "chips": 0.7, "reels": false, "rocks": "", "sway": 0.0, "slow": 0.0},
-	{"id": "heavy", "upto": INF, "press": 0.0, "hop": 0.0, "twist": 10.0, "blast_twist": 25.0, "chips": 1.0, "reels": true, "rocks": "rock", "sway": 55.0, "slow": 0.45},
+	{"id": "light", "upto": 1.7, "press": 1.0, "hop": 1.0, "twist": 30.0, "blast_twist": 60.0, "chips": 0.4, "reels": false, "rocks": "", "sway": 0.0, "slows": false},
+	{"id": "middle", "upto": 2.5, "press": 0.5, "hop": 1.0, "twist": 24.0, "blast_twist": 40.0, "chips": 0.7, "reels": false, "rocks": "", "sway": 0.0, "slows": false},
+	{"id": "heavy", "upto": INF, "press": 0.0, "hop": 0.0, "twist": 10.0, "blast_twist": 25.0, "chips": 1.0, "reels": true, "rocks": "rock", "sway": 55.0, "slows": true},
 ]
 # A fully charged shot leans and turns a body this much further. It shoves and hurts no more for it.
 const CHARGED_LEAN := 1.5

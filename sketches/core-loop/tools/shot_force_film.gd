@@ -10,7 +10,9 @@ extends "res://tools/capture_rig.gd"
 const STAGE := 1
 const SETTLE_MS := 20000
 const FLATS := Vector2(163.0, 475.0)
-const RANGE_M := 13.0
+const RANGE_M := 20.0
+# The ball rolls slowly past what it shoots at, as a player's does, which also keeps the first-steps hint away.
+const ROLL := 5.0
 const LEAD_S := 0.75
 const AFTER_S := 1.6
 const PILOT := {"bolt": 0, "held": 0, "bomb": 2}
@@ -28,6 +30,7 @@ var hz := 90
 var pilot := -1
 var view_deg := 20.0
 var _side: Camera3D
+var _rolling := Vector3.ZERO
 var drawn := false
 var _log: Array = []
 var _struck: Array = []
@@ -85,6 +88,7 @@ func _run() -> void:
 		game.camera.cam.add_child(_side)
 		_side.current = true
 		process_frame.connect(_turn_view)
+	physics_frame.connect(_roll)
 	for shot in hits:
 		await _one(shot)
 	_write_json(out.path_join("%s_%s_%d.json" % [weapon, target, hz]), {"weapon": weapon, "target": target, "hz": hz, "hits": _log})
@@ -128,6 +132,7 @@ func _one(shot: int) -> void:
 	ball.y = game.ctx.terrain.height(ball.x, ball.z) + 1.05
 	game.player.reset_to(ball)
 	game.camera.snap(heading, -0.12)
+	_rolling = Vector3.ZERO
 	await _ticks(20)
 	if target != "wall":
 		var side := heading.cross(Vector3.UP)
@@ -140,6 +145,7 @@ func _one(shot: int) -> void:
 			var at: Vector3 = ball + heading * (RANGE_M + spot.y) + side * spot.x
 			var kind := String(KINDS[target]) if i == 0 else "chaser"
 			foes.append(game.ctx.spawner.spawn_enemy(kind, game.ctx.terrain.drop_point(at.x, at.z, 1.7)))
+	_rolling = Vector3.ZERO if foes.is_empty() else (heading * 0.4 + heading.cross(Vector3.UP)).normalized() * ROLL
 	await _seconds(LEAD_S)
 	if not foes.is_empty():
 		aim = foes[0].global_position
@@ -189,6 +195,11 @@ func _lead(foe: Node3D) -> Vector3:
 	if weapon == "bomb":
 		return foe.global_position + Vector3.DOWN * foe.half_height + foe.velocity * 0.6
 	return foe.global_position + foe.velocity * 0.12
+
+
+func _roll() -> void:
+	if _rolling != Vector3.ZERO:
+		game.player.body().set_velocity_now(Vector3(_rolling.x, game.player.body().linear_velocity.y, _rolling.z))
 
 
 func _look_at(point: Vector3) -> void:

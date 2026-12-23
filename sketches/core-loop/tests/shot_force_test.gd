@@ -29,10 +29,16 @@ const STAND_S := 20.0
 const STAND_REACHED := 2
 # Sable, Rivet and Patch, the three quick guns.
 const STANDING_PILOTS := [0, 1, 6]
+# Sable and Rivet: what a heavy machine keeps of its walk under either gun, shove and slowing together. Less, and a
+# gun from a distance pins it better than rolling into it does; more, and the hits are not seen in its step.
+const WALK_PILOTS := [0, 1]
+const WALK_KEPT := [0.40, 0.55]
+const WALK_HITS := 6
 
 var _game
 var _t := T.new("shot_force_test")
 var _at := Vector3.ZERO
+var _shaded := false
 
 
 func _initialize() -> void:
@@ -56,6 +62,11 @@ func _run() -> void:
 	_game.free()
 	for pilot in STANDING_PILOTS:
 		await _boot(pilot)
+		if pilot in WALK_PILOTS:
+			for rate in RATES:
+				Engine.physics_ticks_per_second = rate
+				await _walk_under_fire(pilot, rate)
+			Engine.physics_ticks_per_second = original
 		await _standing(pilot)
 		_game.free()
 	quit(_t.verdict())
@@ -179,11 +190,15 @@ func _tilt(enemy: Node3D) -> float:
 	return rad_to_deg(enemy.reaction_pivot.basis.orthonormalized().y.angle_to(Vector3.UP))
 
 
-# The deepest lean over the next `seconds`, and the lean left at the end of them.
+# The deepest lean over the next `seconds`, and the lean left at the end of them. `_shaded` says whether the machine
+# stood on the floor with its shadow showing on every tick of them.
 func _lean(enemy: Node3D, seconds: float) -> Vector2:
 	var peak := 0.0
+	var shadow := enemy.get_node_or_null("TreadContacts") as Node3D
+	_shaded = shadow != null
 	for i in roundi(seconds * Engine.physics_ticks_per_second):
 		await physics_frame
+		_shaded = _shaded and shadow.visible and enemy.is_on_floor()
 		peak = maxf(peak, _tilt(enemy))
 	return Vector2(peak, _tilt(enemy))
 
@@ -271,9 +286,11 @@ func _heavy_held(rate: int) -> void:
 		var from := _away(enemy).length()
 		var rocks := PackedStringArray()
 		var rocked := true
+		var shaded := true
 		for shot in int(row["shots"]):
 			_hit(enemy, row["hit"])
 			var lean := await _lean(enemy, 0.16)
+			shaded = shaded and _shaded
 			rocks.append("%.1f>%.1f" % [lean.x, lean.y])
 			rocked = rocked and lean.x > 6.0 and lean.x < 12.0 and lean.y < 2.0
 			await _wait(float(row["gap"]) - 0.16)
@@ -281,6 +298,7 @@ func _heavy_held(rate: int) -> void:
 		await _wait(EventKinds.SLOW_S)
 		var after := await _closing(enemy, 0.6)
 		_t.check("%d Hz each of %s's hits rocks a heavy machine and lets it up" % [rate, id], rocked, ", ".join(rocks))
+		_t.check("%d Hz its shadow stays under it through %s's hits" % [rate, id], shaded, "")
 		_t.check("%d Hz %s slows it by a third and never stops it" % [rate, id], held < free_walk * 0.67 and held > free_walk * 0.1,
 			"%.2f m/s free, %.2f under fire" % [free_walk, held])
 		_t.check("%d Hz after %s it walks on as before" % [rate, id], after > free_walk * 0.9, "%.2f m/s free, %.2f after" % [free_walk, after])
@@ -291,6 +309,39 @@ func _closing(enemy: Node3D, seconds: float) -> float:
 	var from := _away(enemy).length()
 	await _wait(seconds)
 	return (from - _away(enemy).length()) / seconds
+
+
+# The real gun at its own rhythm, one magazine long, at a plated brute walking in from outside its charge.
+func _walk_under_fire(pilot: int, rate: int) -> void:
+	var enemy := _spawn("plated_brute", 26.0)
+	await _wait(1.0)
+	var free_walk := await _closing(enemy, 0.6)
+	var hits: Array = []
+	var note := func(who: Node3D, _kind: String, _force: float) -> void:
+		if who == enemy:
+			hits.append([Engine.get_physics_frames(), _away(enemy).length()])
+	_game.events.enemy_struck.connect(note)
+	var attacked := false
+	for i in roundi(3.0 * rate):
+		_aim_at(enemy)
+		if i >= 10 and i % roundi(TAP_S * rate) == 0:
+			_game.player.source.press = {"fire_pressed": true}
+		await physics_frame
+		attacked = attacked or enemy.winding_up()
+		if hits.size() >= WALK_HITS:
+			break
+	_game.events.enemy_struck.disconnect(note)
+	var kept := -1.0
+	var gap := 0.0
+	if hits.size() >= WALK_HITS:
+		var seconds := float(hits[-1][0] - hits[0][0]) / rate
+		gap = seconds / (hits.size() - 1)
+		kept = (hits[0][1] - hits[-1][1]) / seconds / free_walk
+	_t.check("%d Hz pilot %d lands a magazine on a walking brute" % [rate, pilot], hits.size() == WALK_HITS and not attacked,
+		"%d hits, one every %.2f s, attacked %s" % [hits.size(), gap, attacked])
+	_t.check("%d Hz it keeps about half its walk under pilot %d's gun" % [rate, pilot], kept >= WALK_KEPT[0] and kept <= WALK_KEPT[1],
+		"%.0f %% of %.2f m/s" % [kept * 100.0, free_walk])
+	await _wait(1.0)
 
 
 func _left_alone(rate: int) -> void:

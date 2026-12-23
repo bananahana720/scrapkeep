@@ -12,13 +12,14 @@ const MAX_LIVE := 64
 const PRIORITY := 0
 const WORLD_MASK := 1
 const WIDTH := 0.2
-const STREAK_SECONDS := 0.03
+const STREAK_SECONDS := 0.06
+const MAX_STREAK := 7.0
 # A bolt that met something is drawn this much longer, its head on the point of contact and its tail catching up, so
 # the eye gets the whole way from muzzle to contact however fast it flew.
 const SPENT_S := 0.05
-# A machine's plates stand this far outside the body a bolt is tested against.
-const PLATE_M := 0.3
 const MIN_STREAK := 0.8
+# A gun whose shot does not look like the others': times as wide, share as long, and its own tone. Rivet's is a slug.
+const LOOKS := {"rapid_laser": {"wide": 2.0, "long": 0.45, "tone": Palette.SAND}}
 const ALPHA_FULL := 0.9
 const ALPHA_CROWDED := 0.4
 const CROWD_START := 16
@@ -269,11 +270,15 @@ static func split_children(parent: Dictionary, point: Vector3, struck_id: int, u
 
 static func tint(bolt: Dictionary) -> Color:
 	var held := ShotBits.names(int(bolt.get("bits", 0)))
-	return ShotBits.TABLE[held[0]]["color"] if not held.is_empty() else bolt["color"]
+	return ShotBits.TABLE[held[0]]["color"] if not held.is_empty() else _look(bolt).get("tone", bolt["color"])
+
+
+static func _look(bolt: Dictionary) -> Dictionary:
+	return LOOKS.get(String(bolt.get("weapon_id", "")), {}) if String(bolt.get("source", "weapon")) == "weapon" else {}
 
 
 static func width(bolt: Dictionary) -> float:
-	return WIDTH * float(bolt.get("width_scale", 1.0)) * (MULTI_BIT_WIDTH if ShotBits.count(int(bolt.get("bits", 0))) >= 2 else 1.0)
+	return WIDTH * float(_look(bolt).get("wide", 1.0)) * float(bolt.get("width_scale", 1.0)) * (MULTI_BIT_WIDTH if ShotBits.count(int(bolt.get("bits", 0))) >= 2 else 1.0)
 
 
 static func drawn_width(bolt: Dictionary) -> float:
@@ -343,7 +348,7 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 			else:
 				stopped = true
 				flown = target["point"]
-				_spend(bolt, face(target["enemy"], flown, bolt["dir"]), before + from.distance_to(flown))
+				_spend(bolt, target["enemy"].armour_at(flown, bolt["dir"]) if target["enemy"].has_method("armour_at") else flown, before + from.distance_to(flown))
 				break
 			(bolt["exclude"] as Array).append(hit_id)
 			if index != null:
@@ -382,19 +387,6 @@ func _spend(bolt: Dictionary, at: Vector3, flown: float) -> void:
 	bolt["spent_left"] = SPENT_S
 	bolt["draw_slot"] = -1
 	_spent.append(bolt)
-
-
-# Where a bolt on its way to `point` enters the machine's body. The test for a hit answers with the point nearest the
-# machine's middle, which is inside it.
-static func face(enemy: Node3D, point: Vector3, dir: Vector3) -> Vector3:
-	var flat := Vector2(dir.x, dir.z)
-	var off := Vector2(point.x - enemy.global_position.x, point.z - enemy.global_position.z)
-	var reach := float(enemy.radius) + PLATE_M
-	var inside := reach * reach - off.length_squared()
-	if flat.length() < 0.3 or inside <= 0.0:
-		return point
-	var along := off.dot(flat.normalized())
-	return point - dir * ((along + sqrt(along * along + inside)) / flat.length())
 
 
 func _glance(bolt: Dictionary, at: Vector3, normal: Vector3, used: float, targets = []) -> bool:
@@ -668,7 +660,7 @@ static func drawn_transform(bolt: Dictionary, tail := 1.0) -> Transform3D:
 	else:
 		dir = dir.normalized()
 	var travelled := float(bolt.get("travelled", 0.0))
-	var streak := minf(maxf(MIN_STREAK, float(bolt["speed"]) * STREAK_SECONDS), maxf(0.2, travelled)) * tail
+	var streak := minf(clampf(float(bolt["speed"]) * STREAK_SECONDS, MIN_STREAK, MAX_STREAK) * float(_look(bolt).get("long", 1.0)), maxf(0.2, travelled)) * tail
 	var offset := _draw_offset(bolt)
 	var vis_dir := dir
 	var head: Vector3 = bolt["shown"]
