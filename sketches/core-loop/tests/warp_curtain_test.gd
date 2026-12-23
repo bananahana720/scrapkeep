@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Headless contract test for the Loom warp curtain (`res://src/presentation/warp_curtain.gd`).
+# Headless contract test for the Loom warp curtain (`res://src/world/warp_curtain.gd`).
 # Verifies:
 #   1. Exact-digit ball position and velocity parity with vs without the curtain at 10, 20 and 30 m/s
 #      across 60, 90 and 120 Hz physics rates.
@@ -12,7 +12,7 @@ extends SceneTree
 # PLANT --plant-bar-in-road -> [broken post and bar stay outside x -6 to 6]
 
 const T := preload("res://tests/support/t.gd")
-const WarpCurtain := preload("res://src/presentation/warp_curtain.gd")
+const WarpCurtain := preload("res://src/world/warp_curtain.gd")
 
 const BALL_R := 1.05
 const RATES := [60, 90, 120]
@@ -136,6 +136,12 @@ func _run() -> void:
 		curtain.post_collider_count() == 0 and all_clear,
 		"post_cols=%d hit=%s" % [curtain.post_collider_count(), hit_at]
 	)
+	var high := 0.0
+	for post_name: String in ["PostL", "PostR"]:
+		var post := curtain.get_node(post_name) as Node3D
+		for view: MeshInstance3D in post.find_children("*", "MeshInstance3D", true, false):
+			high = maxf(high, (view.global_transform * view.mesh.get_aabb()).end.y)
+	t.check("a second broken post lies down like the first", high <= MAX_FALLEN_Y, "%.2f m high" % high)
 
 	stage.queue_free()
 	await physics_frame

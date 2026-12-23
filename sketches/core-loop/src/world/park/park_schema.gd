@@ -145,7 +145,9 @@ const CANOPY_OPT_NUMS := ["sag", "sag_ramp_m", "end_lip_m", "end_slope", "gap_si
 # A landing curve (stamp "catch"): size[1] is the height of its edge; the slopes are rise over run at its foot and edge.
 # A butte with this field has one all the way round instead of its slope, and may say how far it reaches in ("side_m").
 const CATCH_FIELDS := {"drop": "n", "foot_slope": "n", "edge_slope": "n"}
-const SMASH_PIECES := ["warp_frame", "dye_vat", "wind_screen", "rope_spool", "cloth_line", "stone_basket", "deck_kite", "wheel_cover", "cage_rope", "capstan", "bitts", "windlass", "saggar_stack"]
+const SMASH_PIECES := ["warp_frame", "dye_vat", "wind_screen", "rope_spool", "cloth_line", "stone_basket", "deck_kite", "wheel_cover", "cage_rope", "capstan", "bitts", "windlass", "saggar_stack", "curtain_post"]
+# How far apart the two posts of a curtain of threads stand (src/world/warp_curtain.gd).
+const CURTAIN_SPAN_M := 9.3
 # Things to smash that stand in groups: "at" is [x, z, yaw] for each, and [x, z, yaw, y] for one that hangs. Optional:
 # "after" (how many must go before the group changes something, else all), "opens" (a park row whose hole they keep
 # covered), "stops_nest" (a home row), "veil" (a cloth that then falls), "tips" (a deck that then rises on its hinge, or with "stands" a tall stack that falls over and is a ramp),
@@ -1257,6 +1259,13 @@ static func _smash_row(out: Array, id: String, row: Dictionary, rows: Dictionary
 		_add(out, id, "type", "yarn_to is [x, z]")
 	if row.has("spill"):
 		_fields(out, id, row["spill"], SLICK_FIELDS)
+	for number in row.get("swept", []):
+		if not _is_num(number) or int(number) < 1 or int(number) > (row["at"] as Array).size():
+			_add(out, id, "range", "swept names pieces by number, 1 to %d, not %s" % [(row["at"] as Array).size(), str(number)])
+	if row["piece"] == "curtain_post":
+		var posts: Array = row["at"]
+		if posts.size() != 2 or absf(Vector2(posts[0][0], posts[0][1]).distance_to(Vector2(posts[1][0], posts[1][1])) - CURTAIN_SPAN_M) > 0.05:
+			_add(out, id, "range", "a curtain hangs between two posts %.1f m apart" % CURTAIN_SPAN_M)
 
 
 static func _home_row(out: Array, id: String, row: Dictionary, rows: Dictionary, ctx: Dictionary) -> void:

@@ -65,6 +65,9 @@ var _standing := true
 var _fall_side := -1.0
 var _fall_dir := 1.0
 var _post_up := {-1: true, 1: true}
+# How far each post is on its way down, 0 to 1, and which way along the road it goes.
+var _post_fall := {-1: 0.0, 1: 0.0}
+var _post_dir := {-1: 1.0, 1: 1.0}
 var _post_nodes := {}
 var _post_bodies := {}
 var _bar_node: Node3D
@@ -174,6 +177,7 @@ func reset() -> void:
 	_pulse_slot = 0
 	for side: int in [-1, 1]:
 		_post_up[side] = true
+		_post_fall[side] = 0.0
 		var pn := _post_nodes.get(side) as Node3D
 		if pn != null:
 			pn.position = Vector3(float(side) * POST_HALF_SPAN_M, 0.0, 0.0)
@@ -203,9 +207,11 @@ func break_post(side: int, going: Vector3 = Vector3.BACK) -> void:
 	if body != null:
 		body.collision_layer = 0
 	var local_going := global_transform.basis.inverse() * going
+	_post_dir[s] = -1.0 if local_going.z < 0.0 else 1.0
+	_post_fall[s] = 0.001
 	if _standing:
 		_fall_side = float(s)
-		_fall_dir = -1.0 if local_going.z < 0.0 else 1.0
+		_fall_dir = _post_dir[s]
 		_fall_t = 0.001
 		_standing = false
 		if _mat != null:
@@ -254,19 +260,13 @@ func step(delta: float, ball_pos: Vector3, ball_vel: Vector3, cam_pos: Vector3) 
 		_mat.set_shader_parameter("u_pulse0", _pulses[0])
 		_mat.set_shader_parameter("u_pulse1", _pulses[1])
 
+	for side: int in [-1, 1]:
+		if _post_fall[side] > 0.0 and _post_fall[side] < 1.0:
+			_post_fall[side] = minf(_post_fall[side] + delta / FALL_S, 1.0)
+			_lay_post(side)
 	if not _standing and _fall_t < 1.0:
 		_fall_t = minf(_fall_t + delta / FALL_S, 1.0)
 		var f := _fall_t * _fall_t * (3.0 - 2.0 * _fall_t)
-		var s := -1 if _fall_side < 0.0 else 1
-		var pn := _post_nodes.get(s) as Node3D
-		if pn != null:
-			# Swing the broken post cleanly outward to lie flat beside the road (outside x = -6..6).
-			pn.position = Vector3(
-				lerpf(_fall_side * POST_HALF_SPAN_M, _fall_side * FALL_POST_X_M, f),
-				lerpf(0.0, POST_SIZE_M.x * 0.5, f),
-				lerpf(0.0, _fall_dir * 0.35, f)
-			)
-			pn.rotation = Vector3(_fall_dir * PI * 0.5 * f, 0.0, 0.0)
 		if _bar_node != null:
 			# Crossbar drops and swings outward to rest lengthwise beside the fallen post (outside x = -6..6).
 			_bar_node.position = Vector3(
@@ -279,6 +279,18 @@ func step(delta: float, ball_pos: Vector3, ball_vel: Vector3, cam_pos: Vector3) 
 			_mat.set_shader_parameter("u_fall", _fall_t)
 
 	_last_step_usec = Time.get_ticks_usec() - t0
+
+
+# A broken post swings outward and lies flat beside the road (outside x = -6..6).
+func _lay_post(side: int) -> void:
+	var post := _post_nodes.get(side) as Node3D
+	if post == null:
+		return
+	var fall: float = _post_fall[side]
+	var dir: float = _post_dir[side]
+	var f := fall * fall * (3.0 - 2.0 * fall)
+	post.position = Vector3(lerpf(side * POST_HALF_SPAN_M, side * FALL_POST_X_M, f), POST_SIZE_M.x * 0.5 * f, dir * 0.35 * f)
+	post.rotation = Vector3(dir * PI * 0.5 * f, 0.0, 0.0)
 
 
 func _play_brush(local_x: float, speed: float) -> void:

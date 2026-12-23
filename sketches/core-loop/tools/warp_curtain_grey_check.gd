@@ -9,7 +9,7 @@ extends SceneTree
 #   - CPU step() cost: reports avg, p99, max against unchanged 0.3000 ms budget
 # Drawn mode (env CURTAIN_OUT=<dir>) mounts the curtain in the real stage 5 park and saves 9 views.
 
-const WarpCurtain := preload("res://src/presentation/warp_curtain.gd")
+const WarpCurtain := preload("res://src/world/warp_curtain.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
