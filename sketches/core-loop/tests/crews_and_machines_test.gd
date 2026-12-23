@@ -13,6 +13,8 @@ const CartBody := preload("res://src/world/cart_body.gd")
 # In the real game: machines and the crews at work (world/crews.gd). The cart is solid for a machine, whether the machine runs
 # into it or it into the machine, and goes on. The ball, its line and the lens never meet that body.
 
+const TIMES := 6
+
 var _t := T.new("crews_and_machines_test")
 var _game
 
@@ -57,12 +59,29 @@ func _gap(cart: CartBody, size: Array, machine) -> float:
 	return Vector3(maxf(0.0, absf(here.x) - size[0] * 0.5), above, maxf(0.0, absf(here.z) - size[2] * 0.5)).length() - machine.radius
 
 
-# It starts at `start` and is driven at the cart's middle `hard`, or just stands there.
+# It starts at `start` and is driven at the cart's middle `hard`, or stands there until the cart is on it. A crew begins somewhere
+# else every time, up the slope or down it: the worst of TIMES counts.
 func _meet(who: String, start: Callable, hard: float) -> void:
+	var farthest := -INF
+	var deepest := INF
+	var least := INF
+	for i in TIMES:
+		var met: Dictionary = await _meet_once(start, hard)
+		farthest = maxf(farthest, met.nearest)
+		deepest = minf(deepest, met.nearest)
+		least = minf(least, met.gone)
+	_t.check("%s meets the cart" % who, farthest < 0.7, "%.2f m" % farthest)
+	_t.check("%s is never inside the cart" % who, deepest > -0.25, "%.2f m" % deepest)
+	_t.check("%s does not stop it" % who, least > 4.0, "%.1f m" % least)
+
+
+func _meet_once(start: Callable, hard: float) -> Dictionary:
 	var crew = _game.world.crews.crews[0]
 	var cart: CartBody = _game.world.crews.carts[0]
 	crew.reset()
 	var machine := _place("chaser", start.call())
+	var stands := machine.global_position
+	var waits := hard <= 0.0
 	var nearest := INF
 	var gone := 0.0
 	var last: Vector3 = crew.cart_at
@@ -81,12 +100,16 @@ func _meet(who: String, start: Callable, hard: float) -> void:
 		gone += crew.cart_at.distance_to(last)
 		last = crew.cart_at
 		if is_instance_valid(machine):
-			nearest = minf(nearest, _gap(cart, crew.row.cart.size, machine))
-	_t.check("%s meets the cart" % who, nearest < 0.7, "%.2f m" % nearest)
-	_t.check("%s is never inside the cart" % who, nearest > -0.25, "%.2f m" % nearest)
-	_t.check("%s does not stop it" % who, gone > 4.0, "%.1f m" % gone)
+			var gap := _gap(cart, crew.row.cart.size, machine)
+			nearest = minf(nearest, gap)
+			waits = waits and gap > 0.35
+			if waits:
+				# It would walk to the ball before a slow cart is there.
+				machine.global_position.x = stands.x
+				machine.global_position.z = stands.z
 	_clear()
 	await physics_frame
+	return {"nearest": nearest, "gone": gone}
 
 
 func _check_cart() -> void:
@@ -99,7 +122,7 @@ func _check_cart() -> void:
 	if T.plant_active("--plant-ghost-cart"):
 		cart.set_collision_layer_value(CartBody.LAYER, false)
 	await _meet("a machine that flies at it from the side", func() -> Vector3: return crew.cart_at + crew.cart_way.cross(Vector3.UP) * 6.0, 26.0)
-	await _meet("a machine in its way", func() -> Vector3: return crew.cart_at + crew.cart_way * 7.0, 0.0)
+	await _meet("a machine in its way", func() -> Vector3: return crew.cart_at + crew.cart_way * 5.5, 0.0)
 	await _meet("a machine that comes from in front", func() -> Vector3: return crew.cart_at + crew.cart_way * 9.0, 18.0)
 	_clear()
 	for i in 5:
