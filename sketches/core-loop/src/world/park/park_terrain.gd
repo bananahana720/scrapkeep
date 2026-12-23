@@ -65,6 +65,10 @@ const MESH_LODS := 7
 const MESH_SIZE := 48
 const MAP_TYPES := [2, 0, 1]
 const MAP_GAP_FRAMES := 10
+# Nobody rolls behind a held picture, so an upload may follow the last one sooner.
+const HELD_MAP_GAP_FRAMES := 2
+# And one frame may put several pieces in place.
+const HELD_ATTACH_USEC := 14000
 static var build_tasks := maxi(1, OS.get_processor_count() / 2)
 
 
@@ -168,6 +172,8 @@ var _group := -1
 var _next_region := 0
 var _next_map := 0
 var _map_wait := 0
+var _map_gap := MAP_GAP_FRAMES
+var _held := false
 var _next_tile := 0
 var _tiles_root: Node3D
 var _holders: Array = []
@@ -503,6 +509,13 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 		}
 	}
 """)
+	# A park whose wall a model draws names on the first line the include that draws its floor back behind it.
+	if banks.code.begins_with("// Behind: "):
+		var behind := banks.code.get_slice("\n", 0).trim_prefix("// Behind: ")
+		var at_line := code.find("VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz;")
+		assert(at_line >= 0, "the floor shader no longer places its points as it did")
+		code = code.insert(at_line, "v_vertex = behind_walls(v_vertex);\n\t")
+		code = code.insert(code.find("void vertex()"), '#include "%s"\n' % behind)
 	# A park with a stone of its own brings its functions in a second include, named on the first line.
 	var paint := WORLD_PAINT if not banks.code.begins_with("// Paint: ") else banks.code.get_slice("\n", 0).trim_prefix("// Paint: ")
 	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % paint)
@@ -656,6 +669,18 @@ func _start_build(tasks: int) -> void:
 	_group = WorkerThreadPool.add_group_task(_build_piece_state.bind(_build), PIECES, workers, tasks < 0, "park_terrain build %s" % map_id)
 
 
+# The game stands still behind a picture: this ground goes on building, and faster than beside a rolling ball.
+func build_while_held() -> void:
+	if phase == Phase.READY:
+		return
+	_map_gap = HELD_MAP_GAP_FRAMES
+	_held = true
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	built.connect(func():
+		_held = false
+		process_mode = Node.PROCESS_MODE_INHERIT, CONNECT_ONE_SHOT)
+
+
 func hang_rock(map_id: String, threaded: bool) -> CliffSkin:
 	_skin = CliffSkin.new()
 	add_child(_skin)
@@ -780,7 +805,10 @@ func _pump(block := false) -> void:
 				_adopt_build(_build)
 				phase = Phase.ATTACHING
 		Phase.ATTACHING:
+			var until := Time.get_ticks_usec() + HELD_ATTACH_USEC
 			_attach_step(-1 if block else Time.get_ticks_usec() + ATTACH_BUDGET_USEC)
+			while _held and not block and phase == Phase.ATTACHING and not _shapes_on_their_way() and Time.get_ticks_usec() < until:
+				_attach_step(Time.get_ticks_usec() + ATTACH_BUDGET_USEC)
 
 
 static func hole_floor(hole_bytes: PackedByteArray, floors: PackedFloat32Array, x: float, z: float) -> float:
@@ -1490,7 +1518,7 @@ func _attach_step(deadline: int) -> void:
 	if _next_region < _regions.size():
 		return
 	if _next_map < MAP_TYPES.size():
-		if deadline >= 0 and _map_wait < MAP_GAP_FRAMES:
+		if deadline >= 0 and _map_wait < _map_gap:
 			_map_wait += 1
 			_shapes_ahead(deadline)
 			return
@@ -1523,6 +1551,10 @@ func _attach_step(deadline: int) -> void:
 
 static func tile_fits(added: int, now: int, deadline: int, last_usec: int) -> bool:
 	return added < TILES_PER_FRAME and now <= deadline and (added == 0 or now + last_usec <= deadline)
+
+
+func _shapes_on_their_way() -> bool:
+	return _shape_group != -1 and not WorkerThreadPool.is_group_task_completed(_shape_group)
 
 
 func _shapes_ahead(deadline: int) -> bool:

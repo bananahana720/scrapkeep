@@ -11,6 +11,7 @@ const Warden := preload("res://src/combat/warden.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Director := preload("res://src/world/director.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
+const RunTier := preload("res://src/core/run_tier.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const PRESSURE_ZERO := ["pack.lead_by_stage", "pack.crew_extra_by_stage", "pack.flank_by_stage", "ground.churn_by_stage", "hazard.boil_by_stage"]
 # Dials whose default is tuned for world 1 by wave 37 (ruling cu), one line a unit; each value is pinned in _rules.
@@ -28,6 +29,7 @@ const W37_TUNED := [
 	"mobs.interval_scale_by_stage",  # W1-31: the flume's crowd comes sooner
 ]
 const T := preload("res://tests/support/t.gd")
+const MIND_BLOW_MOST := 0.35
 
 # The difficulty dials (src/core/challenge_dials.gd): defaults, parsing, the 0.6 s tell floor, damage
 # and combo on the real Waking and Mind. The byte-identity proof for default dials is
@@ -59,14 +61,32 @@ func _raw_identity() -> float:
 	return v
 
 
+# The Mind hits harder from phase to phase. Full health is what a player usually has in its world.
+# An armoured ball never loses more than about a third of it to one blow, on the hardest run too; on a first run neither
+# does a ball without armour.
+func _mind_damage() -> void:
+	_t.eq("the Mind's blows grow from phase to phase", ChallengeDials.value("mind.damage_by_phase"), [1.0, 1.125, 1.5, 1.5])
+	var worst := 0.0
+	var bare := 0.0
+	for phase in range(1, 5):
+		var blow := DamageRule.BIG_HIT_SHARE * ChallengeDials.damage("mind", 1.0, phase)
+		bare = maxf(bare, blow)
+		for tier: int in RunTier.LADDER:
+			var harder := float(RunTier.LADDER[tier].get("mind.damage_mult", 1.0))
+			worst = maxf(worst, blow * harder * (1.0 - DamageRule.ARMOUR_SHARE))
+	_t.check("no blow of the Mind takes more than 35 % of an armoured ball's health", worst <= MIND_BLOW_MOST, "%.1f %%" % (worst * 100.0))
+	_t.check("nor of a ball without armour on a first run", bare <= MIND_BLOW_MOST, "%.1f %%" % (bare * 100.0))
+
+
 func _rules() -> void:
 	_t.eq("no override: describe is empty", ChallengeDials.describe(), {})
 	for key in ChallengeDials.DEFAULTS:
 		if not ChallengeDials.value(key) == ChallengeDials.DEFAULTS[key]:
 			_t.check("default " + key, false)
 	_t.eq("default damage_by_phase", ChallengeDials.value("waking.damage_by_phase"), ChallengeDials.ONES4)
-	_t.near("default damage is the base: the damage rule sizes the hit", ChallengeDials.damage("mind", 10.0, 2), 10.0, 1e-6)
-	# Brindle's periods ship tuned (Spillway PR, W46-S1); its damage, and every other key, is identity.
+	_t.near("default damage is the base: the damage rule sizes the hit", ChallengeDials.damage("waking", 10.0, 2), 10.0, 1e-6)
+	_mind_damage()
+	# Brindle's periods ship tuned (Spillway PR, W46-S1); its damage, and every other key but the Mind's damage, is identity.
 	_t.eq("brindle tuned period_by_phase", ChallengeDials.value("brindle.period_by_phase"), [0.6, 0.35, 0.5, 1.0])
 	_t.eq("brindle damage_by_phase is identity", ChallengeDials.value("brindle.damage_by_phase"), ChallengeDials.ONES4)
 	_t.near("tuned Requisition period", ChallengeDials.period("brindle", Rules.CRANE_PERIOD, 1), Rules.CRANE_PERIOD * 0.6, 1e-6)
@@ -81,7 +101,7 @@ func _rules() -> void:
 		# The tuned lists, and the fight-phase follow-up counts (a count, not a multiplier; Andrew's
 		# 23 Oct phase ruling sets them, fight_phases.gd).
 		# The silt boils ship on world 1 (pack pressure E, 24 Oct); W46-S1 raises the world 1 lead defaults.
-		if key in ["brindle.period_by_phase", "brindle.follow_ups_by_phase", "waking.period_by_phase", "mind.period_by_phase", "hazard.boil_by_stage", "pack.lead_by_stage", "pack.lead_cruise_by_stage"]:
+		if key in ["brindle.period_by_phase", "brindle.follow_ups_by_phase", "waking.period_by_phase", "mind.period_by_phase", "mind.damage_by_phase", "hazard.boil_by_stage", "pack.lead_by_stage", "pack.lead_cruise_by_stage"]:
 			continue
 		# World 1's hazards hit enemies too (W44, PR 1123), an on/off flag pinned below.
 		if key == "hazard.hits_enemies_by_stage":
@@ -234,11 +254,7 @@ func _run() -> void:
 		await physics_frame
 	Harness.boot(_game)
 	_game.ctx.events.player_hit.connect(func(amount: float, source: String): _hits.append([source, amount]))
-	await _hazard("The Waking", 2, "waking", "cave_in", "waking_cave_in")
-	await _combo("The Waking", 2, "waking")
-	await _period("The Waking", 2, "waking", ChallengeDials.period("waking", Waking.ATTACK_PERIOD, 1))
-	await _waking_punish()
-	await _waking_clock_after_jam()
+	await _waking_dials()
 	await _hazard("The Mind", 3, "mind", "rush", "mind_rush")
 	_plate_window()
 	_game.free()
@@ -293,119 +309,33 @@ func _plate_window() -> void:
 	ChallengeDials.reset()
 
 
-# combo=1 queues one extra attack a warning gap after the lead, then the normal period resumes.
-func _combo(label: String, world: int, boss: String) -> void:
-	var mod = Harness.module(_game, world)
-	ChallengeDials.set_overrides({boss + ".combo": 1.0})
-	mod._clear_attacks()
-	mod._combo_left = -1
-	mod.clock = 100.0
-	mod._attack_clock = 0.0
-	var start: int = mod.attack_count
-	var at: Array = []
-	var frames := 0
-	var last: int = start
-	while frames < 90 * 12 and at.size() < 3:
-		await physics_frame
-		frames += 1
-		if mod.attack_count != last:
-			last = mod.attack_count
-			at.append(frames)
-	_t.check(label + " combo=1 commits three attacks (lead, follow-up, next period)", at.size() == 3, str(at))
-	if at.size() == 3:
-		var gap := float(at[1] - at[0]) / 90.0
-		_t.check(label + " follow-up comes a warning gap after the lead", gap >= ChallengeDials.WARN_GAP - 0.001 and gap <= ChallengeDials.WARN_GAP + 0.05, "%.3f s" % gap)
-		var rest := float(at[2] - at[1]) / 90.0
-		_t.check(label + " normal period resumes after the follow-up", rest > 2.0, "%.3f s" % rest)
-	if not "warnings" in mod:
-		ChallengeDials.reset()
-		return  # the Mind has no warning log: its follow-up is the 0.2 s attack clock above
-	var gaps: Array = []
-	for i in range(1, mod.warnings.size()):
-		gaps.append(mod.warnings[i]["at"] - mod.warnings[i - 1]["at"])
-	_t.check(label + " no two warnings within the gap", gaps.all(func(g): return g >= WakingAttacks.GAP - 0.001), str(gaps))
-	ChallengeDials.reset()
-
-
-# period_mult 2 doubles the clock set when an attack commits.
-func _period(label: String, world: int, boss: String, base: float) -> void:
-	var mod = Harness.module(_game, world)
-	mod._clear_attacks()
-	mod._combo_left = -1
+# Every dial of the Waking reaches its floor when the arena is entered, and a bite on a parked ball
+# hurts by the damage dial. What pace, warning, combo and repair then do is in waking_floors_test.
+func _waking_dials() -> void:
+	Harness.enter_world(_game, 2)
+	var mod = Harness.module(_game, 2)
+	var base := DamageRule.marked(float(_game.flow.boss_row(2).big_hit))
 	for mult in [1.0, 2.0]:
-		ChallengeDials.set_overrides({boss + ".period_mult": mult})
-		mod.clock = 100.0
-		mod._attack_clock = 0.0
-		var seen: int = mod.attack_count
-		var frames := 0
-		while mod.attack_count == seen and frames < 90 * 3:
+		ChallengeDials.set_overrides({"waking.damage_mult": mult, "waking.period_mult": 1.0 / mult, "waking.combo": mult - 1.0,
+			"waking.punish_mult": 1.0 / mult, "waking.tell_mult": 1.0 / mult})
+		mod.exit_arena()
+		mod.enter_arena(Vector3.ZERO)
+		_game.run.max_hp = 100000.0
+		_game.run.hp = 100000.0
+		var f = mod.floors
+		_t.near("the Waking's pace x%.0f" % mult, f.pace, 1.0 / mult)
+		_t.eq("the Waking's follow-ups x%.0f" % mult, f.chain, int(mult) - 1)
+		_t.near("the crew's time x%.0f" % mult, f.patch_time, Waking.WakingFloors.PATCH_SECONDS / mult)
+		_t.near("the Waking's warning x%.0f never drops under what a person needs" % mult, f.warns.bite, Waking.WakingFloors.BITE_WARN - (0.0 if mult == 1.0 else Waking.WakingFloors.SPARE))
+		_hits.clear()
+		var parked: Vector3 = mod.arena_center() + Vector3.BACK * 18.0
+		parked.y = mod.ground_height_at(parked) + 1.0
+		_game.ctx.player.reset_to(parked, Vector3.ZERO)
+		for frame in 90 * 12:
 			await physics_frame
-			frames += 1
-		_t.check("%s period x%.0f" % [label, mult], mod.attack_count != seen and absf(mod._attack_clock - base * mult) < 0.05,
-				"%.3f s, want %.1f" % [mod._attack_clock, base * mult])
-		mod._clear_attacks()
-	ChallengeDials.reset()
-
-
-# The bore's jam lasts BORE_JAM x punish_mult and ends a combo; the breach window scales and ends one.
-func _waking_punish() -> void:
-	var mod = Harness.module(_game, 2)
-	var center: Vector3 = Vector3(mod._center.x, mod._top(), mod._center.z)
-	mod._attack_clock = 1.0e9
-	mod._clear_attacks()
-	ChallengeDials.set_overrides({"waking.punish_mult": 2.0, "waking.combo": 2.0})
-	mod._combo_left = 2
-	var d := {"family": "bore", "family_index": 3, "id": "waking_bore_0", "shape": "annulus", "type": Threat.Type.INSTANT,
-		"warn": 1.0, "live": 1.0, "height": WakingAttacks.HEIGHT, "at": center, "band": Vector2(0.0, 6.0), "delay": 0.0}
-	var h = MindAttacks.build(d)
-	h.ground = Callable(mod, "ground_height_at")
-	mod.ctx.root.add_child(h)
-	mod.attacks.append({"hazards": [h], "family": "bore", "landed": false, "descs": [d]})
-	var frames := 0
-	while not h.is_live() and frames < 90 * 3:
-		await physics_frame
-		frames += 1
-	await physics_frame
-	var left: float = mod._jammed_until - mod.clock
-	_t.check("the bore jam lasts BORE_JAM x2", mod.jammed() and left >= Waking.BORE_JAM * 2.0 and left <= Waking.BORE_JAM * 2.0 + 1.1, "%.2f s" % left)
-	_t.eq("the jam drops the owed combo", mod._combo_left, -1)
-	mod._clear_attacks()
-	# The breach window: a slam 3 s after a floor drop is outside the 2 s default and inside x2.
-	mod.warden.set("_staggered", false)
-	for mult in [1.0, 2.0]:
-		ChallengeDials.set_overrides({"waking.punish_mult": mult})
-		mod._combo_left = 2
-		mod._dropped_at = mod.clock - 3.0
-		mod._on_enemy_struck(mod.warden, "slam", 1.0)
-		_t.eq("breach window x%.0f %s the owed combo" % [mult, "keeps" if mult == 1.0 else "drops"], mod._combo_left, 2 if mult == 1.0 else -1)
-	ChallengeDials.reset()
-
-
-# With follow-ups owed, a bore jam pushes the attack clock back to the normal period: no commit
-# sooner than that inside the jam, not one 0.2 s later.
-func _waking_clock_after_jam() -> void:
-	var mod = Harness.module(_game, 2)
-	var center: Vector3 = Vector3(mod._center.x, mod._top(), mod._center.z)
-	mod._clear_attacks()
-	ChallengeDials.set_overrides({"waking.combo": 2.0})
-	mod.clock = 100.0
-	mod._attack_clock = 1.0e9
-	var d := {"family": "bore", "family_index": 3, "id": "waking_bore_0", "shape": "annulus", "type": Threat.Type.INSTANT,
-		"warn": 1.0, "live": 1.0, "height": WakingAttacks.HEIGHT, "at": center, "band": Vector2(0.0, 6.0), "delay": 0.0}
-	var h = MindAttacks.build(d)
-	h.ground = Callable(mod, "ground_height_at")
-	mod.ctx.root.add_child(h)
-	mod.attacks.append({"hazards": [h], "family": "bore", "landed": false, "descs": [d]})
-	var frames := 0
-	while not h.is_live() and frames < 90 * 3:
-		await physics_frame
-		frames += 1
-	mod._combo_left = 2
-	mod._attack_clock = ChallengeDials.WARN_GAP
-	var seen: int = mod.attack_count
-	for i in int(2.5 * 90.0):
-		await physics_frame
-	_t.eq("no attack commits for 2.5 s after a jam with a combo owed", mod.attack_count, seen)
-	_t.check("the clock was pushed back to the normal period", mod._attack_clock > 0.25, "%.2f s left" % mod._attack_clock)
-	mod._clear_attacks()
+			if not _hits.is_empty():
+				break
+		_t.check("The Waking bites a parked ball at x%.0f" % mult, _hits.size() == 1 and _hits[0][0] == "waking_bite", str(_hits))
+		_t.near("the bite is %.0f x %.0f" % [base, mult], float(_hits[0][1]) if not _hits.is_empty() else -1.0, base * mult)
+	mod.exit_arena()
 	ChallengeDials.reset()

@@ -46,6 +46,9 @@ const GRAPPLE_HANDLE_MASK := 1 << 12
 const HANDLES := &"grapple_handles"
 # On a tall machine that is hooked at its own position: where its visible body below that place begins, in the world.
 const BODY_FROM := &"hook_body_from"
+# Parts an enemy wears in the open: plain nodes in WORN_GROUP. A hook tears one off and lets go.
+const WORN := &"grapple_worn"
+const WORN_GROUP := &"grapple_worn_part"
 const STAKE_MASK := 128
 const STAKE_GROUP := "sable_stake"
 
@@ -503,6 +506,15 @@ static func hookable_body(body) -> bool:
 # A body that lists handles is hooked by them and never by its own shell.
 static func handles_of(body) -> Array:
 	return body.get_meta(HANDLES) if _live_enemy(body) and body.has_meta(HANDLES) else []
+
+
+# A body that wears parts is still hooked by its own shell.
+static func worn_by(body) -> Array:
+	return body.get_meta(WORN).filter(is_worn) if _live_enemy(body) and body.has_meta(WORN) else []
+
+
+static func is_worn(node) -> bool:
+	return is_instance_valid(node) and node.is_in_group(WORN_GROUP)
 
 
 static func _live_enemy(body) -> bool:

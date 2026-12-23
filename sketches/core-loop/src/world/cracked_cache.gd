@@ -317,7 +317,7 @@ func crumble() -> void:
 	_wall.position += Vector3.DOWN * 400.0
 	_wall.visible = false
 	if not _front_state.is_empty():
-		SecretFronts.break_open(self, _front_state, self, Callable(), ctx.player.state.velocity)
+		SecretFronts.break_open(self, _front_state, self, Callable(), ctx.player.state.velocity, ctx.player.ball_position())
 	if spec.has("risk"):
 		if UiTokens.reduced_motion or not is_inside_tree():
 			_lower_shutter(1.0)

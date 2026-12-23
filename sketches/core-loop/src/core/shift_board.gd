@@ -7,7 +7,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const RowCheck := preload("res://src/core/row_check.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 
-const FIELDS := ["name", "text", "when", "stamp", "pays", "pilot"]
+const FIELDS := ["name", "text", "when", "stamp", "pays", "pilot", "any_win"]
 const WORLD_FIELDS := ["name", "text", "when", "stamp", "pays", "pilot", "act", "gate_rung", "hidden_until_stamped"]
 const PAY_KINDS := ["pilot", "cosmetic", "item", "tune", "option"]
 const WORLD_PAY_KINDS := ["pilot", "cosmetic", "item", "tune", "option", "mark"]
@@ -17,7 +17,7 @@ const TEXT_WORDS := 12
 const PUNCH_STAT := "shift.punches"
 
 const RUNGS := {
-	"clock_in": {"name": "Clocked In", "text": "Finish your first shift, however it ends.",
+	"clock_in": {"name": "Clocked In", "text": "Finish your first shift, however it ends.", "any_win": true,
 		"when": {"earned": "ach_d7_salt_skip"}, "stamp": "CLOCKED IN", "pays": {"cosmetic": "trail_salt_skip"}},
 	"first_warden": {"name": "Warden Breaker", "text": "Break a Warden's core in the Spillway.",
 		"when": {"earned": "warden_broken"}, "stamp": "LOGGED", "pays": {"cosmetic": "paint_any_night"}},
@@ -158,8 +158,12 @@ static func shown(id: String, profile, sitting := false) -> bool:
 	return (def != null and def.starter) or (profile != null and profile.has_pilot(pilot))
 
 
-static func next_rung(profile, sitting := false) -> String:
+# A row marked any_win is done by winning, and may be marked off only after the page is drawn, so a run
+# that was just `won` is not told to try it. Every other row waits for its own mark.
+static func next_rung(profile, sitting := false, won := false) -> String:
 	for id in RUNGS:
+		if won and RUNGS[id].get("any_win", false):
+			continue
 		if shown(id, profile, sitting) and not stamped(id, profile):
 			return id
 	return ""
@@ -315,10 +319,10 @@ static func _deeds_sentence(ids: Array) -> String:
 	return "You %smarked off %s on the shift board." % ["clocked in and " if clocked else "", list]
 
 
-static func reading(profile, sitting := false) -> Dictionary:
+static func reading(profile, sitting := false, won := false) -> Dictionary:
 	var shown_ids: Array = RUNGS.keys().filter(func(id): return shown(id, profile, sitting))
 	var done: Array = shown_ids.filter(func(id): return stamped(id, profile))
-	var next := next_rung(profile, sitting)
+	var next := next_rung(profile, sitting, won)
 	var out := {"stamped": done.size(), "shown": shown_ids.size(), "next": next, "next_name": "", "next_text": "",
 		"next_pays": "", "holes": holes_on_card(profile), "holes_max": int(TIME_CARD["holes"]),
 		"card_next": "", "items_open": opened_items(profile).size()}

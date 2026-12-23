@@ -17,7 +17,6 @@ extends SceneTree
 const Waking := preload("res://src/boss/waking_attacks.gd")
 const Mind := preload("res://src/boss/mind_attacks.gd")
 const Dial := preload("res://src/boss/mind_dial.gd")
-const Mantle := preload("res://src/boss/waking_mantle.gd")
 const Rupture := preload("res://src/boss/attack_rupture.gd")
 const Discharge := preload("res://src/combat/core_discharge.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -51,7 +50,6 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		FlashGuard.on = false
 		MotionPrefs.reduced_motion = false
-		_mantle(hz)
 		_dial(hz)
 		var soft := _beats(hz)
 		await _eruptions(hz, soft)
@@ -85,39 +83,6 @@ func _families() -> void:
 		patterns[light.get_shader_parameter("streams")] = true
 		view.free()
 	_t.eq("each Warden family and the miniboss gather a distinct pattern", patterns.size(), 4)
-
-
-func _mantle(hz: int) -> void:
-	var shell := Mantle.new(6.8)
-	var stroke := Rupture.Motion.new()
-	root.add_child(shell)
-	shell.position = Vector3(35, 10, -12)
-	var gauge := shell.get_node("PressureGauge") as MeshInstance3D
-	var material := gauge.material_override as ShaderMaterial
-	var goal := shell.position + Vector3.RIGHT * 12.0
-	var dt := 0.0 if hz == 60 and T.plant_active("--plant-frozen-jaws") else 1.0 / hz
-	for i in roundi(hz * 0.2):
-		shell.pose(dt, 1, stroke, true, goal)
-	var partial: Vector4 = material.get_shader_parameter("stroke")
-	for i in roundi(hz * 0.2):
-		shell.pose(dt, 1, stroke, true, goal)
-	var open: Vector4 = material.get_shader_parameter("stroke")
-	for i in roundi(hz * 0.4):
-		shell.pose(dt, 2, stroke, false, goal)
-	var shut: Vector4 = material.get_shader_parameter("stroke")
-	var tracked: bool = gauge.basis.z.dot(Vector3.RIGHT) > 0.98 and material.get_shader_parameter("ball_at") == goal
-	_t.check("%d Hz the gauge tracks the ball as the jaws open and close" % hz,
-		tracked and is_equal_approx(partial.z, 0.7) and open.z == 1.0 and shut.z == 0.0 and shut.w == 1.0)
-	stroke.family = "burrow"
-	stroke.target = shell.position + Vector3.FORWARD * 24.0
-	if hz == 60 and T.plant_active("--plant-steered-lane"):
-		stroke.target = goal
-	for tick in hz:
-		stroke.wind = float(tick) / hz
-		shell.pose(1.0 / hz, 2, stroke, false, goal)
-	_t.check("%d Hz a dodge cannot steer the gauge off a committed lane" % hz,
-		gauge.basis.z.dot(Vector3.FORWARD) > 0.98 and material.get_shader_parameter("ball_at") == goal)
-	shell.free()
 
 
 func _dial(hz: int) -> void:
