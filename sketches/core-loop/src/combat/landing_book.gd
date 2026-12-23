@@ -4,17 +4,20 @@ extends RefCounted
 # Against a slow ball no two hits are booked closer than the stage's gap. Time is
 # counted in physics ticks, scaled by the time scale, so every tick rate agrees.
 
+const ChallengeDials := preload("res://src/core/challenge_dials.gd")
+
 # Stage 1 to 6: warning before a hit, least time between two hits, attackers at
 # once, small machines that may attack at once while a Warden or boss is awake,
 # the width of the arc the pack leaves open, and the share of the standard hull
 # (core/damage_rule.gd) an ordinary hit costs (rolling or stopped).
+# "glance" is how much of that a ball at cruising speed still pays, 0 for nothing.
 const STAGES := [
-	{"warn": 1.5, "gap": 0.6, "attackers": 3, "in_fight": 3, "exit_deg": 90.0, "hit": 0.10},
-	{"warn": 1.4, "gap": 0.55, "attackers": 3, "in_fight": 3, "exit_deg": 84.0, "hit": 0.12},
-	{"warn": 1.3, "gap": 0.45, "attackers": 3, "in_fight": 3, "exit_deg": 78.0, "hit": 0.13},
-	{"warn": 1.2, "gap": 0.45, "attackers": 3, "in_fight": 3, "exit_deg": 72.0, "hit": 0.14},
-	{"warn": 1.1, "gap": 0.4, "attackers": 4, "in_fight": 3, "exit_deg": 66.0, "hit": 0.15},
-	{"warn": 1.0, "gap": 0.35, "attackers": 4, "in_fight": 3, "exit_deg": 60.0, "hit": 0.16},
+	{"warn": 1.5, "gap": 0.6, "attackers": 3, "in_fight": 3, "exit_deg": 90.0, "hit": 0.10, "glance": 0.0},
+	{"warn": 1.4, "gap": 0.55, "attackers": 3, "in_fight": 3, "exit_deg": 84.0, "hit": 0.12, "glance": 0.0},
+	{"warn": 1.3, "gap": 0.45, "attackers": 3, "in_fight": 3, "exit_deg": 78.0, "hit": 0.13, "glance": 0.0},
+	{"warn": 1.2, "gap": 0.45, "attackers": 3, "in_fight": 3, "exit_deg": 72.0, "hit": 0.14, "glance": 0.0},
+	{"warn": 1.1, "gap": 0.4, "attackers": 4, "in_fight": 3, "exit_deg": 66.0, "hit": 0.15, "glance": 0.0},
+	{"warn": 1.0, "gap": 0.35, "attackers": 4, "in_fight": 3, "exit_deg": 60.0, "hit": 0.16, "glance": 0.0},
 ]
 # How late a hit may run before its booking has to move.
 const LATE_S := 0.05
@@ -50,6 +53,8 @@ static var _anchor := Vector3.ZERO
 static var _ball_at := Vector3.ZERO
 static var _exit_yaw := INF
 static var _loose := 0
+# A booking's number for one attacker and slot, in the order first asked for.
+static var _serials := {}
 static var _big_fight := false
 
 
@@ -57,6 +62,7 @@ static func _reset() -> void:
 	_clock = 0.0
 	_seen_frame = -1
 	_entries = {}
+	_serials = {}
 	_last_hit = -INF
 	_stage = 1
 	_slow_since = -INF
@@ -93,6 +99,11 @@ static func row() -> Dictionary:
 
 static func hit_share(stage: int) -> float:
 	return STAGES[clampi(stage, 1, STAGES.size()) - 1].hit
+
+
+# A run may ask for another share: --tune=mobs.glance_share_by_stage=0.25/0.25/0.25/0.25/0.25/0.25
+static func glance_share(stage: int) -> float:
+	return ChallengeDials.by_stage_or("mobs.glance_share_by_stage", stage, STAGES[clampi(stage, 1, STAGES.size()) - 1].glance)
 
 
 static func slow() -> bool:
@@ -141,7 +152,7 @@ static func watch(at: Vector3, speed: float, mounted_now: bool, stage: int, big_
 
 
 static func _key(unit: Object, slot: int) -> int:
-	return unit.get_instance_id() * 4 + slot
+	return _serials.get_or_add([unit.get_instance_id(), slot], _serials.size() + 1)
 
 
 static func entry_of(unit: Object, slot := MAIN) -> Dictionary:
@@ -174,13 +185,13 @@ static func reserve(unit: Node3D, lead: float, slot := MAIN) -> void:
 # Later reservations keep their distance from it.
 static func claim(unit: Node3D, lead: float, slot := MAIN, big := false) -> void:
 	var t := now()
-	_write(unit, slot, t + ticks(lead), t, big)
+	_write(unit, slot, t + ticks(lead), t, true, big)
 
 
-static func _write(unit: Node3D, slot: int, at: float, booked: float, big := false) -> void:
+static func _write(unit: Node3D, slot: int, at: float, booked: float, started := false, big := false) -> void:
 	var key := _key(unit, slot)
-	_entries[key] = {"id": key, "unit": unit, "by": unit.get_instance_id(), "tick": at, "booked": booked,
-		"from": unit.global_position, "loose": false, "big": big}
+	_entries[key] = {"id": key, "unit": unit, "tick": at, "booked": booked, "from": unit.global_position, "loose": false,
+		"by": unit.get_instance_id(), "pack": int(unit.get_meta("pack_seq", -1)), "started": started, "big": big}
 
 
 static func due(unit: Object, lead: float, slot := MAIN) -> bool:
@@ -228,6 +239,7 @@ static func loose(unit: Object, slot := MAIN) -> void:
 	_loose += 1
 	entry.id = -_loose
 	entry.loose = true
+	entry.started = true
 	_entries[entry.id] = entry
 
 
@@ -248,6 +260,16 @@ static func pending() -> int:
 		if entry.tick > t:
 			count += 1
 	return count
+
+
+# Who in this pack has a blow on its way that has not landed, a shell in the air included.
+static func on_their_way(pack: int) -> Array:
+	var t := now()
+	var out: Array = []
+	for entry in _entries.values():
+		if entry.pack == pack and entry.started and entry.tick > t:
+			out.append(entry.by)
+	return out
 
 
 # How many small machines may attack at once, or 0 while no Warden or boss is awake.
@@ -350,10 +372,18 @@ static func around(point: Vector3, spin: float) -> Vector3:
 		var off := angle_difference(_exit_yaw, yaw_to(point))
 		var clear := absf(off) - exit_half()
 		if clear < 0.25:
-			return side * (signf(off) if off != 0.0 else spin)
+			return side * side_from(point, spin)
 		if clear < 0.5 and spin * off < 0.0:
 			return Vector3.ZERO
 	return side * spin * 0.45
+
+
+# Which way round leads away from the way out, or `spin` while there is none.
+static func side_from(point: Vector3, spin: float) -> float:
+	if not exit_open():
+		return spin
+	var off := angle_difference(_exit_yaw, yaw_to(point))
+	return signf(off) if off != 0.0 else spin
 
 
 # On a mount the way out is where the launch goes. On the ground it is the open

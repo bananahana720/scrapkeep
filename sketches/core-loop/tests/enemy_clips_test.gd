@@ -422,6 +422,8 @@ func _no_double_windup() -> void:
 	var before_idle := EnemyMotion.headless_idle
 	EnemyMotion.headless_idle = true
 	root.remove_meta("attack_budget_last")
+	# A ball still rolling from the last check outruns the chaser.
+	_game.player.reset_to(_game.player.ball_position())
 	var enemy = _spawn("chaser")
 	enemy.global_position = _game.player.ball_position() + Vector3(0.0, 0.0, 4.0)
 	var seated_wound := false
@@ -442,6 +444,7 @@ func _no_double_windup() -> void:
 	# Planted-fault control: unseated chaser (headless = false) tilts reaction_pivot via WindupPoses.
 	EnemyClips.headless = false
 	root.remove_meta("attack_budget_last")
+	_game.player.reset_to(_game.player.ball_position())
 	var unseated = _spawn("chaser")
 	unseated.global_position = _game.player.ball_position() + Vector3(0.0, 0.0, 4.0)
 	var unseated_wound := false

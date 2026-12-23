@@ -494,8 +494,9 @@ const KEST_FUSE_TRACE_HOLD_S := 3.0
 const KEST_FUSE_TRACE_RAYS := 9
 
 const CLAMP_SEIZE_SECONDS := 0.6
-const CLAMP_HURL_SPEED := 30.0
-const CLAMP_HURL_FLIGHT_SECONDS := 0.75
+# The claw alone moves a hurled body. This pace and time carry it about 49 m, under SolidWatch.LIMIT_MPS.
+const CLAMP_HURL_SPEED := 54.0
+const CLAMP_HURL_FLIGHT_SECONDS := 0.9
 const CLAMP_HURL_HOLD_OFFSET := 2.4
 const CLAMP_HURL_MAX_WEIGHT := 2.0
 const CLAMP_HURL_BOWL_RADIUS := 2.2

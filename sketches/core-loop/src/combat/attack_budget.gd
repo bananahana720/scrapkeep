@@ -3,9 +3,13 @@ extends RefCounted
 # A slow ball books each attack by when it lands (LandingBook); a rolling one is
 # paced by when attacks start.
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const PackMind := preload("res://src/combat/pack_mind.gd")
 const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
+const Roster := preload("res://src/combat/roster.gd")
 
+# The most marks one pack has on the ground at once.
+const MARKS_OF_A_PACK := 2
 const START := 6
 const PER_HEFT_CLASS := 1
 const PER_WORLD := 2
@@ -47,6 +51,7 @@ static func _reset() -> void:
 	_hold_until = -INF
 	_coming_in.clear()
 	LandingBook._reset()
+	PackMind.forget_all()
 	WaitingPlaces._reset()
 
 
@@ -56,6 +61,7 @@ static func reset_tree(tree: SceneTree) -> void:
 	_hold_until = -INF
 	_coming_in.clear()
 	LandingBook._reset()
+	PackMind.forget_all()
 	WaitingPlaces._reset()
 	if tree == null:
 		return
@@ -204,10 +210,13 @@ static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 	if LandingBook.slow() and hurts:
 		return _ask_slow(unit, tree, lead)
 	_drop_reservation(unit)
+	var joins := _joins_volley(unit, tree)
+	if not (_room(unit) if joins else _its_turn(unit)):
+		withdraw(unit)
+		return false
 	_queue(unit)
 	if cap_for(unit) - attackers(tree) <= 0 or not _fight_room(unit, tree):
 		return false
-	var joins := _joins_volley(unit, tree)
 	if not joins:
 		if not _gap_open(tree):
 			return false
@@ -223,9 +232,33 @@ static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 		_volley_count = 1
 	tree.root.set_meta(LAST_META, Engine.get_physics_frames())
 	tree.root.set_meta(VOLLEY_META, volley)
+	_take_turn(unit, lead)
 	if hurts:
 		LandingBook.claim(unit as Node3D, lead)
 	return true
+
+
+static func _its_turn(unit: Node) -> bool:
+	return _room(unit) and PackMind.may(unit as Node3D, int(unit.get_meta(PACK_META, -1)), unit.get("target"))
+
+
+static func _take_turn(unit: Node, lead: float) -> void:
+	PackMind.took(unit as Node3D, int(unit.get_meta(PACK_META, -1)), unit.get("target"), lead)
+
+
+# Whether one more mark of this pack may go on the ground.
+static func _room(unit: Node) -> bool:
+	var pack := int(unit.get_meta(PACK_META, -1))
+	if pack < 0:
+		return true
+	var out := {}
+	for other in unit.get_tree().get_nodes_in_group(ATTACKING):
+		if int(other.get_meta(PACK_META, -1)) == pack:
+			out[other.get_instance_id()] = true
+	for id in LandingBook.on_their_way(pack):
+		out[id] = true
+	out.erase(unit.get_instance_id())
+	return out.size() < MARKS_OF_A_PACK
 
 
 static func _ask_slow(unit: Node, tree: SceneTree, lead: float) -> bool:
@@ -239,9 +272,10 @@ static func _ask_slow(unit: Node, tree: SceneTree, lead: float) -> bool:
 		unit.remove_from_group(WAITING)
 		_invalidate_head(tree, HEAD_META, unit)
 		LandingBook.reserve(unit as Node3D, lead)
-	if not LandingBook.due(unit, lead) or not LandingBook.keeps_gap(unit as Node3D, lead):
+	if not LandingBook.due(unit, lead) or not _its_turn(unit) or not LandingBook.keeps_gap(unit as Node3D, lead):
 		return false
 	unit.add_to_group(ATTACKING)
+	_take_turn(unit, lead)
 	_stamp(unit, tree)
 	return true
 
@@ -271,7 +305,7 @@ static func ask_if_slow(unit: Node, lead: float) -> bool:
 		return _ask_slow(unit, unit.get_tree(), lead)
 	if not unit.is_in_group(ATTACKING):
 		withdraw(unit)
-		if not _fight_room(unit, unit.get_tree()):
+		if not _room(unit) or not _fight_room(unit, unit.get_tree()):
 			return false
 		LandingBook.claim(unit as Node3D, lead)
 	return true
@@ -386,9 +420,10 @@ static func volley_of(unit: Node) -> Array:
 	return [pack, String(unit.get("kind"))] if pack >= 0 else [-1, unit.get_instance_id()]
 
 
+# Kinds whose row says "volley" strike with their pack mate, as one blow to dodge once. All others take turns.
 static func _joins_volley(unit: Node, tree: SceneTree) -> bool:
 	return not _gap_open(tree) and _volley_count < MAX_VOLLEY_JOIN and int(unit.get_meta(PACK_META, -1)) >= 0 \
-		and tree.root.get_meta(VOLLEY_META, []) == volley_of(unit)
+		and tree.root.get_meta(VOLLEY_META, []) == volley_of(unit) and bool(Roster.row(String(unit.get("kind"))).get("volley", false))
 
 
 static func withdraw(unit: Node) -> void:
@@ -429,6 +464,7 @@ static func clocked_out(unit: Node) -> bool:
 
 # The attack is over or broken off: whatever had not landed never will.
 static func release(unit: Node) -> void:
+	PackMind.ended(unit as Node3D, int(unit.get_meta(PACK_META, -1)))
 	if unit.is_in_group(ATTACKING):
 		unit.remove_from_group(ATTACKING)
 	LandingBook.cancel(unit)

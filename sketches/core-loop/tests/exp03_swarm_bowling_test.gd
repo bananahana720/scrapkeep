@@ -3,7 +3,6 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const SwarmRemnant := preload("res://src/combat/swarm_remnant.gd")
-const Chaser := preload("res://src/combat/chaser.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 
 const ENTRY_SPEED := 22.0
@@ -29,9 +28,12 @@ func _run() -> void:
 	_t.check("EXP-03 Variant A preserves heavy-elite rebound feel at base heft",
 		bool(variant_a["elite_rebounded"]),
 		str(variant_a))
-	_t.check("EXP-03 Variant B loses speed on 0.7 swarmers at heft=1.0 (<90%) OR breaks heavy-elite feel at heft=2.0 vs Variant A",
-		float(variant_b_low["retained_pct"]) < 90.0 and bool(variant_b_high_heft["variant_a_rebound_kept"]) and not bool(variant_b_high_heft["variant_b_rebound_kept"]),
-		"b_low_retained=%.2f%% high_heft=%s" % [float(variant_b_low["retained_pct"]), str(variant_b_high_heft)])
+	_t.check("EXP-03 a 0.7 swarmer the bow leaves gives way, so it does not drag the ball either",
+		float(variant_b_low["retained_pct"]) >= 90.0,
+		"b_low_retained=%.2f%%" % float(variant_b_low["retained_pct"]))
+	_t.check("EXP-03 Variant B breaks heavy-elite feel at heft=2.0 vs Variant A",
+		bool(variant_b_high_heft["variant_a_rebound_kept"]) and not bool(variant_b_high_heft["variant_b_rebound_kept"]),
+		"high_heft=%s" % str(variant_b_high_heft))
 	_t.check("EXP-03 active grapple tether survives bowling through a 12-mob swarmer pack",
 		bool(tether_bowl["hooked_after"]) and int(tether_bowl["punted"]) == PACK_COUNT and float(tether_bowl["retained_pct"]) >= 90.0,
 		str(tether_bowl))
@@ -102,11 +104,9 @@ func _measure_pack(variant: String, test_heft: float, weights: Array) -> Diction
 	var exit_speed: float = game.player.planar_velocity().length()
 	var retained_pct := (exit_speed / ENTRY_SPEED) * 100.0
 
-	var elite := Chaser.new()
-	game.add_child(elite)
-	elite.setup(game.player, game.ctx.terrain, game, Callable(), 2.0, {})
-	elite.weight = 1.6
-	elite.global_position = game.ctx.terrain.drop_point(FLAT_SHELF.x, FLAT_SHELF.z - 2.2, 1.05)
+	# A heavy machine: a light one gives way to the ball whatever it weighs.
+	var elite: Node3D = game.combat.spawn_enemy("plated_brute", game.ctx.terrain.drop_point(FLAT_SHELF.x, FLAT_SHELF.z - 2.2, 1.05))
+	elite.live = func(): return false
 	game.player.reset_to(start)
 	game.player.set_velocity_now(Vector3(0.0, 0.0, -ENTRY_SPEED))
 	for _t_elite in 10:

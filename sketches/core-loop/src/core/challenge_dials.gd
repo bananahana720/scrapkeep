@@ -45,6 +45,7 @@ const DEFAULTS := {
 	"mind.phase_min_by_phase": [1.0, 1.0, 1.0, 1.0],
 	"mind.transition_mult": 1.0,
 	"hazard.shell_cover_by_stage": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+	"mobs.glance_share_by_stage": [],
 	"mobs.lobber_lead_by_stage": [0.75, 0.75, 0.75, 0.75, 0.75, 0.75],
 	"mobs.lobber_share_step_by_stage": [0.07, 0.07, 0.07, 0.07, 0.07, 0.07],
 	"warden.pulse_damage_mult": 1.0, "warden.pulse_cycle_mult": 1.0, "warden.slag_damage_mult": 1.0,

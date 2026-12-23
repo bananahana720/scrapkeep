@@ -3,6 +3,7 @@ extends "res://tests/tarn_claw_drag_test.gd"
 # 2026-10-11 (PC-TARN): three timing/threshold checks extend the expected count from 50 to 53.
 
 const Enemy := preload("res://src/combat/enemy.gd")
+const Weapons := preload("res://src/combat/weapons.gd")
 const Progress := preload("res://src/core/progress.gd")
 const Profile := preload("res://src/core/profile.gd")
 const Achievements := preload("res://src/core/achievements.gd")
@@ -19,7 +20,7 @@ const Synth := preload("res://src/presentation/synth.gd")
 func _initialize() -> void:
 	_t = T.new("tarn_set_piece_test")
 	# 2026-10-16 (pilot paint): Redjaw Teeth is live; the pending check splits into three.
-	_expected_checks = 55
+	_expected_checks = 60
 	super._initialize()
 
 
@@ -57,6 +58,51 @@ func _boss(dx: float) -> Node3D:
 	return enemy
 
 
+# While the claw holds a body only the claw moves it, and a body it lets go does not fly on.
+func _one_mover() -> void:
+	for row in [["redjaw_rend", "towed"], ["vice_leap", "thrown"]]:
+		await _fresh()
+		var ball: Vector3 = _player.ball_position()
+		_piece(row[0], ball, ball + Vector3.RIGHT * 12.0)
+		var carried := _enemy("chaser", 3.0)
+		_tech(row[0], 1, ball)
+		_player.reset_to(ball + Vector3.UP * 6.0)
+		var own := 0.0
+		var last := Vector3.INF
+		for i in 6:
+			carried.knock(Vector3.BACK, 60.0)
+			await physics_frame
+			_claw.step(DT)
+			if last != Vector3.INF and row[0] == "redjaw_rend":
+				own = maxf(own, last.distance_to(carried.global_position))
+			last = carried.global_position
+		if row[0] == "redjaw_rend":
+			_t.check("a towed body moves only as the claw carries it", own <= 90.0 * DT + 0.05, "%.2f m in a step" % own)
+		var lifted: float = carried.global_position.y
+		_claw.tow.clear()
+		_claw.hurls.clear()
+		for i in 18:
+			await physics_frame
+		var rose: float = carried.global_position.y - lifted
+		_t.check("a %s body stops rising when the claw lets go" % row[1], rose < 0.3, "rose %.2f m" % rose)
+	await _fresh()
+	var thrown := _enemy("chaser", 3.0)
+	_claw.try_seize([thrown])
+	var from: Vector3 = thrown.global_position
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var fastest := 0.0
+	for i in 400:
+		var before: Vector3 = thrown.global_position
+		await physics_frame
+		_claw.step(tick)
+		if not _claw.clamp_hurls.is_empty():
+			fastest = maxf(fastest, Vector2(thrown.global_position.x - before.x, thrown.global_position.z - before.z).length() / tick)
+	var reach := Vector2(thrown.global_position.x - from.x, thrown.global_position.z - from.z).length()
+	var hurl: float = Weapons.CLAMP_HURL_SPEED
+	_t.check("a hurled body is moved once a step", fastest <= hurl + 0.5, "%.1f m/s for a %.0f m/s hurl" % [fastest, hurl])
+	_t.check("the hurl still carries a body 45 m", reach >= 45.0 and reach <= 56.0, "%.1f m" % reach)
+
+
 func _run() -> void:
 	await _boot()
 	_t.eq("base Q is Redjaw Rend", _player.abilities.ultimate_id, "redjaw_rend")
@@ -85,6 +131,8 @@ func _run() -> void:
 	_tech("redjaw_rend", 5, ball)
 	_t.eq("class IV can tow five available bodies", _claw.tow.size(), 5)
 	_t.check("tow never exceeds 2 plus class", _claw.tow.size() <= 2 + _game.run.heft_class())
+
+	await _one_mover()
 
 	await _fresh()
 	ball = _player.ball_position()

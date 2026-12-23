@@ -5,6 +5,7 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
 # Attack facts, packet 1 (DESIGN-NOTES, "Attack facts, enemies"): a mapped enemy's attack
 # publishes attack_phase with a unique instance id, its ATTACK_ROWS id, its phase and the
@@ -16,19 +17,22 @@ const Chaser := preload("res://src/combat/chaser.gd")
 #   charge on every tick and reads nothing of the muzzle glow; then strike, committed with
 #   geometry equal to the shell Telegraph's own descriptor (hit test agreeing inside, on the
 #   edge and outside the landing ring); then recover, on row E02; a kill in the wind-up cancels.
-# - Damage: a chaser lunge that lands emits hit_player with Chaser.DAMAGE.
+# - Damage: a chaser lunge that lands emits hit_player with Chaser.DAMAGE, and the chaser outlives its own blow.
 # - A counter (the mag trapper) publishes the same phases from its own loop, row E05.
+# - Each attack is timed alone: the turns that attackers take at a ball that lies still are switched off here
+#   (attack_budget_test and the stopped ball's tests hold those).
 # - Nothing about the attacks changes: TIMELINE below is captured from base 1c2f777 (md5 of the text), where
 #   the same scenario ran with no facts. Wave 37 unit D2 runs chasers at 9 m/s on the dam, and wave 39 holds a
 #   chaser at Chaser.SPEED for its first ENTRY_GRACE_S alive (the pocket entry stays safe), so in its 13 chase
-#   ticks the stage 0 chaser runs at base pace again and the timeline equals base's.
+#   ticks the stage 0 chaser runs at base pace again and the timeline equals base's. Since then a chaser goes
+#   down on its haunches for Chaser's 0.3 s before its wind-up, and TIMELINE holds that crouch.
 
 const TICK_LIMIT := 480
 const OFFSET := Vector3(8.0, 0.0, 0.0)
 const FRACTIONS := [0.25, 0.5, 0.95]
 const TIMELINE_STAGES := [0, 1, 2, 3, 4, 5, 6]
 const LAST_STAGE := 7
-const TIMELINE_GOLDEN := "31b06bf983e69dd05bff824779147fe1"
+const TIMELINE_GOLDEN := "ad13400dd4396916de81f990e5d73642"
 
 var _game
 var _ctx
@@ -48,6 +52,7 @@ var _stage_done := false
 var _acted := false
 var _seen := {}
 var _hits: Array = []
+var _struck: Array = []
 var _shell := {}
 var _charge_ticks := 0
 var _charge_bad: Array = []
@@ -87,6 +92,10 @@ func _setup() -> void:
 	var pilot: Resource = _game.flow.classes[0].duplicate()
 	pilot.base_hp = 99999.0
 	_game.flow.launch_from_title(pilot)
+	_ctx.root.set_meta(AttackBudget.OFF_META, true)
+	_ctx.events.enemy_struck.connect(func(enemy: Node3D, kind: String, force: float) -> void:
+		if not _units.is_empty() and enemy == _units[0]:
+			_struck.append("%s %.1f, ball at %.1f m/s, hull left %.0f" % [kind, force, _game.player.planar_velocity().length(), enemy.hp]))
 	var spawn: Vector3 = _ctx.terrain.spawn_point(1)
 	_ball = _ctx.terrain.drop_point(spawn.x, spawn.z, 1.05)
 
@@ -105,9 +114,7 @@ func _next_stage() -> bool:
 	_stage_done = false
 	_acted = false
 	_seen = {}
-	# Each stage is its own encounter: the attacker budget's 0.2 s gap between warnings (SQ2) must
-	# not carry over from the last stage's cancelled windup into this one's first ask.
-	root.remove_meta("attack_budget_last")
+	_struck = []
 	if _stage > LAST_STAGE + 1:
 		return false
 	if _stage > LAST_STAGE:
@@ -138,10 +145,13 @@ func _spawn(kind: String, offset: Vector3) -> void:
 	_units.append(unit)
 	_log.append([])
 	if unit.has_signal("attack_phase"):
-		unit.attack_phase.connect(_on_phase.bind(_units.size() - 1))
+		unit.attack_phase.connect(_on_phase.bind(_units.size() - 1, _stage))
 
 
-func _on_phase(facts: Dictionary, index: int) -> void:
+func _on_phase(facts: Dictionary, index: int, stage: int) -> void:
+	# The last stage's machines leave the tree a moment into this one and close what they had open.
+	if stage != _stage:
+		return
 	_log[index].append(facts)
 	if _stage == 3 and facts["phase"] == "strike":
 		_capture_shell()
@@ -406,9 +416,12 @@ func _judge_lobber() -> void:
 func _judge_damage() -> void:
 	_report("chaser_damage", _hits.size() == 1 and is_equal_approx(_hits[0][0], 9.0) and is_equal_approx(Chaser.DAMAGE, 9.0),
 		"a landed lunge emits hit_player %s (base: one hit of 9.0)" % [_hits])
+	var alive: bool = is_instance_valid(_units[0]) and not _units[0].is_dead()
+	_report("chaser_outlives_its_blow", alive and _seen.has("recover"), "alive %s, states %s, struck %s" % [alive, _seen.keys(), _struck])
 
 
 func _verify_b2_b3_facts() -> void:
+	_ctx.root.remove_meta(AttackBudget.OFF_META)
 	_game.run.heal(_game.run.max_hp)
 	var EnemyClipsScript := preload("res://src/presentation/enemy_clips.gd")
 	var MinibossScript := preload("res://src/combat/miniboss.gd")
@@ -573,7 +586,6 @@ func _verify_b2_b3_facts() -> void:
 	warden.free()
 	# 5. B10 TelegraphRecord timing authority + AttackBudget spatial query compatibility
 	var TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
-	var AttackBudget := preload("res://src/combat/attack_budget.gd")
 	var win: Dictionary = TelegraphRecord.window_of("chaser")
 	var s_start: Dictionary = TelegraphRecord.sample_window(0.3, win["startup"], win["active"], win["recovery"])
 	var s_active: Dictionary = TelegraphRecord.sample_window(0.77, win["startup"], win["active"], win["recovery"])

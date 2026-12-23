@@ -11,6 +11,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const RampFlipper := preload("res://src/combat/ramp_flipper.gd")
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const T := preload("res://tests/support/t.gd")
 
 var game
@@ -69,7 +70,7 @@ func _run() -> void:
 
 	# 1. Tell floor invariant >= 0.90 s.
 	t.check("Catapult Double-Snap warn >= 0.90 s", RampFlipper.DOUBLE_SNAP_WARN >= 0.90, str(RampFlipper.DOUBLE_SNAP_WARN))
-	t.near("Catapult Double-Snap warn is 0.9 s", RampFlipper.DOUBLE_SNAP_WARN, 0.9, 0.001)
+	t.near("Catapult Double-Snap warns as long as any park machine's shortest mark", RampFlipper.DOUBLE_SNAP_WARN, TelegraphRecord.SHORT_WARN, 0.001)
 
 	# 2. Slow/parked ball triggers primary 1.0 s warn, not double-snap.
 	_clear()
@@ -100,7 +101,7 @@ func _run() -> void:
 	unit._warn(player.ball_position() - unit.global_position)
 	var ring: Node3D = unit.telegraph()
 	t.eq("approaching FAST ball triggers Catapult Double-Snap", [unit.double_snaps, unit._double_snap], [1, true])
-	t.near("double-snap warn_seconds is 0.9 s", unit.warn_seconds, 0.9, 0.001)
+	t.near("the double-snap mark runs its own warning", unit.warn_seconds, RampFlipper.DOUBLE_SNAP_WARN, 0.001)
 	t.check("double-snap telegraph is Palette.HAZARD", ring != null and ring.color.is_equal_approx(Palette.HAZARD))
 
 	# 4. Double-ratchet pose increases steeply in two steps during WARN and snaps on LIVE.

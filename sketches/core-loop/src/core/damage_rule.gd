@@ -20,6 +20,18 @@ static func ordinary(share: float) -> float:
 	return STANDARD_HULL * share
 
 
+# How much of an ordinary hit a ball at this pace still pays, `pace` counted in cruising speeds. Speed is armour: at
+# cruise and above only `share` of the hit is left. A share of 0 means hits glance off for nothing.
+const ARMOUR_FROM := 0.85
+
+
+static func at_pace(pace: float, share: float) -> float:
+	# With nothing left to pay there is no slope, the whole hit counts up to cruise.
+	if share <= 0.0:
+		return 1.0 if pace < 1.0 else 0.0
+	return lerpf(1.0, minf(share, 1.0), clampf(inverse_lerp(ARMOUR_FROM, 1.0, pace), 0.0, 1.0))
+
+
 # `scale` is for a harder run or a glancing touch.
 static func marked(scale := 1.0) -> float:
 	return STANDARD_HULL * BIG_HIT_SHARE * scale

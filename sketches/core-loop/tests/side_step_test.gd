@@ -5,7 +5,9 @@ extends SceneTree
 # balance. The lean shows where it will go and a ball that keeps straight on
 # always misses. It stays open until the ball has come back once. A slow ball is
 # never dodged, the hook beats it, and in a pack most rams still hit.
-# --only=60, 90, 120, rest, or one of rest's cases (followed, comes_back, waits, hooked, pack) runs one part.
+# --only=60, 90, 120, rest, or one of rest's cases (sides, followed, comes_back, backs_up, waits, hooked, pack) runs one part.
+# PLANT --plant-one-side -> [ten seeds, aimed near its middle: it goes both ways]
+# PLANT --plant-any-ball -> [a ball that only backs up does not close it]
 # The body is told each pose by name, once.
 # PLANT --plant-at-once -> [60 Hz: it attacks again, 0.9 s or more after standing open]
 # PLANT --plant-by-heart -> [another try at the stage gives others]
@@ -69,7 +71,7 @@ func _run() -> void:
 		await _slow(hz)
 		await _gathers(hz)
 	Engine.physics_ticks_per_second = hz_before
-	for part in ["followed", "comes_back", "waits", "hooked", "pack"]:
+	for part in ["sides", "followed", "comes_back", "backs_up", "waits", "hooked", "pack"]:
 		if _asked("rest") or _asked(part):
 			await call("_" + part)
 	_game.free()
@@ -134,13 +136,13 @@ func _roll(speed: float, more := Callable(), hold_s := 3.0, pick := 0) -> Dictio
 	return await _ram(enemy, speed, more, hold_s)
 
 
-func _ram(enemy: Node3D, speed: float, more := Callable(), hold_s := 3.0) -> Dictionary:
+func _ram(enemy: Node3D, speed: float, more := Callable(), hold_s := 3.0, beside := 0.0) -> Dictionary:
 	var out := {"states": [], "way": Vector3.ZERO, "moved": Vector3.ZERO, "rams": 0, "hurt": 0.0, "beaten": false, "struck": [], "nearest": INF, "open": 0.0, "did": [], "poses": []}
 	var at := enemy.global_position
 	_rams = 0
 	_hurt = 0.0
 	_struck.clear()
-	_player.reset_to(_ground(at - Vector3.RIGHT * LINE_M, 1.1), Vector3.RIGHT * speed)
+	_player.reset_to(_ground(at - Vector3.RIGHT * LINE_M + Vector3.BACK * beside, 1.1), Vector3.RIGHT * speed)
 	var leaned := Vector3.INF
 	var heading := Vector3.RIGHT
 	for i in roundi(hold_s * Engine.physics_ticks_per_second):
@@ -182,6 +184,62 @@ func _straight(hz: int, speed: float, pick: int) -> void:
 	_t.eq("%s: it leans, hops and stands open" % label, did.states, [SideStep.Phase.LEAN, SideStep.Phase.HOP, SideStep.Phase.OPEN])
 	_t.eq("%s: a ball that keeps straight on misses it" % label, did.rams, 0)
 	_t.check("%s: it hops the way it leaned" % label, did.moved.length() > 2.0 and did.moved.normalized().dot(did.way) > 0.9, "%s after %s" % [did.moved, did.way])
+
+
+# Aimed a little beside its middle, as a player does. Half a ball is still chance, and either side gets it clear.
+func _sides() -> void:
+	var right := 0
+	for turn in 10:
+		await _clear()
+		SideStep.begin_stage(turn, 1)
+		var enemy: Node3D = _spawn(Vector3(0.0, 0.0, 0.2))
+		for i in 20:
+			await physics_frame
+		if T.plant_active("--plant-one-side"):
+			enemy.aside.plan(0)
+		var did := await _ram(enemy, 16.0, func(_enemy, _tick) -> Vector3: return Vector3.RIGHT, 2.4, -0.2)
+		right += int(did.way.z > 0.0)
+		_t.eq("seed %d: it hops clear" % turn, [did.states.slice(0, 3), did.rams], [[SideStep.Phase.LEAN, SideStep.Phase.HOP, SideStep.Phase.OPEN], 0])
+	print("side_step sides: %d of 10 to the ball's right" % right)
+	_t.check("ten seeds, aimed near its middle: it goes both ways", right >= 2 and right <= 8, "%d of 10 to the right" % right)
+	for pick in SideStep.WAYS.size():
+		for luck in [1.0, -1.0]:
+			for speed in [13.0, 30.0]:
+				await _clear()
+				var enemy: Node3D = _spawn(Vector3.ZERO)
+				for i in 20:
+					await physics_frame
+				enemy.aside.plan(pick, luck)
+				var did := await _ram(enemy, speed, func(_enemy, _tick) -> Vector3: return Vector3.RIGHT, LINE_M / speed + 0.6, -0.4)
+				var label := "way %d, %s, %.0f m/s" % [pick, "short side" if luck > 0.0 else "across the ball", speed]
+				print("side_step sides: %s: %.1f m, nearest %.2f m" % [label, did.moved.length(), did.nearest])
+				_t.check(label + ": it hops there and gets clear", did.way.z * luck > 0.0 and did.rams == 0 and did.states.has(SideStep.Phase.OPEN), "%s, rams %d" % [did.way, did.rams])
+
+
+# Braking beside it and rolling back past it is not another go at it.
+func _backs_up() -> void:
+	await _clear()
+	var enemy: Node3D = _spawn(Vector3.ZERO)
+	for i in 20:
+		await physics_frame
+	enemy.aside.plan(0)
+	_player.reset_to(_ground(enemy.global_position - Vector3.RIGHT * LINE_M, 1.1), Vector3.RIGHT * 15.0)
+	var at := enemy.global_position
+	var back := 12.0 if T.plant_active("--plant-any-ball") else 8.0
+	var pace := 15.0
+	var turned := false
+	var open := 0
+	for i in 7 * Engine.physics_ticks_per_second:
+		turned = turned or _player.ball_position().x > at.x + 3.0
+		if turned:
+			pace = move_toward(pace, -back, 60.0 / Engine.physics_ticks_per_second)
+		_player.set_velocity_now(Vector3(pace, _player.state.velocity.y, 0.0))
+		await physics_frame
+		open += int(enemy.aside.phase == SideStep.Phase.OPEN)
+		if open > 0 and enemy.aside.phase != SideStep.Phase.OPEN:
+			break
+	var seconds := open / float(Engine.physics_ticks_per_second)
+	_t.check("a ball that only backs up does not close it", seconds > SideStep.OPEN_S - 0.1, "open for %.2f s" % seconds)
 
 
 func _slow(hz: int) -> void:

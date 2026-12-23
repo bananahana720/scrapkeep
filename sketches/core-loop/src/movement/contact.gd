@@ -6,6 +6,8 @@ const SPRINT_REBOUND_WEIGHT := 1.0
 const RESTITUTION := 0.65
 const VERTICAL_CAP := 1.4
 const MIN_CLOSING := 2.0
+# Faster than anything walks: an enemy this quick is attacking, and its attack sends its own push.
+const ATTACK_SPEED := 12.0
 const STRIKE_DAMAGE := {
 	"stomp": [30.0, 1.1],
 	"ram": [14.0, 1.3],

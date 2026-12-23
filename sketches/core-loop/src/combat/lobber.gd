@@ -2,6 +2,8 @@ extends "res://src/combat/enemy.gd"
 
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
+const PackMind := preload("res://src/combat/pack_mind.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -13,6 +15,11 @@ const TELEGRAPH := 1.3
 const FLIGHT := 1.9
 const SHOT_RANGE := 75.0
 const LEAD := 0.5
+# How far beside a rolling ball one of a pack drops its shell. Nearer than BAT_REACH (combat.gd) the ball
+# would send it back by rolling on, further than the blast it would hurt nobody.
+const BESIDE := 3.0
+# From further on the other side of the ball's line the shell would come down through the ball, so it falls on the near side.
+const REACH_OVER := 14.0
 const HP := 26.0
 const SCRAP := 4
 const BODY_PAINT := Palette.RUST
@@ -39,6 +46,7 @@ signal fired(origin: Vector3, landing: Vector3, flight: float)
 signal released(ring: Dictionary)
 
 var shots := 0
+var beside := BESIDE
 var cluster_shots := 0
 var chain_detonations := 0
 var reel_interrupts := 0
@@ -331,6 +339,9 @@ func _step_attack(step_dt: float) -> void:
 			else:
 				_clock = CYCLE - TELEGRAPH
 			return
+		elif _leads() and PackPressure.predict(target, TELEGRAPH + FLIGHT).distance_squared_to(global_position) > SHOT_RANGE * SHOT_RANGE:
+			_clock = CYCLE - TELEGRAPH
+			return
 		elif not AttackBudget.ask_if_slow(self, TELEGRAPH + FLIGHT):
 			_clock = CYCLE - TELEGRAPH
 			return
@@ -339,8 +350,7 @@ func _step_attack(step_dt: float) -> void:
 		return
 	_clock = 0.0
 	_show_charge(0.0)
-	var lead: Vector3 = target.planar_velocity() * FLIGHT * clampf(float(spec.get("lead", LEAD)), 0.0, 1.0)
-	var aim: Vector3 = _ball() + lead
+	var aim := _aim()
 	var landing := Vector3(aim.x, Telegraph.ground_under(terrain, aim), aim.z)
 	shots += 1
 	_watch_shot(landing, FLIGHT)
@@ -349,6 +359,28 @@ func _step_attack(step_dt: float) -> void:
 	AttackBudget.loose(self)
 	fired.emit(muzzle_point(), landing, FLIGHT)
 	released.emit(_shell_ring())
+
+
+func _leads() -> bool:
+	return int(get_meta(AttackBudget.PACK_META, -1)) >= 0 and not LandingBook.slow()
+
+
+func _aim() -> Vector3:
+	if _leads():
+		return _spot_beside()
+	return _ball() + target.planar_velocity() * FLIGHT * clampf(float(spec.get("lead", LEAD)), 0.0, 1.0)
+
+
+# Beside where the ball will be, on the side it turns to when it gets out of the pack's way. Rolling
+# on hurts, the other side is free, and turning into the shell sends it back.
+func _spot_beside() -> Vector3:
+	var at: Vector3 = PackPressure.predict(target, FLIGHT)
+	var way: Vector3 = at - PackPressure.predict(target, FLIGHT - 0.1)
+	var right := Vector3(way.x, 0.0, way.z).normalized().cross(Vector3.UP)
+	var side := PackMind.way_out(self, int(get_meta(AttackBudget.PACK_META)), _ball(), right)
+	if side * right.dot(global_position - at) < -REACH_OVER:
+		side = -side
+	return at + right * side * beside
 
 
 func break_attack() -> void:

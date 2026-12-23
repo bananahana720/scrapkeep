@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const CombatRules := preload("res://src/combat/combat.gd")
+const Roster := preload("res://src/combat/roster.gd")
 
 # Knockback feel (KNOCKBACK-FEEL, 2026-10-17). Drives the real ball into real chasers,
 # prints one JSON line per case prefixed "KNOCKLAB " (and appends them to the ndjson file
@@ -243,6 +244,9 @@ func _drop(x: float, z: float) -> Vector3:
 
 func _spawn(at: Vector3, hp: float) -> Node3D:
 	var enemy: Node3D = _game.combat.spawn_enemy("chaser", at)
+	# A row that gives the chaser health measures how far a survivor is thrown, at speeds where the
+	# roster's chaser breaks.
+	Roster.ROWS["chaser"]["outlasts_fast_ram"] = hp > 0.0
 	if hp > 0.0:
 		enemy.hp = hp
 		enemy.max_hp = hp

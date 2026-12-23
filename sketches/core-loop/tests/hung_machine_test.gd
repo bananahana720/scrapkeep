@@ -70,6 +70,9 @@ class FakePlayer:
 	func ball_position() -> Vector3:
 		return at
 
+	func planar_velocity() -> Vector3:
+		return Vector3(state.velocity.x, 0.0, state.velocity.z)
+
 	func shove(push: Vector3) -> void:
 		shoved.append(push)
 

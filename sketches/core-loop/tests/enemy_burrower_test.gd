@@ -1,5 +1,6 @@
 extends SceneTree
 
+const LevelGround := preload("res://tests/support/level_ground.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")

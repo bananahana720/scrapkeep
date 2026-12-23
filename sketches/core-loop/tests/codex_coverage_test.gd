@@ -151,7 +151,8 @@ func _check_never(t, reach: Dictionary) -> void:
 	for kind in NEVER_SPAWNS:
 		t.check("never spawns " + kind, Roster.has(kind) and not reach.has(kind), "no table, site or summon reaches it")
 	for kind in Roster.ROWS:
-		t.check("accounted " + kind, reach.has(kind) or kind in NEVER_SPAWNS, "reachable, or listed as never spawning")
+		t.check("accounted " + kind, reach.has(kind) or kind in NEVER_SPAWNS or kind in Roster.homeless(),
+			"reachable, listed as never spawning, or a machine with no world")
 
 
 # {kind: true}: what a run through the parks can send, stand-ins and all.
