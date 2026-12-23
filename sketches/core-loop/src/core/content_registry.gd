@@ -86,14 +86,14 @@ const TABLES := {
 const GOLDEN_HASHES := {
 	"achievements.ROWS": "d6df50ed4e5a2aad22f210996235fea6f660b85588631ecaa5101ccd7717e420",
 	"cosmetics.ROWS": "c9891d6c630fa0127927ee3d725b9864e825d4d446d529f23663ae8a4f920390",
-	"event_kinds.ROWS": "3461f01373796725f72a22314933e37b1376a80c990a8cec9d6505204fcdb89f",
+	"event_kinds.ROWS": "24ab4608a81842b14729dfd9e9d5b86a1ab48dab96ddcb614c4fa1101a856453",
 	"event_kinds.LINE_ROWS": "e12a4f23c3424e0652113f27beea0fbb9b1cc6e18729c1d8a7983dd9f94eeee6",
 	"event_kinds.STATE_ROWS": "3593d9d4f1a83b2869b23f84f4075ebb33a27a4e57cce85846153c1ef54acb85",
 	"event_kinds.CAUSE_ROWS": "0fe73f39536de2cfd33f1abd6ba55e3bd83f164e690d782e03623ff347b280cf",
 	"event_kinds.ACTIVITY_ROWS": "98f7d3d38a100943b7c21b0352c7cdcae8fa3f159bcb609cea661c2dc73b9c8d",
 	"event_kinds.LOOT_ROWS": "b8994ab7c9c8120badb0585d58e11043533ce5fdc55ef45d6d9cea429d62d92c",
 	"event_kinds.UI_ROWS": "653a053558150798baf5628caacc442af202d5d7bcc559615db5045dc4a3e712",
-	"event_kinds.WORLD_ROWS": "033b89ebadc3265c55719182ad3eddf25a77bc40d523a0335574da092a77b920",
+	"event_kinds.WORLD_ROWS": "ded240d618f086615d834b1963ac5e89ae93e9cfb5f26bf062db025e7029c90f",
 	"event_kinds.THREAT_ROWS": "c9ac3869afab260e82a475014772bfcf3106cbfbd7f9734975d5345d3a04151e",
 	"event_kinds.ATTACK_ROWS": "8bc4c847e313672e041d1fcff4d34485420f6315d130080a8df2fab89c6413ab",
 	"event_kinds.IMPACT": "5f6e775fb137e380a441ece806c938f58ccd524dd7fc613e9aa3d0fa9700f4e1",
@@ -116,7 +116,7 @@ const GOLDEN_HASHES := {
 	"alpha_defs.DEFS": "e2edcb2e95a806d26ea962b1baac3cafc2fd43d346928c09846a5e70c4d4298f",
 	"park_defs.DEFS": "7507da21bbd80a604f707096a686c01f2dcceeeb31b977bf564ed9a2a3412bff",
 	"slice_defs.DEFS": "b989f790856077878ed3920909c48714f921fd9c5faab0331e2aa998c9977c35",
-	"roster.ROWS": "cb439def3be66c04ca7dd0a23e0f6bd8527a547b5731c2c3d0fbd97a9f3634c7",
+	"roster.ROWS": "b9c76a58eb6bae7e2b8d57b19f0e4a2e10116696fb633bd95991de6e4f9a8fe9",
 	"pockets.ROWS": "2fc34b7178ddf70aec2e9853133accb38aeba7e5f3deba47191a5027b29dc843",
 }
 
