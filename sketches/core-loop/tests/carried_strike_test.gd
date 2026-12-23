@@ -165,9 +165,12 @@ func _hardware(hz: int) -> void:
 	await physics_frame
 	t.check("slow pass takes bolt and leaves rod %d" % hz, field.carry.spend() and lamp.material_override == dark)
 	fixture.speed = Vector3(-12, 0, 16)
+	var fell := []
+	fixture.events.rail_fell.connect(func(rail: Dictionary): fell.append(rail["clear"]))
 	await physics_frame
 	for i in hz:
 		await physics_frame
+	t.eq("the fall is told once, as it lands and not when the ball is off it %d" % hz, fell, [false])
 	t.check("rail waits for clearance %d" % hz, kit.map_rails().is_empty() and not field.carry.needle().is_finite())
 	fixture.at = Vector3.RIGHT * 10
 	await physics_frame

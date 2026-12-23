@@ -238,6 +238,9 @@ func _lower_rails(delta: float, ball: Vector3) -> void:
 			continue
 		var a: Vector3 = rail.from
 		var b: Vector3 = rail.to
+		if not rail.has("lies"):
+			rail["lies"] = {"id": "needle_%d_%d" % [a.x, a.z], "kind": "rail", "from": a, "to": b, "width": 1.0, "floor": 14.0, "clear": false}
+			_world.ctx.events.rail_fell.emit(rail["lies"])
 		# Never insert a collision shape under the ball that just toppled it.
 		if ball.distance_to(Geometry3D.get_closest_point_to_segment(ball, a, b)) < 2.5:
 			continue
@@ -250,8 +253,7 @@ func _lower_rails(delta: float, ball: Vector3) -> void:
 		body.add_child(collider)
 		rail.rod.add_child(body)
 		body.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) * 0.5)
-		_world.ctx.events.rail_fell.emit({"id": "needle_%d_%d" % [a.x, a.z], "kind": "rail",
-			"from": a, "to": b, "width": 1.0, "floor": 14.0})
+		rail["lies"]["clear"] = true
 		_falling.remove_at(i)
 
 
