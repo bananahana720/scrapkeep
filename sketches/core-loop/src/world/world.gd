@@ -25,6 +25,7 @@ const SurveyPosts := preload("res://src/world/survey_posts.gd")
 const GoalMast := preload("res://src/world/goal_mast.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
+const TickWatch := preload("res://src/world/tick_watch.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
@@ -111,6 +112,7 @@ var survey_posts: Node3D
 var goal_mast: Node3D
 var bowl_approach: Node3D
 var beat_watch: BeatWatch
+var tick_watch: TickWatch
 var rescue
 var layer := ""
 var swap_log: Array[Dictionary] = []
@@ -210,6 +212,10 @@ func setup(ctx_ref, staged := false) -> void:
 		Threat.Painter.warm_during_menu(ctx.root)
 	else:
 		Threat.Painter.warm_up(ctx.root)
+	# The tick starts before the machines that work to it are built.
+	tick_watch = TickWatch.new()
+	ctx.root.add_child(tick_watch)
+	tick_watch.setup(ctx)
 	ctx.events.stage_entered.connect(_on_stage_entered)
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
 	ctx.events.reward_chosen.connect(_on_reward_chosen)
@@ -249,6 +255,7 @@ func setup(ctx_ref, staged := false) -> void:
 	beat_watch = BeatWatch.new()
 	ctx.root.add_child(beat_watch)
 	beat_watch.setup(ctx)
+	tick_watch.beats = beat_watch
 	ctx.events.stage_entered.connect(_build_trail)
 	activities.sluice_opened.connect(func(row_id: String):
 		if events != null:
