@@ -894,6 +894,12 @@ func spill_slick(strip: Array, push: float, cap: float) -> void:
 		machines.add_slick(strip, push, cap)
 
 
+func shut_launcher(id: String, shut: bool) -> void:
+	var machines = contraptions.get(ctx.flow.stage())
+	if machines != null:
+		machines.shut_launcher(id, shut)
+
+
 func home_alive_count(home_id: String) -> int:
 	return int(_home_alive.get(home_id, 0))
 

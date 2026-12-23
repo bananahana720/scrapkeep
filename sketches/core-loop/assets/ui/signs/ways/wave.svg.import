@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b1jx7gywpmrlf"
-path="res://.godot/imported/w1_drift_b_w1_drift_wood_albedo.jpg-4ecdb1495a7055106c31722260051a6b.ctex"
+uid="uid://lol3d5xm16hd"
+path="res://.godot/imported/wave.svg-a44bbde87d2292cea87a68acec9fa4df.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "213c3e2e2b740ffc1b2a5b1670bb7eee"
 }
 
 [deps]
 
-source_file="res://assets/models/rubble/w1_drift_b_w1_drift_wood_albedo.jpg"
-dest_files=["res://.godot/imported/w1_drift_b_w1_drift_wood_albedo.jpg-4ecdb1495a7055106c31722260051a6b.ctex"]
+source_file="res://assets/ui/signs/ways/wave.svg"
+dest_files=["res://.godot/imported/wave.svg-a44bbde87d2292cea87a68acec9fa4df.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
@@ -41,3 +38,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

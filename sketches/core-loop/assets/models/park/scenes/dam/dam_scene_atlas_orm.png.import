@@ -2,24 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dypsu0rgvmpe4"
-path="res://.godot/imported/w1_drift_c_lod2_w1_drift_wood_albedo.jpg-4e36023977d9391556ddd9acf00219e7.ctex"
+uid="uid://qentluvfojl4"
+path.bptc="res://.godot/imported/dam_scene_atlas_orm.png-b4d3b54f3b0e5eb07dbe4983c650f86e.bptc.ctex"
 metadata={
-"vram_texture": false
-}
-generator_parameters={
-"md5": "213c3e2e2b740ffc1b2a5b1670bb7eee"
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://assets/models/rubble/w1_drift_c_lod2_w1_drift_wood_albedo.jpg"
-dest_files=["res://.godot/imported/w1_drift_c_lod2_w1_drift_wood_albedo.jpg-4e36023977d9391556ddd9acf00219e7.ctex"]
+source_file="res://assets/models/park/scenes/dam/dam_scene_atlas_orm.png"
+dest_files=["res://.godot/imported/dam_scene_atlas_orm.png-b4d3b54f3b0e5eb07dbe4983c650f86e.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -40,4 +38,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

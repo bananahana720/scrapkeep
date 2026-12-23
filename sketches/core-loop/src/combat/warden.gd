@@ -274,6 +274,18 @@ func family_point_at() -> Vector3:
 	return at
 
 
+# The one place the ball should go to now, or INF for none. Null: the machine is the mark.
+func where_now():
+	if goal.is_valid():
+		return goal.call(target.shown_position()) if not _dead else null
+	return mount_driver.where_now(self) if mount_driver != null and mount_driver.has_method("where_now") else null
+
+
+# Whether the water at that place runs now. Null: the way there is not water.
+func where_open():
+	return mount_driver.where_open(self) if mount_driver != null and mount_driver.has_method("where_open") else null
+
+
 func family_open() -> bool:
 	return _posture.staggered
 
@@ -1273,11 +1285,6 @@ func monster_build() -> bool:
 
 func apply_posture_hit(result: Dictionary) -> void:
 	_apply_posture(result)
-
-
-# The one place the ball should go to now, or INF for none. Null: this fight has no such place.
-func where_now():
-	return goal.call(target.shown_position()) if goal.is_valid() and not _dead else null
 
 
 # Use the normal stagger, chunk and death hooks. In flight the charge stays
