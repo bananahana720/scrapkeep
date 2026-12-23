@@ -1450,6 +1450,9 @@ func _build_collider(p: Piece) -> void:
 	body.collision_layer = 1 << (WORLD_LAYER - 1)
 	body.collision_mask = 0
 	body.set_meta("destructible_id", p.id)
+	# Its picture hangs beside it. Whoever has to take the piece out of the view finds it here.
+	if p.visual != null:
+		body.set_meta("picture", p.visual)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = p.half * 2.0
@@ -1537,6 +1540,7 @@ func _make_mesh(p: Piece) -> void:
 			node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(node)
 		p.mesh = node
+		p.body.set_meta("picture", node)
 
 
 func _make_shard_mesh(family: String) -> void:

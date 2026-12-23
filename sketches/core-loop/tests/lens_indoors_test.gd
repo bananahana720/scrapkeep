@@ -4,8 +4,10 @@ extends SceneTree
 # PLANT --plant-always-drawn -> [lens in a house, ball before it: the house is not drawn]
 # PLANT --plant-no-wait -> [60 Hz: a lens along the wall does not make the house flicker]
 # PLANT --plant-full-frame -> [lens in a derrick: the derrick stays]
+# PLANT --plant-loose-picture -> [lens behind a crate, ball before it: the crate is not drawn]
 # PLANT --plant-no-roof -> [a ball under the house's own roof keeps the house]
 const T := preload("res://tests/support/t.gd")
+const Destructibles := preload("res://src/world/destructibles.gd")
 const Indoors := preload("res://src/presentation/lens_indoors.gd")
 const RATES := [60, 90, 120]
 
@@ -47,6 +49,17 @@ func _run() -> void:
 	# A thin slab, and a block without a room.
 	var slab := _solid(world, Vector3(14, 12, 3), Vector3(200, 6, 0))
 	var block := _solid(world, Vector3(12, 12, 12), Vector3(300, 6, 0))
+	# A crate as the parks have them: its picture hangs beside what is solid of it.
+	var crate := MeshInstance3D.new()
+	crate.mesh = BoxMesh.new()
+	crate.mesh.size = Vector3(5, 3, 4)
+	var crates := Destructibles.new()
+	world.add_child(crates)
+	crates.build([{"id": "crate", "tier": 2, "at": [400, 1.5, 0], "size": [5, 3, 4], "visual": crate}], null)
+	crates.finish_build()
+	var crate_body := crates.body_of("crate")
+	var hung: Variant = crate_body.get_meta("picture", null)
+	crate_body.remove_meta("picture")
 	await physics_frame
 	await physics_frame
 	space = world.get_world_3d().direct_space_state
@@ -73,8 +86,15 @@ func _run() -> void:
 	t.check("lens behind a slab, ball before it: the slab is not drawn", indoors.building() == slab)
 	_look(indoors, Vector3(300, 1.5, 0.7), Vector3(300, 1, 7.3))
 	t.check("lens in a solid block: the block is not drawn, the slab is again", indoors.building() == block and _drawn(slab) == 1)
+	# The first look comes before its picture is there.
+	_look(indoors, Vector3(400, 1.5, -3.5), Vector3(400, 1, 3.3))
+	var early := indoors.building()
+	if not T.plant_active("--plant-loose-picture"):
+		crate_body.set_meta("picture", hung)
+	_look(indoors, Vector3(400, 1.5, -3.5), Vector3(400, 1, 3.3))
+	t.check("lens behind a crate, ball before it: the crate is not drawn", early != crate and indoors.building() == crate and crate.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 	indoors.show_all()
-	t.check("all is drawn again when the game leaves the park", indoors.building() == null and _drawn(world) == walls.size() + 1 + _drawn(derrick) + 2)
+	t.check("all is drawn again when the game leaves the park", indoors.building() == null and crate.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and _drawn(world) - _drawn(crates) == walls.size() + 1 + _drawn(derrick) + 2)
 
 	# The lens glides along the inside of a wall and is in and out of it from picture to picture.
 	for hz: int in RATES:

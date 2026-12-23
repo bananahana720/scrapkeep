@@ -7,7 +7,7 @@ extends RefCounted
 const WORLD_BIT := 1
 # Smaller than this it is a thing the lens looks past, larger than this no single building.
 const LEAST := Vector3(3.0, 2.5, 3.0)
-const MOST := Vector3(60.0, 45.0, 60.0)
+const MOST := Vector3(60.0, 60.0, 60.0)
 # Up and to the four sides of the lens, so often two lines side by side have to end in the building. Some have no roof or
 # no back wall. A derrick or a frame is none, its legs and beams are narrower than the lines are apart.
 const CLOSED := 3
@@ -146,12 +146,23 @@ func _building_of(body: Object) -> Dictionary:
 			_known.clear()
 		var found := {}
 		var node: Node = body
+		# What can be broken has its picture beside it, and that is all there is to it. The picture comes later than the
+		# piece, so a piece without one is asked again.
+		if body.has_meta("destructible_id"):
+			var picture: Variant = body.get_meta("picture") if body.has_meta("picture") else null
+			if not is_instance_valid(picture):
+				return {}
+			var own := _solid_box(body)
+			node = null
+			if own.size.x >= LEAST.x and own.size.y >= LEAST.y and own.size.z >= LEAST.z:
+				found = {"root": picture, "box": own}
 		while node is Node3D:
 			var drawn := _box(node)
 			if drawn.size.x > MOST.x or drawn.size.y > MOST.y or drawn.size.z > MOST.z:
 				break
 			var box := _solid_box(node)
-			if box.size.x >= LEAST.x and box.size.y >= LEAST.y and box.size.z >= LEAST.z:
+			# A tile of the ground is as large as a building, but nothing hangs on it that is drawn.
+			if drawn.has_volume() and box.size.x >= LEAST.x and box.size.y >= LEAST.y and box.size.z >= LEAST.z:
 				found = {"root": node, "box": box}
 			node = node.get_parent()
 		_known[id] = found
