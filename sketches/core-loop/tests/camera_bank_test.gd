@@ -11,6 +11,7 @@ extends SceneTree
 # PLANT --plant-open-sky -> [a sheer wall: no sky under the horizon]
 # PLANT --plant-bare -> [a 45 degree bank: what shows through open ground is painted as stone]
 # PLANT --plant-told-higher -> [a rise lower than the lens stays whole under a level view]
+# PLANT --plant-built-floor -> [off a kicker with the view 45 degrees up the ball is not lost]
 # PLANT --plant-all-fade -> [only ground and rock go for a lens on its way through]
 const T := preload("res://tests/support/t.gd")
 const Walk := preload("res://tools/support/camera_walk.gd")
@@ -25,6 +26,9 @@ const ACROSS := 0.2
 const HALF_BALL := 0.5
 # The ball may roll out of a bank and into the next. Coming back sooner than this is trembling.
 const RETURN_S := 0.5
+# Less than half of the ball in sight, in one piece.
+const LOST_S := 0.2
+const GRAVITY := 26.0
 # Rays far longer than any park is wide.
 const REACH := 900.0
 # The sky under the horizon the lens sees where the ball sees ground, in hundredths of the picture.
@@ -122,6 +126,39 @@ class Look extends "res://tools/support/camera_walk.gd":
 			within = now_in
 		return out
 
+	# The ball rolls from x -6 over the edge at 0 and falls. Answers how long less than half of it is in sight.
+	func fly(ground: Callable, way: Vector3, speed: float, degrees: float, hz: int) -> float:
+		var step := 1.0 / hz
+		var x := -6.0
+		var falls := 0.0
+		var high := float(ground.call(x, 0.0)) + Tuning.RADIUS
+		var physics := 1.0
+		var shown := Vector3.INF
+		var run := 0.0
+		var longest := 0.0
+		rig.snap(way, deg_to_rad(degrees))
+		for tick in int(2.0 * hz):
+			var rolls := tick * step > 0.5
+			if rolls:
+				x += speed * step
+				falls += GRAVITY * step
+				high = maxf(high - falls * step, float(ground.call(x, 0.0)) + Tuning.RADIUS)
+				if high - float(ground.call(x, 0.0)) <= Tuning.RADIUS + 0.001:
+					falls = 0.0
+			_ball.at = way * x + Vector3.UP * high
+			_ball.state.velocity = way * speed * float(rolls) + Vector3.DOWN * falls
+			_ball.state.grounded = falls < 1.0
+			physics += step * PHYSICS_HZ
+			if physics >= 1.0:
+				physics = fmod(physics, 1.0)
+				_tick_arm()
+			rig._process(step)
+			rig.frame_pod(_told, _on_cut, shown)
+			shown = rig.cam.global_position - _ball.at
+			run = run + step if rolls and ball_share(tan(deg_to_rad(rig.cam.fov) * 0.5)) < 0.5 else 0.0
+			longest = maxf(longest, run)
+		return longest
+
 	func _on_cut(eye: Vector3, at: Vector3, depth: float) -> void:
 		super(eye, at, depth)
 		_painted = depth > -0.05 and not deaf
@@ -154,6 +191,7 @@ func _run() -> void:
 	_within(MADE_UP, foot, Vector3.RIGHT, rock.ground)
 	rock.body.free()
 	await _low_rise()
+	await _kicker()
 	var wall := Walk.valley(world, 30.0, 84.0, 2.0)
 	await physics_frame
 	await physics_frame
@@ -248,26 +286,51 @@ func _through(label: String, ball: Vector3, up: Vector3, height: Callable) -> vo
 			t.check("%s: the ball is lost for two pictures at most" % name, worst[leg].y <= PASS_S, "%.3f s" % worst[leg].y)
 
 
+func _land_of(ground: Callable) -> StaticBody3D:
+	const CELLS := 65
+	var map := HeightMapShape3D.new()
+	var data := PackedFloat32Array()
+	for z in CELLS:
+		for x in CELLS:
+			data.append(ground.call(float(x - CELLS / 2), 0.0))
+	map.map_width = CELLS
+	map.map_depth = CELLS
+	map.map_data = data
+	var part := CollisionShape3D.new()
+	part.shape = map
+	var body := StaticBody3D.new()
+	body.add_child(part)
+	world.add_child(body)
+	await physics_frame
+	await physics_frame
+	return body
+
+
+# The kicker of the Dam: twelve metres of ramp, then its lip and a drop of 2.8 m. The ball rolls over the lip and falls.
+# For a while it is higher than the ramp the lens stands on, and yet the ramp is no floor that holds the lens up.
+func _kicker() -> void:
+	const RAMP := [[-14.0, -2.0], [-12.0, -1.8], [-9.0, -1.35], [0.0, 0.47], [2.0, -2.38], [30.0, -2.0]]
+	var ground := func(x: float, _z: float) -> float:
+		for i in range(1, RAMP.size()):
+			if x < RAMP[i][0]:
+				return lerpf(RAMP[i - 1][1], RAMP[i][1], clampf((x - RAMP[i - 1][0]) / (RAMP[i][0] - RAMP[i - 1][0]), 0.0, 1.0))
+		return RAMP[-1][1]
+	var body := await _land_of(ground)
+	var told := (func(x: float, z: float) -> float: return float(ground.call(x, z)) - 0.3) if T.plant_active("--plant-built-floor") else ground
+	for degrees: float in [15.0, 30.0, 45.0]:
+		for hz: int in RATES:
+			var walk := _look(told)
+			var lost := walk.fly(ground, Vector3.RIGHT, 7.0, degrees, hz)
+			t.check("off a kicker with the view %d degrees up the ball is not lost" % degrees, lost <= LOST_S, "%.2f s at %d Hz" % [lost, hz])
+			walk.rig.free()
+	body.free()
+
+
 # A rise of 35 degrees that ends lower than the lens stands. The lens cannot stand in it and does not open it either.
 func _low_rise() -> void:
-	const CELLS := 65
 	for high: float in [2.4, 2.7, 3.0]:
 		var ground := func(x: float, _z: float) -> float: return clampf((x - 1.5) * 0.7, 0.0, high)
-		var map := HeightMapShape3D.new()
-		var data := PackedFloat32Array()
-		for z in CELLS:
-			for x in CELLS:
-				data.append(ground.call(float(x - CELLS / 2), 0.0))
-		map.map_width = CELLS
-		map.map_depth = CELLS
-		map.map_data = data
-		var part := CollisionShape3D.new()
-		part.shape = map
-		var body := StaticBody3D.new()
-		body.add_child(part)
-		world.add_child(body)
-		await physics_frame
-		await physics_frame
+		var body := await _land_of(ground)
 		var more := 0.6 if T.plant_active("--plant-told-higher") else 0.0
 		var told := func(x: float, _z: float) -> float: return clampf((x - 1.5) * 0.7, 0.0, high + more)
 		var walk := _look(told)

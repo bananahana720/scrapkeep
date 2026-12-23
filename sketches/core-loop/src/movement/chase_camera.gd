@@ -111,6 +111,18 @@ const DROP_PACE := 7.0
 # How high over the ball's foot the ground has to be to hold a lens that looks level, and so much less keeps it.
 const DROP_LENS_M := 3.4
 const DROP_KEEPS_M := 0.4
+# A built floor is at least so high over the ground.
+const SLAB_OVER_M := 0.1
+# A ball whose middle is higher over the ground than this flies, and its lens with it.
+const FLIES_M := 1.4
+# With the view up from 7 degrees on, fully from 19, a hump this low is enough, and so is one that falls again before it
+# reaches the lens: a ramp the ball has just left.
+const HUMP_LOOK := Vector2(0.12, 0.32)
+const HUMP_LOW_M := 0.9
+const HUMP_FULL_M := 1.7
+const HUMP_OVER_M := 0.9
+# Looking up higher than 51 degrees the lens is too low to stand in one. It leaves it at 54.
+const HUMP_MOST := Vector2(0.78, 0.81)
 # A view that turns up or down faster than this, in radians a second, takes the lens along as much faster.
 const DROP_TURN := 0.7
 const BANK_LOOK := -0.1
@@ -133,6 +145,10 @@ const RIB_SPOTS: Array[Vector2] = [Vector2(-0.6, 0.55), Vector2(0.6, -0.1), Vect
 # So fast the lens goes through a rib that parts it from its next place.
 const RIB_PACE := 30.0
 const SEAM_M := 0.1
+# Ground that asks for this much more lift than the picture allows stands before the ball.
+const COVERED_M := 0.3
+# A lens that has to come closer to the ball than this share of its distance cuts it off instead.
+const COVERED_NEAR := 0.85
 const LAND_LOST_COST := 2.5
 const FOLLOW_PACE := 11.0
 const PUSH_PACE := 17.0
@@ -257,6 +273,7 @@ var _rib := 0.0  # How far the rock between the lens and the ball is gone.
 var _rib_rests := 0.0
 var _rib_turn := 0
 var _rib_seen: Array[bool] = [false, false, false, false, false, false]
+var _humped := false  # The ground between ball and lens is higher than under the lens.
 var _drop := false  # The bank or the edge of a drop behind the ball counts as a wall.
 var _room_seam := Vector3.ZERO
 var _room_settle := 0.0
@@ -1220,7 +1237,7 @@ func _free_place(at: Vector3, raw: Vector3, ball: Vector3, most: float) -> bool:
 
 # `at`, lifted over the ground and any built floor there.
 func _over_ground(at: Vector3, ball: Vector3, floor_at: Callable) -> Vector3:
-	var low := _slab(at, ball)
+	var low := _slab(at, ball, floor_at)
 	if floor_at.is_valid() and float(floor_at.call(ball.x, ball.z)) < ball.y:
 		low = maxf(low, _ground_under(at, ball, floor_at))
 	return Vector3(at.x, maxf(at.y, low + CAM_FLOOR_CLEARANCE), at.z)
@@ -1253,11 +1270,14 @@ func _low_edge(from: Vector3) -> float:
 
 
 # The top of a built floor under `at`, -INF where there is none. One higher than the ball is a roof or a wall.
-func _slab(at: Vector3, ball: Vector3) -> float:
+func _slab(at: Vector3, ball: Vector3, floor_at := Callable()) -> float:
 	_floor_ray.from = Vector3(at.x, maxf(at.y, ball.y) + 1.3, at.z)
 	_floor_ray.to = Vector3(at.x, at.y - CAM_FLOOR_CLEARANCE, at.z)
 	var hit := get_world_3d().direct_space_state.intersect_ray(_floor_ray)
 	if hit.is_empty() or (hit.normal as Vector3).y < CAM_FLOOR_NORMAL_MIN or (hit.position as Vector3).y > ball.y + 0.5:
+		return -INF
+	# The hump the lens may stand in is no floor either, though a ball that comes off it is higher.
+	if _drop and _humped and _over(hit.position, floor_at) < SLAB_OVER_M:
 		return -INF
 	return (hit.position as Vector3).y
 
@@ -1266,7 +1286,7 @@ func _slab(at: Vector3, ball: Vector3) -> float:
 # `desired` and as flat as the lens can be there. Empty where no ground is known or the ball is under it.
 func _land(ball: Vector3, desired: Vector3, floor_at: Callable) -> PackedFloat64Array:
 	var land := PackedFloat64Array()
-	var slab := _slab(desired, ball)
+	var slab := _slab(desired, ball, floor_at)
 	var known := floor_at.is_valid()
 	var last := float(floor_at.call(ball.x, ball.z)) if known else -INF
 	if last > ball.y or not known and slab == -INF:
@@ -1307,7 +1327,10 @@ func _ground_along(ball: Vector3, at: Vector3, floor_at: Callable) -> PackedFloa
 			var steep := rise / gap
 			var share := smoothstep(0.5, 2.0, wall)
 			if share < 1.0 and steep > 0.1 and steep < WALL_FULL:
-				steep = maxf(steep, _steepness(x, z, floor_at) * smoothstep(0.1, 0.3, steep))
+				# Behind a rise that drops off here is no wall.
+				var climb := _climb(x, z, floor_at)
+				if climb.x * way.x + climb.y * way.z > 0.0:
+					steep = maxf(steep, climb.length() * smoothstep(0.1, 0.3, steep))
 			share = maxf(share, smoothstep(WALL_FROM, WALL_FULL, steep))
 			if i > 1:
 				out[i - 2] -= foot * share
@@ -1331,6 +1354,8 @@ func _ground_along(ball: Vector3, at: Vector3, floor_at: Callable) -> PackedFloa
 # they are.
 func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
 	var look := -cam.global_basis.z.y
+	var held := _humped
+	_humped = false
 	if not floor_at.is_valid() or look < BANK_LOOK:
 		return false
 	var foot := float(floor_at.call(ball.x, ball.z))
@@ -1339,9 +1364,19 @@ func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
 	var back := turn.z * REST_ARM + turn.x * turn.x.dot(desired - ball)
 	var way := Vector2(back.x, back.z).normalized()
 	var high := float(floor_at.call(ball.x + way.x * REST_ARM, ball.z + way.y * REST_ARM)) - foot
-	var climbs := smoothstep(DROP_LOW_M, DROP_FULL_M, high)
+	# The more the player looks up, the lower the lens stands and the less ground holds it.
+	var up := smoothstep(HUMP_LOOK.x, HUMP_LOOK.y, look)
+	var top := high
+	if up > 0.0:
+		for i in range(1, 4):
+			top = maxf(top, float(floor_at.call(ball.x + way.x * REST_ARM * 0.25 * i, ball.z + way.y * REST_ARM * 0.25 * i)) - foot)
+	_humped = top > high + HUMP_OVER_M and look < (HUMP_MOST.y if held else HUMP_MOST.x)
+	if not _humped or foot + high <= desired.y - (DROP_KEEPS_M if _drop else 0.0):
+		top = high
+	var climbs := smoothstep(lerpf(DROP_LOW_M, HUMP_LOW_M, up), lerpf(DROP_FULL_M, HUMP_FULL_M, up), lerpf(high, top, up))
 	# Where the lens would come out over the ground again it does not go in, or what lies before the ball stayed open.
-	if climbs <= 0.0 or high < DROP_LENS_M - REST_ARM * look - (DROP_KEEPS_M if _drop else 0.0):
+	var flies := maxf(ball.y - foot - FLIES_M, 0.0) if _humped else 0.0
+	if climbs <= 0.0 or high - flies < DROP_LENS_M - REST_ARM * look - (DROP_KEEPS_M if _drop else 0.0):
 		return false
 	var last := foot
 	var most := 0.0
@@ -1362,9 +1397,10 @@ func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
 	return look > begins and most > BANK_IN and climbs * (1.0 - smoothstep(WALL_FROM, WALL_FULL, most)) > DROP_SHAPE.x
 
 
-func _steepness(x: float, z: float, floor_at: Callable) -> float:
+# How steep the ground climbs at a place, and which way.
+func _climb(x: float, z: float, floor_at: Callable) -> Vector2:
 	return Vector2(float(floor_at.call(x + WALL_FEEL_M, z)) - float(floor_at.call(x - WALL_FEEL_M, z)),
-		float(floor_at.call(x, z + WALL_FEEL_M)) - float(floor_at.call(x, z - WALL_FEEL_M))).length() / (2.0 * WALL_FEEL_M)
+		float(floor_at.call(x, z + WALL_FEEL_M)) - float(floor_at.call(x, z - WALL_FEEL_M))) / (2.0 * WALL_FEEL_M)
 
 
 # The ground a lens at `at` has to stay over. In an arena and under a roof none is known, and a built floor alone holds
@@ -1512,6 +1548,7 @@ func _frame_ball(ball: Vector3, floor_at: Callable, previous: Vector3) -> LensWa
 	var land := _land(ball, desired, floor_at)
 	var gives := Vector3.INF
 	var lifted := false
+	var covered := false
 	var buried := floor_at.is_valid() and desired.y < float(floor_at.call(desired.x, desired.z))
 	if not land.is_empty():
 		var raised := _raised(desired - ball, land)
@@ -1521,6 +1558,8 @@ func _frame_ball(ball: Vector3, floor_at: Callable, previous: Vector3) -> LensWa
 			buried = _over(desired, floor_at) < 0.0
 		else:
 			gives = ball + _give_way(desired - ball, land)
+			# Beyond a hump the lens can hang in the free air and still not see the ball.
+			covered = _humped and not buried and raised.y > desired.y - ball.y + COVERED_M and gives.distance_to(ball) > COVERED_NEAR * desired.distance_to(ball) and not _sees(desired, ball)
 			buried = buried or not floor_at.is_valid()
 	cam.global_position = desired
 	var space := get_world_3d().direct_space_state
@@ -1535,6 +1574,9 @@ func _frame_ball(ball: Vector3, floor_at: Callable, previous: Vector3) -> LensWa
 	if buried:
 		cam.global_position = gives if gives.is_finite() else desired
 		return LensWay.LAND if lifted or gives.is_finite() else LensWay.FREE
+	if covered and gives.is_finite():
+		cam.global_position = gives
+		return LensWay.LAND
 	if clear:
 		return LensWay.LAND if lifted else LensWay.FREE
 	# A sphere cast ignores initial overlaps. Check the destination itself,
