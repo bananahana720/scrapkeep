@@ -65,6 +65,7 @@ func _run() -> void:
 		for speed in [1.0, 4.0, 8.0]:
 			await _rolling(speed, rate)
 		await _from_behind(rate)
+		await _own_shove(rate)
 		await _no_fling(0.0, true, rate)
 		await _no_fling(12.6, false, rate)
 	await _in_turn(90, true)
@@ -432,7 +433,8 @@ func _from_behind(rate: int) -> void:
 	player.reset_to(at, roll)
 	var lunged: bool = enemy.state == Chaser.State.LUNGE
 	var others: Array = []
-	for off in [lane * -2.5 + lane.cross(Vector3.UP) * 1.8, lane * 7.0]:
+	var side := lane.cross(Vector3.UP)
+	for off in [lane * -2.5 + side * 2.2, lane * 7.0]:
 		var to: Vector3 = at + off
 		var still = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(to.x, to.z, 1.0))
 		still.hp = 100000.0
@@ -444,6 +446,10 @@ func _from_behind(rate: int) -> void:
 	_hits = 0
 	var fastest := 0.0
 	for i in rate:
+		# The one beside stays within the bow's reach until the blow has landed.
+		if _hits == 0:
+			var to: Vector3 = player.shown_position() - lane * 0.5 + side * 2.2
+			others[0].global_position = _game.ctx.terrain.drop_point(to.x, to.z, 1.0)
 		await physics_frame
 		fastest = maxf(fastest, _planar(player.state.velocity).length())
 	player.struck.disconnect(note)
@@ -506,6 +512,42 @@ func _no_fling(speed: float, walled: bool, rate: int) -> void:
 	enemy.free()
 	if wall != null:
 		wall.free()
+
+
+# A blow that drags the ball at the one who dealt it brings it there at ramming speed, and that speed
+# does not ram them.
+func _own_shove(rate: int) -> void:
+	var player = _game.player
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	_game.ctx.calm = true
+	player.reset_to(_spot)
+	for i in rate:
+		await physics_frame
+	var at: Vector3 = player.shown_position()
+	var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x, at.z + 4.0, 1.0))
+	enemy.hp = 100000.0
+	enemy.live = func(): return false
+	var toward: Vector3 = enemy.global_position - at
+	toward.y = 0.0
+	var rammed: Array = []
+	var note := func(body, _kind, _force): rammed.append(body)
+	player.struck.connect(note)
+	enemy.hit_player.emit(0.0, toward.normalized() * (player.tuning.tier_cruise() + 4.0))
+	var fastest := 0.0
+	var nearest := INF
+	for i in rate:
+		await physics_frame
+		fastest = maxf(fastest, _planar(player.state.velocity).length())
+		nearest = minf(nearest, _planar(enemy.global_position - player.ball_position()).length())
+	player.struck.disconnect(note)
+	var name := "%d Hz, a blow that drags the ball into its dealer" % rate
+	_t.check("%s: brings it there at ramming speed" % name,
+		fastest >= player.tuning.tier_cruise() and nearest <= enemy.radius + Tuning.RADIUS + 0.2,
+		"%.1f m/s, nearest %.1f m" % [fastest, nearest])
+	_t.check("%s: does not ram the dealer" % name, not rammed.has(enemy))
+	_game.ctx.calm = false
+	enemy.free()
 
 
 # The ball crosses the lane so that both arrive at the same point together.
