@@ -24,7 +24,7 @@ uniform float worn_ink = 0.2;
 // The same metal in the air, before it has taken any dirt: its own colour on the pale paint, a dark
 // but not black one in the joints. It fades into the worn look as the piece comes to rest.
 uniform vec4 clean_color : source_color = vec4(0.0);
-uniform float clean_dark = 0.15;
+uniform float clean_dark = 0.28;
 varying float worn;
 varying float clean;
 

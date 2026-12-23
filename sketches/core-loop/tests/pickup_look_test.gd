@@ -9,7 +9,7 @@ const SHADER := "res://assets/shaders/pickup.gdshader"
 const REPEATED := [
 	"uniform float worn_dark = 0.6;",
 	"uniform float worn_pale = 1.7;",
-	"uniform float clean_dark = 0.15;",
+	"uniform float clean_dark = 0.28;",
 	"clean = worn * (1.0 - smoothstep(0.8, 1.0, u));",
 	"vec3 base_col = ALBEDO * body_tone * cool_tint * mix(0.40, 1.04, hemi);",
 	"base_col = mix(base_col, clean_color.rgb * mix(clean_dark, 1.0, pale) * mix(0.75, 1.0, hemi), clean);",
@@ -53,7 +53,7 @@ func _paint(mat: ShaderMaterial, paint: Color, u: float) -> Color:
 	var worn: Color = (mat.get_shader_parameter("worn_color") as Color).srgb_to_linear()
 	var tone := float(mat.get_shader_parameter("body_tone")) * 1.04 * lerpf(0.6, 1.7, pale)
 	var lying := Color(worn.r * cool.r, worn.g * cool.g, worn.b * cool.b) * tone
-	var flying: Color = (mat.get_shader_parameter("clean_color") as Color).srgb_to_linear() * lerpf(0.15, 1.0, pale)
+	var flying: Color = (mat.get_shader_parameter("clean_color") as Color).srgb_to_linear() * lerpf(0.28, 1.0, pale)
 	var out := lying.lerp(flying, 1.0 - smoothstep(0.8, 1.0, u))
 	out.a = 1.0
 	return out
