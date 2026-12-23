@@ -2,6 +2,7 @@ extends SceneTree
 
 # A rack names the one piece the ball is heading for before the hit, and the ball says what it got right after it.
 # The name comes at 25 m and goes at 29 m, never lies on a price light, and says in at most five words what the piece does.
+# The words at the ball are gone 1.2 s after the hit, also while a new kit is being shown.
 # The gift rack goes dark the moment its gift is taken.
 
 const Game := preload("res://src/game.gd")
@@ -20,6 +21,7 @@ const AT := Vector2(-62.0, -70.0)
 const APPROACH := 22.0
 const SPEED := 24.0
 const ANSWER_S := 0.3
+const GONE_S := 1.2
 const VIEW := Vector2(1280.0, 720.0)
 
 var _t := T.new("rack_name_test")
@@ -191,6 +193,7 @@ func _start_roll(kind: String) -> void:
 	_since = -1
 	_sold = _racks.sold
 	_game.hud.part_name.clear()
+	_game.hud.begin_kit_confirmation(null)
 	var start: Vector3 = _game.ctx.terrain.drop_point(AT.x, AT.y - APPROACH, 1.05)
 	_game.player.reset_to(start, Vector3.BACK * SPEED)
 	_game.player.body().global_position = start
@@ -206,10 +209,19 @@ func _roll_done() -> bool:
 		_seen_before = _seen_before or plate.visible and Array(plate.shown_lines()) == [_want["name"], _want["effect"]]
 		return _wait > 3 * Engine.physics_ticks_per_second
 	_since += 1
-	return _since >= roundi(ANSWER_S * Engine.physics_ticks_per_second)
+	if _since == roundi(ANSWER_S * Engine.physics_ticks_per_second):
+		_judge_answer("a paid piece" if _phase == "shop" else "a gift")
+	if _since == 1:
+		_game.hud.begin_kit_confirmation(_want["mark"])
+	return _since >= roundi(GONE_S * Engine.physics_ticks_per_second) + 1
 
 
 func _judge_roll(what: String) -> void:
+	_t.check("%s: %.1f s after the hit the ball is clear again, new kit or not" % [what, GONE_S], _sold != _racks.sold and _game.hud.kit_confirming() and not _game.hud.part_name.visible,
+		"sold %s, kit shown %s, words %s" % [_sold != _racks.sold, _game.hud.kit_confirming(), _game.hud.part_name.drawn_words()])
+
+
+func _judge_answer(what: String) -> void:
 	_t.check("%s is named before the hit" % what, _seen_before, str(_want))
 	var name_plate = _game.hud.part_name
 	_t.eq("%s: name and effect stand at the ball %.1f s after the hit" % [what, ANSWER_S], Array(name_plate.drawn_words()) if name_plate.visible else [], [_want["name"], _want["effect"]])

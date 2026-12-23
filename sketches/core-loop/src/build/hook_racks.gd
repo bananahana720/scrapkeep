@@ -12,7 +12,6 @@ const Items := preload("res://src/build/items.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const RingRows := preload("res://src/core/ring_rows.gd")
-const Accretion := preload("res://src/build/accretion.gd")
 const Relics := preload("res://src/build/relics.gd")
 const RelicShapes := preload("res://src/build/relic_shapes.gd")
 const PartShapes := preload("res://src/build/part_shapes.gd")
@@ -29,14 +28,16 @@ const SHOULDER_M := [12.0, -12.0, 14.5, -14.5]
 const ALONG_M := [0.0, 8.0, -8.0, 16.0, -16.0]
 const HOOK_GAP := 6.0
 const POST_ROOM := 2.9
+# Steel pipe, thin enough that a post never hides the ball from the player behind it.
+const POST_M := 0.18
+# No loose scrap lies this near a rack on the road: seen from the ball it would stand in front of a piece.
+const CLEAR_M := 14.0
 const BEAM_Y := 8.2
 const BEAM_HALF_M := 0.4
 const ROPE := 5.8
 const PART_REACH := 1.9
 # Every part hangs equally big, whatever its size on the ball. Part and tag must read 1.5 s before a hit at 25 m/s.
 const PART_M := 4.4
-const SHOW_YAW := 0.9
-const PLATE_SHARE := 0.6
 const TAG_Y := -2.0
 const TAG := Vector2(4.2, 2.7)
 const HOLE_ROW_M := 1.05
@@ -44,6 +45,8 @@ const HOLE_R := 0.34
 const HOLE_STEP := 0.78
 const SIGN_M := 1.35
 const SIGN_Z := 0.16
+const SYMBOL_M := 1.95
+const SYMBOLS := "res://assets/icons/%s.svg"
 const HOLES := 5
 # The signs on a tag, one unit high: the way out for the part that makes room, and health going a step down.
 const OUT_ARROW := [Vector2(-0.6, -0.14), Vector2(0.1, -0.14), Vector2(0.1, -0.42), Vector2(0.6, 0.0), Vector2(0.1, 0.42), Vector2(0.1, 0.14), Vector2(-0.6, 0.14)]
@@ -79,7 +82,7 @@ const OLD_UP_M := 7.0
 const OLD_ASIDE_M := 7.0
 const LEVEL_M := 1.6
 # Hung, a part is bare metal with a rest of its paint: brass under a warm paint, steel under a cold one.
-const METAL := {"metallic": 0.6, "roughness": 0.85, "tile_m": 8.0, "relief": 0.9, "paint": 0.25, "dirt": 0.08}
+const METAL := {"metallic": 0.6, "roughness": 0.85, "tile_m": 8.0, "relief": 0.9, "dirt": 0.08}
 # A dark park hangs one warm work lamp on the beam, on an arm toward the coming ball. It lights the parts; they do not glow.
 const LAMP_AT := Vector3(0.0, 2.4, 5.0)
 const LAMP_M := 0.9
@@ -121,6 +124,8 @@ class Hook extends Node3D:
 	var tilt := Vector2.ZERO
 	var spin := Vector2.ZERO
 	var hoist := 0.0
+	# How far below the beam it hangs, so that its piece is over its own ground.
+	var level := 0.0
 	var open := true
 	var touching := false
 	# The old part of a swap stays in sight on its hook.
@@ -154,6 +159,8 @@ class Rack extends Node3D:
 	var sells_next := false
 	var hooks: Array[Hook] = []
 	var beam: Node3D
+	# How much higher the beam is where the ground beside the rack's middle rises.
+	var lift := 0.0
 	var shake := 0.0
 	var clock := 0.0
 
@@ -184,8 +191,8 @@ var _frame: StandardMaterial3D
 var _mint: StandardMaterial3D
 var _red: StandardMaterial3D
 var _metals := {}
-var _shapes := {}
 var _hung := {}
+var _badges := {}
 var sold := 0
 var _known := false
 var _laid := false
@@ -249,6 +256,11 @@ func lay_out(terrain, stage: int) -> void:
 	for spot in _spots:
 		if spot.has("always"):
 			ctx.run.hold_in_start_pick(spot["always"])
+
+
+# A gift rack stands on the road itself, not beside it.
+func on_the_road() -> Array:
+	return _spots.filter(func(spot: Dictionary) -> bool: return spot["kind"] == GIFT).map(func(spot: Dictionary) -> Vector2: return spot["at"])
 
 
 # What hangs open now, for a pilot that is not a person. A rack that is not up yet is only a place to roll to.
@@ -338,7 +350,8 @@ func ahead() -> Dictionary:
 # On the beam, and right under the price lights.
 func _name_points(rack: Rack, hook: Hook) -> Dictionary:
 	var low := TAG_Y - TAG.y * 0.5 if hook.leaf.visible else TAG_Y + TAG.y * 0.5 - HOLE_ROW_M - 0.15
-	return {"top": rack.to_global(Vector3(hook.position.x, BEAM_Y + BEAM_HALF_M, 0.0)), "low": rack.to_global(Vector3(hook.position.x, BEAM_Y + low, 0.0))}
+	var beam := BEAM_Y + rack.lift
+	return {"top": rack.to_global(Vector3(hook.position.x, beam + BEAM_HALF_M, 0.0)), "low": rack.to_global(Vector3(hook.position.x, beam + hook.level + low, 0.0))}
 
 
 func _look_ahead(ball: Vector3, velocity: Vector3, eye: Camera3D) -> void:
@@ -535,7 +548,7 @@ func _shoulder(road: Vector2, facing: Vector3, first := 1.0) -> Vector3:
 	return ctx.terrain.drop_point(road.x + side.x * SHOULDER_M[0], road.y + side.z * SHOULDER_M[0], 0.0)
 
 
-# The first part shares a maker or an element with one already on the ball. Its small twin on the tag says which.
+# The first part shares a maker or an element with one already on the ball.
 func _stock(stage: int) -> Array:
 	var run = ctx.run
 	var rng := RandomNumberGenerator.new()
@@ -587,32 +600,22 @@ func _on_sale_beside(own: Rack) -> Array:
 	return ids
 
 
-# Two pieces of one shape cannot be told apart from the road, so they never hang side by side. Bare metal leaves too
-# little of their paint to tell them by it.
+# Two pieces of one shape cannot be told apart from the road, so they never hang side by side.
 func alike(one: String, other: String) -> bool:
-	return _shape_of(one) == _shape_of(other)
+	return PartShapes.look_of(one) == PartShapes.look_of(other)
 
 
 func _twin_among(id: String, hung: Array) -> bool:
 	return hung.any(func(other: String) -> bool: return alike(id, other))
 
 
-func _shape_of(id: String) -> Mesh:
-	if PartShapes.has(id):
-		return hung_mesh(id)
-	if not _shapes.has(id):
-		var piece := Accretion.piece(id)
-		_shapes[id] = (piece.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
-		piece.free()
-	return _shapes[id]
-
-
 func hung_mesh(id: String) -> Mesh:
-	if not _hung.has(id):
-		var piece := PartShapes.build(id, Palette.solid(PartShapes.colour(id)), _metal(_gold, 1.0, 0.0), _worn, _metal(_dull, 1.0, 0.0))
-		_hung[id] = piece.mesh
+	var look := PartShapes.look_of(id) if Parts.has(id) else id
+	if not _hung.has(look):
+		var piece := PartShapes.build(look, Palette.solid(PartShapes.colour(look)), _metal(_gold), _worn, _metal(_dull))
+		_hung[look] = piece.mesh
 		piece.free()
-	return _hung[id]
+	return _hung[look]
 
 
 func _ware(id: String) -> Dictionary:
@@ -661,19 +664,26 @@ func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int)
 	rack.global_position = at
 	rack.global_basis = Basis.looking_at(facing.normalized(), Vector3.UP)
 	var half := float(rows.size() - 1) * 0.5 * HOOK_GAP + POST_ROOM
+	var grounds: Array = range(rows.size()).map(func(i: int) -> float: return _rise(rack, _hook_x(i, rows.size())))
+	rack.lift = maxf(0.0, grounds.max())
+	var beam_y := BEAM_Y + rack.lift
 	for s: float in [-1.0, 1.0]:
-		_box(rack, Vector3(0.55, BEAM_Y + 1.5, 0.55), Vector3(s * half, (BEAM_Y - 1.5) * 0.5, 0.0), _frame)
+		var foot := minf(0.0, _rise(rack, s * half)) - 1.5
+		PartShapes.Kit.tin(rack, POST_M * 0.5, POST_M * 0.5, beam_y - foot, Vector3(s * half, (beam_y + foot) * 0.5, 0.0), _frame, 10).name = "Post%d" % s
 		# Short enough to stay off the outer tags.
-		var brace := _box(rack, Vector3(0.3, 0.9, 0.3), Vector3(s * (half - 0.55), BEAM_Y - 0.55, 0.0), _frame)
+		var brace := _box(rack, Vector3(POST_M, 0.9, POST_M), Vector3(s * (half - 0.4), beam_y - 0.55, 0.0), _frame)
 		brace.rotation.z = -s * 0.75
 	rack.beam = Node3D.new()
-	rack.beam.position.y = BEAM_Y
+	rack.beam.position.y = beam_y
 	rack.add_child(rack.beam)
 	_box(rack.beam, Vector3(half * 2.0 + 1.0, 0.55, 0.55), Vector3.ZERO, _frame)
 	for i in rows.size():
 		var hook := Hook.new()
-		hook.position.x = (float(i) - float(rows.size() - 1) * 0.5) * HOOK_GAP
+		hook.level = grounds[i] - rack.lift
+		hook.position = Vector3(_hook_x(i, rows.size()), hook.level, 0.0)
 		rack.beam.add_child(hook)
+		if hook.level < -0.05:
+			_box(rack.beam, Vector3(POST_M, -hook.level, POST_M), Vector3(hook.position.x, hook.level * 0.5, 0.0), _frame)
 		_box(hook, Vector3(0.12, ROPE, 0.12), Vector3.DOWN * ROPE * 0.5, _dark)
 		_dress(hook, rows[i])
 		rack.hooks.append(hook)
@@ -681,6 +691,17 @@ func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int)
 		_hang_lamp(rack)
 	racks.append(rack)
 	return rack
+
+
+static func _hook_x(i: int, of: int) -> float:
+	return (float(i) - float(of - 1) * 0.5) * HOOK_GAP
+
+
+# How much higher the ground is this far to the side of the rack's middle. In the Crown one hook stands 0.7 m up the slope
+# and another 0.4 m down it.
+func _rise(rack: Rack, x: float) -> float:
+	var at := rack.to_global(Vector3(x, 0.0, 0.0))
+	return clampf(ctx.terrain.height(at.x, at.z) - ctx.terrain.height(rack.global_position.x, rack.global_position.z), -LEVEL_M, LEVEL_M)
 
 
 func _hang_lamp(rack: Rack) -> void:
@@ -693,8 +714,8 @@ func _hang_lamp(rack: Rack) -> void:
 		view.material_override = part[1]
 		view.position = LAMP_AT
 		rack.beam.add_child(view)
-	_lamp.global_position = rack.to_global(Vector3(0.0, BEAM_Y, 0.0) + LAMP_AT)
-	_lamp.look_at(rack.to_global(Vector3(0.0, BEAM_Y - ROPE, 0.0)))
+	_lamp.global_position = rack.beam.to_global(LAMP_AT)
+	_lamp.look_at(rack.beam.to_global(Vector3(0.0, -ROPE, 0.0)))
 	_lamp.visible = true
 
 
@@ -707,47 +728,15 @@ func _dress(hook: Hook, row: Dictionary) -> void:
 	_hang_tag(hook)
 
 
-# On the ball a part points outward. On a hook it hangs three quarters on, so its outline tells it from the next one.
-# Its tier plate stays behind it and smaller than the part.
 func _show_piece(id: String, size: float) -> Node3D:
-	if PartShapes.has(id):
-		var whole := Node3D.new()
-		var own := MeshInstance3D.new()
-		own.mesh = hung_mesh(id)
-		var room := own.mesh.get_aabb()
-		own.scale = Vector3.ONE * size / room.get_longest_axis_size()
-		own.position = -room.get_center() * own.scale.x
-		whole.add_child(own)
-		return whole
-	var piece := Accretion.piece(id)
-	piece.basis = Basis(Vector3.UP, SHOW_YAW) * Basis(Vector3.RIGHT, PI * 0.5)
-	for plate: Node3D in piece.get_children():
-		if plate.name.begins_with("Foot_"):
-			var body := _bounds(piece, plate).get_longest_axis_size()
-			plate.scale *= PLATE_SHARE * body / maxf(0.01, _bounds(plate).get_longest_axis_size())
-	var box := _bounds(piece)
-	var fit := size / maxf(0.01, box.get_longest_axis_size())
-	piece.scale = Vector3.ONE * fit
-	_bare_metal(piece, fit)
-	piece.position = -(piece.basis * box.get_center())
-	var shown := Node3D.new()
-	shown.add_child(piece)
-	return shown
-
-
-static func _bounds(top: Node3D, without: Node3D = null) -> AABB:
-	var box := AABB()
-	for mesh: MeshInstance3D in top.find_children("*", "MeshInstance3D", true, false):
-		if without != null and without.is_ancestor_of(mesh):
-			continue
-		var place := Transform3D.IDENTITY
-		var node: Node3D = mesh
-		while node != top:
-			place = node.transform * place
-			node = node.get_parent()
-		var part := place * mesh.get_aabb()
-		box = part if box.size == Vector3.ZERO else box.merge(part)
-	return box
+	var whole := Node3D.new()
+	var own := MeshInstance3D.new()
+	own.mesh = hung_mesh(id)
+	var room := own.mesh.get_aabb()
+	own.scale = Vector3.ONE * size / room.get_longest_axis_size()
+	own.position = -room.get_center() * own.scale.x
+	whole.add_child(own)
+	return whole
 
 
 # On the ball a charge cell looks like a head for the hook. Hung, it is a battery with a bolt on it, unlike any part.
@@ -757,7 +746,7 @@ func _battery() -> Node3D:
 		var ring := _disc(tin[0], tin[1], 24)
 		ring.rotation = Vector3.ZERO
 		ring.position.y = tin[2]
-		ring.material_override = _metal(tin[3], 1.0, 0.0)
+		ring.material_override = _metal(tin[3])
 		cell.add_child(ring)
 	# On both sides: a hook swings round, and a rack is seen from behind too.
 	for side: float in [1.0, -1.0]:
@@ -772,43 +761,30 @@ func _shape(row: Dictionary) -> Node3D:
 	if row["id"] in Items.CELLS:
 		return _battery()
 	if row["kind"] == DEAR:
-		var own := RelicShapes.build(Relics.relic_of(row["id"]), _metal(_gold, 1.0, 0.0), _worn, _metal(_dull, 1.0, 0.0))
+		var own := RelicShapes.build(Relics.relic_of(row["id"]), _metal(_gold), _worn, _metal(_dull))
 		if own != null:
 			return own
 	if row["kind"] != REPAIR:
 		return _show_piece(row["id"], PART_M)
 	var patch := Node3D.new()
-	var enamel := _metal(_mint, 1.0, 1.0)
+	var enamel := _metal(_mint, 1.0)
 	_box(patch, Vector3(3.2, 1.1, 0.7), Vector3.ZERO, enamel)
 	_box(patch, Vector3(1.1, 3.2, 0.7), Vector3.ZERO, enamel)
 	return patch
 
 
-# On the ball a part is a hand wide and its paint reads as metal. Hung this large it needs the worn plate and no glow.
-# The plate is laid on in the part's own measure, so its tile shrinks by as much as the part grew.
-func _bare_metal(piece: Node3D, grown: float) -> void:
-	for mesh: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
-		for i in mesh.mesh.get_surface_count():
-			var paint := mesh.get_active_material(i) as StandardMaterial3D
-			if paint == null or paint.albedo_texture != null:
-				continue
-			mesh.material_override = null
-			mesh.set_surface_override_material(i, _metal(paint, grown, METAL["paint"]))
-
-
-func _metal(paint: StandardMaterial3D, grown: float, painted: float) -> StandardMaterial3D:
-	var key := [paint, snappedf(grown, 0.5)]
-	if not _metals.has(key):
+# Worn plate, never a glow. Colour stays only where it says something: the repair's cross.
+func _metal(paint: StandardMaterial3D, painted := 0.0) -> StandardMaterial3D:
+	if not _metals.has(paint):
 		var metal := paint.duplicate() as StandardMaterial3D
 		var warm := paint.albedo_color.r > paint.albedo_color.b
-		if paint.albedo_color != Color.WHITE:
-			metal.albedo_color = (Palette.BRASS if warm else Palette.STEEL).lerp(paint.albedo_color, painted).lerp(Palette.CHARCOAL, METAL["dirt"])
+		metal.albedo_color = (Palette.BRASS if warm else Palette.STEEL).lerp(paint.albedo_color, painted).lerp(Palette.CHARCOAL, METAL["dirt"])
 		metal.emission_enabled = false
 		metal.metallic = METAL["metallic"]
 		metal.roughness = METAL["roughness"]
-		Palette.apply_look_pbr(metal, "rusted-salvaged-plate" if warm else "riveted-gyro-metal", METAL["tile_m"] / grown, METAL["relief"])
-		_metals[key] = metal
-	return _metals[key]
+		Palette.apply_look_pbr(metal, "rusted-salvaged-plate" if warm else "riveted-gyro-metal", METAL["tile_m"], METAL["relief"])
+		_metals[paint] = metal
+	return _metals[paint]
 
 
 # Five cog holes are the whole price. A hole shines for every fifth the purse already covers, so all five shine on a gift.
@@ -830,7 +806,7 @@ func _hang_tag(hook: Hook) -> void:
 
 
 # The lower half of a tag is about the ball as it is now. The place is full: the part that flies out, and its way out.
-# Less health than before: a heart and a step down. Neither: the twin on the ball this piece fits.
+# Less health than before: a heart and a step down. Neither: the symbol of what this piece does.
 func _read_out(hook: Hook) -> void:
 	var held: Array = ctx.run.parts
 	hook.signs_for = held.hash()
@@ -851,9 +827,9 @@ func _read_out(hook: Hook) -> void:
 	if hook.health < -0.5:
 		signs.append(_cut(HEART_SHAPE, _red))
 		signs.append(_cut(STEP_DOWN, _dark))
-	if signs.is_empty() and hook.row["fits"] != "":
-		signs.append(_show_piece(hook.row["fits"], SIGN_M))
-	hook.leaf.visible = not signs.is_empty()
+	if signs.is_empty():
+		signs.append(_symbol(Parts.icon_of(hook.row["id"])))
+	hook.leaf.visible = true
 	hook.signs = Node3D.new()
 	hook.signs.position = Vector3(0.0, TAG_Y - HOLE_ROW_M * 0.5, SIGN_Z)
 	hook.add_child(hook.signs)
@@ -862,6 +838,33 @@ func _read_out(hook: Hook) -> void:
 		signs[i].position.x = (float(i) - float(signs.size() - 1) * 0.5) * step
 		signs[i].scale *= minf(1.0, step / SIGN_M)
 		hook.signs.add_child(signs[i])
+
+
+# The same badge the player knows from every list of parts, on both sides of the tag.
+func _symbol(icon: String) -> Node3D:
+	if not _badges.has(icon):
+		var paint := StandardMaterial3D.new()
+		paint.albedo_texture = load(SYMBOLS % icon)
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		paint.roughness = 0.9
+		# As pale as the tag it stands on, also in the shade.
+		paint.emission_enabled = true
+		paint.emission_texture = paint.albedo_texture
+		paint.emission_energy_multiplier = 0.35
+		_badges[icon] = paint
+	var badge := Node3D.new()
+	badge.name = icon
+	for turned: bool in [false, true]:
+		var side := MeshInstance3D.new()
+		var face := QuadMesh.new()
+		face.size = Vector2.ONE * SYMBOL_M
+		side.mesh = face
+		side.material_override = _badges[icon]
+		if turned:
+			side.position.z = -2.0 * SIGN_Z
+			side.rotation.y = PI
+		badge.add_child(side)
+	return badge
 
 
 func _cut(points: Array, mat: Material) -> MeshInstance3D:
@@ -1027,7 +1030,7 @@ func _swing(hook: Hook, delta: float) -> void:
 	hook.tilt = (hook.tilt + hook.spin * delta).limit_length(SWING_MAX)
 	hook.rotation = Vector3(-hook.tilt.y, 0.0, hook.tilt.x)
 	hook.hoist = move_toward(hook.hoist, 0.0 if hook.open or hook.keeps else 1.0, delta / HOIST_S)
-	hook.position.y = HOIST_M * smoothstep(0.0, 1.0, hook.hoist)
+	hook.position.y = hook.level + HOIST_M * smoothstep(0.0, 1.0, hook.hoist)
 	if hook.row["kind"] == DEAR and hook.part != null and not MotionPrefs.reduced_motion:
 		# To and fro, never all the way round: seen from the side a pair would be one.
 		hook.age += delta
@@ -1053,7 +1056,7 @@ func _sway(rack: Rack, delta: float) -> void:
 	rack.clock += delta
 	rack.shake = maxf(0.0, rack.shake - delta * 0.8)
 	var calm := 0.25 if MotionPrefs.reduced_motion else 1.0
-	rack.beam.position.y = BEAM_Y + sin(rack.clock * 24.0) * 0.22 * rack.shake * calm
+	rack.beam.position.y = BEAM_Y + rack.lift + sin(rack.clock * 24.0) * 0.22 * rack.shake * calm
 	rack.beam.rotation.z = sin(rack.clock * 17.0) * 0.025 * rack.shake * calm
 
 

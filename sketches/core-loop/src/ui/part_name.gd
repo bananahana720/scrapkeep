@@ -11,8 +11,6 @@ const Synergies := preload("res://src/build/synergies.gd")
 
 
 const SHOW_SECONDS := 1.2
-# With what it does under the name there is more to read.
-const BOUGHT_SECONDS := 2.4
 const EFFECT_ROW := 22.0
 const NAME_WORDS := 2
 const FONT := UiTokens.BODY
@@ -54,7 +52,7 @@ func show_bought(words: Dictionary) -> void:
 	text = words["name"]
 	effect = words["effect"]
 	_mark = words["mark"]
-	left = BOUGHT_SECONDS
+	left = SHOW_SECONDS
 	visible = true
 	queue_redraw()
 

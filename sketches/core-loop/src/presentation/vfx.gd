@@ -23,6 +23,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
+const HitRing := preload("res://src/presentation/hit_ring.gd")
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
@@ -43,7 +44,7 @@ const GLYPH_PRIORITY := -2
 const TRAIL_PRIORITY := -4
 const GLYPH_SHADER := preload("res://assets/shaders/fx_glyph.gdshader")
 const INK_SHAPES := ["burst", "star", "cross", "arc"]
-const POP_SHAPES := ["flash", "star", "burst", "contact"]
+const POP_SHAPES := ["flash", "star", "burst"]
 const SPARKLE_POOL := 6
 const TRAIL_WIDTH := [0.0, 0.075, 0.105, 0.135]
 const TRAIL_LIFT := Vector3.UP * 0.26
@@ -59,6 +60,8 @@ const PIPS := 8
 const PIP_RADIUS := 0.9
 const PIP_HEIGHT := 2.5
 const KILL_MARK_M := 3.0
+## The combo ring stands about two machines wide, so the machine inside it stays in sight.
+const FUSION_MARK_MAX_M := 3.2
 const SHOCKWAVE_MIN_SPEED := 14.0
 const SHOCKWAVE_FULL_SPEED := 36.0
 const FUSION_SIGNATURES := {
@@ -133,6 +136,7 @@ const HEAT_GLYPH := Color(1.0, 0.5, 0.12)
 var trails := false
 var pops := PopGate.new()
 var kill_mark: KillMark
+var hit_ring: HitRing
 var hero_fx: HeroFx
 var _impact_spray: ImpactSpray
 var _pickup_flight: PickupFlight
@@ -515,7 +519,7 @@ func play_fusion(key: String, at: Vector3, radius := 4.5) -> Dictionary:
 	var accent: Color = sig["accent"]
 	var shapes: Array = sig["shapes"]
 	var life := float(sig["life"])
-	var scale_m := clampf(radius * 0.72, 2.4, 5.2) * (1.0 + MIGHT_GLYPH * might)
+	var scale_m := clampf(radius * 0.72, 2.4, FUSION_MARK_MAX_M) * (1.0 + MIGHT_GLYPH * might)
 	var governed := _govern_fx("fusion_glyph")
 	if kill_mark != null and OwnFx.claim(3, at):
 		kill_mark.reduced_motion = camera != null and camera.get("reduced_motion") == true
@@ -691,6 +695,8 @@ func clear() -> void:
 	_pip_pop = 0.0
 	if kill_mark != null:
 		kill_mark.clear()
+	if hit_ring != null:
+		hit_ring.clear()
 	if hero_fx != null:
 		hero_fx.clear()
 	if _impact_spray != null:
@@ -743,6 +749,8 @@ func _build_glyphs() -> void:
 		_glyphs.append({"node": glyph, "mat": mat, "fx_mode": "std", "t": 1.0, "life": 1.0, "from": 1.0, "to": 1.0, "color": Color.WHITE})
 	kill_mark = KillMark.new()
 	root.add_child(kill_mark)
+	hit_ring = HitRing.new()
+	root.add_child(hit_ring)
 
 
 const _GLYPH_RING_SHADER := """
@@ -891,7 +899,6 @@ func _build_meshes() -> void:
 	dot.radial_segments = 12
 	dot.rings = 6
 	_meshes["flash"] = dot
-	_meshes["contact"] = QuadMesh.new()
 	_meshes["disc"] = dot
 	var bolt := BoxMesh.new()
 	bolt.size = Vector3(0.14, 0.9, 0.14)
@@ -1053,13 +1060,6 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	var pop: bool = not mark and (silhouette in POP_SHAPES or not _meshes.has(silhouette))
 	slot["alpha"] = FlashGuard.alpha(governed.x) if pop else FlashGuard.info(governed.x)
 	var ink_mode := 2 if mark else (0 if silhouette in INK_SHAPES else 1)
-	if silhouette == "contact":
-		ink_mode = 3
-		# Thin the core and shorten its afterglow under pressure, but keep
-		# the instant of contact lit for exactly as long as the recoil holds.
-		var held := maxf(0.0, life - ImpactLook.COOL)
-		slot["life"] = maxf(0.05, held + ImpactLook.COOL * governed.z / maxf(life, 0.001))
-		slot["cool_from"] = held / float(slot.life)
 	if not own.is_empty():
 		slot["alpha"] *= own.alpha
 		slot["life"] = minf(slot["life"], OwnFx.MOMENT_S)
@@ -1232,31 +1232,37 @@ func _hot(kind: String) -> Color:
 
 
 
-func _on_struck(enemy: Node3D, _kind: String, force: float) -> void:
-	if not is_instance_valid(enemy) or not enemy.is_inside_tree():
+## The vanes' leap arrived: the plain hit ring round that machine, unless one is still up.
+func landing_ring(enemy: Node3D) -> void:
+	if hit_ring == null or not is_instance_valid(enemy) or not enemy.is_inside_tree() or (enemy.has_method("is_dead") and enemy.is_dead()):
 		return
-	if _clock - _struck_glyph_at < HORDE_GLYPH_GAP and is_instance_valid(_root_cached) and _root_cached.get_meta("horde_active", false):
+	hit_ring.reduced_motion = camera != null and camera.get("reduced_motion") == true
+	hit_ring.show_on(enemy, ImpactLook.CONTACT.hit, Palette.LEDGER_CREAM, _govern_fx("enemy_struck").x)
+
+
+## Two thin rings round `enemy`: the ball's own blow on the beat, or a pin streak.
+func twin_ring(enemy: Node3D, tint := Palette.LEDGER_CREAM) -> void:
+	if hit_ring == null:
 		return
-	var grow := 1.0 + MIGHT_GLYPH * might
-	var ball_pos: Vector3 = player.shown_position()
+	hit_ring.reduced_motion = camera != null and camera.get("reduced_motion") == true
+	hit_ring.double(enemy, ImpactLook.CONTACT.heavy, tint, _govern_fx("enemy_struck").x)
+
+
+func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
+	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or hit_ring == null:
+		return
 	var look := ImpactLook.current(enemy)
-	var hit_at: Vector3 = look.at if not look.is_empty() else ImpactSpray.contact_point(enemy, ball_pos)
+	var beat: Dictionary = look.get("beat", ImpactLook.CONTACT.none)
+	if look.get("crit", false) and beat.rank == ImpactLook.CONTACT.heavy.rank:
+		beat = ImpactLook.CONTACT.wreck
 	var tint := _hot("enemy_struck")
 	if not look.is_empty() and look.finish.form != ImpactLook.Form.STEEL:
 		tint = look.finish.color
-	var beat: Dictionary = look.get("beat", ImpactLook.CONTACT.none)
-	if beat.hold > 0.0 and not (camera != null and camera.get("reduced_motion") == true):
-		var width := float(beat.diameter) * grow
-		glyph("enemy_struck", hit_at, width, width * 1.12, beat.hold + ImpactLook.COOL,
-			Vector3.ZERO, "contact", tint)
-	else:
-		glyph("enemy_struck", hit_at, 0.68 * grow, clampf(0.8 + force * 0.03, 0.8, 1.6) * grow, 0.095,
-			Vector3.ZERO, "", tint)
-	if force >= 20.0 and not (camera != null and camera.get("reduced_motion") == true):
-		var toward: Vector3 = hit_at - ball_pos
-		var slash_dir: Vector3 = (toward.normalized() + Vector3.UP * 0.35).normalized() if toward.length_squared() > 0.01 else Vector3.UP
-		var accent := Palette.ARC.lerp(player.class_color() if player != null and player.has_method("class_color") else Palette.AMBER, 0.35)
-		glyph("enemy_struck", hit_at, 0.55 * grow, clampf(1.4 + force * 0.035, 1.4, 2.5) * grow, 0.16, slash_dir, "arc", accent)
+	elif tint.a <= 0.0:
+		tint = Palette.LEDGER_CREAM
+	hit_ring.reduced_motion = camera != null and camera.get("reduced_motion") == true
+	if hit_ring.show_on(enemy, beat, tint, _govern_fx("enemy_struck").x, look.get("at", Vector3.INF)):
+		spawned["enemy_struck"] = spawned.get("enemy_struck", 0) + 1
 
 
 func _make_sparkle() -> CPUParticles3D:
@@ -1929,6 +1935,8 @@ func kill_look(at: Vector3, scale: float, pilot := Color.TRANSPARENT) -> void:
 	var size := KILL_MARK_M * scale
 	if not OwnFx.claim(1, at):
 		size = minf(size, OwnFx.SPARK_M)
+	if hit_ring != null:
+		hit_ring.release(at, size)
 	kill_mark.fire(at, size, tint,
 		Density.live().apply(Density.class_of_kind("enemy_killed"), 1.0, 1.0, 1.0), punch)
 	var fx := FxLibrary.effects("enemy_killed")

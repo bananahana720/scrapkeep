@@ -122,6 +122,7 @@ func _physics_process(_delta: float) -> bool:
 				_judge_turn()
 				_judge_tags()
 				_judge_shapes()
+				_judge_slope()
 				_judge_trade()
 				return _finish()
 	return false
@@ -257,13 +258,15 @@ func _judge_tags() -> void:
 		_racks.step(rack.global_position + Vector3(0.0, 1.05, 30.0), Vector3.ZERO, 0.0)
 		var held: float = run.max_hp
 		var signs: int = hook.signs.get_child_count()
-		var want := (2 if hook.old != "" else 0) + (2 if hook.health < -0.5 else 0)
+		# With nothing to warn of, the one sign is the symbol of what the piece does.
+		var symbol: bool = hook.signs.get_children().any(func(sign: Node) -> bool: return sign.name == parts.icon_of(cases[name]))
+		var want := maxi(1, (2 if hook.old != "" else 0) + (2 if hook.health < -0.5 else 0))
 		if hook.old != "":
 			run.remove_part(hook.old)
 		run.add_part(cases[name], "test")
 		_game.build.recompute()
 		var true_change: float = run.max_hp - held
-		_report(name + ", and the cream half hangs only with something on it", hook.leaf.visible == (signs > 0), "%d signs" % signs)
+		_report(name + ", and with nothing to warn of its symbol", hook.leaf.visible and symbol == (hook.old == "" and hook.health > -0.5), "%d signs, symbol %s" % [signs, symbol])
 		_report(name, signs == want and (hook.old == full) == (cases[name] == _swap or name.begins_with("less")) and absf(true_change - hook.health) < 0.5 and name.begins_with("less") == (hook.health < 0.0),
 			"%s: flies out '%s', health %+.0f promised, %+.0f true, %d signs" % [cases[name], hook.old, hook.health, true_change, signs])
 		run.remove_part(cases[name])
@@ -283,7 +286,7 @@ func _judge_tags() -> void:
 	var twins: Array = []
 	var stocks := {}
 	var pairs := 0
-	_report("a harpoon coil and an arc coil are one shape from the road", _racks.alike("grapple_coil", "arc_coil") and not _racks.alike("grapple_coil", "ram_plow"), "")
+	_report("two rarer pieces of one kind are one shape from the road", _racks.alike("tread_plating", "boost_coil") and not _racks.alike("tread_plating", "ram_plow"), "")
 	run.hp = run.max_hp
 	var cells := 0
 	var twice: Array = []
@@ -315,19 +318,41 @@ func _judge_tags() -> void:
 
 # A dear piece with a shape of its own hangs as that shape, does not glow, and stays between the posts to the end of its swing.
 func _judge_shapes() -> void:
-	var stray: Array = RelicShapes.SHAPES.keys().filter(func(id: String) -> bool: return not Relics.has(id))
+	var stray: Array = RelicShapes.ids().filter(func(id: String) -> bool: return not Relics.has(id))
 	_report("every shape belongs to a relic", stray.is_empty(), str(stray))
 	var gifts := {}
 	for pilot: String in HookRacks.StartPicks.LISTS:
 		for id: String in HookRacks.StartPicks.ids_for(pilot):
 			gifts[id] = true
-	var plain: Array = gifts.keys().filter(func(id: String) -> bool: return not PartShapes.has(id))
+	var plain: Array = gifts.keys().filter(func(id: String) -> bool: return PartShapes.look_of(id) != id)
 	_report("every piece a gift rack can hold has a shape of its own", gifts.size() > 10 and plain.is_empty(), "%d pieces, without: %s" % [gifts.size(), plain])
 	var lost: Array = PartShapes.ShopShapes.OWN.keys().filter(func(id: String) -> bool: return not Parts.has(id) or PartShapes.OWN.has(id))
 	_report("every shop shape belongs to a part, and to one list only", lost.is_empty(), str(lost))
-	var dull: Array = PartShapes.ids().filter(func(id: String) -> bool: return _glows(_racks.hung_mesh(id)) or _racks.hung_mesh(id).get_surface_count() > 4)
+	var dull: Array = PartShapes.looks().filter(func(id: String) -> bool: return _glows(_racks.hung_mesh(id)) or _racks.hung_mesh(id).get_surface_count() > 4)
+	var mat := StandardMaterial3D.new()
+	var both := Node3D.new()
+	PartShapes.Kit.box(both, Vector3.ONE, Vector3.ZERO, mat)
+	PartShapes.Kit.slab(both, PackedVector2Array([Vector2.ZERO, Vector2(9.0, 0.0), Vector2(0.0, 9.0)]), 1.0, Vector3.ZERO, mat)
+	var one: MeshInstance3D = PartShapes.Kit.weld(both)
+	var reach := Array(one.mesh.get_faces()).map(func(at: Vector3) -> float: return at.x)
+	_report("a plate welded to a box is still drawn", reach.max() > 8.0, "reaches %.1f of 9 m" % reach.max())
+	one.free()
 	_report("none of them glows, and each is drawn in four strokes at most", dull.is_empty(), str(dull))
-	for id: String in RelicShapes.SHAPES:
+	var strange := {}
+	for pilot: String in HookRacks.StartPicks.LISTS:
+		for stage in range(1, 7):
+			for id: String in Parts.offer_pool(pilot, Parts.source_rarities("fabricator", stage)):
+				if PartShapes.look_of(id) != id and PartShapes.look_of(id) != Parts.icon_of(id) or not ResourceLoader.exists(HookRacks.SYMBOLS % Parts.icon_of(id)):
+					strange[id] = Parts.icon_of(id)
+	_report("every other piece hangs as its kind, and its symbol says the same", strange.is_empty(), str(strange))
+	var bare: Array = Relics.ROWS.keys().filter(func(id: String) -> bool: return RelicShapes.ids().count(id) != 1)
+	_report("every dear piece has a shape of its own, and one only", bare.is_empty(), str(bare))
+	# Danger alone is orange red. In the low sun a bright copper or apricot turns into it.
+	var hot: Array = PartShapes.looks().filter(func(id: String) -> bool:
+		var own: Color = PartShapes.colour(id)
+		return (own.h < 0.115 or own.h > 0.94) and own.s > 0.45 and own.v > 0.5)
+	_report("no piece wears danger's orange red", hot.is_empty(), str(hot))
+	for id: String in RelicShapes.ids():
 		_racks.clear()
 		var rack = _racks.hang_dear(_game.ctx.terrain.drop_point(AT.x, AT.y, 0.0), Vector3(0.0, 0.0, 1.0), Relics.part_of(id), 1)
 		var part := rack.hooks[0].part as MeshInstance3D
@@ -344,6 +369,33 @@ func _judge_shapes() -> void:
 			wide = maxf(wide, Vector2(at.x, at.z).length())
 		_report("%s hangs as itself, without a glow, clear of posts, tag and ground" % id, skins == 3 and glows == 0 and wide > 1.0 and wide < HookRacks.POST_ROOM - 0.3
 			and high < HookRacks.ROPE + HookRacks.TAG_Y - HookRacks.TAG.y * 0.5 and HookRacks.BEAM_Y - HookRacks.ROPE + low > 0.0, "%d materials, %d glow, %.2f m to the side, %.2f to %.2f m" % [skins, glows, wide, low, high])
+
+
+# On ground that falls away to one side every piece still hangs over its own ground, and the frame stays level.
+func _judge_slope() -> void:
+	var terrain = _game.ctx.terrain
+	var way := Vector3(0.0, 0.0, 1.0)
+	var found := Vector2.INF
+	for i in 4000:
+		var at := AT + Vector2(-90.0 + 3.0 * (i % 60), -90.0 + 3.0 * (i / 60))
+		var left: float = terrain.height(at.x - HookRacks.HOOK_GAP, at.y) - terrain.height(at.x, at.y)
+		var right: float = terrain.height(at.x + HookRacks.HOOK_GAP, at.y) - terrain.height(at.x, at.y)
+		if left * right < 0.0 and absf(left) > 0.7 and absf(right) > 0.7 and absf(left) < 1.5 and absf(right) < 1.5:
+			found = at
+			break
+	_report("there is a slope to hang a rack on", found != Vector2.INF, str(found))
+	if found == Vector2.INF:
+		return
+	_racks.clear()
+	var rack = _racks.hang_shop(terrain.drop_point(found.x, found.y, 0.0), way, 1)
+	var over: Array = rack.hooks.map(func(hook) -> float: return hook.at().y - terrain.height(hook.at().x, hook.at().z))
+	var want := HookRacks.BEAM_Y - HookRacks.ROPE
+	_report("on a slope every piece hangs over its own ground", rack.hooks.size() == 3 and over.all(func(m: float) -> bool: return absf(m - want) < 0.05), "%s, wanted %.2f" % [over, want])
+	var thick := 0.0
+	for post: MeshInstance3D in rack.find_children("Post*", "MeshInstance3D", false, false):
+		thick = maxf(thick, post.get_aabb().size.x)
+	_report("a post is too thin to hide the ball", thick > 0.05 and thick < 0.2 * 2.0 * HookRacks.Tuning.RADIUS, "%.2f m thick" % thick)
+	_racks.clear()
 
 
 func _glows(mesh: Mesh) -> bool:

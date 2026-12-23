@@ -2267,6 +2267,8 @@ func _process(delta: float) -> void:
 		_hud_slow_accum = 0.0
 		_hud_last_state = ""
 		_hud_last_armor_share = -1.0
+		# The fight is over, whatever its last frame showed. A win can run in slow motion, the mark goes in real time.
+		boss_spot.step(delta / maxf(Engine.time_scale, 0.01), null, null, 0.0, 0.0)
 		pickup_lines.step(delta)
 		_step_lore(delta)
 		_step_ach(delta)
@@ -2517,7 +2519,7 @@ func _physics_process(delta: float) -> void:
 		if slow_phys or _hud_done_words == "":
 			_hud_done_words = String(objective_reading()["words"])
 		_done.step(delta, _hud_done_words)
-	if not kit_confirming():
+	if part_name.bought or not kit_confirming():
 		part_name.step(delta)
 	if (_hud_phys_tick % 3) == 0:
 		_step_fight_hint()

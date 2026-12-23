@@ -2128,7 +2128,7 @@ func _ace_package_for(stage: int) -> String:
 
 
 # Starts the stage's band at at. Returns the written build the start played, as _start_build does.
-func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER) -> Dictionary:
+func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER, back_in_fight := false) -> Dictionary:
 	if radio_hold != "":
 		return {}
 	_moment_playing = "" if fight else TuneMoments.top(_moments, tune_available)
@@ -2146,7 +2146,7 @@ func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER) -> D
 		_ace_flight = false
 		_handover_at = -1
 		_prime_band_parameters()
-		var build := _start_build(at if at >= 0 else engine.clock, band_bar, start, func(begin: int, with_build: bool): ace.start_level(begin, fight, with_build))
+		var build := _start_build(at if at >= 0 else engine.clock, band_bar, start, func(begin: int, with_build: bool): ace.start_level(begin, fight, with_build, back_in_fight))
 		engine.grid = ace
 		_fit_engine_pivot()
 		return build
@@ -2596,7 +2596,7 @@ func _ace_return(stage: int, at: int) -> void:
 	var plan := MusicArbiter.resolve(_arbiter_state())
 	match plan["owner"]:
 		MusicArbiter.OWNER_WARDEN:
-			_ace_stage(stage, at, true)
+			_ace_stage(stage, at, true, _START_OTHER, true)
 		MusicArbiter.OWNER_CHAMPION:
 			if not _restore_champion_pack(at):
 				_ace_stage(stage, at, false)
