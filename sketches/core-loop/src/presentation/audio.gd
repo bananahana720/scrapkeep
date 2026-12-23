@@ -3843,6 +3843,9 @@ func _connect_all(events) -> void:
 	events.blow_glanced.connect(_on_blow_glanced)
 	events.player_died.connect(_on_died)
 	events.enemy_killed.connect(_on_kill)
+	events.pack_offshift.connect(func(_kind: String, at: Vector3):
+		if _admit_horde_event("pack_offshift", 1):
+			play_at("pack_offshift", at))
 	events.milestone_won.connect(func(_event_id: String): _flow_queue.append(["milestone"]))
 	events.jumped.connect(func(air: bool): play("jumped", 0.0, Harmony.ratio(7.0) if air else 1.0))
 	events.boosted.connect(func(_direction: Vector3): play("boosted"))
