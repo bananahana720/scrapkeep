@@ -229,14 +229,14 @@ func solid_box(size: Vector3, at: Transform3D) -> void:
 	_solids.append({"shape": shape, "at": at})
 
 
-# The solid of a heap: a low cone with its top cut off, that a ball can roll over.
-func mound(wide: float, top: float, high: float) -> void:
+# The solid of a heap: a low cone with its top cut off, that a ball can roll over. `foot` is how high the ground lies at x, z.
+func mound(wide: float, top: float, high: float, foot: Callable) -> void:
 	var shape := ConvexPolygonShape3D.new()
 	var points := PackedVector3Array()
 	for k in 12:
 		var way := Vector3(cos(TAU * k / 12.0), 0.0, sin(TAU * k / 12.0))
-		points.append(way * wide - Vector3.UP * 0.25)
-		points.append(way * top + Vector3.UP * high)
+		points.append(way * wide + Vector3.UP * (foot.call(way.x * wide, way.z * wide) - 0.25))
+		points.append(way * top + Vector3.UP * (foot.call(way.x * top, way.z * top) + high))
 	shape.points = points
 	_solids.append({"shape": shape, "at": Transform3D.IDENTITY})
 
