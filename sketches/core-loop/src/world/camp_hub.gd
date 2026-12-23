@@ -618,7 +618,8 @@ func _on_fence_broke(_panel: int, at: Vector3) -> void:
 
 func ensure_built() -> void:
 	while not build_a_little():
-		pass
+		if _to_build.is_empty():
+			_far_land().finish()
 
 
 # Makes one more piece of Camp, true once all of it stands. The title makes one a frame, so that
@@ -636,10 +637,11 @@ func build_a_little() -> bool:
 		yard = Yard.new()
 		for path: String in WorldSurface.files(Ground.ID) + Ground.files() + Yard.files():
 			_to_build.append(_read_in.bind(path))
+		# Early, because it is unpacked on a worker while the rest goes up.
+		_to_build.append(_raise_horizon)
 		_to_build.append_array(land.pieces(HUB_ORIGIN, WorldLook.CAMP.last_sun, WorldSurface.new()))
 		_to_build.append_array(yard.pieces(root, land))
 		_to_build.append(_furnish)
-		_to_build.append(_raise_horizon)
 		if game.screens.has_method("prepare_camp_page"):
 			_to_build.append(game.screens.prepare_camp_page)
 		for feature in FEATURES:
@@ -648,8 +650,10 @@ func build_a_little() -> bool:
 	else:
 		# Three kilometres off nobody sees it, but the card prepares to draw whatever is shown.
 		root.visible = true
-		_to_build.pop_front().call()
-		if _to_build.is_empty():
+		if not _to_build.is_empty():
+			_to_build.pop_front().call()
+		# The far land brings Camp's sky along. Without it the first look out of the canyon is a sky of somewhere else.
+		if _to_build.is_empty() and not _far_land().is_pending():
 			var lane := root.get_node_or_null("CampSkee")
 			if lane != null:
 				lane.scored.connect(_on_ring)
