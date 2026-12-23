@@ -33,16 +33,23 @@ func _initialize() -> void:
 		var row: Dictionary = SecretFronts.FRONTS[id]
 		if String(row.get("loose", "")) != "" or bool(row.get("falls", false)):
 			fell += 1
-			_check_front(id)
+			await _check_front(id)
 	_t.check("some fronts break into pieces", fell >= 5, str(fell))
+	_check_broken_before_ready()
 	_check_planted_faults()
 	quit(_t.verdict())
 
 
-func _broken(id: String, quiet: bool) -> Array:
+func _broken(id: String, quiet: bool, wait_ready := false) -> Array:
 	var site := Node3D.new()
 	root.add_child(site)
 	var state := SecretFronts.build(site, SecretFronts.from_spec({"front": id}), Callable(self, "_make_wall"))
+	if wait_ready:
+		for i in 300:
+			if bool(state.get("prep_done", false)):
+				break
+			await process_frame
+		_t.check("%s finishes background prep" % id, bool(state.get("prep_done", false)))
 	# The game takes the solid wall away before it asks for the pieces.
 	var wall: Node3D = state["wall"]
 	wall.position += Vector3.DOWN * 400.0
@@ -55,9 +62,10 @@ func _broken(id: String, quiet: bool) -> Array:
 
 
 func _check_front(id: String) -> void:
-	var made := _broken(id, false)
+	var made := await _broken(id, false, true)
 	var site: Node3D = made[0]
 	var state: Dictionary = made[1]
+	_t.check("%s uses prepared rubble, not fallback" % id, not bool(state.get("used_fallback", false)))
 	var rubble := site.get_node_or_null("FrontLoose")
 	_t.check("%s breaks into pieces" % id, rubble != null)
 	if rubble == null:
@@ -86,7 +94,7 @@ func _check_front(id: String) -> void:
 		_check_bricks(id, site, state, at_break, rest)
 	site.free()
 
-	made = _broken(id, true)
+	made = await _broken(id, true, false)
 	var stood: Node = (made[0] as Node3D).get_node_or_null("FrontLoose")
 	if stood != null:
 		_t.check("%s already open: nothing hanging at once" % id, _hanging(stood.drawn()).is_empty())
@@ -172,6 +180,25 @@ func _torn(site: Node3D, broken: Node) -> int:
 				rest.remove_at(i)
 				grew = true
 	return rest.size()
+
+
+func _check_broken_before_ready() -> void:
+	var site := Node3D.new()
+	root.add_child(site)
+	var state := SecretFronts.build(site, SecretFronts.from_spec({"front": "brick_infill"}), Callable(self, "_make_wall"))
+	_t.check("brick front is not prepared inside build()", not bool(state.get("prep_done", true)))
+	var wall: Node3D = state["wall"]
+	wall.position += Vector3.DOWN * 400.0
+	wall.visible = false
+	SecretFronts.break_open(site, state, site, Callable(), RAM, Vector3(0.0, 1.2, 0.0))
+	_t.check("breaking before ready uses the fallback", bool(state.get("used_fallback", false)))
+	var rubble := site.get_node_or_null("FrontLoose")
+	_t.check("fallback still creates rubble", rubble != null)
+	if rubble != null:
+		for i in 600:
+			rubble._process(1.0 / 60.0)
+		_t.check("fallback leaves no piece hanging", _hanging(rubble.drawn()).is_empty())
+	site.free()
 
 
 func _check_planted_faults() -> void:

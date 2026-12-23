@@ -165,41 +165,103 @@ static func throw(from: Vector3, hit: Vector3, ball_velocity: Vector3, rng: Rand
 	return {"velocity": velocity, "delay": reach / SPREAD_M_S}
 
 
-# The bricks of a wall that is one mesh: the box of each part that shares no corner with another.
-static func boxes(mesh: Mesh) -> Array[AABB]:
+# Starts an incremental scan of a mesh's unconnected boxes, sharing the cache with `boxes()`.
+static func start_boxes(mesh: Mesh) -> Dictionary:
 	var key := mesh.resource_path if mesh.resource_path != "" else str(mesh.get_instance_id())
 	if _boxes.has(key):
-		return _boxes[key]
-	var out: Array[AABB] = []
-	for surface in mesh.get_surface_count():
-		var arrays := mesh.surface_get_arrays(surface)
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-		if index.is_empty():
-			index = PackedInt32Array(range(points.size()))
-		var parent := PackedInt32Array(range(points.size()))
-		var seen := {}
-		for i in points.size():
-			var corner := Vector3i((points[i] * 1000.0).round())
-			if seen.has(corner):
-				parent[_find(parent, i)] = _find(parent, seen[corner])
-			else:
-				seen[corner] = i
-		for t in range(0, index.size(), 3):
-			var a := _find(parent, index[t])
-			parent[_find(parent, index[t + 1])] = a
-			parent[_find(parent, index[t + 2])] = a
-		var found := {}
-		for i in points.size():
-			var r := _find(parent, i)
-			if found.has(r):
-				found[r] = (found[r] as AABB).expand(points[i])
-			else:
-				found[r] = AABB(points[i], Vector3.ZERO)
-		for box: AABB in found.values():
-			out.append(box)
-	_boxes[key] = out
-	return out
+		return {"done": true, "key": key, "boxes": _boxes[key]}
+	return {"done": false, "key": key, "mesh": mesh, "surface": 0, "phase": 0, "cursor": 0,
+		"points": PackedVector3Array(), "index": PackedInt32Array(), "parent": PackedInt32Array(),
+		"seen": {}, "found": {}, "boxes": [] as Array[AABB]}
+
+
+# Advances an incremental box scan until `deadline_usec`; returns true when `job["boxes"]` is complete.
+static func step_boxes(job: Dictionary, deadline_usec: int) -> bool:
+	if bool(job["done"]):
+		return true
+	var mesh: Mesh = job["mesh"]
+	while int(job["surface"]) < mesh.get_surface_count():
+		var phase := int(job["phase"])
+		if phase == 0:
+			var arrays := mesh.surface_get_arrays(int(job["surface"]))
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			if index.is_empty():
+				index = PackedInt32Array(range(points.size()))
+			job["points"] = points
+			job["index"] = index
+			job["parent"] = PackedInt32Array(range(points.size()))
+			job["seen"] = {}
+			job["found"] = {}
+			job["cursor"] = 0
+			job["phase"] = 1
+		elif phase == 1:
+			var points: PackedVector3Array = job["points"]
+			var parent: PackedInt32Array = job["parent"]
+			var seen: Dictionary = job["seen"]
+			var cursor := int(job["cursor"])
+			var end_i := mini(cursor + 256, points.size())
+			for i in range(cursor, end_i):
+				var corner := Vector3i((points[i] * 1000.0).round())
+				if seen.has(corner):
+					parent[_find(parent, i)] = _find(parent, seen[corner])
+				else:
+					seen[corner] = i
+			job["cursor"] = end_i
+			if end_i >= points.size():
+				job["cursor"] = 0
+				job["phase"] = 2
+		elif phase == 2:
+			var index: PackedInt32Array = job["index"]
+			var parent: PackedInt32Array = job["parent"]
+			var cursor := int(job["cursor"])
+			var end_t := mini(cursor + 768, index.size())
+			for t in range(cursor, end_t, 3):
+				var a := _find(parent, index[t])
+				parent[_find(parent, index[t + 1])] = a
+				parent[_find(parent, index[t + 2])] = a
+			job["cursor"] = end_t
+			if end_t >= index.size():
+				job["cursor"] = 0
+				job["phase"] = 3
+		else:
+			var points: PackedVector3Array = job["points"]
+			var parent: PackedInt32Array = job["parent"]
+			var found: Dictionary = job["found"]
+			var cursor := int(job["cursor"])
+			var end_i := mini(cursor + 256, points.size())
+			for i in range(cursor, end_i):
+				var r := _find(parent, i)
+				if found.has(r):
+					found[r] = (found[r] as AABB).expand(points[i])
+				else:
+					found[r] = AABB(points[i], Vector3.ZERO)
+			job["cursor"] = end_i
+			if end_i >= points.size():
+				var out: Array[AABB] = job["boxes"]
+				for box: AABB in found.values():
+					out.append(box)
+				job["surface"] = int(job["surface"]) + 1
+				job["phase"] = 0
+		if Time.get_ticks_usec() >= deadline_usec:
+			return false
+	var final_boxes: Array[AABB] = job["boxes"]
+	_boxes[String(job["key"])] = final_boxes
+	job["done"] = true
+	job["points"] = PackedVector3Array()
+	job["index"] = PackedInt32Array()
+	job["parent"] = PackedInt32Array()
+	job["seen"] = {}
+	job["found"] = {}
+	return true
+
+
+# The bricks of a wall that is one mesh: the box of each part that shares no corner with another.
+static func boxes(mesh: Mesh) -> Array[AABB]:
+	var job := start_boxes(mesh)
+	while not step_boxes(job, 9223372036854775807):
+		pass
+	return job["boxes"]
 
 
 static func _find(parent: PackedInt32Array, i: int) -> int:
@@ -209,13 +271,12 @@ static func _find(parent: PackedInt32Array, i: int) -> int:
 	return i
 
 
-# Which bricks stay when the wall breaks: the footing in the ground, and a stepped stub at each side
-# in which every brick rests on a brick that stays.
-static func stubs(bricks: Array[AABB]) -> Array[bool]:
+# Starts an incremental scan of which bricks stay as side stubs or ground footing.
+static func start_stubs(bricks: Array[AABB]) -> Dictionary:
 	var out: Array[bool] = []
 	out.resize(bricks.size())
 	if bricks.is_empty():
-		return out
+		return {"done": true, "stays": out}
 	var left := INF
 	var right := -INF
 	for box in bricks:
@@ -223,17 +284,48 @@ static func stubs(bricks: Array[AABB]) -> Array[bool]:
 		right = maxf(right, box.end.x)
 	var order := range(bricks.size())
 	order.sort_custom(func(a: int, b: int) -> bool: return bricks[a].position.y < bricks[b].position.y)
-	var kept: Array[AABB] = []
-	for i: int in order:
-		var box := bricks[i]
-		var inward := minf(box.get_center().x - left, right - box.get_center().x)
-		var stays := box.end.y <= FOOT_M
-		if not stays and box.end.y <= STUB_M - inward * STUB_SLOPE:
-			stays = box.position.y <= FOOT_M or kept.any(func(under: AABB) -> bool: return rests_on(box, under))
-		if stays:
-			out[i] = true
-			kept.append(box)
-	return out
+	return {"done": false, "bricks": bricks, "order": order, "left": left, "right": right,
+		"cursor": 0, "kept": [] as Array[AABB], "stays": out}
+
+
+# Advances an incremental stub scan until `deadline_usec`; returns true when `job["stays"]` is complete.
+static func step_stubs(job: Dictionary, deadline_usec: int) -> bool:
+	if bool(job["done"]):
+		return true
+	var bricks: Array[AABB] = job["bricks"]
+	var order: Array = job["order"]
+	var kept: Array[AABB] = job["kept"]
+	var out: Array[bool] = job["stays"]
+	var left := float(job["left"])
+	var right := float(job["right"])
+	var cursor := int(job["cursor"])
+	while cursor < order.size():
+		var end_i := mini(cursor + 32, order.size())
+		for k in range(cursor, end_i):
+			var i: int = order[k]
+			var box := bricks[i]
+			var inward := minf(box.get_center().x - left, right - box.get_center().x)
+			var stays := box.end.y <= FOOT_M
+			if not stays and box.end.y <= STUB_M - inward * STUB_SLOPE:
+				stays = box.position.y <= FOOT_M or kept.any(func(under: AABB) -> bool: return rests_on(box, under))
+			if stays:
+				out[i] = true
+				kept.append(box)
+		cursor = end_i
+		job["cursor"] = cursor
+		if cursor < order.size() and Time.get_ticks_usec() >= deadline_usec:
+			return false
+	job["done"] = true
+	return true
+
+
+# Which bricks stay when the wall breaks: the footing in the ground, and a stepped stub at each side
+# in which every brick rests on a brick that stays.
+static func stubs(bricks: Array[AABB]) -> Array[bool]:
+	var job := start_stubs(bricks)
+	while not step_stubs(job, 9223372036854775807):
+		pass
+	return job["stays"]
 
 
 static func rests_on(upper: AABB, under: AABB) -> bool:

@@ -16,6 +16,7 @@ const DEFAULT_BOARD_BACK := 3.2
 const RECESS_DEPTH_M := 3.4
 const RECESS_WALL_THICK := 0.55
 const MAX_BRICK_M := 1.5
+const PREP_BUDGET_USEC := 2000
 const SWING_OPEN_DEG := 78.0
 const SWING_S := 0.45
 const HOUSING_OUTER := Vector3(20.0, 11.0, 14.0)
@@ -485,30 +486,11 @@ static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictio
 			whole_root = _place_natural(whole_path, repeat_x, yaw_deg)
 			whole_root.name = "FrontWhole"
 			_dress_rock(whole_root)
-			if bricks:
-				# Found once here, so that breaking the wall does not have to.
-				for view: MeshInstance3D in whole_root.find_children("*", "MeshInstance3D", true, false):
-					FrontRubble.boxes(view.mesh)
 			# Natural scale (1,1,1): seat bottom at local y = -sink; tuck slightly inside housed mouths.
 			whole_root.position = Vector3(0.0, -sz.y * 0.5, -0.25 if has_housing else 0.0)
 			if not row.is_empty():
 				whole_root.scale = Vector3.ONE * _fit(row, h_id)
 			wall.add_child(whole_root)
-	var broken_node: Node3D = null
-	if id != OWN and String(row.get("break_mode", "swap")) != "swing":
-		var broken_path := String(row.get("broken", ""))
-		if broken_path != "" and ResourceLoader.exists(broken_path):
-			broken_node = _place_natural(broken_path, repeat_x, yaw_deg)
-			broken_node.name = "FrontBroken"
-			broken_node.position = Vector3(0.0, -sink, 0.0)
-			broken_node.visible = false
-			_dress_rock(broken_node)
-			site.add_child(broken_node)
-	var rubble: Node3D = null
-	if id != OWN:
-		rubble = _prepare_rubble(site, id, sz, sink, wall, whole_root, bricks,
-			String(row.get("loose", "")), maxi(1, int(row.get("loose_count", 6))))
-	if id != OWN:
 		_attach_clue(wall, sz, String(row.get("clue", "")))
 		var ring_path := String(row.get("ring", ""))
 		if not has_housing and ring_path != "" and ResourceLoader.exists(ring_path):
@@ -531,7 +513,15 @@ static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictio
 	board_node.visible = false
 	site.add_child(board_node)
 
-	return {
+	var broken_path := String(row.get("broken", ""))
+	var loose_path := String(row.get("loose", ""))
+	var break_mode := String(row.get("break_mode", "swap"))
+	var needs_prep := id != OWN and (
+		(break_mode != "swing" and broken_path != "" and ResourceLoader.exists(broken_path))
+		or (bricks and whole_root != null)
+		or (loose_path != "" and ResourceLoader.exists(loose_path))
+	)
+	var state := {
 		"front": id,
 		"housing": h_id,
 		"housing_root": housing_root,
@@ -544,12 +534,12 @@ static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictio
 		"wall": wall,
 		"whole": whole_root,
 		"whole_path": String(row.get("whole", "")),
-		"broken_path": String(row.get("broken", "")),
-		"loose_path": String(row.get("loose", "")),
+		"broken_path": broken_path,
+		"loose_path": loose_path,
 		"loose_count": int(row.get("loose_count", 6)),
-		"broken_node": broken_node,
-		"rubble": rubble,
-		"break_mode": String(row.get("break_mode", "swap")),
+		"broken_node": null,
+		"rubble": null,
+		"break_mode": break_mode,
 		"falls": bricks,
 		"repeat_x": repeat_x,
 		"sound": String(row.get("sound", "destructible_rock")),
@@ -557,17 +547,32 @@ static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictio
 		"board_pos": back_pos,
 		"board_nodes": [],
 		"opened": false,
+		"prep_done": not needs_prep,
+		"prep_job": {},
+		"used_fallback": false,
 	}
+	if needs_prep:
+		var ticket := FrontPrepTicket.new()
+		ticket.name = "FrontPrepTicket"
+		ticket.site = site
+		ticket.state = state
+		ticket.step_fn = Callable(_step_prep)
+		site.add_child(ticket)
+	return state
 
 
 # Already broken when the ball arrives: the opening, without the noise and the flying pieces.
 static func stand_open(site: Node3D, state: Dictionary) -> void:
 	var quiet := state.duplicate()
-	quiet["loose_path"] = ""
 	quiet["sound"] = ""
 	quiet["quiet"] = true
 	break_open(site, quiet)
 	state["opened"] = true
+	state["prep_done"] = true
+	state["prep_job"] = {}
+	state["broken_node"] = quiet.get("broken_node")
+	state["rubble"] = quiet.get("rubble")
+	state["used_fallback"] = bool(quiet.get("used_fallback", false))
 
 
 static func break_open(
@@ -601,6 +606,23 @@ static func break_open(
 			sw.target_rad = deg_to_rad(SWING_OPEN_DEG)
 			hinge.add_child(sw)
 	else:
+		if not bool(state.get("prep_done", false)):
+			# Broken before background preparation finished: fall back to the immediate path.
+			_clear_partial_prep(state)
+			state["prep_done"] = true
+			state["used_fallback"] = true
+			var broken_path := String(state.get("broken_path", ""))
+			if broken_path != "" and ResourceLoader.exists(broken_path):
+				var broken := _place_natural(broken_path, repeat_x, yaw_deg)
+				broken.name = "FrontBroken"
+				broken.position = Vector3(0.0, -sink, 0.0)
+				_dress_rock(broken)
+				site.add_child(broken)
+				state["broken_node"] = broken
+			var loose_fallback := "" if bool(state.get("quiet", false)) else String(state.get("loose_path", ""))
+			state["rubble"] = _prepare_rubble(site, String(state.get("front", "")), sz, sink,
+				state.get("wall"), state.get("whole"), bool(state.get("falls", false)),
+				loose_fallback, maxi(1, int(state.get("loose_count", 6))))
 		var broken_node: Node3D = state.get("broken_node")
 		if broken_node != null and is_instance_valid(broken_node):
 			broken_node.visible = true
@@ -629,7 +651,278 @@ static func break_open(
 			p.finished.connect(p.queue_free)
 
 
-# Prebuilds the broken front's pieces hidden during loading so breaking only starts them moving.
+static func _clear_partial_prep(state: Dictionary) -> void:
+	var broken_node = state.get("broken_node")
+	if broken_node != null and is_instance_valid(broken_node):
+		broken_node.queue_free()
+	state["broken_node"] = null
+	var rubble = state.get("rubble")
+	if rubble != null and is_instance_valid(rubble):
+		rubble.queue_free()
+	state["rubble"] = null
+	var job: Dictionary = state.get("prep_job", {})
+	for part: Dictionary in job.get("parts", []):
+		for view: MeshInstance3D in part["views"]:
+			if is_instance_valid(view):
+				view.free()
+	state["prep_job"] = {}
+
+
+static func _ensure_threaded_load(path: String) -> ResourceLoader.ThreadLoadStatus:
+	var status := ResourceLoader.load_threaded_get_status(path)
+	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ResourceLoader.load_threaded_request(path)
+		status = ResourceLoader.load_threaded_get_status(path)
+	return status
+
+
+# Advances background preparation for one front until `deadline_usec`.
+# Returns true when work happened or finished; false when only waiting on a worker thread load.
+static func _step_prep(site: Node3D, state: Dictionary, deadline_usec: int) -> bool:
+	if bool(state.get("prep_done", false)) or bool(state.get("opened", false)):
+		return true
+	var job: Dictionary = state["prep_job"]
+	if job.is_empty():
+		var mode := String(state.get("break_mode", "swap"))
+		var broken_path := String(state.get("broken_path", ""))
+		var loose_path := String(state.get("loose_path", ""))
+		var bricks := bool(state.get("falls", false)) and state.get("whole") != null
+		var sz: Vector3 = state.get("size", Vector3(6.0, 5.0, 1.0))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([String(state.get("front", "")), int(sz.x * 10.0), int(sz.y * 10.0)])
+		job = {
+			"broken_phase": "load" if (mode != "swing" and broken_path != "" and ResourceLoader.exists(broken_path)) else "none",
+			"loose_phase": "load" if (loose_path != "" and ResourceLoader.exists(loose_path)) else "none",
+			"bricks_phase": "boxes_init" if bricks else "none",
+			"parts_phase": "wait" if (loose_path != "" and ResourceLoader.exists(loose_path)) else "none",
+			"rng": rng,
+		}
+		state["prep_job"] = job
+		# Kick off threaded loads right away so they run on worker threads immediately.
+		if job["broken_phase"] == "load":
+			_ensure_threaded_load(broken_path)
+		if job["loose_phase"] == "load":
+			_ensure_threaded_load(loose_path)
+
+	var did_work := false
+	var sz: Vector3 = state.get("size", Vector3(6.0, 5.0, 1.0))
+	var sink := float(state.get("sink", DEFAULT_SINK))
+
+	if job["broken_phase"] == "load":
+		var bp := String(state.get("broken_path", ""))
+		var bs := _ensure_threaded_load(bp)
+		if bs == ResourceLoader.THREAD_LOAD_LOADED:
+			var packed := ResourceLoader.load_threaded_get(bp) as PackedScene
+			if packed != null:
+				var broken := _place_packed(packed, maxi(1, int(state.get("repeat_x", 1))), float(state.get("yaw_deg", 0.0)))
+				broken.name = "FrontBroken"
+				broken.position = Vector3(0.0, -sink, 0.0)
+				broken.visible = false
+				_dress_rock(broken)
+				site.add_child(broken)
+				state["broken_node"] = broken
+			job["broken_phase"] = "done"
+			did_work = true
+		elif bs == ResourceLoader.THREAD_LOAD_FAILED:
+			job["broken_phase"] = "done"
+		if Time.get_ticks_usec() >= deadline_usec:
+			return did_work
+
+	if job["loose_phase"] == "load":
+		var lp := String(state.get("loose_path", ""))
+		var ls := _ensure_threaded_load(lp)
+		if ls == ResourceLoader.THREAD_LOAD_LOADED:
+			job["loose_packed"] = ResourceLoader.load_threaded_get(lp) as PackedScene
+			job["loose_phase"] = "ready"
+			did_work = true
+		elif ls == ResourceLoader.THREAD_LOAD_FAILED:
+			job["loose_phase"] = "done"
+			job["parts_phase"] = "none"
+
+	if job["bricks_phase"] != "none" and job["bricks_phase"] != "done":
+		did_work = true
+		if not _step_bricks_prep(site, state, job, sz, sink, deadline_usec):
+			return true
+
+	if job["parts_phase"] != "none" and job["parts_phase"] != "done":
+		if job["loose_phase"] == "ready":
+			did_work = true
+			if not _step_parts_prep(site, state, job, sz, sink, deadline_usec):
+				return true
+
+	var done: bool = (
+		job["broken_phase"] in ["none", "done"]
+		and job["bricks_phase"] in ["none", "done"]
+		and job["parts_phase"] in ["none", "done"]
+	)
+	if done:
+		state["prep_done"] = true
+		state["prep_job"] = {}
+		return true
+	return did_work
+
+
+static func _ensure_rubble_node(site: Node3D, state: Dictionary) -> Node3D:
+	var rubble: Node3D = state.get("rubble")
+	if rubble == null or not is_instance_valid(rubble):
+		var node := FrontRubble.new()
+		node.name = "FrontLoose"
+		node.visible = false
+		node.set_process(false)
+		site.add_child(node)
+		state["rubble"] = node
+		rubble = node
+	return rubble
+
+
+static func _step_bricks_prep(site: Node3D, state: Dictionary, job: Dictionary, sz: Vector3, sink: float,
+		deadline_usec: int) -> bool:
+	var phase := String(job["bricks_phase"])
+	if phase == "boxes_init":
+		var wall: Node3D = state["wall"]
+		var whole: Node3D = state["whole"]
+		var stood := Transform3D(Basis.IDENTITY, Vector3(0.0, sz.y * 0.5 - sink, 0.0))
+		var views: Array[Dictionary] = []
+		var paint: Material = null
+		for view: MeshInstance3D in whole.find_children("*", "MeshInstance3D", true, false):
+			views.append({"xf": stood * _rel_xf(wall, view), "mesh": view.mesh})
+			if paint == null:
+				paint = view.get_active_material(0)
+		job["brick_views"] = views
+		job["brick_view_i"] = 0
+		job["brick_paint"] = paint
+		job["brick_boxes"] = [] as Array[AABB]
+		job["brick_scan"] = {}
+		job["bricks_phase"] = "boxes"
+		phase = "boxes"
+		if Time.get_ticks_usec() >= deadline_usec:
+			return false
+	if phase == "boxes":
+		var views: Array = job["brick_views"]
+		var boxes: Array[AABB] = job["brick_boxes"]
+		while int(job["brick_view_i"]) < views.size():
+			var entry: Dictionary = views[int(job["brick_view_i"])]
+			var scan: Dictionary = job["brick_scan"]
+			if scan.is_empty():
+				scan = FrontRubble.start_boxes(entry["mesh"])
+				job["brick_scan"] = scan
+			if not FrontRubble.step_boxes(scan, deadline_usec):
+				return false
+			var xf: Transform3D = entry["xf"]
+			for box: AABB in scan["boxes"]:
+				var placed_box := xf * box
+				if placed_box.get_longest_axis_size() <= MAX_BRICK_M:
+					boxes.append(placed_box)
+			job["brick_scan"] = {}
+			job["brick_view_i"] = int(job["brick_view_i"]) + 1
+			if Time.get_ticks_usec() >= deadline_usec:
+				return false
+		if boxes.is_empty():
+			job["bricks_phase"] = "done"
+			return true
+		job["stub_job"] = FrontRubble.start_stubs(boxes)
+		job["bricks_phase"] = "stubs"
+		phase = "stubs"
+		if Time.get_ticks_usec() >= deadline_usec:
+			return false
+	if phase == "stubs":
+		if not FrontRubble.step_stubs(job["stub_job"], deadline_usec):
+			return false
+		var boxes: Array[AABB] = job["brick_boxes"]
+		var rubble := _ensure_rubble_node(site, state)
+		var batch := MultiMeshInstance3D.new()
+		batch.name = "FrontBricks"
+		batch.multimesh = MultiMesh.new()
+		batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		var brick := BoxMesh.new()
+		brick.size = Vector3.ONE
+		batch.multimesh.mesh = brick
+		batch.multimesh.instance_count = boxes.size()
+		var paint: Material = job["brick_paint"]
+		if paint is BaseMaterial3D:
+			paint = paint.duplicate()
+			(paint as BaseMaterial3D).uv1_world_triplanar = (paint as BaseMaterial3D).uv1_triplanar
+		batch.material_override = paint
+		rubble.add_child(batch)
+		job["brick_batch"] = batch.multimesh
+		job["brick_stays"] = job["stub_job"]["stays"]
+		job["brick_i"] = 0
+		job["bricks_phase"] = "nodes"
+		phase = "nodes"
+		if Time.get_ticks_usec() >= deadline_usec:
+			return false
+	if phase == "nodes":
+		var rubble := _ensure_rubble_node(site, state)
+		var boxes: Array[AABB] = job["brick_boxes"]
+		var stays: Array[bool] = job["brick_stays"]
+		var mm: MultiMesh = job["brick_batch"]
+		var rng: RandomNumberGenerator = job["rng"]
+		var i := int(job["brick_i"])
+		while i < boxes.size():
+			var end_i := mini(i + 32, boxes.size())
+			for k in range(i, end_i):
+				var box := boxes[k]
+				var draw := _draw_brick.bind(mm, k, box.size)
+				if stays[k]:
+					rubble.keep(box, draw)
+				else:
+					rubble.prepare(box.size, box.get_center(), rng.randf_range(-1.6, 1.6),
+						rng.randi_range(-1, 1), k % 3 != 0, draw, false)
+			i = end_i
+			job["brick_i"] = i
+			if i < boxes.size() and Time.get_ticks_usec() >= deadline_usec:
+				return false
+		job["bricks_phase"] = "done"
+	return true
+
+
+static func _step_parts_prep(site: Node3D, state: Dictionary, job: Dictionary, sz: Vector3, sink: float,
+		deadline_usec: int) -> bool:
+	var phase := String(job["parts_phase"])
+	if phase == "wait":
+		var packed: PackedScene = job.get("loose_packed")
+		var parts := _parts_of_packed(packed)
+		if parts.is_empty():
+			job["parts_phase"] = "done"
+			job["loose_phase"] = "done"
+			return true
+		job["parts"] = parts
+		job["part_i"] = 0
+		job["parts_phase"] = "nodes"
+		phase = "nodes"
+		if Time.get_ticks_usec() >= deadline_usec:
+			return false
+	if phase == "nodes":
+		var rubble := _ensure_rubble_node(site, state)
+		var parts: Array = job["parts"]
+		var count := maxi(1, int(state.get("loose_count", 6)))
+		var rng: RandomNumberGenerator = job["rng"]
+		var i := int(job["part_i"])
+		while i < count:
+			var part: Dictionary = parts[i % parts.size()]
+			var size: Vector3 = part["size"]
+			var piece := Node3D.new()
+			for view: MeshInstance3D in part["views"]:
+				piece.add_child(view.duplicate())
+			rubble.add_child(piece)
+			var from := Vector3(rng.randf_range(-sz.x * 0.35, sz.x * 0.35),
+				maxf(rng.randf_range(0.6, minf(sz.y * 0.55, 3.8)), size.y * 0.5) - sink, rng.randf_range(-0.2, 0.2))
+			rubble.prepare(size, from, rng.randf_range(-1.6, 1.6), rng.randi_range(-1, 1), false,
+				_draw_part.bind(piece), true)
+			i += 1
+			job["part_i"] = i
+			if i < count and Time.get_ticks_usec() >= deadline_usec:
+				return false
+		for part: Dictionary in parts:
+			for view: MeshInstance3D in part["views"]:
+				view.free()
+		job["parts"] = []
+		job["parts_phase"] = "done"
+		job["loose_phase"] = "done"
+	return true
+
+
+# Prebuilds the broken front's pieces immediately (used only when broken before slicing finishes).
 static func _prepare_rubble(site: Node3D, id: String, sz: Vector3, sink: float, wall: Node3D,
 		whole: Node3D, bricks: bool, loose_path: String, loose_count: int) -> Node3D:
 	var loose := loose_path != "" and ResourceLoader.exists(loose_path)
@@ -741,11 +1034,24 @@ static func _draw_part(pose: Transform3D, left: float, piece: Node3D) -> void:
 
 # The separate things in a file of loose parts, which lays them out side by side. Meshes that lie on
 # one another, such as a board and its iron straps, are one thing. Each view is placed about its centre.
+static func _parts_of_packed(packed: PackedScene) -> Array[Dictionary]:
+	if packed == null:
+		return []
+	var source := packed.instantiate() as Node3D
+	if source == null:
+		return []
+	return _parts_of_node(source)
+
+
 static func _parts_of(path: String) -> Array[Dictionary]:
 	var source := _make_instance(path)
-	var out: Array[Dictionary] = []
 	if source == null:
-		return out
+		return []
+	return _parts_of_node(source)
+
+
+static func _parts_of_node(source: Node3D) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
 	_dress_rock(source)
 	for view: MeshInstance3D in source.find_children("*", "MeshInstance3D", true, false):
 		var xf := _rel_xf(source, view)
@@ -1188,9 +1494,15 @@ static func local_aabb(root_node: Node3D) -> AABB:
 
 # Place a model at natural scale (1, 1, 1), seated with bottom at y=0 and centered in X/Z.
 static func _place_natural(path: String, repeat_x: int, yaw_deg := 0.0) -> Node3D:
+	return _place_packed(load(path) as PackedScene, repeat_x, yaw_deg)
+
+
+static func _place_packed(packed: PackedScene, repeat_x: int, yaw_deg := 0.0) -> Node3D:
 	var holder := Node3D.new()
+	if packed == null:
+		return holder
 	var count := maxi(1, repeat_x)
-	var sample := _make_instance(path)
+	var sample := packed.instantiate() as Node3D
 	if sample == null:
 		return holder
 	var aabb := local_aabb(sample)
@@ -1201,7 +1513,7 @@ static func _place_natural(path: String, repeat_x: int, yaw_deg := 0.0) -> Node3
 	var min_y := aabb.position.y
 	var yaw_rad := deg_to_rad(yaw_deg)
 	for i in count:
-		var inst := sample if i == 0 else _make_instance(path)
+		var inst := sample if i == 0 else packed.instantiate() as Node3D
 		if inst == null:
 			continue
 		inst.position = Vector3(-total_w * 0.5 + (float(i) + 0.5) * cell_w - center_x, -min_y, -center_z)
@@ -1244,3 +1556,72 @@ class DoorSwing extends Node:
 			return
 		var ease_t := 1.0 - pow(1.0 - _t, 3.0)
 		hinge.rotation.y = target_rad * ease_t
+
+
+class FrontPrepTicket extends Node:
+	var site: Node3D
+	var state: Dictionary
+	var step_fn: Callable
+
+	func _ready() -> void:
+		set_process(false)
+		var host := site.get_parent() if site != null else null
+		if host == null:
+			return
+		var queue: FrontPrepQueue = host.get_meta("secret_front_prep", null) as FrontPrepQueue
+		if queue == null or not is_instance_valid(queue):
+			queue = FrontPrepQueue.new()
+			queue.name = "SecretFrontPrep"
+			queue.step_fn = step_fn
+			host.set_meta("secret_front_prep", queue)
+			host.add_child.call_deferred(queue)
+		queue.enqueue(site, state)
+
+
+class FrontPrepQueue extends Node:
+	var step_fn: Callable
+	var _entries: Array[Dictionary] = []
+	var _wait := 1
+
+	func enqueue(site: Node3D, state: Dictionary) -> void:
+		if _entries.is_empty():
+			_wait = 1
+		_entries.append({"site": site, "state": state})
+		set_process(true)
+
+	func _process(_delta: float) -> void:
+		for i in range(_entries.size() - 1, -1, -1):
+			var e: Dictionary = _entries[i]
+			var s: Node3D = e["site"]
+			var st: Dictionary = e["state"]
+			if s == null or not is_instance_valid(s) or bool(st.get("prep_done", false)) or bool(st.get("opened", false)):
+				_entries.remove_at(i)
+		if _entries.is_empty():
+			set_process(false)
+			return
+		if _wait > 0:
+			_wait -= 1
+			return
+		var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+		if cam != null:
+			var eye := cam.global_position
+			_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				var sa: Node3D = a["site"]
+				var sb: Node3D = b["site"]
+				if not sa.is_inside_tree() or not sb.is_inside_tree():
+					return false
+				return sa.global_position.distance_squared_to(eye) < sb.global_position.distance_squared_to(eye))
+		var deadline := Time.get_ticks_usec() + PREP_BUDGET_USEC
+		for e: Dictionary in _entries:
+			if Time.get_ticks_usec() >= deadline:
+				break
+			var st: Dictionary = e["state"]
+			if bool(st.get("prep_done", false)):
+				continue
+			step_fn.call(e["site"], st, deadline)
+		for i in range(_entries.size() - 1, -1, -1):
+			var st: Dictionary = _entries[i]["state"]
+			if bool(st.get("prep_done", false)):
+				_entries.remove_at(i)
+		if _entries.is_empty():
+			set_process(false)
