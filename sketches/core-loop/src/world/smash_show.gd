@@ -7,6 +7,7 @@ extends Node3D
 const Bodies := preload("res://src/world/enemy_camp_bodies.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FiredClay := preload("res://src/world/fired_clay.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const NET := preload("res://assets/materials/highdraft/sky_net.gdshader")
 const DYE := preload("res://assets/materials/highdraft/dye_run.gdshader")
 const SAILCLOTH := preload("res://assets/materials/highdraft/sailcloth.gdshader")
@@ -529,6 +530,8 @@ func plank(deck: Node3D) -> void:
 				pile.position = Vector3(0.0, -deep - 1.0, z)
 				under.add_child(pile)
 		deck.add_child(under)
+		# It comes down over a ball that drives on. Whatever of it is before the ball opens up.
+		ClearViewProps.mark(deck)
 		return
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D

@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "4fe487a2c4f5a997d55289561099ff25221ab179c6c04eb557b409854dd1458d",
+  "bake_sha256": "7dd34f59e14024da39600a5dae01100e69371e539bc3f1c00e2875e94262b033",
   "beacon_ok": false,
   "breaches": [
     {
@@ -45,10 +45,10 @@
       "rule": "detour"
     }
   ],
-  "bytes": 1732919,
-  "edges": 310194,
+  "bytes": 1522800,
+  "edges": 306201,
   "files": {
-    "deposits.bin": "67c2ed4e379b709c4fcdd9f0d510d45ea0c37626eb4886d847042fbe51d0699d"
+    "deposits.bin": "9a018095998d192588f654a24cab9c7fba4cc6886a04e8d88bcb450f3a8c5289"
   },
   "first_failed": "beacon_ok",
   "flags": {
@@ -56,18 +56,18 @@
     "door_ok": 39467,
     "line": 252,
     "open": 40401,
-    "sight_ok": 7143,
+    "sight_ok": 6703,
     "under": 0
   },
   "full_visit_m": 1976,
   "full_visit_ratio": "1.861",
-  "graph_sha256": "f2b52c955465de26dfdc35567992369fd6d1ccc62c061335c3864819607e37b8",
+  "graph_sha256": "aeb96da2bd342c9cde97518646ac847c0d97a43c7ed87c6c7ccc8502a094511f",
   "line_errors": [],
   "line_path_nodes": 129,
-  "longest_est_m": 3211,
+  "longest_est_m": 2331,
   "map": "park_kilns",
   "nodes": 40401,
-  "park_sha256": "3b10a9c584ae22f8a0da71c380cd5e7665a9bb2e91eacad5f2884457b87fbf55",
+  "park_sha256": "ec601e34249d3bda0648ccd817d2955a455d8442b6bff6e830cc24d7afd627b0",
   "pockets": [
     {
       "clear_ring": [
@@ -102,7 +102,7 @@
       "clear_ring": [
         "home hall_lamps (site scorched_bank)"
       ],
-      "d_landmark": 650,
+      "d_landmark": 656,
       "d_spawn": 531,
       "detour_m": 177,
       "door_at": [
@@ -197,7 +197,7 @@
     "run": false
   },
   "spawn_beacon_m": 1062,
-  "spawn_beacon_share": "0.331",
+  "spawn_beacon_share": "0.456",
   "stage_checked": [
     "beacon_ok"
   ],
@@ -212,6 +212,54 @@
   "tool_sha256": "6ce594c7ffcde41f9e282d8f7a5d0abbbeef16310680a604f3c6aca2df810909",
   "zones": {
     "anchors": [
+      {
+        "cost": 915.3,
+        "d_landmark": 435.3,
+        "name": "small_kiln_5",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 778.6,
+        "d_landmark": 566.6,
+        "name": "small_kiln_1",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 768.7,
+        "d_landmark": 549.2,
+        "name": "small_kiln_4",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 739.3,
+        "d_landmark": 639.6,
+        "name": "small_kiln_3",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 710.5,
+        "d_landmark": 685.3,
+        "name": "small_kiln_2",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 590.8,
+        "d_landmark": 753.8,
+        "name": "small_kiln_7",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
       {
         "cost": 554.1,
         "d_landmark": 601.1,
@@ -230,7 +278,7 @@
       },
       {
         "cost": 488.8,
-        "d_landmark": 641.5,
+        "d_landmark": 648.1,
         "name": "glass_hall_lip",
         "on_route": false,
         "rank": 2,
@@ -243,13 +291,21 @@
         "on_route": false,
         "rank": 3,
         "viable": true
+      },
+      {
+        "cost": 391.9,
+        "d_landmark": 816.5,
+        "name": "small_kiln_6",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
       }
     ],
-    "count": 41,
+    "count": 49,
     "crossings": {
-      "drop": 10,
+      "drop": 11,
       "ride": 0,
-      "walk": 90
+      "walk": 99
     },
     "hidden": []
   }

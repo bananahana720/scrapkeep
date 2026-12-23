@@ -70,6 +70,9 @@ const EYE_FADE_S := 0.9
 const FIRST_FIRING := 0.35
 # How far a fire and a pool reach into the ground, so a ball that rolls over a dip stays in them.
 const SUNK_M := {"fire": 1.0, "pool": 0.5}
+# A fire bed lies on the ground as it is. Water is level, and where the ground falls away under it, it runs down with it.
+const SHEET_BIT_M := 1.5
+const SHEET_UP_M := 0.1
 
 var glow := BallGlow.new()
 var ball
@@ -140,7 +143,24 @@ static func on_ground(row: Dictionary, ground: Callable) -> Dictionary:
 	out["up"] = up
 	var at: Vector3 = Vector3(row.at[0], foot, row.at[1]) + up * (row.size[1] * 0.5 - SUNK_M.get(row.kind, 0.0))
 	out["at"] = [at.x, at.y, at.z]
+	if SUNK_M.has(row.kind):
+		out["sheet"] = _sheet(row, foot, ground)
 	return out
+
+
+# The drawn top of a fire or a pool: rows of points across it, in world metres.
+static func _sheet(row: Dictionary, foot: float, ground: Callable) -> Dictionary:
+	var turn := Basis(Vector3.UP, deg_to_rad(row.yaw_deg))
+	var bits := Vector2i(maxi(1, ceili(row.size[0] / SHEET_BIT_M)), maxi(1, ceili(row.size[2] / SHEET_BIT_M)))
+	var points := PackedVector3Array()
+	for j in bits.y + 1:
+		for i in bits.x + 1:
+			var p := turn * Vector3((float(i) / bits.x - 0.5) * row.size[0], 0.0, (float(j) / bits.y - 0.5) * row.size[2]) + Vector3(row.at[0], 0.0, row.at[1])
+			p.y = ground.call(p.x, p.z)
+			if row.kind == "pool":
+				p.y = minf(p.y, foot)
+			points.append(p + Vector3.UP * SHEET_UP_M)
+	return {"bits": bits, "points": points}
 
 
 static func _v3(a: Array) -> Vector3:
