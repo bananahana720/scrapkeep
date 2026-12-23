@@ -104,11 +104,23 @@ def rivets(b, path_fn, ys, key):
             b.bolt("sluice_iron", at, out, 0.06, c.IRON_EDGE, h=0.035)
 
 
+def foot_plate(b):
+    """A bolted steel foot plate with a low rust collar seating the bar onto the concrete floor."""
+    c.slab(b, "sluice_iron", (-0.42, 0.0, -0.32), (0.42, 0.09, 0.36), mix(c.IRON, c.RUST, 0.35),
+           chamfer=0.015, edge=c.IRON_EDGE)
+    c.slab(b, "sluice_iron", (-0.36, 0.08, -0.22), (0.36, 0.16, 0.24), mix(c.IRON, c.RUST, 0.72),
+           chamfer=0.02, edge=c.RUST)
+    for x in (-0.33, 0.33):
+        for z in (-0.23, 0.27):
+            b.bolt("sluice_iron", (x, 0.09, z), (0, 1, 0), 0.048, c.IRON_EDGE, h=0.038)
+
+
 def standing():
     root = kit.node("CanalTrashBarModel")
     b = c.Build("TrashBar")
     path = [axis(y) for y in (0.0, 1.1, 2.3, 3.4, 4.0, 4.6, 5.8, 7.0, 8.1, HEIGHT)]
     bar(b, path, "bar")
+    foot_plate(b)
     rivets(b, lambda y: (axis(y), axis(1.0) - axis(0.0)), [0.45 + 0.9 * i for i in range(10)], "bar")
     front = V(0, 0, -DEEP * 0.75)
     for y, length in ((4.35, 1.5), (3.1, 1.0), (1.5, 0.75), (6.2, 0.5)):
@@ -137,6 +149,7 @@ def bent():
     path = [axis(0.0), axis(0.45), V(0, 0.78, 0.3), V(0, 0.92, 0.72), V(0, 0.82, 1.35), V(0.06, 0.55, 2.4),
             V(0.14, 0.33, 3.6), V(0.24, 0.2, 5.0), V(0.34, 0.17, 6.4), V(0.45, 0.19, 7.6), V(0.55, 0.22, 8.7)]
     bar(b, path, "bent")
+    foot_plate(b)
     # The metal whitened and split where it folded.
     for x in (-0.2, 0.05, 0.22):
         b.box("sluice_iron", (0.08, 0.06, 0.55), (x, 1.06, 0.7), c.IRON_EDGE, rot=(8, 0, 0))
