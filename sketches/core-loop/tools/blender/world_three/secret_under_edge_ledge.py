@@ -37,19 +37,20 @@ import _camp_w3_common as w3  # noqa: E402
 from _camp_w3_common import Part, cbox, gbeam, gcyl, ring_g  # noqa: E402
 import common  # noqa: E402
 
-# Palette tuned to read crisply against both current teal wall AND pale linen skirt.
-C_ASH_A = (0.44, 0.39, 0.33)        # weathered dark-warm ash plank
-C_ASH_B = (0.37, 0.33, 0.28)        # slightly damp plank
-C_ASH_C = (0.50, 0.45, 0.38)        # sun-bleached center plank
-C_ASH_DK = (0.25, 0.21, 0.17)       # under-beams, pegs, stool legs
-C_IRON = (0.16, 0.17, 0.19)         # forged dark dented iron
-C_IRON_DK = (0.10, 0.11, 0.12)      # soot/oil recesses, grille recess
-C_IRON_EDGE = (0.29, 0.29, 0.28)    # rubbed bolt heads, dial bezels, dents
-C_BRASS = (0.64, 0.50, 0.28)        # muted aged brass dial pointers / latches
-C_LINEN = (0.86, 0.80, 0.67)        # raw unbleached folded linen sheet
-C_LINEN_HEM = (0.56, 0.49, 0.38)    # weathered stitched fold / hem
-C_HEMP = (0.68, 0.58, 0.40)         # undyed hemp rope coil
-C_TAR = (0.11, 0.10, 0.09)          # dark tarred whipping bands
+# Pale weathered grey ash contrasts clearly with dark forged iron; undyed hemp is pale straw-grey matte.
+C_ASH_A = (0.64, 0.62, 0.57)        # pale weathered grey ash plank
+C_ASH_B = (0.55, 0.53, 0.49)        # slightly shaded grey ash plank
+C_ASH_C = (0.72, 0.70, 0.64)        # sun-bleached center plank
+C_ASH_DK = (0.42, 0.40, 0.37)       # under-beams, pegs, stool legs (still lighter than iron)
+C_IRON = (0.12, 0.13, 0.15)         # forged dark dented iron
+C_IRON_DK = (0.08, 0.09, 0.10)      # soot/oil recesses, grille recess
+C_IRON_EDGE = (0.25, 0.26, 0.28)    # rubbed bolt heads, dial bezels, dents
+C_BRASS = (0.60, 0.47, 0.26)        # muted aged brass dial pointers / latches
+C_LINEN = (0.86, 0.82, 0.72)        # raw unbleached folded linen sheet
+C_LINEN_HEM = (0.60, 0.56, 0.48)    # weathered stitched fold / hem
+C_HEMP = (0.68, 0.66, 0.60)         # pale straw-grey matte undyed hemp rope coil
+C_HEMP_DK = (0.49, 0.47, 0.42)      # twisted strand valley shade
+C_TAR = (0.10, 0.09, 0.09)          # dark tarred whipping bands
 C_INSUL = (0.38, 0.27, 0.18)        # glazed brown ceramic insulator
 
 
@@ -187,15 +188,58 @@ def _build_listening_props(p):
         fx, fz = sx + math.cos(a) * 0.44, sz + math.sin(a) * 0.44
         tx, tz = sx + math.cos(a) * 0.28, sz + math.sin(a) * 0.28
         gbeam(p, "mat", (fx, 0.44, fz), (tx, 1.22, tz), 0.068, C_ASH_DK)
-    # Coiled spare undyed hemp rope with dark tarred whipping bands beside the stool.
+    # Coiled spare undyed hemp rope with separate twisted turns & dark tarred whipping bands beside the stool.
     cx, cz = 2.68, 0.95
-    for k in range(4):
-        ry = 0.53 + k * 0.135
-        rad = 0.62 - k * 0.045
-        ring_g(p, "mat", rad - 0.09, rad + 0.09, 0.135, segs=16, at=(cx + 0.02 * (k % 2), ry, cz), color=C_HEMP)
+    bm = p.bm
+    col_layer = bm.loops.layers.float_color.get("Color") or bm.loops.layers.float_color.new("Color")
+    mat_idx = p._slot("mat")
+    uv_layer = bm.loops.layers.uv.verify()
+    r_rope = 0.068
+    pitch = r_rope * 2.40
+    turns = 5
+    segs_loop = 26
+    segs_tube = 8
+    for t_idx in range(turns):
+        rc = 0.60 - t_idx * 0.032
+        yc = 0.46 + r_rope + t_idx * pitch
+        phase = t_idx * 1.3
+        rings = []
+        for i in range(segs_loop):
+            a = i * math.tau / segs_loop
+            r_mod = rc + 0.015 * math.sin(a * 3.0 + phase)
+            y_mod = yc + 0.012 * math.cos(a * 2.0 + phase)
+            center = (cx + math.cos(a) * r_mod, y_mod, cz + math.sin(a) * r_mod)
+            rad_dir = (math.cos(a), 0.0, math.sin(a))
+            ring = []
+            for k in range(segs_tube):
+                b = k * math.tau / segs_tube
+                strand = math.sin(a * 16.0 + b * 3.0 + phase)
+                rt = r_rope * (0.85 + 0.17 * strand)
+                shade = 0.5 + 0.5 * strand
+                cr = C_HEMP_DK[0] + (C_HEMP[0] - C_HEMP_DK[0]) * shade
+                cg = C_HEMP_DK[1] + (C_HEMP[1] - C_HEMP_DK[1]) * shade
+                cb = C_HEMP_DK[2] + (C_HEMP[2] - C_HEMP_DK[2]) * shade
+                vx = center[0] + rad_dir[0] * math.cos(b) * rt
+                vy = center[1] + math.sin(b) * rt
+                vz = center[2] + rad_dir[2] * math.cos(b) * rt
+                ring.append((bm.verts.new(w3.g(vx, vy, vz)), common.rgba((cr, cg, cb)), a / math.tau, b / math.tau))
+            rings.append(ring)
+        for i in range(segs_loop):
+            r0 = rings[i]
+            r1 = rings[(i + 1) % segs_loop]
+            for k in range(segs_tube):
+                k1 = (k + 1) % segs_tube
+                quad = (r0[k], r1[k], r1[k1], r0[k1])
+                f = bm.faces.new([q[0] for q in quad])
+                f.material_index = mat_idx
+                f.smooth = True
+                for loop, q in zip(f.loops, quad):
+                    loop[col_layer] = q[1]
+                    loop[uv_layer].uv = (q[2], q[3])
+    h_tot = turns * pitch + r_rope * 0.4
     for wa in (0.3, 3.45):
-        wx, wz = cx + math.cos(wa) * 0.58, cz + math.sin(wa) * 0.58
-        cbox(p, "mat", (0.28, 0.60, 0.18), (wx, 0.74, wz), C_TAR, ch=0.02, rot=(0.0, 0.0, wa))
+        wx, wz = cx + math.cos(wa) * 0.55, cz + math.sin(wa) * 0.55
+        cbox(p, "mat", (0.19, h_tot, 0.21), (wx, 0.46 + h_tot * 0.5, wz), C_TAR, ch=0.018, rot=(0.0, 0.0, wa))
 
 
 def _build_rim_eyebolt():
@@ -212,7 +256,7 @@ def _build_rim_eyebolt():
 
 def main():
     w3.setup_w3_slots()
-    common.SLOTS["mat"] = {"vc": True, "rough": 0.78, "metal": 0.14}
+    common.SLOTS["mat"] = {"vc": True, "rough": 0.90, "metal": 0.04}
     root = common.empty("secret_under_edge_ledge")
     p = Part("Base")
     _build_deck(p)
@@ -223,7 +267,7 @@ def main():
     w3.export_w3(root, "secret_under_edge_ledge", max_tris=12000, max_draws=2)
 
     w3.setup_w3_slots()
-    common.SLOTS["mat"] = {"vc": True, "rough": 0.78, "metal": 0.14}
+    common.SLOTS["mat"] = {"vc": True, "rough": 0.90, "metal": 0.04}
     eroot = common.empty("secret_under_edge_rim_eye")
     ep = _build_rim_eyebolt()
     w3.finish_pivot(ep, (0.0, 0.0, 0.0), parent=eroot)

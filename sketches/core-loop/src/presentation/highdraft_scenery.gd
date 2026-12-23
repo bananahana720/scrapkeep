@@ -1408,8 +1408,8 @@ static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Ca
 	var ledge_model := (load(HD_DIR + "secret_under_edge_ledge.glb") as PackedScene).instantiate() as Node3D
 	var ledge_mat := StandardMaterial3D.new()
 	ledge_mat.vertex_color_use_as_albedo = true
-	ledge_mat.roughness = 0.78
-	ledge_mat.metallic = 0.10
+	ledge_mat.roughness = 0.90
+	ledge_mat.metallic = 0.04
 	for part: MeshInstance3D in ledge_model.find_children("*", "MeshInstance3D", true, false):
 		part.material_override = ledge_mat
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1435,18 +1435,21 @@ static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Ca
 	lamp.material_override = lmat
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mount.add_child(lamp)
-	# Two hemp suspension ropes ending at the rim eyebolts + thin lead wire into LedgeReceiver.
+	# Two twisted pale straw-grey hemp suspension ropes with tarred whipping bands + dark wire to LedgeReceiver.
 	var cables: Array[Transform3D] = [
-		_rope_xf(Vector3(-0.02, 2.34, 0.96), relay.position - shelf_pos + Vector3.UP * 1.6, 0.10),
-		_rope_xf(Vector3(-3.8, 0.72, 2.8), Vector3(-3.8, 11.88, 8.8), 0.19),
-		_rope_xf(Vector3(3.8, 0.72, 2.8), Vector3(3.8, 11.88, 8.8), 0.19),
+		_rope_xf(Vector3(-3.8, 0.72, 2.8), Vector3(-3.8, 11.88, 8.8), 0.24),
+		_rope_xf(Vector3(3.8, 0.72, 2.8), Vector3(3.8, 11.88, 8.8), 0.24),
 	]
-	var cm := BoxMesh.new()
-	cm.size = Vector3.ONE
+	var cm := _twisted_hemp_mesh()
 	var cmat := StandardMaterial3D.new()
-	cmat.albedo_color = Color(0.68, 0.58, 0.40)
-	cmat.roughness = 0.94
+	cmat.vertex_color_use_as_albedo = true
+	cmat.roughness = 0.96
+	cmat.metallic = 0.0
 	_add_mm(holder, "LedgeCables", cm, cmat, cables)
+	var wire_xfs: Array[Transform3D] = [
+		_rope_xf(Vector3(-0.02, 2.34, 0.96), relay.position - shelf_pos + Vector3.UP * 1.6, 0.08),
+	]
+	_add_mm(holder, "LedgeLeadWire", _dark_wire_mesh(), ledge_mat, wire_xfs)
 	var eyes: Array[Transform3D] = [
 		Transform3D(Basis.IDENTITY, Vector3(-3.8, 11.45, 8.8)),
 		Transform3D(Basis.IDENTITY, Vector3(3.8, 11.45, 8.8)),
@@ -1460,7 +1463,81 @@ static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Ca
 		state.secret_lamp_mat = lmat
 
 
-# Secret 3: Storm Shelter — wind-beaten ash-and-iron hut + swinging door + hanging amber oil lamp.
+static func _dark_wire_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var col := Color(0.12, 0.13, 0.15)
+	var segs := 6
+	for k in segs:
+		var a0 := float(k) * TAU / float(segs)
+		var a1 := float(k + 1) * TAU / float(segs)
+		var p0 := Vector3(cos(a0) * 0.5, -0.5, sin(a0) * 0.5)
+		var p1 := Vector3(cos(a1) * 0.5, -0.5, sin(a1) * 0.5)
+		var p2 := Vector3(cos(a1) * 0.5, 0.5, sin(a1) * 0.5)
+		var p3 := Vector3(cos(a0) * 0.5, 0.5, sin(a0) * 0.5)
+		for q in [p0, p1, p2, p0, p2, p3]:
+			st.set_color(col)
+			st.add_vertex(q)
+	st.generate_normals()
+	return st.commit()
+
+
+# Matte 3-strand twisted undyed hemp rope segment (pale straw-grey + tarred whipping bands).
+static func _twisted_hemp_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hemp_hi := Color(0.68, 0.66, 0.60)
+	var hemp_lo := Color(0.45, 0.43, 0.39)
+	var tar := Color(0.10, 0.09, 0.09)
+	var rings := 44
+	var segs := 10
+	var rows: Array = []
+	for i in rings + 1:
+		var t := float(i) / float(rings)
+		var y := t - 0.5
+		var is_tar := (t < 0.07) or (t > 0.93) or (absf(t - 0.5) < 0.022)
+		var row: Array = []
+		for k in segs:
+			var a := float(k) * TAU / float(segs)
+			var twist := sin(t * TAU * 18.0 + a * 3.0)
+			var r := 0.56 if is_tar else 0.45 + 0.11 * twist
+			var c := tar if is_tar else hemp_lo.lerp(hemp_hi, 0.5 + 0.5 * twist)
+			var v := Vector3(cos(a) * r, y, sin(a) * r)
+			var n := Vector3(cos(a), 0.0, sin(a))
+			row.append([v, n, c])
+		rows.append(row)
+	for i in rings:
+		var r0: Array = rows[i]
+		var r1: Array = rows[i + 1]
+		for k in segs:
+			var k1 := (k + 1) % segs
+			for q in [r0[k], r0[k1], r1[k1], r0[k], r1[k1], r1[k]]:
+				st.set_color(q[2])
+				st.set_normal(q[1])
+				st.add_vertex(q[0])
+	st.generate_normals()
+	return st.commit()
+
+
+# Smooth radial amber lamplight baked into interior vertex colors (no runtime Light3D).
+static func _shelter_lit_interior_mat() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode cull_disabled;
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 0.94;
+	METALLIC = 0.0;
+	float warmth = clamp((COLOR.r - COLOR.b - 0.015) * 3.8, 0.0, 1.0);
+	EMISSION = vec3(1.0, 0.66, 0.20) * warmth * 1.15;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	return m
+
+
+# Secret 3: Storm Shelter — wind-beaten pale ash-and-iron hut + swinging door + baked amber lamp wash.
 static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	var room: Dictionary = Secrets.STAGE_ROOMS.highdraft_storm_bunker
 	var at := Vector2(room.at[0], room.at[1])
@@ -1474,11 +1551,12 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 	state.fronts[at] = holder
 	holder.rotation.y = atan2(facing.x, facing.y)
 	parent.add_child(holder)
-	# Hut body: pitched roof, stone footing sill, slight wind lean, dark ash interior, crew items, hanging lamp.
+	# Hut body: pitched roof, stone footing sill, slight wind lean, baked warm amber interior, crew items.
 	var hut_mat := StandardMaterial3D.new()
 	hut_mat.vertex_color_use_as_albedo = true
-	hut_mat.roughness = 0.84
-	hut_mat.metallic = 0.16
+	hut_mat.roughness = 0.90
+	hut_mat.metallic = 0.06
+	var lit_mat := _shelter_lit_interior_mat()
 	var lamp_mat := StandardMaterial3D.new()
 	lamp_mat.albedo_color = Color("ffc258")
 	lamp_mat.emission_enabled = true
@@ -1490,7 +1568,13 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for s in part.mesh.get_surface_count():
 			var orig := part.mesh.surface_get_material(s)
-			part.set_surface_override_material(s, lamp_mat if orig != null and orig.resource_name == "lamp" else hut_mat)
+			var mname := orig.resource_name if orig != null else ""
+			if mname == "lamp":
+				part.set_surface_override_material(s, lamp_mat)
+			elif mname == "hut_lit":
+				part.set_surface_override_material(s, lit_mat)
+			else:
+				part.set_surface_override_material(s, hut_mat)
 	holder.add_child(hut)
 	# Hinged planked ash-and-iron door pivoting cleanly along the left jamb.
 	var hinge := Node3D.new()
