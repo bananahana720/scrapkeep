@@ -60,29 +60,32 @@ void vertex() {
 	fold = wave * fly * sway;
 }
 void fragment() {
-	vec3 sand = COLOR.rgb;
-	vec3 copper = vec3(0.46, 0.24, 0.11);
-	vec3 ink = vec3(0.11, 0.10, 0.09);
+	// Keep the GLB sand vertex colour as base, lifted to sun-bleached worn sand/cream so it never reads muddy in shade.
+	vec3 sand = mix(COLOR.rgb, vec3(0.76, 0.68, 0.51), 0.72);
+	vec3 copper = vec3(0.50, 0.25, 0.11);
+	vec3 ink = vec3(0.08, 0.07, 0.065);
 	// Woven canvas grain so the cloth reads as fabric rather than a flat card.
 	float warp = sin(cloth_uv.x * 210.0) * 0.5 + 0.5;
 	float weft = sin(cloth_uv.y * 140.0) * 0.5 + 0.5;
-	float weave = (warp * 0.5 + weft * 0.5 - 0.5) * 0.09;
-	vec3 col = sand * (1.0 + weave + fold * 0.10);
-	// Copper hoist sleeve tying the cloth to the pole, plus darker stitched border hem.
+	float weave = (warp * 0.5 + weft * 0.5 - 0.5) * 0.06;
+	vec3 col = sand * (1.0 + weave + fold * 0.08);
+	// Copper hoist sleeve tying the cloth to the pole, plus slightly darker stitched border hem.
 	float hoist = 1.0 - smoothstep(0.065, 0.085, cloth_uv.x);
 	float edge_d = min(min(cloth_uv.y, 1.0 - cloth_uv.y), 1.0 - cloth_uv.x);
 	float hem = 1.0 - smoothstep(0.045, 0.065, edge_d);
-	col = mix(col, sand * 0.72, hem * 0.85);
+	col = mix(col, sand * 0.82, hem * 0.72);
 	col = mix(col, copper, hoist);
-	// Bold charcoal crossed mark ("spent / taken") readable from 15 m, never mint.
+	// Bold charcoal crossed mark ("spent / taken") readable from 25 m, never mint.
 	vec2 p = (cloth_uv - vec2(0.55, 0.5)) * vec2(1.5, 1.0);
-	float box_mask = step(abs(p.x), 0.34) * step(abs(p.y), 0.34);
+	float box_mask = step(abs(p.x), 0.35) * step(abs(p.y), 0.35);
 	float d1 = abs(p.x - p.y);
 	float d2 = abs(p.x + p.y);
-	float stroke = (1.0 - smoothstep(0.075, 0.098, min(d1, d2))) * box_mask;
-	col = mix(col, ink, stroke * 0.90);
+	float stroke = (1.0 - smoothstep(0.08, 0.105, min(d1, d2))) * box_mask;
+	col = mix(col, ink, stroke * 0.94);
 	ALBEDO = col;
-	ROUGHNESS = 0.95;
+	BACKLIGHT = col * 0.42;
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.12;
 }
 """
 
