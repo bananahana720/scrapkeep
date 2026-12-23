@@ -32,7 +32,8 @@ void vertex() {
 		grit = max(grit, step(0.55, fract(float(INSTANCE_ID) * 0.236)));
 		float turn = fract(float(INSTANCE_ID) * 0.7548) * 0.6;
 		spark = grit * smoothstep(turn, turn + 0.4, smoothstep(0.45, 0.78, scrape));
-		shape = grit > 0.5 ? mix(shape, vec2(0.11, 0.37) * (1.0 - age), spark) : shape * 0.54;
+		vec2 speck = vec2(0.22, 0.16) * (1.0 - age);
+		shape = grit > 0.5 ? mix(speck, vec2(0.11, 0.37) * (1.0 - age), spark) : shape * 0.54;
 	} else if (spray) {
 		grit = max(grit, step(0.42, seed));
 		shape = grit > 0.5 ? vec2(0.13, 0.40) * (1.0 - age) : shape * vec2(1.07, 0.54);
