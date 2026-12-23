@@ -17,6 +17,7 @@ const ParkGround := preload("res://tests/support/park_ground.gd")
 const SmashKits := preload("res://src/world/smash_kits.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
+const WaterTube := preload("res://src/world/water_tube.gd")
 
 const PARK_DIR := "res://src/world/park"
 const BAKED_DIR := "res://assets/park"
@@ -338,6 +339,14 @@ func _planted_controls(pit: Dictionary, sink: Dictionary) -> void:
 	var empty_map := ParkMap.new("")
 	t.check("planted: empty map fails >= 5 vertical translators check", _vertical_translators(empty_map, flat_ground) < 5)
 
+	# 8. A water tube counts by the height its path climbs, so a level one does not.
+	var tube: Dictionary = ParkMap.new("%s/park_sinkhole.json" % PARK_DIR).contraptions.filter(func(c: Dictionary) -> bool: return c["kind"] == WaterTube.KIND)[0]
+	var tube_map := ParkMap.new("")
+	tube_map.contraptions.append(tube.merged({"rise_deg": 0, "return_m": 0}, true))
+	t.eq("planted: a level water tube is no vertical translator", _vertical_translators(tube_map, flat_ground), 0)
+	tube_map.contraptions[0] = tube.merged({"rise_deg": 60, "return_m": 40}, true)
+	t.eq("control: the same tube bent upward is one", _vertical_translators(tube_map, flat_ground), 1)
+
 
 static func _cable_end_clear(end: Vector3, ground: Callable) -> bool:
 	return end.y - float(ground.call(end.x, end.z)) >= CABLE_CLEAR_M - CABLE_EPS_M
@@ -380,10 +389,24 @@ static func _vertical_translators(map: ParkMap, ground: Callable) -> int:
 				var to_pt: Vector3 = c["to"]
 				if absf(to_pt.y - from_pt.y) >= 10.0:
 					count += 1
+			WaterTube.KIND:
+				if _tube_climb(c) >= 10.0:
+					count += 1
 	for row: Dictionary in map.park.get("park_rows", []):
 		if row["verb"] == "drop" and DROP_STAMPS.has(row["stamp"]) and absf(float(row["size"][1])) >= 10.0:
 			count += 1
 	return count
+
+
+static func _tube_climb(row: Dictionary) -> float:
+	var way := WaterTube.Course.new(row)
+	var low := INF
+	var high := -INF
+	for s in WaterTube.Course.stations(0.0, way.total):
+		var y := way.frame(s).origin.y
+		low = minf(low, y)
+		high = maxf(high, y)
+	return high - low
 
 
 static func _to_atlas(p: Vector2, atlas: Dictionary) -> Vector2:
