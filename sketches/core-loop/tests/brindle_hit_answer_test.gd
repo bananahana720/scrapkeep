@@ -62,9 +62,9 @@ func _bar() -> void:
 	for phase in [1, 2, 3]:
 		_boss.jump_to_phase(phase)
 		# The phase change runs out first. A valve does not count during it.
-		for i in roundi(2.5 * 90.0):
+		for i in roundi(2.5 * Engine.physics_ticks_per_second):
 			Harness.put_ball(_game, _boss.arena.global_position + Vector3.UP * 40.0)
-			_boss.advance(1.0 / 90.0)
+			_boss.advance(1.0 / Engine.physics_ticks_per_second)
 		var whole := _pieces()
 		var seen := []
 		for i in Works.QUOTAS[phase] - 1:
@@ -83,7 +83,7 @@ func _land(phase: int, i: int) -> void:
 	var vent: Node3D = _boss.works.vents[i]
 	Harness.put_ball(_game, vent.global_position + Vector3.UP * 0.5)
 	_game.player.state.velocity = Vector3.RIGHT * 14.0
-	_boss.advance(1.0 / 90.0)
+	_boss.advance(1.0 / Engine.physics_ticks_per_second)
 
 
 func _clang() -> void:
