@@ -51,7 +51,8 @@ var _started := false
 var _starts := Callable()
 var _stones: Array[MeshInstance3D] = []
 var _rebar: MeshInstance3D
-var _bits: MultiMeshInstance3D
+var _grit: MultiMeshInstance3D
+var _plates: MultiMeshInstance3D
 var _bits_at: Array[Transform3D] = []
 var _dust: Array[MeshInstance3D] = []
 
@@ -67,15 +68,9 @@ func _init() -> void:
 				_rock_material(STONES[i].rock)))
 	_rebar = _part("CaveInRebar", CraftPropMeshes.cached_mesh("cavein_rebar", _rebar_mesh),
 			CraftPropMeshes.weathered_material(Palette.RUST.darkened(0.25), 0.72, 0.48, 0.0, "cavein_rebar"))
-	_bits = MultiMeshInstance3D.new()
-	_bits.name = "CaveInBits"
-	_bits.multimesh = MultiMesh.new()
-	_bits.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	_bits.multimesh.mesh = CraftPropMeshes.cached_mesh("cavein_bit", _stone_mesh.bind(Vector3.ONE, 29))
-	_bits.multimesh.instance_count = GRIT + PLATES
-	_bits.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_grit = _many("CaveInGrit", CraftPropMeshes.cached_mesh("cavein_grit", _stone_mesh.bind(Vector3.ONE, 29)), GRIT)
+	_plates = _many("CaveInPlates", CraftPropMeshes.cached_mesh("cavein_plate", _plate_mesh), PLATES)
 	_bits_at.resize(GRIT + PLATES)
-	add_child(_bits)
 	for i in SEEPS + CLOUDS:
 		var cloud := _part("CaveInDust_%d" % i, CraftPropMeshes.cached_mesh("cavein_dust", _quad), _dust_material())
 		cloud.set_instance_shader_parameter("seed", float(i) * 0.173)
@@ -92,8 +87,10 @@ func begin(at: Vector3, radius: float, warn_s: float, roof_y: float, ground: Cal
 	_ground = ground
 	_under_rock = is_finite(roof_y)
 	_from_y = at.y + DROP_M if not _under_rock else maxf(at.y + LAND_LIFT_M, minf(at.y + DROP_M, roof_y - UNDER_ROCK_M))
-	_bits.material_override = _soil_material(dust.darkened(0.25))
-	_bits.custom_aabb = AABB(at + Vector3(-radius, -3.0, -radius), Vector3(radius * 2.0, _from_y - at.y + 5.0, radius * 2.0))
+	_plates.visible = not _under_rock
+	for many: MultiMeshInstance3D in [_grit, _plates]:
+		many.material_override = _soil_material(dust.darkened(0.12))
+		many.custom_aabb = AABB(at + Vector3(-radius, -3.0, -radius), Vector3(radius * 2.0, _from_y - at.y + 5.0, radius * 2.0))
 	for cloud in _dust:
 		cloud.set_instance_shader_parameter("cloud_tint", dust)
 	_starts = starts
@@ -143,9 +140,9 @@ func extent() -> AABB:
 	for part: MeshInstance3D in _stones + [_rebar] + _dust:
 		if part.visible:
 			boxes.append(part.transform * part.mesh.get_aabb())
-	for bit in _bits_at:
-		if bit.basis.x != Vector3.ZERO:
-			boxes.append(bit * _bits.multimesh.mesh.get_aabb())
+	for i in _bits_at.size():
+		if _bits_at[i].basis.x != Vector3.ZERO:
+			boxes.append(_bits_at[i] * (_grit if i < GRIT else _plates).multimesh.mesh.get_aabb())
 	for i in boxes.size():
 		out = boxes[i] if i == 0 else out.merge(boxes[i])
 	return out
@@ -205,7 +202,7 @@ func _on_floor(turn: float, out: float) -> Vector3:
 	return Vector3(x, float(_ground.call(x, z)), z)
 
 
-# --- grit and loose plates of the floor, one draw ---
+# --- grit and loose plates of the floor, one draw each ---
 
 func _pose_bits(after: float) -> void:
 	for i in _bits_at.size():
@@ -218,7 +215,10 @@ func _pose_bits(after: float) -> void:
 		else:
 			bit = _plate(i - GRIT, after)
 		_bits_at[i] = bit
-		_bits.multimesh.set_instance_transform(i, bit)
+		if i < GRIT:
+			_grit.multimesh.set_instance_transform(i, bit)
+		else:
+			_plates.multimesh.set_instance_transform(i - GRIT, bit)
 
 
 # A thin trail behind the stones: the same drop, a little later.
@@ -270,7 +270,7 @@ func _plate(i: int, after: float) -> Transform3D:
 
 # Numbers from 0 to 1 that belong to one piece and never change.
 static func _dice(i: int) -> Vector3:
-	return Vector3(fposmod(float(i) * 0.7548777 + 0.31, 1.0), fposmod(float(i) * 0.5698403 + 0.17, 1.0), fposmod(float(i) * 0.4301597 + 0.53, 1.0))
+	return Vector3(fposmod(float(i) * 0.8191725 + 0.31, 1.0), fposmod(float(i) * 0.6710436 + 0.17, 1.0), fposmod(float(i) * 0.5497005 + 0.53, 1.0))
 
 
 # --- soft dust, low enough to see the ball and the goal over it ---
@@ -278,7 +278,7 @@ static func _dice(i: int) -> Vector3:
 func _pose_dust(after: float) -> void:
 	for i in SEEPS:
 		_cloud(_dust[i], (_age - 0.2 - 0.22 * float(i)) / 0.85 if not _under_rock else -1.0,
-				TAU * (float(i) + 0.2) / float(SEEPS), _radius * 0.5, 0.25, Vector2(0.7, 0.3), 0.6)
+				TAU * (float(i) + 0.2) / float(SEEPS), _radius * 0.5, 0.25, Vector2(1.0, 0.45), 0.8)
 	for i in CLOUDS:
 		var dice := _dice(i)
 		_cloud(_dust[SEEPS + i], after / lerpf(1.1, AFTER_S - 0.05, dice.x),
@@ -311,15 +311,28 @@ func _part(part_name: String, mesh: Mesh, mat: Material) -> MeshInstance3D:
 	return part
 
 
+func _many(many_name: String, mesh: Mesh, count: int) -> MultiMeshInstance3D:
+	var many := MultiMeshInstance3D.new()
+	many.name = many_name
+	many.multimesh = MultiMesh.new()
+	many.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	many.multimesh.mesh = mesh
+	many.multimesh.instance_count = count
+	many.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(many)
+	return many
+
+
 static func _dust_material() -> ShaderMaterial:
 	return CraftPropMeshes.cached_material("cavein_dust", func() -> Material:
 		var mat := ShaderMaterial.new()
 		mat.shader = SOFT_DUST
+		mat.set_shader_parameter("clear_ball", true)
 		return mat) as ShaderMaterial
 
 
 static func _soil_material(color: Color) -> StandardMaterial3D:
-	return CraftPropMeshes.weathered_material(color, 0.95, 0.0, 0.0, "cavein_soil")
+	return CraftPropMeshes.weathered_material(color, 0.95, 0.0, 0.0, "cavein_soil", false)
 
 
 static func _rock_material(rock: String) -> StandardMaterial3D:
@@ -338,6 +351,26 @@ static func _quad() -> ArrayMesh:
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		st.set_uv(Vector2(corner.x, -corner.y) * 0.5 + Vector2(0.5, 0.5))
 		st.add_vertex(Vector3(corner.x, corner.y, 0.0))
+	return st.commit()
+
+
+# A flat piece of crust, one unit to each side: seven uneven corners, a level top and a rim that slopes under it.
+static func _plate_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var top: Array[Vector3] = []
+	var foot: Array[Vector3] = []
+	for i in 7:
+		var turn := TAU * (float(i) + 0.45 * sin(float(i) * 2.7)) / 7.0
+		var way := Vector3(cos(turn), 0.0, sin(turn)) * (0.84 + 0.16 * sin(float(i) * 4.1))
+		top.append(way * 0.92 + Vector3.UP)
+		foot.append(way + Vector3.DOWN)
+	for i in 7:
+		var k := (i + 1) % 7
+		_add_faceted_tri(st, Vector3.UP, top[i], top[k])
+		_add_faceted_tri(st, top[i], foot[i], foot[k])
+		_add_faceted_tri(st, top[i], foot[k], top[k])
+	st.generate_tangents()
 	return st.commit()
 
 

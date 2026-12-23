@@ -14,7 +14,7 @@ const LIFT_MPS := 6.0
 # Every cave that has rock overhead is in this group and answers roof_at(x, z).
 const ROOF_GROUP := &"cave_roof"
 # What the floor of a park throws up when it breaks. Not in park_defs.gd: every line there is an input of the baked maps.
-const DUST := {"park_pit": Color("b3a592"), "park_sinkhole": Color("6f6a62")}
+const DUST := {"park_pit": Color("cdc0af"), "park_sinkhole": Color("8a7050")}
 const DUST_ELSEWHERE := Color("a49078")
 
 var world
