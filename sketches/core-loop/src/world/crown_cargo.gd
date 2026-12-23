@@ -162,7 +162,13 @@ func _fly(id: String, foot: Vector3, index: int) -> void:
 	var cord := MeshInstance3D.new()
 	var line := BoxMesh.new()
 	line.size = Vector3(0.14, 0.14, reach.length())
-	line.material = Palette.unshaded(Color("ffe3a1"))
+	var hemp := Palette.solid(Color(0.68, 0.65, 0.58))
+	hemp.albedo_texture = Palette.painted_texture()
+	hemp.uv1_triplanar = true
+	hemp.uv1_scale = Vector3.ONE / 1.2
+	hemp.roughness = 0.96
+	hemp.metallic = 0.0
+	line.material = hemp
 	cord.mesh = line
 	cord.position = reach * 0.5
 	cord.basis = Basis.looking_at(reach)

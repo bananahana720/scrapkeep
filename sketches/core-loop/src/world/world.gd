@@ -418,6 +418,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_park_warden_chunks = _warden_total
 	_warden_phase = 0
 	launch.stop()
+	launch.set_world(ctx.stages.world_of(stage))
 	ride = null
 	_show_ride()
 	terrain.use(stage)
@@ -571,6 +572,7 @@ func _host_destructibles(map) -> void:
 		rows.append(r)
 	var pieces := Destructibles.new()
 	pieces.name = "Destructibles"
+	pieces.world_id = ctx.stages.world_of(ctx.run.stage)
 	var plain := rows.filter(func(row): return not CrownWorks.owns(row))
 	pieces.build({"destructible_rows": plain}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
 		"no_visuals": not ParkTerrain.draw_regions, "defer_skip": Terrain.worker_builds()})
