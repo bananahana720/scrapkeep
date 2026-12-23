@@ -31,6 +31,7 @@ const RING_SHOW_M := 45.0
 const RING_HIDE_M := 60.0
 const RING_FADE_S := 0.5
 const RING_COLOUR := Palette.LEDGER
+const RING_EDGE_COLOUR := Color("3d342a")
 
 static var _packed_models: Dictionary = {}
 static var _slot_materials: Dictionary = {}
@@ -145,6 +146,7 @@ func setup() -> void:
 	_ring_material = ShaderMaterial.new()
 	_ring_material.shader = RING_SHADER
 	_ring_material.set_shader_parameter("colour", RING_COLOUR)
+	_ring_material.set_shader_parameter("edge_colour", RING_EDGE_COLOUR)
 	_ring_material.set_shader_parameter("mesh_m", RING_WIDTH_M)
 	_ring_material.set_shader_parameter("most_m", RING_MOST_M)
 	_ring_material.set_shader_parameter("least_px", RING_LEAST_PX)
@@ -354,7 +356,7 @@ func _ring_line(terrain) -> ArrayMesh:
 		for k in across.size():
 			feet.append(way * across[k])
 		for k in 4:
-			colours.append(Color(1.0, 1.0, 1.0, paint if k in [1, 2] else 0.0))
+			colours.append(Color(paint, paint, paint))
 		for k in 3:
 			var a := i * 4 + k
 			var b := (i + 1) % steps * 4 + k
