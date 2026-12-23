@@ -55,6 +55,10 @@ const NOSE_DOWN := 0.3
 const DRAUGHT_M := 0.35
 
 const ROUNDINGS := 3
+# Whatever stands or lies in the way of the ball gets out of it: this long before, this far from its middle, this fast.
+const WAY_S := 0.7
+const WAY_M := 2.7
+const WAY_MPS := 13.0
 
 enum { REST, RACE, WAITS, BEATEN, LAP, FALLEN, HOME }
 
@@ -95,18 +99,23 @@ var _downhill := false
 var _touched := 0.0
 var _raced := false
 var _carry := 0.0
-var _out := 0.0
 var _run_out := RUN_OUT_M
+var _lap_m := LAP_M
+var _lap_on := RUN_OUT_M
 var _clock := 0.0
 var _water: Callable
-# Where it and what it carried may come to rest, no size for anywhere, and how it gets there from where the race ended.
+# Where it and what it carried come to rest, and how far they may go when they have to make way, no size for anywhere.
 var _rest_in := Rect2()
+var _give_way_in := Rect2()
+# How it gets there from where the race ended.
 var _shift := Vector3.ZERO
 var _drift := Vector3.ZERO
 
 
 # row: "way" the points from start to gate, "wide_m" how far to either side of it there is room, "run_out_m" how much
-# clear ground there is past the gate, "rest_in" [x, z, width, depth] the ground where all of it comes to rest.
+# clear ground there is past the gate, "lap_m" how wide its lap of honour is and "lap_on_m" how far that goes on,
+# "rest_in" [x, z, width, depth] the ground where all of it comes to rest, "give_way_in" what it may use besides when the
+# ball comes that way.
 # water_at: how high the water stands at a point, -INF where it is dry.
 func setup(row: Dictionary, seed_number: int, floor_at: Callable, water_at := Callable()) -> void:
 	_rng.seed = hash([seed_number, "barrow"])
@@ -114,8 +123,12 @@ func setup(row: Dictionary, seed_number: int, floor_at: Callable, water_at := Ca
 	_water = water_at
 	var rest: Array = row.get("rest_in", [0.0, 0.0, 0.0, 0.0])
 	_rest_in = Rect2(rest[0], rest[1], rest[2], rest[3])
+	var spare: Array = row.get("give_way_in", rest)
+	_give_way_in = Rect2(spare[0], spare[1], spare[2], spare[3])
 	_half = float(row.get("wide_m", 6.0))
 	_run_out = float(row.get("run_out_m", RUN_OUT_M))
+	_lap_m = float(row.get("lap_m", LAP_M))
+	_lap_on = float(row.get("lap_on_m", _run_out))
 	_way.clear()
 	_marks.clear()
 	for at in _rounded(row["way"]):
@@ -153,11 +166,37 @@ func _surface(at: Vector3, dry: float) -> float:
 	return float(_water.call(Vector3(at.x, dry + 0.1, at.z))) if _water.is_valid() else -INF
 
 
+# How far something has to move so that the ball rolls by without touching it, zero when it does anyway. It stays where
+# things may rest, and goes to the nearer side that has room.
+func out_of_the_way(at: Vector3, ball: Vector3, velocity: Vector3) -> Vector3:
+	var level := Vector3(velocity.x, 0.0, velocity.z)
+	var from := Vector3(at.x - ball.x, 0.0, at.z - ball.z)
+	if level.length() < 1.0 or ball.y - BALL_M > at.y + WAY_M:
+		return Vector3.ZERO
+	var right := level.normalized().cross(Vector3.UP)
+	var ahead := from.dot(level.normalized())
+	var off := from.dot(right)
+	if ahead < -WAY_M or ahead > level.length() * WAY_S + WAY_M or absf(off) >= WAY_M:
+		return Vector3.ZERO
+	var best := Vector3.ZERO
+	for side: float in [signf(off) if off != 0.0 else 1.0, -signf(off) if off != 0.0 else -1.0]:
+		var move := right * (side * WAY_M - off)
+		if _within(_give_way_in, at + move, Vector2.ZERO).distance_to(at + move) < 0.01:
+			return move
+		if best == Vector3.ZERO:
+			best = move
+	return _within(_give_way_in, at + best, Vector2.ZERO) - at
+
+
 # The nearest ground to rest on, this far inside the edge of what there is.
 func rest_near(at: Vector3, edge: Vector2) -> Vector3:
-	if not _rest_in.has_area():
+	return _within(_rest_in, at, edge)
+
+
+static func _within(place: Rect2, at: Vector3, edge: Vector2) -> Vector3:
+	if not place.has_area():
 		return at
-	var inside := _rest_in.grow_individual(-edge.x, -edge.y, -edge.x, -edge.y)
+	var inside := place.grow_individual(-edge.x, -edge.y, -edge.x, -edge.y)
 	return Vector3(clampf(at.x, inside.position.x, inside.end.x), at.y, clampf(at.z, inside.position.y, inside.end.y))
 
 
@@ -204,7 +243,7 @@ func step(dt: float, ball: Vector3, velocity: Vector3) -> void:
 		WAITS:
 			_wait(dt, along)
 		BEATEN:
-			_beaten(dt)
+			_beaten(dt, ball, velocity)
 			_jump_at_an_edge()
 		LAP:
 			_lap(dt)
@@ -212,6 +251,7 @@ func step(dt: float, ball: Vector3, velocity: Vector3) -> void:
 			roll = lerpf(roll, _side * PI * 0.5, 1.0 - exp(-dt / FALL_S * 4.0))
 			wheel += _pace * dt * 2.0
 			_pace *= exp(-0.9 * dt)
+			pos = pos.move_toward(pos + out_of_the_way(pos, ball, velocity), WAY_MPS * dt)
 		HOME:
 			_run(dt, 9.0, _aside)
 			if _s <= 0.0:
@@ -304,23 +344,23 @@ func _give_up() -> void:
 func _finish(ball_first: bool, along: float) -> void:
 	_raced = true
 	_carry = maxf(along, 0.0)
-	_out = 0.0
 	_shift = Vector3.ZERO
 	_drift = Vector3.ZERO
 	if not ball_first:
-		var end := pos + _forward(_s) * minf(_carry * LAP_S, _run_out)
+		var end := pos + _forward(_s) * minf(_carry * LAP_S, _lap_on)
 		_drift = (rest_near(end, Vector2.ONE) - end) / LAP_S
 	_turn_to(BEATEN if ball_first else LAP)
 	happened.append(["beaten" if ball_first else "wins", pos])
 
 
 # Stops dead on its nose, and everything falls out.
-func _beaten(dt: float) -> void:
+func _beaten(dt: float, ball: Vector3, velocity: Vector3) -> void:
 	_pace = move_toward(_pace, 0.0, 40.0 * dt)
 	_s += _pace * dt
 	_place()
-	var off := rest_near(pos, Vector2.ONE) - pos
+	var off := rest_near(pos + _shift, Vector2.ONE) - pos
 	_shift = _shift.move_toward(Vector3(off.x, 0.0, off.z), ASIDE_MPS * dt)
+	_shift = _shift.move_toward(_shift + out_of_the_way(pos + _shift, ball, velocity), (ASIDE_MPS + WAY_MPS) * dt)
 	pos += _shift
 	pos.y = ground(pos)
 	tipped = minf(tipped + dt / TIP_S, 1.0)
@@ -340,10 +380,9 @@ func _lap(dt: float) -> void:
 		pos.y = ground(pos)
 		happened.append(["falls", pos])
 		return
-	_pace = TAU * LAP_M / LAP_S
+	_pace = TAU * _lap_m / LAP_S
 	yaw += _side * -TAU / LAP_S * dt
-	var on := minf(_carry * dt, _run_out - _out)
-	_out += on
+	var on := minf(_carry, _lap_on / LAP_S) * dt
 	pos += Vector3(sin(yaw), 0.0, cos(yaw)) * _pace * dt + _forward(_s) * on + _drift * dt
 	pos.y = ground(pos) + LAP_JUMP_M * absf(sin(PI * LAP_JUMPS * turn))
 	wheel += _pace * dt * 2.0
