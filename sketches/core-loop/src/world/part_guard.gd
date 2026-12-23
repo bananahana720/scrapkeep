@@ -119,13 +119,16 @@ func _stand() -> void:
 
 
 func _dress() -> void:
-	if state != WORN:
+	if state != WORN or not is_instance_valid(guard):
 		return
 	var wanted := _part_to_wear()
 	if wanted == part_id:
 		return
 	part_id = wanted
+	_end_line()
 	if _view != null:
+		# Out of the tree at once, or the next one cannot have its name.
+		_view.get_parent().remove_child(_view)
 		_view.queue_free()
 	_view = PairSeat.loose_view(part_id)
 	guard.stand_out(true)
@@ -140,11 +143,21 @@ func _dress() -> void:
 	_view.add_to_group(Augments.WORN_GROUP)
 	guard.set_meta(Augments.WORN, [_view])
 	_last = _view.global_transform
-	_loop = null
 	if _draw and Hunts.pair_of(part_id) != "":
 		_loop = PairLoop.new()
 		_view.add_child(_loop)
 		_loop.trace(Hunts.outline(Hunts.pair_of(part_id)), Hunts.side_of(part_id))
+
+
+# The line hangs on the guard, which can outlive this node.
+func _exit_tree() -> void:
+	_end_line()
+
+
+func _end_line() -> void:
+	if is_instance_valid(_loop):
+		_loop.end()
+	_loop = null
 
 
 func _fighting() -> bool:
@@ -191,8 +204,14 @@ func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
 		return
 	var to_ball: Vector3 = _ctx.player.ball_position() - guard.global_position
 	to_ball.y = 0.0
-	if to_ball.normalized().dot(guard.global_basis.z.normalized()) < BEHIND:
+	if to_ball.normalized().dot(_seen_front()) < BEHIND:
 		_come_off()
+
+
+# Where the player sees it look. The model turns to the ball while the body keeps the heading of its last attack.
+func _seen_front() -> Vector3:
+	var front: Vector3 = guard.crowd_model_root().global_basis.z
+	return Vector3(front.x, 0.0, front.z).normalized()
 
 
 func _on_hooked(bitten: Node3D, _at: Vector3) -> void:
@@ -206,9 +225,7 @@ func _come_off() -> void:
 		return
 	state = FALLEN
 	_fall_speed = 0.0
-	if is_instance_valid(_loop):
-		_loop.queue_free()
-	_loop = null
+	_end_line()
 	if not is_instance_valid(_view):
 		_view = PairSeat.loose_view(part_id)
 		add_child(_view)

@@ -62,7 +62,7 @@ func follow(delta: float, away: float, velocity: Vector3, held_back: bool, in_vi
 	_look_in -= delta
 	if _look_in <= 0.0:
 		_look_in += LOOK_S
-		_seen = in_view.call()
+		_seen = away < HIDE_PAST_M and in_view.call()
 		_note_turn(Vector2(velocity.x, velocity.z))
 	_in_reach = away < (HIDE_PAST_M if _in_reach else SHOW_FROM_M) and away > (HIDE_WITHIN_M if _in_reach else SHOW_BEYOND_M)
 	_unseen = 0.0 if _seen and away < HIDE_PAST_M else _unseen + delta
@@ -80,6 +80,12 @@ func follow(delta: float, away: float, velocity: Vector3, held_back: bool, in_vi
 		_gap -= delta
 		if _shown < LOOPS and _gap <= 0.0 and not _turning and get_tree().get_nodes_in_group(SHOWING).is_empty():
 			_start()
+
+
+# For good, and another line may start in the same tick.
+func end() -> void:
+	_stop()
+	queue_free()
 
 
 func showing() -> bool:

@@ -6,7 +6,8 @@ extends SceneTree
 # (c) it never starts while the ball is in a turn, and a turn does not cut one that shows;
 # (d) it neither starts nor stays in a big fight, and never shows over two guards at once;
 # (e) it runs round the worn half, then round the other; with reduced motion it stands still, once;
-# (f) the first outline lies on the part, the other beside it is broken and open.
+# (f) the first outline lies on the part, the other beside it is broken and open, and the line keeps its width round corners;
+# (g) past 165 m nobody asks whether the guard is in view.
 
 const PairLoop := preload("res://src/world/pair_loop.gd")
 const PairShapes := preload("res://src/build/pair_shapes.gd")
@@ -28,6 +29,7 @@ class Sight:
 	var turn := 0.0
 	var heading := 0.0
 	var starts := 0
+	var asked := 0
 
 	func _init(root: Node, at_hz: int) -> void:
 		hz = at_hz
@@ -37,8 +39,12 @@ class Sight:
 	func tick() -> void:
 		var before := loop.showing()
 		heading += turn / hz
-		loop.follow(1.0 / hz, away, Vector3(PACE, 0.0, 0.0).rotated(Vector3.UP, heading), fight, func(): return seen)
+		loop.follow(1.0 / hz, away, Vector3(PACE, 0.0, 0.0).rotated(Vector3.UP, heading), fight, _look)
 		starts += int(loop.showing() and not before)
+
+	func _look() -> bool:
+		asked += 1
+		return seen
 
 	func go(seconds: float) -> int:
 		starts = 0
@@ -106,6 +112,12 @@ func _reach(hz: int) -> void:
 	sight.away = 166.0
 	sight.tick()
 	t.check("(b) %d Hz: gone past 165 m" % hz, not sight.loop.showing())
+	sight.asked = 0
+	sight.go(5.0)
+	t.eq("(g) %d Hz: no question past 165 m" % hz, sight.asked, 0)
+	sight.away = 160.0
+	sight.go(5.0)
+	t.eq("(g) %d Hz: four a second nearer" % hz, sight.asked, 20)
 	sight.loop.free()
 	sight = _sight(hz)
 	sight.away = 48.0
@@ -200,3 +212,14 @@ func _shape() -> void:
 		t.check("(f) side %d: the first outline lies on the part" % side, absf(first.get_center().z) < 0.01 and absf(first.size.z - part.size.z) < 0.02, str([first, part]))
 		t.eq("(f) side %d: both outlines, one after the other" % side, ends, [0.0, 2.0])
 		t.check("(f) side %d: the other is broken" % side, dashes >= 6.0, str(dashes))
+		var widths := [INF, -INF]
+		var corner := 0.0
+		var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for piece in range(0, at.size(), 6):
+			var across := (at[piece + 2] - at[piece]).cross(Vector3.UP).normalized()
+			for i in range(piece, piece + 6):
+				var out: float = arrays[Mesh.ARRAY_TEX_UV2][i].y
+				var width := absf((arrays[Mesh.ARRAY_NORMAL][i].normalized() * out).dot(across))
+				widths = [minf(widths[0], width), maxf(widths[1], width)]
+				corner = maxf(corner, out)
+		t.check("(f) side %d: as wide at a corner as beside it" % side, widths[0] > 0.98 and widths[1] < 1.02 and corner > 1.05, str([widths, corner]))

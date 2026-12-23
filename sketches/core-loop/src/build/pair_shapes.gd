@@ -142,9 +142,9 @@ static func _strip(st: SurfaceTool, points: PackedVector2Array, closed: bool, sh
 			var across := (before.normalized() + after.normalized()).normalized().orthogonal()
 			across /= maxf(across.dot(after.normalized().orthogonal()), 0.5)
 			var way := along[n] / along[last]
-			st.set_normal(Vector3(across.x, 0.0, across.y) * corner.y)
+			st.set_normal(Vector3(across.x, 0.0, across.y).normalized() * corner.y)
 			st.set_uv(Vector2(part + way, corner.y))
-			st.set_uv2(Vector2(way * dashes, 0.0))
+			st.set_uv2(Vector2(way * dashes, across.length()))
 			st.add_vertex(Vector3(line[n].x + shift.x, 0.0, line[n].y + shift.y))
 
 
