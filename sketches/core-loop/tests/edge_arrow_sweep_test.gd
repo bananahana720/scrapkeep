@@ -135,12 +135,7 @@ func _run() -> void:
 	markers.gate_points.append(gate * 1.2)
 	markers.gate_points.append(gate * 1.5)
 	var stacked := _arrows(markers, size)
-	_t.eq("all three forks remain available from the same bearing", stacked.size(), 3)
-	var footprints: Array[Rect2] = []
-	for arrow in stacked:
-		var used := EdgeMarkers.edge_footprint(arrow.at, arrow.dir, arrow.size)
-		_t.check("nearby arrows leave each badge clear", footprints.all(func(r): return not r.intersects(used)), str(footprints, " vs ", used))
-		footprints.append(used)
+	_t.eq("three forks on one bearing hang one lamp, not three", stacked.size(), 1)
 	markers.free()
 	cam.free()
 	quit(_t.verdict())

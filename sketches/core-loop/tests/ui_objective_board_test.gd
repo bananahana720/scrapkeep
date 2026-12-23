@@ -9,11 +9,11 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 
 # The objective board on the slice table (design-v3/LEGIBILITY.md, "A goal exists" and the
-# Warden fight). The plate and the edge marker read one row of objectives.gd in each state:
-# before the Warden "Find the Warden" with the metres, engaged "Break its guard", after ten
-# seconds of weak rams "Get heavy, then return", staggered "Smash the core" and at the gates
+# Warden fight). The plate and the goal's lamp read one row of objectives.gd outside a fight:
+# before the Warden "Find the Warden", engaged and staggered no word (the marks on the Warden say
+# it), after ten seconds of weak rams "Get heavy, then ram it" and at the gates
 # "Roll through a gate". The staggered Warden is driven through combat.strike(), the real
-# contact path, so the rule's own state moves. The HUD then carries no heft dial, bars, core
+# contact path, so the rule's own state moves. In the fight the goal's lamp is out. The HUD then carries no heft dial, bars, core
 # pips, clock or first-run callout and no part or heft toast; a part name rides the ball for
 # 1.2 s of simulated time; a mounted plate sits top-centre with the objective under it; and
 # a bar slot hides its keycap exactly while a prompt on the same key shows. Every wait is a
@@ -121,7 +121,7 @@ func _before_the_warden() -> void:
 	var state := _plate_state()
 	var metres := int(_game.player.ball_position().distance_to(_warden.global_position))
 	_report("O1-3 find", state["words"] == "Find the Warden" and state["metres"] == metres and metres > 0
-			and state["drawn"] == PackedStringArray(["Find the Warden", "%dm" % metres]) and state["marker"] == state["icon"] and state["icon"] != "",
+			and state["drawn"] == PackedStringArray(["Find the Warden"]) and state["marker"] == state["icon"] and state["icon"] != "",
 		"the plate reads \"%s\" with %d m (the ball is %d m out), glyph %s, edge marker glyph %s" % [state["words"], state["metres"], metres, state["icon"], state["marker"]])
 
 
@@ -131,21 +131,26 @@ func _weak_rams() -> void:
 	_combat.strike(_warden, "ram", WEAK_FORCE)
 	await physics_frame
 	var first := _plate_state()
-	_report("O1-3 engaged", first["words"] == "Break its guard" and first["metres"] == -1 and first["marker"] == first["icon"],
-		"after the first strike the plate reads \"%s\" with no distance, glyph %s, edge marker glyph %s" % [first["words"], first["icon"], first["marker"]])
+	_report("O1-3 engaged", first["words"] == "" and first["metres"] == -1 and first["marker"] == "",
+		"after the first strike the plate reads \"%s\" with no distance, glyph %s, the goal's lamp is out: \"%s\"" % [first["words"], first["icon"], first["marker"]])
 	var guard_icon: String = first["icon"]
 	for i in 3:
 		await _seconds(WEAK_GAP)
 		_combat.strike(_warden, "ram", WEAK_FORCE)
 	await _seconds(1.1)
 	var early := _plate_state()
-	_report("struggling waits", early["words"] == "Break its guard" and _warden.posture() < 50.0,
+	_report("struggling waits", early["words"] == "" and _warden.posture() < 50.0,
 		"9.5 s into weak rams the posture is %.0f and the plate still reads \"%s\"" % [_warden.posture(), early["words"]])
-	await _seconds(1.0)
+	# The line waits until no red mark is on the ground.
 	var struggling := _plate_state()
-	_report("struggling shows", struggling["words"] == "Get heavy, then return" and _warden.posture() < 50.0 and struggling["marker"] == struggling["icon"]
+	for i in 24:
+		if struggling["words"] != "":
+			break
+		await _seconds(0.25)
+		struggling = _plate_state()
+	_report("struggling shows", struggling["words"] == "Get heavy, then ram it" and struggling["drawn"] == PackedStringArray(["Get heavy, then ram it"]) and _warden.posture() < 50.0
 			and struggling["icon"] != guard_icon,
-		"10.5 s of weak rams, posture %.0f: the plate reads \"%s\" with glyph %s against the guard's %s" % [_warden.posture(), struggling["words"], struggling["icon"], guard_icon])
+		"after 10 s of weak rams, posture %.0f: the plate reads \"%s\" with glyph %s against the guard's %s" % [_warden.posture(), struggling["words"], struggling["icon"], guard_icon])
 
 
 func _stagger() -> void:
@@ -155,11 +160,11 @@ func _stagger() -> void:
 		await physics_frame
 		guard += 1
 	var state := _plate_state()
-	_report("O1-3 staggered", _warden.staggered() and state["words"] == "Smash the core" and state["marker"] == state["icon"],
+	_report("O1-3 staggered", _warden.staggered() and state["words"] == "" and state["marker"] == "",
 		"driven through combat.strike(): staggered %s, the plate reads \"%s\", glyph %s, edge marker glyph %s" % [_warden.staggered(), state["words"], state["icon"], state["marker"]])
 	await _seconds(4.6)
 	var after := _plate_state()
-	_report("a stagger clears the struggle", not _warden.staggered() and after["words"] == "Break its guard",
+	_report("a stagger clears the struggle", not _warden.staggered() and after["words"] == "",
 		"the stagger ran out and the plate reads \"%s\"" % after["words"])
 
 
@@ -311,9 +316,15 @@ func _bar_keys() -> void:
 	var ready := {"harpoon": false, "winch": true, "boost": true, "interact": false, "jump": false}
 	var view := {"ready": ready, "line": "body", "charging": false, "mounted": false, "airborne": false, "winching": false,
 		"points": {"harpoon": ahead, "winch": ahead, "boost": ahead, "interact": ahead, "jump": ahead}}
+	# A tool stands on the bar once the player has met it.
+	_game.events.prompt_shown.emit("boost")
 	glyphs.step(2.0, view)
 	_hud._process(0.0)
 	var bar = _hud.ability_bar
+	# The row wears its keys while the ball rests.
+	bar.resting = true
+	for i in 120:
+		bar._process(0.05)
 	var shown: Array = glyphs.shown_glyphs()
 	var hidden_now: Array = bar.slots.filter(func(slot): return bar.key_hidden(slot)).map(func(slot): return slot["key"])
 	var want: Array = bar.slots.filter(func(slot): return slot["key"] in shown).map(func(slot): return slot["key"])
@@ -321,6 +332,8 @@ func _bar_keys() -> void:
 	var released := view.duplicate(true)
 	released.line = ""
 	released.ready.winch = false
+	# The boost key is asked for only where a boost carries the ball over something.
+	released.hump = ahead
 	glyphs.step(0.016, released)
 	_hud._process(0.0)
 	var shift: Array = glyphs.shown_glyphs()
@@ -330,17 +343,17 @@ func _bar_keys() -> void:
 	_hud._process(0.0)
 	var both: Array = glyphs.shown_glyphs()
 	var hidden_pair: Array = bar.slots.filter(func(slot): return bar.key_hidden(slot)).map(func(slot): return slot["key"])
-	_report("two prompts hide the corresponding bar and reticle keys",
-		both.size() == 2 and hidden_pair == shift and _hud.reticle.q_glyph() in both and _hud.reticle.hide_q,
-		"prompt keys %s, bar %s, reticle hidden %s" % [both, hidden_pair, _hud.reticle.hide_q])
+	_report("the keys that stand in the world are not on the bar as well",
+		not both.is_empty() and hidden_pair == both.filter(func(key): return bar.slots.any(func(slot): return slot["key"] == key)),
+		"prompt keys %s, bar %s" % [both, hidden_pair])
 	var none := {"ready": {"harpoon": false, "winch": false, "boost": false, "interact": false, "jump": false}, "line": "", "charging": false,
 		"mounted": false, "airborne": false, "winching": false, "points": view["points"]}
 	glyphs.step(0.016, none)
 	_hud._process(0.0)
 	var hidden_after: Array = bar.slots.filter(func(slot): return bar.key_hidden(slot))
 	_report("O1-7 bar keys", shown == ["key_z"] and hidden_now == want and words_hidden and boost_only
-		and hidden_after.is_empty() and "Z" in bar.drawn_words() and "Shift" in bar.drawn_words() and not _hud.reticle.hide_q,
-		"prompts on %s hide the bar's caps on %s; a tick with none shows all %d again" % [shown, hidden_now, bar.slots.size() - hidden_after.size()])
+		and hidden_after.is_empty() and "Z" in bar.drawn_words() and "Shift" in bar.drawn_words(),
+		"prompts on %s hide the bar's caps on %s; the pressed one leaves %s (first %s, then %s); a tick with none shows all %d again: %s" % [shown, hidden_now, shift, words_hidden, boost_only, bar.slots.size() - hidden_after.size(), bar.drawn_words()])
 	# A prompt whose anchor is behind the camera is not drawn, so the bar keeps its own cap.
 	var behind: Vector3 = cam.global_position + cam.global_transform.basis.z * 5.0
 	var behind_view: Dictionary = view.duplicate(true)

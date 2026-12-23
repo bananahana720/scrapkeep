@@ -4,14 +4,13 @@ const Game := preload("res://src/game.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
-const RestartMeter := preload("res://src/ui/restart_meter.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
 # S4: the on-screen caps follow the device in use and the keys actually bound.
 #   S4-1 keyboard with the default InputMap: Glyphs.of is the table glyph for all nine verbs;
-#   S4-2 pad: the pad id of each verb, cl_retry on both devices;
+#   S4-2 pad: the pad id of each verb, cl_pause on the pad;
 #   S4-3 a rebinding of cl_jump to G reads as key_g, and a live prompt redraws with G;
 #   S4-4 a pad event switches the live prompts and the ability bar to pad caps, a key event back;
 #   S4-5 Keycap.label and Keycap.words give the pad caps' text and leave key_space alone.
@@ -56,7 +55,6 @@ func _physics_process(_delta: float) -> bool:
 	_defaults_and_pad()
 	_live_and_rebind()
 	_device_switch()
-	_meter()
 	quit(_t.verdict())
 	return true
 
@@ -93,7 +91,6 @@ func _defaults_and_pad() -> void:
 		if Glyphs.of(verb) != Bindings.glyph(verb):
 			strays.append("%s %s" % [verb, Glyphs.of(verb)])
 	_t.check("S4-1 keyboard defaults are the table glyphs", strays.is_empty(), "strays %s" % [strays])
-	_t.eq("S4-2 cl_retry on the keyboard", Glyphs.of_action("cl_retry", ""), "key_r")
 	Glyphs.device = "pad"
 	var want := {"jump": "pad_a", "haul": "pad_x", "winch": "key_r3", "boost": "pad_b", "ultimate": "pad_lb", "interact": "pad_y",
 		"fire": "pad_rt", "harpoon": "pad_lt", "roll": "pad_ls", "look": "pad_rs"}
@@ -101,7 +98,6 @@ func _defaults_and_pad() -> void:
 		_t.eq("S4-2 pad %s" % verb, Glyphs.of(verb), want[verb])
 	_t.check("S4-2 the retired special has no pad reading", not Glyphs.of("special").begins_with("pad_"),
 		"special reads %s on the pad" % Glyphs.of("special"))
-	_t.eq("S4-2 cl_retry on the pad", Glyphs.of_action("cl_retry", ""), "pad_rb")
 	_t.eq("S4-2 cl_pause on the pad", Glyphs.of_action("cl_pause", ""), "pad_start")
 	Glyphs.device = "kbm"
 
@@ -138,17 +134,6 @@ func _live_and_rebind() -> void:
 		if event is InputEventKey:
 			InputMap.action_add_event("cl_jump", event)
 	_t.eq("S4-3 restored", Glyphs.of("jump"), "key_space")
-
-
-func _meter() -> void:
-	var meter := RestartMeter.new()
-	root.add_child(meter)
-	Glyphs.device = "pad"
-	meter.set_fraction(0.5)
-	var need := Keycap.size_of("pad_rb", RestartMeter.KEY_H).x + RestartMeter.GAP + RestartMeter.BAR.x
-	_t.check("S4-6 the restart meter covers the RB cap on the pad", meter.custom_minimum_size.x >= need, "min %.1f need %.1f" % [meter.custom_minimum_size.x, need])
-	Glyphs.device = "kbm"
-	meter.free()
 
 
 func _bar_keys() -> Array:

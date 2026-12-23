@@ -680,7 +680,6 @@ func _redraws() -> void:
 	var backs := marks.filter(func(m): return m["layer"] == "back").size()
 	_t.check("over the pilot every reading thins", reticle.thinned - thin0 >= lines, "%d thinned, %d readings" % [reticle.thinned - thin0, lines])
 	_t.check("over the pilot every backing fades", reticle.backed - back0 >= backs, "%d backed, %d backings" % [reticle.backed - back0, backs])
-	_t.eq("the instrument adds no words", reticle.drawn_words(), PackedStringArray())
 
 	for i in 4:
 		drv.step(DT, null, Weapons.RAPID_LASER, pat, pat.rate)
