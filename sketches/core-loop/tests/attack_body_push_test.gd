@@ -93,7 +93,15 @@ func _boot() -> void:
 	_game.run.events.player_hit.connect(func(_amount, _source): _hits += 1)
 	for i in 3:
 		await physics_frame
+	physics_frame.connect(_keep_ground_quiet)
 	_spot = LevelGround.near_spawn(_game.ctx.terrain)
+
+
+# Ground beside a fight boils up under a ball that stays there for ten seconds, as this one does. Its hit
+# would spend the stage's gap, and the blow under test would be refused.
+func _keep_ground_quiet() -> void:
+	if Engine.get_physics_frames() % Engine.physics_ticks_per_second == 0:
+		_game.combat.boils.reset()
 
 
 # A machine that came into a calm field needs no first look from the camera before it may strike.
@@ -465,14 +473,17 @@ func _from_behind(rate: int) -> void:
 		still.hp = 100000.0
 		still.live = func(): return false
 		others.append(still)
+	# The bow only breaks what the ram would finish, so the one beside is nearly beaten.
+	others[0].hp = 1.0
+	var ids: Array = ([enemy] + others).map(func(unit): return unit.get_instance_id())
 	var rammed: Array = []
-	var note := func(body, _kind, _force): rammed.append(body)
+	var note := func(body, _kind, _force): rammed.append(body.get_instance_id())
 	player.struck.connect(note)
 	_hits = 0
 	var fastest := 0.0
 	for i in rate:
 		# The one beside stays within the bow's reach until the blow has landed.
-		if _hits == 0:
+		if _hits == 0 and is_instance_valid(others[0]):
 			var to: Vector3 = player.shown_position() - lane * 0.5 + side * 2.2
 			others[0].global_position = _game.ctx.terrain.drop_point(to.x, to.z, 1.0)
 		await physics_frame
@@ -482,10 +493,11 @@ func _from_behind(rate: int) -> void:
 	_t.check("%s: lands and takes the ball to ramming speed" % name,
 		lunged and _hits > 0 and fastest >= _ram_speed(), "%d hits, %.1f m/s" % [_hits, fastest])
 	_t.check("%s: rams neither the attacker nor the one beside it" % name,
-		not rammed.has(enemy) and not rammed.has(others[0]), "attacker %s, beside %s" % [rammed.has(enemy), rammed.has(others[0])])
-	_t.check("%s: bowls over one that is in the way" % name, rammed.has(others[1]), "%d strikes" % rammed.size())
+		not rammed.has(ids[0]) and not rammed.has(ids[1]), "attacker %s, beside %s" % [rammed.has(ids[0]), rammed.has(ids[1])])
+	_t.check("%s: bowls over one that is in the way" % name, rammed.has(ids[2]), "%d strikes" % rammed.size())
 	for unit in [enemy] + others:
-		unit.free()
+		if is_instance_valid(unit):
+			unit.free()
 
 
 # A lunge met with no room to give way, the ball standing with its back to a wall or rolling head-on
