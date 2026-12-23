@@ -5,6 +5,7 @@ extends Node3D
 # while its nodes stay where the game looks for them.
 
 const Surface := preload("res://src/presentation/character_surface.gd")
+const CarriedThing := preload("res://src/presentation/carried_thing.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const Mood := preload("res://src/presentation/craft_mood.gd")
 const Crests := preload("res://src/presentation/pilot_crests.gd")
@@ -186,7 +187,7 @@ func hush_wall() -> void:
 
 
 static func _kept(view: Node, pod: Node) -> bool:
-	for path in [NODE_NAME, BallLooks.PILOT_NODE]:
+	for path in [NODE_NAME, BallLooks.PILOT_NODE, CarriedThing.NODE]:
 		var root := pod.get_node_or_null(path)
 		if root != null and root != view and root.is_ancestor_of(view):
 			return true
