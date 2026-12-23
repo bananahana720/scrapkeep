@@ -1,6 +1,7 @@
 extends RefCounted
 
 const HULL_GROUP := &"view_hull"
+const ALSO_WORN := &"also_worn"
 const Palette := preload("res://src/core/palette.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
@@ -28,39 +29,71 @@ static func register_hull(host: Node3D) -> void:
 			mesh.add_to_group(HULL_GROUP)
 
 
-# Stands a copy of each part beside it, as it looks while the ball shows through. The warm-up draws
-# them at loading, so that nothing is compiled when a machine first opens in a fight.
-static func stand_open(body: Enemy) -> Array[Material]:
+# A lamp that lights up wears another paint than at loading. Whoever changes it names all it will wear.
+static func also_wears(part: MeshInstance3D, paints: Array) -> void:
+	if part != null:
+		part.set_meta(ALSO_WORN, paints)
+
+
+# Stands a copy of each part beside it, as it looks while the ball shows through. The warm-up draws them at loading, so
+# that nothing is compiled when a machine first opens in a fight.
+# Parts of a live body go to a holder of their own. `both_lights`: once as they are, once with their light switched over,
+# because that is another text of the engine's.
+static func stand_open(parts: Array, holder: Node3D = null, both_lights := false) -> Array[Material]:
 	var cover := new()
-	for part: Variant in body.hull_parts():
-		if not is_instance_valid(part) or (part is MeshInstance3D and part.mesh == null):
+	for part: Variant in parts:
+		if not is_instance_valid(part) or (part is MeshInstance3D and part.mesh == null) or (part is MultiMeshInstance3D and (part.multimesh == null or part.multimesh.mesh == null)):
 			continue
-		var copy: GeometryInstance3D = MultiMeshInstance3D.new() if part is MultiMeshInstance3D else MeshInstance3D.new()
-		copy.name = part.name + "Open"
-		copy.layers = part.layers
-		copy.transform = part.transform
-		copy.cast_shadow = part.cast_shadow
-		if part is MultiMeshInstance3D:
-			(copy as MultiMeshInstance3D).multimesh = part.multimesh
-		else:
-			(copy as MeshInstance3D).mesh = part.mesh
-			(copy as MeshInstance3D).skin = part.skin
-		part.get_parent().add_child(copy)
-		if part is MeshInstance3D:
-			(copy as MeshInstance3D).skeleton = part.skeleton
-		if part.material_override != null or part is MultiMeshInstance3D:
-			var source: Material = part.material_override
-			if source == null and part.multimesh != null and part.multimesh.mesh != null:
-				source = part.multimesh.mesh.surface_get_material(0)
-			if cover._coat(source).is_valid():
-				copy.material_override = cover._coats[source]
-			continue
-		for i in part.mesh.get_surface_count():
-			if cover._coat(part.get_active_material(i)).is_valid():
-				(copy as MeshInstance3D).set_surface_override_material(i, cover._coats[part.get_active_material(i)])
+		for switched: bool in ([false, true] if both_lights else [false]):
+			_stand_copy(cover, part, holder, switched)
+		for paint: Material in part.get_meta(ALSO_WORN, []):
+			_stand_copy(cover, part, holder, false, paint)
 	var coats: Array[Material] = []
 	coats.assign(cover._coats.values())
+	# The switched paints too: while one lives, the engine keeps what it made for it.
+	coats.append_array(cover._coats.keys())
 	return coats
+
+
+static func _stand_copy(cover: RefCounted, part: GeometryInstance3D, holder: Node3D, switched: bool, instead: Material = null) -> void:
+	var many := part as MultiMeshInstance3D
+	var mesh: Mesh = many.multimesh.mesh if many != null else (part as MeshInstance3D).mesh
+	var worn: Array[Material] = []
+	var over: Material = instead if instead != null else part.material_override
+	if over != null or many != null:
+		worn.append(over if over != null else mesh.surface_get_material(0))
+	else:
+		for i in mesh.get_surface_count():
+			worn.append((part as MeshInstance3D).get_active_material(i))
+	if switched:
+		if not worn.any(func(paint): return paint is BaseMaterial3D):
+			return
+		for i in worn.size():
+			if worn[i] is BaseMaterial3D:
+				worn[i] = worn[i].duplicate()
+				worn[i].emission_enabled = not worn[i].emission_enabled
+	var copy: GeometryInstance3D = MultiMeshInstance3D.new() if many != null else MeshInstance3D.new()
+	copy.name = part.name + ("SwitchedOpen" if switched else "Open")
+	copy.layers = part.layers
+	copy.transform = part.transform
+	copy.cast_shadow = part.cast_shadow
+	if many != null:
+		(copy as MultiMeshInstance3D).multimesh = many.multimesh
+	else:
+		(copy as MeshInstance3D).mesh = mesh
+		(copy as MeshInstance3D).skin = (part as MeshInstance3D).skin
+	(holder if holder != null else part.get_parent()).add_child(copy)
+	if part is MeshInstance3D:
+		var bones := part.get_node_or_null(part.skeleton)
+		if bones != null:
+			(copy as MeshInstance3D).skeleton = copy.get_path_to(bones)
+	for i in worn.size():
+		if not cover._coat(worn[i]).is_valid():
+			continue
+		if over != null or many != null:
+			copy.material_override = cover._coats[worn[i]]
+		else:
+			(copy as MeshInstance3D).set_surface_override_material(i, cover._coats[worn[i]])
 
 
 func covers(part: GeometryInstance3D) -> bool:
@@ -69,6 +102,11 @@ func covers(part: GeometryInstance3D) -> bool:
 
 func coat_count() -> int:
 	return _coats.size()
+
+
+# What a part shows in this paint while the ball shows through. Null when it has not opened.
+func coat_of(source: Material) -> ShaderMaterial:
+	return _coats.get(source)
 
 
 # The paints whose coat is only the nearest look, because the engine gave no text for them.

@@ -19,6 +19,7 @@ const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const GlideSail := preload("res://src/movement/glide_sail.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const Combat := preload("res://src/combat/combat.gd")
+const Roster := preload("res://src/combat/roster.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
@@ -215,6 +216,9 @@ const EXTRA_FX_PER_FRAME := 2
 const EXTRA_MATS_PER_FRAME := 4
 const EXTRA_CLIPS_PER_FRAME := 4
 const EXTRA_CPU_ITEMS_PER_FRAME := 8
+const OPEN_PARTS_PER_FRAME := 24
+# How often it looks for big hulls that came later, in seconds.
+const HULLS_EVERY_S := 0.25
 const PREFETCH_AHEAD := 4
 const OUT_OF_SIGHT := Vector3(0.0, -10000.0, 0.0)
 
@@ -238,6 +242,8 @@ var _extra_queue: Array = []
 var _pending_stage := 0
 var _first_total := 0
 var _preparing := false
+# Parts whose open look has been drawn once, by instance id.
+var _opened := {}
 var _spawn_materials := {}
 var _shown_frame := -1
 var _shown_covered := false
@@ -266,6 +272,11 @@ static func hook(ctx_ref) -> void:
 	ctx_ref.root.add_child(node)
 	ctx_ref.events.stage_entered.connect(node._on_stage_entered)
 	if not AppShell.headless() and not SimClock.ticks:
+		var clock := Timer.new()
+		clock.wait_time = HULLS_EVERY_S
+		clock.autostart = true
+		clock.timeout.connect(node._look_for_hulls)
+		node.add_child(clock)
 		ctx_ref.events.boss_arena_entered.connect(Threat.Painter.prepare_lane.bind(node))
 		ctx_ref.events.boss_arena_entered.connect(node.queue_ending)
 	if not AppShell.headless() and not SimClock.ticks and ctx_ref.flow != null and ctx_ref.flow.state_name() in ["title", "class_select"]:
@@ -367,6 +378,9 @@ func _queue_stage(stage: int) -> void:
 					_queue.append(kit)
 			if live_pacing:
 				_queue_stage_extras(world, String(row.get("warden_family", "")), boss, String(row.get("map", "")))
+				_opened = {}
+				_extra_queue.append({"kind": "open_marks"})
+				_extra_queue.append({"kind": "open"})
 			if not is_warmed():
 				set_process(true)
 			return
@@ -756,6 +770,10 @@ func _step_extra(step: Dictionary) -> Node3D:
 			return holder
 		"combat_group":
 			return _step_combat_group(String(step["id"]))
+		"open_marks":
+			return stand_marks_open()
+		"open":
+			return stand_hulls_open()
 	return null
 
 
@@ -1418,10 +1436,63 @@ static func open_warm(holder: Node3D) -> int:
 	var body := holder.get_child(0) as HordeCover.Enemy if holder.get_child_count() > 0 else null
 	if body == null:
 		return 0
-	var coats := HordeCover.stand_open(body)
+	# With the copies whose light is switched over, if glow_warm() has stood them there.
+	var coats := HordeCover.stand_open(body.hull_parts() + body.stand_fight_looks() + holder.find_children("*Glow", "MeshInstance3D", true, false))
 	_glows.append_array(coats)
 	_uncull(holder)
 	return coats.size()
+
+
+# What is seen through but is no ordinary machine: the park's Warden, masts and pit props, a boss and its hulls. They are
+# taken as they stand in the park, once for each part, and some only appear later.
+func hulls_to_open() -> Array:
+	# The Waking and the Mind fight as a Warden of their own, beside the park's.
+	var parts: Array = get_tree().get_nodes_in_group(HordeCover.HULL_GROUP)
+	var warden: Variant = ctx.flow.get("warden") if ctx.flow != null else null
+	var big: Array = [warden] if is_instance_valid(warden) else []
+	if ctx.spawner is Combat:
+		big.append_array(ctx.spawner.spatial_hash.all().filter(func(body) -> bool:
+			return is_instance_valid(body) and body is Enemy and body != warden and (body.kind == "warden" or Roster.is_boss_piece(body.kind))))
+	for body in big:
+		parts = body.hull_parts() + parts
+	return parts.filter(func(part) -> bool: return is_instance_valid(part) and not _opened.has(part.get_instance_id()))
+
+
+func _look_for_hulls() -> void:
+	if _pending_stage > 0 or _extra_queue.any(func(step): return step.get("kind", "") == "open") or hulls_to_open().is_empty():
+		return
+	_extra_queue.append({"kind": "open"})
+	set_process(true)
+
+
+# Frost, sparks, slag and stagger can sit on any machine, so every park prepares them.
+func stand_marks_open() -> Node3D:
+	var holder := _make_extra_holder("open_marks")
+	var marks := Enemy.warm_status_views()
+	_stage_kept.append_array(HordeCover.stand_open(marks, holder, true))
+	for mark in marks:
+		mark.free()
+	return _hidden_unless_loading(holder)
+
+
+func stand_hulls_open() -> Node3D:
+	var parts := hulls_to_open()
+	if parts.size() > OPEN_PARTS_PER_FRAME:
+		parts.resize(OPEN_PARTS_PER_FRAME)
+		_extra_queue.append({"kind": "open"})
+	for part in parts:
+		_opened[part.get_instance_id()] = true
+	var holder := _make_extra_holder("open")
+	_stage_kept.append_array(HordeCover.stand_open(parts, holder, true))
+	return _hidden_unless_loading(holder)
+
+
+func _hidden_unless_loading(holder: Node3D) -> Node3D:
+	_uncull(holder)
+	if not AppShell.headless() and not SimClock.ticks and not ctx.root.launch_take.busy():
+		for view: GeometryInstance3D in holder.get_children():
+			view.layers = 0
+	return holder
 
 
 # The big site machines share one script.

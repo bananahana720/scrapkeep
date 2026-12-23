@@ -319,6 +319,25 @@ func _build_tethers() -> void:
 	_mend_bead_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 
+# The lines to his crew and the beads on them are only there while he mends.
+func stand_fight_looks() -> Array[GeometryInstance3D]:
+	var line := ImmediateMesh.new()
+	line.surface_begin(Mesh.PRIMITIVE_LINES)
+	for u: float in [0.0, 1.0]:
+		line.surface_set_uv(Vector2(u, 0.5))
+		line.surface_add_vertex(Vector3.UP * u)
+	line.surface_end()
+	var out: Array[GeometryInstance3D] = []
+	for look: Array in [[line, _tether_material], [_build_mend_bead_mesh(), _mend_bead_mat]]:
+		var view := MeshInstance3D.new()
+		view.name = "ForemanMends"
+		view.mesh = look[0]
+		view.material_override = look[1]
+		add_child(view)
+		out.append(view)
+	return out
+
+
 func horn_pulse_active() -> bool:
 	return _horn_pulse != null and _horn_pulse.visible
 

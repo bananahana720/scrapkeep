@@ -806,6 +806,23 @@ func _show_core() -> void:
 	_core.material_override = _weak_material() if weak else (_cue_material() if state == State.CUE else (_wind_material(wind_fill) if winding else _core_material))
 
 
+func stand_fight_looks() -> Array[GeometryInstance3D]:
+	var out: Array[GeometryInstance3D] = []
+	if _core == null:
+		return out
+	for paint: Material in [_wind_material(1.0), _cue_material(), _weak_material()]:
+		var look := MeshInstance3D.new()
+		look.name = _core.name + "Lit"
+		look.mesh = _core.mesh
+		look.skin = _core.skin
+		look.material_override = paint
+		look.transform = _core.transform
+		_core.get_parent().add_child(look)
+		look.skeleton = _core.skeleton
+		out.append(look)
+	return out
+
+
 var _weak: StandardMaterial3D
 var _cue: StandardMaterial3D
 var _wind: StandardMaterial3D

@@ -227,7 +227,7 @@ func _hang(center: Vector3, normal: Vector3, low: float, high: float) -> void:
 	var tile := _span()
 	if tile.is_empty():
 		var flat := MeshInstance3D.new()
-		flat.mesh = preload("res://src/presentation/world23_chunk_craft.gd").get_gap_net_panel_mesh(NET_WIDTH, high - low)
+		flat.mesh = _flat_cloth(high - low)
 		flat.position = Vector3(0.0, (high - low) * 0.5, 0.0)
 		mesh.add_child(flat)
 	else:
@@ -255,6 +255,26 @@ func _stay(host: Node3D, foot: Vector3, crown: Vector3) -> void:
 	stay.mesh = preload("res://src/core/craft_prop_meshes.gd").beam_cylinder_shell(0.065, foot.distance_to(crown), 8)
 	host.add_child(stay)
 	stay.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, foot.direction_to(crown))), foot.lerp(crown, 0.5))
+
+
+static func _flat_cloth(height: float) -> Mesh:
+	return preload("res://src/presentation/world23_chunk_craft.gd").get_gap_net_panel_mesh(NET_WIDTH, height)
+
+
+# The net it throws up: its cloth and its stays, slack and live.
+func stand_fight_looks() -> Array[GeometryInstance3D]:
+	var out: Array[GeometryInstance3D] = []
+	var tile := _span()
+	var cloth: Mesh = _flat_cloth(4.0) if tile.is_empty() else tile["mesh"]
+	for paint: Material in [_mat_slack, _mat_live]:
+		for mesh: Mesh in [cloth, preload("res://src/core/craft_prop_meshes.gd").beam_cylinder_shell(0.065, 4.0, 8)]:
+			var look := MeshInstance3D.new()
+			look.name = "NetLook"
+			look.mesh = mesh
+			look.material_override = paint
+			add_child(look)
+			out.append(look)
+	return out
 
 
 func _build_post_b() -> void:

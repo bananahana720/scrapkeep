@@ -3445,6 +3445,11 @@ static func _status_mat(key: String) -> StandardMaterial3D:
 	return mat
 
 
+# What it only shows in the middle of a fight: loading stands it there once. They are its own children and go with it.
+func stand_fight_looks() -> Array[GeometryInstance3D]:
+	return []
+
+
 static func warm_status_views() -> Array[Node3D]:
 	var specs := [
 		[_frost_collar_mesh(), "frost_collar"],
@@ -3458,6 +3463,7 @@ static func warm_status_views() -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	for s in specs:
 		var mi := MeshInstance3D.new()
+		mi.name = String(s[1])
 		mi.mesh = s[0]
 		mi.material_override = _status_mat(String(s[1]))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

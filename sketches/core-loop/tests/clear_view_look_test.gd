@@ -19,6 +19,7 @@ const Warden := preload("res://src/combat/warden.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const WARDENS := [[1, "reactor", ""], [2, "reactor", "meltdown"], [3, "swarm", ""], [4, "swarm", "brood"], [5, "mind", ""], [6, "mind", "choir"]]
 const HIGH := Vector3(0.0, 400.0, 0.0)
+const OPENS_ITSELF := ["chaser"]
 const VISIBLE := 0.04
 const MOST := 0.02
 # How much of a machine the hole must take at least. Without it nothing would say that the coat is on.
@@ -151,6 +152,9 @@ func _compare(body: Enemy, who: String) -> void:
 				far = maxf(far, ((own_box.get_center() - body.global_position).abs() + own_box.size * 0.5).length())
 	var reach: float = maxf(body.radius, body.half_height) + 5.0 if T.plant_active("--plant=reach") else body.hull_reach()
 	_t.check("%s: it is looked at as far as it reaches" % who, far <= reach, "%.1f m of %.1f" % [far, reach])
+	# The chaser's paint has the hole in it by itself, so it wears no coat, and its body gives the measure.
+	if not box.has_surface():
+		box = AABB(body.global_position, Vector3.ZERO).grow(maxf(body.radius, body.half_height))
 	var size := box.size.length()
 	var from := box.get_center() + Vector3(0.5, 0.35, 0.8).normalized() * (size * 0.9 + 5.0)
 	_view.look_at_from_position(from, box.get_center())
@@ -167,6 +171,7 @@ func _compare(body: Enemy, who: String) -> void:
 	var coats := _cover.coat_count()
 	var open := await _shot()
 	var guessed := _cover.guessed()
+	_t.check("%s: %s" % [who, "it wears no coat, its own paint opens" if who in OPENS_ITSELF else "it wears a coat"], (coats == 0) == (who in OPENS_ITSELF), "%d coats" % coats)
 	if AppShell.headless():
 		_t.check("%s: the engine answers for each of its %d paints" % [who, coats], OpenedPaint.waiting() == 0)
 	else:

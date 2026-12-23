@@ -37,7 +37,10 @@ class Text:
 # Paints the coat like its source is now. False while the engine has not given its text.
 static func wear(coat: ShaderMaterial, source: Material, fresh: bool) -> bool:
 	if source is ShaderMaterial:
+		# Once is enough: nothing changes the values of worn metal in a fight. A part that changes gets another paint.
 		if fresh:
+			# A coat that another paint wore before must not keep its text.
+			coat.remove_meta(&"text")
 			_take(coat, ModelKit.opened_shader(source.shader))
 			for value in source.shader.get_shader_uniform_list():
 				coat.set_shader_parameter(value.name, source.get_shader_parameter(value.name))
@@ -128,6 +131,8 @@ func _inspect_shader(own: RID) -> void:
 		return
 	var coat: ShaderMaterial = _asking[0]
 	var paint: BaseMaterial3D = _asking[1]
+	if not coat.has_meta(&"text"):
+		return
 	var text: Text = coat.get_meta(&"text")
 	text.answered = true
 	text.from = own

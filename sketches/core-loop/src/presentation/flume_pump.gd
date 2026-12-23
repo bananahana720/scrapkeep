@@ -1,6 +1,7 @@
 extends Node3D
 
 const Pressure := preload("res://src/combat/flume_pressure.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Flood := preload("res://src/presentation/flume_flood.gd")
 const CLEAR := 10.0
@@ -227,6 +228,10 @@ func build(w) -> void:
 	footprint.subdivide_depth = 47
 	_danger = _part(self, footprint, Vector3.ZERO, _warning, false)
 	_danger.name = "Danger"
+	for lens in _lenses:
+		HordeCover.also_wears(lens, [_hot, _grip])
+	for piece in [_cap, _ring]:
+		HordeCover.also_wears(piece, [_hot])
 	_danger.custom_aabb = AABB(Vector3(-0.5, 0, -0.5), Vector3(1, 3.5, 1))
 	pose(w, w.mount_driver)
 

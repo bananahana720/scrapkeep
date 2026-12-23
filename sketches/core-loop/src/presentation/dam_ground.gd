@@ -3,6 +3,7 @@ extends Node3D
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Water := preload("res://src/world/park/dam_water.gd")
 const Count := preload("res://src/combat/dam_count.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -40,6 +41,7 @@ func build(w, lamp: Material, iron: Material) -> void:
 				piece.visibility_range_begin = 6.0
 				piece.visibility_range_begin_margin = 1.0
 			_glass.append(light.find_child("Chevron", true, false))
+			HordeCover.also_wears(_glass.back(), [_on, _off])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in ROWS + 1:

@@ -102,7 +102,7 @@ func _counts() -> Dictionary:
 # What a part would wear if it opened now.
 func _open_looks(body: Enemy) -> Array:
 	var own := body.find_children("*", "GeometryInstance3D", true, false)
-	Cover.stand_open(body)
+	Cover.stand_open(body.hull_parts())
 	var out := []
 	for copy: GeometryInstance3D in body.find_children("*", "GeometryInstance3D", true, false):
 		if copy not in own:

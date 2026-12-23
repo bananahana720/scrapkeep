@@ -2,6 +2,7 @@ extends Node3D
 
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Count := preload("res://src/combat/dam_count.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Water := preload("res://src/world/park/dam_water.gd")
 const Ground := preload("res://src/presentation/dam_ground.gd")
@@ -191,6 +192,14 @@ func build(w) -> void:
 				chip.set_surface_override_material(surface, skin)
 	for width in [Count.SPAN * 2, 84.0]:
 		_chutes.append(_flume(width))
+	for eye in _eyes:
+		HordeCover.also_wears(eye, [_lens, _warm])
+	for stripe in _stripes:
+		HordeCover.also_wears(stripe, [_lamp])
+	for bulb in _bulbs:
+		HordeCover.also_wears(bulb, [_lamp, _warm])
+	for shell in _shells:
+		HordeCover.also_wears(shell, [_glass])
 	pose(w, w.mount_driver)
 
 
