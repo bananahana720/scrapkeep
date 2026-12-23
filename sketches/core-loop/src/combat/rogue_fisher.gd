@@ -38,6 +38,8 @@ const WEARS := [
 	{"size": Vector3(1.9, 0.3, 1.9), "at": Vector3(0.0, 4.0, 0.4), "tint": Palette.VERDIGRIS},
 ]
 const BOILER := {"radius": 1.1, "length": 2.8}
+# While it waits: how far below its jib the boiler swings, how wide and how fast, and how much bigger.
+const SWING := {"down": 13.0, "out": 8.0, "angle": 0.95, "seconds": 3.4, "size": 1.7}
 
 enum Act { WAIT, LEAP, CAST, FLY, STUCK, TOW, LIFT, THROW, OPEN, LEAVE, AIM }
 
@@ -91,6 +93,7 @@ func _begin(next: int) -> void:
 # Takes up one act at once, with its mark on the ground where it has one.
 func begin_act(next: int) -> void:
 	started = true
+	_arrive()
 	_begin(next)
 	if next == Act.CAST or next == Act.LIFT:
 		_commit()
@@ -128,14 +131,28 @@ func _physics_process(delta: float) -> void:
 	_draw_rope()
 
 
-# It stands where it is met and swings its hook, to be seen from afar.
+# It stands where it is met and swings its boiler over the edge, across the way the ball comes,
+# to be seen from afar and against the ground below it.
 func _step_wait(delta: float) -> void:
 	_move(delta, Vector3.ZERO)
-	var turn := _clock * 1.6
-	_hook_at = global_position + Vector3(cos(turn) * 4.0, half_height + 2.5, sin(turn) * 4.0) * site_scale
+	if _boiler == null:
+		_hang_boiler(float(SWING.size))
+	_hook_at = swings_at(_clock)
+	_boiler.global_position = _hook_at + Vector3.DOWN * BOILER.length * float(SWING.size) * 0.5
 	if started:
+		_mark = _hook_at
+		_hook_from = _hook_at
+		_drop_load(false)
 		_hook_at = Vector3.INF
 		_begin(Act.LEAP)
+
+
+func swings_at(seconds: float) -> Vector3:
+	var out := _flat_to_ball()
+	out = out.normalized() if out.length() > 0.5 else -global_basis.z
+	var angle := float(SWING.angle) * sin(TAU * seconds / float(SWING.seconds))
+	var pivot := global_position + out * float(SWING.out) + Vector3.UP * (half_height + 3.0)
+	return pivot + (Vector3.DOWN * cos(angle) + out.cross(Vector3.UP) * sin(angle)) * float(SWING.down)
 
 
 # --- getting about: every step is a leap on the hook, on the beat ---
@@ -159,16 +176,22 @@ func _step_leap(delta: float) -> void:
 		return
 	if not ball_in_reach():
 		# A ball that keeps rolling away gets the next throw from behind, ahead of where it rolls.
-		_begin(Act.AIM if can_throw_after() else Act.LEAP)
+		if can_throw_after():
+			_arrive()
+			_begin(Act.AIM)
+		else:
+			_begin(Act.LEAP)
 	elif _goes_in_front():
 		return
 	elif _owed:
+		_arrive()
 		_owed = false
 		_beats_open = FISH.off_balance_beats
 		weak_windows += 1
 		_begin(Act.OPEN)
 	else:
 		attacks += 1
+		_arrive()
 		if wants_to_throw():
 			_begin(Act.AIM)
 		else:
@@ -599,17 +622,21 @@ func _take_up() -> void:
 			nearest = gap
 			_load = other
 	if _load == null:
-		_boiler = MeshInstance3D.new()
-		_boiler.mesh = _cylinder_mesh(BOILER.radius, BOILER.length)
-		_boiler.material_override = _dress_painted(Palette.solid(Palette.RUST), 1.8)
-		_boiler.top_level = true
-		add_child(_boiler)
-		_boiler.global_position = global_position + Vector3.UP * half_height
+		_hang_boiler(1.0)
 		return
 	_load.break_attack()
 	_load.set_physics_process(false)
 	_load_layer = _load.collision_layer
 	_load.collision_layer = 0
+
+
+func _hang_boiler(size: float) -> void:
+	_boiler = MeshInstance3D.new()
+	_boiler.mesh = _cylinder_mesh(BOILER.radius * size, BOILER.length * size)
+	_boiler.material_override = _dress_painted(Palette.solid(Palette.RUST), 1.8)
+	_boiler.top_level = true
+	add_child(_boiler)
+	_boiler.global_position = global_position + Vector3.UP * half_height
 
 
 func _step_lift(delta: float) -> void:

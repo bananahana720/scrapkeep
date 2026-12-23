@@ -41,6 +41,7 @@ var leaving := false
 var place := {}
 var started := false
 var good_rams := 0
+var has_arrived := false
 
 var _hurt := {}
 var _hurt_by := RAMMED
@@ -74,7 +75,15 @@ func _may_start() -> bool:
 
 
 func in_the_fight() -> bool:
-	return started and not leaving and not is_dead()
+	return has_arrived and not leaving and not is_dead()
+
+
+# It has come down where it can be fought: now it gets its plate and its mark.
+func _arrive() -> void:
+	if has_arrived:
+		return
+	has_arrived = true
+	arrived.emit()
 
 
 # Called first in every tick of a rogue of this kind.

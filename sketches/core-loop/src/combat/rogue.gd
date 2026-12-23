@@ -61,6 +61,7 @@ const CARVE_COLLAPSE_REACH := 12.0
 
 signal biome_synergy(rogue_kind: String, verb: String, at: Vector3)
 signal left(at: Vector3, wound: String)
+signal arrived
 
 enum State { STALK, WIND, STRIKE, WEAK, TURN, CUE }
 

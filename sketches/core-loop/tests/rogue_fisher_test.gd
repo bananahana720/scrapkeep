@@ -381,7 +381,7 @@ func _is_pointed_at() -> void:
 	var plate := BossPlate.new()
 	plate.bind(rogue)
 	_check(plate.foe() == null, "nothing points at it before it fights")
-	rogue.started = true
+	rogue.begin_act(rogue.Act.OPEN)
 	_check(plate.foe() == rogue, "the edge of the picture points at it once it fights")
 	_check(EdgeMarkers.head_of(rogue) == String(rogue.row.crew), "by the number painted on it: %s" % EdgeMarkers.head_of(rogue))
 	rogue.leaving = true

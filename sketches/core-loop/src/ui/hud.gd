@@ -1193,7 +1193,8 @@ func _seat_boss_plate() -> void:
 	var warden = game.flow.warden if _engaged else _brindle_hull()
 	var posture: bool = is_instance_valid(warden) and warden.has_method("fight") and warden.fight() == "posture"
 	var body = warden if posture else game.world.rogue
-	if is_instance_valid(body):
+	# A rogue gets its plate when it comes down to fight, not while it stands far off.
+	if is_instance_valid(body) and (posture or not body.has_method("in_the_fight") or body.in_the_fight()):
 		if boss_plate == null:
 			boss_plate = BossPlate.new()
 		boss_plate.bind(body, _arena_phases() if posture and not _engaged else null)

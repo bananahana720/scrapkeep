@@ -1317,6 +1317,7 @@ func _watch_rogue(ball: Vector3) -> void:
 		rogue.take_place(plan.get("place", {}))
 		rogue.fit_site(float(plan.radius_m))
 		rogue.left.connect(_on_rogue_left.bind(rogue), CONNECT_ONE_SHOT)
+		rogue.arrived.connect(rogue_changed.emit, CONNECT_ONE_SHOT)
 		RunFacts.note(ctx.run, String(rogue.row.fact) + "_met")
 
 
