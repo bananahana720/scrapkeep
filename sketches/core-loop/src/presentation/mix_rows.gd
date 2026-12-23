@@ -82,6 +82,22 @@ static func lane_bus(lane: String) -> String:
 	return bus if AudioServer.get_bus_index(bus) >= 0 else "SFX"
 
 
+# A bus's own effect by its class, not its place: a recorder puts its tap in front.
+static func effect_of(bus_name: String, effect_class: String) -> AudioEffect:
+	var bus := AudioServer.get_bus_index(bus_name)
+	for i in AudioServer.get_bus_effect_count(bus):
+		var effect := AudioServer.get_bus_effect(bus, i)
+		if effect.get_class() == effect_class:
+			return effect
+	return null
+
+
+# How many dB of its lows the warnings' lane takes at this moment, 0 outside a fight.
+static func lows_taken_from_warnings() -> float:
+	var shelf := effect_of(lane_bus("warn"), "AudioEffectLowShelfFilter") as AudioEffectFilter
+	return -linear_to_db(shelf.gain) * 2.0 if shelf != null else 0.0
+
+
 const STATES := {
 	"menu": {"Music": -6.0, "Ambient": -14.0},
 	"camp": {"Music": -8.0, "Ambient": -6.0},

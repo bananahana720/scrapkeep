@@ -10,6 +10,10 @@ const MixRows := preload("res://src/presentation/mix_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Rows := preload("res://src/presentation/rows.gd")
+const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
+const JoltLayerAudio := preload("res://src/presentation/jolt_layer_audio.gd")
+const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
+const WarningGap := preload("res://src/world/events/warning_gap.gd")
 
 var _game
 var _done := false
@@ -309,6 +313,7 @@ func _fight_mix() -> void:
 	_check("the hook's bite and its rope are the player's own", MixRows.lane_of("line_bite", false) == "hits" and MixRows.lane_of("line_hum", false) == "hits")
 	_causes(audio, fresh)
 	_beside_a_recorder(audio, fresh)
+	_beside_the_director(audio, fresh)
 	fresh.call("old")
 	audio.play("boss_attack_telegraphed", 0.0, 1.0, "SFX", "boss_telegraph", 3)
 	_check("the old row ducks for every such sound", engine.duck_targets()[0] < 1.0 and is_equal_approx(engine.duck_targets()[1], 0.3))
@@ -319,6 +324,40 @@ func _fight_mix() -> void:
 		and AudioServer.get_bus_volume_db(rest) == 0.0 and master.threshold == -14.0 and master.ratio == 2.5)
 	fresh.call("room")
 	_check("and the new one is back", on.call() and is_equal_approx(master.ratio, MixRows.MASTER_COMP["ratio"]))
+
+
+# Things of the world play their own warnings. One that can hit the ball is in the warnings' lane and keeps its loudness there.
+func _beside_the_director(audio, fresh: Callable) -> void:
+	fresh.call("room")
+	var heard := func(sound: String, make: Callable) -> Array:
+		var stage := Node3D.new()
+		_game.add_child(stage)
+		make.call(stage)
+		var out: Array = stage.find_children("*" + sound, "AudioStreamPlayer3D", true, false).map(func(p): return [String(p.bus), snappedf(p.volume_db, 0.1)])
+		stage.free()
+		return out
+	for sound: String in ["cave_in_rumble", "prop_crew_strain"]:
+		var fall := func(stage: Node3D, hits_ball: bool) -> void:
+			var it := RubbleFall.new()
+			it.configure("mix_test", Vector3.ZERO, 3.0, 0.9, null, null, func(): pass)
+			it.warn_sound = sound
+			if not hits_ball:
+				it.mark_leaving(Callable())
+			stage.add_child(it)
+			root.remove_meta(WarningGap.LAST_META)
+			it.notification(Node.NOTIFICATION_PHYSICS_PROCESS)
+		audio.tend_fight_room("roam", 10.0)
+		var roam: Array = heard.call(sound, fall.bind(true))
+		audio.tend_fight_room("miniboss", 10.0)
+		var fight: Array = heard.call(sound, fall.bind(true))
+		var harmless: Array = heard.call(sound, fall.bind(false))
+		_check("%s warns the ball in the warnings' lane" % sound, roam.size() == 1 and roam[0][0] == "SfxWarn" and roam[0][1] == FoleyAudio.TRIM_DB[sound], str(roam))
+		_check("%s gets back in a fight what the lane takes" % sound, fight.size() == 1 and fight[0][0] == "SfxWarn" and fight[0][1] - roam[0][1] >= 3.0 and fight[0][1] - roam[0][1] <= 6.0, str(fight))
+		_check("%s that cannot hit the ball is no warning" % sound, harmless == [["SFX", FoleyAudio.TRIM_DB[sound]]], str(harmless))
+	for part: Array in [["tell", "SfxWarn"], ["break", "SFX"]]:
+		var got: Array = heard.call("Jolt_" + part[0], func(stage): JoltLayerAudio.one_shot(part[0], stage, Vector3.ZERO))
+		_check("the jolt layer's %s plays on %s" % part, got.size() == 1 and got[0][0] == part[1], str(got))
+	audio.tend_fight_room("roam", 10.0)
 
 
 # A recorder's tap at the head of a bus moves the bus's own effects one place on; the mix still finds them.
