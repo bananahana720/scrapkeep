@@ -81,6 +81,7 @@ const UNCHANGED := [
       "hp": 1100.0,
       "plating": 150.0,
       "hit_scale": 1.0,
+      "lies_s": 4.5,
       "posture": {
         "contact_gain_floor": 0.55,
         "contact_gain_scale": 150.0,
@@ -361,6 +362,8 @@ func _check_park(game, path: String, stage: int) -> void:
 				script = "dam"
 			elif variant == "meltdown":
 				script = "flume"
+			elif mounting == "under_island":
+				script = "islands"
 			t.eq(label + " driver script", w.mount_driver.get_script().resource_path, "res://src/combat/warden_%s.gd" % script)
 	else:
 		t.check(label + " no mount driver", w.mount_driver == null)
