@@ -3,8 +3,8 @@
 The wall is never modelled. Every column is a body of its own: five to seven sides, built from drums that sit a
 few centimetres off each other at the cross joints. `piece()` then sets each column with a height, a break and
 a tone of its own. Where a neighbour is broken off lower, or stands further back, the sides that come into view are
-drawn; a side pressed against a neighbour is left out. Above the columns lie lumps of the same rock, and the piece
-runs back into the cliff behind.
+drawn; a side pressed against a neighbour is left out. Towards the top the columns climb back to the rim, each ends
+where it broke, and on some lies a thin piece of its next drum. Behind them the piece runs back into the cliff.
 
 Local frame: +X along the cliff, +Y up from the floor, +Z out of the rock. Z = 0 is the bare cliff's face.
 
@@ -42,7 +42,7 @@ MODELS = HERE.parents[2] / "assets/models/park"
 # ends: from which x on the foot falls back to the cliff, and by how much a metre.
 # The solid lies this far inside the slant of the stumps, halfway between their corners and the notches.
 FOOT_IN_M = 0.46
-# Mark, in place of the dust, on a side deep in a slit: it stays although no light reaches it.
+# Mark, in place of the dust, on what closes a cleft: it stays although no light reaches it.
 BEHIND = -1.0
 
 PIECES = {
@@ -265,7 +265,9 @@ class Piece:
             # Now and then one is broken off far below its neighbours. A ball does not fit into such a hole.
             low = rng.random() < 0.28
             return -0.6, max(0.25, min(slope, 5.0 + rng.uniform(-1.5, 1.8), 0.9 + 0.95 * west) * (rng.uniform(0.5, 0.85) if low else rng.uniform(0.92, 1.04)))
-        high = crest + rng.uniform(-0.6, 0.5) + 0.55 * max(0.0, min(depth - 0.9, 2.5))
+        # Behind the front row they climb to the rim, each broken where it likes.
+        climb = max(1.4, min(2.6, self.rim(x) + 0.7 - crest)) * max(0.0, min(depth - 0.8, 2.2)) / 2.2
+        high = crest + rng.uniform(-0.6, 0.5) * (1.0 + 0.5 * (climb > 0.0)) + climb
         low = -0.6
         if depth < 0.95:
             roll = rng.random()
@@ -291,7 +293,7 @@ class Piece:
         def at(i, j):
             x = -half + 2 * half * i / nx + 0.45 * step * wave(i, j, 11, 1.3)
             t = j / nz
-            z = back + (self.front(x) - 1.1 + self.swell(x) - back) * t + 0.45 * step * wave(i, j, 12, 1.3)
+            z = back + (self.front(x) - 2.1 + self.swell(x) - back) * t + 0.45 * step * wave(i, j, 12, 1.3)
             lump = 1.1 * wave(x, z, 13, 2.1) + 0.8 * abs(wave(x, z, 14, 1.1))
             top = self.rim(x) + 0.45 + (lump if j else -0.9)
             # Never a long sheet: where the columns are low the cliff itself stands behind them.
@@ -300,7 +302,7 @@ class Piece:
             side = min(half - abs(x), 1.6) / 1.6
             # Beyond the cap's end the sheet dives into the cliff.
             y -= 2.0 * max(0.0, self.rim(x) - 2.6 - self.crest(x))
-            return Vector((x, y - 1.2 * (1.0 - side) ** 2, z - (3.0 * (1.0 - side) if x < 0.0 else 0.0) * t))
+            return Vector((x, max(-0.6, y - 1.2 * (1.0 - side) ** 2), z - (3.0 * (1.0 - side) if x < 0.0 else 0.0) * t))
 
         grid = [[at(i, j) for j in range(nz + 1)] for i in range(nx + 1)]
         for i in range(nx):
@@ -315,16 +317,11 @@ class Piece:
         return grid
 
     def rubble(self, soup, cols, near):
-        """Short broken pieces: tipped over between columns and cap, and chips on the steps of the stair."""
-        rng = random.Random(self.row["seed"] + 5)
-        for k in range(112):
-            x = rng.uniform(-self.row["half"] + 1.9, self.row["half"] - 0.8)
-            up = rng.uniform(0.0, 1.0)
-            z = self.front(x) + self.swell(x) - 0.85 - 2.4 * up
-            y = self.crest(x) - 0.2 + (self.rim(x) + 0.5 - self.crest(x)) * up ** 0.7
-            # Where the columns run out low there is no cap. The far mesh keeps every third block, in the same place.
-            drawn = self.crest(x) > self.rim(x) - 3.4 and (near or k % 3 == 0)
-            self.block(soup if drawn else Soup(), rng, Vector((x, y, z)), rng.uniform(0.4, 0.78), rng.uniform(0.9, 2.2), rng.uniform(0.05, 0.6), 0.3)
+        """What is left of the next drum on the high columns, and chips on the steps of the stair."""
+        for k, col in enumerate(cols):
+            rng = random.Random("slab %.3f %.3f" % col.place)
+            if col.high > 4.0 and col.high > self.crest(col.site[0]) - 1.6 and rng.random() < 0.55 and (near or k % 3 == 0):
+                self.slab(soup, rng, col)
         if not near:
             return
         for col in cols:
@@ -335,6 +332,22 @@ class Piece:
             at = Vector((col.site[0] + rng.uniform(-0.2, 0.2), col.high + 0.02, col.site[1] + rng.uniform(-0.2, 0.2)))
             self.block(soup, rng, at, r, r * 1.7, 1.4, 0.3, sides=4)
 
+    def slab(self, soup, rng, col):
+        """A thin piece of the next drum, still lying flat on its column with the same lean."""
+        n, (cx, cz) = len(col.poly), col.site
+        k = len(col.drums) - 1
+        rim = [col.corner(k, i, col.high, None) for i in range(n)]
+        slope, wide, thick = col.tips[-1], rng.uniform(0.68, 0.94), rng.uniform(0.1, 0.34)
+        by = Vector((rng.uniform(-0.09, 0.09), 0.0, rng.uniform(-0.12, 0.06)))
+        lean = rng.uniform(-0.1, 0.1), rng.uniform(-0.1, 0.1)
+        low, high = [], []
+        for p in rim:
+            x, z = (p.x - cx) * wide * rng.uniform(0.82, 1.0), (p.z - cz) * wide * rng.uniform(0.82, 1.0)
+            flat = Vector((cx + x, col.high + slope[0] * x + slope[1] * z, cz + z)) + by
+            low.append(flat - Vector((0.0, 0.06, 0.0)))
+            high.append(flat + Vector((0.0, max(0.05, thick + lean[0] * x + lean[1] * z), 0.0)))
+        self.prism(soup, low, high, Vector((0.0, 1.0, 0.0)), thick, col.tone + rng.uniform(-0.05, 0.1), 0.4)
+
     def block(self, soup, rng, at, r, long, tilt, dust, sides=0):
         n = sides or rng.choice((5, 5, 6))
         turn = rng.uniform(0.0, math.tau)
@@ -344,7 +357,11 @@ class Piece:
         ring = [(math.tau * (i + rng.uniform(-0.22, 0.22)) / n, r * rng.uniform(0.82, 1.15)) for i in range(n)]
         low = [at + (u * math.cos(a) + v * math.sin(a)) * q - axis * long * 0.5 for a, q in ring]
         high = [p + axis * long * rng.uniform(0.86, 1.05) for p in low]
-        mid, tone = sum(high, Vector()) / n, rng.uniform(0.25, 0.8)
+        self.prism(soup, low, high, axis, long, rng.uniform(0.25, 0.8), dust)
+
+    def prism(self, soup, low, high, axis, long, tone, dust):
+        n = len(low)
+        mid, at = sum(high, Vector()) / n, (sum(high, Vector()) + sum(low, Vector())) / (2 * n)
         for i in range(n):
             j = (i + 1) % n
             w = (low[i] - low[j]).length
@@ -363,7 +380,7 @@ class Piece:
         soup = Soup()
         sites, cols, spans = self.columns(near)
         for col in cols:
-            beside = []
+            beside, others = [], []
             n = len(col.poly)
             for i in range(n):
                 a, b = Vector(col.poly[i]), Vector(col.poly[(i + 1) % n])
@@ -373,6 +390,7 @@ class Piece:
                     way = -way
                 spot = mid + way.normalized() * 0.12
                 other = min((s for s in sites if s != col.place), key=lambda s: (s[0] - spot.x) ** 2 + (s[1] - spot.y) ** 2)
+                others.append(other)
                 # Sides that look into the rock are never seen.
                 buried = way.normalized().y < -0.35 and col.site[1] < self.front(col.site[0]) + 0.6
                 # Beside a stump that settle() moved nothing fits any more, so there every side is drawn.
@@ -380,7 +398,9 @@ class Piece:
                 beside.append((-9.0, 99.0) if buried else None if apart else spans.get(other))
             draw_column(soup, col, beside, 0.3 if near else 0.6)
             if near:
-                self.close_slits(soup, col, beside)
+                self.close_clefts(soup, col, beside, others, spans)
+        if near:
+            self.curtain(soup, cols)
         self.cap(soup, near)
         self.rubble(soup, cols, near)
         soup.points = [self.bend(p) for p in soup.points]
@@ -416,23 +436,56 @@ class Piece:
         self.moved = best[1]
         return round(best[0], 2)
 
-    def close_slits(self, soup, col, beside):
-        """The sides that look out of the cliff but have a neighbour before them, plain. Without them the cliff behind shines
-        through the finger-wide slits between the columns."""
+    def close_clefts(self, soup, col, beside, others, spans):
+        """Closes the finger-wide clefts between columns. Without it the cave's wall, which stands before the columns at
+        the back, shines through as a bright line. A slanting glance ends on the column's hidden side, one straight
+        into the cleft on an upright strip halfway in."""
         n = len(col.poly)
-        for i in range(n):
+
+        def sheet(a, b, low, high):
+            soup.quad(Vector((a.x, low, a.y)), Vector((a.x, high, a.y)), Vector((b.x, high, b.y)), Vector((b.x, low, b.y)),
+                      ((0.0, 1.0),) * 4, (4.0, 4.0), col.tone, BEHIND)
+
+        for i, other in enumerate(others):
             a, b = Vector(col.poly[i]), Vector(col.poly[(i + 1) % n])
-            way = Vector((b.y - a.y, a.x - b.x)).normalized()
-            if way.dot((a + b) * 0.5 - Vector(col.site)) < 0.0:
-                way = -way
-            if beside[i] is None or way.y < 0.15:
+            along, mid = (b - a).normalized(), (a + b) * 0.5
+            out = Vector((along.y, -along.x))
+            if out.dot(mid - Vector(col.site)) < 0.0:
+                out = -out
+            if mid.y < -0.6:
                 continue
-            low, high = max(col.low, beside[i][0]), min(col.high, beside[i][1])
-            if high - low > 0.3:
-                back = way * 0.02
-                a, b = a - back, b - back
-                soup.quad(Vector((a.x, low, a.y)), Vector((a.x, high, a.y)), Vector((b.x, high, b.y)), Vector((b.x, low, b.y)),
-                          ((0.0, 1.0),) * 4, (4.0, 4.0), col.tone, BEHIND)
+            if beside[i] is not None and out.y > -0.6:
+                low, high = max(col.low, beside[i][0]), min(col.high, beside[i][1])
+                if high - low > 0.05:
+                    sheet(a - out * 0.02, b - out * 0.02, low, high)
+            if other not in spans or other < col.place:
+                continue
+            low, high = max(col.low, spans[other][0]), min(col.high, spans[other][1]) - 0.12
+            if high - low < 0.1:
+                continue
+            for way in (along, -along):
+                if way.y > -0.5:
+                    # Reaches into both columns, so their small offsets open nothing.
+                    side, at = Vector((-way.y, way.x)) * 0.14, mid + way * 0.03
+                    sheet(at - side, at + side, low, high)
+
+    def curtain(self, soup, cols, step=0.4):
+        """A dark sheet inside the second row of columns, for the wider gaps beside single stumps."""
+        def post(x):
+            z = max(self.front(x) + self.swell(x) - 1.2, 0.75)
+            tops = sorted(c.high for c in cols if c.low < 0.0 and (c.site[0] - x) ** 2 + (c.site[1] - z) ** 2 < 0.65 ** 2)
+            # Ends below the tops around it. A single short column does not count: over it the sheet is the shade behind.
+            return x, z, tops[len(tops) > 2] - 0.35 if tops else 0.0
+
+        half = self.row["half"]
+        posts = [post(-half + step * k) for k in range(int(2 * half / step) + 1)]
+        for (xa, za, ha), (xb, zb, hb) in zip(posts, posts[1:]):
+            high = min(ha, hb)
+            levels = [-0.6] + [high * 0.5, high]
+            if high > 0.3:
+                for low, top in zip(levels, levels[1:]):
+                    soup.quad(Vector((xa, low, za)), Vector((xb, low, zb)), Vector((xb, top, zb)), Vector((xa, top, za)),
+                              ((0.0, 1.0),) * 4, (4.0, 4.0), 0.4, BEHIND)
 
     def foot_hull(self):
         """The slant of the stumps as one smooth convex solid, without a seam for a ball to catch on."""

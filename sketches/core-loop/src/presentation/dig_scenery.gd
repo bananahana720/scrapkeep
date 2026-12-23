@@ -1751,7 +1751,8 @@ const BASALT_CLIFF_NEAR_M := 100.0
 # the ground before it: on the face itself the height map is halfway up.
 const BASALT_CLIFFS := [
 	# The end of the corkscrew's hill (row corkscrew_hill_west), west of the way out into the great room.
-	{"kind": "basalt_cliff_a", "at": Vector2(-26.6, -101.0), "floor": Vector2(-26.6, -97.0), "yaw": 0.0},
+	# Far enough out that the hill's face stays behind the second row of columns.
+	{"kind": "basalt_cliff_a", "at": Vector2(-26.6, -100.6), "floor": Vector2(-26.6, -97.0), "yaw": 0.0},
 ]
 
 
