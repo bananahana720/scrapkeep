@@ -1,12 +1,15 @@
 extends SceneTree
 # smoke: fixed-fps=60
 # A machine between lens and ball is cut open round the ball in a fight of any size, through the running game.
-# Plant: -- --plant=crowd (only the crowd list is handed over, which is empty in a small fight).
+# Plant: -- --plant=crowd (only the crowd list is handed over, which is empty in a small fight)
+# or --plant=paint (the coat loses the glow mask and the layers over the paint).
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Cover := preload("res://src/combat/horde_cover.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const Palette := preload("res://src/core/palette.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
 var _t := T.new("clear_view_small_fight_test")
@@ -50,6 +53,39 @@ func _run() -> void:
 		await _wait(6, false)
 		_t.check("%d alive: out of the way it is whole again" % size, _open() == 0, "%d parts open" % _open())
 
+	# The rim of a plate says whether a hit breaks it. Its coat must say the same.
+	var plates := _before.hull_parts().filter(func(part): return part.material_override is StandardMaterial3D and part.material_override.emission_texture != null)
+	_t.check("The hammer has a plate with a lit rim", not plates.is_empty())
+	for plate: MeshInstance3D in plates:
+		var own: StandardMaterial3D = plate.material_override
+		own.emission_enabled = true
+		var source: StandardMaterial3D = own
+		if T.plant_active("--plant=paint"):
+			source = own.duplicate()
+			source.emission_texture = null
+			source.next_pass = null
+		var edge := ModelKit.opened_pass(source.next_pass)
+		_t.check("%s keeps its worn edge and its line while it is open" % plate.name, _passes(own.next_pass) == 2 and _passes(edge) == 2,
+			"%d of its own, %d while open" % [_passes(own.next_pass), _passes(edge)])
+		_t.check("%s: both layers open with the hole" % plate.name, edge != null and [edge, edge.next_pass].all(func(layer): return layer.shader.code.count("horde_sight_ball") > 1))
+		var coat := ShaderMaterial.new()
+		coat.shader = ModelKit.shared_archetype_material("foreground").shader
+		Cover.copy_paint(coat, source)
+		_t.check("%s lights only its rim while it is open" % plate.name, coat.get_shader_parameter("use_glow_mask") == true
+			and coat.get_shader_parameter("glow_mask") == own.emission_texture, str(coat.get_shader_parameter("use_glow_mask")))
+
+	var printed := StandardMaterial3D.new()
+	printed.albedo_texture = Palette.stripe_texture(Color.YELLOW, Color.BLACK)
+	printed.uv1_scale = Vector3(2.0, 3.0, 1.0)
+	var over := ShaderMaterial.new()
+	over.shader = ModelKit.shared_archetype_material("foreground").shader
+	Cover.copy_paint(over, printed)
+	_t.check("A picture laid on by UV stays where it is", over.get_shader_parameter("use_own_uv") == true
+		and over.get_shader_parameter("own_uv") == Vector4(2.0, 3.0, 0.0, 0.0))
+	printed.uv1_triplanar = true
+	Cover.copy_paint(over, printed)
+	_t.check("One laid on from three sides is not read by UV", over.get_shader_parameter("use_own_uv") == false)
+
 	# Nine become eight while the one before the ball is open.
 	await _wait(6, true)
 	var open := _open()
@@ -77,6 +113,14 @@ func _run() -> void:
 	await _wait(6, false)
 	_t.check("The open machine may leave the fight", _count() == 8, str(_count()))
 	quit(_t.verdict())
+
+
+func _passes(from: Material) -> int:
+	var n := 0
+	while from != null:
+		n += 1
+		from = from.next_pass
+	return n
 
 
 func _count() -> int:

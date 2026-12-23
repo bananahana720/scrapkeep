@@ -19,6 +19,8 @@ static var _rigs: Dictionary = {}
 static var _sockets: Dictionary = {}
 static var _warned: Dictionary = {}
 static var _meshes: Dictionary = {}
+static var _opened: Dictionary = {}
+static var _opened_shaders: Dictionary = {}
 static var _archetype_mats: Dictionary = {}
 static var _shared_painted: Dictionary = {}
 static var _shared_charcoal: StandardMaterial3D
@@ -60,10 +62,15 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform vec4 base_albedo : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform bool use_vertex_color = false;
 uniform vec3 surface_glow = vec3(0.0);
+uniform bool use_glow_mask = false;
+uniform float glow_mask_adds = 0.0;
+uniform sampler2D glow_mask : source_color, hint_default_white, filter_nearest;
 uniform bool mask_reaction = false;
 %s
 uniform bool use_painted_tex = true;
 uniform bool use_uv_atlas = false;
+uniform bool use_own_uv = false;
+uniform vec4 own_uv = vec4(1.0, 1.0, 0.0, 0.0);
 uniform bool use_finish_rows = false;
 uniform sampler2D finish_rows : hint_default_white, filter_nearest;
 uniform sampler2D painted_tex : source_color, filter_linear_mipmap_anisotropic;
@@ -106,13 +113,15 @@ void fragment() {
 		if (use_finish_rows) {
 			finish = texture(finish_rows, UV).gb;
 		}
-		if (use_painted_tex) {
+		if (use_own_uv) {
+			col *= texture(painted_tex, UV * own_uv.xy + own_uv.zw).rgb;
+		} else if (use_painted_tex) {
 			vec3 w = abs(v_local_nrm);
 			w = w / max(w.x + w.y + w.z, 0.0001);
 			vec3 p = v_local_pos * tex_scale;
-			float sx = texture(painted_tex, p.yz).r;
-			float sy = texture(painted_tex, p.xz).r;
-			float sz = texture(painted_tex, p.xy).r;
+			vec3 sx = texture(painted_tex, p.yz).rgb;
+			vec3 sy = texture(painted_tex, p.xz).rgb;
+			vec3 sz = texture(painted_tex, p.xy).rgb;
 			col *= (sx * w.x + sy * w.y + sz * w.z);
 		}
 	}
@@ -127,7 +136,12 @@ void fragment() {
 	ALBEDO = col;
 	// Only the visor warns. A strike also catches the dimly reflective armour.
 	float light_mask = inst_flash_albedo.a > 0.0 ? reaction : step(0.5, reaction);
-	EMISSION = surface_glow + inst_emit_color.rgb * (inst_emit_energy * light_mask);
+	vec3 glow = surface_glow;
+	if (use_glow_mask) {
+		vec3 lit = texture(glow_mask, UV).rgb;
+		glow = glow_mask_adds > 0.0 ? glow + lit * glow_mask_adds : glow * lit;
+	}
+	EMISSION = glow + inst_emit_color.rgb * (inst_emit_energy * light_mask);
 	ROUGHNESS = mat_roughness * finish.x;
 	METALLIC = mat_metallic * finish.y;
 	SPECULAR = mat_specular;
@@ -148,6 +162,8 @@ static func reset_for_tests() -> void:
 	_sockets.clear()
 	_warned.clear()
 	_meshes.clear()
+	_opened.clear()
+	_opened_shaders.clear()
 	_archetype_mats.clear()
 	_shared_painted.clear()
 	_shared_charcoal = null
@@ -220,6 +236,34 @@ static func _archetype_shader() -> Shader:
 
 static func uses_sightline(shader: Shader) -> bool:
 	return shader != null and shader == _archetype_shader_base
+
+
+# A second pass, such as an ink line or a worn edge, for a body that is open round the ball.
+# It draws the same everywhere but in the hole.
+static func opened_pass(own: Material) -> Material:
+	var pass_paint := own as ShaderMaterial
+	if pass_paint == null or pass_paint.shader == null:
+		return null
+	var key := pass_paint.get_instance_id()
+	if _opened.has(key) and _opened[key][0] == pass_paint:
+		return _opened[key][1]
+	var cut := pass_paint.duplicate() as ShaderMaterial
+	cut.shader = _opened_shader(pass_paint.shader)
+	cut.set_shader_parameter("lens_fade", LENS_FADE)
+	cut.next_pass = opened_pass(pass_paint.next_pass)
+	_opened[key] = [pass_paint, cut]
+	return cut
+
+
+static func _opened_shader(own: Shader) -> Shader:
+	if own.code.contains("horde_sight_ball"):
+		return own
+	if not _opened_shaders.has(own):
+		var shader := Shader.new()
+		shader.code = own.code.replace("void vertex() {", SIGHT_UNIFORMS + "\nvoid vertex() {\n" + SIGHT_VERTEX) \
+			.replace("void fragment() {", "void fragment() {\n{\n" + SIGHT_FRAGMENT + "\n}")
+		_opened_shaders[own] = shader
+	return _opened_shaders[own]
 
 
 static func ball_silhouette() -> Vector4:

@@ -131,14 +131,20 @@ func _coat(source: Material) -> RID:
 		_paints.append(ModelKit.shared_archetype_material("foreground").duplicate())
 	var paint := _paints[_used]
 	_used += 1
+	# Lines and worn edges are the machine's own: none is added and none is lost.
+	paint.set_shader_parameter("single_pass_outline", false)
+	var after := ModelKit.opened_pass(source.next_pass)
+	if paint.next_pass != after:
+		paint.next_pass = after
 	var atlas: bool = not weathered and HordeSkin.uses_atlas(source)
-	var tiled: bool = not weathered and source.uv1_triplanar and source.albedo_texture != null
+	var textured: bool = not weathered and source.albedo_texture != null
 	paint.set_shader_parameter("use_uv_atlas", atlas)
-	paint.set_shader_parameter("painted_tex", source.albedo_texture if atlas or tiled else Palette.painted_texture())
+	paint.set_shader_parameter("painted_tex", source.albedo_texture if textured else Palette.painted_texture())
 	paint.set_shader_parameter("finish_rows", source.metallic_texture if atlas else null)
 	if weathered:
 		# Painted metal with a wear mask stores the finish in shader fields.
 		paint.set_shader_parameter("base_albedo", source.get_shader_parameter("base_albedo"))
+		paint.set_shader_parameter("use_own_uv", false)
 		paint.set_shader_parameter("use_vertex_color", false)
 		paint.set_shader_parameter("use_painted_tex", true)
 		paint.set_shader_parameter("tex_scale", 0.5)
@@ -146,20 +152,32 @@ func _coat(source: Material) -> RID:
 		paint.set_shader_parameter("mat_metallic", source.get_shader_parameter("base_metallic"))
 		paint.set_shader_parameter("mat_specular", 0.5)
 		paint.set_shader_parameter("surface_glow", Vector3.ZERO)
+		paint.set_shader_parameter("use_glow_mask", false)
 		paint.set_shader_parameter("surface_opacity", 1.0)
 		return paint.get_rid()
-	_source_paint(paint, source)
+	copy_paint(paint, source)
 	return paint.get_rid()
 
 
-static func _source_paint(paint: ShaderMaterial, source: BaseMaterial3D) -> void:
+# The coat takes over what a machine's own paint shows now.
+static func copy_paint(paint: ShaderMaterial, source: BaseMaterial3D) -> void:
 	paint.set_shader_parameter("base_albedo", source.albedo_color)
 	paint.set_shader_parameter("use_vertex_color", source.vertex_color_use_as_albedo)
 	paint.set_shader_parameter("use_painted_tex", source.albedo_texture != null)
 	paint.set_shader_parameter("tex_scale", source.uv1_scale.x)
+	var by_uv := source.albedo_texture != null and not source.uv1_triplanar
+	paint.set_shader_parameter("use_own_uv", by_uv)
+	if by_uv:
+		paint.set_shader_parameter("own_uv", Vector4(source.uv1_scale.x, source.uv1_scale.y, source.uv1_offset.x, source.uv1_offset.y))
 	paint.set_shader_parameter("mat_roughness", source.roughness)
 	paint.set_shader_parameter("mat_metallic", source.metallic)
 	paint.set_shader_parameter("mat_specular", source.metallic_specular)
 	var glow := source.emission.srgb_to_linear() * source.emission_energy_multiplier if source.emission_enabled else Color.BLACK
 	paint.set_shader_parameter("surface_glow", Vector3(glow.r, glow.g, glow.b))
+	# A plate lights only its rim.
+	var masked := source.emission_enabled and source.emission_texture != null
+	paint.set_shader_parameter("use_glow_mask", masked)
+	if masked:
+		paint.set_shader_parameter("glow_mask", source.emission_texture)
+		paint.set_shader_parameter("glow_mask_adds", source.emission_energy_multiplier if source.emission_operator == BaseMaterial3D.EMISSION_OP_ADD else 0.0)
 	paint.set_shader_parameter("surface_opacity", source.albedo_color.a if source.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED else 1.0)
