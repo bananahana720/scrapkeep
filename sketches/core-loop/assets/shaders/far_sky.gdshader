@@ -53,5 +53,5 @@ void fragment() {
 	c = mix(mix(c, air_light(ray), haze), ground, earth * smoothstep(-0.012, -0.10, ray.y));
 	ALBEDO = under_park_fog(c, ray, 1.0e5);
 	// With the lens in the rock the sky behind (time_sky.gdshader) shows stone below the horizon.
-	ALPHA = 1.0 - cliff_cut.w * smoothstep(0.0, 0.13, -ray.y);
+	ALPHA = 1.0 - cliff_cut.w * smoothstep(0.0, 0.03, -ray.y);
 }

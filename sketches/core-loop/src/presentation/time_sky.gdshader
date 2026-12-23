@@ -43,6 +43,6 @@ void sky() {
 		vec3 stone = texture(strata, floor_xz * 0.095).rgb;
 		vec3 shadow = vec3(0.009, 0.006, 0.006) + stone * vec3(0.085, 0.057, 0.044);
 		// Custom fog is applied after distance haze. Treat the stone as near.
-		FOG = vec4(shadow, cliff_cut.w * smoothstep(0.0, 0.13, -EYEDIR.y));
+		FOG = vec4(shadow, cliff_cut.w * smoothstep(0.0, 0.03, -EYEDIR.y));
 	}
 }
