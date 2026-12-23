@@ -51,6 +51,7 @@ const WALL_MPS := 8.0
 const WALL_UP := 0.5
 const QUIET_S := 40.0
 const FIRST_QUIET_S := 10.0
+const WARDEN_DRY_S := 40.0
 const ROLLING_MPS := 3.0
 const LOW_HULL := 0.3
 const PACK_M := 30.0
@@ -84,6 +85,12 @@ var _finisher := ""
 var _finishers: Array = []
 var _habit := ""
 var _opening_ready := 0
+# The Warden being fought, what it had left when last dented, how long ago that was, and whether
+# the fight has had its hint.
+var _warden: Node3D
+var _warden_hp := 0.0
+var _dry := 0.0
+var _dry_told := false
 # The line on air that has to be read, and for how long it has been up.
 var _on_air := {}
 var _up_for := 0.0
@@ -249,6 +256,7 @@ func step(delta: float) -> void:
 	if not over.is_empty():
 		notice("fight_over", over)
 	_watch_opening()
+	_watch_warden(delta)
 	_watch_reading(delta)
 	# Nobody warns of a hull that has been mended since.
 	if director.is_waiting("low_health") and _run().hp >= _run().max_hp * LOW_HULL:
@@ -256,6 +264,8 @@ func step(delta: float) -> void:
 	var row := director.step(delta, _scene() if director.waiting() else {})
 	if row.is_empty():
 		return
+	if director.last_pick.moment == "warden_dry":
+		_dry_told = true
 	var speaker := String(row.speaker)
 	var rule: Dictionary = MomentRows.ROWS[director.last_pick.moment]
 	var urgent: bool = rule.get("in_fight", false) or Director.is_other_side(speaker)
@@ -329,6 +339,40 @@ func _joined() -> Array:
 
 
 # The kinds of machine near the ball.
+# A Warden that has not been dented for a long while gets one hint, once no machine of its wave is
+# left standing by the ball.
+func _watch_warden(delta: float) -> void:
+	var warden: Node3D = _game.flow.warden
+	if not is_instance_valid(warden) or not _game.flow.engaged():
+		_warden = null
+		director.forget("warden_dry")
+		return
+	if warden != _warden:
+		_warden = warden
+		_warden_hp = warden.hp
+		_dry = 0.0
+		_dry_told = false
+	_dry += delta
+	if warden.hp < _warden_hp:
+		_warden_hp = warden.hp
+		_dry = 0.0
+		director.forget("warden_dry")
+	if _dry_told or _dry < WARDEN_DRY_S or hushed():
+		return
+	if _wave_standing(warden):
+		director.forget("warden_dry", "fight")
+	else:
+		notice("warden_dry")
+
+
+func _wave_standing(warden: Node3D) -> bool:
+	var combat = _game.get("combat")
+	if combat == null:
+		return false
+	return combat.spatial_hash.query_radius(_game.player.shown_position(), FightWatch.NEAR_M).any(
+		func(enemy): return enemy != warden and "kind" in enemy)
+
+
 func _machines() -> Array:
 	var combat = _game.get("combat")
 	if combat == null:

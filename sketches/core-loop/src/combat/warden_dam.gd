@@ -68,6 +68,8 @@ func install(w) -> void:
 	w.set_meta("hides_beacon", true)
 	# An open crew job in the yard does not keep it asleep before a ball that looks at it.
 	w.set_meta("starts_on_sight", true)
+	# Its line waits for the ball to be past the yard before its own floor.
+	w.set_meta("intro_within_m", 96.0)
 	w.hide_placeholder_body()
 	for child in w.get_children():
 		if child is CollisionShape3D:

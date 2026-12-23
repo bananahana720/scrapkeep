@@ -1550,13 +1550,16 @@ static func pick_run_call(
 			else:
 				pilot_rows.append(row)
 			continue
-		return {
+		var call := {
 			"kind": "world_call",
 			"id": cid,
 			"speaker": String(row["speaker"]),
 			"text": LoreRows.call_text(row, run_seed),
 			"consumes_pair_budget": false,
 		}
+		if row.has("through_fight"):
+			call["through_fight"] = true
+		return call
 	var pool: Array = chapter_pilots if not chapter_pilots.is_empty() else pilot_rows
 	if not pool.is_empty():
 		var chosen: Dictionary = pool[posmod(absi(hash([run_seed, world, event])), pool.size())]

@@ -26,6 +26,7 @@ var _holder := ""
 var _body: Node3D
 var _borne := 0.0
 var _reeled := false
+var _spared := false
 var _nearest := INF
 
 
@@ -37,6 +38,11 @@ func _init(ctx_ref, holder_id: String, kind_name: String) -> void:
 
 func hanging() -> bool:
 	return phase == HANGING
+
+
+# Burst where it hung, or torn off by the ball's line: not simply let go behind the ball.
+func brought_down() -> bool:
+	return phase == GONE and not _spared
 
 
 func body() -> Node3D:
@@ -86,6 +92,7 @@ func let_go(velocity := Vector3.ZERO) -> void:
 
 func _release(how: String, velocity: Vector3) -> void:
 	phase = GONE
+	_spared = how == "let_go"
 	var at := _body.global_position
 	_body.died.disconnect(_on_died)
 	_body.unhang(velocity)

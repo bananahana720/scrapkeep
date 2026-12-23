@@ -262,8 +262,12 @@ func _on_warden_sighted(stage: int) -> void:
 	_queue_intro(_zone_of(stage), true)
 
 
+# A Warden that says on which floor it is introduced keeps its line through the start of its fight,
+# which begins a few metres further on.
 func _on_warden_engaged(_stage: int) -> void:
 	_end_exchange(false)
+	if _game.flow.warden != null and _game.flow.warden.has_meta("intro_within_m"):
+		return
 	_end_intro()
 
 
@@ -381,7 +385,7 @@ func _flush_intro() -> void:
 		_intros_played[String(carded["intro_key"])] = true
 		_voice(LoreRows.world_voice_of(carded), LoreRows.spoken(carded))
 		return
-	if not _exchange.is_empty() or _hello_due > 0 or _waits():
+	if not _exchange.is_empty() or _hello_due > 0 or _waits() or _intro_held():
 		return
 	if _yields(_intro_queue[0]) and _reading():
 		return
@@ -393,6 +397,24 @@ func _flush_intro() -> void:
 	_say(String(row["text"]), "moss_beat", "intro", 0.0, false, "", who, voice_s)
 	_hold = maxf(INTRO_HOLD, voice_s)
 	_intro_showing = true
+
+
+# A Warden's line waits for the fight before it to be over, and for the ball to be on its floor.
+func _intro_held() -> bool:
+	if _intro_queue.is_empty() or not _yields(_intro_queue[0]):
+		return false
+	if _screen_fighting():
+		return true
+	var warden = _game.flow.warden
+	if not is_instance_valid(warden) or not warden.has_meta("intro_within_m"):
+		return false
+	var away: Vector3 = _game.player.shown_position() - warden.home
+	return Vector2(away.x, away.z).length() > float(warden.get_meta("intro_within_m"))
+
+
+# Nothing is queued that could go up now.
+func _no_intro_due() -> bool:
+	return _intro_queue.is_empty() or _intro_held()
 
 
 func _yields(row: Dictionary) -> bool:
@@ -624,7 +646,7 @@ func open_for_line(urgent: bool, in_fight := false, past_marks := false) -> bool
 		return false
 	var opening = _game.get("opening")
 	return _game.flow.in_play() and not _waits(urgent or (in_fight and not past_marks)) and not _reading() and not (opening != null and opening.live) \
-		and not visible and _exchange.is_empty() and _intro_queue.is_empty() and _hello_due == 0
+		and not visible and _exchange.is_empty() and _no_intro_due() and _hello_due == 0
 
 
 func say_line(speaker: String, words: String, urgent := false, through_fight := false) -> void:
@@ -713,7 +735,7 @@ func _call_may_speak(urgent := false, through_fight := false) -> bool:
 	var opening = _game.get("opening")
 	if opening != null and opening.live:
 		return false
-	return not visible and _exchange.is_empty() and _intro_queue.is_empty() and _hello_due == 0
+	return not visible and _exchange.is_empty() and _no_intro_due() and _hello_due == 0
 
 
 func _deliver_call(row: Dictionary) -> void:

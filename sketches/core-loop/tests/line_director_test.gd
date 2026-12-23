@@ -188,6 +188,7 @@ func _initialize() -> void:
 	_who_may_speak()
 	_cage()
 	_boss()
+	_arrival()
 	_scenes()
 	_after_a_scene()
 	_gates()
@@ -459,6 +460,31 @@ func _boss() -> void:
 	director = _director([_row("beat", "boss_beat", "waking", {"needs": ["phase=3"]})])
 	director.notice("boss_cue", {"who": "waking", "what": "piece_off", "phase": 3})
 	_t.eq("a cue may use a line that needs nothing but the phase", _play(director, 0.1, fight), ["beat"])
+
+
+# A park's first seconds: its gate has spoken, and the crew just passed goes before the opening.
+func _arrival() -> void:
+	var rows := [_row("open", "opening", "sable"), _row("down", "crew_brought_down")]
+	var scene := _scene({"pilot": "sable"})
+	var director := _director(rows)
+	director.enter_place()
+	director.notice("opening")
+	var said: Array = []
+	for i in 140:
+		director.notice("opening")
+		said.append_array(_play(director, 0.1, scene))
+	_t.eq("the opening keeps off the gate's line", said, [])
+	_t.eq("and comes soon after", _play(director, 1.5, scene), ["open"])
+	director = _director(rows)
+	director.enter_place()
+	director.notice("opening")
+	_play(director, 7.0, scene)
+	director.notice("crew_brought_down")
+	said = []
+	for i in 90:
+		director.notice("opening")
+		said.append_array(_play(director, 0.1, scene))
+	_t.eq("what the ball just did goes before the opening", said, ["down"])
 
 
 # Everybody quiet for a scene (hush.gd), with the chooser as moment_watch.gd ties them.
