@@ -8,6 +8,9 @@ uniform sampler2D erosion : source_color, repeat_enable, filter_linear_mipmap_an
 varying vec3 world;
 instance uniform float half_m = 13.0;
 instance uniform float wash_m = 0.0;
+// A plate that marks its take-off: how far its lip lies from its middle. Its lip is painted worn
+// cream, it carries no side strips and its arrows are dull. Zero or less: the plain ramp.
+instance uniform float lip_m = -1.0;
 varying vec2 deck_m;
 
 void vertex() {
@@ -55,10 +58,11 @@ void fragment() {
 	steel = mix(steel, mix(vec3(0.150, 0.058, 0.024), vec3(0.310, 0.135, 0.048), grain.g), rust);
 	steel *= (1.0 - 0.71 * seam + 0.45 * lip - 0.6 * bolts);
 	float track_plate = band(fract((p.y + 0.4 * x) * 0.63) - 0.5, 0.16);
-	float paint = max(arrow, 0.65 * track * track_plate);
+	float paint = max(arrow, lip_m > 0.0 ? 0.0 : 0.65 * track * track_plate);
 	float scuff = smoothstep(0.29, 0.53, 0.60 * salt.g + 0.4 * grain.b);
-	steel = mix(steel, vec3(1.0, 0.43, 0.048), paint * (0.51 + 0.49 * scuff));
-	steel = mix(steel, vec3(0.84, 0.69, 0.43), max(runner, edge) * (0.62 + 0.38 * scuff));
+	steel = mix(steel, vec3(1.0, 0.43, 0.048), paint * (lip_m > 0.0 ? 0.30 + 0.45 * scuff : 0.51 + 0.49 * scuff));
+	float take_off = lip_m > 0.0 ? smoothstep(lip_m - 1.35, lip_m - 1.15, p.y + 0.5 * (salt.g - 0.5)) : 0.0;
+	steel = mix(steel, vec3(0.84, 0.69, 0.43), max(runner, max(edge, take_off)) * (0.62 + 0.38 * scuff));
 	steel *= 0.94 + 0.62 * (grain.g - 0.43) + 0.52 * (salt.g - 0.47);
 	float skin = 0.015 * grain.b + 0.027 * salt.g + 0.021 * lip - 0.043 * seam;
 	vec3 across = cross(dFdy(VERTEX), NORMAL);
@@ -84,5 +88,5 @@ void fragment() {
 	}
 	ALBEDO = steel * (1.0 - 0.52 * wet);
 	// The plate lies in the shade of the cut: an even fill keeps it and its paint readable.
-	EMISSION = steel * (0.30 + 0.34 * paint) * (1.0 - 0.6 * wet);
+	EMISSION = steel * (0.30 + (lip_m > 0.0 ? 0.08 : 0.34) * paint) * (1.0 - 0.6 * wet);
 }
