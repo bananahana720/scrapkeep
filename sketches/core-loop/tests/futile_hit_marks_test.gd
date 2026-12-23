@@ -34,6 +34,9 @@ func _run() -> void:
 		await physics_frame
 	var boss = _game.ctx.spawner.spawn_enemy("miniboss", _game.player.shown_position())
 	boss.set_physics_process(false)
+	# It is stood about by hand, and a solid body put down on the ball would strike it.
+	boss.collision_layer = 0
+	boss.collision_mask = 0
 	_boss = boss
 	# Every blow is strong enough to count.
 	boss.plating = 0.0
