@@ -54,6 +54,8 @@ const NAME_HOLD := 32.0
 const DETAIL_BACK := 16.0
 const ROWS_BACK := 16.0
 const NAME_TIE_M := 1.0
+# Air between a name with its effect and the left and right edge of the picture.
+const NAME_SIDE := 24.0
 const KEEP_CLEAR_GROUP := "word_keep_clear"
 const SPEECH_KEEP_CLEAR_GROUP := "speech_keep_clear"
 const BESIDE := -1
@@ -1003,8 +1005,7 @@ func _place_names() -> void:
 		entries.append(fit.merged({"index": i, "col": col, "dist": Vector2(from.x - point.x, from.z - point.z).length() if i == BESIDE else from.distance_to(_gates[i].global_position), "over": i == BESIDE, "low": cam.unproject_position(beside["low"]) if i == BESIDE else col,
 			"was_shown": _shown.get(i, false), "was_detail": _detail.get(i, false), "was_rows": _rows.get(i, 1), "was_above": _above.get(i, false)}))
 		live.append(prompt)
-	var band_end := ScreenRegions.rect("top", view.size).end.y
-	var out := fit_names(entries, Rect2(0.0, band_end, view.size.x, ScreenRegions.rect("bottom", view.size).position.y - band_end), ScreenRegions.ball_box(cam, _ball))
+	var out := fit_names(entries, name_space(view.size), ScreenRegions.ball_box(cam, _ball))
 	for k in live.size():
 		var prompt: Label = live[k]
 		var i: int = entries[k]["index"]
@@ -1023,6 +1024,12 @@ func _place_names() -> void:
 		prompt.crossbar_x = float(entries[k]["col"].x) - prompt.position.x
 		prompt.size = got["rect"].size
 		_name_rects.append(got["rect"])
+
+
+# Where names may stand: between the HUD's top and bottom bands, off the sides.
+static func name_space(view: Vector2) -> Rect2:
+	var band_end := ScreenRegions.rect("top", view).end.y
+	return Rect2(NAME_SIDE, band_end, view.x - 2.0 * NAME_SIDE, ScreenRegions.rect("bottom", view).position.y - band_end)
 
 
 # `ball` is the box the ball fills on the screen. What is for sale never covers it: first its price gives way, then its name.
