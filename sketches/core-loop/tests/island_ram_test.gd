@@ -28,8 +28,8 @@ const AIMED := [-4.0, -3.1, -2.2, -1.3, -0.4, 0.4, 1.3, 2.2, 3.1, 4.0]
 const CLEAR := [-9.5, -8.6, -7.8, -7.2, -6.7, 6.7, 7.2, 7.8, 8.6, 9.5]
 # So long before it would reach him the ball is put on its line.
 const LEAD_S := 1.0
-# So near he has come down, and the ball that brought him has not reached him.
-const SHORT_OF_HIM_M := 16.0
+# So near he is down and keeps his place, and the ball that brought him has not reached him.
+const SHORT_OF_HIM_M := 12.0
 # Balls in the air reach the fingers, which point up: so high over the ground, and so far beside his middle.
 const HIGH := [4.0, 6.5, 9.0]
 const HIGH_BESIDE := [-3.0, -1.0, 1.0, 3.0]
@@ -69,6 +69,8 @@ var _drawn: Picture
 var _picture: Node3D
 var _struck: Array[int] = []
 var _hz := 0
+# The way the ball came to its last start: from where, how fast, for how many ticks, and that start.
+var _run_up := []
 
 
 func _initialize() -> void:
@@ -139,11 +141,14 @@ func _build(with_him: bool) -> void:
 # starts again on a line so far beside his middle.
 func _start(rope: int, speed: float, beside: float) -> Dictionary:
 	var way := Vector3.BACK.rotated(Vector3.UP, 0.7 * rope)
-	_player.reset_to(Vector3(0, GROUND + 1.0, 520) - way * 88.0, way * 28.0)
+	var far := Vector3(0, GROUND + 1.0, 520) - way * 88.0
+	_player.reset_to(far, way * 28.0)
+	_run_up = [far, way * 28.0, 0]
 	_driver.gone[rope] = true
 	var hits: int = _driver.hits
 	for i in _hz * 5:
 		await physics_frame
+		_run_up[2] += 1
 		if (_driver.meets().at - _player.shown_position()).slide(Vector3.UP).length() < SHORT_OF_HIM_M:
 			break
 	var wait: Dictionary = _driver.meets()
@@ -153,6 +158,7 @@ func _start(rope: int, speed: float, beside: float) -> Dictionary:
 	var at: Vector3 = wait.at - way * speed * LEAD_S + way.cross(Vector3.UP) * beside
 	at.y = GROUND + 1.0
 	_player.reset_to(at, way * speed)
+	_run_up.append_array([at, way * speed])
 	return wait
 
 
@@ -287,9 +293,8 @@ func _turns_away() -> void:
 	_world.free()
 
 
-func _path(with_him: bool, from: Vector3, v: Vector3) -> PackedVector3Array:
+func _path(with_him: bool) -> PackedVector3Array:
 	var out := PackedVector3Array()
-	_player.reset_to(from, v)
 	for i in int(2.2 * _hz):
 		await physics_frame
 		if with_him and T.plant_active("--plant-push") and _driver.hits == 1 and i % 7 == 0:
@@ -302,16 +307,16 @@ func _path(with_him: bool, from: Vector3, v: Vector3) -> PackedVector3Array:
 func _same_path() -> void:
 	_build(true)
 	await _start(0, 28.0, 1.0)
-	var from := _player.shown_position()
-	var v := _player.state.velocity
-	var with_him := await _path(true, from, v)
+	var with_him := await _path(true)
 	var hits: int = _driver.hits
 	t.eq("%d Hz: one ram, one blow, told once" % _hz, [hits, _struck.size()], [1, 1])
 	_world.free()
 	_build(false)
-	for i in 12:
+	_player.reset_to(_run_up[0], _run_up[1])
+	for i in _run_up[2]:
 		await physics_frame
-	var alone := await _path(false, from, v)
+	_player.reset_to(_run_up[3], _run_up[4])
+	var alone := await _path(false)
 	t.check("%d Hz: the ball's path is the same without him" % _hz, with_him == alone,
 			"%.4f m apart at the end" % with_him[-2].distance_to(alone[-2]))
 	_world.free()

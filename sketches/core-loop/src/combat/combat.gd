@@ -5993,6 +5993,9 @@ func _on_launched_off(velocity: Vector3) -> void:
 # belongs to the pilot. It ends by itself, also when whoever is asked has gone.
 func hold_blows_while(asked: Callable) -> void:
 	_peace.append(asked)
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if enemy is EnemyBase and enemy.kind != "warden":
+			enemy.drop_everything()
 	for shot in get_tree().get_nodes_in_group("enemy_shot"):
 		if shot.has_method("call_off"):
 			shot.call_off()
