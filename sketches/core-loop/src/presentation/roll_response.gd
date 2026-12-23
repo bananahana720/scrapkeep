@@ -20,7 +20,7 @@ const FINISH := {"net": CLOUD, "tailings": TAILINGS, "basalt": BASALT, "slag": C
 const GLASS := [Color("38fad4"), Color("3df5d1"), Color("ffb344"), Color("ff9552"),
 	Color("ff6640"), Color("72cdff"), Color("50eafa"), Color("9fdbdc")]
 const SPRAY := [Color("dca561"), Color("e5b675"), Color("bc7247"), Color("8b83a2"),
-	Color("ff7432"), Color("e1f9ff"), Color("7ee7fa"), Color("ffc266")]
+	Color("ff7432"), Color("e1f9ff"), Color("7ee7fa"), Color("c2bcb0")]
 
 var kind := SAND
 var point := Vector3.ZERO

@@ -20,11 +20,19 @@ void vertex() {
 	// Fine grains shrink away while thick layered sandy billows spread close to the ground.
 	float swell = mix(0.88, 2.75, smoothstep(0.0, 0.78, age));
 	vec2 shape = mix(vec2(1.48, 0.92) * swell, vec2(0.22, 0.16) * (1.0 - age), grit);
-	bool hot = finish == CINDER || finish == METAL;
+	bool hot = finish == CINDER;
 	bool spray = finish == WATER;
+	// Iron and concrete throw pale dust. Their grains streak into sparks only
+	// while the shell scrapes: none at a straight run, more the harder it turns.
+	float spark = 0.0;
 	if (hot || finish == BASALT) {
 		grit = max(grit, step(hot ? 0.16 : 0.46, seed));
 		shape = grit > 0.5 ? vec2(0.11, 0.37) * (1.0 - age) : shape * 0.54;
+	} else if (finish == METAL) {
+		grit = max(grit, step(0.55, fract(float(INSTANCE_ID) * 0.236)));
+		float turn = fract(float(INSTANCE_ID) * 0.7548) * 0.6;
+		spark = grit * smoothstep(turn, turn + 0.4, smoothstep(0.45, 0.78, scrape));
+		shape = grit > 0.5 ? mix(shape, vec2(0.11, 0.37) * (1.0 - age), spark) : shape * 0.54;
 	} else if (spray) {
 		grit = max(grit, step(0.42, seed));
 		shape = grit > 0.5 ? vec2(0.13, 0.40) * (1.0 - age) : shape * vec2(1.07, 0.54);
@@ -54,6 +62,8 @@ void vertex() {
 	} else if (finish == CLOUD) {
 		tint.a *= 0.64;
 	}
+	// White at the foot, cooling to pale yellow: never a warning's orange.
+	tint.rgb = mix(tint.rgb, mix(vec3(1.0, 0.86, 0.52), vec3(1.0, 0.98, 0.9), 1.0 - age), spark);
 }
 
 void fragment() {
