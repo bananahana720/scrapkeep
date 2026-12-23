@@ -3657,7 +3657,7 @@ func wire_optional() -> void:
 		if kind == "kindness_offered" and not row.is_empty():
 			_play_kindness_chime(row)
 		elif not row.is_empty():
-			play("world_fact", 0.0, 1.0, "SFX", Rows.heard(row, cue_context()), int(row.get("priority", 0)))
+			play("world_fact", float(row.get("db", 0.0)), 1.0, "SFX", Rows.heard(row, cue_context()), int(row.get("priority", 0)))
 		_set_world_fact(kind)
 		if kind == "cache_spent":
 			_play_site_flip("cache_spent:%d,%d" % [roundi(at.x), roundi(at.z)])
@@ -6126,6 +6126,25 @@ func _follow_synth_form(posture: float, staggered: bool, landed: bool) -> int:
 		elif engine.track in MusicEngine.BOSS_TRACKS:
 			engine.brindle_hp(clampf(posture / 100.0, 0.0, 1.0), true, tight, "synth_form")
 	return -1
+
+
+# A fender drum: the deep skin, always the same, and over it rubber and spring, one step up the music's own scale for
+# each flag. The music steps back for the length of the blow. The chord comes under the last.
+const FENDER_DUCK := 0.45
+const FENDER_BLOW_S := 0.15
+
+
+func fender_struck(rung: int, at: Vector3, whole: bool) -> void:
+	var key := Harmony.ratio(live_key())
+	var step := Harmony.ratio(Harmony.pentatonic_step(rung))
+	_duck(FENDER_DUCK, FENDER_BLOW_S)
+	play_at("drop_landed", at, 6.0, 1.0, "SFX", "fender_skin")
+	play_at("drop_landed", at, 6.0, key * step, "SFX", "drop_thud")
+	# The spring is a keyed sound: the mixer puts it in the music's key.
+	play_at("shell_air_shift", at, 3.0, step, "SFX", "shell_spring")
+	if whole:
+		for midi in SfxBank.break_midis(POSTURE_PHRASE):
+			play("posture_changed", 4.0, key, "SFX", SfxBank.cause_note_id(midi))
 
 
 func _stagger_chord() -> void:
