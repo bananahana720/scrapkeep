@@ -600,13 +600,13 @@ func _surfaces(arena: Node3D) -> void:
 	var bank_mat := _bowl_material("bowl_sandstone_bank", 0, ah, nr)
 	var wall_mat := _bowl_material("bowl_rusted_rim", 2, ah, nr)
 	var ramp_mat := _bowl_material("bowl_cast_ramps", 3, ah, nr)
-	var mast_mat := _calm_steel(Palette.MAST_STEEL, 0.48, 0.72)
+	var mast_mat := _slot_material("foundry_steel")
+	mast_mat.albedo_color = Palette.MAST_STEEL
 	mast_mat.resource_name = "bowl_crane_masts"
-	mast_mat.vertex_color_use_as_albedo = true
-	# Darken the flat copper bank bands, pale rim repair ribs, and crane rail columns to calm painted soot-iron steel.
+	# Darken the flat copper bank bands and crane rail columns to calm painted soot-iron steel.
 	var dress := arena.get_node_or_null("ArenaBowlDress")
 	if dress != null:
-		for dark_name in ["BankCopperCourses", "RimRepairs", "CraneRails"]:
+		for dark_name in ["BankCopperCourses", "CraneRails"]:
 			var part := dress.get_node_or_null(dark_name) as MeshInstance3D
 			if part != null:
 				var band_mat := _calm_steel(Color("34363a"), 0.52, 0.66)
