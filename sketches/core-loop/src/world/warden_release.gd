@@ -321,7 +321,7 @@ func _build_mark(warden: Node3D) -> void:
 	for i in MARK_WEDGES:
 		var turn := TAU * i / MARK_WEDGES
 		pale.append_array([Vector2.from_angle(turn - 0.16) * reach * 1.1, Vector2.from_angle(turn + 0.16) * reach * 1.1, Vector2.from_angle(turn) * reach * 1.4])
-	_mark_views = [_drape(plate, at, 0.1, Color(Palette.CHARCOAL, 0.6)), _drape(pale, at, 0.18, Color(Palette.LEDGER_CREAM, 0.95))]
+	_mark_views = [_drape("FootprintPlate", plate, at, 0.1, Color(Palette.CHARCOAL, 0.6)), _drape("FootprintRing", pale, at, 0.18, Color(Palette.LEDGER_CREAM, 0.95))]
 	(_mark_views[1].material_override as StandardMaterial3D).render_priority = 1
 
 
@@ -331,7 +331,7 @@ static func _quad(into: PackedVector2Array, i: int, count: int, inner: float, ou
 	into.append_array([a * inner, a * outer, b * outer, a * inner, b * outer, b * inner])
 
 
-func _drape(flat: PackedVector2Array, at: Vector3, lift: float, color: Color) -> MeshInstance3D:
+func _drape(label: String, flat: PackedVector2Array, at: Vector3, lift: float, color: Color) -> MeshInstance3D:
 	var ground: PackedFloat64Array = _ctx.terrain.heights(Transform2D(0.0, Vector2(at.x, at.z)) * flat)
 	var points := PackedVector3Array()
 	for i in flat.size():
@@ -340,7 +340,7 @@ func _drape(flat: PackedVector2Array, at: Vector3, lift: float, color: Color) ->
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
 	var view := MeshInstance3D.new()
-	view.name = "Footprint"
+	view.name = label
 	view.mesh = ArrayMesh.new()
 	(view.mesh as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	view.material_override = Palette.unshaded(color)

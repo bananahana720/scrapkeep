@@ -422,7 +422,8 @@ func _rests(rate: int) -> float:
 		nearest = minf(nearest, _gap(warden))
 	t.check("it does not come down on a ball at %d Hz" % rate, g.flow.warden_held() and nearest > 1.0 and hurt == 0, "%.2f m between them" % nearest)
 	t.check("it stops close above the ball, in plain sight, at %d Hz" % rate, _gap(warden) < 2.2, "%.2f m between them" % _gap(warden))
-	t.check("the ground shows its place while it waits at %d Hz" % rate, _work().mark() == 1.0 and _marked_ground(warden), str(_work().mark()))
+	t.check("the ground shows its place while it waits at %d Hz" % rate, _work().mark() == 1.0 and _marked_ground(warden),
+		"%.2f, %s" % [_work().mark(), _work().find_children("Footprint*", "MeshInstance3D", true, false)])
 	_to_corner()
 	var took := await _until_down(rate)
 	t.check("and lands as soon as the ball has gone at %d Hz" % rate, not g.flow.warden_held() and took < 1.5, "%.2f s" % took)
