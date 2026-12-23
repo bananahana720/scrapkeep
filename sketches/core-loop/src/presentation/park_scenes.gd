@@ -214,6 +214,8 @@ static func _pbr_material(slot: String) -> StandardMaterial3D:
 	mat.metallic = 1.0
 	mat.metallic_texture = orm
 	mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	# Edge-on faces would otherwise drop to a mip where the atlas's bands run together.
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	# The cloth was drawn from both sides.
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat_cache[slot] = mat

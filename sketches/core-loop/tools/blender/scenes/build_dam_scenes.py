@@ -58,6 +58,10 @@ TILE_PX = 512  # one repeat of a source tile; the atlas is one tile wide and rep
 GUTTER_PX = 4
 ATLAS_H = 2048
 ALBEDO_SCALE = 1.5  # park_scenes.gd's albedo_color; a vertex colour holds its part's tint as a share of it
+# Every band averages this much light, its tile's own colour moved into the vertex colours. A small or edge-on face
+# far off blends neighbouring bands together, which then changes its grain and not its colour or brightness.
+BAND_LIGHT = 0.5
+BAND_HUE = {}  # band name -> its tile's mean linear colour, filled by build_atlas
 
 # band: (albedo tile or None for plain white, normal and roughness tile, roughness, metallic, height in tiles)
 BANDS = {
@@ -186,16 +190,23 @@ def _save_png(name, rgb):
 def build_atlas():
     reset_scene()
     os.makedirs(OUT_DIR, exist_ok=True)
-    albedo = np.ones((ATLAS_H, TILE_PX, 3), dtype=np.float32)
+    albedo = np.full((ATLAS_H, TILE_PX, 3), _srgb(BAND_LIGHT), dtype=np.float32)
     normal = np.empty_like(albedo)
     normal[:] = (0.5, 0.5, 1.0)
-    orm = np.ones_like(albedo)
+    orm = np.ones((ATLAS_H, TILE_PX, 3), dtype=np.float32)
     for name, (top, h) in _band_rows().items():
         alb, nr, rough, metal, _ = BANDS[name]
         rows = np.arange(-GUTTER_PX, h + GUTTER_PX)
         span = slice(top - GUTTER_PX, top + h + GUTTER_PX)
+        lit = np.ones((TILE_PX, TILE_PX, 3), dtype=np.float32)
         if alb is not None:
-            albedo[span] = _tile(alb, "albedo")[rows % TILE_PX]
+            tile = _tile(alb, "albedo")
+            lit = np.where(tile <= 0.04045, tile / 12.92, ((tile + 0.055) / 1.055) ** 2.4)
+        BAND_HUE[name] = lit.reshape(-1, 3).mean(axis=0)
+        lit = lit / BAND_HUE[name] * BAND_LIGHT
+        print(f"ATLAS_BAND {name}: mean {np.round(BAND_HUE[name], 3)}, {100.0 * (lit > 1.0).mean():.2f}% of texels clipped")
+        lit = np.clip(lit, 0.0, 1.0)
+        albedo[span] = np.where(lit <= 0.0031308, lit * 12.92, 1.055 * lit ** (1.0 / 2.4) - 0.055)[rows % TILE_PX]
         normal[span] = _tile(nr, "normal")[rows % TILE_PX]
         orm[span, :, 1] = _tile(nr, "roughness")[rows % TILE_PX, :, 0] * rough
         orm[span, :, 2] = metal
@@ -256,7 +267,9 @@ def to_atlas(obj):
         squeeze = min(1.0, room / span) if span > 0.0 else 1.0
         margin = min(0.1, (room - span * squeeze) * 0.5)
         start = min(max(low % 1.0, margin), room - span * squeeze - margin)
-        colour = [_srgb(_linear(c) / scale_back) for c in tint] + [1.0]
+        lit = [_linear(c) * float(hue) / BAND_LIGHT / scale_back for c, hue in zip(tint, BAND_HUE[band])]
+        assert max(lit) <= 1.0, (band, tint, lit)  # a vertex colour stops at 1
+        colour = [_srgb(c) for c in lit] + [1.0]
         for li, v in zip(loops, down):
             at = (top + (start + (v - low) * squeeze) * TILE_PX) / ATLAS_H
             uv.data[li].uv = (uv.data[li].uv[0] * repeats, 1.0 - at)
