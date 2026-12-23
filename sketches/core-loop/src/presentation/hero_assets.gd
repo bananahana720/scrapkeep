@@ -3037,6 +3037,9 @@ func _dress_warden(warden) -> void:
 		return
 	if not warden.has_method("look_node") or not warden.has_method("kit_node"):
 		return
+	# His clothes have gone their own way by now.
+	if warden.has_method("is_dead") and warden.is_dead():
+		return
 	var look_node = warden.look_node()
 	var kit_node = warden.kit_node()
 	if look_node == null or kit_node == null or not WARDEN_KITS.has(warden.family):
@@ -4398,7 +4401,8 @@ func _fallen_dust(body: Node3D) -> GPUParticles3D:
 	dust.visibility_aabb = AABB(box.size * -0.5, box.size).grow(width)
 	body.get_parent().add_child(dust)
 	fx.fire(dust, "steam_puff", "", FALLEN_DUST_PUFFS, box.get_center(), Palette.SANDSTONE)
-	dust.finished.connect(dust.queue_free)
+	# The library starts it in a way that keeps `finished` from coming, so the clock takes it away.
+	dust.create_tween().tween_callback(dust.queue_free).set_delay(FALLEN_DUST_S)
 	return dust
 
 

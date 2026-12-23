@@ -1395,6 +1395,11 @@ func _publish_posture(before: Array) -> void:
 		fleet.events().posture_changed.emit(self, _posture.posture, _posture.staggered)
 
 
+# There is one of him, however many machines are about.
+func dies_in_crowd() -> bool:
+	return false
+
+
 # A Warden whose row lets him lie for no time leaves nothing behind.
 func shed_shell() -> void:
 	if lies_seconds() > 0.0:

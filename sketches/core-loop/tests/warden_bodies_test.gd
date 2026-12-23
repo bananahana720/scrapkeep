@@ -506,7 +506,7 @@ func _death(case: Dictionary, watched: bool, lies_s := 8.0, clips := true) -> vo
 	for blow in 4:
 		_stagger(warden)
 		_shatter(warden)
-	_kill(warden)
+	_kill(warden, watched)
 	stopping = walls.filter(func(wall): return _stops_ball(wall, warden, place, old)).size()
 	_t.eq(label + ": no shape of him stops the ball in the tick of the last hit", stopping, 0)
 	var stopped := 0
@@ -528,8 +528,9 @@ func _death(case: Dictionary, watched: bool, lies_s := 8.0, clips := true) -> vo
 		air = box.position.y - _game.ctx.terrain.height(box.get_center().x, box.get_center().z)
 		var whole := BoxShape3D.new()
 		whole.size = box.size
+		var left = warden if is_instance_valid(warden) else null
 		if (walls + [{"shape": whole, "at": Transform3D(Basis.IDENTITY, box.get_center())}]).any(
-				func(wall): return _stops_ball(wall, warden, place, old)):
+				func(wall): return _stops_ball(wall, left, place, old)):
 			stopped += 1
 		for part in plain:
 			if is_instance_valid(part) and part.is_inside_tree() and (part.layers & eye.cull_mask) != 0 and part.is_visible_in_tree():
@@ -606,13 +607,15 @@ func _leaves_nothing(case: Dictionary) -> void:
 	var place := warden.get_parent()
 	var old := place.get_children()
 	_t.check("the Warden that leaves nothing was dressed", warden.has_node("HeroWarden"))
-	_kill(warden)
+	_kill(warden, true)
 	var left := {}
 	for i in Engine.physics_ticks_per_second:
 		await physics_frame
 		for child in place.get_children():
 			if not old.has(child) and (child is Node3D):
-				for word in ["HeroWarden", "DeathClip", "DeathScatter", "FallenWardenDust"]:
+				if child.get_script() == EnemyMotion or child.name == "CrowdWreckage":
+					left["pieces"] = true
+				for word in ["HeroWarden", "DeathClip", "FallenWardenDust"]:
 					if String(child.name).begins_with(word):
 						left[word] = true
 	EnemyClips.headless = false
@@ -665,6 +668,8 @@ func _own_pictures() -> void:
 	while _game.flow == null:
 		await physics_frame
 	_game.ctx.calm = true
+	_player = _game.player
+	_combat = _game.ctx.spawner
 	_game.flow.force_warden = true
 	_game.player.source = _source
 	_game.flow.press_start()
@@ -701,7 +706,9 @@ func _own_pictures() -> void:
 	await _open_sky()
 
 
-func _kill(warden: Node3D) -> void:
+# `crowded`: more machines about than the game draws wrecks for.
+func _kill(warden: Node3D, crowded := false) -> void:
+	_game.ctx.root.set_meta("horde_active", crowded)
 	warden.hp = 0.0
 	warden.take_damage(0.0)
 
@@ -753,7 +760,7 @@ func _clamp_dies(family: String, stage: int, mounting: String) -> void:
 func _flying(place: Node, old: Array) -> Array:
 	var out: Array = []
 	for child in place.get_children():
-		if not old.has(child) and String(child.name).begins_with("DeathScatter"):
+		if not old.has(child) and child.get_script() == EnemyMotion:
 			out.append_array(child.find_children("*", "MeshInstance3D", true, false))
 	return out
 

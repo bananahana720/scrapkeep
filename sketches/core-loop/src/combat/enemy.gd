@@ -1226,7 +1226,7 @@ func _die() -> void:
 	remove_from_group("enemy")
 	if kind == "warden" or kind == "swarm_remnant":
 		remove_from_group("windup_subject")
-	var horde := world_root != null and bool(world_root.get_meta("horde_active", false))
+	var horde := dies_in_crowd() and world_root != null and bool(world_root.get_meta("horde_active", false))
 	var pool := HordePool.for_root(world_root) as HordePool if horde else null
 	if pool != null:
 		visible = false
@@ -1264,6 +1264,11 @@ func _wreck() -> Dictionary:
 
 # A falling roof keeps its crew node alive until the danger has passed.
 # The pieces leave the body immediately in either case.
+# With many machines about, a dead one leaves two shared splinters in place of its own wreck.
+func dies_in_crowd() -> bool:
+	return true
+
+
 func shed_shell() -> void:
 	var dir := _death_direction()
 	var land := _terrain_height_cb if not ringed_out and terrain != null else Callable()
