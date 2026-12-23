@@ -222,10 +222,9 @@ const FIGHT_PARTS := {
 	"enemy_struck/grown_tail": {"silent": true},
 	"enemy_struck/grown_rattle": {"silent": true},
 }
-# Being hurt has three steps: nothing, a little, a lot. A lot starts at `lot_from` of what an ordinary hit costs at this
-# stage. Behind armour an ordinary hit takes half of that from the health, and a glancing one without armour at most 0.4.
+# Being hurt has three steps, nothing, a little and a lot, and DamageRule.hurt picks one for the picture and the sound.
 # Several little ones within `again_s` get quieter, and the first after `pause_s` without one is full again.
-const HURT := {"lot_from": 0.45, "again_s": 10.0, "again_db": -3.0, "least_db": -9.0, "pause_s": 3.0}
+const HURT := {"again_s": 10.0, "again_db": -3.0, "least_db": -9.0, "pause_s": 3.0}
 const LIGHT_HIT := "hit_tick"
 # The blow that opens a hole in the music's lows is the blow that fills it, so both read this one number. A ram in
 # passing is 8 to 39, a hook into a smash 53 to 172 (60 blows of six bot runs): one blow in five is hard.
