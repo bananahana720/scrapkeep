@@ -304,8 +304,7 @@ export const LIGHT_OWNERS = {
   },
   "src/presentation/hit_light.gd": {
     sites: 1,
-    owner:
-      "one lamp under ctx.root with vfx's marks, session-lived; moved and hidden, never freed",
+    owner: "one lamp under ctx.root with vfx's marks, session-lived; moved and hidden, never freed",
   },
   "src/presentation/heat_view.gd": {
     sites: 1,
