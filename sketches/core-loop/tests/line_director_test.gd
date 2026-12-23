@@ -485,6 +485,11 @@ func _arrival() -> void:
 		director.notice("opening")
 		said.append_array(_play(director, 0.1, scene))
 	_t.eq("what the ball just did goes before the opening", said, ["down"])
+	var hints := [_row("plain", "warden_dry", "pump_crew"), _row("sly", "warden_dry", "pump_crew"), _row("sly2", "warden_dry", "pump_crew")]
+	for seed_of_run in 20:
+		director = _director(hints, seed_of_run)
+		director.notice("warden_dry")
+		_t.eq("the plainest hint is heard first (run seed %d)" % seed_of_run, _play(director, 0.1, scene), ["plain"])
 
 
 # Everybody quiet for a scene (hush.gd), with the chooser as moment_watch.gd ties them.

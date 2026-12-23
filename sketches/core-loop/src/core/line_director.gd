@@ -449,6 +449,8 @@ func _in_turn(moment: String, rule: Dictionary, scene: Dictionary) -> Array:
 	var rows: Array = _rows_by_moment.get(moment, [])
 	if rule.has("also"):
 		rows = rows + _rows_by_moment.get(rule.also, [])
+	if rule.get("plainest_first", false) and not rows.is_empty() and not heard.has(rows[0].id):
+		return [rows[0]]
 	if not rule.get("first_call", false):
 		return rows
 	for row in rows:

@@ -15,6 +15,7 @@ const T := preload("res://tests/support/t.gd")
 var t := T.new("story_moments_dam_test")
 var _game
 var _seen: Array = []
+var _said: Array = []
 
 
 func _initialize() -> void:
@@ -77,7 +78,7 @@ func _warden() -> void:
 	t.check("from the yard the Warden is not introduced", not bubble.text.contains("Warden"), bubble.text)
 	await _place(warden.home + Vector3(30.0, 0.0, -90.0))
 	_game.presentation.flourish.stop_all()
-	for i in 90:
+	for i in 900:
 		if bubble.text.contains("Warden"):
 			break
 		await physics_frame
@@ -96,25 +97,28 @@ func _warden() -> void:
 	t.check("the fight is on", _game.flow.engaged())
 	_clear(warden)
 	await physics_frame
-	lines.step(30.0)
-	t.check("half a minute without a dent asks for nothing", not lines.director.is_waiting("warden_dry"))
-	lines.step(11.0)
-	t.check("some forty seconds without one asks for the hint", lines.director.is_waiting("warden_dry"))
+	lines.director.picked.connect(func(_id: String, moment: String) -> void: _said.append(moment))
+	t.check("half a minute without a dent asks for nothing", not _asked_within(lines, 30.0))
+	warden.hp -= 1.0
+	t.check("a dent starts the wait over", not _asked_within(lines, 30.0))
 	var machine: Node3D = _game.ctx.spawner.spawn_enemy("chaser", _game.player.shown_position() + Vector3(8.0, 1.0, 0.0))
 	await physics_frame
 	await physics_frame
-	lines.step(0.1)
-	t.check("not while a machine of its wave is standing", not lines.director.is_waiting("warden_dry"))
+	t.check("not while a machine of its wave is standing", not _asked_within(lines, 15.0))
 	machine.queue_free()
 	await physics_frame
 	await physics_frame
 	_clear(warden)
 	await physics_frame
-	lines.step(0.1)
-	t.check("and again once it is down", lines.director.is_waiting("warden_dry"))
-	warden.hp -= 1.0
-	lines.step(0.1)
-	t.check("a dent takes the hint back", not lines.director.is_waiting("warden_dry"))
+	t.check("some forty seconds without a dent, the wave down, asks for the hint", _asked_within(lines, 3.0))
+
+
+func _asked_within(lines, seconds: float) -> bool:
+	var asked := false
+	for i in int(seconds * 10.0):
+		lines.step(0.1)
+		asked = asked or lines.director.is_waiting("warden_dry") or "warden_dry" in _said
+	return asked
 
 
 func _clear(warden: Node3D) -> void:

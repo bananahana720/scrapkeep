@@ -33,7 +33,8 @@ extends RefCounted
 # while it waits. named_only: only the speaker the emit names as "by" answers it, and may be a
 # pilot who is not driving. after_arrival: said no sooner than this many seconds into a park, so
 # that it does not tread on the park's own gate. before_opening: when both may be said, this one
-# goes first and the opening takes a later turn.
+# goes first and the opening takes a later turn. plainest_first: the first of its rows is the only
+# one offered until it has been heard.
 
 const ROWS := {
 	"turn": {"rank": 99, "wait": 60.0, "first": true, "set_piece": true, "fixed": true, "odds": true, "must_read": true,
@@ -43,7 +44,7 @@ const ROWS := {
 	"low_health": {"rank": 95, "wait": 10.0, "in_fight": true, "per_act": 1, "set_piece": true, "words": 8},
 	"boss_beat": {"rank": 90, "wait": 3.0, "set_piece": true, "boss": true, "after_hush": true},
 	"boss_cue": {"rank": 89, "wait": 1.5, "in_fight": true, "set_piece": true, "boss": true, "also": "boss_beat"},
-	"warden_dry": {"rank": 88, "wait": 2.0, "in_fight": true, "set_piece": true, "words": 8},
+	"warden_dry": {"rank": 88, "wait": 2.0, "in_fight": true, "set_piece": true, "words": 8, "plainest_first": true},
 	"pair_setup": {"rank": 85, "wait": 8.0, "set_piece": true, "fixed": true, "odds": true, "must_read": true},
 	"first_words": {"rank": 80, "wait": 80.0},
 	"back_again": {"rank": 70, "wait": 20.0},
