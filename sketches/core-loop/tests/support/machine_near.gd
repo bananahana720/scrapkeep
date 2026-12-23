@@ -4,6 +4,8 @@ extends Node3D
 # score: with no machine near the ball the score alone is no fight (screen_busy.gd).
 
 var range_m := 40.0
+# Read by whatever walks the machines (world.gd director_held, audio.gd).
+var kind := ""
 var _ball
 
 

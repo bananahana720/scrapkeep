@@ -103,6 +103,8 @@ func _a_crowd_score_needs_a_machine_near() -> void:
 	ClearScreen.now(_game)
 	busy.fight_over()
 	var machine = MachineNear.stand(_game, ScreenBusy.NEAR_M - 1.0)
+	# The busy owner sees the machine on its next step; a card raised before that finds no fight.
+	await _settle(0.1)
 	_game.events.pressure_changed.emit(0.45)
 	_game.presentation.banner.show_discovery("Magnet Spool", "part", "", "Found", "part:magnet_spool", "part_gained")
 	await _settle(ScreenBusy.CLEAR_S + ScreenBusy.FIND_HOLD + SLACK_S)
