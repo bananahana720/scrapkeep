@@ -2,6 +2,9 @@
  "miniboss_sites": [
   {"id": "pit_mb_early", "at": [-140, -230], "radius_m": 38, "near": "fall_hill_1_a", "third": "early", "miniboss": "rogue_skip"},
   {"id": "pit_mb_mid", "at": [175, -140], "radius_m": 38, "near": "switchback_camp", "third": "mid", "miniboss": "rogue_skip"}],
+ "rogue_places": [
+  {"id": "pit_rogue", "at": [-14, -52], "radius_m": 40, "wakes_m": 85, "ends_past_z": -22,
+   "why": "the bench between the third and fourth fall, 14 m beside the line; the next lip is at z -22 and nothing pushes the ball over it"}],
  "risk_rows": [
   {"id": "pit_floor_sump", "route": "floor_bowl", "hazards": ["sump_flood"], "reward": "floor_sump",
    "payload": {"kind": "relic_vault", "cores": 1, "at": [-90, 120]}},
