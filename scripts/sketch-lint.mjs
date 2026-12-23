@@ -153,6 +153,7 @@ export function parseTuning(text) {
 }
 
 const flagLiteral = /--([a-z][a-z0-9-]*)=/g;
+const quotedFlagName = /"([a-z][a-z0-9-]*)(?=")/g;
 const parsedFlag =
   /(?:begins_with|trim_prefix|startsWith|startswith|replace)\(\s*["']--([a-z][a-z0-9-]*)=/g;
 const tuningCall = /\.(?:option|set_option|f|set_value)\(\s*"([^"]+)"/g;
@@ -166,16 +167,16 @@ export function lintL3(files, tuning) {
       for (const match of line.raw.matchAll(parsedFlag)) parsed.add(match[1]);
     }
   }
-  const ownedCache = new Map();
+  let quoted = null;
   const owned = (name) => {
     if (parsed.has(name)) return true;
-    let found = ownedCache.get(name);
-    if (found === undefined) {
-      const needle = `"${name}"`;
-      found = files.some((other) => other.text.includes(needle));
-      ownedCache.set(name, found);
+    if (quoted === null) {
+      quoted = new Set();
+      for (const file of files) {
+        for (const match of file.text.matchAll(quotedFlagName)) quoted.add(match[1]);
+      }
     }
-    return found;
+    return quoted.has(name);
   };
   const findings = [];
   for (const file of files) {
@@ -529,6 +530,8 @@ function parseCallArgsAt(text, openParenIdx) {
   return args;
 }
 
+const placeRead = /\.\s*(?:global_position|global_transform|position)\b/;
+
 function findUnsafePlaceHelpers(maskedLines) {
   const helpers = new Map();
   const fnHeader = /^([ \t]*)(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]*)\)(.*)$/;
@@ -555,6 +558,7 @@ function findUnsafePlaceHelpers(maskedLines) {
       bodyLines.push(raw);
     }
     const body = bodyLines.join("\n");
+    if (!placeRead.test(body)) continue;
     const unsafeIndices = [];
     for (let idx = 0; idx < params.length; idx++) {
       const param = params[idx];
@@ -576,7 +580,10 @@ function findUnsafePlaceHelpers(maskedLines) {
 
 export function lintL9(file, text, rel = "") {
   const results = codeLines(text)
-    .filter((line) => ownPlace.test(line.raw) && !placeGuard.test(line.raw))
+    .filter(
+      (line) =>
+        line.raw.includes("player") && ownPlace.test(line.raw) && !placeGuard.test(line.raw),
+    )
     .map((line) =>
       finding(
         "L9",
@@ -588,7 +595,7 @@ export function lintL9(file, text, rel = "") {
   const checkHelpers =
     /^src\/(?:ui|presentation)\//.test(rel) ||
     (!rel && /(?:^|\/)src\/(?:ui|presentation)\//.test(file));
-  if (!checkHelpers) return results;
+  if (!checkHelpers || !placeRead.test(text)) return results;
 
   const masked = maskGdStringsAndComments(text);
   const maskedLines = masked.split("\n");
@@ -1733,6 +1740,7 @@ const L17_MESSAGE =
   "edit-watcher or session-residue comment narrates deleted or former code; describe how the code works now and keep change history in commits";
 
 function extractGdComment(line) {
+  if (!line.includes("#")) return null;
   let quote = null;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
@@ -1905,6 +1913,10 @@ export function maskGdStringsAndComments(text) {
   const out = [];
   for (const line of text.split("\n")) {
     const code = stripGdLineComment(line);
+    if (!code.includes('"') && !code.includes("'")) {
+      out.push(code);
+      continue;
+    }
     let buf = "";
     let quote = null;
     for (let i = 0; i < code.length; i++) {
