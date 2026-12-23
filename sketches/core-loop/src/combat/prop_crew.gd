@@ -66,6 +66,16 @@ func _build_tool() -> void:
 	var presence := FoleyAudio.player("prop_crew_presence", self)
 	if presence != null:
 		presence.autoplay = true
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		_roof = Node3D.new()
+		_roof.name = "ShoredRoof"
+		_roof.position = CANOPY_CENTRE + Vector3(0.0, ROOF_HEIGHT - CREW_HALF, 0.0)
+		_roof_rest = _roof.position
+		add_child(_roof)
+		return
 	var parts := _parts()
 	if not parts.is_empty():
 		_build_body(parts)
@@ -347,6 +357,12 @@ func knock_prop(collapse_mult := 1.0) -> Node3D:
 	slab.get_parent().remove_child(slab)
 	slab.position = at
 	slab.basis = turn
+	if machine != null:
+		var canopy_mesh: MeshInstance3D = machine.shot()
+		if canopy_mesh != null:
+			canopy_mesh.position = Vector3.ZERO
+			slab.add_child(canopy_mesh)
+		machine.show_load(0.0)
 	if _prop != null:
 		if _prop_from_glb:
 			_prop.rotation.x = PI * 0.4

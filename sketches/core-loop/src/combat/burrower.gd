@@ -126,6 +126,11 @@ func _build_marker() -> void:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		return
 	for part in _parts():
 		if part.name == "BurrowHull":
 			if part.mesh != null and part.mesh.has_meta("bake_safe"):
