@@ -8,6 +8,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Objectives := preload("res://src/core/objectives.gd")
+const Activities := preload("res://src/world/activities.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
@@ -277,7 +278,7 @@ func targets() -> Array[Dictionary]:
 						"icon": Objectives.glyph("find_activity"), "mark": true, "job_step": stop.step, "tag": Objectives.job_tag(stop)})
 				else:
 					for site in unfinished_sites():
-						out.append({"at": site.global_position, "kind": site.id, "activity": String(site.rule.get("cue", {}).get("view", site.id)), "icon": Objectives.glyph("find_activity")})
+						out.append({"at": Activities.goal_of(site), "kind": site.id, "activity": String(site.rule.get("cue", {}).get("view", site.id)), "icon": Objectives.glyph("find_activity")})
 				out.append_array(cage_targets())
 				out.append_array(_pocket_targets_now())
 		"gates":

@@ -936,7 +936,10 @@ func _braced() -> bool:
 	return is_telegraphing() or winding_up()
 
 
+# What feels nothing does not light up either, whoever asks for it: the ball does at the contact, before the hit is judged.
 func flash() -> void:
+	if hit_is_futile({}):
+		return
 	_flush_soa_clocks()
 	var profile: Vector3 = CROWD_HITS[_unit_serial % CROWD_HITS.size()] if _lod_horde_active else SOLO_HIT
 	if _lod_horde_active and _flash == 1.0 and _hit_profile == profile and not _shader_sync_dirty:
@@ -1052,6 +1055,7 @@ func absorbs_hit(_result: Dictionary) -> bool:
 
 
 # An absorbed hit may still take a plate or throw a machine off its hold. This one changes nothing at all.
+# Asked without a result: whether the machine feels nothing at all just now.
 func hit_is_futile(result: Dictionary) -> bool:
 	return result.get("futile", false)
 

@@ -31,9 +31,9 @@ const ROWS := {
 	"mind_side": {"glyph": "cat_damage", "words": "Go under, hit its side"},
 	"mind_weight": {"glyph": "cat_damage", "words": "Hook a hanging weight"},
 	"mind_behind": {"glyph": "cat_mobility", "words": "Get behind the glove"},
-	"shoot_magnets": {"glyph": "fac_fleet", "words": "Shoot magnets, then cockpit"},
-	"slam_caps": {"glyph": "fac_fleet", "words": "Slam caps, then cockpit"},
-	"bait_charge": {"glyph": "fac_fleet", "words": "Bait into walls, then cockpit"},
+	"shoot_magnets": {"glyph": "fac_fleet", "words": "Swing loads into the furnace"},
+	"slam_caps": {"glyph": "fac_fleet", "words": "Roll over the valves"},
+	"bait_charge": {"glyph": "fac_fleet", "words": "Lure him into the wall"},
 	"ram_scooter": {"glyph": "fac_fleet", "words": "Ram the Admiral's scooter"},
 }
 
@@ -78,8 +78,8 @@ const LOST_WORDS := {
 }
 
 const TAGS := {
-	"magnet": "MAGNET",
-	"cap": "VENT CAP",
+	"magnet": "LOAD",
+	"cap": "VALVE",
 	"cockpit": "COCKPIT",
 	"scooter": "SCOOTER",
 	"latch": "HOOK",
@@ -152,9 +152,6 @@ static func lost_words(kind: String) -> String:
 
 const STEPS := {
 	"line_fight": ["latch", "shoot", "core"],
-	"shoot_magnets": ["magnet", "cockpit"],
-	"slam_caps": ["cap", "cockpit"],
-	"bait_charge": ["wall", "cockpit"],
 }
 const COCKPIT_GLYPH := "cat_damage"
 
@@ -303,29 +300,49 @@ class Struggle:
 			struggling = true
 
 
-# The one line a fight writes, for a player who is stuck: once in a fight, and never while a red
-# mark stands on the ground. A line that a mark cuts off before it could be read comes back.
+# The line a fight writes for a player who is stuck: never while a red mark stands on the ground, and each at
+# most once. A boss who leaves fire lying about for long says so in his row ("help_beside_fire"): there only
+# a mark that still warns holds the line back. A fight writes one, or as many as the row allows
+# ("help_lines") when its phases ask for different things. A line that a warning cuts off
+# before it could be read comes back, but not at once, so that it never flickers; one whose phase has
+# ended stays away.
 class StuckLine:
 	extends RefCounted
 
 	const SECONDS := 4.5
 	const READ_SECONDS := 1.5
+	const AWAY_SECONDS := 3.0
 
 	var saying := false
 	var _said := 0.0
-	var _spent := false
+	var _away := 0.0
+	var _spent := {}
+	var _ask := ""
 
 	func begin() -> void:
 		saying = false
 		_said = 0.0
-		_spent = false
+		_away = 0.0
+		_spent = {}
 
-	func step(delta: float, stuck: bool, marked: bool) -> void:
-		var wanted := stuck and not marked and not _spent
+	func step(delta: float, stuck: bool, marked: bool, ask := "", lines := 1) -> void:
+		var was := saying
+		_away = maxf(0.0, _away - delta)
+		if ask != _ask:
+			if saying and (lines > 1 or _said >= READ_SECONDS):
+				_spent[_ask] = true
+			_ask = ask
+			_said = 0.0
+		var open := _spent.size() < lines and not _spent.has(ask)
+		var wanted := stuck and not marked and open and _away == 0.0
 		if saying:
 			_said += delta
 			if _said >= SECONDS or (not wanted and _said >= READ_SECONDS):
-				_spent = true
+				_spent[ask] = true
+				_said = 0.0
+				open = false
 			elif not wanted:
 				_said = 0.0
-		saying = wanted and not _spent
+		saying = wanted and open
+		if was and not saying:
+			_away = AWAY_SECONDS

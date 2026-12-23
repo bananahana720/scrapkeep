@@ -687,6 +687,14 @@ func start_pick_options() -> Array:
 	return (start_pick.get("options", []) as Array).duplicate()
 
 
+# One of the three is always this part. It takes the last place, unless the draw already holds it.
+func hold_in_start_pick(part_id: String) -> void:
+	var options := start_pick_options()
+	if start_pick_pending() and not options.is_empty() and not part_id in options and StartPicks.Parts.has(part_id):
+		options[-1] = part_id
+		start_pick["options"] = options
+
+
 func defer_start_pick() -> void:
 	if start_pick_pending():
 		start_pick["deferred"] = true
