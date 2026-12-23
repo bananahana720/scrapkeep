@@ -1410,6 +1410,73 @@ def lump(out, rng, centre, size, color, col=None):
         convex_solid(col, "col", pts, faces, color)
 
 
+_ICO_PHI = (1.0 + math.sqrt(5.0)) * 0.5
+_ICO_RAW = [
+    (-1.0, _ICO_PHI, 0.0), (1.0, _ICO_PHI, 0.0), (-1.0, -_ICO_PHI, 0.0), (1.0, -_ICO_PHI, 0.0),
+    (0.0, -1.0, _ICO_PHI), (0.0, 1.0, _ICO_PHI), (0.0, -1.0, -_ICO_PHI), (0.0, 1.0, -_ICO_PHI),
+    (_ICO_PHI, 0.0, -1.0), (_ICO_PHI, 0.0, 1.0), (-_ICO_PHI, 0.0, -1.0), (-_ICO_PHI, 0.0, 1.0),
+]
+_ICO_VERTS = [tuple(v / math.sqrt(1.0 + _ICO_PHI * _ICO_PHI) for v in p) for p in _ICO_RAW]
+_ICO_FACES = [
+    (0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11),
+    (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8),
+    (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9),
+    (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1),
+]
+
+
+def _rot_axis(v, axis, angle):
+    """Rodrigues rotation of vector v around unit axis by angle radians."""
+    c, s = math.cos(angle), math.sin(angle)
+    dot = v[0] * axis[0] + v[1] * axis[1] + v[2] * axis[2]
+    cx = axis[1] * v[2] - axis[2] * v[1]
+    cy = axis[2] * v[0] - axis[0] * v[2]
+    cz = axis[0] * v[1] - axis[1] * v[0]
+    return (
+        v[0] * c + cx * s + axis[0] * dot * (1.0 - c),
+        v[1] * c + cy * s + axis[1] * dot * (1.0 - c),
+        v[2] * c + cz * s + axis[2] * dot * (1.0 - c),
+    )
+
+
+def fallen_boulder_world(rng, x, z, ytop_of, size, side, clear_x=6.05):
+    """Returns (world_verts, faces) for a broken, tilted, sunken 12-vertex rock boulder (>8 verts).
+    - Tilted 10-25 deg around a random horizontal axis plus random yaw.
+    - Sunk 1/3 to 1/2 of its true tilted height below the lowest surface point beneath it.
+    - Strictly keeps every vertex outside |x| >= clear_x on its flank."""
+    yaw = rng.uniform(0.0, TAU)
+    tilt = math.radians(rng.uniform(10.0, 25.0))
+    phi = rng.uniform(0.0, TAU)
+    tilt_axis = (math.cos(phi), 0.0, math.sin(phi))
+    pts = []
+    for vx, vy, vz in _ICO_VERTS:
+        k = rng.uniform(0.76, 1.18)
+        px = vx * size[0] * 0.5 * k
+        py = vy * size[1] * 0.5 * k
+        pz = vz * size[2] * 0.5 * k
+        # Slight uneven break on top/bottom facets so stones do not read as symmetrical eggs or sawn slabs.
+        if py > size[1] * 0.18:
+            py *= rng.uniform(0.78, 0.96)
+        p = _rot_axis((px, py, pz), (0.0, 1.0, 0.0), yaw)
+        p = _rot_axis(p, tilt_axis, tilt)
+        pts.append(p)
+    xs_rel = [p[0] for p in pts]
+    cx = x
+    if side < 0 and cx + max(xs_rel) > -clear_x:
+        cx = -clear_x - max(xs_rel)
+    elif side > 0 and cx + min(xs_rel) < clear_x:
+        cx = clear_x - min(xs_rel)
+    min_y = min(p[1] for p in pts)
+    max_y = max(p[1] for p in pts)
+    h = max_y - min_y
+    sink_frac = rng.uniform(0.33, 0.50)
+    # Seat relative to the lowest arch height under the stone's span so no corner floats.
+    y_support = min(ytop_of(cx + min(xs_rel)), ytop_of(cx), ytop_of(cx + max(xs_rel)))
+    cy = y_support - sink_frac * h - min_y
+    world_pts = [(cx + p[0], cy + p[1], z + p[2]) for p in pts]
+    return world_pts, _ICO_FACES
+
+
 def loft_world(d, out, col, slot, outline, zf, zb, color_of):
     """The lofted solid in world axes, to the node's space; the same triangles go to the collider when one is given."""
     n = len(outline)
@@ -1526,22 +1593,40 @@ def build_eye(d, rows, extra, lens, col):
             col.add("col", cap_q, lip_col, up=False)
     top_xs = [p[0] for p in top_poly]
     top_ys = [p[1] for p in top_poly]
-    # Rim stones and low sand drifts on BOTH flanks only; strictly >= 12 m clear across the middle (|x| >= 6.0).
+
+    def ytop_of(wx):
+        return float(np.interp(wx, top_xs, top_ys))
+
+    # Fallen boulder groups on BOTH flanks only (2-3 asymmetric groups per flank with clear gaps);
+    # each group mixes 1 large boulder with 2-3 small ones, tilted 10-25 deg, sunk 1/3-1/2, 12 verts (>8).
+    # Strictly >= 12 m clear across the middle (|x| >= 6.0); solid shape copies drawn vertices identically.
+    flank_groups = {
+        -1.0: [(13.5, -5.5), (27.5, 4.5), (41.5, -2.5)],
+        1.0: [(14.5, 5.0), (31.5, -4.0), (43.5, 2.5)],
+    }
     for side in (-1.0, 1.0):
-        # 10 rim stones clustered along the front/back lips of each flank (x in 9.5 .. leg_out - 3.5).
-        for k in range(10):
-            dist = 9.5 + (leg_out - 13.0) * (k + rng.uniform(0.1, 0.9)) / 10.0
-            x = side * dist
-            sx = rng.uniform(2.2, 4.2)
-            sy = rng.uniform(1.1, 2.5)
-            sz = rng.uniform(2.4, 4.6)
-            # Keep every vertex strictly clear of the 12 m middle lane (|x| >= 6.0).
-            if abs(x) - sx * 0.55 < 6.0:
-                x = side * (6.0 + sx * 0.6)
-            ytop = float(np.interp(x, top_xs, top_ys))
-            z_pos = zc + (fin_half - sz * 0.35 if k % 2 == 0 else -fin_half + sz * 0.35) + rng.uniform(-1.0, 1.0)
-            lump(extra, rng, node_local(d, (x, ytop + sy * 0.25, z_pos)), (sx, sy, sz),
-                 tint(C(rng.choice(tones)), rng.uniform(0.86, 1.05)), col=col)
+        for gdist, gz in flank_groups[side]:
+            gx = side * (gdist + rng.uniform(-1.0, 1.0))
+            gz = max(-fin_half + 3.0, min(fin_half - 3.0, gz + rng.uniform(-1.2, 1.2)))
+            large_sz = (rng.uniform(4.8, 6.4), rng.uniform(2.5, 3.6), rng.uniform(4.2, 5.6))
+            w_pts, faces = fallen_boulder_world(rng, gx, zc + gz, ytop_of, large_sz, side, clear_x=6.05)
+            l_pts = [node_local(d, p) for p in w_pts]
+            b_col = tint(C(rng.choice(tones)), rng.uniform(0.84, 1.04))
+            convex_solid(extra, "enamel", l_pts, faces, b_col)
+            convex_solid(col, "col", l_pts, faces, b_col)
+            n_small = rng.choice((2, 3))
+            a0 = rng.uniform(0.0, TAU)
+            for j in range(n_small):
+                ang = a0 + j * (TAU / n_small) + rng.uniform(-0.45, 0.45)
+                rad = rng.uniform(3.4, 5.3)
+                sx_pos = gx + math.cos(ang) * rad
+                sz_pos = max(-fin_half + 1.8, min(fin_half - 1.8, gz + math.sin(ang) * rad))
+                small_sz = (rng.uniform(1.4, 2.4), rng.uniform(0.9, 1.55), rng.uniform(1.3, 2.3))
+                sw_pts, s_faces = fallen_boulder_world(rng, sx_pos, zc + sz_pos, ytop_of, small_sz, side, clear_x=6.05)
+                sl_pts = [node_local(d, p) for p in sw_pts]
+                s_col = tint(C(rng.choice(tones)), rng.uniform(0.82, 1.06))
+                convex_solid(extra, "enamel", sl_pts, s_faces, s_col)
+                convex_solid(col, "col", sl_pts, s_faces, s_col)
         # 2 low sand drifts along each flank rim, strictly outside the 12 m clear middle.
         for k in range(2):
             sx = rng.uniform(10.0, 14.0)
