@@ -6147,6 +6147,8 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 		return
 	var contact := kind in ["stomp", "ram", "slam"]
 	var db := lerpf(-6.0, 1.0, clampf(force / 30.0, 0.0, 1.0)) if contact else -5.0
+	if contact and _in_fight():
+		db = MixRows.blow_db(force)
 	var sound := "" if contact or not _in_fight() else MixRows.LIGHT_HIT
 	if _on_posture_fight(enemy):
 		play("enemy_struck", db, _posture_note_ratio(enemy), "SFX", sound)

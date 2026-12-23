@@ -15,7 +15,7 @@ const MASTER_CEILING_DB := -1.5
 const LANES := {
 	"warn": {"bus": "SfxWarn"},
 	"hits": {"bus": "SfxHits", "prefixes": ["destructible_"], "sounds": [
-		"hit_thwack", "crit_ping", "kill_pop", "kill_crack", "timber_crack", "shatter", "boss_weak_hit", "pin_double_thwack",
+		"hit_thwack", "ball_blow", "crit_ping", "kill_pop", "kill_crack", "timber_crack", "shatter", "boss_weak_hit", "pin_double_thwack",
 		"rebound_spring_snap", "shell_spring", "bat_return_clang", "zap_hum", "slag_sizzle",
 		"slam_boom", "core_slam", "smash_crack", "womp", "land_thud", "hop", "ride_ledge_scuff",
 		"armor_crack", "armor_deflect", "armor_holds", "armor_gives", "breach_crack", "cracked_wall_crumble",
@@ -115,7 +115,7 @@ const CROWD_SOUNDS := ["weapon_zap", "hit_thwack", "clank", "scrap_tick", "cog_t
 	"dash_whoosh", "near_whoosh", "kest_kick_thump", "rarity_tick", "panel_note", "shell_spring", "land_thud", "hop",
 	"pin_double_thwack", "rebound_spring_snap", "kest_snare_crack", "cracked_wall_crumble",
 	"synergy_hit", "breach_crack",
-	"hit_tick", "reclaim_tick", "shot_click", "cable_click", "near_air", "land_tap", "boost_air", "kill_crack", "timber_crack"]
+	"hit_tick", "reclaim_tick", "shot_click", "cable_click", "near_air", "land_tap", "boost_air", "ball_blow", "kill_crack", "timber_crack"]
 # What gives way to what: a warning to nothing, a blow of the ball to warnings, everything else to both.
 const RANK_WARNING := 2
 const RANK_BLOW := 1
@@ -154,6 +154,7 @@ const FIGHT_PARTS := {
 	"fleet_motif": {"silent": true},
 	"kill_pop": {"as": "kill_crack"},
 	"destructible_timber": {"as": "timber_crack"},
+	"enemy_struck/hit_thwack": {"as": "ball_blow"},
 	"enemy_struck/womp": {"hard": true},
 	"enemy_struck/grown_crack": {"silent": true},
 	"enemy_struck/grown_tail": {"silent": true},
@@ -164,6 +165,8 @@ const LIGHT_HIT := "hit_tick"
 const HARD_BLOW_FORCE := 24.0
 # The body of a blow plays with the frame's other hits, a moment after the blow is told.
 const HARD_BLOW_S := 0.1
+# The ball's own blow in a fight: soft to nearly hard, and the step up to a hard one.
+const BLOW_DB := {"soft": -5.0, "firm": -2.5, "hard": 1.0}
 
 # Several attacks at once (warning_queue.gd). `full` voices are heard in full, the rest `back_db` lower. Warnings of one
 # kind that start within `together_s` are one voice when they come from one side of the ball (`same_side_deg` apart at most). A name speaks for a mark this near to it (`same_place_m`). What comes first
@@ -175,6 +178,12 @@ const WARNING_FREE_S := 0.12
 
 static func fight_part(kind: String, sound: String) -> Dictionary:
 	return FIGHT_PARTS.get("%s/%s" % [kind, sound], FIGHT_PARTS.get(sound, {}))
+
+
+static func blow_db(force: float) -> float:
+	if force >= HARD_BLOW_FORCE:
+		return BLOW_DB["hard"]
+	return lerpf(BLOW_DB["soft"], BLOW_DB["firm"], maxf(force, 0.0) / HARD_BLOW_FORCE)
 
 
 static func rank_of(sound: String, warning: bool) -> int:
@@ -194,7 +203,7 @@ const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwa
 	"motif_accumulate_tally": 1, "motif_accumulate_cannon": 1, "motif_accumulate_patch": 1,
 	"bat_return_clang": 2,
 	"kindness_chime": 1, "quick_sync_horn": 1, "shift_over_sigh": 1,
-	"kill_crack": 3, "timber_crack": 2, "hit_tick": 1, "reclaim_tick": 1, "shot_click": 1, "cable_click": 1, "near_air": 1, "land_tap": 1, "boost_air": 1, "smash_breath": 1,
+	"ball_blow": 3, "kill_crack": 3, "timber_crack": 2, "hit_tick": 1, "reclaim_tick": 1, "shot_click": 1, "cable_click": 1, "near_air": 1, "land_tap": 1, "boost_air": 1, "smash_breath": 1,
 	"rail_rise": 1, "rail_sink": 1}
 const MIN_GAP_MS := {"weapon_zap": 120, "scrap_tick": 115, "cog_tick": 135, "enemy_arrive": 200, "hit_thwack": 75, "land_thud": 80, "kill_pop": 45,
 	"synergy_hit": 380, "breach_crack": 160, "shell_spring": 220, "rebound_spring_snap": 220, "boss_weak_hit": 140,
@@ -203,7 +212,7 @@ const MIN_GAP_MS := {"weapon_zap": 120, "scrap_tick": 115, "cog_tick": 135, "ene
 	"grown_sub": 60, "grown_crack": 60, "grown_tail": 120, "grown_rattle": 120,
 	"achievement_chime": 400, "rescue_fanfare": 400, "clank": 140, "bat_return_clang": 70, "rarity_tick": 45,
 	"menu_move": 45, "menu_confirm": 90, "menu_back": 90, "verb_fail": 150, "gauge_dry_click": 120, "marble_tick_ladder": 60,
-	"kill_crack": 45, "timber_crack": 60, "hit_tick": 75, "reclaim_tick": 60, "shot_click": 120, "cable_click": 110, "near_air": 120, "land_tap": 80,
+	"ball_blow": 75, "kill_crack": 45, "timber_crack": 60, "hit_tick": 75, "reclaim_tick": 60, "shot_click": 120, "cable_click": 110, "near_air": 120, "land_tap": 80,
 	"rail_rise": 250, "rail_sink": 250,
 	"drop_thud": 120, "fender_skin": 60, "drop_whiff": 200, "guard_creak": 700, "beacon_open_chime": 400, "callout_warden_chime": 300,
 	"flood_drop": 60, "fleet_anvil_brass_drop": 60, "lightning_strike": 60, "rockfall_boom": 60, "crater_crump_sub_boom": 60,

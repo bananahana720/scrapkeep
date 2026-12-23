@@ -85,7 +85,7 @@ func _rows() -> void:
 	_t.check("the low check hears a low sound", _low_share(SfxBank.samples("land_thud")) > 0.5)
 	for key in MixRows.FIGHT_PARTS:
 		var id: String = MixRows.FIGHT_PARTS[key].get("as", "")
-		if id == "":
+		if id in ["", "ball_blow"]:
 			continue
 		var buf := SfxBank.samples(id)
 		_t.check("%s leaves the lows alone and is short" % id, _low_share(buf) <= LOW_SHARE and buf.size() <= LONGEST_S * Harmony.RATE,
@@ -102,14 +102,14 @@ func _share() -> void:
 	var half: float = float(_audio.grid_unit(2)) / Harmony.RATE
 	_t.eq("a small sound has its place", _heard("scrap_collected", "scrap_tick"), ["scrap_tick"])
 	_t.eq("another small one in the same half beat has none", _heard("cogs_collected", "cog_tick", half * 0.5), [])
-	_t.eq("a blow of the ball sounds all the same", _heard("enemy_struck", "hit_thwack", 0.0), ["hit_thwack"])
+	_t.eq("a blow of the ball sounds all the same", _heard("enemy_struck", "hit_thwack", 0.0), ["ball_blow"])
 	_t.eq("the next half beat is free again", _heard("cogs_collected", "cog_tick", half * 0.6), ["cog_tick"])
 
 
 func _warning_first() -> void:
 	_t.eq("a warning sounds", _heard("threat_instant", "threat_tick"), ["threat_tick"])
 	_t.eq("nothing small starts with it", _heard("scrap_collected", "scrap_tick", MixRows.WARNING_FREE_S * 0.5), [])
-	_t.eq("a blow does", _heard("enemy_struck", "hit_thwack", 0.0), ["hit_thwack"])
+	_t.eq("a blow does", _heard("enemy_struck", "hit_thwack", 0.0), ["ball_blow"])
 	_t.eq("after its start the small ones are back", _heard("scrap_collected", "scrap_tick", MixRows.WARNING_FREE_S), ["scrap_tick"])
 
 
@@ -129,12 +129,25 @@ func _body_of(kind: String, force: float) -> Array:
 	return _heard("enemy_struck", "womp", 0.02)
 
 
+func _after_a_bolt() -> Array:
+	_audio.clock += 10.0
+	_game.ctx.events.enemy_struck.emit(_target, "turret", 5.0)
+	_audio.clock += 0.02
+	_audio.cue_log.clear()
+	_game.ctx.events.enemy_struck.emit(_target, "ram", 20.0)
+	return _audio.cue_log.filter(func(c): return c[0] == "enemy_struck" and c[2] == "now" and c[1] == "ball_blow").map(func(c): return c[1])
+
+
 func _hard_blows() -> void:
 	_target = Node3D.new()
 	root.add_child(_target)
 	_t.eq("a hard ram has its deep body", _body_of("ram", MixRows.HARD_BLOW_FORCE), ["womp"])
 	_t.eq("an ordinary one has not", _body_of("ram", MixRows.HARD_BLOW_FORCE - 1.0), [])
 	_t.eq("nor has a hard shot", _body_of("turret", MixRows.HARD_BLOW_FORCE + 10.0), [])
+	var hard: float = MixRows.HARD_BLOW_FORCE
+	_t.check("a harder blow is louder, and the step to a hard one is the largest",
+		MixRows.blow_db(0.0) < MixRows.blow_db(hard * 0.5) and MixRows.blow_db(hard) - MixRows.blow_db(hard - 0.01) > MixRows.blow_db(hard - 0.01) - MixRows.blow_db(0.0))
+	_t.eq("a bolt just before does not take the ball's place", _after_a_bolt(), ["ball_blow"])
 	_t.eq("the deep sound of anything else is left alone", _heard("slammed", "womp"), ["womp"])
 	_target.free()
 
