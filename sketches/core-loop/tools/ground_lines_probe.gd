@@ -111,7 +111,7 @@ func _wait_park_ready(stage: int) -> bool:
 		await process_frame
 		if terrain.rows_ready(stage) and terrain.is_ready(stage):
 			var pg = terrain.park_ground(stage)
-			if pg != null and pg.tiles.size() == ParkTerrain.TILE_COUNT and pg._floors.size() == ParkTerrain.TILE_COUNT:
+			if pg != null and pg.tiles.size() == ParkTerrain.TILE_COUNT and _tile_floor(pg, 0) != null:
 				for _k in 8:
 					await physics_frame
 				return true
@@ -236,13 +236,25 @@ func _find_open_spots(terrain, pg, space: PhysicsDirectSpaceState3D) -> Array[Di
 	return out
 
 
+func _tile_floor(pg, idx: int) -> HeightMapShape3D:
+	if idx < 0 or idx >= pg.tiles.size():
+		return null
+	var body: StaticBody3D = pg.tiles[idx]
+	if body == null:
+		return null
+	for child: Node in body.get_children():
+		if child is CollisionShape3D and (child as CollisionShape3D).shape is HeightMapShape3D:
+			return (child as CollisionShape3D).shape as HeightMapShape3D
+	return null
+
+
 func _check_spot(terrain, pg, space: PhysicsDirectSpaceState3D, axis: String, line_idx: int, seg: int, line_coord: float, pos2: Vector2, dir: Vector3) -> Dictionary:
 	var tx_a: int = line_idx - 1 if axis == "x" else seg
 	var ty_a: int = seg if axis == "x" else line_idx - 1
 	var tx_b: int = line_idx if axis == "x" else seg
 	var ty_b: int = seg if axis == "x" else line_idx
-	var hm_a: HeightMapShape3D = pg._floors[ty_a * TILES_PER_SIDE + tx_a]
-	var hm_b: HeightMapShape3D = pg._floors[ty_b * TILES_PER_SIDE + tx_b]
+	var hm_a: HeightMapShape3D = _tile_floor(pg, ty_a * TILES_PER_SIDE + tx_a)
+	var hm_b: HeightMapShape3D = _tile_floor(pg, ty_b * TILES_PER_SIDE + tx_b)
 	if hm_a == null or hm_b == null:
 		return {}
 	var local_idx: int = clampi(roundi(((pos2.y if axis == "x" else pos2.x) - (-HALF + float(seg) * TILE_M)) / STEP), 0, TILE_SIDE - 1)
