@@ -259,6 +259,10 @@ func _ride(tube: WaterTube) -> void:
 
 
 # Reproduce a slow entry that falls away from the outside wall in the elbow.
+func _up_the_bore(push: Vector3, bore: Basis) -> bool:
+	return push.y > 0.0 and push.normalized().dot(bore.z) > 0.999
+
+
 func _slip(tube: WaterTube) -> void:
 	var way := tube.course
 	var ride := _start(way, 0.0, 14.0, 5046.25)
@@ -266,7 +270,12 @@ func _slip(tube: WaterTube) -> void:
 	var station := way.straight + way.bend_r * PI / 2.0
 	var prev := way.frame(station).origin
 	var falling := Vector3.DOWN * 12.0
-	t.check("a slipping ball gets only lift", tube.push(prev, falling).normalized() == Vector3.UP)
+	# The current takes it on up the bore: it lifts, and it never moves the line the player holds
+	# across the bore.
+	var bore := way.frame(station).basis
+	var push := tube.push(prev, falling)
+	t.check("a slipping ball is carried up the bore", _up_the_bore(push, bore), "%s along %s" % [push, bore.z])
+	t.check("plant: a push across the bore is not that", not _up_the_bore(push + bore.x * push.length() * 0.2, bore))
 	ball.reset_to(prev, falling)
 	var over := -1.0
 	var out := -1.0
@@ -302,7 +311,7 @@ func _current(tube: WaterTube) -> void:
 			at.y = way.bed(at) + Tuning.RADIUS + 0.16
 			ride.ball.reset_to(at, way.first.z * speed)
 			ride.ball.source.hold.move = holds[label]
-			ride.merge({"label": "%s from %d m/s" % [label, int(speed)], "slow": INF, "where": 0.0, "last": at}, true)
+			ride.merge({"label": "%s from %d m/s" % [label, int(speed)], "slow": INF, "where": 0.0, "bore": true, "last": at, "path": []}, true)
 			rides.append(ride)
 	for tick in 20 * Engine.physics_ticks_per_second:
 		await physics_frame
@@ -311,15 +320,26 @@ func _current(tube: WaterTube) -> void:
 				continue
 			var ball: Player = ride.ball
 			var p := ball.shown_position()
-			ball.add_external_accel(tube.push(p, ball.state.velocity))
+			var push := tube.push(p, ball.state.velocity)
+			ball.add_external_accel(push)
+			if tick % (Engine.physics_ticks_per_second / 4) == 0:
+				var here := way.locate(p)
+				var along: Vector3 = way.frame(here.x).basis.z
+				ride.path.append("%.2f s: %d m, %.1f m/s (%.1f onwards), %.1f across %.1f up, pushed %.0f%s%s" % [
+					float(tick) / Engine.physics_ticks_per_second, int(here.x), ball.state.velocity.length(),
+					ball.state.velocity.dot(along), here.y, here.z, push.length(),
+					", on its floor" if ball.state.grounded else "", "" if way.contains(p) else ", outside the bore"])
 			if way.leaves(ride.last, p):
 				ride.out = float(tick) / Engine.physics_ticks_per_second
 			elif ball.state.velocity.length() < ride.slow:
 				ride.slow = ball.state.velocity.length()
 				ride.where = way.locate(p).x
+				ride.bore = way.contains(p)
 			ride.last = p
 	for ride in rides:
 		t.check("%s, %s: through at 8 m/s or more" % [tube.name, ride.label], ride.out > 0.0 and ride.slow >= 8.0,
-			"slowest %.1f m/s at %d m, out after %.1f s" % [ride.slow, int(ride.where), ride.out])
+			"slowest %.1f m/s at %d m%s, out after %.1f s" % [ride.slow, int(ride.where), "" if ride.bore else " outside the bore", ride.out])
+		if ride.out <= 0.0 or ride.slow < 8.0:
+			print("SLOWEST %s, %s at %d Hz:\n  %s" % [tube.name, ride.label, Engine.physics_ticks_per_second, "\n  ".join(ride.path)])
 		ride.ball.queue_free()
 	await physics_frame
