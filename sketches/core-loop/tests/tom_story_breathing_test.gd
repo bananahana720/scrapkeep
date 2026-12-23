@@ -295,8 +295,8 @@ func _check_w2_w3_act_briefings() -> void:
 	_t.check("Stage 3 first entry opens with PrologueRows.for_world(2)[0]",
 		_bubble.visible and _bubble.text == "%s: %s" % [w2_rows[0]["speaker"], w2_rows[0]["text"]],
 		"bubble '%s'" % _bubble.text)
-	_t.check("Stage 3 exchange bundles 3 act rows before zone exchange",
-		_bubble._exchange.size() == w2_rows.size() + 3 and _bubble._exchange[1] == w2_rows[1] and _bubble._exchange[2] == w2_rows[2],
+	_t.check("Stage 3 opens with 4 boxes, the act rows before the zone exchange",
+		_bubble._exchange.size() == 4 and _bubble._exchange.slice(0, w2_rows.size()) == w2_rows,
 		"exchange size %d" % _bubble._exchange.size())
 	_bubble.dismiss_exchange()
 
@@ -318,8 +318,8 @@ func _check_w2_w3_act_briefings() -> void:
 	_t.check("Stage 5 first entry opens with PrologueRows.for_world(3)[0]",
 		_bubble.visible and _bubble.text == "%s: %s" % [w3_rows[0]["speaker"], w3_rows[0]["text"]],
 		"bubble '%s'" % _bubble.text)
-	_t.check("Stage 5 exchange bundles 3 act rows before zone exchange",
-		_bubble._exchange.size() == w3_rows.size() + 3 and _bubble._exchange[1] == w3_rows[1] and _bubble._exchange[2] == w3_rows[2],
+	_t.check("Stage 5 opens with 5 boxes, the act rows before the zone exchange",
+		_bubble._exchange.size() == 5 and _bubble._exchange.slice(0, w3_rows.size()) == w3_rows,
 		"exchange size %d" % _bubble._exchange.size())
 	_bubble.dismiss_exchange()
 

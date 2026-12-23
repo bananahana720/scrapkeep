@@ -40,6 +40,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.warden_engaged.connect(func(_stage: int): _fight = true)
 	ctx.events.beacon_unsealed.connect(func(_stage: int): _fight = false)
 	ctx.deep_beat.freed.connect(_on_freed)
+	ctx.deep_beat.struck.connect(_on_struck)
 
 
 func _notification(what: int) -> void:
@@ -135,6 +136,12 @@ func sure(row: Dictionary) -> bool:
 # Whether this player has yet to see the beat free something here.
 func owed(row: Dictionary) -> bool:
 	return row.get("until_seen", false) and not seen_before.call(SEEN_KEY + String(row["id"]))
+
+
+# The player has felt it only once both blows have landed.
+func _on_struck(blow: int, _beat: Dictionary) -> void:
+	if blow == 2:
+		ctx.events.moment_seen.emit("beat_felt", {})
 
 
 # What came loose gets no second beat in this stage, seen or not. It stays owed until the player saw it.
