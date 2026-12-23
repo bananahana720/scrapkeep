@@ -6,7 +6,8 @@ extends SceneTree
 # Mistimed rolls (slam too early, too late, not at all, off the lane) are thrown too: a miss may cost the lift, never
 # the ball's speed. Then one whole fight, from the first slam to the open gate.
 # A person comes in at an angle and from the side, so those rolls are thrown as well.
-# `-- skip0`, `-- skip1`, `-- slants`, `-- sides`, `-- misses`, `-- ore`, `-- retry` or `-- fight` runs one part.
+# Before all that, balls roll over the lid he waits under, and nobody is hit.
+# `-- hz=60` runs another clock. `-- lid`, `-- skip0`, `-- skip1`, `-- slants`, `-- sides`, `-- misses`, `-- ore`, `-- retry` or `-- fight` runs one part.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -40,6 +41,9 @@ const SIDES := [[36.0, 14.0], [38.0, 24.0], [44.0, 14.0], [58.0, 24.0]]
 const SIDE_START := 42.0
 const SIDE_SECONDS := 4.0
 const SLOW := 6.0
+# Over the closed lid: speeds, and how far beside its middle.
+const LID_SPEEDS := [5.0, 14.0, 24.0, 34.0]
+const LID_LANES := [0.0, 0.7, -1.5]
 # The game holds any slam that lands flat: on the bare ground beside the ramp the ball is this slow for 0.46 s,
 # and a little longer when it lands facing uphill.
 const SLAM_PIN := 0.55
@@ -79,14 +83,20 @@ var pit
 
 
 func _initialize() -> void:
+	var parts: Array = OS.get_cmdline_user_args()
+	for arg: String in parts:
+		if arg.begins_with("hz="):
+			Engine.physics_ticks_per_second = int(arg.trim_prefix("hz="))
+	parts = parts.filter(func(arg: String): return not arg.begins_with("hz="))
 	await _open()
 	if t.check("the Pit's Warden rides the hoist", pit != null):
-		var parts := OS.get_cmdline_user_args()
 		if parts.is_empty() or "seated" in parts:
 			_seated()
 		# Before anything rolls in: a ball within CALL_REACH wakes the Warden for the rest of the run.
 		if parts.is_empty() or "wake" in parts:
 			await _wakes()
+		if parts.is_empty() or "lid" in parts:
+			await _lid()
 		if parts.is_empty() or "rolls" in parts:
 			await _rolls()
 		for skip in pit.rig.skips.size():
@@ -415,6 +425,40 @@ func _throw(skip: int, speed: float, lane: float, way: String, keep := false, sl
 			"slowest %.2f m/s at %s, ram cut %.2f" % [watch.slowest, watch.where, run["cut"]])
 	watch.free()
 	return run
+
+
+# He waits right under the deck. A ball that crosses the closed lid touches nobody there.
+func _lid() -> void:
+	_say_dish("lid")
+	var wrong := []
+	var hits := []
+	var count := func(enemy: Node3D, kind: String, _force: float) -> void: hits.append("%s %s" % [enemy.kind, kind])
+	player.struck.connect(count)
+	for speed: float in LID_SPEEDS:
+		for lane: float in LID_LANES:
+			for k in 4:
+				_fresh()
+				hits.clear()
+				var out := Vector3.FORWARD.rotated(Vector3.UP, (k + 0.5) * TAU / 4.0)
+				var from: Vector3 = pit.rig.global_position + out * (Rig.DECK_RADIUS - 3.0) + out.cross(Vector3.UP) * lane
+				from.y = pit.rig.surface(from.x, from.z) + 1.05
+				player.source.hold = {"move": Vector2(0, 1)}
+				player.reset_to(from, -out * speed)
+				game.camera.snap(-out)
+				var met := 0
+				var crossed := false
+				for i in roundi(6.0 * Engine.physics_ticks_per_second):
+					await physics_frame
+					met += int(player.body().touching(warden))
+					crossed = (player.shown_position() - pit.rig.global_position).dot(out) < -4.0
+					if crossed:
+						break
+				if not hits.is_empty() or met > 0 or not crossed or pit.hoist.height > 0.0:
+					wrong.append("%.0f m/s, lane %+.1f, from %d: hits %s, %d ticks against him, crossed %s, cage %.2f up" % [speed, lane, k * 90 + 45, hits,
+						met, crossed, pit.hoist.height])
+	player.struck.disconnect(count)
+	print("lid at %d Hz: %d rolls, %d went wrong" % [Engine.physics_ticks_per_second, LID_SPEEDS.size() * LID_LANES.size() * 4, wrong.size()])
+	t.eq("a ball that crosses the closed lid hits nobody under it", wrong, [])
 
 
 # A ball that only rolls through, on the main line or the second skip's, passes over the iron and keeps going.
