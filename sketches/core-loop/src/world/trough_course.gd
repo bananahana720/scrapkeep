@@ -56,6 +56,14 @@ const CRUSH_TOSS := 14.0
 const NEAR_M := 60.0
 # A half that lands across the way of the ball within this long bursts as if it had landed on it.
 const LENS_UNDER_M := 0.5
+# What lies on the ground stays a body for a slow ball. From this speed on it goes to pieces before a blow that would
+# take more than this share of the speed.
+const RAMS_MPS := 11.5
+const RAM_TAKES := 0.05
+const RAM_LOOK_TICKS := 3.0
+const RAM_TOUCH_M := 0.05
+# Only what has come down of the trough is on this layer, so that the look ahead sees nothing else.
+const WRECK_LAYER := 1 << 24
 const LAND_LOOK_S: Array[float] = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
 
 # Makes the node that shows the flood. Presentation sets it, so a game without pictures runs the same ride.
@@ -80,6 +88,7 @@ var _task := -1
 var _baked := {}
 var _recock := 0.0
 var _owed := 0
+var _ram_shape := SphereShape3D.new()
 var _groaned := false
 var _lift := Vector3.INF
 var _lift_armed := false
@@ -328,6 +337,8 @@ func _attach() -> void:
 	_burst.setup(trough, _baked.burst, _timber, _ground)
 	if _bridge != null:
 		_bridge.bursts = _bursts
+		_bridge.mark_wrecks(WRECK_LAYER)
+	_ram_shape.radius = TroughRide.BALL_M + RAM_TOUCH_M
 	_deck = deck
 	add_child(_deck)
 	if _timber != null:
@@ -389,6 +400,7 @@ func _build_span(i: int, shell: ShaderMaterial) -> Span:
 		span.halves.append(node)
 		span.rests.append(rest)
 		var wreck := _solid("Wreck%d" % (half + 1), baked[0])
+		wreck.collision_layer |= WRECK_LAYER
 		(wreck.get_child(0) as CollisionShape3D).disabled = true
 		span.add_child(wreck)
 		wreck.transform = rest
@@ -549,6 +561,7 @@ func _physics_process(delta: float) -> void:
 	_step_falls(delta)
 	if _bridge != null:
 		_bridge.step(delta, model)
+	_ram(delta)
 	var ball: Vector3 = _ctx.player.ball_position()
 	_aim_lift()
 	_tell_the_screen(model.phase == TroughRide.RUNNING and not model.finished())
@@ -715,6 +728,63 @@ func _bursts(reach: Vector2, stands: Transform3D, now: Transform3D, lands: bool)
 	for enemy in under:
 		_crush(enemy, now.origin)
 	return true
+
+
+# Speed is never lost on a piece of rotten timber: one that has landed goes to pieces under a fast ball that hits it.
+func _ram(delta: float) -> void:
+	var velocity: Vector3 = _ctx.player.state.velocity
+	if velocity.length() < RAMS_MPS:
+		return
+	var wreck := _rammed(velocity, velocity * delta * RAM_LOOK_TICKS)
+	if wreck == null:
+		return
+	for i in _spans.size():
+		var half := _spans[i].wrecks.find(wreck) if _spans[i] != null else -1
+		if half >= 0:
+			_shatter(_half_reach(i, half), Transform3D(Basis.IDENTITY, trough.line.at(_half_middle(i, half))), _spans[i].halves[half], wreck)
+			return
+	var piece = _bridge.piece_of(wreck) if _bridge != null else null
+	if piece != null:
+		_shatter(piece.reach, piece.stands, piece.node, wreck)
+
+
+# The piece on the ground that would slow the ball on this way, or null. The look along the way does not see what the
+# ball touches already, so that is asked first.
+func _rammed(velocity: Vector3, way: Vector3) -> StaticBody3D:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _ram_shape
+	query.collision_mask = WRECK_LAYER
+	query.transform.origin = _ctx.player.ball_position()
+	var space := get_world_3d().direct_space_state
+	var hit := space.get_rest_info(query)
+	if hit.is_empty() or blow_takes(velocity, hit.normal) < RAM_TAKES:
+		query.motion = way
+		var free := space.cast_motion(query)
+		if free.is_empty() or free[1] >= 1.0:
+			return null
+		query.transform.origin += way * free[1]
+		query.motion = Vector3.ZERO
+		hit = space.get_rest_info(query)
+	if hit.is_empty() or blow_takes(velocity, hit.normal) < RAM_TAKES:
+		return null
+	return instance_from_id(hit.collider_id) as StaticBody3D
+
+
+# The share of its speed a ball loses on a face with this normal. Under a face that leans over it the ball cannot give
+# way downwards, the ground is there: it is stopped as by an upright one.
+static func blow_takes(velocity: Vector3, normal: Vector3) -> float:
+	if normal.y < 0.0:
+		velocity.y = 0.0
+		normal.y = 0.0
+	var into := maxf(-velocity.normalized().dot(normal.normalized()), 0.0)
+	return 1.0 - sqrt(maxf(1.0 - into * into, 0.0))
+
+
+func _shatter(reach: Vector2, stands: Transform3D, node: Node3D, wreck: StaticBody3D) -> void:
+	_burst.burst(reach, stands, node.transform, _ctx.player.ball_position(), _ctx.player.state.velocity)
+	node.visible = false
+	(wreck.get_child(0) as CollisionShape3D).disabled = true
+	_ctx.events.world_fact.emit("trestle_wrecked", _ctx.player.ball_position() + Vector3.UP * 2.0)
 
 
 func _enemies_under(reach: Vector2, stands: Transform3D, now: Transform3D) -> Array[Node3D]:
