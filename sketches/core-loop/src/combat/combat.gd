@@ -5994,6 +5994,7 @@ func _on_stage_entered(_stage: int, _retry: bool) -> void:
 	last_burst = {}
 	_since_slingshot = INF
 	_rebuild_patterns()
+	consumables.lay_again()
 
 
 func _on_player_died() -> void:
