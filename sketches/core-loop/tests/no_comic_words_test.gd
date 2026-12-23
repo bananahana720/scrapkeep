@@ -31,6 +31,8 @@ func _physics_process(_delta: float) -> bool:
 		return false
 	_ticks += 1
 	if _ticks == 1:
+		_game.ctx.calm = true
+		_game.flow.press_start()
 		_game.flow.choose_class(0)
 		_game.run.set_max_hp(99999.0)
 		return false
@@ -81,6 +83,7 @@ func _check_effects() -> void:
 
 # A plated machine ahead of the ball takes a blow its armour resists and one it gives way to.
 func _check_armour() -> void:
+	_t.check("guard: the run is in play, so a read is recorded", _game.flow.in_play())
 	var terrain = _game.ctx.terrain
 	var ahead: Vector3 = terrain.spawn_point(1) + terrain.entry_heading(1) * 14.0
 	var side: Vector3 = Vector3.UP.cross(terrain.entry_heading(1)).normalized() * 6.0
