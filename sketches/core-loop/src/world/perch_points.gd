@@ -87,7 +87,7 @@ static func ledge_zones(park: Dictionary) -> Array:
 		if zone.has("a"):
 			out.append(["", zone])
 	for row: Dictionary in park.get("park_rows", []):
-		if row["element"] == "ground" or row["element"] == "anchor_field" or String(row.get("stamp", "")) != "":
+		if String(row["element"]) in ["ground", "anchor_field"] or String(row.get("stamp", "")) != "":
 			continue
 		out.append([String(row["id"]), _rect_zone(row)])
 	var mark: Dictionary = park.get("landmark", {})
@@ -107,7 +107,7 @@ static func ledge_clear(zones: Array, p: Vector2, own := "") -> bool:
 static func _zone_list(zones: Array, own := "") -> Array:
 	var hit: Array = []
 	for entry: Array in zones:
-		if own == "" or entry[0] != own:
+		if own == "" or String(entry[0]) != own:
 			hit.append(entry[1])
 	return hit
 
@@ -151,8 +151,8 @@ static func patched_ledges(park: Dictionary, ground: Callable, bare_found: Array
 			if p.distance_to(Vector2(disc.x, disc.y)) <= disc.z + REACH_M:
 				return true
 		return false
-	var out := bare_found.filter(func(top: Vector4) -> bool: return not near.call(Vector2(top.x, top.z)))
-	out.append_array(found(park, ground, func(p: Vector2) -> bool: return not near.call(p)))
+	var out := bare_found.filter(func(top: Vector4) -> bool: return not bool(near.call(Vector2(top.x, top.z))))
+	out.append_array(found(park, ground, func(p: Vector2) -> bool: return not bool(near.call(p))))
 	return thin(out)
 
 
@@ -173,7 +173,7 @@ static func found(park: Dictionary, ground: Callable, skip := Callable()) -> Arr
 					var top := _ring_top(p, ground)
 					if top.x != INF:
 						found.append(top)
-		elif LEDGE_ELEMENTS.has(String(row["element"])) and String(row.get("stamp", "")) == "" and row.get("y") == null:
+		elif LEDGE_ELEMENTS.has(String(row["element"])) and String(row.get("stamp", "")) == "" and typeof(row.get("y")) == TYPE_NIL:
 			var size: Array = row["size"]
 			var rise := float(size[1])
 			var at := Vector2(float(row["at"][0]), float(row["at"][1]))
@@ -211,7 +211,7 @@ static func _ring_top(p: Vector2, ground: Callable) -> Vector4:
 	var none := Vector4(INF, INF, INF, INF)
 	var c := float(ground.call(p.x, p.y))
 	var base := c
-	for radius in RINGS:
+	for radius: float in RINGS:
 		var low := c
 		for k in RING_STEPS:
 			var a := TAU * k / RING_STEPS
@@ -225,7 +225,7 @@ static func _ring_top(p: Vector2, ground: Callable) -> Vector4:
 		return none
 	var lo := c
 	var hi := c
-	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		var g := float(ground.call(p.x + corner.x * DECK_HALF, p.y + corner.y * DECK_HALF))
 		lo = minf(lo, g)
 		hi = maxf(hi, g)
@@ -263,10 +263,10 @@ static func _samples(row: Dictionary) -> Array:
 			continue
 		for i in range(int(2.0 * hl / BELT_STEP_M) + 1):
 			var a := -hl + i * BELT_STEP_M
-			for sign_w in [-1.0, 1.0]:
+			for sign_w: float in [-1.0, 1.0]:
 				out.append(at + along * a + across * (sign_w * hw))
 		for j in range(int(2.0 * hw / BELT_STEP_M) + 1):
 			var b := -hw + j * BELT_STEP_M
-			for sign_l in [-1.0, 1.0]:
+			for sign_l: float in [-1.0, 1.0]:
 				out.append(at + along * (sign_l * hl) + across * b)
 	return out

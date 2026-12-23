@@ -26,4 +26,4 @@ const AFTER_WARDEN := {}
 
 # Whether trigger_event() starts this row in this park.
 static func answers(map_id: String, id: String) -> bool:
-	return not OFF.get(map_id, []).has(id) or BY_HAND.get(map_id, []).has(id)
+	return not (OFF.get(map_id, []) as Array).has(id) or (BY_HAND.get(map_id, []) as Array).has(id)

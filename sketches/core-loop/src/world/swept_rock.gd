@@ -16,13 +16,13 @@ var marks := PackedVector2Array()
 func join(a: PackedVector3Array, b: PackedVector3Array, along: Vector2, flip: bool, closed := true) -> void:
 	var count := a.size()
 	for i in (count if closed else count - 1):
-		var k := (i + 1) % count
-		var quad := [a[i], a[k], b[k], b[i]]
+		var k := posmod(i + 1, count)
+		var quad := PackedVector3Array([a[i], a[k], b[k], b[i]])
 		var at := [Vector2(along.x, float(i) / count), Vector2(along.x, float(i + 1) / count),
 			Vector2(along.y, float(i + 1) / count), Vector2(along.y, float(i) / count)]
-		for tri in ([[0, 1, 2], [0, 2, 3]] if flip else [[0, 2, 1], [0, 3, 2]]):
-			var n: Vector3 = (quad[tri[2]] - quad[tri[0]]).cross(quad[tri[1]] - quad[tri[0]]).normalized()
-			for c in tri:
+		for tri: Array in ([[0, 1, 2], [0, 2, 3]] if flip else [[0, 2, 1], [0, 3, 2]]):
+			var n: Vector3 = (quad[int(tri[2])] - quad[int(tri[0])]).cross(quad[int(tri[1])] - quad[int(tri[0])]).normalized()
+			for c: int in tri:
 				faces.append(quad[c])
 				normals.append(n)
 				marks.append(at[c])

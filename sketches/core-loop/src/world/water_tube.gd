@@ -258,7 +258,7 @@ class Course extends RefCounted:
 			var size := half(at[j])
 			for i in SIDES + 1:
 				var q := TAU * i / SIDES
-				points.append(ring_at[i % SIDES])
+				points.append(ring_at[posmod(i, SIDES)])
 				normals.append((facing * Vector3(-sin(q) / size.x, cos(q) / size.y, 0.0)).normalized())
 				marks.append(Vector2(at[j], float(i) / SIDES))
 				rounds.append(Vector2(round_m(at[j]), 0.0))
@@ -1013,7 +1013,7 @@ static func _face(way: Course, s: float, row: PackedVector3Array, rock: SweptRoc
 	for i in last + 1:
 		var q := PI * 0.5 * (2.0 * i / last - 1.0)
 		var rim := Vector3(sin(q) * size.x, cos(q) * size.y + way.lift(s), 0.0)
-		var k := mini(i / FACE_FINE, row.size() - 2)
+		var k := mini(floori(float(i) / FACE_FINE), row.size() - 2)
 		var edge := row[k].lerp(row[k + 1], float(i) / FACE_FINE - k)
 		# Where the rock lies lower than the rim there is no sliver, only iron.
 		var at := back * edge

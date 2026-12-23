@@ -84,7 +84,7 @@ func height(x: float, z: float) -> float:
 func lay(from: float, step: float, side: int) -> PackedFloat32Array:
 	var lines := []
 	lines.resize(side)
-	var task := WorkerThreadPool.add_group_task(func(j): lines[j] = line(from + step * j, from, step, side), side, -1, true, "park land")
+	var task := WorkerThreadPool.add_group_task(func(j: int): lines[j] = line(from + step * j, from, step, side), side, -1, true, "park land")
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	var out := PackedFloat32Array()
 	for l in lines:
@@ -98,7 +98,7 @@ func line(z: float, from: float, step: float, count: int) -> PackedFloat32Array:
 	out.resize(count)
 	for op in _rows:
 		var row: Dictionary = op.row
-		match op.op:
+		match String(op.op):
 			"valley":
 				_valley(out, op.points, float(row.soft_m), z, from, step)
 			"wall":
@@ -154,7 +154,7 @@ static func _wall(out: PackedFloat32Array, points: Array, row: Dictionary, z: fl
 	cuts.sort()
 	var near := _near(points, z, from, step, out.size())
 	for i in out.size():
-		if cuts.bsearch(from + step * i, false) % 2 == 0:
+		if (cuts.bsearch(from + step * i, false) & 1) == 0:
 			out[i] += clampf(near[0][i] - float(row.from_m), 0.0, float(row.over_m)) * float(row.rise)
 
 

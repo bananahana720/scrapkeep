@@ -110,7 +110,7 @@ func bake_splinter() -> ArrayMesh:
 	var splinter := empty()
 	for i in 4:
 		for tip: float in [1.0, -1.0]:
-			var corners := [Vector3(half.x * 0.3, half.y * tip, 0.0), ring[(i + 1) % 4], ring[i]] if tip > 0.0 else [Vector3(-half.x * 0.4, half.y * tip, 0.0), ring[i], ring[(i + 1) % 4]]
+			var corners := [Vector3(half.x * 0.3, half.y * tip, 0.0), ring[posmod(i + 1, 4)], ring[i]] if tip > 0.0 else [Vector3(-half.x * 0.4, half.y * tip, 0.0), ring[i], ring[posmod(i + 1, 4)]]
 			var normal: Vector3 = (corners[2] - corners[0]).cross(corners[1] - corners[0]).normalized()
 			for corner: Vector3 in corners:
 				splinter.points.append(corner)
@@ -194,7 +194,7 @@ static func board(into: Dictionary, from: Transform3D, to: Transform3D, half: Ve
 		high.append(to * Vector3(c.x * half_to.x, 0.0, c.y * half_to.y))
 	var round_m := 0.0
 	for i in 4:
-		var j := (i + 1) % 4
+		var j := posmod(i + 1, 4)
 		var wide := low[i].distance_to(low[j])
 		var normal := (high[i] - low[i]).cross(low[j] - low[i]).normalized()
 		var grain := [Vector2(0.0, round_m), Vector2(long, round_m), Vector2(long, round_m + wide), Vector2(0.0, round_m + wide)]
@@ -357,7 +357,7 @@ static func _clipped(surface: Dictionary, plane: Plane) -> Dictionary:
 		var edge := PackedVector3Array()
 		for n in 3:
 			var a := t * 3 + n
-			var b := t * 3 + (n + 1) % 3
+			var b := t * 3 + posmod(n + 1, 3)
 			var over_a := plane.distance_to(surface.points[a])
 			var over_b := plane.distance_to(surface.points[b])
 			if over_a >= 0.0:

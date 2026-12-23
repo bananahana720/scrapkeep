@@ -176,7 +176,7 @@ func _fill() -> void:
 
 	kickers = []
 	for row in park["park_rows"]:
-		if row["element"] != "kicker":
+		if String(row["element"]) != "kicker":
 			continue
 		kickers.append(kicker_lip(row))
 
@@ -198,7 +198,7 @@ func _fill() -> void:
 			site["face"] = _v2(row["face"]).normalized()
 		if row.has("bar"):
 			site["bar"] = String(row["bar"])
-		if row.get("extra", "") == "card_2":
+		if String(row.get("extra", "")) == "card_2":
 			site["extra"] = "card_2"
 		if row.has("alts"):
 			site["alts"] = (row["alts"] as Array).map(func(alt: Dictionary) -> Dictionary: return _variant(alt.merged({"pay": {}})))
@@ -274,7 +274,7 @@ func _scrap_trail() -> Dictionary:
 	# Nothing lies where the ball is in the air: over a kicker, or over a glide in a park with open sky.
 	var open_sky := sky_below() > -INF
 	var ramps: Array = park["park_rows"].filter(func(r: Dictionary) -> bool:
-		return (r["element"] == "kicker" and String(r.get("stamp", "")) == "") or (open_sky and r["verb"] == "glide"))
+		return (String(r["element"]) == "kicker" and String(r.get("stamp", "")) == "") or (open_sky and String(r["verb"]) == "glide"))
 	var gaps := []
 	var along := 0.0
 	var inside := false
@@ -335,7 +335,7 @@ static func place_of(park_data: Dictionary, id: String) -> Vector2:
 		return _v2(park_data["landmark"]["beacon"])
 	for table in ["park_rows", "activity_rows"]:
 		for row: Dictionary in park_data.get(table, []):
-			if row.get("id") == id:
+			if str(row.get("id")) == id:
 				return _v2(row["at"])
 	return Vector2.INF
 
@@ -351,14 +351,15 @@ static func lane_mask_for(park_json: String, park_data: Dictionary) -> Dictionar
 
 
 static func build_lane_mask(graph, park_data: Dictionary, graph_label := "") -> Dictionary:
-	if graph == null:
+	if not is_instance_valid(graph):
 		push_warning("park_map: %s has no readable graph.bin, so no lane mask: tall scatter is not sunk along its line" % graph_label)
 		return {}
 	var side := ParkGraph.SIDE
 	var cells := PackedByteArray()
 	cells.resize(side * side)
+	var flags: PackedInt32Array = graph.node_flags
 	for n in cells.size():
-		if graph.node_flags[n] & ParkGraph.LINE != 0:
+		if flags[n] & ParkGraph.LINE != 0:
 			cells[n] = 1
 	var routed := {}
 	for route: Dictionary in park_data.get("routes", []):
@@ -367,13 +368,15 @@ static func build_lane_mask(graph, park_data: Dictionary, graph_label := "") -> 
 	var edged := {}
 	var grinds := {}
 	for row: Dictionary in park_data.get("park_rows", []):
-		if row["verb"] == "grind" or row["element"] == "grind_line" or row["element"] == "rail":
+		if String(row["verb"]) == "grind" or String(row["element"]) in ["grind_line", "rail"]:
 			grinds[String(row["id"])] = true
-	for a in graph.node_count():
-		for e in range(graph.off[a], graph.off[a + 1]):
-			if graph.ride[e] < 0:
+	var off: PackedInt32Array = graph.off
+	var ride: PackedInt32Array = graph.ride
+	for a: int in graph.node_count():
+		for e in range(off[a], off[a + 1]):
+			if ride[e] < 0:
 				continue
-			var row_id: String = graph.names[graph.ride[e]]
+			var row_id: String = graph.names[ride[e]]
 			if not routed.has(row_id):
 				continue
 			edged[row_id] = true
@@ -416,9 +419,9 @@ static func _mark_near(cells: PackedByteArray, p: Vector2, q: Vector2) -> void:
 
 
 static func open_to_scatter(row: Dictionary, rect: Rect2) -> String:
-	if row["element"] == "ground":
+	if String(row["element"]) == "ground":
 		return "ground"
-	if row["recipe"] == ParkRecipes.SCATTER_DRESSED:
+	if String(row["recipe"]) == ParkRecipes.SCATTER_DRESSED:
 		return "scatter"
 	if plain_slope(row):
 		return "plain_slope"
@@ -432,13 +435,13 @@ static func plain_slope(row: Dictionary) -> bool:
 	var recipe := String(row.get("recipe", ""))
 	var is_plain := (recipe == "" and element != "ground") or recipe == ParkRecipes.GREYBOX + element
 	return element in PLAIN_SLOPES and is_plain \
-		and String(row.get("stamp", "")) != "" and row.get("y") == null
+		and String(row.get("stamp", "")) != "" and typeof(row.get("y")) == TYPE_NIL
 
 
 static func mesa_edge(row: Dictionary, rect: Rect2) -> bool:
 	var recipe := String(row.get("recipe", ""))
 	if (recipe != "" and not recipe.begins_with(ParkRecipes.GREYBOX)) \
-			or String(row.get("stamp", "")) == "" or row.get("y") != null:
+			or String(row.get("stamp", "")) == "" or typeof(row.get("y")) != TYPE_NIL:
 		return false
 	var dir := _dir(float(row["yaw_deg"]))
 	return float(row["size"][2]) >= absf(dir.y) * rect.size.x + absf(dir.x) * rect.size.y

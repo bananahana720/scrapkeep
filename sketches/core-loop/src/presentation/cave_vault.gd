@@ -348,7 +348,7 @@ func _smooth(field: PackedFloat32Array, wide: int, deep: int) -> void:
 			var from := field.duplicate()
 			var steps := wide if along == 1 else deep
 			for k in field.size():
-				var here := k % wide if along == 1 else k / wide
+				var here := posmod(k, wide) if along == 1 else floori(float(k) / wide)
 				var got := INF if lowest else 0.0
 				for n in range(-SMOOTH_CELLS, SMOOTH_CELLS + 1):
 					var value := from[k + (clampi(here + n, 0, steps - 1) - here) * along]
@@ -379,12 +379,12 @@ func _sheet(land: bool) -> void:
 				kind[k] = 2
 				continue
 			for hole: Dictionary in _holes:
-				var off: Vector2 = at - hole["at"]
+				var off: Vector2 = at - (hole["at"] as Vector2)
 				if off.length() < float(hole["r"]) * 1.4:
 					var reach := rim(hole, off.angle())
 					if off.length() < reach:
 						kind[k] = 1
-						at = hole["at"] + (off.normalized() if off.length() > 0.01 else Vector2.RIGHT) * reach
+						at = (hole["at"] as Vector2) + (off.normalized() if off.length() > 0.01 else Vector2.RIGHT) * reach
 			points[k] = Vector3(at.x, _land(at.x, at.y) if land else ceiling(at.x, at.y), at.y)
 	if not land:
 		_smooth(heights, wide, deep)
@@ -466,7 +466,7 @@ func _throat(index: int, points: PackedVector3Array, kind: PackedByteArray, wide
 	var hole: Dictionary = _holes[index]
 	var middle := Vector2i(((hole["at"] as Vector2) - (_row["box"] as Rect2).position) / CELL_M)
 	var reach := int(float(hole["r"]) * 1.4 / CELL_M) + 2
-	var last := Vector2i(wide, points.size() / wide) - Vector2i(2, 2)
+	var last := Vector2i(wide, floori(float(points.size()) / wide)) - Vector2i(2, 2)
 	var lines := {}
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
@@ -505,13 +505,13 @@ func _throat(index: int, points: PackedVector3Array, kind: PackedByteArray, wide
 
 # From a point on the roof's edge up to the land.
 func _throat_line(hole: Dictionary, foot: Vector3) -> PackedVector3Array:
-	var off: Vector2 = Vector2(foot.x, foot.z) - hole["at"]
+	var off: Vector2 = Vector2(foot.x, foot.z) - (hole["at"] as Vector2)
 	var high := _land(foot.x, foot.z) + 0.4
 	var line := PackedVector3Array([foot])
 	for step: Vector2 in THROAT:
 		var y := minf(foot.y + step.y, high - 1.0)
 		var broken := _small.get_noise_3d(foot.x * 2.0, y * 2.0, foot.z * 2.0) * 1.4
-		var at: Vector2 = hole["at"] + off * step.x + off.normalized() * broken
+		var at: Vector2 = (hole["at"] as Vector2) + off * step.x + off.normalized() * broken
 		y = maxf(y, ceiling(at.x, at.y) + THROAT_CLEAR_M)
 		if line.size() == 1:
 			# On its first step the wall climbs over the roof next to it, also where the roof climbs faster than it runs.
@@ -519,7 +519,7 @@ func _throat_line(hole: Dictionary, foot: Vector3) -> PackedVector3Array:
 				var between := Vector2(foot.x, foot.z).lerp(at, share)
 				y = maxf(y, foot.y + (ceiling(between.x, between.y) - foot.y) / share + THROAT_CLEAR_M)
 		line.append(Vector3(at.x, y, at.y))
-	var top: Vector2 = hole["at"] + off * THROAT_TOP
+	var top: Vector2 = (hole["at"] as Vector2) + off * THROAT_TOP
 	line.append(Vector3(top.x, maxf(high, line[-1].y + 1.0), top.y))
 	return line
 

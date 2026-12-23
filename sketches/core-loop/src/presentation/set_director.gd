@@ -261,7 +261,7 @@ static func answer_score(id: String) -> Array:
 				phrase = 1.12
 			elif midi == peak_midi:
 				phrase = 1.08
-			elif dur == 1 and step % 2 == 1:
+			elif dur == 1 and posmod(step, 2) == 1:
 				phrase = 0.86
 		score.append([step, midi, dur, voice, base_gain * phrase])
 	var land: Array = cells[count - 1]

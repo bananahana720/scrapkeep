@@ -373,11 +373,19 @@ static func read_file(path: String) -> Dictionary:
 	return {"data": parsed, "errors": []}
 
 
+# Parks are read on several threads, and Godot 4.7.2 crashes when two of them run the same operator on an untyped
+# value for the first time. The rows of a plan are untyped throughout, so one plan is checked at a time.
+static var _checking := Mutex.new()
+
+
 static func load_park(path: String, ctx: Dictionary = {}) -> Dictionary:
 	var read := read_file(path)
 	if not read["errors"].is_empty():
 		return read
-	return {"data": read["data"], "errors": validate(read["data"], ctx)}
+	_checking.lock()
+	var errors := validate(read["data"], ctx)
+	_checking.unlock()
+	return {"data": read["data"], "errors": errors}
 
 
 static func describe(errors: Array) -> String:

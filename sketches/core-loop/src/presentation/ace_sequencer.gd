@@ -203,7 +203,7 @@ func _init(manifest_path := MANIFEST, sidecar_dir := "") -> void:
 		_report()
 		return
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not parsed is Dictionary or not parsed.has("clips"):
+	if not parsed is Dictionary or not (parsed as Dictionary).has("clips"):
 		missing = path + " (unreadable)"
 		_report()
 		return
@@ -223,13 +223,13 @@ func _init(manifest_path := MANIFEST, sidecar_dir := "") -> void:
 		for stem in stems:
 			var file := MusicRows.stem_file(path, String(clip["files"][stem]))
 			var stream: AudioStreamOggVorbis = kept.get(file)
-			if stream == null:
+			if not is_instance_valid(stream):
 				if not FileAccess.file_exists(file):
 					missing = file
 					_report()
 					return
 				stream = AudioStreamOggVorbis.load_from_file(file)
-				if stream == null:
+				if not is_instance_valid(stream):
 					missing = file + " (not Ogg Vorbis)"
 					_report()
 					return
@@ -262,12 +262,12 @@ func _read_guests(kept: Dictionary, sidecar_dir: String) -> void:
 		var stem := String(guest["stem"])
 		var file := MusicRows.stem_file(path, String(clip["files"][stem]))
 		var stream: AudioStreamOggVorbis = streams.get(file, kept.get(file))
-		if stream == null and FileAccess.file_exists(file):
+		if not is_instance_valid(stream) and FileAccess.file_exists(file):
 			stream = AudioStreamOggVorbis.load_from_file(file)
-			if stream != null:
+			if is_instance_valid(stream):
 				stream.loop = bool(clip["loop"])
 				stream.loop_offset = float(clip["loop_offset"]) / RATE
-		if stream != null:
+		if is_instance_valid(stream):
 			streams[file] = stream
 			clip["paths"][stem] = file
 			guest_clips[id] = clip
@@ -292,7 +292,7 @@ static func _build_frames(pack: Dictionary) -> int:
 	var loop_at := int(clip.get("loop_offset", 0))
 	var entry := int(clip.get("entry", 0))
 	var lead := loop_at - entry
-	var whole := bar > 0 and lead >= bar and lead % bar == 0 and int(clip.get("downbeat", entry)) == entry
+	var whole := bar > 0 and lead >= bar and posmod(lead, bar) == 0 and int(clip.get("downbeat", entry)) == entry
 	return lead if bool(clip.get("loop", false)) and whole and loop_at < int(clip.get("sample_count", 0)) else 0
 
 

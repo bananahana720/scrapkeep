@@ -142,7 +142,7 @@ static func keys(def, live := false) -> Array[Dictionary]:
 
 
 static func fallback_icon(def, slot: String, fallback: String) -> String:
-	var pilot := String(def.display_name).to_lower() if def != null else ""
+	var pilot := String(def.display_name).to_lower() if is_instance_valid(def) else ""
 	return "ab_%s_%s" % [pilot, ROLES.get(slot, fallback)]
 
 

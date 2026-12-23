@@ -161,7 +161,7 @@ func _build_arch() -> void:
 		_arc(hub, 9.62, 11.35, 3.06, a + 0.024, a + PI / 18.0 - 0.024, 3, BLUE)
 		_drum(hub + ray * 10.45, 0.48, 3.26, IRON, 0.0, 0.0, 8)
 		_drum(hub + ray * 10.45, 0.33, 3.37, LAMP, 1.65, absf(i - 8.5) * -0.115, 8)
-		if i % 2 == 0:
+		if (i & 1) == 0:
 			_box(hub + ray * 12.46, Vector3(0.78, 1.22, 2.68), BLUE, 0.09, Basis(Z_AXIS, r))
 	for side: float in [-1.0, 1.0]:
 		var x := 10.6 * side

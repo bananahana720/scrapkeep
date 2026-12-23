@@ -92,7 +92,7 @@ class Loose extends RefCounted:
 
 # Runs on a worker.
 static func bake(of: Trough, timber: RefCounted) -> Array:
-	if timber == null:
+	if not is_instance_valid(timber):
 		return [null, null, null, null]
 	var tall := of.wall_height()
 	var beam: Mesh = timber.bake_beam(Vector3(BEAM_THICK_M * 2.0, BEAM_M, BEAM_THICK_M * 2.0))

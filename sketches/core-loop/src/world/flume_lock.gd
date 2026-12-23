@@ -118,7 +118,7 @@ static func _fill_tools(st: SurfaceTool) -> void:
 		var angle := TAU * i / 12.0
 		var turn := Basis(Vector3.BACK, angle)
 		_add_box(st, hub + turn.y * 0.68, Vector3(0.39, 0.085, 0.05), H.CREAM, 0.35, turn)
-		if i % 4 == 0:
+		if posmod(i, 4) == 0:
 			_add_box(st, hub + turn.y * 0.33, Vector3(0.09, 0.69, 0.06), H.CREAM, 0.35, turn)
 	for at: Vector3 in [Vector3(4.35, 1.47, 3.1), Vector3(-5.74, 0, 5.35)]:
 		_add_pipe(st, at, at + Vector3.UP * 0.24, 0.56, H.IRON)

@@ -167,7 +167,7 @@ static func _extruded(outline: PackedVector2Array, thick: float) -> ArrayMesh:
 	st.set_smooth_group(-1)
 	var cap := Geometry2D.triangulate_polygon(outline)
 	for i in range(0, cap.size(), 3):
-		var tri := [outline[cap[i]], outline[cap[i + 1]], outline[cap[i + 2]]]
+		var tri: Array[Vector2] = [outline[cap[i]], outline[cap[i + 1]], outline[cap[i + 2]]]
 		if (tri[1] - tri[0]).cross(tri[2] - tri[0]) < 0.0:
 			tri.reverse()
 		for p: Vector2 in tri:
@@ -178,7 +178,7 @@ static func _extruded(outline: PackedVector2Array, thick: float) -> ArrayMesh:
 	var turn := -1 if Geometry2D.is_polygon_clockwise(outline) else 1
 	for i in outline.size():
 		var a := outline[i]
-		var b := outline[(i + turn + outline.size()) % outline.size()]
+		var b := outline[posmod(i + turn, outline.size())]
 		var low_a := Vector3(a.x, 0.0, a.y)
 		var low_b := Vector3(b.x, 0.0, b.y)
 		var up := Vector3.UP * thick

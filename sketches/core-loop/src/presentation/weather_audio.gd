@@ -114,7 +114,7 @@ static func pick_variant(rng: RandomNumberGenerator, count: int, last_idx: int) 
 
 static func _to_loop_wav(pcm: PackedFloat32Array) -> AudioStreamWAV:
 	var n := pcm.size()
-	var fade := mini(int(CROSSFADE_S * RATE), n / 4)
+	var fade := mini(int(CROSSFADE_S * RATE), n >> 2)
 	var looped := PackedFloat32Array()
 	looped.resize(n - fade)
 	for i in looped.size():
@@ -288,7 +288,7 @@ static func _render_event(kind: String, bed_id: String, variant: int) -> PackedF
 				var attack := clampf(t / peak_at, 0.0, 1.0)
 				var decay := exp(-maxf(0.0, t - peak_at) * (1.15 + float(variant) * 0.14))
 				var rumble_mod := 0.65 + 0.35 * sin(TAU * t * (1.2 + float(variant) * 0.28))
-				var crack := exp(-pow((t - crack_at) / 0.09, 2.0)) * (0.42 if variant % 2 == 0 else 0.26)
+				var crack := exp(-pow((t - crack_at) / 0.09, 2.0)) * (0.42 if (variant & 1) == 0 else 0.26)
 				lp1 = lerpf(lp1, raw, 0.016)
 				lp2 = lerpf(lp2, raw, 0.095)
 				out[i] = (lp1 * 2.5 * attack * decay * rumble_mod) + (lp2 * crack) + (0.2 * sin(TAU * sub_hz * t) * attack * decay)
@@ -298,7 +298,7 @@ static func _render_event(kind: String, bed_id: String, variant: int) -> PackedF
 			var n := int(dur * RATE)
 			var out := PackedFloat32Array()
 			out.resize(n)
-			var base_f: float = [680.0, 820.0, 990.0, 1180.0][variant % 4]
+			var base_f: float = [680.0, 820.0, 990.0, 1180.0][variant & 3]
 			var sweep := 520.0 + float(variant) * 110.0
 			var tail := 18.0 + float(variant) * 2.5
 			for i in n:
@@ -316,7 +316,7 @@ static func _render_event(kind: String, bed_id: String, variant: int) -> PackedF
 			var n := int(dur * RATE)
 			var out := PackedFloat32Array()
 			out.resize(n)
-			var f: float = [1320.0, 1680.0, 2050.0, 2420.0][variant % 4]
+			var f: float = [1320.0, 1680.0, 2050.0, 2420.0][variant & 3]
 			var damp := 42.0 + float(variant) * 9.0
 			for i in n:
 				var t := float(i) / RATE

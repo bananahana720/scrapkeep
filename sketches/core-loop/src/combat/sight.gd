@@ -22,7 +22,7 @@ func sees() -> bool:
 	if combat.cloak_left <= 0.0:
 		return true
 	var enemy = _enemy.get_ref()
-	if enemy == null:
+	if not is_instance_valid(enemy):
 		return true
 	var share: float = combat.cloak_sight() if combat.has_method("cloak_sight") else Weapons.CLOAK_SIGHT
 	return enemy.global_position.distance_to(player.ball_position()) <= reach * share

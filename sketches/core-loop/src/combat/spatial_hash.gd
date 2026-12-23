@@ -82,7 +82,7 @@ func _leave_cell(node: Node3D, cell: Vector2i) -> void:
 
 
 func remove(enemy) -> void:
-	if enemy == null or not is_instance_valid(enemy):
+	if not is_instance_valid(enemy):
 		return
 	var id: int = enemy.get_instance_id()
 	if not _node_cell.has(id):
@@ -253,7 +253,7 @@ static func nearest_in(candidates: Array, center: Vector3, radius: float, count:
 		if not is_instance_valid(item):
 			continue
 		var node := item as Node3D
-		if node == null:
+		if not is_instance_valid(node):
 			continue
 		var p := node.global_position
 		# Cull clear misses at vector precision. Rank close calls using the same precision as cell bounds.

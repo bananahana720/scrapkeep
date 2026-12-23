@@ -177,9 +177,9 @@ static func cover_map(rows: Array, spec: Dictionary, tracks: Array) -> Texture2D
 			if not ids.has(row["id"]):
 				continue
 			var frame := ParkStamps.frame(row)
-			frame.length += 2.0 * kind[2]
-			frame.width += 2.0 * kind[2]
-			var box := ParkStamps.bounds(frame)
+			frame.length = float(frame.length) + 2.0 * float(kind[2])
+			frame.width = float(frame.width) + 2.0 * float(kind[2])
+			var box := PackedFloat64Array(ParkStamps.bounds(frame))
 			var half := DEPOSIT_SIDE >> 1
 			for z in range(maxi(0, ceili(box[1] * 0.5) + half), mini(DEPOSIT_SIDE, floori(box[3] * 0.5) + half + 1)):
 				for x in range(maxi(0, ceili(box[0] * 0.5) + half), mini(DEPOSIT_SIDE, floori(box[2] * 0.5) + half + 1)):
@@ -211,7 +211,7 @@ static func _lava_field(rows: Array) -> Texture2D:
 	const END_OVERLAP_M := 7.0
 	var map := Image.create(DEPOSIT_SIDE, DEPOSIT_SIDE, false, Image.FORMAT_R8)
 	for row: Dictionary in rows:
-		if row.get("recipe") != "lava_channel" or row.get("stamp") != "wash":
+		if String(row.get("recipe", "")) != "lava_channel" or String(row.get("stamp", "")) != "wash":
 			continue
 		var centre := Vector2(row.at[0], row.at[1]) * 0.5 + Vector2.ONE * (DEPOSIT_SIDE >> 1)
 		var angle := deg_to_rad(float(row.yaw_deg))
@@ -233,7 +233,7 @@ static func _lava_field(rows: Array) -> Texture2D:
 static func _read_deposits(id: String) -> Texture2D:
 	var path := "res://assets/park/%s/deposits.bin" % id
 	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	if file == null or file.get_length() != DEPOSIT_SIDE * DEPOSIT_SIDE * 4:
+	if not is_instance_valid(file) or file.get_length() != DEPOSIT_SIDE * DEPOSIT_SIDE * 4:
 		push_error("Missing or invalid park surface map %s" % path)
 		return null
 	var pixels := file.get_buffer(file.get_length())
@@ -249,7 +249,7 @@ func _read_works(path: String) -> void:
 		return
 	var bytes := WORKS_SIDE * WORKS_SIDE * 4
 	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	if file == null or file.get_length() != WORKS_HEADER + bytes * WORKS_LAYERS:
+	if not is_instance_valid(file) or file.get_length() != WORKS_HEADER + bytes * WORKS_LAYERS:
 		push_error("Invalid park works map %s" % path)
 		return
 	_works_rect = Vector4(file.get_float(), file.get_float(), WORKS_SIDE, WORKS_SIDE)
@@ -270,16 +270,16 @@ static func _bed_texture() -> Texture2D:
 	var width := roundi(RockBeds.PERIOD * BED_PIXELS_PER_METRE)
 	var strip := Image.create(width, 2, false, Image.FORMAT_RGBA8)
 	for bed: Dictionary in RockBeds.ROWS:
-		var x := roundi(bed.height * BED_PIXELS_PER_METRE)
-		var span := roundi(bed.thickness * BED_PIXELS_PER_METRE)
+		var x := roundi(float(bed.height) * BED_PIXELS_PER_METRE)
+		var span := roundi(float(bed.thickness) * BED_PIXELS_PER_METRE)
 		var rock := Color(bed.color, bed.hardness)
 		strip.fill_rect(Rect2i(x, 0, span, 1), rock)
 		strip.fill_rect(Rect2i(x, 0, 2, 1), rock.darkened(0.42))
 	var below := width
 	for i in range(2 * width - 1, -1, -1):
-		var x := i % width
+		var x := posmod(i, width)
 		var here := strip.get_pixel(x, 0).a
-		var above := strip.get_pixel((x + 1) % width, 0).a
+		var above := strip.get_pixel(posmod(x + 1, width), 0).a
 		below += 1
 		if above >= 0.60 and here < 0.60:
 			below = 0

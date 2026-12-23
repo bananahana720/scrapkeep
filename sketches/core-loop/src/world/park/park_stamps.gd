@@ -36,7 +36,7 @@ static func frame(row: Dictionary) -> Dictionary:
 		"across": Vector2(cos(a), -sin(a)),
 		"length": maxf(float(size[0]), 0.001),
 		"height": float(size[1]),
-		"banked": row.get("element", "") == "flow_line",
+		"banked": String(row.get("element", "")) == "flow_line",
 		"width": maxf(float(size[2]), 0.001),
 		"ellipse": ELLIPSES.has(String(row["stamp"])),
 		"canopy": row.get("canopy", {}),
@@ -47,7 +47,7 @@ static func frame(row: Dictionary) -> Dictionary:
 		"side_slope": float(row.get("side_slope", 0.25)),
 		"rim_rough": maxf(float(row.get("rim_rough", 0.0)), 0.0),
 	}
-	if row["stamp"] == "lay":
+	if String(row["stamp"]) == "lay":
 		out["lay"] = ParkLay.prepare(row["lay"])
 	return out
 
@@ -55,8 +55,8 @@ static func frame(row: Dictionary) -> Dictionary:
 static func bounds(f: Dictionary) -> Array:
 	if f.has("lay"):
 		return ParkLay.bounds(f["lay"])
-	var hl: Vector2 = f["along"] * f["length"] * 0.5
-	var hw: Vector2 = f["across"] * f["width"] * 0.5
+	var hl: Vector2 = (f["along"] as Vector2) * float(f["length"]) * 0.5
+	var hw: Vector2 = (f["across"] as Vector2) * float(f["width"]) * 0.5
 	var ex := absf(hl.x) + absf(hw.x)
 	var ez := absf(hl.y) + absf(hw.y)
 	var c: Vector2 = f["at"]
@@ -65,7 +65,7 @@ static func bounds(f: Dictionary) -> Array:
 
 static func local(f: Dictionary, x: float, z: float) -> Vector2:
 	var rel: Vector2 = Vector2(x, z) - (f["at"] as Vector2)
-	return Vector2(rel.dot(f["along"]) / f["length"], rel.dot(f["across"]) / f["width"])
+	return Vector2(rel.dot(f["along"]) / float(f["length"]), rel.dot(f["across"]) / float(f["width"]))
 
 
 static func inside(f: Dictionary, x: float, z: float) -> bool:
