@@ -61,10 +61,8 @@ const BEND_MOST := 2.5
 const BEND_SECONDS := 0.8
 # A line that passes this near the machine ends at it.
 const BLOCKED_R := 4.0
-# A strike that spares the ball keeps this far from it, beyond the half of its own width.
-const WIDE := 3.0
-const WIDE_STEP := deg_to_rad(3.0)
-const PATH_STEPS := 12
+# For this long after a hit no other strike lands.
+const SPARES_FOR := 3.0
 const GUARD_PAD := 0.4
 const SOUNDS := ["cog_tick", "cog_tick", "cog_tick", "lock_tick", "arena_lock_slam", "dry_tick", "dry_tick", "dry_tick"]
 
@@ -152,8 +150,8 @@ var _loose_since := 0.0
 var _step_off := Vector3.FORWARD
 var _slap_rest := 0.0
 # The last strike landed, so the next one goes wide.
-var _spares := false
-var _wide := false
+var _hit_at := -INF
+var _opened_in := 0
 var _behind := false
 var _leaning := 0.0
 var _whip := 0.0
@@ -228,7 +226,8 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_late = 0.0
 	_blow_at = -INF
 	_clang_at = -INF
-	_spares = false
+	_hit_at = -INF
+	_opened_in = 0
 	_plate_left = 0.0
 	if not ctx.events.strike_deflected.is_connected(_on_bounced):
 		ctx.events.strike_deflected.connect(_on_bounced)
@@ -697,21 +696,23 @@ func _commit_hand() -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	var center := _hub()
 	var warn := (BANG - MARK) * beat.seconds
-	var out := _strike_way(center, warn, MindAttacks.HAND_HALF, phase >= 2)
+	var out := _way_ahead(center, warn) if phase >= 2 else way_ahead(center, ball, ball)
 	_aim = out if out != Vector3.ZERO else hand.heading
 	bells.mark(_aim, MARK, BANG, ball)
 	_lay(MindAttacks.hand_lane(center, _aim, MindRoom.rim_r(), warn), ball, MARK, BANG)
 
 
-# Which way the next strike goes: at where the ball will be, or without `leads` at where it is. After one that landed
-# it always goes wide, so two never land in a row.
-func _strike_way(from: Vector3, seconds: float, half: float, leads := true) -> Vector3:
-	var ball: Vector3 = ctx.player.ball_position()
-	_wide = _spares or _is_landing(ball)
-	_spares = false
-	if _wide:
-		return way_wide(from, path_ahead(ball, ctx.player.planar_velocity(), seconds + MindAttacks.HAND_LIVE, _hub(), _bend), half)
-	return _way_ahead(from, seconds) if leads else way_ahead(from, ball, ball)
+# Whether a strike that takes this long to land comes late enough after the last hit.
+func _may_strike(warn: float) -> bool:
+	return clock + warn >= _hit_at + SPARES_FOR
+
+
+# After a hit the strikes that are still on their way are taken back: their marks go out and the glove returns to its guard.
+func _take_back() -> void:
+	for attack in attacks.duplicate():
+		if not attack["landed"]:
+			attack["hazards"][0].queue_free()
+			attacks.erase(attack)
 
 
 # Whether a strike that comes down now meets the ball while it is live. The glove aims in the moment the hand lands.
@@ -722,53 +723,23 @@ func _is_landing(ball: Vector3) -> bool:
 		return is_instance_valid(h) and not h.is_done() and (attack["landed"] or h.contains(ball) or h.contains(ball.lerp(on, 0.5)) or h.contains(on)))
 
 
-# Past all of the ball's `path`, on the side it comes from. A ball that charges the machine comes nearer to its foot, so
-# the strike turns farther away from it than from one that rolls by.
-static func way_wide(from: Vector3, path: Array[Vector3], half: float) -> Vector3:
-	var out := (path[0] - from).slide(Vector3.UP).normalized()
-	if out == Vector3.ZERO:
-		return Vector3.FORWARD
-	var side := -1.0 if out.cross(path[-1] - path[0]).y > 0.0 else 1.0
-	for k in range(1, int(PI / WIDE_STEP)):
-		var way := out.rotated(Vector3.UP, side * k * WIDE_STEP)
-		if path.all(func(at: Vector3) -> bool: return _lane_gap(at - from, way, half) >= WIDE):
-			return way
-	return -out
-
-
-# How far a place is from a strike that goes out from the machine this `way`.
-static func _lane_gap(at: Vector3, way: Vector3, half: float) -> float:
-	return Vector2(maxf(0.0, -at.dot(way)), maxf(0.0, absf(way.cross(at).y) - half)).length()
-
-
-# Where a ball that keeps its line is on its way there, until the machine stops it.
-static func path_ahead(ball: Vector3, velocity: Vector3, seconds: float, hub: Vector3, bend := 0.0) -> Array[Vector3]:
-	var out: Array[Vector3] = [ball]
-	var near := (ball - hub).slide(Vector3.UP).length()
-	for k in range(1, PATH_STEPS + 1):
-		var at := ahead_of(ball, velocity, seconds * k / PATH_STEPS, hub, bend)
-		var far := (at - hub).slide(Vector3.UP).length()
-		if far < BLOCKED_R and far < near:
-			out.append(out[-1].lerp(at, clampf((near - BLOCKED_R) / (near - far), 0.0, 1.0)))
-			break
-		near = far
-		out.append(at)
-	return out
-
-
 func _hub() -> Vector3:
 	return Vector3(pad.global_position.x, _top(), pad.global_position.z)
 
 
+# The glove strikes after the hand, unless the hand has just hit the ball. The first time it opens in the second phase
+# the glove holds back too: a newcomer learns there that the way in is free.
 func _open() -> void:
 	hand.slam()
 	room.burst_under(hand)
 	warden.open_guard(OPEN_COUNTS[phase - 1] * beat.seconds + GUARD_PAD)
-	if phase >= 2 and guard.gloves > 0:
+	var holds := phase == 2 and _opened_in < phase
+	_opened_in = phase
+	var ball: Vector3 = ctx.player.ball_position()
+	var warn := (SLAP_LANDS - BANG) * beat.seconds
+	if phase >= 2 and guard.gloves > 0 and not holds and not _is_landing(ball) and _may_strike(warn):
 		var center := _hub()
-		var ball: Vector3 = ctx.player.ball_position()
-		var warn := (SLAP_LANDS - BANG) * beat.seconds
-		var out := _strike_way(center, warn, MindAttacks.SLAP_HALF)
+		var out := _way_ahead(center, warn)
 		_lay(MindAttacks.glove_slap(center, out if out != Vector3.ZERO else hand.heading, warn), ball, BANG, SLAP_LANDS)
 
 
@@ -951,10 +922,10 @@ func _step_loose(delta: float) -> void:
 		warden.open_guard(GUARD_PAD)
 	elif guard_open():
 		warden.close_guard()
-	if attacks.is_empty() and not listens() and _slap_rest <= 0.0 and not _behind and to.length() < SLAP_RANGE:
+	if attacks.is_empty() and not listens() and _slap_rest <= 0.0 and _may_strike(LOOSE_WARN) and not _behind and to.length() < SLAP_RANGE:
 		_slap_rest = SLAP_REST
 		var from := Vector3(warden.global_position.x, _top(), warden.global_position.z)
-		_lay(MindAttacks.glove_slap(from, _slap_way(_strike_way(from, LOOSE_WARN, MindAttacks.SLAP_HALF)), LOOSE_WARN, MindAttacks.LOOSE_REACH), ball, -1, -1)
+		_lay(MindAttacks.glove_slap(from, _slap_way(_way_ahead(from, LOOSE_WARN)), LOOSE_WARN, MindAttacks.LOOSE_REACH), ball, -1, -1)
 
 
 # The last glove slaps where the ball is going, as far round as its arm goes. Behind the machine it cannot reach.
@@ -971,7 +942,7 @@ func _lay(d: Dictionary, ball: Vector3, from: int, to: int) -> void:
 	ctx.root.add_child(h)
 	AttackRupture.attach(h, d["family"])
 	MindDress.attach_contact(h)
-	attacks.append({"hazards": [h], "family": String(d["family"]), "landed": false, "wide": _wide, "aimed": h.contains(ball), "from": from, "to": to,
+	attacks.append({"hazards": [h], "family": String(d["family"]), "landed": false, "aimed": h.contains(ball), "from": from, "to": to,
 		"out": Vector2(ball.x - h.centre.x, ball.z - h.centre.z).length()})
 	ctx.events.boss_attack_telegraphed.emit(String(d["id"]), h.warn_seconds)
 	var ledger: Dictionary = ctx.run.get_meta("boss_attacks", {})
@@ -997,7 +968,7 @@ func _step_attacks() -> void:
 		h.step(maxf(0.0, gone))
 		if h.is_live() and not attack["landed"] and h.contains(ball):
 			attack["landed"] = true
-			_spares = not attacks.any(func(other: Dictionary) -> bool: return other["wide"])
+			_hit_at = clock
 			landings.append({"id": h.attack_id, "frame": Engine.get_physics_frames()})
 			ctx.run.big_hit("mind_%s" % attack["family"], ChallengeDials.damage("mind", 1.0, phase))
 		if h.is_done():
@@ -1005,6 +976,8 @@ func _step_attacks() -> void:
 			attacks.erase(attack)
 			if attack["aimed"] and not attack["landed"]:
 				_discover("mind_" + String(attack["family"]), ball)
+	if _hit_at == clock:
+		_take_back()
 
 
 func _on_warden_died(at: Vector3, scrap: int) -> void:
