@@ -91,6 +91,8 @@ var terrain3d: Node3D
 # Id of the camera terrain3d follows. Its get_camera() crashes once that camera is freed.
 var _followed := 0
 var tiles: Array[StaticBody3D] = []
+# The height map of each tile, also after its shape has moved into a neighbour's body.
+var _floors: Array[HeightMapShape3D] = []
 var worker_pieces := 0
 var phase := Phase.IDLE
 var slowest_usec := 0
@@ -1599,6 +1601,22 @@ func _add_tile(t: int) -> void:
 		ShapeBounds.remember(group[1].shape, tile.collar_bounds)
 	ShapeBounds.seal_static(body)
 	tiles.append(body)
+	_floors.append(group[0].shape)
+
+
+# Makes one body of all ground tiles this circle touches. Where two bodies meet on level ground, a fast ball also hits the
+# hidden edge of the next one and hops. Within one body the engine takes such inner edges out.
+func join_tiles(at: Vector2, radius_m: float) -> void:
+	assert(tiles.size() == TILE_COUNT, "park terrain: tiles joined before all of them stand")
+	var low := Vector2i(((at - Vector2.ONE * radius_m + Vector2.ONE * HALF) / TILE_M).floor()).clampi(0, TILES_PER_SIDE - 1)
+	var high := Vector2i(((at + Vector2.ONE * radius_m + Vector2.ONE * HALF) / TILE_M).floor()).clampi(0, TILES_PER_SIDE - 1)
+	var one := tiles[low.y * TILES_PER_SIDE + low.x]
+	for ty in range(low.y, high.y + 1):
+		for tx in range(low.x, high.x + 1):
+			var body := tiles[ty * TILES_PER_SIDE + tx]
+			if body != one:
+				for shape in body.get_children():
+					shape.reparent(one)
 
 
 func carve_heights(center: Vector2, radius_m: float, depth_m: float) -> Dictionary:
@@ -1639,7 +1657,7 @@ func carve_heights(center: Vector2, radius_m: float, depth_m: float) -> Dictiona
 			var ti0 := tx * TILE_CELLS
 			var li_lo := maxi(0, i0 - ti0)
 			var li_hi := mini(TILE_CELLS, i1 - ti0)
-			var hm := (tiles[ty * TILES_PER_SIDE + tx].get_child(0) as CollisionShape3D).shape as HeightMapShape3D
+			var hm := _floors[ty * TILES_PER_SIDE + tx]
 			var old_bounds := ShapeBounds.of(hm)
 			var min_y := old_bounds.position.y
 			var max_y := old_bounds.end.y

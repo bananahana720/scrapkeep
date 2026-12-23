@@ -110,6 +110,10 @@ var _after: Array[Dictionary] = []
 
 func install(w) -> void:
 	pressure.origin = w.terrain.drop_point(w.home.x, w.home.z, 0.0)
+	# Two ground tiles meet right under the pump, and every ride goes over that line twice a turn.
+	var ground = w.terrain.park_ground(w.terrain.stage)
+	if ground != null:
+		ground.join_tiles(Vector2(w.home.x, w.home.z), Swing.RIM)
 	w.replace_posture(PumpPosture.new())
 	w.posture_model().chunks = w.chunk_count()
 	w.set_meta("warden_hint", "")
