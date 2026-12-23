@@ -13,7 +13,6 @@ const FAR := 90.0
 const SAMPLES := 50.0
 # Somebody who only nods is busy too.
 const TOP := Vector3(0.0, 2.0, 0.0)
-const ROD_TIP := Vector3(0.0, 3.1, -2.9)
 const TICK_RATES := [60, 90, 120]
 const RACE_BALL := Vector2(124.0, 170.0)
 
@@ -33,7 +32,6 @@ func _frames(seconds: float) -> void:
 
 func _run() -> void:
 	_rows()
-	_the_line_hangs_from_the_rod()
 	_places()
 	game = Game.new()
 	game.test_mode = true
@@ -52,6 +50,7 @@ func _run() -> void:
 	await _frames(1.0)
 	ball = game.player.shown_position()
 	await _at_work()
+	await _they_face_their_work()
 	await _the_tower_comes_down()
 	await _one_tells_the_next()
 	await _a_hit_wakes_them()
@@ -103,17 +102,33 @@ func _places() -> void:
 				Geometry2D.segment_intersects_segment(race.from, race.to, at - half, at + half) == null)
 
 
-func _the_line_hangs_from_the_rod() -> void:
-	var act: Dictionary = Acts.ACTS.fish
-	var keys := {}
-	for prop in act.props:
-		keys[prop.mesh] = prop.keys
-	var worst := 0.0
-	for step in int(act.loop * SAMPLES):
-		var rod: Array = Acts.pose(keys.rod, step / SAMPLES, act.loop)
-		var line: Array = Acts.pose(keys.fishline, step / SAMPLES, act.loop)
-		worst = maxf(worst, (rod[0] + Basis.from_euler(rod[1]) * ROD_TIP).distance_to(line[0]))
-	t.check("the fishing line hangs from the rod", worst < 0.3, "%.2f m apart" % worst)
+# Whoever works at something looks at it, whichever way its body is built, and
+# what it lifts goes round with it.
+func _they_face_their_work() -> void:
+	for kind in ["hooker", "mag_trapper"]:
+		var made: Array = await _pack([kind, kind])
+		var lead = made[1][0]
+		var mesh := "Fishline" if kind == "hooker" else "Junk"
+		var load_of: Node3D = made[0].get_node(mesh)
+		var worst := 1.0
+		var sides := [INF, -INF]
+		for i in ceili(5.0 * Engine.physics_ticks_per_second):
+			await physics_frame
+			var out: Vector3 = (load_of.global_position - lead.global_position).slide(Vector3.UP)
+			worst = minf(worst, -lead.machine.global_basis.z.slide(Vector3.UP).normalized().dot(out.normalized()))
+			var side: float = made[0].to_local(load_of.global_position).x - made[0].to_local(lead.global_position).x
+			sides = [minf(sides[0], side), maxf(sides[1], side)]
+		t.check("%s looks at its work" % kind, worst > 0.8, "%.2f" % worst)
+		if kind == "mag_trapper":
+			t.check("the scrap swings from one side to the other", sides[0] < -1.5 and sides[1] > 1.5, str(sides))
+		lead.notice("seen")
+		# As long as the scene still has it. After that it turns by its own rules.
+		var best := -1.0
+		for i in ceili(CampWork.TURN_S * Engine.physics_ticks_per_second):
+			await physics_frame
+			var to: Vector3 = (game.player.shown_position() - lead.global_position).slide(Vector3.UP).normalized()
+			best = maxf(best, -lead.machine.global_basis.z.slide(Vector3.UP).normalized().dot(to))
+		t.check("%s turns to the ball" % kind, best > 0.95, "%.2f" % best)
 
 
 # Nothing is left hanging in the air when the work stops.
@@ -137,12 +152,13 @@ func _start_over() -> void:
 	await _frames(0.1)
 
 
-func _pack(kinds: Array, away := FAR, patience := INF) -> Array:
+func _pack(kinds: Array, away := FAR, patience := INF, way := Vector3.RIGHT) -> Array:
 	await _start_over()
 	var out := []
 	for i in kinds.size():
-		out.append(game.combat.spawn_enemy(kinds[i], game.ctx.terrain.drop_point(ball.x + away, ball.z + 4.0 * i, 1.5)))
-	var scene := CampWork.gather(out, game.ctx.root, game.ctx.player, game.ctx.terrain, game.events, Vector3.RIGHT, patience)
+		var place: Vector3 = ball + way * away + Vector3(way.z, 0.0, way.x) * 4.0 * i
+		out.append(game.combat.spawn_enemy(kinds[i], game.ctx.terrain.drop_point(place.x, place.z, 1.5)))
+	var scene := CampWork.gather(out, game.ctx.root, game.ctx.player, game.ctx.terrain, game.events, way, patience)
 	await _frames(1.0)
 	return [scene, out]
 
@@ -222,18 +238,22 @@ func _a_slam_is_heard() -> void:
 	t.check("a slam far off is not", made[1].all(func(enemy) -> bool: return enemy.is_at_work()))
 
 
-# Rolling up slowly from behind gets nearer than racing in.
+# Rolling up slowly from behind gets nearer than racing in. The ball is led along
+# the ground: let go, it leaves the slope and sails over them, and that is
+# another way in.
 func _quiet_gets_closer() -> void:
 	var gaps := []
 	for speed in [6.0, 28.0]:
-		var made: Array = await _pack(["lamp_swarm", "lamp_swarm"])
+		var made: Array = await _pack(["lamp_swarm", "lamp_swarm"], FAR, INF, Vector3.BACK)
 		var gap := INF
+		var at: Vector3 = game.player.shown_position()
 		for i in ceili(20.0 * Engine.physics_ticks_per_second):
 			if made[1].any(func(enemy) -> bool: return not enemy.is_at_work()):
 				break
 			var to: Vector3 = made[0].global_position - game.player.shown_position()
-			# It keeps its fall, or it would sail over their heads.
-			game.player.set_velocity_now(Vector3(to.x, 0.0, to.z).normalized() * speed + Vector3.UP * game.player.state.velocity.y)
+			var flat: Vector3 = Vector3(to.x, 0.0, to.z).normalized() * speed
+			at += flat / Engine.physics_ticks_per_second
+			game.player.reset_to(game.ctx.terrain.drop_point(at.x, at.z, 1.05), flat)
 			await physics_frame
 			gap = Vector2(to.x, to.z).length()
 		gaps.append(gap)

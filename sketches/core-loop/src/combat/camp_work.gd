@@ -251,7 +251,10 @@ func _add_sound(trade: String) -> void:
 
 func _join(enemy, stage: Dictionary, track, stands: bool, offset: Vector3, alert: float) -> void:
 	_pack.append({"enemy": enemy, "stage": stage, "track": track, "stands": stands, "offset": offset, "alert": alert,
-		"cause": "", "tell": INF, "woken": -1.0, "yaw": 0.0, "tumbles": false, "seat": _pack.size(), "from": enemy.global_position})
+		"cause": "", "tell": INF, "woken": -1.0, "yaw": 0.0, "tumbles": false, "seat": _pack.size(), "from": enemy.global_position,
+		"front": PI if Roster.row(enemy.kind).get("work", {}).get("front_is_z", false) else 0.0})
+	if not stands and not stage.has("lead"):
+		stage.lead = _pack[-1]
 	enemy.start_work(self)
 
 
@@ -385,7 +388,7 @@ func _watch(ball: Vector3) -> void:
 		var far := to.length()
 		near = minf(near, far)
 		var reach: float = hand.alert
-		var ahead: float = -hand.enemy.global_basis.z.dot(to / maxf(0.01, far))
+		var ahead: float = _front(hand).dot(to / maxf(0.01, far))
 		var loud := speed > LOUD_SPEED
 		if ahead < 0.1 and not loud:
 			reach *= BEHIND
@@ -430,7 +433,7 @@ func _play(delta: float) -> void:
 			spot = hand.from.lerp(spot, smoothstep(0.0, 1.0, _clock / PLACES_S))
 			if racing():
 				spot.y += LEAP_UP * sin(PI * _clock / PLACES_S)
-		hand.enemy.global_transform = Transform3D(Basis(Vector3.UP, rotation.y) * Basis.from_euler(turn), spot)
+		hand.enemy.global_transform = Transform3D(Basis(Vector3.UP, rotation.y) * Basis.from_euler(turn) * Basis(Vector3.UP, hand.front), spot)
 	for prop in _props:
 		if prop.loose or not is_instance_valid(prop.view) or not (racing() or _busy(prop.stage)):
 			continue
@@ -438,10 +441,31 @@ func _play(delta: float) -> void:
 		var place: Vector3 = pose[0] * float(prop.stage.size)
 		var spot := to_global(prop.stage.at + place * Vector3(1.0, 0.0, 1.0))
 		spot.y = _terrain.height(spot.x, spot.z) + place.y
+		if _held(prop):
+			spot = _hangs_at(prop)
 		var turn := Basis.from_euler(pose[1])
 		if prop.row.get("spins", false):
 			turn = turn * Basis(Vector3.RIGHT, -_travel / (KEG_RADIUS * prop.size))
 		prop.view.global_transform = Transform3D(Basis(Vector3.UP, rotation.y) * turn * Basis.from_scale(Vector3.ONE * prop.size), spot)
+
+
+# Which way it looks. Some bodies are built with their front on the other side.
+func _front(hand: Dictionary) -> Vector3:
+	return hand.enemy.global_basis.z * (1.0 if hand.front > 0.0 else -1.0)
+
+
+func _held(prop: Dictionary) -> bool:
+	if not prop.row.has("held") or not is_instance_valid(prop.stage.lead.enemy) or _clock < PLACES_S:
+		return false
+	var t := fposmod(_clock, float(prop.stage.act.loop))
+	return prop.row.held.when.any(func(span: Array) -> bool: return t >= span[0] and t <= span[1])
+
+
+func _hangs_at(prop: Dictionary) -> Vector3:
+	var hand: Dictionary = prop.stage.lead
+	var at: Array = prop.row.held.at
+	var arm := Basis(Vector3.UP, hand.front) * Vector3(at[0], at[1], at[2]) * float(prop.stage.size)
+	return hand.enemy.global_position + hand.enemy.global_basis * arm + Vector3.DOWN * float(prop.row.held.below) * float(prop.stage.size)
 
 
 # As soon as one of them has noticed, the tools of that act stay as they are.
@@ -462,7 +486,7 @@ func _startle(hand: Dictionary, ball: Vector3, delta: float) -> void:
 	var hop := sin(PI * clampf(hand.woken / START_S, 0.0, 1.0)) * START_UP
 	var last := sin(PI * clampf((hand.woken - delta) / START_S, 0.0, 1.0)) * START_UP
 	enemy.global_position.y += hop - last
-	enemy.global_basis = Basis(Vector3.UP, lerp_angle(hand.yaw, atan2(-to.x, -to.z), smoothstep(0.3, 1.0, t)))
+	enemy.global_basis = Basis(Vector3.UP, lerp_angle(hand.yaw, atan2(-to.x, -to.z) + hand.front, smoothstep(0.3, 1.0, t)))
 	if t >= 1.0:
 		_pack.erase(hand)
 		enemy.end_work()
@@ -552,11 +576,6 @@ static func _build(mesh: String) -> ArrayMesh:
 				var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * turn / 10.0)
 				st.set_color(Palette.SAND.srgb_to_linear())
 				PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.8, 0.22, 0.26), 0.03, 0.5, Transform3D(Basis(Vector3.UP, TAU * turn / 10.0), way * 1.3 + Vector3.UP * 0.1))
-		"rod":
-			var tip := Vector3(0, 3.1, -2.9)
-			st.set_color(Palette.BRASS.srgb_to_linear())
-			PropMeshes.bevel_cyl(st, Vector3.ZERO, 0.13, 0.05, tip.length(), 8, 0.02, 0.5, Transform3D(Basis(Quaternion(Vector3.UP, tip.normalized())), tip * 0.5))
-			_box(st, Vector3(0, -0.2, 0.05), Vector3(0.5, 0.6, 0.4), Palette.CHARCOAL)
 		"fishline":
 			_box(st, Vector3(0, -1.3, 0), Vector3(0.06, 2.6, 0.06), Palette.LEDGER_CREAM)
 			_cyl(st, Vector3(0, -2.55, 0), 0.16, 0.16, 0.22, Palette.COPPER)
