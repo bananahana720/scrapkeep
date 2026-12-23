@@ -9,6 +9,7 @@ const BossRules := preload("res://src/boss/boss_rules.gd")
 
 const T := preload("res://tests/support/t.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 
 # Nothing talks over a fight (PF-19, wave 36 unit hud), and an unlock note never talks over play.
@@ -122,15 +123,15 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
-	_game.presentation.flourish.stop_all()
+	# The hello is asked for at the end of the frame: put away after it, it cannot come before the cards.
+	await _frames(3)
+	ClearScreen.now(_game)
 	await _settle(1.0)
 	_t.check("the look card exists", _look_id() != "", "row '%s'" % _look_id())
 	_t.check("a fleet-grade part exists", _rare_part() != "", "part '%s'" % _rare_part())
 
 	# Planted control: with no fight a card shows inside the settle hold plus a second, so an empty
 	# list in the fight below means the cards waited and not that this check cannot see one.
-	while _game.hud.first_steps.drive_leads():
-		await _frames(1)
 	_game.presentation.banner.show_discovery("Control Synergy", "build", "Two parts work as one.", "New synergy", "control_synergy")
 	var control: Array = await _collect(ScreenBusy.FIND_HOLD + SLACK_S)
 	_t.check("planted control: a card with no fight is seen", "synergy" in control, "seen %s" % [control])
