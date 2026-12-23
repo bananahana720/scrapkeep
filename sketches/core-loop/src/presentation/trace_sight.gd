@@ -45,8 +45,12 @@ func watch(rows: Array) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _traces.is_empty() or not _ctx.flow.in_play():
+		# A pause is no time in which the ball had the trace ahead of it.
+		_wait = 0.0
+		return
 	_wait += delta
-	if _wait < LOOK_EVERY_S or _traces.is_empty() or not _ctx.flow.in_play():
+	if _wait < LOOK_EVERY_S:
 		return
 	var at: Vector3 = _ctx.player.shown_position()
 	var speed: Vector3 = _ctx.player.planar_velocity()

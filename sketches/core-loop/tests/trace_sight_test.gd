@@ -21,9 +21,28 @@ class Terrain:
 		return {"park": {"trace_rows": ROWS}}
 
 
+class Flow:
+	var playing := true
+
+	func in_play() -> bool:
+		return playing
+
+
+class Player:
+	var at := Vector3.ZERO
+
+	func shown_position() -> Vector3:
+		return at
+
+	func planar_velocity() -> Vector3:
+		return Vector3(0, 0, 24)
+
+
 class Ctx:
 	var events
 	var terrain := Terrain.new()
+	var flow := Flow.new()
+	var player := Player.new()
 
 
 func _initialize() -> void:
@@ -51,6 +70,20 @@ func _initialize() -> void:
 		_told.clear()
 		_roll(sight, miss[1], miss[2], 24.0)
 		_t.eq(miss[0], _told, [])
+
+	# Half a second with the trace ahead, a long pause, and then the ball is there.
+	ctx.events.run_started.emit("")
+	ctx.events.stage_entered.emit(1, false)
+	_told.clear()
+	for step in [[true, 25], [false, 500], [true, 5]]:
+		ctx.flow.playing = step[0]
+		ctx.player.at = Vector3(3, 0, 85)
+		for tick in step[1]:
+			sight._physics_process(0.02)
+	ctx.player.at = Vector3(3, 0, 100)
+	for tick in 10:
+		sight._physics_process(0.02)
+	_t.eq("a pause is not time in which it was seen", _told, [])
 	sight.free()
 	ctx.events.free()
 	quit(_t.verdict())

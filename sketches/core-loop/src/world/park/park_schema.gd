@@ -154,15 +154,16 @@ const TIP_FIELDS := {"at": "v2", "size": "v2", "yaw_deg": "n", "rise_deg": "n"}
 const RUNNER_COLOURS := ["madder", "indigo", "ochre"]
 const RUNNER_MARKS := ["chevron", "diamond", "bar"]
 const RUNNER_FIELDS := {"colour": RUNNER_COLOURS, "mark": RUNNER_MARKS}
-# Traces somebody left. On the ground (ground_traces.gd): "track", the way a small ball rolled along "points"; "skid",
-# braked to "at"; "stop", waited at "at" and rolled on. "yaw_deg" is the way it rolled. On cloth (highdraft_cloth.gd):
+# Marks on the ground (ground_traces.gd): "track", a ball's track along "points"; "skid", braked to "at"; "stop", waited
+# at "at" and rolled on. "yaw_deg" is the way it rolled. On cloth, only in a park with an air row (highdraft_cloth.gd):
 # "dent", a mat a ball came down on; "patch", one new square on old cloth; "split_sail", a torn sail on a mast.
-# Any of them can have a small thing lying "beside" it, at "beside_at".
+# Any of them can have a small thing "beside" it, at "beside_at".
 const TRACE_FIELDS := {"id": "s", "kind": ["track", "skid", "stop", "scratches", "arrow", "knocks", "circle", "dent", "patch", "split_sail"]}
+const TRACE_CLOTH := ["patch", "split_sail"]
 const TRACE_POINTS := ["track", "circle"]
 const TRACE_SPOT_FIELDS := {"at": "v2", "yaw_deg": "n"}
 const TRACE_BESIDE_FIELDS := {
-	"beside": ["crumbs", "glove", "button", "washer", "pencil", "boot_print", "grease", "punched_board", "hello", "numbered_planks"],
+	"beside": ["crumbs", "glove", "boot_print", "grease", "hello"],
 	"beside_at": "v2",
 }
 const MUSIC_LAYER_PREFIX := "layer_"
@@ -393,6 +394,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		var traces := _rows(out, park, "trace_rows", TRACE_FIELDS)
 		for id in traces:
 			_trace_row(out, id, traces[id])
+			if traces[id]["kind"] in TRACE_CLOTH and not park.has("air"):
+				_add(out, id, "cloth", "a %s hangs on cloth, and only a park with an air row has any" % traces[id]["kind"])
 	if park.has("smash_rows"):
 		var groups := _rows(out, park, "smash_rows", SMASH_FIELDS)
 		for id in groups:

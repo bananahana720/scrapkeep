@@ -4,6 +4,7 @@ extends SceneTree
 # the ground it crosses, and nothing a ball could touch.
 
 const GroundTraces := preload("res://src/presentation/ground_traces.gd")
+const TraceThings := preload("res://src/presentation/trace_things.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -72,9 +73,37 @@ func _initialize() -> void:
 	late.stage_built.emit(1)
 	_t.eq("until it is", late.home.get_child_count(), 1)
 	_steps_checks()
+	_loose_checks()
 	for stub in [early, late]:
 		stub.home.free()
 	quit(_t.verdict())
+
+
+func _loose_checks() -> void:
+	for kind: String in GroundTraces.THINGS:
+		var thing: Node3D = _marks([{"id": "left", "kind": "dent", "at": [0, 0], "yaw_deg": 0, "beside": kind, "beside_at": [4, 10]}])[0]
+		var home := thing.transform
+		var things := TraceThings.new()
+		things.stand([thing])
+		_t.eq("%s: a ball that rolls past leaves it standing" % kind, _roll_by(things, 9.0), 0)
+		_t.check("%s: on its place" % kind, thing.transform.is_equal_approx(home))
+		_t.eq("%s: a ball that touches it knocks it away once" % kind, _roll_by(things, 4.5), 1)
+		_t.check("%s: it lies somewhere else" % kind, thing.position.distance_to(home.origin) > 3.0 and thing.basis.y.y < 0.7, str(thing.transform))
+		things.stand([thing])
+		_t.check("%s: on a retry it stands again" % kind, thing.transform.is_equal_approx(home))
+		things.free()
+
+
+# How often a ball at 24 m/s along x knocks something.
+func _roll_by(things: TraceThings, x: float) -> int:
+	var knocks := []
+	var count := func(_at: Vector3, _mode: String, _speed: float, _tags: Array): knocks.append(1)
+	things.prop_kicked.connect(count)
+	for step in 240:
+		var z := -20.0 + step * 0.48
+		things.roll(0.02, _ground(x, z, 1.0), Vector3(0, 0, 24), _ground)
+	things.prop_kicked.disconnect(count)
+	return knocks.size()
 
 
 func _steps_checks() -> void:

@@ -101,6 +101,9 @@ func _planted_rows() -> void:
 	_plant("skid without a direction", "mark", "missing", func(p): p["trace_rows"] = [{"id": "mark", "kind": "skid", "at": [0, 0]}])
 	_plant("unknown thing beside a trace", "mark", "enum", func(p): p["trace_rows"] = [
 		{"id": "mark", "kind": "stop", "at": [0, 0], "yaw_deg": 0, "beside": "anvil", "beside_at": [2, 0]}])
+	_plant("a thing nobody draws beside a trace", "mark", "enum", func(p): p["trace_rows"] = [
+		{"id": "mark", "kind": "stop", "at": [0, 0], "yaw_deg": 0, "beside": "washer", "beside_at": [2, 0]}])
+	_plant("a mark on cloth in a park without any", "mark", "cloth", func(p): p["trace_rows"] = [{"id": "mark", "kind": "patch", "at": [0, 0], "yaw_deg": 0}])
 	_plant("thing beside a trace without a place", "mark", "missing", func(p): p["trace_rows"] = [
 		{"id": "mark", "kind": "stop", "at": [0, 0], "yaw_deg": 0, "beside": "glove"}])
 	# An id repeats, or a reference does not resolve.

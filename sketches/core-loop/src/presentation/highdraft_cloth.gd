@@ -2,7 +2,7 @@ extends RefCounted
 
 # What people tied to the high decks: landing curves of patched sailcloth (rows with a "catch" field), long cloths
 # that hang over the bare cliff below them, rope and shackles along every edge a row calls "roped", and a cloth runner
-# with flags at its end over every worn way a row gives a "runner". Also the traces somebody left in cloth.
+# with flags at its end over every worn way a row gives a "runner". Also the marks in cloth.
 # It follows the ground and carries no collision.
 
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")

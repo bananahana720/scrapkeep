@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Marks a small ball left in a park, from the rows "trace_rows". They are projected onto whatever is drawn there, so
-# they lie in the ground or the wall, take its light, and stop no ball. tools/trace_marks.py draws the tiles.
+# Marks in the ground and on the walls of a park, from the rows "trace_rows". They are projected onto whatever is drawn
+# there, so they lie in the ground or the wall, take its light, and stop no ball. tools/trace_marks.py draws the tiles.
 #   track    a smooth band with a thin wheel line on either side, along "points"
 #   circle   the same, where the points go round
 #   skid     the band smeared where it braked. It ends at "at"
@@ -10,7 +10,8 @@ extends RefCounted
 #   dent     where it came down hard on open ground
 #   knocks   a row of dents low on a wall. "at" is on the wall, "yaw_deg" the way the ball went into it
 #   arrow    chalk, low on a wall or a post. "at" is on it, "yaw_deg" the way the arrow points
-# "beside" may name a small mark or a thing that stands at "beside_at", turned the way the ball rolled. The kinds that lie on cloth are in highdraft_cloth.gd.
+# "beside" may name a small mark or a thing that stands at "beside_at", turned the way the ball rolled. trace_things.gd
+# lets a thing fly off when the ball touches it. The kinds that lie on cloth are in highdraft_cloth.gd.
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
@@ -37,7 +38,7 @@ const SCRATCHES := 9
 const SCRATCH_APART_M := 1.9
 const KNOCKS := ["knock_a", "knock_b", "knock_c", "knock_b", "knock_a", "knock_c", "knock_b"]
 const KNOCK_APART_M := 1.85
-# A small ball's middle over the ground, and the height a small hand reaches.
+# How high over the ground the dents and the chalk sit on a wall.
 const KNOCK_HIGH_M := 0.85
 const CHALK_HIGH_M := 1.0
 # How far a track runs into a stop and out of it again.
@@ -49,6 +50,7 @@ const THINGS := {
 	"glove": "res://assets/models/camp/story/trace_glove_post.glb",
 	"crumbs": "res://assets/models/camp/story/trace_lunch_crate.glb",
 }
+const THING_HIGH_M := {"glove": 1.41, "crumbs": 0.82}
 const THING_VIEW_END_M := 160.0
 const FADE_FROM_M := 150.0
 const FADE_OVER_M := 50.0
@@ -154,7 +156,7 @@ static func _draw(row: Dictionary, root: Node3D, ground: Callable, surface: Call
 		"hello":
 			_chalk(root, "hello", _point(row["beside_at"]), _ahead(row), ground, world)
 		"glove", "crumbs":
-			_stand(root, THINGS[row["beside"]], _point(row["beside_at"]), _ahead(row), ground)
+			_stand(root, row["beside"], _point(row["beside_at"]), _ahead(row), ground)
 	var inside: Array = troughs.filter(_holds.bind(row.get("points", [])))
 	for tile in tiles:
 		var mark: Decal
@@ -284,7 +286,7 @@ static func _scratches(row: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var ahead := _ahead(row)
 	for k in SCRATCHES:
-		# No two tries began at the same place or went quite the same way.
+		# No two begin at the same place or go quite the same way.
 		var way := ahead.rotated(0.05 * sin(k * 2.7))
 		out.append(_single("scratch", _point(row["at"]) + ahead.orthogonal() * SCRATCH_APART_M * (k - (SCRATCHES - 1) * 0.5) + ahead * 0.9 * sin(k * 4.1), way))
 	return out
@@ -315,11 +317,13 @@ static func _chalk(root: Node3D, tile: String, at: Vector2, ahead: Vector2, grou
 	_project(root, WALL, tile, world, Transform3D(Basis(out.cross(along), out, along), foot + Vector3.UP * CHALK_HIGH_M), SINGLES[tile])
 
 
-static func _stand(root: Node3D, path: String, at: Vector2, ahead: Vector2, ground: Callable) -> void:
-	var thing: Node3D = load(path).instantiate()
+static func _stand(root: Node3D, kind: String, at: Vector2, ahead: Vector2, ground: Callable) -> void:
+	var thing: Node3D = load(THINGS[kind]).instantiate()
 	thing.transform = Transform3D(Basis(Vector3.UP, ahead.angle_to(Vector2.DOWN)), ground.call(at.x, at.y, 0.0))
 	for part: GeometryInstance3D in thing.find_children("*", "GeometryInstance3D", true, false):
 		part.visibility_range_end = THING_VIEW_END_M
+	thing.set_meta("home", thing.transform)
+	thing.set_meta("high_m", THING_HIGH_M[kind])
 	root.add_child(thing)
 
 

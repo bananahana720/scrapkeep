@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the marks a small ball leaves on the ground (src/presentation/ground_traces.gd lays them).
+"""Draw the marks a ball leaves on the ground (src/presentation/ground_traces.gd lays them).
 
 usage: trace_marks.py [folder]
 
