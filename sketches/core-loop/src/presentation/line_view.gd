@@ -14,6 +14,7 @@ const LOAD_SPARK_TIME := 0.28
 const CAST_SPEED := 112.0
 const CAST_MAX_TIME := 0.25
 const CAST_START := 0.38
+const HOOK_MARK_M := 0.55
 
 
 const MIN_PX := 6.0
@@ -668,6 +669,11 @@ func focal_px(lens: Camera3D = camera) -> float:
 	return lens.get_camera_projection()[1][1] * REF_HEIGHT * 0.5
 
 
+# Where the hook is while it is out and holds nothing, Vector3.INF at any other time.
+func loose_hook() -> Vector3:
+	return cable_tip if cable.visible and not player.kit.hooked else Vector3.INF
+
+
 # How many metres one pixel covers at this place.
 func metres_per_px(at: Vector3) -> float:
 	var lens := _line_lens()
@@ -687,11 +693,12 @@ func _advance_cast(toward: Vector3, delta: float) -> bool:
 		cast_progress = 1.0
 		return true
 	cable_tip = cable_origin.lerp(toward, _cast_travel(cast_progress))
-	_draw_cast_wake()
+	_draw_hook_mark(HOOK_MARK_M, sin(PI * cast_progress))
 	return false
 
 
-func _draw_cast_wake() -> void:
+# Pale barbs round the end of a rope in flight: the pilots' hooks are dark, and so is much of the ground.
+func _draw_hook_mark(most_m: float, swell: float) -> void:
 	var lens := _line_lens()
 	var to_eye := lens.global_position - cable_tip
 	var side := (cable_tip - cable_origin).cross(to_eye).normalized()
@@ -699,7 +706,7 @@ func _draw_cast_wake() -> void:
 		return
 	var along := to_eye.normalized().cross(side)
 	var pixel := to_eye.length() / focal_px(lens)
-	var span := minf(0.55, 16.0 * pixel) * (0.72 + 0.28 * sin(PI * cast_progress))
+	var span := minf(most_m, 16.0 * pixel) * (0.72 + 0.28 * swell)
 	var tip := cable_tip + along * span * 0.9
 	var brass := EventKinds.role_color("amber")
 	var glint := brass.lightened(FlashGuard.whiten(0.85))
@@ -875,6 +882,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		cable_tip = tip
 		cable_solver.step(delta, ball, tip, false)
 		_ribbon_points(mesh, _solve_points(ball, tip, rise * 0.25, false), cable_radius, _cable_ink)
+		_draw_hook_mark(INF, sin(PI * 0.5 * way))
 		show_flight_head = true
 		flight_tip = tip
 		flight_dir = throw

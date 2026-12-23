@@ -3,6 +3,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const AimStyle := preload("res://src/movement/aim_style.gd")
 const AugmentKit := preload("res://src/movement/augment_kit.gd")
@@ -62,6 +63,7 @@ func _run() -> void:
 	_bridle(view, player)
 	_fairlead(view, player)
 	_carriage()
+	_empty_throw(view, player)
 	_latch(view, player, camera)
 	_lock(view, player)
 	_lock_at_rim(view, player, camera)
@@ -97,6 +99,48 @@ func _carriage() -> void:
 		"RopeExit %s from the pod, want 1.06 m toward %s" % [off, flat])
 	pod.free()
 	hook.free()
+
+
+# A hook thrown at nothing: the arm on the ball turns to the rope it starts from, and pale barbs mark the hook's end.
+func _empty_throw(view, player) -> void:
+	var hero := HeroAssets.new()
+	var pod := Node3D.new()
+	pod.position = player.shown_position()
+	pod.rotation.y = 0.7
+	var exit := Node3D.new()
+	exit.name = "RopeExit"
+	pod.add_child(exit)
+	var craft := CraftBall.new()
+	craft.name = CraftBall.NODE_NAME
+	craft.set_process(false)
+	pod.add_child(craft)
+	root.add_child(pod)
+	HeroAssets.add_fairlead(pod)
+	var barbs: MeshInstance3D = view.get_node("HarpoonWake")
+	player.kit.empty_reach = 40.0
+	for way: Vector3 in [Vector3.RIGHT, Vector3(-0.6, 0.0, 0.8), Vector3(0.0, 0.6, -0.8)]:
+		player.kit.empty_way = way
+		player.kit.empty_age = 0.0
+		var off := 0.0
+		var follows := true
+		var narrowest := INF
+		while player.kit.empty_age < Tuning.EMPTY_THROW_S:
+			view.step(FRAME)
+			hero.steer_hook(pod, player.kit, view, FRAME)
+			player.kit.empty_age += FRAME
+			off = maxf(off, exit.global_position.distance_to(view.cable_origin))
+			follows = follows and craft.held_at == view.cable_tip
+			var mark: AABB = barbs.mesh.get_aabb()
+			var wide := mark.size.length() / view.metres_per_px(view.cable_tip)
+			narrowest = minf(narrowest, wide if barbs.visible and mark.grow(0.05).has_point(view.cable_tip) else 0.0)
+		player.kit.empty_age = -1.0
+		view.step(FRAME)
+		hero.steer_hook(pod, player.kit, view, FRAME)
+		_t.check("an empty throw starts at the ball's arm", off < 0.05, "%s: %.3f m beside it" % [way, off])
+		_t.check("the arm points at the hook that is out and has it back when it is home", follows and craft.held_at == Vector3.INF, str(way))
+		_t.check("pale barbs mark the end of an empty throw", narrowest > 24.0 and not barbs.visible, "%s: %.0f px" % [way, narrowest])
+	pod.free()
+	hero.free()
 
 
 func _settle(view, frames := 30) -> void:
