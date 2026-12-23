@@ -15,6 +15,11 @@ const SURE_S := 0.2
 const TRAIL := 0.15
 const TRAIL_M := 0.25
 const SHUT_S := 0.4
+# A way that turns the ball back costs the metres it still rolls on for this long. Above cruise it
+# is the last resort. Up to BACK of its speed may lie against the roll before it counts as back.
+const TURN_S := 1.0
+const BACK := 0.3
+const LAST_RESORT_M := 10000.0
 const TURNS := [PI * 0.25, -PI * 0.25, PI * 0.5, -PI * 0.5, PI * 0.75, -PI * 0.75, PI]
 const NONE := {"dir": Vector3.ZERO, "metres": 0.0}
 
@@ -38,11 +43,14 @@ static func nearest(d: Dictionary, at: Vector3) -> Dictionary:
 
 # `seconds` until the blow lands. `open` takes the spot just past the edge where the ball would come
 # out, reckoned from where the blow meets it: that spot stays put while the ball rolls towards it.
-func pick(d: Dictionary, at: Vector3, velocity: Vector3, seconds: float, clock: float, open := Callable()) -> Dictionary:
+func pick(d: Dictionary, at: Vector3, velocity: Vector3, seconds: float, clock: float, open := Callable(), cruise := INF) -> Dictionary:
 	var meets := _local(d, meeting(d, at, velocity, seconds))
 	var sides := _sides(d, meets, _held.get("bearing", Vector3.ZERO))
 	_add_turns(d, meets, sides)
 	var held := _follow(d, meets, sides, clock)
+	for side: Dictionary in sides + [held]:
+		if not side.is_empty():
+			side["turn"] = _turn(_way_dir(d, at, side), velocity, cruise)
 	while true:
 		sides = sides.filter(func(side: Dictionary) -> bool: return not _is_shut(side, clock))
 		var choice := _shortest(sides)
@@ -95,11 +103,24 @@ static func floor_at_end(from: Vector3, to: Vector3, ball: PhysicsBody3D) -> flo
 
 
 func _gives_way(held: Dictionary, other: Dictionary, clock: float) -> bool:
-	if other.is_empty() or other["cost"] >= held["cost"] * CLEARLY or held["cost"] - other["cost"] <= CLEARLY_M:
+	if other.is_empty() or _length(other) >= _length(held) * CLEARLY or _length(held) - _length(other) <= CLEARLY_M:
 		_shorter_since = INF
 		return false
 	_shorter_since = minf(_shorter_since, clock)
 	return clock - _shorter_since >= SURE_S
+
+
+# Metres from where the blow meets the ball to the edge, and what turning towards it costs.
+static func _length(side: Dictionary) -> float:
+	return side["cost"] + side.get("turn", 0.0)
+
+
+static func _turn(dir: Vector3, velocity: Vector3, cruise: float) -> float:
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var against := -dir.dot(flat)
+	if against <= flat.length() * BACK:
+		return 0.0
+	return against * TURN_S + (LAST_RESORT_M if flat.length() > cruise else 0.0)
 
 
 static func _local(d: Dictionary, at: Vector3) -> Vector3:
@@ -110,7 +131,7 @@ static func _local(d: Dictionary, at: Vector3) -> Vector3:
 static func _shortest(sides: Array) -> Dictionary:
 	var best := {}
 	for side: Dictionary in sides:
-		if best.is_empty() or side["cost"] < best["cost"]:
+		if best.is_empty() or _length(side) < _length(best):
 			best = side
 	return best
 
@@ -195,6 +216,11 @@ static func _run_out(d: Dictionary, p: Vector3, dir: Vector3) -> float:
 
 
 static func _way(d: Dictionary, at: Vector3, side: Dictionary) -> Dictionary:
+	var dir := _way_dir(d, at, side)
+	return {"dir": dir, "metres": _run_out(d, _local(d, at), dir)}
+
+
+static func _way_dir(d: Dictionary, at: Vector3, side: Dictionary) -> Vector3:
 	var p := _local(d, at)
 	var dir: Vector3 = side["bearing"]
 	if side.has("round"):
@@ -203,7 +229,7 @@ static func _way(d: Dictionary, at: Vector3, side: Dictionary) -> Dictionary:
 			dir = there.normalized()
 		elif side["edge"] == "r_in":
 			dir = -dir
-	return {"dir": dir, "metres": _run_out(d, p, dir)}
+	return dir
 
 
 # Where the ball, met at `p`, stands clear of the edge.

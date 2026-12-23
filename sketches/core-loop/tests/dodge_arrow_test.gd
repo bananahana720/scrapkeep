@@ -13,6 +13,7 @@ const T := preload("res://tests/support/t.gd")
 
 const HALF := 3.0
 const WARN := 2.0
+const CRUISE := 14.0
 
 var _t := T.new("dodge_arrow_test")
 var _ball := RigidBody3D.new()
@@ -144,6 +145,7 @@ func _ground() -> void:
 	_t.eq("a slope the ball can roll up is no wall", await _side_at(1.0), "right")
 	ramp.free()
 	await _past_a_corner()
+	await _turning_back()
 	floor_box = _box(Vector3(0.0, -0.5, -20.0), Vector3(40.0, 1.0, 60.0))
 	var second := Hazard.new()
 	second.commit_annulus("slam", Threat.Type.INSTANT, Vector3(HALF + 3.0, 0.0, -20.0), Vector2(0.0, 4.0), 4.0, WARN, 1.0)
@@ -179,6 +181,23 @@ func _past_a_corner() -> void:
 		thing.free()
 
 
+# The side ahead of the ball is walled. A slow ball is sent back, a fast one along the lane, and
+# back only when the lane is closed as well.
+func _turning_back() -> void:
+	var things := [_box(Vector3(0.0, -0.5, -20.0), Vector3(40.0, 1.0, 60.0)), _box(Vector3(HALF + 0.5, 2.0, -20.0), Vector3(0.4, 4.0, 60.0))]
+	_speed = Vector3(3.0, 0.0, 0.0)
+	_t.eq("rolling slowly at a wall: back", await _side_at(-1.0), "left")
+	_speed = Vector3(CRUISE + 2.0, 0.0, 0.0)
+	var fast := await _side_at(-1.0)
+	_t.check("above cruise at a wall: not back while the lane is open", fast != "left" and fast != str(Vector3.ZERO), fast)
+	for z in [-17.0, -23.0]:
+		things.append(_box(Vector3(0.0, 2.0, z), Vector3(10.0, 4.0, 0.4)))
+	_t.eq("above cruise with nothing else open: back", await _side_at(-1.0), "left")
+	_speed = Vector3.ZERO
+	for thing in things:
+		thing.free()
+
+
 func _side_at(x: float) -> String:
 	var lane := _lane()
 	var watch := _watch(true)
@@ -200,7 +219,7 @@ func _watch(on_ground := false) -> Node:
 	var watch := NearMiss.new()
 	var floor_to := func(from: Vector3, to: Vector3) -> float: return NearMiss.WayOut.floor_at_end(from, to, _ball)
 	watch.setup(_Bus.new(), func() -> Vector3: return _ball.global_position, func() -> Vector3: return _speed,
-		floor_to if on_ground and not _open_ground else Callable())
+		floor_to if on_ground and not _open_ground else Callable(), func() -> float: return CRUISE)
 	root.add_child(watch)
 	watch.set_physics_process(false)
 	return watch

@@ -29,6 +29,7 @@ var ball: Callable
 # and the ground as open.
 var velocity: Callable
 var floor_to: Callable
+var cruise: Callable
 var grace := float(EventKinds.juice("near_miss").get("grace_ms", 250)) / 1000.0
 var fired := 0
 
@@ -40,12 +41,14 @@ var _standing := -1.0
 var _escape := {}
 
 
-func setup(events_ref, ball_ref: Callable, velocity_ref := Callable(), floor_ref := Callable()) -> void:
+func setup(events_ref, ball_ref: Callable, velocity_ref := Callable(), floor_ref := Callable(),
+		cruise_ref := Callable()) -> void:
 	name = "NearMiss"
 	events = events_ref
 	ball = ball_ref
 	velocity = velocity_ref
 	floor_to = floor_ref
+	cruise = cruise_ref
 	events.player_hit.connect(func(_amount: float, _source: String): _hit_pending = true)
 
 
@@ -158,7 +161,8 @@ func step(delta: float) -> void:
 func _advise(w: Watch, d: Dictionary, at: Vector3) -> Dictionary:
 	var rolling: Vector3 = velocity.call() if velocity.is_valid() else Vector3.ZERO
 	var left := _seconds_left(w, at, d)
-	return w.way.pick(d, at, rolling, left, _clock, _is_open.bind(w.node, at, maxf(rolling.length(), LEAVES_MPS), left)).duplicate()
+	return w.way.pick(d, at, rolling, left, _clock, _is_open.bind(w.node, at, maxf(rolling.length(), LEAVES_MPS), left),
+		float(cruise.call()) if cruise.is_valid() else INF).duplicate()
 
 
 # The way ends on ground the ball can roll to, outside every warning that is still there when it comes.
