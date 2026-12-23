@@ -37,6 +37,7 @@ var _ball_at := Vector3.ZERO
 var _hooker: Node3D
 var _clock := 0.0
 var _started := false
+var _thrown := false
 var _done := false
 
 
@@ -125,18 +126,21 @@ func _physics_process(delta: float) -> bool:
 	_clock += delta
 	# The flap checks wait for the ball to settle on the park floor.
 	if _hooker == null:
-		if _game.player.state.on_floor() or _clock > LIMIT:
+		if _thrown:
+			# The flap and the boom threw the ball. The hooker meets one that lies still.
+			_game.player.reset_to(_ball_at)
+			_hooker = _spawn("hooker")
+			_clock = 0.0
+		elif _game.player.state.on_floor() or _clock > LIMIT:
 			_flaps()
 			_wet_mat()
 			_boom()
-			_ball_at = _game.player.ball_position()
-			_hooker = _spawn("hooker")
-			_clock = 0.0
+			_thrown = true
 		return false
 	if _hooker.jerked > 0:
 		return _hook_out()
 	if _clock > LIMIT:
-		_t.check("the hooker jerked the ball", false, "never in %.0f s" % LIMIT)
+		_t.check("the hooker jerked the ball", false, "never in %.0f s, the ball is %.0f m off" % [LIMIT, _hooker.global_position.distance_to(_game.player.ball_position())])
 		return _finish()
 	return false
 
@@ -239,6 +243,7 @@ func _boom() -> void:
 func _hook_out() -> bool:
 	var player = _game.player
 	player.kit.anchor_body = null
+	_t.check("the hooker jerked the ball", true, "%.2f s after it came" % _clock)
 	_t.eq("the jerk is no hold", _fleet.holds.held(_hooker), false)
 	_hooker.take_in_tow()
 	_game.events.grapple_fired.emit(player.ball_position() + Vector3(0.0, 4.0, 6.0))
