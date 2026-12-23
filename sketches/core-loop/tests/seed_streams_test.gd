@@ -1,6 +1,6 @@
 extends SceneTree
 
-# The seed invariants from the invariants pass (2026-11-08): a stage's plan, fabricators and
+# The seed invariants from the invariants pass (2026-11-08): a stage's plan, wares and
 # offers come from (session seed, run seed, stage), so how much of the shared stream the stage
 # before it spent, a retry, or a Continue does not change them; the shelf does not move with the
 # shop's stock count; a part kept while more arrive never sells back for more than it cost; and
@@ -22,8 +22,10 @@ func _initialize() -> void:
 
 func _plan() -> Dictionary:
 	var fabs := []
-	for fab in game.build.fabricators.records():
-		fabs.append([fab["part_id"], fab["at"]])
+	var rack = game.build.racks.hang_shop(game.player.shown_position(), Vector3.BACK, game.run.stage)
+	for hook in rack.hooks:
+		fabs.append([hook.row["kind"], hook.row["id"]])
+	game.build.racks.clear()
 	var gate := []
 	var rng: RandomNumberGenerator = game.build._offer_rng("gates")
 	for i in 4:
@@ -56,10 +58,10 @@ func _run() -> void:
 		game.ctx.rng.randi()
 	var heavy: Dictionary = await _enter(2, false)
 	t.eq("stage 2's event plan does not move with stage 1's draws", heavy["stage_seed"], first["stage_seed"])
-	t.check("stage 2's fabricators do not move with stage 1's draws", heavy["fabs"] == first["fabs"] and not first["fabs"].is_empty(),
+	t.check("stage 2's wares do not move with stage 1's draws", heavy["fabs"] == first["fabs"] and not first["fabs"].is_empty(),
 		"%s vs %s" % [heavy["fabs"], first["fabs"]])
 	t.eq("stage 2's gate stream does not move with stage 1's draws", heavy["gate"], first["gate"])
-	# A fabricator used mid-stage draws from the shared stream; the real retry (R, or T on the
+	# Loot mid-stage draws from the shared stream; the real retry (R, or T on the
 	# death screen) goes through Flow.retry_stage, not enter_stage.
 	for i in 13:
 		game.ctx.rng.randi()
@@ -67,7 +69,7 @@ func _run() -> void:
 	for i in 4:
 		await physics_frame
 	var retried: Dictionary = _plan()
-	t.check("a retry replays the plan, fabricators and gates", retried["stage_seed"] == first["stage_seed"]
+	t.check("a retry replays the plan, wares and gates", retried["stage_seed"] == first["stage_seed"]
 		and retried["fabs"] == first["fabs"] and retried["gate"] == first["gate"], "%s vs %s" % [retried, first])
 	t.eq("the stage reseed keeps the session seed device luck reads", game.ctx.rng.seed, Game.SEED)
 	# A headless test names no run seed: its stages do not follow the clock-made run id.

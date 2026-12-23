@@ -339,7 +339,7 @@ func pinned_maker() -> String:
 
 
 func has_extra_reroll() -> bool:
-	return MetaOptions.run_effects(_profile).has("extra_reroll")
+	return _profile != null and MetaOptions.run_effects(_profile).has("extra_reroll")
 
 
 func return_leaves(at: Vector3) -> Array:

@@ -82,8 +82,7 @@ func _hook() -> void:
 func _crash() -> void:
 	_boss.jump_to_phase(3)
 	var plates: Array = _boss.ship.get_node("FurnaceThroat").find_children("CrashPlate*", "MeshInstance3D", true, false)
-	var target: Array = _boss.plate_targets()
-	_t.check("a charge leaves a bearing on the hull", target.size() == 1 and target[0].at == _boss.ship.hull.global_position)
+	_t.eq("no mark asks for a hit on the hull while he charges", _boss.plate_targets(), [])
 	_boss.works.score(3, _boss.ship.global_position)
 	for tween in get_processed_tweens():
 		tween.custom_step(1.6)

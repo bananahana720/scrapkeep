@@ -79,6 +79,7 @@ var _deal := 0.0
 var _glint := 0.0
 var _pad := false
 var _under_kit := false
+var _only_shift := false
 
 
 func _init() -> void:
@@ -114,14 +115,15 @@ func fight_live(flow) -> bool:
 	return WhyCallout.warden_fight_live(flow)
 
 
-func show_picks(run, profile = null) -> void:
+func show_picks(run, profile = null, only_shift := false) -> void:
+	_only_shift = only_shift
 	_run = run
 	_profile = profile
 	var previous := _tiles
 	_tiles = []
 	_faces.clear()
 	var pilot: String = run.class_id()
-	if run.start_pick_pending():
+	if run.start_pick_pending() and not only_shift:
 		var options: Array = run.start_pick_options()
 		for i in mini(options.size(), KEYS.size()):
 			var row := StartPicks.row(pilot, String(options[i]))
@@ -136,7 +138,7 @@ func show_picks(run, profile = null) -> void:
 	if not visible or _tiles != previous:
 		_deal = 0.0
 		_glint = 0.0
-	visible = _tiles.size() == StartPicks.OFFERED
+	visible = _tiles.size() == StartPicks.OFFERED or only_shift
 	_pad = Glyphs.is_pad()
 	set_process(visible and _briefing)
 	custom_minimum_size = extent()
@@ -245,6 +247,8 @@ func _active_override_names() -> PackedStringArray:
 
 
 func _controls_top() -> float:
+	if _only_shift:
+		return 0.0
 	return _tile_height() + PIP * 3.0 * _k()
 
 
@@ -431,8 +435,12 @@ func _controls() -> void:
 		pip.focus_exited.connect(_look_away.bind(tier_value, false))
 		pip.mouse_exited.connect(_look_away.bind(tier_value, true))
 		_tier_buttons[tier_value] = pip
+	if _only_shift and held < 0:
+		held = _run.selected_run_tier()
 	if held >= 0 and _tier_buttons.has(held) and is_inside_tree():
 		_tier_buttons[held].grab_focus()
+	if _only_shift:
+		return
 	var last := _pip_centre(RunTier.TOP)
 	_reroll_at(Vector2(last.x + RUNG * 0.5 + 40.0 + KEY + GAP, last.y - REROLL_SIZE.y * 0.5), REROLL_SIZE)
 
@@ -506,6 +514,8 @@ func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var key: int = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+	if _only_shift:
+		return
 	if key >= KEY_1 and key <= KEY_3:
 		pick_requested.emit(key - KEY_1)
 	elif key == KEY_V:
@@ -602,7 +612,7 @@ func _draw() -> void:
 		var ov_line := "   ".join(overrides)
 		var ov_y := size.y - 14.0
 		UiDraw.text(self, (size.x - UiDraw.width(ov_line, CONTRACT_FONT)) * 0.5, ov_y, ov_line, CONTRACT_FONT, Palette.AMBER)
-	for i in StartPicks.REROLLS:
+	for i in 0 if _only_shift else StartPicks.REROLLS:
 		if _briefing and is_instance_valid(reroll_button):
 			var centre := reroll_button.position + Vector2(reroll_button.size.x + 24.0 + i * 34.0, reroll_button.size.y * 0.5)
 			PartCard.draw_reroll(self, centre, i < _rerolls)

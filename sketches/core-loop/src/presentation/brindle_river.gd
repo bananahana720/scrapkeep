@@ -27,9 +27,12 @@ static func line_bank(bank: MeshInstance3D) -> void:
 	slab.size = Vector2.ONE * bank.mesh.get_aabb().size.x * 1.25
 	lining.mesh = slab
 	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color("474644")
+	stone.albedo_color = Color("77716c")
 	stone.roughness = 0.96
-	stone.albedo_texture = load("res://assets/textures/surfaces/foundry_ah.webp")
+	stone.albedo_texture = load("res://assets/textures/pbr/w1_brick_albedo.png")
+	stone.uv1_triplanar = true
+	stone.uv1_world_triplanar = true
+	stone.uv1_scale = Vector3.ONE * 0.4
 	lining.material_override = stone
 	lining.position.y = -0.16
 	lining.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

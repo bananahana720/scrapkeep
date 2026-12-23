@@ -47,8 +47,15 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 # Every committed mark is also checked: its tell is at least ChallengeDials.TELL_FLOOR, the drawn
 # descriptor is the same at the landing as at the commit, and every hit lands inside it.
 # Beside the trials: a ball riding the Slag Bowl's bank at cruise and doing nothing is met by Brindle's charge; the
-# slam stops short of a wall and does not leave the stage; a ball faster than a charge is not led; and the
-# heading record keeps game time under a hit stop.
+# slam stops short of a wall and does not leave the stage; a ball faster than a charge, or so nearly as fast
+# that the charge would chase it across the map (top speed against Brindle's), is not led by the shared solve; the
+# miniboss's charge and the gate crane's sweep, which meet a ball close by, still lead and hit it at top speed; Brindle, who has his own, draws a lane at a
+# ball riding the bank at top speed that meets it and ends inside the bowl; and the heading record keeps game
+# time under a hit stop.
+# PLANT --plant-far-lead -> [a ball faster than a charge is not led by it]
+# PLANT --plant-no-fast-lead -> [the miniboss's charge still leads and meets a ball at top speed]
+# PLANT --plant-aim-at-ball -> [a ball riding the bank at top speed is met by Brindle's charge]
+# PLANT --plant-long-lane -> [a lane at a ball at top speed ends inside the bowl]
 #
 # Evidence limit: geometry only. It cannot show whether a hit feels fair, how a player or the bots fare,
 # or what the camera shows. The band read on the pushed head does that (MG-11 in BACKLOG.md).
@@ -147,6 +154,7 @@ func _stage_cases() -> void:
 		_variant(variant)
 	await _slam_reach_checks()
 	_enemy_scenarios()
+	_fast_enemy_check()
 	stage.queue_free()
 
 
@@ -389,20 +397,52 @@ func _hit_stop_check() -> void:
 		"led after 110 hit-stop ticks %s (must be false); led after 110 full-speed ticks %s (control, must be true)" % [held[0.05], held[1.0]])
 
 
-# A ball can outrun a charge, so the shared travel solve cannot settle: it is not
-# led. A ring that lands all at once still leads it.
+# A ball can outrun a charge, or be so nearly as fast that it is only met across the map: it is not led. A ring that lands all at once still leads it.
 func _fast_ball_check() -> void:
-	var speed: float = maxf(SpeedTier.MULTIPLES[SpeedTier.BLAZING] * CRUISE, Rules.CHARGE_SPEED) + 1.0
-	var v := Vector3(0.0, 0.0, speed)
-	for i in 120:
-		PackPressure.observe_tick(v, DT, CRUISE, i == 0)
-	_roller.at = Vector3.ZERO
-	_roller.v = v
-	var lane := PackPressure.lead_aim(_roller, Vector3(-20.0, 0.0, 0.0), 1.4, Rules.CHARGE_SPEED, 8.5)
-	var ring := PackPressure.lead_aim(_roller, Vector3(-20.0, 0.0, 0.0), 1.4)
-	_report("a ball faster than a charge is not led by it", lane == _roller.at and ring != _roller.at,
-		"a %.1f m/s ball (BLAZING is %.1f, the charge %.0f): the charge aims %.1f m from it, a ring %.1f m"
-			% [speed, SpeedTier.MULTIPLES[SpeedTier.BLAZING] * CRUISE, Rules.CHARGE_SPEED, lane.distance_to(_roller.at), ring.distance_to(_roller.at)])
+	var aims := []
+	var ok := true
+	for speed: float in [_top_speed(), Rules.CHARGE_SPEED + 1.0]:
+		var v := Vector3(0.0, 0.0, speed)
+		for i in 120:
+			PackPressure.observe_tick(v, DT, CRUISE, i == 0)
+		_roller.at = Vector3.ZERO
+		_roller.v = v
+		var travel := Rules.CHARGE_SPEED * (2.0 if OS.get_cmdline_user_args().has("--plant-far-lead") else 1.0)
+		var lane := PackPressure.lead_aim(_roller, Vector3(-20.0, 0.0, 0.0), 1.4, travel, 8.5)
+		var ring := PackPressure.lead_aim(_roller, Vector3(-20.0, 0.0, 0.0), 1.4)
+		ok = ok and lane == _roller.at and ring != _roller.at
+		aims.append("a %.1f m/s ball: the charge aims %.1f m from it, a ring %.1f m" % [speed, lane.distance_to(_roller.at), ring.distance_to(_roller.at)])
+	_report("a ball faster than a charge is not led by it", ok, "BLAZING is %.1f, the charge %.0f; %s" % [_top_speed() - 1.0, Rules.CHARGE_SPEED, "; ".join(aims)])
+
+
+# The two attacks that share the solve have a short lane. They meet a ball at top speed inside it or not at all.
+func _fast_enemy_check() -> void:
+	for v in _enemy_variants().filter(func(e): return e.name in ["the miniboss's charge", "the gate crane's sweep"]):
+		var enemy = _spawn(v)
+		var tell := _enemy_tell(enemy, v)
+		var reach := _enemy_reach(enemy, v, tell)
+		var travel: float = 1.0 / (reach["time"].call(1.0) - reach["time"].call(0.0))
+		var speed := minf(_top_speed(), travel - 1.0)
+		_rng.seed = SEED
+		_pace = speed / CRUISE
+		_pre_pace = _pace
+		PackPressure.lead_plant = "none" if OS.get_cmdline_user_args().has("--plant-no-fast-lead") else ""
+		var hit := 0
+		var unled := 0
+		for i in TRIALS:
+			var r := _enemy_trial(enemy, v, "straight", _line(_origin(v), reach["min"], reach["max"], reach["time"]), tell)
+			hit += 1 if r["hit"] else 0
+			unled += 1 if r["unled"] else 0
+		PackPressure.lead_plant = ""
+		_pace = 1.0
+		_pre_pace = 1.0
+		enemy.free()
+		_report(v["name"] + " still leads and meets a ball at top speed", unled == 0 and hit >= TRIALS * STRAIGHT_SHARE,
+			"%d of %d balls at %.1f m/s hit, %d not led, his %.1f m/s" % [hit, TRIALS, speed, unled, travel])
+
+
+func _top_speed() -> float:
+	return SpeedTier.MULTIPLES[SpeedTier.BLAZING] * CRUISE + 1.0
 
 
 # --- The rogue crane and the miniboss ----------------------------------------------------
@@ -655,6 +695,9 @@ func _brindle() -> void:
 				_park_ship(boss, centre)
 				return _bowl_line(boss, centre, tell, nose))
 	_bank_check(boss, centre)
+	PackPressure.lead_plant = "none" if OS.get_cmdline_user_args().has("--plant-aim-at-ball") else ""
+	_bank_check(boss, centre, _top_speed())
+	PackPressure.lead_plant = ""
 	_brindle_scenarios(boss, centre, nose)
 	_bank_stun_check(boss, centre)
 	_rest_at_bank_check(boss, centre)
@@ -701,7 +744,7 @@ func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary
 	var head := int(round(Rules.aim_of(Rules.CHARGE_WARN) / DT)) if hold == boss.CHARGE_REST else 0
 	_feed(path, 0, pre - head)
 	boss._charge = {"state": hold, "timer": 0.5 * DT}
-	var out := {"hit": false, "moved": 0, "outside": 0, "tell": 0.0, "unled": false, "swung": 0.0}
+	var out := {"hit": false, "moved": 0, "outside": 0, "tell": 0.0, "unled": false, "swung": 0.0, "reach": 0.0}
 	var lane = null
 	var drawn := {}
 	var rest := {"stopped": false}
@@ -727,6 +770,7 @@ func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary
 			continue
 		if drawn.is_empty():
 			drawn = lane.descriptor()
+			out["reach"] = boss.arena.radius_of(lane.centre + lane.heading * lane.length)
 			out["unled"] = _on_ball(drawn, path[pre + k][0])
 			var nose: float = Requisition.HULL.z * 0.5 + boss.CHARGE_REACH
 			var meet: Vector3 = Works.cut_off(boss.arena, path[pre + k][0], path[pre + k][1], boss.ship.global_position, out["tell"], nose,
@@ -753,32 +797,41 @@ func _settle(boss) -> void:
 
 # A ball circling the bowl's bank (radius FLOOR_R to BANK_R) at cruise is doing nothing: the bank carries
 # it round. The lane lies where that ride goes, as far up as his bow can reach.
-func _bank_check(boss, centre: Vector3) -> void:
+func _bank_check(boss, centre: Vector3, pace := CRUISE) -> void:
 	_rng.seed = SEED
 	var hit := 0
 	var led := 0
 	var free := 0
+	var far := 0.0
 	for i in TRIALS * 2:
 		_game.run.heal(1000.0)
 		_park_ship(boss, centre)
 		var r := _rng.randf_range(Arena.FLOOR_R + 6.0, Rules.CHARGE_STOP_R + 5.0)
 		var a0 := _rng.randf_range(-PI, PI)
 		var dir := 1.0 if _rng.randf() < 0.5 else -1.0
-		var w := dir * CRUISE / r
+		var w := dir * pace / r
 		var pre := int(round(PRE_ROLL / DT))
 		var path := []
 		path.resize(pre + int(round(POST_S / DT)) + 1)
 		for k in path.size():
 			var a := a0 + w * (k - pre) * DT
 			var p := centre + Vector3(cos(a), 0.0, sin(a)) * r
-			path[k] = [Vector3(p.x, boss.arena.ground(p) + 1.0, p.z), Vector3(-sin(a), 0.0, cos(a)) * CRUISE * dir]
+			path[k] = [Vector3(p.x, boss.arena.ground(p) + 1.0, p.z), Vector3(-sin(a), 0.0, cos(a)) * pace * dir]
 		var out := _brindle_run(boss, boss.CHARGE_REST, path)
 		led += 0 if out["unled"] else 1
+		far = maxf(far, out["reach"])
 		# A mast in the way turns his lane. That is cover, and it works.
 		if out["swung"] > 1.0:
 			continue
 		free += 1
 		hit += 1 if out["hit"] else 0
+	if pace > CRUISE:
+		_report("a ball riding the bank at top speed is met by Brindle's charge", free >= TRIALS / 2 and hit >= free * STRAIGHT_SHARE,
+			"%d of %d balls at %.1f m/s hit with no mast in the way" % [hit, free, pace])
+		if OS.get_cmdline_user_args().has("--plant-long-lane"):
+			far += 20.0
+		_report("a lane at a ball at top speed ends inside the bowl", far > 0.0 and far <= Arena.BANK_R + 1.0, "the farthest ends %.1f m out of %.0f" % [far, Arena.BANK_R])
+		return
 	_report("a ball riding the Slag Bowl's bank and doing nothing is met by Brindle's charge", free >= TRIALS / 2 and hit >= free * STRAIGHT_SHARE,
 		"%d of %d circling balls hit with no mast in the way; %d of %d lanes led off the ball" % [hit, free, led, TRIALS * 2])
 
