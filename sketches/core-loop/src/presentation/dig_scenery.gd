@@ -1741,8 +1741,8 @@ const BASALT_CLIFFS := [
 	# Far enough out that the hill's face stays behind the second row of columns.
 	{"kind": "basalt_cliff_a", "at": Vector2(-26.6, -100.6), "floor": Vector2(-26.6, -97.0), "yaw": 0.0},
 	# Two free stands in the west of the great room. A ball rolls round each, and between them over 40 m of open floor.
-	{"kind": "basalt_stand_a", "at": Vector2(-116.0, -20.0), "floor": Vector2(-116.0, -20.0), "yaw": 1.4},
-	{"kind": "basalt_stand_a", "at": Vector2(-114.0, 47.0), "floor": Vector2(-114.0, 47.0), "yaw": 1.85},
+	{"kind": "basalt_stand_a", "at": Vector2(-134.0, -22.0), "floor": Vector2(-134.0, -22.0), "yaw": 1.2},
+	{"kind": "basalt_stand_a", "at": Vector2(-109.0, 30.0), "floor": Vector2(-109.0, 30.0), "yaw": 0.6},
 ]
 
 
