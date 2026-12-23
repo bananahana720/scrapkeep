@@ -18,7 +18,8 @@ const ROAD_MATERIAL := "res://assets/park/road_concrete.tres"
 const ROAD_LIFT_M := 0.07
 const SLAB_M := 6.0
 const JOINT_M := 0.05
-const DIRT := Color(0.39, 0.215, 0.11)
+# Slabs that have lost a corner: [slab, side, at its far end, metres along each edge].
+const BROKEN := [[2, 1.0, false, 2.6], [9, -1.0, true, 2.4], [15, 1.0, true, 3.0], [21, -1.0, false, 2.2]]
 
 var steel := SurfaceTool.new()
 var paint := SurfaceTool.new()
@@ -135,6 +136,13 @@ static func road(parent: Node3D, row: Dictionary, ground: Callable) -> void:
 		var w := parent.transform * Vector3(x, 0.0, along[i])
 		var y := float(ground.call(w.x, w.z)) - parent.position.y if ground.is_valid() else 0.0
 		return Vector3(x, y + ROAD_LIFT_M, along[i])
+	# Laid out once: every point asks the ground its height.
+	var rows: Array[PackedVector3Array] = []
+	for i in along.size():
+		var line := PackedVector3Array()
+		for k in cols + 1:
+			line.append(at.call(i, k))
+		rows.append(line)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in along.size() - 1:
@@ -148,19 +156,23 @@ static func road(parent: Node3D, row: Dictionary, ground: Callable) -> void:
 				tone -= 0.09
 			if seam:
 				tone = 0.22
-			var a: Vector3 = at.call(i, k)
-			var b: Vector3 = at.call(i, k + 1)
-			var c: Vector3 = at.call(i + 1, k + 1)
-			var d: Vector3 = at.call(i + 1, k)
-			var near := _dusted(tone, along[i], k, cols)
-			var near_next := _dusted(tone, along[i], k + 1, cols)
-			var far_next := _dusted(tone, along[i + 1], k + 1, cols)
-			var far := _dusted(tone, along[i + 1], k, cols)
-			for tri: Array in [[[a, near], [b, near_next], [c, far_next]], [[a, near], [c, far_next], [d, far]]]:
-				st.set_normal((tri[2][0] - tri[0][0]).cross(tri[1][0] - tri[0][0]).normalized())
-				for corner: Array in tri:
-					st.set_color(corner[1])
-					st.add_vertex(corner[0])
+			# Each corner carries how far in from the slab's edge it lies, and how far from a broken-off corner.
+			for tri: Array in [[[i, k], [i, k + 1], [i + 1, k + 1]], [[i, k], [i + 1, k + 1], [i + 1, k]]]:
+				var p: Array[Vector3] = [rows[tri[0][0]][tri[0][1]], rows[tri[1][0]][tri[1][1]], rows[tri[2][0]][tri[2][1]]]
+				st.set_normal((p[2] - p[0]).cross(p[1] - p[0]).normalized())
+				for n in 3:
+					var left: Vector3 = rows[tri[n][0]][0]
+					var right: Vector3 = rows[tri[n][0]][cols]
+					var gone := 10.0
+					for corner: Array in BROKEN:
+						if int(corner[0]) != slab:
+							continue
+						var joint_z := -half_l + SLAB_M * (slab + (1 if corner[2] else 0))
+						var from_side := right.x - p[n].x if float(corner[1]) > 0.0 else p[n].x - left.x
+						gone = absf(p[n].z - joint_z) + from_side - float(corner[3])
+					st.set_color(Color(tone, tone, tone))
+					st.set_uv(Vector2(minf(p[n].x - left.x, right.x - p[n].x), gone))
+					st.add_vertex(p[n])
 	st.set_material(load(ROAD_MATERIAL) as Material)
 	var view := MeshInstance3D.new()
 	view.mesh = st.commit()
@@ -169,15 +181,6 @@ static func road(parent: Node3D, row: Dictionary, ground: Callable) -> void:
 	view.visibility_range_end = 420.0
 	view.visibility_range_end_margin = 22.0
 	parent.add_child(view, true)
-
-
-## The slab's grey at one corner, under the dirt that has blown onto it: banked along both
-## edges and lying in thin patches across the middle.
-static func _dusted(tone: float, along: float, k: int, cols: int) -> Color:
-	var from_edge := float(mini(k, cols - k))
-	var banked := clampf(1.0 - from_edge / 2.6 + 0.9 * (_drift(along / 3.1, k + 17) - 0.5), 0.0, 1.0)
-	var patch := 0.3 * clampf(_drift(along / 7.3, k / 3 + 40) * 2.0 - 0.9, 0.0, 1.0)
-	return Color(tone, tone, tone).lerp(DIRT, maxf(banked, patch))
 
 
 ## Uneven ground noise along one line: scattered values a step apart, eased between.
