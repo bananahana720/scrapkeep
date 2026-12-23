@@ -15,6 +15,9 @@ assets/music_ace/.gdignore
 !assets/textures/camp/story/*.png.import
 !assets/models/camp/*_face.png.import
 !assets/models/camp/story/*_enamel.png.import
+!assets/models/camp/story/*_palette.png.import
+!assets/models/camp/story/*_palette_orm.png.import
+!assets/models/camp/people/stove_things_*.jpg.import
 !assets/models/rubble/*_albedo.jpg.import
 !assets/textures/rubble/*.jpg.import
 !assets/cosmetics/decals/*.png.import

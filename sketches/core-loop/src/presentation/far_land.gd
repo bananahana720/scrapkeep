@@ -145,6 +145,11 @@ func is_coming() -> bool:
 	return not _bundle.is_empty()
 
 
+# Whether there is still something to load or unpack before it stands.
+func is_pending() -> bool:
+	return not is_ready() and not _bundle.is_empty()
+
+
 func _process(_delta: float) -> void:
 	prepare_frame()
 
