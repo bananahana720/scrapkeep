@@ -1,0 +1,23 @@
+[
+  "res://assets/models/camp/story/trace_glove_post.glb",
+  "res://assets/textures/traces/dust_run_a_colour.png",
+  "res://assets/textures/traces/dust_run_a_normal.png",
+  "res://assets/textures/traces/dust_run_a_surface.png",
+  "res://assets/textures/traces/dust_run_b_colour.png",
+  "res://assets/textures/traces/dust_run_b_normal.png",
+  "res://assets/textures/traces/dust_run_b_surface.png",
+  "res://assets/textures/traces/dust_start_colour.png",
+  "res://assets/textures/traces/dust_start_normal.png",
+  "res://assets/textures/traces/dust_start_surface.png",
+  "res://assets/textures/traces/dust_stop_colour.png",
+  "res://assets/textures/traces/dust_stop_normal.png",
+  "res://assets/textures/traces/dust_stop_surface.png",
+  "res://assets/textures/traces/far_run_left_colour.png",
+  "res://assets/textures/traces/far_run_right_colour.png",
+  "res://assets/textures/traces/far_start_left_colour.png",
+  "res://assets/textures/traces/far_start_right_colour.png",
+  "res://assets/textures/traces/hard_skid_a_colour.png",
+  "res://assets/textures/traces/hard_skid_a_surface.png",
+  "res://assets/textures/traces/hard_skid_b_colour.png",
+  "res://assets/textures/traces/hard_skid_b_surface.png"
+]

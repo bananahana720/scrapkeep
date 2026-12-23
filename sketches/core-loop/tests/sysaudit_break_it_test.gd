@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
+const RewardGates := preload("res://src/build/reward_gates.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -192,10 +193,18 @@ func _test_sequence_double_claim() -> void:
 		var offer: Dictionary = gates.offers[0]
 		var at: Vector3 = offer["at"]
 		var facing: Vector3 = offer["facing"]
-		gates.step(at - facing * 2.0, facing)
-		gates.step(at + facing * 2.0, facing)
-		gates.step(at - facing * 2.0, facing)
-		gates.step(at + facing * 2.0, facing)
+		# A gate takes only once it has stood drawn READY_S, from a ball that comes in from outside.
+		var hidden := 0
+		while not gates.visible and hidden < 10 * Engine.physics_ticks_per_second:
+			hidden += 1
+			await physics_frame
+		print("gates shown after %d frames" % hidden)
+		await _frames(ceili(RewardGates.READY_S * Engine.physics_ticks_per_second) + 2)
+		gates.step(at - facing * RewardGates.WIDTH * 2.0)
+		gates.step(at - facing * 2.0)
+		gates.step(at + facing * 2.0)
+		gates.step(at - facing * 2.0)
+		gates.step(at + facing * 2.0)
 		await _frames(4)
 		_t.check("reward gates close immediately on first claim", not gates.is_open())
 	_t.eq("repeated gate crossings never duplicate a reward", game.run.parts.size() - parts_before, 1)

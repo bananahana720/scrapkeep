@@ -7,6 +7,7 @@ const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const Flora := preload("res://src/world/flora.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const LandmarkProxy := preload("res://src/presentation/landmark_proxy.gd")
@@ -14,6 +15,7 @@ const WardenMind := preload("res://src/combat/warden_mind.gd")
 const IsleRig := preload("res://src/world/park/isle_rig.gd")
 const DamRig := preload("res://src/world/park/dam_rig.gd")
 const HeadframeRig := preload("res://src/world/park/headframe_rig.gd")
+const CribSpill := preload("res://src/world/park/crib_spill.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 
 const BUDGETS_PATH := "res://assets/asset_budgets.json"
@@ -94,7 +96,7 @@ const ROWS := {
 	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "field_lod": {"slickrock": {"sides": 5, "end": 250.0, "fade": 40.0}, "hoodoo_field": {"end": 250.0, "fade": 40.0}}},
 	"anchor_basalt": {"family": "anchors", "budget": "detail"},
 	"anchor_timber": {"family": "anchors", "budget": "detail"},
-	"anchor_saguaro": {"family": "anchors", "budget": "detail", "field_lod": {"saguaro_stand": {"end": 250.0, "fade": 40.0}}},
+	"anchor_saguaro": {"family": "anchors", "budget": "detail", "plants": ["saguaro", "saguaro_two", "saguaro_dead"], "field_lod": {"saguaro_stand": {"end": 250.0, "fade": 40.0}}},
 	"anchor_cairn": {"family": "anchors", "budget": "detail"},
 	"ore_bin": {"family": "workings", "budget": "landform"},
 	"ore_bin_row": {"family": "workings", "budget": "landform"},
@@ -572,7 +574,9 @@ static func place(row: Dictionary, parent: Node3D, ground := Callable(), publish
 		var line := _node(row, parent, ground)
 		var terminal := IndustrialKit.new().line(line, row, ground)
 		var term_dir := "res://assets/models/world_three/" if recipe.begins_with("hd_") else GLB_DIR
-		for scene: Node in _load(term_dir + recipe + ".glb"):
+		# A road ends where it ends: no shrunken copy of the recipe stands at the head of its rail.
+		var head: Array = [] if line.has_node("Road") else _load(term_dir + recipe + ".glb")
+		for scene: Node in head:
 			for view in _views(scene, line, null, terminal):
 				_range(view, 0, 260, 22)
 			scene.free()
@@ -746,6 +750,10 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 		footing_view.set_meta(RecipeProps.META_FADE, true)
 		node.add_child(footing_view)
 		body.add_child(footing["shape"])
+	if CribSpill.RECIPES.has(String(row.get("recipe", ""))) and not (parts.get("base", []) as Array).is_empty():
+		var spill := CribSpill.view(row, node.transform, at_origin, col_faces(parts["base"][0]), ground)
+		if spill != null:
+			node.add_child(spill)
 	# A landmark swaps as one opaque object. Build the coarsest view first
 	# so its dependents go away first when the park unloads in reverse.
 	# A part that moves by itself swaps with its own coarser view, any other with the first view of that level.
@@ -765,6 +773,10 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 	for scene: Node in parts.get("base", []):
 		for f: Array in fits:
 			for view in _views(scene, node, body, f[0], baked, f[1]):
+				# The loose stones beside a road stay off where a drawn wall already stands in their place.
+				if row.get("no_levee", false) and String(view.name).ends_with("_levee"):
+					view.free()
+					continue
 				view.position.y += float(f[2])
 				if row.recipe == "net_deck" and view.name == "net_deck":
 					IndustrialKit.new().net_bollards(view, Rect2(-40, 0, 80, 80), 0.0)
@@ -1516,11 +1528,16 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 		material.albedo_color = GREYBOX_TINT
 		post_material = material
 	var dense_field := kit and xfs.size() > 24
+	# A few posts of a recipe that names its plants are drawn as those plants, close to and breakable.
+	var plants: Array = ROWS.get(recipe, {}).get("plants", [])
+	var planted := kit and not dense_field and not plants.is_empty()
+	if planted:
+		_plant_posts(node, row, plants, xfs, mixed)
 	# The outer slickrock fields have thousands of posts visible across the valley.
 	# Keep a closed silhouette with fewer facets beyond the near field, as far as the row says.
 	var lod: Dictionary = ROWS.get(recipe, {}).get("field_lod", {}).get(row.get("landform", ""), {})
 	var near := float(lod.get("near", ANCHOR_NEAR_END_M))
-	var cells := anchor_post_cells(xfs) if dense_field or mixed else {Vector2i.ZERO: xfs}
+	var cells := {} if planted else (anchor_post_cells(xfs) if dense_field or mixed else {Vector2i.ZERO: xfs})
 	var keys := cells.keys()
 	for cell: Vector2i in keys:
 		if kit:
@@ -1553,6 +1570,19 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 	node.set_meta("anchor_kit", kit)
 	tag_cover(node, row)
 	return node
+
+
+# Each post as the plant of its variant, the same one its collider was fitted to.
+static func _plant_posts(node: Node3D, row: Dictionary, plants: Array, xfs: Array, mixed: bool) -> void:
+	var placed := {}
+	for k in xfs.size():
+		var offset := int(mixed and _small_post(xfs[k]))
+		var species: String = plants[(anchor_variant(row) + offset) % ANCHOR_VARIANTS.size()]
+		if not placed.has(species):
+			placed[species] = [] as Array[Transform3D]
+		placed[species].append(node.transform * (xfs[k] as Transform3D))
+	# The plants are kept in world space, where the ball is.
+	Flora.perch(node, placed).transform = node.transform.affine_inverse()
 
 
 static var _anchor_lod_cache: Dictionary = {}

@@ -10,7 +10,6 @@ const Lamps := preload("res://src/world/camp_lamps.gd")
 const Gate := preload("res://src/world/camp_gate.gd")
 const Breath := preload("res://src/world/camp_breath.gd")
 const Horizon := preload("res://src/world/camp_horizon.gd")
-const Progress := preload("res://src/core/progress.gd")
 const Fence := preload("res://src/world/camp_fence.gd")
 const Stove := preload("res://src/world/camp_stove.gd")
 const Fetch := preload("res://src/world/camp_fetch.gd")
@@ -25,7 +24,6 @@ const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const FarLand := preload("res://src/presentation/far_land.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
-const Achievements := preload("res://src/core/achievements.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const EndingStage := preload("res://src/presentation/ending_stage.gd")
@@ -40,6 +38,7 @@ const FEATURES: Array = [
 	preload("res://src/world/camp_skee.gd"),
 	preload("res://src/ui/camp_scrapbook.gd"),
 	preload("res://src/world/camp_company.gd"),
+	preload("res://src/world/camp_wish.gd"),
 ]
 
 const GLB_DIR := "res://assets/models/camp/"
@@ -120,6 +119,7 @@ var _crew := {}
 var _react_cooldowns := {}
 var _life_clock := 0.0
 var _quipped := {}
+var _asks := {}
 var _pair_played_this_walk := false
 var _quip: Control
 var _quip_tile
@@ -360,6 +360,7 @@ func enter_walk() -> void:
 	fence.mend()
 	walks += 1
 	_quipped.clear()
+	_asks.clear()
 	_quip_rest = 0.0
 	_pair_played_this_walk = false
 	_cached_journal_pages_ready = false
@@ -383,7 +384,7 @@ func light_yard(look := WorldLook.CAMP) -> void:
 	game.ctx.terrain.veil(true)
 	land.surface.activate()
 	_far_land().visible = true
-	horizon.light(Progress.worlds_beaten(game.ctx.profile))
+	horizon.light(game.worlds_beaten())
 
 
 func darken_yard() -> void:
@@ -1051,9 +1052,19 @@ func _let_one_speak() -> void:
 		_quip_from(nearest)
 
 
+# What somebody of the crew has to say on this walk instead of anything else. Without words they keep silent.
+func ask(class_id: String, row_id: String, words: String) -> void:
+	_asks[class_id] = [row_id, words]
+
+
 func _quip_from(class_id: String) -> void:
 	var figure: Node3D = _crew.get(class_id)
 	if not walking or figure == null or not figure.visible or _quipped.has(class_id):
+		return
+	if _asks.has(class_id):
+		_quipped[class_id] = true
+		if _asks[class_id][1] != "":
+			_speak(String(LoreRows.camp_quip(class_id)["speaker"]), _asks[class_id][0], _asks[class_id][1])
 		return
 	var flying_def = game.gate_pilot() if game != null and game.has_method("gate_pilot") else null
 	var flying_id := String(flying_def.id) if flying_def != null else ""
@@ -1079,10 +1090,14 @@ func _quip_from(class_id: String) -> void:
 		var second: Dictionary = lines[1]
 		var reply_who := String(LoreRows.SPEAKERS.get(String(second["speaker"]), String(second["speaker"])))
 		words = "%s\n%s: %s" % [String(lines[0]["text"]), reply_who, String(second["text"])]
+	_speak(speaker, String(beat["id"]), words)
+
+
+func _speak(speaker: String, row_id: String, words: String) -> void:
 	var audio = game.audio() if game != null and game.has_method("audio") else null
 	var voice_s: float = audio.call_in("camp_quip", speaker, words) if audio != null else 0.0
 	_show_quip(speaker, words, voice_s)
-	pilot_quipped.emit(speaker, String(beat["id"]), words)
+	pilot_quipped.emit(speaker, row_id, words)
 
 
 var _cached_journal_pages: Array = []
@@ -1205,8 +1220,7 @@ func shelved_records() -> Array:
 
 # The shelves fill with the share of all deeds that are done, the first one at once.
 func _shelve_trophies() -> void:
-	var done: int = Achievements.ROWS.keys().filter(func(id): return camp_store != null and camp_store.earned(id)).size()
-	var shown := ceili(float(done) / Achievements.ROWS.size() * yard.trophies.size())
+	var shown := ceili(game.deeds_share() * yard.trophies.size())
 	for k in yard.trophies.size():
 		yard.trophies[k].visible = k < shown
 

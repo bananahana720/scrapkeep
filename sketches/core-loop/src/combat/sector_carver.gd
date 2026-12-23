@@ -523,7 +523,8 @@ static func collider_faces(shape: Shape3D) -> Array:
 		]
 		_box_faces[key] = out
 		return out
-	if shape is CylinderShape3D:
+	# A capsule reads as the cylinder around it. The poles that use one have their round ends out of reach.
+	if shape is CylinderShape3D or shape is CapsuleShape3D:
 		var key := Vector2(shape.radius, shape.height)
 		if _cyl_faces.has(key):
 			return _cyl_faces[key]

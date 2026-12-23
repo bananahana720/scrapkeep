@@ -15,6 +15,7 @@ const TornWall := preload("res://src/presentation/torn_wall.gd")
 const ChimneySmoke := preload("res://src/presentation/chimney_smoke.gd")
 const BoilerHouse := preload("res://src/presentation/boiler_house.gd")
 const TurbineRunner := preload("res://src/presentation/turbine_runner.gd")
+const StandingWall := preload("res://src/presentation/standing_wall.gd")
 
 ## Steps of the path to one plate, one rib and half a truss bay.
 const COURSE := 3
@@ -175,15 +176,27 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 			ways.append(fire[1])
 		whole.add_child(part)
 	for row: Dictionary in rows:
-		if row.get("kind", "") == "board" and whole.has_node(String(row["id"])):
-			for view: MeshInstance3D in whole.get_node(String(row["id"])).find_children("*", "MeshInstance3D", false, false):
+		var id := String(row["id"])
+		if row.get("kind", "") == "board" and whole.has_node(id):
+			for view: MeshInstance3D in whole.get_node(id).find_children("*", "MeshInstance3D", false, false):
 				view.layers = 1 << (SunShafts.WindowLamps.WALL_LAYER - 1)
+		elif row.get("kind", "") == "post" and whole.has_node(id) and works.has_node(id):
+			var knob := works.get_node(id) as Node3D
+			var at := Vector3(row["at"][0], row["at"][1], row["at"][2])
+			for view: MeshInstance3D in whole.get_node(id).find_children("*", "MeshInstance3D", false, false):
+				view.reparent(knob, false)
+				view.position = -at
 	whole.add_child(shafts)
 	fires.resize(4)
 	ways.resize(4)
 	for near: ShaderMaterial in [Iron.steel(), Iron.concrete()]:
 		near.set_shader_parameter("hall_fires", fires)
 		near.set_shader_parameter("hall_fire_ways", ways)
+	for row: Dictionary in rows:
+		if StandingWall.stands(row) and whole.has_node(String(row["id"])):
+			var wall := StandingWall.new()
+			whole.add_child(wall)
+			wall.watch(works, row, whole.get_node(String(row["id"])), ground)
 	if hall.size != Vector3.ZERO:
 		whole.add_child(_indoors(hall))
 	var sound := WorksSound.new()
@@ -373,7 +386,7 @@ func post(row: Dictionary) -> void:
 func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> void:
 	_dice.seed = hash(String(row["id"]))
 	var path := _from_wall(PipeSweep.frames(row))
-	var lanes := PipeSweep.lanes(path)
+	var lanes := PipeSweep.lanes(path, row.get("sheet", false))
 	var courses := (path.size() - 1) / COURSE
 	var skin := Iron.new(_dice)
 	var iron := Iron.new(_dice)
@@ -393,6 +406,7 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 		var last := path.size() - 1 if c == courses - 1 else first + COURSE
 		for pile: Iron in [skin, iron, bed]:
 			pile.daylight = _daylight(path[first].at + Vector3.UP)
+		skin.sheet = float(row.get("sheet", false))
 		_course(skin, iron, path, lanes, c, first, last, gone, ground)
 		_rib(iron, path[first], gone)
 		if c == courses - 1:

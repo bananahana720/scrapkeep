@@ -9,6 +9,7 @@ const Windups := preload("res://src/presentation/windup_rows.gd")
 const Graphics := preload("res://src/presentation/graphics_preset.gd")
 const Affixes := preload("res://src/combat/elite_affixes.gd")
 const Horde := preload("res://src/combat/horde_pool.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
 const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const ShellBurst := preload("res://src/presentation/shell_burst.gd")
 
@@ -79,6 +80,14 @@ func _roster(level: String) -> void:
 		_t.check("%s %s keeps its budget and carries the spark through breakup" % [level, kind],
 			intact and shapes.size() >= mini(2, int(death.parts)) and spark != null and spark.visible
 			and spark.get_instance_shader_parameter("form") == ImpactLook.Form.SPARK)
+		body.get_parent().free()
+	# A machine that stays sheds what its people carry.
+	for manner: String in OffShift.SHED:
+		var shed: Dictionary = OffShift.SHED[manner]
+		var body := _target()
+		var wreck = EnemyMotion.scatter(body, "plated_brute", Vector3.ZERO, Callable(), 0.0, {"finish": ImpactLook.FINISH.arc, "shed": shed})
+		_t.check("%s %s sheds its few parts" % [level, manner], wreck != null and wreck.get_child_count() >= mini(2, int(shed.parts)) and wreck.get_child_count() <= int(shed.parts))
+		kits[shed.kit] = true
 		body.get_parent().free()
 	_t.eq("every casing is used on " + level, kits.size(), Gear.KITS.size())
 

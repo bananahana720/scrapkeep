@@ -120,13 +120,16 @@ func _roster() -> void:
 	var baked := {}
 	var bland := []
 	var enamel := {}
+	var lobber: Mesh
 	for batch in _game.find_children("HordeFarProxy*", "MultiMeshInstance3D", true, false):
 		var mm: MultiMesh = batch.multimesh
 		var shell := mm.mesh
 		var name := shell.resource_name
 		var paint: PackedColorArray = shell.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
-		if name in ["lobber", "plated_brute"]:
+		if name == "plated_brute":
 			enamel[name] = paint
+		elif name == "lobber":
+			lobber = shell
 		var varied := false
 		for color in paint:
 			if color != paint[0]:
@@ -138,8 +141,7 @@ func _roster() -> void:
 	_t.check("The foreground opens around the ball and returns behind it", blocked.is_empty(), str(blocked))
 	_t.check("The three worlds keep their own painted silhouettes", baked == silhouettes and bland.is_empty(), str(bland))
 
-	_t.check("The distant owl keeps both its blue lenses and dark eye sockets",
-		_has_dye(enamel.get("lobber", PackedColorArray()), Coat.LENS) and _has_dye(enamel.get("lobber", PackedColorArray()), Coat.IRON))
+	_t.check("The distant lobber keeps its lamp, its cream bucket and its stones", _is_made_of(lobber, [[8, 0], [0, 3], [12, -1]]))
 	_t.check("The distant boar keeps the eyes in its mask", _has_dye(enamel.get("plated_brute", PackedColorArray()), Coat.GLASS))
 
 
@@ -171,6 +173,17 @@ func _carries_hit(body: Enemy, leader: bool) -> bool:
 		body.set_lod_tier(Enemy.LodTier.NEAR)
 		return handed_off and paint.albedo_color == struck
 	return false
+
+
+# A machine's faces say what they are made of: [row of MATERIALS, row of PAINTS or -1] in tools/blender/machines/kit.py.
+func _is_made_of(shell: Mesh, wanted: Array) -> bool:
+	if shell == null or shell.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2] == null:
+		return false
+	var found := {}
+	for at: Vector2 in shell.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]:
+		found[[int(at.x * 16.0), int(at.y * 16.0)]] = true
+		found[[int(at.x * 16.0), -1]] = true
+	return wanted.all(func(row): return found.has(row))
 
 
 func _has_dye(paint: PackedColorArray, finish: int) -> bool:
@@ -227,6 +240,8 @@ func _burrow() -> void:
 	var marker := unit.find_child("BurrowMarker", true, false) as MeshInstance3D
 	var claws := unit.find_child("BreachClaws", true, false) as MultiMeshInstance3D
 	var crew := unit.find_child("BurrowBody", true, false) as MeshInstance3D
+	if crew == null and unit.machine != null:
+		crew = unit.machine.skin
 	var batch := _game.find_child("HordeFarProxy_burrower", true, false) as MultiMeshInstance3D
 	if not _t.check("The underground crew has a distant warning", marker != null and claws != null and crew != null and batch != null):
 		return

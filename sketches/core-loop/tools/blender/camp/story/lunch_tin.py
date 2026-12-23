@@ -20,7 +20,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import _glove_mesh as gm  # noqa: E402
 import _story_common as sc  # noqa: E402
+import bmesh  # noqa: E402
+import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
 W, D, BASE_H, LID_H = 0.24, 0.10, 0.088, 0.044
@@ -197,7 +200,7 @@ def _add_paper_and_string(b):
         b.swept_tube("twine_string", tail, radius=r * 0.9, segs=5)
 
 
-def _add_loaf_and_dandelions(b):
+def _add_loaf_and_dandelions(b, root):
     # Crusty rounded bread loaf sitting proud left-center so it reads clearly over the rim!
     b.box("bread_crust", (0.118, 0.068, 0.072), (-0.044, 0.052, 0.002), rot_g=(0.0, 0.05, 0.0), ch=0.016)
     # 3 diagonal scoring crust slashes across top of loaf!
@@ -208,21 +211,25 @@ def _add_loaf_and_dandelions(b):
     # Wax paper fold tucked under loaf & peeking slightly over front edge
     b.box("butcher_paper", (0.112, 0.024, 0.076), (-0.048, 0.024, 0.002), rot_g=(0.0, 0.04, 0.0))
 
-    # Fresh green serrated leaves + layered spiky golden dandelion petal florets (NO butter pucks!)
+    # Fresh green serrated leaves + lush real cushion dandelion heads on thin limp stems!
     for li, (lx, lz, yaw, pitch) in enumerate((
         (0.048, -0.012, 0.3, 0.38), (0.066, 0.020, -0.5, 0.30),
         (0.084, -0.004, 0.1, 0.44), (0.056, 0.024, 0.8, 0.34),
     )):
         b.box("leaf_green", (0.052, 0.005, 0.017), (lx, 0.052 + li * 0.008, lz), rot_g=(pitch, yaw, 0.22))
-    for fx, fy, fz in ((0.058, 0.098, 0.010), (0.088, 0.090, -0.014), (0.044, 0.086, -0.018)):
-        b.cyl("leaf_green", (fx - 0.008, 0.024, fz), (fx, fy, fz), 0.0032, 0.0026, segs=5)
-        b.cyl("flower_gold", (fx, fy - 0.004, fz), (fx, fy + 0.006, fz), 0.006, 0.008, segs=6)
-        for pk in range(8):
-            pa = pk * math.tau / 8.0 + (fx * 17.0)
-            tilt = 0.28 if pk % 2 == 0 else 0.56
-            b.box("flower_gold", (0.019, 0.003, 0.005),
-                  (fx + math.cos(pa) * 0.010, fy + (0.004 if pk % 2 else 0.001), fz + math.sin(pa) * 0.010),
-                  rot_g=(0.0, -pa, tilt))
+    dbm = bmesh.new()
+    duv = dbm.loops.layers.uv.new("UVMap")
+    dcol = dbm.loops.layers.float_color.new("Color")
+    for fx, fy, fz, yaw in ((0.058, 0.098, 0.010, 0.3), (0.088, 0.090, -0.014, 1.4), (0.044, 0.086, -0.018, 2.5)):
+        gm.add_dandelion_head(dbm, duv, dcol, 0, (fx, fy, fz), radius=0.019, stem_b=b, yaw=yaw)
+    bmesh.ops.recalc_face_normals(dbm, faces=dbm.faces[:])
+    dm = bpy.data.meshes.new("tin_dandelions")
+    dbm.to_mesh(dm)
+    dbm.free()
+    dm.materials.append(sc.get_mat("dandelion_disc", gm.TEX_DANDELION, alpha=0.98))
+    dobj = bpy.data.objects.new("tin_dandelions", dm)
+    bpy.context.scene.collection.objects.link(dobj)
+    dobj.parent = root
 
 
 def build_state(name, wrapped=False, open_lid=False, filled=False):
@@ -234,7 +241,7 @@ def build_state(name, wrapped=False, open_lid=False, filled=False):
     if wrapped:
         _add_paper_and_string(b)
     if filled:
-        _add_loaf_and_dandelions(b)
+        _add_loaf_and_dandelions(b, root)
     b.to_object(parent=root, image_map={"tin_enamel": os.path.join(sc.TEX_DIR, "tin_enamel.png")}, uv_scale=3.8)
     print(f"BUDGET {name} near={sc.tri_count(root)} (400..1500)")
     sc.export_with_lods(name, root, lod1_ratio=0.45, lod2_ratio=0.22)

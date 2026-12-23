@@ -33,6 +33,11 @@ const ROWS := {
 		"air": {"volumetric_fog_density": 0.0022, "volumetric_fog_albedo": Color("ffebd0"),
 			"volumetric_fog_emission": Color("000000"), "volumetric_fog_anisotropy": 0.68,
 			"volumetric_fog_length": 300.0, "volumetric_fog_ambient_inject": 0.26, "volumetric_fog_sky_affect": 0.0}},
+	4: {"name": "kilns", "sky": "hdri", "background": Color("0c1424"),
+		"ambient": Color("5b6c96"), "energy": 0.42, "ground_fill": 0.24, "exposure": 1.10, "saturation": 1.26,
+		"fog": {"color": Color("2c3a54"), "density": 0.0004, "aerial_perspective": 0.45},
+		"sun_color": Color("9db2dc"), "sun_energy": 1.45, "sun_rotation": Vector3(-52.0, 140.0, 0.0),
+		"sun_visible": true, "fill": 0.80, "fill_pitch": -15.0, "fill_color": Color("6a80ae"), "air": {}},
 }
 const PARK_ROWS := {
 	2: {"bounce": {"ambient_light_energy": 0.46, "adjustment_contrast": 1.02},
@@ -70,6 +75,12 @@ const ARENAS := {
 		"seam_accent": Palette.ANCIENT, "air": {},
 		"grade": {"top": Color("4654a8"), "horizon": Color("ffaa62"), "recolor": 0.54, "highlight": 2.2,
 			"glow": Color("c8682c"), "energy": 0.96}},
+	# The last of the evening, low and warm: the fires, the ring and the glowing stone are the brightest things in it.
+	"great": {"name": "great", "sky": "dome", "background": Color("3a4468"),
+		"ambient": Color("8289b0"), "energy": 0.42, "ground_fill": 0.08, "exposure": 1.10, "saturation": 1.20,
+		"fog": {"color": Color("2a2c42"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0},
+		"sun_color": Color("ffb27a"), "sun_energy": 0.95, "sun_rotation": Vector3(-20.0, 62.0, 0.0),
+		"sun_visible": true, "fill": 0.20, "fill_pitch": -40.0, "fill_color": Color("6b7cc0"), "air": {}},
 }
 const BOWL_SCRIPT := "res://src/boss/arena.gd"
 const DAYLIT_ARENAS := {"brindle": {"world": 1, "time": "noon", "over": {
@@ -156,6 +167,19 @@ const TIME_ROWS := {
 		"ambient": Color("6e747e"), "energy": 0.27, "fog_tint": Color("8a7a9e"),
 		"grade": {"top": Color("4c5290"), "horizon": Color("e88a6a"), "recolor": 0.6, "highlight": 1.0,
 			"glow": Color("b04a26"), "energy": 0.6}},
+}
+# Hours no stage of the run is set in. A park names its own in "time_of_day".
+const NIGHT_ROWS := {
+	"night": {"sun_rotation": Vector3(-52.0, 140.0, 0.0), "sun_color": Color("7894d8"), "sun_energy": 1.65,
+		"ambient": Color("4e6394"), "energy": 0.55, "exposure": 1.02, "saturation": 1.1, "fog_tint": Color("1f3152"),
+		"fog": {"color": Color("2c3c5c"), "density": 0.0005, "aerial_perspective": 0.45}, "fill": 0.86, "fill_color": Color("5a72a8"),
+		"grade": {"top": Color("0c1630"), "horizon": Color("34446a"), "recolor": 0.85, "highlight": 1.0,
+			"glow": Color("2a2c40"), "energy": 0.26}},
+	"before_dawn": {"sun_rotation": Vector3(-46.0, 125.0, 0.0), "sun_color": Color("8ea6dc"), "sun_energy": 1.3,
+		"ambient": Color("5a6e9c"), "energy": 0.46, "exposure": 1.02, "saturation": 0.95, "fog_tint": Color("465678"),
+		"fog": {"color": Color("465678"), "density": 0.0009, "aerial_perspective": 0.45}, "fill": 0.75, "fill_color": Color("5c74a8"),
+		"grade": {"top": Color("101b38"), "horizon": Color("6c7690"), "recolor": 0.85, "highlight": 1.0,
+			"glow": Color("5a3e48"), "energy": 0.32}},
 }
 const WEATHER_SKY := {
 	"clear": {"cloud": 0.0, "tint": Color("ffffff")},
@@ -340,12 +364,13 @@ static func row(world: int) -> Dictionary:
 	return ROWS.get(world, {})
 
 
-static func time_id(stage: int) -> String:
-	return STAGE_TIME.get(stage, "")
+static func time_id(stage: int, park_file := {}) -> String:
+	return STAGE_TIME.get(stage, park_file.get("time_of_day", ""))
 
 
-static func time_row(stage: int) -> Dictionary:
-	return TIME_ROWS.get(time_id(stage), {})
+static func time_row(stage: int, park_file := {}) -> Dictionary:
+	var id := time_id(stage, park_file)
+	return TIME_ROWS.get(id, NIGHT_ROWS.get(id, {}))
 
 
 static func arena_look(id: String) -> Dictionary:
@@ -394,9 +419,9 @@ static func stage_look_proto(stage: int, world: int, map := "", park_file := {},
 		look.merge(park, true)
 		look["fog"] = park_fog(map, park_file)
 		base = look.duplicate()
-	look.merge(time_row(stage), true)
-	if not time_id(stage).is_empty():
-		look["time"] = time_id(stage)
+	look.merge(time_row(stage, park_file), true)
+	if not time_id(stage, park_file).is_empty():
+		look["time"] = time_id(stage, park_file)
 	if not park.is_empty():
 		for key in Worlds.park_keep_time_keys(world):
 			if park.has(key):

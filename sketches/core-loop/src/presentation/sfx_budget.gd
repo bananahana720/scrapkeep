@@ -25,6 +25,7 @@ const REWARD_KINDS := [
 	"cogs_collected",
 	"armor_reclaim",
 	"part_gained",
+	"hunt_closed",
 	"core_gained",
 	"reward_offered",
 	"reward_chosen",

@@ -32,6 +32,9 @@ static func set_rest_shape(part: MeshInstance3D, shape: Callable) -> void:
 
 
 func capture(pivot: Node3D) -> ArrayMesh:
+	var machine := pivot.find_child("Machine", true, false)
+	if machine != null and machine.has_method("crowd_mesh") and machine.skin != null and machine.skin.visible:
+		return machine.crowd_mesh(pivot)
 	for node in pivot.find_children("*", "MeshInstance3D", true, false):
 		var part := node as MeshInstance3D
 		if part.mesh == null or not _visible_part(part, pivot):

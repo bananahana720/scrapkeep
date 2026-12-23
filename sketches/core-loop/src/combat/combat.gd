@@ -431,7 +431,8 @@ var churn
 var boils
 var spatial_hash := SpatialHash.new()
 var horde_pool := HordePool.new()
-var _cover := HordeCover.new()
+var view_cover := HordeCover.new()
+var near_lens := HordeCover.NearLens.new()
 var lod_preset := DEFAULT_LOD_PRESET
 var horde_lod_enabled := true
 var horde_lod_threshold := HORDE_NEAR_CAP
@@ -767,7 +768,8 @@ func setup(ctx_ref) -> void:
 
 
 func _exit_tree() -> void:
-	_cover.clear()
+	view_cover.clear()
+	near_lens.clear()
 	EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
 	AttackBudget.clear_spatial_query()
 	AttackBudget.reset_tree(get_tree())
@@ -824,7 +826,21 @@ func cache_enemy_dressing(kind: String, enemy: Node3D) -> void:
 		horde_pool.cache_dressing(kind, enemy.crowd_model_root())
 
 
+# Where this park keeps `kind` away from its landmark: `centre`, `radius` and who stands `instead`.
+func clear_ground(kind: String) -> Dictionary:
+	var radii: Dictionary = Roster.row(kind).get("clear_of_landmark", {})
+	if radii.is_empty() or ctx.terrain == null:
+		return {}
+	var map = ctx.terrain.map()
+	if map == null or not map.has_method("warden_spec") or not map.ok or not radii.has(map.title):
+		return {}
+	return {"centre": map.landmark, "radius": radii[map.title], "instead": Roster.row(kind)["stand_in"]}
+
+
 func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF, health_scale: float = 1.0, director_world := 0, rank := {}) -> Node3D:
+	var clear := clear_ground(kind)
+	if not clear.is_empty() and Vector2(at.x - clear["centre"].x, at.z - clear["centre"].z).length() < clear["radius"]:
+		kind = clear["instead"]
 	var enemy: Node3D
 	var reused_from_pool := false
 	var pooled := horde_pool.acquire_enemy(kind)
@@ -844,7 +860,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			"chaser":
 				enemy = Chaser.new()
 			_ when Rogue.ROWS.has(kind):
-				enemy = Rogue.new()
+				enemy = Rogue.make(kind)
 			_ when fleet.makes(kind):
 				enemy = fleet.make(kind)
 			_:
@@ -853,6 +869,8 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 				enemy = Chaser.new()
 		if horde_pool.is_poolable_kind(kind) and "pooled_archetype" in enemy:
 			enemy.set("pooled_archetype", true)
+	if enemy is EnemyBase:
+		(enemy as EnemyBase).shove_body = bowl_body
 	enemy.position = ctx.root.global_transform.affine_inverse() * at
 	if enemy.get_parent() == null:
 		ctx.root.add_child(enemy)
@@ -1324,7 +1342,7 @@ func _call_assist(at: Vector3, dealt: float) -> void:
 		effects.arc(ball, ball + dir * radius * 2.0, Palette.VERDIGRIS)
 	else:
 		effects.ring(at, radius, Palette.VERDIGRIS)
-	last_assist = {"id": row["id"], "name": row["name"], "word": row["word"], "cue": row["cue"], "at": at,
+	last_assist = {"id": row["id"], "name": row["name"], "cue": row["cue"], "at": at,
 		"radius": radius, "knock": power["knock"], "area": power["area"], "layers": power["layers"],
 		"hits": struck.size(), "mark": int(Companion.mark_of(heft)["mark"])}
 	companion_assisted.emit(last_assist)
@@ -1931,7 +1949,7 @@ func tick_kill_count() -> int:
 	return _tick_kills
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var count := spatial_hash.size()
 	horde_pool.present_proxies(count >= HORDE_NEAR_CAP * 2)
 	if ctx != null and ctx.player is Node3D and ctx.player.has_method("shown_position"):
@@ -1939,12 +1957,20 @@ func _process(_delta: float) -> void:
 		EnemyModelKit.set_ball_silhouette(ball, BallTuning.RADIUS, true)
 		var camera := get_viewport().get_camera_3d()
 		if camera != null:
-			_cover.present(_lod_candidates, camera.global_position, ball, BallTuning.RADIUS,
-				get_tree().get_nodes_in_group(HordeCover.HULL_GROUP))
+			# The crowd list is empty while a fight is small, and its machines hide the ball and come up to the lens too.
+			var bodies: Array = spatial_hash.all() if _lod_candidates.is_empty() else _lod_candidates
+			# A picture of its own, such as an ending, shows its machines whole.
+			if ctx.camera != null and camera == ctx.camera.cam:
+				near_lens.step(bodies, camera, ball, delta, get_tree().get_nodes_in_group(HordeCover.NearLens.STANDS))
+			else:
+				near_lens.clear()
+			view_cover.present(bodies, camera.global_position, ball, BallTuning.RADIUS,
+				get_tree().get_nodes_in_group(HordeCover.HULL_GROUP), near_lens)
 			return
 	else:
 		EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
-	_cover.clear()
+	view_cover.clear()
+	near_lens.clear()
 
 
 func _physics_process(delta: float) -> void:
@@ -5865,9 +5891,18 @@ func wreck_hit(victim: Node3D, to: Vector3, speed: float, damage: float) -> void
 	strike(victim, "pin", damage)
 
 
+func _hulks_full() -> bool:
+	return _hulks.size() >= (4 if spatial_hash.size() > HORDE_NEAR_CAP else 12)
+
+
+# A beaten machine shoved into a pack hits it like any other knocked one.
+func bowl_body(at: Vector3, velocity: Vector3, radius: float) -> void:
+	if not _hulks_full() and velocity.length() > Weapons.PIN_MIN_SPEED:
+		_hulks.append({"at": at, "vel": velocity, "radius": radius, "left": Weapons.HULK_SECONDS, "hit": {}, "mult": heft()})
+
+
 func bowl_hulk(enemy: Node3D, direction: Vector3, speed: float) -> void:
-	var hulk_cap := 4 if spatial_hash.size() > HORDE_NEAR_CAP else 12
-	if _hulks.size() >= hulk_cap:
+	if _hulks_full():
 		return
 	var flat := Vector3(direction.x, 0.0, direction.z)
 	if speed <= Weapons.PIN_MIN_SPEED or flat.length_squared() < 0.0001 or not is_instance_valid(enemy) or enemy.get("swarm") != null:
@@ -5952,7 +5987,7 @@ func _warn_no_director() -> void:
 func _watch_ball() -> void:
 	var player = ctx.player
 	var mounted: bool = player.kit.mounted
-	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage)
+	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage, ctx.flow != null and ctx.flow.big_fight_on())
 	player.set_hemmed_in(mounted and LandingBook.under_attack())
 	if not LandingBook.stopped() or (LandingBook.exit_open() and not mounted):
 		return
@@ -6053,6 +6088,11 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	ctx.player.crowd_control("knock", shove / get_physics_process_delta_time())
 
 
+# The marked ground a blow of `source` came out of: {at, reach}, or an empty one.
+func ground_mark(source: String) -> Dictionary:
+	return boils.mark() if source == "silt_boil" else {}
+
+
 # The blow the ball just took, however it was dealt.
 func _on_player_blow(blow: Dictionary) -> void:
 	last_player_hit = blow
@@ -6078,7 +6118,9 @@ func _on_lobber_fired(origin: Vector3, landing: Vector3, flight: float, lobber: 
 	ctx.root.add_child(shell)
 	var cover: bool = ctx.flow.in_stage() and ChallengeDials.by_stage_or("hazard.shell_cover_by_stage", ctx.flow.stage(), 0.0) > 0.5
 	shell.setup(ctx.player, ground, ctx.root, Callable(ctx.flow, "in_play"), origin, landing, flight, lobber, cover)
-	shell.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_shooter = lobber if is_instance_valid(lobber) else null)
+	# The shell can outlive whoever fired it.
+	var sender: WeakRef = weakref(lobber)
+	shell.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_shooter = sender.get_ref())
 	shell.hit_player.connect(_on_player_hit.bind("lobber"))
 	shell.returned_landed.connect(_on_shell_returned)
 	shell.hit_friend.connect(func(friend: Node3D): strike(friend, "shell", SHELL_RETURN_DAMAGE))
@@ -6126,6 +6168,7 @@ func warden_spec(stage: int) -> Dictionary:
 		"family": family,
 		"plating": float(def.get("warden_plating", fallback["warden_plating"])),
 		"hp": float(def.get("warden_hp", fallback["warden_hp"])),
+		"hit_scale": float(def.get("warden_hit", 1.0)),
 		"posture": def.get("posture", {}),
 	}
 
@@ -6616,8 +6659,7 @@ func _air_steer_wish() -> Vector3:
 	var intent = ctx.player.intent
 	if intent == null or intent.move.length_squared() < 0.02:
 		return Vector3.ZERO
-	var drive_basis: Basis = ctx.camera.drive_basis() if ctx.camera != null and ctx.camera.has_method("drive_basis") else Basis.IDENTITY
-	return BallRules.wish_direction(intent, drive_basis, ctx.player.state)
+	return BallRules.wish_direction(intent, ctx.player.drive_basis, ctx.player.state)
 
 
 func _on_grapple_released_w47() -> void:
