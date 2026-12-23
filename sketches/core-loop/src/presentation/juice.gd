@@ -308,6 +308,21 @@ func on_prop_kicked(at: Vector3, mode: String, speed: float, tags: Array) -> voi
 		vfx.burst("dust", at - Vector3.UP * 0.4, EventKinds.color("landed"), int(row["dust"]))
 
 
+# A truck, a hut or an engine goes up under the ball, and comes down behind it.
+func on_prop_heaved(at: Vector3, what: String, speed: float, tags: Array) -> void:
+	var all: Dictionary = EventKinds.juice("prop_heaved")
+	var row: Dictionary = all[what]
+	var share := clampf(speed / float(all["full_speed"]), 0.0, 1.0)
+	var stuff := "machine" if "machine" in tags else ("soft" if "soft" in tags else "other")
+	if audio != null:
+		audio.play("prop_heaved", _span(row["db"], share), _span(row["pitch"], share), "SFX", String(row[stuff]))
+	if vfx != null:
+		vfx.play_fx("prop_heaved", at, Color.TRANSPARENT, what)
+	var player = ctx.get("player")
+	if player != null and at.distance_to(player.shown_position()) <= float(all["near_m"]):
+		request_shake(float(row["shake"]) * share, 0.15, "prop_heaved")
+
+
 func _reset() -> void:
 	if ctx.run.has_method("heft_class"):
 		_heft_class = int(ctx.run.heft_class())
