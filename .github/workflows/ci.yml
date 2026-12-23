@@ -297,13 +297,50 @@ jobs:
       matrix:
         shard: ${{ fromJson(github.event_name == 'push' && '[1]' || needs.changes.outputs.godot_matrix) }}
     steps:
+      - name: Name this week's repository file cache
+        id: git-files-key
+        shell: bash
+        run: printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      # The files of an earlier checkout, as git packs: git then downloads only files that are new since.
+      - name: Restore repository file cache
+        id: git-files
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files
+          key: ${{ runner.os }}-git-files-v1-${{ steps.git-files-key.outputs.week }}
+          restore-keys: ${{ github.event_name == 'pull_request' && format('{0}-git-files-v1-', runner.os) || '' }}
+
       - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
         with:
           filter: blob:none
           fetch-depth: 2
           fetch-tags: false
           persist-credentials: true
+
+      - name: Keep the cached repository files readable for later git commands
+        shell: bash
+        env:
+          FILES_DIR: ${{ runner.temp }}/git-files
+          MATCHED_KEY: ${{ steps.git-files.outputs.cache-matched-key }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$MATCHED_KEY" ]]; then
+            printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
+          else
+            mkdir -p "$FILES_DIR/pack"
+            cp .git/objects/pack/pack-* "$FILES_DIR/pack/"
+          fi
+
+      - name: Save repository file cache
+        if: steps.git-files.outputs.cache-matched-key == '' && matrix.shard == 1
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files
+          key: ${{ steps.git-files.outputs.cache-primary-key }}
 
       - name: Ensure PR base commit for diff
         if: github.event_name == 'pull_request'
@@ -376,6 +413,72 @@ jobs:
             echo "Cache seeded for Godot ${GODOT_VERSION} (${CACHE_KEY}) on ${REF_NAME}"
           fi
 
+  completeness-live:
+    name: Completeness gate on the imported game
+    needs: changes
+    if: needs.changes.outputs.node == 'true'
+    runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - name: Name this week's repository file cache
+        id: git-files-key
+        shell: bash
+        run: printf 'week=%s\n' "$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore repository file cache
+        id: git-files
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/git-files
+          key: ${{ runner.os }}-git-files-v1-${{ steps.git-files-key.outputs.week }}
+          restore-keys: ${{ github.event_name == 'pull_request' && format('{0}-git-files-v1-', runner.os) || '' }}
+
+      - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ runner.temp }}/git-files
+        with:
+          filter: blob:none
+          fetch-depth: 2
+          fetch-tags: false
+          persist-credentials: true
+
+      - name: Keep the cached repository files readable for later git commands
+        if: steps.git-files.outputs.cache-matched-key != ''
+        shell: bash
+        env:
+          FILES_DIR: ${{ runner.temp }}/git-files
+        run: printf '%s\n' "$FILES_DIR" >> .git/objects/info/alternates
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Restore Godot import cache
+        id: import-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sketches/core-loop/.godot
+          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v2-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
+
+      - name: Setup pinned Godot and validate import cache
+        id: setup-godot
+        uses: ./.github/actions/setup-godot
+        with:
+          godot-version: ${{ env.GODOT_VERSION }}
+          godot-zip-sha512: ${{ env.GODOT_ZIP_SHA512 }}
+          godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
+          import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
+
+      - name: Run the planted-fault proofs of the completeness gate
+        env:
+          GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
+        run: node --test scripts/alpha-completeness-gate.live.test.mjs
+
   godot-full:
     name: Godot full suite (${{ matrix.shard }}/16, duration-balanced)
     needs: changes
@@ -441,7 +544,7 @@ jobs:
 
   ci-gate:
     name: CI gate
-    needs: [changes, lint, docs, node-tests, godot-affected, godot-full]
+    needs: [changes, lint, docs, node-tests, godot-affected, godot-full, completeness-live]
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 2
@@ -454,6 +557,7 @@ jobs:
           NODE_RESULT: ${{ needs.node-tests.result }}
           GODOT_AFFECTED_RESULT: ${{ needs.godot-affected.result }}
           GODOT_FULL_RESULT: ${{ needs.godot-full.result }}
+          LIVE_RESULT: ${{ needs.completeness-live.result }}
         run: |
           set -euo pipefail
           if [[ "$CHANGES_RESULT" != "success" ]]; then
@@ -465,7 +569,8 @@ jobs:
             "docs:$DOCS_RESULT" \
             "node-tests:$NODE_RESULT" \
             "godot-affected:$GODOT_AFFECTED_RESULT" \
-            "godot-full:$GODOT_FULL_RESULT"; do
+            "godot-full:$GODOT_FULL_RESULT" \
+            "completeness-live:$LIVE_RESULT"; do
             name="${pair%%:*}"
             res="${pair#*:}"
             if [[ "$res" != "success" && "$res" != "skipped" ]]; then

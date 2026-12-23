@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import {
   EXCLUDED_TESTS,
   FFMPEG_TESTS,
+  OWN_JOB_TESTS,
   buildNodeTestArgs,
   discoverRepoTestFiles,
   estimateFileMs,
@@ -196,6 +197,8 @@ test("CLI skips empty shards without running bare node --test and fails closed o
     for (const rel of [
       "scripts/ci/node-tests.mjs",
       "scripts/ensure-node-modules.mjs",
+      "scripts/stems-sync.mjs",
+      "scripts/lib/git.mjs",
       "scripts/lib/cli.mjs",
       "scripts/lib/fs-walk.mjs",
     ]) {
@@ -308,4 +311,49 @@ test("sparse-checkout full-asset tests stay out of CI node-tests and run via ske
     }),
     ["scripts/budget-audit.test.mjs", "scripts/far-faults.test.mjs"],
   );
+});
+
+function ownJobFaults(workflow, file) {
+  const block = (name) =>
+    new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  [a-z][a-z-]*:\\n|$)`).exec(workflow)?.[1] ?? "";
+  const job = block("completeness-live");
+  const gate = block("ci-gate");
+  const condition = (text) => /\n    if: (.*)\n/.exec(text)?.[1];
+  return [
+    [job.includes(`node --test ${file}`), "the job does not run the file"],
+    [
+      condition(job) === condition(block("node-tests")),
+      "the job starts on other changes than node-tests",
+    ],
+    [/needs: \[[^\]]*\bcompleteness-live\b/.test(gate), "the gate does not wait for the job"],
+    [gate.includes('"completeness-live:$LIVE_RESULT"'), "the gate does not check the result"],
+    [
+      gate.includes("LIVE_RESULT: ${{ needs.completeness-live.result }}"),
+      "the gate does not read the result",
+    ],
+  ]
+    .filter(([ok]) => !ok)
+    .map(([, fault]) => fault);
+}
+
+test("a test with its own job starts whenever node-tests does, and the gate requires it", () => {
+  const workflow = readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8");
+  const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+  for (const file of OWN_JOB_TESTS) {
+    assert.ok(resolveTestFiles(pkg.scripts.test, root).includes(file));
+    assert.ok(!resolveCiTestFiles(pkg.scripts.test, root).includes(file));
+    assert.deepEqual(ownJobFaults(workflow, file), []);
+    for (const planted of [
+      workflow.replace(`node --test ${file}`, "true"),
+      workflow.replace(", completeness-live]", "]"),
+      workflow.replace('"completeness-live:$LIVE_RESULT"', '"lint:$LINT_RESULT"'),
+      workflow.replace(
+        /(\n  completeness-live:\n[\s\S]*?\n    if: )needs\.changes\.outputs\.node/,
+        "$1needs.changes.outputs.docs",
+      ),
+    ]) {
+      assert.notEqual(planted, workflow);
+      assert.equal(ownJobFaults(planted, file).length, 1);
+    }
+  }
 });
