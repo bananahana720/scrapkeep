@@ -40,6 +40,8 @@ const SKIN := 0.05
 const MISSED_S := 2.2
 const FLUNG_S := 1.9
 const FALL := 2.2
+# What the world is told when a rope is cut.
+const ROPE_SNAPS := "warp_snapped"
 # The last blow carries him off along the ball's own line, over the rim of the bowl and down behind it.
 const RIM_M := 222.0
 const BEYOND_M := 35.0
@@ -307,8 +309,19 @@ func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 	_view.part_braid(i, at, across)
 	if is_instance_valid(_rig):
 		_rig.shed_dust()
-	_signal_hit(w, v.length())
+	_tell_cut(w, slice_at(i, at.y), way)
 	_sound(w, "warn_tether", at, 0.85)
+
+
+# The rope is struck and not the Warden: what is seen and told of it stands at the rope, and nothing at him.
+func _tell_cut(w, at: Vector3, way: Vector3) -> void:
+	_view.burst("cut", at, way, way, w.terrain)
+	if w.fleet == null:
+		return
+	w.fleet.events().world_fact.emit(ROPE_SNAPS, at)
+	var ctx = w.fleet.ctx
+	if ctx != null and ctx.flow != null and ctx.flow.has_method("begin_fight"):
+		ctx.flow.begin_fight()
 
 
 # The circle that shows where a fight begins lies in the bowl. From the first cut on only blows are marked there.

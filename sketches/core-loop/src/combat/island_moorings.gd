@@ -7,9 +7,10 @@ const Ballast := preload("res://src/combat/island_ballast.gd")
 const Braid := preload("res://assets/shaders/island_braid.gdshader")
 
 const JERK_M := 13.0
-# What flies where a blow meets the ground: how many pieces, how large a patch, how fast, and their surface.
+# What flies where a blow meets the ground, and where a rope is cut: how many pieces, how large a patch, how fast, and their surface.
 const DEBRIS := {
 	"pluck": {"bits": 34, "puffs": 52, "piece": Vector3(0.09, 0.8, 0.09), "patch": Vector3(1.2, 0.1, 22), "skin": "w1_mooring_rope"},
+	"cut": {"bits": 30, "puffs": 14, "piece": Vector3(0.09, 1.1, 0.09), "patch": Vector3(1.0, 2.4, 1.0), "skin": "w1_mooring_rope"},
 	"ballast": {"bits": 30, "puffs": 26, "piece": Vector3(0.55, 0.45, 0.5), "patch": Vector3(2.2, 0.2, 2.2), "skin": ""},
 }
 # It all flies on the way the ball rolls and faster than most balls, so that it never comes between ball and lens.
