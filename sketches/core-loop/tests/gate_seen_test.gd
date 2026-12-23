@@ -38,7 +38,6 @@ var _t := T.new("gate_seen_test")
 var _game
 var _build
 var _source := Intent.Scripted.new()
-var _rows: Array[String] = []
 var _taken := ""
 
 
@@ -71,8 +70,6 @@ func _run() -> void:
 	for r in RATES.size():
 		Engine.physics_ticks_per_second = RATES[r]
 		await _bowl(RATES[r])
-	for row in _rows:
-		print(row)
 	Engine.physics_ticks_per_second = RATES[0]
 	quit(_t.verdict())
 
@@ -113,6 +110,10 @@ func _park_break(stage: int, before_m: float, speed: float, wants: bool) -> void
 		if wants and gates.is_open():
 			_want(gates.offers)
 		await physics_frame
+		gates = _build.gates
+		if not is_instance_valid(gates):
+			left = _game.run.stage != stage
+			break
 		trail.append({"speed": _game.player.state.velocity.length(), "at": _game.player.shown_position(), "flat": _game.player.planar_velocity()})
 		if passed_tick < 0 and _taken == "" and (_game.player.shown_position() - line_at).dot(facing) >= 0.0:
 			passed_tick = i
@@ -134,7 +135,7 @@ func _park_break(stage: int, before_m: float, speed: float, wants: bool) -> void
 	_t.check("%s: the park is not left without a part" % label, not left or _game.run.parts.size() > parts)
 	if wants:
 		_t.check("%s: a ball that wants one gets one" % label, took_tick >= 0)
-	_rows.append("%s: win to take %s" % [label, "%.2f s" % (float(took_tick + 1) / hz) if took_tick >= 0 else "none in %.0f s" % (WANT_S if wants else ROLL_S)])
+	_row("%s: win to take %s" % [label, "%.2f s" % (float(took_tick + 1) / hz) if took_tick >= 0 else "none in %.0f s" % (WANT_S if wants else ROLL_S)])
 	_source.hold = {}
 
 
@@ -149,34 +150,54 @@ func _passed(label: String, trail: Array[Dictionary], at: int, hz: int) -> void:
 	var turned := rad_to_deg((cross["flat"] as Vector3).angle_to(after["flat"])) if (after["flat"] as Vector3).length() > 0.5 else 180.0
 	_t.check("%s: past the arches without a choice the ball rolls on as fast as its climb allows" % label,
 		after["speed"] * after["speed"] >= KEPT_SHARE * left, "%.1f m/s at the arches, %.1f a second later, climbed %.1f m" % [cross["speed"], after["speed"], climb])
-	_rows.append("%s: passed the arches without a choice, %.1f m/s a second before, %.1f at them, %.1f a second after, climbed %.1f m, turned %.0f deg" % [
+	_row("%s: passed the arches without a choice, %.1f m/s a second before, %.1f at them, %.1f a second after, climbed %.1f m, turned %.0f deg" % [
 		label, before["speed"], cross["speed"], after["speed"], climb, turned])
 
 
 # Brindle's gates on the Slag Bowl's floor, opened as the rout opens them: at the ball, along its rolling.
 func _bowl(hz: int) -> void:
-	_game.ctx.run.enter_stage(_game.ctx.stages.last_of(1))
-	_game.boss.enter_arena(Vector3(16.0, 0.0, 0.0))
-	await _ticks(3)
-	var arena = _game.boss.arena
+	var arena = await _slag_bowl()
 	if not _t.check("%dHz: the Slag Bowl stands" % hz, is_instance_valid(arena)):
 		return
-	var centre: Vector3 = arena.global_position
 	var took_roll: Array[String] = []
 	var took_want: Array[String] = []
 	for ring in BOWL_RINGS:
 		for k in BOWL_HEADINGS:
 			var angle := TAU * float(k) / BOWL_HEADINGS
-			var at: Vector3 = arena.point_at(angle, ring)
-			# Round the bowl and across it, as a ball does after the last hit.
-			var heading: Vector3 = Vector3(-sin(angle), 0.0, cos(angle)) if ring > BOWL_RINGS[0] else (centre - at).normalized()
-			heading.y = 0.0
 			for wants in [false, true]:
+				if not is_instance_valid(arena):
+					arena = await _slag_bowl()
+				var centre: Vector3 = arena.global_position
+				var at: Vector3 = arena.point_at(angle, ring)
+				# Round the bowl and across it, as a ball does after the last hit.
+				var heading: Vector3 = Vector3(-sin(angle), 0.0, cos(angle)) if ring > BOWL_RINGS[0] else (centre - at).normalized()
+				heading.y = 0.0
 				var label := "Slag Bowl %dHz at %.0f m, %.0f deg, %s" % [hz, ring, rad_to_deg(angle), "wanting one" if wants else "rolling on"]
 				var took: float = await _bowl_case(label, arena, at, heading.normalized(), wants)
 				(took_want if wants else took_roll).append("%.2f" % took if took >= 0.0 else "-")
-	_rows.append("Slag Bowl %dHz: win to take rolling on [%s] s" % [hz, ", ".join(PackedStringArray(took_roll))])
-	_rows.append("Slag Bowl %dHz: win to take wanting one [%s] s" % [hz, ", ".join(PackedStringArray(took_want))])
+	_row("Slag Bowl %dHz: win to take rolling on [%s] s" % [hz, ", ".join(PackedStringArray(took_roll))])
+	_row("Slag Bowl %dHz: win to take wanting one [%s] s" % [hz, ", ".join(PackedStringArray(took_want))])
+
+
+# The Slag Bowl with nothing else under way: a launch still riding from the last park would land and clear it.
+func _slag_bowl():
+	await _enter(STAGES[0])
+	_game.ctx.run.enter_stage(_game.ctx.stages.last_of(1))
+	_game.boss.enter_arena(Vector3(16.0, 0.0, 0.0))
+	await _ticks(3)
+	return _game.boss.arena
+
+
+func _row(text: String) -> void:
+	print(text)
+
+
+# Gates from before the take rule also wanted the tick's length.
+func _step(gates, ball: Vector3) -> void:
+	if gates.get_method_argument_count("step") > 1:
+		gates.step(ball, 1.0 / Engine.physics_ticks_per_second)
+	else:
+		gates.step(ball)
 
 
 func _bowl_case(label: String, arena, at: Vector3, heading: Vector3, wants: bool) -> float:
@@ -202,14 +223,19 @@ func _bowl_case(label: String, arena, at: Vector3, heading: Vector3, wants: bool
 		if wants and gates.is_open():
 			_want(gates.offers)
 		await physics_frame
+		if not is_instance_valid(gates):
+			break
 		if gates.is_open():
-			gates.step(_game.player.shown_position())
+			_step(gates, _game.player.shown_position())
 		if gates.is_open():
 			moved = moved or gates.offers.map(func(offer: Dictionary) -> Vector3: return offer["at"]) != stood_at
 		if chose[0] != "":
 			took = float(i + 1) / hz
 			_t.check("%s: taken only after the gate stood %.1f s" % [label, READY_S], float(i) / hz >= READY_S - 1.0 / hz)
 			break
+	if not _t.check("%s: the Slag Bowl stands through the case" % label, is_instance_valid(gates)):
+		_source.hold = {}
+		return -1.0
 	_t.check("%s: the gates stay where they stood" % label, not moved)
 	if wants:
 		_t.check("%s: a ball that wants one gets one" % label, took >= 0.0)
