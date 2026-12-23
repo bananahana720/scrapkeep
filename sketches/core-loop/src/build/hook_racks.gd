@@ -92,10 +92,19 @@ const LINE := "line"
 const MINT := Color("59e3b8")
 # The last hook holds the repair for a hurt ball and a charge cell for a whole one. It changes only this far off.
 const CHANGE_M := 45.0
+# The piece the ball is heading for is named from this near, and keeps its name a little farther out and a little off the line.
+const NAME_M := 25.0
+const NAME_KEEP_M := 29.0
+const NAME_KEEP_OFF_M := 1.5
+# Slower than this the ball has no way of its own, and the player looks where they mean to go.
+const NAME_SLOW := 3.0
 const TAKEN := "hook_taken"
 const HELD := "hook_held"
 # The run goes on from the last rack that sold something.
 const SALE := "forge_sold"
+
+
+signal bought(row: Dictionary)
 
 
 class Hook extends Node3D:
@@ -159,6 +168,7 @@ class Rack extends Node3D:
 var ctx
 var _lamp: SpotLight3D
 var racks: Array[Rack] = []
+var _ahead: Hook
 var _spots: Array = []
 var _stage := 1
 var _last := Vector3.INF
@@ -207,6 +217,7 @@ func clear() -> void:
 	for rack in racks:
 		rack.queue_free()
 	racks.clear()
+	_ahead = null
 	_lamp.visible = false
 	_spots.clear()
 	_laid = false
@@ -307,8 +318,45 @@ func _leave_empty(hook: Hook, old: String) -> void:
 func dear_on_sale() -> Dictionary:
 	for rack in racks:
 		if rack.kind == DEAR and rack.hooks[0].open:
-			return {"id": rack.hooks[0].row["id"], "price": rack.price(rack.hooks[0].row), "top": rack.to_global(Vector3.UP * (BEAM_Y + BEAM_HALF_M))}
+			return {"id": rack.hooks[0].row["id"], "price": rack.price(rack.hooks[0].row)}.merged(_name_points(rack, rack.hooks[0]))
 	return {}
+
+
+# The piece the ball is heading for and where its name may stand. A dear piece is named beside the gates, as they are.
+func ahead() -> Dictionary:
+	if not is_instance_valid(_ahead) or not _ahead.open or not _ahead.visible:
+		return {}
+	return {"row": _ahead.row}.merged(_name_points(_ahead.get_parent().get_parent(), _ahead))
+
+
+# On the beam, and right under the price lights.
+func _name_points(rack: Rack, hook: Hook) -> Dictionary:
+	var low := TAG_Y - TAG.y * 0.5 if hook.leaf.visible else TAG_Y + TAG.y * 0.5 - HOLE_ROW_M - 0.15
+	return {"top": rack.to_global(Vector3(hook.position.x, BEAM_Y + BEAM_HALF_M, 0.0)), "low": rack.to_global(Vector3(hook.position.x, BEAM_Y + low, 0.0))}
+
+
+func _look_ahead(ball: Vector3, velocity: Vector3, eye: Camera3D) -> void:
+	var before := _ahead if is_instance_valid(_ahead) else null
+	_ahead = null
+	var way := Vector3(velocity.x, 0.0, velocity.z)
+	if way.length() < NAME_SLOW and eye != null:
+		way = Vector3(-eye.global_basis.z.x, 0.0, -eye.global_basis.z.z)
+	if way.length_squared() < 0.01:
+		return
+	way = way.normalized()
+	var least := INF
+	for rack in racks:
+		if rack.kind == DEAR:
+			continue
+		for hook in rack.hooks:
+			var keeps := hook == before
+			var off := hook.at() - ball
+			off.y = 0.0
+			var along := off.dot(way)
+			var aside := absf(off.cross(way).y) - (NAME_KEEP_OFF_M if keeps else 0.0)
+			if hook.open and off.length() <= (NAME_KEEP_M if keeps else NAME_M) and along > 0.0 and aside < along and aside < least:
+				least = aside
+				_ahead = hook
 
 
 func has_dear() -> bool:
@@ -344,6 +392,7 @@ func hang_shop(at: Vector3, facing: Vector3, stage: int) -> Rack:
 func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 	if not ctx.flow.in_stage() or not ctx.run.alive():
 		_last = Vector3.INF
+		_ahead = null
 		return
 	_raise_near(ball)
 	var lens := get_viewport().get_camera_3d()
@@ -365,6 +414,7 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 			if hook.open:
 				_touch(rack, hook, from, ball, velocity)
 		_sway(rack, delta)
+	_look_ahead(ball, velocity, lens)
 
 
 func _raise_near(ball: Vector3) -> void:
@@ -813,7 +863,8 @@ func _sync(rack: Rack) -> void:
 		elif hook.row["kind"] == GIFT:
 			hook.open = hook.open and ctx.run.start_pick_pending()
 		var cost := rack.price(hook.row)
-		var lit := HOLES if cost <= 0 else clampi(floori(float(HOLES) * ctx.run.cogs / cost), 0, HOLES)
+		# Nothing shines on what cannot be had.
+		var lit := 0 if not hook.open else HOLES if cost <= 0 else clampi(floori(float(HOLES) * ctx.run.cogs / cost), 0, HOLES)
 		if lit != hook.lit:
 			hook.lit = lit
 			for i in hook.holes.size():
@@ -864,6 +915,7 @@ func _touch(rack: Rack, hook: Hook, from: Vector3, ball: Vector3, velocity: Vect
 		ctx.run.add_part(hook.row["id"], "dear_ring" if hook.row["kind"] == DEAR else "fabricator")
 	if hook.row["kind"] != GIFT:
 		ctx.events.world_fact.emit(SALE, at)
+	bought.emit(hook.row)
 
 
 # Whoever trades at a rack hands in the ledger leaves they carry, and from then on every leaf a boss gives up.
