@@ -8,7 +8,7 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Reach := preload("res://src/combat/reach.gd")
-const GroundLight := preload("res://src/combat/ground_light.gd")
+const Lit := preload("res://tests/support/lit.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const FOOT := 4.0
@@ -128,28 +128,6 @@ func _up_the_wall(name: String, mark: Node3D, canyon: Canyon, z: float, hit: Arr
 		t.eq(where + "the mark and the hit agree", _lit(mark.light(), canyon, at), mark.contains(at))
 
 
-# Whether the light takes the surface under the ball: the height window and the wall cut of
-# assets/shaders/ground_light.gdshader, read from the numbers the light holds.
-func _lit(light: GeometryInstance3D, canyon: RefCounted, ball: Vector3) -> bool:
-	var surface: float = canyon.height(ball.x, ball.z)
-	var origin: Vector4 = light.get_instance_shader_parameter("origin")
-	var p := Vector2(ball.x - origin.x, ball.z - origin.z)
-	var band: Vector4 = light.get_instance_shader_parameter("band")
-	var above := surface - origin.y - (light.get_instance_shader_parameter("slope") as Vector2).dot(p)
-	if above < band.x or above > band.y:
-		return false
-	var middle: Vector4 = light.get_instance_shader_parameter("middle")
-	var near: Vector4 = light.get_instance_shader_parameter("floor_near")
-	var far: Vector4 = light.get_instance_shader_parameter("floor_far")
-	var from := Vector2(middle.x, middle.y)
-	var line := Vector2(middle.z, middle.w) - from
-	var along := clampf((p - from).dot(line) / maxf(line.length_squared(), 0.0001), 0.0, 1.0) * 7.0
-	var posts := [near.x, near.y, near.z, near.w, far.x, far.y, far.z, far.w]
-	var i := mini(int(along), 6)
-	var floor_y := lerpf(posts[i], posts[i + 1], along - i)
-	var rise: float = (canyon.height(ball.x + 0.5, ball.z) - canyon.height(ball.x - 0.5, ball.z))
-	var upright := 1.0 / sqrt(1.0 + rise * rise)
-	var climb: Vector3 = GroundLight.shared_material().get_shader_parameter("climb")
-	var aside := p.distance_to(from + line * along / 7.0)
-	var ledge := surface - maxf(floor_y, origin.y) > climb.x + sqrt(1.0 - climb.y * climb.y) / climb.y * aside
-	return not (ledge or upright < climb.y and surface - floor_y > climb.x)
+# Whether the light takes the surface under the ball.
+func _lit(light: GeometryInstance3D, ground: RefCounted, ball: Vector3) -> bool:
+	return Lit.takes(light, func(at: Vector3) -> float: return ground.height(at.x, at.z), ball)
