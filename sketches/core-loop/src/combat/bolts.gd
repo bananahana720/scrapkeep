@@ -19,13 +19,15 @@ const MAX_STREAK := 7.0
 const SPENT_S := 0.05
 const MIN_STREAK := 0.8
 # A gun whose shot does not look like the others': times as wide, share as long, its own tone, and whether it leaves a
-# line from muzzle to contact. Rivet's is a slug; Sable's is too quick and thin for the eye to follow without the line.
-const LOOKS := {"rapid_laser": {"wide": 2.0, "long": 0.45, "tone": Palette.SAND}, "arc_caster": {"line": true}}
+# line to the contact, given as how high over the ball the gun's visible mouth sits. Rivet's is a slug; Sable's is too
+# quick and thin for the eye to follow without the line, which leaves her prongs and so runs past the ball, not behind it.
+const LOOKS := {"rapid_laser": {"wide": 2.0, "long": 0.45, "tone": Palette.SAND}, "arc_caster": {"line": 1.4}}
 const LINES := 8
 const LINE_WIDTH := 0.07
 const LINE_ALPHA := 0.8
 # A ribbon that turns its flat side to the eye. INSTANCE_CUSTOM.x is how much of its time is left: it goes from the
-# muzzle on, so its last picture lies at the point of contact. No brighter than its tone, so it never glows.
+# muzzle on, so its last picture lies at the point of contact. No brighter than its tone, so it never glows. Only the
+# ball itself is kept clear of it: the wide clear rim other effects keep would swallow nearly all of its way.
 const LINE_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
@@ -39,14 +41,16 @@ void vertex() {
 	vec3 way = MODEL_MATRIX[2].xyz;
 	vec3 at = MODEL_MATRIX[3].xyz + way * (UV.y - 0.5);
 	vec3 across = normalize(cross(way, INV_VIEW_MATRIX[3].xyz - at));
-	at += across * (UV.x - 0.5) * length(MODEL_MATRIX[0].xyz);
+	float pixel = 2.0 * max(-(VIEW_MATRIX * vec4(at, 1.0)).z, 0.05) / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]));
+	at += across * (UV.x - 0.5) * max(length(MODEL_MATRIX[0].xyz), 2.0 * pixel);
 	MODELVIEW_MATRIX = VIEW_MATRIX;
 	VERTEX = at;
 }
 void fragment() {
 	float gone = (1.0 - left) * 0.9;
 	ALBEDO = COLOR.rgb;
-	ALPHA = COLOR.a * smoothstep(gone - 0.35, gone + 0.25, along) * friendly_coverage(VERTEX, horde_ball_view);
+	float clear = horde_sight_ball.w <= 0.0 || horde_ball_view.z >= 0.0 ? 1.0 : rim_coverage(VERTEX, horde_ball_view, horde_sight_ball.w * 0.86);
+	ALPHA = COLOR.a * smoothstep(gone - 0.35, gone + 0.25, along) * clear;
 }
 """
 const ALPHA_FULL := 0.9
@@ -212,7 +216,7 @@ static func warm_view() -> Node3D:
 
 # The lines standing right now, each from muzzle to contact with what is left of its time.
 func lines() -> Array:
-	return _spent.filter(func(bolt): return bool(_look(bolt).get("line", false))).slice(-LINES).map(func(bolt):
+	return _spent.filter(func(bolt): return _look(bolt).has("line")).slice(-LINES).map(func(bolt):
 		return {"from": bolt["line_from"], "to": bolt["shown"], "left": clampf(float(bolt["spent_left"]) / SPENT_S, 0.0, 1.0), "tone": tint(bolt)})
 
 
@@ -255,6 +259,7 @@ func fire(bolt: Dictionary) -> void:
 	bolt["travelled"] = 0.0
 	bolt["age"] = 0.0
 	bolt["shown"] = bolt["origin"]
+	bolt["line_from"] = _line_from(bolt)
 	bolt["pierce"] = int(bolt.get("pierce", 0))
 	bolt["exclude"] = (bolt.get("exclude", []) as Array).duplicate()
 	bolt["acts"] = 0
@@ -276,6 +281,12 @@ func _initial_draw_offset(bolt: Dictionary) -> Vector3:
 		_rivet_muzzle_shot += 1
 		return (bolt["right"] as Vector3) * (side * RIVET_MUZZLE_SIDE_M)
 	return Vector3.ZERO
+
+
+# A bolt straight from the gun draws its line from the gun's mouth; what splits off or glances starts where it did so.
+static func _line_from(bolt: Dictionary) -> Vector3:
+	var from: Vector3 = bolt["origin"]
+	return from + Vector3.UP * float(_look(bolt).get("line", 0.0)) if from == bolt.get("fired_from") else from
 
 
 static func child(parent: Dictionary, overrides: Dictionary) -> Dictionary:
@@ -454,7 +465,6 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 
 
 func _spend(bolt: Dictionary, at: Vector3, flown: float) -> void:
-	bolt["line_from"] = (bolt["origin"] as Vector3) + _draw_offset(bolt)
 	bolt["shown"] = at
 	bolt["travelled"] = flown
 	bolt["spent_left"] = SPENT_S
@@ -486,6 +496,7 @@ func _glance(bolt: Dictionary, at: Vector3, normal: Vector3, used: float, target
 				bolt["ricochet_curved"] = true
 	bolt["bounces"] = int(bolt.get("bounces", 0)) + 1
 	bolt["origin"] = lift_origin
+	bolt["line_from"] = lift_origin
 	bolt["dir"] = dir
 	bolt["max_dist"] = left
 	bolt["travelled"] = 0.0

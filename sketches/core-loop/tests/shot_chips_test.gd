@@ -71,9 +71,12 @@ func _stronger(chips: ShotChips, effects: Node3D) -> void:
 	effects.clear()
 	effects.strike("metal", Vector3.ZERO, Vector3.FORWARD)
 	var plain := chips.live()
+	var reach := func() -> float: return chips.last.reduce(func(far, v): return maxf(far, absf(v.x)), 0.0)
+	var near: float = reach.call()
 	effects.clear()
 	effects.strike("metal", Vector3.ZERO, Vector3.FORWARD, Vector3.ZERO, 1.0, float(EventKinds.SHOT_FORCE["arc"]["sparks"]))
 	_t.check("Sable's hit throws a step more", chips.live() >= plain * 1.4 and chips.live() < plain * 2, "%d against %d" % [chips.live(), plain])
+	_t.check("and further out to the sides", reach.call() > near, "%.1f against %.1f m/s" % [reach.call(), near])
 	effects.clear()
 
 
@@ -148,7 +151,7 @@ func _bolt_arrives() -> void:
 			var drawn: MultiMesh = bolts.get_child(0).multimesh
 			var landed := [0]
 			bolts.on_hit = func(_bolt, _enemy, _point, _part): landed[0] += 1
-			var bolt := {"weapon_id": gun, "origin": Vector3(0.3, 500.0, 0.0), "dir": Vector3.FORWARD, "speed": speed, "max_dist": 60.0, "radius": 0.2,
+			var bolt := {"weapon_id": gun, "origin": Vector3(0.3, 500.0, 0.0), "fired_from": Vector3(0.3, 500.0, 0.0), "dir": Vector3.FORWARD, "speed": speed, "max_dist": 60.0, "radius": 0.2,
 				"damage": 1.0, "color": Color.WHITE, "wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0}
 			bolts.fire(bolt)
 			var flying := 0
@@ -174,14 +177,15 @@ func _bolt_arrives() -> void:
 			_t.check("its head stops on the near side of the plates", head.z > dummy.global_position.z and gap >= dummy.radius and gap < dummy.radius + 0.5, said)
 			_t.check("and it is gone after a moment", drawn.visible_instance_count == 0 and arrived <= ceili(Bolts.SPENT_S * hz) + 1, said)
 			if gun == "arc_caster":
-				var want := [Bolts.drawn_transform(bolt.merged({"travelled": 0.0, "shown": bolt["origin"]}, true)).origin, head]
+				var mouth: Vector3 = bolt["origin"] + Vector3.UP * float(Bolts.LOOKS[gun]["line"])
 				_t.check("Sable's shot leaves a line from muzzle to plates for a twentieth of a second at %d Hz" % hz,
-					lined == ceili(Bolts.SPENT_S * hz - 0.05) and ends[0].distance_to(want[0]) < 0.5 and ends[1].distance_to(head) < 0.01,
+					lined == ceili(Bolts.SPENT_S * hz - 0.05) and ends[0].distance_to(mouth) < 0.01 and ends[1].distance_to(head) < 0.01,
 					"%d frames, %s" % [lined, ends])
 			else:
 				_t.eq("Rivet's leaves none at %d Hz" % hz, lined, 0)
 			bolts.free()
 	dummy.free()
+	_line_starts()
 	var look := {}
 	for id in ["arc_caster", "rapid_laser"]:
 		var bolt := {"weapon_id": id, "dir": Vector3.FORWARD, "shown": Vector3.FORWARD * 20.0, "travelled": 20.0,
@@ -190,3 +194,24 @@ func _bolt_arrives() -> void:
 		look[id] = {"wide": size.x, "long": size.z, "tone": Bolts.drawn_color(bolt, 1.0)}
 	_t.check("Rivet's shot is thicker and shorter than Sable's and has its own tone", look["rapid_laser"]["wide"] > look["arc_caster"]["wide"] * 1.5
 		and look["rapid_laser"]["long"] < look["arc_caster"]["long"] * 0.7 and look["rapid_laser"]["tone"] != look["arc_caster"]["tone"], str(look))
+
+
+# The line leaves the prongs the player sees, clear over the ball. What splits off a bolt starts where it split.
+func _line_starts() -> void:
+	var over := float(Bolts.LOOKS["arc_caster"]["line"])
+	var shell: Node3D = load("res://assets/models/world_one/shell_sable.glb").instantiate()
+	root.add_child(shell)
+	var prong := shell.find_child("Emitter_L", true, false) as Node3D
+	_t.check("Sable's line starts as high as her prongs", prong != null and absf(prong.global_position.y - over) < 0.1,
+		"%.2f against %s" % [over, prong.global_position if prong != null else "no prong"])
+	shell.free()
+	var bolts := Bolts.new()
+	root.add_child(bolts)
+	bolts.setup()
+	var bolt := {"weapon_id": "arc_caster", "origin": Vector3.ZERO, "fired_from": Vector3.ZERO, "dir": Vector3.FORWARD, "speed": 110.0,
+		"max_dist": 60.0, "radius": 0.2, "damage": 1.0, "color": Color.WHITE, "wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0}
+	bolts.fire(bolt)
+	var kid := Bolts.child(bolt, {"origin": Vector3(0.0, 0.0, -9.0)})
+	bolts.fire(kid)
+	_t.check("a split bolt's line starts at the split", kid["line_from"] == kid["origin"] and bolt["line_from"] == Vector3.UP * over, str(kid["line_from"]))
+	bolts.free()
