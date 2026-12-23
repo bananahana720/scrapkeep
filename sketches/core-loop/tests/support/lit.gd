@@ -1,9 +1,22 @@
 extends RefCounted
-# Whether a ground light takes the surface at `at`: the height window, the wall cut and the
-# ledge cut of assets/shaders/ground_light.gdshader, read from the numbers the light holds. The
-# surface is the one `ground` answers the height of; what the zone itself covers is not asked.
+# What a ground light takes, read from the numbers the light holds as
+# assets/shaders/ground_light.gdshader reads them: `covers` is the zone's outline seen from above,
+# `takes` the height window, the wall cut and the ledge cut over the surface `ground` answers.
 
 const GroundLight := preload("res://src/combat/ground_light.gd")
+
+
+static func covers(light: GeometryInstance3D, at: Vector3) -> bool:
+	var origin: Vector4 = light.get_instance_shader_parameter("origin")
+	var extent: Vector4 = light.get_instance_shader_parameter("extent")
+	var p := Vector2(at.x - origin.x, at.z - origin.z)
+	if origin.w < 0.5:
+		var r := p.length()
+		var full := extent.w >= PI - 0.001 or int((light.get_instance_shader_parameter("fill") as Vector4).y) == GroundLight.SWEEP
+		return r <= extent.y and r >= extent.x and (full or absf(angle_difference(extent.z, p.angle())) <= extent.w)
+	var heading := Vector2.from_angle(extent.w)
+	var along := p.dot(heading)
+	return along >= -extent.x and along <= extent.y and absf(p.dot(heading.orthogonal())) <= extent.z
 
 
 static func takes(light: GeometryInstance3D, ground: Callable, at: Vector3) -> bool:

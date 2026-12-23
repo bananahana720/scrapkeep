@@ -17,10 +17,10 @@ const Density := preload("res://src/presentation/density.gd")
 
 const DT := 1.0 / 90.0
 const EXPECTED := {
-	Threat.Type.INSTANT: ["area", "band", "band_top", "edge", "fill", "solid"],
+	Threat.Type.INSTANT: ["area", "edge", "fill", "solid"],
 	Threat.Type.WAVE: ["band", "band_top", "chevrons", "front", "outline"],
-	Threat.Type.PROJECTILE: ["area", "band", "edge", "fill", "trace"],
-	Threat.Type.LANE: ["area", "band", "band_top", "edge", "run"],
+	Threat.Type.PROJECTILE: ["area", "edge", "fill", "trace"],
+	Threat.Type.LANE: ["area", "edge", "run"],
 }
 
 
@@ -150,15 +150,13 @@ func _check_grammars() -> void:
 	instant.set_progress(0.75)
 	var late: Vector2 = _mark(instant.descriptor(), "fill").get("span", -Vector2.ONE)
 	var fill_layer: String = _mark(instant.descriptor(), "fill").get("layer", "")
-	var band: float = _mark(instant.descriptor(), "band_top").get("height", -1.0)
 	var room: Vector2 = Threat.fill_room(instant.descriptor())
 	var before := _world.get_child_count()
 	instant.set_progress(1.0)
 	var flashed := _world.get_child_count() == before + 1
-	_report("instant fill", early.is_equal_approx(Vector2(0.0, room.y * 0.25)) and late.is_equal_approx(Vector2(0.0, room.y * 0.75)) and fill_layer == "stripe_motion" and flashed
-			and is_equal_approx(band, instant.reach_up),
-		"the fill grows from the centre (out to %.2f m at a quarter, %.2f m at three quarters of the %.2f m inside a 6 m ring's edge), the landing leaves a solid flash (%s), and the height rail stands at %.1f m, the reach"
-			% [early.y, late.y, room.y, flashed, band])
+	_report("instant fill", early.is_equal_approx(Vector2(0.0, room.y * 0.25)) and late.is_equal_approx(Vector2(0.0, room.y * 0.75)) and fill_layer == "stripe_motion" and flashed,
+		"the fill grows from the centre (out to %.2f m at a quarter, %.2f m at three quarters of the %.2f m inside a 6 m ring's edge) and the landing leaves a solid flash (%s)"
+			% [early.y, late.y, room.y, flashed])
 
 	lane.set_progress(0.5)
 	var ld: Dictionary = lane.descriptor()
@@ -167,27 +165,20 @@ func _check_grammars() -> void:
 	var in_lane: bool = lane.contains(Vector3(10.9, 1.0, 41.45))
 	var off_lane: bool = lane.contains(Vector3(10.9, 1.0, 41.55))
 	var run_span: Vector2 = run.get("span", -Vector2.ONE)
-	_report("lane run", run_span.is_equal_approx(Vector2(0.0, (lane.width * 0.5 - Threat.RAIL) * 0.5)) and is_equal_approx(rails.get("half_width", -1.0), lane.width * 0.5)
+	var side: Vector2 = Threat.fill_room(ld)
+	_report("lane run", run_span.is_equal_approx(Vector2(0.0, side.y * 0.5)) and side.y > lane.width * 0.4 and side.y < lane.width * 0.5 and is_equal_approx(rails.get("half_width", -1.0), lane.width * 0.5)
 			and is_equal_approx(rails.get("length", -1.0), lane.length) and in_lane and not off_lane,
 		"the fill grows from the centre line to %.2f of %.2f m either side at half the wind-up; rails at half width %.2f, contains() %s inside, %s outside"
-			% [run_span.y, lane.width * 0.5 - Threat.RAIL, rails.get("half_width", -1.0), in_lane, off_lane])
+			% [run_span.y, side.y, rails.get("half_width", -1.0), in_lane, off_lane])
 
 	var pd: Dictionary = shell.descriptor()
 	var shell_fill := _mark(pd, "fill")
-	var spikes := _mark(pd, "band")
-	var tris: PackedVector3Array = spikes.get("tris", PackedVector3Array())
-	var points := 0
-	var feet := 0
-	for v in tris:
-		points += int(is_equal_approx(v.y, shell.reach_up))
-		feet += int(is_zero_approx(v.y))
 	var trace: Color = _mark(pd, "trace").get("tone", Color.BLACK)
 	_report("projectile landing reads as danger", not shell_fill.is_empty() and _mark(pd, "bracket").is_empty() and _mark(pd, "pip").is_empty()
-			and _mark(pd, "band_top").is_empty() and tris.size() > 0 and points * 3 == tris.size() and feet * 3 == tris.size() * 2
-			and is_equal_approx(spikes.get("height", -1.0), shell.reach_up) and _mark(pd, "edge").get("centre") == shell.center
+			and _mark(pd, "band").is_empty() and _mark(pd, "band_top").is_empty() and _mark(pd, "edge").get("centre") == shell.center
 			and Color(trace, 1.0) == Palette.HAZARD and shell.contains(shell.center + Vector3.UP),
-		"a growing fill and an edge centred on %s; the height band stands as %d spikes pointed at %.1f m with no rail, no centre cross and no brackets; the flight line is HAZARD (%s); contains() tests the landing"
-			% [shell.center, points / 2, spikes.get("height", -1.0), trace.to_html()])
+		"a growing fill and an edge centred on %s, with nothing upright, no centre cross and no brackets; the flight line is HAZARD (%s); contains() tests the landing"
+			% [shell.center, trace.to_html()])
 	var faded := 0
 	var meshes := 0
 	var shell_layers: Dictionary = shell.painter().drawn_layers()

@@ -11,6 +11,7 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const Palette := preload("res://src/core/palette.gd")
+const T := preload("res://tests/support/t.gd")
 
 # A first-timer can read when a ground hit will land (PF-16, PF-25; wave 36 unit danger). For
 # the four hits that landed unread (silt boil, lobber shell, Brindle's slag, Brindle's charge)
@@ -22,6 +23,7 @@ const Palette := preload("res://src/core/palette.gd")
 # thin dashed arc onto it, outlines are capped at EDGE_MAX, and a shape narrower than its
 # outline draws no reversed or outside fill.
 # Every check runs its own function on a broken copy, which must fail.
+# --plant-short-fill holds every lit fill 10 % short of its outline.
 
 const DT := 1.0 / 90.0
 const CM := 0.01
@@ -144,7 +146,11 @@ static func _outline(d: Dictionary) -> Dictionary:
 
 # The share of the zone the ground light has filled.
 static func _lit(node: Node3D) -> float:
-	return (node.light().get_instance_shader_parameter("fill") as Vector4).x
+	var light: GeometryInstance3D = node.light()
+	var fill: Vector4 = light.get_instance_shader_parameter("fill")
+	if T.plant_active("--plant-short-fill"):
+		return fill.x * 0.9
+	return fill.x
 
 
 # A driven telegraph's fill: the stripe_motion mesh must carry the drive tag the shader clips by

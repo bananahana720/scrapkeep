@@ -177,7 +177,13 @@ func _overlap(drawn: Dictionary, tele: Node3D) -> float:
 		for i in WAVE_SAMPLES:
 			ages.append(tele.warn_seconds + run * float(i) / float(WAVE_SAMPLES - 1))
 	var saved_age: float = tele.age
-	# The ground light leaves a wall or a ledge past the blow's reach dark (ground_light.gd).
+	# A lit mark is seen only where its light lies: inside its outline, and not on a wall or a
+	# ledge past the blow's reach (ground_light.gd).
+	var light = tele.light()
+	if light != null and T.plant_active("--plant-small-mark"):
+		var e: Vector4 = light.get_instance_shader_parameter("extent")
+		var lane := String(drawn["form"]) == "lane"
+		light.set_instance_shader_parameter("extent", Vector4(e.x * 0.8 if lane else e.x, e.y * 0.8, e.z * 0.8 if lane else e.z, e.w))
 	var ground := func(at: Vector3) -> float: return Telegraph.ground_under(terrain, at)
 	var both := 0
 	var either := 0
@@ -186,7 +192,7 @@ func _overlap(drawn: Dictionary, tele: Node3D) -> float:
 			var x := box.position.x + box.size.x * (float(ix) + 0.5) / float(GRID)
 			var z := box.position.y + box.size.y * (float(iz) + 0.5) / float(GRID)
 			var p := _ground(x, z, terrain)
-			var drawn_in := _drawn(drawn, p) and (tele.light() == null or Lit.takes(tele.light(), ground, p))
+			var drawn_in := _drawn(drawn, p) and (light == null or (Lit.covers(light, p) and Lit.takes(light, ground, p)))
 			var hurt_in := false
 			for age in ages:
 				if age != null:
