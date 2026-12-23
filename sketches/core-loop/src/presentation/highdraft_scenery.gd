@@ -1344,6 +1344,13 @@ static func _build_needle_crack_mesh() -> ArrayMesh:
 
 # Local to the ledge radio. The six breakable meters share the same GLB.
 static func _light_receiver(relay: Node3D) -> void:
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.28, 0.29, 0.31)
+	iron.roughness = 0.54
+	iron.metallic = 0.46
+	for part: MeshInstance3D in relay.find_children("*", "MeshInstance3D", true, false):
+		if part.name != "Glass" and part.name != "Needle":
+			part.material_override = iron
 	var pane := relay.find_child("Glass", true, false) as MeshInstance3D
 	var glass := pane.get_active_material(0).duplicate() as BaseMaterial3D
 	glass.albedo_color = Color("44586652")
@@ -1366,16 +1373,16 @@ static func _light_receiver(relay: Node3D) -> void:
 	lamp.rotation.x = PI * 0.5
 	lamp.position = Vector3(0.0, 2.02, 0.275)
 	var glow := StandardMaterial3D.new()
-	glow.albedo_color = Color("ffc161")
+	glow.albedo_color = Color("ffd26a")
 	glow.emission_enabled = true
-	glow.emission = Color(1.0, 0.53, 0.13)
+	glow.emission = Color("d89b2b")
 	FlashGuard.set_emission(glow, 1.2, 2.0)
 	lamp.material_override = glow
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	relay.add_child(lamp)
 
 
-# Secret 2: Ledge Under the Edge — blinking radio lamp visible beneath thrower 1's arc.
+# Secret 2: Ledge Under the Edge — blinking amber radio lamp visible beneath thrower 1's arc.
 static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	# The shelf hangs out of reach. Its relay on the lip takes the hit.
 	var find: Dictionary = ParkDefs.WORLD_FINDS.crown_apron_radio
@@ -1397,40 +1404,16 @@ static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Ca
 	holder.name = "SecretUnderEdgeLedge"
 	holder.position = shelf_pos
 	parent.add_child(holder)
-	# Small timber-and-canvas shelf hung by two taut cables to the Yard lip above.
-	var deck := MeshInstance3D.new()
-	var dm := BoxMesh.new()
-	dm.size = Vector3(9.0, 0.9, 6.5)
-	deck.mesh = dm
-	var dmat := StandardMaterial3D.new()
-	dmat.albedo_color = Color(0.36, 0.28, 0.20)
-	dmat.roughness = 0.88
-	deck.material_override = dmat
-	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holder.add_child(deck)
-	var box := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(2.8, 2.2, 2.0)
-	box.mesh = bm
-	box.position = Vector3(0.0, 1.55, 0.0)
-	var bmat := StandardMaterial3D.new()
-	bmat.albedo_color = Color(0.24, 0.34, 0.38)
-	bmat.roughness = 0.65
-	bmat.metallic = 0.35
-	box.material_override = bmat
-	box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holder.add_child(box)
-	# Tall aerial pole + blinking red-amber radio lamp.
-	var pole := MeshInstance3D.new()
-	var pm := CylinderMesh.new()
-	pm.top_radius = 0.14
-	pm.bottom_radius = 0.18
-	pm.height = 8.5
-	pole.mesh = pm
-	pole.position = Vector3(0.0, 6.6, 0.0)
-	pole.material_override = bmat
-	pole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holder.add_child(pole)
+	# Ash-plank listening cradle with field radio, aerial mast, folded linen, stool, rope coil, and rim eyes.
+	var ledge_model := (load(HD_DIR + "secret_under_edge_ledge.glb") as PackedScene).instantiate() as Node3D
+	var ledge_mat := StandardMaterial3D.new()
+	ledge_mat.vertex_color_use_as_albedo = true
+	ledge_mat.roughness = 0.78
+	ledge_mat.metallic = 0.10
+	for part: MeshInstance3D in ledge_model.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = ledge_mat
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(ledge_model)
 	# Lean the caged lens up the approach so it is visible from the throw.
 	var mount := Node3D.new()
 	mount.name = "LedgeRadio"
@@ -1445,23 +1428,24 @@ static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Ca
 	lamp.name = "BlinkingRadioLamp"
 	lamp.mesh = _mesh("prop_lamp_glass.glb", "Surface")
 	var lmat := lamp.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
-	lmat.albedo_color = Color("ff9f38")
+	lmat.albedo_color = Color("ffd875")
 	lmat.emission_enabled = true
-	lmat.emission = Color("ff6725")
-	FlashGuard.set_emission(lmat, 0.85, 4.2)
+	lmat.emission = Color("d89b2b")
+	FlashGuard.set_emission(lmat, 0.95, 4.2)
 	lamp.material_override = lmat
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mount.add_child(lamp)
-	# Two suspension cables tying shelf to the Yard south lip.
+	# Two hemp suspension ropes ending at the rim eyebolts + thin lead wire into LedgeReceiver.
 	var cables: Array[Transform3D] = [
-		_rope_xf(Vector3(0.0, 2.0, 0.0), relay.position - shelf_pos + Vector3.UP * 1.6, 0.1),
-		_rope_xf(Vector3(-3.8, 0.4, 2.8), Vector3(-3.8, 12.2, 8.8), 0.18),
-		_rope_xf(Vector3(3.8, 0.4, 2.8), Vector3(3.8, 12.2, 8.8), 0.18),
+		_rope_xf(Vector3(-0.02, 2.34, 0.96), relay.position - shelf_pos + Vector3.UP * 1.6, 0.10),
+		_rope_xf(Vector3(-3.8, 0.72, 2.8), Vector3(-3.8, 11.88, 8.8), 0.19),
+		_rope_xf(Vector3(3.8, 0.72, 2.8), Vector3(3.8, 11.88, 8.8), 0.19),
 	]
 	var cm := BoxMesh.new()
 	cm.size = Vector3.ONE
 	var cmat := StandardMaterial3D.new()
-	cmat.albedo_color = ROPE_COLOUR
+	cmat.albedo_color = Color(0.68, 0.58, 0.40)
+	cmat.roughness = 0.94
 	_add_mm(holder, "LedgeCables", cm, cmat, cables)
 	if state != null and "secret_lamp_mat" in state:
 		state.secret_lamp_mat = lmat
