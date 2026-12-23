@@ -48,13 +48,23 @@ BEHIND = -1.0
 PIECES = {
     "basalt_cliff_a": {
         "seed": 48, "half": 10.6, "rim": (11.3, 0.5), "crest_max": 12.8, "spacing": 0.88,
-        "front": 2.7, "bow": 0.006, "ends": ((-7.0, 0.8), (7.6, 1.0)), "foot_m": 2.5, "foot_high": 4.2,
+        "front": 2.7, "bow": 0.006, "ends": ((-7.0, 0.8), (7.6, 1.0)), "foot_m": 2.5, "foot_high": 4.2, "closed": -6.9,
     },
 }
 # A stand that is free on all sides: the same columns twice, back to back, with their backs drawn.
 # twin: how far each half stands out from the middle. The file holds one half and shows it twice, the second time turned
 # round and only `low` as high, so that no two sides are alike.
-PIECES["basalt_stand_a"] = {**PIECES["basalt_cliff_a"], "twin": 1.2, "low": 0.68}
+PIECES["basalt_stand_a"] = {**PIECES["basalt_cliff_a"], "twin": 1.2, "low": 0.68, "closed": -99.0}
+# The cut face of the same hill on the other side of the way out. Here the hill falls to the east, so the piece is built
+# like the first and then `mirrored`. It is a third of the triangles: thicker columns, `drum` times as long between the joints.
+# salt: another place in the noise. closed: west of it the hill's low end covers the back rows. spare: share of the high
+# columns with a slab on top; the hidden sides in the clefts are left out. most: triangles kept for the standing rock,
+# before what holds single faces up. litter: broken drums on the floor.
+PIECES["basalt_cliff_b"] = {
+    "seed": 142, "half": 11.8, "rim": (9.6, 0.5), "crest_max": 14.2, "spacing": 1.3, "drum": 2.0, "salt": 40.0,
+    "front": 2.9, "bow": 0.012, "ends": ((-8.0, 0.45), (8.6, 0.9)), "foot_m": 2.7, "foot_high": 4.0,
+    "mirrored": True, "spare": 0.3, "most": 1960, "litter": 6,
+}
 
 
 def wave(x, y, salt, size):
@@ -83,7 +93,7 @@ class Soup:
 class Column:
     """One column from `low` to `high`, before the bundle's bend."""
 
-    def __init__(self, site, poly, low, high, rng, joints=True):
+    def __init__(self, site, poly, low, high, rng, joints=True, drum=1.0):
         self.place, self.site, self.poly, self.low, self.high = site, site, poly, low, high
         self.tone = rng.uniform(0.18, 0.82)
         cuts = [low]
@@ -91,7 +101,7 @@ class Column:
             y = low + rng.uniform(0.5, 3.4)
             while y < high - 0.45:
                 cuts.append(y)
-                y += rng.choice((rng.uniform(1.1, 2.0), rng.uniform(2.0, 3.6), rng.uniform(3.2, 5.2)))
+                y += drum * rng.choice((rng.uniform(1.1, 2.0), rng.uniform(2.0, 3.6), rng.uniform(3.2, 5.2)))
         cuts.append(high)
         self.drums = []
         walk = Vector((0.0, 0.0))
@@ -207,6 +217,8 @@ class Piece:
         self.moved = {}
         # Behind this no column stands: the cliff's own rock, or a stand's other half.
         self.back = -row["twin"] - 0.35 if "twin" in row else -3.0
+        # Another place in the noise, so that no two pieces have the same bays and the same broken top.
+        self.salt = row.get("salt", 0.0)
 
     def rim(self, x):
         return self.row["rim"][0] + self.row["rim"][1] * x
@@ -218,11 +230,11 @@ class Piece:
 
     def swell(self, x):
         """Bays of the tall columns, always behind front(). Stumps fill them up to the slant."""
-        return -0.55 + min(0.55, 1.35 * wave(x, 9.0, 2, 3.0))
+        return -0.55 + min(0.55, 1.35 * wave(x + self.salt, 9.0, 2, 3.0))
 
     def crest(self, x):
         # Towards both ends it comes down to the foot, so the last columns are low ones that lead into the cliff.
-        return min(self.rim(x) - 1.3 + 1.1 * wave(x, 0.0, 3, 3.1), self.row["crest_max"] + 0.7 * wave(x, 4.0, 5, 2.4),
+        return min(self.rim(x) - 1.3 + 1.1 * wave(x + self.salt, 0.0, 3, 3.1), self.row["crest_max"] + 0.7 * wave(x + self.salt, 4.0, 5, 2.4),
                    1.2 + 1.35 * (self.row["half"] + x), 1.0 + 2.3 * (self.row["half"] - x))
 
     def slope(self, x, z):
@@ -247,7 +259,7 @@ class Piece:
             span = self.stand(site, max(p[1] for p in poly), own)
             if span is not None:
                 sizes[site] = span
-                out.append(Column(site, poly, *span, own, joints))
+                out.append(Column(site, poly, *span, own, joints, row.get("drum", 1.0)))
                 out[-1].move(*self.moved.get(site, (0.0, 0.0)))
         return sites, out, sizes
 
@@ -258,10 +270,10 @@ class Piece:
         if z < self.back or abs(x) > row["half"]:
             return None
         # The hill's low end closes over these: single tops came through it and seemed to hang there.
-        if "twin" not in row and x < -6.9 and z < -0.9:
+        if x < row.get("closed", -99.0) and z < -0.9:
             return None
         crest = self.crest(x)
-        swell = self.swell(x) + 0.25 * wave(x, 2.0, 8, 1.4)
+        swell = self.swell(x) + 0.25 * wave(x + self.salt, 2.0, 8, 1.4)
         depth = self.front(x) + swell - z + rng.uniform(-0.45, 0.3)
         east = row["half"] - x
         west = row["half"] + x
@@ -296,7 +308,7 @@ class Piece:
         """What is left of the next drum on the high columns, and chips on the steps of the stair."""
         for k, col in enumerate(cols):
             rng = random.Random("slab %.3f %.3f" % col.place)
-            if col.high > 4.0 and col.high > self.crest(col.site[0]) - 1.6 and rng.random() < 0.55 and (near or k % 5 == 0):
+            if col.high > 4.0 and col.high > self.crest(col.site[0]) - 1.6 and rng.random() < self.row.get("spare", 0.55) and (near or k % 5 == 0):
                 self.slab(soup, rng, col)
         if not near:
             return
@@ -307,6 +319,24 @@ class Piece:
             r = rng.uniform(0.1, 0.19)
             at = Vector((col.site[0] + rng.uniform(-0.2, 0.2), col.high + 0.02, col.site[1] + rng.uniform(-0.2, 0.2)))
             self.block(soup, rng, at, r, r * 1.7, 1.4, 0.3, sides=4)
+
+    def litter(self, rock):
+        """Broken drums on the floor, each against a stump of `rock`. They lie lower than a ball's hub, so they need no solid."""
+        soup, rng = Soup(), random.Random("litter %d" % self.row["seed"])
+        tree = BVHTree.FromPolygons(rock.points, [f[0] for f in rock.faces])
+        for k in range(self.row.get("litter", 0)):
+            x = rng.uniform(-0.95, 0.75) * self.row["half"]
+            r = rng.uniform(0.13, 0.24)
+            at = Vector((x, r * 0.55, self.front(x) + self.row["foot_m"] + 1.5))
+            drum = Soup()
+            self.block(drum, rng, at, r, r * rng.uniform(1.6, 4.2), rng.uniform(1.42, 1.6), 0.5, sides=5)
+            gaps = [hit[3] for hit in (tree.ray_cast(p, Vector((0, 0, -1))) for p in drum.points) if hit[0] is not None]
+            if not gaps:
+                continue
+            n = len(soup.points)
+            soup.points += [p - Vector((0.0, 0.0, min(gaps) + 0.02)) for p in drum.points]
+            soup.faces += [(tuple(i + n for i in idx), *rest) for idx, *rest in drum.faces]
+        return soup
 
     def slab(self, soup, rng, col):
         """A thin piece of the next drum, still lying flat on its column with the same lean."""
@@ -467,7 +497,7 @@ class Piece:
                 out = -out
             if mid.y < -0.6:
                 continue
-            if beside[i] is not None and out.y > -0.6:
+            if beside[i] is not None and out.y > -0.6 and "spare" not in self.row:
                 low, high = max(col.low, beside[i][0]), min(col.high, beside[i][1])
                 if high - low > 0.05:
                     sheet(a - out * 0.02, b - out * 0.02, low, high)
@@ -568,12 +598,13 @@ def both_halves(soup, low):
     return whole
 
 
-def seen_faces(soup, low, rings, most=None):
+def seen_faces(soup, low, rings, most=None, free=None):
     """The faces that show in at least one of the two halves from somewhere on the rings (radius, heights). With `most`
-    triangles, those that show the largest area."""
-    whole = both_halves(soup, low)
+    triangles, those that show the largest area. A cliff has no other half (`low` None), and `free` says where an eye can be."""
+    whole = soup if low is None else both_halves(soup, low)
     tree = BVHTree.FromPolygons(whole.points, [f[0] for f in whole.faces])
     eyes = [Vector((far * math.sin(math.tau * k / 24), y, far * math.cos(math.tau * k / 24))) for far, heights in rings for y in heights for k in range(24)]
+    eyes = [eye for eye in eyes if free is None or free(eye)]
     half, shown = len(soup.faces), {}
     for n, (idx, *_) in enumerate(whole.faces):
         face = n % half
@@ -760,6 +791,14 @@ def to_object(name, soup, sky, root, mat, stands=True):
     return obj
 
 
+def mirrored(soup, sky):
+    """The same rock with left and right changed over. Its faces turn round too, so they still look outwards."""
+    out = Soup()
+    out.points = [Vector((-p.x, p.y, p.z)) for p in soup.points]
+    out.faces = [(idx[::-1], tuple(uv)[::-1], *rest) for idx, uv, *rest in soup.faces]
+    return out, [row[::-1] for row in sky]
+
+
 def level(near, far, sky):
     """The far mesh has longer faces, so its corners lie deeper. Brings it to the near mesh's brightness."""
     def mean(soup, free):
@@ -799,10 +838,31 @@ def make(name):
         whole = both_halves(near, piece.row["low"])
         seen = [seen_faces(near, piece.row["low"], ((13.0, (1.5, 3.5, 9.0)), (26.0, (3.0, 14.0)))),
                 seen_faces(far, piece.row["low"], ((95.0, (3.0, 14.0)),), 1240)]
+    elif "most" in piece.row:
+        # From the floor before it, and from the hill's top. The far mesh is the same rock with less of it.
+        # What lies inside the hill behind it nobody sees. The hill's face ends at z = -1.4.
+        near.faces = [f for f in near.faces if any(near.points[i].z > -1.4 or near.points[i].y > piece.rim(near.points[i].x) - 0.4 for i in f[0])]
+        # Strips that touch nothing go first, so that what they covered is counted as seen.
+        near.faces = [near.faces[i] for i in sorted(held_up(near, set(range(len(near.faces)))))]
+        far.points, far.faces = near.points, near.faces
+        def free(eye):
+            return eye.z > 3.0 or eye.y > piece.rim(eye.x) + 1.5
+        seen = [seen_faces(near, None, ((13.0, (1.5, 3.5, 9.0, 18.0)), (26.0, (3.0, 14.0)), (60.0, (3.0,))), piece.row["most"], free),
+                seen_faces(far, None, ((95.0, (3.0, 14.0)),), 1240, free)]
     sky = open_sky([near, far], whole if stand else near, -60 if stand else -1)
-    # A stand's far mesh keeps its dark faces: they close it against the sky behind.
-    sky = [drop_unseen(near, sky[0], 0.03, seen[0], True), drop_unseen(far, sky[1], -1.0 if stand else 0.12, seen[1])]
+    # A far mesh made of what is seen keeps its dark faces: they close it against what lies behind.
+    sky = [drop_unseen(near, sky[0], 0.03, seen[0], True), drop_unseen(far, sky[1], 0.12 if seen[1] is None else -1.0, seen[1], "most" in piece.row)]
     sky[1] = level(near, far, sky)
+    litter = piece.litter(near)
+    if litter.faces:
+        sky[0] += open_sky([litter], near, -1)[0]
+        n = len(near.points)
+        near.points += litter.points
+        near.faces += [(tuple(i + n for i in idx), *rest) for idx, *rest in litter.faces]
+    if piece.row.get("mirrored"):
+        (near, near_sky), (far, far_sky) = mirrored(near, sky[0]), mirrored(far, sky[1])
+        sky = [near_sky, far_sky]
+        foot, *walls = [[Vector((-p.x, p.y, p.z)) for p in points] for points in [foot] + walls]
     root = common.empty(name + "_root")
     mat = bpy.data.materials.new("basalt_cliff")
     mat.use_backface_culling = True

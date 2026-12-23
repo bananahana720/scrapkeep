@@ -9934,6 +9934,24 @@
    "exception_why": "The file holds the near mesh, the far mesh and 9 convex solids. The solids are never drawn, and near and far take turns, so one draw at a time of at most 6.9k triangles."
   },
   {
+   "id": "basalt_cliff_b",
+   "path": "res://assets/models/park/basalt_cliff_b.glb",
+   "class": "landform",
+   "origin": "cliff_foot",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (BASALT_CLIFFS via _place_basalt_cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/park/basalt_cliff.py",
+    "notes": "Cliff of 95 single basalt columns (24 m x 14 m, 2.2k triangles near, 1.5k far), thicker than those of basalt_cliff_a and falling to the other side, with a stair of stumps and a few broken drums at the foot. Convex solids of the rolling line. Procedural, no texture of its own."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 9000,
+    "draws": 11
+   },
+   "exception_why": "The file holds the near mesh, the far mesh and 9 convex solids. The solids are never drawn, and near and far take turns, so one draw at a time of at most 2.2k triangles."
+  },
+  {
    "id": "basalt_stand_a",
    "path": "res://assets/models/park/basalt_stand_a.glb",
    "class": "landform",
@@ -61821,6 +61839,7 @@
   "barred_window_broken",
   "barred_window_loose",
   "basalt_cliff_a",
+  "basalt_cliff_b",
   "basalt_stand_a",
   "bay_kit",
   "bc_floor_bulged",

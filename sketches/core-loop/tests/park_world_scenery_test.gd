@@ -20,6 +20,8 @@ const NODES := {1: "SpillwayScenery", 2: "DigScenery", 3: "HighdraftScenery"}
 
 # A tree this close outside a clear view shows the strip is cut from a planted bank, not an empty one.
 const NEAR_STRIP_M := 25.0
+# The packed basalt wall sections that still stand in the Sinkhole. A piece of single columns takes the place of one or more.
+const BASALT_WALLS := 14
 
 var _t := T.new("park_world_scenery_test")
 
@@ -144,7 +146,7 @@ func _check_basalt(scenery: Node3D, sites: ParkSites) -> int:
 	var bodies := scenery.get_node_or_null("BasaltColumnColliders")
 	var specs := DigScenery.malpais_basalt_specs()
 	var count := specs.size()
-	if not _t.check("each Sinkhole basalt wall has one body", count >= 12 and walls != null
+	if not _t.check("each Sinkhole basalt wall has one body", count == BASALT_WALLS and walls != null
 			and walls.get_child_count() == count and bodies != null and bodies.get_child_count() == count):
 		return 0
 	var collision_nodes := 0

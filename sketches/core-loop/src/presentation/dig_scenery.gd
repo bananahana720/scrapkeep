@@ -1671,8 +1671,8 @@ const BASALT_COLUMN_BOUNDS := {
 
 
 static func malpais_basalt_specs() -> Array:
-	# 16 packed columnar basalt wall/corner/end sections arranged in 6 cohesive lava-flow stands
-	# (drop_west, drop_east, bend_mouth, lower_bend_west, lower_bend_east, tube_exit).
+	# 14 packed columnar basalt wall/corner/end sections arranged in 5 cohesive lava-flow stands
+	# (drop_west, drop_east, bend_mouth, lower_bend_west, lower_bend_east).
 	# Every stand leans one way with the cooling flow, faces its stepped front (+Z local) toward the road,
 	# and clears every driving line, corkscrew hill, mouth, great-room landing, curved catch wall, lift, zip, and crosscut.
 	return [
@@ -1723,13 +1723,6 @@ static func malpais_basalt_specs() -> Array:
 		{"stand": "lower_bend_east", "kind": "end_a", "at": Vector2(110.0, 238.0), "yaw": -1.80, "scale": 1.0,
 			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
 			"fallen": [[Vector2(-4.2, 0.8), 2.1, "fallen_c"]]},
-		# Stand G (2): the cut face of the corkscrew's hill east of the way out, leaning back on the hill. West of it: BASALT_CLIFFS
-		{"stand": "tube_exit", "kind": "wall_a", "at": Vector2(33.5, -99.5), "yaw": -0.08, "scale": 1.0,
-			"lean_axis": Vector3(-1.0, 0.0, 0.0), "lean_rad": 0.07,
-			"fallen": [[Vector2(3.2, 4.5), 2.4, "fallen_b"]]},
-		{"stand": "tube_exit", "kind": "end_b", "at": Vector2(49.5, -102.0), "yaw": -0.2, "scale": 1.0,
-			"lean_axis": Vector3(-1.0, 0.0, 0.0), "lean_rad": 0.07,
-			"fallen": [[Vector2(1.5, 4.4), 0.5, "fallen_c"]]},
 	]
 
 
@@ -1742,6 +1735,8 @@ const BASALT_CLIFFS := [
 	# The end of the corkscrew's hill (row corkscrew_hill_west), west of the way out into the great room.
 	# Far enough out that the hill's face stays behind the second row of columns.
 	{"kind": "basalt_cliff_a", "at": Vector2(-26.6, -100.6), "floor": Vector2(-26.6, -97.0), "yaw": 0.0, "scale": 1.0},
+	# East of the way out, on the same hill. It gets lower with the hill, whose last 8 m stay bare: there it is under 4 m high.
+	{"kind": "basalt_cliff_b", "at": Vector2(28.6, -100.6), "floor": Vector2(28.6, -97.0), "yaw": 0.0, "scale": 1.0},
 	# Two free stands in the west of the great room. A ball rolls round each, and between them over 40 m of open floor.
 	# The second is smaller and turned 65 degrees, so the two do not look like one rock twice.
 	{"kind": "basalt_stand_a", "at": Vector2(-134.0, -22.0), "floor": Vector2(-134.0, -22.0), "yaw": 1.2, "scale": 1.0},
