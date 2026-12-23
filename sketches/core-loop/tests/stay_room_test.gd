@@ -30,10 +30,19 @@ func _fresh() -> Vector3:
 	return at
 
 
+func _free() -> int:
+	var director = g.world.director
+	return director.total_cap() - g.world.director_held() - director.arrivals.size()
+
+
 # Leave this much room in the park, for some seconds: the rest is taken by machines on their way that never land in calm.
+# The park's own that are on their way take as long, or each would leave its room behind.
 func _leave_room(free: int, seconds: float) -> void:
 	var director = g.world.director
-	for i in director.total_cap() - g.world.director_held() - director.arrivals.size() - free:
+	for arrival in director.arrivals:
+		if not arrival.has("tag"):
+			arrival.left = maxf(arrival.left, seconds)
+	for i in _free() - free:
 		director.arrivals.append({"kind": 0, "at": Vector2.ZERO, "left": seconds})
 
 
@@ -74,18 +83,22 @@ func _one_free() -> void:
 func _full_wheel() -> void:
 	var at := await _fresh()
 	var axle := _place().find_child("Axle", true, false) as Node3D
-	t.check("the wheel turns while there is room", await _turned(axle, at) > 0.3 and _place().can_raise())
-	_leave_room(0, 2.5)
-	await _hold(at, _hz(), 0.5, func(): return false)
-	t.check("it stands still while the park is full", await _turned(axle, at) == 0.0 and not _place().can_raise())
+	var idle := func(): return false
+	# How many the park takes grows with time, so it is filled again every tick.
+	var full := func():
+		_leave_room(0, 0.5)
+		return false
+	t.check("the wheel turns while there is room", await _turned(axle, at, idle) > 0.3 and _place().can_raise())
+	await _hold(at, _hz(), 0.5, full)
+	var turned := await _turned(axle, at, full)
+	t.check("it stands still while the park is full", turned == 0.0 and not _place().can_raise(), "%.2f rad, room %d" % [turned, _free()])
 	t.eq("but no plate closes it: a hit will count again", _place().closed(), 0.0)
-	await _hold(at, _hz(), 2.0, func(): return _place().can_raise())
-	await _hold(at, _hz(), 0.5, func(): return false)
-	t.check("and it turns again when there is room", await _turned(axle, at) > 0.3 and _place().can_raise())
+	await _hold(at, _hz(), 1.0, idle)
+	t.check("and it turns again when there is room", await _turned(axle, at, idle) > 0.3 and _place().can_raise(), "room %d" % _free())
 
 
 # How far the wheel turns in a second.
-func _turned(axle: Node3D, at: Vector3) -> float:
+func _turned(axle: Node3D, at: Vector3, each_tick: Callable) -> float:
 	var before := axle.rotation.z
-	await _hold(at, _hz(), 1.0, func(): return false)
+	await _hold(at, _hz(), 1.0, each_tick)
 	return absf(angle_difference(before, axle.rotation.z))
