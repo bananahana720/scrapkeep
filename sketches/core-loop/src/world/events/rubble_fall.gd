@@ -114,6 +114,8 @@ func _physics_process(delta: float) -> void:
 func _commit() -> void:
 	hazard = Hazard.new()
 	hazard.ground = ground_at
+	if terrain != null and is_instance_valid(terrain) and terrain.has_method("heights"):
+		hazard.ground_many = terrain.heights
 	hazard.commit_annulus(id, Threat.Type.INSTANT, centre, Vector2(0.0, radius), REACH_M, warn_s, LIVE_S)
 	hazard.owner_voice = voice
 	hazard.mechanic_tag = tag
