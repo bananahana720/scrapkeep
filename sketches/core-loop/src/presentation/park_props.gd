@@ -1,6 +1,7 @@
 extends Node3D
 
 const ParkSites := preload("res://src/presentation/park_sites.gd")
+const ParkScenes := preload("res://src/presentation/park_scenes.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -598,6 +599,13 @@ static func file_errors(file: Dictionary, kit: Dictionary, park_map = null) -> A
 					errors.append("litter kind weight is not positive")
 	elif file.has("litter"):
 		errors.append("litter is not an object")
+	if file.has("high_ground"):
+		var high = file["high_ground"]
+		if not high is Dictionary or not (high.get("above_y") is float or high.get("above_y") is int) or not high.get("kinds") is Array:
+			errors.append("high_ground needs above_y and kinds")
+		else:
+			for kind in high["kinds"]:
+				errors.append_array(_kind_errors("high_ground", kinds, kind, "*"))
 	if file.has("ground_rows"):
 		errors.append_array(_ground_row_errors(file["ground_rows"], park_map))
 	if file.has("low_ground_rows"):
@@ -881,6 +889,7 @@ static func expand(file: Dictionary, kit: Dictionary, park_map, ground: Callable
 	var id := String(file.get("map", ""))
 	var templates: Dictionary = file.get("templates", {})
 	var spots: Array = file.get("spots", [])
+	var high: Dictionary = file.get("high_ground", {})
 	for spot: Dictionary in spots:
 		var template = templates.get(spot.get("template", ""))
 		if not template is Dictionary:
@@ -900,12 +909,19 @@ static func expand(file: Dictionary, kit: Dictionary, park_map, ground: Callable
 				v = String(keys[rng.randi() % keys.size()])
 			var offset := Vector3(_pair(prop["at"]).x, 0.0, _pair(prop["at"]).y)
 			var flat := Basis(Vector3.UP, spot_yaw) * offset
-			out.append(_instance(String(spot["id"]), String(prop["kind"]), v, kit, Vector2(origin.x + flat.x, origin.y + flat.z),
-				spot_yaw + deg_to_rad(float(prop.get("yaw_deg", 0.0))), float(prop.get("scale", 1.0)), deg_to_rad(float(prop.get("tilt_deg", 0.0))), ground, false))
+			var inst := _instance(String(spot["id"]), String(prop["kind"]), v, kit, Vector2(origin.x + flat.x, origin.y + flat.z),
+				spot_yaw + deg_to_rad(float(prop.get("yaw_deg", 0.0))), float(prop.get("scale", 1.0)), deg_to_rad(float(prop.get("tilt_deg", 0.0))), ground, false)
+			if not _too_low(inst, high):
+				out.append(inst)
 	var litter = file.get("litter")
 	if litter is Dictionary:
-		out.append_array(_litter(litter, id, kit, c, ground, out))
+		out.append_array(_litter(litter, id, kit, c, ground, out).filter(func(inst: Dictionary) -> bool: return not _too_low(inst, high)))
 	return out
+
+
+# A file's "high_ground" names the kinds that stand only above a height: nothing grows where the diggers still were.
+static func _too_low(inst: Dictionary, high: Dictionary) -> bool:
+	return not high.is_empty() and inst["pos"].y < float(high["above_y"]) and (high["kinds"] as Array).has(inst["kind"])
 
 
 static func _instance(vignette: String, kind: String, v: String, kit: Dictionary, at: Vector2, yaw: float, scale: float, tilt: float, ground: Callable, litter: bool) -> Dictionary:
@@ -1791,6 +1807,33 @@ func _take() -> void:
 	_cache_owner = map_id
 	_jobs = jobs(instances, _low)
 	_reads = _uncached(out["paths"])
+	var stage: int = ctx.terrain.stage
+	var pfile := load_json(file_path(map_id))
+	var scene_rows: Array = []
+	for srow in pfile.get("scenes", []):
+		if srow is Dictionary:
+			var clean := {
+				"id": String(srow.get("id", "")),
+				"at": srow.get("at", []),
+				"yaw_deg": float(srow.get("yaw_deg", 0.0)),
+				"hit_node": String(srow.get("hit_node", "")),
+				"hit_kind": String(srow.get("hit_kind", "")),
+				"hit_axis": String(srow.get("hit_axis", "x")),
+			}
+			if srow.has("needle_full_deg"):
+				clean["needle_full_deg"] = float(srow.get("needle_full_deg", 0.0))
+			if srow.has("needle_empty_deg"):
+				clean["needle_empty_deg"] = float(srow.get("needle_empty_deg", 165.0))
+			if srow.get("lamp") is Dictionary:
+				var ls: Dictionary = srow.get("lamp")
+				clean["lamp"] = {
+					"at": ls.get("at", []),
+					"color": String(ls.get("color", "#ffcf8c")),
+					"energy": float(ls.get("energy", 1.8)),
+					"range": float(ls.get("range", 10.5)),
+				}
+			scene_rows.append(clean)
+	ParkScenes.attach_for_map(self, map_id, scene_rows, ctx.terrain.ground_callable(stage))
 
 
 static func _uncached(paths: Array) -> Array:

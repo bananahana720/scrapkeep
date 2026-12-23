@@ -34,7 +34,7 @@ const NEAR_WALL := {"from": [-23, -326], "heading_deg": 0, "radius": 60, "turn_d
 const AT_THE_RIM := {"mouth_wing_east": {"from": [11, -383], "lean": 1, "end_share": 0.3, "grip": -1},
 	"mouth_wing_west": {"from": [-26, -326], "heading_deg": 0, "radius": 60, "turn_deg": 32, "lead": [20, 8], "lean": 1.5, "end_share": 0.3, "grip": -1}}
 
-var t := T.new()
+var t := T.new("tube_mouth_test")
 var world: Node3D
 var terrain
 
@@ -95,6 +95,8 @@ func _arrive(change: Dictionary, speeds: Array, lanes: Array) -> Array:
 		for ride in rides.filter(func(r): return r.in_s < 0.0):
 			var at: Vector3 = ride.ball.ball_position()
 			ride.ball.add_external_accel(tube.push(at, ride.ball.state.velocity) + tube.steer(at, ride.ball.state.velocity, ride.ball.held_heading()))
+			if tube.steers(at):
+				ride.ball.steered_by_ground()
 			if tube.course.locate(at).x > 0.0 and tube.contains(at):
 				ride.in_s = float(k) / hz
 				ride.ball.queue_free()

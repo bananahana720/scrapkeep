@@ -4,6 +4,7 @@ extends RefCounted
 # paced by when attacks start.
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
+const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 
 const START := 6
 const PER_HEFT_CLASS := 1
@@ -148,7 +149,7 @@ static func has_room(unit: Node) -> bool:
 static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 	if unit.is_in_group(ATTACKING):
 		return true
-	if clocked_out(unit):
+	if clocked_out(unit) or OnTheHook.holds(unit):
 		withdraw(unit)
 		return false
 	if not unit.is_inside_tree() or _off(unit):
@@ -212,6 +213,9 @@ static func _stamp(unit: Node, tree: SceneTree) -> void:
 # For attacks a rolling ball never paced (a mortar shell, a swarm's dive): only
 # a slow ball makes them wait for a booked landing.
 static func ask_if_slow(unit: Node, lead: float) -> bool:
+	if OnTheHook.holds(unit):
+		withdraw(unit)
+		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true
 	if LandingBook.slow():
@@ -226,7 +230,7 @@ static func ask_if_slow(unit: Node, lead: float) -> bool:
 
 # A second blow from an attack already under way: a tether's whip, a trap's flip.
 static func ask_follow_up(unit: Node, lead: float) -> bool:
-	if clocked_out(unit):
+	if clocked_out(unit) or OnTheHook.holds(unit):
 		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true
@@ -249,6 +253,8 @@ static func ask_follow_up(unit: Node, lead: float) -> bool:
 
 # An elite affix's own strike, which runs beside whatever its host is doing.
 static func ask_elite(unit: Node, lead: float) -> bool:
+	if OnTheHook.holds(unit):
+		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true
 	if not _fight_room(unit, unit.get_tree()):

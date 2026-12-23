@@ -13,6 +13,12 @@ const Rider := preload("res://src/presentation/brindle_rider.gd")
 const FLOODLIGHTS := preload("res://assets/shaders/brindle_floodlights.tres")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 
+const LEDGER := preload("res://assets/models/world_one/fd_ledger_open.glb")
+# The ledger comes down open on the free side of the wreck, propped up toward whoever caught him.
+const LEDGER_REST := Vector3(2.2, 0.0, -3.1)
+const LEDGER_FLIGHT := 0.5
+const LEDGER_TILT := 0.6
+const LEDGER_HALF := 1.1
 const THROW := 13.2
 const SKID := 4.2
 const SKID_TIME := 0.55
@@ -47,6 +53,7 @@ var _victor: Callable
 var _scrap: MultiMeshInstance3D
 var _plates: Array[Transform3D] = []
 var _parts: Array[MeshInstance3D] = []
+var _ledger: Node3D
 var _settled_parts := 0
 var _settled_plates := 0
 
@@ -121,8 +128,28 @@ func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio, reward_hel
 	_scatter_plates(kit)
 	for label in kit.meshes:
 		_add_part(label, kit.meshes[label])
+	_ledger = open_ledger()
+	_ledger.hide()
+	add_child(_ledger)
 	_shower_at(_start.origin, reward_held)
 	return _wreck
+
+
+static func open_ledger() -> Node3D:
+	var book := LEDGER.instantiate() as Node3D
+	book.name = "Ledger"
+	return book
+
+
+func _drop_ledger(seconds: float) -> void:
+	if seconds <= 0.0:
+		return
+	_ledger.show()
+	var fall := clampf(seconds / LEDGER_FLIGHT, 0.0, 1.0)
+	var point := _wreck.global_position + _portrait * LEDGER_REST * fall
+	point.y = _arena.ground(point) + LEDGER_HALF * sin(LEDGER_TILT) + 4.0 * fall * (1.0 - fall) * 2.2
+	var spare := 1.0 - fall
+	_ledger.global_transform = Transform3D(_portrait * Basis(Vector3.UP, PI + 2.4 * spare) * Basis(Vector3.RIGHT, LEDGER_TILT + TAU * spare), point)
 
 
 func frame_rout(victor: Callable) -> Marker3D:
@@ -259,6 +286,7 @@ func _pose() -> void:
 	var landed_for := maxf(0.0, _clock - _flight)
 	_throw_admiral(at, flight, landed_for, lift)
 	_tumble(flight, landed_for)
+	_drop_ledger(landed_for)
 	_compose(flight, landed_for)
 	if landed_for > 0.0:
 		_kick_plates(landed_for)

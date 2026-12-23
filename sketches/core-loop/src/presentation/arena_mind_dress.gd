@@ -5,7 +5,7 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Face := preload("res://src/presentation/arena_mind_face.gd")
-const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
+const FarLand := preload("res://src/presentation/far_land.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
@@ -17,14 +17,12 @@ const PARTS := {
 	"Island": ["island_large.glb", "IslandStone"],
 	"Rim": ["island_rim.glb", "HardwareSkin"],
 	"Rib": ["island_rib.glb", "HardwareSkin"],
-	"Cloud": ["sky_cloud.glb", "CloudHull"],
-	"Mesa": ["sky_mesa.glb", "MesaHull"],
 	"Post": ["w3_deck_post.glb", "DeckPost"],
 }
+const DISTANCE_MAP := "park_crown"
 const FLOOR_LIFT := 0.02
 const ISLAND_SINK := 0.4
 const FLOOR_SIDES := 72
-const SKY_RING := 460.0
 const POST_COUNT := 32
 const POST_OUT := 1.05
 const DECK_ROUGHNESS := 0.46
@@ -44,7 +42,9 @@ var _env: Environment
 var _values := {}
 var _lamps := []
 var _full := {}
-var _rest_shown := Vector2.INF
+var _rest_shown := Vector3.INF
+var _distance: Node3D
+var _stage_root: WeakRef
 var _greybox: Array[Dictionary] = []
 var _module
 var _edge_posts: MultiMeshInstance3D
@@ -58,13 +58,15 @@ var _pylon_lift := 0.0
 var _rib_flare := 0.0
 
 
+static var _claims := {}
+
+
 # Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
 static func prepare() -> void:
 	for key in PARTS:
 		var path: String = dir.path_join(PARTS[key][0])
-		if not AppShell.headless() and ResourceLoader.exists(path) \
-				and BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			BackgroundLoads.request(path)
+		if not AppShell.headless() and ResourceLoader.exists(path):
+			BackgroundLoads.claim(_claims, path)
 	if _sky_material == null and _panorama_task < 0:
 		var out := {}
 		_panorama_out = out
@@ -80,8 +82,7 @@ static func settle() -> void:
 		WorkerThreadPool.wait_for_task_completion(_panorama_task)
 		_panorama_task = -1
 		_panorama_out = {}
-	for key in PARTS:
-		BackgroundLoads.drop(dir.path_join(PARTS[key][0]))
+	BackgroundLoads.drop_claims(_claims)
 	_kit_ahead = {}
 
 
@@ -90,6 +91,7 @@ static func reset_for_tests() -> void:
 	dir = DIR
 	_sky_material = null
 	_boss_ceramic_cache.clear()
+	_claims.clear()
 
 
 static func warm_kit() -> bool:
@@ -105,9 +107,8 @@ static func warm_kit() -> bool:
 
 
 static func _take(path: String) -> Resource:
-	if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		return BackgroundLoads.take(path)
-	return load(path)
+	var held := BackgroundLoads.take_claimed(_claims, path)
+	return held if held != null else load(path)
 
 
 static func attach(module):
@@ -128,6 +129,7 @@ static func attach(module):
 			child.visible = false
 	dress._apply_environment(module.ctx.terrain, module.ctx.root)
 	module.gloves.landed.connect(func(at: Vector3): FxLibrary.burst(module.pad, "slam_dust", at))
+	module.below.dust.connect(func(at: Vector3, motes: int): FxLibrary.burst(module.pad, "slam_dust", at, motes, Color.TRANSPARENT, Vector3.ZERO, true))
 	dress._align_boss_ceramic.call_deferred()
 	return dress
 
@@ -197,9 +199,6 @@ static func _kit_part(key: String) -> Mesh:
 		for surface in skirt.get_surface_count():
 			Palette.fade_scenery(skirt.surface_get_material(surface) as BaseMaterial3D)
 		return skirt
-	if key == "Mesa":
-		var aerial := Finishes.aerial_mesh(mesh)
-		return _terraced_spire(aerial) if aerial != null else null
 	return mesh
 
 
@@ -298,7 +297,6 @@ func _build(meshes: Dictionary, radius: float, rim: Vector2) -> void:
 	_multi("EdgePosts", meshes["Post"], posts)
 	_edge_posts = get_node_or_null("EdgePosts") as MultiMeshInstance3D
 	_post_base_xfs = posts.duplicate()
-	_sky_pieces(meshes)
 
 
 func phase_visual_state() -> Dictionary:
@@ -435,43 +433,6 @@ func _multi(label: String, mesh: Mesh, transforms: Array[Transform3D]) -> void:
 	add_child(view)
 
 
-func _sky_pieces(meshes: Dictionary) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7_310_006
-	var clouds: Array[Transform3D] = []
-	for k in 36:
-		var angle := TAU * k / 36.0 + rng.randf_range(-0.05, 0.05)
-		var reach := rng.randf_range(250.0, 560.0)
-		var wide := rng.randf_range(1.6, 3.0)
-		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(wide, 1.0, wide))
-		clouds.append(Transform3D(basis, Vector3(cos(angle) * reach, minf(-64.0, -26.0 - global_position.y), sin(angle) * reach)))
-	_multi("CloudDeck", meshes["Cloud"], clouds)
-	var mesas: Array[Transform3D] = []
-	for k in 7:
-		var angle := TAU * k / 7.0 + rng.randf_range(-0.2, 0.2)
-		var reach := rng.randf_range(SKY_RING, SKY_RING + 80.0)
-		var scale := rng.randf_range(2.0, 3.2)
-		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * scale)
-		var base := Vector3(cos(angle) * reach, -100.0, sin(angle) * reach)
-		mesas.append(Transform3D(basis, base))
-	_multi("DistantMesas", meshes["Mesa"], mesas)
-
-
-static func _terraced_spire(mesa: Mesh) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.append_from(mesa, 0, Transform3D.IDENTITY)
-	var height := mesa.get_aabb().size.y
-	# The shoulder ends at 29 of the model's 50 m. Sink each narrower tier into it.
-	for tier in range(1, 4):
-		var wide := pow(0.71, tier)
-		var basis := Basis(Vector3.UP, tier * 0.45).scaled(Vector3(wide, 0.52, wide))
-		var foot := Vector3.UP * height * (0.54 + 0.28 * (tier - 1))
-		st.append_from(mesa, 0, Transform3D(basis, foot))
-	st.set_material(mesa.surface_get_material(0))
-	return st.commit()
-
-
 func _apply_environment(terrain, root: Node) -> void:
 	if terrain == null or terrain.environment == null:
 		return
@@ -498,14 +459,14 @@ func _apply_environment(terrain, root: Node) -> void:
 
 
 # The fight is over: its light goes down to `left` of itself, then comes up from there by `back`, paler, as the sky's own.
-func show_rest(left: float, back: float) -> void:
-	if _env == null or _rest_shown == Vector2(left, back):
+func show_rest(left: float, back: float, notch := 1.0) -> void:
+	if _env == null or _rest_shown == Vector3(left, back, notch):
 		return
-	_rest_shown = Vector2(left, back)
+	_rest_shown = Vector3(left, back, notch)
 	if _full.is_empty():
 		for key in DIMMED:
 			_full[key] = _env.get(key)
-	var share := lerpf(left, 1.0, back)
+	var share := lerpf(left, 1.0, back) * notch
 	var values := _values.duplicate()
 	for key in DIMMED:
 		values[key] = float(_full[key]) * share
@@ -519,12 +480,27 @@ func show_rest(left: float, back: float) -> void:
 	GraphicsPreset.set_lighting(self, _env, values, lamps, "arena", {}, true)
 
 
+# The stage's own distance goes on behind the fight: the sea of cloud, the pillars, and dead clock towers far out.
+func take_distance(stage_root: Node3D, environment: Environment) -> void:
+	_stage_root = weakref(stage_root)
+	_distance = FarLand.lend(stage_root, self, DISTANCE_MAP, environment)
+
+
+# The fight is won: all lights out there go down one notch.
+func lights_down() -> void:
+	if is_instance_valid(_distance):
+		_distance.lights_down()
+
+
 func restore_environment() -> void:
 	GraphicsPreset.release_lighting(get_instance_id())
 	_saved = {}
 
 
 func release() -> void:
+	if is_instance_valid(_distance):
+		_distance.give_back(_stage_root.get_ref() as Node3D)
+	_distance = null
 	restore_environment()
 	for row in _greybox:
 		if is_instance_valid(row["view"]):

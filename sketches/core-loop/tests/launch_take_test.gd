@@ -135,10 +135,8 @@ func _run() -> void:
 	var title_stage = _game.presentation.title_stage
 	_t.eq("the wind frames the pick, not the previous pilot", title_stage.hero_id, flow.classes[0].id)
 	var hero := title_stage.stage.get_node("SableShell") as Node3D
-	var tail := hero.find_child("TailTip", true, false) as MeshInstance3D
-	var yoke := hero.find_child("YokeRig", true, false) as MeshInstance3D
-	_t.check("the wind carries the portrait onto tail and controls", tail.material_override is ShaderMaterial
-		and yoke.material_override is ShaderMaterial and yoke.material_override.get_shader_parameter("control"))
+	_t.check("the pick stands ready on the cradle for the wind", title_stage.cradled() == hero
+		and hero.position.distance_to(title_stage.camp.cradle().origin + Vector3.UP * title_stage.SEAT_UP) < 0.01)
 	var wind_steps: int = await _step_while(LaunchTake.WIND)
 	_t.check("the deck camera rushes in during the wind", title_stage.push > 0.0, str(title_stage.push))
 	await _frames(3)
@@ -162,14 +160,14 @@ func _run() -> void:
 	flow.show_title()
 	await _frames(2)
 	title_stage.active = true
-	# Each title poster frames at its own fov (W46-09); the rush widens it by the push's full span.
 	var rest_fov: float = title_stage.camera.fov
 	title_stage.launch_push(0.05)
 	for i in 600:
 		if title_stage.push >= 1.0:
 			break
 		await process_frame
-	_t.check("launch_push rushes the deck camera in", title_stage.push >= 1.0 and title_stage.camera.fov > rest_fov + title_stage.PUSH_FOV - 2.0, "%s fov %s from %s" % [title_stage.push, title_stage.camera.fov, rest_fov])
+	_t.check("launch_push rushes the deck camera in", title_stage.push >= 1.0 and title_stage.camera.fov < rest_fov * 0.3
+		and title_stage.camera.is_position_in_frustum(title_stage.stage.to_global(title_stage.cradled().position)), "%s fov %s from %s" % [title_stage.push, title_stage.camera.fov, rest_fov])
 	flow.show_title()
 	await _frames(2)
 

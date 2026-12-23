@@ -42,8 +42,10 @@ const ROAD_CLEAR_M := 20.0
 # Parks whose line ring still stands on the road, with whoever builds the park. It may only shrink.
 const ON_THE_ROAD := {
 	"park_dam": "the Dam's builder", "park_flume": "the Flume's builder", "park_pit": "the Pit's builder",
-	"park_islands": "the Islands' builder", "park_crown": "the Crown's builder",
 }
+# A ring that hangs well in the open sky, where the long tram lets the ball go.
+const HUNG_IN := "park_islands"
+const HUNG := {"kind": "line", "at": Vector2(-46.0, 200.0), "facing": Vector3(0.13917, 0.0, 0.99027), "y": 103.5}
 
 var _failures := 0
 
@@ -104,9 +106,11 @@ func _run() -> void:
 			_report("planted ring on an activity rejected", site_errs.any(func(e: String): return e.begins_with("stands on")), "; ".join(site_errs))
 
 		if park.sky_below() > -INF:
-			for row in siblings:
-				if not row.has("y"):
-					continue
+			var hung: Array = siblings.filter(func(row: Dictionary) -> bool: return row.has("y"))
+			if mid == HUNG_IN:
+				_report("a ring hung on a glide is accepted", _check_row(HUNG, park, terrain, space, exclude, segs, []).is_empty(), "; ".join(_check_row(HUNG, park, terrain, space, exclude, segs, [])))
+				hung.append(HUNG)
+			for row in hung:
 				var plants := {
 					"beside the cable": {"at": row["at"] + Vector2(16.0, 0.0)},
 					"above the ball's way": {"y": float(row["y"]) + 14.0},
