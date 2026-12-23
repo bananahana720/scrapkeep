@@ -59,6 +59,8 @@ import {
   parseSkipsAndXfails,
   uiAuditGate,
   knownFailingOverdueGate,
+  parksNamed,
+  buildIndex,
 } from "./sketch-fast.mjs";
 import {
   IMPORT_TRIES,
@@ -94,6 +96,63 @@ test("referrers match a whole res:// path, not a longer one", () => {
     "tests/a_test.gd": 'load("res://src/a.gd.bak")',
   });
   assert.deepEqual(referrers(index, "src/a.gd"), ["src/b.gd"]);
+});
+
+const PARKS_FILE =
+  'const PARKS := [\n\t{"map": "park_dam"},\n\t{"map": "park_flume"},\n\t{"map": "park_pit", "packs": P},\n]\n';
+
+test("a hand-in list takes every test that names a changed park, by name or stage, or a changed class", () => {
+  const index = indexFromFiles(
+    new Map([
+      ["src/core/park_defs.gd", PARKS_FILE],
+      ["src/combat/pit_jaw.gd", "class_name PitJaw\n"],
+      ["src/combat/damage.gd", ""],
+      ["tests/counterweight_rescue_test.gd", "const STAGE := 3\n"],
+      ["tests/shaft_test.gd", "game.flow.enter_stage(3, at)\n"],
+      ["tests/map_test.gd", 'load_park("park_pit")\n'],
+      ["tests/jaw_test.gd", "var jaw: PitJaw\n"],
+      ["tests/dam_test.gd", "const STAGE := 1\n"],
+      ["tests/park_jobs_test.gd", ""],
+      ["tests/stage_locks_test.gd", ""],
+    ]),
+  );
+  const listed = (rel) =>
+    [...selectTests(index, [rel], { handIn: true }).picked.keys()].filter((name) =>
+      /rescue|shaft|map|jaw|dam|jobs|locks/.test(name),
+    );
+  assert.deepEqual(listed("src/combat/pit_jaw.gd").toSorted(), [
+    "tests/counterweight_rescue_test.gd",
+    "tests/jaw_test.gd",
+    "tests/map_test.gd",
+    "tests/shaft_test.gd",
+  ]);
+  assert.deepEqual(listed("src/world/park/park_pit.json").toSorted(), [
+    "tests/counterweight_rescue_test.gd",
+    "tests/map_test.gd",
+    "tests/park_jobs_test.gd",
+    "tests/shaft_test.gd",
+    "tests/stage_locks_test.gd",
+  ]);
+  assert.deepEqual(listed("src/world/lock_rows.gd").toSorted(), [
+    "tests/park_jobs_test.gd",
+    "tests/stage_locks_test.gd",
+  ]);
+  assert.deepEqual(listed("src/combat/damage.gd"), []);
+  const small = selectTests(index, ["src/combat/pit_jaw.gd"], { handIn: true, hub: 0 });
+  assert.deepEqual(small.hubs, ["src/combat/pit_jaw.gd"]);
+  assert.ok(!small.picked.has("tests/jaw_test.gd"));
+  assert.ok(small.picked.has("tests/map_test.gd"));
+  assert.ok(!selectTests(index, ["src/combat/pit_jaw.gd"]).picked.has("tests/map_test.gd"));
+});
+
+test("the real Pit's files name the test of its rescue", () => {
+  const index = buildIndex(path.join(import.meta.dirname, "..", "sketches", "core-loop"));
+  assert.equal(parksNamed(index)[2].map, "park_pit");
+  for (const rel of ["src/combat/pit_jaw.gd", "src/world/park/park_pit.json"])
+    assert.ok(
+      selectTests(index, [rel], { handIn: true }).picked.has("tests/counterweight_rescue_test.gd"),
+      rel,
+    );
 });
 
 test("selection takes changed tests, direct and stem-named tests, and one step through non-hub files", () => {
@@ -516,6 +575,7 @@ test("parseArgs defaults to origin/main and a 15 minute budget", () => {
     base: "origin/main",
     budgetS: 900,
     dryRun: false,
+    list: false,
     receipt: "fast",
     width: null,
     baseCheck: true,
@@ -539,6 +599,7 @@ test("parseArgs defaults to origin/main and a 15 minute budget", () => {
     base: "origin/main",
     budgetS: 900,
     dryRun: false,
+    list: false,
     receipt: "fast",
     width: 4,
     baseCheck: true,
@@ -559,6 +620,7 @@ test("parseArgs defaults to origin/main and a 15 minute budget", () => {
     base: "origin/main",
     budgetS: 900,
     dryRun: false,
+    list: false,
     receipt: "fast",
     width: null,
     baseCheck: false,

@@ -101,6 +101,11 @@ export const PATH_RULES = [
     ],
   },
   {
+    name: "jobs and locks",
+    match: /(^|\/)lock_rows\.gd$|^src\/world\/park\/park_\w+\.json$|^src\/core\/park_defs\.gd$/,
+    tests: ["tests/park_jobs_test.gd", "tests/stage_locks_test.gd"],
+  },
+  {
     name: "asset registry and model kits",
     match: /^assets\/.*\.(?:glb|png|jpg|jpeg|webp|hdr|json)$|^assets\/registry\.d\//,
     tests: [
@@ -228,6 +233,7 @@ export function parseArgs(argv) {
     base: "origin/main",
     budgetS: 900,
     dryRun: false,
+    list: false,
     receipt: "fast",
     width: null,
     baseCheck: true,
@@ -245,6 +251,7 @@ export function parseArgs(argv) {
     if (arg === "--base" && argv[i + 1]) options.base = argv[++i];
     else if (arg === "--budget" && argv[i + 1]) options.budgetS = Number(argv[++i]);
     else if (arg === "--dry-run") options.dryRun = true;
+    else if (arg === "--list") options.list = true;
     else if (arg === "--receipt" && argv[i + 1]) options.receipt = argv[++i];
     else if (arg === "--width" && argv[i + 1]) options.width = Number(argv[++i]);
     else if (arg === "--base-check") explicitBaseCheck = true;
@@ -348,7 +355,38 @@ function expand(index, globs) {
   return index.tests.filter((test) => compiled.some((rx) => rx.test(test)));
 }
 
-export function selectTests(index, changed, { hub = HUB_TESTS } = {}) {
+// quirk: a test names a park by its map name or by its place in the line of stages, which only park_defs.gd knows.
+export function parksNamed(index) {
+  const rows =
+    /const PARKS := \[([\s\S]*?)\n\]/.exec(index.files.get("src/core/park_defs.gd") ?? "")?.[1] ??
+    "";
+  return [...rows.matchAll(/"map":\s*"(park_(\w+))"/g)].map(([, map, short], at) => ({
+    map,
+    owns: new RegExp(`(^|/)(park_)?${short}([._][^/]*)?$`),
+    named: new RegExp(
+      `\\b${map}\\b|\\bSTAGE\\s*:?=\\s*${at + 1}\\b|\\benter_stage\\(\\s*${at + 1}\\b`,
+    ),
+  }));
+}
+
+// quirk: what a hand-over needs besides the normal pick. Too long to run on every change, so only --list asks for it.
+function handInTests(index, changed, hub, hubs) {
+  const rows = [];
+  const matching = (pattern) => index.tests.filter((test) => pattern.test(index.files.get(test)));
+  for (const { map, owns, named } of parksNamed(index))
+    if (changed.some((rel) => !isTopLevelTest(rel) && owns.test(rel)))
+      rows.push(...matching(named).map((test) => [test, `names ${map}`]));
+  for (const rel of changed) {
+    const klass = /^(?:@\w+\s+)*class_name\s+(\w+)/m.exec(index.files.get(rel) ?? "")?.[1];
+    if (!klass || isTopLevelTest(rel)) continue;
+    const found = matching(new RegExp(`\\b${klass}\\b`));
+    if (found.length <= hub) rows.push(...found.map((test) => [test, `names ${klass}`]));
+    else if (!hubs.includes(rel)) hubs.push(rel);
+  }
+  return rows;
+}
+
+export function selectTests(index, changed, { hub = HUB_TESTS, handIn = false } = {}) {
   const picked = new Map();
   const hubs = [];
   const unmapped = [];
@@ -383,7 +421,8 @@ export function selectTests(index, changed, { hub = HUB_TESTS } = {}) {
     }
     const first = referrers(index, rel);
     const direct = first.filter(isTopLevelTest);
-    for (const test of direct) add(test, 1, `names ${rel}`);
+    // quirk: a hand-in list leaves out the files half the suite names; the full run has those.
+    if (!handIn || direct.length <= hub) for (const test of direct) add(test, 1, `names ${rel}`);
     for (const test of stemTests(index, rel)) add(test, 1, `named after ${rel}`);
     if (direct.length > hub) hubs.push(rel);
     let reached = direct.length;
@@ -391,7 +430,7 @@ export function selectTests(index, changed, { hub = HUB_TESTS } = {}) {
       if (isTopLevelTest(middle)) continue;
       const second = referrers(index, middle).filter(isTopLevelTest);
       if (second.length > hub) continue;
-      for (const test of second) add(test, 2, `names ${middle}, which names ${rel}`);
+      if (!handIn) for (const test of second) add(test, 2, `names ${middle}, which names ${rel}`);
       reached += second.length;
     }
     if (
@@ -401,6 +440,7 @@ export function selectTests(index, changed, { hub = HUB_TESTS } = {}) {
     )
       unmapped.push(rel);
   }
+  if (handIn) for (const [test, why] of handInTests(index, changed, hub, hubs)) add(test, 2, why);
   for (const test of shards.keys()) picked.delete(test);
   return { picked, hubs, unmapped, shards };
 }
@@ -1506,6 +1546,23 @@ async function main() {
     ? []
     : git(["diff", "--name-only", diffBase, "HEAD"]).split("\n").filter(Boolean);
   const changed = classify(changedPaths);
+  if (options.list) {
+    const index = buildIndex(sketchDir);
+    const timings = readTimings();
+    const { picked, shards, hubs } = selectTests(index, changed.godot, { handIn: true });
+    const rows = [...picked].sort((a, b) => a[1].tier - b[1].tier || a[0].localeCompare(b[0]));
+    for (const [test, { why }] of rows) log(`${test}  (${why})`);
+    for (const [test, why] of shards) log(`${test}  (bot run, ${why})`);
+    const seconds = rows.reduce((sum, [test]) => sum + estimate(timings, test) / 1000, 0);
+    if (hubs.length > 0)
+      log(
+        `not listed, more than ${HUB_TESTS} tests name them and the full run has those: ${hubs.join(", ")}`,
+      );
+    log(
+      `${rows.length} tests and ${shards.size} bot runs for a hand-in against ${diffBase.slice(0, 8)}, about ${Math.ceil(seconds / 60)} min one after another. Nothing was run.`,
+    );
+    process.exit(0);
+  }
   receipt.diff_base = diffBase;
   receipt.pre = options.pre;
   receipt.changed = changedPaths.length;
@@ -2375,7 +2432,7 @@ if (isMain(import.meta.url)) {
       `sketch:fast timings: ${Object.keys(tests).length} tests after ${files.length} receipt${files.length === 1 ? "" : "s"}`,
     );
   } else {
-    if (!process.argv.includes("--dry-run")) {
+    if (!process.argv.some((arg) => arg === "--dry-run" || arg === "--list")) {
       await enterQueue({ cores: CORES.fast, kind: "headless", label: "fast" });
     }
     main();
