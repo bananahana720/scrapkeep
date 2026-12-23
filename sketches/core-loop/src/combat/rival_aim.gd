@@ -20,14 +20,6 @@ const FAR_EDGE := 0.5
 # On the way there the ball looks again from here.
 const LOOKS_FROM := [0.0, 0.5]
 
-# "blind" lets every spot pass, so a test can show what the rule prevents.
-static var plant := ""
-
-
-static func reset_for_tests() -> void:
-	plant = ""
-
-
 # {"at", "seconds"}, or empty while nothing the player would see is there to aim at.
 static func find(cam: Camera3D, space: PhysicsDirectSpaceState3D, terrain, target, seconds: float, radius: float) -> Dictionary:
 	var left := seconds
@@ -40,7 +32,8 @@ static func find(cam: Camera3D, space: PhysicsDirectSpaceState3D, terrain, targe
 
 
 static func in_sight(cam: Camera3D, space: PhysicsDirectSpaceState3D, terrain, target, at: Vector3, seconds: float, radius: float) -> bool:
-	if plant == "blind":
+	# As for where it lands: a test can show what the rule prevents.
+	if View.plant == "blind":
 		return true
 	var now: Vector3 = target.ball_position()
 	var way := at - now

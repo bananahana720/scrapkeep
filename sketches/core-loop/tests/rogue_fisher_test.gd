@@ -640,7 +640,7 @@ func _aims_in_sight(hz: int) -> void:
 		await physics_frame
 		await physics_frame
 		game.player.reset_to(game.ctx.terrain.drop_point(at.x + 14.0, at.z - 10.0, 1.05), Vector3(0.0, 0.0, 26.0))
-		Aim.plant = row[1]
+		View.plant = row[1]
 		rogue.begin_act(rogue.Act.AIM)
 		var seconds := 0.0
 		while rogue.act == rogue.Act.AIM and seconds < 2.0:
@@ -658,7 +658,7 @@ func _aims_in_sight(hz: int) -> void:
 				_check(off >= 2.0 and warned >= Aim.LEAST_S - 0.001, "%d Hz: its mark lies %.1f m before the gate, shown for %.2f s" % [hz, off, warned])
 			else:
 				_check(off < 0.0, "%d Hz: (control) without the rule it lies %.1f m behind it" % [hz, -off])
-		Aim.plant = ""
+		View.plant = ""
 		rogue.free()
 	wall.free()
 	await physics_frame
