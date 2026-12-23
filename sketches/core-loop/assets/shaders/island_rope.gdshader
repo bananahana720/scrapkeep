@@ -15,6 +15,10 @@ uniform float open : hint_range(0.0, 1.0);
 uniform float fall : hint_range(0.0, 1.0);
 uniform vec3 aside;
 uniform vec3 sway;
+// Over a winch the strands draw together and go down through the hole in its lid. How high over the foot the lid is, from
+// where on the rope is as thick as ever, from where on it runs straight, and how much of its thickness is left in the
+// hole. All 0 where no winch stands. island_rope.gd says the same to the fight.
+uniform vec4 neck;
 // The loose end that lies along the ground: how thick, the ground under it, how long it is, how far it is out, how high it
 // hops and how it trembles. Without a length it is one of the great ropes. Slack from 1 to 0 as it pulls tight: a slack
 // rope swings to both sides, and a ball that rolls over it presses it flat.
@@ -44,8 +48,11 @@ const float PRESSED = 0.06;
 const float PRESSED_M = 2.6;
 const float WHOLE_M = 7.5;
 // The lower end lies free of the winch from here on.
-const float FREE_FROM_M = 14.0;
+const float FREE_FROM_M = 20.0;
 const float FREE_M = 60.0;
+// A torn end closes to a point over so many metres. The three strands are not equally long.
+const float POINT_M = 7.0;
+const float UNEVEN_M = 1.6;
 
 varying float along;
 varying float near_end;
@@ -76,14 +83,41 @@ float reeled() {
 	return fall * (cut_m + 2.0);
 }
 
+// The rope as it stands between winch and mountain. Under the lid it hangs upright.
+vec3 line(float s, vec3 way) {
+	vec3 at = foot + way * s;
+	float high = way.y * s;
+	if (neck.z <= 0.0 || high >= neck.z) { return at; }
+	float span = neck.z - neck.x;
+	float t = clamp((high - neck.x) / span, 0.0, 1.0);
+	float beside = (3.0 - 2.0 * t) * t * t * neck.z + (t - 1.0) * t * t * span;
+	return vec3(foot.x, at.y, foot.z) + vec3(way.x, 0.0, way.z) / way.y * beside;
+}
+
+// How thick the bundle and one strand of it are here, as a share of the whole. `lies` is the place on the line and `s` the
+// place on the rope: they differ while the winch winds.
+vec2 thick(float s, float lies, float strand) {
+	float bundle = 1.0;
+	if (neck.z > 0.0) {
+		float high = lies * (head.y - foot.y) / distance(foot, head);
+		bundle = mix(neck.w, 1.0, pow(clamp((high - neck.x) / (neck.y - neck.x), 0.0, 1.0), 2.4));
+	}
+	if (open <= 0.0) { return vec2(bundle); }
+	float from_end = abs(s - cut_m) - 1.0;
+	float closed = pow(clamp((from_end - strand * UNEVEN_M) / POINT_M, 0.0, 1.0), 0.6);
+	return bundle * vec2(mix(0.2, 1.0, smoothstep(0.0, POINT_M + 2.0, from_end)), closed);
+}
+
 vec3 middle(float s, bool upper) {
 	if (whole_m > 0.0) { return loose(s); }
 	float whole = distance(foot, head);
 	vec3 way = (head - foot) / whole;
 	float h = clamp(s / whole, 0.0, 1.0);
-	vec3 at = foot + way * s + pluck * (6.75 * h * (1.0 - h) * (1.0 - h));
+	// The hole holds it.
+	float held = neck.z > 0.0 ? smoothstep(neck.x, neck.z, way.y * s) : 1.0;
+	vec3 at = line(s, way) + pluck * (6.75 * h * (1.0 - h) * (1.0 - h)) * held;
 	float past = s - shiver.w;
-	at += shiver.xyz * exp(-past * past / 260.0) * cos(past * 0.2) * smoothstep(0.0, 0.05, h) * smoothstep(1.0, 0.8, h);
+	at += shiver.xyz * exp(-past * past / 260.0) * cos(past * 0.2) * smoothstep(0.0, 0.05, h) * smoothstep(1.0, 0.8, h) * held;
 	if (open <= 0.0) { return at; }
 	if (upper) {
 		// It springs back up and hangs from the mountain.
@@ -94,9 +128,9 @@ vec3 middle(float s, bool upper) {
 	}
 	// The other end lashes out to the side while the drum, which holds nothing any more, winds it in. Close to the winch it
 	// stays on the line it always had, so it never goes through the iron.
-	float out_m = max(s - reeled(), 0.0);
+	float out_m = s - reeled();
 	vec3 lash = normalize(aside + vec3(0.0, 0.45, 0.0) - vec3(way.x, 0.0, way.z) * 0.5);
-	return mix(at, foot + mix(way * out_m, lash * out_m * 0.85, smoothstep(FREE_FROM_M, FREE_M, out_m)), open);
+	return mix(at, mix(line(out_m, way), foot + lash * out_m * 0.85, smoothstep(FREE_FROM_M, FREE_M, out_m)), open);
 }
 
 void vertex() {
@@ -113,7 +147,10 @@ void vertex() {
 	vec3 out_from = across * cos(lay) + over * sin(lay);
 	float turn = UV.x * TAU;
 	vec3 round_strand = across * cos(turn) + over * sin(turn);
-	vec3 off = (out_from * ORBIT * (1.0 + 0.55 * near_end) + round_strand * STRAND * (1.0 - 0.6 * near_end * near_end)) * girth;
+	float strand = UV2.x / TAU * 3.0;
+	float lies = open > 0.0 && !upper ? s - reeled() : s;
+	vec2 share = whole_m > 0.0 ? vec2(1.0) : thick(s, lies, strand);
+	vec3 off = (out_from * ORBIT * share.x + round_strand * STRAND * share.y) * girth;
 	if (whole_m > 0.0) {
 		float kept = kept_height(at);
 		off.y *= kept;
@@ -121,6 +158,10 @@ void vertex() {
 	}
 	VERTEX = at + off;
 	NORMAL = round_strand;
+	if (whole_m <= 0.0) {
+		vec2 grows = thick(s + 0.5, lies + 0.5, strand) - thick(s - 0.5, lies - 0.5, strand);
+		NORMAL = normalize(round_strand - way * (grows.y * STRAND + grows.x * ORBIT * dot(out_from, round_strand)));
+	}
 	TANGENT = -across * sin(turn) + over * cos(turn);
 	BINORMAL = way;
 	along = s;

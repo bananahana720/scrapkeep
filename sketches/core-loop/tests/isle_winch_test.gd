@@ -8,6 +8,8 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Winch := preload("res://src/combat/island_winch.gd")
 const Moorings := preload("res://src/combat/island_moorings.gd")
+const Islands := preload("res://src/combat/warden_islands.gd")
+const Rope := preload("res://src/combat/island_rope.gd")
 const Player := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -18,6 +20,11 @@ const DRAWN := 1 << 19
 const APART := 90.0
 # How far solid and drawing may differ where a ball touches.
 const FIT_M := 0.32
+# The hole in the drum's lid, the iron round it from its underside to its highest rib, and how far the winch reaches.
+const HOLE_M := 4.35
+const LID_FROM := 4.0
+const LID_TO := 4.75
+const DRUM_M := 11.9
 
 class Floor:
 	func height(_x: float, z: float) -> float:
@@ -43,6 +50,7 @@ func _go() -> void:
 	await _stops()
 	await _lets_go()
 	await _stands_still()
+	_goes_through_the_lid()
 	quit(t.verdict())
 
 
@@ -200,3 +208,41 @@ func _stands_still() -> void:
 	ropes.break_chain(Vector3(0, 60, 0))
 	t.check("with the ropes the winches go", winches.all(func(winch) -> bool: return winch.collision_layer == 0 and not winch.visible))
 	world.free()
+
+
+# The drawn rope goes down through the lid's hole and touches no iron. From 20 m on it is where it always was.
+# PLANT --plant-thick-neck -> [no strand lies on the lid]
+# PLANT --plant-straight-neck -> [no strand lies on the lid]
+func _goes_through_the_lid() -> void:
+	for i in [1, 2]:
+		var line: Vector3 = Islands.TOPS[i] - Islands.FEET[i]
+		var steep := line.slide(Vector3.UP).length() / line.y
+		var worst := 0.0
+		for step in 160:
+			var high := 2.0 + step * 0.125
+			var beside := steep * high if T.plant_active("--plant-straight-neck") else Rope.beside(high, steep)
+			var lean := atan((Rope.beside(high + 0.01, steep) - Rope.beside(high - 0.01, steep)) / 0.02)
+			var thick := Islands.BRAID * (1.0 if T.plant_active("--plant-thick-neck") else Rope.thickness(high))
+			for k in 36:
+				var out := thick * cos(TAU * k / 36)
+				var up := high - out * sin(lean)
+				var away := Vector2(beside + out * cos(lean), thick * sin(TAU * k / 36)).length()
+				if away > HOLE_M and away < DRUM_M and (up > LID_FROM or away > Winch.FLANGE_R - 2.4):
+					worst = maxf(worst, LID_TO - up)
+		t.check("no strand lies on the lid or sticks out of the drum (rope %d)" % (i + 1), worst <= 0.0, "%.2f m into the iron" % worst)
+		t.near("where it is cut the rope is where it was (rope %d)" % (i + 1), Rope.beside(Islands.OFF_THE_DECK, steep), steep * Islands.OFF_THE_DECK, 0.001)
+		t.near("and as thick (rope %d)" % (i + 1), Rope.thickness(Winch.TOP + 10.1), 1.0, 0.001)
+		var over: Vector3 = Islands.FEET[i] + Vector3.UP * 8.0
+		var land := Level.new(Islands.FEET[i].y)
+		t.check("a ball over the hole touches it (rope %d)" % (i + 1), Islands.touches_rope(land, i, over))
+		t.check("one over the lid's edge does not (rope %d)" % (i + 1), not Islands.touches_rope(land, i, over - line.slide(Vector3.UP).normalized() * 8.0))
+
+
+class Level:
+	var _y := 0.0
+
+	func _init(y: float) -> void:
+		_y = y
+
+	func height(_x: float, _z: float) -> float:
+		return _y

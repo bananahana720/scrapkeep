@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Moorings := preload("res://src/combat/island_moorings.gd")
+const Rope := preload("res://src/combat/island_rope.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -285,7 +286,7 @@ func step(w, delta: float) -> void:
 		return
 	if rope_at(w.terrain, at) == i and v.length() >= RAM:
 		_cut(w, i, at, v)
-	elif not p.state.grounded and at.y > w.terrain.height(at.x, at.z) + DRUM_M:
+	elif not p.state.grounded and at.y > w.terrain.height(at.x, at.z) + DRUM_M and touches_rope(w.terrain, i, at):
 		_hold(w, i, at, v)
 
 
@@ -315,6 +316,15 @@ func rope_round(at: Vector3) -> int:
 			continue
 		return i
 	return -1
+
+
+# Does a ball that is not high enough to part this rope touch it? Over a winch it is thin and bends to the lid's hole.
+static func touches_rope(terrain, i: int, at: Vector3) -> bool:
+	var high: float = at.y - terrain.height(FEET[i].x, FEET[i].z)
+	var line := TOPS[i] - FEET[i]
+	var steep := line.slide(Vector3.UP).length() / line.y
+	var middle := slice_at(i, at.y) + line.slide(Vector3.UP).normalized() * (Rope.beside(high, steep) - steep * high)
+	return at.distance_to(middle) <= BRAID * Rope.thickness(high) + Tuning.RADIUS
 
 
 static func slice_at(index: int, height: float) -> Vector3:
