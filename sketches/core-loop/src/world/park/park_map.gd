@@ -26,6 +26,7 @@ var landmark := Vector3.INF
 var contraptions: Array = []
 var bay_dock := {}
 var reach_m := 0.0
+var goal_stops: Array = []
 var time_of_day := ""
 var rescue_sites: Array = []
 var survival_sites: Array = []
@@ -166,6 +167,7 @@ func _fill() -> void:
 	var mark: Dictionary = park["landmark"]
 	beacon = _v2(mark["beacon"])
 	reach_m = float(mark["reach_m"])
+	goal_stops = mark.get("goal_stops", [])
 	landmark = _v3(mark["sight_top"])
 	bay_dock = {"at": _v2(mark["bay_dock"]["at"]), "facing": facing(float(mark["bay_dock"]["facing_deg"]))}
 	gate_slots = []
@@ -204,7 +206,7 @@ func _fill() -> void:
 
 	rescue_sites = []
 	for row in park.get("rescue_rows", []):
-		var site := {"id": row["id"], "quest": row["quest"], "prompt": row["prompt"], "pilot": row["pilot"],
+		var site := {"id": row["id"], "quest": row["quest"], "prompt": row["prompt"], "pilot": row["pilot"], "quiet_until": String(row.get("quiet_until", "")),
 			"at": _v2(row["at"]), "face": _v2(row["face"]).normalized()}
 		if row.has("hang"):
 			site.merge({"hang": row["hang"], "net_y": float(park.get("air", {}).get("net_y", -INF))})

@@ -44,7 +44,7 @@ const T := preload("res://tests/support/t.gd")
 # stays banned and KEY_C still changes no movement Intent field.
 
 const CUT_NAMES := ["cl_reel", "cl_dash", "KEY_Q", "WHEEL"]
-const MENU_GLYPHS := ["key_tab", "key_p", "key_r"]
+const MENU_GLYPHS := ["key_tab", "key_p"]
 
 var _game
 var _t := T.new("bindings_table_test")

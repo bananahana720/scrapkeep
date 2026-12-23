@@ -929,11 +929,12 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 	return pulled
 
 
-# Loose pickups drift by `drift` (metres a second, zero where nothing moves them) and stay on the ground as they go.
+# Loose pickups drift by `drift` (metres a second, zero where nothing moves them) and stay on the ground as they go. A rib
+# cache is tied to its lamp post and stays.
 func carry(drift: Callable, ground: Callable, delta: float) -> int:
 	var moved := 0
 	for item in _items:
-		if not is_instance_valid(item) or _caught.has(item) or (item is PickupItem and (item as PickupItem).is_caught):
+		if not is_instance_valid(item) or _caught.has(item) or _caches.has(item) or (item is PickupItem and (item as PickupItem).is_caught):
 			continue
 		var from: Vector3 = item.global_position
 		var by: Vector3 = drift.call(from) * delta
@@ -1086,7 +1087,7 @@ func clear_caches() -> void:
 			_items_remove(item)
 			_moving_remove(item)
 			_forget(item)
-			item.queue_free()
+			_recycle(item)
 	_caches.clear()
 
 
