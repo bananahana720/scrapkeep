@@ -11,6 +11,8 @@ uniform int stamp = -1;
 uniform float far_paint : hint_range(0.0, 1.0) = 1.0;
 // 1 on a hand-built ball: the plain skin carries roll_paint, and this coat draws the same.
 uniform float marked = 0.0;
+// The pilot's own colour for the pale stripe. At alpha 0 the stripe takes the colour of the ground, as on every other ball.
+uniform vec4 stripe : source_color = vec4(0.0);
 instance uniform float strength;
 instance uniform vec4 airflow; // Slipstream, travel phase, compression, drift.
 instance uniform vec3 pressure_axis = vec3(0.0, 1.0, 0.0);
@@ -115,7 +117,7 @@ void fragment() {
 		paint = mix(paint, mix(pilot_ink.rgb, vec3(1.0), 0.28), shoulder * cutout);
 	}
 	if (marked > 0.0) {
-		paint = mix(paint, roll_paint(sn, enamel.rgb), marked);
+		paint = mix(paint, roll_paint(sn, mix(enamel.rgb, stripe.rgb, stripe.a)), marked);
 		paint = mix(paint, brass, lip * marked);
 	}
 	// Slipstream glint & landing-load brass accent ride the shell shoulders.

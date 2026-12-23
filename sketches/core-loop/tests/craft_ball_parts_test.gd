@@ -50,6 +50,7 @@ func _run() -> void:
 	_look_at_paint(glass)
 	checks.check("the last part counts too", held.piece_count() == HELD + 1, str(held.piece_count()))
 	mount.free()
+	await _look_at_stripes()
 	quit(checks.verdict())
 
 
@@ -131,3 +132,22 @@ func _look_at_paint(glass: MeshInstance3D) -> void:
 	var strength: float = glass.get_instance_shader_parameter("strength")
 	checks.check("the whole paint shows at a slow roll", glass.visible and strength > 0.99, "%.2f of it at %.1f m/s" % [strength, SLOW_MPS])
 	checks.check("the rolling coat carries the marks", glass.coat.get_shader_parameter("marked") == 1.0)
+	checks.check("Sable's stripe keeps the colour of the ground", glass.coat.get_shader_parameter("stripe") == Color.TRANSPARENT)
+
+
+func _look_at_stripes() -> void:
+	for pilot: String in CraftBall.KITS:
+		var own: Color = CraftBall.STRIPES.get(CraftBall.KITS[pilot], Color.TRANSPARENT)
+		var mount := Node3D.new()
+		root.add_child(mount)
+		var core := MeshInstance3D.new()
+		mount.add_child(core)
+		var pod := Node3D.new()
+		mount.add_child(pod)
+		var glass := RollGlass.new()
+		mount.add_child(glass)
+		CraftBall.take_over({"core": core, "pod": pod, "pilot": pilot})
+		await process_frame
+		await process_frame
+		checks.check("%s's rolling coat wears their stripe" % pilot, glass.coat.get_shader_parameter("stripe") == own, str(glass.coat.get_shader_parameter("stripe")))
+		mount.free()

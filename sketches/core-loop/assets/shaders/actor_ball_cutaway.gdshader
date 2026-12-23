@@ -39,6 +39,11 @@ uniform float enamel_take = 0.0;
 uniform vec4 roll_panel : source_color = vec4(0.0);
 // 1 on a hand-built ball: its own big, dark and warm paint (roll_paint), at rest too, and no pale sky light on the edge.
 uniform float marked = 0.0;
+// The pilot's own colour for the pale stripe; at alpha 0 it is the enamel.
+uniform vec4 stripe : source_color = vec4(0.0);
+// Above zero, everything farther than this from the line between the eye and the centre is cut, in the model's own units:
+// the flat sides of the plating then end in a true circle. Its shadow keeps the full plating.
+uniform float round_at = 0.0;
 // The level part keeps what sits inside the ball (seat, controls): only what stands farther
 // from the centre than this, in the model's own units, is cut.
 uniform float keep_within = 0.0;
@@ -67,6 +72,7 @@ varying flat float model_scale;
 varying vec3 from_centre;
 varying flat vec3 camera_axis;
 varying flat vec3 to_eye;
+varying flat vec3 eye_from_centre;
 
 void vertex() {
 	if (VERTEX.y > seat_back_top && VERTEX.y < -0.05 && abs(VERTEX.x) < 0.26 && VERTEX.z > 0.13 && VERTEX.z < 0.27) {
@@ -77,6 +83,7 @@ void vertex() {
 	world_up = normalize(MODEL_NORMAL_MATRIX * NORMAL).y;
 	model_scale = length(MODEL_MATRIX[0].xyz);
 	vec3 centre = held ? centre_at : (MODEL_MATRIX * vec4(centre_local, 1.0)).xyz;
+	eye_from_centre = CAMERA_POSITION_WORLD - centre;
 	from_centre = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - centre;
 	camera_axis = normalize(CAMERA_POSITION_WORLD - centre);
 	to_eye = INV_VIEW_MATRIX[2].xyz;
@@ -86,6 +93,11 @@ void fragment() {
 	// Only the shell has a lining. Reject the back faces of fittings before any paint samples.
 	if (!FRONT_FACING && !inside) {
 		discard;
+	}
+	if (round_at > 0.0 && !IN_SHADOW_PASS) {
+		if (length(cross(normalize(from_centre - eye_from_centre), from_centre)) > round_at * model_scale) {
+			discard;
+		}
 	}
 	vec3 seat_pos = local_pos - centre_local;
 	float radius_sq = dot(from_centre, from_centre);
@@ -149,7 +161,7 @@ void fragment() {
 			if (marked > 0.0) {
 				// Dents and rubbed ridges of the plating stay in sight under the paint.
 				float worn = mix(0.72, 1.12, clamp(dot(base, vec3(0.299, 0.587, 0.114)) * 1.4, 0.0, 1.0));
-				base = mix(base, roll_paint(seat_pos, coat) * worn, marked);
+				base = mix(base, roll_paint(seat_pos, mix(coat, stripe.rgb, stripe.a)) * worn, marked);
 			}
 			emit += base * mix(0.06, 0.14, panel);
 			rough_out = mix(rough_out, 0.54, panel);

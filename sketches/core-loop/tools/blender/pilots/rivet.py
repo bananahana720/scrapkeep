@@ -456,6 +456,17 @@ for s in (1, -1):
     for i, (x, y, z, long_, drop) in enumerate(((0.020, 0.276, 0.106, 0.070, -0.42), (0.036, 0.262, 0.108, 0.092, -0.34), (0.050, 0.240, 0.108, 0.104, -0.40), (0.056, 0.212, 0.106, 0.086, -0.62))):
         at, n = on_head((s * x, y, z))
         lock(at - n * 0.010, (s * 1.0, 0.05 - 0.12 * i, drop), long_, 0.036, (s * 0.06, -0.10, 0.22), {"head": 1.0})
+# From behind, his edge: the pale crown stands up in tufts, and pale locks hang over the scarf at the nape.
+# No two alike: an even row reads as petals or as teeth.
+CROWN = 0.27
+for x, y, long_, wide, out, up in ((-0.092, -0.070, 0.058, 0.022, -0.75, 0.50), (-0.066, -0.108, 0.092, 0.027, -0.52, 0.62), (-0.046, -0.050, 0.064, 0.021, -0.10, 0.80), (-0.012, -0.112, 0.104, 0.030, -0.30, 0.74),
+                                   (0.022, -0.080, 0.070, 0.022, 0.26, 0.90), (0.040, -0.122, 0.090, 0.028, 0.12, 0.60), (0.082, -0.084, 0.068, 0.023, 0.82, 0.44)):
+    at, n = on_head((x, y, 0.36))
+    lock(at - n * 0.012, (out, -0.62, up), long_, wide, (0.28, -0.40, -0.30), {"head": 1.0})
+for x, y, long_, wide, out in ((-0.136, -0.100, 0.074, 0.030, -0.60), (-0.108, -0.150, 0.052, 0.022, -0.10), (-0.058, -0.192, 0.080, 0.033, -0.34), (0.010, -0.205, 0.058, 0.024, 0.16),
+                               (0.040, -0.200, 0.084, 0.030, -0.06), (0.104, -0.160, 0.066, 0.031, 0.50), (0.138, -0.096, 0.080, 0.026, 0.56)):
+    at, n = on_head((x, y, 0.118))
+    lock(at - n * 0.011, (out, -0.30, -0.92), long_, wide * 1.15, (0.18, -0.20, 0.16), {"head": 1.0})
 collar, COLLAR_LINE = collar_mesh()
 keep(fur, collar, {"spine_02": 1.0}, 5)
 # One end of the scarf has come loose and flies behind him: seen from the chase view beside the head.
@@ -725,7 +736,7 @@ say("light")
 
 # Velvet of a mole: dark and warm, silver where it turns away. From behind the coat hangs in the shade: BACK is a step lighter.
 BACK = srgb("876d59")
-COAT, DEEP, SOOT, SILVER, PALE, CREAM, OLD = [srgb(h) for h in ("745c4b", "523f34", "1d1716", "a89684", "a58c78", "eadbbc", "e4d5b6")]
+COAT, DEEP, SOOT, SILVER, PALE, CREAM, OLD, EDGE = [srgb(h) for h in ("745c4b", "523f34", "1d1716", "a89684", "a58c78", "eadbbc", "e4d5b6", "d6c2a2")]
 sheet = bake.Sheet(FUR, SIZE, "part")
 p, n = sheet.p, sheet.n
 ao = sheet.vertex(fur_ao)
@@ -746,7 +757,13 @@ mix = lay(mix, BACK, ramp(-p[:, 1] + rough_edge, -0.04, 0.10) * 0.90)
 rough_edge = rough_edge * 0.45
 white = np.maximum(ramp(p[:, 2] + rough_edge, 0.150, 0.115) * ramp(p[:, 1], 0.06, 0.14), near(q, (0, 0.320, 0.150), 0.080, 0.7) * 0.8)
 mix = lay(mix, PALE, white * 0.85)
-mix = lay(mix, OLD, ramp(np.abs(p[:, 0] - 0.012) + (noise(p, 0.030) - 0.5) * 0.050 + rough_edge * 2.0, 0.040 + 0.076 * ramp(p[:, 2], 0.10, 0.33), 0.012) * ramp(-p[:, 1], -0.090, 0.000) * 1.2)  # old fur: broad on the crown, running out in strands down the back
+# Seen from behind, the coat is pale wherever it turns away from the eye, and the old fur of the crown ends in ragged tongues above the strap.
+turned = ramp(n @ v3((0, -0.94, 0.34)).astype(F) + (noise(p, 0.018) - 0.5) * 0.35, 0.58, 0.26) * ramp(-p[:, 1] + (noise(p, 0.022) - 0.5) * 0.090, -0.070, 0.070)
+mix = lay(mix, EDGE, turned * 0.90)
+nape = ramp(p[:, 2] + (noise(p, 0.020) - 0.5) * 0.070 + rough_edge, 0.150, 0.118) * ramp(-p[:, 1], 0.030, 0.090)
+mix = lay(mix, EDGE, nape * 0.92)  # the locks over the scarf grow out of this
+tongue_ = np.abs(((p[:, 0] + (noise(p, 0.040) - 0.5) * 0.030) / 0.046) % 1.0 - 0.5) * 2
+mix = lay(mix, OLD, ramp(p[:, 2] + rough_edge * 1.4 - 0.262 - 0.052 * tongue_, -0.004, 0.006) * ramp(-p[:, 1], -0.090, 0.000))
 on_muzzle = ramp(p[:, 1], 0.150, 0.180)
 skin = mix.copy()
 rim = near(q, EYE, EYE_R + 0.006, 0.20)
@@ -757,7 +774,7 @@ mix = lay(mix, SOOT, ramp(JAW.dist(p), 0.0, -0.004) * on_muzzle)
 throat = ramp(p[:, 2], 0.07, 0.03)
 col[is_head] = mix[is_head]
 moustache = is_lock & (p[:, 1] > 0.10)
-col[is_lock] = lay(np.tile(DEEP, (len(p), 1)).astype(F), BACK, np.full(len(p), 0.6))[is_lock]
+col[is_lock & ~moustache] = np.where(p[:, 2:3] > CROWN, OLD, EDGE).astype(F)[is_lock & ~moustache]
 col[moustache] = lay(np.tile(CREAM, (len(p), 1)).astype(F), SILVER, noise(p, 0.010) * 0.6)[moustache]
 ln[is_lock] = 0.026
 L = 0.024 + 0.006 * ramp(-p[:, 1], 0.02, 0.12)  # velvet: short, dense, the same all over
