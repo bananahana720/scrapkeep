@@ -134,7 +134,8 @@ func _charge_checks() -> void:
 	_boss.jump_to_phase(3)
 	var hull = _boss.ship.hull
 	Harness.put_ball(_game, _boss.arena.point_at(0.3, 30.0, 1.0))
-	for _i in int(6.0 / DT):
+	# He lets a bank that is about to burn go first.
+	for _i in int(12.0 / DT):
 		if _boss.charging():
 			break
 		_boss.advance(DT)

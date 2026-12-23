@@ -109,6 +109,8 @@ float seen_from_above(vec3 eye_at, vec3 up) {
 	return smoothstep(-0.10, -0.02, facing / max(length(side), 1.0e-9));
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
 	float above = drive <= 2 && is_fence < 0.5 ? seen_from_above(VERTEX, VIEW_MATRIX[1].xyz) : 1.0;
 	float lead = 0.0;
@@ -193,7 +195,8 @@ void fragment() {
 		col = mix(col, min(col * 1.18, vec3(1.0)), rail_lift * 0.4);
 	}
 	ALBEDO = col;
-	float lens_fade = smoothstep(lens.x, lens.y, length(VERTEX));
+	// Paint on a ramp between the eye and the ball opens round the ball, as the ramp does.
+	float lens_fade = smoothstep(lens.x, lens.y, length(VERTEX)) * chase_coverage(VERTEX, VIEW_MATRIX);
 	if (lens_fade <= 0.002) {
 		discard;
 	}

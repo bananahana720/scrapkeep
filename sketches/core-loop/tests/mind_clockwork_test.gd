@@ -2,10 +2,13 @@ extends SceneTree
 
 # PLANT --plant-early-contact -> [mind_lane_0 at 60 Hz contact starts on release]
 # PLANT --plant-stuck-heat -> [mind_lane_0 at 60 Hz cools to an ember]
+# PLANT --plant-slice-ahead -> [mind_plate_0 at 60 Hz follows committed geometry]
 
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const T := preload("res://tests/support/t.gd")
+# The front of a slice ends exactly on the slice's edge, where rounding alone decides what is inside.
+const EDGE_M := 0.001
 
 var t := T.new("mind_clockwork_test")
 
@@ -37,6 +40,10 @@ func _run() -> void:
 						var at := mark.global_position
 						if h.shape == h.Shape.SECTOR:
 							at += mark.basis.x * 0.5
+							var middle: float = (h.a_from + h.a_to) * 0.5
+							at += Vector3(-sin(middle), 0, cos(middle)) * signf(middle - h.sweep_angle()) * EDGE_M
+							if T.plant_active("--plant-slice-ahead"):
+								at = h.centre + (at - h.centre).rotated(Vector3.UP, -0.01 * signf(h.a_to - h.a_from))
 							var ray := Vector3(cos(h.sweep_angle()), 0, sin(h.sweep_angle()))
 							aligned = aligned and mark.basis.x.normalized().is_equal_approx(ray)
 						elif h.shape == h.Shape.ANNULUS:

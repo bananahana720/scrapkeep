@@ -90,4 +90,5 @@ func word_colors() -> Array[Color]:
 
 func _draw() -> void:
 	if words != "":
-		UiDraw.text(self, (size.x - UiDraw.width(line(), FONT)) * 0.5, HEIGHT * 0.5, line(), FONT, Palette.LEDGER_CREAM)
+		UiDraw.steel_plate(self, Rect2(Vector2.ZERO, extent()))
+		UiDraw.text(self, SIDE, HEIGHT * 0.5, line(), FONT, Palette.LEDGER_CREAM)
