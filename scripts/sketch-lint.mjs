@@ -2379,6 +2379,9 @@ const velocitySites = new Map(
       "Stomp rebounds from contact",
       "Bowl restores pre-contact momentum",
     ],
+    "src/movement/player_ball.gd:roll_through": [
+      "A body that gives way restores pre-contact momentum",
+    ],
     "src/movement/player_ball.gd:_rebound": ["Heavy contact rebounds"],
     "src/movement/player_ball.gd:_step_kest_wall_kick": ["Player wall kick"],
     "src/presentation/reward_ceremony.gd:_hold": ["Ceremony restores the held roll"],
