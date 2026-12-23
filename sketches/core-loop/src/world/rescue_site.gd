@@ -527,6 +527,8 @@ func _process(_delta: float) -> void:
 			return
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			BackgroundLoads.take(p)
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(p)
 		_loading_paths.erase(p)
 	var next_spec: Dictionary = _pending_specs[0]
 	var q := String(next_spec.get("quest", ""))

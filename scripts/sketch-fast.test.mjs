@@ -147,7 +147,6 @@ test("unit_suite always runs, park data pulls every park test, and movement chan
     "tests/park_park_pit_test.gd": "",
     "tests/park_bake_fresh_test.gd": "",
     "tests/park_props_test.gd": "",
-    "tests/posture_bands_reactor_test.gd": "",
     "tests/alpha_posture_bands_test.gd": "",
   });
   const { picked, shards, unmapped } = selectTests(index, [
@@ -174,11 +173,8 @@ test("unit_suite always runs, park data pulls every park test, and movement chan
   ]) {
     assert.ok(selectTests(index, [rel]).picked.has("tests/park_props_test.gd"), rel);
   }
-  assert.deepEqual([...shards.keys()].sort(), [
-    "tests/alpha_posture_bands_test.gd",
-    "tests/posture_bands_reactor_test.gd",
-  ]);
-  assert.equal(picked.has("tests/posture_bands_reactor_test.gd"), false);
+  assert.deepEqual([...shards.keys()], ["tests/alpha_posture_bands_test.gd"]);
+  assert.equal(picked.has("tests/alpha_posture_bands_test.gd"), false);
   assert.deepEqual(unmapped, ["src/world/unreferenced.gd"]);
   assert.equal(selectTests(index, []).picked.size, 0);
 });

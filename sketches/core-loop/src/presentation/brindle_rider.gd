@@ -140,6 +140,12 @@ func absorb_landing(fraction: float) -> void:
 	position = Vector3(-2.75, 3.78, 1.2).lerp(Vector3(-2.75, 1.8, -3.6), fraction)
 
 
+# The middle of his coat and head on the seat, in the scooter's frame.
+func torso() -> Transform3D:
+	var lean := Basis(Vector3.RIGHT, -0.82 * _landing)
+	return Transform3D(lean, position + lean * (Vector3.UP * 1.08 * SEATED_SCALE))
+
+
 func _process(_delta: float) -> void:
 	if not is_instance_valid(_driver) or get_parent().get("role") != "scooter":
 		set_process(false)

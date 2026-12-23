@@ -45,7 +45,7 @@ function makeSubReceipt(overrides = {}) {
   };
 }
 
-test("wardens-posture-receipt passes when all 8 posture/fairness tests pass with fairness plants, and voids if a plant is missing", () => {
+test("wardens-posture-receipt passes when all posture/fairness tests pass with fairness plants, and voids if a plant is missing", () => {
   const logs = Object.fromEntries(
     POSTURE_TESTS.map((t) => [t, makePassLog(t, PLANT_PREFIXES[t] ?? [])]),
   );
