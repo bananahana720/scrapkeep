@@ -4158,11 +4158,11 @@ func _fire_cannon_lane(weapon: String, shot_desc := {}, source := "weapon") -> v
 		overrides["color"] = Palette.SAND
 	var entry := _commit_cannon("lane", plan["target"], plan["centre"], plan["radius"], damage, source, false, overrides)
 	var h = entry["hazards"][0]
-	var kit = ctx.player.kit
-	if kit.hooked and kit.on_body and is_instance_valid(kit.anchor_body):
-		var held: Vector3 = kit.anchor_body.global_position
+	var hooked := _hooked_foe()
+	if ctx.player.kit.hooked and ctx.player.kit.on_body and hooked != null:
+		var held: Vector3 = hooked.global_position
 		if h.contains(Vector3(held.x, h.ground_at(held) + 1.0, held.z)) and not h.contains(held):
-			(entry["options"] as Dictionary)["forced"] = kit.anchor_body
+			(entry["options"] as Dictionary)["forced"] = hooked
 	var end: Vector3 = (h.centre as Vector3) + (h.heading as Vector3) * float(h.length)
 	if shot_kind == WeaponDriver.SHOT_RAIL:
 		var side: Vector3 = Vector3.UP.cross(h.heading as Vector3).normalized() * float(h.half_width)
@@ -4664,7 +4664,7 @@ func _fire_line_skill(id: String, fraction: float) -> void:
 		return
 	var kit = ctx.player.kit
 	var mult := float(ctx.player.chain.multiplier())
-	var target: Node3D = kit.anchor_body if kit.on_body and is_instance_valid(kit.anchor_body) and not (id in AbilityState.BANK_LINES and Augments.anchor_line(kit.anchor_body)) else null
+	var target: Node3D = _hooked_foe() if kit.on_body and is_instance_valid(kit.anchor_body) and not (id in AbilityState.BANK_LINES and Augments.anchor_line(kit.anchor_body)) else null
 	var at: Vector3 = kit.anchor
 	var on := "body" if target != null else "world"
 	var prev_source := _forced_source
@@ -8133,13 +8133,19 @@ func _collect_pack_relay_nodes() -> Array[Vector3]:
 	return nodes
 
 
+# The body on the hook, if it is one to hit. A hanging load, a mast or a valve only holds the line.
+func _hooked_foe() -> Node3D:
+	var body = ctx.player.kit.anchor_body
+	return body if is_instance_valid(body) and not body.is_in_group(Augments.WORLD_ANCHOR_GROUP) else null
+
+
 func _pick_pack_relay_target(origin: Vector3, reach: float, enemies: Array) -> Node3D:
 	var reach2 := reach * reach
 	if ctx != null and ctx.player != null and ctx.player.get("kit") != null:
-		var hooked = ctx.player.kit.anchor_body
-		if is_instance_valid(hooked) and not DamageDoor.dead(hooked):
-			if (hooked as Node3D).global_position.distance_squared_to(origin) <= reach2 * 2.25:
-				return hooked as Node3D
+		var hooked := _hooked_foe()
+		if hooked != null and not DamageDoor.dead(hooked):
+			if hooked.global_position.distance_squared_to(origin) <= reach2 * 2.25:
+				return hooked
 	var best: Node3D = null
 	var best_d2 := reach2
 	for enemy in enemies:
