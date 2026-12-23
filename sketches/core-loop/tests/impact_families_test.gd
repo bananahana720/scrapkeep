@@ -268,7 +268,7 @@ func _contact(hz: int) -> void:
 	var forced := governor.hold
 	governor.force(1.0)
 	_game.set_meta("horde_active", true)
-	vfx.hit_ring.clear()
+	vfx.hit_light.clear()
 	_game.combat.strike(target, "ram", 30.0, "", "weapon", "", 0.2, seam)
 	_game.set_meta("horde_active", horde)
 	governor.force(level)
@@ -282,7 +282,7 @@ func _contact(hz: int) -> void:
 			weld = node
 	var dt := 1.0 / hz
 	var held := true
-	var ringed: bool = vfx.hit_ring.live()
+	var ringed: bool = vfx.hit_light.live()
 	for tick in ceili(0.15 * hz):
 		var age := tick * dt
 		# Advance the body underneath the seated art just as a knockback would.
@@ -292,13 +292,13 @@ func _contact(hz: int) -> void:
 		if age >= 0.02 and age <= 0.067:
 			held = held and target.global_position.is_equal_approx(at) and pivot.global_position.is_equal_approx(start)
 		vfx._process(dt)
-		vfx.hit_ring.step(dt)
+		vfx.hit_light.step(dt)
 	_t.check("only the art holds against moving knockback at %d Hz" % hz, held
 		and pivot.global_position.is_equal_approx(target.global_position) and target.global_position.x > origin.x + 2.5)
 	for tick in ceili(0.16 * hz):
-		vfx.hit_ring.step(dt)
+		vfx.hit_light.step(dt)
 	_t.check("one horde contact wears the ring and no spark at the seam, gone in 0.3 s at %d Hz" % hz,
-		ringed and weld == null and not vfx.hit_ring.live())
+		ringed and weld == null and not vfx.hit_light.live())
 	target.free()
 
 

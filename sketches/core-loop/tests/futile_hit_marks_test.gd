@@ -1,6 +1,6 @@
 extends SceneTree
 
-# A blow that costs a machine nothing is shown none of what says a blow counted: no ring, no mark of its own, no comic
+# A blow that costs a machine nothing is shown none of what says a blow counted: no light, no mark of its own, no comic
 # frame and no vanes leaping to it, whether they go up as the blow is judged or after it. The same machine shows them
 # when it does count.
 
@@ -46,12 +46,12 @@ func _run() -> void:
 		"a gun hit": func(): _game.ctx.spawner.strike(boss, "cannon", 40.0),
 		"a blow on the beat": func(): _game.presentation.player_fx.on_beat_hit(boss, "ram"),
 		"a harpoon smash": func(): _game.events.harpoon_smashed.emit(boss, boss.global_position, 40.0),
-		"a leap arriving": func(): _game.presentation.vfx.landing_ring(boss),
+		"a leap arriving": func(): _game.presentation.vfx.landing_light(boss),
 	}
 	for how in raised:
 		boss.hp = boss.max_hp
 		var shown := await _shows(raised[how])
-		_t.check("%s that counts is marked" % how, shown.rings > 0 or shown.frames > 0, str(shown))
+		_t.check("%s that counts is marked" % how, shown.lights > 0 or shown.frames > 0, str(shown))
 		if how == "a gun hit":
 			_t.check("a gun hit that counts starts the vanes", shown.vanes, str(shown))
 		elif how in ["a ram", "a slam", "a harpoon smash"]:
@@ -59,14 +59,14 @@ func _run() -> void:
 	boss.enter_phase(2)
 	for how in raised:
 		var shown := await _shows(raised[how])
-		_t.eq("%s while it turns: no ring, mark, comic frame or vanes" % how, shown,
-			{"rings": 0, "marks": 0, "frames": 0, "vanes": false})
+		_t.eq("%s while it turns: no light, mark, comic frame or vanes" % how, shown,
+			{"lights": 0, "marks": 0, "frames": 0, "vanes": false})
 	# The one answer of a hit that changes nothing, against the same hit that counts.
 	for kind in ["ram", "slam", "cannon"]:
 		boss.enter_phase(2)
 		var no := await _answers(func(): _game.ctx.spawner.strike(boss, kind, 40.0))
-		_t.check("%s while it turns: grey dust and the deflected sound" % kind,
-			no.dust == 2 and no.cues.has("strike_deflected"), str(no))
+		_t.check("%s while it turns: a puff, a scuff and the deflected sound" % kind,
+			no.puffs == 1 and no.scuffs == 1 and no.cues.has("strike_deflected"), str(no))
 		_t.check("%s while it turns: no hit sound, spark, sand square or word" % kind, not no.cues.has("enemy_struck")
 			and not no.cues.has("hit_on_beat") and no.sparks == 0 and no.squares == 0 and no.words == 0, str(no))
 	quit(_t.verdict())
@@ -78,13 +78,14 @@ func _answers(blow: Callable) -> Dictionary:
 	await _shows(func(): pass)
 	var audio = presentation.audio
 	audio.cue_log.clear()
-	var dust: int = presentation.vfx.spawned.get("burst_dust", 0)
+	var marks: Node = presentation.dull_hit.marks
+	marks.clear()
 	var squares: int = presentation.vfx.spawned.get("strike_deflected", 0)
 	var sparks: int = presentation.machine_fx.moments.size()
 	var words: int = presentation.armour_marks.stamped.size()
 	blow.call()
 	return {"cues": audio.cue_log.map(func(cue): return cue[0]),
-		"dust": int(presentation.vfx.spawned.get("burst_dust", 0)) - dust,
+		"puffs": marks.puffs(), "scuffs": marks.scuffs(),
 		"squares": int(presentation.vfx.spawned.get("strike_deflected", 0)) - squares,
 		"sparks": presentation.machine_fx.moments.size() - sparks,
 		"words": presentation.armour_marks.stamped.size() - words}
@@ -107,7 +108,7 @@ func _shows(blow: Callable) -> Dictionary:
 		left -= root.get_process_delta_time()
 	await process_frame
 	_stand_ahead()
-	vfx.hit_ring.clear()
+	vfx.hit_light.clear()
 	var vanes: Node = _game.presentation.panel_fx.find_child("InductionVanes", true, false)
 	for leap in vanes.get_children().filter(func(child): return child.has_method("busy")):
 		leap.clear()
@@ -119,5 +120,5 @@ func _shows(blow: Callable) -> Dictionary:
 	# The vanes are told at once; with nothing fitted to leap from they are put away again on the next frame.
 	var leaping := vanes.get_children().any(func(child): return child.has_method("busy") and child.busy())
 	await process_frame
-	return {"vanes": leaping, "rings": vfx.hit_ring.count(), "marks": int(vfx.spawned.get("enemy_struck", 0)) - marks,
+	return {"vanes": leaping, "lights": int(vfx.hit_light.live()), "marks": int(vfx.spawned.get("enemy_struck", 0)) - marks,
 		"frames": int(player_fx.spawned.get("impact_frame", 0)) - frames}

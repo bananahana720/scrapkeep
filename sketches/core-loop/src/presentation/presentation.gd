@@ -72,6 +72,7 @@ var vfx
 var machine_fx
 var player_fx
 var line_view
+var dull_hit
 var grapple_rig
 var status_marks
 var armour_marks
@@ -192,9 +193,9 @@ func setup(ctx_ref, staged := false) -> void:
 		line_view.setup(ctx.player, ctx.camera.cam, ctx.events, ctx.spawner.relic_swaps.active_vfx_snapshot().chords)
 	juice.audio = audio
 	juice.vfx = vfx
-	var dull_hit := DullHit.new()
+	dull_hit = DullHit.new()
 	add_child(dull_hit)
-	dull_hit.setup(ctx, juice, vfx)
+	dull_hit.setup(ctx, juice)
 	if staged:
 		await get_tree().process_frame
 	status_marks = StatusMarks.new()
