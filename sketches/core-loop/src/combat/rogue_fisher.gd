@@ -76,6 +76,22 @@ func _begin(next: int) -> void:
 		_open_up()
 
 
+# Takes up one act at once, with its mark on the ground where it has one.
+func begin_act(next: int) -> void:
+	started = true
+	_begin(next)
+	if next == Act.CAST or next == Act.LIFT:
+		_commit()
+
+
+func lay_hook(at: Vector3) -> void:
+	_hook_at = at
+
+
+func in_flight() -> bool:
+	return _airborne
+
+
 func _physics_process(delta: float) -> void:
 	_update_flash(delta)
 	_pose(delta)
@@ -126,9 +142,8 @@ func _step_leap(delta: float) -> void:
 		weak_windows += 1
 		_begin(Act.OPEN)
 	else:
-		_begin(Act.CAST if attacks % 2 == 0 else Act.LIFT)
 		attacks += 1
-		_commit()
+		begin_act(Act.CAST if attacks % 2 == 1 else Act.LIFT)
 
 
 # Beside and a little ahead of where the ball will be, on the side it is already on.
@@ -260,7 +275,7 @@ func _step_fly(delta: float) -> void:
 		_catch()
 	else:
 		_hook_at = _mark
-		_open_or_follow(Act.STUCK)
+		open_or_follow(Act.STUCK)
 
 
 # --- it has caught something heavier than itself ---
@@ -366,7 +381,7 @@ func _step_open(delta: float, beats: float) -> void:
 
 
 # It never opens behind the ball's back: out of reach, it catches up first.
-func _open_or_follow(next: int) -> void:
+func open_or_follow(next: int) -> void:
 	if ball_in_reach():
 		weak_windows += 1
 		_begin(next)
@@ -461,7 +476,7 @@ func _step_throw(delta: float) -> void:
 	_drop_load(true)
 	_clear_telegraph()
 	_beats_open = FISH.off_balance_beats
-	_open_or_follow(Act.OPEN)
+	open_or_follow(Act.OPEN)
 
 
 func _carry() -> void:

@@ -121,6 +121,13 @@ func hit_mult(hit_kind: String, _part: String) -> float:
 	return SHARE_OPEN if is_weak() else SHARE_SHUT
 
 
+# The next hit is judged by the speed the ball has now, whatever hit before.
+func judge_afresh() -> void:
+	_rush = 0.0
+	_since_ram = INF
+	_watch(0.0)
+
+
 func _is_good_ram(hit_kind: String) -> bool:
 	return hit_kind in ["ram", "slam", "stomp"] and _rush >= GOOD_RAM
 

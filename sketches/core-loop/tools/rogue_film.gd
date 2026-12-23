@@ -168,9 +168,9 @@ func _ride(way: Vector2, seconds: float) -> void:
 		if last_body.is_finite():
 			var step := rogue.global_position - last_body
 			fastest_body = maxf(fastest_body, step.length() / dt)
-			if step.length() / dt > JUMP and not rogue.get("_airborne"):
-				_note("JUMP %.0f m/s: step %s, velocity %s, state %s clock %.2f, lod %d, knock %s, gap %.0f" % [step.length() / dt, step, rogue.velocity,
-					rogue.state_name(), rogue.get("_clock"), rogue.lod_tier, rogue.get("_knock"), gap])
+			if step.length() / dt > JUMP and not (rogue.has_method("in_flight") and rogue.in_flight()):
+				_note("JUMP %.0f m/s: step %s, velocity %s, state %s, lod %d, gap %.0f" % [step.length() / dt, step, rogue.velocity,
+					rogue.state_name(), rogue.lod_tier, gap])
 		last_body = rogue.global_position
 		var now: String = rogue.state_name() + ("" if rogue.attack == "" else ":" + rogue.attack)
 		if rogue.get("act") != null:
