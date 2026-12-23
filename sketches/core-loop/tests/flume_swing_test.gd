@@ -37,11 +37,14 @@ func _turn(s: Swing, hz: int, speed: float, seconds: float, gap := 0.0) -> void:
 
 func _lift(hz: int, speed: float) -> void:
 	var label := "%d Hz at %d m/s" % [hz, speed]
-	var s := Swing.new()
+	var s: Swing
+	for round_no: int in [1, 2]:
+		s = Swing.new()
+		s.phase = round_no
+		_turn(s, hz, speed, 24.0 * (PI if round_no == 1 else PI * 0.5) * 0.5 / speed)
+		t.near(label + " half of round %d's way buys half" % round_no, s.lift, 0.5, 0.01)
+		t.near(label + " heat follows the lid", s.heat, 0.275, 0.01)
 	var duration := 24.0 * PI / (4.0 * speed)
-	_turn(s, hz, speed, duration)
-	t.near(label + " eighth turn buys half", s.lift, 0.5, 0.01)
-	t.near(label + " heat follows the lid", s.heat, 0.275, 0.01)
 	s = Swing.new()
 	_turn(s, hz, speed, duration, 0.5)
 	t.eq(label + " slack buys nothing", s.lift, 0.0)
@@ -59,8 +62,11 @@ func _release(hz: int) -> void:
 	t.near("pawl holds early", s.lift, paid)
 	for release in [true, false]:
 		s = Swing.new()
-		_turn(s, hz, 24.0, PI / 2.0 + dt)
-		t.check("hot at the first quarter", s.ready())
+		_turn(s, hz, 24.0, PI - 0.1)
+		t.check("not before half a turn", not s.ready())
+		s = Swing.new()
+		_turn(s, hz, 24.0, PI + dt)
+		t.check("hot after half a turn", s.ready())
 		var beat := s.step(dt, Vector2.ZERO, Vector2.ZERO, false, 0.0, release)
 		t.eq("only a release opens", beat, Swing.Beat.OPEN if release else Swing.Beat.EARLY)
 	s = Swing.new()
@@ -93,7 +99,7 @@ func _release(hz: int) -> void:
 
 func _buy_time(hz: int) -> void:
 	var dt := 1.0 / hz
-	for degrees in [90, 180, 252]:
+	for degrees in [180, 270, 342]:
 		var s := Swing.new()
 		var seconds: float = degrees / 180.0
 		for i in roundi(seconds * hz) + 1:
@@ -101,7 +107,7 @@ func _buy_time(hz: int) -> void:
 			s.step(dt, radial * 8.0, -radial.orthogonal() * 27.0, true, 0.0, false)
 		var beat := s.step(dt, Vector2.RIGHT, Vector2.ZERO, false, 0.0, true)
 		t.eq("earned opening at %d degrees" % degrees, beat, Swing.Beat.OPEN)
-		t.near("arc buys time %d Hz" % hz, s.open_seconds(), minf(8.0, degrees / 30.0), 0.03)
+		t.near("arc buys time %d Hz" % hz, s.open_seconds(), minf(8.0, (degrees - 90) / 30.0), 0.03)
 	var s := Swing.new()
 	for phase in 3:
 		s.lift = 1.0
@@ -127,10 +133,21 @@ func _help(hz: int) -> void:
 	var s := Swing.new()
 	var offers := 0
 	for i in 45 * hz:
+		var before := s.unproven()
 		if s.step(1.0 / hz, Vector2.RIGHT, Vector2.ZERO, false, 0.0, false) == Swing.Beat.HELPING:
 			t.near("offer after twenty seconds", (i + 1.0) / hz, 20.0, 1.01 / hz)
+			t.check("until then nobody has caught the wheel, after it that no longer counts", before and not s.unproven())
 			offers += 1
 	t.eq("one offer", offers, 1)
+	s = Swing.new()
+	for round_no: int in [1, 2]:
+		t.check("round %d starts without a catch" % round_no, s.phase == round_no and s.unproven())
+		s.step(1.0 / hz, Vector2(20, 0), Vector2(0, 16), true, 0.0, false)
+		t.check("the first one counts", not s.unproven())
+		s.step(1.0 / hz, Vector2(20, 0), Vector2(0, 16), false, 9.0, true)
+		t.check("and still does once the line is gone", not s.unproven())
+		s.advance()
+	t.check("the last round asks for none", s.phase == 3 and not s.unproven())
 
 
 func _tracks() -> void:
@@ -395,6 +412,31 @@ func _ahead(hz: int) -> void:
 						break
 				var how := "on the line %d m out" % radius if swinging else "rolling, %d m" % radius
 				t.check("%d Hz, %d m/s, %s: who changes nothing is hit" % [hz, speed, how], hit)
+	_ahead_where_it_bends(hz)
+
+
+# The line draws the ball in while it goes round, and on the bank a rolling ball bends. Both change nothing, and both are hit.
+func _ahead_where_it_bends(hz: int) -> void:
+	var dt := 1.0 / hz
+	for drawn: bool in [true, false]:
+		for side: float in [1.0, -1.0]:
+			var p := Pressure.new()
+			var at := Vector3(27.0, 1.0, 0.0)
+			var v := Vector3(-17.0, 0.0, -13.0 * side) if drawn else Vector3(-6.0, 0.0, -17.0 * side)
+			var spin := 27.0 * 13.0 * side
+			var hit := false
+			for i in 3 * hz:
+				if drawn:
+					var out := Vector3(at.x, 0.0, at.z)
+					var closing := 17.0 if out.length() > 12.0 else 0.0
+					v = out.normalized() * -closing + Vector3.UP.cross(out.normalized()) * spin / out.length()
+				else:
+					v = v.rotated(Vector3.UP, 0.7 * side * dt)
+				hit = p.step_strike(dt, 2, at, v, drawn) or hit
+				if p.spray > 0.0:
+					break
+				at += v * dt
+			t.check("%d Hz, %s, way %+.0f: who changes nothing is hit" % [hz, "drawn in by the line" if drawn else "bending on the bank", side], hit)
 	# The first piece teaches: its mark lies where the ball is, and rolling on is enough.
 	var first := Pressure.new()
 	for i in hz:

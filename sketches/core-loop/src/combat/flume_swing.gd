@@ -2,6 +2,8 @@ extends RefCounted
 
 # The pawl keeps the lift between pulls. Only the last tooth can open the cap, and only once its horn stands in place.
 const TURN := PI / 2.0
+# In the first round the cap needs twice the way, so the ball meets a mark and the player sees the cap follow the turn.
+const FIRST_TURN := PI
 const MIN_ACROSS := 8.0
 const SLACK := 0.4
 const FUSE := 1.2
@@ -45,6 +47,11 @@ var _extra := 0.0
 
 func fuse_seconds() -> float:
 	return FUSE - 0.30 * (phase - 1)
+
+
+# How far round the pump opens a cap.
+func needed() -> float:
+	return FIRST_TURN if phase == 1 else TURN
 
 
 func open_seconds() -> float:
@@ -99,6 +106,11 @@ func _heat() -> float:
 
 func ready() -> bool:
 	return hooked and lift >= 1.0
+
+
+# In the first two rounds: nobody has caught the wheel yet, and it has not come down to help either.
+func unproven() -> bool:
+	return phase < 3 and not _offered
 
 
 # The first crest brings the handle down. Miss it and the next
@@ -170,11 +182,11 @@ func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: floa
 			return Beat.VENT
 		_extra += paid
 	elif taut:
-		var arc := lift * TURN + paid
-		lift = 1.0 if arc >= TURN - 0.00001 else arc / TURN
+		var arc := lift * needed() + paid
+		lift = 1.0 if arc >= needed() - 0.00001 else arc / needed()
 		if not placed:
 			lift = minf(lift, WAITS)
-		_extra = maxf(0.0, arc - TURN)
+		_extra = maxf(0.0, arc - needed())
 	_previous = offset
 	heat = _heat()
 	return Beat.NONE

@@ -13,6 +13,12 @@ const HEIGHT := 2.5
 const FLOOR := 40.0 - RADIUS
 # Past this speed a mark no longer runs further ahead.
 const LEAD_SPEED := 30.0
+# The line draws the ball in this near and then round.
+const DRAWN := 12.0
+# How much of the way a rolling ball bends is seen, in radians a second, and how fast it is noticed.
+const BEND := 1.0
+const NOTICE := 0.15
+const STEPS := 12
 # The bank starts here. Whoever rides it stays above the water.
 const WALL := 28.0
 const RIM := 40.0
@@ -38,6 +44,8 @@ var _rest := 0.0
 var _met := false
 var _floor := HotFloor.new()
 var _opening := Vector3.ZERO
+var _way := Vector3.ZERO
+var _bend := 0.0
 
 
 # Vent to the far side of the incoming line. A rider can keep rolling
@@ -68,6 +76,7 @@ func change(next_surge) -> void:
 func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool, seen := true) -> bool:
 	spray = maxf(0.0, spray - dt)
 	_rest -= dt
+	_follow(dt, v)
 	if warning > 0.0:
 		warning = maxf(0.0, warning - dt)
 		if warning > 0.0:
@@ -94,16 +103,37 @@ func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: boo
 	return false
 
 
-# Where the ball will be when the water comes, if the player changes nothing: straight on when it
-# rolls, further round the same circle when it hangs on the line.
+# How the ball's way over the floor bends, as a yaw.
+func _follow(dt: float, v: Vector3) -> void:
+	var way := Vector3(v.x, 0.0, v.z)
+	var rate := 0.0
+	if _way.length() > 1.0 and way.length() > 1.0:
+		rate = clampf(_way.signed_angle_to(way, Vector3.UP) / dt, -BEND, BEND)
+	_bend = lerpf(_bend, rate, 1.0 - exp(-dt / NOTICE))
+	_way = way
+
+
+# Where the ball will be when the water comes, if the player changes nothing. Rolling, it goes on in the same bend. On the
+# line it is drawn in and goes round faster the nearer it gets, as a skater does who pulls the arms in.
 func ahead(ball: Vector3, v: Vector3, swinging: bool) -> Vector3:
 	var motion := Vector3(v.x, 0.0, v.z).limit_length(LEAD_SPEED)
+	var dt := WARN / STEPS
 	if not swinging:
-		return ball + motion * WARN
+		for step in STEPS:
+			motion = motion.rotated(Vector3.UP, _bend * dt)
+			ball += motion * dt
+		return ball
 	var arm := ball - origin
 	arm.y = 0.0
 	var reach := maxf(arm.length(), RADIUS)
-	return origin + arm.rotated(Vector3.UP, arm.cross(motion).y / (reach * reach) * WARN)
+	var round_it := arm.cross(motion).y
+	var closing := minf(0.0, arm.dot(motion) / reach)
+	var near := reach
+	var turned := 0.0
+	for step in STEPS:
+		turned += round_it / (near * near) * dt
+		near = maxf(minf(near, DRAWN), near + closing * dt)
+	return origin + arm.rotated(Vector3.UP, turned) * (near / reach)
 
 
 func flood_level() -> float:
