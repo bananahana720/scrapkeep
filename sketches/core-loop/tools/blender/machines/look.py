@@ -1,6 +1,6 @@
 """Quick pictures of a machine while it is being built. Never proof: proof is the game.
 
-  blender -b -P look.py -- OUT [--kinds chaser,lobber] [--black] [--poses rest,windup] [--size 480] [--turn 35] [--ball 1]
+  blender -b -P look.py -- OUT [--kinds chaser,lobber] [--black] [--poses rest,windup] [--size 480] [--turn 35] [--ball 1] [--without BrutePlate1]
 """
 import math
 import os
@@ -58,6 +58,8 @@ for kind in opt.get("kinds", ",".join(ALL)).split(","):
         paint = ball.color_attributes.new("Show", "FLOAT_COLOR", "POINT")
         for i in range(len(ball.vertices)):
             paint.data[i].color = (0.80, 0.24, 0.03, 1)
+    for name in filter(None, opt.get("without", "").split(",")):
+        m.objects[name].hide_render = True
     sc = bpy.context.scene
     sc.render.engine = "BLENDER_WORKBENCH"
     sc.display.shading.light = "FLAT" if black else "STUDIO"

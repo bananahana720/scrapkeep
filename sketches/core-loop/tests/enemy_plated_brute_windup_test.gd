@@ -1,5 +1,6 @@
 extends SceneTree
 
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -15,6 +16,8 @@ var _t := T.new("enemy_plated_brute_windup_test")
 
 
 func _initialize() -> void:
+	# The boar still stands behind the "machines off" switch. This is its test.
+	MachineBody.enabled = false
 	_run.call_deferred()
 
 

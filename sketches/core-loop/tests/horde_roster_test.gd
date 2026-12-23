@@ -203,7 +203,10 @@ func _has_dye(paint: PackedColorArray, finish: int) -> bool:
 
 
 func _tools() -> void:
-	for id in ["reactor_relic", "boom_tender"]:
+	var tender := _game.find_child("HordeFarProxy_boom_tender", true, false) as MultiMeshInstance3D
+	_t.check("The distant boom tender keeps its cream and its ochre floats",
+		tender != null and _is_made_of(tender.multimesh.mesh, [[0, 3], [0, 4]]))
+	for id in ["reactor_relic"]:
 		var unit := _spawn(id)
 		unit.set_lod_tier(Enemy.LodTier.NEAR)
 		var rig := unit.visual_root()
