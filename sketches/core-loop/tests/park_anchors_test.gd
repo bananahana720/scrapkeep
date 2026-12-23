@@ -77,7 +77,8 @@ func _place(recipe: String) -> void:
 		if not String(m.name).ends_with(ParkRecipes.COL_SUFFIX):
 			want = m.mesh
 	scene.free()
-	if view == null or view.multimesh.mesh != want or view.material_override == null or view.material_override.resource_name != "enamel":
+	var finish := "anchor_cairn_granite" if recipe == "anchor_cairn" else "enamel"
+	if view == null or view.multimesh.mesh != want or view.material_override == null or view.material_override.resource_name != finish:
 		bad.append("Posts view, mesh or material")
 	# The headless renderer keeps no MultiMesh instance data, so the transforms come from the one function that fills them.
 	var draws := ParkRecipes.anchor_draws(row, ParkRecipes.anchor_posts(row), flat, node.transform, true)
@@ -202,10 +203,10 @@ func _fitted() -> void:
 		for entry: Dictionary in table["fits"][key]:
 			for b: Dictionary in entry["boxes"]:
 				inside = inside and b["x"][0] >= -4.0 and b["x"][1] <= 4.0 and b["z"][0] >= -4.0 and b["z"][1] <= 4.0
-	_t.check("(h) every fitted box lies inside the old 8 m footprint", inside and table["fits"].size() == 12)
+	_t.check("(h) every fitted box lies inside the old 8 m footprint", inside and table["fits"].size() == 15)
 	for fam: String in FAMILIES:
 		var recipe := "anchor_" + fam
-		for entry_size in [2.0, 6.0, 10.0, 14.0, 18.0, 4.0]:
+		for entry_size in [2.0, 6.0, 10.0, 14.0, 16.0, 18.0, 30.0, 4.0]:
 			var row := _fit_row(recipe, entry_size, true)
 			if row.is_empty():
 				continue

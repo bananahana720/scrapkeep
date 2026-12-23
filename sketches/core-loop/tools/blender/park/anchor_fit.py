@@ -70,8 +70,8 @@ SAMPLE_M = 0.1
 LINE_STEP_M = 0.25
 LOW_SPLITS = (1, 2, 4)
 UPPER_BAND_M = 3.0
-FULL_HEIGHT_FAMILIES = ("timber",)
-FULL_HEIGHT_PARKS = ("park_dam.json", "park_flume.json")
+FULL_HEIGHT_FAMILIES = ("timber", "cairn")
+FULL_HEIGHT_PARKS = ("park_dam.json", "park_flume.json", "park_islands.json")
 UPPER_NECK_SHARE = 0.5
 OUT_KEYS = ("+x", "-x", "+z", "-z")
 
