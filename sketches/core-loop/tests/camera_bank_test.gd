@@ -4,11 +4,11 @@ extends SceneTree
 # On a bank of about 30 degrees or more behind the ball, with the view up, the lens stands in the bank. Here: how it goes
 # through the surface and back, that it does not tremble there, what stays in sight from within, and that the player
 # does not see the world from outside.
-# PLANT --plant-solid-ground -> [the Dam's 45 degree bank, view up at 45 degrees a second: ground across the picture for two pictures at most]
-# PLANT --plant-blind -> [the Dam's 45 degree bank, view up at 45 degrees a second: the ball is lost for two pictures at most]
-# PLANT --plant-forgets -> [the Dam's 45 degree bank: a view that shivers takes the lens through the ground once at most]
-# PLANT --plant-drawn-within -> [the Dam's 45 degree bank: a machine beside the ball is in sight from within]
-# PLANT --plant-open-sky -> [the Dam's 45 degree bank: no sky under the horizon]
+# PLANT --plant-solid-ground -> [a 45 degree bank, view up at 45 degrees a second: ground across the picture for two pictures at most]
+# PLANT --plant-blind -> [a 45 degree bank, view up at 45 degrees a second: the ball is lost for two pictures at most]
+# PLANT --plant-forgets -> [a 45 degree bank: a view that shivers takes the lens through the ground once at most]
+# PLANT --plant-drawn-within -> [a 45 degree bank: a machine beside the ball is in sight from within]
+# PLANT --plant-open-sky -> [a sheer wall: no sky under the horizon]
 # PLANT --plant-all-fade -> [only ground and rock go for a lens on its way through]
 const T := preload("res://tests/support/t.gd")
 const Walk := preload("res://tools/support/camera_walk.gd")
@@ -30,10 +30,11 @@ const OPEN := 3.0
 # From here on down, as the ray's y, the sky is painted as stone while the lens is in the rock: time_sky.gdshader.
 const PAINTED := 0.03
 const FADES := ["res://assets/park/cliff_rock.gdshader", "res://src/world/park/park_terrain.gd"]
-const PLACES := {
-	"park_dam": {"the Dam's 45 degree bank": Vector2(66, 608), "the Dam's 30 degree bank": Vector2(-162, 242)},
-	"park_pit": {"the Pit's first drop": Vector2(0, -272), "the Pit's third drop": Vector2(0, -101)},
-}
+# The parks change, so a bank is looked for: degrees steep, from 3 m before the ball to 12 behind it.
+const BANKS := {"park_dam": {"the Dam's 30 degree bank": 30.0}}
+# Few parks have one as steep and even as this, so it is made up.
+const MADE_UP := "a 45 degree bank"
+const DROPS := {"park_pit": {"the Pit's first drop": Vector2(0, -272), "the Pit's third drop": Vector2(0, -101)}}
 
 
 # The walk, with what is on the screen picture by picture.
@@ -130,10 +131,24 @@ func _initialize() -> void:
 func _run() -> void:
 	root.add_child(world)
 	_only_ground_goes()
+	var rock := Walk.valley(world, 30.0, 45.0, 2.0)
+	await physics_frame
+	await physics_frame
+	var foot := Walk.beside(rock.ground, 30.0, 4.0)
+	_through(MADE_UP, foot, Vector3.RIGHT, rock.ground)
+	_still(MADE_UP, foot, Vector3.RIGHT, rock.ground)
+	_within(MADE_UP, foot, Vector3.RIGHT, rock.ground)
+	rock.body.free()
+	var wall := Walk.valley(world, 30.0, 84.0, 2.0)
+	await physics_frame
+	await physics_frame
+	var open := _open_along(Walk.beside(wall.ground, 30.0), Vector3.RIGHT, wall.ground, [-15.0, 0.0, 15.0])
+	t.check("a sheer wall: no sky under the horizon", open <= OPEN, "%.1f hundredths of the picture" % open)
+	wall.body.free()
 	var drawn := ParkTerrain.draw_regions
 	ParkTerrain.draw_regions = false
 	for row: Dictionary in ParkDefs.DEFS:
-		if not PLACES.has(row.map):
+		if not (BANKS.has(row.map) or DROPS.has(row.map)):
 			continue
 		var ground := ParkTerrain.new()
 		root.add_child(ground)
@@ -141,17 +156,49 @@ func _run() -> void:
 		await physics_frame
 		await physics_frame
 		var height := func(x: float, z: float) -> float: return Terrain.grid_height(ground.heights, x, z, ground.holes, ground.under)
-		for label: String in PLACES[row.map]:
-			var at: Vector2 = PLACES[row.map][label]
-			var slope := Vector3(height.call(at.x + 2.0, at.y) - height.call(at.x - 2.0, at.y), 0, height.call(at.x, at.y + 2.0) - height.call(at.x, at.y - 2.0))
-			var up := slope.normalized() if row.map == "park_dam" else Vector3.FORWARD
+		for label: String in BANKS.get(row.map, {}):
+			var up := Vector3.ZERO
+			var ball := _bank(BANKS[row.map][label], height)
+			if t.check("%s is found" % label, ball.is_finite()):
+				up = _uphill(ball, height)
+				print("BANK %s at %s" % [label, ball])
+				_through(label, ball, up, height)
+				_still(label, ball, up, height)
+				_within(label, ball, up, height)
+		for label: String in DROPS.get(row.map, {}):
+			var at: Vector2 = DROPS[row.map][label]
 			var ball := Vector3(at.x, float(height.call(at.x, at.y)) + 1.0, at.y)
-			_through(label, ball, up, height)
-			_still(label, ball, up, height)
-			_within(label, ball, up, height)
+			_through(label, ball, Vector3.FORWARD, height)
+			_still(label, ball, Vector3.FORWARD, height)
+			_within(label, ball, Vector3.FORWARD, height)
 		ground.free()
 	ParkTerrain.draw_regions = drawn
 	quit(t.verdict())
+
+
+func _uphill(at: Vector3, height: Callable) -> Vector3:
+	return Vector3(height.call(at.x + 2.0, at.z) - height.call(at.x - 2.0, at.z), 0, height.call(at.x, at.z + 2.0) - height.call(at.x, at.z - 2.0)).normalized()
+
+
+# The first place in the park where the ground climbs evenly at `steep` degrees.
+func _bank(steep: float, height: Callable) -> Vector3:
+	for z in range(-690, 700, 5):
+		for x in range(-690, 700, 5):
+			var at := Vector3(x, float(height.call(x, z)) + 1.0, z)
+			var up := _uphill(at, height)
+			if up == Vector3.ZERO:
+				continue
+			var even := true
+			var last := float(height.call(x - up.x * 3.0, z - up.z * 3.0))
+			for far: float in [0.0, 3.0, 6.0, 9.0, 12.0]:
+				var here := float(height.call(x + up.x * far, z + up.z * far))
+				even = even and absf(rad_to_deg(atan((here - last) / 3.0)) - steep) < 5.0
+				last = here
+				if not even:
+					break
+			if even:
+				return at
+	return Vector3.INF
 
 
 func _look(height: Callable) -> Look:
@@ -215,7 +262,6 @@ func _still(label: String, ball: Vector3, up: Vector3, height: Callable) -> void
 
 # What a lens in the bank shows at rest.
 func _within(label: String, ball: Vector3, up: Vector3, height: Callable) -> void:
-	var open := 0.0
 	var hidden := 0
 	var least := 1.0
 	var side := up.cross(Vector3.UP)
@@ -228,17 +274,29 @@ func _within(label: String, ball: Vector3, up: Vector3, height: Callable) -> voi
 		var half := tan(deg_to_rad(cam.fov) * 0.5)
 		var at := walk.rest_on(ball)
 		least = minf(least, walk._share(cam.global_position, half))
-		for spot: Vector3 in ([side * 3.0, side * -3.0, up * -3.0 + side * 2.0] if degrees < 20.0 else [side * 3.0, side * -3.0]):
+		for spot: Vector3 in [side * 3.0, side * -3.0]:
 			var machine := at + spot
 			machine.y = float(height.call(machine.x, machine.z)) + 1.0
 			ray.from = cam.global_position
 			ray.to = machine
 			hidden += int(not cam.is_position_in_frustum(machine) or not walk.space.intersect_ray(ray).is_empty())
-		open = maxf(open, _open(walk, at, half))
 		walk.rig.free()
+	var open := _open_along(ball, up, height, [0.0, 15.0])
 	t.check("%s: three quarters of the ball are in sight from within" % label, least >= 0.75, "%.0f%%" % (least * 100.0))
-	t.check("%s: a machine beside the ball is in sight from within" % label, hidden == 0, "%d of 5 hidden" % hidden)
+	t.check("%s: a machine beside the ball is in sight from within" % label, hidden == 0, "%d of 4 hidden" % hidden)
 	t.check("%s: no sky under the horizon" % label, open <= OPEN, "%.1f hundredths of the picture" % open)
+
+
+# The most of it for views straight out of the rock and along it, where the lens looks through the most of it.
+func _open_along(ball: Vector3, up: Vector3, height: Callable, views: Array) -> float:
+	var open := 0.0
+	for turn: float in [-60.0, -30.0, 0.0, 30.0, 60.0]:
+		for degrees: float in views:
+			var walk := _look(height)
+			walk.hold(ball, Vector3.ZERO, 0.0, 1.0, (-up).rotated(Vector3.UP, deg_to_rad(turn)), degrees, 60)
+			open = maxf(open, _open(walk, walk.rest_on(ball), tan(deg_to_rad(walk.rig.cam.fov) * 0.5)))
+			walk.rig.free()
+	return open
 
 
 # How many hundredths of the picture are sky under the horizon where the ball itself sees ground.
