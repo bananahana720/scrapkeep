@@ -45,6 +45,8 @@ const DEVICES := {
 
 
 var ctx
+const StakeDevices := preload("res://src/world/stake_devices.gd")
+const CHALLENGE := "challenge"
 var devices: Array = []
 # The device E reaches this tick, or null, and the lock it keeps (see find_target).
 var target = null
@@ -65,6 +67,8 @@ func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "Interact"
 	ctx.events.stage_entered.connect(_on_stage_entered)
+	if ctx.get("given") != null:
+		ctx.given.keep(CHALLENGE, func() -> int: return StakeDevices.challenge_stacks(ctx.run))
 	ctx.events.stage_cleared.connect(_on_stage_cleared)
 	ctx.events.stage_content_cleared.connect(func(_reason: String): clear())
 	if ctx.events.has_signal("interact_fired"):
@@ -183,6 +187,8 @@ func _on_stage_cleared(_stage: int) -> void:
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
+	if ctx.get("given") != null:
+		StakeDevices.take_back_challenge(ctx.run, int(ctx.given.kept(CHALLENGE, 0)))
 	clear()
 	var map_id := String(ctx.stages.of(stage).get("map", ""))
 	if Interactables.PLACEMENTS.has(map_id):
@@ -368,6 +374,8 @@ func _spawn_device_on_ground(stage: int, spec: Dictionary, relic_only := false) 
 	if relic_only and spec.has("risk"):
 		spec.hook = device.global_position + Vector3.UP * PocketDraw.CACHE_HOOK_M
 	device.setup(ctx, self, spec)
+	if device.has_method("roll_on"):
+		device.roll_on()
 	_owned.append(device)
 	devices.append(device)
 	return device

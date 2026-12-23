@@ -29,6 +29,7 @@ func _run() -> void:
 	_stoplogs()
 	_tram_halt()
 	_owed()
+	_freed()
 	_one_at_a_time()
 	_leaving_the_stage()
 	await _pause()
@@ -147,8 +148,16 @@ class Seen:
 
 	var ids := []
 
+	var can_save := false
+
 	func is_seen(id: String) -> bool:
 		return id in ids
+
+	func mark_seen(id: String) -> bool:
+		if is_seen(id):
+			return false
+		ids.append(id)
+		return true
 
 
 class Flow:
@@ -156,12 +165,13 @@ class Flow:
 
 	var stage := true
 	var boss := false
+	var won := false
 
 	func in_stage() -> bool:
 		return stage
 
-	func in_play() -> bool:
-		return stage or boss
+	func hands_on() -> bool:
+		return stage or boss or won
 
 
 class Ball:
@@ -347,6 +357,32 @@ func _owed() -> void:
 	watch.free()
 
 
+# Something else's beat frees the place, then the ball stands beside it for more than a minute.
+func _freed() -> void:
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.make_current()
+	var before := Vector3(0, 0, -20)
+	for case: Array in [["out of view", -before, false], ["in view, after an earlier run had seen it", before, true], ["in view for the first time", before, false]]:
+		for place: Array in [["park_dam", "stoplogs"], ["park_islands", "tram_halt"]]:
+			var ctx := Ctx.new()
+			var watch := _watch(ctx)
+			var key: String = BeatWatch.SEEN_KEY + place[1]
+			if case[2]:
+				ctx.profile.ids.append(key)
+			watch.rows = BeatRows.of(place[0]).filter(func(row): return row["id"] == place[1])
+			var at: Vector2 = watch.rows[0]["at"]
+			ctx.player.at = Vector3(at.x, 0, at.y + 20.0)
+			ctx.deep_beat.let_go(place[1], case[1])
+			for i in roundi((BeatWatch.REST_S + 5.0) / tick):
+				watch._physics_process(tick)
+			t.check("%s, freed %s: no more beat for it in this stage" % [place[1], case[0]], watch.fallen.is_empty(), str(watch.fallen))
+			t.check("%s, freed %s: it is owed in the next run only if nobody saw it" % [place[1], case[0]], ctx.profile.is_seen(key) == (case[0] != "out of view"))
+			_end(ctx, watch)
+	camera.free()
+
+
 # What a listener does that books both blows ahead, as the sound does, on a clock that never stops.
 class Booker:
 	extends RefCounted
@@ -451,6 +487,7 @@ func _leaving_the_stage() -> void:
 			_end(ctx, watch)
 	_asked_for_outside()
 	_asked_for_at_a_boss()
+	_asked_for_after_the_win()
 	_nothing_left()
 
 
@@ -464,6 +501,34 @@ func _asked_for_outside() -> void:
 	for i in roundi(1.0 / tick):
 		watch._physics_process(tick)
 	t.check("asked for outside a stage: taken back at once", asked.off.is_empty() and asked.dropped == ["at the title"] and not ctx.deep_beat.falling())
+	_end(ctx, watch)
+
+
+# A win that is played through: the boss lies, the ball still rolls, and the beat goes on below.
+func _asked_for_after_the_win() -> void:
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var ctx := Ctx.new()
+	var watch := _watch(ctx)
+	ctx.flow.stage = false
+	ctx.flow.won = true
+	ctx.events.flow_changed.emit("victory")
+	var booker := Booker.new(ctx.deep_beat)
+	watch.clock_s = 0.0
+	ctx.deep_beat.fall("hall", Vector3.ONE, 0.7)
+	for i in roundi(1.0 / tick):
+		watch._physics_process(tick)
+	t.check("asked for while the win is played through: it falls whole, with its free second", booker.off.size() == 2 and booker.dropped.is_empty()
+		and ctx.deep_beat.is_loose(), "%d blows, dropped %s" % [booker.off.size(), booker.dropped])
+	t.check("nothing falls there by itself", watch.clock_s == 0.0 and watch.fallen.is_empty())
+	for i in roundi(1.0 / tick):
+		watch._physics_process(tick)
+	ctx.deep_beat.fall("hall")
+	for i in roundi(0.4 / tick):
+		watch._physics_process(tick)
+	ctx.flow.won = false
+	for i in roundi(1.0 / tick):
+		watch._physics_process(tick)
+	t.check("once the ball is no longer the player's it ends early", booker.off.size() == 3 and booker.dropped == ["hall"], "%d blows, dropped %s" % [booker.off.size(), booker.dropped])
 	_end(ctx, watch)
 
 

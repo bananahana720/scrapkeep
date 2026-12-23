@@ -34,6 +34,12 @@ const STAGES = [
     hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
   },
   {
+    tool: "park_works",
+    meta: "works.json",
+    hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
+    needs: "works",
+  },
+  {
     tool: "park_cliff_bake",
     parks: ["park_dam", "park_flume", "park_pit", "park_sinkhole"],
     meta: "cliffs.json",
@@ -44,6 +50,7 @@ const STAGES = [
 const PLACE_TESTS = [
   "park_schema_test",
   "park_sites_reachable_test",
+  "park_ground_traps_test",
   "park_risk_sites_test",
   "ring_spots_test",
 ];
@@ -75,14 +82,16 @@ export function parkIds(sketchDir) {
 
 export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
   if (ids.length === 0) return [];
-  const tools = Object.fromEntries(STAGES.map(({ tool }) => [tool, toolSha(sketchDir, tool)]));
+  const tools = {};
   const stale = [];
   for (const id of ids) {
     const layout = path.join(sketchDir, "src", "world", "park", `${id}.json`);
     const dir = path.join(sketchDir, "assets", "park", id);
     let rebuildRest = false;
-    for (const { tool, meta, hashes, parks = [id] } of STAGES) {
+    for (const { tool, meta, hashes, needs, parks = [id] } of STAGES) {
       if (!parks.includes(id)) continue;
+      if (needs && !(needs in JSON.parse(readFileSync(layout, "utf8")))) continue;
+      tools[tool] ??= toolSha(sketchDir, tool);
       const metaFile = path.join(dir, meta);
       const info = existsSync(metaFile) ? JSON.parse(readFileSync(metaFile, "utf8")) : null;
       const reasons = [];

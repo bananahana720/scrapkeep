@@ -510,6 +510,15 @@ static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictio
 	}
 
 
+# Already broken when the ball arrives: the opening, without the noise and the flying pieces.
+static func stand_open(site: Node3D, state: Dictionary) -> void:
+	var quiet := state.duplicate()
+	quiet["loose_path"] = ""
+	quiet["sound"] = ""
+	break_open(site, quiet)
+	state["opened"] = true
+
+
 static func break_open(
 	site: Node3D,
 	state: Dictionary,

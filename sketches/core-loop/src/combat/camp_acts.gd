@@ -165,9 +165,10 @@ const ACTS := {
 			{"mesh": "keg", "keys": [[0.0, 2.4, 0, 1.18, 0, 0, 0], [0.75, 2.4, 3.6, 1.18, 0, 0, 0], [1.5, 2.4, 0, 1.18, 0, 0, 0], [2.25, 2.4, -3.6, 1.18, 0, 0, 0], [3.0, 2.4, 0, 1.18, 0, 0, 0]]}]},
 }
 # Two of a crew race each other down a slope, once, when the ball comes by.
-# Free ground all the way from `from` to `to`, five metres to either side.
+# Free ground all the way from `from` to `to`, five metres to either side. In the
+# Dam it runs between the two cables that hang across the slope.
 const RACES := {
-	"park_dam": {"from": Vector2(107.0, 285.0), "to": Vector2(107.0, 400.0), "kinds": ["chaser", "chaser"], "waits": "line_up", "act": "derby", "sound": "field_pump_relay_active", "starts_m": 48.0, "sets_up_m": 190.0},
+	"park_dam": {"from": Vector2(107.0, 262.0), "to": Vector2(107.0, 370.0), "kinds": ["chaser", "chaser"], "waits": "line_up", "act": "derby", "sound": "field_pump_relay_active", "starts_m": 48.0, "sets_up_m": 190.0},
 }
 # Everybody the act has no part for stands by and bobs.
 const BYSTANDER := [[0.0, 0, 0, 0, 0, 0, 0], [0.5, 0, 0, 0.12, 0, 0, 5], [1.0, 0, 0, 0, 0, 0, 0], [1.5, 0, 0, 0.12, 0, 0, -5], [2.0, 0, 0, 0, 0, 0, 0]]

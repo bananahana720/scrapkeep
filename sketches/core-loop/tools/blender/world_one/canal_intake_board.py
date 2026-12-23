@@ -23,11 +23,12 @@ TOPS = [3.82, 4.0, 3.9, 3.98, 3.74]
 RAILS = [0.55, 2.05, 3.3]
 THICK = 0.09
 SNAP = 2.25
-# The warning: a triangle with a bar and dot. Each is (colour, width, points).
+# The old warning, in worn cream: red would tell the player to keep off a board that is there to be smashed.
+# Each stroke is (colour, width, points).
 SIGN = [
-    (c.PAINT_RED, 0.22, [(-1.35, 1.45), (0.0, 3.55), (1.35, 1.45), (-1.35, 1.45)]),
-    (c.PAINT_BLACK, 0.24, [(0.0, 2.9), (0.0, 2.15)]),
-    (c.PAINT_BLACK, 0.26, [(0.0, 1.82), (0.0, 1.72)]),
+    (c.PAINT_WHITE, 0.22, [(-1.35, 1.45), (0.0, 3.55), (1.35, 1.45), (-1.35, 1.45)]),
+    (c.PAINT_WHITE, 0.24, [(0.0, 2.9), (0.0, 2.15)]),
+    (c.PAINT_WHITE, 0.26, [(0.0, 1.82), (0.0, 1.72)]),
 ]
 
 
@@ -133,7 +134,7 @@ def whole():
             rail(b, y, -2.46, 2.46)
     b.done(parent=root)
     c.ship(root, "canal_intake_board", "prop", RECIPE,
-           "Five upright planks on three rails; a red triangle warning and a band of slashes, worn; nail heads "
+           "Five upright planks on three rails; a cream triangle warning and a band of slashes, worn; nail heads "
            "with rust under them", "floor, middle; painted face towards -z (upstream)", boxes)
 
 

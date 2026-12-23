@@ -53,6 +53,7 @@ func _run() -> void:
 	await _the_tower_comes_down()
 	await _one_tells_the_next()
 	await _a_hit_wakes_them()
+	await _the_hook_ends_it()
 	await _a_slam_is_heard()
 	await _quiet_gets_closer()
 	await _sent_ones_come()
@@ -174,6 +175,18 @@ func _a_hit_wakes_them() -> void:
 	await _frames(0.1)
 	t.eq("a hit is noticed", heard, ["hit"])
 	t.check("and counts in full", made[1][1].hp < hp)
+
+
+func _the_hook_ends_it() -> void:
+	var made: Array = await _pack(["hooker", "chaser"])
+	made[1][0].drop_everything()
+	t.check("a hook in its side ends the work", not made[1][0].is_at_work())
+	var up: Vector3 = made[1][1].global_position + Vector3.UP * 6.0
+	for i in 20:
+		made[1][1].hang(up, Basis.IDENTITY, 1.0 / Engine.physics_ticks_per_second)
+		await physics_frame
+	t.check("and what is lifted stays where it is held", made[1][1].global_position.distance_to(up) < 0.05)
+	made[1][1].unhang(Vector3.ZERO)
 
 
 func _a_slam_is_heard() -> void:

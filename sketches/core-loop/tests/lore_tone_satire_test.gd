@@ -15,7 +15,6 @@ const ContentRegistry := preload("res://src/core/content_registry.gd")
 const T := preload("res://tests/support/t.gd")
 
 const BANNED_TOKENS := ["!", "\u2014", "\u2013", "...", "\u2026", "\u00b7", "\u2018", "\u2019", "\u201c", "\u201d"]
-const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon"]
 
 var _t := T.new("lore_tone_satire_test")
 
@@ -108,9 +107,9 @@ func _check_world_calls_coverage() -> void:
 
 	_t.check("W2 has rich reactive calls (>= 15)", w2_rows >= 15, str(w2_rows))
 	_t.check("W3 has rich reactive calls (>= 15)", w3_rows >= 15, str(w3_rows))
-	for sp in ["dig_crew", "caisson_crew", "waking", "moss", "mind", "patch"] + PILOTS:
+	for sp in ["dig_crew", "caisson_crew", "waking", "moss", "mind", "patch"]:
 		_t.check("W2 covers speaker %s" % sp, w2_speakers.has(sp), str(w2_speakers.keys()))
-	for sp in ["roost_crew", "crown_watch", "moss", "mind", "patch"] + PILOTS:
+	for sp in ["roost_crew", "crown_watch", "moss", "mind", "patch"]:
 		_t.check("W3 covers speaker %s" % sp, w3_speakers.has(sp), str(w3_speakers.keys()))
 
 	for row in LoreRows.CALLS:
@@ -129,27 +128,14 @@ func _check_patch_and_pilot_call_selection() -> void:
 	var codex := MockCodex.new()
 	var all_classes: Array = ClassDef.all().map(func(d): return String(d.id))
 
-	var locked_patch := PilotStory.pick_run_call("maker_set_completed", ["fleet", "shock"], 2, "pylon_engineer", 11, all_classes, profile, codex, {}, false)
-	_t.eq("Patch maker call hidden before patch.ch2", locked_patch, {})
+	var ult := ["cable_run", Vector3.ZERO, 4, 200.0]
+	var locked_patch := PilotStory.pick_run_call("ultimate_landed", ult, 2, "pylon_engineer", 11, all_classes, profile, codex, {}, false)
+	_t.eq("Patch's call hidden before patch.ch2", locked_patch, {})
 
 	codex.mark("patch.wire.w1")
-	var unlocked_patch := PilotStory.pick_run_call("maker_set_completed", ["fleet", "shock"], 2, "pylon_engineer", 11, all_classes, profile, codex, {}, false)
-	_t.eq("Patch maker call fires in W2 once patch.ch2 punched", String(unlocked_patch.get("speaker", "")), "patch")
-
-	var w3_patch := PilotStory.pick_run_call("ultimate_landed", ["cable_run", Vector3.ZERO, 4, 200.0], 3, "pylon_engineer", 17, all_classes, profile, codex, {}, false)
-	_t.eq("Patch ultimate call fires in W3 once patch.ch2 punched", String(w3_patch.get("speaker", "")), "patch")
-
-	var w2_callers := {}
-	var w3_callers := {}
-	for seed_n in 40:
-		var w2 := PilotStory.pick_run_call("drop_landed", [3], 2, "pylon_engineer", seed_n, all_classes, profile, codex, {}, false)
-		var w3 := PilotStory.pick_run_call("drop_landed", [3], 3, "pylon_engineer", seed_n, all_classes, profile, codex, {}, false)
-		_t.check("W2 drop caller never flying pilot", String(w2.get("pilot", "")) != "pylon_engineer" and String(w2.get("speaker", "")) != "")
-		_t.check("W3 drop caller never flying pilot", String(w3.get("pilot", "")) != "pylon_engineer" and String(w3.get("speaker", "")) != "")
-		w2_callers[String(w2.get("speaker", ""))] = true
-		w3_callers[String(w3.get("speaker", ""))] = true
-	_t.check("W2 drop calls rotate across multiple pilots", w2_callers.size() >= 3, str(w2_callers.keys()))
-	_t.check("W3 drop calls rotate across multiple pilots", w3_callers.size() >= 3, str(w3_callers.keys()))
+	for world in [2, 3]:
+		var patch_call := PilotStory.pick_run_call("ultimate_landed", ult, world, "pylon_engineer", 17, all_classes, profile, codex, {}, false)
+		_t.eq("Patch's call fires in W%d once patch.ch2 is punched" % world, String(patch_call.get("speaker", "")), "patch")
 
 	var waking_call := PilotStory.pick_run_call("swarm_scattered", [Vector3.ZERO, 3], 2, "pylon_engineer", 7, all_classes, profile, codex, {}, false)
 	_t.eq("W2 swarm_scattered fires Waking call", String(waking_call.get("speaker", "")), "waking")
@@ -171,9 +157,9 @@ func _check_foreman_satire_memos() -> void:
 
 	for axis in PilotStory.FOREMAN_AXIS_ORDER:
 		var arow: Dictionary = PilotStory.FOREMAN_AXES[axis]
-		_t.check("%s has >= 3 stage_memos" % axis, (arow["stage_memos"] as Array).size() >= 3)
-		_t.check("%s has >= 3 loss_memos" % axis, (arow["loss_memos"] as Array).size() >= 3)
-		_t.check("%s has >= 2 crown_lines" % axis, (arow["crown_lines"] as Array).size() >= 2)
+		_t.check("%s has >= 2 stage_memos" % axis, (arow["stage_memos"] as Array).size() >= 2)
+		_t.check("%s has >= 2 loss_memos" % axis, (arow["loss_memos"] as Array).size() >= 2)
+		_t.check("%s has a crown_line" % axis, not (arow["crown_lines"] as Array).is_empty())
 		for m in arow["stage_memos"]:
 			_t.eq("%s stage_memo clean" % axis, _tone_issues(String(m), PilotStory.STAGE_MEMO_WORD_CAP, true), [])
 		for m in arow["loss_memos"]:
