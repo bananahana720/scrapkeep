@@ -383,7 +383,7 @@ func _step_camp() -> void:
 		return
 	var from := Time.get_ticks_usec()
 	var up: bool = camp_hub.build_a_little()
-	while not up and Time.get_ticks_usec() - from < FRAME_USEC:
+	while not up and not camp_hub.only_waits() and Time.get_ticks_usec() - from < FRAME_USEC:
 		up = camp_hub.build_a_little()
 	screens.sync_play_waiting(not up, camp_hub.how_built(), CAMP_WAIT)
 	if up:
