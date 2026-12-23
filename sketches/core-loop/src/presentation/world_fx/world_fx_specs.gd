@@ -382,17 +382,17 @@ const OVERLAYS := {
 }
 
 const HOOKS := {
-	"ball_splash": {"effects": ["spill_splash_crown", "spill_splash_ring"], "word": "SPLOSH"},
-	"surge_splash": {"effects": ["spill_surge_crown"], "word": ""},
-	"water_burst": {"effects": ["spill_burst_drops", "spill_burst_skirt"], "word": ""},
-	"relay_quarter": {"effects": ["relay_ring_tick"], "word": ""},
-	"relay_stake": {"effects": ["relay_stake_flare", "relay_stake_sparks"], "word": "RAISE"},
-	"relay_full": {"effects": ["relay_full_burst", "relay_full_ring"], "word": "KA-CHUNK"},
-	"modifier_shown": {"effects": ["mod_announce_burst"], "word": ""},
-	"secret_found": {"effects": ["secret_found_confetti", "secret_found_glints"], "word": "OOH"},
-	"find_taken": {"effects": ["secret_found_confetti", "secret_found_glints"], "word": ""},
-	"title_slam": {"effects": ["title_slam_lines", "title_slam_puffs"], "word": ""},
-	"summary_win": {"effects": ["summary_win_popper", "summary_win_sparks"], "word": "PAID"},
+	"ball_splash": {"effects": ["spill_splash_crown", "spill_splash_ring"]},
+	"surge_splash": {"effects": ["spill_surge_crown"]},
+	"water_burst": {"effects": ["spill_burst_drops", "spill_burst_skirt"]},
+	"relay_quarter": {"effects": ["relay_ring_tick"]},
+	"relay_stake": {"effects": ["relay_stake_flare", "relay_stake_sparks"]},
+	"relay_full": {"effects": ["relay_full_burst", "relay_full_ring"]},
+	"modifier_shown": {"effects": ["mod_announce_burst"]},
+	"secret_found": {"effects": ["secret_found_confetti", "secret_found_glints"]},
+	"find_taken": {"effects": ["secret_found_confetti", "secret_found_glints"]},
+	"title_slam": {"effects": ["title_slam_lines", "title_slam_puffs"]},
+	"summary_win": {"effects": ["summary_win_popper", "summary_win_sparks"]},
 }
 
 const GRAIN_DEFAULT := {"amount": [0.85, 1.0], "size": [0.92, 1.08], "speed": [0.92, 1.08]}
