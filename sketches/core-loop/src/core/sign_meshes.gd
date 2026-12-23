@@ -40,7 +40,8 @@ static func cage(size: float) -> ArrayMesh:
 	return PropMeshes.cached_mesh("crew_sign_cage:%.2f" % size, _cut_cage.bind(size))
 
 
-# A crew's caged lamp on a short post, its foot at the origin and sunk far enough to stand on a slope.
+# A crew's caged lamp on a short post, its foot at the origin and sunk far enough to stand on a slope. No shadow: it
+# is a small light by the road, and every caster costs a draw in each shadow pass.
 static func lamp_post(height: float) -> Node3D:
 	var made := Node3D.new()
 	var size := 0.24
@@ -59,6 +60,8 @@ static func lamp_post(height: float) -> Node3D:
 		view.material_override = part[2]
 		view.position.y = height + size * 1.4
 		made.add_child(view)
+	for view: MeshInstance3D in made.get_children():
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return made
 
 
