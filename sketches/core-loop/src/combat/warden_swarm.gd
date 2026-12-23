@@ -50,6 +50,10 @@ var _lamp_ram_frame := -100
 var _listening := false
 
 
+func install(warden) -> void:
+	Caisson.mark(warden)
+
+
 # A caisson's pool lies in the layout's bowl, a metre under its floor.
 static func caisson_floor(nest_y: float, bowl: Vector2) -> float:
 	return nest_y - bowl.y - 1.0

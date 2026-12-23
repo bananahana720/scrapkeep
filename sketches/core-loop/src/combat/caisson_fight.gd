@@ -73,6 +73,16 @@ var _keys_thrown := Vector3.ZERO
 var _keys_back := -1.0
 
 
+# The guide beacon stands in the middle of the bowl, where the plate to strike is. Unmarked it reads
+# as the thing to hit. Flow reads the mark as the park is entered. False is the proof's planted fault.
+static var hides_beacon := true
+
+
+static func mark(warden) -> void:
+	if hides_beacon and rows(warden).size() == 3:
+		warden.set_meta("hides_beacon", true)
+
+
 static func rows(warden) -> Array:
 	if warden.fleet == null or not warden.spec.get("park_landmark", false):
 		return []
