@@ -28,6 +28,8 @@ const BITE := 0.35
 const CALM_SHARE := 0.3
 
 var indexed := false
+# How far a thing is shoved each time it goes up.
+var shoved_m := SHOVED_M
 var _props: Array = []
 var _live := {}
 # Those the ball is still in: each answers once per visit.
@@ -78,6 +80,12 @@ func index(instances: Array, eligible: Callable, views: Array) -> void:
 				_own(by_key.get(PropKicks.key_of(members[i]["pos"]), -1), [view.multimesh, i], view.multimesh.mesh)
 		elif view is MeshInstance3D and not view.has_meta("dress_member_pos"):
 			_own(by_key.get(PropKicks.key_of(view.position), -1), [view], (view as MeshInstance3D).mesh)
+	indexed = true
+
+
+# One thing drawn as a node of its own, in the metres it stands in.
+func adopt(node: Node3D, box: AABB) -> void:
+	_props.append({"base": node.transform, "now": node.transform, "first": node.position, "box": box, "slots": [[node]], "tags": []})
 	indexed = true
 
 
@@ -165,7 +173,7 @@ func _run(id: int, delta: float, ball: Vector3, radius: float) -> float:
 	var from: Transform3D = move["from"]
 	var pivot: Vector3 = move["pivot"]
 	var turn := Basis(move["axis"] as Vector3, float(move["angle"]))
-	var going := SHOVED_M * minf(t / float(move["up_s"]), 1.0)
+	var going := shoved_m * minf(t / float(move["up_s"]), 1.0)
 	var first: Vector3 = prop["first"]
 	var shoved := (from.origin + (move["push"] as Vector3) * going - first).limit_length(SHOVED_MAX_M)
 	var slid := first + shoved - from.origin
