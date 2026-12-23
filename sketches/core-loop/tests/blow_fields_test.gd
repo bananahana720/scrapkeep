@@ -5,6 +5,8 @@ extends SceneTree
 
 const RunState := preload("res://src/core/run_state.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("blow_fields_test")
@@ -37,6 +39,38 @@ func _hit(name: String, run: RunState, amount: float) -> Dictionary:
 	return blow
 
 
+# What a blow shows and sounds like, asked while it is told: a lot starts at 0.45 of the stage's ordinary hit.
+func _steps() -> void:
+	var run := _run(false)
+	var levels := []
+	run.events.player_blow.connect(func(blow: Dictionary): levels.append(LandingBook.hurt_of(run, blow)))
+	var told := func(amount: float) -> int:
+		levels.clear()
+		run.damage(amount, "test")
+		return levels[0] if levels.size() == 1 else -1
+	for stage in range(1, LandingBook.STAGES.size() + 1):
+		run.stage = stage
+		run.hp = 1000.0
+		var ordinary := DamageRule.ordinary(LandingBook.hit_share(stage))
+		_t.eq("stage %d: 0.44 of an ordinary hit is a little" % stage, told.call(ordinary * 0.44), DamageRule.Hurt.LITTLE)
+		_t.eq("stage %d: 0.46 is a lot" % stage, told.call(ordinary * 0.46), DamageRule.Hurt.LOT)
+		run.armor_mode = true
+		run.mass = 100.0 * run.scrap_per_hp
+		run.armour_share = DamageRule.ARMOUR_SHARE
+		_t.eq("stage %d: an ordinary hit behind armour is a lot" % stage, told.call(ordinary), DamageRule.Hurt.LOT)
+		run.armour_share = 1.0
+		_t.eq("stage %d: one the armour pays alone is nothing" % stage, told.call(ordinary), DamageRule.Hurt.NONE)
+		run.armor_mode = false
+	var least := DamageRule.ordinary(LandingBook.hit_share(run.stage)) * 0.1
+	run.hp = 500.0
+	run.death_save_hook = func(): return 30.0
+	run.hp = 2.0
+	_t.eq("a blow a death save catches is a lot, though 2 health were left", told.call(least + 2.0), DamageRule.Hurt.LOT)
+	_t.eq("and the next little one is little again", told.call(least), DamageRule.Hurt.LITTLE)
+	run.hp = 2.0
+	_t.eq("the blow that ends the run is a lot, though 2 health were left", told.call(least + 2.0), DamageRule.Hurt.LOT)
+
+
 func _initialize() -> void:
 	var bare := _run(false)
 	_hit("bare blow", bare, 20.0)
@@ -52,4 +86,5 @@ func _initialize() -> void:
 
 	run.deflect_hook = func(_source: String): return true
 	_hit("deflected blow", run, 8.0)
+	_steps()
 	quit(_t.verdict())
