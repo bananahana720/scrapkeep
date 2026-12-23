@@ -29,6 +29,7 @@ func _run() -> void:
 		await _missed(stage)
 		await _rolling(stage)
 		await _nobody(stage)
+		await _crowded(stage)
 	t.eq("two parks have a place to stay", parks, 2)
 	await _waves()
 	g.free()
@@ -67,10 +68,10 @@ func _of(step: int) -> Dictionary:
 	return _groups().filter(func(group): return int(group.from_step) == step)[0]
 
 
-# Ordinary machines round the ball until the director sends no more of them.
-func _fill(ball: Vector3) -> void:
-	for i in 60:
-		if g.world.director_held() >= g.world.director.cap():
+# Ordinary machines round the ball until the director sends no more of them, or up to a number.
+func _fill(ball: Vector3, most: int = g.world.director.cap()) -> void:
+	for i in most * 2:
+		if g.world.director_held() >= most:
 			return
 		var way := Vector2.from_angle(i * 2.4) * RING_M
 		var spot := _on_ground([ball.x + way.x, ball.z + way.y])
@@ -145,6 +146,19 @@ func _nobody(stage: int) -> void:
 		director.break_home("last_" + kind)
 	t.check("stage %d: and with every camp broken nobody is left to raise it for" % stage, not _place().can_raise() and not _place().raise()
 		and _place().step == 1)
+
+
+# So many machines that nobody more may come: the hit raises nothing, and the ordinary ones on their way still come.
+func _crowded(stage: int) -> void:
+	var at := await _beside(stage)
+	var director = g.world.director
+	director.arrivals.clear()
+	var asked: int = director.request_arrivals("chaser", 3, Vector2(at.x, at.z), Vector2.RIGHT)
+	_fill(at, director.total_cap())
+	t.check("stage %d: the park holds all it can" % stage, asked > 0 and g.world.director_held() >= director.total_cap(),
+		"%d of %d, %d on their way" % [g.world.director_held(), director.total_cap(), asked])
+	t.check("stage %d: a hit in a park that holds all it can raises nothing" % stage, not _place().raise() and _place().step == 0)
+	t.eq("stage %d: and the ordinary machines on their way still come" % stage, director.arrivals.size(), asked)
 
 
 # The next wave after the row's time, the same at every rate, and only for the machines that are gone.
