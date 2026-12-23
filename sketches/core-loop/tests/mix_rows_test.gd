@@ -87,6 +87,8 @@ func _pressed(db: float, comp: Dictionary) -> float:
 func _loud_stays_loud() -> void:
 	var wrong := range(-24, 6).filter(func(db): return _pressed(db + 1.0, MixRows.SFX_COMP) <= _pressed(db, MixRows.SFX_COMP) + 0.25)
 	_check("a louder effect comes out louder", wrong.is_empty(), str(wrong))
+	wrong = range(-24, 6).filter(func(db): return _pressed(db + 1.0, MixRows.MASTER_COMP) <= _pressed(db, MixRows.MASTER_COMP) + 0.25)
+	_check("a louder moment comes out louder at the end of the chain", wrong.is_empty(), str(wrong))
 	var weak: Array = SfxBank.DANGER_SOUNDS.filter(func(id): return SfxBank.trim_db(id) - float(SfxBank.TRIM_DB.get(id, -8.0)) + float(MixRows.BUS_DB["SFX"]) < -6.0)
 	_check("a quiet warning is as loud as on a bus at -6 dB", weak.is_empty(), str(weak))
 	var audio = _game.presentation.audio

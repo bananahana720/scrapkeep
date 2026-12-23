@@ -5,7 +5,7 @@ const BUS_DB := {"Music": -1.0, "SFX": -9.0, "UI": -8.0, "Ambient": -7.0}
 # Godot's compressor reads twice the overshoot: from a ratio of about 1.9 on, a louder sound comes out quieter.
 const SFX_COMP := {"threshold_db": -6.0, "ratio": 1.3, "attack_us": 3000.0, "release_ms": 120.0, "gain_db": 0.0}
 const SFX_CEILING_DB := -2.0
-const MASTER_COMP := {"threshold_db": -14.0, "ratio": 2.5, "attack_us": 8000.0, "release_ms": 200.0, "gain_db": 0.0}
+const MASTER_COMP := {"threshold_db": -8.0, "ratio": 1.5, "attack_us": 8000.0, "release_ms": 200.0, "gain_db": 0.0}
 const MASTER_CEILING_DB := -1.5
 
 const STATES := {
