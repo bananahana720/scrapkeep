@@ -88,15 +88,16 @@ func _roll_until_beside(flock: FloatFlock, pace: float, hz := 60) -> void:
 # How many the chase camera sees behind a ball that rolls along +z, at its narrowest: 65 degrees high, 7.7 m behind
 # the ball, 4 m above it, 0.3 rad down. least_px: smaller than that
 # across does not count, because nobody could tell what it is.
-func _seen(flock: FloatFlock, least_px: float) -> int:
+func _seen(flock: FloatFlock, least_px: float, high_deg := 65.0) -> int:
 	var eye := _eye()
+	var open := tan(deg_to_rad(high_deg * 0.5))
 	var n := 0
 	for tin in flock.tins:
 		var at := eye.affine_inverse() * tin.pos
-		var across := FloatFlock.RADIUS * VIEW.y / tan(deg_to_rad(32.5)) / -at.z
+		var across := FloatFlock.RADIUS * VIEW.y / open / -at.z
 		if at.z > -1.0 or at.z < -60.0 or across < least_px:
 			continue
-		var on := Vector2(at.x, -at.y) / -at.z / tan(deg_to_rad(32.5)) * VIEW.y * 0.5 + VIEW * 0.5
+		var on := Vector2(at.x, -at.y) / -at.z / open * VIEW.y * 0.5 + VIEW * 0.5
 		if Rect2(Vector2.ZERO, VIEW).has_point(on) and not COVERED.any(func(r: Rect2) -> bool: return r.has_point(on)):
 			n += 1
 	return n
@@ -660,7 +661,8 @@ func _the_goodbye_is_seen(hz: int, pace: float, least_s: float) -> void:
 				told["near"] = minf(told["near"], tin.pos.distance_to(_ball - Vector3.UP))
 		var all := flock.tins
 		flock.tins = waving
-		told["seen"] += 1.0 / hz if _seen(flock, TOLD_PX) >= 2 else 0.0
+		# At speed the camera opens to 85 degrees, and whoever is ahead looks smaller.
+		told["seen"] += 1.0 / hz if mini(_seen(flock, TOLD_PX), _seen(flock, TOLD_PX, 85.0)) >= 2 else 0.0
 		flock.tins = all)
 	var what := "a goodbye at %d m/s, %d Hz" % [pace, hz]
 	_t.check(what + ": two or more are seen ahead, waving", told["seen"] >= least_s, "%.2f s" % told["seen"])

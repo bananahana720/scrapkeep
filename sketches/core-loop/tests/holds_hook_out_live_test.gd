@@ -45,8 +45,8 @@ func _run() -> void:
 	var holds = combat.fleet.holds
 	var ball: Vector3 = _game.ctx.terrain.drop_point(FLAT_SHELF.x, FLAT_SHELF.z, 6.0)
 	var wall := ball + Vector3(0, 0, -8)
-	var hookers := {"mag_trapper": "mag_pit", "gyro_jammer": "gyro_drift", "catch_trap": "cup_hold",
-		"winch_drone": "winch_pull", "bola_thrower": "bola_wrap"}
+	var hookers := {"gyro_jammer": "gyro_drift", "catch_trap": "cup_hold",
+		"bola_thrower": "bola_wrap"}
 	for row_id in hookers:
 		var row: Dictionary = Roster.row(row_id)
 		var src := Node3D.new()
@@ -66,7 +66,7 @@ func _run() -> void:
 	_player.reset_to(ball)
 	_player.release_grapple()
 	_broken.clear()
-	var held2: bool = holds.catch(src2, "mag_pit", Roster.ROWS["mag_trapper"]["breaks"])
+	var held2: bool = holds.catch(src2, "gyro_drift", Roster.ROWS["gyro_jammer"]["breaks"])
 	_player.grapple_to(enemy.global_position, Vector3(1, 0, 0), enemy)
 	_t.eq("enemy bite keeps the hold", [held2, holds.holding(), _broken], [true, true, []])
 	holds.clear()

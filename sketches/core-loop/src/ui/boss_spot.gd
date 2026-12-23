@@ -25,13 +25,18 @@ const NEAR_M := 8.0
 const NEAR_RELEASE_M := 10.0
 # A ring that gave way to the ball comes back only once it stands this far clear of it.
 const CLEAR := 14.0
+# The same for one that gave way to the words of a find.
+const WORDS_CLEAR := 24.0
 
 var _at := Vector2.ZERO
 var _r := RADIUS.x
 var _guard := 0.0
 var _open := 0.0
 var _there := 0.0
+# The words of the finds at the gates, as rectangles on the screen: the player chooses by them.
+var find_words := Callable()
 var _waiting := false
+var _off_words := false
 var _close := false
 var _ring := 1.0
 
@@ -65,10 +70,22 @@ static func too_near(metres: float, was: bool) -> bool:
 
 # The room the open mark takes, arrowheads and their bob included. Empty while it is not open.
 func mark_box() -> Rect2:
-	if not shown() or not open():
-		return Rect2()
-	var up := _r * 2.1 + 24.0
-	return Rect2(_at - Vector2(_r + RIM, up), Vector2((_r + RIM) * 2.0, up + _r + RIM))
+	return _room() if shown() and open() else Rect2()
+
+
+func _room() -> Rect2:
+	return room_of(_at, _r)
+
+
+static func room_of(at: Vector2, r: float) -> Rect2:
+	var up := r * 2.1 + 24.0
+	return Rect2(at - Vector2(r + RIM, up), Vector2((r + RIM) * 2.0, up + r + RIM))
+
+
+# A mark that has left the words comes back only once it stands well clear of them.
+static func over_words(room: Rect2, words: Array[Rect2], was: bool) -> bool:
+	var grown := room.grow(WORDS_CLEAR if was else 0.0)
+	return words.any(func(rect: Rect2) -> bool: return rect.intersects(grown))
 
 
 # A plate that would lie across the mark stands on top of it.
@@ -93,7 +110,8 @@ func step(delta: float, body: Node3D, cam: Camera3D, guard: float, left: float, 
 			if ball.has_area() and left > 0.0 and apart < 0.0:
 				_at = clear_of(_at, ball.get_center(), ball.size.x * 0.5 + _r + RIM)
 			_close = ball_at.is_finite() and too_near(ball_at.distance_to(place), _close)
-			wanted = get_viewport_rect().has_point(_at) and not _waiting
+			_off_words = find_words.is_valid() and over_words(_room(), find_words.call(), _off_words)
+			wanted = get_viewport_rect().has_point(_at) and not _waiting and not _off_words
 			_guard = guard
 			_open = left
 	var was := _there

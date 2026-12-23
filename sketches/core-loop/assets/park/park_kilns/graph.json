@@ -1,0 +1,312 @@
+{
+  "bake_sha256": "1b9f35427aca75050bcb46452e7c5972cef28b1c9675ebdadcd1cf4e57b5dbd8",
+  "beacon_ok": false,
+  "breaches": [
+    {
+      "action": "fix",
+      "detail": "0 hidden pockets, want 1",
+      "pocket": "park",
+      "rule": "count"
+    },
+    {
+      "action": "fix",
+      "detail": "0 risk pockets, want 1 to 2",
+      "pocket": "park",
+      "rule": "count"
+    },
+    {
+      "action": "fix",
+      "detail": "a enemy_camp is none of on-line, reward or risk",
+      "pocket": "hall_camp",
+      "rule": "count"
+    },
+    {
+      "action": "move",
+      "detail": "within 40 m of the door: home salt_rakers (site salt_hill)",
+      "pocket": "rake_camp",
+      "rule": "clear_ring"
+    },
+    {
+      "action": "move",
+      "detail": "within 40 m of the door: home hall_lamps (site scorched_bank)",
+      "pocket": "hall_camp",
+      "rule": "clear_ring"
+    },
+    {
+      "action": "fix",
+      "detail": "128 m from the beacon, want at least 320",
+      "pocket": "gate_cache",
+      "rule": "beacon"
+    },
+    {
+      "action": "log",
+      "detail": "detour 120 m from the line to the pay point, want 150 to 600",
+      "pocket": "gate_cache",
+      "rule": "detour"
+    }
+  ],
+  "bytes": 1522800,
+  "edges": 306201,
+  "files": {
+    "deposits.bin": "9a018095998d192588f654a24cab9c7fba4cc6886a04e8d88bcb450f3a8c5289"
+  },
+  "first_failed": "beacon_ok",
+  "flags": {
+    "deck": 0,
+    "door_ok": 39467,
+    "line": 252,
+    "open": 40401,
+    "sight_ok": 6703,
+    "under": 0
+  },
+  "full_visit_m": 1976,
+  "full_visit_ratio": "1.861",
+  "graph_sha256": "aeb96da2bd342c9cde97518646ac847c0d97a43c7ed87c6c7ccc8502a094511f",
+  "line_errors": [],
+  "line_path_nodes": 129,
+  "longest_est_m": 2331,
+  "map": "park_kilns",
+  "nodes": 40401,
+  "park_sha256": "c8dfc1585c36ebe16d4bea59d003937a89396d127d941471f9d9e39e6d832e34",
+  "pockets": [
+    {
+      "clear_ring": [
+        "home salt_rakers (site salt_hill)"
+      ],
+      "d_landmark": 771,
+      "d_spawn": 444,
+      "detour_m": 203,
+      "door_at": [
+        -208,
+        -232
+      ],
+      "door_m": 203,
+      "flags": [
+        "open",
+        "door_ok",
+        "sight_ok"
+      ],
+      "id": "rake_camp",
+      "kind": "enemy_camp",
+      "nearest_door": -1,
+      "nearest_door_id": "",
+      "pay_named": "",
+      "pay_rarities": [
+        "common"
+      ],
+      "role": "online",
+      "sight_ok": true,
+      "site": "salt_hill"
+    },
+    {
+      "clear_ring": [
+        "home hall_lamps (site scorched_bank)"
+      ],
+      "d_landmark": 656,
+      "d_spawn": 531,
+      "detour_m": 177,
+      "door_at": [
+        160,
+        -128
+      ],
+      "door_m": 177,
+      "flags": [
+        "open",
+        "door_ok",
+        "sight_ok"
+      ],
+      "id": "hall_camp",
+      "kind": "enemy_camp",
+      "nearest_door": -1,
+      "nearest_door_id": "",
+      "pay_named": "",
+      "pay_rarities": [
+        "rare"
+      ],
+      "role": "extra",
+      "sight_ok": true,
+      "site": "scorched_bank"
+    },
+    {
+      "clear_ring": [],
+      "d_landmark": 128,
+      "d_spawn": 1190,
+      "detour_m": 120,
+      "door_at": [
+        0,
+        568
+      ],
+      "door_m": 120,
+      "flags": [
+        "open",
+        "door_ok",
+        "sight_ok"
+      ],
+      "id": "gate_cache",
+      "kind": "cracked_cache",
+      "nearest_door": 656,
+      "nearest_door_id": "box_cache",
+      "pay_named": "",
+      "pay_rarities": [
+        "rare"
+      ],
+      "role": "reward",
+      "sight_ok": true,
+      "site": "gate_room"
+    },
+    {
+      "clear_ring": [],
+      "d_landmark": 528,
+      "d_spawn": 653,
+      "detour_m": 163,
+      "door_at": [
+        -160,
+        -8
+      ],
+      "door_m": 163,
+      "flags": [
+        "open",
+        "door_ok",
+        "sight_ok"
+      ],
+      "id": "box_cache",
+      "kind": "cracked_cache",
+      "nearest_door": 656,
+      "nearest_door_id": "gate_cache",
+      "pay_named": "",
+      "pay_rarities": [
+        "rare"
+      ],
+      "role": "reward",
+      "sight_ok": true,
+      "site": "box_yard"
+    }
+  ],
+  "reward_ratio": "0.867",
+  "ride_edges": 0,
+  "routes": {
+    "glass": [],
+    "main": [],
+    "salt": []
+  },
+  "schema": "scrapkeep-park-graph/1",
+  "spawn": {
+    "d_landmark": -1,
+    "farther_share": "0.000",
+    "ok": false,
+    "run": false
+  },
+  "spawn_beacon_m": 1062,
+  "spawn_beacon_share": "0.456",
+  "stage_checked": [
+    "beacon_ok"
+  ],
+  "targets": [
+    {
+      "name": "full_visit_ratio",
+      "ok": true,
+      "target": "at most 3.0",
+      "value": 1.861
+    }
+  ],
+  "tool_sha256": "dafb5ecb1785fe25f40e98cdc3fe50db767e227d9533d16114603088bdebcabb",
+  "zones": {
+    "anchors": [
+      {
+        "cost": 915.3,
+        "d_landmark": 435.3,
+        "name": "small_kiln_5",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 778.6,
+        "d_landmark": 566.6,
+        "name": "small_kiln_1",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 768.7,
+        "d_landmark": 549.2,
+        "name": "small_kiln_4",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 739.3,
+        "d_landmark": 639.6,
+        "name": "small_kiln_3",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 710.5,
+        "d_landmark": 685.3,
+        "name": "small_kiln_2",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 590.8,
+        "d_landmark": 753.8,
+        "name": "small_kiln_7",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 554.1,
+        "d_landmark": 601.1,
+        "name": "west_pan_11",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 491.0,
+        "d_landmark": 684.3,
+        "name": "west_pan_5",
+        "on_route": false,
+        "rank": 1,
+        "viable": true
+      },
+      {
+        "cost": 488.8,
+        "d_landmark": 648.1,
+        "name": "glass_hall_lip",
+        "on_route": false,
+        "rank": 2,
+        "viable": true
+      },
+      {
+        "cost": 417.5,
+        "d_landmark": 715.4,
+        "name": "west_pan_2",
+        "on_route": false,
+        "rank": 3,
+        "viable": true
+      },
+      {
+        "cost": 391.9,
+        "d_landmark": 816.5,
+        "name": "small_kiln_6",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      }
+    ],
+    "count": 49,
+    "crossings": {
+      "drop": 11,
+      "ride": 0,
+      "walk": 99
+    },
+    "hidden": []
+  }
+}

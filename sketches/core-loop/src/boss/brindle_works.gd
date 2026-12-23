@@ -38,7 +38,8 @@ const SMASH_HOP := 4.0
 # The machine itself reminds an idle player at 20 s. Only when that did not help is the player stuck.
 # The clock stands still while a mark warns, and the later phases warn far more often, so their waits are shorter.
 const STUCK_S := [30.0, 30.0, 15.0, 15.0, 30.0]
-const QUOTAS := [0, 4, 4, 4]
+# A crash takes the player far longer to earn than a hit in the phases before.
+const QUOTAS := [0, 4, 4, 3]
 const WALL_NEAR := 5.0
 const LAMP_BOW := Vector3(0.0, 5.1, -6.2)
 const LAMP_FURNACE := Vector3(0.0, 16.2, 3.0)

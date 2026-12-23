@@ -6,6 +6,7 @@ const BOLD_PATH := "res://assets/fonts/BarlowSemiCondensed-Bold.ttf"
 # Letters the family lacks, then the pips and shapes neither has.
 const SPARE_PATH := "res://assets/fonts/NotoSans-Bold.ttf"
 const MARKS_PATH := "res://assets/fonts/NotoSansMono-Bold.ttf"
+const HANDWRITING_PATH := "res://assets/fonts/Kalam-Regular.ttf"
 const FIGURES := "figures"
 const HAND_FACES := [
 	{"words": BOLD_PATH, "numbers": FIGURES},
@@ -25,6 +26,11 @@ static func mono() -> Font:
 	return _face(FIGURES)
 
 
+# What somebody wrote with a pencil. Never for a sign or a menu.
+static func handwriting() -> Font:
+	return _face(HANDWRITING_PATH)
+
+
 static func face(hand: int, numbers := false) -> Font:
 	return _face(HAND_FACES[hand]["numbers" if numbers else "words"])
 
@@ -40,7 +46,7 @@ static func _face(path: String) -> Font:
 
 
 static func vendored() -> bool:
-	for path in [BOLD_PATH, SPARE_PATH, MARKS_PATH]:
+	for path in [BOLD_PATH, SPARE_PATH, MARKS_PATH, HANDWRITING_PATH]:
 		if _face(path) == ThemeDB.fallback_font:
 			return false
 	return true

@@ -55,7 +55,8 @@ void fragment() {
 	water = mix(water, curb, training_lip * 0.58);
 	vec3 base = mix(tell_col, water, live);
 	ALBEDO = mix(base, ink_col, edge * 0.78);
-	ALPHA = chase_coverage(VERTEX, VIEW_MATRIX) * clamp(opacity + (foam * 0.20 + edge * 0.22 + training_lip * 0.16) * live, 0.0, 0.96);
+	// The warning lies on the ground and never fades; only the running water may.
+	ALPHA = mix(1.0, chase_coverage(VERTEX, VIEW_MATRIX), live) * clamp(opacity + (foam * 0.20 + edge * 0.22 + training_lip * 0.16) * live, 0.0, 0.96);
 }"""
 	var mat := ShaderMaterial.new()
 	mat.shader = _sheet_shader

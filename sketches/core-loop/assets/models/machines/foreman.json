@@ -1,0 +1,346 @@
+{
+ "parts": {
+  "ForemanBody": [
+   "",
+   0.0,
+   0.5,
+   -0.0
+  ],
+  "WheelFL": [
+   "ForemanBody",
+   -0.8,
+   0.32,
+   -0.45
+  ],
+  "WheelFR": [
+   "ForemanBody",
+   0.8,
+   0.32,
+   -0.45
+  ],
+  "WheelRL": [
+   "ForemanBody",
+   -0.8,
+   0.32,
+   0.45
+  ],
+  "WheelRR": [
+   "ForemanBody",
+   0.8,
+   0.32,
+   0.45
+  ],
+  "ForemanClock": [
+   "ForemanBody",
+   0.0,
+   3.4,
+   -0.0
+  ],
+  "ForemanHand": [
+   "ForemanClock",
+   0.0,
+   4.45,
+   -0.295
+  ],
+  "ForemanHorn": [
+   "ForemanClock",
+   0.0,
+   5.5,
+   -0.0
+  ],
+  "Look": [
+   "ForemanBody",
+   0.0,
+   2.72,
+   -0.62
+  ]
+ },
+ "poses": {
+  "rest": {},
+  "notice": {
+   "ForemanClock": [
+    0,
+    0.08,
+    0,
+    0.0,
+    0.10453,
+    -0.0,
+    0.99452
+   ],
+   "ForemanHand": [
+    0,
+    0,
+    0,
+    0.0,
+    0.0,
+    -0.25882,
+    0.96593
+   ]
+  },
+  "windup": {
+   "ForemanBody": [
+    0,
+    -0.06,
+    0,
+    0.06105,
+    0.0,
+    -0.0,
+    0.99813
+   ],
+   "ForemanClock": [
+    0,
+    -0.16,
+    0,
+    0.08716,
+    0.0,
+    -0.0,
+    0.99619
+   ],
+   "ForemanHand": [
+    0,
+    0,
+    0,
+    0.0,
+    0.0,
+    -0.99905,
+    0.04362
+   ],
+   "ForemanHorn": [
+    0,
+    -0.14,
+    0,
+    0.0,
+    0.0,
+    -0.0,
+    1.0
+   ]
+  },
+  "strike": {
+   "ForemanBody": [
+    0,
+    0.05,
+    0,
+    -0.04362,
+    0.0,
+    -0.0,
+    0.99905
+   ],
+   "ForemanClock": [
+    0,
+    0.14,
+    0,
+    -0.08716,
+    0.0,
+    -0.0,
+    0.99619
+   ],
+   "ForemanHand": [
+    0,
+    0,
+    0,
+    0.0,
+    0.0,
+    -0.99985,
+    0.01745
+   ],
+   "ForemanHorn": [
+    0,
+    0.22,
+    0,
+    0.0,
+    0.0,
+    -0.0,
+    1.0
+   ]
+  },
+  "spent": {
+   "ForemanClock": [
+    0,
+    -0.05,
+    0,
+    -0.11305,
+    0.052,
+    0.00592,
+    0.99221
+   ],
+   "ForemanHand": [
+    0,
+    0,
+    0,
+    0.0,
+    0.0,
+    -0.99985,
+    0.01745
+   ]
+  },
+  "work": {
+   "ForemanClock": [
+    0,
+    0,
+    0,
+    0.0,
+    -0.15643,
+    -0.0,
+    0.98769
+   ]
+  },
+  "off": {
+   "ForemanBody": [
+    0,
+    -0.04,
+    0,
+    0.0,
+    0.0,
+    -0.0,
+    1.0
+   ],
+   "ForemanClock": [
+    0,
+    -0.1,
+    0,
+    -0.13874,
+    0.0777,
+    0.01092,
+    0.98722
+   ],
+   "ForemanHand": [
+    0,
+    0,
+    0,
+    0.0,
+    0.0,
+    -0.99985,
+    0.01745
+   ]
+  }
+ },
+ "rolls": {
+  "WheelFL": 0.32,
+  "WheelFR": 0.32,
+  "WheelRL": 0.32,
+  "WheelRR": 0.32
+ },
+ "load": "",
+ "sprung": "",
+ "breaks": [
+  {
+   "name": "Part_Case",
+   "bone": "ForemanBody",
+   "weight": 1.3,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.1892,
+    2.3807,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_Clock",
+   "bone": "ForemanClock",
+   "weight": 1.0,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0,
+    1.05,
+    0.19
+   ]
+  },
+  {
+   "name": "Part_Whistle",
+   "bone": "ForemanHorn",
+   "weight": 0.6,
+   "rolls": false,
+   "tool": true,
+   "heart": [
+    0.1562,
+    0.86,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_WheelL",
+   "bone": "WheelFL",
+   "weight": 0.3,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_WheelR",
+   "bone": "WheelRR",
+   "weight": 0.3,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "look",
+   "bone": "Look",
+   "weight": 0.3,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0798,
+    0.1291
+   ]
+  }
+ ],
+ "sockets": {
+  "WarningLamp": [
+   "Look",
+   0.0,
+   -0.0371,
+   -0.0928,
+   0.0,
+   -0.3714,
+   -0.9285
+  ],
+  "ClockFace": [
+   "ForemanClock",
+   0.0,
+   1.05,
+   -0.28,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "HornMouth": [
+   "ForemanHorn",
+   0.0,
+   0.5,
+   -0.1,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "Exhaust": [
+   "ForemanHorn",
+   0.0,
+   0.6,
+   0.1,
+   0.0,
+   1.0,
+   -0.0
+  ],
+  "SteamValve": [
+   "ForemanHorn",
+   0.62,
+   0.28,
+   -0.0,
+   0.0,
+   0.0,
+   -1.0
+  ]
+ }
+}

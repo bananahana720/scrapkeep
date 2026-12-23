@@ -481,9 +481,9 @@ func _check_floor(d: Dictionary, hz: int, i: int) -> void:
 	var tangent := Vector3(-sin(angle), 0.0, cos(angle))
 	for p in marks.get("margin", {}).get("tris", []):
 		half = maxf(half, absf(tangent.dot(p - d.centre)))
-	_t.check("%d Hz arm %d keeps the full contact margin and jump height under a fine warning" % [hz, i],
-		is_equal_approx(half, Threat.WAVE_EDGE) and marks.margin.tone.a < 0.2 and marks.band.height == d.reach
-		and marks.band.tone.a < Threat.BAND_ALPHA and is_equal_approx(marks.front.angle, angle))
+	_t.check("%d Hz arm %d keeps the full contact margin under a fine warning, with nothing upright" % [hz, i],
+		is_equal_approx(half, Threat.WAVE_EDGE) and marks.margin.tone.a < 0.2 and not marks.has("band")
+		and is_equal_approx(marks.front.angle, angle))
 	var veil: PackedVector3Array = marks.get("ahead", {}).get("tris", PackedVector3Array())
 	var teeth := 0
 	for p in marks.get("chevrons", {}).get("tris", []):

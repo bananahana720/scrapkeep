@@ -1,0 +1,207 @@
+{
+ "assets": [
+  {
+   "id": "waking_eye_head",
+   "path": "res://assets/models/bosses/waking_eye_head.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_machine.gd (The Waking sorter head & eye housing)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_eye_head.py",
+    "note": "Cast sorter bell ~11 m across (+Z forward, lens apex z=+6.62 m) with boolean-bored deep bolted eye barrel, recessed glowing filament HeadLamp (0,0,4.12), EyePupil (0,0,4.82), two counter-wound 8-blade shutter rings (EyeIrisOuter/IrisOuter_0..7 at z=5.15, EyeIrisInner/IrisInner_0..7 at z=5.42, axis +Z), thick convex EyeLens (0,0,5.80) with dirt/water lines/scratch glass map, EyeLid (0,0,4.95, axis +X), Jaw_L/Jaw_R (+-4.2,-0.3,2.9, axis +Z), and Rotor (0,-1.1,0, axis +Y)."
+   },
+   "exception": {
+    "tris": 14000,
+    "verts": 28000,
+    "draws": 26
+   },
+   "exception_why": "Separate articulated eye sub-nodes for fight blinking, narrowing, and looking away: EyeIrisOuter/IrisOuter_0..7 (8 draws), EyeIrisInner/IrisInner_0..7 (8 draws), EyePupil, EyeLens, EyeLid, HeadLamp, HeadBody, Jaw_L/Jaw_LLamp, Jaw_R/Jaw_RLamp, Rotor."
+  },
+  {
+   "id": "waking_crown_back",
+   "path": "res://assets/models/bosses/waking_crown_back.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking crown and moving armoured drum back)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_crown_back.py",
+    "note": "Ø15 m armoured drum with 3 hot rings (r=4.4,5.6,6.9), 16 overlapping scales, Ø8 m Crown with cap boss & hex nut, 12 separate Tooth_0..11 (r=3.25) and 12 Pin_0..11 (Ø0.78, r=4.35)."
+   },
+   "exception": {
+    "tris": 14000,
+    "verts": 28000,
+    "draws": 28
+   },
+   "exception_why": "Separate moving Tooth_0..11 and Pin_0..11 nodes (24 draws) plus Shell/ShellLamp and Crown/CrownLamp (4 draws) so arena_waking_sieve.gd can rattle every tooth and pin independently."
+  },
+  {
+   "id": "waking_broom",
+   "path": "res://assets/models/bosses/waking_broom.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking sweeping broom arm)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_broom.py",
+    "note": "Sweep radius 27 m: Ø4.9 m hub, two 10 m spars, telescoping arms, separate Clutch knuckle Ø3.6 m at (0,1.65,9.1) axis +Y, 18 m timber brush beam, and 24 spring-steel tines."
+   }
+  },
+  {
+   "id": "waking_chute",
+   "path": "res://assets/models/bosses/waking_chute.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking discharge chute)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_broom.py",
+    "note": "11 m wide x 6 m deep angled steel discharge chute on +Z (tilted -0.38 rad)."
+   }
+  },
+  {
+   "id": "waking_fitter",
+   "path": "res://assets/models/bosses/waking_fitter.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking rail-riding fitter droid)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_fitter.py",
+    "note": "2.4 x 1.5 x 2.2 m rail-riding repair unit with worn mint-green cast body, work lamp, and 3 separate hex cap nodes (Cap_0 Ø0.84, Cap_1 Ø1.24, Cap_2 Ø1.64)."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 5
+   },
+   "exception_why": "Separate FitterBody/FitterLamp plus 3 toggleable hex cap nodes (Cap_0..Cap_2) marking hit order."
+  },
+  {
+   "id": "waking_patch",
+   "path": "res://assets/models/bosses/waking_patch.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking repair patch straps)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_fitter.py",
+    "note": "Three 6.2 x 0.22 x 0.41 m straps 2 m apart with six graduated hex heads (Ø0.36..0.64 m)."
+   }
+  },
+  {
+   "id": "waking_steel_rib",
+   "path": "res://assets/models/bosses/waking_steel_rib.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking radial grating rib)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
+    "note": "29.8 m radial length x 0.42 m wide x 0.68 m high steel rib with Ø0.32 bolts every 2 m and underside cross-ties every 5 m."
+   }
+  },
+  {
+   "id": "waking_leaf_fastener",
+   "path": "res://assets/models/bosses/waking_leaf_fastener.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking grating leaf fastener)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
+    "note": "Ø2.26 m bolted cast anchor cap (leaves 3.8 m cue ring free)."
+   }
+  },
+  {
+   "id": "waking_climb_plank",
+   "path": "res://assets/models/bosses/waking_climb_plank.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking climb ramp modular plank)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
+    "note": "2.35 m (+X along run) x 0.80 m thick x 13.0 m wide (+Z across) mine timber plank with 1 m edge irons (no baked shear)."
+   }
+  },
+  {
+   "id": "waking_climb_bolt",
+   "path": "res://assets/models/bosses/waking_climb_bolt.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking final climb locking bolt)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
+    "note": "Ø2.4 m heavy pale-steel/brass hex locking bolt seated over 1.6 m radius seat."
+   }
+  },
+  {
+   "id": "waking_falling_slab",
+   "path": "res://assets/models/bosses/waking_falling_slab.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking falling grating/ore slab)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
+    "note": "6.0 x 0.6 x 5.0 m broken rock/iron slab chunk."
+   }
+  },
+  {
+   "id": "waking_rail_carriage",
+   "path": "res://assets/models/bosses/waking_rail_carriage.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_machine.gd (The Waking outer gantry rail carriage)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_rail_carriage.py",
+    "note": "Replaces WakingHatchBody stand-in on R34 gantry rails: riveted iron & worn mint frame, twin flanged wheel bogies, folded arm, and narrow shuttered amber slit (no round eye)."
+   }
+  },
+  {
+   "id": "waking_hub_collar",
+   "path": "res://assets/models/bosses/waking_hub_collar.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_machine.gd (The Waking floor-3 center hub collar)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_hub_collar.py",
+    "note": "Ø11.2 m slewing-ring collar replacing CollarBedrock and orange drum: broken cool-grey basalt ring at foot, riveted skirt plates, 12 vertical stiffener ribs, oiled grease ring, and recessed pilot strip."
+   }
+  },
+  {
+   "id": "waking_eye_glass_albedo.png",
+   "path": "res://assets/textures/bosses/waking_eye_glass_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_machine.gd (The Waking EyeLens glass albedo + alpha)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_eye_head.py",
+    "note": "512x512 thick lamp-glass albedo/alpha map: greenish-amber tint, edge oil, lower-half grime, three irregular mineral water tide lines, drips, and one sharp diagonal scratch."
+   }
+  },
+  {
+   "id": "waking_eye_glass_rough.png",
+   "path": "res://assets/textures/bosses/waking_eye_glass_rough.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_machine.gd (The Waking EyeLens glass roughness)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_eye_head.py",
+    "note": "512x512 roughness map paired with waking_eye_glass_albedo.png (0.06 glossy clear glass to 0.96 matte silt/water lines/scratch)."
+   }
+  },
+  {
+   "id": "waking_eye_head_waking_eye_glass_albedo.png",
+   "path": "res://assets/models/bosses/waking_eye_head_waking_eye_glass_albedo.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/bosses/waking_eye_head.glb; extracted by Godot import",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_eye_head.py"
+   }
+  },
+  {
+   "id": "waking_eye_head_waking_eye_glass_rough.png",
+   "path": "res://assets/models/bosses/waking_eye_head_waking_eye_glass_rough.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/bosses/waking_eye_head.glb; extracted by Godot import",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_eye_head.py"
+   }
+  }
+ ]
+}

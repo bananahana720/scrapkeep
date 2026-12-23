@@ -1,5 +1,6 @@
 extends SceneTree
 
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Game := preload("res://src/game.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -29,7 +30,10 @@ func _run() -> void:
 
 	# 1. Chaser auto-discovers ChaserBody (surface override) + ChaserFin & ChaserClaws (mesh surface material)
 	#    without manual register_shader_instance() calls, while leaving Paws (MultiMeshInstance3D) outside body flash.
+	# The pack rat and the owl still stand behind the "machines off" switch. This is their test.
+	MachineBody.enabled = false
 	var chaser := game.combat.spawn_enemy("chaser", at) as Enemy
+	MachineBody.enabled = true
 	chaser.set_hitstop_frozen(true)
 	chaser.set_lod_tier(Enemy.LodTier.NEAR)
 	var body_mi := chaser.find_child("ChaserBody", true, false)

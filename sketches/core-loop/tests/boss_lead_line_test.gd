@@ -20,7 +20,7 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 # ball was at the commit, so a ball that kept rolling was never where the attack landed.
 #
 # Each attack runs on its real code with a scripted ball at cruise: Brindle's charge and his hook turn's
-# cued charge, the gate crane's sweep and drop in phases 1 and 2, and the miniboss's slam and charge in
+# cued charge, a rogue's sweep and drop in phases 1 and 2, and the miniboss's slam and charge in
 # phases 1 and 2 and its cued charge. Tells are read from the enemy at the commit. Each trial picks a
 # landing point inside the attack's reach and runs a ball through it. Cases:
 #   straight: the ball holds its line for PRE_ROLL before the commit and through the attack. With a tell
@@ -84,8 +84,8 @@ const STAGE_HALF := 200.0
 # miniboss's phase 2 slam: its 1.27 s tell takes the full lead and leaves too little time for 30 degrees
 # to clear a 7 m ring (45 degrees clears every one). That is an open call for the coordinator, pinned as read.
 const SWERVE_30_MAX := {
-	"the gate crane's sweep": 0.15,
-	"the gate crane's sweep, phase 2": 0.25,
+	"a rogue's sweep": 0.15,
+	"a rogue's sweep, phase 2": 0.25,
 	"the miniboss's charge": 0.25,
 	"the miniboss's charge, phase 2": 0.0,
 	"the miniboss's cued charge": 0.0,
@@ -447,14 +447,14 @@ func _top_speed() -> float:
 	return SpeedTier.MULTIPLES[SpeedTier.BLAZING] * CRUISE + 1.0
 
 
-# --- The rogue crane and the miniboss ----------------------------------------------------
+# --- The shared rogue body and the miniboss ----------------------------------------------------
 
 func _enemy_variants() -> Array:
 	return [
-		{"name": "the gate crane's sweep", "kind": "rogue_crane", "attack": 0, "lane": true, "phase": 1},
-		{"name": "the gate crane's sweep, phase 2", "kind": "rogue_crane", "attack": 0, "lane": true, "phase": 2},
-		{"name": "the gate crane's drop", "kind": "rogue_crane", "attack": 1, "lane": false, "phase": 1},
-		{"name": "the gate crane's drop, phase 2", "kind": "rogue_crane", "attack": 1, "lane": false, "phase": 2},
+		{"name": "a rogue's sweep", "kind": "rogue_crane", "attack": 0, "lane": true, "phase": 1},
+		{"name": "a rogue's sweep, phase 2", "kind": "rogue_crane", "attack": 0, "lane": true, "phase": 2},
+		{"name": "a rogue's drop", "kind": "rogue_crane", "attack": 1, "lane": false, "phase": 1},
+		{"name": "a rogue's drop, phase 2", "kind": "rogue_crane", "attack": 1, "lane": false, "phase": 2},
 		{"name": "the miniboss's slam", "kind": "miniboss", "attack": 0, "lane": false, "phase": 1},
 		{"name": "the miniboss's slam, phase 2", "kind": "miniboss", "attack": 0, "lane": false, "phase": 2},
 		{"name": "the miniboss's charge", "kind": "miniboss", "attack": 1, "lane": true, "phase": 1},
@@ -465,7 +465,7 @@ func _enemy_variants() -> Array:
 
 func _spawn(v: Dictionary):
 	var from := _origin(v)
-	var enemy = _game.ctx.spawner.spawn_enemy(v["kind"], from)
+	var enemy = _rogue_body(from) if v["kind"] == "rogue_crane" else _game.ctx.spawner.spawn_enemy(v["kind"], from)
 	enemy.set_physics_process(false)
 	enemy.terrain = FlatTerrain.new()
 	enemy.target = _roller
@@ -474,6 +474,16 @@ func _spawn(v: Dictionary):
 	if v["phase"] >= 2:
 		enemy.enter_phase(2)
 	return enemy
+
+
+# The body all rogues share, with the crane's row. The crane in play has throws of its own
+# (rogue_fisher_test.gd judges their lead); the code tried here is what the others attack with.
+func _rogue_body(from: Vector3) -> Node3D:
+	var body := Rogue.new()
+	body.position = from
+	_game.ctx.root.add_child(body)
+	body.setup(_roller, FlatTerrain.new(), _game.ctx.root, func(): return true, 1.0, {"kind": "rogue_crane"})
+	return body
 
 
 func _origin(v: Dictionary) -> Vector3:

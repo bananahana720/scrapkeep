@@ -7,7 +7,6 @@ const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
-const CampGround := preload("res://src/world/camp_ground.gd")
 
 const BALL_MASK := 1 | 4
 const VISUAL_LAYER := 1 << 23
@@ -146,8 +145,8 @@ func _run() -> void:
 		var o: Vector3 = game.camp_hub.HUB_ORIGIN
 		if centre == Vector2.INF:
 			centre = Vector2(o.x, o.z)
-			radius = CampGround.SOLID_M + 5.0
-		ground_fn = func(_x: float, _z: float) -> float: return o.y
+			radius = game.camp_hub.land.SOLID_M
+		ground_fn = func(x: float, z: float) -> float: return o.y + game.camp_hub.land.height(x - o.x, z - o.z)
 	elif area == "arena":
 		game.flow.press_start()
 		game.flow.choose_class(0)
