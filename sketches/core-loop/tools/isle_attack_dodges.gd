@@ -151,7 +151,7 @@ func _start(player) -> Dictionary:
 	var waited := 0
 	if job.has("at"):
 		# The rope is aimed at once, from the very place and speed the bot had.
-		from = job.at
+		from = Vector3(job.at.x, maxf(job.at.y, terrain.height(job.at.x, job.at.z) + Tuning.RADIUS * 1.05), job.at.z)
 		way = job.v.slide(Vector3.UP).normalized() if float(job.speed) > 0.1 else way
 		waited = ceili(RUN_UP_S * HZ) - 1
 	player.source.hold = {"move": Vector2(0, 1)}
