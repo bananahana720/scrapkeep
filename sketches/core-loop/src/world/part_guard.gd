@@ -13,8 +13,8 @@ const Augments := preload("res://src/movement/augments.gd")
 
 const WAKE_M := 260.0
 # The ball starts the fight inside the first and ends it outside the second, both measured from the post.
-const POST_WAKE_M := 32.0
-const POST_LEASH_M := 36.0
+const POST_WAKE_M := 48.0
+const POST_LEASH_M := 54.0
 const POST_RETURN := 9.0
 const DROP_M := 3.0
 # Upright on the shoulders, so its outline stands clear of the body from both sides.

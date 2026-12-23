@@ -15,7 +15,9 @@ const T := preload("res://tests/support/t.gd")
 # (b) the post is level, free ground;
 # (c) from the edge of the guard's fight to the nearest hanging part is at least CLEAR_M: whoever fights the
 #     guard rams no part by accident, and a ball at the rack leaves the guard asleep.
-# (d) from FAR_M away the guard and its part are still drawn, not the crowd's stand-in, which wears nothing.
+# (d) a ball that stops BEFORE_M short of the post on the way from the rack wakes it; whoever aims at the part has the
+#     real hook on it for HOOK_S, while the guard lives and keeps the part;
+# (e) from FAR_M away the guard and its part are still drawn, not the crowd's stand-in, which wears nothing.
 # Planted: a post CLEAR_M nearer than allowed is refused; a guard that no longer stands out is swapped.
 # smoke: solo timeout=240s
 
@@ -24,7 +26,12 @@ const LEVEL_M := 1.0
 const FEET_M := 2.5
 const ROOM := Vector3(5.0, 4.0, 5.0)
 const BUY_S := 3.0
+const BEFORE_M := 25.0
+const MEET_S := 10.0
+const HOOK_S := 3.0
 const FAR_M := 150.0
+# Enough machines that the crowd's stand-ins are used at all.
+const CROWD := 12
 
 var _t := T.new("guard_place_test")
 var _game
@@ -107,8 +114,24 @@ func _post(row: Dictionary, park) -> void:
 		await _ticks(roundi(BUY_S * Engine.physics_ticks_per_second / rack[0].hooks.size()))
 		_t.check(id + " sleeps while somebody buys " + String(hook.row["kind"]), not guard.guard.bounty_woken)
 
+	var stop := _ground(at - toward * BEFORE_M) + Vector3.UP * 1.05
+	var marked := 0
+	for i in roundi(MEET_S * Engine.physics_ticks_per_second):
+		_game.player.reset_to(stop)
+		var part: Node3D = guard.guard.crowd_model_root().get_node("WornPart")
+		var look: Vector3 = part.global_position - _game.camera.aim_origin()
+		_game.camera.yaw = atan2(-look.x, -look.z)
+		_game.camera.pitch = atan2(look.y, Vector2(look.x, look.z).length())
+		await physics_frame
+		marked += int(_game.player.hook_marks() == part)
+	var hook_s := float(marked) / Engine.physics_ticks_per_second
+	_t.check(id + " can be hooked by a ball that stops for it", guard.guard.bounty_woken and hook_s >= HOOK_S, "%.1f s of %.0f s" % [hook_s, MEET_S])
+	_t.check(id + " still lives and wears the part", guard.state == PartGuard.WORN and not guard.guard.is_dead(), str(guard.guard.global_position.round()))
+
 	var away := (at - Vector2(near.x, near.z)).normalized() * FAR_M
 	_game.player.reset_to(_ground(at + away) + Vector3.UP * 1.05)
+	for i in CROWD:
+		_game.ctx.spawner.spawn_enemy("chaser", _ground(at - away * 0.1 + Vector2(3.0 * i, 0.0)) + Vector3.UP)
 	await _ticks(90)
 	var model: Node3D = guard.guard.crowd_model_root()
 	_t.check(id + " is drawn with its part from far away", guard.part_id != "" and model.is_visible_in_tree() and not guard.guard.is_proxy_rendered())
