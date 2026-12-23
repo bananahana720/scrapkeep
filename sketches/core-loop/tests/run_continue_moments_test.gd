@@ -57,6 +57,22 @@ func _run() -> void:
 		game = _c.game
 		_t.eq("the last cogs were written by the %s" % way, game.run.cogs, cogs)
 
+	# Opening the pause menu asks for the file and does not wait for the disk, not even behind a write that is under way.
+	# The file comes while the game stands still.
+	game.ctx.given.keep("a_long_list", func() -> Array: return range(1000000))
+	game.flow.keep_soon()
+	game.ctx.given.keep("a_long_list", func() -> int: return 0)
+	game.run.add_cogs(10)
+	game.get_node("PauseMenu").open()
+	_t.check("the pause menu is open and has not waited", paused and game.get_node("PauseMenu").is_open() and game.flow.keeping())
+	for i in 6000:
+		if not game.flow.keeping():
+			break
+		await process_frame
+	var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_c.path + ".park"))
+	_t.check("the file holds the last cogs while the game is paused", paused and int(file.now.run.cogs) == game.run.cogs, "%d of %d" % [file.now.run.cogs, game.run.cogs])
+	game.get_node("PauseMenu").close()
+
 	# In the air, badly hurt.
 	game.player.reset_to(entrance + Vector3.UP * 60.0, Vector3(20.0, 5.0, 0.0))
 	game.run.hp = 3.0
