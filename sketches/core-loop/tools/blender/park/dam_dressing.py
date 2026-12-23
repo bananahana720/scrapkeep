@@ -518,7 +518,23 @@ class Dress:
                 X, Z = -800.0 + 2.0 * i, -800.0 + 2.0 * j
                 a, b = (X, Z, g.H[j, i]), (X + 2.0, Z, g.H[j, i + 1])
                 c, d = (X, Z + 2.0, g.H[j + 1, i]), (X + 2.0, Z + 2.0, g.H[j + 1, i + 1])
-                for tri in ((a, b, c), (d, c, b)):
+                # Subdivide warped saddle cells on pipeline_bridge so the drape follows terrain.gd's bilinear
+                # _relief_mesh instead of letting dirt poke up 0.15-0.37 m through the coarse 2 m diagonal.
+                if self.id == "pipeline_bridge" and abs(a[2] + d[2] - b[2] - c[2]) > 0.08:
+                    sub = 4
+                    tris = []
+                    for sj in range(sub):
+                        for si in range(sub):
+                            x0s, z0s = X + 2.0 * si / sub, Z + 2.0 * sj / sub
+                            x1s, z1s = X + 2.0 * (si + 1) / sub, Z + 2.0 * (sj + 1) / sub
+                            pa = (x0s, z0s, g.h(x0s, z0s))
+                            pb = (x1s, z0s, g.h(x1s, z0s))
+                            pc = (x0s, z1s, g.h(x0s, z1s))
+                            pd = (x1s, z1s, g.h(x1s, z1s))
+                            tris.extend(((pa, pb, pc), (pd, pc, pb)))
+                else:
+                    tris = ((a, b, c), (d, c, b))
+                for tri in tris:
                     poly = [tuple(float(v) for v in p) for p in tri]
                     for f in hps:
                         poly = clip(poly, f)
