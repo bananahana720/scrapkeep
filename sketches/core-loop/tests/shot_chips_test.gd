@@ -5,6 +5,7 @@ const Destructibles := preload("res://src/world/destructibles.gd")
 const Effects := preload("res://src/combat/effects.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Palette := preload("res://src/core/palette.gd")
 const ShotChips := preload("res://src/combat/shot_chips.gd")
 const T := preload("res://tests/support/t.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -60,8 +61,8 @@ func _run() -> void:
 func _machine(chips: ShotChips, effects: Node3D) -> void:
 	for shot in 6:
 		effects.strike("metal", Vector3.ZERO, Vector3.FORWARD)
-		_t.check("shot %d: every bit bounces up and back at the shooter" % shot,
-			chips.last.all(func(v): return v.y > 0.0 and v.z >= 2.0), str(chips.last))
+		_t.check("shot %d: every bit bounces back at the shooter and soon falls" % shot,
+			chips.last.all(func(v): return v.y <= 2.0 and v.z >= 2.0) and chips.last.any(func(v): return v.y < 0.0), str(chips.last))
 		_t.check("shot %d: to both sides" % shot, chips.last.any(func(v): return v.x > 1.0) and chips.last.any(func(v): return v.x < -1.0), str(chips.last))
 	effects.clear()
 
@@ -77,6 +78,11 @@ func _stronger(chips: ShotChips, effects: Node3D) -> void:
 	effects.strike("metal", Vector3.ZERO, Vector3.FORWARD, Vector3.ZERO, 1.0, float(EventKinds.SHOT_FORCE["arc"]["sparks"]))
 	_t.check("Sable's hit throws a step more", chips.live() >= plain * 1.4 and chips.live() < plain * 2, "%d against %d" % [chips.live(), plain])
 	_t.check("and further out to the sides", reach.call() > near, "%.1f against %.1f m/s" % [reach.call(), near])
+	var pieces: MultiMesh = chips.get_child(0).multimesh
+	effects.clear()
+	effects.strike("metal", Vector3.ZERO, Vector3.FORWARD, Vector3.ZERO, 1.0, 1.0, Palette.ARC)
+	var own := range(pieces.instance_count).filter(func(i): return pieces.get_instance_transform(i).basis != ShotChips.NONE.basis)
+	_t.check("its bits have the pilot's colour", own.size() == chips.live() and own.all(func(i): return absf(pieces.get_instance_color(i).h - Palette.ARC.srgb_to_linear().h) < 0.12), str(own.size()))
 	effects.clear()
 
 
@@ -161,14 +167,14 @@ func _bolt_arrives() -> void:
 			var ends := [Vector3.INF, Vector3.INF]
 			var lamps: MultiMesh = bolts.get_child(2).multimesh
 			var lit := [0, 0]
-			var lamp_at := [Vector3.INF, Vector3.INF]
+			var lamp_at := Vector3.INF
 			for i in hz:
 				bolts.step(1.0 / hz, root.world_3d.direct_space_state, [dummy])
 				bolts._process(1.0 / hz)
 				lined += ribbon.visible_instance_count
 				lit[1 if landed[0] else 0] += lamps.visible_instance_count
 				for lamp in bolts.lights():
-					lamp_at[1 if lamp["hit"] else 0] = lamp["at"]
+					lamp_at = lamp["at"]
 				for line in bolts.lines():
 					ends = [line["from"], line["to"]]
 				if drawn.visible_instance_count > 0:
@@ -186,8 +192,8 @@ func _bolt_arrives() -> void:
 			_t.check("%s leaves a line from its mouth to the plates for a twentieth of a second at %d Hz" % [gun, hz],
 				lined == ceili(Bolts.SPENT_S * hz - 0.05) and ends[0].distance_to(mouth) < 0.01 and ends[1].distance_to(head) < 0.01,
 				"%d frames, %s" % [lined, ends])
-			_t.check("a light stands at its mouth, then one off the plates, and both go out at %d Hz" % hz, lamp_at[0].distance_to(mouth) < 0.01
-				and lamp_at[1].distance_to(head) < 0.01 and lit[1] >= floori(Bolts.HIT_LIGHT_S * hz) and lamps.visible_instance_count == 0,
+			_t.check("a light stands at its mouth for a moment, and it draws none of its own off the plates, at %d Hz" % hz,
+				lamp_at.distance_to(mouth) < 0.01 and lit[0] >= 1 and lit[0] <= ceili(Bolts.MOUTH_S * hz) + 1 and lamps.visible_instance_count == 0,
 				"%s, %s frames" % [lamp_at, lit])
 			bolts.free()
 	dummy.free()
@@ -224,7 +230,7 @@ func _line_starts() -> void:
 	bolts.free()
 
 
-# Held fire: at most three lights a second at the mouth and three off the plates, whichever gun and rate.
+# Held fire: at most three lights a second at the gun's mouth, whichever gun and rate.
 func _held_light() -> void:
 	var tick := 1.0 / Engine.physics_ticks_per_second
 	for every in [0.1, 0.2, 0.3]:

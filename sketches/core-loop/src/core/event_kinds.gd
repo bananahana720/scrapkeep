@@ -249,9 +249,9 @@ const REACTIONS := {
 const SHOT_FORCE := {
 	"runner": {"react": "rattle", "press": 2.0, "slow": 0.5, "reel_s": 0.0},
 	"arc": {"react": "jolt", "press": 1.5, "slow": 0.35, "sparks": 1.6, "reel_s": 0.0},
-	"turret": {"react": "jolt", "press": 2.0, "slow": 0.4, "reel_s": 0.0},
-	"ledger": {"react": "", "press": 1.5, "slow": 0.35, "reel_s": 0.0},
-	"cannon": {"react": "", "press": 2.5, "slow": 0.35, "reel_s": 0.0},
+	"turret": {"react": "jolt", "press": 2.0, "slow": 0.4, "sparks": 1.2, "reel_s": 0.0},
+	"ledger": {"react": "", "press": 1.5, "slow": 0.35, "sparks": 1.4, "reel_s": 0.0},
+	"cannon": {"react": "", "press": 2.5, "slow": 0.35, "sparks": 1.8, "reel_s": 0.0},
 	"sticky": {"react": "", "press": 0.0, "slow": 0.0, "reel_s": 0.7},
 	"line": {"react": "", "press": 0.0, "slow": 0.0, "reel_s": 0.7},
 	"burst": {"react": "", "press": 0.0, "slow": 0.0, "reel_s": 0.7},

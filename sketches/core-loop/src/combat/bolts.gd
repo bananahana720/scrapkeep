@@ -57,62 +57,33 @@ void fragment() {
 	ALPHA = COLOR.a * smoothstep(gone - 0.35, gone + 0.25, along) * shot_coverage(VERTEX, horde_ball_view);
 }
 """
-# The light of a shot: at the gun's mouth when it goes off, and off the plates it meets. Both have a smallest size on
-# the screen, a share of its height, so they read at any distance; neither is brighter than its tone, so nothing glows.
-# INSTANCE_CUSTOM: time left, which of the two, how far behind the point it stands. A hit's light stands behind the
-# machine: its face stays free, and what the player sees is the rays past its edge, thrown up and to both sides.
-const LIGHTS := 12
+# The light at a gun's mouth when it goes off. It has a smallest size on the screen, a share of its height, so it reads
+# at any distance, and is never brighter than its tone, so nothing glows. What a hit lights is HitLight's.
+const LIGHTS := 4
 const MOUTH_S := 0.034
-const HIT_LIGHT_S := 0.1
 const MOUTH_SIZE := Vector2(0.34, 0.034)
-const HIT_SIZE := Vector2(1.7, 0.1)
-# A light that comes sooner than this after the last of its sort is left out, so held fire never flickers faster than
-# three times a second. The bits that fly off the plates still show every hit.
+# A light that comes sooner than this after the last is left out, so held fire never flickers faster than three times
+# a second.
 const LIGHT_EVERY_S := 0.34
 const LIGHT_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 #include "res://assets/shaders/horde_effects.gdshaderinc"
-varying float left;
-varying float hit;
-varying float turn;
 void vertex() {
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
-	left = INSTANCE_CUSTOM.x;
-	hit = INSTANCE_CUSTOM.y;
-	turn = INSTANCE_CUSTOM.w;
 	vec3 at = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
-	at += normalize(at) * INSTANCE_CUSTOM.z;
 	float tall = 2.0 * max(-at.z, 0.05) / abs(PROJECTION_MATRIX[1][1]);
-	float half_size = max(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz) * tall);
-	vec2 flat_size = mix(vec2(1.0, 0.36), vec2(1.0), hit) * half_size;
-	// The gun's light leans away from the ball, so the ball does not cut it in half.
+	vec2 flat_size = vec2(1.0, 0.36) * max(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz) * tall);
+	// It leans away from the ball, so the ball does not cut it in half.
 	vec2 away = at.xy - horde_ball_view.xy * (at.z / min(horde_ball_view.z, -0.05));
-	at.xy += (1.0 - hit) * (length(away) > 0.001 ? normalize(away) : vec2(0.0)) * flat_size * 0.6;
+	at.xy += (length(away) > 0.001 ? normalize(away) : vec2(0.0)) * flat_size * 0.6;
 	MODELVIEW_MATRIX = mat4(1.0);
 	VERTEX = at + vec3((UV.x - 0.5) * 2.0 * flat_size.x, (0.5 - UV.y) * 2.0 * flat_size.y, 0.0);
 }
-float ray(vec2 p, float angle, float reach, float gone) {
-	vec2 way = vec2(cos(angle), sin(angle));
-	float far = dot(p, way);
-	float from = mix(0.3, 0.7, gone) * reach;
-	float t = clamp((far - from) / (reach - from), 0.0, 1.0);
-	float wide = 0.05 * sin(3.14159 * pow(t, 0.6)) * (1.0 - 0.4 * gone);
-	return step(from, far) * step(far, reach) * step(abs(p.x * way.y - p.y * way.x), wide);
-}
 void fragment() {
-	vec2 p = vec2(UV.x - 0.5, 0.5 - UV.y) * 2.0;
-	float shape;
-	if (hit < 0.5) {
-		shape = step(sqrt(abs(p.x)) * 0.35 + abs(p.x) * 0.65 + abs(p.y), 1.0);
-	} else {
-		float gone = 1.0 - left;
-		// Five uneven sparks thrown up, never an even star.
-		shape = ray(p, 0.36 + turn, 0.82, gone) + ray(p, 0.98 - turn, 0.98, gone) + ray(p, 1.30 + turn, 0.66, gone)
-			+ ray(p, 2.02 - turn, 0.92, gone) + ray(p, 2.78 + turn, 0.72, gone);
-	}
+	vec2 p = abs(vec2(UV.x - 0.5, 0.5 - UV.y) * 2.0);
 	ALBEDO = mix(COLOR.rgb, vec3(1.0), 0.45 * (1.0 - smoothstep(0.0, 0.7, length(p))));
-	ALPHA = COLOR.a * min(shape, 1.0) * shot_coverage(VERTEX, horde_ball_view);
+	ALPHA = COLOR.a * step(sqrt(p.x) * 0.35 + p.x * 0.65 + p.y, 1.0) * shot_coverage(VERTEX, horde_ball_view);
 }
 """
 const ALPHA_FULL := 0.9
@@ -154,7 +125,7 @@ var _spent: Array = []
 var _lines: MultiMesh
 var _lights: Array = []
 var _light_view: MultiMesh
-var _dark_for := {}
+var _dark_for := 0.0
 var _wall_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, WORLD_MASK)
 var _multimesh: MultiMesh
 var _rivet_muzzle_shot := 0
@@ -293,19 +264,23 @@ func lines() -> Array:
 			"tone": _light_tone(bolt), "wide": float(_look(bolt)["trail"])})
 
 
-# The lights standing right now: "hit" off the plates of a machine, otherwise at the gun's mouth.
+# The lights at the gun's mouth right now.
 func lights() -> Array:
 	return _lights
 
 
-func _light(bolt: Dictionary, hit: bool, at: Vector3, behind := 0.0) -> void:
-	if not _look(bolt).has("light") or float(_dark_for.get(hit, 0.0)) > 0.0:
+func _light(bolt: Dictionary) -> void:
+	if not _look(bolt).has("light") or _dark_for > 0.0:
 		return
-	_dark_for[hit] = LIGHT_EVERY_S
+	_dark_for = LIGHT_EVERY_S
 	if _lights.size() >= LIGHTS:
 		_lights.pop_front()
-	_lights.append({"at": at, "hit": hit, "behind": behind, "tone": _light_tone(bolt), "life": HIT_LIGHT_S if hit else MOUTH_S,
-		"left": HIT_LIGHT_S if hit else MOUTH_S, "turn": 0.16 * sin(float(fired) * 2.4)})
+	_lights.append({"at": bolt["line_from"], "tone": _light_tone(bolt), "left": MOUTH_S})
+
+
+# What a hit of this bolt throws up has the pilot's own colour, whatever bits it carries.
+static func spark_tone(bolt: Dictionary) -> Color:
+	return _look(bolt).get("light", Palette.SAND)
 
 
 # What the bits in a bolt make of its colour wins; without any, the gun's own light.
@@ -328,7 +303,7 @@ func clear() -> void:
 	_bolts.clear()
 	_spent.clear()
 	_lights.clear()
-	_dark_for.clear()
+	_dark_for = 0.0
 	_rivet_muzzle_shot = 0
 	if _multimesh != null:
 		_multimesh.visible_instance_count = 0
@@ -363,7 +338,7 @@ func fire(bolt: Dictionary) -> void:
 	_bolts.append(bolt)
 	fired += 1
 	if _from_gun(bolt):
-		_light(bolt, false, bolt["line_from"])
+		_light(bolt)
 	peak_live = maxi(peak_live, _bolts.size())
 
 
@@ -523,7 +498,6 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 			if on_hit.is_valid():
 				on_hit.call(bolt, target["enemy"], target["point"], target["part"])
 			bolt["acts"] = 0
-			_light(bolt, true, _plates(target["enemy"], target["point"], bolt["dir"]), 2.0 * float(target["enemy"].radius))
 			if ShotBits.has(acts, ShotBits.bit("split")):
 				spawned.append_array(split_children(bolt, target["point"], hit_id, hit_used))
 				bolt["spent"] = ShotBits.union(int(bolt["spent"]), ShotBits.bit("split"))
@@ -804,8 +778,7 @@ func _process(delta: float) -> void:
 		_lights[i]["left"] -= delta
 		if _lights[i]["left"] <= 0.001:
 			_lights.remove_at(i)
-	for hit in _dark_for:
-		_dark_for[hit] -= delta
+	_dark_for -= delta
 
 
 func _draw_lines() -> void:
@@ -823,10 +796,8 @@ func _draw_lights() -> void:
 	_light_view.visible_instance_count = _lights.size()
 	for i in _lights.size():
 		var light: Dictionary = _lights[i]
-		var size := HIT_SIZE if light["hit"] else MOUTH_SIZE
-		_light_view.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(size.x, size.y, 1.0)), light["at"]))
+		_light_view.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(MOUTH_SIZE.x, MOUTH_SIZE.y, 1.0)), light["at"]))
 		_light_view.set_instance_color(i, Color((light["tone"] as Color).srgb_to_linear(), 0.5 if reduce_flashes else 1.0))
-		_light_view.set_instance_custom_data(i, Color(float(light["left"]) / float(light["life"]), 1.0 if light["hit"] else 0.0, light["behind"], light["turn"]))
 
 
 func _draw_bolts() -> void:
