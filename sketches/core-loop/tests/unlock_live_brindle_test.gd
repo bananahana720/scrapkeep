@@ -30,9 +30,10 @@ const STORE_DIR := "user://unlock_live_brindle_test"
 const STORE_PATH := STORE_DIR + "/run.json"
 const STATE_FRAMES := 90 * 20
 const STRIKE_FRAMES := 90 * 10
-const GATE_APPROACH := 3.0
+# From outside a gate's mouth: a ball put down in it passes without taking.
+const GATE_APPROACH := 12.0
 const GATE_SPEED := 20.0
-const GATE_RETRY := 45
+const GATE_RETRY := 120
 const SLAM := 1.0e6
 
 var _t := T.new("unlock_live_brindle_test")
