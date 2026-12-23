@@ -149,11 +149,15 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_material.vertex_color_use_as_albedo = true
 	EnemyModelKit.dress_enamel(kind, _material)
 	_build_body()
-	_bells = CreatureRig.new(_visual_parent(), Fitting, _visual_parent(), half_height)
+	if machine == null:
+		_bells = CreatureRig.new(_visual_parent(), Fitting, _visual_parent(), half_height)
 	_build_tethers()
 
 
 func _build_body() -> void:
+	if EnemyClips.has_machine(kind):
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, 0.0)
+		return
 	var parts := _parts()
 	if parts.is_empty():
 		_fallback_body()
@@ -696,7 +700,8 @@ func _events():
 
 func _show_signal(level: float) -> void:
 	var motion := EnemyMotion.motion_scale if EnemyMotion.active() and not MotionPrefs.reduced_motion else 0.0
-	_bells.step(get_physics_process_delta_time(), Vector3.ZERO, level, _horn_pulse_age, motion)
+	if _bells != null:
+		_bells.step(get_physics_process_delta_time(), Vector3.ZERO, level, _horn_pulse_age, motion)
 	if _signal_material != null:
 		_signal_material.emission_enabled = level > 0.0
 		_signal_material.emission = Palette.AMBER

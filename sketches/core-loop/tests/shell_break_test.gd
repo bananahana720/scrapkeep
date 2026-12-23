@@ -1,5 +1,6 @@
 extends SceneTree
 
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
@@ -22,8 +23,11 @@ func _run() -> void:
 	var motion := EnemyMotion.motion_scale
 	EnemyMotion.headless_idle = true
 	EnemyMotion.motion_scale = 1.0
+	# The pack rat and the owl still stand behind the "machines off" switch. This is their test.
+	MachineBody.enabled = false
 	var target := Chaser.new()
 	target.setup(null, null, null, Callable(), 1.0)
+	MachineBody.enabled = true
 	root.add_child(target)
 	target.set_physics_process(false)
 	target.position = Vector3(2, 1.5, 0)
