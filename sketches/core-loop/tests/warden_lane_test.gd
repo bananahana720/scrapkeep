@@ -14,6 +14,7 @@ const HandsOff := preload("res://tests/support/hands_off.gd")
 const FreeGround := preload("res://src/combat/free_ground.gd")
 const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 const Count := preload("res://src/combat/dam_count.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 const BEFORE_FOOT_M := 26.0
@@ -94,7 +95,7 @@ func _lane() -> void:
 	for i in 2:
 		_yard.put_at(_yard.pack[i], foot + Vector3(3.0 - 6.0 * i, 0.0, 10.0))
 	var ball: Vector3 = _yard.game.player.shown_position()
-	var most_shift := 0.0
+	var nearest := INF
 	var started := []
 	var before := _yard.attackers()
 	for i in roundi(WALK_OFF_S * _hz):
@@ -102,7 +103,9 @@ func _lane() -> void:
 		await _yard.tick()
 		_note_starts(before, ball, foot, started)
 		before = _yard.attackers()
-		most_shift = maxf(most_shift, _yard.game.player.shown_position().distance_to(ball))
+		for enemy in _yard.pack:
+			if not before.has(enemy.get_instance_id()):
+				nearest = minf(nearest, _yard.metres_off(enemy) - enemy.radius - Tuning.RADIUS)
 	var blocking := {}
 	for i in roundi(WATCH_S * _hz):
 		_hold_water()
@@ -117,7 +120,7 @@ func _lane() -> void:
 				blocking[enemy] = "%s at %s" % [enemy.kind, (enemy.global_position - foot).snappedf(0.1)]
 	_t.check("%d Hz: nobody stands in the way to the water" % _hz, blocking.is_empty(), str(blocking.values()))
 	_t.check("%d Hz: nobody on it begins a blow" % _hz, started.is_empty(), str(started))
-	_t.check("%d Hz: the ball is not pushed" % _hz, most_shift < 0.5, "%.2f m" % most_shift)
+	_t.check("%d Hz: nobody walks into the ball on the way off" % _hz, nearest > 0.5, "%.2f m between them" % nearest)
 
 
 func _note_starts(before: Dictionary, ball: Vector3, foot: Vector3, started: Array) -> void:

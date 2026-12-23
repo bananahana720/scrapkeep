@@ -5,7 +5,7 @@ extends SceneTree
 # beside the awake Warden of the Dam. Round a rolling ball one machine strikes at a time, round one that has stood
 # still for two seconds two do, and within half a minute each of six has had its turn. While the Warden shows its
 # opening a standing ball faces one. A machine that is refused stays in the fight.
-# --hz=60, 90 or 120 runs one rate alone.
+# --hz=60, 90 or 120 runs one rate alone, --only=rolling, standing or shows one part of it.
 # PLANT --plant-no-room -> [round a rolling ball never more than one strikes]
 # PLANT --plant-forgotten -> [each of six has had its turn]
 
@@ -38,12 +38,20 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		if not Array(OS.get_cmdline_user_args()).any(func(arg: String) -> bool: return arg.begins_with("--hz=")) \
 				or T.plant_active("--hz=%d" % hz):
-			await _rolling(hz)
-			await _standing(hz)
-			await _while_it_shows(hz)
+			if _wanted("rolling"):
+				await _rolling(hz)
+			if _wanted("standing"):
+				await _standing(hz)
+			if _wanted("shows"):
+				await _while_it_shows(hz)
 	Engine.physics_ticks_per_second = hz_before
 	_yard.game.free()
 	quit(_t.verdict())
+
+
+func _wanted(part: String) -> bool:
+	return not Array(OS.get_cmdline_user_args()).any(func(arg: String) -> bool: return arg.begins_with("--only=")) \
+			or T.plant_active("--only=" + part)
 
 
 func _begin(hz: int) -> void:
