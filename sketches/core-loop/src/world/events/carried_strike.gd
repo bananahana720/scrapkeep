@@ -7,7 +7,7 @@ signal launched(id: String, source: String)
 const FUSE_S := 9.0
 const JUMP_S := 1.5
 const HUM_S := 1.0
-# A warning whose beat was put off goes on until the next beat, but no longer than this.
+# A warning whose beat moved away goes on until the next beat, but no longer than this.
 const WAIT_S := 1.0
 const LIVE_S := 3.0
 const RESCUE_S := 20.0
@@ -133,15 +133,17 @@ func step(delta: float, ball: Vector3, velocity: Vector3, resting := false) -> b
 		return tick_fuse(delta)
 	_dry += delta
 	if not _needle.is_finite():
-		if resting or (on_tick.is_valid() and not on_tick.call(HUM_S, delta)):
+		if resting:
 			return false
-		_needle = StormSeek.ahead(_needles, ball, velocity, _retry)
+		# Asked only with a needle in reach: the question keeps the park's late beat away.
+		var next := StormSeek.ahead(_needles, ball, velocity, _retry)
+		if not next.is_finite() or (on_tick.is_valid() and not on_tick.call(HUM_S, delta)):
+			return false
+		_needle = next
 		_age = 0.0
 		_waited = 0.0
-		if not _needle.is_finite():
-			return false
 		_retry = false
-	if _beat_was_put_off(delta):
+	if _beat_moved_away(delta):
 		_waited += delta
 		if _waited > WAIT_S:
 			_needle = Vector3.INF
@@ -160,7 +162,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, resting := false) -> b
 
 
 # True on a step that would end the warning although no beat falls on it.
-func _beat_was_put_off(delta: float) -> bool:
+func _beat_moved_away(delta: float) -> bool:
 	var left := HUM_S - _age
 	return left > CLOCK_EPS and left <= delta + CLOCK_EPS and on_tick.is_valid() and not on_tick.call(left - CLOCK_EPS, delta)
 
