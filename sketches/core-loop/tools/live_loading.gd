@@ -97,6 +97,22 @@ func _seed_run() -> void:
 	game.run.run_seed_override = 1
 
 
+# A pick runs every listener of a new run and a new stage in one frame. Say which ones are slow.
+func _time_listeners(each: Signal) -> void:
+	for row in each.get_connections():
+		var listener: Callable = row.callable
+		each.disconnect(listener)
+		var timed := func(...values: Array) -> void:
+			var from := Time.get_ticks_usec()
+			listener.callv(values)
+			var spent := Time.get_ticks_usec() - from
+			if spent > 2000:
+				var owner: Object = listener.get_object()
+				var script: Script = owner.get_script() if owner != null else null
+				print("LIVE_LISTENER %s us=%d %s %s" % [each.get_name(), spent, script.resource_path.get_file() if script != null else owner, listener.get_method()])
+		each.connect(timed, row.flags)
+
+
 func _route() -> void:
 	while game.has_meta(&"intro_hold"):
 		await get_tree().process_frame
@@ -121,6 +137,9 @@ func _route() -> void:
 		OS.delay_msec(850)
 		await RenderingServer.frame_post_draw
 	_totals("pick")
+	if "--time-listeners" in OS.get_cmdline_user_args():
+		for each: Signal in [game.events.run_started, game.events.stage_entered]:
+			_time_listeners(each)
 	print("LIVE_PICK ms=%d" % Time.get_ticks_msec())
 	await _press(KEY_1)
 	await _play(1)
