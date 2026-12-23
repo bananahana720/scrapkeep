@@ -2,26 +2,27 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cugrk407xav2r"
-path="res://.godot/imported/ticket_price_board.png-928762400aa269039dd244485697a8fb.ctex"
+uid="uid://dqxytle20tn13"
+path.bptc="res://.godot/imported/ticket_stand_m.webp-540f0c52a97957162de93478df76040d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://assets/textures/camp/story/ticket_price_board.png"
-dest_files=["res://.godot/imported/ticket_price_board.png-928762400aa269039dd244485697a8fb.ctex"]
+source_file="res://assets/textures/props/ticket_stand_m.webp"
+dest_files=["res://.godot/imported/ticket_stand_m.webp-540f0c52a97957162de93478df76040d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -37,4 +38,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
