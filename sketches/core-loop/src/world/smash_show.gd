@@ -6,7 +6,7 @@ extends Node3D
 
 const Bodies := preload("res://src/world/enemy_camp_bodies.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const NET := preload("res://assets/materials/highdraft/rope_net.gdshader")
+const LidNet := preload("res://src/world/lid_net.gd")
 const DYE := preload("res://assets/materials/highdraft/dye_run.gdshader")
 const SAILCLOTH := preload("res://assets/materials/highdraft/sailcloth.gdshader")
 const WEAVE := preload("res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png")
@@ -56,16 +56,6 @@ const DYE_CELL_M := 2.0
 const DYE_RUN_S := 1.5
 const LID_FALL_S := 0.9
 const LID_HANG_RAD := 1.48
-# The lid is the net under the park again, tied closer, and all of it shows from the deck: you roll on it.
-const LID_NET := {
-	"swings": true, "cord_step": 1.5, "cord_width": 0.15, "rope_step": 6.0, "rope_width": 0.4,
-	"mesh_high": Vector2(-2000.0, -1000.0), "mesh_far": Vector2(340.0, 240.0), "ropes_far": Vector2(300.0, 360.0),
-	"hemp": Color("f2e6cb"), "hemp_far": Color("cfc3a8"),
-}
-# Seen from its hinge the net reaches this much further than its faces, and it lies this much lower, so its ropes end
-# under the first planks.
-const LID_OVER := 1.03
-const LID_UNDER_M := 0.08
 const THREAD_COLOUR := Color("f7e9c8")
 const YARN_COLOURS := [Color("e8dcc2"), Color("c8b08a"), Color("a8987e"), Color("d4ba88")]
 const CLOTH_COLOURS := [Color("e6dac0"), Color("c4ab80"), Color("9c8b70"), Color("b8a88c")]
@@ -607,34 +597,22 @@ func stain(at: Vector3, yaw: float, length: float, width: float) -> void:
 
 # ---- a lid that swings down ----
 
-func lay_lid(floor_id: String, faces: PackedVector3Array, hinge: Vector3) -> void:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for p in faces:
-		tool.add_vertex((p - hinge) * LID_OVER + Vector3.DOWN * LID_UNDER_M)
-	tool.generate_normals()
-	var net := ShaderMaterial.new()
-	net.shader = NET
-	for what: String in LID_NET:
-		net.set_shader_parameter(what, LID_NET[what])
-	var view := MeshInstance3D.new()
-	view.name = "Lid_" + floor_id
-	view.mesh = tool.commit()
-	view.material_override = net
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(view)
-	view.global_position = hinge
-	_lids[floor_id] = view
+func lay_lid(floor_id: String, frame: Dictionary, height: Callable, hinge: Vector3) -> void:
+	var net := LidNet.new()
+	net.name = "Lid_" + floor_id
+	add_child(net)
+	net.setup(frame, height, hinge)
+	_lids[floor_id] = net
 
 
 # While the lid still carries a ball its picture turns with it.
 func tip_lid(floor_id: String, turned: Basis) -> void:
-	(_lids[floor_id] as Node3D).basis = turned
+	(_lids[floor_id] as LidNet).turn(turned)
 
 
 # Then it swings down the rest of the way, from where it had tipped to.
 func drop_lid(floor_id: String, axis: Vector3, from: float) -> void:
-	var view: Node3D = _lids[floor_id]
+	var net: LidNet = _lids[floor_id]
 	_run(func(t: float) -> void:
 		var swing := t * t if t < 0.6 else 1.0 - 0.64 * pow(1.0 - (t - 0.6) / 0.4, 2.0) + 0.05 * sin((t - 0.6) * 15.0) * (1.0 - t)
-		view.basis = Basis(axis, -lerpf(from, LID_HANG_RAD, swing)), LID_FALL_S)
+		net.turn(Basis(axis, -lerpf(from, LID_HANG_RAD, swing))), LID_FALL_S)
