@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Augments := preload("res://src/movement/augments.gd")
+const Picture := preload("res://tests/support/picture_body.gd")
 
 # A hook may target empty space, but the ball must only collide with something it can see.
 static func check(tree: SceneTree, ball: PhysicsBody3D, t, label: String) -> void:
@@ -37,15 +38,13 @@ static func covered(body: PhysicsBody3D, pose: Transform3D, shape: Shape3D) -> b
 	for view: MeshInstance3D in views:
 		if not view.is_visible_in_tree() or view.layers == 0 or view.mesh == null or view.transparency >= 1.0:
 			continue
-		var xf := pose.affine_inverse() * view.global_transform
-		if not patch.intersects(xf * view.get_aabb()):
+		# A skinned mesh is drawn where its bones are, so its own box says nothing.
+		if view.skin == null and not patch.intersects(pose.affine_inverse() * view.global_transform * view.get_aabb()):
 			continue
-		for s in view.mesh.get_surface_count():
-			for v: Vector3 in view.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
-				var p := xf * v
-				if patch.has_point(p):
-					drawn = drawn.expand(p) if found else AABB(p, Vector3.ZERO)
-					found = true
+		for p: Vector3 in pose.affine_inverse() * Picture.points(view):
+			if patch.has_point(p):
+				drawn = drawn.expand(p) if found else AABB(p, Vector3.ZERO)
+				found = true
 	# An animated enemy carries its hurtbox at the base of its rig. Require a
 	# comparable span across its centre, and check both edges of fixed scenery.
 	if not found or not drawn.has_point(box.get_center()):
