@@ -19,7 +19,6 @@ const Warden := preload("res://src/combat/warden.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const WARDENS := [[1, "reactor", ""], [2, "reactor", "meltdown"], [3, "swarm", ""], [4, "swarm", "brood"], [5, "mind", ""], [6, "mind", "choir"]]
 const HIGH := Vector3(0.0, 400.0, 0.0)
-const OPENS_ITSELF := ["chaser"]
 const VISIBLE := 0.04
 const MOST := 0.02
 # How much of a machine the hole must take at least. Without it nothing would say that the coat is on.
@@ -152,7 +151,7 @@ func _compare(body: Enemy, who: String) -> void:
 				far = maxf(far, ((own_box.get_center() - body.global_position).abs() + own_box.size * 0.5).length())
 	var reach: float = maxf(body.radius, body.half_height) + 5.0 if T.plant_active("--plant=reach") else body.hull_reach()
 	_t.check("%s: it is looked at as far as it reaches" % who, far <= reach, "%.1f m of %.1f" % [far, reach])
-	# The chaser's paint has the hole in it by itself, so it wears no coat, and its body gives the measure.
+	# Where nothing can be measured, its body gives the measure.
 	if not box.has_surface():
 		box = AABB(body.global_position, Vector3.ZERO).grow(maxf(body.radius, body.half_height))
 	var size := box.size.length()
@@ -171,7 +170,8 @@ func _compare(body: Enemy, who: String) -> void:
 	var coats := _cover.coat_count()
 	var open := await _shot()
 	var guessed := _cover.guessed()
-	_t.check("%s: %s" % [who, "it wears no coat, its own paint opens" if who in OPENS_ITSELF else "it wears a coat"], (coats == 0) == (who in OPENS_ITSELF), "%d coats" % coats)
+	var opens := _opens_itself(body)
+	_t.check("%s: %s" % [who, "it wears no coat, its own paint opens" if opens else "it wears a coat"], (coats == 0) == opens, "%d coats" % coats)
 	if AppShell.headless():
 		_t.check("%s: the engine answers for each of its %d paints" % [who, coats], OpenedPaint.waiting() == 0)
 	else:
@@ -216,3 +216,17 @@ func _shot() -> Image:
 	for i in 3:
 		await process_frame
 	return null if AppShell.headless() else _room.get_texture().get_image()
+
+
+# Whether every part in sight has the hole in its own paint, as the chaser and the machines of worn paint do.
+func _opens_itself(body: Enemy) -> bool:
+	for part: Variant in body.hull_parts():
+		if not is_instance_valid(part) or not part.is_visible_in_tree() or part.layers == 0:
+			continue
+		var worn: Array = [part.material_override]
+		if part.material_override == null and part is MeshInstance3D and part.mesh != null:
+			worn = range(part.mesh.get_surface_count()).map(func(i: int) -> Material: return part.get_active_material(i))
+		for paint: Material in worn:
+			if not (paint is ShaderMaterial and paint.shader != null and paint.shader.code.contains("horde_sight_ball")):
+				return false
+	return true

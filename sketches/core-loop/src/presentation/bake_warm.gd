@@ -1554,7 +1554,9 @@ func stand_hulls_open() -> Node3D:
 
 func _hidden_unless_loading(holder: Node3D) -> Node3D:
 	_uncull(holder)
-	if not AppShell.headless() and not SimClock.ticks and not ctx.root.launch_take.busy():
+	# Before the launch scene is there, the title still covers everything.
+	var launch: Variant = ctx.root.launch_take
+	if not AppShell.headless() and not SimClock.ticks and launch != null and not launch.busy():
 		for view: GeometryInstance3D in holder.get_children():
 			view.layers = 0
 	return holder
