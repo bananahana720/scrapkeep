@@ -368,6 +368,10 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 	var pair_waits := _pair_waits(scene)
 	var owed := first_call_due(scene)
 	var candidates: Array = []
+	# Whoever is passed over for another's turn says so, should their wait run out.
+	for moment in _waiting:
+		if not (alone.is_empty() or moment in alone):
+			_waiting[moment].why = "resting" if _rest > 0.0 else "behind"
 	for moment in (alone if not alone.is_empty() else _waiting.keys()):
 		var rule: Dictionary = MOMENTS[moment]
 		var why := ""
