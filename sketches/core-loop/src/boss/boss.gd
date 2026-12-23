@@ -43,6 +43,7 @@ static var _pickup_materials := {}
 static var _pickup_mesh: Mesh
 
 const Works := preload("res://src/boss/brindle_works.gd")
+const Backout := preload("res://src/boss/brindle_backout.gd")
 const ScooterRush := preload("res://src/boss/scooter_rush.gd")
 const ScooterRoute := preload("res://src/boss/scooter_route.gd")
 const Toss := preload("res://src/boss/crate_toss.gd")
@@ -52,6 +53,7 @@ const CRATE_FIRST := 3.5
 const CRATE_SCRAP := 3
 const CASE_PILES := 7
 var works: Works
+var _backout := Backout.new()
 var ctx
 var state := IDLE
 var phase := 0
@@ -470,6 +472,7 @@ func _enter_phase(next: int) -> void:
 	if next > 1:
 		_spill_break()
 	phase = next
+	_backout.stop()
 	if next == 2 and phase_clock > 0.0:
 		works.drop_booms(ship)
 	works.enter(next)
@@ -1461,7 +1464,10 @@ func _step_charges(delta: float, ball: Vector3) -> void:
 		CHARGE_REST, CHARGE_RECOVER, CHARGE_STUN, CHARGE_HOOK:
 			# At hull contact, turn only during the warning so the wind-up cannot sweep the ball.
 			var clearance := Requisition.HULL.length() * 0.5 + Tuning.RADIUS
-			if _charge["state"] == CHARGE_REST and not _in_transition() and ship.global_position.distance_to(ball) > clearance:
+			if _backout.busy():
+				var stand := _backout.step(delta, ball)
+				ship.move_to(Vector3(stand.x, arena.ground(stand) + _backout.height(), stand.z), ship.heading)
+			elif _charge["state"] == CHARGE_REST and not _in_transition() and ship.global_position.distance_to(ball) > clearance:
 				_turn_ship(_aim_at(ball), Rules.CHARGE_TURN_RATE, delta)
 				var at: Vector3 = ship.global_position + ship.heading * Rules.CIRCLE_SPEED * 0.45 * delta
 				if at.distance_to(arena.global_position) < Rules.CIRCLE_RADIUS:
@@ -1474,6 +1480,9 @@ func _step_charges(delta: float, ball: Vector3) -> void:
 			if _charge["state"] == CHARGE_STUN:
 				_last_commit_at = clock
 			_charge["timer"] -= delta
+			# He never starts a run out of the wall while a ball still keeps him in it.
+			if _charge["state"] == CHARGE_STUN and _backout.walled() or _charge["state"] == CHARGE_REST and _backout.busy():
+				_charge["timer"] = maxf(_charge["timer"], delta)
 			if _charge["state"] == CHARGE_REST and reeling() and _reel_plant != "stop" and not _in_transition() \
 					and _last_commit_at >= 0.0 and clock + float(_charge["timer"]) - _last_commit_at > Rules.REEL_MAX_GAP:
 				_charge["timer"] = maxf(0.0, _last_commit_at + Rules.REEL_MAX_GAP - clock)
@@ -1685,7 +1694,9 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 		if _charge["into_wall"]:
 			var impact: Vector3 = ship.global_position + _charge.heading * half
 			works.score(phase, impact)
+			var run: float = _charge["length"]
 			_stun(ChallengeDials.punish("brindle", Rules.WALL_STUN))
+			_backout.begin(arena, ship.global_position, ship.heading, Vector2(Requisition.HULL.x, Requisition.HULL.z) * 0.5, run)
 			_discover(CodexEntries.WALL_BAIT, ship.global_position)
 		elif will_hook:
 			_phases.cue("charge")

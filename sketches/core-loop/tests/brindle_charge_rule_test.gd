@@ -80,10 +80,10 @@ func _lane():
 
 # Rolls the ball round at one radius and speed. Returns one row per charge: was it hit, did it end
 # at the wall, did it count. `dodge` turns the ball back the moment the lane stands still.
-func _ride(hz: int, seconds: float, radius: float, dodge: bool) -> Array:
+func _ride(hz: int, seconds: float, radius: float, dodge: bool, from := 0.7) -> Array:
 	var rows := []
 	var dt := 1.0 / hz
-	var angle := 0.7
+	var angle := from
 	var way := 1.0
 	var row := {}
 	var turned := false
@@ -114,15 +114,17 @@ func _ride(hz: int, seconds: float, radius: float, dodge: bool) -> Array:
 
 func _dodges(hz: int) -> void:
 	var missed := []
-	for radius in [24.0, 36.0, 47.0]:
-		_enter()
-		missed.append_array(_ride(hz, 60.0, radius, true).filter(func(r): return not r.struck))
+	# Four starts round the bowl: one start gives a dozen charges, and three short ones among them say nothing.
+	for from in [0.7, 2.3, 3.9, 5.5]:
+		for radius in [24.0, 36.0, 47.0]:
+			_enter()
+			missed.append_array(_ride(hz, 60.0, radius, true, from).filter(func(r): return not r.struck))
 	var short := missed.filter(func(r): return not r.wall).size()
 	var paid := missed.filter(func(r): return r.wall and r.counted).size()
 	var wall := missed.size() - short
 	if _planted(hz, "--plant-dodge-for-nothing"):
 		paid -= 1
-	_t.check("%d Hz a dodged charge ends in the wall and counts" % hz, wall >= 6 and paid == wall and short * 6 <= missed.size()
+	_t.check("%d Hz a dodged charge ends in the wall and counts" % hz, wall >= 24 and paid == wall and short * 6 <= missed.size()
 		and missed.all(func(r): return r.wall or not r.counted), "%d dodged, %d at the wall, %d counted, %d pulled up short" % [missed.size(), wall, paid, short])
 
 
@@ -151,44 +153,48 @@ func _waits(hz: int) -> void:
 	var banks := 0
 	var lanes := 0
 	for seen in [true, false]:
-		_enter()
-		var angle := 0.2
-		var waited := 0.0
-		var cold := true
-		var was_lane := false
-		var was_bank := false
-		for i in 50 * hz:
-			if _boss.phase != 3 or _boss.state != _boss.FIGHT:
+		# Not every ride has a charge he is free to hold back. The rides go on until one has.
+		for from in [0.2, 1.8, 3.4, 5.0]:
+			if shortest[seen] < INF:
 				break
-			angle += 14.0 / 30.0 * dt
-			Harness.put_ball(_game, _boss.arena.point_at(angle, 30.0, Tuning.RADIUS))
-			_game.run.advance(dt)
-			_game.run.heal(1000.0)
-			_look(seen)
-			_boss.advance(dt)
-			var bank: bool = _boss.hazards.any(func(h): return is_instance_valid(h) and h.attack_id == "slag_ring_bank" and not h.is_done() and not h.is_live())
-			var lane = _lane()
-			var warned: bool = lane != null and not lane.is_live()
-			if bank and (warned or _boss.charging() or (_planted(hz, "--plant-two-reds") and i % hz == 0)):
-				both += 1
-			banks += 1 if bank and not was_bank else 0
-			var held: bool = _boss.holds_charge()
-			if held:
-				waited += dt
-				cold = cold and not bank
-				if not _boss.ship.revving() or _planted(hz, "--plant-silent-wait"):
-					dumb += 1
-			if warned and not was_lane:
-				lanes += 1
-				# The cued second run has its own cue and never waits.
-				if cold and not lane.cued:
-					longest[seen] = maxf(longest[seen], waited + (0.3 if _planted(hz, "--plant-long-wait") else 0.0))
-					shortest[seen] = minf(shortest[seen], waited)
-				waited = 0.0
-				cold = true
-			was_lane = warned
-			was_bank = bank
-	_t.check("%d Hz he waits to be seen, and not for long" % hz, shortest[true] < 0.05 and shortest[false] > Rules.CHARGE_HOLD - 0.05
+			_enter()
+			var angle: float = from
+			var waited := 0.0
+			var cold := true
+			var was_lane := false
+			var was_bank := false
+			for i in 50 * hz:
+				if _boss.phase != 3 or _boss.state != _boss.FIGHT:
+					break
+				angle += 14.0 / 30.0 * dt
+				Harness.put_ball(_game, _boss.arena.point_at(angle, 30.0, Tuning.RADIUS))
+				_game.run.advance(dt)
+				_game.run.heal(1000.0)
+				_look(seen)
+				_boss.advance(dt)
+				var bank: bool = _boss.hazards.any(func(h): return is_instance_valid(h) and h.attack_id == "slag_ring_bank" and not h.is_done() and not h.is_live())
+				var lane = _lane()
+				var warned: bool = lane != null and not lane.is_live()
+				if bank and (warned or _boss.charging() or (_planted(hz, "--plant-two-reds") and i % hz == 0)):
+					both += 1
+				banks += 1 if bank and not was_bank else 0
+				var held: bool = _boss.holds_charge()
+				if held:
+					waited += dt
+					cold = cold and not bank
+					if not _boss.ship.revving() or _planted(hz, "--plant-silent-wait"):
+						dumb += 1
+				if warned and not was_lane:
+					lanes += 1
+					# The cued second run has its own cue and never waits.
+					if cold and not lane.cued:
+						longest[seen] = maxf(longest[seen], waited + (0.3 if _planted(hz, "--plant-long-wait") else 0.0))
+						shortest[seen] = minf(shortest[seen], waited)
+					waited = 0.0
+					cold = true
+				was_lane = warned
+				was_bank = bank
+	_t.check("%d Hz he waits to be seen, and not for long" % hz, shortest[true] < 0.05 and shortest[false] < INF and shortest[false] > Rules.CHARGE_HOLD - 0.05
 		and longest[false] <= Rules.CHARGE_HOLD + 0.05 and longest[true] <= Rules.CHARGE_HOLD + 0.05,
 		"in the picture %.2f to %.2f s, behind the player %.2f to %.2f s" % [shortest[true], longest[true], shortest[false], longest[false]])
 	_t.check("%d Hz he revs for as long as he waits" % hz, dumb == 0, "%d silent ticks" % dumb)
