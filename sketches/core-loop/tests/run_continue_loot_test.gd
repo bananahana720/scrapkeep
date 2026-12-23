@@ -29,6 +29,18 @@ func _lying(game) -> Array:
 	return out
 
 
+func _scribble(value: Variant) -> void:
+	if value is Dictionary:
+		for key in value:
+			_scribble(value[key])
+		value["scribble"] = true
+	elif value is Array and not value.is_read_only():
+		for one in value:
+			_scribble(one)
+		if not value.is_typed():
+			value.append("scribble")
+
+
 func _run() -> void:
 	await _c.start(1)
 	var game = _c.game
@@ -90,6 +102,10 @@ func _run() -> void:
 	var before: Dictionary = _c.held()
 	_t.check("Continue goes on", await _c.again_at_once())
 	game = _c.game
+	# A worker reads the document while the game goes on, so no list in it may be one the game still holds.
+	var given := JSON.stringify(game.ctx.given.to_doc())
+	_scribble(game.ctx.given.to_doc())
+	_t.check("the document is a copy to the last list", JSON.stringify(game.ctx.given.to_doc()) == given)
 	_t.eq("the run is as it was", _c.difference(before, _c.held()), "")
 	_t.eq("the streams of luck go on", _streams(game.build), streams)
 	_t.eq("the dry spell goes on", game.build.dropper.dry, 9)
