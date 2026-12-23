@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const CodexEntries := preload("res://src/boss/codex_entries.gd")
+const MindGuard := preload("res://src/boss/mind_guard.gd")
 const Waking := preload("res://src/boss/waking.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -182,9 +183,12 @@ func _mind() -> void:
 
 	mod.jump_to_phase(2)
 	await _until(func(): return mod.guard_open())
-	_strike(mod, "ram" if mod.guard.cover == "sides" else "slam")
+	mod.guard.cover = MindGuard.TOP
+	_strike(mod, "slam", MindGuard.OVER + 1.0)
 	_t.check("a blow the gloves cover fires no mind_plate", not _found(CodexEntries.MIND_PLATE), "cover %s" % mod.guard.cover)
-	_strike(mod, "slam" if mod.guard.cover == "sides" else "ram")
+	_strike(mod, "ram", MindGuard.OVER + 1.0)
+	_t.check("nor does a ram that comes in above them", not _found(CodexEntries.MIND_PLATE), "cover %s" % mod.guard.cover)
+	_strike(mod, "ram", 1.0)
 	_t.check("a blow by the clear way fires mind_plate", _found(CodexEntries.MIND_PLATE), "cover %s" % mod.guard.cover)
 
 	mod.jump_to_phase(3)
@@ -202,7 +206,9 @@ func _mind() -> void:
 	_t.check("a blow from behind the last glove fires mind_rush", _found(CodexEntries.MIND_RUSH), "%d frames" % frames)
 
 
-func _strike(mod, kind: String) -> void:
+# `up` is how high over the deck the ball is at the blow: the Mind counts a ram above its gloves as one over the top.
+func _strike(mod, kind: String, up: float) -> void:
+	_hold(_beside(mod, up))
 	var body = Harness.target(mod)
 	var result: Dictionary = body.judge_hit(kind, 9999.0, kind != "ram", 3)
 	body.on_struck(kind, String(result.get("part", "")), result)
@@ -212,7 +218,7 @@ func _strike(mod, kind: String) -> void:
 # mark is gone. Returns the mark's record.
 func _hand(mod, dodge: bool) -> Dictionary:
 	var center: Vector3 = mod.pad.global_position
-	var home := Vector3(center.x, mod._top() + 2.0, center.z + 18.0)
+	var home := _beside(mod, 2.0)
 	var spot := home
 	await _until(func():
 		_hold(home)
@@ -229,6 +235,10 @@ func _hand(mod, dodge: bool) -> Dictionary:
 		_hold(spot)
 		return not mark in mod.attacks)
 	return mark
+
+
+func _beside(mod, up: float) -> Vector3:
+	return Vector3(mod.pad.global_position.x, mod._top() + up, mod.pad.global_position.z + 18.0)
 
 
 func _hold(at: Vector3) -> void:
