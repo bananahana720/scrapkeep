@@ -26,9 +26,10 @@ func _initialize() -> void:
 func _run() -> void:
 	await _boot()
 	await _slams()
+	await _says_open()
 	await _help()
 	await _found()
-	t.check("every check was reached", t.checks == 14, "%d of 14" % t.checks)
+	t.check("every check was reached", t.checks == 19, "%d of 19" % t.checks)
 	game.free()
 	quit(t.verdict())
 
@@ -105,6 +106,45 @@ func _slams() -> void:
 	t.check("it bites there first, and then the leaf is ready", bitten and soon >= came and f.landed <= Floors.FIRST_LATEST + 1.05, "ready after %.1f s, bitten at %.1f" % [soon, f.landed])
 	await _slam(f.target(0))
 	t.check("then the same slam breaks the floor", f.shattered > 0 or f.opening == 0 or boss.phase == 2, "phase %d" % boss.phase)
+
+
+# The whole floor says that it can go, with one bell, and stops when the crew mends a leaf. A roll
+# over the open leaf that is too slow for a blow is answered, a fast one opens it.
+# --plant-mute-floor keeps the fifth leaf shut.
+func _says_open() -> void:
+	await _fresh(2)
+	await _ticks(20)
+	var audio = game.presentation.audio
+	for i in 9:
+		f.strike(Floors.spoke(i / 2) * Floors.RING, true, 0.0)
+	await _ticks(20)
+	t.check("with four leaves torn the floor says nothing", not boss.says_open())
+	var mark: int = audio.cue_log_total
+	if not T.plant_active("--plant-mute-floor"):
+		f.strike(Floors.spoke(4) * Floors.RING, true, 0.0)
+	await _ticks(60)
+	var bells: int = audio.cues_since(mark).filter(func(cue): return cue[1] == "arena_unlock_bells").size()
+	t.check("with five the whole floor says it, with one bell", boss.says_open() and bells == 1, "%s, %d bells" % [boss.says_open(), bells])
+	mark = audio.cue_log_total
+	var leaf := Floors.spoke(1) * Floors.RING
+	var way := Vector3.UP.cross(leaf.normalized())
+	await _roll_over(leaf, way * 10.0)
+	var knocks: int = audio.cues_since(mark).filter(func(cue): return cue[1] == "clank").size()
+	t.check("a roll too slow to open it is answered once", f.opening < 0 and knocks == 1, "%d knocks, opening %d" % [knocks, f.opening])
+	f.fitted = f.patch_time
+	await _ticks(90)
+	t.check("a mended leaf ends it", f.repairs.size() == 4 and not boss.says_open(), "%d torn" % f.repairs.size())
+	f.strike(Floors.spoke(0) * Floors.RING, true, 0.0)
+	await _ticks(60)
+	await _roll_over(Floors.spoke(3) * Floors.RING, Vector3.UP.cross(Floors.spoke(3)) * 20.0)
+	t.check("a fast one opens the floor", f.opening == 3 or boss.phase == 3, "opening %d" % f.opening)
+
+
+func _roll_over(leaf: Vector3, travel: Vector3) -> void:
+	var from: Vector3 = boss.arena_center() + leaf - travel.normalized() * 7.0
+	from.y = boss.ground_height_at(from) + 1.0
+	ball.reset_to(from, travel)
+	await _ticks(roundi(14.0 / travel.length() * Engine.physics_ticks_per_second))
 
 
 func _help() -> void:

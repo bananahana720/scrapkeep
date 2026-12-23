@@ -347,6 +347,18 @@ func ready(i: int) -> bool:
 	return false
 
 
+# The whole floor is ready to go: one right blow opens it.
+func open_now() -> bool:
+	return opening < 0 and range(LEAVES).any(ready)
+
+
+# A ram over a leaf that could go, too slow to open it. The leaf, or -1.
+func too_slow(at: Vector3, speed: float) -> int:
+	var i := sector(at)
+	var near: bool = current_floor() in [2, 3] and at.distance_to(target(i)) < 4.0
+	return i if near and ready(i) and speed < OPEN_SPEED else -1
+
+
 # A ram crosses a rivet. A slam can land anywhere on a leaf.
 func strike(at: Vector3, slam: bool, speed: float) -> bool:
 	if opening >= 0 or current_floor() == 0 or at.length() > 29.5 or at.length() < 2.0:

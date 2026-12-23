@@ -4,6 +4,7 @@ const Floors := preload("res://src/boss/waking_floors.gd")
 const Finale := preload("res://src/boss/waking_finale.gd")
 const Stage := preload("res://src/boss/waking_stage.gd")
 const Palette := preload("res://src/core/palette.gd")
+const EventKinds := preload("res://src/core/event_kinds.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
 const Machine := preload("res://src/presentation/arena_waking_machine.gd")
@@ -51,6 +52,8 @@ const BOW := 1.78
 const YIELDS := 0.85
 # How much of the glow is left under a marked bite.
 const EMBERS := 0.12
+const OPEN_HOLDS := 0.4
+const BEAT := 0.7
 const ROW := 16
 const LOOSE := 42
 const CURLS := 8
@@ -69,6 +72,10 @@ var _shell: Node3D
 var _clutch: Node3D
 var _pressed := 0.0
 var _ember := 1.0
+# How far the whole floor shows that it can go, how hard it is shaken by that, and how long it still holds on.
+var _open := 0.0
+var _beat := 0.0
+var _open_left := 0.0
 var _ore: Array[Node3D] = []
 var _bolts: Array[Node3D] = []
 var _teeth: Array[Node3D] = []
@@ -152,6 +159,7 @@ func _surface(k: int) -> ShaderMaterial:
 	m.set_shader_parameter("gauge", data.gauge)
 	m.set_shader_parameter("tint", data.color)
 	m.set_shader_parameter("pattern", k)
+	m.set_shader_parameter("open_colour", EventKinds.state_color("open"))
 	m.set_shader_parameter("strength", Guard.info(1.0))
 	return m
 
@@ -865,6 +873,29 @@ func _press_drum(f: Floors) -> void:
 	_machine.bank_fire(_ember)
 
 
+# Ready to go: every seam of the floor turns to the colour of open, all at once and wherever one
+# looks, and the whole grid jumps in one beat. It stays until the floor goes or a leaf is mended.
+func _show_open(f: Floors, k: int) -> void:
+	var delta := get_physics_process_delta_time()
+	# On the first floor the machine wanders in and out of reach of its leaf. The floor does not flicker with it.
+	_open_left = OPEN_HOLDS if f.open_now() else _open_left - delta
+	var on := _open_left > 0.0 and f.opening < 0
+	if on and _open == 0.0:
+		_beat = 1.0
+	_open = move_toward(_open, float(on), delta * 6.0)
+	_beat = move_toward(_beat, 0.0, delta / BEAT)
+	var shake := 0.0 if Motion.reduced_motion else 0.35 * _beat * sin(_beat * 24.0)
+	for i in Floors.LEAVES:
+		var skin: ShaderMaterial = leaves[k][i].skin
+		skin.set_shader_parameter("open", _open * lerpf(0.45, 1.0, _ember))
+		skin.set_shader_parameter("beat", _beat * _beat)
+		skin.set_shader_parameter("shake", shake)
+
+
+func says_open() -> bool:
+	return _open > 0.0
+
+
 # How far the bars stand above the deck there while they are pressed flat.
 func bars_over(at: Vector3, hump: Vector3) -> float:
 	var away := Vector2(at.x - hump.x, at.z - hump.z).length()
@@ -901,6 +932,7 @@ func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 		_bolt.position = _ramp.basis.inverse() * f.bolt_at()
 		return
 	_press_drum(f)
+	_show_open(f, k)
 	_seat_drum(f, k)
 	_broom.visible = k == 3
 	_broom.rotation.y = f.broom

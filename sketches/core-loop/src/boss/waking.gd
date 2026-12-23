@@ -41,6 +41,8 @@ var _motion := AttackRupture.Motion.new()
 var _phases: FightPhases
 var _slam := Vector3.INF
 var _last_broom := -INF
+var _slow_on := -1
+var _open_said := false
 var _last_chip := -INF
 var _finale := Finale.new()
 var _finale_since := 0.0
@@ -227,11 +229,14 @@ func _physics_process(delta: float) -> void:
 						_slammed(_deck() + at)
 				elif slam and clock - _struck_at > DULL_AFTER:
 					_dull(at)
+				elif not slam:
+					_too_slow(flat)
 	_last_speed = ctx.player.planar_velocity().length()
 	if ctx.player.state.grounded:
 		_from_bank = flat.length() > BANK_IN + 1.0
 	_slam = Vector3.INF
 	_sieve.pose(floors, _top() - _center.y, _gaze())
+	_say_open()
 	_breathe(delta)
 	# A blow on its body counts for nothing and leaves nothing behind.
 	warden.posture_model().posture = 0.0
@@ -249,6 +254,29 @@ func _gaze() -> Vector3:
 
 # A slam that hit nothing that counts. A dull knock, dust where it fell, and the leaf that
 # would have counted lights up. On a leaf cracked too early the machine itself comes over.
+# A roll over an open leaf that is no blow. It knocks once and the leaf shows itself.
+func _too_slow(flat: Vector3) -> void:
+	var leaf := floors.too_slow(flat, ctx.player.planar_velocity().length())
+	if leaf >= 0 and leaf != _slow_on and clock - _struck_at > DULL_AFTER + 0.3:
+		_sound("clank", _deck() + flat, 0.5, 2.0)
+		_sieve.answer_shot(_deck() + flat, leaf)
+		_trace("slow")
+	_slow_on = leaf
+
+
+# The floor says over its whole width that it can go now. One low bell, once for each time.
+func _say_open() -> void:
+	var now := _sieve.says_open()
+	if now and not _open_said:
+		_sound("arena_unlock_bells", _deck(), 0.6, 2.0)
+		_trace("open")
+	_open_said = now
+
+
+func says_open() -> bool:
+	return _sieve.says_open()
+
+
 func _dull(at: Vector3) -> void:
 	var there := _deck() + at
 	_sound("clank", there, 0.5, 2.0)

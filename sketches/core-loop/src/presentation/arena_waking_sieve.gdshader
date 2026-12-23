@@ -17,11 +17,17 @@ uniform float bow = 1.78;
 // The glow from the drum below. It dies down while a bite is marked, so the mark can be read.
 uniform float ember = 1.0;
 uniform vec2 brush = vec2(0.0);
+// The floor can go: its seams change to this colour, brighter for one beat, and the grid shakes.
+uniform vec3 open_colour : source_color = vec3(0.2, 0.8, 0.7);
+uniform float open = 0.0;
+uniform float beat = 0.0;
+uniform float shake = 0.0;
 varying vec3 pos;
 
 void vertex() {
 	pos = VERTEX;
 	VERTEX.y += bow * (1.0 - smoothstep(1.5, 9.5, distance(pos.xz, crown)));
+	VERTEX.y += shake * (0.6 + 0.4 * sin(pos.x * 0.9 + pos.z * 1.3));
 }
 
 float line(float d, float width) {
@@ -73,6 +79,8 @@ void fragment() {
 	// Fresh wood shows along the edge. No glow: a leaf to hit must not wear the colour of danger.
 	float splinter = seam > 0 && seam != 3 && dist < reach ? line(split, gap + 0.1 * clamp(1.0 - dist / reach, 0.0, 1.0)) * (1.0 - fissure) : 0.0;
 	albedo = mix(albedo, vec3(0.62, 0.50, 0.34), splinter * 0.8);
+	float seams = max(line(rib, 0.16), line(abs(rim - 0.46), 0.14)) * open;
+	albedo = mix(albedo, open_colour, seams);
 	vec2 blade = p - vec2(0.32, -0.35);
 	float shade = 1.0 - smoothstep(0.85, 2.05, length(blade - brush * clamp(dot(blade, brush), 0.0, 27.0)));
 	ALBEDO = mix(albedo, vec3(0.018, 0.009, 0.005), fissure) * (1.0 - 0.76 * shade);
@@ -81,5 +89,6 @@ void fragment() {
 	ROUGHNESS = clamp(wear, 0.43, 0.95);
 	METALLIC = max(metal, 0.54 * line(rib, 0.29));
 	float shine = 1.0 - smoothstep(2.0, 9.0, distance(p, crown));
-	EMISSION = strength * (vec3(1.0, 0.33, 0.045) * ember * shine * (0.32 + 0.82 * dark) + vec3(0.18,0.09,0.023) * line(abs(rim - 0.46), 0.09));
+	EMISSION = strength * (vec3(1.0, 0.33, 0.045) * ember * shine * (0.32 + 0.82 * dark) + vec3(0.18,0.09,0.023) * line(abs(rim - 0.46), 0.09) * (1.0 - open)
+			+ open_colour * seams * (0.55 + 0.9 * beat));
 }

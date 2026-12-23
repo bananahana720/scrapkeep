@@ -28,7 +28,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var play := {"ramp": _ramp, "field": _field, "machine": _machine, "arrival": _arrival, "ending": _ending, "marks": _marks}
+	var play := {"ramp": _ramp, "field": _field, "machine": _machine, "arrival": _arrival, "ending": _ending, "marks": _marks, "open": _open}
 	if DisplayServer.get_name() == "headless" or out.is_empty() or not play.has(moment):
 		printerr("waking_moments: needs a drawn run, --out= and --moment=")
 		quit(2)
@@ -234,6 +234,52 @@ func _marks() -> void:
 				break
 			if floor_number == 2:
 				f.slab_due = true
+
+
+# Each floor just before it can go, in the beat it says so, a second later, and with a mark lit on it.
+func _open() -> void:
+	for floor_number: int in [1, 2, 3]:
+		_again(floor_number)
+		await _ticks(260)
+		var f := boss.floors
+		game.player.reset_to(_on_deck(Vector3.RIGHT * 16.0), Vector3.ZERO)
+		game.ctx.camera.snap(Vector3.LEFT)
+		await _ticks(20)
+		if floor_number == 1:
+			f.strike(Floors.spoke(3) * Floors.RING, true, 0.0)
+		elif floor_number == 2:
+			for i in 9:
+				f.strike(Floors.spoke(i / 2) * Floors.RING, true, 0.0)
+		else:
+			for i in 4:
+				f.leaves[i] = Floors.TORN
+			f.swept = 4
+		await _ticks(30)
+		await _in_both("open-floor%d-0-before" % floor_number)
+		if floor_number == 1:
+			f.landed = f.age
+			f.hump = f.target(3)
+		elif floor_number == 2:
+			f.strike(Floors.spoke(4) * Floors.RING, true, 0.0)
+		else:
+			f.leaves[4] = Floors.TORN
+			f.swept = 5
+		await _ticks(12)
+		await _in_both("open-floor%d-1-beat" % floor_number)
+		await _ticks(90)
+		await _in_both("open-floor%d-2-after" % floor_number)
+		for i in 900:
+			await physics_frame
+			if boss.blow() != null and boss.blow().seconds_until_live() < 0.4:
+				break
+		await _in_both("open-floor%d-3-marked" % floor_number)
+
+
+func _in_both(name: String) -> void:
+	await _shoot(name, "%.1f s into the floor" % boss.floors.age)
+	var grey := root.get_texture().get_image()
+	grey.convert(Image.FORMAT_L8)
+	_keep(grey, name + "-grey")
 
 
 # From just below the last bolt to the end, the view turning slowly as a player's does.
