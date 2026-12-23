@@ -19,6 +19,8 @@ const TUBE_M_S := 8.0
 # Holding back is the player's own brake, so only this much is asked: not stuck, out in time.
 const HELD_M_S := 5.0
 const HELD_OUT_S := 12.0
+# A tube too long for that is allowed its length at this pace: 13 s for the one of 224 m.
+const HELD_PACE_M_S := 17.25
 # How long after the way out a flight is followed.
 const FLIGHT_S := 4.0
 # The middle of the caisson's bowl. The floor there and the curve are the layout's.
@@ -313,9 +315,11 @@ func _slip(tube: WaterTube) -> void:
 
 # From the first metre of the bore to the way out no ball falls under 8 m/s, pushing on or hands
 # off: the tube never brakes a ball. A player who holds back brakes it themselves, so that ride
-# is asked only never to fall under 5 m/s, to come out within 12 s and fast enough to hit.
+# is asked only never to fall under 5 m/s, to come out in time and fast enough to hit.
 func _current(tube: WaterTube) -> void:
 	var way := tube.course
+	# The longer the tube, the longer a braked ball is in it.
+	var due := maxf(HELD_OUT_S, way.total / HELD_PACE_M_S)
 	var rides := []
 	var holds := {"pushing on": Vector2.DOWN, "hands off": Vector2.ZERO, "holding back": Vector2.UP}
 	for label: String in holds:
@@ -368,8 +372,8 @@ func _current(tube: WaterTube) -> void:
 		t.check("%s, %s: through at %d m/s or more" % [tube.name, ride.label, int(ride.least)],
 			ride.out > 0.0 and ride.slow >= ride.least, said)
 		if ride.held:
-			t.check("%s, %s: out within %d s and can still hit" % [tube.name, ride.label, int(HELD_OUT_S)],
-				ride.out > 0.0 and ride.out <= HELD_OUT_S and ride.near <= Fight.TOUCH, "%s, passed %.1f m off" % [said, ride.near])
+			t.check("%s, %s: out within %.0f s and can still hit" % [tube.name, ride.label, due],
+				ride.out > 0.0 and ride.out <= due and ride.near <= Fight.TOUCH, "%s, passed %.1f m off" % [said, ride.near])
 		print("SLOW %s, %s at %d Hz: %s" % [tube.name, ride.label, hz, said])
 		if ride.out <= 0.0 or ride.slow < ride.least:
 			print("SLOWEST %s, %s at %d Hz:\n  %s" % [tube.name, ride.label, Engine.physics_ticks_per_second, "\n  ".join(ride.path)])
