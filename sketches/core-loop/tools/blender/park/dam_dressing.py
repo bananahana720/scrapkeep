@@ -1103,22 +1103,8 @@ def style_vents(d):
 def style_pipeline(d):
     hl = d.len / 2
     top = dict(maxslope=6.0)
-    d.bar(d.base, (0.0, -hl + 1.0), (0.0, hl - 1.0), 1.5, C("steel"), OFF_PAINT, **top)
-    z = -hl + 4.0
-    while z < hl - 3.0:
-        d.rect(d.base, -0.95, 0.95, z, z + 0.45, C("steel_lt"), OFF_MARK, **top)
-        z += 5.0
-    z = -hl + 9.0
-    while z < hl - 6.0:
-        d.rect(d.d1, -1.5, 1.5, z - 0.5, z + 0.5, C("iron"), OFF_TOP, **top)
-        z += 15.0
     stencil(d, d.d1, "PIPELINE 3", 1.0, -hl + 12.0, 0.2, C("paint"), OFF_PAINT, **top)
-    z = -hl + 3.0
-    while z < hl - 2.0:
-        d.bar(d.d1, (-0.8, z), (0.8, z), 0.08, C("iron"), OFF_MARK, **top)
-        z += 2.5
-    d.rect(d.base, -1.0, 1.0, -hl + 0.5, hl - 0.5, C("concrete_dk"), OFF_PAINT, **top)
-    d.chips(d.d2, 120, [C(n) for n in ("concrete", "concrete_dk", "stone", "steel")], maxslope=2.0)
+    d.chips(d.d2, 90, [C("concrete"), C("concrete_lt")], rmin=0.10, rmax=0.22, maxslope=2.0)
     d.pass_flat(lambda i: concrete_color(d, i, (6.0, 4.0), "concrete", 0.04))
     return 0
 
