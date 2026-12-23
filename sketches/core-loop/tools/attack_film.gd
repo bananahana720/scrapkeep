@@ -1,18 +1,20 @@
 extends SceneTree
 
 # Films one machine's attack from the player's camera: on a standing ball, then on one that rolls past at
-# speed and carves away. With --side the camera stands beside a slow and a fast roll over it, and the ball's
-# speed across and up, before and after the strike, stands under the picture. Use: node scripts/attack-film.mjs <kind>
+# speed and carves away. With --side the camera stands beside a jaw or a magnet, the crowd strikes no blow of
+# its own, and the ball's speed across and up, before and after the strike, stands under the picture.
+# Use: node scripts/attack-film.mjs <kind>
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
 const YardTable := preload("res://src/dev/yard_table.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
 const FROM := Vector2(-55.0, -30.0)
 const SPEEDS := [0.0, 25.0]
-const SIDE_SPEEDS := [6.5, 20.0]
+const SIDE_SPEEDS := {"pit_jaw": [6.5, 20.0], "mag_trapper": [0.0, 20.0]}
 const SIDE_EYE := Vector3(0.0, 4.0, 17.0)
 const SETTLED := 3
 # Where the crowd begins behind the machine, how far apart they stand and how far beside the ball's line.
@@ -68,7 +70,7 @@ func _run() -> void:
 	game.run.set_max_hp(99999.0)
 	if _side != null:
 		_stand_beside()
-	for speed in SIDE_SPEEDS if _side != null else SPEEDS:
+	for speed in SIDE_SPEEDS.get(kind, SPEEDS) if _side != null else SPEEDS:
 		await _shot(speed)
 	quit()
 
@@ -92,8 +94,7 @@ func _watch() -> void:
 	_side.global_position = Vector3(ball.x, _ground(ball.x, FROM.y).y, FROM.y) + SIDE_EYE
 	_side.look_at(Vector3(ball.x, _side.global_position.y - 1.5, FROM.y))
 	var motion: Vector3 = game.player.body().linear_velocity
-	var struck: bool = is_instance_valid(_unit) and (_unit.bitten > 0 or _unit.is_stuck())
-	if _since < 0 and not struck:
+	if _since < 0 and not _struck():
 		_before = motion
 		_words.text = "before: " + _speeds(motion)
 	elif _since < SETTLED:
@@ -101,6 +102,15 @@ func _watch() -> void:
 		if _since == SETTLED:
 			_words.text = "before: %s     after: %s" % [_speeds(_before), _speeds(motion)]
 			print("film ", _words.text)
+
+
+func _struck() -> bool:
+	if not is_instance_valid(_unit):
+		return false
+	match kind:
+		"pit_jaw": return _unit.bitten > 0 or _unit.is_stuck()
+		"mag_trapper": return _unit.piles_taken > 0
+	return false
 
 
 static func _speeds(motion: Vector3) -> String:
@@ -119,7 +129,9 @@ func _shot(speed: float) -> void:
 	_unit = _spawn(kind, FROM.x + ahead, FROM.y + (BESIDE if speed > 0.0 else 2.0))
 	var place: Vector3 = CROWD_AT.get(kind, CROWD)
 	for i in crowd:
-		_spawn("chaser", FROM.x + ahead + place.x + place.y * i, FROM.y + (place.z if i % 2 == 0 else -place.z))
+		var extra = _spawn("chaser", FROM.x + ahead + place.x + place.y * i, FROM.y + (place.z if i % 2 == 0 else -place.z))
+		if _side != null:
+			AttackBudget.clock_out(extra, 2.0 * shot_s)
 	await physics_frame
 	if speed > 0.0:
 		game.player.reset_to(_ground(FROM.x, FROM.y), Vector3(speed, 0.0, 0.0))

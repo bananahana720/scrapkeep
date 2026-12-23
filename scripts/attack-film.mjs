@@ -9,7 +9,7 @@ const help = `Film one machine's attack from the player's camera, offscreen: on 
 
   node scripts/attack-film.mjs hooker --crowd 3
 
---side stands beside a slow and a fast roll over a pit jaw and writes the ball's speed under it.
+--side stands beside a pit jaw or a magnet and writes the ball's speed under it; the crowd stays calm.
 --crowd puts that many chasers behind it in the ball's way, --shot sets the seconds per shot (5.4).
 Leaves film.mp4, sheet.jpg (one row per shot) and play.log in artifacts/local/attack-film/<kind>
 (<kind>-side with --side).`;
