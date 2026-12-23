@@ -210,10 +210,10 @@ func _check() -> void:
 	_t.check("with the boss up a cause calls nobody", not _bubble.visible and _bubble._call.is_empty(), "bubble '%s'" % _bubble.text)
 	_game.flow.boss_active = false
 	_game.flow.state = state
-	# The cause heard during the fight is kept: it speaks once the fight is behind, on a beat, which
-	# takes a second step.
-	_quiet()
-	_bubble._process(0.5)
+	# The cause heard during the fight is kept: it speaks once the fight is behind, on a beat. Stepped
+	# in frames, because one long step that misses the beat is longer than the call is kept.
+	for frame in 180:
+		_bubble._process(1.0 / 60.0)
 	_t.check("the cause kept through the fight speaks once it is over", _said(TRESTLE), "bubble '%s'" % _bubble.text)
 	_game.flow.state = _game.flow.BOSS
 	_game.flow.boss_active = true
