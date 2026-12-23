@@ -21,6 +21,7 @@ import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp as compileGlob, parseTsv } from "./lib/fs-walk.mjs";
 import { gitOptional } from "./lib/git.mjs";
 import { resolveGodotBinary, scratchHomeEnv, userDataEnv } from "./lib/godot-runtime.mjs";
+import { noVerdictLine } from "./lib/no-verdict.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const root = REPO_ROOT;
@@ -804,13 +805,19 @@ export function quarantineVerdict(results) {
   const quarantined = results.filter((result) => result.quarantined);
   return {
     failed: results.filter((result) => !result.ok && !result.quarantined),
-    quarantined_red: quarantined.filter((result) => !result.ok).map(label),
+    stopped: results.filter((result) => result.stopped && !result.quarantined).map(label),
+    quarantined_red: quarantined.filter((result) => !result.ok && !result.stopped).map(label),
     quarantine_stale: quarantined.filter((result) => result.ok).map(label),
   };
 }
 
 export function runPasses(results) {
   return quarantineVerdict(results).failed.length === 0;
+}
+
+export function runOutcome({ ok, red }) {
+  if (ok) return { word: "pass", exit: 0 };
+  return red ? { word: "fail", exit: 1 } : { word: "NO VERDICT", exit: 124 };
 }
 
 export function gateFlagsError(options) {
@@ -860,11 +867,13 @@ export function buildReceipt({
     verdict_line: result.verdict_line,
     skips: result.skips,
     ...(result.quarantined ? { quarantined: true } : {}),
+    ...(result.stopped ? { stopped: true } : {}),
   }));
   const verdict = quarantineVerdict(results);
   const totals = {
     runs: rows.length,
     failed: verdict.failed.length,
+    ...(verdict.stopped.length ? { no_verdict: verdict.stopped } : {}),
     skipped: rows.filter((row) => row.skips.length > 0).length,
     missing_verdict: rows.filter(
       (row) => row.verdict_line === false && (row.skips.length === 0 || row.passes + row.fails > 0),
@@ -966,12 +975,32 @@ function keepOutput(job, output, env = process.env) {
   if (env.SMOKE_FULL) console.log(output);
 }
 
-function report(job, status, output, ms, signal = null) {
-  const { ok, verdict, skips, reason } = judge({ test: job.test, status, output });
+export function resultLines(job, status, output, ms, timedOut = false) {
+  const judged = judge({ test: job.test, status, output });
+  if (timedOut && !scriptErrorCount(output)) {
+    const { fails } = countChecks(output);
+    const earlier = fails ? ` (${fails} checks had failed before the stop)` : "";
+    return { ...judged, ok: false, stopped: true, head: noVerdictLine(job.label, ms) + earlier };
+  }
+  const head = `${judged.ok ? "PASS" : "FAIL"} ${job.label} exit=${status} ${(ms / 1000).toFixed(1)}s`;
+  return { ...judged, stopped: false, head };
+}
+
+function report(job, status, output, ms, signal = null, timedOut = false) {
+  const { ok, verdict, skips, reason, stopped, head } = resultLines(
+    job,
+    status,
+    output,
+    ms,
+    timedOut,
+  );
   const quarantined = Boolean(job.quarantined);
   const { passes, fails } = countChecks(output);
-  console.log(`${ok ? "PASS" : "FAIL"} ${job.label} exit=${status} ${(ms / 1000).toFixed(1)}s`);
-  if (!ok) {
+  console.log(head);
+  if (stopped) {
+    if (!process.env.SMOKE_FULL)
+      console.log(`last lines before the stop:\n${output.split("\n").slice(-15).join("\n")}`);
+  } else if (!ok) {
     const failing = [...(reason ? [reason] : []), ...failingLines(output)];
     if (failing.length > 0)
       console.log(
@@ -980,7 +1009,7 @@ function report(job, status, output, ms, signal = null) {
     if (!process.env.SMOKE_FULL) console.log(output.split("\n").slice(-40).join("\n"));
   }
   keepOutput(job, output);
-  if (reason) console.log(reason);
+  if (reason && !stopped) console.log(reason);
   if (process.env.SMOKE_DEBUG_ARGS) console.log(`  args: ${job.args.join(" ")}`);
   return {
     label: job.label,
@@ -994,6 +1023,7 @@ function report(job, status, output, ms, signal = null) {
     skips,
     test: Boolean(job.test),
     quarantined,
+    ...(stopped ? { stopped } : {}),
     signal: signal ?? null,
     ...(quarantined && job.quarantine ? { quarantine: job.quarantine } : {}),
   };
@@ -1010,7 +1040,9 @@ export function spawnCollect(command, args, { env = process.env, timeoutMs = TIM
     child.stdout.on("data", (chunk) => (output += chunk));
     child.stderr.on("data", (chunk) => (output += chunk));
     let kill = null;
+    let timedOut = false;
     const timer = setTimeout(() => {
+      timedOut = true;
       child.kill("SIGTERM");
       kill = setTimeout(() => child.kill("SIGKILL"), 5_000);
     }, timeoutMs);
@@ -1022,7 +1054,7 @@ export function spawnCollect(command, args, { env = process.env, timeoutMs = TIM
     child.on("close", (status, signal) => {
       clearTimeout(timer);
       clearTimeout(kill);
-      resolve({ status, signal, output });
+      resolve({ status, signal, output, timedOut });
     });
   });
 }
@@ -1036,7 +1068,14 @@ async function runImport(job) {
     },
   });
   return {
-    ...report(job, result.status, result.output, Date.now() - started, result.signal),
+    ...report(
+      job,
+      result.status,
+      result.output,
+      Date.now() - started,
+      result.signal,
+      result.timedOut,
+    ),
     scriptErrors: scriptErrorCount(result.output),
   };
 }
@@ -1091,11 +1130,16 @@ function runAsync(job) {
     let output = "";
     child.stdout.on("data", (chunk) => (output += chunk));
     child.stderr.on("data", (chunk) => (output += chunk));
-    const timer = setTimeout(() => child.kill("SIGKILL"), job.timeoutMs || TIMEOUT_MS);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGKILL");
+    }, job.timeoutMs || TIMEOUT_MS);
     child.on("close", (code, signal) => {
       clearTimeout(timer);
       rmSync(dataHome, { recursive: true, force: true });
-      resolve(report(job, scriptFailed() ? 1 : code, output, Date.now() - started, signal));
+      const exit = scriptFailed() ? 1 : code;
+      resolve(report(job, exit, output, Date.now() - started, signal, timedOut));
     });
   });
 }
@@ -1405,8 +1449,12 @@ async function main() {
   for (const line of quarantineLines(quarantineRecords(results))) console.log(line);
   for (const entry of expired) console.log(expiredLine(entry));
   const unverdicted = results.filter(
-    (result) => result.verdict_line === false && result.skips.length === 0,
+    (result) => result.verdict_line === false && result.skips.length === 0 && !result.stopped,
   );
+  const { failed, stopped } = quarantineVerdict(results);
+  const outcome = runOutcome({ ok, red: failed.length - stopped.length + expired.length });
+  if (stopped.length)
+    console.log(`${stopped.length} tests have NO VERDICT, run them again: ${stopped.join(", ")}`);
   const names = unverdicted
     .slice(0, 10)
     .map((result) => result.label.replace(/^.* res:\/\/tests\//, ""));
@@ -1414,7 +1462,7 @@ async function main() {
     `${unverdicted.length} tests lack a verdict line${names.length > 0 ? ` (${names.join(", ")}${unverdicted.length > names.length ? ", ..." : ""})` : ""}`,
   );
   console.log(
-    `sketch:smoke ${ok ? "pass" : "fail"}: ${sketches.length} sketches, ${results.length} runs, ${width} at a time, ${solo.length} solo (${soloSeconds.toFixed(0)}s), ${((Date.now() - started) / 1000).toFixed(0)}s. Headless boot and sketch tests only; feel needs Andrew's play.`,
+    `sketch:smoke ${outcome.word}: ${sketches.length} sketches, ${results.length} runs, ${width} at a time, ${solo.length} solo (${soloSeconds.toFixed(0)}s), ${((Date.now() - started) / 1000).toFixed(0)}s. Headless boot and sketch tests only; feel needs Andrew's play.`,
   );
   const receipt = buildReceipt({
     label: options.receipt,
@@ -1437,7 +1485,7 @@ async function main() {
     timeScale: scale,
   });
   const receiptFailure = emitReceipt(receipt);
-  process.exit(receiptFailure ?? (ok ? 0 : 1));
+  process.exit(receiptFailure ?? outcome.exit);
 }
 
 if (isMain(import.meta.url)) {

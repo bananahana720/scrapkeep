@@ -2125,3 +2125,27 @@ test("a relative game folder is refused, because the game would fall back to the
   assert.throws(() => userDataEnv("/t/a", "linux", { XDG_CACHE_HOME: "./c" }), /XDG_CACHE_HOME/);
   assert.equal(userDataEnv("/t/a", "linux", { XDG_CONFIG_HOME: "/c" }).XDG_DATA_HOME, "/t/a");
 });
+
+test("a test stopped at its time limit is neither a pass nor a fail", async () => {
+  const hung = await smoke.spawnCollect(
+    process.execPath,
+    ["-e", 'console.log("[early check] -> PASS"); setTimeout(() => {}, 60_000)'],
+    { timeoutMs: 1500 },
+  );
+  assert.equal(hung.timedOut, true);
+  const job = { label: "core-loop res://tests/hung_test.gd", test: "res://tests/hung_test.gd" };
+  const judged = smoke.resultLines(job, hung.status, hung.output, 1500, hung.timedOut);
+  assert.match(judged.head, /^NO VERDICT core-loop res:\S+, stopped after 2 s, load \d+$/);
+  assert.equal(judged.ok, false);
+  assert.equal(judged.stopped, true);
+  const failedFirst = smoke.resultLines(job, null, "[a] -> FAIL\n", 1000, true);
+  assert.match(failedFirst.head, /^NO VERDICT .* \(1 checks had failed before the stop\)$/);
+  const broken = smoke.resultLines(job, null, "SCRIPT ERROR: bad call\n", 1000, true);
+  assert.match(broken.head, /^FAIL /);
+  assert.deepEqual(smoke.runOutcome({ ok: false, red: 0 }), { word: "NO VERDICT", exit: 124 });
+  assert.deepEqual(smoke.runOutcome({ ok: false, red: 1 }), { word: "fail", exit: 1 });
+  assert.deepEqual(smoke.runOutcome({ ok: true, red: 0 }), { word: "pass", exit: 0 });
+  const verdict = smoke.quarantineVerdict([{ ...job, ok: false, stopped: true }]);
+  assert.deepEqual(verdict.stopped, ["hung_test"]);
+  assert.equal(verdict.failed.length, 1);
+});
