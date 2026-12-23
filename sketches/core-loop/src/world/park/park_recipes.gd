@@ -13,6 +13,7 @@ const LandmarkProxy := preload("res://src/presentation/landmark_proxy.gd")
 const WardenMind := preload("res://src/combat/warden_mind.gd")
 const IsleRig := preload("res://src/world/park/isle_rig.gd")
 const DamRig := preload("res://src/world/park/dam_rig.gd")
+const HeadframeRig := preload("res://src/world/park/headframe_rig.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 
 const BUDGETS_PATH := "res://assets/asset_budgets.json"
@@ -42,6 +43,7 @@ const RIDER_SWING_DEG := -75.0
 const RIDER_SWING_S := 4.5
 const GREYBOX_TINT := Color("8a8a84")
 const FIT_SEAT := "seat"
+const RAIL_END_M := 2.0
 const STRETCH_MIN := 0.75
 const STRETCH_MAX := 1.5
 const SOCKET_ENTRY := "socket_entry"
@@ -112,7 +114,8 @@ const ROWS := {
 const DRAPED := ["lava_channel", "lava_wash", "lava_wash_short", "gallery_wash", "drift_wash"]
 const WASH_VARIANTS := ["lava_wash", "gallery_wash", "drift_wash"]
 # The channel's cooling lava marks the line, so its painted road edge stays off.
-const SHELLS_LEFT_OUT := ["lava_channel_detail2"]
+# The spire's stains were made for a smooth shaft and would hang in the air before its rock.
+const SHELLS_LEFT_OUT := ["lava_channel_detail2", "landmark_spire_detail2"]
 
 const ELEMENT_FACTS := {
 	"half_pipe": "ride_chute", "flow_line": "ride_chute", "tunnel": "ride_chute",
@@ -286,6 +289,10 @@ static func seat_fit(row: Dictionary, ends: Dictionary, ground := Callable()) ->
 		var exit_w := frame * Vector3(0, 0, length * 0.5)
 		lip_y = float(ground.call(lip_w.x, lip_w.z)) - frame.origin.y
 		exit_y = float(ground.call(exit_w.x, exit_w.z)) - frame.origin.y
+		# A rail's end keeps to the ground it runs over: a ramp that leads up to it does not lift it out of reach.
+		if row.get("element") == "rail":
+			lip_w = frame * Vector3(0, 0, -length * 0.5 + RAIL_END_M)
+			lip_y = minf(lip_y, float(ground.call(lip_w.x, lip_w.z)) - frame.origin.y)
 	var e: Vector3 = ends["entry"]
 	var x: Vector3 = ends["exit"]
 	var a := lip_y - e.y
@@ -643,6 +650,8 @@ static func place_landmark(park: Dictionary, parent: Node3D, ground := Callable(
 		node.add_to_group(MOVING_GROUP)
 	if kind in ["dam", "penstock_tower"] and not node.has_meta("landmark_proxy"):
 		DamRig.attach(node, RecipeProps)
+	if kind == "headframe":
+		HeadframeRig.attach(node)
 	return node
 
 
@@ -712,15 +721,20 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 		body.add_child(footing["shape"])
 	# A landmark swaps as one opaque object. Build the coarsest view first
 	# so its dependents go away first when the park unloads in reverse.
-	var coarser: MeshInstance3D
+	# A part that moves by itself swaps with its own coarser view, any other with the first view of that level.
+	var coarser := {}
 	for level in ["far", "mid"]:
+		var drawn := {}
 		for scene: Node in parts.get(level, []):
-			for view in _views(scene, node, body, at_origin):
+			for view in _views(scene, node, body, at_origin, false, "", "_" + level):
 				view.visibility_range_begin = base_end if level == "mid" else float(r.mid_end)
 				view.visibility_range_begin_margin = float(r.base_margin if level == "mid" else r.mid_margin)
-				if coarser != null:
-					view.visibility_parent = view.get_path_to(coarser)
-				coarser = view
+				var part := String(view.name).trim_suffix("_" + level)
+				if not coarser.is_empty():
+					view.visibility_parent = view.get_path_to(coarser.get(part, coarser.values()[0]))
+				drawn[part] = view
+		if not drawn.is_empty():
+			coarser = drawn
 	for scene: Node in parts.get("base", []):
 		for f: Array in fits:
 			for view in _views(scene, node, body, f[0], baked, f[1]):
@@ -729,8 +743,8 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 					IndustrialKit.new().net_bollards(view, Rect2(-40, 0, 80, 80), 0.0)
 				elif row.recipe == "crater_ending" and view.name == "Bowl":
 					IndustrialKit.impact_rim(view, col_faces(scene))
-				if coarser != null:
-					view.visibility_parent = view.get_path_to(coarser)
+				if not coarser.is_empty():
+					view.visibility_parent = view.get_path_to(coarser.get(String(view.name), coarser.values()[0]))
 				else:
 					_range(view, 0.0, base_end, float(r.get("base_margin", 0.0)))
 	var shell_ranges: Array = r.get("shells", [])
@@ -891,7 +905,7 @@ static func _body(node: Node3D) -> StaticBody3D:
 	return body
 
 
-static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Transform3D, baked := false, suffix := "") -> Array[MeshInstance3D]:
+static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Transform3D, baked := false, suffix := "", level := "") -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	for source: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if source.mesh == null:
@@ -913,7 +927,7 @@ static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Tra
 			body.add_child(shape)
 			continue
 		var view := MeshInstance3D.new()
-		view.name = String(source.name) + suffix
+		view.name = String(source.name).trim_suffix(level) + level + suffix
 		view.mesh = source.mesh
 		for i in source.mesh.get_surface_count():
 			var original := source.mesh.surface_get_material(i)
@@ -1433,7 +1447,7 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 		var variant := (anchor_variant(row) + offset) % ANCHOR_VARIANTS.size()
 		var fit := anchor_fit_boxes(row, variant) if kit else []
 		var hulls := anchor_hulls(row, fit, variant) if not fit.is_empty() else []
-		var post := _anchor_mesh(_anchor_visual_path(recipe, variant)) if kit else []
+		var post := _anchor_mesh(_anchor_visual_path(recipe, variant), recipe) if kit else []
 		variants.append({"fit": fit, "hulls": hulls, "boxes": {}, "post": post})
 	for k in posts.size():
 		var p: Vector2 = posts[k]
@@ -1842,9 +1856,10 @@ static func anchor_draws(row: Dictionary, posts: PackedVector2Array, ground: Cal
 	return out
 
 
-static func _anchor_mesh(path: String) -> Array:
-	if _anchor_meshes.has(path):
-		return _anchor_meshes[path]
+static func _anchor_mesh(path: String, recipe: String = "") -> Array:
+	var key := path + "|" + recipe
+	if _anchor_meshes.has(key):
+		return _anchor_meshes[key]
 	var scene := (load(path) as PackedScene).instantiate()
 	var out: Array = [null, null]
 	for source: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
@@ -1853,13 +1868,15 @@ static func _anchor_mesh(path: String) -> Array:
 		out[0] = source.mesh
 		var original := source.mesh.surface_get_material(0)
 		var slot := String(original.resource_name) if original != null else ""
-		if RecipeProps.is_slot_role(slot):
+		if recipe == "anchor_cairn":
+			out[1] = RecipeProps.WorldSurface.cairn_granite()
+		elif RecipeProps.is_slot_role(slot):
 			out[1] = RecipeProps.slot_material(slot, String(source.name))
 		else:
 			out[1] = RecipeProps.WorldSurface.post_rock(original)
 		break
 	scene.free()
-	_anchor_meshes[path] = out
+	_anchor_meshes[key] = out
 	return out
 
 
