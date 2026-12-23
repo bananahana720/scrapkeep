@@ -780,7 +780,7 @@ func _granted(row: Dictionary) -> bool:
 func _call_may_speak(urgent := false, through_fight := false) -> bool:
 	if not _game.flow.in_play() or _waits(urgent) or _reading():
 		return false
-	if not (urgent or through_fight) and _in_combat():
+	if not urgent and (not through_fight and _in_combat() or not _game.flow.presenting_gates()):
 		return false
 	var opening = _game.get("opening")
 	if opening != null and opening.live:

@@ -93,6 +93,8 @@ var _home_boss: Node = null
 var _pieces := {}
 var _world := 0
 var _exit_ride
+# The Warden is just falling, and the ride out of its park is not laid yet.
+var _falls := false
 var _launched := false
 var _flight := 0.0
 var _seam_take := false
@@ -1002,7 +1004,7 @@ func riding_exit() -> bool:
 
 
 func presenting_gates() -> bool:
-	return not riding_exit() or _exit_ride.reveal_in <= 0.0
+	return not _falls and (not riding_exit() or _exit_ride.reveal_in <= 0.0)
 
 
 # The water over the dam has the ball right now.
@@ -1907,7 +1909,9 @@ func _unseal() -> void:
 	sealed = false
 	warden = null
 	beacon.open()
+	_falls = true
 	ctx.events.beacon_unsealed.emit(ctx.run.stage)
+	_falls = false
 	_set_state(GATES)
 	ctx.events.beacon_charge_changed.emit(1.0)
 

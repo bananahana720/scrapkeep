@@ -544,6 +544,8 @@ func _hooks(player) -> void:
 	_t.check("75c a queued row whose anchor is gone is dropped and logged expired",
 		not player.playing and player.played.back().id == "flume_warden_reveal" and player.played.back().cut == "expired", str(player.played.back()))
 	events.beacon_unsealed.emit(last)
+	for i in 2:
+		await process_frame
 	_t.check("75b the hand-off plays once per run", not player.playing, player.id)
 	events.world_entered.emit(2)
 	_t.check("76a world 2's entry without Brindle beaten plays nothing (a Continue)", not player.playing, player.id)

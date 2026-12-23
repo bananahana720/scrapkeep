@@ -431,7 +431,7 @@ var churn
 var boils
 var spatial_hash := SpatialHash.new()
 var horde_pool := HordePool.new()
-var _cover := HordeCover.new()
+var view_cover := HordeCover.new()
 var lod_preset := DEFAULT_LOD_PRESET
 var horde_lod_enabled := true
 var horde_lod_threshold := HORDE_NEAR_CAP
@@ -767,7 +767,7 @@ func setup(ctx_ref) -> void:
 
 
 func _exit_tree() -> void:
-	_cover.clear()
+	view_cover.clear()
 	EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
 	AttackBudget.clear_spatial_query()
 	AttackBudget.reset_tree(get_tree())
@@ -1955,12 +1955,14 @@ func _process(_delta: float) -> void:
 		EnemyModelKit.set_ball_silhouette(ball, BallTuning.RADIUS, true)
 		var camera := get_viewport().get_camera_3d()
 		if camera != null:
-			_cover.present(_lod_candidates, camera.global_position, ball, BallTuning.RADIUS,
+			# The crowd list is empty while a fight is small, and its machines hide the ball too.
+			var bodies: Array = spatial_hash.all() if _lod_candidates.is_empty() else _lod_candidates
+			view_cover.present(bodies, camera.global_position, ball, BallTuning.RADIUS,
 				get_tree().get_nodes_in_group(HordeCover.HULL_GROUP))
 			return
 	else:
 		EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
-	_cover.clear()
+	view_cover.clear()
 
 
 func _physics_process(delta: float) -> void:
@@ -6158,6 +6160,7 @@ func warden_spec(stage: int) -> Dictionary:
 		"family": family,
 		"plating": float(def.get("warden_plating", fallback["warden_plating"])),
 		"hp": float(def.get("warden_hp", fallback["warden_hp"])),
+		"hit_scale": float(def.get("warden_hit", 1.0)),
 		"posture": def.get("posture", {}),
 	}
 

@@ -263,6 +263,10 @@ func _on_end() -> void:
 		_fold_t = FOLD_S if EnemyMotion.motion_scale > 0.0 else 0.0
 
 
+func part_apart() -> Node3D:
+	return _plate if is_instance_valid(_plate) and _plate.top_level else null
+
+
 func _exit_tree() -> void:
 	if is_instance_valid(_jump_bus) and _jump_bus.jumped.is_connected(_on_player_jumped):
 		_jump_bus.jumped.disconnect(_on_player_jumped)

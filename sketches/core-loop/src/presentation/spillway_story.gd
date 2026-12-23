@@ -147,8 +147,7 @@ func _on_world_entered(world: int) -> void:
 func _process(_delta: float) -> void:
 	if _clear_due:
 		_ask_clear()
-	else:
-		set_process(false)
+	set_process(_clear_due)
 
 
 func _ask_clear() -> void:

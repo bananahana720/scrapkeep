@@ -135,7 +135,7 @@ var _bitten := -1
 
 
 func _harder(dial: String) -> float:
-	return ChallengeDials.stage_mult(dial if dial != "" else "warden.pulse_damage", stage)
+	return ChallengeDials.stage_mult(dial if dial != "" else "warden.pulse_damage", stage) * float(spec.get("hit_scale", 1.0))
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float, spec_ref := {}) -> void:
@@ -532,6 +532,8 @@ func anchor_point(point: Vector3, from = null) -> Vector3:
 
 
 func anchor_velocity() -> Vector3:
+	if mount_driver != null and mount_driver.has_method("grip_velocity"):
+		return mount_driver.grip_velocity().limit_length(MOUNT_SPEED_MAX)
 	return mount_velocity
 
 

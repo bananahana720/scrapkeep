@@ -378,6 +378,7 @@ func _ground_ring(terrain) -> ArrayMesh:
 
 
 func place(at: Vector3, seconds: float, ring_radius: float, terrain = null) -> void:
+	show()
 	global_position = at
 	duration = seconds
 	radius = ring_radius

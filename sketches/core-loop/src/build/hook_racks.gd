@@ -63,6 +63,9 @@ const WON_FLY_S := 0.85
 const WON_OVER := 5.0
 const WON_AHEAD := 1.5
 const WON_SMALL := 0.5
+# In a fight it stays low and smaller still: no attacker and no warning may be behind it.
+const WON_FIGHT_OVER := 2.5
+const WON_FIGHT_SMALL := 0.335
 # Shares of the flight: up there from here on, and down from here on.
 const WON_UP := 0.2
 const WON_DOWN := 0.68
@@ -1024,7 +1027,9 @@ func _win(hook: Hook, ball: Vector3, way: Vector3) -> void:
 	var part := hook.part
 	hook.part = null
 	part.reparent(self)
-	_won.append({"part": part, "age": 0.0, "from": part.global_position - ball, "over": Vector3.UP * WON_OVER + way.normalized() * WON_AHEAD, "size": part.scale})
+	var fight: bool = ctx.get("screen_busy") != null and ctx.screen_busy.fighting()
+	_won.append({"part": part, "age": 0.0, "from": part.global_position - ball, "over": Vector3.UP * (WON_FIGHT_OVER if fight else WON_OVER) + way.normalized() * WON_AHEAD,
+		"size": part.scale, "small": WON_FIGHT_SMALL if fight else WON_SMALL})
 
 
 # Measured from the ball, so the piece keeps up with it at any speed.
@@ -1039,7 +1044,7 @@ func _bring(ball: Vector3, delta: float) -> void:
 		var up := smoothstep(0.0, WON_UP, t)
 		var down := smoothstep(WON_DOWN, 1.0, t)
 		one["part"].global_position = ball + (one["from"] as Vector3).lerp(one["over"], up).lerp(Vector3.ZERO, down)
-		one["part"].scale = one["size"] * lerpf(1.0, WON_SMALL, up) * lerpf(1.0, 0.3, down)
+		one["part"].scale = one["size"] * lerpf(1.0, one["small"], up) * lerpf(1.0, 0.3, down)
 
 
 # What flies onto the ball right now.

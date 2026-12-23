@@ -159,6 +159,7 @@ static var _parks := {}
 var _home_sites := {}
 var _forward_homes: Array[Dictionary] = []
 var _stopped_kinds := {}
+var _kept_out := {}
 var _home_timers := {}
 var _home_doors := {}
 
@@ -888,6 +889,7 @@ func _read_homes(map_id: String) -> void:
 	homes.clear()
 	_home_sites.clear()
 	_stopped_kinds.clear()
+	_kept_out.clear()
 	_forward_homes.clear()
 	_home_timers.clear()
 	_home_doors.clear()
@@ -1272,8 +1274,16 @@ func _try_home_reinforce(room: int, ball: Vector2, heading: Vector2, home_alive:
 	return false
 
 
+# While `out` holds no new machine of this kind arrives.
+func keep_out(kind_name: String, out: bool) -> void:
+	if out:
+		_kept_out[kind_name] = true
+	else:
+		_kept_out.erase(kind_name)
+
+
 func _kind_stopped(kind: int) -> bool:
-	return _stopped_kinds.has(KIND_NAMES[kind]) or _too_large(KIND_NAMES[kind])
+	return _stopped_kinds.has(KIND_NAMES[kind]) or _kept_out.has(KIND_NAMES[kind]) or _too_large(KIND_NAMES[kind])
 
 
 # A Warden's limit on its crowd counts from the approach on, or the ball would find the crowd already there. It
