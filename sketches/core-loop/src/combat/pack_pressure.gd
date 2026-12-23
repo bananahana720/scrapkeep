@@ -16,6 +16,7 @@ const MAX_LEAD_S := 2.5
 const MAX_TURN := 2.5
 const TURN_SMOOTH_S := 0.3
 const MIN_TURN_SPEED := 3.0
+const STRAIGHT_TURN := 0.05
 const LEAD_FADE_FROM := 0.85
 
 const STEADY_SPREAD_DEG := 10.0
@@ -24,6 +25,8 @@ const BOSS_MAX_LEAD_S := 4.0
 const LEAD_TELL_FULL := 1.0
 const LEAD_TELL_NONE := 0.6
 const LEAD_SOLVE_STEPS := 3
+# A ball that a run would have to chase for longer than this has got away. It is not led.
+const LEAD_CHASE_S := 1.5
 const STALL_PRESS_SPEED := 4.5
 const STALL_PRESS_RANGE := 26.0
 const STALL_PRESS_MAX_MULT := 1.16
@@ -130,13 +133,17 @@ static func predict_from(at: Vector3, v: Vector3, seconds: float) -> Vector3:
 
 
 static func _carry(at: Vector3, v: Vector3, t: float) -> Vector3:
-	var w := _turn
-	if absf(w) < 0.05:
+	return carry(at, v, _turn, t)
+
+
+# Where a ball that keeps its speed and its turn (radians a second) is after t seconds.
+static func carry(at: Vector3, v: Vector3, turn: float, t: float) -> Vector3:
+	if absf(turn) < STRAIGHT_TURN:
 		return at + v * t
-	var phi := w * t
+	var phi := turn * t
 	var a := sin(phi)
 	var b := 1.0 - cos(phi)
-	return at + Vector3(v.x * a - v.z * b, 0.0, v.x * b + v.z * a) / w
+	return at + Vector3(v.x * a - v.z * b, 0.0, v.x * b + v.z * a) / turn
 
 
 static func lead_aim(target, from: Vector3, tell: float, travel_speed := 0.0, reach := 0.0, body := 0.0) -> Vector3:
@@ -149,11 +156,17 @@ static func lead_aim(target, from: Vector3, tell: float, travel_speed := 0.0, re
 		return at
 	var aim := at
 	for i in LEAD_SOLVE_STEPS:
-		var t := tell
-		if travel_speed > 0.0:
-			t += maxf(0.0, Vector2(aim.x - from.x, aim.z - from.z).length() - reach) / travel_speed
-		aim = _carry(at, v, clampf(t, 0.0, BOSS_MAX_LEAD_S))
+		aim = _carry(at, v, clampf(tell + _run_time(from, aim, travel_speed, reach), 0.0, BOSS_MAX_LEAD_S))
+	# Judged where they would meet, not on the way there: a ball rolling at him starts far off.
+	if _run_time(from, aim, travel_speed, reach) > LEAD_CHASE_S:
+		return at
 	return _stop_at_body(at.lerp(aim, share), from, at, body)
+
+
+static func _run_time(from: Vector3, to: Vector3, travel_speed: float, reach: float) -> float:
+	if travel_speed <= 0.0:
+		return 0.0
+	return maxf(0.0, Vector2(to.x - from.x, to.z - from.z).length() - reach) / travel_speed
 
 
 static func _stop_at_body(led: Vector3, from: Vector3, at: Vector3, body: float) -> Vector3:
@@ -244,7 +257,7 @@ static func is_harpooned_by(enemy: Node, player) -> bool:
 	var kit = player.get("kit")
 	if kit == null:
 		return false
-	return bool(kit.hooked) and bool(kit.on_body) and kit.anchor_body == enemy
+	return kit.get("hooked") == true and kit.get("on_body") == true and kit.get("anchor_body") == enemy
 
 
 static func is_winching_enemy(enemy: Node, player) -> bool:

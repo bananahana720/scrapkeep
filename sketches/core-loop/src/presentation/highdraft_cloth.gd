@@ -22,8 +22,11 @@ const LIFT_M := 0.14
 const OVER_SPAR_M := 2.0
 const FOOT_M := 4.0
 const HANG_OUT_M := 2.7
-const HANG_M := Vector2(9.0, 25.0)
+const HANG_M := Vector2(3.5, 9.0)
+# How far it keeps from the furthest that stone may stand out there.
+const HANG_CLEAR_M := 0.5
 const HANG_ROWS := 8
+const HANG_CELLS := 6  # across one strip
 const LANDING_SHARE := 0.62
 # A curve that runs right round a deck is sewn from this many sheets.
 const RING_SHEETS := 8
@@ -31,7 +34,8 @@ const MAST_OUT_M := 2.6
 const MAST_ROPE_M := 24.5
 const ROPE_M := 0.18
 const ROPE_COLOUR := Color("4a3b2e")
-const RUNNER_COLOURS := {"madder": Color("a8341f"), "indigo": Color("2f5f9e"), "ochre": Color("d08a2c")}
+# Keys are names of ways used in saved layouts, not names of colours.
+const RUNNER_COLOURS := {"madder": Color("c4a676"), "indigo": Color("c7bca2"), "ochre": Color("b3986e")}
 const RUNNER_MARKS := ["chevron", "diamond", "bar"]
 # It lies clear of the ground's own facets, and starts where the ways have parted.
 const RUNNER_LIFT_M := 0.16
@@ -160,24 +164,31 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(label)
 	var next := 0
+	var drop := 0.0
 	while next < strips:
 		var wide := mini(rng.randi_range(1, 3), strips - next)
 		var left := -half + next * STRIP_M
-		var drop := rng.randf_range(HANG_M.x, HANG_M.y)
-		var tail := rng.randf_range(0.0, 0.5)
+		# No two neighbours of one length.
+		var last := drop
+		while absf(drop - last) < 1.8 or drop == 0.0:
+			drop = rng.randf_range(HANG_M.x, HANG_M.y)
+		var tail := rng.randf_range(-0.3, 0.3)
 		for j in HANG_ROWS + 1:
 			var down := float(j) / HANG_ROWS
-			for i in wide * 2 + 1:
-				var share := float(i) / (wide * 2)
+			for i in wide * HANG_CELLS + 1:
+				var share := float(i) / (wide * HANG_CELLS)
 				var top: Vector3 = at.call(left + share * wide * STRIP_M, -HANG_OUT_M)
+				var rim: Vector3 = at.call(left + share * wide * STRIP_M, 0.0)
 				var out := _out(lie, left + share * wide * STRIP_M)
-				var ragged := 1.0 - tail * down * absf(share * 2.0 - 1.0)
+				# One side hangs lower, and between the seams the hem sags in a slack curve.
+				var ragged := 1.0 - down * (absf(tail) * 0.5 - tail * (share - 0.5) + 0.2 * (1.0 - absf(sin(share * wide * PI))))
 				var bulge := sin(down * PI) * 0.8 + down * 0.7
+				bulge = maxf(bulge, _stone_out(rim.y - top.y + drop * down * ragged) + HANG_CLEAR_M * (1.0 + down * down) - HANG_OUT_M)
 				hung.set_uv(Vector2(left + share * wide * STRIP_M, -HANG_OUT_M - drop * down * ragged))
 				hung.set_color(Color(down, 0.0, 0.0))
 				hung.add_vertex(top + Vector3(out.x, 0.0, out.y) * bulge + Vector3.DOWN * drop * down * ragged)
-		_weld(hung, wide * 2, HANG_ROWS, first)
-		first += (wide * 2 + 1) * (HANG_ROWS + 1)
+		_weld(hung, wide * HANG_CELLS, HANG_ROWS, first)
+		first += (wide * HANG_CELLS + 1) * (HANG_ROWS + 1)
 		next += wide
 	_show(root, "Hung_" + label, hung, material)
 
@@ -189,6 +200,11 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 		_add(kit, "hd_canvas_edge", _seat(low, edge, out, -_pitch(at, u, -1.0)))
 		_add(kit, "hd_canvas_edge", _seat(high, edge, -out, _pitch(at, u, length - 2.0)))
 	return at
+
+
+# The furthest that the rock under a deck stands out from its rim, this deep below it: most_out() of tools/park_crags.py.
+static func _stone_out(deep: float) -> float:
+	return minf(9.0, 0.3 + 1.9 * sqrt(maxf(deep, 0.0)))
 
 
 # The way out over the foot of a sheet.
@@ -266,22 +282,78 @@ static func _trace(root: Node3D, row: Dictionary, ground: Callable, kit: Diction
 	if kind == "split_sail":
 		var foot := _y(ground, at) - 0.3
 		_add(kit, "hd_mast", Transform3D(Basis.IDENTITY, Vector3(at.x, foot, at.y)))
-		var torn := _material(Vector4(0.0, 900.0, 1.0, 1.0), across, along)
-		torn.set_shader_parameter("canvas", RUNNER_COLOURS["madder"])
+		var hem_mat := StandardMaterial3D.new()
+		hem_mat.albedo_color = Color(0.54, 0.44, 0.35)
+		hem_mat.albedo_texture = load("res://assets/textures/pbr/w3_tarred_rope_albedo.png") as Texture2D
+		hem_mat.normal_enabled = true
+		hem_mat.normal_texture = load("res://assets/textures/pbr/w3_tarred_rope_normal.png") as Texture2D
+		hem_mat.normal_scale = 0.85
+		hem_mat.roughness = 0.90
+		hem_mat.roughness_texture = load("res://assets/textures/pbr/w3_tarred_rope_roughness.png") as Texture2D
+		hem_mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		hem_mat.uv1_triplanar = true
+		hem_mat.uv1_scale = Vector3.ONE * 1.6
+		hem_mat.metallic = 0.0
+		var fray_mat := _split_sail_material(false)
 		for side: float in [-1.0, 1.0]:
+			var torn := _split_sail_material(true, side < 0.0)
 			var half := SurfaceTool.new()
 			half.begin(Mesh.PRIMITIVE_TRIANGLES)
-			for j in 9:
-				var down := j / 8.0
-				for i in 4:
-					var share := i / 3.0
-					# The tear opens further down, and its edge is ragged.
-					var u := side * (0.3 + size.x * share * (1.0 - 0.25 * down) + down * size.y * SPLIT_LEAN + (0.5 * sin(j * 2.7) if i == 0 else 0.0))
-					half.set_uv(Vector2(u, -down * size.y))
+			var rows := 16
+			var cols := 5
+			var grid := []
+			for j in rows + 1:
+				var down := float(j) / float(rows)
+				var row_pts: Array[Vector3] = []
+				for i in cols + 1:
+					var share := float(i) / float(cols)
+					# Organic irregular tear along the inner split edge (share == 0).
+					var jag := (0.42 * sin(down * 17.3 + side * 1.1) + 0.24 * sin(down * 37.9 - side * 2.4)) * (1.0 - share)
+					var u := side * (0.28 + size.x * share * (1.0 - 0.25 * down) + down * size.y * SPLIT_LEAN + jag * (0.35 + 0.65 * down))
+					var wy := foot + FLAG_UP_M - down * size.y * (1.0 - 0.18 * share)
+					var wp := Vector3(at.x + across.x * u, wy, at.y + across.y * u)
+					half.set_uv(Vector2(share, down))
 					half.set_color(Color(down, 0.0, 0.0))
-					half.add_vertex(Vector3(at.x + across.x * u, foot + FLAG_UP_M - down * size.y * (1.0 - 0.18 * share), at.y + across.y * u))
-			_weld(half, 3, 8)
+					half.add_vertex(wp)
+					row_pts.append(wp)
+				grid.append(row_pts)
+			_weld(half, cols, rows)
 			_show(root, "Trace_%s_%s" % [row["id"], "a" if side < 0.0 else "b"], half, torn)
+
+			# Frayed ochre thread ribbons rooted firmly inside the torn canvas edge.
+			var fray := SurfaceTool.new()
+			fray.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for t_idx in 14:
+				var fdown := 0.05 + 0.90 * float(t_idx) / 13.0
+				var rj := clampi(roundi(fdown * float(rows)), 0, rows)
+				var base_edge: Vector3 = grid[rj][0]
+				var root_in := base_edge + Vector3(across.x * side * 0.48, 0.0, across.y * side * 0.48)
+				var flen := 0.85 + 0.65 * absf(sin(float(t_idx) * 3.7 + side * 1.9))
+				var fw := 0.036 + 0.022 * absf(cos(float(t_idx) * 5.3))
+				var dir_u := -side
+				var sag := -0.45 - 0.35 * absf(sin(float(t_idx) * 2.1))
+				var tip := root_in + Vector3(across.x * dir_u * flen, sag * flen, across.y * dir_u * flen)
+				var perp := Vector3(0.0, fw, 0.0)
+				fray.set_uv(Vector2(0.02, fdown))
+				fray.set_color(Color(fdown, 1.0, 0.0))
+				fray.add_vertex(root_in + perp)
+				fray.set_uv(Vector2(0.02, fdown))
+				fray.set_color(Color(fdown, 1.0, 0.0))
+				fray.add_vertex(root_in - perp)
+				fray.set_uv(Vector2(0.0, fdown))
+				fray.set_color(Color(minf(1.0, fdown + 0.08), 1.0, 0.0))
+				fray.add_vertex(tip)
+			_show(root, "Trace_%s_fray_%s" % [row["id"], "a" if side < 0.0 else "b"], fray, fray_mat)
+
+			# Dark tarred hem rope sewn along top, outer vertical edge, and lower hem.
+			var hem := SurfaceTool.new()
+			hem.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for i in cols:
+				_add_hem_seg(hem, grid[0][i], grid[0][i + 1], 0.08)
+				_add_hem_seg(hem, grid[rows][i], grid[rows][i + 1], 0.08)
+			for j in rows:
+				_add_hem_seg(hem, grid[j][cols], grid[j + 1][cols], 0.085)
+			_show(root, "Trace_%s_hem_%s" % [row["id"], "a" if side < 0.0 else "b"], hem, hem_mat)
 		return
 	var material: ShaderMaterial
 	if kind == "dent":
@@ -436,3 +508,122 @@ static func _ropes(root: Node3D, at: Array[Transform3D]) -> void:
 	view.multimesh = many
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(view)
+
+
+static func _add_hem_seg(st: SurfaceTool, a: Vector3, b: Vector3, r: float) -> void:
+	var dir := b - a
+	if dir.length_squared() < 0.00001:
+		return
+	var ax := dir.normalized()
+	var up := Vector3.RIGHT if absf(ax.y) > 0.9 else Vector3.UP
+	var u := ax.cross(up).normalized()
+	var v := ax.cross(u).normalized()
+	var sides := 5
+	for k in sides:
+		var a0 := TAU * float(k) / float(sides)
+		var a1 := TAU * float(k + 1) / float(sides)
+		var d0 := u * cos(a0) + v * sin(a0)
+		var d1 := u * cos(a1) + v * sin(a1)
+		var p00 := a + d0 * r
+		var p01 := a + d1 * r
+		var p10 := b + d0 * r
+		var p11 := b + d1 * r
+		for tri: Array in [[p00, d0], [p01, d1], [p11, d1], [p00, d0], [p11, d1], [p10, d0]]:
+			st.set_normal(tri[1])
+			st.add_vertex(tri[0])
+
+
+static func _split_sail_material(with_patches := true, left_half := true) -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+
+uniform sampler2D weave : source_color, repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
+uniform bool show_patches = true;
+uniform bool left_half = true;
+
+varying float v_loose;
+varying float v_is_fray;
+
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float soft(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, p - i);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+void vertex() {
+	v_loose = COLOR.r;
+	v_is_fray = COLOR.g;
+	float amp = v_is_fray > 0.5 ? 0.35 : (v_loose * v_loose * 0.45);
+	float sway = sin(TIME * 1.45 + UV.y * 2.2 + (left_half ? 0.0 : 1.7)) + 0.45 * sin(TIME * 3.1 + UV.y * 5.0);
+	VERTEX += NORMAL * sway * amp;
+}
+
+void fragment() {
+	// Organic ragged tear edge along UV.x == 0 (never a hard paper-cut edge).
+	if (v_is_fray < 0.5) {
+		float shred = soft(vec2(UV.y * 46.0, left_half ? 1.7 : 4.3)) * 0.065
+			+ soft(vec2(UV.y * 130.0, left_half ? 7.1 : 9.2)) * 0.032;
+		if (UV.x < shred) {
+			discard;
+		}
+	}
+
+	// Sun-bleached old ochre canvas (paler upper/center, darker grime below & along seams).
+	float bleach = mix(1.08, 0.84, UV.y);
+	float grime = mix(0.84, 1.08, soft(UV * vec2(4.2, 6.5) + (left_half ? 0.0 : 3.1)));
+	vec3 ochre = vec3(0.70, 0.55, 0.33) * bleach * grime;
+	vec3 linen = vec3(0.86, 0.81, 0.69);
+	vec3 thread_dark = vec3(0.28, 0.21, 0.14);
+
+	vec3 cloth = v_is_fray > 0.5 ? mix(ochre, linen, 0.35) : ochre;
+
+	if (v_is_fray < 0.5) {
+		// Darker horizontal reefing seams & vertical panel seams with faint stitch marks.
+		float h_dist = abs(fract(UV.y * 5.0) - 0.5) * 2.0;
+		float h_seam = smoothstep(0.90, 0.98, h_dist);
+		float v_dist = abs(fract(UV.x * 3.0) - 0.5) * 2.0;
+		float v_seam = smoothstep(0.92, 0.99, v_dist);
+		float seam = max(h_seam, v_seam * 0.78);
+		cloth = mix(cloth, cloth * 0.56, seam);
+
+		// Subtle woven canvas texture.
+		vec3 w = texture(weave, UV * vec2(1.4, 3.2)).rgb;
+		cloth *= mix(vec3(1.0), w * 1.18, 0.50);
+
+		// Two raw linen patches (one on each sail half, stitched border).
+		if (show_patches) {
+			vec2 p_center = left_half ? vec2(0.56, 0.31) : vec2(0.48, 0.64);
+			vec2 p_half = left_half ? vec2(0.18, 0.085) : vec2(0.20, 0.095);
+			vec2 d = abs(UV - p_center);
+			if (d.x < p_half.x && d.y < p_half.y) {
+				float border = min(p_half.x - d.x, (p_half.y - d.y) * 2.1);
+				float stitch = smoothstep(0.018, 0.008, abs(border - 0.018)) * step(0.45, fract((UV.x + UV.y) * 38.0));
+				vec3 pcol = linen * mix(0.92, 1.04, soft(UV * 12.0));
+				cloth = mix(pcol, thread_dark, stitch * 0.75);
+				cloth *= mix(0.86, 1.0, smoothstep(0.0, 0.016, border));
+			}
+		}
+
+		// Darkened tattered staining right along the ripped edge.
+		float edge_stain = 1.0 - smoothstep(0.0, 0.14, UV.x);
+		cloth *= (1.0 - edge_stain * 0.30);
+	}
+
+	ALBEDO = cloth;
+	ROUGHNESS = 0.94;
+	METALLIC = 0.0;
+	SPECULAR = 0.14;
+	BACKLIGHT = cloth * 0.22;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("weave", load(WEAVE))
+	mat.set_shader_parameter("show_patches", with_patches)
+	mat.set_shader_parameter("left_half", left_half)
+	return mat

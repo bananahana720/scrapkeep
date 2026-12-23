@@ -1,8 +1,11 @@
 extends Node3D
 
-# Where the hook will land: a small forged-steel ring in two toothed halves. Apart and
-# breathing means aim; snapped whole into the wall means it holds; flying apart means let
-# go. It keeps its size on screen, and thins rather than cover the ball.
+# Where the hook will land: a cream ring. Only two short brackets of it, wide apart: too far away. Two
+# halves with a tooth each, closed to a seam, breathing: in reach. Snapped whole: it holds. Halves
+# flying apart: let go. Pieces, teeth and gaps come in twos, never in fours: four of them at right
+# angles leave a cross in a white circle.
+# Red warnings are drawn above it.
+# It keeps its size on screen, and thins rather than cover the ball.
 
 const Tuning := preload("res://src/movement/tuning.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -18,7 +21,7 @@ const CLOSED_RADIUS := RING + BAR
 const OPEN_RADIUS := CLOSED_RADIUS + STROKE
 # Closed width at a middling distance, then the share of the picture's height it stays in.
 const WIDTH_M := 0.9
-const SHARE := Vector2(0.017, 0.048)
+const SHARE := Vector2(0.026, 0.055)
 # The ball's gear reaches past its shell; the mark keeps this much of the ball's circle clear.
 const BALL_ROOM := 1.2
 const BALL_ROOM_BACK := 1.4
@@ -26,11 +29,22 @@ const BITE_TIME := 0.1
 const THUD_TIME := 0.18
 const LEAVE_TIME := 0.16
 
+# How far apart the two sides stand while nothing is hooked: 1 is where they fly to.
+const IN_REACH := 0.2
+const TOO_FAR := 0.5
+# Half of what a bracket covers of the circle.
+const SHORT := 0.5
+
+var far := false
+var share := SHARE
+var width_m := WIDTH_M
 var spread := 1.0
 var thin := false
 var _halves: Array[MeshInstance3D] = []
 var _full: ArrayMesh
 var _fine: ArrayMesh
+var _full_far: ArrayMesh
+var _fine_far: ArrayMesh
 var _steel: StandardMaterial3D
 var _bright: StandardMaterial3D
 var _bead: MeshInstance3D
@@ -46,8 +60,8 @@ var _seated := false
 func _init() -> void:
 	var steel := StandardMaterial3D.new()
 	steel.vertex_color_use_as_albedo = true
-	steel.metallic = 0.45
-	steel.roughness = 0.34
+	steel.metallic = 0.0
+	steel.roughness = 0.6
 	steel.rim_enabled = true
 	steel.rim = 0.6
 	_steel = steel
@@ -60,6 +74,8 @@ func _init() -> void:
 	_bright.emission = Color(0.22, 0.23, 0.24)
 	_full = _half_mesh(BAR)
 	_fine = _half_mesh(THIN_BAR)
+	_full_far = _half_mesh(BAR, true)
+	_fine_far = _half_mesh(THIN_BAR, true)
 	_halves = [_piece("Starboard", _full, steel), _piece("Port", _full, steel)]
 	_halves[1].rotation.z = PI
 	var lit := StandardMaterial3D.new()
@@ -76,6 +92,14 @@ func _init() -> void:
 	_bead = _piece("Light", bead, lit)
 	_glow = _piece("Glow", _glow_mesh(), _glow_material())
 	visible = false
+
+
+# A mark on a machine: larger, seen through whatever it wears, and without the spot lamp.
+func on_machine() -> void:
+	share = Vector2(0.045, 0.085)
+	width_m = 2.4
+	_steel = _bright
+	_bead.visible = false
 
 
 # Where the hook would bite, and the wall's outward normal.
@@ -104,7 +128,7 @@ func step(delta: float, wanted: bool, holding: bool, ball: Vector3, still: bool)
 	if holding and not _seated:
 		_thud = 0.0 if still else THUD_TIME
 	_seated = holding
-	var goal := 0.0 if holding and wanted else 1.0
+	var goal := 0.0 if holding and wanted else ((TOO_FAR if far else IN_REACH) if wanted else 1.0)
 	spread = goal if still else move_toward(spread, goal, delta / BITE_TIME)
 	_thud = maxf(0.0, _thud - delta)
 	_pose(ball, still)
@@ -117,12 +141,12 @@ func _pose(ball: Vector3, still: bool) -> void:
 	var thud := 1.0 + 0.4 * (_thud / THUD_TIME)
 	var basis := _facing * Basis(Vector3.BACK, sway)
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	var size := WIDTH_M / (2.0 * CLOSED_RADIUS)
+	var size := width_m / (2.0 * CLOSED_RADIUS)
 	var depth := 0.0
 	if cam != null:
 		depth = maxf(0.1, (_point - cam.global_position).dot(-cam.global_basis.z))
 		var picture := 2.0 * depth * tan(deg_to_rad(cam.fov) * 0.5)
-		size = clampf(size, SHARE.x * picture / (2.0 * CLOSED_RADIUS), SHARE.y * picture / (2.0 * OPEN_RADIUS))
+		size = clampf(size, share.x * picture / (2.0 * CLOSED_RADIUS), share.y * picture / (2.0 * OPEN_RADIUS))
 	global_transform = Transform3D(basis.scaled(Vector3.ONE * size * thud * maxf(0.05, 1.0 - gone)), _point)
 	var rect := _screen_rect(cam, size)
 	thin = rect.size != Vector2.ZERO and (_over_ball(cam, ball, rect) or OwnFx.under_warning(rect))
@@ -130,7 +154,10 @@ func _pose(ball: Vector3, still: bool) -> void:
 	var lift := 0.3 + spread * 0.4 + gone * 2.0
 	for index in _halves.size():
 		var hand := 1.0 if index == 0 else -1.0
-		_halves[index].mesh = _fine if thin else _full
+		if far and not _seated:
+			_halves[index].mesh = _fine_far if thin else _full_far
+		else:
+			_halves[index].mesh = _fine if thin else _full
 		_halves[index].material_override = _bright if thin else _steel
 		_halves[index].position = Vector3(hand * apart, 0.0, lift)
 	# The lamp names the exact spot while aiming, and moves to the rim once the hook sits there.
@@ -138,7 +165,7 @@ func _pose(ball: Vector3, still: bool) -> void:
 	_bead.scale = Vector3.ONE * (0.6 if thin else 1.0)
 	(_bead.material_override as StandardMaterial3D).no_depth_test = thin
 	_glow.position = _bead.position
-	_glow.visible = not thin
+	_glow.visible = not thin and _bead.visible
 	var lamp := OwnFx.lamp(FlashGuard.info(0.55), depth) if cam != null else 0.0
 	(_glow.material_override as StandardMaterial3D).albedo_color.a = lamp * (1.0 - gone)
 
@@ -171,18 +198,35 @@ func _piece(label: String, shape: Mesh, finish: Material) -> MeshInstance3D:
 	return part
 
 
-# The right-hand half of a hammered ring, with two teeth that reach in and down into the
-# wall: flat facets, a little uneven, paler where the face is worn.
-static func _half_mesh(bar: float) -> ArrayMesh:
+# The right-hand half of a hammered ring, with a tooth that reaches in and down into the
+# wall: flat facets, a little uneven, paler where the face is worn. Broken, it is a short
+# bracket of that half and has no tooth: nothing there can bite.
+static func _half_mesh(bar: float, broken := false) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var steel := Color(0.56, 0.57, 0.6)
-	var around := 8
+	var paint := Palette.LEDGER_CREAM.darkened(0.12)
+	if broken:
+		_bow(tool, bar, -SHORT, SHORT, 4, paint)
+		return tool.commit()
+	_bow(tool, bar, -PI * 0.5, PI * 0.5, 8, paint)
+	var root: Array[Vector3] = []
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		root.append(Vector3(RING + corner.y * bar, corner.x * bar * 1.4, 0.0))
+	var tip := Vector3(RING * 0.42, 0.0, -0.55)
+	var core := (Vector3.RIGHT * RING + tip) * 0.5
+	for index in 4:
+		var shade := Color(0.78, 0.78, 0.76) if index % 2 == 0 else Color(0.4, 0.41, 0.44)
+		_face(tool, [root[index], root[(index + 1) % 4], tip, tip], core, shade)
+	return tool.commit()
+
+
+# A bent bar from one angle to another, closed at both ends.
+static func _bow(tool: SurfaceTool, bar: float, first: float, last: float, around: int, paint: Color) -> void:
 	var across := 6
 	var caps := {}
 	for i in around:
-		var from := -PI * 0.5 + PI * i / around
-		var to := -PI * 0.5 + PI * (i + 1) / around
+		var from := lerpf(first, last, float(i) / around)
+		var to := lerpf(first, last, float(i + 1) / around)
 		var core := Vector3(cos((from + to) * 0.5), sin((from + to) * 0.5), 0.0) * RING
 		for j in across:
 			var corners: Array[Vector3] = []
@@ -192,8 +236,8 @@ static func _half_mesh(bar: float) -> ArrayMesh:
 				var out := RING + thick * cos(round)
 				corners.append(Vector3(cos(pair.x) * out, sin(pair.x) * out, thick * sin(round)))
 			var wear := 0.5 + 0.5 * sin(i * 2.7 + j * 1.3)
-			var color := steel.lerp(Color(0.86, 0.86, 0.83), wear * 0.7)
-			if wear < 0.18:
+			var color := paint.lerp(Palette.LEDGER_CREAM, wear)
+			if wear < 0.04:
 				color = Color(0.34, 0.24, 0.18)
 			_face(tool, corners, core, color)
 			if i == 0:
@@ -201,24 +245,12 @@ static func _half_mesh(bar: float) -> ArrayMesh:
 			if i == around - 1:
 				caps[[1, j]] = [corners[1], corners[2]]
 	for end in 2:
-		var turn := -PI * 0.5 if end == 0 else PI * 0.5
+		var turn := first if end == 0 else last
 		var hub := Vector3(cos(turn), sin(turn), 0.0) * RING
-		var inward := hub + Vector3.RIGHT * 0.5
+		var inward := hub + Vector3(-sin(turn), cos(turn), 0.0) * (0.5 if end == 0 else -0.5)
 		for j in across:
 			var edge: Array = caps[[end, j]]
 			_face(tool, [hub, edge[0], edge[1], hub], inward, Color(0.3, 0.31, 0.33))
-	for lean: float in [PI * 0.25, -PI * 0.25]:
-		var out := Vector3(cos(lean), sin(lean), 0.0)
-		var side := Vector3(-sin(lean), cos(lean), 0.0)
-		var root: Array[Vector3] = []
-		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			root.append(out * (RING + corner.y * bar) + side * corner.x * bar * 1.4)
-		var tip := out * (RING * 0.42) + Vector3.FORWARD * 0.55
-		var core := (out * RING + tip) * 0.5
-		for index in 4:
-			var shade := Color(0.78, 0.78, 0.76) if index % 2 == 0 else Color(0.4, 0.41, 0.44)
-			_face(tool, [root[index], root[(index + 1) % 4], tip, tip], core, shade)
-	return tool.commit()
 
 
 # One flat facet facing away from `core`, wound clockwise as seen from outside.

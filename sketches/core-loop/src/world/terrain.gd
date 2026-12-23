@@ -22,6 +22,7 @@ const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const PerchPoints := preload("res://src/world/perch_points.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const BackPlaces := preload("res://src/world/back_places.gd")
 const SafeGround := preload("res://src/world/safe_ground.gd")
 
 const FREE_RUN_STEPS := 4
@@ -149,7 +150,10 @@ func _init(table = StageDefs) -> void:
 	var parks := _read_parks_together(table)
 	for row in table.DEFS:
 		var id := String(row["map"])
-		maps.append(parks.get(id) if parks.has(id) else map_named(id, int(row["stage"])))
+		if row.has("map_script"):
+			maps.append(row["map_script"].new())
+		else:
+			maps.append(parks.get(id) if parks.has(id) else map_named(id, int(row["stage"])))
 		parks.erase(id)
 		_is_park.append(maps[-1] is ParkMap)
 		_worlds.append(int(row.get("world", 1)))
@@ -374,7 +378,7 @@ func _on_park_built(i: int) -> void:
 	if maps[i] is ParkMap:
 		ParkRecipes.build_placed(_roots[i], maps[i].park, _park_floor_at.bind(_heights[i], _placement_holes[i], _under[i]), publish, _threaded[i], maps[i].line_within)
 	Scatter.build_chunked(_roots[i], maps[i], ground_callable(i + 1), worker_builds())
-	_plants[i] = Flora.build(_roots[i], Flora.stands_for(maps[i]), ground_callable(i + 1))
+	_plants[i] = Flora.build(_roots[i], Flora.stands_for(maps[i]), ground_callable(i + 1), maps[i].sky_below())
 	_perch_read_ahead(i)
 	_show_render()
 	stage_built.emit(i + 1)
@@ -995,7 +999,7 @@ func _safe_ground():
 		var m = map()
 		var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/%s/graph.bin" % m.park["map"])
 		if graph != null:
-			_safe = SafeGround.new(graph, m.play_rect, m.spawn, entry_heading(stage), free_run)
+			_safe = SafeGround.new(graph, m.play_rect, m.spawn, entry_heading(stage), free_run, BackPlaces.of(m.park["map"]))
 	return _safe
 
 

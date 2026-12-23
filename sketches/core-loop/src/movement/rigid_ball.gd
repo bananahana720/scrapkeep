@@ -260,6 +260,8 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		body_state.linear_velocity = contact_travel
 		state.velocity = contact_travel
 	Augments.apply(kit, state, tuning, intent, drive_basis, body_state)
+	if kit != null and kit.gliding:
+		body_state.apply_central_force(Rules.sail_push(state, tuning, Rules.level_way(intent, drive_basis), intent.move) * mass)
 	_launched = _launched or held or (kit != null and kit.line_state == Augments.LINE_SMASH)
 	if not body_state.linear_velocity.is_finite():
 		body_state.linear_velocity = Vector3.ZERO

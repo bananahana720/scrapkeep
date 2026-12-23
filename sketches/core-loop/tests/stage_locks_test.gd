@@ -1,3 +1,4 @@
+# PLANT --plant-shake -> [two about equally near: the lamp stays with one]
 extends SceneTree
 # smoke: solo timeout=300s
 
@@ -9,7 +10,10 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
+const HookRacks := preload("res://src/build/hook_racks.gd")
+const ProbeUtil := preload("res://tools/alpha_gate/probe_util.gd")
 const T := preload("res://tests/support/t.gd")
+const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 var _t := T.new("stage_locks_test")
@@ -28,7 +32,7 @@ func _run() -> void:
 	await _sentry()
 	await _breakaway()
 	await _skipped_when_engaged()
-	await _vent_card()
+	await _mended_before_the_warden()
 	await _off()
 	quit(_t.verdict())
 
@@ -44,6 +48,8 @@ func _game():
 	game.events.world_fact.connect(func(kind: String, at: Vector3): _facts.append({"kind": kind, "at": at}))
 	game.flow.press_start()
 	game.flow.choose_class(0)
+	# Where a rack stands the gift hangs on it and no card asks for it. The card is for a map without one.
+	game.build.racks.clear()
 	for i in 8:
 		await physics_frame
 	return game
@@ -121,11 +127,37 @@ func _stops(game) -> void:
 	game.world.ride = RefCounted.new()
 	_t.check("a stalled ride never counts", not locks.crew_stop(apron))
 	game.world.ride = null
-	var relay = game.world.activities.site("hold_the_relay")
-	relay.started = true
-	_t.check("a live relay takes priority", not locks.crew_stop(apron))
-	relay.started = false
+	var camp = game.world.activities.site("enemy_camp")
+	camp.started = true
+	_t.check("a live job takes priority", not locks.crew_stop(apron))
+	camp.started = false
 	_t.check("back on the apron the crew may land", locks.crew_stop(apron))
+
+
+# Two of the crew about equally near: the lamp stays with one, and leaves it for one that is clearly nearer.
+func _lamp_keeps_its_machine(game, crew: Array) -> void:
+	if not _t.check("the first wave has two machines to choose from", crew.size() > 1):
+		return
+	var ball: Vector3 = game.player.shown_position()
+	var stood: Array = crew.map(func(enemy): return enemy.global_position)
+	for i in crew.size():
+		crew[i].global_position = ball + Vector3(60.0 + i, 0.0, 0.0)
+	var marks = game.hud.edge_markers
+	var changes := 0
+	var last = null
+	var shake := 9.0 if "--plant-shake" in OS.get_cmdline_user_args() else 1.0
+	for i in 60:
+		crew[0].global_position = ball + Vector3(12.0 + (shake if i % 2 == 0 else -shake), 0.0, 0.0)
+		crew[1].global_position = ball - Vector3(12.0, 0.0, 0.0)
+		var side: bool = marks.targets()[0].at.x > ball.x
+		changes += int(last != null and side != last)
+		last = side
+	_t.eq("two about equally near: the lamp stays with one", changes, 0)
+	var other: Node3D = crew[1] if last else crew[0]
+	other.global_position = ball + (other.global_position - ball) * 0.5
+	_t.check("one clearly nearer takes the lamp", (marks.targets()[0].at.x > ball.x) != last)
+	for i in crew.size():
+		crew[i].global_position = stood[i]
 
 
 func _lock() -> void:
@@ -153,8 +185,11 @@ func _lock() -> void:
 	# PF-39 (w37 film 020-022): the row gave no count and nothing pointed at the crew. The plate's
 	# bar fills as the crew goes down, over every wave, and the one edge marker is the crew member nearest.
 	var held: Array = game.hud.edge_markers.targets()
-	_t.check("the only edge marker points at the crew member nearest",
-		held.size() == 1 and held[0]["at"] == locks.yard_crew(game.player.shown_position()).global_position and locks.yard_crew(game.player.shown_position()) in crew, str(held))
+	var ball: Vector3 = game.player.shown_position()
+	var led: Array = crew.filter(func(enemy): return held.size() == 1 and enemy.global_position == held[0]["at"])
+	_t.check("the only edge marker points at the crew member nearest, give or take a few metres",
+		led.size() == 1 and led[0].global_position.distance_to(ball) <= locks.yard_crew(ball).global_position.distance_to(ball) + EdgeMarkers.CREW_GAIN_M, str(held))
+	_lamp_keeps_its_machine(game, crew)
 	_t.eq("the yard row's bar starts empty", game.hud.objective_reading()["progress"], 0.0)
 	var crew_total := 0
 	for wave in waves:
@@ -337,7 +372,12 @@ func _skipped_when_engaged() -> void:
 	var flashes := []
 	game.flow.start_card.visibility_changed.connect(func(): flashes.append(game.flow.start_pick_open()))
 	game.ctx.spawner.strike(warden, "ram", 400.0)
-	_t.check("first ram can damage the guard without a crew", warden.posture() > before or warden.staggered())
+	_t.check("a ram without the water starts the fight and takes nothing", warden.chunks_left() == 3 and warden.posture() == before)
+	var guard = warden.posture_model()
+	guard.contact = true
+	game.ctx.spawner.strike(warden, "ram", 400.0)
+	guard.contact = false
+	_t.check("the first ride's ram takes a piece without a crew", warden.chunks_left() == 2)
 	_t.check("the Warden wakes without a yard or a card", game.flow.engaged() and not game.flow.gate.yard_ahead() and not game.flow.start_pick_open())
 	game.player.intent.brake_held = true
 	game.player.state.grounded = true
@@ -365,54 +405,43 @@ func _skipped_when_engaged() -> void:
 	await process_frame
 
 
-# The vent's card never opens over a Warden, and once per visit rather than on every pass at speed.
-func _vent_card() -> void:
+# A ball with 30 of 100 health is mended on the Dam's road before the Warden, even if it rolled past the gift.
+func _mended_before_the_warden() -> void:
 	var game = await _game()
-	game.bot_driven = false
-	var shop = game.workshop()
-	shop.armed = true
-	var panel = shop.station_prompt
-	var beacon: Vector3 = game.flow.beacon.global_position
-	var by_vent := func(speed: float):
-		game.player.reset_to(beacon + Vector3.UP, Vector3(speed, 0.0, 0.0))
-	var away: Vector3 = beacon + Vector3(game.flow.beacon.radius + 40.0, 6.0, 0.0)
-	var look := func(speed: float) -> bool:
-		by_vent.call(speed)
-		game.ctx.screen_busy.drop_all()
-		for i in 3:
-			await physics_frame
-		await process_frame
-		return panel.visible
-	ClearScreen.now(game)
-	game.run.hp = game.run.max_hp * 0.5
-	game.ctx.spawner.strike(game.flow.warden, "ram", 400.0)
-	var fought: bool = await look.call(0.0)
-	_t.check("no vent card while the Warden is awake", game.flow.engaged() and game.build.economy.can_repair() and not fought,
-		"engaged %s, can repair %s, card %s" % [game.flow.engaged(), game.build.economy.can_repair(), fought])
-	game.flow.unseal()
-	# The exit gates stand by this beacon; without them the card at the vent is the vent's own.
-	game.build.gates.close()
-	# The pick that waited for the fight opens now; take it, so nothing else holds the screen.
-	for i in 30:
-		if game.flow.start_pick_open():
+	var racks = game.build.racks
+	var run = game.run
+	racks.lay_out(game.ctx.terrain, 1)
+	var road: Array = racks.wares().filter(func(ware) -> bool: return ware["at"].z > 300.0)
+	_t.eq("one rack stands on the road to the Warden", road.size(), 1)
+	var at: Vector3 = road[0]["at"]
+	var warden: Vector3 = game.flow.beacon.global_position
+	_t.check("the ball reaches it before the Warden", at.z < warden.z - 40.0, "rack %s, Warden %s" % [at, warden])
+	run.hp = run.max_hp * 0.3
+	run.cogs = 150
+	racks.step(at + Vector3(0.0, 1.0, -60.0), Vector3.ZERO, 0.0)
+	var rack = racks.racks.back()
+	_t.check("a skipped gift hangs here first", rack.kind == HookRacks.GIFT and run.start_pick_pending())
+	ProbeUtil.ram_hook(game, rack.hooks[0])
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var waited := 0.0
+	while racks.racks.back().kind == HookRacks.GIFT and waited < 10.0:
+		waited += tick
+		racks.step(at + Vector3(0.0, 1.0, 30.0), Vector3.ZERO, tick)
+	rack = racks.racks.back()
+	var last = rack.hooks[-1]
+	_t.check("then the repair comes down in its place", rack.kind != HookRacks.GIFT and last.row["kind"] == HookRacks.REPAIR, "%s after %.1f s" % [last.row["kind"], waited])
+	while not last.open or last.hoist > 0.0:
+		waited += tick
+		if waited > 10.0:
 			break
-		await physics_frame
-	game.flow.take_start_pick(0)
-	_t.check("the waiting pick was taken", not paused and not game.flow.start_pick_open())
-	var first: bool = await look.call(12.0)
-	var stays: bool = await look.call(12.0)
-	game.player.reset_to(away)
-	# Frames, not physics steps: a slow machine runs several steps in one, and the workshop must see
-	# the ball gone.
-	for i in 3:
-		await process_frame
-		game.player.reset_to(away)
-	var passing: bool = await look.call(12.0)
-	var stopped: bool = await look.call(0.0)
-	_t.check("after it, the vent card opens once, stays while there, and returns only to a ball that stops",
-		first and stays and not passing and stopped, "first %s, still there %s, passing again %s, stopped %s" % [first, stays, passing, stopped])
+		racks.step(at + Vector3(0.0, 1.0, 30.0), Vector3.ZERO, tick)
+	var before: float = run.hp / run.max_hp
+	var purse: int = run.cogs
+	ProbeUtil.ram_hook(game, last)
+	_t.check("one hit mends a third of the hull", run.hp / run.max_hp > before + 0.3 and last.part == null,
+		"%.2f to %.2f for %d cogs, %.1f s after the gift" % [before, run.hp / run.max_hp, purse - run.cogs, waited])
 	game.free()
-	paused = false
+	await process_frame
 
 
 func _off() -> void:

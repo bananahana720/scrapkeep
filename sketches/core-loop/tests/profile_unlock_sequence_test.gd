@@ -2,6 +2,7 @@ extends SceneTree
 
 const Secrets := preload("res://src/core/secrets.gd")
 const Game := preload("res://src/game.gd")
+const Util := preload("res://tools/alpha_gate/probe_util.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const Profile := preload("res://src/core/profile.gd")
 const Progress := preload("res://src/core/progress.gd")
@@ -117,11 +118,9 @@ func _emit(step: String) -> void:
 			_game.flow.take_start_pick(0)
 			_game.flow.enter_stage(1, Vector3.ZERO, false)
 			await _frames(10)
-			_game.world.activities.finish_build()
-			var site: Vector3 = _game.world.activities.sites[0].global_position
-			_game.player.reset_to(site + Vector3.UP)
-			_game.build.economy.step()
-			_t.eq("S %s the station takes one leaf" % step, _game.progress.leaves_returned(), _returned + 1)
+			_game.run.cogs = 100000
+			Util.ram_hook(_game, Util.hang_rack(_game).hooks[0])
+			_t.eq("S %s the rack takes one leaf" % step, _game.progress.leaves_returned(), _returned + 1)
 			_returned = _game.progress.leaves_returned()
 			await _back_to_select(step)
 

@@ -1,5 +1,6 @@
 extends Node
 
+const MomentRows := preload("res://src/core/moment_rows.gd")
 
 signal run_started(class_id: String)
 signal flow_changed(state: String)
@@ -21,9 +22,11 @@ signal panel_gained(panel_id: String, count: int, at: Vector3, jackpot: bool)
 signal evolution_fired(part_id: String)
 signal player_hit(amount: float, source: String)
 # Everything shown about one accepted blow, sent once by run_state just before
-# player_hit: amount, source, from (Vector3.INF when it has no side), attack,
-# marked, shove and the physics frame.
+# player_hit: amount, lost (what armour and health paid of it), source, from (Vector3.INF when it
+# has no side), attack, marked, shove and the physics frame.
 signal player_blow(blow: Dictionary)
+# A strike slid off a ball at speed: it cost nothing. `from` is where the attacker stands, like `side` in player_blow.
+signal blow_glanced(from: Vector3)
 signal escape_window(seconds: float)
 signal player_died
 signal enemy_killed(kind: String, at: Vector3, scrap_value: int)
@@ -100,6 +103,7 @@ signal demo_slammed(at: Vector3)
 signal tree_offered(class_id: String, depth: int, choices: Array)
 signal tree_picked(class_id: String, node_id: String, depth: int)
 
+# It lies now. `clear` turns true once the ball is off it: only then is it solid and can be ridden.
 signal rail_fell(rail: Dictionary)
 signal world_fact(kind: String, at: Vector3)
 
@@ -116,10 +120,14 @@ signal mind_adapted(habit: String, icon: String)
 signal weak_point_opened(point_id: String, at: Vector3, seconds: float)
 
 signal near_miss(kind: String, at: Vector3)
+# Something worth a remark, named by a row of moment_rows.gd.
+signal moment_seen(moment: String, detail: Dictionary)
 signal interact_armed(family: String, device_id: String, at: Vector3)
 signal field_tool(id: String, phase: String, at: Vector3)
 signal interact_fired(family: String, device_id: String, at: Vector3)
 signal ambush_ended(device_id: String, won: bool, at: Vector3)
+# `how` is "killed", "torn" or "let_go": see hung_machine.gd.
+signal hung_machine_ended(holder_id: String, how: String, at: Vector3)
 signal bet_resolved(device_id: String, won: bool, stake: int, at: Vector3)
 
 signal line_state_changed(state: String, target: Node3D, at: Vector3, cause: String)
@@ -157,6 +165,11 @@ var environment_baited_kill: Signal
 
 
 func _init() -> void:
+	# A build under test says so when somebody sends a moment that has no row.
+	if OS.is_debug_build():
+		moment_seen.connect(func(moment: String, _detail: Dictionary):
+			if not MomentRows.ROWS.has(moment):
+				push_warning("moment_seen: no row for '%s' in moment_rows.gd" % moment))
 	add_user_signal("consumable_used", [
 		{"name": "consumable_id", "type": TYPE_STRING},
 		{"name": "at", "type": TYPE_VECTOR3},

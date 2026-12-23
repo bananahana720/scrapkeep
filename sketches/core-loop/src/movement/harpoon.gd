@@ -78,6 +78,9 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 		aim["state"] = Augments.AIM_BODY if Augments.hookable_body(pick.body) else Augments.AIM_ASSIST
 		return aim
 	kit.lock_body = null
+	var fresh := _fresh_pole(kit, space, forward, ball, reach)
+	if not fresh.is_empty():
+		return fresh
 	if not swing.is_empty():
 		return swing.aim
 	var world := _world(tuning, space, from, forward, ball, reach)
@@ -209,6 +212,17 @@ static func _world(tuning, space: PhysicsDirectSpaceState3D, from: Vector3, forw
 	return world
 
 
+static func _fresh_pole(kit, space: PhysicsDirectSpaceState3D, forward: Vector3, ball: Vector3, reach: float) -> Dictionary:
+	if kit.fresh_left <= 0.0 or not is_instance_valid(kit.fresh_pole) or kit.fresh_pole.is_queued_for_deletion():
+		return {}
+	var head: Vector3 = kit.fresh_pole.global_position
+	if head.distance_to(ball) > reach or ball.direction_to(head).dot(forward) < Augments.FRESH_POLE_VIEW:
+		return {}
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, head + ball.direction_to(head) * -0.1, Augments.WORLD_MASK)).is_empty():
+		return {}
+	return {"state": Augments.AIM_BODY, "point": head, "normal": Vector3.UP, "body": kit.fresh_pole}
+
+
 static func _centre_on_eye(world: Dictionary, hit: Dictionary, space: PhysicsDirectSpaceState3D,
 		ball: Vector3, reach: float) -> void:
 	var surface := hit.get("collider") as StaticBody3D
@@ -292,7 +306,9 @@ static func _weigh_held(held: Node3D, locked: bool, near: Array[Dictionary], far
 
 # Only the few whose line will be looked at are kept, so a crowd is never sorted.
 static func _keep(best: Array[Dictionary], most: int, enemy: Node3D, off: float, under: bool, held: bool, score: float) -> void:
-	if not enemy is CollisionObject3D or (enemy.collision_layer & Augments.ENEMY_MASK) == 0 or not Augments.hookable_body(enemy):
+	# A Warden without a guard gives the line nothing to pull on.
+	if not enemy is CollisionObject3D or (enemy.collision_layer & Augments.ENEMY_MASK) == 0 or not Augments.hookable_body(enemy) \
+			or enemy.get_meta("guardless", false):
 		return
 	var place := best.size()
 	while place > 0 and score < best[place - 1].score:
@@ -445,7 +461,7 @@ static func marks_surface(aim: Dictionary) -> bool:
 
 static func warden_guarded(aim: Dictionary) -> bool:
 	var body = aim.get("body")
-	return is_instance_valid(body) and body.get("kind") == "warden" \
+	return is_instance_valid(body) and body.get("kind") == "warden" and not body.get_meta("guardless", false) \
 		and body.has_method("staggered") and not body.staggered()
 
 

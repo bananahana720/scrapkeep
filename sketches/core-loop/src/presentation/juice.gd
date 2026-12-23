@@ -17,6 +17,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
+const HitScrape := preload("res://src/presentation/hit_scrape.gd")
 
 
 const SettingsStore := preload("res://src/ui/settings_store.gd")
@@ -175,7 +176,6 @@ func setup(ctx_ref) -> void:
 	camera = ctx.camera
 	if camera != null and camera.has_method("set_feel_mode"):
 		camera.set_feel_mode(punch_mode())
-	player.builtin_squash = false
 	hit_stop_sink = ctx.hit_stop
 	var events = ctx.events
 	events.landed.connect(_on_landed)
@@ -398,6 +398,7 @@ func _rim_flash(tint: Color, scale := 1.0) -> void:
 		vfx.edge.pulse_rim(tint, strength, float(preset["rim_s"]))
 
 
+# Loads the springs and throws the pilot in the seat. The shell is steel and keeps its shape.
 func squash(amount: float, axis: Vector3) -> void:
 	var boosted := amount * (1.14 if (not _reduced_motion and amount >= 0.28) else 1.0)
 	_squash = clampf(boosted, -MAX_SQUASH, MAX_SQUASH)
@@ -453,14 +454,9 @@ func _process(delta: float) -> void:
 		return
 	step_springs(delta)
 	var juice: Node3D = player.juice_node()
-	var basis := _axis_scale(_axis, _squash)
-	var flat: Vector3 = player.planar_velocity()
-	if not _reduced_motion and flat.length() > 1.0:
-		var smear := lerpf(0.06, 0.20, smoothstep(0.20, 1.0, player.speed_fraction()))
-		basis = _axis_scale(flat.normalized(), -smear) * basis
-	juice.basis = basis.scaled(Vector3.ONE * shell)
+	juice.basis = Basis.from_scale(Vector3.ONE * shell)
 	var ground: Vector3 = player.state.contact_normal if player.state.grounded else Vector3.UP
-	juice.position = -_axis * Tuning.RADIUS * clampf(_squash, -0.3, MAX_SQUASH) * 0.9 * shell + ground * Tuning.RADIUS * (shell - 1.0)
+	juice.position = ground * Tuning.RADIUS * (shell - 1.0)
 	var mount: Node3D = player.pod_mount() if player.has_method("pod_mount") else null
 	if mount != null:
 		mount.position = juice.position
@@ -486,16 +482,6 @@ func step_springs(delta: float) -> void:
 		var shell_accel := SHELL_RATE * SHELL_RATE * (target - shell) - 2.0 * 0.45 * SHELL_RATE * _shell_velocity
 		_shell_velocity += shell_accel * h
 		shell += _shell_velocity * h
-
-
-static func _axis_scale(axis: Vector3, amount: float) -> Basis:
-	var up := axis.normalized()
-	var right := Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
-	right = (right - up * right.dot(up)).normalized()
-	var align := Basis(right, up, right.cross(up))
-	var y_scale := clampf(1.0 - amount, 0.44, 1.56)
-	var side := 1.0 / sqrt(y_scale)
-	return align * Basis.from_scale(Vector3(side, y_scale, side)) * align.transposed()
 
 
 func squash_amount() -> float:
@@ -798,7 +784,9 @@ func _flush_hits() -> Dictionary:
 			accent = hit
 		if vfx != null and i < MAX_BURSTS:
 			# A fatal blow may have gained a full spray when health settled.
-			if weight.is_empty() and hit.look.finish.form != ImpactLook.Form.STEEL and vfx.has_method("contact_accent"):
+			# A gun round draws no lightning round its target; frost and heat keep their own cards.
+			var lightning: bool = hit.look.finish.form == ImpactLook.Form.SPARK
+			if (hit["stop"] or not lightning) and weight.is_empty() and hit.look.finish.form != ImpactLook.Form.STEEL and vfx.has_method("contact_accent"):
 				vfx.contact_accent(hit.contact, 0.88 if hit.look.split else 0.67, hit.look.finish)
 			vfx.play_fx("enemy_struck", hit["contact"], DamageNumbers.effect_colour(DamageNumbers.type_of_kind(element), "player", hit["crit"]), "crit" if hit["crit"] else "")
 		if not hit.get("absorbed", false) and not (is_instance_valid(enemy_ref) and enemy_ref.has_meta(BossRules.QUIET_HITS)):
@@ -1022,7 +1010,7 @@ func _on_player_hit(blow: Dictionary) -> void:
 	var amount: float = blow["amount"]
 	var source: String = blow["source"]
 	var big: bool = blow["marked"]
-	_log_push(hook_log, ["edge_flash", "player_hit"])
+	_log_push(hook_log, ["hit_scrape", "player_hit"])
 	squash(float(row["squash"]), Vector3.ZERO)
 	rumble("player_hit", clampf(0.5 + amount / 30.0, 0.5, 1.0))
 	var team := DamageNumbers.team_of_source(source)
@@ -1031,24 +1019,17 @@ func _on_player_hit(blow: Dictionary) -> void:
 	if vfx == null:
 		return
 	var from = blow["from"] if (blow["from"] as Vector3).is_finite() else null
-	var colour := DamageNumbers.effect_colour("kinetic", team)
-	if not big:
-		vfx.edge_flash(_screen_direction(from), colour, float(row["edge_alpha"]) * clampf(0.6 + amount / 25.0, 0.6, 1.0), float(row["edge_s"]), float(row["edge_band"]))
-		return
-	vfx.edge_flash(_screen_direction(from), colour, float(row["big_edge_alpha"]), float(row["big_edge_s"]), float(row["big_band"]), float(row["big_notch"]))
 	var ball: Vector3 = player.shown_position()
+	var by = blow["by"]
+	if (blow["side"] as Vector3).is_finite() and vfx.hit_scrape(blow["side"] - ball, amount, big) \
+			and is_instance_valid(by) and by.has_method("hold_strike_light"):
+		by.hold_strike_light(HitScrape.SECONDS)
+	if not big:
+		return
 	var side := Vector3.ZERO if from == null else Vector3(from.x - ball.x, 0.0, from.z - ball.z).normalized()
 	_camera("kick", "player_hit", -side, float(row["big_kick"]))
 	if not _reduced_motion:
 		vfx.burst("debris", ball + side * 0.8 + player.planar_velocity() * 0.12, Palette.STEEL, int(row["big_shards"]))
-
-
-func _screen_direction(from) -> Vector2:
-	if from == null or camera == null or camera.cam == null:
-		return Vector2.ZERO
-	var local: Vector3 = camera.cam.global_basis.inverse() * ((from as Vector3) - camera.cam.global_position)
-	var flat := Vector2(local.x, -local.y if local.z < 0.0 else local.z)
-	return flat.normalized() if flat.length() > 0.01 else Vector2.ZERO
 
 
 func _on_shot(weapon_id: String, from: Vector3, to: Vector3) -> void:

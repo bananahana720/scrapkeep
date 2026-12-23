@@ -45,7 +45,7 @@ func build(activity_id: String, ring_radius: float, tell := {}, tell_audio = nul
 	cue_record = row
 	_tell_audio = tell_audio
 	var color := EventKinds.role_color(String(row.color))
-	sign_post = CrewSign.make(String(row.get("shape", "none")), color, CrewSign.WIDTH_M, CrewSign.CENTRE_M, world_row)
+	sign_post = CrewSign.make(String(row.get("shape", "none")), Palette.LEDGER_CREAM, CrewSign.WIDTH_M, CrewSign.CENTRE_M, world_row)
 	sign_post.name = "CrewSign"
 	add_child(sign_post)
 	ring = make_ring(ring_radius, color)
@@ -65,6 +65,7 @@ func near(ball: Vector3) -> void:
 	if sign_post == null or not shown:
 		return
 	sign_post.brush(ball)
+	sign_post.turn_to(ball)
 	var reach := word_reach + (WORD_RELEASE_M if speaking else 0.0)
 	speaking = Vector2(ball.x - global_position.x, ball.z - global_position.z).length_squared() <= reach * reach
 	if speaking and _tell_audio != null and not _tell_heard:

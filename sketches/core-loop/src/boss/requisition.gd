@@ -3,6 +3,8 @@ extends Node3D
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
+# What burns on him burns warm orange. Red belongs to the warning alone.
+const FIRE := Color("ff8a2a")
 const Target := preload("res://src/boss/boss_target.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
@@ -109,7 +111,7 @@ var _model_shield: Node3D
 var _bracing := false
 var _strike_flash_left := 0.0
 var _strike_flash_duration := 0.22
-var _strike_flash_color := Palette.HAZARD
+var _strike_flash_color := FIRE
 var _pending_hides := {}
 var _drawn_parts: Array = []
 var _camera_bodies: Array = []
@@ -141,6 +143,8 @@ var _exposed_core_mat: StandardMaterial3D
 var _shutter_deg := 8.0
 var _cadence_scale := 1.0
 const IGNITION_LIFE := 1.45
+const RADIATOR_SECONDS := 0.54
+const TURN_CLIPS := ["idle_roll", "enter_furnace", "enter_scuttle"]
 
 var _ignition_root: Node3D
 var _ignition_col: MeshInstance3D
@@ -150,6 +154,9 @@ var _ignition_ring_mat: ShaderMaterial
 var _ignition_sparks: MeshInstance3D
 var _ignition_sparks_mat: ShaderMaterial
 var _ignition_t := -1.0
+# What is left of his change into the next phase: the clip, in its own seconds, and the fire or the chimneys.
+var _turn_clip := 0.0
+var _turn_fire := 0.0
 var _cutaway_warmed := false
 var _geometry_step := 0
 
@@ -182,13 +189,14 @@ func _build_hull(boss) -> void:
 	_deck.name = "Suspension"
 	add_child(_deck)
 	hull = Target.new()
+	hull.set_meta("head", "brindle")
 	hull.setup(boss, "hull", "hull", HULL, Vector2(6.0, 3.0))
 	hull.position = Vector3.UP * HULL.y * 0.5
 	add_child(hull)
 	hull.body_boxes = drawn_boxes
 	_hull_prim_mat = Palette.solid(Palette.RUST)
 	_hull_prim_mat.emission_enabled = true
-	_hull_prim_mat.emission = Palette.HAZARD
+	_hull_prim_mat.emission = FIRE
 	_hull_prim_mat.emission_energy_multiplier = 0.0
 	_craft_part(hull, EnemyBossCraft.brindle_hull_mesh(HULL), _hull_prim_mat, Vector3.ZERO, "BrindleHullCraft")
 	for side in [-1.0, 1.0]:
@@ -221,7 +229,7 @@ func _build_cranes(boss) -> void:
 		add_child(magnet)
 		var mat := Palette.solid(Palette.VERDIGRIS)
 		mat.emission_enabled = true
-		mat.emission = Palette.HAZARD
+		mat.emission = FIRE
 		mat.emission_energy_multiplier = 0.0
 		_magnet_mats.append(mat)
 		var mag_visual: MeshInstance3D
@@ -602,9 +610,6 @@ func brace_cranes(port, starboard, delta: float) -> void:
 	var reduced := _reduced_motion()
 	_scorches[0].trace(port, delta, reduced)
 	_scorches[1].trace(starboard, delta, reduced)
-	var ring: Node = hull.get_node_or_null("WardenRing")
-	if ring != null:
-		ring.yield_to_sweep(maxf(CraneBoom.sweep_weight(port), CraneBoom.sweep_weight(starboard)))
 	var calm := reduced or _staggered
 	var bowed := _breach.spread if _breach != null and not reduced and _phase == 1 and delta > 0.0 else 0.0
 	_buckle = _breach.recoil() if _breach != null and not reduced and delta > 0.0 else 0.0
@@ -729,11 +734,11 @@ func set_magnet(i: int, at: Vector3, glow: float, hazard = null) -> void:
 	magnets[i].move_to(at)
 	var mat: StandardMaterial3D = _magnet_mats[i]
 	mat.emission_enabled = true
-	mat.emission = Palette.HAZARD
+	mat.emission = FIRE
 	mat.emission_energy_multiplier = FlashGuard.emit(maxf(0.0, 2.5 * glow))
 	if model != null:
 		(_model_magnets[i] as Node3D).global_position = at
-		BossModel.signal_glow(_model_magnet_meshes[i], Palette.HAZARD, 2.5 * glow)
+		BossModel.signal_glow(_model_magnet_meshes[i], FIRE, 2.5 * glow)
 	var from := pivot(i)
 	_fields[i].place(hazard, from, at, _reduced_motion())
 	from = _booms[i].deploy(from, at, hazard, _reduced_motion(), _counterweight if i == 0 else Vector3.ZERO, _buckle)
@@ -770,7 +775,7 @@ func open_caps(open: bool) -> void:
 	for mesh in _cap_meshes:
 		(mesh as MeshInstance3D).position.y = 0.25 if open else 0.0
 	for cap in caps:
-		cap.set_rest_glow(Palette.HAZARD, 1.2 if open else 0.0)
+		cap.set_rest_glow(FIRE, 1.2 if open else 0.0)
 	_apply_phase_visuals(0.0)
 
 
@@ -875,12 +880,12 @@ func _dress() -> void:
 	_model_magnets = [model.find_child("MagnetSocketPort", true, false), model.find_child("MagnetSocketStarboard", true, false)]
 	_model_magnet_meshes = [model.find_child("MagnetPort", true, false), model.find_child("MagnetStarboard", true, false)]
 	if _model_hull != null:
-		BossModel.signal_glow(_model_hull, Palette.HAZARD, 0.0)
+		BossModel.signal_glow(_model_hull, FIRE, 0.0)
 	if _model_bow_ram != null:
-		BossModel.signal_glow(_model_bow_ram, Palette.HAZARD, 0.0)
+		BossModel.signal_glow(_model_bow_ram, FIRE, 0.0)
 	for mag_mesh in _model_magnet_meshes:
 		if mag_mesh is MeshInstance3D:
-			BossModel.signal_glow(mag_mesh as MeshInstance3D, Palette.HAZARD, 0.0)
+			BossModel.signal_glow(mag_mesh as MeshInstance3D, FIRE, 0.0)
 	for i in _plate_mats.size():
 		var panel := model.find_child("Armour%d" % i, true, false) as MeshInstance3D
 		panel.set_surface_override_material(0, _plate_mats[i])
@@ -896,7 +901,6 @@ func cue(clip: String, token := 0) -> void:
 
 const BRACE_DROP := 0.35
 const BRACE_PITCH := -0.075
-const BRACE_GLOW := 3.0
 
 
 func set_hook_brace(on: bool, token := 0) -> void:
@@ -905,11 +909,6 @@ func set_hook_brace(on: bool, token := 0) -> void:
 	if model != null:
 		model.position.y = -BRACE_DROP if on else 0.0
 		model.rotation.x = BRACE_PITCH if on else 0.0
-		BossModel.signal_glow(_model_bow_ram, Palette.HAZARD, BRACE_GLOW if on else 0.0)
-	if _hull_prim_mat != null:
-		_hull_prim_mat.emission_enabled = true
-		_hull_prim_mat.emission = Palette.HAZARD
-		_hull_prim_mat.emission_energy_multiplier = FlashGuard.emit(1.6 if on else 0.0)
 	if on and changed:
 		_cue("charge_warn", token, "hook")
 
@@ -918,11 +917,16 @@ func bracing() -> bool:
 	return _bracing
 
 
-func trigger_strike_flash(color := Palette.HAZARD, duration := 0.22) -> void:
+func trigger_strike_flash(color := FIRE, duration := 0.22) -> void:
 	_strike_flash_color = color
 	_strike_flash_duration = maxf(0.05, duration * (0.75 if FlashGuard.on else 1.0))
 	_strike_flash_left = _strike_flash_duration
 	_apply_strike_flash(1.0)
+
+
+# Its blow cost the ball something: the red light stays, so the eye finds who it was.
+func hold_strike_light(seconds: float) -> void:
+	trigger_strike_flash(Palette.HAZARD, seconds)
 
 
 func strike_flashing() -> bool:
@@ -940,16 +944,16 @@ func _step_strike_flash(delta: float) -> void:
 func _apply_strike_flash(frac: float) -> void:
 	var scale := 0.45 if FlashGuard.on else 1.0
 	var hull_energy := 1.45 * frac * scale
-	var ram_energy := maxf(BRACE_GLOW if _bracing else 0.0, 2.2 * frac * scale)
+	var ram_energy := 2.2 * frac * scale
 	if model != null:
 		if _model_hull != null:
 			BossModel.signal_glow(_model_hull, _strike_flash_color, hull_energy)
 		if _model_bow_ram != null:
-			BossModel.signal_glow(_model_bow_ram, _strike_flash_color if frac > 0.0 else Palette.HAZARD, ram_energy)
+			BossModel.signal_glow(_model_bow_ram, _strike_flash_color, ram_energy)
 	if _hull_prim_mat != null:
-		var prim_energy := maxf(1.6 if _bracing else 0.0, 1.5 * frac * scale)
+		var prim_energy := 1.5 * frac * scale
 		_hull_prim_mat.emission_enabled = true
-		_hull_prim_mat.emission = _strike_flash_color if frac > 0.0 else Palette.HAZARD
+		_hull_prim_mat.emission = _strike_flash_color
 		_hull_prim_mat.emission_energy_multiplier = FlashGuard.emit(maxf(0.0, prim_energy))
 
 
@@ -977,8 +981,27 @@ func cue_phase(phase: int) -> void:
 	elif _phase == 1:
 		_ignition_t = -1.0
 	_pressure.follow(null, false)
-	_cue(["idle_roll", "enter_furnace", "enter_scuttle"][_phase - 1], phase)
+	var clip: String = TURN_CLIPS[_phase - 1]
+	_turn_clip = _anim.get_animation(clip).length / BossModel.pace_for(clip) if _phase > 1 and _anim != null and _anim.has_animation(clip) else 0.0
+	_turn_fire = 0.0
+	if not _reduced_motion():
+		if _phase == 2 and prev == 1 and _ignition_root != null:
+			_turn_fire = IGNITION_LIFE
+		elif _phase == 3:
+			_turn_fire = _radiator_travel * RADIATOR_SECONDS
+	_cue(clip, phase)
 	_apply_phase_visuals(0.0)
+
+
+# On the fight's clock, so the change ends on the same tick at every frame rate.
+func step_turn(delta: float) -> void:
+	_turn_clip = maxf(_turn_clip - delta * _cadence_scale, 0.0)
+	_turn_fire = maxf(_turn_fire - delta, 0.0)
+
+
+# His body is still changing, or the fire of it still burns on him.
+func turning() -> bool:
+	return maxf(_turn_clip, _turn_fire) > 0.0
 
 
 func flash_warm_materials() -> Array:
@@ -1443,7 +1466,7 @@ func step_radiators(delta: float) -> void:
 		return
 	_stack_pitch = pitch
 	_radiator_lift = lift
-	_radiator_travel = target if _reduced_motion() else move_toward(_radiator_travel, target, delta / 0.54)
+	_radiator_travel = target if _reduced_motion() else move_toward(_radiator_travel, target, delta / RADIATOR_SECONDS)
 	var spread := smoothstep(0.0, 1.0, _radiator_travel)
 	if _drive != null:
 		_drive.stow(spread)
@@ -1477,14 +1500,14 @@ func _apply_phase_visuals(delta: float) -> void:
 		for leaf in leaves:
 			(leaf as Node3D).rotation.z = -shutter_rad
 	var venting := _breach != null and _breach.visible
-	var cap_col := Palette.VERDIGRIS if venting else (Palette.HAZARD if _caps_open else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1)))
+	var cap_col := Palette.VERDIGRIS if venting else (FIRE if _caps_open else Palette.AMBER.lerp(FIRE, 0.35 * float(_phase - 1)))
 	var cap_energy := 0.24 if venting else (FlashGuard.spike(0.8, 2.2) if _caps_open else (0.30 + 0.75 * float(_phase - 1)))
 	for cmat in _cap_core_mats:
 		cmat.albedo_color = cap_col
 		cmat.emission = cap_col
 		cmat.emission_energy_multiplier = FlashGuard.spike(cap_energy, cap_energy * (1.0 + amp * pulse))
 	if _furnace_mat != null:
-		var f_col := Palette.ARC if venting else Palette.AMBER.lerp(Palette.HAZARD, 0.4 * float(_phase - 1))
+		var f_col := Palette.ARC if venting else Palette.AMBER.lerp(FIRE, 0.4 * float(_phase - 1))
 		var f_energy := 0.62 if venting else (0.20 if _phase == 1 else (1.65 if _phase == 2 else FlashGuard.spike(1.4, 3.0)))
 		_furnace_mat.albedo_color = f_col
 		_furnace_mat.emission = f_col
@@ -1505,7 +1528,7 @@ func _apply_phase_visuals(delta: float) -> void:
 		for petal in _exposed_petals:
 			petal.rotation.z = -shutter_rad
 	if _exposed_core_mat != null:
-		var c_col := Palette.VERDIGRIS if venting else (Palette.HAZARD.lerp(Palette.AMBER, 0.45) if _phase >= 3 else Palette.AMBER.lerp(Palette.HAZARD, 0.25))
+		var c_col := Palette.VERDIGRIS if venting else (FIRE.lerp(Palette.AMBER, 0.45) if _phase >= 3 else Palette.AMBER.lerp(FIRE, 0.25))
 		var c_energy := 0.42 if venting else (0.25 if _phase == 1 else (1.05 if _phase == 2 else FlashGuard.spike(1.4, 2.8)))
 		_exposed_core_mat.albedo_color = c_col
 		_exposed_core_mat.emission = c_col

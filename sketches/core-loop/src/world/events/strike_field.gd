@@ -17,6 +17,8 @@ const ARC_S := 0.36
 const HINGE := 0.95
 const RAM_M := 2.0
 const RAM_SPEED := 10.0
+# A ball thrown by a thrower the storm rests on counts as landed after this long on the ground.
+const LANDED_S := 0.1
 
 var _standing := {}
 var _falling: Array[Dictionary] = []
@@ -31,10 +33,14 @@ var _contacts := {}
 var bite_from := 0.0
 var bite_left := 0.0
 var _pops: Array[Vector3] = []
+var _rests_on: Array = []
+var _resting := false
+var _ground_s := 0.0
 
 
-func setup(world, needles: Array, jars := []) -> void:
+func setup(world, needles: Array, jars := [], rests_on := []) -> void:
 	_world = world
+	_rests_on = rests_on
 	var points: Array[Vector3] = []
 	for xz in needles:
 		var point := Vector3(xz[0], world.terrain.height(xz[0], xz[1]), xz[1])
@@ -44,6 +50,8 @@ func setup(world, needles: Array, jars := []) -> void:
 		rod.setup(StrikeRig.NEEDLE, point)
 		_standing[point] = rod
 	carry = Strike.new(points)
+	carry.on_tick = _strikes_on_tick
+	carry.launched.connect(_on_thrown)
 	_machines = world.contraptions.get(world.ctx.flow.stage())
 	if _machines != null:
 		_machines.bind_strike(carry)
@@ -98,6 +106,12 @@ func _engage(stage: int) -> void:
 		hand.receive_strike()
 
 
+# The hum keeps its length. It is the choice of the next needle that waits, for less than one tick.
+func _strikes_on_tick(hum_s: float, step_s: float) -> bool:
+	var tick = _world.ctx.get("work_tick")
+	return tick == null or not tick.going() or tick.until(hum_s) < hum_s + step_s
+
+
 func _relay_bolt(from: Vector3, to: Vector3) -> void:
 	_arc(from, to)
 	_crack(to)
@@ -110,7 +124,31 @@ func _post_calls(at: Vector3, burnt: float) -> void:
 		audio.play_at("post_call", at, 4.0, lerpf(0.9, 1.35, burnt), "SFX", "bay_bell_ring", 2)
 
 
+# One more place the storm may strike, without a needle of its own.
+func add_point(at: Vector3) -> void:
+	carry.add(at)
+
+
+# True while a ball is in the air from a thrower that asks the storm to hold back.
+func resting() -> bool:
+	return _resting
+
+
+func _on_thrown(id: String, _source: String) -> void:
+	if _rests_on.has(id):
+		_resting = true
+		_ground_s = 0.0
+
+
+func _watch_landing(delta: float) -> void:
+	if not _resting:
+		return
+	_ground_s = _ground_s + delta if _world.ride == null and _world.ctx.player.state.grounded else 0.0
+	_resting = _ground_s < LANDED_S
+
+
 func release() -> void:
+	_resting = false
 	if relay != null:
 		relay.restore()
 		relay.queue_free()
@@ -155,7 +193,8 @@ func _physics_process(delta: float) -> void:
 	var rod := carry.needle()
 	var live := carry.live()
 	var held := carry.seconds_left() > 0.0
-	if carry.step(delta, ball, ctx.player.planar_velocity()):
+	_watch_landing(delta)
+	if carry.step(delta, ball, ctx.player.planar_velocity(), _resting):
 		_miss(ctx, ball)
 		return
 	if _machines != null:
@@ -199,6 +238,9 @@ func _lower_rails(delta: float, ball: Vector3) -> void:
 			continue
 		var a: Vector3 = rail.from
 		var b: Vector3 = rail.to
+		if not rail.has("lies"):
+			rail["lies"] = {"id": "needle_%d_%d" % [a.x, a.z], "kind": "rail", "from": a, "to": b, "width": 1.0, "floor": 14.0, "clear": false}
+			_world.ctx.events.rail_fell.emit(rail["lies"])
 		# Never insert a collision shape under the ball that just toppled it.
 		if ball.distance_to(Geometry3D.get_closest_point_to_segment(ball, a, b)) < 2.5:
 			continue
@@ -211,8 +253,7 @@ func _lower_rails(delta: float, ball: Vector3) -> void:
 		body.add_child(collider)
 		rail.rod.add_child(body)
 		body.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) * 0.5)
-		_world.ctx.events.rail_fell.emit({"id": "needle_%d_%d" % [a.x, a.z], "kind": "rail",
-			"from": a, "to": b, "width": 1.0, "floor": 14.0})
+		rail["lies"]["clear"] = true
 		_falling.remove_at(i)
 
 
