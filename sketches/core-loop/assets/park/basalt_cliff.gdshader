@@ -22,8 +22,8 @@ const vec3 RUST = vec3(0.235, 0.128, 0.066);
 const vec3 OPEN = vec3(0.78, 0.36, 0.51);
 const float FORM = 0.42;
 // Means of the two scans. They are dark, so their grain only shows measured against these.
-const vec3 SLAB = vec3(0.0153, 0.0125, 0.0096);
-const vec3 CRUST = vec3(0.0317, 0.0232, 0.0153);
+const vec3 SLAB = vec3(0.0420, 0.0331, 0.0245);
+const vec3 CRUST = vec3(0.0957, 0.0682, 0.0431);
 const float GAIN = 0.30;
 
 void vertex() {
