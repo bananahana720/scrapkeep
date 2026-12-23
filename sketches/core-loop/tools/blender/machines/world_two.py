@@ -222,18 +222,26 @@ def burrower():
     # Heavy ore-dust rock mound & bolted iron borehole ring collar seated flush on z=0
     mk.disc((0, 0, 0.10), (0, 0, 1), 1.72, 0.20, segs, "stone")
     mk.disc((0, 0, 0.22), (0, 0, 1), 1.48, 0.24, segs, "cast", bore=1.06)
+    # Pushed basalt/ore spoil chunks readable against Pit ochre and Sinkhole dark floor
     for i in range(8):
         a = math.tau * i / 8
         rx, ry = math.cos(a), math.sin(a)
-        mk.beam((rx * 1.24, ry * 1.24, 0.26), (rx * 1.62, ry * 1.62, 0.80), 0.22, 0.16, "steel", ch=0.0)
-        # Pushed basalt/ore spoil chunks readable against Pit ochre and Sinkhole dark floor
         mk.box((0.50, 0.44, 0.30 + 0.12 * (i % 3)),
                (rx * 1.56, ry * 1.56, 0.15), (10 * (i % 2), 14, math.degrees(a)), "stone", ch=0.04)
+    # Hinged collar teeth ring (left/right jaws pinch visibly inward on windup!)
+    for side, s in (("L", -1), ("R", 1)):
+        jt = m.part(f"BurrowTeeth{side}", (s * 1.15, 0, 0.28), "BurrowMarker")
+        for i in range(4):
+            a = math.radians(22.5 + 45 * i) * s + (0 if s > 0 else math.pi)
+            rx, ry = math.cos(a), math.sin(a)
+            jt.beam((rx * 1.24, ry * 1.24, 0.26), (rx * 1.62, ry * 1.62, 0.80), 0.22, 0.16, "steel", ch=0.0)
     mk.disc((0, 0, 0.26), (0, 0, 1), 1.28, 0.06, segs, "painted", "ochre", bore=1.06)
     mk.number((0, -1.52, 0.24), (0, -1, 0), 0.24)
     mk.grease((0, 0, 0.34), 0.9)
 
     hull = m.part("BurrowHull", (0, 0, 0.45), "BurrowMarker")
+    # Deep telescoping steel drive shaft reaching well below z=0 so strike never hovers above the collar!
+    hull.rod((0, 0, -0.95), (0, 0, 0.65), 0.34, 12 if kit.COARSE else 16, "steel")
     hull.lathe([(0.0, 1.04), (0.58, 0.92), (0.72, 0.74)], (0, 0, 0.36), None, 12 if kit.COARSE else 18, "cast")
     hull.disc((0, 0, 0.72), (0, 0, 1), 0.98, 0.18, 12 if kit.COARSE else 16, "painted", "ochre", bore=0.66)
     for s in (-1, 1):
@@ -257,10 +265,12 @@ def burrower():
     m.rolling, m.tools = [], ["Part_Screw"]
     m.pose("rest")
     m.pose("notice", BurrowHull=((0, 0, 0.20), (0, 0, 32)))
-    # Windup: coils deep down into the borehole collar (low & tight, danger about to erupt!)
-    m.pose("windup", BurrowHull=((0, 0, -0.82), (0, 0, -90)))
-    # Strike: erupts way UP out of the collar lunging forward (+0.85 m height keeps heavy drive base clear of sky gap)
-    m.pose("strike", BurrowHull=((0, 0.22, 0.85), (-18, 0, 210)))
+    m.pose("windup",
+           BurrowHull=((0, 0, -0.78), (0, 0, -90)),
+           BurrowTeethL=((0.14, 0, 0.04), (0, -24, 0)),
+           BurrowTeethR=((-0.14, 0, 0.04), (0, 24, 0)))
+    # Strike: erupts way UP on its telescoping steel shaft (zero air gap above collar!)
+    m.pose("strike", BurrowHull=((0, 0.18, 0.85), (-14, 0, 210)))
     # Spent (helpless opening): slumped far sideways (-38 deg) stuck crooked in the rim
     m.pose("spent", BurrowHull=((0.42, 0.16, 0.18), (-10, 38, 260)))
     m.pose("work", BurrowHull=((0, 0, 0.10), (0, 0, 120)))
@@ -299,47 +309,60 @@ def lamp_swarm():
     m.socket("Exhaust", (0, 0, 3.60), "LampStand", (0, 0, 1))
     m.lamp("LampStand", (0, 0.24, 3.56), (0, 1, -0.15), 0.78, (0, 0.0, 3.42))
 
-    # Three crooked hanger arms + empty hooks + three separable carbide lamp heads (`Lamp0..2`)
-    heights = (2.25, 2.60, 2.08)
+    # Three pivoted arms hinged at the apex hub — each lamp hangs directly ON its arm hook/chain
+    # so zero lamps float in ANY pose (rest, windup, strike, spent)!
+    heights = (2.25, 2.55, 2.12)
     for i in range(3):
         a = math.tau * i / 3 + math.radians(20)
         dx, dy = math.cos(a), math.sin(a)
-        mid = (dx * 0.72, dy * 0.72, heights[i] + 1.00)
-        tip = (dx * 1.32, dy * 1.32, heights[i] + 0.62)
-        st.beam((0, 0, 3.35), mid, 0.075, 0.075, "cast", ch=0.0)
-        st.beam(mid, tip, 0.068, 0.068, "cast", ch=0.0)
-        # Drop rod reaches solidly into the lamp head bail handle (zero rest-pose gap; leaves a bare hook when flung)
-        st.rod(tip, (tip[0], tip[1], heights[i] + 0.04), 0.036, 6, "rust")
-        lp = m.part(f"Lamp{i}", (dx * 1.32, dy * 1.32, heights[i]), "LampStand")
+        arm = m.part(f"LampArm{i}", (0, 0, 3.35), "LampStand")
+        mid = (dx * 0.72, dy * 0.72, heights[i] + 0.95)
+        tip = (dx * 1.32, dy * 1.32, heights[i] + 0.58)
+        arm.beam((0, 0, 3.35), mid, 0.08, 0.08, "cast", ch=0.0)
+        arm.beam(mid, tip, 0.072, 0.072, "cast", ch=0.0)
+        # Solid hanging hook rod dropping straight from tip to lamp top collar
+        arm.rod(tip, (tip[0], tip[1], heights[i] + 0.16), 0.04, 6, "rust")
+        lp = m.part(f"Lamp{i}", (dx * 1.32, dy * 1.32, heights[i]), f"LampArm{i}")
         _carbide_lamp_head(lp, (dx * 1.32, dy * 1.32, heights[i]), (dx, dy, -0.22), 1.22, shutters=True)
+        # Solid top hanger lug directly under arm hook rod so connection holds cleanly at every angle
+        lp.rod((dx * 1.32, dy * 1.32, heights[i]), (dx * 1.32, dy * 1.32, heights[i] + 0.24), 0.055, 6, "cast")
+        # Flexible dark rubber power/gas hose drooping neatly from central manifold to arm mid-point
+        arm.tube([(dx * 0.12, dy * 0.12, 3.22), (dx * 0.55, dy * 0.55, heights[i] + 0.55), (dx * 1.12, dy * 1.12, heights[i] + 0.35)],
+                 0.032, 6, "rubber", steps=2)
 
     m.breaks = [
         ["Part_Stand", "LampStand", 1.5],
-        ["Part_Lamp0", "Lamp0", 0.6],
-        ["Part_Lamp1", "Lamp1", 0.6],
-        ["Part_Lamp2", "Lamp2", 0.6],
+        ["Part_Lamp0", "LampArm0", 0.6],
+        ["Part_Lamp1", "LampArm1", 0.6],
+        ["Part_Lamp2", "LampArm2", 0.6],
     ]
     m.rolling, m.tools = [], ["Part_Lamp0", "Part_Lamp1", "Part_Lamp2"]
     m.pose("rest")
     m.pose("notice", LampStand=((0, 0, 0.08), (0, 0, 24)))
-    # Windup: all three lamps whip straight UP high overhead like raised flare lanterns!
+    # Windup: all three arms swing straight UP high overhead like raised flare lanterns (zero air gap!)
     m.pose("windup",
-           LampStand=((0, 0, 0.16), (0, 0, 90)),
-           Lamp0=((0, 0, 0.92), (38, 0, 0)),
-           Lamp1=((0, 0, 0.92), (38, 0, 0)),
-           Lamp2=((0, 0, 0.92), (38, 0, 0)))
-    # Strike: lamps flare WIDE outward into a blazing horizontal umbrella!
+           LampStand=((0, 0, 0.12), (0, 0, 90)),
+           LampArm0=((0, 0, 0), (0, -48, 0)),
+           LampArm1=((0, 0, 0), (42, 26, 0)),
+           LampArm2=((0, 0, 0), (-42, 26, 0)),
+           Lamp0=((0, 0, 0), (0, 48, 0)),
+           Lamp1=((0, 0, 0), (-42, -26, 0)),
+           Lamp2=((0, 0, 0), (42, -26, 0)))
+    # Strike: arms fling WIDE outward on a horizontal ring (lamps hang on visible arms & hoses!)
     m.pose("strike",
-           LampStand=((0, 0, -0.06), (0, 0, 220)),
-           Lamp0=((0.95, 0.35, -0.15), (-18, 0, 0)),
-           Lamp1=((-0.78, 0.65, -0.15), (-18, 0, 0)),
-           Lamp2=((-0.18, -1.00, -0.15), (-18, 0, 0)))
-    # Spent (helpless opening): stand slumps crooked (-22 deg), lamps droop limply near the waist
+           LampStand=((0, 0, -0.04), (0, 0, 220)),
+           LampArm0=((0, 0, 0), (0, -24, 0)),
+           LampArm1=((0, 0, 0), (22, 14, 0)),
+           LampArm2=((0, 0, 0), (-22, 14, 0)),
+           Lamp0=((0, 0, 0), (0, 24, 0)),
+           Lamp1=((0, 0, 0), (-22, -14, 0)),
+           Lamp2=((0, 0, 0), (22, -14, 0)))
+    # Spent (helpless opening): stand slumps crooked (-22 deg), arms droop dead low (cables & hooks stay attached!)
     m.pose("spent",
-           LampStand=((0.24, 0, -0.12), (-16, 22, 260)),
-           Lamp0=((0, 0, -0.78), (-42, 0, 0)),
-           Lamp1=((0, 0, -0.72), (-38, 0, 0)),
-           Lamp2=((0, 0, -0.82), (-46, 0, 0)))
+           LampStand=((0.22, 0, -0.10), (-14, 22, 260)),
+           LampArm0=((0, 0, 0), (0, 32, 0)),
+           LampArm1=((0, 0, 0), (-28, -16, 0)),
+           LampArm2=((0, 0, 0), (28, -16, 0)))
     m.pose("work", LampStand=((0, 0, 0.04), (0, 0, 60)))
     m.pose("off", LampStand=((0, 0, -0.08), (-12, 14, 0)))
     m.pose("crouch", LampStand=((0, 0, -0.18), (0, 0, 0)))
@@ -373,6 +396,10 @@ def prop_crew():
 
     # Central threaded screw-jack prop column (`PropShore` — stands bare after roof drops!)
     sh = m.part("PropShore", (0, 0, 0.52), "PropBody")
+    # Bright steel threaded inner screw shaft extending deep into PropBody base so windup shows threads, NEVER air!
+    sh.rod((0, 0, -0.35), (0, 0, 1.95), 0.24, 12 if kit.COARSE else 16, "steel")
+    for zt in (0.10, 0.24, 0.38, 0.52, 0.66, 0.80):
+        sh.disc((0, 0, zt), (0, 0, 1), 0.29, 0.055, 10 if kit.COARSE else 14, "steel", bore=0.22)
     sh.lathe([(0.0, 0.38), (1.35, 0.34), (1.42, 0.46), (1.62, 0.46), (1.68, 0.25), (2.92, 0.25), (3.00, 0.40)],
              (0, 0, 0.52), None, 12 if kit.COARSE else 16, "cast")
     sh.disc((0, 0, 2.02), (0, 0, 1), 0.49, 0.18, 12, "brass", bore=0.25)
@@ -418,18 +445,18 @@ def prop_crew():
     m.rolling, m.tools = [], ["Part_Jack"]
     m.pose("rest")
     m.pose("notice", PropShore=((0, 0, 0.10), (4, 0, 0)))
-    # Windup: jacks UP (+0.58 m) leaning back menacingly (+16 deg) while staying mechanically seated
+    # Windup: jacks UP (+0.58 m) showing bright steel screw threads inside the base (zero air gap!)
     m.pose("windup",
-           PropShore=((0, -0.10, 0.58), (16, 0, 0)),
-           PropCanopy=((0, 0, 0.12), (12, 0, 0)))
-    # Strike: slams way down (-0.42 m) pitching the heavy timber roof steeply forward (-22 deg)!
+           PropShore=((0, -0.04, 0.58), (10, 0, 0)),
+           PropCanopy=((0, 0, 0.04), (12, 0, 0)))
+    # Strike: slams down pitching steeply forward
     m.pose("strike",
-           PropShore=((0, 0.28, -0.42), (-16, 0, 0)),
-           PropCanopy=((0, 0.42, -0.18), (-18, 0, 0)))
-    # Spent (helpless opening): jack collapsed low (-0.35 m), roof tipped far sideways (-28 deg roll) sliding off its shoulders
+           PropShore=((0, 0.22, -0.28), (-16, 0, 0)),
+           PropCanopy=((0, 0.32, -0.08), (-18, 0, 0)))
+    # Spent (helpless opening): roof slides BEHIND the jack onto the ground crooked, leaving head & jack bare toward the ball!
     m.pose("spent",
-           PropShore=((0, 0.10, -0.35), (-10, 18, 0)),
-           PropCanopy=((0.65, 0.18, -0.22), (-12, 26, -12)))
+           PropShore=((0, 0.08, -0.32), (-8, 0, 0)),
+           PropCanopy=((0.35, -2.35, -1.75), (32, -16, 10)))
     m.pose("work", PropShore=((0, 0, 0.12), (0, 4, 0)))
     m.pose("off", PropShore=((0, 0, -0.18), (-16, 0, 0)))
     m.pose("crouch", PropBody=((0, 0, -0.14), (0, 0, 0)), PropShore=((0, 0, -0.26), (-4, 0, 0)))
@@ -446,4 +473,104 @@ def prop_crew():
     return m
 
 
-ALL = {f.__name__: f for f in (drill_crew, burrower, lamp_swarm, prop_crew)}
+def pit_jaw():
+    """Low timber-skid jaw crusher with twin spoked flywheels, toothy upper jaw hinged wide open
+    over a ground-kissing scoop ramp, two thick exposed coil springs, and a bolted iron root underneath
+    so it reads like a pulled tooth when hooked and swung."""
+    m = Machine("pit_jaw")
+    fr = m.part("PitJawFrame", (0, 0, 0.28))
+    # Heavy bolted timber skids + deep iron "tooth root" underneath (seen when sprung up & hooked!)
+    for s in (-1, 1):
+        fr.box((0.40, 3.35, 0.26), (s * 1.42, -0.10, 0.13), mat="timber", ch=0.03)
+        fr.box((0.46, 1.75, 1.15), (s * 1.32, -0.78, 0.72), mat="cast", ch=0.03)
+        fr.spoked((s * 1.72, -0.78, 0.92), (1, 0, 0), 0.92, 0.18, spokes=6, mat="cast", hub=0.22, segs=18)
+    fr.box((2.98, 2.55, 0.28), (0, -0.25, 0.26), mat="cast", ch=0.03)
+    # Gnarled cast tooth-root anchors below ground line (shows when sprung up / hanging on hook!)
+    for sx, sy in ((-0.75, -0.55), (0.75, -0.55), (0.0, 0.35)):
+        fr.lathe([(0, 0.24), (0.52, 0.18), (0.85, 0.08)], (sx, sy, 0.22), (sx, sy, -0.65), 8, "rust")
+    fr.rod((-1.88, -0.78, 0.92), (1.88, -0.78, 0.92), 0.16, 12, "steel")
+    fr.number((0, -1.55, 0.42), (0, -1, 0), 0.34)
+    fr.grease((0, -0.78, 0.78), 0.75)
+
+    # Lower ribbed scoop ramp (`PitJawB` — kisses ground flat so ball rolls invitingly up!)
+    jb = m.part("PitJawB", (0, -0.78, 0.40), "PitJawFrame")
+    with jb.on(mat4((0, -0.78, 0.40), (-6, 0, 0))):
+        jb.box((2.58, 3.10, 0.20), (0, 1.50, 0.0), mat="steel", ch=0.025)
+        jb.box((2.64, 0.24, 0.16), (0, 3.00, -0.04), mat="painted", paint="ochre", ch=0.02)
+        for s in (-1, 1):
+            jb.box((0.20, 2.60, 0.40), (s * 1.24, 1.25, 0.24), mat="cast", ch=0.02)
+        for ry in (0.45, 1.05, 1.65, 2.25):
+            jb.box((2.20, 0.16, 0.10), (0, ry, 0.14), mat="cast", ch=0.015)
+
+    # Massive upper ribbed jaw plate (`PitJawA` — hinged WIDE open at +58 deg, snaps shut on strike!)
+    ja = m.part("PitJawA", (0, -0.78, 0.92), "PitJawFrame")
+    with ja.on(mat4((0, -0.78, 0.92), (56, 0, 0))):
+        ja.box((2.64, 2.58, 0.28), (0, 1.26, 0.18), mat="cast", ch=0.03)
+        ja.box((2.68, 0.22, 0.30), (0, 2.52, 0.18), mat="painted", paint="ochre", ch=0.02)
+        for tx in (-0.98, -0.49, 0.0, 0.49, 0.98):
+            ja.lathe([(0.0, 0.17), (0.42, 0.04)], (tx, 2.32, 0.04), (tx, 2.32, -0.42), 6, "steel")
+        for rx in (-0.94, 0.0, 0.94):
+            ja.box((0.22, 2.24, 0.24), (rx, 1.22, 0.40), mat="timber", ch=0.02)
+        ja.number((0, 1.35, 0.54), (0, 0, 1), 0.42, (0, 1, 0))
+    # Hooded carbide lamp on the upper jaw brow peering down into its open throat!
+    ja.beam((0.0, 0.46, 3.04), (0.0, 0.62, 3.30), 0.11, 0.11, "cast", ch=0.0)
+    m.lamp("PitJawA", (0.0, 0.72, 3.36), (0, 0.82, -0.58), 1.15, (0.0, 0.58, 3.24))
+
+    # Two thick exposed coil springs (`PitSpringL`, `PitSpringR`) — right one hangs crooked loose when spent!
+    for side, s in (("L", -1), ("R", 1)):
+        sp = m.part(f"PitSpring{side}", (s * 1.10, -0.22, 0.42), "PitJawFrame")
+        sp.spring((s * 1.10, -0.22, 0.38), (s * 1.10, -0.22, 1.55), 0.21, 0.06, 5, segs=6, per=9, mat="steel")
+        sp.disc((s * 1.10, -0.22, 0.38), (0, 0, 1), 0.26, 0.08, 10, "cast")
+        sp.disc((s * 1.10, -0.22, 1.55), (0, 0, 1), 0.26, 0.08, 10, "cast")
+    m.socket("Exhaust", (0, -1.45, 0.92), "PitJawFrame", (0, -1, 0.3))
+    m.socket("catch_centre", (0, 0.75, 0.55), "PitJawFrame")
+
+    m.breaks = [
+        ["Part_Frame", "PitJawFrame", 1.8],
+        ["Part_UpperJaw", "PitJawA", 1.2],
+        ["Part_LowerJaw", "PitJawB", 1.0],
+        ["Part_SpringL", "PitSpringL", 0.5],
+        ["Part_SpringR", "PitSpringR", 0.5],
+    ]
+    m.rolling, m.tools = [], ["Part_UpperJaw", "Part_LowerJaw"]
+    m.pose("rest")
+    m.pose("notice", PitJawA=((0, 0, 0), (-6, 0, 0)))
+    # Windup: lifts 20 cm, teeth tremble & lower jaw rises slightly
+    m.pose("windup",
+           PitJawFrame=((0, 0, 0.22), (2, 0, 0)),
+           PitJawA=((0, 0, 0), (-10, 0, 0)),
+           PitJawB=((0, 0, 0), (4, 0, 0)))
+    # Strike: jaws clamp SHUT, whole machine springs UP out of the ground on its two thick visible springs!
+    m.pose("strike",
+           PitJawFrame=((0, 0.12, 0.88), (-4, 0, 0)),
+           PitJawA=((0, 0, 0), (-54, 0, 0)),
+           PitJawB=((0, 0, 0), (14, 0, 0)),
+           PitSpringL=((0, 0, -0.45), (0, 0, 0)),
+           PitSpringR=((0, 0, -0.45), (0, 0, 0)))
+    # Spent (helpless opening): shut & crooked, one spring hanging loose sideways, lips askew!
+    m.pose("spent",
+           PitJawFrame=((0.08, 0.04, 0.18), (6, 18, -8)),
+           PitJawA=((0, 0, 0), (-48, 8, -10)),
+           PitJawB=((0, 0, 0), (12, -4, 6)),
+           PitSpringR=((0.42, 0.28, -0.22), (26, 48, 12)))
+    m.pose("work", PitJawA=((0, 0, 0), (-18, 0, 0)))
+    m.pose("off", PitJawA=((0, 0, 0), (-50, 0, 0)))
+    m.pose("crouch", PitJawFrame=((0, 0, -0.08), (0, 0, 0)))
+    m.pose("stumble", PitJawFrame=((0, -0.10, 0.14), (10, 14, 8)))
+    m.pose("wave", PitJawA=((0, 0, 0), (10, 0, 0)))
+    m.pose("brace", PitJawFrame=((0, -0.06, -0.06), (0, 0, 0)))
+    # Hang: pulled out of the ground like a tooth! Root hangs straight down clearly!
+    m.pose("hang",
+           PitJawFrame=((0, 0, 0.45), (14, 0, 0)),
+           PitJawA=((0, 0, 0), (-36, 0, 0)),
+           PitSpringR=((0.18, 0.12, -0.16), (16, 22, 0)))
+    m.pose("gather", PitJawFrame=((0, 0, 0.12), (4, 0, 0)))
+    m.pose("release", PitJawFrame=((0, 0.08, 0.55), (-6, 0, 0)), PitJawA=((0, 0, 0), (-42, 0, 0)))
+    m.pose("lean", PitJawFrame=((0.10, 0, 0), (0, 14, 0)))
+    m.pose("hop", PitJawFrame=((0, 0, 0.42), (-6, 0, 0)))
+    m.pose("open", PitJawA=((0, 0, 0), (14, 0, 0)))
+    m.pose("dragged", PitJawFrame=((0, -0.12, 0.30), (-26, 0, 0)), PitJawA=((0, 0, 0), (-24, 0, 0)))
+    return m
+
+
+ALL = {f.__name__: f for f in (drill_crew, burrower, lamp_swarm, prop_crew, pit_jaw)}
