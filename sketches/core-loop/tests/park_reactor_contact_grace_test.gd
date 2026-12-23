@@ -71,9 +71,8 @@ func _other_families() -> void:
 			"fleet": game.ctx.spawner.fleet if family == "reactor" else null, "park_landmark": true, "anchor": [0, 22, 590],
 			"harpoon_anchor": true})
 		if family != "reactor":
-			for child in other.get_children():
-				if child is CollisionShape3D:
-					t.check(family + " outside the Dam keeps its body", not child.disabled)
+			t.check(family + " outside the Dam keeps its body",
+				Array(other.get_shape_owners()).any(func(owner): return not other.is_shape_owner_disabled(owner)))
 			other.posture_model().apply({"contact": true, "gain": 40.0}, 1)
 			other.posture_model().step(Posture.DRAIN_DELAY + 0.5)
 			t.eq(family + " outside the Dam keeps its guard's drain", other.posture(), 40.0 - Posture.DRAIN_RATE * 0.5)
