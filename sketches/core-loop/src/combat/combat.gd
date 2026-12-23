@@ -1682,6 +1682,7 @@ func pending_strike_source() -> String:
 	return _pending.get("source", "")
 
 
+# "futile" is true when the target takes nothing at all just now, however hard the hit.
 func pending_strike_result(enemy: Node3D) -> Dictionary:
 	if is_instance_valid(enemy) and not _pending.is_empty() and int(_pending.get("id", 0)) == enemy.get_instance_id():
 		var pend_res = _pending.get("result")
@@ -3287,6 +3288,37 @@ func chain_from(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0
 	return _chain(first, from, bolt, knock_scale)
 
 
+# An enemy that stands in the stage but not in the fight: nothing aims at it, hits it or runs into it, and it does
+# nothing. Every body it carries goes with it, also the one that keeps the camera out. Whoever sets it aside moves it.
+func set_aside(enemy: Node3D) -> void:
+	enemy.remove_from_group("enemy")
+	enemy.track_movement(null)
+	spatial_hash.remove(enemy)
+	_enemy_group_dirty = true
+	var bodies: Array = [enemy] + enemy.find_children("*", "CollisionObject3D", true, false)
+	enemy.set_meta("aside_layers", bodies.map(func(body): return [body, body.collision_layer, body.collision_mask]))
+	for body in bodies:
+		body.collision_layer = 0
+		body.collision_mask = 0
+	enemy.set_physics_process(false)
+
+
+func bring_back(enemy: Node3D) -> void:
+	if not enemy.has_meta("aside_layers"):
+		return
+	var layers: Array = enemy.get_meta("aside_layers")
+	enemy.remove_meta("aside_layers")
+	for row in layers:
+		if is_instance_valid(row[0]):
+			row[0].collision_layer = row[1]
+			row[0].collision_mask = row[2]
+	enemy.set_physics_process(true)
+	enemy.add_to_group("enemy")
+	spatial_hash.insert(enemy)
+	enemy.track_movement(spatial_hash)
+	_enemy_group_dirty = true
+
+
 func nearest_enemy(at: Vector3, reach: float, exclude := []) -> Node3D:
 	var targets := nearest_enemies(at, reach, 1, exclude)
 	return targets.front() if not targets.is_empty() else null
@@ -3793,14 +3825,27 @@ func _clear_cannon_ground_cache() -> void:
 
 
 func _floor_at(at: Vector3) -> Vector3:
+	var hit := _floor_hit(at)
+	return hit["position"] if not hit.is_empty() else _ground_under(at)
+
+
+func _floor_hit(at: Vector3) -> Dictionary:
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	if _floor_ray == null:
 		_floor_ray = PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 80.0, 1)
 	else:
 		_floor_ray.from = at
 		_floor_ray.to = at + Vector3.DOWN * 80.0
-	var hit := space.intersect_ray(_floor_ray)
-	return hit["position"] if not hit.is_empty() else _ground_under(at)
+	return space.intersect_ray(_floor_ray)
+
+
+# The floor a cannon mark lies on, looked for from `at` down. Inside a hill there is none below: the mark climbs to its top.
+func _cannon_floor_y(at: Vector3) -> float:
+	var hit := _floor_hit(at)
+	if not hit.is_empty():
+		return hit["position"].y
+	var top: float = ctx.terrain.height(at.x, at.z) if ctx.terrain != null and not _cannon_ground_arena else -INF
+	return maxf(top, _ground_under(at).y)
 
 
 func _flat_aim() -> Vector3:
@@ -3931,7 +3976,7 @@ func _cannon_ground(p: Vector3) -> float:
 	var cached = _cannon_ground_cache.get(key)
 	if cached != null:
 		return float(cached)
-	var y := _floor_at(p + Vector3.UP).y
+	var y := _cannon_floor_y(p + Vector3.UP)
 	if _cannon_ground_cache.size() >= 4096:
 		_cannon_ground_cache.clear()
 	_cannon_ground_cache[key] = y
@@ -3953,7 +3998,7 @@ func _cannon_ground_many(points: PackedVector2Array, ref_y: float) -> PackedFloa
 		if cached != null:
 			out[i] = float(cached)
 		else:
-			var y := _floor_at(Vector3(pt.x, ref_y + 1.0, pt.y)).y
+			var y := _cannon_floor_y(Vector3(pt.x, ref_y + 1.0, pt.y))
 			if _cannon_ground_cache.size() >= 4096:
 				_cannon_ground_cache.clear()
 			_cannon_ground_cache[key] = y

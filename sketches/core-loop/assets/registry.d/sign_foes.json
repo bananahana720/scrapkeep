@@ -1,0 +1,774 @@
+{
+ "assets": [
+  {
+   "id": "sign_foe_anchor_crew.png",
+   "path": "res://assets/ui/signs/foes/anchor_crew.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_ballast_heavy.png",
+   "path": "res://assets/ui/signs/foes/ballast_heavy.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_bola_thrower.png",
+   "path": "res://assets/ui/signs/foes/bola_thrower.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_catch_trap.png",
+   "path": "res://assets/ui/signs/foes/catch_trap.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_chaser.png",
+   "path": "res://assets/ui/signs/foes/chaser.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_deflector.png",
+   "path": "res://assets/ui/signs/foes/deflector.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_drill_crew.png",
+   "path": "res://assets/ui/signs/foes/drill_crew.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_foreman.png",
+   "path": "res://assets/ui/signs/foes/foreman.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_gap_net.png",
+   "path": "res://assets/ui/signs/foes/gap_net.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_gyro_jammer.png",
+   "path": "res://assets/ui/signs/foes/gyro_jammer.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_hooker.png",
+   "path": "res://assets/ui/signs/foes/hooker.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_jolt_layer.png",
+   "path": "res://assets/ui/signs/foes/jolt_layer.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_kite_drone.png",
+   "path": "res://assets/ui/signs/foes/kite_drone.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_lamp_swarm.png",
+   "path": "res://assets/ui/signs/foes/lamp_swarm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_line_cutter.png",
+   "path": "res://assets/ui/signs/foes/line_cutter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_linker.png",
+   "path": "res://assets/ui/signs/foes/linker.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_lobber.png",
+   "path": "res://assets/ui/signs/foes/lobber.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_mag_trapper.png",
+   "path": "res://assets/ui/signs/foes/mag_trapper.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_mind_hand.png",
+   "path": "res://assets/ui/signs/foes/mind_hand.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_miniboss.png",
+   "path": "res://assets/ui/signs/foes/miniboss.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_netcaster.png",
+   "path": "res://assets/ui/signs/foes/netcaster.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_pit_jaw.png",
+   "path": "res://assets/ui/signs/foes/pit_jaw.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_plated_brute.png",
+   "path": "res://assets/ui/signs/foes/plated_brute.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_prop_crew.png",
+   "path": "res://assets/ui/signs/foes/prop_crew.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_ramp_flipper.png",
+   "path": "res://assets/ui/signs/foes/ramp_flipper.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_reactor_relic.png",
+   "path": "res://assets/ui/signs/foes/reactor_relic.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_rogue_crane.png",
+   "path": "res://assets/ui/signs/foes/rogue_crane.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_rogue_skip.png",
+   "path": "res://assets/ui/signs/foes/rogue_skip.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_rogue_tender.png",
+   "path": "res://assets/ui/signs/foes/rogue_tender.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_small_anchor_crew.png",
+   "path": "res://assets/ui/signs/foes/small/anchor_crew.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_ballast_heavy.png",
+   "path": "res://assets/ui/signs/foes/small/ballast_heavy.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_bola_thrower.png",
+   "path": "res://assets/ui/signs/foes/small/bola_thrower.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_catch_trap.png",
+   "path": "res://assets/ui/signs/foes/small/catch_trap.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_chaser.png",
+   "path": "res://assets/ui/signs/foes/small/chaser.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_deflector.png",
+   "path": "res://assets/ui/signs/foes/small/deflector.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_drill_crew.png",
+   "path": "res://assets/ui/signs/foes/small/drill_crew.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_foreman.png",
+   "path": "res://assets/ui/signs/foes/small/foreman.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_gap_net.png",
+   "path": "res://assets/ui/signs/foes/small/gap_net.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_gyro_jammer.png",
+   "path": "res://assets/ui/signs/foes/small/gyro_jammer.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_hooker.png",
+   "path": "res://assets/ui/signs/foes/small/hooker.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_jolt_layer.png",
+   "path": "res://assets/ui/signs/foes/small/jolt_layer.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_kite_drone.png",
+   "path": "res://assets/ui/signs/foes/small/kite_drone.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_lamp_swarm.png",
+   "path": "res://assets/ui/signs/foes/small/lamp_swarm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_line_cutter.png",
+   "path": "res://assets/ui/signs/foes/small/line_cutter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_linker.png",
+   "path": "res://assets/ui/signs/foes/small/linker.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_lobber.png",
+   "path": "res://assets/ui/signs/foes/small/lobber.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_mag_trapper.png",
+   "path": "res://assets/ui/signs/foes/small/mag_trapper.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_mind_hand.png",
+   "path": "res://assets/ui/signs/foes/small/mind_hand.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_miniboss.png",
+   "path": "res://assets/ui/signs/foes/small/miniboss.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_netcaster.png",
+   "path": "res://assets/ui/signs/foes/small/netcaster.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_pit_jaw.png",
+   "path": "res://assets/ui/signs/foes/small/pit_jaw.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_plated_brute.png",
+   "path": "res://assets/ui/signs/foes/small/plated_brute.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_prop_crew.png",
+   "path": "res://assets/ui/signs/foes/small/prop_crew.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_ramp_flipper.png",
+   "path": "res://assets/ui/signs/foes/small/ramp_flipper.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_reactor_relic.png",
+   "path": "res://assets/ui/signs/foes/small/reactor_relic.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_rogue_crane.png",
+   "path": "res://assets/ui/signs/foes/small/rogue_crane.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_rogue_skip.png",
+   "path": "res://assets/ui/signs/foes/small/rogue_skip.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_rogue_tender.png",
+   "path": "res://assets/ui/signs/foes/small/rogue_tender.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_splitter.png",
+   "path": "res://assets/ui/signs/foes/small/splitter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_splitter_pod.png",
+   "path": "res://assets/ui/signs/foes/small/splitter_pod.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_swarm_remnant.png",
+   "path": "res://assets/ui/signs/foes/small/swarm_remnant.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_swatter.png",
+   "path": "res://assets/ui/signs/foes/small/swatter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_vault.png",
+   "path": "res://assets/ui/signs/foes/small/vault.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_winch_drone.png",
+   "path": "res://assets/ui/signs/foes/small/winch_drone.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_splitter.png",
+   "path": "res://assets/ui/signs/foes/splitter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_splitter_pod.png",
+   "path": "res://assets/ui/signs/foes/splitter_pod.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_swarm_remnant.png",
+   "path": "res://assets/ui/signs/foes/swarm_remnant.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_swatter.png",
+   "path": "res://assets/ui/signs/foes/swatter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_vault.png",
+   "path": "res://assets/ui/signs/foes/vault.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_winch_drone.png",
+   "path": "res://assets/ui/signs/foes/winch_drone.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  }
+ ]
+}

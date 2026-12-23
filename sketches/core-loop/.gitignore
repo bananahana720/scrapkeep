@@ -7,6 +7,7 @@ assets/music_ace/.gdignore
 !assets/textures/pbr/*.png.import
 !assets/textures/rubble/*.jpg.import
 !assets/textures/surfaces/*.webp.import
+!assets/textures/water/*.png.import
 !assets/textures/fx/*.png.import
 !assets/textures/ui/*.png.import
 !assets/textures/characters/*.webp.import
@@ -38,3 +39,5 @@ assets/music_ace/.gdignore
 # Local evidence (tools write here; the repo-root artifacts/local/ rule does not reach this folder).
 artifacts/local/
 .mcp/
+# Imported as a volume, not as a flat picture.
+!assets/park/crown_spire_marks.webp.import

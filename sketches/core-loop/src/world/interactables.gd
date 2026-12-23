@@ -82,6 +82,7 @@ const PLACEMENTS := {
 const PARK_PLACEMENTS := ParkDefs.PARK_PLACEMENTS
 
 const PARK_RELIC_SPOTS := ParkDefs.PARK_RELIC_SPOTS
+const CONTRACT_BESIDE_M := 48.0
 
 
 static func placements_for(map_id: String) -> Array:
@@ -92,6 +93,17 @@ static func placements_for(map_id: String) -> Array:
 
 static func relic_spot_for(map_id: String) -> Vector2:
 	return PARK_RELIC_SPOTS.get(map_id, Vector2.INF)
+
+
+# The contract stand keeps its place beside the relic, on the side that lies inside the park.
+static func contract_spot_for(map_id: String, play_rect := Rect2()) -> Vector2:
+	var relic := relic_spot_for(map_id)
+	if relic == Vector2.INF:
+		return relic
+	var at := relic + Vector2(-CONTRACT_BESIDE_M, 0.0)
+	if play_rect.has_area() and not play_rect.grow(-CONTRACT_BESIDE_M * 0.5).has_point(at):
+		at = relic + Vector2(CONTRACT_BESIDE_M, 0.0)
+	return at
 
 
 static func row(family: String) -> Dictionary:

@@ -13,11 +13,17 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
+  NOT_COMPLETE,
+  atRisk,
   atRiskFirst,
   buildShadow,
+  exitCode,
+  hangGuard,
+  slowdown,
   loadCheck,
   loadedAlone,
   passed,
+  queueHint,
   readErrors,
   readLoaded,
   render,
@@ -147,7 +153,158 @@ test("a full load that ran out of time is not a pass", () => {
   assert.equal(passed(short), false);
   assert.match(render(short, 900), /500 scripts not read/);
   assert.equal(passed({ ...short, loaded: 900 }), true);
-  assert.equal(passed({ ...short, all: false }), true);
+  const scoped = { ...short, all: false };
+  assert.equal(passed(scoped), false);
+  assert.equal(exitCode(scoped), NOT_COMPLETE);
+  assert.match(render(scoped, 1).split("\n")[0], /NOT COMPLETE, 500 scripts NOT reached/);
+  assert.equal(exitCode({ ...scoped, loaded: 900 }), 0);
+  assert.equal(exitCode({ ...scoped, loaded: 900, notAlone: 2 }), NOT_COMPLETE);
+});
+
+test("a load of more than 100 scripts outside the queue is told to go in, and nothing else", () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), "load-check-home-"));
+  try {
+    const cpuq = path.join(home, ".local", "bin", "cpuq");
+    mkdirSync(path.dirname(cpuq), { recursive: true });
+    writeFileSync(cpuq, "#!/bin/sh\n");
+    chmodSync(cpuq, 0o755);
+    const outside = { home, env: {} };
+    assert.match(queueHint(101, "abc123", outside), /101 scripts.*cpuq --cores 2 .*--base abc123$/);
+    assert.equal(queueHint(100, "abc123", outside), null);
+    assert.equal(queueHint(500, "abc123", { home, env: { CPUQ_HELD: "1" } }), null);
+    assert.equal(queueHint(500, "abc123", { home: path.join(home, "none"), env: {} }), null);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("a busy computer gets longer limits, at most four times, and is named in the line", () => {
+  assert.equal(slowdown(8, 32), 1);
+  assert.equal(slowdown(96, 32), 3);
+  assert.equal(slowdown(900, 32), 4);
+  assert.ok(hangGuard(21, 0, 1) < 31, "what may be cut is cut at the limit");
+  assert.ok(hangGuard(21, 2, 1) > 120, "what must be read is stopped only when it hangs");
+  assert.ok(hangGuard(63, 2, 3) > 360);
+  const result = { errors: [], planned: 4, loaded: 4, changed: 2, load: 96.4, slower: 3 };
+  assert.match(render(result, 40), /\(40\.0 s at load 96, time limits 3\.0 times as long\)$/);
+  assert.match(render({ ...result, slower: 1 }, 2), /\(2\.0 s\)$/);
+  const nothing = { errors: [], planned: 4, loaded: 0, changed: 0 };
+  assert.equal(exitCode(nothing), 1);
+  assert.match(render(nothing, 30), /time ran out before any of 4 scripts was read/);
+});
+
+// quirk: reads what must be read and no more, and writes down the seconds it was given.
+const TIMED_GODOT = `#!/usr/bin/env node
+const fs = require("node:fs");
+const [must, list, seconds] = process.argv.slice(-3);
+fs.appendFileSync(__filename + ".seen", must + " " + seconds + "\\n");
+console.log("LOADED " + Math.min(Number(must), fs.readFileSync(list, "utf8").split("\\n").length));
+`;
+
+test("every changed script is read before the time limit counts, however many there are", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "load-check-"));
+  const put = (rel, text) => {
+    mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    writeFileSync(path.join(root, rel), text);
+  };
+  try {
+    put("godot", TIMED_GODOT);
+    chmodSync(path.join(root, "godot"), 0o755);
+    const changed = Array.from({ length: 130 }, (_, i) => `src/a${i}.gd`);
+    for (const rel of changed) put(`sketches/core-loop/${rel}`, "var x\n");
+    put("sketches/core-loop/tests/uses.gd", 'const A = preload("res://src/a0.gd")\n');
+    const result = loadCheck(root, {
+      changed,
+      push: true,
+      godot: path.join(root, "godot"),
+      load: 96,
+      threads: 32,
+    });
+    assert.equal(result.loaded, 130);
+    assert.equal(result.planned, 131);
+    assert.equal(exitCode(result), NOT_COMPLETE);
+    assert.match(readFileSync(path.join(root, "godot.seen"), "utf8"), /^131 159\n$/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a signature over several lines, a table and an enum count; a local name does not", () => {
+  const before =
+    'const TABLE := {\n\t"a": 1,\n}\nenum Mode { SLOW }\nfunc pull(\n\tkit,\n) -> void:\n\tvar step := 1\n';
+  const after =
+    'const TABLE := {\n\t"a": 2,\n}\nenum Mode { FAST }\nfunc pull(\n\tkit,\n\taim,\n) -> void:\n\tvar step := 2\n';
+  const users = ["a", "b", "c", "d"];
+  const texts = new Map([
+    ["src/core.gd", after],
+    ["a", "Core.pull(kit)"],
+    ["b", "Core.TABLE"],
+    ["c", "Core.Mode.SLOW"],
+    ["d", "var step := 3"],
+  ]);
+  assert.deepEqual(atRisk(users, texts, [["src/core.gd", before]]), ["a", "b", "c"]);
+  const rebased = [["src/core.gd", `extends Node3D\n${after}`]];
+  texts.set("a", 'preload("res://src/core.gd")');
+  assert.deepEqual(atRisk(users, texts, rebased), ["a"]);
+});
+
+// quirk: a computer so slow that only what must be read is read.
+const SLOW_GODOT = `#!/usr/bin/env node
+const fs = require("node:fs");
+const must = Number(process.argv.at(-3));
+const lines = fs.readFileSync(process.argv.at(-2), "utf8").split("\\n");
+console.log("LOADED " + Math.min(must || 1, lines.length));
+`;
+
+test("the time limit does not cut a script that asks for what changed, nor any user after a merge", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "load-check-"));
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+  );
+  const git = (...args) => assert.equal(spawnSync("git", args, { cwd: root, env }).status, 0);
+  const put = (rel, text) => {
+    mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    writeFileSync(path.join(root, rel), text);
+  };
+  const user = 'const Core = preload("res://src/core.gd")\n';
+  try {
+    put("godot", SLOW_GODOT);
+    chmodSync(path.join(root, "godot"), 0o755);
+    put("sketches/core-loop/src/core.gd", "static func pull(kit):\n\tpass\n\nconst KEPT := 1\n");
+    for (let i = 0; i < 40; i += 1)
+      put(`sketches/core-loop/src/u${i}.gd`, `${user}var x = Core.KEPT\n`);
+    put("sketches/core-loop/tests/pull_test.gd", `${user}var x = Core.pull(1)\n`);
+    git("init", "-q");
+    git("add", "-A");
+    git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "base");
+    put(
+      "sketches/core-loop/src/core.gd",
+      "static func pull(kit, aim):\n\tpass\n\nconst KEPT := 1\n",
+    );
+    const run = (push) =>
+      loadCheck(root, {
+        changed: ["src/core.gd"],
+        base: "HEAD",
+        push,
+        godot: path.join(root, "godot"),
+      });
+    const pushed = run(true);
+    assert.equal(pushed.planned, 42);
+    assert.equal(pushed.loaded, 26, "the group that holds the caller is read, the rest is not");
+    assert.equal(exitCode(pushed), NOT_COMPLETE);
+    let told = 0;
+    loadCheck(root, {
+      changed: ["src/core.gd"],
+      godot: path.join(root, "godot"),
+      planned: (count) => (told = count),
+    });
+    assert.equal(told, 42);
+    const merged = run(false);
+    assert.equal(merged.loaded, 42);
+    assert.equal(exitCode(merged), 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("the users that ask for a changed name are loaded first", () => {
