@@ -124,6 +124,7 @@ func _reads() -> void:
 	_t.check("open, the piece is still whole and the ring on the machine has its time", _plate.wear() == 0.0 and _plate.open_left() > 0.5,
 		"wear %.2f, time %.2f" % [_plate.wear(), _plate.open_left()])
 	_mark_is_in_reach()
+	await _mark_waits_for_the_lens()
 	var hit := await _blow()
 	_t.eq("a blow that counts flashes, throws the machine back and has its own sound", hit, COUNTS)
 	var told: float = _mod.clock
@@ -140,11 +141,14 @@ func _reads() -> void:
 
 	_t.eq("one blow of three is a third of the piece", _plate.guard_fields(), {"of": MindGuard.BLOWS, "done": 1})
 	var steady := true
+	var charged := false
 	while _mod.clock - told < 9.0:
 		_put(16.0)
 		steady = steady and is_equal_approx(_plate.wear(), 1.0 / 3.0) and _plate.guard() == 0.0 \
 			and (_mod.guard_open() or is_equal_approx(_mod.warden.posture(), 100.0 / 3.0))
+		charged = charged or _mod.warden.telegraph() != null or _mod.warden.pulses > 0
 		await physics_frame
+	_t.check("the Mind strikes with its own hands only, never with the pulse of an ordinary Warden", not charged)
 	_t.check("the piece stays worn by a third for nine seconds, open and shut", steady, "%.3f, posture %.1f" % [_plate.wear(), _mod.warden.posture()])
 
 
@@ -157,6 +161,32 @@ func _mark_is_in_reach() -> void:
 		_t.check("%.1f m up, the open mark is within the ball's reach and never below it" % up, at.distance_to(ball) < 4.0 and at.y >= ball.y - 0.01,
 			"%.1f m away, %.1f m above it" % [at.distance_to(ball), at.y - ball.y])
 		_t.check("planted: the dial is out of its reach", _mod.warden.family_point_at().distance_to(ball) > 5.0)
+
+
+# Whatever moves the camera last in a frame, the mark still stands on its place in the picture.
+class Nudge extends Node:
+	var cam: Camera3D
+
+	func _process(_delta: float) -> void:
+		cam.global_position += cam.global_basis.x * 0.1
+
+
+func _mark_waits_for_the_lens() -> void:
+	_put(12.0)
+	_game.camera.yaw = PI * 0.5
+	for i in 6:
+		await process_frame
+	var nudge := Nudge.new()
+	nudge.cam = _game.camera.cam
+	nudge.process_priority = 110
+	root.add_child(nudge)
+	for i in 3:
+		await process_frame
+	var spot = _game.hud.boss_spot
+	var want: Vector2 = nudge.cam.unproject_position(BossSpot.spot_of(_mod.warden))
+	_t.check("the open mark stands where the last camera of the frame sees it", spot.shown() and absf(spot.spot().x - want.x) < 2.0, "%s, wants %s" % [spot.spot(), want])
+	nudge.free()
+	_put(5.0)
 
 
 # How the ball goes when the guard shuts, whether its blow a moment later counts, and whether the next turn is still good.

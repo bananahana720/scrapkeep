@@ -760,6 +760,11 @@ func machine_judge(result: Dictionary, kind: String) -> Dictionary:
 	return out
 
 
+# The Mind strikes with its hands alone. The pulse of an ordinary Warden would hurt at its foot and lift the ball.
+func charge_allowed(_warden) -> bool:
+	return false
+
+
 # A hit on the open Mind. One blow counts to a cycle, and only by the way its gloves leave clear.
 func machine_runs() -> bool:
 	return state == FIGHT
