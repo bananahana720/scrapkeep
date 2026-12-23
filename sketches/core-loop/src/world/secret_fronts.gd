@@ -5,6 +5,7 @@ extends RefCounted
 # "own" when a park builds the place itself. Rows without "front" are untouched.
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const FrontRubble := preload("res://src/world/front_rubble.gd")
 
@@ -661,6 +662,9 @@ static func _clear_partial_prep(state: Dictionary) -> void:
 		rubble.queue_free()
 	state["rubble"] = null
 	var job: Dictionary = state.get("prep_job", {})
+	var claims: Dictionary = job.get("claims", {})
+	if not claims.is_empty():
+		BackgroundLoads.drop_claims(claims)
 	for part: Dictionary in job.get("parts", []):
 		for view: MeshInstance3D in part["views"]:
 			if is_instance_valid(view):
@@ -668,12 +672,10 @@ static func _clear_partial_prep(state: Dictionary) -> void:
 	state["prep_job"] = {}
 
 
-static func _ensure_threaded_load(path: String) -> ResourceLoader.ThreadLoadStatus:
-	var status := ResourceLoader.load_threaded_get_status(path)
-	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		ResourceLoader.load_threaded_request(path)
-		status = ResourceLoader.load_threaded_get_status(path)
-	return status
+static func _claim_load(job: Dictionary, path: String) -> ResourceLoader.ThreadLoadStatus:
+	var claims: Dictionary = job["claims"]
+	BackgroundLoads.claim(claims, path)
+	return BackgroundLoads.status(path)
 
 
 # Advances background preparation for one front until `deadline_usec`.
@@ -696,13 +698,14 @@ static func _step_prep(site: Node3D, state: Dictionary, deadline_usec: int) -> b
 			"bricks_phase": "boxes_init" if bricks else "none",
 			"parts_phase": "wait" if (loose_path != "" and ResourceLoader.exists(loose_path)) else "none",
 			"rng": rng,
+			"claims": {},
 		}
 		state["prep_job"] = job
-		# Kick off threaded loads right away so they run on worker threads immediately.
+		# Kick off background loads via the shared loader so worker threads never deadlock.
 		if job["broken_phase"] == "load":
-			_ensure_threaded_load(broken_path)
+			_claim_load(job, broken_path)
 		if job["loose_phase"] == "load":
-			_ensure_threaded_load(loose_path)
+			_claim_load(job, loose_path)
 
 	var did_work := false
 	var sz: Vector3 = state.get("size", Vector3(6.0, 5.0, 1.0))
@@ -710,9 +713,9 @@ static func _step_prep(site: Node3D, state: Dictionary, deadline_usec: int) -> b
 
 	if job["broken_phase"] == "load":
 		var bp := String(state.get("broken_path", ""))
-		var bs := _ensure_threaded_load(bp)
+		var bs := _claim_load(job, bp)
 		if bs == ResourceLoader.THREAD_LOAD_LOADED:
-			var packed := ResourceLoader.load_threaded_get(bp) as PackedScene
+			var packed := BackgroundLoads.take_claimed(job["claims"], bp) as PackedScene
 			if packed != null:
 				var broken := _place_packed(packed, maxi(1, int(state.get("repeat_x", 1))), float(state.get("yaw_deg", 0.0)))
 				broken.name = "FrontBroken"
@@ -724,18 +727,20 @@ static func _step_prep(site: Node3D, state: Dictionary, deadline_usec: int) -> b
 			job["broken_phase"] = "done"
 			did_work = true
 		elif bs == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.take_claimed(job["claims"], bp)
 			job["broken_phase"] = "done"
 		if Time.get_ticks_usec() >= deadline_usec:
 			return did_work
 
 	if job["loose_phase"] == "load":
 		var lp := String(state.get("loose_path", ""))
-		var ls := _ensure_threaded_load(lp)
+		var ls := _claim_load(job, lp)
 		if ls == ResourceLoader.THREAD_LOAD_LOADED:
-			job["loose_packed"] = ResourceLoader.load_threaded_get(lp) as PackedScene
+			job["loose_packed"] = BackgroundLoads.take_claimed(job["claims"], lp) as PackedScene
 			job["loose_phase"] = "ready"
 			did_work = true
 		elif ls == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.take_claimed(job["claims"], lp)
 			job["loose_phase"] = "done"
 			job["parts_phase"] = "none"
 
@@ -756,6 +761,7 @@ static func _step_prep(site: Node3D, state: Dictionary, deadline_usec: int) -> b
 		and job["parts_phase"] in ["none", "done"]
 	)
 	if done:
+		BackgroundLoads.drop_claims(job["claims"])
 		state["prep_done"] = true
 		state["prep_job"] = {}
 		return true
@@ -1576,6 +1582,12 @@ class FrontPrepTicket extends Node:
 			host.set_meta("secret_front_prep", queue)
 			host.add_child.call_deferred(queue)
 		queue.enqueue(site, state)
+
+	func _exit_tree() -> void:
+		var job: Dictionary = state.get("prep_job", {})
+		var claims: Dictionary = job.get("claims", {})
+		if not claims.is_empty():
+			BackgroundLoads.drop_claims(claims)
 
 
 class FrontPrepQueue extends Node:
