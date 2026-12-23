@@ -10,7 +10,7 @@ import { DEFAULT_PROJECT, runGate } from "./alpha-completeness-gate.mjs";
 const GATE_CLI = path.resolve(import.meta.dirname, "alpha-completeness-gate.mjs");
 const execFileAsync = promisify(execFile);
 
-test("live headless Godot planted-fault proofs catch spatial, behavioral, and Moss faults", async () => {
+test("live headless Godot planted-fault proofs catch spatial, behavioral, and Moss faults", async (t) => {
   const tmpDir = mkdtempSync(path.join(os.tmpdir(), "alpha-gate-planted-"));
   try {
     const outCleanMoss = path.join(tmpDir, "clean-moss");
@@ -49,6 +49,18 @@ test("live headless Godot planted-fault proofs catch spatial, behavioral, and Mo
         timeoutSec: 480,
       }),
     ]);
+
+    for (const { only, plant, probe_meta } of [
+      cleanMoss,
+      plantedMoss,
+      plantedSpatial,
+      plantedBehav,
+    ]) {
+      const { elapsed_ms, part_elapsed_ms } = probe_meta[only];
+      t.diagnostic(
+        `probe ms ${only}${plant ? " planted" : ""}: ${elapsed_ms} ${JSON.stringify(part_elapsed_ms ?? {})}`,
+      );
+    }
 
     assert.match(cleanMoss.git_sha, /^[a-f0-9]{40}$/);
     assert.equal(typeof cleanMoss.git_dirty, "boolean");
