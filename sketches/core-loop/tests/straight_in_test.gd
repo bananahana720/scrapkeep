@@ -12,6 +12,7 @@ const T := preload("res://tests/support/t.gd")
 #   S2 a pilot and a kit chosen once come back on the next run, after a death and after a new launch.
 #   S3 the pilot page stays one key away, and a saved run is never given up by the Play key.
 #   S4 a profile from before kits were kept loads and starts.
+#   S5 the first gift hangs in the park and holds nobody up. Left there, it hangs there again after Continue.
 
 const DIR := "user://straight_in_test/"
 const PATH := DIR + "run.json"
@@ -82,6 +83,7 @@ func _run() -> void:
 	var shop = _game.get_node("Workshop")
 	_t.check("S1 no card holds the ball", not shop.pick.is_open() and not shop.pausing() and not paused and not _game.flow.start_pick_open(),
 		"weapon %s, workshop %s, paused %s, start pick %s, waits %s, yard %s" % [shop.pick.is_open(), shop.pausing(), paused, _game.flow.start_pick_open(), _game.flow.start_pick_waits(), _game.flow.start_pick_at_yard()])
+	_t.check("S5 the gift hangs in the park", _game.build.racks.gift_waits())
 	for i in Engine.physics_ticks_per_second * RADIO_WAIT_S:
 		if not _game.screens.prologue_due():
 			break
@@ -109,6 +111,7 @@ func _run() -> void:
 	await _frames(2)
 
 	var saved: String = _game.run.run_id
+	var gift: Array = _game.run.start_pick_options()
 	await _boot()
 	_t.check("S3 a saved run is the first choice", _game.flow.continue_ready and _game.screens.button_for("pilot") == null)
 	_game.screen_key(KEY_N)
@@ -116,6 +119,9 @@ func _run() -> void:
 	_game.flow.show_title()
 	_game.screen_key(KEY_SPACE)
 	_t.eq("S3 Space goes on with it", _game.run.run_id, saved)
+	await _frames(4)
+	_t.check("S5 the gift left hanging hangs there again, and no card asks", _game.build.racks.gift_waits() and not _game.flow.start_pick_open() and not paused)
+	_t.eq("S5 with the same three things", _game.run.start_pick_options(), gift)
 	_game.flow.end_run_summary(false)
 
 	await _boot()

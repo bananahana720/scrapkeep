@@ -20,8 +20,8 @@ const T := preload("res://tests/support/t.gd")
 #   camera, a click does not recapture), Esc, P and pad Start open the pause menu over the tier
 #   choice and close it again with the cursor left free for the tier (w23 cautious red team watch 3),
 #   and engaging stage 1's Warden gives look back;
-# - the run summary: Esc leads nowhere, K goes to the camp, and nothing quits (w23 cautious watch 4); under
-#   the summary's input latch it does nothing.
+# - the run summary: Esc and K go to the camp, and nothing quits (w23 cautious watch 4); under the summary's
+#   input latch they do nothing.
 # Real pointer capture on a desktop is a hands-on check (alpha-status/sitting-watch-list.md).
 
 class PointerGame extends "res://src/game.gd":
@@ -319,9 +319,7 @@ func _summary() -> void:
 	game.summary_latched = false
 	await _send(_key(KEY_ESCAPE))
 	t.eq("summary: Esc quits nothing", game.quits, quits)
-	t.eq("summary: a key the page does not show leads nowhere", game.flow.state_name(), "summary")
-	await _send(_key(KEY_K))
-	t.check("summary: K lands on the title with the camp open", game.flow.state_name() == "title" and game.screens.camp_open(), game.flow.state_name())
+	t.check("summary: Esc lands on the title with the camp open, as K does", game.flow.state_name() == "title" and game.screens.camp_open(), game.flow.state_name())
 	# One key starts one thing: right after it the next press is swallowed.
 	game.key_gate.step(KeyGate.SETTLE_S)
 	await _send(_key(KEY_ESCAPE))

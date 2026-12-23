@@ -22,6 +22,9 @@ const T := preload("res://tests/support/t.gd")
 #   H5 a death with the pause menu open, in a boss arena or while the next park is being built ends in a new run
 #      in the first park, with nothing left paused. So does a death in the new run while the card is still in
 #      front of it, or fades: it has its own picture and its own morning.
+#   H6 every new run hangs its first gift on the hooks again, taken or not, and no card asks for it. With harder
+#      shifts unlocked the card that asks for the shift stands behind the morning card: a key there is the
+#      morning's alone, and the question is still open when the card has gone.
 
 const DIR := "user://next_morning_hands_test/"
 const LONG_S := 20.0
@@ -63,6 +66,7 @@ func _run() -> void:
 	_hz = ""
 	await _pad()
 	await _odd_deaths()
+	await _gift()
 	BackgroundLoads.settle()
 	_game.free()
 	for name in DirAccess.get_files_at(DIR):
@@ -264,6 +268,39 @@ func _odd_deaths() -> void:
 	_ends_well("while the park was being built")
 	await _dies_again("behind the card", _started, NextMorning.CARD)
 	await _dies_again("while the card fades", func(): return _morning.phase == NextMorning.LIFT, NextMorning.LIFT)
+
+
+func _gift() -> void:
+	var racks = _game.build.racks
+	_check("H6 the gift of a new run hangs and no card asks for it", racks.gift_waits() and not _game.flow.start_pick_open())
+	await _die(true)
+	_until(_over)
+	_check("H6 left hanging, it hangs again in the next run", racks.gift_waits() and not _game.flow.start_pick_open() and not paused)
+	_check("H6 a gift can be taken", _game.run.take_start_pick(0) and not racks.gift_waits())
+	await _die(true)
+	_until(_over)
+	_check("H6 taken, a new one hangs in the next run", racks.gift_waits() and not _game.flow.start_pick_open() and not paused)
+
+	_game.ctx.profile.earn("first_win", 1.0)
+	_game.get_node("Workshop").armed = true
+	await _die(true)
+	_until(_started)
+	var ask = _game.flow.start_card
+	_check("H6 the shift is asked for behind the morning card", _on_card() and ask.showing() and _game.flow.shift_open())
+	var shift: int = _game.run.selected_run_tier()
+	for key in [KEY_RIGHT, KEY_ENTER, KEY_2]:
+		_press(key)
+	_check("H6 keys on the morning card do not answer it", _game.flow.shift_open() and _game.run.selected_run_tier() == shift and _on_card())
+	_until(_over)
+	_check("H6 it is open when the morning card has gone", ask.showing() and ask.wants_pointer() and paused and not _game.player.frozen())
+	ask.tier_requested.emit(1)
+	_check("H6 the answer closes it and the gift still hangs", not ask.showing() and not paused and _game.run.selected_run_tier() == 1 and racks.gift_waits())
+	await _die(true)
+	_until(_started)
+	_until(_over)
+	ask.tier_requested.emit(0)
+	_ends_well("on a harder shift")
+	_game.get_node("Workshop").armed = false
 
 
 func _dies_again(how: String, there: Callable, phase: int) -> void:
