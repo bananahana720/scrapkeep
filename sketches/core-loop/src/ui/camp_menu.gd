@@ -16,9 +16,9 @@ const PageShell := preload("res://src/ui/page_shell.gd")
 const NO_PIECES := "No SPIL-9 pieces yet. They turn up in runs."
 const WALK_HINTS := [{"cap": "key_w", "say": "W"}, {"cap": "key_a", "say": "A"}, {"cap": "key_s", "say": "S"}, {"cap": "key_d", "say": "D"},
 	{"say": "roll"}, {"say": "·"}, {"cap": "key_space", "say": "Space"}, {"say": "jump"}, {"say": "·"}, {"say": "mouse to look"}, {"say": "·"},
-	{"cap": "key_k", "say": "K"}, {"say": "leave camp"}]
+	{"cap": "key_k", "say": "K"}, {"say": "back to the menu"}]
 const STRIP_LIFT := 14
-const LEAVE_HINT := [{"cap": "key_k", "say": "K"}, {"say": "leave camp"}]
+const LEAVE_HINT := [{"cap": "key_k", "say": "K"}, {"say": "back to the menu"}]
 const PAINT := "Choose paint on each pilot's card after Launch."
 
 var back: Button

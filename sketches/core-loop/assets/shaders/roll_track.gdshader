@@ -4,7 +4,6 @@ render_mode unshaded, cull_front, blend_mix, depth_draw_never, depth_test_disabl
 #include "res://assets/shaders/roll_surface.gdshaderinc"
 
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
-uniform float pitch;
 instance uniform float clock;
 varying flat vec3 centre;
 varying flat vec3 across;
@@ -56,49 +55,22 @@ void fragment() {
 	float shoulder = 1.0 - smoothstep(0.36, 0.63, d);
 	vec3 mark;
 	float ink;
-	if (kind == CLOUD || kind == WATER) {
-		// Open the wake as soon as it leaves the contact point. Offset the age
-		// along each strip so the two edges stay continuous at chase speed.
-		float age = imprint.y + (along.w - s) / 14.0;
-		float spread = smoothstep(0.0, 0.25, age);
-		float ripple = sin(arc * 5.0 + 2.4 * sign(lateral) + 3.0 * age);
-		if (kind == WATER) {
-			float rim = abs(d - (0.17 + 0.35 * spread + 0.023 * ripple));
-			float crest = 1.0 - smoothstep(0.012, 0.11, rim);
-			float froth = (1.0 - smoothstep(0.12, 0.23, rim)) * (0.5 + 0.5 * ripple);
-			mark = vec3(0.49, 0.94, 1.0);
-			ink = crest * 0.78 + froth * 0.22 + shoulder * 0.07;
-		} else {
-			float curl = abs(d - (0.21 + 0.21 * spread + 0.085 * ripple));
-			float mist = 1.0 - smoothstep(0.01, 0.19, curl);
-			mark = vec3(0.83, 0.95, 1.0);
-			ink = mist * (0.19 + 0.14 * ripple) + shoulder * 0.045;
-		}
+	// Open the wake as soon as it leaves the contact point. Offset the age
+	// along each strip so the two edges stay continuous at chase speed.
+	float age = imprint.y + (along.w - s) / 14.0;
+	float spread = smoothstep(0.0, 0.25, age);
+	float ripple = sin(arc * 5.0 + 2.4 * sign(lateral) + 3.0 * age);
+	if (kind == WATER) {
+		float rim = abs(d - (0.17 + 0.35 * spread + 0.023 * ripple));
+		float crest = 1.0 - smoothstep(0.012, 0.11, rim);
+		float froth = (1.0 - smoothstep(0.12, 0.23, rim)) * (0.5 + 0.5 * ripple);
+		mark = vec3(0.49, 0.94, 1.0);
+		ink = crest * 0.78 + froth * 0.22 + shoulder * 0.07;
 	} else {
-		float chatter = smoothstep(-0.68, 0.18, sin(arc * 19.0 + lateral * 7.0) + cos(arc * 37.0));
-		float groove = 1.0 - smoothstep(0.024, 0.088, abs(d - 0.37));
-		float ridge = 1.0 - smoothstep(0.018, 0.085, abs(d - 0.49));
-		if (kind == BASALT || kind == CINDER || kind == METAL) {
-			// Narrow scrapes on stone. Hot slag leaves a broken orange seam.
-			float scratch = (groove + 0.45 * ridge) * (0.33 + 0.67 * chatter);
-			mark = kind == CINDER ? vec3(1.0, 0.21, 0.022) : vec3(0.59, 0.49, 0.38);
-			ink = scratch * (kind == CINDER ? 0.81 : 0.40);
-		} else {
-			// A sunlit lip on the leading edge of each diagonal impression.
-			float tooth = fract(arc / pitch + d * 0.39 + lateral * 0.07);
-			float tread = 1.0 - smoothstep(0.30, 0.47, d);
-			float cut = (1.0 - smoothstep(0.042, 0.115, abs(tooth - 0.44))) * tread;
-			float lip = (1.0 - smoothstep(0.015, 0.067, abs(tooth - 0.56))) * tread;
-			float raised = max(ridge, lip);
-			ink = shoulder * 0.30 + groove * 0.48 + cut * 0.56 + raised * 0.30;
-			mark = mix(vec3(0.020, 0.008, 0.005), vec3(0.76, 0.42, 0.18), raised);
-			if (kind == SLICK) {
-				ink *= mix(0.72 + 0.28 * chatter, 1.0, cut);
-			} else if (kind == TAILINGS) {
-				mark = mix(vec3(0.036, 0.008, 0.005), vec3(0.84, 0.30, 0.08), raised);
-				ink += groove * 0.16 + cut * 0.08;
-			}
-		}
+		float curl = abs(d - (0.21 + 0.21 * spread + 0.085 * ripple));
+		float mist = 1.0 - smoothstep(0.01, 0.19, curl);
+		mark = vec3(0.83, 0.95, 1.0);
+		ink = mist * (0.19 + 0.14 * ripple) + shoulder * 0.045;
 	}
 	ALBEDO = mark;
 	ALPHA = min(0.93, ink * (1.0 + 0.38 * imprint.w)) * fade;

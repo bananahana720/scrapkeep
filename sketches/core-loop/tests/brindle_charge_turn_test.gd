@@ -7,6 +7,7 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const Works := preload("res://src/boss/brindle_works.gd")
 
 # The Scuttle's charge wind-up never flings the ball. A charge aims at the ball, and the hull
 # used to take that heading in one tick: a 14 m kinematic box that swings 90 degrees in a
@@ -75,6 +76,10 @@ func _yaw_between(a: Vector3, b: Vector3) -> float:
 	return absf(Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z)))
 
 
+func _meant() -> Vector3:
+	return _boss.charge_aim().heading
+
+
 # Holds the ball at `spot` while the charge is in its waiting state, then watches the tell of
 # the charge that commits next. A resting ball is set there every tick; a leaning one is set
 # there once and pressed on the flank from then on, through the tell too. `cued` waits for the
@@ -98,6 +103,7 @@ func _watch(spot: Dictionary, cued: bool) -> Dictionary:
 		if placed and spot["lean"]:
 			_game.player.add_external_accel(press)
 		last_heading = _boss.ship.heading
+		var was: Vector3 = _game.player.ball_position()
 		await physics_frame
 		state = _boss._charge.get("state", "")
 		if lane == null:
@@ -105,10 +111,20 @@ func _watch(spot: Dictionary, cued: bool) -> Dictionary:
 				lane = _boss._charge["hazard"]
 				out["committed"] = true
 				out["warn"] = lane.warn_seconds
-				out["turn"] = _yaw_between(last_heading, lane.heading)
+				# The empty lane swings out from the bow. The hull turns for the run he means from the first moment.
+				var aim: Dictionary = _boss.charge_aim()
+				var meant: Vector3 = aim.heading
+				out["turn"] = _yaw_between(last_heading, meant)
 				var ball: Vector3 = _game.player.ball_position()
 				var to_ball := Vector3(ball.x - lane.centre.x, 0.0, ball.z - lane.centre.z)
-				out["aimed"] = _yaw_between(to_ball, lane.heading)
+				out["aimed"] = _yaw_between(to_ball, meant)
+				if cued:
+					# A ball the turning hull has batted away is led along the line it left on.
+					for v: Vector3 in [last_v, _game.player.state.velocity]:
+						for from: Vector3 in [was, ball]:
+							var going := Works.cut_off(_boss.arena, from, v.slide(Vector3.UP), aim.from, lane.warn_seconds,
+								Requisition.HULL.z * 0.5 + 1.5, Requisition.HULL.z * 0.5 + Tuning.RADIUS)
+							out["aimed"] = minf(out["aimed"], _yaw_between((going - aim.from).slide(Vector3.UP), meant))
 			elif not placed or state != hold or not cued:
 				last_v = _game.player.state.velocity
 				continue
@@ -126,7 +142,7 @@ func _watch(spot: Dictionary, cued: bool) -> Dictionary:
 		last_v = v
 		out["step"] = maxf(out["step"], _yaw_between(last_heading, _boss.ship.heading))
 		out["ticks"] += 1
-		if out["square_at"] < 0.0 and _yaw_between(_boss.ship.heading, lane.heading) <= SQUARE:
+		if out["square_at"] < 0.0 and _yaw_between(_boss.ship.heading, _meant()) <= SQUARE:
 			out["square_at"] = lane.age
 		if not is_instance_valid(lane) or lane.is_live() or state != _boss.CHARGE_BRACE:
 			out["residual"] = _yaw_between(last_heading, _boss._charge.get("heading", last_heading))

@@ -6,6 +6,8 @@ extends SceneTree
 #             other channel, a skinned surface stores its welded normal in its own normal-tangent frame, and the copy
 #             is made once per source mesh, so a second actor reuses it.
 #   weight    Warden over enemy over pilot, each capped in metres, fading to none between FADE_FROM and FADE_TO.
+#   fade end  a triangle that lies across the end of the fade never leaves its own outline on the screen: the shader's own
+#             rule for a faded corner is read out of its code and worked through for every role and every variant.
 #   ink       warm charcoal, far from HAZARD, the mint ARC and Kindness's magenta.
 #   lift      a Fleet edge layer is kept: the line chains after a copy, and BakeLook.edge_lift() is never touched.
 #   filter    an opaque body takes the line; glass, see-through, unshaded, glowing, telegraph, cut-away and lens slots do
@@ -40,6 +42,7 @@ func _run() -> void:
 	_weld()
 	_skinned()
 	_weight()
+	_fade_end()
 	_ink()
 	_lift()
 	_filter()
@@ -157,6 +160,72 @@ func _weight() -> void:
 		and code.contains("(w + tuck)"))
 	_t.check("the pass is a flat, front-culled hull that casts no shadow", code.contains("unshaded") and code.contains("cull_front")
 		and code.contains("IN_SHADOW_PASS") and code.contains("CUSTOM0") and code.contains("abs(PROJECTION_MATRIX[1][1])"))
+
+
+func _fade_end() -> void:
+	var codes := {"plain": InkOutline.ink("warden").shader.code, "window": InkOutline.SHADER % [InkOutline.CUT_UNIFORMS, InkOutline.CUT_VERTEX_IN,
+		InkOutline.CUT_VERTEX_OUT, InkOutline.CUT_FRAGMENT], "crowd": InkOutline.SHADER % [EnemyModelKit.SIGHT_UNIFORMS, "",
+		EnemyModelKit.SIGHT_VERTEX, EnemyModelKit.SIGHT_FRAGMENT]}
+	for variant: String in codes:
+		for role: String in InkOutline.ROLES:
+			var stray := _stray(codes[variant], InkOutline.fade_range(role).y)
+			_t.check("%s, %s: a body across the end of the fade keeps its line inside its outline" % [role, variant], stray == 0.0, "leaves it by %.2f of the screen" % stray)
+	var plain: String = codes.plain
+	var fixed_spot := plain.replace("POSITION.z = -2.0 * POSITION.w;", "POSITION = vec4(2.0, 2.0, 2.0, 1.0);")
+	_t.check("the check sees a corner thrown to one fixed spot", fixed_spot != plain and _stray(fixed_spot, InkOutline.FADE_TO) > 1.0)
+
+
+# How far, in clip space, what is left of a triangle across `edge` metres reaches beyond that triangle's own corners.
+func _stray(code: String, edge: float) -> float:
+	var branch := code.get_slice("w <= 0.0) {", 1).get_slice("}", 0)
+	var worst := 0.0
+	for gone in [[true, false, false], [true, true, false], [false, true, true]]:
+		var corners: Array[Vector4] = []
+		var own := Rect2()
+		for i in 3:
+			var depth: float = edge + (6.0 if gone[i] else -6.0)
+			var at := Vector4([-4.0, 5.0, 1.0][i], [-3.0, -2.0, 6.0][i], 0.05, depth)
+			var spot := Vector2(at.x, at.y) / at.w
+			own = Rect2(spot, Vector2.ZERO) if i == 0 else own.expand(spot)
+			corners.append(_faded(branch, at) if gone[i] else at)
+		for spot in _clipped(corners):
+			worst = maxf(worst, spot.distance_to(spot.clamp(own.position, own.end)))
+	return worst if worst > 1e-4 else 0.0
+
+
+# What the shader's own lines make of a faded corner.
+func _faded(branch: String, at: Vector4) -> Vector4:
+	for line in branch.split("\n"):
+		var text := line.strip_edges()
+		if text.begins_with("POSITION = vec4("):
+			var parts := text.get_slice("(", 1).get_slice(")", 0).split_floats(",")
+			at = Vector4(parts[0], parts[1], parts[2], parts[3])
+		elif text.begins_with("POSITION.z = ") and text.ends_with(" * POSITION.w;"):
+			at.z = float(text.trim_prefix("POSITION.z = ").get_slice(" ", 0)) * at.w
+		elif text.begins_with("POSITION"):
+			_t.check("the check can read the shader's rule for a faded corner", false, text)
+	return at
+
+
+# The triangle's corners on the screen after the depth range 0 to w has cut it.
+func _clipped(corners: Array[Vector4]) -> Array[Vector2]:
+	var left := corners
+	for side: Callable in [func(at: Vector4) -> float: return at.z, func(at: Vector4) -> float: return at.w - at.z]:
+		var kept: Array[Vector4] = []
+		for i in left.size():
+			var a := left[i]
+			var b := left[(i + 1) % left.size()]
+			var da: float = side.call(a)
+			var db: float = side.call(b)
+			if da >= 0.0:
+				kept.append(a)
+			if (da >= 0.0) != (db >= 0.0):
+				kept.append(a + (b - a) * (da / (da - db)))
+		left = kept
+	var out: Array[Vector2] = []
+	for at in left:
+		out.append(Vector2(at.x, at.y) / at.w)
+	return out
 
 
 func _ink() -> void:
