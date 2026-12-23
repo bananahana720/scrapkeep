@@ -574,6 +574,7 @@ func _game_part() -> void:
 	for offer in gates.offers:
 		middle += offer["at"] / gates.offers.size()
 	game.camera.snap((middle - stood).slide(Vector3.UP).normalized())
+	ClearScreen.hold_ball(game)
 
 	# The dear piece beside the gates has its name in the bubble's column: away with it for the seat, back again below.
 	var racks = game.ctx.build.racks

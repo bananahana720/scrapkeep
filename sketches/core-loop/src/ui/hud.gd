@@ -823,9 +823,12 @@ func _show_lore() -> void:
 	_step_lore(0.0)
 
 
-# Unlock notes are never read while rolling: they wait for the end of the run, the title or Camp.
+# Unlock notes are never read while rolling: they wait for the title or Camp. Where a run has just ended the notes'
+# key opens that run's page, so no note offers it there.
 func _notes_time() -> bool:
 	var flow = game.flow
+	if flow != null and game.notes_blocked():
+		return false
 	return flow == null or not (flow.in_play() or flow.state_name() == "victory") \
 		and not (game.screens != null and game.screens.ending_open())
 

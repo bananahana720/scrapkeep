@@ -169,7 +169,7 @@ const ACT := [
 		"traced": true, "what": "The floor mark carries the equipment sound. The same attack raises the crest and reveals its name.",
 		"script": "res://src/combat/plated_brute.gd", "fn": "_voice", "token": "tele.mechanic_tag = String(affix.mechanic_tag)",
 		"also": [{"script": "res://src/combat/elite_affixes.gd", "fn": "step_affix_rig", "token": "badge.visible = u > 0.0", "what": "The warning appears above the equipment."}]},
-	{"facts": ["windup:lobber", "windup:hooker", "windup:ramp_flipper", "windup:boom_tender"], "traced": true, "what": "the enemy's windup glyph in its shape and hazard colour, drawn on the same call as the sound",
+	{"facts": ["windup:lobber", "windup:hooker", "windup:ramp_flipper", "windup:boom_tender", "windup:rogue_crane"], "traced": true, "what": "the enemy's windup glyph in its shape and hazard colour, drawn on the same call as the sound",
 		"script": "res://src/presentation/presentation.gd", "fn": "_show_windup", "token": "vfx.glyph(\"enemy_spawned\", facts.at"},
 	{"facts": ["windup:burrower", "windup:drill_crew", "windup:lamp_swarm", "windup:line_cutter", "windup:anchor_crew", "windup:kite_drone"], "traced": false, "what": "the enemy's windup glyph in its shape and hazard colour, drawn on the same call as the sound",
 		"script": "res://src/presentation/presentation.gd", "fn": "_show_windup", "token": "vfx.glyph(\"enemy_spawned\", facts.at"},
