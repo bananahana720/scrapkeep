@@ -9,7 +9,7 @@ where it broke, and on some lies a thin piece of its next drum. Behind them the 
 Local frame: +X along the cliff, +Y up from the floor, +Z out of the rock. Z = 0 is the bare cliff's face.
 
 What the shader reads:
-  COLOR_0  r dust and soil, g tone of the drum, b open sky (1 free, 0 deep in a cleft)
+  COLOR_0  r dust and soil, g tone of the drum, b open sky (1 free, 0 deep in a cleft), a 1 on what stands on the ground
   UV0, UV1 (near mesh only) place on a column's side and that side's size, both in metres: edges and joints are drawn where they are
 
 Nodes: <id> (near), <id>_far, <id>_hull0 (convex solid of the foot), <id>_hull1.. (of the wall above). No hull is drawn.
@@ -733,7 +733,7 @@ def drop_unseen(soup, sky, dark, seen=None, whole=False):
     return [sky[i] for i in keep]
 
 
-def to_object(name, soup, sky, root, mat):
+def to_object(name, soup, sky, root, mat, stands=True):
     mesh = bpy.data.meshes.new(name)
     points, faces = [], []
     for idx, *_ in soup.faces:
@@ -751,7 +751,7 @@ def to_object(name, soup, sky, root, mat):
                 # glTF turns V over, so it is stored turned over here.
                 uv0.data[li].uv = (uv[k][0], 1.0 - uv[k][1])
                 uv1.data[li].uv = (size[0], 1.0 - size[1])
-            paint.data[li].color = (min(0.98, max(0.0, dust)), min(0.98, max(0.02, tone)), min(0.98, free[k]), 1.0)
+            paint.data[li].color = (min(0.98, max(0.0, dust)), min(0.98, max(0.02, tone)), min(0.98, free[k]), float(stands))
     mesh.color_attributes.active_color = paint
     mesh.materials.append(mat)
     obj = bpy.data.objects.new(name, mesh)

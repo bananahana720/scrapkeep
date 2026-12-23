@@ -288,7 +288,7 @@ def make_plates(name, wall):
         soups.append(soup)
         shown = Soup()
         shown.points, shown.faces = [p - heart for p in soup.points], soup.faces
-        plate = to_object("Plate_%d" % (n + 1), shown, [(0.7,) * len(f[0]) for f in soup.faces], root, mat)
+        plate = to_object("Plate_%d" % (n + 1), shown, [(0.7,) * len(f[0]) for f in soup.faces], root, mat, stands=False)
         plate.location = (heart.x, -heart.z, heart.y)
     report(name, soups, pieces=len(soups))
     return root
