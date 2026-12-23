@@ -29,6 +29,7 @@ var _bus_dir := ""
 var _taps := {}
 var _faders := {}
 var _duck := -1.0
+var _amps := {}
 var _cues := 0
 # Without a picture play is timed by the clock: a busy machine draws out the steps, never the sound.
 var _play_usec := 0
@@ -158,8 +159,11 @@ func _record_buses() -> void:
 			print("SCRAPKEEP_HIT %.3f %.2f %.2f" % [_stamp(), strength, flatness]))
 		get_parent().events.enemy_struck.connect(func(_enemy: Node3D, kind: String, force: float):
 			print("SCRAPKEEP_STRUCK %.3f %s %.2f speed %.1f" % [_stamp(), kind, force, get_parent().player.planar_velocity().length()]))
+	if _movie:
+		_fill_holes()
 	for track: String in _taps:
 		_drain(track, PART_SECONDS)
+	_note_amps()
 	var band = get_parent().audio()
 	if band != null:
 		for cue: Array in band.cues_since(_cues):
@@ -173,6 +177,40 @@ func _record_buses() -> void:
 		if not is_equal_approx(fader, _faders.get(bus, -1.0)):
 			_faders[bus] = fader
 			print("SCRAPKEEP_FADER %.3f %s %.5f" % [_stamp(), bus, fader])
+
+
+# A bus that gets or loses an effect starts its effects afresh, and its tap misses a mixed block.
+# Under the movie writer every tap holds one picture's sound here, so the short one is filled with
+# silence and all tracks stay on one clock.
+func _fill_holes() -> void:
+	var most := 0
+	for track: String in _taps:
+		most = maxi(most, _taps[track].frames + _taps[track].tap.get_frames_available())
+	for track: String in _taps:
+		var row: Dictionary = _taps[track]
+		var short: int = most - row.frames - row.tap.get_frames_available()
+		if short <= 0:
+			continue
+		_drain(track, INF)
+		var silence := PackedByteArray()
+		silence.resize(short * 8)
+		row.held.append_array(silence)
+		row.frames += short
+		print("SCRAPKEEP_HOLE %.3f %s %d" % [_stamp(), track, short])
+
+
+# The game's own level cuts on a bus sit behind the track's tap: log them, so a mix can apply them.
+func _note_amps() -> void:
+	for bus: String in FADERS:
+		var index := AudioServer.get_bus_index(bus)
+		var db := 0.0
+		for i in AudioServer.get_bus_effect_count(index):
+			var effect := AudioServer.get_bus_effect(index, i) as AudioEffectAmplify
+			if effect != null and AudioServer.is_bus_effect_enabled(index, i):
+				db += effect.volume_db
+		if not is_equal_approx(db, _amps.get(bus, 0.0)):
+			_amps[bus] = db
+			print("SCRAPKEEP_AMP %.3f %s %.2f" % [_stamp(), bus, db])
 
 
 # Written in parts as it is played (music-000.f32: stereo, 32-bit floats, no head), so a run that is
