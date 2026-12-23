@@ -144,7 +144,7 @@ func _flood() -> float:
 		for k in Posture.CHUNKS - 1:
 			w.open_guard(4.5)
 			await physics_frame
-			var hit := w.judge_hit("ram", 1000.0, true, 3)
+			var hit: Dictionary = w.judge_hit("ram", 1000.0, true, 3)
 			if k == Posture.CHUNKS - 2:
 				hit.dealt *= 2.0
 			w.on_struck("ram", hit.part, hit)
