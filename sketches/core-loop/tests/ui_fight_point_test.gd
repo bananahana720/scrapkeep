@@ -201,12 +201,12 @@ func _past_a_sign(plain: Node3D) -> void:
 	_marks.sign_rects.clear()
 	plain.global_position = _cam.global_position - _cam.global_basis.z * 20.0 - _cam.global_basis.y * 200.0
 	var below: Vector2 = _shown(plain)[0].at
-	_marks.sign_rects.assign([Rect2(below + Vector2(-4.0, 0.0), Vector2.ZERO).grow(20.0)])
+	_marks.sign_rects.assign([Rect2(below + Vector2(4.0, 0.0), Vector2.ZERO).grow(20.0)])
 	var beside: Vector2 = _shown(plain)[0].at
-	_marks.corner_rects.assign([Rect2(beside.x + EdgeMarkers.HEAD_DISC + 5.0, below.y - 90.0, 120.0, 90.0)])
+	_marks.corner_rects.assign([Rect2(beside.x - EdgeMarkers.HEAD_DISC - 5.0 - 120.0, below.y - 90.0, 120.0, 90.0)])
 	var sent: Vector2 = _shown(plain)[0].at
-	_t.check("a tool coming up 5 px beside such a head gets its %d px too" % EdgeMarkers.CORNER_ROOM, beside.x > below.x + 1.0
-		and _marks.corner_rects[0].position.x - sent.x >= EdgeMarkers.HEAD_DISC + EdgeMarkers.CORNER_ROOM - 0.5, "%s, then %s, then %s" % [below, beside, sent])
+	_t.check("a tool coming up 5 px beside such a head gets its %d px too" % EdgeMarkers.CORNER_ROOM, beside.x < below.x - 1.0
+		and sent.x - _marks.corner_rects[0].end.x >= EdgeMarkers.HEAD_DISC + EdgeMarkers.CORNER_ROOM - 0.5, "%s, then %s, then %s" % [below, beside, sent])
 	_marks.sign_rects.clear()
 	_marks.corner_rects.clear()
 
