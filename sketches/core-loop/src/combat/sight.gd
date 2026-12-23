@@ -41,6 +41,10 @@ func planar_velocity() -> Vector3:
 	return player.planar_velocity() if sees() else Vector3.ZERO
 
 
+func speed_tier() -> int:
+	return player.speed_tier() if sees() else 0
+
+
 func add_external_accel(accel: Vector3) -> void:
 	player.add_external_accel(accel)
 

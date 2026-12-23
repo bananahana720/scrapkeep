@@ -4,6 +4,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const PackMind := preload("res://src/combat/pack_mind.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -361,13 +362,23 @@ func _step_attack(step_dt: float) -> void:
 	released.emit(_shell_ring())
 
 
+func _in_pack() -> bool:
+	return int(get_meta(AttackBudget.PACK_META, -1)) >= 0
+
+
 func _leads() -> bool:
-	return int(get_meta(AttackBudget.PACK_META, -1)) >= 0 and not LandingBook.slow()
+	return _in_pack() and not LandingBook.slow()
+
+
+# A ball below cruise tier rolls under a shell without sending it back (combat.gd _bat_by_ball), so there the
+# shell may fall right where it will be.
+func _sends_back() -> bool:
+	return target.speed_tier() >= SpeedTier.CRUISE
 
 
 func _aim() -> Vector3:
-	if _leads():
-		return _spot_beside()
+	if _in_pack():
+		return _spot_beside() if _sends_back() else PackPressure.predict(target, FLIGHT)
 	return _ball() + target.planar_velocity() * FLIGHT * clampf(float(spec.get("lead", LEAD)), 0.0, 1.0)
 
 
