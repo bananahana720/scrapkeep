@@ -684,9 +684,8 @@ func _host_destructibles(map) -> void:
 			rows.append(item)
 			continue
 		var r: Dictionary = (item as Dictionary).duplicate(true)
-		if r.has("ground_offset") and terrain != null and r.get("at") is Array:
-			var p: Array = r["at"]
-			r["at"] = [float(p[0]), terrain.height(float(p[0]), float(p[2])) + float(r["ground_offset"]), float(p[2])]
+		if terrain != null:
+			r = Destructibles.on_ground(r, Callable(terrain, "height"))
 		if r.has("glb") and ParkTerrain.draw_regions:
 			var vis := PieceSurfaces.build_visual(r)
 			if vis != null:

@@ -305,6 +305,17 @@ static func validate_row(row: Dictionary, taken: Dictionary = {}) -> String:
 	return ""
 
 
+# A row with `ground_offset` stands that far above the ground under its middle, whatever height its `at` carries.
+# `height` is the ground's height at (x, z).
+static func on_ground(row: Dictionary, height: Callable) -> Dictionary:
+	if not row.has("ground_offset") or not (row.get("at") is Array):
+		return row
+	var out := row.duplicate(true)
+	var p: Array = row["at"]
+	out["at"] = [float(p[0]), float(height.call(float(p[0]), float(p[2]))) + float(row["ground_offset"]), float(p[2])]
+	return out
+
+
 func build(map_or_rows: Variant, ctx: Variant) -> void:
 	teardown()
 	_exiting = false
