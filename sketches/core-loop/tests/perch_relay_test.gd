@@ -6,6 +6,8 @@ const Strike := preload("res://src/world/events/carried_strike.gd")
 const Habits := preload("res://src/combat/habits.gd")
 const Schema := preload("res://src/world/park/park_schema.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
+const CrackLight := preload("res://src/presentation/crack_light.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const T := preload("res://tests/support/t.gd")
 
 var t := T.new("perch_relay_test")
@@ -22,17 +24,47 @@ class Roller extends Node3D:
 		return at
 
 
-# The great spire, in the four pieces the last hit needs.
+# Works that stand still: the crack's own light never climbs by itself.
+class Still:
+	func going() -> bool:
+		return false
+
+
+class Works:
+	var work_tick := Still.new()
+
+
+# The great spire, in the pieces the last hit needs. Its crack is 314 m high and has its light.
 class Rows extends Node3D:
 	var landmark := Node3D.new()
 
 	func _init() -> void:
 		for part in ["foot", "left", "right", "crack", "detail2"]:
-			var piece := Node3D.new()
+			var piece := _crack() if part == "crack" else Node3D.new()
 			piece.name = "landmark_spire_" + part
 			landmark.add_child(piece)
 			piece.owner = landmark
 		add_child(landmark)
+
+	static func _crack() -> MeshInstance3D:
+		var piece := MeshInstance3D.new()
+		var tall := BoxMesh.new()
+		tall.size = Vector3(3, 314, 3)
+		tall.subdivide_height = 80
+		piece.mesh = ArrayMesh.new()
+		var arrays := tall.get_mesh_arrays()
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i in points.size():
+			points[i].y += 157.0
+		arrays[Mesh.ARRAY_VERTEX] = points
+		piece.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var light := CrackLight.new()
+		light.name = "CrackLight"
+		light.material.shader = CrackLight.Glass
+		piece.set_surface_override_material(0, light.material)
+		piece.add_child(light)
+		light.start(Works.new())
+		return piece
 
 	func part(id: String) -> Node3D:
 		return landmark.get_node("landmark_spire_" + id)
@@ -128,6 +160,7 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		_meters(spec, hz)
 		await _fight(spec, hz)
+		_glass(hz)
 		_calls(spec, hz)
 		_waits(spec, hz)
 	Engine.physics_ticks_per_second = normal
@@ -285,6 +318,9 @@ func _fight(row: Dictionary, hz: int) -> void:
 	var crash: Vector3 = mind.mount_offset(hand, 50.9)
 	relay.step(dt, a)
 	t.check("floor impact removes second", crash.y < -20 and hand.hp == 700 and mind.phase == "climb")
+	t.check("the torn glass glows when the spire splits", _glow() == 1.0)
+	t.check("the crack ends where the foot has gone", rows.part("crack").mesh.get_aabb().position.y == relay.FOOT_HIGH_M
+			and rows.part("crack").get_active_material(0) == rows.part("crack").get_node("CrackLight").material)
 	mind.mount_offset(hand, 53.7)
 	mind.mount_offset(hand, 56.3)
 	t.check("roll split instead of climbing", relay.source == Vector3(0, 128, 470))
@@ -404,6 +440,8 @@ func _fight(row: Dictionary, hz: int) -> void:
 	relay.restore()
 	t.check("restore clears road and returns post", mast.visible and rows.part("foot").visible and rows.part("crack").visible
 			and rows.part("left").transform == Transform3D.IDENTITY and stump.basis.is_equal_approx(Basis.IDENTITY))
+	t.check("restore cools the glass and gives the whole crack back", _glow() == 0.0 and rows.part("crack").mesh.get_aabb().position.y == 0.0
+			and rows.part("crack").get_active_material(0) == rows.part("crack").get_node("CrackLight").material)
 	await physics_frame
 	t.eq("restore makes the post solid again", _solids(stump), solids)
 	relay.free()
@@ -412,6 +450,56 @@ func _fight(row: Dictionary, hz: int) -> void:
 
 static func _solids(post: Node3D) -> int:
 	return Recipes.collider_shapes(post).filter(func(solid): return not solid.disabled and solid.body.collision_layer != 0).size()
+
+
+static func _glow() -> float:
+	return Relay.Rig.VEIN.get_shader_parameter("glow")
+
+
+# The torn glass cools fast at first and then slowly. The last light climbs the whole crack once and dies there.
+func _glass(hz: int) -> void:
+	var rows := Rows.new()
+	root.add_child(rows)
+	var crack: MeshInstance3D = rows.part("crack")
+	var mat: ShaderMaterial = crack.get_active_material(0)
+	var rig := Relay.Rig.new()
+	root.add_child(rig)
+	var way: Array[Vector3] = [Vector3.ZERO]
+	rig.raise_posts(way, 30.0)
+	rig.string_links()
+	rig.hold_crack(crack)
+	t.check("the glass is cold before the split", _glow() == 0.0 and mat.get_shader_parameter("light") in [null, Vector2.ZERO])
+	rig.split()
+	var seen: Array[float] = [_glow()]
+	for tick in 7 * hz:
+		rig.step(1.0 / hz)
+		seen.append(_glow())
+	var falls := true
+	for i in range(1, seen.size()):
+		falls = falls and seen[i] <= seen[i - 1]
+	t.check("it cools fast to embers and is cold after six seconds %d" % hz, falls and seen[0] == 1.0 and seen[hz] < 0.4 and seen[hz] > 0.3
+			and seen[3 * hz] > 0.15 and seen[6 * hz + 1] == 0.0, "%.2f %.2f %.2f" % [seen[hz], seen[3 * hz], seen[6 * hz + 1]])
+	for calm in [false, true]:
+		FlashGuard.on = calm
+		rig.climb(Vector3.UP * 30.0, Vector3.UP * 314.0)
+		var climbs := true
+		var top := 0.0
+		var brightest := 0.0
+		for tick in int(1.05 * hz):
+			rig.step(1.0 / hz)
+			var light: Vector2 = mat.get_shader_parameter("light")
+			climbs = climbs and light.x >= top and crack.visible
+			top = light.x
+			brightest = maxf(brightest, light.y)
+		t.check("the last light climbs the whole crack, flash setting %s, %d" % [calm, hz], climbs and top == 1.0
+				and (brightest < 0.4 if calm else brightest > 0.9), "%.2f high, %.2f bright" % [top, brightest])
+		for tick in hz:
+			rig.step(1.0 / hz)
+		t.check("and dies there", mat.get_shader_parameter("light").y == 0.0 and _glow() == 0.0 and not crack.visible)
+		crack.show()
+	FlashGuard.on = false
+	rig.free()
+	rows.free()
 
 
 static func _foot(spec: Dictionary, post: int) -> Vector3:
