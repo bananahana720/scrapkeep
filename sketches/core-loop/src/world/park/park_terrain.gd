@@ -235,6 +235,8 @@ static func loose_ground_material(id: String) -> ShaderMaterial:
 		var mat := ShaderMaterial.new()
 		mat.shader = Shader.new()
 		mat.shader.code = LOOSE_GROUND % [_paint_of(banks), paint]
+		# As dress_floor gives it to the ground round it.
+		mat.set_shader_parameter("noise_texture", EROSION_TILE)
 		_loose_materials[banks] = mat
 	return _loose_materials[banks]
 
@@ -426,6 +428,7 @@ const LOOSE_GROUND := """shader_type spatial;
 #include "res://assets/shaders/sun_floor.gdshaderinc"
 varying vec3 v_vertex;
 varying vec3 w_normal;
+uniform sampler2D noise_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 
 void vertex() {
 	v_vertex = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
