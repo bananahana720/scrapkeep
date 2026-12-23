@@ -41,12 +41,13 @@ class World:
 	var ride = null
 	var contraptions := {}
 
-# Writes down each sound and how far above the ground it came from.
+# Writes down each sound, how far above the ground it came from, its pitch and how far from the ball it was.
 class Ear:
 	var heard: Array[Array] = []
+	var ball = null
 
-	func play_at(_kind: String, at: Vector3, _db: float, _pitch: float, _bus: String, sound: String) -> bool:
-		heard.append([sound, at.y - 46.0])
+	func play_at(_kind: String, at: Vector3, _db: float, pitch: float, _bus: String, sound: String) -> bool:
+		heard.append([sound, at.y - 46.0, pitch, at.distance_to(ball.shown_position()) if ball != null else 0.0])
 		return true
 
 class Stage:
@@ -166,6 +167,7 @@ func _pass(hz: int) -> void:
 	var seen := moorings.find_children("Braid*", "Node3D", false, false).filter(func(rope): return rope.visible)
 	t.eq("three ropes are visible", seen.size(), 3)
 	_ropes_reach(world, bowl)
+	_rope_lies_low(world, bowl, hz)
 	await _marks(player, hand, driver)
 	await _aboard(player, hand, driver, game.world)
 	_rides_reach_a_rope(driver, machines)
@@ -351,11 +353,13 @@ func _rhythm(player: Player, driver, hz: int, pause: float, ear: Ear) -> void:
 		driver.press_s = INF
 	player.reset_to(Vector3(-40, 100, 480), Vector3.BACK * SPEED)
 	ear.heard.clear()
+	ear.ball = player
 	var roll := await _listen(player, driver, hz, 18.0, true)
 	if T.plant_active("--plant-mute"):
 		ear.heard.assign(ear.heard.filter(func(row: Array) -> bool: return row[0] != "zipline_snap"))
 	var snaps := ear.heard.filter(func(row: Array) -> bool: return row[0] == "zipline_snap" and row[1] > 10.0)
 	t.eq("each stone is heard as it lets go, from high up", snaps.size(), roll.kinds.count("S"))
+	_hears_the_rope(ear, roll.kinds.count("R"))
 	if not t.check("the rhythm is heard", roll.starts.size() >= 3 and roll.ends.size() >= 3 and roll.down > 0.0, str(roll)):
 		return
 	t.check("the first blow waits until the ball has been down for 1.5 s", roll.starts[0] - roll.down >= 1.48, str(roll))
@@ -381,6 +385,64 @@ func _rhythm(player: Player, driver, hz: int, pause: float, ear: Ear) -> void:
 	if t.check("a ball that rolls again is still fought", not after.is_empty(), str(again)):
 		t.check("rolling brings the pause back, and then a stone", again.starts[after[0]] - again.rolls >= pause - 0.03
 				and again.kinds[after[0]] == "S", str(again))
+
+
+# It runs out, pulls tight on a higher note, and its blow is heard where it meets the ground beside the ball.
+func _hears_the_rope(ear: Ear, ropes: int) -> void:
+	var notes: Array = ear.heard.filter(func(row: Array) -> bool: return row[0] == "line_twang").map(func(row: Array) -> float: return row[2])
+	if T.plant_active("--plant-one-note"):
+		notes = notes.filter(func(note: float) -> bool: return note <= notes.min() * 1.01)
+	var steps := range(1, notes.size(), 2).filter(func(k: int) -> bool: return notes[k] > notes[k - 1] * 1.4)
+	# The last rope may still be in the air when the listening ends.
+	t.check("each rope is heard as it runs out and again, higher, as it pulls tight", ropes > 0 and steps.size() >= ropes - 1
+			and steps.size() == notes.size() / 2, "%d ropes, %s" % [ropes, notes])
+	var far := 0.0
+	var blows: Array = ear.heard.filter(func(row: Array) -> bool: return row[0] == "womp")
+	for row: Array in blows:
+		far = maxf(far, row[3] + (200.0 if T.plant_active("--plant-far") else 0.0))
+	t.check("each blow is heard near the ball", not blows.is_empty() and far < 40.0, "%d blows, up to %.0f m away" % [blows.size(), far])
+
+
+# A rope on the ground is something to jump over. It never stands higher than its blow reaches, it is there long before
+# the blow, and it goes from one moment to the next without a jump, also when it is called back.
+func _rope_lies_low(world: Node3D, bowl: Bowl, hz: int) -> void:
+	var lash := Lash.new()
+	world.add_child(lash)
+	if T.plant_active("--plant-high"):
+		lash.hop_m = 13.0
+	var foot: Vector3 = Islands.FEET[1]
+	var mark := Islands.whip_mark(world, bowl, 1, Vector3(0, 47, 520), Vector3.ZERO)
+	for called_at: float in [INF, 0.3]:
+		lash.throw(foot, mark.dir, bowl, Islands.PLUCK_WARN)
+		var highest := 0.0
+		var leap := 0.0
+		var seen := 0.0
+		var was := {}
+		var paint := lash.material_override as ShaderMaterial
+		for tick in hz * 2:
+			if float(tick) / hz >= called_at:
+				lash.call_back()
+			lash.advance(1.0 / hz)
+			if not lash.visible:
+				break
+			highest = maxf(highest, lash.top_m)
+			var now := {}
+			for key: String in ["slack", "run_out"]:
+				now[key] = float(paint.get_shader_parameter(key))
+				if T.plant_active("--plant-swap") and lash.age() > Islands.PLUCK_WARN - 0.1:
+					now[key] = 0.0
+				if was.has(key):
+					leap = maxf(leap, absf(now[key] - was[key]) * hz)
+			was = now
+			seen += float(now.run_out >= 0.99 and lash.age() < Islands.PLUCK_WARN) / hz
+		var what := "a rope called back" if called_at < INF else "a rope"
+		t.check("%s never stands higher than its blow reaches" % what, highest > 1.0 and highest <= mark.reach_up, "%.1f m" % highest)
+		t.check("%s moves without a jump" % what, leap < 10.0, "%.0f of its way in a second" % leap)
+		t.check("%s is gone in the end" % what, not lash.visible)
+		if called_at == INF:
+			t.check("a rope lies there in full for 0.4 s before the blow", seen >= 0.4, "%.2f s" % seen)
+	mark.free()
+	lash.free()
 
 
 # When each blow was announced and fell, "R" or "S" for each, when the ball came down, and since when it has rolled for
