@@ -21,7 +21,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform sampler2DArray mind_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray mind_nr : filter_linear_mipmap_anisotropic, repeat_enable;
 // 0=mn_iron, 1=mn_brass, 2=mn_enamel, 3=mn_oiled_iron, 4=mn_leather, 5=mn_cuff_band,
-// 6=mn_guide, 7=mn_sign_plate, 8=mn_sign_bar, 9=hall_ashlar_bank
+// 6=mn_guide, 7=mn_sign_plate, 8=mn_sign_bar, 9=hall_ashlar_bank, 10=hall_rib_iron, 11=mn_weak_green
 uniform int slot_mode = 0;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float dim_factor = 1.0;
@@ -70,57 +70,52 @@ void fragment() {
 	vec3 emission = vec3(0.0);
 
 	if (slot_mode == 0) {
-		// Painted blue-grey cast iron (turret-clock-00.jpg): cool slate-blue pebble skin, bare dark iron ONLY on high worn ridges.
+		// Painted cool blue-grey cast iron (turret-clock-00.jpg): slate-blue pebble skin, dark steel wear on sharp edges, ZERO red rust bleed!
 		vec4 blue = texture(mind_ah, vec3(UV * 0.9, 0.0));
 		vec4 cast_nr = texture(mind_nr, vec3(UV * 1.4, 1.0));
-		vec4 rust = texture(mind_ah, vec3(UV * 0.9, 2.0));
 		float b_lum = dot(blue.rgb, vec3(0.299, 0.587, 0.114));
-		vec3 paint = mix(vec3(b_lum), blue.rgb, 0.65) * vec3(1.15, 1.32, 1.52);
-		paint = mix(vec3(0.115, 0.155, 0.198), paint, 0.52); // cool blue-grey cast iron sRGB ~92,108,122
-		vec3 bare_iron = vec3(0.085, 0.092, 0.102);
-		// Vertex edge interpolates high across shared box/cyl verts; gate tightly by texture alpha/noise so flat faces stay painted!
-		float wear = smoothstep(0.66, 0.86, edge * (0.58 + 0.62 * cast_nr.a)) * (0.45 + 0.55 * step(0.45, blue.a + 0.35 * rust.a));
-		float r_mask = smoothstep(0.62, 0.88, wet_rust * (0.55 + 0.45 * rust.a));
-		albedo = mix(paint, bare_iron, wear * 0.72);
-		albedo = mix(albedo, rust.rgb * vec3(0.42, 0.29, 0.22), r_mask * 0.45);
-		metal = mix(0.40, 0.86, wear);
-		rough = mix(clamp(cast_nr.a * 0.72, 0.44, 0.64), 0.28, wear);
-		rough = mix(rough, 0.82, r_mask * 0.5);
+		vec3 paint = mix(vec3(b_lum), blue.rgb, 0.45) * vec3(0.88, 1.08, 1.32);
+		paint = mix(vec3(0.115, 0.158, 0.212), paint, 0.48); // cool blue-grey cast iron
+		vec3 bare_iron = vec3(0.068, 0.078, 0.095);
+		float wear = smoothstep(0.62, 0.86, edge * (0.55 + 0.65 * cast_nr.a));
+		albedo = mix(paint, bare_iron, wear * 0.68);
+		metal = mix(0.42, 0.86, wear);
+		rough = mix(clamp(cast_nr.a * 0.72, 0.42, 0.62), 0.28, wear);
 		n_map = cast_nr.rgb;
 		n_depth = 0.24;
 	} else if (slot_mode == 1) {
-		// Yellow brass (NOT orange!): sRGB 186,148,82 polished at worn faces, darker olive-brown in corners.
+		// Yellow brass (shifted clearly from orange toward yellow under warm dusk sun!):
 		vec4 skin = texture(mind_nr, vec3(UV * 1.3, 1.0));
-		vec3 polished = vec3(0.49, 0.30, 0.084); // sRGB ~186,148,82
-		vec3 patina = vec3(0.16, 0.13, 0.055);
-		float shin = clamp(edge * 0.8 + (1.0 - oil) * 0.45, 0.0, 1.0);
+		vec3 polished = vec3(0.54, 0.46, 0.12);
+		vec3 patina = vec3(0.19, 0.175, 0.055);
+		float shin = clamp(edge * 0.75 + (1.0 - oil) * 0.48, 0.0, 1.0);
 		albedo = mix(patina, polished, shin);
-		metal = mix(0.62, 0.92, shin);
-		rough = mix(0.60, 0.28, shin);
+		metal = mix(0.58, 0.90, shin);
+		rough = mix(0.56, 0.28, shin);
 		n_map = skin.rgb;
 		n_depth = 0.14;
 	} else if (slot_mode == 2) {
-		// Cream enamel (sRGB ~216,205,184), glossy 0.20, sharp-edged dark chips with rust inside on baked edges!
+		// Smooth chalky cream vitreous enamel (sRGB ~220,210,188), tiny dark-iron chips only at sharpest edges (zero streaks, zero red rust flood!).
 		vec4 rust = texture(mind_ah, vec3(UV * 1.8, 2.0));
-		vec4 nr = texture(mind_nr, vec3(UV * 1.4, 1.0));
-		vec3 cream = vec3(0.64, 0.57, 0.45) * tint.rgb;
-		float chip = smoothstep(0.68, 0.71, edge + (rust.a - 0.5) * 0.20);
-		float ring = smoothstep(0.63, 0.68, edge + (rust.a - 0.5) * 0.20) * (1.0 - chip);
-		albedo = mix(cream, vec3(0.05, 0.045, 0.042), ring * 0.9);
-		albedo = mix(albedo, rust.rgb * vec3(0.38, 0.24, 0.18), chip);
-		rough = mix(0.18, 0.78, chip);
-		metal = mix(0.06, 0.52, chip);
+		vec4 nr = texture(mind_nr, vec3(UV * 1.1, 1.0));
+		vec3 cream = vec3(0.70, 0.64, 0.52) * tint.rgb;
+		float chip = smoothstep(0.88, 0.92, edge * (0.45 + 0.72 * rust.a));
+		float ring = smoothstep(0.82, 0.88, edge * (0.45 + 0.72 * rust.a)) * (1.0 - chip);
+		albedo = mix(cream, vec3(0.09, 0.095, 0.105), ring * 0.55);
+		albedo = mix(albedo, vec3(0.095, 0.10, 0.112), chip * 0.85);
+		rough = mix(0.24, 0.68, chip);
+		metal = mix(0.04, 0.56, chip);
 		n_map = nr.rgb;
-		n_depth = mix(0.06, 0.36, chip);
+		n_depth = mix(0.015, 0.24, chip);
 	} else if (slot_mode == 3) {
-		// Oiled dark iron (shafts, teeth flanks, chain, hinge pins, lamp cage).
+		// Dark blued oiled iron (dial hands, clock-hand girder, mullions, shafts, chain, lamp cage).
 		vec4 plate = texture(mind_ah, vec3(UV * 1.4, 1.0));
 		vec4 nr = texture(mind_nr, vec3(UV * 1.4, 1.0));
-		albedo = mix(vec3(0.032, 0.034, 0.038), plate.rgb * vec3(0.28, 0.29, 0.31), 0.35 + 0.35 * edge);
-		metal = 0.84;
-		rough = mix(0.42, 0.24, edge);
+		albedo = mix(vec3(0.028, 0.036, 0.052), plate.rgb * vec3(0.22, 0.26, 0.34), 0.30 + 0.32 * edge);
+		metal = 0.82;
+		rough = mix(0.40, 0.24, edge);
 		n_map = nr.rgb;
-		n_depth = 0.20;
+		n_depth = 0.18;
 	} else if (slot_mode == 4) {
 		// Thick split welding gauntlet leather (brown_leather); darker & shinier where worn/oiled.
 		vec4 lth = texture(mind_ah, vec3(UV * 2.2, 3.0));
@@ -142,10 +137,10 @@ void fragment() {
 		n_depth = 0.26;
 	} else if (slot_mode == 6) {
 		// mn_guide: worn yellow brass guide chevron / hook ring (readable from 30 m, subtle warm sheen, zero bloom halo!).
-		albedo = vec3(0.72, 0.56, 0.22);
-		metal = 0.76;
+		albedo = vec3(0.76, 0.68, 0.22);
+		metal = 0.74;
 		rough = 0.28;
-		emission = vec3(0.16, 0.12, 0.04) * dim_factor;
+		emission = vec3(0.15, 0.13, 0.035) * dim_factor;
 	} else if (slot_mode == 7) {
 		// mn_sign_plate: weathered slate-charcoal enamel stop plate (crisp contrast vs warm brown leather, zero bright red!).
 		vec4 rust = texture(mind_ah, vec3(UV * 1.6, 2.0));
@@ -204,6 +199,15 @@ void fragment() {
 		rough = clamp(nr.a * 0.72, 0.44, 0.68);
 		n_map = nr.rgb;
 		n_depth = 0.24;
+	} else if (slot_mode == 11) {
+		// mn_weak_green: ONLY green on the machine — weak-point lamp inside opened mn_body slats.
+		vec4 nr = texture(mind_nr, vec3(UV * 1.2, 1.0));
+		albedo = vec3(0.10, 0.60, 0.24);
+		metal = 0.08;
+		rough = 0.24;
+		emission = vec3(0.14, 0.95, 0.36) * dim_factor;
+		n_map = nr.rgb;
+		n_depth = 0.10;
 	}
 
 	ALBEDO = albedo;

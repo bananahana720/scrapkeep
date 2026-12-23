@@ -19,6 +19,7 @@ const SLOT_MODES := {
 	"mn_sign_bar": 8,
 	"hall_ashlar_bank": 9,
 	"hall_rib_iron": 10,
+	"mn_weak_green": 11,
 }
 
 static var _cache := {}
@@ -74,7 +75,7 @@ static func material_for(slot: String, tint := Color.WHITE) -> Material:
 	elif slot == "mn_glass":
 		var gm := StandardMaterial3D.new()
 		gm.resource_name = "mn_glass"
-		gm.albedo_color = Color(0.80, 0.88, 0.90, 0.30)
+		gm.albedo_color = Color(0.84, 0.90, 0.92, 0.10)
 		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		gm.roughness = 0.08
 		gm.metallic = 0.10
@@ -123,7 +124,7 @@ static func set_dim(root: Node, factor: float) -> void:
 			continue
 		for s in mi.mesh.get_surface_count():
 			var m := mi.get_surface_override_material(s)
-			if m is ShaderMaterial and String(m.resource_name) == "mn_guide":
+			if m is ShaderMaterial and String(m.resource_name) in ["mn_guide", "mn_weak_green"]:
 				m.set_shader_parameter("dim_factor", f)
 			elif m is StandardMaterial3D and String(m.resource_name) == "mn_lamp_lit":
 				m.emission_energy_multiplier = FlashGuard.emit(0.46 * f)

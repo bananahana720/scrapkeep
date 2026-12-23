@@ -78,6 +78,20 @@ def add_weighted_obj(name, bm, slot_name, arm_obj, bone_name):
     return obj
 
 
+def join_weighted(name, objs, arm_obj):
+    """Merge same-material weighted meshes into one skinned mesh preserving all bone vertex groups."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.join()
+    joined = bpy.context.view_layer.objects.active
+    joined.name = name
+    joined.data.name = name + "_mesh"
+    joined.parent = arm_obj
+    return joined
+
+
 def build_glove_meshes(arm_obj):
     # Arm_1 (lower closed shaft down to z=-1.90 so end-of-fight lying pose is sealed!)
     bm_a1 = bmesh.new()
@@ -152,7 +166,7 @@ def build_glove_meshes(arm_obj):
     for f in bm_p.faces:
         if len(f.verts) >= 4:
             f.smooth = True
-    add_weighted_obj("PalmMesh", bm_p, "mn_leather", arm_obj, "Palm")
+    leather_parts = [add_weighted_obj("PalmMesh", bm_p, "mn_leather", arm_obj, "Palm")]
 
     # Four articulated fingers (3 phalanges each, tapered thick split leather)
     for fname, bx, by, bz, la, lb, lc, rad in FINGER_SPECS:
@@ -167,7 +181,7 @@ def build_glove_meshes(arm_obj):
             else:
                 # Subtle sewn knuckle band
                 C.add_cyl(bm_f, (bx, by, z0 + length * 0.94), r1 * 1.06, r1 * 1.06, 0.08, 10)
-            add_weighted_obj(f"{fname}_{seg}_mesh", bm_f, "mn_leather", arm_obj, f"{fname}_{seg}")
+            leather_parts.append(add_weighted_obj(f"{fname}_{seg}_mesh", bm_f, "mn_leather", arm_obj, f"{fname}_{seg}"))
 
     # Articulated thumb (2 segments)
     tx, ty, tz, tla, tlb, tr = THUMB_SPEC
@@ -181,7 +195,10 @@ def build_glove_meshes(arm_obj):
         C.add_cyl(bm_t, (a + b) * 0.5, r0, r1, d.length * 1.08, 10, rot_euler=q)
         if seg == "b":
             bmesh.ops.create_uvsphere(bm_t, u_segments=10, v_segments=6, radius=r1, matrix=Matrix.Translation(b))
-        add_weighted_obj(f"Thumb_{seg}_mesh", bm_t, "mn_leather", arm_obj, f"Thumb_{seg}")
+        leather_parts.append(add_weighted_obj(f"Thumb_{seg}_mesh", bm_t, "mn_leather", arm_obj, f"Thumb_{seg}"))
+
+    # Batch Palm + all 14 finger/thumb segments into ONE skinned mesh (15 draws -> 1 draw!)
+    join_weighted("PalmMesh", leather_parts, arm_obj)
 
     # Node `Sign` (measured: 8-sided heavy cast stop plate 2.6 across, 0.25 thick, 1 bar,
     # centered at Godot (0, 1.7, -0.95) = Blender (0, 0.95, 1.7), facing -Z = Blender +Y).

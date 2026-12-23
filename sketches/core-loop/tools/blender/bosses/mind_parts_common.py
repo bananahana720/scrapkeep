@@ -38,16 +38,17 @@ OUT_DIR = SKETCH / "assets/models/world_three"
 SLOT_LOOKS = {
     # name: (sRGB hex, metallic, roughness, emission_hex_or_None)
     "mn_iron":       ("586570", 0.52, 0.56, None),
-    "mn_brass":      ("ba9452", 0.88, 0.30, None),
-    "mn_enamel":     ("e2d9c4", 0.08, 0.20, None),
-    "mn_oiled_iron": ("2a2c30", 0.82, 0.38, None),
+    "mn_brass":      ("c8ae58", 0.86, 0.30, None),
+    "mn_enamel":     ("e8e0cc", 0.06, 0.24, None),
+    "mn_oiled_iron": ("232c3b", 0.82, 0.36, None),
     "mn_leather":    ("5a3c28", 0.04, 0.68, None),
     "mn_cuff_band":  ("3a4f5e", 0.12, 0.62, None),
-    "mn_guide":      ("e6c87a", 0.65, 0.34, "d8b458"),
+    "mn_guide":      ("e6d47a", 0.65, 0.32, "d8c858"),
     "mn_sign_plate": ("4d3d35", 0.24, 0.52, None),
     "mn_sign_bar":   ("ddd6c5", 0.10, 0.42, None),
-    "mn_glass":      ("c8dce0", 0.10, 0.08, None),
+    "mn_glass":      ("d8e6ea", 0.10, 0.08, None),
     "mn_lamp_lit":   ("f5deb0", 0.05, 0.25, "f2c97a"),
+    "mn_weak_green": ("34b858", 0.08, 0.24, "34d864"),
     "lamp_glass":    ("3c1412", 0.08, 0.20, None),
 }
 
@@ -86,7 +87,7 @@ def mat(slot_name):
         bsdf.inputs["Emission Color"].default_value = hex_rgba(em_hex)
         bsdf.inputs["Emission Strength"].default_value = 0.65
     if slot_name == "mn_glass":
-        bsdf.inputs["Alpha"].default_value = 0.32
+        bsdf.inputs["Alpha"].default_value = 0.12
         m.blend_method = "BLEND" if hasattr(m, "blend_method") else "HASHED"
     _mat_cache[slot_name] = m
     return m
@@ -96,17 +97,20 @@ def make_obj(name, bm, slot_name=None, parent=None, loc=(0, 0, 0), rot=(0, 0, 0)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     uv_layer = bm.loops.layers.uv.verify()
     col_layer = bm.loops.layers.color.get("Color") or bm.loops.layers.color.new("Color")
-    # Compute edge wear from sharp bmesh edges into vertex colour R (zero noise, real geometry edges!).
+    # Compute edge wear from sharp bmesh edges into vertex colour R, clamped down on small beveled boxes
+    # by measuring deviation of face normal from the vertex's average normal so flat enamel faces stay clean!
     bm.verts.ensure_lookup_table()
+    bm.normal_update()
     edge_score = {}
     for e in bm.edges:
         if len(e.link_faces) == 2:
             ang = e.calc_face_angle(0.0)
-            w = min(1.0, max(0.0, (ang - 0.35) / 1.1))
-            for v in e.verts:
-                prev = edge_score.get(v, 0.0)
-                if w > prev:
-                    edge_score[v] = w
+            w = min(1.0, max(0.0, (ang - 0.65) / 1.05))
+            if w > 0.0:
+                for v in e.verts:
+                    prev = edge_score.get(v, 0.0)
+                    if w > prev:
+                        edge_score[v] = w
     # Default triplanar box UV in metres so surface scans tile cleanly without stretching.
     for f in bm.faces:
         n = f.normal
@@ -119,7 +123,10 @@ def make_obj(name, bm, slot_name=None, parent=None, loc=(0, 0, 0), rot=(0, 0, 0)
                 loop[uv_layer].uv = (v.y * 0.5, v.z * 0.5)
             else:
                 loop[uv_layer].uv = (v.x * 0.5, v.z * 0.5)
-            loop[col_layer] = (edge_score.get(loop.vert, 0.0), 0.0, 0.0, 1.0)
+            vn = loop.vert.normal
+            curv = max(0.0, min(1.0, (1.0 - max(0.0, n.dot(vn))) * 2.2))
+            e_val = edge_score.get(loop.vert, 0.0) * curv
+            loop[col_layer] = (e_val, 0.0, 0.0, 1.0)
     mesh = bpy.data.meshes.new(name + "_mesh")
     bm.to_mesh(mesh)
     bm.free()

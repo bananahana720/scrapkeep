@@ -57707,8 +57707,8 @@
    "ships": true,
    "loader": "res://src/presentation/mind_surfaces.gd",
    "exception": {
-    "draws": 44,
-    "why": "9 separately articulated fan arms (Arm_1..9) each with rail/enamel housing, mullion cage, and dimmable Lamp_n panel"
+    "draws": 35,
+    "why": "9 separately articulated fan arms (Arm_1..9) each with merged iron rail/mullion/enamel block + dimmable Lamp_n panel, plus Dial/Glass/Hour/Minute/WorksFrame/WorksGears"
    },
    "provenance": {
     "recipe": "tools/blender/bosses/mn_head.py"

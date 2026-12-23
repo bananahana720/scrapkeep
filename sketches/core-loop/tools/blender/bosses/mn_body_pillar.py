@@ -1,10 +1,10 @@
 """Build mn_body.glb and mn_pillar.glb — The Mind's walking punch-clock counter, gauges, and pillar/seats.
 
-Contract (mind-parts-list.md + warning-lamp.md):
+Contract (mind-parts-list.md + warning-lamp.md + mind_dress.gd):
   - mn_body.glb: 6.5 x 4.3 x 6.1 (z=2.04..6.36 in Blender), pivot (0,0,0) on floor.
-    Card slot at Godot -Z (Blender +Y).
-    Nodes: Counter, Roof, Slot, Gauges_0..3 (glass gauge ring hanging at z=1.2..2.2, r=2.3).
-    Includes caged 1.2 m WarningLamp & WarningLamp2 (empty at glass middle, -Z toward blow, slot lamp_glass).
+    Card slot at Godot -Z (Blender +Y). Front slat bay at Godot +Z (Blender -Y, under dial!).
+    Nodes: Counter, Roof, Slot, Gauges_0..3, Shutter0..5, PulseLip, WorksCogs, WeakLamp, WarningLamp, WarningLamp2.
+    Clips: open (0.5s), shut (0.5s), stagger_open (0.5s), pulse_warn (2.0s), pulse (0.3s).
   - mn_pillar.glb: bell foot <= 1.1 m high (5.7 across), post <= 1.6 across between 1.2..6.4 up, rises to 22.
     4 folding iron theatre seats Seat_1..4 (Seat_1 at Godot -Z / Blender +Y), 2.9..4.0 out, <= 1.1 high.
     Nodes: Post, Seat_1..4, Bearing_whole, Bearing_torn.
@@ -21,24 +21,120 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mind_parts_common as C
 
 
+def _make_nla_clip(clip_name, obj_kfs):
+    """Add named NLA track `clip_name` across multiple objects so glTF merges them into one animation."""
+    for obj, kfs in obj_kfs.items():
+        if obj.animation_data is None:
+            obj.animation_data_create()
+        act = bpy.data.actions.new(name=f"{obj.name}_{clip_name}")
+        obj.animation_data.action = act
+        for frame, loc, rot in kfs:
+            if loc is not None:
+                obj.location = loc
+                obj.keyframe_insert(data_path="location", frame=frame)
+            if rot is not None:
+                obj.rotation_euler = rot
+                obj.keyframe_insert(data_path="rotation_euler", frame=frame)
+        track = obj.animation_data.nla_tracks.new()
+        track.name = clip_name
+        strip = track.strips.new(clip_name, int(kfs[0][0]), act)
+        strip.name = clip_name
+        obj.animation_data.action = None
+
+
 def build_body():
     C.clear_scene()
-    # Counter (round Bundy time-clock enamel/iron drum from z=2.04..5.45, radius ~2.95)
+    # Counter: round Bundy time-clock drum (z=2.04..5.45, R=2.86) with a REAL open front bay on Blender -Y (= Godot +Z, under the clock dial!)
     bm_c = bmesh.new()
-    # Outer ribbed cast-iron frame ring & pressed cream enamel sheet panels (ref: time-clock-04.jpg, steam-boiler-03.jpg)
-    C.add_cyl(bm_c, (0, 0, 3.74), 2.86, 2.86, 3.30, 32)
-    C.add_cyl(bm_c, (0, 0, 2.18), 3.04, 2.92, 0.28, 32) # bottom flange rim
-    C.add_cyl(bm_c, (0, 0, 5.26), 2.96, 3.08, 0.30, 32) # upper cornice
-    # 8 vertical riveted iron pilasters around the drum
+    # Build C-shaped drum wall leaving front bay (-0.48..+0.48 rad around -Y = -pi/2) open for clockworks & green weak lamp!
+    a_start = -math.pi * 0.5 + 0.48
+    a_end = math.pi * 1.5 - 0.48
+    segs = 26
+    r_out, r_in = 2.86, 2.58
+    z0, z1 = 2.12, 5.36
+    rings = []
+    for i in range(segs + 1):
+        a = a_start + (a_end - a_start) * (i / segs)
+        ca, sa = math.cos(a), math.sin(a)
+        rings.append((
+            bm_c.verts.new((ca * r_in, sa * r_in, z0)),
+            bm_c.verts.new((ca * r_out, sa * r_out, z0)),
+            bm_c.verts.new((ca * r_out, sa * r_out, z1)),
+            bm_c.verts.new((ca * r_in, sa * r_in, z1)),
+        ))
+    for i in range(segs):
+        a0, a1, a2, a3 = rings[i]
+        b0, b1, b2, b3 = rings[i + 1]
+        for q in ((a0, b0, b1, a1), (a1, b1, b2, a2), (a2, b2, b3, a3), (a3, b3, b0, a0)):
+            bm_c.faces.new(q)
+    bm_c.faces.new((rings[0][3], rings[0][2], rings[0][1], rings[0][0]))
+    bm_c.faces.new((rings[-1][0], rings[-1][1], rings[-1][2], rings[-1][3]))
+    # Bottom flange rim & upper cornice (full rings sealing top/bottom of drum)
+    C.add_cyl(bm_c, (0, 0, 2.18), 3.04, 2.92, 0.28, 32)
+    C.add_cyl(bm_c, (0, 0, 5.26), 2.96, 3.08, 0.30, 32)
+    # Recessed bay backing wall, lintel & sill inside Counter (seals the interior cleanly!)
+    C.add_box(bm_c, (0.0, -1.65, 3.74), (2.78, 0.22, 2.86))
+    C.add_box(bm_c, (0.0, -2.28, 5.02), (2.78, 1.32, 0.24))
+    C.add_box(bm_c, (0.0, -2.28, 2.46), (2.78, 1.32, 0.24))
+    for sx in (-1.34, 1.34):
+        C.add_box(bm_c, (sx, -2.28, 3.74), (0.20, 1.32, 2.74), bevel=0.02)
+    # Thin dark iron cross-cage bars anchored solidly into the bay frame walls (0 floating pieces!)
+    for cz in (3.44, 4.04):
+        C.add_box(bm_c, (0.0, -2.26, cz), (2.68, 0.055, 0.055))
+    for cx in (-0.30, 0.30):
+        C.add_box(bm_c, (cx, -2.26, 3.74), (0.055, 0.055, 2.58))
+    # 7 vertical riveted iron pilasters around the sides & back of the drum (skip front bay!)
     for k in range(8):
         a = math.tau * k / 8.0 + math.pi / 8.0
+        if abs(math.atan2(math.sin(a + math.pi * 0.5), math.cos(a + math.pi * 0.5))) < 0.58:
+            continue
         C.add_box(bm_c, (math.cos(a) * 2.90, math.sin(a) * 2.90, 3.74), (0.34, 0.26, 3.10), bevel=0.03, rot_euler=(0, 0, a))
         for rz in (2.55, 3.35, 4.15, 4.90):
             C.add_box(bm_c, (math.cos(a) * 3.05, math.sin(a) * 3.05, rz), (0.06, 0.06, 0.06), rot_euler=(0, 0, a))
-    # Rear brass steam manifold & pipe loops
-    for sx in (-1.2, 1.2):
-        C.add_cyl(bm_c, (sx, -2.92, 3.65), 0.16, 0.16, 2.40, 10)
+    # Steam manifold pipes seated solidly against drum wall & flanges flanking the front bay
+    for sx in (-1.52, 1.52):
+        C.add_cyl(bm_c, (sx, -2.44, 3.72), 0.14, 0.14, 3.06, 10)
     counter = C.make_obj("Counter", bm_c, "mn_iron")
+
+    # Lit internal brass clockworks visible when front slats fold open!
+    bm_cw = bmesh.new()
+    for gx, gz, r in ((-0.80, 4.28, 0.62), (0.80, 4.20, 0.56), (-0.74, 3.06, 0.46), (0.74, 3.08, 0.46)):
+        C.add_cyl(bm_cw, (gx, -1.98, gz), r, r, 0.14, 16, rot_euler=(math.pi * 0.5, 0, 0))
+        C.add_cyl(bm_cw, (gx, -2.06, gz), r * 0.32, r * 0.32, 0.16, 10, rot_euler=(math.pi * 0.5, 0, 0))
+        for t in range(10):
+            ta = math.tau * t / 10.0
+            C.add_box(bm_cw, (gx + math.cos(ta) * (r + 0.06), -1.98, gz + math.sin(ta) * (r + 0.06)),
+                      (0.11, 0.13, 0.12), rot_euler=(0, ta, 0))
+    works_cogs = C.make_obj("WorksCogs", bm_cw, "mn_brass", parent=counter)
+
+    # ONLY green on the machine: weak-point signal lamp inside the opened front bay!
+    bm_wl = bmesh.new()
+    C.add_cyl(bm_wl, (0.0, -2.06, 3.74), 0.72, 0.72, 0.24, 24, rot_euler=(math.pi * 0.5, 0, 0))
+    weak_lamp = C.make_obj("WeakLamp", bm_wl, "mn_weak_green", parent=counter)
+
+    # 6 articulated front louver slats (Shutter0..5) folding outward to expose WorksCogs + WeakLamp!
+    # Rest pose = CLOSED (0 deg). `open` / `stagger_open` (0.5 s) folds left 3 & right 3 wide open!
+    shutters = []
+    slat_w = 0.44
+    slat_h = 2.42
+    for idx in range(6):
+        left = idx < 3
+        col = idx if left else (idx - 3)
+        # Hinge on outer edge of each slat so they accordion/fold cleanly clear of the green lamp!
+        hx = (-1.26 + col * 0.42) if left else (1.26 - (2 - col) * 0.42)
+        if left:
+            px = -1.32 + idx * 0.44
+            cx_local = slat_w * 0.5
+        else:
+            px = 1.32 - (5 - idx) * 0.44
+            cx_local = -slat_w * 0.5
+        bm_sh = bmesh.new()
+        C.add_box(bm_sh, (cx_local, 0.0, 0.0), (slat_w - 0.02, 0.09, slat_h), bevel=0.015)
+        # Single-material hinge barrels (saves 6 draws + keeps mn_body under 9,000 tris!)
+        C.add_box(bm_sh, (0.0, 0.0, slat_h * 0.32), (0.08, 0.11, 0.22))
+        C.add_box(bm_sh, (0.0, 0.0, -slat_h * 0.32), (0.08, 0.11, 0.22))
+        sh_obj = C.make_obj(f"Shutter{idx}", bm_sh, "mn_iron", parent=counter, loc=(px, -2.74, 3.74))
+        shutters.append((sh_obj, left))
 
     # Roof ring (z=5.45..6.36, 6.5 across => R=3.25)
     bm_r = bmesh.new()
@@ -49,6 +145,20 @@ def build_body():
         a = math.tau * k / 12.0
         C.add_cyl(bm_r, (math.cos(a) * 3.12, math.sin(a) * 3.12, 6.18), 0.09, 0.07, 0.14, 6)
     C.make_obj("Roof", bm_r, "mn_brass")
+
+    # PulseLip: wide yellow-brass collar under the head that rises 0.6 m on 4 oiled-iron rods!
+    # Clips: pulse_warn (2.0 s, rise 0 -> +0.6 m), pulse (0.3 s, slam +0.6 -> 0 m)!
+    bm_pl = bmesh.new()
+    # Wide stepped flared brass ring sitting right above Roof (z=6.36..6.78 => world clearance below WorksFrame at 7.80!)
+    C.add_cyl(bm_pl, (0, 0, 0.20), 3.55, 3.38, 0.36, 36, mat_idx=0)
+    C.add_cyl(bm_pl, (0, 0, 0.42), 3.42, 3.18, 0.14, 36, mat_idx=0)
+    # 4 vertical steel guide rods descending into Roof (stay seated even at +0.60 m lift!)
+    for k in range(4):
+        ra = math.pi * 0.25 + math.pi * 0.5 * k
+        C.add_cyl(bm_pl, (math.cos(ra) * 2.45, math.sin(ra) * 2.45, -0.35), 0.14, 0.14, 1.15, 10, mat_idx=1)
+    pulse_lip = C.make_obj("PulseLip", bm_pl, loc=(0.0, 0.0, 6.38))
+    pulse_lip.data.materials.append(C.mat("mn_brass"))
+    pulse_lip.data.materials.append(C.mat("mn_oiled_iron"))
 
     # Card slot housing at Godot -Z (Blender +Y)
     bm_s = bmesh.new()
@@ -69,19 +179,15 @@ def build_body():
             broken = g_i < state * 2 + (1 if state == 3 else 0)
             if state == 3:
                 broken = True
-            # Cast brass gauge housing bezel + connecting manifold pipe up into Counter
             C.add_cyl(bm_frame, (gx, gy, gz), 0.42, 0.42, 0.24, 14, rot_euler=(math.pi * 0.5, 0, a - math.pi * 0.5))
             C.add_cyl(bm_frame, (gx, gy, 2.02), 0.10, 0.10, 0.42, 8)
             if not broken:
-                # Intact cream gauge dial + glass + warm glow + needle!
                 C.add_cyl(bm_dial, (math.cos(a) * 2.40, math.sin(a) * 2.40, gz), 0.34, 0.34, 0.04, 12,
                           rot_euler=(math.pi * 0.5, 0, a - math.pi * 0.5))
                 C.add_cyl(bm_glass, (math.cos(a) * 2.44, math.sin(a) * 2.44, gz), 0.35, 0.35, 0.04, 12,
                           rot_euler=(math.pi * 0.5, 0, a - math.pi * 0.5))
-                # Needle bar across face
                 C.add_box(bm_frame, (math.cos(a) * 2.46, math.sin(a) * 2.46, gz + 0.04), (0.04, 0.04, 0.24), rot_euler=(0, 0.45, a))
             else:
-                # Broken empty bezel with jagged glass splinters around rim!
                 for sp in range(3):
                     sa = math.tau * sp / 3.0 + 0.4
                     sx = gx + math.cos(sa) * 0.28 * (-math.sin(a))
@@ -98,7 +204,39 @@ def build_body():
     C.add_warning_lamp(counter, (0.0, 2.95, 5.75), name="WarningLamp", diameter=1.2, facing_godot_neg_z=True)
     C.add_warning_lamp(counter, (2.2, 1.95, 5.75), name="WarningLamp2", diameter=1.2, facing_godot_neg_z=True)
 
-    C.export_glb("mn_body.glb", export_anims=False)
+    # Body combat clips (exact durations from boss_mind_kit.glb!):
+    #   open (0.5 s = 15f), shut (0.5 s = 15f), stagger_open (0.5 s = 15f alias for open!)
+    #   pulse_warn (2.0 s = 60f: collar lifts +0.60 m on rods), pulse (0.3 s = 9f: collar slams down!)
+    for cname, open_a, open_b in (("open", False, True), ("stagger_open", False, True), ("shut", True, False)):
+        d = {}
+        for idx, (sh, left) in enumerate(shutters):
+            # Left 3 swing outward around Z (-82 deg = faces -Y -> swings left), right 3 swing +82 deg!
+            ang_open = math.radians(-84.0 if left else 84.0)
+            ra = ang_open if open_a else 0.0
+            rb = ang_open if open_b else 0.0
+            d[sh] = [(0, None, (0.0, 0.0, ra)), (7, None, (0.0, 0.0, (ra + rb) * 0.55)), (15, None, (0.0, 0.0, rb))]
+        # Tiny counter-rotation of brass WorksCogs while bay is opening/open!
+        d[works_cogs] = [(0, None, (0.0, 0.0, 0.0)), (15, None, (0.0, 0.0, 0.001))]
+        _make_nla_clip(cname, d)
+
+    _make_nla_clip("pulse_warn", {
+        pulse_lip: [
+            (0,  (0.0, 0.0, 6.38), None),
+            (30, (0.0, 0.0, 6.66), None),
+            (54, (0.0, 0.0, 6.98), None), # full +0.60 m lift!
+            (60, (0.0, 0.0, 6.98), None),
+        ]
+    })
+    _make_nla_clip("pulse", {
+        pulse_lip: [
+            (0, (0.0, 0.0, 6.98), None),
+            (3, (0.0, 0.0, 6.38), None), # sharp slam back down onto Roof!
+            (6, (0.0, 0.0, 6.44), None), # slight heavy iron rebound
+            (9, (0.0, 0.0, 6.38), None),
+        ]
+    })
+
+    C.export_glb("mn_body.glb", export_anims=True)
 
 
 def build_pillar():

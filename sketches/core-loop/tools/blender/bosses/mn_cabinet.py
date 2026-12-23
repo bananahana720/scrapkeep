@@ -25,11 +25,15 @@ def build_whole():
     C.add_box(bm, (0, 0, 1.72), (3.20, 1.18, 3.24), bevel=0.07)
     C.add_box(bm, (0, 0, 3.48), (3.60, 1.50, 0.36), bevel=0.06) # cornice seated solidly into body top!
     C.add_box(bm, (0, 0, 0.14), (3.50, 1.40, 0.28), bevel=0.04) # plinth seated at z=0
-    # Raised vertical pocket dividers on both long sides (+Y/-Y)
+    # Raised vertical & horizontal blue-grey painted iron pocket dividers on both long sides (+Y/-Y)
     for sgn in (-1.0, 1.0):
         for col in range(6):
             x = -1.50 + col * 0.60
-            C.add_box(bm, (x, sgn * 0.61, 1.74), (0.05, 0.09, 2.75))
+            C.add_box(bm, (x, sgn * 0.61, 1.74), (0.06, 0.10, 2.76))
+        for row in range(5):
+            z = 0.42 + row * 0.68
+            C.add_box(bm, (0.0, sgn * 0.61, z), (3.08, 0.09, 0.055))
+    # Corner rivets on plinth and cornice (blue-grey iron cabinet, NO wood!)
     C.make_obj("Frame", bm, "mn_iron")
 
     bm_c = bmesh.new()
