@@ -301,8 +301,6 @@
   {"at": [282,-100], "up_deg": 120.9, "wall_m": 41.5, "notch_m": 0, "wide_m": 7.4, "cone_m": 2.1, "bend": false},
   {"at": [-368,-246], "up_deg": -117, "wall_m": 45, "notch_m": 0, "wide_m": 6.1, "cone_m": 2.8, "bend": false},
   {"at": [-366,44], "up_deg": -121.6, "wall_m": 45, "notch_m": 0, "wide_m": 7.8, "cone_m": 2.9, "bend": false},
-  {"at": [288,170], "up_deg": 90.2, "wall_m": 43.4, "notch_m": 0, "wide_m": 9.2, "cone_m": 2.4, "bend": false},
-  {"at": [288,92], "up_deg": 90.2, "wall_m": 42.7, "notch_m": 0, "wide_m": 6.4, "cone_m": 2.3, "bend": false},
   {"at": [284,-34], "up_deg": 134.2, "wall_m": 45, "notch_m": 0, "wide_m": 6.3, "cone_m": 2.8, "bend": false},
   {"at": [276,18], "up_deg": 127.5, "wall_m": 45, "notch_m": 0, "wide_m": 8.4, "cone_m": 2, "bend": false},
   {"at": [-156,402], "up_deg": 7.2, "wall_m": 45, "notch_m": 0, "wide_m": 14.9, "cone_m": 1.4, "bend": false},
