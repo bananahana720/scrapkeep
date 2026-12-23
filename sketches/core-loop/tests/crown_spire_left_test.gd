@@ -122,7 +122,7 @@ func _cups() -> void:
 	var rim: float = (cups[0].global_transform * cups[0].get_aabb()).end.y
 	_t.check("his hand reaches down into his", low <= rim and _flat(cups[0].global_position).distance_to(_flat(warden.global_position)) < 1.0, "hand from %.2f, rim at %.2f" % [low, rim])
 	# The waist of a cup, where its ribs stand closest.
-	var waist := func(cup: Node3D) -> bool: return _touches(cup.global_position + Vector3(0, 0.6, 0), 2.6).any(func(body): return cup.get_parent().is_ancestor_of(body))
+	var waist := func(cup: Node3D) -> bool: return _touches(cup.global_position + Vector3(0, 0.6, 0), 2.6).any(func(body): return cup.owner.is_ancestor_of(body))
 	_t.check("an empty cup is solid", waist.call(cups[1]) and waist.call(cups[2]))
 	_t.check("the one he sits in lets the hook and the ball to him", not waist.call(cups[0]))
 	var hooked := 0
@@ -136,6 +136,10 @@ func _cups() -> void:
 		_game.player.reset_to(cups[1].global_position + Vector3.UP * 2.0)
 		await physics_frame
 	_t.check("a cup never closes round a ball", not waist.call(cups[1]))
+	var paint: Array = cups.map(func(cup): return cup.get_surface_override_material(0))
+	_game.ctx.calm = false
+	await _begin()
+	_t.check("the fight leaves the cups as they are painted", not null in paint and cups.map(func(cup): return cup.get_surface_override_material(0)) == paint)
 
 
 func _leg() -> void:

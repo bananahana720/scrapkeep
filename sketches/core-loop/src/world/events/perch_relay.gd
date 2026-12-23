@@ -84,7 +84,7 @@ var _carry
 var _rows
 var _terrain
 var _rig: Rig
-# The cups on the posts, where the park has raised them already.
+# The cups on the posts, where the park has raised them already. They stay the park's.
 var posts: Rig
 var _hidden: Array[Node3D] = []
 var _front := Vector3.INF
@@ -157,11 +157,10 @@ func _take_place() -> void:
 	var mark: Vector2 = map.beacon
 	_center = Vector3(mark.x, _terrain.height(mark.x, mark.y), mark.y)
 	_onward = _way_out(map)
-	_rig = posts if posts != null else Rig.new()
-	if _rig.get_parent() == null:
+	_rig = posts
+	if _rig == null:
+		_rig = Rig.new()
 		add_child(_rig)
-	else:
-		_rig.reparent(self)
 	for i in 4:
 		_shells.append(_rig.stone(-1 if i % 2 == 0 else 1, _center, i < 2))
 		_shells[-1].hide()

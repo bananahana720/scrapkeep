@@ -203,6 +203,9 @@ func release() -> void:
 		relay.restore()
 		relay.queue_free()
 		relay = null
+	if _posts != null:
+		_posts.queue_free()
+		_posts = null
 	carry.reset()
 	_pops.clear()
 	arcs.clear()
@@ -224,7 +227,7 @@ func _physics_process(delta: float) -> void:
 		_arc_left -= delta
 		if _arc_left <= 0.0:
 			arcs.clear()
-	if is_instance_valid(_posts):
+	if _posts != null:
 		var hand = ctx.flow.warden
 		_posts.hold(hand.global_position if is_instance_valid(hand) else Vector3.INF, ball)
 	bite_left = maxf(0.0, bite_left - delta)
