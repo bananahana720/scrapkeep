@@ -212,6 +212,12 @@ func hide_placeholder_body() -> void:
 		_kit.visible = false
 
 
+# A Warden that is part of its place is drawn there. Any other wears its body under itself.
+func figure() -> Array:
+	var drawn: Array = mount_driver.figure() if mount_driver != null and mount_driver.has_method("figure") else []
+	return drawn if not drawn.is_empty() else [self]
+
+
 func knock(_direction: Vector3, _force: float) -> void:
 	pass
 

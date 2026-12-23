@@ -8,6 +8,7 @@ const MossMornings := preload("res://src/core/moss_mornings.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const NextMorning := preload("res://src/ui/next_morning.gd")
 const MorningCard := preload("res://src/ui/morning_card.gd")
+const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const RunFacts := preload("res://src/core/run_facts.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -31,6 +32,8 @@ const T := preload("res://tests/support/t.gd")
 const DIR := "user://next_morning_test/"
 const PATH := DIR + "run.json"
 const DT := 0.02
+# The picture of what did it stands at most this far from its loop or arrow.
+const NEAR_PX := 130.0
 
 var _t := T.new("next_morning_test")
 var _game
@@ -122,6 +125,7 @@ func _run() -> void:
 	_t.eq("M1 a death makes one", LastDay.mornings(profile), 1)
 	_t.check("M1 the same run is not counted again", not LastDay.note_death(profile, first, "lobber", "", "x", Vector3.ZERO) and LastDay.mornings(profile) == 1)
 	_t.eq("M2 what did it is kept", LastDay.last_killer(profile), "chaser")
+	_t.check("M2 with its picture", LastDay.last_hit(profile)["foe"] == "chaser" and _morning.hit.foe == "chaser")
 	var place: Dictionary = LastDay.last_place(profile)
 	_t.check("M2 and where", place["map"] == String(_game.flow.stage_def().get("map", "")) and place["map"] != "" and place["at"].distance_to(spot) < 0.5,
 		"%s, ball %s" % [place, spot])
@@ -175,7 +179,7 @@ func _run() -> void:
 	_game.summary_latched = false
 	_game.screen_key(KEY_N)
 	_t.check("M4 and the page still starts a run", _game.flow.in_stage())
-	_culprit()
+	await _culprit()
 	await _from_a_later_park()
 	_game.flow.end_run_summary(true)
 	_t.check("M1 a won day is followed by a morning too, and leaves no killer", LastDay.mornings(profile) == 7 and LastDay.deaths(profile).size() == 6)
@@ -258,7 +262,7 @@ func _culprit() -> void:
 		var body = _game.combat.spawn_enemy("lobber", ball + Vector3(far, 2.0, 0.0))
 		made.append(body)
 	var hit = _morning.hit
-	hit.show_hit({"by": "lobber"}, {})
+	hit.show_hit({"by": "lobber", "foe": "lobber"}, {})
 	_t.check("M8 the nearest of its kind did it", made[1] != null and hit.place().is_equal_approx(made[1].global_position), str(hit.place()))
 	var cam := Camera3D.new()
 	root.add_child(cam)
@@ -266,6 +270,7 @@ func _culprit() -> void:
 	cam.look_at_from_position(made[1].global_position + Vector3(0.0, 2.0, 14.0), made[1].global_position)
 	var loop: Dictionary = hit.loop_on(cam, frame)
 	_t.check("M8 in the picture it gets a loop", not loop.is_empty())
+	_clear(cam, frame, "a loop")
 	var low := INF
 	var high := -INF
 	for view: MeshInstance3D in made[1].visual_root().find_children("*", "MeshInstance3D", true, false):
@@ -282,6 +287,7 @@ func _culprit() -> void:
 	_t.check("M8 behind the camera it gets none", hit.loop_on(cam, frame).is_empty())
 	cam.look_at_from_position(made[1].global_position + Vector3(0.0, 9.0, 4.0), made[1].global_position + Vector3(0.0, 3.0, 24.0))
 	_game.player.reset_to(made[1].global_position + Vector3(0.0, 0.0, 14.0))
+	_clear(cam, frame, "an arrow")
 	_t.check("M8 what stands behind is shown at the bottom, however the camera is tilted", hit.arrow_way(cam).y > 0.95, str(hit.arrow_way(cam)))
 	var under: Vector3 = _game.player.shown_position()
 	under.y = _game.ctx.terrain.ground_below(under) + 1.0
@@ -292,11 +298,43 @@ func _culprit() -> void:
 	var ground := Vector3(under.x, _game.ctx.terrain.ground_below(under), under.z)
 	_t.check("M8 what comes up under the ball gets a loop on the ground, wider than high", hit.kind == hit.FLOOR and not loop.is_empty()
 		and absf(loop["centre"].x - cam.unproject_position(ground).x) < 2.0 and loop["half"].x > loop["half"].y * 1.5, str(loop))
+	_clear(cam, frame, "a loop on the ground")
 	_t.check("M8 the other thing is let go", alone.all(func(view): return view.layers & hit.CutOut.LAYER == 0))
+	await _warden_seen(cam, frame)
+	hit.show_hit({"by": "a thing nobody knows"}, {})
+	_t.check("M8 what nobody can point at still has its picture, the plain one", hit.foe == "" and not hit.place().is_finite()
+		and FoeShapes.texture(hit.foe) == FoeShapes.texture(FoeShapes.NEUTRAL))
+	_clear(cam, frame, "nothing")
 	hit.clear()
 	_t.check("M8 afterwards the effects stand and fall with the game again", _game.presentation.vfx.process_mode == Node.PROCESS_MODE_INHERIT and hit.cut == null)
 	_t.check("M8 nothing is pointed at when nothing is known", not hit.place().is_finite())
 	cam.free()
+
+
+func _clear(cam: Camera3D, frame: Vector2, what: String) -> void:
+	var hit = _morning.hit
+	var piece := Rect2(hit.foe_at(cam, frame), Vector2.ZERO).grow(hit.foe_px(frame) * 0.5)
+	_t.check("M8 the picture beside %s is on the screen, clear of the mark and the ball" % what, Rect2(Vector2.ZERO, frame).encloses(piece)
+		and not piece.intersects(hit.mark_on(cam, frame)) and not piece.intersects(hit.ball_on(cam)),
+		"%s, mark %s, ball %s" % [piece, hit.mark_on(cam, frame), hit.ball_on(cam)])
+	_t.check("M8 and it stands close beside %s" % what, piece.grow(NEAR_PX).intersects(hit.mark_on(cam, frame)),
+		"%s, mark %s" % [piece, hit.mark_on(cam, frame)])
+
+
+# A Warden may be drawn by its place and not by its own body.
+func _warden_seen(cam: Camera3D, frame: Vector2) -> void:
+	var hit = _morning.hit
+	var warden = _game.combat.spawn_enemy("warden", _game.ctx.terrain.beacon_point(1))
+	await _frames(3)
+	_t.check("M8 the Dam's Warden is drawn by its winch", warden.figure().size() > 0 and not warden.figure().has(warden), str(warden.figure()))
+	hit.show_hit({"by": "warden", "foe": "dam"}, {"source": "warden", "by": warden, "from": warden.global_position})
+	var middle: Vector3 = warden.figure()[0].global_position
+	cam.look_at_from_position(middle + Vector3(0.0, -6.0, -45.0), middle)
+	var loop: Dictionary = hit.loop_on(cam, frame)
+	_t.check("M8 a Warden in the picture gets a loop round what is drawn of it", hit.cut != null and not loop.is_empty()
+		and loop["half"].y < frame.y * 0.45 and loop["centre"].distance_to(frame * 0.5) < 80.0, "%s, %s" % [hit.cut, loop])
+	_clear(cam, frame, "a Warden")
+	warden.queue_free()
 
 
 func _profiles() -> void:
@@ -317,6 +355,11 @@ func _profiles() -> void:
 	var again = Profile.new(path)
 	again.load_profile()
 	_t.check("M2 and they come back from the file", LastDay.mornings(again) == LastDay.KEPT + 3 and LastDay.places(again, "dam").size() == LastDay.KEPT)
+	var bare: Dictionary = again.days().duplicate(true)
+	for row in bare["ends"]:
+		row.erase("foe")
+	again.set_days(bare)
+	_t.check("M2 days from before the pictures load without one", LastDay.deaths(again).size() == LastDay.KEPT and LastDay.last_hit(again)["foe"] == "")
 	again.set_days({"mornings": "many", "ends": [1, {"by": 3}, {"by": "chaser", "map": "dam", "at": ["x", 0, 0]}], "run": 7})
 	_t.check("M2 a damaged one reads as never", LastDay.mornings(again) == 0 and LastDay.deaths(again).is_empty() and LastDay.last_killer(again) == "")
 

@@ -61,6 +61,8 @@ var death_cause := ""
 var death_tip := ""
 var _arrival := {}
 var _last_hit_source := ""
+# Names the picture of what dealt a blow: (source, body) to an id. Set by whoever draws it.
+var foe_of := Callable()
 var _victory_left := 0.0
 var victory_plan := Callable()
 var victory_veil := 0.0
@@ -1801,11 +1803,26 @@ func _engage() -> void:
 		show_start_card()
 
 
-func _landed_attack() -> String:
+# The blow that just landed, or an empty one.
+func _landed_blow() -> Dictionary:
 	var last = ctx.spawner.get("last_player_hit") if ctx.spawner != null else null
 	if not (last is Dictionary) or int(last.get("frame", -1)) != Engine.get_physics_frames() or String(last.get("source", "")) != _last_hit_source:
+		return {}
+	return last
+
+
+func _landed_attack() -> String:
+	return String(_landed_blow().get("attack", ""))
+
+
+# Asked while the thing that did it still stands.
+func _landed_foe() -> String:
+	if not foe_of.is_valid():
 		return ""
-	return String(last.get("attack", ""))
+	var body = _landed_blow().get("by")
+	if not is_instance_valid(body):
+		body = warden if is_instance_valid(warden) else null
+	return String(foe_of.call(_last_hit_source, body))
 
 
 func _on_player_died() -> void:
@@ -1818,7 +1835,7 @@ func _on_player_died() -> void:
 	ctx.player.set_frozen(true)
 	ctx.run.end_ride()
 	if store != null:
-		if LastDay.note_death(ctx.profile, ctx.run.run_id, _last_hit_source, _landed_attack(), "" if in_arena else String(stage_def().get("map", "")), ctx.player.shown_position()):
+		if LastDay.note_death(ctx.profile, ctx.run.run_id, _last_hit_source, _landed_attack(), "" if in_arena else String(stage_def().get("map", "")), ctx.player.shown_position(), _landed_foe()):
 			_save_profile("profile_day_save")
 		_end_run(false)
 		return

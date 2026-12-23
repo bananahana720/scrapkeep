@@ -29,6 +29,7 @@ var _handle := Node3D.new()
 var _arm := Node3D.new()
 var _extension: Node3D
 var _hanger: Node3D
+var _column: Node3D
 var _heat_ring: MeshInstance3D
 var _lamps: Array[Node3D] = []
 var _lenses: Array[MeshInstance3D] = []
@@ -159,8 +160,8 @@ func _pose_gate(open: bool, dt: float) -> void:
 
 
 func _tower() -> void:
-	var column := _mount(self, COLUMN)
-	_heat_ring = column.find_child("HeatRing", true, false)
+	_column = _mount(self, COLUMN)
+	_heat_ring = _column.find_child("HeatRing", true, false)
 	_heat_ring.material_override = _hot
 	_mount(_lid, BELL)
 	var core := _mount(_eye, CORE)
@@ -229,6 +230,11 @@ func build(w) -> void:
 	_danger.name = "Danger"
 	_danger.custom_aabb = AABB(Vector3(-0.5, 0, -0.5), Vector3(1, 3.5, 1))
 	pose(w, w.mount_driver)
+
+
+# The Warden itself, without its pool, steam and water.
+func figure() -> Array:
+	return [_column, _lid, _eye, _shutters, _arm]
 
 
 func pose(w, driver) -> void:

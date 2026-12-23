@@ -2,11 +2,13 @@ extends Control
 
 # On the held picture of a lost run: what did it keeps its colours, everything else steps back, and a loop is
 # drawn by hand round the whole of it. A thing out of the picture gets an arrow in the same stroke at the edge.
+# Beside the loop or the arrow stands the picture of the thing, clear of both and of the ball.
 # The camera stays where the player left it.
 
 const Palette := preload("res://src/core/palette.gd")
 const StopRing := preload("res://src/ui/stop_ring.gd")
 const CutOut := preload("res://src/ui/cut_out.gd")
+const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const LOOK := preload("res://assets/shaders/last_hit.gdshader")
 
 enum { NOBODY, BODY, FLOOR, SELF, AWAY }
@@ -36,8 +38,18 @@ const LOOP_OVER := 0.4
 const LOOP_TURN := TAU * 1.08
 const EDGE := 96.0
 const ARROW := 74.0
+# For a screen 900 high.
+const FOE_PX := 200.0
+const FOE_GAP := 14.0
+const FOE_EDGE := 24.0
+# Where the picture may stand: this many places on each of so many rings round the mark, each so much wider.
+const FOE_PLACES := 48
+const FOE_RINGS := 5
+const FOE_STEP := 30.0
 
 var kind := NOBODY
+# The picture of what did it, as the day was kept.
+var foe := ""
 var cut: CutOut
 var _game
 var _body: Node3D
@@ -47,6 +59,7 @@ var _hull := PackedVector3Array()
 var _spot := Vector3.INF
 var _reach := 0.0
 var _t := 0.0
+var _known := false
 var _rest: ColorRect
 var _look := ShaderMaterial.new()
 
@@ -56,6 +69,7 @@ func setup(game) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_look.shader = LOOK
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_rest = ColorRect.new()
 	_rest.material = _look
 	_rest.show_behind_parent = true
@@ -69,7 +83,9 @@ func show_hit(row: Dictionary, blow: Dictionary) -> void:
 	clear()
 	var source := String(row.get("by", ""))
 	_from = Vector3(blow["from"]) if source != "" and String(blow.get("source", "")) == source and blow.get("from") is Vector3 else Vector3.INF
-	_body = _culprit(source)
+	foe = String(row.get("foe", "")) if source != "" else ""
+	_body = _culprit(source, blow.get("by") if _from.is_finite() else null)
+	_known = source != ""
 	_measure(source)
 	_play_out(true)
 	_look_again()
@@ -79,6 +95,8 @@ func show_hit(row: Dictionary, blow: Dictionary) -> void:
 func clear() -> void:
 	_play_out(false)
 	kind = NOBODY
+	foe = ""
+	_known = false
 	_t = 0.0
 	_body = null
 	_from = Vector3.INF
@@ -156,8 +174,8 @@ func _measure(source: String) -> void:
 		if _body.has_method("stand_clear"):
 			_body.stand_clear()
 		var own = _body.get("radius")
-		var figure: Node = _body.visual_root() if _body.has_method("visual_root") else _body
-		_cut_out(figure, maxf(0.5, float(own)) if own is float else 1.0)
+		for root: Node in _body.figure() if _body.has_method("figure") else [_body]:
+			_cut_out(root, maxf(0.5, float(own)) if own is float else 1.0)
 	elif source in ITS_OWN:
 		kind = SELF
 		for root in _ball():
@@ -235,7 +253,9 @@ func _play_out(on: bool) -> void:
 
 
 # Several of a kind may stand about: the one that hit is the nearest to where the blow came from.
-func _culprit(source: String) -> Node3D:
+func _culprit(source: String, by) -> Node3D:
+	if is_instance_valid(by) and by is Node3D and by.is_inside_tree() and by.has_method("figure"):
+		return by
 	if source.begins_with("warden") and is_instance_valid(_game.flow.warden):
 		return _game.flow.warden
 	var origin: Vector3 = _from if _from.is_finite() else _game.ctx.player.shown_position()
@@ -250,18 +270,80 @@ func _culprit(source: String) -> Node3D:
 
 func _draw() -> void:
 	var cam := get_viewport().get_camera_3d()
-	if cam == null or _t < LOOP_AT_S or not place().is_finite():
+	if cam == null or _t < LOOP_AT_S or not _known:
 		return
 	var drawn := minf(1.0, (_t - LOOP_AT_S) / DRAW_S)
+	var px := foe_px(size)
+	FoeShapes.draw_on(self, foe, foe_at(cam, size), px, drawn)
+	if not place().is_finite():
+		return
 	var seen := loop_on(cam, size)
 	if not seen.is_empty():
 		_stroke(_ground_loop(cam, drawn) if kind == FLOOR else _loop(seen["centre"], seen["half"], drawn))
 		return
 	var way := arrow_way(cam)
-	var half := size * 0.5 - Vector2.ONE * EDGE
-	var tip := size * 0.5 + way * minf(half.x / maxf(absf(way.x), 0.001), half.y / maxf(absf(way.y), 0.001))
+	var tip := _tip(way, size)
 	_stroke(PackedVector2Array([tip - way * ARROW * 1.7, tip]))
 	_stroke(PackedVector2Array([tip - way.rotated(0.62) * ARROW, tip, tip - way.rotated(-0.62) * ARROW]))
+
+
+static func _tip(way: Vector2, frame: Vector2) -> Vector2:
+	var half := frame * 0.5 - Vector2.ONE * EDGE
+	return frame * 0.5 + way * minf(half.x / maxf(absf(way.x), 0.001), half.y / maxf(absf(way.y), 0.001))
+
+
+static func foe_px(frame: Vector2) -> float:
+	return maxf(FoeShapes.SMALL_BELOW, FOE_PX * minf(frame.x / 1600.0, frame.y / 900.0))
+
+
+# The part of the screen that the drawn loop or arrow takes, or the ball when nothing is pointed at.
+func mark_on(cam: Camera3D, frame: Vector2) -> Rect2:
+	if not place().is_finite():
+		return ball_on(cam)
+	var seen := loop_on(cam, frame)
+	var points := PackedVector2Array()
+	if seen.is_empty():
+		var way := arrow_way(cam)
+		var tip := _tip(way, frame)
+		points = [tip, tip - way * ARROW * 1.7, tip - way.rotated(0.62) * ARROW, tip - way.rotated(-0.62) * ARROW]
+	else:
+		points = _ground_loop(cam, 1.0) if kind == FLOOR else _loop(seen["centre"], seen["half"], 1.0)
+	var out := Rect2(points[0], Vector2.ZERO)
+	for at in points:
+		out = out.expand(at)
+	return out.grow(STROKE).intersection(Rect2(Vector2.ZERO, frame))
+
+
+func ball_on(cam: Camera3D) -> Rect2:
+	var ball: Vector3 = _game.ctx.player.shown_position()
+	var middle := cam.unproject_position(ball)
+	var far := middle.distance_to(cam.unproject_position(ball + cam.global_basis.x * BALL_REACH))
+	return Rect2(middle, Vector2.ZERO).grow(far)
+
+
+# The middle of the picture: as near as it can stand to the mark's side away from the ball, clear of both. In the
+# far corner when the mark fills the screen.
+func foe_at(cam: Camera3D, frame: Vector2) -> Vector2:
+	var half := foe_px(frame) * 0.5
+	var room := Rect2(Vector2.ZERO, frame).grow(-FOE_EDGE - half)
+	var mark := mark_on(cam, frame)
+	var ball := ball_on(cam)
+	var near := mark.grow(FOE_GAP + half)
+	var wish := Vector2(near.position.x if near.get_center().x < ball.get_center().x else near.end.x, near.get_center().y)
+	var best := Vector2.INF
+	for ring in FOE_RINGS:
+		var round_it := near.grow(ring * FOE_STEP)
+		for i in FOE_PLACES:
+			var way := Vector2.from_angle(TAU * i / FOE_PLACES)
+			way *= round_it.size * 0.5 / maxf(absf(way.x), absf(way.y))
+			var at := (round_it.get_center() + way).clamp(room.position, room.end)
+			var piece := Rect2(at, Vector2.ZERO).grow(half)
+			if at.distance_squared_to(wish) < best.distance_squared_to(wish) and not piece.intersects(mark) and not piece.intersects(ball):
+				best = at
+	if best.is_finite():
+		return best
+	var middle := ball.get_center()
+	return Vector2(room.position.x if middle.x > frame.x * 0.5 else room.end.x, room.position.y if middle.y > frame.y * 0.5 else room.end.y)
 
 
 static func _hand(turn: float) -> float:

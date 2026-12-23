@@ -8,6 +8,7 @@ extends CanvasLayer
 
 const MorningCard := preload("res://src/ui/morning_card.gd")
 const LastHit := preload("res://src/ui/last_hit.gd")
+const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const LastDay := preload("res://src/core/last_day.gd")
 const KeyGate := preload("res://src/ui/key_gate.gd")
 const MossMornings := preload("res://src/core/moss_mornings.gd")
@@ -61,6 +62,7 @@ func setup(game_ref) -> void:
 	hit = LastHit.new()
 	add_child(hit)
 	hit.setup(game)
+	game.flow.foe_of = FoeShapes.id_of
 	card = MorningCard.new()
 	add_child(card)
 	card.punched.connect(_stamp)

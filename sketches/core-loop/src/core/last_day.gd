@@ -9,15 +9,16 @@ const KEPT := 10
 
 
 # Books a day that ended with the ball broken, once, however often the same run reports it. `at` is the
-# ball's place in the park.
-static func note_death(profile, run_id: String, source: String, attack: String, map: String, at: Vector3) -> bool:
+# ball's place in the park, `foe` the picture of what did it.
+static func note_death(profile, run_id: String, source: String, attack: String, map: String, at: Vector3, foe := "") -> bool:
 	if not close(profile, run_id):
 		return false
 	var doc := _doc(profile)
 	var ends := deaths(profile)
 	for row in ends:
 		row.erase("place")
-	ends.append({"by": source, "attack": attack, "map": map, "at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(at.z, 0.1)]})
+	ends.append({"by": source, "attack": attack, "map": map, "foe": foe,
+		"at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(at.z, 0.1)]})
 	doc["ends"] = ends.slice(-KEPT)
 	profile.set_days(doc)
 	return true
@@ -40,7 +41,7 @@ static func mornings(profile) -> int:
 	return maxi(0, int(count)) if (count is int or count is float) and is_finite(float(count)) else 0
 
 
-# The last deaths, oldest first. Every row has `by`, `attack`, `map` and a Vector3 `place`.
+# The last deaths, oldest first. Every row has `by`, `attack`, `map`, `foe` ("" in an older save) and a Vector3 `place`.
 static func deaths(profile) -> Array:
 	var out := []
 	var kept = _doc(profile).get("ends", [])
@@ -51,7 +52,8 @@ static func deaths(profile) -> Array:
 		if not (at is Array) or at.size() != 3 or not at.all(func(v): return (v is float or v is int) and is_finite(float(v))):
 			continue
 		var whole: Dictionary = row.duplicate()
-		whole["attack"] = String(row["attack"]) if row.get("attack") is String else ""
+		for key in ["attack", "foe"]:
+			whole[key] = String(row[key]) if row.get(key) is String else ""
 		whole["place"] = Vector3(at[0], at[1], at[2])
 		out.append(whole)
 	return out

@@ -373,6 +373,11 @@ func visual_root() -> Node3D:
 	return _visual_parent()
 
 
+# The nodes that hold what the player sees of it.
+func figure() -> Array:
+	return [visual_root()]
+
+
 func crowd_model_root() -> Node3D:
 	return reaction_pivot
 
