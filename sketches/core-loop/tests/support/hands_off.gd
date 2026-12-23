@@ -36,7 +36,7 @@ func boot(tree: SceneTree) -> void:
 	game.flow.choose_class(0)
 
 
-func begin(hz: int, warden_awake: bool) -> void:
+func begin(hz: int, warden_awake: bool, kinds: Array = PACK) -> void:
 	Engine.physics_ticks_per_second = hz
 	Engine.max_physics_steps_per_frame = 8
 	game.ctx.calm = true
@@ -59,9 +59,9 @@ func begin(hz: int, warden_awake: bool) -> void:
 	game.player.reset_to(at)
 	game.run.set_max_hp(LIFE)
 	pack.clear()
-	for i in PACK.size():
-		var yaw := TAU * float(i) / PACK.size()
-		pack.append(game.combat.spawn_enemy(PACK[i], _on_ground(at + Vector3(sin(yaw), 0.0, cos(yaw)) * ARRIVE_M, 1.6),
+	for i in kinds.size():
+		var yaw := TAU * float(i) / kinds.size()
+		pack.append(game.combat.spawn_enemy(kinds[i], _on_ground(at + Vector3(sin(yaw), 0.0, cos(yaw)) * ARRIVE_M, 1.6),
 			"", Vector3.INF, 1.0e4))
 	if warden_awake:
 		game.events.enemy_struck.emit(game.flow.warden, "ram", 1.0)

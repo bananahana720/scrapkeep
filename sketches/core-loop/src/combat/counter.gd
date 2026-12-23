@@ -361,7 +361,7 @@ func _roam(to_ball: Vector3) -> Vector3:
 func _waiting_room() -> float:
 	if LandingBook.fight_cap() <= 0:
 		return 0.0
-	if attack_range > 0.0 and attack_range < PackPressure.WAIT_M and AttackBudget.has_room(self):
+	if attack_range > 0.0 and attack_range < PackPressure.WAIT_M and _rest <= 0.0 and AttackBudget.may_come_in(self):
 		return attack_range - 0.5
 	return PackPressure.WAIT_M
 

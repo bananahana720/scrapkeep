@@ -48,6 +48,7 @@ func _run() -> void:
 	WaitingPlaces.forget()
 	for case: String in ["a wall", "an edge", "water", "a block"]:
 		await _barred(case)
+	await _flooded()
 	# Last, because it leaves a way out open.
 	await _open_floor()
 	quit(_t.verdict())
@@ -161,6 +162,29 @@ func _barred(case: String) -> void:
 	var wrong := places.filter(func(p: Vector3) -> bool: return p == Vector3.INF or barred.call(p))
 	_t.check("%s: every place can be walked to" % case, wrong.is_empty(), str(wrong))
 	for node: Node in bodies + solids:
+		node.free()
+
+
+# Water wherever a place could be: they wade, and do not stand in a heap for want of dry ground.
+func _flooded() -> void:
+	WaitingPlaces.forget()
+	var wet := Wet.new()
+	wet.wet_west_of = INF
+	var ctx := Ctx.new()
+	ctx.terrain = wet
+	var ground := Ground.new(ctx)
+	var floor_body := _solid(Vector3(0.0, -1.0, 0.0), Vector3(200.0, 2.0, 200.0))
+	await physics_frame
+	await physics_frame
+	var ball := Vector3(0.0, 1.0, 0.0)
+	var bodies: Array = []
+	for i in 3:
+		var body := _body("chaser", Vector3(12.0, 1.0, 0.0))
+		body.terrain = ground
+		bodies.append(body)
+	var places := bodies.map(func(b: Body) -> Vector3: return _ask(b, ball))
+	_t.check("a flood: every one still has a place", places.all(func(p: Vector3) -> bool: return p != Vector3.INF), str(places))
+	for node: Node in bodies + [floor_body]:
 		node.free()
 
 

@@ -542,7 +542,9 @@ func _pack_approach(desired: Vector3) -> Vector3:
 
 
 func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
-	_move(delta, _pack_approach(_give_room(_toward(_intercept(lead)))))
+	var own := _to_place()
+	_move(delta, _give_room(own) if own != Vector3.INF else _pack_approach(_give_room(
+		WaitingPlaces.spread(self, _toward(_intercept(lead)), _pace()))))
 	if lod_tier != LodTier.NEAR:
 		AttackBudget.withdraw(self)
 		return
@@ -559,7 +561,9 @@ func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
 
 
 func _flank(delta: float, to_ball: Vector3) -> void:
-	_move(delta, _give_room(_toward(_flat(_flank_point() - global_position))))
+	var own := _to_place()
+	_move(delta, _give_room(own if own != Vector3.INF else
+		WaitingPlaces.spread(self, _toward(_flat(_flank_point() - global_position)), _pace())))
 	var ahead := _flat(PackPressure.predict(target, FLANK_CALL_S) - global_position)
 	var coming: bool = target.planar_velocity().dot(-to_ball) > 0.0
 	if _rest <= 0.0 and ahead.length() < LUNGE_RANGE and coming and is_on_floor() and _knocked_speed() < 1.0:
@@ -569,6 +573,14 @@ func _flank(delta: float, to_ball: Vector3) -> void:
 			pressure_cue.emit("flank_call", global_position, PackPressure.PRESSURE_CUE_S + WINDUP)
 	else:
 		AttackBudget.withdraw(self)
+
+
+# The way to its own place for a chaser that would cut ahead of a rolling ball but has no turn in
+# sight, beside an awake Warden or boss. INF when it may go.
+func _to_place() -> Vector3:
+	if LandingBook.fight_cap() <= 0 or (_rest <= 0.0 and AttackBudget.may_come_in(self)):
+		return Vector3.INF
+	return WaitingPlaces.toward(self, _ball(), PackPressure.WAIT_M + 0.5, _pace())
 
 
 # Beside an awake Warden or boss a chaser makes for its own place on the ring, and

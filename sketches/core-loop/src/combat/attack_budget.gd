@@ -20,6 +20,10 @@ const VOLLEY_META := "attack_budget_volley"
 const PACK_META := "pack_seq"
 const CLOCKED_OUT_META := "clocked_out_until"
 const HOLD_MOST_S := 3.0
+# How long one that has left the waiting ring has to get its turn before it gives way to the next, and
+# how long ago it may last have asked and still count as out there.
+const COME_IN_S := 3.0
+const COME_IN_LAPSE_S := 0.5
 const ALLY_ATTACKING := "ally_attack_budget"
 const ALLY_WAITING := "ally_attack_budget_wait"
 const ALLY_LAST_META := "ally_attack_budget_last"
@@ -33,6 +37,7 @@ static var _spatial_query := Callable()
 static var _head_cache := {}
 static var _volley_count := 0
 static var _hold_until := -INF
+static var _coming_in := {}
 
 
 static func _reset() -> void:
@@ -40,6 +45,7 @@ static func _reset() -> void:
 	_head_cache.clear()
 	_volley_count = 0
 	_hold_until = -INF
+	_coming_in.clear()
 	LandingBook._reset()
 	WaitingPlaces._reset()
 
@@ -48,6 +54,7 @@ static func reset_tree(tree: SceneTree) -> void:
 	_head_cache.clear()
 	_volley_count = 0
 	_hold_until = -INF
+	_coming_in.clear()
 	LandingBook._reset()
 	WaitingPlaces._reset()
 	if tree == null:
@@ -137,13 +144,47 @@ static func _fight_room(unit: Node, tree: SceneTree) -> bool:
 	return busy.has(unit.get_instance_id()) or busy.size() < cap
 
 
-# Whether one more would be let in now. A machine that has to be close to strike
-# only comes close while this holds.
-static func has_room(unit: Node) -> bool:
+# Whether a machine may leave the waiting ring to get near the ball: one that cuts ahead of it, or has
+# to be close to strike. Ask each step while it wants to. Beside an awake Warden or boss no more are out
+# at once than there are turns free, so the others do not all run at the same spot behind them.
+static func may_come_in(unit: Node) -> bool:
 	if not unit.is_inside_tree() or _off(unit):
 		return true
 	var tree := unit.get_tree()
-	return cap_for(unit) - attackers(tree) > 0 and _fight_room(unit, tree)
+	var free := cap_for(unit) - attackers(tree)
+	var cap := LandingBook.fight_cap()
+	if cap <= 0:
+		return free > 0
+	var busy := at_the_ball(tree)
+	var id := unit.get_instance_id()
+	if busy.has(id):
+		return true
+	free = mini(free, cap - busy.size())
+	var now := Engine.get_physics_frames()
+	var span := ceili(COME_IN_S * Engine.physics_ticks_per_second)
+	var lapse := ceili(COME_IN_LAPSE_S * Engine.physics_ticks_per_second)
+	for other in _coming_in.keys():
+		if busy.has(other) or now - int(_coming_in[other].seen) > lapse:
+			_coming_in.erase(other)
+	var mine: Dictionary = _coming_in.get(id, {})
+	# One that had its time and got no turn stays out of the way as long again.
+	if not mine.is_empty():
+		mine.seen = now
+		if now - int(mine.since) >= span * 2:
+			_coming_in.erase(id)
+			mine = {}
+		elif now - int(mine.since) >= span:
+			return false
+	var ahead := 0
+	for other in _coming_in:
+		if other == id:
+			break
+		ahead += int(now - int(_coming_in[other].since) < span)
+	if ahead >= free:
+		return false
+	if mine.is_empty():
+		_coming_in[id] = {"since": now, "seen": now}
+	return true
 
 
 # `lead` is the seconds from starting this attack to the earliest it can hurt.
