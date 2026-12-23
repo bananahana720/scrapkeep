@@ -59,6 +59,8 @@ func _run() -> void:
 	w.terrain.build(w)
 	w.terrain.use(1)
 	roof = w.terrain.cave_roof(ID)
+	if "--plant-open" in OS.get_cmdline_user_args():
+		_open_hole.call_deferred()
 	var sides: StaticBody3D = roof.sides
 	var shape := sides.get_child(1) as CollisionShape3D
 	t.check("under the whole lid the sides are not solid", shape.disabled)
@@ -75,6 +77,9 @@ func _run() -> void:
 	for bearing: String in BEARINGS:
 		var way: Vector2 = BEARINGS[bearing]
 		var half := absf(way.dot(HALF))
+		# Standing on the lid by the edge as it goes.
+		var rest := await _trial("rest " + bearing, CENTRE + way * (half - 1.5), Vector2.ZERO, true)
+		t.check("%s: never under the ground" % rest.label, rest.under == 0, str(rest))
 		for speed: float in SPEEDS:
 			var label := "%s at %d" % [bearing, int(speed)]
 			# Across the lid while it sinks: from the far half, so that the side ahead is well down when the ball is there.
@@ -95,7 +100,12 @@ func _ground(at: Vector2) -> float:
 	return w.terrain.height(at.x, at.y)
 
 
-# Two seconds of a ball that nobody steers. `slowest` is its least speed over the first second and a half, in which it
+# The sides stay in the tree for what reads them, and stop nothing.
+func _open_hole() -> void:
+	roof.sides.collision_layer = 0
+
+
+# Three seconds of a ball that nobody steers. `slowest` is its least speed over the first second and a half, in which it
 # meets the side ahead; `under` counts the ticks it spent below the ground.
 func _trial(label: String, from: Vector2, velocity: Vector2, sinking: bool) -> Dictionary:
 	EventGround.lower_roof(roof, 0.0 if sinking else DEPTH_M)
@@ -108,7 +118,7 @@ func _trial(label: String, from: Vector2, velocity: Vector2, sinking: bool) -> D
 	var lowest := INF
 	var under := 0
 	var left := false
-	for tick in hz * 2:
+	for tick in hz * 3:
 		if sinking:
 			EventGround.lower_roof(roof, DEPTH_M * clampf(float(tick) / hz / FILL_S, 0.0, 1.0))
 		await physics_frame

@@ -8,12 +8,14 @@ const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 
 # How far the broken edge stands into the hole, and how much ground a side takes from there down to the floor.
 const LIP_M := Vector2(0.3, 1.5)
-const BANK_M := Vector2(1.6, 2.4)
+const BANK_M := Vector2(2.8, 3.8)
 const RAMP_M := 7.0
 # A lip hangs this far under the ground, and a foot goes this far into the floor, so that neither leaves a slit.
 const LIP_UNDER_M := 0.02
 const FOOT_UNDER_M := 0.15
-const LEDGE_JITTER := 0.25
+# How far across the side each ledge stands, and how far down it, as shares.
+const LEDGES := [Vector2(0.2, 0.45), Vector2(0.5, 0.8)]
+const LEDGE_JITTER := 0.12
 const BREAK_M := 0.9
 const LIES_WITHIN_M := 2.0
 const RUBBLE_SHARE := 0.6
@@ -99,9 +101,10 @@ static func _profile(lid, at: Vector2, inward: Vector2, ramp: Vector2i, ramp_m: 
 		runs.append(Vector2(LIP_M.x, ramp_m) if on_ramp else Vector2(lip, bank))
 	var eased := runs.any(func(run): return run.y == ramp_m)
 	var steps := [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]
-	for ledge in 2:
-		var across := 0.3 + 0.4 * ledge + LEDGE_JITTER * (_chance(at, 7 + ledge) - 0.5)
-		var sunk := 0.3 + 0.4 * ledge + LEDGE_JITTER * (_chance(at, 9 + ledge) - 0.5)
+	# Steep under the lip and easing to the floor, so that a fast ball is turned upward and not stopped.
+	for ledge in LEDGES.size():
+		var across: float = LEDGES[ledge].x + LEDGE_JITTER * (_chance(at, 7 + ledge) - 0.5)
+		var sunk: float = LEDGES[ledge].y + LEDGE_JITTER * (_chance(at, 9 + ledge) - 0.5)
 		steps.append([1.0, across, across if eased else sunk])
 	steps.append([1.0, 1.0, 1.0])
 	var out := PackedVector3Array()
