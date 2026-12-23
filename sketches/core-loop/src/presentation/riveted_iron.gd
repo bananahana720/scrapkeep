@@ -100,7 +100,7 @@ func tone(rivets: Rivets, paint: Paint, open := 1.0) -> Color:
 	return Color(_dice.randf(), rivets / 8.0, open * daylight, paint / 8.0)
 
 
-## The same plate on the outside of a channel, which opens up once the lens is out there and the ball is not.
+## The same plate on the outside of a channel, which OpenShell opens up.
 static func shell(look: Color) -> Color:
 	return Color(look.r, look.g + SHELL / 8.0, look.b, look.a)
 

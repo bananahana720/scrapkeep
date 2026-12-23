@@ -32,6 +32,8 @@ global uniform float water_flow_scale;
 // How far this wall has faded out from between the lens and the ball, and the height below which it stays
 // (src/presentation/standing_wall.gd).
 uniform vec2 stands_aside = vec2(0.0);
+// How far the outside of this channel has opened up (src/presentation/open_shell.gd).
+uniform float shell_open = 0.0;
 
 const float TILE = 4.0;
 const float RIVET = 0.025;
@@ -114,14 +116,15 @@ bool stood_aside(vec3 at, vec2 pixel) {
 	return gone > fract(52.982 * fract(dot(pixel, vec2(0.06711, 0.00584))));
 }
 
-// The outside of a channel is seen only by a lens that a bend carried out over the wall. With the ball inside, all of it
-// that is nearer than the ball opens up. The top of the lip is no part of it and stays, so the wall's line is still read.
+// Of an open channel's outside, what is nearer than the ball and turned away from it is gone. The top of the lip is no
+// part of it and stays, so the wall's line is still read.
 bool shell_cut(vec3 eye, vec3 normal, mat4 view, vec2 pixel) {
 	vec3 ball = (view * vec4(horde_sight_ball.xyz, 1.0)).xyz;
-	if (horde_sight_ball.w <= 0.0 || ball.z >= -0.1 || dot(ball - eye, normal) > -0.4 * horde_sight_ball.w) {
+	if (shell_open <= 0.0 || horde_sight_ball.w <= 0.0 || ball.z >= -0.1 || dot(ball - eye, normal) > -0.4 * horde_sight_ball.w) {
 		return false;
 	}
-	return smoothstep(0.88, 1.15, eye.z / ball.z) <= fract(52.982 * fract(dot(pixel, vec2(0.06711, 0.00584))));
+	float gone = shell_open * (1.0 - smoothstep(0.88, 1.15, eye.z / ball.z));
+	return gone > fract(52.982 * fract(dot(pixel, vec2(0.06711, 0.00584))));
 }
 
 void fragment() {
