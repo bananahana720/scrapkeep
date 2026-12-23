@@ -19,11 +19,11 @@
 #define SHOT 2
 #define LANE 3
 #define SHOVE 4
+#define LAMPLIT 10
 #define RING_FRONT 5
 #define SWEEP 6
 #define DASHED 7
 #define GATHER 8
-#define LAMPLIT 10
 
 // Metres from one slanted bar to the next.
 uniform float bar_pitch = 1.19;
