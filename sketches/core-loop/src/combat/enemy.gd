@@ -189,6 +189,9 @@ var _struck_from := Vector3.ZERO
 var _struck_tick := -1
 var _last_inst_edge := Vector4.ZERO
 var _plain_meshes: Array[MeshInstance3D] = []
+# Whether this hit may lift the body (HitEdge), and the physics frame of the last one.
+var _lifts := false
+var _last_hit_frame := -1000000
 # How long the strike's red light still burns after its blow cost the ball something.
 var _strike_held := 0.0
 var _dead := false
@@ -907,6 +910,11 @@ func flash() -> void:
 		return
 	_hit_profile = profile
 	_hit_from = _struck_from if _struck_tick == Engine.get_physics_frames() else Vector3.ZERO
+	# Held fire lifts a body once, at the first hit after a quiet spell, so it never flickers.
+	var frame := Engine.get_physics_frames()
+	if frame != _last_hit_frame:
+		_lifts = frame - _last_hit_frame >= FlashGuard.MIN_PERIOD * Engine.physics_ticks_per_second
+		_last_hit_frame = frame
 	_flash = 1.0
 	soa_dirty = true
 	_paint_flash()
@@ -1321,6 +1329,7 @@ func reset_for_pool() -> void:
 	_rally_left = 0.0
 	_flash = 0.0
 	_hit_profile = SOLO_HIT
+	_last_hit_frame = -1000000
 	_strike_frames = 0
 	_last_inst_energy = -1.0
 	_soaked_left = 0.0
@@ -1825,7 +1834,8 @@ func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, 
 			if edge.w > HitEdge.CUE - 0.5:
 				HitEdge.light([gi], Vector3.ZERO, emit_col, part_energy / HitEdge.LIGHT, edge.w)
 			elif edge.w > 0.0:
-				HitEdge.light([gi], Vector3(edge.x, edge.y, edge.z), flash_col, part_fv.w, edge.w)
+				var lift := _hit_lift() if edge.w == HitEdge.HIT else 0.0
+				HitEdge.light([gi], Vector3(edge.x, edge.y, edge.z), flash_col, part_fv.w, edge.w, lift)
 			else:
 				HitEdge.clear([gi])
 			var gid := gi.get_instance_id()
@@ -1912,12 +1922,19 @@ func wear_edge_on(model: Node, paints: Array) -> void:
 	_plain_meshes = HitEdge.wearing(model, paints)
 
 
+# Reduced flashing keeps the edge alone.
+func _hit_lift() -> float:
+	if not _lifts or _flash <= 0.0 or FlashGuard.on:
+		return 0.0
+	return HitEdge.lift_at((1.0 - _flash) * _hit_profile.x)
+
+
 func _light_plain(from: Vector3, color: Color, strength: float, kind: float) -> void:
 	if _material == null:
 		return
 	if _plain_meshes.is_empty() or not is_instance_valid(_plain_meshes[0]):
 		_plain_meshes = HitEdge.wearing(self, [_material])
-	HitEdge.light(_plain_meshes, from, color, strength, kind)
+	HitEdge.light(_plain_meshes, from, color, strength, kind, _hit_lift() if kind == HitEdge.HIT else 0.0)
 
 
 func flash_amount() -> float:
