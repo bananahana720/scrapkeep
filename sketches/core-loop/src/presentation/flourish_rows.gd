@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Roster := preload("res://src/combat/roster.gd")
+
 const SEEN_PREFIX := "flourish:"
 const MAX_SECONDS := 6.0
 const MAX_SHORT_SECONDS := 2.5
@@ -30,12 +32,19 @@ const ROWS := {
 		"short": [
 			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "KLANG", "anchor": "cage"},
 		]},
-	"flume_warden_reveal": {"priority": 2,
+	"gate_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 1, "warden": ["reactor", ""],
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Hook the yellow ring"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Counts to three, then pours"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Hook the yellow ring"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Counts to three, then pours"]},
+		]},
+	"flume_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 1, "warden": ["reactor", "meltdown"],
+		"full": [
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": [["Same water, round and round", "Nobody told it the water's gone", "Very proud of its last puddle"]]},
+		],
+		"short": [
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Floor floods? Ride the wall"]},
 		]},
 	"bowl_handoff": {"priority": 1,
 		"full": [
@@ -121,12 +130,19 @@ const ROWS := {
 		"short": [
 			{"kind": "stamp", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 1.8, "text": "BENCH OPEN"},
 		]},
-	"swarm_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2,
+	"swarm_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2, "warden": ["swarm", ""],
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["HIVE WARDEN", "Ore skip: slam it"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Ore skip: slam it"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["HIVE WARDEN", "Ore skip: slam it"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Ore skip: slam it"]},
+		]},
+	"lamp_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2, "warden": ["swarm", "brood"],
+		"full": [
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Put its lamp out"]},
+		],
+		"short": [
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Put its lamp out"]},
 		]},
 	"kest_freed": {"priority": 2, "pilot": "kest", "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
 		"full": [
@@ -192,12 +208,19 @@ const ROWS := {
 		"short": [
 			{"kind": "stamp", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 1.8, "text": "LINES RIGGED"},
 		]},
-	"hand_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 3,
+	"hand_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 3, "warden": ["mind", ""],
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["MIND WARDEN", "Watches your habits"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Keeps the town level"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["MIND WARDEN", "Watches your habits"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Keeps the town level"]},
+		]},
+	"crown_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 3, "warden": ["mind", "choir"],
+		"full": [
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Collects lightning. Never spent any"]},
+		],
+		"short": [
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Collects lightning. Never spent any"]},
 		]},
 	"tally_freed": {"priority": 2, "pilot": "tally", "on": "rescue", "world_id": 3, "quests": ["isles", "tally"],
 		"full": [
@@ -240,8 +263,23 @@ static func priority(id: String) -> int:
 	return int(row(id).get("priority", 0))
 
 
+# A Warden's card is headed with the name its plate shows; the row holds only what stands under it.
 static func pieces(id: String, short: bool) -> Array:
-	return row(id).get("short" if short else "full", [])
+	var list: Array = row(id).get("short" if short else "full", [])
+	var warden: Array = row(id).get("warden", [])
+	if warden.is_empty():
+		return list
+	list = list.duplicate(true)
+	for piece in list.filter(func(p): return p.has("card")):
+		piece.card.push_front(Roster.warden_name(warden[0], warden[1]).to_upper())
+	return list
+
+
+static func reveal_of(family: String, variant: String) -> String:
+	for id in ROWS:
+		if row(id).get("warden", []) == [family, variant]:
+			return id
+	return ""
 
 
 static func length(id: String, short: bool) -> float:
@@ -274,6 +312,9 @@ static func resolve(id: String, short: bool, run_seed: int) -> Array:
 	for i in list.size():
 		var piece: Dictionary = list[i].duplicate(true)
 		var salt := "%s:%d" % [id, i]
+		if piece.has("card"):
+			for j in piece.card.size():
+				piece.card[j] = String(pick(piece.card[j], run_seed, "%s:card%d" % [salt, j]))
 		if piece.has("text"):
 			piece.text = String(pick(piece.text, run_seed, salt))
 		if piece.has("texts"):
@@ -288,9 +329,9 @@ static func resolve(id: String, short: bool, run_seed: int) -> Array:
 static func lines(id: String) -> Array:
 	var out: Array = []
 	for form in ["full", "short"]:
-		for piece in row(id).get(form, []):
+		for piece in pieces(id, form == "short"):
 			for field in piece.get("card", []):
-				out.append(field)
+				out.append_array(field if field is Array else [field])
 			for key in ["text", "texts"]:
 				if not piece.has(key):
 					continue

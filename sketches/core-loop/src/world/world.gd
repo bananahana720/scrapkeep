@@ -4,6 +4,7 @@ signal rogue_changed
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
@@ -28,6 +29,7 @@ const BeatWatch := preload("res://src/world/beat_watch.gd")
 const TickWatch := preload("res://src/world/tick_watch.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
+const WishThing := preload("res://src/world/wish_thing.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const CraftTurns := preload("res://src/core/craft_turns.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
@@ -120,6 +122,7 @@ var bowl_approach: Node3D
 var beat_watch: BeatWatch
 var tick_watch: TickWatch
 var rescue
+var wish
 var layer := ""
 var swap_log: Array[Dictionary] = []
 var breach
@@ -275,6 +278,9 @@ func setup(ctx_ref, staged := false) -> void:
 	rescue = RescueSites.new()
 	ctx.root.add_child(rescue)
 	rescue.setup(ctx, interact)
+	wish = WishThing.new()
+	ctx.root.add_child(wish)
+	wish.setup(ctx)
 	locks = StageLocks.new()
 	ctx.root.add_child(locks)
 	locks.setup(ctx)
@@ -521,6 +527,8 @@ func warden_chunk_loose() -> bool:
 
 
 func _on_stage_content_cleared(reason: String) -> void:
+	if is_inside_tree():
+		OffShift.clear(get_tree())
 	if reason == "arena":
 		_loose_chunk = warden_chunk_loose()
 	cinder_heat.unbind_field()
@@ -553,6 +561,10 @@ func _on_stage_content_cleared(reason: String) -> void:
 	view.clear()
 	vault = null
 	_vault_pending = false
+	# A run continued at a boss comes here straight from the title, with the first park still loaded. It would keep one of
+	# the two ground pictures, and the park after the boss would have none.
+	if reason == "arena" and terrain.stage != ctx.run.stage:
+		terrain.use(ctx.run.stage)
 	terrain.park_all()
 	if _pressure > 0.0:
 		ctx.events.pressure_changed.emit(0.0)
@@ -611,7 +623,18 @@ func _host_destructibles(map) -> void:
 func _wake_false_lamp(kind: String, at: Vector3) -> Node3D:
 	if ctx.spawner == null or ctx.calm:
 		return null
-	return ctx.spawner.spawn_enemy(kind, at + Vector3.UP)
+	var stage := int(ctx.run.stage)
+	var world_num: int = director.world if director != null else int(ctx.stages.world_of(stage))
+	if not PackMuster.lives(kind, world_num, stage):
+		return null
+	var ranks := PackMuster.form([kind], world_num, stage)
+	if ranks.is_empty():
+		return null
+	var rank: Dictionary = ranks[0].duplicate()
+	rank["lead"] = false
+	rank["size"] = 1.0
+	rank["nth"] = 0
+	return PackMuster.send(ctx.spawner, rank, at + Vector3.UP)
 
 
 func _on_enemy_dressed(enemy: Node3D, _kind: String) -> void:

@@ -26,8 +26,24 @@ class Ground:
 		return func(x: float, z: float, up: float): return Vector3(x, up, z)
 
 
+class Flow:
+	func in_play() -> bool:
+		return true
+
+
+# A ball so far away that he goes on with his work.
+class Ball:
+	func shown_position() -> Vector3:
+		return Vector3(0.0, 0.0, 5000.0)
+
+	func planar_velocity() -> Vector3:
+		return Vector3.ZERO
+
+
 class Context:
 	var events := Events.new()
+	var flow := Flow.new()
+	var player := Ball.new()
 	var terrain := Ground.new()
 	var run = null
 	var profile = null
@@ -49,6 +65,9 @@ func _run() -> void:
 		at_work.put_to_work(Jobs.row(map), whole)
 		if _t.check("%s: he has his furniture and his lantern" % map, at_work.mind != null and _lantern_burns(at_work)):
 			_t.eq("%s: he does his own job" % map, at_work.mind.moves, Jobs.JOBS[Jobs.row(map).job].hooked)
+			if Jobs.row(map).has("walks_to"):
+				var way := _walks(at_work)
+				_t.check("%s: he goes along his way" % map, way > 1.0, "%.2f m" % way)
 		at_work.free()
 		for path in whole:
 			_stands_without(map, whole, path)
@@ -70,6 +89,7 @@ func _stands_without(map: String, whole: Dictionary, path: String) -> void:
 		at_work.free()
 		return
 	_t.check("and no lantern hangs in the air", not _lantern_burns(at_work))
+	_t.eq("and nothing of his furniture stands around", at_work.get_children().filter(func(child: Node): return child is not OmniLight3D), [at_work.figure])
 	var seen := []
 	for i in 90 * 12:
 		var before: float = 5.0 - i / 90.0
@@ -78,6 +98,7 @@ func _stands_without(map: String, whole: Dictionary, path: String) -> void:
 			at_work.figure.play(move)
 			seen.append(move)
 	_t.check("and salutes once as you go by", seen.count("desk_salute") == 1, str(seen))
+	_t.eq("and does not walk off", _walks(at_work), 0.0)
 	at_work.free()
 
 
@@ -86,6 +107,14 @@ func _at_work() -> AtWork:
 	root.add_child(at_work)
 	at_work.setup(Context.new())
 	return at_work
+
+
+# How far he gets in three seconds.
+func _walks(at_work: AtWork) -> float:
+	var from := at_work.figure.global_position
+	for i in 30:
+		at_work._process(0.1)
+	return from.distance_to(at_work.figure.global_position)
 
 
 func _lantern_burns(at_work: AtWork) -> bool:

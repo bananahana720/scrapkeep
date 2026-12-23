@@ -12,6 +12,7 @@ const Breath := preload("res://src/world/camp_breath.gd")
 const Horizon := preload("res://src/world/camp_horizon.gd")
 const Progress := preload("res://src/core/progress.gd")
 const Fence := preload("res://src/world/camp_fence.gd")
+const Stove := preload("res://src/world/camp_stove.gd")
 const Fetch := preload("res://src/world/camp_fetch.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
@@ -39,6 +40,7 @@ const FEATURES: Array = [
 	preload("res://src/world/camp_skee.gd"),
 	preload("res://src/ui/camp_scrapbook.gd"),
 	preload("res://src/world/camp_company.gd"),
+	preload("res://src/world/camp_wish.gd"),
 ]
 
 const GLB_DIR := "res://assets/models/camp/"
@@ -56,6 +58,7 @@ const CREW_LOOK_RADIUS := 18.0
 const PET_LOOK_RADIUS := 11.0
 const BOOST_REACT_SPEED := 18.0
 const REACT_RADIUS_M := 16.0
+const FAR_LAND_PART := 0.08
 const REACT_COOLDOWN_S := 2.0
 const QUIP_HOLD_S := 2.2
 const QUIP_PER_WORD_S := 0.28
@@ -108,6 +111,7 @@ var yard: Yard
 var gate: Gate
 var breath: Breath
 var fence: Fence
+var stove: Stove
 var horizon: Horizon
 var _to_build: Array[Callable] = []
 var _read: Array[Resource] = []
@@ -117,6 +121,7 @@ var _crew := {}
 var _react_cooldowns := {}
 var _life_clock := 0.0
 var _quipped := {}
+var _asks := {}
 var _pair_played_this_walk := false
 var _quip: Control
 var _quip_tile
@@ -353,9 +358,11 @@ func enter_walk() -> void:
 	if game.has_method("gate_label"):
 		set_label("gate", game.gate_label())
 	gate.open()
+	stove.rest()
 	fence.mend()
 	walks += 1
 	_quipped.clear()
+	_asks.clear()
 	_quip_rest = 0.0
 	_pair_played_this_walk = false
 	_cached_journal_pages_ready = false
@@ -478,7 +485,7 @@ func _step_camp_life(delta: float) -> void:
 			_react_cooldowns["pet"] = REACT_COOLDOWN_S
 			_pet_react()
 
-	_step_boots(delta, visitor, motion_on)
+	stove.step(delta, _life_clock, visitor.distance_to(yard.places["stove"].position), motion_on)
 	for cid in _crew:
 		var figure: Node3D = _crew[cid]
 		if not is_instance_valid(figure) or not figure.visible:
@@ -491,18 +498,6 @@ func _step_camp_life(delta: float) -> void:
 		if boost_now and flat_d <= CREW_LOOK_RADIUS and float(_react_cooldowns.get(cid, 0.0)) <= 0.0:
 			_react_cooldowns[cid] = REACT_COOLDOWN_S
 			_crew_perk_up(cid, "boost")
-
-
-# Moss's foot keeps time under the generator, and stops when a ball rolls up.
-func _step_boots(delta: float, visitor: Vector3, motion_on: bool) -> void:
-	var near := visitor.distance_to(yard.point("generator", "wrench")) < CREW_LOOK_RADIUS * 0.5
-	for k in yard.boots.size():
-		var side := -1.0 if k == 0 else 1.0
-		var want := side * (-0.05 if near else -0.28)
-		var tap := 0.16 * pow(maxf(0.0, sin(_life_clock * 6.4)), 3.0) if motion_on and not near and k == 1 and fmod(_life_clock, 9.0) > 2.6 else 0.0
-		var boot: Node3D = yard.boots[k]
-		boot.rotation.z = lerpf(boot.rotation.z, want, 1.0 - exp(-7.0 * delta))
-		boot.rotation.x = lerpf(boot.rotation.x, tap, 1.0 - exp(-24.0 * delta))
 
 
 func notify_purchase(at := Vector3.INF) -> int:
@@ -618,7 +613,8 @@ func _on_fence_broke(_panel: int, at: Vector3) -> void:
 
 func ensure_built() -> void:
 	while not build_a_little():
-		pass
+		if _to_build.is_empty():
+			_far_land().finish()
 
 
 # Makes one more piece of Camp, true once all of it stands. The title makes one a frame, so that
@@ -636,10 +632,11 @@ func build_a_little() -> bool:
 		yard = Yard.new()
 		for path: String in WorldSurface.files(Ground.ID) + Ground.files() + Yard.files():
 			_to_build.append(_read_in.bind(path))
+		# Early, because it is unpacked on a worker while the rest goes up.
+		_to_build.append(_raise_horizon)
 		_to_build.append_array(land.pieces(HUB_ORIGIN, WorldLook.CAMP.last_sun, WorldSurface.new()))
 		_to_build.append_array(yard.pieces(root, land))
 		_to_build.append(_furnish)
-		_to_build.append(_raise_horizon)
 		if game.screens.has_method("prepare_camp_page"):
 			_to_build.append(game.screens.prepare_camp_page)
 		for feature in FEATURES:
@@ -648,8 +645,10 @@ func build_a_little() -> bool:
 	else:
 		# Three kilometres off nobody sees it, but the card prepares to draw whatever is shown.
 		root.visible = true
-		_to_build.pop_front().call()
-		if _to_build.is_empty():
+		if not _to_build.is_empty():
+			_to_build.pop_front().call()
+		# The far land brings Camp's sky along. Without it the first look out of the canyon is a sky of somewhere else.
+		if _to_build.is_empty() and not _far_land().is_pending():
 			var lane := root.get_node_or_null("CampSkee")
 			if lane != null:
 				lane.scored.connect(_on_ring)
@@ -662,12 +661,12 @@ func build_a_little() -> bool:
 # The country beyond the canyon surrounds every lens there is, so it hides until somebody walks here.
 func _raise_horizon() -> void:
 	horizon = Horizon.new()
-	FarLand.stand(land, Ground.ID, game.ctx.terrain.environment, horizon.views(HUB_ORIGIN))
+	FarLand.stand(root, Ground.ID, game.ctx.terrain.environment, horizon.views(HUB_ORIGIN))
 	_far_land().visible = false
 
 
 func _far_land() -> Node3D:
-	return land.get_node(FarLand.NAME)
+	return root.get_node(FarLand.NAME)
 
 
 # One file off the disk in a frame of its own, and kept until what is made of it stands.
@@ -675,9 +674,14 @@ func _read_in(path: String) -> void:
 	_read.append(load(path))
 
 
-# How much of Camp stands, 0 to 1.
+# How much of Camp stands, 0 to 1. The last part is the far land, which a worker unpacks.
 func how_built() -> float:
-	return 1.0 if built else 1.0 - float(_to_build.size()) / maxf(_pieces_of_it, 1.0)
+	return 1.0 if built else (1.0 - FAR_LAND_PART) * (1.0 - float(_to_build.size()) / maxf(_pieces_of_it, 1.0))
+
+
+# Every piece is up and only the worker is not done: asking again in the same frame brings nothing.
+func only_waits() -> bool:
+	return root != null and not built and _to_build.is_empty()
 
 
 func _furnish() -> void:
@@ -688,6 +692,10 @@ func _furnish() -> void:
 	breath = Breath.new()
 	root.add_child(breath)
 	gate.leaked.connect(puff)
+	stove = Stove.new()
+	root.add_child(stove)
+	stove.setup(yard.stove_door, yard.stove_glows)
+	stove.swung.connect(func(at: Vector3): WorldFxAnchor.sound_once("camp_stove", root, at))
 	fence = Fence.new()
 	root.add_child(fence)
 	fence.setup(Layout.pose("fence", land.height(Layout.spot("fence").x, Layout.spot("fence").y)), land, camp_store)
@@ -765,7 +773,7 @@ func _place_layout() -> void:
 			_seat(toy)
 			if has_socket("camp_pet", "mouth"):
 				_fetch = Fetch.new(pen.transform, _pet, toy)
-	for row: Array in [["camp", "CampFireFx", "fire", "fire"], ["camp_generator", "CampGeneratorFx", "generator", "smoke"], ["camp_wrench", "CampWrenchFx", "generator", "wrench"]]:
+	for row: Array in [["camp", "CampFireFx", "fire", "fire"], ["camp_generator", "CampGeneratorFx", "generator", "smoke"]]:
 		var fx := WorldFxAnchor.make(row[0])
 		fx.name = row[1]
 		root.add_child(fx)
@@ -1041,9 +1049,19 @@ func _let_one_speak() -> void:
 		_quip_from(nearest)
 
 
+# What somebody of the crew has to say on this walk instead of anything else. Without words they keep silent.
+func ask(class_id: String, row_id: String, words: String) -> void:
+	_asks[class_id] = [row_id, words]
+
+
 func _quip_from(class_id: String) -> void:
 	var figure: Node3D = _crew.get(class_id)
 	if not walking or figure == null or not figure.visible or _quipped.has(class_id):
+		return
+	if _asks.has(class_id):
+		_quipped[class_id] = true
+		if _asks[class_id][1] != "":
+			_speak(String(LoreRows.camp_quip(class_id)["speaker"]), _asks[class_id][0], _asks[class_id][1])
 		return
 	var flying_def = game.gate_pilot() if game != null and game.has_method("gate_pilot") else null
 	var flying_id := String(flying_def.id) if flying_def != null else ""
@@ -1069,10 +1087,14 @@ func _quip_from(class_id: String) -> void:
 		var second: Dictionary = lines[1]
 		var reply_who := String(LoreRows.SPEAKERS.get(String(second["speaker"]), String(second["speaker"])))
 		words = "%s\n%s: %s" % [String(lines[0]["text"]), reply_who, String(second["text"])]
+	_speak(speaker, String(beat["id"]), words)
+
+
+func _speak(speaker: String, row_id: String, words: String) -> void:
 	var audio = game.audio() if game != null and game.has_method("audio") else null
 	var voice_s: float = audio.call_in("camp_quip", speaker, words) if audio != null else 0.0
 	_show_quip(speaker, words, voice_s)
-	pilot_quipped.emit(speaker, String(beat["id"]), words)
+	pilot_quipped.emit(speaker, row_id, words)
 
 
 var _cached_journal_pages: Array = []

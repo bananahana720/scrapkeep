@@ -345,14 +345,15 @@ func _step_window() -> void:
 	_report("%s no pushes" % which, _probe.ticks >= WINDOW - 2 and _probe.worst == 0.0,
 		"largest push handed to the ball over %d arena ticks was %.3f m/s^2, with the ball held in the old flood basin %d ticks of every %d and the stage flood clock forced high"
 			% [_probe.ticks, _probe.worst, DUNK_TICKS, DUNK_EVERY])
-	var fab_nodes: int = build.racks.get_child_count()
+	# The one dark lamp all racks share stays: freed with its stage it crashes the renderer. Whatever shows counts.
+	var fab_nodes: int = build.racks.get_children().filter(func(node: Node3D) -> bool: return node.visible).size()
 	var scrap_nodes := _pickup_nodes(build.scrap)
 	var pickups: int = build.scrap.count() + build.scrap.panel_count() + build.scrap.cog_count()
 	var gate_nodes: int = build.gates.get_child_count()
 	_report("%s no stage scrap or racks" % which,
 		pickups == 0 and scrap_nodes == 0 and build.racks.wares().is_empty() and fab_nodes == 0
 			and gate_nodes == 0 and not build.gates.is_open() and _scrap_events - w["scrap"] == _discoveries - w["discoveries"],
-		"%d pickups (%d active nodes), %d wares (%d nodes), %d gate nodes, %d scrap_collected over 5 s against %d discovery bursts"
+		"%d pickups (%d active nodes), %d wares (%d racks or lamps showing), %d gate nodes, %d scrap_collected over 5 s against %d discovery bursts"
 			% [pickups, scrap_nodes, build.racks.wares().size(), fab_nodes, gate_nodes, _scrap_events - w["scrap"],
 				_discoveries - w["discoveries"]])
 	_report("%s stage maps parked" % which, w["maps_seen"] == 0 and w["maps_solid"] == 0 and w["ray_hits"] == 0,

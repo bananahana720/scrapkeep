@@ -33,6 +33,8 @@ const MetTools := preload("res://src/ui/met_tools.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const PartName := preload("res://src/ui/part_name.gd")
+const RackName := preload("res://src/ui/rack_name.gd")
+const RackWords := preload("res://src/ui/rack_words.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
 const Radio := preload("res://src/core/radio.gd")
 const StrikeRing := preload("res://src/ui/strike_ring.gd")
@@ -131,7 +133,6 @@ const TOAST_HOLD := {3: 2.4, 2: 1.6}
 const TOAST_MIN_CONTRAST := 6.5
 const TOAST_FONT := {3: UiTokens.LABEL, 2: UiTokens.BODY}
 const TOAST_WORDS := 4
-const CORE_WORDS := ["", "Gates may offer rares", "Gates offer rares, relics", "Gates at their best"]
 const ACH_LAYER := 8
 const ACH_TOTAL := 3.0
 const ACH_TOP := 14.0
@@ -214,6 +215,7 @@ var stop_warning
 var first_steps
 var edge_markers
 var part_name
+var rack_name: RackName
 var danger_mark
 var hurt_mark
 var way_picture
@@ -623,6 +625,18 @@ func setup(game_ref, menu_profile = null) -> void:
 	add_child(why_callout)
 	why_callout.setup(game, profile)
 	why_callout.ball_box = ball_rect
+	rack_name = RackName.new()
+	rack_name.playing = func() -> bool: return game.flow.in_play() and not _quiet and not (_busy != null and _busy.signs_wait())
+	rack_name.ball_box = ball_rect
+	add_child(rack_name)
+	if game.build != null:
+		rack_name.racks = game.build.racks
+		game.build.racks.bought.connect(func(row: Dictionary) -> void:
+			# In a fight the piece that flies onto the ball says it alone.
+			if _busy != null and _busy.fighting():
+				return
+			part_name.show_bought(RackWords.of(row))
+			_seat_part_name())
 	part_name = PartName.new()
 	add_child(part_name)
 	boss_spot = BossSpot.new()
@@ -1190,9 +1204,6 @@ func _connect_toasts(events) -> void:
 	for kind in toast_kinds():
 		if kind in ["boss_phase_changed", "event_ended", "event_announced"]:
 			continue
-		if kind == "core_gained":
-			events.connect(kind, _on_core_gained)
-			continue
 		var argc: int = SignalWire.arg_count(events, kind)
 		if FIELD_ARGS.has(kind):
 			events.connect(kind, _drop_args(_on_field_fact.bind(kind), argc - 1))
@@ -1213,16 +1224,6 @@ func _on_field_fact(value, kind: String, hold := -1.0, tint := Color(0, 0, 0, 0)
 
 func _on_fact(kind: String) -> void:
 	toast_kind(kind)
-
-
-func _on_core_gained(source: String, _at: Vector3, count: int) -> void:
-	if source == StartPicks.SOURCE:
-		return
-	toast(core_words(count), EventKinds.color("core_gained"), EventKinds.row("core_gained").get("shape", "none"), mini(EventKinds.priority("core_gained"), 3))
-
-
-static func core_words(count: int) -> String:
-	return CORE_WORDS[clampi(count, 0, CORE_WORDS.size() - 1)]
 
 
 func _begin_engagement(engaged: bool) -> void:
@@ -1322,14 +1323,28 @@ func begin_kit_confirmation(mark: Texture2D) -> void:
 
 func confirm_kit(text: String, mark: Texture2D, ink: Color, slot := "") -> void:
 	_kit_arriving = null
-	if ability_bar != null and ability_bar.confirm_fit(slot, ink):
-		ability_bar.update_slots(_slots.slots(game), ability_bar.tint, ability_bar.motif)
-		_sync_objective()
-		return
+	if ability_bar != null:
+		# A tool the player never had joins the row now, before its place there can light up.
+		ability_bar.update_slots(_tools(), ability_bar.tint, ability_bar.motif)
+		if ability_bar.confirm_fit(slot, ink):
+			_sync_objective()
+			return
 	# One tool the player just chose needs no receipt. A pair or a deal does.
 	if slot != "":
 		return
 	_offer_toast(text, ink, "diamond", 3, 0.72, mark)
+
+
+# The tools the row shows: the ones this player has met, and the big one last.
+func _tools() -> Array:
+	var slots: Array = _slots.slots(game, _kit_arriving)
+	if not slots.is_empty():
+		slots.append(AbilitySlots.ultimate_slot(game))
+	return _met.known(slots)
+
+
+func tool_sign(slot: String) -> Texture2D:
+	return AbilitySlots.sign_in(game, slot)
 
 
 func kit_confirming() -> bool:
@@ -1464,7 +1479,9 @@ func _step_cards() -> void:
 	_sync_objective()
 	if _corner_chip is RadioDial and not (_corner_chip.visible and _corner_chip.swollen()):
 		_busy.done(RADIO_KEY)
-	if part_name.visible and not _busy.holds(PART_KEY):
+	if part_name.visible and part_name.bought:
+		_busy.done(PART_KEY)
+	elif part_name.visible and not _busy.holds(PART_KEY):
 		part_name.clear()
 	elif not part_name.visible:
 		_busy.done(PART_KEY)
@@ -1816,7 +1833,7 @@ func _ball_readouts() -> Array[Rect2]:
 	if not ball.has_area():
 		return out
 	out.append(ball)
-	for rect in [part_name.rect(), danger_mark.rect(), hurt_mark.rect()]:
+	for rect in [part_name.rect(), rack_name.rect(), danger_mark.rect(), hurt_mark.rect()]:
 		if rect.has_area():
 			out.append(rect)
 	return out
@@ -1828,6 +1845,7 @@ func keep_clear_rects() -> Array[Rect2]:
 	for rect in prompt_rects.values():
 		out.append(rect)
 	out.append(part_name.rect())
+	out.append(rack_name.rect())
 	out.append(danger_mark.rect())
 	out.append(hurt_mark.rect())
 	out.append(way_picture.rect())
@@ -2218,7 +2236,7 @@ func _process(delta: float) -> void:
 				piece.visible = playing
 		if _plate != null and _plate.visible != playing:
 			_plate.visible = playing
-	var want_part_vis: bool = playing and not confirming and part_name.left > 0.0
+	var want_part_vis: bool = playing and (part_name.bought or not confirming) and part_name.left > 0.0
 	if part_name.visible != want_part_vis:
 		part_name.visible = want_part_vis
 	if _quiet and not _hud_last_quiet:
@@ -2332,11 +2350,7 @@ func _process(delta: float) -> void:
 	var shape: String = run.class_def.shape if run.class_def != null else "ring"
 	if hud_mid:
 		_step_rest(mid_delta)
-		var slots: Array = _slots.slots(game, _kit_arriving)
-		if not slots.is_empty():
-			slots.append(AbilitySlots.ultimate_slot(game))
-		slots = _met.known(slots)
-		ability_bar.update_slots(slots, tint, shape)
+		ability_bar.update_slots(_tools(), tint, shape)
 		ability_bar.key_elsewhere = key_sign_up() or not key_glyphs.shown_glyphs().is_empty()
 		if hud_slow:
 			ability_bar.hide_keys(key_glyphs.shown_glyphs())
@@ -2349,20 +2363,25 @@ func _process(delta: float) -> void:
 		nixie_rail.set_piece = ability_bar.set_piece
 		consumable_slot.set_piece = ability_bar.set_piece
 	if (hud_mid or not playing) and part_name.visible:
-		var cam := get_viewport().get_camera_3d()
-		if cam == null:
-			cam = game.camera.cam
-		var top: Vector3 = game.player.shown_position() + cam.global_basis.y * Tuning.RADIUS
-		if not cam.is_position_behind(top):
-			var over: Vector2 = cam.unproject_position(top)
-			if part_name.beside_tool and part_name.visible:
-				# The hardware settles on top of the cage. Keep the other prize beside it.
-				var edge := cam.unproject_position(top + cam.global_basis.x * Tuning.RADIUS * 2.25)
-				var width: float = part_name.rect().size.x
-				over.x = clampf(edge.x + width * 0.5, MARGIN + width * 0.5, size.x - MARGIN - width * 0.5)
-			part_name.follow(over)
+		_seat_part_name()
 	if (hud_mid or not playing) and not _piece_sizes_match():
 		layout(size)
+
+
+func _seat_part_name() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		cam = game.camera.cam
+	var top: Vector3 = game.player.shown_position() + cam.global_basis.y * Tuning.RADIUS
+	if cam.is_position_behind(top):
+		return
+	var over: Vector2 = cam.unproject_position(top)
+	if part_name.beside_tool and part_name.visible:
+		# The hardware settles on top of the cage. Keep the other prize beside it.
+		var edge := cam.unproject_position(top + cam.global_basis.x * Tuning.RADIUS * 2.25)
+		var width: float = part_name.rect().size.x
+		over.x = clampf(edge.x + width * 0.5, MARGIN + width * 0.5, _screen_size().x - MARGIN - width * 0.5)
+	part_name.follow(over)
 
 
 static func verb_slot(verb: String, slots: Array) -> String:
@@ -2498,7 +2517,7 @@ func _physics_process(delta: float) -> void:
 		if slow_phys or _hud_done_words == "":
 			_hud_done_words = String(objective_reading()["words"])
 		_done.step(delta, _hud_done_words)
-	if not kit_confirming():
+	if part_name.bought or not kit_confirming():
 		part_name.step(delta)
 	if (_hud_phys_tick % 3) == 0:
 		_step_fight_hint()
@@ -2549,6 +2568,10 @@ func _drive_prompts(playing: bool, confirming: bool, lead: bool) -> void:
 
 func quiet(on: bool) -> void:
 	_quiet = on
+	var stage = game.get("presentation") if game != null else null
+	var banner = stage.get("banner") if stage != null else null
+	if banner != null:
+		banner.quiet(on)
 	# Leave the socket geometry available for a transfer on the very first frame.
 	for piece in [_instruments, edge_markers, boss_spot, danger_mark, hurt_mark, way_picture, pickup_lines, _corner_chip]:
 		if piece != null:

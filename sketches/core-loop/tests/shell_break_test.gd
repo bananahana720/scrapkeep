@@ -1,11 +1,13 @@
 extends SceneTree
 
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const ShellBurst := preload("res://src/presentation/shell_burst.gd")
+const ShellBreak := preload("res://src/presentation/shell_break.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -21,8 +23,11 @@ func _run() -> void:
 	var motion := EnemyMotion.motion_scale
 	EnemyMotion.headless_idle = true
 	EnemyMotion.motion_scale = 1.0
+	# The pack rat and the owl still stand behind the "machines off" switch. This is their test.
+	MachineBody.enabled = false
 	var target := Chaser.new()
 	target.setup(null, null, null, Callable(), 1.0)
+	MachineBody.enabled = true
 	root.add_child(target)
 	target.set_physics_process(false)
 	target.position = Vector3(2, 1.5, 0)
@@ -68,15 +73,17 @@ func _scaled_roll(hz: int) -> void:
 	scene.add_child(shell)
 	shell.scale = Vector3.ONE * 1.2
 	var wreck = EnemyMotion.scatter(shell, "plated_brute", Vector3.RIGHT, Callable(), 14.0)
-	var motor := wreck.get_node("Motor") as MeshInstance3D
-	var initial := motor.global_basis.get_scale()
-	for tick in roundi(0.2 * hz):
+	var sizes := wreck.get_children().map(func(piece: Node3D) -> Vector3: return piece.global_basis.get_scale())
+	for tick in roundi(0.3 * hz):
 		shell.rotate_z(0.1)
 		shell.position.x += 14.0 / hz
 		wreck._physics_process(1.0 / hz)
-	_t.check("the rolling motor keeps the size of its mount at %d Hz" % hz,
-		motor.global_basis.get_scale().is_equal_approx(initial)
-		and motor.global_position.is_equal_approx(shell.global_transform * EnemyMotion.HULK_PIVOT))
+	var line: float = shell.global_position.z
+	var pieces: Array = wreck.get_children()
+	_t.check("every piece lets go at once and keeps its size at %d Hz" % hz,
+		range(pieces.size()).all(func(i: int) -> bool: return pieces[i].global_basis.get_scale().is_equal_approx(sizes[i])))
+	_t.check("and leaves the line of the hit to one side at %d Hz" % hz,
+		pieces.all(func(piece: Node3D) -> bool: return absf(piece.global_position.z - line) > 1.5), str(pieces.map(func(p): return snappedf(p.global_position.z - line, 0.1))))
 	scene.free()
 
 
@@ -110,7 +117,7 @@ func _landing(kind: String, hz: int) -> void:
 	for view: MeshInstance3D in wreck.get_children():
 		var turn := (view.basis * (rest[view] as Basis).inverse()).get_rotation_quaternion()
 		spins[roundi(turn.get_angle() * hz * 10.0)] = true
-	_t.check("separate parts with different spins on " + label, wreck.get_child_count() == EnemyMotion.part_count(death)
+	_t.check("separate parts with different spins on " + label, wreck.get_child_count() == EnemyMotion.part_count(death) + ShellBreak.rolls(death.shell).size()
 		and meshes.size() >= 4 and spins.size() == wreck.get_child_count())
 	var first_contact := {}
 	var min_clearance := INF
