@@ -65,6 +65,7 @@ var _seated_y := -1.0
 var _spin := 0.0
 var _pop := 1.0
 var _tween: Tween
+var _fading := false
 var _game
 var _exchange: Array = []
 var _exchange_index := 0
@@ -338,8 +339,7 @@ func _drop_line() -> void:
 		_end_exchange()
 	elif _intro_showing:
 		_end_intro()
-	# Asked again while it fades, the fade would begin anew every frame and never end.
-	elif _hold > 0.0:
+	else:
 		hush()
 
 
@@ -416,6 +416,7 @@ func _clear_line() -> void:
 	if _tween != null:
 		_tween.kill()
 	_hold = 0.0
+	_fading = false
 	text = ""
 	_label.text = ""
 	_tile.clear()
@@ -829,13 +830,18 @@ func hush(spoken := false) -> void:
 	_tile.quiet()
 	if not spoken:
 		_end_voice()
+	# Asked again every frame (a fight, the gates' words), a fade begun anew would never end, and the empty line
+	# would keep the screen's one card.
+	if _fading:
+		return
+	_fading = true
 	if _tween != null:
 		_tween.kill()
 	_tween = create_tween()
 	_tween.tween_property(self, "modulate:a", 0.0, FADE).set_ease(Tween.EASE_IN)
 	_tween.tween_callback(func():
-		if _hold <= 0.0:
-			visible = false)
+		_fading = false
+		visible = false)
 
 
 func _say(line: String, fact: String, mood_now: String, level: float, grumbles: bool, hand: String, who := "", voice_s := 0.0) -> void:
@@ -861,6 +867,7 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 	size = Vector2(TAIL + _lead + _body.x + 12.0, _body.y + HAND * 3.5)
 	pivot_offset = Vector2(0.0, _body.y * 0.5)
 	_hold = HOLD_BASE + HOLD_PER_WORD * line.split(" ", false).size()
+	_fading = false
 	visible = true
 	if _tween != null:
 		_tween.kill()

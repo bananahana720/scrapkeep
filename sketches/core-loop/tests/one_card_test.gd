@@ -684,6 +684,7 @@ func _run() -> void:
 	_game.hud.clear_toasts()
 	flourish.stop_all()
 	# Whatever the world raised last goes, so the card the player asks for has an empty screen.
+	_game.presentation.banner.dismiss()
 	_busy().drop_all()
 	_game.radio_deck.turn(1)
 	_look("the player turns the radio dial")
