@@ -1,3 +1,4 @@
+# PLANT --plant-fickle -> [the key changes its place once at most]: every frame is a new attack
 # PLANT --plant-unseen -> [the escape key is off the machine] and more: the machines are in no group
 extends SceneTree
 
@@ -83,10 +84,12 @@ var _keys: KeyGlyphs
 var _steps: FirstSteps
 var _machines: Array[Machine] = []
 var _blind := false
+var _fickle := false
 
 
 func _initialize() -> void:
 	_blind = "--plant-unseen" in OS.get_cmdline_user_args()
+	_fickle = "--plant-fickle" in OS.get_cmdline_user_args()
 	_run.call_deferred()
 
 
@@ -120,6 +123,8 @@ func _run() -> void:
 	_view_port.size = Vector2i(1600, 900)
 	for hz in [60, 90, 120]:
 		_edge(hz)
+		for start in 4:
+			_one_attack(hz, TAU * start / 4.0)
 	_hours()
 	_view_port.free()
 	quit(_t.verdict())
@@ -170,13 +175,13 @@ func _escape(size: Vector2i) -> void:
 	var cam := _game.camera.cam
 	var ball := cam.unproject_position(_game.player.ball)
 	_t.check("%s the escape key stands beside the ball" % size, usual.size() == 1 and usual[0].position.x > ball.x and usual[0].size.y >= KeyGlyphs.KEY_H * KeyGlyphs.URGENT_SCALE, str(usual))
-	_place([Vector2(1.3, -0.2)])
+	_attack([Vector2(1.3, -0.2)])
 	var moved := _keys.word_rects()
 	_t.check("%s the escape key is off the machine" % size, _clear(moved) and moved[0].end.x < ball.x, "%s, machine %s" % [moved, _covers()])
-	_place([Vector2(1.3, -0.2), Vector2(-1.3, -0.2)])
+	_attack([Vector2(1.3, -0.2), Vector2(-1.3, -0.2)])
 	var under := _keys.word_rects()
 	_t.check("%s with one on each side it stands under the ball" % size, _clear(under) and under[0].position.y > ball.y, "%s, machines %s" % [under, _covers()])
-	_place([Vector2(1.3, -0.2), Vector2(-1.3, -0.2), Vector2(0.0, 1.0), Vector2(0.0, 1.6)])
+	_attack([Vector2(1.3, -0.2), Vector2(-1.3, -0.2), Vector2(0.0, 1.0), Vector2(0.0, 1.6)])
 	_t.check("%s and with machines all round it is still there" % size, _keys.word_rects().size() == 1 and _keys.shown_glyphs().size() == 1)
 	# Whichever of them is about to strike, and with the red mark in the way.
 	var around := cam.unproject_position(_game.player.ball + Vector3.RIGHT).distance_to(ball)
@@ -190,6 +195,47 @@ func _escape(size: Vector2i) -> void:
 				and not key[0].intersects(mark) and _view_port.get_visible_rect().encloses(key[0]), "%s, striker %s, mark %s" % [key, _covers()[i], mark])
 		LandingBook.cancel(_machines[i])
 	_game.hud.danger_mark.box = Rect2()
+	_game.hud.stop_warning.urgent = ""
+
+
+# A new blow, with machines at these places as it begins.
+func _attack(spots: Array) -> void:
+	_keys.new_run()
+	_place(spots)
+	_keys.step(0.016, _view({"boost": true}))
+
+
+func _side() -> String:
+	var ball := _game.camera.cam.unproject_position(_game.player.ball)
+	var key := _keys.word_rects()[0]
+	return "right" if key.position.x > ball.x else ("left" if key.end.x < ball.x else "under")
+
+
+# One machine walks all round the ball while its blow comes, others stand about: the key changes its
+# place once at most, and is off the machine all the way.
+func _one_attack(hz: int, start: float) -> void:
+	_game.hud.stop_warning.urgent = "boost"
+	_attack([Vector2.from_angle(start) * 1.5, Vector2(-3.4, -0.6)])
+	LandingBook.claim(_machines[0], 3.0)
+	var cam := _game.camera.cam
+	var ball := cam.unproject_position(_game.player.ball)
+	var wide := ball.distance_to(cam.unproject_position(_game.player.ball + Vector3.RIGHT)) * 2.0
+	var changes := 0
+	var over := 0
+	var was := _side()
+	for i in hz * 2:
+		_machines[0].global_position = cam.project_position(ball + Vector2.from_angle(start + TAU * i / (hz * 2.0)) * Vector2(1.5, 1.0) * wide, 12.0)
+		if _fickle:
+			_game.hud.stop_warning.urgent = ""
+			_keys.step(1.0, _view())
+			_game.hud.stop_warning.urgent = "boost"
+		_keys.step(1.0 / hz, _view({"boost": true}))
+		changes += int(_side() != was)
+		was = _side()
+		over += int(_keys.word_rects()[0].intersects(_covers()[0]))
+	LandingBook.cancel(_machines[0])
+	_t.check("%d Hz: from %d degrees the key changes its place once at most" % [hz, roundi(rad_to_deg(start))], changes <= 1, "%d times" % changes)
+	_t.eq("%d Hz: from %d degrees it is off the striker all the way" % [hz, roundi(rad_to_deg(start))], over, 0)
 	_game.hud.stop_warning.urgent = ""
 
 
@@ -223,12 +269,13 @@ func _steer_keys(size: Vector2i) -> void:
 	_steps.shown.clear()
 
 
-# A machine that trembles at the edge of the key's place moves it once, not every time.
+# A machine that trembles at the edge of a key's place moves it once, not every time.
 func _edge(hz: int) -> void:
-	_game.hud.stop_warning.urgent = "boost"
 	_keys.new_run()
+	_game.camera.used.clear()
 	_place([])
-	_keys.step(1.0 / hz, _view({"boost": true}))
+	_keys.teach("new_move", "cl_boost", "cat_mobility")
+	_keys.step(1.0 / hz, _view())
 	var ball := _game.camera.cam.unproject_position(_game.player.ball)
 	var key := _keys.word_rects()[0]
 	_place([Vector2(4.0, -0.2)])
@@ -246,7 +293,6 @@ func _edge(hz: int) -> void:
 	_t.check("%d Hz: a machine trembling at its edge moves the key once" % hz, turns == 1, "%d times" % turns)
 	_place([])
 	_t.check("%d Hz: and it goes back when the machine is gone" % hz, _keys.word_rects()[0].position.x > ball.x)
-	_game.hud.stop_warning.urgent = ""
 
 
 func _stands(seconds: float, view: Dictionary) -> float:

@@ -63,6 +63,7 @@ const WORD_SIZE := UiTokens.BODY
 # How long a new move's key stands at a time, and how long it leaves the screen alone after that.
 const LESSON_SHOWN := 6.0
 const LESSON_REST := 25.0
+const ATTACK_PAUSE := 0.6
 
 var game
 var profile
@@ -130,6 +131,8 @@ func new_run() -> void:
 	_place.clear()
 	_covered.clear()
 	_lessons.clear()
+	_escape = ""
+	_escaped.clear()
 	_placed.clear()
 	for label in _labels:
 		label.hide()
@@ -321,6 +324,10 @@ func step(delta: float, view: Dictionary) -> void:
 			if _forced[verb] <= 0.0:
 				ready[verb] = false
 	urgent = game.hud.stop_warning.urgent if game.hud.stop_warning != null else ""
+	_escape_rest = 0.0 if urgent != "" else _escape_rest + delta
+	if _escape_rest > ATTACK_PAUSE:
+		_escape = ""
+		_escaped.clear()
 	if urgent != "" and view["ready"].get(urgent, false):
 		ready[urgent] = true
 		_revived[urgent] = true
@@ -610,13 +617,15 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 	if area.encloses(under):
 		places.append(under)
 		names.append("under")
-	var spot := KeyRoom.pick(places, names.find(_place.get(verb, "")), taken)
-	if spot < 0 and verb == urgent:
-		_place.erase(verb)
+	if verb == urgent:
 		if names.back() != "under":
 			places.append(under)
-		item.rect = KeyRoom.forced(places, taken, _never(cam, ball), area.end.y)
+			names.append("under")
+		var never := _never(cam, ball)
+		_escape = _escape_place(places, names, taken, never, area.end.y)
+		item.rect = KeyRoom.lowered(places[names.find(_escape)], never, area.end.y)
 		return true
+	var spot := KeyRoom.pick(places, names.find(_place.get(verb, "")), taken)
 	if spot < 0:
 		_place.erase(verb)
 		_covered[verb] = true
@@ -624,6 +633,23 @@ func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, 
 	_place[verb] = names[spot]
 	item.rect = places[spot]
 	return true
+
+
+# The escape key keeps its place through an attack. Only the ball, the red mark or the machine about to
+# strike send it away, and each machine once: after that the key goes lower on the side where it is.
+func _escape_place(places: Array[Rect2], names: Array, taken: Array[Rect2], never: Array[Rect2], floor_y: float) -> String:
+	if _escape == "":
+		var spot := KeyRoom.pick(places, -1, taken)
+		return names[spot if spot >= 0 else KeyRoom.least(places, taken, never)]
+	var kept := names.find(_escape)
+	var striker := LandingBook.next_striker()
+	var whose := striker.get_instance_id() if striker != null else 0
+	if kept >= 0 and (_escaped.has(whose) or not KeyRoom.blocked(places[kept], never)):
+		return _escape
+	_escaped[whose] = true
+	if not KeyRoom.blocked(KeyRoom.lowered(places.back(), never, floor_y), never):
+		return "under"
+	return names[KeyRoom.least(places, taken, never)]
 
 
 func _machines(cam: Camera3D, ball: Vector3) -> Array[Rect2]:
@@ -693,6 +719,10 @@ func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
 
 # The verb a closing hit makes urgent: its key is drawn double size.
 var urgent := ""
+# Where that key stands, the machines that have sent it away, and how long no hit has been closing.
+var _escape := ""
+var _escaped := {}
+var _escape_rest := 0.0
 var _phys_accum := 0.0
 
 

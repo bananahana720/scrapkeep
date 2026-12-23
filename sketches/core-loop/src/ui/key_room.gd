@@ -53,27 +53,33 @@ static func pick(places: Array[Rect2], kept: int, taken: Array[Rect2]) -> int:
 
 
 # For a key that has to be seen now: the place that covers least, but none across `never` (the ball, the
-# red mark, the machine about to strike). With those everywhere, the last place, lower.
-static func forced(places: Array[Rect2], taken: Array[Rect2], never: Array[Rect2], floor_y: float) -> Rect2:
-	var best := Rect2()
+# red mark, the machine about to strike). With those everywhere, the last place.
+static func least(places: Array[Rect2], taken: Array[Rect2], never: Array[Rect2]) -> int:
+	var best := places.size() - 1
 	var least_px := INF
-	for place in places:
-		if not _free(place, never, 0.0):
+	for i in places.size():
+		if blocked(places[i], never):
 			continue
 		var px := 0.0
 		for rect in taken:
-			px += place.intersection(rect).get_area()
+			px += places[i].intersection(rect).get_area()
 		if px < least_px:
 			least_px = px
-			best = place
-	if best.has_area():
-		return best
-	best = places.back()
-	for rect in never:
-		if best.intersects(rect):
-			best.position.y = maxf(best.position.y, rect.end.y)
-	best.position.y = minf(best.position.y, floor_y - best.size.y)
+			best = i
 	return best
+
+
+static func blocked(place: Rect2, never: Array[Rect2]) -> bool:
+	return not _free(place, never, 0.0)
+
+
+# The same place, as much lower as it takes to be off `never`.
+static func lowered(place: Rect2, never: Array[Rect2], floor_y: float) -> Rect2:
+	for rect in never:
+		if place.intersects(rect):
+			place.position.y = maxf(place.position.y, rect.end.y)
+	place.position.y = minf(place.position.y, floor_y - place.size.y)
+	return place
 
 
 static func _free(place: Rect2, taken: Array[Rect2], room: float) -> bool:
