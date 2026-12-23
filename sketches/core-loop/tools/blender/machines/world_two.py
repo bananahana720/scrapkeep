@@ -195,4 +195,255 @@ def drill_crew():
     return m
 
 
-ALL = {f.__name__: f for f in (drill_crew,)}
+def _carbide_lamp_head(part, pos, aim=(0, 1, -0.2), scale=1.0, shutters=False):
+    """Hooded carbide cap-lamp head (non-emissive brass/cast housing + warm glass lens)."""
+    px, py, pz = pos
+    q = Vector((0, 0, 1)).rotation_difference(Vector(aim).normalized()).to_matrix().to_4x4()
+    with part.on(Matrix.Translation((px, py, pz)) @ q):
+        part.lathe([(0.0, 0.0), (0.0, 0.16 * scale), (0.14 * scale, 0.21 * scale),
+                    (0.28 * scale, 0.24 * scale), (0.44 * scale, 0.36 * scale), (0.46 * scale, 0.32 * scale)],
+                   (0, 0, -0.18 * scale), (0, 0, 0.32 * scale), 10 if kit.COARSE else 14, "cast")
+        part.disc((0, 0, -0.10 * scale), (0, 0, 1), 0.20 * scale, 0.10 * scale, 10, "brass")
+        part.disc((0, 0, 0.13 * scale), (0, 0, 1), 0.22 * scale, 0.08 * scale, 10, "glass", 0)
+        part.tube([(0, 0.18 * scale, -0.10 * scale), (0, 0.34 * scale, 0.0 * scale), (0, 0.22 * scale, 0.14 * scale)],
+                  0.032 * scale, 6, "brass", steps=2)
+        if shutters:
+            for s in (-1, 1):
+                part.box((0.06 * scale, 0.42 * scale, 0.44 * scale),
+                         (s * 0.24 * scale, 0, 0.26 * scale), (0, s * 18, 0), "painted", "ochre", ch=0.01)
+
+
+def burrower():
+    """Vertical Archimedes corkscrew erupting from a heavy bolted borehole collar ringed with pushed ore stones.
+    `BurrowMarker` (collar + ore mound) reads from 30 m while travelling underground."""
+    m = Machine("burrower")
+    mk = m.part("BurrowMarker", (0, 0, 0.16))
+    segs = 12 if kit.COARSE else 20
+    # Heavy ore-dust rock mound & bolted iron borehole ring collar seated flush on z=0
+    mk.disc((0, 0, 0.10), (0, 0, 1), 1.72, 0.20, segs, "stone")
+    mk.disc((0, 0, 0.22), (0, 0, 1), 1.48, 0.24, segs, "cast", bore=1.06)
+    for i in range(8):
+        a = math.tau * i / 8
+        rx, ry = math.cos(a), math.sin(a)
+        mk.beam((rx * 1.24, ry * 1.24, 0.26), (rx * 1.62, ry * 1.62, 0.80), 0.22, 0.16, "steel", ch=0.0)
+        # Pushed basalt/ore spoil chunks readable against Pit ochre and Sinkhole dark floor
+        mk.box((0.50, 0.44, 0.30 + 0.12 * (i % 3)),
+               (rx * 1.56, ry * 1.56, 0.15), (10 * (i % 2), 14, math.degrees(a)), "stone", ch=0.04)
+    mk.disc((0, 0, 0.26), (0, 0, 1), 1.28, 0.06, segs, "painted", "ochre", bore=1.06)
+    mk.number((0, -1.52, 0.24), (0, -1, 0), 0.24)
+    mk.grease((0, 0, 0.34), 0.9)
+
+    hull = m.part("BurrowHull", (0, 0, 0.45), "BurrowMarker")
+    hull.lathe([(0.0, 1.04), (0.58, 0.92), (0.72, 0.74)], (0, 0, 0.36), None, 12 if kit.COARSE else 18, "cast")
+    hull.disc((0, 0, 0.72), (0, 0, 1), 0.98, 0.18, 12 if kit.COARSE else 16, "painted", "ochre", bore=0.66)
+    for s in (-1, 1):
+        hull.box((0.62, 0.16, 0.76), (s * 1.08, 0.12, 0.88), (0, s * 22, s * -15), "painted", "ochre", ch=0.02)
+    # Conical twin-flight vertical Archimedes screw pointing upward (+Z, slight forward lean)
+    with hull.on(mat4((0, 0, 0.74), (82, 0, 0))):
+        _auger(hull, (0, 0, 0), r_base=0.92, r_tip=0.12, length=2.55, turns=2.8, flights=2)
+    # Stiff side bail mast bracketed solidly into BurrowHull + carbide lamp peeking clear of screw
+    hull.beam((0.56, 0.42, 0.54), (1.10, 0.56, 0.54), 0.12, 0.12, "cast", ch=0.0)
+    hull.rod((1.10, 0.56, 0.46), (1.14, 0.84, 2.02), 0.075, 8, "cast")
+    hull.beam((1.14, 0.84, 2.02), (0.86, 1.06, 2.12), 0.09, 0.09, "cast", ch=0.0)
+    m.lamp("BurrowHull", (0.86, 1.18, 2.16), (0.15, 1, -0.18), 1.08, (0.86, 1.02, 2.10))
+    m.socket("Exhaust", (-0.75, -0.55, 0.92), "BurrowHull", (-0.3, -0.3, 1))
+    m.socket("marker_center", (0, 0, 0.0), "BurrowMarker")
+
+    # Biggest piece first for shell_break parts handling
+    m.breaks = [
+        ["Part_Collar", "BurrowMarker", 1.8],
+        ["Part_Screw", "BurrowHull", 1.4],
+    ]
+    m.rolling, m.tools = [], ["Part_Screw"]
+    m.pose("rest")
+    m.pose("notice", BurrowHull=((0, 0, 0.20), (0, 0, 32)))
+    # Windup: coils deep down into the borehole collar (low & tight, danger about to erupt!)
+    m.pose("windup", BurrowHull=((0, 0, -0.82), (0, 0, -90)))
+    # Strike: erupts way UP out of the collar lunging forward (+0.85 m height keeps heavy drive base clear of sky gap)
+    m.pose("strike", BurrowHull=((0, 0.22, 0.85), (-18, 0, 210)))
+    # Spent (helpless opening): slumped far sideways (-38 deg) stuck crooked in the rim
+    m.pose("spent", BurrowHull=((0.42, 0.16, 0.18), (-10, 38, 260)))
+    m.pose("work", BurrowHull=((0, 0, 0.10), (0, 0, 120)))
+    m.pose("off", BurrowHull=((0, 0, -0.95), (0, 0, 0)))
+    m.pose("crouch", BurrowHull=((0, 0, -0.70), (0, 0, 0)))
+    m.pose("stumble", BurrowHull=((0.28, 0, 0.35), (14, 24, 40)))
+    m.pose("wave", BurrowHull=((0, 0, 0.45), (-8, 0, 90)))
+    m.pose("brace", BurrowHull=((0, 0, -0.42), (0, 0, 0)))
+    m.pose("hang", BurrowHull=((0, 0, 0.20), (-14, 0, 0)))
+    m.pose("gather", BurrowHull=((0, 0, -0.58), (0, 0, -40)))
+    m.pose("release", BurrowHull=((0, 0.18, 0.92), (-14, 0, 160)))
+    m.pose("lean", BurrowHull=((0.14, 0, 0.10), (0, 18, 0)))
+    m.pose("hop", BurrowHull=((0, 0, 0.95), (0, 0, 60)))
+    m.pose("open", BurrowHull=((0, 0, 0.50), (12, 0, 0)))
+    m.pose("dragged", BurrowHull=((0, -0.15, 0.22), (-36, 0, 0)))
+    return m
+
+
+def lamp_swarm():
+    """Tripod carbide gas-generator tank with a crooked 3-arm charging chandelier.
+    Three separate hooded carbide lamp heads (`Lamp0..2`) swing wide/scatter cleanly so the bare stand looks foolish."""
+    m = Machine("lamp_swarm")
+    st = m.part("LampStand", (0, 0, 0.9))
+    for i in range(3):
+        a = math.tau * i / 3 + math.pi / 6
+        fx, fy = math.cos(a) * 0.98, math.sin(a) * 0.98
+        st.beam((fx, fy, 0.08), (0, 0, 1.15), 0.11, 0.11, "cast", ch=0.0)
+        st.disc((fx, fy, 0.05), (0, 0, 1), 0.20, 0.10, 10, "steel")
+    # Central ochre carbide gas generator tank + brass manifold cap
+    st.lathe([(0, 0), (0, 0.40), (0.08, 0.44), (0.90, 0.44), (0.98, 0.38), (0.98, 0)],
+             (0, 0, 0.88), None, 12 if kit.COARSE else 18, "painted", "ochre")
+    st.disc((0, 0, 1.88), (0, 0, 1), 0.48, 0.14, 14, "cast")
+    st.number((0, -0.43, 1.32), (0, -1, 0), 0.30)
+    st.rod((0, 0, 1.88), (0, 0, 3.42), 0.085, 10, "cast")
+    st.disc((0, 0, 3.42), (0, 0, 1), 0.22, 0.24, 12, "brass")
+    m.socket("Exhaust", (0, 0, 3.60), "LampStand", (0, 0, 1))
+    m.lamp("LampStand", (0, 0.24, 3.56), (0, 1, -0.15), 0.78, (0, 0.0, 3.42))
+
+    # Three crooked hanger arms + empty hooks + three separable carbide lamp heads (`Lamp0..2`)
+    heights = (2.25, 2.60, 2.08)
+    for i in range(3):
+        a = math.tau * i / 3 + math.radians(20)
+        dx, dy = math.cos(a), math.sin(a)
+        mid = (dx * 0.72, dy * 0.72, heights[i] + 1.00)
+        tip = (dx * 1.32, dy * 1.32, heights[i] + 0.62)
+        st.beam((0, 0, 3.35), mid, 0.075, 0.075, "cast", ch=0.0)
+        st.beam(mid, tip, 0.068, 0.068, "cast", ch=0.0)
+        # Drop rod reaches solidly into the lamp head bail handle (zero rest-pose gap; leaves a bare hook when flung)
+        st.rod(tip, (tip[0], tip[1], heights[i] + 0.04), 0.036, 6, "rust")
+        lp = m.part(f"Lamp{i}", (dx * 1.32, dy * 1.32, heights[i]), "LampStand")
+        _carbide_lamp_head(lp, (dx * 1.32, dy * 1.32, heights[i]), (dx, dy, -0.22), 1.22, shutters=True)
+
+    m.breaks = [
+        ["Part_Stand", "LampStand", 1.5],
+        ["Part_Lamp0", "Lamp0", 0.6],
+        ["Part_Lamp1", "Lamp1", 0.6],
+        ["Part_Lamp2", "Lamp2", 0.6],
+    ]
+    m.rolling, m.tools = [], ["Part_Lamp0", "Part_Lamp1", "Part_Lamp2"]
+    m.pose("rest")
+    m.pose("notice", LampStand=((0, 0, 0.08), (0, 0, 24)))
+    # Windup: all three lamps whip straight UP high overhead like raised flare lanterns!
+    m.pose("windup",
+           LampStand=((0, 0, 0.16), (0, 0, 90)),
+           Lamp0=((0, 0, 0.92), (38, 0, 0)),
+           Lamp1=((0, 0, 0.92), (38, 0, 0)),
+           Lamp2=((0, 0, 0.92), (38, 0, 0)))
+    # Strike: lamps flare WIDE outward into a blazing horizontal umbrella!
+    m.pose("strike",
+           LampStand=((0, 0, -0.06), (0, 0, 220)),
+           Lamp0=((0.95, 0.35, -0.15), (-18, 0, 0)),
+           Lamp1=((-0.78, 0.65, -0.15), (-18, 0, 0)),
+           Lamp2=((-0.18, -1.00, -0.15), (-18, 0, 0)))
+    # Spent (helpless opening): stand slumps crooked (-22 deg), lamps droop limply near the waist
+    m.pose("spent",
+           LampStand=((0.24, 0, -0.12), (-16, 22, 260)),
+           Lamp0=((0, 0, -0.78), (-42, 0, 0)),
+           Lamp1=((0, 0, -0.72), (-38, 0, 0)),
+           Lamp2=((0, 0, -0.82), (-46, 0, 0)))
+    m.pose("work", LampStand=((0, 0, 0.04), (0, 0, 60)))
+    m.pose("off", LampStand=((0, 0, -0.08), (-12, 14, 0)))
+    m.pose("crouch", LampStand=((0, 0, -0.18), (0, 0, 0)))
+    m.pose("stumble", LampStand=((0, -0.10, 0.04), (16, 18, 0)))
+    m.pose("wave", LampStand=((0, 0, 0.14), (8, 0, 40)))
+    m.pose("brace", LampStand=((0, 0, -0.12), (8, 0, 0)))
+    m.pose("hang", LampStand=((0, 0, 0), (-18, 0, 0)))
+    m.pose("gather", LampStand=((0, 0, -0.12), (0, 0, -30)))
+    m.pose("release", LampStand=((0, 0, 0.10), (-8, 0, 80)))
+    m.pose("lean", LampStand=((0.10, 0, 0), (0, 14, 0)))
+    m.pose("hop", LampStand=((0, 0, 0.28), (8, 0, 0)))
+    m.pose("open", LampStand=((0, 0, 0.08), (10, 0, 0)))
+    m.pose("dragged", LampStand=((0, -0.12, 0.14), (-28, 0, 0)))
+    return m
+
+
+def prop_crew():
+    """Squat threaded mine screw-jack carrying a huge, slightly sagging square-timber roof crib.
+    `PropCanopy` is detachable (`load`) so after the drop the jack stands bare with nothing on its head."""
+    m = Machine("prop_crew")
+    b = m.part("PropBody", (0, 0, 0.4))
+    for s in (-1, 1):
+        b.box((0.36, 2.15, 0.20), (s * 1.05, 0, 0.10), mat="cast", ch=0.03)
+        b.box((0.32, 0.36, 0.12), (s * 1.05, 0.92, 0.22), mat="painted", paint="ochre", ch=0.015)
+        b.beam((s * 0.96, 0, 0.40), (s * 0.36, 0, 1.62), 0.18, 0.20, "timber", ch=0.0)
+        b.box((0.26, 0.26, 0.14), (s * 0.88, 0, 0.46), mat="cast", ch=0.01)
+    b.box((2.04, 1.48, 0.34), (0, 0, 0.36), mat="cast", ch=0.03)
+    b.number((0, -0.75, 0.36), (0, -1, 0), 0.30)
+    b.number((0, 0.75, 0.36), (0, 1, 0), 0.30)
+    b.grease((0, 0, 1.25), 0.65)
+
+    # Central threaded screw-jack prop column (`PropShore` — stands bare after roof drops!)
+    sh = m.part("PropShore", (0, 0, 0.52), "PropBody")
+    sh.lathe([(0.0, 0.38), (1.35, 0.34), (1.42, 0.46), (1.62, 0.46), (1.68, 0.25), (2.92, 0.25), (3.00, 0.40)],
+             (0, 0, 0.52), None, 12 if kit.COARSE else 16, "cast")
+    sh.disc((0, 0, 2.02), (0, 0, 1), 0.49, 0.18, 12, "brass", bore=0.25)
+    for i in range(4):
+        a = math.tau * i / 4 + 0.4
+        sh.rod((0, 0, 2.02), (math.cos(a) * 0.90, math.sin(a) * 0.90, 2.02), 0.055, 8, "steel")
+    for s in (-1, 1):
+        sh.beam((s * 0.28, 0, 1.85), (s * 1.95, 0, 3.25), 0.26, 0.26, "timber", ch=0.0)
+        sh.beam((0, s * 0.24, 2.05), (0, s * 1.38, 3.25), 0.24, 0.24, "timber", ch=0.0)
+        sh.box((0.32, 0.32, 0.14), (s * 0.36, 0, 1.86), mat="painted", paint="ochre", ch=0.01)
+    sh.box((0.92, 0.92, 0.16), (0, 0, 3.46), mat="steel", ch=0.02)
+    m.socket("Exhaust", (0, -0.42, 1.95), "PropShore", (0, -1, 0.3))
+    # Carbide lamp tucked right under the front eaves (stays on PropShore & turns with head!)
+    sh.beam((0.0, 0.26, 3.18), (0.0, 1.38, 3.18), 0.10, 0.10, "cast", ch=0.0)
+    m.lamp("PropShore", (0.0, 1.48, 3.12), (0, 1, -0.25), 1.18, (0.0, 0.98, 3.18))
+
+    # Detachable square-timber mine-roof crib (`PropCanopy` — `load`, big 5.4 m span matching ROOF_RADIUS=3.3 feel!)
+    can = m.part("PropCanopy", (0, 0, 3.56), "PropShore")
+    with can.on(mat4((0, 0, 3.60), (-4, 2, 0))):
+        for sy in (-1.65, 0.0, 1.65):
+            can.box((5.40, 0.36, 0.34), (0, sy, 0.0), mat="timber", ch=0.025)
+            for sx in (-1.65, 1.65):
+                can.box((0.12, 0.42, 0.40), (sx, sy, 0.0), mat="cast", ch=0.01)
+        for sx in (-2.2, -1.32, -0.44, 0.44, 1.32, 2.2):
+            can.box((0.70, 4.55, 0.16), (sx, 0, 0.25), mat="timber", ch=0.018)
+        for sy in (-0.95, 0.95):
+            can.box((3.7, 0.32, 0.28), (0, sy, 0.47), mat="timber", ch=0.02)
+        for sx in (-1.25, 1.25):
+            can.box((0.32, 2.7, 0.26), (sx, 0, 0.74), mat="painted", paint="ochre", ch=0.02)
+        # Continuous hanging corner chains seated solidly into the cap beam underside
+        for sx in (-2.35, 2.35):
+            can.rod((sx, 1.72, -0.05), (sx, 1.72, -1.08), 0.035, 6, "rust")
+            for z_off in (-0.24, -0.52, -0.80):
+                can.box((0.11, 0.11, 0.24), (sx, 1.72, z_off), mat="rust", ch=0.01)
+    m.socket("canopy_centre", (0, 0, 3.56), "PropCanopy")
+
+    # Wait: kit.py claims `m.load` separately from `m.breaks`, so keep PropCanopy in `load` only.
+    m.load = "PropCanopy"
+    m.breaks = [
+        ["Part_Jack", "PropShore", 1.2],
+        ["Part_Base", "PropBody", 1.0],
+    ]
+    m.rolling, m.tools = [], ["Part_Jack"]
+    m.pose("rest")
+    m.pose("notice", PropShore=((0, 0, 0.10), (4, 0, 0)))
+    # Windup: jacks UP (+0.58 m) leaning back menacingly (+16 deg) while staying mechanically seated
+    m.pose("windup",
+           PropShore=((0, -0.10, 0.58), (16, 0, 0)),
+           PropCanopy=((0, 0, 0.12), (12, 0, 0)))
+    # Strike: slams way down (-0.42 m) pitching the heavy timber roof steeply forward (-22 deg)!
+    m.pose("strike",
+           PropShore=((0, 0.28, -0.42), (-16, 0, 0)),
+           PropCanopy=((0, 0.42, -0.18), (-18, 0, 0)))
+    # Spent (helpless opening): jack collapsed low (-0.35 m), roof tipped far sideways (-28 deg roll) sliding off its shoulders
+    m.pose("spent",
+           PropShore=((0, 0.10, -0.35), (-10, 18, 0)),
+           PropCanopy=((0.65, 0.18, -0.22), (-12, 26, -12)))
+    m.pose("work", PropShore=((0, 0, 0.12), (0, 4, 0)))
+    m.pose("off", PropShore=((0, 0, -0.18), (-16, 0, 0)))
+    m.pose("crouch", PropBody=((0, 0, -0.14), (0, 0, 0)), PropShore=((0, 0, -0.26), (-4, 0, 0)))
+    m.pose("stumble", PropBody=((0, -0.10, 0.04), (10, 10, 6)), PropCanopy=((0, 0, 0.06), (-8, -10, 0)))
+    m.pose("wave", PropShore=((0, 0, 0.22), (8, 6, 0)))
+    m.pose("brace", PropShore=((0, 0, -0.22), (4, 0, 0)))
+    m.pose("hang", PropBody=((0, 0, 0), (-14, 0, 0)), PropCanopy=((0, 0, 0), (12, 0, 0)))
+    m.pose("gather", PropShore=((0, 0, 0.22), (6, 0, 0)))
+    m.pose("release", PropShore=((0, 0, -0.20), (-10, 0, 0)))
+    m.pose("lean", PropShore=((0, 0, 0), (0, 14, 0)))
+    m.pose("hop", PropBody=((0, 0, 0.26), (5, 0, 0)))
+    m.pose("open", PropShore=((0, 0, 0.28), (12, 0, 0)))
+    m.pose("dragged", PropBody=((0, -0.10, 0.14), (-26, 0, 0)))
+    return m
+
+
+ALL = {f.__name__: f for f in (drill_crew, burrower, lamp_swarm, prop_crew)}
