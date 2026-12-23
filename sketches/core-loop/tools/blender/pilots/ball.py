@@ -286,6 +286,12 @@ def booms(k, look):
     for s in (1, -1):
         spot = lambda x, z, s=s: v3((s * x, 0.0, z))
         k.put(box("foot", spot(1.085, RING_Z), (0.066, 0.125, 0.072)), look["coat"], PAINT, bevel=0.014)
+        # The bearing: a race bolted against the shell, a brass hub that turns in it, and the arm grows out of the hub.
+        k.put(body.lathe("race", spot(0.925, RING_Z), (s, 0, 0), [(0.0, 0.0), (0.158, 0.0), (0.168, 0.012), (0.168, 0.072), (0.156, 0.084), (0.122, 0.084), (0.114, 0.072), (0.0, 0.072)], 32), "77736c", STEEL, flat=35)
+        k.put(body.lathe("hub", spot(0.990, RING_Z), (s, 0, 0), [(0.0, 0.0), (0.106, 0.0), (0.106, 0.040), (0.096, 0.052), (0.096, 0.100), (0.084, 0.112), (0.0, 0.112)], 28), look["trim"], BRASS, flat=35)
+        for i in range(8):
+            a = math.tau * (i + 0.5) / 8
+            k.put(hexbolt(spot(1.007, RING_Z + 0.139 * math.sin(a)) + v3((0, 0.139 * math.cos(a), 0)), (s, 0, 0), 0.015, 0.012), "8d8a83", STEEL)
         for y in (-0.085, 0.085):
             for z in (-0.026, 0.026):
                 k.put(hexbolt(spot(1.151, RING_Z + z) + v3((0, y, 0)), (s, 0, 0), 0.017, 0.013), "8d8a83", STEEL)

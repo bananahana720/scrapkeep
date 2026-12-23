@@ -1,14 +1,12 @@
 extends SceneTree
 
 # On the hand-built ball the parts a player picked up stay in sight: they stand on the level ring
-# while the shell under them rolls. The heat the game draws as a glowing ball round the player goes to the
-# steel of the opening, never red, and the glowing ball is not drawn over the paint.
+# while the shell under them rolls.
 
 const Accretion := preload("res://src/build/accretion.gd")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const Parts := preload("res://src/build/parts.gd")
-const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
 const HELD := 9
@@ -43,47 +41,8 @@ func _run() -> void:
 	await _roll(shell, core)
 	_look(held, "one more picked up on the way")
 	checks.check("the last part counts too", held.piece_count() == HELD + 1, str(held.piece_count()))
-	await _heat(mount, core)
 	mount.free()
 	quit(checks.verdict())
-
-
-func _heat(mount: Node3D, core: MeshInstance3D) -> void:
-	var coat := ShaderMaterial.new()
-	coat.shader = CraftBall.SHELL
-	core.mesh = BoxMesh.new()
-	core.material_override = coat
-	var glow := MeshInstance3D.new()
-	var light := ShaderMaterial.new()
-	light.shader = Shader.new()
-	light.shader.code = "shader_type spatial;\nuniform float heat;\nuniform vec4 rim : source_color;\nvoid fragment() { ALBEDO = rim.rgb * heat; }"
-	light.set_shader_parameter("heat", 0.6)
-	light.set_shader_parameter("rim", Palette.HAZARD)
-	glow.material_override = light
-	glow.add_to_group("ball_heat")
-	root.add_child(glow)
-	await _wait(SETTLE_S)
-	checks.check("a ball nobody rolls takes no heat", glow.layers == 1 and coat.get_shader_parameter("heat") == null, str(coat.get_shader_parameter("heat")))
-	var rolled := Node3D.new()
-	rolled.name = "RollGlass"
-	mount.add_child(rolled)
-	await _wait(SETTLE_S)
-	var colour = coat.get_shader_parameter("heat_colour")
-	checks.check("the steel takes the heat", is_equal_approx(float(coat.get_shader_parameter("heat")), 0.6), str(coat.get_shader_parameter("heat")))
-	checks.check("hot steel is not the red of a warning", colour is Color and colour.g >= colour.r * 0.69, str(colour))
-	checks.check("no glowing ball lies over the paint", glow.layers == 0, str(glow.layers))
-	glow.visible = false
-	await _wait(0.1)
-	checks.check("the steel cools with it", is_zero_approx(float(coat.get_shader_parameter("heat"))), str(coat.get_shader_parameter("heat")))
-	core.get_parent().get_node("HeroPod").free()
-	checks.check("another ball gets its glow back", glow.layers == 1, str(glow.layers))
-	glow.free()
-
-
-func _wait(seconds: float) -> void:
-	while seconds > 0.0:
-		await process_frame
-		seconds -= root.get_process_delta_time()
 
 
 func _roll(shell: Node3D, core: Node3D) -> void:

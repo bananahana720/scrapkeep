@@ -21,32 +21,37 @@ uniform vec3 centre_local = vec3(0.0);
 
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D detail_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec4 dust : source_color = vec4(0.62, 0.43, 0.29, 0.22);
-uniform vec3 lining : source_color = vec3(0.80, 0.88, 0.85);
-uniform vec3 lining_rib : source_color = vec3(0.50, 0.62, 0.60);
+uniform vec4 dust : source_color = vec4(0.62, 0.43, 0.29, 0.10);
 // The cabin lamps under the crown. They stay up there while the shell turns.
 uniform float lamp_height = 0.80;
 uniform vec3 lamp = vec3(0.0);
 // A hard landing: the way out of the ground and how hard. A boost: how fresh. The dynamo feeds the lamps, so both show in the light.
 uniform vec4 landing = vec4(0.0, 1.0, 0.0, 0.0);
 uniform float boost = 0.0;
-// The steel round the opening glows with the game's heat, 0 cold to 1.
-uniform float heat = 0.0;
-uniform vec3 heat_colour : source_color = vec3(0.0);
-// What a pilot paints on, so that everybody sees the ball roll. The stripe is darker than the wall and paler than the pilot's own coat.
-uniform vec3 ground : source_color = vec3(0.90, 0.82, 0.64);
-uniform vec3 stripe : source_color = vec3(0.36, 0.55, 0.54);
+// What a pilot paints on, so that everybody sees the ball roll: three stripes of unequal width on a pale ground.
+uniform vec3 ground : source_color = vec3(0.98, 0.91, 0.74);
+uniform vec3 stripe : source_color = vec3(0.16, 0.52, 0.52);
+uniform vec3 steel : source_color = vec3(0.075, 0.105, 0.135);
+// Light of its own, so that the paint also stands off concrete in the shade.
+uniform float lift_in_shade = 0.14;
 
 const float SHELL_OUT = 0.965;
-const float RIM_WIDE = 0.085;
 const vec3 BARE = vec3(0.43, 0.385, 0.33);
 
-// Two painted stripes run round the shell, x the broad one and y the narrow one. They differ in width and lie across each other,
-// so that no turn of the ball looks like another, and at least one of them crosses the way it rolls.
-vec2 bands(vec3 way) {
-	float broad = abs(dot(way, vec3(-0.3205, 0.9213, -0.2203)));
-	float narrow = abs(dot(way, vec3(0.8729, 0.3786, 0.3076)) - 0.26);
-	return 1.0 - vec2(smoothstep(0.0, max(fwidth(broad) * 1.4, 0.012), broad - 0.200), smoothstep(0.0, max(fwidth(narrow) * 1.4, 0.012), narrow - 0.065));
+// x the broad stripe, y the two dark ones, z the rivets beside the broad one. No two stripes are alike or share an axis,
+// so no turn of the ball looks like another.
+vec3 bands(vec3 way) {
+	const vec3 AXLE = vec3(-0.3205, 0.9213, -0.2203);
+	float along = dot(way, AXLE);
+	float broad = abs(along) - 0.215;
+	float middling = abs(dot(way, vec3(0.8729, 0.3786, 0.3076)) - 0.24) - 0.120;
+	float narrow = abs(dot(way, vec3(-0.4505, 0.3003, -0.8408)) + 0.38) - 0.050;
+	vec3 soft = max(fwidth(vec3(broad, middling, narrow)) * 1.4, vec3(0.010));
+	vec3 on = 1.0 - smoothstep(vec3(0.0), soft, vec3(broad, middling, narrow));
+	vec3 side_a = normalize(cross(AXLE, vec3(0.0, 0.0, 1.0)));
+	float round_it = atan(dot(way, cross(AXLE, side_a)), dot(way, side_a));
+	float rivet = length(vec2(abs(along) - 0.262, sin(round_it * 11.0) / 11.0));
+	return vec3(on.x, max(on.y, on.z), 1.0 - smoothstep(0.014, 0.020, rivet));
 }
 
 varying vec3 at;
@@ -81,79 +86,68 @@ void fragment() {
 		if (open > CHR_OPENING) {
 			discard;
 		}
-		vec3 w = pow(abs(facing), vec3(5.0));
+		// Whatever can be seen of the shell wears the paint of its near side, also the far wall behind the pilot.
+		// So one pattern runs from edge to edge over the whole ball, in one direction, and the pilot stands before it.
+		bool wall_side = !FRONT_FACING || dot(normalize(facing), normalize(at)) < -0.3;
+		vec3 on = at;
+		vec3 out_way = world_normal;
+		if (wall_side) {
+			vec3 here = mat3(MODEL_MATRIX) * at;
+			vec3 ray = normalize((MODEL_MATRIX * vec4(at + centre_local, 1.0)).xyz - CAMERA_POSITION_WORLD);
+			float size = length(MODEL_MATRIX[0].xyz);
+			float back = dot(here, ray);
+			vec3 near_side = here - ray * (back + sqrt(max(0.0, back * back - dot(here, here) + SHELL_OUT * SHELL_OUT * size * size)));
+			on = near_side * mat3(MODEL_MATRIX) / (size * size);
+			out_way = normalize(near_side);
+			NORMAL = normalize((VIEW_MATRIX * vec4(out_way, 0.0)).xyz);
+		}
+		vec3 w = pow(abs(normalize(on)), vec3(5.0));
 		w /= w.x + w.y + w.z;
-		vec3 p = at * 1.15;
+		vec3 p = on * 1.15;
 		vec3 d = texture(detail, p.zy).rgb * w.x + texture(detail, p.xz + 0.37).rgb * w.y + texture(detail, p.xy + 0.71).rgb * w.z;
 		vec2 bump = (texture(detail_normal, p.zy).rg * w.x + texture(detail_normal, p.xz + 0.37).rg * w.y + texture(detail_normal, p.xy + 0.71).rg * w.z) * 2.0 - 1.0;
-		vec3 side = normalize(dFdx(VERTEX));
+		vec3 side = normalize(cross(NORMAL, vec3(0.0, 1.0, 0.13)));
 		vec3 up = cross(NORMAL, side);
-		SPECULAR = 0.5;
-		// The back of a hatch that lies over a hole in the shell looks inward, like the lining round it.
-		bool wall_side = !FRONT_FACING || dot(normalize(facing), normalize(at)) < -0.3;
-		vec2 band = bands(normalize(at));
-		float painted = max(band.x, band.y);
-		if (!wall_side) {
-			vec3 coat = tint.rgb;
-			if (vertex_tint) {
-				float takes = step(0.05, COLOR.a);
-				coat *= mix(mix(COLOR.rgb, enamel, enamel_take * takes) * lift.rgb, paint_tint.rgb, paint_take * takes);
-			}
-			if (roll_panel.a > 0.0) {
-				vec3 own = mix(enamel * lift.rgb, paint_tint.rgb, paint_take);
-				coat = mix(mix(mix(coat, own, 0.56), ground, 0.80), stripe, painted);
-			}
-			float bright = clamp(metal * 1.4, 0.0, 1.0);
-			float rubbed = smoothstep(0.70, 0.86, d.g * 0.75 + d.b * 0.35);
-			vec3 c = coat * (0.86 + 0.28 * d.g);
-			c = mix(c, BARE, rubbed * 0.55 * (1.0 - bright));
-			float shine = max(bright * 0.9, rubbed * 0.5);
-			float dull = mix(mix(0.34 + 0.26 * d.b, 0.80, step(0.75, rough) * (1.0 - bright) * (1.0 - step(0.001, enamel_take))), 0.30, bright);
-			float pressed = smoothstep(0.20, 0.80, -dot(world_normal, landing.xyz)) * landing.w;
-			float worked = max(pressed, boost * band.y) * 0.85;
-			c = mix(c, vec3(0.86, 0.64, 0.32), worked);
-			shine = mix(shine, 0.8, worked);
-			dull = mix(dull, 0.25, worked);
-			float settled = (1.0 - worked) * smoothstep(0.35, 1.0, world_normal.y * 0.45 + d.b * 0.75) * dust.a;
-			c = mix(c, dust.rgb, settled);
-			// The rim: sheet steel rolled over a wire. Its roundness is only in the light it catches.
-			float across = (open - (CHR_OPENING - RIM_WIDE)) / RIM_WIDE;
-			if (across > 0.0) {
-				vec3 inward = normalize((VIEW_MATRIX * vec4(eye_way * dot(from_middle, eye_way) - from_middle, 0.0)).xyz);
-				float turn = mix(-1.25, 1.45, across);
-				NORMAL = normalize(NORMAL * cos(turn) + inward * sin(turn));
-				c = BARE * (1.15 + 0.5 * d.g);
-				c = mix(c, vec3(0.115, 0.045, 0.018), smoothstep(0.55, 0.8, d.r) * 0.5);
-				shine = 0.85;
-				dull = 0.28 + 0.22 * d.b;
-				AO = smoothstep(0.0, 0.16, across);
-				AO_LIGHT_AFFECT = 0.7;
-				EMISSION = heat_colour * heat * (0.8 + 2.6 * sin(clamp(across, 0.0, 1.0) * PI));
-			} else {
-				c *= mix(0.55, 1.0, smoothstep(0.0, -0.05, open - (CHR_OPENING - RIM_WIDE)));
-				NORMAL = normalize(NORMAL + (side * bump.x + up * bump.y) * 0.30);
-				EMISSION = c * heat_colour * heat * 1.4 * smoothstep(-0.16, 0.0, open - (CHR_OPENING - RIM_WIDE));
-			}
-			ALBEDO = c;
-			METALLIC = shine * (1.0 - settled);
-			ROUGHNESS = clamp(mix(dull, 0.9, settled), 0.06, 1.0);
-		} else {
-			vec3 n = normalize(at);
-			// Six ribs over the axle and two frames round it. They fade behind the pilot, so face and hands stand on quiet enamel.
-			vec2 section = abs(n.yz);
-			float along = min(section.y, abs(dot(section, vec2(0.8660254, -0.5)))) / max(length(section), 0.001);
-			float across = min(abs(abs(n.x) - 0.42), abs(n.x));
-			float rib = 1.0 - smoothstep(0.70, 1.0, min(along / 0.048, across / 0.029));
-			float shoulder = 1.0 - smoothstep(0.28, 0.80, -open);
-			vec3 wall = mix(lining, lining_rib, rib * mix(0.12, 1.0, shoulder));
-			// The same two stripes from the inside, a little quieter right behind the pilot's head.
-			wall = mix(wall, stripe, painted * mix(0.72, 0.96, 1.0 - smoothstep(0.86, 0.98, -open)));
-			wall *= 0.90 + 0.20 * d.g;
-			NORMAL = normalize(NORMAL + (side * bump.x + up * bump.y) * 0.18);
-			ALBEDO = wall;
-			EMISSION = wall * chr_lamp(from_middle, -normalize(FRONT_FACING ? -world_normal : world_normal), vec3(0.0, lamp_height, 0.0), lamp * (1.0 + 0.45 * boost - 0.45 * landing.w));
-			METALLIC = 0.0;
-			ROUGHNESS = 0.55 + 0.25 * d.b;
+		vec3 band = bands(normalize(on));
+		vec3 coat = tint.rgb;
+		if (vertex_tint) {
+			float takes = step(0.05, COLOR.a);
+			coat *= mix(mix(COLOR.rgb, enamel, enamel_take * takes) * lift.rgb, paint_tint.rgb, paint_take * takes);
 		}
+		float bright = clamp(metal * 1.4, 0.0, 1.0);
+		float dark = 0.0;
+		float lifted = 0.0;
+		if (roll_panel.a > 0.0 || wall_side) {
+			coat = mix(ground, stripe, band.x);
+			coat = mix(coat, steel, max(band.y, band.z));
+			dark = max(band.y, band.z);
+			bright = 0.0;
+			lifted = lift_in_shade;
+		}
+		float rubbed = smoothstep(0.70, 0.86, d.g * 0.75 + d.b * 0.35);
+		vec3 c = coat * (0.86 + 0.28 * d.g);
+		c = mix(c, BARE, rubbed * 0.45 * (1.0 - bright));
+		float shine = max(max(bright * 0.9, rubbed * 0.5), dark * 0.6);
+		float dull = mix(0.30 + 0.22 * d.b, 0.30, max(bright, dark));
+		float pressed = smoothstep(0.20, 0.80, -dot(out_way, landing.xyz)) * landing.w;
+		float worked = max(pressed, boost * dark) * 0.85;
+		c = mix(c, vec3(0.86, 0.64, 0.32), worked);
+		shine = mix(shine, 0.8, worked);
+		dull = mix(dull, 0.25, worked);
+		float settled = (1.0 - worked) * smoothstep(0.35, 1.0, out_way.y * 0.45 + d.b * 0.75) * dust.a;
+		c = mix(c, dust.rgb, settled);
+		if (wall_side) {
+			// Calmer behind head and shoulders: half the contrast in the middle of the ball.
+			vec3 across = from_middle - eye_way * dot(from_middle, eye_way);
+			c = mix(c, ground * vec3(0.62, 0.70, 0.70), 0.5 * (1.0 - smoothstep(0.38, 0.54, length(across) / SHELL_OUT)));
+			shine *= 0.4;
+			EMISSION = c * chr_lamp(from_middle, -normalize(FRONT_FACING ? -world_normal : world_normal), vec3(0.0, lamp_height, 0.0), lamp * (0.30 + 0.20 * boost - 0.15 * landing.w));
+		}
+		NORMAL = normalize(NORMAL + (side * bump.x + up * bump.y) * 0.25);
+		SPECULAR = 0.5;
+		ALBEDO = c;
+		EMISSION += c * lifted;
+		METALLIC = shine * (1.0 - settled);
+		ROUGHNESS = clamp(mix(dull, 0.9, settled), 0.06, 1.0);
 	}
 }

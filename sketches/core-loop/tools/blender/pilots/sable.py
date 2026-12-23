@@ -178,7 +178,7 @@ def collar_mesh():
 # ---------------------------------------------------------------- building
 
 # The edge of the upper lid open, shut and squinting: degrees above the eye's middle, from the nose outward.
-LID_EDGES = [lambda u, up=up, bow=bow, slant=slant: up + bow * (1 - abs(u) ** 2.2) + slant * u for up, bow, slant in ((0, 19, 8), (-4, -12, 5), (-4, 8, 5))]
+LID_EDGES = [lambda u, up=up, bow=bow, slant=slant: up + bow * (1 - abs(u) ** 2.2) + slant * u for up, bow, slant in ((2, 26, 8), (-4, -12, 5), (-2, 12, 5))]
 
 
 def lids(side):
@@ -187,7 +187,7 @@ def lids(side):
     turn = EYE_TURN @ rot(y=-13)
     at = v3(EYE)
     arch = lambda u: 1 - abs(u) ** 2.2
-    open_low = lambda u: -3 - 11 * arch(u) + 7 * u
+    open_low = lambda u: -3 - 13 * arch(u) + 7 * u
     open_up, shut, half_up = LID_EDGES
     half_low = lambda u: -4 - 8 * arch(u) + 5 * u
     grow = lambda t: EYE_R + 0.0022 + 0.0035 * math.sin(min(t * 3, 1) * math.pi * 0.5) + 0.004 * t
@@ -593,8 +593,8 @@ for s in (1, -1):
         way = v3((s * 1.0, -0.10 - 0.10 * i, 0.10 - 0.10 * (i % 3)))
         way /= np.linalg.norm(way)
         ln = 0.115 + 0.012 * i
-        keep(gear, body.tube("whisker", [root + way * ln * t + v3((0, -0.02, -0.022)) * t * t for t in (0, 0.33, 0.66, 1.0)], [0.0011, 0.0009, 0.0007, 0.0003], 3, cap=False),
-             {"snout": 1.0}, LINER)
+        keep(gear, body.tube("whisker", [root + way * ln * t + v3((0, -0.02, -0.022)) * t * t for t in np.linspace(0, 1, 8)], np.linspace(0.0010, 0.0003, 8), 3, cap=False),
+             {"snout": 1.0}, PATCH)
     fang = body.tube("fang", [(s * 0.021, 0.288, 0.118), (s * 0.0215, 0.290, 0.108), (s * 0.021, 0.288, 0.099)], [0.0042, 0.0032, 0.0006], 6)
     keep(gear, fang, {"head": 1.0}, PATCH)
 # one tooth stands out over the lip on the side that grins
@@ -661,11 +661,11 @@ lifted = p[:, 0] > 0
 brow_z = np.where(lifted, 0.299 + 0.018 * np.sin(across * 2.6), 0.290 - 0.006 * across + 0.007 * np.sin(across * 3.1))
 off_brow = np.hypot(q[:, 2] - brow_z, np.maximum(np.maximum(0.034 - q[:, 0], q[:, 0] - 0.140), 0))
 mix = lay(mix, SOOT, ramp(off_brow, 0.0125 - 0.004 * across, 0.0085 - 0.004 * across) * ramp(p[:, 1], 0.0, 0.03))
-# the mouth on the front of the muzzle: a short line under the nose and a curve up into each cheek
-ends = np.where(lifted, 0.118, 0.096)
+# the mouth on the front of the muzzle: a short line under the nose and a curve to each corner. It ends on the muzzle: on the cheek a dark line looks like a crack
+ends = np.where(lifted, 0.058, 0.050)
 at_mouth = np.interp(q[:, 0], (0.0, 0.016, 0.034, 0.052, 0.068, 0.084, 0.102, 0.118), (0.104, 0.097, 0.101, 0.112, 0.124, 0.137, 0.156, 0.180))
 off_mouth = np.minimum(np.hypot(q[:, 2] - at_mouth, np.maximum(q[:, 0] - ends, 0)), np.hypot(q[:, 0], np.maximum(np.maximum(0.104 - q[:, 2], q[:, 2] - 0.120), 0)))
-thin = 0.0025 * ramp(q[:, 0], 0.07, 0.115)
+thin = 0.0025 * ramp(q[:, 0], 0.03, 0.06)
 mix = lay(mix, SOOT, ramp(off_mouth, 0.0088 - thin, 0.0058 - thin) * ramp(p[:, 1], 0.05, 0.08) * 0.95)
 mix = lay(mix, SOOT, ramp(p[:, 2], 0.095, 0.088) * ramp(p[:, 1], 0.17, 0.20) * 0.5)  # the shadow line under the muzzle
 rim = near(q, EYE, EYE_R + 0.012, 0.15)
@@ -889,10 +889,10 @@ REST = 1 - lidded
 # At rest the mouth is shut and its corners are up, the right one a little more. Lips and jaw move as one.
 smile = lips(co, 0.012, 0.027) + cheeks(co, 0.008)
 co = co + smile * (0.70 + 1.10 * ramp(co[:, 0], -0.03, 0.03))[:, None] * REST[:, None]
-# The left eye is a little narrowed and its brow sits lower: somebody who knows something.
+# Both eyes are awake. One brow sits lower, one corner of the mouth higher: somebody who knows something.
 narrow = np.empty(len(co) * 3, F)
 PILOT.data.attributes["m_wince_squint"].data.foreach_get("vector", narrow)
-narrow = narrow.reshape(-1, 3) * 0.28 * (lidded * (co[:, 0] < 0))[:, None]
+narrow = narrow.reshape(-1, 3) * 0.08 * (lidded * (co[:, 0] < 0))[:, None]
 low_brow = np.zeros_like(co)
 low_brow[:, 2] = near(co, (-0.088, 0.115, 0.290), 0.070, 0.8) * -0.003 * REST
 co = co + narrow + low_brow

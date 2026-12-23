@@ -10,6 +10,7 @@ const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const METAL := preload("res://assets/shaders/character_metal.gdshader")
 const SHELL := preload("res://assets/shaders/character_shell.gdshader")
+const SHINE := preload("res://assets/shaders/character_shine.gdshader")
 const DETAIL := preload("res://assets/textures/characters/craft_metal_d.webp")
 const DETAIL_NORMAL := preload("res://assets/textures/characters/craft_metal_n.webp")
 
@@ -64,7 +65,6 @@ var _hook: Node3D
 var _arm: Node3D
 var _claw: Node3D
 var _gun: Node3D
-var _glow: MeshInstance3D
 var _parts: Node3D
 
 
@@ -180,6 +180,7 @@ func build(stem: String, core: Node3D) -> void:
 		mat.set_shader_parameter("by_side", view.name == &"Frame")
 		if view.name != &"Seat":
 			_outside.append(mat)
+	_add_glass()
 	_hook = model.find_child("Hook", true, false) as Node3D
 	_arm = model.find_child("HookArm", true, false) as Node3D
 	_claw = model.find_child("HookClaw", true, false) as Node3D
@@ -190,6 +191,24 @@ func build(stem: String, core: Node3D) -> void:
 			part.reparent(_hook, false)
 	if _arm != null:
 		_arm.rotation.x = ARM_FOLDED
+
+
+# What says glass: one soft reflection that stands still while the paint runs under it.
+func _add_glass() -> void:
+	var glass := MeshInstance3D.new()
+	glass.name = "Glass"
+	var ball := SphereMesh.new()
+	ball.radius = SHELL_RADIUS + 0.012
+	ball.height = ball.radius * 2.0
+	ball.radial_segments = 48
+	ball.rings = 24
+	glass.mesh = ball
+	var mat := ShaderMaterial.new()
+	mat.shader = SHINE
+	glass.material_override = mat
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glass.set_meta("no_ink", true)
+	add_child(glass)
 
 
 static func metal(lamplit: bool) -> ShaderMaterial:
@@ -214,13 +233,7 @@ func _process(delta: float) -> void:
 		_parts.global_transform = global_transform
 	_follow_ball()
 	_show_loads()
-	_show_heat()
 	_run_carriages(delta)
-
-
-func _exit_tree() -> void:
-	if is_instance_valid(_glow):
-		_glow.layers = 1
 
 
 func _follow_ball() -> void:
@@ -239,6 +252,8 @@ func _show_loads() -> void:
 	var layer := _rolling.get_parent().get_node_or_null("RollGlass") as GeometryInstance3D if is_instance_valid(_rolling) else null
 	var landing := Vector4(0.0, 1.0, 0.0, 0.0)
 	var boost := 0.0
+	if layer != null:
+		layer.layers = 0
 	if layer != null and layer.visible:
 		var airflow = layer.get_instance_shader_parameter("airflow")
 		var up = layer.get_instance_shader_parameter("pressure_axis")
@@ -250,28 +265,6 @@ func _show_loads() -> void:
 	for mat in _shell:
 		mat.set_shader_parameter("landing", landing)
 		mat.set_shader_parameter("boost", boost)
-
-
-# The game draws heat as a glowing ball round the shell. Here the steel round the opening glows instead, in the same colour,
-# so the paint that shows the rolling stays in sight. Only the ball that is rolled carries it, not the one on a card.
-func _show_heat() -> void:
-	if not is_instance_valid(_glow):
-		var rolled := is_instance_valid(_rolling) and _rolling.get_parent().has_node("RollGlass")
-		_glow = get_tree().get_first_node_in_group("ball_heat") as MeshInstance3D if rolled else null
-		if _glow == null:
-			return
-	_glow.layers = 0
-	var coat := _glow.material_override as ShaderMaterial
-	var heat := 0.0
-	var colour := Color.BLACK
-	if _glow.visible and coat != null:
-		heat = float(coat.get_shader_parameter("heat"))
-		colour = coat.get_shader_parameter("rim")
-		# Hot steel is amber to white here. Red belongs to what warns the player.
-		colour.g = maxf(colour.g, colour.r * 0.70)
-	for mat in _shell:
-		mat.set_shader_parameter("heat", heat)
-		mat.set_shader_parameter("heat_colour", colour)
 
 
 func _find_shell() -> void:
@@ -322,15 +315,14 @@ func _run_carriages(delta: float) -> void:
 
 
 # The parts somebody picked up on the way stay in sight: they stand on the ring.
-func _carry(child: Node) -> Array[Node3D]:
+func _carry(child: Node) -> void:
 	for node in [child] + child.get_children():
 		if node.has_method("stand_on_ring"):
 			if node != _parts:
 				_parts = node
 				_parts.stood_on_ring.connect(_draw_whole)
 				_parts.stand_on_ring(RING_R, RING_Y)
-			return _parts.pieces()
-	return []
+			return
 
 
 # The rolling shell cuts away whatever faces the camera, so that the pilot shows. A part on the ring hides nobody.
@@ -384,11 +376,7 @@ func _quiet_latecomers() -> void:
 		for child in mount.get_children():
 			# On the choice card the seat hangs on the same node as the rolling shell.
 			if child != _rolling and child != _pod and not child.is_ancestor_of(_pod):
-				_retire(child)
-				var kept: Array[Node3D] = _carry(child)
-				for view in child.find_children("*", "GeometryInstance3D", true, false):
-					if not kept.any(func(piece): return piece.is_ancestor_of(view)):
-						_retire(view)
+				_carry(child)
 	for view in _pod.find_children("*", "MeshInstance3D", true, false):
 		if view.layers != 0 and not _kept(view, _pod):
 			_retire(view)
