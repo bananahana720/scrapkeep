@@ -36,12 +36,14 @@ const PAINT_OFF_S := 0.35
 const CALM := {"old_job": 0.7, "break": 0.5, "adrift": 0.6}
 # Struck down in front of a fast ball it keeps up for a moment and goes out of
 # the way sideways: by all of its own length on that side, and some room more.
+# Then it digs in, so it stands beside the road where it was beaten.
 const THROWN := 0.95
 const THROWN_MOST := 30.0
-const THROWN_UP := 5.6
+const THROWN_UP := 3.4
 const THROWN_FROM_M := 9.0
 const THROWN_SPENT_M := 5.0
-const CLEAR_S := 0.5
+const CLEAR_S := 0.3
+const DIG_IN_S := 0.2
 const CLEAR_ROOM_M := 1.8
 const CLEAR_MOST_M := 13.0
 const MANNER_OF := {1: "old_job", 2: "break", 3: "adrift"}
@@ -88,6 +90,9 @@ var _sat := 0.0
 var _seat := 0.0
 var _floor := 0.0
 var _fall := 0.0
+# Seconds of the throw that are left, and how hard it brakes after them.
+var _thrown := 0.0
+var _brake := 0.0
 var _rocked := 0.0
 var _rock_axis := Vector3.RIGHT
 var _wind := Vector3.ZERO
@@ -182,8 +187,18 @@ func _throw_aside(ball: Vector3, speed: Vector3) -> void:
 		if _ray(global_position, global_position - out * other).is_empty():
 			out = -out
 			need = other
-	velocity = way * minf(speed.length() * THROWN, THROWN_MOST) + out * need / CLEAR_S
-	_fall = -THROWN_UP
+	velocity = way * minf(speed.length() * THROWN, THROWN_MOST) + out * maxf(0.0, need) / CLEAR_S
+	_thrown = CLEAR_S
+	_brake = velocity.length() / DIG_IN_S
+	_fall = _drop_ahead() - THROWN_UP
+
+
+# On a slope it goes down with the ground instead of sailing out over it.
+func _drop_ahead() -> float:
+	var hit := _ray(global_position, global_position + Vector3.DOWN * (half_height + STEP_UP))
+	if hit.is_empty() or (hit.normal as Vector3).y < 0.5:
+		return 0.0
+	return maxf(0.0, velocity.dot(hit.normal) / (hit.normal as Vector3).y)
 
 
 # How far its middle has to be from the ball's line before nothing of it hangs
@@ -262,6 +277,7 @@ func _physics_process(delta: float) -> void:
 	if _signed < 1.0:
 		_listen(delta)
 	_move(delta)
+	_thrown = maxf(0.0, _thrown - delta)
 	_pose(delta)
 
 
@@ -301,8 +317,10 @@ func _feel_ball(gap: Vector3) -> void:
 	var out := Vector3(gap.x, 0.0, gap.z)
 	out = out.normalized() if out.length_squared() > 0.0001 else ball.normalized()
 	var along := ball.dot(out)
-	if along < BUMP_FROM:
+	# While it is on its way out of the road the blow has said it all.
+	if along < BUMP_FROM or _thrown > 0.0:
 		return
+	_brake = 0.0
 	# Step out of the lane rather than being carried down it.
 	var side := ball.normalized().cross(Vector3.UP)
 	var pass_side := signf(out.dot(side)) if absf(out.dot(side)) > 0.02 else 1.0
@@ -318,6 +336,8 @@ func _feel_ball(gap: Vector3) -> void:
 
 
 func _move(delta: float) -> void:
+	if velocity == Vector3.ZERO:
+		_brake = 0.0
 	var step := velocity * delta
 	if step != Vector3.ZERO:
 		var dir := step.normalized()
@@ -329,7 +349,9 @@ func _move(delta: float) -> void:
 			step = Vector3.ZERO
 		global_position += step
 		_floor = _floor_under(global_position, _floor)
-		if _aloft() or (_fall == 0.0 and _floor != -INF):
+		if _thrown <= 0.0 and _brake > 0.0:
+			velocity = velocity.move_toward(Vector3.ZERO, _brake * delta)
+		elif _thrown <= 0.0 and (_aloft() or (_fall == 0.0 and _floor != -INF)):
 			velocity = velocity.move_toward(Vector3.ZERO, (AIR_FRICTION if _aloft() else FRICTION) * delta)
 	if _aloft():
 		var t := minf(1.0, _age / DRIFT_S)
@@ -340,7 +362,7 @@ func _move(delta: float) -> void:
 	var goal := _floor + half_height
 	if _fall < 0.0:
 		_fall += FALL * delta
-		global_position.y -= _fall * delta
+		global_position.y = maxf(goal, global_position.y - _fall * delta)
 		return
 	if _floor == -INF:
 		if not _aloft():

@@ -100,6 +100,7 @@ func _run() -> void:
 	await _ball_keeps_speed()
 	await _never_throws_a_resting_ball()
 	await _nothing_trails_the_ball()
+	await _stands_where_it_fell()
 	await _leaves_a_spent_ball()
 	await _bump_at_every_rate()
 	await _shoved_into_a_pack()
@@ -228,6 +229,42 @@ func _nothing_trails_the_ball() -> void:
 			longest = maxi(longest, near)
 		t.check("nothing of the %s hangs about the ball" % kind, longest < 0.12 * Engine.physics_ticks_per_second, "longest %.2f s" % (float(longest) / Engine.physics_ticks_per_second))
 		await _frames(1.5)
+	game.player.reset_to(ball)
+	OffShift.clear(self)
+
+
+# A heavy one is a landmark: rammed at full speed it still stands near the place
+# where it was beaten, beside the road and on the ground.
+func _stands_where_it_fell() -> void:
+	var before := Engine.physics_ticks_per_second
+	for kind in ["boom_tender", "plated_brute"]:
+		var went := []
+		var beside := []
+		var highest := 0.0
+		for hz in TICK_RATES:
+			Engine.physics_ticks_per_second = hz
+			await process_frame
+			await physics_frame
+			OffShift.clear(self)
+			game.player.reset_to(ball)
+			var enemy = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(ball.x + 3.4, ball.z + 0.3, 1.5))
+			await _frames(0.3)
+			var from: Vector3 = enemy.global_position
+			game.player.reset_to(ball, Vector3.RIGHT * 28.0)
+			enemy.take_damage(99999.0)
+			game.combat.bowl_hulk(enemy, Vector3.RIGHT, 28.0)
+			for i in ceili(1.8 * hz):
+				await physics_frame
+				for body in OffShift.standing(self):
+					highest = maxf(highest, body.global_position.y - body.half_height - game.ctx.terrain.height(body.global_position.x, body.global_position.z))
+			for body in OffShift.standing(self):
+				went.append(body.global_position.distance_to(from))
+				beside.append(absf(body.global_position.z - ball.z))
+		t.check("a beaten %s stands near where it was hit" % kind, went.size() == TICK_RATES.size() and went.max() < 24.0, str(went))
+		t.check("the %s stands beside the road" % kind, beside.size() == TICK_RATES.size() and beside.min() > 2.4, str(beside))
+		t.check("the %s never flies off upwards" % kind, highest < 1.6, "%.2f m" % highest)
+	Engine.physics_ticks_per_second = before
+	await process_frame
 	game.player.reset_to(ball)
 	OffShift.clear(self)
 
