@@ -121,10 +121,16 @@ func _unit() -> void:
 		ahead.step(dt, slow, Vector3.ZERO, 0.6)
 	ahead.committed(1.4)
 	var strayed := 0.0
+	var shake := 0.0
+	var drawn := 1.2
 	for i in 60:
 		slow.rotation.y = rotate_toward(slow.rotation.y, 1.4, 2.8 * dt)
 		ahead.step(dt, slow, Vector3.ZERO, 0.6)
 		strayed = maxf(strayed, 1.2 - slow.rotation.y - ahead.yaw())
+		var seen: float = slow.rotation.y + ahead.turn.basis.get_euler().y
+		shake = maxf(shake, drawn - seen)
+		drawn = seen
+	_t.check("what is drawn never swings back while the solid body turns under it", shake < 0.005 and absf(drawn - 1.4) < 0.01, "back %.3f rad, ends at %.3f" % [shake, drawn])
 	_t.check("the model stays on the ball while the solid body turns after it", strayed < 0.01 and absf(slow.rotation.y + ahead.yaw() - 1.4) < 0.01, "strayed %.3f rad, ends at %.3f" % [strayed, slow.rotation.y + ahead.yaw()])
 	slow.rotation.y = 0.4
 	for i in 20:

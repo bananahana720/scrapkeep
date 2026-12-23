@@ -65,6 +65,7 @@ var _step_clock := 0.0
 var _step_bucket := -1
 var _held_tilt := Transform3D.IDENTITY
 var _held_turn := Transform3D.IDENTITY
+var _held_root := 0.0
 var _has_held := false
 
 
@@ -219,10 +220,16 @@ func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking :=
 		if not _has_held or bucket != _step_bucket:
 			_held_turn = raw_turn
 			_held_tilt = raw_tilt
+			_held_root = root_yaw
 			_step_bucket = bucket
 			_has_held = true
-		turn = _held_turn
+		turn = unturned(angle_difference(_held_root, root_yaw)) * _held_turn
 		tilt = _held_tilt
+
+
+# What is drawn looks where it looked, however far the solid body turned under it.
+func unturned(by: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, -by), Vector3.ZERO) if EnemyMotion.active() else Transform3D.IDENTITY
 
 
 func yaw() -> float:

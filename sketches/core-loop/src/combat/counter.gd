@@ -392,7 +392,10 @@ func _physics_process(delta: float) -> void:
 		_step_counter(elapsed, _lod_motion_dt if _lod_motion_dt > 0.0 else delta)
 		# Roam and commit can both aim. Only commit the last turn.
 		if is_finite(_aim_yaw):
+			var was := rotation.y
 			_turn_body(_aim_yaw, warn_seconds)
+			if _gait != null and reaction_pivot != null:
+				reaction_pivot.transform = _gait.unturned(angle_difference(was, rotation.y)) * reaction_pivot.transform
 
 
 # Work lasts one steering decision. Incoming knocks and windups still win.
