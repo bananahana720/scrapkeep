@@ -12,7 +12,7 @@ const T := preload("res://tests/support/t.gd")
 # Every contact of the Waking on the real rigid ball: the drum, the slab and the broom hurt
 # and shove, but never slow the ball, turn it back or touch the aim; the bolt and the ramp keep the roll; the ramp's foot never
 # holds a ball; a jump does not void the climb; the rescue does not throw the ball out again.
-# --plant-stop=<bite|fall|broom|crack|land|ramp|bolt> stops the ball at that contact and must
+# --plant-stop=<bite|fall|broom|crack|land|under|ramp|bolt> stops the ball at that contact and must
 # turn this suite red.
 #
 # Evidence limit: contacts are staged (ball and tool set where they meet). No human play.
@@ -42,6 +42,7 @@ func _run() -> void:
 	await _gauge()
 	await _tools()
 	await _crack_and_land()
+	await _under()
 	await _climb()
 	await _jump()
 	await _foot()
@@ -225,6 +226,34 @@ func _crack_and_land() -> void:
 
 
 # Steer the ball along the middle of the climb at one speed. Returns what the ride saw.
+# The machine of the third floor stands where balls roll. It gets up, and the ball and the eye
+# behind it pass below: same speed as over the bare middle of the second floor.
+func _under() -> void:
+	for speed: float in [14.0, 30.0, 38.0]:
+		var out := {}
+		var lowest := INF
+		for floor_no in [2, 3]:
+			await _fresh(1, 0.2)
+			boss.jump_to_phase(floor_no)
+			await _seconds(0.3)
+			f.next_attack = f.age + 60.0
+			game.ctx.camera.snap(Vector3.RIGHT)
+			ball.reset_to(_deck(Vector3.LEFT * 21.0), Vector3.RIGHT * speed)
+			for tick in 3 * Engine.physics_ticks_per_second:
+				await physics_frame
+				var x := _rel().x
+				if absf(x) < 1.0:
+					_stop("under")
+				if floor_no == 3 and absf(x + 6.0) < 12.0:
+					var foot: Node3D = boss.find_child("HubCollarModel", true, false)
+					lowest = minf(lowest, foot.global_position.y - boss.ground_height_at(boss.arena_center()))
+				if x > 18.0:
+					break
+			out[floor_no] = ball.planar_velocity().length()
+		t.check("the ball passes below the machine at %.0f m/s as over a bare floor" % speed, out[3] > out[2] - LOSS and out[3] > speed * 0.8, str(out))
+		t.check("and the machine stands clear of ball and eye at %.0f m/s" % speed, lowest > 5.5, "%.1f m" % lowest)
+
+
 func _ride(speed: float, jump_at := -1.0) -> Dictionary:
 	await _fresh(4, 0.5)
 	var at := f.ramp_at(0.12)
