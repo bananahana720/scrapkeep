@@ -10,9 +10,11 @@ extends Node3D
 const Augments := preload("res://src/movement/augments.gd")
 const BlastLamps := preload("res://src/world/blast_lamps.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
+const Palette := preload("res://src/core/palette.gd")
 
 const BALL_R := 1.0
 const PLATE_M := 2.0
+const ROCK_SLOT := "world_rock_loose"
 ## How the top comes down: how many strips, how long one falls, how much later the one behind it goes.
 const STRIPS := 5
 const FALL_S := 1.5
@@ -515,13 +517,27 @@ func _lid(f: Face, on: bool) -> void:
 		lid.call("blast_" + f.id, Rect2(a.x, a.z, 0.0, 0.0).expand(Vector2(b.x, b.z)), f.origin.y if on else -INF)
 
 
-# --- grey picture ---
+# --- picture ---
 
-static func _paint(colour: Color) -> StandardMaterial3D:
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = colour
-	paint.roughness = 0.95
-	return paint
+# The world's own rock, by the slot whose bedding stays with a piece that falls. The world dresses it, see world.gd.
+static func _rock() -> StandardMaterial3D:
+	var rock := Palette.solid(Color(0.52, 0.42, 0.36))
+	rock.resource_name = ROCK_SLOT
+	return rock
+
+
+# A piece of the block, its corners measured from the block's own origin, so the bedding runs on from piece to piece.
+static func _rock_box(size: Vector3, parent: Node3D, from: Vector3, at: Vector3) -> void:
+	var box := BoxMesh.new()
+	box.size = size
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.append_from(box, 0, Transform3D(Basis.IDENTITY, from + at))
+	st.set_material(_rock())
+	var node := MeshInstance3D.new()
+	node.mesh = st.commit()
+	parent.add_child(node)
+	node.position = -from
 
 
 func _box(size: Vector3, colour: Color, parent: Node3D, at: Vector3) -> MeshInstance3D:
@@ -529,24 +545,23 @@ func _box(size: Vector3, colour: Color, parent: Node3D, at: Vector3) -> MeshInst
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	node.mesh = mesh
-	node.material_override = _paint(colour)
+	node.material_override = Palette.solid(colour)
 	parent.add_child(node)
 	node.position = at
 	return node
 
 
 func _draw_block(f: Face) -> void:
-	var rock := Color(0.52, 0.42, 0.36)
 	for strip in f.strips:
-		_box(Vector3(f.size.z, PLATE_M, strip.deep), rock.lightened(0.08), strip.body, Vector3(0.0, -PLATE_M * 0.5 + 0.03, strip.deep * 0.5))
+		_rock_box(Vector3(f.size.z, PLATE_M, strip.deep), strip.body, Vector3(0.0, 0.0, strip.z), Vector3(0.0, -PLATE_M * 0.5 + 0.03, strip.deep * 0.5))
 	# The sides sink with the top in slices, so no gap opens above the slope.
 	var slices := STRIPS * 2
 	var deep := f.size.x / slices
 	for k in slices:
 		var z := (k + 0.5) * deep
 		for side in [-1.0, 1.0]:
-			_skin(f, Vector3(WALL_M, f.size.y, deep), side * (f.size.z - WALL_M) * 0.5, z, rock)
-	_skin(f, Vector3(f.size.z, f.size.y, WALL_M), 0.0, f.size.x - WALL_M * 0.5, rock.darkened(0.1))
+			_skin(f, Vector3(WALL_M, f.size.y, deep), side * (f.size.z - WALL_M) * 0.5, z)
+	_skin(f, Vector3(f.size.z, f.size.y, WALL_M), 0.0, f.size.x - WALL_M * 0.5)
 	for shot in SHOTS:
 		var y := -f.size.y * (1.0 - (shot + 0.5) / SHOTS)
 		var many := int(f.size.z / HOLE_GAP_M) - 1
@@ -561,19 +576,19 @@ func _draw_block(f: Face) -> void:
 			multi.set_instance_transform(i, Transform3D(f.basis, f.world(Vector3(x, y, f.size.x))))
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = multi
-		node.material_override = _paint(Color(0.08, 0.07, 0.07))
+		node.material_override = Palette.solid(Color(0.08, 0.07, 0.07))
 		add_child(node)
 		f.holes.append(node)
 	_plan_stones(f)
 
 
-func _skin(f: Face, size: Vector3, x: float, z: float, colour: Color) -> void:
+func _skin(f: Face, size: Vector3, x: float, z: float) -> void:
 	var holder := Node3D.new()
 	add_child(holder)
 	holder.transform = Transform3D(f.basis, f.world(Vector3(x, 0.0, z)))
 	holder.set_meta("x", x)
 	holder.set_meta("z", z)
-	_box(size, colour, holder, Vector3(0.0, -size.y * 0.5, 0.0))
+	_rock_box(size, holder, Vector3(x, 0.0, z), Vector3(0.0, -size.y * 0.5, 0.0))
 	f.skins.append(holder)
 
 
@@ -595,6 +610,7 @@ func _plan_stones(f: Face) -> void:
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	var stone := BoxMesh.new()
+	stone.material = _rock()
 	multi.mesh = stone
 	multi.instance_count = STONES
 	for i in STONES:
@@ -608,7 +624,6 @@ func _plan_stones(f: Face) -> void:
 		f.stone_size.append(lerpf(0.4, 1.5, rng.randf() * rng.randf()))
 	f.stones = MultiMeshInstance3D.new()
 	f.stones.multimesh = multi
-	f.stones.material_override = _paint(Color(0.5, 0.4, 0.35))
 	f.stones.visible = false
 	add_child(f.stones)
 	_pose_stones(f)
