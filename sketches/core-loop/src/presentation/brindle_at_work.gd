@@ -11,9 +11,11 @@ const BallSense := preload("res://src/combat/ball_sense.gd")
 const Figure := preload("res://src/presentation/brindle_figure.gd")
 const Hut := preload("res://src/presentation/weigh_hut.gd")
 const PaintedProp := preload("res://src/presentation/painted_prop.gd")
+const Stand := preload("res://src/presentation/ticket_stand.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const VIEW_END_M := 220.0
+const STAND_DEEP_M := 5.0
 # His book: the last weight he wrote down, kept from run to run.
 const BOOK := "brindle_last_weight"
 const FLAME := Color("ffc27a")
@@ -69,9 +71,7 @@ func _enter(stage: int) -> void:
 
 
 func _files() -> Array[String]:
-	if _row.job == "scales":
-		return Figure.files() + Hut.files()
-	return Figure.files() + ([Jobs.JOBS[_row.job].furniture] as Array[String])
+	return Figure.files() + (Hut.files() if _row.job == "scales" else Stand.files())
 
 
 func _leave() -> void:
@@ -157,7 +157,7 @@ func _stand(got: Dictionary) -> void:
 	figure = Figure.new()
 	add_child(figure)
 	figure.build(got[Figure.MODEL], _art(got, Figure.ART, Figure.ART_KINDS))
-	var furniture: Node3D
+	var furniture
 	if _row.job == "scales":
 		hut = Hut.new()
 		add_child(hut)
@@ -165,14 +165,16 @@ func _stand(got: Dictionary) -> void:
 		hut.build(got[Hut.MODEL], _art(got, Hut.ART, PaintedProp.KINDS))
 		hut.write(0.0, _last_weight())
 		furniture = hut
-		_lantern.global_position = hut.lamp().global_position
-		_lantern.visible = true
 		place = hut.stand().global_transform
 	else:
-		furniture = (got[job.furniture] as PackedScene).instantiate() as Node3D
-		furniture.position = Vector3(0.0, 0.0, -float(job.ahead))
-		figure.add_child(furniture)
+		var stand := Stand.new()
+		stand.build(got[Stand.MODEL], _art(got, Stand.ART, PaintedProp.KINDS))
+		stand.position = Vector3(0.0, 0.0, -float(job.ahead))
+		figure.add_child(stand)
+		furniture = stand
+		place.basis = _along_ground(ground, place)
 	figure.global_transform = place
+	_light_up(furniture.lamp().global_position, job.lamp)
 	for thing in job.held:
 		figure.hold(furniture.find_child(thing, true, false), job.held[thing])
 	for view: GeometryInstance3D in figure.find_children("*", "GeometryInstance3D", true, false):
@@ -180,12 +182,25 @@ func _stand(got: Dictionary) -> void:
 	_take_up_work()
 
 
-# The hut's one lantern: small, warm, and there to find his face from the road.
+# A stand is five metres deep: on a sloping deck it leans along with the ground, or its far end would hang in the air.
+func _along_ground(ground: Callable, place: Transform3D) -> Basis:
+	var way := -place.basis.z * STAND_DEEP_M * 0.5
+	var front: Vector3 = ground.call(place.origin.x + way.x, place.origin.z + way.z, 0.0)
+	var back: Vector3 = ground.call(place.origin.x - way.x, place.origin.z - way.z, 0.0)
+	return Basis.looking_at(front - back)
+
+
+func _light_up(at: Vector3, lamp: Dictionary) -> void:
+	_lantern.global_position = at
+	_lantern.light_energy = lamp.energy
+	_lantern.omni_range = lamp.range_m
+	_lantern.visible = true
+
+
+# His one lantern: small, warm, and there to find his face from the road.
 func _light() -> OmniLight3D:
 	var light := OmniLight3D.new()
 	light.light_color = FLAME
-	light.light_energy = 1.1
-	light.omni_range = 2.6
 	light.light_specular = 0.2
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 70.0
