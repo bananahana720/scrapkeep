@@ -147,6 +147,7 @@ func _run() -> void:
 	_beside(plain)
 	for hz: int in [60, 90, 120]:
 		_over(plain, hz)
+		_high_behind(plain, hz)
 	_aims(warden)
 	_offers(plain)
 	_marks.free()
@@ -259,14 +260,14 @@ func _dial(hz: int) -> void:
 
 # Which edge its head stands at while the machine moves along `path` at 8 m/s: how often that changes,
 # whether it was ever at the bottom, and the farthest it went sideways in one frame.
-func _edges(plain: Node3D, path: Array, hz: int) -> Dictionary:
+func _edges(plain: Node3D, path: Array, hz: int, engaged := true) -> Dictionary:
 	var out := {"changes": 0, "bottom": 0, "top": 0, "jump": 0.0, "missing": 0}
 	var before := {}
 	for leg in path.size() - 1:
 		var steps := maxi(1, ceili(path[leg].distance_to(path[leg + 1]) / 8.0 * hz))
 		for i in steps:
 			plain.global_position = path[leg].lerp(path[leg + 1], float(i) / steps)
-			var shown := _shown(plain)
+			var shown := _shown(plain, engaged)
 			if shown.size() != 1:
 				out.missing += 1
 				continue
@@ -300,6 +301,28 @@ func _over(plain: Node3D, hz: int) -> void:
 		var wobble := [high + Vector3.BACK * rim * 0.95, high + Vector3.BACK * rim * 1.05]
 		var still := _edges(plain, wobble + wobble + wobble, hz)
 		_t.check("%d Hz: at the border %.1f it does not flicker" % [hz, border], still.changes <= 1, str(still))
+
+
+# A machine on a high ledge, its head 14 m over the ball, while the ball rolls away from it: behind is
+# behind, near and far, and looking up does not throw the head to the other edge.
+func _high_behind(plain: Node3D, hz: int) -> void:
+	var game_lens := _cam.global_transform
+	var ball := Vector3(0.0, 1.0, 0.0)
+	var top := ball.y + 14.0 - EdgeMarkers.HEAD_LIFT_M
+	for pitch: float in [-0.30, 0.0, 0.5]:
+		var back := Vector3.BACK * cos(pitch) + Vector3.DOWN * sin(pitch)
+		_cam.look_at_from_position(ball + Vector3.UP * 2.0 + back * 7.5, ball + Vector3.UP * 2.0)
+		for aside: float in [0.0, 15.0]:
+			var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(aside))
+			var path := [way * 16.0 + Vector3.UP * top, way * 26.0 + Vector3.UP * top, way * 16.0 + Vector3.UP * top]
+			for engaged: bool in [true, false]:
+				var seen := _edges(plain, path, hz, engaged)
+				_t.check("%d Hz: 14 m up, 16 to 26 m behind, %d degrees aside, lens tilted %.1f, %s: always at the bottom" % [hz, aside, pitch, "its head" if engaged else "the goal lamp"],
+					seen.top == 0 and seen.missing == 0, str(seen))
+		var overhead := ball + Vector3.UP * (14.0 - EdgeMarkers.HEAD_LIFT_M)
+		var hangs := _edges(plain, [overhead + Vector3.LEFT, overhead + Vector3.RIGHT], hz)
+		_t.check("%d Hz: right over the ball, lens tilted %.1f, it is never at the bottom" % [hz, pitch], hangs.bottom == 0 and (hangs.top > 0 or pitch > 0.0), str(hangs))
+	_cam.global_transform = game_lens
 
 
 # What the fight wants hit now: one ring on it, as on an open boss, and only in the picture.

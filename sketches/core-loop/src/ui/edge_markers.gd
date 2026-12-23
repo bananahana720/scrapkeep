@@ -96,10 +96,10 @@ const BESIDE_M := 5.5
 const BESIDE_PX := 40.0
 # Air it asks for on a new side, and does not need on the side it is on.
 const BESIDE_ROOM := 24.0
-# Metres above the lens for each metre behind it: from here on a machine out of the picture is over
-# the player and its head stands at the top, and below here it is behind them.
-const OVER_FROM := 1.2
-const OVER_UNTIL := 0.8
+# Metres above the lens for each metre behind it over the ground: from here on a thing out of the picture
+# hangs over the player and its mark stands at the top, and below here it is behind them.
+const OVER_FROM := 3.0
+const OVER_UNTIL := 2.0
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
@@ -157,7 +157,7 @@ var _edge_latched := {}
 var _breath_bucket := -1
 var _hung := 1.0
 var _foe_away := false
-var _foe_over := false
+var _hangs_over := false
 var _beside_side := Vector2.ZERO
 var _by_warden := false
 var _left_behind := {}
@@ -736,12 +736,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	for target in away:
 		var at: Vector3 = target["at"]
 		var dir: Vector2
-		if cam.is_position_behind(at):
-			var local := cam.global_transform.affine_inverse() * at
-			dir = Vector2(local.x, -local.y)
-			# Straight behind, a hair to either side must not throw the mark across the picture.
-			if target.has("head"):
-				dir = _way_behind(cam, at, dir)
+		if cam.is_position_behind(at) or _metres_behind(cam, at) > 0.0:
+			dir = _way_behind(cam, at)
 			if dir.length() < 0.001:
 				dir = Vector2.DOWN
 		else:
@@ -839,14 +835,19 @@ func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3
 	return {}
 
 
-# The way to a machine the lens has passed. Hanging over the player it stays up, whatever way the lens
-# is tilted; else it is behind, and there it is always down.
-func _way_behind(cam: Camera3D, at: Vector3, seen: Vector2) -> Vector2:
-	var off := at - cam.global_position
-	var back := cam.global_basis.z.slide(Vector3.UP).normalized()
-	var behind := maxf(0.0, off.dot(back))
-	_foe_over = off.y > behind * (OVER_UNTIL if _foe_over else OVER_FROM)
-	return Vector2(seen.x, -off.y if _foe_over else maxf(seen.y, 0.0) + cam.global_basis.z.dot(off) * 0.5)
+# How far behind the lens a place is over the ground, whatever way the lens is tilted.
+static func _metres_behind(cam: Camera3D, at: Vector3) -> float:
+	return maxf(0.0, (at - cam.global_position).dot(cam.global_basis.z.slide(Vector3.UP).normalized()))
+
+
+# The way to a place the lens has passed. Hanging right over the player it stays up; else it is behind,
+# and there it is always down, however high it stands.
+func _way_behind(cam: Camera3D, at: Vector3) -> Vector2:
+	var seen := cam.global_transform.affine_inverse() * at
+	var up := at.y - cam.global_position.y
+	var behind := _metres_behind(cam, at)
+	_hangs_over = up > behind * (OVER_UNTIL if _hangs_over else OVER_FROM)
+	return Vector2(seen.x, -up if _hangs_over else maxf(-seen.y, 0.0) + behind)
 
 
 # Whether the machine can be seen now. A big one stands behind nothing for long.
