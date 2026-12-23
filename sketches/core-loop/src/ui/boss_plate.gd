@@ -411,6 +411,8 @@ func wear() -> float:
 		return 0.0
 	var asks := _asks()
 	var done := 1.0 - float(asks.left) / maxf(asks.of, 1.0) if not asks.is_empty() else 0.0
+	if _warden.has_method("work"):
+		done = maxf(done, _warden.work())
 	return maxf(done, 0.01 if _warden.chunk_cracked() else 0.0)
 
 
