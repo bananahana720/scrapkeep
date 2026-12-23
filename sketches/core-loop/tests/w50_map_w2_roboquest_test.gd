@@ -226,7 +226,7 @@ func _check_short_cut(sink: Dictionary) -> void:
 	var jambs := 0
 	for row: Dictionary in sink["destructible_rows"]:
 		if String(row["id"]).begins_with("sink_crosscut_jamb") and String(row["kit"]) == "rock_jamb":
-			var off := Vector2(float(row["at"][0]) - float(wall["at"][0]), float(row["at"][1]) - float(wall["at"][1]))
+			var off := Vector2(float(row["at"][0]) - float(wall["at"][0]), float(row["at"][-1]) - float(wall["at"][-1]))
 			if off.length() <= float(wall["size"][0]):
 				jambs += 1
 	t.eq("park_sinkhole crust wall has rock either side", jambs, 2)

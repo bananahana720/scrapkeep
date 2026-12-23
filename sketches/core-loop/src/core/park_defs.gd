@@ -224,7 +224,7 @@ const WORLD_FINDS := {
 	},
 	"sinkhole_cenote_seep": {
 		"world": 2, "map": "park_sinkhole", "kind": "crack", "front": "crust_wall", "housing": "w2_adit",
-		"spots": [{"site": "main_tube_lower_4", "at": [-112, 126], "face": [1, 0]}, {"site": "west_cenote", "at": [-328, -176], "face": [0, -1]}],
+		"spots": [{"site": "main_tube_lower_4", "at": [-112, 111], "face": [1, 0]}, {"site": "west_cenote", "at": [-328, -176], "face": [0, -1]}],
 		"name": "Caisson Backwash",
 		"log": "Pump crew chalk: caisson bled sideways into the rock room. Door wedged from inside.",
 		"codex": {"id": "dig_cenote_seep", "category": "world", "name": "Backwash Wall",
