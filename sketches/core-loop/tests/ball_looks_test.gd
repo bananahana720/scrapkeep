@@ -299,9 +299,9 @@ func _crafted(painter: HeroAssets, shell: Dictionary, own: Dictionary, pilot: St
 		for view in _views(core):
 			for i in view.mesh.get_surface_count():
 				var mat := view.get_active_material(i) as ShaderMaterial
-				if mat == null or mat.shader != CraftBall.SHELL or mat.next_pass != null:
+				if mat == null or mat.shader != BallLooks.CUTAWAY_SHADER_RES:
 					plain.append("%s %d" % [view.name, i])
-		t.eq("%s, %s: every surface of the shell wears the new coat, without ink" % [pilot, when], plain, [])
+		t.eq("%s, %s: every surface of the shell keeps the game's rolling paint" % [pilot, when], plain, [])
 		var old: Array = _views(pod).filter(func(view):
 			return view.layers != 0 and not fittings.is_ancestor_of(view) and not (seated.pilot as Node).is_ancestor_of(view))
 		t.eq("%s, %s: nothing of the old level part draws" % [pilot, when], old.map(func(view): return view.name), [])

@@ -9,8 +9,6 @@ const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const METAL := preload("res://assets/shaders/character_metal.gdshader")
-const SHELL := preload("res://assets/shaders/character_shell.gdshader")
-const SHINE := preload("res://assets/shaders/character_shine.gdshader")
 const DETAIL := preload("res://assets/textures/characters/craft_metal_d.webp")
 const DETAIL_NORMAL := preload("res://assets/textures/characters/craft_metal_n.webp")
 
@@ -21,7 +19,7 @@ const KITS := {
 }
 # Values for character_eye.gdshader, by the same short name. What a row leaves out stays as the shader has it.
 const EYES := {
-	"sable": {"iris_pale": Color(1.0, 0.64, 0.14), "iris_deep": Color(0.50, 0.21, 0.04), "pupil_size": Vector2(0.29, 0.34)},
+	"sable": {"iris_pale": Color(1.0, 0.64, 0.14), "iris_deep": Color(0.50, 0.21, 0.04), "pupil_size": Vector2(0.35, 0.41), "iris_size": 0.76, "gaze": Vector2(0.0, 0.07)},
 }
 const BALL := "res://assets/models/ball_%s.glb"
 const PILOT := "res://assets/models/pilot_%s_craft.glb"
@@ -32,7 +30,6 @@ const LAMP := Vector3(1.0, 0.84, 0.62) * 1.7
 const LAMP_AT := Vector3(0.0, 0.80, 0.02)
 const FRONT_LAMP := Vector3(1.0, 0.88, 0.70) * 1.5
 const FRONT_LAMP_AT := Vector3(0.0, 0.745, -0.30)
-const LINING_LAMP := Vector3(1.0, 0.92, 0.78) * 2.6
 const SHELL_RADIUS := 0.965
 # The pilot model is drawn smaller than it sits. Ears and tail stay inside the shell, with a closed ring of shell round them.
 const SEAT_SCALE := 1.04
@@ -57,7 +54,6 @@ var grips := Node3D.new()
 var _rolling: Node3D
 var _outside: Array[ShaderMaterial] = []
 var _pilot: Array[ShaderMaterial] = []
-var _shell: Array[ShaderMaterial] = []
 var _forged := {}
 var _sweep := 0.0
 var _pod: Node3D
@@ -80,10 +76,9 @@ static func worn_in(ctx) -> bool:
 	return tuning != null and class_def != null and worn(tuning.option(Tuning.BALL_LOOK_KEY), String(class_def.id))
 
 
-# Dressed by BallLooks first: that finds each surface's paint, enamel and bands, and the new coat reads them there.
+# BallLooks has dressed the rolling shell; it stays as it is. The seat, the arms and the hook in the pod give way to ours.
 static func take_over(shell: Dictionary) -> Node3D:
 	var pod: Node3D = shell.pod
-	_coat(shell.core)
 	for view in pod.find_children("*", "MeshInstance3D", true, false):
 		if not _kept(view, pod):
 			_retire(view)
@@ -144,27 +139,6 @@ static func _retire(root: Node) -> void:
 		root.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-# The rolling shell keeps its shape, its paint and the opening that follows the eye; ink and printed dots go.
-static func _coat(core: Node3D) -> void:
-	var views := core.find_children("*", "MeshInstance3D", true, false)
-	views.append(core)
-	for view in views:
-		var shape := view as MeshInstance3D
-		if shape == null or shape.mesh == null:
-			continue
-		shape.set_meta("no_ink", true)
-		for i in shape.mesh.get_surface_count():
-			var mat := shape.get_active_material(i) as ShaderMaterial
-			if mat == null or mat.shader != BallLooks.CUTAWAY_SHADER_RES:
-				continue
-			mat.shader = SHELL
-			mat.next_pass = null
-			mat.set_shader_parameter("detail", DETAIL)
-			mat.set_shader_parameter("detail_normal", DETAIL_NORMAL)
-			mat.set_shader_parameter("lamp_height", LAMP_AT.y)
-			mat.set_shader_parameter("lamp", LINING_LAMP)
-
-
 func build(stem: String, core: Node3D) -> void:
 	_rolling = core
 	_pod = get_parent() as Node3D
@@ -180,7 +154,6 @@ func build(stem: String, core: Node3D) -> void:
 		mat.set_shader_parameter("by_side", view.name == &"Frame")
 		if view.name != &"Seat":
 			_outside.append(mat)
-	_add_glass()
 	_hook = model.find_child("Hook", true, false) as Node3D
 	_arm = model.find_child("HookArm", true, false) as Node3D
 	_claw = model.find_child("HookClaw", true, false) as Node3D
@@ -191,24 +164,6 @@ func build(stem: String, core: Node3D) -> void:
 			part.reparent(_hook, false)
 	if _arm != null:
 		_arm.rotation.x = ARM_FOLDED
-
-
-# What says glass: one soft reflection that stands still while the paint runs under it.
-func _add_glass() -> void:
-	var glass := MeshInstance3D.new()
-	glass.name = "Glass"
-	var ball := SphereMesh.new()
-	ball.radius = SHELL_RADIUS + 0.012
-	ball.height = ball.radius * 2.0
-	ball.radial_segments = 48
-	ball.rings = 24
-	glass.mesh = ball
-	var mat := ShaderMaterial.new()
-	mat.shader = SHINE
-	glass.material_override = mat
-	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	glass.set_meta("no_ink", true)
-	add_child(glass)
 
 
 static func metal(lamplit: bool) -> ShaderMaterial:
@@ -227,12 +182,10 @@ func _process(delta: float) -> void:
 		_sweep = SWEEP_S
 		_quiet_latecomers()
 		_find_pilot()
-		_find_shell()
 	basis = _pod.get_meta("bank_local", Basis.IDENTITY)
 	if is_instance_valid(_parts):
 		_parts.global_transform = global_transform
 	_follow_ball()
-	_show_loads()
 	_run_carriages(delta)
 
 
@@ -245,42 +198,6 @@ func _follow_ball() -> void:
 	for mat in _pilot:
 		mat.set_shader_parameter("middle", middle)
 		mat.set_shader_parameter("reach", PILOT_REACH * size)
-
-
-# The game's own rolling layer knows landings and boosts. It is not drawn here; the shell and its lamps show both.
-func _show_loads() -> void:
-	var layer := _rolling.get_parent().get_node_or_null("RollGlass") as GeometryInstance3D if is_instance_valid(_rolling) else null
-	var landing := Vector4(0.0, 1.0, 0.0, 0.0)
-	var boost := 0.0
-	if layer != null:
-		layer.layers = 0
-	if layer != null and layer.visible:
-		var airflow = layer.get_instance_shader_parameter("airflow")
-		var up = layer.get_instance_shader_parameter("pressure_axis")
-		var fittings = layer.get_instance_shader_parameter("fittings")
-		if airflow is Vector4 and up is Vector3:
-			landing = Vector4(up.x, up.y, up.z, airflow.z)
-		if fittings is Vector4:
-			boost = fittings.z
-	for mat in _shell:
-		mat.set_shader_parameter("landing", landing)
-		mat.set_shader_parameter("boost", boost)
-
-
-func _find_shell() -> void:
-	_shell.clear()
-	if not is_instance_valid(_rolling):
-		return
-	var views := _rolling.find_children("*", "MeshInstance3D", true, false)
-	views.append(_rolling)
-	for view in views:
-		var shape := view as MeshInstance3D
-		if shape == null or shape.mesh == null:
-			continue
-		for i in shape.mesh.get_surface_count():
-			var mat := shape.get_active_material(i) as ShaderMaterial
-			if mat != null and mat.shader == SHELL and not _shell.has(mat):
-				_shell.append(mat)
 
 
 func _find_pilot() -> void:
@@ -369,8 +286,6 @@ func forged(was: Material) -> Material:
 
 # The game bolts more of the old look on after the ball is dressed.
 func _quiet_latecomers() -> void:
-	if is_instance_valid(_rolling):
-		_coat(_rolling)
 	var mount := _rolling.get_parent() if is_instance_valid(_rolling) else null
 	if mount != null:
 		for child in mount.get_children():

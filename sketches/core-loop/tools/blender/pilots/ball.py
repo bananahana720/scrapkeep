@@ -41,7 +41,7 @@ MARKS = {"Lamp": LAMP_AT, "Tin1": (0.51, -0.225, -0.31), "Tin2": (0.44, -0.027, 
          "digits_l": (-0.76, -0.54, -0.44), "digits_r": (0.76, -0.54, -0.44)}
 
 LOOKS = {
-    "sable": {"coat": "3f7a78", "trim": "ad8748", "hide": "6b3d22", "boom": "9fa8a3"},
+    "sable": {"coat": "3f7a78", "trim": "ad8748", "hide": "6b3d22", "boom": "a8623a"},
 }
 
 
@@ -68,7 +68,7 @@ class Kit:
             age = self.dice.choice([0.0, 0.25, 0.65, 0.85])
             tone = tone * (1 - age) + srgb("4b3520") * age
         elif kind == STEEL:
-            tone = tone * self.dice.uniform(0.72, 1.05)
+            tone = tone * v3((0.60, 0.46, 0.34)) * self.dice.uniform(0.80, 1.05)  # warm dark iron: grey steel turns violet under the sky
         for key, value, size in (("tone", np.append(tone, kind), 4),
                                  ("petal", v3((petal, 1.0 if petal >= 0 else 0.0)), 2)):
             a = me.attributes.new(key, "FLOAT_COLOR" if size == 4 else "FLOAT2", "POINT")
@@ -124,7 +124,7 @@ def seat(look):
     k.put(box("tray", (0.53, -0.14, -0.361), (0.085, 0.190, 0.007), clay.rot(z=18)), look["trim"], BRASS, bevel=0.004)
     k.put(body.tube("stay", [(0.53, -0.14, -0.366), (0.62, -0.06, -0.385), (0.71, 0.0, -0.340)], [0.014] * 3, 8), "5e5a55", STEEL)
     # the desk in front: low, so the pilot is never hidden
-    k.put(box("desk", (0, 0.60, -0.330), (0.215, 0.050, 0.085), clay.rot(x=-28)), look["coat"], PAINT, bevel=0.014)
+    k.put(box("desk", (0, 0.60, -0.330), (0.215, 0.050, 0.085), clay.rot(x=-28)), "77736c", STEEL, bevel=0.014)
     k.put(body.tube("post", [(0, 0.42, -0.745), (0, 0.60, -0.40)], [0.034, 0.028], 10), "5e5a55", STEEL)
     face = clay.rot(x=-28)
     away = face @ v3((0, -1, 0))
@@ -285,7 +285,7 @@ def booms(k, look):
     first = len(k.obs)
     for s in (1, -1):
         spot = lambda x, z, s=s: v3((s * x, 0.0, z))
-        k.put(box("foot", spot(1.085, RING_Z), (0.066, 0.125, 0.072)), look["coat"], PAINT, bevel=0.014)
+        k.put(box("foot", spot(1.085, RING_Z), (0.066, 0.125, 0.072)), "77736c", STEEL, bevel=0.014)
         # The bearing: a race bolted against the shell, a brass hub that turns in it, and the arm grows out of the hub.
         k.put(body.lathe("race", spot(0.925, RING_Z), (s, 0, 0), [(0.0, 0.0), (0.158, 0.0), (0.168, 0.012), (0.168, 0.072), (0.156, 0.084), (0.122, 0.084), (0.114, 0.072), (0.0, 0.072)], 32), "77736c", STEEL, flat=35)
         k.put(body.lathe("hub", spot(0.990, RING_Z), (s, 0, 0), [(0.0, 0.0), (0.106, 0.0), (0.106, 0.040), (0.096, 0.052), (0.096, 0.100), (0.084, 0.112), (0.0, 0.112)], 28), look["trim"], BRASS, flat=35)
@@ -296,14 +296,20 @@ def booms(k, look):
             for z in (-0.026, 0.026):
                 k.put(hexbolt(spot(1.151, RING_Z + z) + v3((0, y, 0)), (s, 0, 0), 0.017, 0.013), "8d8a83", STEEL)
         line = body.curve([spot(x, z) for x, z in BOOM], 5)
-        k.put(body.tube("boom", line, np.linspace(0.082, 0.068, len(line)), 14), look["boom"], PAINT, flat=50)
+        k.put(body.tube("boom", line, np.linspace(0.082, 0.068, len(line)), 14), look["boom"], BRASS, flat=50)
         ways = np.gradient(line, axis=0)
         ways /= length(ways)[:, None]
         for i in (1, 9, 17):
             r = 0.082 - 0.014 * i / (len(line) - 1)
-            k.put(body.lathe("collar", line[i] - ways[i] * 0.026, ways[i], [(r * 0.9, 0.0), (r + 0.014, 0.0), (r + 0.018, 0.008), (r + 0.018, 0.044), (r + 0.014, 0.052), (r * 0.9, 0.052)], 16), look["trim"], BRASS, flat=35)
-        cable = [q * (1 + 0.112 / float(np.linalg.norm(q))) for q in line[2:-2]]
-        k.put(body.tube("cable", [line[1], *cable, line[-1]], [0.020] * (len(cable) + 2), 7), "2a2421", HIDE)
+            k.put(body.lathe("collar", line[i] - ways[i] * 0.026, ways[i], [(r * 0.9, 0.0), (r + 0.014, 0.0), (r + 0.018, 0.008), (r + 0.018, 0.044), (r + 0.014, 0.052), (r * 0.9, 0.052)], 16), *(("e8dab6", PAINT) if i == 9 else (look["trim"], BRASS)), flat=35)
+        # A spring round the foot of the arm takes the knocks.
+        turns = np.linspace(0, 1, 97)
+        middle, side_y = np.stack([np.interp(turns * 5.0 + 1.9, range(len(line)), np.array(line)[:, c]) for c in range(3)], 1), v3((0, 1, 0))
+        across = np.cross(ways[4], side_y)
+        coil = [m + (across * math.cos(t * math.tau * 6) + side_y * math.sin(t * math.tau * 6)) * 0.099 for m, t in zip(middle, turns)]
+        k.put(body.tube("spring", coil, [0.0125] * len(coil), 7), "8f8b83", STEEL, flat=60)
+        cable = [q * (1 + 0.112 / float(np.linalg.norm(q))) for q in line[8:-2]]
+        k.put(body.tube("cable", [line[7], *cable, line[-1]], [0.020] * (len(cable) + 2), 7), "2a2421", HIDE)
         # the head: a dark coil case, two glazed skirts, a copper ball
         way = v3((-s, 0, 0))
         k.put(body.lathe("case", spot(0.625, 1.360), way, [(0.0, -0.070), (0.090, -0.070), (0.122, -0.050), (0.122, 0.040), (0.106, 0.050), (0.106, 0.124), (0.122, 0.132), (0.122, 0.176), (0.086, 0.196), (0.0, 0.196)], 20), "4c4843", STEEL, flat=35)

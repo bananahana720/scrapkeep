@@ -4,11 +4,13 @@ shader_type spatial;
 
 uniform vec3 iris_pale : source_color = vec3(1.0, 0.64, 0.14);
 uniform vec3 iris_deep : source_color = vec3(0.50, 0.21, 0.04);
-uniform vec3 eye_white : source_color = vec3(0.93, 0.89, 0.81);
+uniform vec3 eye_white : source_color = vec3(0.97, 0.88, 0.73);
 uniform float iris_size = 0.80;
 uniform vec2 pupil_size = vec2(0.29, 0.34);
 // Where the eye looks, radians right and up.
 uniform vec2 gaze = vec2(0.0);
+// The lamp behind the camera, seen once in each eye: where on the eyeball, and how large.
+uniform vec3 glint = vec3(-0.12, 0.17, 0.085);
 uniform vec3 lamp_at = vec3(0.0, 0.865, 0.02);
 uniform vec3 lamp = vec3(0.0);
 uniform vec3 front_at = vec3(0.0, 0.77, -0.36);
@@ -34,6 +36,9 @@ void fragment() {
 	ChrEye e = chr_eye(p, vec2(dot(VIEW, t), dot(VIEW, b)) / facing, iris_pale, iris_deep, eye_white, iris_size, pupil_size);
 	ALBEDO = e.colour;
 	EMISSION = e.colour * lamplight;
+	float spark = 1.0 - smoothstep(glint.z * 0.7, glint.z, length(NORMAL.xy - glint.xy));
+	ALBEDO = mix(ALBEDO, vec3(1.0), spark);
+	EMISSION += vec3(0.55) * spark;
 	// The clear front of the eye stands out a little, so its reflection sits apart from the white.
 	NORMAL = normalize(NORMAL + (t * p.x + b * p.y) * e.rim * 0.30);
 	ROUGHNESS = 0.06;

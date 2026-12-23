@@ -52,7 +52,7 @@ void fragment() {
 	float rubbed = smoothstep(0.62 - wear * 0.42, 0.74 - wear * 0.30, edge * 0.85 + (d.g - 0.5) * 0.9 + (fine - 0.5) * 0.7);
 	float rust = smoothstep(0.42, 0.75, d.r * (1.25 - sky * 0.75)) * wear;
 	vec3 coat = COLOR.rgb;
-	vec3 bare = vec3(0.43, 0.385, 0.33);
+	vec3 bare = vec3(0.45, 0.35, 0.255);
 	vec3 stain = mix(vec3(0.115, 0.045, 0.018), vec3(0.25, 0.10, 0.032), fine);
 	float metal = 0.0;
 	float rough = 0.5;
@@ -64,7 +64,7 @@ void fragment() {
 		metal = rubbed * 0.9;
 		rough = mix(0.42 + 0.30 * d.b, 0.34, rubbed) + rust * 0.25;
 	} else if (kind < 1.5) {
-		c = mix(c * 1.1, bare * 1.35, rubbed);
+		c = mix(c * 1.1, coat * 2.4 + 0.02, rubbed);
 		c = mix(c, stain, rust * 0.85 * (1.0 - rubbed));
 		metal = 0.85 - rust * 0.75 * (1.0 - rubbed);
 		rough = mix(0.36 + 0.30 * d.b, 0.24, rubbed) + rust * 0.30;

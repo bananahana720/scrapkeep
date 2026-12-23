@@ -292,6 +292,7 @@ def face_shapes(ob, moves):
     ob.shape_key_add(name="Basis")
     for k in FACES:
         key = ob.shape_key_add(name=k)
+        key.value = 0.0
         q = p + (moves[k](p) if k in moves else 0.0)
         key.data.foreach_set("co", np.asarray(q, F).ravel())
 
