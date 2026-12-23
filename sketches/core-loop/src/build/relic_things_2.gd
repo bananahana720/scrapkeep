@@ -40,16 +40,18 @@ static func add(piece: Node3D, id: String, brass: Material, cream: Material, dar
 			Kit.tin(piece, 1.25, 0.85, 1.1, Vector3(0.0, -1.65, 0.0), brass)
 			Kit.ring(piece, 1.2, 0.18, Vector3(0.0, -1.1, 0.0), cream).rotation.x = 0.0
 			Kit.tin(piece, 1.15, 1.15, 0.2, Vector3(0.0, -1.12, 0.0), dark)
-			Kit.cord(piece, func(share: float) -> Vector3: return Vector3(sin(share * TAU) * 0.65, -1.0 + 1.9 * share, 0.0), 18, 0.22, dark)
-			Kit.cord(piece, func(share: float) -> Vector3:
+			Kit.rimmed_cord(piece, func(share: float) -> Vector3: return Vector3(sin(share * TAU) * 0.65, -1.0 + 1.9 * share, 0.0), 18, 0.2, dark, cream)
+			Kit.rimmed_cord(piece, func(share: float) -> Vector3:
 				var turn := share * TAU * 1.4
-				return Vector3(0.95 - cos(turn) * 0.95 * (1.0 - 0.75 * share), 0.9 + sin(turn) * 0.95 * (1.0 - 0.75 * share), 0.0), 26, 0.22, dark)
+				return Vector3(0.95 - cos(turn) * 0.95 * (1.0 - 0.75 * share), 0.9 + sin(turn) * 0.95 * (1.0 - 0.75 * share), 0.0), 26, 0.2, dark, cream)
 		"deep_satchel":
 			# A deep bag with its strap.
-			Kit.slab(piece, PackedVector2Array(SATCHEL), 1.3, Vector3.ZERO, brass)
-			Kit.slab(piece, PackedVector2Array(FLAP), 1.55, Vector3.ZERO, dark)
+			Kit.edged(piece, PackedVector2Array(SATCHEL), 1.3, Vector3.ZERO, brass, cream, 0.14)
+			Kit.slab(piece, PackedVector2Array(FLAP), 1.65, Vector3.ZERO, dark)
+			for line: PackedVector2Array in Geometry2D.offset_polygon(PackedVector2Array(FLAP), 0.14, Geometry2D.JOIN_MITER):
+				Kit.slab(piece, line, 1.45, Vector3.ZERO, cream)
 			Kit.box(piece, Vector3(0.6, 0.75, 1.75), Vector3(0.0, -0.4, 0.0), cream)
-			Kit.cord(piece, func(share: float) -> Vector3: return Vector3(cos(share * PI) * 1.2, 0.95 + sin(share * PI) * 1.2, 0.0), 16, 0.17, dark)
+			Kit.rimmed_cord(piece, func(share: float) -> Vector3: return Vector3(cos(share * PI) * 1.2, 0.95 + sin(share * PI) * 1.12, 0.0), 16, 0.17, dark, cream)
 		"spare_cable":
 			# Two hooks, each on its own cable.
 			for side: float in [-1.0, 1.0]:

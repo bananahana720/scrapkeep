@@ -129,6 +129,14 @@ static func cord(piece: Node3D, way: Callable, steps: int, thick: float, mat: Ma
 		bit.basis = _along((to - from).normalized())
 
 
+# A cord with a rim of another colour on both its sides, the same from the front and from behind: a dark one is lost in
+# brown light without it.
+static func rimmed_cord(piece: Node3D, way: Callable, steps: int, thick: float, mat: Material, rim: Material) -> void:
+	cord(piece, way, steps, thick * 1.55, rim)
+	for side: float in [-1.0, 1.0]:
+		cord(piece, func(share: float) -> Vector3: return way.call(share) + Vector3.BACK * side * thick * 0.95, steps, thick, mat)
+
+
 # A short round bolt head or plug that faces the coming ball.
 static func stud(piece: Node3D, radius: float, deep: float, at: Vector3, mat: Material) -> MeshInstance3D:
 	return rod(piece, at + Vector3.BACK * deep * 0.5, at + Vector3.FORWARD * deep * 0.5, radius, radius, mat)
