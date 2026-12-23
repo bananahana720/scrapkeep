@@ -29,14 +29,25 @@ static func box(x: float, y: float, z: float) -> BoxMesh:
 	return mesh
 
 
+static func coat(colour: Color) -> Material:
+	return PropMeshes.weathered_material(colour, 0.45, 0.3, 0.0, "", false)
+
+
 static func piece(mesh: Mesh, colour: Color, at: Vector3, turn := Vector3.ZERO) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	view.mesh = mesh
-	view.material_override = PropMeshes.weathered_material(colour, 0.45, 0.3, 0.0, "", false)
+	view.material_override = coat(colour)
 	view.position = at
 	view.rotation = turn
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return view
+
+
+# Which way is up from the ground at a spot. floor_at: its height at (x, z).
+static func normal(floor_at: Callable, at: Vector3) -> Vector3:
+	var over_x: float = floor_at.call(at.x + 0.5, at.z) - floor_at.call(at.x - 0.5, at.z)
+	var over_z: float = floor_at.call(at.x, at.z + 0.5) - floor_at.call(at.x, at.z - 0.5)
+	return Vector3(-over_x, 1.0, -over_z).normalized()
 
 
 # How far a body reaches below and above its own middle, unscaled.

@@ -33,6 +33,9 @@ func _run() -> void:
 		falls += int(hub.how_built() < last)
 		last = hub.how_built()
 	t.check("then the walk begins by itself", hub.built and hub.walking and not game.play_pending(), "%d frames" % frames)
+	var far = hub.root.get_node("FarLand")
+	t.check("the first frame of it has the far land, which brings the sky", far.is_ready() and far.is_visible_in_tree(),
+		"ready %s, shown %s" % [far.is_ready(), far.is_visible_in_tree()])
 	t.check("over several frames, and the bar never falls back", frames > 3 and falls == 0, "%d frames, %d falls" % [frames, falls])
 	game.screen_key(KEY_K)
 	await process_frame

@@ -25,6 +25,7 @@ func _make_wall(parent: Node3D, size: Vector3, at: Vector3) -> StaticBody3D:
 func _initialize() -> void:
 	_check_table_natural_sizes_and_recess()
 	_check_housings()
+	_check_fitted_mouth()
 	_check_housing_assignments_and_lines()
 	_check_own_front()
 	_check_ordinary_cache_untouched()
@@ -208,6 +209,28 @@ func _check_housings() -> void:
 		site.free()
 
 
+# The brick wall is larger than the pump hut's mouth: there it is shrunk to stand in it, drawn and solid
+# alike, and everywhere else it keeps its size.
+func _check_fitted_mouth() -> void:
+	var whole: Vector3 = SecretFronts.FRONTS["brick_infill"]["size"]
+	for h_id: String in ["w1_pump_hut", "w1_fin_cave"]:
+		var mouth: Vector2 = SecretFronts.HOUSINGS[h_id]["opening"]
+		var site := Node3D.new()
+		root.add_child(site)
+		var state := SecretFronts.build(site, SecretFronts.from_spec({"front": "brick_infill", "housing": h_id}),
+			Callable(self, "_make_wall"))
+		var solid := (((state["wall"] as Node).get_child(0) as CollisionShape3D).shape as BoxShape3D).size
+		_t.check("brick wall stands inside the mouth of %s" % h_id, solid.x <= mouth.x and solid.y <= mouth.y,
+			"%s in %s" % [str(solid), str(mouth)])
+		var whole_node: Node3D = state["whole"]
+		var drawn: AABB = whole_node.transform * SecretFronts.local_aabb(whole_node)
+		_t.check("brick wall in %s is drawn where it is solid" % h_id, SecretFronts.check_size(drawn.size, solid),
+			"drawn=%s solid=%s" % [str(drawn.size), str(solid)])
+		if h_id == "w1_fin_cave":
+			_t.eq("a mouth that is wide enough leaves the wall alone", solid, whole)
+		site.free()
+
+
 func _collect_housed_entries() -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
 	var rooms := Secrets.all_rooms()
@@ -237,6 +260,12 @@ func _collect_housed_entries() -> Array[Dictionary]:
 	return entries
 
 
+# Chosen, not missed: the Dam's two brick rooms stand in the pump hut that its radio room also uses.
+func _chosen_repeat(entry: Dictionary, housing_id: String) -> bool:
+	return housing_id == "w1_pump_hut" and entry["id"] == "patch.wire.w1/park_dam" \
+		and String((entry["spots"] as Array)[0].get("site", "")) in ["powerhouse", "west_rim_bench"]
+
+
 func _check_housing_assignments_and_lines() -> void:
 	var entries := _collect_housed_entries()
 	_t.check("at least one secret has a housing", entries.size() >= 10, str(entries.size()))
@@ -254,7 +283,7 @@ func _check_housing_assignments_and_lines() -> void:
 		if not per_park[map_id].has(h_id):
 			per_park[map_id][h_id] = eid
 			per_game[h_id] = int(per_game.get(h_id, 0)) + 1
-		elif String(per_park[map_id][h_id]) != eid:
+		elif String(per_park[map_id][h_id]) != eid and not _chosen_repeat(e, h_id):
 			_t.check("%s duplicate housing %s in %s" % [eid, h_id, map_id], false, "already used by %s" % per_park[map_id][h_id])
 		# Load baked graph for line-clearance check.
 		if not graphs.has(map_id):

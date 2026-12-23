@@ -223,6 +223,17 @@ static func worlds_beaten(profile) -> Array[int]:
 	return out
 
 
+# Whether the cage of this quest was opened in any run so far.
+static func cage_opened(profile, quest: String) -> bool:
+	return profile != null and profile.earned(ClassDef.unlock_row("rescue:" + quest))
+
+
+# The share of all deeds this profile has done, 0 to 1.
+static func deeds_share(profile) -> float:
+	var done: int = Achievements.ROWS.keys().filter(func(id: String) -> bool: return profile.earned(id)).size()
+	return float(done) / Achievements.ROWS.size()
+
+
 func settle(id: String, save := true) -> bool:
 	var fresh := true
 	if _run != null:
@@ -450,6 +461,7 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 	elif signal_name == "enemy_killed" and not is_bot:
 		var rogue_id := PilotStory.patch_rogue_for_kind(String(fact.get("kind", "")))
 		if rogue_id != "":
+			PilotStory.note_rogue_beaten(_run, _codex, rogue_id, fact.get("at", Vector3.ZERO))
 			if _codex != null and _codex.has_method("mark_known"):
 				_codex.mark_known(rogue_id)
 			if _events != null and _events.has_signal("world_fact"):

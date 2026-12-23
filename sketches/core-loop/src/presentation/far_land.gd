@@ -26,7 +26,7 @@ const ROWS := {
 	"park_flume": {"land": "plateau", "sky": "morning", "turn": 1, "y": -92.0, "beds": true, "lake": 124.0},
 	"park_pit": {"land": "mine", "sky": "noon", "mined": true},
 	"park_sinkhole": {"sky": "afternoon"},
-	"park_islands": {"land": "high", "sky": "golden", "sea": -32.0, "y": 290.0, "air": 0.00018, "haze": Color(1.05, 1.0, 0.94)},
+	"park_islands": {"land": "high", "sky": "golden", "sea": -32.0, "y": 290.0, "air": 0.00018, "haze": Color(1.05, 1.0, 0.94), "signs": true},
 	"park_crown": {"land": "high", "sky": "dusk", "turn": 1, "sea": -32.0, "y": 290.0, "air": 0.00022, "haze": Color(1.08, 1.02, 0.97), "towers": true},
 	"hole": {"land": "plateau", "sky": "golden", "y": -162.0, "beds": true, "lake": 124.0},
 	"camp": {"land": "plateau", "sky": "evening", "y": -150.0, "beds": true, "home": Vector3(3000.0, 0.0, 3000.0), "sun": LATE},
@@ -141,7 +141,20 @@ func is_ready() -> bool:
 	return not _paints.is_empty()
 
 
+func is_coming() -> bool:
+	return not _bundle.is_empty()
+
+
+# Whether there is still something to load or unpack before it stands.
+func is_pending() -> bool:
+	return not is_ready() and not _bundle.is_empty()
+
+
 func _process(_delta: float) -> void:
+	prepare_frame()
+
+
+func prepare_frame() -> void:
 	if not is_ready():
 		if _bundle.is_empty():
 			return
@@ -264,6 +277,8 @@ func finish() -> void:
 		water.set_shader_parameter("shape_wide", _maps.wide_maps)
 	if _files.has("towers"):
 		_stand_towers()
+	if _files.has("signs"):
+		_stand_signs()
 	if _row.has("sea"):
 		_stand_pillars()
 		var cloud := _sheet("CloudSea", _files.cloud_shader, Vector2(25000, 25000), Vector2i.ZERO, Vector3.ZERO)
@@ -425,6 +440,26 @@ func _stand_towers() -> void:
 	add_child(_towers)
 	_paints.append(paint)
 	show_towers(_row.get("towers_shown", false))
+
+
+# What the run has set going, far behind the first lip: a mine's wheel that turns and a thread of falling water.
+func _stand_signs() -> void:
+	for scene: PackedScene in _files.signs:
+		var model := scene.instantiate()
+		for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			view.owner = null
+			view.get_parent().remove_child(view)
+			var paint := ShaderMaterial.new()
+			paint.shader = _files.fall_shader if view.name == "Fall" else _files.sign_shader
+			view.material_override = paint
+			if view.name != "Fall":
+				view.transform = _files.signs_at[int(view.name == "Wheel")]
+				paint.set_shader_parameter("turns", view.name == "Wheel")
+			_always_drawn(view)
+			_slices.append(view)
+			add_child(view)
+			_paints.append(paint)
+		model.free()
 
 
 # The nearer a pillar the finer its mesh. It turns coarse a little farther out than it turned fine.

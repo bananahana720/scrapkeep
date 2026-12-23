@@ -3,7 +3,7 @@
   blender -b --python-exit-code 1 -P tools/blender/plants/textures.py
 
 Writes assets/plants/w1_leaf.png (colour + cut-out), w1_leaf_n.png, w1_bark.png and
-w1_bark_n.png, the grey cottonwood bark, the pale root skin w2_root and the four-square
+w1_bark_n.png, the grey cottonwood bark, the pale root skin w2_root, the saguaro hide and the four-square
 atlases w1_broad and w2_cave. tiles.py names the squares; models.py reads it.
 """
 import math
@@ -593,6 +593,49 @@ def bark():
     paint.write_png(os.path.join(OUT, "w1_bark_n.png"), np.round((normal * 0.5 + 0.5) * 255).astype(np.uint8))
 
 
+def saguaro_skin():
+    """A saguaro's skin, left half: one rib from furrow to furrow with its crest of spine
+    cushions. Right half: the corky brown-grey hide of an old foot. Wraps both ways."""
+    w, h = 256, 512
+    rng = random.Random(95)
+    sheet = paint.Sheet(w, h, wrap=True)
+    for y in range(0, h, 8):
+        for x in range(4, 128, 8):
+            crest = 1.0 - abs(x - 64) / 64.0
+            c = (70 + 62 * crest, 86 + 62 * crest, 58 + 42 * crest)
+            sheet.capsule((x, y, -30 + 26 * crest), (x, y + 10, -30 + 26 * crest), 7, 7, pick(rng, [c], 5), None, 0.3)
+    for _ in range(700):
+        x, y = rng.uniform(4, 124), rng.uniform(0, h)
+        crest = 1.0 - abs(x - 64) / 64.0
+        c = (78 + 58 * crest, 96 + 56 * crest, 66 + 40 * crest)
+        sheet.capsule((x, y, -2), (x + rng.uniform(-1, 1), y + rng.uniform(4, 14), -2), 2.2, 1.4, pick(rng, [c], 12), None, 0.3)
+    for _ in range(26):
+        x, y = rng.uniform(10, 118), rng.uniform(0, h)
+        sheet.capsule((x, y, 12), (x + rng.uniform(-3, 3), y + rng.uniform(2, 9), 12), 2.6, 1.8, (128, 104, 70), None, 0.3)
+    for k in range(13):
+        y = (k + 0.5) * h / 13 + rng.uniform(-6, 6)
+        sheet.capsule((64, y - 4, 24), (64, y + 4, 24), 5.0, 5.0, (150, 128, 96), None, 0.5)
+        for _ in range(9):
+            a = rng.uniform(0, math.tau)
+            reach = rng.uniform(8, 22)
+            sheet.capsule((64, y, 28), (64 + math.cos(a) * reach, y + math.sin(a) * reach * 0.8, 34), 1.1, 0.5,
+                          pick(rng, [(214, 204, 176), (176, 160, 128)], 8), None, 0.3)
+    for y in range(0, h, 16):
+        for x in range(134, 256, 14):
+            sheet.capsule((x, y, -22), (x, y + 24, -22), 9, 9, pick(rng, [(120, 102, 82), (104, 90, 74), (134, 118, 96)], 8), None, 0.2)
+    corks = [(148, 130, 106), (168, 152, 128), (112, 94, 76), (128, 116, 102)]
+    for _ in range(360):
+        x, y = rng.uniform(134, 250), rng.uniform(0, h)
+        sheet.capsule((x, y, rng.uniform(-6, 8)), (x + rng.uniform(-5, 5), y + rng.uniform(5, 26), rng.uniform(-6, 8)),
+                      rng.uniform(2, 6), rng.uniform(1.5, 4), pick(rng, corks, 10), None, 0.5)
+    for _ in range(90):
+        x, y = rng.uniform(134, 250), rng.uniform(0, h)
+        sheet.capsule((x, y, 14), (x + rng.uniform(4, 16), y + rng.uniform(-2, 2), 14), 1.2, 0.8, (70, 58, 48), None, 0.2)
+    rgb, _alpha, normal = sheet.resolve(shade=0.4, reach=9, grain=0.12, seed=96)
+    paint.write_png(os.path.join(OUT, "w1_saguaro.png"), np.round(rgb).astype(np.uint8))
+    paint.write_png(os.path.join(OUT, "w1_saguaro_n.png"), np.round((normal * 0.5 + 0.5) * 255).astype(np.uint8))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     bark()
@@ -601,3 +644,4 @@ if __name__ == "__main__":
     broad_atlas()
     cave_atlas()
     root_bark()
+    saguaro_skin()

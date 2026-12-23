@@ -2,6 +2,9 @@
  "miniboss_sites": [
   {"id": "dam_mb_early", "at": [28, -292], "radius_m": 42, "near": "headrace_step_1", "third": "early", "miniboss": "miniboss"},
   {"id": "dam_mb_mid", "at": [0, 180], "radius_m": 34, "near": "the_eye", "third": "mid", "miniboss": "miniboss"}],
+ "rogue_places": [
+  {"id": "dam_rogue", "at": [74, 0], "radius_m": 45, "wakes_m": 110, "stands": [[52, 0], [99, 0]], "goes_ahead": [[116, 88], [140, 88], [117.5, 128], [137, 128], [117.5, 178], [137, 178]], "starts_past_z": 34, "keeps_back": [[128, -4], [128, 84]],
+   "why": "both branches pass it; before z 34 the ball is busy with the hump and the gift, from z 40 to 75 there is room to land; it stands on the rim of the rock above the branch the ball takes, since the middle is hidden from both; down the canal it goes ahead to the near side of the timber gate, which would hide it, else to the flat floor past it, always beside the line"}],
  "risk_rows": [
-  {"id": "dam_roof_ramp", "route": "roof_ramp_line", "hazards": ["powerhouse_boiler"], "reward": "powerhouse_roof_ramp",
+  {"id": "dam_roof_ramp", "route": "roof_ramp_line", "hazards": ["powerhouse_trappers"], "reward": "powerhouse_roof_ramp",
    "payload": {"kind": "cursed_altar", "tier": 2, "cores": 1, "at": [32, 475], "tool_scale": 2.8}}]}

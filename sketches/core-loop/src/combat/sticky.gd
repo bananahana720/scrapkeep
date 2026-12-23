@@ -258,7 +258,7 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies: Array) -> Arr
 			charge["age"] = float(charge.get("age", 0.0)) + delta
 		charge["arm"] -= delta
 		var rider = charge.get("rider")
-		if rider != null and is_instance_valid(rider) and not rider.is_dead():
+		if rider != null and not DamageDoor.dead(rider):
 			charge["pos"] = rider.global_position + charge.get("grip", Vector3.UP * 0.6)
 		elif not charge["stuck"]:
 			_fly(charge, delta, space)

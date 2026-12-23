@@ -44,6 +44,23 @@ void fragment() {
 			(0.72 * wrap + 0.40 * glow) * lit + 0.10 * here.w);
 	vec3 through = air_through(CAMERA_POSITION_WORLD, place);
 	ALBEDO = under_park_fog(c * through + air_light(toward) * (1.0 - through), toward, distance(CAMERA_POSITION_WORLD, place));
-	float through_m = far_behind(textureLod(scene_depth, SCREEN_UV, 0.0).r, SCREEN_UV, (VIEW_MATRIX * vec4(place, 1.0)).xyz, PROJECTION_MATRIX, INV_PROJECTION_MATRIX) - distance(CAMERA_POSITION_WORLD, place);
+	vec3 view = (VIEW_MATRIX * vec4(place, 1.0)).xyz;
+	float to_here = distance(CAMERA_POSITION_WORLD, place);
+	float through_m = far_behind(textureLod(scene_depth, SCREEN_UV, 0.0).r, SCREEN_UV, view, PROJECTION_MATRIX, INV_PROJECTION_MATRIX) - to_here;
+	// On an outline one depth is kept for stone and sky together, so the cloud there would thin out and the sky behind it
+	// shine through as a white dot. Where stone stands before the cloud in this pixel or beside it, the deepest one counts.
+	if (through_m < 3.0 * CLOUD_THICK_M) {
+		vec2 step_uv = 1.0 / vec2(textureSize(scene_depth, 0));
+		float nearest = 0.0;
+		float deepest = 1.0;
+		for (int i = 0; i < 9; i++) {
+			float one = textureLod(scene_depth, SCREEN_UV + vec2(float(i % 3 - 1), float(i / 3 - 1)) * step_uv, 0.0).r;
+			nearest = max(nearest, one);
+			deepest = min(deepest, one);
+		}
+		if (far_behind(nearest, SCREEN_UV, view, PROJECTION_MATRIX, INV_PROJECTION_MATRIX) < to_here) {
+			through_m = far_behind(deepest, SCREEN_UV, view, PROJECTION_MATRIX, INV_PROJECTION_MATRIX) - to_here;
+		}
+	}
 	ALPHA = 1.0 - exp(-max(through_m, 0.0) / CLOUD_THICK_M);
 }

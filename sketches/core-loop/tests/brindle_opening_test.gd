@@ -7,9 +7,9 @@ extends SceneTree
 # PLANT --plant-early-lane -> [the next lane waits until he has shut]
 # PLANT --plant-lost-pip -> [every crash takes one pip and one plate]
 # PLANT --plant-short-opening -> [a rolling ball reaches him from the far bank while he is open]
-# PLANT --plant-shy-stop -> [a run that reaches the wall crashes, it never stops just short]
+# PLANT --plant-shy-stop -> [a run ends in the wall or well short of it]
 # PLANT --plant-free-pip -> [every crash has a proper run-up]
-# PLANT --plant-soft-boom -> [a boom under his bow breaks and stops nothing, one further off stops him]
+# PLANT --plant-soft-boom -> [a boom under his bow breaks and stops nothing]
 # PLANT --plant-blind-stop -> [no run ends inside a ramp, a kicker or a mast]
 
 const Game := preload("res://src/game.gd")
@@ -71,6 +71,8 @@ func _crashes() -> void:
 	var plates: Array = throat.find_children("CrashPlate*", "MeshInstance3D", true, false)
 	var embers: Array = throat.find_children("CrashEmber*", "MeshInstance3D", true, false)
 	var angle := 0.6
+	var way := 1.0
+	var dodged: Object = null
 	var was := false
 	var crashes := 0
 	var bad := []
@@ -81,9 +83,15 @@ func _crashes() -> void:
 	for i in roundi(110.0 * HZ):
 		if _boss.phase != 3 or _boss.state != _boss.FIGHT:
 			break
-		angle += 15.0 / 52.0 * dt
+		# The wall is what a dodge earns: the player turns the ball back once his lane stands still.
+		for h in _boss.active_hazards():
+			if h.attack_id == "charge" and not h.aiming() and h != dodged:
+				dodged = h
+				way = -way
+		_game.player.intent.move = Vector2.RIGHT * way
+		angle += way * 15.0 / 52.0 * dt
 		Harness.put_ball(_game, _boss.arena.point_at(angle, 52.0, 1.05))
-		_game.player.state.velocity = _boss.arena.tangent(angle) * 15.0
+		_game.player.state.velocity = _boss.arena.tangent(angle) * 15.0 * way
 		_game.run.heal(1000.0)
 		_boss.advance(dt)
 		var open: bool = _boss.stunned() or _boss.staggered()
@@ -166,7 +174,9 @@ func _stops() -> void:
 						length = minf(length, wall)
 					else:
 						var asked := length
-						var run := Works.run_out(arena, from, heading, minf(length, wall), half, length >= wall, 4.0, 1.0)
+						var run := Works.wall_run(arena, from, heading, from + way, half)
+						if run.is_empty():
+							run = Works.short_run(arena, from, heading, length, half, 4.0)
 						heading = run.heading
 						length = run.length
 						if not run.into_wall:
@@ -183,7 +193,7 @@ func _stops() -> void:
 						inside.append([r, a, b, to])
 	_t.check("no run ends inside a ramp, a kicker or a mast", inside.is_empty(),
 		"%d of %d runs, stop moved up to %.0f m, first %s %s" % [inside.size(), runs, moved, inside.slice(0, 4), _what.keys()])
-	_t.check("a run that reaches the wall crashes, it never stops just short", shy == 0 and into > 0, "%d stop short, %d of %d crash" % [shy, into, runs])
+	_t.check("a run ends in the wall or well short of it", shy == 0 and into > 0, "%d stop short, %d of %d crash" % [shy, into, runs])
 	_t.check("every crash has a proper run-up", into > 0 and shortest >= Works.RUN_UP, "shortest %.1f m, at least %.0f m" % [shortest, Works.RUN_UP])
 
 
@@ -198,13 +208,11 @@ func _booms() -> void:
 	var boom: Node3D = works.get_child(works.get_child_count() - 1)
 	var foot := boom.to_global(Vector3.ZERO)
 	var way := -boom.global_basis.z.slide(Vector3.UP).normalized()
-	var far: Dictionary = works.obstacle(foot - way * (half + 25.0), way, half, 60.0, width)
-	var near: Dictionary = works.obstacle(foot - way * (half + 9.0), way, half, 60.0, width)
+	var before: int = works.hits
 	if not T.plant_active("--plant-soft-boom"):
-		works.plough(foot - way * (half - 1.0), way, half, width, {})
-	_t.check("a boom under his bow breaks and stops nothing, one further off stops him",
-		far.get("part") == boom and near.get("part") != boom and not boom.visible,
-		"from 25 m %.1f m, from 9 m %s, still up %s" % [far.get("distance", -1.0), near, boom.visible])
+		works.plough(foot - way * (half - 1.0), way, half, width)
+	_t.check("a boom under his bow breaks and stops nothing", not boom.visible and works.hits == before,
+		"still up %s, %d pips taken" % [boom.visible, works.hits - before])
 
 
 func _overlaps(space: PhysicsDirectSpaceState3D, at: Vector3, heading: Vector3) -> bool:

@@ -84,14 +84,22 @@ const GLIDE_RAD_S := PI / 0.25
 const GLIDE_LANDS := 0.35
 const CREW_GAIN_M := 4.0
 # In a fight the lamp is out: the way to go is the machine. While that is out of the picture, its
-# own head stands at the edge.
+# own head stands at the edge. A fight that sends the player to its water first has a wave there instead.
+const WAVE := "wave"
+const WAVE_SIGN := preload("res://assets/ui/signs/ways/wave.svg")
+# Water that starts to run out of the picture calls once: its sign swells and is itself again.
+const CALL_S := 0.35
+const CALL_SWELLS := 0.5
 const HEAD_DISC := 29.0
 const HEAD_PX := 42.0
+const NUMBER_FONT := UiTokens.HEADING
 const HEAD_POINT := 14.0
 const HEAD_LIFT_M := 2.0
-# How far from the machine's middle that points at it, in metres, and in pixels at least and at most.
-const BESIDE_M := 5.0
-const BESIDE_PX := Vector2(40.0, 150.0)
+# How far from the middle of the part to strike the head's point stays, in metres, and in pixels at least.
+const BESIDE_M := 5.5
+const BESIDE_PX := 40.0
+# Air it asks for on a new side, and does not need on the side it is on.
+const BESIDE_ROOM := 24.0
 # Metres above the lens for each metre behind it: from here on a machine out of the picture is over
 # the player and its head stands at the top, and below here it is behind them.
 const OVER_FROM := 1.2
@@ -99,7 +107,7 @@ const OVER_UNTIL := 0.8
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
-const MOUNT_ROWS := ["ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
+const MOUNT_ROWS := ["knock_caisson", "hear_tube", "ride_tube", "ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 
 var game
 var objective_id := ""
@@ -150,7 +158,11 @@ var _edge_latched := {}
 var _breath_bucket := -1
 var _hung := 1.0
 var _foe_away := false
+var _to_water := false
+var _water_runs := false
+var _called_at := -INF
 var _foe_over := false
+var _beside_side := Vector2.ZERO
 var _by_warden := false
 var _left_behind := {}
 var _lead_at := Vector3.INF
@@ -238,7 +250,7 @@ func targets() -> Array[Dictionary]:
 			var here = where_now()
 			if here != null:
 				if here.is_finite():
-					out.append({"at": here + Vector3.UP * WHERE_LIFT_M, "kind": "warden_engaged", "icon": _row_icon(), "mark": true, "go": true})
+					out.append({"at": here + Vector3.UP * WHERE_LIFT_M, "kind": "warden_engaged", "icon": _row_icon() if objective_id != "" else "obj_warden", "mark": true, "go": true})
 				return out
 			var marks := _mount_marks()
 			if engaged:
@@ -251,6 +263,8 @@ func targets() -> Array[Dictionary]:
 				out.append({"at": next, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
 			elif is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
 				pass
+			elif objective_id == Objectives.IN_TUBE:
+				pass
 			elif game.world != null and game.world.warden_asleep():
 				var job: Vector3 = game.world.warden_release().open_job_at(game.player.shown_position())
 				if job.is_finite():
@@ -258,7 +272,12 @@ func targets() -> Array[Dictionary]:
 			elif flow.sealed and not marks.is_empty() and objective_id in Objectives.MACHINE_ROWS:
 				pass
 			elif flow.sealed and is_instance_valid(flow.warden):
-				out.append({"at": flow.warden.global_position, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
+				# A fight that sends the ball from place to place: the arrow goes where the goal line does, or nowhere.
+				var to = flow.warden.where_now() if flow.warden.has_method("where_now") else null
+				if to == null:
+					out.append({"at": flow.warden.global_position, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
+				elif to.is_finite():
+					out.append({"at": to, "kind": "warden_engaged", "icon": _row_icon()})
 			elif game.beacon != null:
 				out.append({"at": game.beacon.global_position, "kind": "beacon_charge_changed", "state": game.beacon.state_id(), "icon": _glyph("obj_beacon")})
 			if near_warden():
@@ -355,6 +374,9 @@ func _mount_marks() -> Array[Dictionary]:
 	for target in driver.plate_targets(warden):
 		out.append({"at": target["at"], "kind": "warden_engaged", "icon": _row_icon(), "mark": true,
 			"tag": Objectives.tag(target["what"])})
+		# A way to take, not a thing to hit.
+		if target.get("go", false):
+			out.back()["go"] = true
 	return out
 
 
@@ -686,8 +708,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		var head := _foe_mark(cam, screen, inner_screen)
 		if not head.is_empty():
 			away.append(head)
-		elif point_out and is_instance_valid(foe):
-			out.append(_head_beside(cam, view, taken, ball_at))
+		elif point_out and is_instance_valid(foe) and (not _to_water or in_picture(foe, size, false)):
+			var beside := _head_beside(cam, view, taken, ball_at)
+			if not beside.is_empty():
+				out.append(beside)
 	elif not lit.is_empty():
 		var far := sqrt(lit.m)
 		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
@@ -731,6 +755,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			out.back()["job_step"] = target.job_step
 		if target.has("head"):
 			out.back()["head"] = target.head
+			out.back()["swell"] = target.swell
 	_slide = slid_now
 	return out
 
@@ -758,34 +783,90 @@ func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vecto
 	return at if at.distance_to(middle) >= room else BossSpot.clear_of(at, middle, room)
 
 
-# The machine itself, once it has left the picture and until it is well back in it.
+# Which head a machine carries. A rogue goes by the number painted on it.
+static func head_of(body: Node) -> String:
+	var row = body.get("row")
+	return String(row.crew) if row is Dictionary and row.has("crew") else FoeShapes.head_of(body)
+
+
+# Where a machine shows itself. A boss that moves about says so, and INF while it wants no mark.
+func _face_of(body: Node3D) -> Vector3:
+	var boss = game.ctx.boss if game.flow.state_name() == "boss" else null
+	if is_instance_valid(boss) and boss.has_method("whereabouts"):
+		return boss.whereabouts()
+	return body.global_position + Vector3.UP * HEAD_LIFT_M
+
+
+# What the machine's head points at: the part that has to be struck, if it names one.
+func _head_aim() -> Vector3:
+	return foe.family_point_at() if foe.has_method("family_point_at") else _face_of(foe)
+
+
+# Where to go in the fight, once that has left the picture and until it is well back in it: the water the fight
+# sends the player to, else the machine itself. While the machine's head is to stand beside it that head takes over
+# at the border, so that the one at the edge never lies on what comes in there.
 func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	if not is_instance_valid(foe):
 		_foe_away = false
 		return {}
-	var at := foe.global_position + Vector3.UP * HEAD_LIFT_M
-	var seen := not cam.is_position_behind(at) and (inner if _foe_away else screen).has_point(cam.unproject_position(at))
+	var place = where_now()
+	var running = foe.where_open() if foe.has_method("where_open") else null
+	var to_water: bool = running != null and place != null and place.is_finite()
+	if to_water != _to_water:
+		_to_water = to_water
+		_foe_away = false
+	var at: Vector3 = place + Vector3.UP * WHERE_LIFT_M if to_water else _head_aim()
+	if not at.is_finite():
+		_foe_away = false
+		return {}
+	var hands_over := point_out and not to_water
+	var back := screen if hands_over else inner
+	var out := screen.grow(EDGE_HIDE_INSET) if hands_over else screen
+	var seen := not cam.is_position_behind(at) and (back if _foe_away else out).has_point(cam.unproject_position(at))
 	_foe_away = not seen
-	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": FoeShapes.head_of(foe)}
+	var now := SimClock.display_msec() * 0.001
+	var runs: bool = to_water and running
+	if runs and not _water_runs and not seen:
+		_called_at = now
+	_water_runs = runs
+	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": WAVE if to_water else head_of(foe),
+		"swell": _swell(now - _called_at) if to_water else 1.0}
 
 
-# The machine's head next to it in the picture, pointing at it: on the first side with room.
+static func _swell(since: float) -> float:
+	if UiTokens.reduced_motion or since < 0.0 or since > CALL_S:
+		return 1.0
+	return snappedf(1.0 + CALL_SWELLS * sin(PI * since / CALL_S), 0.02)
+
+
+# The machine's head next to it in the picture, pointing at the part that has to be struck and never on it: on the
+# first side with room, then on that side for as long as it has any. Nowhere any room: no head.
 func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3) -> Dictionary:
-	var at := foe.global_position + Vector3.UP * HEAD_LIFT_M
+	var at := _head_aim()
+	var held: Vector2 = _beside_side
+	_beside_side = Vector2.ZERO
+	if not at.is_finite() or cam.is_position_behind(at):
+		return {}
 	var middle := cam.unproject_position(at)
-	var off := clampf(middle.distance_to(cam.unproject_position(at + cam.global_basis.x * BESIDE_M)), BESIDE_PX.x, BESIDE_PX.y)
+	var off := maxf(middle.distance_to(cam.unproject_position(at + cam.global_basis.x * BESIDE_M)), BESIDE_PX)
+	var room := view.grow(-HEAD_DISC)
 	var clear: Array[Rect2] = taken.duplicate()
 	clear.append_array(keep_clear)
-	var first := {}
-	for side: Vector2 in [Vector2.DOWN, Vector2.RIGHT, Vector2.LEFT, Vector2.UP]:
-		var tip := (middle + side * off).round()
-		var disc := tip + side * (HEAD_DISC + HEAD_POINT)
-		var mark := {"at": tip, "dir": -side, "size": MAX_SIZE, "color": Palette.LEDGER_CREAM, "icon": "", "scale": 1.0, "head": FoeShapes.head_of(foe)}
-		if first.is_empty():
-			first = mark
-		if _free(Rect2(disc, Vector2.ZERO).grow(HEAD_DISC), view, clear) and _off_ball(disc, HEAD_DISC, cam, ball) == disc:
-			return mark
-	return first
+	var sides: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT, Vector2.LEFT, Vector2.UP]
+	if held != Vector2.ZERO:
+		sides.erase(held)
+		sides.push_front(held)
+	for side in sides:
+		# Slid into the picture, so that a machine at its upper edge has the head below the words there.
+		var disc := (middle + side * (off + HEAD_POINT + HEAD_DISC)).clamp(room.position, room.end).round()
+		var gap := 0.0 if side == held else BESIDE_ROOM
+		if disc.distance_to(middle) < off + HEAD_DISC or _off_ball(disc, HEAD_DISC + gap, cam, ball) != disc \
+				or clear.any(func(other: Rect2): return other.grow(gap).intersects(Rect2(disc, Vector2.ZERO).grow(HEAD_DISC))):
+			continue
+		_beside_side = side
+		var dir := disc.direction_to(middle)
+		return {"at": disc + dir * (HEAD_DISC + HEAD_POINT), "dir": dir, "size": MAX_SIZE, "color": Palette.LEDGER_CREAM, "icon": "", "scale": 1.0, "head": head_of(foe)}
+	return {}
 
 
 # The way to a machine the lens has passed. Hanging over the player it stays up, whatever way the lens
@@ -801,8 +882,8 @@ func _way_behind(cam: Camera3D, at: Vector3, seen: Vector2) -> Vector2:
 # Whether the machine can be seen now. A big one stands behind nothing for long.
 func in_picture(body: Node3D, size: Vector2, behind_rock: bool) -> bool:
 	var cam := _projection_camera()
-	var at := body.global_position + Vector3.UP * HEAD_LIFT_M
-	return not cam.is_position_behind(at) and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(at)) \
+	var at := _face_of(body)
+	return at.is_finite() and not cam.is_position_behind(at) and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(at)) \
 		and (not behind_rock or in_sight(cam, at))
 
 
@@ -1107,7 +1188,8 @@ func _job_place() -> Vector3:
 	if next.is_finite():
 		return next
 	if flow.sealed and is_instance_valid(flow.warden):
-		return flow.warden.global_position
+		# Where a mast would be taken for a part of the fight, only the lamp on the screen shows the way.
+		return Vector3.INF if flow.warden.get_meta("hides_goal_mast", false) else flow.warden.global_position
 	return game.beacon.global_position if game.beacon != null else Vector3.INF
 
 
@@ -1164,7 +1246,7 @@ func _draw() -> void:
 		var dir: Vector2 = marker["dir"]
 		var side := Vector2(-dir.y, dir.x)
 		if marker.has("head"):
-			_draw_head(marker.head, at, dir, side)
+			_draw_head(marker.head, at, dir, side, marker.get("swell", 1.0))
 			continue
 		var body: Vector2 = at - dir * LAMP_POINT * marker.scale
 		var point := PackedVector2Array([at, at - dir * 20.0 + side * 11.0, at - dir * 20.0 - side * 11.0])
@@ -1189,12 +1271,19 @@ func _draw_lamp(at: Vector2, scaled: float, strength: float) -> void:
 
 
 # Cream on steel, one plate cut to a point: a place is amber, a blow is red, a machine is neither.
-func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2) -> void:
-	var middle := at - dir * (HEAD_DISC + HEAD_POINT)
-	var point := PackedVector2Array([at, middle + dir * HEAD_DISC * 0.5 + side * HEAD_DISC * 0.8, middle + dir * HEAD_DISC * 0.5 - side * HEAD_DISC * 0.8])
+func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2, swell: float) -> void:
+	var disc := HEAD_DISC * swell
+	var middle := at - dir * (disc + HEAD_POINT * swell)
+	var point := PackedVector2Array([at, middle + dir * disc * 0.5 + side * disc * 0.8, middle + dir * disc * 0.5 - side * disc * 0.8])
 	draw_colored_polygon(point, Palette.LEDGER_CREAM)
-	draw_circle(middle, HEAD_DISC, UiTokens.STEEL_FILL, true, -1.0, true)
-	FoeShapes.draw_on(self, head, middle, HEAD_PX)
+	draw_circle(middle, disc, UiTokens.STEEL_FILL, true, -1.0, true)
+	var across := HEAD_PX * swell
+	if head == WAVE:
+		draw_texture_rect(WAVE_SIGN, Rect2(middle - Vector2.ONE * across * 0.5, Vector2.ONE * across), false)
+	elif FoeShapes.PICTURES.has(head):
+		FoeShapes.draw_on(self, head, middle, across)
+	else:
+		UiDraw.text(self, middle.x - UiDraw.width(head, NUMBER_FONT, true) * 0.5, middle.y, head, NUMBER_FONT, Palette.LEDGER_CREAM, true)
 
 
 # Two cream arrowheads pointing down at a place to go to. What to hit now has the ring as well.

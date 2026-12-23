@@ -216,4 +216,16 @@ func _check_walker() -> void:
 	var walker := _walking()
 	if walker != null:
 		_t.check("it is a lamp swarm", String(walker.get("kind")) == "lamp_swarm")
+		var bsize := float(walker.get("body_size"))
+		var is_lead := bool(walker.get("leads_pack")) or walker.has_meta("pack_lead")
+		var worn := walker.get_node_or_null(SmashKits.COSTUME) as Node3D
+		var worn_y := worn.global_position.y if worn != null else INF
+		var worn_s := worn.global_basis.get_scale().y if worn != null else 0.0
+		_t.check("the waking false lamp stays plain size with no crown", is_equal_approx(bsize, 1.0) and not is_lead,
+			"body_size=%.3f leads_pack=%s" % [bsize, str(is_lead)])
+		_t.check("its lamp costume keeps unscaled height", is_equal_approx(worn_s, 1.0),
+			"worn_scale=%.3f worn_y=%.3f" % [worn_s, worn_y])
+		print("MEASURE walker: kind=%s body_size=%.3f leads_pack=%s worn_y=%.3f worn_scale=%.3f" % [
+			String(walker.get("kind")), bsize, str(is_lead), worn_y, worn_s
+		])
 	_game.ctx.calm = true
