@@ -554,8 +554,8 @@ func die(direction: Vector3, land := Callable(), wreck := {}) -> bool:
 	return true
 
 
-# An old job goes on at half speed. Everybody else eases into a rest pose once
-# and stops costing anything.
+# Eases into a rest pose once and stops costing anything. What moves on a body
+# that is beaten only hangs from it.
 const REST_RATE := 0.5
 const REST_EASE_S := 0.3
 
@@ -583,12 +583,9 @@ func _rest(delta: float) -> void:
 			set_physics_process(false)
 		return
 	if _resting > REST_EASE_S:
-		if _off_shift == null or OffShift.manner_of(kind) != "old_job":
-			if _off_shift != null:
-				set_physics_process(false)
-			return
-		if not _off_shift.awake():
-			return
+		if _off_shift != null:
+			set_physics_process(false)
+		return
 	_set_clip("idle")
 	_idle_clock += delta * REST_RATE
 	if _procedural:

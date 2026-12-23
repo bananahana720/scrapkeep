@@ -126,6 +126,11 @@ func _smashes(base: Vector2, d: Vector2) -> void:
 		while left > 0:
 			await process_frame
 			left -= 1
+			# It moves while the ball is on its way: aim again until it is close.
+			if not gone and left % 12 == 0 and is_instance_valid(e) and not e.is_dead():
+				var aim: Vector3 = (e.global_position - _game.player.shown_position()).slide(Vector3.UP)
+				if aim.length() > 4.0:
+					_game.player.set_velocity_now(aim.normalized() * _speed + Vector3.UP * _game.player.state.velocity.y)
 			if back_at > 0 and _shot == back_at:
 				_game.ctx.camera.snap(-d3)
 				note("%s looking back" % kind)

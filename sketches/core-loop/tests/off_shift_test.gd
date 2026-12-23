@@ -312,7 +312,7 @@ func _stands_where_it_fell() -> void:
 		t.check("a beaten %s stands near where it was hit" % kind, went.size() == TICK_RATES.size() and went.max() < 20.0, str(went))
 		t.check("the %s stands beside the road" % kind, beside.size() == TICK_RATES.size() and beside.min() > 2.4, str(beside))
 		t.check("the %s never flies off upwards" % kind, highest < 1.6, "%.2f m" % highest)
-		t.check("the %s stands on its feet" % kind, upright > 0.95, "%.2f" % upright)
+		t.check("the %s goes over to one side, not onto its back" % kind, upright > 0.75 and upright < 0.97, "%.2f" % upright)
 	Engine.physics_ticks_per_second = before
 	await process_frame
 	game.player.reset_to(ball)
@@ -327,7 +327,7 @@ func _leaves_a_spent_ball() -> void:
 	await _frames(1.2)
 	var beside := absf(body.global_position.z - game.player.shown_position().z) if body != null else 0.0
 	t.check("a beaten machine leaves the way ahead of a ball that stands", beside > body.radius + 1.8, "%.1f m to one side" % beside)
-	var worn := body.find_children("*", "MeshInstance3D", true, false).filter(func(view: MeshInstance3D) -> bool:
+	var worn := body.get_node("Tilt").find_children("*", "MeshInstance3D", true, false).filter(func(view: MeshInstance3D) -> bool:
 		return view.mesh != null and view.is_visible_in_tree() and not view.get_active_material(0) is ShaderMaterial)
 	t.eq("all of its paint can come off", worn.map(func(view: MeshInstance3D) -> String: return view.name), [])
 
