@@ -256,6 +256,7 @@ func _whoosh_room() -> void:
 	audio._room_until_ms = 0
 	audio._tend_room()
 	_blasts(audio)
+	_blow_taken(audio)
 	# Whoosh then whoosh: a tear that started at full level between the two is ducked by the second,
 	# and both are given back when the new hold ends, through the real _tend_room.
 	for id in audio._voice_db.keys():
@@ -297,6 +298,21 @@ func _blasts(audio) -> void:
 	var ducked: Array = audio.cue_log.filter(func(c): return c[2] == "duck").map(func(c): return [c[1], float(c[5])])
 	_check("the blast's tail steps back for the reactor's tick", audio.BLASTS.all(func(id): return [id, room] in ducked) and ducked.all(func(d): return d[0] in audio.BLASTS), str(ducked))
 	_check("a blast that starts with the tick keeps its attack", audio.BLASTS.all(func(id): return audio.room_offset_of(id, false) == 0.0) and audio.room_offset_of("hurt") == 0.0)
+	audio.reset_room_for_tests()
+
+
+# A hard blow the ball takes is dull and close, and the hit's own crack does not turn it down.
+func _blow_taken(audio) -> void:
+	audio.reset_room_for_tests()
+	audio.cue_log.clear()
+	for i in 3:
+		audio.clear_sound_gap()
+		_game.ctx.events.player_blow.emit({"from": Vector3.INF, "side": Vector3.INF, "marked": i < 2})
+	var takes: Array = audio.cue_log.filter(func(c): return c[0] == "player_blow" and c[2] == "now").map(func(c): return c[1])
+	_check("a marked blow sounds, never twice the same, and another one does not", takes == audio.BLOWS_TAKEN, str(takes))
+	audio.play("player_hit")
+	_check("the hit turns an ordinary sound down but not its own blow", audio.room_offset_of("hit_thwack") < 0.0
+		and audio.BLOWS_TAKEN.all(func(id): return audio.room_offset_of(id) == 0.0))
 	audio.reset_room_for_tests()
 
 

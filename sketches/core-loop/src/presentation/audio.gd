@@ -120,6 +120,7 @@ const THREAT_RELEASE := {"threat_lane": "threat_tear"}
 const REV_SOUND := "stop_rev"
 const LET_GO_SOUND := "anchor_clunk"
 const BLASTS := ["bomb_blast_1", "bomb_blast_2", "bomb_blast_3"]
+const BLOWS_TAKEN := ["blow_taken_1", "blow_taken_2"]
 const REV_SECONDS := SfxBank.REV_SECONDS
 const DANGER_SOUNDS := SfxBank.DANGER_SOUNDS
 const LANDING_FALLBACK_MS := 2000
@@ -3822,13 +3823,21 @@ static func motif_of(class_id: String) -> String:
 	return String(def.motif) if def != null else class_id
 
 
-var _blast := 0
 
 
 # Never the same blast twice in a row.
 func _on_detonated(_at: Vector3, _crit: bool) -> void:
-	if play("sticky_detonated", 0.0, 1.0, "SFX", BLASTS[_blast]):
-		_blast = (_blast + 1) % BLASTS.size()
+	play("sticky_detonated", 0.0, 1.0, "SFX", _next_take(BLASTS))
+
+
+var _takes := {}
+
+
+# The next take of a sound that has several, so that none comes twice in a row.
+func _next_take(takes: Array) -> String:
+	var i := int(_takes.get(takes[0], -1)) + 1
+	_takes[takes[0]] = i
+	return takes[i % takes.size()]
 
 
 func _on_vault_kicked(_at: Vector3, speed: float) -> void:
@@ -4625,12 +4634,12 @@ const BESIDE_M := 5.0
 var _blow_from := Vector3.INF
 
 
-# A marked blow cracks on top of whatever the hit sounds like.
+# A marked blow is felt in the shell under whatever the hit sounds like: dull and close, never the crack of our own.
 func _on_player_blow(blow: Dictionary) -> void:
 	# One the armour took whole has no side to show, but it is still heard from somewhere.
 	_blow_from = blow["side"] if blow["side"].is_finite() else blow["from"]
 	if blow["marked"]:
-		_side_play("player_blow", 0.0, Harmony.ratio(-5.0))
+		_side_play("player_blow", 0.0, 1.0, "SFX", _next_take(BLOWS_TAKEN))
 
 
 # Where to put a sound so that it comes from the side of `from`, close by and whole: beside the

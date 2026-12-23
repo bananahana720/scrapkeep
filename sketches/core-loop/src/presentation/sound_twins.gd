@@ -302,6 +302,8 @@ const NOT_ACT := [
 		"facts": ["site:tick_watch.gd:top:dry_tick"]},
 	{"why": "the other two takes of the player's own bomb: combat.gd _detonate draws its ring and its blast before the same call reports it", "traced": true,
 		"facts": ["bank:bomb_blast_2", "bank:bomb_blast_3"]},
+	{"why": "the second take of a blow the ball takes: juice.gd throws the shards of the same hit", "traced": true,
+		"facts": ["bank:blow_taken_2"]},
 	{"why": "a mast the ball knocked over has fallen: strike_field.gd _lower_rails lays it down in view and reports it when it lies", "traced": true,
 		"facts": ["ROWS:rail_fell"]},
 	{"why": "a machine comes off what held it: torn away by the line the ball hangs on, in view, or let go behind a ball that has passed. It asks nothing until its own windup, which is its own row", "traced": true,

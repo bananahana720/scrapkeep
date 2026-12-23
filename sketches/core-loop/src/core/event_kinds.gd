@@ -31,7 +31,7 @@ const ROWS := {
 	"panel_gained": {"group": "economy", "color": Palette.SAND, "shape": "square", "sound": "panel_ratchet", "hud": "", "objective": "", "priority": 1},
 	"player_hit": {"group": "combat", "color": Palette.RUST, "shape": "burst", "sound": "hurt", "hud": "", "objective": "", "priority": 2},
 	"escape_window": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
-	"player_blow": {"group": "combat", "color": Palette.RUST, "shape": "burst", "sound": "smash_crack", "hud": "", "objective": "", "priority": 1},
+	"player_blow": {"group": "combat", "color": Palette.RUST, "shape": "burst", "sound": "blow_taken_1", "hud": "", "objective": "", "priority": 1},
 	"blow_glanced": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "armor_deflect", "hud": "", "objective": "", "priority": 1},
 	"player_died": {"group": "combat", "color": Palette.RUST, "shape": "cross", "sound": "death", "hud": "Scrapped", "objective": "", "priority": 3},
 	"enemy_killed": {"group": "combat", "color": Palette.COPPER, "shape": "burst", "sound": "kill_pop", "hud": "", "objective": "", "priority": 1},
