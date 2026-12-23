@@ -20,6 +20,12 @@ const GRID_M := 4.0
 const CURVE_R_M := 8.0
 const CURVE_M := 7.6
 const RISE := 3.2
+# Over this height the cave's roof hides the wall. From there on it bends upright, a little more with every metre, so the
+# rock is far higher than a ball gets without needing a wider foot.
+const UPRIGHT_FROM_M := 18.0
+const UPRIGHT_BEND := 5.5
+# The wall's waviness is gone this deep in the rock, so its top is as high everywhere.
+const ROUGH_DEEP := Vector2(9.0, 14.0)
 # A wall to ride reaches 45 degrees at RIDE_FOOT_M and goes on so up to the block's `ride_m`.
 const RIDE_FOOT_M := 3.0
 const RIDE_R_M := RIDE_FOOT_M / (1.0 - 0.70710678)
@@ -52,7 +58,7 @@ static func _lay_block(ground: PackedFloat32Array, rock: Dictionary, park_rows: 
 			var t := read(into, at)
 			if t <= -ROUGH_M:
 				continue
-			var up := rise(t + rough.get_noise_2dv(at) * ROUGH_M, ride)
+			var up := rise(t + rough.get_noise_2dv(at) * ROUGH_M * (1.0 - smoothstep(ROUGH_DEEP.x, ROUGH_DEEP.y, t)), ride)
 			if up <= 0.0:
 				continue
 			var k := j * SIDE + i
@@ -65,13 +71,17 @@ static func _lay_block(ground: PackedFloat32Array, rock: Dictionary, park_rows: 
 static func rise(t: float, ride_m := 0.0) -> float:
 	if t <= 0.0:
 		return 0.0
+	var up := 0.0
 	if ride_m < RIDE_FOOT_M:
 		var in_curve := minf(t, CURVE_M)
-		return CURVE_R_M - sqrt(CURVE_R_M * CURVE_R_M - in_curve * in_curve) + maxf(t - CURVE_M, 0.0) * RISE
-	var foot := minf(t, RIDE_WIDE_M)
-	var slope := ride_m - RIDE_FOOT_M
-	return RIDE_R_M - sqrt(RIDE_R_M * RIDE_R_M - foot * foot) + clampf(t - RIDE_WIDE_M, 0.0, slope) \
-			+ maxf(t - RIDE_WIDE_M - slope, 0.0) * RISE
+		up = CURVE_R_M - sqrt(CURVE_R_M * CURVE_R_M - in_curve * in_curve) + maxf(t - CURVE_M, 0.0) * RISE
+	else:
+		var foot := minf(t, RIDE_WIDE_M)
+		var slope := ride_m - RIDE_FOOT_M
+		up = RIDE_R_M - sqrt(RIDE_R_M * RIDE_R_M - foot * foot) + clampf(t - RIDE_WIDE_M, 0.0, slope) \
+				+ maxf(t - RIDE_WIDE_M - slope, 0.0) * RISE
+	var over := maxf(up - UPRIGHT_FROM_M, 0.0) / RISE
+	return up + UPRIGHT_BEND * over * over * 0.5
 
 
 # How deep in the rock every place is, in metres, below zero in the open. {cells, wide, from}

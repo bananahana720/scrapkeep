@@ -40,6 +40,22 @@ func _walls() -> void:
 	_t.check("a wall to ride is never steeper than 45 degrees up to its height", _steepest(6.0, 6.0) <= 1.001, str(_steepest(6.0, 6.0)))
 	_t.check("PLANTED: a wall that nobody rides is steeper", _steepest(0.0, 6.0) > 1.001, str(_steepest(0.0, 6.0)))
 	_t.check("both walls stand steep above that", ParkRock.rise(16.0, 6.0) - ParkRock.rise(15.0, 6.0) > 3.0 and ParkRock.rise(16.0) - ParkRock.rise(15.0) > 3.0)
+	for ride: float in [0.0, 6.0]:
+		_t.check("the wall to %d m bends upright without an edge" % ride, _sharpest(ride) < 0.06, "%.3f" % _sharpest(ride))
+		_t.check("and stands over 60 m high within the rock's core", ParkRock.rise(ParkRock.CORE_M + maxf(ride - ParkRock.RIDE_FOOT_M, 0.0), ride) > 60.0)
+
+
+# The greatest change of the wall's angle, in radians, from one step of 10 cm to the next, above the height where it bends upright.
+func _sharpest(ride_m: float) -> float:
+	var worst := 0.0
+	var last := NAN
+	for k in 200:
+		var up := ParkRock.rise(k * 0.1, ride_m)
+		var angle := atan2(ParkRock.rise(k * 0.1 + 0.1, ride_m) - up, 0.1)
+		if up > ParkRock.UPRIGHT_FROM_M - 2.0 and not is_nan(last):
+			worst = maxf(worst, absf(angle - last))
+		last = angle
+	return worst
 
 
 func _laid(block: Dictionary) -> PackedFloat32Array:
