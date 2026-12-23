@@ -248,7 +248,7 @@ void fragment() {
 		rim = ink > 0.0 ? smoothstep(0.64, 0.82, chip) : 0.0;
 		col *= FRONT_FACING ? 1.0 : 0.72;
 	} else if (shape == 3) {
-		// Foam rings on water, or serrated shockwave and relay rings.
+		// Ripples and foam lying on water, or serrated shockwave and relay rings.
 		float ang = atan(p.y, p.x) / 6.283185 + 0.5;
 		if (style == 1) {
 			// A ripple on water, never a drawn hoop: short uneven arcs from the first
@@ -266,12 +266,10 @@ void fragment() {
 			a = line * smoothstep(open, open + 0.22, arcs + 0.5 * (foam - 0.5)) * (1.0 - smoothstep(0.15, 1.0, age));
 			col = mix(vec3(0.36, 0.63, 0.61), vec3(0.89, 0.91, 0.83), 0.35 + 0.65 * foam);
 		} else if (style == 9) {
-			float web = texture(water_foam, p * 0.22 + vec2(v_seed * 7.1, v_seed * 3.7)).r;
-			float field = (1.0 - smoothstep(0.03, 0.26, abs(r - 0.72))) * (0.35 + web);
-			float aa = max(fwidth(field), 0.03);
-			float thresh = mix(0.45, 1.15, v_life);
-			a = smoothstep(thresh - aa, thresh + aa, field);
-			col *= mix(0.72, 1.0, web);
+			// Rafts of foam, never a hoop.
+			vec2 torn = torn_water(p, vec2(0.22), v_seed, v_life);
+			a = torn.x;
+			col *= mix(0.72, 1.0, torn.y);
 		} else {
 			float shock = texture(wind_mask, uv_p).b;
 			float aa = max(fwidth(shock), 0.015);
