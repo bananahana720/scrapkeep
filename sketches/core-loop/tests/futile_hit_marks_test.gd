@@ -27,6 +27,8 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
+	# No hit pause: it would slow the clocks the effects count their gaps by.
+	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
 	for i in 3:
 		await physics_frame
 	# Ahead of the camera: a comic frame is drawn only round what it can see.
@@ -64,9 +66,12 @@ func _run() -> void:
 func _shows(blow: Callable) -> Dictionary:
 	var vfx = _game.presentation.vfx
 	var player_fx = _game.presentation.player_fx
-	for i in 90:
-		await physics_frame
+	# Past every effect's own gap, in game time: the comic frame's is 0.6 s.
+	var left := 1.5
+	while left > 0.0:
 		await process_frame
+		left -= root.get_process_delta_time()
+	await process_frame
 	vfx.hit_ring.clear()
 	var vanes: Node = _game.presentation.panel_fx.find_child("InductionVanes", true, false)
 	for leap in vanes.get_children().filter(func(child): return child.has_method("busy")):
