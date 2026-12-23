@@ -11,6 +11,9 @@ const Worlds := preload("res://src/core/worlds.gd")
 const CombatCodex := preload("res://src/combat/codex_entries.gd")
 const BossCodex := preload("res://src/boss/codex_entries.gd")
 const CodexWorld := preload("res://src/world/codex_world.gd")
+const Codex := preload("res://src/core/codex.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 
 # Every enemy kind that can spawn has a codex entry with a trick and a detector that can
 # fire it, and every world codex row has a detector. Reachable kinds are collected from
@@ -19,6 +22,9 @@ const CodexWorld := preload("res://src/world/codex_world.gd")
 # its map's activity sites, its Warden and the Warden's guard, the vault when the table
 # has one, the miniboss when the row has timed events, and the world bosses' summons. A
 # detector reference is a DETECTORS row naming a script whose source fires the entry's id.
+# Every combat page the codex lists is about a kind a park run can meet, with each park's
+# stand-ins cast; a page about one it cannot meet is listed only for a save that holds it.
+# PLANT --plant-shown -> [page mat_slip can be met]
 
 # Spawns written into code rather than a table, each cited where it happens.
 const WARDEN_GUARD := "swarm_remnant"  # combat/warden.gd guard_kind(); brood's lamp_swarm is in its packs
@@ -28,10 +34,15 @@ const BOSS_SUMMONS := {
 	"mind": ["mind_hand"],  # boss/mind.gd: ctx.spawner.spawn_enemy("mind_hand", ...)
 }
 
+# Pieces a boss makes that have no roster row but do have a codex page.
+const BOSS_PIECES := {"waking": ["crew_fitter"]}  # boss/waking.gd: spawn_enemy("crew_fitter", ...)
+
 # Roster kinds no table, site or summon reaches today. Each keeps its script and gets no
 # new entry (ST4 ruling 1); the test fails if one becomes reachable, so its entry is written then.
+# jolt_layer, swatter, catch_trap, linker and splitter have no home world: no park's packs name
+# them, and a park would send a local stand-in if one did (combat/pack_muster.gd).
 const NEVER_SPAWNS := ["miniboss", "vault", "netcaster", "bola_thrower", "gyro_jammer",
-	"reactor_relic", "splitter_pod"]
+	"reactor_relic", "splitter_pod", "jolt_layer", "swatter", "catch_trap", "linker", "splitter"]
 
 
 func _initialize() -> void:
@@ -39,6 +50,7 @@ func _initialize() -> void:
 	var reach := _reachable(t)
 	_check_enemies(t, reach)
 	_check_never(t, reach)
+	_check_pages(t)
 	_check_combat_detectors(t)
 	_check_world(t)
 	_check_bosses(t)
@@ -134,6 +146,66 @@ func _check_never(t, reach: Dictionary) -> void:
 		t.check("never spawns " + kind, Roster.has(kind) and not reach.has(kind), "no table, site or summon reaches it")
 	for kind in Roster.ROWS:
 		t.check("accounted " + kind, reach.has(kind) or kind in NEVER_SPAWNS, "reachable, or listed as never spawning")
+
+
+# {kind: true}: what a run through the parks can send, stand-ins and all.
+func _met_in_parks() -> Dictionary:
+	var met := {}
+	for row in ParkDefs.DEFS:
+		var stage := int(row["stage"])
+		var world := ParkDefs.world_of(stage)
+		var kinds: Array = []
+		for pack in row.get("packs", ParkDefs.packs()):
+			kinds.append_array(pack["kinds"])
+		kinds.append_array(row.get("elite", ParkDefs.elite()).get("kinds", []))
+		var map = Terrain.map_named(String(row["map"]), stage)
+		var sites := {}
+		_add_sites(sites, map)
+		kinds.append_array(sites.keys())
+		for site in map.activity_sites:
+			for alt in site.get("alts", []):
+				kinds.append_array(alt.get("pack", []))
+		for home in map.park.home_rows:
+			kinds.append(home["enemy"])
+		kinds.append_array(Roster.THREAT_REINFORCEMENTS.get(String(row.get("ancient", "")), []))
+		kinds.append_array(AmbushAltar.PACK)
+		for boss in Worlds.ROWS:
+			if int(boss["id"]) == world:
+				kinds.append_array(BOSS_SUMMONS.get(String(boss["boss"]), []))
+				for piece in BOSS_PIECES.get(String(boss["boss"]), []):
+					met[piece] = true
+		for kind in kinds:
+			met[PackMuster.stand_in(String(kind), world, stage)] = true
+		met["warden"] = true
+		if String(row.get("warden_family", "")) == Roster.SWARM:
+			met[WARDEN_GUARD] = true
+	return met
+
+
+func _check_pages(t) -> void:
+	var met := _met_in_parks()
+	var codex := Codex.new()
+	codex.storage_dir = "user://codex_coverage"
+	for entry in CombatCodex.all():
+		if T.plant_active("--plant-shown"):
+			entry.erase("unmet")
+		codex.declare(entry)
+	var listed: Array = codex.entries("enemy").map(func(e: Dictionary) -> String: return e["id"])
+	var held := ""
+	for id in CombatCodex.DETECTORS:
+		var kind := String(CombatCodex.DETECTORS[id]["kind"])
+		if kind == "":
+			continue
+		if id in listed:
+			t.check("page %s can be met" % id, met.has(kind), kind)
+		else:
+			t.check("page %s is left out only if unmet" % id, not met.has(kind), kind)
+			held = id
+	t.check("a page is left out", held != "")
+	codex.mark_known(held)
+	var after: Array = codex.entries("enemy").map(func(e: Dictionary) -> String: return e["id"])
+	t.check("a save that holds such a page keeps it", held in after and after.size() == listed.size() + 1, held)
+	codex.free()
 
 
 func _check_combat_detectors(t) -> void:
