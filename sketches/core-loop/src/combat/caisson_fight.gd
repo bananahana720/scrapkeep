@@ -72,6 +72,10 @@ var _keys_turn := 0.0
 static var hides_beacon := true
 
 
+static func reset_for_tests() -> void:
+	hides_beacon = true
+
+
 static func mark(warden) -> void:
 	if hides_beacon and rows(warden).size() == 3:
 		warden.set_meta("hides_beacon", true)

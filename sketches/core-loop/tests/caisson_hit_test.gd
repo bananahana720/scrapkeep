@@ -319,8 +319,10 @@ func _give_back(hz: int) -> void:
 		last = y
 	t.check("%d Hz: carried right round, no jump" % hz, jump <= deg_to_rad(9.5), "%.1f degrees" % rad_to_deg(jump))
 	# The Warden gone with a key held: the frame stays, and lets go with the key.
-	game._held_frame.clear()
+	# A picture with no key held lets go of any frame the game still holds.
 	var hold = player.source.hold
+	player.intent.move = Vector2.ZERO
+	game.keys_frame(null, delta)
 	player.intent.move = Vector2(0, 1)
 	var camera: Basis = game.camera.yaw_basis()
 	var turning := _Turning.new()
