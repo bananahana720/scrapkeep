@@ -806,6 +806,7 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 			at = at.lerp(ship.magnet_rest(i), smoothstep(3.0, 4.0, elapsed))
 		if works.loads[i].step(delta, at, works.mouth(), ball, ctx.player.planar_velocity(), ctx.player.kit):
 			c["dropped"] = clock
+			_discover(CodexEntries.CRANE_DROP, works.mouth())
 			works.score(phase, works.mouth(), ship.magnets[i].point_id)
 			if clock < _braked_until:
 				return

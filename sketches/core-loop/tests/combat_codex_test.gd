@@ -500,6 +500,10 @@ func _warden_tricks() -> void:
 		# never sets up; tests/boss_weak_crew_test.gd opens plate_drop on a reel knock-off.
 		if id == "plate_drop":
 			continue
+		# Two tricks need their own park: the Flume's wave and the Crown's three posts.
+		# tests/flume_wave_trick_test.gd and tests/perch_relay_test.gd open them.
+		if id in ["flood_ride", "bolt_home"]:
+			continue
 		# 2026-10-04 (wave 9): detector-pending entries declare a hint but no enemy fires them yet.
 		if CodexEntries.DETECTOR_PENDING.has(id):
 			pending_ok = pending_ok and not _combat.discovered.has(id)

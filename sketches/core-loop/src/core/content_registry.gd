@@ -84,7 +84,7 @@ const TABLES := {
 }
 
 const GOLDEN_HASHES := {
-	"achievements.ROWS": "d6df50ed4e5a2aad22f210996235fea6f660b85588631ecaa5101ccd7717e420",
+	"achievements.ROWS": "6689818f0642b8eef584769859d86a4bc685387732c9de7d6526d881fdbbadf2",
 	"cosmetics.ROWS": "c9891d6c630fa0127927ee3d725b9864e825d4d446d529f23663ae8a4f920390",
 	"event_kinds.ROWS": "51fcec78e63a8b3429bbbaf561390793ba4f3def075a17f873812a44051616cc",
 	"event_kinds.LINE_ROWS": "e12a4f23c3424e0652113f27beea0fbb9b1cc6e18729c1d8a7983dd9f94eeee6",
@@ -105,7 +105,7 @@ const GOLDEN_HASHES := {
 	"windup_rows.ROWS": "5869d6d2acd2f9ce4d16a348006614d9f2366d4ed23a2d154d69621305464aba",
 	"upgrade_tree.TREES": "c65015964594faa547f6f4d8b26da21ec2e2d270ea9d19d07f718fb0897a13c6",
 	"upgrade_tree.WORLD_ONE_NODES": "5bd3158b783a1554c20fc60813d5000aa968a78a4b60b4b5c7cf4e2ce5b72f70",
-	"combat.codex_entries.ENTRIES": "4a8e2d2b06b684412b11b75268fed8199f1b742c3181bc98d11ca25002c96014",
+	"combat.codex_entries.ENTRIES": "3a9303301739f2e1586fa4dfde02152f5a40dc9820fd45ebd3393c686b6cdc2f",
 	"boss.codex_entries.ENTRIES": "a081856b137c9cb2987f6c3a6a0ae72b6ef260c9a566d483eae09392f9ac3139",
 	"boss.codex_entries.WAKING": "444d7be78da38b92c056c1303ec968b0df6816b015ac1eaf9cf8dbebea283c91",
 	"boss.codex_entries.MIND": "ec10394d18dfa3d1c3174a9578f92a8c92343f114b47e5ecfe4a59fe4fc5335c",
@@ -116,7 +116,7 @@ const GOLDEN_HASHES := {
 	"alpha_defs.DEFS": "eb32be151706c87fa20ef6b045f8d03ba044adb3b16424beccdf772956f3fe1a",
 	"park_defs.DEFS": "5ac21288306099d885a83d7d5e02299152d5af36e88d914e627b2fc5ba259acf",
 	"slice_defs.DEFS": "b989f790856077878ed3920909c48714f921fd9c5faab0331e2aa998c9977c35",
-	"roster.ROWS": "98cf7b4ee72135f17205dfca8b78f5bf8d8e1d4f3edb8f9d1c3206233240d7a3",
+	"roster.ROWS": "c3f79f39f006c9b8a16360c5d5174da39f63db637f94164f506522e9039da006",
 	"pockets.ROWS": "2fc34b7178ddf70aec2e9853133accb38aeba7e5f3deba47191a5027b29dc843",
 }
 
