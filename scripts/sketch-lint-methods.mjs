@@ -21,16 +21,9 @@ export const WAITING = [
   ["src/combat/combat.gd", "drive_basis", 1, "World 2"],
   ["src/combat/combat.gd", "set_shred", 1, "Player lead"],
   ["src/combat/consumables_runtime.gd", "cancel_attack", 4, "Player lead"],
-  ["src/combat/ultimate.gd", "in_bay", 3, "no owner yet"],
-  ["src/combat/special_cues.gd", "rammed_at_ground", 1, "no owner yet"],
-  ["src/combat/warden.gd", "rest_floor", 1, "no owner yet"],
-  ["src/dev/dev_agent.gd", "contact_sheet_mode", 1, "no owner yet"],
-  ["tests/challenge_dials_brindle_test.gd", "hull_target", 1, "no owner yet"],
-  ["tests/fight_phases_test.gd", "hull_target", 1, "no owner yet"],
-  ["tools/alpha_gate/behavioral_encounters.gd", "hold_left", 1, "no owner yet"],
-  ["tools/bot_driver.gd", "cap_points", 1, "no owner yet"],
-  ["tools/bot_driver.gd", "hold_capped", 1, "no owner yet"],
-  ["tools/phase4_experience_probe.gd", "settle_contract", 1, "no owner yet"],
+  ["src/combat/ultimate.gd", "in_bay", 3, "Player lead"],
+  ["src/combat/special_cues.gd", "rammed_at_ground", 1, "Player lead"],
+  ["src/combat/warden.gd", "rest_floor", 1, "World 1"],
 ];
 
 const DEFINITION = /^[ \t]*(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?func\s+(\w+)/gm;
