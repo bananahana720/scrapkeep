@@ -23,15 +23,14 @@ const QUEUE_WAIT := 6.0
 const PLAY_ACTIONS := ["cl_forward", "cl_back", "cl_left", "cl_right", "cl_jump", "cl_boost", "cl_haul", "cl_fire", "cl_harpoon"]
 const AVOID_GROUP := "flourish_avoid"
 const AVOID_GAP := 12.0
-const FACT_KINDS := ["card", "caption", "panels", "stamp", "inset"]
-const WRITTEN := ["card", "caption", "panels"]
-const HOLDS_VOICES := ["card", "caption", "panels", "stamp"]
+const FACT_KINDS := ["card", "caption", "stamp", "inset"]
+const WRITTEN := ["card", "caption"]
+const HOLDS_VOICES := ["card", "caption", "stamp"]
 const SLOT := "flourish"
 # A win's beats move on at any key, driving keys included.
 const WIN_BEATS := ["rout", "sign_on"]
 const INK := Color("17141a")
 const PAPER := Color("f3ecdc")
-const CAPTION_FILL := Color("fff6c9")
 const SFX_FILL := Color("ffd23f")
 const COLUMN_X := 0.03
 const COLUMN_WIDTH := 0.30
@@ -68,6 +67,7 @@ var _live: Array = []
 var _anchors := {}
 var _queue: Array = []
 var _seen_key := ""
+var _wait := 0.0
 var _layer: CanvasLayer
 var _overlay: Control
 var _lines: Control
@@ -193,13 +193,16 @@ func _start(row_id: String, seed_value: int, anchors: Dictionary, form: String) 
 	for entry in _live.duplicate():
 		_drop(entry)
 	_clear_lines()
-	_pieces = Rows.resolve(row_id, short, run_seed)
+	var cage = anchors.get("cage")
+	var way: String = cage.story_way() if is_instance_valid(cage) and cage.has_method("story_way") else ""
+	_pieces = Rows.resolve(row_id, short, run_seed, way)
 	_started.clear()
 	_started.resize(_pieces.size())
 	_started.fill(false)
 	_anchors = anchors
 	clock = 0.0
 	_wall = 0.0
+	_wait = Rows.wait(row_id)
 	_waited = 0.0
 	_free_card()
 	playing = true
@@ -339,6 +342,13 @@ func advance(delta: float) -> void:
 
 
 func _advance(delta: float) -> void:
+	# What is queued behind a row that holds back does not grow old meanwhile.
+	if _wait > 0.0:
+		_wait -= delta
+		if _wait > 0.0:
+			return
+		delta = -_wait
+		_wait = 0.0
 	clock += delta
 	_wall += delta / maxf(Engine.time_scale, 0.01)
 	for entry in _queue:
@@ -371,8 +381,6 @@ func _advance(delta: float) -> void:
 			if entry.node.position != at:
 				entry.node.position = at
 				_yield_words(entry.node)
-		elif String(entry.piece.kind) == "panels":
-			_reveal_panels(entry)
 	if not reading():
 		_free_card()
 	if _lines != null and String(_lines.get("mode")) != "":
@@ -489,13 +497,11 @@ func _build(piece: Dictionary) -> Node:
 		return _ticket(piece)
 	match String(piece.kind):
 		"card":
-			return _card(piece.card, String(piece.get("slot", "left_top")), String(piece.get("accent", "")))
+			return _card(piece.card, String(piece.get("slot", "left_top")))
 		"stamp":
 			return _stamp(piece)
 		"caption":
 			return _caption(String(piece.text), String(piece.get("slot", "left_top")))
-		"panels":
-			return _panels(piece.texts)
 		"sfx_word":
 			var label := _label(String(piece.text), int(72 * _scale()), SFX_FILL, int(10 * _scale()))
 			label.name = "FlourishWord"
@@ -613,37 +619,23 @@ func _ticket_tab(text: String, size: int, fill: Color, ink := INK) -> PanelConta
 	return tab
 
 
-func _card(card: Array, slot: String, accent := "") -> Control:
+# The same dark steel plate the boss wears at the top of the screen, larger, with its name on it.
+func _card(card: Array, slot: String) -> Control:
 	var s := _scale()
-	var panel := _panel(Palette.CHARCOAL.lerp(Palette.COPPER, 0.12), 3)
-	var rim := panel.get_theme_stylebox("panel") as StyleBoxFlat
-	rim.border_color = Palette.BRASS
+	var panel := _panel(Palette.STEEL_PLATE, 1)
+	var plate := panel.get_theme_stylebox("panel") as StyleBoxFlat
+	plate.border_color = Palette.STEEL_RIM
+	plate.set_border_width_all(1)
+	plate.set_corner_radius_all(4)
+	plate.shadow_offset = Vector2.ZERO
+	plate.shadow_size = 2
 	panel.name = "FlourishCard"
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", int(3 * s))
-	if accent != "":
-		var frame := HBoxContainer.new()
-		frame.add_theme_constant_override("separation", int(10 * s))
-		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var bar := ColorRect.new()
-		bar.color = _colour(accent)
-		bar.custom_minimum_size = Vector2(maxf(4.0, 6.0 * s), 0.0)
-		bar.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		frame.add_child(bar)
-		frame.add_child(column)
-		panel.add_child(frame)
-	else:
-		panel.add_child(column)
+	column.add_theme_constant_override("separation", int(2 * s))
+	panel.add_child(column)
 	column.add_child(_label(String(card[0]), int(40 * s), Palette.LEDGER_CREAM))
 	if card.size() > 1:
-		column.add_child(_label(String(card[1]).to_upper(), maxi(WordBudget.CAPTION_MIN_PX, int(16 * s)), Palette.AMBER))
-	for i in range(2, card.size() - 1, 2):
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", int(10 * s))
-		row.add_child(_label(String(card[i]), maxi(WordBudget.CAPTION_MIN_PX, int(21 * s)), Palette.SAND))
-		row.add_child(_label(String(card[i + 1]), maxi(WordBudget.CAPTION_MIN_PX, int(21 * s)), Palette.LEDGER_CREAM))
-		column.add_child(row)
+		column.add_child(_label(String(card[1]), maxi(WordBudget.CAPTION_MIN_PX, int(22 * s)), Palette.STEEL_QUIET))
 	_overlay.add_child(panel)
 	_seat(panel, _column_at(slot))
 	_pop(panel, 1.12, 0.0)
@@ -651,32 +643,14 @@ func _card(card: Array, slot: String, accent := "") -> Control:
 
 
 func _caption(text: String, slot: String) -> Control:
-	var panel := _panel(CAPTION_FILL, 3)
-	panel.name = "FlourishCaption"
-	panel.add_child(_wrapped(text, int(22 * _scale())))
-	_overlay.add_child(panel)
-	_seat(panel, _column_at(slot))
-	_pop(panel, 1.06)
-	return panel
-
-
-func _panels(texts: Array) -> Control:
-	var s := _scale()
-	var strip := VBoxContainer.new()
-	strip.name = "FlourishPanels"
-	strip.add_theme_constant_override("separation", int(10 * s))
-	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_overlay.add_child(strip)
-	for i in texts.size():
-		var panel := _panel(PAPER if i < texts.size() - 1 else CAPTION_FILL, 4)
-		panel.name = "Panel%d" % i
-		panel.add_child(_wrapped(String(texts[i]), int(22 * s)))
-		panel.rotation_degrees = [-1.5, 1.0, -0.5][i % 3]
-		strip.add_child(panel)
-		if i > 0 and not reduced_motion:
-			panel.modulate.a = 0.0
-	_seat(strip, _column_at("left_top"))
-	return strip
+	var line := _wrapped(text, maxi(WordBudget.CAPTION_MIN_PX, int(24 * _scale())))
+	line.name = "FlourishCaption"
+	line.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
+	line.add_theme_color_override("font_outline_color", INK)
+	line.add_theme_constant_override("outline_size", int(6 * _scale()))
+	_overlay.add_child(line)
+	_seat(line, _column_at(slot))
+	return line
 
 
 func _anchor(name: String) -> Node3D:
@@ -786,13 +760,6 @@ func _crew_badge(pilot: String, caption: String, colour: Color) -> Control:
 	_seat(badge, _stamp_at(badge))
 	_pop(badge, 1.2)
 	return badge
-
-
-func _reveal_panels(entry: Dictionary) -> void:
-	var strip: Control = entry.node
-	for i in strip.get_child_count():
-		if clock >= float(entry.piece.at) + Rows.PANEL_STEP * i:
-			strip.get_child(i).modulate.a = 1.0
 
 
 func _avoid_rects() -> Array:

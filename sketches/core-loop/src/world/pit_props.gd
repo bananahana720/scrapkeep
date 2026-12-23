@@ -1,5 +1,5 @@
 extends Node3D
-## The loads of the mine: each hangs on timber and falls when enough of it is knocked out.
+## The loads of the mines: each hangs on timber and falls when enough of it is knocked out.
 ## A row says what, where and which way. What the ball knocks out are ordinary destructibles,
 ## so nothing here ever writes the ball's velocity. Every motion is a function of the time
 ## since the fall began, so it ends the same at any physics rate.
@@ -7,6 +7,7 @@ extends Node3D
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
+const MineTrack := preload("res://src/world/mine_track.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
@@ -19,10 +20,11 @@ const LOG_MODEL := "res://assets/models/world_two/camp_prop_crew_log.glb"
 const SURFACE_WORLD := 2
 const BALL_R := 1.0
 ## Half a second of creak and dust before anything moves.
-const WARN_S := {"rail_cart": 0.0, "ore_cart": 0.0, "drop_deck": 0.5, "ore_bin": 0.45, "shored_brow": 0.55, "log_rick": 0.2}
+const WARN_S := {"rail_cart": 0.0, "ore_cart": 0.0, "drop_deck": 0.5, "ore_bin": 0.45, "shored_brow": 0.55, "log_rick": 0.2, "roof_slab": 0.5, "shoring_set": 0.3}
 const LAND_SOUND := {"rail_cart": "rockfall_boom", "ore_cart": "chain_crash", "drop_deck": "prop_crew_collapse", "ore_bin": "rockfall_boom",
-	"shored_brow": "rockfall_boom", "log_rick": "destructible_timber"}
-const DUST := {"rail_cart": "iron", "ore_cart": "iron", "drop_deck": "timber", "ore_bin": "rock", "shored_brow": "rock", "log_rick": "timber"}
+	"shored_brow": "rockfall_boom", "log_rick": "destructible_timber", "roof_slab": "rockfall_boom",
+	"shoring_set": "prop_crew_collapse"}
+const DUST := {"rail_cart": "iron", "ore_cart": "iron", "drop_deck": "timber", "ore_bin": "rock", "shored_brow": "rock", "log_rick": "timber", "roof_slab": "rock", "shoring_set": "timber"}
 const CRUSH_FORCE := 240.0
 const LOG_FORCE := 90.0
 const SHAKE_REACH_M := 70.0
@@ -61,7 +63,13 @@ const RAIL_ACCEL := 2.5
 const RAIL_TOP_MPS := 36.0
 const RAIL_REACH_M := 2.5
 const RAIL_ORE_EVERY_S := 0.12
-const RAIL_GAUGE_M := 2.2
+const RAIL_START_M := -8.0
+# From the middle of the track to the lever of its switch.
+const LEVER_ASIDE_M := 3.3
+# Every load and every broken thing shares one small pool of dust clouds. A cart too far off to be watched takes none, and
+# the carts together leave half of the pool to what the ball hits.
+const RAIL_DUST_REACH_M := 150.0
+const RAIL_DUST_MOST := 7
 const LOG_R := 0.275
 const LOG_LEN := 3.6
 const LOG_SEATS := [Vector2(-0.58, 0.575), Vector2(0.0, 0.575), Vector2(0.58, 0.575), Vector2(-0.29, 1.05), Vector2(0.29, 1.05)]
@@ -70,6 +78,27 @@ const LOG_STEPS := 480
 const LOG_DRAG := 2.0
 const LOG_KICK_SPEED := 6.0
 const LOG_KICK_GAP_S := 0.6
+# A roof slab: a piece of cave roof held up by timbers it shares with the rest of its group.
+const ROOF_H := 18.0
+const BEAM_COLOUR := Color(0.33, 0.22, 0.13)
+const POST_HP := 40.0
+const TOPPLE_S := 0.9
+const SLAB_HALF := Vector2(7.2, 5.2)
+## The broken slab lies low enough to roll over, and its sloped sides throw a fast ball.
+const CHUNK_FLAT := 0.42
+const CHUNK_SPREAD_M := 1.8
+const CHUNK_SLOPE_M := 1.3
+const CHUNK_BREAK_S := 0.35
+## Speed added to a ball under a landing slab, along its own line. Nothing is ever taken from it.
+const ROOF_PUSH := 9.0
+# A shoring set: two posts and a cap across a drift. Either post brings the lot down into a low
+# heap that a fast ball jumps.
+const SET_HALF_W := 4.1
+const SET_POST_X := 3.6
+const SET_TALL := 6.8
+const SET_FALL_S := 0.45
+const HEAP_LOW := 1.1
+const HEAP_DEPTH := 2.0
 
 signal fell(id: String, opens: String)
 
@@ -119,14 +148,18 @@ class RollingLog extends RefCounted:
 var _ctx := {}
 var _loads: Array[Load] = []
 var _by_part := {}
+## The middle lines of the rails laid so far, seen from above.
+var _tracks: Array[PackedVector2Array] = []
 var _broken := {}
 var _clock := 0.0
 var _scenes := {}
 var _marks: GuideMarks = null
+var _beam_material: StandardMaterial3D
+var _lamps := 0
 
 
 ## ctx: height, pieces, player, gravity and, when present, ground (the guide rings sit on it), combat,
-## flatten, home_at, sfx, shake and draw.
+## flatten, home_at, sfx, shake, draw and, for a roof, sky_open(parent, index, foot, height) and sky_close.
 ## `broken` keeps the part ids already knocked out in this stage and is written to as more fall.
 func build(fall_rows: Array, ctx: Dictionary, broken: Dictionary) -> void:
 	teardown()
@@ -161,6 +194,10 @@ func step(delta: float) -> void:
 				_advance(l)
 		if l.kind == "log_rick" and l.data.has("logs"):
 			_step_logs(l, delta)
+		elif l.kind == "roof_slab":
+			_step_roof(l, delta)
+		if l.state == "down" and not (l.data.get("late", []) as Array).is_empty():
+			_harden(l)
 	if _marks != null and _ctx.has("player"):
 		_marks.update(_ball(), get_viewport().get_camera_3d() if is_inside_tree() else null, delta)
 
@@ -206,11 +243,16 @@ func logs_of(id: String) -> Array[Vector3]:
 
 
 func teardown() -> void:
+	var sky_close: Callable = _ctx.get("sky_close", Callable())
+	if sky_close.is_valid():
+		sky_close.call()
+	_lamps = 0
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
 	_loads.clear()
 	_by_part.clear()
+	_tracks.clear()
 	_marks = null
 	_clock = 0.0
 
@@ -237,11 +279,16 @@ func _make(row: Dictionary) -> Load:
 		"ore_cart":
 			_make_cart(l)
 		"rail_cart":
-			# A track with a bend leaves its mouth on one line and runs the rest of the way on the row's yaw.
+			# A track with a bend leaves its mouth on one line and runs the rest of the way on the row's yaw. With a
+			# switch it forks from an earlier row's track at the bend and is clear of it at the switch's far end.
+			l.data.onward = Vector2(l.basis.z.x, l.basis.z.z)
+			var bends := PackedVector2Array()
+			for key: String in ["via", "switch"]:
+				if row.has(key):
+					bends.append(Vector2(float(row[key][0]), float(row[key][1])))
+			l.data.bends = bends
 			if row.has("via"):
-				l.data.bend = Vector3(float(row.via[0]), l.origin.y, float(row.via[1]))
-				l.data.onward = l.basis.z
-				var out: Vector3 = l.data.bend - l.origin
+				var out := Vector3(bends[0].x, l.origin.y, bends[0].y) - l.origin
 				l.basis = Basis(Vector3.UP, atan2(out.x, out.z))
 			_make_cart(l)
 			_lay_rails(l)
@@ -253,7 +300,11 @@ func _make(row: Dictionary) -> Load:
 			_make_brow(l)
 		"log_rick":
 			_make_rick(l)
-	l.needs = mini(int(row.get("needs", l.needs)), l.parts.size())
+		"roof_slab":
+			_make_roof(l)
+		"shoring_set":
+			_make_set(l)
+	l.needs = int(row.get("needs", 2)) if l.kind == "roof_slab" else mini(int(row.get("needs", l.needs)), l.parts.size())
 	return l
 
 
@@ -269,41 +320,27 @@ func _make_cart(l: Load) -> void:
 	_part(l, "cart", Vector3(0.0, CART_SIZE.y * 0.5, 0.0), CART_SIZE, 40.0)
 
 
-# One draw for the whole track: two rails following the ground, on sleepers.
 func _lay_rails(l: Load) -> void:
-	var at: Array[Transform3D] = []
-	var along := -8.0
-	var end := float(l.row.roll_m)
-	while along < end:
-		var a := _on_track(l, along)
-		var b := _on_track(l, minf(along + 4.0, end))
-		var run := Transform3D(Basis.looking_at(b - a, Vector3.UP), (a + b) * 0.5 + Vector3.UP * 0.14)
-		for side in [-0.5, 0.5]:
-			at.append(run * Transform3D(Basis.from_scale(Vector3(0.14, 0.12, a.distance_to(b))), Vector3(side * RAIL_GAUGE_M, 0.0, 0.0)))
-		for tie in 2:
-			at.append(run * Transform3D(Basis.from_scale(Vector3(RAIL_GAUGE_M + 0.8, 0.08, 0.3)), Vector3(0.0, -0.09, (float(tie) - 0.5) * 2.0)))
-		along += 4.0
-	var multi := MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.mesh = BoxMesh.new()
-	multi.instance_count = at.size()
-	for i in at.size():
-		multi.set_instance_transform(i, at[i])
-	var iron := StandardMaterial3D.new()
-	iron.albedo_color = Palette.CHARCOAL
-	iron.roughness = 0.6
-	var track := MultiMeshInstance3D.new()
-	track.multimesh = multi
-	track.material_override = iron
-	l.root.add_child(track)
+	var forks: bool = l.row.has("switch")
+	var line := MineTrack.lay(l.root, func(along: float) -> Transform3D: return Transform3D(_track_facing(l, along), _on_track(l, along)),
+		RAIL_START_M, float(l.row.roll_m), l.id.hash(), _tracks, forks)
+	_tracks.append(line)
+	if not forks:
+		return
+	var bends: PackedVector2Array = l.data.bends
+	var fork := bends[0]
+	for other in _loads:
+		if other.kind == "rail_cart":
+			MineTrack.share(other.root, line, fork, bends[1])
+	var out := signf((bends[1] - fork).dot(Vector2(l.basis.x.x, l.basis.x.z)))
+	var beside := Vector3(fork.x, 0.0, fork.y) + l.basis.x * out * LEVER_ASIDE_M
+	beside.y = _height(beside)
+	MineTrack.stand(l.root, Transform3D(l.basis * Basis(Vector3.UP, 0.0 if out > 0.0 else PI), beside))
 
 
 func _on_track(l: Load, along: float) -> Vector3:
-	var at := l.origin + l.fwd() * along
-	if l.data.has("bend"):
-		var out: float = l.origin.distance_to(l.data.bend)
-		if along > out:
-			at = l.data.bend + l.data.onward * (along - out)
+	var seen := MineTrack.way(Vector2(l.origin.x, l.origin.z), l.data.bends, l.data.onward, along, MineTrack.SWITCH_EASE_M if l.row.has("switch") else 0.0)
+	var at := Vector3(seen.x, 0.0, seen.y)
 	at.y = _height(at)
 	return at
 
@@ -590,6 +627,13 @@ func _dust(at: Vector3, half: Vector3, kind: String, dir: Vector3, speed := 10.0
 		_ctx.pieces.raise_dust(at, half, kind, dir, speed)
 
 
+func _cart_dust(at: Vector3, half: Vector3, kind: String, dir: Vector3, speed: float, most := RAIL_DUST_MOST) -> void:
+	if not (_ctx.has("pieces") and is_instance_valid(_ctx.pieces)) or _ball().distance_to(at) >= RAIL_DUST_REACH_M:
+		return
+	var free := RAIL_DUST_MOST - int(_ctx.pieces.live_dust_clouds())
+	_ctx.pieces.raise_dust(at, half, kind, dir, speed, mini(most, free))
+
+
 # --- knocked out, warned, falling ---
 
 # Nobody has to touch it: the mine is still working, and the cart goes when its time comes.
@@ -607,6 +651,9 @@ func _knocked(part_id: String, at: Vector3) -> void:
 	_broken[part_id] = true
 	_show_broken(l, part_id)
 	_sound("prop_crew_strain", at, 2.0)
+	if l.kind == "roof_slab":
+		_weaken_roof(l)
+		return
 	if l.state != "held":
 		return
 	l.broken += 1
@@ -622,7 +669,9 @@ func _knocked(part_id: String, at: Vector3) -> void:
 
 func _show_broken(l: Load, part_id: String) -> void:
 	var part := part_id.trim_prefix("fall_%s_" % l.id)
-	if l.data.has("props") and l.data.props.has(part):
+	if l.data.has("timbers"):
+		_topple(l, part)
+	elif l.data.has("props") and l.data.props.has(part):
 		l.data.props[part][0].visible = false
 		l.data.props[part][1].visible = true
 	elif l.data.has("legs") and part.begins_with("leg"):
@@ -649,7 +698,11 @@ func _trigger(l: Load) -> void:
 	match l.kind:
 		"ore_cart", "rail_cart":
 			_sound("chain_crash", l.origin, 6.0, 1.2)
-			_dust(l.world(Vector3(0.0, 0.6, 2.0)), Vector3(1.5, 0.4, 1.0), "timber", l.fwd(), 6.0)
+			var chocks := l.world(Vector3(0.0, 0.6, 2.0))
+			if l.kind == "rail_cart":
+				_cart_dust(chocks, Vector3(1.5, 0.4, 1.0), "timber", l.fwd(), 6.0)
+			else:
+				_dust(chocks, Vector3(1.5, 0.4, 1.0), "timber", l.fwd(), 6.0)
 			_release(l)
 		"drop_deck":
 			_dust(l.world(Vector3(0.0, 0.0, 12.0)), Vector3(7.0, 0.5, 10.0), "timber", Vector3.DOWN, 2.0)
@@ -659,9 +712,18 @@ func _trigger(l: Load) -> void:
 			_dust(l.world(Vector3(0.0, 4.6, 2.0)), Vector3(9.0, 0.4, 1.0), "rock", Vector3.DOWN, 2.0)
 		"log_rick":
 			_dust(l.world(Vector3(0.0, 1.0, 0.0)), Vector3(1.8, 0.6, 1.8), "timber", l.fwd(), 6.0)
+		"shoring_set":
+			_dust(l.world(Vector3(0.0, SET_TALL, 0.0)), Vector3(SET_HALF_W, 0.4, 0.6), "timber", Vector3.DOWN, 4.0)
+		"roof_slab":
+			# Grit pours from the seams and off the timbers for the half second before it goes.
+			for x in [-5.0, 0.0, 5.0]:
+				_dust(l.world(Vector3(x, float(l.data.top) - 1.0, 0.0)), Vector3(1.6, 0.6, 3.0), "rock", Vector3.DOWN, 9.0)
 
 
 func _let_go(l: Load) -> void:
+	# The other timbers of a roof still stand and still hold the rest of it.
+	if l.kind == "roof_slab":
+		return
 	var pieces: Node = _ctx.pieces
 	for part_id in l.parts:
 		# The bin keeps standing on the legs the ball did not take.
@@ -680,6 +742,10 @@ func _shudder(l: Load) -> void:
 		"drop_deck":
 			_pose_deck(l, lerpf(0.0, DECK_SAG_DEG, l.t / float(WARN_S[l.kind])) + shake * 3.0)
 		"ore_bin", "shored_brow", "log_rick":
+			l.whole.position = l.origin + l.basis.x * shake
+		"roof_slab":
+			l.whole.position = l.origin + Vector3.UP * float(l.data.top) + l.basis.x * shake * 2.0
+		"shoring_set":
 			l.whole.position = l.origin + l.basis.x * shake
 		_:
 			pass
@@ -735,6 +801,16 @@ func _advance(l: Load) -> void:
 				_land(l)
 		"log_rick":
 			_land(l)
+		"shoring_set":
+			var u := clampf(l.t / SET_FALL_S, 0.0, 1.0)
+			l.whole.transform = Transform3D(l.basis * Basis(Vector3.RIGHT, 0.5 * u * u), l.origin + Vector3.DOWN * 3.5 * u * u)
+			if u >= 1.0:
+				_land(l)
+		"roof_slab":
+			var y := float(l.data.top) - 0.5 * float(_ctx.gravity) * l.t * l.t
+			l.whole.position = l.origin + Vector3.UP * maxf(0.0, y)
+			if y <= 0.0:
+				_land(l)
 
 
 func _pose_deck(l: Load, deg: float) -> void:
@@ -826,6 +902,7 @@ func _plan_rail(l: Load) -> void:
 	var v: Vector3 = l.data.get("ball_velocity", Vector3.ZERO)
 	l.data.from_mps = clampf(v.dot(l.fwd()) + 3.0, RAIL_FROM_MPS, RAIL_TOP_MPS)
 	l.data.hit = {}
+	l.data.puff = 0
 	l.data.rest = _on_track(l, float(l.row.roll_m))
 	l.data.chock_from = [l.data["chock-1"].position, l.data["chock1"].position]
 
@@ -839,8 +916,10 @@ func _run_cart(l: Load) -> void:
 	var at := _on_track(l, along)
 	l.whole.transform = Transform3D(_track_facing(l, along), at)
 	_kick_chocks(l, l.t)
-	if int(l.t / RAIL_ORE_EVERY_S) != int((l.t - 1.0 / 60.0) / RAIL_ORE_EVERY_S):
-		_dust(at + Vector3.UP * 2.0, Vector3(1.0, 0.4, 1.4), "rock", -l.fwd(), 7.0)
+	var puff := int(l.t / RAIL_ORE_EVERY_S)
+	if puff != l.data.puff:
+		l.data.puff = puff
+		_cart_dust(at + Vector3.UP * 2.0, Vector3(1.0, 0.4, 1.4), "rock", -l.fwd(), 7.0, 1)
 	for enemy: Node3D in _living():
 		var away := _feet(enemy) - at
 		if not l.data.hit.has(enemy.get_instance_id()) and Vector2(away.x, away.z).length() < RAIL_REACH_M and absf(away.y) < 3.0:
@@ -860,8 +939,14 @@ func _land(l: Load) -> void:
 	if l.kind != "log_rick":
 		_crush(l)
 		_flatten(l, false)
-		_dust(at + Vector3.UP * 0.5, _landing_half(l), DUST[l.kind], l.fwd(), 14.0)
-		_clear_ball(l)
+		if l.kind == "rail_cart":
+			_cart_dust(at + Vector3.UP * 0.5, _landing_half(l), DUST[l.kind], l.fwd(), 14.0)
+		else:
+			_dust(at + Vector3.UP * 0.5, _landing_half(l), DUST[l.kind], l.fwd(), 14.0)
+		if l.kind == "roof_slab":
+			_push_clear(l)
+		elif l.kind != "shoring_set":
+			_clear_ball(l)
 		var shake: Callable = _ctx.get("shake", Callable())
 		if shake.is_valid() and _ball().distance_to(at) < SHAKE_REACH_M:
 			shake.call(at)
@@ -909,6 +994,14 @@ func _settle_pose(l: Load) -> void:
 		"log_rick":
 			l.whole.visible = false
 			l.after.visible = true
+		"shoring_set":
+			l.whole.visible = false
+			l.after.visible = true
+			l.data.late = [l.data.heap]
+		"roof_slab":
+			l.whole.visible = false
+			l.after.visible = true
+			_open_sky(l)
 
 
 func _landing_half(l: Load) -> Vector3:
@@ -919,6 +1012,10 @@ func _landing_half(l: Load) -> Vector3:
 			return Vector3(HEAP_R, 1.0, HEAP_R)
 		"shored_brow":
 			return Vector3(10.0, 1.0, 4.0)
+		"roof_slab":
+			return Vector3(SLAB_HALF.x, 1.0, SLAB_HALF.y)
+		"shoring_set":
+			return Vector3(SET_HALF_W, 0.8, HEAP_DEPTH)
 	return Vector3(3.0, 1.0, 3.0)
 
 
@@ -937,6 +1034,12 @@ func _under(l: Load, point: Vector3) -> bool:
 		"shored_brow":
 			var p := l.local(point)
 			return absf(p.x) < 10.0 and p.z > WEDGE[0].x and p.z < WEDGE[1].x and p.y > -2.0 and p.y < 5.0
+		"shoring_set":
+			var p := l.local(point)
+			return absf(p.x) < SET_HALF_W and absf(p.z) < HEAP_DEPTH and p.y > -3.0 and p.y < 5.0
+		"roof_slab":
+			var p := l.local(point)
+			return absf(p.x) < SLAB_HALF.x and absf(p.z) < SLAB_HALF.y and p.y > -3.0 and p.y < 5.0
 	return false
 
 
@@ -1168,9 +1271,294 @@ func _kick_log(stick: RollingLog, flat: Vector3) -> void:
 	_sound("destructible_timber", at, 0.0, 1.2)
 
 
+# --- a shoring set ---
+
+func _make_set(l: Load) -> void:
+	l.whole = _model("sink_shoring_set", l.origin, l.basis, l.root)
+	l.after = _model("sink_shoring_set_collapsed", l.origin, l.basis, l.root)
+	l.after.visible = false
+	l.data.rest = l.origin
+	for side in [-1, 1]:
+		_part(l, "post%d" % side, Vector3(side * SET_POST_X, SET_TALL * 0.5, 0.0), Vector3(0.9, SET_TALL, 0.9), 30.0)
+	l.needs = 1
+	# A ridge across the drift with a slope on each face, so a ball at cruise takes it as a kicker.
+	var points := PackedVector3Array()
+	for x in [-SET_HALF_W, SET_HALF_W]:
+		for p: Vector2 in [Vector2(-HEAP_DEPTH, -0.1), Vector2(0.0, HEAP_LOW), Vector2(HEAP_DEPTH, -0.1)]:
+			points.append(Vector3(x, p.y, p.x))
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = points
+	l.data.heap = {"body": _body(l, shape, Transform3D(l.basis, l.origin), false),
+		"half": Vector2(SET_HALF_W, HEAP_DEPTH), "high": HEAP_LOW}
+
+
+# --- a roof on timbers ---
+
+# The first load of a group stands the timbers; every slab of it hangs on all of them.
+func _make_roof(l: Load) -> void:
+	l.data.top = float(l.row.get("top_m", ROOF_H))
+	var group := String(l.row.group)
+	l.data.group = group
+	l.data.rank = _loads.filter(func(o: Load) -> bool: return String(o.data.get("group", "")) == group).size()
+	var high := Vector3.UP * float(l.data.top)
+	l.whole = _model("sink_roof_slab", l.origin + high, l.basis, l.root)
+	_model("sink_roof_rim", l.origin + high, l.basis, l.root)
+	l.after = _model("sink_roof_slab_broken", l.origin, l.basis, l.root)
+	l.after.visible = false
+	_make_chunks(l)
+	l.data.rest = l.origin
+	l.data.beams = []
+	var posts: Array = l.row.get("posts", [])
+	if posts.is_empty():
+		_tie_slab(l, _group(group)[0])
+		return
+	l.data.timbers = {}
+	for i in posts.size():
+		var foot := Vector3(float(posts[i][0]), 0.0, float(posts[i][1]))
+		foot.y = _height(foot)
+		var tall := l.origin.y + float(l.data.top) - foot.y
+		var whole := _model("sink_room_timber", foot, l.basis, l.root)
+		whole.scale = Vector3(1.0, tall / ROOF_H, 1.0)
+		var snap := _model("sink_room_timber_snap", foot, l.basis, l.root)
+		snap.visible = false
+		var part := "post%d" % i
+		l.data.timbers[part] = {"whole": whole, "snap": snap, "foot": foot, "t": -1.0, "way": Vector3.ZERO}
+		_part(l, part, l.local(foot + Vector3.UP * tall * 0.5), Vector3(1.2, tall, 1.2), POST_HP)
+	_ring_beams(l)
+	_tie_slab(l, l)
+
+
+# The roof the timbers hold up: a beam from each head to the next one round.
+func _ring_beams(owner: Load) -> void:
+	var names: Array = owner.data.timbers.keys()
+	var middle := Vector3.ZERO
+	for part: String in names:
+		middle += (owner.data.timbers[part].foot as Vector3) / names.size()
+	names.sort_custom(func(a: String, b: String) -> bool:
+		var u: Vector3 = owner.data.timbers[a].foot - middle
+		var v: Vector3 = owner.data.timbers[b].foot - middle
+		return atan2(u.x, u.z) < atan2(v.x, v.z))
+	for i in names.size():
+		var next: String = names[(i + 1) % names.size()]
+		owner.data.beams.append({"posts": [names[i], next], "node": _beam(owner, _head(owner, names[i]), _head(owner, next))})
+
+
+# A slab hangs from the two heads nearest to it.
+func _tie_slab(slab: Load, owner: Load) -> void:
+	if not owner.data.has("timbers"):
+		return
+	var names: Array = owner.data.timbers.keys()
+	names.sort_custom(func(a: String, b: String) -> bool:
+		return (owner.data.timbers[a].foot as Vector3).distance_squared_to(slab.origin) \
+			< (owner.data.timbers[b].foot as Vector3).distance_squared_to(slab.origin))
+	var hook := slab.origin + Vector3.UP * (float(slab.data.top) + 1.5)
+	for part: String in names.slice(0, 2):
+		slab.data.beams.append({"posts": [part], "node": _beam(slab, _head(owner, part), hook)})
+
+
+func _head(owner: Load, part: String) -> Vector3:
+	var foot: Vector3 = owner.data.timbers[part].foot
+	return Vector3(foot.x, owner.origin.y + float(owner.data.top) - 0.5, foot.z)
+
+
+func _beam(l: Load, from: Vector3, to: Vector3) -> MeshInstance3D:
+	var beam := MeshInstance3D.new()
+	if _beam_material == null:
+		_beam_material = Palette.solid(BEAM_COLOUR)
+		Palette.surface_grain(_beam_material)
+	var box := BoxMesh.new()
+	box.size = Vector3(0.6, 0.8, from.distance_to(to))
+	beam.mesh = box
+	beam.material_override = _beam_material
+	l.root.add_child(beam)
+	beam.transform = Transform3D(Basis.looking_at(to - from), (from + to) * 0.5)
+	return beam
+
+
+# A beam is gone once either timber under it is.
+func _drop_beams(group: String, part: String) -> void:
+	for l: Load in _group(group):
+		for beam: Dictionary in l.data.get("beams", []):
+			if part in beam.posts:
+				beam.node.visible = false
+
+
+func _make_chunks(l: Load) -> void:
+	var chunks: Array = []
+	for node: MeshInstance3D in l.after.find_children("Chunk_*", "MeshInstance3D", true, false):
+		var box: AABB = node.transform * node.get_aabb()
+		var mid := box.get_center()
+		var out := Vector3(mid.x, 0.0, mid.z).normalized() * CHUNK_SPREAD_M
+		var half := Vector2(box.size.x, box.size.z) * 0.5
+		var h := box.size.y * CHUNK_FLAT
+		var points := PackedVector3Array()
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			points.append(Vector3(corner.x * (half.x + 0.2), -0.1, corner.y * (half.y + 0.2)))
+			points.append(Vector3(corner.x * maxf(0.4, half.x - CHUNK_SLOPE_M), h, corner.y * maxf(0.4, half.y - CHUNK_SLOPE_M)))
+		var shape := ConvexPolygonShape3D.new()
+		shape.points = points
+		var spot := l.world(Vector3(mid.x, 0.0, mid.z) + out)
+		spot.y = _height(spot)
+		var body := _body(l, shape, Transform3D(l.basis, spot), false)
+		chunks.append({"node": node, "home": node.transform, "mid": Vector3(mid.x, 0.0, mid.z), "out": out,
+			"half": half, "high": h, "body": body, "lift": spot.y - l.origin.y})
+	l.data.chunks = chunks
+	l.data.spread = -1.0
+
+
+# `u` 0 is the slab as it hit, 1 the pieces lying apart and flat.
+func _pose_chunks(l: Load, u: float) -> void:
+	for c: Dictionary in l.data.chunks:
+		var flat := Basis.from_scale(Vector3(1.0, lerpf(1.0, CHUNK_FLAT, u), 1.0))
+		var at: Vector3 = c.mid + c.out * u + Vector3.UP * float(c.lift) * u
+		(c.node as Node3D).transform = Transform3D(flat, at) * Transform3D(Basis.IDENTITY, -c.mid) * c.home
+
+
+# A heap or a slab piece turns solid only once the ball is clear of it, so a fall never holds or
+# moves the ball.
+func _harden(l: Load) -> void:
+	var ball := _ball()
+	var waiting: Array = []
+	for c: Dictionary in l.data.late:
+		var body: StaticBody3D = c.body
+		if ball != Vector3.INF:
+			var p := body.global_transform.affine_inverse() * ball
+			if absf(p.x) < c.half.x + BALL_R + 0.5 and absf(p.z) < c.half.y + BALL_R + 0.5 and p.y < float(c.high) + BALL_R + 0.5 and p.y > -4.0:
+				waiting.append(c)
+				continue
+		body.collision_layer = 1
+	l.data.late = waiting
+
+
+func _step_roof(l: Load, delta: float) -> void:
+	if l.data.has("timbers"):
+		for part: String in l.data.timbers:
+			var timber: Dictionary = l.data.timbers[part]
+			if timber.t >= 0.0 and timber.t < TOPPLE_S:
+				timber.t = minf(TOPPLE_S, timber.t + delta)
+				_pose_timber(timber)
+	if l.state != "down":
+		return
+	if l.data.spread < 1.0:
+		l.data.spread = minf(1.0, l.data.spread + delta / CHUNK_BREAK_S)
+		_pose_chunks(l, l.data.spread)
+
+
+# The timber goes over the way the ball was heading, its two halves flat on the floor and no longer solid.
+func _topple(l: Load, part: String) -> void:
+	var timber: Variant = l.data.timbers.get(part)
+	if timber == null or timber.t >= 0.0:
+		return
+	var player: Variant = _ctx.get("player")
+	var v: Vector3 = player.state.velocity if is_instance_valid(player) else Vector3.ZERO
+	var way := Vector3(v.x, 0.0, v.z)
+	if way.length() < 1.0:
+		way = (timber.foot as Vector3) - _ball() if _ball() != Vector3.INF else l.fwd()
+		way.y = 0.0
+	timber.way = way.normalized() if way.length() > 0.01 else l.fwd()
+	timber.t = 0.0
+	timber.whole.visible = false
+	timber.snap.visible = true
+	_drop_beams(l.data.group, part)
+	_dust((timber.foot as Vector3) + Vector3.UP * 9.0, Vector3(1.0, 2.0, 1.0), "timber", timber.way, 10.0)
+	_sound("destructible_timber", (timber.foot as Vector3) + Vector3.UP * 2.0, 4.0, 0.8)
+
+
+func _pose_timber(timber: Dictionary) -> void:
+	var u: float = timber.t / TOPPLE_S
+	var fall := u * u
+	var way: Vector3 = timber.way
+	var snap: Node3D = timber.snap
+	var back := snap.global_transform.basis.inverse()
+	var local_way := (back * way).normalized()
+	var axis := Vector3.UP.cross(local_way).normalized()
+	var bot := snap.find_child("BotHalf", true, false) as Node3D
+	if bot != null:
+		bot.transform = Transform3D(Basis(axis, PI * 0.49 * fall), Vector3.UP * 0.8 * fall)
+	var top := snap.find_child("TopHalf", true, false) as Node3D
+	if top != null:
+		var pivot := Vector3(0.0, 13.3, 0.0)
+		var turn := Basis(axis, PI * 0.5 * fall)
+		var to := pivot.lerp(local_way * 13.0 + Vector3.UP * 0.8, fall)
+		top.transform = Transform3D(turn, to - turn * pivot)
+
+
+func _group(group: String) -> Array:
+	return _loads.filter(func(o: Load) -> bool: return String(o.data.get("group", "")) == group)
+
+
+func _taken(owner: Load) -> int:
+	return owner.parts.filter(func(id: String) -> bool: return _broken.has(id)).size()
+
+
+# Every `needs` timbers gone brings down the next slab of the group, in the order of its rows.
+func _weaken_roof(owner: Load) -> void:
+	var taken := _taken(owner)
+	for l: Load in _group(owner.data.group):
+		if l.state == "held" and taken >= l.needs * (int(l.data.rank) + 1):
+			_trigger(l)
+		elif l.state == "held":
+			_dust(l.world(Vector3(0.0, float(l.data.top) - 1.0, 0.0)), Vector3(4.0, 0.5, 2.0), "rock", Vector3.DOWN, 4.0)
+
+
+func _open_sky(l: Load) -> void:
+	var sky_open: Callable = _ctx.get("sky_open", Callable())
+	if sky_open.is_valid() and bool(_ctx.get("draw", true)):
+		sky_open.call(l.root, _lamps, l.origin, float(l.data.top))
+		_lamps += 1
+	for beam: Dictionary in l.data.beams:
+		if (beam.posts as Array).size() == 1:
+			beam.node.visible = false
+	if l.data.spread < 0.0:
+		l.data.spread = 0.0
+	l.data.late = (l.data.chunks as Array).duplicate()
+
+
+# A ball under the landing is sent on along its own line, or out from the middle if it was still.
+func _push_clear(l: Load) -> void:
+	var ball := _ball()
+	var player: Variant = _ctx.get("player")
+	if ball == Vector3.INF or not is_instance_valid(player) or not player.has_method("add_velocity"):
+		return
+	var p := l.local(ball)
+	if absf(p.x) > SLAB_HALF.x + 2.5 or absf(p.z) > SLAB_HALF.y + 2.5 or p.y > 6.0 or p.y < -4.0:
+		return
+	var v: Vector3 = player.state.velocity
+	var way := Vector3(v.x, 0.0, v.z)
+	if way.length() < 1.0:
+		way = Vector3(ball.x - l.origin.x, 0.0, ball.z - l.origin.z)
+	if way.length() < 0.1:
+		way = l.fwd()
+	player.add_velocity(way.normalized() * ROOF_PUSH)
+
+
+func _restore_roof(l: Load) -> void:
+	var owner: Load = _group(l.data.group)[0]
+	if l == owner:
+		for part_id in l.parts:
+			if _broken.has(part_id):
+				_ctx.pieces.settle_broken(part_id)
+				_show_broken(l, part_id)
+		for part: String in l.data.timbers:
+			var timber: Dictionary = l.data.timbers[part]
+			if timber.t >= 0.0:
+				timber.t = TOPPLE_S
+				_pose_timber(timber)
+	if _taken(owner) < l.needs * (int(l.data.rank) + 1):
+		return
+	l.state = "down"
+	l.data.spread = 1.0
+	_pose_chunks(l, 1.0)
+	_settle_pose(l)
+	_flatten(l, true)
+
+
 # --- a retry ---
 
 func _restore(l: Load) -> void:
+	if l.kind == "roof_slab":
+		_restore_roof(l)
+		return
 	var taken := 0
 	for part_id in l.parts:
 		if _broken.has(part_id):

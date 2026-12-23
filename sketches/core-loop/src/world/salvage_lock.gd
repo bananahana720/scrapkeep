@@ -19,7 +19,7 @@ func build() -> void:
 	add_child(_works)
 	# Hang the prompt over the lamp rail so the rider stays in view down the centre.
 	prompt.offset = _works.prompt_offset()
-	spent = ctx.build.scrapless()
+	spent = ctx.build.scrapless() or used_before()
 	_works.build(spent)
 
 

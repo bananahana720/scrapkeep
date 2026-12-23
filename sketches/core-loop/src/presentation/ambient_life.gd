@@ -174,6 +174,8 @@ func _poll_scene_loads() -> void:
 		var status := BackgroundLoads.status(path)
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			_scenes[kind] = BackgroundLoads.take(path)
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(path)
 		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_loading_scenes.erase(kind)
 
@@ -506,6 +508,8 @@ func _make(kind: String) -> Node3D:
 				return null
 			_loading_scenes.erase(kind)
 			_scenes[kind] = BackgroundLoads.take(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
+			if status == ResourceLoader.THREAD_LOAD_FAILED:
+				BackgroundLoads.drop(path)
 		else:
 			_scenes[kind] = models.get(kind, load(path) if ResourceLoader.exists(path) else null)
 	var scene: PackedScene = _scenes[kind]

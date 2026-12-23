@@ -21,8 +21,12 @@ const ROWS := {
 	"E40": "Cross a boom at top speed and its floats pop. Slower, and it pins you.",
 	"B02": "Jump the slag ring, or cross it on a rim water vent.",
 	"B03": "Leave the charge lane sideways. A lane that ends in the rim wall stuns him open.",
+	"W08": "The rope lies down across your way before it strikes. Jump it.",
+	"W09": "The stone falls where your line is going. Turn, or brake when you are fast.",
+	"brindle_crate": "Crates drop where your line is going. Change it once the ring stops moving.",
 	"plated_brute": "The brute marks its slam on the floor and its hurl in the air. Leave the mark.",
 	"warden": "Back off the Warden as its ring fills. Jump any slag it leaves.",
+	"warden_caisson": "He only opens when you come flying out of the lit tube.",
 	"warden_counter": "A staggered Warden charges one counter-pulse. Hit the core, then clear its ring.",
 	"silt_boil": "Silt boils under a ball circling a fight. Roll through the crew, not round it.",
 }
@@ -35,9 +39,12 @@ const BY_THREAT := {
 }
 
 
-static func line(source: String, attack := "", gap := {}) -> String:
+# `fight` is the row of a fight that has one thing to say, whatever landed.
+static func line(source: String, attack := "", gap := {}, fight := "") -> String:
 	if source == "":
 		return ""
+	if ROWS.has(fight):
+		return String(ROWS[fight])
 	if short_build(gap):
 		return GAP % [int(gap["punch"]), String(gap.get("who", "the Warden")), int(gap["plating"])]
 	var id := DeathCause.row_id(source, attack)

@@ -4,6 +4,7 @@ const Gear := preload("res://src/build/crafted_ball_gear.gd")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const Field := preload("res://src/build/element_field.gd")
 const Relay := preload("res://src/presentation/active_fx_relay.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const Panels := preload("res://src/build/panels.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -11,6 +12,9 @@ const Synergies := preload("res://src/build/synergies.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+
+## The vanes' leap reached a machine.
+signal landed(target: Node3D)
 
 const TINTS := {"arc": Color("28f6db"), "frost": Color("57afff"), "heat": Color("ff5434"), "kinetic": Color("ffae38")}
 const HINGES := {"arc": 0.38, "frost": -0.16, "heat": -0.32, "kinetic": 0.20}
@@ -268,7 +272,7 @@ func _on_struck(target: Node3D, kind: String, _force: float) -> void:
 
 
 func _contact(kind: String, form: String, target: Node3D, at: Vector3) -> void:
-	if MotionPrefs.reduced_motion:
+	if MotionPrefs.reduced_motion or DullHit.futile(ctx, target):
 		return
 	if not _relaying():
 		if _clock < _relay_ready or OwnFx.hushed() or OwnFx.moment_rank() > 1:
@@ -276,6 +280,7 @@ func _contact(kind: String, form: String, target: Node3D, at: Vector3) -> void:
 		_relay_ready = _clock + RELAY_REST
 		if _relay == null:
 			_relay = Relay.new()
+			_relay.landed.connect(func(reached: Node3D): landed.emit(reached))
 			add_child(_relay)
 		if form != _form or _age >= WINDUP:
 			_arm(form, at)

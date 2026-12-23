@@ -11,7 +11,7 @@ const EventView := preload("res://src/world/event_view.gd")
 #   - the title and the notes teach the demo's objective: Wardens and their guard, three
 #     stages, then Admiral Brindle; the notes cover the arena's R and T;
 #   - an undiscovered codex card prints its clue once;
-#   - a lost event toasts as a loss, a passed or won one adds no "over" toast;
+#   - no event's end adds a toast, the goal line says a lost one;
 #   - a stage's resting weather (announced with no lead) toasts no "incoming";
 #   - the vault carries a prompt naming its rare part, bonus core and plating, and the
 #     event sign names the bonus core;
@@ -56,7 +56,8 @@ func _physics_process(_delta: float) -> bool:
 				_phase = "play"
 				_wait = 0
 		"play":
-			if _wait == 20:
+			# A notice waits while the first kit shows its place in the row.
+			if _wait >= 20 and (not _game.hud.kit_confirming() or _wait > 600):
 				_check_words()
 				_check_toasts()
 				_check_world()
@@ -92,17 +93,18 @@ func _check_toasts() -> void:
 	var after_quiet: Array = hud.toast_texts()
 	_game.events.event_ended.emit("surge_run", "lost")
 	var after_lost: Array = hud.toast_texts()
-	var lost := after_lost.filter(func(t): return String(t).begins_with("Surge Run lost"))
-	_report("lost event toast", after_quiet == before and lost.size() == 1 and not after_lost.any(func(t): return String(t).ends_with(" over")),
-		"passed and won ends added %d toasts; a lost Surge Run toasts %s" % [after_quiet.size() - before.size(), lost])
-	# "incoming" is a warning: the stage's resting weather is announced with no lead and warns of nothing.
+	_report("an event's end toasts nothing: the goal line says a lost one", after_quiet == before and after_lost == before,
+		"before %s, after a pass and a win %s, after a loss %s" % [before, after_quiet, after_lost])
+	# Weather speaks through sound and light: neither the resting kind nor one on its way writes a word.
 	hud.clear_toasts()
 	_game.events.event_announced.emit("dawn_still", 0.0, Vector3.INF)
 	var resting: Array = hud.toast_texts()
 	_game.events.event_announced.emit("monsoon_buildup", 20.0, Vector3.INF)
 	var coming: Array = hud.toast_texts()
-	_report("only weather on its way toasts as incoming", resting.is_empty() and coming == ["Monsoon Buildup incoming"],
-		"resting weather toasts %s; a monsoon 20 s out toasts %s" % [resting, coming])
+	hud.toast("Plain toast")
+	_report("weather writes no word, resting or on its way", resting.is_empty() and coming.is_empty() and hud.toast_texts() == ["Plain toast"],
+		"resting weather toasts %s; a monsoon 20 s out toasts %s; a plain toast then shows %s" % [resting, coming, hud.toast_texts()])
+	hud.clear_toasts()
 
 
 func _check_world() -> void:

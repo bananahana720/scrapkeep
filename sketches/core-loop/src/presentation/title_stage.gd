@@ -20,20 +20,23 @@ const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
+# The menu's window into Camp: the player's ball on its cradle, the crew's balls left by the fire.
+# title_view.gd is the yard, this file its guests, the lens and what the menu does with them.
+const TitleView := preload("res://src/presentation/title_view.gd")
+
 const INTRO_IDLE_S := 20.0
-const MATCH_FOV := 11.4
-const MATCH_LOOK := Vector3(0.013, 1.492, 3.5)
-const PULLBACK_S := 1.92
-const COCKPIT_FOV := 31.0
-const COCKPIT_LOOK := Vector3(-0.92, 1.60, 3.5)
 const PILOTS := [
-	{"id": "pylon_engineer", "name": "SableShell", "color": ClassDef.SABLE_COLOR, "at": Vector3(-3.5, 1.04, 0.0)},
-	{"id": "runner_gunner", "name": "RivetShell", "color": ClassDef.RIVET_COLOR, "at": Vector3(0.0, 1.04, -0.7)},
-	{"id": "demolitions_caster", "name": "KestShell", "color": ClassDef.KEST_COLOR, "at": Vector3(3.5, 1.04, 0.0)},
+	{"id": "pylon_engineer", "name": "SableShell", "color": ClassDef.SABLE_COLOR},
+	{"id": "runner_gunner", "name": "RivetShell", "color": ClassDef.RIVET_COLOR},
+	{"id": "demolitions_caster", "name": "KestShell", "color": ClassDef.KEST_COLOR},
 ]
-const LOOK := Vector3(-0.82, 1.86, 3.5)
-const CAMERA_AT := Vector3(0.1, 2.46, 10.03)
-const COMPANION_AT := Vector3(-2.23, 3.04, 1.25)
+# From the ball's middle: left of it for the lens, over the end of the table.
+const COMPANION_FROM_BALL := Vector3(-3.2, 1.55, -2.3)
+# The ball comes home: how long it rolls, from how far out, and how it rocks in the saddle.
+const ARRIVE_S := 2.3
+const ARRIVE_M := 15.0
+const SEAT_UP := 0.98
+const HERO_TURN := 0.32
 const ANTIC_PERIOD := 11.0
 const ANTIC_DELAY := 4.0
 const LOOK_DIST := 3.4
@@ -51,25 +54,13 @@ var camera: Camera3D
 var companion: Node3D
 var active := false
 var camp_walk := false
+var camp: TitleView
 var _layer: CanvasLayer
 var _picture: TextureRect
-var _backlight := TitlePortrait.backlight()
-var _sun: DirectionalLight3D
-var _fill: DirectionalLight3D
-var _lamp: OmniLight3D
-var _crane: Node3D
-var _crane_yaw := 0.0
-var _motes: MultiMeshInstance3D
-var _mote_data: Array[Dictionary] = []
-var _steam: MultiMeshInstance3D
-var _steam_data: Array[Dictionary] = []
-var _beacons: MultiMeshInstance3D
-var _beacon_data: Array[Dictionary] = []
-var _environment: Environment
+var _show: Node3D
+var _show_environment: Environment
 var _clock := 0.0
-var _portrait: Node3D
-var _lean: TitlePortrait
-var _pullback := PULLBACK_S
+var _arrive := ARRIVE_S
 var _deck_skipped := false
 var _warned := {}
 var _flow_state := "title"
@@ -79,12 +70,11 @@ var _intro_tried := false
 var intro_hold := false
 var _intro_idle := 0.0
 var _ctx
-var _deck_job := -1
 var deck_antics: Array = []
 var _deck_pilots: Array = []
 var look_target := 1
 var look_weight := 0.0
-var _look := {"yaw": 0.0, "pitch": 0.25, "dist": LOOK_DIST}
+var _look := {"yaw": 0.0, "dist": LOOK_DIST}
 var _look_dragging := false
 var _look_idle := LOOK_HOLD
 var _stick := Vector2.ZERO
@@ -94,14 +84,9 @@ var hero_id := ""
 var _hero: Node3D
 var _disc: Sprite3D
 var _disc_ink: ShaderMaterial
-const PUSH_RISE := Vector3(0.3, -0.82, -4.6)
-const PUSH_LOOK := Vector3(1.22, -0.5, -0.15)
-const PUSH_FOV := 24.0
+# The launch narrows the lens on the ball, down to this share of the view.
+const PUSH_ZOOM := 0.22
 
-const HERO_AT := Vector3(0.4, 1.26, 3.35)
-const CREW_AT := [Vector3(-3.02, 0.97, -2.4), Vector3(4.83, 0.97, -4.3), Vector3(-5.35, 0.97, -3.6)]
-const HERO_SCALE := 1.30
-const PORTRAIT_EXPRESSION := {PilotReactions.MORPH_WINCE: 0.62, PilotReactions.MORPH_CHEER: 1.0, PilotReactions.MORPH_QUIRK: 0.88}
 const SUN_DEPTH := 34.0
 const SUN_SHADER := """shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, depth_draw_never, shadows_disabled;
@@ -135,33 +120,25 @@ func setup(ctx, staged := false) -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(viewport)
 	stage = Node3D.new()
-	stage.name = "SpillwayServiceDeck"
+	stage.name = "TitleYard"
 	viewport.add_child(stage)
-	_build_lights()
+	camp = TitleView.new()
+	stage.add_child(camp)
+	camp.setup()
 	camera = Camera3D.new()
 	camera.name = "TitleCamera"
-	camera.fov = 48.0
-	camera.environment = _environment
+	camera.fov = camp.fov
+	camera.far = 6000.0
+	camera.environment = camp.environment
 	stage.add_child(camera)
 	camera.current = true
-	var mask := camera.cull_mask
-	var cold: bool = staged and ctx.root.first_start()
-	if cold:
-		camera.cull_mask = 0
-		var warm := ctx.root.get_node_or_null("BakeWarm") as Node
-		if warm != null:
-			warm.prepare_first_park()
+	var draws: Node = ctx.root.get("first_draws") if staged else null
 	if staged:
 		# Draw each addition behind the menu. A disabled viewport would
 		# defer every surface until the frame that reveals the full deck.
-		_configure_view()
-		camera.position = CAMERA_AT
-		camera.look_at(LOOK)
-		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	await _build_deck(staged)
-	if staged:
-		await get_tree().process_frame
-	_build_motes()
+		_resize()
+		if draws == null:
+			viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	for row in PILOTS:
 		if staged:
 			await get_tree().process_frame
@@ -171,19 +148,27 @@ func setup(ctx, staged := false) -> void:
 	_build_companion()
 	if staged:
 		await get_tree().process_frame
-	_build_sun()
-	if staged:
-		await get_tree().process_frame
 	cast_hero()
-	if cold:
+	if draws != null:
+		# Everything the first park shows stands before the driver is asked. A piece that came
+		# later with a shader of its own would wait behind all the others, and the picture with it.
+		var warm := ctx.root.get_node_or_null("BakeWarm") as Node
+		if warm != null:
+			warm.prepare_first_park()
+			while warm.is_processing() and not warm.is_asked():
+				await get_tree().process_frame
+		var assets := ctx.root.get_node_or_null("ParkAssets") as Node
+		if assets != null:
+			assets.ask_covered()
+			while assets.is_processing() and not assets.is_asked():
+				await get_tree().process_frame
+		draws.mark()
 		await RenderingServer.frame_post_draw
-		# Surface compiles share Godot's worker queue. Let queued jobs
-		# start before the first draw that will wait for their results.
-		_deck_job = WorkerThreadPool.add_task(_queued)
-		while _deck_job >= 0 and not WorkerThreadPool.is_task_completed(_deck_job):
+		while is_instance_valid(draws) and not draws.settled():
 			await get_tree().process_frame
-		_settle_deck()
-		camera.cull_mask = mask
+		if is_instance_valid(draws):
+			draws.title_open = true
+		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		await RenderingServer.frame_post_draw
 	_layer = CanvasLayer.new()
 	_layer.name = "TitleBackdrop"
@@ -206,28 +191,15 @@ func setup(ctx, staged := false) -> void:
 	ctx.events.flow_changed.connect(show_flow)
 	ctx.events.boss_arena_entered.connect(_boss_met)
 	GraphicsPreset.register_dressing_host(self)
+	# The menu stood before the live view did. Its picture has an empty cradle too.
+	if staged and not intro_hold and not _reduced_motion():
+		_arrive = 0.0
 	show_flow(ctx.flow.state_name())
 
 
-func _exit_tree() -> void:
-	_settle_deck()
-
-
-func _settle_deck() -> void:
-	if _deck_job >= 0:
-		WorkerThreadPool.wait_for_task_completion(_deck_job)
-		_deck_job = -1
-
-
-static func _queued() -> void:
-	pass
-
-
 func show_flow(state: String) -> void:
-	if state != "title" and _lean != null and _lean.active:
-		_pose_portrait(false)
 	if state != "title":
-		_pullback = PULLBACK_S
+		_arrive = ARRIVE_S
 	_flow_state = state
 	if state != "class_select":
 		_set_push(0.0)
@@ -245,20 +217,19 @@ func show_flow(state: String) -> void:
 	_intro_idle = 0.0
 
 
+# The boot card shows this very view with nobody in the cradle. The ball rolls in once it is gone.
 func deck_opening() -> bool:
-	return _flow_state == "title" and intro_hold and _lean != null and _lean.printed \
-		and not _deck_skipped and not _reduced_motion() and not looking()
+	return _flow_state == "title" and intro_hold and not _deck_skipped and not _reduced_motion() and not looking()
 
 
-func unseal_deck(progress: float) -> void:
+func unseal_deck(_progress: float) -> void:
 	if deck_opening():
-		# The iris exposes the face first. Start moving only once it clears the ears.
-		_pullback = 0.12 * smoothstep(0.64, 1.0, progress)
+		_arrive = 0.0
 
 
 func skip_deck() -> void:
 	_deck_skipped = intro_hold
-	_pullback = PULLBACK_S
+	_arrive = ARRIVE_S
 
 
 func release_intro() -> void:
@@ -301,10 +272,10 @@ func play_intro(id := "") -> bool:
 	_seat_deck()
 	look_weight = 0.0
 	_look_idle = LOOK_HOLD
+	_set_show(true)
 	if not intro.play(id, viewport.get_texture()):
+		_set_show(false)
 		return false
-	_picture.material = null
-	_disc.hide()
 	if profile != null:
 		TitleIntros.mark_shown(profile, id)
 		if profile.can_save:
@@ -317,8 +288,7 @@ func play_intro(id := "") -> bool:
 
 
 func _intro_finished(_id: String, _skipped: bool) -> void:
-	_disc.flip_h = false
-	_disc.show()
+	_set_show(false)
 	frame()
 	_sync_dressing()
 
@@ -337,23 +307,8 @@ func set_camp_walk(on: bool) -> void:
 	show_flow(_flow_state)
 
 
-func _configure_view() -> void:
-	var spec: Dictionary = GraphicsPreset.PRESETS[GraphicsPreset.current]
-	var low := GraphicsPreset.current == "low"
-	viewport.msaa_3d = spec.msaa
-	viewport.mesh_lod_threshold = spec.lod_threshold
-	_environment.ssao_enabled = spec.ssao
-	_environment.glow_enabled = spec.glow
-	_environment.ambient_light_energy = WorldLook.TITLE.energy
-	_sun.rotation_degrees = WorldLook.TITLE.sun_rotation
-	_sun.light_energy = WorldLook.TITLE.sun_energy
-	_sun.shadow_enabled = not low
-	_fill.light_energy = WorldLook.TITLE.fill
-	_resize()
-
-
 func _sync_dressing() -> void:
-	_configure_view()
+	_resize()
 	var low := GraphicsPreset.current == "low"
 	if intro_playing():
 		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active and _layer.visible else SubViewport.UPDATE_DISABLED
@@ -361,8 +316,8 @@ func _sync_dressing() -> void:
 	if not active or low:
 		_seat_deck()
 		_reset_liveliness()
-	if active and _flow_state == "title" and low:
-		_pose_portrait(true)
+	if low:
+		_arrive = ARRIVE_S
 	set_process(active and not low)
 	if not active or not _layer.visible:
 		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -372,8 +327,6 @@ func _sync_dressing() -> void:
 
 func _resize() -> void:
 	var pixels := Vector2i(get_viewport().get_visible_rect().size)
-	if GraphicsPreset.current == "low":
-		pixels /= 2
 	viewport.size = Vector2i(maxi(1, pixels.x), maxi(1, pixels.y))
 	if active and GraphicsPreset.current == "low":
 		frame()
@@ -388,58 +341,115 @@ func advance(delta: float) -> void:
 	if intro_playing():
 		return
 	if not intro_hold:
-		_pullback = minf(PULLBACK_S, _pullback + delta)
+		_arrive = minf(ARRIVE_S, _arrive + minf(delta, 1.0 / 30.0))
+	var live := not _reduced_motion()
 	_clock += delta
+	camp.advance(delta, live)
 	_step_antics()
 	_step_liveliness(delta)
 	_step_look(delta)
-	if _lean != null and _lean.active:
-		_lean.advance(delta * (3.0 if push > 0.0 else 1.0), not intro_hold and not _reduced_motion(), look_weight)
+	_seat_ball()
+	_turn_crew()
 	frame()
-	if _disc_ink != null:
-		_disc_ink.set_shader_parameter("swell", thump())
-	var live_ambience := not _reduced_motion()
-	if _lamp != null:
-		var glow: float = WorldLook.TITLE.lamp_energy
-		_lamp.light_energy = FlashGuard.spike(glow, glow * (1.0 + (0.24 * sin(_clock * 1.45) if live_ambience else 0.0)))
-	if _crane != null:
-		_crane.rotation.y = _crane_yaw + (sin(_clock * 0.48) * 0.14 if live_ambience else 0.0)
-	_step_motes(live_ambience)
-	_step_steam(live_ambience)
-	_step_beacons(live_ambience)
-	companion.position = COMPANION_AT + (Vector3(sin(_clock * 0.65) * 0.85, sin(_clock * 1.3) * 0.22, cos(_clock * 0.65) * 0.28) if live_ambience else Vector3.ZERO)
-	companion.rotation.y = -0.3 + (sin(_clock * 0.65) * 0.22 if live_ambience else 0.0)
+	if companion != null:
+		var hover := Vector3(sin(_clock * 0.65) * 0.32, sin(_clock * 1.3) * 0.12, cos(_clock * 0.65) * 0.2) if live else Vector3.ZERO
+		companion.position = _ball_rest() + COMPANION_FROM_BALL + hover
+		companion.rotation.y = _yaw_to_lens(companion.position) - 0.5 + (sin(_clock * 0.65) * 0.22 if live else 0.0)
 
 
+# The set the pilots' openings are played on, with a light of its own.
 func stage_environment() -> Environment:
-	return _environment
+	return _show_environment
 
 
+func _set_show(on: bool) -> void:
+	if on and _show == null:
+		_build_show()
+	if _show != null:
+		_show.visible = on
+		_disc.visible = false
+		_disc.flip_h = false
+	camp.visible = not on
+	camera.environment = _show_environment if on else camp.environment
+
+
+# The ball on the cradle, with whoever sits in it.
+func cradled() -> Node3D:
+	return _hero
+
+
+func arriving() -> bool:
+	return _arrive < ARRIVE_S
+
+
+func _ball_rest() -> Vector3:
+	return camp.cradle().origin + Vector3.UP * SEAT_UP
+
+
+# Turns a guest at `at` so that whoever sits in it looks at the lens.
+func _yaw_to_lens(at: Vector3) -> float:
+	var way := camp.lens.origin - at
+	return atan2(-way.x, -way.z)
+
+
+# Rolls the ball home along the cradle's rails, lets it rock in the saddle and stand.
+func _seat_ball() -> void:
+	if _hero == null:
+		return
+	var t := 1.0 if _reduced_motion() else _arrive / ARRIVE_S
+	var out := 0.0
+	if t < 0.62:
+		var left := 1.0 - t / 0.62
+		out = ARRIVE_M * left * (0.45 + 0.55 * left)
+	elif t < 1.0:
+		var k := (t - 0.62) / 0.38
+		out = -0.17 * sin(k * TAU * 1.5) * pow(1.0 - k, 1.6)
+	var way := camp.cradle().basis.z
+	_hero.position = camp.way_home(maxf(out, 0.0)) + way * minf(out, 0.0) + Vector3.UP * SEAT_UP
+	_hero.rotation.y = _yaw_to_lens(_hero.position) + HERO_TURN + _turn_of(_hero)
+	var core := _hero.get_node_or_null("Core") as Node3D
+	if core != null:
+		core.basis = _hero.basis.inverse() * Basis(Vector3.UP.cross(way).normalized(), out / SEAT_UP) * _hero.basis
+
+
+# The lens stays where the picture was taken. It may lean a little, turn and zoom, and no more.
 func frame() -> void:
-	var drift := Vector3(sin(_clock * 0.42) * 0.16, sin(_clock * 0.56) * 0.06, cos(_clock * 0.42) * 0.12)
-	var rush := push * push
-	var centre := smoothstep(0.0, 0.41, push)
-	var hero := 1.0 - smoothstep(0.0, 1.0, look_weight) if _lean != null and _lean.active else 0.0
-	if _reduced_motion() or looking() or GraphicsPreset.current == "low" or push > 0.0:
-		_pullback = PULLBACK_S
-	# Ease projected size, since linear FOV changes shrink the near portrait fastest.
-	var wide := smoothstep(0.0, PULLBACK_S, _pullback)
-	var close_up := 1.0 - wide * MATCH_FOV / lerpf(COCKPIT_FOV, MATCH_FOV, wide)
-	if _lean != null and _lean.active and _lean.printed:
-		_lean.match_poster(1.0 - smoothstep(0.0, 0.48, _pullback))
-	var shade := _backlight if hero > 0.0 and not intro_playing() else null
-	if _picture.material != shade:
-		_picture.material = shade
-	if shade != null:
-		shade.set_shader_parameter("strength", hero * (1.0 - close_up))
-		shade.set_shader_parameter("focus", Vector2(0.36 * (1.0 - centre), -0.063))
-	drift *= 0.0 if _reduced_motion() else lerpf(1.0, 0.85, hero)
-	camera.position = CAMERA_AT + drift + PUSH_RISE * rush
-	camera.look_at(LOOK.lerp(COCKPIT_LOOK.lerp(MATCH_LOOK, close_up), hero) + PUSH_LOOK * Vector3(centre, rush, rush))
-	camera.fov = lerpf(39.0, lerpf(COCKPIT_FOV, MATCH_FOV, close_up), hero) + PUSH_FOV * rush
-	if look_weight > 0.001 and push <= 0.0:
-		camera.transform = camera.transform.interpolate_with(_orbit(), smoothstep(0.0, 1.0, look_weight))
-	_hang_sun()
+	# An opening ends on the menu's own view.
+	if intro_playing():
+		_set_show(false)
+	var drift := Vector3(sin(_clock * 0.21) * 0.06, sin(_clock * 0.28) * 0.02, 0.0)
+	if _reduced_motion() or GraphicsPreset.current == "low":
+		drift = Vector3.ZERO
+	camera.transform = camp.lens.translated_local(drift)
+	# On a screen wider than the picture the lens takes in less height, never more width.
+	var wide := minf(1.0, camp.aspect / Vector2(viewport.size).aspect())
+	var spots := _look_spots()
+	var look := smoothstep(0.0, 1.0, look_weight) if push <= 0.0 else 0.0
+	var at: Vector3 = spots[clampi(look_target, 0, spots.size() - 1)]
+	var close := lerpf(1.0, minf(1.0, float(_look.dist) / at.distance_to(camp.lens.origin)), look)
+	var onto := look
+	if push > 0.0:
+		at = _ball_rest()
+		onto = smoothstep(0.0, 1.0, push)
+		close = lerpf(1.0, PUSH_ZOOM, push * push)
+	if onto > 0.0:
+		var facing := camera.basis.slerp(Basis.looking_at(at - camera.position), onto)
+		camera.basis = facing.orthonormalized()
+	camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(camp.fov) * 0.5) * close * wide))
+	_shade()
+
+
+# How far the player has turned the ball they look at.
+func _turn_of(holder: Node3D) -> float:
+	var looked: bool = holder != null and look_weight > 0.0 and _look_holder() == holder
+	return float(_look.yaw) * smoothstep(0.0, 1.0, look_weight) if looked else 0.0
+
+
+func _shade() -> void:
+	var middles: Array[Vector3] = []
+	for holder in _balls():
+		middles.append(holder.position)
+	camp.shade(middles)
 
 
 func portrait_sky(on: bool) -> void:
@@ -457,7 +467,6 @@ func _hang_sun(depth := SUN_DEPTH) -> void:
 	_disc.global_transform = camera.global_transform.translated_local(Vector3.FORWARD * depth)
 	_disc.scale.x = aspect / _disc.texture.get_size().aspect()
 	_disc.pixel_size = tall / float(_disc.texture.get_height())
-	_disc_ink.set_shader_parameter("orbit", look_weight)
 
 
 func thump() -> float:
@@ -477,7 +486,8 @@ func launch_push(seconds: float, pilot_id := "") -> void:
 		_push_tween.kill()
 	if pilot_id != "" and pilot_id != hero_id:
 		cast_hero(pilot_id)
-	_pose_portrait(true)
+	_arrive = ARRIVE_S
+	_seat_ball()
 	look_weight = 0.0
 	_push_tween = create_tween()
 	_push_tween.tween_method(_set_push, 0.0, 1.0, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -534,8 +544,6 @@ func set_reduced_motion(on: bool) -> void:
 				var drv = PilotReactions.driver_for(pilot, String(rec.get("class_id", "")))
 				if drv != null:
 					drv.set_reduced_motion(false)
-	if active and _flow_state == "title":
-		_pose_portrait(true)
 
 
 func _reset_liveliness() -> void:
@@ -589,23 +597,26 @@ func looking() -> bool:
 	return _look_dragging or _look_idle < LOOK_HOLD
 
 
-func _look_spots() -> Array:
-	var spots := []
+# The balls in the yard, the cradle's among them.
+func _balls() -> Array[Node3D]:
+	var out: Array[Node3D] = []
 	for row in PILOTS:
 		var holder: Node3D = stage.get_node_or_null(String(row.name))
-		spots.append(holder.position if holder != null else Vector3(row.at))
+		if holder != null and holder.visible:
+			out.append(holder)
 	var spare: Node3D = stage.get_node_or_null("HeroShell")
 	if spare != null:
-		spots.append(spare.position)
-	return spots
+		out.append(spare)
+	return out
 
 
-func _orbit() -> Transform3D:
-	var spots := _look_spots()
-	var centre: Vector3 = spots[clampi(look_target, 0, spots.size() - 1)] + Vector3(0.0, 0.5, 0.0)
-	var dir := Vector3(sin(_look.yaw) * cos(_look.pitch), sin(_look.pitch), cos(_look.yaw) * cos(_look.pitch))
-	var at: Vector3 = centre + dir * float(_look.dist)
-	return Transform3D(Basis.looking_at(centre - at), at)
+func _look_spots() -> Array:
+	return _balls().map(func(holder): return holder.position)
+
+
+func _look_holder() -> Node3D:
+	var balls := _balls()
+	return balls[clampi(look_target, 0, balls.size() - 1)] if not balls.is_empty() else null
 
 
 func _step_look(delta: float) -> void:
@@ -623,20 +634,19 @@ func look_begin(at_screen := Vector2(-1.0, -1.0)) -> void:
 		var scale := Vector2(viewport.size) / get_viewport().get_visible_rect().size
 		var spots := _look_spots()
 		for i in spots.size():
-			var gap := camera.unproject_position(spots[i]).distance_to(at_screen * scale)
+			var gap := camera.unproject_position(stage.to_global(spots[i])).distance_to(at_screen * scale)
 			if gap < best:
 				best = gap
 				look_target = i
 	if not looking():
-		_look = {"yaw": -0.22, "pitch": 0.25, "dist": LOOK_DIST}
+		_look = {"yaw": 0.0, "dist": LOOK_DIST}
 	_look_idle = 0.0
 
 
 func look_drag(rel: Vector2) -> void:
 	if not looking():
 		look_begin()
-	_look.yaw = float(_look.yaw) - rel.x * LOOK_DRAG
-	_look.pitch = clampf(float(_look.pitch) + rel.y * LOOK_DRAG, -0.15, 1.2)
+	_look.yaw = float(_look.yaw) + rel.x * LOOK_DRAG
 	_look_idle = 0.0
 
 
@@ -686,280 +696,52 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _build_lights() -> void:
-	_environment = Environment.new()
+func _build_show() -> void:
+	_show = Node3D.new()
+	_show.name = "OpeningLight"
+	stage.add_child(_show)
+	_show_environment = Environment.new()
 	var dawn := WorldLook.grade(WorldLook.TIME_ROWS.dawn)
 	var sky := Sky.new()
 	sky.sky_material = Palette.time_sky_material(load(Palette.HDRI_SKY))
 	for key in dawn:
 		sky.sky_material.set(key, dawn[key])
-	_environment.background_mode = Environment.BG_SKY
-	_environment.sky = sky
-	_environment.sky_rotation.y = -1.44
-	_environment.fog_enabled = true
-	_environment.fog_mode = Environment.FOG_MODE_DEPTH
-	_environment.fog_depth_begin = 13.0
-	_environment.fog_depth_end = 295.0
-	_environment.fog_density = 0.67
-	_environment.fog_depth_curve = 0.94
-	_environment.fog_light_color = Color("bd6754")
-	_environment.fog_sky_affect = 0.07
-	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_environment.ambient_light_color = WorldLook.TITLE.ambient
-	_environment.tonemap_mode = WorldGrade.BASE.tonemap_mode
-	_environment.tonemap_agx_white = WorldGrade.BASE.tonemap_agx_white
-	_environment.tonemap_exposure = WorldLook.TITLE.exposure
-	_environment.tonemap_agx_contrast = WorldLook.TITLE.contrast
-	_environment.adjustment_enabled = true
-	_environment.adjustment_saturation = WorldLook.TITLE.saturation
-	_environment.glow_intensity = WorldGrade.BASE.glow_intensity
-	_environment.glow_hdr_threshold = WorldGrade.BASE.glow_hdr_threshold
-	_environment.ssao_radius = 0.45
-	_environment.ssao_intensity = 1.15
-	_sun = DirectionalLight3D.new()
-	_sun.name = "SpillwaySun"
-	_sun.light_color = WorldLook.TITLE.sun_color
-	_sun.directional_shadow_max_distance = 30.0
-	stage.add_child(_sun)
-	_fill = DirectionalLight3D.new()
-	_fill.name = "SkyFill"
-	_fill.rotation_degrees = WorldLook.TITLE.fill_rotation
-	_fill.light_color = WorldLook.TITLE.fill_color
-	_fill.shadow_enabled = false
-	stage.add_child(_fill)
-	_lamp = OmniLight3D.new()
-	_lamp.name = "CockpitLamp"
-	_lamp.position = HERO_AT + Vector3(-0.72, 0.8, 1.55)
-	_lamp.light_color = WorldLook.TITLE.lamp_color
-	_lamp.light_energy = WorldLook.TITLE.lamp_energy
-	_lamp.omni_range = 2.65
-	stage.add_child(_lamp)
-
-
-const DECK := [
-	# The rail is 1.95 m high in the mesh. The floor under the crew is at 1 m.
-	["Barge", "res://assets/models/barge.glb", Vector3(0.0, -1.0, 0.3), 0.0, Vector3(1.0, 1.0, 1.23)],
-	["Brindle", "res://assets/models/bosses/boss_brindle.glb", Vector3(-24.5, -7.0, -59.0), 2.5, Vector3.ONE * 1.25],
-	["ToolRack", "res://assets/models/camp/camp_tool_rack.glb", Vector3(-6.2, 0.0, 0.6), 0.5, Vector3.ONE],
-	["Gauge", "res://assets/models/gauge_dial_stand.glb", Vector3(-5.51, 0.0, -5.3), -0.4, Vector3.ONE],
-	["SpillwayDam", "res://assets/models/world_one/dam.glb", Vector3(-21.0, -127.0, -186.0), PI, Vector3.ONE * 1.37],
-	["Crane", "res://assets/models/park/dam_crest_crane.glb", Vector3(17.1, -11.0, -48.0), -0.86, Vector3.ONE * 0.86],
-	["Stacks", "res://assets/models/world_one/poi_furnace_stacks.glb", Vector3(-52.0, -13.0, -105.0), -0.25, Vector3.ONE * 0.77],
-	["Gantry", "res://assets/models/world_one/poi_weighbridge_gantry.glb", Vector3(-14.0, -1.0, -8.0), 1.32, Vector3.ONE * 1.74],
-]
-
-
-func _build_deck(staged: bool) -> void:
-	for row in DECK:
-		if staged:
-			await get_tree().process_frame
-		var model := visual_scene(row[1])
-		if model == null:
-			warn_missing(row[1])
-			continue
-		model.name = row[0]
-		model.position = row[2]
-		model.rotation.y = row[3]
-		model.scale = row[4]
-		TitleIntroPlayer.dress(model, row[1])
-		if model.name == "Barge":
-			var hull := model.find_child("Hull", true, false) as MeshInstance3D
-			var paint := hull.get_active_material(0).duplicate() as StandardMaterial3D
-			Palette.apply_look_pbr(paint, "rusted-salvaged-plate-worn", 3.8, 0.65)
-			hull.set_surface_override_material(0, paint)
-		if model.name == "Crane":
-			_crane = model
-			_crane_yaw = model.rotation.y
-		stage.add_child(model)
-		freeze_visual(model)
-
-
-func _soft_disc_mesh(segs := 12) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		st.set_normal(Vector3.BACK)
-		st.set_color(Color.WHITE)
-		st.add_vertex(Vector3.ZERO)
-		st.set_normal(Vector3.BACK)
-		st.set_color(Color(1.0, 1.0, 1.0, 0.0))
-		st.add_vertex(Vector3(cos(a0) * 0.5, sin(a0) * 0.5, 0.0))
-		st.set_normal(Vector3.BACK)
-		st.set_color(Color(1.0, 1.0, 1.0, 0.0))
-		st.add_vertex(Vector3(cos(a1) * 0.5, sin(a1) * 0.5, 0.0))
-	return st.commit()
-
-
-func _build_motes() -> void:
-	var disc := _soft_disc_mesh(12)
-	var count := 42
-	var multi := MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.use_colors = true
-	multi.instance_count = count
-	multi.mesh = disc
-	_motes = MultiMeshInstance3D.new()
-	_motes.name = "WorkshopMotes"
-	_motes.multimesh = multi
-	_motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.vertex_color_use_as_albedo = true
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.billboard_keep_scale = true
-	mat.no_depth_test = false
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_motes.material_override = mat
-	stage.add_child(_motes)
-	_mote_data.clear()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4073
-	for i in count:
-		var base := HERO_AT + Vector3(rng.randf_range(-3.6, 2.4), rng.randf_range(-0.6, 2.6), rng.randf_range(-4.5, 1.8))
-		_mote_data.append({
-			"base": base,
-			"speed": rng.randf_range(0.24, 0.54),
-			"sway": rng.randf_range(0.20, 0.52),
-			"phase": rng.randf_range(0.0, TAU),
-			"scale": rng.randf_range(0.036, 0.078),
-			"span": rng.randf_range(1.6, 3.2),
-		})
-	_step_motes(false)
-	_build_steam(disc, rng)
-	_build_beacons(disc, rng)
-
-
-func _build_steam(disc: ArrayMesh, rng: RandomNumberGenerator) -> void:
-	var count := 28
-	var multi := MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.use_colors = true
-	multi.instance_count = count
-	multi.mesh = disc
-	_steam = MultiMeshInstance3D.new()
-	_steam.name = "WorkshopSteam"
-	_steam.multimesh = multi
-	_steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.vertex_color_use_as_albedo = true
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.billboard_keep_scale = true
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_steam.material_override = mat
-	stage.add_child(_steam)
-	_steam_data.clear()
-	for i in count:
-		var vent := 0 if i < 10 else (1 if i < 20 else 2)
-		var origin := Vector3(-1.8, -0.3, -2.5) if vent == 0 else (Vector3(2.9, -0.2, -3.2) if vent == 1 else Vector3(-5.8, -0.5, -14.0))
-		origin += Vector3(rng.randf_range(-1.6, 1.6), 0.0, rng.randf_range(-1.4, 1.4))
-		_steam_data.append({
-			"origin": origin,
-			"speed": rng.randf_range(0.85, 1.65),
-			"drift_x": rng.randf_range(-0.35, 0.55),
-			"phase": rng.randf_range(0.0, 1.0),
-			"span": rng.randf_range(3.6, 6.2) if vent < 2 else rng.randf_range(6.5, 10.5),
-			"scale0": rng.randf_range(1.1, 1.7) if vent < 2 else rng.randf_range(2.6, 4.2),
-			"warm": vent != 1,
-		})
-	_step_steam(false)
-
-
-func _build_beacons(disc: ArrayMesh, rng: RandomNumberGenerator) -> void:
-	var count := 7
-	var multi := MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.use_colors = true
-	multi.instance_count = count
-	multi.mesh = disc
-	_beacons = MultiMeshInstance3D.new()
-	_beacons.name = "WorkshopBeacons"
-	_beacons.multimesh = multi
-	_beacons.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.vertex_color_use_as_albedo = true
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.billboard_keep_scale = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_beacons.material_override = mat
-	stage.add_child(_beacons)
-	_beacon_data.clear()
-	for i in count:
-		var dir := 1.0 if i % 2 == 0 else -1.0
-		_beacon_data.append({
-			"y": rng.randf_range(1.8, 8.8),
-			"z": rng.randf_range(-34.0, -16.0),
-			"dir": dir,
-			"speed": rng.randf_range(2.8, 5.8),
-			"phase": rng.randf_range(0.0, 26.0),
-			"scale": rng.randf_range(0.55, 1.05),
-			"amber": i % 3 != 0,
-		})
-	_step_beacons(false)
-
-
-func _step_motes(live: bool) -> void:
-	if _motes == null or _motes.multimesh == null:
-		return
-	var multi := _motes.multimesh
-	var t := _clock if live else 0.0
-	var open_w := smoothstep(0.35, 0.95, _pullback / PULLBACK_S)
-	for i in _mote_data.size():
-		var d: Dictionary = _mote_data[i]
-		var span: float = d.span
-		var lift := fmod(float(d.phase) * 0.4 + t * float(d.speed), span)
-		var life := sin((lift / span) * PI)
-		var sway_x := sin(t * 0.85 + float(d.phase)) * float(d.sway)
-		var sway_z := cos(t * 0.62 + float(d.phase) * 1.3) * float(d.sway) * 0.6
-		var pos := Vector3(d.base) + Vector3(sway_x, lift - span * 0.4, sway_z)
-		var s := float(d.scale) * (0.45 + 0.55 * life)
-		multi.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * s), pos))
-		multi.set_instance_color(i, Color(1.0, 0.82, 0.46, 0.78 * life * open_w))
-
-
-func _step_steam(live: bool) -> void:
-	if _steam == null or _steam.multimesh == null:
-		return
-	var multi := _steam.multimesh
-	var t := _clock if live else 0.0
-	var open_w := smoothstep(0.45, 0.98, _pullback / PULLBACK_S)
-	for i in _steam_data.size():
-		var d: Dictionary = _steam_data[i]
-		var age := fmod(float(d.phase) + t * float(d.speed) / float(d.span), 1.0)
-		var env := sin(age * PI)
-		var lift := age * float(d.span)
-		var pos := Vector3(d.origin) + Vector3(float(d.drift_x) * lift + sin(t * 0.7 + float(d.phase) * TAU) * 0.35, lift, 0.0)
-		var s := float(d.scale0) * (0.7 + 0.95 * age)
-		multi.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * s), pos))
-		var tint := Color(0.98, 0.84, 0.66) if bool(d.warm) else Color(0.72, 0.88, 0.89)
-		multi.set_instance_color(i, Color(tint, 0.30 * env * open_w))
-
-
-func _step_beacons(live: bool) -> void:
-	if _beacons == null or _beacons.multimesh == null:
-		return
-	var multi := _beacons.multimesh
-	var t := _clock if live else 0.0
-	var open_w := smoothstep(0.45, 0.98, _pullback / PULLBACK_S)
-	for i in _beacon_data.size():
-		var d: Dictionary = _beacon_data[i]
-		var span := 26.0
-		var x := fmod(float(d.phase) + t * float(d.speed), span) - span * 0.5
-		x *= float(d.dir)
-		var pos := Vector3(x, float(d.y) + sin(t * 1.1 + float(d.phase)) * 0.35, float(d.z))
-		var edge := 1.0 - smoothstep(9.0, 13.0, absf(x))
-		var tint := Color(1.0, 0.72, 0.32) if bool(d.amber) else Color(0.54, 0.94, 0.86)
-		multi.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * float(d.scale)), pos))
-		multi.set_instance_color(i, Color(tint, 0.55 * edge * open_w))
+	_show_environment.background_mode = Environment.BG_SKY
+	_show_environment.sky = sky
+	_show_environment.sky_rotation.y = -1.44
+	_show_environment.fog_enabled = true
+	_show_environment.fog_mode = Environment.FOG_MODE_DEPTH
+	_show_environment.fog_depth_begin = 13.0
+	_show_environment.fog_depth_end = 295.0
+	_show_environment.fog_density = 0.67
+	_show_environment.fog_depth_curve = 0.94
+	_show_environment.fog_light_color = Color("bd6754")
+	_show_environment.fog_sky_affect = 0.07
+	_show_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_show_environment.ambient_light_color = WorldLook.TITLE.ambient
+	_show_environment.ambient_light_energy = WorldLook.TITLE.energy
+	_show_environment.tonemap_mode = WorldGrade.BASE.tonemap_mode
+	_show_environment.tonemap_agx_white = WorldGrade.BASE.tonemap_agx_white
+	_show_environment.tonemap_exposure = WorldLook.TITLE.exposure
+	_show_environment.tonemap_agx_contrast = WorldLook.TITLE.contrast
+	_show_environment.adjustment_enabled = true
+	_show_environment.adjustment_saturation = WorldLook.TITLE.saturation
+	_show_environment.glow_enabled = GraphicsPreset.PRESETS[GraphicsPreset.current].glow
+	_show_environment.glow_intensity = WorldGrade.BASE.glow_intensity
+	_show_environment.glow_hdr_threshold = WorldGrade.BASE.glow_hdr_threshold
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = WorldLook.TITLE.sun_rotation
+	sun.light_color = WorldLook.TITLE.sun_color
+	sun.light_energy = WorldLook.TITLE.sun_energy
+	sun.shadow_enabled = GraphicsPreset.current != "low"
+	sun.directional_shadow_max_distance = 30.0
+	_show.add_child(sun)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = WorldLook.TITLE.fill_rotation
+	fill.light_color = WorldLook.TITLE.fill_color
+	fill.light_energy = WorldLook.TITLE.fill
+	_show.add_child(fill)
+	_build_sun()
 
 
 const PILOT_ALIASES := {"patch": "line_splicer"}
@@ -1001,8 +783,6 @@ func fit_portrait(pilot: Node3D, pilot_id: String) -> TitlePortrait:
 func _build_shell(row: Dictionary) -> PilotAntics:
 	var holder := Node3D.new()
 	holder.name = row.name
-	holder.position = row.at
-	holder.rotation.y = -0.22
 	stage.add_child(holder)
 	var shell_key: String = String(PILOT_ALIASES.get(String(row.id), String(row.id)))
 	var fitted := seat_shell(holder, shell_key, row.color)
@@ -1029,12 +809,8 @@ func cast_hero(id := "") -> void:
 		var root = _ctx.root if _ctx != null else null
 		var def = root.gate_pilot() if root != null and root.has_method("gate_pilot") else null
 		id = String(def.id) if def != null else HeroAssets.DEFAULT_CLASS
-	if id != hero_id:
-		_pose_portrait(false)
 	hero_id = id
 	_hero = null
-	_portrait = null
-	_lean = null
 	var spare: Node3D = stage.get_node_or_null("HeroShell")
 	if spare != null and spare.get_meta(&"pilot", "") != id:
 		var antic := deck_antics.find_custom(func(a): return a != null and a.holder == spare)
@@ -1055,50 +831,39 @@ func cast_hero(id := "") -> void:
 			continue
 		if row_pilot.id == id:
 			_hero = holder
+			holder.show()
 			continue
-		holder.position = CREW_AT[crew]
-		holder.rotation.y = PI + (0.51 if crew != 1 else -0.54)
-		holder.scale = Vector3.ONE
+		holder.visible = _is_home(String(row_pilot.id))
+		holder.position = camp.parked(crew) + Vector3.UP * SEAT_UP
+		holder.set_meta(&"turn", 0.6 if crew != 1 else -0.7)
 		crew += 1
 	var hero_key: String = String(PILOT_ALIASES.get(id, id))
 	if _hero == null and HeroAssets.SHELLS.has(hero_key):
 		if spare == null:
 			var def = ClassDef.by_id(hero_key)
 			var fallback_color: Color = Color(EXTRA_PILOT_COLORS.get(hero_key, Palette.SAND))
-			var antic := _build_shell({"id": hero_key, "name": "HeroShell", "color": def.color if def != null else fallback_color, "at": HERO_AT})
+			var antic := _build_shell({"id": hero_key, "name": "HeroShell", "color": def.color if def != null else fallback_color})
 			spare = stage.get_node_or_null("HeroShell")
 			spare.set_meta(&"pilot", id)
 			if antic != null:
 				deck_antics.append(antic)
 		_hero = spare
-	if _hero != null:
-		_hero.position = HERO_AT
-		_hero.rotation.y = PI - 0.41
-		_hero.scale = Vector3.ONE * HERO_SCALE
 	_seat_deck()
-	if _hero != null:
-		_portrait = _hero.find_child("AnimatedPilot", true, false) as Node3D
-		if _portrait != null:
-			_lean = _portrait.find_child("TitlePortrait", true, false) as TitlePortrait
-			if _lean == null:
-				_lean = fit_portrait(_portrait, hero_key)
-	_pose_portrait(_flow_state == "title")
+	_seat_ball()
+	_turn_crew()
+	_shade()
 
 
-func _pose_portrait(on: bool) -> void:
-	if _lean == null:
-		return
-	_hero.rotation.y = _lean.facing if on else PI - 0.41
-	_lean.pose(on)
-	if not _lean.printed:
-		return
-	if not on:
-		PilotReactions.reset_driver(_portrait)
-		return
-	var driver = PilotReactions.driver_for(_portrait, hero_id)
-	for shape in PORTRAIT_EXPRESSION:
-		driver.set_manual_weight(shape, PORTRAIT_EXPRESSION[shape])
-	PilotReactions.apply_morph_weights(_portrait, PORTRAIT_EXPRESSION)
+# Whoever is not freed yet is not in the yard either.
+func _is_home(id: String) -> bool:
+	var root = _ctx.root if _ctx != null else null
+	return root == null or not root.has_method("pilot_unlocked") or root.pilot_unlocked(ClassDef.by_id(id))
+
+
+func _turn_crew() -> void:
+	for holder in _balls():
+		if holder != _hero:
+			holder.rotation.y = _yaw_to_lens(holder.position) + float(holder.get_meta(&"turn", 0.0)) + _turn_of(holder)
 
 
 func _build_sun() -> void:
@@ -1132,8 +897,8 @@ static func _craft_shell_fallback() -> ArrayMesh:
 func _build_companion() -> void:
 	companion = Node3D.new()
 	companion.name = "SPIL9"
-	companion.position = COMPANION_AT
-	companion.rotation.y = -0.3
+	companion.position = _ball_rest() + COMPANION_FROM_BALL
+	companion.rotation.y = _yaw_to_lens(companion.position) - 0.5
 	stage.add_child(companion)
 	var path := CompanionBody.model_path(["primer_coil", "ram_prow"])
 	var model := visual_scene(path)

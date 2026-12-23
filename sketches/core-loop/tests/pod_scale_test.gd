@@ -7,6 +7,7 @@ extends SceneTree
 # keep the shape they have at rest and the ball's middle stays their middle.
 
 const Game := preload("res://src/game.gd")
+const T := preload("res://tests/support/t.gd")
 
 var _game
 var _frames := 0
@@ -27,6 +28,8 @@ func _check(label: String, ok: bool, detail: String) -> void:
 
 
 func _initialize() -> void:
+	if T.new("pod_scale_test").refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)

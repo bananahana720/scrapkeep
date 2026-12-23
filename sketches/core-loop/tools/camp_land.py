@@ -34,13 +34,13 @@ SOLID = 192       # half width of the ground the ball can touch
 SUN = (-4.0, 110.0)
 
 # The canyon floor, clockwise from the closed south end. Everything outside is rock.
-VALLEY = [(-6, 330), (-34, 250), (-16, 200), (-34, 152), (-70, 108), (-87, 62), (-91, 10), (-95, -38), (-85, -84),
+VALLEY = [(4, 161), (-14, 158), (-30, 146), (-48, 131), (-70, 108), (-87, 62), (-91, 10), (-95, -38), (-85, -84),
           (-61, -117), (-36, -136), (-31, -158), (-62, -222), (-190, -420), (-560, -1100), (1100, -1100), (1100, -560),
-          (420, -290), (212, -178), (130, -126), (100, -86), (93, -40), (97, 10), (91, 60), (68, 106), (24, 146), (24, 192), (12, 246), (28, 330)]
+          (420, -290), (212, -178), (130, -126), (100, -86), (93, -40), (97, 10), (91, 60), (68, 106), (43, 133), (22, 154)]
 WASH = [(12, 330), (4, 250), (12, 200), (4, 152), (42, 112), (70, 66), (76, 22), (69, -20), (75, -62), (98, -104), (160, -190), (380, -400), (900, -760)]
 # Where the ball rolls: how many ruts lie side by side, how far they stray, how deep, then the line.
 TRACKS = [
-    (4, 1.7, 1.0, [(2, 300), (-8, 246), (0, 200), (-12, 154), (2, 104), (0, 70), (0, 34), (0.4, 0), (0, -30), (0, -71), (0, -112), (22, -220), (60, -420), (40, -900)]),
+    (4, 1.7, 1.0, [(-7, 146), (-7, 126), (2, 104), (0, 70), (0, 34), (0.4, 0), (0, -30), (0, -71), (0, -112), (22, -220), (60, -420), (40, -900)]),
     (2, 0.7, 1.0, [(0, 18), (-10, 13), (-26, 9), (-38, 3)]),
     (2, 0.7, 0.9, [(-38, 3), (-32, -10), (-35, -24)]),
     (2, 0.8, 1.0, [(-35, -24), (-22, -40), (-7, -53), (0, -64)]),
@@ -116,6 +116,9 @@ def height(x, z):
         + np.interp(wall, [9.0, 12.6], [0, 1]) * (1 - tread + 0.02) + np.interp(wall, [12.6, 60, 300], [0, 0.05, 0.14])
     up = rim * np.maximum(talus, cliff + 0.1 * smooth(-1, 2, wall))
     up *= smooth(440, 250, d)
+    # Whoever gets up over the rim finds the ground climbing ever steeper before the solid ends, except in the north.
+    edge = np.maximum(np.abs(x), z)
+    up += 0.03 * np.clip(edge - (SOLID - 27), 0, 27) ** 2 * smooth(SOLID + 60, SOLID + 2, edge) * smooth(-118, -98, z)
     # Floor: a wash along the east side, swells between the places, a bank where no wall stands.
     floor = basic(x, z)
     open_floor = smooth(-10, -24, d)
@@ -217,6 +220,35 @@ def save_gcpf(path, array, mode=2, block=4096):
     print(f"  {path.name} {path.stat().st_size / 1e6:.2f} MB")
 
 
+def under_rock(x, z):
+    """How surely the drawn rock covers the ground, 0 to 1, as far as tools/camp_cliff_bake.gd has said."""
+    path = OUT / "cliff_mask.bin"
+    if not path.exists():
+        return np.zeros(x.shape, np.float32)
+    raw = path.read_bytes()
+    _, block, size = struct.unpack_from("<III", raw, 4)
+    count = size // block + 1
+    at, out = 16 + 4 * count, b""
+    for length in struct.unpack_from(f"<{count}I", raw, 16):
+        out += zstandard.ZstdDecompressor().decompress(raw[at:at + length], max_output_size=block)
+        at += length
+    mask = np.frombuffer(out[:size], np.uint8).reshape(801, 801).astype(np.float32)
+    mask = ndimage.minimum_filter(mask, 3)
+    return smooth(236, 250, ndimage.map_coordinates(mask, [(z + HALF) / 2, (x + HALF) / 2], order=1))
+
+
+def care(x, z, rolled=1.0, rim=0.25):
+    """How much an error in the drawn ground counts: most where the ball rolls, less over the rim, least behind the rock."""
+    into, solid = outside(x, z), np.maximum(np.abs(x), np.abs(z)) <= SOLID
+    out = np.where(solid & (into < 25), rolled, np.where(into > 20, rim, 1.0))
+    return (out * (1 - 0.9 * under_rock(x, z))).astype(np.float32)
+
+
+def joined(a, b):
+    """Two pieces of land in one draw."""
+    return np.concatenate([a[0], b[0]]), np.concatenate([a[1], b[1]]), np.concatenate([a[2], b[2] + len(a[0])]).astype(np.uint32)
+
+
 def dress_far(ground, path):
     world, kept = far_land.Plateau(), np.load(path)
     s = np.arange(2048) - 1024.0
@@ -259,12 +291,15 @@ def main(args):
     save_gcpf(OUT / "solid.bin", solid.astype(np.float32))
     k = int(2 * (SOLID - FLOOR))
     inner = fine[k:-k, k:-k].astype(np.float32)
-    near = net(inner, FLOOR, -1.0, 1, 2, 90000, 0, 1.2e-5, eye=0.0)
+    near = net(inner, FLOOR, -1.0, 1, 2, 70500, 0, 1.2e-5, eye=0.0, care=care(fx[k:-k, k:-k], fz[k:-k, k:-k]))
     outer = ground.copy()
+    # As far as the ball can roll, the coarse ground is drawn where it is solid.
+    rolled = np.abs(c) <= SOLID
+    outer[np.ix_(rolled, rolled)] = solid[::2, ::2]
     at = np.abs(c) <= FLOOR
     outer[np.ix_(at, at)] = inner[::4, ::4]
-    rest = net(outer, HALF, FLOOR, 2, 8, 34000, 0, 1e-4, eye=0.0)
-    write_glb(MODELS / "camp_ground.glb", {"Floor": near, "Rest": rest})
+    rest = net(outer, HALF, FLOOR, 2, 8, 20000, 0, 1e-9, eye=0.0, care=care(x, z, 6.0, 1.2))
+    write_glb(MODELS / "camp_ground.glb", {"Ground": joined(near, rest)})
 
     # Marks at an eighth of a metre: packed by rolling, gravel, damp, and the ruts' own relief.
     m = (np.arange(2048) + 0.5) / 2048 * 2 * FLOOR - FLOOR

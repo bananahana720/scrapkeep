@@ -39,6 +39,8 @@ func _initialize() -> void:
 		_full_water_at_entry()
 		_overlap()
 		_held_announcements()
+		_given_up()
+		_called_by_hand()
 		_called_by_an_activity()
 		_corridors()
 		_lifecycle()
@@ -630,6 +632,93 @@ func _overlap() -> void:
 	_check("pending landing quiet window", violations == 0 and resumed, "break at 2.55 s, landing deferred until 22.55 s")
 
 
+# A ball that stays by the place: the warning ends, nothing falls, and the event comes back with a
+# full new warning once the ball has gone.
+func _given_up() -> void:
+	for hz in [20, 60, 90, 120]:
+		for on in ["clock_tier", "activity"]:
+			var row := _row("given_up")
+			if on == "activity":
+				row.trigger = {"on": on, "value": "ring"}
+			var d = _director([row])
+			if on == "activity":
+				d.notify_activity("ring")
+			var log := []
+			while d.stage_time < 60.0:
+				for f in _step(d, 1.0 / hz, Vector3(15, 1, 0) if d.stage_time < 25.0 else FAR):
+					if f.kind in ["announced", "ended", "started"]:
+						log.append([f.kind, d.stage_time])
+			var kinds: Array = log.map(func(entry): return entry[0])
+			var in_order: bool = kinds.slice(0, 4) == ["announced", "ended", "announced", "started"]
+			_check("%s at %d Hz: a warning whose place stays taken is called off and comes back later" % [on, hz], in_order, str(log))
+			if in_order:
+				_check("%s at %d Hz: called off within 20 s, nothing fell before the ball left, and the second warning is a full one" % [on, hz],
+					log[1][1] < 20.0 and log[3][1] > 25.0 and log[3][1] - log[2][1] >= 5.0 - 0.000001, str(log))
+	# A front the Warden calls while another one blows waits its turn and is not forgotten.
+	var blowing := {"id": "blowing", "kind": "squall", "trigger": {"on": "always"}, "lead_s": 1.0, "live_s": 40.0, "gap_s": 500.0, "event_odds": {}}
+	var called: Dictionary = blowing.duplicate(true)
+	called.merge({"id": "called", "trigger": {"on": "warden_phase", "value": "chunk_1"}, "live_s": 5.0}, true)
+	var d = _director([], [blowing, called])
+	var starts := []
+	for i in 2000:
+		for f in _step(d, H, FAR, Vector3.ZERO, {"warden_phases": ["chunk_1"] if i == 60 else []}):
+			if f.kind == "started":
+				starts.append(f.id)
+	_check("a front the Warden calls comes after the one that blows", starts == ["blowing", "called"], str(starts))
+
+
+# A row somebody calls, that the clock would never pick. Whoever takes its warning back, the call is kept and the event
+# comes later: a place that stays taken, a Warden fight, a Warden that breaks. A push starts its warning and its wait anew.
+func _called_by_hand() -> void:
+	var taken := Vector3(15, 1, 0)
+	for hz in [60, 90, 120]:
+		for why in ["the place stays taken", "a fight", "the Warden breaks"]:
+			var one = _by_hand()
+			var log := []
+			var broke := false
+			while one.stage_time < 70.0:
+				var ball := taken if why == "the place stays taken" and one.stage_time < 25.0 else FAR
+				var extra := {"warden_at": FAR} if why == "a fight" and one.stage_time > 2.0 and one.stage_time < 9.0 else {}
+				if why == "the Warden breaks" and not broke and one.stage_time > 2.0:
+					broke = true
+					one.notify_warden_phase("broken")
+				for f in _step(one, 1.0 / hz, ball, Vector3.ZERO, extra):
+					if f.kind in ["announced", "ended", "started"]:
+						log.append([f.kind, one.stage_time])
+			var kinds: Array = log.map(func(entry): return entry[0])
+			_check("%s at %d Hz: a called event keeps its call and comes later, once" % [why, hz],
+				kinds == ["announced", "ended", "announced", "started", "ended"], str(log))
+		var d = _by_hand()
+		var state: Dictionary = d.park_states()[0]
+		while state.waited_s < 4.0 and d.stage_time < 30.0:
+			_step(d, 1.0 / hz, taken)
+		var pushed: bool = state.holding and d.hold_back("called")
+		var at: float = d.stage_time
+		while state.phase == Director.ANNOUNCED and d.stage_time < 60.0:
+			_step(d, 1.0 / hz, taken)
+		_check("a push while it waits gives the whole warning and the whole wait again at %d Hz" % hz,
+			pushed and d.stage_time - at >= 5.0 + 6.0 - 1.0 / hz, "gave up %.3f s after the push" % (d.stage_time - at))
+		d = _by_hand()
+		state = d.park_states()[0]
+		while state.waited_s < 1.0 and d.stage_time < 30.0:
+			_step(d, 1.0 / hz, taken)
+		d.hold_back("called")
+		var due: float = state.due_s
+		while state.phase == Director.ANNOUNCED and d.stage_time < 60.0:
+			_step(d, 1.0 / hz)
+		_check("and with its place free it comes when that warning ends, on the bar, at %d Hz" % hz,
+			state.phase == Director.LIVE and d.stage_time - due < 1.5 / hz and absf(due / BAR - roundf(due / BAR)) < 0.001,
+			"due %.3f s, came %.3f s" % [due, d.stage_time])
+
+
+func _by_hand():
+	var row := _row("called", "collapse", "natural", 0.1, true)
+	row.trigger.value = 9
+	var d = _director([row])
+	d.trigger_event("called")
+	return d
+
+
 func _held_announcements() -> void:
 	var held_a := _row("held_a")
 	var held_b := _row("held_b")
@@ -767,6 +856,8 @@ func _lifecycle() -> void:
 	facts.append_array(early_end)
 	for i in 600:
 		facts.append_array(_step(d, H, FAR, Vector3.ZERO, {"clock_tier": 2}))
+	# The blocked one has given up by now. Its next try is blocked too, and that is where the teardown finds it.
+	facts.append_array(_until_held(d, "rival", FAR, 2))
 	var persistent_starts := facts.filter(func(f): return f.kind == "started").map(func(f): return f.id)
 	var endings := facts.filter(func(f): return f.kind == "ended" and f.id == "persistent")
 	var teardown: Array = d.end_all()
@@ -778,11 +869,23 @@ func _lifecycle() -> void:
 		and persistent_starts.has("persistent") and persistent_starts.has("dependent") and not persistent_starts.has("rival")
 		and cleanup.size() == 1 and hooks.count(["end", "persistent"]) == 1 and second_teardown.is_empty(),
 		"starts=%s early_end=%s teardown=%s" % [persistent_starts, early_end, teardown.map(func(f): return f.id)])
-	_check("teardown closes capacity-blocked announcement", facts.filter(func(f): return f.kind == "announced" and f.id == "rival").size() == 1
-		and rival_cleanup.size() == 1 and hooks.count(["telegraph", "rival"]) == 1 and hooks.count(["end", "rival"]) == 1
+	var tries := facts.filter(func(f): return f.kind == "announced" and f.id == "rival").size()
+	var given_up := facts.filter(func(f): return f.kind == "ended" and f.id == "rival").size()
+	_check("teardown closes capacity-blocked announcement", tries == given_up + 1 and given_up >= 1
+		and rival_cleanup.size() == 1 and hooks.count(["telegraph", "rival"]) == tries and hooks.count(["end", "rival"]) == tries
 		and hooks.count(["land", "rival"]) == 0 and not persistent_starts.has("rival")
 		and second_teardown.is_empty() and hooks.size() == hooks_after_teardown,
-		"rival ended=%d end_hooks=%d land_hooks=%d second_facts=%d" % [rival_cleanup.size(), hooks.count(["end", "rival"]), hooks.count(["land", "rival"]), second_teardown.size()])
+		"rival announced=%d given_up=%d ended=%d end_hooks=%d land_hooks=%d second_facts=%d" % [tries, given_up, rival_cleanup.size(), hooks.count(["end", "rival"]), hooks.count(["land", "rival"]), second_teardown.size()])
+
+
+# Step until a warned row waits for its place, a minute at most.
+func _until_held(d, id: String, ball: Vector3, tier: int) -> Array:
+	var facts := []
+	for i in roundi(60.0 / H):
+		if d.park_states().any(func(state): return state.row.id == id and state.holding):
+			break
+		facts.append_array(_step(d, H, ball, Vector3.ZERO, {"clock_tier": tier}))
+	return facts
 
 
 func _teardown_announcements() -> void:
@@ -793,9 +896,11 @@ func _teardown_announcements() -> void:
 	var d = _director([held, silent])
 	var hooks := []
 	d.register_family("natural", func(action, row_data, _ctx): hooks.append([action, row_data.id]))
-	var facts := []
-	for i in 300:
+	# Well into its wait for the place, and before it gives up.
+	var facts := _until_held(d, held.id, Vector3(0, 1, 0), 4)
+	for i in 40:
 		facts.append_array(_step(d, H, Vector3(0, 1, 0)))
+	var at_s: float = d.stage_time
 	var teardown: Array = d.end_all()
 	var hook_count := hooks.size()
 	var second: Array = d.end_all()
@@ -808,7 +913,7 @@ func _teardown_announcements() -> void:
 	var ok: bool = announcements.size() == 1 and starts.is_empty() and lands.is_empty() and teardown.size() == 1
 	if teardown.size() == 1:
 		ok = ok and teardown[0].kind == "ended" and teardown[0].id == held.id and teardown[0].outcome == "passed"
-		ok = ok and teardown[0].family == "natural" and absf(teardown[0].time_s - 300 * H) < 0.000001 and teardown[0].row == held
+		ok = ok and teardown[0].family == "natural" and absf(teardown[0].time_s - at_s) < 0.000001 and teardown[0].row == held
 	ok = ok and hooks.count(["telegraph", held.id]) == 1 and hooks.count(["end", held.id]) == 1
 	ok = ok and hooks.count(["land", held.id]) == 0 and hooks.size() == hook_count
 	ok = ok and facts.filter(func(f): return f.id == silent.id).is_empty() and hooks.filter(func(h): return h[1] == silent.id).is_empty()

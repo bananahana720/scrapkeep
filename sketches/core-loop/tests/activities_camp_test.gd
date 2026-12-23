@@ -83,6 +83,21 @@ func _clear_storage(path: String) -> void:
 		dir.remove(folder)
 
 
+func _camp_marks() -> Array:
+	return _game.hud.edge_markers.targets().filter(func(target): return target.get("activity", "") == "enemy_camp")
+
+
+# The corner of the map farthest from `from`: past the distance at which only the Warden is marked.
+func _far_from(from: Vector3, rect: Rect2) -> Vector3:
+	var inner := rect.grow(-6.0)
+	var corners := [inner.position, inner.end, Vector2(inner.position.x, inner.end.y), Vector2(inner.end.x, inner.position.y)]
+	var flat := Vector2(from.x, from.z)
+	corners.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(flat) > b.distance_to(flat))
+	var far := _ground(Vector3(corners[0].x, 0.0, corners[0].y))
+	_report("room to stand clear of the Warden", far.distance_to(from) > EdgeMarkers.WARDEN_NEAR.y, "%.0f m" % far.distance_to(from))
+	return far
+
+
 func _camp(stage: int, kind: String, named: String) -> void:
 	var activities = _game.world.activities
 	var map = _game.ctx.terrain.map()
@@ -95,10 +110,14 @@ func _camp(stage: int, kind: String, named: String) -> void:
 	_report("authored reward", Parts.rows().has(named) and Parts.rarity_of(named) in ["common", "rare"], named)
 	_report("zone reward resolved", s.rule.pay.named == named, str(s.rule.pay))
 	var row := EventKinds.activity_row("enemy_camp")
-	_report("camp signpost row", row.get("word") == "Outpost" and row.get("shape") == "cross" and row.get("motion") == "steady"
+	_report("camp signpost row", row.get("word") == "Outpost" and row.get("shape") == "machine" and row.get("motion") == "steady"
 		and row.get("sound") == "found_chime" and row.get("color") == "amber", str(row))
 	_game.hud._engaged = false
-	var targets: Array = _game.hud.edge_markers.targets().filter(func(target): return target.get("activity", "") == "enemy_camp")
+	var warden: Vector3 = _game.flow.warden.global_position
+	_game.player.reset_to(_ground(warden + Vector3(20.0, 0.0, 0.0)), Vector3.ZERO)
+	_report("no camp marker beside the Warden", _camp_marks().is_empty(), "%d camp targets" % _camp_marks().size())
+	_game.player.reset_to(_far_from(warden, map.play_rect), Vector3.ZERO)
+	var targets := _camp_marks()
 	_report("camp marker", targets.size() == 1 and targets[0].at == s.global_position
 		and EdgeMarkers.marker_color(targets[0]) == EventKinds.activity_color(s.id), "%d camp targets" % targets.size())
 	_report("camp word", s.view.text == "Outpost", s.view.text)

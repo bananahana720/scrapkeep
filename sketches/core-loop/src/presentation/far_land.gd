@@ -26,7 +26,7 @@ const ROWS := {
 	"park_flume": {"land": "plateau", "sky": "morning", "turn": 1, "y": -92.0, "beds": true, "lake": 124.0},
 	"park_pit": {"land": "mine", "sky": "noon", "mined": true},
 	"park_sinkhole": {"sky": "afternoon"},
-	"park_islands": {"land": "high", "sky": "golden", "sea": -32.0, "y": 290.0, "air": 0.00018, "haze": Color(1.05, 1.0, 0.94)},
+	"park_islands": {"land": "high", "sky": "golden", "sea": -32.0, "y": 290.0, "air": 0.00018, "haze": Color(1.05, 1.0, 0.94), "signs": true},
 	"park_crown": {"land": "high", "sky": "dusk", "turn": 1, "sea": -32.0, "y": 290.0, "air": 0.00022, "haze": Color(1.08, 1.02, 0.97), "towers": true},
 	"hole": {"land": "plateau", "sky": "golden", "y": -162.0, "beds": true, "lake": 124.0},
 	"camp": {"land": "plateau", "sky": "evening", "y": -150.0, "beds": true, "home": Vector3(3000.0, 0.0, 3000.0), "sun": LATE},
@@ -49,6 +49,8 @@ var _slices: Array[MeshInstance3D] = []
 var _environment: Environment
 var _seen := []
 var _guests: Array[MeshInstance3D] = []
+# The cloud as it looks to a lens under its top.
+var _inside: MeshInstance3D
 # The clock towers, which only an arena behind the park shows, and what their lights do.
 var _towers: MeshInstance3D
 var _lights: Tween
@@ -139,7 +141,20 @@ func is_ready() -> bool:
 	return not _paints.is_empty()
 
 
+func is_coming() -> bool:
+	return not _bundle.is_empty()
+
+
+# Whether there is still something to load or unpack before it stands.
+func is_pending() -> bool:
+	return not is_ready() and not _bundle.is_empty()
+
+
 func _process(_delta: float) -> void:
+	prepare_frame()
+
+
+func prepare_frame() -> void:
 	if not is_ready():
 		if _bundle.is_empty():
 			return
@@ -262,10 +277,13 @@ func finish() -> void:
 		water.set_shader_parameter("shape_wide", _maps.wide_maps)
 	if _files.has("towers"):
 		_stand_towers()
+	if _files.has("signs"):
+		_stand_signs()
 	if _row.has("sea"):
 		_stand_pillars()
 		var cloud := _sheet("CloudSea", _files.cloud_shader, Vector2(25000, 25000), Vector2i.ZERO, Vector3.ZERO)
 		get_node("CloudSea").mesh = _sea_mesh()
+		_inside_cloud()
 		cloud.render_priority = Material.RENDER_PRIORITY_MIN + 1
 		for paint in _paints:
 			paint.set_shader_parameter("sea_level", _row.sea)
@@ -392,6 +410,23 @@ func _stand_pillars() -> void:
 		_pillars.append([parts[0], parts[1], size, meshes, 2])
 
 
+# Over the whole picture, and only while the lens may be under the top of the cloud.
+func _inside_cloud() -> void:
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2.ONE * 2.0
+	var paint := ShaderMaterial.new()
+	paint.shader = _files.inside_shader
+	paint.render_priority = Material.RENDER_PRIORITY_MAX
+	_inside = MeshInstance3D.new()
+	_inside.name = "CloudInside"
+	_inside.mesh = sheet
+	_inside.material_override = paint
+	_inside.visible = false
+	_always_drawn(_inside)
+	add_child(_inside)
+	_paints.append(paint)
+
+
 func _stand_towers() -> void:
 	var model: Node = _files.towers[0].instantiate()
 	_towers = model.find_child("Towers", true, false)
@@ -405,6 +440,26 @@ func _stand_towers() -> void:
 	add_child(_towers)
 	_paints.append(paint)
 	show_towers(_row.get("towers_shown", false))
+
+
+# What the run has set going, far behind the first lip: a mine's wheel that turns and a thread of falling water.
+func _stand_signs() -> void:
+	for scene: PackedScene in _files.signs:
+		var model := scene.instantiate()
+		for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			view.owner = null
+			view.get_parent().remove_child(view)
+			var paint := ShaderMaterial.new()
+			paint.shader = _files.fall_shader if view.name == "Fall" else _files.sign_shader
+			view.material_override = paint
+			if view.name != "Fall":
+				view.transform = _files.signs_at[int(view.name == "Wheel")]
+				paint.set_shader_parameter("turns", view.name == "Wheel")
+			_always_drawn(view)
+			_slices.append(view)
+			add_child(view)
+			_paints.append(paint)
+		model.free()
 
 
 # The nearer a pillar the finer its mesh. It turns coarse a little farther out than it turned fine.
@@ -430,7 +485,14 @@ func _show_slices() -> void:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera != null:
 		show_levels(camera.global_position)
+		show_inside(camera.global_position)
 		show_slices(camera.get_frustum().slice(2))
+
+
+func show_inside(eye: Vector3) -> void:
+	const CALM_TOP_M := 24.0
+	if is_instance_valid(_inside):
+		_inside.visible = eye.y < _row.sea + CALM_TOP_M
 
 
 func show_slices(sides: Array) -> void:

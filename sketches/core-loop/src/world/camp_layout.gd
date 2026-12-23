@@ -8,6 +8,7 @@ const START := Vector2(5.5, 35.0)
 const PLACES := {
 	"gate": {"at": Vector2(0.0, -71.0), "yaw": 0.0},
 	"table": {"at": Vector2(-13.0, -4.0), "yaw": 16.0},
+	"cradle": {"at": Vector2(-4.4, 0.6), "yaw": 94.0},
 	"fire": {"at": Vector2(-19.5, -13.5), "yaw": 24.0},
 	"wagon": {"at": Vector2(-28.0, -23.5), "yaw": 47.0},
 	"lockers": {"at": Vector2(-41.5, -30.5), "yaw": 52.0},
@@ -23,6 +24,8 @@ const PLACES := {
 	"wreck": {"at": Vector2(-60.0, -50.0), "yaw": 38.0},
 	"slab": {"at": Vector2(11.0, 73.0), "yaw": 171.0},
 	"flatcar": {"at": Vector2(71.5, -36.0), "yaw": 8.0},
+	# Beside the road, its front to the start: the first thing in Camp anybody comes by.
+	"stove": {"at": Vector2(10.5, 18.5), "yaw": -17.0},
 	"generator": {"at": Vector2(-47.0, 9.5), "yaw": 118.0},
 }
 # The old cottonwood by the table: like TREES below, then, in its own metres, where its trunks stand with
@@ -30,8 +33,9 @@ const PLACES := {
 const OLD_TREE := ["cottonwood", -24.5, 3.2, 322.0, 0.9]
 const TRUNKS := [[Vector3(-0.55, 0.0, 0.06), 0.56, 5.0], [Vector3(0.69, 0.0, -0.18), 0.68, 5.0]]
 const BRANCH := Vector3(2.15, 5.7, -6.0)
-# The bulbs run round from the branch over two poles, given with the height the cable hangs at.
-const POLES := [[-12.0, -9.0, 5.4], [-6.2, -1.6, 5.1]]
+# The bulbs run round from the branch over two poles, given with the height the cable hangs at. The second
+# also holds the lamp over the cradle.
+const POLES := [[-12.0, -9.0, 5.4], [-3.75, -1.2, 4.7]]
 const BULB_RUNS := [[0, 1], [1, 2], [2, 0]]
 const BULB_GAP_M := 1.25
 # Who sits where at the table: across from its middle and to which side, in the metres it was drawn in.

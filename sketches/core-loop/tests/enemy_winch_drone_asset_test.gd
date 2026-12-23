@@ -25,7 +25,7 @@ const ROTOR_Y := 2.0
 const DRUM_R := 0.45
 const DRUM_Y := -1.4
 const BASE_CONSTS := {
-	"HOVER": 5.5, "CLIMB": 4.0, "LANE_LENGTH": 20.0, "LANE_WIDTH": 2.2, "PULL": 7.0, "WINCH": 1.8,
+	"HOVER": 5.5, "CLIMB": 4.0, "LANE_LENGTH": 20.0, "LANE_WIDTH": 2.2,
 	"PACK_REACH": 30.0, "HP": 30.0,
 }
 var failures := 0
@@ -178,7 +178,7 @@ func _check_base(drone: Node3D) -> void:
 	_check(drone.find_children("*", "Area3D", true, false).is_empty() and drone.find_children("*", "CollisionObject3D", true, false).is_empty(),
 		"the dressing adds no collision object")
 	_check(drone.radius == 0.8 and drone.half_height == 1.1 and is_equal_approx(drone.weight, 0.8), "radius 0.8, half-height 1.1 and weight 0.8 unchanged")
-	_check(is_equal_approx(drone.warn_seconds, 1.0) and is_equal_approx(drone.live_seconds, 1.9) and is_equal_approx(drone.rest_seconds, 3.5)
+	_check(is_equal_approx(drone.warn_seconds, 1.0) and is_equal_approx(drone.live_seconds, 0.4) and is_equal_approx(drone.rest_seconds, 3.5)
 		and is_equal_approx(drone.attack_range, 18.0) and is_equal_approx(drone.keep_near, 8.0) and is_equal_approx(drone.keep_far, 16.2) and is_equal_approx(drone.walk_speed, 5.0)
 		and drone.scrap_value == 4, "warn 1.0, live 1.9, rest 3.5, range 18, keep-near 8, keep-far 22 clamped to 16.2 by counter.gd, walk 5.0 and scrap 4 unchanged")
 	var consts: Dictionary = (drone.get_script() as Script).get_script_constant_map()

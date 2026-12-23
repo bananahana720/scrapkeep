@@ -41,7 +41,7 @@ func attach(lane: Hazard, floor_body: Node3D) -> void:
 	floor_body.add_child(self)
 	global_position = lane.centre
 	mesh = _strip(lane)
-	lane.painter().paint([], ["stripe", "fill"])
+	lane.hollow_floor()
 	advance(0.0)
 
 
@@ -88,7 +88,6 @@ func _physics_process(delta: float) -> void:
 
 func advance(delta: float) -> void:
 	if is_instance_valid(_lane) and not _lane.is_done():
-		_lane.painter().paint([], ["stripe_motion", "fill"])
 		_since = _lane.age - _lane.warn_seconds
 		_update_beat(_lane.live_fraction() if _lane.is_live() else _lane.warn_fraction())
 	elif _since < 0.0 or _since + delta >= _duration + COOL:

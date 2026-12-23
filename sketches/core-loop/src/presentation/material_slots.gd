@@ -36,6 +36,10 @@ const SLOTS := {
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [2]},
 	"falling_water": {"kind": "resource", "path": "res://assets/materials/highdraft/falling_water.tres", "params": {},
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [1, 3]},
+	"flap_steel": {"kind": "resource", "path": "res://assets/materials/park/flap_steel.tres", "params": {},
+		"triplanar_scale": 0.0, "textures": {}, "worlds": [1]},
+	"flap_concrete": {"kind": "resource", "path": "res://assets/materials/park/flap_concrete.tres", "params": {},
+		"triplanar_scale": 0.0, "textures": {}, "worlds": [1]},
 	"ancient_lens": {"kind": "shader", "shader": "res://assets/materials/wog_signal.gdshader", "params": {"finish_kind": 0},
 		"triplanar_scale": 0.0, "textures": {}, "worlds": [1], "ancient": true, "pattern": "chevron_ribs"},
 }

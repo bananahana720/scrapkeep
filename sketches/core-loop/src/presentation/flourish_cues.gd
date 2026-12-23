@@ -18,7 +18,7 @@ var reward_pending: Callable
 var _played_this_run := {}
 var _earned_in_fight := {}
 var _world_beaten := {}
-var _revealed_worlds := {}
+var _revealed := {}
 var _asked_reveals := {}
 var _after_fight: Array = []
 var _after_clear := ""
@@ -42,7 +42,7 @@ func setup(ctx_ref, player_ref) -> void:
 	events.run_started.connect(func(_class_id: String):
 		_played_this_run.clear()
 		_world_beaten.clear()
-		_revealed_worlds.clear()
+		_revealed.clear()
 		_asked_reveals.clear()
 		_after_fight.clear()
 		_after_clear = ""
@@ -268,22 +268,15 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 		_play(id)
 
 
-func _on_warden_sighted(stage: int) -> void:
-	if ctx.stages == null or ctx.flow == null:
+func _on_warden_sighted(_stage: int) -> void:
+	var warden = ctx.flow.warden if ctx.flow != null else null
+	if not is_instance_valid(warden) or not warden.get("family") is String or not warden.get("variant") is String:
 		return
-	var world: int = ctx.stages.world_of(stage)
-	if _revealed_worlds.has(world):
+	var id := FlourishRows.reveal_of(warden.family, warden.variant)
+	if id == "" or _revealed.has(id) or (player != null and player.has(id)):
 		return
-	var rows := matching_world("warden_reveal", world)
-	if rows.is_empty():
-		return
-	var id := rows[0]
-	if player != null and player.has(id):
-		return
-	var warden = ctx.flow.warden
-	var extra := {"warden": warden} if is_instance_valid(warden) and warden is Node3D else {}
-	_asked_reveals[id] = world
-	_play(id, 0.0, extra)
+	_asked_reveals[id] = true
+	_play(id, 0.0, {"warden": warden})
 
 
 func _on_rescue_completed(quest: String) -> void:
@@ -300,6 +293,8 @@ func _on_rescue_completed(quest: String) -> void:
 	var extra := {}
 	var world_node = ctx.root.get("world") if ctx.root != null else null
 	var rescue = world_node.get("rescue") if world_node != null else null
+	if rescue != null and rescue.has_method("guest_in") and rescue.guest_in(quest) != "":
+		return
 	if rescue != null and rescue.has_method("cage"):
 		var cage = rescue.cage(quest)
 		if cage is Node3D:
@@ -381,12 +376,11 @@ func _on_finished(id: String, skipped: bool) -> void:
 			_played_this_run[next_open] = true
 			_play(next_open)
 	if _asked_reveals.has(id):
-		var world := int(_asked_reveals[id])
 		_asked_reveals.erase(id)
 		var record: Dictionary = player.played.back() if player != null and not player.played.is_empty() else {}
 		var cut := String(record.get("cut", ""))
 		if cut != "expired" and not (cut == "stopped" and float(record.get("s", 0.0)) < SHOWN_SECONDS):
-			_revealed_worlds[world] = true
+			_revealed[id] = true
 	if not _playing.has(id):
 		return
 	var info: Dictionary = _playing.get(id, {})
@@ -459,7 +453,8 @@ func _reduced_motion() -> bool:
 
 
 func _world_beat(id: String, beat: Dictionary, anchors: Dictionary) -> void:
-	if _reduced_motion():
+	var still := _reduced_motion()
+	if still and (beat.get("kind") != "collapse" or FlourishRows.row(id).has("fall")):
 		return
 	match String(beat.get("kind", "")):
 		"slow":
@@ -475,13 +470,17 @@ func _world_beat(id: String, beat: Dictionary, anchors: Dictionary) -> void:
 					if kit == null:
 						return
 				var fall := BrindleFall.new()
-				if crash_spray.is_valid():
+				if crash_spray.is_valid() and not still:
 					fall.landed.connect(crash_spray)
 				anchors.arena.add_child(fall)
 				_world.append(fall)
 				_playing[id]["fall"] = fall
 				if kit != null:
 					anchors["wreck"] = fall.stage_kit(kit, motion, ctx.player.shown_position(), beat.seconds, ctx.root.audio(), Callable())
+				elif still:
+					# Nothing tumbles and the lens stays put. He simply lies where he would have come to rest.
+					anchors["wreck"] = fall.stage(anchors.get("scooter"), ctx.player.shown_position(), beat.seconds, ctx.root.audio())
+					fall.settle()
 				else:
 					fall.stage(anchors.get("scooter"), ctx.player.shown_position(), beat.seconds, ctx.root.audio())
 					anchors["wreck"] = fall.frame_rout(ctx.player.shown_position)

@@ -201,3 +201,22 @@ static func round_f(v: float, places := 3) -> float:
 
 static func vec3_arr(v: Vector3) -> Array:
 	return [round_f(v.x), round_f(v.y), round_f(v.z)]
+
+
+# A selling rack in front of the ball, with the stock it would hang there now.
+static func hang_rack(game: Node, stage := 1):
+	var racks = game.build.racks
+	racks.clear()
+	var at: Vector3 = game.player.shown_position() + Vector3(0.0, 0.0, 40.0)
+	var rack = racks.hang_shop(game.ctx.terrain.drop_point(at.x, at.z, 0.0), Vector3.BACK, stage)
+	racks.step(at + Vector3.UP * 60.0, Vector3.ZERO, 0.0)
+	return rack
+
+
+# The ball's way through one hook in a single step, as the rack sees it.
+static func ram_hook(game: Node, hook, speed := 24.0) -> void:
+	var racks = game.build.racks
+	var way: Vector3 = -hook.get_parent().global_basis.z
+	racks.step(hook.at() - way * 8.0, way * speed, 0.0)
+	racks.step(hook.at(), way * speed, 0.0)
+	racks.step(hook.at() + way * 8.0, way * speed, 0.0)

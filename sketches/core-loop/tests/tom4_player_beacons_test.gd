@@ -2,12 +2,13 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
+const GlideSail := preload("res://src/movement/glide_sail.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Beacon := preload("res://src/core/beacon.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const CraterScenery := preload("res://src/presentation/crater_scenery.gd")
 const Device := preload("res://src/world/device.gd")
-const Fabricators := preload("res://src/build/fabricators.gd")
+const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const BoomTender := preload("res://src/combat/boom_tender.gd")
@@ -58,31 +59,108 @@ static func _visible_raw_primitives(node: Node) -> Array[String]:
 	return bad
 
 
+func _is_sail_hidden_when_closed(sail: Node3D) -> bool:
+	return not sail.visible
+
+
 func _check_player_augments() -> void:
-	var vane_l := PlayerBall._build_aero_vane_mesh(-1.0)
-	var vane_r := PlayerBall._build_aero_vane_mesh(1.0)
-	var spar_r := PlayerBall._build_aero_spar_mesh(1.0)
-	var tip_r := PlayerBall._build_aero_tip_mesh(1.0)
+	var sail := GlideSail.new()
+	var cloth_l := sail.find_child("SailL", true, false).get_node_or_null("SailCloth") as MeshInstance3D
+	var rig_l := sail.find_child("SailL", true, false).get_node_or_null("SailRig") as MeshInstance3D
+	var cloth_r := sail.find_child("SailR", true, false).get_node_or_null("SailCloth") as MeshInstance3D
+	var rig_r := sail.find_child("SailR", true, false).get_node_or_null("SailRig") as MeshInstance3D
+	var draws := sail.find_children("*", "MeshInstance3D", true, false).size()
 	var mast := PlayerBall._build_coiled_mast_mesh(Augments.MOUNT_OFFSET)
 	var coils := PlayerBall._build_insulator_coils_mesh(Augments.MOUNT_OFFSET)
 	var plate := PlayerBall._build_pylon_plate_mesh()
 
-	_t.check("glide aero-vanes are crafted ArrayMeshes with tapered geometry",
-		vane_l is ArrayMesh and vane_r is ArrayMesh and _tri_count(vane_l) >= 24 and _tri_count(vane_r) >= 24,
-		"L=%d R=%d tris" % [_tri_count(vane_l), _tri_count(vane_r)])
-	_t.check("glide aero-vanes carry root spar and wingtip glow ArrayMeshes",
-		spar_r is ArrayMesh and tip_r is ArrayMesh and _tri_count(spar_r) >= 12 and _tri_count(tip_r) >= 12,
-		"spar=%d tip=%d tris" % [_tri_count(spar_r), _tri_count(tip_r)])
+	_t.check("glide sail has two mirrored crafted ArrayMesh wings with at most 4 draws",
+		cloth_l != null and rig_l != null and cloth_r != null and rig_r != null
+		and cloth_l.mesh is ArrayMesh and cloth_r.mesh is ArrayMesh
+		and rig_l.mesh is ArrayMesh and rig_r.mesh is ArrayMesh
+		and draws <= 4 and _tri_count(cloth_l.mesh) == _tri_count(cloth_r.mesh)
+		and is_equal_approx(cloth_l.mesh.get_aabb().end.x, -cloth_r.mesh.get_aabb().position.x),
+		"draws=%d L_tris=%d R_tris=%d" % [draws, _tri_count(cloth_l.mesh), _tri_count(cloth_r.mesh)])
+	var box_r: AABB = cloth_r.mesh.get_aabb()
+	var box_l: AABB = cloth_l.mesh.get_aabb()
+	_t.check("glide sail wings stay at most 2.4 m wide each, rise to tip, sweep back, and taper to a point",
+		GlideSail.WING_LEN <= 2.40 and box_r.size.x <= 2.45 and box_l.size.x <= 2.45
+		and GlideSail.TIP_RISE > 0.0 and GlideSail.TIP_SWEEP > 0.5 and GlideSail.CHORD_TIP <= 0.12,
+		"len=%.2f box_r.x=%.2f rise=%.2f sweep=%.2f tip=%.2f" % [GlideSail.WING_LEN, box_r.size.x, GlideSail.TIP_RISE, GlideSail.TIP_SWEEP, GlideSail.CHORD_TIP])
+	sail.update_sail(false, 0.0, 0.05)
+	var closed_ok := _is_sail_hidden_when_closed(sail)
+	sail.visible = true
+	var planted_rejected := not _is_sail_hidden_when_closed(sail)
+	sail.update_sail(false, 0.0, 0.05)
+	_t.check("glide sail draws nothing when closed (planted visible-while-closed fault rejected)",
+		closed_ok and planted_rejected,
+		"closed_ok=%s planted_rejected=%s" % [str(closed_ok), str(planted_rejected)])
 	_t.check("mounted pylon uses crafted coiled insulator mast and octagonal plate",
 		mast is ArrayMesh and coils is ArrayMesh and plate is ArrayMesh
 		and _tri_count(mast) >= 40 and _tri_count(coils) >= 120 and _tri_count(plate) >= 40,
 		"mast=%d coils=%d plate=%d tris" % [_tri_count(mast), _tri_count(coils), _tri_count(plate)])
 
+	_check_pole_sides([mast, coils, plate, PlayerBall.pylon_rim_mesh()])
+
 	var raw_fin := BoxMesh.new()
 	raw_fin.size = Vector3(2.6, 0.12, 1.5)
 	_t.check("planted trap: raw BoxMesh glide fin rejected by craft predicate",
-		_is_raw_primitive(raw_fin) and not _is_raw_primitive(vane_r),
-		"raw=%s crafted=%s" % [raw_fin.get_class(), vane_r.get_class()])
+		_is_raw_primitive(raw_fin) and not _is_raw_primitive(cloth_r.mesh),
+		"raw=%s crafted=%s" % [raw_fin.get_class(), cloth_r.mesh.get_class()])
+	sail.free()
+
+
+# The pole stands on a wall at y 0. The lens may be in front of that wall, or behind it while the wall is cut away.
+func _check_pole_sides(meshes: Array) -> void:
+	var tris: Array = []
+	for mesh: Mesh in meshes:
+		var faces := mesh.get_faces()
+		for i in range(0, faces.size(), 3):
+			tris.append([faces[i], faces[i + 1], faces[i + 2]])
+	var seen := 0
+	var outside := 0
+	for way in 24:
+		var tilt := deg_to_rad([15.0, 40.0, 75.0][way % 3])
+		var from := Vector3.UP * sin(tilt) + Vector3.RIGHT.rotated(Vector3.UP, TAU * way / 24.0) * cos(tilt)
+		var side := from.cross(Vector3.UP).normalized()
+		for step in 20:
+			for across: float in [-0.5, -0.2, -0.05, 0.1, 0.3]:
+				var hit := _first_hit(tris, Vector3.UP * (0.02 + 0.11 * step) + side * across + from * 5.0, -from)
+				if not hit.is_empty():
+					seen += 1
+					outside += int(hit["front"])
+	_t.check("from in front of the wall the pole shows its outside", seen > 500 and outside >= seen * 0.98,
+		"%d of %d looks" % [outside, seen])
+	var looks := 0
+	var foot := 0
+	var hidden := 0
+	for x in range(-14, 15):
+		for z in range(-14, 15):
+			var at := Vector3(x * 0.05 + 0.003, -2.0, z * 0.05 + 0.007)
+			if Vector2(at.x, at.z).length() > 0.72:
+				continue
+			looks += 1
+			var hit := _first_hit(tris, at, Vector3.UP, true)
+			if not hit.is_empty():
+				hidden += 1
+				foot += int(hit["at"].y < 0.2)
+	_t.check("from behind the wall the pole's foot hides nothing of the ball", foot == 0 and hidden < looks * 0.3,
+		"foot %d, pole %d of %d looks" % [foot, hidden, looks])
+
+
+# The first triangle a look meets; `drawn` skips those turned away, as the renderer does (front faces run clockwise).
+func _first_hit(tris: Array, from: Vector3, dir: Vector3, drawn := false) -> Dictionary:
+	var best := {}
+	var near := INF
+	for tri: Array in tris:
+		var front: bool = (tri[2] - tri[0]).cross(tri[1] - tri[0]).dot(dir) < 0.0
+		if drawn and not front:
+			continue
+		var at: Variant = Geometry3D.ray_intersects_triangle(from, dir, tri[0], tri[1], tri[2])
+		if at != null and from.distance_squared_to(at) < near:
+			near = from.distance_squared_to(at)
+			best = {"at": at, "front": front}
+	return best
 
 
 func _check_beacon_craft() -> void:
@@ -159,12 +237,9 @@ func _check_stations_and_marks_craft() -> void:
 		str(_visible_raw_primitives(dev)))
 	dev.free()
 
-	var chev := Fabricators._crafted_chevron_mesh()
-	_t.check("fabricator chevrons are crafted ArrayMeshes", chev is ArrayMesh and _tri_count(chev) >= 40,
-		"chev=%d tris" % _tri_count(chev))
-	for shape: String in Fabricators.TOPPER_SHAPES.values():
-		var plate: Mesh = Fabricators.SignMeshes.plate(shape, Fabricators.TOPPER_M)
-		_t.check("fabricator sign %s is cut from plate, with edges" % shape,
+	for shape: String in ["diamond", "cross", "star"]:
+		var plate: Mesh = SignMeshes.plate(shape, 2.6)
+		_t.check("sign %s is cut from plate, with edges" % shape,
 			plate is ArrayMesh and _tri_count(plate) >= 40, "%d tris" % _tri_count(plate))
 
 	var mat := Palette.solid(Palette.AMBER)
@@ -197,7 +272,6 @@ func _check_stations_and_marks_craft() -> void:
 func _reset_all() -> void:
 	Beacon.reset_for_tests()
 	Device.reset_for_tests()
-	Fabricators.reset_for_tests()
 	TierMark.reset_for_tests()
 	ArmourMarks.reset_for_tests()
 	BoomTender.reset_for_tests()

@@ -10,8 +10,8 @@ extends SceneTree
 # the top landed in the room at y 30. Its row now faces south (activity_rows "face", park_map.gd)
 # and stands at [42, -96], beyond the reach of a ball launched off the cliff top at speed.
 #
-# Secret spots (secrets.gd FINDS, DOOR and ROOMS) are checked spot by spot from the table, not only the
-# ones this run drew, and on top of the two checks above:
+# Secret spots (secrets.gd FINDS, DOOR and ROOMS, pilot_story.gd PATCH_TRAIL) are checked spot by spot from
+# the tables, not only the ones this run drew, and on top of the two checks above:
 #   mouth the ground out to RUN_M in front of the face never lies more than CLIMB_M below the room's
 #         floor, so a ball rolled at the face neither falls into a slot on the way nor climbs to it.
 #         Two dam spots failed it (26 Oct): the radio's service_ledge face looked across a 24 m slot,
@@ -22,13 +22,15 @@ extends SceneTree
 #
 # Planted: the bend_cache back at its old spot fails both checks; the radio's old service_ledge spot
 # and the seep's old powerhouse spot fail the mouth check; the radio's first slot_fin_far draft, square
-# north beside the fin, fails the side-wall back check.
+# north beside the fin, fails the side-wall back check; a hidden room on the Dam's west rim that faced
+# the canyon, its back to the rim wall, fails the back check.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Activities := preload("res://src/world/activities.gd")
 const Secrets := preload("res://src/core/secrets.gd")
+const PilotStory := preload("res://src/core/pilot_story.gd")
 
 const NEAR_M := 8.0
 const RISE_M := 4.0
@@ -43,6 +45,8 @@ const OLD_LEDGE := {"at": [-184, 488], "face": [0, -1]}
 const OLD_POWERHOUSE := {"at": [120, 488], "face": [0, -1]}
 # The radio's first slot_fin_far draft, its east wall under the fin's crest.
 const FIN_DRAFT := {"at": [44, -243], "face": [0, -1]}
+# The west rim's room across the shelf, 18 m from the canyon's edge.
+const OLD_RIM := {"at": [-224, 304], "face": [1, 0]}
 
 var _t := T.new("park_cache_faces_test")
 
@@ -92,6 +96,8 @@ func _run() -> void:
 			_t.check("planted: the seep's old powerhouse spot fails the mouth check", ramp > CLIMB_M, "%.1f m" % ramp)
 			var fin := _back_rise(game, _front(FIN_DRAFT), _face(FIN_DRAFT), true)
 			_t.check("planted: the radio's slot_fin_far draft fails the side-wall back check", fin > RISE_M, "%.1f m" % fin)
+			var rim := _back_rise(game, _front(OLD_RIM), _face(OLD_RIM), true)
+			_t.check("planted: the west rim's room facing the canyon fails the back check", rim > RISE_M, "%.1f m" % rim)
 		if map_id == "park_flume":
 			var south := Vector2(0.0, 1.0)
 			var north := _rise(game, OLD_BEND - south * 12.0, -south)
@@ -102,6 +108,9 @@ func _run() -> void:
 	var want := Secrets.ROOMS.size() + 1
 	for id in Secrets.FINDS:
 		want += (Secrets.FINDS[id]["spots"] as Array).size()
+	for node: Dictionary in PilotStory.PATCH_TRAIL.values():
+		for map_id in node.get("spots", {}):
+			want += (node["spots"][map_id] as Array).size()
 	_t.eq("every secret spot checked", spots, want)
 	quit(_t.verdict())
 
@@ -139,6 +148,9 @@ func _secret_spots(game, map_id: String) -> int:
 		if f["map"] == map_id:
 			for spot in f["spots"]:
 				rows.append({"name": "%s at %s" % [id, spot["site"]], "at": spot["at"], "face": spot["face"]})
+	for node: Dictionary in PilotStory.PATCH_TRAIL.values():
+		for spot in node.get("spots", {}).get(map_id, []):
+			rows.append({"name": "%s at %s" % [node["id"], spot["site"]], "at": spot["at"], "face": spot["face"]})
 	if Secrets.DOOR["map"] == map_id:
 		rows.append({"name": "timed door", "at": Secrets.DOOR["at"], "face": Secrets.DOOR["face"]})
 	var rule_face: Vector2 = Activities.RULES["cracked_cache"]["face"]

@@ -178,6 +178,16 @@ const GATHER_RADIUS := 4.0
 const GATHER_SECONDS := 4.0
 const GATHER_TICK := 0.2
 const GATHER_KNOCK := 6.0
+# A tag looks this far for its machine, gathers wider than a beacon on the floor, and jumps this far on.
+const TAG_REACH := 6.0
+const TAG_RADIUS := 14.0
+const TAG_JUMP := 18.0
+# A circuit: how many beacons stay, how near counts as over one, what it gives, how long it rests.
+const TRACK_LIVE := 4
+const TRACK_RADIUS := 4.5
+const TRACK_HEIGHT := 6.0
+const TRACK_PUSH := 9.0
+const TRACK_REST := 1.5
 const LINK_NEIGHBOUR_REACH := 9.0
 const LINK_NEIGHBOURS := 2
 const LINK_SECONDS := 4.0
@@ -208,6 +218,65 @@ const FLY_PULL_LEAD := 0.2
 const LEDGER_KNOCK := EventKinds.IMPACT["ledger"]["knock"]
 const CANNON_LANE_REACH := 26.0
 const LANE_DAMAGE := 30.0
+# Sable's wire between two places: how wide, how often and how hard it shocks.
+# A machine Rivet rams aside: how far the bow wave goes, and its clang.
+const RAM_WAVE := 5.0
+const RAM_SOUND := "bat_return_clang"
+const FENCE_WIDTH := 3.0
+const FENCE_TICK := 0.5
+const FENCE_DAMAGE := 16.0
+# A drum filled by rolling: metres for a full one, the speed below which it runs out and how fast, the
+# least that lets go, and how much a full one is worth against a discharge by hand.
+const DRUM_METRES := 90.0
+const DRUM_SLOW := 12.0
+const DRUM_RUNS_OUT := 1.5
+const DRUM_LEAST := 0.35
+const DRUM_FORCE := 1.8
+const TURN_BY_HAND := 0.5
+# The wire as a road: how near the ball has to be, how well it has to point along it, the push, the
+# speed it stops at, and what a jump off it adds along the way and up.
+const WIRE_REACH := 4.0
+const WIRE_ALONG := 0.7
+const WIRE_PUSH := 26.0
+const WIRE_TOP := 40.0
+const WIRE_LEAVE_S := 0.25
+const WIRE_JUMP_ON := 6.0
+const WIRE_JUMP_UP := 9.0
+# Lightning from every place to the slam: how wide each bolt hits, how hard, and how much the slam's
+# own discharge grows with each.
+const CALL_WIDTH := 5.0
+const CALL_DAMAGE := 60.0
+const CALL_FORCE := 0.4
+# A hook this near an old pole leaves no new one.
+const YARD_GAP := 8.0
+# The storm: how often a machine run through lets a discharge go, how
+# strong it is, and the sparks round the ball.
+const STORM_REST := 0.25
+const STORM_FORCE := 0.6
+const STORM_SPARK_S := 0.1
+# Two hooks in a row: how fast the machine flies, for how long at most, how near counts as there,
+# what the crash does, and how long a machine hangs on a wall.
+const BALE_SIZE := 1.8
+const BALE_SPIN := 9.0
+const TIE_SPEED := 38.0
+const TIE_ARC := 0.6
+const TIE_ARC_TOP := 9.0
+const TIE_SECONDS := 2.0
+const TIE_FRESH_S := 3.0
+const TIE_TRAIL_S := 0.08
+const TIE_TOUCH := 0.6
+const TIE_DAMAGE := 34.0
+const TIE_RADIUS := 5.0
+const TIE_KNOCK := 16.0
+const PIN_SECONDS := 6.0
+# A shot that throws the ball on, and what it gives up in reach.
+const KICK_PUSH := 10.0
+const KICK_REACH := 0.55
+# A gun loaded by rolling: metres for a full shot, then damage, width and reach from empty to full.
+const LOAD_METRES := 70.0
+const LOAD_DAMAGE := Vector2(0.4, 4.0)
+const LOAD_WIDTH := Vector2(0.7, 2.4)
+const LOAD_REACH := Vector2(0.6, 2.0)
 const RECOIL_REACH := 16.0
 const RECOIL_DAMAGE := 24.0
 const PLATE_DAMAGE_MIN := 18.0
@@ -357,6 +426,12 @@ const ROCKET_REACH := 4.5
 const ROCKET_MIN := 22.0
 const ROCKET_MAX := 30.0
 const ROCKET_COOLDOWN := 1.0
+# A blast that is ridden goes the ball's own way, always adds speed up to the launch ceiling, and hurts less.
+const RIDE_TAP_S := 0.16
+const RIDE_LIFT := 0.5
+const RIDE_PUSH := 7.0
+const RIDE_COOLDOWN := 0.5
+const RIDE_DAMAGE := 0.6
 
 const CLOAK_SECONDS := 1.5
 const CLOAK_SIGHT := 0.6
@@ -427,6 +502,8 @@ const CLAMP_HURL_BOWL_RADIUS := 2.2
 const CLAMP_HURL_BOWL_DAMAGE := 24.0
 const CLAMP_HURL_BOWL_KNOCK := 22.0
 const CLAMP_HURL_WALL_RADIUS := 1.8
+const CARRY_OFFSET := 3.2
+const CARRY_HIT_GAP := 0.6
 const TARN_BEAT3_LUNGE_M := 6.0
 const TARN_BEAT3_LUNGE_S := 0.25
 const TARN_BEAT3_ARMOR_S := 0.45

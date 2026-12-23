@@ -6,7 +6,8 @@ extends SceneTree
 # PLANT --plant-dead-stacks -> [60 Hz the pressure climbs the chimneys before the annulus commits and vents on that tick]
 # PLANT --plant-short-draw -> [60 Hz the magnet holds high and outboard as the field closes]
 # PLANT --plant-stalled-wave -> [60 Hz the pressure wave leaves the wheels and reaches the marked rim]
-# PLANT --plant-flat-bank -> [the outer arc follows the rising bank and flattens on return]
+# PLANT --plant-standing-sheet -> [no sheet stands higher than 0.3 m on the open floor while the slag ring burns]
+# PLANT --plant-outward-fill -> [the slag ring's stripes gather from its outer edge while it charges]
 
 const OpeningBeat := preload("res://src/boss/opening_beat.gd")
 const Game := preload("res://src/game.gd")
@@ -15,6 +16,9 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Boom := preload("res://src/boss/crane_boom.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
+# Metres across from which a mesh counts as a sheet.
+const SHEET_WIDE_M := 6.0
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("brindle_foundry_test")
@@ -40,7 +44,6 @@ func _run() -> void:
 	Harness.enter(_game, Vector3.FORWARD * 18.0)
 	_boss = _game.boss
 	_boss.set_physics_process(false)
-	await _ring_fit()
 	var motion := MotionPrefs.reduced_motion
 	var guard := FlashGuard.on
 	for hz in [60, 90, 120]:
@@ -54,6 +57,13 @@ func _run() -> void:
 		await _break_crane(hz)
 		_furnace(hz)
 		_boss.exit_arena()
+	MotionPrefs.reduced_motion = false
+	FlashGuard.on = false
+	_dt = 1.0 / Engine.physics_ticks_per_second
+	_boss.enter_arena(Vector3.FORWARD * 18.0)
+	Harness.put_ball(_game, _boss.arena.global_position + Vector3.UP * 40.0)
+	_flat_slag_ring()
+	_boss.exit_arena()
 	MotionPrefs.reduced_motion = motion
 	FlashGuard.on = guard
 	_game.queue_free()
@@ -62,45 +72,70 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _ring_fit() -> void:
-	var ship = _boss.ship
-	var arena = _boss.arena
-	var start: Vector3 = ship.global_position
-	for i in 6:
-		await process_frame
-	var ring := ship.hull.get_node_or_null("WardenRing") as Node3D
-	if not _t.check("the hull carries a posture ring", ring != null):
-		return
-	var arc := ring.get_node("Arc0") as MeshInstance3D
-	var original := arc.mesh
-	for i in 16:
-		ship.move_to(arena.point_at(0.0, 16.0 + 0.08 * i), ship.heading)
-		await process_frame
-	_t.check("the flat floor ring follows the ship without remeshing", original != null and arc.mesh == original
-		and Vector2(ring.global_position.x, ring.global_position.z).distance_to(Vector2(ship.global_position.x, ship.global_position.z)) < 0.1)
-	ship.move_to(arena.point_at(0.0, 41.0), ship.heading)
-	await process_frame
-	await process_frame
-	if T.plant_active("--plant-flat-bank"):
-		arc.mesh = original
-	var bank := arc.get_aabb().size.y
-	var worst := 0.0
-	for strip in ring.find_children("Arc*", "MeshInstance3D", false, false):
-		for vertex in strip.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-			var world: Vector3 = strip.to_global(vertex)
-			worst = maxf(worst, absf(world.y - arena.ground(world) - 0.12))
-	_t.check("every corner of the turned ring follows the bank", worst < 0.01, "max error %.4f" % worst)
-	ship.move_to(start, ship.heading)
-	await process_frame
-	await process_frame
-	_t.check("the outer arc follows the rising bank and flattens on return", bank > 1.0 and arc.get_aabb().size.y < 0.01,
-		"bank %.2f m, floor %.2f m" % [bank, arc.get_aabb().size.y])
-
-
 func _advance(seconds: float) -> void:
 	for i in roundi(seconds / _dt):
 		_boss.advance(_dt)
 		_boss.ship.step_radiators(_dt)
+
+
+# What shows on the arena floor apart from the Warden himself and the lights on the ground.
+func _floor_meshes() -> Array:
+	return _boss.arena.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool:
+		return m.is_visible_in_tree() and m.get_script() != GroundLight and not _boss.ship.is_ancestor_of(m))
+
+
+# The preview, the whole charge and the first half second of the burn: the ring is light on the
+# floor, and whatever wide thing else it lays there stays flat.
+func _flat_slag_ring() -> void:
+	var before := {}
+	for mesh in _floor_meshes():
+		before[mesh] = true
+	_boss.jump_to_phase(2)
+	var slag
+	var seen := {}
+	var tallest := 0.0
+	var tallest_name := "none"
+	var kinds := {}
+	for i in roundi(30.0 / _dt):
+		_advance(_dt)
+		if slag == null:
+			for h in _boss.active_hazards():
+				if h.attack_id == "slag_ring_a":
+					slag = h
+			if slag != null:
+				if T.plant_active("--plant-outward-fill"):
+					slag.gathers = false
+				if T.plant_active("--plant-standing-sheet"):
+					var sheet := MeshInstance3D.new()
+					sheet.mesh = CylinderMesh.new()
+					sheet.mesh.top_radius = slag.r_in
+					sheet.mesh.bottom_radius = slag.r_in
+					sheet.mesh.height = 2.5
+					sheet.position.y = 1.25
+					_boss.arena.add_child(sheet)
+		for mesh: MeshInstance3D in _floor_meshes():
+			if before.has(mesh):
+				continue
+			var box: AABB = mesh.global_transform * mesh.get_aabb()
+			# A sheet is wide: a thrown crate or a falling load is not one.
+			if maxf(box.size.x, box.size.z) < SHEET_WIDE_M:
+				continue
+			seen[mesh] = true
+			var top: float = box.end.y - _boss.arena.global_position.y
+			if top > tallest:
+				tallest = top
+				tallest_name = String(mesh.name)
+		if slag != null:
+			if not slag.is_live():
+				kinds[int(slag.light().get_instance_shader_parameter("fill").y)] = true
+			elif slag.age > slag.warn_seconds + 0.5:
+				break
+	if not _t.check("the slag ring charges and burns", slag != null and slag.is_live()):
+		return
+	_t.check("no sheet stands higher than 0.3 m on the open floor while the slag ring burns", not seen.is_empty() and tallest <= 0.3,
+		"%d wide meshes, tallest %.2f m (%s)" % [seen.size(), tallest, tallest_name])
+	_t.check("the slag ring's stripes gather from its outer edge while it charges", kinds.keys() == [GroundLight.GATHER],
+		"fill kinds %s" % str(kinds.keys()))
 
 
 func _break_crane(hz: int) -> void:

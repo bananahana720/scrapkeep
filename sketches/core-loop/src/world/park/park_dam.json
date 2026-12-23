@@ -14,16 +14,9 @@
   {"id": "apron", "name": "Spillway Apron", "rect": [-760, 220, 860, 540], "grade": "dam_apron"},
   {"id": "pump_yard", "name": "Sunken Pump Yard", "rect": [100, 220, 660, 540], "grade": "dam_pump"}
  ],
- "cable_rows": [
-  {"id": "culvert_cable", "pip": 1, "to": "culvert_chasers", "via": [[-12, 566], [-46, 534], [-90, 486], [-99, 448], [-108, 412], [-134, 389], [-127, 322], [-100, 311], [-64, 281], [-16, 246], [30, 210], [90, 204], [108, 196], [110, 120], [112, 96], [112, 50], [111, -40], [112, -130]]},
-  {"id": "outlet_cable", "pip": 2, "to": "outlet_brutes", "via": [[-10, 569], [-43, 537], [-87, 489], [-96, 451], [-105, 415], [-130, 391], [-124, 325], [-99, 314], [-62, 284], [-14, 249], [32, 213], [91, 207], [111, 199], [114, 122], [121, 108]]},
-  {"id": "ledge_cable", "pip": 3, "to": "ledge_lobbers", "via": [[-8, 572], [-42, 538], [-86, 490], [-95, 452], [-128, 458], [-163, 462]]},
-  {"id": "bench_cable", "pip": 4, "to": "dropship_winches", "via": [[10, 569], [48, 552], [100, 549], [150, 553], [172, 520], [184, 498], [181, 474]]},
-  {"id": "powerhouse_cable", "pip": 5, "to": "powerhouse_trappers", "via": [[12, 566], [46, 548], [76, 540]]}
- ],
  "rib_detour_m": 330.0,
  "outer_places": 5,
- "landmark": {"id": "spillway_dam", "kind": "dam", "at": [0, 620], "size": [120, 120, 320], "yaw_deg": 180, "recipe": "landmark_dam", "budget": "hero_landmark", "sight_top": [0, 141, 640], "sight_share": 0.8, "beacon": [0, 575], "reach_m": 30, "warden": {"family": "reactor", "mounting": "dam_face", "anchor": [0, 22, 590], "path": [], "hardpoints": 3, "hardpoint_offsets": [[0, 1.6, 0], [-10, 0, 0], [10, 0, 0]], "harpoon_anchor": true}, "bay_dock": {"at": [0, 467], "facing_deg": 0}, "gate_slots": [{"at": [-16, 562], "facing_deg": 0, "one_way": true}, {"at": [0, 562], "facing_deg": 0, "one_way": true}, {"at": [16, 562], "facing_deg": 0, "one_way": true}], "light": "ancient_beam", "music": "landmark_hum", "fragment": "dam_dedication_plaque"},
+ "landmark": {"id": "spillway_dam", "kind": "dam", "at": [0, 620], "size": [120, 120, 320], "yaw_deg": 180, "recipe": "landmark_dam", "budget": "hero_landmark", "sight_top": [0, 141, 640], "sight_share": 0.8, "beacon": [0, 575], "reach_m": 30, "goal_stops": [{"at": [120, 400], "until": [90, 370, 150, 520]}, {"at": [0, 560], "until": [-90, 480, 30, 615]}], "warden": {"family": "reactor", "mounting": "dam_face", "anchor": [0, 22, 590], "path": [], "hardpoints": 3, "hardpoint_offsets": [[0, 1.6, 0], [-10, 0, 0], [10, 0, 0]], "harpoon_anchor": true}, "bay_dock": {"at": [0, 467], "facing_deg": 0}, "gate_slots": [{"at": [-16, 562], "facing_deg": 0, "one_way": true}, {"at": [0, 562], "facing_deg": 0, "one_way": true}, {"at": [16, 562], "facing_deg": 0, "one_way": true}], "light": "ancient_beam", "music": "landmark_hum", "fragment": "dam_dedication_plaque"},
  "waymarks": ["drop_in", "domes_camp", "landmark"],
  "routes": [
   {"id": "headrace_run", "from": "drop_in", "to": "headrace_drop_2", "via": ["intake_deck", "intake_chute", "headrace_drop_1", "headrace"]},
@@ -121,27 +114,26 @@
   {"id": "canal_lips", "element": "grind_line", "landform": "canal", "society": "dam_era", "at": [170, 380], "y": null, "size": [120, 3, 8], "yaw_deg": 0, "verb": "grind", "ride_fact": "ride_grapple_line", "home": "", "recipe": "dam_canal_lips", "fit": "drape", "stamp": "ridge", "hole": false, "budget": "landform", "routes": ["canal_run"], "fragment": "dam_era_canal_headworks"},
   {"id": "east_haul_road", "element": "drop", "landform": "mesa_rim", "society": "dam_era", "at": [135, 330], "y": null, "size": [220, 1, 110], "yaw_deg": 180, "verb": "drop", "ride_fact": "ride_drop", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": ["canal_run"], "fragment": "dam_era_haul_sign"},
   {"id": "east_abutment", "element": "ledge", "landform": "dam_face", "society": "dam_era", "at": [170, 585], "y": null, "size": [60, 16, 50], "yaw_deg": 180, "verb": "roll", "ride_fact": "ride_ledge", "home": "", "recipe": "dam_east_abutment", "fit": "drape", "stamp": "ramp", "hole": false, "budget": "landform", "routes": ["crest_line"], "fragment": ""},
+  {"id": "abutment_corner", "element": "ground", "landform": "mesa_rim", "society": "dam_era", "at": [197.55, 585], "y": null, "size": [60, 16, 5], "yaw_deg": 180, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "abutment_rise", "element": "ground", "landform": "mesa_rim", "society": "dam_era", "at": [154.25, 627.75], "y": null, "size": [28.5, 16, 24.5], "yaw_deg": 270, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "abutment_shelf", "element": "ground", "landform": "mesa_rim", "society": "dam_era", "at": [184.75, 627.75], "y": null, "size": [24.5, 16, 31.5], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "works_footing", "element": "ground", "landform": "mesa_rim", "society": "dam_era", "at": [75, 626], "y": null, "size": [20, 14, 56], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "eye_fall_spire_west", "element": "elevated_line", "landform": "river_canyon", "society": "none", "at": [-120, 245], "y": null, "size": [30, 24, 30], "yaw_deg": 0, "verb": "roll", "ride_fact": "ride_ledge", "home": "", "recipe": "dam_eye_fall_spire_west", "fit": "drape", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "apron_yard_bowl", "element": "ground", "landform": "dry_wash", "society": "none", "at": [0, 432], "y": null, "size": [48, 5, 116], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "bowl", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "apron_kicker", "element": "kicker", "landform": "dry_wash", "society": "none", "at": [0, 476], "y": null, "size": [20, 0, 26], "yaw_deg": 0, "verb": "launch", "ride_fact": "kicker_launch", "home": "", "recipe": "dam_apron_kicker", "fit": "drape", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "apron_kicker_ramp", "element": "ground", "landform": "dry_wash", "society": "none", "at": [0, 476], "y": null, "size": [20, 3, 26], "yaw_deg": 180, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "plunge_pool", "element": "bowl", "landform": "dam_face", "society": "dam_era", "at": [-85, 515], "y": null, "size": [110, 8, 110], "yaw_deg": 0, "verb": "bank", "ride_fact": "ride_bowl", "home": "", "recipe": "dam_plunge_pool", "fit": "drape", "stamp": "bowl", "hole": false, "budget": "landform", "routes": ["pool_floor", "pool_rim", "ledge_drop", "west_bank_run"], "fragment": ""},
   {"id": "toe_apron", "element": "bank", "landform": "dam_face", "society": "dam_era", "at": [0, 520], "y": null, "size": [160, 2, 140], "yaw_deg": 0, "verb": "bank", "ride_fact": "ride_bowl", "home": "", "recipe": "scatter", "stamp": "bowl", "hole": false, "budget": "landform", "routes": ["face", "powerhouse_floor", "roof_ramp_line"], "fragment": ""},
-  {"id": "powerhouse", "element": "ledge", "landform": "dam_face", "society": "dam_era", "at": [120, 515], "y": null, "size": [60, 20, 40], "yaw_deg": 0, "verb": "roll", "ride_fact": "ride_ledge", "home": "powerhouse_trappers", "recipe": "dam_powerhouse", "fit": "drape", "stamp": "plateau", "hole": false, "budget": "landform", "routes": ["powerhouse_floor", "roof_ramp_line", "lip_run"], "fragment": "dam_era_powerhouse_log"},
-  {"id": "powerhouse_stair", "element": "ground", "landform": "dam_face", "society": "dam_era", "at": [120, 455], "y": null, "size": [60, 20, 16], "yaw_deg": 180, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": ["powerhouse_floor", "roof_ramp_line"], "fragment": ""},
-  {"id": "powerhouse_roof_ramp", "element": "bank", "landform": "dam_face", "society": "dam_era", "at": [92, 515], "y": null, "size": [60, 2, 16], "yaw_deg": 0, "verb": "bank", "ride_fact": "ride_bowl", "home": "", "recipe": "scatter", "stamp": "bowl", "hole": false, "budget": "detail", "routes": ["roof_ramp_line"], "fragment": ""},
+  {"id": "powerhouse", "element": "ledge", "landform": "dam_face", "society": "dam_era", "at": [120, 515], "y": null, "size": [60, 20, 40], "yaw_deg": 0, "verb": "roll", "ride_fact": "ride_ledge", "home": "", "recipe": "", "stamp": "", "hole": false, "budget": "landform", "routes": ["powerhouse_floor", "roof_ramp_line", "lip_run"], "fragment": "dam_era_powerhouse_log"},
+  {"id": "powerhouse_roof_ramp", "element": "bank", "landform": "dam_face", "society": "dam_era", "at": [76, 515], "y": null, "size": [34, 2, 16], "yaw_deg": 0, "verb": "bank", "ride_fact": "ride_bowl", "home": "powerhouse_trappers", "recipe": "scatter", "stamp": "bowl", "hole": false, "budget": "detail", "routes": ["roof_ramp_line"], "fragment": ""},
   {"id": "toe_vent_pits", "element": "bowl", "landform": "dam_face", "society": "ancient", "at": [182, 440], "y": null, "size": [34, 3, 34], "yaw_deg": 0, "verb": "bank", "ride_fact": "ride_bowl", "home": "", "recipe": "", "stamp": "bowl", "hole": false, "budget": "park_large", "routes": [], "fragment": "ancient_vent_plate"},
   {"id": "dam_face_quarter", "element": "bank", "landform": "dam_face", "society": "dam_era", "at": [0, 627.5], "y": null, "size": [25, 30, 400], "yaw_deg": 180, "verb": "bank", "ride_fact": "ride_bowl", "home": "", "recipe": "scatter", "stamp": "ramp", "hole": false, "budget": "landform", "routes": ["face", "powerhouse_floor", "roof_ramp_line"], "fragment": ""},
   {"id": "gate_piers", "element": "anchor_field", "landform": "dam_face", "society": "dam_era", "at": [0, 605], "y": null, "size": [10, 8, 44], "yaw_deg": 0, "verb": "swing", "ride_fact": "", "home": "", "recipe": "anchor_timber", "stamp": "", "hole": false, "budget": "detail", "routes": ["face", "powerhouse_floor", "roof_ramp_line"], "fragment": ""},
   {"id": "gate_row_apron", "element": "bank", "landform": "dam_face", "society": "dam_era", "at": [0, 540], "y": null, "size": [30, 2, 60], "yaw_deg": 0, "verb": "bank", "ride_fact": "ride_bowl", "home": "", "recipe": "scatter", "stamp": "bowl", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
   {"id": "window_skirt", "element": "bank", "landform": "slickrock", "society": "none", "at": [-29, 463], "y": null, "size": [18, 3.25, 17], "yaw_deg": -20, "verb": "pump", "ride_fact": "ride_bowl", "home": "culvert_chasers", "recipe": "", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "race_bank", "element": "bank", "landform": "slickrock", "society": "none", "at": [36, 508], "y": null, "size": [34, 4.1, 31], "yaw_deg": -32, "verb": "pump", "ride_fact": "ride_bowl", "home": "culvert_chasers", "recipe": "", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-  {"id": "race_shelf", "element": "ledge", "landform": "mesa_rim", "society": "none", "at": [50, 540], "y": null, "size": [17, 7.1, 28], "yaw_deg": 14, "verb": "bank", "ride_fact": "ride_ledge", "home": "ledge_lobbers", "recipe": "flume_bent_32", "edge_kit": "sluice_trestle", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-  {"id": "sluice_terrace", "element": "ledge", "landform": "mesa_rim", "society": "none", "at": [71, 534], "y": null, "size": [33, 10.4, 45], "yaw_deg": -24, "verb": "roll", "ride_fact": "ride_ledge", "home": "ledge_lobbers", "recipe": "flume_bent_32", "edge_kit": "sluice_trestle", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-  {"id": "outfall_foot", "element": "ledge", "landform": "mesa_rim", "society": "none", "at": [55, 583], "y": null, "size": [48, 7.4, 57], "yaw_deg": 22, "verb": "bank", "ride_fact": "ride_ledge", "home": "ledge_lobbers", "recipe": "flume_bent_32", "edge_kit": "sluice_trestle", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-  {"id": "outfall_drum", "element": "ledge", "landform": "mesa_rim", "society": "none", "at": [52, 580], "y": null, "size": [25, 14.7, 36], "yaw_deg": -6, "verb": "roll", "ride_fact": "ride_ledge", "home": "ledge_lobbers", "recipe": "flume_bent_32", "edge_kit": "sluice_trestle", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-  {"id": "outfall_spur", "element": "ledge", "landform": "mesa_rim", "society": "none", "at": [80, 585], "y": null, "size": [68, 15.6, 40], "yaw_deg": -21, "verb": "bank", "ride_fact": "ride_ledge", "home": "ledge_lobbers", "recipe": "flume_bent_32", "edge_kit": "sluice_trestle", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-  {"id": "outfall_crown", "element": "ledge", "landform": "mesa_rim", "society": "none", "at": [92, 601], "y": null, "size": [44, 14.9, 36], "yaw_deg": 18, "verb": "roll", "ride_fact": "ride_ledge", "home": "ledge_lobbers", "recipe": "flume_bent_32", "edge_kit": "sluice_trestle", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "race_shelf", "element": "ledge", "landform": "mesa_rim", "society": "none", "at": [46, 522], "y": null, "size": [17, 7.1, 28], "yaw_deg": 14, "verb": "bank", "ride_fact": "ride_ledge", "home": "ledge_lobbers", "recipe": "flume_bent_32", "edge_kit": "sluice_trestle", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "sluice_terrace", "element": "ledge", "landform": "mesa_rim", "society": "none", "at": [73, 516], "y": null, "size": [33, 10.4, 45], "yaw_deg": -24, "verb": "roll", "ride_fact": "ride_ledge", "home": "ledge_lobbers", "recipe": "flume_bent_32", "edge_kit": "sluice_trestle", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "west_fan", "element": "bank", "landform": "slickrock", "society": "none", "at": [-54, 537], "y": null, "size": [34, 5.2, 32], "yaw_deg": 28, "verb": "pump", "ride_fact": "ride_bowl", "home": "culvert_chasers", "recipe": "", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "west_break", "element": "ledge", "landform": "mesa_rim", "society": "none", "at": [-50, 581], "y": null, "size": [56, 11.8, 35], "yaw_deg": 15, "verb": "bank", "ride_fact": "ride_ledge", "home": "ledge_lobbers", "recipe": "flume_bent_32", "edge_kit": "sluice_trestle", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "west_saddle", "element": "ledge", "landform": "mesa_rim", "society": "none", "at": [-45, 597], "y": null, "size": [32, 7.8, 42], "yaw_deg": -17, "verb": "roll", "ride_fact": "ride_ledge", "home": "ledge_lobbers", "recipe": "flume_bent_32", "edge_kit": "sluice_trestle", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
@@ -172,22 +164,21 @@
  "home_rows": [
   {"id": "culvert_chasers", "enemy": "chaser", "site": "canal_chase_floor", "landform": "canal", "advantage": "A chaser's lunge lane is a straight 11 m strip (chaser.gd:14), and the headrace floor is the park's longest straight.", "counter": "Take the canal wall: the lane lies on the floor, and dropping back off the wall lands a ram on the wind-up.", "reinforce": {"from_tier": 1, "every_s": 25.0, "max_alive": 5, "pack": "run_down"}, "break": {"by": "ram", "hp": 60.0, "scrap": 12}, "stops_kind": true, "dormant": false, "post": {"at": [139, -140], "yaw_deg": 180}},
   {"id": "ledge_lobbers", "enemy": "lobber", "site": "lobber_ledge", "landform": "mesa_rim", "advantage": "From the west wall's ledge, a lobber leads every held line across the plunge pool and the west toe (75 m range, lobber.gd:12).", "counter": "Change line under the shell, or ride the ledge itself and slam them off it.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 4, "pack": "grounded"}, "break": {"by": "slam", "hp": 80.0, "scrap": 14}, "stops_kind": true, "dormant": false, "post": {"at": [-188, 456], "yaw_deg": 180}},
-  {"id": "powerhouse_trappers", "enemy": "mag_trapper", "site": "powerhouse", "landform": "dam_face", "advantage": "The toe apron is flat and a ball off a drop arrives light; a pit there bends a light line toward the plunge pool.", "counter": "Grow past the pit's rating and roll straight through, or jump the disc and shatter it (mag_trapper.gd:6-9).", "reinforce": {"from_tier": 2, "every_s": 35.0, "max_alive": 3, "pack": "grounded"}, "break": {"by": "smash", "hp": 90.0, "scrap": 16}, "stops_kind": true, "dormant": false},
-  {"id": "outlet_brutes", "enemy": "plated_brute", "site": "stoplog_sill", "landform": "canal", "advantage": "The gantry stands in the pond before the timbers, where a ball slows to line up its hit, and a brute's 6 m slam ring (plated_brute.gd:12) covers the bay beside it.", "counter": "Break the timbers: the pond takes the gantry with it. Or ram it on the way in.", "reinforce": {"from_tier": 2, "every_s": 45.0, "max_alive": 2, "pack": "elite"}, "break": {"by": "ram", "hp": 140.0, "scrap": 20}, "stops_kind": true, "dormant": false, "post": {"at": [140, 87], "yaw_deg": 180}},
+  {"id": "powerhouse_trappers", "enemy": "mag_trapper", "site": "powerhouse_roof_ramp", "landform": "dam_face", "advantage": "The toe apron is flat and a ball off a drop arrives light; a pit there bends a light line toward the plunge pool.", "counter": "Grow past the pit's rating and roll straight through, or jump the disc and shatter it (mag_trapper.gd:6-9).", "reinforce": {"from_tier": 2, "every_s": 35.0, "max_alive": 3, "pack": "grounded"}, "break": {"by": "smash", "hp": 90.0, "scrap": 16}, "stops_kind": true, "dormant": false},
+  {"id": "outlet_brutes", "enemy": "plated_brute", "site": "stoplog_sill", "landform": "canal", "advantage": "The gantry stands in the pond before the timbers, where a ball slows to line up its hit, and a brute's 6 m slam ring (plated_brute.gd:12) covers the bay beside it.", "counter": "Break the timbers: the pond takes the gantry with it. Or ram it on the way in.", "reinforce": {"from_tier": 2, "every_s": 45.0, "max_alive": 2, "pack": "elite"}, "break": {"by": "ram", "hp": 140.0, "scrap": 20}, "stops_kind": true, "dormant": false, "post": {"at": [137, 87], "yaw_deg": 180}},
   {"id": "dropship_winches", "enemy": "winch_drone", "site": "east_bench_flats", "landform": "slickrock", "advantage": "The dropship's drones hover 5.5 m over bare bench rock (winch_drone.gd:13), out of ram reach, and winch a ball crossing to the canal lips toward the crew.", "counter": "Hold 19 m/s across the bench and the cable snaps (winch_drone.gd:20); the canal lips' grind carries that speed, and a jump snaps it too.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 3, "pack": "elite"}, "break": {"by": "damage", "hp": 70.0, "scrap": 14}, "stops_kind": true, "dormant": true, "post": {"at": [181, 461], "yaw_deg": -90}}
  ],
  "contraption_rows": [
-  {"id": "rim_zip", "kind": "cable", "site": "east_haul_road", "recipe": "gauge", "finish": "sluice", "from": [110, 53.2, 300], "to": [60, 19.5, 533], "radius": 4.0, "floor": 18.0},
+  {"id": "rim_zip", "kind": "cable", "site": "east_haul_road", "recipe": "gauge", "finish": "sluice", "from": [110, 53.2, 300], "to": [60, 19.5, 533], "radius": 4.0, "floor": 18.0, "sag_m": 1.5},
+  {"id": "ledge_cable", "kind": "cable", "site": "lobber_ledge", "recipe": "gauge", "finish": "sluice", "from": [-178, 25.2, 462], "to": [-52, 6.5, 526], "radius": 4.0, "floor": 26.0, "sag_m": 1.5},
   {"id": "crest_trebuchet", "kind": "launcher", "site": "east_abutment", "recipe": "trebuchet", "style": "trebuchet", "at": [192, 548], "radius": 3.5, "target": [40, 101.5, 650], "floor": 30.0, "min_flight": 3.2, "charge": 4.0},
-  {"id": "pool_geyser", "kind": "launcher", "site": "plunge_pool", "recipe": "geyser_vent", "style": "geyser", "at": [-110, 540], "radius": 3.5, "target": [-30, 32, 584], "floor": 16.0, "min_flight": 2.2, "charge": 3.0},
-  {"id": "spray_thermal", "kind": "thermal", "site": "toe_apron", "recipe": "geyser_vent", "finish": "sluice", "at": [-40, 520], "radius": 6.0, "height": 60.0},
-  {"id": "gallery_valve", "kind": "valve", "site": "service_ledge", "recipe": "gauge", "at": [-190, 535], "door": {"at": [-167, 545], "size": [12, 6, 1], "turn": 0.6}, "cache": {"at": [-196, 548]}, "codex": {"id": "spillway_gallery_cache", "title": "Spillway gallery cache", "category": "world", "name": "Spillway gallery cache", "hint": "A gauge on the service ledge ticks toward a sealed gallery."}},
+  {"id": "pool_geyser", "kind": "launcher", "site": "plunge_pool", "recipe": "geyser_vent", "style": "geyser", "at": [-110, 540], "radius": 3.5, "target": [-51, 12.9, 576], "floor": 16.0, "min_flight": 2.2, "charge": 3.0},
+  {"id": "gallery_valve", "kind": "valve", "site": "service_ledge", "recipe": "gauge", "at": [-190, 535], "door": {"at": [-180, 550], "size": [12, 6, 1], "turn": 0.6}, "cache": {"at": [-177, 554.5]}, "codex": {"id": "spillway_gallery_cache", "title": "Spillway gallery cache", "category": "world", "name": "Spillway gallery cache", "hint": "A gauge on the service ledge ticks toward a sealed gallery."}},
   {"id": "slot_bulkhead", "kind": "cracked_wall", "site": "corkscrew_slot", "recipe": "gauge", "finish": "sluice", "at": [20, 30], "size": [10, 8, 1.4], "turn": 0.25, "break_at_cruise": true, "model": "world_one/slot_bulkhead", "wreck": "world_one/slot_bulkhead_broken", "stays": ["BulkheadFrame"]},
-  {"id": "service_lift", "kind": "lift", "site": "lobber_ledge", "recipe": "lift_platform", "at": [-185, 432], "radius": 4.5, "rise": 24.0, "charge": 3.2, "offset": 0.0},
+  {"id": "service_lift", "kind": "lift", "site": "lobber_ledge", "recipe": "lift_platform", "at": [-185, 435], "radius": 4.5, "rise": 24.0, "charge": 3.2, "offset": 0.0},
   {"id": "culvert_glaze", "kind": "glaze", "site": "headrace", "recipe": "geyser_vent", "finish": "sluice", "strips": [[128, -35, 0, 140, 11, 16.5]], "push": 6.0, "cap": 30.0, "sheen": true},
-  {"id": "apron_sluice", "kind": "sluice_valve", "site": "toe_apron", "recipe": "gauge", "finish": "sluice", "at": [66, 494], "lane": {"from": [66, 504], "to": [66, 572], "half_width": 5.0, "reach": 4.0}, "charge": 16.0, "price": 20},
-  {"id": "pump_yard_sluice", "kind": "sluice_valve", "site": "east_bench_flats", "recipe": "gauge", "finish": "sluice", "at": [176, 492], "lane": {"from": [172, 478], "to": [138, 478], "half_width": 7.0, "reach": 7.0}, "charge": 14.0, "price": 20},
-  {"id": "apron_overlook_geyser", "kind": "launcher", "site": "toe_apron", "recipe": "geyser_vent", "style": "geyser", "at": [84, 448], "radius": 3.5, "target": [120, 22.0, 515], "floor": 18.0, "min_flight": 2.0, "charge": 3.0}
+  {"id": "apron_overlook_geyser", "kind": "launcher", "site": "toe_apron", "recipe": "geyser_vent", "style": "geyser", "at": [84, 448], "radius": 3.5, "target": [120, 22.0, 515], "floor": 18.0, "min_flight": 2.0, "charge": 3.0},
+  {"id": "bend_cable", "kind": "cable", "site": "powerhouse", "recipe": "gauge", "finish": "sluice", "from": [120.0, 27.0, 537.0], "to": [113.0, 35.0, 562.0], "radius": 3.0, "floor": 24.0, "hung": true}
  ],
  "weather_rows": [
   {"id": "dawn_still", "kind": "clear", "trigger": {"on": "always"}, "lead_s": 0.0, "live_s": 0.0, "gap_s": 0.0, "fog": {"density": 0.0006, "color": "#a3bdd0"}, "sky": "clear", "sound": "canyon_dawn_bed", "event_odds": {}, "handling": "none"},
@@ -197,11 +188,10 @@
   {"id": "domes_camp", "activity": "enemy_camp", "site": "headrace_step_1", "at": [114, -262], "pack": ["mag_trapper", "chaser", "chaser"], "pay": {"rarities": ["common"]}, "alts": [{"activity": "enemy_camp", "pack": ["mag_trapper", "chaser", "mag_trapper"]}]},
   {"id": "rim_cache", "activity": "cracked_cache", "site": "west_rim_bench", "at": [-210, 400], "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "bench_altar", "activity": "ambush_altar", "site": "corkscrew_slot", "at": [0, -176], "pack": [], "pay": {"rarities": ["common", "rare"]}, "alts": [{"activity": "hauler_bounty", "pack": []}]},
-  {"id": "shelf_relay", "activity": "hold_the_relay", "site": "shelf_rise", "at": [-24, -312], "pack": [], "pay": {"rarities": ["common", "rare"]}},
-  {"id": "incline_cache", "activity": "cracked_cache", "site": "construction_incline", "at": [-44, 255], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
+  {"id": "incline_cache", "activity": "cracked_cache", "site": "construction_incline", "at": [6, 436], "face": [-0.1, -0.995], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
  ],
  "rescue_rows": [
-  {"id": "rivet_cage", "site": "headrace_step_1", "at": [142, -316], "face": [-1, 0], "quest": "rivet", "pilot": "runner_gunner", "prompt": "free the runner"}
+  {"id": "rivet_cage", "quiet_until": "headrace_pigs", "site": "headrace_step_1", "at": [142, -316], "face": [-1, 0], "quest": "rivet", "pilot": "runner_gunner", "prompt": "free the machinist"}
  ],
  "sunk_rows": [
   {"id": "headrace_skin", "rect": [107, -248, 42, 466], "drop_m": 6},
@@ -357,7 +347,6 @@
   {"at": [74,-452], "up_deg": -84.5, "wall_m": 31.9, "notch_m": 1.9, "wide_m": 21.1, "cone_m": 4.6, "bend": false},
   {"at": [-224,640], "up_deg": -56.9, "wall_m": 32, "notch_m": 0.2, "wide_m": 8, "cone_m": 6.5, "bend": false},
   {"at": [-38,-346], "up_deg": -180, "wall_m": 32.7, "notch_m": 1, "wide_m": 8.6, "cone_m": 4.6, "bend": false},
-  {"at": [244,720], "up_deg": 101.4, "wall_m": 31.9, "notch_m": 4.8, "wide_m": 18.6, "cone_m": 3.4, "bend": false},
   {"at": [262,520], "up_deg": 111.4, "wall_m": 32, "notch_m": 4, "wide_m": 9.5, "cone_m": 3.3, "bend": false},
   {"at": [-78,158], "up_deg": 169.9, "wall_m": 27.6, "notch_m": 1.2, "wide_m": 17.6, "cone_m": 4.9, "bend": false},
   {"at": [-224,676], "up_deg": -84.6, "wall_m": 32, "notch_m": 4.2, "wide_m": 20.2, "cone_m": 6.5, "bend": false},
@@ -472,26 +461,32 @@
  "wear_rows": [
   {"id": "west_rim_exit", "points": [[-7.0, 205.0], [-7.7, 215.2], [-10.9, 225.5], [-16.6, 235.8], [-24.8, 246.0], [-35.4, 256.2], [-48.4, 266.5], [-64.0, 276.8], [-82.0, 287.0]], "width_m": 5.6},
   {"id": "headrace_lane", "points": [[128, -455], [128, -400], [128, -330], [128, -262], [128, -180], [128, -105], [128, 0], [128, 55], [128, 150], [128, 215]], "width_m": 7.2},
-  {"id": "shelf_relay_spur", "points": [[72, -272], [36, -292], [-4, -306], [-24, -312]], "width_m": 5.5},
   {"id": "lip_powerhouse_lane", "points": [[128, 215], [130, 262], [132, 320], [133, 378], [133, 450]], "width_m": 6.5},
   {"id": "corkscrew_slot_lane", "points": [[126, -330], [112, -275], [84, -256], [46, -251], [14, -205], [10.0, -155.0], [18.0, -65.0], [18.0, 25.0], [14.0, 100.0], [4.0, 150.0]], "width_m": 6.0},
   {"id": "incline_apron_lane", "points": [[0.0, 205.0], [-10.0, 255.0], [-24.0, 305.0], [-32.0, 355.0], [-24.0, 405.0], [-8.0, 455.0], [0.0, 505.0], [0.0, 555.0]], "width_m": 7.5},
   {"id": "east_haul_bench_lane", "points": [[8.0, 205.0], [38.0, 248.0], [82.0, 276.0], [132.0, 278.0], [176.0, 264.0], [206.0, 250.0]], "width_m": 5.8},
-  {"id": "east_haul_drop_lane", "points": [[120.0, 285.0], [136.0, 338.0], [148.0, 398.0], [154.0, 458.0], [142.0, 515.0], [92.0, 545.0], [32.0, 560.0]], "width_m": 6.2}
+  {"id": "east_haul_drop_lane", "points": [[120.0, 285.0], [136.0, 338.0], [148.0, 398.0], [154.0, 458.0], [154.0, 520.0], [142.0, 566.0], [112.0, 586.0], [72.0, 588.0], [32.0, 580.0]], "width_m": 6.2}
  ],
  "ring_rows": [
-  {"id": "ring_line", "kind": "line", "at": [128, 140], "heading_deg": 5},
-  {"id": "ring_repair", "kind": "repair", "at": [131, 378], "heading_deg": 3}
+  {"id": "gift_canal", "kind": "gift", "at": [128, 15], "heading_deg": 0, "always": "double_feed"},
+  {"id": "ring_line", "kind": "line", "at": [5, 520], "heading_deg": 0, "side": -1},
+  {"id": "ring_bend", "kind": "line", "at": [165, 517], "heading_deg": 11, "side": -1}
+ ],
+ "trace_rows": [
+  {"id": "dam_first", "kind": "track", "points": [[124, 281], [127, 293], [131, 304], [136, 321], [140, 342], [143.5, 362], [147, 382]]},
+  {"id": "dam_drop_skid", "kind": "skid", "at": [134.3, 33], "yaw_deg": 0},
+  {"id": "dam_slot_track", "kind": "track", "points": [[21.5, -92], [23.5, -80], [25.5, -65], [23.5, -48], [20, -33], [21.5, -21], [21.5, -10]]},
+  {"id": "dam_yard_stop", "kind": "stop", "at": [164, 552], "yaw_deg": -90, "beside": "glove", "beside_at": [161, 555]}
  ],
  "survival_rows": [
   {"id": "shelf_yard", "form": "yard", "at": [44, -312]},
   {"id": "slot_yard", "form": "yard", "at": [24, 112]}
  ],
  "rake_rows": [
-  {"id": "headrace_rake", "at": [128, -222], "yaw_deg": 0, "span": 50, "rise": 15.5, "travel": 14, "period_s": 7.5, "scrap": 10, "crew": "activity_camp_domes_camp"}
+  {"id": "headrace_rake", "at": [128, -222], "yaw_deg": 0, "span": 50, "rise": 19, "travel": 14, "period_s": 7.5, "scrap": 10, "hangs": {"kind": "chaser", "up_m": 9}, "crew": "activity_camp_domes_camp"}
  ],
  "pig_rows": [
-  {"id": "headrace_pigs", "muzzle": [139, -135], "period_s": 3.6, "crew": "camp_culvert_chasers", "run": [[139, -135, 1], [133, -122, 5], [121.5, -76, 3.5], [121.5, -44, 3.5], [128, -25, 9], [128, 85, 9], [128, 215, 10]], "rack": [133.5, -60], "rack_yaw_deg": 0}
+  {"id": "headrace_pigs", "muzzle": [139, -135], "period_s": 3.6, "crew": "camp_culvert_chasers", "perch": {"kind": "chaser", "up_m": 0.2}, "run": [[139, -135, 1], [133, -122, 5], [121.5, -76, 3.5], [121.5, -44, 3.5], [128, -25, 9], [128, 85, 9], [128, 215, 10]], "rack": [133.5, -60], "rack_yaw_deg": 0}
  ],
  "dressing_rows": [
   {"id": "intake_lining_1", "model": "world_one/canal_lining", "from": [145.95, -264], "to": [145.95, -310], "lean_deg": 20},
@@ -503,21 +498,73 @@
   {"id": "lip_tank", "run": [[142, 200, 4], [138, 232, 8], [133, 300, 12], [124, 400, 16], [112, 468, 16]]}
  ],
  "stoplog_rows": [
-  {"id": "headrace_stoplogs", "at": [128, 100], "yaw_deg": 0, "bays": 3, "pond": [105, 60, 46, 40], "level": 97.6, "run": [[128, 84, 17], [128, 150, 17], [128, 200, 18], [128, 225, 22], [126, 330, 26], [118, 415, 34], [104, 460, 40], [84, 495, 40]], "wrecks": ["outlet_brutes"]}
+  {"id": "headrace_stoplogs", "at": [128, 100], "yaw_deg": 0, "bays": 3, "pond": [105, 60, 46, 40], "level": 97.6, "run": [[128, 84, 17], [128, 150, 17], [128, 200, 18], [128, 225, 22], [126, 330, 26], [118, 415, 34], [104, 460, 40], [84, 495, 40]], "wrecks": ["outlet_brutes"],
+   "carry": {"from": [128, 222], "lip": [127, 301], "mps": 34, "toss_mps": 8}}
+ ],
+ "crew_rows": [
+  {"id": "headworks_crew", "kind": "lobber", "yaw_deg": 0, "stand": [[128, -378], [128, -371], [128, -364]]},
+  {"id": "bank_crew", "kind": "lobber", "yaw_deg": 0, "stand": [[72.5, -160], [72, -153], [71.5, -146]]}
+ ],
+ "hung_rows": [
+  {"id": "slope_line_1", "at": [114, 250], "yaw_deg": 0, "span": 42, "kind": "chaser", "up_m": 1.9, "slides": 11, "beat": 0.0},
+  {"id": "slope_line_2", "at": [112, 380], "yaw_deg": 0, "span": 52, "kind": "chaser", "up_m": 1.9, "slides": 14, "beat": 1.6}
+ ],
+ "pipe_rows": [
+  {"id": "red_ramp", "kind": "channel", "at": [130, 9.56, 400], "pitch_deg": -23.3, "half": 10.5, "wall": 0, "skirt_to": 0, "legs": [[41.3, 0, 24, 10.5, 0, 0], [6, 0, 24, 10.5, 0, 0], [37.7, 0, 0, 10.5, 0, 0], [10, 0, 0, 10.5, 0, 0]]},
+  {"id": "spill_chute", "kind": "channel", "at": [133, 20.03, 492], "tint": "way_out", "heading_deg": 0, "half": 17, "wall": 0, "walls": "right", "flow_mps": 45, "push": 30, "carry": 60, "boost_mps": 65, "boost_push": 30, "holes": [[125, 513, 5.0, 7.0]], "lid": "powerhouse_grate", "legs": [[12, 0, 0, 17, 7, 0], [68, -74, 0, 14, 7, 0], [12, -12, -10, 12, 0, 0]]},
+  {"id": "hall_race", "kind": "channel", "at": [113.5, -0.15, 484], "tint": "way_out", "heading_deg": 0, "pitch_deg": 14, "half": 6, "wall": 0, "walls": "right", "flow_mps": 38, "push": 12, "wet_only": true, "carry": 40, "skirt_to": -0.5, "legs": [[6, 0, 0, 6, 2, 0], [6, 0, 0, 6, 6, 0], [42, -44, 0, 6, 6, 0], [16, -20, 8, 6, 5, 0], [6, 0, 16, 7, 2, 0], [5, 0, 10, 7, 1, 0]]},
+  {"id": "grate_slide", "kind": "channel", "at": [123, 9.0, 511], "tint": "way_out", "heading_deg": -15, "pitch_deg": -16, "half": 5, "wall": 0, "walls": "right", "flow_mps": 72, "push": 55, "carry": 40, "skirt_to": -0.5, "closed_start": true, "merges": ["hall_race"], "legs": [[10, 0, -16, 6, 2, 0], [16, -17, -16, 6, 5, 0], [12, -30, 0, 6, 5, 0], [10, 0, 0, 6, 2, 0]]},
+  {"id": "grate_kick", "kind": "channel", "at": [93, -0.15, 550], "tint": "way_out", "heading_deg": -68, "half": 3, "wall": 0.6, "skirt_to": -0.5, "legs": [[14, 0, 20, 3, 0.6]]},
+  {"id": "landing", "kind": "channel", "at": [76, -0.2, 556], "heading_deg": -80, "pitch_deg": 14, "half": 22, "wall": 0, "skirt_to": -4, "legs": [[10, 0, 0, 22, 0], [14, 0, -9, 22, 0], [12, 0, 0, 22, 0]]},
+  {"id": "return_wall", "kind": "channel", "at": [-8, -1.2, 574.8], "heading_deg": -72, "half": 9, "wall": 0, "tint": "way_out", "legs": [[12, 20, 0, 9, 0, -55], [17, 60, 0, 9, 3, -55], [17, 60, 0, 9, 3, -55], [12, 30, 0, 9, 0, -20]]},
+  {"id": "high_kick", "kind": "channel", "at": [121, 20.05, 484], "tint": "moves", "half": 3, "wall": 0.3, "skirt_to": 19.9, "legs": [[17, 0, 38, 3, 0.3]]},
+  {"id": "high_road", "kind": "channel", "at": [121, 30.5, 508], "tint": "moves", "half": 6, "wall": 2.0, "flow_mps": 68, "push": 45, "carry": 40, "legs": [[30, 0, 8, 6, 1.5], [46, -85, 4, 6, 2], [10, 0, 2, 6, 1]]},
+  {"id": "bend_post", "kind": "post", "at": [96, 27, 520], "from_y": 20},
+  {"id": "wall_north_west", "kind": "board", "at": [103.95, 10.0, 484.4], "size": [9.1, 20, 1.2]},
+  {"id": "wall_north_lintel", "kind": "board", "at": [114.0, 16.0, 484.4], "size": [11.0, 8, 1.2]},
+  {"id": "wall_east", "kind": "board", "at": [140.4, 10.0, 521.0], "size": [1.2, 20, 73.2]},
+  {"id": "wall_south", "kind": "board", "at": [119.9, 10.0, 557.6], "size": [41.0, 20, 1.2]},
+  {"id": "wall_west_north", "kind": "board", "at": [99.4, 10.0, 505.2], "size": [1.2, 20, 41.6]},
+  {"id": "wall_west_lintel", "kind": "board", "at": [99.4, 15.5, 541.25], "size": [1.2, 9, 30.5]},
+  {"id": "wall_west_south", "kind": "board", "at": [99.4, 10.0, 557.05], "size": [1.2, 20, 1.1]},
+  {"id": "roof_west", "kind": "board", "at": [109.7, 19.45, 521.0], "size": [20.6, 0.9, 73.2]},
+  {"id": "roof_east", "kind": "board", "at": [135.2, 19.45, 521.0], "size": [10.4, 0.9, 73.2]},
+  {"id": "roof_north", "kind": "board", "at": [125.0, 19.45, 495.2], "size": [10.0, 0.9, 21.6]},
+  {"id": "roof_south", "kind": "board", "at": [125.0, 19.45, 538.8], "size": [10.0, 0.9, 37.6]},
+  {"id": "pipe_middle", "kind": "pipe", "from": [176, 20, 545], "to": [176, 88, 645], "radius": 4},
+  {"id": "pipe_middle_riser", "kind": "pipe", "from": [176, 0, 545], "to": [176, 20, 545], "radius": 4},
+  {"id": "pipe_east", "kind": "pipe", "from": [186, 20, 545], "to": [186, 88, 645], "radius": 4},
+  {"id": "pipe_east_riser", "kind": "pipe", "from": [186, 0, 545], "to": [186, 20, 545], "radius": 4},
+  {"id": "boiler_north", "kind": "prop", "model": "ph_boiler", "at": [133.4, 0, 494.5], "yaw_deg": 90, "solid": [9.0, 14.0, 11.2], "plinth_m": 3.5, "main_at": [137.2, 15.4]},
+  {"id": "boiler_middle", "kind": "prop", "model": "ph_boiler", "at": [133.4, 0, 509.5], "yaw_deg": 90, "solid": [9.0, 14.0, 11.2], "plinth_m": 3.5, "main_at": [137.2, 15.4]},
+  {"id": "boiler_south", "kind": "prop", "model": "ph_boiler", "at": [133.4, 0, 524.5], "yaw_deg": 90, "solid": [9.0, 14.0, 11.2], "plinth_m": 3.5, "main_at": [137.2, 15.4]},
+  {"id": "magnet", "kind": "prop", "model": "ph_magnet_frame", "at": [122.0, 0, 546.0], "yaw_deg": 20, "solid": [6.4, 3.6, 1.6]},
+  {"id": "gauges", "kind": "prop", "model": "ph_control_gauges", "at": [131.0, 0, 556.0], "yaw_deg": 0, "solid": [4.4, 3.2, 1.0]},
+  {"id": "gauge_chair", "kind": "prop", "model": "ph_control_chair", "at": [131.6, 0, 553.6], "yaw_deg": 25},
+  {"id": "gauge_kettle", "kind": "prop", "model": "ph_control_kettle", "at": [134.0, 0, 552.4], "yaw_deg": -80},
+  {"id": "torn_north", "kind": "board", "at": [106.4, 25.4, 484.4], "size": [14.0, 11.0, 1.2], "torn": true},
+  {"id": "torn_west", "kind": "board", "at": [99.4, 24.4, 493.6], "size": [1.2, 9.0, 17.2], "torn": true},
+  {"id": "stack_tall", "kind": "pipe", "from": [137.2, 58.0, 553.6], "to": [137.2, 19.9, 553.6], "radius": 2.2, "chimney": true, "smoke_m": 78.0},
+  {"id": "stack_middle", "kind": "pipe", "from": [131.0, 52.0, 554.4], "to": [131.0, 19.9, 554.4], "radius": 2.0, "chimney": true, "smoke_m": 44.0},
+  {"id": "stack_short", "kind": "pipe", "from": [137.4, 37.0, 547.0], "to": [137.4, 19.9, 547.0], "radius": 2.0, "chimney": true, "torn": true},
+  {"id": "outlet_pond", "kind": "pipe", "from": [-48, 11.0, 565.6], "to": [-48, 11.4, 574.8], "radius": 4.35, "outlet": true},
+  {"id": "old_runner", "kind": "runner", "at": [90.0, 0, 493.0], "yaw_deg": 150, "tilt_deg": 36, "radius": 6.6, "solid": [13.0, 12.5, 13.0]},
+  {"id": "gauge_coats", "kind": "prop", "model": "ph_control_coats", "at": [126.0, 0, 556.6], "yaw_deg": 180},
+  {"id": "gantry", "kind": "crane", "x": 99, "rails_x": [90, 170], "rail_y": 62, "hook_y": 36, "park_z": 535, "travel_z": [500, 600], "haul_mps": 14, "share": 0.3, "drag": 1.0, "brake": 8, "return_s": 3, "return_speed": 14}
  ],
  "destructible_rows": [
   {"id": "dam_camp_crates", "tier": 1, "at": [49.0, 123.94, -333.0], "size": [1.4, 1.0, 1.4], "yaw_deg": 0.0},
   {"id": "dam_camp_jersey", "tier": 3, "at": [34.0, 124.73, -333.0], "size": [3.6, 2.6, 1.1], "yaw_deg": 0.0},
-  {"id": "dam_relay_drums", "tier": 1, "at": [-36.0, 122.35, -301.0], "size": [1.2, 1.1, 1.2], "yaw_deg": 0.0},
-  {"id": "dam_relay_shanty", "tier": 2, "at": [-36.0, 121.75, -276.0], "size": [2.8, 2.4, 2.4], "yaw_deg": 0.0},
+  {"id": "dam_relay_drums", "tier": 1, "at": [44.0, 120.51, -264.0], "size": [1.2, 1.1, 1.2], "yaw_deg": 0.0},
+  {"id": "dam_relay_shanty", "tier": 2, "at": [-36.0, 108.43, 12.0], "size": [2.8, 2.4, 2.4], "yaw_deg": 0.0},
   {"id": "dam_relay_wall", "tier": 3, "at": [-11.0, 124.62, -331.0], "size": [3.6, 2.6, 1.1], "yaw_deg": 0.0},
   {"id": "dam_shelf_yard_crates", "tier": 1, "at": [24.0, 123.26, -320.0], "size": [1.4, 1.0, 1.4], "yaw_deg": 0.0},
-  {"id": "dam_shelf_yard_barricade", "tier": 2, "at": [4.0, 122.85, -300.0], "size": [3.2, 2.2, 0.9], "yaw_deg": 0.0},
+  {"id": "dam_shelf_yard_barricade", "tier": 2, "at": [92.0, 123.29, -308.0], "size": [3.2, 2.2, 0.9], "yaw_deg": 90.0},
   {"id": "dam_slot_yard_shanty", "tier": 2, "at": [-30.0, 105.37, 85.0], "size": [2.8, 2.4, 2.4], "yaw_deg": 0.0},
   {"id": "dam_slot_yard_tank", "tier": 3, "at": [-16.0, 104.59, 109.0], "size": [2.6, 2.8, 2.6], "yaw_deg": 0.0},
   {"id": "dam_slot_yard_barricade", "tier": 2, "at": [-26.0, 104.7, 99.0], "size": [3.2, 2.2, 0.9], "yaw_deg": 90.0},
   {"id": "dam_altar_drums", "tier": 1, "at": [79.0, 132.03, -171.0], "size": [1.2, 1.1, 1.2], "yaw_deg": 0.0},
-  {"id": "dam_altar_barricade", "tier": 2, "at": [-29.0, 120.61, -255.0], "size": [3.2, 2.2, 0.9], "yaw_deg": 0.0},
+  {"id": "dam_altar_barricade", "tier": 2, "at": [-72.0, 145.1, -96.0], "size": [3.2, 2.2, 0.9], "yaw_deg": 90.0},
   {"id": "dam_apron_jersey", "tier": 3, "at": [-186.0, 1.3, 591.0], "size": [3.6, 2.6, 1.1], "yaw_deg": -100},
   {"id": "dam_apron_housing", "tier": 4, "at": [-167.0, 1.5, 597.0], "size": [3.0, 3.0, 3.0], "yaw_deg": -115},
   {"id": "west_lane_fence", "tier": 1, "at": [-40.5, 112.56, -80.0], "size": [20.0, 2.6, 0.4], "yaw_deg": 0.0, "scrap_reward": 0, "shortcut": true, "model": "world_one/canal_lane_fence", "parts": "world_one/canal_lane_fence_broken"},
@@ -532,6 +579,26 @@
   {"id": "headrace_gauge_3", "tier": 1, "at": [134.3, 105.37, 34.0], "size": [3.0, 2.0, 0.5], "yaw_deg": 0.0, "scrap_reward": 0, "model": "world_one/canal_gauge_board_3", "parts": "world_one/canal_gauge_board_3_broken", "stays": ["GaugeStumps"]},
   {"id": "headrace_gauge_4", "tier": 1, "at": [137.5, 105.37, 34.0], "size": [3.0, 2.0, 0.5], "yaw_deg": 0.0, "scrap_reward": 0, "model": "world_one/canal_gauge_board_4", "parts": "world_one/canal_gauge_board_4_broken", "stays": ["GaugeStumps"]},
   {"id": "headrace_rail", "tier": 1, "at": [128.0, 104.87, 37.0], "size": [10.0, 1.25, 0.5], "yaw_deg": 0.0, "scrap_reward": 0, "model": "world_one/canal_rail", "parts": "world_one/canal_rail_broken", "stays": ["RailEnds"]},
+  {"id": "slot_board_1", "tier": 1, "at": [9, 110.63, -66], "size": [5.0, 4.0, 0.4], "yaw_deg": 8, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
+  {"id": "slot_board_2", "tier": 1, "at": [14.5, 110.56, -64.5], "size": [5.0, 4.0, 0.4], "yaw_deg": -4, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
+  {"id": "slot_board_3", "tier": 1, "at": [20, 110.59, -65], "size": [5.0, 4.0, 0.4], "yaw_deg": 3, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
+  {"id": "slot_board_4", "tier": 1, "at": [31, 112.04, -63], "size": [5.0, 4.0, 0.4], "yaw_deg": -7, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
+  {"id": "slot_box_1", "tier": 1, "at": [11, 108.71, -34], "size": [4.0, 3.0, 3.0], "yaw_deg": 14, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
+  {"id": "slot_box_2", "tier": 1, "at": [25, 108.68, -31], "size": [4.0, 3.0, 3.0], "yaw_deg": -9, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
+  {"id": "slot_box_3", "tier": 1, "at": [17, 108.28, -24], "size": [4.0, 3.0, 3.0], "yaw_deg": 33, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
+  {"id": "slot_board_5", "tier": 1, "at": [37.6, 108.46, 30], "size": [5.0, 4.0, 0.4], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
+  {"id": "slot_board_6", "tier": 1, "at": [32.6, 107.72, 30], "size": [5.0, 4.0, 0.4], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
+  {"id": "slot_board_7", "tier": 1, "at": [27.6, 106.65, 30], "size": [5.0, 4.0, 0.4], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
+  {"id": "slot_board_8", "tier": 1, "at": [12.4, 106.46, 30], "size": [5.0, 4.0, 0.4], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
+  {"id": "headworks_box_1", "tier": 1, "at": [121, 139.11, -374], "size": [4.0, 3.0, 3.0], "yaw_deg": 62, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
+  {"id": "headworks_box_2", "tier": 1, "at": [135.5, 138.76, -367], "size": [4.0, 3.0, 3.0], "yaw_deg": -38, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
+  {"id": "headrace_box_1", "tier": 1, "at": [119, 121.36, -178], "size": [4.0, 3.0, 3.0], "yaw_deg": 12, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
+  {"id": "headrace_box_2", "tier": 1, "at": [136, 121.09, -172], "size": [4.0, 3.0, 3.0], "yaw_deg": -20, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
+  {"id": "headrace_box_3", "tier": 1, "at": [126, 120.7, -164], "size": [4.0, 3.0, 3.0], "yaw_deg": 40, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
+  {"id": "lip_board_1", "tier": 1, "at": [122.8, 35.18, 345], "size": [5.0, 4.0, 0.4], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
+  {"id": "lip_board_2", "tier": 1, "at": [128.2, 35.18, 345], "size": [5.0, 4.0, 0.4], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
+  {"id": "lip_board_3", "tier": 1, "at": [133.6, 35.18, 345], "size": [5.0, 4.0, 0.4], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
+  {"id": "lip_rail", "tier": 1, "at": [128, 13.58, 392], "size": [10.0, 1.25, 0.5], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_rail", "parts": "world_one/canal_rail_broken"},
   {"id": "slot_plank_1", "tier": 1, "at": [17.7, 105.72, 4.0], "size": [6.0, 0.32, 1.2], "yaw_deg": 4, "scrap_reward": 0, "model": "world_one/slot_plank", "parts": "world_one/slot_plank_snap"},
   {"id": "slot_plank_2", "tier": 1, "at": [17.7, 105.51, 9.0], "size": [6.0, 0.32, 1.2], "yaw_deg": -7, "scrap_reward": 0, "model": "world_one/slot_plank", "parts": "world_one/slot_plank_snap"},
   {"id": "slot_plank_3", "tier": 1, "at": [17.7, 105.3, 14.0], "size": [6.0, 0.32, 1.2], "yaw_deg": 3, "scrap_reward": 0, "model": "world_one/slot_plank", "parts": "world_one/slot_plank_snap"},
@@ -555,6 +622,9 @@
   {"id": "window_yard_box_2", "tier": 1, "at": [-14.0, -0.40, 509.0], "size": [4.0, 3.0, 3.0], "yaw_deg": -12, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
   {"id": "window_yard_box_3", "tier": 1, "at": [-21.0, -0.30, 514.0], "size": [4.0, 3.0, 3.0], "yaw_deg": 84, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
   {"id": "window_yard_box_4", "tier": 1, "at": [8.0, -0.40, 501.0], "size": [4.0, 3.0, 3.0], "yaw_deg": 15, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
-  {"id": "window_yard_box_5", "tier": 1, "at": [14.0, -0.40, 509.0], "size": [4.0, 3.0, 3.0], "yaw_deg": -6, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"}
+  {"id": "window_yard_box_5", "tier": 1, "at": [14.0, -0.40, 509.0], "size": [4.0, 3.0, 3.0], "yaw_deg": -6, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
+  {"id": "hall_door_west", "tier": 1, "at": [114.0, 6.0, 484.4], "size": [11.0, 12.0, 0.8], "yaw_deg": 0, "tint": "#ff7a2f", "scrap_reward": 0, "torn": true},
+  {"id": "hall_door_out", "tier": 1, "at": [99.4, 5.5, 541.25], "size": [0.8, 11.0, 30.5], "yaw_deg": 0, "tint": "#ff7a2f", "scrap_reward": 0},
+  {"id": "powerhouse_grate", "tier": 1, "at": [125.0, 19.83, 513.0], "size": [10.8, 0.3, 14.8], "yaw_deg": 0, "tint": "#ff7a2f", "scrap_reward": 0, "drop_mps": 10}
  ]
 }

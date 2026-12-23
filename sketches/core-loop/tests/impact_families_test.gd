@@ -109,7 +109,7 @@ func _read() -> void:
 		and blocked.finish == Impact.FINISH.kinetic and blocked.beat.hold == 0.0)
 	_t.check("the heavy contact covers more of the seam for longer than a stagger",
 		weak.beat.hold > 0.0 and weak.beat.hold < Impact.CONTACT.heavy.hold
-		and weak.beat.diameter < Impact.CONTACT.heavy.diameter)
+		and weak.beat.width < Impact.CONTACT.heavy.width and weak.beat.band < Impact.CONTACT.heavy.band)
 	target.free()
 
 
@@ -268,6 +268,7 @@ func _contact(hz: int) -> void:
 	var forced := governor.hold
 	governor.force(1.0)
 	_game.set_meta("horde_active", true)
+	vfx.hit_ring.clear()
 	_game.combat.strike(target, "ram", 30.0, "", "weapon", "", 0.2, seam)
 	_game.set_meta("horde_active", horde)
 	governor.force(level)
@@ -281,7 +282,7 @@ func _contact(hz: int) -> void:
 			weld = node
 	var dt := 1.0 / hz
 	var held := true
-	var hot := weld != null
+	var ringed: bool = vfx.hit_ring.live()
 	for tick in ceili(0.15 * hz):
 		var age := tick * dt
 		# Advance the body underneath the seated art just as a knockback would.
@@ -290,12 +291,14 @@ func _contact(hz: int) -> void:
 		driver._physics_process(dt)
 		if age >= 0.02 and age <= 0.067:
 			held = held and target.global_position.is_equal_approx(at) and pivot.global_position.is_equal_approx(start)
-			hot = hot and weld.visible and weld.material_override.get_shader_parameter("heat") > 0.8
 		vfx._process(dt)
+		vfx.hit_ring.step(dt)
 	_t.check("only the art holds against moving knockback at %d Hz" % hz, held
 		and pivot.global_position.is_equal_approx(target.global_position) and target.global_position.x > origin.x + 2.5)
-	_t.check("one hot horde contact at the seam clears before the casing at %d Hz" % hz,
-		hot and not weld.visible)
+	for tick in ceili(0.16 * hz):
+		vfx.hit_ring.step(dt)
+	_t.check("one horde contact wears the ring and no spark at the seam, gone in 0.3 s at %d Hz" % hz,
+		ringed and weld == null and not vfx.hit_ring.live())
 	target.free()
 
 
@@ -304,6 +307,8 @@ func _breakup(hz: int) -> void:
 	await physics_frame
 	await physics_frame
 	var parent: Node = target.get_parent()
+	# A crew machine breaks into its own parts.
+	var own: bool = target.machine != null
 	var kills: int = _game.run.kills
 	var velocity: Vector3 = _game.player.state.velocity
 	var at: Vector3 = target.global_position + Vector3.FORWARD
@@ -317,10 +322,10 @@ func _breakup(hz: int) -> void:
 	while ticks < ceili(0.20 * hz):
 		await physics_frame
 		ticks += 1
-		wreck = parent.get_node_or_null("DeathScatter")
+		wreck = parent.get_node_or_null("LooseParts" if own else "DeathScatter")
 		if wreck != null:
 			break
-	var burst := wreck.get_node_or_null("Motor/ShellBurst") as MeshInstance3D if wreck != null else null
+	var burst := wreck.get_child(0).get_node_or_null("ShellBurst") as MeshInstance3D if wreck != null else null
 	_t.check("the delayed casing retains the killing element at %d Hz" % hz, burst != null
 		and burst.get_instance_shader_parameter("form") == Impact.Form.ICE
 		and burst.visible and not burst.get_instance_shader_parameter("dust")
@@ -384,9 +389,9 @@ func _falling_roof() -> void:
 		if wreck != null:
 			break
 	var pop := wreck.get_child(0).get_node_or_null("ShellBurst") as MeshInstance3D if wreck != null else null
-	_t.check("the falling roof keeps its warning while the crew sheds slam wreckage", is_instance_valid(fall)
+	_t.check("the falling roof keeps its warning while the crew sheds its tools", is_instance_valid(fall)
 		and fall.committed() and is_instance_valid(crew) and crew.is_dead() and not crew.visible
-		and pop != null and wreck.has_node("Jack") and wreck.has_node("Timber") and wreck.ground.is_valid()
+		and pop != null and wreck.has_node("Strut") and wreck.has_node("Timber") and wreck.ground.is_valid()
 		and pop.get_instance_shader_parameter("form") == Impact.Form.SLAM)
 
 

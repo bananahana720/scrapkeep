@@ -20,6 +20,10 @@ const PAD := 7.0
 const DPAD := {"pad_dl": Vector2.LEFT, "pad_du": Vector2.UP, "pad_dr": Vector2.RIGHT, "pad_dd": Vector2.DOWN}
 
 
+# A test hears of every cap that is drawn: on what, and which key.
+static var witness := Callable()
+
+
 static func is_mouse(key: String) -> bool:
 	return key in MOUSE
 
@@ -58,6 +62,8 @@ static func size_of(key: String, height := 24.0) -> Vector2:
 
 static func draw(canvas: CanvasItem, at: Vector2, key: String, color: Color, height := 24.0,
 		fill_color := Color(-1.0, 0.0, 0.0), border_color := Color(-1.0, 0.0, 0.0), plate: StyleBoxFlat = null) -> Rect2:
+	if witness.is_valid():
+		witness.call(canvas, key)
 	var size := size_of(key, height)
 	var rect := Rect2(at - size * 0.5, size)
 	if not is_mouse(key) and not DPAD.has(key):
@@ -103,6 +109,10 @@ static func draw(canvas: CanvasItem, at: Vector2, key: String, color: Color, hei
 	var font := UiFonts.bold()
 	var baseline := at.y + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5 - 1.0
 	canvas.draw_string(font, Vector2(at.x - UiFonts.width(text, fs) * 0.5, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
+	# The typeface's own Q reads as a zero at this size.
+	if text == "Q":
+		var tail := Vector2(at.x, baseline)
+		canvas.draw_line(tail + Vector2(0.04, -0.22) * fs, tail + Vector2(0.34, 0.12) * fs, color, maxf(2.0, fs * 0.13), true)
 	return rect
 
 

@@ -14,7 +14,7 @@ window.SITTING = {
     ["Interact / Mount", "E"],
     ["Reroll / Field notes", "V / Tab"],
     ["Radio next track", "."],
-    ["Pause / Restart", "P or Esc / Hold R"],
+    ["Pause / New run", "P or Esc / N in the pause menu, twice"],
   ],
   areas: [
     {
@@ -57,7 +57,7 @@ window.SITTING = {
           src: "DECISIONS.md, older rulings",
         },
         {
-          text: "Redline skims count only at cruise+; hot shell raises damage taken 1.5x without slowing handling, and cook-off at rest blasts at cruise floor.",
+          text: "Redline skims count only at cruise+; hot shell never slows handling or raises damage taken, and cook-off at rest blasts at cruise floor.",
           src: "OPEN-INQUIRIES.md assumption 16",
         },
       ],
@@ -88,7 +88,7 @@ window.SITTING = {
       ],
       rulings: [
         {
-          text: "Ordinary pilots take 45 to 70 s to first stagger a Warden (60 to 85 s for the stage 3 hive Warden). Grown builds stagger faster (up to 3x hit weight, 70% ult fill at heft III+).",
+          text: "Ordinary pilots take 45 to 70 s to first stagger a Warden (60 to 85 s for the stage 3 Hoist Warden). Grown builds stagger faster (up to 3x hit weight, 70% ult fill at heft III+).",
           src: "DECISIONS.md section 5",
         },
         {
@@ -115,7 +115,7 @@ window.SITTING = {
         },
       ],
       watch: [
-        "Dam Warden water sheet (ruling cm): approach once from the east (~39 deg) and once at ~4 m/s — does it read as 'come in faster on the water road'?",
+        "Gate Warden water sheet (ruling cm): approach once from the east (~39 deg) and once at ~4 m/s — does it read as 'come in faster on the water road'?",
         "Brindle duel: arrival arc (1.4 s), slow-mo inset (0.3x for 2.3 s), phase-3 'Make him hit walls' toast, and rout scooter flight (1.2 s).",
         "Waking brawler early first stagger (35-46 s vs 65-71 s skipper) and Stage 3 hive rare ranged-only camper break (~1/16 seeds).",
       ],
@@ -494,7 +494,7 @@ window.SITTING = {
       try: [
         "Launch the packed Linux Scrapkeep.AppImage via the desktop app-menu entry and time cold boot to the interactive 2D title (~2 s).",
         "Watch every stage hand-over across Stages 1-6 (Dam -> Flume -> Slag Bowl -> Pit -> Sinkhole -> Waking -> Islands -> Crown -> Mind) for hitches > 33 ms.",
-        "Pause (P/Esc), resume, hold R to restart, unplug/replug gamepad if used, and switch Hyprland workspaces to confirm clean auto-pause.",
+        "Pause (P/Esc), resume, press N twice for a new run, unplug/replug gamepad if used, and switch Hyprland workspaces to confirm clean auto-pause.",
         "Quit from main menu, relaunch with the saved profile, and log any crash, soft-lock, or visual bug in your sitting notes.",
       ],
       where: [

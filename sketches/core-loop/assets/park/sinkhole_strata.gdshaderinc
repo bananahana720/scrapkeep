@@ -15,6 +15,5 @@ SPECULAR = 0.32;
 AO = mix(floor_scan.occlusion, wall_scan.occlusion, rock);
 AO_LIGHT_AFFECT = 0.42;
 float pixel = max(length(dFdx(p.xz)), length(dFdy(p.xz)));
-// Attenuate lava cracks on steep broken cliff edges so glowing veins never fold into sharp triangles (S06).
-float slope_ok = smoothstep(0.78, 0.94, facet.y);
-EMISSION = basalt_lava(p.xz, pixel, ALBEDO, ROUGHNESS) * slope_ok;
+// No joints on steep broken edges, where they would fold into sharp triangles.
+basalt_joints(p.xz, pixel, smoothstep(0.78, 0.94, facet.y), ALBEDO, ROUGHNESS);

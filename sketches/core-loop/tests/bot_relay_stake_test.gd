@@ -12,7 +12,7 @@ const T := preload("res://tests/support/t.gd")
 # The bot's SR10 arm (bot_run --relay-stake=0..4, bot_driver.gd _relay_arm).
 # (a) the setting parses 0 to 4, treats an absent flag as 0, and rejects 5, -1 and non-numbers;
 #     at 0 the driver makes no call at all into the world (a planted spy counts zero);
-# (b) on the park dam, at k = 2 and k = 4, the arm stakes the relay through set_stakes before the
+# (b) on the park Pit, at k = 2 and k = 4, the arm stakes the relay through set_stakes before the
 #     charge, the stake locks once the charge starts, and after the win the relay's credit
 #     is base x (1 + k), rewards 1 + k, minibosses 1 + k and the pickup adds 1 + k parts;
 # (c) planted negative controls: a late set_stakes(0) changes nothing, and the check that reads
@@ -22,6 +22,8 @@ const SEED := 23
 const CHARGE_SECONDS := 30.0
 const PICKUP_FRAMES := 40
 const EXPECTED_CHECKS := 42
+# The Dam has no relay; the Pit is the first park that does.
+const STAGE := 3
 
 var _t := T.new("bot_relay_stake_test")
 var _game
@@ -113,13 +115,15 @@ func _boot() -> void:
 	_game.flow.choose_class(0)
 	_game.run.set_max_hp(99999.0)
 	await _frames(4)
+	_game.flow.enter_stage(STAGE, Vector3.ZERO, false)
+	await _frames(4)
 
 
 func _staked_game(k: int) -> void:
 	await _boot()
 	var activities = _game.world.activities
 	var s = activities.site("hold_the_relay")
-	_t.check("k=%d: the dam builds a relay" % k, s != null and s.relay != null, "no site")
+	_t.check("k=%d: the Pit builds a relay" % k, s != null and s.relay != null, "no site")
 	if s == null:
 		_game.free()
 		await _frames(2)
@@ -162,14 +166,16 @@ func _staked_game(k: int) -> void:
 	var rows: Array = driver._note.get("relay_stakes", [])
 	var row: Dictionary = rows[0] if rows.size() == 1 else {}
 	var base: float = activities.relay_pack_cost(s) * int(s.rule["waves"])
-	_t.eq("k=%d: one relay_stakes row, stage 1, k" % k, [rows.size(), row.get("stage"), row.get("k")], [1, 1, k])
+	_t.eq("k=%d: one relay_stakes row, stage %d, k" % [k, STAGE], [rows.size(), row.get("stage"), row.get("k")], [1, STAGE, k])
 	_t.near("k=%d: credit = base x (1 + k)" % k, float(row.get("credit", -1.0)), base * (1 + k), 0.01)
 	_t.eq("k=%d: rewards = 1 + k" % k, row.get("rewards"), 1 + k)
 	_t.eq("k=%d: minibosses = 1 + k" % k, s.minibosses_sent, 1 + k)
 	_t.eq("k=%d: the game's own staked() agrees" % k, snappedf(Cards.staked(base, k), 0.01), snappedf(float(row.get("credit", -1.0)), 0.01))
+	# The rule names the pack in the first world's enemies; each world fields its own.
+	var pack: Array = activities.muster(s.rule["pack"]).map(func(rank: Dictionary) -> String: return rank["kind"])
 	var expected := []
 	for wave in int(s.rule["waves"]) * (1 + k):
-		expected.append_array(s.rule["pack"])
+		expected.append_array(pack)
 	_t.eq("k=%d: the credit bought waves x (1 + k) complete packs in order" % k, arrivals, expected)
 	# Planted negative control: the same readout against the wrong multiplier (k) must not match.
 	_t.check("k=%d: planted control: base x k does not match the credit" % k, absf(float(row.get("credit", -1.0)) - base * k) > 0.01, str(row))

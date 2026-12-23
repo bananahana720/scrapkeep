@@ -74,7 +74,13 @@ func _roam(to_ball: Vector3) -> Vector3:
 	if spent:
 		return Vector3.ZERO
 	var distance := to_ball.length()
-	return to_ball / distance * walk_speed if distance > 0.5 else Vector3.ZERO
+	var rush := to_ball / distance * walk_speed if distance > 0.5 else Vector3.ZERO
+	var room := _waiting_room()
+	if room >= PackPressure.WAIT_M:
+		var own := WaitingPlaces.toward(self, _ball(), PackPressure.WAIT_M + 0.5, walk_speed)
+		if own != Vector3.INF:
+			rush = own
+	return PackPressure.elbow_room(rush, global_position, target, walk_speed, room)
 
 
 func _build_crew() -> void:

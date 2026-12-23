@@ -141,6 +141,7 @@ func snapshot(topic := "all", extra: Array[String] = []) -> Dictionary:
 func sample_perf(sample_count := PERF_DEFAULT_SAMPLES) -> Dictionary:
 	var n := clampi(sample_count, 1, 240)
 	var samples: Array[Dictionary] = []
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	for i in n:
 		if not is_inside_tree():
 			break
@@ -380,11 +381,14 @@ func _capture_perf_tick() -> Dictionary:
 	var process_ms := float(Performance.get_monitor(Performance.TIME_PROCESS)) * 1000.0
 	var physics_ms := float(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
 	var frame_ms := (1000.0 / fps) if fps > 0.001 else process_ms
+	var view := get_viewport().get_viewport_rid()
 	return {
 		"fps": fps,
 		"frame_ms": frame_ms,
 		"process_ms": process_ms,
 		"physics_ms": physics_ms,
+		"gpu_ms": RenderingServer.viewport_get_measured_render_time_gpu(view),
+		"render_cpu_ms": RenderingServer.viewport_get_measured_render_time_cpu(view),
 		"draws": float(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		"objects": float(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 		"primitives": float(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
@@ -408,7 +412,7 @@ func _snap_perf(max_samples := 0) -> Dictionary:
 
 func _summarize_perf(samples: Array[Dictionary]) -> Dictionary:
 	var spread := {}
-	for metric in ["fps", "frame_ms", "process_ms", "physics_ms", "draws", "objects", "primitives", "physics_bodies", "navigation_agents", "static_mem_mb"]:
+	for metric in ["fps", "frame_ms", "process_ms", "physics_ms", "gpu_ms", "render_cpu_ms", "draws", "objects", "primitives", "physics_bodies", "navigation_agents", "static_mem_mb"]:
 		var vals: Array[float] = []
 		for row in samples:
 			var v := float(row.get(metric, 0.0))
@@ -469,6 +473,8 @@ func _summarize_perf(samples: Array[Dictionary]) -> Dictionary:
 		"frame_ms": spread.frame_ms.median,
 		"process_ms": spread.process_ms.median,
 		"physics_ms": spread.physics_ms.median,
+		"gpu_ms": spread.gpu_ms.median,
+		"render_cpu_ms": spread.render_cpu_ms.median,
 		"draws": int(roundf(float(spread.draws.median))),
 		"objects": int(roundf(float(spread.objects.median))),
 		"primitives": int(roundf(float(spread.primitives.median))),
@@ -1145,8 +1151,6 @@ func _snap_hud_bounds(extra: Array[String] = []) -> Dictionary:
 			pieces.append({"name": "launch_card", "band": "top", "rect": card_rect})
 	elif top_rects.size() >= 1 and top_rects[0] is Rect2 and (top_rects[0] as Rect2).has_area() and card_showing:
 		pieces.append({"name": "heading", "band": "top", "rect": top_rects[0] as Rect2})
-	if top_rects.size() >= 2 and top_rects[1] is Rect2 and (top_rects[1] as Rect2).has_area():
-		pieces.append({"name": "status", "band": "top", "rect": top_rects[1] as Rect2})
 	var boss_plate_active := false
 	var boss_plate_rect := Rect2()
 	if hud.boss_plate != null and is_instance_valid(hud.boss_plate) and hud.boss_plate.is_inside_tree() and hud.boss_plate.is_visible_in_tree():
@@ -1154,14 +1158,14 @@ func _snap_hud_bounds(extra: Array[String] = []) -> Dictionary:
 		if boss_plate_rect.has_area():
 			boss_plate_active = true
 			pieces.append({"name": "plate", "band": "top", "rect": boss_plate_rect})
-	elif top_rects.size() >= 3 and top_rects[2] is Rect2 and (top_rects[2] as Rect2).has_area():
-		pieces.append({"name": "plate", "band": "top", "rect": top_rects[2] as Rect2})
+	elif top_rects.size() >= 2 and top_rects[1] is Rect2 and (top_rects[1] as Rect2).has_area():
+		pieces.append({"name": "plate", "band": "top", "rect": top_rects[1] as Rect2})
 	var toast_text := String(hud.toast_on_screen()) if hud.has_method("toast_on_screen") else ""
 	var toast_rects: Array = raw_rects.get("toasts", [])
 	if not toast_text.is_empty() and toast_rects.size() >= 1 and toast_rects[0] is Rect2 and (toast_rects[0] as Rect2).has_area():
 		pieces.append({"name": "toast", "band": "toasts", "rect": toast_rects[0] as Rect2})
 	var bottom_rects: Array = raw_rects.get("bottom", [])
-	var bottom_names: Array[String] = ["ability_bar", "health", "speed", "cogs", "chain_counter"]
+	var bottom_names: Array[String] = ["ability_bar", "health", "cogs", "chain_counter"]
 	for i in bottom_rects.size():
 		if not (bottom_rects[i] is Rect2):
 			continue
@@ -1170,7 +1174,7 @@ func _snap_hud_bounds(extra: Array[String] = []) -> Dictionary:
 			continue
 		if i == 0 and hud.ability_bar != null and not hud.ability_bar.is_visible_in_tree():
 			continue
-		if i == 4:
+		if i == 3:
 			var chain_showing: bool = hud.chain_counter != null and hud.chain_counter.is_visible_in_tree() and (not hud.chain_counter.has_method("showing") or bool(hud.chain_counter.showing()))
 			if not chain_showing:
 				continue
