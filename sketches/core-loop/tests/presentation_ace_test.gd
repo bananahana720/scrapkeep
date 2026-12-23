@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
+const WardenMusic := preload("res://src/presentation/warden_music.gd")
 
 # The ACE band (src/presentation/ace_sequencer.gd) on the packaged Spillway stems, driven
 # by the facts the audio director hands it. Simulated time drives a virtual device that
@@ -175,7 +176,7 @@ func _build_wrap() -> void:
 		start, wrap_at, d9, d1, v.pos, int(build["loop_offset"]) + 8192])
 
 
-# The three stems of a clip decoded fresh from file sample from, at the full profile's gain.
+# The three stems of a clip decoded fresh from file sample from, at the gain its section plays them.
 func _decoded(seq, clip_id: String, from: int, n: int) -> PackedVector2Array:
 	var clip: Dictionary = seq.clips[clip_id]
 	var sum := PackedVector2Array()
@@ -186,7 +187,7 @@ func _decoded(seq, clip_id: String, from: int, n: int) -> PackedVector2Array:
 		pb.mix_audio(1.0, Ace.LEAD_IN)
 		var got := pb.mix_audio(1.0, n)
 		for i in n:
-			sum[i] += got[i] * seq.level
+			sum[i] += got[i] * seq.level * db_to_linear(WardenMusic.own_db(seq.form, clip_id, stem))
 	return sum
 
 
@@ -306,7 +307,8 @@ func _entered(seq, name: String, at: int) -> bool:
 	return false
 
 
-# Per style: 8 bars of build from its bar 9, then the open for 4 bars. Kick band (< 120 Hz)
+# Per style: 8 bars of build from its bar 9, then the open from its second bar on, once the
+# build's last notes have rung out. Kick band (< 120 Hz)
 # RMS of the open against the build, on the drums stem alone and on the whole mix.
 func _breath_levels() -> void:
 	var rows := {}
@@ -335,7 +337,7 @@ func _open_vs_build(style: String, solo: Array) -> float:
 	var build_buf := _render_to(seq, build_at + 16 * wbar)
 	_render_to(seq, seq.clock + wbar / 2)
 	seq.set_warden_state("open")
-	_render_to(seq, seq.next_beat() + wbar / 4)
+	_render_to(seq, seq.next_beat() + wbar)
 	var open_buf := _render_to(seq, seq.clock + 3 * wbar)
 	return _kick_db(open_buf) - _kick_db(build_buf)
 

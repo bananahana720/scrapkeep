@@ -154,7 +154,7 @@ func _update_flash(delta: float) -> void:
 func _commit(_to_ball: Vector3) -> Node3D:
 	var aim: Vector3 = _ball() + target.planar_velocity() * LEAD
 	_facing(aim - global_position)
-	return _strike_ring(aim, grown(PIT_RADIUS), PIT_REACH)
+	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(PIT_RADIUS), PIT_REACH, Palette.HAZARD, true))
 
 
 func _go_live() -> void:

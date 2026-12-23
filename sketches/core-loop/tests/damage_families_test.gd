@@ -17,7 +17,7 @@ const T := preload("res://tests/support/t.gd")
 #   above the interrupted star and far off the ground telegraphs, on a crew spawned later too.
 
 const PUNCH := 30.0
-const EXPECTED_CHECKS := 21
+const EXPECTED_CHECKS := 22
 
 var _t := T.new("damage_families_test")
 var _game
@@ -119,6 +119,10 @@ func _live() -> void:
 	var c := _crew(8.0)
 	c.plates = 0
 	var lost_arc := _loss(c, "arc", PUNCH)
+	_t.eq("a gun round that reads weak puts no word over the machine", Array(marks.stamped) if marks != null else [], ["DENT"])
+	var g := _crew(-16.0)
+	g.plates = 0
+	_loss(g, "electrify", PUNCH)
 	_t.near("kinetic deals 60% of a neutral hit", lost_kinetic / lost_frost, 0.6, 0.01)
 	_t.near("arc deals 125% of a neutral hit", lost_arc / lost_frost, 1.25, 0.01)
 	var d := _crew(16.0)

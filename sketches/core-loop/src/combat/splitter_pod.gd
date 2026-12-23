@@ -171,7 +171,7 @@ func _fitting_parent() -> Node3D:
 
 func _commit(to_ball: Vector3) -> Node3D:
 	_facing(to_ball)
-	var ring := _strike_ring(global_position, BLAST_RADIUS, 2.2)
+	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, BLAST_RADIUS, 2.2, Palette.HAZARD, true))
 	_ring_had_ball = ring != null and ring.contains(_real_ball())
 	return ring
 

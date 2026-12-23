@@ -1,14 +1,12 @@
 extends SceneTree
 
-# A mark on the ground is fitted to it and painted in the step an attack starts, so that work is written for speed.
-# It must give the triangles a plain reading of the same rules gives, on every park's own ground, and a strike whose
-# layers are weakened while it is painted must be the strike painted at full strength and then again weaker.
+# A mark on the ground is fitted to it in the step an attack starts, so that work is written for speed.
+# It must give the triangles a plain reading of the same rules gives, on every park's own ground.
 
 const T := preload("res://tests/support/t.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const GroundMark := preload("res://src/combat/ground_mark.gd")
-const Creature := preload("res://src/combat/creature_counter.gd")
 const Ground := preload("res://src/combat/ground.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Parks := preload("res://src/core/park_defs.gd")
@@ -18,13 +16,11 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const SPOTS := 40
 const LIFT := 0.035
 
-var _t := T.new("strike_mark_test")
+var _t := T.new("ground_mark_test")
 var _plant := T.plant_active("--plant-wrong-mark")
 var _world := Node3D.new()
 var _bent := 0
 var _flat := 0
-var _planes := 0
-var _rough := 0
 
 
 class Flow:
@@ -126,14 +122,10 @@ func _run() -> void:
 	Threat.reset_for_tests()
 	SimClock.ticks = true
 	root.add_child(_world)
-	var camera := Camera3D.new()
-	_world.add_child(camera)
-	camera.make_current()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1223
 	var steps := Steps.new()
 	_t.eq("a sheer step: every mark is fitted by the rules", _misfits(steps, Vector3.ZERO, rng), [])
-	_strikes("a sheer step", steps, [Vector3.ZERO, Vector3(1.0, 0.0, 3.0)])
 	var terrain := Terrain.new(Parks)
 	terrain.build(_world)
 	var ctx := Ctx.new()
@@ -143,17 +135,13 @@ func _run() -> void:
 		terrain.use(row.stage)
 		var from: Vector3 = terrain.landmark_point(row.stage)
 		var to: Vector3 = terrain.beacon_point(row.stage)
-		var spots: Array[Vector3] = []
 		var misfits := []
 		for i in SPOTS:
 			var at := from.lerp(to, rng.randf()) + Vector3(rng.randf_range(-40.0, 40.0), 0.0, rng.randf_range(-40.0, 40.0))
 			at.y = ground.height(at.x, at.z)
-			spots.append(at)
 			misfits.append_array(_misfits(ground, at, rng))
 		_t.eq("%s: every mark is fitted by the rules" % row.map, misfits, [])
-		_strikes(row.map, ground, spots)
 	_t.check("marks were bent over uneven ground, and others left as they were", _bent > 0 and _flat > 0, "%d bent, %d flat" % [_bent, _flat])
-	_t.check("strikes stood on one plane and on rough ground", _planes > 0 and _rough > 0, "%d on a plane, %d rough" % [_planes, _rough])
 	_world.free()
 	SimClock.ticks = false
 	Threat.reset_for_tests()
@@ -194,41 +182,4 @@ func _misfits(ground, at: Vector3, rng: RandomNumberGenerator) -> Array:
 				_bent += 1
 			if got[i].tris != want[i]:
 				out.append([at, marks[i].role, got[i].tris.size(), want[i].size()])
-	return out
-
-
-func _strikes(label: String, ground, spots: Array[Vector3]) -> void:
-	var apart := []
-	for at in spots:
-		var twice := Telegraph.ring(_world, ground, Threat.Type.INSTANT, at, 5.0, 2.0, Palette.HAZARD, true)
-		var zone: Dictionary = twice.descriptor()
-		var marks := Threat.marks(zone, false) + Threat.driven_marks(zone)
-		for mark in marks:
-			if Creature.STRIKE_INK.has(mark.layer):
-				mark.tone.a *= Creature.STRIKE_INK[mark.layer]
-		twice.painter().paint(marks, Creature.STRIKE_INK.keys())
-		var plane: bool = twice.painter().on_plane()
-		_planes += int(plane)
-		_rough += int(not plane)
-		var want := _drawn(twice)
-		var box: AABB = twice.screen_bound_box()
-		twice.free()
-		var once := Telegraph.ring(_world, ground, Threat.Type.INSTANT, at, 5.0, 2.0, Palette.HAZARD, true, {} if _plant else Creature.STRIKE_INK)
-		var got := _drawn(once)
-		if once.screen_bound_box() != box:
-			apart.append([at, "box", once.screen_bound_box(), box])
-		once.free()
-		for layer in want:
-			for key in want[layer]:
-				if not got.has(layer) or not is_same(got[layer][key], want[layer][key]) and got[layer][key] != want[layer][key]:
-					apart.append([at, layer, key])
-		if got.size() != want.size():
-			apart.append([at, got.keys(), want.keys()])
-	_t.check("%s: a strike painted once is the strike painted twice" % label, apart.is_empty(), str(apart.slice(0, 6)))
-
-
-func _drawn(ring) -> Dictionary:
-	var out: Dictionary = ring.painter().drawn_layers()
-	for layer in out:
-		out[layer].erase("mesh_id")
 	return out

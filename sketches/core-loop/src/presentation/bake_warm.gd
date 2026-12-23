@@ -64,6 +64,7 @@ const ParkMachines := preload("res://src/world/park_machines.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const GrappleMark := preload("res://src/presentation/grapple_mark.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
+const HitRing := preload("res://src/presentation/hit_ring.gd")
 const WOG_SIGNAL_SHADER := preload("res://assets/materials/wog_signal.gdshader")
 const CINDER_SHADER := preload("res://assets/materials/dig_stone/cinder.gdshader")
 const CATCH_FLOOR_SHADER := preload("res://assets/materials/highdraft/catch_floor.gdshader")
@@ -849,7 +850,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 		"fx_horde":
 			_add_warm_views(holder, HordePool.warm_views())
 		"fx_line":
-			_add_warm_views(holder, LineView.warm_views() + KillMark.warm_views())
+			_add_warm_views(holder, LineView.warm_views() + KillMark.warm_views() + HitRing.warm_views())
 		"fx_armour":
 			_add_warm_views(holder, ArmourMarks.warm_views())
 		"fx_consumables":

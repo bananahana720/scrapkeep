@@ -300,7 +300,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 	if reach.length() > BURST_REACH:
 		aim = global_position + reach.normalized() * BURST_REACH + Vector3.UP * (aim.y - global_position.y)
 	_facing(aim - global_position)
-	var ring := _strike_ring(aim, grown(BURST_RADIUS), 2.0)
+	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(BURST_RADIUS), 2.0, Palette.HAZARD, true))
 	_ring_had_ball = ring != null and ring.contains(_real_ball())
 	return ring
 

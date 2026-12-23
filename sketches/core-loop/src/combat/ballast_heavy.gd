@@ -239,7 +239,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 	live_seconds = PRIMARY_LIVE
 	tug_active = false
 	_facing(to_ball)
-	return _strike_ring(global_position, grown(SLAM_RADIUS), SLAM_REACH)
+	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, grown(SLAM_RADIUS), SLAM_REACH, Palette.HAZARD, true))
 
 
 func _go_live() -> void:

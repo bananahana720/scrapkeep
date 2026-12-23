@@ -128,7 +128,7 @@ func _commit(_to_ball: Vector3) -> Node3D:
 		_kicker_dir = Vector3.FORWARD
 	if _double_snap:
 		double_snaps += 1
-	var ring := _strike_ring(aim, grown(PLATE_RADIUS), 2.0)
+	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(PLATE_RADIUS), 2.0, Palette.HAZARD, true))
 	ring.warn_seconds = warn_seconds
 	_fold_t = 0.0
 	_plate.top_level = true

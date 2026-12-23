@@ -198,7 +198,7 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	warn_seconds = JACK_WARN
 	live_seconds = JACK_LIVE
 	rest_seconds = JACK_REST
-	return _strike_ring(global_position, grown(JACK_RADIUS), 2.5)
+	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, grown(JACK_RADIUS), 2.5, Palette.HAZARD, true))
 
 
 func _go_live() -> void:

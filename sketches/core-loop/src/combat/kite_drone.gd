@@ -255,7 +255,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 				landing - Vector3.UP * AIR_BAND * 0.5, grown(MARK_RADIUS), AIR_BAND)
 			_facts_begin(_telegraph)
 			return _telegraph
-	return _strike_ring(landing, grown(MARK_RADIUS), MARK_REACH)
+	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, landing, grown(MARK_RADIUS), MARK_REACH, Palette.HAZARD, true))
 
 
 func _go_live() -> void:

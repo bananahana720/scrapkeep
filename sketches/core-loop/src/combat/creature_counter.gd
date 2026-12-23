@@ -8,7 +8,8 @@ const FITTINGS := [
 	preload("res://src/combat/roster_specials.gd").FITTINGS,
 ]
 const CreaturePrefs := preload("res://src/core/motion_prefs.gd")
-const STRIKE_INK := {"stripe": 0.32, "stripe_motion": 0.48, "fill": 0.35}
+# A counter-strike's light, as a share of a full warning's.
+const STRIKE_LIGHT := 0.5
 
 var _fittings: CreatureRig
 
@@ -47,9 +48,9 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 		_fittings.step(delta, global_position - previous, _fitting_charge(), _t if phase == Phase.LIVE else -1.0, _creature_motion())
 
 
-func _strike_ring(at: Vector3, strike_radius: float, reach: float) -> Node3D:
-	var ring := Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, at, strike_radius, reach, Palette.HAZARD, true, STRIKE_INK)
+func _seat_strike(ring: Node3D) -> Node3D:
 	_clear_telegraph()
 	_telegraph = ring
+	ring.soften(STRIKE_LIGHT)
 	_facts_begin(ring)
 	return ring
