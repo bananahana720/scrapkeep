@@ -10,6 +10,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Beacon := preload("res://src/core/beacon.gd")
+const Islands := preload("res://src/combat/warden_islands.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -133,10 +134,18 @@ func _rolls(what: String, stage: int) -> void:
 	t.check("%s: a ball on the ground in the ring starts it as ever" % what, g.flow.engaged())
 
 
+# What a ball in the air can ram: the Warden, and in the Islands one of the ropes, for he hangs out of reach until they
+# are cut.
+func _rams_at() -> Vector3:
+	if g.flow.warden.mounting == "under_island":
+		return Islands.slice_at(1, g.world.terrain.height(Islands.FEET[1].x, Islands.FEET[1].z) + high_m + 8.0)
+	return g.flow.warden.global_position
+
+
 func _rams(what: String, stage: int) -> void:
 	await _enter(stage)
 	var ring = g.flow.beacon
-	var at: Vector3 = g.flow.warden.global_position
+	var at := _rams_at()
 	if at.y - maxf(g.world.terrain.height(at.x, at.z), ring.global_position.y) <= high_m + 2.0:
 		return
 	rammed += 1

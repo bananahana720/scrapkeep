@@ -1482,7 +1482,7 @@ func physics_step(delta: float) -> void:
 			if _held:
 				_rescue_if_fallen(ball)
 				return
-			var low: bool = ctx.player.state.grounded or beacon.low_enough(ball, ctx.terrain.height(ball.x, ball.z))
+			var low := ball_is_low()
 			var done: bool = beacon.advance(delta, ball, sealed, low)
 			if sealed:
 				var charge: float = 1.0 - warden_integrity()
@@ -1907,6 +1907,12 @@ func warden_fight_in() -> float:
 		return 0.0
 	var speed := _closing_speed(ball)
 	return left / speed if speed > 0.0 else INF
+
+
+# False for a ball that only passes far overhead. That is no arrival, so no Warden's fight starts with it.
+func ball_is_low() -> bool:
+	var ball: Vector3 = ctx.player.ball_position()
+	return ctx.player.state.grounded or beacon.low_enough(ball, ctx.terrain.height(ball.x, ball.z))
 
 
 # A fight can open without a blow on the Warden: its own machinery was struck against it.
