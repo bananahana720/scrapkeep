@@ -155,7 +155,7 @@ func _flutters() -> void:
 		band.step_native(Ace.RATE / 60)
 		least = minf(least, band.climb)
 		most = maxf(most, band.climb)
-	t.check("a wobble of the wheel is under half a decibel", linear_to_db(most / least) < 0.65, "%.2f dB" % linear_to_db(most / least))
+	t.check("a wobble of two hundredths of the wheel moves the drums by less than 0.65 dB", linear_to_db(most / least) < 0.65, "%.2f dB" % linear_to_db(most / least))
 
 
 # The whole wheel in less than a bar, then torn in the tick it opens: the drop is where it is without the climb.
