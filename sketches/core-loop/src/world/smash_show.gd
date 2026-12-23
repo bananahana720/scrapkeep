@@ -63,8 +63,11 @@ const CLOTH_M := Vector2(8.6, 10.5)
 const CLOTH_GAP_M := 10.6
 const LINE_HALF_M := 29.0
 const LINE_UP_M := 6.2
-const LINE_SAG_M := 2.4
+const LINE_SAG_M := 4.2
 const LINE_FALL_S := 1.1
+# Per-line half-full flags (lines 1 and 3 carry only two storm strips each).
+const LINE_SLOTS := [[0, 1, 2, 3], [0, 3], [0, 1, 2, 3], [1, 2], [0, 1, 2, 3]]
+const LINE_SAG_SCALE := [0.88, 1.24, 1.02, 1.32, 0.94]
 const BLOW_S := 2.4
 const BLOW_M := 46.0
 # Per-screen [width, height, lean_l, lean_r, belly, torn] for the 6 lookout wind screens.
@@ -357,8 +360,45 @@ func _hung(size: Vector2, cells: Vector2i, loosest: float) -> ArrayMesh:
 	return tool.commit()
 
 
-func _sag(x: float) -> float:
-	return LINE_UP_M - LINE_SAG_M * (1.0 - pow(x / LINE_HALF_M, 2.0))
+# A long storm-torn washing strip hanging from its upper edge at the origin.
+# Tapered/split ragged tail, gentle wind twist, stronger COLOR.r sway lower down.
+func _hung_strip(size: Vector2, cells: Vector2i, loosest: float, twist: float, drift_z: float, seed_v: float) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var split_col := int(clampf(float(cells.x) * (0.35 + 0.35 * absf(sin(seed_v * 1.9))), 1.0, float(cells.x - 1)))
+	var has_split := sin(seed_v * 2.7) > -0.15
+	for j in cells.y + 1:
+		var down := float(j) / float(cells.y)
+		var width_scale := 1.0 - 0.38 * down * down * (0.55 + 0.45 * absf(cos(seed_v)))
+		var ang := twist * down * (0.4 + 0.6 * down)
+		var ca := cos(ang)
+		var sa := sin(ang)
+		for i in cells.x + 1:
+			var t := float(i) / float(cells.x) - 0.5
+			var u := t * size.x * width_scale
+			var fray := 0.0
+			if j == cells.y:
+				fray = -0.8 - 2.6 * absf(sin(float(i) * 2.4 + seed_v * 1.7))
+			var billow := 1.25 * sin(t * PI * 1.5 + seed_v) * down + drift_z * down * down
+			var x_p := u * ca + billow * sa * 0.45
+			var z_p := -u * sa + billow * ca
+			var y_p := -down * size.y + fray
+			tool.set_uv(Vector2(u + seed_v * 2.0, -down * size.y))
+			tool.set_color(Color(clampf(down * loosest, 0.0, 1.0), 0.0, 0.0))
+			tool.add_vertex(Vector3(x_p, y_p, z_p))
+	for j in cells.y:
+		for i in cells.x:
+			if has_split and j >= cells.y - 2 and i == split_col:
+				continue
+			var a := j * (cells.x + 1) + i
+			for index in [a, a + 1, a + cells.x + 1, a + 1, a + cells.x + 2, a + cells.x + 1]:
+				tool.add_index(index)
+	tool.generate_normals()
+	return tool.commit()
+
+
+func _sag(x: float, sag_scale := 1.0) -> float:
+	return LINE_UP_M - LINE_SAG_M * sag_scale * (1.0 - pow(x / LINE_HALF_M, 2.0))
 
 
 func _rope_material() -> StandardMaterial3D:
@@ -369,14 +409,14 @@ func _rope_material() -> StandardMaterial3D:
 
 
 # One half of the line, from the wall it is tied to (the origin) to the middle of the gap.
-func _rope_half() -> ArrayMesh:
+func _rope_half(sag_scale := 1.0) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var steps := 8
+	var steps := 10
 	for i in steps + 1:
 		var x := LINE_HALF_M * float(i) / steps
 		for corner: Vector2 in [Vector2(0.0, 0.14), Vector2(0.12, -0.08), Vector2(-0.12, -0.08)]:
-			tool.add_vertex(Vector3(x, _sag(LINE_HALF_M - x) - LINE_UP_M + corner.x, corner.y))
+			tool.add_vertex(Vector3(x, _sag(LINE_HALF_M - x, sag_scale) - LINE_UP_M + corner.x, corner.y))
 	for i in steps:
 		for k in 3:
 			var a := i * 3 + k
@@ -389,26 +429,32 @@ func _rope_half() -> ArrayMesh:
 
 
 func _cloth_line(index: int) -> Node3D:
-	if _cloth == null:
-		_cloth = _hung(CLOTH_M, Vector2i(6, 7), 0.8)
-		_half_line = _rope_half()
+	var sag_scale: float = LINE_SAG_SCALE[index % LINE_SAG_SCALE.size()]
+	var line_rope := _rope_half(sag_scale)
 	var root := Node3D.new()
 	for side: float in [-1.0, 1.0]:
 		var rope := MeshInstance3D.new()
 		rope.name = "RopeW" if side < 0.0 else "RopeE"
-		rope.mesh = _half_line
+		rope.mesh = line_rope
 		rope.position = Vector3(side * LINE_HALF_M, LINE_UP_M, 0.0)
 		rope.rotation.y = 0.0 if side < 0.0 else PI
 		root.add_child(rope)
 	var places: Array = LOOKS["cloth_line"]["cloths"]
+	var active_slots: Array = LINE_SLOTS[index % LINE_SLOTS.size()]
 	for i in places.size():
-		var x := float(places[i]) * CLOTH_GAP_M
+		var seed_v := float(index * 7 + i * 3) + 1.3
+		var x := float(places[i]) * CLOTH_GAP_M + 2.1 * sin(seed_v * 1.4)
+		var width := 2.6 + 3.4 * absf(sin(seed_v * 0.91))
+		var length := 13.0 + 11.5 * absf(cos(seed_v * 1.17))
+		var twist := (0.35 + 0.55 * absf(sin(seed_v * 0.7))) * (1.0 if (i + index) % 2 == 0 else -1.0)
+		var drift_z := 1.4 + 2.2 * absf(sin(seed_v * 1.5))
 		var cloth := MeshInstance3D.new()
 		cloth.name = "Cloth%d" % i
-		cloth.mesh = _cloth
+		cloth.mesh = _hung_strip(Vector2(width, length), Vector2i(5, 8), 1.15, twist, drift_z, seed_v)
 		cloth.material_override = _cloth_mat(i + index * 3)
-		cloth.position = Vector3(x, _sag(x), 0.0)
-		cloth.extra_cull_margin = 2.0
+		cloth.position = Vector3(x, _sag(x, sag_scale), 0.0)
+		cloth.visible = i in active_slots
+		cloth.extra_cull_margin = 4.0
 		root.add_child(cloth)
 	return root
 
