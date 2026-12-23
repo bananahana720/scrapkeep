@@ -1,17 +1,19 @@
 # smoke: solo timeout=300s fixed-fps=360
 extends SceneTree
 
-# One of a pack drops its shell beside a rolling ball: rolling straight on meets the blast and does not send the
-# shell back, turning the other way is free, and the next throw falls where throws always fell. The side is the one
-# the ball turns to when it gets out of the pack's way.
+# One of a pack drops every shell beside a rolling ball: rolling straight on, or on round the same circle, meets the
+# blast and does not send the shell back, and turning the other way is free. The side is the one the ball turns to
+# when it gets out of the pack's way.
+# --only=alone, mates or round runs one part.
 # PLANT --plant-on-the-line -> [20 m/s, left: a ball that rolls on meets the blast]
 # PLANT --plant-wrong-side -> [-6 m beside, mates right: the shell comes down on the side away from them]
-# PLANT --plant-every-throw -> [10 m/s, left: the next throw is an ordinary one]
+# PLANT --plant-ignores-the-turn -> [round a circle at 20 m/s: every shell meets the ball]
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
+const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const T := preload("res://tests/support/t.gd")
 
 const FROM_M := 85.0
@@ -19,11 +21,14 @@ const PAST_M := 60.0
 const MATES_M := 10.0
 const ANSWER_S := 0.5
 const ANSWER_DEG := 25.0
+const ROUND_M := 32.0
+const ROUND_S := 14.0
 
 var _t := T.new("lobber_beside_test")
 var _game
 var _yard
 var _hurt := 0.0
+var _begun := 0
 var _ended := 0
 
 
@@ -32,18 +37,40 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	await _open("one_lobber")
-	for side in [-6.0, 6.0]:
-		for pace in [10.0, 14.0, 20.0]:
-			await _alone(side, pace)
+	if _asked("alone"):
+		await _open("one_lobber")
+		for side in [-6.0, 6.0]:
+			for pace in [10.0, 14.0, 20.0]:
+				_begun += 1
+				await _alone(side, pace)
+		await _shut()
+	if _asked("mates"):
+		await _open("run_down")
+		for x in [-6.0, 6.0]:
+			for side in [-1.0, 1.0]:
+				_begun += 1
+				await _past_mates(x, side)
+		await _shut()
+	if _asked("round"):
+		await _open("one_lobber")
+		for pace in [14.0, 20.0]:
+			_begun += 1
+			await _round(pace)
+		await _shut()
+	_t.check("every roll ran to its end", _begun > 0 and _begun == _ended, "%d of %d" % [_ended, _begun])
+	quit(_t.verdict())
+
+
+func _asked(part: String) -> bool:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			return arg.trim_prefix("--only=") == part
+	return true
+
+
+func _shut() -> void:
 	_game.free()
 	await process_frame
-	await _open("run_down")
-	for x in [-6.0, 6.0]:
-		for side in [-1.0, 1.0]:
-			await _past_mates(x, side)
-	_t.eq("every roll ran to its end", _ended, 16)
-	quit(_t.verdict())
 
 
 func _open(row: String) -> void:
@@ -68,11 +95,12 @@ func _alone(side: float, pace: float) -> void:
 	_t.check(label + "a ball that rolls on meets the blast", on[0].met, "")
 	_t.check(label + "and does not send it back", not on[0].back, "")
 	if on.size() > 1:
-		_t.check(label + "the next throw is an ordinary one", on[1].off > Projectile.BLAST_RADIUS, "%.2f m" % on[1].off)
+		_t.check(label + "so does the next one", absf(on[1].off - 3.0) < 0.5, "%.2f m" % on[1].off)
 	elif pace == 10.0:
-		_t.check(label + "the next throw is an ordinary one", false, "there was none")
+		_t.check(label + "so does the next one", false, "there was none")
 	var away := await _roll(side, pace, true)
 	_t.check(label + "turning the other way is free", not away.is_empty() and not away[0].met, "%s" % [away])
+	_ended += 1
 
 
 # Three mates stand still on one side of the ball's line, out of its way. The line is x metres from the lobber.
@@ -84,6 +112,41 @@ func _past_mates(x: float, side: float) -> void:
 		return
 	_t.check(label + "the shell comes down on the side away from them", shells[0].right * shells[0].mate < 0.0,
 		"shell %.1f m, nearest mate %.1f m" % [shells[0].right, shells[0].mate])
+	_ended += 1
+
+
+# Round the lobber on one circle, long enough for three throws.
+func _round(pace: float) -> void:
+	_yard.pack.clear()
+	_game.flow.retry_stage()
+	while _yard.pack.is_empty():
+		await physics_frame
+	_game.run.set_max_hp(9999.0)
+	var hz := float(Engine.physics_ticks_per_second)
+	var mid: Vector3 = _yard.pack[0].global_position + Vector3(0.0, 0.0, -ROUND_M - 12.0)
+	var ball = _game.player
+	ball.reset_to(_game.ctx.terrain.drop_point(mid.x + ROUND_M, mid.z, 1.0))
+	var fell := []
+	var fires := func(_origin: Vector3, landing: Vector3, flight: float) -> void:
+		fell.append({"at": landing, "left": flight, "off": INF})
+	_yard.pack[0].fired.connect(fires)
+	for i in roundi(ROUND_S * hz):
+		if T.plant_active("--plant-ignores-the-turn"):
+			PackPressure.reset_for_tests()
+		var out: Vector3 = ball.ball_position() - mid
+		out.y = 0.0
+		var way := out.normalized().cross(Vector3.UP) + out.normalized() * clampf((ROUND_M - out.length()) * 0.1, -0.2, 0.2)
+		ball.set_velocity_now(way.normalized() * pace + Vector3.UP * ball.state.velocity.y)
+		await physics_frame
+		for shell in fell:
+			shell.left -= 1.0 / hz
+			if shell.left <= 0.0 and shell.off == INF:
+				shell.off = Vector2(ball.ball_position().x - shell.at.x, ball.ball_position().z - shell.at.z).length()
+	fell = fell.filter(func(shell): return shell.off != INF)
+	print("lobber_beside: round a circle at %.0f m/s: %s" % [pace, fell.map(func(shell): return "%.2f m" % shell.off)])
+	_t.check("round a circle at %.0f m/s: every shell meets the ball" % pace,
+		fell.size() >= 2 and fell.all(func(shell): return shell.off < Projectile.BLAST_RADIUS), "%s" % [fell])
+	_ended += 1
 
 
 # Along z past the pack. Hands back each shell: how far from the ball it came down, on which side, and what came of it.
@@ -135,8 +198,6 @@ func _roll(beside: float, pace: float, answers: bool, mates := 0.0) -> Array:
 		var v := heading * pace
 		ball.set_velocity_now(Vector3(v.x, ball.state.velocity.y, v.z))
 		await physics_frame
-		if T.plant_active("--plant-every-throw"):
-			lobber.beside_last = false
 		for shell in get_nodes_in_group("enemy_shot"):
 			if shell.returned and not shells.is_empty():
 				shells[-1].back = true
@@ -155,5 +216,4 @@ func _roll(beside: float, pace: float, answers: bool, mates := 0.0) -> Array:
 		if not is_instance_valid(lobber) or lobber.is_dead() or shells.size() > 1 and shells[1].off != INF:
 			break
 	print("lobber_beside: ball %.0f m beside at %.0f m/s: %s" % [beside, pace, shells])
-	_ended += 1
 	return shells.filter(func(shell): return shell.off != INF or shell.back)

@@ -18,7 +18,7 @@ const LEAD := 0.5
 # How far beside a rolling ball one of a pack drops its shell. Nearer than BAT_REACH (combat.gd) the ball
 # would send it back by rolling on, further than the blast it would hurt nobody.
 const BESIDE := 3.0
-# From further on the other side of the ball's line the shell would come down through the ball.
+# From further on the other side of the ball's line the shell would come down through the ball, so it falls on the near side.
 const REACH_OVER := 14.0
 const HP := 26.0
 const SCRAP := 4
@@ -47,8 +47,6 @@ signal released(ring: Dictionary)
 
 var shots := 0
 var beside := BESIDE
-# Every second throw at most is dropped beside the ball. The others fall where they always did.
-var beside_last := false
 var cluster_shots := 0
 var chain_detonations := 0
 var reel_interrupts := 0
@@ -98,7 +96,6 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	radius = 1.3
 	half_height = 2.0
 	shots = 0
-	beside_last = false
 	cluster_shots = 0
 	chain_detonations = 0
 	reel_interrupts = 0
@@ -342,10 +339,8 @@ func _leads() -> bool:
 
 
 func _aim() -> Vector3:
-	var spot := _spot_beside() if _leads() and not beside_last else Vector3.INF
-	beside_last = spot.is_finite()
-	if beside_last:
-		return spot
+	if _leads():
+		return _spot_beside()
 	return _ball() + target.planar_velocity() * FLIGHT * clampf(float(spec.get("lead", LEAD)), 0.0, 1.0)
 
 
@@ -357,7 +352,7 @@ func _spot_beside() -> Vector3:
 	var right := Vector3(way.x, 0.0, way.z).normalized().cross(Vector3.UP)
 	var side := PackMind.way_out(self, int(get_meta(AttackBudget.PACK_META)), _ball(), right)
 	if side * right.dot(global_position - at) < -REACH_OVER:
-		return Vector3.INF
+		side = -side
 	return at + right * side * beside
 
 

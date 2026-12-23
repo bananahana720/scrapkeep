@@ -14,7 +14,8 @@ const PRESETS := {
 const PRESSURE_CUE_S := 0.5
 const MAX_LEAD_S := 2.5
 const MAX_TURN := 2.5
-const TURN_SMOOTH_S := 0.3
+# Slower than this, a throw goes by the turn before the one the ball is in.
+const TURN_SMOOTH_S := 0.12
 const MIN_TURN_SPEED := 3.0
 const STRAIGHT_TURN := 0.05
 const LEAD_FADE_FROM := 0.85
