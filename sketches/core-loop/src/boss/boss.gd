@@ -1756,6 +1756,7 @@ func _step_scooter(delta: float) -> void:
 	var speed := _seek_speed(scooter_speed(), delta)
 	works.settle_seat(scooter, phase_clock - Rules.EJECT_FLIGHT,
 		(_rush.speed() if _rush.away() else speed) * delta)
+	works.rider_passes(clock < _eject.get("boost_until", -1.0))
 	if _step_rush(delta):
 		return
 	if _route.shut(_eject["angle"] + _eject["dir"] * Rules.SCOOTER_STOP / Rules.SCOOTER_RING):
@@ -1811,6 +1812,12 @@ func _step_rush(delta: float) -> bool:
 	var at: Vector3 = scooter.global_position
 	if not _rush.away():
 		return false
+	# On his run the ball passes through the scooter, and into him it is still a ram.
+	if _rush_ghost and works.meets_rider(ball) and ScooterRush.rammed_by(drift, ball, at):
+		_rush.answer()
+		_catch_scooter("ram")
+		if state == DEFEATED:
+			return true
 	if _rush.meets(ball):
 		if ScooterRush.rammed_by(drift, ball, at):
 			_rush.answer()
@@ -2247,6 +2254,8 @@ func _landing(target, kind: String) -> bool:
 
 
 func _from_above(target) -> bool:
+	if target == scooter and works.meets_rider(ctx.player.ball_position()):
+		return works.over_rider(ctx.player.ball_position())
 	return ctx.player.shown_position().y - target.global_position.y >= Rules.ABOVE and _over(target)
 
 
