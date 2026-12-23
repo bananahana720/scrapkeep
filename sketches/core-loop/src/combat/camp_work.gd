@@ -40,6 +40,9 @@ const RUN_AHEAD_M := 9.0
 const RUN_PUSH := 24.0
 const LEAP_UP := 1.6
 const KEG_RADIUS := 0.62
+const DROP_OUT := 2.2
+const KICK_NEAR_M := 0.7
+const REST_M := 0.4
 
 const GROUP := "camp_work"
 
@@ -121,7 +124,7 @@ static func line_up(row: Dictionary, pack: Array, parent: Node3D, player, terrai
 	node.rotation.y = atan2(-way.x, -way.y)
 	node._run = {"way": Vector3(way.x, 0.0, way.y), "from": node.global_position, "length": row.from.distance_to(row.to), "starts_m": row.starts_m, "on": false}
 	var act: Dictionary = Acts.ACTS[row.waits]
-	var stage := {"act": act, "at": Vector3.ZERO, "beat": -1, "kind": pack[0].kind}
+	var stage := {"act": act, "at": Vector3.ZERO, "beat": -1, "kind": pack[0].kind, "size": 1.0}
 	node._acts.append(stage)
 	for i in pack.size():
 		node._join(pack[i], stage, act.cast[i % act.cast.size()], false, Vector3.ZERO, 0.0)
@@ -200,7 +203,7 @@ func _cast(able: Array) -> void:
 		while players.size() < act.cast.size() and not idle.is_empty():
 			players.append(idle.pop_front())
 		var row: Dictionary = Roster.row(players[0].kind).work
-		var stage := {"act": act, "at": Vector3(13.0 * (float(slot) - (trades.size() - 1) * 0.5), 0.0, 0.0), "beat": -1, "kind": players[0].kind}
+		var stage := {"act": act, "at": Vector3(13.0 * (float(slot) - (trades.size() - 1) * 0.5), 0.0, 0.0), "beat": -1, "kind": players[0].kind, "size": _size_for(act, players)}
 		_acts.append(stage)
 		var tracks := Acts.cast_of(act, players.size())
 		for i in players.size():
@@ -214,6 +217,16 @@ func _cast(able: Array) -> void:
 		_join(idle[i], _acts[0], Acts.BYSTANDER, true, Vector3(3.4 * i - 4.0, 0.0, 6.4), 32.0)
 	_add_sound(Roster.row(_acts[0].kind).work.get("sound", ""))
 	_play(0.0)
+
+
+# The leader of a pack is bigger than its crew, and so are its tools.
+static func _size_for(act: Dictionary, players: Array) -> float:
+	if not act.has("built_for"):
+		return 1.0
+	var tallest := 0.0
+	for enemy in players:
+		tallest = maxf(tallest, enemy.half_height)
+	return tallest / float(act.built_for)
 
 
 func _add_sound(trade: String) -> void:
@@ -242,7 +255,7 @@ func _place(prop: Dictionary, stage: Dictionary) -> void:
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.visibility_range_end = DRAWN_M
 	add_child(view)
-	_props.append({"view": view, "row": prop, "keys": prop.keys, "stage": stage, "size": float(prop.get("size", 1.0)), "flying": Vector3.ZERO, "loose": false})
+	_props.append({"view": view, "row": prop, "keys": prop.keys, "stage": stage, "size": float(prop.get("size", 1.0)) * float(stage.size), "flying": Vector3.ZERO, "loose": false})
 
 
 func working(enemy) -> bool:
@@ -258,10 +271,24 @@ func wake(enemy, cause: String) -> void:
 			hand.yaw = enemy.rotation.y
 			if racing():
 				_let_roll(hand)
+			_drop(hand.stage)
 			enemy.noticed.emit(cause)
 			if cause != "told":
 				_tell_from(enemy)
 			return
+
+
+# What only the work held up comes down once nobody is working.
+func _drop(stage: Dictionary) -> void:
+	for prop in _props:
+		if prop.loose or prop.stage != stage or not prop.row.get("falls", false) or not is_instance_valid(prop.view):
+			continue
+		var at: Vector3 = prop.view.global_position
+		if at.y < _terrain.height(at.x, at.z):
+			continue
+		var out: Vector3 = (at - to_global(stage.at)).slide(Vector3.UP)
+		prop.loose = true
+		prop.flying = (out.normalized() if out.length() > 0.3 else global_basis.x) * DROP_OUT + Vector3.DOWN
 
 
 # Whoever jumps off leaves the barrel to roll on by itself.
@@ -376,8 +403,9 @@ func _play(delta: float) -> void:
 			continue
 		var act: Dictionary = hand.stage.act
 		var pose := Acts.pose(hand.track, _clock, 0.0 if hand.stands else float(act.loop), act.get("smooth", false))
-		var spot := to_global(hand.stage.at + hand.offset + pose[0] * Vector3(1.0, 0.0, 1.0))
-		spot.y = _terrain.height(spot.x, spot.z) + hand.enemy.half_height + pose[0].y
+		var place: Vector3 = pose[0] * (1.0 if hand.stands else float(hand.stage.size))
+		var spot := to_global(hand.stage.at + hand.offset + place * Vector3(1.0, 0.0, 1.0))
+		spot.y = _terrain.height(spot.x, spot.z) + hand.enemy.half_height + place.y
 		var turn: Vector3 = pose[1]
 		if _clock < PLACES_S:
 			spot = hand.from.lerp(spot, smoothstep(0.0, 1.0, _clock / PLACES_S))
@@ -388,8 +416,9 @@ func _play(delta: float) -> void:
 		if prop.loose or not is_instance_valid(prop.view) or not (racing() or _busy(prop.stage)):
 			continue
 		var pose := Acts.pose(prop.keys, _clock, float(prop.stage.act.loop))
-		var spot := to_global(prop.stage.at + pose[0] * Vector3(1.0, 0.0, 1.0))
-		spot.y = _terrain.height(spot.x, spot.z) + pose[0].y
+		var place: Vector3 = pose[0] * float(prop.stage.size)
+		var spot := to_global(prop.stage.at + place * Vector3(1.0, 0.0, 1.0))
+		spot.y = _terrain.height(spot.x, spot.z) + place.y
 		var turn := Basis.from_euler(pose[1])
 		if prop.row.get("spins", false):
 			turn = turn * Basis(Vector3.RIGHT, -_travel / (KEG_RADIUS * prop.size))
@@ -425,16 +454,17 @@ func _kick(ball: Vector3, delta: float) -> void:
 		if not prop.loose:
 			var gap := view.global_position - ball
 			var push: Vector3 = _player.planar_velocity()
-			if Vector2(gap.x, gap.z).length() > Tuning.RADIUS + 0.7 or absf(gap.y) > 3.0 or push.length() < 3.0:
+			if Vector2(gap.x, gap.z).length() > Tuning.RADIUS + float(prop.row.get("wide", KICK_NEAR_M)) * float(prop.stage.size) or absf(gap.y) > 3.0 or push.length() < 3.0:
 				continue
 			prop.loose = true
 			prop.flying = push * 0.9 + Vector3.UP * (3.0 + push.length() * 0.18)
+			_drop(prop.stage)
 		if prop.flying == Vector3.ZERO:
 			continue
 		prop.flying.y -= FALL * delta
 		view.global_position += prop.flying * delta
 		view.global_rotate(Vector3.UP.cross(prop.flying).normalized() if absf(prop.flying.x) + absf(prop.flying.z) > 0.1 else Vector3.RIGHT, prop.flying.length() * 0.6 * delta)
-		var ground: float = _terrain.height(view.global_position.x, view.global_position.z) + 0.4
+		var ground: float = _terrain.height(view.global_position.x, view.global_position.z) + float(prop.row.get("rest", REST_M)) * float(prop.stage.size)
 		if view.global_position.y < ground:
 			view.global_position.y = ground
 			prop.flying = Vector3(prop.flying.x * 0.6, -prop.flying.y * 0.35, prop.flying.z * 0.6)
@@ -471,6 +501,48 @@ static func _build(mesh: String) -> ArrayMesh:
 			_box(st, Vector3(0, 1.75, 0), Vector3(0.05, 3.1, 0.05), Palette.LEDGER_CREAM)
 			_cyl(st, Vector3(0, 0.35, 0), 0.02, 0.2, 0.42, Palette.BRASS)
 			_box(st, Vector3(0, 3.3, 0.4), Vector3(0.1, 0.1, 0.95), Palette.CHARCOAL)
+		"crate":
+			_box(st, Vector3.ZERO, Vector3(1.24, 1.24, 1.24), Palette.SANDSTONE)
+			for side in [-1.0, 1.0]:
+				for end in [-1.0, 1.0]:
+					_box(st, Vector3(side * 0.6, 0, end * 0.6), Vector3(0.2, 1.4, 0.2), Palette.COPPER)
+					_box(st, Vector3(side * 0.6, end * 0.6, 0), Vector3(0.18, 0.18, 1.3), Palette.COPPER)
+					_box(st, Vector3(0, side * 0.6, end * 0.6), Vector3(1.3, 0.18, 0.18), Palette.COPPER)
+		"drain":
+			_cyl(st, Vector3(0, 0.03, 0), 1.25, 1.25, 0.08, Palette.CHARCOAL)
+			for turn in 10:
+				var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * turn / 10.0)
+				st.set_color(Palette.SAND.srgb_to_linear())
+				PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.8, 0.22, 0.26), 0.03, 0.5, Transform3D(Basis(Vector3.UP, TAU * turn / 10.0), way * 1.3 + Vector3.UP * 0.1))
+		"rod":
+			var tip := Vector3(0, 3.1, -2.9)
+			st.set_color(Palette.BRASS.srgb_to_linear())
+			PropMeshes.bevel_cyl(st, Vector3.ZERO, 0.13, 0.05, tip.length(), 8, 0.02, 0.5, Transform3D(Basis(Quaternion(Vector3.UP, tip.normalized())), tip * 0.5))
+			_box(st, Vector3(0, -0.2, 0.05), Vector3(0.5, 0.6, 0.4), Palette.CHARCOAL)
+		"fishline":
+			_box(st, Vector3(0, -1.3, 0), Vector3(0.06, 2.6, 0.06), Palette.LEDGER_CREAM)
+			_cyl(st, Vector3(0, -2.55, 0), 0.16, 0.16, 0.22, Palette.COPPER)
+			_box(st, Vector3(0, -2.8, 0), Vector3(0.12, 0.4, 0.12), Palette.STEEL)
+			_box(st, Vector3(0, -2.98, -0.18), Vector3(0.12, 0.12, 0.42), Palette.STEEL)
+			_box(st, Vector3(0, -2.86, -0.36), Vector3(0.1, 0.3, 0.1), Palette.STEEL)
+		"tin":
+			_tin(st, Transform3D.IDENTITY)
+		"tins":
+			for tin in [[-0.62, 0.36, 0.0, 0.0], [0.2, 0.36, 0.45, 0.6], [0.35, 0.36, -0.5, 1.9], [-0.1, 0.95, 0.0, 1.2]]:
+				_tin(st, Transform3D(Basis(Vector3.UP, tin[3]) * Basis(Vector3.RIGHT, PI * 0.5), Vector3(tin[0], tin[1], tin[2])))
+		"doorway":
+			for side in [-1.0, 1.0]:
+				_box(st, Vector3(side * 2.6, 2.4, 0), Vector3(0.5, 4.8, 0.6), Palette.OLD_VERDIGRIS)
+				_box(st, Vector3(side * 2.6, 0.12, 0), Vector3(0.8, 0.24, 1.1), Palette.CHARCOAL)
+			_box(st, Vector3(0, 5.0, 0), Vector3(6.2, 0.6, 0.7), Palette.OLD_VERDIGRIS)
+			_box(st, Vector3(0, 0.05, 0), Vector3(4.8, 0.1, 1.2), Palette.SAND)
+			_box(st, Vector3(0, 5.55, 0), Vector3(0.7, 0.5, 0.5), Palette.SODIUM)
+		"junk":
+			_box(st, Vector3(0, -0.2, 0), Vector3(1.5, 0.22, 1.1), Palette.RUST)
+			st.set_color(Palette.STEEL.srgb_to_linear())
+			PropMeshes.bevel_cyl(st, Vector3.ZERO, 0.2, 0.2, 1.9, 10, 0.03, 0.5, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, 0.1, 0.2)))
+			_cyl(st, Vector3(-0.2, 0.3, -0.15), 0.5, 0.5, 0.2, Palette.BRASS)
+			_cyl(st, Vector3(-0.2, 0.45, -0.15), 0.2, 0.2, 0.2, Palette.CHARCOAL)
 		"line":
 			_box(st, Vector3(0, 4.05, 0), Vector3(7.4, 0.07, 0.07), Palette.SAND)
 			for side in [-1.0, 1.0]:
@@ -486,6 +558,12 @@ static func _build(mesh: String) -> ArrayMesh:
 			_box(st, Vector3(0.3, 0.04, 0.1), Vector3(0.35, 0.05, 0.5), Palette.VERDIGRIS)
 	st.index()
 	return st.commit()
+
+
+static func _tin(st: SurfaceTool, xf: Transform3D) -> void:
+	for row in [[0.0, 0.34, 0.8, Palette.STEEL], [0.0, 0.352, 0.42, Palette.RUST], [0.4, 0.37, 0.08, Palette.CHARCOAL], [-0.4, 0.37, 0.08, Palette.CHARCOAL]]:
+		st.set_color((row[3] as Color).srgb_to_linear())
+		PropMeshes.bevel_cyl(st, Vector3(0, row[0], 0), row[1], row[1], row[2], 12, 0.02, 0.5, xf)
 
 
 static func _barrel(st: SurfaceTool, xf: Transform3D) -> void:

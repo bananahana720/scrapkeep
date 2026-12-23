@@ -11,6 +11,9 @@ const Roster := preload("res://src/combat/roster.gd")
 const FAR := 90.0
 # Looks at a track this often for each second of it.
 const SAMPLES := 50.0
+# Somebody who only nods is busy too.
+const TOP := Vector3(0.0, 2.0, 0.0)
+const ROD_TIP := Vector3(0.0, 3.1, -2.9)
 const TICK_RATES := [60, 90, 120]
 
 var game
@@ -29,6 +32,7 @@ func _frames(seconds: float) -> void:
 
 func _run() -> void:
 	_rows()
+	_the_line_hangs_from_the_rod()
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -46,6 +50,7 @@ func _run() -> void:
 	await _frames(1.0)
 	ball = game.player.shown_position()
 	await _at_work()
+	await _the_tower_comes_down()
 	await _one_tells_the_next()
 	await _a_hit_wakes_them()
 	await _a_slam_is_heard()
@@ -80,6 +85,31 @@ func _rows() -> void:
 				t.check("%s, hand %d never jumps" % [act_name, i], fastest < 22.0, "%.1f m/s" % fastest)
 
 
+func _the_line_hangs_from_the_rod() -> void:
+	var act: Dictionary = Acts.ACTS.fish
+	var keys := {}
+	for prop in act.props:
+		keys[prop.mesh] = prop.keys
+	var worst := 0.0
+	for step in int(act.loop * SAMPLES):
+		var rod: Array = Acts.pose(keys.rod, step / SAMPLES, act.loop)
+		var line: Array = Acts.pose(keys.fishline, step / SAMPLES, act.loop)
+		worst = maxf(worst, (rod[0] + Basis.from_euler(rod[1]) * ROD_TIP).distance_to(line[0]))
+	t.check("the fishing line hangs from the rod", worst < 0.3, "%.2f m apart" % worst)
+
+
+# Nothing is left hanging in the air when the work stops.
+func _the_tower_comes_down() -> void:
+	var made: Array = await _pack(["lobber", "lobber"])
+	await _frames(4.0)
+	var crates: Array = made[0].get_children().filter(func(node) -> bool: return node is MeshInstance3D)
+	var heights := func() -> Array: return crates.map(func(crate) -> float: return crate.global_position.y - game.ctx.terrain.height(crate.global_position.x, crate.global_position.z))
+	t.check("the tower stands", heights.call().max() > 5.0, "%.1f m" % heights.call().max())
+	made[1][0].notice("seen")
+	await _frames(2.0)
+	t.check("and lies on the ground once they have noticed", heights.call().max() < 1.5, "%.1f m" % heights.call().max())
+
+
 func _pack(kinds: Array, away := FAR, patience := INF) -> Array:
 	CampWork.clear(self)
 	for old in get_nodes_in_group("enemy"):
@@ -95,19 +125,20 @@ func _pack(kinds: Array, away := FAR, patience := INF) -> Array:
 
 
 func _at_work() -> void:
-	for kinds in [["chaser", "chaser"], ["prop_crew", "prop_crew"], ["lamp_swarm", "lamp_swarm", "lamp_swarm"], ["kite_drone", "kite_drone"], ["chaser"], ["chaser", "lobber"]]:
+	for kinds in [["chaser", "chaser"], ["prop_crew", "prop_crew"], ["lamp_swarm", "lamp_swarm", "lamp_swarm"], ["kite_drone", "kite_drone"], ["chaser"], ["chaser", "lobber"],
+			["lobber", "lobber"], ["hooker", "hooker"], ["plated_brute"], ["mag_trapper", "mag_trapper"]]:
 		var told := []
 		var made: Array = await _pack(kinds)
 		var label := " and ".join(kinds)
 		t.check("%s are at work" % label, made[0] != null and made[1].all(func(enemy) -> bool: return enemy.is_at_work()))
-		var from: Array = made[1].map(func(enemy) -> Vector3: return enemy.global_position)
+		var from: Array = made[1].map(func(enemy) -> Vector3: return enemy.to_global(TOP))
 		var moved := 0.0
 		var deep := INF
 		for i in ceili(6.0 * Engine.physics_ticks_per_second):
 			await physics_frame
 			for n in made[1].size():
 				var enemy = made[1][n]
-				moved = maxf(moved, enemy.global_position.distance_to(from[n]))
+				moved = maxf(moved, enemy.to_global(TOP).distance_to(from[n]))
 				deep = minf(deep, enemy.global_position.y - enemy.half_height - game.ctx.terrain.height(enemy.global_position.x, enemy.global_position.z))
 				if enemy.is_telegraphing():
 					told.append(enemy.kind)
