@@ -608,6 +608,8 @@ func poll_pilot_scene(pilot_id: String) -> bool:
 	_pilot_loading.erase(path)
 	if status == ResourceLoader.THREAD_LOAD_LOADED:
 		_scenes[path] = BackgroundLoads.take(path) as PackedScene
+	elif status == ResourceLoader.THREAD_LOAD_FAILED:
+		BackgroundLoads.drop(path)
 	return true
 
 
@@ -3791,6 +3793,8 @@ func _step_prewarm() -> void:
 		_warden_loading = false
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			_scenes[WARDEN_BASE] = BackgroundLoads.take(WARDEN_BASE) as PackedScene
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(WARDEN_BASE)
 		_begin_warden_stroke_prewarm()
 		return
 	if not _warden_stroke_state.is_empty():
