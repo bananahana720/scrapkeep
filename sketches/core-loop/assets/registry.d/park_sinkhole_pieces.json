@@ -478,7 +478,13 @@
    "provenance": {
     "recipe": "tools/blender/park/basalt_cliff.py",
     "notes": "Cliff of about 185 single basalt columns (22 m x 17 m, 6.9k triangles near, 2.2k far), each with its own height, break and cross joints, a stair of stumps at the foot and thin broken pieces on the tops. Convex solids of the rolling line. Procedural, no texture of its own."
-   }
+   },
+   "exception": {
+    "tris": 9500,
+    "verts": 24000,
+    "draws": 11
+   },
+   "exception_why": "The file holds the near mesh, the far mesh and 9 convex solids. The solids are never drawn, and near and far take turns, so one draw at a time of at most 6.9k triangles."
   },
   {
    "id": "basalt_stand_a",

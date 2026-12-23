@@ -9916,6 +9916,24 @@
    }
   },
   {
+   "id": "basalt_cliff_a",
+   "path": "res://assets/models/park/basalt_cliff_a.glb",
+   "class": "landform",
+   "origin": "cliff_foot",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (BASALT_CLIFFS via _place_basalt_cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/park/basalt_cliff.py",
+    "notes": "Cliff of about 185 single basalt columns (22 m x 17 m, 6.9k triangles near, 2.2k far), each with its own height, break and cross joints, a stair of stumps at the foot and thin broken pieces on the tops. Convex solids of the rolling line. Procedural, no texture of its own."
+   },
+   "exception": {
+    "tris": 9500,
+    "verts": 24000,
+    "draws": 11
+   },
+   "exception_why": "The file holds the near mesh, the far mesh and 9 convex solids. The solids are never drawn, and near and far take turns, so one draw at a time of at most 6.9k triangles."
+  },
+  {
    "id": "bench_coping",
    "path": "res://assets/models/park/bench_coping.glb",
    "class": "landform",
@@ -49494,7 +49512,7 @@
    "path": "res://assets/models/world_one/canal_intake_board.glb",
    "pivot": "floor, middle; painted face towards -z (upstream)",
    "provenance": {
-    "note": "Five upright planks on three rails; a red triangle warning and a band of slashes, worn; nail heads with rust under them",
+    "note": "Five upright planks on three rails; a cream triangle warning and a band of slashes, worn; nail heads with rust under them",
     "recipe": "tools/blender/world_one/canal_intake_board.py"
    },
    "ships": true,
@@ -61170,6 +61188,28 @@
    }
   },
   {
+   "id": "works_steel_dents.webp",
+   "path": "res://assets/textures/pbr/works_steel_dents.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/riveted_iron.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/works_steel_masks.py",
+    "note": "normal map of rolled plate: waves, dents and pits, made from noise"
+   }
+  },
+  {
+   "id": "works_steel_wear.webp",
+   "path": "res://assets/textures/pbr/works_steel_wear.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/riveted_iron.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/works_steel_masks.py",
+    "note": "rust blooms, paint flakes, scratches and runs, one per channel, made from noise"
+   }
+  },
+  {
    "id": "pilot-illustrated-fabric.webp",
    "path": "res://assets/textures/pilot-illustrated-fabric.webp",
    "class": "texture",
@@ -61708,6 +61748,7 @@
   "barred_window",
   "barred_window_broken",
   "barred_window_loose",
+  "basalt_cliff_a",
   "bay_kit",
   "bc_floor_bulged",
   "bc_floor_bulged_b",
@@ -64894,6 +64935,8 @@
   "works_derrick",
   "works_nr.webp",
   "works_sluice",
+  "works_steel_dents.webp",
+  "works_steel_wear.webp",
   "workshop-enamel-painted.webp",
   "world_one_ah.webp",
   "world_one_nr.webp",
