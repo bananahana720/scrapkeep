@@ -625,6 +625,10 @@ func _on_stage_content_cleared(reason: String) -> void:
 	view.clear()
 	vault = null
 	_vault_pending = false
+	# A run continued at a boss comes here straight from the title, with the first park still loaded. It would keep one of
+	# the two ground pictures, and the park after the boss would have none.
+	if reason == "arena" and terrain.stage != ctx.run.stage:
+		terrain.use(ctx.run.stage)
 	terrain.park_all()
 	if _pressure > 0.0:
 		ctx.events.pressure_changed.emit(0.0)
