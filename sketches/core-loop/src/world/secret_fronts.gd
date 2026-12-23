@@ -136,6 +136,7 @@ const FRONTS := {
 		"recess": "world_one",
 		"break_mode": "swap",
 		"size": Vector3(8.0, 8.0, 0.62),
+		"fit_mouth": true,
 		"sound": "destructible_brick",
 		"clue": "water_seep",
 		"board_y": 2.9,
@@ -401,8 +402,31 @@ static func from_spec(spec: Dictionary) -> Dictionary:
 			out["size"] = Vector3(6.0, 5.0, 1.0)
 	else:
 		var row: Dictionary = FRONTS[id]
-		out["size"] = row["size"]
+		out["size"] = (row["size"] as Vector3) * _fit(row, h_id)
 	return out
+
+
+# How much a wall that is larger than its shell's mouth is shrunk to stand in it: 1.0 for any other.
+static func _fit(row: Dictionary, housing_id: String) -> float:
+	if not bool(row.get("fit_mouth", false)) or not HOUSINGS.has(housing_id):
+		return 1.0
+	var mouth: Vector2 = HOUSINGS[housing_id]["opening"]
+	var size: Vector3 = row["size"]
+	return minf(1.0, minf(mouth.x / size.x, mouth.y / size.y))
+
+
+# The inside of the shell a front stands in: width, height and depth. Zero without one.
+static func room_of(state: Dictionary) -> Vector3:
+	var id := String(state.get("housing", ""))
+	return HOUSINGS[id]["room_size"] if HOUSINGS.has(id) else Vector3.ZERO
+
+
+# How far to the side of a fitted wall its shell reaches. Zero for a wall that was not fitted.
+static func shell_reach(state: Dictionary) -> float:
+	var id := String(state.get("housing", ""))
+	if not HOUSINGS.has(id) or not bool(FRONTS.get(String(state.get("front", "")), {}).get("fit_mouth", false)):
+		return 0.0
+	return (HOUSINGS[id]["outer"] as Vector3).x * 0.5
 
 
 static func size_of(info: Dictionary) -> Vector3:
@@ -461,6 +485,8 @@ static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictio
 			_dress_rock(whole_root)
 			# Natural scale (1,1,1): seat bottom at local y = -sink; tuck slightly inside housed mouths.
 			whole_root.position = Vector3(0.0, -sz.y * 0.5, -0.25 if has_housing else 0.0)
+			if not row.is_empty():
+				whole_root.scale = Vector3.ONE * _fit(row, h_id)
 			wall.add_child(whole_root)
 		_attach_clue(wall, sz, String(row.get("clue", "")))
 		var ring_path := String(row.get("ring", ""))

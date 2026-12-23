@@ -913,9 +913,9 @@ const PATCH_TRAIL := {
 		"requires": "patch.rogue.w1",
 		"spots": {
 			"park_dam": [
-				{"site": "powerhouse", "at": [125, 561], "face": [0, 1], "front": "brick_infill",
+				{"site": "powerhouse", "at": [125, 561], "face": [0, 1], "front": "brick_infill", "housing": "w1_pump_hut",
 					"call": "Snipped that leash with kitchen shears. Check the powerhouse."},
-				{"site": "west_rim_bench", "at": [-214, 211], "face": [0, -1], "front": "brick_infill",
+				{"site": "west_rim_bench", "at": [-214, 211], "face": [0, -1], "front": "brick_infill", "housing": "w1_pump_hut",
 					"call": "Crane 14 finally sat down. Kettle's on at the west rim."},
 			],
 			"park_flume": [
