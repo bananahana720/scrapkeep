@@ -75,6 +75,7 @@ const LAMP_FADE := 0.4
 const CLOSED_IN_M := 22.0
 const CLOSED_OUT_M := 12.0
 const WINDOW_SIDES := 32
+const WINDOW_BARS := [-0.667, 0.0, 0.667]
 const WINDOW_REACH_M := 40.0
 
 
@@ -508,6 +509,10 @@ static func _plate() -> StandardMaterial3D:
 	out.normal_texture = IronNormal
 	out.roughness = 0.6
 	out.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# In metres, whatever the piece is.
+	out.uv1_triplanar = true
+	out.uv1_world_triplanar = true
+	out.uv1_scale = Vector3.ONE / 5.0
 	# The same faint light of its own that the bore has.
 	out.emission_enabled = true
 	out.emission_texture = IronColour
@@ -625,6 +630,11 @@ func steer(ball: Vector3, velocity: Vector3, held: Vector3) -> Vector3:
 	# What the ball's own drive still does here: all of it on the floor, none on an upright wall.
 	var has := clampf(1.0 - velocity.dot(held) / CRUISE, 0.0, 1.0) * absf(round.dot(f.basis.x))
 	return round * hold * STEER * maxf(wants - has, 0.0)
+
+
+# True while steer() turns the ball. The ball's own steering at speed stands back then.
+func steers(ball: Vector3) -> bool:
+	return _at_wall(ball)
 
 
 func _at_wall(ball: Vector3) -> bool:
@@ -758,14 +768,10 @@ static func _panes(way: Course, windows: Array, beds: PackedVector2Array, roof: 
 			last = ring
 		var inner := PackedVector3Array()
 		var outer := PackedVector3Array()
+		var edge := _window_edge(1.0)
 		for i in WINDOW_SIDES:
-			var a := TAU * i / WINDOW_SIDES
-			var p := Vector2(signf(cos(a)) * sqrt(absf(cos(a))), signf(sin(a)) * sqrt(absf(sin(a))))
-			var at := -4.0
-			while at < WINDOW_REACH_M and not way.contains(seat * Vector3(p.x, p.y, at)):
-				at += 0.1
-			while at < WINDOW_REACH_M and way.contains(seat * Vector3(p.x, p.y, at)):
-				at += 0.05
+			var p: Vector2 = edge[i]
+			var at := _wall_out(way, seat, p)
 			inner.append(seat * Vector3(p.x, p.y, at))
 			var over := inner[i]
 			while at < WINDOW_REACH_M and over.y < way.cover(over.x, over.z, roof, ground):
@@ -773,7 +779,48 @@ static func _panes(way: Course, windows: Array, beds: PackedVector2Array, roof: 
 				over = seat * Vector3(p.x, p.y, at)
 			outer.append(over)
 		ducts.join(inner, outer, Vector2(0.0, 1.0), false)
+		_rail(way, seat, _window_edge(0.97), Vector2(0.40, 0.55), ducts)
+		for x in WINDOW_BARS:
+			var end := pow(1.0 - pow(absf(x), 4.0), 0.25)
+			_rail(way, seat, [Vector2(x, -end), Vector2(x, -end * 0.5), Vector2(x, 0.0), Vector2(x, end * 0.5), Vector2(x, end)], Vector2(0.20, 0.45), ducts)
+		_rail(way, seat, range(-8, 9).map(func(i: int) -> Vector2: return Vector2(i / 8.0, 0.0)), Vector2(0.16, 0.32), ducts)
 	return [glass.arrays(), ducts.arrays()]
+
+
+static func _window_edge(share: float) -> Array:
+	return range(WINDOW_SIDES + 1).map(func(i: int) -> Vector2:
+		var a := TAU * i / WINDOW_SIDES
+		return share * Vector2(signf(cos(a)) * sqrt(absf(cos(a))), signf(sin(a)) * sqrt(absf(sin(a)))))
+
+
+# How far out from the pane's middle the bore's wall lies at a place on the pane.
+static func _wall_out(way: Course, seat: Transform3D, p: Vector2) -> float:
+	var at := -4.0
+	while at < WINDOW_REACH_M and not way.contains(seat * Vector3(p.x, p.y, at)):
+		at += 0.1
+	while at < WINDOW_REACH_M and way.contains(seat * Vector3(p.x, p.y, at)):
+		at += 0.05
+	return at
+
+
+# A bar along the back of the glass, so the ball rolls over the pane and never over the iron.
+# `size` is how wide it is and how deep it stands.
+static func _rail(way: Course, seat: Transform3D, line: Array, size: Vector2, iron: SweptRock) -> void:
+	var points := line.map(func(p: Vector2) -> Vector3: return seat * Vector3(p.x, p.y, _wall_out(way, seat, p)))
+	var last := PackedVector3Array()
+	var run := 0.0
+	var closed: bool = line[0].distance_to(line[-1]) < 0.001
+	for i in points.size():
+		var before: Vector3 = points[i - 1 if i > 0 else (-2 if closed else 0)]
+		var after: Vector3 = points[i + 1 if i < points.size() - 1 else (1 if closed else i)]
+		var side := (after - before).normalized().cross(seat.basis.z) * size.x * 0.5
+		var deep := seat.basis.z * size.y
+		var ring := PackedVector3Array([points[i] + side, points[i] - side, points[i] - side + deep, points[i] + side + deep])
+		if not last.is_empty():
+			var length: float = points[i].distance_to(points[i - 1])
+			iron.join(last, ring, Vector2(run, run + length), false)
+			run += length
+		last = ring
 
 
 # The rock back stands in the tube's own cross-section, so it ends flush with the rims.

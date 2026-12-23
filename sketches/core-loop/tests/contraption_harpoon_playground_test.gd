@@ -21,6 +21,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 #   5. Harpoon-yanking a cracked shortcut wall breaks it cleanly, disables the bite body, and
 #      emits wall_yanked + wall_crumbled + route_opened.
 #   6. Reset restores all bite bodies, collars, valves, and walls deterministically.
+#      A wall with a wreck of its own gets it back whole, a wall that leaves rubble loses it, twice over.
 #   7. Harpoon.swing_arc_points uses 26.0 default gravity and Harpoon.chain_snap_hint finds
 #      a reachable cable/launcher target along the swing arc.
 
@@ -97,6 +98,7 @@ func _run() -> void:
 	await process_frame
 	for hz in [60, 90, 120]:
 		await _check_hz(hz)
+	_check_broken_walls_come_back()
 	_check_sightlines_and_harpoon_helpers()
 	quit(_t.verdict())
 
@@ -206,6 +208,36 @@ func _check_hz(hz: int) -> void:
 		and (wall["bite_collar"] as Node3D).visible)
 
 	holder.free()
+
+
+func _check_broken_walls_come_back() -> void:
+	var map = Gorge.new()
+	map.contraptions = [
+		{"kind": "cracked_wall", "id": "slot_bulkhead", "at": Vector2.ZERO, "size": Vector3(10.0, 8.0, 1.4), "turn": 0.0,
+			"break_at_cruise": true, "model": "world_one/slot_bulkhead", "wreck": "world_one/slot_bulkhead_broken", "stays": ["BulkheadFrame"]},
+		{"kind": "cracked_wall", "id": "crust", "at": Vector2(60.0, 0.0), "size": Vector3(10.0, 8.0, 1.4), "turn": 0.0,
+			"break_at_cruise": true, "kit": "crust_wall"},
+	]
+	var c = Contraptions.new()
+	root.add_child(c)
+	c.setup(map, Callable(self, "_flat_ground"), 14.0, 26.0)
+	var whole := c.get_child_count()
+	for time in 2:
+		for wall: Dictionary in c.walls:
+			var kit := FakeKit.new()
+			kit.hooked = true
+			kit.winching = true
+			kit.anchor_body = wall["bite_body"]
+			c.step(1.0 / Engine.physics_ticks_per_second, wall["home"] + Vector3(0.0, 0.0, -20.0), Vector3(0.0, 0.0, 5.0), kit, false)
+			_t.check("%s breaks, time %d" % [wall["spec"]["id"], time + 1], bool(wall["broken"]))
+		_t.check("the bulkhead's wreck shows, time %d" % (time + 1), is_instance_valid(c.walls[0]["wreck"]) and c.walls[0]["wreck"].visible)
+		_t.check("the crust leaves rubble, time %d" % (time + 1), c.get_node_or_null("crust_rubble") != null)
+		c.reset()
+		_t.check("the bulkhead's wreck waits hidden, time %d" % (time + 1), is_instance_valid(c.walls[0]["wreck"]) and not c.walls[0]["wreck"].visible)
+		_t.check("the crust's rubble is gone, time %d" % (time + 1), c.get_node_or_null("crust_rubble") == null)
+		_t.check("both walls stand again, time %d" % (time + 1), c.walls.all(func(w: Dictionary) -> bool: return not w["broken"] and w["body"].visible))
+	_t.check("nothing is left over", c.get_child_count() <= whole, "%d, then %d" % [whole, c.get_child_count()])
+	c.free()
 
 
 func _check_sightlines_and_harpoon_helpers() -> void:

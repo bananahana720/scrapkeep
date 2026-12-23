@@ -209,6 +209,11 @@ func step(delta: float) -> void:
 	set_progress(TelegraphRecord.phase_progress(age, warn_seconds))
 
 
+# How much of the warning has run, 1 at the hit. A Hazard answers the same question.
+func warn_fraction() -> float:
+	return progress
+
+
 func timing_progress() -> float:
 	return clampf(progress, 0.0, 1.0)
 
@@ -380,7 +385,9 @@ func _build() -> void:
 		_painter.flat_ground = true
 		_painter.ground = func(_point: Vector3) -> float: return flat_y
 	elif terrain != null:
-		_painter.ground = func(point: Vector3) -> float: return ground_under(terrain, point)
+		# The strike's dust asks for the ground after this node is gone, so the lambda must not hold it.
+		var land = terrain
+		_painter.ground = func(point: Vector3) -> float: return ground_under(land, point)
 		if terrain.has_method("heights"):
 			_painter.ground_many = terrain.heights
 	_painter.lift = 0.035 if _ground_strike else LIFT

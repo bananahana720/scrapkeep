@@ -88,9 +88,7 @@ static func _is_tin(part) -> bool:
 
 
 func _build_box() -> void:
-	var grey := StandardMaterial3D.new()
-	grey.albedo_color = Color(0.56, 0.56, 0.58)
-	grey.roughness = 0.75
+	var grey := Palette.solid(Color(0.56, 0.56, 0.58))
 	_box = Node3D.new()
 	add_child(_box)
 	var body_h := SIZE.y - LID_H
@@ -99,8 +97,7 @@ func _build_box() -> void:
 	_lid = Node3D.new()
 	_lid.position = Vector3(SIZE.x * 0.5, body_h, 0.0)
 	_box.add_child(_lid)
-	var seam := grey.duplicate() as StandardMaterial3D
-	seam.albedo_color = Color(0.7, 0.7, 0.72)
+	var seam := Palette.solid(Color(0.7, 0.7, 0.72))
 	_lid.add_child(_slab(Vector3(SIZE.x, LID_H, SIZE.z), Vector3(-SIZE.x * 0.5, LID_H * 0.5, 0.0), seam))
 
 
@@ -116,10 +113,8 @@ func _slab(size: Vector3, at: Vector3, mat: Material) -> MeshInstance3D:
 
 
 func _build_ring() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var mat := Palette.unshaded(Color.WHITE)
 	mat.vertex_color_use_as_albedo = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.no_depth_test = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.render_priority = 20

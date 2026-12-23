@@ -20,6 +20,7 @@ var jitter := 0
 var travel := 0
 var rays := {}
 var hud := false
+var pilot := ""
 var stay := 0.0
 var take := 1
 var views := 0
@@ -44,6 +45,7 @@ func _initialize() -> void:
 			"--jitter": jitter = value.to_int()
 			"--travel": travel = value.to_int()
 			"--hud": hud = true
+			"--pilot": pilot = value
 			"--stay": stay = value.to_float()
 			"--size": size = Vector2i(value.get_slice("x", 0).to_int(), value.get_slice("x", 1).to_int())
 			"--at":
@@ -70,7 +72,7 @@ func _run() -> void:
 	game.ctx.rng.seed = 1
 	game.run.run_seed_override = 1
 	game.flow.press_start()
-	game.flow.choose_class(0)
+	game.flow.choose_class(maxi(0, game.flow.classes.find_custom(func(row): return row.id == pilot)))
 	if stage != 1:
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 	game.flow.take_start_pick(0)
@@ -84,6 +86,9 @@ func _run() -> void:
 		return
 	terrain.finish_scatter(stage)
 	game.presentation.park_props.finish()
+	# The game is still paused here, so nothing else would put the breakables' shapes up.
+	if is_instance_valid(game.ctx.destructibles):
+		game.ctx.destructibles.finish_build()
 	game.ctx.calm = true
 	game.run.set_max_hp(999999.0)
 	game.player.source = Intent.Scripted.new()

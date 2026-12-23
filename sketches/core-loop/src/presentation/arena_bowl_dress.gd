@@ -60,11 +60,12 @@ static func reset_for_tests() -> void:
 	asset_dir = ASSET_DIR
 	spillway_dir = SPILLWAY_DIR
 	_rim_mesh_cache.clear()
+	_claims.clear()
 
 
 static var _ahead := {}
 static var _reading := {}
-static var _requested := {}
+static var _claims := {}
 
 
 # Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
@@ -92,9 +93,7 @@ static func warm() -> bool:
 
 static func drop_ahead() -> void:
 	_ahead.clear()
-	for path in _requested:
-		BackgroundLoads.drop(path)
-	_requested.clear()
+	BackgroundLoads.drop_claims(_claims)
 	_drop_reading()
 
 
@@ -109,15 +108,12 @@ static func _read(path: String):
 		return null
 	if AppShell.headless():
 		return load(path) as PackedScene
-	var status := BackgroundLoads.status(path)
-	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		BackgroundLoads.request(path)
-		_requested[path] = true
+	if not _claims.has(path):
+		BackgroundLoads.claim(_claims, path)
 		return false
-	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		return false
-	_requested.erase(path)
-	return BackgroundLoads.take(path) as PackedScene if status == ResourceLoader.THREAD_LOAD_LOADED else null
+	return BackgroundLoads.take_claimed(_claims, path) as PackedScene
 
 
 static func _kits() -> Array:
@@ -779,6 +775,28 @@ func _ramp_cheeks(arena: Node3D, ramps: Array[Transform3D], rules: GDScript) -> 
 	arena.add_child(view)
 
 
+# The iron cladding of the ramp or kicker nearest this point goes with it.
+static func clear_wedge(arena: Node3D, at: Vector3) -> void:
+	var nearest: Callable
+	var closest := 9.0
+	var cheeks := arena.get_node_or_null("RivetedRampChevrons") as MultiMeshInstance3D
+	if cheeks != null:
+		var frames := cheeks.multimesh
+		var middle := frames.mesh.get_aabb().get_center()
+		for i in frames.instance_count:
+			var pose := frames.get_instance_transform(i)
+			var gap := (cheeks.global_transform * pose * middle).distance_to(at)
+			if gap < closest and absf(pose.basis.determinant()) > 0.001:
+				closest = gap
+				nearest = frames.set_instance_transform.bind(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), pose.origin))
+	for holder in arena.get_children():
+		if holder is Node3D and String(holder.name).begins_with("KickerWedge") and holder.global_position.distance_to(at) < closest:
+			closest = holder.global_position.distance_to(at)
+			nearest = holder.hide
+	if nearest.is_valid():
+		nearest.call()
+
+
 func _kicker(arena: Node3D, view: MeshInstance3D) -> void:
 	var holder := Node3D.new()
 	holder.name = "KickerWedge"
@@ -934,7 +952,7 @@ class SlagBowlPhaseRim extends Node3D:
 		for leaf in _shutters:
 			var sgn: float = float(leaf.get_meta("sign"))
 			leaf.rotation.x = -sgn * rad
-		var col := Palette.ANCIENT if _staggered else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1))
+		var col := Palette.ANCIENT if _staggered else Palette.AMBER
 		var lit := _phase > 1 or _staggered
 		var energy := FlashGuard.spike(1.4, 3.4) if _staggered else (0.0 if _phase == 1 else (1.85 if _phase == 2 else FlashGuard.spike(1.8, 3.6)))
 		if _vent_mat != null:

@@ -198,6 +198,14 @@ const BLENDS := {
 }
 
 
+# A clip that is cued for a longer window than it was made for plays slower, so its pose holds to the end.
+const PACES := {"charge_warn": 0.875}
+
+
+static func pace_for(clip: String) -> float:
+	return float(PACES.get(clip, 1.0))
+
+
 static func blend_for(clip: String) -> float:
 	return float(BLENDS.get(clip, FALLBACK_BLEND))
 
@@ -207,6 +215,7 @@ static func play(player, clip: String, backwards := false, blend := -1.0, speed 
 	if not is_instance_valid(player) or not player.has_animation(clip):
 		return false
 	var seconds: float = blend if blend >= 0.0 else blend_for(clip)
+	speed *= pace_for(clip)
 	var from := -1.0
 	if player.assigned_animation == clip and player.is_playing():
 		if player.current_animation_position <= 0.0 and (player.get_playing_speed() < 0.0) == backwards:

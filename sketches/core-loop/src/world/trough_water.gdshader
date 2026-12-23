@@ -13,7 +13,7 @@ const float WASH_UNDER_M = 0.95;
 // VERTEX is the floor point, NORMAL the way across, UV [metres along, -1 to 1 across], UV2.x how far up the outside wall
 // of the bend the fast water leans. The crest climbs to there, and a thin tongue runs ahead of it where the push is strongest.
 // The depth curve is TroughRide.depth_behind; tests/trough_ride_test.gd holds the two together.
-uniform float front_m = -1.0;
+uniform float front_m = -10000.0;
 uniform float body_m = 300.0;
 uniform float crest_deep_m = 4.6;
 uniform float body_deep_m = 2.6;
@@ -23,6 +23,8 @@ uniform float wide_half_m = 0.0;
 uniform float wide_until_m = 0.0;
 // Between these two there is no floor: the water breaks up and falls white.
 uniform vec2 gap_m = vec2(-1.0, -1.0);
+// Between these two the trough has come down, and there is no water.
+uniform vec2 gone_m = vec2(0.0);
 // The floor bends while the bridge breaks, and the water lies on it.
 uniform vec2 bow = vec2(0.0);
 uniform vec3 deep : source_color = vec3(0.10, 0.31, 0.35);
@@ -96,6 +98,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (UV.x > gone_m.x && UV.x < gone_m.y) {
+		discard;
+	}
 	// Torn along its front, so the head arrives in tongues and not as an edge.
 	float torn = back_m + (eddy(vec2(flow.y * 0.8, TIME * 2.5)) - 0.5) * 5.0;
 	if (torn < -tongue_m || back_m > body_m || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
