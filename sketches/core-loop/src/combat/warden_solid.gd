@@ -34,7 +34,7 @@ var _parts: Array[Dictionary] = []
 
 
 static func fits(mounting: String, skeleton: Skeleton3D) -> bool:
-	return skeleton != null and ROWS.has(mounting)
+	return skeleton != null and ROWS.has(mounting) and ROWS[mounting].all(func(row): return skeleton.find_bone(row[0]) >= 0)
 
 
 func _init(body: CharacterBody3D, mounting: String, skeleton: Skeleton3D) -> void:
@@ -42,9 +42,6 @@ func _init(body: CharacterBody3D, mounting: String, skeleton: Skeleton3D) -> voi
 	_skeleton = skeleton
 	for row in ROWS[mounting]:
 		var bone := skeleton.find_bone(row[0])
-		if bone < 0:
-			push_error("warden_solid: %s has no bone %s" % [mounting, row[0]])
-			continue
 		var size = row[2]
 		var turn := Basis(Vector3.UP, deg_to_rad(row[3]))
 		if size is Vector2:
