@@ -101,6 +101,8 @@ export function contextReads(masked, raw) {
     `(["'])_*\\1\\s+(?:not\\s+)?in\\s+(?:[A-Za-z_]\\w*\\.)*${receiver}(?![\\w.\\[(])`,
     "g",
   );
+  // quirk: a helper that takes the name first reads it from the context it holds itself.
+  const helper = /(?<![A-Za-z0-9_])_?ctx_(?:field|get)\(\s*&?"/g;
   const reads = [];
   lines.forEach((line, at) => {
     if (!line.includes("ctx")) return;
@@ -111,6 +113,11 @@ export function contextReads(masked, raw) {
       if (!read || reads.some((seen) => seen.line === at + 1 && seen.name === read)) return;
       if (reached || isContext(lines, at, name)) reads.push({ line: at + 1, name: read });
     };
+    for (const match of line.matchAll(helper)) {
+      const read = /^\w+/.exec(source[at].slice(match.index + match[0].length))?.[0];
+      if (read && !reads.some((seen) => seen.line === at + 1 && seen.name === read))
+        reads.push({ line: at + 1, name: read });
+    }
     for (const match of line.matchAll(member))
       if (!BUILT_IN.has(match[2])) note(match.index, match[1], match[2]);
     for (const match of line.matchAll(asked)) {

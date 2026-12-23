@@ -2475,8 +2475,11 @@ test("L53 a name the context does not have is named where the game reads it", ()
       '\thost_ctx.set(&"lunch", 1)',
       "\tgame.ctx.pages = []",
       "\tself.ctx.boss_room = 1",
+      '\tvar way = _ctx_field("interact")',
+      '\t_ctx_field(&"run", null)',
+      '\t_ctx_get(ctx, "cog_cap", 1)',
     ]),
-    [4, 5, 6, 7, 9, 10, 11],
+    [4, 5, 6, 7, 9, 10, 11, 12],
   );
   assert.deepEqual(
     read([

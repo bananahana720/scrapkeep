@@ -1389,6 +1389,7 @@
   "L53": {
     "sketches/core-loop/src/ui/key_glyphs.gd": 1,
     "sketches/core-loop/src/ui/moss_bubble.gd": 1,
+    "sketches/core-loop/src/world/contraptions.gd": 2,
     "sketches/core-loop/src/world/flood.gd": 1,
     "sketches/core-loop/src/world/sluice_valves.gd": 5
   }
