@@ -22,6 +22,8 @@ const WardenSolid := preload("res://src/combat/warden_solid.gd")
 signal counter_hit(amount: float, shove: Vector3)
 
 const HALF_HEIGHT := 1.6
+# How long his finished body lies after his death. His own row may ask for another time with "lies_s".
+const LIES_S := 8.0
 const RADIUS := 2.8
 const DEFAULT_REACH := 30.0
 const PULSE_CYCLE := 6.0
@@ -555,8 +557,10 @@ func anchor_velocity() -> Vector3:
 
 
 # The hook means this Warden before the small machines around it. One whose fight says when it lies open is no target
-# for the hook until then.
+# for the hook until then, and it may say that apart.
 func draws_hook() -> bool:
+	if mount_driver != null and mount_driver.has_method("draws_hook"):
+		return mount_driver.draws_hook()
 	return mount_driver == null or not mount_driver.has_method("laid_open") or mount_driver.laid_open()
 
 
@@ -1043,6 +1047,26 @@ func wear_solid(skeleton: Skeleton3D) -> void:
 		_drum.disabled = true
 
 
+# The point of him that is nearest to this one: of his picture, or of the plain drum when he wears none.
+func nearest_point(point: Vector3) -> Vector3:
+	if _solid != null:
+		return _solid.nearest(point)
+	var local := global_transform.affine_inverse() * point
+	var flat := Vector2(local.x, local.z).limit_length(RADIUS)
+	return global_transform * Vector3(flat.x, clampf(local.y, -HALF_HEIGHT, HALF_HEIGHT), flat.y)
+
+
+# Where a blow on his picture lights up, or INF when the plain drum says it.
+func struck_point(from: Vector3) -> Vector3:
+	return _solid.nearest(from) if _solid != null else Vector3.INF
+
+
+# His last part was broken a while ago and he has finished falling.
+func give_out() -> void:
+	_armed = hp
+	take_damage(hp)
+
+
 func _build_body() -> void:
 	var shape := CollisionShape3D.new()
 	_drum = shape
@@ -1484,6 +1508,21 @@ func _posture_signature() -> Array:
 func _publish_posture(before: Array) -> void:
 	if fleet != null and _posture_signature() != before:
 		fleet.events().posture_changed.emit(self, _posture.posture, _posture.staggered)
+
+
+# There is one of him, however many machines are about.
+func dies_in_crowd() -> bool:
+	return false
+
+
+# A Warden whose row lets him lie for no time leaves nothing behind.
+func shed_shell() -> void:
+	if lies_seconds() > 0.0:
+		super.shed_shell()
+
+
+func lies_seconds() -> float:
+	return float(spec.get("lies_s", LIES_S))
 
 
 func take_damage(_amount: float) -> float:

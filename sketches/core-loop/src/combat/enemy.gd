@@ -1353,7 +1353,7 @@ func _leave_combat() -> void:
 
 func _die() -> void:
 	_leave_combat()
-	var horde := world_root != null and bool(world_root.get_meta("horde_active", false))
+	var horde := dies_in_crowd() and world_root != null and bool(world_root.get_meta("horde_active", false))
 	var pool := HordePool.for_root(world_root) as HordePool if horde else null
 	if pool != null and (ringed_out or OffShift.manner_of(kind) == ""):
 		visible = false
@@ -1387,6 +1387,11 @@ func _wreck() -> Dictionary:
 	var elite := bool(get_meta("elite_pack", false)) or is_instance_valid(_elite_cue) or affix != ""
 	return {"finish": finish, "elite": elite, "weight": ImpactLook.death(kind, elite, _impact_look),
 		"crest": _EliteAffixes.crown_mesh(affix) if _EliteAffixes.ROWS.has(affix) else null}
+
+
+# With many machines about, a dead one leaves two shared splinters in place of its own wreck.
+func dies_in_crowd() -> bool:
+	return true
 
 
 # A falling roof keeps its crew node alive until the danger has passed.

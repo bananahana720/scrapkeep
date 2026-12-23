@@ -207,6 +207,12 @@ func engaged() -> bool:
 	return _engaged
 
 
+# A fight whose first stroke does not touch the Warden begins with it all the same.
+func begin_fight() -> void:
+	if sealed and is_instance_valid(warden):
+		_engage()
+
+
 func in_play() -> bool:
 	return state == STAGE or state == BEACON or state == GATES or state == LAUNCH or state == BOSS or state == LAP
 
