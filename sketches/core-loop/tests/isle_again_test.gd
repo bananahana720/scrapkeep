@@ -12,6 +12,7 @@ extends SceneTree
 #   bought    title when it stands, then Continue puts the ball down where it bought: in the way of the road
 #   gates     nobody leaves: the ball is at the gates when it comes down, and rolls back at it
 # `-- --case=falling` plays one of them alone.
+# PLANT --case=won --plant-held -> [0.4 s after the last blow he is far ahead of the ball] [the win is written while the mountain still comes down]
 
 const T := preload("res://tests/support/t.gd")
 const Continued := preload("res://tests/support/continued_run.gd")
@@ -63,6 +64,7 @@ func _play() -> void:
 		await _wait(0.1)
 		return
 	if _case == "won":
+		await _flies_off()
 		await _until(func() -> bool: return not game.flow.sealed, 6.0)
 		t.check(_named("the win is written while the mountain still comes down"), not game.flow.sealed and _tip_up() > 5.0, "%.1f m up" % _tip_up())
 	elif _case in ["landed", "reopened", "next_run", "bought"]:
@@ -233,6 +235,17 @@ func _cut(i: int) -> void:
 	var driver = game.flow.warden.mount_driver
 	game.player.reset_to(Islands.slice_at(i, 90.0) - Vector3.BACK * 14.0, Vector3.BACK * 30.0)
 	await _until(func() -> bool: return driver.gone[i], 1.5)
+
+
+# The last blow throws him ahead of the ball. He never hangs in its way, nor in the way of the picture behind it.
+func _flies_off() -> void:
+	var w = game.flow.warden
+	if T.plant_active("--plant-held"):
+		w.live = game.ctx.spawner.blows_live
+	var way: Vector3 = game.player.state.velocity.slide(Vector3.UP).normalized()
+	await _wait(0.4)
+	var ahead: float = (w.global_position - game.player.shown_position()).dot(way) if is_instance_valid(w) else INF
+	t.check(_named("0.4 s after the last blow he is far ahead of the ball"), ahead > 15.0, "%.1f m" % ahead)
 
 
 # Once he hangs low he is met head-on, in the middle of what is drawn.

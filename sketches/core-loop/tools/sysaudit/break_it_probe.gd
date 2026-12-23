@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
+const RewardGates := preload("res://src/build/reward_gates.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
@@ -268,10 +269,13 @@ func _suite_sequence(run_seed: int) -> void:
 		var offer: Dictionary = gates.offers[0]
 		var at: Vector3 = offer["at"]
 		var facing: Vector3 = offer["facing"]
-		gates.step(at - facing * 2.0, facing)
-		gates.step(at + facing * 2.0, facing)
-		gates.step(at - facing * 2.0, facing)
-		gates.step(at + facing * 2.0, facing)
+		# A gate takes only once it has stood drawn READY_S, from a ball that comes in from outside.
+		await _frames(ceili(RewardGates.READY_S * Engine.physics_ticks_per_second) + 1)
+		gates.step(at - facing * RewardGates.WIDTH * 2.0)
+		gates.step(at - facing * 2.0)
+		gates.step(at + facing * 2.0)
+		gates.step(at - facing * 2.0)
+		gates.step(at + facing * 2.0)
 		await _frames(5)
 		if gates.is_open():
 			_note("sequence", "gates_stayed_open", "reward gates stayed open after first claim")

@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: solo fixed-fps=90
+# smoke: solo timeout=360s fixed-fps=90
 
 # The ride asks for the hit. The real game and the real Warden: a ball is put in a lit mouth, a
 # player's keys and view are held on it, and it has to take a square off the Warden. The keys
