@@ -10,6 +10,8 @@ const Works := preload("res://src/world/heat_works.gd")
 const GRAVITY := 26.0
 const SIZE := [22.0, 26.0, 22.0]
 
+var now := 0.0
+
 
 class Ball extends RefCounted:
 	var at := Vector3.ZERO
@@ -29,6 +31,8 @@ func _initialize() -> void:
 	for rate: int in [60, 90, 120]:
 		_bottle(t, rate)
 		_flue(t, rate)
+		_firing(t, rate)
+		_ajar(t, rate)
 	_door(t)
 	_fuse(t)
 	quit(t.verdict())
@@ -97,6 +101,81 @@ func _flue(t, rate: int) -> void:
 		t.check("%d Hz: the flue lifts a ball going %s" % [rate, way], high > 38.0 and fast < 46.0, "%.1f m high, %.1f m/s" % [high, fast])
 		t.check("%d Hz: and leans its way" % rate, land.z > way.z * 2.5 + 20.0, "down at %s" % land)
 		works.free()
+
+
+# Kilns are fired in turn: lit part by part, then pulling twice as hard, then out. A fired bottle takes a cold ball.
+func _firing(t, rate: int) -> void:
+	var ball := Ball.new()
+	ball.at = Vector3(0, 0, 500)
+	var works := Works.new()
+	works.chance.seed = 7
+	works.setup(ball, [{"kind": "fire", "id": "h1", "at": [0, 0, 0], "size": [4, 4, 4]}, {"kind": "fire", "id": "h2", "at": [0, 0, 20], "size": [4, 4, 4]},
+		{"kind": "draught", "id": "d", "at": [0, 0, 500], "size": [20, 20, 20], "push": 10}, {"kind": "bottle", "id": "b", "at": [0, 13, 900], "size": SIZE, "shots": 3},
+		{"kind": "firing", "id": "f", "of": [["h1", "h2", "d"], ["b"]], "every_s": [90, 150], "rise_s": 6, "for_s": 20}])
+	var lit := []
+	var fired := []
+	works.kiln_lit.connect(func(at: Vector3) -> void: lit.append([now, at]))
+	works.kiln_fired.connect(func(at: Vector3) -> void: fired.append([now, at]))
+	works.thrown.connect(func(_at, _heat, velocity: Vector3) -> void: ball.state.velocity = velocity)
+	now = 0.0
+	var order := []
+	var pushes := {}
+	var shot := false
+	for i in 400 * rate:
+		now += 1.0 / rate
+		ball.pushed = Vector3.ZERO
+		var pulls: bool = works.rows[2].fired
+		works.step(1.0 / rate)
+		if pulls:
+			pushes[ball.pushed.z] = true
+		if works.rows[0].share > 0.0 and works.rows[1].share == 0.0:
+			order.append("low first")
+		if works.rows[1].share > 0.0 and works.rows[0].share < 1.0:
+			order.append("wrong")
+		if works.rows[3].fired and not shot:
+			ball.at = Vector3(0, 1, 900)
+			ball.state.velocity = Vector3.ZERO
+			works.step(1.0 / rate)
+			shot = ball.state.velocity.y > 30.0
+			ball.at = Vector3(0, 0, 500)
+	t.check("%d Hz: the first firing comes within the first minute" % rate, lit.size() > 1 and lit[0][0] < 60.0, str(lit))
+	t.check("%d Hz: each burns 6 s after it is lit" % rate, fired.size() > 1 and absf(fired[0][0] - lit[0][0] - 6.0) < 0.05, str(fired))
+	t.check("%d Hz: the next is another kiln, 90 to 150 s after the last went out" % rate, lit[1][1] != lit[0][1] and lit[1][0] - lit[0][0] > 115.0 and lit[1][0] - lit[0][0] < 177.0)
+	t.check("%d Hz: it lights up from its foot" % rate, "low first" in order and not "wrong" in order)
+	t.check("%d Hz: the draught pulls twice as hard" % rate, pushes.keys() == [20.0], str(pushes))
+	t.check("%d Hz: a fired bottle shoots a cold ball" % rate, shot)
+	works.free()
+
+
+# The second blow opens the wax a hand wide, and the fire in the gap is enough to go through it.
+func _ajar(t, rate: int) -> void:
+	var ball := Ball.new()
+	var works := Works.new()
+	works.setup(ball, [{"kind": "melt", "id": "m", "at": [0, 4, 0], "size": [15, 8, 1.2], "back_s": 20, "loose": "room"}])
+	var told := []
+	works.loosened.connect(func(place: String, _at: Vector3) -> void: told.append(place))
+	ball.at = Vector3(0, 1, -4)
+	for i in rate:
+		works.step(1.0 / rate)
+	works.beat_struck(1)
+	works.step(1.0 / rate)
+	t.check("%d Hz: the first blow only warns" % rate, told.is_empty() and works.glow.value == 0.0)
+	works.beat_struck(2)
+	for i in rate / 2:
+		works.step(1.0 / rate)
+	var hot := works.glow.hot()
+	ball.at = Vector3(0, 1, -2)
+	works.step(1.0 / rate)
+	t.check("%d Hz: the second lets the door go" % rate, told == ["room"] and hot and works.rows[0].open, "heat %.2f" % works.glow.value)
+	works.reset()
+	works.beat_struck(2)
+	ball.at = Vector3(0, 1, -30)
+	for i in rate + 2:
+		works.step(1.0 / rate)
+	ball.at = Vector3(0, 1, -3)
+	works.step(1.0 / rate)
+	t.check("%d Hz: who comes too late stays outside" % rate, not works.rows[0].open and works.glow.value == 0.0)
+	works.free()
 
 
 # The door is on +z, wide and high enough for a ball, and nowhere else is there a way in.

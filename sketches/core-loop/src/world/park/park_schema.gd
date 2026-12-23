@@ -168,10 +168,11 @@ const RING_FIELDS := {"id": "s", "kind": ["line", "repair"], "at": "v2", "headin
 # not ground. throw_up and throw_out: how fast the net sends a ball back, up and along its way, in m/s.
 const AIR_FIELDS := {"sail": "b", "net_y": "n", "throw_up": "n", "throw_out": "n"}
 # What heat does in a place, see heat_works.gd. "y" null stands it on the ground.
-const HEAT_KINDS := ["fire", "pool", "melt", "gate", "draught", "lamp", "fuse", "bottle"]
+const HEAT_KINDS := ["fire", "pool", "melt", "gate", "draught", "lamp", "fuse", "bottle", "firing"]
 const HEAT_FIELDS := {"id": "s", "kind": HEAT_KINDS, "y": "n?"}
 const HEAT_PLACE := {"at": "v2", "size": "v3", "yaw_deg": "n"}
-const HEAT_KIND_FIELDS := {"melt": {"back_s": "n"}, "draught": {"push": "n", "pitch_deg": "n?", "speed": "n?"}, "fuse": {"points": "a", "opens": "s"}, "bottle": {"shots": "n"}}
+const HEAT_KIND_FIELDS := {"melt": {"back_s": "n"}, "draught": {"push": "n", "pitch_deg": "n?", "speed": "n?"}, "fuse": {"points": "a", "opens": "s"}, "bottle": {"shots": "n"},
+	"firing": {"of": "a", "every_s": "v2", "rise_s": "n", "for_s": "n"}}
 
 const FALL_KINDS := ["ore_cart", "rail_cart", "drop_deck", "ore_bin", "shored_brow", "log_rick"]
 const FALL_FIELDS := {"id": "s", "kind": FALL_KINDS, "at": "v2", "yaw_deg": "n"}
@@ -722,7 +723,13 @@ static func _heat_rows(out: Array, rows: Dictionary) -> void:
 	for id: String in rows:
 		var row: Dictionary = rows[id]
 		_fields(out, id, row, HEAT_KIND_FIELDS.get(row["kind"], {}))
-		if row["kind"] != "fuse":
+		if row.has("loose"):
+			_fields(out, id, row, {"loose": "s"})
+		if row["kind"] == "firing":
+			for kiln in row.get("of", []):
+				if not kiln is Array or kiln.is_empty() or not kiln.all(func(part) -> bool: return rows.get(part, {}).has("size")):
+					_add(out, id, "reference", "of holds lists of heat rows that stand somewhere, not %s" % str(kiln))
+		elif row["kind"] != "fuse":
 			_fields(out, id, row, HEAT_PLACE)
 		elif rows.get(row.get("opens"), {}).get("kind") != "gate":
 			_add(out, id, "opens", "a fuse opens a gate row, not %s" % str(row.get("opens")))

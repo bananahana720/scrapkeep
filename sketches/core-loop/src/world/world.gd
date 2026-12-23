@@ -374,10 +374,13 @@ func _lay_heat(stage: int, m) -> void:
 	if rows.is_empty() or ctx.player == null:
 		return
 	heat_works = HeatWorks.new()
+	heat_works.chance.seed = hash("firing:%d:%d" % [ctx.run.run_seed, stage])
 	terrain.geometry_root(stage).add_child(heat_works)
 	var ground := Callable(terrain, "height")
 	heat_works.setup(ctx.player, rows.map(func(row: Dictionary) -> Dictionary: return HeatWorks.on_ground(row, ground)))
 	heat_works.thrown.connect(func(_at: Vector3, _heat: float, velocity: Vector3) -> void: ctx.player.set_velocity_now(velocity, "steam"))
+	ctx.deep_beat.struck.connect(heat_works.beat_struck)
+	heat_works.loosened.connect(ctx.deep_beat.let_go)
 	ctx.events.heat_laid.emit(heat_works)
 
 

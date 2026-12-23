@@ -13,6 +13,7 @@ const WAX := Color(0.78, 0.66, 0.40)
 const CLAY := Color(0.95, 0.68, 0.52)
 const SOOT := Color(0.03, 0.028, 0.03)
 const TRAIL_S := 0.67
+const BELTS := 7
 # Lights outlive a stage, so there are always the same few, and they go to what burns nearest to the ball.
 const LIGHTS := 6
 const LIGHTS_EVERY_S := 0.2
@@ -21,11 +22,14 @@ const LIGHT_SEEN_M := 190.0
 var works: HeatWorks
 var ball
 var _on: Node3D
-var _views := {}
+# One for each row of the works, in its order. A row changes while the game runs, so it cannot be a key itself.
+var _views: Array[Node3D] = []
 var _lights: Array[OmniLight3D] = []
 var _wait := 0.0
 var _burnt := {}
 var _brick: StandardMaterial3D
+var _iron: StandardMaterial3D
+var _hot_iron: StandardMaterial3D
 var _brick_inside: StandardMaterial3D
 var _lamp: OmniLight3D
 var _shell: MeshInstance3D
@@ -53,12 +57,12 @@ func show_works(ball_ref, from: HeatWorks) -> void:
 	ball = ball_ref
 	works = from
 	_wait = 0.0
-	_views = {}
+	_views = []
 	_burnt = {}
 	_on = Node3D.new()
 	works.add_child(_on)
 	for r in works.rows:
-		_views[r] = _view(r)
+		_views.append(_view(r))
 	works.thrown.connect(func(at: Vector3, heat: float, _velocity: Vector3) -> void:
 		_trail_s = TRAIL_S
 		_puff(at, heat))
@@ -70,6 +74,8 @@ func show_works(ball_ref, from: HeatWorks) -> void:
 func _view(r: Dictionary) -> Node3D:
 	if r.kind == "fuse":
 		return _fuse(r)
+	if r.kind == "firing":
+		return null
 	var view := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = r.size
@@ -91,6 +97,11 @@ func _view(r: Dictionary) -> Node3D:
 		"melt":
 			color = GLAZE if r.row.get("form", "") == "glass" else WAX
 			glow = 0.12
+			if r.row.has("loose"):
+				var gap := _flames(Vector3(r.size.x, 0.2, 3.0), false)
+				gap.position.y = -r.size.y * 0.5
+				gap.emitting = false
+				view.add_child(gap)
 		"draught":
 			view.add_child(_embers(r.size))
 		"gate":
@@ -143,17 +154,42 @@ func _fuse(r: Dictionary) -> Node3D:
 	return rope
 
 
-func _burn(r: Dictionary) -> void:
+# A kiln that is being fired: its hearths burn high one after another, a bottle's belts glow from the lowest up, and
+# its draught carries twice the sparks. A door the beat shook loose has fire behind it.
+func _show_share(r: Dictionary, view: Node3D) -> void:
+	match r.kind:
+		"fire":
+			view.get_child(0).scale = Vector3(1.0, 1.0 + 2.0 * r.share, 1.0)
+		"draught":
+			view.get_child(0).speed_scale = 2.0 if r.fired else 1.0
+		"bottle":
+			var belts := view.get_child(0).get_children()
+			for i in belts.size():
+				belts[i].material_override = _hot_iron if r.share * belts.size() > i else _iron
+		"melt":
+			if view.get_child_count() > 0:
+				view.get_child(0).emitting = r.get("ajar", 0.0) > 0.0
+
+
+func _burn(r: Dictionary, rope: MultiMeshInstance3D) -> void:
 	var at := HeatWorks.spark(r)
-	var spark: GPUParticles3D = _views[r].get_child(0)
+	var spark: GPUParticles3D = rope.get_child(0)
 	spark.emitting = at.is_finite()
 	if spark.emitting:
 		spark.global_position = at
-	var many: MultiMesh = _views[r].multimesh
-	var gone := 0.0
+	var many := rope.multimesh
+	var black := burnt_bits(r)
 	for i in many.instance_count:
-		many.set_instance_color(i, SOOT if gone < r.burnt else WAX)
+		many.set_instance_color(i, SOOT if i < black else WAX)
+
+
+static func burnt_bits(r: Dictionary) -> int:
+	var gone := 0.0
+	for i in r.line.size() - 1:
+		if gone >= r.burnt:
+			return i
 		gone += r.line[i].distance_to(r.line[i + 1])
+	return r.line.size() - 1
 
 
 # Child 0 is the part that bursts, child 1 the stump that stays.
@@ -163,6 +199,8 @@ func _bottle(r: Dictionary) -> Node3D:
 		_brick.cull_mode = BaseMaterial3D.CULL_DISABLED
 		# Drawn only from within: the wall between the camera and the ball is not there.
 		_brick_inside = paint(CLAY, 0.0)
+		_iron = paint(SOOT, 0.0)
+		_hot_iron = paint(FIRE, 2.2)
 	var holder := Node3D.new()
 	holder.top_level = true
 	_on.add_child(holder)
@@ -177,6 +215,24 @@ func _bottle(r: Dictionary) -> Node3D:
 		wall.mesh = skin.commit()
 		wall.material_override = _brick
 		holder.add_child(wall)
+	for i in BELTS:
+		var up := (i + 0.6) / BELTS
+		var out_m := 0.0
+		for k in range(1, HeatWorks.BOTTLE.size()):
+			var low: Array = HeatWorks.BOTTLE[k - 1]
+			var high: Array = HeatWorks.BOTTLE[k]
+			if up >= low[1] and up <= high[1]:
+				out_m = lerpf(low[0], high[0], (up - low[1]) / (high[1] - low[1])) * r.size.x * 0.5
+		var ring := TorusMesh.new()
+		ring.inner_radius = out_m - 0.1
+		ring.outer_radius = out_m + 0.35
+		var belt := MeshInstance3D.new()
+		belt.mesh = ring
+		belt.position.y = (up - 0.5) * r.size.y
+		belt.material_override = _iron
+		# The lowest would bar the door.
+		belt.visible = up > HeatWorks.BOTTLE[HeatWorks.DOOR_RINGS][1]
+		holder.get_child(0).add_child(belt)
 	return holder
 
 
@@ -186,7 +242,10 @@ func _burning() -> Array:
 	for r in works.rows:
 		match r.kind:
 			"fire":
-				out.append([r.frame.origin + Vector3.UP * 4.0, BLUE if r.row.has("top") else FIRE, 3.0, 34.0])
+				out.append([r.frame.origin + Vector3.UP * 4.0, BLUE if r.row.has("top") else FIRE, 3.0 + 4.0 * r.share, 34.0])
+			"bottle":
+				if r.share > 0.0:
+					out.append([r.frame.origin + Vector3.UP * r.size.y * (r.share - 0.4), FIRE, 6.0 * r.share, 40.0])
 			"lamp":
 				if r.open:
 					out.append([r.frame.origin + Vector3.UP * 3.5, FIRE, 5.0, 26.0])
@@ -364,14 +423,22 @@ func _process(delta: float) -> void:
 	if _wait <= 0.0:
 		_wait = LIGHTS_EVERY_S
 		_share_lights(at)
-	for r in _views:
-		if r.kind in ["melt", "gate"]:
-			_views[r].visible = not r.open
-		elif r.kind == "bottle":
-			_views[r].get_child(0).visible = not r.open
-			# Whoever is inside sees out.
-			for wall: MeshInstance3D in _views[r].get_children():
-				wall.material_override = _brick_inside if HeatWorks.within(r, at) else _brick
-		elif r.kind == "fuse" and r.burnt != _burnt.get(r.id, -1.0):
-			_burnt[r.id] = r.burnt
-			_burn(r)
+	for i in _views.size():
+		var r: Dictionary = works.rows[i]
+		var view := _views[i]
+		match r.kind:
+			"firing":
+				continue
+			"fuse":
+				if r.burnt != _burnt.get(r.id, -1.0):
+					_burnt[r.id] = r.burnt
+					_burn(r, view)
+				continue
+			"melt", "gate":
+				view.visible = not r.open
+			"bottle":
+				view.get_child(0).visible = not r.open
+				# Whoever is inside sees out.
+				for wall: MeshInstance3D in view.get_children():
+					wall.material_override = _brick_inside if HeatWorks.within(r, at) else _brick
+		_show_share(r, view)
