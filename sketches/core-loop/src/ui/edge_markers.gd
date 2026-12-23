@@ -81,6 +81,7 @@ const CORNER_AIR := 46.0
 # way round in a quarter of a second.
 const GLIDE_RAD_S := PI / 0.25
 const GLIDE_LANDS := 0.35
+const CREW_GAIN_M := 4.0
 # In a fight the lamp is out: the way to go is the machine. While that is out of the picture, its
 # own head stands at the edge.
 const HEAD_DISC := 29.0
@@ -141,6 +142,7 @@ var _targets_cache: Array[Dictionary] = []
 var _shown: Array[Dictionary] = []
 var _slide := {}
 var _lamp_way := Vector2.ZERO
+var _crew_led: Node3D
 var _incoming := {}
 var _here_close := false
 var _edge_latched := {}
@@ -558,11 +560,17 @@ func _glyph(fallback: String) -> String:
 	return Objectives.glyph(objective_id) if objective_id not in ["", "find_activity"] else fallback
 
 
+# The crew's nearest machine. The lamp leaves one only for another that is clearly nearer.
 func _yard_crew() -> Node3D:
 	var gate = game.flow.get("gate")
 	if gate == null or not gate.has_method("yard_crew") or game.player == null:
 		return null
-	return gate.yard_crew(game.player.shown_position())
+	var ball: Vector3 = game.player.shown_position()
+	var nearest: Node3D = gate.yard_crew(ball)
+	if nearest == null or not is_instance_valid(_crew_led) or _crew_led not in gate.crew_alive() \
+			or _crew_led.global_position.distance_to(ball) > nearest.global_position.distance_to(ball) + CREW_GAIN_M:
+		_crew_led = nearest
+	return _crew_led
 
 
 static func view_rect(size: Vector2) -> Rect2:
