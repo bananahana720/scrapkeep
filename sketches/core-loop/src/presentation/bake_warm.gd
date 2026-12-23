@@ -614,8 +614,8 @@ func _step_extra(step: Dictionary) -> Node3D:
 			Natural.EventGround.mesh_surface(surface, PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP]))
 			var water := MeshInstance3D.new()
 			water.mesh = surface.mesh
-			water.material_override = Palette.water(Palette.water_tone())
-			# Keep the StandardMaterial shader alive between this draw and
+			water.material_override = Natural.FloodWater.material(Vector2.ZERO, Vector2.ONE, 0.0, 1.0)
+			# Keep the water's shader alive between this draw and
 			# the first flood, just as for the other temporary combat views.
 			_add_warm_views(holder, [water])
 			var ink := ShaderMaterial.new()
