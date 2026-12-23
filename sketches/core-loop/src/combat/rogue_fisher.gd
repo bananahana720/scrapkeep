@@ -418,7 +418,8 @@ func _spot_in(seconds: float, reach: float) -> Vector3:
 		var spot := _within(want, reach)
 		if seconds_over(spot, seconds) > seconds + 0.01:
 			continue
-		if not View.shows(cam, from, ball, spot) or not View.unhidden(cam, from, spot + Vector3.UP * half_height):
+		var down := touches_down(spot, seconds)
+		if not View.shows(cam, from, ball, down) or not View.unhidden(cam, from, down + Vector3.UP * half_height):
 			continue
 		var faults := 0.0
 		if tried >= int(FISH.tries) or not ball_can_come(spot, ball):
@@ -514,6 +515,16 @@ func seconds_over(to: Vector3, least := 0.0) -> float:
 		if over > 0.0 and t > 0.1 and t < 0.9:
 			seconds = maxf(seconds, sqrt(2.0 * over / (GRAVITY * t * (1.0 - t))))
 	return minf(ceilf(seconds / beat() - 0.01) * beat(), float(FISH.leap_longest))
+
+
+# Where a flight to this place really ends: on a slope the ground can meet it a few metres before.
+func touches_down(to: Vector3, seconds: float) -> Vector3:
+	for k in range(45, 50):
+		var t := k / 50.0
+		var at := global_position.lerp(to, t) + Vector3.UP * GRAVITY * seconds * seconds * 0.5 * t * (1.0 - t)
+		if terrain.height(at.x, at.z) + half_height >= at.y:
+			return at
+	return to
 
 
 func _leap(to: Vector3, seconds: float) -> void:
