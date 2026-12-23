@@ -302,6 +302,10 @@ export const LIGHT_OWNERS = {
     sites: 3,
     owner: "presentation's title stage, session-lived",
   },
+  "src/presentation/title_intro_player.gd": {
+    sites: 1,
+    owner: "the light on Brindle's face, under the title's stage, session-lived; hidden outside his openings",
+  },
   "src/ui/class_preview.gd": {
     sites: 2,
     owner: "class select screen, directional, closes before any stage",

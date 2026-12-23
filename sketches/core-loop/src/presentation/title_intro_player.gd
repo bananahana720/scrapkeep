@@ -16,6 +16,8 @@ const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const BrindleFigure := preload("res://src/presentation/brindle_figure.gd")
 
+const FACE_LAYER := 1 << 10
+const FACE_LIGHT := {"color": Color("ffdcb4"), "energy": 3.0, "rotation": Vector3(-30.0, 32.0, 0.0)}
 const SET_AT := Vector3(600.0, 0.0, 0.0)
 const LAYER := 6
 const INK := Color("17141a")
@@ -89,12 +91,26 @@ var _tweens: Array[Tween] = []
 static var _finishes := {}
 var _catcher: Node
 var _antics
+# The title's sun stands behind Brindle. This one is in front of him and lights nobody else.
+var _face_light: DirectionalLight3D
 
 
 func setup(stage_host: Node) -> void:
 	name = "TitleIntroPlayer"
 	host = stage_host
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_face_light = DirectionalLight3D.new()
+	_face_light.name = "BrindleFaceLight"
+	_face_light.light_color = FACE_LIGHT.color
+	_face_light.light_energy = FACE_LIGHT.energy
+	_face_light.rotation_degrees = FACE_LIGHT.rotation
+	_face_light.light_cull_mask = FACE_LAYER
+	_face_light.shadow_caster_mask = FACE_LAYER
+	_face_light.shadow_enabled = true
+	_face_light.directional_shadow_max_distance = 30.0
+	_face_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	_face_light.visible = false
+	host.stage.add_child(_face_light)
 	set_process(false)
 
 
@@ -202,6 +218,7 @@ func _finish(skipped: bool) -> void:
 	_picture = null
 	_postcard = null
 	_postcard_env = null
+	_face_light.visible = false
 	_props.clear()
 	_antics = null
 	if is_instance_valid(_layer):
@@ -376,6 +393,9 @@ func _seat_brindle(on: Node3D, place: Dictionary) -> void:
 	brindle.scale = Vector3.ONE * float(place.scale)
 	brindle.empty_handed()
 	brindle.play(place.move)
+	for view: VisualInstance3D in brindle.find_children("*", "VisualInstance3D", true, false):
+		view.layers |= FACE_LAYER
+	_face_light.visible = true
 
 
 func _shell(class_id: String, label: String) -> Node3D:
@@ -544,7 +564,7 @@ func _enter_shot(shot: Dictionary) -> void:
 			camera.fov = float(_row.postcard.camera.fov)
 	var card: Array = _row.card
 	var lines: Array = _row.lines
-	var sfx: Array = _row.sfx
+	var sfx: Array = _row.get("sfx", ["", "", ""])
 	match kind:
 		"postcard":
 			_caption(String(lines[0]), Vector2(0.03, 0.05))
@@ -670,6 +690,10 @@ func _frame_shot(kind: String, t: float) -> void:
 			at = Vector3(-4.0, 2.4, 9.0) * s
 			look = Vector3(0.4, 1.8, 0.0) * s
 			roll = -14.0
+			if _row.kind == "boss" and _row.boss == "brindle":
+				at = Vector3(5.2, 2.0, 11.0)
+				look = Vector3(0.0, 2.7, 0.0)
+				roll = -8.0
 			if _subject != null and _row.kind != "boss":
 				_subject.position.y = 1.04 + sin(t * PI) * 3.2
 		"rollcall":
@@ -900,6 +924,8 @@ func _name_card(card: Array, boss: bool, at: Vector2, tilt: float) -> void:
 
 
 func _sfx(text: String, at: Vector2, tilt: float, scale_by: float, fill := SFX_FILL) -> void:
+	if not _row.has("sfx"):
+		return
 	var label := _label(text, int(120 * scale_by), fill, 14)
 	label.name = "Sfx"
 	label.position = at * _screen()
@@ -924,7 +950,7 @@ func _logo() -> void:
 
 
 func _speed_lines() -> void:
-	if _lines != null:
+	if _lines != null and _row.has("sfx"):
 		_lines.mode = "speed"
 
 
