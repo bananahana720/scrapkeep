@@ -8,8 +8,11 @@ extends SceneTree
 # (f) a ball at rest beside a machine, or leaving it, is let alone, and no machine throws slower than it was hit;
 # (g) a boost from 0.15 s before the touch to 0.1 s after it throws farther and along the aim; one outside that,
 #     or one of many in a row, changes nothing. Only the first machine of a line turns that aim toward the next one.
+# (h) the first machine alone asks to be hit: its mouth opens and snaps shut with nobody near, at the same beat at 60, 90
+#     and 120 Hz, a hit shuts it at once, it has the line's one lamp, its plate lies in the face, and it leaves the ball's way free.
 # PLANT --plant-shut -> (b) the bin asks for more hits than the line has
 # PLANT --plant-deaf -> (g) the boost key never reaches the machine
+# PLANT --plant-still -> (h) the mouth never gets its time
 
 const T := preload("res://tests/support/t.gd")
 const ThrowLine := preload("res://src/world/throw_line.gd")
@@ -59,6 +62,7 @@ func _run() -> void:
 	_order()
 	_speeds()
 	_timing(row)
+	_mouth(row)
 	print("%s: %d checks, %d failures" % ["PASS" if _t.failures == 0 else "FAIL", _t.checks, _t.failures])
 	quit(1 if _t.failures > 0 else 0)
 
@@ -178,6 +182,58 @@ func _timing(row: Dictionary) -> void:
 	for presses in [[0.25], [-0.15], range(12).map(func(i): return 0.9 - i * 0.1)]:
 		var hit := _hit(row, presses, aim)
 		_t.check("a boost at %s is no timing and costs nothing" % str(presses.slice(0, 2)), not hit["timed"] and absf(_flat(hit).length() - plain.length()) < 0.1)
+
+
+func _mouth(row: Dictionary) -> void:
+	var two := row.duplicate(true)
+	two["machines"][1]["invites"] = true
+	_t.check("two first machines are a fault", str(ThrowLine.faults(two)).contains("hit first"))
+	var beats := []
+	var low := INF
+	var least := INF
+	var most := 0.0
+	for rate in [60, 90, 120]:
+		var line := _line(row)
+		var mouth = line.mouth
+		for i in 12 * rate:
+			line.step(0.0 if T.plant_active("--plant-still") else 1.0 / rate, Vector3.INF, Vector3.ZERO)
+			least = minf(least, mouth.open)
+			most = maxf(most, mouth.open)
+			if rate == 60:
+				low = minf(low, _hangs(mouth, row["machines"][0]))
+		beats.append(mouth.snaps)
+		line.queue_free()
+	_t.check("the mouth beats with nobody near, alike at every rate", beats == [5, 5, 5], str(beats))
+	_t.check("it opens all the way and shuts all the way", least < 0.01 and most > 0.99, "%.2f to %.2f" % [least, most])
+	_t.check("nothing of it hangs in the ball's way", low > ThrowMachines.Tuning.RADIUS * 3.0, "%.1f m over the floor" % low)
+	var hit := _line(row)
+	while hit.mouth.open < 0.9:
+		hit.step(1.0 / 90.0, Vector3.INF, Vector3.ZERO)
+	var out: Vector3 = hit.get_node("belt").global_basis.z
+	var threw := hit.step(1.0 / 90.0, hit.machines.strike_point(0), -out * 20.0)
+	for i in 20:
+		hit.step(1.0 / 90.0, Vector3.INF, Vector3.ZERO)
+	_t.check("a hit shuts it at once", threw != Vector3.ZERO and hit.mouth.open < 0.01, "%.2f open" % hit.mouth.open)
+	_t.check("one lamp, on the first machine", hit.find_children("Lamp", "MeshInstance3D", true, false).size() == 1 and hit.mouth.get_parent().name == "belt")
+	_t.check("nothing of it is solid", hit.mouth.find_children("*", "CollisionObject3D", true, false).is_empty() and hit.mouth.find_children("*", "CollisionShape3D", true, false).is_empty())
+	var front := -INF
+	for ring in hit.get_node("belt/Part").find_children("*", "MeshInstance3D", true, false):
+		if ring.mesh is CylinderMesh:
+			front = maxf(front, ring.position.z + ring.mesh.height * 0.5)
+	hit.queue_free()
+	_t.check("the round plate lies in the face the ball meets", front > 0.5 and front <= float(row["machines"][0]["size"][2]) * 0.5, "%.2f m before the middle" % front)
+
+
+# How low the mouth reaches in front of the machine's face.
+func _hangs(mouth: Node3D, row: Dictionary) -> float:
+	var low := INF
+	for view in mouth.find_children("*", "MeshInstance3D", true, false):
+		var box: AABB = view.mesh.get_aabb()
+		for k in 8:
+			var at: Vector3 = mouth.global_transform.affine_inverse() * (view.global_transform * box.get_endpoint(k))
+			if at.z > float(row["size"][2]) * 0.5:
+				low = minf(low, at.y)
+	return low
 
 
 func _flat(hit: Dictionary) -> Vector3:

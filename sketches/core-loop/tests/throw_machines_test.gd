@@ -3,7 +3,9 @@ extends SceneTree
 # (a) from the foot of the road over 15 entry angles: everybody gets two hits, and the whole line goes to the one who plays:
 #     forward < look, forward < steer < timed, with the bounds in GOAL, and no machine turns the fourth throw;
 # (b) no throw leaves the ball slower than it came, whoever plays and however badly timed.
-# `--part=goal|60|90|120|weight|nohelp|mash` runs one share, `--rows=<file>` another layout.
+# (c) from the foot of the truck ramp, straight down the pit and fast, with the bounds in RAMP_GOAL.
+# `--part=goal|60|90|120|weight|nohelp|mash|ramp` runs one share, `--part=rampmore` prints the ramp at other rates,
+#     weights and lanes, `--rows=<file>` another layout.
 # PLANT --plant-help -> (a) every hit gets the full help, the fourth throw too
 # Evidence limit: flat floor, no park, no feel. The stand-ins say what the rules allow, not what is fun.
 
@@ -18,6 +20,12 @@ const ThrowPlayer := preload("res://tests/support/throw_player.gd")
 # What a ball has when it leaves the road.
 const GOAL_MPS := 17.0
 const GOAL := {"two": 14, "forward": 4, "look": 3, "steer": 6, "timed": 12}
+# The truck ramp ends here, 18 m wide, and points straight down the pit.
+const RAMP := Vector2(130.0, 95.0)
+const RAMP_MPS := [24.0, 30.0, 36.0]
+const RAMP_BESIDE := [-3.0, 0.0, 3.0]
+const RAMP_EDGE := [-7.0, -5.0, -1.5, 1.5, 5.0, 7.0]
+const RAMP_GOAL := {"two": 7, "none": 1, "steer": 8, "timed": 9}
 const FEW := [-12.0, -6.0, 0.0, 6.0, 12.0]
 const MASSES := {"light": 3.0, "game": 6.0, "heavy": 24.0}
 const RUN_S := 9.0
@@ -95,6 +103,21 @@ func _run() -> void:
 	if _asked("mash"):
 		await _table(90, "game", "mash", [14.0, 26.0, 35.0, 45.0], FEW)
 		await _table(90, "game", "timed", [45.0], FEW)
+	if _asked("ramp"):
+		var got := {}
+		for who in ["none", "forward", "look", "steer", "timed"]:
+			got[who] = await _ramp(90, "game", who, RAMP_BESIDE)
+		_t.check("down the ramp W alone hits twice", got["forward"][2] >= RAMP_GOAL["two"], "%d of 9" % got["forward"][2])
+		_t.check("down the ramp no keys, no line", got["none"][4] <= RAMP_GOAL["none"], "%d of 9" % got["none"][4])
+		_t.check("down the ramp steering pays", got["steer"][4] >= RAMP_GOAL["steer"], "%d of 9" % got["steer"][4])
+		_t.check("down the ramp timing always pays", got["timed"][4] >= RAMP_GOAL["timed"], "%d of 9" % got["timed"][4])
+	if _part == "rampmore":
+		for who in ["none", "forward", "look", "steer", "timed"]:
+			for rate in [60, 120]:
+				await _ramp(rate, "game", who, RAMP_BESIDE)
+			for mass in ["light", "heavy"]:
+				await _ramp(90, mass, who, RAMP_BESIDE)
+			await _ramp(90, "game", who, RAMP_EDGE)
 	if _asked("nohelp"):
 		_machines.help = 0.0
 		for who in ["none", "forward", "steer", "timed"]:
@@ -107,6 +130,21 @@ func _run() -> void:
 
 func _asked(part: String) -> bool:
 	return _part in ["", part]
+
+
+# The nine arrivals and more: every speed from every lane beside the middle of the ramp.
+func _ramp(rate: int, mass: String, who: String, beside: Array) -> Array:
+	var all := [0, 0, 0, 0, 0]
+	_heading = 0.0
+	for x in beside:
+		_start = RAMP + Vector2(x, 0.0)
+		var got: Array = await _table(rate, mass, who, RAMP_MPS, [0.0])
+		for i in all.size():
+			all[i] += got[i]
+	_start = ThrowPlayer.ROAD
+	_heading = ThrowPlayer.ROAD_DEG
+	print("RAMP %d %s %s of %d: 1+ %d, 2+ %d, 3+ %d, line %d" % [rate, mass, who, all[0], all[1], all[2], all[3], all[4]])
+	return all
 
 
 # How many entries got at least so many hits. The fourth counts only as the last machine of the line, met in order.

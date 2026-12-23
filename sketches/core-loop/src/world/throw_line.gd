@@ -4,6 +4,7 @@ extends Node3D
 # that comes up as a ramp the first time a full line reaches it. Grey stand-ins: each kind has its own shape.
 
 const ThrowMachines := preload("res://src/world/throw_machines.gd")
+const ThrowMouth := preload("res://src/world/throw_mouth.gd")
 const TipDeck := preload("res://src/world/tip_deck.gd")
 const Palette := preload("res://src/core/palette.gd")
 
@@ -31,6 +32,8 @@ const GREYS := [Color(0.42, 0.42, 0.42), Color(0.58, 0.58, 0.58), Color(0.27, 0.
 
 var machines: ThrowMachines
 var deck: TipDeck
+# On the machine whose row has `invites`: the one a player should hit first.
+var mouth: ThrowMouth
 var fill := 1.0
 var poured := 0
 
@@ -64,6 +67,8 @@ static func faults(row: Dictionary) -> Array[String]:
 				out.append("%s throws to %s, which is not another machine or a point" % [m["id"], to])
 		if m["next"].is_empty():
 			out.append("%s throws to nothing" % m["id"])
+	if row["machines"].filter(func(m): return m.get("invites", false)).size() > 1:
+		out.append("more than one machine asks to be hit first")
 	if not row["bin"]["by"] in ids:
 		out.append("no machine opens the bin")
 	if float(row["deck"]["rise_deg"]) <= 0.0 or float(row["deck"]["rise_deg"]) > RAMP_MAX_DEG:
@@ -116,12 +121,16 @@ func step(delta: float, ball: Vector3, velocity: Vector3, aim := Vector3.ZERO, p
 	_heap.scale.y = maxf(fill, 0.02)
 	deck.step(delta)
 	_animate(delta)
+	if mouth != null:
+		mouth.step(delta)
 	if not ball.is_finite():
 		return Vector3.ZERO
 	var hit := machines.step(delta, ball, velocity, aim, pressed)
 	if hit.is_empty():
 		return Vector3.ZERO
 	_moving[hit["id"]] = KICK_S
+	if mouth != null and mouth.get_parent().name == hit["id"]:
+		mouth.bite()
 	var level: int = hit["level"]
 	if hit["timed"]:
 		_answer(hit)
@@ -175,11 +184,15 @@ func _build_machine(m: Dictionary) -> void:
 	var part := Node3D.new()
 	part.name = "Part"
 	body.add_child(part)
+	if row.get("invites", false):
+		mouth = ThrowMouth.new()
+		body.add_child(mouth)
+		mouth.setup(size, part)
 	match row["kind"]:
 		"belt":
 			for side in [-1.0, 1.0]:
 				_drum(body, size.z * 0.75, size.y + 0.8, Vector3(side * (size.x * 0.5 - size.z * 0.5), (size.y + 0.8) * 0.5, 0.0), 2)
-			_box(part, Vector3(size.x - 1.0, size.y * 0.6, size.z), Vector3(0.0, size.y * 0.5, 0.0), 0)
+			_box(part, Vector3(size.x - 1.0, size.y * 0.6, size.z * 0.5), Vector3(0.0, size.y * 0.5, 0.0), 0)
 		"buffer":
 			_box(part, Vector3(size.x, size.y, 0.5), Vector3(0.0, size.y * 0.5, size.z * 0.5 - 0.25), 1)
 			for k in 3:
