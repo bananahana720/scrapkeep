@@ -9,13 +9,15 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 # A hunted pair closes, in the real game.
 # (a) wherever the second half came from it closes once, a moment after it locked, with its own sound and
 #     without the ordinary pickup's; the ordinary marks of a woken pair and the discovery card stay away;
-#     a run loaded with both halves closes nothing; neither half puts a card or its name on the screen;
+#     a run loaded with both halves closes nothing; neither half puts a card or, in a fight, its name on the screen.
+#     Planted: an ordinary part's name does come up there;
 # (b) the first ram after the lock reaches 11 m, once, and hits what it shows; every later one 6 m;
 # (c) a wave runs out to its edge, stands on the ground, and ends; with reduced motion it stands still;
 # (d) the ball rolls as if none of it happened. Planted: a small push shows.
 # smoke: timeout=180s
 
 const PAIR := "wrecking_ball"
+const ORDINARY := "loose_trigger"
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 const NEAR_M := 4.0
 const FAR_M := 9.0
@@ -86,6 +88,7 @@ func _run() -> void:
 	await _closes()
 	await _hits()
 	await _runs()
+	_names()
 	_game.free()
 	quit(t.verdict())
 
@@ -108,10 +111,22 @@ func _open_again() -> void:
 	_armed.clear()
 
 
-# Neither a card, shown or held for a calm moment, nor a name at the ball.
+# No card, shown or held for a calm moment.
 func _wordless(what: String) -> void:
-	var on_screen: Array = [_first, _second].filter(func(id): return _game.presentation.has_find_card(id))
-	t.eq("(a) %s: no card, no name" % what, [on_screen, _game.hud.part_name.visible], [[], false])
+	t.eq("(a) %s: no card" % what, [_first, _second].filter(func(id): return _game.presentation.has_find_card(id)), [])
+
+
+# In a fight a find's name comes up at the ball at once, if nothing else holds the screen.
+func _names() -> void:
+	var busy = _game.ctx.screen_busy
+	_game.run.parts.clear()
+	for part: String in [ORDINARY, _first, _second]:
+		busy.drop_all()
+		_game.hud.part_name.clear()
+		_game.events.fight_phase_changed.emit("a fight", 1, 2)
+		_game.run.add_part(part, "drop")
+		t.eq("(a) in a fight %s is named" % part, not _game.hud.part_name.drawn_words().is_empty(), part == ORDINARY)
+	busy.fight_over()
 
 
 func _closes() -> void:
