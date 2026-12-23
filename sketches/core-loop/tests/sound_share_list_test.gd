@@ -60,6 +60,7 @@ const SHARED := {
 	"core_slam": {"count": 2, "why": "the ball's own hardest blow: a slam into the ground and a blow the Mind takes"},
 	"anchor_clunk": {"count": 2, "why": "iron biting home: the harpoon in a wall and the Mind's hand locking back up; neither pays or warns"},
 	"breach_crack": {"count": 2, "why": "the ball breaking through something that stood: a breach wall and the Mind's card cabinet"},
+	"zipline_snap": {"count": 2, "why": "what a taut line held comes away: a warp of the loom and a machine the ball tears off by its line"},
 	"rarity_bell": {"count": 2, "why": "a rare reward and a payoff: both the rarity bell"},
 }
 

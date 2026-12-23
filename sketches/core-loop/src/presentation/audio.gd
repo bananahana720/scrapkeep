@@ -3096,6 +3096,18 @@ func _on_rail_fell(rail: Dictionary) -> void:
 	play_at("rail_fell", middle, 2.0, 0.7, "SFX", "drop_thud")
 
 
+const LET_GO_SOUND := "anchor_clunk"
+
+
+# A machine comes off what held it: torn away by the ball's line, or let go once the ball is past. One that is
+# killed there is heard as any other that dies.
+func _on_hung_machine_ended(_holder: String, how: String, at: Vector3) -> void:
+	if how == "torn":
+		play_at("hung_machine_ended", at)
+	elif how == "let_go":
+		play_at("hung_machine_ended", at, 0.0, 1.0, "SFX", LET_GO_SOUND)
+
+
 const WARDEN_FIGHT := "warden"
 
 const STORY_KIND := "story_sting"
@@ -3650,6 +3662,7 @@ func wire_optional() -> void:
 		play("vent_erupted")
 		engine.set_reactor_pedal(false))
 	_listen_optional(events, "rail_fell", _on_rail_fell)
+	_listen_optional(events, "hung_machine_ended", _on_hung_machine_ended)
 	_listen_optional(events, "world_fact", func(kind: String, at: Vector3):
 		var row := EventKinds.world_row(kind)
 		if kind in ["lightning_mark_landed", "crust_crack_landed"]:
