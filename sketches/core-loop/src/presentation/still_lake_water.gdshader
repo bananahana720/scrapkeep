@@ -8,6 +8,8 @@ render_mode unshaded, cull_back, depth_draw_always;
 uniform sampler2D mirror : repeat_disable, filter_linear;
 uniform sampler2D bed : hint_depth_texture, repeat_disable, filter_nearest;
 uniform float mirror_gain = 5.0;
+// From where the eye is now to where it was when the mirror was drawn.
+uniform mat4 mirror_turn = mat4(1.0);
 uniform float shallow_m = 0.10;
 // The light of all lamps seen from below, one soft spot each, for sight lines that a wave throws out of the picture.
 uniform sampler2D lamp_map : repeat_disable, filter_linear_mipmap;
@@ -29,7 +31,7 @@ void vertex() {
 
 // The mirror's picture along a sight line, and in w how surely the line lies inside it.
 vec4 mirrored(vec3 from, vec3 ray, float reach, mat4 projection) {
-	vec4 clip = projection * vec4(from + ray * reach, 1.0);
+	vec4 clip = projection * mirror_turn * vec4(from + ray * reach, 1.0);
 	vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
 	// The last pixel of the picture serves a little beyond its edge, so the mirror does not go dark along the screen's.
 	vec2 rim = smoothstep(vec2(-0.12), vec2(-0.01), min(uv, 1.0 - uv));
