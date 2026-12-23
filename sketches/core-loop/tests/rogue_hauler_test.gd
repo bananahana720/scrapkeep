@@ -135,9 +135,11 @@ func _caught_on_the_way(hz: int) -> void:
 	_ram(rogue, 22.0)
 	_check(rogue.started, "%d Hz: a good ram before its floor starts the fight" % hz)
 	_ball_to(at + Vector3(0.0, 0.0, -14.0), Vector3(0.0, 0.0, 10.0))
-	for _i in hz * 4:
+	var seconds := 0.0
+	while rogue.global_position.z < at.z + 28.0 and seconds < 12.0:
 		_step(rogue, hz)
-	_check(rogue.global_position.z >= at.z + 28.0, "%d Hz: and it makes for its floor, %.0f m of the 30 on" % [hz, rogue.global_position.z - at.z])
+		seconds += 1.0 / hz
+	_check(seconds < 9.0, "%d Hz: and it makes for its floor, %.0f m of the 30 on after %.1f s" % [hz, rogue.global_position.z - at.z, seconds])
 	_forget(rogue)
 
 
@@ -146,13 +148,18 @@ func _waits_for_what_rolls(hz: int) -> void:
 	var rogue := _hauler()
 	rogue.begin_act(Hauler.Act.RUN)
 	var thing: Node3D = rogue.spill(Vector3(0.0, 6.0, 16.0))
-	var early := false
-	for _i in hz * 2:
+	var rolls := true
+	var seconds := 0.0
+	while rogue.act != Hauler.Act.SEES and seconds < 8.0:
 		_ball_to(rogue.global_position + Vector3(22.0, 0.0, 0.0), Vector3(0.0, 0.0, -6.0))
-		var rolls: bool = not thing.lies()
+		rolls = not thing.lies()
 		_step(rogue, hz)
-		early = early or (rolls and rogue.act == Hauler.Act.SEES)
-	_check(not early and rogue.act in [Hauler.Act.SEES, Hauler.Act.RUSH], "%d Hz: its lane goes to where a thing lies, not to where it still rolls" % hz)
+		seconds += 1.0 / hz
+	_check(rogue.act == Hauler.Act.SEES and not rolls, "%d Hz: after %.1f s its lane goes to where a thing lies, not to where it still rolls" % [hz, seconds])
+	var began: Vector3 = rogue.global_position
+	for _i in hz:
+		_step(rogue, hz)
+	_check(rogue.act == Hauler.Act.SEES and rogue.global_position.distance_to(began) < 0.6, "%d Hz: and it stands where that lane begins, %.1f m off" % [hz, rogue.global_position.distance_to(began)])
 	_forget(rogue)
 
 

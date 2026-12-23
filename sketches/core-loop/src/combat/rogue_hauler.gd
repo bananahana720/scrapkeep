@@ -15,7 +15,7 @@ const HAUL := {
 	# Where its place tells it to run ahead to: from how far off the ball sends it, and how near is there.
 	"bolts_at": 70.0, "bolts_near": 5.0,
 	"wants_within": 60.0, "there": 3.5, "load_beats": 7.0, "eyes_beats": 2.0,
-	"rush_beats": 4.0, "rush_mps": 20.0, "rush_width": 5.0, "rush_longest": 3.5,
+	"rush_beats": 3.0, "skid_way": 26.0, "stood": 1.5, "rush_mps": 20.0, "rush_width": 5.0, "rush_longest": 3.5,
 	"tip_after": 3.2, "tip_beats": 4.0, "fall_beats": 1.5, "tip_radius": 5.5, "tip_near": 8.0, "tip_far": 40.0,
 	# Its own losses, so that it never seems tied to the ball: it takes a while to answer, slides
 	# in bends, and a full pile makes it lurch.
@@ -173,16 +173,33 @@ func _step_run(delta: float) -> void:
 		speed *= float(HAUL.waits) if gap > float(HAUL.too_far) else 1.0
 	elif gap > float(HAUL.too_far):
 		speed = HAUL.fastest
-	_drive(delta, _away(), speed)
 	_chased = _chased + delta if gap < float(HAUL.tip_far) else 0.0
 	_wants = _nearest_lying()
-	if _wants != null and _clock >= float(HAUL.eyes_beats) * beat() and ball_in_reach() and _lane_is_clear():
-		begin_act(Act.SEES)
+	var goes_back := _wants != null and _clock >= float(HAUL.eyes_beats) * beat() and ball_in_reach() and _lane_is_clear()
+	if goes_back:
+		# It has seen it and skids to a stand: its lane begins where it stands, not where it slid from.
+		_drive(delta, Vector3.ZERO, 0.0)
+		_speed = move_toward(_speed, 0.0, (float(HAUL.skid_way) - float(HAUL.gather_way)) * delta)
+	else:
+		_drive(delta, _away(), speed)
+	if goes_back:
+		if _speed > float(HAUL.stood):
+			return
+		# Lying right beside it, that needs no lane.
+		if _flat_to(_wants).length() <= float(HAUL.there):
+			_begin(Act.LOAD)
+		else:
+			begin_act(Act.SEES)
 	elif _wants == null and _slow_for >= float(HAUL.slow_for):
 		_round = 1.0 if attacks % 2 == 0 else -1.0
 		_begin(Act.SHOW)
 	elif not is_left_behind() and _chased >= float(HAUL.tip_after) and carries() > 1 and gap > float(HAUL.tip_near) and gap < float(HAUL.tip_far):
 		begin_act(Act.TIP)
+
+
+func _flat_to(thing: Node3D) -> Vector3:
+	var to := thing.global_position - global_position
+	return Vector3(to.x, 0.0, to.z)
 
 
 func _is_ahead() -> bool:
