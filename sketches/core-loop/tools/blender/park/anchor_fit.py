@@ -26,7 +26,7 @@ lines across the whole face (0.25 m steps), where a box's corners hold air aroun
 written to the table as gap_face_worst_*; the coordinator has not ruled it part of the acceptance.
 
 Fit. For each (variant, shipped size) whose gap with today's 8 m box is over LIMIT_M:
-  skirt  h -1 .. 0, the bounds of the sunk mesh. Flat ground hides it and the rolling ball cannot touch it (dv = 1), but on a
+  skirt  h -1 (or the foot, if it reaches deeper) .. 0, the bounds of the sunk mesh. Flat ground hides it and the rolling ball cannot touch it (dv = 1), but on a
          slope the downhill side shows it, so it keeps a box as the 8 m box did.
   low    h 0 .. min(size, SPLIT_M), the whole height of a rolling ball, as 1 box, else 2, else 4 stacked boxes of equal
          height: the first count whose gap is at or under LIMIT_M, else the count with the smallest gap.
@@ -46,7 +46,8 @@ size[1]; each box is {"h": [lo, hi], "x": [min, max], "z": [min, max]}. h is wor
 (h -1 is the bottom the loader uses today); x and z are in the GLB's authored frame, before the post's quarter turn. The
 loader turns a box with the same Basis it gives the drawn post (anchor_draws), in the row node's space, so a box centre c
 becomes turn * c and its x and z sizes swap on an odd quarter turn. "glbs" holds each GLB's sha256 for the loader or a
-test to compare; this script does not check a consumer.
+test to compare; "measured" lists the row sizes each kit was measured at, so a size without a fit row is one that needs
+none and not one the table has never seen (sketch:lint L56 reads both). This script does not check a consumer.
 
 Self-checks (exit 1, `ANCHOR_FIT ERROR`): anchor_gap.py's planted height mapping; per GLB, the -col box spans 8 x 10 x 8,
 the render mesh is inside x, z [-4, 4], and the -col box measured against the 8 m box gives gap 0 on every face; planted
@@ -70,8 +71,8 @@ SAMPLE_M = 0.1
 LINE_STEP_M = 0.25
 LOW_SPLITS = (1, 2, 4)
 UPPER_BAND_M = 3.0
-FULL_HEIGHT_FAMILIES = ("timber",)
-FULL_HEIGHT_PARKS = ("park_dam.json", "park_flume.json")
+FULL_HEIGHT_FAMILIES = ("timber", "cairn", "hoodoo")
+FULL_HEIGHT_PARKS = ("park_dam.json", "park_flume.json", "park_islands.json", "park_crown.json")
 UPPER_NECK_SHARE = 0.5
 OUT_KEYS = ("+x", "-x", "+z", "-z")
 
@@ -201,7 +202,9 @@ def fit(tris, size):
     low = samples(tris, size, 0.0, top)
     if not low:
         fail("no mesh between h 0 and %g at size %g" % (top, size))
-    skirt = box_of(tris, size, -gap.SINK_M, 0.0, -gap.SINK_M)
+    # A post on a slope reaches deeper than it is sunk.
+    bottom = min(-gap.SINK_M, (min(p[1] for t in tris for p in t) + gap.SINK_M) * (size + gap.SINK_M) / gap.AUTHORED_M - gap.SINK_M)
+    skirt = box_of(tris, size, bottom, 0.0, bottom)
     best = None
     for n in LOW_SPLITS:
         cuts = [top * k / n for k in range(n + 1)]
@@ -328,6 +331,7 @@ def main():
                "frame": "h: world metres above the post's ground sample; x, z: the GLB's authored frame before the post's "
                         "quarter turn. Variants or sizes not listed keep the 8 m box.",
                "glbs": {k: v["sha256"] for k, v in table.items()},
+               "measured": {"anchor_%s" % fam: sorted(sizes[fam]) for fam in gap.FAMILIES},
                "fits": {k: v["fits"] for k, v in table.items() if v["fits"]}}
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
         with open(out, "w") as f:

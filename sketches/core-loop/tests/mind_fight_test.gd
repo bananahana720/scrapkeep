@@ -15,6 +15,7 @@ const T := preload("res://tests/support/t.gd")
 # Evidence limit: hits are TARGET calls, not ball contacts, and the ball is put where a phase needs it.
 # mind_rounds_test drives the real ball.
 
+const BESIDE_R := 12.0
 const FIGHT_CAP := 90 * 150
 const STATE_FRAMES := 90 * 18
 const TICKS := 90.0
@@ -104,6 +105,13 @@ func _walk() -> void:
 			closed += 1
 			var hub: Vector3 = mod.warden.global_position
 			game.player.reset_to(mod.drop_point(hub.x + out.x, hub.z + out.z, game.tuning.RADIUS))
+		elif phase > 1:
+			# Beside the hand: after one that hits, the glove holds back.
+			for attack in mod.attacks:
+				if attack["family"] == "lane":
+					var hand = attack["hazards"].front()
+					var at: Vector3 = hand.centre + hand.side() * BESIDE_R
+					game.player.reset_to(mod.drop_point(at.x, at.z, game.tuning.RADIUS))
 		elif mod.landings.is_empty():
 			for attack in mod.attacks:
 				var lane = attack["hazards"].front()

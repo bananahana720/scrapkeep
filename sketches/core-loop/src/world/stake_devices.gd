@@ -232,6 +232,7 @@ static func take(o: Dictionary, run, at: Vector3) -> Dictionary:
 			run.bonus_cores -= cost
 	match String(o["win_kind"]):
 		"part":
+			o["win"] = Parts.without_withheld([o["win"]], run.class_id(), run.parts, hash([run.run_seed, run.stage, o["kind"]]))[0]
 			run.add_part(String(o["win"]), String(o["kind"]))
 		"scrap":
 			run.add_scrap(int(o["win"]), at)

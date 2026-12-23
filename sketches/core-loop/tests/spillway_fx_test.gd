@@ -17,6 +17,7 @@ const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const REEDS := preload("res://assets/park/spillway_rosette.tres")
+const Rubble := preload("res://src/world/park/rubble.gd")
 
 # What each Spillway park stands, by set.
 const WANT := {
@@ -61,6 +62,7 @@ func _run() -> void:
 		var stage_root: Node3D = terrain.geometry_root(stage)
 		await _wait_stage_build(game, stage_root, stage)
 		_check_groundcover(stage_root, terrain, stage)
+		await _check_gravel(terrain, stage)
 		if stage == 1:
 			_crossing(stage_root, "Window", [Vector3(-21, 0, 447), Vector3(-18, -1, 455), Vector3(-18, 1.2, 455),
 					Vector3(-15, 0, 461), Vector3(-26, 2, 464)], [Vector3(-26, 0, 435), Vector3(-8, 0, 476)])
@@ -72,7 +74,7 @@ func _run() -> void:
 		else:
 			_crossing(stage_root, "Siphon", [Vector3(55, 0, 235), Vector3(80, 0, 265)], [Vector3(55, 0, 268)])
 			_crossing(stage_root, "Penstock", [Vector3(205, 0, 416), Vector3(325, 0, 542)], [Vector3(205, 0, 469)])
-			_lit_bank(stage_root.get_node("SpillwayScenery").find_child("spillway_weir_marsh*", false, false), Vector4(-650, -690, 83, 73), 108.58)
+			_lit_bank(stage_root.get_node("SpillwayScenery").find_child("spillway_weir_bank*", false, false), Vector4(-650, -690, 83, 73), 108.58)
 			_cross_pool(stage_root, terrain, "weir_pond", Vector2(-650, -759), Vector2(-650, -766))
 		await _runoff(game, stage, stage_root)
 		var fx: Node3D = stage_root.get_node_or_null("SpillwayScenery/SpillwayFx")
@@ -306,6 +308,31 @@ func _check_groundcover(stage_root: Node3D, terrain, stage: int) -> void:
 						blocked[ramp.id] = p
 						break
 	_t.check("stage %d foliage leaves the ramps clear" % stage, beds > 0 and not ramps.is_empty() and blocked.is_empty(), str(blocked))
+
+
+# A changed bank must not leave the loose gravel in mid-air or buried under the rideable surface.
+# PLANT --plant-lifted-gravel -> [gravel hugs the ground], every stone 10 cm higher
+func _check_gravel(terrain, stage: int) -> void:
+	var ground: Callable = terrain.ground_callable(stage)
+	var map_id: String = terrain.map_for(stage).title
+	var stones := Rubble.read_stones("res://assets/park/%s/rubble.bin" % map_id)
+	var gravel := stones.filter(func(stone: Dictionary) -> bool: return stone.size < Rubble.SMALL_M)
+	var highest := -INF
+	var buried := 0
+	for stone: Dictionary in gravel:
+		var gap: float = stone.y - ground.call(stone.x, stone.z, 0.0).y + (0.1 if T.plant_active("--plant-lifted-gravel") else 0.0)
+		highest = maxf(highest, gap)
+		if gap + stone.size * 0.25 <= 0.0:
+			buried += 1
+	_t.check("stage %d gravel hugs the ground" % stage, gravel.size() > 10000 and highest < 0.08 and buried * 500 < gravel.size(),
+			"%d stones, highest %.3f m, %d buried" % [gravel.size(), highest, buried])
+	var drawn: Node = terrain.park_ground(stage).get_node("Rubble")
+	for frame in LANDMARK_FRAMES:
+		if drawn.is_ready():
+			break
+		await process_frame
+	var lots := drawn.find_children("*", "MultiMeshInstance3D", true, false)
+	_t.eq("stage %d draws every stone" % stage, lots.reduce(func(sum: int, lot): return sum + lot.multimesh.instance_count, 0), stones.size())
 
 
 func _runoff(game, stage: int, stage_root: Node3D) -> void:
