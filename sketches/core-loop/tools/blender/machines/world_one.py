@@ -411,8 +411,10 @@ def hooker():
             (-0.46, -1.22, 1.32), None, 8, "rust")
     b.disc((-0.46, -1.22, 2.13), (0.2, 0.0, 1.0), 0.095, 0.03, 8, "cast")
     m.socket("Exhaust", (-0.46, -1.22, 2.16), "HookerBody", (0, 0, 1))
-    # Horizontal cast davit axle running cleanly between the two front pivot brackets.
+    # Horizontal cast crossbar + central vertical kingpost swivel bearing (so the davit swivels around Z cleanly).
     b.rod((-0.86, 0.82, 0.98), (0.86, 0.82, 0.98), 0.085, 8, "steel")
+    b.disc((0, 0.82, 0.94), (0, 0, 1), 0.28, 0.24, 12, "cast")
+    b.beam((0, 0.82, 0.42), (0, 0.82, 0.94), 0.20, 0.20, "cast", ch=0.0)
     # Big red-lead flanged drum with spoked stiffening ribs and layered coiled rope wraps.
     d = m.part("HookerDrum", (0, -0.2, 1.28), "HookerBody")
     d.lathe([(0, 0), (0, 0.86), (0.03, 0.90), (0.09, 0.90), (0.12, 0.86),
@@ -438,11 +440,11 @@ def hooker():
     d.plate(cog(0.60, 0.72, 12), 0.08,
             yz @ Matrix.Translation((-0.2, 1.28, 0.88)), "cast", 0, 0.006,
             holes=[circle(0.46, 12)], edge=0.006)
-    # Davit: twin bent swan-neck arms pinned onto the front axle, topped by a cream-hooded sheave head.
+    # Davit: twin bent swan-neck arms pinned onto the central kingpost turret, topped by a cream-hooded sheave head.
     v = m.part("HookerDavit", (0, 0.82, 0.98), "HookerBody")
+    v.disc((0, 0.82, 1.08), (0, 0, 1), 0.24, 0.22, 12, "cast")
     for s in (-1, 1):
-        v.disc((s * 0.62, 0.82, 0.98), (1, 0, 0), 0.17, 0.18, 10, "cast")
-        v.tube([(s * 0.62, 0.82, 0.98), (s * 0.48, 1.12, 2.02), (s * 0.26, 1.62, 3.16), (s * 0.13, 2.24, 3.80)],
+        v.tube([(s * 0.16, 0.82, 1.08), (s * 0.30, 1.12, 2.02), (s * 0.22, 1.62, 3.16), (s * 0.13, 2.24, 3.80)],
                0.085, 7, "painted", "petrol", steps=2)
         v.box((0.05, 0.48, 0.56), (s * 0.12, 2.28, 3.82), mat="painted", paint="cream", ch=0.012)
     v.rod((-0.30, 1.54, 3.00), (0.30, 1.54, 3.00), 0.05, 7, "steel")
@@ -457,7 +459,7 @@ def hooker():
             (0.42, -0.10, 2.66), (0.78, -0.14, 2.36), (0.78, -0.18, 1.72)],
            0.05, 6, "painted", "petrol", steps=2)
     m.lamp("HookerBody", (0, 0.06, 2.94), (0, 1, -0.25), 1.15, (0, -0.10, 2.66))
-    # The tool: chamfered cream crane-hook block (dark cast sheave inside) + giant forged C-hook + safety latch.
+    # The tool: chamfered cream crane-hook block (dark cast sheave inside) + flat dark forged open C-hook.
     k = m.part("HookerHarpoon", (0, HOOK_Y, 3.72), "HookerDavit")
     k.rod((0, HOOK_Y, 3.76), (0, HOOK_Y, 3.38), 0.045, 6, "rope")
     # Weighted sheave block cheeks in cream, dark cast pulley cavity inside.
@@ -470,19 +472,48 @@ def hooker():
     k.rod((-0.28, HOOK_Y, 2.93), (0.28, HOOK_Y, 2.93), 0.05, 7, "cast")
     # Swivel collar & shank.
     k.disc((0, HOOK_Y, 2.82), (0, 0, 1), 0.16, 0.14, 10, "cast")
-    k.rod((0, HOOK_Y, 2.84), (0, HOOK_Y, 2.52), 0.095, 8, "steel")
-    # Forged C-hook: 1/3 bigger than real, square to the front (+Y) so its silhouette reads from 30 m.
-    pts = [Vector((0, HOOK_Y, 2.58))]
-    z0, rad = 1.94, 0.56
-    for i in range(12):
-        g = math.radians(92 - 262 * i / 11)
-        pts.append(Vector((rad * math.cos(g), HOOK_Y, z0 + rad * math.sin(g))))
-    n = len(pts) - 1
-    k.tube(pts, [max(0.04, 0.115 + 0.145 * math.sin(math.pi * (i / n) ** 0.8)) for i in range(n)] + [0.04],
-           8, "steel", wear=0.45)
-    # Hinged safety latch clipped across the hook throat (the real-tool detail that makes you smile).
-    k.beam((-0.07, HOOK_Y, 2.40), (-0.49, HOOK_Y, 2.02), 0.055, 0.075, "painted", "cream", ch=0.0, up=(0, 1, 0))
-    k.disc((-0.07, HOOK_Y, 2.40), (0, 1, 0), 0.055, 0.11, 8, "cast")
+    k.rod((0, HOOK_Y, 2.84), (0, HOOK_Y, 2.48), 0.09, 8, "cast")
+    # Forged open C-hook: flat slab in the XZ plane (0.14 m thick in Y) so it reads as a hook
+    # from every side, never a club or mushroom. Dark forged cast body; worn bright steel ONLY
+    # along the inner curve saddle and the open tip.
+    xz = Matrix(((1, 0, 0, 0), (0, 0, 1, HOOK_Y), (0, 1, 0, 0), (0, 0, 0, 1)))
+    z0 = 1.88
+    # Arc angles from shank (+92 deg) down the back (0 deg), across the saddle (-90 deg),
+    # to a wide open upturned tip (-145 deg).
+    outer_pts, inner_pts = [], []
+    steps = 12
+    for i in range(steps + 1):
+        u = i / steps
+        g = math.radians(92 - 237 * u)
+        c, s = math.cos(g), math.sin(g)
+        r_mid = 0.50
+        half_w = 0.18 * math.sin(math.pi * (0.16 + 0.78 * u)) + 0.045 * (1.0 - u)
+        if i == steps:
+            outer_pts.append((r_mid * c, z0 + r_mid * s))
+            inner_pts.append((r_mid * c, z0 + r_mid * s))
+        else:
+            ro, ri = r_mid + half_w, r_mid - half_w
+            outer_pts.append((ro * c, z0 + ro * s))
+            inner_pts.append((ri * c, z0 + ri * s))
+    hook_outline = outer_pts[:-1] + [outer_pts[-1]] + list(reversed(inner_pts[:-1]))
+    k.plate(hook_outline, 0.14, xz, "cast", 0, 0.022, edge=0.02)
+    # Bright worn bare steel lip along the inner concave saddle and open tip (where loads rub).
+    wear_pts = []
+    for i in range(4, steps):
+        u = i / steps
+        g = math.radians(92 - 237 * u)
+        c, s = math.cos(g), math.sin(g)
+        r_mid = 0.50
+        half_w = 0.18 * math.sin(math.pi * (0.16 + 0.78 * u)) + 0.045 * (1.0 - u)
+        ri = r_mid - half_w + 0.03
+        wear_pts.append(Vector((ri * c, HOOK_Y, z0 + ri * s)))
+    tip_pt = outer_pts[-1]
+    wear_pts.append(Vector((tip_pt[0], HOOK_Y, tip_pt[1])))
+    k.tube(wear_pts, [0.068] * (len(wear_pts) - 1) + [0.035], 6, "steel", wear=0.90)
+    # Hinged safety latch clipped across the open hook throat.
+    tx, tz = tip_pt
+    k.beam((-0.09, HOOK_Y, 2.34), (tx + 0.03, HOOK_Y, tz + 0.03), 0.045, 0.065, "painted", "cream", ch=0.0, up=(0, 1, 0))
+    k.disc((-0.09, HOOK_Y, 2.34), (0, 1, 0), 0.05, 0.14, 8, "cast")
     b.grease((0.88, -0.2, 1.28), 0.55)
     b.grease((-0.82, -0.2, 1.28), 0.45)
     d.grease((0, -0.2, 1.28), 0.45)

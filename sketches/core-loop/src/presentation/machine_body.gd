@@ -30,6 +30,14 @@ const FLAIL := 0.24
 const FREE_SPIN := 9.0
 # Off balance, this wheel turns in the air.
 const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
+# Foot-mounted machines shuffle foot to foot while walking, dragging this part behind.
+const SHUFFLE_SWAY := {"hooker": "HookerDavit"}
+const SHUFFLE_RATE := 4.4
+const SHUFFLE_ROLL := 0.13
+const SHUFFLE_YAW := 0.14
+const SHUFFLE_HOP := 0.15
+const SHUFFLE_LAG_ROLL := 0.24
+const SHUFFLE_LAG_PITCH := 0.11
 # Landed badly, it reels from side to side this often, less each time.
 const REEL_S := 0.8
 const REELS := 2.0
@@ -94,6 +102,7 @@ var _look_point := Vector3.INF
 var _head := Vector2.ZERO
 var _head_bone := -1
 var _sprung_bone := -1
+var _sway_bone := -1
 var _clock := 0.0
 var _last_at := Vector3.INF
 var _speed := 0.0
@@ -134,6 +143,7 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body.skin.set_instance_shader_parameter("inst_number", body.number)
 	body._head_bone = body.skeleton.find_bone(HEAD)
 	body._sprung_bone = body.skeleton.find_bone(String(row.table.get("sprung", "")))
+	body._sway_bone = body.skeleton.find_bone(String(SHUFFLE_SWAY.get(kind_name, "")))
 	body._add_sockets()
 	parent.add_child(body)
 	body.settle()
@@ -501,6 +511,12 @@ func _travel(delta: float) -> void:
 func _write() -> void:
 	var root: int = _row.root
 	var sway := EnemyMotion.motion_scale
+	var shuffling := _row.rolls.is_empty() and absf(_speed) > 0.25 and _pose != "windup" and _pose != "strike"
+	var gait := clampf(absf(_speed) / 3.8, 0.0, 1.35) * sway if shuffling else 0.0
+	var beat := fposmod(_clock * SHUFFLE_RATE, TAU)
+	var step_side := tanh(sin(beat) * 3.5)
+	var step_lift := pow(absf(cos(beat)), 0.7)
+	var lag_side := tanh(sin(beat - 0.85) * 3.2)
 	for i in _off.size():
 		var off := _off[i]
 		var rot := _rot[i]
@@ -511,8 +527,14 @@ func _write() -> void:
 			if _answer == "open" and clip_time < REEL_S:
 				shake += REEL * sin(clip_time / REEL_S * REELS * TAU) * (1.0 - clip_time / REEL_S) * sway
 			var jolt := sin(_clock * 23.0) * minf(absf(_speed), 8.0) * 0.0016 * sway
-			rot = Quaternion(Vector3.RIGHT, _lean.x + jolt) * Quaternion(Vector3.BACK, _lean.y + shake) * rot
-			off.y += absf(jolt) * 1.5
+			if gait > 0.0:
+				rot = Quaternion(Vector3.UP, step_side * SHUFFLE_YAW * gait) * Quaternion(Vector3.RIGHT, _lean.x + (step_lift - 0.5) * 0.08 * gait) * Quaternion(Vector3.BACK, _lean.y + shake + step_side * SHUFFLE_ROLL * gait) * rot
+				off.y += step_lift * SHUFFLE_HOP * gait
+			else:
+				rot = Quaternion(Vector3.RIGHT, _lean.x + jolt) * Quaternion(Vector3.BACK, _lean.y + shake) * rot
+				off.y += absf(jolt) * 1.5
+		elif i == _sway_bone and gait > 0.0:
+			rot = Quaternion(Vector3.BACK, -lag_side * SHUFFLE_LAG_ROLL * gait) * Quaternion(Vector3.RIGHT, sin(beat * 2.0 - 0.7) * SHUFFLE_LAG_PITCH * gait) * rot
 		elif i == _sprung_bone:
 			rot = Quaternion(Vector3.RIGHT, _lean.x * SPRUNG) * Quaternion(Vector3.BACK, _lean.y * SPRUNG) * rot
 		elif i == _head_bone:
