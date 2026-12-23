@@ -6,10 +6,17 @@ extends Node
 # standing in any world, so they compile together on all worker threads while nothing waits.
 # It renders only from the first mark on: loads and building use the same threads, and asked for
 # piece by piece the compiles would stand in front of every one of them.
+# A mesh is worse than that: loaded off the main thread, it holds its loader until its pipelines
+# are compiled, and scripts load one after another, so each new kind of mesh used to stop them all.
+# Asked for from the main thread nobody waits, and all kinds compile together (ask_meshes).
 # Physics uses those threads too: its jobs pile up behind the compiles until none is left, and
-# then the whole game waits. Nothing has to move under the cover, so physics rests meanwhile.
+# then the whole game waits. Nothing has to move under the cover, so physics rests from the first
+# mesh asked for until a mark has settled. Rays still find the ground that is laid meanwhile.
 
 const PROBE_US := 2000
+const MESHES_PATH := "res://assets/generated/first_meshes.tres"
+# A material's shader is read at its first mesh, so all at once would hold the picture for a second.
+const ASK_US := 4000
 
 # The title crew has been compiled, so other views may be drawn too.
 var title_open := false
@@ -18,6 +25,10 @@ var _lock := Mutex.new()
 var _freed := {}
 # Pipelines are asked for while a frame is drawn, so a mark counts from the next one.
 var _asked := false
+var _marked := false
+var _meshes: Array[RID] = []
+# Their materials keep the shaders, and those keep the pipelines, until the real models are here.
+var _first: Resource
 var _probes: Array[int] = []
 var _leaving := false
 
@@ -40,8 +51,27 @@ func _ready() -> void:
 	RenderingServer.frame_post_draw.connect(func(): _asked = true)
 
 
+func ask_meshes(first: Resource) -> void:
+	_first = first
+	PhysicsServer3D.set_active(false)
+	set_process(true)
+
+
+func asking() -> bool:
+	return _first != null and _meshes.size() < _first.surfaces.size()
+
+
+func _ask_some() -> void:
+	var from := Time.get_ticks_usec()
+	while asking() and Time.get_ticks_usec() - from < ASK_US:
+		var surface: Dictionary = _first.surfaces[_meshes.size()].duplicate()
+		surface.material = _first.materials[_meshes.size()].get_rid()
+		_meshes.append(RenderingServer.mesh_create_from_surfaces([surface]))
+
+
 # Everything standing now counts for the next settled().
 func mark() -> void:
+	_marked = true
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_asked = false
 	_freed = {}
@@ -59,6 +89,7 @@ func settled() -> bool:
 	_lock.unlock()
 	if freed >= OS.get_processor_count():
 		_collect()
+		_marked = false
 		PhysicsServer3D.set_active(true)
 		return true
 	if _probes.all(WorkerThreadPool.is_task_completed):
@@ -90,14 +121,20 @@ func finish() -> void:
 
 
 func _process(_delta: float) -> void:
-	# Whoever set the mark may be gone, and physics must not stay off with it.
-	if not _leaving:
-		set_process(not settled())
-	elif _probes.all(WorkerThreadPool.is_task_completed):
-		_collect()
-		queue_free()
+	if asking() and not _leaving:
+		_ask_some()
+	if _leaving:
+		if _probes.all(WorkerThreadPool.is_task_completed):
+			_collect()
+			queue_free()
+	elif _marked:
+		# Whoever set the mark may be gone, and physics must not stay off with it.
+		settled()
+	set_process(_leaving or _marked or asking())
 
 
 func _exit_tree() -> void:
 	PhysicsServer3D.set_active(true)
 	_collect()
+	for mesh in _meshes:
+		RenderingServer.free_rid(mesh)

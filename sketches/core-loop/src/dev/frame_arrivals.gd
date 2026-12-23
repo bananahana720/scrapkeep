@@ -12,16 +12,41 @@ var _pause := 0
 var _around := ""
 
 
-# Reads nothing: it is asked about every file first, on the thread that loads it, and says so.
+# Reads nothing: it is asked about every file first, on the thread that loads it, and notes it.
 class LoadTrace extends ResourceFormatLoader:
+	var aloud := false
+	var scenes := {}
+	var _lock := Mutex.new()
+
 	func _recognize_path(path: String, _type: StringName) -> bool:
-		print("LIVE_LOAD us=%d thread=%d %s" % [Time.get_ticks_usec(), OS.get_thread_caller_id(), path])
+		if aloud:
+			print("LIVE_LOAD us=%d thread=%d %s" % [Time.get_ticks_usec(), OS.get_thread_caller_id(), path])
+		if path.ends_with(".scn"):
+			_lock.lock()
+			scenes[path] = true
+			_lock.unlock()
 		return false
+
+	func scene_files() -> PackedStringArray:
+		_lock.lock()
+		var files := PackedStringArray(scenes.keys())
+		_lock.unlock()
+		return files
+
+
+static var trace: LoadTrace
 
 
 func _init() -> void:
-	if "--trace-loads" in OS.get_cmdline_user_args():
-		ResourceLoader.add_resource_format_loader(LoadTrace.new(), true)
+	var flags := OS.get_cmdline_user_args()
+	if "--trace-loads" in flags or "--collect-materials" in flags:
+		trace = LoadTrace.new()
+		trace.aloud = "--trace-loads" in flags
+		ResourceLoader.add_resource_format_loader(trace, true)
+
+
+static func reset_for_tests() -> void:
+	trace = null
 
 
 func watch(tree: SceneTree) -> void:

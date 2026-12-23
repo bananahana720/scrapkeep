@@ -6,6 +6,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const FirstDraws := preload("res://src/presentation/first_draws.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
+const CodeMaterials := preload("res://tools/code_materials.gd")
 
 var t := T.new("first_draws_test")
 
@@ -29,10 +30,52 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	await _asks_for_the_first_meshes()
 	await _waits_for_the_driver()
 	await _parks_views_until_drawn()
 	_keeps_the_pilot_dark()
 	quit(t.verdict())
+
+
+# The yard is built while physics rests, and building looks for the ground with rays.
+func _asks_for_the_first_meshes() -> void:
+	var first: Resource = load(FirstDraws.MESHES_PATH)
+	t.check("the file has a material for each mesh", first.surfaces.size() > 0 and first.surfaces.size() == first.materials.size())
+	var kinds := {}
+	for i in first.surfaces.size():
+		kinds["%s %x" % [CodeMaterials.kind_of(first.materials[i]), first.surfaces[i].format]] = true
+	t.check("no kind of mesh is in it twice", kinds.size() == first.surfaces.size())
+	var stone := RigidBody3D.new()
+	root.add_child(stone)
+	var draws := FirstDraws.new()
+	root.add_child(draws)
+	draws.ask_meshes(first)
+	t.check("physics rests from the first mesh asked for", not await _falls(stone))
+	for i in 60:
+		await process_frame
+	t.check("every kind is asked for within a second", not draws.asking())
+	t.check("physics still rests while the yard is built", not await _falls(stone))
+	var ground := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	ground.add_child(shape)
+	ground.position = Vector3(50, 7, 0)
+	root.add_child(ground)
+	var ray := PhysicsRayQueryParameters3D.create(Vector3(50, 20, 0), Vector3(50, 0, 0))
+	var hit := root.world_3d.direct_space_state.intersect_ray(ray)
+	t.check("a ray finds ground that was just laid", not hit.is_empty() and is_equal_approx(hit.position.y, 7.5))
+	ground.position.y = 3.0
+	await physics_frame
+	hit = root.world_3d.direct_space_state.intersect_ray(ray)
+	t.check("and ground that was moved since", not hit.is_empty() and is_equal_approx(hit.position.y, 3.5))
+	ground.free()
+	draws.finish()
+	for i in 200:
+		await process_frame
+		if not is_instance_valid(draws):
+			break
+	t.check("it leaves by itself after the meshes too", not is_instance_valid(draws) and await _falls(stone))
+	stone.queue_free()
 
 
 func _waits_for_the_driver() -> void:

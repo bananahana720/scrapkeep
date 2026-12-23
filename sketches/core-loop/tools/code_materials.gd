@@ -23,7 +23,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if ResourceLoader.exists(OUT):
 		for mat: Material in load(OUT).materials:
-			_keep(_bare(mat))
+			_keep(bare(mat))
 	_shipped = _found.size()
 	get_tree().node_added.connect(func(node: Node): _look.call_deferred(weakref(node)))
 
@@ -106,7 +106,7 @@ func _take(mat: Material) -> void:
 	_take(mat.next_pass)
 	# The export finds a file's own materials, but not what code switched on in one after loading it.
 	if mat.resource_path == "" or mat is BaseMaterial3D:
-		_keep(_bare(mat))
+		_keep(bare(mat))
 
 
 # Labels and sprites have no material to read: the engine makes one from their switches
@@ -135,18 +135,18 @@ static func _lettering(node: GeometryInstance3D) -> Material:
 
 # In an export the file is fixed, so what counts there is the line that says what it lacks.
 func _keep(mat: Material) -> void:
-	var kind := _kind(mat)
+	var kind := kind_of(mat)
 	if _found.has(kind):
 		return
 	_found[kind] = mat
 	if _shipped > 0:
-		var plain := [] if mat is ShaderMaterial else Array(_kind(ClassDB.instantiate(mat.get_class())).split(" ").slice(1))
+		var plain := [] if mat is ShaderMaterial else Array(kind_of(ClassDB.instantiate(mat.get_class())).split(" ").slice(1))
 		var words := Array(kind.split(" ")).filter(func(word: String): return not word in plain)
 		print("CODE_MATERIAL_NEW %s: %s" % [_wearer.get_path() if _wearer is Node and _wearer.is_inside_tree() else _wearer, " ".join(words).left(300).c_escape()])
 
 
 # Only what decides the shader's code: switches and modes. Colours, numbers and pictures do not.
-static func _bare(mat: Material) -> Material:
+static func bare(mat: Material) -> Material:
 	if mat is ShaderMaterial:
 		var bare := ShaderMaterial.new()
 		if mat.shader != null and _written_in_code(mat.shader):
@@ -175,7 +175,7 @@ static func _written_in_code(shader: Shader) -> bool:
 	return shader.resource_path == "" or shader.resource_path.contains("::")
 
 
-static func _kind(mat: Material) -> String:
+static func kind_of(mat: Material) -> String:
 	if mat is ShaderMaterial:
 		if mat.shader == null:
 			return "empty"

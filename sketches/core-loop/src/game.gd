@@ -442,6 +442,7 @@ func _ready() -> void:
 			if _first_start:
 				first_draws = load(FIRST_DRAWS_PATH).new()
 				add_child(first_draws)
+				first_draws.ask_meshes(load(first_draws.MESHES_PATH))
 		var timeline := AppShell.flag_value("--film-timeline=", "", true)
 		if timeline != "" and OS.has_feature("editor"):
 			var film = load("res://src/dev/film_timeline.gd").new()

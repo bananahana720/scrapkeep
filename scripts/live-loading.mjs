@@ -42,7 +42,7 @@ if (args.includes("--help")) {
     "--first-start=park|brindle judges a first start on empty stores up to that place: no picture stands still for more than a second. --plant-still=PLACE stops the game for 1.5 s there, so the run must fail. Exit 75 means the machine was too full to tell.",
   );
   console.log(
-    "--collect-materials, without --exe, writes the materials the game builds in code to assets/generated/code_materials.tres, which the export reads to ship their shaders finished.",
+    "--collect-materials, without --exe, writes the materials the game builds in code to assets/generated/code_materials.tres, which the export reads to ship their shaders finished, and one mesh of each kind loaded before the pilots to first_meshes.tres, which a first start asks the driver for.",
   );
   console.log(
     "--time-listeners names every listener of a new run or stage that takes over 2 ms after the pick.",

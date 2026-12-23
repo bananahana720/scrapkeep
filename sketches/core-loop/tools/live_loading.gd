@@ -1,6 +1,7 @@
 extends Node
 
 const BuildBudget := preload("res://src/core/build_budget.gd")
+const FrameArrivals := preload("res://src/dev/frame_arrivals.gd")
 
 # Loaded by the normal boot path with --self-play-script. Use the same key events
 # as self_play, then exercise a second entrance without playing an entire park.
@@ -127,6 +128,10 @@ func _route() -> void:
 	while not game.screens.roster_visible():
 		await RenderingServer.frame_post_draw
 	_totals("pilot")
+	if _materials != null:
+		var meshes := preload("res://tools/first_meshes.gd").new()
+		meshes.take_files(FrameArrivals.trace.scene_files())
+		meshes.save()
 	print("LIVE_PILOT ms=%d" % Time.get_ticks_msec())
 	while game.screens.prologue_showing():
 		await get_tree().create_timer(0.5).timeout
