@@ -207,11 +207,11 @@ func _bite() -> void:
 	if plant:
 		front.rotation.x = 0.0
 	checks.check("opposed lips bite shut", front.rotation.x < -1.2 and rear.rotation.x > 1.2)
-	for tick in roundi(0.4 * Engine.physics_ticks_per_second):
+	for tick in roundi(2.4 * Engine.physics_ticks_per_second):
 		await physics_frame
 	if plant:
 		rear.rotation.x = 1.2
-	checks.check("missed bite springs open", is_zero_approx(front.rotation.x) and is_zero_approx(rear.rotation.x))
+	checks.check("a bite on nothing opens again after it was stuck", absf(front.rotation.x) < 0.2 and absf(rear.rotation.x) < 0.2)
 	unit.stagger()
 	unit.free()
 

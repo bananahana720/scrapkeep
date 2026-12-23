@@ -1530,7 +1530,6 @@ export const L15_HZ_BASELINE = {
   "tests/enemy_gait_test.gd": 2,
   "tests/enemy_linker_test.gd": 1,
   "tests/enemy_mag_trapper_repulse_test.gd": 5,
-  "tests/enemy_pit_jaw_test.gd": 1,
   "tests/enemy_tenacity_test.gd": 1,
   "tests/entrance_closeup_test.gd": 1,
   "tests/exp04_grapple_sling_test.gd": 1,

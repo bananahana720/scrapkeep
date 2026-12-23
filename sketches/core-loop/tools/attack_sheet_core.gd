@@ -108,7 +108,7 @@ static func rows() -> Array:
 		["swatter", "E13", "swing", null, "zero", null, null, "The paddle never damages; it knocks."],
 		["drill_crew", "E20", "breach", null, ["drill_crew", "BORE_DAMAGE"], null, null, ""],
 		["burrower", "E19", "burst", null, ["burrower", "BURST_DAMAGE"], null, null, ""],
-		["pit_jaw", "E30", "bite", null, ["pit_jaw", "BITE_DAMAGE"], null, null, "A hold; the bite is the damage."],
+		["pit_jaw", "E30", "bite", null, ["pit_jaw", "BITE_DAMAGE"], null, null, "Hurts and spits a slow ball straight up; a rolling ball is past it."],
 		["line_cutter", "E22", "throw", null, ["line_cutter", "LANDING_DAMAGE"], ["line_cutter", "FLIGHT"], null, "Ring commits at the start of the cock and stands through the flight (record pre_shoot plus FLIGHT); a rebite adds a sting (STING)."],
 		["bola_thrower", "E08", "bola", null, ["bola_thrower", "STING"], ["bola_thrower", "FLIGHT"], null, "Ring commits at the start of the whirl and stands through the flight (record pre_shoot plus FLIGHT); the sting is the wrap's damage."],
 		["dispatcher", "E26", "tube drop", null, ["dispatcher", "DROP_DAMAGE"], null, null, ""],

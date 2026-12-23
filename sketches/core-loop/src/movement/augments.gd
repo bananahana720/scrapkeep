@@ -385,9 +385,9 @@ static func landing_body(kit):
 
 
 static func haul_open(kit) -> bool:
-	if kit.grip == "flail":
-		return false
 	var body = kit.anchor_body
+	if kit.grip == "flail" and not (is_instance_valid(body) and body.has_method("comes_loose")):
+		return false
 	return not (kit.on_body and anchor_line(body)) or (body.has_method("staggered") and body.staggered())
 
 

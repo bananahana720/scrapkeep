@@ -86,7 +86,7 @@ const ENTRIES := [
 		"id": "jaw_slam", "name": "Shut Its Mouth",
 		"hint": "A jaw in the floor can't bite what lands on it.",
 		"clue": "a pit jaw's open ring + a slam from above",
-		"text": "A jaw in the floor that bites a ball rolling over it; carve round it on the wall, or slam it shut from above.",
+		"text": "A jaw that digs its way under you and spits a slow ball into the air. Slam it while it is open, or roll on and hook it out while it sticks.",
 	},
 	{
 		"id": "mat_slip", "name": "Slip the Mat",

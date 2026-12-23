@@ -50,7 +50,8 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	var player = ctx.player
 	var kit = player.kit
-	if body != null and (not is_instance_valid(body) or _dead(body) or not kit.hooked or kit.anchor_body != body):
+	if body != null and (not is_instance_valid(body) or _dead(body) or not kit.hooked or kit.anchor_body != body \
+			or kit.line_state == Augments.LINE_SMASH):
 		_let_go(player)
 	if body == null and _flail_line(kit) and player.intent.harpoon_held:
 		_take(kit.anchor_body)
