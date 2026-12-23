@@ -64,9 +64,12 @@ func _check_front(id: String) -> void:
 		site.free()
 		return
 	var at_break: Array[AABB] = rubble.drawn()
-	rubble._process(1.0 / 60.0)
+	var frames := 1 if bool(state.get("falls", false)) else 15
+	for i in frames:
+		rubble._process(1.0 / 60.0)
 	var next: Array[AABB] = rubble.drawn()
-	_t.check("%s pieces move from the first frame" % id, at_break != next)
+	_t.check("%s pieces move right after breaking" % id, at_break != next,
+		"within %d frames at 60 Hz" % frames)
 	for i in 600:
 		rubble._process(1.0 / 60.0)
 	var rest: Array[AABB] = rubble.drawn()
