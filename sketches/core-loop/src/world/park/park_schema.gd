@@ -183,6 +183,8 @@ const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
 const WORKS_FIELDS := {"origin": "v2", "rows": "a"}
 const WORKS_ROW_FIELDS := {"id": "s", "kind": ["haul", "track", "spill", "brine", "holes"]}
 const SPILL_FIELDS := {"at": "v2", "up_deg": "n", "wall_m": "n", "notch_m": "n", "wide_m": "n", "cone_m": "n", "bend": "b"}
+# See src/world/park/park_rock.gd.
+const ROCK_FIELDS := {"id": "s", "box": "v4", "high_m": "n", "bed": "a", "roads": "a"}
 const SUNK_FIELDS := {"id": "s", "rect": "a", "drop_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
 # A line is the park's selling rack beside its road, a gift the place of the run's first gift.
@@ -451,6 +453,10 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_rows(out, park, "spill_rows", SPILL_FIELDS)
 	if park.has("way_rows") or park.has("land_rows"):
 		out.append_array(land_errors(park))
+	if park.has("rock_rows"):
+		var blocks := _rows(out, park, "rock_rows", ROCK_FIELDS)
+		for id in blocks:
+			_rock_row(out, id, blocks[id], rows)
 	if park.has("sunk_rows"):
 		var sunk := _rows(out, park, "sunk_rows", SUNK_FIELDS)
 		for id in sunk:
@@ -793,6 +799,31 @@ static func _way_points(out: Array, id: String, points, sizes: Array) -> void:
 		_add(out, id, "points", "every point of a way has the same numbers")
 
 
+static func _rock_row(out: Array, id: String, row: Dictionary, places: Dictionary) -> void:
+	if float(row["box"][2]) <= float(row["box"][0]) or float(row["box"][3]) <= float(row["box"][1]) or float(row["high_m"]) <= 0.0:
+		_add(out, id, "box", "box must be [x0, z0, x1, z1] with room between, and high_m above 0")
+	if row["bed"].size() != 2 or not row["bed"].all(func(end): return _is_vec(end, 2)) or float(row["bed"][0][0]) == float(row["bed"][1][0]):
+		_add(out, id, "bed", "bed must be two different [z, y] places")
+	if not _is_num(row.get("ride_m", 0)):
+		_add(out, id, "type", "ride_m %s is not a number" % str(row["ride_m"]))
+	for road in row["roads"]:
+		if not road is Dictionary or not _is_num(road.get("half_m")) or float(road["half_m"]) <= 0.0:
+			_add(out, id, "road", "every road needs a half_m above 0")
+			continue
+		var by_rows: bool = road.get("rows") is Array
+		var line: Array = road["rows"] if by_rows else (road["points"] if road.get("points") is Array else [])
+		if line.size() < 2 or not line.all(func(p): return places.has(p) if by_rows else _is_vec(p, 2)):
+			_add(out, id, "road", "a road runs along two or more park rows or [x, z] points")
+	for key in ["rooms", "sides"]:
+		for room in row.get(key, []):
+			if not room is Dictionary or not _is_vec(room.get("at"), 2) or not _is_num(room.get("r")) or float(room["r"]) <= 0.0:
+				_add(out, id, "room", "%s need at [x, z] and r above 0" % key)
+	for niche in row.get("niches", []):
+		if not niche is Dictionary or not _is_num(niche.get("half_m")) or float(niche["half_m"]) <= 0.0 \
+				or not niche.get("points") is Array or niche["points"].size() < 2 or not niche["points"].all(func(p): return _is_vec(p, 2)):
+			_add(out, id, "niche", "a niche needs two or more [x, z] points and a half_m above 0")
+
+
 static func _works_row(out: Array, id: String, row: Dictionary) -> void:
 	if row["kind"] in ["haul", "track"]:
 		var points = row.get("points")
@@ -1101,6 +1132,8 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 			_add(out, id, "fit", "fit %s needs a GLB recipe, not %s" % [row["fit"], str(row["recipe"])])
 	if row.has("water_falls") and not row["water_falls"] is bool:
 		_add(out, id, "type", "water_falls is not true or false")
+	if row.has("no_levee") and not row["no_levee"] is bool:
+		_add(out, id, "type", "no_levee is not true or false")
 	if row.has("cover") and not COVERS.has(row["cover"]):
 		_add(out, id, "enum", "cover %s is not in its list" % str(row["cover"]))
 	if row.has("off_spine") and not row["off_spine"] is bool:

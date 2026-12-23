@@ -270,7 +270,7 @@ func _park_step() -> bool:
 		5:
 			var patch: Dictionary = ParkDefs.FLOOR_PATCHES.get(_sites.map.title, {})
 			if patch.has("gallery"):
-				MineGallery.hang(_fx, patch.gallery, Transform3D.IDENTITY, _sites.height)
+				MineGallery.hang(_fx, patch.gallery, Transform3D.IDENTITY, _sites.height, _vault != null)
 			_fit_volumes(_scenery)
 			_fx.finish_build()
 			_phase = 6
@@ -1712,42 +1712,11 @@ const BASALT_COLUMN_BOUNDS := {
 
 
 static func malpais_basalt_specs() -> Array:
-	# 22 packed columnar basalt wall/corner/end sections arranged in 7 cohesive lava-flow stands
-	# (drop_west, drop_east, bend_mouth, west_outer, lower_bend_west, lower_bend_east, tube_exit).
+	# 8 packed columnar basalt wall/corner/end sections arranged in 2 cohesive lava-flow stands (west_outer, tube_exit).
 	# Every stand leans one way with the cooling flow, faces its stepped front (+Z local) toward the road,
 	# and clears every driving line, corkscrew hill, mouth, great-room landing, curved catch wall, lift, zip, and crosscut.
 	return [
-		# Stand A (3): skylight drop west cliff face, facing east toward spawn channel, leaning SE
-		{"stand": "drop_west", "kind": "end_a", "at": Vector2(-262.0, -578.0), "yaw": 1.24, "scale": 1.0,
-			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
-			"fallen": [[Vector2(4.2, 1.5), 0.7, "fallen_a"], [Vector2(5.1, -3.6), 2.1, "fallen_c"]]},
-		{"stand": "drop_west", "kind": "wall_b", "at": Vector2(-249.0, -552.0), "yaw": 1.20, "scale": 1.0,
-			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
-			"fallen": [[Vector2(4.6, 2.2), 1.4, "fallen_b"], [Vector2(4.8, -5.0), 0.3, "fallen_a"]]},
-		{"stand": "drop_west", "kind": "wall_a", "at": Vector2(-239.0, -526.0), "yaw": 1.26, "scale": 1.0,
-			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
-			"fallen": [[Vector2(4.4, -1.2), 2.6, "fallen_c"]]},
-		# Stand B (3): skylight drop east shoulder, facing west across the channel, matching SE lean
-		{"stand": "drop_east", "kind": "wall_c", "at": Vector2(-144.0, -562.0), "yaw": -1.48, "scale": 1.0,
-			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
-			"fallen": [[Vector2(-4.5, 1.2), 1.1, "fallen_b"]]},
-		{"stand": "drop_east", "kind": "wall_b", "at": Vector2(-141.0, -534.0), "yaw": -1.62, "scale": 1.0,
-			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
-			"fallen": [[Vector2(-4.8, -2.5), 0.5, "fallen_a"], [Vector2(-4.4, 4.1), 2.3, "fallen_c"]]},
-		{"stand": "drop_east", "kind": "end_b", "at": Vector2(-146.0, -506.0), "yaw": -1.80, "scale": 1.0,
-			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
-			"fallen": [[Vector2(-4.2, 2.0), 1.9, "fallen_c"]]},
-		# Stand C (3): lamp road north bend toward mouth (strictly x < -45, z < -385), facing south
-		{"stand": "bend_mouth", "kind": "end_a", "at": Vector2(-146.0, -393.0), "yaw": 0.05, "scale": 1.0,
-			"lean_axis": Vector3(0.0, 0.0, -1.0), "lean_rad": 0.07,
-			"fallen": [[Vector2(1.0, 4.5), 0.9, "fallen_a"]]},
-		{"stand": "bend_mouth", "kind": "wall_b", "at": Vector2(-118.0, -392.0), "yaw": -0.06, "scale": 1.0,
-			"lean_axis": Vector3(0.0, 0.0, -1.0), "lean_rad": 0.07,
-			"fallen": [[Vector2(-3.2, 4.6), 1.7, "fallen_b"], [Vector2(4.0, 4.4), 0.2, "fallen_c"]]},
-		{"stand": "bend_mouth", "kind": "wall_c", "at": Vector2(-86.0, -394.0), "yaw": -0.14, "scale": 1.0,
-			"lean_axis": Vector3(0.0, 0.0, -1.0), "lean_rad": 0.07,
-			"fallen": [[Vector2(0.4, 4.3), 2.4, "fallen_c"]]},
-		# Stand D (3): west outer rock flank (clear of great room landing x -45..62, z -96..75 & west_gallery)
+		# Stand D (4): west outer rock flank (clear of great room landing x -45..62, z -96..75 & west_gallery)
 		{"stand": "west_outer", "kind": "wall_b", "at": Vector2(-118.0, -22.0), "yaw": 1.48, "scale": 1.0,
 			"lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.06,
 			"fallen": [[Vector2(4.6, 1.0), 0.6, "fallen_b"]]},
@@ -1757,26 +1726,9 @@ static func malpais_basalt_specs() -> Array:
 		{"stand": "west_outer", "kind": "end_a", "at": Vector2(-118.0, 28.0), "yaw": 1.54, "scale": 1.0,
 			"lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.06,
 			"fallen": [[Vector2(4.2, -1.4), 2.2, "fallen_c"]]},
-		# Stand E (3): lower bend west outer wall (clear of main_tube_lower & crosscut_drift)
-		{"stand": "lower_bend_west", "kind": "wall_a", "at": Vector2(-114.0, 62.0), "yaw": 1.65, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
+		{"stand": "west_outer", "kind": "wall_a", "at": Vector2(-114.0, 62.0), "yaw": 1.65, "scale": 1.0,
+			"lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.06,
 			"fallen": [[Vector2(4.5, 0.8), 1.2, "fallen_a"]]},
-		{"stand": "lower_bend_west", "kind": "wall_b", "at": Vector2(-111.0, 90.0), "yaw": 1.45, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
-			"fallen": [[Vector2(4.8, -2.2), 2.5, "fallen_b"]]},
-		{"stand": "lower_bend_west", "kind": "end_b", "at": Vector2(-107.0, 118.0), "yaw": 1.32, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
-			"fallen": [[Vector2(4.2, 1.4), 0.4, "fallen_c"]]},
-		# Stand F (3): lower bend east outer wall (clear of main_tube_lower_8/9, lift, and zip corridor)
-		{"stand": "lower_bend_east", "kind": "wall_a", "at": Vector2(112.0, 184.0), "yaw": -1.52, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
-			"fallen": [[Vector2(-4.5, 1.2), 1.6, "fallen_a"]]},
-		{"stand": "lower_bend_east", "kind": "wall_b", "at": Vector2(115.0, 212.0), "yaw": -1.60, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
-			"fallen": [[Vector2(-4.8, -1.6), 0.8, "fallen_b"]]},
-		{"stand": "lower_bend_east", "kind": "end_a", "at": Vector2(110.0, 238.0), "yaw": -1.80, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
-			"fallen": [[Vector2(-4.2, 0.8), 2.1, "fallen_c"]]},
 		# Stand G (4): the cut face of the corkscrew's hill, two either side of the way out, leaning back on the hill
 		{"stand": "tube_exit", "kind": "wall_b", "at": Vector2(-35.5, -99.5), "yaw": 0.08, "scale": 1.0,
 			"lean_axis": Vector3(-1.0, 0.0, 0.0), "lean_rad": 0.07,

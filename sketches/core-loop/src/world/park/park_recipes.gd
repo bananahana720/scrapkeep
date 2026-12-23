@@ -773,6 +773,10 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 	for scene: Node in parts.get("base", []):
 		for f: Array in fits:
 			for view in _views(scene, node, body, f[0], baked, f[1]):
+				# The loose stones beside a road stay off where a drawn wall already stands in their place.
+				if row.get("no_levee", false) and String(view.name).ends_with("_levee"):
+					view.free()
+					continue
 				view.position.y += float(f[2])
 				if row.recipe == "net_deck" and view.name == "net_deck":
 					IndustrialKit.new().net_bollards(view, Rect2(-40, 0, 80, 80), 0.0)
