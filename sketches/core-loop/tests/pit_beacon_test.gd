@@ -25,6 +25,10 @@ func _run() -> void:
 	await _c.start(PIT)
 	var game = _c.game
 	_t.check("the Pit's Warden is standing", game.flow.sealed and is_instance_valid(game.flow.warden))
+	game.flow.hold_warden()
+	game.flow.open_warden_fight()
+	_t.check("its iron opens no fight while the park holds it back", game.flow.warden_held() and not game.flow.engaged())
+	game.flow.wake_warden()
 	_t.check("no guide beacon stands in its fight", not game.flow.beacon.visible)
 	await _c.ticks(200)
 	_t.check("nor later, while it lives", is_instance_valid(game.flow.warden) and not game.flow.beacon.visible)

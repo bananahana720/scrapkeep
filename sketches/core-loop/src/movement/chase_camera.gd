@@ -1317,7 +1317,19 @@ func _frame_ball(ball: Vector3, floor_at: Callable, previous: Vector3) -> LensWa
 	var rest := cam.global_position
 	var desired := ball + cam.global_basis * shift
 	if room() != null:
-		cam.global_position = _inside(_in_picture(ball, desired))
+		var lens := _inside(_in_picture(ball, desired))
+		if room().cuts_foreground():
+			# Rolling round the outside of a half turn can pinch the lens
+			# against the ball. Slide it just far enough to keep the ball
+			# in frame. The bore fades along this sightline, never the aim.
+			var offset := cam.global_basis.inverse() * (lens - ball)
+			offset.z = maxf(offset.z, ROOM_NEAR_M)
+			var edge := maxf(0.0, offset.z * half * 0.94 - ROOM_BALL_R)
+			var size := get_viewport().get_visible_rect().size
+			offset.y = clampf(offset.y, -edge, edge)
+			offset.x = clampf(offset.x, -edge * size.aspect(), edge * size.aspect())
+			lens = ball + cam.global_basis * offset
+		cam.global_position = lens
 		return LensWay.ROOM
 	if _room_slip != Vector3.ZERO:
 		_room_slip *= exp(-ROOM_LET_GO * _picture_step())

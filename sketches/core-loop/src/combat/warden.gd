@@ -378,7 +378,7 @@ func _step_encounter(delta: float) -> void:
 	_step_shrug(delta)
 	_step_slag(delta)
 	_step_choir(delta)
-	_discharge.step(delta, charge_fraction(), staggered())
+	_discharge.step(delta, charge_fraction(), staggered(), open_share())
 	if _discharge.visible:
 		_discharge.global_position = family_point_at()
 
@@ -1188,6 +1188,29 @@ func stagger_left() -> float:
 
 func chunks_left() -> int:
 	return _posture.chunks
+
+
+# A Warden whose fight takes the ball round a bend turns the held keys with it: by how much, or null.
+func keys_turn(ball: Vector3) -> Variant:
+	if mount_driver != null and mount_driver.has_method("keys_turn"):
+		return mount_driver.keys_turn(ball)
+	return null
+
+
+# How much of a timed opening is left, 1 to 0; below zero where no machine times it.
+func open_share() -> float:
+	return float(mount_driver.open_share()) if mount_driver != null and mount_driver.has_method("open_share") else -1.0
+
+
+# "" leaves the boss bar to the game's own rule; "wait" shows none; "warden" shows this one's.
+func plate_claim() -> String:
+	if mount_driver != null and mount_driver.has_method("plate_claim"):
+		return mount_driver.plate_claim()
+	return ""
+
+
+func tip_row() -> String:
+	return mount_driver.tip_row() if mount_driver != null and mount_driver.has_method("tip_row") else ""
 
 
 func phase_chunks_left() -> int:

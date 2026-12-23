@@ -73,6 +73,9 @@ var indicator: Node3D
 var intent := Intent.new()
 var source = Intent.Source.new()
 var drive_basis := Basis.IDENTITY
+# Where the player looks, for aim and facing. Null while the held keys are read in the view's own
+# frame, which they are unless something reads them another way, as the Lamp Warden's tubes do.
+var seen_basis: Variant = null
 var spawn_point := Vector3.ZERO
 var crush_check := Callable()
 var heft_of := Callable()
@@ -294,6 +297,10 @@ func planar_velocity() -> Vector3:
 	return Vector3(state.velocity.x, 0.0, state.velocity.z)
 
 
+func view_basis() -> Basis:
+	return drive_basis if seen_basis == null else seen_basis
+
+
 func drive_heading() -> Vector3:
 	return Rules.wish_direction(intent, drive_basis, state)
 
@@ -449,7 +456,7 @@ var _bank_logging_deferred := false
 
 func bank_geometry() -> Dictionary:
 	var at := ball_position()
-	var launch := Augments.bank_exit(state.velocity.length(), at - kit.anchor, drive_basis, kit)
+	var launch := Augments.bank_exit(state.velocity.length(), at - kit.anchor, view_basis(), kit)
 	return _aim_cone(at, launch.normalized(), AIM_CONE_LENGTH * (1.0 + launch.length() / Augments.LAUNCH_CEILING), {"speed": launch.length()})
 
 
@@ -469,7 +476,7 @@ func bank_shot() -> void:
 func _bank_release(anchor: Vector3) -> void:
 	var incoming := state.velocity.length()
 	var base := maxf(incoming, minf(Augments.LAUNCH_CEILING, maxf(incoming, 13.0) * 1.25 + 4.0))
-	var launch := Augments.bank_exit(incoming, ball_position() - anchor, drive_basis, kit)
+	var launch := Augments.bank_exit(incoming, ball_position() - anchor, view_basis(), kit)
 	Augments.mass_spend(kit, base)
 	bank_last = {"entry": incoming, "exit": launch.length(), "dir": launch.normalized(), "pending_log": _bank_logging_deferred}
 	kit.mounted = false
@@ -862,6 +869,7 @@ func _physics_process(delta: float) -> void:
 	_step_kest_wall_kick(delta)
 	_step_kest_air_draw(delta)
 	_rigid.drive_basis = drive_basis
+	_rigid.seen_basis = seen_basis
 	state.refresh_tier(tuning.f("cruise"))
 	if _was_hooked and not kit.hooked:
 		events.grapple_released.emit()
@@ -1553,7 +1561,7 @@ func _fling() -> void:
 	if not kit.hooked or fling <= 0.0:
 		return
 	var v: Vector3 = state.velocity
-	var dir := v.normalized() if v.length() > 0.5 else -drive_basis.z
+	var dir := v.normalized() if v.length() > 0.5 else -view_basis().z
 	var flung := v + dir * fling
 	if kit.mass_on:
 		flung += dir * Augments.mass_spend(kit, flung.length())
@@ -1880,7 +1888,7 @@ func _update_augment_visuals(at: Vector3) -> void:
 		if heading.length() > 0.5:
 			_wings.global_basis = Basis.looking_at(heading.normalized(), Vector3.UP)
 		else:
-			var flat_aim := Vector3(-drive_basis.z.x, 0.0, -drive_basis.z.z)
+			var flat_aim := Vector3(-view_basis().z.x, 0.0, -view_basis().z.z)
 			if flat_aim.length() > 0.01:
 				_wings.global_basis = Basis.looking_at(flat_aim.normalized(), Vector3.UP)
 
@@ -2339,7 +2347,7 @@ func _step_kest_wall_kick(delta: float) -> void:
 	if float(_kest_wall_kick_faces.get(key, 0.0)) > 0.0:
 		return
 	var n: Vector3 = (face["normal"] as Vector3).normalized()
-	var look: Vector3 = -drive_basis.z
+	var look: Vector3 = -view_basis().z
 	var along := look - n * look.dot(n)
 	var dir := (Vector3.UP * 0.78 + n * 0.48 + (along.normalized() * 0.35 if along.length_squared() > 0.01 else Vector3.ZERO)).normalized()
 	var jump_spd: float = tuning.f("jump_speed")
