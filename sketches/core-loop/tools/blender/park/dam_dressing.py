@@ -1109,6 +1109,15 @@ def style_pipeline(d):
     return 0
 
 
+def style_pipeline_lip(d):
+    hl, hx = d.len / 2, d.wid / 2
+    top = dict(maxslope=6.0)
+    d.bar(d.d1, (-hx, 0.0), (hx, 0.0), 0.10, C("joint"), OFF_PAINT, **top)
+    d.chips(d.d2, 12, [C("concrete"), C("concrete_lt")], rmin=0.08, rmax=0.18, maxslope=6.0)
+    d.pass_flat(lambda i: concrete_color(d, i, (6.0, 4.0), "concrete", 0.04))
+    return 0
+
+
 def style_canal(d):
     hl, hx = d.len / 2, d.wid / 2
     top = dict(maxslope=6.0)
@@ -1295,11 +1304,23 @@ STYLES.update({
     "headrace_step_1": style_headrace, "headrace_step_2": style_headrace, "headrace_drop_1": style_headrace_drop, "headrace_drop_2": style_headrace_drop,
 })
 STYLES["eye_mouth"] = style_eye_mouth
+STYLES["pipeline_bridge_north_lip"] = style_pipeline_lip
+STYLES["pipeline_bridge_south_lip"] = style_pipeline_lip
+STYLES["pipeline_bridge_south_end"] = style_pipeline_lip
 ROWS = list(STYLES)
-assert len(ROWS) == 38
+assert len(ROWS) == 41
 EXTRA_ROWS = {"eye_mouth": {"id": "eye_mouth", "element": "elevated_line", "landform": "slickrock", "society": "ancient", "at": [0, 205], "y": None,
                             "size": [20, 0, 30], "yaw_deg": 180, "verb": "roll", "ride_fact": "layer_mind_quote_spillway", "home": "",
-                            "recipe": "dam_eye_mouth", "fit": "drape", "stamp": "plateau", "hole": False, "budget": "landform", "routes": [], "fragment": ""}}
+                            "recipe": "dam_eye_mouth", "fit": "drape", "stamp": "plateau", "hole": False, "budget": "landform", "routes": [], "fragment": ""},
+              "pipeline_bridge_north_lip": {"id": "pipeline_bridge_north_lip", "element": "ground", "landform": "pipeline", "society": "dam_era", "at": [126, 223], "y": None,
+                                            "size": [6, 0, 2], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "",
+                                            "recipe": "dam_pipeline_bridge_north_lip", "fit": "drape", "stamp": "plateau", "hole": False, "budget": "landform", "routes": [], "fragment": ""},
+              "pipeline_bridge_south_lip": {"id": "pipeline_bridge_south_lip", "element": "ground", "landform": "pipeline", "society": "dam_era", "at": [134, 298], "y": None,
+                                            "size": [8, 0, 2], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "",
+                                            "recipe": "dam_pipeline_bridge_south_lip", "fit": "drape", "stamp": "plateau", "hole": False, "budget": "landform", "routes": [], "fragment": ""},
+              "pipeline_bridge_south_end": {"id": "pipeline_bridge_south_end", "element": "ground", "landform": "pipeline", "society": "dam_era", "at": [130, 301], "y": None,
+                                            "size": [2, 0, 6], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "",
+                                            "recipe": "dam_pipeline_bridge_south_end", "fit": "drape", "stamp": "plateau", "hole": False, "budget": "landform", "routes": [], "fragment": ""}}
 # Metres a skin runs on past its row's far end, to meet the next row's skin where the two rows leave a gap.
 REACH = {"intake_deck": 1.0, "outlet_bucket": -2.0}
 # The start deck's back corner: where its haunch is measured from, the turns from north it spans, and how high it stands.
@@ -1931,7 +1952,7 @@ def load_rows():
     return {r["id"]: r for r in park["park_rows"]}
 
 
-SKIRTED = ("pipeline_bridge", "outlet_bucket")
+SKIRTED = ("pipeline_bridge", "pipeline_bridge_north_lip", "pipeline_bridge_south_lip", "pipeline_bridge_south_end", "outlet_bucket")
 
 
 def add_perimeter_skirt(d, out, depth=1.2, tone="concrete_dk"):
