@@ -5,9 +5,10 @@ extends SceneTree
 # ball in it. Every ball here holds W and turns its view toward the marker, leading it against
 # its own drift as a player does. "In it" is where the fight takes the ride.
 #
-# Facing the mouth: in inside 5.5 s, and a ball that needs more than 4 s has made at least 15 m/s
-# over the straight line from its start to the mouth, so a floor that brakes cannot pass. Turned
-# away: inside 6 s. Four seconds for all was made for a bowl deep enough to pull the ball along.
+# Facing the mouth: in inside 5.5 s, and a ball that needs more than 4 s has rolled at least
+# 15 m/s along its own way, so a floor that brakes cannot pass and a ball that has to bend is not
+# blamed for the bend. The straight line's speed and the slowest point are printed, not judged.
+# Turned away: inside 6 s. Four seconds for all was made for a bowl deep enough to pull the ball.
 # On the 4 m floor the far side, 28 m out, is about 85 m of rolling from a mouth, so five seconds
 # is honest, and the lit mouth waits for the ball without a clock.
 # Plant: on a floor that brakes, the same balls fail.
@@ -112,7 +113,8 @@ func _mouth(fight: Fight, index: int, brake := 0.0) -> void:
 		var line := (tube.course.frame(-tube.course.mouth_m).origin - (start[1] as Vector3)) * Vector3(1, 0, 1)
 		var away := (start[3] as Vector3).dot(line) < -0.01
 		balls.append({"ball": ball, "name": start[0], "view": start[3], "in": -1.0, "away": away, "path": [],
-			"limit": AWAY_SECONDS if away else SECONDS, "straight": line.length()})
+			"limit": AWAY_SECONDS if away else SECONDS, "straight": line.length(), "rolled": 0.0, "last": start[1],
+			"low": INF, "low_at": start[1], "low_t": 0.0})
 	var way := tube.course
 	var hz := Engine.physics_ticks_per_second
 	var step := TURN / hz
@@ -133,6 +135,12 @@ func _mouth(fight: Fight, index: int, brake := 0.0) -> void:
 			if one.in >= 0.0:
 				continue
 			var p: Vector3 = one.ball.shown_position()
+			one.rolled += p.distance_to(one.last)
+			one.last = p
+			if one.ball.state.velocity.length() < one.low:
+				one.low = one.ball.state.velocity.length()
+				one.low_at = p
+				one.low_t = float(tick + 1) / hz
 			if tick % (hz / 4) == 0:
 				one.path.append([float(tick + 1) / hz, p, one.ball.state.velocity.length(), terrain.height(p.x, p.z)])
 			if way.contains(p) and way.locate(p).x >= 1.0 - way.mouth_m:
@@ -140,23 +148,26 @@ func _mouth(fight: Fight, index: int, brake := 0.0) -> void:
 				one.ball.body().freeze = true
 	var late := balls.filter(func(b): return b.in < 0.0 or b.in > b.limit)
 	# A ball facing its mouth that takes long must have been rolling hard all the way.
-	var dawdled := balls.filter(func(b): return not b.away and b.in > QUICK_S and b.straight / b.in < MADE_M_S)
+	var long := balls.filter(func(b): return not b.away and b.in > QUICK_S)
+	var dawdled := long.filter(func(b): return b.rolled / b.in < MADE_M_S)
 	if brake > 0.0:
 		t.check("plant: a floor that brakes turns it red", not late.is_empty() and not dawdled.is_empty(),
 			"%d late, %d under %d m/s" % [late.size(), dawdled.size(), int(MADE_M_S)])
 	else:
-		_report(index, balls, late, dawdled)
+		_report(index, balls, late, long, dawdled)
 	for one in balls:
 		one.ball.queue_free()
 	await physics_frame
 
 
-func _report(index: int, balls: Array, late: Array, dawdled: Array) -> void:
+func _report(index: int, balls: Array, late: Array, long: Array, dawdled: Array) -> void:
 	for one in late:
 		print("LATE mouth %d, %s%s: %s" % [index, one.name, " (turned away)" if one.away else "",
 			"not in after %d s, at %s" % [int(WATCH), str(one.ball.shown_position().round())] if one.in < 0.0 else "%.2f s" % one.in])
-	for one in dawdled:
-		print("SLOW mouth %d, %s: %.2f s for %.0f m, %.1f m/s" % [index, one.name, one.in, one.straight, one.straight / one.in])
+	for one in long:
+		print("%s mouth %d, %s: %.2f s, rolled %.0f m at %.1f m/s (straight %.0f m, %.1f m/s), lowest %.1f m/s after %.2f s at %s" % [
+			"SLOW" if dawdled.has(one) else "LONG", index, one.name, one.in, one.rolled, one.rolled / one.in,
+			one.straight, one.straight / one.in, one.low, one.low_t, str((one.low_at as Vector3).snapped(Vector3.ONE * 0.1))])
 	# One trace says why: the way of the first ball that never gets there.
 	var lost := balls.filter(func(b): return b.in < 0.0)
 	if not lost.is_empty():
