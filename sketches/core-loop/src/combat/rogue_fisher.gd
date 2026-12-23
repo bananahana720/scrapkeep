@@ -2,15 +2,16 @@ extends "res://src/combat/rival.gd"
 
 # It leaps along beside the ball on its own hook and fishes for it. A catch pulls the
 # fisher, not the ball: it is dragged behind, through its own side and into walls. A hook
-# that missed lies there on a tight rope, and rolling over either is a catch too. Between
+# that missed lies there on a tight rope, and coming near the low half of it is a catch too.
+# When the ride is over the rope slings it ahead of the ball, where it lies open. Between
 # casts it lifts whoever stands nearest, or its own boiler, and throws that.
 
 const Rope := preload("res://src/combat/rival_rope.gd")
 
 const FISH := {
 	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "ahead": 12.0, "leap_max": 62.0, "clears": 3.0, "leap_longest": 3.6,
-	"cast_beats": 4.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "snag": 3.4,
-	"rope": 12.0, "tow_seconds": 7.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
+	"cast_beats": 4.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "grab": 6.0, "snag": 5.0, "low_half": 0.45,
+	"rope": 12.0, "tow_seconds": 3.5, "tow_longest": 7.0, "close": 4.0, "sling_beats": 3.0, "sling_ahead": 1.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
 	"wall_speed": 7.0, "wall_damage": 7.0, "snap_speed": 15.0, "friend_damage": 2.6, "own_share": 18.0,
 	"lift_beats": 4.0, "throw_beats": 1.5, "lift_reach": 70.0, "throw_radius": 6.0, "thrown_damage": 45.0,
 	"open_beats": 7.0, "off_balance_beats": 7.0,
@@ -46,6 +47,8 @@ const READS := {
 
 var act := Act.WAIT
 var catches := 0
+# The nearest the ball came to the rope of the last cast.
+var off_by := INF
 var walls_hit := 0
 var friends_hit := 0
 
@@ -187,8 +190,8 @@ func _on_ground(spot: Vector3) -> Vector3:
 
 
 # How long the leap takes, in whole beats: longer and higher where the land between is in the way.
-func seconds_over(to: Vector3) -> float:
-	var seconds: float = FISH.leap_beats * beat()
+func seconds_over(to: Vector3, least := 0.0) -> float:
+	var seconds: float = least if least > 0.0 else FISH.leap_beats * beat()
 	for k in range(1, 12):
 		var t := k / 12.0
 		var at := global_position.lerp(to, t)
@@ -286,12 +289,13 @@ func _step_fly(delta: float) -> void:
 	if t < 1.0:
 		return
 	var shown := telegraph()
-	var caught: bool = shown != null and shown.contains(_ball())
+	_hook_at = _mark
+	off_by = off_the_rope()
+	var caught: bool = (shown != null and shown.contains(_ball())) or off_by <= float(FISH.grab)
 	_clear_telegraph()
 	if caught:
 		_catch()
 	else:
-		_hook_at = _mark
 		open_or_follow(Act.STUCK)
 
 
@@ -335,8 +339,20 @@ func _step_tow(delta: float) -> void:
 	if _hit_wall(_ride):
 		return
 	_slack = _slack + delta if target.planar_velocity().length() < float(FISH.slack_speed) else 0.0
-	if _clock >= float(FISH.tow_seconds) or _slack >= float(FISH.slack_seconds):
+	if _slack >= float(FISH.slack_seconds):
 		_let_go(FISH.off_balance_beats)
+	elif _clock >= float(FISH.tow_longest) or (_clock >= float(FISH.tow_seconds) and over <= float(FISH.close)):
+		_sling()
+
+
+# The rope lets go by itself and slings it over the ball. It comes down in the ball's way,
+# a second before the ball is there, and lies open.
+func _sling() -> void:
+	var seconds: float = FISH.sling_beats * beat()
+	var to := _within(PackPressure.predict(target, seconds + float(FISH.sling_ahead)))
+	_owed = true
+	_begin(Act.LEAP)
+	_leap(to, seconds_over(to, seconds))
 
 
 # A wall takes what speed goes into it. A hard one ends the ride.
@@ -410,24 +426,26 @@ func open_or_follow(next: int) -> void:
 	_begin(Act.LEAP)
 
 
-# The hook lies there on its rope: the ball over the hook or the low end of the rope is a catch.
+# The hook lies there on its rope: a ball near the hook or the low half of the rope is a catch.
 func _step_stuck(delta: float) -> void:
-	if _over_the_rope():
+	off_by = minf(off_by, off_the_rope())
+	if off_by <= float(FISH.snag):
 		_catch()
 	else:
 		_step_open(delta, FISH.stuck_beats)
 
 
-func _over_the_rope() -> bool:
+# How far the ball is from the hook and the low half of its rope, in metres.
+func off_the_rope() -> float:
+	if not _hook_at.is_finite():
+		return INF
 	var ball := _ball()
-	if absf(ball.y - _hook_at.y) > 4.0:
-		return false
 	var line := _hook_at - global_position
+	var flat := Vector3(line.x, 0.0, line.z)
 	var to := ball - global_position
-	line.y = 0.0
 	to.y = 0.0
-	var along := clampf(to.dot(line) / maxf(line.length_squared(), 0.01), 0.55, 1.0)
-	return (to - line * along).length() <= float(FISH.snag)
+	var along := clampf(to.dot(flat) / maxf(flat.length_squared(), 0.01), float(FISH.low_half), 1.0)
+	return (ball - (global_position + line * along)).length()
 
 
 # A good ram into the wind-up spoils it.

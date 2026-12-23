@@ -138,6 +138,8 @@ func _ride(way: Vector2, seconds: float) -> void:
 	var ended := -1.0
 	var jumping := false
 	var next_place := PLACE_EVERY_S
+	var casting := false
+	var caught := 0
 	while _clock < seconds:
 		await physics_frame
 		var dt := 1.0 / Engine.physics_ticks_per_second
@@ -173,7 +175,7 @@ func _ride(way: Vector2, seconds: float) -> void:
 			fastest_body = maxf(fastest_body, step.length() / dt)
 			var jumps: bool = step.length() / dt > JUMP and not (rogue.has_method("in_flight") and rogue.in_flight())
 			if jumps and not jumping:
-				_note("JUMP %.0f m/s: step %s, velocity %s, state %s, lod %d, gap %.0f" % [step.length() / dt, step, rogue.velocity,
+				_note("JUMP %.0f m/s at %s: step %s, velocity %s, state %s, lod %d, gap %.0f" % [step.length() / dt, last_body, step, rogue.velocity,
 					rogue.state_name(), rogue.lod_tier, gap])
 			jumping = jumps
 		if _clock >= next_place:
@@ -184,6 +186,12 @@ func _ride(way: Vector2, seconds: float) -> void:
 		if rogue.get("act") != null:
 			now = "%s c%d w%d f%d" % [String(rogue.Act.keys()[rogue.act]).to_lower(), rogue.catches, rogue.walls_hit, rogue.friends_hit]
 			now += " r%d" % rogue.good_rams
+		if rogue.get("off_by") != null:
+			var roped: bool = rogue.act in [rogue.Act.FLY, rogue.Act.STUCK]
+			if casting and not roped:
+				_note("cast %s, ball %.1f m from the rope at the nearest" % ["took" if rogue.catches > caught else "missed", rogue.off_by])
+				caught = rogue.catches
+			casting = roped
 		if now != was:
 			was = now
 			_note("%-14s hp %4.0f  gap %3.0f m  ball %2.0f m/s" % [now, rogue.hp, gap, _speed()])
