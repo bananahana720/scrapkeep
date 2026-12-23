@@ -2194,10 +2194,14 @@
     "recipe": "tools/blender/park/dam_dressing.py",
     "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
    },
+   "exception": {
+    "draws": 2
+   },
+   "exception_why": "The drape and its perimeter concrete skirt diving below ground are two primitives, so the drape's flush contract reads without the skirt; the landform class allows one draw.",
    "bounds": {
     "min": [
      -12,
-     -1.9573,
+     -3.1973,
      -8
     ],
     "max": [
@@ -2207,7 +2211,7 @@
     ],
     "size": [
      24,
-     3.9812,
+     5.2212,
      16
     ]
    }
@@ -2225,18 +2229,18 @@
    "bounds": {
     "min": [
      -12,
-     -1.9013,
+     -1.9063,
      -8
     ],
     "max": [
      12,
-     1.9551,
-     8
+     1.9501,
+     7.5805
     ],
     "size": [
      24,
      3.8564,
-     16
+     15.5805
     ]
    }
   },
@@ -2252,19 +2256,19 @@
    },
    "bounds": {
     "min": [
-     -10.8425,
-     -1.8555,
+     -11.8827,
+     -1.9515,
      -7.921
     ],
     "max": [
-     11.3171,
-     1.9255,
-     7.5421
+     11.32,
+     1.9782,
+     7.6259
     ],
     "size": [
-     22.1596,
-     3.781,
-     15.4631
+     23.2027,
+     3.9297,
+     15.5469
     ]
    }
   },

@@ -972,12 +972,14 @@ def style_kicker(d, kind):
         d.pass_flat(lambda i: C("gravel"))
         return 0
     if kind == "bucket":
+        top = dict(maxslope=0.6)
         for k in range(1, 6):
-            d.bar(d.d1, (-d.wid / 2, lip - k * 2.6), (d.wid / 2, lip - k * 2.6), 0.1, C("joint"), OFF_PAINT)
+            d.bar(d.d1, (-d.wid / 2, lip - k * 2.6), (d.wid / 2, lip - k * 2.6), 0.1, C("joint"), OFF_PAINT, **top)
         for k in range(-3, 4):
-            d.bar(d.d1, (k * 3.0, lip), (k * 2.0, -lip), 0.1, C("joint"), OFF_PAINT)
-        d.chips(d.d2, 120, [C(n) for n in ("concrete", "concrete_lt", "concrete_dk", "wetrock")])
-        d.pass_flat(lambda i: mixc(concrete_color(d, i, (2.6, 3.0)), C("wet"), 0.25 * (1 - min(1, max(0, (i["lz"] + lip) / d.len)))))
+            d.bar(d.d1, (k * 3.0, lip), (k * 2.0, -lip), 0.1, C("joint"), OFF_PAINT, **top)
+        d.chips(d.d2, 120, [C(n) for n in ("concrete", "concrete_lt", "concrete_dk", "wetrock")], maxslope=0.5)
+        wall_col = mixc(C("concrete_dk"), C("wet"), 0.22)
+        d.pass_flat(lambda i: wall_col if i["slope"] > 0.65 else mixc(concrete_color(d, i, (2.6, 3.0)), C("wet"), 0.25 * (1 - min(1, max(0, (i["lz"] + lip) / d.len)))))
         return 0
     d.pebbles(d.d2, 40, [C(n) for n in ("cobble", "cobble2", "gravel2")])
     d.chips(d.d2, 120, [C(n) for n in ("gravel", "gravel2", "cobble2")])
@@ -1811,7 +1813,7 @@ def load_rows():
     return {r["id"]: r for r in park["park_rows"]}
 
 
-SKIRTED = ("pipeline_bridge",)
+SKIRTED = ("pipeline_bridge", "outlet_bucket")
 
 
 def add_perimeter_skirt(d, out, depth=1.2, tone="concrete_dk"):
