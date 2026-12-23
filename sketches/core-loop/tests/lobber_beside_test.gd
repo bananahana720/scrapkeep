@@ -1,10 +1,10 @@
 # smoke: solo timeout=300s fixed-fps=360
 extends SceneTree
 
-# One of a pack drops its shell beside a rolling ball: rolling straight on hurts and does not send the shell
-# back, turning the other way is free, and the next throw falls where throws always fell. The side is the one
+# One of a pack drops its shell beside a rolling ball: rolling straight on meets the blast and does not send the
+# shell back, turning the other way is free, and the next throw falls where throws always fell. The side is the one
 # the ball turns to when it gets out of the pack's way.
-# PLANT --plant-on-the-line -> [20 m/s, left: a ball that rolls on is hurt]
+# PLANT --plant-on-the-line -> [20 m/s, left: a ball that rolls on meets the blast]
 # PLANT --plant-wrong-side -> [past them at 8: the shell comes down on the side away from them]
 # PLANT --plant-every-throw -> [10 m/s, left: the next throw is an ordinary one]
 
@@ -33,7 +33,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await _open("one_lobber")
 	for side in [-6.0, 6.0]:
-		for pace in [10.0, 20.0, 28.0]:
+		for pace in [10.0, 14.0, 20.0]:
 			await _alone(side, pace)
 	_game.free()
 	await process_frame
@@ -62,14 +62,14 @@ func _alone(side: float, pace: float) -> void:
 	if on.is_empty():
 		return
 	_t.check(label + "the shell comes down about 3 m beside the ball", absf(on[0].off - 3.0) < 0.5, "%.2f m" % on[0].off)
-	_t.check(label + "a ball that rolls on is hurt", on[0].hurt > 0.0, "%.0f" % on[0].hurt)
+	_t.check(label + "a ball that rolls on meets the blast", on[0].met, "")
 	_t.check(label + "and does not send it back", not on[0].back, "")
 	if on.size() > 1:
 		_t.check(label + "the next throw is an ordinary one", on[1].off > Projectile.BLAST_RADIUS, "%.2f m" % on[1].off)
 	elif pace == 10.0:
 		_t.check(label + "the next throw is an ordinary one", false, "there was none")
 	var away := await _roll(side, pace, true)
-	_t.check(label + "turning the other way is free", not away.is_empty() and away[0].hurt == 0.0, "%s" % [away])
+	_t.check(label + "turning the other way is free", not away.is_empty() and not away[0].met, "%s" % [away])
 
 
 # Three mates stand still beside the ball's line, which is x metres from the lobber. The nearest one decides.
@@ -116,10 +116,11 @@ func _roll(beside: float, pace: float, answers: bool) -> Array:
 		for enemy in others:
 			if near == null or enemy.global_position.distance_to(at) < near.global_position.distance_to(at):
 				near = enemy
-		shells.append({"at": landing, "left": flight, "off": INF, "hurt": -_hurt, "back": false, "right": landing.x - at.x,
+		shells.append({"at": landing, "left": flight, "off": INF, "hurt": -_hurt, "met": false, "back": false, "right": landing.x - at.x,
 			"mate": near.global_position.x - at.x if near != null else 0.0})
 		turn_in[0] = minf(turn_in[0], ANSWER_S)
 	lobber.fired.connect(fires)
+	var seen := {}
 	while ball.ball_position().z - mid.y < PAST_M:
 		if answers:
 			turn_in[0] -= 1.0 / hz
@@ -135,6 +136,10 @@ func _roll(beside: float, pace: float, answers: bool) -> Array:
 		for shell in get_nodes_in_group("enemy_shot"):
 			if shell.returned and not shells.is_empty():
 				shells[-1].back = true
+			elif not shells.is_empty() and not seen.has(shell.get_instance_id()):
+				seen[shell.get_instance_id()] = true
+				var entry: Dictionary = shells[-1]
+				shell.exploded.connect(func(_at: Vector3, _radius: float, hit: bool): entry.met = hit)
 		for shell in shells:
 			shell.left -= 1.0 / hz
 			if shell.off == INF and shell.left <= -2.0 / hz:
@@ -142,5 +147,6 @@ func _roll(beside: float, pace: float, answers: bool) -> Array:
 				shell.hurt += _hurt
 		if not is_instance_valid(lobber) or lobber.is_dead() or shells.size() > 1 and shells[1].off != INF:
 			break
+	print("lobber_beside: ball %.0f m beside at %.0f m/s: %s" % [beside, pace, shells])
 	_ended += 1
 	return shells.filter(func(shell): return shell.off != INF or shell.back)
