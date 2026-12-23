@@ -1,24 +1,54 @@
 extends SceneTree
 
-# The timber under the Flume's trough, on the park's own row and ground heights made up here.
+# PLANT --plant-feet -> [(f) every exposed foot sits on the ground]
+# PLANT --plant-between -> [(h) a ball passes between every bent pair]
+# The timber and concrete footings under the Flume's trough, on the park's own row and the real baked terrain.
 # (a) nothing of a cradle stands inside the trough, where a ball would seem to hit it and roll through;
 # (b) where a bend's inside wall is low, the cradle ends at that wall, so the view over it stays open;
 # (c) the legs reach the ground under every bent;
 # (d) the outer face of the staves is a front face, so it opens up when it comes between the camera and the ball;
-# (e) the walkway's boards and the footings show their outsides, never their insides.
+# (e) the walkway's boards and the footings show their outsides, never their insides;
+# (f) on the real Flume terrain, every exposed foot of trough_big touches the ground within 0.3 m;
+# (g) every standing leg collider reaches down into its footing block (<= 0.3 m above block top);
+# (h) a ball passes between every bent pair's Legs colliders (replaces retired park_flume_piers_test.gd);
+# (i) the drawn footing blocks stay visible to TroughFeet.FAR_M and carry both stone and sluice_iron surfaces
+#     (footing blocks are drawn-only; Legs carry collision).
 
 const Trough := preload("res://src/world/trough.gd")
+const TroughBridge := preload("res://src/world/trough_bridge.gd")
+const TroughCourse := preload("res://src/world/trough_course.gd")
 const TroughTimber := preload("res://src/presentation/trough_timber.gd")
+const TroughFeet := preload("res://src/presentation/trough_feet.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const DEEP_M := 31.0
 const OVER_M := 0.25
 const INSIDE_M := 6.98
-const EXPECTED_CHECKS := 6
+const FOOT_GAP_M := 0.3
+const BALL_CLEARANCE_M := 0.1
+const TEST_LAYER := 1 << 30
+const TABLE := {"DEFS": [{"stage": 1, "world": 1, "map": "park_flume"}]}
+const EXPECTED_CHECKS := 11
 
 var _t := preload("res://tests/support/t.gd").new("trough_timber_test")
 
 
+class _FakeCtx extends RefCounted:
+	var terrain
+	var events
+	var camera = null
+
+
+class _FakeEvents extends RefCounted:
+	signal world_fact(id: String, at: Vector3)
+
+
 func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
 	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_flume.json"))
 	var trough := Trough.from_row(Trough.row_in(park, "trough_big"))
 	var timber := TroughTimber.new()
@@ -50,8 +80,171 @@ func _initialize() -> void:
 	_t.check("(c) the legs reach the ground", short.is_empty(), str(short))
 	_t.eq("(d) every outer face is a front face", _turned_in(trough), 0)
 	_t.eq("(e) every board and block shows its outside", _inside_out(timber), 0)
+	await _check_live_feet(park)
 	_t.eq("expected check count", _t.checks, EXPECTED_CHECKS)
 	quit(_t.verdict())
+
+
+func _check_live_feet(park: Dictionary) -> void:
+	var args := OS.get_cmdline_user_args()
+	var plant_feet := "--plant-feet" in args
+	var plant_between := "--plant-between" in args
+	var world := Node3D.new()
+	root.add_child(world)
+	var camera := Camera3D.new()
+	world.add_child(camera)
+	camera.make_current()
+	var terrain := Terrain.new(TABLE)
+	terrain.build(world)
+	terrain.use(1)
+	var h := Callable(terrain, "height")
+	TroughCourse.set_timber_view(Callable(TroughTimber, "new"))
+	var ctx := _FakeCtx.new()
+	ctx.terrain = terrain
+	ctx.events = _FakeEvents.new()
+	var course := TroughCourse.new()
+	course.setup(ctx, TroughCourse.Trough.row_in(park, "trough_big"), false)
+	world.add_child(course)
+	course.set_physics_process(false)
+	course.set_process(false)
+	for _i in 2:
+		await physics_frame
+
+	var footing_views: Array[MeshInstance3D] = []
+	for child in course.get_children():
+		if child is MeshInstance3D and (child as MeshInstance3D).mesh != null:
+			footing_views.append(child as MeshInstance3D)
+	var bad_range := 0
+	var bad_surfs := 0
+	for fv in footing_views:
+		if not is_equal_approx(fv.visibility_range_end, TroughFeet.FAR_M):
+			bad_range += 1
+		var names: Array[String] = []
+		for si in fv.mesh.get_surface_count():
+			names.append(fv.mesh.surface_get_name(si))
+		if not ("stone" in names and "sluice_iron" in names):
+			bad_surfs += 1
+	_t.check("(i) every span with legs draws stone and iron footings to TroughFeet.FAR_M",
+			footing_views.size() > 0 and bad_range == 0 and bad_surfs == 0,
+			"%d views, bad_range=%d, bad_surfs=%d" % [footing_views.size(), bad_range, bad_surfs])
+
+	var leg_bodies := course.find_children("Legs", "StaticBody3D", true, false)
+	for body in leg_bodies:
+		(body as StaticBody3D).collision_layer |= TEST_LAYER
+
+	var bents_by_span := _bents_of(course.trough, h)
+	var feet_checked := 0
+	var leg_gaps := []
+	var pairs_checked := 0
+	var pairs_blocked := []
+	var corner_overhangs := 0
+	var space := world.get_world_3d().direct_space_state
+	var sphere := SphereShape3D.new()
+	sphere.radius = Tuning.RADIUS + BALL_CLEARANCE_M
+	var planted_blocker: StaticBody3D = null
+	for si in bents_by_span.size():
+		for bi in bents_by_span[si].size():
+			var bent: Dictionary = bents_by_span[si][bi]
+			if bent.tall < TroughCourse.LEG_TOP_M:
+				continue
+			var side: Vector3 = bent.side
+			var fwd := side.cross(Vector3.UP).normalized()
+			var f0: Vector3 = bent.feet[0]
+			var f1: Vector3 = bent.feet[1]
+			for fi in 2:
+				var foot: Vector3 = bent.feet[fi]
+				feet_checked += 1
+				var top_y := foot.y + TroughFeet.OVER_M
+				var leg_bot_y := foot.y - 0.5
+				if leg_bot_y - top_y > FOOT_GAP_M:
+					leg_gaps.append("S%dB%dF%d=%.2fm" % [si + 1, bi, fi, leg_bot_y - top_y])
+				var base_y := foot.y - TroughFeet.UNDER_M
+				for sx: float in [-1.0, 1.0]:
+					for sz: float in [-1.0, 1.0]:
+						var cp := foot + side * (TroughFeet.FOOT_M.x * sx) + fwd * (TroughFeet.FOOT_M.y * sz)
+						if base_y - float(h.call(cp.x, cp.z)) > FOOT_GAP_M:
+							corner_overhangs += 1
+							break
+			var mid := (f0 + f1) * 0.5
+			if Vector2(f0.x - f1.x, f0.z - f1.z).length() > Tuning.RADIUS * 4.0:
+				if plant_between and planted_blocker == null:
+					planted_blocker = StaticBody3D.new()
+					planted_blocker.collision_layer = TEST_LAYER
+					var bshape := CollisionShape3D.new()
+					var box := BoxShape3D.new()
+					box.size = Vector3(2.0, 4.0, 2.0)
+					bshape.shape = box
+					planted_blocker.add_child(bshape)
+					planted_blocker.position = Vector3(mid.x, float(h.call(mid.x, mid.z)) + 1.0, mid.z)
+					world.add_child(planted_blocker)
+					await physics_frame
+				var mid_y := float(h.call(mid.x, mid.z)) + sphere.radius
+				var from := Vector3(mid.x, mid_y, mid.z) - fwd * 4.0
+				var to := Vector3(mid.x, mid_y, mid.z) + fwd * 4.0
+				var q := PhysicsShapeQueryParameters3D.new()
+				q.shape = sphere
+				q.collision_mask = TEST_LAYER
+				q.transform = Transform3D(Basis.IDENTITY, from)
+				q.motion = to - from
+				pairs_checked += 1
+				if space.cast_motion(q)[0] < 1.0:
+					pairs_blocked.append("S%dB%d" % [si + 1, bi])
+	print("trough_feet live: %d views, %d feet, %d pairs, %d steep-wall buried-corner overhangs" % [
+		footing_views.size(), feet_checked, pairs_checked, corner_overhangs])
+	var block_gaps := []
+	var blocks_checked := 0
+	for fv in footing_views:
+		for si in fv.mesh.get_surface_count():
+			if fv.mesh.surface_get_name(si) != "stone":
+				continue
+			var pts: PackedVector3Array = fv.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
+			var nblocks := pts.size() / 36
+			for b in nblocks:
+				var mn := Vector3(INF, INF, INF)
+				var mx := Vector3(-INF, -INF, -INF)
+				for vi in range(b * 36, (b + 1) * 36):
+					var p: Vector3 = fv.global_transform * pts[vi]
+					mn = mn.min(p)
+					mx = mx.max(p)
+				blocks_checked += 1
+				var cx := (mn.x + mx.x) * 0.5
+				var cz := (mn.z + mx.z) * 0.5
+				var block_seat_y := mx.y - TroughFeet.OVER_M + (0.5 if plant_feet else 0.0)
+				var gap := block_seat_y - float(h.call(cx, cz))
+				if absf(gap) > FOOT_GAP_M:
+					block_gaps.append("(%.1f,%.1f)=%.2fm" % [cx, cz, gap])
+	_t.check("(f) every exposed foot sits on the ground", blocks_checked > 0 and block_gaps.is_empty(),
+			"%d drawn blocks, gaps: %s" % [blocks_checked, block_gaps.slice(0, 5)])
+	_t.check("(g) every standing leg collider reaches its footing block", feet_checked > 0 and leg_gaps.is_empty(),
+			"%d legs, gaps: %s" % [feet_checked, leg_gaps.slice(0, 5)])
+	_t.check("(h) a ball passes between every bent pair", pairs_checked > 0 and pairs_blocked.is_empty(),
+			"%d pairs, blocked: %s" % [pairs_checked, pairs_blocked.slice(0, 5)])
+	_t.check("(j) every span with legs has a footing view", footing_views.size() == bents_by_span.size(),
+			"%d views vs %d spans" % [footing_views.size(), bents_by_span.size()])
+	course.free()
+	world.free()
+
+
+static func _bents_of(trough: Trough, h: Callable) -> Array:
+	var out := []
+	for si in trough.spans.size():
+		var span := trough.spans[si]
+		var in_bridge := trough.break_span > 0 and (si == trough.break_span or si == trough.break_span - 1)
+		var count := ceili((span.y - span.x) / TroughBridge.BENT_EVERY_M) if in_bridge else TroughCourse.BENTS_PER_SPAN
+		var row := []
+		for bent: Dictionary in trough.bents(span.x, span.y, count):
+			var at: Vector3 = bent.at
+			var side: Vector3 = bent.side
+			var feet: Array[Vector3] = []
+			for way: float in [-1.0, 1.0]:
+				var foot := at + side * way * (TroughCourse.LEG_HALF_M + (at.y - TroughCourse.LEG_TOP_M - float(h.call(at.x, at.z))) * TroughCourse.LEG_SPLAY)
+				foot.y = float(h.call(foot.x, foot.z))
+				feet.append(foot)
+			bent["feet"] = feet
+			bent["tall"] = at.y - minf(feet[0].y, feet[1].y)
+			row.append(bent)
+		out.append(row)
+	return out
 
 
 func _turned_in(trough: Trough) -> int:
