@@ -147,14 +147,20 @@ func _pieces(cage) -> int:
 	return 0 if wreck == null else wreck.find_children("*", "MeshInstance3D", true, false).size()
 
 
-# How far above the cage's foot the highest piece of it still is.
+# How far the highest piece hangs: above the cage's foot and with nothing solid close under it.
+# The Dam's cage stands against a step, and a piece thrown onto higher ground lies there.
 func _highest(cage) -> float:
 	var wreck := cage.find_child("Wreck", true, false) as Node
 	if wreck == null:
 		return INF
+	var space: PhysicsDirectSpaceState3D = cage.get_world_3d().direct_space_state
 	var highest := -INF
 	for piece: MeshInstance3D in wreck.find_children("*", "MeshInstance3D", true, false):
-		highest = maxf(highest, piece.global_position.y - cage.global_position.y)
+		var at := piece.global_position
+		var lift: float = at.y - cage.global_position.y
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.DOWN * 30.0, 1))
+		var over := 30.0 if hit.is_empty() else at.y - (hit["position"] as Vector3).y
+		highest = maxf(highest, minf(lift, over))
 	return highest
 
 

@@ -11,6 +11,10 @@ const GONE_M := 25.0
 # A thrown piece stops this far short of a wall.
 const WALL_GAP_M := 0.6
 const WORLD_MASK := 1
+# How often a throw is looked at to find where it lands, and how far above the piece the floor
+# has to rise for it to be a face the piece stops against and not ground it comes down on.
+const LOOK_S := 1.0 / 45.0
+const FACE_M := 0.5
 
 static var _split := {}
 
@@ -102,14 +106,29 @@ func fling(piece: Node3D, size: Vector3, velocity: Vector3, axis: Vector3, turns
 	var thin := size.min_axis_index()
 	var rest := Basis(Quaternion((from.basis * _unit(thin)).normalized(), Vector3.UP)) * from.basis
 	var thick := size[thin] * 0.5
-	var drop := from.origin.y - thick - float(floor_y.call(from.origin))
-	var time := _fall(velocity.y, drop)
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
-	var halt := _wall_time(from.origin, flat, time)
-	var ground: float = floor_y.call(from.origin + flat * minf(time, halt))
-	time = _fall(velocity.y, from.origin.y - thick - ground)
+	var first := _fall(velocity.y, from.origin.y - thick - float(floor_y.call(from.origin)))
+	var halt := _wall_time(from.origin, flat, first)
+	# The point the floor is looked up at is the point the piece lands on, so it cannot stop
+	# short of higher ground and hang over the lower ground beside it.
+	var time := 0.0
+	var under := from.origin.y - thick
+	var ground := 0.0
+	var fallen := 0.0
+	while true:
+		time += LOOK_S
+		ground = floor_y.call(from.origin + flat * minf(time, halt))
+		if time < halt and ground > under + FACE_M:
+			halt = time - LOOK_S
+			ground = floor_y.call(from.origin + flat * halt)
+		var height := velocity.y * time - GRAVITY * 0.5 * time * time
+		under = from.origin.y - thick + height
+		fallen = -height
+		if (velocity.y <= GRAVITY * time and under <= ground) or fallen > GONE_M:
+			break
 	_moving.append({"node": piece, "from": from, "rest": rest, "velocity": velocity, "halt": halt,
-		"axis": axis.normalized(), "turns": turns, "time": time, "gone": from.origin.y - ground > GONE_M})
+		"axis": axis.normalized(), "turns": turns, "time": time, "low": ground + thick,
+		"gone": from.origin.y - ground > GONE_M})
 
 
 # Tip `piece` over about `hinge`, a point at its foot, so that it falls toward `away`.
@@ -174,5 +193,7 @@ func _pose(m: Dictionary, t: float) -> void:
 	var velocity: Vector3 = m["velocity"]
 	var side := minf(t, float(m["halt"]))
 	var at := from.origin + Vector3(velocity.x * side, velocity.y * t - GRAVITY * 0.5 * t * t, velocity.z * side)
+	if velocity.y <= GRAVITY * t:
+		at.y = maxf(at.y, float(m["low"]))
 	var basis := Basis(m["axis"], TAU * int(m["turns"]) * share) * from.basis.orthonormalized().slerp((m["rest"] as Basis).orthonormalized(), share)
 	node.transform = Transform3D(basis.scaled_local(from.basis.get_scale()), at)
