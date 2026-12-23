@@ -16,6 +16,7 @@ const T := preload("res://tests/support/t.gd")
 const LIFT_SEEN := 0.3
 const SETTLE_FRAMES := 90
 const DAM_LOOK_UP := 0.5
+# PLANT --plant-lost-ship -> [W3 entering again lifts the arm again]
 
 var _t := T.new("camera_contact_wiring_test")
 
@@ -33,6 +34,14 @@ func _run() -> void:
 
 func _settle(game) -> void:
 	for i in SETTLE_FRAMES:
+		await physics_frame
+		await process_frame
+
+
+# The ship sails round its bowl. The ball keeps beside it for as long as the arm takes to settle.
+func _settle_beside(game) -> void:
+	for i in SETTLE_FRAMES:
+		Harness.put_ball(game, game.boss.ship.global_position + Vector3(0.0, 2.0, 6.0))
 		await physics_frame
 		await process_frame
 
@@ -56,19 +65,18 @@ func _brindle() -> void:
 	await physics_frame
 	var boss = game.boss
 	game.ctx.calm = true
-	var near: Vector3 = boss.ship.global_position + Vector3(0.0, 2.0, 6.0)
-	Harness.put_ball(game, near)
 	game.ctx.camera.snap(Vector3.FORWARD)
-	await _settle(game)
+	await _settle_beside(game)
 	_t.check("W1 in Brindle's arena the arm lifts when the ball is near the ship", _raised(game) > LIFT_SEEN, "raised %.3f rad" % _raised(game))
 	boss.exit_arena()
 	await _settle(game)
 	_t.check("W2 leaving the arena puts the arm back", _raised(game) < LIFT_SEEN, "raised %.3f rad" % _raised(game))
 	Harness.enter(game, Vector3(18.0, 0.0, 0.0))
 	await physics_frame
-	Harness.put_ball(game, boss.ship.global_position + Vector3(0.0, 2.0, 6.0))
+	if T.plant_active("--plant-lost-ship"):
+		game.ctx.camera.clear_contact_subject(boss.ship)
 	game.ctx.camera.snap(Vector3.FORWARD)
-	await _settle(game)
+	await _settle_beside(game)
 	_t.check("W3 entering again lifts the arm again", _raised(game) > LIFT_SEEN, "raised %.3f rad" % _raised(game))
 	Harness.defeat(game)
 	await _settle(game)

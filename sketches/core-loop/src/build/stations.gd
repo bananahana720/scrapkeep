@@ -24,6 +24,7 @@ var SCRAP: int:
 	get:
 		return scrap_credit()
 
+const GIVEN := "stations"
 var game
 var run
 var station := ""
@@ -50,6 +51,8 @@ var revision: int:
 			_recast, game.build.makers.racked_id(), is_instance_valid(_scrapped_at)])
 var _site: Node3D
 var _scrapped_at: Node3D
+# The place of _scrapped_at in a run that was continued, until the place itself is found.
+var _scrapped_key := ""
 var _recast := false
 var _cell_bought := false
 var _rng := RandomNumberGenerator.new()
@@ -60,6 +63,7 @@ func _init(host) -> void:
 	run = game.run
 	game.events.run_started.connect(func(_id: String): connected = false)
 	game.events.stage_entered.connect(_enter)
+	game.ctx.given.keep(GIVEN, _now)
 	game.events.boss_defeated.connect(func():
 		if connected:
 			_return_leaves.call_deferred())
@@ -81,6 +85,30 @@ func _enter(stage: int, _retry: bool) -> void:
 	_selected.clear()
 	_fuel = ""
 	_rng.seed = hash([game.flow.run_key(), stage, "salvage"])
+	_scrapped_key = ""
+	_stand_as_left(game.ctx.given.kept(GIVEN))
+
+
+func _now() -> Dictionary:
+	return {"recast": _recast, "cell": _cell_bought, "repaired": repaired, "draft": draft_done, "rerolls": rerolls, "stock": _stock.duplicate(true),
+		"scrapped": str(_scrapped_at.global_position) if is_instance_valid(_scrapped_at) else _scrapped_key}
+
+
+func _stand_as_left(left: Variant) -> void:
+	if not left is Dictionary:
+		return
+	_recast = bool(left.get("recast", false))
+	_cell_bought = bool(left.get("cell", false))
+	repaired = bool(left.get("repaired", false))
+	draft_done = bool(left.get("draft", false))
+	rerolls = int(left.get("rerolls", 0))
+	_scrapped_key = String(left.get("scrapped", ""))
+	var stock: Variant = left.get("stock")
+	if stock is Dictionary:
+		for key in stock:
+			if stock[key] is Array and stock[key].all(func(id): return id is String and Parts.def(id) != null):
+				_stock[key] = stock[key].duplicate()
+				_selected[key] = 0
 
 
 func _return_leaves() -> void:
@@ -98,6 +126,11 @@ func step() -> void:
 	var beacon = game.flow.beacon
 	var offset: Vector3 = ball - beacon.global_position
 	vent = Vector2(offset.x, offset.z).length() <= beacon.radius + (HYSTERESIS if vent else 0.0)
+	if _fight_on():
+		station = ""
+		preview = ""
+		_site = null
+		return
 	var reach := PREVIEW_RANGE + (SHELF_EXTENSION if game.progress.shelf_preview_unlocked() else 0.0)
 	var gate_distance := INF
 	for offer in game.build.gates.offers if game.build.gates.visible else []:
@@ -108,6 +141,9 @@ func step() -> void:
 		for site in game.world.activities.sites:
 			if not is_instance_valid(site) or not site.is_inside_tree():
 				continue
+			if _scrapped_key != "" and str(site.global_position) == _scrapped_key:
+				_scrapped_at = site
+				_scrapped_key = ""
 			var distance := ball.distance_to(site.global_position)
 			if distance <= reach + (PREVIEW_HYSTERESIS if site == _site else 0.0) and distance < site_distance:
 				next_site = site
@@ -280,8 +316,13 @@ func price() -> int:
 	return PREMIUM_MULTIPLIER * Fabricators.price(pick, st)
 
 
+# Nobody buys while a Warden fight is on: it is sealed from the first blow until it is broken.
+func _fight_on() -> bool:
+	return game.flow.engaged() and game.flow.sealed
+
+
 func can_repair() -> bool:
-	return vent and not repaired and run.hp < run.max_hp
+	return vent and not _fight_on() and not repaired and run.hp < run.max_hp
 
 
 func take(choice: String) -> bool:
@@ -350,4 +391,5 @@ func take(choice: String) -> bool:
 				_recast = true
 		_:
 			return false
+	game.events.world_fact.emit("forge_sold", game.player.shown_position())
 	return true

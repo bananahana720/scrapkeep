@@ -54,6 +54,7 @@ var racks: Array = []
 var bridge := {}
 var furnace: Node3D
 var crates_burst := 0
+const BRIDGE_ID := "weigh_bridge"
 var clusters_paid := 0
 var weighed := 0.0
 
@@ -226,14 +227,15 @@ func build(stage: int, planned: Dictionary) -> void:
 		var down := []
 		down.resize(CRATES)
 		down.fill(false)
-		racks.append({"crates": crates, "nodes": nodes, "down": down, "hit": 0, "paid": false})
+		var id := SurveyPosts.row_id(row["rack"])
+		racks.append({"id": id, "crates": crates, "nodes": nodes, "down": down, "hit": 0, "paid": ctx.given.taken(id)})
 	if not planned["bridge"].is_empty():
 		var heading: Vector2 = planned["bridge"]["heading"]
 		var node := _gantry()
 		add_child(node)
 		node.global_position = planned["bridge"]["at"]
 		node.rotation.y = atan2(heading.x, heading.y)
-		bridge = {"node": node, "at": planned["bridge"]["at"], "heading": heading, "side": 0.0, "weighed": false,
+		bridge = {"node": node, "at": planned["bridge"]["at"], "heading": heading, "side": 0.0, "weighed": ctx.given.taken(BRIDGE_ID),
 			"board": node.get_meta("board")}
 	var smoke: Vector2 = map.approach["smoke"]
 	furnace = _furnace()
@@ -273,6 +275,7 @@ func _physics_process(_delta: float) -> void:
 				_burst(row, i, ball, velocity)
 		if row["hit"] == CRATES:
 			row["paid"] = true
+			ctx.given.take(row["id"])
 			clusters_paid += 1
 			_throw(ball, velocity.normalized(), CLUSTER_SCRAP)
 	if not bridge.is_empty() and not bridge["weighed"]:
@@ -289,6 +292,7 @@ func _weigh(ball: Vector3, velocity: Vector3, fast: bool) -> void:
 	if not fast or before == 0.0 or bridge["side"] == 0.0 or before == bridge["side"]:
 		return
 	bridge["weighed"] = true
+	ctx.given.take(BRIDGE_ID)
 	weighed = ctx.player.heft()
 	var board = bridge["board"]
 	if board != null:
