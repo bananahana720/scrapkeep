@@ -97,6 +97,15 @@ const MOUNT_STICK_KEEP := 0.342
 const MOUNT_REPEL_RADIUS := 8.0
 const MOUNT_REPEL_KNOCK := 20.0
 
+const PASS_PUSH := 6.0
+const PASS_BUFFER := 0.25
+const SLING := "sling"
+const FRESH_POLE_S := 1.5
+const FRESH_POLE_VIEW := 0.5
+const SLING_NEAR := 4.0
+const SLING_WIDE := 12.0
+const SLING_LIFT := 13.0
+const PASS_MEMORY := 2
 const SLINGSHOT_CHARGE := 0.8
 const SLINGSHOT_FULL := 1.3
 const VAULT_GAIN := 1.8
@@ -114,6 +123,22 @@ const BLINK_BACKOFF := 0.5
 const CLAW_PULL_REACH := 12.0
 const CLAW_PULL_SCALE := 1.5
 const CLAW_PULL_LIFT := 2.0
+# A leap goes from machine to machine: how fast at least, how long the ball is on its way, the hop off each.
+const LEAP_REACH := 24.0
+const LEAP_KEEP_REACH := 27.0
+const LEAP_ANGLE := deg_to_rad(35.0)
+const LEAP_KEEP_ANGLE := deg_to_rad(42.0)
+const LEAP_SPEED := 30.0
+# The steepest a leap climbs or dives. A machine that needs more is not offered: the ball would have to brake for it.
+const LEAP_RISE := 30.0
+const LEAP_KEEP_RISE := LEAP_RISE * 1.15
+const LEAP_S := 1.4
+const LEAP_HOP := 9.0
+# A leap comes down on top of the machine, not beside its feet, where the floor would end the chain.
+const LEAP_OVER := 1.5
+# How long the machine just left is no target again, so the next press goes on and not back down.
+const LEAP_REST := 1.0
+const LEAP_ROOF_S := 0.25
 const SURGE_MIN_SPEED := 2.0
 const SURGE_SCALE := 1.3
 const RECOIL_SCALE := 1.3
@@ -150,7 +175,7 @@ static func apply(kit, state, tuning, intent, aim: Basis, body_state) -> void:
 	if kit.plant_time > 0.0:
 		return
 	_glide(kit, state, tuning, intent, aim, body_state, step)
-	_grapple(kit, tuning, intent, body_state, step)
+	_grapple(kit, tuning, intent, aim, body_state, step)
 
 
 static func holding(kit) -> bool:
@@ -304,6 +329,9 @@ static func _blink_clear(space: PhysicsDirectSpaceState3D, query: PhysicsShapeQu
 static func _claw_pull(kit, tuning, intent, aim: Basis, body_state) -> void:
 	if not kit.on(CLAW_PULL) or not (intent.movement_pressed or kit.movement_buffer > 0.0):
 		return
+	if kit.knob("claw_leap"):
+		_claw_leap(kit, tuning, body_state)
+		return
 	if not kit.abilities.spend(AbilityState.MOVEMENT):
 		return
 	kit.movement_buffer = 0.0
@@ -322,6 +350,26 @@ static func _claw_pull(kit, tuning, intent, aim: Basis, body_state) -> void:
 	velocity.y = maxf(pull.y * speed, CLAW_PULL_LIFT)
 	body_state.linear_velocity = velocity
 	kit.facts.append(["dashed", [dir]])
+
+
+# The way across the ground sets the time, so the ball keeps all its speed; the height only sets the climb.
+static func leap_velocity(to: Vector3, now: Vector3, gravity: float) -> Vector3:
+	var flat := Vector3(to.x, 0.0, to.z)
+	var speed := maxf(Vector2(now.x, now.z).length(), LEAP_SPEED)
+	var time := maxf(flat.length() / speed, 0.05)
+	return flat.normalized() * speed + Vector3.UP * ((to.y + LEAP_OVER) / time + gravity * time * 0.5)
+
+
+static func _claw_leap(kit, tuning, body_state) -> void:
+	var body = kit.leap_aim
+	if not is_instance_valid(body) or not kit.abilities.spend(AbilityState.MOVEMENT):
+		return
+	kit.movement_buffer = 0.0
+	var to: Vector3 = body.global_position - body_state.transform.origin
+	body_state.linear_velocity = leap_velocity(to, body_state.linear_velocity, tuning.f("gravity"))
+	kit.leap_body = body
+	kit.leap_left = LEAP_S
+	kit.facts.append(["dashed", [Vector3(to.x, 0.0, to.z).normalized()]])
 
 
 static func _surge(kit, tuning, intent, aim: Basis, body_state) -> void:
@@ -364,6 +412,7 @@ static func attach(kit, from: Vector3, point: Vector3, normal := Vector3.ZERO, b
 		floor_rope = Tuning.ANCHOR_MIN_ROPE
 	kit.rope = maxf(floor_rope, from.distance_to(kit.anchor))
 	kit.line_state = LINE_LATCHED
+	kit.fresh_left = 0.0
 	kit.smash_left = 0.0
 	kit.slamming = false
 	kit.slam_buffer = 0.0
@@ -501,6 +550,14 @@ static func _glide(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 	v.y += trade
 	v += _flat_forward(aim, v) * trade
 	body_state.linear_velocity = v
+
+
+## A slam that went through a floor is over there, so it does not anchor the ball on what is below. A key
+## held on, or pressed as the floor gave way, is spent with it and slams again only once let go.
+static func spend_slam(kit) -> void:
+	kit.slamming = false
+	kit.slam_buffer = 0.0
+	kit.brake_from_ground = true
 
 
 static func _slam(kit, state, tuning, intent, body_state, step: float) -> void:
@@ -652,7 +709,12 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 			"speed": _slingshot_shown(kit, tuning, aim, gauge.fraction()), "fill": gauge.fraction()}
 		_pin(body_state, kit.mount_point)
 		return true
-	if not kit.on(PYLON) or not intent.mount_pressed or kit.mount_block > 0.0:
+	if not kit.on(PYLON):
+		return false
+	if kit.knob("mount_pass"):
+		_pass(kit, state, tuning, intent, aim, body_state)
+		return false
+	if not intent.mount_pressed or kit.mount_block > 0.0:
 		return false
 	if kit.line_state == LINE_SMASH:
 		return false
@@ -681,6 +743,45 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 	state.air_actions = 1
 	_pin(body_state, kit.mount_point)
 	return true
+
+
+# Touch and go: the ball plants and launches in the same step, so it never stops. A face it
+# just used turns the ball without adding speed.
+static func _pass(kit, state, tuning, intent, aim: Basis, body_state) -> void:
+	if intent.mount_pressed:
+		kit.pass_buffer = PASS_BUFFER
+	if kit.pass_buffer <= 0.0 or kit.mount_block > 0.0 or kit.line_state == LINE_SMASH:
+		return
+	var spot := _mount_spot(kit, body_state)
+	if spot.is_empty():
+		return
+	kit.pass_buffer = 0.0
+	var incoming: float = body_state.linear_velocity.length()
+	var normal: Vector3 = spot["normal"]
+	var key := face_key(spot["point"], normal)
+	var fresh: bool = not key in kit.pass_faces
+	var speed := maxf(incoming, pass_speed(incoming, tuning.f("jump_speed")) if fresh else 0.0)
+	if kit.mass_on and fresh:
+		speed += mass_spend(kit, speed)
+	kit.pass_fresh = fresh
+	if fresh:
+		kit.pass_faces.append(key)
+		if kit.pass_faces.size() > PASS_MEMORY:
+			kit.pass_faces.pop_front()
+	if kit.hooked:
+		kit.drop_line("pass")
+	kit.mount_banked = incoming
+	kit.mount_face = spot["point"]
+	kit.mount_normal = normal
+	kit.mount_point = kit.mount_face + normal * MOUNT_OFFSET
+	kit.mount_planted = true
+	state.air_actions = 1
+	_dismount(kit, mount_exit_direction(normal, aim, kit.hemmed_in) * speed)
+	body_state.linear_velocity = kit.dismount_velocity
+
+
+static func pass_speed(incoming: float, jump_speed: float) -> float:
+	return maxf(incoming, minf(LAUNCH_CEILING, maxf(jump_speed, incoming + PASS_PUSH)))
 
 
 # The direction keys that are down, one sign for each axis. `was` are those of the tick before.
@@ -822,7 +923,7 @@ static func _keep_body_line(kit, tuning, body_state) -> void:
 			kit.rope = maxf(kit.rope, origin.distance_to(kit.anchor))
 
 
-static func _grapple(kit, tuning, intent, body_state, step: float) -> void:
+static func _grapple(kit, tuning, intent, aim: Basis, body_state, step: float) -> void:
 	if not kit.hooked:
 		return
 	var origin: Vector3 = body_state.transform.origin
@@ -831,6 +932,8 @@ static func _grapple(kit, tuning, intent, body_state, step: float) -> void:
 			return
 		if kit.line_state == LINE_SMASH:
 			_haul(kit, tuning, intent, body_state, step)
+		elif kit.anchor_body.is_in_group(STAKE_GROUP) and kit.knob("throw_poles"):
+			_ride_sling(kit, tuning, intent.harpoon_held, aim, body_state, step)
 		elif anchor_line(kit.anchor_body):
 			_ride(kit, tuning, intent.harpoon_held, body_state, step, kit.anchor_body.anchor_velocity(), Tuning.ANCHOR_MIN_ROPE)
 		elif pole_line(kit):
@@ -845,6 +948,41 @@ static func _grapple(kit, tuning, intent, body_state, step: float) -> void:
 
 static func anchor_line(body) -> bool:
 	return is_instance_valid(body) and body.is_in_group(ANCHOR_GROUP)
+
+
+# A pilot's own pole is a sling, not a place to hang: it pulls the ball in and lets go by itself
+# as the ball passes, faster and with lift. Passed wide, the line swings the ball round instead.
+static func _ride_sling(kit, tuning, pull: bool, aim: Basis, body_state, step: float) -> void:
+	var to_anchor: Vector3 = kit.anchor - body_state.transform.origin
+	var dist := to_anchor.length()
+	if _line_cut(body_state.get_space_state(), body_state.transform.origin, kit.anchor):
+		kit.drop_line()
+		return
+	var v: Vector3 = body_state.linear_velocity
+	var closing := v.dot(to_anchor / maxf(dist, 0.001))
+	if kit.sling_closing and (dist <= SLING_NEAR or (closing <= 0.0 and dist <= SLING_WIDE)):
+		var stood = kit.anchor_body.get("out")
+		var out: Vector3 = stood if stood is Vector3 else Vector3.UP
+		var speed := pass_speed(v.length(), tuning.f("jump_speed"))
+		if out.y < WALKABLE_Y:
+			v = mount_exit_direction(out, aim, kit.hemmed_in) * speed
+		else:
+			var flat := Vector3(v.x, 0.0, v.z)
+			var ahead := flat.normalized() if flat.length() > 0.5 else _flat_forward(aim, v)
+			v = Vector3(ahead.x * speed, maxf(v.y, SLING_LIFT), ahead.z * speed)
+		body_state.linear_velocity = v
+		kit.facts.append(["vault_kicked", [body_state.transform.origin, v.length()]])
+		kit.drop_line(SLING)
+		return
+	kit.sling_closing = kit.sling_closing or closing > 1.0
+	if pull and closing > 0.0 or pull and dist > SLING_WIDE:
+		_winch_body(kit, tuning, body_state, step, MIN_ROPE)
+	_ride(kit, tuning, false, body_state, step, Vector3.ZERO, MIN_ROPE)
+
+
+# Something solid stands between the ball and its pole. Pulling on would press the ball against it.
+static func _line_cut(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
+	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to + to.direction_to(from) * 0.1, WORLD_MASK)).is_empty()
 
 
 static func _ride_pole(kit, tuning, intent, body_state, step: float) -> void:

@@ -192,6 +192,15 @@ const PARK_TABLE_ALIASES = {
   chute_rows: ["chute_rows", "flume_chute", "trough"],
   domino_rows: ["domino_rows", "domino_fall", "domino_run", "domino_view"],
   district_rows: ["district_rows", "DistrictGrade"],
+  pipe_rows: [
+    "pipe_rows",
+    "PipeWorks",
+    "PipeSweep",
+    "GantryCrane",
+    "pipe_works",
+    "gantry_crane",
+    "pipe_sweep",
+  ],
   approach: ["approach", "far_card"],
 };
 const CORE_ROW_TABLES = {
@@ -201,12 +210,7 @@ const CORE_ROW_TABLES = {
   "src/core/slice_defs.gd": ["DEFS"],
   "src/core/secrets.gd": ["ROOMS", "STAGE_ROOMS"],
   "src/core/stage_beats.gd": ["WORLD_TWO_BEATS", "WORLD_THREE_BEATS"],
-  "src/core/lore_rows.gd": [
-    "ROWS",
-    "WORLD_TWO_COLD_OPEN",
-    "WORLD_THREE_COLD_OPEN",
-    "KEST_RESCUE_BANTER",
-  ],
+  "src/core/lore_rows.gd": ["ROWS", "WORLD_TWO_COLD_OPEN", "WORLD_THREE_COLD_OPEN"],
   "src/core/pilot_story.gd": ["CHAPTERS"],
   "src/core/event_kinds.gd": ["LOOT_ROWS"],
 };
