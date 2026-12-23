@@ -19,10 +19,11 @@ const Intent := preload("res://src/movement/intent.gd")
 
 # "beside": metres between the ball's way and the machine when it rolls past. "body": the speed at which the blow
 # runs along its lane, 0 where the whole mark strikes at once. "stays": the mark goes on catching while it lives.
+# "ramp": a ball that rolls rides up it unharmed, and only what throws the ball counts as a hit.
 const KINDS := {
 	"chaser": {"pack": ["chaser", "chaser", "chaser"], "beside": 5.0, "body": 32.35},
 	"lobber": {"pack": ["lobber"], "beside": 8.0, "body": 0.0},
-	"ramp_flipper": {"pack": ["ramp_flipper"], "beside": 9.0, "body": 0.0},
+	"ramp_flipper": {"pack": ["ramp_flipper"], "beside": 9.0, "body": 0.0, "ramp": true},
 	"plated_brute": {"pack": ["plated_brute"], "beside": 4.0, "body": 24.0},
 	"hooker": {"pack": ["hooker"], "beside": 9.0, "body": 0.0},
 	"mag_trapper": {"pack": ["mag_trapper"], "beside": 9.0, "body": 0.0, "stays": true},
@@ -56,14 +57,24 @@ const ANSWERS := ["turns", "brakes", "boosts", "jumps"]
 const SIDE_META := "hit_rig_side"
 const OVER_S := 0.4
 const LANE_STEP := 0.5
+# A ball that crawls meets one pack, near and for a while. It starts this far before the first station.
+const CRAWL_FROM_M := 24.0
+const CRAWL_S := 20.0
+# After a blow has landed the ball is let go for this long, to see where it throws it.
+const THROWN_S := 1.0
 
 # Planted faults for the test: nobody sees the ball turn, or a mark that has appeared slides along with the ball.
 var blind_to_turns := false
 var marks_follow := false
+# One of the crew instead of a leader, which is bigger and draws a bigger mark.
+var crew := false
 # Which stage's rules the machines and the hits follow.
 var stage := 1
 # What all rolls since the last clear() of it came to: packs met, seconds rolled, blows that cost something, health lost.
 var took := {}
+# Lets the ball fly after each blow that lands and writes down where it went. Only for a ball that rolls straight.
+var lets_fly := false
+var throws: Array[Dictionary] = []
 var game
 var _hz := 90
 var _tick := 0
@@ -74,6 +85,7 @@ var _blows: Array[Dictionary] = []
 var _open := {}
 var _hurt := 0.0
 var _hand := {}
+var _flying := {}
 var _rng := RandomNumberGenerator.new()
 
 
@@ -86,7 +98,7 @@ func _init(game_ref) -> void:
 	game.events.player_blow.connect(func(blow): _pays(blow))
 
 
-# Every blow of one roll. `path` is past, at, turn or hand. `answer` is empty or one of ANSWERS.
+# Every blow of one roll. `path` is past, at, turn, hand or crawl. `answer` is empty or one of ANSWERS.
 func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 	var spec: Dictionary = KINDS[kind]
 	var tree: SceneTree = game.get_tree()
@@ -98,6 +110,7 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 	_ways.clear()
 	_blows = []
 	_open = {}
+	_flying = {}
 	_hand = {"yaw": 0.0, "turn": 0.0, "to": 0.0, "rest": 0.0}
 	_rng.seed = hash([_tries, "hand"])
 	await _clear(tree)
@@ -109,6 +122,8 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 		var a := s / ring * spin
 		return [Vector3(cos(a), 0.0, sin(a)) * ring + Vector3(0.0, 0.0, LINE_Z), Vector3(-sin(a), 0.0, cos(a)) * spin]
 	var stations := clampi(int((ROLL_S * pace - FIRST_M) / EVERY_M) + 1, 2, STATIONS) if path != "turn" else clampi(int(TAU * ring / EVERY_M), 1, STATIONS)
+	if path == "crawl":
+		stations = 1
 	var beside: float = 0.0 if path == "at" else float(spec.beside)
 	var units := await _stand(tree, spec, stations, way, beside, path, TAU * ring)
 	game.run.stage = stage
@@ -118,13 +133,13 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 	SideStep.begin_stage(7, 1, _tries)
 	AttackBudget.reset_tree(tree)
 	var player = game.player
-	var start: Array = way.call(0.0)
+	var start: Array = way.call(FIRST_M - CRAWL_FROM_M if path == "crawl" else 0.0)
 	player.reset_to(game.ctx.terrain.drop_point(start[0].x, start[0].z, 1.0), start[1] * pace)
 	var heading: Vector3 = start[1]
 	var speed := pace
 	var answering := {}
 	var answers := 0
-	var steps := roundi(((FIRST_M + (stations - 1) * EVERY_M + ALONG_M) / pace if path != "turn" else ROLL_S) * _hz)
+	var steps := roundi(CRAWL_S * _hz) if path == "crawl" else roundi(((FIRST_M + (stations - 1) * EVERY_M + ALONG_M) / pace if path != "turn" else ROLL_S) * _hz)
 	while _tick < steps or (_open.size() > 0 and _tick < steps + 3 * _hz):
 		var ball: Vector3 = player.ball_position()
 		var s := ball.x - FROM_X if path != "turn" else speed * _tick / _hz
@@ -145,7 +160,9 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 					_open[id].mixed = true
 				heading = Vector3.RIGHT
 				speed = pace
-		if answering.is_empty() or _tick < int(answering.from):
+		if not _flying.is_empty():
+			_fly(pace)
+		elif answering.is_empty() or _tick < int(answering.from):
 			player.set_velocity_now(heading * speed + Vector3.UP * player.state.velocity.y)
 		else:
 			_press(answer, answering)
@@ -166,6 +183,12 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 		_tick += 1
 		for unit in units:
 			_watch(unit, spec, spin if path == "turn" else 0.0, pace)
+		if lets_fly and _flying.is_empty():
+			for blow in _blows:
+				if (blow.landed or blow.rode) and not blow.thrown and not blow.mixed:
+					blow.thrown = true
+					_flying = {"until": _tick + roundi(THROWN_S * _hz), "from": player.ball_position(), "way": heading, "pace": pace, "up": 0.0}
+					break
 		if answer != "" and answering.is_empty():
 			for blow in _open.values():
 				if not blow.mixed and blow.marked >= _tick - 1:
@@ -185,6 +208,22 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 	return _blows.filter(func(blow): return blow.answered) if answer != "" else _blows
 
 
+# Nobody steers. How far it is then from where it would have rolled, how high it went and what speed it has left.
+func _fly(pace: float) -> void:
+	var ball: Vector3 = game.player.ball_position()
+	_flying.up = maxf(_flying.up, ball.y - _flying.from.y)
+	if _tick < int(_flying.until):
+		return
+	var off: Vector3 = ball - (_flying.from + _flying.way * pace * THROWN_S)
+	throws.append({"side": absf(off.dot(_flying.way.cross(Vector3.UP))), "ahead": off.dot(_flying.way), "up": _flying.up,
+		"speed": game.player.planar_velocity().length() - pace})
+	_flying = {}
+	game.player.reset_to(game.ctx.terrain.drop_point(ball.x, LINE_Z, 1.0), Vector3.RIGHT * pace)
+	PackPressure.reset_for_tests()
+	for id in _open:
+		_open[id].mixed = true
+
+
 func _pays(blow: Dictionary) -> void:
 	if blow.source == Redline.COOK_OFF_SOURCE or blow.lost <= 0.0:
 		return
@@ -193,12 +232,16 @@ func _pays(blow: Dictionary) -> void:
 
 
 static func count(blows: Array) -> Dictionary:
-	var out := {"marks": blows.size(), "broken": 0, "back": 0, "landed": 0, "fell": 0, "early": 0, "late": 0, "inner": 0, "outer": 0,
+	var out := {"marks": blows.size(), "broken": 0, "back": 0, "landed": 0, "rode": 0, "fell": 0, "early": 0, "late": 0, "inner": 0, "outer": 0,
 		"outside": 0.0, "seconds": 0.0, "share": 0.0, "hurt": 0.0}
 	var off := []
 	var late := []
 	for blow in blows:
 		out.hurt += blow.hurt
+		if blow.rode and not blow.landed:
+			out.rode += 1
+			out.fell += 1
+			continue
 		if blow.landed:
 			out.landed += 1
 		elif blow.back:
@@ -213,20 +256,20 @@ static func count(blows: Array) -> Dictionary:
 			out["inner" if blow.inside > 0.0 else "outer"] += 1
 		out.fell += 1
 	out.share = 100.0 * out.landed / maxf(1.0, out.fell)
-	out.outside = _median(off)
-	out.seconds = _median(late)
+	out.outside = median(off)
+	out.seconds = median(late)
 	return out
 
 
 static func line(blow: Dictionary) -> String:
-	var what := "landed" if blow.landed else ("sent back" if blow.back else ("broken" if blow.struck < 0 or blow.rammed else "missed"))
+	var what := "landed" if blow.landed else "rode it" if blow.rode else ("sent back" if blow.back else ("broken" if blow.struck < 0 or blow.rammed else "missed"))
 	if blow.answered:
 		what += " (%s it)" % ("towards" if blow.toward else "away from")
 	return "%s, warned %.2f s, %.1f m outside, %+.2f s, ahead %+.1f m, inside %+.1f m, aim %.1f m from the ball" % [what, blow.warned, blow.outside,
 		blow.seconds, blow.ahead, blow.inside, blow.aim]
 
 
-static func _median(values: Array) -> float:
+static func median(values: Array) -> float:
 	if values.is_empty():
 		return 0.0
 	values.sort()
@@ -255,7 +298,7 @@ func _stand(tree: SceneTree, spec: Dictionary, stations: int, way: Callable, bes
 		var along: Vector3 = at[1]
 		# Every other station stands on the other side of the way.
 		var spot: Vector3 = at[0] + along.cross(Vector3.UP) * beside * (1.0 if i % 2 == 0 else -1.0)
-		var ranks := PackMuster.ranks(spec.pack)
+		var ranks: Array = [PackMuster.recruit(spec.pack[0])] if crew else PackMuster.ranks(spec.pack)
 		for n in ranks.size():
 			var to := spot + along * (n - (ranks.size() - 1) * 0.5) * PACK_SPREAD
 			var point: Vector3 = game.ctx.terrain.drop_point(to.x, to.z, 2.4)
@@ -271,6 +314,10 @@ func _stand(tree: SceneTree, spec: Dictionary, stations: int, way: Callable, bes
 	for i in roundi(ARRIVE_S * _hz):
 		game.player.set_velocity_now(Vector3(0.0, game.player.state.velocity.y, 0.0))
 		await tree.physics_frame
+	# One can lose its life on arrival.
+	units = units.filter(func(unit): return is_instance_valid(unit.body) and not unit.body.is_dead())
+	if units.is_empty():
+		push_error("hit_rig: nobody is left standing for %s" % path)
 	for unit in units:
 		unit.body.global_position = Vector3(unit.spot.x, unit.body.global_position.y, unit.spot.z)
 	return units
@@ -327,7 +374,7 @@ func _steer_by_hand() -> Vector3:
 
 func _new_blow(body: Node3D, inside: float) -> Dictionary:
 	var blow := {"body": body, "kind": body.kind, "marked": _tick, "struck": -1, "landed": false, "back": false, "answered": false, "mixed": false,
-		"rammed": false, "closed": false, "toward": false, "side": float(body.get_meta(SIDE_META, 1.0)),
+		"rammed": false, "rode": false, "closed": false, "thrown": false, "toward": false, "side": float(body.get_meta(SIDE_META, 1.0)),
 		"inside_sign": inside, "outside": 0.0, "seconds": 0.0, "ahead": 0.0, "inside": 0.0, "warned": 0.0, "hurt": 0.0, "aim": 0.0,
 		"over": false, "points": [], "reach": 0.0, "lane": false}
 	_blows.append(blow)
@@ -375,7 +422,7 @@ func _strikes(body: Node3D, facts: Dictionary, spec: Dictionary) -> void:
 		return
 	var tele: Node3D = body.telegraph()
 	if tele != null and tele.contains(game.player.ball_position()):
-		_open[body.get_instance_id()].landed = true
+		_open[body.get_instance_id()]["rode" if spec.get("ramp", false) else "landed"] = true
 
 
 func _found(body: Node3D) -> void:
