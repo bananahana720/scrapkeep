@@ -25,6 +25,7 @@ const SurveyPosts := preload("res://src/world/survey_posts.gd")
 const GoalMast := preload("res://src/world/goal_mast.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
+const TickWatch := preload("res://src/world/tick_watch.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
 const WishThing := preload("res://src/world/wish_thing.gd")
@@ -39,6 +40,9 @@ const CrownWorks := preload("res://src/world/crown_works.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
 const DominoRun := preload("res://src/world/domino_run.gd")
+const FenderRows := preload("res://src/world/fender_rows.gd")
+const FenderRun := preload("res://src/world/fender_run.gd")
+const SceneSet := preload("res://src/world/scene_set.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
@@ -51,6 +55,8 @@ const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Stoplogs := preload("res://src/world/stoplogs.gd")
 const SurgeTank := preload("res://src/world/surge_tank.gd")
 const KitDressing := preload("res://src/world/kit_dressing.gd")
+const StayPlace := preload("res://src/world/stay_place.gd")
+const WardenRelease := preload("res://src/world/warden_release.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
 const HungLine := preload("res://src/world/hung_line.gd")
 const WorkCrew := preload("res://src/world/work_crew.gd")
@@ -113,6 +119,7 @@ var survey_posts: Node3D
 var goal_mast: Node3D
 var bowl_approach: Node3D
 var beat_watch: BeatWatch
+var tick_watch: TickWatch
 var rescue
 var wish
 var layer := ""
@@ -120,6 +127,7 @@ var swap_log: Array[Dictionary] = []
 var breach
 var neutral_works: Node3D
 var domino_runs: Array[DominoRun] = []
+var fender_run: FenderRun
 var _set_pieces: Array[Node3D] = []
 var falls: PitProps
 var _fallen := {}
@@ -214,6 +222,10 @@ func setup(ctx_ref, staged := false) -> void:
 		Threat.Painter.warm_during_menu(ctx.root)
 	else:
 		Threat.Painter.warm_up(ctx.root)
+	# The tick starts before the machines that work to it are built.
+	tick_watch = TickWatch.new()
+	ctx.root.add_child(tick_watch)
+	tick_watch.setup(ctx)
 	ctx.events.stage_entered.connect(_on_stage_entered)
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
 	ctx.events.reward_chosen.connect(_on_reward_chosen)
@@ -254,6 +266,7 @@ func setup(ctx_ref, staged := false) -> void:
 	beat_watch = BeatWatch.new()
 	ctx.root.add_child(beat_watch)
 	beat_watch.setup(ctx)
+	tick_watch.beats = beat_watch
 	ctx.events.stage_entered.connect(_build_trail)
 	activities.sluice_opened.connect(func(row_id: String):
 		if events != null:
@@ -634,13 +647,18 @@ func _host_park_works(map) -> void:
 	_release_park_works()
 	if not "park" in map:
 		return
-	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing]:
+	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease]:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
 			var work: Node3D = kind.new()
 			add_child(work)
 			work.setup(ctx, row, ParkTerrain.draw_regions)
 			_park_works.append(work)
+
+
+# A stay row can own an event: its first step starts it, and a later one pushes the start back while it still can.
+func reach_event_step(id: String, step: int) -> bool:
+	return events.trigger_event(id) if step == 1 else events.hold_back(id)
 
 
 func _release_park_works() -> void:
@@ -876,11 +894,25 @@ func _host_set_pieces(stage: int, map) -> void:
 	for row in park.get("domino_rows", []):
 		var run := DominoRun.new()
 		ctx.root.add_child(run)
-		run.setup(ctx, row, ground, dress)
+		run.setup(ctx, row, ground, presentation.w1_riding if dress.is_valid() else dress)
 		if dress.is_valid():
 			presentation.dress_world_rock(run)
 		domino_runs.append(run)
 		_set_pieces.append(run)
+	var fenders := FenderRows.of(String(park.get("map", "")))
+	if not fenders.is_empty():
+		fender_run = FenderRun.new()
+		ctx.root.add_child(fender_run)
+		fender_run.setup(ctx, fenders, ground, dress)
+		_set_pieces.append(fender_run)
+	# Only to look at, so a run without a picture leaves them out.
+	if ParkTerrain.draw_regions:
+		for row in SceneSet.rows_of(String(park.get("map", ""))):
+			var place := SceneSet.new()
+			ctx.root.add_child(place)
+			place.setup(row, {"player": ctx.player, "ground": ground, "gravity": ctx.tuning.f("gravity"),
+				"dust": _ensure_destructibles(map).raise_dust, "sfx": _park_sfx})
+			_set_pieces.append(place)
 
 
 func _release_set_pieces() -> void:
@@ -890,6 +922,7 @@ func _release_set_pieces() -> void:
 			piece.queue_free()
 	_set_pieces.clear()
 	domino_runs.clear()
+	fender_run = null
 
 
 # The stage's falling loads. What a ball has knocked out stays out until the stage is left for good.
@@ -1069,6 +1102,22 @@ func _on_neutral_player_hit(amount: float, push: Vector3, source: String) -> voi
 		ctx.run.damage(amount, source)
 	if ctx.player != null and ctx.player.has_method("shove"):
 		ctx.player.shove(push)
+
+
+func warden_release() -> WardenRelease:
+	for work in _park_works:
+		if work is WardenRelease:
+			return work
+	return null
+
+
+# True while this park's Warden still sleeps because jobs are open (warden_release.gd). A park without jobs: false.
+func warden_asleep() -> bool:
+	return ctx.flow.warden_held() and warden_release() != null and not warden_release().is_awake()
+
+
+func valve_open(id: String) -> bool:
+	return contraptions.has(ctx.run.stage) and contraptions[ctx.run.stage].valve_open(id)
 
 
 static func _destructible_rows(map) -> Array:
@@ -1583,6 +1632,8 @@ func _step_director(delta: float) -> void:
 			enemy = ctx.spawner.spawn_enemy(kind_name, point, affix, perch, hp_mult)
 		if enemy != null:
 			enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
+			if spawn.has("tag"):
+				enemy.set_meta("called_by", spawn["tag"])
 			if spawn.has("home"):
 				var hid := String(spawn["home"])
 				track_home_enemy(enemy, hid)

@@ -8,6 +8,7 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
 const Palette := preload("res://src/core/palette.gd")
+const KeyRoom := preload("res://src/ui/key_room.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const TurnMoves := preload("res://src/combat/turn_moves.gd")
 
@@ -51,6 +52,7 @@ var game
 var profile
 var shown: Array = []
 var _placed: Array = []
+var _side := {}
 var _steered := 0.0
 var _lead_left := 0.0
 var _drive_done := false
@@ -243,7 +245,7 @@ func _teach_turn(delta: float) -> void:
 # come first.
 func _turn_hushed() -> bool:
 	var busy = game.ctx.get("screen_busy")
-	return not shown.is_empty() or _key_beside_ball() or game.flow.engaged() or game.player.thing_in_front() or game.build.economy.station != "" \
+	return not shown.is_empty() or _key_beside_ball() or game.flow.engaged() or game.player.thing_in_front() \
 		or game.hud.launch_card.showing() or game.hud.holding_dialogue() \
 		or busy != null and (busy.showing() != "" or busy.held_back())
 
@@ -387,14 +389,35 @@ func word_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	if not visible or shown.is_empty():
 		return out
-	var placed := _placed if not _placed.is_empty() else _placements()
+	return _rects(_placed if not _placed.is_empty() else _placements())
+
+
+# Where the lessons stood when they were last drawn.
+func last_rects() -> Array[Rect2]:
+	return _rects(_placed if visible else [])
+
+
+static func _rects(placed: Array) -> Array[Rect2]:
+	var out: Array[Rect2] = []
 	for lesson in placed:
-		if lesson.has("dir") or lesson["parts"].is_empty():
-			continue
-		var w := row_width(lesson["parts"])
-		var h: float = lesson.parts.back().cluster.y if lesson.parts.back().has("cluster") else KEY_H
-		out.append(Rect2(Vector2(float(lesson["at"].x), float(lesson["at"].y) - h * 0.5), Vector2(w, h)))
+		if not lesson.has("dir") and not lesson["parts"].is_empty():
+			out.append(_row(lesson["at"], lesson["parts"]))
 	return out
+
+
+static func _row(at: Vector2, parts: Array) -> Rect2:
+	var h: float = parts.back().cluster.y if parts.back().has("cluster") else KEY_H
+	return Rect2(Vector2(at.x, at.y - h * 0.5), Vector2(row_width(parts), h))
+
+
+# The other side of the ball while a machine stands on this one. INF: on both.
+func _beside_ball(id: String, cam: Camera3D, ball: Vector3, at: Vector2, offset: Vector2, parts: Array) -> Vector2:
+	var across := Vector2(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS).x - offset.x, at.y)
+	var taken := KeyRoom.machines(cam, ball, get_tree().get_nodes_in_group("enemy"))
+	taken.append_array(game.hud.key_glyphs.last_rects())
+	var spot := KeyRoom.pick([_row(at, parts), _row(across, parts)], _side.get(id, -1), taken)
+	_side[id] = spot
+	return Vector2.INF if spot < 0 else [at, across][spot]
 
 
 var _phys_accum := 0.0
@@ -432,6 +455,10 @@ func _placements() -> Array:
 			var room := Vector2(PLATE_PAD, KEY_H * 0.5 + PLATE_PAD * 0.7)
 			var plate := Rect2(at - room, Vector2(row_width(lesson["parts"]) + PLATE_PAD * 2.0, room.y * 2.0))
 			at.y = BossSpot.over_mark(plate, game.hud.boss_spot.mark_box()).position.y + room.y
+		if lesson["align"] == "end" and is_inside_tree():
+			at = _beside_ball(lesson["id"], cam, lesson["world"], at, lesson["offset"], lesson["parts"])
+			if not at.is_finite():
+				continue
 		out.append({"at": at.round(), "parts": lesson["parts"]})
 	return out
 
