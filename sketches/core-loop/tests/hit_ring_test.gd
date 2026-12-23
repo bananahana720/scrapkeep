@@ -82,6 +82,24 @@ func _run() -> void:
 	ring.show_on(machine, ImpactLook.CONTACT.hit, Palette.LEDGER_CREAM, 1.0, struck)
 	t.check("a blow's ring is round the machine, not at the point struck", ring.centre().is_equal_approx(machine.global_position))
 
+	var other := Machine.new()
+	root.add_child(other)
+	ring.clear()
+	ring.show_on(machine, ImpactLook.CONTACT.heavy, Palette.ARC)
+	var thick := ring.band()
+	t.check("a beat on another machine leaves the ring as it is", not ring.on_beat(other) and is_equal_approx(ring.band(), thick))
+	t.check("a ram on the beat takes its own ring, one at first", ring.on_beat(machine) and is_zero_approx(ring.inner_m()))
+	ring.step(HitRing.ECHO_S + 0.01)
+	t.check("then a second inside it, both thin and cream, the machine clear of both",
+		ring.inner_m() > 0.0 and ring.inner_m() < ring.outer_m() * (1.0 - ring.band()) and ring.inner_m() * (1.0 - ring.band()) >= wide
+		and ring.band() < thick * 0.5 and ring.colour().is_equal_approx(Color(Palette.LEDGER_CREAM, 1.0)),
+		"%.2f in %.2f, band %.2f, machine %.2f" % [ring.inner_m(), ring.outer_m(), ring.band(), wide])
+	ring.step(HitRing.GONE_S)
+	t.check("both are gone together", not ring.live() and is_zero_approx(ring.inner_m()))
+	ring.show_on(machine, ImpactLook.CONTACT.heavy, Palette.ARC)
+	ring.step(HitRing.ECHO_S + 0.01)
+	t.check("the next ram off the beat is one thick ring again", is_zero_approx(ring.inner_m()) and is_equal_approx(ring.band(), thick))
+
 	machine.global_position += Vector3(2.0, 0.5, 0.0)
 	ring.step(0.02)
 	t.check("the ring stays round the machine while it flies", ring.centre().is_equal_approx(machine.global_position))

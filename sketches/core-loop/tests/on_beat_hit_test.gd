@@ -91,6 +91,17 @@ func _run() -> void:
 	fx.on_beat_hit(struck, "turret")
 	await _frames(1)
 	t.eq("a gun round on the beat draws no burst over its machine", fx.spawned.get("beat_burst", 0) - bursts, 2)
+
+	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+	var rammed := _target()
+	_game.combat.strike(rammed, "ram", 20.0)
+	fx.on_beat_hit(rammed, "ram")
+	await _wait(0.12)
+	var ring = _game.presentation.vfx.hit_ring
+	var relay: Node3D = root.find_child("VaneRelay", true, false)
+	t.check("a ram on the beat shows two rings and nothing filled over the machine",
+		ring.inner_m() > 0.0 and (relay == null or not relay.visible), "inner %.2f, relay %s" % [ring.inner_m(), relay != null and relay.visible])
+	rammed.queue_free()
 	t.check("and that is three a second at most", 1.0 / PlayerFx.BEAT_GAP_S <= 3.0)
 	struck.queue_free()
 	await _wait(PlayerFx.BEAT_GAP_S + 0.05)

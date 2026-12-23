@@ -508,7 +508,11 @@ func _beat_burst(enemy, kind: String) -> void:
 		return
 	_last_beat = _clock
 	spawned["beat_burst"] = spawned.get("beat_burst", 0) + 1
-	_receive(enemy, Palette.ARC)
+	# A ram says it with its own ring, doubled, so nothing filled lies over the machine.
+	if kind != "ram":
+		_receive(enemy, Palette.ARC)
+	elif vfx != null:
+		vfx.beat_ring(enemy)
 
 
 func clear() -> void:

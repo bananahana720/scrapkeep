@@ -1223,6 +1223,12 @@ func _hot(kind: String) -> Color:
 
 
 
+## A ram landed on the beat: the ring round that machine is drawn twice.
+func beat_ring(enemy: Node3D) -> void:
+	if hit_ring != null:
+		hit_ring.on_beat(enemy)
+
+
 func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
 	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or hit_ring == null:
 		return

@@ -1,7 +1,8 @@
 extends Node3D
 # The burst a machine wears when it is hit: a ring around it, open in the middle, so the machine is
 # seen while it breaks or flies. Its strength is its width and thickness (ImpactLook.CONTACT). A gun
-# round's ring is a small one at the point of impact.
+# round's ring is a small one at the point of impact. A ram on the beat draws it twice, thin, one
+# inside the other: the shape says it, not the light.
 # There is one ring. While it lives only a harder hit takes it over, so a flurry never piles up.
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -15,6 +16,10 @@ const DEFAULT_RADIUS_M := 0.7
 ## A tall machine widens its ring by this share of its half height, so the ring clears its head.
 const TALL_SHARE := 0.8
 const PRIORITY := 0
+## On the beat: the second ring follows this long after the first, this share of its width.
+const ECHO_S := 0.08
+const ECHO_SHARE := 0.8
+const BEAT_BAND := 0.07
 
 const _SHADER := """
 shader_type spatial;
@@ -56,6 +61,9 @@ var reduced_motion := false
 
 var _node: MeshInstance3D
 var _mat: ShaderMaterial
+var _echo: MeshInstance3D
+var _echo_mat: ShaderMaterial
+var _doubled := false
 var _age := GONE_S
 var _rank := -1
 var _outer_m := 0.0
@@ -115,11 +123,18 @@ func _init() -> void:
 	name = "HitRing"
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_mat = _make_material()
-	_node = _make_view(1.0, _mat)
-	_node.top_level = true
-	_node.extra_cull_margin = 4.0
-	_node.visible = false
-	add_child(_node)
+	_node = _make_ring(_mat)
+	_echo_mat = _make_material()
+	_echo = _make_ring(_echo_mat)
+
+
+func _make_ring(mat: ShaderMaterial) -> MeshInstance3D:
+	var node := _make_view(1.0, mat)
+	node.top_level = true
+	node.extra_cull_margin = 4.0
+	node.visible = false
+	add_child(node)
+	return node
 
 
 func _ready() -> void:
@@ -134,6 +149,7 @@ func show_on(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.
 		return false
 	_rank = rank
 	_age = 0.0
+	_doubled = false
 	_follow = weakref(target)
 	var half := half_width(target)
 	_outer_m = half * 2.0 * float(beat.width)
@@ -149,6 +165,21 @@ func show_on(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.
 	return true
 
 
+## The blow on `target` landed on the beat: its ring turns thin and cream, and a second follows inside
+## it. False when the ring is not that machine's.
+func on_beat(target: Node3D) -> bool:
+	if not live() or _follow == null or _follow.get_ref() != target:
+		return false
+	_doubled = true
+	_age = 0.0
+	for mat: ShaderMaterial in [_mat, _echo_mat]:
+		mat.set_shader_parameter("tint", Color(Palette.LEDGER_CREAM, 1.0))
+		mat.set_shader_parameter("band", BEAT_BAND)
+		mat.set_shader_parameter("pull", _mat.get_shader_parameter("pull"))
+	_draw()
+	return true
+
+
 ## A stronger mark (the kill stamp) is about to be drawn within `reach` of the ring: it takes the spot.
 func release(at: Vector3, reach: float) -> void:
 	if live() and _node.global_position.distance_to(at) <= reach:
@@ -158,7 +189,9 @@ func release(at: Vector3, reach: float) -> void:
 func clear() -> void:
 	_age = GONE_S
 	_rank = -1
+	_doubled = false
 	_node.visible = false
+	_echo.visible = false
 	set_process(false)
 
 
@@ -168,6 +201,20 @@ func live() -> bool:
 
 func outer_m() -> float:
 	return _outer_m if live() else 0.0
+
+
+## The second ring's width while it shows.
+func inner_m() -> float:
+	return _outer_m * ECHO_SHARE if live() and _echo.visible else 0.0
+
+
+## How much of its radius the ring paints.
+func band() -> float:
+	return float(_mat.get_shader_parameter("band"))
+
+
+func colour() -> Color:
+	return _mat.get_shader_parameter("tint")
 
 
 func centre() -> Vector3:
@@ -196,7 +243,17 @@ func step(delta: float) -> void:
 
 
 func _draw() -> void:
-	var grown := 1.0 if reduced_motion else lerpf(START_SHARE, 1.0, minf(_age / GROW_S, 1.0))
-	_node.basis = Basis.IDENTITY.scaled(Vector3.ONE * _outer_m * grown)
-	_mat.set_shader_parameter("alpha", _peak * (1.0 - clampf((_age - BRIGHT_S) / (GONE_S - BRIGHT_S), 0.0, 1.0)))
+	var alpha_now := _peak * (1.0 - clampf((_age - BRIGHT_S) / (GONE_S - BRIGHT_S), 0.0, 1.0))
+	_size(_node, _outer_m, _age)
+	_mat.set_shader_parameter("alpha", alpha_now)
 	_mat.set_shader_parameter("heat", FlashGuard.whiten(0.7) if _age < BRIGHT_S * 0.5 else 0.0)
+	_echo.visible = _doubled and _age >= ECHO_S
+	if _echo.visible:
+		_echo.global_position = _node.global_position
+		_size(_echo, _outer_m * ECHO_SHARE, _age - ECHO_S)
+		_echo_mat.set_shader_parameter("alpha", alpha_now)
+
+
+func _size(node: MeshInstance3D, metres: float, since: float) -> void:
+	var grown := 1.0 if reduced_motion else lerpf(START_SHARE, 1.0, minf(since / GROW_S, 1.0))
+	node.basis = Basis.IDENTITY.scaled(Vector3.ONE * metres * grown)
