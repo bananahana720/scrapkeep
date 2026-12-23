@@ -451,6 +451,12 @@ static func juice(kind: String) -> Dictionary:
 static func impact(kind: String) -> Dictionary:
 	return IMPACT.get(kind, IMPACT_FALLBACK)
 
+
+## A gun round or thrown scrap: no stop, and nothing large drawn over the machine it lands on.
+static func is_light_hit(kind: String) -> bool:
+	return impact(kind).stop == "none"
+
+
 static func force_class(weight: float) -> Dictionary:
 	for row in FORCE_CLASS:
 		if weight <= float(row["upto"]):
