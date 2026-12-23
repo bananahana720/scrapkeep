@@ -54,21 +54,26 @@ func _run() -> void:
 	for i in 3:
 		await physics_frame
 	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	var zones := ParkRecipes.clear_zones(park)
 	for id: String in ROWS:
 		var node := game.find_child("Park_" + id, true, false) as Node3D
 		_t.check("%s is built" % id, node != null)
 		if node == null:
 			continue
+		var expected := PackedVector2Array()
+		for row: Dictionary in park["park_rows"]:
+			if String(row["id"]) == id:
+				expected = ParkRecipes.anchor_posts(row, zones)
 		var tall := float(ROWS[id]) + ParkRecipes.ANCHOR_SINK_M
-		var posts: Array = []
-		var seen := {}
-		for s: Dictionary in ParkRecipes.collider_shapes(node.get_node("Collider")):
-			var at: Vector3 = (s["global_transform"] as Transform3D).origin
-			var key := Vector2i(roundi(at.x * 10.0), roundi(at.z * 10.0))
-			if s["shape"] is ConvexPolygonShape3D and not seen.has(key):
-				seen[key] = true
-				posts.append(at)
-		_t.check("%s posts collide as hulls (%d posts)" % [id, posts.size()], posts.size() >= 4)
+		var shapes := ParkRecipes.collider_shapes(node.get_node("Collider"))
+		var posts := _hull_posts(shapes)
+		var missing := _missing_hull_posts(expected, posts)
+		_t.check("%s has a hull collider for every placed post (%d/%d, missing: %s)" % [id, posts.size(), expected.size(), str(missing)],
+			not expected.is_empty() and missing.is_empty() and posts.size() == expected.size())
+		if not posts.is_empty():
+			var drop_p: Vector3 = posts[posts.size() - 1]
+			var thinned := posts.filter(func(o: Vector3) -> bool: return o != drop_p)
+			_t.eq("%s planted: a post without a hull collider is caught" % id, _missing_hull_posts(expected, thinned).size(), 1)
 		var clear := 0
 		var blocked: Array = []
 		var axis_hits := 0
@@ -196,6 +201,26 @@ func _slide_rail(game, terrain, rail_origin: Vector3, fwd: Vector3, right: Vecto
 	var joints := int(floor(dist / 9.0))
 	var kept := (end_along / start_along) if start_along > 0.01 else 0.0
 	return {"hit": hit, "start": start_along, "end": end_along, "kept": kept, "max_loss": max_loss, "dist": dist, "joints": joints}
+
+
+func _hull_posts(shapes: Array) -> Array:
+	var posts: Array = []
+	var seen := {}
+	for s: Dictionary in shapes:
+		var at: Vector3 = (s["global_transform"] as Transform3D).origin
+		var key := Vector2i(roundi(at.x * 10.0), roundi(at.z * 10.0))
+		if s["shape"] is ConvexPolygonShape3D and not seen.has(key):
+			seen[key] = true
+			posts.append(at)
+	return posts
+
+
+func _missing_hull_posts(expected: PackedVector2Array, posts: Array) -> Array:
+	var missing: Array = []
+	for e: Vector2 in expected:
+		if not posts.any(func(p: Vector3) -> bool: return Vector2(p.x - e.x, p.z - e.y).length() < 0.2):
+			missing.append([snappedf(e.x, 0.1), snappedf(e.y, 0.1)])
+	return missing
 
 
 func _solid(space: PhysicsDirectSpaceState3D, p: Vector3) -> bool:
