@@ -1,5 +1,8 @@
 """Crown Warden pieces: crown_spire_left.glb & crown_spire_right.glb (8 x 40 x 15 m each).
 
+The stone and the crack in the shipped models come from tools/far_spire_halves.py, which cuts them anew and keeps the
+ladder and the cable made here. The _detail1 bolts are still wholly from this file. After a run of this file, run that one.
+
 Rebuilt Round 3:
   - ZERO embedded textures: exports clean shared slot names (`stone`, `strike_glass`,
     `cast_bronze`). The running game dresses `stone` with the Crown cliff material

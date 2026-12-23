@@ -50,6 +50,7 @@ func setup(world, needles: Array, jars := [], rests_on := []) -> void:
 		rod.setup(StrikeRig.NEEDLE, point)
 		_standing[point] = rod
 	carry = Strike.new(points)
+	carry.on_tick = _strikes_on_tick
 	carry.launched.connect(_on_thrown)
 	_machines = world.contraptions.get(world.ctx.flow.stage())
 	if _machines != null:
@@ -103,6 +104,12 @@ func _engage(stage: int) -> void:
 	relay.start(hand, carry, _world.terrain, _world.terrain.park_rows(stage))
 	if _world.warden_chunk_loose():
 		hand.receive_strike()
+
+
+# The hum keeps its length. It is the choice of the next needle that waits, for less than one tick.
+func _strikes_on_tick(hum_s: float, step_s: float) -> bool:
+	var tick = _world.ctx.get("work_tick")
+	return tick == null or not tick.going() or tick.until(hum_s) < hum_s + step_s
 
 
 func _relay_bolt(from: Vector3, to: Vector3) -> void:
@@ -231,6 +238,9 @@ func _lower_rails(delta: float, ball: Vector3) -> void:
 			continue
 		var a: Vector3 = rail.from
 		var b: Vector3 = rail.to
+		if not rail.has("lies"):
+			rail["lies"] = {"id": "needle_%d_%d" % [a.x, a.z], "kind": "rail", "from": a, "to": b, "width": 1.0, "floor": 14.0, "clear": false}
+			_world.ctx.events.rail_fell.emit(rail["lies"])
 		# Never insert a collision shape under the ball that just toppled it.
 		if ball.distance_to(Geometry3D.get_closest_point_to_segment(ball, a, b)) < 2.5:
 			continue
@@ -243,8 +253,7 @@ func _lower_rails(delta: float, ball: Vector3) -> void:
 		body.add_child(collider)
 		rail.rod.add_child(body)
 		body.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) * 0.5)
-		_world.ctx.events.rail_fell.emit({"id": "needle_%d_%d" % [a.x, a.z], "kind": "rail",
-			"from": a, "to": b, "width": 1.0, "floor": 14.0})
+		rail["lies"]["clear"] = true
 		_falling.remove_at(i)
 
 
