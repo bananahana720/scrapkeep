@@ -62,6 +62,8 @@ const ROLLING := 3.0
 const RISE_SECONDS := 1.2
 const SEAT_DROP := 26.0
 const FIRST_AFTER := 5.5
+# Coming in is no blow. Until then a ball rolling over a bolt of the first floor cracks nothing.
+const COMING_IN := 3.0
 const FIRST_LATEST := 9.0
 const HELP_AFTER := 20.0
 const CALL_SECONDS := 8.0
@@ -330,7 +332,8 @@ func target(i: int) -> Vector3:
 func ready(i: int) -> bool:
 	match current_floor():
 		1:
-			return leaves[i] == CRACK and hump.distance_to(target(i)) <= 8.0
+			# It has bitten once before its own floor can go, so nobody leaves here unwarned.
+			return landed >= 0.0 and leaves[i] == CRACK and hump.distance_to(target(i)) <= 8.0
 		2:
 			return leaves[i] == TORN and repairs.size() >= TEARS
 		3:
@@ -346,6 +349,7 @@ func strike(at: Vector3, slam: bool, speed: float) -> bool:
 	var old: int = leaves[i]
 	var ram := speed >= (8.0 if old == PATCH and not patch_holds else RAM_SPEED) and at.distance_to(target(i)) < 4.0
 	if not slam and (not ram or last_struck == i or lockout > 0.0):
+	ram = ram and (current_floor() != 1 or age >= COMING_IN)
 		return false
 	if ready(i) and (slam or (current_floor() != 1 and speed >= OPEN_SPEED)) and (current_floor() != 1 or hump.distance_to(at) <= 10.0):
 		leaves[i] = OPEN

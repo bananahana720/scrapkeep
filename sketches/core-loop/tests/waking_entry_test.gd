@@ -27,6 +27,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_seats()
+	_first_floor()
 	game = Game.new()
 	game.test_mode = true
 	root.add_child(game)
@@ -67,7 +68,7 @@ func _run() -> void:
 	var again := await _come_in(Vector3.RIGHT * 14.0, Vector3.RIGHT, true)
 	t.check("after a lost fight it comes in the same way", again.seen >= 0.0 and again.seen <= 2.0 and absf(again.mark - rows[5].mark) < 0.1 and again.id == "waking_bite",
 		"%.2f s, mark %.2f s against %.2f s" % [again.seen, again.mark, rows[5].mark])
-	t.check("every check was reached", t.checks == 10, "%d of 10" % t.checks)
+	t.check("every check was reached", t.checks == 19, "%d of 19" % t.checks)
 	game.free()
 	quit(t.verdict())
 
@@ -85,7 +86,36 @@ func _seats() -> void:
 	t.check("a seat lies ahead of every way in", rad_to_deg(worst) < 12.0 and nearest >= Floors.SEAT_AWAY, "%.1f degrees off at most, %.0f m at the nearest" % [rad_to_deg(worst), nearest])
 
 
-func _come_in(velocity: Vector3, look: Vector3, lost := false, bare := false) -> Dictionary:
+# The first floor cannot fall on the way in: rolling over a bolt while coming in cracks nothing,
+# and even a leaf slammed at once holds until the machine has bitten. --plant-open-early fails it.
+func _first_floor() -> void:
+	for hz in [60, 90, 120]:
+		var f := Floors.new()
+		var bolt := f.target(2)
+		f.arrive(-bolt, bolt.normalized() * 20.0, bolt)
+		for i in roundi(1.1 * hz):
+			f.tick(1.0 / hz, bolt)
+		t.check("landing on a bolt cracks nothing at %d Hz" % hz, not f.strike(bolt, false, 24.0) and f.leaves[2] == Floors.WHOLE)
+		t.check("a slam cracks it at once at %d Hz" % hz, f.strike(bolt, true, 0.0) and f.leaves[2] == Floors.CRACK)
+		if T.plant_active("--plant-open-early"):
+			f.landed = 0.0
+		var early := false
+		var bitten := -1.0
+		for i in 12 * hz:
+			f.last_struck = -1
+			f.lockout = 0.0
+			if f.landed < 0.0 or T.plant_active("--plant-open-early") and bitten < 0.0:
+				early = early or f.ready(2)
+			if f.tick(1.0 / hz, bolt) == "bite" and bitten < 0.0:
+				bitten = f.age
+			elif bitten >= 0.0 and f.ready(2):
+				break
+		t.check("the floor holds until the machine has bitten, and not long after at %d Hz" % hz,
+			not early and bitten > 0.0 and f.age - bitten < 2.0 and f.strike(bolt, true, 0.0) and f.opening == 2,
+			"bitten at %.1f s, ready at %.1f s, early %s" % [bitten, f.age, early])
+
+
+func _come_in(velocity: Vector3, look: Vector3, lost := false, bare := false, turned := 0.0) -> Dictionary:
 	game.flow.enter_stage(game.ctx.stages.last_of(2), Vector3.ZERO, false)
 	await physics_frame
 	game.ctx.camera.snap(look)
