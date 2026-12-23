@@ -16,7 +16,9 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const QUIET := 0.8
-const BREAKTHROUGH := 0.3
+# The leaves swing open behind the falling Warden. The water waits until the ride does.
+const BREAKTHROUGH := preload("res://src/world/park/dam_ride.gd").STILL
+const CLIMB := 1.27
 const STAGGER := 0.32
 
 const SPAN := "res://assets/models/park/flume_span.glb"
@@ -206,7 +208,7 @@ func reflect_surge(at: Vector3, velocity: Vector3) -> void:
 		return
 	var ahead := Vector3(velocity.x, 0, velocity.z).normalized()
 	_reflection.global_position = at + ahead * 7.0 + Vector3.UP * 3.0
-	_reflection.emission_energy = FlashGuard.emit(1.4) * smoothstep(BREAKTHROUGH, 0.8, _elapsed) * (1.0 - smoothstep(1.8, 3.5, _elapsed))
+	_reflection.emission_energy = FlashGuard.emit(1.4) * smoothstep(BREAKTHROUGH, BREAKTHROUGH + 0.5, _elapsed) * (1.0 - smoothstep(BREAKTHROUGH + 1.5, BREAKTHROUGH + 3.2, _elapsed))
 
 
 func _open_river(delta: float) -> void:
@@ -244,14 +246,13 @@ func _open_river(delta: float) -> void:
 		var fraction := smoothstep(start, start + OPEN_SECONDS, _elapsed)
 		var turn := Basis(Vector3.RIGHT, OPEN_RAD * lerpf(_start, 1.0, fraction))
 		leaves[k].transform = rests[k] * Transform3D(turn, Vector3.ZERO)
-	# The first wash comes down the apron while the drum is still
-	# falling. The climb starts behind it as the leaves swing clear.
+	# The first wash comes down the apron and the climb starts behind it.
 	if _elapsed >= BREAKTHROUGH and is_instance_valid(_water):
 		_water.visible = true
 		_surface.set_shader_parameter("front", (_elapsed - BREAKTHROUGH) * 97.0)
 		if previous < BREAKTHROUGH and is_instance_valid(sound):
 			sound.play_at("ride_sheet", _reflection.global_position, 5.0, 0.84, "SFX", "sluice_gush_roar")
-	var surge := QUIET + STAGGER + OPEN_SECONDS
+	var surge := BREAKTHROUGH + CLIMB
 	if _elapsed < surge:
 		return
 	openness = 1.0

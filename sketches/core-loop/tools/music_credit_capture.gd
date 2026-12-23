@@ -13,7 +13,6 @@ const Game := preload("res://src/game.gd")
 const MusicCredit := preload("res://src/presentation/music_credit.gd")
 const Radio := preload("res://src/core/radio.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const FieldTips := preload("res://src/ui/field_tips.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 
 const FIXTURE := "res://tests/fixtures/music_credit/marked"
@@ -58,7 +57,7 @@ func _hold() -> void:
 	deck.applied = _air
 	deck.cut_in = _cut_in
 	if _toast_up and _game.hud.toast_texts().is_empty():
-		_game.hud.toast(FieldTips.TIPS["cast"])
+		_game.hud.toast("A pick with a cast time spends nothing if a knock or a second press stops it.")
 
 
 func _frames(n: int) -> void:

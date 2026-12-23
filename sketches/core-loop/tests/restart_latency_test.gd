@@ -8,8 +8,7 @@ extends SceneTree
 # asserts the medians against the targets. A fourth process replays seed 11: the same seed must give
 # the same tick counts, run seed and ball pose at every control frame.
 #
-# What is timed. The clock starts on the call that triggers the event (flow.retry_stage(), the
-# result of holding R past Game.RESTART_HOLD, which the player holds before this clock starts; or
+# What is timed. The clock starts on the call that triggers the event (flow.retry_stage(); or
 # flow._finish_stage(), the end of the launch flight) and stops at the first physics tick after it
 # on which control is accepted: the flow is in play, the ball is not frozen and, on a stage, the
 # stage's terrain is built with the ball inside it (in the boss arena, the arena stands in for the
