@@ -51,6 +51,8 @@ func _run() -> void:
 		var at := ball + ahead * (AHEAD_M - 8.0)
 		YardMap.box(game, WALL, Vector3(at.x, ground.drop_point(at.x, at.z, 0.0).y + WALL.y * 0.5, at.z), null, atan2(ahead.x, ahead.z))
 		await physics_frame
+	# In the calm of the yard everybody may strike at once.
+	game.ctx.calm = false
 	# The hidden one comes first, so it also looks first.
 	var hidden := _put(game, ball + ahead * AHEAD_M)
 	var open := _put(game, ball + ahead * AHEAD_M + aside * (3.0 if T.plant_active("--plant-both-hidden") else APART_M))
