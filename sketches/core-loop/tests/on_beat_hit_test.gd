@@ -176,11 +176,14 @@ func _who_gets_two_rings(audio, fx) -> void:
 	await _next_beat()
 	vfx.hit_ring.clear()
 	var stomped: Array = [_target(), _target()]
-	# A ball that has rolled long runs hot, and its blow's ring takes the heat's amber.
+	# A ball that has rolled long runs hot, and its blow's ring takes the heat's amber. Off the beat: the beat's two
+	# rings are cream themselves.
+	_offset = 0.3
 	vfx.heat = 1.0
 	for enemy: Node3D in stomped:
 		_game.combat.strike(enemy, "stomp", 20.0)
 	vfx.heat = 0.0
+	_offset = -0.05
 	await _frames(1)
 	var cream := Color(Palette.LEDGER_CREAM, 1.0)
 	t.check("after a stomp the second machine's thin ring is cream, not the stomp's colour",
