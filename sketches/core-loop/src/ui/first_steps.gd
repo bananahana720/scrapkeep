@@ -108,7 +108,13 @@ func _can_teach_drive() -> bool:
 
 func core_open() -> bool:
 	var warden = game.flow.warden if is_instance_valid(game.flow.warden) else null
-	return warden != null and warden.has_method("staggered") and warden.staggered() and _machine() == null
+	return warden != null and warden.has_method("staggered") and warden.staggered() and _machine() == null and not _rolls_in(warden)
+
+
+# Whether the ball rolls into the open core by itself, so that nobody has to jump for it.
+func _rolls_in(warden) -> bool:
+	var driver = warden.get("mount_driver")
+	return driver != null and driver.has_method("rolls_in") and driver.rolls_in()
 
 
 # The Warden's driver, when the place's own machine is the fight and an open core asks for a ram.

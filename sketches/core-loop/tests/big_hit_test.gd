@@ -105,6 +105,7 @@ func _run() -> void:
 	await _check_warden_pulse()
 	await _check_crown_bolt()
 	await _check_brindle()
+	_check_a_warden_of_his_own()
 	_game.free()
 	quit(_t.verdict())
 
@@ -219,6 +220,24 @@ func _check_what_each_fight_costs() -> void:
 	_game.run.stage = held_stage
 	_game.flow.state = held_state
 	_t.eq("a harder run multiplies on top", _game.run.marked(1.3), DamageRule.marked(1.3 * _game.flow.hit_scale()))
+
+
+# `warden_hit` in a stage's row is for that stage's Warden alone: the other Wardens and every other machine on the way hit
+# as hard as before.
+func _check_a_warden_of_his_own() -> void:
+	for row: Dictionary in ParkDefs.DEFS:
+		_t.eq("stage %d: its Warden hits as his row says" % row["stage"], _game.combat.warden_spec(row["stage"])["hit_scale"], row.get("warden_hit", 1.0))
+	_t.eq("only the Flume's Warden has a cost of his own", ParkDefs.DEFS.filter(func(row: Dictionary) -> bool: return row.has("warden_hit")).map(func(row: Dictionary) -> int: return row["stage"]), [2])
+	var took: Array[float] = []
+	for kind: String in ["warden", "miniboss"]:
+		var machine = _spawn(kind)
+		machine.hit_player.connect(func(damage: float, _push: Vector3): took.append(damage))
+		for scale: float in [1.0, 1.6]:
+			machine.spec["hit_scale"] = scale
+			machine.deal_big_hit(Vector3.ZERO)
+	_t.eq("each blow was dealt", took.size(), 4)
+	_t.near("a Warden with 1.6 in his row hits 1.6 times as hard", took[1], took[0] * 1.6, 0.001)
+	_t.near("another machine does not read it", took[3], took[2], 0.001)
 
 
 # Each row lands one attack with its own push pointing along `dir`, through the

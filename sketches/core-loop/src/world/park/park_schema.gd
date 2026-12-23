@@ -145,6 +145,8 @@ const CANOPY_OPT_NUMS := ["sag", "sag_ramp_m", "end_lip_m", "end_slope", "gap_si
 # A landing curve (stamp "catch"): size[1] is the height of its edge; the slopes are rise over run at its foot and edge.
 # A butte with this field has one all the way round instead of its slope, and may say how far it reaches in ("side_m").
 const CATCH_FIELDS := {"drop": "n", "foot_slope": "n", "edge_slope": "n"}
+# A round bank inside a terrace (ParkStamps.bank_rise).
+const BANK_FIELDS := {"flat_m": "n", "round_m": "n", "slope": "n", "shelf": "n", "gap_from": "n", "gap_to": "n", "gap_ease": "n"}
 const SMASH_PIECES := ["warp_frame", "dye_vat", "wind_screen", "rope_spool", "cloth_line", "stone_basket", "deck_kite", "wheel_cover", "cage_rope", "capstan", "bitts", "windlass", "saggar_stack"]
 # Things to smash that stand in groups: "at" is [x, z, yaw] for each, and [x, z, yaw, y] for one that hangs. Optional:
 # "after" (how many must go before the group changes something, else all), "opens" (a park row whose hole they keep
@@ -1168,6 +1170,13 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 			var side = row["catch"]["side_m"]
 			if row["stamp"] != "butte" or not _is_num(side) or side <= 0.0 or side > minf(row["size"][0], row["size"][2]) * 0.5:
 				_add(out, id, "catch", "side_m belongs to a butte and fits inside it")
+	if row.has("bank"):
+		if row["stamp"] != "terrace":
+			_add(out, id, "bank", "a bank belongs to a terrace")
+		elif _fields(out, id, row["bank"], BANK_FIELDS):
+			for key: String in ["round_m", "slope", "gap_ease"]:
+				if float(row["bank"][key]) <= 0.0:
+					_add(out, id, "bank", "bank.%s needs to be above 0" % key)
 	if (row["stamp"] == "lay") != row.has("lay"):
 		_add(out, id, "lay", "the lay stamp and the lay field need each other")
 	elif row.has("lay") and _fields(out, id, row["lay"], ParkLay.FIELDS):
