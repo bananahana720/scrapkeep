@@ -20,10 +20,10 @@ export function surveyStates(root, { now = Date.now(), held } = {}) {
   const found = { old: [], young: [], used: [], kept: [] };
   if (!local) return found;
   const busy = held ?? inUse(local);
-  for (const dir of findStates(local)) {
-    const row = { dir, ...measureState(dir) };
-    if (existsSync(path.join(dir, KEPT_MARK))) found.kept.push(row);
-    else if (busy(dir)) found.used.push(row);
+  for (const state of findStates(local)) {
+    const row = { ...state, ...measureState(state.parts) };
+    if (row.parts.some((part) => existsSync(path.join(part, KEPT_MARK)))) found.kept.push(row);
+    else if (row.parts.some((part) => busy(part))) found.used.push(row);
     else if (now - row.newest < OLD_MS) found.young.push(row);
     else found.old.push(row);
   }
@@ -36,9 +36,10 @@ const total = (rows) =>
 export function statesClear(root, { yes = false, now, held } = {}) {
   const { old, young, used, kept } = surveyStates(root, { now, held });
   const lines = old.map(
-    (row) => `${gigabytes(row.bytes).padStart(9)}  ${path.relative(realpathSync(root), row.dir)}`,
+    (row) => `${gigabytes(row.bytes).padStart(9)}  ${path.relative(realpathSync(root), row.at)}`,
   );
-  if (yes) for (const row of old) rmSync(row.dir, { recursive: true, force: true });
+  const parts = old.flatMap((row) => row.parts);
+  if (yes) for (const part of parts) rmSync(part, { recursive: true, force: true });
   lines.push(
     `${yes ? "removed" : "old and unused"}: ${total(old)}`,
     `left alone: ${total(young)} under two hours old, ${total(used)} in use, ${total(kept)} kept on purpose`,

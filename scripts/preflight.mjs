@@ -415,8 +415,8 @@ export function checkStates(root, { limit = STATES_LIMIT, budgetMs = STATES_BUDG
   if (!local) return [];
   const deadline = Date.now() + budgetMs;
   let bytes = 0;
-  for (const dir of findStates(local)) {
-    bytes += measureState(dir, deadline).bytes;
+  for (const { parts } of findStates(local)) {
+    bytes += measureState(parts, deadline).bytes;
     if (bytes > limit || Date.now() >= deadline) break;
   }
   return bytes > limit

@@ -39,12 +39,20 @@ function entries(dir) {
   }
 }
 
+// quirk: a GPU baseline view holds its four folders beside its results, so only those four may go.
+const VIEW_FOLDERS = ["home", "config", "state", "data"];
+
 export function* findStates(dir, parent = "") {
   const list = entries(dir);
   if (list.some((entry) => entry.name === ".git")) return;
   const name = path.basename(dir);
   if ((STATE_NAME.test(name) || STATE_NAME.test(parent)) && shaped(dir)) {
-    yield dir;
+    yield { at: dir, parts: [dir] };
+    return;
+  }
+  if (existsSync(path.join(dir, "target.json")) && existsSync(path.join(dir, "data/godot"))) {
+    const parts = VIEW_FOLDERS.map((part) => path.join(dir, part)).filter((at) => existsSync(at));
+    yield { at: dir, parts };
     return;
   }
   for (const entry of list) {
@@ -53,10 +61,10 @@ export function* findStates(dir, parent = "") {
   }
 }
 
-export function measureState(dir, deadline = Infinity) {
+export function measureState(parts, deadline = Infinity) {
   let bytes = 0;
   let newest = 0;
-  const todo = [dir];
+  const todo = [...parts];
   while (todo.length && Date.now() < deadline) {
     const at = todo.pop();
     let stat;

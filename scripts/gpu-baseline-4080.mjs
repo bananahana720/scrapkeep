@@ -10,7 +10,7 @@ import { BUDGET, HORDE_SCENES } from "./frametime-check.mjs";
 import { isMain, parseCliArgs, REPO_ROOT, writeJsonAtomic } from "./lib/cli.mjs";
 import { isolatedXdgStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
 import { gitMetadata } from "./lib/git.mjs";
-import { keepAsked } from "./lib/run-state.mjs";
+import { claimState, settleState } from "./lib/run-state.mjs";
 
 const viewFailure = (message, sample) => Object.assign(new Error(message), { view: true, sample });
 const local = path.join(REPO_ROOT, "artifacts/local/gpu-baseline-4080");
@@ -425,7 +425,7 @@ async function capture(dir, spec, signal) {
   signal.throwIfAborted();
   const { command, args, env } = launch(dir);
   mkdirSync(env.XDG_CACHE_HOME, { recursive: true });
-  for (const key of STATE_DIRS) mkdirSync(path.join(dir, key), { recursive: true });
+  for (const key of STATE_DIRS) claimState(path.join(dir, key));
   writeJsonAtomic(path.join(dir, "target.json"), spec);
   const child = spawn(command, args, { env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
@@ -443,8 +443,7 @@ async function capture(dir, spec, signal) {
     const [code] = await once(child, "close");
     signal.throwIfAborted();
     const sample = viewOutcome(dir, spec, { code, log, timedOut: deadline.aborted });
-    if (!keepAsked())
-      for (const key of STATE_DIRS) rmSync(path.join(dir, key), { recursive: true, force: true });
+    for (const key of STATE_DIRS) settleState(path.join(dir, key));
     return sample;
   } finally {
     deadline.removeEventListener("abort", stop);

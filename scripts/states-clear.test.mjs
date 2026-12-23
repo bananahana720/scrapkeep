@@ -247,6 +247,9 @@ function checkout(dir) {
   writeFileSync(at("kept/state/.keep-state"), "");
   game(at("nested/state"));
   writeFileSync(at("nested/.git"), "gitdir: elsewhere\n");
+  game(at("gpu/view"));
+  writeFileSync(at("gpu/view/target.json"), "{}");
+  mkdirSync(at("gpu/view/home"));
   mkdirSync(at("source/state"), { recursive: true });
   writeFileSync(at("source/state/machine.gd"), "extends Node\n");
   age(local, 3);
@@ -260,16 +263,19 @@ describe("states:clear", () => {
     scratch((dir) => {
       const at = checkout(dir);
       const listed = statesClear(dir, { held: free });
-      assert.match(listed, /old and unused: 3 /);
+      assert.match(listed, /old and unused: 4 /);
+      assert.match(listed, /artifacts\/local\/gpu\/view\n/);
       assert.match(listed, /1 \(.*\) under two hours old.* 1 \(.*\) kept on purpose/);
       assert.match(listed, /artifacts\/local\/old\/state/);
       assert.ok(existsSync(at("old/state")));
 
       statesClear(dir, { yes: true, held: free });
-      for (const gone of ["old/state", "serve/home", "power/state/pylon-d1"])
+      for (const gone of ["old/state", "serve/home", "power/state/pylon-d1", "gpu/view/data"])
         assert.equal(existsSync(at(gone)), false, gone);
+      assert.equal(existsSync(at("gpu/view/home")), false);
       for (const stays of ["young/state", "kept/state", "nested/state", "source/state"])
         assert.ok(existsSync(at(stays)), stays);
+      assert.ok(existsSync(at("gpu/view/target.json")), "the results of the view stay");
     });
   });
 
@@ -293,7 +299,7 @@ describe("states:clear", () => {
       try {
         await Promise.all(holders.map((child) => once(child.stdout, "data")));
         const found = surveyStates(dir);
-        const used = found.used.map((row) => path.basename(path.dirname(row.dir))).sort();
+        const used = found.used.map((row) => path.basename(path.dirname(row.at))).sort();
         assert.deepEqual(used, ["old", "serve", "state"]);
         statesClear(dir, { yes: true });
         assert.ok(existsSync(at("old/state")));
