@@ -181,7 +181,8 @@ static func drive_accel(state, tuning, wish: Vector3, intent) -> Vector3:
 # then grows until the keys push across as hard as they ask, never harder than D alone. It belongs to W
 # on the ground: a push without a forward part stays the old one, and so does a fall.
 # `held` is level_way(). The angle to the travel is taken from above, so on any slope a look along the
-# path steers nothing, and the push then lies on the slope, square to the travel.
+# path steers nothing, and the push then lies on the slope, square to the travel. While a tight rope swings the
+# ball, the rope alone turns it: W by itself steers nothing, A and D do.
 static func side_push(state, tuning, wish: Vector3, held: Vector3, move: Vector2) -> Vector3:
 	if wish == Vector3.ZERO or move.y <= 0.0 or not state.grounded or not tuning.on("steer_at_speed"):
 		return Vector3.ZERO
@@ -201,7 +202,7 @@ static func side_push(state, tuning, wish: Vector3, held: Vector3, move: Vector2
 	# Straight up a wall the travel has no heading from above, so the push lets go on the way there.
 	var upright := minf(1.0, level.length() * 2.0)
 	var reach := move.length() * Tuning.STEER_KEY
-	var share := minf(1.0, move.y / reach) * lerpf(tuning.f("steer_look"), 1.0, minf(1.0, absf(move.x) / reach))
+	var share := minf(1.0, move.y / reach) * lerpf(tuning.f("steer_look") * (1.0 - state.swing), 1.0, minf(1.0, absf(move.x) / reach))
 	return n.cross(travel) * across * back * upright * share
 
 

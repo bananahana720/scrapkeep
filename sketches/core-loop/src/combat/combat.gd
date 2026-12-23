@@ -431,7 +431,7 @@ var churn
 var boils
 var spatial_hash := SpatialHash.new()
 var horde_pool := HordePool.new()
-var _cover := HordeCover.new()
+var view_cover := HordeCover.new()
 var lod_preset := DEFAULT_LOD_PRESET
 var horde_lod_enabled := true
 var horde_lod_threshold := HORDE_NEAR_CAP
@@ -767,7 +767,7 @@ func setup(ctx_ref) -> void:
 
 
 func _exit_tree() -> void:
-	_cover.clear()
+	view_cover.clear()
 	EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
 	AttackBudget.clear_spatial_query()
 	AttackBudget.reset_tree(get_tree())
@@ -824,7 +824,21 @@ func cache_enemy_dressing(kind: String, enemy: Node3D) -> void:
 		horde_pool.cache_dressing(kind, enemy.crowd_model_root())
 
 
+# Where this park keeps `kind` away from its landmark: `centre`, `radius` and who stands `instead`.
+func clear_ground(kind: String) -> Dictionary:
+	var radii: Dictionary = Roster.row(kind).get("clear_of_landmark", {})
+	if radii.is_empty() or ctx.terrain == null:
+		return {}
+	var map = ctx.terrain.map()
+	if map == null or not map.has_method("warden_spec") or not map.ok or not radii.has(map.title):
+		return {}
+	return {"centre": map.landmark, "radius": radii[map.title], "instead": Roster.row(kind)["stand_in"]}
+
+
 func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF, health_scale: float = 1.0, director_world := 0, rank := {}) -> Node3D:
+	var clear := clear_ground(kind)
+	if not clear.is_empty() and Vector2(at.x - clear["centre"].x, at.z - clear["centre"].z).length() < clear["radius"]:
+		kind = clear["instead"]
 	var enemy: Node3D
 	var reused_from_pool := false
 	var pooled := horde_pool.acquire_enemy(kind)
@@ -1326,7 +1340,7 @@ func _call_assist(at: Vector3, dealt: float) -> void:
 		effects.arc(ball, ball + dir * radius * 2.0, Palette.VERDIGRIS)
 	else:
 		effects.ring(at, radius, Palette.VERDIGRIS)
-	last_assist = {"id": row["id"], "name": row["name"], "word": row["word"], "cue": row["cue"], "at": at,
+	last_assist = {"id": row["id"], "name": row["name"], "cue": row["cue"], "at": at,
 		"radius": radius, "knock": power["knock"], "area": power["area"], "layers": power["layers"],
 		"hits": struck.size(), "mark": int(Companion.mark_of(heft)["mark"])}
 	companion_assisted.emit(last_assist)
@@ -1941,12 +1955,14 @@ func _process(_delta: float) -> void:
 		EnemyModelKit.set_ball_silhouette(ball, BallTuning.RADIUS, true)
 		var camera := get_viewport().get_camera_3d()
 		if camera != null:
-			_cover.present(_lod_candidates, camera.global_position, ball, BallTuning.RADIUS,
+			# The crowd list is empty while a fight is small, and its machines hide the ball too.
+			var bodies: Array = spatial_hash.all() if _lod_candidates.is_empty() else _lod_candidates
+			view_cover.present(bodies, camera.global_position, ball, BallTuning.RADIUS,
 				get_tree().get_nodes_in_group(HordeCover.HULL_GROUP))
 			return
 	else:
 		EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
-	_cover.clear()
+	view_cover.clear()
 
 
 func _physics_process(delta: float) -> void:
@@ -5963,7 +5979,7 @@ func _warn_no_director() -> void:
 func _watch_ball() -> void:
 	var player = ctx.player
 	var mounted: bool = player.kit.mounted
-	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage)
+	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage, ctx.flow != null and ctx.flow.big_fight_on())
 	player.set_hemmed_in(mounted and LandingBook.under_attack())
 	if not LandingBook.stopped() or (LandingBook.exit_open() and not mounted):
 		return
@@ -6139,6 +6155,7 @@ func warden_spec(stage: int) -> Dictionary:
 		"family": family,
 		"plating": float(def.get("warden_plating", fallback["warden_plating"])),
 		"hp": float(def.get("warden_hp", fallback["warden_hp"])),
+		"hit_scale": float(def.get("warden_hit", 1.0)),
 		"posture": def.get("posture", {}),
 	}
 
@@ -6629,8 +6646,7 @@ func _air_steer_wish() -> Vector3:
 	var intent = ctx.player.intent
 	if intent == null or intent.move.length_squared() < 0.02:
 		return Vector3.ZERO
-	var drive_basis: Basis = ctx.camera.drive_basis() if ctx.camera != null and ctx.camera.has_method("drive_basis") else Basis.IDENTITY
-	return BallRules.wish_direction(intent, drive_basis, ctx.player.state)
+	return BallRules.wish_direction(intent, ctx.player.drive_basis, ctx.player.state)
 
 
 func _on_grapple_released_w47() -> void:

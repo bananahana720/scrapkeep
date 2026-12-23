@@ -3,6 +3,8 @@ extends SceneTree
 # The three judges at the dam: their numbers, and that they stand before the ball is past.
 
 const Judges := preload("res://src/presentation/judges.gd")
+const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
+const PaintedNumber := preload("res://src/presentation/painted_number.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("judges_test")
@@ -17,6 +19,8 @@ func _run() -> void:
 	_every_number_can_be_painted()
 	_ready_in_time()
 	_a_ball_that_drops_back()
+	_the_real_way()
+	_read_from_the_water()
 	quit(_t.verdict())
 
 
@@ -38,7 +42,7 @@ func _verdicts() -> void:
 
 func _every_number_can_be_painted() -> void:
 	for number in Judges.TOP:
-		_t.check("%d has strokes" % number, Judges.STROKES.has(str(number)))
+		_t.check("%d has strokes" % number, PaintedNumber.STROKES.has(str(number)))
 
 
 func _judges() -> Judges:
@@ -87,3 +91,34 @@ func _a_ball_that_drops_back() -> void:
 	judges.step(0.1, 0.2)
 	_t.check("the pawl holds when the ball drops back", is_equal_approx(cover.rotation.x, held))
 	judges.free()
+
+
+# The Dam's own water: 147 m up its face, then 96 m on over the crest at 19 m/s until the park changes.
+func _the_real_way() -> void:
+	var from := Vector2(147.0, 96.0)
+	_t.eq("at the foot they have not begun", Judges.way_up(from, from), 0.0)
+	_t.check("at the top of the climb none of them is done", Judges.way_up(Vector2(0.0, 96.0), from) < Judges.SPANS[0].y)
+	var done := 0.0
+	var left := 96.0
+	while left > 0.0:
+		left -= 19.0 / 90.0
+		done += 1.0 / 90.0 if Judges.way_up(Vector2(0.0, left), from) >= 1.0 else 0.0
+	_t.check("all three stand a second and a half before the park changes", done >= 1.5, "%.2f s" % done)
+
+
+# Where the Dam has them, from the chase camera behind a ball in the middle of the stream or near its banks, as the ball
+# skims from the crest to the park's end: big enough to read, and in the picture.
+func _read_from_the_water() -> void:
+	var row := AmbientKinds.judges("park_dam")
+	var from := Vector2(row["from_m"][0], row["from_m"][1])
+	for lane: float in [0.0, 14.0, 30.0]:
+		for pace: float in [19.0, 24.0]:
+			var read := 0.0
+			var left := from.y
+			while left > 3.5:
+				left -= pace / 90.0
+				var depth: float = left + row["at"][1] + 7.7
+				var px: float = Judges.COVER_M * 2.0 * row["size"] / depth / tan(deg_to_rad(40.0)) * 540.0
+				var aside: float = (row["at"][0] - lane + Judges.APART_M * row["size"]) / depth / tan(deg_to_rad(40.0))
+				read += 1.0 / 90.0 if px >= 42.0 and aside < 16.0 / 9.0 and Judges.way_up(Vector2(0.0, left), from) >= 1.0 else 0.0
+			_t.check("%d m/s at x %d: all three can be read before the park changes" % [pace, lane], read >= 1.2, "%.2f s" % read)

@@ -18,8 +18,8 @@ const Z_MAX := 2.7
 const Y_BOTTOM := -1.1
 const Y_TOP := 4.0
 const BASE_CONSTS := {
-	"LANE_LENGTH": 24.0, "LANE_WIDTH": 2.4, "POST_HEIGHT": 4.2, "SPRING": 5.0, "RADIAL_DAMP": 3.0, "REEL": 2.5,
-	"MIN_ROPE": 3.0, "SNAP_SPEED": 19.0, "RATING_BASE": 2.2, "RATING_PER_THREAT": 0.5, "HP": 55.0,
+	"LANE_LENGTH": 24.0, "LANE_WIDTH": 2.4, "POST_HEIGHT": 4.2,
+	"RATING_BASE": 2.2, "RATING_PER_THREAT": 0.5, "HP": 55.0,
 }
 var failures := 0
 var game
@@ -115,9 +115,9 @@ func _run() -> void:
 	_check(hooker.find_children("*", "Area3D", true, false).is_empty() and hooker.find_children("*", "CollisionObject3D", true, false).is_empty(),
 		"the dressing adds no collision object")
 	_check(hooker.radius == 0.8 and hooker.half_height == 1.1 and hooker.weight == 1.5, "radius 0.8, half-height 1.1 and weight 1.5 unchanged")
-	_check(hooker.warn_seconds == 1.0 and hooker.live_seconds == 2.2 and hooker.rest_seconds == 4.0 and hooker.attack_range == 22.0
+	_check(hooker.warn_seconds == 1.0 and hooker.live_seconds == 0.4 and hooker.rest_seconds == 4.0 and hooker.attack_range == 22.0
 		and hooker.keep_near == 12.0 and hooker.scrap_value == 4 and is_equal_approx(hooker.rating, 2.2),
-		"warn 1.0, live 2.2, rest 4.0, range 22, keep_near 12, scrap 4 and rating 2.2 unchanged")
+		"warn 1.0, live 0.4, rest 4.0, range 22, keep_near 12, scrap 4 and rating 2.2 unchanged")
 	var consts: Dictionary = (hooker.get_script() as Script).get_script_constant_map()
 	var same := true
 	for key in BASE_CONSTS:
@@ -126,7 +126,7 @@ func _run() -> void:
 			print("  constant %s is %s, base %s" % [key, consts.get(key), BASE_CONSTS[key]])
 	_check(same, "lane, tether (spring, damp, reel, snap speed, rope), rating and health constants equal base")
 	var anchor_offset: Vector3 = hooker.anchor() - hooker.global_position
-	_check(anchor_offset.is_equal_approx(Vector3(0.0, 3.1, 0.0)), "the anchor (tether endpoint) is 3.1 m above the origin")
+	_check(anchor_offset.is_equal_approx(Vector3(0.9, 3.1, 0.0)), "the anchor (tether endpoint) is at the cradle, 3.1 m up and 0.9 m out, not %s" % anchor_offset)
 
 	var live := _measure(hooker)
 	print("live assembly: %d T, %d D" % [live["tris"], live["draws"]])

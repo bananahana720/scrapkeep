@@ -24,6 +24,7 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 #     bubble) and is left alone when the line runs out its time.
 # 14. For a second after a hit nothing new comes up; the call waits that second and then speaks.
 #
+# PLANT --plant-no-card -> [nobody speaks under the Warden's name card]
 # PLANT --plant-no-hit-hold -> [a call right after a hit waits]
 # PLANT --plant-hit-again -> [and speaks once the second is over]
 # smoke: timeout=180s
@@ -280,7 +281,15 @@ func _check() -> void:
 	_bubble._intros_played.clear()
 	var booked := voice.booked
 	var cut := voice.stopped
+	var flourish = _game.presentation.flourish
+	_game.presentation.audio = sound
+	if not T.plant_active("--plant-no-card"):
+		flourish.play("gate_warden_reveal")
+	_game.presentation.audio = voice
 	events.warden_sighted.emit(_game.run.stage)
+	_bubble._process(0.1)
+	_t.check("nobody speaks under the Warden's name card", voice.booked == booked and not _bubble.visible, "bubble '%s', booked %d (was %d)" % [_bubble.text, voice.booked, booked])
+	flourish.stop_all()
 	_bubble._process(0.1)
 	_t.check("the Warden's intro books the site crew's voice", _bubble._intro_showing and voice.booked == booked + 1 and voice.talking,
 		"bubble '%s', booked %d (was %d)" % [_bubble.text, voice.booked, booked])

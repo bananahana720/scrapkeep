@@ -5,6 +5,7 @@ const Palette := preload("res://src/core/palette.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const ShellBreak := preload("res://src/presentation/shell_break.gd")
 const ShellBurst := preload("res://src/presentation/shell_burst.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
@@ -665,7 +666,15 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 		flight.merge({"node": wheel, "turn": wheel.basis, "aabb": wheel.mesh.get_aabb(), "landed": false, "bounced": false})
 		node._pieces.append(flight)
 		node.rest = ROLL_REST
+	_open_round_ball(node)
 	return node
+
+
+# A piece may fly between the lens and the ball. Its paint opens there, as it did on the machine.
+static func _open_round_ball(wreckage: Node3D) -> void:
+	for view: MeshInstance3D in wreckage.find_children("*", "MeshInstance3D", true, false):
+		if not view is ShellBurst:
+			EnemyModelKit.wear(view)
 
 
 # One part of an older body on its own, off a machine that may still be alive.
@@ -738,6 +747,7 @@ static func fling_parts(rows: Array, parent: Node, direction: Vector3, land := C
 		first.burst = burst
 		first.dust = true
 		burst.fire(at, node._power, false, node._finish)
+	_open_round_ball(node)
 	return node
 
 

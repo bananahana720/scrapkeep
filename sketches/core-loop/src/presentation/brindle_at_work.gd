@@ -39,6 +39,8 @@ var _fight: Jobs.Fight
 var _foe := Vector3.INF
 var _looks_in := 0.0
 var _lamp: Node3D
+# Some of his furniture did not load.
+var _bare := false
 # Never freed with a stage: a light that goes with one takes the renderer down.
 var _lantern: OmniLight3D
 
@@ -74,14 +76,19 @@ func _enter(stage: int) -> void:
 	_met = false
 	if _row.is_empty() or AppShell.headless():
 		return
-	for path in _files():
+	for path in files(_row):
 		if ResourceLoader.exists(path):
 			BackgroundLoads.request(path)
 			_wanted.append(path)
 
 
-func _files() -> Array[String]:
-	return Figure.files() + FURNITURE[_row.job].files()
+# Everything he needs for the job of this row.
+static func files(row: Dictionary) -> Array[String]:
+	return Figure.files() + _furniture_files(row)
+
+
+static func _furniture_files(row: Dictionary) -> Array[String]:
+	return FURNITURE[row.job].files()
 
 
 func _leave() -> void:
@@ -121,7 +128,7 @@ func _process(delta: float) -> void:
 		move = mind.weighed(_weigh())
 	if move != "":
 		figure.play(move)
-	if move == mind.moves.rise and visible:
+	if move != "" and mind.state == "rise" and visible:
 		_tell()
 	if _walk != null:
 		_go_on(delta)
@@ -177,13 +184,25 @@ func _poll() -> void:
 	for path in _wanted:
 		got[path] = BackgroundLoads.take(path)
 	_wanted.clear()
-	if got.size() < _files().size() or got.values().has(null):
-		push_warning("brindle_at_work: his model, a texture or his furniture is missing")
+	put_to_work(_row, got)
+
+
+# What did not load. A failed load is an empty object, which Array.has(null) passes over and == null does not.
+static func _missing(got: Dictionary, wanted: Array[String]) -> Array[String]:
+	return wanted.filter(func(path: String): return got.get(path) == null)
+
+
+# got: what came of files(row), {path: resource}. Without some of his furniture he stands there with empty paws.
+func put_to_work(row: Dictionary, got: Dictionary) -> void:
+	_row = row
+	var gone := _missing(got, Figure.files())
+	if not gone.is_empty():
+		push_warning("Brindle is not at work, these files did not load: %s" % ", ".join(gone))
 		return
-	_stand(got)
-
-
-func _stand(got: Dictionary) -> void:
+	gone = _missing(got, _furniture_files(_row))
+	_bare = not gone.is_empty()
+	if _bare:
+		push_warning("Brindle stands there without his furniture, these files did not load: %s" % ", ".join(gone))
 	var ground: Callable = ctx.terrain.ground_callable(_stage)
 	var at: Vector2 = _row.at
 	var ahead: Vector2 = (_row.looks_at - at).normalized()
@@ -193,7 +212,7 @@ func _stand(got: Dictionary) -> void:
 	add_child(figure)
 	figure.build(got[Figure.MODEL], _art(got, Figure.ART, Figure.ART_KINDS))
 	var furniture
-	if _row.job == "scales":
+	if _row.job == "scales" and not _bare:
 		hut = Hut.new()
 		_fight = Jobs.Fight.new()
 		add_child(hut)
@@ -202,7 +221,7 @@ func _stand(got: Dictionary) -> void:
 		hut.write(0.0, _last_weight())
 		furniture = hut
 		place = hut.stand().global_transform
-	elif _row.job == "coal":
+	elif _row.job == "coal" and not _bare:
 		var coal := Coal.new()
 		coal.build(got[Coal.MODEL], _art(got, Coal.ART, PaintedProp.KINDS))
 		figure.add_child(coal)
@@ -212,7 +231,7 @@ func _stand(got: Dictionary) -> void:
 		heap.reparent(self)
 		heap.global_position = ground.call(behind.x, behind.y, 0.0)
 		furniture = coal
-	else:
+	elif not _bare:
 		var stand := Stand.new()
 		stand.build(got[Stand.MODEL], _art(got, Stand.ART, PaintedProp.KINDS))
 		stand.position = Vector3(0.0, 0.0, -float(job.ahead))
@@ -220,10 +239,11 @@ func _stand(got: Dictionary) -> void:
 		furniture = stand
 		place.basis = _along_ground(ground, place)
 	figure.global_transform = place
-	_lamp = furniture.lamp()
-	_light_up(_lamp.global_position, job.lamp)
-	for thing in job.held:
-		figure.hold(furniture.find_child(thing, true, false), job.held[thing])
+	if furniture != null:
+		_lamp = furniture.lamp()
+		_light_up(_lamp.global_position, job.lamp)
+		for thing in job.held:
+			figure.hold(furniture.find_child(thing, true, false), job.held[thing])
 	for view: GeometryInstance3D in figure.find_children("*", "GeometryInstance3D", true, false):
 		view.visibility_range_end = VIEW_END_M
 	_take_up_work()
@@ -264,9 +284,9 @@ func _art(got: Dictionary, path: String, kinds: Array) -> Dictionary:
 
 
 func _take_up_work() -> void:
-	if Jobs.JOBS[_row.job].get("free_paws", false):
+	if _bare or Jobs.JOBS[_row.job].get("free_paws", false):
 		figure.empty_handed(_hooked)
 	else:
 		figure.wear(_hooked)
-	mind = Jobs.Mind.new(Jobs.JOBS[_row.job]["hooked" if _hooked else "singed"], figure.lengths())
+	mind = Jobs.Mind.new(Jobs.BARE if _bare else Jobs.JOBS[_row.job]["hooked" if _hooked else "singed"], figure.lengths())
 	figure.play(mind.moves.work)

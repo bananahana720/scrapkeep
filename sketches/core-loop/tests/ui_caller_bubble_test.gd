@@ -7,6 +7,9 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const PrologueRows := preload("res://src/core/prologue_rows.gd")
+const PilotStory := preload("res://src/core/pilot_story.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 
 # The speech bubble with a caller on the line (moss_bubble.gd, caller_tile.gd): the caller's
 # plate stands at the bubble's left with the name on its tag, and the bubble holds the words.
@@ -20,15 +23,65 @@ const ClassDef := preload("res://src/core/class_def.gd")
 #   B7  Moss's counter talk after a call is his own bubble again: no plate, the tail to the edge.
 #   B8  clearing the line takes the plate with it.
 #   B9  a hushed call's plate stops babbling at once, and nobody is on the line once it is down.
+#   B11 the plate names the speaker, so no line in the game repeats that name or gives another one,
+#       and neither does the voice.
+#
+# PLANT --plant-other-name -> [B11 no line names its speaker beside the plate]
 # smoke: timeout=120s
 
-var _t := preload("res://tests/support/t.gd").new("ui_caller_bubble_test")
+const T := preload("res://tests/support/t.gd")
+
+var _t := T.new("ui_caller_bubble_test")
 var _game
 var _bubble
 
 
 func _initialize() -> void:
 	_run()
+
+
+func _clear() -> void:
+	_bubble._clear_line()
+
+
+# Every line as the bubble gets it: who speaks, and the line with the name before it.
+func _lines() -> Array:
+	var out := []
+	for row in LoreRows.ROWS + PrologueRows.ROWS + PrologueRows.for_world(2) + PrologueRows.for_world(3):
+		if row.get("kind", "exchange") == "field_note":
+			continue
+		var line := String(row["text"])
+		out.append([LoreRows.world_voice_of(row), "%s: %s" % [row["speaker"], line] if row.has("speaker") else line])
+	var calls: Array = LoreRows.CALLS + LoreRows.WORLD_CALLS + LoreRows.YARD_HANDOFFS
+	for axis in PilotStory.FOREMAN_AXES.values():
+		calls.append({"speaker": "mind", "text": axis["crown_lines"]})
+	for clue in PilotStory.PATCH_TRAIL.values():
+		calls.append({"speaker": "patch", "text": clue.get("call", [])})
+		for spots in clue.get("spots", {}).values():
+			calls.append({"speaker": "patch", "text": spots.map(func(spot): return spot["call"])})
+	# In a pair's line the one who is not flying speaks. Only its words matter here.
+	for pair in PilotStory.PAIRS.values():
+		for words in pair["field"]["variants"].values():
+			calls.append({"speaker": "patch", "text": words})
+	for row in calls:
+		for words in (row["text"] if row["text"] is Array else [row["text"]]):
+			out.append([row["speaker"], "%s: %s" % [LoreRows.SPEAKERS[row["speaker"]], words]])
+	if T.plant_active("--plant-other-name"):
+		out.append(["mind", "The Mind: Good evening."])
+	return out
+
+
+func _names_once() -> void:
+	var names: Array = LoreRows.SPEAKERS.values() + LoreRows.WORLD_SPEAKER_ALIASES.keys() + Worlds.BOSSES.values().map(func(boss): return boss["name"])
+	names += names.map(func(known): return String(known).trim_prefix("The "))
+	var named := func(words: String) -> bool: return names.any(func(known): return words.begins_with("%s:" % known))
+	var wrong := []
+	var lines := _lines()
+	for line in lines:
+		var shown: String = _bubble._seat_caller(line[0], line[1], 0.0)
+		if not _bubble.get_node("Caller").visible or named.call(shown) or named.call(LoreRows.spoken({"text": line[1]})):
+			wrong.append("%s: '%s'" % [LoreRows.SPEAKERS.get(line[0], "no plate"), shown])
+	_t.check("B11 no line names its speaker beside the plate", not lines.is_empty() and wrong.is_empty(), "%d lines, wrong %s" % [lines.size(), wrong])
 
 
 func _run() -> void:
@@ -44,7 +97,8 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	for i in 4:
 		await physics_frame
-	_bubble._clear_line()
+	_names_once()
+	_clear()
 	var tile = _bubble.get_node("Caller")
 	var label: Label = _bubble._label
 
@@ -81,7 +135,7 @@ func _run() -> void:
 	var crew_ok: bool = _bubble.caller() == "flume_crew" and label.text == "Morning. Mind the sluice." and _bubble.text == "Flume crew: Morning. Mind the sluice."
 	_bubble._exchange = []
 	_bubble._intro_queue = [{"intro_key": "test.brindle", "text": "Brindle: On schedule.", "waited": MossBubble.DOOR_S}]
-	_bubble._clear_line()
+	_clear()
 	# The run's own hello is still waiting for the cold open's card, and an intro waits behind
 	# a waiting hello (bubble_gives_way_test B2). The plate is this check's subject.
 	_bubble._hello_due = 0
@@ -103,7 +157,7 @@ func _run() -> void:
 
 	_bubble._present("moss", "I packed for either way.", 1.0)
 	var moss_up: bool = tile.visible and tile.hands() == "hatch"
-	_bubble._clear_line()
+	_clear()
 	_t.check("B8 clearing the line takes the plate with it", moss_up and not tile.visible and _bubble.caller() == "", "moss up %s, plate %s" % [moss_up, tile.visible])
 
 	_bubble._present("flume_crew", "Mind the sluice.", 3.0)

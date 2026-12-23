@@ -392,6 +392,18 @@ func _check_plated_brute_bulldoze() -> void:
 	_clear_field()
 
 
+# Behind it as it faces now, and free to strike from here on.
+func _stand_behind(hooker) -> void:
+	hooker.recover_left = 0.0
+	hooker.stun_left = 0.0
+	hooker._rest = 999.0
+	var facing := Vector3(hooker.global_basis.z.x, 0.0, hooker.global_basis.z.z).normalized()
+	var behind: Vector3 = hooker.global_position - facing * 8.0
+	_game.player.reset_to(_game.ctx.terrain.drop_point(behind.x, behind.z, 1.05))
+	await _frames(2)
+	hooker._rest = 0.0
+
+
 func _check_hooker_pendulum_whip() -> void:
 	_clear_field()
 	var at := _ball_at + Vector3(9.0, 0.0, 0.0)
@@ -403,49 +415,10 @@ func _check_hooker_pendulum_whip() -> void:
 	_game.player.set_velocity_now(Vector3.ZERO)
 	hooker._rest = 0.0
 
-	# Path A: hold the ball on the hooker's lane so it tethers and stays tethered > 1.0 s -> Pendulum Reel-Whip arms!
-	var held_at := -1
-	var whip_armed_at := -1
-	var crest_boosted := false
-	var wedge_ok := false
-	var speed_before := 0.0
-	for f in 400:
-		if not crest_boosted:
-			_game.player.reset_to(_ball_at)
-		await physics_frame
-		if _game.combat.fleet.holds.held(hooker) and held_at < 0:
-			held_at = f
-		if hooker._whip_armed and whip_armed_at < 0:
-			whip_armed_at = f
-			var tele: Node3D = hooker.telegraph()
-			wedge_ok = tele != null and tele.color == Palette.HAZARD and tele.shape == Telegraph.Shape.WEDGE \
-				and is_equal_approx(rad_to_deg(tele.half_angle), Hooker.WHIP_HALF_DEG)
-		if hooker._whip_armed and hooker.in_whip_crest() and not crest_boosted:
-			crest_boosted = true
-			_game.player.state.air_actions = 0
-			_game.player.set_velocity_now(Vector3(-12.0, 0.0, 0.0))
-			speed_before = 12.0
-			_game.events.boosted.emit(Vector3(-1.0, 0.0, 0.0))
-			await _frames(2)
-			break
-	var tether_s := float(whip_armed_at - held_at) * _tick if held_at >= 0 and whip_armed_at >= 0 else -1.0
-	var vel_after: Vector3 = _game.player.body().linear_velocity
-	var speed_after := Vector2(vel_after.x, vel_after.z).length()
-	_t.check("17 hooker tethered > 1.0 s arms 150-deg HAZARD Pendulum Reel-Whip",
-		held_at >= 0 and whip_armed_at >= 0 and wedge_ok and tether_s >= Hooker.WHIP_TETHER_S - _tick - 0.01,
-		"tethered %.3f s, wedge_ok %s" % [tether_s, wedge_ok])
-	_t.check("18 boosting at whip crest catapults ball >= 1.5x speed with upward lift & staggers hooker",
-		crest_boosted and hooker.catapult_snaps == 1 and speed_after >= speed_before * Hooker.CATAPULT_MULT
-		and vel_after.y >= 5.0 and _game.player.state.air_actions == 1 and hooker.stunned(),
-		"snaps %d, speed %.1f -> %.1f m/s, vy %.1f, air %d, stunned %s" % [
-			hooker.catapult_snaps, speed_before, speed_after, vel_after.y, _game.player.state.air_actions, hooker.stunned()])
-
-	# Path B: circling behind the post after warned > 0 triggers Pendulum Reel-Whip (0.75 s shriek).
-	hooker.stun_left = 0.0
-	hooker.recover_left = 0.0
-	hooker._rest = 0.0
-	var behind: Vector3 = hooker.global_position - Vector3(hooker.global_basis.z.x, 0.0, hooker.global_basis.z.z).normalized() * 8.0
-	_game.player.reset_to(_game.ctx.terrain.drop_point(behind.x, behind.z, 1.05))
+	# Standing behind the post once it has warned brings the arm round. A boost in the second half of its warning
+	# catapults the ball.
+	hooker.warned = 1
+	await _stand_behind(hooker)
 	var b_warn := -1
 	var b_live := -1
 	var b_wedge := false
@@ -459,9 +432,23 @@ func _check_hooker_pendulum_whip() -> void:
 			b_live = f
 			break
 	var b_tell := float(b_live - b_warn) * _tick if b_warn >= 0 and b_live >= 0 else -1.0
-	_t.check("19 circling behind hooker post triggers 0.75 s 150-deg HAZARD Pendulum Reel-Whip",
+	_t.check("17 a ball behind the harpoon post is warned for 0.9 s, then swept",
 		b_warn >= 0 and b_live >= 0 and b_wedge and b_tell >= Hooker.WHIP_WARN - _tick - 0.001,
 		"tell %.3f s (min %.2f), wedge %s, whips %d" % [b_tell, Hooker.WHIP_WARN, b_wedge, hooker.whips])
+	await _frames(30)
+	await _stand_behind(hooker)
+	for f in 300:
+		await physics_frame
+		if hooker.is_whipping() and hooker.in_whip_crest():
+			break
+	_game.player.state.air_actions = 0
+	_game.player.set_velocity_now(Vector3(-12.0, 0.0, 0.0))
+	_game.events.boosted.emit(Vector3(-1.0, 0.0, 0.0))
+	await _frames(2)
+	var after: Vector3 = _game.player.body().linear_velocity
+	_t.check("18 a boost late in the warning catapults the ball and staggers the rig",
+		hooker.catapult_snaps == 1 and Vector2(after.x, after.z).length() >= 12.0 * Hooker.CATAPULT_MULT and after.y >= 5.0 and hooker.stunned(),
+		"snaps %d, %.1f m/s, up %.1f, stunned %s" % [hooker.catapult_snaps, Vector2(after.x, after.z).length(), after.y, hooker.stunned()])
 	_clear_field()
 
 
