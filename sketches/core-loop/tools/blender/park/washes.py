@@ -88,7 +88,7 @@ RUST = ("8a5a44", "74503c", "9a6a50")
 IRON = "4a4e4c"
 PEBBLE = ("c4b490", "a69a82", "d4c4a0", "8f8470")
 FLAKE = ("a8725a", "c2a06c", "dccaa2", "8c5c46")
-BANNED = {"ff5a3c", "9dff3c", "8bf0d3", "e5a044", "b77843", "d9b44a"}
+BANNED = {"ff3420", "ff5a3c", "9dff3c", "8bf0d3", "e5a044", "b77843", "d9b44a"}
 
 FLUSH = 0.2
 PLATES_X = (0.26, 0.40)
