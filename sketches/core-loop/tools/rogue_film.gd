@@ -211,10 +211,11 @@ func _ride(way: Vector2, seconds: float) -> void:
 		last_body = rogue.global_position
 		var now: String = rogue.state_name() + ("" if rogue.attack == "" else ":" + rogue.attack)
 		if rogue.get("act") != null:
-			now = "%s c%d w%d f%d" % [String(rogue.Act.keys()[rogue.act]).to_lower(), rogue.catches, rogue.walls_hit, rogue.friends_hit]
+			now = String(rogue.Act.keys()[rogue.act]).to_lower()
+			now += " c%d w%d f%d" % [rogue.catches, rogue.walls_hit, rogue.friends_hit] if rogue.get("catches") != null else " has %d lying %d fetched %d" % [rogue.carries(), rogue.lying(), rogue.fetched]
 			now += " r%d" % rogue.good_rams
 		if rogue.get("act") != null:
-			var throwing: bool = rogue.act == rogue.Act.THROW
+			var throwing := _does(rogue, ["THROW", "FALL", "RUSH"])
 			if was_throwing and not throwing:
 				throws += 1
 				_note("throw %d %s, warned %.2f s, ball %.1f m from the middle" % [throws, "hit" if rogue.hits_landed > hits else "missed", warned, mark_off])
@@ -228,7 +229,7 @@ func _ride(way: Vector2, seconds: float) -> void:
 			if throwing:
 				if not was_throwing:
 					inside = 0
-				thrown = rogue.carries()
+				thrown = rogue.carries() if rogue.get("catches") != null else null
 			if is_instance_valid(thrown) and not thrown.is_dead() and thrown.global_position.distance_to(ball) < 1.0 + float(thrown.radius):
 				inside += 1
 			if since_throw >= AFTER_THROW_S and is_finite(since_throw):
@@ -236,11 +237,11 @@ func _ride(way: Vector2, seconds: float) -> void:
 				thrown = null
 				since_throw = INF
 			rolled = _speed() if throwing else rolled
-			if rogue.act == rogue.Act.LIFT or throwing:
+			if _does(rogue, ["LIFT", "TIP", "SEES"]) or throwing:
 				var mark: Node3D = rogue.telegraph()
 				warned = (warned if was_lifting else 0.0) + (dt if mark != null and mark.is_visible_in_tree() else 0.0)
-				mark_off = Vector2(mark.center.x - ball.x, mark.center.z - ball.z).length() if mark != null else mark_off
-			was_lifting = rogue.act == rogue.Act.LIFT or throwing
+				mark_off = Vector2(mark.center.x - ball.x, mark.center.z - ball.z).length() if mark != null and mark.get("center") != null else mark_off
+			was_lifting = _does(rogue, ["LIFT", "TIP", "SEES"]) or throwing
 			was_throwing = throwing
 		if rogue.get("off_by") != null:
 			var roped: bool = rogue.act in [rogue.Act.FLY, rogue.Act.STUCK]
@@ -252,7 +253,7 @@ func _ride(way: Vector2, seconds: float) -> void:
 			was = now
 			if rogue.get("act") != null and was.begins_with("leap") == false and now.begins_with("leap") == false and rogue.is_crowded(rogue.global_position):
 				_note("somebody stands within 12 m of it")
-			if rogue.get("act") != null and rogue.act == rogue.Act.OPEN:
+			if rogue.get("act") != null and _does(rogue, ["OPEN", "LOAD"]):
 				_note("opens %.1f m above the ball, %s" % [rogue.global_position.y - rogue.half_height - ball.y + 1.0,
 					"a ball gets there" if rogue.ball_can_come(rogue.global_position, ball) else "NO BALL GETS THERE"])
 			_note("%-14s hp %4.0f  gap %3.0f m  ball %2.0f m/s" % [now, rogue.hp, gap, _speed()])
@@ -300,6 +301,10 @@ func _note_jolt(ball: Vector3) -> void:
 		if gap < 9.0:
 			near += " %s %.1f m %s v %s" % [other.kind, gap, other.state_name() if other.has_method("state_name") else "", other.velocity.round()]
 	_note("JOLT %s to %.1f m/s, ball at %s, grounded %s:%s" % [by.round(), v.length(), ball.round(), _game.player.state.grounded, near if near != "" else " nobody near"])
+
+
+func _does(rogue: Node3D, acts: Array) -> bool:
+	return String(rogue.Act.keys()[rogue.act]) in acts
 
 
 func _idle(heading: Vector3, dt: float) -> void:

@@ -1,0 +1,465 @@
+extends "res://src/combat/rival.gd"
+
+# It rolls ahead of the ball with everything it has gathered on its back, and the more it
+# carries the slower it is. Every good ram makes it spill. It cannot leave a thing lying: it
+# turns round, rushes for it, and lies open while it loads. Chased for long, it tips a piece
+# of its load into the ball's way, and then has to go back for that one too. For a ball that
+# hardly rolls it comes back, drives round it with its whole pile, and lets a piece fall there.
+
+const HAUL := {
+	"holds": 8, "starts_with": 6, "spills": 1, "spills_open": 2,
+	# Its own speed as a share of the ball's: empty and full. Never under or over these.
+	"empty": 1.08, "full": 0.84, "slowest": 11.0, "fastest": 24.0, "gather_way": 14.0,
+	"ahead": 22.0, "too_far": 38.0, "waits": 0.7,
+	"looks_every": 0.15, "looks_m": 14.0, "turns": [0.0, 25.0, -25.0, 50.0, -50.0, 80.0, -80.0, 115.0, -115.0, 150.0, -150.0], "back_for": 1.5,
+	# Where its place tells it to run ahead to: from how far off the ball sends it, and how near is there.
+	"bolts_at": 70.0, "bolts_near": 5.0,
+	"wants_within": 60.0, "there": 3.5, "load_beats": 7.0, "eyes_beats": 2.0,
+	"rush_beats": 4.0, "rush_mps": 20.0, "rush_width": 5.0, "rush_longest": 3.5,
+	"tip_after": 3.2, "tip_beats": 4.0, "fall_beats": 1.5, "tip_radius": 5.5, "tip_near": 8.0, "tip_far": 40.0,
+	# Its own losses, so that it never seems tied to the ball: it takes a while to answer, slides
+	# in bends, and a full pile makes it lurch.
+	"answers": 6.0, "bend_costs": 0.35, "bend_turns": 2.2, "lurch_every": 2.7, "lurch_for": 0.45, "lurch_costs": 0.3, "lurch_from": 0.6,
+	"slow_ball": 5.0, "slow_for": 1.0, "show_round": 14.0, "show_mps": 12.0, "show_seconds": 5.0,
+	"lane_clear": 9.0, "hop_near": 1.9, "hop_apart": 0.5,
+	"leave_mps": 24.0, "leave_seconds": 5.0, "gone_metres": 120.0,
+}
+
+# What it has gathered: size, place on its own back, colour. The last one on is the first one off.
+const GOODS := [
+	{"size": Vector3(1.6, 0.9, 1.2), "at": Vector3(-0.7, 2.6, 0.6), "tint": Palette.SAND},
+	{"size": Vector3(1.2, 1.2, 1.2), "at": Vector3(0.9, 2.7, 0.4), "tint": Palette.VERDIGRIS},
+	{"size": Vector3(0.25, 1.7, 1.7), "at": Vector3(0.0, 3.4, -0.6), "tint": Palette.BRASS},
+	{"size": Vector3(1.0, 1.4, 0.9), "at": Vector3(-0.8, 3.6, 0.5), "tint": Palette.RUST},
+	{"size": Vector3(1.7, 0.5, 1.0), "at": Vector3(0.8, 3.6, 0.6), "tint": Palette.SAND},
+	{"size": Vector3(0.9, 0.9, 0.9), "at": Vector3(0.1, 4.3, 0.2), "tint": Palette.BRASS},
+	{"size": Vector3(1.3, 0.7, 0.7), "at": Vector3(-0.7, 4.7, 0.5), "tint": Palette.VERDIGRIS},
+	{"size": Vector3(0.7, 1.5, 0.7), "at": Vector3(0.6, 5.0, 0.3), "tint": Palette.RUST},
+]
+
+enum Act { WAIT, RUN, SEES, RUSH, LOAD, TIP, FALL, LEAVE, SHOW }
+
+const READS := {
+	Act.WAIT: State.STALK, Act.RUN: State.STALK, Act.SEES: State.WIND, Act.RUSH: State.STRIKE,
+	Act.SHOW: State.STALK, Act.LOAD: State.WEAK, Act.TIP: State.WIND, Act.FALL: State.STRIKE, Act.LEAVE: State.TURN,
+}
+
+var act := Act.WAIT
+var spilled := 0
+var fetched := 0
+
+var _lying: Array[Node3D] = []
+var _wants: Node3D
+var _way := Vector3.ZERO
+var _heads := Vector3.ZERO
+var _look_in := 0.0
+var _chased := 0.0
+var _speed := 0.0
+var _answers := 0.0
+var _rolls := 0.0
+var _slow_for := 0.0
+var _hopped := {}
+var _round := 1.0
+var _mark := Vector3.ZERO
+var _tipped: Node3D
+var _tip_from := Vector3.ZERO
+var _bolts := false
+var _there := false
+
+
+func _begin(next: int) -> void:
+	act = next as Act
+	_enter(int(READS[next]))
+	weight = WEIGHT_OPEN if is_weak() else WEIGHT
+	if is_weak():
+		weak_windows += 1
+		_open_up()
+
+
+func begin_act(next: int) -> void:
+	started = true
+	_arrive()
+	_begin(next)
+	if next == Act.TIP:
+		_commit_tip()
+	elif next == Act.SEES:
+		_commit_rush()
+
+
+func carries() -> int:
+	return _loose.size()
+
+
+func lying() -> int:
+	return _lying.size()
+
+
+func things() -> Array[Node3D]:
+	return _lying.duplicate()
+
+
+func look_for(thing: Node3D) -> void:
+	_wants = thing
+
+
+func spill(way: Vector3) -> Node3D:
+	return _let_fall(way)
+
+
+# How fast it can go for a ball at this speed: the fuller, the slower.
+func pace(ball_speed: float) -> float:
+	var share := lerpf(HAUL.empty, HAUL.full, clampf(float(carries()) / float(HAUL.holds), 0.0, 1.0))
+	return clampf(ball_speed * share, HAUL.slowest, HAUL.fastest)
+
+
+# A full pile sways, and for a moment at a time that costs it speed. By its own clock, so the same run sees the same.
+func lurches() -> bool:
+	return float(carries()) >= float(HAUL.lurch_from) * float(HAUL.holds) and fmod(_rolls, float(HAUL.lurch_every)) < float(HAUL.lurch_for)
+
+
+func _physics_process(delta: float) -> void:
+	_update_flash(delta)
+	_pose(delta)
+	if not _in_play() or not is_instance_valid(target):
+		_move(delta, Vector3.ZERO)
+		return
+	_clock += delta
+	_watch(delta)
+	_answers = move_toward(_answers, target.planar_velocity().length(), float(HAUL.answers) * delta)
+	_slow_for = _slow_for + delta if target.planar_velocity().length() < float(HAUL.slow_ball) else 0.0
+	_lying = _lying.filter(func(thing) -> bool: return is_instance_valid(thing))
+	_hop_aside(delta)
+	match act:
+		Act.WAIT: _step_wait(delta)
+		Act.RUN: _step_run(delta)
+		Act.SEES: _step_sees(delta)
+		Act.RUSH: _step_rush(delta)
+		Act.LOAD: _step_load(delta)
+		Act.TIP: _step_tip(delta)
+		Act.FALL: _step_fall(delta)
+		Act.LEAVE: _step_leave(delta)
+		Act.SHOW: _step_show(delta)
+
+
+# It stands there with its pile to be seen. Where its place has a floor to fight on it runs ahead to that
+# before the ball comes too near, loses a piece as it brakes, and is found loading it.
+func _step_wait(delta: float) -> void:
+	var to := _floor_to_reach()
+	_bolts = _bolts or (to != Vector3.ZERO and _flat_to_ball().length() <= float(HAUL.bolts_at))
+	if _bolts and not _there and to.length() <= float(HAUL.bolts_near):
+		_there = true
+		_wants = _let_fall(_heads * 4.0 + Vector3.UP * 4.0)
+	var goes := _bolts and not _there
+	_drive(delta, to.normalized() if goes else Vector3.ZERO, float(HAUL.fastest) if goes else 0.0)
+	if started:
+		_arrive()
+		_begin(Act.LOAD if _there and is_instance_valid(_wants) else Act.RUN)
+
+
+func _floor_to_reach() -> Vector3:
+	if not place.has("runs_to"):
+		return Vector3.ZERO
+	return Vector3(float(place.runs_to[0]) - global_position.x, 0.0, float(place.runs_to[1]) - global_position.z)
+
+
+# --- it runs ahead ---
+
+func _step_run(delta: float) -> void:
+	var gap := _flat_to_ball().length()
+	var speed := pace(_answers)
+	if _is_ahead():
+		speed *= float(HAUL.waits) if gap > float(HAUL.too_far) else 1.0
+	elif gap > float(HAUL.too_far):
+		speed = HAUL.fastest
+	_drive(delta, _away(), speed)
+	_chased = _chased + delta if gap < float(HAUL.tip_far) else 0.0
+	_wants = _nearest_lying()
+	if _wants != null and _clock >= float(HAUL.eyes_beats) * beat() and ball_in_reach() and _lane_is_clear():
+		begin_act(Act.SEES)
+	elif _wants == null and _slow_for >= float(HAUL.slow_for):
+		_round = 1.0 if attacks % 2 == 0 else -1.0
+		_begin(Act.SHOW)
+	elif _chased >= float(HAUL.tip_after) and carries() > 1 and gap > float(HAUL.tip_near) and gap < float(HAUL.tip_far):
+		begin_act(Act.TIP)
+
+
+func _is_ahead() -> bool:
+	return target.planar_velocity().dot(-_flat_to_ball()) >= 0.0
+
+
+# Ahead of the ball the way it rolls, and beside that line rather than on it.
+func _away() -> Vector3:
+	var v: Vector3 = target.planar_velocity()
+	var way := v.normalized() if v.length() > 4.0 else -_flat_to_ball().normalized()
+	var goal := _kept(_ball() + way * (float(HAUL.ahead) + v.length() * 0.5))
+	var to := goal - global_position
+	to.y = 0.0
+	# Already past that: straight on, never back through the ball.
+	return to.normalized() if to.dot(way) > 0.0 and to.length() > 2.0 else way
+
+
+# Inside the floor its place gives it, once the fight is on.
+func _kept(spot: Vector3) -> Vector3:
+	if place.has("keeps_x"):
+		spot.x = clampf(spot.x, float(place.keeps_x[0]), float(place.keeps_x[1]))
+	if started and place.has("starts_past_z"):
+		spot.z = maxf(spot.z, float(place.starts_past_z))
+	if started and place.has("ends_past_z"):
+		spot.z = minf(spot.z, float(place.ends_past_z))
+	return spot
+
+
+# Drives that way, or as near to it as the ground lets a wheel go. It gathers speed and loses it, it never jumps.
+func _drive(delta: float, way: Vector3, speed: float) -> void:
+	_look_in -= delta
+	if way == Vector3.ZERO:
+		_way = Vector3.ZERO
+	elif _look_in <= 0.0:
+		_look_in = float(HAUL.looks_every)
+		_way = _open_way(way)
+	# It slides on the way it was going and comes round late. The sharper the bend, the more speed it costs.
+	if _heads == Vector3.ZERO:
+		_heads = -global_basis.z
+	var bend := 0.0
+	if _way != Vector3.ZERO:
+		var off := _heads.signed_angle_to(_way, Vector3.UP)
+		bend = clampf(absf(off) / (PI * 0.5), 0.0, 1.0)
+		_heads = _heads.rotated(Vector3.UP, clampf(off, -float(HAUL.bend_turns) * delta, float(HAUL.bend_turns) * delta))
+	var want := speed * (1.0 - bend * float(HAUL.bend_costs)) * (1.0 - float(HAUL.lurch_costs) if lurches() else 1.0)
+	_speed = move_toward(_speed, want if _way != Vector3.ZERO else 0.0, float(HAUL.gather_way) * delta)
+	_rolls += delta if _speed > 1.0 else 0.0
+	_move(delta, _heads * _speed)
+	_roll = wrapf(_roll + _speed * delta / WHEEL_RADIUS, 0.0, TAU)
+
+
+func _open_way(way: Vector3) -> Vector3:
+	for degrees in HAUL.turns:
+		var turned := way.rotated(Vector3.UP, deg_to_rad(float(degrees)))
+		var spot := global_position + turned * float(HAUL.looks_m)
+		if _kept(spot).is_equal_approx(spot) and ball_can_come(spot, global_position):
+			# At the end of its floor it comes round for good, or it would only shake there.
+			_look_in = float(HAUL.back_for) if absf(float(degrees)) > 90.0 else _look_in
+			return turned
+	return Vector3.ZERO
+
+
+# --- what lies there it has to have ---
+
+func _nearest_lying() -> Node3D:
+	var best: Node3D = null
+	var least := float(HAUL.wants_within)
+	for thing in _lying:
+		var gap := global_position.distance_to(thing.global_position)
+		if gap < least and _kept(thing.global_position).is_equal_approx(thing.global_position):
+			least = gap
+			best = thing
+	return best
+
+
+# Its lane never begins under the ball: with the ball that close it drives on first.
+func _lane_is_clear() -> bool:
+	return _flat_to_ball().length() >= float(HAUL.lane_clear) + radius
+
+
+# It has seen it: the lane it will rush along is marked, and it stands there with its engine up.
+func _commit_rush() -> void:
+	attack = "haul"
+	var to := _wants.global_position - global_position
+	to.y = 0.0
+	var heading := to.normalized() if to.length() > 0.5 else -global_basis.z
+	AttackBudget.claim(self, float(HAUL.rush_beats) * beat() + float(HAUL.rush_longest))
+	_commit_lane(Threat.Type.LANE, global_position, heading, to.length() + 2.0, float(HAUL.rush_width), 5.0)
+	_book()
+	_hits_this_strike = 0
+
+
+func _book() -> void:
+	_facts_manage(telegraph())
+	if not _atk.is_empty():
+		_atk["row"] = String(ATTACK_IDS[attack])
+
+
+func _step_sees(delta: float) -> void:
+	_drive(delta, Vector3.ZERO, 0.0)
+	_fill(_clock / (float(HAUL.rush_beats) * beat()))
+	if _clock >= float(HAUL.rush_beats) * beat():
+		_begin(Act.RUSH)
+		_facts_phase(PHASE_STRIKE)
+
+
+func _step_rush(delta: float) -> void:
+	var lane := telegraph()
+	if not is_instance_valid(_wants) or lane == null:
+		_done()
+		_begin(Act.RUN)
+		return
+	var to := _wants.global_position - global_position
+	to.y = 0.0
+	_speed = move_toward(_speed, float(HAUL.rush_mps), float(HAUL.gather_way) * 2.0 * delta)
+	_move(delta, lane.dir * _speed)
+	if _hits_this_strike == 0 and _flat_to_ball().length() <= radius + 1.6 and lane.contains(_ball()):
+		# It pushes the ball out of its lane, never along it and never back.
+		var side: Vector3 = lane.dir.cross(Vector3.UP)
+		_land(side if side.dot(_flat_to_ball()) >= 0.0 else -side)
+	if to.length() <= float(HAUL.there) or to.dot(lane.dir) <= 0.0 or _clock >= float(HAUL.rush_longest):
+		_done()
+		_speed = 0.0
+		_begin(Act.LOAD if to.length() <= float(HAUL.there) * 2.0 else Act.RUN)
+
+
+func _done() -> void:
+	_clear_telegraph()
+	_facts_end(false)
+
+
+# It loads and has eyes for nothing else. Hit meanwhile, it spills more than it picked up.
+func _step_load(delta: float) -> void:
+	_drive(delta, Vector3.ZERO, 0.0)
+	if not _had_its_chance(delta, float(HAUL.load_beats) * beat()):
+		return
+	if is_instance_valid(_wants) and carries() < int(HAUL.holds):
+		_lying.erase(_wants)
+		_wants.queue_free()
+		_wants = null
+		_put_on()
+		fetched += 1
+	_chased = 0.0
+	_begin(Act.RUN)
+
+
+func _put_on() -> void:
+	var good: Dictionary = GOODS[carries()]
+	_loose.append(_box(good.size, good.at, _dress_painted(Palette.solid(good.tint), 1.6)))
+
+
+# --- a ball that hardly rolls ---
+
+# Round and round it goes with its whole pile. Then a piece falls off where the ball can get at it, and it wants that back.
+func _step_show(delta: float) -> void:
+	var out := -_flat_to_ball()
+	out = out.normalized() if out.length() > 0.5 else Vector3.BACK
+	var off := (_flat_to_ball().length() - float(HAUL.show_round)) / float(HAUL.show_round)
+	var way := (out.cross(Vector3.UP) * _round - out * clampf(off, -1.0, 1.0)).normalized()
+	_drive(delta, way, float(HAUL.show_mps))
+	if _way == Vector3.ZERO:
+		_round = -_round
+	if _slow_for == 0.0:
+		_begin(Act.RUN)
+	elif _clock >= float(HAUL.show_seconds) and _flat_to_ball().length() < float(HAUL.show_round) * 1.6:
+		attacks += 1
+		if carries() > 1:
+			_let_fall(-out * 5.0 + Vector3.UP * 5.0)
+		_begin(Act.RUN)
+
+
+# --- it tips a piece into the ball's way ---
+
+func _commit_tip() -> void:
+	attack = "dump"
+	var seconds := (float(HAUL.tip_beats) + float(HAUL.fall_beats)) * beat()
+	AttackBudget.claim(self, seconds)
+	_mark = _commit_ring(Threat.Type.PROJECTILE, PackPressure.predict(target, seconds), float(HAUL.tip_radius), 5.0, Palette.HAZARD).center
+	_book()
+
+
+# It drives on while it tips: whoever chases it is not let go for that.
+func _step_tip(delta: float) -> void:
+	_drive(delta, _away(), pace(_answers))
+	var winds := float(HAUL.tip_beats) * beat()
+	_fill(_clock / (winds + float(HAUL.fall_beats) * beat()))
+	_tip = minf(1.0, _clock / winds) * 0.7
+	if _clock < winds:
+		return
+	_tipped = _let_fall(Vector3.ZERO)
+	_tip_from = _tipped.global_position if _tipped != null else global_position
+	_begin(Act.FALL)
+	_facts_phase(PHASE_STRIKE)
+
+
+func _step_fall(delta: float) -> void:
+	_drive(delta, _away(), pace(_answers))
+	var t := clampf(_clock / (float(HAUL.fall_beats) * beat()), 0.0, 1.0)
+	_tip = (1.0 - t) * 0.7
+	if is_instance_valid(_tipped):
+		_tipped.global_position = _tip_from.lerp(_mark, t) + Vector3.UP * sin(PI * t) * 6.0
+	if t < 1.0:
+		return
+	var ring := telegraph()
+	if ring != null and ring.contains(_ball()):
+		_land(way_off(_mark))
+	_done()
+	_tipped = null
+	_chased = 0.0
+	_begin(Act.RUN)
+
+
+# --- it spills ---
+
+# The last thing it put on comes off and stays lying where it falls. A thing has no body: no ball is stopped by it.
+func _let_fall(way: Vector3) -> Node3D:
+	if _loose.is_empty():
+		return null
+	var good: MeshInstance3D = _loose.pop_back()
+	var thing := Scrap.throw_off(world_root, terrain, good.mesh, good.material_override, good.global_transform, way)
+	good.queue_free()
+	_lying.append(thing)
+	return thing
+
+
+# What lies there has no body and is still no ghost: rolled through, it hops aside and clanks.
+func _hop_aside(delta: float) -> void:
+	for id in _hopped.keys():
+		_hopped[id] -= delta
+		if _hopped[id] <= 0.0:
+			_hopped.erase(id)
+	for thing in _lying:
+		if thing == _tipped or _hopped.has(thing.get_instance_id()):
+			continue
+		var off: Vector3 = thing.global_position - _ball()
+		if off.length() > float(HAUL.hop_near):
+			continue
+		off.y = 0.0
+		var v: Vector3 = target.planar_velocity()
+		var side := off - v.normalized() * off.dot(v.normalized())
+		side = side.normalized() if side.length() > 0.1 else v.normalized().cross(Vector3.UP)
+		thing.hop(side * (3.0 + v.length() * 0.2) + Vector3.UP * 5.0)
+		_hopped[thing.get_instance_id()] = float(HAUL.hop_apart)
+		clanked.emit(thing.global_position)
+
+
+func _tear_off(way: Vector3) -> void:
+	for i in int(HAUL.spills_open if is_weak() else HAUL.spills):
+		if _let_fall(way.rotated(Vector3.UP, 0.5 * i)) != null:
+			spilled += 1
+
+
+# A good ram ends whatever it was about to do: it looks for what it lost.
+func _rammed_well() -> void:
+	if act == Act.LOAD or act == Act.LEAVE:
+		return
+	_clear_telegraph()
+	_facts_end(true)
+	_tipped = null
+	_tip = 0.0
+	_begin(Act.RUN)
+
+
+# --- it gets away ---
+
+func _start_leaving() -> void:
+	_clear_telegraph()
+	_facts_end(true)
+	_tip = 0.0
+	_begin(Act.LEAVE)
+
+
+func _step_leave(delta: float) -> void:
+	_drive(delta, _away(), float(HAUL.leave_mps))
+	if _clock >= float(HAUL.leave_seconds) or _flat_to_ball().length() > float(HAUL.gone_metres):
+		_gone()
+
+
+func _build_body() -> void:
+	super._build_body()
+	for i in int(HAUL.starts_with):
+		_put_on()

@@ -27,6 +27,16 @@ static func throw_off(root: Node, terrain, piece: Mesh, material: Material, from
 	return made
 
 
+# Something rolled through it: it hops that way and comes to lie again.
+func hop(way: Vector3) -> void:
+	_way = way
+	_turn = Vector3(way.z, way.length() * 0.3, -way.x) * 0.4
+
+
+func step_sim(delta: float) -> void:
+	_physics_process(delta)
+
+
 func _physics_process(delta: float) -> void:
 	_age += delta
 	if _age >= LIES_S:
