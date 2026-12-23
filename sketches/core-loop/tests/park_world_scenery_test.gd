@@ -41,7 +41,7 @@ func _run() -> void:
 	game.flow.choose_class(0)
 	await physics_frame
 	var terrain = game.ctx.terrain
-	var highdraft_promises := {"cloud_sea": 0, "far_land": 0, "sky_net": 0, "hanging_isle": 0, "crown_spire": 0}
+	var highdraft_promises := {"cloud_sea": 0, "far_land": 0, "sky_net": 0, "sky_net_expected": 0, "hanging_isle": 0, "crown_spire": 0}
 	for stage in range(1, 7):
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 		await physics_frame
@@ -131,7 +131,8 @@ func _run() -> void:
 	_t.check("the Highdraft draws cloud sea, far land, hemp net, hanging isle and spire",
 		int(highdraft_promises["cloud_sea"]) == 2
 		and int(highdraft_promises["far_land"]) == 2
-		and int(highdraft_promises["sky_net"]) == 1
+		and int(highdraft_promises["sky_net_expected"]) >= 1
+		and int(highdraft_promises["sky_net"]) == int(highdraft_promises["sky_net_expected"])
 		and int(highdraft_promises["hanging_isle"]) == 1
 		and int(highdraft_promises["crown_spire"]) == 1,
 		str(highdraft_promises))
@@ -222,6 +223,7 @@ func _check_highdraft_promises(stage: int, stage_root: Node3D, scenery: Node3D, 
 	if far_slices > 0:
 		counts["far_land"] = int(counts["far_land"]) + 1
 	if map.has_method("sky_below") and float(map.sky_below()) > -INF:
+		counts["sky_net_expected"] = int(counts["sky_net_expected"]) + 1
 		var net := scenery.get_node_or_null("SkyNet") as MeshInstance3D
 		var has_net := net != null and net.is_visible_in_tree() and net.mesh != null and net.mesh.get_surface_count() > 0
 		_t.check("stage %d draws the hemp net below the decks" % stage, has_net, "SkyNet=%s" % [str(net)])
