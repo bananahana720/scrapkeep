@@ -1799,6 +1799,7 @@ func _step_director(delta: float) -> void:
 			enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
 			if spawn.has("tag"):
 				enemy.set_meta("called_by", spawn["tag"])
+				director.note_landed(spawn["tag"])
 			if spawn.has("home"):
 				var hid := String(spawn["home"])
 				track_home_enemy(enemy, hid)

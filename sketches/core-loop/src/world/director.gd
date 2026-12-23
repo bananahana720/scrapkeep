@@ -144,6 +144,7 @@ var _rises: Array[int] = []
 var _spike_time := 0.0
 var _pack_seq := 0
 var _arrivals_made := 0
+var _landed := {}
 var _elite_packs_made := 0
 var all_packs_elite := false
 var _next_pack := {}
@@ -396,6 +397,15 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 
 func on_the_way(tag: String) -> int:
 	return arrivals.filter(func(a: Dictionary) -> bool: return a.get("tag", "") == tag).size()
+
+
+# How many machines called under this tag have come down. One that was broken since counts too: it did come.
+func landed(tag: String) -> int:
+	return int(_landed.get(tag, 0))
+
+
+func note_landed(tag: String) -> void:
+	_landed[tag] = landed(tag) + 1
 
 
 # Machines without a tag are the park's own, and nobody calls those off.
