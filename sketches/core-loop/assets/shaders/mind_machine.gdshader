@@ -21,7 +21,8 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform sampler2DArray mind_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray mind_nr : filter_linear_mipmap_anisotropic, repeat_enable;
 // 0=mn_iron, 1=mn_brass, 2=mn_enamel, 3=mn_oiled_iron, 4=mn_leather, 5=mn_cuff_band,
-// 6=mn_guide, 7=mn_sign_plate, 8=mn_sign_bar, 9=hall_ashlar_bank, 10=hall_rib_iron, 11=mn_weak_green
+// 6=mn_guide, 7=mn_sign_plate, 8=mn_sign_bar, 9=hall_ashlar_bank, 10=hall_rib_iron,
+// 11=mn_weak_green, 12=mn_lamp_dead
 uniform int slot_mode = 0;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float dim_factor = 1.0;
@@ -64,6 +65,7 @@ void fragment() {
 	vec3 albedo = vec3(0.35);
 	float rough = 0.55;
 	float metal = 0.25;
+	float spec = 0.5;
 	float ao = 1.0 - oil * 0.35;
 	vec3 n_map = vec3(0.5, 0.5, 1.0);
 	float n_depth = 0.32;
@@ -95,12 +97,13 @@ void fragment() {
 		n_map = skin.rgb;
 		n_depth = 0.14;
 	} else if (slot_mode == 2) {
-		// Smooth calm chalky cream vitreous enamel (sRGB ~222,213,192); zero blocky bricks or hash squares!
+		// Calm matte chalky cream enamel: hardly any specular so direct sun NEVER burns out the dial!
 		vec4 nr = texture(mind_nr, vec3(UV * 0.55, 1.0));
-		float gentle = clamp((nr.a - 0.5) * 0.05, -0.025, 0.025);
-		albedo = vec3(0.73, 0.67, 0.56) * tint.rgb * (1.0 + gentle);
-		rough = clamp(0.28 + gentle * 2.0, 0.22, 0.36);
-		metal = 0.04;
+		float gentle = clamp((nr.a - 0.5) * 0.04, -0.02, 0.02);
+		albedo = vec3(0.58, 0.53, 0.44) * tint.rgb * (1.0 + gentle);
+		rough = 0.88;
+		metal = 0.0;
+		spec = 0.10;
 		ao = 1.0;
 		n_map = nr.rgb;
 		n_depth = 0.012;
@@ -108,11 +111,12 @@ void fragment() {
 		// Dark blued oiled iron (dial hands, clock-hand girder, mullions, shafts, chain, lamp cage).
 		vec4 plate = texture(mind_ah, vec3(UV * 1.4, 1.0));
 		vec4 nr = texture(mind_nr, vec3(UV * 1.4, 1.0));
-		albedo = mix(vec3(0.028, 0.036, 0.052), plate.rgb * vec3(0.22, 0.26, 0.34), 0.30 + 0.32 * edge);
-		metal = 0.82;
-		rough = mix(0.40, 0.24, edge);
+		albedo = mix(vec3(0.024, 0.032, 0.046), plate.rgb * vec3(0.20, 0.24, 0.32), 0.28 + 0.28 * edge);
+		metal = 0.68;
+		rough = mix(0.56, 0.38, edge);
+		spec = 0.32;
 		n_map = nr.rgb;
-		n_depth = 0.18;
+		n_depth = 0.16;
 	} else if (slot_mode == 4) {
 		// Thick split welding gauntlet leather (brown_leather); darker & shinier where worn/oiled.
 		vec4 lth = texture(mind_ah, vec3(UV * 2.2, 3.0));
@@ -139,23 +143,26 @@ void fragment() {
 		rough = 0.28;
 		emission = vec3(0.15, 0.13, 0.035) * dim_factor;
 	} else if (slot_mode == 7) {
-		// mn_sign_plate: dull dark iron (#1d2224 = Palette.STEEL_PLATE), matches mind_stop_sign.gd (1cb158a27f).
+		// mn_sign_plate: matte dull dark iron (#1d2224 = Palette.STEEL_PLATE), stays dark even in direct sun!
 		vec4 nr = texture(mind_nr, vec3(UV * 1.4, 1.0));
-		float chip = smoothstep(0.80, 0.88, edge * (0.75 + nr.a * 0.35));
-		albedo = mix(vec3(0.012, 0.016, 0.018) * tint.rgb, vec3(0.048, 0.056, 0.064), chip * 0.75);
-		metal = mix(0.38, 0.72, chip);
-		rough = mix(0.62, 0.44, chip);
+		albedo = vec3(0.014, 0.018, 0.022) * tint.rgb;
+		metal = 0.04;
+		rough = 0.96;
+		spec = 0.06;
+		ao = 1.0;
 		n_map = nr.rgb;
-		n_depth = mix(0.10, 0.22, chip);
+		n_depth = 0.10;
 	} else if (slot_mode == 8) {
-		// mn_sign_bar: pale cold steel grey (#a3b3c3 = Palette.SLATE_INK), NOT cream — matches mind_stop_sign.gd (1cb158a27f).
+		// mn_sign_bar: pale cold steel grey (#a3b3c3 = Palette.SLATE_INK), stays steel grey in direct sun (NOT white/cream)!
 		vec4 nr = texture(mind_nr, vec3(UV * 1.2, 1.0));
-		albedo = vec3(0.366, 0.451, 0.546);
-		metal = 0.28;
-		rough = 0.42;
-		emission = vec3(0.05, 0.06, 0.075);
+		albedo = vec3(0.26, 0.34, 0.44);
+		metal = 0.08;
+		rough = 0.88;
+		spec = 0.12;
+		ao = 1.0;
+		emission = vec3(0.03, 0.04, 0.055);
 		n_map = nr.rgb;
-		n_depth = 0.06;
+		n_depth = 0.05;
 	} else if (slot_mode == 9) {
 		// Hall curved clock-case wall: pale ashlar blocks 1.6 x 0.8 m laid strictly along arc length, zero fanning.
 		float r = max(length(v_local.xz), 0.001);
@@ -205,11 +212,30 @@ void fragment() {
 		emission = vec3(0.14, 0.95, 0.36) * dim_factor;
 		n_map = nr.rgb;
 		n_depth = 0.10;
+	} else if (slot_mode == 12) {
+		// mn_lamp_dead: shattered dark unlit glass for fallen head lamps (zero cream glow, zero bright red!).
+		vec4 nr = texture(mind_nr, vec3(UV * 1.2, 1.0));
+		vec2 cp = UV * 2.4 - vec2(0.15, 4.1);
+		float ang = atan(cp.y, cp.x);
+		float rad = length(cp);
+		float ray = abs(sin(ang * 3.5 + rad * 1.8));
+		float ray2 = abs(sin(ang * 5.0 - rad * 2.6 + 0.9));
+		float crack = max(1.0 - smoothstep(0.02, 0.08, ray * (0.35 + rad)),
+		                  1.0 - smoothstep(0.015, 0.06, ray2 * (0.45 + rad)));
+		albedo = mix(vec3(0.025, 0.028, 0.034), vec3(0.006, 0.007, 0.009), crack * 0.95);
+		metal = 0.10;
+		rough = mix(0.68, 0.92, crack);
+		spec = 0.16;
+		ao = 1.0;
+		emission = vec3(0.0);
+		n_map = nr.rgb;
+		n_depth = mix(0.08, 0.38, crack);
 	}
 
 	ALBEDO = albedo;
 	ROUGHNESS = clamp(rough, 0.08, 0.98);
 	METALLIC = clamp(metal, 0.0, 0.96);
+	SPECULAR = clamp(spec, 0.0, 1.0);
 	AO = clamp(ao, 0.25, 1.0);
 	EMISSION = emission;
 	NORMAL_MAP = n_map;

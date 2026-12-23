@@ -147,9 +147,12 @@ def build_head():
         arm_obj.data.materials.append(C.mat("mn_iron"))
         arm_obj.data.materials.append(C.mat("mn_enamel"))
 
+        # Unique material slot mn_lamp_n so the fight can turn individual fallen lamps dead (dark, cracked, zero glow)!
+        lamp_slot_name = f"mn_lamp_{n}"
+        C.SLOT_LOOKS.setdefault(lamp_slot_name, C.SLOT_LOOKS["mn_lamp_lit"])
         bm_lamp = bmesh.new()
         C.add_box(bm_lamp, (0, -0.54, 8.30), (1.35, 0.14, 3.20), bevel=0.03)
-        C.make_obj(f"Lamp_{n}", bm_lamp, "mn_lamp_lit", parent=arm_root)
+        C.make_obj(f"Lamp_{n}", bm_lamp, lamp_slot_name, parent=arm_root)
 
     # Recoil clips (exact durations from boss_mind_kit.glb: family_strike 0.20 s, recovery 0.40 s)
     # Head faces Godot +Z (Blender -Y), so kicking backward is Blender +Y (+0.40 m)!
@@ -161,24 +164,24 @@ def build_head():
     })
 
     # Three cumulative phase-break clips (1.00 s = 30f each, tearing 2-3 lamp arms loose per phase!)
-    # Fallen arms swing OUTWARD sideways (+/-98..132 deg) and droop BACKWARD (-16..-24 deg around X toward -Z)
-    # so the open chest & green weak lamp stay 100% CLEAR from front AND 45 deg left/right!
+    # Every fallen arm has its own unique pitch depth (rx spaced >=14 deg -> >=1.8 m Z gap!) AND yaw angle
+    # so ZERO fallen arms or panels cut through each other, and the chest stays clear from front & 60 deg L/R!
     broken_p2 = {
-        0: (-16.0, -124.0,  8.0),  # Arm_1 outer left swings wide out & back
-        8: (-16.0,  124.0, -8.0),  # Arm_9 outer right swings wide out & back
-        3: (-20.0, -110.0,  6.0),  # Arm_4 swings out left behind dial
+        0: ( -6.0, -124.0,  4.0),  # Arm_1 outer left, frontmost plane
+        8: ( -4.0,  124.0, -4.0),  # Arm_9 outer right, frontmost plane
+        3: (-48.0,  -88.0, -4.0),  # Arm_4 swung far back left (4.4 m deeper than Arm_1!)
     }
     broken_p3 = dict(broken_p2)
     broken_p3.update({
-        1: (-22.0, -114.0, -6.0),  # Arm_2 drops out left
-        7: (-22.0,  114.0,  6.0),  # Arm_8 drops out right
-        5: (-18.0,  108.0, -6.0),  # Arm_6 swings out right behind dial
+        1: (-20.0, -114.0, -6.0),  # Arm_2 (2.0 m behind Arm_1, 2.6 m ahead of Arm_4)
+        7: (-18.0,  114.0,  6.0),  # Arm_8 (2.0 m behind Arm_9)
+        5: (-46.0,   88.0,  4.0),  # Arm_6 (3.4 m behind Arm_8)
     })
     broken_p4 = dict(broken_p3)
     broken_p4.update({
-        2: (-24.0,  -98.0,  9.0),  # Arm_3 splayed wide left
-        6: (-24.0,   98.0, -9.0),  # Arm_7 splayed wide right
-        4: (-16.0,  -24.0,  8.0),  # Arm_5 top lamp canted crooked
+        2: (-34.0, -102.0,  5.0),  # Arm_3 (1.6 m behind Arm_2, 1.5 m ahead of Arm_4)
+        6: (-32.0,  102.0, -5.0),  # Arm_7 (1.6 m behind Arm_8, 1.6 m ahead of Arm_6)
+        4: (-22.0,  -26.0,  7.0),  # Arm_5 top lamp canted crooked
     })
 
     for cname, prev_map, next_map in (
@@ -194,15 +197,14 @@ def build_head():
             r0 = tuple(math.radians(v) for v in p_deg) if p_deg else rest
             r1 = tuple(math.radians(v) for v in n_deg) if n_deg else rest
             if p_deg != n_deg and n_deg is not None:
-                # Quick tear with heavy overshoot bounce at frame 18, settles at frame 30!
-                r_over = (r1[0] * 1.12, r1[1] + (0.14 if r1[1] > r0[1] else -0.14), r1[2])
+                r_over = (r1[0] * 1.08, r1[1] + (0.10 if r1[1] > r0[1] else -0.10), r1[2])
                 d[arm] = [(0, None, r0), (14, None, r_over), (22, None, r1), (30, None, r1)]
             else:
                 d[arm] = [(0, None, r0), (15, None, (r0[0], r0[1] + 0.0004, r0[2])), (30, None, r1)]
         _make_head_clip(cname, d)
 
-    # final_quiet (2.00 s = 60f): Hour & Minute fall straight down to 6:00 (180 deg) + all 9 arms slump
-    # OUTWARD to both sides (100..136 deg, pitched -18 deg back) leaving chest clear from front & 45 deg!
+    # final_quiet (2.00 s = 60f): Hour & Minute fall straight down to 6:00; all 9 arms settle in staggered depth planes
+    # (rx = -4 .. -58 deg, >=14 deg / >=1.5 m separation!) so zero panels intersect and chest stays clear from front & 60 deg!
     dq = {
         hour_obj: [
             (0, None, (0.0, 0.0, 0.0)),
@@ -217,12 +219,22 @@ def build_head():
             (60, None, (0.0, math.radians(-180.0), 0.0)),
         ],
     }
-    quiet_targets = [-136.0, -124.0, -112.0, -100.0, 128.0, 100.0, 112.0, 124.0, 136.0]
+    quiet_targets = [
+        ( -6.0, -124.0,  4.0),  # Arm_1
+        (-20.0, -114.0, -6.0),  # Arm_2
+        (-34.0, -102.0,  5.0),  # Arm_3
+        (-48.0,  -88.0, -4.0),  # Arm_4
+        (-58.0,   72.0,  8.0),  # Arm_5 (high back right, clears Arm_6 by 1.2 m+)
+        (-46.0,   88.0,  4.0),  # Arm_6
+        (-32.0,  102.0, -5.0),  # Arm_7
+        (-18.0,  114.0,  6.0),  # Arm_8
+        ( -4.0,  124.0, -4.0),  # Arm_9
+    ]
     for i, arm in enumerate(arms):
         p_deg = broken_p4.get(i)
         r0 = tuple(math.radians(v) for v in p_deg) if p_deg else (0.0, rest_angs[i], 0.0)
-        tgt_y = math.radians(quiet_targets[i])
-        dq[arm] = [(0, None, r0), (45, None, (math.radians(-20.0), tgt_y, 0.0)), (60, None, (math.radians(-18.0), tgt_y, 0.0))]
+        rx, ry, rz = (math.radians(v) for v in quiet_targets[i])
+        dq[arm] = [(0, None, r0), (45, None, (rx * 1.04, ry, rz)), (60, None, (rx, ry, rz))]
     _make_head_clip("final_quiet", dq)
 
     C.export_glb("mn_head.glb", export_anims=True)

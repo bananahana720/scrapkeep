@@ -20,6 +20,7 @@ const SLOT_MODES := {
 	"hall_ashlar_bank": 9,
 	"hall_rib_iron": 10,
 	"mn_weak_green": 11,
+	"mn_lamp_dead": 12,
 }
 
 static var _cache := {}
@@ -59,12 +60,12 @@ static func material_for(slot: String, tint := Color.WHITE) -> Material:
 		lm.emission = Color("ff3420")
 		lm.emission_energy_multiplier = 0.0
 		mat = lm
-	elif slot == "mn_lamp_lit":
-		# Dimmable warm window/lamp/dial glow (fight lowers emission on victory).
+	elif slot == "mn_lamp_lit" or slot.begins_with("mn_lamp_") and slot != "mn_lamp_dead":
+		# Dimmable warm window/lamp/dial glow; unique mn_lamp_1..9 slots let each head lamp die independently!
 		var wm := StandardMaterial3D.new()
-		wm.resource_name = "mn_lamp_lit"
+		wm.resource_name = slot
 		wm.albedo_color = Color("dfc692")
-		wm.roughness = 0.28
+		wm.roughness = 0.42
 		wm.normal_enabled = true
 		wm.normal_texture = load(GLASS_NORMAL_PATH) as Texture2D
 		wm.normal_scale = 0.14
@@ -116,6 +117,16 @@ static func dress(root: Node, cuff_tint := Color.WHITE) -> void:
 				mi.set_surface_override_material(s, dressed)
 
 
+static func set_lamp_dead(root: Node, index: int, dead := true) -> void:
+	var lamp := root.find_child("Lamp_%d" % index, true, false) as MeshInstance3D
+	if lamp == null or lamp.mesh == null:
+		return
+	var slot := "mn_lamp_dead" if dead else ("mn_lamp_%d" % index)
+	var m := material_for(slot)
+	if m != null:
+		lamp.set_surface_override_material(0, m)
+
+
 static func set_dim(root: Node, factor: float) -> void:
 	var f := clampf(factor, 0.15, 1.0)
 	for n in root.find_children("*", "MeshInstance3D", true, false):
@@ -126,5 +137,5 @@ static func set_dim(root: Node, factor: float) -> void:
 			var m := mi.get_surface_override_material(s)
 			if m is ShaderMaterial and String(m.resource_name) in ["mn_guide", "mn_weak_green"]:
 				m.set_shader_parameter("dim_factor", f)
-			elif m is StandardMaterial3D and String(m.resource_name) == "mn_lamp_lit":
+			elif m is StandardMaterial3D and String(m.resource_name).begins_with("mn_lamp_"):
 				m.emission_energy_multiplier = FlashGuard.emit(0.46 * f)

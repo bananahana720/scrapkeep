@@ -72,17 +72,17 @@ def build_body():
     # Bottom flange rim & upper cornice (full rings sealing top/bottom of drum)
     C.add_cyl(bm_c, (0, 0, 2.18), 3.04, 2.92, 0.28, 32)
     C.add_cyl(bm_c, (0, 0, 5.26), 2.96, 3.08, 0.30, 32)
-    # Recessed bay backing wall, lintel & sill inside Counter (seals the interior cleanly!)
-    C.add_box(bm_c, (0.0, -1.65, 3.74), (2.78, 0.22, 2.86))
-    C.add_box(bm_c, (0.0, -2.28, 5.02), (2.78, 1.32, 0.24))
-    C.add_box(bm_c, (0.0, -2.28, 2.46), (2.78, 1.32, 0.24))
-    for sx in (-1.34, 1.34):
-        C.add_box(bm_c, (sx, -2.28, 3.74), (0.20, 1.32, 2.74), bevel=0.02)
-    # Thin dark iron cross-cage bars anchored solidly into the bay frame walls (0 floating pieces!)
+    # Recessed bay backing wall, lintel & sill inside Counter (shallow frame ends at y=-2.52 so 60 deg L/R sees full lamp!)
+    C.add_box(bm_c, (0.0, -1.72, 3.74), (2.78, 0.22, 2.86))
+    C.add_box(bm_c, (0.0, -2.14, 5.02), (2.82, 0.86, 0.24))
+    C.add_box(bm_c, (0.0, -2.14, 2.46), (2.82, 0.86, 0.24))
+    for sx in (-1.38, 1.38):
+        C.add_box(bm_c, (sx, -2.14, 3.74), (0.18, 0.86, 2.74), bevel=0.02)
+    # Thin dark iron cross-cage bars right in front of WeakLamp (anchored solidly into bay walls, clear of closed shutters!)
     for cz in (3.44, 4.04):
-        C.add_box(bm_c, (0.0, -2.26, cz), (2.68, 0.055, 0.055))
+        C.add_box(bm_c, (0.0, -2.62, cz), (2.68, 0.05, 0.05))
     for cx in (-0.30, 0.30):
-        C.add_box(bm_c, (cx, -2.26, 3.74), (0.055, 0.055, 2.58))
+        C.add_box(bm_c, (cx, -2.62, 3.74), (0.05, 0.05, 2.58))
     # 7 vertical riveted iron pilasters around the sides & back of the drum (skip front bay!)
     for k in range(8):
         a = math.tau * k / 8.0 + math.pi / 8.0
@@ -96,32 +96,29 @@ def build_body():
         C.add_cyl(bm_c, (sx, -2.44, 3.72), 0.14, 0.14, 3.06, 10)
     counter = C.make_obj("Counter", bm_c, "mn_iron")
 
-    # Lit internal brass clockworks visible when front slats fold open!
+    # Lit internal brass clockworks visible behind WeakLamp when shutters fold flat beside the bay!
     bm_cw = bmesh.new()
     for gx, gz, r in ((-0.80, 4.28, 0.62), (0.80, 4.20, 0.56), (-0.74, 3.06, 0.46), (0.74, 3.08, 0.46)):
-        C.add_cyl(bm_cw, (gx, -1.98, gz), r, r, 0.14, 16, rot_euler=(math.pi * 0.5, 0, 0))
-        C.add_cyl(bm_cw, (gx, -2.06, gz), r * 0.32, r * 0.32, 0.16, 10, rot_euler=(math.pi * 0.5, 0, 0))
+        C.add_cyl(bm_cw, (gx, -2.18, gz), r, r, 0.14, 16, rot_euler=(math.pi * 0.5, 0, 0))
+        C.add_cyl(bm_cw, (gx, -2.26, gz), r * 0.32, r * 0.32, 0.16, 10, rot_euler=(math.pi * 0.5, 0, 0))
         for t in range(10):
             ta = math.tau * t / 10.0
-            C.add_box(bm_cw, (gx + math.cos(ta) * (r + 0.06), -1.98, gz + math.sin(ta) * (r + 0.06)),
+            C.add_box(bm_cw, (gx + math.cos(ta) * (r + 0.06), -2.18, gz + math.sin(ta) * (r + 0.06)),
                       (0.11, 0.13, 0.12), rot_euler=(0, ta, 0))
     works_cogs = C.make_obj("WorksCogs", bm_cw, "mn_brass", parent=counter)
 
-    # ONLY green on the machine: weak-point signal lamp inside the opened front bay!
+    # ONLY green on the machine: weak-point signal lamp moved forward to y=-2.50 (inside body, full disc visible 60 deg L/R!)
     bm_wl = bmesh.new()
-    C.add_cyl(bm_wl, (0.0, -2.06, 3.74), 0.72, 0.72, 0.24, 24, rot_euler=(math.pi * 0.5, 0, 0))
+    C.add_cyl(bm_wl, (0.0, -2.50, 3.74), 0.74, 0.74, 0.22, 24, rot_euler=(math.pi * 0.5, 0, 0))
     weak_lamp = C.make_obj("WeakLamp", bm_wl, "mn_weak_green", parent=counter)
 
-    # 6 articulated front louver slats (Shutter0..5) folding outward to expose WorksCogs + WeakLamp!
-    # Rest pose = CLOSED (0 deg). `open` / `stagger_open` (0.5 s) folds left 3 & right 3 wide open!
+    # 6 articulated front louver slats (Shutter0..5) folding FLAT into two stacks (3 left, 3 right) against the drum outside!
+    # Rest pose = CLOSED (0 deg). `open` / `stagger_open` (0.5 s) folds & slides them flat beside the bay (+/-158 deg)!
     shutters = []
     slat_w = 0.44
     slat_h = 2.42
     for idx in range(6):
         left = idx < 3
-        col = idx if left else (idx - 3)
-        # Hinge on outer edge of each slat so they accordion/fold cleanly clear of the green lamp!
-        hx = (-1.26 + col * 0.42) if left else (1.26 - (2 - col) * 0.42)
         if left:
             px = -1.32 + idx * 0.44
             cx_local = slat_w * 0.5
@@ -129,14 +126,22 @@ def build_body():
             px = 1.32 - (5 - idx) * 0.44
             cx_local = -slat_w * 0.5
         bm_sh = bmesh.new()
-        # Slightly wider overlapped slats (staggered Y by 0.015 on odd/even) so ZERO gaps/white flashes leak when shut!
-        C.add_box(bm_sh, (cx_local, 0.0, 0.0), (slat_w + 0.04, 0.09, slat_h), bevel=0.015)
-        # Single-material hinge barrels (saves 6 draws + keeps mn_body under 9,000 tris!)
-        C.add_box(bm_sh, (0.0, 0.0, slat_h * 0.32), (0.06, 0.11, 0.22))
-        C.add_box(bm_sh, (0.0, 0.0, -slat_h * 0.32), (0.06, 0.11, 0.22))
-        y_stagger = -2.74 - (0.02 if (idx % 2 == 1) else 0.0)
-        sh_obj = C.make_obj(f"Shutter{idx}", bm_sh, "mn_iron", parent=counter, loc=(px, y_stagger, 3.74))
-        shutters.append((sh_obj, left))
+        # Slightly wider overlapped slats (0.06 thick, staggered Y by 0.015 on odd/even) — zero gaps/flash when shut!
+        C.add_box(bm_sh, (cx_local, 0.0, 0.0), (slat_w + 0.04, 0.06, slat_h), bevel=0.012)
+        C.add_box(bm_sh, (0.0, 0.0, slat_h * 0.32), (0.055, 0.085, 0.20))
+        C.add_box(bm_sh, (0.0, 0.0, -slat_h * 0.32), (0.055, 0.085, 0.20))
+        y_stagger = -2.74 - (0.018 if (idx % 2 == 1) else 0.0)
+        closed_loc = (px, y_stagger, 3.74)
+        # Open stack lies FLAT against outer drum curve beside bay (+/-158 deg, leaving >=90% of lamp disc clear at 60 deg L/R!)
+        stack_i = idx if left else (5 - idx) # 0 = innermost against drum, 2 = outermost in stack
+        open_loc = (
+            (-1.38 - stack_i * 0.03) if left else (1.38 + stack_i * 0.03),
+            -2.62 - stack_i * 0.075,
+            3.74,
+        )
+        open_rot_z = math.radians(158.0 if left else -158.0)
+        sh_obj = C.make_obj(f"Shutter{idx}", bm_sh, "mn_iron", parent=counter, loc=closed_loc)
+        shutters.append((sh_obj, closed_loc, open_loc, open_rot_z))
 
     # Roof ring (z=5.45..6.36, 6.5 across => R=3.25)
     bm_r = bmesh.new()
@@ -211,12 +216,13 @@ def build_body():
     #   pulse_warn (2.0 s = 60f: collar lifts +0.60 m on rods), pulse (0.3 s = 9f: collar slams down!)
     for cname, open_a, open_b in (("open", False, True), ("stagger_open", False, True), ("shut", True, False)):
         d = {}
-        for idx, (sh, left) in enumerate(shutters):
-            # Left 3 swing outward around Z (-82 deg = faces -Y -> swings left), right 3 swing +82 deg!
-            ang_open = math.radians(-84.0 if left else 84.0)
-            ra = ang_open if open_a else 0.0
-            rb = ang_open if open_b else 0.0
-            d[sh] = [(0, None, (0.0, 0.0, ra)), (7, None, (0.0, 0.0, (ra + rb) * 0.55)), (15, None, (0.0, 0.0, rb))]
+        for sh, c_loc, o_loc, o_rz in shutters:
+            la = o_loc if open_a else c_loc
+            lb = o_loc if open_b else c_loc
+            ra = o_rz if open_a else 0.0
+            rb = o_rz if open_b else 0.0
+            lm = tuple(la[k] + (lb[k] - la[k]) * 0.55 for k in range(3))
+            d[sh] = [(0, la, (0.0, 0.0, ra)), (7, lm, (0.0, 0.0, (ra + rb) * 0.55)), (15, lb, (0.0, 0.0, rb))]
         # Tiny counter-rotation of brass WorksCogs while bay is opening/open!
         d[works_cogs] = [(0, None, (0.0, 0.0, 0.0)), (15, None, (0.0, 0.0, 0.001))]
         _make_nla_clip(cname, d)
