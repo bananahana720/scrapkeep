@@ -92,7 +92,7 @@ static func closed_line(outline: String) -> ArrayMesh:
 	var around := _outer(Geometry2D.offset_polygon(_outer(Geometry2D.merge_polygons(turned, polygon(outline, 1))), LINE * 0.5))
 	var mesh := ArrayMesh.new()
 	_band(mesh, around, 0.0, LINE)
-	_band(mesh, around, LINE, LINE * 1.6)
+	_band(mesh, around, LINE, LINE * 1.25)
 	mesh.resource_name = "Pair_" + key.replace(":", "_")
 	_meshes[key] = mesh
 	return mesh

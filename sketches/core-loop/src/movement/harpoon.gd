@@ -38,6 +38,9 @@ const DEFAULT_SWING_GRAVITY := 26.0
 const CHAIN_SNAP_RADIUS_M := 6.5
 const HANDLE_CONE_DEG := 24.0
 const WORN_CONE_DEG := 5.0
+# Between a worn part and what else the hook could take, the last choice stays until the other is this
+# much nearer to the aim.
+const WORN_HOLD_DEG := 1.0
 const CABLE_EYES := {
 	"intake_headworks": {"centre": Vector3(0.0, 19.33, 0.0), "radius": 1.89, "barrel": 2.52, "hub": 2.98},
 }
@@ -68,10 +71,11 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 		kit.lock_body = pick.body
 		var aim := _on_enemy(pick.body, ball)
 		aim["state"] = Augments.AIM_BODY
-		var nearer := _worn(enemies, space, from, forward, ball, reach, forward.angle_to(aim.point - from))
+		var nearer := _worn(enemies, space, from, forward, ball, reach, forward.angle_to(aim.point - from), last, last.get("body") == pick.body)
 		return aim if nearer.is_empty() else nearer
 	kit.lock_body = null
-	var worn := _worn(enemies, space, from, forward, ball, reach, INF if swing.is_empty() else swing.off + deg_to_rad(POINT_TIE_DEG))
+	var worn := _worn(enemies, space, from, forward, ball, reach, INF if swing.is_empty() else swing.off + deg_to_rad(POINT_TIE_DEG),
+		last, last.has("hook_point"))
 	if not worn.is_empty():
 		return worn
 	var fresh := _fresh_pole(kit, space, forward, ball, reach)
@@ -375,25 +379,29 @@ static func _handle(enemies: Array, space: PhysicsDirectSpaceState3D, from: Vect
 
 # A part an enemy wears, in a narrow cone. It must be in sight past every body, its wearer's too, and
 # less than `within` beside the aim: nearer than the middle of the enemy the hook would take, or no
-# further from the aim than an enemy that beats a hook point.
+# further from the aim than an enemy that beats a hook point. The part of the last look gets a head
+# start, or what the hook would take instead if that was `last`: so a resting aim never flickers.
 static func _worn(enemies: Array, space: PhysicsDirectSpaceState3D, from: Vector3, forward: Vector3,
-		ball: Vector3, reach: float, within: float) -> Dictionary:
+		ball: Vector3, reach: float, within: float, last: Dictionary, other_held: bool) -> Dictionary:
 	var best := {}
-	var limit := minf(deg_to_rad(WORN_CONE_DEG), within)
+	var hold := deg_to_rad(WORN_HOLD_DEG)
+	var held = last.get("body")
+	var limit := minf(deg_to_rad(WORN_CONE_DEG), within - (hold if other_held else 0.0))
 	for enemy in enemies:
 		if not enemy.has_meta(Augments.WORN):
 			continue
 		for part in Augments.worn_by(enemy):
 			var point: Vector3 = part.global_position
-			var angle := forward.angle_to(point - from)
-			if angle >= limit or ball.distance_to(point) > reach or forward.dot(point - ball) <= 0.0:
+			var again := is_same(part, held)
+			var angle := forward.angle_to(point - from) - (hold if again else 0.0)
+			if angle >= limit or ball.distance_to(point) > reach * (HELD_REACH if again else 1.0) or forward.dot(point - ball) <= 0.0:
 				continue
 			# The camera's own look begins level with the ball: what stands behind that hides nothing.
 			var eye := from.move_toward(point, from.distance_to(ball) + 0.5)
 			if _covered(space, ball, point) or _covered(space, eye, point):
 				continue
 			limit = angle
-			best = {"state": Augments.AIM_ASSIST, "point": point, "normal": point.direction_to(ball), "body": part}
+			best = {"state": Augments.AIM_BODY, "point": point, "normal": point.direction_to(ball), "body": part}
 	return best
 
 

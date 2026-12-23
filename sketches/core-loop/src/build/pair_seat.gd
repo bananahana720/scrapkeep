@@ -2,7 +2,7 @@ extends Node3D
 
 # Where a hunted pair sits on the ball, low at the back and level: the half that is held, and beside it
 # a hole in the outline of the other. A half that arrives goes in along its hole, then the ring turns a
-# quarter and holds it: the pair's outline closes in on the seat meanwhile. It stays round the pair, which
+# quarter and holds it: the pair's outline flies in from beside the ball meanwhile. It stays round the pair, which
 # burns brighter, until the first hit has spent that. A ball model may name the place with a node `pair_a`; AT
 # stands in for it.
 
@@ -12,6 +12,7 @@ const PairShapes := preload("res://src/build/pair_shapes.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 # The turn is over and both halves hold: once for each half that came in.
 signal closed(pair_id: String)
@@ -26,12 +27,12 @@ const PROUD := 0.07
 const DROP_S := 0.12
 const TURN_S := 0.2
 const DROP_FROM := 0.7
-# The outline starts this much larger, above the seat so the ground cuts none of it off.
-const LINE_FROM := 3.6
-const LINE_UP := 0.8
-const LINE_BACK := 0.5
+# The outline starts half a ball wide and clear of the ball as the camera sees it, so it hides neither the
+# ball nor the pilot, and above the seat so the ground cuts none of it off.
+const LINE_WIDE := Tuning.RADIUS
+const LINE_GAP := 0.3
+const LINE_UP := 0.2
 const LINE_OVER := 0.02
-const PAIR_MIDDLE := 0.19
 const GLOW := 0.35
 # Off the ball it is seen from far and often from its shaded side.
 const LOOSE_GLOW := 0.75
@@ -45,6 +46,7 @@ var _halves: Array[MeshInstance3D] = []
 var _lock_left := 0.0
 var _arriving: MeshInstance3D
 var _line: MeshInstance3D
+var _line_side := 1.0
 var _charged := false
 var _level: Node3D
 
@@ -126,13 +128,14 @@ func take_in(part_id: String, parts: Array) -> bool:
 	_drop_line()
 	_lock_left = DROP_S + TURN_S
 	_arriving = _halves[Hunts.side_of(part_id)]
-	if not MotionPrefs.reduced_motion:
+	if is_inside_tree() and not MotionPrefs.reduced_motion:
 		_line = MeshInstance3D.new()
 		_line.mesh = PairShapes.closed_line(Hunts.outline(_pair))
 		_line.set_surface_override_material(0, _metal("line"))
 		_line.set_surface_override_material(1, _dark())
 		_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_line)
+		_line_side = -1.0 if (global_position - _ball()).dot(_view().x) < 0.0 else 1.0
 	_lock(0.0)
 	return true
 
@@ -229,11 +232,29 @@ func _lock(delta: float) -> void:
 	_halves[0].rotation.y = PI * 0.5 * (1.0 - pow(1.0 - turned, 3.0))
 	var in_by := spent / (DROP_S + TURN_S)
 	if _line != null:
-		var size := lerpf(LINE_FROM, 1.0, in_by * in_by)
-		_line.scale = Vector3.ONE * size
-		_line.position = Vector3(-PAIR_MIDDLE * (size - 1.0), lerpf(LINE_BACK, PairShapes.THICK[1] + LINE_OVER, in_by), -LINE_UP * (1.0 - in_by * in_by))
+		_fly_line(in_by * in_by)
 	if _lock_left == 0.0:
 		closed.emit(_pair)
+
+
+# 0 beside the ball, 1 round the pair.
+func _fly_line(way: float) -> void:
+	var box := _line.mesh.get_aabb()
+	var middle := box.get_center()
+	var size := lerpf(LINE_WIDE / box.size.x, 1.0, way)
+	var view := _view()
+	var beside := _ball() + view.x * _line_side * (Tuning.RADIUS + LINE_GAP + LINE_WIDE * 0.5) + view.z * Tuning.RADIUS + Vector3.UP * LINE_UP
+	_line.scale = Vector3.ONE * size
+	_line.position = to_local(beside).lerp(middle + Vector3.UP * (PairShapes.THICK[1] + LINE_OVER), way) - middle * size
+
+
+func _ball() -> Vector3:
+	return (get_parent() as Node3D).global_position
+
+
+func _view() -> Basis:
+	var cam := get_viewport().get_camera_3d()
+	return cam.global_basis if cam != null else (get_parent() as Node3D).global_basis
 
 
 # "0" and "1" for the halves, the same with "charged" or "loose" before it, "line" for the closing outline.
