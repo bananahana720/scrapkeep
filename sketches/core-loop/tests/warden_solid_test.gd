@@ -9,6 +9,9 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Warden := preload("res://src/combat/warden.gd")
+const Solid := preload("res://src/combat/warden_solid.gd")
+const Hoist := preload("res://src/combat/pit_hoist.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Picture := preload("res://tests/support/picture_body.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -18,10 +21,13 @@ const SPEEDS := [14.0, 24.0, 30.0]
 const HOOK_SPEED := 24.0
 const HOOK_OUT := 13.0
 # `low` and `high` bound the aimed heights from the Warden's centre. `down` is the height of a ball on the ground below
-# a Warden who came down to it, `line` that of a ball before it swings through on the hook.
+# a Warden who came down to it, `line` that of a ball before it swings through on the hook. `lost` pieces are gone.
+# The Pit's hive is aimed at up to its crown: the neck above it stands in the lid of the cage and is not solid.
 const CASES := [
 	{"family": "mind", "stage": 5, "mounting": "under_island", "low": -9.5, "high": 3.5, "down": -8.0, "line": -5.0},
 	{"family": "mind", "stage": 6, "mounting": "spires", "low": -2.5, "high": 8.5, "line": 1.0},
+	{"family": "swarm", "stage": 3, "mounting": "headframe", "low": -2.0, "high": 6.4, "line": 1.0, "lost": 3},
+	{"family": "swarm", "stage": 4, "mounting": "sinkhole", "low": -2.0, "high": 8.5, "line": 1.0},
 ]
 const SIDES := [0.0, -1.6, 2.4, -3.4, 4.6]
 
@@ -68,6 +74,7 @@ func _run() -> void:
 		if enemy != _game.flow.warden:
 			enemy.queue_free()
 	await _ticks(0.1)
+	_check_lid()
 	for case in CASES:
 		if only == "" or only == case.mounting:
 			# The rolls come first. The flights take minutes, and a Warden set up after them has vanished half way.
@@ -88,6 +95,16 @@ func _ticks(seconds: float) -> void:
 		await physics_frame
 
 
+# In the Pit he waits with his feet a full lift under the deck. A ball feels a body this far below the ground it rolls on.
+func _check_lid() -> void:
+	var row: Array = Solid.ROWS.headframe[0]
+	var crown := -INF
+	for ring: Vector2 in row[2]:
+		crown = maxf(crown, ring.y)
+	var room := Hoist.LEVEL - crown
+	_t.check("headframe: a ball on the lid does not touch him in the shaft", room > PlayerBall.BOW_REACH, "%.2f m" % room)
+
+
 func _spawn(case: Dictionary, up: float) -> Node3D:
 	var warden = Warden.new()
 	_game.ctx.root.add_child(warden)
@@ -96,6 +113,9 @@ func _spawn(case: Dictionary, up: float) -> Node3D:
 		"hp": 9999.0, "reach": 0.5})
 	spec.merge({"harpoon_anchor": true, "family": case.family, "mounting": case.mounting, "variant": "", "park_landmark": true,
 		"anchor": [at.x, _game.ctx.terrain.height(at.x, at.z) + up, at.z]}, true)
+	# Without a fleet the hive calls no guards, who would stand in the ball's way.
+	if case.family == "swarm":
+		spec.erase("fleet")
 	warden.setup(_player, _game.ctx.terrain, _game.ctx.root, Callable(_game.flow, "in_play"), 1.0, spec)
 	# A fight may let the ball through him on purpose. His shapes are what is measured here.
 	_player.body().remove_collision_exception_with(warden)
@@ -127,6 +147,9 @@ func _fly(case: Dictionary) -> void:
 	await _ticks(0.2)
 	if _drum:
 		warden.wear_solid(null)
+	if case.has("lost"):
+		warden.posture_model().chunks -= case.lost
+		await _ticks(1.5)
 	var picture := Picture.new(warden.get_node("HeroWarden"), _game.ctx.root)
 	_t.check(case.mounting + ": the drawn body was read", picture.size() > 10, str(picture.size()))
 	if case.has("down"):
