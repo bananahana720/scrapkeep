@@ -11,6 +11,7 @@ extends SceneTree
 const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
+const Ground := preload("res://src/combat/ground.gd")
 const T := preload("res://tests/support/t.gd")
 
 const NEAR_M := 9.5
@@ -19,7 +20,13 @@ const UNSEEN_LAYER := 2
 var _t := T.new("waiting_places_test")
 
 
-class Ground:
+# What combat/ground.gd reads: the game's terrain, and no arena.
+class Ctx:
+	var flow = null
+	var terrain
+
+
+class Wet:
 	var wet_west_of := -INF
 
 	func material_at(point: Vector3) -> Dictionary:
@@ -119,7 +126,10 @@ func _barred(case: String) -> void:
 	WaitingPlaces.forget()
 	var blind := T.plant_active("--plant-blind")
 	var layer := UNSEEN_LAYER if blind else 1
-	var ground := Ground.new()
+	var wet := Wet.new()
+	var ctx := Ctx.new()
+	ctx.terrain = wet
+	var ground := Ground.new(ctx)
 	var solids: Array = []
 	var floor_end := 100.0 if case != "an edge" or blind else 8.0
 	solids.append(_solid(Vector3(0.0, -1.0, (floor_end - 100.0) * 0.5), Vector3(200.0, 2.0, floor_end + 100.0)))
@@ -134,7 +144,7 @@ func _barred(case: String) -> void:
 			barred = func(p: Vector3) -> bool: return p.z > 8.0
 		"water":
 			toward = Vector3.LEFT
-			ground.wet_west_of = -INF if blind else -8.0
+			wet.wet_west_of = -INF if blind else -8.0
 			barred = func(p: Vector3) -> bool: return p.x < -8.0
 		"a block":
 			solids.append(_solid(Vector3(12.0, 1.5, 0.0), Vector3(8.0, 3.0, 16.0), layer))

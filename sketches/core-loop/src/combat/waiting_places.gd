@@ -145,7 +145,7 @@ static func _reachable(unit: Node3D, ball: Vector3, floor_y: float, spot: Vector
 	if there == INF or absf(there - floor_y) > LEVEL_M:
 		return false
 	var ground = unit.terrain
-	if ground != null and ground.material_at(Vector3(spot.x, there + 0.05, spot.z)).get("material", "") == "water":
+	if ground != null and ground.has_method("on_water") and ground.on_water(Vector3(spot.x, there + 0.05, spot.z)):
 		return false
 	var at := unit.global_position
 	var feet := _floor(unit, Vector3(at.x, at.y - float(unit.half_height), at.z), STEP_M)
