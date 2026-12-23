@@ -1097,8 +1097,9 @@ func _door_caps(hit: Dictionary) -> void:
 		_arc_mark(enemy)
 	# After everything that takes from a blow or adds to it: a ram that breaks its machine takes all
 	# the health it has left.
-	if hit["kind"] == "ram" and bool(result.get("full", false)) and not bool(result.get("absorbed", false)) \
-			and breaks_outright(enemy):
+	# A harpoon smash from above lands as a stomp.
+	var rams: bool = hit["kind"] == "ram" or (hit["kind"] == "stomp" and ctx != null and ctx.player != null and ctx.player.get("smash_landing") == enemy)
+	if rams and bool(result.get("full", false)) and not bool(result.get("absorbed", false)) and breaks_outright(enemy):
 		result["dealt"] = maxf(float(result["dealt"]), _hp_of(enemy))
 
 

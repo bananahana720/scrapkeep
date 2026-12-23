@@ -2236,11 +2236,16 @@ func _meet(body: Node3D, velocity := Vector3.ZERO) -> void:
 
 
 # True while the ball's own contact with `enemy` is worked out, where it meets it fast and straight.
-# A special that hits as a ram from elsewhere is not one, and a harpoon smash has its own damage.
+# A special that hits as a ram from elsewhere is not one. A harpoon smash is aimed by its line, so
+# only its speed counts.
 func fast_straight_ram(enemy: Node3D) -> bool:
+	if enemy != _meeting_body:
+		return false
+	if enemy == smash_landing:
+		return _meeting.length() >= BREAK_SPEED
 	var way := Vector3(_meeting.x, 0.0, _meeting.z)
 	# A ball on the ground keeps the speed a slope gives it; in the air only its way across counts.
-	if enemy != _meeting_body or enemy == smash_landing or (_meeting.length() if state.grounded else way.length()) < BREAK_SPEED or way.is_zero_approx():
+	if (_meeting.length() if state.grounded else way.length()) < BREAK_SPEED or way.is_zero_approx():
 		return false
 	var to := enemy.global_position - ball_position()
 	to.y = 0.0
