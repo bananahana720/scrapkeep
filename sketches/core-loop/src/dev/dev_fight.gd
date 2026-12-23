@@ -143,7 +143,7 @@ func line_up(metres: float, line: Array[String]) -> String:
 			old.queue_free()
 	_line.clear()
 	for i in line.size():
-		if not (line[i] in Combat.KINDS or Rogue.ROWS.has(line[i])):
+		if not (line[i] in Combat.KINDS or Rogue.ROWS.has(line[i]) or c.spawner.fleet.makes(line[i])):
 			return "!no enemy '%s'" % line[i]
 		var at := ball - view.z * metres + view.x * LINE_GAP * (i - (line.size() - 1) * 0.5)
 		_line.append(c.spawner.spawn_enemy(line[i], c.terrain.drop_point(at.x, at.z, MOB_CLEARANCE), ""))

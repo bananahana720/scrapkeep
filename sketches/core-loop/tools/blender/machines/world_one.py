@@ -347,70 +347,172 @@ TENDER_HINGE = (1.45, 1.18)
 
 
 # How far out in front of the winch its hook hangs.
-HOOK_Y = 2.35
+HOOK_Y = 2.48
 
 
 def hooker():
-    """Mooring winch: one big drum and one big hook. Swings the hook back, lets it fly, reels you in."""
+    """Mooring winch: one big drum, a toothed bull gear, and one big forged hook on a swan davit.
+    Swings the hook back over its head, casts it down the lane, and reels you in."""
+    def cog(r_in, r_out, teeth):
+        pts = []
+        step = math.tau / teeth
+        for i in range(teeth):
+            g = i * step
+            for a, r in ((0.0, r_in), (0.14, r_out), (0.42, r_out), (0.56, r_in)):
+                pts.append((r * math.cos(g + a * step), r * math.sin(g + a * step)))
+        return pts
+
     m = Machine("hooker")
     b = m.part("HookerBody", (0, -0.2, 0.5))
+    yz = Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+    # Twin A-frame cheeks on heavy cast skid beams and bolted anchor feet.
     for s in (-1, 1):
-        cheek = [(-1.15, 0.0), (1.05, 0.0), (0.75, 0.55), (0.32, 1.50), (-0.32, 1.50), (-0.85, 0.55)]
-        b.plate(cheek, 0.10, Matrix(((0, 0, 1, s * 0.80), (1, 0, 0, -0.2), (0, 1, 0, 0.26), (0, 0, 0, 1))), "painted", "petrol", 0.03, holes=[circle(0.15, 14, (0.55, 0.30)), circle(0.15, 14, (-0.60, 0.30))], edge=0.03)
-        b.beam((s * 0.80, -1.45, 0.24), (s * 0.80, 1.0, 0.24), 0.20, 0.16, "cast")
-        b.disc((s * 0.90, -0.2, 1.32), (1, 0, 0), 0.24, 0.16, 16, "cast")
-        b.box((0.42, 0.34, 0.18), (s * 0.86, -1.35, 0.09), mat="cast", ch=0.03)
-        b.box((0.42, 0.34, 0.18), (s * 0.86, 0.95, 0.09), mat="cast", ch=0.03)
-    b.beam((-0.8, 0.86, 0.42), (0.8, 0.86, 0.42), 0.14, 0.18, "cast")
-    b.beam((-0.8, -1.30, 0.42), (0.8, -1.30, 0.42), 0.14, 0.18, "cast")
-    d = m.part("HookerDrum", (0, -0.2, 1.32), "HookerBody")
-    d.lathe([(0, 0), (0, 1.05), (0.03, 1.09), (0.09, 1.09), (0.12, 1.05), (0.12, 0.42), (1.18, 0.42), (1.18, 1.05), (1.21, 1.09), (1.27, 1.09), (1.30, 1.05), (1.30, 0)], (-0.65, -0.2, 1.32), (1, -0.2, 1.32), 34, "painted", "red_lead")
-    d.rod((-0.78, -0.2, 1.32), (0.78, -0.2, 1.32), 0.13, 12, "steel")
+        cheek = [(-1.12, 0.0), (1.06, 0.0), (0.86, 0.56), (0.34, 1.48), (-0.34, 1.48), (-0.86, 0.56)]
+        b.plate(cheek, 0.11, Matrix(((0, 0, 1, s * 0.78), (1, 0, 0, -0.2), (0, 1, 0, 0.26), (0, 0, 0, 1))),
+                "painted", "petrol", 0.03,
+                holes=[circle(0.14, 8, (0.52, 0.30)), circle(0.14, 8, (-0.58, 0.30))], edge=0.025)
+        b.beam((s * 0.78, -1.48, 0.24), (s * 0.78, 1.08, 0.24), 0.22, 0.16, "cast", ch=0.0)
+        b.disc((s * 0.88, -0.2, 1.28), (1, 0, 0), 0.24, 0.18, 12, "cast")
+        b.disc((s * 0.96, -0.2, 1.28), (1, 0, 0), 0.12, 0.08, 10, "brass")
+        for fy in (-1.34, 0.96):
+            b.box((0.46, 0.36, 0.18), (s * 0.84, fy, 0.09), mat="cast", ch=0.02)
+            with b.detail():
+                b.nut((s * 0.98, fy, 0.18), (0, 0, 1), 0.038, 0.035)
+        # Front pivot bracket ears holding the davit hinge pin securely to the cheeks.
+        b.plate([(0.56, 0.56), (0.98, 0.56), (1.06, 0.86), (0.72, 1.12), (0.46, 1.12)], 0.12,
+                Matrix(((0, 0, 1, s * 0.76), (1, 0, 0, 0.0), (0, 1, 0, 0.0), (0, 0, 0, 1))),
+                "cast", 0, 0.015, edge=0.014)
+        b.beam((s * 0.78, 0.86, 0.42), (s * 0.78, 0.82, 0.62), 0.16, 0.16, "cast", ch=0.0)
+    # Crossbars tie the skid frame square.
+    b.beam((-0.82, 0.86, 0.42), (0.82, 0.86, 0.42), 0.16, 0.20, "cast", ch=0.0)
+    b.beam((-0.82, -1.28, 0.42), (0.82, -1.28, 0.42), 0.18, 0.22, "cast", ch=0.0)
+    # Upper layshaft (pinion shaft) bridging both cheeks behind the drum.
+    b.rod((-0.98, -0.84, 1.62), (0.98, -0.84, 1.62), 0.065, 8, "steel")
     for s in (-1, 1):
-        d.disc((s * 0.66, -0.2, 1.32), (1, 0, 0), 0.22, 0.06, 14, "cast")
-    for i in range(3):
-        d.lathe([(0.0, 0.41), (0.0, 0.62 + 0.09 * i), (0.02, 0.66 + 0.09 * i), (0.98 - 0.2 * i, 0.66 + 0.09 * i), (1.0 - 0.2 * i, 0.62 + 0.09 * i)], (-0.51 + 0.1 * i, -0.2, 1.32), (1, -0.2, 1.32), 30, "rope", wear=0.35)
+        b.disc((s * 0.78, -0.84, 1.62), (1, 0, 0), 0.12, 0.16, 8, "cast")
+    # Right side: cast pinion gear meshing with the drum's toothed bull gear.
+    b.plate(cog(0.17, 0.24, 6), 0.10,
+            yz @ Matrix.Translation((-0.84, 1.62, 0.92)), "cast", 0, 0.005, edge=0.005)
+    # Left side: ratchet pawl lever pinned over the drum cheek + bolted brake lever with brass knob.
+    b.rod((-0.82, -0.78, 1.62), (-0.82, -0.28, 2.02), 0.036, 7, "steel")
+    b.box((0.10, 0.30, 0.11), (-0.82, -0.34, 2.04), (32, 0, 0), "painted", "red_lead", ch=0.01)
+    b.box((0.18, 0.20, 0.22), (-0.80, -1.24, 0.46), mat="cast", ch=0.0)
+    b.rod((-0.82, -1.24, 0.50), (-1.08, -1.56, 1.72), 0.034, 7, "cast")
+    b.lathe([(0, 0.0), (0, 0.05), (0.04, 0.075), (0.11, 0.075), (0.14, 0.04), (0.14, 0.0)],
+            (-1.08, -1.56, 1.72), (-1.11, -1.63, 1.86), 8, "brass", smooth=40)
+    # Rear donkey-motor housing & gear guard: gives the back a finished industrial silhouette
+    # with a cream band visible from 30 m when the player rolls behind for the whip attack.
+    b.box((1.34, 0.58, 0.92), (0, -1.16, 0.88), mat="painted", paint="petrol", ch=0.03)
+    b.box((1.40, 0.07, 0.28), (0, -1.46, 1.16), mat="painted", paint="cream", ch=0.012)
+    b.box((0.68, 0.05, 0.44), (0, -1.455, 0.74), mat="painted", paint="petrol", ch=0.01)
+    b.number((0, -1.482, 0.74), (0, -1, 0), 0.40)
+    # Exhaust pipe off the rear-left of the motor housing (wind-up steam vents here).
+    b.lathe([(0, 0.075), (0.68, 0.075), (0.68, 0.11), (0.80, 0.11), (0.80, 0.06), (0.66, 0.055)],
+            (-0.46, -1.22, 1.32), None, 8, "rust")
+    b.disc((-0.46, -1.22, 2.13), (0.2, 0.0, 1.0), 0.095, 0.03, 8, "cast")
+    m.socket("Exhaust", (-0.46, -1.22, 2.16), "HookerBody", (0, 0, 1))
+    # Horizontal cast davit axle running cleanly between the two front pivot brackets.
+    b.rod((-0.86, 0.82, 0.98), (0.86, 0.82, 0.98), 0.085, 8, "steel")
+    # Big red-lead flanged drum with spoked stiffening ribs and layered coiled rope wraps.
+    d = m.part("HookerDrum", (0, -0.2, 1.28), "HookerBody")
+    d.lathe([(0, 0), (0, 0.86), (0.03, 0.90), (0.09, 0.90), (0.12, 0.86),
+             (0.12, 0.38), (1.16, 0.38), (1.16, 0.86), (1.19, 0.90),
+             (1.25, 0.90), (1.28, 0.86), (1.28, 0)],
+            (-0.64, -0.2, 1.28), (1, -0.2, 1.28), 18, "painted", "red_lead")
+    d.rod((-0.78, -0.2, 1.28), (0.78, -0.2, 1.28), 0.12, 8, "steel")
+    # Coiled hawser/cable: closed ridged profile so winding is clean and rope looks layered.
+    rope_prof = [(0.0, 0.38)]
+    for i in range(4):
+        x0 = 0.04 + i * 0.24
+        rope_prof += [(x0, 0.61), (x0 + 0.04, 0.68), (x0 + 0.18, 0.68), (x0 + 0.22, 0.61)]
+    rope_prof += [(1.02, 0.38)]
+    d.lathe(rope_prof, (-0.51, -0.2, 1.28), (1, -0.2, 1.28), 16, "rope", wear=0.30, smooth=55)
     for s in (-1, 1):
+        d.disc((s * 0.65, -0.2, 1.28), (1, 0, 0), 0.21, 0.06, 10, "cast")
         for i in range(6):
             g = math.tau * i / 6
-            d.beam((s * 0.67, -0.2 + 0.25 * math.cos(g), 1.32 + 0.25 * math.sin(g)), (s * 0.67, -0.2 + 1.0 * math.cos(g), 1.32 + 1.0 * math.sin(g)), 0.10, 0.06, "painted", "red_lead", up=(1, 0, 0))
-    # Davit: a swan of bent plate that carries the hook out in front.
-    v = m.part("HookerDavit", (0, 0.62, 1.0), "HookerBody")
+            d.beam((s * 0.66, -0.2 + 0.22 * math.cos(g), 1.28 + 0.22 * math.sin(g)),
+                   (s * 0.66, -0.2 + 0.82 * math.cos(g), 1.28 + 0.82 * math.sin(g)),
+                   0.085, 0.055, "painted", "red_lead", ch=0.0, up=(1, 0, 0))
+    # Right-side outer toothed bull gear plate riding on the drum shaft (real mooring-winch cog!).
+    d.plate(cog(0.60, 0.72, 12), 0.08,
+            yz @ Matrix.Translation((-0.2, 1.28, 0.88)), "cast", 0, 0.006,
+            holes=[circle(0.46, 12)], edge=0.006)
+    # Davit: twin bent swan-neck arms pinned onto the front axle, topped by a cream-hooded sheave head.
+    v = m.part("HookerDavit", (0, 0.82, 0.98), "HookerBody")
     for s in (-1, 1):
-        v.tube([(s * 0.62, 0.62, 0.62), (s * 0.50, 0.98, 1.75), (s * 0.28, 1.45, 2.85), (s * 0.12, 2.10, 3.42)], 0.085, 10, "painted", "petrol", steps=5)
-    v.disc((0, 2.14, 3.44), (1, 0, 0), 0.27, 0.14, 18, "cast")
-    v.rod((-0.24, 2.14, 3.44), (0.24, 2.14, 3.44), 0.05, 8, "steel")
-    v.tube([(0, 0.42, 1.95), (0, 1.15, 2.85), (0, 2.08, 3.72)], 0.04, 7, "rope", steps=1)
-    # The lamp stands on a hoop over the drum, square to the frame, whatever the jib does.
-    b.tube([(-0.80, -0.15, 1.72), (-0.80, -0.10, 2.35), (-0.45, -0.05, 2.62), (0.45, -0.05, 2.62), (0.80, -0.10, 2.35), (0.80, -0.15, 1.72)], 0.05, 8, "painted", "petrol", steps=4)
-    m.lamp("HookerBody", (0, 0.10, 2.84), (0, 1, -0.3), 1.0, (0, -0.05, 2.62))
-    b.number((0.852, -0.2, 0.90), (1, 0, 0), 0.4)
-    b.number((-0.852, -0.2, 0.90), (-1, 0, 0), 0.4)
-    k = m.part("HookerHarpoon", (0, HOOK_Y, 3.35), "HookerDavit")
-    k.rod((0, HOOK_Y, 3.40), (0, HOOK_Y, 3.0), 0.05, 8, "rope")
-    k.box((0.44, 0.30, 0.42), (0, HOOK_Y, 2.86), mat="painted", paint="ochre", ch=0.05)
-    k.disc((0, HOOK_Y, 2.90), (0, 1, 0), 0.21, 0.40, 16, "cast")
-    k.rod((0, HOOK_Y, 2.70), (0, HOOK_Y, 2.34), 0.10, 12, "steel")
-    # The hook itself: a forged C, thick at the belly. It lies square to the front, where the player is.
-    pts = [Vector((0, HOOK_Y, 2.40))]
-    z0, rad = 1.66, 0.62
-    for i in range(17):
-        g = math.radians(92 - 262 * i / 16)
+        v.disc((s * 0.62, 0.82, 0.98), (1, 0, 0), 0.17, 0.18, 10, "cast")
+        v.tube([(s * 0.62, 0.82, 0.98), (s * 0.48, 1.12, 2.02), (s * 0.26, 1.62, 3.16), (s * 0.13, 2.24, 3.80)],
+               0.085, 7, "painted", "petrol", steps=2)
+        v.box((0.05, 0.48, 0.56), (s * 0.12, 2.28, 3.82), mat="painted", paint="cream", ch=0.012)
+    v.rod((-0.30, 1.54, 3.00), (0.30, 1.54, 3.00), 0.05, 7, "steel")
+    v.disc((0, 0.82, 1.20), (1, 0, 0), 0.13, 0.14, 10, "cast")
+    v.disc((0, 2.30, 3.82), (1, 0, 0), 0.29, 0.14, 14, "cast")
+    v.rod((-0.24, 2.30, 3.82), (0.24, 2.30, 3.82), 0.055, 7, "steel")
+    # Continuous hawser runs up from the davit fairlead roller along the jib over the sheave to the hook swivel.
+    v.tube([(0, 0.82, 1.22), (0, 1.32, 2.52), (0, 2.22, 4.10), (0, 2.48, 3.92), (0, HOOK_Y, 3.62)],
+           0.038, 5, "rope", steps=2)
+    # Lamp stands on an arched hoop over the drum, square to the frame, clear of the davit at rest.
+    b.tube([(-0.78, -0.18, 1.72), (-0.78, -0.14, 2.36), (-0.42, -0.10, 2.66),
+            (0.42, -0.10, 2.66), (0.78, -0.14, 2.36), (0.78, -0.18, 1.72)],
+           0.05, 6, "painted", "petrol", steps=2)
+    m.lamp("HookerBody", (0, 0.06, 2.94), (0, 1, -0.25), 1.15, (0, -0.10, 2.66))
+    # The tool: chamfered cream crane-hook block (dark cast sheave inside) + giant forged C-hook + safety latch.
+    k = m.part("HookerHarpoon", (0, HOOK_Y, 3.72), "HookerDavit")
+    k.rod((0, HOOK_Y, 3.76), (0, HOOK_Y, 3.38), 0.045, 6, "rope")
+    # Weighted sheave block cheeks in cream, dark cast pulley cavity inside.
+    for s in (-1, 1):
+        k.box((0.12, 0.34, 0.56), (s * 0.19, HOOK_Y, 3.16), mat="painted", paint="cream", ch=0.025)
+        k.number((s * 0.253, HOOK_Y, 3.16), (s, 0, 0), 0.26)
+    k.box((0.36, 0.30, 0.18), (0, HOOK_Y, 3.38), mat="painted", paint="cream", ch=0.02)
+    k.box((0.36, 0.30, 0.16), (0, HOOK_Y, 2.93), mat="painted", paint="cream", ch=0.02)
+    k.disc((0, HOOK_Y, 3.18), (1, 0, 0), 0.16, 0.18, 10, "cast")
+    k.rod((-0.28, HOOK_Y, 2.93), (0.28, HOOK_Y, 2.93), 0.05, 7, "cast")
+    # Swivel collar & shank.
+    k.disc((0, HOOK_Y, 2.82), (0, 0, 1), 0.16, 0.14, 10, "cast")
+    k.rod((0, HOOK_Y, 2.84), (0, HOOK_Y, 2.52), 0.095, 8, "steel")
+    # Forged C-hook: 1/3 bigger than real, square to the front (+Y) so its silhouette reads from 30 m.
+    pts = [Vector((0, HOOK_Y, 2.58))]
+    z0, rad = 1.94, 0.56
+    for i in range(12):
+        g = math.radians(92 - 262 * i / 11)
         pts.append(Vector((rad * math.cos(g), HOOK_Y, z0 + rad * math.sin(g))))
     n = len(pts) - 1
-    k.tube(pts, [max(0.035, 0.10 + 0.13 * math.sin(math.pi * (i / n) ** 0.8)) for i in range(n)] + [0.035], 14, "steel", wear=0.35)
-    d.grease((0, -0.2, 1.32), 0.5)
-    v.grease((0, 2.14, 3.44), 0.45)
-    m.breaks = [["Part_Drum", "HookerDrum", 1.3], ["Part_Frame", "HookerBody", 1.0], ["Part_Hook", "HookerHarpoon", 0.8], ["Part_Jib", "HookerDavit", 0.6]]
+    k.tube(pts, [max(0.04, 0.115 + 0.145 * math.sin(math.pi * (i / n) ** 0.8)) for i in range(n)] + [0.04],
+           8, "steel", wear=0.45)
+    # Hinged safety latch clipped across the hook throat (the real-tool detail that makes you smile).
+    k.beam((-0.07, HOOK_Y, 2.40), (-0.49, HOOK_Y, 2.02), 0.055, 0.075, "painted", "cream", ch=0.0, up=(0, 1, 0))
+    k.disc((-0.07, HOOK_Y, 2.40), (0, 1, 0), 0.055, 0.11, 8, "cast")
+    b.grease((0.88, -0.2, 1.28), 0.55)
+    b.grease((-0.82, -0.2, 1.28), 0.45)
+    d.grease((0, -0.2, 1.28), 0.45)
+    v.grease((0, 2.30, 3.82), 0.45)
+    m.breaks = [["Part_Drum", "HookerDrum", 1.3], ["Part_Frame", "HookerBody", 1.0],
+                ["Part_Hook", "HookerHarpoon", 0.8], ["Part_Jib", "HookerDavit", 0.6]]
     m.rolling, m.tools = ["Part_Drum"], ["Part_Hook"]
-    # It holds the hook out to one side while it waits. Swinging it to the middle is the aim.
-    m.pose("rest", HookerDavit=((0, 0, 0), (0, 0, -44)), HookerHarpoon=((0, 0, 0), (0, 0, 44)))
-    m.pose("notice", HookerDavit=((0, 0, 0), (6, 0, -30)), HookerHarpoon=((0, 0, 0), (-6, 0, 30)))
-    m.pose("windup", HookerBody=((0, -0.12, 0), (8, 0, 0)), HookerDavit=((0, 0, 0), (34, 0, 0)), HookerDrum=((0, 0, 0), (170, 0, 0)), HookerHarpoon=((0, 0, 0), (-62, 0, 0)))
-    m.pose("strike", HookerBody=((0, 0.15, 0), (-7, 0, 0)), HookerDavit=((0, 0, 0), (-24, 0, 0)), HookerDrum=((0, 0, 0), (-60, 0, 0)), HookerHarpoon=((0, 0, 0), (75, 0, 0)))
-    m.pose("spent", HookerBody=((0, 0.05, 0), (-5, 0, 0)), HookerDavit=((0, 0, 0), (-20, 0, 0)), HookerDrum=((0, 0, 0), (-60, 0, 0)), HookerHarpoon=((0, 0, 0), (22, 0, 0)))
-    m.pose("work", HookerDavit=((0, 0, 0), (0, 0, -44)), HookerDrum=((0, 0, 0), (60, 0, 0)), HookerHarpoon=((0, 0, -0.4), (0, 14, 44)))
-    m.pose("off", HookerBody=((0, 0, 0), (-3, 0, 0)), HookerDavit=((0, 0, 0), (-16, 0, -30)), HookerHarpoon=((0, 0, 0), (16, 0, 30)))
+    # Rest: davit swung off to the right, hook hanging vertical facing forward so drum and lamp show.
+    m.pose("rest", HookerDavit=((0, 0, 0), (-6, 0, -46)), HookerHarpoon=((0, 0, 0), (6, 0, 46)))
+    m.pose("notice", HookerBody=((0, 0, 0.02), (3, 0, 0)),
+           HookerDavit=((0, 0, 0), (6, 0, -24)), HookerHarpoon=((0, 0, 0), (-6, 0, 24)))
+    # Windup: rocks back, drum cranks, davit rears high to the right so the red lamp stays clear, hook cocked back.
+    m.pose("windup", HookerBody=((0, -0.14, 0.02), (8, 0, 0)),
+           HookerDavit=((0, 0, 0), (26, 0, -28)), HookerDrum=((0, 0, 0), (160, 0, 0)),
+           HookerHarpoon=((0, 0, 0), (-48, 0, 28)))
+    # Strike: slams down and forward onto the marked lane at ball height.
+    m.pose("strike", HookerBody=((0, 0.16, -0.02), (-8, 0, 0)),
+           HookerDavit=((0, 0, 0), (-26, 0, 0)), HookerDrum=((0, 0, 0), (-90, 0, 0)),
+           HookerHarpoon=((0, 0, 0), (74, 0, 0)))
+    m.pose("spent", HookerBody=((0, 0.06, -0.02), (-6, 0, 0)),
+           HookerDavit=((0, 0, 0), (-24, 0, 0)), HookerDrum=((0, 0, 0), (-90, 0, 0)),
+           HookerHarpoon=((0, 0, 0), (30, 0, 0)))
+    m.pose("work", HookerDavit=((0, 0, 0), (-8, 0, -46)),
+           HookerDrum=((0, 0, 0), (90, 0, 0)), HookerHarpoon=((0, 0, -0.22), (8, 12, 46)))
+    m.pose("off", HookerBody=((0, 0, -0.02), (-4, 0, 3)),
+           HookerDavit=((0, 0, 0), (-20, 0, -34)), HookerHarpoon=((0, 0, 0), (20, 0, 34)))
+    # Wave: runs and calls, swinging the giant hook wide side to side like a bell.
+    m.pose("wave", HookerBody=((0, 0, 0.02), (4, 10, -8)),
+           HookerDavit=((0, 0, 0), (14, 0, -56)), HookerDrum=((0, 0, 0), (45, 0, 0)),
+           HookerHarpoon=((0, 0, 0), (-14, -22, 36)))
     return m
 
 
