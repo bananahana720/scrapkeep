@@ -25,6 +25,8 @@ const LoopTally := preload("res://src/core/loop_tally.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SluiceWheel := preload("res://src/world/sluice_wheel.gd")
+const Lean := preload("res://src/core/lean.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const StayMast := preload("res://src/world/stay_mast.gd")
 const StaySail := preload("res://src/world/stay_sail.gd")
 
@@ -33,6 +35,9 @@ const HIT_UP_M := 5.0
 const HIT_DOWN_M := 2.0
 # The ball has to leave by this much before it can hit again, so rolling on the spot is one hit.
 const LEAVE_M := 3.0
+# Where the ball meets the post, for each metre the model is drawn to its own, and how far post and wheel lean.
+const POST_M := 0.5
+const LEANS := 0.34
 const RAISE_S := 2.4
 const FIRST_CALL_S := 1.5
 const FULL_RETRY_S := 4.0
@@ -77,6 +82,7 @@ var _company: Array[Dictionary] = []
 var _calls: Array[Dictionary] = []
 var _pieces: Array[Dictionary] = []
 var _wheel: Node3D
+var _lean: Lean
 var _warden_fell := false
 var _look := 0.0
 var _counts := false
@@ -221,6 +227,7 @@ func _ground(at: Array) -> Vector3:
 
 func _physics_process(delta: float) -> void:
 	_move_pieces(delta)
+	_feel_ball(delta)
 	if _still >= 0.0 and _ctx.flow.in_stage():
 		_still -= delta
 		if _still < 0.0:
@@ -230,6 +237,19 @@ func _physics_process(delta: float) -> void:
 	_watch_ball(_ctx.player.shown_position(), _ctx.player.state.velocity.length())
 	if step > 0 and not _over and _standing() and _ctx.can_spawn():
 		_send(delta)
+
+
+# Every touch is answered, also the one that raises nothing: too slow, too early, or after the last step.
+func _feel_ball(delta: float) -> void:
+	if _lean == null or _ctx.flow == null or not _ctx.flow.in_stage():
+		return
+	_lean.step(delta)
+	var velocity: Vector3 = _ctx.player.state.velocity
+	var off: Vector3 = _ctx.player.shown_position() - _hit_at
+	var share := _lean.touched(off, velocity, Tuning.RADIUS + POST_M * float(_hit.scale), HIT_UP_M)
+	if share > 0.0:
+		_lean.knock(velocity, share)
+		_ctx.events.world_fact.emit("wheel_knocked", _ctx.player.shown_position())
 
 
 func _watch_ball(ball: Vector3, speed: float) -> void:
@@ -365,6 +385,7 @@ func _build() -> void:
 	thing.position = foot
 	thing.rotation.y = deg_to_rad(float(_hit.yaw_deg))
 	add_child(thing)
+	_lean = Lean.new(thing, LEANS)
 	var model := thing.find_child("Wheel", true, false) as MeshInstance3D
 	_wheel = SluiceWheel.take_off(model)
 	if _wheel != null:
