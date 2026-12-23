@@ -159,7 +159,7 @@ func step(warden, delta: float) -> void:
 		if not _called:
 			return
 	_clear_bank()
-	rig.clear_view(warden, ball, delta)
+	rig.clear_view(warden, ball)
 	_age += delta
 	rig.drop(delta, warden, _brood)
 	_ride(warden, ball, delta)

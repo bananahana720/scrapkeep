@@ -15,8 +15,6 @@ const DANGER := 8.0
 const WARM := Color(1.0, 0.52, 0.12)
 const LINE_M := 6.0
 const LINE_SLACK_M := 1.5
-const FADED := 0.85
-const FADE_PER_S := 5.0
 # Warm lamps round the plate say "here" for as long as it waits to be knocked.
 const PLATE_LAMPS := 8
 const PLATE_RING := 9.6
@@ -47,23 +45,19 @@ var full := 19.6
 var dark := -1.0
 var falls := []
 var _box := BoxMesh.new()
-var _glow := StandardMaterial3D.new()
-var _iron := StandardMaterial3D.new()
+var _glow: StandardMaterial3D
+var _iron: StandardMaterial3D
 var _globe := SphereMesh.new()
 
 
 func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 	top_level = true
 	global_position = centre
-	_glow.albedo_color = WARM
-	_glow.emission_enabled = true
-	_glow.emission = WARM
-	_glow.emission_energy_multiplier = 1.0
+	_glow = Paint.weathered_material(WARM, 0.55, 0.1, 1.0).duplicate()
 	Palette.fade_scenery(_glow)
 	_glow.distance_fade_min_distance = 6.0
 	_glow.distance_fade_max_distance = 11.0
-	_iron.albedo_color = Color(0.15, 0.13, 0.12)
-	_iron.roughness = 0.7
+	_iron = Paint.weathered_material(Color(0.28, 0.25, 0.23), 0.7, 0.4).duplicate()
 	Palette.fade_scenery(_iron)
 	_globe.radius = 0.6
 	_globe.height = 1.2
@@ -251,7 +245,11 @@ func _spill(lip: Transform3D, terrain) -> MeshInstance3D:
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.vertex_color_use_as_albedo = true
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = WARM
+	# The bank's wear shows through the light, so it lies on the ground.
+	mat.albedo_texture = Palette.look_texture("rusted-salvaged-plate-worn", true)
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / 6.0
+	mat.albedo_color = WARM * 1.5
 	var node := MeshInstance3D.new()
 	node.name = "MouthSpill%d" % (spills.size() + 1)
 	node.mesh = st.commit()
@@ -368,8 +366,9 @@ func _process(delta: float) -> void:
 
 
 # Nothing of the Warden stands in the player's view of the ball: a part within LINE_M of the line
-# from the lens to the ball fades out, and comes back once it is well clear of it.
-func clear_view(body: Node3D, ball: Vector3, delta: float) -> void:
+# from the lens to the ball is not drawn, and comes back once it is well clear of it. Only its layers
+# change, so whatever the Warden itself shows or hides stays its own.
+func clear_view(body: Node3D, ball: Vector3) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
@@ -377,10 +376,16 @@ func clear_view(body: Node3D, ball: Vector3, delta: float) -> void:
 	# The reach around the line ends at the ball, so what stands behind the ball stays whole.
 	var end := ball.move_toward(lens, LINE_M)
 	for part: GeometryInstance3D in body.find_children("*", "GeometryInstance3D", true, false):
-		var reach := LINE_M + (LINE_SLACK_M if part.transparency > 0.0 else 0.0)
+		var gone := part.has_meta("clear_layers")
+		var reach := LINE_M + (LINE_SLACK_M if gone else 0.0)
 		var box := (part.global_transform * part.get_aabb()).grow(reach)
 		var hides := box.has_point(lens) or box.intersects_segment(lens, end) != null
-		part.transparency = move_toward(part.transparency, FADED if hides else 0.0, delta * FADE_PER_S)
+		if hides and not gone:
+			part.set_meta("clear_layers", part.layers)
+			part.layers = 0
+		elif gone and not hides:
+			part.layers = part.get_meta("clear_layers")
+			part.remove_meta("clear_layers")
 
 
 func beckon(on: bool) -> void:
