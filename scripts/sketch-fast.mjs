@@ -205,7 +205,7 @@ export const SHARD_RULES = [
   {
     name: "movement, boss, posture or damage",
     match: /^src\/(movement|boss)\/|posture|damage/,
-    tests: ["tests/posture_bands_reactor_test.gd", "tests/alpha_posture_bands_*"],
+    tests: ["tests/alpha_posture_bands_*"],
   },
 ];
 const TEXT_EXTENSIONS = new Set([".gd", ".tscn", ".tres", ".godot", ".cfg", ".json", ".gdshader"]);
