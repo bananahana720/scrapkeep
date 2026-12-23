@@ -221,9 +221,9 @@ func _caption_arrow(player, size: Vector2) -> void:
 
 
 func _live(player) -> void:
-	# The ticket's words are for a player with a run behind them: the very first run's goes up without
-	# them (first_minute_test).
-	_game.ctx.profile.add_stat("deaths", 1)
+	# The first time a player meets the cold open it draws no ticket (first_minute_test). These checks
+	# are about the ticket, so that time is behind them.
+	_game.ctx.profile.mark_seen(Rows.SEEN_PREFIX + "cold_open" + FlourishPlayer.NO_TICKET)
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	# A run opens with the ball falling in, and nothing new comes up in flight: these checks are about
