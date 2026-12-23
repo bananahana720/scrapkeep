@@ -10,6 +10,7 @@ const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Scenery := preload("res://src/presentation/spillway_scenery.gd")
 const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Rubble := preload("res://src/world/park/rubble.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -131,7 +132,7 @@ func _check_window(terrain, space: PhysicsDirectSpaceState3D) -> void:
 		t.check("the shoreline follows one footprint across %s" % shell.name,
 				water != null and water.get_shader_parameter("half_span") == Vector2(extent.x, extent.z) * 0.5)
 	for foot in [Vector2(-54, 422), Vector2(-56, 444), Vector2(22, 436), Vector2(28, 452),
-			Vector2(-29, 458), Vector2(36, 508), Vector2(50, 540), Vector2(72, 534), Vector2(52, 580),
+			Vector2(-29, 458), Vector2(36, 508), Vector2(50, 522), Vector2(68, 516), Vector2(52, 580),
 			Vector2(80, 586), Vector2(-54, 538), Vector2(-50, 580)]:
 		var point := Vector3(foot.x, terrain.height(foot.x, foot.y), foot.y)
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(point + Vector3.UP, point + Vector3.DOWN, 1))
@@ -140,8 +141,8 @@ func _check_window(terrain, space: PhysicsDirectSpaceState3D) -> void:
 	t.check("the high shelf and lower approach are distinct",
 			terrain.height(22, 452) > 6.0 and terrain.height(22, 436) > 0.75)
 	t.check("the sluice terrace stands above two steps with a low saddle between them",
-			terrain.height(72, 534) > 9.0 and terrain.height(50, 540) > 5.0
-			and terrain.height(36, 508) > 1.0 and terrain.height(48, 552) < 0.0 and terrain.height(58, 546) < 0.0)
+			terrain.height(68, 516) > 9.0 and terrain.height(50, 522) > 5.0
+			and terrain.height(36, 508) > 1.0 and terrain.height(48, 534) < 0.0 and terrain.height(58, 528) < 0.0)
 	t.check("the way along the dam's foot is level and open behind them",
 			range(40, 101, 4).all(func(x: int) -> bool: return absf(terrain.height(x, 580)) < 0.5))
 	var clear := true
@@ -193,10 +194,13 @@ func _check_drawn_rock(terrain) -> void:
 			for corner in tile.mesh.get_faces():
 				points.append(tile.position + corner)
 	t.check("all drawn rock wears the sandstone paint", painted)
+	var ridges: Array = terrain.map().park.park_rows.filter(ParkRecipes.rock_over_ground)
+	var twice := ridges.filter(func(row: Dictionary) -> bool:
+		return not terrain.park_rows(1).get_node("Park_" + String(row.id)).find_children("*", "GeometryInstance3D", true, false).is_empty())
+	t.check("no natural ridge is drawn a second time by a model", ridges.size() >= 10 and twice.is_empty(),
+			"%d ridges, %s" % [ridges.size(), twice.map(func(row): return row.id)])
 	for name: String in ["west_lane_fin", "east_lane_fin"]:
 		var row: Dictionary = terrain.map().park.park_rows.filter(func(r: Dictionary) -> bool: return r.id == name)[0]
-		t.check(name + " is not drawn a second time by a model",
-				terrain.park_rows(1).get_node("Park_" + name).find_children("*", "GeometryInstance3D", true, false).is_empty())
 		var bare := []
 		for side: int in [-1, 1]:
 			for z in range(roundi(row.at[1] - row.size[0] * 0.5) + 10, roundi(row.at[1] + row.size[0] * 0.5) - 9, 5):
