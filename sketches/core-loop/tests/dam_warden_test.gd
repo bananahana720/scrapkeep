@@ -197,7 +197,7 @@ func _way(w) -> void:
 	_place(1.05, Vector3.BACK)
 	for i in 6:
 		await physics_frame
-	t.check("the vent is shut while the Warden stands", vent.lid.visible and not vent.ring.visible and not vent.arm.visible)
+	t.check("the vent is shut while the Warden stands", vent.lid != null and vent.lid.visible and not vent.ring.visible and not vent.arm.visible)
 	var highest := func(seconds: float) -> float:
 		var most := -INF
 		p.reset_to(vent.mouth + Vector3.UP * 0.5)
@@ -216,7 +216,7 @@ func _way(w) -> void:
 	t.check("while the water runs the drum is the mark", w.where_now() == null and d.plate_targets(w).size() == 1)
 	w.hp = 0.0
 	await physics_frame
-	t.check("once it has fallen the vent has its ring, its steam and its landing back", not vent.lid.visible and vent.ring.visible and vent.arm.visible and vent.guide.visible)
+	t.check("once it has fallen the vent has its ring, its steam and its landing back", (vent.lid == null or not vent.lid.visible) and vent.ring.visible and vent.arm.visible and vent.guide.visible)
 	rose = await highest.call(5.0)
 	t.check("and throws a ball again", rose > 10.0, "%.1f m" % rose)
 

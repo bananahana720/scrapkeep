@@ -54,6 +54,16 @@ func _fight() -> Array:
 	return [w, view.get_node("Barrel")]
 
 
+# The fight begins with a ball in the yard that sees the Warden.
+func _begin() -> void:
+	_put(-12.0, 520.0)
+	for i in 5 * Engine.physics_ticks_per_second:
+		if game.flow.engaged():
+			return
+		await physics_frame
+	t.check("the fight begins", false)
+
+
 func _put(x: float, z: float, look := Vector3.BACK, speed := Vector3.ZERO) -> void:
 	game.player.reset_to(game.ctx.terrain.drop_point(x, z, 1.05), speed)
 	game.camera.snap(look)
@@ -71,9 +81,7 @@ func _shows(hz: int, seconds: int) -> void:
 	var plain = count.get_script().new()
 	var same := true
 	var health: float = game.run.hp
-	_put(-12.0, 520.0)
-	while not game.flow.engaged():
-		await physics_frame
+	await _begin()
 	for i in seconds * hz:
 		if i % hz == 0:
 			_put(-12.0, 520.0)
@@ -102,8 +110,11 @@ func _stays_away() -> void:
 	var barrel = pair[1]
 	var d = w.mount_driver
 	# Rolling at the open gate: the player shows it to themselves.
+	await _begin()
 	_put(0.0, 505.0)
-	while d.count.time < 2.4:
+	for i in 10 * Engine.physics_ticks_per_second:
+		if d.count.time >= 2.4:
+			break
 		await physics_frame
 	_put(0.0, 520.0, Vector3.BACK, Vector3.BACK * 24.0)
 	for i in 3 * Engine.physics_ticks_per_second:
@@ -136,9 +147,7 @@ func _stays_away() -> void:
 	w = pair[0]
 	barrel = pair[1]
 	d = w.mount_driver
-	_put(-12.0, 520.0)
-	while not game.flow.engaged():
-		await physics_frame
+	await _begin()
 	for i in 9 * Engine.physics_ticks_per_second:
 		if i % 60 == 0:
 			_put(-12.0, 520.0, Vector3.FORWARD)
