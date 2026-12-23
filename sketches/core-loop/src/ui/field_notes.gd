@@ -78,7 +78,7 @@ static func rule_parts(rule: Dictionary) -> Array:
 
 
 const SHAPE_GLYPHS := {
-	"diamond": "◆", "wave": "≈", "burst": "*", "square": "■", "chevron": "›", "star": "★",
+	"diamond": "◆", "wave": "≈", "burst": "*", "square": "■", "chevron": "›", "star": "✶",
 	"ring": "○", "arrow": "»", "bar": "=", "cross": "×", "core": "◆", "none": "",
 }
 const MOUSE_STEPS := {MOUSE_BUTTON_LEFT: 1, MOUSE_BUTTON_WHEEL_DOWN: 1, MOUSE_BUTTON_RIGHT: -1, MOUSE_BUTTON_WHEEL_UP: -1}

@@ -26,6 +26,8 @@ void vertex() {
 
 void fragment() {
 	vec3 stone = mix(vec3(1.0), COLOR.rgb, painted) * tint;
+	// From afar the waterfall is part of the rock's mesh. Only it is painted bluer than it is red, and it falls white.
+	if (painted > 0.5 && COLOR.r > 0.2 && COLOR.b > COLOR.r * 1.02) { stone = vec3(mix(0.72, 0.98, COLOR.g)); }
 	float thin = exp(-away_m * haze_per_m);
 	float at_rim = painted * smoothstep(rim_y - rim_reach, rim_y, up_m) * (1.0 - smoothstep(rim_y + 14.0, rim_y + 40.0, up_m));
 	vec3 open_sky = sky_light * (0.30 + 0.16 * out_from_isle.y);

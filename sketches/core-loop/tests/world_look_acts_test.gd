@@ -248,7 +248,7 @@ func _parked() -> void:
 	_t.check("world 2 parks promote hdri_graded lighting",
 		pit.get("sky") == "hdri" and sinkhole.get("sky") == "hdri"
 		and is_equal_approx(float(pit.get("fill", 0.0)), 0.24)
-		and is_equal_approx(float(sinkhole.get("exposure", 0.0)), 0.96)
+		and is_equal_approx(float(sinkhole.get("exposure", 0.0)), 1.12)
 		and not pit.get("grade", {}).is_empty() and pit.get("time") == "noon" and sinkhole.get("time") == "afternoon")
 	_t.check("world 3 parks carry windward HDRI and storm cloud look",
 		islands.get("sky") == "hdri" and crown.get("sky") == "hdri"

@@ -11,7 +11,7 @@ const Intent := preload("res://src/movement/intent.gd")
 
 const RATES := [60, 90, 120]
 const KEYS := {"none": Vector2.ZERO, "W": Vector2(0, 1), "W+A": Vector2(-1, 1), "W+D": Vector2(1, 1),
-	"D": Vector2(1, 0), "A": Vector2(-1, 0), "S": Vector2(0, -1)}
+	"D": Vector2(1, 0), "A": Vector2(-1, 0), "S": Vector2(0, -1), "a stick barely touched": Vector2(0, 0.1)}
 const SPEEDS := [14, 25, 40]
 const LOOK_DEG := 45.0
 const FLIGHT_S := 2.0
@@ -88,8 +88,8 @@ func _flown() -> void:
 			"%d Hz: %.1f degrees beside the look after %.0f s, before %.1f" % [hz, beside, FLIGHT_S, LOOK_DEG - seen["old W 25"]["deg"]])
 		for speed: int in SPEEDS:
 			var at := "%d m/s, %d Hz: " % [speed, hz]
-			for keys: String in ["none", "A", "D", "S"]:
-				t.check("no key, A, D and S fly as before, bit for bit", seen["%s %d" % [keys, speed]]["v"] == seen["old %s %d" % [keys, speed]]["v"], at + keys)
+			for keys: String in ["none", "A", "D", "S", "a stick barely touched"]:
+				t.check("no key, A, D, S and a stick barely touched fly as before, bit for bit", seen["%s %d" % [keys, speed]]["v"] == seen["old %s %d" % [keys, speed]]["v"], at + keys)
 			for keys: String in ["W", "W+A", "W+D"]:
 				var now: Dictionary = seen["%s %d" % [keys, speed]]
 				var old: Dictionary = seen["old %s %d" % [keys, speed]]

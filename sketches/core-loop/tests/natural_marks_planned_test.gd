@@ -26,6 +26,11 @@ const Natural := preload("res://src/world/events/natural.gd")
 const EventGround := preload("res://src/world/events/event_ground.gd")
 
 const SETTLE_TICKS := 30
+const IMPACT := {"id": "test_impact", "kind": "impact", "family": "natural", "site": "rope_field",
+	"trigger": {"on": "warden_phase", "value": "chunk_1"}, "weight": 1.0,
+	"telegraph": {"lead_s": 6.0, "form": "impact_incoming", "on_bar": true}, "live_s": 0.0,
+	"effect": {"strike_m": 20.0, "damage": 8.0, "swap": "crater_event"}, "route_change": {"closes": [], "opens": []},
+	"hold_clear_m": 30.0, "cooldown_s": 0.0, "once": true, "music_cue": {"telegraph": "riser_natural", "land": "drop_impact"}}
 const WAIT_TICKS_MAX := 3600
 
 var _game
@@ -78,8 +83,9 @@ func _run() -> void:
 	await _until_marks()
 	_check_stage("stage 2")
 	_t.check("stage 2's collapse landing was checked with its own overlay down", _landings_checked.get("collapse", 0) > 0, str(_landings_checked))
-	# Stage 5, the islands, holds the table's one impact (isle_shed): its landing mark projected live on
-	# its landing tick, 1.18 s on the cloud (scrapkeep#241).
+	# No park brings an impact of its own, so stage 5, the islands, gets one here: such a landing mark projected
+	# live on its landing tick, 1.18 s on the cloud (scrapkeep#241).
+	_game.ctx.terrain.maps[4].park["event_rows"].append(IMPACT)
 	_game.flow.enter_stage(5, Vector3.ZERO, false)
 	await _ticks(SETTLE_TICKS)
 	_t.check("the jump entered park stage 5", _game.flow.stage() == 5 and _natural() != null, "stage %d" % _game.flow.stage())

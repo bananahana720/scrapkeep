@@ -5,6 +5,7 @@ extends SceneTree
 # PLANT --plant-soft-scooter -> [90 Hz every side of the scooter is a catch]
 # PLANT --plant-bowled-through -> [90 Hz a hard ram never bowls through him]
 # PLANT --plant-far-catch -> [a blow without contact never catches him]
+# PLANT --plant-kept-hold -> [the ball lets go of a scooter that has left the bowl]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -59,6 +60,7 @@ func _run() -> void:
 	Engine.physics_ticks_per_second = 90
 	_t.check("riding on his tyre without a ram is a catch", await _ride(90), "")
 	await _far()
+	await _gone()
 	Engine.physics_ticks_per_second = original
 	_game.free()
 	quit(_t.verdict())
@@ -66,6 +68,10 @@ func _run() -> void:
 
 func _land() -> void:
 	_defeats = 0
+	# The victory of the last catch leaves the bowl on its own clock.
+	if _game.flow.state_name() != "boss":
+		Harness.start_run(_game)
+		Harness.enter(_game, Vector3.RIGHT * 18.0)
 	_boss.exit_arena()
 	_boss.enter_arena(Vector3.RIGHT * 18.0)
 	Harness.put_ball(_game, _boss.arena.point_at(0.5, 20.0, 1.02))
@@ -141,3 +147,18 @@ func _far() -> void:
 		_game.events.enemy_struck.emit(_boss.scooter, kind, 80.0)
 	_t.check("a blow without contact never catches him", not _caught(),
 		"%.2f m away" % _game.player.ball_position().distance_to(_boss.scooter.global_position))
+
+
+# He is taken out with the bowl while the ball still rolls through him.
+func _gone() -> void:
+	await _land()
+	_put(Vector3.ZERO, Vector3.ZERO)
+	_game.player.exceptions.hold(_boss.scooter)
+	_game.player.exceptions.release(_boss.scooter)
+	var held: bool = _game.player.exceptions.releasing(_boss.scooter)
+	var him: Node3D = _boss.scooter
+	him.get_parent().remove_child(him)
+	if not T.plant_active("--plant-kept-hold"):
+		_game.player.exceptions.step(1.0 / Engine.physics_ticks_per_second)
+	_t.check("the ball lets go of a scooter that has left the bowl", held and not _game.player.exceptions.holding(him), "held before: %s" % held)
+	him.queue_free()
