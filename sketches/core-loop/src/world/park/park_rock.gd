@@ -57,6 +57,7 @@ static func _lay_block(ground: PackedFloat32Array, rock: Dictionary, park_rows: 
 	rough.fractal_octaves = 2
 	var first := Vector2i(((box.position + Vector2.ONE * HALF) / STEP).ceil())
 	var last := Vector2i(((box.end + Vector2.ONE * HALF) / STEP).floor())
+	var before := ground.duplicate()
 	for j in range(maxi(first.y, 0), mini(last.y, SIDE - 1) + 1):
 		for i in range(maxi(first.x, 0), mini(last.x, SIDE - 1) + 1):
 			var at := Vector2(i, j) * STEP - Vector2.ONE * HALF
@@ -71,10 +72,11 @@ static func _lay_block(ground: PackedFloat32Array, rock: Dictionary, park_rows: 
 			# The curve starts on the ground that is there and ends level.
 			ground[k] = maxf(ground[k], minf(ground[k] + up, floor_y + float(rock.high_m) + rough.get_noise_2dv(at * 1.7) * 3.0))
 	for niche: Dictionary in rock.get("niches", []):
-		_cut_niche(ground, niche, bed, rough)
+		_cut_niche(ground, before, niche, bed, rough)
 
 
-static func _cut_niche(ground: PackedFloat32Array, niche: Dictionary, bed: Array, rough: FastNoiseLite) -> void:
+# Down to the floor that was there before the rock, or to the bed where an older cliff stood.
+static func _cut_niche(ground: PackedFloat32Array, before: PackedFloat32Array, niche: Dictionary, bed: Array, rough: FastNoiseLite) -> void:
 	var line: Array = niche.points.map(func(p): return Vector2(p[0], p[1]))
 	var half := float(niche.half_m)
 	var room := Rect2(line[0], Vector2.ZERO)
@@ -94,7 +96,7 @@ static func _cut_niche(ground: PackedFloat32Array, niche: Dictionary, bed: Array
 			# The waviness only ever makes room.
 			var up := rise((out - maxf(rough.get_noise_2dv(at), 0.0) * ROUGH_M) * NICHE_STEEP)
 			var k := j * SIDE + i
-			ground[k] = minf(ground[k], remap(at.y, bed[0][0], bed[1][0], bed[0][1], bed[1][1]) + up)
+			ground[k] = minf(ground[k], minf(before[k], remap(at.y, bed[0][0], bed[1][0], bed[0][1], bed[1][1])) + up)
 
 
 # Height of the wall over its foot, `t` metres into the rock.
