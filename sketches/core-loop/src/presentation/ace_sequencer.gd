@@ -34,6 +34,7 @@ const LEAD_FLOOR := 0.5
 const ROLL_DB := {"drums": -6.0, "bass": -4.0}
 const LEAD_RETURN := ["return", "home"]
 const LEAD_WHOLE := ["open", "drop"]
+const ARRIVAL_BARS := 8
 const PROTECTED := ["pivot", "drop", "break", "return", "home"]
 const SHELF_CLIPS := ["calm", "travel"]
 # Per-pack stem balance offsets (dB) compensating measured bass dropouts without touching locked .ogg stems.
@@ -181,6 +182,8 @@ var duck_until := 0
 var pause_gain := 1.0
 var pause_level := 1.0
 var roll_level := {"drums": 1.0, "bass": 1.0}
+# 1 as a park is reached, 0 once the band has come down to its rolling level.
+var arrival := 0.0
 var _serial := 0
 var native_mode := false
 
@@ -351,6 +354,7 @@ func sound_from() -> int:
 # first.
 func start_level(at: int, fight := false, with_build := false, back_in_fight := false) -> void:
 	resumed = back_in_fight
+	arrival = 0.0
 	var faded := _cancel_pending(STOP_RAMP)
 	actions.clear()
 	var earliest := clock
@@ -654,10 +658,16 @@ func roll_gain(stem: String) -> float:
 # Up within a beat, down over two bars. It runs on through a change of section, whose new voices join in
 # milliseconds: a fight often changes the section as it starts.
 func _step_roll(span: int) -> void:
+	arrival = move_toward(arrival, 0.0, span / float(maxi(grid_bar, 1) * ARRIVAL_BARS))
 	for stem: String in ROLL_DB:
-		var want := roll_gain(stem)
+		var want := lerpf(roll_gain(stem), 1.0, arrival)
 		var frames := grid_beat if want > roll_level[stem] else grid_bar * 2
 		roll_level[stem] = move_toward(roll_level[stem], want, (1.0 - db_to_linear(ROLL_DB[stem])) * span / maxf(frames, 1.0))
+
+
+# The band takes over from a landing's drop as loud as in a fight, and sinks to rolling from there.
+func arrive() -> void:
+	arrival = 1.0
 
 
 func _roll_of(v: Voice) -> float:

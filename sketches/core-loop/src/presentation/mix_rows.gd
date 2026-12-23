@@ -140,6 +140,11 @@ static func state_db(state: String, bus: String) -> float:
 	return float(STATES.get(state, {}).get(bus, 0.0))
 
 
+# What a park's band gets back from its row while it comes down from a landing: arrival 1 is full, 0 the row.
+static func arrival_db(state: String, bus: String, arrival: float) -> float:
+	return -state_db(state, bus) * arrival if bus == "Music" and state in ["roam", "combat"] else 0.0
+
+
 static func crowd_db(live: int, priority: int) -> float:
 	if priority >= 2 or live <= CROWD_FREE:
 		return 0.0

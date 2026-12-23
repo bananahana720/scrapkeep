@@ -24,6 +24,7 @@ func _run() -> void:
 	_roll_table()
 	_roll_swell()
 	_roll_heard()
+	_comes_down_from_landing()
 	await _bot_run()
 	quit(t.verdict())
 
@@ -104,6 +105,29 @@ func _roll_swell() -> void:
 				t.check("and the %s' player there after it" % v.stem, v.gain > 0.1 and absf(v.effective_gain - v.gain * level) < 0.005, "player %.3f, voice %.3f, wanted share %.3f" % [v.effective_gain, v.gain, level])
 		if not step[3]:
 			t.check("the fight changed the section", seq.section != section, "%s to %s" % [section, seq.section])
+
+
+# After a landing's drop the rolling band starts whole and comes down evenly over eight bars.
+func _comes_down_from_landing() -> void:
+	var seq := Ace.new("res://assets/music_ace/title/manifest.json")
+	seq.parameter_enabled = true
+	seq.native_mode = true
+	seq.parameters = {"threat": 0.0, "speed": 1.0, "chain": 0.0}
+	seq.start_level(0)
+	seq.arrive()
+	var bars := 0
+	for part: Array in [[1, 0.875], [4, 0.5], [9, 0.0]]:
+		seq.step_native(seq.grid_bar * (int(part[0]) - bars))
+		bars = part[0]
+		t.near("%d bars after landing" % bars, seq.arrival, part[1], 0.01)
+		for stem: String in Ace.ROLL_DB:
+			t.near("%d bars after landing, the %s" % [bars, stem], seq.roll_level[stem], lerpf(db_to_linear(Ace.ROLL_DB[stem]), 1.0, part[1]), 0.02)
+	seq.arrive()
+	seq.start_level(seq.clock)
+	t.eq("a new start is no landing", seq.arrival, 0.0)
+	t.eq("the landing starts at full level", MixRows.state_db("roam", "Music") + MixRows.arrival_db("roam", "Music", 1.0), 0.0)
+	t.eq("and ends at the rolling row", MixRows.arrival_db("roam", "Music", 0.0), 0.0)
+	t.eq("a Warden's level is left alone", MixRows.arrival_db("miniboss", "Music", 1.0), 0.0)
 
 
 # The same bars of the same section, heard while rolling and as played outside a run.

@@ -188,6 +188,7 @@ var _handover_at := -1
 var _release_answered := false
 var _ace_arrival_stage := 0
 var _ace_arrival_at := -1
+var _landed_here := false
 var _band_fade_start := -1
 var _character_wired := {}
 var _optional_listeners := {}
@@ -973,9 +974,10 @@ func _tend_mix(delta: float) -> void:
 	var state := mix_state()
 	var focus := clock < _focus_until or _slowed
 	var room := _drop_room_now()
+	var arrival := ace.arrival if ace_playing() else 0.0
 	var moved := false
 	for bus in BUSES:
-		var want := MixRows.state_db(state, bus) + (float(MixRows.FOCUS.get(bus, 0.0)) if focus else 0.0) + float(room.get(bus, 0.0))
+		var want := MixRows.state_db(state, bus) + MixRows.arrival_db(state, bus, arrival) + (float(MixRows.FOCUS.get(bus, 0.0)) if focus else 0.0) + float(room.get(bus, 0.0))
 		var now := float(mix_db.get(bus, want))
 		var next := MixRows.glide(now, want, delta, room.has(bus)) if mix_db.has(bus) else want
 		if not mix_db.has(bus) or absf(next - now) > 0.001:
@@ -1679,6 +1681,9 @@ func _pump(virtual_frames := -1) -> void:
 		_ace_arrival_stage = 0
 		_ace_arrival_at = -1
 		_ace_return(stage, engine.next_bar())
+		if _landed_here and ace_playing() and ace.mode == "level":
+			ace.arrive()
+		_landed_here = false
 	var ace_live := ace != null and ace.active()
 	if ace != null and (ace_live or ace.lead_returned):
 		if ace_live:
@@ -5651,6 +5656,7 @@ func _land_drop() -> void:
 	var at := engine.drop_now(4, 0.85, {}, _landing_theme if radio_hold == "" else -1)
 	if _ace_arrival_stage > 0:
 		_ace_arrival_at = at
+		_landed_here = true
 	_log_drop([touchdown, at])
 	if _ace_flight:
 		_ace_flight = false
