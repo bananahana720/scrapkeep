@@ -5,16 +5,16 @@ extends Node3D
 # It is only drawn. The ring on the ground decides who is hit, and a ball rolls through the pieces.
 
 const Rock := preload("res://assets/shaders/ballast_rock.gdshader")
+const Scan := preload("res://assets/shaders/island_scan.gdshader")
 const SKIN := "res://assets/textures/pbr/%s_%s.png"
-const RADIUS := 2.9
-const DROP_M := 30.0
-const SHADE_M := Vector2(2.6, 7.6)
-const SHADE_ALPHA := Vector2(0.3, 0.86)
-const LENS_M := Vector2(4, 7)
+const RADIUS := 2.4
+const DROP_M := 26.0
+const SHADE_M := Vector2(2.4, 6.4)
+const SHADE_ALPHA := Vector2(0.5, 0.95)
 const WEIGHT := 24.0
-# Each piece: its size, which way it goes from the ball's own way, how fast, and how hard it is thrown up.
-# None goes straight on, where the ball rolls.
-const PIECES := [[1.35, 58.0, 9.0, 6.5], [1.15, -64.0, 10.0, 7.5], [1.5, 104.0, 7.5, 5.0], [1.0, -112.0, 8.5, 6.0], [0.85, 34.0, 15.0, 8.5]]
+# Each piece: its size, which way it goes from the ball's own way, how fast, and how hard it is thrown up. They fly on
+# ahead of a fast ball, or nobody would see them lie there. None goes straight on, where the ball rolls.
+const PIECES := [[1.2, 38.0, 20.0, 7.0], [1.0, -34.0, 24.0, 8.0], [1.3, 70.0, 11.0, 5.5], [0.9, -66.0, 14.0, 6.5], [0.7, 24.0, 32.0, 9.0]]
 const LIE_S := 2.0
 const SINK_S := 0.6
 
@@ -33,21 +33,21 @@ func _init() -> void:
 	name = "Ballast"
 	var rock := ShaderMaterial.new()
 	rock.shader = Rock
-	var planes := _planes(3, 15)
+	var planes := _planes(3, 22)
 	_part(_whole, _boulder(planes, RADIUS), rock)
-	_part(_whole, _net(planes), _scan("w1_mooring_rope"))
+	_part(_whole, _net(planes), scanned("w1_mooring_rope", 0.0))
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.42
 	ring.outer_radius = 0.72
 	ring.rings = 20
 	ring.ring_segments = 8
-	var eye := _part(_whole, ring, _scan("nb3_w2_quarry_iron"))
+	var eye := _part(_whole, ring, scanned("nb3_w2_quarry_iron", 0.7))
 	eye.position = Vector3.UP * (RADIUS + 0.5)
 	eye.rotation.x = PI * 0.5
 	add_child(_whole)
 	for i in PIECES.size():
 		var piece := Node3D.new()
-		_part(piece, _boulder(_planes(20 + i, 11), PIECES[i][0]), rock)
+		_part(piece, _boulder(_planes(20 + i, 14), PIECES[i][0]), rock)
 		add_child(piece)
 		_pieces.append(piece)
 	var soft := GradientTexture2D.new()
@@ -147,15 +147,13 @@ static func _part(parent: Node3D, shape: Mesh, look: Material) -> MeshInstance3D
 	return view
 
 
-static func _scan(skin: String) -> StandardMaterial3D:
-	var look := StandardMaterial3D.new()
-	look.albedo_texture = load(SKIN % [skin, "albedo"])
-	look.normal_enabled = true
-	look.normal_texture = load(SKIN % [skin, "normal"])
-	look.roughness_texture = load(SKIN % [skin, "roughness"])
-	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-	look.distance_fade_min_distance = LENS_M.x
-	look.distance_fade_max_distance = LENS_M.y
+static func scanned(skin: String, metal: float) -> ShaderMaterial:
+	var look := ShaderMaterial.new()
+	look.shader = Scan
+	look.set_shader_parameter("metal", metal)
+	look.set_shader_parameter("pigment", load(SKIN % [skin, "albedo"]))
+	look.set_shader_parameter("relief", load(SKIN % [skin, "normal"]))
+	look.set_shader_parameter("grain", load(SKIN % [skin, "roughness"]))
 	return look
 
 
@@ -183,19 +181,23 @@ static func _skin_at(planes: Array[Plane], way: Vector3) -> float:
 
 
 static func _boulder(planes: Array[Plane], size: float) -> ArrayMesh:
-	var round_one := SphereMesh.new()
-	round_one.radius = 1.0
-	round_one.height = 2.0
-	round_one.radial_segments = 28
-	round_one.rings = 16
-	var from := round_one.get_mesh_arrays()
-	var points: PackedVector3Array = from[Mesh.ARRAY_VERTEX]
+	var corners := Geometry3D.compute_convex_mesh_points(planes)
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tool.set_smooth_group(-1)
-	for i: int in from[Mesh.ARRAY_INDEX]:
-		var way := points[i].normalized()
-		tool.add_vertex(way * _skin_at(planes, way) * size)
+	for plane in planes:
+		var middle := plane.normal * plane.d
+		var side := plane.normal.cross(Vector3.UP if absf(plane.normal.y) < 0.9 else Vector3.RIGHT).normalized()
+		var over := plane.normal.cross(side)
+		var rim: Array[Vector3] = []
+		for corner in corners:
+			if absf(plane.distance_to(corner)) < 0.002:
+				rim.append(corner)
+		rim.sort_custom(func(p: Vector3, q: Vector3) -> bool:
+			return atan2((p - middle).dot(over), (p - middle).dot(side)) > atan2((q - middle).dot(over), (q - middle).dot(side)))
+		for i in range(1, rim.size() - 1):
+			for corner: Vector3 in [rim[0], rim[i], rim[i + 1]]:
+				tool.add_vertex(corner * size)
 	tool.generate_normals()
 	return tool.commit()
 

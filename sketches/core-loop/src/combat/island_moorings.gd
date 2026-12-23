@@ -14,7 +14,6 @@ const DEBRIS := {
 }
 # None of it is drawn this close to the lens, and it is whole from here on. The ball is seen from 7 to 9 m away.
 const CLEAR_M := Vector2(4, 7)
-const SKIN := "res://assets/textures/pbr/%s_%s.png"
 const MODEL := "res://assets/models/world_three/iw_%s.glb"
 
 var eye: Node3D
@@ -226,7 +225,7 @@ func burst(kind: String, at: Vector3, along: Vector3, way: Vector3, terrain) -> 
 	var level := along.slide(Vector3.UP).normalized()
 	var turned := Basis.looking_at(level)
 	var patch: Vector3 = DEBRIS[kind].patch
-	var from := at + way * 2.5 + level * patch.z * level.dot(way) + Vector3.UP * 0.3
+	var from := at + way * 5.0 + level * patch.z * level.dot(way) + Vector3.UP * 0.3
 	for part: CPUParticles3D in _debris[kind]:
 		part.global_transform = Transform3D(turned, from)
 		part.direction = turned.inverse() * (Vector3.UP + way * 0.7)
@@ -237,13 +236,8 @@ func burst(kind: String, at: Vector3, along: Vector3, way: Vector3, terrain) -> 
 static func _bits(row: Dictionary) -> CPUParticles3D:
 	var piece := PrismMesh.new()
 	piece.size = row.piece
-	var look := StandardMaterial3D.new()
-	look.albedo_texture = load(SKIN % [row.skin, "albedo"])
-	look.normal_enabled = true
-	look.normal_texture = load(SKIN % [row.skin, "normal"])
-	look.roughness_texture = load(SKIN % [row.skin, "roughness"])
-	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-	var bits := _thrown(row, piece, look, "Bits")
+	piece.material = Ballast.scanned(row.skin, 0.0)
+	var bits := _thrown(row, piece, "Bits")
 	bits.amount = row.bits
 	bits.lifetime = 1.1
 	bits.spread = 48.0
@@ -273,7 +267,11 @@ static func _puffs(row: Dictionary) -> CPUParticles3D:
 	look.proximity_fade_enabled = true
 	look.proximity_fade_distance = 1.5
 	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-	var puffs := _thrown(row, QuadMesh.new(), look, "Puffs")
+	look.distance_fade_min_distance = CLEAR_M.x
+	look.distance_fade_max_distance = CLEAR_M.y
+	var card := QuadMesh.new()
+	card.material = look
+	var puffs := _thrown(row, card, "Puffs")
 	puffs.amount = row.puffs
 	puffs.lifetime = 0.9
 	puffs.spread = 80.0
@@ -291,10 +289,7 @@ static func _puffs(row: Dictionary) -> CPUParticles3D:
 	return puffs
 
 
-static func _thrown(row: Dictionary, piece: PrimitiveMesh, look: StandardMaterial3D, label: String) -> CPUParticles3D:
-	look.distance_fade_min_distance = CLEAR_M.x
-	look.distance_fade_max_distance = CLEAR_M.y
-	piece.material = look
+static func _thrown(row: Dictionary, piece: Mesh, label: String) -> CPUParticles3D:
 	var part := CPUParticles3D.new()
 	part.name = label
 	part.mesh = piece

@@ -23,7 +23,7 @@ var _warn := 0.0
 
 func _init() -> void:
 	name = "Lash"
-	_step = 1.0
+	_step = 0.5
 	visible = false
 	build(Vector3.ZERO, Vector3.FORWARD * LONG_M)
 	_paint.set_shader_parameter("girth", GIRTH)
