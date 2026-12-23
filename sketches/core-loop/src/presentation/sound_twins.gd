@@ -150,6 +150,8 @@ const ACT := [
 		"script": "res://src/presentation/machine_fx.gd", "fn": "special_moment", "token": "fire(row[moment], top, tint, cls)"},
 	{"facts": ["pressure:flank_call", "pressure:boil_rumble"], "traced": true, "what": "a hazard chevron over the caller until the telegraph",
 		"script": "res://src/presentation/presentation.gd", "fn": "_on_pressure_cue", "token": "vfx.glyph(\"enemy_spawned\", at + Vector3.UP * 2.5"},
+	{"facts": ["site:beat_shake.gd:top:deep_beat", "bank:beat_shake_w1_1", "bank:beat_shake_w1_2", "bank:beat_shake_w2_1", "bank:beat_shake_w2_2", "bank:beat_shake_w3_1", "bank:beat_shake_w3_2", "bank:beat_shake_w4_1", "bank:beat_shake_w4_2"], "traced": true, "what": "the small things ahead of the ball hop with dust under them, and the picture trembles",
+		"script": "res://src/presentation/beat_shake.gd", "fn": "_on_struck", "token": "vfx.burst(\"dust\", at"},
 	{"facts": ["warn_sound:prop_crew_strain@prop_crew.gd:knock_prop", "warn_sound:cave_in_rumble@cave_ins.gd:surface_at"], "traced": false, "what": "the committed floor warning under the falling slab",
 		"script": "res://src/world/events/rubble_fall.gd", "fn": "_commit", "token": "hazard.commit_annulus(id, Threat.Type.INSTANT, centre"},
 	{"facts": ["site:fleet.gd:_step_line:zipline_whine"], "traced": false, "what": "the trolley itself, riding the line the whine is attached to",

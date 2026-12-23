@@ -212,6 +212,11 @@ const TRIM_DB := {
 	"destructible_timber": -5.5, "destructible_brick": -3.0, "destructible_glass": -5.5, "destructible_rock": -2.0,
 	"ballast_brace_tell": -4.0, "ballast_brace_slam": -2.0, "gap_net_charge_tell": -6.0, "gap_net_charge_live": -4.0,
 	"ring_out_fall": -8.0,
+	"deep_beat": 4.0,
+	"beat_shake_w1_1": -8.0, "beat_shake_w1_2": -6.0,
+	"beat_shake_w2_1": -8.0, "beat_shake_w2_2": -6.0,
+	"beat_shake_w3_1": -8.0, "beat_shake_w3_2": -6.0,
+	"beat_shake_w4_1": -8.0, "beat_shake_w4_2": -6.0,
 	"stinger_world": -5.0, "stinger_world_down5": -5.0, "stinger_world_up5": -5.0,
 	"kindness_chime": -6.0, "sluice_valve_warning": -8.0, "sluice_valve_open": -3.0,
 	"quick_sync_horn": -5.0, "shift_over_sigh": -5.0,
@@ -670,6 +675,10 @@ const FILE_SOUNDS := {
 	"ballast_brace_tell": "foley/ballast_brace_tell.wav", "ballast_brace_slam": "foley/ballast_brace_slam.wav",
 	"gap_net_charge_tell": "foley/gap_net_charge_tell.wav", "gap_net_charge_live": "foley/gap_net_charge_live.wav",
 	"ring_out_fall": "foley/ring_out_fall.wav",
+	"deep_beat": "beat/deep_beat.wav", "beat_shake_w1_1": "beat/beat_shake_w1_1.wav", "beat_shake_w1_2": "beat/beat_shake_w1_2.wav",
+	"beat_shake_w2_1": "beat/beat_shake_w2_1.wav", "beat_shake_w2_2": "beat/beat_shake_w2_2.wav",
+	"beat_shake_w3_1": "beat/beat_shake_w3_1.wav", "beat_shake_w3_2": "beat/beat_shake_w3_2.wav",
+	"beat_shake_w4_1": "beat/beat_shake_w4_1.wav", "beat_shake_w4_2": "beat/beat_shake_w4_2.wav",
 }
 const HYPE_DROP_LEAD_SECONDS := 2.0
 

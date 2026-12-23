@@ -48,6 +48,7 @@ const TroughFlood := preload("res://src/presentation/trough_flood.gd")
 const TroughTimber := preload("res://src/presentation/trough_timber.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
+const BeatShake := preload("res://src/presentation/beat_shake.gd")
 
 
 var _cliff_cut := Vector4.ZERO
@@ -234,6 +235,9 @@ func setup(ctx_ref, staged := false) -> void:
 	w50_assets = W50AssetHooks.new()
 	add_child(w50_assets)
 	w50_assets.setup(ctx)
+	var beat_shake := BeatShake.new()
+	add_child(beat_shake)
+	beat_shake.setup(ctx, audio, vfx, func(): return park_props if is_instance_valid(park_props) else null)
 	wire_optional()
 	GraphicsPreset.register_dressing_host(self)
 	if not get_tree().node_added.is_connected(_on_node_added):

@@ -1623,6 +1623,13 @@ func _kick(delta: float) -> void:
 		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["tags"])
 
 
+# Throws the nearest small things straight up and says where they stand, nearest first.
+func hop(at: Vector3, reach_m: float, cap: int, height_m: float) -> Array:
+	if not visible or not kicks.indexed or kicks.reduced_motion:
+		return []
+	return kicks.hop(at, reach_m, cap, height_m)
+
+
 var _kick_accum := 0.0
 var _entry_skip_frame := -1
 

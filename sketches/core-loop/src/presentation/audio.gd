@@ -5332,6 +5332,27 @@ func next_beat(lead_s: float) -> Dictionary:
 	return {"in_s": float(at - heard) / Harmony.RATE, "at": at}
 
 
+# Plays a sound exactly at a place next_beat() gave, or at once when there was none.
+func book(kind: String, sound: String, at: int, db := 0.0) -> void:
+	if at < 0:
+		play(kind, db, 1.0, "SFX", sound)
+		return
+	engine.schedule_stinger_at(sound, at, PRIORITY_DB[Rows.priority(kind)] + db, true)
+	_log_cue([kind, sound, "grid", at, 1.0])
+
+
+func unbook(sound: String) -> void:
+	engine.cancel_stinger(sound)
+
+
+func dip(amount: float, hold_s: float) -> void:
+	_duck(amount, hold_s)
+
+
+func warm(sounds: Array[String]) -> void:
+	engine.warm_samples(sounds)
+
+
 func _bar_len() -> int:
 	return ace.grid_bar if _on_ace_grid() else engine.bar_len()
 
