@@ -19,6 +19,8 @@ const GLOW := preload("res://assets/ui/kit_glow.svg")
 const GLINT_PERIOD := 2.1
 const PRESS_AT := Vector2(128.0, 256.0)
 const PRESS_H := 32.0
+# Between a quantity and its words.
+const NUMBER_GAP := 9.0
 const PRESS_GAP := 6.0
 const FLUTTER := {
 	"picture": preload("res://assets/ui/kit_flutter.svg"),
@@ -251,20 +253,20 @@ static func _draw_comparison(canvas: Control, row: Array, ink: Color, y: float, 
 			canvas.draw_rect(Rect2(rx - 2.4, y - 7.0, 4.8, 14.0), Color(ink, 0.92))
 
 
+# One line in the middle of the strip. A leading quantity stands right before its words.
 static func draw_effect(canvas: Control, strip: Rect2, row: Array, ink: Color) -> void:
 	var y := strip.get_center().y
 	var words: String = row.back()
-	var x := strip.position.x + 12.0
-	if row.size() == 2:
-		var font := UiFonts.face(UiTokens.Hand.KEEPER)
-		var size := fit(font, row[0], 91.0, 32)
-		var base := y + (font.get_ascent(size) - font.get_descent(size)) * 0.5
-		canvas.draw_string(font, Vector2(x, base), row[0], HORIZONTAL_ALIGNMENT_CENTER, 91.0, size, ink)
-		x += 100.0
-	var px := fit(UiFonts.bold(), words, strip.end.x - x - 12.0, UiTokens.LABEL)
-	if row.size() == 1:
-		x = strip.get_center().x - UiFonts.width(words, px) * 0.5
-	UiDraw.text(canvas, x, y, words, px, Palette.LEDGER_CREAM)
+	var room := strip.size.x - 24.0
+	var font := UiFonts.face(UiTokens.Hand.KEEPER)
+	var number: String = row[0] if row.size() == 2 else ""
+	var size := fit(font, number, 91.0, 32)
+	var lead := 0.0 if number == "" else font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + NUMBER_GAP
+	var px := fit(UiFonts.bold(), words, room - lead, UiTokens.LABEL)
+	var x := strip.get_center().x - (lead + UiFonts.width(words, px)) * 0.5
+	if number != "":
+		canvas.draw_string(font, Vector2(x, y + (font.get_ascent(size) - font.get_descent(size)) * 0.5), number, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink)
+	UiDraw.text(canvas, x + lead, y, words, px, Palette.LEDGER_CREAM)
 
 
 static func draw_corners(canvas: Control, rect: Rect2) -> void:
