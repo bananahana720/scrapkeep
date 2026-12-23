@@ -18,7 +18,7 @@ const TIN := "res://assets/models/camp/story/lunch_tin_closed.glb"
 # The hall is built for machines, and a tin has to be seen hopping from across it.
 const TIN_SCALE := 4.0
 # Bare tin: paler than the dark walls behind it, darker than the ball, and never the cream of what a player can use.
-const TIN_GREY := Color("b4bbbf")
+const TIN_GREY := Color("959ea5")
 const SHAFT := preload("res://src/boss/mind_below.gdshader")
 
 # While the machine still fights: a pair every so often. The first blow stops the machine, and for a second after the other
