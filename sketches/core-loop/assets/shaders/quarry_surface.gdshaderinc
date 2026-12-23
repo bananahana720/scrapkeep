@@ -110,7 +110,9 @@ Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 		float rut = abs(field.r - 3.1 + 0.23 * (fan - 0.5));
 		float tread = 1.0 - smoothstep(0.41, 0.79 + pixel, rut);
 		float rail = 1.0 - smoothstep(0.064, 0.171 + 0.46 * pixel, abs(field.r - 0.82));
-		rail *= (1.0 - smoothstep(0.10, 0.29, pixel)) * waste;
+		// Read from the map's small copy, the fall comes on over several metres, and the ruts fade in with it.
+		float steep = smoothstep(0.04, 0.24, textureLod(world_deposits, (p.xz * 0.5 + 400.5) / 801.0, 3.0).b);
+		rail *= (1.0 - smoothstep(0.10, 0.29, pixel)) * steep;
 		tyre.ah.rgb *= mix(vec3(0.448, 0.445, 0.437), tone, 0.19) / vec3(0.243, 0.184, 0.125);
 		tyre.ah.rgb *= (1.0 - 0.48 * tread - 0.63 * rail) * (0.96 + grit * 0.26);
 		tyre.slope *= 1.0 - 0.58 * tread;
