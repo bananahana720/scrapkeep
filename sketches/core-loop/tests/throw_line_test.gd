@@ -280,6 +280,13 @@ func _lens(row: Dictionary) -> void:
 	_t.check("the arm in the way is left out", hidden.call(arm))
 	line.see_through(hub + side * 6.0, hub + side * 4.0)
 	_t.check("the arm comes back", not hidden.call(arm))
+	for rate: int in [60, 90, 120]:
+		line.see_through(hub + side + Vector3.UP * 2.0, hub - side, 1.0 / rate)
+		var ticks := 0
+		while hidden.call(arm) and ticks < rate:
+			line.see_through(hub + side * 6.0, hub + side * 4.0, 1.0 / rate)
+			ticks += 1
+		_t.check("the arm never blinks, at %d Hz" % rate, absf(float(ticks) / rate - 0.3) < 0.03, "%.2f s" % (float(ticks) / rate))
 	line.see_through(line.mouth.to_global(Vector3(3.0, 4.0, 3.0)), line.mouth.to_global(Vector3(0.0, 1.0, 8.0)))
 	_t.check("the mouth that asks stays in the picture", not line.mouth.find_children("*", "GeometryInstance3D", true, false).any(func(part):
 		return part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY))

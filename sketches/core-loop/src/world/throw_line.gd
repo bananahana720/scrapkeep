@@ -44,6 +44,7 @@ const MOUTH_REACH := 6.0
 # A piece this near to the line from the lens to the ball is in the way; the line ends in front of the ball.
 const GAP_M := 0.3
 const BALL_M := 1.4
+const HOLD_S := 0.3
 
 var machines: ThrowMachines
 var deck: TipDeck
@@ -62,6 +63,7 @@ var _first := ""
 var _ring_in := 0.0
 var _clear := {}
 var _views := {}
+var _held := {}
 var _heap: Node3D
 var _rng := RandomNumberGenerator.new()
 
@@ -131,7 +133,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var player = _ctx.player
 	if _ctx.camera != null and _ctx.camera.cam != null:
-		see_through(_ctx.camera.cam.global_position, player.ball_position())
+		see_through(_ctx.camera.cam.global_position, player.ball_position(), delta)
 	if player.is_frozen() or player.in_set_piece():
 		step(delta, Vector3.INF, Vector3.ZERO)
 		return
@@ -197,7 +199,7 @@ func _ring(delta: float) -> void:
 # Takes out of the picture, but not out of its shadow, each machine that the lens is behind or inside of while the ball
 # is in front, each one that stands between the two from any side, and the mouth of one that is not to be hit now when
 # the lens comes into it. A leaf of the mouth or the signal arm goes alone when it alone is in the way.
-func see_through(lens: Vector3, ball: Vector3) -> void:
+func see_through(lens: Vector3, ball: Vector3, delta := INF) -> void:
 	var near := ball.move_toward(lens, BALL_M)
 	for m in machines.machines:
 		var row: Dictionary = m["row"]
@@ -211,16 +213,16 @@ func see_through(lens: Vector3, ball: Vector3) -> void:
 		hides = hides or _views[_rigs[id]].any(_between.bind(lens, near))
 		_clear[id] = hides
 		for view in _views[_rigs[id]] + _views[_marks[id]]:
-			_leave_out(view, hides)
+			_leave_out(view, hides, delta)
 		if mouth != null and row.get("invites", false):
 			slack = LENS_SLACK if _clear.get("mouth", false) else 0.0
 			var inside: bool = not _marks[id].lit and absf(eye.x) < half + MOUTH_REACH and absf(eye.z) < MOUTH_REACH + slack
 			_clear["mouth"] = hides or inside
 			for view in _views[mouth]:
-				_leave_out(view, hides or inside or _between(view, lens, near))
+				_leave_out(view, hides or inside or _between(view, lens, near), delta)
 		if _pointer != null and id == _first:
 			for view in _views[_pointer]:
-				_leave_out(view, hides or _between(view, lens, near))
+				_leave_out(view, hides or _between(view, lens, near), delta)
 
 
 # What is out already stays out a little longer, so that nothing flickers at the edge.
@@ -234,7 +236,10 @@ func _is_out(view: GeometryInstance3D) -> bool:
 	return view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
-func _leave_out(view: GeometryInstance3D, out: bool) -> void:
+# It comes back only when nothing has asked it away for HOLD_S, so a piece never blinks.
+func _leave_out(view: GeometryInstance3D, asked: bool, delta: float) -> void:
+	_held[view] = HOLD_S if asked else _held.get(view, 0.0) - delta
+	var out: bool = _held[view] > 0.0
 	if _is_out(view) != out:
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if out else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
