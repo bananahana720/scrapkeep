@@ -29,15 +29,16 @@ const SWISH_EVERY_S := 0.7
 const PIECES := 4
 const PIECES_S := 9.0
 # What tells of the great ball to somebody who looks ahead: its shadow runs on before it along the groove, so many seconds,
-# one patch behind the other, the farther the narrower and the fainter; and grit in the groove hops.
+# long drawn and round in front, made of patches one behind the other; and grit in the groove hops.
 const SHADOW_S := 2.8
-const SHADOW_PATCHES := 9
-const SHADOW_WIDE := Vector2(9.0, 21.0)
-const SHADOW_DARK := Vector2(0.35, 0.92)
+const SHADOW_PATCHES := 10
+const SHADOW_WIDE_M := 25.0
+const SHADOW_DARK := Vector2(0.55, 0.97)
 # Ground and cubes take the shadow, the player's ball does not.
 const SHADED := 1 << 11
 const GRIT := 150
-const GRIT_EVERY_M := 0.55
+const GRIT_EVERY_M := 0.45
+const GRIT_BESIDE_M := 8.0
 const GRIT_FROM_S := 3.0
 const GRIT_HOPS_M := 0.75
 const RUMBLE_FROM_S := 3.2
@@ -178,12 +179,10 @@ func _lay_signs() -> void:
 	for view in get_children():
 		if view is MeshInstance3D:
 			view.layers |= SHADED
-	var dark := ImageTexture.create_from_image(_shadow_picture(false))
-	var fringe := ImageTexture.create_from_image(_shadow_picture(true))
+	var dark := ImageTexture.create_from_image(_shadow_picture())
 	for i in SHADOW_PATCHES:
 		var patch := Decal.new()
 		patch.texture_albedo = dark
-		patch.texture_emission = fringe
 		patch.cull_mask = SHADED
 		patch.upper_fade = 0.01
 		patch.lower_fade = 0.01
@@ -193,7 +192,7 @@ func _lay_signs() -> void:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	var stone_mesh := BoxMesh.new()
-	stone_mesh.size = Vector3(0.34, 0.26, 0.3)
+	stone_mesh.size = Vector3(0.24, 0.17, 0.2)
 	many.mesh = stone_mesh
 	many.instance_count = GRIT
 	_grit.multimesh = many
@@ -204,20 +203,20 @@ func _lay_signs() -> void:
 	add_child(_grit)
 
 
-# Soft at both ends, so that patches that lie half over each other make one shadow. The fringe is the light of the fire
-# behind the great ball, left and right of it.
-static func _shadow_picture(fringe: bool) -> Image:
+# Soft at both ends, so that patches that lie half over each other make one shadow, and soft to the sides.
+static func _shadow_picture() -> Image:
 	var out := Image.create(64, 32, false, Image.FORMAT_RGBA8)
 	for y in 32:
 		var along := pow(sin(PI * (y + 0.5) / 32.0), 2.0)
 		for x in 64:
 			var beside := absf((x + 0.5) / 32.0 - 1.0)
-			if fringe:
-				var glow := along * smoothstep(0.62, 0.78, beside) * (1.0 - smoothstep(0.78, 1.0, beside))
-				out.set_pixel(x, y, Color(FIRE.r * glow, FIRE.g * glow, FIRE.b * glow, 1.0))
-			else:
-				out.set_pixel(x, y, Color(0.004, 0.005, 0.012, along * (1.0 - smoothstep(0.55, 0.78, beside))))
+			out.set_pixel(x, y, Color(0.004, 0.005, 0.012, along * (1.0 - smoothstep(0.4, 0.95, beside))))
 	return out
+
+
+# Always the same for one spot, and nothing like it for the next.
+static func _scatter(at: float) -> float:
+	return fposmod(sin(at * 12.9898) * 43758.5453, 1.0)
 
 
 func _show_signs(delta: float) -> void:
@@ -226,10 +225,9 @@ func _show_signs(delta: float) -> void:
 		var there: Dictionary = stone.path.where(stone.clock + SHADOW_S * far)
 		var way := Vector3(there.way.x, 0.0, there.way.z).normalized()
 		var patch := _shadow[i]
-		patch.size = Vector3(lerpf(SHADOW_WIDE.y, SHADOW_WIDE.x, far), 16.0, maxf(there.speed * SHADOW_S / SHADOW_PATCHES * 2.0, 4.0))
+		patch.size = Vector3(SHADOW_WIDE_M * sqrt(maxf(0.06, 1.0 - far * far)), 16.0, maxf(there.speed * SHADOW_S / SHADOW_PATCHES * 2.0, 4.0))
 		patch.transform = Transform3D(Basis(way.cross(Vector3.UP), Vector3.UP, -way), there.at)
 		patch.modulate = Color(1, 1, 1, lerpf(SHADOW_DARK.y, SHADOW_DARK.x, far))
-		patch.emission_energy = lerpf(0.5, 0.12, far)
 	var here := to_local(game.player.shown_position())
 	var wait: float = stone.path.wait_for(here, stone.clock)
 	var lap: float = stone.path.lap_m()
@@ -242,15 +240,16 @@ func _show_signs(delta: float) -> void:
 		# Each has its own place on the round and stays there while the player goes by.
 		var own := k * GRIT_EVERY_M
 		var at := own + span * roundf((mark + span * 0.25 - own) / span)
+		at += _scatter(at) * 2.0
 		var spot: Vector3 = stone.path.along(at).at
 		var way: Vector3 = stone.path.along(at).way
-		var beside := sin(at * 91.7) * 7.0
+		var beside := (_scatter(at * 1.37 + 5.0) * 2.0 - 1.0) * GRIT_BESIDE_M
 		spot += way.cross(Vector3.UP).normalized() * beside
 		var left := wait + (at - mark) / speed
 		var stirred := smoothstep(GRIT_FROM_S, 0.4, left) if left > 0.0 else exp(left * 2.5)
 		var hop := absf(sin(stone.clock * (15.0 + 6.0 * sin(at * 37.0)) + at * 13.0)) * stirred * GRIT_HOPS_M
 		spot.y = height(spot.x, spot.z) + 0.1 + hop
-		_grit.multimesh.set_instance_transform(k, Transform3D(Basis.from_euler(Vector3(hop * 5.0, at * 7.0, hop * 3.0)), spot))
+		_grit.multimesh.set_instance_transform(k, Transform3D(Basis.from_euler(Vector3(hop * 5.0, _scatter(at) * TAU, hop * 3.0)), spot))
 	_rumble_in -= delta
 	if _rumble_in <= 0.0 and wait > 0.0 and wait < RUMBLE_FROM_S:
 		_rumble_in = RUMBLE_EVERY_S
@@ -407,6 +406,8 @@ func _step_fan(delta: float) -> void:
 	way.initial_velocity_max = 7.0 + 18.0 * crew.warning
 	var look := crew.walk.heading()
 	_cloud_ahead.emitting = _fan.emitting and not crew.walk.stands(stone.clock)
+	# Thin for somebody on the brush, so that they see past it.
+	_cloud_ahead.amount_ratio = 0.3 if crew.riding else 1.0
 	_cloud_ahead.position = crew.brush_at() + look * (CrewDefs.SWEEPERS.brush.radius + 0.8) + Vector3.UP * 0.6
 	_cloud_ahead.basis = Basis(look.cross(Vector3.UP), Vector3.UP, -look)
 	_swish_in -= delta * (1.0 + 2.0 * crew.warning)

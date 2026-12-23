@@ -13,7 +13,7 @@ const SWEEPERS := {
 	"walk": {
 		"speed": 10.0,
 		# With a ball on the brush they are taken along at its speed, up to this.
-		"rushed": 30.0,
+		"rushed": 26.0,
 		"gets_going": 70.0,
 		# To the side, metres a second: at work, with a ball on the brush, and to get the brush under one that falls, no
 		# farther than "reach_m" off the middle of the groove.
@@ -87,7 +87,7 @@ const STOKERS := {
 	"chase_run": 13.0,
 	# One pot after another, each in the air for "fly_s". It comes down on the ball's way, "ahead_s" and "ahead_least_m" before
 	# the ball is there, or it is not thrown. A fast ball is seen from as far as it rolls in "sees_s".
-	"pots": {"every_s": 2.5, "again_s": 0.3, "reach_m": 20.0, "sees_m": 34.0, "sees_s": 3.4, "fly_s": 1.15, "wind_s": 0.45, "ahead_s": 0.55, "ahead_least_m": 5.0},
+	"pots": {"every_s": 2.5, "again_s": 0.3, "bend_s": 0.25, "bend_most": 1.5, "reach_m": 20.0, "sees_m": 34.0, "sees_s": 3.4, "fly_s": 1.15, "wind_s": 0.45, "ahead_s": 0.55, "ahead_least_m": 5.0},
 	"fire": {"across": 5.0, "tall": 3.0, "burns_s": 6.0},
 	# The coals of a cart that was hit, along the way the ball went, in pieces so that they lie on a slope.
 	"hearth": {"across": 5.0, "long": 24.0, "pieces": 4, "tall": 3.0, "burns_s": 9.0, "from_m": 3.0},

@@ -25,6 +25,8 @@ const MET_AT := [200.0, 212.0, 229.0]
 # Down on the brush so near its middle, and so long on it.
 const NEAR_M := 1.2
 const RIDES_S := 2.0
+# Long enough to catch them up, fly and ride.
+const CATCH_S := 9.0
 # The round falls no steeper than this anywhere on their stretch.
 const STEEPEST := 0.12
 
@@ -106,15 +108,15 @@ func _check_catch(rate: int) -> void:
 		var least := INF
 		for met: float in MET_AT:
 			for from: Array in [[-13.0, 16.0, 0.0], [-20.0, 15.0, 0.0], [-20.0, 25.0, 0.0], [-13.0, 16.0, STEEPEST]]:
-				var told := _run(rate, from[0], from[1], 0.0, Vector3.ZERO, STONE_GONE_S, way, met, from[2])
+				var told := _run(rate, from[0], from[1], 0.0, Vector3.ZERO, STONE_GONE_S, way, met, from[2], CATCH_S)
 				off = maxf(off, told.off)
 				least = minf(least, told.ridden)
 		_t.check("the brush is under the ball when it comes down, %s, %d Hz" % [way.manner, rate], off < NEAR_M, "%.2f m off its middle at worst" % off)
 		_t.check("and carries it for %.0f s, %s, %d Hz" % [RIDES_S, way.manner, rate], least >= RIDES_S, "%.2f s at least" % least)
 
 
-# The ball starts so many metres ahead of the crew, `beside` its middle, and rolls along +z for six seconds.
-func _run(rate: int, ahead: float, speed: float, beside: float, drive := Vector3.ZERO, clock := STONE_GONE_S, way := {}, met := 200.0, falls := 0.0) -> Dictionary:
+# The ball starts so many metres ahead of the crew, `beside` its middle, and rolls along +z.
+func _run(rate: int, ahead: float, speed: float, beside: float, drive := Vector3.ZERO, clock := STONE_GONE_S, way := {}, met := 200.0, falls := 0.0, watched_s := 6.0) -> Dictionary:
 	_heard = {}
 	var path := GreatPath.new()
 	path.setup(ROUND)
@@ -133,7 +135,7 @@ func _run(rate: int, ahead: float, speed: float, beside: float, drive := Vector3
 	var told := {"lost": 0.0, "beside": 0.0, "ridden": 0.0, "speed": 0.0, "ahead": 0.0, "rim": 0.0, "off": INF}
 	crew.landed.connect(func(off): told.off = off if told.off == INF else maxf(told.off, off))
 	var dt := 1.0 / rate
-	for i in 6 * rate:
+	for i in int(watched_s * rate):
 		ball.pull = Vector3.ZERO
 		crew.step(dt, clock + i * dt)
 		if T.plant_active("--plant-head-wind") and ball.pull != Vector3.ZERO:

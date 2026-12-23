@@ -328,6 +328,7 @@ func _toss() -> void:
 	if not on_brush(here):
 		return
 	riding = false
+	_rest = row.shove.rest_s
 	carried = row.toss.over_s
 	_push(walk.aside() * row.toss.side + Vector3.UP * row.toss.up, row.shove.over_s)
 	tossed.emit()

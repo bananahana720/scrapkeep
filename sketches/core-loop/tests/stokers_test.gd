@@ -117,11 +117,11 @@ func _check_pots() -> void:
 		drops.append(to)
 		fell_for.append(seconds))
 	# It rolls past, twelve metres off.
-	ball.at = crew.cart_at + Vector3(12, 1, -30)
+	ball.at = crew.cart_at + Vector3(12, 1, -80)
 	ball.state.velocity = Vector3(0, 0, 14)
 	var nearest := INF
 	crew.landed.connect(func(to): drops.append(to.distance_to(ball.at)))
-	for i in 5 * 90:
+	for i in 9 * 90:
 		crew.step(1.0 / 90)
 		ball.at += Vector3(0, 0, 14) / 90.0
 	for drop in drops:
@@ -216,15 +216,15 @@ func _check_runaway(rate: int) -> void:
 	crew.free()
 
 
-# A ball that goes round and round them at 20 m for twelve seconds: one pot after another, never two at once.
+# A ball that goes round and round them at 17 m for twelve seconds: one pot after another, never two at once.
 func _check_pace() -> void:
 	var ball := Ball.new()
 	var crew := _crew(ball, 2)
 	var at := []
 	crew.thrown.connect(func(_who, _from, _to, _seconds): at.append(crew.clock))
 	for i in 12 * 90:
-		var turn := 14.0 / 20.0 * i / 90.0
-		ball.at = crew.cart_at + Vector3(20.0 * cos(turn), 1.0, 20.0 * sin(turn))
+		var turn := 14.0 / 17.0 * i / 90.0
+		ball.at = crew.cart_at + Vector3(17.0 * cos(turn), 1.0, 17.0 * sin(turn))
 		ball.state.velocity = Vector3(-14.0 * sin(turn), 0.0, 14.0 * cos(turn))
 		crew.step(1.0 / 90)
 	var least := INF

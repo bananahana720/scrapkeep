@@ -70,7 +70,8 @@ var works: HeatWorks
 var lane := 0
 var starts: Array = STARTS
 var facts: Array[String] = []
-var _views := {}
+# One for each row, in its order. A row changes while it burns, so it cannot be a key.
+var _views: Array[Node3D] = []
 var _lamp: BallLamp
 var _shell: MeshInstance3D
 var _shell_look: ShaderMaterial
@@ -150,7 +151,7 @@ func _build() -> void:
 	# HeatWorks speaks world metres, the yard is only moved up.
 	works.setup(game.player, rows.map(_lifted))
 	for r in works.rows:
-		_views[r] = _view(r)
+		_views.append(_view(r))
 	works.thrown.connect(_on_steam)
 	works.melted.connect(func(at, _size): _say("melted", at))
 	works.burned.connect(func(at): _say("BURN", at))
@@ -497,8 +498,9 @@ func _process(_delta: float) -> void:
 	_trail.global_position = at
 	_trail.emitting = not _flight.is_empty() and _flight.ticks < 60
 	_sparks.emitting = heat > HeatWorks.BallGlow.HOT
-	for r in _views:
-		var view: Node3D = _views[r]
+	for i in _views.size():
+		var r: Dictionary = works.rows[i]
+		var view := _views[i]
 		match r.kind:
 			"melt", "gate":
 				view.visible = not r.open

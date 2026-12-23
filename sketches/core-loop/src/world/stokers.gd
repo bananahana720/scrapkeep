@@ -45,6 +45,9 @@ var _to := 0
 var _until := 0.0
 var _run := 0.0
 var _pot_in := 0.0
+# The curve the ball is rolling, radians a second, and which way it rolled a tick ago.
+var _bend := 0.0
+var _rolled := Vector3.ZERO
 var _rest := 0.0
 var _pushes: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
@@ -71,6 +74,8 @@ func reset() -> void:
 	state = WORK
 	tip = 0.0
 	_rest = 0.0
+	_bend = 0.0
+	_rolled = Vector3.ZERO
 	_to = _rng.randi_range(0, 1)
 	cart_at = _ends[0].lerp(_ends[1], _rng.randf_range(0.25, 0.75))
 	cart_way = cart_at.direction_to(_ends[_to])
@@ -99,6 +104,7 @@ func step(delta: float) -> void:
 	var here := to_local(ball.ball_position())
 	var velocity: Vector3 = global_basis.inverse() * ball.state.velocity
 	_look(here, velocity)
+	_feel_the_curve(delta, _flat(velocity))
 	_step_cart(delta, here, velocity)
 	_step_folk(delta, here, velocity)
 	_step_pots(delta, here, velocity)
@@ -276,13 +282,28 @@ func _step_pots(delta: float, here: Vector3, velocity: Vector3) -> void:
 		return
 	var who: int = free[_rng.randi_range(0, free.size() - 1)]
 	# Where the ball is when the arm is up.
-	var to := aim(here + _flat(velocity) * row.pots.wind_s, velocity, folk[who].at)
+	var to := aim(here + _rolls(_flat(velocity), row.pots.wind_s), velocity.rotated(Vector3.UP, _bend * row.pots.wind_s), folk[who].at)
 	if not to.is_finite():
 		_pot_in = row.pots.again_s
 		return
 	_pot_in = row.pots.every_s
 	folk[who].winds = row.pots.wind_s
 	wound_up.emit(who, to)
+
+
+func _feel_the_curve(delta: float, roll: Vector3) -> void:
+	var now := 0.0
+	if minf(roll.length(), _rolled.length()) > 2.0:
+		now = clampf(_rolled.signed_angle_to(roll, Vector3.UP) / delta, -row.pots.bend_most, row.pots.bend_most)
+	_bend = lerpf(_bend, now, 1.0 - exp(-delta / float(row.pots.bend_s)))
+	_rolled = roll
+
+
+# How far the ball is from here after so many seconds, if it goes on in the curve it is in.
+func _rolls(roll: Vector3, seconds: float) -> Vector3:
+	var half := _bend * seconds * 0.5
+	var chord := 1.0 if absf(half) < 0.001 else sin(half) / half
+	return roll.rotated(Vector3.UP, half) * seconds * chord
 
 
 # The first spot on the ball's way that they can reach and where the pot is down before the ball is there: rolled into if
@@ -294,7 +315,7 @@ func aim(here: Vector3, velocity: Vector3, from: Vector3) -> Vector3:
 		return _on_ground(to) if _flat(to - from).length() <= row.pots.reach_m else Vector3.INF
 	var soonest: float = row.pots.fly_s + maxf(row.pots.ahead_s, row.pots.ahead_least_m / roll.length())
 	for i in LOOKS:
-		var to := here + roll * (soonest + i * LOOK_S)
+		var to := here + _rolls(roll, soonest + i * LOOK_S)
 		if _flat(to - from).length() <= row.pots.reach_m:
 			return _on_ground(to)
 	return Vector3.INF

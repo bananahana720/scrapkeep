@@ -149,7 +149,7 @@ func _next_ground() -> void:
 	_phase = 0
 	_mouth_views = []
 	lane = 0
-	_views = {}
+	_views = []
 	name = all[at]
 	await get_tree().process_frame
 	_build()
