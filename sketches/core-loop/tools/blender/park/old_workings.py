@@ -118,6 +118,7 @@ def build_old_workings():
     rng = random.Random(4242)
     rock = MeshBuf()
     wood = MeshBuf()
+    dark = MeshBuf()
     front, second, dark_z, tail = 4.6, 2.75, 2.35, -3.0
     post_w, cap_h, cap_y, foot_y = 0.45, 0.48, 9.15, -2.2
     x_bot, x_top = 5.95, 5.45
@@ -161,7 +162,7 @@ def build_old_workings():
 
     # The dark: a face across the whole opening, behind the second set.
     w, h0, h1 = 6.35, foot_y, cap_y + 0.6
-    wood.face([wood.v(p) for p in ((-w, h0, dark_z), (w, h0, dark_z), (w, h1, dark_z), (-w, h1, dark_z))], col("dark"))
+    dark.face([dark.v(p) for p in ((-w, h0, dark_z), (w, h0, dark_z), (w, h1, dark_z), (-w, h1, dark_z))], col("dark"))
 
     # Rubble: against the feet of both sides outside, on the roof back to the wall, and a little that has run in.
     # Every stone rests: on the ground, where a bed of broken rock lies just under it, or on the boards overhead.
@@ -188,7 +189,7 @@ def build_old_workings():
     wood.beam((0.82, 0.20, dark_z), (0.82, 0.20, 7.4), 0.12, 0.13, col("rust"))
     wood.beam((0.82, 0.20, 7.4), (1.25, 0.62, 9.0), 0.12, 0.13, col("rust"))
 
-    return rock, wood
+    return rock, wood, dark
 
 
 def make_obj(name, buf, mat_name, metal=0.0, rough=0.88):
@@ -221,9 +222,16 @@ def main():
     Path(args.out).mkdir(parents=True, exist_ok=True)
     common.reset()
     root = common.empty("OldWorkings")
-    rock, wood = build_old_workings()
+    rock, wood, dark = build_old_workings()
     o_rock = make_obj("OldWorkingsRock", rock, "world_rock", metal=0.0, rough=0.92)
     o_wood = make_obj("OldWorkingsTimber", wood, "steel", metal=0.15, rough=0.85)
+    # No light reaches the back of a tunnel, so nothing on it may shine.
+    o_dark = make_obj("OldWorkingsDark", dark, "mine_dark")
+    nodes = o_dark.data.materials[0].node_tree
+    black = nodes.nodes.new("ShaderNodeBackground")
+    black.inputs["Color"].default_value = (*col("dark"), 1.0)
+    nodes.links.new(black.outputs[0], next(n for n in nodes.nodes if n.type == "OUTPUT_MATERIAL").inputs["Surface"])
+    o_dark.parent = root
     o_rock.parent = root
     o_wood.parent = root
     out_path = Path(args.out) / "old_workings.glb"
