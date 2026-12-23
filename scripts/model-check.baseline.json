@@ -1890,7 +1890,7 @@
       "L35": 190
     },
     "sketches/core-loop/assets/models/park/spillway_apron_banks.glb": {
-      "L35": 97
+      "L35": 83
     },
     "sketches/core-loop/assets/models/park/spillway_apron_scree.glb": {
       "L35": 6
@@ -1914,10 +1914,10 @@
     },
     "sketches/core-loop/assets/models/park/spillway_hanging_gardens.glb": {
       "L34": 500,
-      "L35": 238
+      "L35": 228
     },
     "sketches/core-loop/assets/models/park/spillway_outfall.glb": {
-      "L35": 12
+      "L35": 10
     },
     "sketches/core-loop/assets/models/park/spillway_penstock.glb": {
       "L35": 7
@@ -1927,8 +1927,8 @@
       "L35": 85
     },
     "sketches/core-loop/assets/models/park/spillway_seep.glb": {
-      "L33": 54,
-      "L35": 44
+      "L33": 31,
+      "L35": 37
     },
     "sketches/core-loop/assets/models/park/spillway_shingle.glb": {
       "L35": 71

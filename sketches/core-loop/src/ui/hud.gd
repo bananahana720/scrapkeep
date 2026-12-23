@@ -381,7 +381,10 @@ class ConsumableSlot:
 		return Keycap.words(Glyphs.consumable()) if showing() else PackedStringArray()
 
 	func word_colors() -> Array[Color]:
-		return [NixieRail.BONE] if showing() and not drawn_words().is_empty() else []
+		var out: Array[Color] = []
+		if showing() and not drawn_words().is_empty():
+			out.append(NixieRail.BONE)
+		return out
 
 	func drawn_marks() -> bool:
 		return showing() and drawn_words().is_empty()
@@ -808,6 +811,11 @@ func _opening_line(starter := false) -> bool:
 func _moss_speaking() -> bool:
 	var shop = game.get_node_or_null("Workshop")
 	return shop != null and shop.bubble.greeting()
+
+
+# A new place is still showing its name, or the first driving lesson has not had its time yet.
+func arriving() -> bool:
+	return (launch_card != null and launch_card.visible) or (first_steps != null and first_steps.drive_leads())
 
 
 func _hold_crew() -> bool:

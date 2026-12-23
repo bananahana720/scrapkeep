@@ -13,8 +13,6 @@ const DIR := "res://assets/park/camp/"
 const MODEL := "res://assets/models/camp/camp_ground.glb"
 const SIDE := 385
 const SOLID_M := 192.0
-# The road runs on out of the canyon at both ends, but there is nothing there to roll to.
-const ROAD_END_M := 135.0
 
 # The land has a layer of its own, which the lamps leave out of their shadows: it is the most there is to draw
 # in Camp, and nothing lies on the far side of it.
@@ -92,10 +90,6 @@ func height(x: float, z: float) -> float:
 # The way up from the ground there, as wide as a thing of that size feels it.
 func slope(x: float, z: float, reach := 1.0) -> Vector3:
 	return Vector3(height(x - reach, z) - height(x + reach, z), 2.0 * reach, height(x, z - reach) - height(x, z + reach)).normalized()
-
-
-func is_on(at: Vector3) -> bool:
-	return absf(at.x) < SOLID_M - 4.0 and absf(at.z) < ROAD_END_M
 
 
 func _read_heights() -> void:

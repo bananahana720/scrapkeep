@@ -75,7 +75,7 @@ const DRESSED := {
 	"service_ledge": "dam_service_ledge", "lobber_ledge": "dam_lobber_ledge", "tailwater_bar": "dam_tailwater_bar",
 	"pipeline_bridge": "dam_pipeline_bridge", "tailwater_window": "tailwater_window", "canal_lips": "dam_canal_lips",
 	"east_abutment": "dam_east_abutment", "eye_fall_spire_west": "dam_eye_fall_spire_west",
-	"apron_kicker": "dam_apron_kicker", "plunge_pool": "dam_plunge_pool", "powerhouse": "dam_powerhouse",
+	"apron_kicker": "dam_apron_kicker", "plunge_pool": "dam_plunge_pool",
 	"crest_rail": "dam_crest_rail", "intake_deck": "dam_intake_deck",
 	"intake_chute": "dam_intake_chute", "headrace": "dam_headrace", "headrace_step_1": "dam_headrace_step_1",
 	"headrace_drop_1": "dam_headrace_drop_1", "headrace_step_2": "dam_headrace_step_2",
@@ -222,11 +222,13 @@ static func _gallery_seen(valve: Dictionary, ground: Callable) -> bool:
 # A clear cable end can still send the hanging ball through the fin above the apron.
 func _check_cable_rides() -> void:
 	var cables := ParkMap.new(PARK).contraptions.filter(func(c): return c.kind == "cable")
-	if not t.eq("two cable rides", cables.map(func(c): return c.id), ["rim_zip", "ledge_cable"]):
+	if not t.eq("three cable rides", cables.map(func(c): return c.id), ["rim_zip", "ledge_cable", "bend_cable"]):
 		return
 	var ground := ParkGround.ground(MAP)
 	for ride: Dictionary in cables:
-		t.check("%s carries a rolling ball clear of the ground from end to end" % ride.id, _rim_clear(ride, ground))
+		# A hung ring is out of a rolling ball's reach: only the hook takes it, up in the air.
+		if not ride.get("hung", false):
+			t.check("%s carries a rolling ball clear of the ground from end to end" % ride.id, _rim_clear(ride, ground))
 		t.check("%s is drawn as a rope" % ride.id, ride.has("sag_m"))
 	var cable: Dictionary = cables[0]
 	var low: Dictionary = cable.duplicate()

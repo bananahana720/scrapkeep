@@ -158,16 +158,25 @@ func _check_lamps(ground: Callable, scenery: Node3D, map: ParkMap) -> void:
 	t.check("the pit's dressing adds no live combat lights", scenery.find_children("*", "Light3D", true, false).is_empty())
 	t.check("the pit's air carries no embers, they belong under rock",
 		scenery.find_children("DigSubterraneanMotes", "", true, false).is_empty())
-	# Straight-fall lips tagged `lip_lamps` each carry a pair of modelled mine lamps wired to LampPool.
-	var lips: Array = map.park.get("park_rows", []).filter(func(r): return bool(r.get("lip_lamps", false)))
+	# Lips tagged `lip_lamps` each carry modelled mine lamps of their own kind, wired to LampPool.
+	var lips: Array = map.park.get("park_rows", []).filter(func(r): return r.has("lip_lamps"))
 	var bulbs := scenery.get_node_or_null("PitLipBulbs") as MultiMeshInstance3D
 	var posts := scenery.get_node_or_null("PitLipPosts") as MultiMeshInstance3D
 	var fx := scenery.get_node("DigFx")
-	var lamps_ok: bool = not lips.is_empty() and bulbs != null and posts != null and bulbs.multimesh.instance_count == lips.size() * 2 and posts.multimesh.instance_count == lips.size() * 2 and fx.lamp_centres.size() == lips.size() * 2
+	var lamps_ok: bool = not lips.is_empty() and bulbs != null and posts != null and bulbs.multimesh.instance_count == fx.lamp_centres.size() and posts.multimesh.instance_count == fx.lamp_centres.size()
 	if lamps_ok:
 		for p: Vector3 in fx.lamp_centres:
 			var gy: float = ground.call(p.x, p.z, 0.0).y
 			if p.y - gy < 2.0 or absf(p.x) < 7.0:
 				lamps_ok = false
-	t.check("every straight-fall lip carries a pair of raised modelled mine lamps wired to LampPool",
+	var kinds := {}
+	for row: Dictionary in lips:
+		kinds[row.lip_lamps] = true
+		var lip_z := float(row.at[1]) - float(row.size[0]) * 0.5
+		if not fx.lamp_centres.any(func(p: Vector3) -> bool: return absf(p.z - lip_z) < 3.0):
+			lamps_ok = false
+	t.check("no two lips carry the same lamps", kinds.size() == lips.size(), str(kinds.keys()))
+	t.check("a broken post and a signal stand where their lips name them",
+		scenery.has_node("PitLipStump") and scenery.has_node("PitLipSignal"))
+	t.check("every straight-fall lip carries raised modelled mine lamps wired to LampPool",
 		lamps_ok, "lips=%d centres=%d" % [lips.size(), fx.lamp_centres.size()])
