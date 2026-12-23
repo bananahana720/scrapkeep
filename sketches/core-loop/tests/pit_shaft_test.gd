@@ -6,7 +6,6 @@ extends SceneTree
 # over it no air blows. The Continue here is a real one: the game is closed and the run read back from its file.
 
 const Continued := preload("res://tests/support/continued_run.gd")
-const Posture := preload("res://src/combat/boss_posture.gd")
 const Rig := preload("res://src/combat/pit_hoist_rig.gd")
 const ShaftDraft := preload("res://src/world/shaft_draft.gd")
 const T := preload("res://tests/support/t.gd")
@@ -35,6 +34,11 @@ func _run() -> void:
 	_quiet()
 	await _covered()
 	await _killed_on_the_deck()
+	_c.close()
+	await _c.start(PIT)
+	await _c.ticks(60)
+	_c.game.flow.unseal()
+	await _c.ticks(4)
 	_c.game.flow.keep_now()
 	_t.check("Continue after the win", await _c.again())
 	await _c.built()
@@ -108,13 +112,12 @@ func _killed_on_the_deck() -> void:
 	var game = _c.game
 	var warden = game.flow.warden
 	_player.reset_to(_mouth() + Vector3(0.0, 4.0, -60.0), Vector3.ZERO)
-	# One ram on the staggered Warden, scaled past everything it has left.
-	warden.apply_posture_hit({"gain": Posture.FULL})
+	# The hoist opens its guard, and one blow takes more than it has left.
+	warden.open_guard(2.0)
 	await physics_frame
-	var hit: Dictionary = warden.judge_hit("ram", 1000.0, true, 3)
-	hit.dealt = 1000000.0
-	warden.on_struck("ram", hit.part, hit)
-	warden.take_damage(hit.dealt)
+	_t.check("the hoist opens the Warden's guard", warden.staggered())
+	warden.apply_posture_hit({"shatter": true, "take": 1, "dealt": 1000000.0})
+	warden.take_damage(1000000.0)
 	await _c.ticks(3 * Engine.physics_ticks_per_second)
 	_t.check("the Warden dies with its deck whole and the way out opens", not is_instance_valid(warden) and not has_group(Rig.COVERS) and game.flow.state_name() == "gates", game.flow.state_name())
 	await _gets_out("wait", "after a death on the deck", Vector3(2.0, 0.0, 0.0))
