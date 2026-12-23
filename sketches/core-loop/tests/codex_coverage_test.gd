@@ -30,8 +30,10 @@ const BOSS_SUMMONS := {
 
 # Roster kinds no table, site or summon reaches today. Each keeps its script and gets no
 # new entry (ST4 ruling 1); the test fails if one becomes reachable, so its entry is written then.
+# jolt_layer, swatter, catch_trap, linker and splitter have no home world: no park's packs name
+# them, and a park would send a local stand-in if one did (combat/pack_muster.gd).
 const NEVER_SPAWNS := ["miniboss", "vault", "netcaster", "bola_thrower", "gyro_jammer",
-	"reactor_relic", "splitter_pod"]
+	"reactor_relic", "splitter_pod", "jolt_layer", "swatter", "catch_trap", "linker", "splitter"]
 
 
 func _initialize() -> void:
