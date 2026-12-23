@@ -642,7 +642,11 @@ func setup(game_ref, menu_profile = null) -> void:
 		game.presentation.flourish.hold_intro = _hold_crew
 		game.presentation.flourish.in_the_way = plate_in_the_way
 	game.codex.lore_found.connect(func(_id: String): _show_lore())
-	game.events.achievement_earned.connect(func(id: String): _raise_card(Achievements.toast_text(id), false))
+	game.events.achievement_earned.connect(_raise_unlock)
+	# Cards an earlier sitting earned and never showed.
+	if game.ctx.profile != null:
+		for id in game.ctx.profile.owed_cards():
+			_raise_unlock(id)
 	var progress = game.get("progress")
 	if progress != null:
 		if progress.has_signal("work_order_changed"):
@@ -690,8 +694,6 @@ func setup(game_ref, menu_profile = null) -> void:
 			var tint: Color = EventKinds.color("boss_arena_entered") if bool(row.get("card_event_tint", true)) else Palette.ANCIENT
 			launch_card.show_card(icon, title, tint))
 	game.events.run_started.connect(func(_class_id: String):
-		# A note still waiting belongs to the run before this one.
-		clear_achievement_toasts()
 		_cancel_kit()
 		_title_stage = 0
 		_threat = 0
@@ -1014,10 +1016,23 @@ func _head_card() -> String:
 	return "" if _cards.is_empty() else String(_cards.keys()[0])
 
 
-func _raise_card(text: String, tune: bool) -> void:
+func _raise_card(text: String, tune: bool, unlock := "") -> void:
 	_card_count += 1
 	var key := "hud:%d" % _card_count
-	_cards[key] = {"tune": tune, "text": text}
+	_cards[key] = {"tune": tune, "text": text, "unlock": unlock}
+
+
+func _raise_unlock(id: String) -> void:
+	_raise_card(Achievements.toast_text(id), false, id)
+
+
+# The card has had its time: it is not owed to the next sitting.
+func _unlock_shown(id: String) -> void:
+	var saved = game.ctx.profile
+	if id == "" or saved == null or not saved.card_shown(id):
+		return
+	if saved.can_save and not saved.save():
+		push_warning("hud: card %s shown but not saved: %s" % [id, saved.last_error])
 
 
 func _free_slot(key: String) -> void:
@@ -1056,6 +1071,13 @@ func clear_achievement_toasts() -> void:
 	dismiss_lore()
 
 
+# The ending has the screen: a card that is up goes back to the head of the line, whole.
+func hold_achievement_toasts() -> void:
+	if not _ach_entry.is_empty():
+		_yield_card()
+	dismiss_lore()
+
+
 func dismiss_lore() -> void:
 	_lore_due = false
 	_lore_left = 0.0
@@ -1073,9 +1095,6 @@ func clear_toasts() -> void:
 
 
 func _step_ach(delta: float) -> void:
-	if game.screens != null and game.screens.ending_open():
-		clear_achievement_toasts()
-		return
 	if not _notes_time():
 		if not _ach_entry.is_empty():
 			_yield_card()
@@ -1094,7 +1113,7 @@ func _step_ach(delta: float) -> void:
 		var card: Dictionary = _cards[head]
 		_cards.erase(head)
 		var tune: bool = card["tune"]
-		_ach_entry = {"text": card["text"], "key": head, "tune": tune, "left": ACH_TOTAL, "age": 0.0}
+		_ach_entry = {"text": card["text"], "key": head, "tune": tune, "unlock": card["unlock"], "left": ACH_TOTAL, "age": 0.0}
 		var lines := String(_ach_entry["text"]).split("\n", true, 1)
 		_ach_name.text = lines[0]
 		_ach_detail.text = lines[1] if lines.size() > 1 else ""
@@ -1116,6 +1135,7 @@ func _step_ach(delta: float) -> void:
 	_ach_panel.modulate.a = clampf(minf(_ach_entry["age"] / TOAST_IN, _ach_entry["left"] / TOAST_OUT), 0.0, 1.0)
 	_ach_panel.position = Vector2(_screen_size().x - _ach_panel.size.x - MARGIN, _corner_under(_corner_chip, ACH_TOP))
 	if _ach_entry["left"] <= 0.0:
+		_unlock_shown(_ach_entry["unlock"])
 		_free_slot(_ach_entry["key"])
 		_ach_entry = {}
 		_ach_panel.visible = false
@@ -1126,7 +1146,7 @@ func _step_ach(delta: float) -> void:
 func _yield_card() -> void:
 	var key: String = _ach_entry["key"]
 	# Back to the head of the line.
-	var first := {key: {"tune": _ach_entry["tune"], "text": _ach_entry["text"]}}
+	var first := {key: {"tune": _ach_entry["tune"], "text": _ach_entry["text"], "unlock": _ach_entry["unlock"]}}
 	first.merge(_cards)
 	_cards = first
 	_busy.give_back(key)
