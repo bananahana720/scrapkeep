@@ -1633,10 +1633,19 @@ func director_alive() -> int:
 	return maxi(0, get_tree().get_nodes_in_group("enemy").size() - activities.standing())
 
 
+func _hold_crowd() -> void:
+	var warden = ctx.flow.warden
+	var spec = warden.get("spec") if is_instance_valid(warden) else null
+	if spec is Dictionary:
+		var off: Vector3 = warden.global_position - ctx.player.shown_position()
+		director.near_warden(spec, Vector2(off.x, off.z).length())
+
+
 func director_held(dismiss_left := false) -> int:
 	var at: Vector3 = ctx.player.shown_position()
 	var ball := Vector2(at.x, at.z)
 	var held := 0
+	var large := 0
 	var total := 0
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if not enemy is Node3D:
@@ -1655,6 +1664,9 @@ func director_held(dismiss_left := false) -> int:
 		var kind = enemy.get("kind")
 		if Director.holds(String(kind) if kind != null else "", spot, ball):
 			held += 1
+			if director.is_large(String(kind)):
+				large += 1
+	director.large_near = large
 	return Director.held_count(held, total, director.total_cap())
 
 
@@ -1699,6 +1711,7 @@ func _step_director(delta: float) -> void:
 		_build_clock = 0.0
 		director.build = ctx.spawner.build_read()
 	_director_scan_tick += 1
+	_hold_crowd()
 	if _director_alive_cached < 0 or _director_alive_cached <= 24 or (_director_scan_tick % 6) == 0 or not director.arrivals.is_empty():
 		_director_alive_cached = director_held(true)
 	var alive := _director_alive_cached

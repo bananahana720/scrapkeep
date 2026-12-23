@@ -1942,7 +1942,8 @@ func objective_reading() -> Dictionary:
 		"asleep": game.world != null and game.world.warden_asleep(),
 		"engaged": _engaged,
 		"fight": warden.fight() if warden != null and warden.has_method("fight") else "plating",
-		"staggered": warden != null and warden.has_method("staggered") and warden.staggered(),
+		# A fight with words of its own opens the core with its machine, and the machine takes the piece.
+		"staggered": warden != null and warden.has_method("staggered") and warden.staggered() and not warden.get("guard_words"),
 		"struggling": _struggle.struggling,
 		"distance": distance,
 		"card": launch_card.showing(),
@@ -1960,11 +1961,16 @@ func objective_reading() -> Dictionary:
 		reading.merge(boss.plate_reading(), true)
 		asked.append_array(boss.plate_targets())
 	var id := Objectives.choose(reading)
+	# A fight that sends the ball from place to place asks for nothing while there is no such place.
+	if id == "break_guard" and warden != null and warden.has_method("where_now"):
+		var to = warden.where_now()
+		if to is Vector3 and not to.is_finite():
+			id = ""
 	if id == "":
 		return {"id": "", "icon": "", "words": "", "color": Palette.SAND, "progress": -1.0, "distance": -1, "step": 0}
 	var words := Objectives.words(id)
-	if id == "break_guard" and warden != null and warden.get("spec") is Dictionary:
-		words = warden.spec.get("guard_line", words)
+	if id == "break_guard" and warden != null and warden.get("guard_words"):
+		words = warden.guard_words
 	if id == "hold_line" and flow.riding_exit():
 		words = flow.objective_text()
 	var icon := Objectives.glyph(id)

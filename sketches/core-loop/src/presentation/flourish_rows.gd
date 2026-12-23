@@ -236,7 +236,8 @@ const ROWS := {
 		"short": [
 			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: THE CROWN", "colour": "ARC"},
 		]},
-	"highdraft_clear": {"priority": 0, "on": "stage_clear", "world_id": 3,
+	# The spire leans and the road rises first. Nothing is written over them.
+	"highdraft_clear": {"priority": 0, "on": "stage_clear", "world_id": 3, "after": 4.0,
 		"full": [
 			{"kind": "stamp", "at": 0.0, "for": 1.4, "text": "SHIFT COMPLETE", "colour": "AMBER"},
 		],
@@ -287,6 +288,11 @@ static func length(id: String, short: bool) -> float:
 	for piece in pieces(id, short):
 		end = maxf(end, float(piece.at) + float(piece["for"]))
 	return end + float(row(id).get("settle", 0.0))
+
+
+# How long the screen stays empty before the first piece.
+static func wait(id: String) -> float:
+	return float(row(id).get("after", 0.0))
 
 
 # The longest a row may run. The caps are for rows that take the ball or cover the way; a play_out row

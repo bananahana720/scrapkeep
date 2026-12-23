@@ -258,7 +258,12 @@ func targets() -> Array[Dictionary]:
 			elif flow.sealed and not marks.is_empty() and objective_id in Objectives.MACHINE_ROWS:
 				pass
 			elif flow.sealed and is_instance_valid(flow.warden):
-				out.append({"at": flow.warden.global_position, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
+				# A fight that sends the ball from place to place: the arrow goes where the goal line does, or nowhere.
+				var to = flow.warden.where_now() if flow.warden.has_method("where_now") else null
+				if to == null:
+					out.append({"at": flow.warden.global_position, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
+				elif to.is_finite():
+					out.append({"at": to, "kind": "warden_engaged", "icon": _row_icon()})
 			elif game.beacon != null:
 				out.append({"at": game.beacon.global_position, "kind": "beacon_charge_changed", "state": game.beacon.state_id(), "icon": _glyph("obj_beacon")})
 			if near_warden():

@@ -323,7 +323,9 @@ func _check_live_hooks_and_retirement(player) -> void:
 	_t.check("60 Stage 6 unseal plays highdraft_clear and queues crown_handoff",
 		player.id == "highdraft_clear" and "crown_handoff" in player.queued(),
 		"id=%s queued=%s" % [player.id, player.queued()])
-	player.advance(Rows.length("highdraft_clear", false) + 0.01)
+	player.advance(Rows.wait("highdraft_clear") - 0.01)
+	_t.check("60b nothing is written over the leaning spire", player.playing and player.live_kinds().is_empty(), str(player.live_kinds()))
+	player.advance(Rows.length("highdraft_clear", false) + 0.02)
 	_t.eq("61 crown_handoff plays automatically after highdraft_clear", player.id, "crown_handoff")
 	player.advance(Rows.length("crown_handoff", false) + 0.01)
 	_t.check("62 crown_handoff marks SEEN_PREFIX", _game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "crown_handoff"), "")
