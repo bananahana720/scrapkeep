@@ -8,6 +8,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const DeepBeat := preload("res://src/core/deep_beat.gd")
+const WorkTick := preload("res://src/core/work_tick.gd")
 const RunLamps := preload("res://src/core/run_lamps.gd")
 const ParkGiven := preload("res://src/core/park_given.gd")
 
@@ -52,6 +53,7 @@ var rng := RandomNumberGenerator.new()
 var calm := false
 var screen_busy: Node
 var deep_beat := DeepBeat.new()
+var work_tick := WorkTick.new()
 var lamps := RunLamps.new()
 var given := ParkGiven.new()
 var dev := false
