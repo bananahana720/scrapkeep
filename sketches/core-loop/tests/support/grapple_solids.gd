@@ -29,6 +29,11 @@ static func check(tree: SceneTree, ball: PhysicsBody3D, t, label: String) -> voi
 static func covered(body: PhysicsBody3D, pose: Transform3D, shape: Shape3D) -> bool:
 	var box := shape.get_debug_mesh().get_aabb()
 	var views := body.find_children("*", "MeshInstance3D", true, false)
+	# A look may hide a body's own grey shape and draw it in a node of the same name beside it.
+	if not views.any(func(view: MeshInstance3D) -> bool: return view.is_visible_in_tree()):
+		for twin: Node in body.get_parent().find_children(String(body.name), "Node3D", true, false):
+			if twin != body:
+				views.append_array(twin.find_children("*", "MeshInstance3D", true, false))
 	# A moving tip can share its visual with a larger landmark. Only count the local patch.
 	if views.is_empty():
 		views = body.get_parent().find_children("*", "MeshInstance3D", false, false)

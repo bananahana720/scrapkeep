@@ -1,13 +1,11 @@
 extends SceneTree
 
 const SpineWorlds := preload("res://tests/spine_worlds_test.gd")
-const BossPlate := preload("res://src/ui/boss_plate.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Follow the real run into the Waking. Direct body strikes isolate the posture meter,
-# opening chord and plate from the separate hatch targeting rules.
-const Waking := preload("res://src/boss/waking.gd")
+# Follow the real run into the Waking. Its plate counts the floors left; its body has no stagger
+# meter. The meter, the ring, the chord and the open core are guarded on the park Wardens, in
+# warden_ring_test, boss_plate_test and world_one_wardens_test.
 const TICK_LIMIT := 60 * 30
 
 var _t := T.new("stub_boss_read_test")
@@ -16,9 +14,6 @@ var _ticks := 0
 
 
 func _initialize() -> void:
-	# Weak points off whatever the Waking ships on: these strikes stand in for body contacts, which the rule
-	# chips, so no stagger would come. No test yet reads the plate's stagger glyph, pips or arcs on dial 1.
-	ChallengeDials.set_overrides({"waking.weak_points": 0.0})
 	_game = SpineWorlds.ThreeWorldGame.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -33,19 +28,17 @@ func _filled(plate) -> int:
 	return count
 
 
-func _chords() -> int:
-	var count := 0
-	for row in _game.presentation.audio.cue_log:
-		if row[0] == "posture_changed" and row[2] != "stop":
-			count += 1
-	return count
-
-
 func _strike(warden) -> void:
 	var result: Dictionary = warden.judge_hit("slam", 9999.0, true, 3)
 	warden.on_struck("slam", String(result.get("part", "")), result)
 	if bool(result.get("shatter", false)):
 		warden.take_damage(float(result.get("dealt", 0.0)))
+
+
+func _body_spam(warden, plate) -> bool:
+	for i in 12:
+		_strike(warden)
+	return not warden.staggered() and warden.chunks_left() == 4 and _filled(plate) == 4
 
 
 func _finish(failed := false) -> void:
@@ -96,39 +89,20 @@ func _run() -> void:
 	await physics_frame
 	var warden = stub.warden
 	var plate = _game.hud.boss_plate
-	_t.check("the plate is seated on the stub's Warden with a name and four pips",
-		plate != null and plate.active() and plate.drawn_words().size() > 0 and plate.plate_name() == "The Waking"
+	_t.check("the plate is seated on the stub's Warden with the job of the floor and four pips",
+		plate != null and plate.active() and plate.drawn_words().size() > 0 and plate.plate_name() == stub.objective_text()
 		and plate.pips().size() == 4 and _filled(plate) == 4 and plate.bar_fraction() == 0.0,
 		"plate %s, name %s, %d pips" % [plate != null, plate.plate_name() if plate != null else "", plate.pips().size() if plate != null else -1])
 	if plate == null:
 		_finish(true)
 		return
-	_t.check("the plate shows a whole boss", plate.health() == 1.0 and plate.guard() == 0.0, "health %.2f, guard %.2f" % [plate.health(), plate.guard()])
-
-	# A smash fills the bar to a stagger.
-	var chords_before := _chords()
-	var strikes := 0
-	var max_hits := ceili(BossPosture.FULL / (Waking.HIT_CAP * BossPosture.MULT_MIN))
-	while not warden.staggered() and strikes < max_hits:
-		_strike(warden)
-		strikes += 1
+	_t.check("no stagger ring stands round a boss that has none", warden.get_node_or_null("WardenRing") == null)
+	_t.check("blows on its body neither fill a bar nor open a weak point", _body_spam(warden, plate) and weak_points.is_empty(), str(weak_points))
+	for k in [2, 3, 4]:
+		stub.jump_to_phase(k)
 		await physics_frame
-	await physics_frame
-	_t.eq("ordinary body hits respect the shell cap until the first opening", strikes, max_hits)
-	_t.check("posture_changed fired for the stub's Warden",
-		posture_events.size() > 0 and posture_events.all(func(row): return row[0] == warden), "%d events" % posture_events.size())
-	_t.check("a stagger shows open",
-		warden.staggered() and plate.glyph_id() == "open" and plate.bar_color() == BossPlate.bar_color_for(true) and plate.open_left() > 0.0,
-		"glyph %s" % plate.glyph_id())
-	_t.check("the stagger opened the core weak point", weak_points.has("core"), "weak points %s" % [weak_points])
-	_t.check("the stagger chord plays", _chords() > chords_before, "cues %d -> %d" % [chords_before, _chords()])
-
-	# The next smash on the open core takes a chunk.
-	_strike(warden)
-	await physics_frame
-	await physics_frame
-	_t.check("chunk loss updates the pips", warden.chunks_left() == 3 and _filled(plate) == 3,
-		"%d chunks, %d pips" % [warden.chunks_left(), _filled(plate)])
+		await physics_frame
+		_t.eq("the plate loses a pip with floor %d" % (k - 1), _filled(plate), 5 - k)
 
 	# Nothing is filed under a stage's Warden row.
 	var posture_rows := 0

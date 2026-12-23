@@ -29,6 +29,8 @@ var _strike := {}
 class DoubleEnemy:
 	extends CharacterBody3D
 
+	signal died(at: Vector3, scrap_value: int)
+
 	var kind := ""
 	var hp := 1.0
 	var max_hp := 1.0
@@ -41,6 +43,12 @@ class DoubleEnemy:
 
 	func flash() -> void:
 		pass
+
+	func hang(at: Vector3, lean: Basis, _delta: float) -> void:
+		global_transform = Transform3D(lean, at)
+
+	func unhang(_thrown: Vector3) -> void:
+		global_basis = Basis.IDENTITY
 
 
 func setup(ctx_ref) -> void:
@@ -117,6 +125,7 @@ func finish_pending() -> void:
 
 func _die(enemy: Node3D) -> void:
 	ctx.run.record_kill(enemy.kind, enemy.global_position, 0)
+	enemy.died.emit(enemy.global_position, 0)
 	enemy.queue_free()
 
 
