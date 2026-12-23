@@ -417,7 +417,8 @@ const SUN_FLOOR := "res://assets/shaders/sun_floor.gdshaderinc"
 const FLOOR_PLACED := "VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz;"
 const SUN_FLOOR_LINE := "\n\tif (IN_SHADOW_PASS) VERTEX.z -= sun_floor_drop(PROJECTION_MATRIX, INV_VIEW_MATRIX);"
 const FAR_WALLS := '#include "res://assets/park/far_walls.gdshaderinc"'
-# The names are those of the ground's own shader, which the paint is written for.
+# The names are those of the ground's own shader, which the paint is written for. Its color_map holds the wear of the
+# wheels: a loose piece is unworn.
 const LOOSE_GROUND := """shader_type spatial;
 #include "%s"
 #include "res://assets/shaders/sun_floor.gdshaderinc"
@@ -433,6 +434,7 @@ void vertex() {
 }
 
 void fragment() {
+	vec4 color_map = vec4(1.0);
 %s
 }
 """
