@@ -14,6 +14,7 @@ const WardenMind := preload("res://src/combat/warden_mind.gd")
 const IsleRig := preload("res://src/world/park/isle_rig.gd")
 const DamRig := preload("res://src/world/park/dam_rig.gd")
 const HeadframeRig := preload("res://src/world/park/headframe_rig.gd")
+const CribSpill := preload("res://src/world/park/crib_spill.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 
 const BUDGETS_PATH := "res://assets/asset_budgets.json"
@@ -721,6 +722,16 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 		footing_view.set_meta(RecipeProps.META_FADE, true)
 		node.add_child(footing_view)
 		body.add_child(footing["shape"])
+	if CribSpill.RECIPES.has(String(row.get("recipe", ""))) and not (parts.get("base", []) as Array).is_empty():
+		var faces := col_faces(parts["base"][0])
+		# The footprint only: the pier's built-out cells are hit bodies too, well above the ground.
+		var box := AABB()
+		for v in faces:
+			if v.y < 1.0:
+				box = AABB(v, Vector3.ZERO) if box.size == Vector3.ZERO and box.position == Vector3.ZERO else box.expand(v)
+		var spill := CribSpill.view(row, node.transform, at_origin, box, ground)
+		if spill != null:
+			node.add_child(spill)
 	# A landmark swaps as one opaque object. Build the coarsest view first
 	# so its dependents go away first when the park unloads in reverse.
 	# A part that moves by itself swaps with its own coarser view, any other with the first view of that level.
