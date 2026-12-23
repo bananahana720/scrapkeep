@@ -428,7 +428,8 @@ func _check_unchanged(game, stage: int, table: String) -> void:
 	if not t.check(label + " spawned Warden", is_instance_valid(w)):
 		return
 	var spec: Dictionary = w.spec.duplicate()
-	for field in ["fleet", "holds", "kind"]:
+	# What one of his hits costs is checked per stage in big_hit_test.
+	for field in ["fleet", "holds", "kind", "hit_scale"]:
 		spec.erase(field)
 	t.eq(label + " spec unchanged", spec, expected["spec"])
 	t.near(label + " beacon unchanged", game.flow.beacon.radius, float(expected["radius"]))
