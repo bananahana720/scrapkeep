@@ -14,7 +14,9 @@ extends SceneTree
 # (i) a flood with a carry catches a ball ahead of it on its stretch, brings it to the speed, throws it up at the lip, and never
 #     brakes it, whatever its pace and side, at 60, 90 and 120 Hz. A ball beside the water rolls on untouched;
 # (j) the second blow of the beat lifts the wall and says so once. For its free second a slow ball breaks the wall, before and
-#     after it does not, and the wall sinks back to where it stood. A beat meant for another place does nothing.
+#     after it does not, and the wall sinks back to where it stood. A beat meant for another place does nothing;
+# (k) a steep bank on both sides lifts no timber: none goes higher than its flight over flat ground takes it, and each
+#     comes down to ground it can lie on, at 60, 90 and 120 Hz.
 
 const Flood := preload("res://src/world/stoplog_flood.gd")
 const Stoplogs := preload("res://src/world/stoplogs.gd")
@@ -30,6 +32,9 @@ const ScrapField := preload("res://src/build/scrap_field.gd")
 
 const DAM := "res://src/world/park/park_dam.json"
 const CRUISE := 14.0
+# The banks of (k): where they start beside the middle of the wall, and how much they rise per metre.
+const BANK_FOOT := 18.0
+const BANK_RISE := 4.0
 
 var tick := 1.0 / Engine.physics_ticks_per_second
 var t := preload("res://tests/support/t.gd").new("stoplogs_test")
@@ -48,6 +53,7 @@ func _initialize() -> void:
 	for hz in [60, 90, 120]:
 		_breaks(hz)
 		_beaten(hz)
+		_banks(hz)
 	quit(t.verdict())
 
 
@@ -232,8 +238,9 @@ func _scrap() -> void:
 
 class FakeGround:
 	var waters: Array = []
-	func height(_x: float, _z: float) -> float:
-		return 0.0
+	var bank := 0.0
+	func height(x: float, _z: float) -> float:
+		return maxf(absf(x) - BANK_FOOT, 0.0) * bank
 	func add_water(source: Object) -> void:
 		waters.append(source)
 	func remove_water(source: Object) -> void:
@@ -358,3 +365,65 @@ func _beaten(hz: int) -> void:
 			t.check("(j) %d Hz: then it is back in place and holds" % hz, stands and pieces.bounds_of(wall.bay_id(1)).position.distance_to(rest) < 0.01)
 		wall.free()
 		pieces.free()
+
+
+# Where every half timber is on each tick of the six seconds after the ball takes the wall, on ground with banks
+# that rise `bank` per metre.
+func _flown(hz: int, bank: float) -> Array[PackedVector3Array]:
+	var ctx := FakeCtx.new()
+	ctx.terrain.bank = bank
+	var pieces := Destructibles.new()
+	root.add_child(pieces)
+	pieces.build([], {"no_visuals": true, "cruise": CRUISE})
+	ctx.destructibles = pieces
+	var wall := Stoplogs.new()
+	root.add_child(wall)
+	wall.setup(ctx, {"id": "wall", "at": [0, 100], "yaw_deg": 0, "bays": 3, "pond": [-23, 60, 46, 40], "level": 0.4,
+		"run": [[0, 84, 17], [0, 200, 18], [0, 300, 20]], "wrecks": []}, true)
+	var halves := wall.find_children("StoplogHalf*", "MultiMeshInstance3D", true, false)
+	ctx.player.at = Vector3(1, 1, 97)
+	ctx.player.state.velocity = Vector3(0, 0, 18)
+	pieces.on_ball(ctx.player.at, ctx.player.state.velocity, 1, 1.0 / hz)
+	var out: Array[PackedVector3Array] = []
+	for i in hz * 6:
+		wall._physics_process(1.0 / hz)
+		wall._process(1.0 / hz)
+		var places := PackedVector3Array()
+		for view: MultiMeshInstance3D in halves:
+			for slot in view.multimesh.instance_count:
+				places.append(view.multimesh.get_instance_transform(slot).origin)
+		out.append(places)
+	wall.free()
+	pieces.free()
+	return out
+
+
+func _banks(hz: int) -> void:
+	var flat := _flown(hz, 0.0)
+	var banked := _flown(hz, BANK_RISE)
+	var highest := 0.0
+	var jump := 0.0
+	var nearest := INF
+	for i in flat[0].size():
+		var longest := 0.0
+		for tick_i in flat.size():
+			highest = maxf(highest, banked[tick_i][i].y - flat[tick_i][i].y)
+			if tick_i > 0:
+				longest = maxf(longest, flat[tick_i][i].distance_to(flat[tick_i - 1][i]))
+		for tick_i in range(1, banked.size()):
+			jump = maxf(jump, banked[tick_i][i].distance_to(banked[tick_i - 1][i]) - longest)
+		if absf(banked[0][i].x) > BANK_FOOT:
+			for places in banked:
+				nearest = minf(nearest, absf(places[i].x - 1.0))
+	t.check("(k) %d Hz: a bank lifts no timber" % hz, highest <= 0.3, "%.2f m above its flight" % highest)
+	t.check("(k) %d Hz: no timber jumps" % hz, jump <= 0.1, "a step %.2f m longer than any of its flight" % jump)
+	t.check("(k) %d Hz: what comes out of the bank stays off the ball's line" % hz, nearest > 5.0 and nearest < 100.0, "%.2f m" % nearest)
+	var ground := FakeGround.new()
+	ground.bank = BANK_RISE
+	var last := banked[banked.size() - 1]
+	var left := []
+	for at in last:
+		var over: float = at.y - ground.height(at.x, at.z) - Stoplogs.LOG_REST_M
+		if absf(at.x) > BANK_FOOT + 0.1 or absf(over) > 0.3:
+			left.append([at.snappedf(0.1), snappedf(over, 0.1)])
+	t.eq("(k) %d Hz: all 48 halves lie on the channel floor" % hz, [last.size(), left.slice(0, 4)], [48, []])
