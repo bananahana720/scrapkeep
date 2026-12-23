@@ -62431,6 +62431,50 @@
    }
   },
   {
+   "id": "trace_far_run_left_colour.png",
+   "path": "res://assets/textures/traces/far_run_left_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_far_run_right_colour.png",
+   "path": "res://assets/textures/traces/far_run_right_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_far_start_left_colour.png",
+   "path": "res://assets/textures/traces/far_start_left_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_far_start_right_colour.png",
+   "path": "res://assets/textures/traces/far_start_right_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
    "id": "trace_hard_grease_colour.png",
    "path": "res://assets/textures/traces/hard_grease_colour.png",
    "class": "texture",
@@ -66728,6 +66772,10 @@
   "trace_dust_stop_colour.png",
   "trace_dust_stop_normal.png",
   "trace_dust_stop_surface.png",
+  "trace_far_run_left_colour.png",
+  "trace_far_run_right_colour.png",
+  "trace_far_start_left_colour.png",
+  "trace_far_start_right_colour.png",
   "trace_glove",
   "trace_glove_big",
   "trace_glove_post",
