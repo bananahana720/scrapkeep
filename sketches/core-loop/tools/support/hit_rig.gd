@@ -15,6 +15,8 @@ const SideStep := preload("res://src/combat/side_step.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Redline := preload("res://src/combat/redline.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
 # "beside": metres between the ball's way and the machine when it rolls past. "body": the speed at which the blow
@@ -55,6 +57,8 @@ const SEES_S := 0.2
 const JUMPS_BEFORE_S := 0.5
 const ANSWERS := ["turns", "brakes", "boosts", "jumps"]
 const SIDE_META := "hit_rig_side"
+# From this part of an ordinary hit of the stage on, a blow counts as a lot and is heard as one.
+const LOT_FROM := 0.45
 const OVER_S := 0.4
 const LANE_STEP := 0.5
 # A ball that crawls meets one pack, near and for a while. It starts this far before the first station.
@@ -70,7 +74,8 @@ var marks_follow := false
 var crew := false
 # Which stage's rules the machines and the hits follow.
 var stage := 1
-# What all rolls since the last clear() of it came to: packs met, seconds rolled, blows that cost something, health lost.
+# What all rolls since the last clear() of it came to: packs met, seconds rolled, blows that cost something, health
+# lost, and how many ordinary blows on a ball at speed took no health, little or a lot.
 var took := {}
 # Lets the ball fly after each blow that lands and writes down where it went. Only for a ball that rolls straight.
 var lets_fly := false
@@ -96,6 +101,7 @@ func _init(game_ref) -> void:
 	game.events.player_hit.connect(func(amount, source): _hurt += 0.0 if source == Redline.COOK_OFF_SOURCE else amount)
 	game.events.enemy_struck.connect(func(enemy, kind, _force): _rammed(enemy, kind))
 	game.events.player_blow.connect(func(blow): _pays(blow))
+	game.events.blow_glanced.connect(func(_from): _notes("nothing"))
 
 
 # Every blow of one roll. `path` is past, at, turn, hand or crawl. `answer` is empty or one of ANSWERS.
@@ -228,7 +234,15 @@ func _pays(blow: Dictionary) -> void:
 	if blow.source == Redline.COOK_OFF_SOURCE or blow.lost <= 0.0:
 		return
 	took.paid = int(took.get("paid", 0)) + 1
-	took.health = float(took.get("health", 0.0)) + blow.lost
+	took.health = float(took.get("health", 0.0)) + blow.hull
+	# Speed is armour: this one met a ball fast enough to pay only a part.
+	if not blow.marked and game.player.planar_velocity().length() >= DamageRule.ARMOUR_FROM * game.ctx.tuning.f("cruise"):
+		var lot: float = LOT_FROM * DamageRule.ordinary(LandingBook.hit_share(game.run.stage))
+		_notes("nothing" if blow.hull <= 0.0 else ("lot" if blow.hull >= lot else "little"))
+
+
+func _notes(step: String) -> void:
+	took[step] = int(took.get(step, 0)) + 1
 
 
 static func count(blows: Array) -> Dictionary:

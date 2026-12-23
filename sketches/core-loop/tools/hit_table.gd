@@ -12,6 +12,7 @@ extends SceneTree
 #   --rolls=3     this many rolls for each row (1)
 #   --stage=4     that stage's rules (1). A "cost" line under each row says what the blows took from the ball there,
 #                 with --tune=mobs.glance_share_by_stage=... for the share a ball at speed pays
+#                 and how many ordinary blows took no health, little or a lot there
 #   --hz=60       physics ticks a second (90)
 #   --blows       one line for each blow as well
 #
@@ -95,8 +96,9 @@ func _say(kind: String, path: String, pace: float, blows: Array) -> void:
 
 func _cost(kind: String, path: String, pace: float, rig) -> void:
 	var health := float(rig.took.get("health", 0.0))
-	print("cost | %s | %s | %.0f | stage %d | %d packs | %.0f s | %d paid | %.1f health | %.1f a minute" % [kind, path, pace, rig.stage,
-		rig.took.packs, rig.took.seconds, rig.took.get("paid", 0), health, health * 60.0 / maxf(0.1, rig.took.seconds)])
+	print("cost | %s | %s | %.0f | stage %d | %d packs | %.0f s | %d paid | %.1f health | %.1f a minute | at speed: %d nothing, %d little, %d a lot" % [kind, path, pace, rig.stage,
+		rig.took.packs, rig.took.seconds, rig.took.get("paid", 0), health, health * 60.0 / maxf(0.1, rig.took.seconds),
+		rig.took.get("nothing", 0), rig.took.get("little", 0), rig.took.get("lot", 0)])
 	if rig.throws.is_empty():
 		return
 	var middle := func(key: String) -> float: return Rig.median(rig.throws.map(func(thrown): return thrown[key]))
