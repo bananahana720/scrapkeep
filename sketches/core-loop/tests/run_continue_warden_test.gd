@@ -23,6 +23,7 @@ func _run() -> void:
 	await _c.start(1)
 	var game = _c.game
 	game.run.add_cogs(300)
+	_t.check("this Warden hides the beacon", not game.flow.beacon.visible)
 	game.flow.unseal()
 	await _c.ticks(4)
 	var cards := _cards(game)
@@ -36,6 +37,7 @@ func _run() -> void:
 	_t.eq("the run after the Warden is as it was", _c.difference(before, _c.held()), "")
 	_t.check("the Warden stays beaten", not game.flow.sealed and not is_instance_valid(game.flow.warden) and game.flow.state_name() == "gates", game.flow.state_name())
 	_t.eq("the same cards hang there", _cards(game), cards)
+	_t.check("the beacon stays hidden", not game.flow.beacon.visible)
 	await _c.ticks(200)
 	_t.check("nothing wakes a Warden again", game.flow.state_name() == "gates" and not is_instance_valid(game.flow.warden))
 
