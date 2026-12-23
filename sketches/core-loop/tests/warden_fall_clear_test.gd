@@ -69,8 +69,8 @@ func _run() -> void:
 		fights += int(await _fight(SPEEDS[turn % SPEEDS.size()], turn))
 	_t.eq("every fight went through its four hits", [fights, _hits], [TURNS, TURNS * 4])
 	_t.check("nothing of him comes near the ball's line", _hits > 0 and _near.is_empty(),
-		"nearest %.2f m\n  %s" % [_nearest, "\n  ".join(_near.slice(0, 12))])
-	_t.check("he comes down in the picture", _aside.is_empty(), "\n  ".join(_aside))
+		"nearest %.2f m; %s" % [_nearest, "; ".join(_near.slice(0, 12))])
+	_t.check("he comes down in the picture", _aside.is_empty(), "; ".join(_aside))
 	print("nearest solid part to the skin of a ball on its line: %.2f m" % _nearest)
 	EnemyClips.headless = false
 	_game.free()
