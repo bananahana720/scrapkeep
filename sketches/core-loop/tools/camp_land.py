@@ -237,10 +237,10 @@ def under_rock(x, z):
     return smooth(236, 250, ndimage.map_coordinates(mask, [(z + HALF) / 2, (x + HALF) / 2], order=1))
 
 
-def care(x, z, rolled=1.0):
+def care(x, z, rolled=1.0, rim=0.25):
     """How much an error in the drawn ground counts: most where the ball rolls, less over the rim, least behind the rock."""
     into, solid = outside(x, z), np.maximum(np.abs(x), np.abs(z)) <= SOLID
-    out = np.where(solid & (into < 25), rolled, np.where(into > 20, 0.4 * rolled if rolled > 1 else 0.25, 1.0))
+    out = np.where(solid & (into < 25), rolled, np.where(into > 20, rim, 1.0))
     return (out * (1 - 0.9 * under_rock(x, z))).astype(np.float32)
 
 
@@ -293,9 +293,12 @@ def main(args):
     inner = fine[k:-k, k:-k].astype(np.float32)
     near = net(inner, FLOOR, -1.0, 1, 2, 70500, 0, 1.2e-5, eye=0.0, care=care(fx[k:-k, k:-k], fz[k:-k, k:-k]))
     outer = ground.copy()
+    # As far as the ball can roll, the coarse ground is drawn where it is solid.
+    rolled = np.abs(c) <= SOLID
+    outer[np.ix_(rolled, rolled)] = solid[::2, ::2]
     at = np.abs(c) <= FLOOR
     outer[np.ix_(at, at)] = inner[::4, ::4]
-    rest = net(outer, HALF, FLOOR, 2, 8, 20000, 0, 1e-9, eye=0.0, care=care(x, z, 3.0))
+    rest = net(outer, HALF, FLOOR, 2, 8, 20000, 0, 1e-9, eye=0.0, care=care(x, z, 6.0, 1.2))
     write_glb(MODELS / "camp_ground.glb", {"Ground": joined(near, rest)})
 
     # Marks at an eighth of a metre: packed by rolling, gravel, damp, and the ruts' own relief.
