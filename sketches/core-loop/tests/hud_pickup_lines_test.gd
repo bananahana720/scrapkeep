@@ -25,6 +25,8 @@ var _t := T.new("hud_pickup_lines_test")
 var _game
 var _hud
 var _phase := "boot"
+const SETTLE_FRAMES := 1200
+
 var _wait := 0
 var _words_before := 0
 var _anchor: Node3D
@@ -71,7 +73,10 @@ func _process(delta: float) -> bool:
 			_phase = "settle"
 			_wait = 0
 		"settle":
-			if _wait == 10:
+			# A sign waits while the ball flies, and the run begins with a drop.
+			var player = _game.player
+			if _wait >= 10 and (_wait > SETTLE_FRAMES or player.state.grounded and player.state.velocity.length() < 1.0):
+				_t.check("the ball lies still on the ground", _wait <= SETTLE_FRAMES, "%s" % player.state.velocity)
 				_words_before = int(_game.presentation.machine_fx.spawned.get("word", 0))
 				ClearScreen.now(_game)
 				var ids: Array = Panels.ids()
