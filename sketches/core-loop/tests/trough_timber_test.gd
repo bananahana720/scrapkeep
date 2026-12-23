@@ -16,7 +16,8 @@ extends SceneTree
 # (i) the drawn footing blocks have unique Footings_Span* names, stay visible to TroughFeet.FAR_M, and carry both
 #     stone and sluice_iron surfaces;
 # (j) every span with legs has a footing view;
-# (k) a ball rolling at 15 m/s at an angle against a concrete footing block glances off and keeps rolling (never sticks).
+# (k) a ball rolling at 15 m/s at an angle glances off a footing block and keeps rolling (never sticks);
+# (l) every Legs collider bottom (including Bridge/Legs) sits on or below ground (<= 0.3 m above ground).
 
 const Trough := preload("res://src/world/trough.gd")
 const TroughBridge := preload("res://src/world/trough_bridge.gd")
@@ -33,7 +34,7 @@ const FOOT_GAP_M := 0.3
 const BALL_CLEARANCE_M := 0.1
 const TEST_LAYER := 1 << 30
 const TABLE := {"DEFS": [{"stage": 1, "world": 1, "map": "park_flume"}]}
-const EXPECTED_CHECKS := 12
+const EXPECTED_CHECKS := 13
 
 var _t := preload("res://tests/support/t.gd").new("trough_timber_test")
 
@@ -284,6 +285,33 @@ func _check_live_feet(park: Dictionary) -> void:
 	_t.check("(j) every span with legs has a footing view", footing_views.size() == bents_by_span.size(),
 			"%d views vs %d spans" % [footing_views.size(), bents_by_span.size()])
 
+	var leg_bot_gaps := []
+	var leg_cols_checked := 0
+	var worst_leg_bot := -INF
+	var worst_leg_at := Vector3.ZERO
+	for body in leg_bodies:
+		for ch in body.get_children():
+			if not (ch is CollisionShape3D) or not ((ch as CollisionShape3D).shape is BoxShape3D):
+				continue
+			var cs := ch as CollisionShape3D
+			var box := cs.shape as BoxShape3D
+			var hy := box.size.y * 0.5
+			var pa := cs.global_transform * Vector3(0.0, hy, 0.0)
+			var pb := cs.global_transform * Vector3(0.0, -hy, 0.0)
+			var bot := pa if pa.y < pb.y else pb
+			var gap := bot.y - float(h.call(bot.x, bot.z))
+			leg_cols_checked += 1
+			if gap > worst_leg_bot:
+				worst_leg_bot = gap
+				worst_leg_at = bot
+			if gap > FOOT_GAP_M:
+				leg_bot_gaps.append("%s(%.1f,%.1f,%.1f)=%.2fm" % [body.get_parent().name, bot.x, bot.y, bot.z, gap])
+	print("trough_feet leg_bots: %d colliders, worst=%.2fm at (%.1f,%.1f,%.1f)" % [
+		leg_cols_checked, worst_leg_bot, worst_leg_at.x, worst_leg_at.y, worst_leg_at.z])
+	_t.check("(l) every Legs collider bottom (incl. Bridge) sits on or below ground within %.1fm" % FOOT_GAP_M,
+			leg_cols_checked > 0 and leg_bot_gaps.is_empty(),
+			"%d colliders, gaps=%s" % [leg_cols_checked, leg_bot_gaps.slice(0, 5)])
+
 	var glance := await _check_block_glance(world, sample_block)
 	_t.check("(k) a ball rolling at 15 m/s at an angle glances off a footing block and keeps rolling",
 			bool(glance.ok),
@@ -404,8 +432,12 @@ static func _bents_of(trough: Trough, h: Callable) -> Array:
 			var side: Vector3 = bent.side
 			var feet: Array[Vector3] = []
 			for way: float in [-1.0, 1.0]:
-				var foot := at + side * way * (TroughCourse.LEG_HALF_M + (at.y - TroughCourse.LEG_TOP_M - float(h.call(at.x, at.z))) * TroughCourse.LEG_SPLAY)
-				foot.y = float(h.call(foot.x, foot.z))
+				var leg_y := float(h.call(at.x, at.z))
+				var foot := Vector3.ZERO
+				for _it in 4:
+					foot = at + side * way * (TroughCourse.LEG_HALF_M + (at.y - TroughCourse.LEG_TOP_M - leg_y) * TroughCourse.LEG_SPLAY)
+					leg_y = float(h.call(foot.x, foot.z))
+				foot.y = leg_y
 				feet.append(foot)
 			bent["feet"] = feet
 			bent["tall"] = at.y - minf(feet[0].y, feet[1].y)

@@ -187,8 +187,12 @@ func _bents() -> Array:
 			var feet: Array[Vector3] = []
 			var under: Array[float] = []
 			for way: float in [-1.0, 1.0]:
-				var foot := at + side * way * (LEG_HALF_M + (at.y - LEG_TOP_M - float(_ground.call(at.x, at.z))) * LEG_SPLAY)
-				foot.y = float(_ground.call(foot.x, foot.z))
+				var leg_y := float(_ground.call(at.x, at.z))
+				var foot := Vector3.ZERO
+				for _it in 4:
+					foot = at + side * way * (LEG_HALF_M + (at.y - LEG_TOP_M - leg_y) * LEG_SPLAY)
+					leg_y = float(_ground.call(foot.x, foot.z))
+				foot.y = leg_y
 				feet.append(foot)
 				under.append(_timber.feet.burial_for(foot, side, _ground) if _timber != null else 0.0)
 			bent["feet"] = feet
