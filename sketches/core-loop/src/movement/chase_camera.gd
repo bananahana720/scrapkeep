@@ -108,6 +108,9 @@ const DROP_LOOK := 0.07
 # Share of the climb that lets the lens in, and that keeps it there.
 const DROP_SHAPE := Vector2(0.5, 0.25)
 const DROP_PACE := 7.0
+# On ground a ball rides the lens stays over the ground while a tenth of the ball at most is under the picture's lower edge from
+# there. That is this share of the angle the ball fills. The first lets the lens into the ground, and the second takes it out.
+const DROP_OUT := Vector2(0.13, 0.11)
 # How high over the ball's foot the ground has to be to hold a lens that looks level, and so much less keeps it.
 const DROP_LENS_M := 3.4
 const DROP_KEEPS_M := 0.4
@@ -1453,9 +1456,28 @@ func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
 	most = sqrt(most * most + across * across)
 	# The steeper the bank, the earlier the ball would be lost.
 	var begins := lerpf(DROP_LOOK, BANK_LOOK + BANK_LOOK_KEEPS, smoothstep(0.55, 0.95, most))
-	if _drop:
-		return look > begins - BANK_LOOK_KEEPS and most > BANK_OUT and climbs * (1.0 - smoothstep(WALL_FROM, WALL_FULL, most)) > DROP_SHAPE.y
-	return look > begins and most > BANK_IN and climbs * (1.0 - smoothstep(WALL_FROM, WALL_FULL, most)) > DROP_SHAPE.x
+	var keeps := BANK_LOOK_KEEPS if _drop else 0.0
+	if look <= begins - keeps or most <= (BANK_OUT if _drop else BANK_IN) or climbs * (1.0 - smoothstep(WALL_FROM, WALL_FULL, most)) <= (DROP_SHAPE.y if _drop else DROP_SHAPE.x):
+		return false
+	# On ground a ball rides, a level or low view stays over the ground as long as the ball is in the picture from there.
+	return look > DROP_LOOK - keeps or not _fits_over(ball, desired, floor_at)
+
+
+# Whether a lens over the bank has the ball in the picture, opened as far as it goes. A wall is no ground to stay over.
+func _fits_over(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
+	var held := _drop
+	var walled := _walled
+	_drop = false
+	_walled = false
+	var land := _land(ball, desired, floor_at)
+	var fits := not (land.is_empty() or _walled)
+	if fits:
+		var from := _give_way(desired - ball, land)
+		var under := _low_edge(from) - deg_to_rad(maxf(OPEN_FOV, cam.fov)) * 0.5
+		fits = under <= 2.0 * asin(minf(ROOM_BALL_R / from.length(), 1.0)) * (DROP_OUT.y if held else DROP_OUT.x)
+	_drop = held
+	_walled = walled
+	return fits
 
 
 # How steep the ground climbs at a place, and which way.
