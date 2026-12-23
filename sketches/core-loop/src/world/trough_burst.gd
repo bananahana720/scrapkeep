@@ -130,7 +130,8 @@ static func covers(of: Trough, reach: Vector2, stands: Transform3D, now: Transfo
 		and at.z > -UNDER_M and at.z < minf(of.wall_height() + BESIDE_M, up_to)
 
 
-func burst(reach: Vector2, stands: Transform3D, now: Transform3D, ball: Vector3, velocity: Vector3) -> void:
+# Says where it is heard, and where the event puts its own dust: beside the ball's way as well.
+func burst(reach: Vector2, stands: Transform3D, now: Transform3D, ball: Vector3, velocity: Vector3) -> Vector3:
 	var moved := now * stands.affine_inverse()
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	_rolls_from = ball
@@ -143,9 +144,9 @@ func burst(reach: Vector2, stands: Transform3D, now: Transform3D, ball: Vector3,
 	# The dust goes up on both sides of the ball's way, however the piece itself may lie: never on the ball or before it.
 	var heads: Vector3 = _rolls if _rolls != Vector3.ZERO else _trough.line.tangent(_trough.line.locate(moved.affine_inverse() * ball).x)
 	heads = Vector3(heads.x, 0.0, heads.z).normalized()
+	var aside := heads.cross(Vector3.UP) * PUFF_OFF_M
 	for i in _puffs.size():
-		var way := i % 2 * 2.0 - 1.0
-		_timber.blow(_puffs[i], ball + heads * (floorf(i * 0.5) - 0.5) * 2.0 * PUFF_APART_M + heads.cross(Vector3.UP) * way * PUFF_OFF_M + Vector3.UP * PUFF_UP_M)
+		_timber.blow(_puffs[i], ball + heads * (floorf(i * 0.5) - 0.5) * 2.0 * PUFF_APART_M + aside * (i % 2 * 2.0 - 1.0) + Vector3.UP * PUFF_UP_M)
 	for i in STAVES + HOOPS:
 		var piece := _loose[_next + i]
 		var k := i + _bursts * 97
@@ -179,6 +180,7 @@ func burst(reach: Vector2, stands: Transform3D, now: Transform3D, ball: Vector3,
 		piece.spin = Vector3(_luck(k, 6) - 0.5, _luck(k, 7) - 0.5, _luck(k, 8) - 0.5) * 2.0 * SPIN
 	_next = (_next + PIECES) % _loose.size()
 	_bursts += 1
+	return ball + aside * (_bursts % 2 * 2.0 - 1.0) + Vector3.UP * PUFF_UP_M
 
 
 # A piece of a post or of a beam across: it goes outwards, away from the middle of the trough, and tips over that way.

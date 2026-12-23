@@ -693,7 +693,6 @@ func _step_falls(delta: float) -> void:
 			# One that has landed is solid and stays: in pieces it would leave a wall that nobody sees.
 			if node.visible and wreck.disabled and _bursts(_half_reach(i, half), Transform3D(Basis.IDENTITY, from), node.transform, share >= 1.0):
 				node.visible = false
-				_ctx.events.world_fact.emit("trestle_wrecked", _beside_ball(node.position))
 			if share < 1.0:
 				moving = true
 			elif node.visible and wreck.disabled:
@@ -702,13 +701,6 @@ func _step_falls(delta: float) -> void:
 				_ctx.events.world_fact.emit("trestle_wrecked", rest.origin + Vector3.UP * 2.0)
 		if not moving:
 			span.falling = -1.0
-
-
-# Heard and seen from the rim that is further from the ball, never on it.
-func _beside_ball(at: Vector3) -> Vector3:
-	var on := trough.line.locate(at)
-	var ball := trough.line.locate(_ctx.player.ball_position())
-	return at + trough.line.side(on.x) * trough.radius * (-1.0 if ball.y > on.y else 1.0) + Vector3.UP * 2.0
 
 
 # Whether this falling half has come down on somebody. Then it has gone to pieces, and the caller takes it away.
@@ -723,9 +715,9 @@ func _bursts(reach: Vector2, stands: Transform3D, now: Transform3D, lands: bool)
 	if not on_ball and under.is_empty():
 		return false
 	if on_ball:
-		_burst.burst(reach, stands, now, ball, velocity)
+		_break_up(reach, stands, now, ball, velocity)
 	else:
-		_burst.burst(reach, stands, now, under[0].global_position, Vector3.ZERO)
+		_break_up(reach, stands, now, under[0].global_position, Vector3.ZERO)
 	for enemy in under:
 		_crush(enemy, now.origin)
 	return true
@@ -781,11 +773,15 @@ static func blow_takes(velocity: Vector3, normal: Vector3) -> float:
 	return 1.0 - sqrt(maxf(1.0 - into * into, 0.0))
 
 
+# In pieces round a ball that rolls like this, and told where they are seen and heard: beside its way, never on it.
+func _break_up(reach: Vector2, stands: Transform3D, now: Transform3D, ball: Vector3, velocity: Vector3) -> void:
+	_ctx.events.world_fact.emit("trestle_wrecked", _burst.burst(reach, stands, now, ball, velocity))
+
+
 func _shatter(reach: Vector2, stands: Transform3D, node: Node3D, wreck: StaticBody3D) -> void:
-	_burst.burst(reach, stands, node.transform, _ctx.player.ball_position(), _ctx.player.state.velocity)
+	_break_up(reach, stands, node.transform, _ctx.player.ball_position(), _ctx.player.state.velocity)
 	node.visible = false
 	(wreck.get_child(0) as CollisionShape3D).disabled = true
-	_ctx.events.world_fact.emit("trestle_wrecked", _ctx.player.ball_position() + Vector3.UP * 2.0)
 
 
 func _enemies_under(reach: Vector2, stands: Transform3D, now: Transform3D) -> Array[Node3D]:

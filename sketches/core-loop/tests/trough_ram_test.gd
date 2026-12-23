@@ -166,7 +166,7 @@ func _fall_with(i: int, half: int) -> void:
 # The smallest share of its speed over ground the ball kept through any BLOW_S of these ticks in which it was beside a
 # piece of the trough. What it hits elsewhere on the map is not asked here, nor the legs of a span that still stands:
 # they end the look.
-func _least_kept(ticks: int, puffs: Array) -> float:
+func _least_kept(ticks: int, puffs: Dictionary) -> float:
 	var back := int(ceil(BLOW_S * Engine.physics_ticks_per_second))
 	var speeds := PackedFloat32Array([_speed()])
 	var least := 1.0
@@ -193,18 +193,24 @@ func _least_kept(ticks: int, puffs: Array) -> float:
 	return least
 
 
-# Where each cloud of dust went up last.
-func _puffs() -> Array:
-	return _course.get_node("Burst").find_children("*", "GPUParticles3D", true, false).map(func(puff: Node3D) -> Vector3: return puff.global_position)
+# Where each cloud of the trough's dust went up last: those of the pieces, and those of the event that says it broke.
+func _puffs() -> Dictionary:
+	var out := {}
+	var pieces: Node = _course.get_node("Burst")
+	var dust: Material = pieces.find_children("*", "GPUParticles3D", true, false)[0].process_material
+	for puff: GPUParticles3D in _game.find_children("*", "GPUParticles3D", true, false):
+		if puff.process_material == dust:
+			out[puff.get_instance_id()] = puff.global_position
+	return out
 
 
-func _see_dust(before: Array) -> void:
+func _see_dust(before: Dictionary) -> void:
 	var way: Vector3 = _game.player.state.velocity.slide(Vector3.UP).normalized()
 	var now := _puffs()
-	for i in now.size():
-		if now[i] != before[i]:
-			_dust = minf(_dust, absf((now[i] - _game.player.ball_position()).dot(way.cross(Vector3.UP))))
-			before[i] = now[i]
+	for cloud: int in now:
+		if now[cloud] != before.get(cloud, Vector3.ZERO):
+			_dust = minf(_dust, absf((now[cloud] - _game.player.ball_position()).dot(way.cross(Vector3.UP))))
+	before.merge(now, true)
 
 
 func _speed() -> float:
