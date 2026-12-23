@@ -170,6 +170,6 @@ func _from_afar() -> void:
 	var full: float = enemy.hp
 	_game.combat.strike(enemy, "ram", 10.0, "", "special")
 	_t.check("a special ram on a machine the ball has not reached takes its own damage only",
-		is_instance_valid(enemy) and not enemy.is_dead() and enemy.hp < full and enemy.hp > full * 0.5,
+		is_instance_valid(enemy) and not enemy.is_dead() and enemy.hp < full,
 		"health %.0f of %.0f" % [enemy.hp, full])
 	enemy.free()

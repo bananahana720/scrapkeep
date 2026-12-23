@@ -1833,8 +1833,6 @@ func would_crush(enemy: Node3D, kind: String, force: float) -> bool:
 	var dealt: float = float(result["dealt"]) * _strike_mult(enemy, kind, cls)
 	if bool(result.get("full", false)):
 		dealt *= DamageFamilies.mult(DamageFamilies.armour_of(enemy), kind, cls)
-	if kind == "ram" and bool(result.get("full", false)) and breaks_outright(enemy):
-		dealt = maxf(dealt, float(enemy.hp))
 	return result["plating"] <= 0.0 and dealt >= enemy.hp
 
 
