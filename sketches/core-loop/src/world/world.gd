@@ -266,6 +266,9 @@ func setup(ctx_ref, staged := false) -> void:
 	beat_watch = BeatWatch.new()
 	ctx.root.add_child(beat_watch)
 	beat_watch.setup(ctx)
+	if ctx.root.has_method("seen_before"):
+		beat_watch.seen_before = ctx.root.seen_before
+		beat_watch.saw = ctx.root.keep_seen
 	tick_watch.beats = beat_watch
 	ctx.events.stage_entered.connect(_build_trail)
 	activities.sluice_opened.connect(func(row_id: String):

@@ -1690,6 +1690,26 @@ func pilot_unlocked(def) -> bool:
 	return def.starter or (tuning != null and tuning.sitting()) or ctx.profile.has_pilot(def.id)
 
 
+# The world and Camp do not read the profile. These are their questions about earlier runs.
+func seen_before(key: String) -> bool:
+	return ctx.profile == null or ctx.profile.is_seen(key)
+
+
+func keep_seen(key: String) -> void:
+	if ctx.profile == null or not ctx.profile.mark_seen(key):
+		return
+	if ctx.profile.can_save and not ctx.profile.save():
+		push_warning("game: %s seen but not saved: %s" % [key, ctx.profile.last_error])
+
+
+func worlds_beaten() -> Array[int]:
+	return progress.worlds_beaten(ctx.profile)
+
+
+func deeds_share() -> float:
+	return progress.deeds_share(ctx.profile)
+
+
 func _exit_tree() -> void:
 	var frame_log := get_node_or_null("FrameLog")
 	if frame_log != null and not bool(frame_log.get("written")):

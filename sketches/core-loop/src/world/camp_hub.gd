@@ -10,7 +10,6 @@ const Lamps := preload("res://src/world/camp_lamps.gd")
 const Gate := preload("res://src/world/camp_gate.gd")
 const Breath := preload("res://src/world/camp_breath.gd")
 const Horizon := preload("res://src/world/camp_horizon.gd")
-const Progress := preload("res://src/core/progress.gd")
 const Fence := preload("res://src/world/camp_fence.gd")
 const Stove := preload("res://src/world/camp_stove.gd")
 const Fetch := preload("res://src/world/camp_fetch.gd")
@@ -25,7 +24,6 @@ const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const FarLand := preload("res://src/presentation/far_land.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
-const Achievements := preload("res://src/core/achievements.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const EndingStage := preload("res://src/presentation/ending_stage.gd")
@@ -385,7 +383,7 @@ func light_yard() -> void:
 	game.ctx.terrain.veil(true)
 	land.surface.activate()
 	_far_land().visible = true
-	horizon.light(Progress.worlds_beaten(game.ctx.profile))
+	horizon.light(game.worlds_beaten())
 
 
 func darken_yard() -> void:
@@ -1217,8 +1215,7 @@ func shelved_records() -> Array:
 
 # The shelves fill with the share of all deeds that are done, the first one at once.
 func _shelve_trophies() -> void:
-	var done: int = Achievements.ROWS.keys().filter(func(id): return camp_store != null and camp_store.earned(id)).size()
-	var shown := ceili(float(done) / Achievements.ROWS.size() * yard.trophies.size())
+	var shown := ceili(game.deeds_share() * yard.trophies.size())
 	for k in yard.trophies.size():
 		yard.trophies[k].visible = k < shown
 

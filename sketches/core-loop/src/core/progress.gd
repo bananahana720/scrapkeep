@@ -223,6 +223,12 @@ static func worlds_beaten(profile) -> Array[int]:
 	return out
 
 
+# The share of all deeds this profile has done, 0 to 1.
+static func deeds_share(profile) -> float:
+	var done: int = Achievements.ROWS.keys().filter(func(id: String) -> bool: return profile.earned(id)).size()
+	return float(done) / Achievements.ROWS.size()
+
+
 func settle(id: String, save := true) -> bool:
 	var fresh := true
 	if _run != null:
