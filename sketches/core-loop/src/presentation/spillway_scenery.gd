@@ -1247,6 +1247,8 @@ class ParkPass extends RefCounted:
 			var status := BackgroundLoads.status(path)
 			if status == ResourceLoader.THREAD_LOAD_LOADED:
 				_relief_scenes[path] = BackgroundLoads.take(path) as PackedScene
+			elif status == ResourceLoader.THREAD_LOAD_FAILED:
+				BackgroundLoads.drop(path)
 			if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				_relief_loading.erase(path)
 
