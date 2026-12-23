@@ -294,6 +294,7 @@ func _wakes() -> void:
 
 # Low on a skip with the camera behind, its usual place is inside the ramp.
 func _lens() -> void:
+	_fresh()
 	var rig = pit.rig
 	var out: Vector3 = rig.bearings[0]
 	var ball: Vector3 = rig.global_position + out * 30.0 + Vector3.UP * (rig.dish_depth + rig.profile(30.0) + 1.05)
@@ -326,6 +327,9 @@ func _fresh() -> void:
 	pit.ore.clear()
 	warden.posture_model().chunks = 4
 	warden.posture_model().step(99.0)
+	# Every throw starts with the park's machines at rest, whatever an earlier throw left them doing. The tipple
+	# lift still rises on its own clock 3.2 s later, and a slam that lands wide can meet its raised drum.
+	game.world.contraptions[game.flow.stage()].reset()
 
 
 func _throw(skip: int, speed: float, lane: float, way: String, keep := false, slant := false, look := false) -> Dictionary:
