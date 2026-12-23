@@ -77,6 +77,8 @@ var game
 var player
 var warden
 var pit
+var _hoist_at := Vector3.ZERO
+var _out := Vector3.FORWARD
 
 
 func _initialize() -> void:
@@ -610,7 +612,7 @@ func _one_after_the_other() -> void:
 	# The Warden has its fight now.
 	var waits := _rogue(35.0)
 	waits.take_place({"waits_for_warden": true, "starts_past_z": -100000.0})
-	var plan := {"kind": "rogue_skip", "at": Vector2(_floor_at(35.0).x, _floor_at(35.0).z), "radius_m": 20.0, "trigger_m": 200.0, "place": {"waits_for_warden": true}}
+	var plan := {"kind": "rogue_skip", "site": "test", "at": Vector2(_floor_at(35.0).x, _floor_at(35.0).z), "radius_m": 20.0, "trigger_m": 200.0, "place": {"waits_for_warden": true}}
 	game.world.rogue_plan = plan
 	for i in Engine.physics_ticks_per_second:
 		await _stay()
@@ -631,19 +633,17 @@ func _again() -> void:
 			break
 	warden = game.flow.warden
 	pit = warden.mount_driver.pit
+	_hoist_at = pit.rig.global_position
+	_out = pit.rig.bearings[0]
 	game.run.set_max_hp(99999.0)
 	player.source.hold = {}
 	player.reset_to(_floor_at(35.0))
 	await physics_frame
 
 
-func _out() -> Vector3:
-	return pit.rig.bearings[0]
-
-
 # So far out from where the ball waits, which is just inside the hoist's circle.
 func _floor_at(further: float) -> Vector3:
-	var at: Vector3 = pit.rig.global_position + _out() * (Fight.CALL_REACH - 5.0 + further)
+	var at: Vector3 = _hoist_at + _out * (Fight.CALL_REACH - 5.0 + further)
 	return Vector3(at.x, game.ctx.terrain.height(at.x, at.z) + 1.05, at.z)
 
 
