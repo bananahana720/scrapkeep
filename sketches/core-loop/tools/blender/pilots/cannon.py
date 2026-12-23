@@ -119,9 +119,9 @@ drum = body.lathe("drum", (0, 0, 0), AHEAD, rows([(0.105, REAR - 0.028), (0.180,
                                                   (DRUM_R, 0.095), (0.250, 0.110), (0.230, 0.112)], 0.030), 52)
 put(drum.data, drum_dents(clay.points(drum.data)))
 keep_head(drum, ENAMEL)
-# the back: a square door in the same white, hinged on its left, with one upright lamp from edge to edge. Nothing round, no
-# dark middle: from behind, a ring looks like a second eye. The lamp burns brighter when it is fast or glad, dim when hurt.
-# It bulges, so that its upper half catches the lamp and stays as white as the barrel.
+# the back: a square door in the same white, hinged on its left, with one upright steel louvre from edge to edge. Nothing
+# round and nothing lit: from behind, a ring looks like a second eye and a light like a visor turned to the player.
+# It bulges, so that its upper half catches the light and stays as white as the barrel.
 def bulged(ob):
     p = clay.points(ob.data)
     p[:, 1] += 0.055 * (p[:, 2] / 0.146) ** 2 + 0.022 * (p[:, 0] / 0.142) ** 2 - 0.030
@@ -133,8 +133,8 @@ door = Clay(False).add(block((0.0, REAR - 0.008, 0.0), (0.142, 0.044, 0.146), 0.
 keep_head(bulged(door.mesh("door", (-0.17, REAR - 0.07, -0.17), (0.17, REAR + 0.05, 0.17), 0.006, 900)), ENAMEL)
 for z in (-0.082, 0.082):
     keep_head(bulged(body.tube("hinge", [(-0.150, REAR - 0.040, z - 0.030), (-0.150, REAR - 0.040, z + 0.030)], [0.015, 0.015], 12)), ENAMEL)
-lamp = body.lathe("lamp", (0.0, REAR - 0.066, -0.150), (0, 0, 1), rows([(0.0, 0.0), (0.024, 0.0), (0.024, 0.300), (0.0, 0.300)], 0.02), 18)
-keep_head(bulged(lamp), 0, kind=glow)
+louvre = body.lathe("louvre", (0.0, REAR - 0.066, -0.150), (0, 0, 1), rows([(0.0, 0.0), (0.024, 0.0), (0.024, 0.300), (0.0, 0.300)], 0.02), 18)
+keep_head(bulged(louvre), DARK)
 for z in (-0.158, 0.158):
     clasp = Clay(False).add(block((0.0, REAR - 0.052, z), (0.042, 0.046, 0.020), 0.008))
     keep_head(bulged(clasp.mesh("clasp", (-0.05, REAR - 0.12, z - 0.03), (0.05, REAR + 0.01, z + 0.03), 0.005, 160)), GREEN)
@@ -143,7 +143,8 @@ keep_head(body.lathe("hoop", (0, 0, 0), AHEAD, [(DRUM_R - 0.006, -0.062), (DRUM_
 # the muzzle: a thick steel lip, dark inside
 keep_head(body.lathe("lip", (0, 0, 0), AHEAD, [(0.226, 0.100), (0.262, 0.112), (0.280, 0.132), (0.284, 0.150), (0.284, FRONT - 0.018), (0.276, FRONT - 0.004), (0.262, FRONT), (0.232, FRONT), (0.222, FRONT - 0.010), (0.216, FRONT - 0.050), (0.212, 0.090)], 52), STEEL)
 keep_head(body.lathe("bore", (0, 0, 0), AHEAD, [(0.0, -0.02), (0.212, 0.0), (0.216, 0.125)], 32), PIT)
-# the same light in a thin ring inside the lip: when the head turns, one sees it from the side
+# the only lamp: a thin ring inside the lip, seen from the side when the head turns. It burns brighter when it is fast or
+# glad, dim when hurt.
 ring = [(0.217 * math.cos(math.tau * k / 40), FRONT - 0.030, 0.217 * math.sin(math.tau * k / 40)) for k in range(41)]
 keep_head(body.tube("ring", ring, [0.008] * 41, 7), 0, kind=glow)
 for k in range(10):
@@ -212,7 +213,7 @@ for s in (1, -1):
                           "shout_open": tilt(-6, 24), "species_quirk": tilt(-12, 14) if s > 0 else tilt(4, -7), "aperture_iris": tilt(3, -5)})
     for u in (0.24, 0.72):
         at = flap(u, 0.10) + v3((0, 0, 0.004))
-        keep_head(body.tube("knuckle", [at - v3((0.032, 0, 0)), at + v3((0.032, 0, 0))], [0.013, 0.013], 10), STEEL)
+        keep_head(body.tube("knuckle", [at - v3((0.032, 0, 0)), at + v3((0.032, 0, 0))], [0.013, 0.013], 10), DARK)
 # Two more stand out at the sides like ears: green plates with a white frame in front and a white panel behind, so that
 # their green edge shows from both sides. Each hangs half on its ear bone.
 for s in (1, -1):
@@ -554,6 +555,14 @@ if round_neck.any():
         ink = np.maximum(ink, stencil("317", np.radians(a) * NECK_R, p[:, 2] - 0.062, 0.040, 0.074))
     ink *= round_neck * (1 - chip) * np.clip(1.25 - ramp(fleck, 0.55, 0.75) * 0.7, 0, 1)
     col = lay(col, srgb("26292c"), ink * 0.92)
+# The brows rest on the lip: without a shadow where they touch, the plates seem to float.
+brow = is_head & (np.abs(q[:, 0]) < 0.27) & (q[:, 1] > 0.09)
+under = np.where(S(STEEL), ramp(q[:, 2], 0.185, 0.250), 0) + np.where(S(GREEN), ramp((n @ HEAD_TURN)[:, 2], 0.1, -0.4) * ramp(q[:, 1], 0.330, 0.215), 0)
+col *= (1 - 0.72 * brow * under)[:, None]
+col *= np.where(brow & S(DARK), 0.40, 1.0)[:, None]  # their hinges: so small that the worn edge would make them all bright
+# Slats across the louvre at the back.
+slats = is_head & S(DARK) & (q[:, 1] < REAR + 0.03) & (np.abs(q[:, 0]) < 0.03)
+col *= np.where(slats, 0.45 + 0.55 * ramp(np.abs(np.mod(q[:, 2] / 0.030, 1.0) - 0.5), 0.10, 0.22), 1.0)[:, None]
 col *= (0.50 + 0.50 * ao)[:, None]
 
 
