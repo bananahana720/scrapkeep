@@ -1344,6 +1344,13 @@ static func _build_needle_crack_mesh() -> ArrayMesh:
 
 # Local to the ledge radio. The six breakable meters share the same GLB.
 static func _light_receiver(relay: Node3D) -> void:
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.28, 0.29, 0.31)
+	iron.roughness = 0.54
+	iron.metallic = 0.46
+	for part: MeshInstance3D in relay.find_children("*", "MeshInstance3D", true, false):
+		if part.name != "Glass" and part.name != "Needle":
+			part.material_override = iron
 	var pane := relay.find_child("Glass", true, false) as MeshInstance3D
 	var glass := pane.get_active_material(0).duplicate() as BaseMaterial3D
 	glass.albedo_color = Color("44586652")
@@ -1366,16 +1373,16 @@ static func _light_receiver(relay: Node3D) -> void:
 	lamp.rotation.x = PI * 0.5
 	lamp.position = Vector3(0.0, 2.02, 0.275)
 	var glow := StandardMaterial3D.new()
-	glow.albedo_color = Color("ffc161")
+	glow.albedo_color = Color("ffd26a")
 	glow.emission_enabled = true
-	glow.emission = Color(1.0, 0.53, 0.13)
+	glow.emission = Color("d89b2b")
 	FlashGuard.set_emission(glow, 1.2, 2.0)
 	lamp.material_override = glow
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	relay.add_child(lamp)
 
 
-# Secret 2: Ledge Under the Edge — blinking radio lamp visible beneath thrower 1's arc.
+# Secret 2: Ledge Under the Edge — blinking amber radio lamp visible beneath thrower 1's arc.
 static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	# The shelf hangs out of reach. Its relay on the lip takes the hit.
 	var find: Dictionary = ParkDefs.WORLD_FINDS.crown_apron_radio
@@ -1397,40 +1404,16 @@ static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Ca
 	holder.name = "SecretUnderEdgeLedge"
 	holder.position = shelf_pos
 	parent.add_child(holder)
-	# Small timber-and-canvas shelf hung by two taut cables to the Yard lip above.
-	var deck := MeshInstance3D.new()
-	var dm := BoxMesh.new()
-	dm.size = Vector3(9.0, 0.9, 6.5)
-	deck.mesh = dm
-	var dmat := StandardMaterial3D.new()
-	dmat.albedo_color = Color(0.36, 0.28, 0.20)
-	dmat.roughness = 0.88
-	deck.material_override = dmat
-	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holder.add_child(deck)
-	var box := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(2.8, 2.2, 2.0)
-	box.mesh = bm
-	box.position = Vector3(0.0, 1.55, 0.0)
-	var bmat := StandardMaterial3D.new()
-	bmat.albedo_color = Color(0.24, 0.34, 0.38)
-	bmat.roughness = 0.65
-	bmat.metallic = 0.35
-	box.material_override = bmat
-	box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holder.add_child(box)
-	# Tall aerial pole + blinking red-amber radio lamp.
-	var pole := MeshInstance3D.new()
-	var pm := CylinderMesh.new()
-	pm.top_radius = 0.14
-	pm.bottom_radius = 0.18
-	pm.height = 8.5
-	pole.mesh = pm
-	pole.position = Vector3(0.0, 6.6, 0.0)
-	pole.material_override = bmat
-	pole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holder.add_child(pole)
+	# Ash-plank listening cradle with field radio, aerial mast, folded linen, stool, rope coil, and rim eyes.
+	var ledge_model := (load(HD_DIR + "secret_under_edge_ledge.glb") as PackedScene).instantiate() as Node3D
+	var ledge_mat := StandardMaterial3D.new()
+	ledge_mat.vertex_color_use_as_albedo = true
+	ledge_mat.roughness = 0.90
+	ledge_mat.metallic = 0.04
+	for part: MeshInstance3D in ledge_model.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = ledge_mat
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(ledge_model)
 	# Lean the caged lens up the approach so it is visible from the throw.
 	var mount := Node3D.new()
 	mount.name = "LedgeRadio"
@@ -1445,41 +1428,116 @@ static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Ca
 	lamp.name = "BlinkingRadioLamp"
 	lamp.mesh = _mesh("prop_lamp_glass.glb", "Surface")
 	var lmat := lamp.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
-	lmat.albedo_color = Color("ff9f38")
+	lmat.albedo_color = Color("ffd875")
 	lmat.emission_enabled = true
-	lmat.emission = Color("ff6725")
-	FlashGuard.set_emission(lmat, 0.85, 4.2)
+	lmat.emission = Color("d89b2b")
+	FlashGuard.set_emission(lmat, 0.95, 4.2)
 	lamp.material_override = lmat
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mount.add_child(lamp)
-	# Two suspension cables tying shelf to the Yard south lip.
+	# Two twisted pale straw-grey hemp suspension ropes with tarred whipping bands + dark wire to LedgeReceiver.
 	var cables: Array[Transform3D] = [
-		_rope_xf(Vector3(0.0, 2.0, 0.0), relay.position - shelf_pos + Vector3.UP * 1.6, 0.1),
-		_rope_xf(Vector3(-3.8, 0.4, 2.8), Vector3(-3.8, 12.2, 8.8), 0.18),
-		_rope_xf(Vector3(3.8, 0.4, 2.8), Vector3(3.8, 12.2, 8.8), 0.18),
+		_rope_xf(Vector3(-3.8, 0.72, 2.8), Vector3(-3.8, 11.88, 8.8), 0.24),
+		_rope_xf(Vector3(3.8, 0.72, 2.8), Vector3(3.8, 11.88, 8.8), 0.24),
 	]
-	var cm := BoxMesh.new()
-	cm.size = Vector3.ONE
+	var cm := _twisted_hemp_mesh()
 	var cmat := StandardMaterial3D.new()
-	cmat.albedo_color = ROPE_COLOUR
+	cmat.vertex_color_use_as_albedo = true
+	cmat.roughness = 0.96
+	cmat.metallic = 0.0
 	_add_mm(holder, "LedgeCables", cm, cmat, cables)
+	var wire_xfs: Array[Transform3D] = [
+		_rope_xf(Vector3(-0.02, 2.34, 0.96), relay.position - shelf_pos + Vector3.UP * 1.6, 0.08),
+	]
+	_add_mm(holder, "LedgeLeadWire", _dark_wire_mesh(), ledge_mat, wire_xfs)
+	var eyes: Array[Transform3D] = [
+		Transform3D(Basis.IDENTITY, Vector3(-3.8, 11.45, 8.8)),
+		Transform3D(Basis.IDENTITY, Vector3(3.8, 11.45, 8.8)),
+	]
+	var eye_scene := (load(HD_DIR + "secret_under_edge_rim_eye.glb") as PackedScene).instantiate() as Node3D
+	var eye_node := eye_scene.find_child("Base", true, false) as MeshInstance3D
+	if eye_node != null and eye_node.mesh != null:
+		_add_mm(holder, "LedgeRimEyes", eye_node.mesh, ledge_mat, eyes)
+	eye_scene.free()
 	if state != null and "secret_lamp_mat" in state:
 		state.secret_lamp_mat = lmat
 
 
-static func _shelter_panel(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> MeshInstance3D:
-	var panel := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	panel.mesh = mesh
-	panel.position = at
-	panel.material_override = mat
-	panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(panel)
-	return panel
+static func _dark_wire_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var col := Color(0.12, 0.13, 0.15)
+	var segs := 6
+	for k in segs:
+		var a0 := float(k) * TAU / float(segs)
+		var a1 := float(k + 1) * TAU / float(segs)
+		var p0 := Vector3(cos(a0) * 0.5, -0.5, sin(a0) * 0.5)
+		var p1 := Vector3(cos(a1) * 0.5, -0.5, sin(a1) * 0.5)
+		var p2 := Vector3(cos(a1) * 0.5, 0.5, sin(a1) * 0.5)
+		var p3 := Vector3(cos(a0) * 0.5, 0.5, sin(a0) * 0.5)
+		for q in [p0, p1, p2, p0, p2, p3]:
+			st.set_color(col)
+			st.add_vertex(q)
+	st.generate_normals()
+	return st.commit()
 
 
-# Secret 3: Storm Shelter — 4x5 m bolted shelter frame + wind-banging door + warm interior lamp.
+# Matte 3-strand twisted undyed hemp rope segment (pale straw-grey + tarred whipping bands).
+static func _twisted_hemp_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hemp_hi := Color(0.68, 0.66, 0.60)
+	var hemp_lo := Color(0.45, 0.43, 0.39)
+	var tar := Color(0.10, 0.09, 0.09)
+	var rings := 44
+	var segs := 10
+	var rows: Array = []
+	for i in rings + 1:
+		var t := float(i) / float(rings)
+		var y := t - 0.5
+		var is_tar := (t < 0.07) or (t > 0.93) or (absf(t - 0.5) < 0.022)
+		var row: Array = []
+		for k in segs:
+			var a := float(k) * TAU / float(segs)
+			var twist := sin(t * TAU * 18.0 + a * 3.0)
+			var r := 0.56 if is_tar else 0.45 + 0.11 * twist
+			var c := tar if is_tar else hemp_lo.lerp(hemp_hi, 0.5 + 0.5 * twist)
+			var v := Vector3(cos(a) * r, y, sin(a) * r)
+			var n := Vector3(cos(a), 0.0, sin(a))
+			row.append([v, n, c])
+		rows.append(row)
+	for i in rings:
+		var r0: Array = rows[i]
+		var r1: Array = rows[i + 1]
+		for k in segs:
+			var k1 := (k + 1) % segs
+			for q in [r0[k], r0[k1], r1[k1], r0[k], r1[k1], r1[k]]:
+				st.set_color(q[2])
+				st.set_normal(q[1])
+				st.add_vertex(q[0])
+	st.generate_normals()
+	return st.commit()
+
+
+# Smooth radial amber lamplight baked into interior vertex colors (no runtime Light3D).
+static func _shelter_lit_interior_mat() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode cull_disabled;
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 0.94;
+	METALLIC = 0.0;
+	float warmth = clamp((COLOR.r - COLOR.b - 0.015) * 3.8, 0.0, 1.0);
+	EMISSION = vec3(1.0, 0.66, 0.20) * warmth * 1.15;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	return m
+
+
+# Secret 3: Storm Shelter — wind-beaten pale ash-and-iron hut + swinging door + baked amber lamp wash.
 static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	var room: Dictionary = Secrets.STAGE_ROOMS.highdraft_storm_bunker
 	var at := Vector2(room.at[0], room.at[1])
@@ -1493,40 +1551,41 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 	state.fronts[at] = holder
 	holder.rotation.y = atan2(facing.x, facing.y)
 	parent.add_child(holder)
-	var frame_mat := StandardMaterial3D.new()
-	frame_mat.albedo_color = Color(0.24, 0.27, 0.28)
-	frame_mat.roughness = 0.72
-	frame_mat.metallic = 0.45
-	_shelter_panel(holder, size, Vector3(0.0, size.y * 0.5, -size.z * 0.5), frame_mat)
-	var gmat := StandardMaterial3D.new()
-	gmat.albedo_color = Color(1.0, 0.72, 0.32)
-	gmat.emission_enabled = true
-	gmat.emission = Color(1.0, 0.68, 0.22)
-	FlashGuard.set_emission(gmat, 1.0, 3.2)
-	gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_shelter_panel(holder, Vector3(3.6, 4.6, 0.2), Vector3(0.0, 2.35, 0.02), gmat)
-	# Hinged door pivoting along the left jamb.
+	# Hut body: pitched roof, stone footing sill, slight wind lean, baked warm amber interior, crew items.
+	var hut_mat := StandardMaterial3D.new()
+	hut_mat.vertex_color_use_as_albedo = true
+	hut_mat.roughness = 0.90
+	hut_mat.metallic = 0.06
+	var lit_mat := _shelter_lit_interior_mat()
+	var lamp_mat := StandardMaterial3D.new()
+	lamp_mat.albedo_color = Color("ffc258")
+	lamp_mat.emission_enabled = true
+	lamp_mat.emission = Color("e0a030")
+	FlashGuard.set_emission(lamp_mat, 0.95, 2.8)
+	lamp_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var hut := (load(HD_DIR + "secret_storm_shelter.glb") as PackedScene).instantiate() as Node3D
+	for part: MeshInstance3D in hut.find_children("*", "MeshInstance3D", true, false):
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for s in part.mesh.get_surface_count():
+			var orig := part.mesh.surface_get_material(s)
+			var mname := orig.resource_name if orig != null else ""
+			if mname == "lamp":
+				part.set_surface_override_material(s, lamp_mat)
+			elif mname == "hut_lit":
+				part.set_surface_override_material(s, lit_mat)
+			else:
+				part.set_surface_override_material(s, hut_mat)
+	holder.add_child(hut)
+	# Hinged planked ash-and-iron door pivoting cleanly along the left jamb.
 	var hinge := Node3D.new()
 	hinge.name = "ShelterDoorHinge"
 	hinge.position = Vector3(-1.95, 0.0, 0.14)
 	holder.add_child(hinge)
-	var dmat := StandardMaterial3D.new()
-	dmat.albedo_color = Color(0.56, 0.34, 0.20)
-	dmat.roughness = 0.78
-	var door := _shelter_panel(hinge, Vector3(3.9, 4.9, 0.28), Vector3(1.95, 2.45, 0.0), dmat)
-	# Keep a sliver of the warm interior visible when the wind shuts the door.
-	_shelter_panel(door, Vector3(2.45, 1.04, 0.18), Vector3(0, 1.26, 0.18), frame_mat)
-	_shelter_panel(door, Vector3(2.1, 0.72, 0.08), Vector3(0, 1.26, 0.29), gmat)
-	for x in [-0.36, 0.36]:
-		_shelter_panel(door, Vector3(0.1, 0.78, 0.12), Vector3(x, 1.26, 0.35), frame_mat)
-	var brass := StandardMaterial3D.new()
-	brass.albedo_color = Color("e9a750")
-	brass.roughness = 0.55
-	for y in [-1.49, 1.49]:
-		_shelter_panel(door, Vector3(0.33, 0.68, 0.35), Vector3(-1.94, y, 0.17), brass)
-		_shelter_panel(door, Vector3(0.93, 0.26, 0.14), Vector3(-1.39, y, 0.18), frame_mat)
-	_shelter_panel(door, Vector3(0.42, 1.0, 0.16), Vector3(1.42, -0.22, 0.18), frame_mat)
-	_shelter_panel(door, Vector3(1.0, 0.18, 0.23), Vector3(1.09, -0.1, 0.34), brass)
+	var door := (load(HD_DIR + "secret_storm_shelter_door.glb") as PackedScene).instantiate() as Node3D
+	for part: MeshInstance3D in door.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = hut_mat
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hinge.add_child(door)
 	ClearViewProps.mark(holder)
 	# Soft spatial clank sound when door bangs shut (reuse SfxBank synthesized stream).
 	var stream: AudioStreamWAV = SfxBank.stream("dock_click")
