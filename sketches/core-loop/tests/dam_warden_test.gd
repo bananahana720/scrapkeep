@@ -86,6 +86,11 @@ func _run() -> void:
 	d = w.mount_driver
 	t.check("new stage resets the count", d != next and d.count.lane == 0 and not d.count.broken and d.count.phase == 1)
 	await _wakes(w)
+	var rate := Engine.physics_ticks_per_second
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		await _passes(hz)
+	Engine.physics_ticks_per_second = rate
 	w = await _again()
 	await _late(w)
 	w = await _again()
@@ -165,6 +170,40 @@ func _wakes(w) -> void:
 	for i in 6:
 		await physics_frame
 	t.check("a ball in the yard that sees it starts the fight, crew job or not", game.flow.engaged(), str(w.family_point_at()))
+
+
+# A ball that crosses the beacon's ring without waking the Warden, in the air or with its look elsewhere, leaves the
+# beacon as it was. From beyond the run-up the Warden then stays asleep, seen or not.
+func _passes(hz: int) -> void:
+	var p = game.player
+	var ring = game.flow.beacon
+	for way in ["thrown over it 8 m up", "rolling through it with the look away"]:
+		var w = await _again()
+		var thrown: bool = way.begins_with("thrown")
+		var look := Vector3.BACK if thrown else Vector3.FORWARD
+		var from: Vector3 = game.ctx.terrain.drop_point(0, ring.global_position.z - ring.radius + 4.0, 8.0 if thrown else 1.05)
+		p.reset_to(from, Vector3(0, 7, -60) if thrown else Vector3.FORWARD * 30.0)
+		var crossed := 0
+		var lowest := INF
+		for i in 3 * hz:
+			game.camera.snap(look)
+			await physics_frame
+			var ball: Vector3 = p.shown_position()
+			crossed += int(ring.in_ring(ball))
+			if (ball - w.global_position).slide(Vector3.UP).length() > float(w.get_meta("engage_radius")):
+				break
+			lowest = minf(lowest, ball.y - game.ctx.terrain.height(ball.x, ball.z))
+		t.check("%d Hz, a ball %s crosses the ring" % [hz, way], crossed > 1 and (lowest > Dam.YARD_LOW) == thrown, "%d ticks, %.1f m at its lowest" % [crossed, lowest])
+		p.reset_to(game.ctx.terrain.drop_point(0, w.global_position.z - 110.0, 1.05))
+		for i in hz / 2:
+			game.camera.snap(Vector3.BACK)
+			await physics_frame
+		t.check("%d Hz, and nothing starts from outside" % hz, Dam.in_picture(w) and not game.flow.engaged() and ring.phase == ring.IDLE, str([game.flow.engaged(), ring.phase]))
+		p.reset_to(game.ctx.terrain.drop_point(0, ring.global_position.z - ring.radius + 4.0, 1.05))
+		for i in 6:
+			game.camera.snap(Vector3.BACK)
+			await physics_frame
+		t.check("%d Hz, while a ball on the ground inside still starts it" % hz, game.flow.engaged())
 
 
 func _place(above: float, look: Vector3, speed := Vector3.ZERO) -> void:
