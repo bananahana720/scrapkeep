@@ -106,6 +106,12 @@ export const PATH_RULES = [
     tests: ["tests/park_jobs_test.gd", "tests/stage_locks_test.gd"],
   },
   {
+    // quirk: a hump laid in front of a cage leaves the cage's own data untouched.
+    name: "cages after a bake",
+    match: /^src\/world\/park\/park_\w+\.json$|^tools\/blender\/park\/|^assets\/park\//,
+    tests: ["tests/park_rescue_test.gd", "tests/counterweight_rescue_test.gd"],
+  },
+  {
     name: "asset registry and model kits",
     match: /^assets\/.*\.(?:glb|png|jpg|jpeg|webp|hdr|json)$|^assets\/registry\.d\//,
     tests: [
