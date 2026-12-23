@@ -45,18 +45,16 @@ func _storm_rod() -> void:
 	t.check("storm rod: afterwards it stands straight", fast["left"] < 0.0001 and slow["left"] < 0.0001)
 
 
-func _on_child(node: Node) -> void:
-	if node is SteamPuff:
-		_clouds.append(node.position)
-
-
 func _drift_valve() -> void:
 	await _enter(4, true)
 	var works = g.world.contraptions[4]
 	var valve: Dictionary = works.valves.filter(func(v: Dictionary) -> bool: return v["spec"]["id"] == "drift_valve")[0]
 	var stand := (valve["wheel"] as Node3D).get_parent_node_3d()
 	var foot: Vector3 = stand.global_position
-	works.child_entered_tree.connect(_on_child)
+	works.child_entered_tree.connect(func(node: Node) -> void:
+		# The lifts of the park breathe as well.
+		if node is SteamPuff and node.position.distance_to(works.to_local(foot)) < 5.0:
+			_clouds.append(node.position))
 	var slow: Dictionary = await _through(stand, foot, 4.0)
 	t.check("valve: a slow ball is answered, once, and opens nothing", slow["knocks"] == 1 and not valve["open"], str(slow))
 	var fast: Dictionary = await _through(stand, foot, 26.0)
@@ -67,7 +65,7 @@ func _drift_valve() -> void:
 	t.check("valve: open it still answers", again["knocks"] == 1 and again["most"] > 0.12, str(again))
 	t.check("valve: afterwards it stands straight", again["left"] < 0.0001)
 	t.check("valve: opening lets out one soft cloud, the slow touch none", _clouds.size() == 1, str(_clouds))
-	t.check("valve: and it is gone by itself", works.find_children("*", "", false, false).all(func(n: Node) -> bool: return not n is SteamPuff))
+	t.check("valve: and it is gone by itself", works.find_children("*", "", false, false).all(func(n: Node) -> bool: return not n is SteamPuff or n.position.distance_to(_clouds[0]) > 8.0))
 	t.check("valve: its wheel is where it was", (valve["wheel"] as Node3D).global_position.distance_to(valve["at"]) < 0.001)
 
 

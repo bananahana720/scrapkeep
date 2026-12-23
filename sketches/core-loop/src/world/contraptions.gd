@@ -2897,7 +2897,7 @@ static func _needle(needle: MeshInstance3D, g: float) -> void:
 
 
 func _puff(at: Vector3, size: float) -> void:
-	var puff := SteamPuff.new(size, (ground.call(at.x, at.z, 0.0) as Vector3).y)
+	var puff := SteamPuff.new(size, (ground.call(at.x, at.z, 0.0) as Vector3).y if ground.is_valid() else SteamPuff.NO_GROUND)
 	puff.position = to_local(at) if is_inside_tree() else at
 	add_child(puff)
 	_puffs.append(puff)

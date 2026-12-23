@@ -5,7 +5,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specul
 // VERTEX.xz is the corner of a card, UV2 its angle round the middle and how far out and up it sits.
 uniform sampler2D erosion : filter_linear_mipmap, repeat_enable;
 uniform vec4 tint : source_color = vec4(0.80, 0.72, 0.60, 1.0);
-uniform float dense = 0.62;
+uniform float dense = 0.5;
 instance uniform float age = 0.0;
 instance uniform float size = 1.0;
 instance uniform float ground = -1000.0;
@@ -20,8 +20,9 @@ void vertex() {
 	vec3 centre = vec3(cos(UV2.x), 0.0, sin(UV2.x)) * grow * 0.42 * UV2.y;
 	centre.y = grow * 0.5 * (fract(UV2.y * 2.7) - 0.5);
 	vec3 eye = (MODELVIEW_MATRIX * vec4(centre, 1.0)).xyz;
-	// A card at the lens would only grey the picture out, so it thins and then folds away.
-	float near = smoothstep(reach * 0.6, reach * 2.0, length(eye));
+	// The eye follows the ball through the cloud. A card between the two would hide the ball, so it thins long before the
+	// lens and then folds away.
+	float near = smoothstep(reach * 0.8, reach * 3.4, length(eye));
 	vec2 corner = VERTEX.xz * 2.0 * reach * step(0.001, near);
 	eye.xy += corner;
 	above = (INV_VIEW_MATRIX * vec4(eye, 1.0)).y - ground;

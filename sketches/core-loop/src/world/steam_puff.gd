@@ -10,6 +10,7 @@ const Palette := preload("res://src/core/palette.gd")
 const LIFE_S := 0.7
 const RISE_SPEED := 3.0
 const CARDS := 7
+const NO_GROUND := -1000.0
 const GOLDEN := 0.618034
 
 static var _cards: ArrayMesh
@@ -19,7 +20,7 @@ var _age := 0.0
 
 
 # size: about how far across it is when it goes. ground: the height it lies against.
-func _init(size := 1.0, ground := -1000.0) -> void:
+func _init(size := 1.0, ground := NO_GROUND) -> void:
 	if _cards == null:
 		_cards = _card_mesh()
 		_soft = ShaderMaterial.new()
