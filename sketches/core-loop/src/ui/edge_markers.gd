@@ -87,6 +87,7 @@ const HEADS := {
 }
 const HEAD_DISC := 29.0
 const HEAD_PX := 42.0
+const NUMBER_FONT := UiTokens.HEADING
 const HEAD_LIFT_M := 2.0
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
@@ -716,8 +717,11 @@ func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vecto
 	return at if at.distance_to(middle) >= room else BossSpot.clear_of(at, middle, room)
 
 
-# Which head a machine carries: its own, or its family's.
+# Which head a machine carries: its own, or its family's. A rogue goes by the number painted on it.
 static func head_of(body: Node) -> String:
+	var row = body.get("row")
+	if row is Dictionary and row.has("crew"):
+		return String(row.crew)
 	var own := String(body.get_meta("head", ""))
 	return own if own in HEADS else String(Roster.WARDEN_HEADS.get(body.get("family"), "reactor"))
 
@@ -1088,6 +1092,9 @@ func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2) -> void:
 	var point := PackedVector2Array([at, middle + dir * HEAD_DISC * 0.5 + side * HEAD_DISC * 0.8, middle + dir * HEAD_DISC * 0.5 - side * HEAD_DISC * 0.8])
 	draw_colored_polygon(point, Palette.LEDGER_CREAM)
 	draw_circle(middle, HEAD_DISC, UiTokens.STEEL_FILL, true, -1.0, true)
+	if not HEADS.has(head):
+		UiDraw.text(self, middle.x - UiDraw.width(head, NUMBER_FONT, true) * 0.5, middle.y, head, NUMBER_FONT, Palette.LEDGER_CREAM, true)
+		return
 	draw_texture_rect(HEADS[head], Rect2(middle - Vector2.ONE * HEAD_PX * 0.5, Vector2.ONE * HEAD_PX), false)
 
 

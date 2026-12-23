@@ -387,7 +387,9 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 		return
 	vfx.glyph("enemy_spawned", facts.at, 1.0, 1.0, remaining, Vector3.ZERO,
 		cue.shape, EventKinds.role_color(cue.color_role), "P1")
-	if cue.sound != EventKinds.NONE:
+	if cue.sound != EventKinds.NONE and cue.heard_from_body:
+		audio.play_at("threat_projectile", enemy.global_position, 0.0, 1.0, "SFX", cue.sound)
+	elif cue.sound != EventKinds.NONE:
 		audio.play("threat_projectile", 0.0, 1.0, "SFX", cue.sound)
 
 

@@ -2221,7 +2221,7 @@ func _process(delta: float) -> void:
 		edge_markers.objective_id = goal["id"]
 		edge_markers.objective_icon = goal["icon"]
 		edge_markers.engaged = _engaged
-		edge_markers.foe = boss_plate.body() if boss_plate != null and not boss_plate.rogue() else null
+		edge_markers.foe = boss_plate.foe() if boss_plate != null else null
 		edge_markers.foe_open = boss_spot.open()
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()

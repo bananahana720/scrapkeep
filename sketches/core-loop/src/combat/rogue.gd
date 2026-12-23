@@ -357,6 +357,11 @@ func _enter(next: int) -> void:
 	_clock = 0.0
 
 
+# Whether it fights now, for whoever points at it.
+func in_the_fight() -> bool:
+	return not is_dead()
+
+
 func break_attack() -> void:
 	if state in [State.WIND, State.STRIKE, State.CUE]:
 		_open_weak_window()

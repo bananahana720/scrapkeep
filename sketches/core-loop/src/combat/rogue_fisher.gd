@@ -7,9 +7,11 @@ extends "res://src/combat/rival.gd"
 # casts it lifts whoever stands nearest, or its own boiler, and throws that.
 
 const Rope := preload("res://src/combat/rival_rope.gd")
+const View := preload("res://src/combat/rival_view.gd")
 
 const FISH := {
 	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 62.0, "clears": 3.0, "leap_longest": 3.6,
+	"view_metres": [18.0, 26.0, 36.0], "view_degrees": [35.0, 48.0, 24.0], "stays_off": 32.0, "shortest": 8.0,
 	"cast_beats": 3.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "swerve": 8.0, "grab": 6.0, "rope_height": 5.0, "snag": 5.0, "low_half": 0.45,
 	"rope": 12.0, "tow_seconds": 3.5, "tow_longest": 7.0, "close": 4.0, "sling_beats": 3.0, "sling_ahead": 1.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
 	"wall_speed": 7.0, "wall_damage": 4.5, "wall_hardest": 20.0, "snap_speed": 15.0, "friend_damage": 2.6, "own_share": 14.0,
@@ -68,6 +70,8 @@ var _load: Node3D
 var _load_layer := 0
 var _boiler: MeshInstance3D
 var _owed := false
+var _went := false
+var _look_in := 0.0
 var _throws := 0
 var _steady := 0.0
 var _heading := Vector3.ZERO
@@ -139,15 +143,25 @@ func _step_wait(delta: float) -> void:
 func _step_leap(delta: float) -> void:
 	if not _airborne:
 		_move(delta, Vector3.ZERO)
-		if is_on_floor() or _clock > beat():
-			var spot := _spot_beside()
-			_leap(spot, seconds_over(spot))
+		_look_in -= delta
+		if (is_on_floor() or _clock > beat()) and _look_in <= 0.0:
+			var spot := landing_spot()
+			if not spot.is_finite() and not ball_in_reach():
+				spot = _spot_behind()
+			if spot.is_finite():
+				_leap(spot, seconds_over(spot))
+			else:
+				_look_in = beat()
+		if not _airborne and _look_in > 0.0:
+			_whirl()
 		return
 	if not _fly_body(delta, _leap_s):
 		return
 	if not ball_in_reach():
 		# A ball that keeps rolling away gets the next throw from behind, ahead of where it rolls.
 		_begin(Act.AIM if can_throw_after() else Act.LEAP)
+	elif _goes_in_front():
+		return
 	elif _owed:
 		_owed = false
 		_beats_open = FISH.off_balance_beats
@@ -185,6 +199,8 @@ func _step_aim(delta: float) -> void:
 		_hook_at = Vector3.INF
 		_begin(Act.LEAP)
 	elif _steady >= float(FISH.steady_s) or _clock >= float(FISH.aim_longest):
+		if _goes_in_front():
+			return
 		_throws += 1
 		begin_act(Act.LIFT)
 
@@ -197,30 +213,75 @@ func _watch_turns(delta: float) -> void:
 	_steady = _steady + delta if straight else 0.0
 
 
-# Beside and a little ahead of where the ball will be, on the side it is already on.
-func _spot_beside() -> Vector3:
-	var seconds: float = FISH.leap_beats * beat()
+# Where it comes down: beside and ahead of where the ball will be, always in the front of what
+# the player sees and never between the camera and the ball. INF when no such place is near.
+func landing_spot() -> Vector3:
+	var cam := get_viewport().get_camera_3d()
+	var ball := PackPressure.predict(target, FISH.leap_beats * beat())
+	var from := View.eye(cam, _ball(), ball) if cam != null else ball
+	var second := Vector3.INF
+	for want in _places_around(ball, cam):
+		var spot := _within(want)
+		if not View.shows(cam, from, ball, spot) or not View.unhidden(cam, from, spot + Vector3.UP * half_height):
+			continue
+		if absf(spot.y - half_height - ball.y) <= float(FISH.level):
+			return spot
+		if not second.is_finite():
+			second = spot
+	return second
+
+
+# The places it would like, best first.
+func _places_around(ball: Vector3, cam: Camera3D) -> Array[Vector3]:
+	var places: Array[Vector3] = []
 	var v: Vector3 = target.planar_velocity()
-	var ahead := PackPressure.predict(target, seconds)
+	var out := global_position - _ball()
+	out.y = 0.0
 	if v.length() < 4.0:
-		var out := global_position - _ball()
-		out.y = 0.0
-		return _within(_ball() + (out.normalized() if out.length() > 0.5 else Vector3.BACK) * float(FISH.beside))
-	var way := v.normalized()
-	# Far enough ahead that the ball passes it while it winds up, in the player's sight.
-	var lead := clampf(v.length() * float(FISH.ahead_s), float(FISH.ahead), float(FISH.ahead_max))
-	var right := way.cross(Vector3.UP)
-	var off := (global_position - _ball()).dot(right)
-	_side = signf(off) if absf(off) > 2.0 else _side
-	var best := Vector3.INF
-	for share in [1.0, 0.7, 0.4]:
-		for side in [_side, -_side]:
-			var spot := _within(ahead + way * lead + right * side * float(FISH.beside) * share)
-			if absf(spot.y - half_height - ahead.y) <= float(FISH.level):
-				return spot
-			if not best.is_finite() or absf(spot.y - ahead.y) < absf(best.y - ahead.y):
-				best = spot
-	return best
+		places.append(ball + (out.normalized() if out.length() > 0.5 else Vector3.BACK) * float(FISH.beside))
+	else:
+		var way := v.normalized()
+		# Far enough ahead that the ball passes it while it winds up, in the player's sight.
+		var lead := clampf(v.length() * float(FISH.ahead_s), float(FISH.ahead), float(FISH.ahead_max))
+		var right := way.cross(Vector3.UP)
+		_side = signf(out.dot(right)) if absf(out.dot(right)) > 2.0 else _side
+		for share in [1.0, 0.7, 0.4]:
+			for side in [_side, -_side]:
+				places.append(ball + way * lead + right * side * float(FISH.beside) * share)
+	if cam == null:
+		return places
+	var ahead := View.ahead(cam)
+	var near_side := signf(out.dot(ahead.cross(Vector3.DOWN))) if out.length() > 0.5 else 1.0
+	for metres in FISH.view_metres:
+		for degrees in FISH.view_degrees:
+			for side in [near_side, -near_side]:
+				places.append(ball + ahead.rotated(Vector3.UP, deg_to_rad(float(degrees)) * side) * float(metres))
+	return places
+
+
+# Out of reach and no place in sight near enough: it follows, and stays well short of the ball.
+func _spot_behind() -> Vector3:
+	var way := PackPressure.predict(target, FISH.leap_beats * beat()) - global_position
+	way.y = 0.0
+	var far := way.length() - float(FISH.stays_off)
+	return _within(global_position + way.normalized() * far) if far > float(FISH.shortest) else Vector3.INF
+
+
+# Close by, but behind the player's back or in front of the lens.
+func _unseen() -> bool:
+	var cam := get_viewport().get_camera_3d()
+	return cam != null and ball_in_reach() and not View.shows(cam, View.eye(cam, _ball(), _ball()), _ball(), global_position)
+
+
+# Once before each act it goes where it is seen.
+func _goes_in_front() -> bool:
+	if _went or not _unseen():
+		_went = false
+		return false
+	_went = true
+	_hook_at = Vector3.INF
+	_begin(Act.LEAP)
+	return true
 
 
 func _within(spot: Vector3) -> Vector3:
@@ -393,9 +454,7 @@ func _step_tow(delta: float) -> void:
 	if _hit_wall(_ride):
 		return
 	_slack = _slack + delta if target.planar_velocity().length() < float(FISH.slack_speed) else 0.0
-	if _slack >= float(FISH.slack_seconds):
-		_let_go(FISH.off_balance_beats)
-	elif _clock >= float(FISH.tow_longest) or (_clock >= float(FISH.tow_seconds) and over <= float(FISH.close)):
+	if _slack >= float(FISH.slack_seconds) or _clock >= float(FISH.tow_longest) or (_clock >= float(FISH.tow_seconds) and over <= float(FISH.close)):
 		_sling()
 
 
@@ -403,7 +462,15 @@ func _step_tow(delta: float) -> void:
 # a second before the ball is there, and lies open.
 func _sling() -> void:
 	var seconds: float = FISH.sling_beats * beat()
+	var ball := PackPressure.predict(target, seconds)
 	var to := _within(PackPressure.predict(target, seconds + float(FISH.sling_ahead)))
+	var cam := get_viewport().get_camera_3d()
+	# Straight ahead of a rolling ball is no place that hides the way it came. For a slow one it is.
+	if cam != null and (to - ball).dot(View.ahead(cam)) < View.OFF_LINE:
+		to = landing_spot()
+	if not to.is_finite():
+		_let_go(FISH.off_balance_beats)
+		return
 	_owed = true
 	_begin(Act.LEAP)
 	_leap(to, seconds_over(to, seconds))

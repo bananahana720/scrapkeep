@@ -4,6 +4,10 @@ const Game := preload("res://src/game.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const Rival := preload("res://src/combat/rival.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const View := preload("res://src/combat/rival_view.gd")
+const BossPlate := preload("res://src/ui/boss_plate.gd")
+const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
+const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const Brute := preload("res://src/combat/plated_brute.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 
@@ -15,7 +19,8 @@ const DamageRule := preload("res://src/core/damage_rule.gd")
 # keeps the others from attacking, and leaves at half health. A catch far off is wound in without
 # the pull adding up, a cast that lands near the ball takes, the ride ends by itself with the
 # crane lying open ahead of the ball, its hull turns and climbs slowly enough for SolidWatch, and it leaps over
-# what stands between.
+# what stands between. It lands where the player's camera shows it, never behind the view, the
+# edge of the picture points at it while it fights, and its winch is heard from where it is.
 
 const LEAST_WARNING := 1.2
 
@@ -45,6 +50,7 @@ func _run() -> void:
 	game.flow.choose_class(1)
 	await physics_frame
 	at = game.ctx.terrain.drop_point(0.0, 0.0, 4.8)
+	_is_pointed_at()
 	for hz in [60, 90, 120]:
 		_waits(hz)
 		_warns(hz)
@@ -59,6 +65,7 @@ func _run() -> void:
 		_walls_have_a_limit(hz)
 		_hull_stays_slow(hz)
 		_leaps_over(hz)
+		_lands_in_view(hz)
 		_always_in_full(hz)
 		_holds_the_rest(hz)
 		_leaves(hz)
@@ -273,6 +280,7 @@ func _slings(hz: int) -> void:
 	var rogue := _crane()
 	rogue.started = true
 	_ball_at(rogue, 14.0, Vector3(10.0, 0.0, 0.0))
+	game.camera.snap(Vector3.RIGHT)
 	rogue.lay_hook(game.player.ball_position())
 	rogue.begin_act(rogue.Act.STUCK)
 	var seconds := 0.0
@@ -331,6 +339,56 @@ func _leaps_over(hz: int) -> void:
 func _always_in_full(hz: int) -> void:
 	var rogue := _crane()
 	_check(rogue.is_shadow_caster_kind(), "%d Hz: it keeps its full motion however far the ball is" % hz)
+	rogue.free()
+
+
+func _lands(hz: int, look: Vector3, stands: Vector3) -> Vector3:
+	var rogue := _crane()
+	rogue.started = true
+	game.player.reset_to(game.ctx.terrain.drop_point(at.x, at.z, 1.05), Vector3.ZERO)
+	game.camera.snap(look)
+	rogue.global_position = game.ctx.terrain.drop_point(at.x + stands.x, at.z + stands.z, rogue.half_height + 0.1)
+	rogue.begin_act(rogue.Act.LEAP)
+	var flew := false
+	var seconds := 0.0
+	while seconds < 12.0 and not (flew and not rogue.in_flight()):
+		rogue.step_sim(1.0 / hz)
+		flew = flew or rogue.in_flight()
+		seconds += 1.0 / hz
+	var landed: Vector3 = rogue.global_position - game.player.ball_position() if flew else Vector3.INF
+	rogue.free()
+	return landed
+
+
+# The ball stands, the machine comes from behind the player: it has to land in front of them.
+func _lands_in_view(hz: int) -> void:
+	var worst := INF
+	for look in [Vector3.FORWARD, Vector3.BACK, Vector3.RIGHT]:
+		var yaw_before: float = atan2(-look.x, -look.z)
+		var landed := _lands(hz, look, -look * 30.0)
+		var front := landed.dot(look) if landed.is_finite() else -INF
+		worst = minf(worst, minf(front, Vector2(landed.x, landed.z).length() - View.OFF_LINE + View.PAST_BALL))
+		_check(absf(angle_difference(game.camera.yaw, yaw_before)) < 0.001, "%d Hz: looking %s, the camera stays as it was" % [hz, look])
+	_check(worst >= View.PAST_BALL - 1.0, "%d Hz: from behind the player it lands in front of them, %.1f m past the ball at least" % [hz, worst])
+	View.plant = "blind"
+	var blind := _lands(hz, Vector3.FORWARD, Vector3.BACK * 30.0)
+	View.plant = ""
+	_check(blind.is_finite() and blind.dot(Vector3.FORWARD) < 0.0, "%d Hz: without the rule it would land %.0f m behind the ball" % [hz, blind.dot(Vector3.BACK)])
+
+
+func _is_pointed_at() -> void:
+	var rogue := _crane()
+	var plate := BossPlate.new()
+	plate.bind(rogue)
+	_check(plate.foe() == null, "nothing points at it before it fights")
+	rogue.started = true
+	_check(plate.foe() == rogue, "the edge of the picture points at it once it fights")
+	_check(EdgeMarkers.head_of(rogue) == String(rogue.row.crew), "by the number painted on it: %s" % EdgeMarkers.head_of(rogue))
+	rogue.leaving = true
+	_check(plate.foe() == null, "and no more once it leaves")
+	var cue := WindupRows.row("rogue_crane", rogue, "E34")
+	_check(cue.get("sound") == "warn_winch" and cue.get("heard_from_body") == true, "its winch is heard from where it is")
+	plate.free()
 	rogue.free()
 
 

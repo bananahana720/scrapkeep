@@ -73,6 +73,10 @@ func _may_start() -> bool:
 		and _rolled_for >= float(place.get("starts_after_rolling_s", 0.0))
 
 
+func in_the_fight() -> bool:
+	return started and not leaving and not is_dead()
+
+
 # Called first in every tick of a rogue of this kind.
 func _watch(delta: float) -> void:
 	var speed: float = (target.state.velocity as Vector3).length()
