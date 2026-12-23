@@ -274,7 +274,7 @@ func _look_at_mark() -> void:
 		_gait.aim(_aim_yaw)
 
 
-func _slump() -> float:
+func _hang_share() -> float:
 	return LOOK_ON_SLUMP if phase == Phase.ROAM and looking_on() else 0.0
 
 

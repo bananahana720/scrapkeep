@@ -3544,7 +3544,7 @@ func _own_status_flags() -> Dictionary:
 
 
 # How far the body hangs without a mark over it, 0 to 1.
-func _slump() -> float:
+func _hang_share() -> float:
 	return 0.0
 
 
@@ -3561,7 +3561,7 @@ func _update_status_visuals(dt: float) -> void:
 	if _status_external.is_empty() and _soaked_left <= 0.0 and _knockdown_left <= 0.0 and _line_lean == 0.0 \
 			and (not _has_stun_prop or float(get("stun_left")) <= 0.0) \
 			and (not _has_staggered_method or not bool(call("staggered"))):
-		if _status_active.is_empty() and _status_droop <= 0.0 and _slump() <= 0.0:
+		if _status_active.is_empty() and _status_droop <= 0.0 and _hang_share() <= 0.0:
 			return
 	_sync_diegetic_statuses(dt)
 
@@ -3572,7 +3572,7 @@ func _sync_diegetic_statuses(dt: float) -> void:
 		merged[k] = true
 	_status_active = merged
 	var line_held := not is_zero_approx(_line_lean)
-	var want_droop := 1.0 if (bool(_status_active.get("stagger", false)) and not line_held) else _slump()
+	var want_droop := 1.0 if (bool(_status_active.get("stagger", false)) and not line_held) else _hang_share()
 	if line_held or dt <= 0.0:
 		_status_droop = want_droop
 		if dt > 0.0:
