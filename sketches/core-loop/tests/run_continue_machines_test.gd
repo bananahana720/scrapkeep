@@ -91,6 +91,17 @@ func _run() -> void:
 		_t.eq("%s: every other machine is still to come" % time, _standing().values().filter(func(m): return m.phase == HungMachine.GONE).map(func(m): return m.holder()).filter(func(id): return not id in beaten), [])
 		_c.game.flow.keep_now()
 
+	# The magnet's first loads of scrap pay, and Continue does not start the count again.
+	_t.eq("the first load pays", await _drop_load(), 10)
+	_c.game.flow.keep_now()
+	_t.check("Continue after the first load", await _c.again())
+	await _c.built()
+	_t.eq("the second load pays", await _drop_load(), 10)
+	_c.game.flow.keep_now()
+	_t.check("Continue after the second load", await _c.again())
+	await _c.built()
+	_t.eq("the third load pays nothing", await _drop_load(), 0)
+
 	# The cage that sleeps while its lookout sits on the perch is awake once that one is beaten.
 	var lookout := "headrace_pigs"
 	all = _standing()
@@ -112,6 +123,34 @@ func _run() -> void:
 	_t.eq("a retry stands the crew up again", first.filter(func(id): return not id in _hanging()), [])
 	_c.close()
 	quit(_t.verdict())
+
+
+# Shoots the load off the magnet; how much scrap lies there for it once it has landed.
+func _drop_load() -> int:
+	var rake: CanalRake = _c.game.find_children("Rake_*", "", true, false)[0]
+	if not await _until(func(): return rake.phase == CanalRake.CARRYING):
+		return -1
+	var before := _scrap_lying()
+	_c.game.ctx.destructibles.hit_piece(rake.load_id(), "damage", INF, rake.load_point(), Vector3.DOWN, 0.0)
+	if not await _until(func(): return rake.phase == CanalRake.EMPTY):
+		return -1
+	return _scrap_lying() - before
+
+
+func _until(done: Callable) -> bool:
+	for i in 300:
+		if done.call():
+			return true
+		await _c.ticks(9)
+	return false
+
+
+func _scrap_lying() -> int:
+	var sum := 0
+	for row in _c.game.build.scrap.lying():
+		if row[0] == "scrap":
+			sum += int(row[4])
+	return sum
 
 
 func _beat(body: Node3D) -> void:
