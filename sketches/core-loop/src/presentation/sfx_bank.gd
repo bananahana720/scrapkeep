@@ -162,7 +162,7 @@ const TRIM_DB := {
 	"lounge_flip": -7.0, "bay_bell_ring": -6.0, "hour_bell": 5.0, "hour_bell_tap": -1.0, "hour_bell_cracked": -6.0, "below_long": 2.0, "below_short": 0.0, "marble_tick_ladder": -10.0, "lap_start_tick": -8.0, "lap_done_beeps": -8.0, "pins_crash": -5.0,
 	"menu_move": -13.0, "menu_confirm": -10.0, "menu_back": -10.0, "ultimate_ready": -5.0,
 	"found_twinkle": -8.0, "verb_fail": -9.0, "gauge_dry_click": -10.0,
-	"drop_thud": -7.0, "drop_whiff": -11.0, "guard_creak": -6.0, "beacon_open_chime": -9.0, "callout_warden_chime": -8.0,
+	"drop_thud": -7.0, "fender_skin": -3.0, "drop_whiff": -11.0, "guard_creak": -6.0, "beacon_open_chime": -9.0, "callout_warden_chime": -8.0,
 	"flood_falling_pure": -8.0, "fleet_falling_pure": -8.0, "boiler_falling_pure": -8.0, "lightning_falling_pure": -8.0,
 	"ancient_falling_pure": -8.0, "rock_grind_dust_hiss": -7.0,
 	"flood_drop": -3.0, "fleet_anvil_brass_drop": -3.0, "lightning_strike": -4.0, "rockfall_boom": -3.0,
@@ -1551,6 +1551,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _gauge_dry_click()
 		"drop_thud":
 			return _drop_thud()
+		"fender_skin":
+			return _fender_skin()
 		"drop_whiff":
 			return _drop_whiff()
 		"guard_creak":
@@ -3179,6 +3181,12 @@ static func _found_twinkle() -> PackedFloat32Array:
 static func _drop_thud() -> PackedFloat32Array:
 	return _mix([[_tone(0.16, _hz(55), _hz(41), "sine", 22.0), 0, 0.9], [_noise(0.05, 1400.0, 600.0, 60.0, 0.001), 0, 0.35],
 		[_cut(_n("mallet", 62), 0.12), Synth.seconds(0.02), 0.3]])
+
+
+# A big slack drum skin struck by a ball: the deep note falls as the skin goes slack, over its first overtone and the slap.
+static func _fender_skin() -> PackedFloat32Array:
+	return _mix([[_tone(0.18, 190.0, 92.0, "sine", 11.0), 0, 1.0], [_tone(0.09, 302.0, 170.0, "sine", 26.0), 0, 0.35],
+		[_noise(0.03, 900.0, 300.0, 90.0, 0.001), 0, 0.3]], true)
 
 
 static func _drop_whiff() -> PackedFloat32Array:

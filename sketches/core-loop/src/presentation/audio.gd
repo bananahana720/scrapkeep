@@ -6033,12 +6033,20 @@ func _follow_synth_form(posture: float, staggered: bool, landed: bool) -> int:
 	return -1
 
 
-# A fender drum: dull rubber and its spring, one step up the music's own scale for each flag, the chord under the last.
+# A fender drum: the deep skin, always the same, and over it rubber and spring, one step up the music's own scale for
+# each flag. The music steps back for the length of the blow. The chord comes under the last.
+const FENDER_DUCK := 0.45
+const FENDER_BLOW_S := 0.15
+
+
 func fender_struck(rung: int, at: Vector3, whole: bool) -> void:
 	var key := Harmony.ratio(live_key())
-	var pitch := key * Harmony.ratio(Harmony.pentatonic_step(rung))
-	play_at("drop_landed", at, 6.0, pitch, "SFX", "drop_thud")
-	play_at("shell_air_shift", at, 3.0, pitch, "SFX", "shell_spring")
+	var step := Harmony.ratio(Harmony.pentatonic_step(rung))
+	_duck(FENDER_DUCK, FENDER_BLOW_S)
+	play_at("drop_landed", at, 6.0, 1.0, "SFX", "fender_skin")
+	play_at("drop_landed", at, 6.0, key * step, "SFX", "drop_thud")
+	# The spring is a keyed sound: the mixer puts it in the music's key.
+	play_at("shell_air_shift", at, 3.0, step, "SFX", "shell_spring")
 	if whole:
 		for midi in SfxBank.break_midis(POSTURE_PHRASE):
 			play("posture_changed", 4.0, key, "SFX", SfxBank.cause_note_id(midi))

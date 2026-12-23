@@ -6,6 +6,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const FenderRows := preload("res://src/world/fender_rows.gd")
 const FenderRun := preload("res://src/world/fender_run.gd")
+const FenderView := preload("res://src/world/fender_view.gd")
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -48,6 +49,7 @@ func _go() -> void:
 	_never_takes_speed()
 	_sweeps()
 	_flags_and_misses()
+	_skin_answers()
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "park"
@@ -207,6 +209,16 @@ func _ride(hz: int, mps: float, off: float) -> void:
 	_t.check("%s: the field throws its cogs, once" % ride, _run.paid and _game.build.scrap.cog_value() + _game.run.cogs >= 150, str(_game.build.scrap.cog_value()))
 
 
+# The skin is in the moment it is struck, swings out past its rest, and is still again after a fifth of a second.
+func _skin_answers() -> void:
+	var out := 0.0
+	for ms in 200:
+		out = maxf(out, FenderView.skin_over(ms / 1000.0))
+	_t.check("a struck skin dents at once", FenderView.skin_over(0.0) < FenderView.SKIN_REST * 0.5)
+	_t.check("then it swings out well past its rest", out > FenderView.SKIN_REST * 2.0, str(out))
+	_t.eq("and it is still after 0.2 s", FenderView.skin_over(0.2), FenderView.SKIN_REST)
+
+
 # Every hit is heard as thud and spring, each new flag higher than the last, and the last one brings the chord.
 func _heard() -> void:
 	_again()
@@ -214,6 +226,7 @@ func _heard() -> void:
 	audio.sound_ready = true
 	audio.allow_spatial_without_live_output = true
 	var steps := {"drop_thud": [], "shell_spring": []}
+	var skins := 0
 	var chord: Array[int] = []
 	for i: int in _run.count():
 		audio.clear_sound_gap()
@@ -223,6 +236,7 @@ func _heard() -> void:
 		for cue: Array in audio.cue_log:
 			if cue[2] == "now" and steps.has(cue[1]):
 				steps[cue[1]].append(cue[4])
+			skins += int(cue[1] == "fender_skin" and cue[2] == "now")
 			notes += int(cue[0] == "posture_changed" and cue[2] == "now")
 		chord.append(notes)
 	audio.allow_spatial_without_live_output = false
@@ -232,6 +246,7 @@ func _heard() -> void:
 		for i in range(1, pitches.size()):
 			rises = rises and pitches[i] > pitches[i - 1]
 		_t.check("every hit sounds its %s, each one higher" % sound, rises, str(pitches))
+	_t.eq("every hit sounds the deep skin", skins, _run.count())
 	_t.check("only the last flag brings the chord", chord[-1] >= 3 and chord.slice(0, -1).max() == 0, str(chord))
 
 
