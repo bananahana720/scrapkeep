@@ -58,12 +58,12 @@ const CALM_STEP := 3.6
 const STIR_M := 18.0
 const STIR_FADES := Vector2(2.5, 6.0)
 const LAMP_SIZES := [0.7, 1.1, 1.8]
-const POST_LAMP_M := 1.15
+const POST_LAMP_M := 2.1
 # Metres a second, metres the swell is long, seconds to die away, how far it swings the lamps above (0 to 1).
 const RING_STEP := Vector4(2.4, 0.9, 1.1, 0.0)
 const RING_LANDING := Vector4(6.5, 2.6, 1.3, 0.4)
 
-## Where the low lamps on the shore hang. The cave's own pool of real lights lights the ground there.
+## Where the lamps of the mooring posts hang, just above a rolling ball. The cave's own pool of real lights lights the ground there.
 var shore_lamps: Array[Vector3] = []
 
 var _row: Dictionary
@@ -561,10 +561,10 @@ func _raise_posts(hooks: Array[Transform3D], notes: Array[Color]) -> void:
 		var base := Vector3(foot.x, _level - 0.3, foot.y)
 		var inward := Vector3(-out.x, 0.0, -out.y)
 		var side := inward.cross(Vector3.UP)
-		var top := base + Vector3.UP * rng.randf_range(2.3, 3.0) + side * rng.randf_range(-0.35, 0.35) + inward * rng.randf_range(-0.1, 0.3)
+		var top := base + Vector3.UP * rng.randf_range(3.4, 3.9) + side * rng.randf_range(-0.35, 0.35) + inward * rng.randf_range(-0.1, 0.3)
 		var arm := base.lerp(top, 0.82)
 		var tip := arm + inward * 0.75 + Vector3.UP * 0.1
-		var hook := Vector3(tip.x, minf(tip.y, _level + POST_LAMP_M + 0.6), tip.z)
+		var hook := Vector3(tip.x, minf(tip.y, _level + POST_LAMP_M + 0.45), tip.z)
 		st.set_custom(0, Color(hook.x, hook.y - 0.45, hook.z, 1.0))
 		st.set_color(Color(0.34, 0.25, 0.17))
 		_beam(st, base, top, 0.13)

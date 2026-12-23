@@ -4,7 +4,7 @@ render_mode unshaded, cull_disabled;
 // Posts and stones at the edge of the still lake, lit by the one lamp that hangs over them. CUSTOM0 is where it hangs.
 uniform float level = 0.0;
 uniform vec3 flame : source_color = vec3(1.0, 0.62, 0.30);
-uniform float burn = 0.75;
+uniform float burn = 1.1;
 // The trace of light the cave leaves on a side turned away from its lamp, so that it still reads as wood.
 uniform vec3 cave = vec3(0.030, 0.023, 0.017);
 varying vec3 place;

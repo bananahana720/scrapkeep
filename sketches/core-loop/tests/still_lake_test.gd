@@ -240,7 +240,7 @@ func _shore() -> void:
 	var quiet := Rect2(-35, 190, 30, 40)
 	for lamp in lake.shore_lamps:
 		var at := Vector2(lamp.x, lamp.z)
-		t.check("the lamp at %s hangs low over the waterline" % at, lamp.y > level + 0.3 and lamp.y < level + 2.0 and SHORE.grow(1.5).has_point(at) and not SHORE.grow(-2.5).has_point(at))
+		t.check("the lamp at %s hangs over the waterline, just above a rolling ball" % at, lamp.y > level + 2.0 and lamp.y < level + 2.4 and SHORE.grow(1.5).has_point(at) and not SHORE.grow(-2.5).has_point(at))
 		t.check("the lamp at %s leaves the quiet shore alone" % at, not quiet.has_point(at))
 	_drop(lake, ball)
 
