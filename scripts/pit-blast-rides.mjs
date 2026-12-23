@@ -125,7 +125,15 @@ async function main() {
 
   const railArgs = values.trace ? ["--trace"] : [];
   const godot = requireGodotBinary();
-  const base = ["--headless", "--audio-driver", "Dummy", "--fixed-fps", String(hz), "--path", SKETCH];
+  const base = [
+    "--headless",
+    "--audio-driver",
+    "Dummy",
+    "--fixed-fps",
+    String(hz),
+    "--path",
+    SKETCH,
+  ];
   const script = (part) =>
     `res://${part.test ? "tests/pit_blast_test" : "tools/pit_blast_rides"}.gd`;
   const started = Date.now();
