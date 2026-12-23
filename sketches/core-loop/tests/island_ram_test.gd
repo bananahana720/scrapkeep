@@ -28,6 +28,8 @@ const AIMED := [-4.0, -3.1, -2.2, -1.3, -0.4, 0.4, 1.3, 2.2, 3.1, 4.0]
 const CLEAR := [-9.5, -8.6, -7.8, -7.2, -6.7, 6.7, 7.2, 7.8, 8.6, 9.5]
 # So long before it would reach him the ball is put on its line.
 const LEAD_S := 1.0
+# From so far the ball rolls that brings him down.
+const RUN_UP_M := 88.0
 # So near he is down and keeps his place, and the ball that brought him has not reached him. It is put back on its line, and
 # he stands still before it gets there again.
 const SHORT_OF_HIM_M := 12.0
@@ -143,7 +145,7 @@ func _build(with_him: bool) -> void:
 # starts again on a line so far beside his middle.
 func _start(rope: int, speed: float, beside: float) -> Dictionary:
 	var way := Vector3.BACK.rotated(Vector3.UP, 0.7 * rope)
-	var far := Vector3(0, GROUND + 1.0, 520) - way * 88.0
+	var far := Vector3(0, GROUND + 1.0, 520) - way * RUN_UP_M
 	_player.reset_to(far, way * 28.0)
 	_run_up = [[far, way * 28.0, 0]]
 	_driver.gone[rope] = true
@@ -153,7 +155,7 @@ func _start(rope: int, speed: float, beside: float) -> Dictionary:
 		_run_up[-1][2] += 1
 		if (_driver.meets().at - _player.shown_position()).slide(Vector3.UP).length() < SHORT_OF_HIM_M:
 			break
-	far = _player.shown_position() - _driver.meets().way * 60.0
+	far = _player.shown_position() - _driver.meets().way * RUN_UP_M
 	_player.reset_to(far, _driver.meets().way * 28.0)
 	_run_up.append([far, _driver.meets().way * 28.0, 0])
 	for i in _hz * 2:
