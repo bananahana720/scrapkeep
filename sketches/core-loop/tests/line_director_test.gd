@@ -37,6 +37,11 @@ const ThingRows := preload("res://src/core/thing_rows.gd")
 #   --plant-never-ends      a death in mid-scene leaves everybody dumb
 #   --plant-no-boss-gap     the boss talks as often as it is hit
 #   --plant-drops-the-beat  a scene's quiet swallows the boss's phase line too
+#   --plant-no-turns        whoever had the last quiet line may have the next one too
+#   --plant-crew-at-home    a crew's own park makes its line the better fit
+#   --plant-fight-first     the word after a fight goes before a line still owed
+#   --plant-throws-away     a moment that is kept goes with the others
+#   --plant-cut-outlives    a cut line comes again although what it was about is over
 
 const HZ := [60.0, 90.0, 120.0]
 const RUNS := 200
@@ -166,6 +171,37 @@ class NoBossGap extends Director:
 		return super(moment, rule, scene)
 
 
+class NoTurns extends Director:
+	func _said_now(row: Dictionary, moment: String, scene: Dictionary) -> void:
+		super(row, moment, scene)
+		_last_turn = ""
+
+
+class CrewAtHome extends Director:
+	func _ranked(row: Dictionary, moment: String, rule: Dictionary) -> Dictionary:
+		var out := super(row, moment, rule)
+		out.specific += int(row.speaker in CREWS and row.has("place"))
+		return out
+
+
+class FightFirst extends Director:
+	func _can_come(moment: String, scene: Dictionary) -> bool:
+		return moment != "opening" and super(moment, scene)
+
+
+class ThrowsAway extends Director:
+	func _said_now(row: Dictionary, moment: String, scene: Dictionary) -> void:
+		super(row, moment, scene)
+		for other in _waiting.keys():
+			if MOMENTS[other].get("kept", false) and other != moment:
+				_waiting.erase(other)
+
+
+class CutOutlives extends Director:
+	func over(moment: String) -> void:
+		forget(moment, "over")
+
+
 class NeverEnds extends Hush:
 	func end() -> void:
 		pass
@@ -199,6 +235,9 @@ func _initialize() -> void:
 	_evenings()
 	_opening()
 	_first_call()
+	_in_turns()
+	_gives_way()
+	_kept()
 	_facts()
 	_shipped_rows()
 	quit(_t.verdict())
@@ -231,7 +270,9 @@ func _director(rows: Array, seed_of_run := 7, heard := {}, run_no := 1) -> Direc
 		"--plant-any-park": AnyPark, "--plant-no-lead": NoLead, "--plant-old-ties": OldTies,
 		"--plant-driver-only": DriverOnly, "--plant-rests-at-cage": RestsAtCage,
 		"--plant-picks-again": PicksAgain, "--plant-no-patience": NoPatience, "--plant-drops-farewell": DropsFarewell,
-		"--plant-keeps-farewell": KeepsFarewell, "--plant-keeps-waiting": KeepsWaiting, "--plant-no-boss-gap": NoBossGap, "--plant-drops-the-beat": DropsTheBeat}
+		"--plant-keeps-farewell": KeepsFarewell, "--plant-keeps-waiting": KeepsWaiting, "--plant-no-boss-gap": NoBossGap, "--plant-drops-the-beat": DropsTheBeat,
+		"--plant-no-turns": NoTurns, "--plant-crew-at-home": CrewAtHome, "--plant-fight-first": FightFirst,
+		"--plant-throws-away": ThrowsAway, "--plant-cut-outlives": CutOutlives}
 	for plant in plants:
 		if T.plant_active(plant):
 			script = plants[plant]
@@ -837,18 +878,18 @@ func _marks() -> void:
 	# The place makes these the first pick, so the other speaker comes between.
 	var own: Array = range(3).map(func(i): return _row("g%d" % i, "quiet_long", "moss", {"family": "gap:self", "place": "park_dam"}))
 	_t.eq("not twice in a row from one speaker", heard_of.call(own).size(), 1)
-	_t.eq("again after another", heard_of.call(own + [_row("between", "quiet_long", "sable")]).size(), 3)
+	_t.eq("again after another", heard_of.call(own + [_row("between", "quiet_long", "pump_crew")]).size(), 3)
 
 	var numbers: Array = range(3).map(func(i): return _row("n%d" % i, "quiet_long", "moss", {"family": "not2:number"}))
 	_t.eq("one of a shape, then another", heard_of.call(numbers).size(), 1)
 
-	var passing := [_row("plain", "quiet_long", "moss", {"needs": ["runs=0"]}), _row("small", "quiet_long", "moss", {"family": "lead:small"}),
+	var passing := [_row("plain", "quiet_long", "moss", {"needs": ["runs=0", "evening=0", "mornings=0"]}), _row("small", "quiet_long", "moss", {"family": "lead:small"}),
 		_row("small.2", "quiet_long", "moss", {"family": "lead:small"})]
 	var went := _director(passing)
 	var lines: Array = []
 	for i in 3:
 		went.notice("quiet_long")
-		lines.append_array(_play(went, 90.0, _scene({"facts": {"runs": 0}})))
+		lines.append_array(_play(went, 90.0, _scene({"facts": {"runs": 0, "evening": 0, "mornings": 0}})))
 	_t.check("a leading line comes first, and only one of them", lines.size() == 2 and String(lines[0]).begins_with("small")
 		and lines[1] == "plain", str(lines))
 
@@ -948,18 +989,118 @@ func _first_call() -> void:
 		_row("other", "flight_long", "sable")]
 	var director := _director(rows)
 	director.notice("flight_long")
-	_t.eq("a pilot says nothing before their first line", _play(director, 0.1), [])
+	_t.eq("a pilot need not wait for the moment of their first line", _play(director, 0.1), ["other"])
+	_play(director, 6.0)
 	director.notice("pair_setup", {"pilot_moment": "long_landing"})
-	_t.eq("which comes at its own moment", _play(director, 0.1), ["first"])
-	_play(director, 60.0)
+	_t.eq("it does not follow at once", _play(director, 1.0), [])
+	_t.eq("but soon", _play(director, 2.0), ["first"])
+
+	# It waits behind the opening here, and nothing else of theirs goes before it.
+	director = _director(rows + [_row("open", "opening", "sable", {"needs": ["runs=0"]})])
+	director.notice("pair_setup", {"pilot_moment": "long_landing"})
 	director.notice("flight_long")
-	_t.eq("and then they are free", _play(director, 0.1), ["other"])
+	_t.eq("a pilot says nothing else while it waits", _play(director, 1.0, _scene({"facts": {"runs": 0}})), [])
 	var played := 0
 	for seed_of_run in 90:
 		var later := _director(rows, seed_of_run, {"first": 1}, 3)
 		later.notice("pair_setup", {"pilot_moment": "long_landing"})
 		played += _play(later, 0.1, _scene({"pilot_runs": 2})).size()
 	_t.check("from the second run it comes about one run in three", played >= 18 and played <= 42, "%d of 90" % played)
+
+
+# A long quiet belongs to the pilot and to everybody else, one after the other.
+func _in_turns() -> void:
+	var rows: Array = []
+	for i in 4:
+		rows.append(_row("s%d" % i, "quiet_long", "sable", {"pilot": "sable"}))
+		rows.append(_row("c%d" % i, "quiet_long", "pump_crew", {"place": "park_dam"}))
+	var tell := func(director: Director, times: int) -> String:
+		var who := ""
+		for i in times:
+			director.notice("quiet_long")
+			who += "".join(_play(director, 60.0).map(func(id): return id.left(1)))
+		return who
+	for seed_of_run in 5:
+		_t.eq("the pilot and the crew take turns, run %d" % seed_of_run, tell.call(_director(rows, seed_of_run), 6), "scscsc")
+	var alone := rows.filter(func(row): return row.speaker == "sable")
+	_t.eq("a pilot alone does not fill every quiet", tell.call(_director(alone), 3), "s")
+	var passing := rows + [_row("passed", "quiet_long", "pump_crew", {"place": "park_dam", "family": "lead:runner"})]
+	_t.eq("whoever saw somebody pass goes first", tell.call(_director(passing), 3), "psc")
+	var trace := [_row("s", "trace_seen", "sable", {"thing": "glove"}), _row("c", "trace_seen", "pump_crew", {"place": "park_dam"})]
+	var director := _director(trace)
+	director.notice("trace_seen", {"things": ["glove"]})
+	_t.eq("what lies there is a better fit than whose park it is", _play(director, 0.1), ["s"])
+
+
+# After a fight there is a free moment. A line the pilot still owes gets it.
+func _gives_way() -> void:
+	var rows := [_row("over", "fight_over"), _row("open", "opening", "sable", {"needs": ["runs=0"]})]
+	# Early in a park an opening still sits out its time, and the word after a fight does not.
+	var after := func(owed: String, scene: Dictionary, run_no: int) -> Array:
+		var director := _director(rows, 1, {}, run_no)
+		director.enter_place()
+		_play(director, 11.0, scene)
+		if owed != "":
+			director.notice(owed)
+		director.notice("fight_over")
+		return _play(director, 1.0, scene.merged({"free_marks": true}, true))
+	var first := _scene({"facts": {"runs": 0}})
+	_t.eq("with nothing owed it is said", after.call("", _scene({"facts": {"runs": 1}}), 1), ["over"])
+	_t.eq("not while the opening waits for its time", after.call("opening", first, 1), [])
+	_t.eq("an opening that will never come holds nothing back", after.call("opening", _scene({"facts": {"runs": 1}}), 2), ["over"])
+
+
+# What is kept waits its time out, whatever else is said, and no longer.
+func _kept() -> void:
+	var rows := [_row("join", "floats_joined"), _row("low", "low_health"), _row("back", "floats_back")]
+	var director := _director(rows)
+	director.notice("floats_joined")
+	director.notice("low_health")
+	_t.eq("something else is said first", _play(director, 0.1), ["low"])
+	_t.check("and it still waits", director.is_waiting("floats_joined"))
+	_play(director, 25.0)
+	_t.check("not for ever", not director.is_waiting("floats_joined"))
+	director = _director(rows)
+	director.notice("low_health")
+	_play(director, 0.1)
+	director.notice("floats_back")
+	_t.eq("the way back is not told at once after a line", _play(director, 7.5), [])
+	_t.eq("but soon", _play(director, 1.0), ["back"])
+	director = _director(rows + [_row("near", "near_miss")])
+	director.notice("near_miss")
+	_t.eq("an answer to what the player did", _play(director, 0.1), ["near"])
+	director.notice("floats_back")
+	_t.eq("does not keep the floats waiting for a line of another kind", _play(director, 9.0), ["back"])
+
+	var cut := func(before: String, after: String) -> Array:
+		var cutting := _director(rows)
+		cutting.notice("floats_joined")
+		_play(cutting, 0.1)
+		if before != "":
+			cutting.over(before)
+		cutting.cut()
+		if after != "":
+			cutting.over(after)
+		return _play(cutting, 60.0)
+	_t.eq("a cut line about the floats comes again", cut.call("", ""), ["join"])
+	_t.eq("not once they are gone", cut.call("", "floats_joined"), [])
+	_t.eq("nor when their going is what cut it", cut.call("floats_joined", ""), [])
+	_t.eq("and the end of something else is nothing to it", cut.call("floats_back", "floats_left"), ["join"])
+
+	for pilot in Director.PILOTS:
+		director = _director(LineRows.ROWS)
+		var scene := _scene({"pilot": pilot, "crew": ""})
+		var told := []
+		for moment in ["floats_joined", "floats_back", "floats_left"]:
+			director.notice(moment, {"by": "float", "cause": "lost"})
+			told.append(_play(director, 60.0, scene).size())
+		_t.eq("%s has one word on the floats and then talks of something else first" % pilot, told, [1, 0, 0])
+		director.notice("quiet_long")
+		_play(director, 60.0, scene)
+		director.notice("quiet_long")
+		_play(director, 60.0, scene)
+		director.notice("floats_left", {"by": "float", "cause": "lost"})
+		_t.eq("%s may come back to them after that" % pilot, _play(director, 60.0, scene).size(), 0 if pilot == "kest" else 1)
 
 
 func _facts() -> void:
@@ -997,6 +1138,17 @@ func _shipped_rows() -> void:
 			if not RunFacts.known(fact) and not fact in MomentRows.CARRIED:
 				unset.append("%s: %s" % [row.id, fact])
 	_t.check("there are lines", not LineRows.ROWS.is_empty())
+	# Every pilot has an answer to the knocks that needs no mark on the wall, and one that names it comes only beside it.
+	for pilot in Director.PILOTS:
+		for seen in [false, true]:
+			var director := _director(LineRows.ROWS)
+			director.notice("turn", {"things": ["knocks"] if seen else []})
+			var said := _play(director, 0.1, _scene({"act": 2, "pilot": pilot, "crew": "caisson_crew", "place": "park_sinkhole"}))
+			var row: Array = rows.filter(func(r): return r.id in said)
+			_t.check("%s answers, the mark %s" % [pilot, "in sight" if seen else "not there"], row.size() == 1 and row[0].speaker == pilot
+				and (seen or not row[0].has("thing")) and (seen or not String(row[0].text).contains("dents")), str(said))
+			if pilot == "kest":
+				_t.eq("Kest names it only then", said, ["kest.turn.1"] if seen else ["kest.turn.2"])
 	_t.eq("every shipped row is whole and fits", bad, [])
 	_t.eq("every thing a line points at stands where it says", nowhere, [])
 	_t.eq("every fact a line asks for is one somebody sets", unset, [])
