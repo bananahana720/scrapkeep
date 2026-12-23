@@ -50,7 +50,7 @@ func _wheel(stage: int) -> void:
 	await _hold(at, _hz(), 4.0, func(): return place.wheel_down() >= 1.0)
 	await _hold(at, _hz(), 0.1, func(): return false)
 	var flat := _span(axle, hit.y)
-	t.check("stage %d: after the last step it lies flat on the ground" % stage, place.wheel_down() == 1.0 and flat.x > -0.2 and flat.y < 0.9, str(flat))
+	t.check("stage %d: after the last step it lies flat on the ground" % stage, place.wheel_down() == 1.0 and flat.x > -0.05 and flat.y < 1.1, str(flat))
 	await _enter(stage, true)
 	t.eq("stage %d: a retry sets it up again" % stage, _place().wheel_down(), 0.0)
 	g.flow.unseal()
