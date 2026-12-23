@@ -173,8 +173,8 @@ func _mark_lasts(hz: int, swinging: bool) -> void:
 	var now := [0]
 	drone.hit_player.connect(func(_amount: float, _shove: Vector3): hit_at[0] = now[0])
 	await _frames(4)
-	drone._rest = 0.0
 	drone.next_attack = "dive"
+	drone.prime_attack()
 	var red_at := -1
 	var gone_at := -1
 	var crack_at := -1
