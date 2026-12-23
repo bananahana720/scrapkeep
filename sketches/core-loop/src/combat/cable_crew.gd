@@ -2,7 +2,8 @@ extends "res://src/combat/creature_counter.gd"
 
 # A crew that shoots a line down a lane, and the ball wins the pull. A rolling ball tears the machine off its
 # feet and drags it behind through its own pack until the line breaks: every machine it hits is bowled over.
-# A standing or slow ball is jerked once and hurt. The line never changes how a rolling ball moves.
+# A standing or slow ball is jerked once and hurt, and the jerk takes no speed off a slow one that still rolls.
+# The line never changes how a rolling ball moves.
 
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
@@ -14,6 +15,8 @@ const BITE_S := 0.4
 const JERK_DAMAGE := 8.0
 const JERK_ON := 9.0
 const JERK_UP := 4.0
+# A ball slower than this counts as standing: it is thrown towards the crew whichever way it creeps.
+const CREEP := 1.5
 const TOW_S := 3.5
 const GET_UP_S := 1.3
 const STAND_S := 0.35
@@ -122,8 +125,11 @@ func _jerk(player) -> void:
 	_line.tie(player)
 	_line.snap()
 	hit_player.emit(JERK_DAMAGE, Vector3.ZERO)
-	var way := _flat_way(_jerk_to() - _real_ball()).normalized()
-	player.crowd_control(String(row["mechanic"]), (way * JERK_ON + Vector3.UP * JERK_UP) / maxf(get_physics_process_delta_time(), 0.001), false)
+	var pull := _flat_way(_jerk_to() - _real_ball()).normalized() * JERK_ON
+	var roll: Vector3 = player.planar_velocity()
+	if roll.length() > CREEP:
+		pull -= roll.normalized() * minf(pull.dot(roll.normalized()), 0.0)
+	player.crowd_control(String(row["mechanic"]), (pull + Vector3.UP * JERK_UP) / maxf(get_physics_process_delta_time(), 0.001), false)
 
 
 # Where a jerked ball is thrown.

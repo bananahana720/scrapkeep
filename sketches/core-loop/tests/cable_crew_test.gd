@@ -1,7 +1,8 @@
 extends SceneTree
 # smoke: fixed-fps=90 timeout=300s
 
-# The three crews that shoot a line. A standing ball is jerked once and never held. A ball at speed tears
+# The three crews that shoot a line. A standing ball is jerked once and never held. A slow ball rolling away
+# is jerked and hurt and keeps its speed and its way. A ball at speed tears
 # the machine off and tows it: the ball rolls exactly as it does alone, the machine stays on its line,
 # bowls over what it meets and is let go after three to four seconds. It clanks once and rattles as long as
 # it hangs there, and its lamp flickers.
@@ -108,6 +109,25 @@ func _standing(kind: String) -> void:
 		speed = now
 	t.check("%s with no pull after it" % kind, gained < 0.3, "most gained in one step %.2f m/s" % gained)
 	t.eq("%s holds nothing" % kind, game.combat.fleet.holds.catches, 0)
+
+
+func _rolling_away(kind: String) -> void:
+	await _clear()
+	game.player.reset_to(_ground(START.x, START.y))
+	var unit = await _spawn(kind, START.x, START.y + 6.0)
+	unit.prime_attack()
+	game.player.reset_to(_ground(START.x, START.y), Vector3(0.0, 0.0, -7.0))
+	var before := Vector3.ZERO
+	for tick in roundi(WARN_LIMIT_S * hz):
+		before = game.player.planar_velocity()
+		await physics_frame
+		if unit.jerked + unit.towed > 0:
+			break
+	t.eq("%s jerks a ball rolling slowly away" % kind, [unit.jerked, unit.towed, hits], [1, 0, 1])
+	t.check("%s while it still rolls" % kind, before.length() > 3.0, "%.1f m/s" % before.length())
+	await _frames(roundi(hz * 0.6))
+	var after: float = game.player.planar_velocity().dot(before.normalized())
+	t.check("%s and it rolls on the same way" % kind, after > before.length() - 2.0, "%.1f m/s before, %.1f after" % [before.length(), after])
 
 
 func _heard(cue: String) -> int:
@@ -254,6 +274,7 @@ func _run() -> void:
 	await _boot()
 	for kind in KINDS:
 		await _standing(kind)
+		await _rolling_away(kind)
 		await _towed(kind)
 		await _caught_rolling(kind)
 	await _bowls_over()
