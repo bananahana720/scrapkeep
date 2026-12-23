@@ -4,8 +4,8 @@
   {"id": "sinkhole_mb_mid", "at": [-250, -430], "radius_m": 40, "near": "lava_channel_16", "third": "mid", "miniboss": "rogue_skip"},
   {"id": "sinkhole_mb_late", "at": [40, -344], "radius_m": 38, "near": "tube_mouth", "third": "late", "miniboss": "rogue_skip"}],
  "rogue_places": [
-  {"id": "sinkhole_rogue", "at": [-79, -430], "radius_m": 40, "wakes_m": 90, "stands": [[-79, -446]],
-   "why": "the channel just after the chute, 28 m wide, so its moves run along it; it waits on the bank, since the line runs through the middle"}],
+  {"id": "sinkhole_rogue", "at": [-79, -404], "radius_m": 40, "wakes_m": 90,
+   "why": "level ground 3 m above the channel just after the chute, 25 m beside the line; the channel is 28 m wide, so its moves run along it"}],
  "risk_rows": [
   {"id": "sinkhole_west_gallery", "route": "west_gallery", "hazards": ["cenote_drain"], "reward": "west_gallery_kicker",
    "payload": {"kind": "double_core_cache", "cores": 2, "at": [-224, -208]}}]}
