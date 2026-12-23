@@ -1975,10 +1975,11 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 	var cam: Camera3D = game.camera.cam
 	var ball: Vector3 = game.player.shown_position()
 	var near: Array = []
+	var fight := boss_bar_up()
 	for prompt in get_tree().get_nodes_in_group(ScreenRegions.PROMPT_GROUP):
 		if prompt.owner_placed or (_engaged and prompt is WorldPrompt and prompt.route_preview):
 			continue
-		if not playing or prompt.is_empty():
+		if not playing or prompt.is_empty() or fight and prompt is WorldPrompt and prompt.sells():
 			continue
 		var at: Vector3 = prompt.anchor_point()
 		if at == Vector3.INF or cam.is_position_behind(at):
