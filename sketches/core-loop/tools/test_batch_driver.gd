@@ -9,9 +9,11 @@ const Game := preload("res://src/game.gd")
 const CoreFlashGuard := preload("res://src/core/flash_guard.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const CharacterSurface := preload("res://src/presentation/character_surface.gd")
 const Density := preload("res://src/presentation/density.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Parts := preload("res://src/build/parts.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
@@ -36,6 +38,7 @@ const ThreadGuard := preload("res://src/core/thread_guard.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const LitterKits := preload("res://src/presentation/litter_kits.gd")
+const ParkScenes := preload("res://src/presentation/park_scenes.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -264,9 +267,11 @@ func _reset() -> void:
 	FlashGuard.on = false
 	Bolts.reduce_flashes = false
 	GraphicsPreset.reset_for_tests()
+	CharacterSurface.reset_for_tests()
 	Density.reset_for_tests()
 	PickQuiet.reset_for_tests()
 	UiFonts.reset_for_tests()
+	UiDraw.reset_for_tests()
 	Parts.reset_for_tests()
 	WarningBound.reset_for_tests()
 	DigScenery.reset_for_tests()
@@ -420,6 +425,7 @@ func _reset() -> void:
 	QuietGun.housing_path = QuietGun.HOUSING
 	Swatter.parts_override = []
 	LitterKits.reset_cache()
+	ParkScenes.reset_cache()
 	_reset_input()
 
 

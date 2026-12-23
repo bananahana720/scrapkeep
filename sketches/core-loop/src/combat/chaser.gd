@@ -1048,6 +1048,16 @@ func _pose() -> void:
 				node.transform = _boots.shoulders * rest if _boots != null else rest
 
 
+func _dangle(delta: float) -> void:
+	if _mesh == null:
+		return
+	var face := global_basis.transposed() * _flat_to_ball()
+	if face.length_squared() > 0.0001:
+		_mesh.rotation.y = lerp_angle(_mesh.rotation.y, atan2(-face.x, -face.z), 1.0 - exp(-6.0 * delta))
+	if _boots != null:
+		_boots.kick(delta, EnemyMotion.motion_scale)
+
+
 # The head tilts to the side it will jump to and one leg takes the weight. In
 # the air it turns once round. After that it sways, and stays low on its back foot.
 func _aside_pose() -> Dictionary:

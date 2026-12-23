@@ -1,6 +1,7 @@
 extends SceneTree
 
 const BossPlate := preload("res://src/ui/boss_plate.gd")
+const BossSpot := preload("res://src/ui/boss_spot.gd")
 const BuildRead := preload("res://src/ui/build_read.gd")
 const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -16,24 +17,24 @@ const StageDefs := preload("res://src/core/stage_defs.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Unit 20, the phase read and the panel read (world 1 plan, 23 Oct):
-#   P1  a plate bound without phases sets no diamonds and keeps its size, so a stage
+#   P1  a plate bound without phases counts nothing and keeps its size, so a stage
 #       Warden's plate is unchanged;
-#   P2  a three-phase fight sets three diamonds in the rim (live, ahead, ahead) and the
-#       plate grows by the drop; the first phase lighting at the fight's start is no crack;
-#   P3  each turn cracks the spent diamond for CRACK_SECONDS of stepped time, then it rests
+#   P2  a three-phase fight counts three parts of the machine (live, ahead, ahead) and
+#       the plate keeps its size; the first phase lighting at the fight's start is no crack;
+#   P3  each turn cracks the spent part for CRACK_SECONDS of stepped time, then it rests
 #       cracked; the last phase reads spent, spent, live;
 #   P4  in the real Slag Bowl the HUD binds Brindle's own FightPhases: the plate follows
 #       jump_to_phase with a crack, and at 1280x720 and 1920x1080 it sits top-centre inside
-#       the top band, the diamonds clear of the objective plate under it;
-#   P5  the objective plate under it names each phase's loop, one row a phase: the crane magnets
+#       the top band, clear of the objective plate under it;
+#   P5  each phase has its own row for the marks, and none writes a word: the crane magnets
 #       then the cockpit, the vent caps then the cockpit, the baited charge, and the scooter on the
-#       eject. An open cockpit (a stagger, or a stun in the Scuttle) keeps the row's words, turns
+#       eject. An open cockpit (a stagger, or a stun in the Scuttle) keeps the row, turns
 #       its glyph to the cockpit's and makes the row's second step the live one; while a Scuttle
 #       charge is committed the cockpit is not open, even through a stagger;
 #   P6  the markers point at the next move: each crane magnet, each vent cap, the cockpit while it
-#       is open, the scooter, and nothing while the row is the baited charge; a target in view
-#       wears brackets and, where there is room, its tag; one out of view goes to the edge;
-#   P7  a thing behind a wall or Brindle's wreck keeps faint brackets and no tag; a comic panel over a thing takes no mark;
+#       is open, the scooter, and nothing while the row is the baited charge; the nearest one in
+#       view wears the one disc that says "hit this"; out of view only his own head is at the edge;
+#   P7  a thing behind a wall or Brindle's wreck keeps a faint disc; a comic panel over a thing takes no mark;
 #   R1  the pause build read with all twelve panels held (a long list) sits on screen, left of
 #       the pause column and clear of it, from 1280x720 through 2560x1440, and so does the empty read;
 #       on a short screen the turning view shrinks (to VIEW_MIN at least) and the read stays on screen.
@@ -108,11 +109,11 @@ func _unit_checks() -> void:
 	var plate := BossPlate.new()
 	plate.set_process(false)
 	plate.bind(warden)
-	_t.check("P1 no phases: no diamonds, plate size unchanged", plate.phase_pips().is_empty() and plate.size == plate.rest_size(), "%s %s" % [plate.phase_pips(), plate.size])
+	_t.check("P1 no phases: nothing counted, plate size unchanged", plate.phase_pips().is_empty() and plate.size == plate.rest_size(), "%s %s" % [plate.phase_pips(), plate.size])
 	var phases := FakePhases.new()
 	plate.bind(warden, phases)
 	_t.eq("P2 phase 0 before the fight: nothing lit", plate.phase_pips(), ["ahead", "ahead", "ahead"])
-	_t.eq("P2 the plate grows by the drop", plate.size, plate.rest_size() + Vector2(0.0, BossPlate.PHASE_DROP))
+	_t.eq("P2 the plate keeps its size", plate.size, plate.rest_size())
 	phases.phase = 1
 	plate.advance(0.016)
 	_t.eq("P2 phase one lit", plate.phase_pips(), ["live", "ahead", "ahead"])
@@ -122,11 +123,6 @@ func _unit_checks() -> void:
 	_t.eq("P3 turn to two: spent, live, ahead", plate.phase_pips(), ["spent", "live", "ahead"])
 	_t.check("P3 the crack starts at the turn", plate.turn_age() >= 0.0 and plate.turn_age() < 0.05, "turn age %s" % plate.turn_age())
 	plate.advance(0.1)
-	_t.check("P3 mid-crack the spent diamond pops and the lit one grows in", plate.diamond_scale(0) > 1.05 and plate.diamond_scale(1) < 1.0 and plate.diamond_scale(2) == 1.0,
-		"%s %s %s" % [plate.diamond_scale(0), plate.diamond_scale(1), plate.diamond_scale(2)])
-	BossPlate.reduced_motion = true
-	_t.check("P3 reduced motion: no pop, no grow", plate.diamond_scale(0) == 1.0 and plate.diamond_scale(1) == 1.0)
-	BossPlate.reduced_motion = false
 	for i in int(ceil(BossPlate.CRACK_SECONDS / 0.1)) + 1:
 		plate.advance(0.1)
 	_t.check("P3 the crack ends after CRACK_SECONDS", plate.turn_age() < 0.0, "turn age %s" % plate.turn_age())
@@ -134,7 +130,7 @@ func _unit_checks() -> void:
 	plate.advance(0.016)
 	_t.eq("P3 the last phase: spent, spent, live", plate.phase_pips(), ["spent", "spent", "live"])
 	plate.unbind()
-	_t.check("P3 unbound: no diamonds, size back", plate.phase_pips().is_empty() and plate.size == BossPlate.SIZE, str(plate.size))
+	_t.check("P3 unbound: nothing counted, size back", plate.phase_pips().is_empty() and plate.size == BossPlate.SIZE, str(plate.size))
 	plate.free()
 	warden.free()
 
@@ -161,33 +157,31 @@ func _arena_checks() -> void:
 	var boss = _game.boss
 	_t.check("P4 the plate reads Brindle's own phases", plate._phases == boss._phases and plate.phase_count() == 3, "%s" % plate.phase_count())
 	_t.eq("P4 phase one lit, no crack", [plate.phase_pips(), plate.turn_age() < 0.0], [["live", "ahead", "ahead"], true])
-	_t.eq("P5 phase one: the plate names the crane magnets, then the cockpit", _plate_row(), ["shoot_magnets", "Shoot magnets, then cockpit", Objectives.glyph("shoot_magnets")])
+	_t.eq("P5 phase one: the row is the crane magnets, without a word", _plate_row(), ["shoot_magnets", "", Objectives.glyph("shoot_magnets")])
 	_t.eq("P6 phase one: a marker for each crane magnet, tagged", _marks(),
 		[boss.ship.magnets.map(func(m): return m.global_position), "MAGNET", Objectives.glyph("shoot_magnets")])
 	boss._posture.staggered = true
-	_t.eq("P5 a stagger in phase one keeps the row's words and turns its glyph", [boss.staggered(), _plate_row()],
-		[true, ["shoot_magnets", "Shoot magnets, then cockpit", Objectives.COCKPIT_GLYPH]])
+	_t.eq("P5 a stagger in phase one keeps the row and turns its glyph", [boss.staggered(), _plate_row()],
+		[true, ["shoot_magnets", "", Objectives.COCKPIT_GLYPH]])
 	_t.eq("P6 and the one marker moves to the cockpit", _marks(), [[boss.ship.cockpit_point()], "COCKPIT", Objectives.COCKPIT_GLYPH])
 	_game.hud._process(0.0)
 	_t.eq("P5 the row's second step is live, on the reading and on the plate", [_game.hud.objective_reading()["step"], _game.hud._objective.step], [1, 1])
 	boss._posture.staggered = false
 	_game.hud._process(0.0)
 	_t.eq("P5 and its first again when the cockpit shuts", [_game.hud.objective_reading()["step"], _game.hud._objective.step], [0, 0])
-	_marker_checks(boss.ship.magnets[0].global_position)
-	await _sight_checks(boss.ship.magnets[0].global_position)
 	boss.jump_to_phase(2)
-	_t.eq("P5 phase two: the vent caps, then the cockpit", _plate_row(), ["slam_caps", "Slam caps, then cockpit", Objectives.glyph("slam_caps")])
+	_t.eq("P5 phase two: the vent caps", _plate_row(), ["slam_caps", "", Objectives.glyph("slam_caps")])
 	_t.eq("P6 phase two: a marker for each vent cap, tagged", [_marks(), boss.ship.caps.size()],
 		[[boss.ship.caps.map(func(c): return c.global_position), "VENT CAP", Objectives.glyph("slam_caps")], 3])
 	# A stagger opens the cockpit in any phase, and the weak points pay nothing through it.
 	boss._posture.staggered = true
-	_t.eq("P5 a stagger in phase two keeps the row's words and turns its glyph", [boss.staggered(), _plate_row()],
-		[true, ["slam_caps", "Slam caps, then cockpit", Objectives.COCKPIT_GLYPH]])
+	_t.eq("P5 a stagger in phase two keeps the row and turns its glyph", [boss.staggered(), _plate_row()],
+		[true, ["slam_caps", "", Objectives.COCKPIT_GLYPH]])
 	_t.eq("P6 and the one marker moves to the cockpit", _marks(), [[boss.ship.cockpit_point()], "COCKPIT", Objectives.COCKPIT_GLYPH])
 	boss._posture.staggered = false
-	_t.eq("P5 and the caps' glyph comes back when it ends", _plate_row(), ["slam_caps", "Slam caps, then cockpit", Objectives.glyph("slam_caps")])
+	_t.eq("P5 and the caps' glyph comes back when it ends", _plate_row(), ["slam_caps", "", Objectives.glyph("slam_caps")])
 	plate.advance(0.016)
-	_t.eq("P4 jump_to_phase(2) turns the diamonds", plate.phase_pips(), ["spent", "live", "ahead"])
+	_t.eq("P4 jump_to_phase(2) turns the parts", plate.phase_pips(), ["spent", "live", "ahead"])
 	_t.check("P4 and cracks the spent one", plate.turn_age() >= 0.0)
 	for size in SIZES:
 		hud.layout(size)
@@ -195,8 +189,13 @@ func _arena_checks() -> void:
 		var rect := Rect2(plate.position, plate.size)
 		var objective: Rect2 = hud.piece_rects()["top"][0]
 		_t.check("P4 %s plate top-centre, inside the screen" % tag, absf(rect.get_center().x - size.x * 0.5) < 2.0 and rect.position.y >= 0.0 and rect.end.y < size.y * 0.5, str(rect))
-		_t.check("P4 %s diamonds clear of the objective plate" % tag, not rect.intersects(objective), "plate %s objective %s" % [rect, objective])
+		_t.check("P4 %s plate clear of the objective plate" % tag, not rect.intersects(objective), "plate %s objective %s" % [rect, objective])
 	hud.layout(hud._screen_size())
+	# The caps stand still. Phase one names nothing until a crane has lifted a load, and then it swings.
+	var named: Array = boss.plate_targets()
+	if _t.check("P6 (premise) phase two names a cap to hit", named.size() == 1, str(named)):
+		_marker_checks(named[0]["at"])
+		await _sight_checks(named[0]["at"])
 
 
 func _plate_row() -> Array:
@@ -217,9 +216,8 @@ func _marks() -> Array:
 	return [targets.map(func(t): return t["at"]), targets[0]["tag"] if same and not targets.is_empty() else "", targets[0]["icon"] if same and not targets.is_empty() else ""]
 
 
-# One target looked at from 20 m wears brackets round it, big enough to see, and the target nearest
-# the middle of the view wears the tag, all of it inside the play view; with the camera turned away
-# the same target goes to the edge of the play view as any marker does.
+# One target looked at from 20 m wears the one disc, big enough to see and without a word, inside the
+# play view; with the camera turned away only his own head stands at the edge.
 func _marker_checks(at: Vector3) -> void:
 	var markers = _game.hud.edge_markers
 	var cam: Camera3D = _game.camera.cam
@@ -231,29 +229,14 @@ func _marker_checks(at: Vector3) -> void:
 	var want: Vector2 = cam.unproject_position(at)
 	var marks: Array = markers.markers(size).filter(func(m): return m.has("box"))
 	var on: Array = marks.filter(func(m): return m["box"].has_point(want))
-	_t.check("P6 a target in view wears brackets round it", on.size() == 1, "markers %s, wanted one round %s" % [markers.markers(size), want])
+	_t.check("P6 the target in view wears the one mark", on.size() == 1, "markers %s, wanted one round %s" % [markers.markers(size), want])
 	if on.size() == 1:
 		var box: Rect2 = on[0]["box"]
-		_t.check("P6 the brackets are big enough to see", minf(box.size.x, box.size.y) >= EdgeMarkers.MARK_MIN * 2.0, "box %s" % box)
-		_t.eq("P6 the target in the middle of the view wears the tag", on[0]["tag"], "MAGNET")
-		_t.check("P6 and brackets and tag sit between the top and bottom bands", EdgeMarkers.mark_view(size).encloses(EdgeMarkers.mark_rect(box, on[0]["tag"])),
-			"mark %s room %s" % [EdgeMarkers.mark_rect(box, on[0]["tag"]), EdgeMarkers.mark_view(size)])
-	# Every pair of brackets wears the tag where it has room (three blind readers could not tell
-	# whether brackets with no tag were a magnet too), and no tag covers another mark.
-	var taken: Array = marks.map(func(m): return EdgeMarkers.mark_rect(m["box"], m["tag"], m["under"]))
-	var covered := false
-	for i in taken.size():
-		for j in i:
-			covered = covered or taken[i].intersects(taken[j])
-	var bare := []
-	for m in marks:
-		var others: Array[Rect2] = []
-		for r in taken:
-			if not r.has_point(m["box"].get_center()):
-				others.append(r)
-		if m["tag"] != "MAGNET" and EdgeMarkers._free(EdgeMarkers.mark_rect(m["box"], "MAGNET"), EdgeMarkers.mark_view(size), others):
-			bare.append(m)
-	_t.check("P6 every pair of brackets with room wears the tag, and no mark covers another", not covered and bare.is_empty(), "marks %s" % [marks])
+		_t.check("P6 it is the ring that says hit this, big enough to see", on[0]["here"] and box.size.x >= BossSpot.RADIUS.x * 2.0, str(on[0]))
+		_t.eq("P6 and it says so without a word", on[0]["tag"], "")
+		_t.check("P6 it sits between the top and bottom bands", EdgeMarkers.view_rect(size).encloses(EdgeMarkers.mark_rect(box, "")),
+			"mark %s room %s" % [EdgeMarkers.mark_rect(box, ""), EdgeMarkers.view_rect(size)])
+	_t.eq("P6 a second thing to hit waits its turn", marks.size(), 1)
 	_t.eq("P6 the tags are counted as words on the screen", Array(markers.drawn_words()).size() if not markers._shown.is_empty() else -1,
 		markers._shown.filter(func(m): return m.get("tag", "") != "").size() if not markers._shown.is_empty() else -1)
 	var crowd: Array[Rect2] = [Rect2(100, 100, 80, 40)]
@@ -272,7 +255,7 @@ func _marker_checks(at: Vector3) -> void:
 	_t.eq("P6 a box that joins groups takes every group the joined box touches", chain.map(func(g): return [g["box"], g["targets"].size()]), [[Rect2(0, 0, 140, 90), 4]])
 	# A thing at the room's rim keeps its brackets: they move the least it takes to stand in the
 	# room while its middle stays inside them, and the tag goes under when there is no room over.
-	var room: Rect2 = EdgeMarkers.mark_view(size)
+	var room: Rect2 = EdgeMarkers.view_rect(size)
 	var rim := Rect2(room.get_center().x - 30.0, room.position.y - 10.0, 60.0, 60.0)
 	var slid: Rect2 = EdgeMarkers._slid(rim, room)
 	_t.check("P6 brackets at the room's rim slide into it, round the thing still", room.encloses(EdgeMarkers.mark_rect(slid, "")) and slid.has_point(rim.get_center())
@@ -291,10 +274,14 @@ func _marker_checks(at: Vector3) -> void:
 	if _t.check("P6 (premise) the target projects on screen under the top band", Rect2(Vector2.ZERO, size).has_point(high) and high.y < room.position.y, "at %s, room %s" % [high, room]):
 		_t.check("P6 a target under the top band goes to the edge, with no brackets", markers.markers(size).all(func(m): return not m.has("box") or not m["box"].has_point(high)),
 			"markers %s" % [markers.markers(size)])
-	cam.look_at_from_position(at + Vector3(0.0, 0.0, 20.0), at + Vector3(0.0, 0.0, 40.0))
+	# Away from the cap and from Brindle, who stands on the cap's other side.
+	var eye := at + Vector3(0.0, 0.0, 20.0)
+	var hull: Vector3 = _game.boss.ship.hull.global_position
+	var aside := -(eye.direction_to(at) + eye.direction_to(Vector3(hull.x, eye.y, hull.z)))
+	cam.look_at_from_position(eye, eye + aside)
 	var away: Array = markers.markers(size)
-	_t.check("P6 out of view, every target goes to the edge of the play view", away.size() == markers.targets().size()
-			and away.all(func(m): return m.has("dir") and _on_rim(view, m["at"])), "markers %s" % [away])
+	_t.check("P6 out of view, his own head alone stands at the edge of the play view", away.size() == 1
+			and away[0].get("head", "") == "brindle" and _on_rim(view, away[0]["at"]), "markers %s" % [away])
 	cam.global_transform = was
 
 
@@ -310,7 +297,7 @@ func _sight_checks(at: Vector3) -> void:
 	_marks()
 	cam.look_at_from_position(at + Vector3(0.0, 0.0, 20.0), at)
 	var want: Vector2 = cam.unproject_position(at)
-	_t.check("P7 (premise) nothing stands between the camera and the magnet", markers.in_sight(cam, at))
+	_t.check("P7 (premise) nothing stands between the camera and the cap", markers.in_sight(cam, at))
 	var wall := StaticBody3D.new()
 	wall.collision_layer = 1
 	var shape := CollisionShape3D.new()
@@ -323,7 +310,7 @@ func _sight_checks(at: Vector3) -> void:
 	await _frames(2)
 	_t.check("P7 a wall between the camera and the thing hides it", not markers.in_sight(cam, at))
 	var on: Array = markers.markers(size).filter(func(m): return m.has("box") and m["box"].has_point(want))
-	_t.check("P7 behind a wall the thing keeps faint brackets and no tag", on.size() == 1 and on[0]["tag"] == "" and on[0]["color"].a < 0.5,
+	_t.check("P7 behind a wall the mark is faint", on.size() == 1 and on[0]["tag"] == "" and on[0]["color"].a < 0.5,
 		"marks %s" % [on])
 	wall.free()
 	await _frames(2)
@@ -355,26 +342,26 @@ func _late_phase_rows() -> void:
 	if not _t.check("P5 the fight is still live", boss.active(), "state %s" % boss.state):
 		return
 	boss.jump_to_phase(3)
-	_t.eq("P5 phase three: bait the charge", _plate_row(), ["bait_charge", "Bait into walls, then cockpit", Objectives.glyph("bait_charge")])
+	_t.eq("P5 phase three: bait the charge", _plate_row(), ["bait_charge", "", Objectives.glyph("bait_charge")])
 	_t.eq("P6 a baited charge names no one place, so nothing is marked", _marks(), [[], "", ""])
 	boss._posture.staggered = true
-	_t.eq("P5 a stagger between charges keeps the row and turns its glyph", [boss.charge_coming(), _plate_row()], [false, ["bait_charge", "Bait into walls, then cockpit", Objectives.COCKPIT_GLYPH]])
+	_t.eq("P5 a stagger between charges keeps the row and turns its glyph", [boss.charge_coming(), _plate_row()], [false, ["bait_charge", "", Objectives.COCKPIT_GLYPH]])
 	# A stagger does not hold a Scuttle charge back. From the commit (the lane's tell) to the end of
 	# the run the plate keeps the charge's row, and no marker sends the player at the cockpit.
 	boss._commit_charge()
 	_t.eq("P5 a charge committed through the stagger keeps the charge's row", [boss.staggered(), boss.charge_coming(), _plate_row()],
-		[true, true, ["bait_charge", "Bait into walls, then cockpit", Objectives.glyph("bait_charge")]])
+		[true, true, ["bait_charge", "", Objectives.glyph("bait_charge")]])
 	_t.eq("P6 and marks nothing", _marks(), [[], "", ""])
 	boss._charge["state"] = boss.CHARGE_RUN
-	_t.eq("P5 and through the run", [boss.charging(), _plate_row()], [true, ["bait_charge", "Bait into walls, then cockpit", Objectives.glyph("bait_charge")]])
+	_t.eq("P5 and through the run", [boss.charging(), _plate_row()], [true, ["bait_charge", "", Objectives.glyph("bait_charge")]])
 	_t.eq("P5 with the row's first step live", _game.hud.objective_reading()["step"], 0)
 	boss._posture.staggered = false
 	boss._stun(2.0)
-	_t.eq("P5 a stun keeps the row and turns its glyph", [boss.charge_coming(), _plate_row()], [false, ["bait_charge", "Bait into walls, then cockpit", Objectives.COCKPIT_GLYPH]])
+	_t.eq("P5 a stun keeps the row and turns its glyph", [boss.charge_coming(), _plate_row()], [false, ["bait_charge", "", Objectives.COCKPIT_GLYPH]])
 	_t.eq("P6 with its marker", _marks(), [[boss.ship.cockpit_point()], "COCKPIT", Objectives.COCKPIT_GLYPH])
 	_t.eq("P5 and the row's second step live", _game.hud.objective_reading()["step"], 1)
 	boss._begin_eject()
-	_t.eq("P5 the eject names the scooter", _plate_row(), ["ram_scooter", "Ram the Admiral's scooter", Objectives.glyph("ram_scooter")])
+	_t.eq("P5 the eject: the scooter", _plate_row(), ["ram_scooter", "", Objectives.glyph("ram_scooter")])
 	_t.eq("P6 and the marker follows the scooter", _marks(), [[boss.scooter.global_position], "SCOOTER", Objectives.glyph("ram_scooter")])
 	# The scooter lands across the arena from the ball, often with the wreck between: the wreck is
 	# world from the eject on and hides what is behind it like any wall.

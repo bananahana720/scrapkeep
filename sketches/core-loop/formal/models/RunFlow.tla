@@ -120,8 +120,7 @@ BeginRun ==
   /\ UNCHANGED <<seam, tPhase, tKind, tCb, pickLost, resumed>>
 
 \* flow.new_run: N on the death screen and the summary (screen keys), and in play the pause menu's Restart
-\* (pause_menu.gd) and, with a store, an R held for RESTART_HOLD (game.gd). The two in-play ways are not
-\* screen keys, so the swipe does not stop them.
+\* (pause_menu.gd). The pause menu's way is not a screen key, so the swipe does not stop it.
 NewRun ==
   /\ run > 0
   /\ (fs \in {"DEAD", "SUMMARY"} /\ KeysHeard) \/ InPlay

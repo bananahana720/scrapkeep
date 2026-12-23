@@ -12,6 +12,7 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
 const Wordmark := preload("res://src/ui/wordmark.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const SET_AT := Vector3(600.0, 0.0, 0.0)
@@ -416,8 +417,9 @@ static func _finished(source: Material, path: String) -> Material:
 		var library: String = MaterialSlots.row(slot).get("path", "")
 		drawn = load(library) as Material if library != "" and ResourceLoader.exists(library) else null
 	if drawn == null:
-		var copy := source.duplicate() as BaseMaterial3D
-		copy.vertex_color_use_as_albedo = true
+		var rock := WorldSurface.model_rock(source) != null
+		var copy := WorldSurface.plain_granite(source) if rock else source.duplicate() as BaseMaterial3D
+		copy.vertex_color_use_as_albedo = not rock
 		if path.ends_with("dam.glb"):
 			copy.albedo_color = DAM_TINT.get(slot, Color.WHITE)
 			copy.roughness = DAM_ROUGHNESS.get(slot, 1.0)
