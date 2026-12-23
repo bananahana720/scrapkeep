@@ -1,6 +1,9 @@
 # smoke: solo (checks fresh-process staged menu boot cache and lazy loading)
 extends SceneTree
 
+# PLANT --plant-no-portrait -> [every seat has its portrait]
+# PLANT --plant-stranger -> [in every seat stands its own pilot]
+
 # Verifies Question C: main.tscn loads only the minimal title+menu script graph before
 # SCRAPKEEP_MENU_READY, Settings/Help/Quit work immediately while gameplay scripts compile in
 # the background, early Play opens portraits and a pending pilot pick can be cancelled,
@@ -24,6 +27,7 @@ const DEFERRED_PATHS := [
 	"res://src/world/victory_lap.gd",
 ]
 const FRAMES_MAX := 6000
+const PORTRAIT := "res://assets/ui/pilots/%s.png"
 
 var _t := T.new("staged_menu_boot_test")
 
@@ -32,7 +36,7 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-# A seat shows its portrait until its live cockpit, built underneath, is ready to take over.
+# A seat is empty if its portrait has left before the live cockpit under it is ready to be seen.
 func _seats_filled(screens) -> bool:
 	for card in screens.class_cards():
 		if card.portrait_texture() == null or (card.preview_visible() and not card.preview.prepared()):
@@ -109,8 +113,16 @@ func _run() -> void:
 		await process_frame
 		frames += 1
 	_t.check("pilots appear before the run is wired", not game.gameplay_ready() and game.world == null)
-	_t.check("every seat has its portrait", game.screens.roster_ready() and _seats_filled(game.screens))
-	var seats_stayed := true
+	var cards: Array = game.screens.class_cards()
+	if T.plant_active("--plant-no-portrait"):
+		cards[-1].preview.texture = null
+	if T.plant_active("--plant-stranger"):
+		cards[-1].preview.texture = cards[-2].preview.texture
+	_t.check("every seat has its portrait", game.screens.roster_ready() and cards.all(
+		func(card): return card.portrait_texture() != null))
+	# The live view takes the portrait's place as soon as its script has loaded.
+	_t.check("in every seat stands its own pilot", not cards.is_empty() and cards.all(_own_pilot),
+		str(cards.filter(func(card): return not _own_pilot(card)).map(func(card): return card.def.id)))
 	game.pick_pilot(0)
 	_t.check("confirm waits for the world", game.play_pending() and game.flow.state_name() == "class_select")
 	game.flow.show_title()
@@ -121,6 +133,7 @@ func _run() -> void:
 	game.screen_key(KEY_2)
 	var got_shot := false
 	var looked := false
+	var seats_stayed := true
 	frames = 0
 	while not game.gameplay_ready() and frames < FRAMES_MAX:
 		await process_frame
@@ -137,8 +150,8 @@ func _run() -> void:
 				looked = shot.get_child(0).looking()
 	await process_frame
 	_t.check("right stick turns the cockpit before control", looked)
-	_t.check("no seat goes empty while the park loads", seats_stayed)
 	_t.check("one live cockpit takes over the waiting shot", got_shot)
+	_t.check("no seat goes empty while the park loads", seats_stayed)
 
 	_t.check("background gameplay loader finishes within frame limit", game.gameplay_ready(), "%d frames" % frames)
 	_t.check("every core gameplay module is wired after background load",
@@ -178,6 +191,12 @@ func _run() -> void:
 	await process_frame
 	_cleanup_dir(tmp_dir)
 	quit(_t.verdict())
+
+
+func _own_pilot(card: Control) -> bool:
+	if card.preview is TextureRect:
+		return card.preview.texture != null and card.preview.texture.resource_path == PORTRAIT % card.def.id
+	return card.preview is SubViewportContainer and card.preview.def == card.def
 
 
 func _cleanup_dir(path: String) -> void:
