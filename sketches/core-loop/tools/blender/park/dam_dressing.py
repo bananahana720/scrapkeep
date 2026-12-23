@@ -1398,7 +1398,7 @@ def build_corner(d, extra):
     return {"haunch_over_rock_m": round(worst, 2)}
 
 
-def lump(out, rng, centre, size, color):
+def lump(out, rng, centre, size, color, col=None):
     pts = []
     for i in (-1, 1):
         for j in (-1, 1):
@@ -1406,6 +1406,8 @@ def lump(out, rng, centre, size, color):
                 pts.append(tuple(centre[a] + (i, j, k)[a] * size[a] / 2 * rng.uniform(0.75, 1.1) for a in range(3)))
     faces = [(0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)]
     convex_solid(out, "enamel", pts, faces, color)
+    if col is not None:
+        convex_solid(col, "col", pts, faces, color)
 
 
 def loft_world(d, out, col, slot, outline, zf, zb, color_of):
@@ -1487,14 +1489,71 @@ def build_eye(d, rows, extra, lens, col):
     zf0, zb0 = zc - hf, zc + hb
     zf, zb = [zf0] * len(outline), [zb0] * len(outline)
     tones = ["cream", "sand", "red2", "cream2", "red", "sand2"]
-    loft_world(d, extra, col, "enamel", outline, zf, zb, arch_color_fn(d, tones))
+    def eye_color(face, quad):
+        base = arch_color_fn(d, tones)(face, quad)
+        # Warm the downward soffit slightly so it reads as shadowed sandstone instead of a pitch-black void.
+        if face == "wall":
+            xs = [p[0] for p in quad]
+            ys = [p[1] for p in quad]
+            if max(abs(x) for x in xs) < span + 0.5 and max(ys) < apex + 0.5:
+                return mixc(base, C("sand"), 0.25)
+        return base
+    loft_world(d, extra, col, "enamel", outline, zf, zb, eye_color)
+    # Close the dark underside edge along the front and back soffit rims with a thick beveled sandstone lip.
+    lip_col = mixc(C("sand"), C("cream3"), 0.4)
+    for k in range(len(soff) - 1):
+        x0, y0 = soff[k]
+        x1, y1 = soff[k + 1]
+        for z_edge, sgn in ((zf0, -1.0), (zb0, 1.0)):
+            zin = z_edge - sgn * 0.6
+            zout = z_edge + sgn * 0.25
+            pts = [
+                (x0, y0 - 0.12, zin), (x1, y1 - 0.12, zin),
+                (x1, y1 - 0.12, zout), (x0, y0 - 0.12, zout),
+                (x0, y0 + 0.85, zin), (x1, y1 + 0.85, zin),
+                (x1, y1 + 0.85, zout), (x0, y0 + 0.85, zout),
+            ]
+            local_pts = [node_local(d, p) for p in pts]
+            faces = [(0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)]
+            col_k = tint(lip_col, 0.94 + 0.08 * hn(d.id, "eyelip", k, int(sgn)))
+            convex_solid(extra, "enamel", local_pts, faces, col_k)
+            convex_solid(col, "col", local_pts, faces, col_k)
     top_xs = [p[0] for p in top_poly]
     top_ys = [p[1] for p in top_poly]
-    for k in range(18):
-        x = -leg_out + 2.0 + (2 * leg_out - 4.0) * rng.random()
-        ytop = float(np.interp(x, top_xs, top_ys))
-        lump(extra, rng, node_local(d, (x, ytop - 0.4, zc + rng.uniform(-fin_half, fin_half))), (rng.uniform(2.0, 4.5), rng.uniform(1.2, 2.6), rng.uniform(2.5, 5.0)),
-             tint(C(rng.choice(tones)), rng.uniform(0.85, 1.05)))
+    # Rim stones and low sand drifts on BOTH flanks only; strictly >= 12 m clear across the middle (|x| >= 6.0).
+    for side in (-1.0, 1.0):
+        # 10 rim stones clustered along the front/back lips of each flank (x in 9.5 .. leg_out - 3.5).
+        for k in range(10):
+            dist = 9.5 + (leg_out - 13.0) * (k + rng.uniform(0.1, 0.9)) / 10.0
+            x = side * dist
+            sx = rng.uniform(2.2, 4.2)
+            sy = rng.uniform(1.1, 2.5)
+            sz = rng.uniform(2.4, 4.6)
+            # Keep every vertex strictly clear of the 12 m middle lane (|x| >= 6.0).
+            if abs(x) - sx * 0.55 < 6.0:
+                x = side * (6.0 + sx * 0.6)
+            ytop = float(np.interp(x, top_xs, top_ys))
+            z_pos = zc + (fin_half - sz * 0.35 if k % 2 == 0 else -fin_half + sz * 0.35) + rng.uniform(-1.0, 1.0)
+            lump(extra, rng, node_local(d, (x, ytop + sy * 0.25, z_pos)), (sx, sy, sz),
+                 tint(C(rng.choice(tones)), rng.uniform(0.86, 1.05)), col=col)
+        # 2 low sand drifts along each flank rim, strictly outside the 12 m clear middle.
+        for k in range(2):
+            sx = rng.uniform(10.0, 14.0)
+            x = side * (14.5 + k * 14.0)
+            sz = rng.uniform(7.0, 10.0)
+            sy = rng.uniform(0.8, 1.25)
+            ytop = float(np.interp(x, top_xs, top_ys))
+            z_pos = zc + (-3.0 if k == 0 else 4.0)
+            # Sloped flat-topped drift sinking 0.4 m into top_poly.
+            b_ring = [(x - sx * 0.5, ytop - 0.4, z_pos - sz * 0.5), (x + sx * 0.5, ytop - 0.4, z_pos - sz * 0.5),
+                      (x + sx * 0.5, ytop - 0.4, z_pos + sz * 0.5), (x - sx * 0.5, ytop - 0.4, z_pos + sz * 0.5)]
+            t_ring = [(x - sx * 0.32, ytop + sy, z_pos - sz * 0.32), (x + sx * 0.32, ytop + sy, z_pos - sz * 0.32),
+                      (x + sx * 0.32, ytop + sy, z_pos + sz * 0.32), (x - sx * 0.32, ytop + sy, z_pos + sz * 0.32)]
+            local_pts = [node_local(d, p) for p in b_ring + t_ring]
+            d_faces = [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+            sand_col = tint(C("sand"), rng.uniform(0.95, 1.04))
+            convex_solid(extra, "enamel", local_pts, d_faces, sand_col)
+            convex_solid(col, "col", local_pts, d_faces, sand_col)
     rim = [(x, y - 2.4) for x, y in ext]
     for k in range(1, len(rim) - 1):
         x, y = rim[k]
