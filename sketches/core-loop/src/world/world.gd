@@ -169,6 +169,7 @@ static func _read_maps(table) -> RefCounted:
 
 
 var _race_ready := false
+var _posts_up := {}
 var _first_pack := true
 
 
@@ -413,6 +414,7 @@ func _element_field():
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
 	_race_ready = retry
+	_posts_up.clear()
 	_first_pack = true
 	_loose_chunk = false
 	cinder_heat.reset()
@@ -1513,6 +1515,25 @@ func _step_camp_race(ball: Vector3) -> void:
 		CampWork.line_up(row, pack, ctx.root, ctx.player, terrain, ctx.events)
 
 
+func _step_camp_posts(ball: Vector3) -> void:
+	if ctx.calm or ctx.spawner == null:
+		return
+	var map = terrain.map()
+	for row in CampWork.Acts.POSTS.get(String(map.title), []) if "title" in map else []:
+		var away := Vector2(ball.x, ball.z).distance_to(row.at)
+		if _posts_up.has(row.id) or away > float(row.sets_up_m):
+			continue
+		_posts_up[row.id] = true
+		if away < WORK_FROM_M:
+			continue
+		var pack := []
+		for i in row.kinds.size():
+			var enemy: Node3D = ctx.spawner.spawn_enemy(row.kinds[i], terrain.drop_point(row.at.x + 4.0 * i - 2.0, row.at.y, 1.5))
+			if enemy != null:
+				pack.append(enemy)
+		CampWork.gather(pack, ctx.root, ctx.player, terrain, ctx.events, Vector3(row.way.x, 0.0, row.way.y))
+
+
 func _step_director(delta: float) -> void:
 	if crown_works != null and crown_works.quiet():
 		return
@@ -1528,6 +1549,7 @@ func _step_director(delta: float) -> void:
 	var alive := _director_alive_cached
 	var ball: Vector3 = ctx.player.ball_position()
 	_step_camp_race(ball)
+	_step_camp_posts(ball)
 	var v: Vector3 = ctx.player.state.velocity
 	var forward: Vector3 = ctx.heading()
 	director.all_packs_elite = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")

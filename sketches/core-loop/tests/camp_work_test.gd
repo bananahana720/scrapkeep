@@ -33,6 +33,7 @@ func _frames(seconds: float) -> void:
 func _run() -> void:
 	_rows()
 	_the_line_hangs_from_the_rod()
+	_places()
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -84,6 +85,21 @@ func _rows() -> void:
 				last = now
 			if i < act.cast.size() + act.get("solo", []).size():
 				t.check("%s, hand %d never jumps" % [act_name, i], fastest < 22.0, "%.1f m/s" % fastest)
+
+
+# The fixed places: people with a trade, and no race under a machine on a cable.
+func _places() -> void:
+	for park in Acts.POSTS:
+		for post in Acts.POSTS[park]:
+			t.check("%s, %s: everybody has a trade" % [park, post.id], post.kinds.all(func(kind: String) -> bool: return Roster.row(kind).has("work")))
+	for park in Acts.RACES:
+		var race: Dictionary = Acts.RACES[park]
+		var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % park))
+		for cable in rows.get("hung_rows", []):
+			var half := Vector2.RIGHT.rotated(-deg_to_rad(cable.yaw_deg)) * float(cable.span) * 0.5
+			var at := Vector2(cable.at[0], cable.at[1])
+			t.check("the race of %s keeps clear of %s" % [park, cable.id],
+				Geometry2D.segment_intersects_segment(race.from, race.to, at - half, at + half) == null)
 
 
 func _the_line_hangs_from_the_rod() -> void:

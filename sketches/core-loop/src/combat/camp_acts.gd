@@ -170,6 +170,11 @@ const ACTS := {
 const RACES := {
 	"park_dam": {"from": Vector2(107.0, 262.0), "to": Vector2(107.0, 370.0), "kinds": ["chaser", "chaser"], "waits": "line_up", "act": "derby", "sound": "field_pump_relay_active", "starts_m": 48.0, "sets_up_m": 190.0},
 }
+# Packs that are at work at a fixed place of a park when the ball gets there.
+# `way` is the way the ball comes, so that it sees the scene from the side.
+const POSTS := {
+	"park_dam": [{"id": "canal", "at": Vector2(128.0, 8.0), "way": Vector2(0.0, 1.0), "kinds": ["chaser", "chaser"], "sets_up_m": 150.0}],
+}
 # Everybody the act has no part for stands by and bobs.
 const BYSTANDER := [[0.0, 0, 0, 0, 0, 0, 0], [0.5, 0, 0, 0.12, 0, 0, 5], [1.0, 0, 0, 0, 0, 0, 0], [1.5, 0, 0, 0.12, 0, 0, -5], [2.0, 0, 0, 0, 0, 0, 0]]
 
