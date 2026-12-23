@@ -13,6 +13,9 @@ const T := preload("res://tests/support/t.gd")
 # It comes once for a stage, and a fight that begins unseen begins without it. A line with
 # less than two seconds left before the fight is not begun at all.
 #
+# PLANT --plant-stops-stay -> [half a second later it shows the Warden], [also when the ball rolls back]
+# PLANT --plant-stops-gone -> [on the powerhouse road the lamp shows the first stop], [through the arch too, until the Warden is announced], [and a moment after that], [a retry begins with the stops again], [a fast ball is told from farther off, and the lamp waits for the last 150 m]
+# PLANT --plant-lamp-near -> [a fast ball is told from farther off, and the lamp waits for the last 150 m]
 # PLANT --plant-slow -> [a ball at 22 m/s is told at 180 m], [a ball at 30 m/s is told at 198 m]
 # PLANT --plant-eager -> [a ball at 22 m/s is not told at 184 m], [a ball at 30 m/s is not told at 203 m]
 # PLANT --plant-look -> [a camera turned away is told nothing], [nor one that looks under it], [nor one that looks over it]
@@ -42,11 +45,11 @@ func _again() -> void:
 
 
 # A ball this far before the Warden, held there at this speed toward it for a few frames.
-func _hold(metres: float, speed: float, look := Vector3.BACK, pitch := LEVEL) -> void:
+func _hold(metres: float, speed: float, look := Vector3.BACK, pitch := LEVEL, frames := 6) -> void:
 	var w: Vector3 = game.flow.warden.home
 	# The eye stands clear of the ground, so that only what a case puts there is in the way.
 	var at := Vector3(w.x, game.flow.warden.family_point_at().y + 6.0, w.z - metres)
-	for i in 6:
+	for i in frames:
 		game.player.reset_to(at, Vector3.BACK * speed)
 		game.camera.snap(look, pitch)
 		await physics_frame
@@ -99,6 +102,7 @@ func _run() -> void:
 	for pitch: float in [-1.0, 1.0]:
 		await _case("nor one that looks %s it" % ("under" if pitch < 0.0 else "over"), 120.0, 14.0, 0, Vector3.BACK, LEVEL if T.plant_active("--plant-look") else pitch)
 	await _hidden()
+	await _lamp()
 	await _once()
 	await _unseen()
 	await _line()
@@ -132,6 +136,43 @@ func _once() -> void:
 			await physics_frame
 		await _hold(metres, 0.0)
 	t.eq("circling at the edge does not announce it again", told, 1)
+
+
+# Where the goal marks point, over the ground.
+func _goal() -> Vector2:
+	var goals: Array = game.hud.edge_markers.targets().filter(func(target): return target.kind == "warden_engaged")
+	return Vector2(goals[0].at.x, goals[0].at.z) if goals.size() == 1 else Vector2.INF
+
+
+# Half a second after the announcement the lamp leaves the stops on the way and shows the Warden, no sooner.
+func _lamp() -> void:
+	var stops: Array = game.ctx.terrain.map_for(1).goal_stops
+	var first := Vector2(stops[0].at[0], stops[0].at[1])
+	if T.plant_active("--plant-stops-gone"):
+		game.ctx.terrain.map_for(1).goal_stops = []
+	await _again()
+	var warden := Vector2(game.flow.warden.global_position.x, game.flow.warden.global_position.z)
+	game.player.reset_to(game.ctx.terrain.drop_point(first.x, first.y - 60.0, 1.05))
+	game.camera.snap(Vector3.BACK)
+	await physics_frame
+	await physics_frame
+	t.eq("on the powerhouse road the lamp shows the first stop", [told, _goal()], [0, first])
+	var half := ceili(game.flow.SEEN_S * Engine.physics_ticks_per_second)
+	await _hold(160.0, 0.0, Vector3.BACK, LEVEL, half * 2)
+	t.eq("through the arch too, until the Warden is announced", [told, _goal()], [0, first])
+	await _hold(145.0, 0.0, Vector3.BACK, LEVEL, half - 6)
+	t.eq("and a moment after that", [told, _goal()], [1, first])
+	await _hold(145.0, 0.0, Vector3.FORWARD if T.plant_active("--plant-stops-stay") else Vector3.BACK, LEVEL, 12)
+	t.check("half a second later it shows the Warden", _goal().is_equal_approx(warden), str(_goal()))
+	await _hold(160.0, 0.0, Vector3.FORWARD)
+	t.check("also when the ball rolls back", _goal().is_equal_approx(warden), str(_goal()))
+	game.flow.enter_stage(1, Vector3.ZERO, true)
+	await _hold(160.0, 0.0)
+	t.eq("a retry begins with the stops again", _goal(), first)
+	await _again()
+	await _hold(145.0 if T.plant_active("--plant-lamp-near") else 170.0, 22.0, Vector3.BACK, LEVEL, half * 2)
+	t.eq("a fast ball is told from farther off, and the lamp waits for the last 150 m", [told, _goal()], [1, first])
+	game.ctx.terrain.map_for(1).goal_stops = stops
 
 
 func _unseen() -> void:

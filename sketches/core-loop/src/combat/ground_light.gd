@@ -19,6 +19,10 @@ const SHOVE := 4
 const RING_FRONT := 5
 const SWEEP := 6
 const DASHED := 7
+# An area that fills from its outer edge inwards and grows brighter until it strikes.
+const GATHER := 8
+# A sweep on ground of the danger's own brightness: broad bars with dark ones between them.
+const HATCH := 9
 
 const EDGE_M := 0.2
 # How far under and over the sampled ground a surface still takes the light.
@@ -134,13 +138,15 @@ static func kind_of(d: Dictionary) -> int:
 	if stance == Threat.STANCE_NEUTRAL or (stance == Threat.STANCE_OWNED and type != Threat.Type.WAVE):
 		return DASHED
 	if type == Threat.Type.WAVE:
-		return RING_FRONT if Threat.is_full(d) else SWEEP
+		if Threat.is_full(d):
+			return RING_FRONT
+		return HATCH if d.has("hatched") else SWEEP
 	if type == Threat.Type.PROJECTILE:
 		return SHOT
 	if d["form"] == "lane":
 		# A body comes down the street, or everything in it is hit at once.
 		return SHOVE if Threat.travels(d) else LANE
-	return AREA
+	return GATHER if d.has("gathers") else AREA
 
 
 # Draw the zone `d`. `ground` answers the height under a point; without it the zone is taken as
@@ -165,7 +171,7 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 	if kind == RING_FRONT:
 		front = float(d["front"])
 		front_half = Threat.WAVE_EDGE
-	elif kind == SWEEP:
+	elif kind in [SWEEP, HATCH]:
 		front = float(d["front"])
 		front_half = 0.35
 	if d.has("outline_only") or hollow:

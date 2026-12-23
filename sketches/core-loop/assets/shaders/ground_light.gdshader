@@ -59,6 +59,7 @@ void fragment() {
 	vec3 at = (INV_VIEW_MATRIX * vec4(v.xyz / v.w, 1.0)).xyz;
 	vec2 p = at.xz - origin.xz;
 	int kind = int(fill.y + 0.5);
+	bool sweeps = kind == SWEEP || kind == HATCH;
 
 	// Signed distance in metres to the zone's outline, seen from above; negative inside.
 	float d;
@@ -70,7 +71,7 @@ void fragment() {
 		if (extent.x > 0.0) {
 			d = max(d, extent.x - r);
 		}
-		if (kind != SWEEP && extent.w < PI - 0.001) {
+		if (!sweeps && extent.w < PI - 0.001) {
 			float over = abs(wrap_angle(atan(p.y, p.x) - extent.z)) - extent.w;
 			d = max(d, r * sin(clamp(over, -1.5707, 1.5707)));
 		}
@@ -130,9 +131,9 @@ void fragment() {
 
 	float u = 2.0;
 	float span = 1.0;
-	if (kind == AREA) {
+	if (kind == AREA || kind == GATHER) {
 		span = max(extent.y - extent.x, 0.01);
-		u = (r - extent.x) / span;
+		u = (kind == GATHER ? extent.y - r : r - extent.x) / span;
 	} else if (kind == SHOT) {
 		span = max(extent.y, 0.01);
 		u = (extent.y - r) / span;
@@ -147,7 +148,7 @@ void fragment() {
 	float ahead = 0.0;
 	if (kind == RING_FRONT && band.z >= 0.0) {
 		front = abs(r - band.z) - fill.z;
-	} else if (kind == SWEEP) {
+	} else if (sweeps) {
 		float a = mod((atan(p.y, p.x) - extent.z) * sign(extent.w), TAU);
 		ahead = step(max(band.z, 0.0), a) * step(a, abs(extent.w));
 		front = r * abs(sin(min(abs(a - max(band.z, 0.0)), 1.5707))) - fill.z;
@@ -163,7 +164,7 @@ void fragment() {
 	// ends, so the wall says "up to here". A travelling ring or spoke still shows where it is.
 	if (face.y < climb.y && over > climb.z) {
 		float outline = smoothstep(-line_w - 2.0 * px, -line_w, d);
-		if (kind == RING_FRONT || kind == SWEEP) {
+		if (kind == RING_FRONT || sweeps) {
 			outline = max(outline, 1.0 - smoothstep(-px, px, front));
 		}
 		float lip = max(band.w, 1.6 * rise_px);

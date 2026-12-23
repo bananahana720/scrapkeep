@@ -11,7 +11,7 @@
 //   share     0..1 filled; above 1.5 the zone is live and stays
 //   d         signed metres to the zone's outline, negative inside, measured level
 //   px        metres one screen pixel covers here
-//   front     metres to a moving front, negative on it (RING_FRONT, SWEEP)
+//   front     metres to a moving front, negative on it (RING_FRONT, SWEEP, HATCH)
 //   ahead     1 where a sweep has still to pass
 // Returns the colour's share of the tone and of the dark rim: x light, y rim.
 
@@ -22,6 +22,8 @@
 #define RING_FRONT 5
 #define SWEEP 6
 #define DASHED 7
+#define GATHER 8
+#define HATCH 9
 
 // Metres from one slanted bar to the next.
 uniform float bar_pitch = 1.19;
@@ -70,6 +72,22 @@ vec2 ground_paint(int kind, vec2 p, vec2 spot, float along, float across, float 
 		float line = max(edge * ahead * edge_alpha, spoke * edge_alpha);
 		return vec2(max(line, veil), 0.0);
 	}
+	if (kind == HATCH) {
+		// Lit and dark bars twice as broad as elsewhere: the dangerous side shows without colour.
+		float broad = paint_bars(kind, spot * 0.5, 0.0, 0.0, 0.0, px * 0.5);
+		float still = inside * ahead;
+		float line = max(edge * ahead, inside * (1.0 - smoothstep(-px, px, front))) * edge_alpha;
+		return vec2(max(line, still * broad * bar_alpha), still * (1.0 - broad) * 0.6 * (1.0 - line));
+	}
+	// A gathering area starts faint and is brightest as it strikes. A steady rise, no flashes.
+	float lit_alpha = bar_alpha;
+	float gap_lit = gap_alpha;
+	if (kind == GATHER) {
+		float heat = clamp(share, 0.0, 1.0);
+		heat *= heat;
+		lit_alpha = mix(0.4, 0.97, heat);
+		gap_lit = mix(gap_alpha, 0.34, heat);
+	}
 	float filled = 0.0;
 	if (share >= 1.0) {
 		filled = 1.0;
@@ -79,6 +97,6 @@ vec2 ground_paint(int kind, vec2 p, vec2 spot, float along, float across, float 
 		// The advancing front reads the timing at a glance.
 		wash = max(wash, inside * (1.0 - smoothstep(0.12, 0.12 + 2.0 * px, abs(u - share) * span)) * edge_alpha);
 	}
-	wash = max(wash, inside * filled * mix(gap_alpha, bar_alpha, bar));
+	wash = max(wash, inside * filled * mix(gap_lit, lit_alpha, bar));
 	return vec2(max(edge * edge_alpha, wash), rim);
 }

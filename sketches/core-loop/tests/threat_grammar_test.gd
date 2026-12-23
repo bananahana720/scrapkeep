@@ -736,6 +736,8 @@ func _check_haze() -> void:
 		classic_marks[i] = Threat.all_marks(classic_nodes[i].descriptor())
 		classic_nodes[i].free()
 	Threat.set_haze(true)
+	# Both drives are read with no other mark standing: a crowd of marks thins a new mark's lines.
+	var drive_same: bool = Threat.drive(_descriptor_for(Threat.Type.LANE)) == classic_drive
 	var hits_same := true
 	var lines_same := true
 	var fills_red := true
@@ -777,11 +779,10 @@ func _check_haze() -> void:
 			else:
 				lines_same = lines_same and m["tone"] == was["tone"] and m["tris"] == was["tris"] and m["layer"] == was["layer"]
 	var solid_alpha := Threat.fill_tint(_live_desc()).a
-	var drive_same: bool = Threat.drive(_descriptor_for(Threat.Type.LANE)) == classic_drive
 	_report("haze look", hits_same and lines_same and fills_red and fills_seen >= 8 and no_stripes and lines_above and alive
 			and absf(solid_alpha - Threat.LIVE_SCORCH_ALPHA) < 0.001 and drive_same,
-		"contains() over 5 telegraphs x 3 progress samples equals classic (%s); every P1 line mark is unchanged (%s); every fill is HAZARD at %.2f of its classic alpha with the same tris (%s, %d fill layers seen); no fill layer carries stripes (%s); every fill renders under every P1 line (%s); each fill draws visibly at 25/50/95%% (%s); live slag alpha %.2f"
-			% [hits_same, lines_same, Threat.HAZE_FILL, fills_red, fills_seen, no_stripes, lines_above, alive, solid_alpha])
+		"contains() over 5 telegraphs x 3 progress samples equals classic (%s); every P1 line mark is unchanged (%s); every fill is HAZARD at %.2f of its classic alpha with the same tris (%s, %d fill layers seen); no fill layer carries stripes (%s); every fill renders under every P1 line (%s); each fill draws visibly at 25/50/95%% (%s); live slag alpha %.2f; a lane's driven fill is the same in both looks (%s)"
+			% [hits_same, lines_same, Threat.HAZE_FILL, fills_red, fills_seen, no_stripes, lines_above, alive, solid_alpha, drive_same])
 	for node in nodes:
 		node.free()
 	Threat.set_haze(false)

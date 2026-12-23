@@ -81,6 +81,8 @@ signal attack_cued(fight_id: String, attack_id: String, seconds_until: float)
 signal boss_weak_point_hit(point_id: String)
 signal boss_reeled(at: Vector3, scrap: int)
 signal boss_defeated
+signal boss_spoke(line_id: String)
+signal quiet_scene(on: bool)
 
 signal enemy_rebounded(enemy: Node3D, speed: float)
 signal enemy_pinned(enemy: Node3D, damage: float)
