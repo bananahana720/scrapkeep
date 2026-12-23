@@ -82,7 +82,9 @@ export const NOTICES = ["NOTICE", "licenses"];
 
 export async function copyNotices(destination, from = project) {
   for (const rel of NOTICES)
-    await cp(path.join(from, rel), path.join(destination, rel), { recursive: true });
+    await cp(path.join(from, rel), path.join(destination, rel), {
+      recursive: true,
+    });
 }
 
 export function missingStems(manifest, directory, exists = existsSync) {
@@ -108,16 +110,18 @@ export function parseArgs(argv) {
   let runWinProof = false;
   let bossSmokeOnly = false;
   let selfPlay = false;
+  let archive = true;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--win-proof") runWinProof = true;
     else if (arg === "--boss-smoke-only") bossSmokeOnly = true;
     else if (arg === "--self-play") selfPlay = true;
+    else if (arg === "--no-archive") archive = false;
     else if (arg.startsWith("--stems-from=")) stemsFrom = arg.slice("--stems-from=".length);
     else if (arg === "--stems-from" && i + 1 < argv.length) stemsFrom = argv[++i];
     else throw new Error("unknown argument: " + arg);
   }
-  return { stemsFrom, winProof: runWinProof, bossSmokeOnly, selfPlay };
+  return { stemsFrom, winProof: runWinProof, bossSmokeOnly, selfPlay, archive };
 }
 
 export function defaultStemsFrom(gitCommonDir) {
@@ -504,18 +508,25 @@ export function tarArgs(outDir, sha7, dirty = false, selfPlay = false) {
 }
 
 function run(command, args, options = {}) {
-  return spawnSync(command, args, {
+  const from = performance.now();
+  const result = spawnSync(command, args, {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
     timeout: 600_000,
     ...options,
   });
+  const seconds = Math.round((performance.now() - from) / 1000);
+  if (seconds >= 5)
+    console.log(`${seconds} s: ${path.basename(command)} ${args.slice(-3).join(" ")}`);
+  return result;
 }
 
 function bossSmoke(crash) {
   const smoke = runBossSmoke({
     runner: (command, args) =>
-      run(command, args, { timeout: (BOSS_SMOKE_QUEUE_WAIT_S + BOSS_SMOKE_TIMEOUT_S + 60) * 1000 }),
+      run(command, args, {
+        timeout: (BOSS_SMOKE_QUEUE_WAIT_S + BOSS_SMOKE_TIMEOUT_S + 60) * 1000,
+      }),
     queue: gpuQueue,
     binary,
     project,
@@ -642,7 +653,11 @@ async function main() {
 
   const presetText = await readFile(path.join(project, "export_presets.cfg"), "utf8");
   for (const name of [preset, proofPreset]) {
-    const included = checkPreset({ sketch: project, presetText, presetName: name });
+    const included = checkPreset({
+      sketch: project,
+      presetText,
+      presetName: name,
+    });
     if (included.problems.length > 0)
       fail(`export include check "${name}"\n` + included.problems.join("\n"));
   }
@@ -790,18 +805,20 @@ async function main() {
   );
   await copyNotices(outDir);
   await writeFile(path.join(outDir, "HOW-TO-RUN.txt"), howToRun({ sha7: version }));
-  const tar = run("tar", tarArgs(outDir, sha7, dirty, args.selfPlay));
-  if (tar.status !== 0) fail("tar failed\n" + tar.stderr);
-  const tarball = path.join(
-    path.dirname(outDir),
-    packageName(sha7, dirty, args.selfPlay) + ".tar.gz",
-  );
+  let packageLine = "package: none (--no-archive)";
+  if (args.archive) {
+    const tar = run("tar", tarArgs(outDir, sha7, dirty, args.selfPlay));
+    if (tar.status !== 0) fail("tar failed\n" + tar.stderr);
+    const tarball = path.join(
+      path.dirname(outDir),
+      packageName(sha7, dirty, args.selfPlay) + ".tar.gz",
+    );
+    packageLine = `package: ${tarball} (${((await stat(tarball)).size / 1048576).toFixed(1)} MiB)`;
+  }
 
   const size = (await stat(exe)).size;
   console.log("version: " + version + " " + stamp);
-  console.log(
-    "package: " + tarball + " (" + ((await stat(tarball)).size / 1048576).toFixed(1) + " MiB)",
-  );
+  console.log(packageLine);
   console.log("executable: " + exe);
   console.log(
     "pack size: " + size + " bytes (" + (size / 1048576).toFixed(1) + " MiB, pack embedded)",
@@ -814,7 +831,7 @@ async function main() {
     console.log(
       "self-play: pack carries tools/ (launch with -- --self-play); not the shipped pack",
     );
-  console.log(nextStepLine());
+  if (args.archive) console.log(nextStepLine());
 }
 
 async function winProof(outDir) {
@@ -862,7 +879,9 @@ async function playWinProof(base, pack, proof) {
       : [],
   );
   for (const rel of proofLibraries(libraryFiles)) {
-    await mkdir(path.join(path.dirname(pack), path.dirname(rel)), { recursive: true });
+    await mkdir(path.join(path.dirname(pack), path.dirname(rel)), {
+      recursive: true,
+    });
     await copyFile(path.join(project, rel), path.join(path.dirname(pack), rel));
   }
   const out = path.join(base, "run");
@@ -895,7 +914,10 @@ async function playWinProof(base, pack, proof) {
       failure: failures.join("\n") + "\n" + botText.slice(-2000),
       summary: failures[0],
     };
-  return { ok: true, line: winProofLine(JSON.parse(rowsText.trim()), pack, proof) };
+  return {
+    ok: true,
+    line: winProofLine(JSON.parse(rowsText.trim()), pack, proof),
+  };
 }
 
 export async function playProofTries(proof, playOnce) {

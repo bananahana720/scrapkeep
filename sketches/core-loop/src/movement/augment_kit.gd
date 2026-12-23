@@ -64,6 +64,14 @@ var mount_normal := Vector3.ZERO
 var mount_block := 0.0
 var mount_planted := false
 var mount_banked := 0.0
+# For rolling off a wall: whether this mount allows it, how long it has lasted, how long a direction key
+# has been held on it, the keys down now, those still down from before it, and the way the ball came.
+var mount_rolls := false
+var mount_age := 0.0
+var mount_key_s := 0.0
+var mount_keys := Vector2.ZERO
+var mount_key_old := Vector2.ZERO
+var mount_along := Vector3.ZERO
 var dismount_fired := false
 var dismount_velocity := Vector3.ZERO
 var slingshot = AbilityState.Gauge.new(Augments.SLINGSHOT_CHARGE)

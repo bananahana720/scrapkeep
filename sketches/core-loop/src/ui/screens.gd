@@ -40,8 +40,9 @@ const REWARD_CEREMONY_PATH := "res://src/presentation/reward_ceremony.gd"
 const KEEP_CLEAR_GROUP := "word_keep_clear"
 const TITLE_OBJECTIVE := "A machine runs your world \"perfectly\". Take it back. Get heavy, break the Wardens, smash their cores."
 const CAMP_LINE_GROUP := "camp_line"
-const DAWN_YARD_PATH := "res://assets/ui/yard_dawn.svg"
-const DAWN_PILOT_PATH := "res://assets/ui/rivet_dawn.svg"
+const DAWN_YARD_PATH := "res://assets/ui/title/card.webp"
+# The picture gives way to the live view of the same place, so that whoever stands there does not pop up.
+const PICTURE_FADE_S := 0.5
 
 
 const FADE_IN := 0.3
@@ -91,9 +92,8 @@ var _veil_wait := 0.0
 var _still_wait := false
 
 var _dawn_backdrop: Control
+var _dawn_fade: Tween
 var _dawn_sparks: Wordmark.Sparks
-var _dawn_yard: TextureRect
-var _dawn_time := 0.0
 var _veil: ColorRect
 var _content: VBoxContainer
 var _title: Label
@@ -312,11 +312,6 @@ func _build_dawn_backdrop() -> void:
 	_dawn_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dawn_backdrop.visible = false
 	add_child(_dawn_backdrop)
-	var base := ColorRect.new()
-	base.color = Palette.CHARCOAL
-	base.set_anchors_preset(Control.PRESET_FULL_RECT)
-	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dawn_backdrop.add_child(base)
 	if ResourceLoader.exists(DAWN_YARD_PATH):
 		var yard := TextureRect.new()
 		yard.texture = load(DAWN_YARD_PATH)
@@ -325,18 +320,12 @@ func _build_dawn_backdrop() -> void:
 		yard.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		yard.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_dawn_backdrop.add_child(yard)
-		_dawn_yard = yard
-	if ResourceLoader.exists(DAWN_PILOT_PATH):
-		var pilot := TextureRect.new()
-		pilot.texture = load(DAWN_PILOT_PATH)
-		pilot.anchor_left = 0.375
-		pilot.anchor_right = 1.0
-		pilot.anchor_top = 0.0
-		pilot.anchor_bottom = 1.0
-		pilot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pilot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		pilot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_dawn_backdrop.add_child(pilot)
+	else:
+		var base := ColorRect.new()
+		base.color = Palette.CHARCOAL
+		base.set_anchors_preset(Control.PRESET_FULL_RECT)
+		base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_dawn_backdrop.add_child(base)
 	_dawn_sparks = Wordmark.Sparks.new()
 	_dawn_backdrop.add_child(_dawn_sparks)
 
@@ -392,6 +381,18 @@ func bind_run_moments() -> void:
 
 
 func on_title_stage_ready() -> void:
+	if _dawn_backdrop.visible and _boarding < 0:
+		_dawn_fade = create_tween()
+		_dawn_fade.tween_property(_dawn_backdrop, "modulate:a", 0.0, PICTURE_FADE_S)
+		_dawn_fade.tween_callback(_end_dawn_fade)
+	_layout_backdrop()
+
+
+func _end_dawn_fade() -> void:
+	if _dawn_fade != null:
+		_dawn_fade.kill()
+	_dawn_fade = null
+	_dawn_backdrop.modulate.a = 1.0
 	_layout_backdrop()
 
 
@@ -640,6 +641,8 @@ func _on_flow_changed(state: String) -> void:
 		ending_sequence.cancel()
 		ending_sequence.queue_free()
 		ending_sequence = null
+		# A supper broken off takes its way to the title with it.
+		_home_after_ending = false
 	_content.visible = true
 	_veil.visible = true
 	_state = state
@@ -815,6 +818,8 @@ func _on_flow_changed(state: String) -> void:
 			if game.flow.supper_due:
 				# The won run ends on people, so its numbers lead on to supper and nowhere else.
 				_action("supper", "key_enter", "To supper")
+				# The ride ends on a press of the jump button, which is this page's accept button too.
+				_guard = CLICK_GUARD
 			else:
 				_action("again", "key_n", "New run")
 				_action("class", "key_c", "Choose pilot")
@@ -1539,6 +1544,11 @@ func overlay_open() -> bool:
 	return _page_visible(_help_node) or _page_visible(_achievements_node) or _page_visible(_work_orders_node) or _page_visible(_logbook_node) or _page_visible(_camp_node) or _walking or _page_visible(_jukebox_node) or _page_visible(_radio_node) or ending_open()
 
 
+# A press already on its way when the page opened must not take it: keys wait as the buttons do.
+func accepts_yet() -> bool:
+	return _guard <= 0.0
+
+
 func ending_open() -> bool:
 	return _ending.visible or (is_instance_valid(ending_sequence) and ending_sequence.active)
 
@@ -1581,6 +1591,11 @@ func start_ending_prelude() -> void:
 	if script == null:
 		game.flow.start_lap()
 		return
+	# A win still being told holds the victory banner back, and these screens stay hidden with it.
+	_veil_wait = 0.0
+	if _tween != null:
+		_tween.kill()
+	visible = true
 	_content.visible = false
 	_veil.visible = false
 	_ending_left = ENDING_HOLD
@@ -2189,7 +2204,7 @@ func _layout_backdrop() -> void:
 	var title_menu := _state == "title" and not _walking
 	var stage_live: bool = game.presentation != null and game.presentation.get("title_stage") != null
 	if _dawn_backdrop != null:
-		_dawn_backdrop.visible = _boarding >= 0 or ((title_menu or _state == "class_select") and not stage_live)
+		_dawn_backdrop.visible = _boarding >= 0 or ((title_menu or _state == "class_select") and (not stage_live or _dawn_fade != null))
 	if not title and _title_more.visible:
 		_set_compact_title(false)
 	_title_shade.set_shader_parameter("compact", _title_more.visible)
@@ -2283,11 +2298,6 @@ func _process(delta: float) -> void:
 
 func _step_dawn(delta: float, reduced: bool) -> void:
 	if _dawn_backdrop.visible:
-		if _dawn_yard != null:
-			_dawn_time += delta
-			var pan := 0.0 if reduced else 0.03 * _dawn_backdrop.size.x
-			_dawn_yard.offset_left = -pan * (1.0 + sin(_dawn_time * 0.78))
-			_dawn_yard.offset_right = 2.0 * pan + _dawn_yard.offset_left
 		_dawn_sparks.visible = not reduced
 		if not reduced:
 			_dawn_sparks.advance(delta)
@@ -2510,6 +2520,7 @@ func wait_for_park(index: int) -> void:
 	_shot.set_process(not game.reduced_motion_on())
 	_content.move_child(_shot, _choices.get_index())
 	_body.hide()
+	_end_dawn_fade()
 	_dawn_backdrop.show()
 	_footer.setup([{"cap": "key_esc", "say": "Esc"}, {"say": "back"}])
 

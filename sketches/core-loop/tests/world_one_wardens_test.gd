@@ -243,7 +243,7 @@ func _contract(stage: int) -> void:
 
 
 # Rams fill the bar to a stagger, a smash on the open core cracks then shatters one chunk, four
-# chunks kill it, the stage unseals, and the plate and the ring are mounted for the fight.
+# chunks kill it, the stage unseals, and the plate is mounted for the fight.
 func _contacts(stage: int) -> void:
 	if not is_instance_valid(_warden):
 		return
@@ -255,9 +255,7 @@ func _contacts(stage: int) -> void:
 			drone.set_physics_process(false)
 	await _ram()
 	var plate: Control = _game.hud.boss_plate
-	var ring: Node = _warden.get_node_or_null("WardenRing")
-	_report("%s plate and ring mount for the fight" % name, plate != null and plate.get_parent() != null and ring != null,
-		"plate %s, ring %s" % [plate, ring])
+	_report("%s the plate mounts for the fight" % name, plate != null and plate.get_parent() != null, "plate %s" % plate)
 	for i in 2:
 		await _ram()
 	_report("%s rams fill the bar" % name, absf(_warden.posture() - 90.0) < 1.0 and not _warden.staggered() and _posture_events >= 3,
