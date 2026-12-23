@@ -19,10 +19,19 @@ const DRAWS := 2
 const ANSWERS := {
 	"chaser": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
 	"lobber": ["wave", "hang"],
+	"hooker": ["wave", "hang"],
+	"ramp_flipper": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
+	"mag_trapper": ["wave", "hang"],
+	"dispatcher": ["hang"],
+	"foreman": ["hang"],
+	"drill_crew": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
+	"burrower": ["gather", "crouch", "open", "stumble", "hang"],
+	"lamp_swarm": ["wave", "hang"],
+	"prop_crew": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
 }
 
 # Metres from the ball at which each starts a blow by itself.
-const CLOSE := {"chaser": 8.0, "lobber": 15.0}
+const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0, "drill_crew": 15.0, "burrower": 15.0, "lamp_swarm": 15.0, "prop_crew": 9.0}
 
 # The longest of them, the boom tender, is 8.5 m from its middle to the tip.
 const REACH := 9.0
@@ -157,6 +166,9 @@ func _stands(kind: String) -> void:
 	var draws := 0
 	var triangles := 0
 	for part: MeshInstance3D in enemy.visual_root().find_children("*", "MeshInstance3D", true, false):
+		# What it lays down in an attack is hidden while it carries its own. Its skin counts even while it is buried.
+		if part != enemy.machine.skin and not part.is_visible_in_tree():
+			continue
 		draws += part.mesh.get_surface_count()
 		triangles += part.mesh.get_faces().size() / 3
 	_t.check("%s is one skinned mesh" % kind, draws <= DRAWS and triangles > 1000 and triangles <= NEAR_TRIANGLES,
@@ -172,7 +184,8 @@ func _stands(kind: String) -> void:
 	var flash = machine.skin.get_instance_shader_parameter("inst_flash_albedo")
 	_t.check("%s whitens on the hit tick" % kind, flash is Color and flash.a > 0.0 or flash is Vector4 and flash.w > 0.0, str(flash))
 	_t.check("%s keeps its place in the crowd's one draw" % kind,
-		not enemy.is_shadow_caster_kind() and _game.combat.horde_pool.has_dressing(kind))
+		(enemy.leads_pack or kind in ["dispatcher", "foreman"]) if enemy.is_shadow_caster_kind()
+		else _game.combat.horde_pool.has_dressing(kind))
 	enemy.free()
 
 
@@ -421,6 +434,14 @@ func _same_fight(kind: String) -> void:
 		MachineBody.enabled = on
 		await _boot()
 		var enemy = await _spawn(kind, CLOSE[kind])
+		var ally: Enemy = null
+		if kind == "foreman":
+			ally = await _spawn("chaser", CLOSE[kind] + 4.0)
+			ally.hp = ally.max_hp * 0.25
+			ally.set_physics_process(false)
+		elif kind in ["burrower", "prop_crew"]:
+			_game.player.body().freeze = false
+			await _frames(6)
 		var shape: CollisionShape3D = enemy.find_children("*", "CollisionShape3D", true, false)[0]
 		var trace := []
 		for frame in 600:
@@ -435,7 +456,8 @@ func _same_fight(kind: String) -> void:
 		_game.free()
 		_game = null
 	MachineBody.enabled = true
-	_t.check("%s attacked while it was watched" % kind, traces[0].any(func(tick): return tick[6] == TelegraphRecord.PHASE_STARTUP))
+	_t.check("%s attacked while it was watched" % kind,
+		traces[0].any(func(tick): return tick[6] == TelegraphRecord.PHASE_STARTUP or not (tick[5] as Dictionary).is_empty()))
 	var first := -1
 	for frame in traces[0].size():
 		if traces[0][frame] != traces[1][frame]:

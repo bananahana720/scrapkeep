@@ -429,7 +429,7 @@ static func _substitute(seed: Array, pool: Array, size: int, row_key: String) ->
 			if part_id in held:
 				continue
 			var cand: Array = held + [part_id]
-			if row_key in Synergies.active(Parts.maker_counts(cand)):
+			if row_key in Synergies.active(Parts.maker_counts(cand), cand):
 				continue
 			var value := _power(cand)
 			if value > best + EPS:
@@ -480,7 +480,7 @@ static func _greedy(seed: Array, pool: Array, slots: int, unpaired: bool) -> Arr
 			if part_id in held:
 				continue
 			var cand: Array = held + [part_id]
-			if unpaired and not Synergies.active(Parts.maker_counts(cand)).is_empty():
+			if unpaired and not Synergies.active(Parts.maker_counts(cand), cand).is_empty():
 				continue
 			var value := _power(cand)
 			if value > best + EPS:

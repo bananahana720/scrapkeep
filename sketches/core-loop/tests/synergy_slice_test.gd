@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 
 # Every listed trick has to be attainable in this pool and fire from its actual trigger.
@@ -92,6 +93,11 @@ func _physics_process(_delta: float) -> bool:
 			_queue = FIRING_SITES.keys()
 		return false
 	return _drive()
+
+
+# A hunted pair wakes with its own lock instead (hunt_lock_test).
+func _arms(id: String) -> int:
+	return 0 if Hunts.has(id) else 1
 
 
 # Two parts of the trick's maker wake it: the pair its callout names, else two class-neutral pieces.
@@ -243,12 +249,12 @@ func _spawn(at: Vector3) -> Node3D:
 
 func _finish(id: String, hits: Array) -> void:
 	if _case.get("again", false) and _case.get("retry", false):
-		_report("a live synergy is found again after a retry", hits.size() > _case["before"] and _discovered.count(id) == 2 and _armed.count(id) == 1 and id in _game.codex.discovered_this_run(),
+		_report("a live synergy is found again after a retry", hits.size() > _case["before"] and _discovered.count(id) == 2 and _armed.count(id) == _arms(id) and id in _game.codex.discovered_this_run(),
 			"held at the stage start, fired, retried, fired again: %d more cause_fired; synergy_discovered total %d, cause_armed total %d, in the run's codex list %s" % [hits.size() - _case["before"], _discovered.count(id), _armed.count(id), id in _game.codex.discovered_this_run()])
 		_case = {}
 		return
 	if _case.get("again", false):
-		_report("second firing is not a discovery", hits.size() > _case["before"] and _discovered.count(id) == 1 and _armed.count(id) == 1,
+		_report("second firing is not a discovery", hits.size() > _case["before"] and _discovered.count(id) == 1 and _armed.count(id) == _arms(id),
 			"a second firing added %d cause_fired; synergy_discovered total %d, cause_armed total %d" % [hits.size() - _case["before"], _discovered.count(id), _armed.count(id)])
 		if _case.get("retry", false):
 			_case = {}
@@ -269,7 +275,7 @@ func _finish(id: String, hits: Array) -> void:
 	var no_body := id in ["storm_lattice", "thermal_shock", "slag_vent", "pack_relay"]
 	_report("%s fires" % id, _case["live"] and not first.is_empty() and near and (body == null) == no_body,
 		"live %s, cause_fired %s at %s against %s (anchor %s), site %s" % [_case["live"], not first.is_empty(), first.get("at"), body, anchor, FIRING_SITES.get(id, "NONE")])
-	_report("%s armed, then discovered at its first firing" % id, _armed.count(id) == 1 and _case["found_before"] == 0 and _discovered.count(id) == 1,
+	_report("%s armed, then discovered at its first firing" % id, _armed.count(id) == _arms(id) and _case["found_before"] == 0 and _discovered.count(id) == 1,
 		"cause_armed %d, synergy_discovered %d before the firing and %d after" % [_armed.count(id), _case["found_before"], _discovered.count(id)])
 	if id == "wrecking_ball":
 		_case = {"id": id, "again": true, "before": hits.size()}
