@@ -2546,6 +2546,14 @@ static func _sky_pieces(parent: Node3D, drop := 0.0, machines := true) -> Node3D
 static func _offshore(sky: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7_310_006
+	var clouds: Array[Transform3D] = []
+	for k in 36:
+		var angle := TAU * k / 36.0 + rng.randf_range(-0.05, 0.05)
+		var reach := rng.randf_range(250.0, 560.0)
+		var wide := rng.randf_range(1.6, 3.0)
+		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(wide, 1.0, wide))
+		clouds.append(Transform3D(basis, Vector3(cos(angle) * reach, -26.0, sin(angle) * reach)))
+	_multi(sky, "CloudDeck", _mesh("sky_cloud.glb", "CloudHull"), clouds)
 	var mesas: Array[Transform3D] = []
 	for k in 7:
 		var angle := TAU * k / 7.0 + rng.randf_range(-0.2, 0.2)
