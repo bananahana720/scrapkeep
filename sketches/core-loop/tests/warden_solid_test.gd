@@ -233,9 +233,8 @@ func _latch(warden, out: Vector3, line: float, cut := false) -> bool:
 		_game.camera.pitch = clampf(asin(way.y), -1.25, 0.55)
 		await physics_frame
 	if cut:
-		# As a cut leaves it. He stays in his place for a moment before he comes down.
+		# He stays in his place for a moment before he comes down.
 		warden.mount_driver.gone[0] = true
-		warden.mount_driver._since_cut = 0.0
 		await physics_frame
 	_player.source.hold = {"harpoon_held": true}
 	_player.source.press = {"harpoon_pressed": true}
