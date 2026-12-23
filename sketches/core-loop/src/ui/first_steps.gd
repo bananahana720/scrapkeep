@@ -214,6 +214,9 @@ func _teach_turn(delta: float) -> void:
 		_turn = {"age": -TURN_SETTLE}
 	if _turn.is_empty():
 		return
+	# A card that comes and goes makes no new moment out of one that has had its time.
+	if hushed and float(_turn["age"]) >= TURN_SHOW:
+		return
 	_turn["gap"] = float(_turn.get("gap", 0.0)) + delta if offer.is_empty() else 0.0
 	if hushed or float(_turn["gap"]) > TURN_GAP:
 		# The rest runs from when the keys left, not from the end of the moment.

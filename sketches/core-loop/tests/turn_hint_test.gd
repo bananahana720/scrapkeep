@@ -178,7 +178,10 @@ func _shown_and_done() -> void:
 	_t.check("it stands clear of the ball", _lessons.word_rects().all(func(rect): return not rect.intersects(ball)),
 		"%s over %s" % [_lessons.word_rects(), ball])
 	_t.check("it goes after six seconds", await _until_keys(false, 6.5))
-	_t.check("and stays away as long as nothing changes", not await _pass_time(6.0))
+	_in_front = true
+	await _pass_time(0.3)
+	_in_front = false
+	_t.check("and stays away as long as nothing changes, whatever came in between", not await _pass_time(6.0))
 	machine.global_position = START + Vector3(0.0, 0.0, -200.0)
 	await _pass_time(1.0)
 	machine.global_position = START + AHEAD
