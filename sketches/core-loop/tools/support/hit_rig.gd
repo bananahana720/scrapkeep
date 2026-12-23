@@ -40,9 +40,11 @@ const AWAY := Vector2(150.0, -150.0)
 const ARRIVE_S := 2.2
 # A steady turn: this many radians a second.
 const TURN := 0.6
-# A ball steered by hand never holds a turn: it swings this far to both sides of its way, once in so many seconds.
-const WEAVE_DEG := 35.0
-const WEAVE_S := 4.0
+# A ball steered by hand: it turns to a new heading, at most this far off its way, rolls straight for a while and turns again.
+const HAND_DEG := 40.0
+const HAND_TURN := 1.0
+const HAND_EASE_S := 0.15
+const HAND_STRAIGHT_S := Vector2(0.4, 1.6)
 # A player sees the mark, then steers for this long.
 const SEES_S := 0.2
 const STEERS_S := 0.4
@@ -60,6 +62,8 @@ var _ways: Array[Vector3] = []
 var _blows: Array[Dictionary] = []
 var _open := {}
 var _hurt := 0.0
+var _hand := {}
+var _rng := RandomNumberGenerator.new()
 
 
 func _init(game_ref) -> void:
@@ -67,7 +71,7 @@ func _init(game_ref) -> void:
 	game.events.player_hit.connect(func(amount, _source): _hurt += amount)
 
 
-# Every blow of one roll. `path` is past, at, turn or weave. `answer` is empty, "turns 45" or "speed by a third".
+# Every blow of one roll. `path` is past, at, turn or hand. `answer` is empty, "turns 45" or "speed by a third".
 func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 	var spec: Dictionary = KINDS[kind]
 	var tree: SceneTree = game.get_tree()
@@ -79,6 +83,8 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 	_ways.clear()
 	_blows = []
 	_open = {}
+	_hand = {"yaw": 0.0, "turn": 0.0, "to": 0.0, "rest": 0.0}
+	_rng.seed = hash([_tries, "hand"])
 	await _clear(tree)
 	var spin := 1.0 if _tries % 2 == 0 else -1.0
 	var ring := pace / TURN
@@ -110,8 +116,8 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 			var back := _back_on_the_way(ball, path, ring, spin)
 			heading = back
 			speed = pace
-			if path == "weave":
-				heading = Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(WEAVE_DEG) * cos(TAU * _tick / (WEAVE_S * _hz)))
+			if path == "hand":
+				heading = _steer_by_hand()
 		else:
 			var t := clampf((_tick - int(answering.from)) / (STEERS_S * _hz), 0.0, 1.0)
 			heading = Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(ANSWER_DEG) * float(answering.side) * t) if answer == "turns 45" else Vector3.RIGHT
@@ -237,6 +243,20 @@ func _back_on_the_way(ball: Vector3, path: String, ring: float, spin: float) -> 
 	var out := Vector3(ball.x, 0.0, ball.z - LINE_Z)
 	var r := out.normalized()
 	return (Vector3(-r.z, 0.0, r.x) * spin + r * clampf((ring - out.length()) * 0.1, -0.2, 0.2)).normalized()
+
+
+func _steer_by_hand() -> Vector3:
+	var off: float = _hand.to - _hand.yaw
+	var wants := signf(off) * HAND_TURN if absf(off) > 0.05 else 0.0
+	_hand.turn = lerpf(_hand.turn, wants, 1.0 - exp(-1.0 / (HAND_EASE_S * _hz)))
+	_hand.yaw += _hand.turn / _hz
+	if wants == 0.0:
+		_hand.rest -= 1.0 / _hz
+		if _hand.rest <= 0.0:
+			# To the other side of the way each time, so it does not leave the machines behind.
+			_hand.to = deg_to_rad(HAND_DEG) * _rng.randf_range(0.3, 1.0) * (-1.0 if _hand.yaw > 0.0 else 1.0)
+			_hand.rest = _rng.randf_range(HAND_STRAIGHT_S.x, HAND_STRAIGHT_S.y)
+	return Vector3.RIGHT.rotated(Vector3.UP, _hand.yaw)
 
 
 func _new_blow(body: Node3D, inside: float) -> Dictionary:
