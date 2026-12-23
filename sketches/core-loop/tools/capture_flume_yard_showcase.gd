@@ -93,7 +93,7 @@ func _make_ball() -> MeshInstance3D:
 func _setup_world() -> Camera3D:
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
-	env.background_mode = Environment.SKY
+	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
 	# Bright Flume canyon daylight (warm noon sun, crisp azure sky)
@@ -171,6 +171,12 @@ func _add_piece(stage: Node3D, glb: String, pos: Vector3, rot_y := 0.0) -> Node3
 	return n
 
 
+func _add_ball(stage: Node3D, pos: Vector3) -> void:
+	var ball := _make_ball()
+	ball.position = pos
+	stage.add_child(ball)
+
+
 func _run() -> void:
 	var cam := _setup_world()
 	var stage := Node3D.new()
@@ -180,7 +186,7 @@ func _run() -> void:
 		# 1. Bollard (5m, 30m, 150m)
 		_clear_stage(stage)
 		_add_piece(stage, "yard_bollard", Vector3.ZERO)
-		stage.add_child(_make_ball()).position = Vector3(2.4, 1.0, 0.0)
+		_add_ball(stage, Vector3(2.4, 1.0, 0.0))
 		await _shot(cam, Vector3(3.4, 2.2, -4.6), Vector3(0.3, 1.4, 0.0), "a_bollard_5m.png")
 		await _shot(cam, Vector3(14.0, 5.5, -26.0), Vector3(0.0, 1.4, 0.0), "a_bollard_30m.png")
 		await _shot(cam, Vector3(45.0, 16.0, -142.0), Vector3(0.0, 1.4, 0.0), "a_bollard_150m.png")
@@ -190,21 +196,21 @@ func _run() -> void:
 		_add_piece(stage, "yard_rope", Vector3(-2.6, 1.2, 2.0))
 		_add_piece(stage, "yard_rope_end", Vector3(0.0, 1.2, 2.0))
 		_add_piece(stage, "yard_rope_heap", Vector3(3.6, 0.0, 0.0))
-		stage.add_child(_make_ball()).position = Vector3(-4.2, 1.0, 0.5)
+		_add_ball(stage, Vector3(-4.2, 1.0, 0.5))
 		await _shot(cam, Vector3(0.5, 2.6, -5.2), Vector3(0.5, 0.7, 0.2), "a_ropes_5m.png")
 		await _shot(cam, Vector3(8.0, 6.0, -28.0), Vector3(0.5, 0.7, 0.2), "a_ropes_30m.png")
 
 		# 3. Mooring eye
 		_clear_stage(stage)
 		_add_piece(stage, "yard_mooring_eye", Vector3(0.0, 1.6, 0.5))
-		stage.add_child(_make_ball()).position = Vector3(2.4, 1.0, 0.0)
+		_add_ball(stage, Vector3(2.4, 1.0, 0.0))
 		await _shot(cam, Vector3(2.2, 2.0, -4.4), Vector3(0.2, 1.4, 0.0), "a_eye_5m.png")
 
 		# 4. Bank rib (+ curved wooden wall preview shell for contact check!)
 		_clear_stage(stage)
 		_add_piece(stage, "yard_bank_rib", Vector3(0.0, 0.85, 0.0))
 		_add_piece(stage, "yard_bank_rib_detail1", Vector3(0.0, 0.85, 0.0))
-		stage.add_child(_make_ball()).position = Vector3(2.2, 1.0, 0.0)
+		_add_ball(stage, Vector3(2.2, 1.0, 0.0))
 		await _shot(cam, Vector3(4.5, 3.6, 7.5), Vector3(-2.6, 2.5, 0.0), "a_rib_5m.png")
 		await _shot(cam, Vector3(14.0, 7.0, 26.0), Vector3(-2.6, 2.5, 0.0), "a_rib_30m.png")
 
@@ -218,7 +224,7 @@ func _run() -> void:
 		_add_piece(stage, "yard_mooring_eye", Vector3(0.0, 2.2, -20.6), PI)
 		for rz in [-2.0, -7.0, -12.0]:
 			_add_piece(stage, "yard_bank_rib", Vector3(-10.0, 0.85, rz), PI)
-		stage.add_child(_make_ball()).position = Vector3(3.0, 1.0, -2.5)
+		_add_ball(stage, Vector3(3.0, 1.0, -2.5))
 		await _shot(cam, Vector3(13.0, 6.2, 7.5), Vector3(-2.0, 2.2, -8.5), "a_batch_scene.png")
 
 	if _batch == "b" or _batch == "all":
@@ -226,7 +232,7 @@ func _run() -> void:
 		_clear_stage(stage)
 		_add_piece(stage, "yard_barge_lit", Vector3(0.0, 3.6, 0.0))
 		_add_piece(stage, "yard_barge_lit_detail1", Vector3(0.0, 3.6, 0.0))
-		stage.add_child(_make_ball()).position = Vector3(10.5, 1.0, -6.0)
+		_add_ball(stage, Vector3(10.5, 1.0, -6.0))
 		await _shot(cam, Vector3(6.5, 6.8, -14.5), Vector3(0.0, 5.2, 0.0), "b_barge_lit_5m.png")
 		await _shot(cam, Vector3(16.0, 12.0, -28.0), Vector3(0.0, 5.0, 0.0), "b_barge_lit_30m.png")
 		await _shot(cam, Vector3(28.0, 18.0, -54.0), Vector3(0.0, 4.8, 0.0), "b_barge_lit_60m.png")
@@ -235,7 +241,7 @@ func _run() -> void:
 		# 7. Split barge (front -Z view into open Room + radio glow!)
 		_clear_stage(stage)
 		_add_piece(stage, "yard_barge_split", Vector3(0.0, 0.0, 0.0))
-		stage.add_child(_make_ball()).position = Vector3(0.0, 1.0, -5.0)
+		_add_ball(stage, Vector3(0.0, 1.0, -5.0))
 		await _shot(cam, Vector3(0.6, 3.4, -10.5), Vector3(0.0, 1.9, 3.5), "b_barge_split_in.png")
 		await _shot(cam, Vector3(16.0, 11.0, -26.0), Vector3(0.0, 2.2, 0.0), "b_barge_split_30m.png")
 
@@ -245,7 +251,7 @@ func _run() -> void:
 		_add_piece(stage, "yard_crate_broken", Vector3(-3.0, 0.0, -4.0))
 		_add_piece(stage, "yard_drum", Vector3(3.0, 0.0, 0.0))
 		_add_piece(stage, "yard_drum_broken", Vector3(3.0, 0.0, -4.0))
-		stage.add_child(_make_ball()).position = Vector3(0.0, 1.0, -1.8)
+		_add_ball(stage, Vector3(0.0, 1.0, -1.8))
 		await _shot(cam, Vector3(0.0, 3.6, -9.8), Vector3(0.0, 1.0, -1.5), "b_stores_5m.png")
 		await _shot(cam, Vector3(10.0, 8.0, -28.0), Vector3(0.0, 1.0, -1.5), "b_stores_30m.png")
 
@@ -258,7 +264,7 @@ func _run() -> void:
 			var hr := wl.find_child("Half_R", true, false) as Node3D
 			if hl != null: hl.position.x -= 1.2
 			if hr != null: hr.position.x += 1.2
-		stage.add_child(_make_ball()).position = Vector3(0.0, 1.0, -6.2)
+		_add_ball(stage, Vector3(0.0, 1.0, -6.2))
 		await _shot(cam, Vector3(4.5, 3.0, -9.5), Vector3(0.0, 0.6, -1.5), "b_log_5m.png")
 
 		# 10. Full barge yard scene (2 bollards, 40 m tight rope, lit barge on it, bank with 3 ribs, crates, drums)
@@ -276,7 +282,7 @@ func _run() -> void:
 		_add_piece(stage, "yard_drum", Vector3(-4.2, 0.0, -9.2))
 		_add_piece(stage, "yard_rope_heap", Vector3(3.8, 0.0, -5.0))
 		_add_piece(stage, "wasteway_log", Vector3(-8.5, 0.0, -18.0), 0.35)
-		stage.add_child(_make_ball()).position = Vector3(5.2, 1.0, -12.0)
+		_add_ball(stage, Vector3(5.2, 1.0, -12.0))
 		await _shot(cam, Vector3(22.0, 14.0, 12.0), Vector3(-2.0, 3.2, -26.0), "b_yard_scene_30m.png")
 		await _shot(cam, Vector3(48.0, 28.0, 46.0), Vector3(-2.0, 3.0, -26.0), "b_yard_scene_150m.png")
 
