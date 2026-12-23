@@ -61,6 +61,7 @@ func _initialize() -> void:
 	_ball()
 	_rack()
 	_ends()
+	_sign()
 	quit(t.verdict())
 
 
@@ -77,6 +78,16 @@ func _stand() -> Array:
 	root.add_child(run)
 	run.setup(ctx, ROW, true)
 	return [run, pieces, ctx]
+
+
+func _sign() -> void:
+	var made := _stand()
+	var rack := Vector2(ROW.rack[0], ROW.rack[1])
+	var at: Vector3 = made[0].sign_place()
+	t.check("(e) a sign stands beside the hump's foot, clear of the ramp", absf(Vector2(at.x, at.z).distance_to(rack) - sqrt(74.0)) < 0.01, str(at))
+	t.check("(e) a ball there still has the ramp ahead", made[0].before_hump(at))
+	t.check("(e) one on the far side has not", not made[0].before_hump(Vector3(2.0 * rack.x - at.x, at.y, 2.0 * rack.y - at.z)))
+	_drop(made)
 
 
 func _go(run, seconds: float, hz := Engine.physics_ticks_per_second) -> void:

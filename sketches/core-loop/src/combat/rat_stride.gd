@@ -1,6 +1,7 @@
 extends "res://src/combat/planted_stride.gd"
 
 const SOLES := [Vector3(-0.46, -1.5, 0.04), Vector3(0.46, -1.5, 0.04)]
+const KICK_RATE := 13.0
 
 var ears := Transform3D.IDENTITY
 var bank := 0.0
@@ -12,6 +13,7 @@ var _claws: MeshInstance3D
 var _pair: PawPair
 var _last := Vector3.INF
 var _loaded := false
+var _kicked := 0.0
 
 
 func _init(root: Node3D, boot: Mesh, claws: MeshInstance3D) -> void:
@@ -62,6 +64,16 @@ func pose(delta: float, at: Vector3, running: bool, brace: float, trail: float, 
 		shoulders = Transform3D(Basis(Vector3.BACK, bank * 1.12) * Basis(Vector3.UP, 0.44 * twist), weight)
 		hips = Transform3D(Basis(Vector3.UP, -0.20 * twist) * Basis(Vector3.RIGHT, -0.04 * dip), Vector3.ZERO)
 		ears = Transform3D(Basis(Vector3.BACK, 0.28 * roll) * Basis(Vector3.RIGHT, -0.44 * dip), Vector3.DOWN * 0.15 * dip)
+
+
+# Both legs tread the air in turn.
+func kick(delta: float, amount: float) -> void:
+	_loaded = true
+	_kicked += delta
+	for index in 2:
+		var beat := sin(_kicked * KICK_RATE + index * PI)
+		_place(index, SOLES[index] + Vector3(0.0, 0.2 + 0.2 * beat, 0.6 * beat) * amount, beat * amount)
+	_reach(sin(_kicked * KICK_RATE) * amount)
 
 
 func _reach(swing: float) -> void:

@@ -1151,8 +1151,6 @@ func _snap_hud_bounds(extra: Array[String] = []) -> Dictionary:
 			pieces.append({"name": "launch_card", "band": "top", "rect": card_rect})
 	elif top_rects.size() >= 1 and top_rects[0] is Rect2 and (top_rects[0] as Rect2).has_area() and card_showing:
 		pieces.append({"name": "heading", "band": "top", "rect": top_rects[0] as Rect2})
-	if top_rects.size() >= 2 and top_rects[1] is Rect2 and (top_rects[1] as Rect2).has_area():
-		pieces.append({"name": "status", "band": "top", "rect": top_rects[1] as Rect2})
 	var boss_plate_active := false
 	var boss_plate_rect := Rect2()
 	if hud.boss_plate != null and is_instance_valid(hud.boss_plate) and hud.boss_plate.is_inside_tree() and hud.boss_plate.is_visible_in_tree():
@@ -1160,14 +1158,14 @@ func _snap_hud_bounds(extra: Array[String] = []) -> Dictionary:
 		if boss_plate_rect.has_area():
 			boss_plate_active = true
 			pieces.append({"name": "plate", "band": "top", "rect": boss_plate_rect})
-	elif top_rects.size() >= 3 and top_rects[2] is Rect2 and (top_rects[2] as Rect2).has_area():
-		pieces.append({"name": "plate", "band": "top", "rect": top_rects[2] as Rect2})
+	elif top_rects.size() >= 2 and top_rects[1] is Rect2 and (top_rects[1] as Rect2).has_area():
+		pieces.append({"name": "plate", "band": "top", "rect": top_rects[1] as Rect2})
 	var toast_text := String(hud.toast_on_screen()) if hud.has_method("toast_on_screen") else ""
 	var toast_rects: Array = raw_rects.get("toasts", [])
 	if not toast_text.is_empty() and toast_rects.size() >= 1 and toast_rects[0] is Rect2 and (toast_rects[0] as Rect2).has_area():
 		pieces.append({"name": "toast", "band": "toasts", "rect": toast_rects[0] as Rect2})
 	var bottom_rects: Array = raw_rects.get("bottom", [])
-	var bottom_names: Array[String] = ["ability_bar", "health", "speed", "cogs", "chain_counter"]
+	var bottom_names: Array[String] = ["ability_bar", "health", "cogs", "chain_counter"]
 	for i in bottom_rects.size():
 		if not (bottom_rects[i] is Rect2):
 			continue
@@ -1176,7 +1174,7 @@ func _snap_hud_bounds(extra: Array[String] = []) -> Dictionary:
 			continue
 		if i == 0 and hud.ability_bar != null and not hud.ability_bar.is_visible_in_tree():
 			continue
-		if i == 4:
+		if i == 3:
 			var chain_showing: bool = hud.chain_counter != null and hud.chain_counter.is_visible_in_tree() and (not hud.chain_counter.has_method("showing") or bool(hud.chain_counter.showing()))
 			if not chain_showing:
 				continue

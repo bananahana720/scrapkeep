@@ -6,6 +6,7 @@ const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Events := preload("res://src/core/game_events.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
 
 var t := T.new("dam_ride_test")
@@ -64,8 +65,12 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> vo
 	await physics_frame
 	var z := 540.0 if idle else (544.0 if matrix else 581.0)
 	var at: Vector3 = terrain.drop_point(lane, z, player.tuning.RADIUS + 0.05)
-	player.reset_to(at, Vector3.BACK * speed)
 	game.flow.unseal()
+	# Off it goes just before the water comes, or the water takes it from rest.
+	for i in floori(DamRide.STILL * hz) - 2:
+		player.reset_to(at)
+		await physics_frame
+	player.reset_to(at, Vector3.BACK * speed)
 	if matrix:
 		_seed_lanes(terrain)
 	writes = 0

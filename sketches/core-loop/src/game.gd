@@ -154,7 +154,6 @@ const MENU_STEPS := 4
 const MENU_MODULES_FRAMES_APART := 2
 
 
-const RESTART_HOLD := 0.5
 const GATE_OUT := 34.0
 const GATE_UP := 12.0
 const HIT_STOP_MIN := 0.035
@@ -247,8 +246,6 @@ var _settings_store
 
 var _pause_toggled := false
 var _notes_held := false
-var _restart_held := 0.0
-var _restart_latched := false
 var summary_latched := false
 var _dead_c_latched := false
 var _hit_stopped := false
@@ -1762,7 +1759,6 @@ func _process(delta: float) -> void:
 	_step_menu_modules_later()
 	if not _gameplay_ready:
 		return
-	step_restart_hold(delta, Input.is_action_pressed("cl_retry"))
 	step_stick_look(delta)
 
 
@@ -1786,31 +1782,6 @@ func stick_on_target() -> bool:
 func apply_look() -> void:
 	if camera != null:
 		camera.apply_look_settings(settings_store())
-
-
-func step_restart_hold(delta: float, r_down: bool) -> void:
-	if not r_down:
-		_restart_latched = false
-	if r_down and not flow.in_play():
-		_restart_latched = true
-	if not flow.in_play() or not r_down or _restart_latched:
-		_restart_held = 0.0
-		return
-	if flow.store != null and flow.state == flow.LAP:
-		_restart_held = 0.0
-		return
-	_restart_held += delta
-	if _restart_held >= RESTART_HOLD:
-		_restart_held = 0.0
-		_restart_latched = true
-		if flow.store != null:
-			flow.new_run()
-		else:
-			flow.retry_stage()
-
-
-func restart_hold_fraction() -> float:
-	return clampf(_restart_held / RESTART_HOLD, 0.0, 1.0)
 
 
 func aim_along(from: Vector3, forward: Vector3) -> Dictionary:
@@ -2105,11 +2076,26 @@ func gate_pilot() -> Resource:
 
 
 func gate_label() -> String:
+	var waits: Resource = flow.waiting_pilot()
+	if waits != null:
+		return "Continue as %s" % waits.display_name
 	var def := gate_pilot()
 	return "Launch as %s" % def.display_name if def != null and def.display_name != "" else "Launch"
 
 
-func launch_from_gate() -> void:
+# The way out of Camp: back into the run that waits, or into a new one. The gate throws whoever is `thrown`,
+# everybody else rolls on as they are.
+func launch_from_gate(thrown: bool) -> void:
+	var wind := _fire_gate if thrown else _roll_out
+	var waiting: Dictionary = flow.saved_run()
+	if not waiting.is_empty():
+		launch_take.live = _take_live()
+		launch_take.destination(ctx.stages.of(int(waiting["stage"])))
+		launch_take.play(func():
+			if flow.state_name() == "title":
+				screens.stop_walk_for_launch()
+				_run_play_action("resume"), wind, _dam_drawn)
+		return
 	var def := gate_pilot()
 	if def == null or screens.prologue_due():
 		flow.press_start()
@@ -2121,7 +2107,7 @@ func launch_from_gate() -> void:
 			return
 		screens.stop_walk_for_launch()
 		_begin_opening()
-		flow.launch_from_title(def), _fire_gate, _dam_drawn, _first_ground_ready)
+		flow.launch_from_title(def), wind, _dam_drawn, _first_ground_ready)
 
 
 func _fire_gate() -> void:
@@ -2133,6 +2119,12 @@ func _fire_gate() -> void:
 	camp_hub.gate.fire()
 	player.set_frozen(false)
 	player.set_velocity_now(out * maxf(GATE_OUT, player.planar_velocity().length()) + Vector3.UP * GATE_UP)
+	_launch_whoosh()
+
+
+# The player keeps the ball in hand until the picture covers it.
+func _roll_out() -> void:
+	camp_hub.set_prompts_visible(false)
 	_launch_whoosh()
 
 
@@ -2649,7 +2641,7 @@ func screen_key(key: int) -> bool:
 					screens.latch_pressed()
 				return true
 			if flow.supper_due:
-				if key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+				if key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] and screens.accepts_yet():
 					flow.go_to_supper()
 				return true
 			if key == KEY_K or key == KEY_ESCAPE:

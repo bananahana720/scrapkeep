@@ -200,6 +200,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 
 func reset_for_pool() -> void:
 	super.reset_for_pool()
+	_words = BodyWords.new()
 	if _boots != null:
 		_boots.reset()
 	state = State.CHASE
@@ -1035,6 +1036,17 @@ func _vault_tilt() -> float:
 	if not (_vaulting and state == State.LUNGE) or _dead:
 		return 0.0
 	return lerpf(deg_to_rad(24.0), deg_to_rad(-28.0), clampf(_clock / VAULT_FLIGHT, 0.0, 1.0))
+
+
+func _dangle(delta: float) -> void:
+	if _mesh == null:
+		return
+	_words.tell(get("machine"), "hang")
+	var face := global_basis.transposed() * _flat_to_ball()
+	if face.length_squared() > 0.0001:
+		_mesh.rotation.y = lerp_angle(_mesh.rotation.y, atan2(-face.x, -face.z), 1.0 - exp(-6.0 * delta))
+	if _boots != null:
+		_boots.kick(delta, EnemyMotion.motion_scale)
 
 
 # The head tilts to the side it will jump to and one leg takes the weight. In

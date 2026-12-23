@@ -124,6 +124,13 @@ static func built(kind_name: String) -> bool:
 	return enabled and kind_name in BUILT
 
 
+# What a machine of this kind falls into: a scene with one named mesh for each part. Null if it stands in
+# another body or has no such file.
+static func parts_scene(kind_name: String) -> PackedScene:
+	var path := DIR + kind_name + "_parts.glb"
+	return load(path) if built(kind_name) and ResourceLoader.exists(path) else null
+
+
 # feet is the height of the ground in the parent's space.
 static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) -> Node3D:
 	var row := stock(kind_name)
@@ -191,12 +198,14 @@ static func stock(kind_name: String) -> Dictionary:
 		row.poses["hang" + LEFT] = _flailing(row, -1.0)
 	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
 	built_scene.free()
-	var loose := (load(DIR + kind_name + "_parts.glb") as PackedScene).instantiate()
-	for piece in table.breaks:
-		var part := loose.find_child(piece.name, true, false) as MeshInstance3D
-		row.pieces[piece.name] = {"mesh": part.mesh, "bone": piece.bone, "weight": piece.weight, "rolls": piece.rolls, "tool": piece.tool,
-			"heart": Vector3(piece.heart[0], piece.heart[1], piece.heart[2])}
-	loose.free()
+	var parts_file := parts_scene(kind_name)
+	if parts_file != null:
+		var loose := parts_file.instantiate()
+		for piece in table.breaks:
+			var part := loose.find_child(piece.name, true, false) as MeshInstance3D
+			row.pieces[piece.name] = {"mesh": part.mesh, "bone": piece.bone, "weight": piece.weight, "rolls": piece.rolls, "tool": piece.tool,
+				"heart": Vector3(piece.heart[0], piece.heart[1], piece.heart[2])}
+		loose.free()
 	_stock[kind_name] = row
 	return row
 
@@ -414,7 +423,7 @@ func _upright() -> Transform3D:
 # and hangs over the ground in the middle, so the machine goes down by that gap too.
 func _stand_on_ground(delta: float) -> void:
 	var want := Vector3.UP
-	if enemy.is_on_floor():
+	if enemy.is_on_floor() and not enemy.hangs:
 		want = enemy.get_floor_normal()
 		var steep := want.angle_to(Vector3.UP)
 		if steep > TILT_MAX:

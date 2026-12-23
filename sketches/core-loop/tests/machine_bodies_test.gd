@@ -103,6 +103,7 @@ func _run() -> void:
 	for kind in ["chaser", "lobber"]:
 		await _faces_alike(kind)
 		await _stands_on_a_slope(kind)
+	await _held_in_the_air()
 	await _all_move()
 	await _throw()
 	await _interrupted()
@@ -146,6 +147,10 @@ func _comes_apart(kind: String) -> void:
 	var enemy := await _spawn(kind)
 	var machine = enemy.machine
 	var whole: Array = machine.parts()
+	var fallen := MachineBody.parts_scene(kind).instantiate()
+	_t.check("%s has a scene with a mesh for each of its parts" % kind,
+		whole.all(func(part): return fallen.find_child(part.name, true, false) is MeshInstance3D))
+	fallen.free()
 	_t.check("%s breaks into big parts, a tool among them" % kind,
 		whole.size() >= 4 and whole.any(func(part): return part.tool), str(whole.map(func(part): return part.name)))
 	var near := true
@@ -174,6 +179,25 @@ func _answers(kind: String) -> void:
 	_t.check("%s has every pose it is asked for" % kind, missing.is_empty(), str(missing))
 	_t.check("%s says so when it has no such pose" % kind, not machine.answer("no such pose"))
 	machine.answer("")
+	enemy.free()
+
+
+# On a magnet or a perch it kicks and hangs as it is held. Let go, it stands as before.
+func _held_in_the_air() -> void:
+	_t.check("a kind without a machine has no parts scene", MachineBody.parts_scene("no such kind") == null)
+	var enemy := await _spawn("chaser")
+	var at := enemy.global_position + Vector3.UP * 8.0
+	var lean := Basis(Vector3.BACK, deg_to_rad(25.0))
+	var clips := {}
+	for i in 90:
+		enemy.hang(at, lean, 1.0 / Engine.physics_ticks_per_second)
+		await physics_frame
+		clips[enemy.machine.clip] = true
+	_t.check("a held chaser kicks to both sides", clips.has("hang") and clips.has("hang" + MachineBody.LEFT), str(clips.keys()))
+	_t.near("it leans as it is held", rad_to_deg(enemy.machine.global_basis.y.angle_to(lean.y)), 0.0, 1.0)
+	enemy.unhang(Vector3.ZERO)
+	await _frames(180)
+	_t.check("let go, it no longer kicks", not String(enemy.machine.clip).begins_with("hang"), enemy.machine.clip)
 	enemy.free()
 
 

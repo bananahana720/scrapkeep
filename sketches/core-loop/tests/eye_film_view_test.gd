@@ -142,7 +142,7 @@ func _physics_process(_delta: float) -> bool:
 				_report("slot jammed", words.get("line") == "jammed", "line %s" % words.get("line"))
 				_game.hud.ability_bar.set_piece = true
 				var dim: Dictionary = _film.view_truth()["slots"]
-				_report("slot dimmed", dim.get("weapon") == "dimmed-for-set-piece", "weapon %s" % dim.get("weapon"))
+				_report("slot away", dim.get("weapon") == "away-for-set-piece", "weapon %s" % dim.get("weapon"))
 				_game.hud.ability_bar.set_piece = false
 				return _finish()
 	return false
