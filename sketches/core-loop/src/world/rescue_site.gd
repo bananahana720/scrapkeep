@@ -167,10 +167,11 @@ class Cage extends "res://src/world/device.gd":
 				_shell.add_child(child)
 		add_child(_shell)
 
-	# The drawn parts of the cage itself: what a hit breaks up.
+	# The drawn parts of the cage itself: what a hit breaks up. An effect drawn over it, such as
+	# the shower of a rescue just made, is a script of its own and not a part.
 	func _solid_views() -> Array:
 		return _shell.find_children("*", "MeshInstance3D", true, false).filter(func(view: MeshInstance3D):
-			return view.mesh != null and view.is_visible_in_tree() \
+			return view.mesh != null and view.is_visible_in_tree() and view.get_script() == null \
 				and not [_pilot, _scarf, _seal].any(func(other): return other != null and (view == other or other.is_ancestor_of(view))))
 
 	# The model's parts are one mesh each and come apart here; a bar built in code is one piece.
