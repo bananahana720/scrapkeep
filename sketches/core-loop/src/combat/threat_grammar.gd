@@ -68,6 +68,9 @@ const FINE_UNDERLAY := 0.045
 const FINE_RAIL_HALF := 0.026
 const FINE_TOOTH := 0.32
 const FINE_RANGE := 55.0
+const HATCH_GAP := 0.17
+const HATCH_LEAN := 0.24
+const HATCH_HALF := 0.34
 const UNDERLAY_ALPHA := 1.0
 const TOOTH_STEP := 2.6
 const TOOTH_MIN := 8
@@ -708,11 +711,13 @@ static func _fine_sweep(d: Dictionary, out: Array, front: Dictionary, sweep: flo
 	if d.get("outline_only", false):
 		# The next cut is committed, but the floor still belongs to the moving edge.
 		rim.append_array(_spoke(c, angle, r_in, r_out, FINE_EDGE * 0.5))
+		_hatched(d, out, angle, end, 0.42)
 		out.append(_mark("outline", "motion", Color(tone, 0.48), rim))
 		return
 	# Roll the warning back with the live edge, leaving clear ground behind it.
 	var veil := _arc(d, r_in, r_out, angle, end)
 	out.append(_mark("ahead", "motion", Color(tone, 0.145 if charging else 0.064), veil, {"ornament": true}))
+	_hatched(d, out, angle, end, 0.8)
 	out.append(_mark("outline", "motion", Color(tone, 0.44 if charging else 0.22), rim))
 	out.append(_mark("margin", "motion", Color(tone, 0.16 * alpha), _spoke(c, angle, r_in, r_out, WAVE_EDGE), {"ornament": true}))
 	out.append(_mark("front", "motion", Color(tone, alpha), _spoke(c, angle, r_in, r_out, FINE_EDGE * 0.5), front))
@@ -734,6 +739,40 @@ static func _fine_sweep(d: Dictionary, out: Array, front: Dictionary, sweep: flo
 		fins.append(_at(c, lerpf(angle, end, tooth + 0.035), r_out))
 		fins.append(_at(c, lerpf(angle, end, tooth + 0.026), r_out - depth))
 	out.append(_mark("chevrons", "motion", Color(tone, alpha), fins, {"along": sweep}))
+
+
+# Slanted bars with a dark rim over the ground a sweep will still cross. On ground of the danger's
+# own colour they tell the dangerous side by shape alone; clear ground has none.
+static func _hatched(d: Dictionary, out: Array, from: float, to: float, alpha: float) -> void:
+	if not d.has("hatched"):
+		return
+	out.append(_mark("hatch_under", "motion_under", Color(Palette.CHARCOAL, 0.75 * alpha), _hatch(d, from, to, 0.14), {"ornament": true}))
+	out.append(_mark("hatch", "motion", Color(bright(d["tone"]), alpha), _hatch(d, from, to, 0.0), {"ornament": true}))
+
+
+# The bars belong to the strip, not to the edge: they stand still and are eaten up as it comes.
+static func _hatch(d: Dictionary, from: float, to: float, grow: float) -> PackedVector3Array:
+	var tris := PackedVector3Array()
+	var c: Vector3 = d["centre"]
+	var r_out: float = d["r_out"]
+	var r_in := minf(maxf(float(d["r_in"]), r_out * 0.3), r_out)
+	var sweep := signf(to - from) if to != from else 1.0
+	var span := absf(float(d["a1"]) - float(d["a0"]))
+	var left := absf(to - from)
+	for bar in range(-ceili(HATCH_LEAN / HATCH_GAP), ceili(span / HATCH_GAP)):
+		var last: Array = []
+		for i in 9:
+			var r := lerpf(r_in, r_out, i / 8.0)
+			var half := (HATCH_HALF + grow) / r
+			# Counted back from the far end, so they do not slide along with the edge.
+			var at := (bar + 0.5) * HATCH_GAP + HATCH_LEAN * i / 8.0
+			var near := clampf(at + half, 0.0, left)
+			var far := clampf(at - half, 0.0, left)
+			var here := [_at(c, to - sweep * near, r), _at(c, to - sweep * far, r)]
+			if not last.is_empty() and (near > far or last[2]):
+				tris.append_array([last[0], here[0], last[1], last[1], here[0], here[1]])
+			last = here + [near > far]
+	return tris
 
 
 static func _projectile(d: Dictionary, motion: bool, out: Array) -> void:
