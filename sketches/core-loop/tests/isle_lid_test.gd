@@ -33,6 +33,7 @@ class Ground extends Bowl:
 
 
 func _run() -> void:
+	t.suite = "isle_lid_test"
 	physics_interpolation = false
 	var rate := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:

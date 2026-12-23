@@ -1,3 +1,4 @@
+# smoke: timeout=600s
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")

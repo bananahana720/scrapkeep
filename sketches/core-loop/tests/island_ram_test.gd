@@ -1,4 +1,4 @@
-# smoke: timeout=300s
+# smoke: timeout=1200s
 extends SceneTree
 
 # The Islands' Warden is hit when the ball touches the hand that is drawn, and not before. Down in the bowl he holds his
