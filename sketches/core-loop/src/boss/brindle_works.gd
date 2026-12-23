@@ -27,9 +27,17 @@ const CUT_MAX_S := 5.0
 const BANK_SPAN := TAU / 3.0
 const PATIENCE := 45.0
 # The machine itself reminds an idle player at 20 s. Only when that did not help is the player stuck.
-# The clock stands still while a mark warns, and the later phases warn far more often, so their waits are shorter.
+# In the crane phase that is plain time. In the later ones the clock stands still while a mark warns, and they
+# warn far more often, so their waits are shorter.
 const STUCK_S := [30.0, 30.0, 15.0, 15.0, 30.0]
 const VENT_NEAR := 8.0
+const SHOW_AT := 0.4
+const SHOW_S := 1.9
+const FLARE_S := 0.35
+const SWALLOW_S := 1.2
+const FIRE_LOW := 0.12
+const FIRE_HANG := 0.6
+const FIRE_FLARE := 1.4
 const QUOTAS := [0, 4, 4, 4]
 const WALL_NEAR := 5.0
 const LAMP_BOW := Vector3(0.0, 5.1, -6.2)
@@ -69,6 +77,8 @@ var reminders := 0
 var _burst: Callable
 var _idle := 0.0
 var _since_gain := 0.0
+var _age := 0.0
+var _since_fed := INF
 var _patience := INF
 var _audio
 var _mouth: Node3D
@@ -158,6 +168,8 @@ func enter(phase: int) -> void:
 	if phase == 3 and _lighting != null:
 		_lighting.fit_crash_plates(QUOTAS[phase])
 	_since_gain = 0.0
+	_age = 0.0
+	_since_fed = INF
 	_patience = STUCK_S[phase]
 	if _mouth != null:
 		_mouth.basis = Basis(Vector3.RIGHT, -PI * 0.5)
@@ -177,6 +189,8 @@ func score(phase: int, at: Vector3, part := "cockpit") -> void:
 		return
 	hits += 1
 	_since_gain = 0.0
+	if phase == 1:
+		_since_fed = 0.0
 	if phase in [1, 3] and _lighting != null:
 		_lighting.fracture(hits)
 	if phase == 3:
@@ -500,6 +514,8 @@ func shed_case(at: Vector3) -> bool:
 
 
 func cooling(dt: float, phase: int, ball: Vector3) -> void:
+	_age += dt
+	_since_fed += dt
 	if _river != null:
 		_river.chair.travel(ball, get_viewport().get_camera_3d(), dt)
 	if phase == 1 or phase == 3:
@@ -601,8 +617,21 @@ func horn(at: Vector3) -> void:
 		_audio.play_at("boss_attack_telegraphed", at, 1.0, 0.72, "SFX", "tele_charge_wall")
 
 
+# The furnace mouth is the goal of the crane phase. It shows its fire while the view is on the ship, stands
+# open while a load hangs, flares once when it swallows one and shuts on it.
 func exposed() -> bool:
-	return returning() or not loads[0].is_dead() or not loads[1].is_dead()
+	if _since_fed < SWALLOW_S:
+		return _since_fed < FLARE_S
+	return returning() or not loads[0].is_dead() or not loads[1].is_dead() or (_age >= SHOW_AT and _age < SHOW_AT + SHOW_S)
+
+
+# How hard it burns: 1 with a load on the ball's rope or in the air.
+func fire() -> float:
+	if _since_fed < SWALLOW_S:
+		return FIRE_FLARE if _since_fed < FLARE_S else FIRE_LOW
+	if returning() or loads.any(func(l): return l.hooked and not l.is_dead()):
+		return 1.0
+	return FIRE_HANG if exposed() else FIRE_LOW
 
 
 func returning() -> bool:

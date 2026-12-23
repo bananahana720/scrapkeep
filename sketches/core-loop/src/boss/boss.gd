@@ -375,7 +375,7 @@ func advance(delta: float) -> void:
 	arena.step(clock)
 	var focus: Node3D = works.nearest(ball, phase) if phase < 3 else (scooter if phase == 4 else ship.hull)
 	works.nudge(delta, focus, phase_clock)
-	if _open_to_gain():
+	if _open_to_gain() or (phase == 1 and _up_and_fighting()):
 		works.no_gain(delta)
 	works.cooling(delta, phase, ball)
 	_step_vents(ball)
@@ -2470,7 +2470,7 @@ func _present_opening(delta: float) -> void:
 		_last_open = clock
 	var seconds := maxf(stagger_left(), float(_charge.timer) if stunned() else 0.0)
 	ship.step_cockpit(open, chunk_cracked(), seconds, delta)
-	arena.step_lighting(phase, works.exposed() if phase == 1 else charge_coming(), delta)
+	arena.step_lighting(phase, works.exposed() if phase == 1 else charge_coming(), delta, works.fire() if phase == 1 else -1.0)
 
 
 func plate_reading() -> Dictionary:
@@ -2480,7 +2480,11 @@ func plate_reading() -> Dictionary:
 
 # Whether the player could gain something now: not while he is down, turns to the next phase or warns.
 func _open_to_gain() -> bool:
-	return not (_in_transition() or stunned() or staggered() or active_hazards().any(func(h): return not h.is_live()))
+	return _up_and_fighting() and not active_hazards().any(func(h): return not h.is_live())
+
+
+func _up_and_fighting() -> bool:
+	return not (_in_transition() or stunned() or staggered())
 
 
 func charge_coming() -> bool:
