@@ -16,10 +16,13 @@ const Augments := preload("res://src/movement/augments.gd")
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
+const WardenSolid := preload("res://src/combat/warden_solid.gd")
 
 signal counter_hit(amount: float, shove: Vector3)
 
 const HALF_HEIGHT := 1.6
+# How long his finished body lies after his death. His own row may ask for another time with "lies_s".
+const LIES_S := 8.0
 const RADIUS := 2.8
 const DEFAULT_REACH := 30.0
 const PULSE_CYCLE := 6.0
@@ -98,6 +101,8 @@ var home := Vector3.ZERO
 var mount_velocity := Vector3.ZERO
 var shrugs := 0
 var harpoon_anchor := false
+# The attack row of the blow that lands, when a fight has blows of its own.
+var landed_attack := ""
 
 var _pulse_clock := 0.0
 var _lost_peak := 0
@@ -349,6 +354,8 @@ func _physics_process(delta: float) -> void:
 	_pose(delta)
 	if _frozen_tick != Engine.get_physics_frames():
 		_step_encounter(delta)
+	if _solid != null:
+		_solid.follow()
 
 
 # The open core and park machinery keep stage time even while a hit holds the pose.
@@ -368,7 +375,7 @@ func _step_encounter(delta: float) -> void:
 	_step_posture(delta)
 	if family == Roster.SWARM and not _machine_runs():
 		_step_guard(delta)
-	if not (_is_mounted_dam() or _is_mounted_flume()):
+	if not (_is_mounted_dam() or _is_mounted_flume() or _is_moored_isle()):
 		_step_pulse(delta, inside)
 	_step_shrug(delta)
 	_step_slag(delta)
@@ -406,6 +413,15 @@ func _is_mounted_dam() -> bool:
 
 func _is_mounted_flume() -> bool:
 	return spec.get("park_landmark", false) and variant == "meltdown"
+
+
+# A fight whose blows are none of the called ones offers no call.
+func takes_calls() -> bool:
+	return not _is_moored_isle()
+
+
+func _is_moored_isle() -> bool:
+	return spec.get("park_landmark", false) and mounting == "under_island"
 
 
 func in_slag(point: Vector3) -> bool:
@@ -594,6 +610,8 @@ func _kind_driver():
 		return preload("res://src/combat/warden_flume.gd").new()
 	if _is_mounted_dam():
 		return preload("res://src/combat/warden_dam.gd").new()
+	if _is_moored_isle():
+		return preload("res://src/combat/warden_islands.gd").new()
 	var path := _driver_path(family)
 	if not ResourceLoader.exists(path):
 		return null
@@ -876,7 +894,7 @@ static func pulse_cycle(at_stage := 0) -> float:
 
 
 func chunk_count() -> int:
-	return 3 if _is_mounted_dam() or _is_mounted_flume() else BossPosture.CHUNKS
+	return 3 if _is_mounted_dam() or _is_mounted_flume() or _is_moored_isle() else BossPosture.CHUNKS
 
 
 func chunks_lost() -> int:
@@ -965,8 +983,24 @@ func _exit_tree() -> void:
 			lane["node"].queue_free()
 
 
+var _drum: CollisionShape3D
+var _solid: WardenSolid
+
+
+# The picture brings its bones, and the solid body takes their shape. Without a picture it is the plain drum again.
+func wear_solid(skeleton: Skeleton3D) -> void:
+	if _solid != null:
+		_solid.release()
+		_solid = null
+		_drum.disabled = false
+	if WardenSolid.fits(mounting, skeleton):
+		_solid = WardenSolid.new(self, mounting, skeleton)
+		_drum.disabled = true
+
+
 func _build_body() -> void:
 	var shape := CollisionShape3D.new()
+	_drum = shape
 	var cylinder := CylinderShape3D.new()
 	cylinder.radius = RADIUS
 	cylinder.height = HALF_HEIGHT * 2.0
@@ -1128,6 +1162,10 @@ func posture() -> float:
 
 func staggered() -> bool:
 	return _posture.staggered
+
+
+func laid_open() -> bool:
+	return staggered() or (mount_driver != null and mount_driver.has_method("laid_open") and mount_driver.laid_open())
 
 
 func stagger_left() -> float:
@@ -1357,6 +1395,16 @@ func _posture_signature() -> Array:
 func _publish_posture(before: Array) -> void:
 	if fleet != null and _posture_signature() != before:
 		fleet.events().posture_changed.emit(self, _posture.posture, _posture.staggered)
+
+
+# A Warden whose row lets him lie for no time leaves nothing behind.
+func shed_shell() -> void:
+	if lies_seconds() > 0.0:
+		super.shed_shell()
+
+
+func lies_seconds() -> float:
+	return float(spec.get("lies_s", LIES_S))
 
 
 func take_damage(_amount: float) -> float:

@@ -99,7 +99,7 @@ const OVER_UNTIL := 0.8
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
-const MOUNT_ROWS := ["ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
+const MOUNT_ROWS := ["ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 
 var game
 var objective_id := ""
@@ -1112,7 +1112,8 @@ func _job_place() -> Vector3:
 	if next.is_finite():
 		return next
 	if flow.sealed and is_instance_valid(flow.warden):
-		return flow.warden.global_position
+		# Where a mast would be taken for a part of the fight, only the lamp on the screen shows the way.
+		return Vector3.INF if flow.warden.get_meta("hides_goal_mast", false) else flow.warden.global_position
 	return game.beacon.global_position if game.beacon != null else Vector3.INF
 
 
