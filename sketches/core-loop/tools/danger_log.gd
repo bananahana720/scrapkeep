@@ -389,7 +389,7 @@ func _on_blow(blow: Dictionary) -> void:
 	var ball: Vector3 = player.ball_position()
 	var row := {"attack": _name(id), "id": id, "by": source, "boss": _is_boss(id, source),
 		"planned": snappedf(blow.get("planned", blow.amount), 0.01), "hot": float(blow.get("factor", 1.0)) > 1.0,
-		"scaled": snappedf(float(blow.get("planned", blow.amount)) * float(blow.get("factor", 1.0)), 0.01), "lost": snappedf(blow.get("lost", 0.0), 0.01),
+		"scaled": snappedf(float(blow.get("planned", blow.amount)) * float(blow.get("factor", 1.0)), 0.01), "lost": snappedf(blow.get("hull", 0.0), 0.01),
 		"armoured": snappedf(blow.get("armoured", 0.0), 0.01), "speed": snappedf(player.planar_velocity().length(), 0.1),
 		"at": _spot(ball), "hp": snappedf(_game.run.hp, 0.1), "max": snappedf(_game.run.max_hp, 0.1),
 		"big": blow.get("marked", false), "in_mark": not mark.is_empty()}

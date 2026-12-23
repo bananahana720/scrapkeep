@@ -142,6 +142,7 @@ func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 	_ctx = ctx
 	var next_world: int = ctx.stages.world_of(stage)
 	preload("res://src/presentation/smoke_column.gd").enter_stage(ctx, stage)
+	preload("res://src/presentation/crack_light.gd").enter_stage(ctx, stage)
 	if is_instance_valid(_shallows):
 		_shallows.clear()
 	_shallows = null

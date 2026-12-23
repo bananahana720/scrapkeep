@@ -63,7 +63,8 @@ func _loose() -> void:
 	_side = -_side
 	_mark(ball)
 	_mark(ball + run * WARN + ahead.cross(Vector3.UP) * BESIDE * _side)
-	_fact(CREAK, ball)
+	if _warden.fleet != null:
+		_warden.fleet.events().world_fact.emit(CREAK, ball)
 
 
 func _mark(at: Vector3) -> void:
@@ -104,15 +105,11 @@ func _land(fall: Dictionary) -> void:
 			_warden.deal_big_hit(rock_push(target.planar_velocity().normalized()))
 		fall["ring"].queue_free()
 	_rig.shatter_rock(fall["rock"])
-	_fact(FACT, fall["at"])
+	if _warden.fleet != null:
+		_warden.fleet.events().world_fact.emit(FACT, fall["at"])
 
 
 func _drop_nodes(fall: Dictionary) -> void:
 	for key in ["ring", "rock"]:
 		if is_instance_valid(fall[key]):
 			fall[key].queue_free()
-
-
-func _fact(kind: String, at: Vector3) -> void:
-	if _warden.fleet != null:
-		_warden.fleet.events().world_fact.emit(kind, at)

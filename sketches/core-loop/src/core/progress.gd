@@ -339,7 +339,7 @@ func pinned_maker() -> String:
 
 
 func has_extra_reroll() -> bool:
-	return MetaOptions.run_effects(_profile).has("extra_reroll")
+	return _profile != null and MetaOptions.run_effects(_profile).has("extra_reroll")
 
 
 func return_leaves(at: Vector3) -> Array:
@@ -679,12 +679,11 @@ func _need_met(row: Dictionary) -> bool:
 
 
 func _earn(id: String, row: Dictionary) -> void:
-	var silent: bool = Secrets.PAINT_ROWS.values().has(id)
 	if not bool(_transact(_earn_now.bind(id, row))):
 		return
 	if id == "patch_spliced":
 		_camp_story.patch_wires_all = true
-	if not silent:
+	if not _silent(id):
 		_events.achievement_earned.emit(id)
 	_notify_story_chapters(id)
 
@@ -692,12 +691,20 @@ func _earn(id: String, row: Dictionary) -> void:
 func _earn_now(id: String, row: Dictionary) -> bool:
 	if not _profile.earn(id, float(_now.call())):
 		return false
+	# Owed in the same save as the unlock, so closing the game cannot lose the card.
+	if not _silent(id):
+		_profile.owe_card(id)
 	var reward: Dictionary = row.get("reward", {})
 	for kind in reward:
 		_grant_reward_now(id, String(kind), String(reward[kind]), false)
 	open_met_pilots()
 	_save_earned(id)
 	return true
+
+
+# A secret paint is found, never announced.
+func _silent(id: String) -> bool:
+	return Secrets.PAINT_ROWS.values().has(id)
 
 
 func _save_earned(id: String) -> void:
