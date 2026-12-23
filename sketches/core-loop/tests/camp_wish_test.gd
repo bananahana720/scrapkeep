@@ -1,6 +1,6 @@
 extends SceneTree
 
-# smoke: timeout=300s
+# smoke: timeout=420s
 # What somebody in Camp wishes for (camp_wishes.gd, wish_thing.gd, camp_wish.gd), in a real park:
 #   - it waits where its row says, only while its wish is open, and a ball that takes it keeps its speed;
 #   - the hook finds it, and hooking takes it too;
@@ -10,7 +10,9 @@ extends SceneTree
 #   - an old profile, a broken row in a profile or a row with a part missing breaks nothing;
 #   - with the game's own rows one thing waits, in its own park and nowhere else, and nobody else in Camp wishes;
 #   - each of them stands clear in its own place there, the hook finds it, and it costs no speed;
-#   - one that sits on a pole turns, and whirls when the ball rolls by.
+#   - one that sits on a pole turns, and whirls when the ball rolls by;
+#   - closing the game with it on the ball and going on with the run keeps it there, and after a crash it is in one
+#     place, on the ball or on its post.
 # The parks are run at 90 and at 120 Hz, with a thing that hangs from an arm and with one that sits on a pole.
 #
 #   --plant-wish-won-lost   the won run ends as a lost one
@@ -31,6 +33,7 @@ const CarriedThing := preload("res://src/presentation/carried_thing.gd")
 const WishThing := preload("res://src/world/wish_thing.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
+const Continued := preload("res://tests/support/continued_run.gd")
 
 const WHO := "runner_gunner"
 const AT := Vector2(-60.0, -560.0)
@@ -313,9 +316,51 @@ func _view() -> void:
 	thing.free()
 
 
+func _closed_and_continued() -> void:
+	_who = WHO
+	var kept = Continued.new(self, "camp_wish_test_run")
+	for crash in [false, true]:
+		await kept.start(1)
+		_game = kept.game
+		_game.ctx.calm = true
+		_game.ctx.profile.unlock_pilot(WHO)
+		var from: Vector3 = _game.ctx.terrain.spawn_point(1) + _game.ctx.terrain.entry_heading(1) * AHEAD_M
+		Wishes.use({WHO: ROW.merged({"map": String(_game.ctx.terrain.map().park["map"]), "at": Vector2(from.x, from.z)}, true)})
+		_game.flow.enter_stage(1, Vector3.ZERO, false)
+		await kept.built()
+		var waits: Variant = _game.world.wish.waits_at()
+		if not _t.check("it waits before the game is closed", waits != null):
+			break
+		await _roll_into(waits)
+		_t.eq("and rides on the ball", Wishes.carried(_game.run), WHO)
+		if not crash:
+			_game.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+		kept.close()
+		_game = kept.boot()
+		await _frames(2)
+		# A test's game begins with an empty profile.
+		_game.ctx.profile.unlock_pilot(WHO)
+		_t.check("the run goes on after %s" % ("a crash" if crash else "the window was closed"), _game.flow.resume_run())
+		await kept.built()
+		await _frames(3)
+		var rides := Wishes.carried(_game.run) == WHO
+		_t.check("it is in one place", rides != (_game.world.wish.waits_at() != null), "on the ball: %s" % rides)
+		_t.eq("and the ball shows it when it is there", _hung(), WHO if rides else "")
+		if not crash:
+			_t.check("closed in good order, that is the ball", rides)
+			_game.flow.end_run_summary(true)
+			await _frames(3)
+			_t.check("and a won run still brings it home", Wishes.is_home(_game.ctx.profile, WHO))
+		kept.close()
+	_game = null
+
+
 func _end() -> void:
+	_game.free()
+	await _closed_and_continued()
 	Wishes.use()
-	_game.queue_free()
+	if _game != null:
+		_game.free()
 	await _frames(2)
 	quit(_t.verdict())
 

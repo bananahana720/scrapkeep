@@ -213,14 +213,18 @@ func hook_at() -> Vector3:
 	return _stand.to_global(_at_middle)
 
 
-func _enter() -> void:
+func _clear() -> void:
 	_id = ""
-	if is_instance_valid(_bite):
-		_bite.queue_free()
+	for part in [_bite, _stand]:
+		if is_instance_valid(part):
+			part.queue_free()
 	_bite = null
-	if is_instance_valid(_stand):
-		_stand.queue_free()
 	_stand = null
+	_star = null
+
+
+func _enter() -> void:
+	_clear()
 	var map = ctx.terrain.map()
 	_map = String(map.park.get("map", "")) if "park" in map and map.park is Dictionary else ""
 	var waits := Wishes.today(ctx)
@@ -273,6 +277,10 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _id == "":
 		_drop_bite()
+		return
+	# A run that goes on gets back what the ball carried only once the park stands.
+	if Wishes.carried(ctx.run) != "":
+		_clear()
 		return
 	var ball: Vector3 = ctx.player.shown_position()
 	var off := ball - _stand.global_position
