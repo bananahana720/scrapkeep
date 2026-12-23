@@ -37,6 +37,7 @@ const RadioDial := preload("res://src/ui/radio_dial.gd")
 const Radio := preload("res://src/core/radio.gd")
 const StrikeRing := preload("res://src/ui/strike_ring.gd")
 const DangerMark := preload("res://src/ui/danger_mark.gd")
+const HurtMark := preload("res://src/ui/hurt_mark.gd")
 const WayPicture := preload("res://src/ui/way_picture.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
@@ -214,6 +215,7 @@ var first_steps
 var edge_markers
 var part_name
 var danger_mark
+var hurt_mark
 var way_picture
 var _strike_ring := StrikeRing.new()
 var launch_card
@@ -627,6 +629,10 @@ func setup(game_ref, menu_profile = null) -> void:
 	add_child(boss_spot)
 	danger_mark = DangerMark.new()
 	add_child(danger_mark)
+	hurt_mark = HurtMark.new()
+	add_child(hurt_mark)
+	hurt_mark.setup(game)
+	hurt_mark.in_sight = edge_markers.in_sight
 	way_picture = WayPicture.new()
 	add_child(way_picture)
 	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, why_callout, damage_numbers, pickup_lines])
@@ -645,6 +651,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	if game.presentation != null and game.presentation.get("flourish") != null:
 		game.presentation.flourish.hold_intro = _hold_crew
 		game.presentation.flourish.in_the_way = plate_in_the_way
+	if game.presentation != null and game.presentation.get("vfx") != null and game.presentation.vfx.get("scrape") != null:
+		game.presentation.vfx.scrape.gives_way = hurt_mark.shown
 	game.codex.lore_found.connect(func(_id: String): _show_lore())
 	game.events.achievement_earned.connect(_raise_unlock)
 	# Cards an earlier sitting earned and never showed.
@@ -1802,7 +1810,7 @@ func _ball_readouts() -> Array[Rect2]:
 	if not ball.has_area():
 		return out
 	out.append(ball)
-	for rect in [part_name.rect(), danger_mark.rect()]:
+	for rect in [part_name.rect(), danger_mark.rect(), hurt_mark.rect()]:
 		if rect.has_area():
 			out.append(rect)
 	return out
@@ -1815,6 +1823,7 @@ func keep_clear_rects() -> Array[Rect2]:
 		out.append(rect)
 	out.append(part_name.rect())
 	out.append(danger_mark.rect())
+	out.append(hurt_mark.rect())
 	out.append(way_picture.rect())
 	out.append(open_core_rect())
 	return out
@@ -2527,7 +2536,7 @@ func _drive_prompts(playing: bool, confirming: bool, lead: bool) -> void:
 func quiet(on: bool) -> void:
 	_quiet = on
 	# Leave the socket geometry available for a transfer on the very first frame.
-	for piece in [_instruments, edge_markers, boss_spot, danger_mark, way_picture, pickup_lines, _corner_chip]:
+	for piece in [_instruments, edge_markers, boss_spot, danger_mark, hurt_mark, way_picture, pickup_lines, _corner_chip]:
 		if piece != null:
 			piece.modulate.a = 0.0 if on else 1.0
 	if on:
