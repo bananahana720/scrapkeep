@@ -58,11 +58,13 @@ func _boot() -> void:
 	_spot = _game.player.shown_position()
 
 
-# The ball at rest on level ground and one body of this kind well clear of it, moved only by us.
+# The ball at rest on level ground and one body of this kind well clear of it, moved only by us. The
+# ball is immune to knocks, so a speed it gains comes from the body and not from an attack's push.
 func _stage(kind: String) -> Node3D:
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
 	_game.player.reset_to(_spot)
+	_game.player.grant_immunity(30.0)
 	var enemy = _game.combat.spawn_enemy(kind, _spot + Vector3(0.0, 2.0, 9.0))
 	enemy.hp = 100000.0
 	enemy.set_physics_process(false)

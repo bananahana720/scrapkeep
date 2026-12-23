@@ -1,5 +1,5 @@
 extends SceneTree
-# smoke: timeout=360s
+# smoke: solo timeout=600s fixed-fps=360
 
 # An attacking body sends one push, the one its attack asks for. A lunge or charge moves far
 # faster than any walk, and the ball's solid contact with that body must not add a push of its
@@ -94,6 +94,15 @@ func _boot() -> void:
 	_spot = LevelGround.near_spawn(_game.ctx.terrain)
 
 
+# A machine that came into a calm field needs no first look from the camera before it may strike.
+func _spawn(kind: String, at: Vector3) -> Node3D:
+	var calm: bool = _game.ctx.calm
+	_game.ctx.calm = true
+	var enemy = _game.combat.spawn_enemy(kind, at)
+	_game.ctx.calm = calm
+	return enemy
+
+
 # The attacker starts `away` metres from a ball held at rest until it winds up the attack of
 # `warning`, chosen by its own behaviour, from far enough to run at it. Returns it at that tick,
 # or null if it never does.
@@ -105,7 +114,7 @@ func _stage(kind: String, warning: int, away: float) -> Node3D:
 	for i in 90:
 		await physics_frame
 	var at: Vector3 = player.shown_position()
-	var enemy = _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(at.x, at.z + away, 3.5))
+	var enemy = _spawn(kind, _game.ctx.terrain.drop_point(at.x, at.z + away, 3.5))
 	enemy.hp = 100000.0
 	_game.ctx.calm = false
 	for i in 30 * Engine.physics_ticks_per_second:
@@ -271,7 +280,7 @@ func _in_turn(rate: int, immune: bool) -> void:
 	var units: Array[Node3D] = []
 	for k in 3:
 		var off := Vector3.BACK.rotated(Vector3.UP, TAU * k / 3.0) * 8.0
-		var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x + off.x, at.z + off.z, 2.5))
+		var enemy = _spawn("chaser", _game.ctx.terrain.drop_point(at.x + off.x, at.z + off.z, 2.5))
 		enemy.hp = 100000.0
 		enemy.live = func(): return false
 		units.append(enemy)
@@ -347,7 +356,7 @@ func _centred_shell() -> void:
 	for i in Engine.physics_ticks_per_second:
 		await physics_frame
 	var at: Vector3 = player.shown_position()
-	var enemy = _game.combat.spawn_enemy("lobber", _game.ctx.terrain.drop_point(at.x + 14.0, at.z, 2.5))
+	var enemy = _spawn("lobber", _game.ctx.terrain.drop_point(at.x + 14.0, at.z, 2.5))
 	enemy.hp = 100000.0
 	_game.ctx.calm = false
 	for i in 30 * Engine.physics_ticks_per_second:
@@ -377,7 +386,7 @@ func _rolling(speed: float, rate: int) -> void:
 			enemy.free()
 		player.reset_to(_spot)
 		var at: Vector3 = player.shown_position()
-		var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x, at.z + 8.0, 2.5))
+		var enemy = _spawn("chaser", _game.ctx.terrain.drop_point(at.x, at.z + 8.0, 2.5))
 		enemy.hp = 100000.0
 		var toward: Vector3 = at - enemy.global_position
 		toward.y = 0.0
@@ -419,7 +428,7 @@ func _from_behind(rate: int) -> void:
 		enemy.free()
 	player.reset_to(_spot)
 	var at: Vector3 = player.shown_position()
-	var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x, at.z + 8.0, 2.5))
+	var enemy = _spawn("chaser", _game.ctx.terrain.drop_point(at.x, at.z + 8.0, 2.5))
 	enemy.hp = 100000.0
 	var lane: Vector3 = at - enemy.global_position
 	lane.y = 0.0
@@ -437,7 +446,7 @@ func _from_behind(rate: int) -> void:
 	var side := lane.cross(Vector3.UP)
 	for off in [lane * -2.5 + side * 2.2, lane * 7.0]:
 		var to: Vector3 = at + off
-		var still = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(to.x, to.z, 1.0))
+		var still = _spawn("chaser", _game.ctx.terrain.drop_point(to.x, to.z, 1.0))
 		still.hp = 100000.0
 		still.live = func(): return false
 		others.append(still)
@@ -474,7 +483,7 @@ func _no_fling(speed: float, walled: bool, rate: int) -> void:
 	for i in rate:
 		await physics_frame
 	var at: Vector3 = player.shown_position()
-	var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x, at.z + 8.0, 2.5))
+	var enemy = _spawn("chaser", _game.ctx.terrain.drop_point(at.x, at.z + 8.0, 2.5))
 	enemy.hp = 100000.0
 	var lane: Vector3 = at - enemy.global_position
 	lane.y = 0.0
@@ -526,7 +535,7 @@ func _own_shove(rate: int) -> void:
 	for i in rate:
 		await physics_frame
 	var at: Vector3 = player.shown_position()
-	var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x, at.z + 4.0, 1.0))
+	var enemy = _spawn("chaser", _game.ctx.terrain.drop_point(at.x, at.z + 4.0, 1.0))
 	enemy.hp = 100000.0
 	enemy.live = func(): return false
 	var toward: Vector3 = enemy.global_position - at
@@ -584,7 +593,7 @@ func _swung_gate() -> void:
 	for i in 90:
 		await physics_frame
 	var at: Vector3 = player.shown_position()
-	var enemy = _game.combat.spawn_enemy("rogue_crane", _spot + Vector3(0.0, 2.0, 12.0))
+	var enemy = _spawn("rogue_crane", _spot + Vector3(0.0, 2.0, 12.0))
 	enemy.live = func(): return false
 	enemy.hp = 100000.0
 	enemy.fit_site(Rogue.SITE_FULL_M * Rogue.SCALE_MAX)

@@ -414,21 +414,16 @@ func _reduced_motion() -> void:
 	enemy.free()
 
 
-# A spot `metres` from the ball on the camera's side of view: a machine strikes only once it is seen.
-func _in_view(metres: float) -> Vector3:
-	var ahead: Vector3 = -root.get_camera_3d().global_basis.z
-	ahead.y = 0.0
-	return _game.player.ball_position() + ahead.normalized() * metres
-
-
 # B1: seated clip enemies must never receive stacked WindupPoses transforms on reaction_pivot,
 # and seat() must fall through to procedural motion when clip parts fail to resolve.
 func _no_double_windup() -> void:
 	var before_idle := EnemyMotion.headless_idle
 	EnemyMotion.headless_idle = true
 	root.remove_meta("attack_budget_last")
+	# A ball still rolling from the last check outruns the chaser.
+	_game.player.reset_to(_game.player.ball_position())
 	var enemy = _spawn("chaser")
-	enemy.global_position = _in_view(4.0)
+	enemy.global_position = _game.player.ball_position() + Vector3(0.0, 0.0, 4.0)
 	var seated_wound := false
 	var seated_tilted := false
 	for _i in 240:
@@ -447,8 +442,9 @@ func _no_double_windup() -> void:
 	# Planted-fault control: unseated chaser (headless = false) tilts reaction_pivot via WindupPoses.
 	EnemyClips.headless = false
 	root.remove_meta("attack_budget_last")
+	_game.player.reset_to(_game.player.ball_position())
 	var unseated = _spawn("chaser")
-	unseated.global_position = _in_view(4.0)
+	unseated.global_position = _game.player.ball_position() + Vector3(0.0, 0.0, 4.0)
 	var unseated_wound := false
 	var unseated_tilted := false
 	for _i in 240:

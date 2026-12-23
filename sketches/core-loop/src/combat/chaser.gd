@@ -828,7 +828,9 @@ func _recoil() -> Vector3:
 		return Vector3.ZERO
 	var to_ball := _real_ball() - global_position
 	to_ball.y = 0.0
-	if to_ball.length() >= radius + Tuning.RADIUS + RECOIL_CLEAR:
+	var clear := radius + Tuning.RADIUS + RECOIL_CLEAR
+	# Never back to a place in the way out the pack leaves open.
+	if to_ball.length() >= clear or LandingBook.in_exit(_real_ball() - to_ball.normalized() * clear):
 		return Vector3.ZERO
 	return -to_ball.normalized() * RECOIL_SPEED
 
