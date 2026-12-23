@@ -26,6 +26,8 @@ instance uniform vec4 extent;
 instance uniform vec4 band;
 // The ground plane through the origin.
 instance uniform vec2 slope;
+// World height above which no wall or ledge takes the light (reach.gd).
+instance uniform float ceiling = 1000000.0;
 instance uniform vec4 tone : source_color;
 // Share filled, fill kind, front half width, strength.
 instance uniform vec4 fill;
