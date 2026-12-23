@@ -8,6 +8,7 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const Jobs := preload("res://src/core/brindle_jobs.gd")
 const RunFacts := preload("res://src/core/run_facts.gd")
 const BallSense := preload("res://src/combat/ball_sense.gd")
+const Coal := preload("res://src/presentation/coal_bucket.gd")
 const Figure := preload("res://src/presentation/brindle_figure.gd")
 const Hut := preload("res://src/presentation/weigh_hut.gd")
 const PaintedProp := preload("res://src/presentation/painted_prop.gd")
@@ -16,8 +17,12 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 const VIEW_END_M := 220.0
 const STAND_DEEP_M := 5.0
+# The heap lies this far behind the place where his way begins.
+const HEAP_M := 1.6
+const FURNITURE := {"desk": Stand, "scales": Hut, "coal": Coal}
 # His book: the last weight he wrote down, kept from run to run.
 const BOOK := "brindle_last_weight"
+const FOE_EVERY_S := 0.2
 const FLAME := Color("ffc27a")
 
 var ctx
@@ -29,6 +34,11 @@ var _stage := -1
 var _wanted: Array[String] = []
 var _hooked := true
 var _met := false
+var _walk: Jobs.Walk
+var _fight: Jobs.Fight
+var _foe := Vector3.INF
+var _looks_in := 0.0
+var _lamp: Node3D
 # Never freed with a stage: a light that goes with one takes the renderer down.
 var _lantern: OmniLight3D
 
@@ -71,7 +81,7 @@ func _enter(stage: int) -> void:
 
 
 func _files() -> Array[String]:
-	return Figure.files() + (Hut.files() if _row.job == "scales" else Stand.files())
+	return Figure.files() + FURNITURE[_row.job].files()
 
 
 func _leave() -> void:
@@ -85,6 +95,9 @@ func _leave() -> void:
 		_lantern.visible = false
 	figure = null
 	hut = null
+	_walk = null
+	_fight = null
+	_lamp = null
 	mind = null
 	_row = {}
 
@@ -101,17 +114,39 @@ func _process(delta: float) -> void:
 	visible = ctx.flow.in_play()
 	var place := figure.global_position
 	var at: Vector3 = ctx.player.shown_position()
-	var near := BallSense.sense(at, ctx.player.planar_velocity(), 0.0, place, 0.0, Jobs.SEES_S)
+	var near := BallSense.sense(at, ctx.player.planar_velocity(), 0.0, place, 0.0, mind.sees_s)
 	var metres := Vector2(at.x - place.x, at.z - place.z).length()
-	var move := mind.step(delta, near.seconds, near.gap, metres)
+	var move := mind.step(delta, near.seconds, near.gap, metres, _fights(delta, place))
 	if hut != null and hut.step(delta, at - Vector3(0.0, Tuning.RADIUS, 0.0)):
 		move = mind.weighed(_weigh())
 	if move != "":
 		figure.play(move)
 	if move == mind.moves.rise and visible:
 		_tell()
-	figure.gaze.target = at
+	if _walk != null:
+		_go_on(delta)
+	figure.gaze.target = _foe if mind.state == "guard" else at
 	figure.gaze.attention = mind.attention()
+
+
+# Whether somebody fights beside him, and where the nearest of them is.
+func _fights(delta: float, place: Vector3) -> bool:
+	if _fight == null:
+		return false
+	_looks_in -= delta
+	if _looks_in <= 0.0:
+		_looks_in = FOE_EVERY_S
+		var near: Array[Node3D] = ctx.spawner.spatial_hash.query_nearest_k(place, Jobs.Fight.FAR, 1)
+		_foe = near[0].global_position if not near.is_empty() else Vector3.INF
+	var metres := Vector2(_foe.x - place.x, _foe.z - place.z).length() if _foe.is_finite() else INF
+	return _fight.step(delta, metres)
+
+
+# On his way with the bucket, the light of the coals with him.
+func _go_on(delta: float) -> void:
+	_walk.step(delta, mind.state)
+	figure.global_transform = Transform3D(Basis(Vector3.UP, _walk.yaw), ctx.terrain.ground_callable(_stage).call(_walk.at.x, _walk.at.y, 0.0))
+	_lantern.global_position = _lamp.global_position
 
 
 # Whoever hands out the lines hears that you are coming by.
@@ -160,12 +195,23 @@ func _stand(got: Dictionary) -> void:
 	var furniture
 	if _row.job == "scales":
 		hut = Hut.new()
+		_fight = Jobs.Fight.new()
 		add_child(hut)
 		hut.global_transform = place
 		hut.build(got[Hut.MODEL], _art(got, Hut.ART, PaintedProp.KINDS))
 		hut.write(0.0, _last_weight())
 		furniture = hut
 		place = hut.stand().global_transform
+	elif _row.job == "coal":
+		var coal := Coal.new()
+		coal.build(got[Coal.MODEL], _art(got, Coal.ART, PaintedProp.KINDS))
+		figure.add_child(coal)
+		_walk = Jobs.Walk.new(at, _row.walks_to, _row.looks_at)
+		var behind: Vector2 = at - (_row.walks_to - at).normalized() * HEAP_M
+		var heap := coal.heap()
+		heap.reparent(self)
+		heap.global_position = ground.call(behind.x, behind.y, 0.0)
+		furniture = coal
 	else:
 		var stand := Stand.new()
 		stand.build(got[Stand.MODEL], _art(got, Stand.ART, PaintedProp.KINDS))
@@ -174,7 +220,8 @@ func _stand(got: Dictionary) -> void:
 		furniture = stand
 		place.basis = _along_ground(ground, place)
 	figure.global_transform = place
-	_light_up(furniture.lamp().global_position, job.lamp)
+	_lamp = furniture.lamp()
+	_light_up(_lamp.global_position, job.lamp)
 	for thing in job.held:
 		figure.hold(furniture.find_child(thing, true, false), job.held[thing])
 	for view: GeometryInstance3D in figure.find_children("*", "GeometryInstance3D", true, false):
@@ -217,6 +264,9 @@ func _art(got: Dictionary, path: String, kinds: Array) -> Dictionary:
 
 
 func _take_up_work() -> void:
-	figure.wear(_hooked)
+	if Jobs.JOBS[_row.job].get("free_paws", false):
+		figure.empty_handed(_hooked)
+	else:
+		figure.wear(_hooked)
 	mind = Jobs.Mind.new(Jobs.JOBS[_row.job]["hooked" if _hooked else "singed"], figure.lengths())
 	figure.play(mind.moves.work)
