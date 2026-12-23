@@ -133,7 +133,7 @@ func _run() -> void:
 	var strip: Control = camp.get_node("WalkStrip")
 	var keys: Control = strip.find_child("WalkKeys", true, false)
 	_t.check("the key strip is a keycap row, on screen with room under it", strip.is_visible_in_tree() and keys != null
-			and camp.walk_words() == "W A S D roll · Space jump · mouse to look · K leave camp"
+			and camp.walk_words() == "W A S D roll · Space jump · mouse to look · K back to the menu"
 			and keys.get_global_rect().end.y <= root.get_visible_rect().size.y - 8.0, "%s, ends %.0f of %.0f" % [camp.walk_words(),
 				keys.get_global_rect().end.y if keys != null else -1.0, root.get_visible_rect().size.y])
 	_game.screen_key(KEY_K)

@@ -107,7 +107,6 @@ mine_gallery.gd	BoxMesh	DigFx/MineGallery/LightShafts	code	-	shader volumes for 
 mine_gallery.gd	SphereMesh	DigFx/MineGallery/BucketLight	code	-	moving light volumes below the ore cars and cages
 mine_gallery.gd	SphereMesh	DigFx/MineGallery/GantryLight	code	-	depth-clipped pools of light from the mine gantry
 none	BoxMesh	EnemyTreads	code	-	salvage_cast.gd attaches four shadow projections per rig directly to the viewport
-pickup_flight.gd	QuadMesh	PresentationFx/PickupFlight/Traces	code	-	shader ribbons trail flying pickups
 rim_cut.gd	BoxMesh	DigScenery/RimCut/DustShafts	code	-	instanced shader volumes for sunlight in airborne dust
 rim_cut.gd	BoxMesh	DigScenery/RimCut/VaultHaze	code	-	shader volume for haze inside the quarry vault
 rim_cut.gd	SphereMesh	DigScenery/RimCut/WorkLights	code	-	depth-clipped light projected from the quarry lamps

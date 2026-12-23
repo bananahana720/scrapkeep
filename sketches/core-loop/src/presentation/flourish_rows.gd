@@ -3,10 +3,11 @@ extends RefCounted
 const SEEN_PREFIX := "flourish:"
 const MAX_SECONDS := 6.0
 const MAX_SHORT_SECONDS := 2.5
+const MAX_PLAY_OUT_SECONDS := 15.5
 const PANEL_STEP := 0.6
 const LAND := 0.84
 const LAND_SHORT := 0.58
-const GLOVE_OUT := 4.2
+const LEDGER_LINE := "One ball, on loan. Not returned."
 const COLLAPSE := {"full": [{"kind": "collapse", "seconds": LAND}], "short": [{"kind": "collapse", "seconds": LAND_SHORT}]}
 const LINE_WORD_CAP := 14
 const SLOTS := ["ticket", "left_top", "left_low", "column", "centre"]
@@ -17,7 +18,7 @@ const ROWS := {
 		"full": [
 			{"kind": "caption", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 4.0,
 				"card": ["PUMP CREW", "CLOCKED IN"],
-				"text": ["Our runner’s card punched in without him.", "His boots are here. He isn’t.", "His kettle’s still warm. Find him."]},
+				"text": ["Boots are here. They aren’t."]},
 		],
 		"short": [
 			{"kind": "stamp", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 1.8, "text": "CLOCKED IN"},
@@ -85,9 +86,12 @@ const ROWS := {
 			"short": [{"kind": "glance", "anchor": "scooter", "at": 0.6, "seconds": 1.2}]},
 		"full": [{"kind": "speed_lines", "at": 0.0, "for": 1.0}],
 		"short": [{"kind": "speed_lines", "at": 0.0, "for": 0.8}]},
-	"brindle_rout": {"priority": 3, "on": "rout", "boss": "brindle", "settle": 0.56, "quiet": 0.48,
+	"brindle_rout": {"priority": 3, "on": "rout", "boss": "brindle", "settle": 0.56, "quiet": 0.48, "hold_cap": 4.2, "play_out": true,
 		"world": COLLAPSE,
-		"full": [{"kind": "stamp", "at": LAND + 0.55, "for": 0.55, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}],
+		"full": [
+			{"kind": "stamp", "at": LAND + 0.55, "for": 0.55, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"},
+			{"kind": "caption", "at": LAND + 1.2, "for": 2.0, "slot": "left_low", "text": LEDGER_LINE},
+		],
 		"short": [{"kind": "stamp", "at": LAND_SHORT + 0.55, "for": 0.55, "text": "BRINDLE ROUTED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
 	"cannon_sign_on": {"pilot": "cannon", "priority": 3, "on": "sign_on", "boss": "mind", "earned": "mind_quieted",
 		"full": [
@@ -121,10 +125,10 @@ const ROWS := {
 		]},
 	"swarm_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2,
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "accent": "ANCIENT", "card": ["HIVE WARDEN", "Ore skip: slam it"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["HIVE WARDEN", "Ore skip: slam it"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["HIVE WARDEN", "Ore skip: slam it"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["HIVE WARDEN", "Ore skip: slam it"]},
 		]},
 	"kest_freed": {"priority": 2, "pilot": "kest", "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
 		"full": [
@@ -154,10 +158,10 @@ const ROWS := {
 			"short": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}]},
 		"full": [
 			{"kind": "speed_lines", "at": 0.0, "for": 0.9, "colour": "ANCIENT"},
-			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "accent": "ANCIENT", "card": ["THE WAKING", "Buried excavator · Dig shift"]},
+			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "card": ["THE WAKING", "Buried excavator · Dig shift"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "accent": "ANCIENT", "card": ["THE WAKING", "Woken. Again."]},
+			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["THE WAKING", "Woken. Again."]},
 		]},
 	"waking_phase_2": {"priority": 3, "on": "phase", "boss": "waking", "phases": [2],
 		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}], "short": [{"kind": "glance", "anchor": "warden", "seconds": 0.6}]},
@@ -194,10 +198,10 @@ const ROWS := {
 		]},
 	"hand_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 3,
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "accent": "ANCIENT", "card": ["MIND WARDEN", "Watches your habits"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["MIND WARDEN", "Watches your habits"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["MIND WARDEN", "Watches your habits"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["MIND WARDEN", "Watches your habits"]},
 		]},
 	"tally_freed": {"priority": 2, "pilot": "tally", "on": "rescue", "world_id": 3, "quests": ["isles", "tally"],
 		"full": [
@@ -222,12 +226,11 @@ const ROWS := {
 		"short": [
 			{"kind": "stamp", "at": 0.0, "for": 1.2, "text": "SHIFT COMPLETE", "colour": "AMBER"},
 		]},
-	# The ball is the player's until the row ends. Nothing is written until the last glove is held out.
-	"mind_hired": {"priority": 3, "on": "rout", "boss": "mind", "settle": 0.3, "hold_cap": 3.6, "play_out": true,
-		"full": [
-			{"kind": "stamp", "at": GLOVE_OUT, "for": 1.4, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"},
-		],
-		"short": [{"kind": "stamp", "at": GLOVE_OUT, "for": 1.4, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
+	# The ball is the player's until the row ends. The line comes after the second beat from below, as mind_rest.gd has it,
+	# and the rest of the row is the last glove being held out, with nothing written.
+	"mind_hired": {"priority": 3, "on": "rout", "boss": "mind", "settle": 2.8, "hold_cap": 13.0, "play_out": true,
+		"full": [{"kind": "caption", "at": 10.1, "for": 2.5, "slot": "left_low", "text": "Foreman: \"That was never me. I was following.\""}],
+		"short": [{"kind": "caption", "at": 10.1, "for": 2.5, "slot": "left_low", "text": "Foreman: \"That was never me. I was following.\""}]},
 }
 
 
@@ -254,16 +257,12 @@ static func length(id: String, short: bool) -> float:
 	return end + float(row(id).get("settle", 0.0))
 
 
-# Seconds a row's words are up. A play_out row leaves the ball to the player, so its short form is
-# held to this and not to its length.
-static func short_hold(id: String) -> float:
-	var span := length(id, true)
-	if not row(id).get("play_out", false):
-		return span
-	var first := span
-	for piece in pieces(id, true):
-		first = minf(first, float(piece.at))
-	return span - first
+# The longest a row may run. The caps are for rows that take the ball or cover the way; a play_out row
+# leaves the ball to the player and is as long as the scene it goes with.
+static func cap(id: String, short: bool) -> float:
+	if row(id).get("play_out", false):
+		return MAX_PLAY_OUT_SECONDS
+	return MAX_SHORT_SECONDS if short else MAX_SECONDS
 
 
 static func pick(value, run_seed: int, salt: String):

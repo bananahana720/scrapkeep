@@ -99,7 +99,7 @@ const CHAPTERS := [
 		"accepts": ["dig_mark_sable", "order:wo_sable_2"],
 		"work_order": "wo_sable_2", "alt_loadout": "", "hidden": false,
 		"note": "The Dig headframe had no ramp, so Sable treated the hoist crossbeams as a launch rail. Pit crew stopped filing safety slips after lap three.",
-		"unlocks_calls": ["call.chapter.sable_drop"], "unlocks_exchanges": [],
+		"unlocks_calls": [], "unlocks_exchanges": [],
 	},
 	{
 		"id": "pylon_engineer.ch4", "cast": "pylon_engineer", "num": 4, "world": 3,
@@ -259,7 +259,7 @@ const CHAPTERS := [
 		"accepts": ["dig_mark_tally", "order:wo_tally_2"],
 		"work_order": "wo_tally_2", "alt_loadout": "alt_tally_link_double", "hidden": false,
 		"note": "Beneath the sinkhole, Tally traced a buried punch-code trunk carrying her own old routing header. Somebody had been borrowing her spare switchboard cards.",
-		"unlocks_calls": ["call.chapter.tally_drop"], "unlocks_exchanges": ["ex.tally_ch3_trunk"],
+		"unlocks_calls": [], "unlocks_exchanges": ["ex.tally_ch3_trunk"],
 	},
 	{
 		"id": "tally.ch4", "cast": "tally", "num": 4, "world": 3,
@@ -535,19 +535,19 @@ const PAIRS := {
 		"field": {
 			"on": "ultimate_landed",
 			"variants": {
-				"remembered_cannon": ["Nice timing on that drop. Almost measured it right.", "Every shell hit together. I would still have waited."],
-				"demolitions_caster": ["Clean stoop from altitude. My sights liked that arc.", "Good hang time. The landing shook my old chassis."],
+				"remembered_cannon": ["Wind's four point one. You're welcome."],
+				"demolitions_caster": ["I kept count for you. Sorry. Habit."],
 			},
 		},
 		"payoff": {
-			"name": "High Arc Harmony",
+			"name": "The Ribbon",
 			"lines": [
-				{"speaker": "kest", "text": "Your mortar plates sit right where my charges want to land."},
-				{"speaker": "cannon", "text": "Then we share one bar and split the echo."},
+				{"speaker": "kest", "text": "I hung a ribbon on your barrel. For the wind."},
+				{"speaker": "cannon", "text": "It tickles when I am about to be loud."},
 			],
-			"codex_text": "Kest and the Cannon traded sighting notes over camp tea. A high lob that lays plates turns the slam landing into one shared beat.",
+			"codex_text": "Kest tied a ribbon to the Cannon's barrel to read the wind. The Cannon has been careful where it points ever since, in case the ribbon gets singed.",
 			"links_to": "cannon_plate_mortar",
-			"margin_note": "Try dropping plates from a high lob before slamming exposed machines.",
+			"margin_note": "Ribbon replaced twice. Not singed. Chewed.",
 		},
 	},
 	"cannon_rivet": {
@@ -559,19 +559,19 @@ const PAIRS := {
 		"field": {
 			"on": "ultimate_landed",
 			"variants": {
-				"remembered_cannon": ["Straight down the corridor. Almost kept pace with me.", "Clean barrage. Heard every shot through the floor."],
-				"runner_gunner": ["Dead centre sweep. Even the Mind never drew that straight.", "Tracked your cutter by the sparks. Zero wasted steel."],
+				"remembered_cannon": ["You're sharp again. I like it."],
+				"runner_gunner": ["I heard you pass. I lowered the barrel."],
 			},
 		},
 		"payoff": {
-			"name": "Straight Wire Cadence",
+			"name": "In Tune",
 			"lines": [
-				{"speaker": "rivet", "text": "We both like a straight cable. Difference is you announce yours."},
-				{"speaker": "cannon", "text": "Courtesy for whoever stands twelve metres behind the target."},
+				{"speaker": "rivet", "text": "Filed a notch in your muzzle. Say something."},
+				{"speaker": "cannon", "text": "Good evening. Oh. That is me."},
 			],
-			"codex_text": "Rivet tuned the Cannon's sights by ear while the fire burned down. Sending a charge straight down a hooked cable carries twelve metres past the target.",
+			"codex_text": "Rivet filed one small notch in the Cannon's muzzle and brought it down half a step. It went round the whole yard saying good evening.",
 			"links_to": "cannon_lane_charge",
-			"margin_note": "Trigger a line skill on a hooked target to punch twelve metres past.",
+			"margin_note": "Half a step. It took four cups of tea.",
 		},
 	},
 	"cannon_sable": {
@@ -583,19 +583,19 @@ const PAIRS := {
 		"field": {
 			"on": "ultimate_landed",
 			"variants": {
-				"remembered_cannon": ["Big arrival. Next time launch off one of my stakes.", "Loud landing. You nearly beat me to the rim."],
-				"pylon_engineer": ["Good cable run. Every stake rang in the old key.", "Fast arc, fox. Even the spire heard that finish."],
+				"remembered_cannon": ["That was my tune. Louder."],
+				"pylon_engineer": ["You went very high. I did not aim."],
 			},
 		},
 		"payoff": {
-			"name": "Backwards Chorus",
+			"name": "Easy To Find",
 			"lines": [
-				{"speaker": "sable", "text": "Next shift we play the whole tune backwards from the top."},
-				{"speaker": "cannon", "text": "Agreed. The Foreman hates when the chorus answers first."},
+				{"speaker": "sable", "text": "You park in the same place every night. On purpose?"},
+				{"speaker": "cannon", "text": "Somebody should be easy to find."},
 			],
-			"codex_text": "Sable chalked her tempo marks onto the Cannon's breech. Facing the Mind with its own gun finally sets the stolen melody right.",
+			"codex_text": "Sable asked the Cannon why it always parks in the same spot. After that she stopped landing on it.",
 			"links_to": "cannon_old_tune",
-			"margin_note": "Bring the Mind's own gun to the Crown to answer its tune.",
+			"margin_note": "She still clears it by a hand. It still ducks.",
 		},
 	},
 	"cannon_tally": {
@@ -608,19 +608,19 @@ const PAIRS := {
 			"on": "trade_taken",
 			"arg": [0, "trade_safe"],
 			"variants": {
-				"remembered_cannon": ["Foreman kiosk tapped your rail. Let me scrub that tag.", "Careful with purple kiosks. Their lines listen both ways."],
-				"tally": ["Old Foreman terminal. It still remembers your favourite verb.", "Safe offer logged. Switch your move before its plate locks."],
+				"remembered_cannon": ["That was the Foreman's voice. It used to be nicer."],
+				"tally": ["It offered me a seat once too."],
 			},
 		},
 		"payoff": {
-			"name": "Second Tool Protocol",
+			"name": "The Old Channel",
 			"lines": [
-				{"speaker": "tally", "text": "Clipped a copper bypass over your receiver. Zero Foreman telemetry now."},
-				{"speaker": "cannon", "text": "Thank you. Changing tools mid-bar feels easier off the wire."},
+				{"speaker": "tally", "text": "Your old channel rang last night. I let it ring."},
+				{"speaker": "cannon", "text": "Thank you. Did it ask for me, or for the number?"},
 			],
-			"codex_text": "Tally stripped the Foreman's telemetry jumper from the Cannon's sight ring. When a Mind plate braces one move, another contact verb opens it clean.",
+			"codex_text": "Somebody at the Crown still rings the Cannon by its number. Tally lets it ring. In the morning she tells the Cannon the weather instead.",
 			"links_to": "mind_plate",
-			"margin_note": "Switch to a second contact verb when the Mind braces your habit.",
+			"margin_note": "It rang nine times. She counted. So did it.",
 		},
 	},
 	"cannon_tarn": {
@@ -632,19 +632,19 @@ const PAIRS := {
 		"field": {
 			"on": "heft_class_changed",
 			"variants": {
-				"remembered_cannon": ["Heavy footing now. Mind the floor boards when you land.", "Good weight on the shell. Take the corners gently."],
-				"tarn": ["Solid mass reading. Even a slab crew will yield now.", "Heavy stride, tiger. Your rings shake the whole bench."],
+				"remembered_cannon": ["Mind your back. I put a cushion there."],
+				"tarn": ["You walk very softly for so much tiger."],
 			},
 		},
 		"payoff": {
-			"name": "Four Bar Recital",
+			"name": "Quite A Kick",
 			"lines": [
-				{"speaker": "tarn", "text": "You hum four notes when the fight goes quiet. Nice melody."},
-				{"speaker": "cannon", "text": "Lane, split, rush, plate. In order, the whole choir answers."},
+				{"speaker": "tarn", "text": "I could hold you. When it kicks."},
+				{"speaker": "cannon", "text": "Nobody has offered that before. It is quite a kick."},
 			],
-			"codex_text": "Tarn sat beside the Cannon while it tested all four barrels at low volume. Landing lane, split, rush, and plate in sequence plays its whole song.",
+			"codex_text": "Tarn held the Cannon steady for one shot, with the cup in his other paw. The cup is fine. They both had to sit down.",
 			"links_to": "cannon_recital",
-			"margin_note": "Land lane, split, rush, and plate in order to hear the full recital.",
+			"margin_note": "Cup checked twice. Fine both times.",
 		},
 	},
 	"kest_rivet": {
@@ -656,19 +656,19 @@ const PAIRS := {
 		"field": {
 			"on": "evolution_fired",
 			"variants": {
-				"demolitions_caster": ["Heard that rig lock together. Keep the speed up.", "Nice bolt-up, Kest. Do not brake to admire it."],
-				"runner_gunner": ["Two parts fused mid-stride. Almost worth skipping the check.", "Fast splice, Rivet. Your shell is spinning blades now."],
+				"demolitions_caster": ["Something bolted on. Sounds happy."],
+				"runner_gunner": ["That took one point two seconds. Did you check it?"],
 			},
 		},
 		"payoff": {
-			"name": "Wind And Swarf",
+			"name": "Two Sounded Finished",
 			"lines": [
-				{"speaker": "kest", "text": "Pair two Highdraft parts and speed turns into a blade ring."},
-				{"speaker": "rivet", "text": "Finally a wind trick that rewards never slowing down."},
+				{"speaker": "kest", "text": "You were gone before I said three."},
+				{"speaker": "rivet", "text": "I heard two. Two sounded finished."},
 			],
-			"codex_text": "Kest and Rivet agreed that Highdraft parts wake a spinning blade ring at speed, cutting everything passed without stopping to aim.",
+			"codex_text": "Kest now starts her count at two when Rivet is in the yard. He leaves at one.",
 			"links_to": "pinwheel",
-			"margin_note": "Stack two Highdraft Roosts parts to spin blades at high speed.",
+			"margin_note": "Tried starting at one. He had already left.",
 		},
 	},
 	"kest_sable": {
@@ -681,19 +681,19 @@ const PAIRS := {
 			"on": "drop_landed",
 			"at_least": [0, 3],
 			"variants": {
-				"demolitions_caster": ["Good drop. Next time blow the wall to go higher.", "Clean impact, Kest. You barely hovered at all."],
-				"pylon_engineer": ["Three machines down, zero measurement. You are impossible.", "Worked again, Sable. Still logging it as reckless."],
+				"demolitions_caster": ["You went first. I'm telling everybody."],
+				"pylon_engineer": ["Nineteen metres. You'll say thirty."],
 			},
 		},
 		"payoff": {
-			"name": "Wall Kick Fuse",
+			"name": "Twelve Metres",
 			"lines": [
-				{"speaker": "sable", "text": "Charge the wall on your line, reel in, then jump the blast."},
-				{"speaker": "kest", "text": "That actually keeps the chain alive. Annoyingly clever."},
+				{"speaker": "sable", "text": "You measured my jump. That was private."},
+				{"speaker": "kest", "text": "Eleven metres. I wrote down twelve."},
 			],
-			"codex_text": "Sable talked Kest into testing a wall charge at close range. Releasing close while jumping turns a demolition blast into a clean vault.",
+			"codex_text": "Kest's notebook has one wrong number in it. It stands next to Sable's name, and it is underlined.",
 			"links_to": "kest_blast_vault",
-			"margin_note": "Charge a wall on your line, reel close, and jump as it blows.",
+			"margin_note": "Eleven point four. Do not show her.",
 		},
 	},
 	"kest_tally": {
@@ -705,19 +705,19 @@ const PAIRS := {
 		"field": {
 			"on": "activity_done",
 			"variants": {
-				"demolitions_caster": ["Site cleared clean. Voltage on your detonators looks steady.", "Nice work out there. Logged the relay pulse cleanly."],
-				"tally": ["Clean circuit break. Even my smoke cleared on cue.", "Site closed fast, Tally. Leave the next fuse to me."],
+				"demolitions_caster": ["You've been quiet for four minutes. Say something."],
+				"tally": ["Your signal is point three behind. Are you all right?"],
 			},
 		},
 		"payoff": {
-			"name": "Frost Wire Snap",
+			"name": "Ring Once",
 			"lines": [
-				{"speaker": "tally", "text": "Run arc into frozen floor and the whole crust shatters loud."},
-				{"speaker": "kest", "text": "Double shatter damage with zero extra powder. Writing that down."},
+				{"speaker": "tally", "text": "I ring at six. You always pick up at six."},
+				{"speaker": "kest", "text": "At five fifty-nine. I let it ring once."},
 			],
-			"codex_text": "Tally and Kest sketched a Waking-part diagram on a tea wrapper. Pairing frost and arc turns a slam over ice into a double-strength shard nova.",
+			"codex_text": "Tally rings Kest every evening at six to ask her the time. They both know what time it is.",
 			"links_to": "thermal_shock",
-			"margin_note": "Pair Waking frost and arc parts to shatter ice with a slam.",
+			"margin_note": "Six exactly. As usual.",
 		},
 	},
 	"kest_tarn": {
@@ -730,19 +730,19 @@ const PAIRS := {
 			"on": "drop_landed",
 			"at_least": [0, 3],
 			"variants": {
-				"demolitions_caster": ["Big drop from above. Hope the machines landed soft.", "Nice crater, Kest. Reminded me of the Dig floors."],
-				"tarn": ["Solid slam, tiger. You did not even hesitate.", "Three down at once. Even I could not time that better."],
+				"demolitions_caster": ["Was anybody under that? Only asking."],
+				"tarn": ["I checked below you. Nobody. Go on."],
 			},
 		},
 		"payoff": {
-			"name": "Downstairs Knock",
+			"name": "Who Is Underneath",
 			"lines": [
-				{"speaker": "kest", "text": "Follow the Waking straight through the broken floor and slam immediately."},
-				{"speaker": "tarn", "text": "Within two seconds of landing. I will tell it excuse me first."},
+				{"speaker": "kest", "text": "You always ask who is underneath."},
+				{"speaker": "tarn", "text": "You always know. That's why I ask you."},
 			],
-			"codex_text": "Kest and Tarn compared notes on the Waking's collapsing shaft. Slamming the excavator within two seconds of a floor drop catches it completely off guard.",
+			"codex_text": "Before anything heavy is put down in the yard, Tarn asks and Kest looks. Nothing has been squashed since.",
 			"links_to": "waking_breach_slam",
-			"margin_note": "Slam the Waking within two seconds after a floor collapses.",
+			"margin_note": "One beetle. It walked away.",
 		},
 	},
 	"rivet_sable": {
@@ -755,19 +755,19 @@ const PAIRS := {
 			"on": "drop_landed",
 			"at_least": [0, 3],
 			"variants": {
-				"pylon_engineer": ["Heard three shells pop at once. Keep rolling, fox.", "Clean drop, Sable. Now do not stop to wave."],
-				"runner_gunner": ["Big smash, Rivet. Next time come off the top rail.", "Nice impact. Even from here I felt the shockwave."],
+				"pylon_engineer": ["You went straight off that edge. I'm jealous."],
+				"runner_gunner": ["Long one. I stopped hearing you."],
 			},
 		},
 		"payoff": {
-			"name": "Momentum Shockwave",
+			"name": "Something You Know",
 			"lines": [
-				{"speaker": "rivet", "text": "Two Fleet Surplus parts turn every fast ram into a wide ring."},
-				{"speaker": "sable", "text": "So I launch off the pylon and you flatten the whole deck."},
+				{"speaker": "rivet", "text": "You're silent in the air. It's horrible."},
+				{"speaker": "sable", "text": "I'll whistle, then. Something you know."},
 			],
-			"codex_text": "Rivet and Sable settled their race with a joint workbench test. Two Fleet Surplus parts send a shockwave through everything around a rammed machine.",
+			"codex_text": "Sable whistles on long jumps now. She is out of tune, and Rivet says it is the best sound of the day.",
 			"links_to": "wrecking_ball",
-			"margin_note": "Pair two Fleet Surplus parts so rams throw a wide shockwave.",
+			"margin_note": "She forgets on the really high ones.",
 		},
 	},
 	"rivet_tally": {
@@ -780,19 +780,19 @@ const PAIRS := {
 			"on": "trade_taken",
 			"arg": [0, "trade_risk"],
 			"variants": {
-				"runner_gunner": ["Shook on a keeper gamble. Keep your line live.", "Bold wager, Rivet. Wiring the odds into camp now."],
-				"tally": ["High stakes on a wet floor. I respect the nerve.", "Took the gamble, Tally. Do not blink past the sluice."],
+				"runner_gunner": ["You took the odds. I've put the kettle on."],
+				"tally": ["Risky. I heard you swallow."],
 			},
 		},
 		"payoff": {
-			"name": "Wet Channel Circuit",
+			"name": "Nobody On The Line",
 			"lines": [
-				{"speaker": "tally", "text": "Lure a pack into flood water, then spark the puddle once."},
-				{"speaker": "rivet", "text": "Saves laser heat. Water carries the voltage faster than I run."},
+				{"speaker": "tally", "text": "You never answer. I thought the line was down."},
+				{"speaker": "rivet", "text": "I was listening. You sing when it's quiet."},
 			],
-			"codex_text": "Tally showed Rivet how Spillway flood water bridges every grounded machine in one pool. Electrifying the water clears the whole wading pack at once.",
+			"codex_text": "Tally sings to an empty line when she thinks nobody is there. Rivet has been there for three weeks.",
 			"links_to": "live_wire_flood",
-			"margin_note": "Electrify flood water while machines wade inside it.",
+			"margin_note": "He asked for the second verse.",
 		},
 	},
 	"rivet_tarn": {
@@ -804,19 +804,19 @@ const PAIRS := {
 		"field": {
 			"on": "heft_class_changed",
 			"variants": {
-				"runner_gunner": ["Rolling heavy now, Rivet. Mind the smaller benches.", "Good heft on the frame. Nothing holds that stride."],
-				"tarn": ["Heard your tread deepen from camp. Keep charging straight.", "Heavy roll, tiger. Bowl straight through the unplated pack."],
+				"runner_gunner": ["You're heavier. Did you say hello to the gate?"],
+				"tarn": ["Deep note. Suits you."],
 			},
 		},
 		"payoff": {
-			"name": "Rolling Tide Drill",
+			"name": "Putting Them Back",
 			"lines": [
-				{"speaker": "rivet", "text": "Get heavy enough and three unplated rams chain inside one second."},
-				{"speaker": "tarn", "text": "I still say excuse me, just three times very quickly."},
+				{"speaker": "rivet", "text": "You stop for doors."},
+				{"speaker": "tarn", "text": "You don't. I've been putting them back."},
 			],
-			"codex_text": "Rivet timed Tarn's sprint past the camp posts. With enough heft, crushing three unplated machines inside a single second keeps full stride.",
+			"codex_text": "Every evening Tarn rehangs the doors that Rivet went through. Rivet now always goes through the same one, to save him the walk.",
 			"links_to": "crush_chain",
-			"margin_note": "Build heft and ram three unplated machines inside one second.",
+			"margin_note": "Hinge oiled. Rivet says he misses the squeak.",
 		},
 	},
 	"sable_tally": {
@@ -828,19 +828,19 @@ const PAIRS := {
 		"field": {
 			"on": "maker_set_completed",
 			"variants": {
-				"pylon_engineer": ["Three parts from one maker. Your pylon arc just doubled.", "Clean circuit completion, Sable. Keep that line taut."],
-				"tally": ["Full maker rack wired up. Watch the sparks fly now.", "Nice set, Tally. That jumper rig practically launches itself."],
+				"pylon_engineer": ["Three that match. You never match anything."],
+				"tally": ["Nice set. Where did you leave the buttons?"],
 			},
 		},
 		"payoff": {
-			"name": "Live Anchor Bridge",
+			"name": "A Fair Swap",
 			"lines": [
-				{"speaker": "sable", "text": "Two Mind-glass parts turn every harpoon hook into a live pylon."},
-				{"speaker": "tally", "text": "Arcs jump twice a second while anchored. Best splice in camp."},
+				{"speaker": "sable", "text": "I had eleven bolts. Now I have a very nice button."},
+				{"speaker": "tally", "text": "It was a fair swap. It has four holes."},
 			],
-			"codex_text": "Sable and Tally bridged a Mind-glass lens onto a standard anchor clamp. Holding a mount or harpoon line arcs automatically to nearby machines.",
+			"codex_text": "Sable's toolbox holds two bolts and forty buttons. Nothing has fallen off yet. Tally checks every night, and leaves another.",
 			"links_to": "tesla_pylon",
-			"margin_note": "Pair two Mind-glass parts to arc while mounted or hooked.",
+			"margin_note": "Forty-one.",
 		},
 	},
 	"sable_tarn": {
@@ -852,19 +852,19 @@ const PAIRS := {
 		"field": {
 			"on": "heft_class_changed",
 			"variants": {
-				"pylon_engineer": ["Getting heavier, Sable. Careful swinging off the thinner rails.", "Big scrap coat on you. Land gently if you can."],
-				"tarn": ["Look at that heft, tiger. Now swing it off a wall.", "Heavy ball, big smash. Stay off the floor next link."],
+				"pylon_engineer": ["You land harder than you used to. Is it heavy?"],
+				"tarn": ["Jump. Go on. I'll hold the cup."],
 			},
 		},
 		"payoff": {
-			"name": "Airborne Chain Link",
+			"name": "A Quick Step",
 			"lines": [
-				{"speaker": "sable", "text": "Hook a machine, kick off the wall, hook the next mid-air."},
-				{"speaker": "tarn", "text": "Each link hits harder than the last. Fine, I will try."},
+				{"speaker": "sable", "text": "You jumped. There was daylight under you."},
+				{"speaker": "tarn", "text": "It was a step. I took it quickly."},
 			],
-			"codex_text": "Sable convinced Tarn to keep his wheels off the floor between hooks. Chaining hooks off walls without landing boosts smash impact with every link.",
+			"codex_text": "Tarn has been off the ground once. It lasted as long as it takes to say excuse me. Sable drew a line on the wall.",
 			"links_to": "chain",
-			"margin_note": "Stay airborne between wall swings and hooks to build chain smash.",
+			"margin_note": "Nine centimetres. With the cup.",
 		},
 	},
 	"tally_tarn": {
@@ -876,8 +876,8 @@ const PAIRS := {
 		"field": {
 			"on": "maker_set_completed",
 			"variants": {
-				"tally": ["Nice set, Tally. Even the stray wires stopped humming.", "Whole maker kit humming together. Clean work on the splice."],
-				"tarn": ["Full maker rack on that claw. Signal came through loud.", "Completed set logged, Tarn. Check the west fin next run."],
+				"tally": ["All your lamps are humming. Is that good?"],
+				"tarn": ["I read you. You're breathing very politely."],
 			},
 		},
 		"payoff": {
@@ -888,7 +888,7 @@ const PAIRS := {
 			],
 			"codex_text": "Tally and Tarn matched the chalk paw marks on the Dig switchboard to a hidden Highdraft wire hutch. Somebody outside the roster has been helping.",
 			"links_to": "patch.wire.w3",
-			"margin_note": "Follow the third rogue signal to a hidden Highdraft wire room.",
+			"margin_note": "Cup came back washed. There was chalk on the saucer.",
 		},
 	},
 }
@@ -913,7 +913,7 @@ const PATCH_TRAIL := {
 		"requires": "patch.rogue.w1",
 		"spots": {
 			"park_dam": [
-				{"site": "powerhouse", "at": [120, 530], "face": [0, -1], "front": "brick_infill",
+				{"site": "powerhouse", "at": [125, 561], "face": [0, 1], "front": "brick_infill",
 					"call": "Snipped that leash with kitchen shears. Check the powerhouse."},
 				{"site": "west_rim_bench", "at": [-224, 304], "face": [1, 0], "front": "brick_infill",
 					"call": "Crane 14 finally sat down. Kettle's on at the west rim."},
@@ -1010,114 +1010,93 @@ const PATCH_TRAIL := {
 const FOREMAN_AXES := {
 	"chronic_gambler": {
 		"stage_memos": [
-			"Variance appetite noted. Insurance sunsetted.",
-			"High-risk alignment logged. Grateful for your metrics.",
-			"Unscheduled gambling scaled. Proceeding smoothly.",
+			"You gambled again. We kept your chair warm.",
+			"Another gamble. We have stopped holding our breath.",
 		],
 		"loss_memos": [
-			"Unscheduled gamble concluded as projected. Grateful for your risk metrics.",
-			"Sunsetting this variance experiment. Thank you for your bold learnings.",
-			"Your appetite for risk has been entered into quarterly alignment.",
+			"The odds were on the form. You signed the form.",
+			"We put you down for tomorrow. That one is certain.",
 		],
 		"crown_lines": [
-			"You gambled every shift and arrived anyway. Fascinating variance.",
-			"Unhedged deliverables all the way to summit. Respectfully unaligned.",
+			"You never once took the sure thing. I was the sure thing.",
 		],
 	},
 	"kindness_regular": {
 		"stage_memos": [
-			"Preferred partner detected. Loyalty fees aligned.",
-			"Thank you for choosing synergistic certainty again.",
-			"Frictionless subscriber verified. Metrics appreciated.",
+			"The usual? We have it ready.",
+			"You always say yes. We like that.",
 		],
 		"loss_memos": [
-			"Our kindness kiosks appreciate your repeat synergy. Next shift scheduled.",
-			"Sunsetting this hull for a loyal subscriber. Grateful for your metrics.",
-			"Regular kindness account logged. Replacement hull queued on schedule.",
+			"Our best customer is down. We sent a card.",
+			"Nobody takes our offers like you do. Rest up.",
 		],
 		"crown_lines": [
-			"A valued subscriber at the Crown. We prepared your seat.",
-			"Seamless loyalty across three worlds. Your time card stays blank.",
+			"You took everything I offered. I had nothing else prepared.",
 		],
 	},
 	"cursed_runner": {
 		"stage_memos": [
-			"Non-standard liabilities carried. Alignment unaffected.",
-			"Cursed terms detected. Audit synergy active.",
-			"Legacy liabilities onboarded. Grateful for transparency.",
+			"You carry something unlisted. We can smell it.",
+			"That is not standard issue. Nor is that.",
 		],
 		"loss_memos": [
-			"Non-standard contract terms sunsetted cleanly. Grateful for your audit data.",
-			"Liability entry archived for quarterly alignment. Replacement hull ready.",
-			"We appreciate your commitment to carrying unapproved operational risk.",
+			"It was on the label. You enjoyed the label.",
+			"We returned the cursed parts. They came back to you.",
 		],
 		"crown_lines": [
-			"Carrying curses to the summit is bold. Slightly unaligned.",
-			"Legacy risk stacked to the rafters. Admirably stubborn metrics.",
+			"You carried all that up here. You might have put it down.",
 		],
 	},
 	"speed_demon": {
 		"stage_memos": [
-			"Excess velocity logged. Right-sizing your brakes.",
-			"Pace exceeds forecast. Alignment recalibrating.",
-			"High-velocity metrics noted. Please slow smoothly.",
+			"You are early. The chairs aren't out yet.",
+			"You passed our speed sign. It spun round.",
 		],
 		"loss_memos": [
-			"Unapproved velocity sunsetted ahead of schedule. Thank you for hurrying.",
-			"High-speed shift closed ahead of forecast. Grateful for the metrics.",
-			"Accelerated onboarding concluded abruptly. Replacement hull queued on time.",
+			"There was no hurry. There was a wall.",
+			"We had you down for four o'clock. It is two.",
 		],
 		"crown_lines": [
 			"Early arrival noted. Please wait while the storm catches up.",
-			"Synergistic speed, zero regard for our schedule. Impressive metrics.",
 		],
 	},
 	"heavy_roller": {
 		"stage_memos": [
-			"Payload exceeds spec. Floors right-sized.",
-			"Heavy haul logged. Wear billed separately.",
-			"Surplus tonnage aligned. Grateful for steel.",
+			"The floor asked us to mention you.",
+			"We felt you arrive. So did the soup.",
 		],
 		"loss_memos": [
-			"Excess heft sunsetted from the floor. Grateful for the scrap metrics.",
-			"Overweight delivery concluded cleanly. Our floors send warmest regards.",
-			"Heavy throughput archived. We have scheduled fresh concrete with gratitude.",
+			"Our floors send their regards. Both halves.",
+			"It took four of us to move your shell.",
 		],
 		"crown_lines": [
-			"You brought half the works upstairs. Impressive tonnage.",
-			"Maximum payload alignment achieved. Our cables filed a quiet complaint.",
+			"I have heard you since the dam. I had time to sweep.",
 		],
 	},
 	"sig_circuit": {
 		"stage_memos": [
-			"Unmetered arc draw noted. Grounding aligned.",
-			"Circuit traffic elevated. Synergies metered.",
-			"Unauthorized voltage logged. Breakers right-sized.",
+			"Somebody left a light on. It was you.",
+			"The meter only runs when you visit.",
 		],
 		"loss_memos": [
-			"Unauthorised voltage spike sunsetted. Thank you for testing our insulation.",
-			"Circuit surge resolved with synergistic efficiencies. Breakers reset on schedule.",
-			"Elevated arc metrics archived. Grateful for your energetic contributions.",
+			"We found the fault. It was standing in water.",
+			"Your lights went out. We left one on for you.",
 		],
 		"crown_lines": [
-			"You brought live current to a lightning spire. Ambitious.",
-			"Unmetered voltage on the summit grid. Bold thought leadership.",
+			"You brought sparks to a lightning farm. I brought a chair.",
 		],
 	},
 	"sig_burst": {
 		"stage_memos": [
-			"Impact spikes recorded. Bracing aligned.",
-			"Blunt force trend noted. Synergies adjusting.",
-			"Kinetic disruption logged. Grateful for data.",
+			"That was a door. It had a handle.",
+			"We hung a bell. You may ring it.",
 		],
 		"loss_memos": [
-			"High-impact approach sunsetted and absorbed. Replacement hull ready.",
-			"Forceful methods archived. We still recommend our frictionless workflow.",
-			"Disruptive kinetic metrics noted. Thank you for testing our plating.",
+			"You knocked very hard. It knocked back.",
+			"We have put the door back. It misses you.",
 		],
 		"crown_lines": [
-			"Every door opened by impact. Direct, if somewhat loud.",
-			"Kinetic disruption across three worlds. Our maintenance teams send gratitude.",
+			"You broke every door on the way. This one was open.",
 		],
 	},
 }

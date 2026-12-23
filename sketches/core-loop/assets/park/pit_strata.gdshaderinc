@@ -3,7 +3,9 @@ vec3 face = normalize(w_normal);
 vec3 facet = world_facet(p, face);
 vec4 field = world_deposit_at(p);
 vec4 masks = world_deposit_masks(p, field, 0.0);
-Surface loose = world_ground(p, face, masks, 0.0);
+// The incline's rails run on the falls only. On the flat a road is what the park file draws.
+masks.r *= smoothstep(0.10, 0.24, field.b);
+Surface loose = mine_ground(world_ground(p, face, masks, 0.0), p, face, field.b);
 Surface cut = world_rock(p, face, 0.62, 0.0);
 float rock = 1.0 - smoothstep(0.47, 0.75, facet.y + 0.24 * (loose.occlusion - cut.occlusion));
 float copper = smoothstep(0.04, 0.23, color_map.g - color_map.r);

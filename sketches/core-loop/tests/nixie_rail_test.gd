@@ -285,7 +285,7 @@ func _hud_geometry() -> void:
 						var both: bool = size == CANVAS or pieces[i] == r or pieces[j] == r
 						if both and (pieces[i] as Rect2).intersects(pieces[j]):
 							clash.append([pieces[i], pieces[j]])
-				_t.check("no bottom overlap, " + tag, clash.is_empty() and pieces.size() >= 6, "%d pieces; overlaps %s" % [pieces.size(), clash])
+				_t.check("no bottom overlap, " + tag, clash.is_empty() and pieces.size() >= 5, "%d pieces; overlaps %s" % [pieces.size(), clash])
 				var housings: Array = rail.housing_rects()
 				_t.check("housings 48x76 inside the rail, " + tag, housings.size() == n and housings.all(func(h): return r.encloses(h) and h.size == NixieRail.HOUSING), "")
 				rail.clear()

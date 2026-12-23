@@ -69,6 +69,10 @@ class Cage extends "res://src/world/device.gd":
 	var _freed_now := false
 	var _free_tween: Tween
 	var _scarf: Node3D
+	# A quiet cage never shows a ring or a seal. It shows its prompt only in reach, and that only once the machine
+	# hung by the row it names in `quiet_until` is down or passed.
+	var _quiet := false
+	var _asleep := false
 	var _sling: Node3D
 	var _hang := Vector3.ZERO
 	var _drop := -1.0
@@ -80,12 +84,11 @@ class Cage extends "res://src/world/device.gd":
 
 	func build() -> void:
 		quest = String(spec.get("quest", ""))
-		var ring_node := ground_ring(RING_RADIUS, Interactables.color(family))
-		var dash_mesh := PropMeshes.rescue_ring_dash(RING_RADIUS * TAU / 40.0)
-		for child in ring_node.get_children():
-			if child is MeshInstance3D:
-				child.mesh = dash_mesh
-				child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_quiet = String(spec.get("quiet_until", "")) != ""
+		if _quiet:
+			_asleep = true
+			ctx.events.hung_machine_ended.connect(_on_hung_machine_ended)
+		var ring_node: Node = null if _quiet else _build_ring()
 		var kit := RescueSite.parts()
 		if kit.is_empty():
 			_build_greybox()
@@ -98,19 +101,20 @@ class Cage extends "res://src/world/device.gd":
 		if owner_site != null and owner_site.is_done(quest):
 			_bars.visible = false
 			spent = true
-		else:
+		elif not _quiet:
 			_seal = SalvageSignal.mount(self, Vector3.UP * 4.55, Interactables.row(family).shape, 0.86)
 		_visual_state()
 		if spec.has("hang"):
 			_hang_out(ring_node)
 
-	# The cage hangs from a gallows, out over the edge its ring stands at. Freed or fallen, it ends up on the ring.
+	# The cage hangs from a gallows, out over the edge its ring stands at. Freed or fallen, it ends up on the ring. Its seal
+	# stands on the deck beside the gallows.
 	func _hang_out(ring_node: Node) -> void:
 		_hang = Vector3(float(spec["hang"][0]), float(spec["hang"][1]), float(spec["hang"][2]))
 		_sling = Node3D.new()
 		_sling.name = "Sling"
 		for child in get_children():
-			if child != ring_node and child != _prompt_anchor:
+			if child not in [ring_node, _prompt_anchor, _seal]:
 				remove_child(child)
 				_sling.add_child(child)
 		add_child(_sling)
@@ -123,6 +127,8 @@ class Cage extends "res://src/world/device.gd":
 			_add_part(self, PropMeshes.bevel_prop_box(Vector3(0.7, top + 1.0, 0.7)), out * 0.3 + side * s + Vector3.UP * (top - 1.0) * 0.5, wood)
 			var arm := _add_part(self, PropMeshes.bevel_prop_box(Vector3(0.55, 0.7, out.length() * 1.25)), out * 0.55 + side * s * 0.6 + Vector3.UP * top, wood)
 			arm.rotation.y = yaw + s * -0.12
+		if _seal != null:
+			_seal.position += out * 0.3 + side * 1.6
 		var beam := _add_part(self, PropMeshes.bevel_prop_box(Vector3(GALLOWS_WIDE_M * 1.6, 0.6, 0.6)), out + Vector3.UP * (top + 0.4), wood)
 		beam.rotation.y = yaw
 		if not spent:
@@ -175,6 +181,27 @@ class Cage extends "res://src/world/device.gd":
 			return
 		_drop = 0.0
 		_seal.available(false)
+
+	func _build_ring() -> Node:
+		var ring_node := ground_ring(RING_RADIUS, Interactables.color(family))
+		var dash_mesh := PropMeshes.rescue_ring_dash(RING_RADIUS * TAU / 40.0)
+		for child in ring_node.get_children():
+			if child is MeshInstance3D:
+				child.mesh = dash_mesh
+				child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return ring_node
+
+	func _on_hung_machine_ended(holder_id: String, _how: String, _at: Vector3) -> void:
+		if holder_id == String(spec["quiet_until"]):
+			_asleep = false
+			_visual_state()
+
+	func refresh_prompt(ball: Vector3, targeted: bool) -> void:
+		if not _quiet or (targeted and not _asleep):
+			super(ball, targeted)
+		elif _prompt_live:
+			prompt.set_interact("", "", "", -1.0)
+			_prompt_live = false
 
 	static func _add_part(parent: Node3D, mesh: Mesh, at: Vector3, mat: Material, yaw := 0.0) -> MeshInstance3D:
 		var view := MeshInstance3D.new()
@@ -303,7 +330,7 @@ class Cage extends "res://src/world/device.gd":
 		_bars.position.y = fill * 0.75 if breaking else 0.0
 		_latch.rotation.z = fill * PI * 0.5 if breaking else 0.0
 		_signal.albedo_color = Palette.ARC if spent else (Palette.SAND if breaking else Palette.SLATE)
-		_signal.emission_enabled = true
+		_signal.emission_enabled = not _asleep or breaking or spent
 		_signal.emission = Palette.ARC if spent else Interactables.color(family)
 		_signal.emission_energy_multiplier = 1.0 if spent else (FlashGuard.spike(0.6, 1.2 + fill * 2.0) if breaking else 0.6)
 		if _pilot != null:
@@ -353,7 +380,8 @@ class Cage extends "res://src/world/device.gd":
 		if spent or breaking or _drop >= 0.0:
 			return false
 		breaking = true
-		_seal.available(false)
+		if _seal != null:
+			_seal.available(false)
 		progress = 0.0
 		_visual_state()
 		return false
@@ -378,7 +406,8 @@ class Cage extends "res://src/world/device.gd":
 	func _free() -> void:
 		breaking = false
 		spent = true
-		_seal.finish(true)
+		if _seal != null:
+			_seal.finish(true)
 		_visual_state()
 		_place_sling()
 		system.fired(self)
@@ -434,12 +463,16 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 				_done.erase(quest)
 	var map = ctx.terrain.map()
 	var specs: Array = []
+	var given = ctx.get("given")
 	if "rescue_sites" in map:
 		specs.append_array(map.rescue_sites)
 	var map_id := String(map.park.get("map", "")) if "park" in map and map.park is Dictionary else ""
 	specs.append_array(ShiftVariants.extra_cages(map_id, ctx.run))
 	_settle_loads()
 	for spec in specs:
+		var quest := String(spec.get("quest", ""))
+		if given != null and given.taken("cage/" + quest):
+			_done[quest] = true
 		_spawn_cage(spec)
 
 
@@ -494,6 +527,8 @@ func _process(_delta: float) -> void:
 			return
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			BackgroundLoads.take(p)
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(p)
 		_loading_paths.erase(p)
 	var next_spec: Dictionary = _pending_specs[0]
 	var q := String(next_spec.get("quest", ""))
@@ -568,6 +603,8 @@ func complete(quest: String) -> void:
 	if is_done(quest):
 		return
 	_done[quest] = true
+	if ctx.get("given") != null:
+		ctx.given.take("cage/" + quest)
 	var salvage := ShiftVariants.cage_salvage_scrap(quest)
 	if salvage > 0 and ctx.run != null and (ctx.build == null or not ctx.build.scrapless()):
 		var found = cage(quest)

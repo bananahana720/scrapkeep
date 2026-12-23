@@ -20,13 +20,16 @@ func _initialize() -> void:
 func _run() -> void:
 	_blows()
 	_grid()
+	_strength()
 	_slow_motion()
 	_arrival()
 	_rolls()
 	_stage()
 	_rests()
 	_stoplogs()
+	_tram_halt()
 	_owed()
+	_freed()
 	_one_at_a_time()
 	_leaving_the_stage()
 	await _pause()
@@ -82,6 +85,22 @@ func _grid() -> void:
 		t.check("the second blow lies on an eighth at %d" % bpm, absf(eighths - roundf(eighths)) < 0.001, str(eighths))
 
 
+func _strength() -> void:
+	var beat := DeepBeat.new()
+	var said := []
+	var blows := []
+	beat.falls.connect(func(row: Dictionary): said.append(row["strength"]))
+	beat.struck.connect(func(_blow: int, row: Dictionary): blows.append(row["strength"]))
+	beat.fall("here")
+	_times(beat, 90)
+	t.check("a beat is a whole one unless somebody asks for less", said == [1.0] and blows == [1.0, 1.0], "%s %s" % [said, blows])
+	beat.fall("hall", Vector3.ONE, 0.7)
+	beat.hold()
+	beat.go_on()
+	_times(beat, 90)
+	t.check("a weaker one says so, at both blows and after a pause", said == [1.0, 0.7, 0.7] and blows == [1.0, 1.0, 0.7, 0.7], "%s %s" % [said, blows])
+
+
 func _slow_motion() -> void:
 	var beat := DeepBeat.new()
 	beat.fall()
@@ -129,17 +148,30 @@ class Seen:
 
 	var ids := []
 
+	var can_save := false
+
 	func is_seen(id: String) -> bool:
 		return id in ids
+
+	func mark_seen(id: String) -> bool:
+		if is_seen(id):
+			return false
+		ids.append(id)
+		return true
 
 
 class Flow:
 	extends Node
 
 	var stage := true
+	var boss := false
+	var won := false
 
 	func in_stage() -> bool:
 		return stage
+
+	func hands_on() -> bool:
+		return stage or boss or won
 
 
 class Ball:
@@ -201,16 +233,17 @@ func _stage() -> void:
 	watch.free()
 
 
-# A stage of the Dam with a ball that rolls from `from` with `velocity`, as [place, seconds] of every beat.
-func _roll_dam(run_seed: int, seen: bool, from: Vector3, velocity: Vector3, seconds: float, rows := []) -> Array:
+# A stage with a ball that rolls from `from` with `velocity`, for a player who has seen the places in `seen` freed. Every beat as [place, seconds].
+func _roll_ball(map_id: String, run_seed: int, seen: Array, from: Vector3, velocity: Vector3, seconds: float, rows := []) -> Array:
 	var ctx := Ctx.new()
 	var watch := BeatWatch.new()
 	root.add_child(watch)
 	watch.setup(ctx)
 	watch.set_physics_process(false)
 	ctx.run.run_seed = run_seed
-	if seen:
-		ctx.profile.ids.append(BeatWatch.SEEN_KEY + "stoplogs")
+	ctx.terrain.park["map"] = map_id
+	for place: String in seen:
+		ctx.profile.ids.append(BeatWatch.SEEN_KEY + place)
 	ctx.events.stage_entered.emit(1, false)
 	if not rows.is_empty():
 		watch.rows = rows.duplicate()
@@ -238,11 +271,11 @@ func _rests() -> void:
 		var row: Dictionary = case[0]
 		var here := Vector3(row["at"].x, 0, row["at"].y + 20.0)
 		var earlier := {"id": "earlier", "at": row["at"], "near_m": 45.0}
-		var beats := _roll_dam(1, true, here, Vector3.ZERO, 130.0, [earlier, row])
+		var beats := _roll_ball("park_dam", 1, ["stoplogs"], here, Vector3.ZERO, 130.0, [earlier, row])
 		var gap: float = beats[1][1] - beats[0][1] if beats.size() > 1 else -1.0
 		t.check("%s: once, %d s after the beat before" % [row["id"], case[1]], beats.size() == 2 and beats[1][0] == row["id"]
 			and gap >= case[1] - 0.001 and gap < case[1] + 0.05, str(beats))
-		var after := _roll_dam(1, true, here, Vector3.ZERO, 5.0, [{"id": "opening", "after_s": 0.0, "always": true}, row])
+		var after := _roll_ball("park_dam", 1, ["stoplogs"], here, Vector3.ZERO, 5.0, [{"id": "opening", "after_s": 0.0, "always": true}, row])
 		t.check("%s waits only until the opening beat and its free second are over" % row["id"], after.map(func(beat): return beat[0]) == ["opening", row["id"]]
 			and after[1][1] - after[0][1] < whole_beat + 0.05, str(after))
 
@@ -256,7 +289,7 @@ func _stoplogs() -> void:
 			var good := 0
 			var odd := []
 			for run_seed in 20:
-				var beats := _roll_dam(run_seed, seen, Vector3(at.x + way[2], 0, at.y - speed * 22.2), Vector3(0, 0, speed), 30.0)
+				var beats := _roll_ball("park_dam", run_seed, ["stoplogs"] if seen else [], Vector3(at.x + way[2], 0, at.y - speed * 22.2), Vector3(0, 0, speed), 30.0)
 				var there := beats.filter(func(beat): return beat[0] == "stoplogs")
 				if there.size() == 1 and there[0][1] > 15.0 and there[0][1] < 22.3:
 					good += 1
@@ -267,6 +300,27 @@ func _stoplogs() -> void:
 				print("  first odd run: %s" % [odd[0]])
 	t.check("a ball that turns in at the last moment still gets it", BeatWatch.due_at_last(Vector2(0, 12), Vector2(0, 18), 0.12))
 	t.check("one that is on time gets it on time", not BeatWatch.due_at_last(Vector2(0, 13), Vector2(0, 7), 0.12))
+
+
+# Twenty runs, the ball at the tram halt 20 s after the opening beat. Sure until this player has seen it freed, then as any other place.
+func _tram_halt() -> void:
+	var at := Vector2(0, -430)
+	var roll := func(run_seed: int) -> bool: return BeatWatch.roll("park_islands", run_seed, 1).any(func(row): return row["id"] == "tram_halt")
+	for seen in [false, true]:
+		for way: Array in [["straight", 18.0, 0.0], ["creeping", 5.0, 0.0], ["at the rim of the way", 18.0, 13.0]]:
+			if seen and way[0] != "straight":
+				continue
+			var speed: float = way[1]
+			var came := []
+			for run_seed in 20:
+				var beats := _roll_ball("park_islands", run_seed, ["tram_halt"] if seen else [], Vector3(at.x + way[2], 0, at.y - speed * 22.2), Vector3(0, 0, speed), 30.0)
+				var there := beats.filter(func(beat): return beat[0] == "tram_halt")
+				if there.size() == 1 and there[0][1] > 15.0 and there[0][1] < 22.3:
+					came.append(run_seed)
+			t.eq("%s, %s: a beat at the tram halt" % ["seen before, in the runs that hold it" if seen else "never seen, in 20 of 20 runs", way[0]],
+				came, range(20).filter(roll) if seen else range(20))
+	var share := range(300).filter(roll).size()
+	t.check("once seen it comes in about two runs of three", share > 170 and share < 230, str(share))
 
 
 func _owed() -> void:
@@ -287,9 +341,46 @@ func _owed() -> void:
 	t.check("nor twice in a minute at one place", not watch.due(place, at + Vector2(0, 20), Vector2.ZERO))
 	watch.ctx.profile.ids.append(BeatWatch.SEEN_KEY + "stoplogs")
 	t.check("once seen it still comes in every run", range(100).all(here))
+	var halt: Dictionary = BeatRows.of("park_islands").filter(func(row): return row["id"] == "tram_halt")[0]
+	watch.last_s = 13.0
+	watch.some_s = 13.0
+	var beside: Vector2 = halt["at"] + Vector2(0, 20)
+	t.check("a place not yet seen is sure: a ball standing by it gets the beat, soon after another place", watch.sure(halt) and watch.due(halt, beside, Vector2.ZERO))
+	watch.ctx.profile.ids.append(BeatWatch.SEEN_KEY + "tram_halt")
+	t.check("once seen it is not: no beat for a standing ball", not watch.sure(halt) and not watch.due(halt, beside, Vector2.ZERO))
+	var speed := Vector2(0, -18)
+	t.check("nor for one on its way, within the minute", not _met(watch, halt, speed))
+	watch.some_s = -BeatWatch.REST_S
+	t.check("after the minute it is met on its way", _met(watch, halt, speed))
 	ctx.flow.free()
 	ctx.events.free()
 	watch.free()
+
+
+# Something else's beat frees the place, then the ball stands beside it for more than a minute.
+func _freed() -> void:
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.make_current()
+	var before := Vector3(0, 0, -20)
+	for case: Array in [["out of view", -before, false], ["in view, after an earlier run had seen it", before, true], ["in view for the first time", before, false]]:
+		for place: Array in [["park_dam", "stoplogs"], ["park_islands", "tram_halt"]]:
+			var ctx := Ctx.new()
+			var watch := _watch(ctx)
+			var key: String = BeatWatch.SEEN_KEY + place[1]
+			if case[2]:
+				ctx.profile.ids.append(key)
+			watch.rows = BeatRows.of(place[0]).filter(func(row): return row["id"] == place[1])
+			var at: Vector2 = watch.rows[0]["at"]
+			ctx.player.at = Vector3(at.x, 0, at.y + 20.0)
+			ctx.deep_beat.let_go(place[1], case[1])
+			for i in roundi((BeatWatch.REST_S + 5.0) / tick):
+				watch._physics_process(tick)
+			t.check("%s, freed %s: no more beat for it in this stage" % [place[1], case[0]], watch.fallen.is_empty(), str(watch.fallen))
+			t.check("%s, freed %s: it is owed in the next run only if nobody saw it" % [place[1], case[0]], ctx.profile.is_seen(key) == (case[0] != "out of view"))
+			_end(ctx, watch)
+	camera.free()
 
 
 # What a listener does that books both blows ahead, as the sound does, on a clock that never stops.
@@ -384,6 +475,7 @@ func _leaving_the_stage() -> void:
 				watch.rows = []
 			else:
 				ctx.flow.stage = false
+				ctx.flow.boss = state == "boss"
 				ctx.events.flow_changed.emit(state)
 			var ended := not ctx.deep_beat.falling() and not ctx.deep_beat.is_loose()
 			for i in roundi(2.0 / tick):
@@ -394,6 +486,8 @@ func _leaving_the_stage() -> void:
 			t.check(what + ": whoever booked it is told, once", booker.dropped == ["here"] and booker.booked.is_empty(), str(booker.dropped))
 			_end(ctx, watch)
 	_asked_for_outside()
+	_asked_for_at_a_boss()
+	_asked_for_after_the_win()
 	_nothing_left()
 
 
@@ -403,10 +497,70 @@ func _asked_for_outside() -> void:
 	var watch := _watch(ctx)
 	ctx.flow.stage = false
 	var asked := Booker.new(ctx.deep_beat)
-	ctx.deep_beat.fall("at a boss")
+	ctx.deep_beat.fall("at the title")
 	for i in roundi(1.0 / tick):
 		watch._physics_process(tick)
-	t.check("asked for outside a stage: taken back at once", asked.off.is_empty() and asked.dropped == ["at a boss"] and not ctx.deep_beat.falling())
+	t.check("asked for outside a stage: taken back at once", asked.off.is_empty() and asked.dropped == ["at the title"] and not ctx.deep_beat.falling())
+	_end(ctx, watch)
+
+
+# A win that is played through: the boss lies, the ball still rolls, and the beat goes on below.
+func _asked_for_after_the_win() -> void:
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var ctx := Ctx.new()
+	var watch := _watch(ctx)
+	ctx.flow.stage = false
+	ctx.flow.won = true
+	ctx.events.flow_changed.emit("victory")
+	var booker := Booker.new(ctx.deep_beat)
+	watch.clock_s = 0.0
+	ctx.deep_beat.fall("hall", Vector3.ONE, 0.7)
+	for i in roundi(1.0 / tick):
+		watch._physics_process(tick)
+	t.check("asked for while the win is played through: it falls whole, with its free second", booker.off.size() == 2 and booker.dropped.is_empty()
+		and ctx.deep_beat.is_loose(), "%d blows, dropped %s" % [booker.off.size(), booker.dropped])
+	t.check("nothing falls there by itself", watch.clock_s == 0.0 and watch.fallen.is_empty())
+	for i in roundi(1.0 / tick):
+		watch._physics_process(tick)
+	ctx.deep_beat.fall("hall")
+	for i in roundi(0.4 / tick):
+		watch._physics_process(tick)
+	ctx.flow.won = false
+	for i in roundi(1.0 / tick):
+		watch._physics_process(tick)
+	t.check("once the ball is no longer the player's it ends early", booker.off.size() == 3 and booker.dropped == ["hall"], "%d blows, dropped %s" % [booker.off.size(), booker.dropped])
+	_end(ctx, watch)
+
+
+# A boss asks every 4 s for twenty seconds, and once more just before the fight ends.
+func _asked_for_at_a_boss() -> void:
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var ctx := Ctx.new()
+	var watch := _watch(ctx)
+	watch.rows = [{"id": "row", "at": Vector2.ZERO, "near_m": 1000.0, "always": true}]
+	ctx.flow.stage = false
+	ctx.flow.boss = true
+	ctx.events.flow_changed.emit("boss")
+	var clock := [0.0]
+	var at := []
+	var places := {}
+	ctx.deep_beat.struck.connect(func(_blow: int, beat: Dictionary):
+		at.append(clock[0])
+		places[beat["place"]] = true)
+	var next_s := 0.0
+	while clock[0] < 20.0:
+		if clock[0] >= next_s and ctx.deep_beat.fall("hall"):
+			next_s = clock[0] + 4.0
+		watch._physics_process(tick)
+		clock[0] += tick
+	var even := range(0, at.size() - 1, 2).all(func(i: int): return absf(at[i + 1] - at[i] - DeepBeat.GAP_S) < 2.0 * tick)
+	t.check("a boss gets a pair of blows every 4 s, and nothing else falls there", at.size() == 10 and even and places.keys() == ["hall"], "%s %s" % [at, places])
+	t.check("no place is remembered for it", ctx.profile.ids.is_empty())
+	ctx.deep_beat.fall("hall")
+	ctx.flow.boss = false
+	ctx.events.flow_changed.emit("victory")
+	watch._physics_process(2.0)
+	t.eq("the fight is over: no blow follows", at.size(), 10)
 	_end(ctx, watch)
 
 
@@ -460,6 +614,10 @@ func _left_in_the_pause() -> void:
 func _frames(seconds: float) -> void:
 	for i in roundi(seconds * Engine.physics_ticks_per_second):
 		await physics_frame
+
+
+func _met(watch: BeatWatch, row: Dictionary, velocity: Vector2) -> bool:
+	return range(60).any(func(m: int): return watch.due(row, row["at"] - velocity.normalized() * m, velocity))
 
 
 func _view() -> void:

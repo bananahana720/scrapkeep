@@ -99,7 +99,6 @@ func _run() -> void:
 
 	_reset()
 	fx.column(Palette.BRASS)
-	fx.word("heft_up", fx._beside_ball())
 	await _frames(2)
 	await _shot("heft-up")
 

@@ -174,7 +174,14 @@ const PARK_TABLE_ALIASES = {
   home_rows: ["home_rows", "homes", "home"],
   rescue_rows: ["rescue_rows", "rescue_sites"],
   activity_rows: ["activity_rows", "activity_sites", "alts", "variant"],
-  contraption_rows: ["contraption_rows", "contraptions", "codex", "water_tube", "catch_wall"],
+  contraption_rows: [
+    "contraption_rows",
+    "contraptions",
+    "codex",
+    "water_tube",
+    "catch_wall",
+    "tram_car",
+  ],
   destructible_rows: ["destructible_rows", "destructibles", "DestructibleVisuals"],
   weather_rows: ["weather_rows", "weather"],
   event_rows: ["event_rows", "_park_states", "natural_footprint", "NaturalFootprint"],
@@ -185,6 +192,15 @@ const PARK_TABLE_ALIASES = {
   chute_rows: ["chute_rows", "flume_chute", "trough"],
   domino_rows: ["domino_rows", "domino_fall", "domino_run", "domino_view"],
   district_rows: ["district_rows", "DistrictGrade"],
+  pipe_rows: [
+    "pipe_rows",
+    "PipeWorks",
+    "PipeSweep",
+    "GantryCrane",
+    "pipe_works",
+    "gantry_crane",
+    "pipe_sweep",
+  ],
   approach: ["approach", "far_card"],
 };
 const CORE_ROW_TABLES = {

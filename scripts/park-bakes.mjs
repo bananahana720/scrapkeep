@@ -16,7 +16,7 @@ const HELP = `Keeps every park's baked maps in step with its layout file.
   --map park_dam     look at one park only (repeatable)
   --sketch-dir DIR   the Godot project (default sketches/core-loop)
 
-The drawn rock of the walls takes one to two minutes for a park. World 3 has none.
+The drawn rock of the walls takes one to two minutes for a park.
 Editing a park's layout file makes all of its maps out of date. Editing a
 file named in a bake tool's TOOL_FILES makes that map out of date in every park.`;
 
@@ -34,8 +34,14 @@ const STAGES = [
     hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
   },
   {
+    tool: "park_works",
+    meta: "works.json",
+    hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
+    needs: "works",
+  },
+  {
     tool: "park_cliff_bake",
-    parks: ["park_dam", "park_flume", "park_pit", "park_sinkhole"],
+    parks: ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"],
     meta: "cliffs.json",
     hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
   },
@@ -44,6 +50,7 @@ const STAGES = [
 const PLACE_TESTS = [
   "park_schema_test",
   "park_sites_reachable_test",
+  "park_ground_traps_test",
   "park_risk_sites_test",
   "ring_spots_test",
 ];
@@ -75,14 +82,16 @@ export function parkIds(sketchDir) {
 
 export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
   if (ids.length === 0) return [];
-  const tools = Object.fromEntries(STAGES.map(({ tool }) => [tool, toolSha(sketchDir, tool)]));
+  const tools = {};
   const stale = [];
   for (const id of ids) {
     const layout = path.join(sketchDir, "src", "world", "park", `${id}.json`);
     const dir = path.join(sketchDir, "assets", "park", id);
     let rebuildRest = false;
-    for (const { tool, meta, hashes, parks = [id] } of STAGES) {
+    for (const { tool, meta, hashes, needs, parks = [id] } of STAGES) {
       if (!parks.includes(id)) continue;
+      if (needs && !(needs in JSON.parse(readFileSync(layout, "utf8")))) continue;
+      tools[tool] ??= toolSha(sketchDir, tool);
       const metaFile = path.join(dir, meta);
       const info = existsSync(metaFile) ? JSON.parse(readFileSync(metaFile, "utf8")) : null;
       const reasons = [];
