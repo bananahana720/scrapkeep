@@ -85,9 +85,9 @@ func _name_for_readers() -> void:
 
 
 func set_asking(asking: bool) -> void:
-	add_theme_color_override("font_color", Palette.HAZARD if asking else Palette.SAND)
-	add_theme_color_override("font_hover_color", Palette.HAZARD if asking else UiTokens.TEXT)
-	add_theme_color_override("font_focus_color", Palette.HAZARD if asking else UiTokens.TEXT)
+	add_theme_color_override("font_color", UiTokens.ALERT if asking else Palette.SAND)
+	add_theme_color_override("font_hover_color", UiTokens.ALERT if asking else UiTokens.TEXT)
+	add_theme_color_override("font_focus_color", UiTokens.ALERT if asking else UiTokens.TEXT)
 
 
 func set_key(key_id: String) -> void:

@@ -106,6 +106,9 @@ def setup_w3_slots():
     common.SLOTS["net"] = {"vc": True, "rough": 0.92, "metal": 0.0}
     common.SLOTS["bronze"] = {"vc": True, "rough": 0.58, "metal": 0.28}
     common.SLOTS["cast_bronze"] = {"vc": True, "rough": 0.58, "metal": 0.28}
+    common.SLOTS["worn_iron"] = {"vc": True, "rough": 0.56, "metal": 0.58}
+    common.SLOTS["riveted_plate"] = {"vc": True, "rough": 0.54, "metal": 0.52}
+    common.SLOTS["weathered_wood"] = {"vc": True, "rough": 0.84, "metal": 0.02}
     common.SLOTS["lamp"] = {"color": C_LAMP_HEX, "emit": 0.90, "rough": 0.22}
     common.SLOTS["lightning"] = {"color": C_LIGHTNING_HEX, "emit": 1.65, "rough": 0.14}
     common.SLOTS["glass"] = {"color": "c9dde8", "rough": 0.12, "metal": 0.05, "alpha": 0.48}
@@ -415,14 +418,19 @@ def auto_assign_w3_slots(p):
         if cur in LEGACY_ALIAS:
             f.material_index = idx_of[LEGACY_ALIAS[cur]]
 
-    # Flood-fill connected components of generic "deck" faces and pick ash_spar / ash_beam / ash_planks
-    wood_idx = idx_of.get("deck")
-    if wood_idx is None:
+    # Flood-fill connected components of wood slots and keep grain orientation matching L36:
+    # upright elongated pieces -> ash_spar (vertical grain); horizontal elongated -> ash_beam (horizontal grain).
+    fix_slots = {idx_of[s] for s in ("deck", "ash_spar", "ash_beam") if s in idx_of}
+    if not fix_slots:
         return
+    deck_idx = idx_of.get("deck")
+    spar_idx = idx_of["ash_spar"]
+    beam_idx = idx_of["ash_beam"]
     visited = set()
     for start in p.bm.faces:
-        if start.index in visited or start.material_index != wood_idx:
+        if start.index in visited or start.material_index not in fix_slots:
             continue
+        seed_mat = start.material_index
         comp = []
         stack = [start]
         visited.add(start.index)
@@ -431,7 +439,7 @@ def auto_assign_w3_slots(p):
             comp.append(f)
             for e in f.edges:
                 for nf in e.link_faces:
-                    if nf.index not in visited and nf.material_index == wood_idx:
+                    if nf.index not in visited and nf.material_index == seed_mat:
                         visited.add(nf.index)
                         stack.append(nf)
         # Measure component bounds in Godot axes (x_g=x_b, y_g=z_b, z_g=-y_b)
@@ -443,19 +451,28 @@ def auto_assign_w3_slots(p):
         sz = max(zs) - min(zs)
         h_max = max(sx, sz)
         h_min = min(sx, sz)
-        if sy > h_max * 1.15:
-            target = "ash_spar"     # upright mast, post, leg, vertical strut (grain along V)
-        elif sy <= 0.56 and h_min >= 0.85:
-            target = "ash_planks"   # deck slab, sled platform, wide ramp (planks along U)
-        elif h_max >= sy * 1.55 or h_max / max(h_min, 1e-4) >= 1.8:
-            target = "ash_beam"     # horizontal beam, lever, spar, comb, rung (grain along U)
-        elif sy >= h_max:
-            target = "ash_spar"
+        if seed_mat == deck_idx:
+            if sy > h_max * 1.15:
+                target = "ash_spar"
+            elif sy <= 0.56 and h_min >= 0.85:
+                target = "ash_planks"
+            elif h_max >= sy * 1.55 or h_max / max(h_min, 1e-4) >= 1.8:
+                target = "ash_beam"
+            elif sy >= h_max:
+                target = "ash_spar"
+            else:
+                target = "ash_planks" if (h_min >= 0.80 and sy <= 0.75) else "ash_beam"
+            t_idx = idx_of[target]
+            for f in comp:
+                f.material_index = t_idx
         else:
-            target = "ash_planks" if (h_min >= 0.80 and sy <= 0.75) else "ash_beam"
-        t_idx = idx_of[target]
-        for f in comp:
-            f.material_index = t_idx
+            dims = sorted([sx, sy, sz], reverse=True)
+            if dims[0] >= 2.2 * max(dims[1], 1e-4):
+                upright = sy >= sx and sy >= sz
+                want = spar_idx if upright else beam_idx
+                if want != seed_mat:
+                    for f in comp:
+                        f.material_index = want
 
 
 def paint_w3_weather(p):
@@ -484,9 +501,15 @@ def paint_w3_weather(p):
             elif slot in ("bronze", "cast_bronze"):
                 if n > 0.80:
                     srgb = mix3(srgb, C_VERDIGRIS, (n - 0.80) * 0.85)
+            elif slot in ("worn_iron", "riveted_plate"):
+                srgb = mul3(srgb, 0.92 + 0.14 * n)
+                if n > 0.78:
+                    srgb = mix3(srgb, C_HD_RUST, (n - 0.78) * 1.1)
+            elif slot == "weathered_wood":
+                srgb = mul3(srgb, 0.90 + 0.14 * n)
             if ny > 0.55 and slot not in ("tarred_rope", "rope"):
                 srgb = mix3(srgb, (0.98, 0.96, 0.92), 0.12)
-            floor_v = 0.44 if slot in ("bronze", "cast_bronze", "tarred_rope", "rope") else 0.38
+            floor_v = 0.44 if slot in ("bronze", "cast_bronze", "worn_iron", "riveted_plate", "tarred_rope", "rope") else 0.38
             srgb = tuple(max(floor_v, min(1.0, c)) for c in srgb)
             loop[col_layer] = common.rgba(srgb)
 
@@ -566,19 +589,25 @@ def export_w3(root, name, is_remains=False, max_tris=None, max_draws=None, out_n
     return dst
 
 
-def make_lod1_copy(root, name, ratio=0.45, max_tris=None, max_draws=None):
-    """Duplicate exported hierarchy and collapse meshes for _lod1 distance export (300 m visibility)."""
+def make_lod1_copy(root, name, ratio=0.45, max_tris=None, max_draws=None, suffix="_lod1"):
+    """Duplicate exported hierarchy and collapse meshes for _lod1 / _lod2 distance export."""
     for o in list(common.tree(root)):
-        if o.type != "MESH":
+        if o.type != "MESH" or o.name.startswith("Lamp"):
             continue
         mod = o.modifiers.new("LOD1Dec", "DECIMATE")
-        mod.ratio = ratio
+        if suffix == "_lod2":
+            mod.decimate_type = "DISSOLVE"
+            mod.angle_limit = math.radians(28.0)
+        else:
+            mod.ratio = ratio
         bpy.context.view_layer.objects.active = o
         bpy.ops.object.modifier_apply(modifier=mod.name)
         bm = bmesh.new()
         bm.from_mesh(o.data)
+        bmesh.ops.dissolve_degenerate(bm, dist=1e-4, edges=bm.edges[:])
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm.normal_update()
         bm.to_mesh(o.data)
         bm.free()
         o.data.update()
-    return export_w3(root, name, max_tris=max_tris, max_draws=max_draws, out_name=name + "_lod1")
+    return export_w3(root, name, max_tris=max_tris, max_draws=max_draws, out_name=name + suffix)
