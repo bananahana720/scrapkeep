@@ -166,6 +166,8 @@ func _fly(case: Dictionary) -> void:
 				warden.free()
 				warden = _spawn(case, 45.0)
 				await _ticks(0.2)
+				if _drum:
+					warden.wear_solid(null)
 				picture = Picture.new(warden.get_node("HeroWarden"), _game.ctx.root)
 			if not await _latch(warden, out, case.line, opens):
 				continue
