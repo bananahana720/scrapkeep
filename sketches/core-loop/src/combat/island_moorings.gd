@@ -12,6 +12,7 @@ const JERK_M := 13.0
 const DEBRIS := {
 	"pluck": {"bits": 34, "puffs": 52, "piece": Vector3(0.09, 0.8, 0.09), "patch": Vector3(1.2, 0.1, 22), "skin": "w1_mooring_rope"},
 	"ballast": {"bits": 30, "puffs": 26, "piece": Vector3(0.55, 0.45, 0.5), "patch": Vector3(2.2, 0.2, 2.2), "skin": ""},
+	"knock": {"bits": 9, "puffs": 3, "piece": Vector3(0.09, 0.8, 0.09), "patch": Vector3(0.8, 0.8, 0.8), "skin": "w1_mooring_rope"},
 }
 # It all flies on the way the ball rolls and faster than most balls, so that it never comes between ball and lens.
 const BITS_MPS := Vector2(22, 34)
@@ -150,6 +151,17 @@ func updraft(ball: Vector3, active: bool, clock: float) -> void:
 func pluck(index: int, direction: Vector3, progress: float) -> void:
 	var pull := sin(PI * progress) * cos(TAU * progress)
 	_strands[index].bend(direction * pull * 12.0)
+
+
+# A ball went into the rope and did not part it.
+func knock(index: int, at: Vector3, way: Vector3, terrain) -> void:
+	_strands[index].shiver(at, way)
+	burst("knock", at, way, way, terrain)
+
+
+# How far up this rope a shiver is, or -1.
+func shiver_at(index: int) -> float:
+	return _strands[index].shiver_at()
 
 
 # The rope parts where the ball went through, and the jerk goes through the ones that still hold.

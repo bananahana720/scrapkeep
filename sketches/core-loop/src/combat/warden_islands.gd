@@ -15,6 +15,9 @@ const RAM := 8.0
 # A rope is cut from a cable's flight, never by a hop. Three jumps off the lid of a winch end under this height above the
 # ground, and the lowest flight that leads through a rope meets it 9 m higher.
 const OFF_THE_DECK := 20.0
+# Up to here there is only the drum. A ball that jumps into the rope above it is answered, at most so often.
+const DRUM_M := 7.0
+const ANSWER_EVERY_S := 1.0
 # How far the mountain leans and drops with so many ropes gone, how soon it answers and how long it rocks.
 # It must lean farthest about a second after the cut: a little later it stands too high for the ball's own camera.
 const LEAN_DEG: Array[float] = [0.0, 12.0, 15.0, 20.0]
@@ -117,6 +120,10 @@ var plucks := 0
 var stones := 0
 # How many blows of each kind met the ball.
 var struck := {"pluck": 0, "ballast": 0}
+# How often a rope was knocked and held, and how long ago each one was.
+var knocks := 0
+var answer_every_s := ANSWER_EVERY_S
+var _knocked := PackedFloat32Array([INF, INF, INF])
 var _view: Moorings
 var _rig
 var _lean := Vector3.ZERO
@@ -223,21 +230,32 @@ func step(w, delta: float) -> void:
 	if open() and _flung < 0.0 and at.distance_to(w.global_position) <= EYE + Tuning.RADIUS and v.length() >= RAM:
 		_strike(w, v)
 		return
-	var i := rope_at(w.terrain, at)
-	if i >= 0 and v.length() >= RAM:
+	for k in _knocked.size():
+		_knocked[k] += delta
+	var i := rope_round(at)
+	if i < 0:
+		return
+	if rope_at(w.terrain, at) == i and v.length() >= RAM:
 		_cut(w, i, at, v)
+	elif not p.state.grounded and at.y > w.terrain.height(at.x, at.z) + DRUM_M:
+		_hold(w, i, at, v)
 
 
-# The uncut rope a ball at this place is in, or -1.
+# The uncut rope a ball at this place can part, or -1.
 func rope_at(terrain, at: Vector3) -> int:
+	var i := rope_round(at)
+	return i if i >= 0 and at.y > terrain.height(at.x, at.z) + OFF_THE_DECK else -1
+
+
+# The uncut rope round this place, or -1.
+func rope_round(at: Vector3) -> int:
 	for i in FEET.size():
 		if gone[i]:
 			continue
 		var along := inverse_lerp(FEET[i].y, TOPS[i].y, at.y)
 		if along < 0.0 or along > 1.0 or at.distance_to(slice_at(i, at.y)) > BRAID + Tuning.RADIUS:
 			continue
-		if at.y > terrain.height(at.x, at.z) + OFF_THE_DECK:
-			return i
+		return i
 	return -1
 
 
@@ -245,6 +263,19 @@ static func slice_at(index: int, height: float) -> Vector3:
 	var a: Vector3 = FEET[index]
 	var b: Vector3 = TOPS[index]
 	return a.lerp(b, clampf(inverse_lerp(a.y, b.y, height), 0.0, 1.0))
+
+
+# Too low or too slow: the rope holds, and says so. The ball goes on as if nothing were there.
+func _hold(w, i: int, at: Vector3, v: Vector3) -> void:
+	if _knocked[i] < answer_every_s:
+		return
+	_knocked[i] = 0.0
+	knocks += 1
+	var way := v.slide(Vector3.UP)
+	if way.length() < 1.0:
+		way = (TOPS[i] - FEET[i]).slide(Vector3.UP).cross(Vector3.UP)
+	_view.knock(i, at, way.normalized(), w.terrain)
+	_sound(w, "guard_creak", at, 0.55)
 
 
 # The mountain falls over sideways in the picture of whoever cut the rope: away from the side the rope stood on.
