@@ -200,6 +200,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		body_state.linear_velocity = _pending_velocity
 		var axis := Rules.roll_axis(_pending_velocity, Vector3.UP)
 		body_state.angular_velocity = axis / Tuning.RADIUS if axis != Vector3.ZERO else Vector3.ZERO
+		_stick_spin = Vector3.ZERO
 		_pending_velocity = null
 	if not _active or intent == null:
 		return
@@ -233,6 +234,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	if flying:
 		# Left to itself the spin dies down or stays behind a change of heading, and the landing pays for it in speed.
 		var flat := Vector3(state.velocity.x, 0.0, state.velocity.z)
+		_stick_spin *= maxf(0.0, 1.0 - angular_damp * delta)
 		body_state.angular_velocity = Vector3.UP.cross(flat) / Tuning.RADIUS + _stick_spin + Vector3.UP * body_state.angular_velocity.y
 	else:
 		_stick_spin = Vector3.ZERO

@@ -57,6 +57,7 @@ func _run() -> void:
 			var braked: float = await _land(hz, 10.0, flat, "stick back")
 			_t.check("%d Hz, %.0f flat: the stick held back in the air still brakes the landing" % [hz, flat], braked < coasts - 1.0, "%.2f against %.2f m/s" % [braked, coasts])
 		await _land(hz, 10.0, 0.0, "")
+		await _launched_anew(hz)
 	Engine.physics_ticks_per_second = hz_before
 	quit(_t.verdict())
 
@@ -98,6 +99,20 @@ func _land(hz: int, fall: float, flat: float, how: String) -> float:
 	else:
 		_t.check("%s: keeps its flat speed" % word, after >= was * KEEPS and after <= was + 0.05, "%.2f of %.2f m/s" % [after, was])
 	return after
+
+
+# A launch in mid-air sets the spin anew. What the stick had turned before it is spent.
+func _launched_anew(hz: int) -> void:
+	_player.source.hold = HOLDS["stick ahead"]
+	_player.reset_to(Vector3(-200.0, 40.0, 0.0), Vector3.ZERO)
+	for i in hz / 2:
+		await physics_frame
+	_player.source.hold = {}
+	_player.reset_to(Vector3(-200.0, 11.0, 0.0), Vector3(5.0, 0.0, 0.0))
+	for i in 4:
+		await physics_frame
+	var spin := _body().angular_velocity
+	_t.near("%d Hz: launched anew in the air, it spins as fast as it flies" % hz, -spin.z * Tuning.RADIUS, 5.0, 0.1)
 
 
 func _flat(velocity: Vector3) -> float:
