@@ -55,6 +55,15 @@ export function requireGodotBinary({
   return binary;
 }
 
+// Headless tests can run on the engine from scripts/test-engine/build.sh, which starts the game in less than half
+// the time. SCRAPKEEP_TEST_GODOT names it. Imports, exports and drawn runs stay on the stock engine.
+export function testGodot(stock, { env = process.env, exists = existsSync } = {}) {
+  const fast = env.SCRAPKEEP_TEST_GODOT;
+  return fast && exists(fast)
+    ? { binary: fast, env: { SCRAPKEEP_KEEP_PARSERS: "2" } }
+    : { binary: stock, env: {} };
+}
+
 export function withGodotBin(godot, baseEnv = process.env) {
   return { ...baseEnv, GODOT_BIN: godot };
 }

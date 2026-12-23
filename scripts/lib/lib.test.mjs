@@ -50,6 +50,7 @@ import {
   macAppGodot,
   requireGodotBinary,
   resolveGodotBinary,
+  testGodot,
   withGodotBin,
   withoutGodotBin,
   xdgDataHome,
@@ -153,6 +154,17 @@ test("git helpers execute bounded commands and return null on optional misses", 
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("tests take the fast engine only when it is named and there, and only then ask it to keep parse trees", () => {
+  const named = { SCRAPKEEP_TEST_GODOT: "/fast/godot-tests" };
+  assert.deepEqual(testGodot("/stock", { env: named, exists: () => true }), {
+    binary: "/fast/godot-tests",
+    env: { SCRAPKEEP_KEEP_PARSERS: "2" },
+  });
+  const stock = { binary: "/stock", env: {} };
+  assert.deepEqual(testGodot("/stock", { env: named, exists: () => false }), stock);
+  assert.deepEqual(testGodot("/stock", { env: {}, exists: () => true }), stock);
 });
 
 test("godot-runtime resolves binaries across platforms and builds isolated Linux/macOS scratch envs", () => {
