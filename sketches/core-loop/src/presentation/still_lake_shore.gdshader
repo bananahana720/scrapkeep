@@ -5,6 +5,8 @@ render_mode unshaded, cull_disabled;
 uniform float level = 0.0;
 uniform vec3 flame : source_color = vec3(1.0, 0.62, 0.30);
 uniform float burn = 0.75;
+// The trace of light the cave leaves on a side turned away from its lamp, so that it still reads as wood.
+uniform vec3 cave = vec3(0.030, 0.023, 0.017);
 varying vec3 place;
 varying flat vec3 lamp;
 
@@ -38,5 +40,5 @@ void fragment() {
 	float rough = 0.55 + 0.6 * grain(place * 7.0) * grain(place * 23.0 + 4.0) + 0.2 * grain(place * 2.3);
 	// Wet and dark just above the water.
 	float dry = mix(0.35, 1.0, smoothstep(0.02, 0.22, place.y - level));
-	ALBEDO = COLOR.rgb * rough * dry * (flame * lit * burn + vec3(0.0035));
+	ALBEDO = COLOR.rgb * rough * dry * (flame * lit * burn + cave * (0.8 + 0.2 * up.y));
 }
