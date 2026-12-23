@@ -28,6 +28,7 @@ const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const World23ChunkCraft := preload("res://src/presentation/world23_chunk_craft.gd")
 const WaveCross := preload("res://src/world/wave_cross.gd")
+const RamWave := preload("res://src/build/ram_wave.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const MindHand := preload("res://src/combat/mind_hand.gd")
 const WardenSwarm := preload("res://src/combat/warden_swarm.gd")
@@ -887,7 +888,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			var half_g := ceili(MachineFx.WARM_GLYPHS.length() * 0.5)
 			_add_warm_views(holder, MachineFx.warm_views(MachineFx.WARM_GLYPHS.substr(half_g)))
 		"fx_machine_wave":
-			_add_warm_views(holder, WaveCross.warm_views())
+			_add_warm_views(holder, WaveCross.warm_views() + RamWave.warm_views())
 		"shell_step_0_core", "shell_step_0_pod", "shell_step_0_cockpit":
 			var pilot_id: String = String(ctx.run.class_id()) if ctx != null and ctx.run != null and ctx.run.has_method("class_id") else "runner_gunner"
 			var part_mode := group_id.trim_prefix("shell_step_0_")

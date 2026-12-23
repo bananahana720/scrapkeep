@@ -42,6 +42,7 @@ const TraceThings := preload("res://src/presentation/trace_things.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Daylight := preload("res://src/presentation/daylight.gd")
@@ -517,6 +518,9 @@ func _on_flow_changed(state: String) -> void:
 
 
 func _on_synergy(id: String, category: String, first_time: bool) -> void:
+	# A hunted pair has shown itself on the ball; no card interrupts that.
+	if Hunts.has(id):
+		return
 	if not auto_banner or (not first_time and not banner.cards):
 		return
 	var root_node = ctx.get("root") if ctx != null else null
@@ -537,6 +541,8 @@ func _show_synergy_banner(id: String, category: String, first_time: bool) -> voi
 
 
 func _on_part(part_id: String, source: String) -> void:
+	if Hunts.pair_of(part_id) != "":
+		return
 	if not auto_banner or not banner.cards or source in EventKinds.CHOSEN_SOURCES \
 			or ceremony != null and (ceremony.has_card(part_id) or ceremony.full()):
 		return

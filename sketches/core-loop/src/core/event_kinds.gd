@@ -28,6 +28,7 @@ const ROWS := {
 	"scrap_collected": {"group": "economy", "color": Palette.AMBER, "shape": "square", "sound": "scrap_tick", "hud": "", "objective": "", "priority": 1},
 	"cogs_collected": {"group": "economy", "color": Palette.AMBER, "shape": "square", "sound": "cog_tick", "hud": "", "objective": "", "priority": 1},
 	"part_gained": {"group": "economy", "color": Palette.AMBER, "shape": "diamond", "sound": "part_get", "hud": "+ {part}", "objective": "", "priority": 2},
+	"hunt_closed": {"group": "economy", "color": Palette.BRASS, "shape": "none", "sound": "chunk_low", "hud": "", "objective": "", "priority": 2},
 	"panel_gained": {"group": "economy", "color": Palette.SAND, "shape": "square", "sound": "panel_ratchet", "hud": "", "objective": "", "priority": 1},
 	"player_blow": {"group": "combat", "color": Palette.HAZARD, "shape": "arrow", "sound": "smash_crack", "hud": "", "objective": "", "priority": 2},
 	"player_hit": {"group": "combat", "color": Palette.RUST, "shape": "burst", "sound": "hurt", "hud": "", "objective": "", "priority": 2},
@@ -144,10 +145,13 @@ const ROWS := {
 	"maker_set_completed": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"overflow_cashed": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"trade_taken": {"group": "event", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
+	"hunt_opened": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
+	"hunt_locked": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 }
 
 const GRAMMAR_SIGNALS := ["prompt_shown", "escape_window", "slot_selected", "slot_cast", "line_skill_expired",
-	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "overflow_cashed", "trade_taken", "moment_seen"]
+	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "overflow_cashed", "trade_taken", "moment_seen",
+	"hunt_opened", "hunt_locked"]
 
 const JUICE := {
 	"enemy_struck": {"stop_ms": 10.0, "stop_per_damage": 0.4, "stop_min_ms": 12.0, "stop_cap_ms": 40.0,
@@ -351,6 +355,7 @@ const WEIGHT_EXEMPT := {
 	"near_miss": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
 	"moment_seen": "Something worth a remark; the line director answers it with words, never with a stop.",
 	"pack_arrived": "Threat, windup and floor cues keep their committed geometry and sound; impact must not restyle them.",
+	"hunt_closed": "Reward and economy ladders own the cue; rewards never stop time.",
 	"part_gained": "Reward and economy ladders own the cue; rewards never stop time.",
 	"panel_gained": "Reward and economy ladders own the cue; rewards never stop time.",
 	"blow_glanced": "A strike slid off a ball at speed and cost nothing; its small tick never stops time.",
@@ -384,6 +389,8 @@ const WEIGHT_EXEMPT := {
 	"maker_set_completed": "Achievement facts own no impact; the earned toast is the cue.",
 	"overflow_cashed": "Achievement facts own no impact; the earned toast is the cue.",
 	"trade_taken": "World, interaction and activity rows own their contextual glyph and sound.",
+	"hunt_opened": "A rule of the hunt; what the player sees and hears of it is hunt_closed.",
+	"hunt_locked": "A rule of the hunt; what the player sees and hears of it is hunt_closed.",
 	"ultimate_peak": "The verb or ability grammar owns this cue; its landed strike is enemy_struck.",
 	"ultimate_ready": "The verb or ability grammar owns this cue; its landed strike is enemy_struck.",
 	"ultimate_started": "The verb or ability grammar owns this cue; its landed strike is enemy_struck.",
@@ -929,8 +936,9 @@ const LOOT_ROWS := {
 const REWARD_TIERS := ["common", "rare", "reveal", "ceremony"]
 const REWARD_TIER_BY_RARITY := {"common": "common", "rare": "rare", "relic": "reveal", "evolved": "ceremony", "evolution": "ceremony"}
 const CEREMONY_SOURCES := ["gate", "boss", "vault", "cache", "cage", "warden", "evolution"]
-# The player picked these themselves seconds ago, so nothing comes up to tell them what they took.
-const CHOSEN_SOURCES := ["start_pick", "gate", "shop", "station", "tri_terminal", "fabricator", "part_press", "alt_loadout"]
+# The player picked these themselves seconds ago, or tore them off a guard, so nothing comes up to
+# tell them what they took.
+const CHOSEN_SOURCES := ["guard", "start_pick", "gate", "shop", "station", "tri_terminal", "fabricator", "part_press", "alt_loadout"]
 const REWARD_RUNGS := {"common": 0, "rare": 4, "relic": 5, "evolved": 7, "evolution": 7}
 const REWARD_RUNG_CUES := {"rare": "rung_coil"}
 
