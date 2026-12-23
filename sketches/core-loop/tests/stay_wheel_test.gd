@@ -3,8 +3,8 @@ extends "res://tests/support/stay_company_rig.gd"
 
 const LockRows := preload("res://src/world/lock_rows.gd")
 
-# What the wheel you hit shows (src/world/stay_place.gd): it turns over the ground while a hit counts, and lies down when
-# none will count any more. The sluice of an overtime yard is the same model and turns the same way
+# What the wheel you hit shows (src/world/stay_place.gd): it turns over the ground while a hit counts. When none
+# will count any more it stops and a pale plate with a tick closes it. The sluice of an overtime yard is the same model and turns the same way
 # (src/world/sluice_wheel.gd).
 
 
@@ -49,17 +49,20 @@ func _wheel(stage: int) -> void:
 	place.raise()
 	place.raise()
 	await _hold(at, _hz(), 4.0, func(): return false)
-	t.eq("stage %d: it stands while a hit still counts" % stage, place.wheel_down(), 0.0)
+	var plate := place.find_child("Plate", true, false) as Node3D
+	t.check("stage %d: it is open while a hit still counts" % stage, place.closed() == 0.0 and not plate.visible)
 	place.raise()
-	await _hold(at, _hz(), 4.0, func(): return place.wheel_down() >= 1.0)
-	await _hold(at, _hz(), 0.1, func(): return false)
-	var flat := _span(axle, hit.y)
-	t.check("stage %d: after the last step it lies flat on the ground" % stage, place.wheel_down() == 1.0 and flat.x > -0.05 and flat.y < 1.1, str(flat))
+	await _hold(at, _hz(), 4.0, func(): return place.closed() >= 1.0)
+	var stopped := axle.rotation.z
+	await _hold(at, _hz(), 1.0, func(): return false)
+	t.check("stage %d: after the last step the plate closes it and it stands still" % stage,
+		plate.is_visible_in_tree() and plate.scale.is_equal_approx(Vector3.ONE) and axle.rotation.z == stopped, "%.2f" % place.closed())
+	t.check("stage %d: and the tick is upright" % stage, plate.global_basis.y.normalized().is_equal_approx(Vector3.UP))
 	await _enter(stage, true)
-	t.eq("stage %d: a retry sets it up again" % stage, _place().wheel_down(), 0.0)
+	t.eq("stage %d: a retry opens it again" % stage, _place().closed(), 0.0)
 	g.flow.unseal()
 	await _hold(at, _hz(), 1.5, func(): return false)
-	t.eq("stage %d: it lies down when the Warden has fallen, for no hit counts then" % stage, _place().wheel_down(), 1.0)
+	t.eq("stage %d: it closes when the Warden has fallen, for no hit counts then" % stage, _place().closed(), 1.0)
 
 
 # The wheel of the overtime sluice turns from the warning on. Its stand does not move.

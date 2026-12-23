@@ -4,7 +4,7 @@ extends Node3D
 # stay_rows entry). Each step sends more machines, from a place you can see, and makes every job done after it leave a
 # find in the pot. The pot is paid at once when the Warden falls. The step shows as a big piece that moves into place,
 # so it can be counted from anywhere without a word. Leaving it alone is always fine.
-# The wheel you hit turns while a hit counts. When none will count any more it lies down in front of its stand.
+# The wheel you hit turns while a hit counts. When none will count any more it stops and a pale plate with a tick closes it.
 # The machines are the price of a step. They come before the ordinary ones, which wait while the park is full; a wave
 # that finds no room to land is sent again; and a step nobody can come for is not raised.
 # It takes hits until the Warden fight begins: a step has to stand through the park, not just the last blow.
@@ -38,9 +38,13 @@ const IDLE_TURN := 0.5
 const RAISE_TURN := 7.0
 const FURLED := 0.07
 const DISC_TOP := 0.55
-# Where the wheel lies in front of its stand, in the model's own metres.
-const LIE_AT := Vector3(0.0, 0.14, 2.2)
-const LIE_S := 0.7
+# The plate that closes the wheel, in the model's own metres: over the spokes, inside the rim, in front of the hub.
+const PLATE_AT := Vector3(0.0, 0.0, 0.3)
+const PLATE_R := 1.06
+const PLATE_THICK := 0.12
+const TICK := [Vector2(-0.5, 0.0), Vector2(-0.12, -0.4), Vector2(0.58, 0.47)]
+const TICK_WIDE := 0.24
+const CLOSE_S := 0.5
 
 signal raised(step: int)
 signal paid(step: int, finds: Array)
@@ -58,8 +62,8 @@ var _calls: Array[Dictionary] = []
 var _pieces: Array[Dictionary] = []
 var _wheel: Node3D
 var _spent := false
-var _lie := 0.0
-var _turn := 0.0
+var _closed := 0.0
+var _plate: Node3D
 var _still := -1.0
 var _over := false
 
@@ -103,9 +107,9 @@ func is_over() -> bool:
 	return _over
 
 
-# How far the wheel has come down, 0 on its stand and 1 flat on the ground with its handle up: no hit counts here any more.
-func wheel_down() -> float:
-	return _lie
+# How far the plate over the wheel has closed, 0 open and 1 shut: no hit counts here any more.
+func closed() -> float:
+	return _closed
 
 
 func can_raise() -> bool:
@@ -299,6 +303,7 @@ func _build() -> void:
 	var model := thing.find_child("Wheel", true, false) as MeshInstance3D
 	if model != null:
 		_wheel = SluiceWheel.take_off(model)
+		_plate = _build_plate(model)
 	for stand in _row.get("stands", []):
 		_box(stand.size, "steel").position = _ground(stand.at) + Vector3.UP * float(stand.size[1]) * 0.5
 	for index in steps():
@@ -309,6 +314,38 @@ func _build() -> void:
 		body.rotation.y = deg_to_rad(float(piece.yaw_deg))
 		_pieces.append({"row": piece, "node": body, "foot": _ground(piece.at), "t": 0.0})
 		_pose(_pieces[-1])
+
+
+# It sits on the stand and not on the wheel, so the tick is upright however the wheel has stopped.
+func _build_plate(model: Node3D) -> Node3D:
+	var plate := Node3D.new()
+	plate.name = "Plate"
+	plate.position = SluiceWheel.AXLE + PLATE_AT
+	plate.visible = false
+	model.add_child(plate)
+	var cover := MeshInstance3D.new()
+	var round_plate := CylinderMesh.new()
+	round_plate.top_radius = PLATE_R
+	round_plate.bottom_radius = PLATE_R
+	round_plate.height = PLATE_THICK
+	round_plate.radial_segments = 32
+	round_plate.rings = 1
+	cover.mesh = round_plate
+	cover.rotation.x = PI * 0.5
+	cover.material_override = CraftMeshes.weathered_material(Palette.LEDGER_CREAM, 0.5, 0.0, 0.0, "stay_plate", false)
+	plate.add_child(cover)
+	for i in TICK.size() - 1:
+		var line: Vector2 = TICK[i + 1] - TICK[i]
+		var middle: Vector2 = (TICK[i] + TICK[i + 1]) * 0.5
+		var stroke := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(line.length() + TICK_WIDE, TICK_WIDE, 0.08)
+		stroke.mesh = box
+		stroke.position = Vector3(middle.x, middle.y, PLATE_THICK * 0.5)
+		stroke.rotation.z = line.angle()
+		stroke.material_override = CraftMeshes.weathered_material(Palette.CHARCOAL, 0.7, 0.0, 0.0, "stay_tick", false)
+		plate.add_child(stroke)
+	return plate
 
 
 func _box(size: Array, look: String) -> MeshInstance3D:
@@ -348,15 +385,14 @@ func _move_pieces(delta: float) -> void:
 			piece.t = minf(1.0, piece.t + delta / RAISE_S)
 			moving = true
 			_pose(piece)
-	if _spent and not moving and _lie < 1.0:
-		_lie = 1.0 if MotionPrefs.reduced_motion else minf(1.0, _lie + delta / LIE_S)
-	if _wheel == null:
-		return
-	if _lie == 0.0 and not MotionPrefs.reduced_motion:
+	if _spent and not moving and _closed < 1.0:
+		_closed = 1.0 if MotionPrefs.reduced_motion else minf(1.0, _closed + delta / CLOSE_S)
+		if _plate != null:
+			_plate.visible = true
+			_plate.scale = Vector3.ONE * smoothstep(0.0, 1.0, _closed)
+	if _wheel != null and _closed == 0.0 and not MotionPrefs.reduced_motion:
 		# It turns slowly while it still takes a hit, and stands still when it does not.
-		_turn = fposmod(_turn + delta * (RAISE_TURN if moving else IDLE_TURN if can_raise() else 0.0), TAU)
-	var fallen := _lie * _lie
-	_wheel.transform = Transform3D(Basis(Vector3.LEFT, PI * 0.5 * fallen) * Basis(Vector3.BACK, _turn), SluiceWheel.AXLE.lerp(LIE_AT, fallen))
+		_wheel.rotate_z(delta * (RAISE_TURN if moving else IDLE_TURN if can_raise() else 0.0))
 
 
 # "rise" lifts a piece until its foot is at "high". "unfurl" lifts a rolled cloth by its upper edge, then lets it fall open.
