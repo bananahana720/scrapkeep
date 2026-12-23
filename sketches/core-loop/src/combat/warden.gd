@@ -715,6 +715,12 @@ func _step_mounting(delta: float) -> void:
 		_carry_ring(_core_ring, flat)
 
 
+# Where its mount puts it right now, for whoever brings it there.
+func stand_point() -> Vector3:
+	var offset = mount_driver.mount_offset(self, _mount_clock) if mount_driver != null else Vector3.ZERO
+	return home + offset if offset is Vector3 else home
+
+
 func _carry_ring(ring: Node3D, flat: Vector3) -> void:
 	if not is_instance_valid(ring):
 		return

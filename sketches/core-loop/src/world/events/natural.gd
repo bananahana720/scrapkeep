@@ -18,6 +18,7 @@ const Bank := preload("res://src/presentation/sfx_bank.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
+const FloodWater := preload("res://src/world/flood_water.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const StrikeField := preload("res://src/world/events/strike_field.gd")
 const StormSeek := preload("res://src/world/events/storm_seek.gd")
@@ -77,6 +78,8 @@ class WaterView:
 	var site := {}
 	var geometry := {}
 	var surface: WaterSurface
+	# The height of the ground under a point, in x and z.
+	var ground := Callable()
 	var query_xz := Vector2.ZERO
 	var depth_m := 0.0
 	var _plane: MeshInstance3D
@@ -84,11 +87,18 @@ class WaterView:
 		surface = projected
 		_plane = MeshInstance3D.new()
 		_plane.mesh = projected.mesh
-		_plane.material_override = Palette.water(Palette.water_tone())
+		_plane.material_override = FloodWater.material(Vector2(geometry.at.x, geometry.at.z), geometry.half, float(geometry.yaw), surface.downhill)
+		_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_plane)
+	# Wet is only what is drawn: inside the sheet, and where the ground does not stand out of it.
 	func in_basin(point: Vector3) -> bool:
 		query_xz = Vector2(point.x, point.z)
-		return visible and ParkMap.footprint_contains(geometry.site, query_xz, 0.0, Vector2.INF, geometry.half)
+		return visible and wets(query_xz)
+	func wets(at: Vector2) -> bool:
+		if not ParkMap.footprint_contains(geometry.site, at, 0.0, Vector2.INF, geometry.half):
+			return false
+		var level := surface.height(at) + depth_m
+		return level > -INF and (not ground.is_valid() or level >= float(ground.call(at)) - 0.001)
 	func surface_y() -> float:
 		return surface.height(query_xz) + depth_m
 	func render() -> void:
@@ -132,7 +142,7 @@ func setup(world_ref) -> void:
 		if row.effect.has("needles"):
 			field = StrikeField.new()
 			add_child(field)
-			field.setup(world, row.effect.needles, row.effect.get("jars", []))
+			field.setup(world, row.effect.needles, row.effect.get("jars", []), row.effect.get("rests_on", []))
 		_adopt_row(row, planned[row.id])
 	_plan_marks(planned)
 	hits_enemies = HazardHits.applies_to(world.ctx.get("run"))
@@ -166,7 +176,7 @@ static func plan(world, park: Dictionary) -> Dictionary:
 			geometry.yaw = 0.0
 		var entry := {"site": site, "at": at, "geometry": geometry}
 		if row.kind in ["flood_fill", "drain", "flash_flood"]:
-			entry.water = EventGround.project_surface(world, geometry, [EventGround._rectangle(-geometry.half, geometry.half)], Callable(), true, null, null, null, true)
+			entry.water = EventGround.water_surface(world, geometry, row.kind == "flash_flood", _deep_m(row))
 		if row.kind == "collapse":
 			geometry.crack_foot_x = _bench_face_foot(terrain, geometry)
 		if row.kind in ["collapse", "impact"] and not EventGround.kind_of_span(row):
@@ -465,7 +475,7 @@ func handle(action: String, row: Dictionary, ctx: Dictionary) -> void:
 				var fill_s := maxf(0.0, float(row.effect.get("fill_s", 0.0)))
 				var elapsed: float = state.elapsed_s if row.kind == "drain" else float(ctx.rise_s) + float(ctx.delta_s)
 				var fraction := clampf(elapsed / fill_s, 0.0, 1.0) if fill_s > 0.0 else 1.0
-				var depth := minf(ParkSchema.MAX_EVENT_WATER_M, maxf(0.0, float(row.effect.get("depth_m", 0.0))))
+				var depth := _deep_m(row)
 				state.depth_m = lerpf(float(state.start_depth_m), 0.0 if row.kind == "drain" else depth, fraction)
 				state.water.depth_m = state.depth_m
 				state.water.render()
@@ -571,9 +581,14 @@ func _make_water(entry: Dictionary) -> WaterView:
 	var water := WaterView.new()
 	water.site = entry.site
 	water.geometry = entry.geometry
+	water.ground = _bed_y
 	water.setup(entry.water_surface)
 	add_child(water)
 	return water
+
+
+func _bed_y(at: Vector2) -> float:
+	return EventGround.water_ground(world, at)
 
 
 func prepare_water_views() -> bool:
@@ -603,7 +618,7 @@ func _land_water(row: Dictionary, state: Dictionary) -> void:
 	else:
 		_water_views.erase(row.id)
 		water.show()
-	var depth := minf(ParkSchema.MAX_EVENT_WATER_M, maxf(0.0, float(row.effect.get("depth_m", 0.0))))
+	var depth := _deep_m(row)
 	state.start_depth_m = depth if row.kind == "drain" else 0.0
 	for existing in _water_field.surfaces:
 		if existing.site.id == state.site.id and existing.visible:
@@ -617,6 +632,10 @@ func _land_water(row: Dictionary, state: Dictionary) -> void:
 		state.foam = _foam(water, state.geometry)
 	_water_field.surfaces.append(water)
 	_water_field.refresh()
+
+
+static func _deep_m(row: Dictionary) -> float:
+	return minf(ParkSchema.MAX_EVENT_WATER_M, maxf(0.0, float(row.effect.get("depth_m", 0.0))))
 
 
 func _foam(water: Node3D, geometry: Dictionary) -> Array:
@@ -647,7 +666,7 @@ static func _ride_foam(state: Dictionary, churn: float) -> void:
 	for a: Node3D in state.get("foam", []):
 		var xz := Vector2(a.position.x, a.position.z)
 		var floor_y: float = water.surface.height(xz)
-		a.visible = floor_y > -INF and float(water.depth_m) > FOAM_DRY_M
+		a.visible = water.wets(xz) and float(water.depth_m) > FOAM_DRY_M
 		if a.visible:
 			a.position.y = floor_y + water.depth_m + 0.05
 		a.set_level(lerpf(0.35, 1.0, clampf(churn, 0.0, 1.0)))

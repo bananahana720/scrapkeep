@@ -1,7 +1,8 @@
 extends SceneTree
 
 # A heavy blow that changes nothing at all: no spray, no stop, no shake, but grey dust where the ball met it and a
-# bump of at most a third. The same blow on the same machine, when it counts, is answered as ever.
+# bump of at most a third. It is heard as one dull sound and never pays as a hit on the beat. The same blow on the
+# same machine, when it counts, is answered as ever.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -12,6 +13,7 @@ var _t := T.new("futile_hit_test")
 var _game
 var _stops := 0
 var _deflected := 0
+var _beats := 0
 
 
 func _initialize() -> void:
@@ -31,6 +33,10 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	_game.presentation.juice.hit_stop_sink = func(_seconds: float): _stops += 1
 	_game.events.strike_deflected.connect(func(_e, _k, _p, _pl): _deflected += 1)
+	_game.presentation.audio.sound_ready = true
+	# Every blow lands exactly on the beat.
+	_game.presentation.audio.beat_offset_hook = func() -> float: return 0.0
+	_game.presentation.audio.hit_on_beat.connect(func(_e, _k): _beats += 1)
 	for i in 3:
 		await physics_frame
 	var boss = _spawn("miniboss")
@@ -41,6 +47,8 @@ func _run() -> void:
 		_t.check("%s that counts: takes health and is no deflection" % kind, boss.hp < boss.max_hp and good[kind].deflected == 0)
 		_t.check("%s that counts: the picture stops, and a heavy blow sprays" % kind, good[kind].loud.has("stop")
 			and good[kind].loud.has("spray") == (kind != "cannon"), str(good[kind].loud))
+		_t.check("%s that counts: sounds like a hit, not dull, and pays on the beat" % kind, good[kind].heard.size() > 0
+			and "armor_holds" not in good[kind].heard and good[kind].beats == 1, "%s, %d" % [good[kind].heard, good[kind].beats])
 	boss.enter_phase(2)
 	for kind in ["slam", "ram", "cannon"]:
 		var health: float = boss.hp
@@ -50,11 +58,19 @@ func _run() -> void:
 		_t.eq("%s while it turns: no spray, stop or shake" % kind, dull.loud, [])
 		_t.check("%s: metal flies only when it counts" % kind, good[kind].scraps > 0 and dull.scraps == 0, str([good[kind].scraps, dull.scraps]))
 		_t.check("%s while it turns: grey dust only where something heavy met it" % kind, (dull.dust > 0) == (kind != "cannon"), str(dull.dust))
+		_t.eq("%s while it turns: one dull sound and no more" % kind, dull.heard, ["armor_holds"])
+		_t.eq("%s while it turns: nothing paid on the beat" % kind, dull.beats, 0)
 		if kind != "cannon":
 			_t.check("%s while it turns: a bump, at most a third" % kind, dull.kick > 0.01 and dull.kick <= good[kind].kick / 3.0,
 				"%.3f of %.3f" % [dull.kick, good[kind].kick])
 		_t.check("%s while it turns: the ball rolls on as it did" % kind, dull.pushed == 0.0, str(dull.pushed))
 	boss.queue_free()
+	var plated = _spawn("miniboss")
+	plated.plating = 1000.0
+	var short_of_it := await _answers(plated, "slam")
+	_t.check("a blow the plating turns away keeps its clank", short_of_it.deflected == 1 and "clank" in short_of_it.heard
+		and "armor_holds" not in short_of_it.heard, str(short_of_it.heard))
+	plated.queue_free()
 	var brute = _spawn("plated_brute")
 	var plates: int = brute.plates
 	var peeled := await _answers(brute, "slam")
@@ -93,6 +109,10 @@ func _answers(enemy, kind: String) -> Dictionary:
 	var rest: Vector3 = camera.kick_offset()
 	var speed: Vector3 = _game.player.body().linear_velocity
 	var scraps := _scraps()
+	var audio = _game.presentation.audio
+	audio.clear_sound_gap()
+	audio.cue_log.clear()
+	_beats = 0
 	_game.ctx.spawner.strike(enemy, kind, 40.0)
 	juice.flush()
 	var loud := []
@@ -102,5 +122,6 @@ func _answers(enemy, kind: String) -> Dictionary:
 		loud.append("stop")
 	if camera.shake_amplitude() > shake:
 		loud.append("shake")
-	return {"scraps": _scraps() - scraps, "loud": loud, "dust": int(vfx.spawned.get("burst_dust", 0)) - dust, "deflected": _deflected,
+	var heard: Array = audio.cue_log.filter(func(cue): return cue[2] == "now").map(func(cue): return cue[1])
+	return {"scraps": _scraps() - scraps, "loud": loud, "heard": heard, "beats": _beats, "dust": int(vfx.spawned.get("burst_dust", 0)) - dust, "deflected": _deflected,
 		"kick": (camera.kick_offset() - rest).length(), "pushed": (_game.player.body().linear_velocity - speed).length()}

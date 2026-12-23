@@ -22,6 +22,7 @@ const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const PerchPoints := preload("res://src/world/perch_points.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const BackPlaces := preload("res://src/world/back_places.gd")
 const SafeGround := preload("res://src/world/safe_ground.gd")
 
 const FREE_RUN_STEPS := 4
@@ -998,7 +999,7 @@ func _safe_ground():
 		var m = map()
 		var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/%s/graph.bin" % m.park["map"])
 		if graph != null:
-			_safe = SafeGround.new(graph, m.play_rect, m.spawn, entry_heading(stage), free_run)
+			_safe = SafeGround.new(graph, m.play_rect, m.spawn, entry_heading(stage), free_run, BackPlaces.of(m.park["map"]))
 	return _safe
 
 

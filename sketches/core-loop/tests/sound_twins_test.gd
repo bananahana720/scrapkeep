@@ -211,7 +211,18 @@ static func scan_text(base: String, text: String, relay: Dictionary, bank_set: D
 	return out
 
 
-# Every "<signal>.emit(" and world_fact.emit("<kind>" in res://src: {name: ["file:function", ...]}.
+# What a file's own constants say: {NAME: [text, ...]} for each `const NAME := "text"` and for the texts of a `const NAME := {...}`.
+static func constant_texts(text: String) -> Dictionary:
+	var out := {}
+	for m in _matches("(?m)^const ([A-Z_0-9]+) := \"([a-z_0-9]+)\"", text):
+		out[m.get_string(1)] = [m.get_string(2)]
+	for m in _matches("(?ms)^const ([A-Z_0-9]+) := \\{\\n(.*?)^\\}", text):
+		out[m.get_string(1)] = _matches(":\\s*\"([a-z_0-9]+)\"", m.get_string(2)).map(func(v): return v.get_string(1))
+	return out
+
+
+# Every "<signal>.emit(" and world_fact.emit("<kind>" in res://src: {name: ["file:function", ...]}. A kind given
+# as one of the file's own constants counts under its text, so a table of kinds is read like the kinds themselves.
 static func emit_index() -> Dictionary:
 	var index := {}
 	for path in _source_files():
@@ -221,6 +232,7 @@ static func emit_index() -> Dictionary:
 		var ms := _matches("(\\w+)\\.emit\\(\"?(\\w*)", text)
 		if ms.is_empty():
 			continue
+		var constants := constant_texts(text)
 		var funcs: Array = []
 		for m in _matches("(?m)^(?:static )?func (\\w+)", text):
 			funcs.append([m.get_start(), m.get_string(1)])
@@ -230,7 +242,7 @@ static func emit_index() -> Dictionary:
 				if f[0] <= m.get_start():
 					fn = f[1]
 			var site := "%s:%s" % [path.get_file(), fn]
-			for name in [m.get_string(1), m.get_string(2)]:
+			for name in [m.get_string(1)] + constants.get(m.get_string(2), [m.get_string(2)]):
 				if name == "":
 					continue
 				if not index.has(name):
