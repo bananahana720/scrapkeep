@@ -3,10 +3,12 @@ extends SceneTree
 # The tick and the double beat at the two places of the high parks that a beat frees, with the rows as they are,
 # in runs that draw them. The ball rolls there under its own steam. The first late tick of the run is wound to be
 # due on the way, and must stay away until the beat has fallen.
-# Where the beat falls again and again until the player has seen it free something, it rests in between. A ball
-# that stays there gets its late tick in that time.
+# The thrower's yard gets one beat in a stage, and so does the tram halt once the beat has freed the car. After that
+# a late tick is never held back there.
+# At the tram halt the ball may knock the car loose itself before the second blow. Then the beat has freed nothing
+# and falls there again after a rest. A ball that stays gets its late tick in that rest, but not right before the beat.
 # Plants: --plant-blind (nobody puts the late tick off) must turn both places red, --plant-wary (the rest is
-# forgotten) the ball that stays.
+# forgotten) the ball that stays at the tram halt.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -14,13 +16,16 @@ const BeatRows := preload("res://src/world/beat_rows.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
 const WorkTick := preload("res://src/core/work_tick.gd")
 const LateSight := preload("res://src/world/late_sight.gd")
+const TramCar := preload("res://src/world/tram_car.gd")
 const T := preload("res://tests/support/t.gd")
 
 const HZ := 90.0
 const ROLL_MPS := 18.0
 const FROM_M := 62.0
 const LATE_IN_S := 1.6
+# `ball_first`: the ball takes the car along before the beat can free it.
 const PLACES := [
+	{"stage": 5, "map": "park_islands", "id": "tram_halt", "ball_first": true},
 	{"stage": 5, "map": "park_islands", "id": "tram_halt"},
 	{"stage": 6, "map": "park_crown", "id": "yard_thrower"},
 ]
@@ -53,12 +58,14 @@ func _run() -> void:
 	await physics_frame
 	g.world.tick_watch.sight = AllEyes.new()
 	for place: Dictionary in PLACES:
-		await _roll_to(place)
+		var ended = await _roll_to(place)
+		t.check("%s: played to its end" % place["id"], ended == true)
 	g.free()
 	quit(t.verdict())
 
 
-func _roll_to(place: Dictionary) -> void:
+func _roll_to(place: Dictionary) -> bool:
+	var ball_first: bool = place.get("ball_first", false)
 	var run_seed := 1
 	while not BeatWatch.roll(place["map"], run_seed, place["stage"]).any(func(row): return row["id"] == place["id"]):
 		run_seed += 1
@@ -85,18 +92,25 @@ func _roll_to(place: Dictionary) -> void:
 	g.camera.snap(Vector3.BACK)
 	if T.plant_active("--plant-blind"):
 		g.world.tick_watch.set_physics_process(false)
-	var said := {"beat": "", "holds": 0, "gap_m": 0.0, "mps": 0.0, "ticks": 0}
+	var said := {"beat": "", "freed": [], "fell_s": 0.0, "holds": 0, "gap_m": 0.0, "mps": 0.0, "ticks": 0}
 	var on_fall := func(beat: Dictionary):
 		said["beat"] = beat["place"]
+		said["fell_s"] = beats.clock_s
 		said["gap_m"] = at.distance_to(Vector2(beat["from"].x, beat["from"].z))
 		said["mps"] = g.player.state.velocity.length()
+	var on_freed := func(freed: String, _at: Vector3): said["freed"].append(freed)
 	var on_hold := func(_turn: int): said["holds"] += 1
 	var on_tick := func(_turn: int, _late: bool): said["ticks"] += 1
 	g.ctx.deep_beat.falls.connect(on_fall)
+	g.ctx.deep_beat.freed.connect(on_freed)
 	tick.held.connect(on_hold)
 	tick.struck.connect(on_tick)
 	var i := 0
 	while (said["beat"] == "" or g.ctx.deep_beat.falling()) and i < HZ * 8.0:
+		if ball_first and said["beat"] != "":
+			var car := _car()
+			if not car.loose():
+				g.player.reset_to(car.where())
 		await physics_frame
 		i += 1
 		if T.plant_active("--plant-blind"):
@@ -105,21 +119,33 @@ func _roll_to(place: Dictionary) -> void:
 	said["after_s"] = i / HZ
 	t.eq("%s: a beat falls by itself to a ball that rolls there" % place["id"], said["beat"], place["id"])
 	t.check("%s: the tick runs and none comes late on the way" % place["id"], said["holds"] == 0 and said["ticks"] >= 3, str(said))
-	if beats.owed_s.has(place["id"]):
-		await _stay(place["id"], at)
+	if place["id"] == "tram_halt":
+		t.eq("tram_halt: %s" % ("the ball was first and the beat frees nothing" if ball_first else "the beat frees the car"),
+			said["freed"], [] if ball_first else ["tram_halt"])
+	await _stay(place["id"], at, said["fell_s"], ball_first)
 	g.ctx.deep_beat.falls.disconnect(on_fall)
+	g.ctx.deep_beat.freed.disconnect(on_freed)
 	tick.held.disconnect(on_hold)
 	tick.struck.disconnect(on_tick)
 	g.player.source.hold = {}
+	return true
 
 
-func _stay(id: String, at: Vector2) -> void:
+func _car() -> TramCar:
+	return g.world.contraptions[g.run.stage].cables.filter(func(cable: Dictionary): return cable["car"] != null)[0]["car"]
+
+
+# `comes_again`: the beat freed nothing here, so another one falls after its rest.
+func _stay(id: String, at: Vector2, fell_s: float, comes_again: bool) -> void:
 	var beats = g.world.beat_watch
 	g.player.source.hold = {}
 	g.player.reset_to(g.world.terrain.drop_point(at.x, at.y - 10.0, 1.0))
 	await physics_frame
 	if T.plant_active("--plant-wary"):
 		beats.owed_s.clear()
-	t.check("%s: while the beat rests, a late tick may come to a ball that stays" % id, not g.world.tick_watch.beat_may_come())
-	beats.clock_s = beats.owed_s.get(id, 0.0) + BeatWatch.REST_S - 1.0
-	t.check("%s: just before the beat falls again, none may" % id, g.world.tick_watch.beat_may_come())
+	var rows: Array = beats.rows.map(func(row: Dictionary): return row["id"])
+	t.check("%s: %s" % [id, "a beat will come again" if comes_again else "no beat comes again"],
+		rows.has(id) == comes_again, str(rows))
+	t.check("%s: long before the next beat could fall, a late tick may come to a ball that stays" % id, not g.world.tick_watch.beat_may_come())
+	beats.clock_s = fell_s + BeatWatch.REST_S - 1.0
+	t.check("%s: a second before that, %s" % [id, "none may" if comes_again else "one still may"], g.world.tick_watch.beat_may_come() == comes_again)
