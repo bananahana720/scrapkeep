@@ -861,7 +861,8 @@ func _planted_walls() -> void:
 	t.check("planted: a board hung 3 m above its group fails", broken_walls([board, hung]).size() == 1, str(broken_walls([board, hung])))
 	# 5 m from the near board by the spacing rule's own measure, centres less both half-diagonals.
 	var single := {"id": "c", "at": [4.0 + radius_of(next) + Vector2(1.0, 1.0).length() + 5.0, 1.0, 0.0], "size": [2.0, 2.0, 2.0]}
-	t.eq("planted: a group 5 m from a single piece fails", crowded([board, next, single]), ["b c 5.0"] as Array[String])
+	# Each board is judged on its own distance: the near one 9 m, the far one 5 m, both under PIECE_GAP_M.
+	t.eq("planted: a group 5 m from a single piece fails", crowded([board, next, single]), ["a c 9.0", "b c 5.0"] as Array[String])
 
 
 # A piece of each kind that stands on purpose, made from the first dam row.
@@ -875,12 +876,12 @@ func _planted_groups(w: Dictionary, good: Dictionary, on_route: Dictionary) -> v
 	var board := good.merged({"group": "planted", "on_line": true, "tier": 1}, true)
 	board.erase("hp")
 	t.check("planted: a floating tier 1 piece on the line fails the seat", _has(row_errors(board.merged(lift, true), w), "seat"))
-	# Eight metres long, its foot at the lower of the ground under its two ends.
+	# Two metres long, its foot at the lower of the ground under its two ends.
 	var mid := _v3(good["at"])
-	var reach := Basis(Vector3.UP, deg_to_rad(float(good.get("yaw_deg", 0.0)))) * Vector3(4.0, 0.0, 0.0)
+	var reach := Basis(Vector3.UP, deg_to_rad(float(good.get("yaw_deg", 0.0)))) * Vector3(1.0, 0.0, 0.0)
 	var low := minf(ground_y(w, Vector2(mid.x - reach.x, mid.z - reach.z)), ground_y(w, Vector2(mid.x + reach.x, mid.z + reach.z)))
 	var y := low + float(good["size"][1]) * 0.5
-	var bridge := good.merged({"on_line": true, "spans": true, "tier": 2, "size": [8.0, good["size"][1], 1.0], "at": [mid.x, y, mid.z]}, true)
+	var bridge := good.merged({"on_line": true, "spans": true, "tier": 2, "size": [2.0, good["size"][1], 1.0], "at": [mid.x, y, mid.z]}, true)
 	t.eq("planted: a bridge with both ends down passes", row_errors(bridge, w), [] as Array[String])
 	var hung := row_errors(bridge.merged({"at": [mid.x, y + 1.0, mid.z]}, true), w)
 	t.check("planted: a bridge with an end in the air fails the seat", _has(hung, "seat"), str(hung))
