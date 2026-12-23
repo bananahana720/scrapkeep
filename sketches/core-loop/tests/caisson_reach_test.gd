@@ -2,9 +2,15 @@ extends SceneTree
 # smoke: solo fixed-fps=90
 
 # The lit mouth is the whole fight: from anywhere on the bowl floor, W and steering put the
-# ball in it inside four seconds, or six when it starts turned away, which takes honest rolling
-# to undo. Every ball here holds W and turns its view toward the marker,
-# leading it against its own drift as a player does. "In it" is where the fight takes the ride.
+# ball in it. Every ball here holds W and turns its view toward the marker, leading it against
+# its own drift as a player does. "In it" is where the fight takes the ride.
+#
+# Facing the mouth: in inside 5.5 s, and a ball that needs more than 4 s has made at least 15 m/s
+# over the straight line from its start to the mouth, so a floor that brakes cannot pass. Turned
+# away: inside 6 s. Four seconds for all was made for a bowl deep enough to pull the ball along.
+# On the 4 m floor the far side, 28 m out, is about 85 m of rolling from a mouth, so five seconds
+# is honest, and the lit mouth waits for the ball without a clock.
+# Plant: on a floor that brakes, the same balls fail.
 const Fight := preload("res://src/combat/caisson_fight.gd")
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -19,9 +25,13 @@ const Events := preload("res://src/core/game_events.gd")
 const AROUND := 8
 const SPEED := 16.0
 const TURN := PI  # how fast a hand turns the view, radians a second
-const SECONDS := 4.0
+const SECONDS := Fight.TO_MOUTH_S - 0.5
 # A ball that starts more than a right angle off the mouth has to turn round first.
-const AWAY_SECONDS := 6.0
+const AWAY_SECONDS := Fight.TO_MOUTH_S
+const QUICK_S := 4.0
+const MADE_M_S := 15.0
+# The planted floor takes this share of the ball's speed every second.
+const BRAKE := 0.3
 # Longer than asked, so a slow start still reports the time it took.
 const WATCH := 8.0
 
@@ -61,6 +71,7 @@ func _run() -> void:
 	print("BOWL radius %.0f depth %.0f, floor in the middle %.2f" % [fight.bowl.x, fight.bowl.y, centre.y])
 	for i in tubes.size():
 		await _mouth(fight, i)
+	await _mouth(fight, 0, BRAKE)
 	quit(t.verdict())
 
 
@@ -84,7 +95,7 @@ func _starts(radius: float) -> Array:
 	return out
 
 
-func _mouth(fight: Fight, index: int) -> void:
+func _mouth(fight: Fight, index: int, brake := 0.0) -> void:
 	var balls := []
 	var events := Events.new()
 	world.add_child(events)
@@ -101,7 +112,7 @@ func _mouth(fight: Fight, index: int) -> void:
 		var line := (tube.course.frame(-tube.course.mouth_m).origin - (start[1] as Vector3)) * Vector3(1, 0, 1)
 		var away := (start[3] as Vector3).dot(line) < -0.01
 		balls.append({"ball": ball, "name": start[0], "view": start[3], "in": -1.0, "away": away, "path": [],
-			"limit": AWAY_SECONDS if away else SECONDS})
+			"limit": AWAY_SECONDS if away else SECONDS, "straight": line.length()})
 	var way := tube.course
 	var hz := Engine.physics_ticks_per_second
 	var step := TURN / hz
@@ -116,7 +127,7 @@ func _mouth(fight: Fight, index: int) -> void:
 			view = view.rotated(Vector3.UP, clampf(view.signed_angle_to(want, Vector3.UP), -step, step))
 			one.view = view
 			one.ball.source.hold.move = Vector2(view.x, -view.z)
-			one.ball.add_external_accel(tube.push(p, one.ball.state.velocity))
+			one.ball.add_external_accel(tube.push(p, one.ball.state.velocity) - one.ball.planar_velocity() * brake)
 		await physics_frame
 		for one in balls:
 			if one.in >= 0.0:
@@ -128,9 +139,24 @@ func _mouth(fight: Fight, index: int) -> void:
 				one.in = float(tick + 1) / hz
 				one.ball.body().freeze = true
 	var late := balls.filter(func(b): return b.in < 0.0 or b.in > b.limit)
+	# A ball facing its mouth that takes long must have been rolling hard all the way.
+	var dawdled := balls.filter(func(b): return not b.away and b.in > QUICK_S and b.straight / b.in < MADE_M_S)
+	if brake > 0.0:
+		t.check("plant: a floor that brakes turns it red", not late.is_empty() and not dawdled.is_empty(),
+			"%d late, %d under %d m/s" % [late.size(), dawdled.size(), int(MADE_M_S)])
+	else:
+		_report(index, balls, late, dawdled)
+	for one in balls:
+		one.ball.queue_free()
+	await physics_frame
+
+
+func _report(index: int, balls: Array, late: Array, dawdled: Array) -> void:
 	for one in late:
 		print("LATE mouth %d, %s%s: %s" % [index, one.name, " (turned away)" if one.away else "",
 			"not in after %d s, at %s" % [int(WATCH), str(one.ball.shown_position().round())] if one.in < 0.0 else "%.2f s" % one.in])
+	for one in dawdled:
+		print("SLOW mouth %d, %s: %.2f s for %.0f m, %.1f m/s" % [index, one.name, one.in, one.straight, one.straight / one.in])
 	# One trace says why: the way of the first ball that never gets there.
 	var lost := balls.filter(func(b): return b.in < 0.0)
 	if not lost.is_empty():
@@ -138,14 +164,19 @@ func _mouth(fight: Fight, index: int) -> void:
 			var at: Vector3 = mark[1]
 			print("TRACE mouth %d, %s, %.2f s: at %s, %.1f m/s, %.1f m over the ground" % [index, lost[0].name, mark[0],
 				str(at.snapped(Vector3.ONE * 0.1)), mark[2], at.y - Tuning.RADIUS - mark[3]])
+	var facing := balls.filter(func(b): return not b.away)
+	var turned := balls.filter(func(b): return b.away)
+	var over := func(group: Array, limit: float): return group.filter(func(b): return b.in < 0.0 or b.in > limit).size()
+	print("REACH mouth %d: facing %d, over %d s %d, over %.1f s %d; turned away %d, over %d s %d" % [index,
+		facing.size(), int(QUICK_S), over.call(facing, QUICK_S), SECONDS, over.call(facing, SECONDS),
+		turned.size(), int(AWAY_SECONDS), over.call(turned, AWAY_SECONDS)])
 	for away: bool in [false, true]:
 		var group := balls.filter(func(b): return b.away == away)
 		var slowest := 0.0
 		for one in group:
 			slowest = maxf(slowest, one.in)
-		t.check("mouth %d: in inside %d s %s" % [index, int(AWAY_SECONDS if away else SECONDS), "turned away" if away else "facing it"],
+		t.check("mouth %d: in inside %.1f s %s" % [index, AWAY_SECONDS if away else SECONDS, "turned away" if away else "facing it"],
 			group.all(func(b): return b.in >= 0.0 and b.in <= b.limit),
 			"%d of %d late, slowest entry %.2f s" % [group.filter(func(b): return late.has(b)).size(), group.size(), slowest])
-	for one in balls:
-		one.ball.queue_free()
-	await physics_frame
+	t.check("mouth %d: past %d s it is still rolling at %d m/s" % [index, int(QUICK_S), int(MADE_M_S)], dawdled.is_empty(),
+		"%d under" % dawdled.size())

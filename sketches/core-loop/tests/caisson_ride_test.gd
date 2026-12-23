@@ -14,6 +14,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Events := preload("res://src/core/game_events.gd")
 const Run := preload("res://src/core/run_state.gd")
 
+# The floor of the drawing-board bowl, Fight.DISH. The starts recorded below were traced on it.
 const CENTRE := Vector3(0, -120, 350)
 
 var t := T.new("caisson_ride_test")
@@ -220,8 +221,8 @@ func _ride(tube: WaterTube) -> void:
 				continue
 			if ride.land < 0.0:
 				if seconds - ride.out <= 0.55 + 1.0 / hz:
-					ride.high_goal = Fight.landing(CENTRE, p, ball.body().linear_velocity, false)
-					ride.low_goal = Fight.landing(CENTRE, p, ball.body().linear_velocity, true)
+					ride.high_goal = Fight.landing(CENTRE, p, ball.body().linear_velocity, false, Fight.curve_of(Fight.DISH))
+					ride.low_goal = Fight.landing(CENTRE, p, ball.body().linear_velocity, true, Fight.curve_of(Fight.DISH))
 				ride.meet = ride.meet.move_toward(ride.high_goal, Fight.STEP_SPEED / hz)
 				ride.bottom = ride.bottom.move_toward(ride.low_goal, Fight.STEP_SPEED / hz)
 				ride.near = minf(ride.near, p.distance_to(ride.meet))

@@ -6,8 +6,11 @@ const Objectives := preload("res://src/core/objectives.gd")
 
 const BANK_BEYOND := 14.0
 const LAST_GUARDS := 2
-# Radius and depth of the bowl the fight was first drawn in. The layout's `caisson_pit` row
-# sets the real ones, so the iron and the ground cannot disagree.
+# The longest a ball needs from anywhere on the bowl floor to a lit mouth, however it is turned.
+# An attack that only a tube answers may give no less notice than this.
+const TO_MOUTH_S := 6.0
+# Radius and depth of the bowl the fight was first drawn in, for a caller that asks for that one
+# by name. The fight itself only ever takes the layout's `caisson_pit` row.
 const DISH := Vector2(40.0, 20.0)
 const KNOCK_REACH := 9.5
 const ANSWER := 0.65
@@ -23,7 +26,7 @@ const STEP_SPEED := 28.0
 const EXIT_CUE := 0.3
 
 var ways := []
-var bowl := DISH
+var bowl := Vector2.ZERO
 var rig: Rig
 var centre: Vector3
 var lit := -1
@@ -50,19 +53,24 @@ var _last := Vector3.INF
 static func rows(warden) -> Array:
 	if warden.fleet == null or not warden.spec.get("park_landmark", false):
 		return []
-	return warden.fleet.ctx.terrain.return_courses()
+	return layout(warden).return_courses()
 
 
-# Radius and depth of the bowl the layout draws round `at`.
+# The Warden's own ground only knows heights. The layout is read from the park's terrain.
+static func layout(warden):
+	return warden.fleet.ctx.terrain
+
+
+# Radius and depth of the bowl the layout draws round `at`; zero where no layout draws one.
 static func dish(terrain, at: Vector3) -> Vector2:
 	var map = terrain.map() if terrain.has_method("map") else null
 	if map == null or not map.has_method("warden_spec") or not map.ok:
-		return DISH
+		return Vector2.ZERO
 	for row: Dictionary in map.park["park_rows"]:
 		var size: Array = row["size"]
 		if row["stamp"] == "bowl" and Vector2(at.x - row["at"][0], at.z - row["at"][1]).length() < float(size[0]) * 0.5:
 			return Vector2(float(size[0]) * 0.5, float(size[1]))
-	return DISH
+	return Vector2.ZERO
 
 
 # How much the floor rises for each square metre of distance from the middle.
@@ -73,7 +81,7 @@ static func curve_of(round_bowl: Vector2) -> float:
 func open(warden, base: Node3D, floor_at: Vector3, tubes: Array) -> void:
 	centre = floor_at
 	ways = tubes
-	bowl = dish(warden.terrain, floor_at)
+	bowl = dish(layout(warden), floor_at)
 	rig = Rig.new()
 	rig.name = "Caisson"
 	base.add_child(rig)
@@ -343,7 +351,7 @@ func _ride(warden, ball: Vector3, delta: float) -> void:
 
 
 # The tender steps into the descending arc. The ball is free to steer past it.
-static func landing(origin: Vector3, at: Vector3, velocity: Vector3, bottom: bool, curve := 1.0 / 80.0) -> Vector3:
+static func landing(origin: Vector3, at: Vector3, velocity: Vector3, bottom: bool, curve: float) -> Vector3:
 	var here := at - origin
 	var height := 3.0 if bottom else 13.0
 	var reach := 15.0 if bottom else 30.0

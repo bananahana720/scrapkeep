@@ -122,7 +122,12 @@ func _ready_pool(warden) -> void:
 		pool_target = pool_floor
 		# The caisson stands in the layout's bowl: the pool is as deep and as wide as that is drawn.
 		if warden.terrain != null and Caisson.rows(warden).size() == 3:
-			var bowl := Caisson.dish(warden.terrain, pool_centre)
+			var bowl := Caisson.dish(Caisson.layout(warden), pool_centre)
+			if bowl == Vector2.ZERO:
+				push_error("The caisson was not built: the layout draws no bowl at %s." % str(pool_centre))
+				_pool_ready = true
+				_pending_slab = false
+				return
 			pool_radius = bowl.x
 			pool_floor = warden.home.y - bowl.y - 1.0
 			pool_target = pool_floor
@@ -133,8 +138,20 @@ func _ready_pool(warden) -> void:
 	_pending_slab = false
 	var terrain = warden.terrain
 	if terrain == null or terrain.height(pool_centre.x, pool_centre.z) > pool_floor + 0.5:
+		_say_no_caisson(warden, "the ground stands over the pool floor")
 		return
 	_build_slab(warden)
+	if caisson == null:
+		_say_no_caisson(warden, "the machine found no way up")
+
+
+# A layout with three tubes to ride back is a caisson. Without its machine the Warden cannot be
+# fought, so say so, with the numbers.
+func _say_no_caisson(warden, why: String) -> void:
+	if Caisson.rows(warden).size() < 3:
+		return
+	push_error("The caisson was not built: %s. Ground %.2f, pool floor %.2f, home %.2f." % [
+		why, warden.terrain.height(pool_centre.x, pool_centre.z), pool_floor, warden.home.y])
 
 
 static func _vec(value):

@@ -42,10 +42,18 @@ func _run() -> void:
 		if i > 40 and game.ctx.terrain.is_ready(4):
 			break
 	warden = game.flow.warden
+	# The machine is built at the Warden's first step, which can come after the ground is ready.
+	for i in 900:
+		if warden.mount_driver.caisson != null:
+			break
+		await physics_frame
 	fight = warden.mount_driver.caisson
 	game.events.caisson_knock.connect(func(at: Vector3, speed: float): knocks.append([clock, at, speed]))
 	var rate := Engine.physics_ticks_per_second
 	if t.check("the park uses the caisson", fight != null):
+		var drawn: Dictionary = game.ctx.terrain.map().park["park_rows"].filter(func(row): return row["id"] == "caisson_pit")[0]
+		t.eq("the machine's bowl is the one the layout draws", fight.bowl, Vector2(drawn["size"][0] * 0.5, drawn["size"][1]))
+		t.eq("plant: the Warden's own ground knows no layout", Fight.dish(warden.terrain, fight.centre), Vector2.ZERO)
 		_deck(0, 0)
 		t.eq("three strings of twelve light pairs", fight.rig.find_children("RunLamp*", "Node3D", false, false).size(), 72)
 		for hz in [60, 90, 120]:

@@ -302,7 +302,7 @@ func _lose_chunk() -> bool:
 
 func _pool_step(driver, floor_y: float, centre: Vector3) -> void:
 	# A quarter of the bowl the layout draws where the caisson stands in one.
-	var step: float = Caisson.dish(_warden.terrain, centre).y / 4.0 if driver.caisson != null else POOL_STEP
+	var step: float = Caisson.dish(Caisson.layout(_warden), centre).y / 4.0 if driver.caisson != null else POOL_STEP
 	_facts.clear()
 	var lost := await _lose_chunk()
 	var lost_frame := Engine.get_physics_frames()
@@ -328,7 +328,7 @@ func _pool_step(driver, floor_y: float, centre: Vector3) -> void:
 # Lose a chunk and stand the ball on the pool: the floor holds under it; after 6 s the fallback
 # lifts the ball straight up with planar speed kept, and the floor rises under the airborne ball.
 func _pool_hold(driver, floor_y: float, centre: Vector3) -> void:
-	var step: float = Caisson.dish(_warden.terrain, centre).y / 4.0 if driver.caisson != null else POOL_STEP
+	var step: float = Caisson.dish(Caisson.layout(_warden), centre).y / 4.0 if driver.caisson != null else POOL_STEP
 	var lost := await _lose_chunk()
 	var stand := Vector3(centre.x, float(driver.pool_floor) + 1.0, centre.z)
 	_player.reset_to(stand)
