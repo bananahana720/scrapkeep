@@ -59,6 +59,7 @@ const SANDSTONE := preload("res://assets/park/spillway_wall.tres")
 const CHANNEL := preload("res://assets/park/spillway_channel.tres")
 const LINER := preload("res://assets/park/spillway_chute_liner.tres")
 const CONDUIT := preload("res://assets/park/spillway_conduit.tres")
+const CRIB := preload("res://assets/park/crib_timber.tres")
 const GALLERY := preload("res://assets/park/spillway_gallery.tres")
 const FOUNDRY := preload("res://assets/park/spillway_foundry.tres")
 const PAINTED_DECK := preload("res://assets/park/spillway_painted_deck.tres")
@@ -151,9 +152,9 @@ const EXPOSED_FACES := {
 	"gap_work_deck": CONDUIT,
 	"surge_pylon_28": POURED,
 	"surge_pylon_48": POURED,
-	"crib_pier_28x28x6": CONDUIT,
-	"crib_pier_24x18x6": CONDUIT,
-	"crib_pier_20x28x6": CONDUIT,
+	"crib_pier_28x28x6": CRIB,
+	"crib_pier_24x18x6": CRIB,
+	"crib_pier_20x28x6": CRIB,
 	"crib_pier_12x28x6": CONDUIT,
 	"crib_pier_24x28x20": CONDUIT,
 	"crib_wall_60x24x6": CONDUIT,
