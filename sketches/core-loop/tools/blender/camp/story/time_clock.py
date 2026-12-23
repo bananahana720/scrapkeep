@@ -176,7 +176,7 @@ def build():
     pb.to_object(parent=root)
 
     print(f"BUDGET time_clock near={sc.tri_count(root)} (<= 4000)")
-    sc.export_glb(root, os.path.join(sc.OUT_DIR, "time_clock.glb"))
+    sc.export_glb(root, os.path.join(sc.OUT_DIR, "time_clock.glb"), moving=("HandHour", "HandMinute", "Lever", "Punch"))
 
 
 if __name__ == "__main__":
