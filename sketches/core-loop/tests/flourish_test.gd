@@ -175,13 +175,21 @@ func _named_once() -> void:
 
 
 func _seeds() -> void:
-	_t.eq("20 the same seed gives the same words", Rows.resolve("rivet_freed", false, 7), Rows.resolve("rivet_freed", false, 7))
+	_t.eq("20 the same seed gives the same words", Rows.resolve("dig_cold_open", false, 7), Rows.resolve("dig_cold_open", false, 7))
 	var seen := {}
 	for s in 16:
-		seen[Rows.resolve("rivet_freed", false, s)[0].texts[1]] = true
-	_t.check("21 sixteen seeds show more than one panel line", seen.size() > 1, "%d distinct" % seen.size())
-	var piece: Dictionary = Rows.resolve("rivet_freed", false, 3)[0]
-	_t.check("22 every panel resolves to a line", piece.texts.size() == 3 and piece.texts.all(func(x): return x is String and x != ""), str(piece.texts))
+		seen[Rows.resolve("dig_cold_open", false, s)[0].text] = true
+	_t.check("21 sixteen seeds show more than one cold-open line", seen.size() > 1, "%d distinct" % seen.size())
+	var words := []
+	for id in ["rivet_freed", "kest_freed", "tally_freed"]:
+		for short in [false, true]:
+			words.append_array(Rows.pieces(id, short).filter(func(p): return p.kind not in ["sfx_word", "panels"]))
+	_t.eq("22 a freeing shows no card or stamp: the story panels and the freed one speak", words, [])
+	var drawn := []
+	for id in ["rivet_freed", "tally_freed"]:
+		for short in [false, true]:
+			drawn.append_array(Rows.pieces(id, short).filter(func(p): return p.kind == "sfx_word"))
+	_t.eq("22b a cage with story panels draws no sound word", drawn, [])
 
 
 func _budget() -> void:

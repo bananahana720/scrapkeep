@@ -70,7 +70,6 @@ var intent := Intent.new()
 var source = Intent.Source.new()
 var drive_basis := Basis.IDENTITY
 var spawn_point := Vector3.ZERO
-var builtin_squash := true
 var crush_check := Callable()
 var heft_of := Callable()
 var mass_of := Callable()
@@ -1391,16 +1390,7 @@ func _process(delta: float) -> void:
 			_update_augment_visuals(shown.origin)
 			_update_aim_cones(shown.origin)
 	_roll = _drawn_basis(shown.basis, delta)
-	_mesh.basis = (_squash_basis() if builtin_squash else Basis.IDENTITY) * _roll
-
-
-func _squash_basis() -> Basis:
-	var amount := clampf(state.impact / 26.0, 0.0, 0.42)
-	if amount <= 0.001:
-		return Basis.IDENTITY
-	var align := _align_up(state.contact_normal)
-	var scale := Basis.from_scale(Vector3(1.0 + amount * 0.55, 1.0 - amount, 1.0 + amount * 0.55))
-	return align * scale * align.inverse()
+	_mesh.basis = _roll
 
 
 static func _align_up(normal: Vector3) -> Basis:

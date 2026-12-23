@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
+const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 
 # A hit opens what E opens. On the launch table, at 60, 90 and 120 Hz, a ball set coasting at the
 # Dam's cage:
@@ -14,8 +15,10 @@ const RescueSites := preload("res://src/world/rescue_site.gd")
 # Then once: the Dam's broken cage is still broken when the stage is built again, a cage E
 # opened bursts to a later hit without a second rescue, and the hanging cage in the Islands
 # opens in the air and keeps its frame on the rope.
+# Whoever is freed walks out to the ball, so nobody is left standing in the wreck; and a neighbour
+# who sits in the cage once the pilot is free comes out by a hit the same way.
 # Planted faults, each must fail: "plant_deaf" raises the cage's own hit speed out of reach,
-# "plant_stop" leaves a second wall where the bars are.
+# "plant_stop" leaves a second wall where the bars are, "plant_stays" leaves a body in the cage.
 # Every wait is counted in physics frames; none reads the wall clock.
 
 const RATES := [60, 90, 120]
@@ -154,6 +157,7 @@ func _run() -> void:
 	await _after()
 	await _before_the_machine(true)
 	await _before_the_machine(false)
+	await _guest()
 	_game.free()
 	quit(_t.verdict())
 
@@ -270,7 +274,46 @@ func _after() -> void:
 	_t.eq("and frees the bookkeeper once", _rescued, ["isles"])
 	var frame := cage.find_child("CageFrame", true, false) as MeshInstance3D
 	_t.check("its frame stays on the rope", frame != null and frame.is_visible_in_tree())
-	var pilot := cage.find_child("RescuedPilot", true, false) as Node3D
 	_t.check("the card says the lock was broken", _card_words().contains("Lock broken before the latch cooled."), _card_words())
-	_t.check("the bookkeeper lands by the ring", pilot != null and pilot.global_position.distance_to(cage.global_position) < 4.0,
-		"%.1f m" % (pilot.global_position.distance_to(cage.global_position) if pilot != null else -1.0))
+	_t.check("and the bookkeeper walks out of it", _walked_out("tally") and _standing(cage) == 0,
+		"%s out, %d still in the cage" % [_who_is_out(), _standing(cage)])
+
+
+# A pilot who is free already is not in their cage: a neighbour is, and a hit frees them too.
+func _guest() -> void:
+	_game.ctx.profile.unlock_pilot("runner_gunner")
+	_game.world.rescue.guests = func(_map: String) -> Dictionary: return {"kind": "weir_keeper", "who": "dam_judge"}
+	var cage = await _fresh()
+	_rescued.clear()
+	_t.check("a neighbour sits in the cage of a pilot who is free", _game.world.rescue.guest_in("rivet") == "weir_keeper"
+		and cage.find_child("CageGuest", true, false) != null)
+	if _t.plant_active("plant_deaf"):
+		cage.spec["hard"] = 1000.0
+	if _t.plant_active("plant_stays"):
+		var stays := Node3D.new()
+		stays.name = "CageGuest"
+		cage.add_child(stays)
+	await _roll(cage, HIT_MPS, 14.0)
+	await _frames(10)
+	_t.check("a hit frees a neighbour too, who walks out", cage.spent and _walked_out("dam_judge"), "spent %s, %s out" % [cage.spent, _who_is_out()])
+	_t.eq("and it counts as the rescue", _rescued, ["rivet"])
+	_t.eq("with nobody left standing in the wreck", _standing(cage), 0)
+	_game.flow.enter_stage(1, Vector3.ZERO, false)
+	await _frames(90)
+	cage = _game.world.rescue.cage("rivet")
+	_t.eq("nor when the broken cage is built again", _standing(cage), 0)
+	_game.world.rescue.guests = AmbientKinds.cage_guest
+
+
+func _who_is_out() -> String:
+	var freed = _game.presentation.neighbours.freed()
+	return "nobody" if freed == null else String(freed.who)
+
+
+func _walked_out(who: String) -> bool:
+	return _who_is_out() == who
+
+
+# Bodies still drawn in this cage, the pilot's or a neighbour's.
+func _standing(cage) -> int:
+	return cage.find_children("RescuedPilot", "", true, false).size() + cage.find_children("CageGuest*", "", true, false).size()

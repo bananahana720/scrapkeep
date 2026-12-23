@@ -31,7 +31,9 @@ const ROWS := {
 				"rammed": "The cage. Opened from outside."},
 		],
 		"short": [
-			{"kind": "stamp", "at": 0.2, "for": 1.4, "text": "BACK ON SHIFT", "colour": "ARC"},
+			{"kind": "panels", "at": 0.2, "for": 1.4,
+				"texts": ["The cage. Opened from inside."],
+				"rammed": "The cage. Opened from outside."},
 		]},
 	"flume_warden_reveal": {"priority": 2,
 		"full": [
@@ -133,12 +135,10 @@ const ROWS := {
 		]},
 	"kest_freed": {"priority": 2, "pilot": "kest", "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
 		"full": [
-			{"kind": "panels", "at": 0.3, "for": 5.3,
-				"texts": ["The cage. Measured twice before opening.", ["She hovered over the latch. Then committed.", "Fuse lit. Dramatic pause. Clean exit."],
-					["Moss packed a longer fuse.", "Moss packed spare chalk for her.", "Moss knew she would wait for the count."]]},
+			{"kind": "sfx_word", "at": 0.0, "for": 1.2, "text": "WHUMP", "anchor": "cage"},
 		],
 		"short": [
-			{"kind": "stamp", "at": 0.2, "for": 1.4, "text": "BACK ON SHIFT", "colour": "ARC"},
+			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "WHUMP", "anchor": "cage"},
 		]},
 	"waking_handoff": {"priority": 1, "on": "handoff", "world_id": 2,
 		"full": [
@@ -212,7 +212,9 @@ const ROWS := {
 				"rammed": "The cage. Lock broken before the latch cooled."},
 		],
 		"short": [
-			{"kind": "stamp", "at": 0.2, "for": 1.4, "text": "BACK ON SHIFT", "colour": "ARC"},
+			{"kind": "panels", "at": 0.2, "for": 1.4,
+				"texts": ["The cage. Lock picked before the latch cooled."],
+				"rammed": "The cage. Lock broken before the latch cooled."},
 		]},
 	"crown_handoff": {"priority": 0, "on": "handoff", "world_id": 3,
 		"full": [

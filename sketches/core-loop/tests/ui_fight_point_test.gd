@@ -1,6 +1,7 @@
 extends SceneTree
 
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
+const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const WardenDam := preload("res://src/combat/warden_dam.gd")
 
 # In a fight there is no goal lamp: the way to go is the machine. While it is in the picture nothing
@@ -134,7 +135,7 @@ func _run() -> void:
 	shown = _shown(plain, false)
 	_t.check("before the fight the amber lamp shows the way", shown.size() == 1 and not shown[0].has("head"), str(shown))
 	for id in ["reactor", "swarm", "mind"]:
-		_t.check("the family %s has a head" % id, EdgeMarkers.HEADS.has(EdgeMarkers.Roster.WARDEN_HEADS[id]))
+		_t.check("the family %s has a head" % id, FoeShapes.PICTURES.has(FoeShapes.Roster.WARDEN_HEADS[id]))
 	_beside(plain)
 	_aims(warden)
 	_offers(plain)
