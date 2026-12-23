@@ -2,6 +2,7 @@ extends SceneTree
 
 # PLANT --plant-whole-map -> [packs come to a ball beside its round]
 # PLANT --plant-no-distance -> [none is sent while something of it is near, and none arrives near it]
+# PLANT --plant-quiet-beacon -> [0: in the big fight packs come to a ball near a crew, and arrive no nearer to the crew]
 # PLANT --plant-soft-ball -> [the great ball throws whoever stands on the road, and it hurts]
 
 const T := preload("res://tests/support/t.gd")
@@ -68,7 +69,7 @@ var _at_work := true
 
 # What a director sends in so many seconds, the ball at rest or rolling at `rolls`: every arrival with when and where it was
 # announced, whether the ball counted as near then, and how near a crew it was when it was announced and when it came.
-func _watch(row: Dictionary, host, from: Vector2, seconds: float, rolls := Vector2.ZERO, director: Director = null) -> Dictionary:
+func _watch(row: Dictionary, host, from: Vector2, seconds: float, rolls := Vector2.ZERO, director: Director = null, big_fight := false) -> Dictionary:
 	if director == null:
 		director = Director.new(7)
 		director.author(row, ParkDefs)
@@ -88,7 +89,7 @@ func _watch(row: Dictionary, host, from: Vector2, seconds: float, rolls := Vecto
 		if T.plant_active("--plant-no-distance"):
 			rows = []
 		at += rolls * STEP
-		director.mind_the_crews(STEP, rows, at)
+		director.mind_the_crews(STEP, rows, at, big_fight)
 		out.calm_s += STEP * float(director.near_a_crew())
 		for came: Dictionary in director.advance(STEP, 0, at, rolls, Vector2(0, 1)):
 			out.came.append([i * STEP, came.at])
@@ -175,6 +176,8 @@ func _check_standing(row: Dictionary, host: Crews) -> void:
 		for said: Array in after.said:
 			times[said[0]] = true
 		_t.check("%d: the pack that waited comes once, and no second with it" % i, times.size() == 1, str(after.said))
+		var fight := _watch(row, host, spot + away * 20.0, 30.0, Vector2.ZERO, null, not T.plant_active("--plant-quiet-beacon"))
+		_t.check("%d: in the big fight packs come to a ball near a crew, and arrive no nearer to the crew" % i, fight.came.size() > 3 and fight.off_m >= calm.in, "%d came, nearest %.1f m" % [fight.came.size(), fight.off_m])
 		_at_work = true
 
 

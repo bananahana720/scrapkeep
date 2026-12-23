@@ -4,15 +4,20 @@ extends Node3D
 
 const CrewDefs := preload("res://src/world/crew_defs.gd")
 const Stokers := preload("res://src/world/stokers.gd")
+const CartBody := preload("res://src/world/cart_body.gd")
 const Sweepers := preload("res://src/world/sweepers.gd")
 const GreatBall := preload("res://src/world/great_ball.gd")
 const GreatCrossing := preload("res://src/world/great_crossing.gd")
 const GrooveRound := preload("res://src/world/groove_round.gd")
 
+# While the beacon charges and at the gates behind it the fight goes on, whoever works there.
+const BIG_FIGHTS := ["beacon", "gates"]
+
 # A great ball threw the player off its way, or its line let go of them. Whoever owns the ball applies it.
 signal thrown(push: Vector3, hurts: float)
 
 var crews: Array[Stokers] = []
+var carts: Array[CartBody] = []
 # One per great ball: "stone", the "crew" that brushes its groove, and the "roads" it rolls over.
 var rounds: Array[Dictionary] = []
 
@@ -25,6 +30,9 @@ func setup(ball, works, places: Array, height: Callable, seed_value: int) -> voi
 		add_child(crew)
 		crew.setup(ball, works, CrewDefs.crew_at(id), height, _on_ground(place.from, height), _on_ground(place.to, height), hash("%s:%d" % [id, seed_value]))
 		crews.append(crew)
+		var cart := CartBody.new(crew.row.cart.size)
+		add_child(cart)
+		carts.append(cart)
 
 
 # The great balls of the map, each with its crew, somewhere on their way.
@@ -73,8 +81,9 @@ static func _on_ground(at: Vector2, height: Callable) -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
-	for crew in crews:
-		crew.step(delta)
+	for i in crews.size():
+		crews[i].step(delta)
+		carts[i].carry(delta, crews[i].cart_at, crews[i].cart_way)
 	for one in rounds:
 		one.stone.step(delta)
 		one.crew.step(delta, one.stone.clock)

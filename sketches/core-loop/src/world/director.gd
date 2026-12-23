@@ -418,15 +418,16 @@ func _succeed(fallen: Dictionary, due: Array[Dictionary]) -> void:
 	heir["rank"] = PackMuster.promote(heir["rank"], fallen["rank"])
 
 
-# `rows` is crews.gd whereabouts(), where all of them are now. Nobody has to be told when one is gone.
-func mind_the_crews(delta: float, rows: Array, ball: Vector2) -> void:
+# `rows` is crews.gd whereabouts(), where all of them are now. Nobody has to be told when one is gone. In a `big_fight` packs are
+# sent to a ball near a crew too, but still arrive as far off from it.
+func mind_the_crews(delta: float, rows: Array, ball: Vector2, big_fight := false) -> void:
 	var before := _crews
 	_crews = {}
 	for row: Dictionary in rows:
 		var last: Dictionary = before.get(row.id, {"at": row.at, "near": false})
 		var goes: Vector2 = (row.at - last.at) / maxf(delta, 0.0001)
 		_crews[row.id] = {"at": row.at, "then": row.at + goes.limit_length(CREW_FASTEST) * ARRIVAL, "calm_m": row.calm_m,
-			"near": row.at.distance_to(ball) < (row.calm_m.out if last.near else row.calm_m.in)}
+			"near": not big_fight and row.at.distance_to(ball) < (row.calm_m.out if last.near else row.calm_m.in)}
 
 
 func near_a_crew() -> bool:
