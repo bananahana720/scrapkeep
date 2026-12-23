@@ -214,6 +214,9 @@ func _tower() -> void:
 		for part in _veils:
 			if _horns[i].is_ancestor_of(part):
 				_horn_of[part] = i
+		# A horn is what the player aims at. It thins out and leaves its outline by itself when the lens is near.
+		for part: MeshInstance3D in _horns[i].find_children("*", "MeshInstance3D", true, false):
+			part.set_meta("own_lens_rule", true)
 	var arm := _mount(_arm, ARM)
 	_extension = arm.find_child("ArmExt", true, false)
 	_hanger = arm.find_child("Hanger", true, false)
