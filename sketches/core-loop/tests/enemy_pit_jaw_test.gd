@@ -119,6 +119,32 @@ func _bite() -> void:
 	await _frames(30)
 
 
+# The throw only adds: whatever speed the ball had over the ground it still has. A ball at 20 m/s is past the
+# jaw and is left alone altogether.
+func _keeps_its_way() -> void:
+	for speed in [3.0, 6.5, 20.0]:
+		var unit = await _spawn(Vector3(12.0, 0.0, 6.0))
+		unit.hp = 100000.0
+		game.player.reset_to(ball + Vector3(-12.0, 0.0, 0.0), Vector3(speed, 0.0, 0.0))
+		unit.prime_attack()
+		var before := Vector3.ZERO
+		for tick in Engine.physics_ticks_per_second * 4:
+			before = game.player.body().linear_velocity
+			await physics_frame
+			if unit.bitten > 0 or unit.is_stuck():
+				break
+		await _frames(2)
+		var after: Vector3 = game.player.body().linear_velocity
+		var seen := "before %.1f across %.1f up, after %.1f across %.1f up" % [_flat(before), before.y, _flat(after), after.y]
+		if speed < 7.0:
+			t.check("%.1f m/s: thrown up, no slower over the ground, straight on" % speed, unit.bitten == 1 and after.y > 14.0 and _flat(after) >= _flat(before) and after.x > 0.98 * _flat(after), seen)
+		else:
+			t.check("%.1f m/s: past the jaw, neither lifted nor slowed" % speed, unit.bitten == 0 and absf(after.y) < 0.5 and _flat(after) > _flat(before) - 0.2, seen)
+		unit.free()
+		game.player.reset_to(ball)
+		await _frames(30)
+
+
 static func _flat(way: Vector3) -> float:
 	return Vector2(way.x, way.z).length()
 
@@ -366,6 +392,7 @@ func _snap(rate: int) -> void:
 func _run() -> void:
 	await _boot()
 	await _bite()
+	await _keeps_its_way()
 	await _one_at_a_time()
 	await _crossed()
 	await _off_floor()

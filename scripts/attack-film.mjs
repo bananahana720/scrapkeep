@@ -9,8 +9,10 @@ const help = `Film one machine's attack from the player's camera, offscreen: on 
 
   node scripts/attack-film.mjs hooker --crowd 3
 
+--side stands beside a slow and a fast roll over a pit jaw and writes the ball's speed under it.
 --crowd puts that many chasers behind it in the ball's way, --shot sets the seconds per shot (5.4).
-Leaves film.mp4, sheet.jpg (one row per shot) and play.log in artifacts/local/attack-film/<kind>.`;
+Leaves film.mp4, sheet.jpg (one row per shot) and play.log in artifacts/local/attack-film/<kind>
+(<kind>-side with --side).`;
 
 const FPS = 60;
 const SIZE = "1280x720";
@@ -21,6 +23,7 @@ const { values, positionals } = parseArgs({
   options: {
     crowd: { type: "string", default: "0" },
     shot: { type: "string", default: "5.4" },
+    side: { type: "boolean" },
     help: { type: "boolean" },
   },
 });
@@ -32,7 +35,7 @@ if (values.help || !kind) {
 const out = path.join(
   root,
   "artifacts/local/attack-film",
-  kind.replace(/[^\w-]/g, ""),
+  kind.replace(/[^\w-]/g, "") + (values.side ? "-side" : ""),
 );
 rmSync(out, { recursive: true, force: true });
 const raw = path.join(out, "raw.avi");
@@ -54,7 +57,12 @@ const child = launch(out, {
     "--script",
     "res://tools/attack_film.gd",
   ],
-  game: [`--kind=${kind}`, `--crowd=${values.crowd}`, `--shot=${values.shot}`],
+  game: [
+    `--kind=${kind}`,
+    `--crowd=${values.crowd}`,
+    `--shot=${values.shot}`,
+    ...(values.side ? ["--side"] : []),
+  ],
 });
 child.on("exit", (code) => {
   const log = readFileSync(path.join(out, "play.log"), "utf8");
