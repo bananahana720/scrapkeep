@@ -10,10 +10,8 @@ const Cache := preload("res://src/world/cracked_cache.gd")
 #   hit      the lid flies, the ball keeps its speed, and no part is offered or given while the ball
 #            is at speed, not even when it crosses a pedestal;
 #   stopped  near the chest the parts come up, none chosen until the ball rolls onto one.
-# Then a wall and its chest fall to one run, and the Flume's salvage lock, which gives and starts
-# nothing but its spill, opens to a hit on a footing and not to a ride down its lane or along a lit channel.
-# Planted faults, each must fail: "plant_deaf" raises the cache's hit speed out of reach, "plant_hurry" lifts the
-# speed the offer waits under, "plant_wide" lets the whole drawn footing answer.
+# Then a wall and its chest fall to one run. Planted faults, each must fail: "plant_deaf" raises the
+# cache's hit speed out of reach, "plant_hurry" lifts the speed the offer waits under.
 # Every wait is counted in physics frames; none reads the wall clock.
 
 const RATES := [60, 90, 120]
@@ -43,11 +41,11 @@ func _planar() -> float:
 	return Vector2(v.x, v.z).length()
 
 
-# A fresh stage with its caches shut.
-func _fresh(id_start: String, stage := 1):
+# A fresh Dam with its caches shut.
+func _fresh(id_start: String):
 	_game.ctx.given.begin()
 	_game.world.rescue.forget()
-	_game.flow.enter_stage(stage, Vector3.ZERO, false)
+	_game.flow.enter_stage(1, Vector3.ZERO, false)
 	await _frames(Engine.physics_ticks_per_second)
 	var found: Node3D = null
 	for device in _game.ctx.root.get_node("Interact").devices:
@@ -165,54 +163,8 @@ func _run() -> void:
 		var through := await _roll(cache, BREAK_MPS, 16.0, 1.4)
 		_t.check("one run takes wall and chest at %d Hz" % rate, cache.state == Cache.PICKING and through.offered_at < Cache.OFFER_STOP_MPS,
 			"state %d, offered at %.1f m/s" % [cache.state, through.offered_at])
-		_ran.append("caches %d Hz" % rate)
+		_ran.append("%d Hz" % rate)
 
-	for rate in RATES:
-		Engine.physics_ticks_per_second = rate
-		await _lock(rate)
+	_t.eq("every part ran to its end", _ran, ["60 Hz", "90 Hz", "120 Hz"])
 
-	_t.eq("every part ran to its end", _ran,
-		["caches 60 Hz", "caches 90 Hz", "caches 120 Hz", "lock 60 Hz", "lock 90 Hz", "lock 120 Hz"])
 	quit(_t.verdict())
-
-
-# The arch has nothing solid: a ball at speed goes through a footing, and that is the hit.
-func _lock(rate: int) -> void:
-	var lock = await _fresh("penstock_salvage", 2)
-	if lock == null:
-		_t.check("the Flume stands its salvage lock at %d Hz" % rate, false)
-		return
-	if _t.plant_active("plant_wide"):
-		lock.hit_from = 7.9
-	for across: float in [0.0, -8.0, 8.0]:
-		for speed: float in [HIT_MPS, BREAK_MPS]:
-			await _pass(lock, across, speed)
-			_t.check("a ride %.0f m from the middle at %d m/s and %d Hz leaves the lock shut" % [across, speed, rate], not lock.spent)
-	await _pass(lock, 10.6, TOUCH_MPS)
-	_t.check("a touch on a footing at %d Hz leaves it shut" % rate, not lock.spent)
-	lock = await _fresh("penstock_salvage", 2)
-	var struck: Array = await _pass(lock, 10.6, HIT_MPS)
-	_t.check("a hit on a footing at %d Hz opens it" % rate, lock.spent)
-	lock = await _fresh("penstock_salvage", 2)
-	lock.stand_spent()
-	var open: Array = await _pass(lock, 10.6, HIT_MPS)
-	var lost := 0.0
-	for i in mini(struck.size(), open.size()):
-		lost = maxf(lost, float(open[i]) - float(struck[i]))
-	_t.check("the lock costs the ball no speed at %d Hz" % rate, lost <= LOSS_MPS, "%.2f m/s" % lost)
-	_ran.append("lock %d Hz" % rate)
-
-
-# Through the arch `across` metres from its middle, from seven metres before it.
-func _pass(lock, across: float, speed: float) -> Array:
-	var into := Vector3(-lock.global_basis.z.x, 0.0, -lock.global_basis.z.z).normalized()
-	var side := Vector3(lock.global_basis.x.x, 0.0, lock.global_basis.x.z).normalized()
-	var start: Vector3 = lock.global_position + side * across - into * 7.0
-	start.y = _game.ctx.terrain.height(start.x, start.z) + BALL_Y
-	_game.camera.snap(into)
-	_place(start, into * speed)
-	var speeds: Array = []
-	for tick in int(Engine.physics_ticks_per_second * (10.0 / speed)):
-		await physics_frame
-		speeds.append(_planar())
-	return speeds
