@@ -9,6 +9,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
 const Count := preload("res://src/combat/dam_count.gd")
+const Harpoon := preload("res://src/movement/harpoon.gd")
 var t := T.new("dam_warden_test")
 var game
 var writes := 0
@@ -76,6 +77,8 @@ func _run() -> void:
 	await physics_frame
 	var other = game.flow.warden
 	t.check("Flume starts a fresh three chunks", other.mount_driver is Flume and other.chunks_left() == 3 and other.variant == "meltdown")
+	var bar := _aim_from(other, other.global_position + Vector3(0, 0, -24))
+	t.check("a Warden with a guard keeps its cross and the hook's grip", bar.get("body") == other and Harpoon.warden_guarded(bar), str(bar))
 	game.flow.enter_stage(1, Vector3.ZERO, false)
 	await physics_frame
 	await physics_frame
@@ -85,6 +88,10 @@ func _run() -> void:
 	await _wakes(w)
 	w = await _again()
 	await _late(w)
+	w = await _again()
+	await _no_hook(w)
+	w = await _again()
+	await _shrugs(w)
 	w = await _again()
 	d = w.mount_driver
 	p.body().velocity_setting.connect(func(): writes += 1)
@@ -109,6 +116,7 @@ func _run() -> void:
 	for i in int(0.2 * Engine.physics_ticks_per_second):
 		await physics_frame
 	t.check("choice returns after the quiet", game.flow.presenting_gates() and game.build.gates.visible)
+	await _floor_lamps(await _again())
 	await _wreck(game.ctx.terrain.drop_point(4, 604, 1.05), Vector3.ZERO, "ball at the wall")
 	await _wreck(game.ctx.terrain.drop_point(0, 572, 1.05), Vector3.BACK * 25.0, "ball at 25 m/s")
 	await _wreck(game.ctx.terrain.drop_point(0, 580, 1.05), Vector3(18, 0, -18), "ball turning away at 25 m/s")
@@ -167,14 +175,124 @@ func _again():
 	return game.flow.warden
 
 
+func _aim_from(w, at: Vector3) -> Dictionary:
+	var p = game.player
+	p.reset_to(at)
+	game.camera.snap((w.global_position - at) * Vector3(1, 0, 1))
+	var eye: Vector3 = at + (at - w.global_position).normalized() * 6.0 + Vector3.UP
+	return game.aim_along(eye, eye.direction_to(w.global_position)).duplicate()
+
+
+# Its drum has no guard to break, so it wears no cross and the hook neither offers nor bites it.
+func _no_hook(w) -> void:
+	t.check("an aim that holds the drum wears no cross either", not Harpoon.warden_guarded({"body": w}))
+	for gap in [16.0, 26.0, 38.0]:
+		var at: Vector3 = game.ctx.terrain.drop_point(w.global_position.x, w.global_position.z - gap, 1.05)
+		var aim := _aim_from(w, at)
+		t.check("%d m before the drum: no cross and no grip" % gap, aim.get("body") != w and not Harpoon.warden_guarded(aim), str(aim))
+		w.set_meta("guardless", false)
+		aim = _aim_from(w, at)
+		t.check("%d m before the drum: with a guard the same aim would hold it" % gap, aim.get("body") == w and Harpoon.warden_guarded(aim), str(aim))
+		w.set_meta("guardless", true)
+	var p = game.player
+	p.source.hold = {"harpoon_held": true}
+	var at: Vector3 = game.ctx.terrain.drop_point(0, 550, 1.05)
+	p.reset_to(at)
+	game.camera.snap(Vector3.LEFT)
+	var wall := at + Vector3(-14, 9, 0)
+	p.grapple_to(wall, Vector3.RIGHT)
+	var kept: bool = p.kit.hooked
+	var bite: Vector3 = p.kit.anchor
+	for i in Engine.physics_ticks_per_second:
+		game.camera.snap(Vector3.LEFT.slerp(Vector3.BACK, minf(1.0, 2.0 * i / Engine.physics_ticks_per_second)))
+		await physics_frame
+		kept = kept and p.kit.hooked and p.kit.anchor.is_equal_approx(bite)
+	t.check("a hook that holds something else keeps it while the aim crosses the drum", kept)
+	p.source.hold = {}
+
+
+# What the water did not carry is answered, and never like a hit that counted.
+func _shrugs(w) -> void:
+	var view = _winch(w)
+	var d = w.mount_driver
+	var hz := Engine.physics_ticks_per_second
+	_place(1.05, Vector3.BACK)
+	game.ctx.spawner.strike(w, "bolt", 1.0)
+	for i in 2 * hz:
+		await physics_frame
+	for blow in ["ram", "slam", "bolt"]:
+		_place(1.05, Vector3.BACK)
+		d.count.time = -2.0
+		game.ctx.spawner.strike(w, blow, 300.0)
+		var away := 0.0
+		var swings := 0
+		var was := 0.0
+		for i in int(1.2 * hz):
+			if i == int(0.3 * hz):
+				game.ctx.spawner.strike(w, blow, 300.0)
+			await physics_frame
+			var now: float = view.wreck_at().z - w.family_point_at().z
+			away = maxf(away, now)
+			swings += int(now > 1.0 and was <= 1.0)
+			was = now
+		t.check("a %s on the dry drum: it swings away once and hangs still again" % blow, away > 3.0 and swings == 1 and absf(was) < 0.1, str([away, swings, was]))
+		t.eq("a %s on the dry drum breaks nothing" % blow, w.chunks_left(), 3)
+	d.count.time = -2.0
+	game.player.reset_to(d.crest(w) + Vector3.FORWARD * 4.0, Vector3.BACK * 6.0)
+	var touched := 0.0
+	for i in hz / 2:
+		await physics_frame
+		touched = maxf(touched, view.wreck_at().z - w.family_point_at().z)
+	t.check("a ball that jumps into the dry drum is answered too", touched > 3.0 and w.chunks_left() == 3, "%.1f m" % touched)
+	for i in hz:
+		await physics_frame
+	d.count.time = Count.COUNT
+	game.player.reset_to(game.ctx.terrain.drop_point(d.foot(w).x, d.foot(w).z + 1.0, 1.05), Vector3.BACK * 24.0)
+	for i in 2 * hz:
+		if w.chunks_left() < 3:
+			break
+		await physics_frame
+	var shrug := 0.0
+	for i in hz / 2:
+		await physics_frame
+		shrug = maxf(shrug, view.wreck_at().z - w.family_point_at().z)
+	t.check("a blow that counts is not shrugged off", w.chunks_left() == 2 and shrug < 0.5, "%.1f m" % shrug)
+
+
+func _winch(w):
+	if w.has_node("GateWinch"):
+		return w.get_node("GateWinch")
+	var view := Winch.new()
+	w.add_child(view)
+	w.mount_driver.bind_winch(view)
+	view.build(w)
+	return view
+
+
+# The chase lens rides low: a floor lamp the ball has reached would lie across the ball in the picture.
+func _floor_lamps(w) -> void:
+	var lamps: Array = _winch(w).find_children("Chevron", "MeshInstance3D", true, false)
+	var p = game.player
+	for z in [518.0, 528.0, 536.0]:
+		p.reset_to(game.ctx.terrain.drop_point(w.home.x, z, 1.05))
+		game.camera.snap(Vector3.BACK)
+		var ahead := 0
+		var behind := 0
+		for i in Engine.physics_ticks_per_second / 2:
+			await physics_frame
+			await process_frame
+		var ball: Vector3 = p.shown_position()
+		for lamp in lamps:
+			if lamp.is_visible_in_tree():
+				ahead += int(lamp.global_position.z > ball.z)
+				behind += int(lamp.global_position.z < ball.z - 0.5)
+		t.eq("ball at z %d: the lamps before it lie there, those it has passed do not" % z, [ahead, behind], [ceili((540.5 - z) / 7.0) if z > 526.0 else 3, 0])
+
+
 # The torn-off drum may not come down on the ball or fill the picture.
 func _wreck(at: Vector3, speed: Vector3, label: String) -> void:
 	var w = await _again()
-	var view = w.get_node("GateWinch") if w.has_node("GateWinch") else Winch.new()
-	if view.get_parent() == null:
-		w.add_child(view)
-		w.mount_driver.bind_winch(view)
-		view.build(w)
+	var view = _winch(w)
 	var p = game.player
 	p.reset_to(at, speed)
 	game.camera.snap(speed if speed != Vector3.ZERO else Vector3.BACK)

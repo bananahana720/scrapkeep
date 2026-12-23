@@ -1,0 +1,90 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://assets/park/camp/camp_fire.gdshader" id="1_fnllj"]
+[ext_resource type="Shader" path="res://assets/park/camp/camp_steam.gdshader" id="2_3ypjh"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_5c1j6"]
+render_priority = 0
+shader = ExtResource("1_fnllj")
+shader_parameter/strength = 1.0
+shader_parameter/pace = 1.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_olpqa"]
+size = Vector3(1, 2, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_d7l5j"]
+render_priority = 0
+shader = ExtResource("2_3ypjh")
+shader_parameter/tint = Color(0.86, 0.72, 0.64, 1)
+shader_parameter/thick = 0.42
+
+[sub_resource type="QuadMesh" id="QuadMesh_ckqqx"]
+size = Vector2(1.5, 2.3)
+
+[node name="TitleView" type="Node3D" unique_id=1549011127]
+
+[node name="Lens" type="Camera3D" parent="." unique_id=257258825]
+transform = Transform3D(0.8713005, 0.0070424275, 0.49069935, 0, 0.99989706, -0.014350341, -0.49074987, 0.012503459, 0.8712108, -2.3999023, 3.0337343, 6.8999023)
+fov = 41.46622
+far = 6000.0
+metadata/spare = 1.04
+
+[node name="CradleLamp" type="SpotLight3D" parent="." unique_id=1066529633]
+transform = Transform3D(0.06975648, 0.9975641, 0, 0, 0, 1, 0.9975641, -0.06975648, 0, -4.3999023, 4.9245934, 0.60009766)
+light_color = Color(1, 0.7607843, 0.47843137, 1)
+light_energy = 7.5
+shadow_enabled = true
+shadow_caster_mask = 4294965247
+spot_range = 13.0
+spot_attenuation = 0.9
+spot_angle = 58.0
+metadata/energy = 7.5
+metadata/flicker = 0.0
+
+[node name="FireLamp" type="OmniLight3D" parent="." unique_id=1645477837]
+transform = Transform3D(0.9135454, 0, 0.40673664, 0, 1, 0, -0.40673664, 0, 0.9135454, -19.5, 3.0760036, -13.5)
+light_color = Color(1, 0.5411765, 0.22745098, 1)
+light_energy = 7.0
+shadow_caster_mask = 4294965247
+omni_range = 26.0
+omni_attenuation = 1.3
+omni_shadow_mode = 0
+metadata/energy = 7.0
+metadata/flicker = 0.16
+
+[node name="TableLamp" type="OmniLight3D" parent="." unique_id=655531963]
+transform = Transform3D(0.9612617, 0, 0.27563736, 0, 1, 0, -0.27563736, 0, 0.9612617, -13, 5.592034, -4)
+light_color = Color(1, 0.7176471, 0.39607844, 1)
+light_energy = 5.6
+shadow_caster_mask = 4294965247
+omni_range = 16.0
+omni_attenuation = 1.3
+omni_shadow_mode = 0
+metadata/energy = 5.6
+metadata/flicker = 0.0
+
+[node name="Flames0" type="MeshInstance3D" parent="." unique_id=2139445798]
+transform = Transform3D(1.9184453, 0, 1.098189, 0, 1.05, 0, -0.8541469, 0, 2.4665728, -19.5, 2.4460034, -13.5)
+material_override = SubResource("ShaderMaterial_5c1j6")
+cast_shadow = 0
+mesh = SubResource("BoxMesh_olpqa")
+
+[node name="Steam1" type="MeshInstance3D" parent="." unique_id=990261367]
+transform = Transform3D(0.9135454, 0, 0.40673664, 0, 1, 0, -0.40673664, 0, 0.9135454, -19.211914, 4.246003, -13.737793)
+material_override = SubResource("ShaderMaterial_d7l5j")
+cast_shadow = 0
+extra_cull_margin = 1.5
+mesh = SubResource("QuadMesh_ckqqx")
+
+[node name="Cradle" type="Marker3D" parent="." unique_id=1397689686]
+transform = Transform3D(-0.06975648, 0, 0.9975641, 0, 1, 0, -0.9975641, 0, -0.06975648, -4.3999023, 1.3745936, 0.60009766)
+metadata/way = PackedFloat32Array(6.67572e-06, -0.013466835, -0.00788033, -0.026052117, -0.05005896, -0.021197796, -0.031265855, -0.02492547, 0.043797374, 0.14061451, 0.24617457, 0.33503056, 0.41316593, 0.44999182, 0.46503043, 0.49595594, 0.52415776, 0.55676556, 0.5860139)
+
+[node name="Parked0" type="Marker3D" parent="." unique_id=379078760]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8999023, 0.23324385, -25)
+
+[node name="Parked1" type="Marker3D" parent="." unique_id=1428854207]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.600098, 0.7642071, -14)
+
+[node name="Parked2" type="Marker3D" parent="." unique_id=1960454436]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.60009766, 0.08779597, -36)
