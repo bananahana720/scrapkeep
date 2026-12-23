@@ -18,7 +18,6 @@ const AREA := Rect2(-480, -480, 960, 1120)
 const UP_M := 400.0
 const RESCUE_DEPTH := 40.0
 const SOURCE := "great_ball"
-const HOT_HARDER := 1.3
 const BANDS := 4
 const LOOK_DOWN := -0.16
 # The drums are the last of the band to go.
@@ -94,7 +93,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 		ground.lay(made)
 	fight.setup(ctx.player, ctx.camera, _sound(), ground, JSON.parse_string(FileAccess.get_file_as_string(PLAN)))
 	fight.began.connect(func(which: int) -> void: phase = which + 1)
-	fight.struck.connect(func(hot: bool) -> void: ctx.run.big_hit(SOURCE, HOT_HARDER if hot else 1.0))
+	fight.struck.connect(func(_hot: bool) -> void: ctx.run.big_hit(SOURCE))
 	fight.slowed.connect(_band_leaves)
 	fight.home.connect(_set_quiet.bind(true))
 	fight.daylight.connect(func() -> void: ctx.events.moment_seen.emit("radio_back", {}))
