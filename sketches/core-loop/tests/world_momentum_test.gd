@@ -29,6 +29,7 @@ const Industrial := preload("res://src/world/events/industrial.gd")
 const Natural := preload("res://src/world/events/natural.gd")
 const NeutralWorks := preload("res://src/world/neutral_works.gd")
 const World := preload("res://src/world/world.gd")
+const FenderRun := preload("res://src/world/fender_run.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
@@ -69,6 +70,7 @@ const PLACES := {
 	"world/events/industrial.gd:_strike": {"drive": "industrial", "lifts": true},
 	"world/events/natural.gd:_strike_ball": {"drive": "natural", "lifts": true},
 	"world/world.gd:_on_neutral_player_hit": {"drive": "neutral"},
+	"world/fender_run.gd:_strike": {"drive": "drum"},
 }
 
 
@@ -326,6 +328,13 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 			probe.ctx = context
 			_made.append(probe)
 			return func(): probe.hit(push * NeutralWorks.SURGE_BALL_TOSS + Vector3.UP * NeutralWorks.SURGE_BALL_LIFT)
+		"drum":
+			# The struck drum stands on the far side of the push. A second one far off keeps the field from paying.
+			var drums := FenderRun.new()
+			var foot := ball - push * FenderRun.DRUM_R
+			drums.setup(context.merged({"root": {}}), {"drums": [[foot.x, foot.z], [900.0, 900.0]]}, func(_x, _z): return 0.0, Callable())
+			_made.append(drums)
+			return func(): drums.step(delta, _player.ball_position(), _player.state.velocity)
 	return Callable()
 
 

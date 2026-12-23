@@ -35,7 +35,7 @@ func _exit_tree() -> void:
 # The movie mixer advances only when the engine writes a frame.
 func _physics_process(_delta: float) -> void:
 	_note_ball()
-	if get_parent().has_meta(&"intro_hold") or Engine.get_process_frames() == _frame:
+	if get_parent().has_meta(&"intro_hold") or get_parent().has_meta(&"yard_wait") or Engine.get_process_frames() == _frame:
 		return
 	_frame = Engine.get_process_frames()
 	var events = get_parent().events
