@@ -1,5 +1,6 @@
 extends RefCounted
 
+const WornPaint := preload("res://src/core/worn_paint.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 # Inside the chase arm, dissolve foreground armour before it fills the lens.
@@ -235,7 +236,7 @@ static func _archetype_shader() -> Shader:
 
 
 static func uses_sightline(shader: Shader) -> bool:
-	return shader != null and shader == _archetype_shader_base
+	return shader != null and (shader == _archetype_shader_base or shader == WornPaint.SHADER)
 
 
 static func ball_silhouette() -> Vector4:

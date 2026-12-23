@@ -584,7 +584,10 @@ func _on_phase(facts: Dictionary, enemy: Node3D, family: String) -> void:
 			return
 		var spec: Dictionary = MOMENTS[family]["windup"]
 		var key: String = spec.keys()[0]
-		var p := follow(key, enemy, int(spec[key]), _lift(enemy) + 0.4)
+		# An engine that works hard steams out of its own pipe, if it has one.
+		var machine = enemy.get("machine")
+		var pipe: Node3D = machine.exhaust() if is_instance_valid(machine) else null
+		var p := follow(key, enemy, int(spec[key]), _lift(enemy) + 0.4) if pipe == null else follow(key, pipe, int(spec[key]), 0.0)
 		if p != null:
 			p.amount_ratio *= 0.3
 			_windups[id] = {"emitter": p, "enemy": enemy, "full": int(spec[key])}

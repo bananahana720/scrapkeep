@@ -6,6 +6,7 @@ const ImpactLook := preload("res://src/combat/impact_look.gd")
 const OffShift := preload("res://src/combat/off_shift.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 
 
 const DIR := "res://assets/models/world_one/clips/"
@@ -328,11 +329,24 @@ static func library(kind_name: String) -> Dictionary:
 	return found
 
 
+# Kinds whose body is a crew machine stand one up in setup(), and it plays itself.
+static func has_machine(kind_name: String) -> bool:
+	return MachineBody.built(kind_name)
+
+
+static func stand_machine(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) -> Node3D:
+	return MachineBody.stand(kind_name, parent, feet, yaw)
+
+
 static func seat(body: Node3D) -> Node:
 	var kind_name := String(body.get("kind"))
 	var pivot := body.get("reaction_pivot") as Node3D
 	if not active() or pivot == null:
 		return null
+	var machine = body.get("machine")
+	if machine != null:
+		machine.seat(body)
+		return machine
 	if has_clips(kind_name):
 		var found := library(kind_name)
 		var clip_ready := not found.is_empty()

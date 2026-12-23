@@ -353,6 +353,17 @@ var _ring_out_tid := -1
 var _ring_out_cached := false
 
 
+# "" when it is not attacking.
+func attack_phase_now() -> String:
+	return String(_atk.get("phase", ""))
+
+
+# How far the wind-up has come, 0 to 1.
+func attack_progress() -> float:
+	var tele = _atk.get("tele")
+	return float(tele.progress) if tele != null and is_instance_valid(tele) else float(_atk.get("progress", 1.0))
+
+
 func seated_clips() -> Node:
 	return _clips
 
@@ -922,6 +933,11 @@ func _hit_light() -> float:
 	if elapsed < peak:
 		return _hit_profile.y * lerpf(0.45, 1.0, elapsed / peak)
 	return _hit_profile.y * (_flash * _hit_profile.x) / (_hit_profile.x - peak)
+
+
+# How white a hit turns it, 0 to 1.
+func crowd_flash() -> float:
+	return FlashGuard.whiten(_hit_light())
 
 
 func crowd_tint() -> Color:
@@ -1858,7 +1874,7 @@ func sync_shader_instances(force := false) -> void:
 func _cache_reaction_mask(gi: GeometryInstance3D) -> void:
 	if gi is MeshInstance3D and gi.mesh != null and gi.mesh.get_surface_count() > 0:
 		var mat := gi.get_active_material(0) as ShaderMaterial
-		if mat != null and bool(mat.get_shader_parameter("mask_reaction")):
+		if mat != null and mat.get_shader_parameter("mask_reaction") == true:
 			_masked_hulls.append(gi)
 
 
@@ -1974,6 +1990,9 @@ func hold_strike_light(seconds: float) -> void:
 
 
 func _show_strike(mat: StandardMaterial3D = null, base := Color.WHITE) -> void:
+	# A machine's blow is told by its pose and its lamp.
+	if machine != null:
+		return
 	var mix_amt := FlashGuard.info(STRIKE_TINT)
 	var energy := FlashGuard.spike(0.0, STRIKE_GLOW)
 	if mat == null:
@@ -2340,7 +2359,7 @@ func _dress_bake() -> void:
 		if role == "warden" or not use_single_pass:
 			InkOutline.apply(self, role, owned)
 		_cache_lod_nodes()
-		apply_shadow_lod(is_shadow_caster_kind() and lod_tier == LodTier.NEAR)
+		apply_shadow_lod(_casts_shadow() and lod_tier == LodTier.NEAR)
 		apply_outline_lod(lod_tier == LodTier.NEAR)
 
 
@@ -2356,8 +2375,14 @@ func is_horde_throttled_clip() -> bool:
 	return _lod_horde_active and not _is_priority
 
 
+# Always drawn in full, never as one of the distant crowd.
 func is_shadow_caster_kind() -> bool:
 	return _is_priority
+
+
+# A machine is one mesh, so its shadow costs one draw. A body of twenty parts has to earn it.
+func _casts_shadow() -> bool:
+	return _is_priority or machine != null
 
 
 func is_telegraphing() -> bool:
@@ -2453,7 +2478,7 @@ func set_lod_tier(next_tier: int) -> void:
 	for col in _lod_colliders:
 		if is_instance_valid(col):
 			col.disabled = far
-	apply_shadow_lod(near and is_shadow_caster_kind() and (not _lod_horde_active or _lod_horde_rank < 2))
+	apply_shadow_lod(near and _casts_shadow() and (not _lod_horde_active or _lod_horde_rank < 2))
 	apply_outline_lod(near and (not _lod_horde_active or _lod_horde_rank < 3))
 	_sync_step_rate()
 
@@ -2537,7 +2562,7 @@ func set_lod_horde_context(rank: int, horde_active: bool, force := false) -> voi
 	if lod_tier == LodTier.FAR:
 		return
 	if lod_tier == LodTier.NEAR:
-		if is_shadow_caster_kind():
+		if _casts_shadow():
 			apply_shadow_lod(not horde_active or rank < 2)
 		apply_outline_lod(not horde_active or rank < 3)
 	_sync_step_rate()

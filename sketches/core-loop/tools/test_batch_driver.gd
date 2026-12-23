@@ -49,6 +49,8 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -378,6 +380,8 @@ func _reset() -> void:
 	StageLocks.active = true
 	EnemyMotion.headless_idle = false
 	EnemyClips.reset_for_tests()
+	MachineBody.reset_for_tests()
+	WornPaint.reset_for_tests()
 	WeakPart.reset_for_tests()
 	CuttingTorch.reset_for_tests()
 	GlassLance.reset_for_tests()

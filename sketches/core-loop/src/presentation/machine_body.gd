@@ -1,0 +1,642 @@
+extends Node3D
+# A crew machine: one skinned mesh with a bone for each rigid part, posed from what its enemy is
+# doing. Built by tools/blender/machines. The enemy decides, this only shows it.
+
+const WornPaint := preload("res://src/core/worn_paint.gd")
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+
+const DIR := "res://assets/models/machines/"
+const BUILT := ["chaser", "lobber", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman"]
+const REST := "rest"
+# Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
+const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
+	"crouch": 0.16, "stumble": 0.10, "wave": 0.26, "brace": 0.2, "hang": 0.16, "lean": 0.25, "hop": 0.08, "open": 0.1, "gather": 0.15, "dragged": 0.12}
+const STRIKE_HOLD := 0.16
+const SPENT_HOLD := 0.60
+const NOTICE_HOLD := 0.7
+# A wind-up goes up a ratchet: each tooth is a quick pull and a short stop.
+const TEETH := 5.0
+const PULL := 0.5
+const COCKED := 0.9
+const TURN_SPRING := 90.0
+const TURN_DAMP := 9.0
+# Poses with a side are built for the right. This is the same pose for the left.
+const LEFT := ":left"
+# These go to and fro between the two sides by themselves, this long on each.
+const SWING := {"wave": 0.34, "hang": 0.19}
+# A kind with no kicking pose of its own swings everything it has by this much.
+const FLAIL := 0.24
+const FREE_SPIN := 9.0
+# Off balance, this wheel turns in the air.
+const LOOSE_WHEEL := {"open": "WheelFL", "lean": "WheelFL"}
+# Foot-mounted machines shuffle foot to foot while walking, dragging this part behind.
+const SHUFFLE_SWAY := {"hooker": "HookerDavit"}
+const SHUFFLE_RATE := 4.4
+const SHUFFLE_ROLL := 0.13
+const SHUFFLE_YAW := 0.14
+const SHUFFLE_HOP := 0.15
+const SHUFFLE_LAG_ROLL := 0.24
+const SHUFFLE_LAG_PITCH := 0.11
+# Landed badly, it reels from side to side this often, less each time.
+const REEL_S := 0.8
+const REELS := 2.0
+const REEL := 0.24
+# While it answers a ball like this its head stays on that ball.
+const WATCHING := ["notice", "windup", "strike", "crouch", "lean", "hop", "open", "stumble", "gather"]
+# It looks a little over the ball, at whoever sits behind it.
+const LOOK_OVER := 1.6
+# Its lamp burns red in these, and this fast it gets there and back, in parts per second.
+const RED := ["gather", "windup", "strike"]
+const LAMP_RATE := Vector2(14.0, 5.0)
+# A kind that throws has a pose "release". So far along the wind-up its arm starts up from behind,
+# and it gets there in the tick in which the shot leaves.
+const SWING_AT := 0.86
+const LEAN := 0.022
+const LEAN_MAX := 0.16
+const TREMBLE := 0.010
+# What stands on springs leans this much more than the wagon under it, and rocks longer.
+const SPRUNG := 2.3
+const SPRUNG_DAMP := 4.0
+const THROW_KICK := 2.6
+const HIT_KICK := Vector2(2.4, 1.7)
+# The head turns like a lamp on a joint: quick, with a short stop at each end.
+const HEAD := "Look"
+# The piece that is what it throws.
+const LOAD := "load"
+const HEAD_YAW := 2.4
+const HEAD_UP := 0.7
+const HEAD_DOWN := 0.6
+const HEAD_RATE := 7.0
+const IDLE_LOOK_S := 2.3
+const IDLE_LOOK := 0.85
+
+static var enabled := true
+static var _stock := {}
+
+var kind := ""
+var enemy: Node3D
+# The name of what it is doing now. Read by tools and tests.
+var clip := REST
+var clip_time := 0.0
+var skeleton: Skeleton3D
+var skin: MeshInstance3D
+
+var _row: Dictionary
+var _pose := REST
+var _reach := 0.0
+var _off := PackedVector3Array()
+var _rot: Array[Quaternion] = []
+var _from_off := PackedVector3Array()
+var _from_rot: Array[Quaternion] = []
+var _wheels := PackedFloat32Array()
+var _strike_age := -1.0
+var _notice_left := 0.0
+var _was_working := false
+var _answer := ""
+# The pose the wind-up starts climbing from.
+var _risen_from := "notice"
+var _answer_left := false
+# Where it has been told to look, or INF when it looks about by itself.
+var _look_point := Vector3.INF
+var _head := Vector2.ZERO
+var _head_bone := -1
+var _sprung_bone := -1
+var _sway_bone := -1
+var _clock := 0.0
+var _last_at := Vector3.INF
+var _speed := 0.0
+var _lean := Vector2.ZERO
+var _lean_speed := Vector2.ZERO
+var _chip := -1.0
+var _load := 1.0
+var _lamp := 0.0
+var number := 0
+# Names of the parts that are off.
+var _gone := {}
+
+
+static func reset_for_tests() -> void:
+	_stock.clear()
+	enabled = true
+
+
+static func built(kind_name: String) -> bool:
+	return enabled and kind_name in BUILT
+
+
+# feet is the height of the ground in the parent's space.
+static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) -> Node3D:
+	var row := stock(kind_name)
+	var body: Node3D = (load("res://src/presentation/machine_body.gd") as GDScript).new()
+	body.name = "Machine"
+	body.kind = kind_name
+	body._row = row
+	body.position.y = feet
+	body.rotation.y = yaw
+	var scene := (row.scene as PackedScene).instantiate()
+	body.skeleton = scene.find_child("Skeleton3D", true, false)
+	body.skin = scene.find_child("Machine*", true, false) as MeshInstance3D
+	body.add_child(scene)
+	_dress(body.skin)
+	body.number = absi(hash(body.get_instance_id())) % 90 + 10
+	body.skin.set_instance_shader_parameter("inst_number", body.number)
+	body._head_bone = body.skeleton.find_bone(HEAD)
+	body._sprung_bone = body.skeleton.find_bone(String(row.table.get("sprung", "")))
+	body._sway_bone = body.skeleton.find_bone(String(SHUFFLE_SWAY.get(kind_name, "")))
+	body._add_sockets()
+	parent.add_child(body)
+	body.settle()
+	return body
+
+
+static func _dress(part: MeshInstance3D) -> void:
+	for i in part.mesh.get_surface_count():
+		var slot := part.mesh.surface_get_material(i)
+		part.set_surface_override_material(i, WornPaint.glass() if slot != null and slot.resource_name == "lamp_glass" else WornPaint.material())
+
+
+# What every machine of a kind shares.
+static func stock(kind_name: String) -> Dictionary:
+	if _stock.has(kind_name):
+		return _stock[kind_name]
+	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + kind_name + ".json"))
+	var scene: PackedScene = load(DIR + kind_name + ".glb")
+	var built_scene := scene.instantiate()
+	var bones := built_scene.find_child("Skeleton3D", true, false) as Skeleton3D
+	var row := {"scene": scene, "table": table, "names": PackedStringArray(), "origins": PackedVector3Array(),
+		"into": [] as Array[Quaternion], "own": [] as Array[Quaternion], "poses": {}, "rolls": PackedFloat32Array(),
+		"pieces": {}, "root": 0}
+	for i in bones.get_bone_count():
+		var rest := bones.get_bone_rest(i)
+		var up := bones.get_bone_parent(i)
+		row.names.append(bones.get_bone_name(i))
+		row.origins.append(rest.origin)
+		row.into.append(bones.get_bone_global_rest(up).basis.get_rotation_quaternion().inverse() if up >= 0 else Quaternion.IDENTITY)
+		row.own.append(bones.get_bone_global_rest(i).basis.get_rotation_quaternion())
+		row.rolls.append(float(table.rolls.get(bones.get_bone_name(i), 0.0)))
+		if up < 0:
+			row.root = i
+	var at_rest: Dictionary = table.poses.get(REST, {})
+	for pose_name in table.poses:
+		var off := PackedVector3Array()
+		var rot: Array[Quaternion] = []
+		for bone in row.names:
+			var move: Array = table.poses[pose_name].get(bone, at_rest.get(bone, [0, 0, 0, 0, 0, 0, 1]))
+			off.append(Vector3(move[0], move[1], move[2]))
+			rot.append(Quaternion(move[3], move[4], move[5], move[6]).normalized())
+		row.poses[pose_name] = [off, rot]
+		row.poses[pose_name + LEFT] = _mirrored(row.names, off, rot)
+	if not table.poses.has("hang"):
+		row.poses["hang"] = _flailing(row, 1.0)
+		row.poses["hang" + LEFT] = _flailing(row, -1.0)
+	row["mouth"] = _spot_in(row, bones, "release" if row.poses.has("release") else REST, "Muzzle")
+	built_scene.free()
+	var loose := (load(DIR + kind_name + "_parts.glb") as PackedScene).instantiate()
+	for piece in table.breaks:
+		var part := loose.find_child(piece.name, true, false) as MeshInstance3D
+		row.pieces[piece.name] = {"mesh": part.mesh, "bone": piece.bone, "weight": piece.weight, "rolls": piece.rolls, "tool": piece.tool,
+			"heart": Vector3(piece.heart[0], piece.heart[1], piece.heart[2])}
+	loose.free()
+	_stock[kind_name] = row
+	return row
+
+
+# Where a socket is in one pose, in the space of the skeleton.
+static func _spot_in(row: Dictionary, bones: Skeleton3D, pose_name: String, socket_name: String) -> Vector3:
+	if not row.table.get("sockets", {}).has(socket_name):
+		return Vector3.ZERO
+	var spot: Array = row.table.sockets[socket_name]
+	var bone := bones.find_bone(spot[0])
+	var at: Vector3 = (row.own[bone] as Quaternion).inverse() * Vector3(spot[1], spot[2], spot[3])
+	while bone >= 0:
+		at = row.origins[bone] + row.into[bone] * (row.poses[pose_name][0][bone] + row.poses[pose_name][1][bone] * row.own[bone] * at)
+		bone = bones.get_bone_parent(bone)
+	return at
+
+
+static func _flailing(row: Dictionary, side: float) -> Array:
+	var rot: Array[Quaternion] = (row.poses[REST][1] as Array[Quaternion]).duplicate()
+	for i in rot.size():
+		if row.rolls[i] <= 0.0:
+			rot[i] = Quaternion(Vector3.BACK if i == row.root else Vector3.RIGHT, FLAIL * side * (1.0 if i & 1 else -1.0)) * rot[i]
+	return [(row.poses[REST][0] as PackedVector3Array).duplicate(), rot]
+
+
+static func _mirrored(names: PackedStringArray, off: PackedVector3Array, rot: Array[Quaternion]) -> Array:
+	var other := off.duplicate()
+	var turned := rot.duplicate()
+	for i in names.size():
+		var twin := names.find(names[i].left(-1) + {"L": "R", "R": "L"}.get(names[i].right(1), "-"))
+		var from := twin if twin >= 0 else i
+		other[i] = Vector3(-off[from].x, off[from].y, off[from].z)
+		turned[i] = Quaternion(rot[from].x, -rot[from].y, -rot[from].z, rot[from].w)
+	return [other, turned]
+
+
+# One surface at rest, in the space of `pivot`, for a crowd's batch.
+func crowd_mesh(pivot: Node3D) -> ArrayMesh:
+	var at := Transform3D.IDENTITY
+	var up: Node = self
+	while up != null and up != pivot:
+		at = (up as Node3D).transform * at
+		up = up.get_parent()
+	var scene := (load(DIR + kind + "_far.glb") as PackedScene).instantiate()
+	var mesh := (scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	var tool := SurfaceTool.new()
+	for i in mesh.get_surface_count():
+		tool.append_from(mesh, i, at)
+	scene.free()
+	var whole := tool.commit()
+	whole.set_meta("paint", WornPaint.material())
+	return whole
+
+
+func _add_sockets() -> void:
+	for socket_name in _row.table.get("sockets", {}):
+		var spot: Array = _row.table.sockets[socket_name]
+		var holder := BoneAttachment3D.new()
+		holder.name = "On" + socket_name
+		skeleton.add_child(holder)
+		holder.bone_name = spot[0]
+		var socket := Node3D.new()
+		socket.name = socket_name
+		holder.add_child(socket)
+		var turn: Quaternion = _row.own[skeleton.find_bone(spot[0])].inverse()
+		var aim := Vector3(spot[4], spot[5], spot[6])
+		var side := Vector3.UP if absf(aim.y) < 0.95 else Vector3.RIGHT
+		socket.transform = Transform3D(Basis(turn) * Basis.looking_at(aim, side), turn * Vector3(spot[1], spot[2], spot[3]))
+
+
+# Straight to rest, with nothing left over from an earlier life.
+func settle() -> void:
+	var rest: Array = _row.poses[REST]
+	_off = (rest[0] as PackedVector3Array).duplicate()
+	_rot = (rest[1] as Array[Quaternion]).duplicate()
+	_from_off = _off.duplicate()
+	_from_rot = _rot.duplicate()
+	_wheels.resize(_off.size())
+	_wheels.fill(0.0)
+	_pose = REST
+	clip = REST
+	clip_time = 0.0
+	_reach = 1.0
+	_strike_age = -1.0
+	_notice_left = 0.0
+	_was_working = false
+	_answer = ""
+	_risen_from = "notice"
+	_look_point = Vector3.INF
+	_head = Vector2.ZERO
+	_last_at = Vector3.INF
+	_speed = 0.0
+	_lean = Vector2.ZERO
+	_lean_speed = Vector2.ZERO
+	_load = 1.0
+	_burn(0.0)
+	_gone.clear()
+	show_wear(0.0)
+	_write_sizes()
+	_write()
+
+
+# Called by EnemyClips.seat(). Up to then the machine stands at rest.
+func seat(body: Node3D) -> void:
+	enemy = body
+	_clock = float(absi(hash(Vector3i(body.global_position.round()))) % 97) * 0.07
+	if body.has_signal("attack_phase"):
+		body.connect("attack_phase", _on_attack_phase)
+	set_physics_process(true)
+
+
+func _ready() -> void:
+	set_physics_process(enemy != null)
+
+
+func _on_attack_phase(facts: Dictionary) -> void:
+	if String(facts.get("phase", "")) == TelegraphRecord.PHASE_ACTIVE:
+		_strike_age = 0.0
+		if _sprung_bone >= 0:
+			_lean_speed.x -= THROW_KICK * EnemyMotion.motion_scale
+
+
+# Turns its head to a point in the world and keeps it there. Vector3.INF lets it look about again.
+# Once it commits to a blow it looks at the ball, whatever it was told.
+func gaze(point: Vector3) -> void:
+	_look_point = point
+
+
+func _burn(red: float) -> void:
+	if red != _lamp:
+		_lamp = red
+		skin.set_instance_shader_parameter("inst_lamp", red)
+
+
+# Where in the world the shot leaves: the mouth of its tool in the pose of the release, whatever the
+# tool is doing just now.
+func mouth() -> Vector3:
+	return skeleton.global_transform * (_row.mouth as Vector3)
+
+
+# The top of its exhaust pipe, or null.
+func exhaust() -> Node3D:
+	return skeleton.get_node_or_null("OnExhaust/Exhaust")
+
+
+# One load of what it throws, ready to fly. Null if this kind throws nothing.
+func shot() -> MeshInstance3D:
+	if not _row.pieces.has(LOAD):
+		return null
+	var stones := MeshInstance3D.new()
+	stones.mesh = _row.pieces[LOAD].mesh
+	_dress(stones)
+	return stones
+
+
+# How much of what it throws is lying ready, 0 to 1.
+func show_load(amount: float) -> void:
+	_load = clampf(amount, 0.0, 1.0)
+	_write_sizes()
+
+
+# 0 is the Fleet's paint as issued, 1 is the old crew colours with the number showing.
+func show_wear(amount: float) -> void:
+	if is_equal_approx(amount, _chip):
+		return
+	_chip = amount
+	skin.set_instance_shader_parameter("inst_chip", amount)
+
+
+# How it answers a ball that comes at it, until told "": "lean", "crouch", "hop", "open" and "stumble"
+# have a side, "wave" swings from side to side by itself, "brace" digs in, "gather" ducks before a wind-up. Every kind
+# has "hang", kicking on a hook. False if this kind has no such pose.
+func answer(pose_name: String, left := false) -> bool:
+	if pose_name != "" and not _row.poses.has(pose_name):
+		return false
+	_answer = pose_name
+	_answer_left = left
+	return true
+
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(enemy):
+		return
+	_clock += delta
+	_travel(delta)
+	var next := _choose(delta)
+	if next != _pose:
+		_from_off = _off.duplicate()
+		_from_rot = _rot.duplicate()
+		if next == "windup":
+			_risen_from = "gather" if _pose == "gather" else "notice"
+		_pose = next
+		_reach = 0.0
+		clip_time = 0.0
+	clip = _pose
+	clip_time += delta
+	_reach = minf(1.0, _reach + delta / float(REACH[_pose.trim_suffix(LEFT)]))
+	_aim(_pull())
+	_turn_head(delta)
+	var red := 1.0 if _pose in RED else 0.0
+	_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
+	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
+	_write()
+
+
+func _turn_head(delta: float) -> void:
+	if _head_bone < 0:
+		return
+	var point := _look_point
+	if _pose.trim_suffix(LEFT) in WATCHING and enemy.target != null:
+		point = enemy.target.shown_position() + Vector3.UP * LOOK_OVER
+	var want := Vector2.ZERO
+	if point.is_finite():
+		var to := skeleton.global_basis.orthonormalized().inverse() * (point - skeleton.to_global(skeleton.get_bone_global_pose(_head_bone).origin))
+		want = Vector2(atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length()))
+	else:
+		# A new spot every so often, and still in between.
+		want.x = (absi(hash(int(_clock / IDLE_LOOK_S) * 31 + number)) % 200 / 100.0 - 1.0) * IDLE_LOOK
+	want = Vector2(clampf(want.x, -HEAD_YAW, HEAD_YAW), clampf(want.y, -HEAD_DOWN, HEAD_UP))
+	_head = _head.lerp(want, 1.0 - exp(-HEAD_RATE * delta))
+
+
+func _choose(delta: float) -> String:
+	var phase: String = enemy.attack_phase_now()
+	if phase == TelegraphRecord.PHASE_STARTUP:
+		_strike_age = -1.0
+		return "windup"
+	if _strike_age >= 0.0:
+		_strike_age += delta
+		if phase != "" or _strike_age < STRIKE_HOLD:
+			return "strike"
+		if _pose == "strike":
+			_strike_age = STRIKE_HOLD
+		if _strike_age < STRIKE_HOLD + SPENT_HOLD:
+			return "spent"
+		_strike_age = -1.0
+	if _answer != "":
+		var left: bool = fposmod(_clock, SWING[_answer] * 2.0) < SWING[_answer] if SWING.has(_answer) else _answer_left
+		return _answer + LEFT if left else _answer
+	var working: bool = enemy.at_work()
+	if _was_working and not working:
+		_notice_left = NOTICE_HOLD
+	_was_working = working
+	if working:
+		return "work" if fposmod(_clock, 2.4) < 1.3 else REST
+	if _notice_left > 0.0:
+		_notice_left -= delta
+		return "notice"
+	return REST
+
+
+# How far along the wind-up is, as the ratchet shows it.
+func _pull() -> float:
+	if _pose != "windup":
+		return 1.0
+	var cocked := COCKED * (SWING_AT if _row.poses.has("release") else 1.0)
+	var teeth := clampf(float(enemy.attack_progress()) / cocked, 0.0, 1.0) * TEETH
+	return (floorf(teeth) + smoothstep(0.0, PULL, fposmod(teeth, 1.0))) / TEETH
+
+
+func _aim(pull: float) -> void:
+	var goal: Array = _row.poses[_pose]
+	var near: Array = _row.poses[_risen_from]
+	var swing := 0.0
+	var top: Array = goal
+	if _pose == "windup" and _row.poses.has("release"):
+		swing = clampf((float(enemy.attack_progress()) - SWING_AT) / (1.0 - SWING_AT), 0.0, 1.0)
+		swing *= swing
+		top = _row.poses["release"]
+	var mix := _reach * _reach if _pose == "strike" else smoothstep(0.0, 1.0, _reach)
+	for i in _off.size():
+		var off: Vector3 = goal[0][i]
+		var rot: Quaternion = goal[1][i]
+		if pull < 1.0:
+			off = (near[0][i] as Vector3).lerp(off, pull)
+			rot = (near[1][i] as Quaternion).slerp(rot, pull)
+		if swing > 0.0:
+			off = off.lerp(top[0][i], swing)
+			rot = rot.slerp(top[1][i], swing)
+		_off[i] = _from_off[i].lerp(off, mix)
+		_rot[i] = _from_rot[i].slerp(rot, mix)
+
+
+# Wheels turn with the ground they cover. The body leans back when it pulls away and nods when it stops.
+func _travel(delta: float) -> void:
+	var at := enemy.global_position
+	if _last_at == Vector3.INF or delta <= 0.0:
+		_last_at = at
+		return
+	var step := global_basis.orthonormalized().inverse() * (at - _last_at)
+	_last_at = at
+	if step.length_squared() > 4.0:
+		return
+	var loose := String(LOOSE_WHEEL.get(_answer, ""))
+	if _answer_left and loose != "":
+		loose = loose.left(-1) + "R"
+	for i in _wheels.size():
+		if _row.rolls[i] > 0.0:
+			var free: bool = _answer == "hang" or _row.names[i] == loose
+			var turned: float = FREE_SPIN * delta if free else step.z / _row.rolls[i]
+			_wheels[i] = fposmod(_wheels[i] + turned, TAU)
+	var speed := -step.z / delta
+	var push := clampf((speed - _speed) / delta, -30.0, 30.0) if _last_at != Vector3.INF else 0.0
+	_speed = speed
+	var sway := EnemyMotion.motion_scale
+	var want := Vector2(push * LEAN, 0.0) * sway
+	_lean_speed += ((want - _lean) * TURN_SPRING - _lean_speed * (SPRUNG_DAMP if _sprung_bone >= 0 else TURN_DAMP)) * minf(delta, 1.0 / 30.0)
+	_lean = (_lean + _lean_speed * delta).limit_length(LEAN_MAX)
+
+
+func _write() -> void:
+	var root: int = _row.root
+	var sway := EnemyMotion.motion_scale
+	var shuffling: bool = (_row.table.rolls as Dictionary).is_empty() and absf(_speed) > 0.25 and _pose != "windup" and _pose != "strike"
+	var gait := clampf(absf(_speed) / 3.8, 0.0, 1.35) * sway if shuffling else 0.0
+	var beat := fposmod(_clock * SHUFFLE_RATE, TAU)
+	var step_side := tanh(sin(beat) * 3.5)
+	var step_lift := pow(absf(cos(beat)), 0.7)
+	var lag_side := tanh(sin(beat - 0.85) * 3.2)
+	for i in _off.size():
+		var off := _off[i]
+		var rot := _rot[i]
+		if i == root:
+			var shake := 0.0
+			if _pose == "windup":
+				shake = TREMBLE * _reach * sin(_clock * 70.0) * sway
+			if _answer == "open" and clip_time < REEL_S:
+				shake += REEL * sin(clip_time / REEL_S * REELS * TAU) * (1.0 - clip_time / REEL_S) * sway
+			var jolt := sin(_clock * 23.0) * minf(absf(_speed), 8.0) * 0.0016 * sway
+			if gait > 0.0:
+				rot = Quaternion(Vector3.UP, step_side * SHUFFLE_YAW * gait) * Quaternion(Vector3.RIGHT, _lean.x + (step_lift - 0.5) * 0.08 * gait) * Quaternion(Vector3.BACK, _lean.y + shake + step_side * SHUFFLE_ROLL * gait) * rot
+				off.y += step_lift * SHUFFLE_HOP * gait
+			else:
+				rot = Quaternion(Vector3.RIGHT, _lean.x + jolt) * Quaternion(Vector3.BACK, _lean.y + shake) * rot
+				off.y += absf(jolt) * 1.5
+		elif i == _sway_bone and gait > 0.0:
+			rot = Quaternion(Vector3.BACK, -lag_side * SHUFFLE_LAG_ROLL * gait) * Quaternion(Vector3.RIGHT, sin(beat * 2.0 - 0.7) * SHUFFLE_LAG_PITCH * gait) * rot
+		elif i == _sprung_bone:
+			rot = Quaternion(Vector3.RIGHT, _lean.x * SPRUNG) * Quaternion(Vector3.BACK, _lean.y * SPRUNG) * rot
+		elif i == _head_bone:
+			rot = Quaternion(Vector3.UP, _head.x) * Quaternion(Vector3.RIGHT, _head.y) * rot
+		if _wheels[i] != 0.0:
+			rot *= Quaternion(Vector3.RIGHT, _wheels[i])
+		skeleton.set_bone_pose_position(i, _row.origins[i] + _row.into[i] * off)
+		skeleton.set_bone_pose_rotation(i, _row.into[i] * rot * _row.own[i])
+
+
+func _write_sizes() -> void:
+	for part_name in _row.pieces:
+		_shrink(_row.pieces[part_name].bone, 0.0 if _gone.has(part_name) else 1.0)
+	_shrink(String(_row.table.load), 0.0 if _gone.has(LOAD) else _load)
+
+
+# A part that is not there is drawn too small to see.
+func _shrink(bone_name: String, size: float) -> void:
+	var bone := skeleton.find_bone(bone_name)
+	if bone >= 0:
+		skeleton.set_bone_pose_scale(bone, Vector3.ONE * maxf(size, 0.001))
+
+
+# What can come off it, biggest first: {name, mesh, weight, rolls, tool, at}. `at` is where the part is
+# now, in the world. "look" is the head with the lamp, "load" what it would have thrown. A tool is what the machine hits with; it still stands and drives without one.
+func parts() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for part_name in _row.pieces:
+		if not _gone.has(part_name) and (part_name != LOAD or _load > 0.5):
+			out.append(_part(part_name))
+	return out
+
+
+# Takes a part off with everything that hangs on it and hands it over, standing where it was.
+# The caller puts it in the world and decides where it goes. Null if it is off already.
+func take_off(part_name: String) -> Node3D:
+	if _gone.has(part_name) or not _row.pieces.has(part_name) or (part_name == LOAD and _load <= 0.5):
+		return null
+	var row := _part(part_name)
+	var loose := MeshInstance3D.new()
+	loose.name = part_name
+	loose.mesh = row.mesh
+	loose.transform = row.at
+	_dress(loose)
+	loose.set_instance_shader_parameter("inst_chip", _chip)
+	loose.set_instance_shader_parameter("inst_number", number)
+	loose.set_instance_shader_parameter("inst_lamp", -1.0)
+	_gone[part_name] = true
+	for other in _row.pieces:
+		if not _gone.has(other) and _hangs_on(String(_row.pieces[other].bone), String(_row.pieces[part_name].bone)):
+			var hung := take_off(other)
+			if hung == null:
+				continue
+			hung.transform = loose.transform.affine_inverse() * hung.transform
+			loose.add_child(hung)
+	_write_sizes()
+	return loose
+
+
+func _part(part_name: String) -> Dictionary:
+	var piece: Dictionary = _row.pieces[part_name]
+	var bone := skeleton.find_bone(piece.bone)
+	var turn: Quaternion = _row.own[bone].inverse()
+	return {"name": part_name, "mesh": piece.mesh, "weight": piece.weight, "rolls": piece.rolls, "tool": piece.tool,
+		"at": skeleton.global_transform * skeleton.get_bone_global_pose(bone) * Transform3D(Basis(turn), turn * (piece.heart as Vector3))}
+
+
+func _hangs_on(bone_name: String, on: String) -> bool:
+	var up := bone_name
+	while up != "":
+		if up == on:
+			return true
+		up = String(_row.table.parts[up][0])
+	return false
+
+
+# What the enemy asks of whatever plays its body.
+func hit() -> void:
+	var side := 1.0 if (int(_clock * 10.0) & 1) == 0 else -1.0
+	_lean_speed += Vector2(HIT_KICK.x, HIT_KICK.y * side) * EnemyMotion.motion_scale
+
+
+func hold_contact(_seconds: float) -> void:
+	pass
+
+
+# What it leaves behind is not its own business.
+func die(_direction: Vector3, _land := Callable(), _wreck := {}) -> bool:
+	return false
+
+
+func follow_hulk(_hulk: Dictionary) -> void:
+	pass
+
+
+func is_procedural() -> bool:
+	return true
+
+
+func owns_bone(_skeleton: Skeleton3D, _bone: int) -> bool:
+	return false
+
+
+func state() -> Dictionary:
+	return {"clip": clip, "time": clip_time, "dying": false}
