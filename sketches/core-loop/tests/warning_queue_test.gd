@@ -238,7 +238,7 @@ func _together() -> void:
 
 	_fresh()
 	var right := _mark("threat_instant", Vector3(8.0, 0.0, 0.0), 1.0)
-	var left := _mark("threat_instant", Vector3(-8.0, 0.0, 0.0), 1.0)
+	var left := _mark("threat_instant", Vector3(-8.0, 0.0, 3.0), 1.0)
 	_audio.warn_threat_now(right)
 	_audio.warn_threat_now(left)
 	var heard: Array = _audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] == "threat_tick")
