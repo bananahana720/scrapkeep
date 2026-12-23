@@ -208,7 +208,8 @@ func _physics_process(_delta: float) -> bool:
 			_t.check("exchange still running before its last line", _bubble.visible and not _showing(reach_boss), _bubble.text)
 			_press("cl_interact")
 			_t.check("pilot's own boss line is the one queued", pilot != "" and not reach_boss.is_empty(), pilot)
-			_bubble._process(0.016)
+			# Past the moment his title has at the door, so only the attack holds the line back.
+			_bubble._process(0.1)
 			_t.check("nor while an attack is announced", _silent(), _bubble.text)
 			var hp: float = _game.run.hp
 			_game.run.hp = _game.run.max_hp * 0.2
