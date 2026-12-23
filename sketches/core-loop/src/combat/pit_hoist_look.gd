@@ -179,6 +179,10 @@ static func _slab(faces: PackedVector3Array, quad: Array, thick: float) -> void:
 # A downward warning above the centre, where the red stripes blend into the ore.
 static func ore_warning() -> ArrayMesh:
 	var paint := Palette.unshaded(Color.WHITE)
+	# It stands in the air, so near the lens it would hide the ball: gone at 5 m, whole from 10 m on.
+	paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	paint.distance_fade_min_distance = 5.0
+	paint.distance_fade_max_distance = 10.0
 	paint.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 	paint.vertex_color_use_as_albedo = true
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
