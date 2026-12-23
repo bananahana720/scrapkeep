@@ -17,7 +17,7 @@ import common
 import cycles_device
 from common import Part
 
-for _slot, _metal in {"canal_timber": 0.0, "canal_beam": 0.0, "sluice_iron": 0.35, "canyon_curb": 0.0, "flat_paint": 0.0}.items():
+for _slot, _metal in {"canal_timber": 0.0, "canal_beam": 0.0, "whitewash": 0.0, "whitewash_beam": 0.0, "sluice_iron": 0.35, "canyon_curb": 0.0, "flat_paint": 0.0}.items():
     common.SLOTS[_slot] = {"vc": True, "rough": 0.85, "metal": _metal}
 
 WOOD = (0.80, 0.82, 0.84)

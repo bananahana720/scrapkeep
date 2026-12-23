@@ -40,7 +40,7 @@ func _run() -> void:
 	var ground := CampGround.new()
 	ground.hub = hub
 	for i in WAIT_TICKS:
-		var far: Node = hub.land.get_node_or_null("FarLand")
+		var far: Node = hub.root.get_node_or_null("FarLand")
 		if far == null or far.is_ready():
 			break
 		await process_frame

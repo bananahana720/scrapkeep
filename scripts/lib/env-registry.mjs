@@ -3,6 +3,7 @@ export const TOOLING_ENV_KEYS = Object.freeze([
   "ARTIFACT_DIR",
   "BRIEF_CHECK_MUSIC_DIR",
   "CI",
+  "CLAUDE_CONFIG_DIR",
   "CLAUDE_OPEN_WAIT",
   "CODEX_HOME",
   "CPUQ_HELD",

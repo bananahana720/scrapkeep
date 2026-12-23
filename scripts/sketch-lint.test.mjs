@@ -57,6 +57,7 @@ import {
   lintL50,
   lintL52,
   lintL53,
+  lintL55,
   lintSketch,
   loadCanonicalIds,
   parseBatchDriverRefs,
@@ -758,6 +759,20 @@ const owners = {
     owner: "MossBay barge, session-lived",
   },
 };
+
+test("L55 flags a resource file that names a file which is gone", () => {
+  const text = `[gd_resource type="Resource" format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/here.gdshader" id="1"]
+[ext_resource type="Shader" uid="uid://x" path="res://assets/materials/gone.gdshader" id="2"]
+`;
+  const bad = lintL55("s/list.tres", text, (rel) => rel === "assets/materials/here.gdshader");
+  assert.deepEqual(
+    bad.map((item) => `${item.rule} ${item.line} ${item.unconditional}`),
+    ["L55 4 true"],
+  );
+  assert.match(bad[0].message, /gone\.gdshader/);
+});
 
 test("L6 flags a Light3D created under a stage-freed node in an unlisted file", () => {
   const bad = lintL6(

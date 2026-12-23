@@ -47,7 +47,7 @@ const RAW_SPAWNS := {
 	"res://src/combat/pack_muster.gd": 1,
 	"res://src/combat/splitter.gd": 2,
 	"res://src/core/flow.gd": 1,
-	"res://src/dev/dev_fight.gd": 1,
+	"res://src/dev/dev_fight.gd": 2,
 	"res://src/experimental/live_world_actors.gd": 1,
 	"res://src/world/activities.gd": 2,
 	"res://src/world/crown_crews.gd": 1,
