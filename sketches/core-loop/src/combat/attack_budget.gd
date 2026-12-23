@@ -5,6 +5,7 @@ extends RefCounted
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const PackMind := preload("res://src/combat/pack_mind.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
+const Roster := preload("res://src/combat/roster.gd")
 
 # The most marks one pack has on the ground at once.
 const MARKS_OF_A_PACK := 2
@@ -126,13 +127,13 @@ static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 	if LandingBook.slow() and hurts:
 		return _ask_slow(unit, tree, lead)
 	_drop_reservation(unit)
-	if not _its_turn(unit):
+	var joins := _joins_volley(unit, tree)
+	if not (_room(unit) if joins else _its_turn(unit)):
 		withdraw(unit)
 		return false
 	_queue(unit)
 	if cap_for(unit) - attackers(tree) <= 0:
 		return false
-	var joins := _joins_volley(unit, tree)
 	if not joins:
 		if not _gap_open(tree):
 			return false
@@ -327,9 +328,10 @@ static func volley_of(unit: Node) -> Array:
 	return [pack, String(unit.get("kind"))] if pack >= 0 else [-1, unit.get_instance_id()]
 
 
+# Kinds whose row says "volley" strike with their pack mate, as one blow to dodge once. All others take turns.
 static func _joins_volley(unit: Node, tree: SceneTree) -> bool:
 	return not _gap_open(tree) and _volley_count < MAX_VOLLEY_JOIN and int(unit.get_meta(PACK_META, -1)) >= 0 \
-		and tree.root.get_meta(VOLLEY_META, []) == volley_of(unit)
+		and tree.root.get_meta(VOLLEY_META, []) == volley_of(unit) and bool(Roster.row(String(unit.get("kind"))).get("volley", false))
 
 
 static func withdraw(unit: Node) -> void:
