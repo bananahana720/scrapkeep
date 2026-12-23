@@ -626,6 +626,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	part_name = PartName.new()
 	add_child(part_name)
 	boss_spot = BossSpot.new()
+	boss_spot.find_words = func() -> Array[Rect2]: return game.build.gates.keep_clear_rects()
+	edge_markers.find_words = boss_spot.find_words
 	add_child(boss_spot)
 	danger_mark = DangerMark.new()
 	add_child(danger_mark)

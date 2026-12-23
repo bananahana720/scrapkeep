@@ -113,6 +113,9 @@ var point_out := false
 var yard_locked := false
 var gate_points: Array[Vector3] = []
 var keep_clear: Array[Rect2] = []
+# The words of the finds at the gates: no mark lies on them.
+var find_words := Callable()
+var _off_words := false
 var sign_rects: Array[Rect2] = []
 # The gauge and the tools, which stand in the bottom left corner.
 var corner_rects: Array[Rect2] = []
@@ -642,9 +645,17 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			return a["seen"]
 		return a["box"].get_center().distance_to(centre) < b["box"].get_center().distance_to(centre))
 	var covered := avoid_rects()
+	var words: Array[Rect2] = []
+	if find_words.is_valid():
+		words = find_words.call()
+	var off_words := false
 	var taken: Array[Rect2] = covered.duplicate()
+	taken.append_array(words)
 	for group in groups:
 		var box := _slid(group["box"], room)
+		if group.get("here", false) and BossSpot.over_words(BossSpot.room_of(box.get_center(), box.size.x * 0.5), words, _off_words):
+			off_words = true
+			continue
 		if covered.any(func(panel: Rect2): return panel.intersects(mark_rect(box, ""))):
 			if group.targets[0].has("job_step"):
 				away.append_array(group.targets)
@@ -663,6 +674,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			continue
 		taken.append(mark_rect(box, tag, under, shift))
 		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false)})
+	_off_words = off_words
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
 	if fighting():
