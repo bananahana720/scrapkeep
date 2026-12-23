@@ -244,8 +244,14 @@ func _seated() -> void:
 	t.check("its dish and each skip's lip stand on the real ground", off.all(func(m): return absf(m) <= 0.3), "metres off %s" % str(off))
 
 
+# Which dish the rig was built on, so a part's result can be tied to its ground.
+func _say_dish(part: String) -> void:
+	print("%s: dish %.1f deep, %.1f out" % [part, pit.rig.dish_depth, pit.rig.dish_radius])
+
+
 # The Warden wakes when the ramps are first called, and a crew already on them walks away.
 func _wakes() -> void:
+	_say_dish("wake")
 	var rig = pit.rig
 	var locks = game.flow.gate
 	var out: Vector3 = rig.bearings[0]
@@ -399,6 +405,7 @@ func _throw(skip: int, speed: float, lane: float, way: String, keep := false, sl
 
 # A ball that only rolls through, on the main line or the second skip's, passes over the iron and keeps going.
 func _rolls() -> void:
+	_say_dish("rolls")
 	var caught := []
 	for skip in pit.rig.skips.size():
 		for speed: float in SPEEDS:
