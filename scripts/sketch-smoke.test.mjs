@@ -349,6 +349,36 @@ test("parseArgs reads tests, receipt label and the strict switch", () => {
   assert.equal(parseArgs([]).strict, false);
 });
 
+test("a call in the wrong form ends at once with one line that names the right one", () => {
+  const script = path.join(import.meta.dirname, "sketch-smoke.mjs");
+  const named = ["--sketch", "core-loop", "--test", "x_test"];
+  const home = mkdtempSync(path.join(os.tmpdir(), "smoke-home-"));
+  mkdirSync(path.join(home, ".local", "bin"), { recursive: true });
+  writeFileSync(path.join(home, ".local", "bin", "cpuq"), "#!/bin/sh\nexit 99\n", { mode: 0o755 });
+  const env = { ...process.env, HOME: home, GODOT_BIN: path.join(home, "no-godot-here") };
+  for (const name of ["NODE_TEST_CONTEXT", "CPUQ_HELD", "CI", "GITHUB_ACTIONS"]) delete env[name];
+  for (const [argv, wanted] of [
+    [[...named, "--", "part1", "part2"], /with --flags "part1 part2"$/],
+    [["--help"], /does not know --help; use: npm run sketch:smoke -- /],
+    [[...named, "part1"], /does not know part1; use: /],
+    [["--test=x_test"], /does not know --test=x_test; use: /],
+    [["--sketch", "core-loop", "--test"], /--test needs a value; use: /],
+  ]) {
+    const run = spawnSync(process.execPath, [script, ...argv], {
+      encoding: "utf8",
+      timeout: 20_000,
+      env,
+    });
+    assert.equal(run.status, 2, argv.join(" "));
+    assert.equal(run.stdout, "");
+    assert.equal(run.stderr.trim().split("\n").length, 1, run.stderr);
+    assert.match(run.stderr.trim(), wanted);
+  }
+  assert.equal(parseArgs([...named, "--flags", "part1 part2", "--bots"]).problem, null);
+  assert.equal(parseArgs(["--flags", ""]).problem, null);
+  rmSync(home, { recursive: true, force: true });
+});
+
 test("a named run needs exactly one known sketch and at least one match", () => {
   const available = ["core-loop", "other"];
   assert.match(validateRun(parseArgs(["--test", "x"]), available), /exactly one --sketch/);
