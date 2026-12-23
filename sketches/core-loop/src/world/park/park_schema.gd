@@ -940,6 +940,9 @@ static func _stay_row(out: Array, id: String, row: Dictionary, events: Dictionar
 			_add(out, id, "off", "calls %s, which is off in this park and not started by hand" % call_row["event"])
 		if float(call_row["every_s"]) != 0.0 and float(call_row["every_s"]) < STAY_MIN_EVERY_S:
 			_add(out, id, "range", "a call comes once (0) or at least %d s apart" % int(STAY_MIN_EVERY_S))
+	if not row.get("strikes", []) is Array:
+		_add(out, id, "type", "strikes %s is not a list" % str(row["strikes"]))
+		return
 	for strike in row.get("strikes", []):
 		if _fields(out, id, strike, STAY_STRIKE_FIELDS) and not events.values().any(func(event): return event["effect"].has("needles")):
 			_add(out, id, "strikes", "no storm with needles in this park")
@@ -971,6 +974,9 @@ static func _release(out: Array, park: Dictionary, contraptions: Dictionary, act
 		_add(out, "release", "range", "the yard needs a width and a length")
 	elif _is_vec(stand, 3) and not Rect2(yard[0], yard[1], yard[2], yard[3]).has_point(Vector2(stand[0], stand[2])):
 		_add(out, "release", "yard", "the Warden's stand is not in its yard")
+	if not park.get("destructible_rows", []) is Array:
+		_add(out, "destructible_rows", "type", "destructible_rows is not a list")
+		return
 	var pieces: Array = park.get("destructible_rows", []).map(func(piece): return piece.get("id", ""))
 	for id in jobs:
 		_fields(out, id, jobs[id]["outlet"], JOB_OUTLET_FIELDS)

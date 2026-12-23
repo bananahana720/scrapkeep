@@ -422,19 +422,19 @@ static func convex_faces(points: PackedVector3Array) -> Array:
 	_convex_lock.lock()
 	var faces = _convex_cache.get(points)
 	var key_lock: Mutex = null
-	if faces == null:
+	if typeof(faces) == TYPE_NIL:
 		key_lock = _convex_searching.get(points)
-		if key_lock == null:
+		if not is_instance_valid(key_lock):
 			key_lock = Mutex.new()
 			_convex_searching[points] = key_lock
 	_convex_lock.unlock()
-	if faces != null:
+	if typeof(faces) != TYPE_NIL:
 		return faces
 	key_lock.lock()
 	_convex_lock.lock()
 	faces = _convex_cache.get(points)
 	_convex_lock.unlock()
-	if faces == null:
+	if typeof(faces) == TYPE_NIL:
 		faces = convex_faces_uncached(points)
 		_convex_lock.lock()
 		_convex_cache[points] = faces

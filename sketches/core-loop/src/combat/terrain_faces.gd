@@ -238,7 +238,7 @@ static func _splice(poly: Array, k: int, other: Array, normal: Vector3) -> Array
 	var b: Vector3 = poly[posmod(k + 1, pn)]
 	var j := -1
 	for i in on:
-		if other[i] == b and other[posmod(i + 1, on)] == a:
+		if (other[i] as Vector3) == b and (other[posmod(i + 1, on)] as Vector3) == a:
 			j = i
 			break
 	if j < 0:

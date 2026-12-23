@@ -150,7 +150,12 @@ class Context:
 		var fact = row.get("ride_fact")
 		if element.is_empty() or (home is String and not (home as String).is_empty()):
 			return true
-		return element in RIDE_ELEMENTS or (typeof(fact) != TYPE_NIL and not (fact is String and (fact as String).is_empty()) and not (fact is bool and not fact) and not element in OPEN_ELEMENTS)
+		var told := typeof(fact) != TYPE_NIL
+		if fact is String:
+			told = not (fact as String).is_empty()
+		elif fact is bool:
+			told = bool(fact)
+		return element in RIDE_ELEMENTS or (told and not element in OPEN_ELEMENTS)
 
 	func keepout_at(p: Vector2, margin: float, low_ok := false) -> String:
 		var what: String = sites.blocked_by_keepout(p, margin)
@@ -533,7 +538,7 @@ static func _place(park: Dictionary, id: String) -> Vector2:
 
 static func file_errors(file: Dictionary, kit: Dictionary, park_map = null) -> Array:
 	var errors := []
-	if file.get("schema") != FILE_SCHEMA:
+	if str(file.get("schema")) != FILE_SCHEMA:
 		errors.append("schema is not " + FILE_SCHEMA)
 	if not file.get("map") is String or not String(file.get("map", "")).begins_with("park_"):
 		errors.append("map is not a park id")
@@ -576,7 +581,7 @@ static func file_errors(file: Dictionary, kit: Dictionary, park_map = null) -> A
 		if seen.has(id):
 			errors.append("spot id %s repeats" % id)
 		seen[id] = true
-		if not templates.has(spot.get("template", "")):
+		if not bool(templates.has(spot.get("template", ""))):
 			errors.append("spot %s names no template" % id)
 		if _pair(spot.get("at")) == Vector2.INF:
 			errors.append("spot %s has no at [x, z]" % id)
@@ -842,7 +847,7 @@ static func _kind_errors(label: String, kinds: Dictionary, kind, v) -> Array:
 
 static func kit_errors(kit: Dictionary, min_kinds := 0, min_variants := 1) -> Array:
 	var errors := []
-	if kit.get("schema") != KIT_SCHEMA:
+	if str(kit.get("schema")) != KIT_SCHEMA:
 		errors.append("kit schema is not " + KIT_SCHEMA)
 	var kinds = kit.get("kinds")
 	if not kinds is Dictionary:
@@ -851,7 +856,7 @@ static func kit_errors(kit: Dictionary, min_kinds := 0, min_variants := 1) -> Ar
 		errors.append("kit has %d kinds, want at least %d" % [(kinds as Dictionary).size(), min_kinds])
 	for kind in kinds:
 		var def = kinds[kind]
-		if not def is Dictionary or not def.get("class") in [HERO, PROP]:
+		if not def is Dictionary or not str(def.get("class")) in [HERO, PROP]:
 			errors.append("kind %s has no class dress_hero or dress_prop" % kind)
 			continue
 		if not def.get("tags") is Array:
@@ -1509,7 +1514,7 @@ static func kickable(inst: Dictionary) -> bool:
 
 static func tier_of(inst: Dictionary) -> String:
 	var height := float(inst["height"])
-	if String(inst["class"]) == HERO or height > TALL_HEIGHT_M or "tall" in inst["tags"]:
+	if String(inst["class"]) == HERO or height > TALL_HEIGHT_M or (inst["tags"] as Array).has("tall"):
 		return "tall"
 	return "mid" if height > LOW_HEIGHT_M else "low"
 

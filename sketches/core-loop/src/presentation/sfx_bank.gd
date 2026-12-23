@@ -835,12 +835,12 @@ static func loop_stream(id: String) -> AudioStreamWAV:
 	assert(id in LOOPED, "a looped sound must be listed in SfxBank.LOOPED: " + id)
 	var key := id + "@loop"
 	var hit: Variant = _cache_lookup(_streams, key)
-	if hit != null:
+	if typeof(hit) != TYPE_NIL:
 		return hit
 	var wav := stream(id).duplicate() as AudioStreamWAV
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0
-	wav.loop_end = wav.data.size() / (4 if wav.stereo else 2)
+	wav.loop_end = wav.data.size() >> (2 if wav.stereo else 1)
 	return _cache_put(_streams, key, wav)
 
 

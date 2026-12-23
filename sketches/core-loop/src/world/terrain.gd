@@ -194,7 +194,7 @@ static func _read_parks_together(table) -> Dictionary:
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	var parks := {}
 	for n in ids.size():
-		if read[n] != null and read[n].ok:
+		if is_instance_valid(read[n]) and read[n].ok:
 			parks[ids[n]] = read[n]
 	return parks
 

@@ -309,7 +309,7 @@ static func map_rows(map) -> Dictionary:
 	var work: Array[Vector2] = []
 	var lane_mask := {}
 	var tracks := []
-	if "park" in map and map.park is Dictionary:
+	if map.get("park") is Dictionary:
 		for mark in map.park.get("trace_rows", []):
 			if mark.has("points"):
 				tracks.append(_row("ball track", mark["points"].map(func(at: Array) -> Vector2: return Vector2(at[0], at[1])), 1.5))
@@ -895,7 +895,7 @@ static func keepouts(map, stage: int) -> Array:
 		rows.append(_row("activity site", [site.at], 11.0))
 	for row in Interactables.PLACEMENTS.get(stage, []):
 		rows.append(_row("device", [row.at], 7.0))
-	if "park" in map and map.park is Dictionary:
+	if map.get("park") is Dictionary:
 		# A cut beside a routed slope looks like a cliff foot to the clutter planner.
 		# Reserve the riding line down the ramp, leaving its shoulders open to scatter.
 		for row in map.park.get("park_rows", []):
@@ -915,7 +915,7 @@ static func keepouts(map, stage: int) -> Array:
 		for group in map.park.get("smash_rows", []):
 			for spot in group["at"]:
 				rows.append(_row("thing to smash", [Vector2(float(spot[0]), float(spot[1]))], 6.0))
-	if map.get_script() == Reach:
+	if is_same(map.get_script(), Reach):
 		rows.append_array(pilot_rows(load_routes()))
 		rows.append(_arc_row("sweeper ramp", Reach.SWEEP_CENTRE, Reach.SWEEP_ARC, Reach.SWEEP_WIDTH + Reach.SWEEP_BANK, Reach.SWEEP_FROM, Reach.SWEEP_TO))
 		rows.append(_arc_row("berm ramp", Reach.BERM_CENTRE, Reach.BERM_RADIUS, Reach.BERM_WIDTH + Reach.BERM_BANK, Reach.BERM_FROM, Reach.BERM_TO))
@@ -962,7 +962,7 @@ static func _row(what: String, points: Array, radius: float, ride := false) -> D
 
 static func covers(map) -> Array:
 	var rows := []
-	if "park" in map and map.park is Dictionary:
+	if map.get("park") is Dictionary:
 		for row in map.park.get("park_rows", []):
 			if ParkRecipes.lines_ground(row):
 				var margin := 1.5 if row.get("element", "") == "half_pipe" else 0.5

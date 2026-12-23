@@ -13,18 +13,22 @@ types first and the function last, without a lock, so a second thread can read "
 address 0. The compiler leaves that path out only when it knows a built-in type on both sides, and a
 release build also takes it for whole-number division and remainder. A debug run never shows those two.
 
-The check follows the source from every WorkerThreadPool start through the calls it can name.
+The check follows the source from every start of a pool task or a Thread through the calls it can name.
 It does not see:
   - calls through an untyped object when three or more scripts have a method of that name
-  - callables handed over in a variable
-  - sums and comparisons on an untyped variable, only on a field read straight from a Dictionary
-  - threads started any other way
+  - callables handed over in a variable, only a script's function named in the call to whoever starts the task
+  - sums, comparisons and in on an untyped variable, only on a field read straight from a Dictionary
+  - a Thread that is not held in a script variable with that type
 A call known only by name can also lead it to a script no thread runs.
+
+The music keep-alive thread in audio.gd is left out: it works only while the main thread waits in the
+draw, so the two never meet, and every line a pool task can reach is checked from that task's start.
 
 What a function calls between lock() and unlock() of a "static var ... := Mutex.new()" runs on one
 thread at a time and is not followed. A lock kept per object does not count: two objects have two locks.`;
 
-const START = /\bWorkerThreadPool\.add_(?:group_)?task\(/g;
+const START = /\b(?:WorkerThreadPool\.add_(?:group_)?task|(\w+)\.start)\(/g;
+const WHILE_MAIN_WAITS = new Set(["src/presentation/audio.gd:_keepalive_loop"]);
 const INT_CALLS = new Set(
   "int roundi floori ceili absi signi maxi mini clampi posmod wrapi hash size find rfind bsearch count randi randi_range get_width get_height ord".split(
     " ",
@@ -191,7 +195,13 @@ function operandAfter(line, at) {
 const FIELD = String.raw`[\w.\])]*[\w\])]\["_*"\]`;
 const OPERATOR = String.raw`(?:==|!=|<=|>=|<|>|\+|-(?!>)|\*|/)`;
 const FIELD_FIRST = new RegExp(String.raw`(?:^|[\s(\[!-])${FIELD}\s*${OPERATOR}=?\s`, "g");
-const FIELD_LAST = new RegExp(String.raw`${OPERATOR}=?\s+${FIELD}(?![\w.\[(])(?!\s+as\b)`, "g");
+const FIELD_IN = new RegExp(String.raw`(?:^|[\s(\[!-])${FIELD}\s+(?:not\s+)?in\s`, "g");
+const WHOLE_FIELD = String.raw`\w[\w.]*(?:\[[^\[\]]*\])*\["_*"\](?![\w.\[(])(?!\s+as\b)`;
+const FIELD_LAST = new RegExp(String.raw`${OPERATOR}=?\s+${WHOLE_FIELD}`, "g");
+const IN_FIELD = new RegExp(
+  String.raw`(?<!\bfor\s+\w+(?:\s*:\s*[\w.]+)?\s+)\bin\s+${WHOLE_FIELD}`,
+  "g",
+);
 
 export function unsafeForms(line, types) {
   const found = [];
@@ -212,6 +222,9 @@ export function unsafeForms(line, types) {
   for (const m of line.matchAll(FIELD_LAST))
     fields.add(m.index + /^\W+/.exec(m[0])[0].trimEnd().length);
   for (const _ of fields) found.push("computes with a raw Dictionary field");
+  for (const form of [FIELD_IN, IN_FIELD])
+    for (const _ of line.matchAll(form))
+      found.push("looks something up with a raw Dictionary field");
   if (/^\t*match\s+(?:[\w.]+\["_*"\]|\w+\.\w+)\s*:/.test(line))
     found.push("matches on a raw Dictionary field");
   for (const m of line.matchAll(/\bnot\s+(\w+)\b(?!\s*(?:[.([]|in\b|is\b|[=!<>]))/g)) {
@@ -327,8 +340,11 @@ export function threadForms(files) {
         const [, owner, chained, name] = m;
         const called = line[m.index + m[0].length] === "(";
         const bound = line.startsWith(".bind(", m.index + m[0].length);
+        const made =
+          chained && /\b(\w+)\.new\(\)\.$/.exec(line.slice(0, m.index + m[0].length - name.length));
         let targets = [];
-        if (!owner && !chained) {
+        if (made && scriptOf(made[1], file)) targets = inFile(scriptOf(made[1], file), name);
+        else if (!owner && !chained) {
           if (/\bfunc\s+$/.test(line.slice(0, m.index))) continue;
           if (line[m.index - 1] !== "." && !types.has(name)) targets = inFile(file, name, fn.owner);
         } else if (owner === "self") targets = inFile(file, name, fn.owner);
@@ -408,18 +424,41 @@ export function threadForms(files) {
     return [];
   }
 
+  function handedTo(file, line) {
+    const whole = file.functions.find((fn) => fn.first <= line && line <= fn.last);
+    if (!whole) return [];
+    const rare = !TOO_COMMON.has(whole.name) && byName.get(whole.name).length <= 2;
+    const call = new RegExp(`(?:\\b(\\w+)\\.)?\\b${whole.name}\\(`, "g");
+    const given = [];
+    for (const other of files)
+      for (const text of other.lines)
+        for (const m of text.matchAll(call)) {
+          if (!rare && scriptOf(other.types.get(m[1]), other) !== file) continue;
+          const open = m.index + m[0].length - 1;
+          for (const part of text
+            .slice(open, closing(text, open) + 1)
+            .matchAll(/\b(\w+)\.(\w+)(?=\.bind\(|[,)])/g)) {
+            const script = scriptOf(part[1], other);
+            if (script) given.push(...inFile(script, part[2]));
+          }
+        }
+    return given;
+  }
+
   const starts = [];
   const reached = new Map();
   for (const file of files)
     file.lines.forEach((line, i) => {
       for (const m of line.matchAll(START)) {
+        if (m[1] && file.types.get(m[1]) !== "Thread") continue;
         const start = {
           rel: file.rel,
           line: i + 1,
           roots: rootsOf(file, i, m.index + m[0].length),
         };
+        if (start.roots.some((fn) => WHILE_MAIN_WAITS.has(`${file.rel}:${fn.name}`))) continue;
         starts.push(start);
-        const queue = [...start.roots];
+        const queue = [...start.roots, ...handedTo(file, i)];
         const seen = new Set(queue);
         while (queue.length) {
           const fn = queue.pop();
@@ -458,6 +497,8 @@ const CURE = {
   "takes a whole-number remainder": "write posmod(a, b), or & for a power of two",
   "computes with a raw Dictionary field":
     "give the field a type first: float(row[...]), String(row[...])",
+  "looks something up with a raw Dictionary field":
+    "write (row[...] as Array).has(x), or String(row[...]) in LIST",
   "matches on a raw Dictionary field": "match on String(row[...])",
 };
 

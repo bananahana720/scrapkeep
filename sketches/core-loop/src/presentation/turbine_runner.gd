@@ -157,10 +157,10 @@ static func _blade(iron: Iron, middle: Vector3, turn: Basis, radius: float, from
 			var corners := PackedInt32Array()
 			for spot: Array in [[0, j], [1, j], [1, j + 1], [0, j + 1]]:
 				var p: Vector3 = iron.at[faces[spot[0]][i][spot[1]]]
-				var out: Vector3 = (skin[i][spot[1]] - skin[1 if i == 0 else i - 1][spot[1]]).normalized()
+				var out: Vector3 = (skin[i][int(spot[1])] - skin[1 if i == 0 else i - 1][int(spot[1])]).normalized()
 				var across: Vector3 = (skin[i][j + 1] - skin[i][j]).normalized()
-				corners.append(iron.ridden(p, out, across, out.cross(across), Vector2(spot[1] * 0.5, spot[0] * 0.1) + Iron.NO_EDGE * 0.5,
-					Iron.NO_EDGE, look, spot[1] * 0.5, 0.0, _worn(SHINE + 0.1)))
+				corners.append(iron.ridden(p, out, across, out.cross(across), Vector2(float(spot[1]) * 0.5, float(spot[0]) * 0.1) + Iron.NO_EDGE * 0.5,
+					Iron.NO_EDGE, look, float(spot[1]) * 0.5, 0.0, _worn(SHINE + 0.1)))
 			iron.quad(corners[0], corners[1], corners[2], corners[3])
 
 

@@ -272,7 +272,7 @@ static func project_surface(world, geometry: Dictionary, shapes: Array, offset :
 									y = grounds[point]
 								else:
 									var f := (point - a) / ParkTerrain.STEP
-									y = heights[0] + (heights[1] - heights[0]) * f.x + (heights[2] - heights[0]) * f.y if triangle[0] == a else heights[3] + (heights[2] - heights[3]) * (1.0 - f.x) + (heights[1] - heights[3]) * (1.0 - f.y)
+									y = heights[0] + (heights[1] - heights[0]) * f.x + (heights[2] - heights[0]) * f.y if (triangle[0] as Vector2) == a else heights[3] + (heights[2] - heights[3]) * (1.0 - f.x) + (heights[1] - heights[3]) * (1.0 - f.y)
 									if not water:
 										if not grounds.has(point):
 											var ground: float = world.terrain.height(point.x, point.y)
