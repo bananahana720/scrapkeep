@@ -404,9 +404,19 @@ func gift_waits() -> bool:
 
 # The first gift of a run: three hooks without a price. Take one and the other two wind up out of reach.
 func hang_gift(at: Vector3, facing: Vector3, stage: int) -> Rack:
-	var rows: Array = ctx.run.start_pick_options().map(func(id: String) -> Dictionary:
+	return _raise(at, facing, _gifts(), GIFT, stage)
+
+
+# The same rack for whoever asks the driver for its looks before the player comes near. It hangs nowhere.
+func gift_view() -> Node3D:
+	var rack := _build(_gifts(), GIFT)
+	_sync(rack)
+	return rack
+
+
+func _gifts() -> Array:
+	return ctx.run.start_pick_options().map(func(id: String) -> Dictionary:
 		return {"kind": GIFT, "id": id, "tier": 1, "fits": ""})
-	return _raise(at, facing, rows, GIFT, stage)
 
 
 func hang_dear(at: Vector3, facing: Vector3, part_id: String, stage: int) -> Rack:
@@ -627,14 +637,22 @@ func _fit_of(id: String) -> String:
 
 
 func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int) -> Rack:
-	var rack := Rack.new()
-	rack.name = "HookRack_%s" % kind
-	rack.kind = kind
+	var rack := _build(rows, kind)
 	rack.stage = stage
 	rack.spared = 1 if _progress() != null and _progress().has_extra_reroll() else 0
 	add_child(rack)
 	rack.global_position = at
 	rack.global_basis = Basis.looking_at(facing.normalized(), Vector3.UP)
+	if stage in RingRows.LAMP_STAGES:
+		_hang_lamp(rack)
+	racks.append(rack)
+	return rack
+
+
+func _build(rows: Array, kind: String) -> Rack:
+	var rack := Rack.new()
+	rack.name = "HookRack_%s" % kind
+	rack.kind = kind
 	var half := float(rows.size() - 1) * 0.5 * HOOK_GAP + POST_ROOM
 	var grounds: Array = range(rows.size()).map(func(i: int) -> float: return _rise(rack, _hook_x(i, rows.size())))
 	rack.lift = maxf(0.0, grounds.max())
@@ -659,9 +677,6 @@ func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int)
 		_box(hook, Vector3(0.12, ROPE, 0.12), Vector3.DOWN * ROPE * 0.5, _dark)
 		_dress(hook, rows[i])
 		rack.hooks.append(hook)
-	if stage in RingRows.LAMP_STAGES:
-		_hang_lamp(rack)
-	racks.append(rack)
 	return rack
 
 
