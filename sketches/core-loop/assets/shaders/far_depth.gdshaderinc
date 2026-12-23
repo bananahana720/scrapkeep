@@ -11,3 +11,15 @@ vec4 far_place(vec4 seen, mat4 lens) {
 	}
 	return at;
 }
+
+// How far along the eye's way a drawn depth stands, with the squeeze undone. `view` is the way as the lens sees it.
+float far_behind(float depth, vec2 screen, vec3 view, mat4 lens, mat4 unlens) {
+	vec4 last = lens * vec4(0.0, 0.0, -DEPTH_KEEP_M, 1.0);
+	float edge = last.z / last.w;
+	float deep = DEPTH_KEEP_M * edge / max(depth, 1.0e-9);
+	if (depth > edge) {
+		vec4 at = unlens * vec4(screen * 2.0 - 1.0, depth, 1.0);
+		deep = -at.z / at.w;
+	}
+	return deep * length(view) / max(-view.z, 0.001);
+}
