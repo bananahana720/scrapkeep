@@ -42,7 +42,8 @@ var gate_lamps: Array[Node3D] = []
 var cups: Array[Node3D] = []
 var trophies: Array[Node3D] = []
 var stove_door: Node3D
-var stove_glow: Decal
+# The fire's light: on the ground before the door, and in the firebox.
+var stove_glows: Array[Decal] = []
 
 
 # The yard is made in the pieces handed back, each short enough for one frame.
@@ -717,18 +718,21 @@ func _stove() -> void:
 		_model(tin[1], made, Transform3D(Basis(Vector3.UP, deg_to_rad(tin[2])), made.find_child(tin[0], true, false).position))
 	_smoke(holder, Vector3(-0.60, 1.74, -0.22) * STOVE_SIZE, Vector2(1.7, 3.4))
 	_smoke(holder, Vector3(0.63, 1.03, -0.09) * STOVE_SIZE, Vector2(0.55, 1.1), Color(0.86, 0.78, 0.72), 0.30)
-	# Camp has its six lamps. What the fire throws past the door lies on the ground as a glow.
-	stove_glow = Decal.new()
-	stove_glow.name = "Glow"
-	stove_glow.size = Vector3(3.4, 1.6, 3.2) * STOVE_SIZE
-	stove_glow.position = Vector3(-0.62, 0.0, 1.1) * STOVE_SIZE
-	stove_glow.texture_emission = _pool()
-	stove_glow.modulate = Color("ff7a2c")
-	stove_glow.albedo_mix = 0.0
-	stove_glow.distance_fade_enabled = true
-	stove_glow.distance_fade_begin = 60.0
-	stove_glow.distance_fade_length = 20.0
-	holder.add_child(stove_glow)
+	# Camp has its six lamps. What the fire throws past the door lies on the ground as a glow, and never on the stove's own iron.
+	for row: Array in [["Glow", Vector3(3.4, 1.6, 3.2), Vector3(-0.62, 0.0, 1.1), ground.LAND_LAYER], ["Firebox", Vector3(0.74, 0.50, 0.62), Vector3(-0.78, 0.55, 0.02), 1]]:
+		var glow := Decal.new()
+		glow.name = row[0]
+		glow.size = row[1] * STOVE_SIZE
+		glow.position = row[2] * STOVE_SIZE
+		glow.cull_mask = row[3]
+		glow.texture_emission = _pool()
+		glow.modulate = Color("ff7a2c")
+		glow.albedo_mix = 0.0
+		glow.distance_fade_enabled = true
+		glow.distance_fade_begin = 60.0
+		glow.distance_fade_length = 20.0
+		holder.add_child(glow)
+		stove_glows.append(glow)
 
 
 # A round pool of light, brightest a little before the middle.

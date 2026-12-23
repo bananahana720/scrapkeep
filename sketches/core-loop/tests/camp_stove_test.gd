@@ -33,7 +33,7 @@ func _run() -> void:
 	for rate in [30, 72, 144]:
 		_stove = Stove.new()
 		root.add_child(_stove)
-		_stove.setup(door, glow)
+		_stove.setup(door, [glow] as Array[Decal])
 		_clinks = 0
 		_stove.swung.connect(func(_at): _clinks += 1)
 		var hangs: float = _stove.ajar()

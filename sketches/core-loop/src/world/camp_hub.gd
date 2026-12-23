@@ -685,7 +685,7 @@ func _furnish() -> void:
 	gate.leaked.connect(puff)
 	stove = Stove.new()
 	root.add_child(stove)
-	stove.setup(yard.stove_door, yard.stove_glow)
+	stove.setup(yard.stove_door, yard.stove_glows)
 	stove.swung.connect(func(at: Vector3): WorldFxAnchor.sound_once("camp_stove", root, at))
 	fence = Fence.new()
 	root.add_child(fence)

@@ -23,16 +23,16 @@ const WIDEST := 1.9
 const GLOW := 1.5
 
 var _door: Node3D
-var _glow: Decal
+var _glows: Array[Decal]
 var _open := HANGS
 var _speed := 0.0
 var _waits := true
 
 
-func setup(door: Node3D, glow: Decal) -> void:
+func setup(door: Node3D, glows: Array[Decal]) -> void:
 	name = "CampStove"
 	_door = door
-	_glow = glow
+	_glows = glows
 	rest()
 
 
@@ -73,4 +73,5 @@ func _pose(clock: float, motion: bool) -> void:
 	_door.basis = Basis(Vector3.UP, -_open)
 	var flare := 0.10 * sin(clock * 9.7) + 0.07 * sin(clock * 15.1 + 1.0) if motion else 0.0
 	var energy := GLOW * (0.35 + 0.65 * sin(minf(_open, PI * 0.5)) / sin(HANGS))
-	_glow.emission_energy = FlashGuard.spike(energy, energy * (1.0 + flare))
+	for glow in _glows:
+		glow.emission_energy = FlashGuard.spike(energy, energy * (1.0 + flare))
