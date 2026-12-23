@@ -3,6 +3,7 @@ extends RefCounted
 # A slow ball books each attack by when it lands (LandingBook); a rolling one is
 # paced by when attacks start.
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 
 const START := 6
 const PER_HEFT_CLASS := 1
@@ -36,12 +37,14 @@ static func _reset() -> void:
 	_head_cache.clear()
 	_volley_count = 0
 	LandingBook._reset()
+	WaitingPlaces._reset()
 
 
 static func reset_tree(tree: SceneTree) -> void:
 	_head_cache.clear()
 	_volley_count = 0
 	LandingBook._reset()
+	WaitingPlaces._reset()
 	if tree == null:
 		return
 	for node in tree.get_nodes_in_group(ATTACKING):

@@ -5,6 +5,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
+const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -343,7 +344,15 @@ func _roam(to_ball: Vector3) -> Vector3:
 		go = toward * walk_speed
 	elif distance < keep_near:
 		go = -toward * walk_speed
-	return PackPressure.elbow_room(go, global_position, target, walk_speed, _waiting_room())
+	var room := _waiting_room()
+	if room >= PackPressure.WAIT_M:
+		var near := clampf(keep_near, PackPressure.WAIT_M + 0.5, PackPressure.HOLD_M)
+		if attack_range >= PackPressure.WAIT_M + 1.0:
+			near = minf(near, attack_range - 0.5)
+		var own := WaitingPlaces.toward(self, _ball(), near, walk_speed)
+		if own != Vector3.INF:
+			go = own
+	return PackPressure.elbow_room(go, global_position, target, walk_speed, room)
 
 
 # Zero outside a big fight. One that strikes from close up comes in only while

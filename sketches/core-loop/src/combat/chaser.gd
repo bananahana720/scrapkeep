@@ -5,6 +5,7 @@ const EnemyBase := preload("res://src/combat/enemy.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
+const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const PackRat := preload("res://src/combat/pack_rat.gd")
@@ -353,14 +354,8 @@ func _physics_process(delta: float) -> void:
 			elif lead > 0.0:
 				_lead_chase(step_dt, to_ball, lead)
 			else:
-				var desired := Vector3.ZERO
-				var reach := radius + 1.4
 				var ball_sq := to_ball.length_squared()
-				if slow:
-					desired = _circle(to_ball)
-				elif ball_sq > reach * reach:
-					desired = to_ball.normalized() * _pace()
-				_move(step_dt, _pack_approach(_give_room(desired)))
+				_move(step_dt, _approach(to_ball, slow))
 				# A stopped ball's hits are paced by their bookings, so the rest after
 				# an attack runs inside the next one's warning.
 				var ready := _rest <= 0.0 or LandingBook.stopped()
@@ -530,6 +525,22 @@ func _flank(delta: float, to_ball: Vector3) -> void:
 			pressure_cue.emit("flank_call", global_position, PackPressure.PRESSURE_CUE_S + WINDUP)
 	else:
 		AttackBudget.withdraw(self)
+
+
+# Beside an awake Warden or boss a chaser makes for its own place on the ring, and
+# not in a file behind another. Elsewhere it closes in, circling a slow ball.
+func _approach(to_ball: Vector3, slow: bool) -> Vector3:
+	if LandingBook.fight_cap() > 0:
+		var own := WaitingPlaces.toward(self, _ball(), PackPressure.WAIT_M + 0.5, _pace())
+		if own != Vector3.INF:
+			return _give_room(own)
+	var desired := Vector3.ZERO
+	var reach := radius + 1.4
+	if slow:
+		desired = _circle(to_ball)
+	elif to_ball.length_squared() > reach * reach:
+		desired = to_ball.normalized() * _pace()
+	return _pack_approach(_give_room(desired))
 
 
 # Beside an awake Warden or boss a chaser waits for its turn further out. Its
