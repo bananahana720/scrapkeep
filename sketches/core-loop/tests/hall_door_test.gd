@@ -1,4 +1,4 @@
-# smoke: solo timeout=300s (about 85 short rolls at the hall's two doors)
+# smoke: solo timeout=300s (about 100 short rolls at the hall's two doors)
 extends SceneTree
 # The Dam's hall_door_west is drawn half torn open, so a ball that rolls into it goes through:
 #  - at 12, 16, 20, 24 and 42 m/s with forward held, as the lightest and the heaviest ball, at 60, 90 and 120 steps a
@@ -10,7 +10,8 @@ extends SceneTree
 # (drop_mps) holds every ball.
 # hall_door_out, the wide door at the hall's end, is drawn torn as well. What is solid is the whole plate, holes included,
 # and it breaks at a touch: at a hole and at the panel beside it, from the hall and from the yard, slow and fast, the
-# ball breaks it. Out of the hall it also comes through. Planted: a whole one holds a slow ball.
+# ball breaks it, loses no more than MAY_LOSE from 12 m/s on and is not left hanging there: the same roll without the
+# door gets no more than HANGS_M further. Planted: a whole one holds a slow ball.
 
 const Drive := preload("res://tools/support/powerhouse_drive.gd")
 const RunState := preload("res://src/core/run_state.gd")
@@ -34,6 +35,8 @@ const OUT_X := 99.4
 ## The middle of a hole in the left leaf, the seam between two leaves, and the middle of a hole in the next leaf.
 const OUT_SPOTS := {"hole": 530.5, "panel": 536.2, "second hole": 540.7}
 const OUT_SPEEDS: Array[float] = [2.0, 12.0, 45.0]
+const SLOW_MPS := 10.0
+const HANGS_M := 1.5
 ## A ball by its weight class, from the lightest to the heaviest.
 const BALLS := [["lightest", 1], ["heaviest", 5]]
 
@@ -96,8 +99,13 @@ func _wide_door() -> void:
 			for way: float in [-1.0, 1.0]:
 				await _rebuild()
 				var d := await _cross(OUT_SPOTS[spot], way, mps)
-				_t.check("the wide door, %s, %s at %.0f m/s: a touch breaks it" % [spot, "from the hall" if way < 0.0 else "from the yard", mps],
-					d.broke and (d.past or way > 0.0), str(d))
+				var free := await _cross(OUT_SPOTS[spot], way, mps)
+				var named := "the wide door, %s, %s at %.0f m/s" % [spot, "from the hall" if way < 0.0 else "from the yard", mps]
+				_t.check("%s: a touch breaks it and it holds nothing back" % named,
+					d.broke and (d.past or way > 0.0) and (free.x - d.x) * way <= HANGS_M, "%s, without it %s" % [d, free])
+				if mps > SLOW_MPS:
+					var takes: float = (free.low - d.low) / mps
+					_t.check("%s: the ball keeps its speed" % named, takes <= MAY_LOSE, "the door takes %.1f%%" % (takes * 100.0))
 	var row := _row(OUT)
 	row["torn"] = false
 	await _rebuild()
@@ -109,15 +117,16 @@ func _wide_door() -> void:
 ## Up to a second and a half with forward held, from beside the wide door towards -x (`way` -1) or +x.
 func _cross(z: float, way: float, mps: float) -> Dictionary:
 	var player: Node3D = _game.player
-	var x := OUT_X - way * (2.2 if mps < 10.0 else 4.0)
+	var x := OUT_X - way * (2.2 if mps < SLOW_MPS else 4.0)
 	player.source.hold = {}
 	player.reset_to(Vector3(x, _game.ctx.terrain.height(x, z) + 1.3, z), Vector3(way * mps, 0.0, 0.0))
 	_game.camera.snap(Vector3(way, 0.0, 0.0))
 	player.source.hold = {"move": Vector2(0, 1)}
-	var out := {"broke": false, "past": false, "x": x}
+	var out := {"broke": false, "past": false, "x": x, "low": INF}
 	for i in int(1.5 * Engine.physics_ticks_per_second):
 		await physics_frame
 		out.x = snappedf(player.ball_position().x, 0.1)
+		out.low = minf(out.low, Vector2(player.state.velocity.x, player.state.velocity.z).length())
 		out.past = out.past or (out.x - OUT_X) * way > 2.0
 		if out.past:
 			break
