@@ -147,7 +147,6 @@ async function main() {
   );
   for (const { part, run, rides } of results) {
     console.log(`\n== ${part.title} (${rides.done} of ${rides.rows ?? part.rows})`);
-    // Each ride's trace comes before its row.
     const lines =
       values.trace && part.id === "rail"
         ? run.log.split("\n").filter((line) => /^(\| | {3}after the rail)/.test(line))
