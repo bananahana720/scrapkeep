@@ -17,10 +17,11 @@ const AimPose := preload("res://tools/support/aim_pose.gd")
 # smoke: timeout=180s
 
 const EYE := Vector3(0.0, 3.5, 12.0)
-const BALL := Vector3(0.0, 180.0, 0.0)
+const SHELF := Vector3(-45.0, 15.0, 6.0)
 const DISTANCES := [10.0, 20.0, 35.0]
 const RATES := [60, 90, 120]
-const AWAY := Vector3(0.0, 0.0, 70.0)
+# Behind the ball, and near enough to stay awake.
+const AWAY := Vector3(0.0, 0.0, 20.0)
 const PART_AT := Vector3(0.0, 1.9, -0.5)
 const TREMBLE_DEG := 0.2
 const TREMBLES := 60
@@ -31,6 +32,9 @@ var _player
 var _guard: Node3D
 var _other: Node3D
 var _part: Node3D
+var _ball := Vector3.ZERO
+var _gap := 0.0
+var _beside := Vector3.ZERO
 
 
 func _initialize() -> void:
@@ -66,8 +70,12 @@ func _run() -> void:
 	var def: Resource = ClassDef.by_id("pylon_engineer")
 	_game.run.class_def = def
 	_player.fit_class(def)
-	_guard = _machine(BALL + Vector3.FORWARD * 20.0)
-	_other = _machine(BALL + AWAY)
+	_player.reset_to(_on_shelf(Vector3.ZERO, 1.05))
+	for i in roundi(1.0 * Engine.physics_ticks_per_second):
+		await physics_frame
+	_ball = _player.ball_position()
+	_guard = _machine(_on_shelf(Vector3.FORWARD * 20.0))
+	_other = _machine(_on_shelf(AWAY))
 	_part = Node3D.new()
 	_guard.add_child(_part)
 	_part.position = PART_AT
@@ -81,22 +89,29 @@ func _run() -> void:
 			await _one(at, gap)
 			await _two(at, gap)
 	Engine.physics_ticks_per_second = usual
+	t.check("the ball lay still", _player.ball_position().distance_to(_ball) < 0.3, str(_player.ball_position() - _ball))
 	await _marked()
 	_game.free()
 	quit(t.verdict())
 
 
-# Nothing falls or drifts: every tick begins from the same picture.
-func _stand(gap: float, other := AWAY) -> void:
-	_player.reset_to(BALL)
-	_guard.global_position = BALL + Vector3.FORWARD * gap
-	_other.global_position = BALL + other
+func _on_shelf(off: Vector3, lift := 1.5) -> Vector3:
+	return _game.ctx.terrain.drop_point(SHELF.x + off.x, SHELF.z + off.z, lift)
+
+
+# The wearer `gap` ahead, the other one at `beside` from the ball. The ball itself lies still: a reset
+# would wipe the aim that is to be held.
+func _stand(gap: float, beside := AWAY) -> void:
+	_gap = gap
+	_beside = beside
+	_guard.global_position = _on_shelf(Vector3.FORWARD * gap)
+	_other.global_position = _on_shelf(beside) if is_zero_approx(beside.y) else _ball + beside
 
 
 # What the aim holds after some ticks of looking at a point.
 func _pick(point: Vector3, ticks := 3) -> Node3D:
 	for i in ticks:
-		_stand(-(_guard.global_position - BALL).z, _other.global_position - BALL)
+		_stand(_gap, _beside)
 		_look_at(point)
 		await physics_frame
 	return _player.hook_marks()
@@ -121,31 +136,31 @@ func _one(at: String, gap: float) -> void:
 		var was_nearer := ""
 		for i in TREMBLES:
 			var look := _between(chest, part, TREMBLE_DEG if i % 2 == 0 else -TREMBLE_DEG)
-			var nearer := "part" if look.angle_to(part - BALL - EYE) < look.angle_to(chest - BALL - EYE) else "body"
+			var nearer := "part" if look.angle_to(part - _ball - EYE) < look.angle_to(chest - _ball - EYE) else "body"
 			crossed += 1 if nearer != was_nearer else 0
 			was_nearer = nearer
-			changes += 1 if _named(await _pick(BALL + EYE + look, 1)) != first else 0
+			changes += 1 if _named(await _pick(_ball + EYE + look, 1)) != first else 0
 		t.eq("(c) %s: trembling between them it stays the %s" % [at, first], changes, 0)
 		t.check("(c) %s: planted: the tremble crosses the middle every tick" % at, crossed == TREMBLES, str(crossed))
 
 
 # The look half way between two points, `off` degrees towards the second.
 func _between(a: Vector3, b: Vector3, off: float) -> Vector3:
-	var from := (a - BALL - EYE).normalized()
-	var to := (b - BALL - EYE).normalized()
+	var from := (a - _ball - EYE).normalized()
+	var to := (b - _ball - EYE).normalized()
 	var whole := from.angle_to(to)
 	return from.slerp(to, 0.5 + deg_to_rad(off) / whole)
 
 
 func _two(at: String, gap: float) -> void:
 	# The other one stands closer and covers the wearer's right half.
-	_stand(gap, Vector3(1.6, 0.0, 2.8 - gap))
+	_stand(gap, Vector3(2.0, 0.0, 2.8 - gap))
 	var got: Array = []
 	for point: Vector3 in [_other.global_position, _part.global_position, _other.global_position]:
 		got.append(_named(await _pick(point)))
 	t.eq("(b) %s: the chest in front, the part beside it, the chest" % at, got, ["other", "part", "other"])
 	# Now it stands right in the way of the part.
-	_stand(gap, BALL.direction_to(_part.global_position) * (gap - 3.5))
+	_stand(gap, _ball.direction_to(_part.global_position) * (gap - 3.5))
 	t.check("(b) %s: a part behind it is not picked" % at, await _pick(_part.global_position) != _part)
 
 
@@ -166,4 +181,4 @@ func _marked() -> void:
 
 
 func _look_at(point: Vector3) -> void:
-	AimPose.point(_game.camera, BALL + EYE, (BALL + EYE).direction_to(point))
+	AimPose.point(_game.camera, _ball + EYE, (_ball + EYE).direction_to(point))
