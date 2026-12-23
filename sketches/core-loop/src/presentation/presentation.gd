@@ -12,6 +12,7 @@ const StatusMarks := preload("res://src/presentation/status_marks.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const WarningLamps := preload("res://src/presentation/warning_lamps.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const LensIndoors := preload("res://src/presentation/lens_indoors.gd")
 const CompanionBody := preload("res://src/presentation/companion_body.gd")
 const TitleStage := preload("res://src/presentation/title_stage.gd")
 const RewardCeremony := preload("res://src/presentation/reward_ceremony.gd")
@@ -51,6 +52,7 @@ const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 var _cliff_cut := Vector4.ZERO
 var _ground_pass := 0.0
+var _indoors := LensIndoors.new()
 var _last_eye := Vector3.INF
 var ctx
 var audio
@@ -296,6 +298,10 @@ func _process(_delta: float) -> void:
 		_last_eye = ctx.camera.cam.global_position - ctx.player.shown_position() if stage and ctx.camera.cam.current else Vector3.INF
 	else:
 		_last_eye = Vector3.INF
+	if _last_eye.is_finite():
+		_indoors.update(ctx.camera.get_world_3d().direct_space_state, ctx.camera.cam.global_position, ctx.player.shown_position(), _delta)
+	else:
+		_indoors.show_all()
 	var passes: float = ctx.camera.passes_ground() if ctx != null and ctx.camera != null and _last_eye.is_finite() else 0.0
 	if passes != _ground_pass:
 		_ground_pass = passes
@@ -317,6 +323,7 @@ func _cut_rock(eye: Vector3, ball: Vector3, depth: float) -> void:
 
 
 func _exit_tree() -> void:
+	_indoors.show_all()
 	if _ground_pass > 0.0:
 		RenderingServer.global_shader_parameter_set(&"chase_pass", 0.0)
 	if _cliff_cut.w > 0.0:
