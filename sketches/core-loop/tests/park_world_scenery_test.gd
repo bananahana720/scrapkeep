@@ -188,7 +188,7 @@ func _check_basalt_cliffs(scenery: Node3D, sites: ParkSites) -> int:
 			var drawn := AABB()
 			for view: MeshInstance3D in views:
 				if not String(view.name).ends_with("_far"):
-					drawn = drawn.merge(view.transform * view.mesh.get_aabb())
+					drawn = drawn.merge(piece.global_transform.affine_inverse() * view.global_transform * view.mesh.get_aabb())
 			fits = fits and absf(solid.size.x - drawn.size.x) < 1.6 and absf(solid.end.z - drawn.end.z) < 1.2
 		_t.check("basalt cliff %d has closed solids the size of its rock" % i, fits)
 		nodes += 1 + solids.size()
