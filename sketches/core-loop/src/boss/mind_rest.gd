@@ -4,6 +4,8 @@ extends RefCounted
 # a quarter of the red light goes out with each. Then nothing is heard for SILENCE at least, until something below beats
 # twice, evenly. Where its third beat is due, every light goes down by a notch instead, and the beat comes far too late.
 
+const DeepBeat := preload("res://src/core/deep_beat.gd")
+
 const GLOVES := 4
 const FIRST := 1.0
 const APART := 0.7
@@ -15,14 +17,17 @@ const SKY_SECONDS := 1.8
 const LATEST := 3.65
 const TAIL := 0.6
 const SILENCE := 3.0
-const BEATS := [7.3, 9.1, 12.7]
+# When each first blow falls. A pair and its free second have to be over before the next is asked for.
+const BEATS := [7.3, 9.2, 12.65]
 const BEAT_STRENGTH := [1.0, 1.0, 0.7]
 const LOOKS_DOWN := 0.35
 const LOOK_SECONDS := 0.9
-const DUE := 10.9
+const DUE := 11.1
 const NOTCH := 0.6
 const NOTCH_SECONDS := 0.06
-const OFFER_AT := 13.3
+const OFFER_AT := 13.4
+# How long the last glove is held out before the win is over.
+const OFFER_SECONDS := 2.0
 
 var clock := -1.0
 var lands: Array[float] = []
@@ -77,9 +82,9 @@ func sky() -> float:
 	return smoothstep(BEATS[0], BEATS[0] + SKY_SECONDS, clock)
 
 
-# How strong a beat from below falls this tick, 0 for none.
+# How strong a beat from below has to be asked for this tick, 0 for none.
 func beat_due() -> float:
-	if not on() or _beats >= BEATS.size() or clock < BEATS[_beats]:
+	if not on() or _beats >= BEATS.size() or clock < BEATS[_beats] - DeepBeat.LEAD_S:
 		return 0.0
 	_beats += 1
 	return BEAT_STRENGTH[_beats - 1]
@@ -97,3 +102,7 @@ func looks_down() -> float:
 
 func offering() -> bool:
 	return on() and clock >= OFFER_AT
+
+
+func offer_left() -> float:
+	return maxf(0.0, OFFER_AT + OFFER_SECONDS - clock)
