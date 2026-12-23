@@ -45,6 +45,7 @@ var _lobber: Node3D
 # The wave 9 units still waiting on the ball's teleport, and where the ball started.
 var _w9_units := {}
 var _w9_home := Vector3.ZERO
+var _kite_end := ""
 var _roof_fall: Node3D
 # Set by the last case; a script error that aborts a case leaves it false.
 var _last_case_ran := false
@@ -221,7 +222,8 @@ func _w9_tricks() -> void:
 	_report("line_cut", _combat.discovered.has("line_cut") and cutter.dodged == 1,
 		"an unhooked ball in the landing ring dodged the cutter (dodged %d)" % cutter.dodged)
 
-	var crew: Node3D = _w9_spawn("anchor_crew", home + Vector3(0.0, 0.0, 10.0))
+	# A crew in tow bowls over what it touches: it stands clear of the kite.
+	var crew: Node3D = _w9_spawn("anchor_crew", home + Vector3(0.0, 0.0, 18.0))
 	crew._warn(_w9_to(crew))
 	crew.take_in_tow()
 	_report("deck_winch", _combat.discovered.has("deck_winch") and crew.towing(), "an anchor crew in tow")
@@ -264,6 +266,7 @@ func _w9_tricks() -> void:
 	burrower._warn(_w9_to(burrower))
 	var kite: Node3D = _w9_spawn("kite_drone", home + Vector3(0.0, 0.0, 8.0))
 	kite._warn(_w9_to(kite))
+	kite.tree_exiting.connect(func() -> void: _kite_end = "%s, hull left %.0f" % [kite.last_damage_source, kite.hp])
 	var lamps: Node3D = _w9_spawn("lamp_swarm", home + Vector3(-5.0, 0.0, 0.0))
 	lamps._warn(_w9_to(lamps))
 	lamps.phase = lamps.Phase.LIVE
@@ -284,13 +287,16 @@ func _w9_after_move() -> void:
 	_report("burrow_lane", _combat.discovered.has("burrow_lane") and _w9_units["lane_had_ball"] and burrower.bursts == 1,
 		"the ring held the ball at commit (%s) and the burst came up empty" % _w9_units["lane_had_ball"])
 
-	var kite: Node3D = _w9_units["kite"]
-	kite.phase = kite.Phase.LIVE
-	kite._go_live()
-	kite._t = kite.DIVE + 0.01
-	kite._live(0.0)
-	_report("thermal_dive", _combat.discovered.has("thermal_dive") and _w9_units["mark_had_ball"] and kite.dives == 1,
-		"the mark held the ball (%s) and the dive landed after it left" % _w9_units["mark_had_ball"])
+	if is_instance_valid(_w9_units["kite"]):
+		var kite: Node3D = _w9_units["kite"]
+		kite.phase = kite.Phase.LIVE
+		kite._go_live()
+		kite._t = kite.DIVE + 0.01
+		kite._live(0.0)
+		_report("thermal_dive", _combat.discovered.has("thermal_dive") and _w9_units["mark_had_ball"] and kite.dives == 1,
+			"the mark held the ball (%s) and the dive landed after it left" % _w9_units["mark_had_ball"])
+	else:
+		_report("thermal_dive", false, "the kite was gone before its dive (%s)" % _kite_end)
 
 	var lamps: Node3D = _w9_units["lamps"]
 	if lamps.phase == lamps.Phase.LIVE:
