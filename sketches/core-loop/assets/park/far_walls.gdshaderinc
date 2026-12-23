@@ -1,6 +1,6 @@
 // For the ground of a park with stepped walls. Far off the mesh has a corner every 4 to 32 m, so it hangs like an
-// apron from the last corner on a wall to the first one before it. It is left out where it hides rock, and stays
-// where a look past it comes down on open ground, which would be a hole.
+// apron from the last corner on a wall to the first one before it. It is left out where a look past it meets the rock
+// cliff_skin.gd draws, and stays where the look meets ground, also the gravel at a wall's foot: nothing else is there.
 // The sliding tailings wear the same rock on a mesh of their own, which has none of the names the terrain has.
 #ifdef FRAGMENT_PASS
 if (v_vertex_xz_dist > 150.0 && textureLod(cliff_mask, on_mask, 4.0).r > 0.0) {
@@ -19,8 +19,22 @@ if (v_vertex_xz_dist > 150.0 && textureLod(cliff_mask, on_mask, 4.0).r > 0.0) {
 	if (over > 1.0) {
 		vec3 look = v_vertex - CAMERA_POSITION_WORLD;
 		if (IN_SHADOW_PASS || look.y > -0.001) { discard; }
-		ivec3 landing = get_index_coord(floor(UV + look.xz * _vertex_density * over / -look.y), FRAGMENT_PASS);
-		if (landing.z < 0 || texelFetch(_height_maps, landing, 0).r > solid + 1.0) { discard; }
+		// Follow the look down to the true ground, in long steps and then in halves.
+		vec3 way = look * (over / -look.y);
+		float clear_to = 0.0;
+		float hit = 1.0;
+		for (int i = 1; i <= 16; i++) {
+			float t = i <= 12 ? float(i) / 12.0 : 0.5 * (clear_to + hit);
+			ivec3 there = get_index_coord(floor(UV + 0.5 + way.xz * _vertex_density * t), FRAGMENT_PASS);
+			if (there.z < 0) { discard; }
+			if (texelFetch(_height_maps, there, 0).r >= v_vertex.y + way.y * t) {
+				hit = t;
+				i = max(i, 12);
+			} else {
+				clear_to = t;
+			}
+		}
+		if (textureLod(cliff_mask, on_mask + way.xz * hit / 1602.0, 0.0).r * 255.0 > 220.0) { discard; }
 	}
 }
 #endif
