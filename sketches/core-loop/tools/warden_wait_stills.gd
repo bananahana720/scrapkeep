@@ -32,7 +32,7 @@ func _run() -> void:
 	for stage in STAGES:
 		await _enter(stage)
 		var warden: Node3D = game.flow.warden
-		var box := _aabb(warden)
+		var box := _aabb(warden.get_node("HeroWarden"))
 		var wide := maxf(box.size.x, box.size.z)
 		print("WARDEN stage=%d %s wide=%.1f tall=%.1f reaches_down=%.1f reckoned=%.1f" % [stage, warden.family, wide, box.size.y,
 			warden.global_position.y - box.position.y, warden.foot_drop()])
@@ -59,9 +59,9 @@ func _run() -> void:
 	root.get_texture().get_image().save_png(out.path_join("warden_waits.png"))
 	var eye: Vector3 = root.get_camera_3d().global_position
 	var ball: Vector3 = game.player.shown_position()
-	var box := _aabb(warden)
-	print("WAITS stage=%d awake=%s mark=%.1f ball=%s eye=%s foot=%.1f eye_in_its_box=%s ball_on_screen=%s" % [biggest, work.is_awake(), work.mark(),
-		ball, eye, box.position.y, box.has_point(eye), root.get_camera_3d().unproject_position(ball)])
+	var box := _aabb(warden.get_node("HeroWarden"))
+	print("WAITS stage=%d awake=%s mark=%.1f ball=%s eye=%s foot=%.1f top_of_ball=%.1f eye_in_its_box=%s ball_on_screen=%s" % [biggest, work.is_awake(), work.mark(),
+		ball, eye, box.position.y, ball.y + 1.0, box.has_point(eye), root.get_camera_3d().unproject_position(ball)])
 	quit(0)
 
 
