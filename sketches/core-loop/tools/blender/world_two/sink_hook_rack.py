@@ -2,7 +2,8 @@
 one the pale shape of what hung there. It stands on a slope, on two stacks of timber.
 
 One file, read by src/world/scene_set.gd: its head says what the names of the parts mean.
-Meshes wear the shared surfaces: canal_timber, canal_beam, sluice_iron, and flat_paint for the pale shapes.
+Meshes wear the shared surfaces: whitewash and whitewash_beam for the painted boards, canal_timber and canal_beam for bare
+wood, sluice_iron, and flat_paint for the pale shapes. The render here knows only the colours; the grain comes in the game.
 Godot's axes in every number: x along the front, y up, +z the front.
 
   blender -b --threads 2 --python-exit-code 1 -P tools/blender/world_two/sink_hook_rack.py -- [--out FOLDER] [--render FOLDER]
@@ -34,9 +35,11 @@ BARE = (0.40, 0.35, 0.29)
 GRIME = (0.13, 0.11, 0.09)
 SPARED = (0.72, 0.70, 0.62)
 # Boards put in later, never whitewashed; and the discs over the hooks, gone dull.
-NEWER = (0.44, 0.385, 0.315)
+NEWER = (0.60, 0.56, 0.50)
 REPLACED = (1, 6)
-DISC = (0.33, 0.30, 0.23)
+# What the lamp spared on such a board: raw wood a little paler. flat_paint has no grain to darken it, so this is its own colour.
+RAW_SPARED = (0.50, 0.375, 0.26)
+DISC = (0.40, 0.41, 0.34)
 POST_WOOD = (0.52, 0.48, 0.43)
 DARK_WOOD = (0.40, 0.36, 0.32)
 SHEET = (0.12, 0.115, 0.11)
@@ -145,9 +148,9 @@ def wall(rng):
         p.split()
         bare, low, high = rng.uniform(0.0, 0.16), WALL_Y0 - rng.uniform(0.0, 0.07), WALL_Y1
         board(p, x0 + 0.006, x1 - 0.006, low, high, WALL_Z, 0.045, 12, 40,
-              plain if n in REPLACED else lambda x, y: wash(x, y, bare + 0.5 * max(0.0, 1.0 - (y - low) / 0.25)), "canal_timber")
+              *((plain, "canal_timber") if n in REPLACED else (lambda x, y: wash(x, y, bare + 0.5 * max(0.0, 1.0 - (y - low) / 0.25)), "whitewash")))
         for rail in RAILS:
-            shape(p, HOOK_X[n], rail, rng, shade(NEWER, 1.18) if n in REPLACED else SPARED)
+            shape(p, HOOK_X[n], rail, rng, RAW_SPARED if n in REPLACED else SPARED)
     return p
 
 
@@ -166,7 +169,7 @@ def rails(rng):
         for part, (x0, x1) in enumerate(((-WALL - 0.06, -0.87), (-0.87, 0.87), (0.87, WALL + 0.06))):
             p.split()
             board(p, x0 + 0.004, x1 - 0.004, rail - 0.085, rail + 0.105, WALL_Z + 0.062, 0.055, 26, 3,
-                  plain if (n, part) == (0, 2) else lambda x, y: wash(x, y, 0.12), "canal_beam")
+                  *((plain, "canal_beam") if (n, part) == (0, 2) else (lambda x, y: wash(x, y, 0.12), "whitewash_beam")))
             for x in HOOK_X:
                 if x0 < x < x1:
                     hook(p, x, rail, rng)
@@ -179,7 +182,7 @@ def sign(rng):
     p = Bits("board_0")
     for n, (y0, y1) in enumerate(((2.75, 3.17), (3.18, 3.60))):
         p.split()
-        board(p, -WALL, WALL, y0, y1, WALL_Z + 0.03, 0.05, 44, 5, lambda x, y: wash(x, y, 0.10 + 0.5 * max(0.0, (abs(x) - 2.2))), "canal_beam")
+        board(p, -WALL, WALL, y0, y1, WALL_Z + 0.03, 0.05, 44, 5, lambda x, y: wash(x, y, 0.10 + 0.5 * max(0.0, (abs(x) - 2.2))), "whitewash_beam")
     p.split()
     z, size, low = WALL_Z + 0.075, 1.72, 2.83
     out = [(half * size, low + y * size) for half, y in LAMP]
