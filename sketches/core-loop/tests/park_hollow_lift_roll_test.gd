@@ -36,8 +36,10 @@ extends SceneTree
 # front on the rim radius / cruise before the plate fires, so its centre is over the plate when it fires (both lifts).
 # The last two columns are the ball centre's and the plate top's height over the rim ground at the lowest point.
 # Controls: synthetic ball places read top, side and under against the flume plate's own profile (the under reader can
-# fire); on flat open ground near the flume lift the same roll with nothing in its way keeps at least OPEN_KEEP, and a
-# planted vertical 0.5 m step reads as a loss or a catch, so a clean table is the lift's and not a blind measure.
+# fire); on flat open ground near a lift on a cycle the same roll with nothing in its way keeps at least OPEN_KEEP, and a
+# planted vertical 0.5 m step reads as a loss or a catch, so a clean table is the lift's and not a blind measure. The
+# lane is open only where the sky sees the ground the roll is placed on and nothing stands in the ball's room, so a
+# lane inside rock is refused (planted).
 #
 # A lift that waits (hollow_lift, "waits": true) has no such cycle: it rests until a ball rolls onto it, and it throws only
 # while the ride aims it. _waiting_table reads it both ways: aimed nowhere, a ball at cruise crosses it on both lanes and
@@ -66,6 +68,8 @@ const BEFORE_M := 3.0
 const PAST_M := 4.0
 const TOUCH_SLACK := 0.08
 const FLAT_M := 0.1
+# Where the open lane is looked down on from: far above any park's rock.
+const SKY_Y := 1000.0
 # Within 45 degrees of vertical, a contact is from above or below.
 const VERTICAL := 0.7071
 const LIFTED_M := 2.0
@@ -385,20 +389,63 @@ func _span(rim: Vector3, dir: Vector3) -> float:
 	return hi - lo
 
 
-# A lane start 8 m clear of the plate whose run-up, crossing and run-out are flat ground.
+# A lane start 8 m clear of the plate whose run-up, crossing and run-out are flat, open ground.
 func _open_lane(centre: Vector3) -> Vector3:
 	for off: Vector3 in [Vector3(0, 0, 25), Vector3(0, 0, -25), Vector3(0, 0, 40), Vector3(0, 0, -40), Vector3(-40, 0, 0), Vector3(40, 0, 0)]:
 		var c0: Vector3 = centre + off - Vector3.RIGHT * radius
-		var lo := INF
-		var hi := -INF
-		for k in int(2.0 * radius + 2.0 * RUN_M) + 1:
-			var y := _ground(c0 + Vector3.RIGHT * (float(k) - RUN_M))
-			lo = minf(lo, y)
-			hi = maxf(hi, y)
-		if hi - lo < FLAT_M:
-			print("  open control lane at (%.1f, %.1f), height span %.2f m" % [c0.x, c0.z, hi - lo])
+		var span := _open_span(c0)
+		if span < FLAT_M:
+			print("  open control lane at (%.1f, %.1f), height span %.2f m" % [c0.x, c0.z, span])
 			return Vector3(c0.x, 0.0, c0.z)
 	return Vector3.INF
+
+
+# Height span of the lane from `c0`, or INF where any sample of it is not open ground.
+func _open_span(c0: Vector3) -> float:
+	var lo := INF
+	var hi := -INF
+	for k in int(2.0 * radius + 2.0 * RUN_M) + 1:
+		var y := _open_ground(c0 + Vector3.RIGHT * (float(k) - RUN_M))
+		if is_nan(y):
+			return INF
+		lo = minf(lo, y)
+		hi = maxf(hi, y)
+	return hi - lo
+
+
+# The ground at `at` with nothing over it but sky and room for a ball on it, or NAN.
+func _open_ground(at: Vector3) -> float:
+	var space := game.player.body().get_world_3d().direct_space_state as PhysicsDirectSpaceState3D
+	var ray := PhysicsRayQueryParameters3D.create(Vector3(at.x, SKY_Y, at.z), Vector3(at.x, -200.0, at.z))
+	ray.exclude = exclude
+	var hit := space.intersect_ray(ray)
+	if hit.is_empty() or absf(float(hit.position.y) - _ground(at)) > FLAT_M:
+		return NAN
+	var room := PhysicsShapeQueryParameters3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = Tuning.RADIUS
+	room.shape = sphere
+	room.transform = Transform3D(Basis.IDENTITY, Vector3(at.x, float(hit.position.y) + Tuning.RADIUS + 0.05, at.z))
+	room.exclude = exclude
+	return float(hit.position.y) if space.intersect_shape(room, 1).is_empty() else NAN
+
+
+# A body of `size` standing on `at`, solid to the ball.
+func _plant(at: Vector3, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 0
+	body.collision_mask = 0
+	body.set_collision_layer_value(ParkRecipes.WORLD_LAYER, true)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	lift.get_parent().add_child(body)
+	body.global_position = at + Vector3.UP * size.y * 0.5
+	for i in 2:
+		await physics_frame
+	return body
 
 
 func _ground_controls(centre: Vector3, cruise: float, period: float) -> void:
@@ -409,21 +456,17 @@ func _ground_controls(centre: Vector3, cruise: float, period: float) -> void:
 	var open := await _roll(c0, Vector3.RIGHT, 2.0 * radius, cruise, 0.0, period, false)
 	print("  open ground (control): kept %.2f, lifted %s" % [open["kept"], open["lifted"]])
 	t.check("control: open ground keeps at least %.0f%%" % [OPEN_KEEP * 100.0], open["kept"] >= OPEN_KEEP, "kept %.2f" % open["kept"])
-	var step := StaticBody3D.new()
-	step.name = "PlantedStep"
-	step.collision_layer = 0
-	step.collision_mask = 0
-	step.set_collision_layer_value(ParkRecipes.WORLD_LAYER, true)
-	var shape := CollisionShape3D.new()
-	var bs := BoxShape3D.new()
-	bs.size = Vector3(2.0 * radius, STEP_M, 2.0 * radius)
-	shape.shape = bs
-	step.add_child(shape)
-	lift.get_parent().add_child(step)
 	var mid := c0 + Vector3.RIGHT * radius
-	step.global_position = Vector3(mid.x, _ground(mid) + STEP_M * 0.5, mid.z)
-	for i in 2:
-		await physics_frame
+	var mid_y := _ground(mid)
+	# Rock as tall as a canyon wall: the sky sees its top, the roll would be placed under it.
+	var rock := await _plant(Vector3(mid.x, mid_y - 1.0, mid.z), Vector3(4.0, 100.0, 4.0))
+	t.check("control: a lane inside rock is refused", _open_span(c0) == INF, "")
+	rock.free()
+	# A lane that does not roll freely by itself proves nothing about a step.
+	if open["kept"] < OPEN_KEEP:
+		return
+	var step := await _plant(Vector3(mid.x, mid_y, mid.z), Vector3(2.0 * radius, STEP_M, 2.0 * radius))
+	step.name = "PlantedStep"
 	var planted := await _roll(c0, Vector3.RIGHT, 2.0 * radius, cruise, 0.0, period, false, step)
 	var planted_read := _read(planted)
 	print("  planted %.1f m step (control): kept %.2f, lifted %s, reads %s" % [STEP_M, planted["kept"], planted["lifted"], planted_read])

@@ -3056,6 +3056,17 @@
    }
   },
   {
+   "id": "ball_sable",
+   "path": "res://assets/models/ball_sable.glb",
+   "class": "shell",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd BALL (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/ball.py",
+    "note": "62600 triangles, 60582 vertices and 3 draws against the shell class at 11000, 11600 and 10: it needs lower levels of detail or a decided exception before it can ship"
+   }
+  },
+  {
    "id": "barge",
    "path": "res://assets/models/barge.glb",
    "class": "landmark",
@@ -3377,6 +3388,67 @@
    }
   },
   {
+   "id": "waking_broom",
+   "path": "res://assets/models/bosses/waking_broom.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking sweeping broom arm)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_broom.py",
+    "note": "Sweep radius 27 m: Ø4.9 m hub, two 10 m spars, telescoping arms, separate Clutch knuckle Ø3.6 m at (0,1.65,9.1) axis +Y, 18 m timber brush beam, and 24 spring-steel tines."
+   }
+  },
+  {
+   "id": "waking_chute",
+   "path": "res://assets/models/bosses/waking_chute.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking discharge chute)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_broom.py",
+    "note": "11 m wide x 6 m deep angled steel discharge chute on +Z (tilted -0.38 rad)."
+   }
+  },
+  {
+   "id": "waking_climb_bolt",
+   "path": "res://assets/models/bosses/waking_climb_bolt.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking final climb locking bolt)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
+    "note": "Ø2.4 m heavy pale-steel/brass hex locking bolt seated over 1.6 m radius seat."
+   }
+  },
+  {
+   "id": "waking_climb_plank",
+   "path": "res://assets/models/bosses/waking_climb_plank.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking climb ramp modular plank)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
+    "note": "2.35 m (+X along run) x 0.80 m thick x 13.0 m wide (+Z across) mine timber plank with 1 m edge irons (no baked shear)."
+   }
+  },
+  {
+   "id": "waking_crown_back",
+   "path": "res://assets/models/bosses/waking_crown_back.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking crown and moving armoured drum back)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_crown_back.py",
+    "note": "Ø15 m armoured drum with 3 hot rings (r=4.4,5.6,6.9), 16 overlapping scales, Ø8 m Crown with cap boss & hex nut, 12 separate Tooth_0..11 (r=3.25) and 12 Pin_0..11 (Ø0.78, r=4.35)."
+   },
+   "exception": {
+    "tris": 14000,
+    "verts": 28000,
+    "draws": 28
+   },
+   "exception_why": "Separate moving Tooth_0..11 and Pin_0..11 nodes (24 draws) plus Shell/ShellLamp and Crown/CrownLamp (4 draws) so arena_waking_sieve.gd can rattle every tooth and pin independently."
+  },
+  {
    "id": "boss_waking_drill_crown",
    "path": "res://assets/models/bosses/waking_drill_crown.glb",
    "class": "prop",
@@ -3386,6 +3458,71 @@
     "recipe": "tools/blender/dig_w2_kit.py",
     "source": "authored cast petrol-enamel excavator drill crown with uranium-green seams (W48-MAPS)"
    }
+  },
+  {
+   "id": "waking_eye_head",
+   "path": "res://assets/models/bosses/waking_eye_head.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_machine.gd (The Waking sorter head & eye housing)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_eye_head.py",
+    "note": "Cast sorter bell ~11 m across (+Z forward, lens apex z=+6.62 m) with boolean-bored deep bolted eye barrel, recessed glowing filament HeadLamp (0,0,4.12), EyePupil (0,0,4.82), two counter-wound 8-blade shutter rings (EyeIrisOuter/IrisOuter_0..7 at z=5.15, EyeIrisInner/IrisInner_0..7 at z=5.42, axis +Z), thick convex EyeLens (0,0,5.80) with dirt/water lines/scratch glass map, EyeLid (0,0,4.95, axis +X), Jaw_L/Jaw_R (+-4.2,-0.3,2.9, axis +Z), and Rotor (0,-1.1,0, axis +Y)."
+   },
+   "exception": {
+    "tris": 14000,
+    "verts": 28000,
+    "draws": 26
+   },
+   "exception_why": "Separate articulated eye sub-nodes for fight blinking, narrowing, and looking away: EyeIrisOuter/IrisOuter_0..7 (8 draws), EyeIrisInner/IrisInner_0..7 (8 draws), EyePupil, EyeLens, EyeLid, HeadLamp, HeadBody, Jaw_L/Jaw_LLamp, Jaw_R/Jaw_RLamp, Rotor."
+  },
+  {
+   "id": "waking_eye_head_waking_eye_glass_albedo.png",
+   "path": "res://assets/models/bosses/waking_eye_head_waking_eye_glass_albedo.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/bosses/waking_eye_head.glb; extracted by Godot import",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_eye_head.py"
+   }
+  },
+  {
+   "id": "waking_eye_head_waking_eye_glass_rough.png",
+   "path": "res://assets/models/bosses/waking_eye_head_waking_eye_glass_rough.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/bosses/waking_eye_head.glb; extracted by Godot import",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_eye_head.py"
+   }
+  },
+  {
+   "id": "waking_falling_slab",
+   "path": "res://assets/models/bosses/waking_falling_slab.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking falling grating/ore slab)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
+    "note": "6.0 x 0.6 x 5.0 m broken rock/iron slab chunk."
+   }
+  },
+  {
+   "id": "waking_fitter",
+   "path": "res://assets/models/bosses/waking_fitter.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking rail-riding fitter droid)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_fitter.py",
+    "note": "2.4 x 1.5 x 2.2 m rail-riding repair unit with worn mint-green cast body, work lamp, and 3 separate hex cap nodes (Cap_0 Ø0.84, Cap_1 Ø1.24, Cap_2 Ø1.64)."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 5
+   },
+   "exception_why": "Separate FitterBody/FitterLamp plus 3 toggleable hex cap nodes (Cap_0..Cap_2) marking hit order."
   },
   {
    "id": "boss_waking_hatch_frame",
@@ -3399,6 +3536,50 @@
    }
   },
   {
+   "id": "waking_hub_collar",
+   "path": "res://assets/models/bosses/waking_hub_collar.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_machine.gd (The Waking floor-3 center hub collar)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_hub_collar.py",
+    "note": "Ø11.2 m slewing-ring collar replacing CollarBedrock and orange drum: broken cool-grey basalt ring at foot, riveted skirt plates, 12 vertical stiffener ribs, oiled grease ring, and recessed pilot strip."
+   }
+  },
+  {
+   "id": "waking_leaf_fastener",
+   "path": "res://assets/models/bosses/waking_leaf_fastener.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking grating leaf fastener)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
+    "note": "Ø2.26 m bolted cast anchor cap (leaves 3.8 m cue ring free)."
+   }
+  },
+  {
+   "id": "waking_patch",
+   "path": "res://assets/models/bosses/waking_patch.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking repair patch straps)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_fitter.py",
+    "note": "Three 6.2 x 0.22 x 0.41 m straps 2 m apart with six graduated hex heads (Ø0.36..0.64 m)."
+   }
+  },
+  {
+   "id": "waking_rail_carriage",
+   "path": "res://assets/models/bosses/waking_rail_carriage.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_machine.gd (The Waking outer gantry rail carriage)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_rail_carriage.py",
+    "note": "Replaces WakingHatchBody stand-in on R34 gantry rails: riveted iron & worn mint frame, twin flanged wheel bogies, folded arm, and narrow shuttered amber slit (no round eye)."
+   }
+  },
+  {
    "id": "boss_waking_rim_coping",
    "path": "res://assets/models/bosses/waking_rim_coping.glb",
    "class": "prop",
@@ -3408,6 +3589,34 @@
     "recipe": "tools/blender/dig_w2_kit.py",
     "source": "authored static shaft rim coping in AMBER/bone/charcoal with zero 45-deg HAZARD stripes (W48-MAPS)"
    }
+  },
+  {
+   "id": "waking_steel_rib",
+   "path": "res://assets/models/bosses/waking_steel_rib.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking radial grating rib)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
+    "note": "29.8 m radial length x 0.42 m wide x 0.68 m high steel rib with Ø0.32 bolts every 2 m and underside cross-ties every 5 m."
+   }
+  },
+  {
+   "id": "brindle",
+   "path": "res://assets/models/brindle.glb",
+   "class": "pilot",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "The badger after his boss fight, own skeleton, clips from tools/blender/pilots/brindle_moves.py baked at 30 per second. Things he holds are nodes of their own: Tickets, TicketRoll, Bill, BillRoll, Pen, Slip, Specs, Cap, TramBag."
+   },
+   "exception": {
+    "tris": 45000,
+    "verts": 36500,
+    "draws": 13
+   },
+   "exception_why": "One figure per place, seen from two metres; built like the rebuilt pilots, with fur, cloth and held things as separate surfaces."
   },
   {
    "id": "board_frame",
@@ -10953,18 +11162,18 @@
    },
    "bounds": {
     "min": [
-     -11,
-     -1.8689,
+     -10.625,
+     -1.8052,
      -9
     ],
     "max": [
-     11,
-     1.9662,
+     10.625,
+     1.9612,
      9.3
     ],
     "size": [
-     22,
-     3.8351,
+     21.25,
+     3.7664,
      18.3
     ]
    }
@@ -10981,19 +11190,19 @@
    },
    "bounds": {
     "min": [
-     -10.8384,
-     -1.9788,
-     -9.9699
+     -10.02,
+     -1.7259,
+     -8.5039
     ],
     "max": [
-     10.2423,
-     1.9665,
-     9.4057
+     10.02,
+     1.5421,
+     7.1039
     ],
     "size": [
-     21.0807,
-     3.9453,
-     19.3756
+     20.04,
+     3.268,
+     15.6078
     ]
    }
   },
@@ -16238,6 +16447,9 @@
    "path": "res://assets/models/park/landmark_spire.glb",
    "class": "hero_landmark",
    "ships": true,
+   "exception": {
+    "draws": 7
+   },
    "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
    "provenance": {
     "recipe": "tools/blender/park/landmarks.py",
@@ -44754,6 +44966,162 @@
    }
   },
   {
+   "id": "scene_dam_gate_crew_break",
+   "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_gate_crew_break_lod1",
+   "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_gate_crew_break_lod2",
+   "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_gauge_board",
+   "path": "res://assets/models/park/scenes/dam/dam_gauge_board.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_gauge_board_lod1",
+   "path": "res://assets/models/park/scenes/dam/dam_gauge_board_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_gauge_board_lod2",
+   "path": "res://assets/models/park/scenes/dam/dam_gauge_board_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_stoplog_rack",
+   "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_stoplog_rack_lod1",
+   "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_stoplog_rack_lod2",
+   "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_wash_line",
+   "path": "res://assets/models/park/scenes/dam/dam_wash_line.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_wash_line_lod1",
+   "path": "res://assets/models/park/scenes/dam/dam_wash_line_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_wash_line_lod2",
+   "path": "res://assets/models/park/scenes/dam/dam_wash_line_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
    "id": "shaft_drop",
    "path": "res://assets/models/park/shaft_drop.glb",
    "class": "park_large",
@@ -45990,6 +46358,17 @@
     "note": "Tripo Studio HD Model (H3.1, text to 3D, 45 Pro credits) on Andrew's paid Pro account (Tripo terms 5.2: the outputs belong to the account holder); fitted onto the authored Sable skeleton and clips by tools/tripo/pilot_fit.py and tools/tripo/pilot_touch.py, skin weights worked out on the new mesh (refit 14 November 2026), 18 clips synced from authored pilot_sable_anim.glb by tools/tripo/sync_pilot_clips.py; one skinned mesh of 8,029 triangles, texture baked to vertex colour; the prompt and counts are in the README's pilot table. sha256 41c0bc27e1865f9724d776c5ad4873771efe68d320f49f68b58072ecd6f34a14"
    },
    "accepted": true
+  },
+  {
+   "id": "pilot_sable_craft",
+   "path": "res://assets/models/pilot_sable_craft.glb",
+   "class": "pilot",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd PILOT (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py",
+    "note": "35054 triangles, 28258 vertices and 4 draws against the pilot class at 12000, 8100 and 5: it needs lower levels of detail or a decided exception before it can ship"
+   }
   },
   {
    "id": "pilot_tally_anim",
@@ -47989,6 +48368,23 @@
    }
   },
   {
+   "id": "ticket_stand",
+   "path": "res://assets/models/ticket_stand.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/ticket_stand.gd",
+   "provenance": {
+    "recipe": "tools/blender/ticket_stand.py",
+    "note": "Desk, stool, price board, lantern and the five metre parasol behind them. Moving node: Stamp. LampGlass burns, the empty Lamp says where."
+   },
+   "exception": {
+    "tris": 8500,
+    "verts": 9500,
+    "draws": 4
+   },
+   "exception_why": "One in the game, passed at a few metres."
+  },
+  {
    "id": "trebuchet_launcher_arm",
    "path": "res://assets/models/trebuchet_launcher_arm.glb",
    "class": "landmark",
@@ -48343,6 +48739,23 @@
     "recipe": "tools/blender/warden_swarm.py",
     "build_spec": "sketches/core-loop/design-v3/wardens/swarm.md sections 1.1, 5 and 8 (KF6)"
    }
+  },
+  {
+   "id": "weigh_hut",
+   "path": "res://assets/models/weigh_hut.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/weigh_hut.gd",
+   "provenance": {
+    "recipe": "tools/blender/weigh_hut.py",
+    "note": "The hut, its road plate and the beam scale. Moving nodes: Plate, Arm, Counter, Rider, Pebble1 to Pebble3. Empties: SlateNow, SlateLast, Stand, PlateMiddle."
+   },
+   "exception": {
+    "tris": 27000,
+    "verts": 31500,
+    "draws": 10
+   },
+   "exception_why": "One in the game, passed at a few metres; the moving parts are surfaces of their own."
   },
   {
    "id": "ambush_altar",
@@ -49269,7 +49682,7 @@
    "path": "res://assets/models/world_one/canal_intake_board.glb",
    "pivot": "floor, middle; painted face towards -z (upstream)",
    "provenance": {
-    "note": "Five upright planks on three rails; a red triangle warning and a band of slashes, worn; nail heads with rust under them",
+    "note": "Five upright planks on three rails; a cream triangle warning and a band of slashes, worn; nail heads with rust under them",
     "recipe": "tools/blender/world_one/canal_intake_board.py"
    },
    "ships": true,
@@ -54243,7 +54656,7 @@
     {
      "center": [
       0.0,
-      0.13,
+      0.145,
       -0.036
      ],
      "name": "sill",
@@ -54251,22 +54664,22 @@
      "shape": "box",
      "size": [
       8.9,
-      0.33,
+      0.293,
       0.752
      ]
     },
     {
      "center": [
-      0.0,
-      3.955,
+      -0.003,
+      3.999,
       -0.092
      ],
      "name": "plate",
      "node": "Bulkhead",
      "shape": "box",
      "size": [
-      9.0,
-      7.67,
+      9.047,
+      7.548,
       0.585
      ]
     }
@@ -54280,21 +54693,21 @@
    "path": "res://assets/models/world_one/slot_bulkhead.glb",
    "pivot": "floor, middle; face towards -z (the slot's approach)",
    "provenance": {
-    "note": "Riveted iron plate on five beams between two posts, sill with hazard paint, a rusted split with two branches where it will give",
+    "note": "Six mismatched patched, rusted iron panels held by bolted jambs and hazard sill, with jagged open daylight cracks and bright torn edges so it reads as breakable from 100 m",
     "recipe": "tools/blender/world_one/canal_bulkhead.py"
    },
    "ships": true,
    "size_m": [
     10.0,
-    8.03,
+    8.0,
     1.05
    ],
-   "tris": 2983
+   "tris": 5739
   },
   {
    "class": "chunk",
    "collision_boxes": [],
-   "draws": 9,
+   "draws": 13,
    "id": "slot_bulkhead_broken",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -54309,16 +54722,16 @@
    "path": "res://assets/models/world_one/slot_bulkhead_broken.glb",
    "pivot": "model origin as the whole bulkhead; each panel's node sits at its own middle",
    "provenance": {
-    "note": "Posts and sill (they stay) and six torn panels that fit together in place; panels are visual chunks",
+    "note": "Posts and sill (they stay) and six torn patched panels that match the whole gate; panels are visual chunks",
     "recipe": "tools/blender/world_one/canal_bulkhead.py"
    },
    "ships": true,
    "size_m": [
     10.0,
-    8.03,
+    8.0,
     1.05
    ],
-   "tris": 2660
+   "tris": 5739
   },
   {
    "class": "prop",
@@ -55938,13 +56351,13 @@
    "ships": true,
    "loader": "Crown Warden fight (wired separately)",
    "provenance": {
-    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "recipe": "tools/far_spire_halves.py",
     "solid_box": [
      8.0,
      40.0,
      15.0
     ],
-    "note": "Pivot at centre (0,0,0). Shared stone slot (no embedded textures), strike_glass veins on +X, flat -Z road hidden inside flanks with flush ladder."
+    "note": "Pivot at centre (0,0,0). Blocks of the same granite as landmark_spire, torn open on +X with one strike_glass crack, flat -Z road with flush ladder and cable. Vertex colour: red how fresh the break, green water, blue hollows."
    }
   },
   {
@@ -55965,13 +56378,13 @@
    "ships": true,
    "loader": "Crown Warden fight (wired separately)",
    "provenance": {
-    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "recipe": "tools/far_spire_halves.py",
     "solid_box": [
      8.0,
      40.0,
      15.0
     ],
-    "note": "Pivot at centre (0,0,0). Shared stone slot (no embedded textures), strike_glass veins on -X, flat -Z road hidden inside flanks with flush ladder."
+    "note": "Pivot at centre (0,0,0). Blocks of the same granite as landmark_spire, torn open on -X with one strike_glass crack, flat -Z road with flush ladder and cable. Vertex colour: red how fresh the break, green water, blue hollows."
    }
   },
   {
@@ -57216,159 +57629,6 @@
    "exception_why": "Uses World 3 scan-based PBR material slots (8 draws max)."
   },
   {
-   "id": "w3_rope_walk",
-   "path": "res://assets/models/world_three/w3_rope_walk.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/presentation/world3_scenes.gd",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_rope_walk.py",
-    "note": "24 m open ropewalk shed with 7 m hemp-drying poles, Hit_wheel, and Hit_strands nodes."
-   },
-   "exception": {
-    "tris": 16000,
-    "verts": 48000,
-    "draws": 5
-   },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
-  },
-  {
-   "id": "w3_rope_walk_lod1",
-   "path": "res://assets/models/world_three/w3_rope_walk_lod1.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/presentation/world3_scenes.gd",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_rope_walk.py",
-    "note": "Mid LOD1 of w3_rope_walk."
-   },
-   "exception": {
-    "tris": 16000,
-    "verts": 48000,
-    "draws": 5
-   },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
-  },
-  {
-   "id": "w3_rope_walk_lod2",
-   "path": "res://assets/models/world_three/w3_rope_walk_lod2.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/presentation/world3_scenes.gd",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_rope_walk.py",
-    "note": "Far LOD2 of w3_rope_walk."
-   },
-   "exception": {
-    "tris": 16000,
-    "verts": 48000,
-    "draws": 5
-   },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
-  },
-  {
-   "id": "w3_lightning_hut",
-   "path": "res://assets/models/world_three/w3_lightning_hut.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/presentation/world3_scenes.gd",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
-    "note": "Low squat granite-and-sod lightning keeper hut on unequal lashed timber posts, steady amber lamp pane, bent roof rod, Hit_bell, and Hit_spool."
-   },
-   "exception": {
-    "tris": 12000,
-    "verts": 48000,
-    "draws": 6
-   },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
-  },
-  {
-   "id": "w3_lightning_hut_lod1",
-   "path": "res://assets/models/world_three/w3_lightning_hut_lod1.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/presentation/world3_scenes.gd",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
-    "note": "Mid LOD1 of w3_lightning_hut."
-   },
-   "exception": {
-    "tris": 12000,
-    "verts": 48000,
-    "draws": 6
-   },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
-  },
-  {
-   "id": "w3_lightning_hut_lod2",
-   "path": "res://assets/models/world_three/w3_lightning_hut_lod2.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/presentation/world3_scenes.gd",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
-    "note": "Far LOD2 of w3_lightning_hut."
-   },
-   "exception": {
-    "tris": 12000,
-    "verts": 48000,
-    "draws": 6
-   },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
-  },
-  {
-   "id": "w3_mender_stool",
-   "path": "res://assets/models/world_three/w3_mender_stool.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "Islands park (wired separately)",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_mender_stool.py",
-    "note": "Low three-legged ash stool with weathered wool cap, worn leather work gloves, and a 42 cm wooden netting needle loaded with pale raw-linen twine."
-   },
-   "exception": {
-    "tris": 2000,
-    "verts": 4600,
-    "draws": 3
-   },
-   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
-  },
-  {
-   "id": "w3_mender_stool_lod1",
-   "path": "res://assets/models/world_three/w3_mender_stool_lod1.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "Islands park (wired separately)",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_mender_stool.py",
-    "note": "Mid LOD1 of w3_mender_stool."
-   },
-   "exception": {
-    "tris": 2000,
-    "verts": 4600,
-    "draws": 3
-   },
-   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
-  },
-  {
-   "id": "w3_mender_stool_lod2",
-   "path": "res://assets/models/world_three/w3_mender_stool_lod2.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "Islands park (wired separately)",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_mender_stool.py",
-    "note": "Far LOD2 of w3_mender_stool."
-   },
-   "exception": {
-    "tris": 2000,
-    "verts": 4600,
-    "draws": 3
-   },
-   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
-  },
-  {
    "id": "iron_hatch",
    "path": "res://assets/models/world_three/iron_hatch.glb",
    "class": "park_large",
@@ -57628,6 +57888,39 @@
    "exception_why": "Base shoes (cast_bronze) + hinged Foot (ash_spar, ash_beam, canvas, cast_bronze, tarred_rope) = 6 draws."
   },
   {
+   "id": "w3_glove_bench",
+   "path": "res://assets/models/world_three/w3_glove_bench.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_glove_bench.py",
+    "note": "Weathered ash crew bench with four varied pairs of work gloves and one empty pair-wide gap showing a cleaner outline in the dust; runtime ground-fitted legs and storm rope."
+   }
+  },
+  {
+   "id": "w3_glove_bench_lod1",
+   "path": "res://assets/models/world_three/w3_glove_bench_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_glove_bench.py",
+    "note": "Mid LOD1 of w3_glove_bench."
+   }
+  },
+  {
+   "id": "w3_glove_bench_lod2",
+   "path": "res://assets/models/world_three/w3_glove_bench_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_glove_bench.py",
+    "note": "Far LOD2 of w3_glove_bench."
+   }
+  },
+  {
    "id": "w3_hollow_stone",
    "path": "res://assets/models/world_three/w3_hollow_stone.glb",
    "class": "park_large",
@@ -57716,6 +58009,159 @@
     ],
     "note": "Simple closed collision proxy for w3_hollow_stone matching opening (5.8x5.8), room (9x6.5x7), and flat floor y=0."
    }
+  },
+  {
+   "id": "w3_lightning_hut",
+   "path": "res://assets/models/world_three/w3_lightning_hut.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
+    "note": "Low squat granite-and-sod lightning keeper hut on unequal lashed timber posts, steady amber lamp pane, bent roof rod, Hit_bell, and Hit_spool."
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 48000,
+    "draws": 6
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
+  },
+  {
+   "id": "w3_lightning_hut_lod1",
+   "path": "res://assets/models/world_three/w3_lightning_hut_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
+    "note": "Mid LOD1 of w3_lightning_hut."
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 48000,
+    "draws": 6
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
+  },
+  {
+   "id": "w3_lightning_hut_lod2",
+   "path": "res://assets/models/world_three/w3_lightning_hut_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
+    "note": "Far LOD2 of w3_lightning_hut."
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 48000,
+    "draws": 6
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
+  },
+  {
+   "id": "w3_mender_stool",
+   "path": "res://assets/models/world_three/w3_mender_stool.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Islands park (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_mender_stool.py",
+    "note": "Low three-legged ash stool with weathered wool cap, worn leather work gloves, and a 42 cm wooden netting needle loaded with pale raw-linen twine."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
+  },
+  {
+   "id": "w3_mender_stool_lod1",
+   "path": "res://assets/models/world_three/w3_mender_stool_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Islands park (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_mender_stool.py",
+    "note": "Mid LOD1 of w3_mender_stool."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
+  },
+  {
+   "id": "w3_mender_stool_lod2",
+   "path": "res://assets/models/world_three/w3_mender_stool_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Islands park (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_mender_stool.py",
+    "note": "Far LOD2 of w3_mender_stool."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
+  },
+  {
+   "id": "w3_rope_walk",
+   "path": "res://assets/models/world_three/w3_rope_walk.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_rope_walk.py",
+    "note": "24 m open ropewalk shed with 7 m hemp-drying poles, Hit_wheel, and Hit_strands nodes."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 5
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
+  },
+  {
+   "id": "w3_rope_walk_lod1",
+   "path": "res://assets/models/world_three/w3_rope_walk_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_rope_walk.py",
+    "note": "Mid LOD1 of w3_rope_walk."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 5
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
+  },
+  {
+   "id": "w3_rope_walk_lod2",
+   "path": "res://assets/models/world_three/w3_rope_walk_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_rope_walk.py",
+    "note": "Far LOD2 of w3_rope_walk."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 5
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
   },
   {
    "id": "bc_floor_bulged",
@@ -58994,6 +59440,19 @@
    }
   },
   {
+   "id": "crown_spire_marks.webp",
+   "path": "res://assets/park/crown_spire_marks.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/highdraft_finishes.gd",
+   "provenance": {
+    "recipe": "tools/far_spire.py",
+    "source": "written by the recipe",
+    "licence": "CC0 1.0 Universal",
+    "note": "slices of a volume round landmark_spire: red how fresh the break, green water under ledges, blue hollows"
+   }
+  },
+  {
    "id": "spillway_cloud.png",
    "path": "res://assets/park/spillway_cloud.png",
    "class": "texture",
@@ -59438,6 +59897,28 @@
    }
   },
   {
+   "id": "waking_eye_glass_albedo.png",
+   "path": "res://assets/textures/bosses/waking_eye_glass_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_machine.gd (The Waking EyeLens glass albedo + alpha)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_eye_head.py",
+    "note": "512x512 thick lamp-glass albedo/alpha map: greenish-amber tint, edge oil, lower-half grime, three irregular mineral water tide lines, drips, and one sharp diagonal scratch."
+   }
+  },
+  {
+   "id": "waking_eye_glass_rough.png",
+   "path": "res://assets/textures/bosses/waking_eye_glass_rough.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_machine.gd (The Waking EyeLens glass roughness)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_eye_head.py",
+    "note": "512x512 roughness map paired with waking_eye_glass_albedo.png (0.06 glossy clear glass to 0.96 matte silt/water lines/scratch)."
+   }
+  },
+  {
    "id": "gate_gauge_face",
    "path": "res://assets/textures/camp/gate_gauge_face.png",
    "class": "texture",
@@ -59446,6 +59927,134 @@
    "provenance": {
     "recipe": "tools/blender/camp/gate_pylon.py",
     "note": "Procedural 1K aged cream enamel gauge face with plain ticks and red last-sixth zone (no text)."
+   }
+  },
+  {
+   "id": "brindle_fur_c",
+   "path": "res://assets/textures/characters/brindle_fur_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "Colour of his coat of fur."
+   }
+  },
+  {
+   "id": "brindle_fur_f",
+   "path": "res://assets/textures/characters/brindle_fur_f.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "Fur length and direction of his coat of fur."
+   }
+  },
+  {
+   "id": "brindle_gear_c",
+   "path": "res://assets/textures/characters/brindle_gear_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "Colour of his clothes and things."
+   }
+  },
+  {
+   "id": "brindle_gear_m",
+   "path": "res://assets/textures/characters/brindle_gear_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "Occlusion, roughness and metal of his clothes and things."
+   }
+  },
+  {
+   "id": "brindle_gear_n",
+   "path": "res://assets/textures/characters/brindle_gear_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "Normals of his clothes and things."
+   }
+  },
+  {
+   "id": "craft_metal_d.webp",
+   "path": "res://assets/textures/characters/craft_metal_d.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd DETAIL",
+   "provenance": {
+    "source": "assets/textures/characters/characters.LICENSE.txt (Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "craft_metal_n.webp",
+   "path": "res://assets/textures/characters/craft_metal_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd DETAIL_NORMAL",
+   "provenance": {
+    "source": "assets/textures/characters/characters.LICENSE.txt (Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "sable_fur_c.webp",
+   "path": "res://assets/textures/characters/sable_fur_c.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py"
+   }
+  },
+  {
+   "id": "sable_fur_f.webp",
+   "path": "res://assets/textures/characters/sable_fur_f.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py"
+   }
+  },
+  {
+   "id": "sable_gear_c.webp",
+   "path": "res://assets/textures/characters/sable_gear_c.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "sable_gear_m.webp",
+   "path": "res://assets/textures/characters/sable_gear_m.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "sable_gear_n.webp",
+   "path": "res://assets/textures/characters/sable_gear_n.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
    }
   },
   {
@@ -59713,8 +60322,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -59724,8 +60333,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -59735,8 +60344,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -59779,8 +60388,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -59790,8 +60399,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -59801,8 +60410,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60010,8 +60619,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60021,8 +60630,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived tangent-space normal)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60032,8 +60641,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived calibrated roughness)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60076,8 +60685,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60087,8 +60696,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived tangent-space normal)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60098,8 +60707,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived calibrated roughness)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60131,8 +60740,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_normal()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60142,8 +60751,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_roughness()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60174,7 +60783,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless procedural bake, wrap diff <= 0.0002)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60184,7 +60794,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60194,7 +60805,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60237,8 +60849,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
-    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
-    "note": "512x512 seamless pale dry 3-strand helical manila/hemp rope albedo (runs along V, wraps U)."
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60248,8 +60860,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
-    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
-    "note": "512x512 seamless tangent-space normal map (+Y up) for mooring rope."
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60259,8 +60871,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
-    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
-    "note": "512x512 seamless roughness map for mooring rope."
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60270,8 +60882,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
-    "note": "1024x1024 tileable vivid signal-orange painted surface albedo (no wood grain)."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60281,8 +60893,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
-    "note": "1024x1024 tileable normal map for signal-orange paint."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60292,8 +60904,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
-    "note": "1024x1024 tileable roughness map for signal-orange paint."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60303,7 +60915,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless riveted teal enamel bake, wrap diff <= 0.0002)"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60313,7 +60926,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60323,7 +60937,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60443,7 +61058,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless wired glass bake, wrap diff <= 0.0004)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60453,7 +61069,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60463,7 +61080,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60704,9 +61322,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze hammered bronze)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "none",
-    "note": "Plain cast hammered bronze, soft overlapping peen marks, subtle green patina in lows, bright worn highs. No panels or rivets."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60716,8 +61333,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze tangent-space normal)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "none"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60727,8 +61344,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze roughness)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "none"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60738,9 +61355,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope laid hemp rope)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v",
-    "note": "Single thick 3-strand laid rope along V, near black tarred valleys with brown hemp strands."
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60750,8 +61366,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope tangent-space normal)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60761,8 +61377,30 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope roughness)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
+   }
+  },
+  {
+   "id": "works_steel_dents.webp",
+   "path": "res://assets/textures/pbr/works_steel_dents.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/riveted_iron.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/works_steel_masks.py",
+    "note": "normal map of rolled plate: waves, dents and pits, made from noise"
+   }
+  },
+  {
+   "id": "works_steel_wear.webp",
+   "path": "res://assets/textures/pbr/works_steel_wear.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/riveted_iron.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/works_steel_masks.py",
+    "note": "rust blooms, paint flakes, scratches and runs, one per channel, made from noise"
    }
   },
   {
@@ -60774,6 +61412,72 @@
    "provenance": {
     "recipe": "tools/nano_banana/generate_pbr_suite.py + process_pbr_suite.py",
     "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "ticket_stand_c",
+   "path": "res://assets/textures/props/ticket_stand_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ticket_stand.gd",
+   "provenance": {
+    "recipe": "tools/blender/ticket_stand.py",
+    "note": "Colour of the whole stand."
+   }
+  },
+  {
+   "id": "ticket_stand_m",
+   "path": "res://assets/textures/props/ticket_stand_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ticket_stand.gd",
+   "provenance": {
+    "recipe": "tools/blender/ticket_stand.py",
+    "note": "Occlusion, roughness and metal of the whole stand."
+   }
+  },
+  {
+   "id": "ticket_stand_n",
+   "path": "res://assets/textures/props/ticket_stand_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ticket_stand.gd",
+   "provenance": {
+    "recipe": "tools/blender/ticket_stand.py",
+    "note": "Normals of the whole stand."
+   }
+  },
+  {
+   "id": "weigh_hut_c",
+   "path": "res://assets/textures/props/weigh_hut_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/weigh_hut.gd",
+   "provenance": {
+    "recipe": "tools/blender/weigh_hut.py",
+    "note": "Colour of the whole hut."
+   }
+  },
+  {
+   "id": "weigh_hut_m",
+   "path": "res://assets/textures/props/weigh_hut_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/weigh_hut.gd",
+   "provenance": {
+    "recipe": "tools/blender/weigh_hut.py",
+    "note": "Occlusion, roughness and metal of the whole hut."
+   }
+  },
+  {
+   "id": "weigh_hut_n",
+   "path": "res://assets/textures/props/weigh_hut_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/weigh_hut.gd",
+   "provenance": {
+    "recipe": "tools/blender/weigh_hut.py",
+    "note": "Normals of the whole hut."
    }
   },
   {
@@ -60890,6 +61594,30 @@
     "recipe": "tools/pack_surfaces.py",
     "source": "assets/textures/surfaces/foundry.LICENSE.txt (Poly Haven, CC0)",
     "note": "2D array (4x3, 1024 px layers), OpenGL normal with roughness in alpha, for the Brindle cast house arena"
+   }
+  },
+  {
+   "id": "granite_plain.webp",
+   "path": "res://assets/textures/surfaces/granite_plain.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/granite_plain.py",
+    "source": "assets/textures/surfaces/world_three.LICENSE.txt (Poly Haven, CC0)",
+    "note": "marble_cliff_05 in the grey of World 3's granite, for the title, where no park's scans are loaded"
+   }
+  },
+  {
+   "id": "granite_plain_n.webp",
+   "path": "res://assets/textures/surfaces/granite_plain_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/granite_plain.py",
+    "source": "assets/textures/surfaces/world_three.LICENSE.txt (Poly Haven, CC0)",
+    "note": "OpenGL normal of the same scan"
    }
   },
   {
@@ -61032,8 +61760,7 @@
    "ships": true,
    "loader": "res://src/ui/ui_tokens.gd nine_patch()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + 9-patch post-process (256x256, M=32, opaque #3E2219 center)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "drawn as HTML and CSS: dark steel plate with one worn upper edge, rendered to 256x256, 9-patch M=32"
    }
   },
   {
@@ -61043,8 +61770,7 @@
    "ships": true,
    "loader": "res://src/ui/ui_tokens.gd nine_patch()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + 9-patch post-process (256x256, M=32, opaque #242A28 center)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "drawn as HTML and CSS: dark steel plate with one worn upper edge, rendered to 256x256, 9-patch M=32"
    }
   },
   {
@@ -61054,8 +61780,7 @@
    "ships": true,
    "loader": "res://src/ui/ui_tokens.gd nine_patch()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + 9-patch post-process (256x256, M=32, opaque #10262A center, zero bolts, #9DFF3C corner seam)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "drawn as HTML and CSS: dark steel plate with one worn upper edge, rendered to 256x256, 9-patch M=32"
    }
   },
   {
@@ -61065,8 +61790,7 @@
    "ships": true,
    "loader": "res://src/ui/ui_tokens.gd nine_patch()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + 9-patch post-process (256x256, M=32, opaque #161918 center, rough chalk rule + masking tape corners)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "drawn as HTML and CSS: dark steel plate with one worn upper edge, rendered to 256x256, 9-patch M=32"
    }
   },
   {
@@ -61082,8 +61806,8 @@
    "ships": true,
    "loader": "assets/materials/dig_mechanical/enamel.tres (Camp Hub and Dig enamel)",
    "provenance": {
-    "recipe": "tools/nano_banana/generate_pbr_suite.py + process_pbr_suite.py",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -61171,206 +61895,773 @@
    }
   },
   {
-   "id": "waking_broom",
-   "path": "res://assets/models/bosses/waking_broom.glb",
-   "class": "warden_base",
-   "ships": true,
-   "loader": "src/presentation/arena_waking_sieve.gd (The Waking sweeping broom arm)",
-   "provenance": {
-    "recipe": "tools/blender/bosses/waking_broom.py",
-    "note": "Sweep radius 27 m: Ø4.9 m hub, two 10 m spars, telescoping arms, separate Clutch knuckle Ø3.6 m at (0,1.65,9.1) axis +Y, 18 m timber brush beam, and 24 spring-steel tines."
-   }
-  },
-  {
-   "id": "waking_chute",
-   "path": "res://assets/models/bosses/waking_chute.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/presentation/arena_waking_sieve.gd (The Waking discharge chute)",
-   "provenance": {
-    "recipe": "tools/blender/bosses/waking_broom.py",
-    "note": "11 m wide x 6 m deep angled steel discharge chute on +Z (tilted -0.38 rad)."
-   }
-  },
-  {
-   "id": "waking_climb_bolt",
-   "path": "res://assets/models/bosses/waking_climb_bolt.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "src/presentation/arena_waking_sieve.gd (The Waking final climb locking bolt)",
-   "provenance": {
-    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
-    "note": "Ø2.4 m heavy pale-steel/brass hex locking bolt seated over 1.6 m radius seat."
-   }
-  },
-  {
-   "id": "waking_climb_plank",
-   "path": "res://assets/models/bosses/waking_climb_plank.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/presentation/arena_waking_sieve.gd (The Waking climb ramp modular plank)",
-   "provenance": {
-    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
-    "note": "2.35 m (+X along run) x 0.80 m thick x 13.0 m wide (+Z across) mine timber plank with 1 m edge irons (no baked shear)."
-   }
-  },
-  {
-   "id": "waking_crown_back",
-   "path": "res://assets/models/bosses/waking_crown_back.glb",
-   "class": "warden_base",
-   "ships": true,
-   "loader": "src/presentation/arena_waking_sieve.gd (The Waking crown and moving armoured drum back)",
-   "provenance": {
-    "recipe": "tools/blender/bosses/waking_crown_back.py",
-    "note": "Ø15 m armoured drum with 3 hot rings (r=4.4,5.6,6.9), 16 overlapping scales, Ø8 m Crown with cap boss & hex nut, 12 separate Tooth_0..11 (r=3.25) and 12 Pin_0..11 (Ø0.78, r=4.35)."
-   },
-   "exception": {
-    "tris": 14000,
-    "verts": 28000,
-    "draws": 28
-   },
-   "exception_why": "Separate moving Tooth_0..11 and Pin_0..11 nodes (24 draws) plus Shell/ShellLamp and Crown/CrownLamp (4 draws) so arena_waking_sieve.gd can rattle every tooth and pin independently."
-  },
-  {
-   "id": "waking_eye_head",
-   "path": "res://assets/models/bosses/waking_eye_head.glb",
-   "class": "warden_base",
-   "ships": true,
-   "loader": "src/presentation/arena_waking_machine.gd (The Waking sorter head & eye housing)",
-   "provenance": {
-    "recipe": "tools/blender/bosses/waking_eye_head.py",
-    "note": "Cast sorter bell ~11 m across (+Z forward, lens apex z=+6.62 m) with boolean-bored deep bolted eye barrel, recessed glowing filament HeadLamp (0,0,4.12), EyePupil (0,0,4.82), two counter-wound 8-blade shutter rings (EyeIrisOuter/IrisOuter_0..7 at z=5.15, EyeIrisInner/IrisInner_0..7 at z=5.42, axis +Z), thick convex EyeLens (0,0,5.80) with dirt/water lines/scratch glass map, EyeLid (0,0,4.95, axis +X), Jaw_L/Jaw_R (+-4.2,-0.3,2.9, axis +Z), and Rotor (0,-1.1,0, axis +Y)."
-   },
-   "exception": {
-    "tris": 14000,
-    "verts": 28000,
-    "draws": 26
-   },
-   "exception_why": "Separate articulated eye sub-nodes for fight blinking, narrowing, and looking away: EyeIrisOuter/IrisOuter_0..7 (8 draws), EyeIrisInner/IrisInner_0..7 (8 draws), EyePupil, EyeLens, EyeLid, HeadLamp, HeadBody, Jaw_L/Jaw_LLamp, Jaw_R/Jaw_RLamp, Rotor."
-  },
-  {
-   "id": "waking_eye_head_waking_eye_glass_albedo.png",
-   "path": "res://assets/models/bosses/waking_eye_head_waking_eye_glass_albedo.png",
-   "class": "texture",
-   "ships": false,
-   "loader": "embedded in res://assets/models/bosses/waking_eye_head.glb; extracted by Godot import",
-   "provenance": {
-    "recipe": "tools/blender/bosses/waking_eye_head.py"
-   }
-  },
-  {
-   "id": "waking_eye_head_waking_eye_glass_rough.png",
-   "path": "res://assets/models/bosses/waking_eye_head_waking_eye_glass_rough.png",
-   "class": "texture",
-   "ships": false,
-   "loader": "embedded in res://assets/models/bosses/waking_eye_head.glb; extracted by Godot import",
-   "provenance": {
-    "recipe": "tools/blender/bosses/waking_eye_head.py"
-   }
-  },
-  {
-   "id": "waking_falling_slab",
-   "path": "res://assets/models/bosses/waking_falling_slab.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "src/presentation/arena_waking_sieve.gd (The Waking falling grating/ore slab)",
-   "provenance": {
-    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
-    "note": "6.0 x 0.6 x 5.0 m broken rock/iron slab chunk."
-   }
-  },
-  {
-   "id": "waking_fitter",
-   "path": "res://assets/models/bosses/waking_fitter.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "src/presentation/arena_waking_sieve.gd (The Waking rail-riding fitter droid)",
-   "provenance": {
-    "recipe": "tools/blender/bosses/waking_fitter.py",
-    "note": "2.4 x 1.5 x 2.2 m rail-riding repair unit with worn mint-green cast body, work lamp, and 3 separate hex cap nodes (Cap_0 Ø0.84, Cap_1 Ø1.24, Cap_2 Ø1.64)."
-   },
-   "exception": {
-    "tris": 1500,
-    "verts": 3000,
-    "draws": 5
-   },
-   "exception_why": "Separate FitterBody/FitterLamp plus 3 toggleable hex cap nodes (Cap_0..Cap_2) marking hit order."
-  },
-  {
-   "id": "waking_hub_collar",
-   "path": "res://assets/models/bosses/waking_hub_collar.glb",
-   "class": "warden_base",
-   "ships": true,
-   "loader": "src/presentation/arena_waking_machine.gd (The Waking floor-3 center hub collar)",
-   "provenance": {
-    "recipe": "tools/blender/bosses/waking_hub_collar.py",
-    "note": "Ø11.2 m slewing-ring collar replacing CollarBedrock and orange drum: broken cool-grey basalt ring at foot, riveted skirt plates, 12 vertical stiffener ribs, oiled grease ring, and recessed pilot strip."
-   }
-  },
-  {
-   "id": "waking_leaf_fastener",
-   "path": "res://assets/models/bosses/waking_leaf_fastener.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "src/presentation/arena_waking_sieve.gd (The Waking grating leaf fastener)",
-   "provenance": {
-    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
-    "note": "Ø2.26 m bolted cast anchor cap (leaves 3.8 m cue ring free)."
-   }
-  },
-  {
-   "id": "waking_patch",
-   "path": "res://assets/models/bosses/waking_patch.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "src/presentation/arena_waking_sieve.gd (The Waking repair patch straps)",
-   "provenance": {
-    "recipe": "tools/blender/bosses/waking_fitter.py",
-    "note": "Three 6.2 x 0.22 x 0.41 m straps 2 m apart with six graduated hex heads (Ø0.36..0.64 m)."
-   }
-  },
-  {
-   "id": "waking_rail_carriage",
-   "path": "res://assets/models/bosses/waking_rail_carriage.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/presentation/arena_waking_machine.gd (The Waking outer gantry rail carriage)",
-   "provenance": {
-    "recipe": "tools/blender/bosses/waking_rail_carriage.py",
-    "note": "Replaces WakingHatchBody stand-in on R34 gantry rails: riveted iron & worn mint frame, twin flanged wheel bogies, folded arm, and narrow shuttered amber slit (no round eye)."
-   }
-  },
-  {
-   "id": "waking_steel_rib",
-   "path": "res://assets/models/bosses/waking_steel_rib.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/presentation/arena_waking_sieve.gd (The Waking radial grating rib)",
-   "provenance": {
-    "recipe": "tools/blender/bosses/waking_climb_and_ribs.py",
-    "note": "29.8 m radial length x 0.42 m wide x 0.68 m high steel rib with Ø0.32 bolts every 2 m and underside cross-ties every 5 m."
-   }
-  },
-  {
-   "id": "waking_eye_glass_albedo.png",
-   "path": "res://assets/textures/bosses/waking_eye_glass_albedo.png",
+   "id": "sign_foe_anchor_crew.png",
+   "path": "res://assets/ui/signs/foes/anchor_crew.png",
    "class": "texture",
    "ships": true,
-   "loader": "src/presentation/arena_waking_machine.gd (The Waking EyeLens glass albedo + alpha)",
+   "loader": "res://src/ui/foe_shapes.gd",
    "provenance": {
-    "recipe": "tools/blender/bosses/waking_eye_head.py",
-    "note": "512x512 thick lamp-glass albedo/alpha map: greenish-amber tint, edge oil, lower-half grime, three irregular mineral water tide lines, drips, and one sharp diagonal scratch."
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
    }
   },
   {
-   "id": "waking_eye_glass_rough.png",
-   "path": "res://assets/textures/bosses/waking_eye_glass_rough.png",
+   "id": "sign_foe_ballast_heavy.png",
+   "path": "res://assets/ui/signs/foes/ballast_heavy.png",
    "class": "texture",
    "ships": true,
-   "loader": "src/presentation/arena_waking_machine.gd (The Waking EyeLens glass roughness)",
+   "loader": "res://src/ui/foe_shapes.gd",
    "provenance": {
-    "recipe": "tools/blender/bosses/waking_eye_head.py",
-    "note": "512x512 roughness map paired with waking_eye_glass_albedo.png (0.06 glossy clear glass to 0.96 matte silt/water lines/scratch)."
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_bola_thrower.png",
+   "path": "res://assets/ui/signs/foes/bola_thrower.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_catch_trap.png",
+   "path": "res://assets/ui/signs/foes/catch_trap.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_chaser.png",
+   "path": "res://assets/ui/signs/foes/chaser.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_deflector.png",
+   "path": "res://assets/ui/signs/foes/deflector.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_drill_crew.png",
+   "path": "res://assets/ui/signs/foes/drill_crew.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_foreman.png",
+   "path": "res://assets/ui/signs/foes/foreman.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_gap_net.png",
+   "path": "res://assets/ui/signs/foes/gap_net.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_gyro_jammer.png",
+   "path": "res://assets/ui/signs/foes/gyro_jammer.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_hooker.png",
+   "path": "res://assets/ui/signs/foes/hooker.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_jolt_layer.png",
+   "path": "res://assets/ui/signs/foes/jolt_layer.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_kite_drone.png",
+   "path": "res://assets/ui/signs/foes/kite_drone.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_lamp_swarm.png",
+   "path": "res://assets/ui/signs/foes/lamp_swarm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_line_cutter.png",
+   "path": "res://assets/ui/signs/foes/line_cutter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_linker.png",
+   "path": "res://assets/ui/signs/foes/linker.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_lobber.png",
+   "path": "res://assets/ui/signs/foes/lobber.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_mag_trapper.png",
+   "path": "res://assets/ui/signs/foes/mag_trapper.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_mind_hand.png",
+   "path": "res://assets/ui/signs/foes/mind_hand.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_miniboss.png",
+   "path": "res://assets/ui/signs/foes/miniboss.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_netcaster.png",
+   "path": "res://assets/ui/signs/foes/netcaster.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_pit_jaw.png",
+   "path": "res://assets/ui/signs/foes/pit_jaw.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_plated_brute.png",
+   "path": "res://assets/ui/signs/foes/plated_brute.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_prop_crew.png",
+   "path": "res://assets/ui/signs/foes/prop_crew.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_ramp_flipper.png",
+   "path": "res://assets/ui/signs/foes/ramp_flipper.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_reactor_relic.png",
+   "path": "res://assets/ui/signs/foes/reactor_relic.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_rogue_crane.png",
+   "path": "res://assets/ui/signs/foes/rogue_crane.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_rogue_skip.png",
+   "path": "res://assets/ui/signs/foes/rogue_skip.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_rogue_tender.png",
+   "path": "res://assets/ui/signs/foes/rogue_tender.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_small_anchor_crew.png",
+   "path": "res://assets/ui/signs/foes/small/anchor_crew.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_ballast_heavy.png",
+   "path": "res://assets/ui/signs/foes/small/ballast_heavy.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_bola_thrower.png",
+   "path": "res://assets/ui/signs/foes/small/bola_thrower.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_catch_trap.png",
+   "path": "res://assets/ui/signs/foes/small/catch_trap.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_chaser.png",
+   "path": "res://assets/ui/signs/foes/small/chaser.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_deflector.png",
+   "path": "res://assets/ui/signs/foes/small/deflector.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_drill_crew.png",
+   "path": "res://assets/ui/signs/foes/small/drill_crew.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_foreman.png",
+   "path": "res://assets/ui/signs/foes/small/foreman.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_gap_net.png",
+   "path": "res://assets/ui/signs/foes/small/gap_net.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_gyro_jammer.png",
+   "path": "res://assets/ui/signs/foes/small/gyro_jammer.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_hooker.png",
+   "path": "res://assets/ui/signs/foes/small/hooker.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_jolt_layer.png",
+   "path": "res://assets/ui/signs/foes/small/jolt_layer.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_kite_drone.png",
+   "path": "res://assets/ui/signs/foes/small/kite_drone.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_lamp_swarm.png",
+   "path": "res://assets/ui/signs/foes/small/lamp_swarm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_line_cutter.png",
+   "path": "res://assets/ui/signs/foes/small/line_cutter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_linker.png",
+   "path": "res://assets/ui/signs/foes/small/linker.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_lobber.png",
+   "path": "res://assets/ui/signs/foes/small/lobber.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_mag_trapper.png",
+   "path": "res://assets/ui/signs/foes/small/mag_trapper.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_mind_hand.png",
+   "path": "res://assets/ui/signs/foes/small/mind_hand.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_miniboss.png",
+   "path": "res://assets/ui/signs/foes/small/miniboss.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_netcaster.png",
+   "path": "res://assets/ui/signs/foes/small/netcaster.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_pit_jaw.png",
+   "path": "res://assets/ui/signs/foes/small/pit_jaw.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_plated_brute.png",
+   "path": "res://assets/ui/signs/foes/small/plated_brute.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_prop_crew.png",
+   "path": "res://assets/ui/signs/foes/small/prop_crew.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_ramp_flipper.png",
+   "path": "res://assets/ui/signs/foes/small/ramp_flipper.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_reactor_relic.png",
+   "path": "res://assets/ui/signs/foes/small/reactor_relic.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_rogue_crane.png",
+   "path": "res://assets/ui/signs/foes/small/rogue_crane.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_rogue_skip.png",
+   "path": "res://assets/ui/signs/foes/small/rogue_skip.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_rogue_tender.png",
+   "path": "res://assets/ui/signs/foes/small/rogue_tender.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_splitter.png",
+   "path": "res://assets/ui/signs/foes/small/splitter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_splitter_pod.png",
+   "path": "res://assets/ui/signs/foes/small/splitter_pod.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_swarm_remnant.png",
+   "path": "res://assets/ui/signs/foes/small/swarm_remnant.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_swatter.png",
+   "path": "res://assets/ui/signs/foes/small/swatter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_vault.png",
+   "path": "res://assets/ui/signs/foes/small/vault.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_small_winch_drone.png",
+   "path": "res://assets/ui/signs/foes/small/winch_drone.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Outline and eyes only, for marks under 100 px"
+   }
+  },
+  {
+   "id": "sign_foe_splitter.png",
+   "path": "res://assets/ui/signs/foes/splitter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_splitter_pod.png",
+   "path": "res://assets/ui/signs/foes/splitter_pod.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_swarm_remnant.png",
+   "path": "res://assets/ui/signs/foes/swarm_remnant.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_swatter.png",
+   "path": "res://assets/ui/signs/foes/swatter.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_vault.png",
+   "path": "res://assets/ui/signs/foes/vault.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
+   }
+  },
+  {
+   "id": "sign_foe_winch_drone.png",
+   "path": "res://assets/ui/signs/foes/winch_drone.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/foe_shapes.gd",
+   "provenance": {
+    "recipe": "silhouette with eyes, rendered once from the game's own model of this machine; no script in the repository redraws it",
+    "note": "Large picture, for 100 px and more"
    }
   }
  ],
@@ -61443,6 +62734,7 @@
   "ball_look_cutaway_c5",
   "ball_look_cutaway_cockpit",
   "ball_look_gyro",
+  "ball_sable",
   "ballast_heavy_clips",
   "barge",
   "barge_detail1",
@@ -61525,6 +62817,12 @@
   "bridge_lean_right_lod2",
   "bridge_skin",
   "bridge_skin_rusted-salvaged-plate.webp",
+  "brindle",
+  "brindle_fur_c",
+  "brindle_fur_f",
+  "brindle_gear_c",
+  "brindle_gear_m",
+  "brindle_gear_n",
   "burrower_clips",
   "camp_anchor_crew",
   "camp_anchor_crew_remains",
@@ -61675,6 +62973,8 @@
   "cracked_cache",
   "cracked_plate",
   "cracked_plate_broken",
+  "craft_metal_d.webp",
+  "craft_metal_n.webp",
   "crate_icon_sheet",
   "crater_ending",
   "crater_ending_detail1",
@@ -61724,6 +63024,7 @@
   "crown_scorch_tile",
   "crown_spire_left",
   "crown_spire_left_detail1",
+  "crown_spire_marks.webp",
   "crown_spire_right",
   "crown_spire_right_detail1",
   "crown_storm_kite",
@@ -63264,6 +64565,8 @@
   "geyser_launcher_drum",
   "geyser_launcher_fittings",
   "geyser_launcher_grate",
+  "granite_plain.webp",
+  "granite_plain_n.webp",
   "granite_tops.webp",
   "grapple_cannon_drive",
   "grapple_cannon_head",
@@ -63889,6 +65192,7 @@
   "pilot_ratchet_wheel",
   "pilot_rivet_anim_tripo",
   "pilot_sable_anim_tripo",
+  "pilot_sable_craft",
   "pilot_semaphore_flag",
   "pilot_spool_drum",
   "pilot_tally_anim",
@@ -64080,6 +65384,11 @@
   "rogue_gate_crane",
   "rogue_haul_skip",
   "rubble_cluster",
+  "sable_fur_c.webp",
+  "sable_fur_f.webp",
+  "sable_gear_c.webp",
+  "sable_gear_m.webp",
+  "sable_gear_n.webp",
   "sable_stake",
   "salvage_corrosive_brine_mask.png",
   "salvage_heroes_sheet.jpg",
@@ -64090,6 +65399,18 @@
   "sand_ground_height",
   "sand_ground_normal",
   "sand_ground_roughness",
+  "scene_dam_gate_crew_break",
+  "scene_dam_gate_crew_break_lod1",
+  "scene_dam_gate_crew_break_lod2",
+  "scene_dam_gauge_board",
+  "scene_dam_gauge_board_lod1",
+  "scene_dam_gauge_board_lod2",
+  "scene_dam_stoplog_rack",
+  "scene_dam_stoplog_rack_lod1",
+  "scene_dam_stoplog_rack_lod2",
+  "scene_dam_wash_line",
+  "scene_dam_wash_line_lod1",
+  "scene_dam_wash_line_lod2",
   "scorched_concrete_detail.png",
   "scrap_coin",
   "scrap_crate",
@@ -64135,6 +65456,76 @@
   "shell_tarn_c4",
   "shell_tarn_c5",
   "shell_tarn_redjaw_teeth",
+  "sign_foe_anchor_crew.png",
+  "sign_foe_ballast_heavy.png",
+  "sign_foe_bola_thrower.png",
+  "sign_foe_catch_trap.png",
+  "sign_foe_chaser.png",
+  "sign_foe_deflector.png",
+  "sign_foe_drill_crew.png",
+  "sign_foe_foreman.png",
+  "sign_foe_gap_net.png",
+  "sign_foe_gyro_jammer.png",
+  "sign_foe_hooker.png",
+  "sign_foe_jolt_layer.png",
+  "sign_foe_kite_drone.png",
+  "sign_foe_lamp_swarm.png",
+  "sign_foe_line_cutter.png",
+  "sign_foe_linker.png",
+  "sign_foe_lobber.png",
+  "sign_foe_mag_trapper.png",
+  "sign_foe_mind_hand.png",
+  "sign_foe_miniboss.png",
+  "sign_foe_netcaster.png",
+  "sign_foe_pit_jaw.png",
+  "sign_foe_plated_brute.png",
+  "sign_foe_prop_crew.png",
+  "sign_foe_ramp_flipper.png",
+  "sign_foe_reactor_relic.png",
+  "sign_foe_rogue_crane.png",
+  "sign_foe_rogue_skip.png",
+  "sign_foe_rogue_tender.png",
+  "sign_foe_small_anchor_crew.png",
+  "sign_foe_small_ballast_heavy.png",
+  "sign_foe_small_bola_thrower.png",
+  "sign_foe_small_catch_trap.png",
+  "sign_foe_small_chaser.png",
+  "sign_foe_small_deflector.png",
+  "sign_foe_small_drill_crew.png",
+  "sign_foe_small_foreman.png",
+  "sign_foe_small_gap_net.png",
+  "sign_foe_small_gyro_jammer.png",
+  "sign_foe_small_hooker.png",
+  "sign_foe_small_jolt_layer.png",
+  "sign_foe_small_kite_drone.png",
+  "sign_foe_small_lamp_swarm.png",
+  "sign_foe_small_line_cutter.png",
+  "sign_foe_small_linker.png",
+  "sign_foe_small_lobber.png",
+  "sign_foe_small_mag_trapper.png",
+  "sign_foe_small_mind_hand.png",
+  "sign_foe_small_miniboss.png",
+  "sign_foe_small_netcaster.png",
+  "sign_foe_small_pit_jaw.png",
+  "sign_foe_small_plated_brute.png",
+  "sign_foe_small_prop_crew.png",
+  "sign_foe_small_ramp_flipper.png",
+  "sign_foe_small_reactor_relic.png",
+  "sign_foe_small_rogue_crane.png",
+  "sign_foe_small_rogue_skip.png",
+  "sign_foe_small_rogue_tender.png",
+  "sign_foe_small_splitter.png",
+  "sign_foe_small_splitter_pod.png",
+  "sign_foe_small_swarm_remnant.png",
+  "sign_foe_small_swatter.png",
+  "sign_foe_small_vault.png",
+  "sign_foe_small_winch_drone.png",
+  "sign_foe_splitter.png",
+  "sign_foe_splitter_pod.png",
+  "sign_foe_swarm_remnant.png",
+  "sign_foe_swatter.png",
+  "sign_foe_vault.png",
+  "sign_foe_winch_drone.png",
   "sink_caisson_plate",
   "sink_caisson_plate_dented",
   "sink_caisson_plate_torn",
@@ -64265,6 +65656,10 @@
   "tailwater_window",
   "thermal_air",
   "thermal_vent",
+  "ticket_stand",
+  "ticket_stand_c",
+  "ticket_stand_m",
+  "ticket_stand_n",
   "timber_portal",
   "timber_portal_detail1",
   "timber_portal_detail2",
@@ -64521,11 +65916,23 @@
   "w3_cast_bronze_albedo.png",
   "w3_cast_bronze_normal.png",
   "w3_cast_bronze_roughness.png",
+  "w3_glove_bench",
+  "w3_glove_bench_lod1",
+  "w3_glove_bench_lod2",
   "w3_highdraft_wind_pylon",
   "w3_hollow_stone",
   "w3_hollow_stone_far",
   "w3_hollow_stone_mid",
   "w3_hollow_stone_solid",
+  "w3_lightning_hut",
+  "w3_lightning_hut_lod1",
+  "w3_lightning_hut_lod2",
+  "w3_mender_stool",
+  "w3_mender_stool_lod1",
+  "w3_mender_stool_lod2",
+  "w3_rope_walk",
+  "w3_rope_walk_lod1",
+  "w3_rope_walk_lod2",
   "w3_scrap_block",
   "w3_scrap_block_lod1",
   "w3_scrap_block_lod2",
@@ -64560,18 +65967,26 @@
   "w3_stone_b",
   "w3_stone_b_lod1",
   "w3_stone_b_lod2",
-  "w3_lightning_hut",
-  "w3_lightning_hut_lod1",
-  "w3_lightning_hut_lod2",
-  "w3_net_frame",
-  "w3_net_frame_lod1",
-  "w3_net_frame_lod2",
-  "w3_rope_walk",
-  "w3_rope_walk_lod1",
-  "w3_rope_walk_lod2",
   "w3_tarred_rope_albedo.png",
   "w3_tarred_rope_normal.png",
   "w3_tarred_rope_roughness.png",
+  "waking_broom",
+  "waking_chute",
+  "waking_climb_bolt",
+  "waking_climb_plank",
+  "waking_crown_back",
+  "waking_eye_glass_albedo.png",
+  "waking_eye_glass_rough.png",
+  "waking_eye_head",
+  "waking_eye_head_waking_eye_glass_albedo.png",
+  "waking_eye_head_waking_eye_glass_rough.png",
+  "waking_falling_slab",
+  "waking_fitter",
+  "waking_hub_collar",
+  "waking_leaf_fastener",
+  "waking_patch",
+  "waking_rail_carriage",
+  "waking_steel_rib",
   "warden_mantle_brood",
   "warden_mantle_brood_MantleStripes025m.png",
   "warden_mantle_choir",
@@ -64586,6 +66001,10 @@
   "wash_dropin_lip_detail1",
   "wash_dropin_lip_detail2",
   "wasteway_log",
+  "weigh_hut",
+  "weigh_hut_c",
+  "weigh_hut_m",
+  "weigh_hut_n",
   "weir_apron",
   "weir_apron_detail1",
   "weir_apron_detail2",
@@ -64602,6 +66021,8 @@
   "works_derrick",
   "works_nr.webp",
   "works_sluice",
+  "works_steel_dents.webp",
+  "works_steel_wear.webp",
   "workshop-enamel-painted.webp",
   "world_one_ah.webp",
   "world_one_nr.webp",

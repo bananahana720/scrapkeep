@@ -152,8 +152,10 @@ func _fight(game, stage_root: Node3D, stage: int) -> void:
 
 
 func _parks(game) -> void:
-	var feet := ["ff891d", "ff891d", "ff651b", "ff651b", "739ebb", "739ebb"]
+	# The Pit smokes from its boiler house, so nothing burns on the headframe.
+	var feet := ["ff891d", "ff891d", "6d6a6b", "ff651b", "739ebb", "739ebb"]
 	var seen := []
+	var necks := []
 	for stage in range(1, game.ctx.terrain.maps.size() + 1):
 		var map = game.ctx.terrain.map_for(stage)
 		if not "park" in map or not map.park.get("landmark", {}).has("warden"):
@@ -167,13 +169,19 @@ func _parks(game) -> void:
 			mat.set_shader_parameter("foot", Color.BLACK)
 		var foot: Color = mat.get_shader_parameter("foot")
 		seen.append(foot.to_html(false))
+		necks.append(mat.get_shader_parameter("neck"))
 		var top: Array = map.park.landmark.sight_top
+		if map.park.landmark.has("smoke"):
+			_from_chimney(map, column)
+			continue
 		_road_view(map, column, game.ctx.terrain.height)
 		t.check("park %d marks the Warden's landmark" % stage, Vector2(column.home.x, column.home.z) == Vector2(top[0], top[2])
 			and column.view.visible and mat.get_shader_parameter("pressure") == 0.0)
 	t.eq("every park draws its world colours", seen, feet)
+	t.eq("only the thin spire narrows its foot", necks, [14.0, 14.0, 14.0, 14.0, 14.0, 3.5])
 	var column = game.ctx.terrain.geometry_root(6).get_node("WardenSmoke")
 	var mat: ShaderMaterial = column.view.material_override
+	_on_the_tip(game, column, mat)
 	var saved := FlashGuard.on
 	FlashGuard.on = false
 	column.advance(0.10 / 0.017)
@@ -191,6 +199,54 @@ func _parks(game) -> void:
 		var lifting: bool = column.view.visible
 		column.advance(1.0 / hz)
 		t.check("six-second release at %d Hz" % hz, lifting and not column.view.visible)
+
+
+# The spire is a few metres thin up there: smoke that starts wider or higher hangs free in the air.
+# Smoke comes out of the stone tip, not the iron lightning rod mounted above it.
+func _on_the_tip(game, column, mat: ShaderMaterial) -> void:
+	var stone_top := Vector3(0.0, -INF, 0.0)
+	var iron_top := Vector3(0.0, -INF, 0.0)
+	for part: MeshInstance3D in game.ctx.terrain.park_rows(6).landmark.find_children("landmark_spire_*", "MeshInstance3D", true, false):
+		for surf in part.mesh.get_surface_count():
+			var smat := part.mesh.surface_get_material(surf)
+			if smat == null:
+				continue
+			var verts: PackedVector3Array = part.mesh.surface_get_arrays(surf)[Mesh.ARRAY_VERTEX]
+			for point in verts:
+				var at := part.global_transform * point
+				if smat.resource_name == "elastomer" and at.y > stone_top.y:
+					stone_top = at
+				elif smat.resource_name == "steel" and at.y > iron_top.y:
+					iron_top = at
+	var from: Vector3 = column.home + mat.get_shader_parameter("tip")
+	if T.plant_active("--plant-tip"):
+		from = column.home + Vector3.UP * 16.0
+	var wide: float = float(mat.get_shader_parameter("neck")) * float(mat.get_shader_parameter("width"))
+	print("[smoke] stone_top=%s iron_top=%s smoke_from=%s" % [stone_top, iron_top, from])
+	t.check("the Crown's smoke starts at the tip of its spire", from.distance_to(stone_top) < 4.0 and from.y < stone_top.y and wide < 4.0,
+		"%.1f m from the tip, %.1f m wide" % [from.distance_to(stone_top), wide])
+
+
+# The landmark itself is the mark here: from every point of the main line its whole width stays clear of the smoke.
+func _from_chimney(map, column) -> void:
+	var mark: Dictionary = map.park.landmark
+	var at: Array = mark.smoke.at
+	t.check("%s smokes from its chimney" % map.park.map, column.home == Vector3(at[0], at[1], at[2]) and column.view.visible)
+	var tower := Vector2(mark.at[0], mark.at[1])
+	var wide: float = maxf(mark.size[0], mark.size[2]) * 0.5
+	var near := INF
+	for row in map.park.park_rows:
+		var eye := Vector2(row.at[0], row.at[1])
+		if String(row.id).begins_with("fall_hill_") and eye.y < tower.y - 60.0:
+			for part in 21:
+				var h := part / 20.0
+				var puff: Vector3 = column.sight_point(h)
+				var thick: float = (14.0 + 51.0 * sqrt(h)) * float(mark.smoke.width) * 1.7
+				var way := eye.direction_to(tower)
+				var off := Vector2(puff.x, puff.z) - eye
+				if off.dot(way) > 0.0:
+					near = minf(near, absf(off.cross(way)) * eye.distance_to(tower) / off.dot(way) - thick)
+	t.check("%s smoke never crosses the landmark from the main line" % map.park.map, near > wide and near < INF, "%.1f m of clear air, needs %.1f" % [near, wide])
 
 
 func _road_view(map, column, height: Callable) -> void:

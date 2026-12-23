@@ -117,11 +117,12 @@ func _tell(glb: String, clip: String, window: float, source: String, rules: Arra
 	var anim := _clip(glb, clip)
 	if not t.check("%s has clip %s" % [stem, clip], anim != null, glb):
 		return
-	print("TELLFIT %s %s clip=%.3f s window=%.3f s (%s)" % [stem, clip, anim.length, window, source])
+	var played: float = anim.length / BossModel.pace_for(clip)
+	print("TELLFIT %s %s clip=%.3f s window=%.3f s (%s)" % [stem, clip, played, window, source])
 	if "covers" in rules:
-		_gate("%s %s covers" % [stem, clip], covers(anim.length, window), "clip %.3f vs window %.3f (%s)" % [anim.length, window, source])
+		_gate("%s %s covers" % [stem, clip], covers(played, window), "clip %.3f vs window %.3f (%s)" % [played, window, source])
 	if "fits" in rules:
-		_gate("%s %s fits" % [stem, clip], fits(anim.length, window), "clip %.3f vs window %.3f (%s)" % [anim.length, window, source])
+		_gate("%s %s fits" % [stem, clip], fits(played, window), "clip %.3f vs window %.3f (%s)" % [played, window, source])
 
 
 func _peak(stem: String, clip: String, blend: float, window: float, source: String) -> void:

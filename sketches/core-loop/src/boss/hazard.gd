@@ -10,6 +10,7 @@ enum { WARN, LIVE, DONE }
 signal went_live
 
 const MIN_WARN := 1.0
+const AIM_MAX := 0.6
 const DRAW_LIFT := 0.08
 const MOLTEN := Color("ff7a2e")
 const RING_SEGMENTS := Threat.SEGMENTS
@@ -23,6 +24,10 @@ var warn_seconds := MIN_WARN
 var warn_floor := MIN_WARN
 var cued := false
 var live_seconds := 1.0
+# He aims first: for this long, at the head of the warning, the empty edge slides after the ball.
+# Then it stops dead and the rest of the warning fills it. `aim_with` moves the shape each step.
+var aim_seconds := 0.0
+var aim_with := Callable()
 var centre := Vector3.ZERO
 var r_in := 0.0
 var r_out := 0.0
@@ -110,7 +115,22 @@ func _times(threat_type: int, warn: float, live: float) -> void:
 	type = threat_type
 	warn_seconds = maxf(warn_floor, warn)
 	live_seconds = live
-	name = "Hazard_%s" % attack_id
+	if not aiming():
+		name = "Hazard_%s" % attack_id
+
+
+func take_aim(seconds: float, slide: Callable) -> void:
+	aim_seconds = clampf(seconds, 0.0, AIM_MAX)
+	aim_with = slide
+
+
+func aiming() -> bool:
+	return state == WARN and age < aim_seconds
+
+
+# How far the bars have come. Empty while he aims, full in the step the blow lands.
+func fill_fraction() -> float:
+	return warn_fraction() if aim_seconds <= 0.0 else clampf((age - aim_seconds) / maxf(warn_seconds - aim_seconds, 0.001), 0.0, 1.0)
 
 
 func _ready() -> void:
@@ -144,6 +164,10 @@ func _ready() -> void:
 
 func step(delta: float) -> void:
 	prev_fraction = live_fraction()
+	var sliding := aiming() and aim_with.is_valid()
+	if sliding:
+		aim_with.call(self)
+		_follow_shape()
 	age += delta
 	if state == WARN and age >= warn_seconds:
 		state = LIVE
@@ -157,10 +181,19 @@ func step(delta: float) -> void:
 		if open != _open:
 			_open = open
 			reshaped = true
-	_paint(reshaped)
-	if reshaped:
+	_paint(reshaped or sliding)
+	if reshaped or (sliding and not aiming()):
 		_cut_bound()
 	_grow_bound()
+
+
+func _follow_shape() -> void:
+	if _painter == null:
+		return
+	_painter.centre = centre
+	_painter.heading = Vector2(heading.x, heading.z)
+	_painter.floor_y = centre.y
+	_painter.invalidate_ground()
 
 
 func draws(point: Vector3) -> bool:
@@ -341,8 +374,10 @@ static func _flat(v: Vector3) -> Vector3:
 
 
 func descriptor() -> Dictionary:
-	var d := {"type": type, "tone": Palette.HAZARD if color == Palette.BRASS else color, "centre": centre, "reach": reach, "progress": warn_fraction(),
+	var d := {"type": type, "tone": Palette.HAZARD if color == Palette.BRASS else color, "centre": centre, "reach": reach, "progress": fill_fraction(),
 		"live": state == LIVE}
+	if aiming():
+		d["aiming"] = true
 	if fine_lines:
 		d["fine_lines"] = true
 		if hatched:
@@ -412,6 +447,11 @@ func _paint(reshaped: bool) -> void:
 	if not _painter.visible:
 		return
 	var d := descriptor()
+	if d.has("aiming"):
+		_built = false
+		if reshaped:
+			_painter.paint(Threat.aim_marks(d, ground_at, DRAW_LIFT), Threat.ALL_BUILD_LAYERS)
+		return
 	var outline_only := d.has("outline_only")
 	# A committed rim is stationary. Upload it once and repaint on the first clear tick.
 	if _outline_drawn and outline_only and not reshaped:

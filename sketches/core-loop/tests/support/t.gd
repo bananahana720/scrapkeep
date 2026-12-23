@@ -11,17 +11,15 @@ var known_failures := 0
 var newly_passing := 0
 
 
-func _init(suite_name: String = "") -> void:
+# The runner looks for the name in front of the verdict: without one a green test counts as ended early.
+func _init(suite_name: String) -> void:
 	suite = suite_name
 	var wanted := unmet_fixed_fps(command_line())
 	if wanted > 0:
 		refused = true
 		print("%s: DID NOT RUN, its header asks for --fixed-fps %d and the command has none; add it after godot" % [suite, wanted])
-		_stop.call_deferred()
-
-
-func _stop() -> void:
-	(Engine.get_main_loop() as SceneTree).quit(DID_NOT_RUN)
+		# Bound to the tree, not to this object: a caller may keep no reference and only read `refused`.
+		(Engine.get_main_loop() as SceneTree).quit.call_deferred(DID_NOT_RUN)
 
 
 # Godot keeps the flags it takes for itself out of OS.get_cmdline_args(), so this asks Linux.

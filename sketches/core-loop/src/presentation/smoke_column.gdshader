@@ -11,6 +11,11 @@ uniform vec3 to_sun;
 uniform vec3 wind;
 uniform vec3 rise;
 uniform float width;
+// Where it starts beside the axis, how wide, how much closer the billows follow each other there, and how high it is in full view.
+uniform vec3 tip = vec3(0.0);
+uniform float neck = 14.0;
+uniform float crowd = 1.0;
+uniform float shown = 0.05;
 uniform float surge;
 uniform float heat;
 uniform float travel;
@@ -29,11 +34,11 @@ varying float steam;
 
 void vertex() {
 	// Each quad rides the same bent centreline. Face the whole eye, including from below.
-	float h = fract(VERTEX.y + travel);
+	float h = pow(fract(VERTEX.y + travel), crowd);
 	float seed = UV2.x;
 	float growth = sqrt(h);
-	float spread = (14.0 + growth * 51.0) * width * (1.0 + pressure * surge);
-	vec3 centre = rise * h + wind * h * h;
+	float spread = (neck + growth * 51.0) * width * (1.0 + pressure * surge);
+	vec3 centre = rise * h + wind * h * h + tip * (1.0 - h);
 	centre.xz += vec2(sin(h * 14.0 + seed), cos(h * 11.0 - seed)) * spread * 0.34;
 	centre += (wind * (0.38 + 0.36 * h) + vec3(0.0, 72.0, 0.0)) * motion * release;
 	float radius = spread * (0.74 + 0.43 * UV2.y);
@@ -46,7 +51,7 @@ void vertex() {
 	warmth = 1.0 - smoothstep(0.02, mix(0.26, 0.105 + 0.05 * pressure, heat), h);
 	steam = smoothstep(h, h + 0.14, release * 2.7);
 	charged = smoothstep(0.18, 0.5, h) * (1.0 - smoothstep(0.5, 0.85, h));
-	opacity = smoothstep(0.0, 0.05, h) * (1.0 - smoothstep(0.47, 1.0, h));
+	opacity = smoothstep(0.0, shown, h) * (1.0 - smoothstep(0.47, 1.0, h));
 	opacity *= smoothstep(release * 0.75 - 0.12, release * 0.75 + 0.08, h);
 }
 

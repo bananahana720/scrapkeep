@@ -601,14 +601,14 @@ func _answer_pending_tree() -> void:
 	var guard := 0
 	while tree.pending() and guard < 8:
 		guard += 1
-		var depth: int = tree.picks.size() + 1
+		var depth: int = tree.next_depth()
 		var offered: Array = tree.offered(tree.class_id, depth)
 		if offered.is_empty():
 			break
 		var ids: Array = offered.map(func(n): return String(n["id"]))
-		var before: int = tree.picks.size()
+		var before: int = tree.picks.size() + tree.turns.size()
 		_on_tree_offered(tree.class_id, depth, ids)
-		if tree.picks.size() == before:
+		if tree.picks.size() + tree.turns.size() == before:
 			break
 
 
@@ -2765,6 +2765,8 @@ func _ride_gate(target, ball: Vector3, delta: float) -> void:
 		_goal = "roll to spillway sheet"
 		_act(core if not game.flow.engaged() else mark, target, delta, target)
 		return
+	# Held keys stay down until something lets them go. The brake of the last stop must not ride along.
+	source.hold = {}
 	_goal = "ride spillway sheet" if launch else "line up with gate"
 	_look(ball, core, true, delta)
 	var offset := Vector3(mark.x - ball.x, 0.0, mark.z - ball.z)

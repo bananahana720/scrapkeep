@@ -7,7 +7,10 @@ const Worlds := preload("res://src/core/worlds.gd")
 const SECRETS_PATH := "res://src/core/secrets.gd"
 const COMPANION_PATH := "res://src/core/companion.gd"
 const RUN_STATE_PATH := "res://src/core/run_state.gd"
+const GoalStops := preload("res://src/core/goal_stops.gd")
 const RunStore := preload("res://src/core/run_store.gd")
+const RunProgress := preload("res://src/core/run_progress.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const SHIFT_VARIANTS_PATH := "res://src/core/shift_variants.gd"
 const DEATH_CAUSE_PATH := "res://src/core/death_cause.gd"
@@ -27,6 +30,8 @@ enum { TITLE, CLASS_SELECT, STAGE, BEACON, GATES, LAUNCH, SUMMARY, DEAD, BOSS, V
 
 const NAMES := ["title", "class_select", "stage", "beacon", "gates", "launch", "summary", "dead", "boss", "victory", "lap"]
 const VICTORY_SECONDS := 2.5
+const HELD_TOOL := "active"
+const FORGE_SOLD := "forge_sold"
 const BOSS_WON_KEY := "boss_won"
 const LAUNCH_FLIGHT := 0.6
 const ENTRY_LIFT := 14.0
@@ -68,6 +73,9 @@ var _engaged := false
 var _sighted := false
 const SIGHT_SHARE := 3.5
 var _warden_at := Vector3.ZERO
+var _held := false
+var _stops := GoalStops.new()
+var _stop_at := Vector3.INF
 const SEALED_CAP := 0.99
 const WARDEN_MATCH := 6.0
 var _warned := {}
@@ -88,8 +96,20 @@ var _seam_take := false
 var _taken_part := ""
 var _last_percent := -1
 
-var store = null
+var store = null:
+	set(value):
+		store = value
+		_progress = RunProgress.new(value.path) if value is RunStore else null
 var store_error := ""
+# What changed since the entrance goes to its own file, so a run that is closed anywhere is continued as it was.
+const KEEP_EVERY_S := 2.0
+const KEEP_HP_SHARE := 0.3
+const WARDEN_BEATEN := "warden"
+const START_AT := "start_at"
+var _progress: RunProgress = null
+var _going_on := {}
+var _keep_wait := KEEP_EVERY_S
+var last_keep_usec := 0
 var continue_ready := false
 var saved_run_cause := ""
 var saved_run_why := ""
@@ -122,7 +142,7 @@ func bind_gameplay(ctx_ref, beacon_ref) -> void:
 	ctx.run.ride_out_hook = calm
 	ctx.run.won_hook = func() -> bool: return state == VICTORY
 	ctx.run.fight_scale_hook = func() -> float: return hit_scale()
-	ctx.run.fight_at_hook = func() -> Vector3: return fight_at()
+	ctx.run.fight_body_hook = fight_body
 	if start_card == null:
 		var layer := CanvasLayer.new()
 		layer.layer = 5
@@ -140,6 +160,7 @@ func bind_gameplay(ctx_ref, beacon_ref) -> void:
 		ctx.run.death_saved.connect(func(_hp: float): _on_death_saved())
 		ctx.events.reward_chosen.connect(_on_reward_chosen)
 		ctx.events.launched.connect(_on_launched)
+		ctx.events.world_fact.connect(_mark_start)
 		ctx.events.enemy_killed.connect(_on_enemy_killed)
 		ctx.events.enemy_struck.connect(_on_enemy_struck)
 		ctx.events.boss_defeated.connect(_on_boss_defeated)
@@ -211,9 +232,12 @@ func _scene_boss() -> Node:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_flush_pending()
+		keep_now()
 
 
 func _exit_tree() -> void:
+	if _progress != null:
+		_progress.flush()
 	_flush_pending()
 	for path in _boss_reads:
 		var script = _boss_reads[path]
@@ -278,6 +302,8 @@ func _read_boss_ahead() -> void:
 	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		return
 	var script = BackgroundLoads.take(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
+	if status == ResourceLoader.THREAD_LOAD_FAILED:
+		BackgroundLoads.drop(path)
 	_boss_reads[path] = script if script is Script else false
 	if script is Script and script.get_script_method_list().any(func(m): return m.name == "prepare_arena"):
 		script.call("prepare_arena")
@@ -353,6 +379,7 @@ func _is_bot() -> bool:
 
 
 func show_title() -> void:
+	keep_now()
 	_clear_exit_ride()
 	_pending_replace = ""
 	_flush_pending()
@@ -401,7 +428,7 @@ func show_start_card() -> void:
 	var interactive: bool = not ctx.root.bot_driven and not (take != null and take.busy())
 	var briefing: bool = host != null and host.armed
 	var offered: bool = interactive and in_stage() and ctx.run.start_pick_pending() \
-			and not (host != null and host.kit_pick_due()) and not start_pick_waits()
+			and not (host != null and host.kit_pick_due()) and not start_pick_waits() and not _turn_park()
 	var needs_stop: bool = ctx.run.start_pick.get("deferred", false) or (briefing and start_pick_at_yard())
 	_pick_waits = offered and (choice_blocked() or (needs_stop and not start_pick_open() and not choice_may_open()))
 	start_card.set_interactive(interactive)
@@ -418,6 +445,11 @@ func show_start_card() -> void:
 		host.sync_briefing()
 
 
+func _turn_park() -> bool:
+	var world = ctx.root.get("world")
+	return world != null and world.has_method("turn_park") and world.turn_park()
+
+
 func start_pick_waits() -> bool:
 	return start_pick_at_yard() and gate.yard_ahead()
 
@@ -429,6 +461,10 @@ func wait_for_start_pick() -> void:
 
 func pick_waiting() -> bool:
 	return _pick_waits
+
+
+func slow() -> bool:
+	return ctx.player.planar_velocity().length() <= Tuning.BANK_REST * ctx.player.tuning.tier_cruise()
 
 
 # A Warden or a boss is up, or a ride or a big fall has the screen: no choice opens over it.
@@ -496,7 +532,6 @@ func _begin_run(chosen: Resource) -> void:
 		_owed_entrance = {}
 	in_arena = false
 	boss_active = false
-	lap_stats = {}
 	_world = 0
 	death_cause = ""
 	death_tip = ""
@@ -506,7 +541,7 @@ func _begin_run(chosen: Resource) -> void:
 		ctx.run_log.abandon_open_run()
 	if ctx.profile != null and ctx.profile.settle_previous_run_tallies() and ctx.profile.can_save and not ctx.profile.save():
 		warn_once("profile_tally_save", "flow: earlier run tallies not saved: %s" % ctx.profile.last_error)
-	run_won = false
+	_forget_last_run()
 	if ctx.profile != null:
 		ctx.profile.set_last_pilot(chosen.id)
 	(load(SECRETS_PATH) as Script).call("roll_door", ctx.profile)
@@ -527,6 +562,24 @@ func _begin_run(chosen: Resource) -> void:
 	var heading: Vector3 = ctx.terrain.entry_heading(1)
 	enter_stage(1, heading * ctx.tuning.f("cruise") * _park_speed(1, "arrives", FIRST_DROP_SPEED), false)
 	show_start_card()
+
+
+# Nothing of the run before is left standing when another one begins: no victory, no supper owed, no
+# boss still fallen, and the first world's boss back where the others stood in for it.
+func _forget_last_run(bosses_too := true) -> void:
+	run_won = false
+	supper_due = false
+	lap_stats = {}
+	_going_on = {}
+	if ctx.get("given") != null:
+		ctx.given.begin()
+	if not bosses_too:
+		return
+	if "boss" in ctx and is_instance_valid(_home_boss):
+		ctx.boss = _home_boss
+	for module in _row_modules.values() + ([ctx.boss] if "boss" in ctx else []):
+		if is_instance_valid(module) and module.has_method("forget_run"):
+			module.forget_run()
 
 
 func _stage_fit_error(doc: Dictionary) -> String:
@@ -572,6 +625,12 @@ func saved_run() -> Dictionary:
 	return doc
 
 
+# Whose run waits behind Continue, null while none does.
+func waiting_pilot() -> Resource:
+	var doc := saved_run()
+	return null if doc.is_empty() else ClassDef.by_id(String(doc["class_id"]))
+
+
 func continue_refusal() -> String:
 	if continue_ready or store == null:
 		return ""
@@ -590,7 +649,8 @@ func resume_run() -> bool:
 	var chosen: Resource = ClassDef.by_id(String(doc["class_id"]))
 	in_arena = false
 	boss_active = false
-	run_won = false
+	# Continuing the run that was just left for the title keeps what it did to its bosses.
+	_forget_last_run(String(doc.get("run_id", "")) != ctx.run.run_id)
 	_world = 0
 	if ctx.run_log != null:
 		ctx.run_log.abandon_open_run()
@@ -611,6 +671,7 @@ func resume_run() -> bool:
 		ctx.progress.reconcile_settled()
 	if ctx.build != null and ctx.build.has_method("sync_relics"):
 		ctx.build.sync_relics()
+	_take_up_tool()
 	_apply_tree_picks()
 	var p: Array = doc["entry_velocity"]
 	if ctx.run.cleared:
@@ -623,19 +684,124 @@ func resume_run() -> bool:
 		else:
 			_finish_stage(Vector3(p[0], p[1], p[2]))
 	else:
+		_going_on = _read_progress()
 		enter_stage(ctx.run.stage, Vector3(p[0], p[1], p[2]), false)
 	show_start_card()
 	return true
 
 
+func _read_progress() -> Dictionary:
+	if _progress == null:
+		return {}
+	var held := _progress.read(ctx.run.run_id, ctx.run.stage)
+	if held.is_empty():
+		if _progress.last_error != "":
+			push_warning("flow: continuing from the entrance: %s" % _progress.last_error)
+		return {}
+	var why := String((load(RUN_STATE_PATH) as Script).call("validate_now_doc", held.get("now")))
+	if why == "" and (held.now.run.run_id != ctx.run.run_id or int(held.now.run.stage) != ctx.run.stage):
+		why = "the progress belongs to another run"
+	if why == "" and not ParkGiven.fits(held.get("given")):
+		why = "the park's list is damaged"
+	if why != "":
+		push_warning("flow: continuing from the entrance: %s" % why)
+		return {}
+	return held
+
+
+# Between an entrance and the way out, while the run is alive.
+func _park_open() -> bool:
+	return _progress != null and state in [STAGE, BEACON, GATES, LAUNCH] and not _launched and not ctx.run.cleared and ctx.run.alive()
+
+
+func _progress_doc() -> Dictionary:
+	var now: Dictionary = ctx.run.to_now_doc(_tree())
+	_add_run_marks(now.run)
+	return {"schema": RunProgress.SCHEMA, "run_id": ctx.run.run_id, "stage": ctx.run.stage, "now": now, "given": ctx.given.to_doc()}
+
+
+# Asked for at a pause: nobody waits for the disk.
+func keep_soon() -> void:
+	if _park_open():
+		_progress.write(_progress_doc())
+		_keep_wait = KEEP_EVERY_S
+
+
+# Something asked for is not on the disk yet.
+func keeping() -> bool:
+	return _progress != null and _progress.busy()
+
+
+# Asked for when the game is closed or left for the title; it returns once the file is on the disk.
+func keep_now() -> void:
+	if _park_open():
+		_progress.write(_progress_doc())
+		_progress.flush()
+		_keep_wait = KEEP_EVERY_S
+
+
+func _keep_later(delta: float) -> void:
+	if _progress == null:
+		return
+	_keep_wait -= delta
+	if _keep_wait > 0.0 or not _park_open():
+		return
+	_keep_wait = KEEP_EVERY_S
+	var started := Time.get_ticks_usec()
+	_progress.write(_progress_doc())
+	last_keep_usec = Time.get_ticks_usec() - started
+
+
+# The park has been built as it was at the entrance; now the run gets back what it had earned in it.
+func _take_up(held: Dictionary) -> void:
+	if not ctx.run.take_up_now(held.now):
+		push_warning("flow: the saved progress does not fit this run")
+		return
+	if held.now.run.has("codex_run") and ctx.get("codex") != null:
+		ctx.codex.resume_marks(held.now.run.codex_run)
+	_keep_found_pieces()
+	if ctx.progress != null:
+		ctx.progress.reconcile_settled()
+	if ctx.build != null and ctx.build.has_method("sync_relics"):
+		ctx.build.sync_relics()
+	_take_up_tool()
+	_apply_tree_picks()
+	if ctx.build != null:
+		ctx.build.recompute(true)
+	ctx.run.hp = clampf(maxf(float(held.now.run.hp), ctx.run.max_hp * KEEP_HP_SHARE), 0.0, ctx.run.max_hp)
+	var start: Variant = ctx.given.left_of(START_AT)
+	if start is Dictionary:
+		var at := ParkGiven.at_spot(start.get("at"), Vector3.INF)
+		var facing := ParkGiven.at_spot(start.get("facing"))
+		if at.is_finite() and ctx.terrain.contains(at) and facing.length_squared() > 0.01:
+			_place_ball(at, Vector3.ZERO, facing)
+
+
 func _entrance_doc(launch_velocity = null) -> Dictionary:
 	var tree = _tree()
 	var doc: Dictionary = ctx.run.to_entrance_doc(tree) if launch_velocity == null else ctx.run.to_cleared_doc(tree, launch_velocity)
+	_add_run_marks(doc)
+	return doc
+
+
+func _add_run_marks(doc: Dictionary) -> void:
 	if ctx.get("codex") != null:
 		doc["codex_run"] = ctx.codex.run_marks()
 	if ctx.lamps.kept() < ctx.lamps.FULL:
 		doc["lamps"] = ctx.lamps.kept()
-	return doc
+	if _active_rack() != null:
+		doc[HELD_TOOL] = _active_rack().now()
+
+
+# The rack holds it from here on; the run's own page must not go on saying what was held once.
+func _take_up_tool() -> void:
+	if _active_rack() != null:
+		_active_rack().take_up(ctx.run.extra.get(HELD_TOOL))
+	ctx.run.extra.erase(HELD_TOOL)
+
+
+func _active_rack():
+	return ctx.build.active_rack() if ctx.build != null and ctx.build.has_method("active_rack") else null
 
 
 func _tree():
@@ -655,6 +821,8 @@ func _apply_tree_picks() -> void:
 	var allowed: int = ctx.run.tree_allowed
 	tree.restore_late_skip(ctx.run.tree_late_skipped)
 	tree.allowed = saved.size()
+	tree.restore_turns(ctx.run.craft_turns)
+	tree.replaying = true
 	for id in saved:
 		var picked_ok: bool = tree.pick(id)
 		if not picked_ok and ctx.tuning.world_one() and not tree.world_one and tree.picks.size() < int(upgrade_tree.call("depth_cap", 1)):
@@ -665,6 +833,7 @@ func _apply_tree_picks() -> void:
 			warn_once("resume_pick", "flow: saved tree pick %s does not fit the tree; later picks dropped" % id)
 			break
 	tree.world_one = final_world_one
+	tree.replaying = false
 	if allowed > tree.picks.size():
 		tree.allowed = allowed - 1
 		tree.open_checkpoint()
@@ -791,6 +960,11 @@ func ride_carrying() -> bool:
 	return riding_exit() and _exit_ride.carrying()
 
 
+# Where that water leaves the park. INF when no such ride is set up.
+func ride_out() -> Vector3:
+	return _exit_ride.way_out() if riding_exit() else Vector3.INF
+
+
 func _clear_exit_ride() -> void:
 	if riding_exit():
 		_exit_ride.clear()
@@ -841,6 +1015,11 @@ func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	ctx.run.snapshot(Vector3.ZERO, velocity, ctx.camera.yaw)
 	var doc: Dictionary = _entrance_doc() if store != null else {}
 	seed_stage_stream(index)
+	var held := _going_on
+	_going_on = {}
+	if held.is_empty() or not ctx.given.from_doc(held.given):
+		ctx.given.begin()
+	_keep_wait = KEEP_EVERY_S
 	ctx.events.stage_entered.emit(index, retry)
 	_clear_exit_ride()
 	var at: Vector3 = ctx.terrain.spawn_point(index) + Vector3.UP * height
@@ -854,6 +1033,26 @@ func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 		_entrance = doc
 		_save(doc)
 	_set_state(STAGE)
+	if not held.is_empty():
+		_take_up(held)
+	_open_beaten()
+
+
+# Continue starts at the last forge that sold something.
+func _mark_start(kind: String, _at: Vector3) -> void:
+	if kind == FORGE_SOLD and _park_open():
+		ctx.given.take(START_AT, {"at": ParkGiven.spot(ctx.player.shown_position()), "facing": ParkGiven.spot(ctx.heading())})
+
+
+# The Warden of this park was beaten before the run was closed: the way out is open.
+func _open_beaten() -> void:
+	if not ctx.given.taken(WARDEN_BEATEN):
+		return
+	beacon.open()
+	_set_state(GATES)
+	ctx.events.beacon_charge_changed.emit(1.0)
+	if ctx.build != null and ctx.build.gate_taken():
+		_set_state(LAUNCH)
 
 
 func seed_stage_stream(index: int, place: String = "stage") -> void:
@@ -885,12 +1084,17 @@ func retry_stage() -> void:
 	_flight = 0.0
 	_last_percent = -1
 	seed_stage_stream(ctx.run.stage)
+	ctx.given.begin()
+	if _progress != null:
+		_progress.drop()
 	ctx.events.stage_entered.emit(ctx.run.stage, true)
 	var velocity: Vector3 = ctx.run.snapshot_value("entry_velocity")
 	_place_ball(ctx.run.snapshot_value("entry_position"), velocity, velocity)
 	ctx.camera.yaw = ctx.run.snapshot_value("camera_yaw")
 	_place_beacon()
 	_set_state(STAGE)
+	# What the retry gave up must not come back from the disk.
+	keep_now()
 	show_start_card()
 
 
@@ -1013,17 +1217,17 @@ func hit_scale() -> float:
 	return float(row.get("big_hit", 1.0))
 
 
-# Where the machine the ball is fighting stands: the side a blow with no body of
-# its own comes from.
-func fight_at() -> Vector3:
+# The machine the ball is fighting, null while there is none: a blow with no body of its own comes
+# from there.
+func fight_body() -> Node3D:
 	var fight = _boss_body() if state == BOSS else warden
 	if not is_instance_valid(fight):
-		return Vector3.INF
+		return null
 	for part in ["ship", "warden"]:
 		var body = fight.get(part)
 		if body is Node3D and is_instance_valid(body):
-			return body.global_position
-	return fight.global_position if fight is Node3D else Vector3.INF
+			return body
+	return fight as Node3D
 
 
 func _boss_body() -> Object:
@@ -1097,27 +1301,70 @@ func _place_ball(at: Vector3, velocity: Vector3, heading: Vector3, keep_aim := f
 		ctx.camera.snap(heading)
 
 
+# The next place to roll to on the way to the Warden. INF when the Warden itself is the goal.
+func goal_stop() -> Vector3:
+	return _stop_at if sealed and not _engaged else Vector3.INF
+
+
+func goal_stop_mast() -> bool:
+	return _stops.wants_mast()
+
+
+func _show_stop() -> void:
+	var at := _stops.at()
+	_stop_at = Vector3(at.x, ctx.terrain.height(at.x, at.y), at.y) if at.is_finite() else Vector3.INF
+
+
 func _place_beacon() -> void:
 	_clear_exit_ride()
 	var def := stage_def()
 	var seconds: float = beacon_seconds_override if beacon_seconds_override >= 0.0 else def["beacon_seconds"]
 	var radius: float = def["beacon_radius"]
+	var stops: Array = []
 	if ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		var park_map := load(PARK_MAP_PATH) as Script
 		if park_map != null and is_instance_of(map, park_map) and map.ok:
 			radius = map.reach_m
+			stops = map.goal_stops
 	beacon.place(ctx.terrain.beacon_point(ctx.run.stage), seconds, radius, ctx.terrain if ctx.stages == ParkDefs else null)
 	if is_instance_valid(warden):
 		warden.queue_free()
 	_engaged = false
+	_held = false
 	_arrival = {}
 	_sighted = false
-	sealed = (not ctx.calm) or force_warden
+	sealed = ((not ctx.calm) or force_warden) and not ctx.given.taken(WARDEN_BEATEN)
 	warden = _spawn_warden() if sealed else null
 	_warden_at = warden.global_position if warden != null else Vector3.ZERO
+	var beaten: Variant = ctx.given.left_of(WARDEN_BEATEN)
+	beacon.visible = not (warden != null and bool(warden.get_meta("hides_beacon", false))) \
+		and not (beaten is Dictionary and beaten.get("beacon_hidden") == true)
 	if warden == null:
 		sealed = false
+	_stops = GoalStops.new(stops)
+	_show_stop()
+
+
+# A park can keep its Warden out of the stage until enough of its jobs are done (world/warden_release.gd). A held
+# Warden is no part of the fight, and rolling into its yard starts nothing.
+func hold_warden() -> void:
+	if _engaged or not sealed or not is_instance_valid(warden):
+		return
+	_held = true
+	ctx.spawner.set_aside(warden)
+
+
+func wake_warden() -> void:
+	if not _held:
+		return
+	_held = false
+	if is_instance_valid(warden):
+		ctx.spawner.bring_back(warden)
+
+
+func warden_held() -> bool:
+	return _held
 
 
 func _spawn_warden() -> Node3D:
@@ -1174,6 +1421,7 @@ func physics_step(delta: float) -> void:
 		return
 	if not in_play():
 		return
+	_keep_later(delta)
 	if _pick_waits and choice_may_open():
 		show_start_card()
 		return
@@ -1190,19 +1438,25 @@ func physics_step(delta: float) -> void:
 			_finish_stage(crest)
 			return
 	var ball: Vector3 = ctx.player.ball_position()
+	if state == STAGE and _stops.pass_by(Vector2(ball.x, ball.z)):
+		_show_stop()
 	match state:
 		STAGE, BEACON:
 			if sealed and not is_instance_valid(warden):
 				_warden_vanished()
+				return
+			if _held:
+				_rescue_if_fallen(ball)
 				return
 			var done: bool = beacon.advance(delta, ball, sealed)
 			if sealed:
 				var charge: float = 1.0 - warden_integrity()
 				beacon.show_progress(beacon.duration * minf(SEALED_CAP, charge))
 				var to_warden := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length()
-				var yard_waiting: bool = gate != null and gate.yard_ahead()
+				var yard_waiting: bool = gate != null and gate.yard_ahead() and not bool(warden.get_meta("starts_on_sight", false))
 				var on_runup := not yard_waiting and to_warden <= float(warden.get_meta("engage_radius", -1.0))
-				if on_runup or beacon.phase != beacon.IDLE or bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting)):
+				var called: bool = on_runup or beacon.phase != beacon.IDLE or bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting))
+				if called and (not warden.has_method("in_sight_of") or warden.in_sight_of(ball)):
 					_engage()
 				else:
 					_read_sighting(ball)
@@ -1427,6 +1681,8 @@ func _end_run(won: bool) -> void:
 
 func _record_end(won: bool) -> void:
 	ctx.run.over = true
+	if _progress != null:
+		_progress.drop()
 	supper_due = false
 	run_won = won
 	if won and RunTier.note_win(ctx.profile, ctx.run.run_tier):
@@ -1631,6 +1887,9 @@ func _rescue_lost_ball() -> void:
 
 
 func objective_text() -> String:
+	# Nothing is asked for while the yard lies still between the last blow and the river.
+	if riding_exit() and _exit_ride.still > 0.0:
+		return ""
 	var ball: Vector3 = ctx.player.ball_position()
 	var to_beacon: float = Vector2(ball.x - beacon.global_position.x, ball.z - beacon.global_position.z).length()
 	var percent := int(beacon.fraction() * 100.0)
@@ -1675,6 +1934,9 @@ func _set_state(next: int) -> void:
 		_drop_lap()
 	if next not in [GATES, LAUNCH]:
 		_clear_exit_ride()
+	if next == GATES:
+		# The beacon a Warden hid stays hidden after its fall.
+		ctx.given.take(WARDEN_BEATEN, {"beacon_hidden": not beacon.visible})
 	if next == GATES and ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		if map.has_method("exit_ride"):

@@ -22,11 +22,14 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const Interact := preload("res://src/world/interact.gd")
 const Activities := preload("res://src/world/activities.gd")
 const SurveyPosts := preload("res://src/world/survey_posts.gd")
+const GoalMast := preload("res://src/world/goal_mast.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
+const TickWatch := preload("res://src/world/tick_watch.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
+const CraftTurns := preload("res://src/core/craft_turns.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const Breach := preload("res://src/world/breach.gd")
 const EventFamilies := preload("res://src/world/events/families.gd")
@@ -38,7 +41,9 @@ const FlumeChute := preload("res://src/world/flume_chute.gd")
 const DominoRun := preload("res://src/world/domino_run.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
+const SmashKits := preload("res://src/world/smash_kits.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const SmashGroups := preload("res://src/world/smash_groups.gd")
@@ -46,7 +51,11 @@ const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Stoplogs := preload("res://src/world/stoplogs.gd")
 const SurgeTank := preload("res://src/world/surge_tank.gd")
 const KitDressing := preload("res://src/world/kit_dressing.gd")
+const StayPlace := preload("res://src/world/stay_place.gd")
+const WardenRelease := preload("res://src/world/warden_release.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
+const HungLine := preload("res://src/world/hung_line.gd")
+const WorkCrew := preload("res://src/world/work_crew.gd")
 const CanalRake := preload("res://src/world/canal_rake.gd")
 const NeutralWorks := preload("res://src/world/neutral_works.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
@@ -76,6 +85,7 @@ var _warden_total := BossPosture.CHUNKS
 var _warden_phase := 0
 var view
 var launch
+var pipe_works: Node3D
 var last_miniboss_at := Vector3.INF
 var rogue_plan := {}
 var rogue: Node3D:
@@ -102,8 +112,10 @@ var interact
 var locks
 var activities
 var survey_posts: Node3D
+var goal_mast: Node3D
 var bowl_approach: Node3D
 var beat_watch: BeatWatch
+var tick_watch: TickWatch
 var rescue
 var layer := ""
 var swap_log: Array[Dictionary] = []
@@ -124,8 +136,14 @@ var _chute_clock := 0.0
 var _skylight_clock := 0.0
 var _glide_clock := 0.0
 var _air_clock := 0.0
+const PICKS := "tree_picks"
+const HAULERS := "haulers"
+const PIECES := "pieces"
+const CLOCKS := "clocks"
+const ROGUE := "rogue"
 var _picks_opened := {}
 var _picks_waiting: Array[int] = []
+var _turn_checked := 0
 var _class_picks_owed := 0
 var _pressure := -1.0
 const BUILD_REFRESH := 1.0
@@ -198,6 +216,10 @@ func setup(ctx_ref, staged := false) -> void:
 		Threat.Painter.warm_during_menu(ctx.root)
 	else:
 		Threat.Painter.warm_up(ctx.root)
+	# The tick starts before the machines that work to it are built.
+	tick_watch = TickWatch.new()
+	ctx.root.add_child(tick_watch)
+	tick_watch.setup(ctx)
 	ctx.events.stage_entered.connect(_on_stage_entered)
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
 	ctx.events.reward_chosen.connect(_on_reward_chosen)
@@ -211,7 +233,12 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.events.run_started.connect(func(_class_id: String):
 		_picks_opened.clear()
 		_picks_waiting.clear()
+		_turn_checked = 0
 		_class_picks_owed = 0)
+	ctx.given.keep(HAULERS, func() -> Variant: return neutral_works.loot_paid() if is_instance_valid(neutral_works) else null)
+	ctx.given.keep(PIECES, func() -> Variant: return ctx.destructibles.paid() if is_instance_valid(ctx.get("destructibles")) else null)
+	ctx.given.keep(CLOCKS, func() -> Variant: return {"director": director.stage_time, "events": events.stage_time} if events != null else null)
+	ctx.given.keep(PICKS, func() -> Dictionary: return {"owed": _class_picks_owed, "waiting": _picks_waiting.duplicate(), "opened": _picks_opened.keys()})
 	ctx.events.heft_class_changed.connect(_on_class_rise)
 	ctx.events.stage_cleared.connect(_open_pick)
 	ctx.events.warden_engaged.connect(_on_park_warden_engaged)
@@ -225,12 +252,15 @@ func setup(ctx_ref, staged := false) -> void:
 	survey_posts = SurveyPosts.new()
 	ctx.root.add_child(survey_posts)
 	survey_posts.setup(ctx)
+	goal_mast = GoalMast.new()
+	ctx.root.add_child(goal_mast)
 	bowl_approach = BowlApproach.new()
 	ctx.root.add_child(bowl_approach)
 	bowl_approach.setup(ctx)
 	beat_watch = BeatWatch.new()
 	ctx.root.add_child(beat_watch)
 	beat_watch.setup(ctx)
+	tick_watch.beats = beat_watch
 	ctx.events.stage_entered.connect(_build_trail)
 	activities.sluice_opened.connect(func(row_id: String):
 		if events != null:
@@ -389,6 +419,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	cinder_heat.bind_field(_element_field())
 	if retry:
 		_class_picks_owed = 0
+	_owe_picks(ctx.given.kept(PICKS))
 	Threat.follow_row(ctx.tuning)
 	Threat.Painter.warm_up(ctx.root)
 	if events != null:
@@ -405,6 +436,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_add_contraptions(stage)
 	var m = terrain.map()
 	_host_destructibles(m)
+	_host_pipe_works(m)
 	_host_park_works(m)
 	_host_set_pieces(stage, m)
 	if "park" in m and m.park.get("event_rows", []).any(func(row): return row.effect.has("jars")):
@@ -435,6 +467,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	var map_id := String(map.park.get("map", "")) if "park" in map else ""
 	rogue_plan = RogueDirector.plan(_stage_seed ^ 0x706e, ctx.stages.world_of(stage), RogueDirector.read_sites(map_id))
 	rogue = null
+	if ctx.given.taken(ROGUE):
+		rogue_plan = {}
 	_author_director(def)
 	_home_alive.clear()
 	_home_enemy_map.clear()
@@ -447,6 +481,10 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	if not retry:
 		_fallen.clear()
 	_host_falls(map, stage)
+	# The pressure of a park grows with the time spent in it, and leaving does not take it back.
+	var clocks: Variant = ctx.given.kept(CLOCKS)
+	if clocks is Dictionary:
+		director.stage_time = maxf(0.0, float(clocks.get("director", 0.0)))
 	flood.cycle = events.flood
 	var basin: Dictionary = map.basin
 	if not basin.is_empty():
@@ -488,6 +526,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 	_release_set_pieces()
 	_release_falls()
 	_release_destructibles()
+	_release_pipe_works()
 	_release_neutral_works()
 	_home_alive.clear()
 	_home_enemy_map.clear()
@@ -518,7 +557,9 @@ func _on_stage_content_cleared(reason: String) -> void:
 
 func _host_destructibles(map) -> void:
 	_release_destructibles()
-	var raw_rows := _destructible_rows(map)
+	var standing := {}
+	var park_rows := _destructible_rows(map)
+	var raw_rows := SmashKits.rows(park_rows, Callable(terrain, "height"), ParkTerrain.draw_regions, standing)
 	if raw_rows.is_empty() and SmashGroups.rows_of(map).is_empty():
 		return
 	var rows: Array = []
@@ -551,7 +592,32 @@ func _host_destructibles(map) -> void:
 		pieces.finish_build()
 	ctx.destructibles = pieces
 	ctx.player.bind_destructibles(pieces, Callable(ctx.run, "heft_class"))
+	if not ctx.events.enemy_spawned.is_connected(_on_enemy_dressed):
+		ctx.events.enemy_spawned.connect(_on_enemy_dressed)
+	for post in SmashKits.walkers(park_rows, Callable(terrain, "height"), ParkTerrain.draw_regions,
+			Callable(ctx.player, "ball_position"), _wake_false_lamp):
+		pieces.add_child(post)
+	var noise := SmashKits.noise(park_rows, standing, Callable(terrain, "height"), _park_sfx)
+	if noise != null:
+		pieces.add_child(noise)
 	smash_groups = SmashGroups.install(map, pieces, self, ParkTerrain.draw_regions)
+	pieces.paid_before(ctx.given.kept(PIECES))
+
+
+func _wake_false_lamp(kind: String, at: Vector3) -> Node3D:
+	if ctx.spawner == null or ctx.calm:
+		return null
+	return ctx.spawner.spawn_enemy(kind, at + Vector3.UP)
+
+
+func _on_enemy_dressed(enemy: Node3D, _kind: String) -> void:
+	SmashKits.strip(enemy)
+
+
+func _park_sfx(id: String, at: Vector3, db: float, pitch: float) -> void:
+	var presentation = ctx.root.get("presentation")
+	if presentation != null:
+		presentation.audio.play_at(id, at, db, pitch, "SFX", id)
 
 
 func _ensure_destructibles(map):
@@ -567,18 +633,23 @@ func _ensure_destructibles(map):
 	return pieces
 
 
-# Machines a park's own rows place on the breakable pieces: timber walls and rakes.
+# Machines a park's own rows place: timber walls, rakes, what hangs from cables and who stands at work.
 func _host_park_works(map) -> void:
 	_release_park_works()
 	if not "park" in map:
 		return
-	for kind in [Stoplogs, CanalRake, PigRun, SurgeTank, KitDressing]:
+	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease]:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
 			var work: Node3D = kind.new()
 			add_child(work)
 			work.setup(ctx, row, ParkTerrain.draw_regions)
 			_park_works.append(work)
+
+
+# A stay row can own an event: its first step starts it, and a later one pushes the start back while it still can.
+func reach_event_step(id: String, step: int) -> bool:
+	return events.trigger_event(id) if step == 1 else events.hold_back(id)
 
 
 func _release_park_works() -> void:
@@ -742,6 +813,39 @@ func _untrack_home_enemy_id(eid: int) -> void:
 		_home_alive.erase(hid)
 
 
+## Builds the stage's pipes again, whole.
+func rebuild_pipe_works() -> void:
+	_host_pipe_works(terrain.map())
+
+
+## Stands the stage's breakables up again, whole and built.
+func rebuild_destructibles() -> void:
+	var m = terrain.map()
+	_host_destructibles(m)
+	# These hold on to the breakables they were set up with.
+	_host_park_works(m)
+	_host_set_pieces(ctx.flow.stage(), m)
+	if ctx.destructibles != null:
+		ctx.destructibles.finish_build()
+
+
+func _host_pipe_works(map) -> void:
+	_release_pipe_works()
+	var rows: Array = map.park.get("pipe_rows", []) if "park" in map else []
+	if rows.is_empty():
+		return
+	pipe_works = PipeWorks.new()
+	pipe_works.name = "PipeWorks"
+	ctx.root.add_child(pipe_works)
+	pipe_works.build(rows, ctx.player, ctx.run, Callable(terrain, "height"))
+
+
+func _release_pipe_works() -> void:
+	if pipe_works != null and is_instance_valid(pipe_works):
+		pipe_works.queue_free()
+	pipe_works = null
+
+
 func _release_destructibles(immediate := false) -> void:
 	crown_works = null
 	if ctx == null or ctx.get("destructibles") == null:
@@ -815,11 +919,15 @@ func _host_falls(map, stage: int) -> void:
 		"gravity": ctx.tuning.f("gravity"),
 		"combat": ctx.spawner,
 		"draw": ParkTerrain.draw_regions,
+		"sky_open": func(parent: Node3D, index: int, foot: Vector3, hole_h: float) -> void:
+			if presentation != null:
+				presentation.open_sky(parent, index, foot, hole_h),
+		"sky_close": func() -> void:
+			if is_instance_valid(presentation):
+				presentation.close_sky(),
 		"home_at": _home_at,
 		"flatten": flatten_home,
-		"sfx": func(id: String, at: Vector3, db: float, pitch: float) -> void:
-			if presentation != null:
-				presentation.audio.play_at(id, at, db, pitch, "SFX", id),
+		"sfx": _park_sfx,
 		"shake": func(at: Vector3) -> void:
 			if presentation != null:
 				presentation.juice.on_piece_shattered(5, at),
@@ -877,6 +985,7 @@ func _host_neutral_works(stage: int, map) -> void:
 		works.queue_free()
 		return
 	neutral_works = works
+	works.paid_before(ctx.given.kept(HAULERS))
 
 
 func _release_neutral_works(immediate := false) -> void:
@@ -971,6 +1080,22 @@ func _on_neutral_player_hit(amount: float, push: Vector3, source: String) -> voi
 		ctx.player.shove(push)
 
 
+func warden_release() -> WardenRelease:
+	for work in _park_works:
+		if work is WardenRelease:
+			return work
+	return null
+
+
+# True while this park's Warden still sleeps because jobs are open (warden_release.gd). A park without jobs: false.
+func warden_asleep() -> bool:
+	return ctx.flow.warden_held() and warden_release() != null and not warden_release().is_awake()
+
+
+func valve_open(id: String) -> bool:
+	return contraptions.has(ctx.run.stage) and contraptions[ctx.run.stage].valve_open(id)
+
+
 static func _destructible_rows(map) -> Array:
 	if "park" in map and (map.park as Dictionary).has("destructible_rows"):
 		return map.park["destructible_rows"]
@@ -1017,6 +1142,7 @@ func _physics_process(delta: float) -> void:
 	if ctx == null or events == null or not ctx.flow.in_stage():
 		return
 	var player = ctx.player
+	offer_turn()
 	_deliver_waiting_picks()
 	_deliver_class_picks()
 	if _vault_pending:
@@ -1036,6 +1162,12 @@ func _physics_process(delta: float) -> void:
 	var dest: Variant = ctx.get("destructibles")
 	if is_instance_valid(dest):
 		dest.on_ball(player.shown_position(), velocity, ctx.run.heft_class(), delta)
+		if dest.take_floor_gave():
+			player.spend_slam()
+		if is_instance_valid(pipe_works):
+			for lid: String in pipe_works.lids():
+				if dest.state_of(lid) == "shattered":
+					pipe_works.open_lid(lid)
 	if crown_works != null:
 		crown_works.step(delta)
 	for at: Vector3 in terrain.roll_through_plants(ctx.flow.stage(), player.shown_position(), player.Tuning.RADIUS, velocity):
@@ -1260,6 +1392,7 @@ func _watch_rogue(ball: Vector3) -> void:
 func _on_rogue_died(_at: Vector3, _scrap: int, body: Node3D) -> void:
 	if rogue == body:
 		rogue = null
+		ctx.given.take(ROGUE)
 
 
 func _watch_ground(delta: float, ball: Vector3) -> void:
@@ -1475,6 +1608,8 @@ func _step_director(delta: float) -> void:
 			enemy = ctx.spawner.spawn_enemy(kind_name, point, affix, perch, hp_mult)
 		if enemy != null:
 			enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
+			if spawn.has("tag"):
+				enemy.set_meta("called_by", spawn["tag"])
 			if spawn.has("home"):
 				var hid := String(spawn["home"])
 				track_home_enemy(enemy, hid)
@@ -1639,12 +1774,50 @@ func _open_pick(stage: int) -> void:
 	ctx.run.pick_opened = ctx.run.pick_opened or stage == ctx.run.stage
 
 
+# Picks that were earned but had not been dealt when the run was closed.
+func _owe_picks(left: Variant) -> void:
+	if not left is Dictionary:
+		return
+	_class_picks_owed = maxi(0, int(left.get("owed", 0)))
+	for stage in left.get("opened", []):
+		_picks_opened[int(stage)] = true
+	for stage in left.get("waiting", []):
+		if not int(stage) in _picks_waiting:
+			_picks_waiting.append(int(stage))
+
+
 func _first_of_world(stage: int) -> bool:
 	return stage <= 1 or ctx.stages.world_of(stage - 1) != ctx.stages.world_of(stage)
 
 
+# The turn of the craft: one choice when the pilot first rolls in the world behind a fallen boss.
+func offer_turn() -> void:
+	if _turn_checked == ctx.run.stage or not _pick_calm() or WhyCallout.warden_fight_live(ctx.flow):
+		return
+	_turn_checked = ctx.run.stage
+	var tree = ctx.player.tree if "tree" in ctx.player else null
+	if tree == null:
+		return
+	tree.open_turns(ctx.stages.world_of(ctx.run.stage))
+	if not turn_park():
+		_on_class_rise(ctx.run.heft_class(), 0.0)
+
+
+# The last turn is chosen at the door of the last fight. Whoever owns that door calls this.
+func offer_last_turn() -> bool:
+	var tree = ctx.player.tree if "tree" in ctx.player else null
+	return tree != null and tree.open_turns(ctx.stages.world_of(ctx.run.stage), true)
+
+
+# In the park a turn opens, it is the only choice. Every other card waits one park.
+func turn_park() -> bool:
+	var world: int = ctx.stages.world_of(ctx.run.stage)
+	var id: String = ctx.run.class_id()
+	return _first_of_world(ctx.run.stage) and CraftTurns.due(id, world) > CraftTurns.due(id, world - 1)
+
+
 func _on_class_rise(heft_class: int, _heft: float) -> void:
-	if not ctx.stages.PICK_ON_CLASS_UP or heft_class <= ctx.run.class_rewarded:
+	if not ctx.stages.PICK_ON_CLASS_UP or heft_class <= ctx.run.class_rewarded or turn_park():
 		return
 	_class_picks_owed += heft_class - ctx.run.class_rewarded
 	ctx.run.class_rewarded = heft_class

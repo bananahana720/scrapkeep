@@ -78,13 +78,14 @@ func _slams() -> void:
 	ball.reset_to(boss.arena_center() + Vector3.UP * (f.floor_height(1) + 1.0) + Floors.spoke(0) * 8.0, Vector3.ZERO)
 	f.hump = Floors.spoke(3) * 22.0
 	await _ticks(60)
-	var empty: float = plate.bar_fraction()
+	var empty: float = plate.wear()
 	var wrong: Array = await _slam(Vector3.ZERO)
 	t.check("a slam on nothing gives a dull knock within 0.2 s", wrong.has("clank") and not wrong.has("armor_crack"), str(wrong))
 	f.hump = Floors.spoke(3) * 22.0
 	var right: Array = await _slam(f.target(0))
 	t.check("a right slam cracks the leaf and is heard within 0.2 s", right.has("armor_crack") and not right.has("clank"), str(right))
-	t.check("the bar moves with it", empty == 0.0 and plate.bar_fraction() > 0.3, "%.2f to %.2f" % [empty, plate.bar_fraction()])
+	t.check("the piece of this floor breaks with it", empty == 0.0 and plate.wear() > 0.3, "%.2f to %.2f" % [empty, plate.wear()])
+	t.check("nothing on the machine asks to be hit", plate.guard() == 0.0 and not game.hud.boss_spot.shown())
 	await _ticks(60)
 	f.hump = Floors.spoke(3) * 22.0
 	var early: Array = await _slam(f.target(0))
@@ -116,9 +117,11 @@ func _help() -> void:
 	t.check("whoever has struck nothing is shown a leaf after ten seconds", seconds < 11.5, "%.1f s" % seconds)
 
 
+# Only its own head counts: any other mark at the edge would be a second answer.
 func _arrows() -> int:
 	var size: Vector2 = root.get_visible_rect().size
-	return game.hud.edge_markers.markers(size).filter(func(mark): return mark.has("dir")).size()
+	var marks: Array = game.hud.edge_markers.markers(size).filter(func(mark): return mark.has("dir"))
+	return marks.size() if marks.all(func(mark): return mark.get("head", "") == "waking") else 99
 
 
 func _found() -> void:

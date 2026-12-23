@@ -3,6 +3,7 @@ extends Control
 # Marks read the picture after every camera correction of the frame, or they trail their target.
 const AFTER_LENS := 120
 const SimClock := preload("res://src/core/sim_clock.gd")
+const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
@@ -15,6 +16,8 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
+const BossSpot := preload("res://src/ui/boss_spot.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 
 const SIDE_INSET := 0.035
@@ -46,18 +49,73 @@ const TAG_PAD := Vector2(8.0, 4.0)
 const TAG_GAP := 6.0
 const TAG_SLIDE := 0.45
 const TAG_CLEAR := 2.0
+# One goal, one lamp: a real one on its mast at the place. While that one is out of sight, one on a
+# cable from the top of the picture, over the way to it, or at the edge with an arrow.
+const LAMP := preload("res://assets/ui/signs/goal_lamp.svg")
+const GLOW := preload("res://assets/ui/signs/glow.svg")
+const LAMP_SIZE := Vector2(56.0, 64.0)
+# Far off it is the only thing that says where, so there it is a third larger.
+const LAMP_FAR := 1.35
+const LAMP_GROWS := Vector2(40.0, 120.0)
+const CABLE_S := 0.3
+const CABLE := 64.0
+# The lamp at the edge keeps its goal this long, and leaves it only for one clearly nearer. A place
+# the ball has just rolled past counts as further away than it is.
+const LEAD_S := 2.0
+const LEAD_GAIN := 0.7
+const LEAD_STEP_M := 12.0
+const PASSED_MPS := 8.0
+const PASSED_COST := 3.0
+# This near the Warden the way is clear and nothing else is offered, until the ball is well away again.
+const WARDEN_NEAR := Vector2(200.0, 240.0)
+# A side place this far behind the ball is not offered; it is again once clearly nearer or in front.
+const BEHIND_FAR := Vector2(260.0, 300.0)
+const BEHIND := 0.1
+const LAMP_NEAR := 30.0
+const LAMP_FADE := 18.0
+const LAMP_POINT := 46.0
+# Between the gauge or the tools and the point of a mark that goes round them. More than half a lamp,
+# which hangs lower than its point when the way is nearly level.
+const CORNER_AIR := 46.0
+# A goal that passes behind the ball changes its side at once. The lamp goes there along the edge: half
+# way round in a quarter of a second.
+const GLIDE_RAD_S := PI / 0.25
+const GLIDE_LANDS := 0.35
+const CREW_GAIN_M := 4.0
+# In a fight the lamp is out: the way to go is the machine. While that is out of the picture, its
+# own head stands at the edge.
+const HEAD_DISC := 29.0
+const HEAD_PX := 42.0
+const HEAD_POINT := 14.0
+const HEAD_LIFT_M := 2.0
+# How far from the machine's middle that points at it, in metres, and in pixels at least and at most.
+const BESIDE_M := 5.0
+const BESIDE_PX := Vector2(40.0, 150.0)
+# Metres above the lens for each metre behind it: from here on a machine out of the picture is over
+# the player and its head stands at the top, and below here it is behind them.
+const OVER_FROM := 1.2
+const OVER_UNTIL := 0.8
+# The place a fight sends the player to is marked this high over the ground.
+const WHERE_LIFT_M := 3.0
+const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
 const MOUNT_ROWS := ["ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
 
 var game
 var objective_id := ""
 var objective_icon := ""
-var detour_at := Vector3.INF
-var tool_icon := ""
 var engaged := false
+# The boss or Warden being fought, null outside a fight.
+var foe: Node3D
+# The open boss carries the "hit this now" mark itself.
+var foe_open := false
+# While a picture explains the machine, its head stands beside it even in plain sight.
+var point_out := false
 var yard_locked := false
 var gate_points: Array[Vector3] = []
 var keep_clear: Array[Rect2] = []
 var sign_rects: Array[Rect2] = []
+# The gauge and the tools, which stand in the bottom left corner.
+var corner_rects: Array[Rect2] = []
 var discovered := {}
 var _doors_cache: Array[Dictionary] = []
 var _doors_map_id := 0
@@ -83,9 +141,20 @@ var _targets_overlays: Array = []
 var _targets_cache: Array[Dictionary] = []
 var _shown: Array[Dictionary] = []
 var _slide := {}
+var _lamp_way := Vector2.ZERO
+var _crew_led: Node3D
 var _incoming := {}
+var _here_close := false
 var _edge_latched := {}
 var _breath_bucket := -1
+var _hung := 1.0
+var _foe_away := false
+var _foe_over := false
+var _by_warden := false
+var _left_behind := {}
+var _lead_at := Vector3.INF
+var _lead_kind := ""
+var _lead_since := 0.0
 
 
 func setup(game_ref) -> void:
@@ -105,15 +174,18 @@ func setup(game_ref) -> void:
 		discovered.clear()
 		_incoming.clear()
 		_edge_latched.clear()
+		_lamp_way = Vector2.ZERO
 		_reset_pocket_caches())
 	game.events.event_announced.connect(note_incoming)
 	game.events.stage_entered.connect(func(_stage: int, _retry: bool):
 		_incoming.clear()
 		_edge_latched.clear()
+		_lamp_way = Vector2.ZERO
 		_reset_pocket_caches())
 	game.events.stage_content_cleared.connect(func(_reason: String):
 		_incoming.clear()
-		_edge_latched.clear())
+		_edge_latched.clear()
+		_lamp_way = Vector2.ZERO)
 	game.events.event_started.connect(func(id: String): _incoming.erase(id))
 	game.events.event_ended.connect(func(id: String, _outcome: String): _incoming.erase(id))
 
@@ -162,20 +234,42 @@ func targets() -> Array[Dictionary]:
 				if member != null:
 					out.append({"at": member.global_position, "kind": "pack_arrived", "icon": Objectives.glyph("break_yard_crew")})
 				return out
+			var here = where_now()
+			if here != null:
+				if here.is_finite():
+					out.append({"at": here + Vector3.UP * WHERE_LIFT_M, "kind": "warden_engaged", "icon": _row_icon(), "mark": true, "go": true})
+				return out
 			var marks := _mount_marks()
+			if engaged:
+				return marks
+			var next := _goal_stop()
+			if next.is_finite():
+				marks.clear()
 			out.append_array(marks)
-			if is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
+			if next.is_finite():
+				out.append({"at": next, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
+			elif is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
 				pass
+			elif game.world != null and game.world.warden_asleep():
+				var job: Vector3 = game.world.warden_release().open_job_at(game.player.shown_position())
+				if job.is_finite():
+					out.append({"at": job, "kind": "route_opened", "icon": Objectives.glyph("find_activity"), "mark": true})
 			elif flow.sealed and not marks.is_empty() and objective_id in Objectives.MACHINE_ROWS:
 				pass
 			elif flow.sealed and is_instance_valid(flow.warden):
 				out.append({"at": flow.warden.global_position, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
 			elif game.beacon != null:
 				out.append({"at": game.beacon.global_position, "kind": "beacon_charge_changed", "state": game.beacon.state_id(), "icon": _glyph("obj_beacon")})
-			out.append_array(incoming_targets())
-			if not engaged:
+			if near_warden():
+				return out
+			for target in incoming_targets():
+				if worth_turning(target.at, _latch_key(target)):
+					out.append(target)
+			if not engaged and not _thanking():
 				var gate = flow.get("gate")
 				var stop: Dictionary = gate.job_target() if gate != null and gate.has_method("job_target") else {}
+				if not stop.is_empty() and not worth_turning(stop.at, "job"):
+					stop = {}
 				if not stop.is_empty():
 					out.append({"at": stop.at, "kind": stop.kind, "color": EventKinds.activity_color(stop.kind),
 						"icon": Objectives.glyph("find_activity"), "mark": true, "job_step": stop.step, "tag": Objectives.job_tag(stop)})
@@ -183,31 +277,76 @@ func targets() -> Array[Dictionary]:
 					for site in unfinished_sites():
 						out.append({"at": site.global_position, "kind": site.id, "activity": String(site.rule.get("cue", {}).get("view", site.id)), "icon": Objectives.glyph("find_activity")})
 				out.append_array(cage_targets())
-				if tool_icon != "" and detour_at.is_finite():
-					out.append({"at": detour_at, "kind": "field_tool", "icon": tool_icon})
 				out.append_array(_pocket_targets_now())
 		"gates":
 			for at in gate_points:
 				out.append({"at": at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
+		"launch":
+			var out_at: Vector3 = flow.ride_out()
+			if out_at.is_finite():
+				out.append({"at": out_at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
 		"boss":
 			var boss = game.ctx.boss
-			# A boss that moves about says where it is. The arrow comes when its middle leaves the
-			# picture and goes once it is well back inside.
-			if is_instance_valid(boss) and boss.has_method("whereabouts"):
-				var there: Vector3 = boss.whereabouts()
-				if there.is_finite():
-					out.append({"at": there, "kind": "boss_arena_entered", "icon": "obj_warden"})
-			if is_instance_valid(boss) and boss.has_method("plate_targets") and Objectives.ROWS.has(objective_id):
+			if is_instance_valid(boss) and boss.has_method("plate_targets") and Objectives.ROWS.has(objective_id) \
+					and (not boss.has_method("active") or boss.active()):
 				for target in boss.plate_targets():
 					out.append({"at": target["at"], "kind": "boss_arena_entered", "icon": _row_icon(), "mark": true,
 						"tag": Objectives.tag(target["what"]) if target.get("show_tag", true) else ""})
 	return out
 
 
+# Whether the ball is so near the Warden that nothing else may call.
+func near_warden() -> bool:
+	var warden = game.flow.warden
+	if not is_instance_valid(warden) or game.player == null:
+		_by_warden = false
+		return false
+	var far: float = game.player.shown_position().distance_to(warden.global_position)
+	_by_warden = engaged or far < (WARDEN_NEAR.y if _by_warden else WARDEN_NEAR.x)
+	return _by_warden
+
+
+# False for a side place far behind the ball. `key` keeps the answer steady at the border.
+func worth_turning(at: Vector3, key: String) -> bool:
+	if not at.is_finite() or game.player == null:
+		return true
+	var way: Vector3 = (at - game.player.shown_position()).slide(Vector3.UP)
+	var ahead: Vector3 = game.player.planar_velocity() if game.player.has_method("planar_velocity") else Vector3.ZERO
+	if ahead.length() < PASSED_MPS:
+		ahead = -_projection_camera().global_basis.z.slide(Vector3.UP)
+	var held := _left_behind.has(key)
+	var side := way.normalized().dot(ahead.normalized())
+	if way.length() > (BEHIND_FAR.x if held else BEHIND_FAR.y) and side < (BEHIND if held else -BEHIND):
+		_left_behind[key] = true
+		return false
+	_left_behind.erase(key)
+	return true
+
+
+# The next place to roll to where rock stands between the ball and the Warden. INF: the Warden itself.
+func _goal_stop() -> Vector3:
+	return game.flow.goal_stop() if game.flow.has_method("goal_stop") else Vector3.INF
+
+
+# The one place a fight sends the player to, on the ground. INF: nowhere right now. Null: this fight
+# names none, and its own marks stand.
+func where_now():
+	var warden = game.flow.warden
+	return warden.where_now() if engaged and _stands(warden) and warden.has_method("where_now") else null
+
+
+# A Warden with health left. A beaten one gives the player nothing to hit and nowhere to go.
+static func _stands(warden) -> bool:
+	if not is_instance_valid(warden):
+		return false
+	var left = warden.get("hp")
+	return left == null or float(left) > 0.0
+
+
 func _mount_marks() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var warden = game.flow.warden
-	if objective_id not in MOUNT_ROWS or not is_instance_valid(warden):
+	if objective_id not in MOUNT_ROWS or not _stands(warden):
 		return out
 	var driver = warden.get("mount_driver")
 	if driver == null or not driver.has_method("plate_targets"):
@@ -221,7 +360,18 @@ func _mount_marks() -> Array[Dictionary]:
 func unfinished_sites() -> Array:
 	if game == null or game.world == null or game.world.activities == null:
 		return []
-	return game.world.activities.on_offer()
+	var sites: Array = game.world.activities.on_offer()
+	var release = game.world.warden_release()
+	if release == null:
+		return sites
+	var jobs: Array = release.activity_ids()
+	return sites.filter(func(site): return not jobs.has(String(site.id)))
+
+
+# While a freed one says thank you, no side place calls. What comes at the ball still does.
+func _thanking() -> bool:
+	var rescue = game.world.get("rescue") if game.world != null else null
+	return rescue != null and rescue.thanking()
 
 
 func cage_targets() -> Array[Dictionary]:
@@ -425,15 +575,21 @@ func _glyph(fallback: String) -> String:
 	return Objectives.glyph(objective_id) if objective_id not in ["", "find_activity"] else fallback
 
 
+# The crew's nearest machine. The lamp leaves one only for another that is clearly nearer.
 func _yard_crew() -> Node3D:
 	var gate = game.flow.get("gate")
 	if gate == null or not gate.has_method("yard_crew") or game.player == null:
 		return null
-	return gate.yard_crew(game.player.shown_position())
+	var ball: Vector3 = game.player.shown_position()
+	var nearest: Node3D = gate.yard_crew(ball)
+	if nearest == null or not is_instance_valid(_crew_led) or _crew_led not in gate.crew_alive() \
+			or _crew_led.global_position.distance_to(ball) > nearest.global_position.distance_to(ball) + CREW_GAIN_M:
+		_crew_led = nearest
+	return _crew_led
 
 
 static func view_rect(size: Vector2) -> Rect2:
-	var top := ScreenRegions.rect("toasts", size).end.y + BAND_CLEARANCE
+	var top := ScreenRegions.rect("top", size).end.y + BAND_CLEARANCE
 	var bottom := ScreenRegions.rect("bottom", size).position.y - BAND_CLEARANCE
 	var inset := size.x * SIDE_INSET
 	return Rect2(inset, top, size.x - 2.0 * inset, bottom - top)
@@ -444,7 +600,7 @@ static func view_rect(size: Vector2) -> Rect2:
 static func job_view(size: Vector2, tag: String) -> Rect2:
 	var reach := MARK_MAX * (1.0 + MARK_PULSE) + MARK_STROKE
 	var width := maxf(reach, UiDraw.width(tag, TAG_FONT) * 0.5 + TAG_PAD.x)
-	return mark_view(size).grow_individual(-width, -reach, -width, -reach)
+	return view_rect(size).grow_individual(-width, -reach, -width, -reach)
 
 
 func markers(size: Vector2) -> Array[Dictionary]:
@@ -457,9 +613,14 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var away: Array[Dictionary] = []
 	var groups: Array[Dictionary] = []
 	var next_latched := {}
-	for target in targets():
+	var ball_at: Vector3 = game.player.shown_position()
+	var lit := {}
+	var all := targets()
+	if fighting():
+		all = _one_aim(all, cam, screen, ball_at)
+	for target in all:
 		var at: Vector3 = target["at"]
-		if (target.has("activity") or target["kind"] == "rescue_completed") and at != detour_at:
+		if not (target["kind"] in GOALS or target.has("job_step")):
 			continue
 		var projected := cam.unproject_position(at) if not cam.is_position_behind(at) else Vector2.INF
 		var is_mark := bool(target.get("mark", false))
@@ -478,11 +639,18 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			var half := clampf(cam.unproject_position(at + cam.global_transform.basis.x * MARK_RADIUS_M).distance_to(projected), MARK_MIN, MARK_MAX)
 			var seen := job or in_sight(cam, at)
 			var color := marker_color(target)
-			_group(groups, {"box": Rect2(projected - Vector2(half, half), Vector2(half, half) * 2.0),
+			var strike := fighting() and not target.has("go")
+			if strike:
+				_here_close = BossSpot.too_near(at.distance_to(ball_at), _here_close)
+				half = clampf(half, BossSpot.RADIUS.x, BossSpot.RADIUS.y)
+				projected = _off_ball(projected, half + BossSpot.RIM, cam, ball_at)
+			_group(groups, {"box": Rect2(projected - Vector2(half, half), Vector2(half, half) * 2.0), "here": strike, "ring": strike and not _here_close,
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
-				"tag": String(target.get("tag", "")) if seen else "", "seen": seen, "targets": [target]})
+				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
+		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
+			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at)}
 	_edge_latched = next_latched
-	var room := mark_view(size)
+	var room := view_rect(size)
 	var centre := size * 0.5
 	groups.sort_custom(func(a, b):
 		if a["seen"] != b["seen"]:
@@ -509,9 +677,29 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				away.append_array(group["targets"])
 			continue
 		taken.append(mark_rect(box, tag, under, shift))
-		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift})
+		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false), "ring": group.get("ring", false)})
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
+	if fighting():
+		away.clear()
+		var head := _foe_mark(cam, screen, inner_screen)
+		if not head.is_empty():
+			away.append(head)
+		elif point_out and is_instance_valid(foe):
+			var beside := _head_beside(cam, view, taken, ball_at)
+			if not beside.is_empty():
+				out.append(beside)
+	elif not lit.is_empty():
+		var far := sqrt(lit.m)
+		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
+		if strength > 0.0:
+			# In whole pixels: a lamp that hangs still is not drawn again.
+			var scaled := lamp_scale(far)
+			out.append({"lamp": Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * scaled * 0.5).round(),
+				"strength": snappedf(strength, 0.02), "scale": scaled})
+		away.clear()
+	elif not away.is_empty():
+		away = [_one_lead(away, ball_at)]
 	var slid_now := {}
 	var ball: Vector3 = game.player.shown_position()
 	for target in away:
@@ -520,26 +708,143 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		if cam.is_position_behind(at):
 			var local := cam.global_transform.affine_inverse() * at
 			dir = Vector2(local.x, -local.y)
+			# Straight behind, a hair to either side must not throw the mark across the picture.
+			if target.has("head"):
+				dir = _way_behind(cam, at, dir)
 			if dir.length() < 0.001:
 				dir = Vector2.DOWN
 		else:
 			dir = cam.unproject_position(at) - centre
 		dir = dir.normalized()
 		var near := clampf((ball.distance_to(at) - NEAR) / (FAR - NEAR), 0.0, 1.0)
-		var tip := _on_edge(view, centre, dir)
+		var tip := edge_point(view, centre, dir, corner_rects)
 		var span := lerpf(MAX_SIZE, MIN_SIZE, near)
 		if target.has("job_step"):
 			span = maxf(span, MARK_MIN)
-		var offset := arrow_slide(view, tip, dir, span, taken, float(_slide.get(at, 0.0)))
+		var round_corner := tip != _on_edge(view, centre, dir)
+		var offset := 0.0 if round_corner else arrow_slide(view, tip, dir, span, taken, float(_slide.get(at, 0.0)))
 		slid_now[at] = offset
 		tip += _edge_tangent(view, tip) * offset
 		taken.append(edge_footprint(tip, dir, span))
 		out.append({"at": tip, "dir": dir, "size": span,
-			"color": marker_color(target), "icon": target["icon"]})
+			"color": marker_color(target), "icon": target["icon"], "scale": lamp_scale(ball.distance_to(at))})
 		if target.has("job_step"):
 			out.back()["job_step"] = target.job_step
+		if target.has("head"):
+			out.back()["head"] = target.head
 	_slide = slid_now
 	return out
+
+
+func fighting() -> bool:
+	return engaged or is_instance_valid(foe)
+
+
+# The one thing a fight wants struck or hooked now, as long as it is in the picture.
+func _one_aim(all: Array[Dictionary], cam: Camera3D, screen: Rect2, ball: Vector3) -> Array[Dictionary]:
+	var seen: Array[Dictionary] = []
+	for target in all:
+		if not foe_open and not cam.is_position_behind(target.at) and screen.has_point(cam.unproject_position(target.at)):
+			seen.append(target)
+	if seen.size() > 1:
+		seen = [_one_lead(seen, ball)]
+	return seen
+
+
+func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vector2:
+	if cam.is_position_behind(ball):
+		return at
+	var middle := cam.unproject_position(ball)
+	var room := middle.distance_to(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS)) + reach
+	return at if at.distance_to(middle) >= room else BossSpot.clear_of(at, middle, room)
+
+
+# Where a machine shows itself. A boss that moves about says so, and INF while it wants no mark.
+func _face_of(body: Node3D) -> Vector3:
+	var boss = game.ctx.boss if game.flow.state_name() == "boss" else null
+	if is_instance_valid(boss) and boss.has_method("whereabouts"):
+		return boss.whereabouts()
+	return body.global_position + Vector3.UP * HEAD_LIFT_M
+
+
+# The machine itself, once it has left the picture and until it is well back in it.
+func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
+	if not is_instance_valid(foe):
+		_foe_away = false
+		return {}
+	var at := _face_of(foe)
+	if not at.is_finite():
+		_foe_away = false
+		return {}
+	var seen := not cam.is_position_behind(at) and (inner if _foe_away else screen).has_point(cam.unproject_position(at))
+	_foe_away = not seen
+	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": FoeShapes.head_of(foe)}
+
+
+# The machine's head next to it in the picture, pointing at it: on the first side with room.
+func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3) -> Dictionary:
+	var at := _face_of(foe)
+	if not at.is_finite():
+		return {}
+	var middle := cam.unproject_position(at)
+	var off := clampf(middle.distance_to(cam.unproject_position(at + cam.global_basis.x * BESIDE_M)), BESIDE_PX.x, BESIDE_PX.y)
+	var clear: Array[Rect2] = taken.duplicate()
+	clear.append_array(keep_clear)
+	var first := {}
+	for side: Vector2 in [Vector2.DOWN, Vector2.RIGHT, Vector2.LEFT, Vector2.UP]:
+		var tip := (middle + side * off).round()
+		var disc := tip + side * (HEAD_DISC + HEAD_POINT)
+		var mark := {"at": tip, "dir": -side, "size": MAX_SIZE, "color": Palette.LEDGER_CREAM, "icon": "", "scale": 1.0, "head": FoeShapes.head_of(foe)}
+		if first.is_empty():
+			first = mark
+		if _free(Rect2(disc, Vector2.ZERO).grow(HEAD_DISC), view, clear) and _off_ball(disc, HEAD_DISC, cam, ball) == disc:
+			return mark
+	return first
+
+
+# The way to a machine the lens has passed. Hanging over the player it stays up, whatever way the lens
+# is tilted; else it is behind, and there it is always down.
+func _way_behind(cam: Camera3D, at: Vector3, seen: Vector2) -> Vector2:
+	var off := at - cam.global_position
+	var back := cam.global_basis.z.slide(Vector3.UP).normalized()
+	var behind := maxf(0.0, off.dot(back))
+	_foe_over = off.y > behind * (OVER_UNTIL if _foe_over else OVER_FROM)
+	return Vector2(seen.x, -off.y if _foe_over else maxf(seen.y, 0.0) + cam.global_basis.z.dot(off) * 0.5)
+
+
+# Whether the machine can be seen now. A big one stands behind nothing for long.
+func in_picture(body: Node3D, size: Vector2, behind_rock: bool) -> bool:
+	var cam := _projection_camera()
+	var at := _face_of(body)
+	return at.is_finite() and not cam.is_position_behind(at) and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(at)) \
+		and (not behind_rock or in_sight(cam, at))
+
+
+# Two lamps would be two answers. What is only announced never takes the lamp from the goal.
+func _one_lead(away: Array[Dictionary], ball: Vector3) -> Dictionary:
+	var goals := away.filter(func(target): return target.kind != "event_announced")
+	var from: Array = goals if not goals.is_empty() else away
+	var rolling: Vector3 = game.player.planar_velocity() if game.player.has_method("planar_velocity") else Vector3.ZERO
+	var cost := func(target: Dictionary) -> float:
+		var way: Vector3 = target.at - ball
+		var passed := rolling.length() > PASSED_MPS and rolling.dot(way) < 0.0
+		return way.length() * (PASSED_COST if passed else 1.0)
+	var best: Dictionary = from[0]
+	var held := {}
+	for target in from:
+		if cost.call(target) < cost.call(best):
+			best = target
+		if _latch_key(target) == _lead_kind and target.at.distance_to(_lead_at) < LEAD_STEP_M \
+				and (held.is_empty() or target.at.distance_to(_lead_at) < held.at.distance_to(_lead_at)):
+			held = target
+	var now := float(Engine.get_physics_frames()) / Engine.physics_ticks_per_second
+	if not held.is_empty() and (now - _lead_since < LEAD_S or cost.call(best) > cost.call(held) * LEAD_GAIN):
+		best = held
+	else:
+		_lead_since = now
+	_lead_at = best.at
+	_lead_kind = _latch_key(best)
+	return best
 
 
 static func _latch_key(target: Dictionary) -> String:
@@ -643,13 +948,6 @@ static func _group(groups: Array[Dictionary], mark: Dictionary) -> void:
 	groups.append(mark)
 
 
-static func mark_view(size: Vector2) -> Rect2:
-	var top := ScreenRegions.rect("top", size).end.y + BAND_CLEARANCE
-	var bottom := ScreenRegions.rect("bottom", size).position.y - BAND_CLEARANCE
-	var inset := size.x * SIDE_INSET
-	return Rect2(inset, top, size.x - 2.0 * inset, bottom - top)
-
-
 func drawn_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for marker in _shown:
@@ -742,6 +1040,46 @@ static func marker_color(target: Dictionary) -> Color:
 	return EventKinds.state_color(target["state"]) if target.has("state") else EventKinds.color(target["kind"])
 
 
+# The marks with the goal's lamp on its way along the edge. A lamp that was not at the edge before stands
+# where it belongs from the start.
+func glided(marks: Array[Dictionary], size: Vector2, delta: float) -> Array[Dictionary]:
+	var way := Vector2.ZERO
+	for mark in marks:
+		if not mark.has("at") or mark.has("head"):
+			continue
+		way = mark.dir
+		var left := absf(_lamp_way.angle_to(way)) - GLIDE_RAD_S * delta
+		if _lamp_way == Vector2.ZERO or left <= 0.0:
+			continue
+		way = Vector2.from_angle(rotate_toward(_lamp_way.angle(), way.angle(), GLIDE_RAD_S * delta))
+		var view := view_rect(size)
+		# What it stands aside for at the end comes in softly.
+		var aside: Vector2 = mark.at - edge_point(view, size * 0.5, mark.dir, corner_rects)
+		mark.at = edge_point(view, size * 0.5, way, corner_rects) + aside * maxf(0.0, 1.0 - left / GLIDE_LANDS)
+		mark.dir = way
+	_lamp_way = way
+	return marks
+
+
+# Where the way from the middle meets the edge, or the gauge and the tools before it. `corner` stands in
+# the bottom left, so a turning way slides round it and never jumps.
+static func edge_point(view: Rect2, centre: Vector2, dir: Vector2, corner: Array[Rect2]) -> Vector2:
+	var tip := _on_edge(view, centre, dir)
+	for piece in corner:
+		var right := piece.end.x + CORNER_AIR
+		var top := piece.position.y - CORNER_AIR
+		if tip.x >= right or tip.y <= top:
+			continue
+		var way := tip - centre
+		var share := 0.0
+		if centre.x > right:
+			share = (right - centre.x) / way.x
+		if centre.y < top:
+			share = maxf(share, (top - centre.y) / way.y)
+		tip = centre + way * share
+	return tip
+
+
 static func _on_edge(view: Rect2, centre: Vector2, dir: Vector2) -> Vector2:
 	var reach := INF
 	if dir.x > 0.0001:
@@ -755,6 +1093,38 @@ static func _on_edge(view: Rect2, centre: Vector2, dir: Vector2) -> Vector2:
 	return centre + dir * reach
 
 
+# The mast stands where the job waits, until the fight there has begun.
+func _step_mast(delta: float) -> void:
+	var mast = game.world.get("goal_mast") if game.world != null else null
+	if mast == null:
+		return
+	var at := _job_place()
+	var on_way := _goal_stop().is_finite()
+	if on_way and not game.flow.goal_stop_mast():
+		at = Vector3.INF
+	var place: Dictionary = mast.HANGS.get(String(game.ctx.stages.of(game.run.stage).get("map", "")), {}) if at.is_finite() and not on_way else {}
+	if not place.is_empty():
+		mast.hang_from(place)
+	elif at.is_finite():
+		mast.stand_at(at, game.player.shown_position(), Callable(game.world.terrain, "height"))
+	else:
+		mast.leave()
+	var hung := 0.0 if mast.seen(_projection_camera(), delta) else 1.0
+	_hung = move_toward(_hung, hung, delta / CABLE_S)
+
+
+func _job_place() -> Vector3:
+	var flow = game.flow
+	if not flow.in_play() or engaged or yard_locked or flow.state_name() not in ["stage", "beacon"]:
+		return Vector3.INF
+	var next := _goal_stop()
+	if next.is_finite():
+		return next
+	if flow.sealed and is_instance_valid(flow.warden):
+		return flow.warden.global_position
+	return game.beacon.global_position if game.beacon != null else Vector3.INF
+
+
 var _markers_accum := 0.0
 
 
@@ -762,6 +1132,7 @@ func _process(delta: float) -> void:
 	if game == null:
 		return
 	step_incoming(delta)
+	_step_mast(delta)
 	var combat = game.get("combat")
 	var sh = combat.get("spatial_hash") if combat != null else null
 	var horde_cap = combat.get("HORDE_NEAR_CAP") if combat != null else null
@@ -770,9 +1141,10 @@ func _process(delta: float) -> void:
 		_markers_accum += delta
 		if _markers_accum < 0.064:
 			return
+		delta = _markers_accum
 	_markers_accum = 0.0
 	note_pockets(get_viewport_rect().size)
-	var now := markers(get_viewport_rect().size)
+	var now := glided(markers(get_viewport_rect().size), get_viewport_rect().size, delta)
 	var breathing := false
 	for marker in now:
 		if marker.has("box"):
@@ -791,61 +1163,72 @@ func shown() -> Array:
 
 
 func _draw() -> void:
-	var fleet_fill := UiTokens.hand_fill(UiTokens.Hand.FLEET)
 	for marker in _shown:
+		if marker.has("lamp"):
+			var hook: Vector2 = marker.lamp - Vector2(0.0, LAMP_SIZE.y * marker.scale * 0.45)
+			# Its cable comes out of the sky and ends short of the plates above.
+			var sky := Color(UiDraw.OUTLINE, 0.0)
+			draw_polyline_colors(PackedVector2Array([hook - Vector2(0.0, CABLE), hook]), PackedColorArray([sky, Color(sky, 0.9 * marker.strength)]), 4.0, true)
+			_draw_lamp(marker.lamp, marker.scale, marker.strength)
+			continue
 		if marker.has("box"):
 			_draw_mark(marker)
 			continue
 		var at: Vector2 = marker["at"]
 		var dir: Vector2 = marker["dir"]
-		var s: float = marker["size"]
-		var color := UiTokens.lift_contrast(marker["color"] as Color, fleet_fill, 4.5)
 		var side := Vector2(-dir.y, dir.x)
-		var tip := at
-		var chevron := PackedVector2Array([tip, tip - dir * s + side * s * 0.8, tip - dir * s * 0.55,
-			tip - dir * s - side * s * 0.8])
-		var ring := PackedVector2Array([chevron[0], chevron[1], chevron[2], chevron[3], chevron[0]])
-		draw_polyline(ring, UiDraw.OUTLINE, 4.2, false)
-		draw_colored_polygon(chevron, color)
-		draw_line(chevron[0], chevron[1], color.lightened(0.32), 1.5, false)
-		draw_polyline(ring, UiDraw.OUTLINE, 1.8, false)
-		var icon_at := tip - dir * s * ICON_BACK
-		UiDraw.badge_circle(self, icon_at, s * 0.62, fleet_fill, color)
+		if marker.has("head"):
+			_draw_head(marker.head, at, dir, side)
+			continue
+		var body: Vector2 = at - dir * LAMP_POINT * marker.scale
+		var point := PackedVector2Array([at, at - dir * 20.0 + side * 11.0, at - dir * 20.0 - side * 11.0])
+		draw_polyline(PackedVector2Array([point[0], point[1], point[2], point[0], point[1]]), UiDraw.OUTLINE, 5.0, true)
+		draw_colored_polygon(point, Palette.SODIUM)
+		_draw_lamp(body, marker.scale, 1.0)
 		if marker.has("job_step"):
 			var number := str(marker.job_step)
-			UiDraw.text(self, icon_at.x - UiDraw.width(number, TAG_FONT, true) * 0.5, icon_at.y, number, TAG_FONT, color, true)
-			continue
-		UiDraw.icon(self, Icons.texture(marker["icon"]), Rect2(icon_at - Vector2(s, s) * 0.44, Vector2(s, s) * 0.88),
-			Icons.tint(marker["icon"], color))
+			UiDraw.text(self, body.x + 24.0, body.y, number, TAG_FONT, Palette.LEDGER_CREAM, true)
 
 
+# In steps, so a lamp the ball rolls towards is not drawn again every frame.
+static func lamp_scale(far: float) -> float:
+	return snappedf(lerpf(1.0, LAMP_FAR, smoothstep(LAMP_GROWS.x, LAMP_GROWS.y, far)), 0.05)
+
+
+func _draw_lamp(at: Vector2, scaled: float, strength: float) -> void:
+	var glow := 150.0 * scaled
+	draw_texture_rect(GLOW, Rect2(at - Vector2.ONE * glow * 0.5, Vector2.ONE * glow), false, Color(Palette.SODIUM, 0.6 * strength))
+	var box := LAMP_SIZE * scaled
+	draw_texture_rect(LAMP, Rect2(at - box * 0.5, box), false, Color(1.0, 1.0, 1.0, strength))
+
+
+# Cream on steel, one plate cut to a point: a place is amber, a blow is red, a machine is neither.
+func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2) -> void:
+	var middle := at - dir * (HEAD_DISC + HEAD_POINT)
+	var point := PackedVector2Array([at, middle + dir * HEAD_DISC * 0.5 + side * HEAD_DISC * 0.8, middle + dir * HEAD_DISC * 0.5 - side * HEAD_DISC * 0.8])
+	draw_colored_polygon(point, Palette.LEDGER_CREAM)
+	draw_circle(middle, HEAD_DISC, UiTokens.STEEL_FILL, true, -1.0, true)
+	FoeShapes.draw_on(self, head, middle, HEAD_PX)
+
+
+# Two cream arrowheads pointing down at a place to go to. What to hit now has the ring as well.
 func _draw_mark(marker: Dictionary) -> void:
-	var rogue_fill := UiTokens.hand_fill(UiTokens.Hand.ROGUE)
-	var color: Color = marker["color"]
-	var lifted := UiTokens.lift_contrast(color, rogue_fill, 4.5)
 	var rest: Rect2 = marker["box"]
-	var reach := maxf(rest.size.x, rest.size.y) * 0.5
-	var box := rest.grow(reach * MARK_PULSE * sin(SimClock.display_msec() * 0.001 * TAU * MARK_HZ))
-	var arm := minf(box.size.x, box.size.y) * 0.22
-	for corner in [Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 1.0)]:
-		var tip: Vector2 = box.position + box.size * corner
-		var inward: Vector2 = Vector2(1.0, 1.0) - corner * 2.0
-		var bracket := PackedVector2Array([tip + Vector2(inward.x * arm, 0.0), tip, tip + Vector2(0.0, inward.y * arm)])
-		draw_polyline(bracket, UiDraw.OUTLINE, MARK_STROKE + 4.0)
-		draw_polyline(bracket, color, MARK_STROKE)
+	if marker.here:
+		BossSpot.draw_here(self, rest.get_center(), rest.size.x * 0.5, (marker["color"] as Color).a, 1.0, 1.0 if marker.ring else 0.0)
+		return
+	var ink := Color(Palette.LEDGER_CREAM, (marker["color"] as Color).a)
+	var bob := 0.0 if UiTokens.reduced_motion else 3.0 * sin(SimClock.display_msec() * 0.001 * TAU * MARK_HZ)
+	var half := clampf(rest.size.x * 0.24, 11.0, 18.0)
+	var top := Vector2(rest.get_center().x, rest.position.y - 6.0 + bob)
+	for i in 2:
+		var tip := top - Vector2(0.0, i * half * 0.8)
+		var line := PackedVector2Array([tip + Vector2(-half, -half * 0.72), tip, tip + Vector2(half, -half * 0.72)])
+		draw_polyline(line, Color(UiDraw.OUTLINE, ink.a * 0.8), half * 0.36 + 4.0, true)
+		draw_polyline(line, ink, half * 0.36, true)
 	var tag: String = marker["tag"]
 	if tag == "":
 		return
-	var under: bool = marker.get("under", false)
-	var chip := tag_rect(rest, tag, under, float(marker.get("shift", 0.0)))
-	var stem_x := clampf(rest.get_center().x, chip.position.x + 8.0, chip.end.x - 8.0)
-	var stem := Vector2(stem_x, chip.position.y if under else chip.end.y)
-	var point := -1.0 if under else 1.0
-	var tri := PackedVector2Array([stem + Vector2(-6.0, -point), stem + Vector2(6.0, -point), stem + Vector2(0.0, (TAG_GAP + 2.0) * point)])
-	draw_colored_polygon(tri, rogue_fill)
-	draw_line(tri[0], tri[2], UiDraw.OUTLINE, 3.0, false)
-	draw_line(tri[1], tri[2], UiDraw.OUTLINE, 3.0, false)
-	draw_line(tri[0], tri[2], lifted, 1.4, false)
-	draw_line(tri[1], tri[2], lifted, 1.4, false)
-	UiDraw.pill(self, chip, rogue_fill, lifted)
-	UiDraw.text(self, chip.position.x + TAG_PAD.x, chip.get_center().y, tag, TAG_FONT, lifted)
+	var chip := tag_rect(rest, tag, marker.get("under", false), float(marker.get("shift", 0.0)))
+	UiDraw.steel_plate(self, chip)
+	UiDraw.text(self, chip.position.x + TAG_PAD.x, chip.get_center().y, tag, TAG_FONT, Palette.LEDGER_CREAM)

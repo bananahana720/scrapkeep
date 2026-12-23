@@ -39,13 +39,17 @@ func _run() -> void:
 		var lines := _lines(dir + "/graph.bin")
 		var stones := Rubble.read_stones(dir + "/rubble.bin")
 		var bad := stones.filter(func(stone: Dictionary) -> bool: return stone.size >= FROM_M and not _may_lie(ground, lines, map_id, stone))
-		t.check("%s: big stones stay at a wall's foot and off the lines" % map_id, stones.size() > 1000 and bad.is_empty(),
+		var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
+		# Over open sky the walls have no foot, stones lie only on the few steps of the decks.
+		var in_the_sky: bool = park.has("air")
+		t.check("%s: big stones stay at a wall's foot and off the lines" % map_id, stones.size() > (300 if in_the_sky else 1000) and bad.is_empty(),
 			"%d stones, %d wrong %s" % [stones.size(), bad.size(), bad.slice(0, 2)])
-		var rows: Array = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id)).park_rows
-		var linings := rows.filter(ParkRecipes.lines_ground)
+		var linings: Array = park.park_rows.filter(ParkRecipes.lines_ground)
 		var under := stones.filter(func(stone: Dictionary) -> bool: return _is_under(linings, Vector2(stone.x, stone.z)))
-		t.check("%s: no stone lies under a model that lines the ground" % map_id, not linings.is_empty() and under.is_empty(), "%d models, stones %s" % [linings.size(), under.slice(0, 2)])
-		t.check("%s: a stone under a lining is caught" % map_id, not linings.is_empty() and _is_under(linings, Vector2(linings[0].at[0], linings[0].at[1])))
+		t.check("%s: models line the ground in every park that has one" % map_id, in_the_sky or not linings.is_empty())
+		if not linings.is_empty():
+			t.check("%s: no stone lies under a model that lines the ground" % map_id, under.is_empty(), "%d models, stones %s" % [linings.size(), under.slice(0, 2)])
+			t.check("%s: a stone under a lining is caught" % map_id, _is_under(linings, Vector2(linings[0].at[0], linings[0].at[1])))
 		var big: Array = stones.filter(func(stone: Dictionary) -> bool: return stone.size >= 1.0 and _to_wall(ground, Vector2(stone.x, stone.z)) <= 0.0).slice(0, 200)
 		var moved := 0
 		for stone: Dictionary in big:
@@ -60,7 +64,7 @@ func _run() -> void:
 			stone.y += 0.4
 			if not _may_lie(ground, lines, map_id, stone):
 				lifted += 1
-		t.check("%s: sunk blocks lifted by 0.4 m are caught" % map_id, lifted > 20 and lifted == sunk.size(), "%d of %d" % [lifted, sunk.size()])
+		t.check("%s: sunk blocks lifted by 0.4 m are caught" % map_id, lifted > (5 if in_the_sky else 20) and lifted == sunk.size(), "%d of %d" % [lifted, sunk.size()])
 		var on_line: Vector2 = lines.keys()[0]
 		t.check("%s: a stone on a line is caught" % map_id, not _may_lie(ground, lines, map_id, {"x": on_line.x * LINE_M, "y": 0.0, "z": on_line.y * LINE_M, "size": 1.0, "kind": 0}))
 	quit(t.verdict())

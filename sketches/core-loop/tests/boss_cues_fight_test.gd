@@ -8,7 +8,6 @@ extends SceneTree
 # PLANT --plant-muted-slam -> [the miniboss draws in its slam and shows the weak window on landing]
 # PLANT --plant-close-works -> [the hanging machinery clears the full boss camera arm]
 # PLANT --plant-dark-hive -> [the Warden lights only its own enamel when stagger opens]
-# PLANT --plant-missing-teeth -> [the inward marks follow the socket and remaining plates]
 # PLANT --plant-still-dial -> [the Foreman winds the dial at lens height and releases it on impact]
 # PLANT --plant-orbiting-clock -> [the Foreman dial stays on the mast as the active socket moves]
 
@@ -67,9 +66,6 @@ func _warden() -> void:
 	var plate: StandardMaterial3D = assets.warden_of(hive).materials.ancient_enamel
 	var shared: StandardMaterial3D = assets.material("ancient_enamel")
 	var rest := plate.emission_energy_multiplier
-	var spill := hive.get_node("WardenRing/ChargeSpill") as MeshInstance3D
-	var light := spill.material_override as ShaderMaterial
-	var closed: Vector4 = light.get_shader_parameter("ring")
 	hive.apply_posture_hit({"gain": 100.0})
 	for i in 5:
 		await process_frame
@@ -77,15 +73,6 @@ func _warden() -> void:
 		plate.emission_enabled = false
 	_t.check("the Warden lights only its own enamel when stagger opens",
 		plate != shared and plate.emission_enabled and rest > 0.0 and plate.emission_energy_multiplier > rest)
-	var exposed: Vector4 = light.get_shader_parameter("ring")
-	hive.apply_posture_hit({"shatter": true, "take": 1, "dealt": 1.0})
-	for i in 4:
-		await process_frame
-	if T.plant_active("--plant-missing-teeth"):
-		spill.hide()
-	var broken: Vector4 = light.get_shader_parameter("ring")
-	_t.check("the inward marks follow the socket and remaining plates", spill.is_visible_in_tree() and spill.mesh != null
-		and closed.z == 0.0 and exposed.z == 1.0 and broken.z == 0.0 and broken.x == closed.x - 1.0)
 	hive.queue_free()
 	await process_frame
 

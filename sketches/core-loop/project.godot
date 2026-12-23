@@ -53,6 +53,11 @@ cliff_cut={
 "value": Vector4(0, 0, 0, 0)
 }
 
+tick_crack={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+
 horde_clear_effects={
 "type": "bool",
 "value": false
@@ -77,6 +82,14 @@ world_lava={
 "type": "sampler2D",
 "value": ""
 }
+world_works={
+"type": "sampler2DArray",
+"value": ""
+}
+world_works_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 world_bedding={
 "type": "sampler2D",
 "value": ""
@@ -100,6 +113,10 @@ world_beds={
 world_floor_layers={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
+}
+world_granite={
+"type": "float",
+"value": 0.0
 }
 world_tops={
 "type": "sampler2D",

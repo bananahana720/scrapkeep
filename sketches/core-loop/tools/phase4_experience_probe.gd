@@ -651,7 +651,7 @@ func _routes(game) -> void:
 		{"policies": pays.size(), "live": merged.size(), "sites": site_ids})
 	var enabled := []
 	var defaults := Tuning.new()
-	for key in ["called_shot", "carry_core"]:
+	for key in ["carry_core"]:
 		if defaults.option(key) == "on":
 			enabled.append(key)
 	game.ctx.calm = true
@@ -691,7 +691,7 @@ func _routes(game) -> void:
 				intent.interact_pressed = previous_interact
 		active = (shot.state == "called" and shot.called != "") or (initial != "window" and shot.state == "window")
 		unchanged = not intent.brake_held and velocity.length() > 0.0 and body.linear_velocity == velocity and game.ctx.aim_forward() == look
-	_record("SYS-10", "called_shot_momentum_safe", {"defaults": enabled.size() == 2,
+	_record("SYS-10", "called_shot_momentum_safe", {"defaults": enabled.size() == 1,
 		"no_brake": active, "momentum": active and unchanged}, {"on": enabled, "state": shot.state})
 
 

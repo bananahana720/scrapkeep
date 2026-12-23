@@ -124,6 +124,8 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	warden.collision_layer = 0
 	warden.collision_mask = 0
 	warden.set_physics_process(false)
+	# Nothing on its body gives way. What to hit lies on the floor and is lit there.
+	warden.set_meta("guardless", true)
 	_seat()
 	_phases = FightPhases.new(BOSS_ID, 4, BOSS_ID, ctx.events)
 	_phases.enter(1, 0.0)
@@ -231,8 +233,6 @@ func _physics_process(delta: float) -> void:
 	_slam = Vector3.INF
 	_sieve.pose(floors, _top() - _center.y, _gaze())
 	_breathe(delta)
-	# The bar beside the floors' pips fills with the work done on this one.
-	warden.posture_model().posture = minf(floors.floor_share(), 0.99) * BossPosture.FULL
 	ctx.flow.boss_plating = live_plating()
 	_publish_posture()
 
@@ -762,7 +762,8 @@ func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
 
 func _warden_spec() -> Dictionary:
 	var spec := super()
-	spec["posture_ring"] = false
+	# The plate breaks the piece of this floor as far as the work on it has gone.
+	spec["tally"] = func() -> Dictionary: return {"left": 1.0 - minf(floors.floor_share(), 0.99), "of": 1}
 	spec["posture_gate"] = func() -> bool: return true
 	spec["charge_allowed"] = func() -> bool: return false
 	spec["monster_heft"] = MonsterHeft.waking_threshold()
