@@ -165,7 +165,7 @@ func _check_basalt(scenery: Node3D, sites: ParkSites) -> int:
 	return collision_nodes + _check_basalt_cliffs(scenery, sites)
 
 
-# A cliff piece stands on the floor before its cliff and has closed solids, as wide as the drawn rock.
+# A cliff piece or a free stand is on its floor and has closed solids, as wide as the drawn rock.
 func _check_basalt_cliffs(scenery: Node3D, sites: ParkSites) -> int:
 	var holder := scenery.get_node_or_null("BasaltCliffs")
 	var rows: Array = DigScenery.BASALT_CLIFFS
@@ -177,7 +177,8 @@ func _check_basalt_cliffs(scenery: Node3D, sites: ParkSites) -> int:
 		var solids := piece.find_children("*", "CollisionShape3D", true, false)
 		var views := piece.find_children("*", "MeshInstance3D", true, false)
 		_t.check("basalt cliff %d stands on the floor before it" % i, absf(piece.position.y - sites.height(rows[i].floor)) < 0.01)
-		var fits: bool = solids.size() >= 1 and views.size() == 2
+		var far := views.filter(func(view: Node) -> bool: return String(view.name).ends_with("_far")).size()
+		var fits: bool = solids.size() >= 1 and far >= 1 and views.size() == 2 * far
 		if fits:
 			var solid := AABB()
 			for hull: CollisionShape3D in solids:

@@ -1670,8 +1670,8 @@ const BASALT_COLUMN_BOUNDS := {
 
 
 static func malpais_basalt_specs() -> Array:
-	# 20 packed columnar basalt wall/corner/end sections arranged in 7 cohesive lava-flow stands
-	# (drop_west, drop_east, bend_mouth, west_outer, lower_bend_west, lower_bend_east, tube_exit).
+	# 16 packed columnar basalt wall/corner/end sections arranged in 6 cohesive lava-flow stands
+	# (drop_west, drop_east, bend_mouth, lower_bend_west, lower_bend_east, tube_exit).
 	# Every stand leans one way with the cooling flow, faces its stepped front (+Z local) toward the road,
 	# and clears every driving line, corkscrew hill, mouth, great-room landing, curved catch wall, lift, zip, and crosscut.
 	return [
@@ -1705,20 +1705,7 @@ static func malpais_basalt_specs() -> Array:
 		{"stand": "bend_mouth", "kind": "wall_c", "at": Vector2(-86.0, -394.0), "yaw": -0.14, "scale": 1.0,
 			"lean_axis": Vector3(0.0, 0.0, -1.0), "lean_rad": 0.07,
 			"fallen": [[Vector2(0.4, 4.3), 2.4, "fallen_c"]]},
-		# Stand D (3): west outer rock flank (clear of great room landing x -45..62, z -96..75 & west_gallery)
-		{"stand": "west_outer", "kind": "wall_b", "at": Vector2(-118.0, -22.0), "yaw": 1.48, "scale": 1.0,
-			"lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.06,
-			"fallen": [[Vector2(4.6, 1.0), 0.6, "fallen_b"]]},
-		{"stand": "west_outer", "kind": "corner_a", "at": Vector2(-110.0, 6.0), "yaw": 0.92, "scale": 1.0,
-			"lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.06,
-			"fallen": [[Vector2(5.2, 3.0), 1.8, "fallen_a"]]},
-		{"stand": "west_outer", "kind": "end_a", "at": Vector2(-118.0, 28.0), "yaw": 1.54, "scale": 1.0,
-			"lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.06,
-			"fallen": [[Vector2(4.2, -1.4), 2.2, "fallen_c"]]},
-		# Stand E (3): lower bend west outer wall (clear of main_tube_lower & crosscut_drift)
-		{"stand": "lower_bend_west", "kind": "wall_a", "at": Vector2(-114.0, 62.0), "yaw": 1.65, "scale": 1.0,
-			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
-			"fallen": [[Vector2(4.5, 0.8), 1.2, "fallen_a"]]},
+		# Stand E (2): lower bend west outer wall (clear of main_tube_lower & crosscut_drift)
 		{"stand": "lower_bend_west", "kind": "wall_b", "at": Vector2(-111.0, 90.0), "yaw": 1.45, "scale": 1.0,
 			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
 			"fallen": [[Vector2(4.8, -2.2), 2.5, "fallen_b"]]},
@@ -1753,6 +1740,9 @@ const BASALT_CLIFFS := [
 	# The end of the corkscrew's hill (row corkscrew_hill_west), west of the way out into the great room.
 	# Far enough out that the hill's face stays behind the second row of columns.
 	{"kind": "basalt_cliff_a", "at": Vector2(-26.6, -100.6), "floor": Vector2(-26.6, -97.0), "yaw": 0.0},
+	# Two free stands in the west of the great room. A ball rolls round each, and between them over 40 m of open floor.
+	{"kind": "basalt_stand_a", "at": Vector2(-116.0, -20.0), "floor": Vector2(-116.0, -20.0), "yaw": 1.4},
+	{"kind": "basalt_stand_a", "at": Vector2(-114.0, 47.0), "floor": Vector2(-114.0, 47.0), "yaw": 1.85},
 ]
 
 

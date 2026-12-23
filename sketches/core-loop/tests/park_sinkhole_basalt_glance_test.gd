@@ -55,11 +55,17 @@ func _run() -> void:
 		Vector2(-40.2, 139.1), Vector2(1.3, 152.1), Vector2(42.9, 164.3), Vector2(73.1, 191.6),
 		Vector2(78.5, 231.4), Vector2(56.2, 264.9), Vector2(22.1, 286.3), Vector2(0, 305),
 	]
+	var places: Array[Vector2] = []
+	for spec: Dictionary in specs:
+		places.append(spec["at"])
+	for row: Dictionary in DigScenery.BASALT_CLIFFS:
+		if String(row.kind).begins_with("basalt_stand"):
+			places.append(row.at)
 	var closest := INF
 	var closest_id := -1
 	var blocked_zone := ""
-	for i in specs.size():
-		var p: Vector2 = specs[i]["at"]
+	for i in places.size():
+		var p := places[i]
 		for k in range(main_pts.size() - 1):
 			var d := _dist_seg(p, main_pts[k], main_pts[k + 1])
 			if d < closest:
@@ -142,12 +148,15 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# A ball that meets a cliff of single columns at 10 degrees runs along its whole length and keeps its speed.
+# A ball that meets a cliff or a stand of single columns at 10 degrees runs along its whole length and keeps its speed.
 func _glide_along_cliffs(world: Node3D) -> void:
+	var kinds := {}
 	for row: Dictionary in DigScenery.BASALT_CLIFFS:
-		var kind := String(row.kind)
+		kinds[String(row.kind)] = true
+	for kind: String in kinds:
 		var piece := (load(DigScenery.BASALT_COLUMN_DIR + kind + ".glb") as PackedScene).instantiate() as Node3D
 		piece.add_child(DigScenery.basalt_cliff_solid(piece, kind))
+		var front := (piece.find_child(kind, true, false) as MeshInstance3D).mesh.get_aabb().end.z
 		world.add_child(piece)
 		await physics_frame
 		await physics_frame
@@ -158,7 +167,7 @@ func _glide_along_cliffs(world: Node3D) -> void:
 			var ball := Player.new()
 			world.add_child(ball)
 			var heading := Vector3(way * cos(deg_to_rad(10.0)), 0.0, -sin(deg_to_rad(10.0)))
-			var start := Vector3(-way * 4.0, Tuning.RADIUS + 0.05, 6.4) - heading * 8.0
+			var start := Vector3(-way * 4.0, Tuning.RADIUS + 0.05, front + 1.3) - heading * 8.0
 			ball.setup(Tuning.new(), events, start)
 			ball.source = Intent.Scripted.new()
 			ball.mass_of = func(): return run.mass
@@ -178,8 +187,8 @@ func _glide_along_cliffs(world: Node3D) -> void:
 					break
 			var end := ball.shown_position()
 			t.check("%s: 20 m/s at 10 degrees glides past, heading %+.0f" % [kind, way],
-				end.x * way > 11.0 and nearest < 6.2 and least >= 16.0 and high < 3.0,
-				"slowest %.1f m/s, highest %.1f m, nearest z %.2f, end %s" % [least, high, nearest, end.snapped(Vector3.ONE * 0.1)])
+				end.x * way > 11.0 and nearest < front + 1.1 and least >= 16.0 and high < 3.0,
+				"slowest %.1f m/s, highest %.1f m, nearest %.2f m before the stumps, end %s" % [least, high, nearest - front, end.snapped(Vector3.ONE * 0.1)])
 			ball.queue_free()
 			events.queue_free()
 			await process_frame

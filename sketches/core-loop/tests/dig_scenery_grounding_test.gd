@@ -129,6 +129,20 @@ func _check_stage(stage: int) -> void:
 			if worst > MAX_AIR_M:
 				bad.append("BasaltColumnWalls@%s air=%.2fm" % [_xz(xf.origin), worst])
 
+	# A free stand reaches 0.6 m into the floor, all round.
+	var stands := scenery.get_node_or_null("BasaltCliffs")
+	if stands != null:
+		for stand: Node3D in stands.get_children():
+			if not String(stand.name).contains("basalt_stand"):
+				continue
+			checked += 1
+			var worst := -INF
+			for off: Vector3 in [Vector3(-10, -0.6, 0), Vector3(10, -0.6, 0), Vector3(-5, -0.6, 5.5), Vector3(5, -0.6, 5.5), Vector3(-5, -0.6, -5.5), Vector3(5, -0.6, -5.5)]:
+				var foot := stand.transform * off
+				worst = maxf(worst, foot.y - float(ground_h.call(foot.x, foot.z)))
+			if worst > MAX_AIR_M:
+				bad.append("BasaltCliffs/%s@%s air=%.2fm" % [stand.name, _xz(stand.position), worst])
+
 	var gantries := scenery.get_node_or_null("PitSwingGantries")
 	if gantries != null:
 		for g: Node3D in gantries.get_children():
