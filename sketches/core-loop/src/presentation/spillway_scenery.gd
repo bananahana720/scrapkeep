@@ -79,6 +79,9 @@ const WATER_SURFACES := {
 const HIDDEN_DRAPE_MESHES := {
 	"dam_the_eye": ["dam_the_eye", "dam_the_eye_detail1", "dam_the_eye_detail2"],
 }
+# Draped concrete decks lifted slightly (<= 0.3 m) to clear Terrain3D's finer grid, with ragged sand over edges.
+const SANDED_DRAPE_LIFT_M := 0.18
+const SANDED_DRAPE_RECIPES := ["dam_spillway_tunnel"]
 # Detail shells that keep their authored vertex colours (e.g. timber ties and concrete rail bed on a sandstone ridge).
 const KEEP_DETAIL_PAINT := ["dam_incline_spine_detail1"]
 # The general enamel slot covers everything from canyon fins to ceramic flumes.
@@ -118,6 +121,8 @@ const EXPOSED_FACES := {
 	"liner_wasteway_chute": LINER,
 	"half_pipe_concrete": LINER,
 	"weir_apron": preload("res://assets/park/weir_apron.tres"),
+	"dam_spillway_tunnel": preload("res://assets/park/weir_apron.tres"),
+	"dam_cliff_rooms_west": SANDSTONE,
 	"flume_intake_16": CONDUIT,
 	"flume_reach_120": CONDUIT,
 	"flume_siphon_span": CONDUIT,
@@ -742,6 +747,8 @@ static func _dress_park_row_node(row_node: Node) -> void:
 		if String(view.name) in hidden_meshes:
 			view.visible = false
 			continue
+		if String(view.name) == "dam_spillway_tunnel_arch":
+			continue
 		if String(view.name) in KEEP_DETAIL_PAINT:
 			# Match the parent drape's skin_lift so ties, rails and concrete edge stay above the rock skin.
 			view.position.y += 0.075
@@ -762,6 +769,11 @@ static func _dress_park_row_node(row_node: Node) -> void:
 				if face == SANDSTONE and slot == "enamel":
 					# Leave room for the terrain's finer triangles between baked samples.
 					view.set_instance_shader_parameter(&"skin_lift", 0.065)
+				if recipe in SANDED_DRAPE_RECIPES and String(view.name) in [recipe, recipe + "_detail1", recipe + "_detail2"]:
+					var ext := view.mesh.get_aabb().size * 0.5
+					view.set_instance_shader_parameter(&"skin_lift", SANDED_DRAPE_LIFT_M)
+					view.set_instance_shader_parameter(&"slab_half_m", Vector2(maxf(4.0, ext.x), maxf(4.0, ext.z)))
+					view.set_instance_shader_parameter(&"slope_drift", 1.0)
 				if pool != null and (finish == DECK or finish == SANDSTONE):
 					pool.reflect_on(view, finish == DECK)
 				if WATER_SURFACES.has(recipe):
