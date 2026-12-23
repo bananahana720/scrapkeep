@@ -12,6 +12,8 @@ const Synergies := preload("res://src/build/synergies.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const RingRows := preload("res://src/core/ring_rows.gd")
 const Accretion := preload("res://src/build/accretion.gd")
+const Relics := preload("res://src/build/relics.gd")
+const RelicShapes := preload("res://src/build/relic_shapes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -50,6 +52,8 @@ const BOLT := [Vector2(0.18, 0.8), Vector2(-0.5, -0.1), Vector2(-0.06, -0.1), Ve
 const HEART_SHAPE := [Vector2(0.0, -0.5), Vector2(0.5, 0.08), Vector2(0.5, 0.3), Vector2(0.38, 0.45), Vector2(0.2, 0.45), Vector2(0.0, 0.25),
 	Vector2(-0.2, 0.45), Vector2(-0.38, 0.45), Vector2(-0.5, 0.3), Vector2(-0.5, 0.08)]
 const HIT_SPEED := 7.0
+const DEAR_TURN := 0.5
+const DEAR_TURN_RATE := 0.7
 const SWEEP_MAX_M := 8.0
 const SWING_G := 22.0
 const SWING_DAMP := 0.9
@@ -101,6 +105,7 @@ class Hook extends Node3D:
 	var holes: Array[MeshInstance3D] = []
 	var lit := -1
 	var nag := 0.0
+	var age := 0.0
 	var tilt := Vector2.ZERO
 	var spin := Vector2.ZERO
 	var hoist := 0.0
@@ -160,6 +165,7 @@ var _last := Vector3.INF
 var _gold: StandardMaterial3D
 var _dark: StandardMaterial3D
 var _cream: StandardMaterial3D
+var _worn: StandardMaterial3D
 var _dull: StandardMaterial3D
 var _frame: StandardMaterial3D
 var _mint: StandardMaterial3D
@@ -177,6 +183,7 @@ func setup(ctx_ref) -> void:
 	_dark = Palette.solid(Palette.CHARCOAL, 0.0, false)
 	_dull = Palette.solid(Palette.SLATE, 0.0, false)
 	_cream = Palette.solid(Palette.LEDGER_CREAM, 0.35, false)
+	_worn = Palette.solid(Palette.LEDGER_CREAM.lerp(Palette.CHARCOAL, METAL["dirt"]))
 	_frame = Palette.solid(Palette.VERDIGRIS)
 	_mint = Palette.solid(MINT, 0.6, false)
 	_red = Palette.solid(HEART, 0.5, false)
@@ -634,6 +641,10 @@ func _battery() -> Node3D:
 func _shape(row: Dictionary) -> Node3D:
 	if row["id"] in Items.CELLS:
 		return _battery()
+	if row["kind"] == DEAR:
+		var own := RelicShapes.build(Relics.relic_of(row["id"]), _metal(_gold, 1.0, 0.0), _worn, _metal(_dull, 1.0, 0.0))
+		if own != null:
+			return own
 	if Parts.has(row["id"]):
 		return _show_piece(row["id"], PART_M)
 	var patch := Node3D.new()
@@ -890,6 +901,10 @@ func _swing(hook: Hook, delta: float) -> void:
 	hook.rotation = Vector3(-hook.tilt.y, 0.0, hook.tilt.x)
 	hook.hoist = move_toward(hook.hoist, 0.0 if hook.open or hook.keeps else 1.0, delta / HOIST_S)
 	hook.position.y = HOIST_M * smoothstep(0.0, 1.0, hook.hoist)
+	if hook.row["kind"] == DEAR and hook.part != null and not MotionPrefs.reduced_motion:
+		# To and fro, never all the way round: seen from the side a pair would be one.
+		hook.age += delta
+		hook.part.rotation.y = sin(hook.age * DEAR_TURN_RATE) * DEAR_TURN
 	if hook.nag > 0.0:
 		hook.nag = maxf(0.0, hook.nag - delta)
 		var wide := smoothstep(0.0, 0.3, hook.nag) * (1.0 + 0.15 * sin(hook.nag * 40.0) * (0.0 if MotionPrefs.reduced_motion else 1.0))

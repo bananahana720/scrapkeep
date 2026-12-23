@@ -4,6 +4,8 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RingRows := preload("res://src/core/ring_rows.gd")
 const HookRacks := preload("res://src/build/hook_racks.gd")
+const Relics := preload("res://src/build/relics.gd")
+const RelicShapes := preload("res://src/build/relic_shapes.gd")
 const Util := preload("res://tools/alpha_gate/probe_util.gd")
 
 # Rolls the ball through one hook at 60, 90 and 120 Hz and prints one measured row per case: the speed in the last
@@ -117,6 +119,7 @@ func _physics_process(_delta: float) -> bool:
 			if _wait == Engine.physics_ticks_per_second * 2:
 				_judge_turn()
 				_judge_tags()
+				_judge_shapes()
 				_judge_trade()
 				return _finish()
 	return false
@@ -298,6 +301,29 @@ func _judge_tags() -> void:
 	_report("two parts of one shape never hang side by side", stocks.size() > 30 and cells == 60 and twins.is_empty(), "%d racks, %d different, %d with a cell, alike: %s" % [pairs, stocks.size(), cells, str(twins)])
 	_game.run.run_seed_override = null
 	_report("nothing worse hangs for a full place", not hung.is_empty() and hung.all(func(row: Array) -> bool: return row[1]), "%d swaps in 60 racks: %s" % [hung.size(), str(hung.slice(0, 4))])
+
+
+# A dear piece with a shape of its own hangs as that shape, does not glow, and stays between the posts to the end of its swing.
+func _judge_shapes() -> void:
+	var stray: Array = RelicShapes.SHAPES.keys().filter(func(id: String) -> bool: return not Relics.has(id))
+	_report("every shape belongs to a relic", stray.is_empty(), str(stray))
+	for id: String in RelicShapes.SHAPES:
+		_racks.clear()
+		var rack = _racks.hang_dear(_game.ctx.terrain.drop_point(AT.x, AT.y, 0.0), Vector3(0.0, 0.0, 1.0), Relics.part_of(id), 1)
+		var part := rack.hooks[0].part as MeshInstance3D
+		var skins := part.mesh.get_surface_count() if part != null else 0
+		var glows := 0
+		var wide := 0.0
+		var low := 0.0
+		var high := 0.0
+		for i in skins:
+			glows += int((part.mesh.surface_get_material(i) as StandardMaterial3D).emission_enabled)
+		for at: Vector3 in part.mesh.get_faces() if skins > 0 else PackedVector3Array():
+			low = minf(low, at.y)
+			high = maxf(high, at.y)
+			wide = maxf(wide, Vector2(at.x, at.z).length())
+		_report("%s hangs as itself, without a glow, clear of posts, tag and ground" % id, skins == 3 and glows == 0 and wide > 1.0 and wide < HookRacks.POST_ROOM - 0.3
+			and high < HookRacks.ROPE + HookRacks.TAG_Y - HookRacks.TAG.y * 0.5 and HookRacks.BEAM_Y - HookRacks.ROPE + low > 0.0, "%d materials, %d glow, %.2f m to the side, %.2f to %.2f m" % [skins, glows, wide, low, high])
 
 
 # The outline a piece shows on its hook.
