@@ -7,17 +7,19 @@ export function walkEntries(
   { baseDir = directory, skipHidden = false, skipDir = null } = {},
 ) {
   const entries = [];
-  if (!existsSync(directory)) return entries;
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    if (skipHidden && entry.name.startsWith(".")) continue;
-    const full = path.join(directory, entry.name);
-    const rel = path.relative(baseDir, full).split(path.sep).join("/");
-    const isDir = entry.isDirectory();
-    if (isDir && skipDir?.(rel, entry.name)) continue;
-    entries.push({ rel, full, dir: isDir });
-    if (isDir) {
-      entries.push(...walkEntries(full, { baseDir, skipHidden, skipDir }));
+  const walk = (dir, relDir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (skipHidden && entry.name.startsWith(".")) continue;
+      const full = path.join(dir, entry.name);
+      const rel = relDir ? `${relDir}/${entry.name}` : entry.name;
+      const isDir = entry.isDirectory();
+      if (isDir && skipDir?.(rel, entry.name)) continue;
+      entries.push({ rel, full, dir: isDir });
+      if (isDir) walk(full, rel);
     }
+  };
+  if (existsSync(directory)) {
+    walk(directory, path.relative(baseDir, directory).split(path.sep).join("/"));
   }
   return entries;
 }
