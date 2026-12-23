@@ -7,11 +7,11 @@ extends Node
 const Iron := preload("res://src/presentation/riveted_iron.gd")
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 
-const FADE_S := 0.12
+const FADE_S := 0.08
 ## It opens while the lens still has this far to go to the wall's outer side, and closes once it is this far in again.
 ## The outside is out of sight at both, so neither is ever seen to happen.
-const OPENS_M := 1.0
-const CLOSES_M := 2.0
+const OPENS_M := 1.5
+const CLOSES_M := 2.5
 ## A ball gets in within this height over the plate, and stays in up to the greater one: it may hop.
 const ENTERS_M := 2.5
 const LEAVES_M := 8.0

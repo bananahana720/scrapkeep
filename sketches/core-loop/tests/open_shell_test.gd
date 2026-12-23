@@ -108,7 +108,7 @@ func _leaves() -> void:
 func _border() -> void:
 	for limit: float in [-OpenShell.OPENS_M, -OpenShell.CLOSES_M]:
 		var turns := _turns(limit, 0.3)
-		_t.check("a lens swaying at %.0f m turns it at most once" % limit, turns <= 1, str(turns))
+		_t.check("a lens swaying at %.1f m turns it at most once" % limit, turns <= 1, str(turns))
 	var turns := _turns(-1.5, 1.5)
 	_t.check("planted: a lens swaying past both limits turns it each time", turns > 6, str(turns))
 
@@ -133,4 +133,4 @@ func _clocks() -> void:
 		while shell.open < 1.0 and seconds < 1.0:
 			shell.look(lens, _ball(), 1.0 / hz)
 			seconds += 1.0 / hz
-		_t.check("at %d Hz it is open within 0.15 s" % hz, seconds <= 0.15, "%.3f s" % seconds)
+		_t.check("at %d Hz it is open within 0.1 s" % hz, seconds <= 0.1, "%.3f s" % seconds)

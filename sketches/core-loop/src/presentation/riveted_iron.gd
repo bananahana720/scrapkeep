@@ -40,6 +40,8 @@ var index := PackedInt32Array()
 var daylight := 1.0
 ## 1 where the water on a ridden face covers the whole plate.
 var sheet := 0.0
+## Whether what is piled up next hangs outside a channel, as `shell` marks it.
+var outside := false
 
 var _dice: RandomNumberGenerator
 
@@ -114,7 +116,7 @@ func point(p: Vector3, n: Vector3, along: Vector3, across: Vector3, uv: Vector2,
 	tangent.append(1.0 if n.cross(along).dot(across) > 0.0 else -1.0)
 	place.append(uv)
 	size.append(of)
-	plate.append(look)
+	plate.append(shell(look) if outside and look.g < SHELL / 8.0 else look)
 	return at.size() - 1
 
 

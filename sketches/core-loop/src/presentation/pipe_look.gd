@@ -415,6 +415,7 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 			pile.daylight = _daylight(path[first].at + Vector3.UP)
 		skin.sheet = float(row.get("sheet", false))
 		_course(skin, iron, path, lanes, c, first, last, gone, ground)
+		iron.outside = true
 		_rib(iron, path[first], gone)
 		if c == courses - 1:
 			_rib(iron, path[last], gone)
@@ -431,6 +432,7 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 				_edge_girders(iron, path[first], next)
 			else:
 				_truss_bay(iron, path[first], next, ground)
+		iron.outside = false
 		if (c + 1) % CHUNK == 0 or c == courses - 1:
 			skin.show(self)
 			iron.show(self, IRON_RANGE_M)

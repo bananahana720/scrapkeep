@@ -116,22 +116,22 @@ bool stood_aside(vec3 at, vec2 pixel) {
 	return gone > fract(52.982 * fract(dot(pixel, vec2(0.06711, 0.00584))));
 }
 
-// Of an open channel's outside, what is nearer than the ball and turned away from it is gone. The top of the lip is no
-// part of it and stays, so the wall's line is still read.
-bool shell_cut(vec3 eye, vec3 normal, mat4 view, vec2 pixel) {
-	vec3 ball = (view * vec4(horde_sight_ball.xyz, 1.0)).xyz;
-	if (shell_open <= 0.0 || horde_sight_ball.w <= 0.0 || ball.z >= -0.1 || dot(ball - eye, normal) > -0.4 * horde_sight_ball.w) {
+// Of an open channel's outside, plates, ribs and girders alike, what is nearer than the ball is gone. The top of the lip
+// stays, so the wall's line is still read, but for the stretch that would brush the lens.
+bool shell_cut(bool shell, vec3 eye, mat4 view, vec2 pixel) {
+	float ball_z = (view * vec4(horde_sight_ball.xyz, 1.0)).z;
+	if (shell_open <= 0.0 || horde_sight_ball.w <= 0.0 || ball_z >= -0.1) {
 		return false;
 	}
-	float gone = shell_open * (1.0 - smoothstep(0.88, 1.15, eye.z / ball.z));
-	return gone > fract(52.982 * fract(dot(pixel, vec2(0.06711, 0.00584))));
+	float near = shell ? 1.0 - smoothstep(0.88, 1.15, eye.z / ball_z) : 1.0 - smoothstep(1.5, 3.5, -eye.z);
+	return shell_open * near > fract(52.982 * fract(dot(pixel, vec2(0.06711, 0.00584))));
 }
 
 void fragment() {
 	int mode = int(round(plate.g * 8.0));
 	bool shell = mode >= SHELL;
 	mode -= shell ? SHELL : 0;
-	if (!IN_SHADOW_PASS && (shell && shell_cut(VERTEX, NORMAL, VIEW_MATRIX, FRAGCOORD.xy) || chase_cut_ridden(VERTEX, NORMAL, VIEW_MATRIX, FRAGCOORD.xy)
+	if (!IN_SHADOW_PASS && (way.z < 0.5 && shell_cut(shell, VERTEX, VIEW_MATRIX, FRAGCOORD.xy) || chase_cut_ridden(VERTEX, NORMAL, VIEW_MATRIX, FRAGCOORD.xy)
 			|| stood_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy))) {
 		discard;
 	}
