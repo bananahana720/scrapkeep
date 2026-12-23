@@ -497,7 +497,8 @@
    "carry": {"from": [128, 222], "lip": [127, 301], "mps": 34, "toss_mps": 8}}
  ],
  "crew_rows": [
-  {"id": "headworks_crew", "kind": "lobber", "yaw_deg": 0, "stand": [[128, -378], [128, -371], [128, -364]]}
+  {"id": "headworks_crew", "kind": "lobber", "yaw_deg": 0, "stand": [[128, -378], [128, -371], [128, -364]]},
+  {"id": "bank_crew", "kind": "lobber", "yaw_deg": 0, "stand": [[72.5, -160], [72, -153], [71.5, -146]]}
  ],
  "hung_rows": [
   {"id": "slope_line_1", "at": [114, 250], "yaw_deg": 0, "span": 42, "kind": "chaser", "up_m": 1.9, "slides": 11, "beat": 0.0},
@@ -507,7 +508,7 @@
   {"id": "dam_camp_crates", "tier": 1, "at": [49.0, 123.94, -333.0], "size": [1.4, 1.0, 1.4], "yaw_deg": 0.0},
   {"id": "dam_camp_jersey", "tier": 3, "at": [34.0, 124.73, -333.0], "size": [3.6, 2.6, 1.1], "yaw_deg": 0.0},
   {"id": "dam_relay_drums", "tier": 1, "at": [44.0, 120.51, -264.0], "size": [1.2, 1.1, 1.2], "yaw_deg": 0.0},
-  {"id": "dam_relay_shanty", "tier": 2, "at": [-36.0, 107.75, 28.0], "size": [2.8, 2.4, 2.4], "yaw_deg": 0.0},
+  {"id": "dam_relay_shanty", "tier": 2, "at": [-36.0, 108.43, 12.0], "size": [2.8, 2.4, 2.4], "yaw_deg": 0.0},
   {"id": "dam_relay_wall", "tier": 3, "at": [-11.0, 124.62, -331.0], "size": [3.6, 2.6, 1.1], "yaw_deg": 0.0},
   {"id": "dam_shelf_yard_crates", "tier": 1, "at": [24.0, 123.26, -320.0], "size": [1.4, 1.0, 1.4], "yaw_deg": 0.0},
   {"id": "dam_shelf_yard_barricade", "tier": 2, "at": [92.0, 123.29, -308.0], "size": [3.2, 2.2, 0.9], "yaw_deg": 90.0},
