@@ -55,6 +55,7 @@ const HANG := 2.5
 # A knock swings the wheel under its hinge toward the way that winds, like a struck bell.
 const KICK := deg_to_rad(56.0)
 const KICK_TIME := 0.62
+const WHISTLES := 2
 const DROOP := SEATED + ARM_ABOVE_LIP - HANG * HANDLE_SIZE - Driver.REST_HEIGHT / SIZE
 const GateView := preload("res://src/presentation/flume_gate_view.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
@@ -73,6 +74,7 @@ const LAMP := [preload(PUMP + "lamp.glb"), preload(PUMP + "lamp_lod60.glb")]
 var _iron := _paint("34444a")
 var _grip := _paint("ffe375", 0.58)
 var _hot := _paint("ffb02e", 0.85)
+var _danger := _paint(Palette.HAZARD.to_html(false), 0.85)
 var _steel: BaseMaterial3D
 var _rig := Node3D.new()
 var _lid := Node3D.new()
@@ -117,6 +119,7 @@ var _clear_for: Dictionary[MeshInstance3D, float] = {}
 var _far_for: Dictionary[MeshInstance3D, float] = {}
 var _note := 0
 var _note_at := 0.0
+var _whistled := 0
 var _ended := false
 var _quiet: AudioEffectAmplify
 
@@ -297,8 +300,9 @@ func pose(w, driver) -> void:
 	# The wheel goes dark while it is swung the way that winds nothing, while no hook can take it, and while a mouth stands
 	# open: then the mouth is the place to go.
 	var dead: bool = swing.jammed or _kick < KICK_TIME or not w.harpoon_anchor or w.staggered()
-	_ring.material_override = _hot if swing.ready() else (_iron if dead else null)
+	_ring.material_override = _danger if swing.parting() > 0.0 else (_hot if swing.ready() else (_iron if dead else null))
 	_ring_in(driver)
+	_part(driver)
 	_pose_mark(w, pressure)
 	_flood.pose(pressure, driver.clock)
 	if camera != null:
@@ -319,6 +323,16 @@ func _ring_in(driver) -> void:
 		_note_at = driver.clock + lerpf(0.16, 0.06, near)
 		_play("ride_cable_clink", _horns[driver.booms.live].global_position, 0.72 + note * 0.05 + near * 0.9, 3.0 + near * 7.0)
 	_note = note
+
+
+# About to blow: the danger whistle twice, an octave up where the music leaves room, and steam from the wheel. It is heard
+# at the ball, since the wheel is out of the picture by then. Whoever lets go hears no second one.
+func _part(driver) -> void:
+	var whistles := ceili(driver.swing.parting() * WHISTLES)
+	if whistles > _whistled:
+		_play("threat_whistle", _ball.shown_position(), 2.0, 8.0)
+		FxLibrary.burst(self, "steam_jet", driver.grip_point(), 6)
+	_whistled = whistles
 
 
 # The live horn's cap lifts as it is wound up and is flung back once it is open. Steam leaves its mouth.

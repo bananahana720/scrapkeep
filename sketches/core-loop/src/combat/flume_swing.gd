@@ -7,7 +7,8 @@ const FIRST_TURN := PI * 1.5
 const MIN_ACROSS := 8.0
 const SLACK := 0.4
 const FUSE := 1.2
-const LAST_STRAND := 0.5
+# The blow tells itself this long ahead, and no round burns down faster.
+const LAST_STRAND := 0.7
 const TROUGH := 23.0
 const RIM := 40.0
 # Four blows open a cap. The line does it in one swing.
@@ -45,7 +46,7 @@ var _extra := 0.0
 
 
 func fuse_seconds() -> float:
-	return FUSE - 0.30 * (phase - 1)
+	return maxf(LAST_STRAND, FUSE - 0.30 * (phase - 1))
 
 
 # How far round the pump opens a cap.
@@ -91,7 +92,7 @@ func height() -> float:
 	return answer_height() + CLIMB * smoothstep(0.0, 1.0, rise)
 
 
-# Winding warms the line, the open cap burns it. From 0.85 on one strand is left, and that takes the last half second.
+# Winding warms the line, the open cap burns it. From 0.85 on one strand is left.
 func _heat() -> float:
 	var left := fuse_seconds() - _burn
 	if not ready() or left > LAST_STRAND:
@@ -101,6 +102,11 @@ func _heat() -> float:
 
 func ready() -> bool:
 	return hooked and lift >= 1.0
+
+
+# How far the last strand has torn: 0 until the warning begins, 1 when the line parts and the pump blows.
+func parting() -> float:
+	return clampf(1.0 - (fuse_seconds() - _burn) / LAST_STRAND, 0.0, 1.0) if ready() else 0.0
 
 
 # In the first two rounds: nobody has caught the wheel yet, and it has not come down to help either.

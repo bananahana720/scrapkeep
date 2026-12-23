@@ -76,7 +76,7 @@ func _release(hz: int) -> void:
 	var vents := 0
 	for i in 2 * hz:
 		var beat := s.step(dt, Vector2.RIGHT * 24.0, Vector2.DOWN * 14, vents == 0, 0.0, false)
-		if i + 1 == roundi(0.35 * hz):
+		if i + 1 == roundi(0.25 * hz):
 			t.near("glow halfway to the last strand %d Hz" % hz, s.heat, 0.70, 0.01)
 		if beat == Swing.Beat.VENT:
 			vents += 1
@@ -89,14 +89,19 @@ func _release(hz: int) -> void:
 		s.lift = 1.0
 		var last := 0.0
 		var alone := 0
+		var torn := 0.0
 		for i in 2 * hz:
 			if s.step(dt, Vector2.RIGHT * 24.0, Vector2.DOWN * 14, true, 0.0, false) == Swing.Beat.VENT:
 				break
 			t.check("the line only gets hotter", s.heat >= last and s.heat <= 1.0)
 			last = s.heat
 			alone += int(last >= 0.85)
-		t.near("the last strand holds half a second in piece %d at %d Hz" % [phase, hz], alone * dt, 0.5, 1.6 * dt)
-		t.check("it parts white hot", last > 0.98)
+			t.check("the warning runs with the last strand", s.parting() >= torn and (s.parting() > 0.005) == (last > 0.85075))
+			torn = s.parting()
+		t.near("the last strand holds 0.7 s in piece %d at %d Hz" % [phase, hz], alone * dt, 0.7, 1.6 * dt)
+		t.check("it parts at full heat", last > 0.98)
+		t.near("the warning has run through when it parts", torn, 1.0, 1.6 * dt / 0.7)
+		t.eq("no warning once it has parted", s.parting(), 0.0)
 
 
 func _buy_time(hz: int) -> void:
@@ -119,7 +124,7 @@ func _buy_time(hz: int) -> void:
 			at += dt
 			if s.step(dt, Vector2.RIGHT * 30, Vector2.ZERO, true, 0.0, false) == Swing.Beat.VENT:
 				break
-		t.near("shorter fuse on each break", at, 1.2 - phase * 0.30, dt + 0.0001)
+		t.near("shorter fuse on each break", at, [1.2, 0.9, 0.7][phase], dt + 0.0001)
 		if phase < 2:
 			s.advance()
 		else:
