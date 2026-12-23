@@ -95,7 +95,7 @@ const GOLDEN_HASHES := {
 	"event_kinds.UI_ROWS": "653a053558150798baf5628caacc442af202d5d7bcc559615db5045dc4a3e712",
 	"event_kinds.WORLD_ROWS": "4cf3678e606db6cf204135ba59d00df220275fed4b9de6f1166d1da19be91bcf",
 	"event_kinds.THREAT_ROWS": "c9ac3869afab260e82a475014772bfcf3106cbfbd7f9734975d5345d3a04151e",
-	"event_kinds.ATTACK_ROWS": "8bc4c847e313672e041d1fcff4d34485420f6315d130080a8df2fab89c6413ab",
+	"event_kinds.ATTACK_ROWS": "e6a468819967d44dea2e6dcd5de7020998a2f64d9ebf5267bba3512b122f1fd3",
 	"event_kinds.IMPACT": "5f6e775fb137e380a441ece806c938f58ccd524dd7fc613e9aa3d0fa9700f4e1",
 	"event_kinds.REACTIONS": "122ef2a9415cc9372547e696959bbbc723e0c3bf84d01fe1a9b0a97191d39991",
 	"event_kinds.CODEX_CATEGORIES": "4a61092895a1a12b1981249a32217abfacddc1bdec293c03948ca9f245700016",
@@ -362,7 +362,7 @@ static func _validate_row(name: String, id: String, row: Dictionary, kind: Strin
 			if row.threat != "":
 				_ref(issues, name, id, "threat", row.threat, _ids(tables.get("event_kinds.THREAT_ROWS", {})))
 			var owners := {"roster": Roster.ROWS.keys(), "faction": Roster.FACTIONS.keys(), "class": pilots,
-				"boss": Worlds.BOSSES.keys(), "pilot_any": ["any"], "rogue": Rogue.ROWS.keys()}
+				"boss": Worlds.BOSSES.keys(), "pilot_any": ["any"], "rogue": Rogue.ROWS.keys(), "warden": ["warden"]}
 			_ref(issues, name, id, "owner_kind", row.owner_kind, owners)
 			_ref(issues, name, id, "owner", row.owner, owners.get(row.owner_kind, []))
 		"objectives":

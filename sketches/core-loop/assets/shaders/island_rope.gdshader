@@ -13,13 +13,16 @@ uniform float fall : hint_range(0.0, 1.0);
 uniform vec3 aside;
 uniform vec3 sway;
 // The loose end that lies along the ground: how thick, the ground under it, how long it is, how far it is out, how high it
-// flies and how it trembles. Without a length it is one of the great ropes.
+// hops and how it trembles. Without a length it is one of the great ropes. Slack from 1 to 0 as it pulls tight: a slack
+// rope swings to both sides, and a ball that rolls over it presses it flat.
 uniform float girth = 1.0;
 uniform float deck[49];
 uniform float whole_m = 0.0;
 uniform float run_out : hint_range(0.0, 1.0);
 uniform float lift;
 uniform float tremble;
+uniform float slack : hint_range(0.0, 1.0);
+uniform float swing;
 uniform float clock;
 // Nearer than the first to the lens it is not drawn, and from the second on whole.
 uniform vec2 lens = vec2(10.0, 16.0);
@@ -33,6 +36,10 @@ const float LAY = 58.0;
 const float BAND_EVERY = 26.0;
 const float BAND = 4.6;
 const float TILE = 16.4;
+// How flat a ball presses the slack rope, and how far from the ball it is pressed at all.
+const float PRESSED = 0.06;
+const float PRESSED_M = 2.6;
+const float WHOLE_M = 7.5;
 
 varying float along;
 varying float near_end;
@@ -44,8 +51,18 @@ vec3 loose(float s) {
 	float ground = mix(deck[below], deck[below + 1], link - float(below));
 	vec3 at = foot + level * s;
 	at.y = ground + (ORBIT + STRAND) * girth + lift * (1.0 - exp(-max(s, 0.0) / 30.0));
-	float shiver = tremble * sin(s * 0.16 - clock * 46.0) * smoothstep(0.0, 30.0, s);
-	return at + cross(level, vec3(0.0, 1.0, 0.0)) * shiver + vec3(0.0, abs(shiver) * 0.5, 0.0);
+	float aside_m = tremble * sin(s * 0.16 - clock * 46.0);
+	aside_m += swing * (0.7 * sin(s * 0.11 - clock * 7.0) + 0.3 * sin(s * 0.27 + clock * 10.0));
+	return at + cross(level, vec3(0.0, 1.0, 0.0)) * aside_m * smoothstep(0.0, 30.0, s);
+}
+
+// How much of its height the rope keeps here. Only a ball on the ground presses it, and only while it is slack.
+float kept_height(vec3 at) {
+	if (horde_sight_ball.w <= 0.0) { return 1.0; }
+	float bottom = at.y - (ORBIT + STRAND) * girth - lift;
+	float down = 1.0 - smoothstep(1.6, 3.4, (horde_sight_ball.y - bottom) / horde_sight_ball.w);
+	float near = 1.0 - smoothstep(PRESSED_M, WHOLE_M, distance(at.xz, horde_sight_ball.xz));
+	return mix(1.0, PRESSED, near * down * slack);
 }
 
 vec3 middle(float s, bool upper) {
@@ -82,7 +99,13 @@ void vertex() {
 	vec3 out_from = across * cos(lay) + over * sin(lay);
 	float turn = UV.x * TAU;
 	vec3 round_strand = across * cos(turn) + over * sin(turn);
-	VERTEX = at + (out_from * ORBIT * (1.0 + 0.55 * near_end) + round_strand * STRAND * (1.0 - 0.6 * near_end * near_end)) * girth;
+	vec3 off = (out_from * ORBIT * (1.0 + 0.55 * near_end) + round_strand * STRAND * (1.0 - 0.6 * near_end * near_end)) * girth;
+	if (whole_m > 0.0) {
+		float kept = kept_height(at);
+		off.y *= kept;
+		at.y -= (ORBIT + STRAND) * girth * (1.0 - kept);
+	}
+	VERTEX = at + off;
 	NORMAL = round_strand;
 	TANGENT = -across * sin(turn) + over * cos(turn);
 	BINORMAL = way;
@@ -94,10 +117,10 @@ void vertex() {
 void fragment() {
 	// The ring of faces that would join the two ends.
 	if (open > 0.0 && abs(along - cut_m) < 1.05) { discard; }
-	// The loose end opens round the ball it falls on, so the ball never vanishes in it and there is rope on both sides.
+	// Tight, the loose end opens round the ball it meets, so the ball never vanishes in it and there is rope on both sides.
 	if (whole_m > 0.0 && horde_sight_ball.w > 0.0) {
 		vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		if (distance(here, horde_sight_ball.xyz) < 1.7 * horde_sight_ball.w) { discard; }
+		if (distance(here, horde_sight_ball.xyz) < 1.7 * (1.0 - slack) * horde_sight_ball.w) { discard; }
 	}
 	if (!IN_SHADOW_PASS) {
 		float coverage = smoothstep(lens.x, lens.y, length(VERTEX));

@@ -1107,7 +1107,8 @@ func _job_place() -> Vector3:
 	if next.is_finite():
 		return next
 	if flow.sealed and is_instance_valid(flow.warden):
-		return flow.warden.global_position
+		# Where a mast would be taken for a part of the fight, only the lamp on the screen shows the way.
+		return Vector3.INF if flow.warden.get_meta("hides_goal_mast", false) else flow.warden.global_position
 	return game.beacon.global_position if game.beacon != null else Vector3.INF
 
 

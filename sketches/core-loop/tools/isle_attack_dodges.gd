@@ -4,7 +4,8 @@ extends SceneTree
 # brakes, jumps, boosts or turns away? Real balls on the real bowl, the fight's own marks.
 #   godot --headless --audio-driver Dummy --fixed-fps 90 --path sketches/core-loop --script res://tools/isle_attack_dodges.gd
 # DODGE lines: hit / tried for each blow, speed and answer, and how far the ball was from where the blow was aimed. BLOW lines (alone with -- --blows): what a
-# blow does to a rolling ball. With -- --from=<log> the ropes a bot met (its ROPE_AT lines), each once with nothing done and once with a jump.
+# blow does to a rolling ball. With -- --from=<log> the ropes a bot met (its ROPE_AT lines), each with nothing done,
+# with a boost and with a jump so many seconds after the warning began.
 # With -- --standing the same for twelve balls that stand still.
 const Tuning := preload("res://src/movement/tuning.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -19,6 +20,8 @@ const POOL := 48
 const SPEEDS := [14.0, 24.0, 30.0]
 const ANSWERS := ["nothing", "weave", "brake", "jump", "boost", "boost_at_once", "turn"]
 const PLACES := 12
+# A pilot who sees the rope late, or presses at once: from when until when does a jump clear it?
+const JUMPS_AT := [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
 const RING_M := 90.0
 const CENTRE := Vector3(0, 0, 520)
 # The ball rolls so long before the blow is aimed, and its pilot needs so long to answer.
@@ -194,7 +197,7 @@ func _thrown() -> String:
 		var word := line.split(" ", false)
 		var at := Vector3(word[5].to_float(), word[6].to_float(), word[7].to_float())
 		var v := Vector3(word[8].to_float(), word[9].to_float(), word[10].to_float())
-		for answer in ["nothing", "jump"]:
+		for answer: String in ["nothing", "boost_at_once"] + JUMPS_AT.map(func(s: float) -> String: return "jump_%.1f" % s):
 			var job := {"blow": "whip" + word[4], "speed": v.slide(Vector3.UP).length(), "answer": answer, "k": 0,
 					"from": "%s %s t=%s rope %s" % [word[1], word[2], word[3], word[4]], "at": at, "v": v}
 			tally[_key(job)] = [0, 0, 0.0, 0]
@@ -235,8 +238,14 @@ func _step(trial: Dictionary) -> bool:
 	var since := float(trial.tick - trial.aimed) / HZ
 	if job.answer == "boost_at_once" and trial.tick == trial.aimed + 1:
 		player.source.press = {"boost_pressed": true}
-	if since >= REACT_S and since - REACT_S < 1.5 / HZ:
-		match job.answer:
+	# "jump_0.5" is a jump half a second after the warning began.
+	var verb: String = job.answer
+	var answer_s := REACT_S
+	if verb.begins_with("jump_"):
+		answer_s = verb.trim_prefix("jump_").to_float()
+		verb = "jump"
+	if since >= answer_s and since - answer_s < 1.5 / HZ:
+		match verb:
 			"brake":
 				player.source.hold = {"brake_held": true}
 			"jump":

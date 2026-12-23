@@ -51,8 +51,12 @@ const PRESS_S := 1.5
 const ROLLS_MPS := 8.0
 const ROLLS_S := 1.0
 const BALLAST_WARN := 1.15
+# What each blow is called when it was the last one (core/event_kinds.gd).
+const ATTACK_IDS := {"pluck": "W08", "ballast": "W09"}
 # The stone comes down so far ahead of the middle of its ring, where the ball sees it land.
 const STONE_AHEAD := 5.0
+# The string is heard three times: it runs out, pulls tight, a fifth higher, and snaps.
+const TIGHTER := 1.5
 # A sound farther off than this is brought so near, in its own direction.
 const HEARD_M := 24.0
 
@@ -178,6 +182,9 @@ func install(w) -> void:
 	w.replace_posture(knots)
 	knots.chunks = FEET.size()
 	w.set_meta("warden_hint", "")
+	# A lit mast in the middle of the bowl looks like the switch. The mountain and its ropes are the sign.
+	w.set_meta("hides_beacon", true)
+	w.set_meta("hides_goal_mast", true)
 	w.target.body().add_collision_exception_with(w)
 	_view = Moorings.new()
 	w.add_child(_view)
@@ -542,8 +549,12 @@ func _throw_rope(w, string: int, at: Vector3, v: Vector3) -> void:
 	plucks += 1
 	# The far drum can be beyond the audio pool's range. Let the string
 	# ring beside the pilot, still in the direction of the plucked foot.
-	_sound(w, "line_twang", at.move_toward(lane.center, HEARD_M), 0.85 if cuts() == 1 else 1.28, "threat_lane")
+	_twang(w, lane, at, 1.0)
 	_next_string = _next_rope(string)
+
+
+func _twang(w, lane: Node3D, at: Vector3, higher: float) -> void:
+	_sound(w, "line_twang", at.move_toward(lane.center, HEARD_M), (0.85 if cuts() == 1 else 1.28) * higher, "threat_lane")
 
 
 func _drop_stone(w, at: Vector3, v: Vector3) -> void:
@@ -560,7 +571,7 @@ func _drop_stone(w, at: Vector3, v: Vector3) -> void:
 
 
 func _mark(mark: Node3D, kind: String, seconds: float, string_index := -1) -> void:
-	_hazards.append({"mark": mark, "kind": kind, "seconds": seconds, "age": 0.0, "index": string_index})
+	_hazards.append({"mark": mark, "kind": kind, "seconds": seconds, "age": 0.0, "index": string_index, "tight": false})
 
 
 func _step_marks(w, at: Vector3, v: Vector3, delta: float) -> void:
@@ -572,19 +583,24 @@ func _step_marks(w, at: Vector3, v: Vector3, delta: float) -> void:
 		mark.set_progress(t)
 		if row.kind == "pluck":
 			_view.pluck(row.index, mark.dir, t)
+			if not row.tight and row.age >= row.seconds - Moorings.Lash.TIGHT_S:
+				row.tight = true
+				_twang(w, mark, at, TIGHTER)
 		if t < 1.0:
 			continue
-		_break_on(w, row, at, v)
+		var spot := _break_on(w, row, at, v)
 		if mark.contains(at):
 			struck[row.kind] += 1
 		# A blow takes health and nothing else: even a small hop would cost a ball in a hard turn its line.
+		w.landed_attack = ATTACK_IDS[row.kind]
 		if not mark.contains(at) or w.deal_big_hit(Vector3.ZERO):
-			_sound(w, "womp", mark.center, 0.85)
+			_sound(w, "womp", spot, 0.85)
+		w.landed_attack = ""
 		_erase(i)
 
 
 # The stone bursts where it falls. The rope lashes the ground along its whole length, and dust flies where the ball is.
-func _break_on(w, row: Dictionary, at: Vector3, v: Vector3) -> void:
+func _break_on(w, row: Dictionary, at: Vector3, v: Vector3) -> Vector3:
 	var way := _way_of(v)
 	var spot: Vector3 = row.mark.center + way * STONE_AHEAD
 	if row.kind == "pluck":
@@ -592,6 +608,7 @@ func _break_on(w, row: Dictionary, at: Vector3, v: Vector3) -> void:
 		spot = row.mark.center + along * clampf((at - row.mark.center).dot(along), 0.0, row.mark.length)
 	spot.y = w.terrain.height(spot.x, spot.z)
 	_view.burst(row.kind, spot, row.mark.dir, way, w.terrain)
+	return spot
 
 
 static func _way_of(v: Vector3) -> Vector3:
