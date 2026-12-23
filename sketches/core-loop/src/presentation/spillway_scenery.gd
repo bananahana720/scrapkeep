@@ -180,7 +180,8 @@ const CROSSINGS := {
 const RELIEF := {
 	"landmark_dam": [
 		{"path": "res://assets/models/park/spillway_eye_shelves.glb", "feet": [Vector3(-29, 121, 148), Vector3(19, 121, 148)], "range_m": 310.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(60, 18, 530), Vector3(101.7, 21.4, 532)], "range_m": 237.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(60, 18, 530)],
+			"roof_feet": [Vector4(101.7, 21.4, 532, 19.9)], "range_m": 237.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false, "bank": true},
@@ -1266,6 +1267,8 @@ class ParkPass extends RefCounted:
 			var status := BackgroundLoads.status(path)
 			if status == ResourceLoader.THREAD_LOAD_LOADED:
 				_relief_scenes[path] = BackgroundLoads.take(path) as PackedScene
+			elif status == ResourceLoader.THREAD_LOAD_FAILED:
+				BackgroundLoads.drop(path)
 			if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				_relief_loading.erase(path)
 
@@ -1459,6 +1462,9 @@ static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictiona
 				for dz: float in [-foot_half, 0.0, foot_half]:
 					low = minf(low, sites.height(Vector2(foot.x + dx, foot.z + dz)))
 			kit.pier(foot, low - 1.0, foot_width)
+		# These stand on a roof, whose height is the fourth number, and not on the ground under it.
+		for foot: Vector4 in relief.get("roof_feet", []):
+			kit.pier(Vector3(foot.x, foot.y, foot.z), foot.w - 0.2, 1.3)
 		var piers := kit.mount(works, "Piers", "sluice")
 		piers.visibility_range_end = relief.range_m
 

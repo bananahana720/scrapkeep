@@ -15,8 +15,11 @@ extends SceneTree
 # --stones lays only the stones anew, beside the rock that is already baked, and keeps the old tool hash.
 
 const CliffShape := preload("res://src/world/park/cliff_shape.gd")
+const CragShape := preload("res://src/world/park/crag_shape.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const CliffMesher := preload("res://tools/cliff_mesher.gd")
 const ParkSpill := preload("res://src/world/park/park_spill.gd")
+const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const ParkRubble := preload("res://tools/park_rubble.gd")
 
 const BAKE_SCHEMA := "scrapkeep-cliff-bake/1"
@@ -38,12 +41,18 @@ const OWN_FACE := {"landmark_dam": Rect2(-160.0, -34.0, 320.0, 18.0)}
 # The same as OWN_ROCK for a wall somebody built.
 const OWN_WALL_M := 2.0
 const THREADS := 7
+# The rock of a park in the sky ends this deep, in the cloud.
+const CLOUD_FOOT_Y := -70.0
+# In the order of GREEN in tools/park_crags.py.
+const GREEN: Array[String] = ["ledge_grass", "ledge_bush", "pine", "pine_low"]
 const TOOL_FILES := [
 	"res://tools/park_cliff_bake.gd",
 	"res://tools/cliff_mesher.gd",
+	"res://tools/park_crags.py",
 	"res://tools/park_rubble.gd",
 	"res://src/world/park/rubble.gd",
 	"res://src/world/park/cliff_shape.gd",
+	"res://src/world/park/crag_shape.gd",
 	"res://src/core/rock_beds.gd",
 ]
 
@@ -74,6 +83,7 @@ static func bake(map_id: String, only := Rect2()) -> String:
 	if ground == null:
 		return "no baked ground in %s" % dir
 	var kind: Dictionary = CliffShape.ROCKS[CliffShape.rock_of(map_id)]
+	var outline := outline_of(map_id, ground)
 	var tiles := PackedInt32Array()
 	for index in TILES * TILES:
 		var tile := Rect2(Vector2(index % TILES, index / TILES) * CliffMesher.TILE_M - Vector2.ONE * CliffShape.HALF, Vector2.ONE * CliffMesher.TILE_M)
@@ -87,7 +97,9 @@ static func bake(map_id: String, only := Rect2()) -> String:
 		var z := tiles[at] / TILES
 		var fineness := level[tiles[at]]
 		var apart_m := CliffMesher.TILE_M / float(CliffMesher.FINENESS[fineness][0])
-		var mesher := CliffMesher.new(ground, CliffShape.coarse(kind, apart_m), map_id.hash() & 0xffff)
+		var salt := map_id.hash() & 0xffff
+		var rock := CliffShape.coarse(kind, apart_m)
+		var mesher := CliffMesher.new(CragShape.new(ground, rock, salt, outline) if outline != null else CliffShape.new(ground, rock, salt))
 		var mixed := false
 		for side: Vector2i in [Vector2i(x - 1, z), Vector2i(x + 1, z), Vector2i(x, z - 1), Vector2i(x, z + 1)]:
 			if side.x >= 0 and side.y >= 0 and side.x < TILES and side.y < TILES and level[side.y * TILES + side.x] != fineness:
@@ -101,6 +113,7 @@ static func bake(map_id: String, only := Rect2()) -> String:
 	var corners := 0
 	var triangles := 0
 	var blocks := {}
+	var plants := {}
 	for index in built.size():
 		if built[index] == null:
 			continue
@@ -110,6 +123,17 @@ static func bake(map_id: String, only := Rect2()) -> String:
 		if not blocks.has(block):
 			blocks[block] = []
 		blocks[block].append(built[index])
+	if outline != null:
+		var decks := carve_decks(map_id, outline, only)
+		if decks.is_empty():
+			return "no decks from tools/park_crags.py"
+		plants = decks.plants
+		for block: Vector2i in decks.stone:
+			corners += decks.stone[block].points.size()
+			triangles += decks.stone[block].faces.size() / 3
+			if not blocks.has(block):
+				blocks[block] = []
+			blocks[block].append(decks.stone[block])
 	for block: Vector2i in blocks:
 		var from := Vector3(block.x, 0.0, block.y) * JOINED * CliffMesher.TILE_M - Vector3(CliffShape.HALF, 0.0, CliffShape.HALF)
 		meshes.append(CliffMesher.mesh_of(blocks[block], from))
@@ -117,13 +141,15 @@ static func bake(map_id: String, only := Rect2()) -> String:
 	var pack := Resource.new()
 	pack.set_meta(&"tiles", meshes)
 	pack.set_meta(&"places", places)
+	if not plants.is_empty():
+		pack.set_meta(&"plants", plants)
 	var wrong := ResourceSaver.save(pack, dir + "/cliffs.res", ResourceSaver.FLAG_COMPRESS)
 	if wrong != OK:
 		return "cannot write cliffs.res: %s" % error_string(wrong)
 	var file := FileAccess.open_compressed(dir + "/cliff_mask.bin", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if file == null:
 		return "cannot write cliff_mask.bin"
-	var mask := ground.mask()
+	var mask := outline.mask(ground) if outline != null else ground.mask()
 	if only.has_area():
 		var baked := {}
 		for index in tiles:
@@ -149,6 +175,57 @@ static func bake(map_id: String, only := Rect2()) -> String:
 	print("park_cliff_bake: %s has %d tiles, %d vertices, %d triangles, %d stones, %.1f MB" % [map_id, meshes.size(), corners, triangles, stones,
 		FileAccess.get_file_as_bytes(dir + "/cliffs.res").size() / 1048576.0])
 	return ""
+
+
+# The stone under the decks of a park in the sky, one piece for every block of tiles, and what grows on its ledges:
+# { species: [Transform3D] }.
+static func carve_decks(map_id: String, outline: CragShape.Outline, only: Rect2) -> Dictionary:
+	var to := OS.get_user_data_dir().path_join("crags_%s" % map_id)
+	DirAccess.make_dir_recursive_absolute(to)
+	for map: Array in [["cloth", outline.cloth_at], ["slopes", outline.slopes]]:
+		var file := FileAccess.open("%s/%s.bin" % [to, map[0]], FileAccess.WRITE)
+		file.store_buffer(map[1])
+		file.close()
+	var line := FileAccess.open(to + "/line.bin", FileAccess.WRITE)
+	var graph = ParkGraph.read("%s/%s/graph.bin" % [OUT_DIR, map_id])
+	for node in graph.node_count():
+		if graph.node_flags[node] & ParkGraph.LINE != 0:
+			line.store_float(graph.px[node])
+			line.store_float(graph.pz[node])
+	line.close()
+	var python := OS.get_environment("PARK_PYTHON")
+	var args := [ProjectSettings.globalize_path("res://tools/park_crags.py"), map_id, "--work=" + to]
+	if only.has_area():
+		args.append("--box=%f,%f,%f,%f" % [only.position.x, only.position.y, only.end.x, only.end.y])
+	var said := []
+	if OS.execute(python if not python.is_empty() else "python3", args, said, true) != 0:
+		printerr("park_cliff_bake: tools/park_crags.py failed. Point PARK_PYTHON at a Python with the packages it names.
+%s" % "\n".join(said))
+		return {}
+	print("\n".join(said).strip_edges())
+	var out := {}
+	var file := FileAccess.open(to + "/decks.bin", FileAccess.READ)
+	for n in file.get_32():
+		var block := Vector2i(file.get_32(), file.get_32())
+		var count := file.get_32()
+		var corners := file.get_32()
+		var piece := CliffMesher.new(null)
+		piece.points = file.get_buffer(count * 12).to_vector3_array()
+		piece.normals = file.get_buffer(count * 12).to_vector3_array()
+		piece.shade = file.get_buffer(count * 4).to_float32_array()
+		piece.bare = file.get_buffer(count * 4).to_float32_array()
+		piece.tone = file.get_buffer(count * 4).to_float32_array()
+		piece.streak = file.get_buffer(count * 4).to_float32_array()
+		piece.faces = file.get_buffer(corners * 4).to_int32_array()
+		out[block] = piece
+	var plants := {}
+	for n in file.get_32():
+		var row := file.get_buffer(24).to_float32_array()
+		var species: String = GREEN[int(row[5])]
+		if not plants.has(species):
+			plants[species] = []
+		plants[species].append(Transform3D(Basis.from_euler(Vector3(0.0, row[3], 0.0)).scaled(Vector3.ONE * row[4]), Vector3(row[0], row[1], row[2])))
+	return {"stone": out, "plants": plants}
 
 
 static func relay_stones(map_id: String) -> String:
@@ -178,6 +255,11 @@ static func _lay_stones(map_id: String, ground: CliffShape.Ground) -> int:
 	for row: Dictionary in park.park_rows:
 		if ParkRecipes.lines_ground(row):
 			_leave_out(skip, row, _box(row, CliffShape.STEP * 0.75))
+	if park.has("air"):
+		# No floor under the rim, only sky.
+		for k in skip.size():
+			if ground.heights[k + k / (CliffShape.SIDE - 1)] < CragShape.SKY_Y:
+				skip[k] = 1
 	var stones := ParkRubble.new(ground, skip, map_id).lay(ParkSpill.rows_of(park))
 	var file := FileAccess.open_compressed(dir + "/rubble.bin", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if file == null:
@@ -202,6 +284,28 @@ static func _ground_of(map_id: String) -> CliffShape.Ground:
 		if String(row.recipe) != "" and row.at is Array and not ParkRecipes.rock_over_ground(row):
 			ground.keep_calm(Vector2(row.at[0], row.at[1]), ParkRecipes.floor_of(row), float(row.yaw_deg))
 	return ground
+
+
+# Where the tops of a park in the sky end, null for a park with land all round.
+static func outline_of(map_id: String, ground: CliffShape.Ground) -> CragShape.Outline:
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [PARK_DIR, map_id]))
+	if not park.has("air"):
+		return null
+	var cloth := PackedByteArray()
+	cloth.resize(CliffShape.SIDE * CliffShape.SIDE)
+	var slung: Array = ParkDefs.SURFACES[map_id].get("canvas", [])
+	for row: Dictionary in park.park_rows:
+		if not slung.has(String(row.id)):
+			continue
+		var frame := ParkStamps.frame(row)
+		frame.length += 2.0
+		frame.width += 2.0
+		for k in cloth.size():
+			if ParkStamps.inside(frame, (k % CliffShape.SIDE) * CliffShape.STEP - CliffShape.HALF, (k / CliffShape.SIDE) * CliffShape.STEP - CliffShape.HALF):
+				cloth[k] = 1
+	var outline := CragShape.Outline.make(ground.heights, cloth, CLOUD_FOOT_Y)
+	outline.take_slopes(ground.mask())
+	return outline
 
 
 static func fineness_of_tiles(path: String) -> PackedInt32Array:
