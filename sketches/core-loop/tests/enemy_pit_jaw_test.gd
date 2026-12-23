@@ -9,7 +9,8 @@ const Grip := preload("res://src/movement/grip.gd")
 
 # The pit jaw digs its way under a ball on the floor. It hurts a standing ball once and throws it
 # up and on, leaves it alone for four seconds after that, shuts on nothing behind a rolling one and is stuck, comes out of the floor on a hook
-# and dies to a slam on its open jaw.
+# and dies to a slam on its open jaw. The ball it bites has to lie still: on a slope it rolls out of the mark
+# before the snap and the jaw rightly bites nothing.
 
 var game
 var t := T.new("enemy_pit_jaw_test")
@@ -79,14 +80,18 @@ func _bite() -> void:
 	t.eq("first fact row", first.get("row"), "E30")
 	t.eq("telegraph is a floor ring", first.get("geometry", {}).get("form"), "radial")
 	var mark: Vector3 = unit.telegraph().center
+	var lay: Vector3 = game.player.ball_position()
+	var slid := 0.0
 	var step := 0.0
 	var was := home
 	frames = 0
-	while unit.bitten == 0 and frames < 240:
+	while unit.phase == unit.Phase.WARN and frames < 240:
+		slid = _flat(game.player.ball_position() - lay)
 		await physics_frame
 		step = maxf(step, was.distance_to(unit.global_position))
 		was = unit.global_position
 		frames += 1
+	t.check("the ball lay still through the warning", slid < 0.3, "%.2f m slid, at %.1f m/s" % [slid, game.ctx.player.state.velocity.length()])
 	t.eq("it bit the ball once", unit.bitten, 1)
 	t.eq("the bite stung once", hits, 1)
 	t.check("the machine itself has dug its way to the mark", _flat(unit.global_position - mark) < 0.1, "%.2f m off" % _flat(unit.global_position - mark))

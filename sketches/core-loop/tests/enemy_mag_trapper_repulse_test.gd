@@ -1,9 +1,9 @@
 extends SceneTree
 
-# W47-E3 mag_trapper secondary: Polarity Repulse Ring (0.75 s pitch-flip to radial blast when
+# W47-E3 mag_trapper secondary: Polarity Repulse Ring (0.9 s pitch-flip to radial blast when
 # heft >= rating rolls in un-dragged) -> slamming disc during flip punts magnetized disc into
-# nearest enemy pack. Verifies tell floor >= 0.60 s, Palette.HAZARD, 0.2 s AttackBudget gap,
-# ruling cu (rolling out before 0.75 s takes zero damage), radial blast on campers, and Disc Punt.
+# nearest enemy pack. Verifies tell floor >= 0.90 s, Palette.HAZARD, 0.2 s AttackBudget gap,
+# ruling cu (rolling out before 0.9 s takes zero damage), radial blast on campers, and Disc Punt.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -72,9 +72,9 @@ func _run() -> void:
 	var player = game.player
 	var orig_heft: Callable = player.heft_of
 
-	# 1. Tell floor invariant >= 0.60 s.
-	t.check("Polarity Repulse warn >= 0.60 s", MagTrapper.REPULSE_WARN >= 0.60, str(MagTrapper.REPULSE_WARN))
-	t.near("Polarity Repulse warn is 0.75 s", MagTrapper.REPULSE_WARN, 0.75, 0.001)
+	# 1. Tell floor invariant >= 0.90 s.
+	t.check("Polarity Repulse warn >= 0.90 s", MagTrapper.REPULSE_WARN >= 0.90, str(MagTrapper.REPULSE_WARN))
+	t.near("Polarity Repulse warn is 0.9 s", MagTrapper.REPULSE_WARN, 0.9, 0.001)
 
 	# 2. Light ball (heft < rating) triggers normal pull, never polarity flip.
 	_clear()
@@ -98,17 +98,17 @@ func _run() -> void:
 	root.set_meta(AttackBudget.LAST_META, Engine.get_physics_frames())
 	trapper._live(1.0 / 90.0)
 	t.eq("polarity flip respects 0.2 s AttackBudget inter-warning gap", trapper.polarity_flips, 0)
-	# Once gap opens: flip commits 0.75 s Palette.HAZARD radial ring.
+	# Once gap opens: flip commits 0.9 s Palette.HAZARD radial ring.
 	root.remove_meta(AttackBudget.LAST_META)
 	trapper._live(1.0 / 90.0)
 	var repulse_ring: Node3D = trapper.telegraph()
 	t.eq("heavy ball triggers Polarity Repulse Ring", [trapper.polarity_flips, trapper._polarity_flip], [1, true])
-	t.check("repulse ring is Palette.HAZARD with 0.75 s warn and 6 m radius",
+	t.check("repulse ring is Palette.HAZARD with 0.9 s warn and 6 m radius",
 		repulse_ring != null and repulse_ring.color.is_equal_approx(Palette.HAZARD)
 		and is_equal_approx(repulse_ring.warn_seconds, MagTrapper.REPULSE_WARN)
 		and is_equal_approx(repulse_ring.radius, MagTrapper.REPULSE_RADIUS))
 
-	# 4. Ruling cu: rolling out before 0.75 s takes zero damage from the blast.
+	# 4. Ruling cu: rolling out before 0.9 s takes zero damage from the blast.
 	var hits := []
 	trapper.hit_player.connect(func(amount: float, _shove: Vector3): hits.append(amount))
 	player.reset_to(pit_center + Vector3(14.0, 1.05, 0.0))
@@ -117,7 +117,7 @@ func _run() -> void:
 	trapper._end()
 	trapper.free()
 
-	# 5. Camping inside the ring for full 0.75 s gets blasted outward.
+	# 5. Camping inside the ring for full 0.9 s gets blasted outward.
 	_clear()
 	player.reset_to(ball)
 	var camper_t := _live_trapper(Vector3(12.0, 0.0, 0.0))
@@ -132,7 +132,7 @@ func _run() -> void:
 	camper_t._end()
 	camper_t.free()
 
-	# 6. Practiced payoff: slamming the disc during the 0.75 s flip punts magnetized disc into nearest enemy pack.
+	# 6. Practiced payoff: slamming the disc during the 0.9 s flip punts magnetized disc into nearest enemy pack.
 	_clear()
 	player.reset_to(ball)
 	var punt_t := _live_trapper(Vector3(12.0, 0.0, 0.0))
