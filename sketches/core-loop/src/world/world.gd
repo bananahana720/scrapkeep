@@ -21,6 +21,7 @@ const BallPrize := preload("res://src/world/ball_prize.gd")
 const GreatRound := preload("res://src/world/great_round.gd")
 const BottlePrizes := preload("res://src/world/bottle_prizes.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
+const KeepOut := preload("res://src/world/keep_out.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
 const TerrainEventView := preload("res://src/world/terrain_event_view.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -404,6 +405,11 @@ func _lay_heat(stage: int, m) -> void:
 	heat_works.loosened.connect(ctx.deep_beat.let_go)
 	ctx.events.heat_laid.emit(heat_works)
 	_hang_prizes(m)
+	var places: Array = _great_rows(m).get("keep_out", [])
+	if not places.is_empty():
+		var keeper := KeepOut.new()
+		keeper.setup(places)
+		heat_works.add_child(keeper)
 
 
 func _hang_prizes(m) -> void:
