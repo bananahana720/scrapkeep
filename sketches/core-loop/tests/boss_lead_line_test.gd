@@ -109,6 +109,7 @@ class FlatTerrain extends RefCounted:
 		return STAGE_Y
 
 
+var _steer := 1.0
 var _game
 var _failures := 0
 var _rng := RandomNumberGenerator.new()
@@ -743,7 +744,7 @@ func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary
 	var pre := int(round(PRE_ROLL / DT))
 	var head := int(round(Rules.aim_of(Rules.CHARGE_WARN) / DT)) if hold == boss.CHARGE_REST else 0
 	_feed(path, 0, pre - head)
-	boss._charge = {"state": hold, "timer": 0.5 * DT, "held": Rules.CHARGE_HOLD}
+	boss.ready_charge(hold, 0.5 * DT)
 	var out := {"hit": false, "moved": 0, "outside": 0, "tell": 0.0, "unled": false, "swung": 0.0, "reach": 0.0}
 	var lane = null
 	var drawn := {}
@@ -798,6 +799,9 @@ func _settle(boss) -> void:
 	# The bank stays cold through a trial. A charge waits for one that is about to burn.
 	boss.phase_clock = 0.0
 	boss.works.hits = 0
+	# The player steers anew. A ball that only his last blow sent rolling would end the run short of the wall.
+	_steer = -_steer
+	_game.player.intent.move = Vector2.RIGHT * _steer
 
 
 # A ball circling the bowl's bank (radius FLOOR_R to BANK_R) at cruise is doing nothing: the bank carries
@@ -975,16 +979,18 @@ func _bank_stun_check(boss, centre: Vector3) -> void:
 			var line := {"at0": start, "heading": heading, "turn_sign": 1.0, "deg": ARC_DEG, "land": start, "pre_speed": CRUISE, "speed": CRUISE}
 			var path := _path("straight", line, 0.0, func(p: Vector3) -> float: return arena.ground(p) + 1.0)
 			var stuns_before: int = boss.stuns
-			_brindle_run(boss, boss.CHARGE_REST, path)
+			var got: bool = _brindle_run(boss, boss.CHARGE_REST, path)["hit"]
 			var gap: float = Rules.CHARGE_STOP_R - Vector2(boss.ship.global_position.x - centre.x, boss.ship.global_position.z - centre.z).length()
 			if boss.stuns > stuns_before:
 				rams += 1
 				ram_gap = maxf(ram_gap, absf(gap))
-				if absf(gap) > 0.05:
+				# A run that got the ball is no crash, wherever it ends.
+				if absf(gap) > 0.05 or got:
 					stray += 1
 			else:
 				rest_min = minf(rest_min, gap)
-				if gap < 0.5:
+				# Only one that got the ball at the wall may come to rest there without the stun.
+				if gap < 0.5 and not got:
 					stray += 1
 		_report("Brindle takes the bank stun only with the hull at the rim, " + scene[0], stray == 0,
 			"%d of 40 charges ended in the stun, the farthest %.2f m from the rim; the others ended at least %.2f m short of it; %d stray" % [rams, ram_gap, rest_min if rest_min != INF else -1.0, stray])
@@ -1013,7 +1019,7 @@ func _rest_at_bank_check(boss, centre: Vector3) -> void:
 		var pre := int(round(PRE_ROLL / DT))
 		_feed(path, 0, pre)
 		_settle(boss)
-		boss._charge = {"state": boss.CHARGE_REST, "timer": 0.5 * DT, "held": Rules.CHARGE_HOLD}
+		boss.ready_charge(boss.CHARGE_REST, 0.5 * DT)
 		var length := -1.0
 		for k in range(0, 400):
 			_place(path[pre + k][0], path[pre + k][1])

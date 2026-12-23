@@ -62,6 +62,7 @@ func _crash(bearing: float, hz: int) -> bool:
 	_boss.jump_to_phase(3)
 	_boss.works.hits = 0
 	var spot: Vector3 = _boss.arena.point_at(bearing, 53.0, 1.05)
+	_game.player.intent.move = Vector2.ZERO
 	for i in 14 * hz:
 		Harness.put_ball(_game, spot)
 		_game.run.heal(1000.0)
@@ -69,7 +70,8 @@ func _crash(bearing: float, hz: int) -> bool:
 		if _boss.stunned():
 			return true
 		if _boss.charging():
-			# He has left. The ball is out of his way, so that the run ends in the wall.
+			# He has left. The player gets the ball out of his way, so that the run ends in the wall.
+			_game.player.intent.move = Vector2.UP
 			spot = _boss.arena.global_position + Vector3.UP * 40.0
 	return false
 

@@ -13,6 +13,8 @@ const CHARGE_REACH := 1.5
 # His bow at the wall jolts a ball off the top of the bank. The mark lies up to there.
 const LIP_REACH := 2.5
 const DODGE_M := 2.0
+const CREEP := 5.0
+const NEW_PUSH := 0.35
 const FLEE_LEAD := 3.0
 const CHARGE_RIM_CLEAR := 1.0
 const CHARGE_MIN_LANE := 4.0
@@ -104,6 +106,7 @@ var _rush := ScooterRush.new()
 var _rush_ghost := false
 # One of his blows sent the ball rolling and the player has done nothing since.
 var _knocked := false
+var _push_then := Vector3.ZERO
 var _route := ScooterRoute.new()
 var _ship_angle := 0.0
 var _crest: Node3D
@@ -281,6 +284,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	clashes = 0
 	catches = 0
 	_knocked = false
+	_push_then = Vector3.ZERO
 	_place_ball(entry_velocity)
 	ctx.flow.boss_active = true
 	ctx.flow.boss_plating = Rules.HULL_PLATING
@@ -380,8 +384,7 @@ func advance(delta: float) -> void:
 		_phases.tick(clock)
 	ship.step_turn(delta)
 	var ball: Vector3 = ctx.player.shown_position()
-	if ctx.player.intent.moves():
-		_knocked = false
+	_watch_hands()
 	_rescue(ball)
 	arena.step(clock)
 	var focus: Node3D = works.nearest(ball, phase) if phase < 3 else (scooter if phase == 4 else ship.hull)
@@ -866,11 +869,33 @@ func _own_way() -> Vector3:
 	return ctx.player.planar_velocity() if not _knocked else Vector3.ZERO
 
 
+# Where the player pushes, in the world: the stick, turned by where they look.
+func _push() -> Vector3:
+	var stick: Vector2 = ctx.player.intent.move
+	return Vector3(stick.x, 0.0, -stick.y).rotated(Vector3.UP, ctx.camera.yaw)
+
+
+# A stick that is only held, before the blow as after it, is no answer to it. A new push, a turn or a jump is.
+func _watch_hands() -> void:
+	var push := _push()
+	var acts: bool = ctx.player.intent.starts_a_move()
+	if acts or push.length() > 0.2 and push.distance_to(_push_then) > NEW_PUSH:
+		_knocked = false
+	if push.length() <= 0.2:
+		_push_then = Vector3.ZERO
+	if _charge.has("push"):
+		if acts or push.length() > 0.2 and push.distance_to(_charge["push"]) > NEW_PUSH:
+			_charge["acted"] = true
+		if push.length() <= 0.2:
+			_charge["push"] = Vector3.ZERO
+
+
 func _shove_ball(kind: String, dv: Vector3) -> void:
 	if not dv.is_finite() or dv == Vector3.ZERO or not ctx.player.crowd_control(kind, Vector3.ZERO, false):
 		return
 	ctx.player.shove(dv)
 	_knocked = true
+	_push_then = _push()
 
 
 func _pickup_hull_extents() -> Vector2:
@@ -1534,6 +1559,8 @@ func _step_charges(delta: float, ball: Vector3) -> void:
 			_brace_turn(delta)
 			if h.aiming() or not _charge.has("stood"):
 				_charge["stood"] = ball
+				_charge["push"] = _push()
+				_charge["acted"] = false
 			if h.is_live():
 				_charge["state"] = CHARGE_RUN
 		CHARGE_RUN:
@@ -1643,6 +1670,12 @@ static func _charge_warn(cued: bool) -> float:
 	return maxf(0.9, FightPhases.CUED_WARN) if cued else ChallengeDials.tell("brindle", Rules.CHARGE_WARN, Hazard.MIN_WARN)
 
 
+# Stands him where he is with nothing left of the last run, `timer` seconds before the next one.
+func ready_charge(from_state: String, timer: float) -> void:
+	_backout.stop()
+	_charge = {"state": from_state, "timer": timer, "held": Rules.CHARGE_HOLD}
+
+
 # Where the run starts and the heading he means, while he is still swinging the lane there.
 func charge_aim() -> Dictionary:
 	return {"from": _charge.get("from", ship.global_position), "heading": _charge.get("wanted", _charge.get("heading", ship.heading))}
@@ -1748,10 +1781,13 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 			_charge = {"state": CHARGE_RECOVER, "timer": Rules.CHARGE_RECOVER}
 
 
-# The wall is what a dodge earns: the ball has left the place it had when the lane stood still, and no blow
-# of his own sent it rolling.
+# The wall is what a dodge earns: the ball has left the place it had when the lane stood still, and the
+# player did it, with a new move since then or on a roll of their own. A ball that one of his blows sent off,
+# or that only creeps along under a held stick, has dodged nothing.
 func _dodged(ball: Vector3) -> bool:
-	return not _knocked and ball.distance_to(_charge.get("stood", ball)) > DODGE_M
+	if ball.distance_to(_charge.get("stood", ball)) <= DODGE_M:
+		return false
+	return _charge.get("acted", false) or (not _knocked and ctx.player.planar_velocity().length() >= CREEP)
 
 
 # Nothing stands before him any more and nobody dodged: he brakes while there is still room. A ball that

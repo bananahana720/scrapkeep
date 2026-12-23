@@ -68,11 +68,9 @@ func clear() -> void:
 	active_pressed = false
 
 
-# True while the player does anything that moves the ball. Shooting does not.
-func moves() -> bool:
-	return move.length_squared() > 0.01 or jump_pressed or jump_held or boost_pressed or brake_held or winch_held \
-		or line_pressed or line_held or movement_pressed or movement_held or shift_pressed or shift_held \
-		or harpoon_pressed or harpoon_held
+# True on the tick the player starts anything that moves the ball, the stick apart. Shooting does not.
+func starts_a_move() -> bool:
+	return jump_pressed or boost_pressed or line_pressed or movement_pressed or shift_pressed or harpoon_pressed
 
 
 class Source:

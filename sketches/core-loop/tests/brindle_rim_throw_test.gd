@@ -483,7 +483,8 @@ func _check_marks(hz: int, phase: int, cruise: bool, armored := false) -> void:
 				2:
 					at = mark.centre + Vector3.RIGHT * (mark.r_in + mark.r_out) * 0.5
 				3:
-					at = mark.centre + mark.heading * (mark.length * 0.65)
+					# The last metres of his mark are the jolt at the wall. The ball waits in the part he runs through.
+					at = mark.centre + mark.heading * ((mark.length - _boss.CHARGE_REACH - _boss.LIP_REACH) * 0.65)
 			at.y = _boss.arena.ground(at) + 1.0
 		elif mark != null and (not _hits.is_empty() or mark.is_done()):
 			break

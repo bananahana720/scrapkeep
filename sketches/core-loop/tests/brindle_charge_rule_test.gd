@@ -88,20 +88,22 @@ func _lane():
 # Rolls the ball round at one radius and speed. Returns one row per charge: was it hit, did it end
 # at the wall, did it count. `dodge` turns the ball back the moment the lane stands still.
 # `steers` says whether the player does it. Without it his own blow has knocked the ball out of the lane.
-func _ride(hz: int, seconds: float, radius: float, dodge: bool, from := 0.7, steers := true, speed := 14.0) -> Array:
+func _ride(hz: int, seconds: float, radius: float, dodge: bool, from := 0.7, steers := true, speed := 14.0, held := Vector2.ZERO) -> Array:
 	var rows := []
 	var dt := 1.0 / hz
 	var angle := from
 	var way := 1.0
 	var row := {}
 	var turned := false
-	_game.player.intent.move = Vector2.RIGHT if steers else Vector2.ZERO
+	_game.player.intent.move = Vector2.RIGHT if steers else held
 	# The first blow he lands makes the ball his doing, and nothing the player does takes that back.
 	# Until he has landed it the ball stays in his way.
 	var knocked := steers
 	for i in roundi(seconds * hz):
 		if _boss.phase != 3 or _boss.state != _boss.FIGHT:
 			break
+		if steers:
+			_game.player.intent.move = Vector2.RIGHT * way
 		angle += way * speed / radius * dt
 		Harness.put_ball(_game, _boss.arena.point_at(angle, radius, Tuning.RADIUS))
 		_game.player.state.velocity = _boss.arena.tangent(angle) * speed * way
@@ -156,6 +158,10 @@ func _earned(hz: int) -> void:
 	if _planted(hz, "--plant-strict-dodge"):
 		paid = 0
 	_t.check("%d Hz a slow ball that rolls out of the lane gets the crash too" % hz, paid >= 4 and paid * 2 >= slow.size(), "%d of %d" % [paid, slow.size()])
+	# The same with the stick held down all the while, as a player who leans on it does.
+	for radius in [24.0, 36.0, 47.0]:
+		_enter()
+		knocked.append_array(_ride(hz, 60.0, radius, true, 2.3, _planted(hz, "--plant-free-crash"), 14.0, Vector2.UP).filter(func(r): return not r.struck))
 	var free := knocked.filter(func(r): return r.counted).size()
 	_t.check("%d Hz a ball knocked out of the lane while the player does nothing costs him nothing" % hz, knocked.size() >= 8 and free == 0,
 		"%d of %d charges past it counted" % [free, knocked.size()])
