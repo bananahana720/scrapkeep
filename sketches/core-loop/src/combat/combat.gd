@@ -6643,8 +6643,7 @@ func _air_steer_wish() -> Vector3:
 	var intent = ctx.player.intent
 	if intent == null or intent.move.length_squared() < 0.02:
 		return Vector3.ZERO
-	var drive_basis: Basis = ctx.camera.drive_basis() if ctx.camera != null and ctx.camera.has_method("drive_basis") else Basis.IDENTITY
-	return BallRules.wish_direction(intent, drive_basis, ctx.player.state)
+	return BallRules.wish_direction(intent, ctx.player.drive_basis, ctx.player.state)
 
 
 func _on_grapple_released_w47() -> void:
