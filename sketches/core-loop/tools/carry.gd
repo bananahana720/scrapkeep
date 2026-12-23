@@ -4,6 +4,7 @@ extends RefCounted
 # carry_rows.json. self_play.gd calls it with --self-play-carry and records what arrived.
 
 const Parts := preload("res://src/build/parts.gd")
+const StartPicks := preload("res://src/core/start_picks.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const ROWS := "res://tools/carry_rows.json"
 const SOURCE := "carried"
@@ -17,7 +18,7 @@ static func apply(game, key: String) -> Dictionary:
 	run.grant_start_mass(float(row["mass"]))
 	run.class_rewarded = run.heft_class()
 	run.add_cogs(int(row["cogs"]))
-	if row["start_pick"] and run.start_pick_pending() and not run.take_start_pick(0):
+	if row["start_pick"] and not _start_pick(run):
 		missing.append("start pick")
 	for id in row["parts"]:
 		if Parts.has(id):
@@ -45,6 +46,14 @@ static func apply(game, key: String) -> Dictionary:
 	return {"row": "carry", "key": key, "stage": run.stage, "pilot": pilot, "parts": Array(run.parts), "mass": run.mass, "cogs": run.cogs,
 		"max": run.max_hp, "table": row["health"].get(pilot, 0), "class": run.heft_class(), "picks": tree.picks.size(), "turns": turns,
 		"missing": missing}
+
+
+# The game offers the start pick in the first park only; a ball entering later gets the same first offer here.
+static func _start_pick(run) -> bool:
+	if run.start_pick_pending():
+		return run.take_start_pick(0)
+	var options: Array = run.start_pick_options()
+	return not options.is_empty() and StartPicks.apply(run, run.class_id(), String(options[0]))
 
 
 static func _upgrades(game, tree, picks: int) -> void:
