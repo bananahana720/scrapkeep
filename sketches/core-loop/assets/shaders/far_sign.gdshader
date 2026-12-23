@@ -4,6 +4,7 @@ render_mode unshaded, fog_disabled, shadows_disabled;
 // The mine far behind the first lip: dull iron, a stone winding house, and a wheel that turns. Nothing on it shines.
 #include "res://assets/park/highdraft_surface.gdshaderinc"
 #include "res://assets/shaders/far_pillar.gdshaderinc"
+#include "res://assets/shaders/bank_within.gdshaderinc"
 
 uniform bool turns = false;
 // The cage goes down, stands, comes up and stands again: seconds for the whole round, and turns of the wheel one way.
@@ -40,4 +41,5 @@ void fragment() {
 	vec3 base = tone < 0.25 ? iron : (tone < 0.75 ? roof : wall);
 	vec3 light = sun_colour * sun_energy * max(dot(n, sun_way), 0.0) + open_light(n);
 	ALBEDO = seen_from_afar(base * light, place, CAMERA_POSITION_WORLD, TIME);
+	ALBEDO = behind_bank(ALBEDO, (VIEW_MATRIX * vec4(place, 1.0)).xyz, INV_VIEW_MATRIX);
 }
