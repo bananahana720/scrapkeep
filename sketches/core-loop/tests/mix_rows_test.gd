@@ -78,8 +78,11 @@ func _buses() -> void:
 	var sfx := AudioServer.get_bus_index("SFX")
 	for lane in MixRows.LANES:
 		var bus := AudioServer.get_bus_index(MixRows.LANES[lane]["bus"])
-		_check("lane %s passes into SFX untouched" % lane, bus > sfx and AudioServer.get_bus_send(bus) == &"SFX"
-			and AudioServer.get_bus_volume_db(bus) == 0.0 and AudioServer.get_bus_effect_count(bus) == 0)
+		_check("lane %s passes into SFX untouched outside a fight" % lane, bus > sfx and AudioServer.get_bus_send(bus) == &"SFX"
+			and AudioServer.get_bus_volume_db(bus) == 0.0 and range(AudioServer.get_bus_effect_count(bus)).all(func(i):
+				var shelf := AudioServer.get_bus_effect(bus, i) as AudioEffectLowShelfFilter
+				return shelf != null and shelf.gain == 1.0))
+	_check("the player's own hits pass with nothing on them", AudioServer.get_bus_effect_count(AudioServer.get_bus_index("SfxHits")) == 0)
 	var audio = _game.presentation.audio
 	_check("a warning, a blow and a chime each take their lane", audio.cue_lane("threat", "threat_hum") == "warn"
 		and audio.cue_lane("enemy_struck", "hit_thwack") == "hits" and audio.cue_lane("destructible_shatter", "destructible_wood") == "hits"
@@ -249,6 +252,8 @@ func _fight_mix() -> void:
 	var master := AudioServer.get_bus_effect(AudioServer.get_bus_index("Master"), 0) as AudioEffectCompressor
 	var on := func(): return range(AudioServer.get_bus_effect_count(rest)).all(func(i): return AudioServer.is_bus_effect_enabled(rest, i))
 	var pressed := AudioServer.get_bus_effect(rest, 2) as AudioEffectCompressor
+	var warn_row: Dictionary = MixRows.FIGHT_MIXES["room"]["warn"]
+	var warn_shelf := AudioServer.get_bus_effect(AudioServer.get_bus_index("SfxWarn"), 0) as AudioEffectLowShelfFilter
 	var lane := func() -> Array:
 		var gains := range(2).map(func(i): return (AudioServer.get_bus_effect(rest, i) as AudioEffectFilter).gain)
 		return [snappedf(AudioServer.get_bus_volume_db(rest), 0.01), snappedf(gains[0], 0.001), snappedf(gains[1], 0.001), snappedf(pressed.ratio, 0.001)]
@@ -256,13 +261,14 @@ func _fight_mix() -> void:
 	for state in ["roam", "menu", "camp", "shop", "victory", "run_over"]:
 		audio.tend_fight_room("miniboss", 10.0)
 		audio.tend_fight_room(state, 10.0)
-		_check("in %s small effects play as they are" % state, lane.call() == [0.0, 1.0, 1.0, 1.0], str(lane.call()))
+		_check("in %s small effects play as they are" % state, lane.call() == [0.0, 1.0, 1.0, 1.0] and is_equal_approx(warn_shelf.gain, 1.0), str(lane.call()))
 	for state in ["combat", "miniboss", "boss_1", "boss_4"]:
 		audio.tend_fight_room("roam", 10.0)
 		audio.tend_fight_room(state, float(row["in_s"]) * 0.5)
 		_check("%s thins them bit by bit" % state, is_equal_approx(lane.call()[0], float(row["db"]) * 0.5), str(lane.call()))
 		audio.tend_fight_room(state, float(row["in_s"]) * 0.5)
 		_check("and wholly after %.0f s" % float(row["in_s"]), is_equal_approx(lane.call()[0], float(row["db"])) and lane.call()[1] > 1.0 and is_equal_approx(lane.call()[3], float(row["warn_comp"]["ratio"])), str(lane.call()))
+	_check("a warning gives up lows alone, under its own place", is_equal_approx(linear_to_db(warn_shelf.gain) * 2.0, float(warn_row["db"])) and warn_row["db"] < 0.0 and warn_shelf.cutoff_hz <= 300.0)
 	audio.tend_fight_room("roam", float(row["out_s"]) * 0.5)
 	_check("they come forward slower than they step back", is_equal_approx(lane.call()[0], float(row["db"]) * 0.5) and row["out_s"] > row["in_s"], str(lane.call()))
 	audio.tend_fight_room("miniboss", 10.0)

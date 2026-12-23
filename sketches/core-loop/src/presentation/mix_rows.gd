@@ -20,6 +20,7 @@ const MASTER_CEILING_DB := -1.5
 #   rest          the lane of every effect that is no warning and nothing the ball strikes: its level where the tune
 #                 lies, and how much of that it gets back below and above; a warning presses it down (`warn_comp`).
 #                 Only in FIGHT_STATES, in over `in_s` and out over `out_s`; anywhere else the lane changes nothing
+#   warn          with it, warnings leave the lows to the bass and the player's own hits: how much below which `hz`
 const FIGHT_MIXES := {
 	"old": {
 		"master_comp": {"threshold_db": -14.0, "ratio": 2.5, "attack_us": 8000.0, "release_ms": 200.0, "gain_db": 0.0},
@@ -32,13 +33,14 @@ const FIGHT_MIXES := {
 			"boss_arena_entered", "boss_phase_changed", "boss_defeated"],
 		"kick": {"hz": 300.0, "db": -6.0, "hold_s": 0.07, "back_s": 0.12, "gap_s": 0.2, "slam_from": 0.5, "force_from": 24.0},
 		"rest": {"in_s": 1.0, "out_s": 2.0, "db": -7.0, "low": {"hz": 200.0, "db": 3.0}, "high": {"hz": 3000.0, "db": 4.5},
-			"warn_comp": {"threshold_db": -30.0, "ratio": 1.4, "attack_us": 1000.0, "release_ms": 150.0, "gain_db": 0.0}}},
+			"warn_comp": {"threshold_db": -30.0, "ratio": 1.4, "attack_us": 1000.0, "release_ms": 150.0, "gain_db": 0.0}},
+		"warn": {"hz": 300.0, "db": -6.0}},
 }
 
-# Lanes of the effects mix, each a bus into "SFX" at 0 dB with nothing on it, so a mix can treat
-# them apart. A warning (audio.gd says which sound is one) is in "warn", a sound listed here or
-# beginning with a prefix here in "hits" (what the ball strikes, lands on, hooks and breaks), and every
-# other effect in REST_BUS, which the fight's mix (FIGHT_MIXES) thins out.
+# Lanes of the effects mix, each a bus into "SFX" at 0 dB, so a mix can treat them apart. A warning
+# (audio.gd says which sound is one) is in "warn", a sound listed here or beginning with a prefix here
+# in "hits" (what the ball strikes, lands on, hooks and breaks), and every other effect in REST_BUS.
+# In a fight FIGHT_MIXES thins out the last and takes the lows from the first.
 const REST_BUS := "SfxRest"
 const LANES := {
 	"warn": {"bus": "SfxWarn"},

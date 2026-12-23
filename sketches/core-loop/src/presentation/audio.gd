@@ -971,6 +971,8 @@ func _make_buses() -> void:
 		var index := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(index, lane_name)
 		AudioServer.set_bus_send(index, "SFX")
+		if lane == "warn":
+			AudioServer.add_bus_effect(index, AudioEffectLowShelfFilter.new())
 	if AudioServer.get_bus_index(MixRows.REST_BUS) < 0:
 		AudioServer.add_bus()
 		var rest := AudioServer.bus_count - 1
@@ -1029,10 +1031,10 @@ func tend_fight_mix() -> void:
 		var pressed := AudioServer.get_bus_effect(bus, 2) as AudioEffectCompressor
 		_set_compressor(pressed, row["rest"]["warn_comp"])
 		pressed.sidechain = MixRows.LANES["warn"]["bus"]
-	_thin_rest_lane()
+	_open_fight_room()
 
 
-# 0 while small effects play as they are, 1 in the middle of a fight.
+# 0 while small effects and warnings play as they are, 1 in the middle of a fight.
 var _fight_room := 0.0
 
 
@@ -1045,10 +1047,14 @@ func tend_fight_room(state: String, delta: float) -> void:
 	var next := move_toward(_fight_room, 1.0 if fight else 0.0, delta / float(rest["in_s" if fight else "out_s"]))
 	if next != _fight_room:
 		_fight_room = next
-		_thin_rest_lane()
+		_open_fight_room()
 
 
-func _thin_rest_lane() -> void:
+func _open_fight_room() -> void:
+	var warn: Dictionary = fight_mix().get("warn", {"hz": 300.0, "db": 0.0})
+	var lows := AudioServer.get_bus_effect(AudioServer.get_bus_index(MixRows.LANES["warn"]["bus"]), 0) as AudioEffectFilter
+	lows.cutoff_hz = float(warn["hz"])
+	lows.gain = MusicDsp.shelf_gain(float(warn["db"]) * _fight_room)
 	var rest: Dictionary = fight_mix().get("rest", {})
 	var bus := AudioServer.get_bus_index(MixRows.REST_BUS)
 	AudioServer.set_bus_volume_db(bus, float(rest.get("db", 0.0)) * _fight_room)
