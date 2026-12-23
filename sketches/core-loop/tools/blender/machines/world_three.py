@@ -119,14 +119,15 @@ def line_cutter():
     m.look.append(["load", "CutterDisc", 0.6])
     m.breaks = [["Part_Cart", "CutterCart", 1.1], ["Part_Drum", "CutterDrum", 0.8], ["Part_WheelL", "WheelL", 0.35], ["Part_WheelR", "WheelR", 0.35]]
     m.rolling, m.tools = ["Part_Drum", "Part_WheelL", "Part_WheelR"], ["Part_Drum"]
-    m.pose("rest", CutterHead=((0, 0, 0), (-13, 0, 0)))
+    # It carries its wheel tipped forward, so the painted face is seen from the ball.
+    m.pose("rest", CutterHead=((0, 0, 0), (-26, 0, 0)))
     m.pose("notice", CutterHead=((0, 0, 0), (12, 0, 0)), CutterCart=((0, 0, 0), (3, 0, 0)))
     m.pose("windup", CutterCart=((0, -0.10, 0), (7, 0, 0)), CutterHead=((0, 0, 0), (66, 0, 0)), CutterDisc=((0, 0, 0), (0, 0, 170)), CutterDrum=((0, 0, 0), (0, 0, 170)))
     m.pose("release", CutterHead=((0, 0, 0), (0, 0, 0)), CutterDisc=((0, 0, 0), (0, 0, 330)))
     m.pose("strike", CutterCart=((0, 0.10, 0), (-8, 0, 0)), CutterHead=((0, 0, 0), (-34, 0, 0)))
     # The bare spindle hangs its head: nothing left to throw.
     m.pose("spent", CutterCart=((0, 0.06, 0), (-5, 0, 0)), CutterHead=((0, 0, 0), (-82, 0, 0)))
-    m.pose("work", CutterHead=((0, 0, 0), (-24, 0, 0)), CutterDisc=((0, 0, 0), (0, 0, 60)))
+    m.pose("work", CutterHead=((0, 0, 0), (-34, 0, 0)), CutterDisc=((0, 0, 0), (0, 0, 60)))
     m.pose("off", CutterHead=((0, 0, 0), (-38, 0, 0)), CutterCart=((0, 0, 0), (-3, 0, 0)))
     m.pose("stumble", CutterCart=((0.05, 0, 0.06), (6, 15, 8)), CutterHead=((0, 0, 0), (-30, 22, 0)))
     m.pose("hang", CutterCart=((0, 0, 0), (0, 12, 0)), CutterHead=((0, 0, 0), (-48, -20, 0)))

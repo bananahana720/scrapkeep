@@ -489,6 +489,9 @@ func _same_fight(kind: String) -> void:
 		elif kind in ["burrower", "prop_crew"]:
 			_game.player.body().freeze = false
 			await _frames(6)
+		elif kind == "ballast_heavy":
+			# It leaves for the rim of its island, out of reach, unless it strikes first.
+			enemy.prime_attack()
 		var shape: CollisionShape3D = enemy.find_children("*", "CollisionShape3D", true, false)[0]
 		var trace := []
 		for frame in 600:
