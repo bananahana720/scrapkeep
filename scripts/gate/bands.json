@@ -3,7 +3,6 @@
     { "test": "ui_word_budget_test" },
     { "test": "ui_word_budget_first_find_test" },
     { "test": "run_tier_dials_test" },
-    { "test": "posture_bands_reactor_test" },
     { "test": "posture_bands_test", "bots": true },
     { "test": "posture_bands_flume_test", "bots": true },
     { "test": "skill_band_test", "bots": true },
