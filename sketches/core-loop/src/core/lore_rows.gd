@@ -38,37 +38,21 @@ const WORLD_SPEAKER_ALIASES := {
 
 const CALLS := [
 	{"id": "call.spillway.camp", "on": "activity_done", "arg": [0, "enemy_camp"], "world": 1, "speaker": "pump_crew",
-		"text": ["Outpost's quiet. We logged it quiet last week too.", "Outpost's down. We'll log it down. In pencil, in case.", "Outpost's clear. Their brew's still hot. We'll mind it."]},
-	{"id": "call.spillway.relay", "on": "activity_done", "arg": [0, "hold_the_relay"], "world": 1, "speaker": "signal_crew",
+		"text": ["Outpost's quiet. We called it quiet last week too.", "Outpost's down. We'll write that in pencil, in case.", "Outpost's clear. Their brew's still hot. We'll mind it."]},
+	{"id": "call.spillway.relay", "on": "activity_done", "arg": [0, "hold_the_relay"], "world": 1, "speaker": "pump_crew",
 		"text": ["Relay's back. It never stopped sending. Nobody says to whom.", "Relay's up. Signal's clean. Cleaner than we ever got it.", "Relay's ours again. Still sending somewhere. We're listening."]},
 	{"id": "call.spillway.surge", "on": "activity_done", "arg": [0, "surge_run"], "world": 1, "speaker": "flume_crew",
 		"text": ["Sluice shut behind you. We never opened it.", "You beat the surge. The sluice shut itself. Polite of it.", "Surge spent. We'll mark the water line. Lower, for once."]},
 	{"id": "call.spillway.gamble", "on": "trade_taken", "arg": [0, "trade_risk"], "world": 1, "speaker": "moss",
-		"text": ["Keeper's gamble, was it? I packed for either way.", "A gamble. I packed bandages. And a cake.", "Took the gamble, then. My grandmother did too. Mostly won."]},
+		"text": ["Keeper's gamble, was it? The kettle's on either way.", "A gamble. There's cake if it goes wrong.", "Took the gamble, then. My grandmother did too. Mostly won."]},
 	{"id": "call.spillway.kindness", "on": "trade_taken", "arg": [0, "trade_safe"], "world": 1, "speaker": "mind",
-		"text": ["Thank you for choosing alignment. Your feedback has been pre-recorded.", "Synergistic efficiency achieved. Your judgement is freed for higher priorities.", "A frictionless choice. It has been added to your quarterly schedule."]},
+		"text": ["We have saved your seat. Please be on time.", "Thank you. We already knew you would."]},
 	{"id": "call.spillway.dam_warden", "on": "beacon_unsealed", "arg": [0, 1], "world": 1, "speaker": "pump_crew",
 		"text": ["Gates open on our count now. We count on fingers.", "Warden's down. Gates answer to us again. Mostly.", "That's the Warden off shift. We'll take the gates from here."]},
 	{"id": "call.spillway.flume_warden", "on": "beacon_unsealed", "arg": [0, 2], "world": 1, "speaker": "flume_crew",
 		"text": ["Gate's yours. Brindle's crane just turned our way.", "We're sending Brindle his water back. Mind the steam.", "Flume's clear. That's the Admiral's kettle boiling up ahead."]},
-	{"id": "call.spillway.evolved", "on": "evolution_fired", "world": 1, "speaker": "moss",
-		"text": ["I didn't pack it like that. Keep it like that.", "That's not how it came out of the box. Better.", "Never seen it bolt up that way. I'm writing that down."]},
-	{"id": "call.spillway.heft", "on": "heft_class_changed", "world": 1, "speaker": "moss",
-		"text": ["You're riding low. Good ballast, that scrap. Bad brakes.", "Heavy now. The ground will notice before you do.", "Sitting low. Hits harder, stops later. Plan the corners."]},
 	{"id": "call.spillway.low_hull", "on": "player_hit", "when": "low_hull", "world": 1, "speaker": "moss",
 		"text": ["That spare seal I packed. Left pocket. About now.", "Hull's thin. Spare plate's in the boot. I checked twice.", "Spare patch, under the seat. I tape it there every morning."]},
-	{"id": "call.spillway.drop.sable", "on": "drop_landed", "at_least": [0, 3], "world": 1, "speaker": "sable", "pilot": "pylon_engineer",
-		"text": ["Nice drop. I'd have gone from higher.", "Ooh. Next time, from the top of the dam."]},
-	{"id": "call.spillway.drop.rivet", "on": "drop_landed", "at_least": [0, 3], "world": 1, "speaker": "rivet", "pilot": "runner_gunner",
-		"text": ["Nice drop. I'd be at the next one already.", "Heard that from here. Didn't see it. Never do."]},
-	{"id": "call.spillway.drop.kest", "on": "drop_landed", "at_least": [0, 3], "world": 1, "speaker": "kest", "pilot": "demolitions_caster",
-		"text": ["You dropped early. Worked anyway. Annoying.", "I'd still be measuring that one. You just went."]},
-	{"id": "call.spillway.drop.tarn", "on": "drop_landed", "at_least": [0, 3], "world": 1, "speaker": "tarn", "pilot": "tarn",
-		"text": ["All of them at once. I'd have said sorry first.", "That was a lot of them. Gently, next time. Maybe."]},
-	{"id": "call.spillway.drop.tally", "on": "drop_landed", "at_least": [0, 3], "world": 1, "speaker": "tally", "pilot": "tally",
-		"text": ["One drop, several down. Logged as several. Honest work.", "Entered as one drop, many results. The ledger likes you."]},
-	{"id": "call.spillway.drop.cannon", "on": "drop_landed", "at_least": [0, 3], "world": 1, "speaker": "cannon", "pilot": "remembered_cannon",
-		"text": ["Efficient. Sorry. Old habit.", "Clean grouping. Forget I said that."]},
 ]
 
 
@@ -184,10 +168,6 @@ const ROWS := [
 		"text": "Survey deck: plumb bob hangs toward the dam. Wind from the south. Bob reported to the foreman.",
 	},
 	{
-		"id": "lore.park_dam.note.slot", "kind": "field_note", "zone": "1-1",
-		"text": "Slot canyon tag: flood line painted at the narrows. Line repainted higher each season. The rim has not moved.",
-	},
-	{
 		"id": "lore.park_dam.note.eye", "kind": "field_note", "zone": "1-1", "fragment": "ancient_eye_marks",
 		"text": "Eye inspection: wind through the fin whistles one note. Crew tuned the compressor to match. Compressor now refuses other notes.",
 	},
@@ -204,24 +184,12 @@ const ROWS := [
 		"text": "Fleet docket: east bench cleared for landing. Dam listed as surplus concrete. Relic listed twice.",
 	},
 	{
-		"id": "lore.world_spillway.note.water_board", "kind": "field_note", "zone": "1-1",
-		"text": "Water board ledger: dam fills the reservoir, reservoir feeds the flume, flume feeds the head house. Head house returns more than it was sent.",
-	},
-	{
-		"id": "lore.world_spillway.note.roster", "kind": "field_note", "zone": "1-1",
-		"text": "Crew roster, Spillway: dam shift, flume shift, one keeper on the ball. Keeper column left blank. Moss fills it in after supper.",
-	},
-	{
 		"id": "lore.world_spillway.note.notice", "kind": "field_note", "zone": "1-1",
 		"text": "Fleet notice, posted at both ends of the river: ALL WATER IS NOW INVENTORY. Below it, in chalk: Tell the river.",
 	},
 	{
 		"id": "lore.spillway.note.shift", "kind": "field_note", "zone": "1-1",
 		"text": "Shift log: intake cleared. Fleet took the spare grate. Fish now larger than permitted.",
-	},
-	{
-		"id": "lore.spillway.note.paint", "kind": "field_note", "zone": "1-1",
-		"text": "Wall stencil: HIGH WATER. Below it, in chalk: Which time?",
 	},
 	{
 		"id": "lore.spillway.note.handwheel", "kind": "field_note", "zone": "1-1",
@@ -232,28 +200,12 @@ const ROWS := [
 		"text": "Survey scrap: old flood marks inside the sealed housing. Outside stone is dry. Left the question on the next shift's sheet.",
 	},
 	{
-		"id": "lore.spillway.note.grease", "kind": "field_note", "zone": "1-1",
-		"text": "Grease tin label: FOR THE PUMP. Someone has added: The pump knows who you are.",
-	},
-	{
-		"id": "lore.spillway.note.hook", "kind": "field_note", "zone": "1-1",
-		"text": "Repair bill: one bent hook, one missing lunch pail. Crew insists these are separate incidents.",
-	},
-	{
-		"id": "lore.spillway.note.spares", "kind": "field_note", "zone": "1-1",
-		"text": "Stores ledger: spare bearings requisitioned. Pump still expected to run. Filed request for spare expectations.",
-	},
-	{
 		"id": "lore.spillway.note.shift_board", "kind": "field_note", "zone": "1-1",
 		"text": "Shift board, pump house: FOREMAN column reads MIND. HANDS column wiped clean. Chalk dust under it is fresh every morning.",
 	},
 	{
 		"id": "lore.spillway.note.gloves", "kind": "field_note", "zone": "1-1",
 		"text": "Locker row: one pair of work gloves set out per shift. Nobody on the roster draws them. A fresh pair is laid out anyway.",
-	},
-	{
-		"id": "lore.park_dam.note.crane", "kind": "field_note", "zone": "1-1",
-		"text": "Crane log: cab empty, keys on the hook. Jib swung once during the noon tune. Lift signed for in a hand nobody on shift writes.",
 	},
 	{
 		"id": "lore.park_dam.intro.warden", "kind": "intro", "zone": "1-1", "subject": "warden",
@@ -312,60 +264,8 @@ const ROWS := [
 		"text": "Wasteway log: weir dumped at first light. Chute ran full for a minute. Floor dry when the crew arrived. Gauge still reading high.",
 	},
 	{
-		"id": "lore.park_flume.note.surge", "kind": "field_note", "zone": "1-2",
-		"text": "Surge tower card: green light on top since the relic came in. Bulb removed for inspection. Light stayed on. Bulb filed under spares.",
-	},
-	{
-		"id": "lore.park_flume.note.penstocks", "kind": "field_note", "zone": "1-2",
-		"text": "Penstock inspection: four pipes down the bluff to the gorge. Flow measured at the bottom. Water arrives before the gate is opened.",
-	},
-	{
-		"id": "lore.park_flume.note.catwalk", "kind": "field_note", "zone": "1-2",
-		"text": "Catwalk ticket: hollow lift raised to the trestle walk. Lift stops a hand short of the top every trip. Lift was built level.",
-	},
-	{
-		"id": "lore.park_flume.note.squall", "kind": "field_note", "zone": "1-2",
-		"text": "Weather card: dust squall from the south at mid-morning. Flume carried sand the length of the run. Head house received it sorted by size.",
-	},
-	{
-		"id": "lore.park_flume.note.zip", "kind": "field_note", "zone": "1-2",
-		"text": "Zip line tag: mesa line tested with a sandbag. Bag arrived at the butte gap. Second bag arrived first.",
-	},
-	{
-		"id": "lore.park_flume.note.culvert", "kind": "field_note", "zone": "1-2",
-		"text": "Culvert notice: the wall beside the wasteway is not a door. Wall disagrees at speed. Repairs billed to the wall.",
-	},
-	{
-		"id": "lore.park_flume.note.shadows", "kind": "field_note", "zone": "1-2",
-		"text": "Morning card: trestle shadows fall west across the fields. Shadow count matches the bents until noon. After noon, one extra, standing still.",
-	},
-	{
-		"id": "lore.park_flume.note.gap", "kind": "field_note", "zone": "1-2",
-		"text": "Butte gap survey: flume clears the gap by a hand's width each side. Clearance measured again in wind. Buttes leaned in to look.",
-	},
-	{
-		"id": "lore.park_flume.note.bend", "kind": "field_note", "zone": "1-2",
-		"text": "Bend overlook: crew lunch taken on the rim. Echo from the river below repeated the grace, then asked for seconds.",
-	},
-	{
-		"id": "lore.park_flume.note.gorge", "kind": "field_note", "zone": "1-2",
-		"text": "Gorge rope tally: ninety-five metres paid down the bluff to the river. Rope came back wet to the top knot. River is lower than that.",
-	},
-	{
 		"id": "lore.park_flume.note.annex", "kind": "field_note", "zone": "1-2", "fragment": "dam_era_annex_dial",
 		"text": "Annex shift: heat exchanger run cold all night to keep the relic calm. Coffee left on it came back boiling.",
-	},
-	{
-		"id": "lore.park_flume.note.forecourt", "kind": "field_note", "zone": "1-2",
-		"text": "Forecourt notice: heavy plant parks clear of the drum doors. The heavy plant parked itself. It is still there.",
-	},
-	{
-		"id": "lore.park_flume.note.drones", "kind": "field_note", "zone": "1-2",
-		"text": "Bent inspection: winch drones roosting under trestles 12 to 19. Crew asked them to move. They moved down one bent and kept the count.",
-	},
-	{
-		"id": "lore.park_flume.note.south_bench", "kind": "field_note", "zone": "1-2",
-		"text": "Fleet notice, south bench: landing pads painted overnight. Bench was rock yesterday. Today it is listed as a Fleet asset, rock included.",
 	},
 	{
 		"id": "lore.park_flume.intro.warden", "kind": "intro", "zone": "1-2", "subject": "warden",
@@ -406,10 +306,6 @@ const ROWS := [
 		"text": "Hoist ticket: rope paid out to the collar. Drum kept turning. Rope length now exceeds shaft.",
 	},
 	{
-		"id": "lore.park_pit.note.sheave", "kind": "field_note", "zone": "2-1",
-		"text": "Sheave inspection: both wheels true. One turns when the other stops. Rope not threaded yet.",
-	},
-	{
 		"id": "lore.park_pit.note.devil", "kind": "field_note", "zone": "2-1", "fragment": "mining_tailings_pond",
 		"text": "Dust devil report: spun up on bench 2, crossed the floor, climbed the haul road at posted speed.",
 	},
@@ -426,20 +322,8 @@ const ROWS := [
 		"text": "Fleet docket: drill barge assigned to bench 3. Pit listed as a hole, pre-dug. Crew credit withheld.",
 	},
 	{
-		"id": "lore.world_dig.note.mine_plan", "kind": "field_note", "zone": "2-1",
-		"text": "Mine plan: open pit above, deep works below, one buried lens between. Plan stamped APPROVED by a hand older than the stamp.",
-	},
-	{
-		"id": "lore.world_dig.note.assay", "kind": "field_note", "zone": "2-1",
-		"text": "Assay office: copper from the pit, copper from the tubes. Same seam. Seam runs toward the sinkhole and does not stop.",
-	},
-	{
-		"id": "lore.world_dig.note.headcount", "kind": "field_note", "zone": "2-1",
-		"text": "Shift change rule: count heads at the collar and again at the gallery ring. Write both numbers down. Do not compare them.",
-	},
-	{
 		"id": "lore.dig_entry.note.1", "kind": "field_note", "zone": "2-1",
-		"text": "Lamp tally: six issued, seven returned. Extra lamp burns cold. Nobody claimed it.",
+		"text": "Lamp tally: six issued, six returned, seven lit. Nobody has gone down to ask.",
 	},
 	{
 		"id": "lore.dig_entry.note.2", "kind": "field_note", "zone": "2-1",
@@ -460,10 +344,6 @@ const ROWS := [
 	{
 		"id": "lore.dig_entry.note.6", "kind": "field_note", "zone": "2-1",
 		"text": "Lunch notice: tins stay above the ramp. Whoever collected yesterday's returns washed the lids from inside.",
-	},
-	{
-		"id": "lore.dig_entry.note.7", "kind": "field_note", "zone": "2-1",
-		"text": "Survey sheet: cliff height unchanged. Chalk marks below the plates sit one boot higher each morning.",
 	},
 	{
 		"id": "lore.dig_entry.note.hoist_bell", "kind": "field_note", "zone": "2-1",
@@ -513,43 +393,19 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_sinkhole.note.monsoon", "kind": "field_note", "zone": "2-2", "fragment": "lava_cone_note",
-		"text": "Monsoon card: rain poured into the sinkhole all afternoon. Pool level unchanged. Gauge noted it was busy.",
+		"text": "Dust card: dust settled on everything in the sinkhole. Nothing on the pool. Gauge noted it was busy.",
 	},
 	{
 		"id": "lore.park_sinkhole.note.rack", "kind": "field_note", "zone": "2-2", "fragment": "mining_pump_ticket",
 		"text": "Lamp rack: every lamp hung back facing the sinkhole. The rack faces the door.",
 	},
 	{
-		"id": "lore.park_sinkhole.note.fleet", "kind": "field_note", "zone": "2-2",
-		"text": "Fleet docket: drill barge to bore the east plateau. Hole requested for the hole below. Request approved in duplicate.",
-	},
-	{
-		"id": "lore.dig_depths.note.1", "kind": "field_note", "zone": "2-2",
-		"text": "Deep shift: beacon reached by the east ramp. Return tally includes one descent nobody remembers making.",
-	},
-	{
 		"id": "lore.dig_depths.note.2", "kind": "field_note", "zone": "2-2",
 		"text": "Cover inspection: middle bench plates seated. Fresh grit on top. Something underneath has swept its side clean.",
 	},
 	{
-		"id": "lore.dig_depths.note.3", "kind": "field_note", "zone": "2-2",
-		"text": "Gate docket: deep tier hinges oiled. Gate opened toward the beacon while the crew held it shut.",
-	},
-	{
-		"id": "lore.dig_depths.note.4", "kind": "field_note", "zone": "2-2",
-		"text": "Survey note: second cliff measured. Same height as yesterday. Echo came back with an extra number.",
-	},
-	{
-		"id": "lore.dig_depths.note.5", "kind": "field_note", "zone": "2-2",
-		"text": "Camp stores: drill bits boxed on the middle bench. Box warm. Lamp swarm gathered around the packing list.",
-	},
-	{
 		"id": "lore.dig_depths.note.6", "kind": "field_note", "zone": "2-2",
 		"text": "Repair ticket: west cover needs new bolts. Brood returned the old ones in size order. No washers.",
-	},
-	{
-		"id": "lore.dig_depths.note.7", "kind": "field_note", "zone": "2-2",
-		"text": "Last shift: lamp left at the second ramp. Found it facing uphill. Nobody volunteered to turn it back.",
 	},
 	{
 		"id": "lore.park_sinkhole.intro.warden", "kind": "intro", "zone": "2-2", "subject": "warden",
@@ -584,7 +440,7 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_islands.note.lookout", "kind": "field_note", "zone": "3-1", "fragment": "dam_era_lookout_log",
-		"text": "Fire lookout log: isle's waterfall seen from the tower. Mist never reaches the net. Net is wet anyway.",
+		"text": "Lookout log: isle's waterfall. Mist never reaches the net. Net is wet anyway.",
 	},
 	{
 		"id": "lore.park_islands.note.balloon", "kind": "field_note", "zone": "3-1", "fragment": "fleet_cage_manifest",
@@ -595,10 +451,6 @@ const ROWS := [
 		"text": "Tram ticket: cable sags toward the isle at golden hour. Straightens after dark. Towers not adjusted.",
 	},
 	{
-		"id": "lore.park_islands.note.thermal", "kind": "field_note", "zone": "3-1",
-		"text": "Thermal card: column over the Anvil lifts at golden hour only. Kest's roost crew calls it the evening lift. Logged as weather.",
-	},
-	{
 		"id": "lore.park_islands.note.tilt", "kind": "field_note", "zone": "3-1", "fragment": "ancient_keel_grip",
 		"text": "Pendulum note: isle tipped ten degrees toward the lookout. Then back. Lookout had only waved.",
 	},
@@ -607,16 +459,8 @@ const ROWS := [
 		"text": "Mooring tag: balloon reclassified as cargo. Cargo reclassified as ballast. Ballast keeps trying to leave.",
 	},
 	{
-		"id": "lore.world_highdraft.note.roost_chart", "kind": "field_note", "zone": "3-1",
-		"text": "Roost chart, Highdraft: islands at golden hour, the Crown at dusk. Every bearing on the chart ends at the Crown, including north.",
-	},
-	{
 		"id": "lore.world_highdraft.note.handbook", "kind": "field_note", "zone": "3-1",
 		"text": "Net crew handbook: strung under every gap from the Lookout to the Crown. Rule one, check the knots. Rule two, check who checked them.",
-	},
-	{
-		"id": "lore.world_highdraft.note.wind", "kind": "field_note", "zone": "3-1",
-		"text": "Fleet weather report: Highdraft wind requisitioned for fleet sails. Wind declined. Report filed under weather.",
 	},
 	{
 		"id": "lore.highdraft_deck.note.1", "kind": "field_note", "zone": "3-1",
@@ -641,10 +485,6 @@ const ROWS := [
 	{
 		"id": "lore.highdraft_deck.note.6", "kind": "field_note", "zone": "3-1",
 		"text": "Harpoon post docket: every rim post checked. One fresh hook mark faces away from every island.",
-	},
-	{
-		"id": "lore.highdraft_deck.note.7", "kind": "field_note", "zone": "3-1",
-		"text": "Beacon watch: lens steady across both bridges. Shadow on the middle island keeps arriving before the light.",
 	},
 	{
 		"id": "lore.highdraft_deck.note.work_order", "kind": "field_note", "zone": "3-1",
@@ -890,7 +730,7 @@ const WORLD_TWO_COLD_OPEN := {
 		"zone": "2-1",
 		"title": "THE DIG: RED RIM",
 		"speaker": "Moss",
-		"line": "Five copper benches down to the headframe. Keep your speed on the red rock.",
+		"line": "Five steps down to the headframe. Mind the last one.",
 		"skippable": true,
 		"duration_s": 3.4,
 	},
@@ -904,25 +744,6 @@ const WORLD_TWO_COLD_OPEN := {
 		"duration_s": 3.4,
 	},
 }
-
-const KEST_RESCUE_BANTER := [
-	{
-		"id": "lore.dig.kest_rescue.1",
-		"zone": "2-1",
-		"speaker": "Kest",
-		"line": "Bolt jammed three shifts ago. Good thing you roll heavier than the Fleet.",
-		"skippable": true,
-		"duration_s": 2.8,
-	},
-	{
-		"id": "lore.dig.kest_rescue.2",
-		"zone": "2-1",
-		"speaker": "Moss",
-		"line": "Kest is clear of the sump. Watch the headframe cables; Swarm's awake.",
-		"skippable": true,
-		"duration_s": 2.8,
-	},
-]
 
 const WAKING_INTRO_CARD := {
 	"id": "lore.dig_depths.waking_card",
@@ -939,17 +760,13 @@ static func world_two_cold_open(landmark_kind: String) -> Dictionary:
 	return WORLD_TWO_COLD_OPEN.get(landmark_kind, {})
 
 
-static func kest_rescue_banter() -> Array:
-	return KEST_RESCUE_BANTER
-
-
 const WORLD_THREE_COLD_OPEN := {
 	"sky_island": {
 		"id": "lore.isle.cold_open",
 		"zone": "3-1",
 		"title": "THE HANGING ISLE",
 		"speaker": "Moss",
-		"line": "Mesas gone gold, cloud sea below. Tally's cage hangs past the nets.",
+		"line": "There's a cage past the nets. It's humming.",
 		"skippable": true,
 		"duration_s": 3.4,
 	},
@@ -958,7 +775,7 @@ const WORLD_THREE_COLD_OPEN := {
 		"zone": "3-2",
 		"title": "CROWN WORKS",
 		"speaker": "Moss",
-		"line": "Storm's in. Lightning walks the 330-metre Crown Spire on the beat.",
+		"line": "Storm's in. The lightning has started keeping time.",
 		"skippable": true,
 		"duration_s": 3.4,
 	},
@@ -1001,17 +818,17 @@ static func patch_quip_text(visit: int) -> String:
 
 const YARD_HANDOFFS := [
 	{"id": "call.yard.relay_camp", "after": "hold_the_relay", "next_stop": "enemy_camp", "speaker": "caisson_crew",
-		"text": "Relay held. Clear the outpost for double cogs."},
+		"text": "Relay's quiet. Somebody's still up at the outpost."},
 	{"id": "call.yard.camp_relay", "after": "enemy_camp", "next_stop": "hold_the_relay", "speaker": "caisson_crew",
-		"text": "Outpost's clear. Hold the relay for double cogs."},
+		"text": "Outpost's dark. The relay's still talking to itself."},
 	{"id": "call.yard.hauler_camp", "after": "hauler_bounty", "next_stop": "enemy_camp", "speaker": "crown_watch",
-		"text": "Hauler down. Clear the outpost for double cogs."},
+		"text": "Hauler's stopped. Its friends are at the outpost."},
 	{"id": "call.yard.camp_hauler", "after": "enemy_camp", "next_stop": "hauler_bounty", "speaker": "crown_watch",
-		"text": "Outpost's clear. Stop the hauler for double cogs."},
+		"text": "Outpost's empty. They sent the hauler out first."},
 	{"id": "call.yard.relay_hauler", "after": "hold_the_relay", "next_stop": "hauler_bounty", "speaker": "crown_watch",
-		"text": "Relay held. Stop the hauler for double cogs."},
+		"text": "Relay's ours. There's a hauler leaving without us."},
 	{"id": "call.yard.hauler_relay", "after": "hauler_bounty", "next_stop": "hold_the_relay", "speaker": "crown_watch",
-		"text": "Hauler down. Hold the relay for double cogs."},
+		"text": "Hauler's down. It was carrying the relay's post."},
 ]
 
 
@@ -1039,17 +856,17 @@ const WORLD_CALLS := [
 	{"id": "call.spillway.squall", "on": "event_started", "arg": [0, "dust_squall"], "world": 1, "speaker": "flume_crew",
 		"text": ["Dust in the flume. Brindle's hook is cutting through it.", "Can't see the crane. Can still hear Brindle winding it up."]},
 	{"id": "call.dig.monsoon", "on": "event_started", "arg": [0, "afternoon_monsoon"], "world": 2, "speaker": "caisson_crew",
-		"text": ["Rain put six lamps out. The seventh's burning underwater.", "Water's over the lamps. One light still moving down there."]},
+		"text": ["Six lamps out in this dust. Don't count seven.", "Dust got six. Don't tell the one below."]},
 	{"id": "call.draft.cloudburst", "on": "event_started", "arg": [0, "cloudburst"], "world": 3, "speaker": "crown_watch",
 		"text": ["Rain on every cable. The Foreman's counting drops now.", "Storm broke. The Foreman just ordered the rain to stop."]},
+	{"id": "call.draft.gauntlet", "on": "event_started", "arg": [0, "gauntlet_dropship"], "world": 3, "speaker": "crown_watch",
+		"text": ["Dropship. Five to, and nobody wiped their feet.", "Dropship. Quarter past, and not enough cups."]},
 	{"id": "call.spillway.ambush", "on": "activity_done", "arg": [0, "ambush_altar"], "world": 1, "speaker": "flume_crew",
 		"text": ["Ambush over. Their boots are coming down the flume.", "We heard the trap spring. Then we heard you."]},
 	{"id": "call.spillway.plunge_pool", "on": "event_started", "arg": [0, "plunge_pool_flood"], "world": 1, "speaker": "pump_crew",
 		"text": ["Pool's filling. Someone put a price tag on the river.", "Intake's running backwards. So much for the new arrows."]},
 	{"id": "call.spillway.trestle", "on": "world_fact", "arg": [0, "trestle_landed"], "world": 1, "speaker": "flume_crew",
 		"text": ["Trestle's down. We've still got the canal.", "Lost the trestle. Take the canal past the siphon."]},
-	{"id": "call.spillway.patch_maker", "on": "maker_set_completed", "world": 1, "speaker": "patch", "requires_chapter": "patch.ch2",
-		"text": ["Three from one maker. Warranty voided in chalk on your behalf.", "Nice rig splice. I added a paperclip so it hums better."]},
 	{"id": "call.dig.warden_pit", "on": "beacon_unsealed", "arg": [0, 3], "world": 2, "speaker": "dig_crew",
 		"text": ["Headframe gates unsealed. Pit stopped knocking for six seconds.", "Warden off the bench. Hoist bell rang once by itself.", "Pit Warden clocked out. We counted our fingers twice to check."]},
 	{"id": "call.dig.warden_sinkhole", "on": "beacon_unsealed", "arg": [0, 4], "world": 2, "speaker": "caisson_crew",
@@ -1058,48 +875,26 @@ const WORLD_CALLS := [
 		"text": ["Bench slipped. Heard the knock before the stones went.", "That cut just settled. Nobody's digging on this shift."]},
 	{"id": "call.dig.drain", "on": "event_started", "arg": [0, "cenote_drain"], "world": 2, "speaker": "caisson_crew",
 		"text": ["Water's dropping. Somebody chalked our names below the old line.", "Pool's draining. There's a lit lamp on the bottom."]},
-	{"id": "call.dig.ambush", "on": "activity_done", "arg": [0, "ambush_altar"], "world": 2, "speaker": "bench_crew",
+	{"id": "call.dig.ambush", "on": "activity_done", "arg": [0, "ambush_altar"], "world": 2, "speaker": "dig_crew",
 		"text": ["That was the last of them. The rest is echo.", "Ambush cleared. We can hear the picks again."]},
 	{"id": "call.dig.hauler", "on": "activity_done", "arg": [0, "hauler_bounty"], "world": 2, "speaker": "moss",
-		"text": ["Found the missing lamps on that hauler. All seven.", "Hauler's stopped. Why's the load still knocking?"]},
-	{"id": "call.dig.breach", "on": "world_fact", "arg": [0, "wall_crumbled"], "world": 2, "speaker": "bench_crew",
-		"text": ["Wall gave way cleanly. Survey pins stayed right where they were.", "Broke straight through the seam. Bench crew owes you a shovel.", "New shortcut logged. The rock looked relieved, honestly."]},
-	{"id": "call.dig.carve", "on": "carved", "at_least": [1, 0.8], "world": 2, "speaker": "dig_crew",
-		"text": ["Good line on the red rim. Floor never even caught you.", "Riding the bank high. Safer than the pit floor today.", "Clean wall carve. The benches prefer fast wheels to slow boots."]},
+		"text": ["Found the missing lamps on that hauler. All six.", "Hauler's stopped. Why's the load still knocking?"]},
+	{"id": "call.dig.breach", "on": "world_fact", "arg": [0, "wall_crumbled"], "world": 2, "speaker": "dig_crew",
+		"text": ["Wall gave way cleanly. Survey pins stayed right where they were.", "Straight through the seam. We owe you a shovel.", "New way through. The rock looks relieved."]},
 	{"id": "call.dig.camp", "on": "activity_done", "arg": [0, "enemy_camp"], "world": 2, "speaker": "dig_crew",
 		"text": ["Pit outpost cleared. Their kettle is cold, ours is not.", "Bench quiet again. We put the safety chalk back out."]},
 	{"id": "call.dig.relay", "on": "activity_done", "arg": [0, "hold_the_relay"], "world": 2, "speaker": "caisson_crew",
 		"text": ["Deep relay ours again. Still humming a tune nobody taught it.", "Gallery wire clean. The echo only answered once this time."]},
 	{"id": "call.dig.swarm", "on": "swarm_scattered", "at_least": [1, 2], "world": 2, "speaker": "waking",
 		"text": ["My triangles were sorted by size. You rolled through them.", "Do not scatter the fitters. They only wanted to sweep."]},
-	{"id": "call.dig.evolved", "on": "evolution_fired", "world": 2, "speaker": "moss",
-		"text": ["Bolted up in the dark. Still fits better than factory spec.", "Whatever just fused down there, keep it dry until supper."]},
-	{"id": "call.dig.heft", "on": "heft_class_changed", "world": 2, "speaker": "moss",
-		"text": ["Heavy in the pit. Good for walls, unkind to floors.", "Rolling deep now. Tell the timber shoring I said sorry."]},
 	{"id": "call.dig.gamble", "on": "trade_taken", "arg": [0, "trade_risk"], "world": 2, "speaker": "moss",
-		"text": ["Another gamble in the dark. I packed two extra lamps.", "Shook on it underground. Bold choice, thin ceiling.", "Keeper odds in a sinkhole. I brought dry socks just in case."]},
+		"text": ["Another gamble in the dark. Two more lamps, then.", "Shook on it underground. Bold choice, thin ceiling.", "Keeper odds in a sinkhole. I've put dry socks by the stove."]},
 	{"id": "call.dig.kindness", "on": "trade_taken", "arg": [0, "trade_safe"], "world": 2, "speaker": "mind",
-		"text": ["Subsurface alignment accepted. Grateful for your predictable metrics.", "Frictionless certainty below grade. Sunsetting your hesitation now.", "Synergistic choice logged underground. We appreciate your compliance."]},
+		"text": ["You said yes in the dark. We heard.", "Thank you. We keep a place for you here too."]},
 	{"id": "call.dig.quick_break", "on": "quick_break", "arg": [0, 3], "world": 2, "speaker": "mind",
-		"text": ["Accelerated pit deliverable noted. Please slow down for our forecast.", "Ahead of subsurface schedule. Your enthusiasm is being right-sized."]},
-	{"id": "call.dig.patch_maker", "on": "maker_set_completed", "world": 2, "speaker": "patch", "requires_chapter": "patch.ch2",
-		"text": ["Full maker stack underground. That voids two warranties and one governor.", "Spliced three matching parts. Even the pit echo approved."]},
+		"text": ["That was quick. We had planned a whole morning.", "Please slow down. We count in order."]},
 	{"id": "call.dig.patch_ult", "on": "ultimate_landed", "at_least": [2, 3], "world": 2, "speaker": "patch", "requires_chapter": "patch.ch2",
-		"text": ["Loud landing. Tripped four Foreman audit relays in one bar.", "Not dead, just admiring how hard that rattled my kettle."]},
-	{"id": "call.chapter.sable_drop", "on": "drop_landed", "at_least": [0, 3], "world": 2, "speaker": "sable", "pilot": "pylon_engineer", "requires_chapter": "pylon_engineer.ch3",
-		"text": ["Dropped clean into the pit. Next time vault the headframe first.", "Good drop down there. The arches make even better launch ramps."]},
-	{"id": "call.dig.drop.sable", "on": "drop_landed", "at_least": [0, 3], "world": 2, "speaker": "sable", "pilot": "pylon_engineer",
-		"text": ["Nice pit drop. I would have launched off the hoist beam.", "Big landing underground. Left a dent shaped like an encore."]},
-	{"id": "call.dig.drop.rivet", "on": "drop_landed", "at_least": [0, 3], "world": 2, "speaker": "rivet", "pilot": "runner_gunner",
-		"text": ["Heard that drop three benches up. Sounded right on seam.", "Clean underground smash. I would still be moving past it."]},
-	{"id": "call.dig.drop.kest", "on": "drop_landed", "at_least": [0, 3], "world": 2, "speaker": "kest", "pilot": "demolitions_caster",
-		"text": ["Zero seismic measurement before dropping. Somehow worked anyway.", "Loud hit on the pit floor. Mind the ceiling next time."]},
-	{"id": "call.dig.drop.tarn", "on": "drop_landed", "at_least": [0, 3], "world": 2, "speaker": "tarn", "pilot": "tarn",
-		"text": ["Hope the pit timbers forgave that landing. Sounded heavy.", "Several down at once. Tell the benches excuse me for me."]},
-	{"id": "call.dig.drop.tally", "on": "drop_landed", "at_least": [0, 3], "world": 2, "speaker": "tally", "pilot": "tally",
-		"text": ["One drop, three rigs clocked out. Clean entry on the wire.", "Logged as a subsurface bulk settlement. Honest ledger work."]},
-	{"id": "call.dig.drop.cannon", "on": "drop_landed", "at_least": [0, 3], "world": 2, "speaker": "cannon", "pilot": "remembered_cannon",
-		"text": ["Textbook subterranean grouping. Sorry. Trying to sound less tidy.", "Nice crater down there. Waking probably heard every note."]},
+		"text": ["Not dead. That rattled my kettle.", "That woke me. I was not asleep."]},
 	{"id": "call.highdraft.warden_isles", "on": "beacon_unsealed", "arg": [0, 5], "world": 3, "speaker": "roost_crew",
 		"text": ["Isles Warden down. Cable stopped singing early for once.", "Mooring gates open. Even the wind leaned out of your way.", "Isles clear. Net crew untied the spare banner just in time."]},
 	{"id": "call.highdraft.warden_crown", "on": "beacon_unsealed", "arg": [0, 6], "world": 3, "speaker": "crown_watch",
@@ -1112,42 +907,20 @@ const WORLD_CALLS := [
 		"text": ["Freight stopped. The wind will cover the remaining shift.", "Missing freight charged to the nearest cloud."]},
 	{"id": "call.highdraft.surge", "on": "activity_done", "arg": [0, "surge_run"], "world": 3, "speaker": "roost_crew",
 		"text": ["Beat the chute. We heard you over the wind.", "Chute's clear. That's your whistle we heard downwind."]},
-	{"id": "call.highdraft.carve", "on": "carved", "at_least": [1, 0.8], "world": 3, "speaker": "roost_crew",
-		"text": ["Clean rim ride over open cloud. Net crew applauds politely.", "Holding the lip in crosswind. Our knots hold under you.", "Fine carving on the sky edge. Kept both wheels above cloud."]},
 	{"id": "call.highdraft.ring_out", "on": "enemy_ringed_out", "world": 3, "speaker": "roost_crew",
-		"text": ["Over the cloud lip. Net crew filed it under weather.", "Clean ring-out. That slab crew finally gets a break.", "Down into the cloud sea. Tell the weavers to bill Brindle."]},
+		"text": ["Over the cloud lip. We call that weather.", "One less on the deck. The net's asking for a rest."]},
 	{"id": "call.highdraft.camp", "on": "activity_done", "arg": [0, "enemy_camp"], "world": 3, "speaker": "crown_watch",
 		"text": ["Highdraft outpost quiet. The wind took their clipboard anyway.", "Deck cleared at golden hour. Tea stays tethered up here."]},
 	{"id": "call.highdraft.relay", "on": "activity_done", "arg": [0, "hold_the_relay"], "world": 3, "speaker": "crown_watch",
 		"text": ["Signal mast back on our beat. Lightning sounded slightly annoyed.", "Crown relay ours. We turned the Foreman's hold music off."]},
 	{"id": "call.highdraft.adapted", "on": "mind_adapted", "world": 3, "speaker": "mind",
-		"text": ["Behavioural alignment updated. Grateful for your predictable key learnings.", "Habit telemetry ingested. We have right-sized our response accordingly.", "Predictive synergy active. Please consider varying your deliverables."]},
-	{"id": "call.highdraft.evolved", "on": "evolution_fired", "world": 3, "speaker": "moss",
-		"text": ["Fused mid-air over cloud. I did not pack instructions for that.", "That bolt-up holds at altitude. Keep it pointed at the Crown."]},
-	{"id": "call.highdraft.heft", "on": "heft_class_changed", "world": 3, "speaker": "moss",
-		"text": ["Heavy for a hanging island. Watch the gust lips out there.", "Serious heft up high. The sky cables are earning their keep."]},
+		"text": ["You do that a lot. So I prepared.", "I know that one. I laid out gloves.", "Same again? I kept a place for it."]},
 	{"id": "call.highdraft.gamble", "on": "trade_taken", "arg": [0, "trade_risk"], "world": 3, "speaker": "moss",
-		"text": ["Gambling up in the clouds. Supper stays hot either way.", "Took the long odds at altitude. Kept the kettle going.", "Keeper gamble on the Crown run. Proud of the nerve."]},
+		"text": ["Gambling up in the clouds. Supper stays hot either way.", "Long odds, that high up. I've kept the kettle going."]},
 	{"id": "call.highdraft.kindness", "on": "trade_taken", "arg": [0, "trade_safe"], "world": 3, "speaker": "mind",
-		"text": ["Upper deck efficiency confirmed. Sunsetting your variance automatically.", "Comfort selected at the Crown. Grateful for your loyal metrics.", "Synergistic alignment near summit. Your return time stays blank."]},
-	{"id": "call.highdraft.patch_maker", "on": "maker_set_completed", "world": 3, "speaker": "patch", "requires_chapter": "patch.ch2",
-		"text": ["Wok dish picked up that maker synergy. Foreman logs look confused.", "Three matched parts at altitude. My spare capacitor salutes you."]},
+		"text": ["Thank you. I had hoped you would say yes.", "Your seat is ready. Your return time stays blank."]},
 	{"id": "call.highdraft.patch_ult", "on": "ultimate_landed", "at_least": [2, 3], "world": 3, "speaker": "patch", "requires_chapter": "patch.ch2",
-		"text": ["Nice sky strike. Spiked the Crown switchboard clean off grid.", "Played dead through the shockwave. Checked telemetry. Very tidy mess."]},
-	{"id": "call.chapter.tally_drop", "on": "drop_landed", "at_least": [0, 3], "world": 3, "speaker": "tally", "pilot": "tally", "requires_chapter": "tally.ch3",
-		"text": ["Three grounded on one drop. Clean jumper tap, zero line drift.", "Nice spike on the trunk line. Relay board caught every spark."]},
-	{"id": "call.highdraft.drop.sable", "on": "drop_landed", "at_least": [0, 3], "world": 3, "speaker": "sable", "pilot": "pylon_engineer",
-		"text": ["High altitude drop. Now launch off the spire and beat that.", "Clean smash over the clouds. That was practically my episode."]},
-	{"id": "call.highdraft.drop.rivet", "on": "drop_landed", "at_least": [0, 3], "world": 3, "speaker": "rivet", "pilot": "runner_gunner",
-		"text": ["Felt that landing through the wind line. Straight and loud.", "Good drop up top. Crosswind never even nudged your arc."]},
-	{"id": "call.highdraft.drop.kest", "on": "drop_landed", "at_least": [0, 3], "world": 3, "speaker": "kest", "pilot": "demolitions_caster",
-		"text": ["Committed straight through the updraft. Even I would not wait.", "Three rigs cleared on my old roost. Tidy work."]},
-	{"id": "call.highdraft.drop.tarn", "on": "drop_landed", "at_least": [0, 3], "world": 3, "speaker": "tarn", "pilot": "tarn",
-		"text": ["Big drop on a narrow island. Hope the nets caught everyone.", "Gentle landing, comparatively. The whole deck still rattled."]},
-	{"id": "call.highdraft.drop.tally", "on": "drop_landed", "at_least": [0, 3], "world": 3, "speaker": "tally", "pilot": "tally",
-		"text": ["Three down in crosswind. Audited as one efficient swing.", "Logged three outages on the Crown ledger. No drift."]},
-	{"id": "call.highdraft.drop.cannon", "on": "drop_landed", "at_least": [0, 3], "world": 3, "speaker": "cannon", "pilot": "remembered_cannon",
-		"text": ["Off-beat landing at the Crown. The Foreman hates that.", "Clean drop in the storm. Reminds me why I switched sides."]},
+		"text": ["Played dead through that one. Very comfortable.", "Is it over? I was pretending."]},
 ]
 
 const CAMP_EXCHANGES := [
@@ -1211,8 +984,8 @@ const CAMP_EXCHANGES := [
 		"pilots": ["pylon_engineer", "demolitions_caster"],
 		"lines": [
 			{"speaker": "moss", "text": "Waking went back under. Kept six lamps dry for the next run."},
-			{"speaker": "kest", "text": "Seven came back up, Moss. The extra one is still humming."},
-			{"speaker": "sable", "text": "Leave it on the fence. Good beacon for the landing."},
+			{"speaker": "kest", "text": "Six came back up, Moss. One is still lit down there."},
+			{"speaker": "sable", "text": "Leave it. Good light to come home by."},
 		],
 	},
 	{

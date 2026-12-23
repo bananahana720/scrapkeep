@@ -2,8 +2,8 @@ extends RefCounted
 
 # Finds places on a park's baked ground that let a ball in and not out, on the ground's own 2 m grid. The park graph
 # stands its nodes 8 m apart, so a pit narrower than that holds one node or none and looks like the foot of a wall.
-# CLIMB (54 degrees) is what the real ball does from standing. It rolls up a plane of 55 degrees, but a notch of 56
-# between two walls held it on every one of 32 headings, rolling and jumping.
+# CLIMB is 50 degrees. From standing the real ball rolls up a plane of 55, but out of ten corners whose gentlest side
+# was 51 to 54 it found a way on 9 of 32 headings only, and a player who does not search is stuck there.
 # A ball gets in from every node the graph reaches, and is out again on any node with a way on, or on a contraption that
 # lifts it. Solids that stand on the ground are not in the grid.
 
@@ -14,7 +14,7 @@ const LIFTS := ["lift", "launcher", "thermal", "cable"]
 const SIDE := 801
 const STEP := 2.0
 const HALF := 800.0
-const CLIMB := 1.4
+const CLIMB := 1.19
 const NODE_OFF_M := 1.5
 const HOPS := [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]
 

@@ -1,3 +1,4 @@
+# PLANT --plant-shake -> [two about equally near: the lamp stays with one]
 extends SceneTree
 # smoke: solo timeout=300s
 
@@ -10,6 +11,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const T := preload("res://tests/support/t.gd")
+const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 var _t := T.new("stage_locks_test")
@@ -128,6 +130,32 @@ func _stops(game) -> void:
 	_t.check("back on the apron the crew may land", locks.crew_stop(apron))
 
 
+# Two of the crew about equally near: the lamp stays with one, and leaves it for one that is clearly nearer.
+func _lamp_keeps_its_machine(game, crew: Array) -> void:
+	if not _t.check("the first wave has two machines to choose from", crew.size() > 1):
+		return
+	var ball: Vector3 = game.player.shown_position()
+	var stood: Array = crew.map(func(enemy): return enemy.global_position)
+	for i in crew.size():
+		crew[i].global_position = ball + Vector3(60.0 + i, 0.0, 0.0)
+	var marks = game.hud.edge_markers
+	var changes := 0
+	var last = null
+	var shake := 9.0 if "--plant-shake" in OS.get_cmdline_user_args() else 1.0
+	for i in 60:
+		crew[0].global_position = ball + Vector3(12.0 + (shake if i % 2 == 0 else -shake), 0.0, 0.0)
+		crew[1].global_position = ball - Vector3(12.0, 0.0, 0.0)
+		var side: bool = marks.targets()[0].at.x > ball.x
+		changes += int(last != null and side != last)
+		last = side
+	_t.eq("two about equally near: the lamp stays with one", changes, 0)
+	var other: Node3D = crew[1] if last else crew[0]
+	other.global_position = ball + (other.global_position - ball) * 0.5
+	_t.check("one clearly nearer takes the lamp", (marks.targets()[0].at.x > ball.x) != last)
+	for i in crew.size():
+		crew[i].global_position = stood[i]
+
+
 func _lock() -> void:
 	var game = await _game()
 	var locks = game.flow.gate
@@ -153,8 +181,11 @@ func _lock() -> void:
 	# PF-39 (w37 film 020-022): the row gave no count and nothing pointed at the crew. The plate's
 	# bar fills as the crew goes down, over every wave, and the one edge marker is the crew member nearest.
 	var held: Array = game.hud.edge_markers.targets()
-	_t.check("the only edge marker points at the crew member nearest",
-		held.size() == 1 and held[0]["at"] == locks.yard_crew(game.player.shown_position()).global_position and locks.yard_crew(game.player.shown_position()) in crew, str(held))
+	var ball: Vector3 = game.player.shown_position()
+	var led: Array = crew.filter(func(enemy): return held.size() == 1 and enemy.global_position == held[0]["at"])
+	_t.check("the only edge marker points at the crew member nearest, give or take a few metres",
+		led.size() == 1 and led[0].global_position.distance_to(ball) <= locks.yard_crew(ball).global_position.distance_to(ball) + EdgeMarkers.CREW_GAIN_M, str(held))
+	_lamp_keeps_its_machine(game, crew)
 	_t.eq("the yard row's bar starts empty", game.hud.objective_reading()["progress"], 0.0)
 	var crew_total := 0
 	for wave in waves:
@@ -337,7 +368,12 @@ func _skipped_when_engaged() -> void:
 	var flashes := []
 	game.flow.start_card.visibility_changed.connect(func(): flashes.append(game.flow.start_pick_open()))
 	game.ctx.spawner.strike(warden, "ram", 400.0)
-	_t.check("first ram can damage the guard without a crew", warden.posture() > before or warden.staggered())
+	_t.check("a ram without the water starts the fight and takes nothing", warden.chunks_left() == 3 and warden.posture() == before)
+	var guard = warden.posture_model()
+	guard.contact = true
+	game.ctx.spawner.strike(warden, "ram", 400.0)
+	guard.contact = false
+	_t.check("the first ride's ram takes a piece without a crew", warden.chunks_left() == 2)
 	_t.check("the Warden wakes without a yard or a card", game.flow.engaged() and not game.flow.gate.yard_ahead() and not game.flow.start_pick_open())
 	game.player.intent.brake_held = true
 	game.player.state.grounded = true
@@ -387,7 +423,7 @@ func _vent_card() -> void:
 	game.run.hp = game.run.max_hp * 0.5
 	game.ctx.spawner.strike(game.flow.warden, "ram", 400.0)
 	var fought: bool = await look.call(0.0)
-	_t.check("no vent card while the Warden is awake", game.flow.engaged() and game.build.economy.can_repair() and not fought,
+	_t.check("the vent sells nothing and shows no card while the Warden is awake", game.flow.engaged() and not game.build.economy.can_repair() and not fought,
 		"engaged %s, can repair %s, card %s" % [game.flow.engaged(), game.build.economy.can_repair(), fought])
 	game.flow.unseal()
 	# The exit gates stand by this beacon; without them the card at the vent is the vent's own.
@@ -411,6 +447,20 @@ func _vent_card() -> void:
 	var stopped: bool = await look.call(0.0)
 	_t.check("after it, the vent card opens once, stays while there, and returns only to a ball that stops",
 		first and stays and not passing and stopped, "first %s, still there %s, passing again %s, stopped %s" % [first, stays, passing, stopped])
+	# The same as a player has it: nothing is cleared off the screen by hand, and the ball stays at the vent.
+	var hz := Engine.physics_ticks_per_second
+	var rode := 0
+	var held := 0
+	var shut := 0
+	for i in 4 * hz:
+		by_vent.call(0.0)
+		await physics_frame
+		if i >= 2 * hz:
+			rode += int(game.flow.ride_carrying())
+			held += int(game.ctx.screen_busy.held_back())
+			shut += int(not panel.visible)
+	_t.check("a ball at the vent is no ride and nothing big is still falling, so its card stays up",
+		rode == 0 and held == 0 and shut == 0, "of %d ticks: riding %d, held back %d, card down %d" % [2 * hz, rode, held, shut])
 	game.free()
 	paused = false
 

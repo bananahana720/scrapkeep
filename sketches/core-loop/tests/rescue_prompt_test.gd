@@ -5,9 +5,9 @@ const Dig := preload("res://src/world/map_dig.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
 
 # ST5-2: each rescue cage's prompt comes from its map's site row: the Spillway frees the
-# runner, the Dig frees the digger. The cage's terms and its HUD words read that row.
+# machinist, the Dig frees the digger. The cage's terms and its HUD words read that row.
 
-const WANT := {"rivet": "free the runner", "dig": "free the digger"}
+const WANT := {"rivet": "free the machinist", "dig": "free the digger"}
 
 var _t := preload("res://tests/support/t.gd").new("rescue_prompt_test")
 

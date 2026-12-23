@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Sample := preload("res://tests/support/park_sample.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Kinds := preload("res://src/core/event_kinds.gd")
@@ -48,6 +49,8 @@ func _run() -> void:
 			# Freeze event updates on the landing callback so the physics server can sync the first collider.
 			game.world.set_physics_process(false))
 	game.events.world_fact.connect(func(kind, _at): forms.append(kind))
+	# The shipped row is off; this run's copy is switched on as the sample.
+	Sample.switch_on(game.ctx.terrain.map_for(3).park, ["tailings_slump"])
 	game.flow.press_start()
 	game.flow.choose_class(1)
 	game.flow.enter_stage(3, Vector3.ZERO, false)

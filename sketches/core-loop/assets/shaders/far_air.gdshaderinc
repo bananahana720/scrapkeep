@@ -7,6 +7,7 @@ uniform float sky_turn = 0.0;
 uniform float sky_level = 1.0;
 uniform vec3 air_tint : source_color = vec3(1.0);
 uniform float air_density = 0.000040;
+uniform vec3 air_colours = vec3(0.62, 1.0, 1.85);
 uniform float air_dust = 0.00003;
 uniform float air_dust_top = 170.0;
 uniform float air_floor = 0.0;
@@ -31,7 +32,7 @@ vec3 air_through(vec3 eye, vec3 place) {
 	float b = max(place.y - air_floor, 0.0) / air_dust_top;
 	float slope = b - a;
 	float dust = abs(slope) < 0.001 ? exp(-a) : (exp(-a) - exp(-b)) / slope;
-	return exp(-far_m * (air_density * vec3(0.62, 1.0, 1.85) + air_dust * dust));
+	return exp(-far_m * (air_density * air_colours + air_dust * dust));
 }
 
 vec3 air_light(vec3 toward) {

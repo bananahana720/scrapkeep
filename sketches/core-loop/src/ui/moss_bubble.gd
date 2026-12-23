@@ -288,6 +288,10 @@ func _waits(urgent := false) -> bool:
 	# A line starts over a message or a note, never over a find's card already up: it waits.
 	if busy != null and _game.flow.in_play() and not busy.open_to(SLOT, busy.Rank.BOSS if urgent else busy.Rank.FIND):
 		return true
+	# The stage name and the first driving lesson take the card: a line begun just before them would be lost.
+	var hud = _game.get("hud")
+	if not urgent and hud != null and hud.has_method("arriving") and hud.arriving():
+		return true
 	var opening = _game.get("opening")
 	return opening != null and opening.waits("moss")
 
@@ -909,7 +913,8 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_gesture_clock += delta
 	_seat(delta)
-	if not _exchange.is_empty() and _rolled_off():
+	# A ball that rolls on ends the talk, but not before the line that is up could be read.
+	if not _exchange.is_empty() and _rolled_off() and _clock >= _hold:
 		_end_exchange()
 		return
 	if _exchange.is_empty() and not sticky and _hold > 0.0 and not get_tree().paused:

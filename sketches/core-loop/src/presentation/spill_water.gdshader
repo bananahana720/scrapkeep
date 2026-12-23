@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform bool falling = true;
+// Falling water: its colour in the gaps and where it breaks white.
+uniform vec3 deep = vec3(0.055, 0.21, 0.27);
+uniform vec3 broken = vec3(0.79, 0.94, 0.90);
 // Horizontal drift (m/s) for water with no slope to run down; set where the surface is built.
 uniform vec2 drift = vec2(0.0);
 // 1.0, or less under reduced motion (SpillwayScenery.set_water_calm).
@@ -48,7 +51,7 @@ vec3 shade(vec3 p) {
  column.x += body*0.9;
  float detail = 1.0 - smoothstep(0.21,0.95,fwidth(column.x));
  float foam = mix(0.2,smoothstep(0.58,0.86,eddy(column*vec2(2.1,1.3))),detail);
- return mix(vec3(0.055,0.21,0.27), vec3(0.79,0.94,0.90), 0.13+body*0.46+foam*0.41);
+ return mix(deep, broken, 0.13+body*0.46+foam*0.41);
 }
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 

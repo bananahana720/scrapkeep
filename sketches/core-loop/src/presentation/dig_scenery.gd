@@ -13,8 +13,15 @@ const PitProps := preload("res://src/world/pit_props.gd")
 const CaveVault := preload("res://src/presentation/cave_vault.gd")
 const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
 const BASALT_COLUMN_SHADER := preload("res://assets/park/basalt_columns.gdshader")
+const LAMP_STRINGS := [
+	[Vector2(-224.0, -582.0), Vector2(-203.0, -557.0), Vector2(-198.0, -536.0), Vector2(-202.0, -504.0), Vector2(-203.0, -470.0),
+		Vector2(-180.0, -442.0), Vector2(-148.0, -438.0), Vector2(-114.0, -439.0), Vector2(-78.0, -442.0), Vector2(-44.0, -428.0),
+		Vector2(-18.0, -396.0)],
+	[Vector2(-67.0, 33.0), Vector2(-85.0, 67.0), Vector2(-86.0, 100.0)],
+]
 const MINE_LAMP_GLB := "res://assets/models/world_two/sink_lamp_post.glb"
 const LAMP_STUMP_GLB := "res://assets/models/world_two/sink_lamp_post_stump.glb"
+const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const CounterweightDress := preload("res://src/presentation/counterweight_dress.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -258,7 +265,7 @@ func _park_step() -> bool:
 		6:
 			if _vault == null or not _vault.build_next(_scenery):
 				if _vault != null:
-					_vault.sun(WorldLook.sun_way(WorldLook.MAP_LIGHT[_sites.map.title]))
+					_vault.sun(WorldLook.sun_way(ParkDefs.LIGHT[_sites.map.title]))
 				_phase = 7
 	return _phase < 7
 
@@ -266,6 +273,7 @@ func _park_step() -> bool:
 const PARK_RIM_ROWS := {"bank": ["open_pit", "tailings_bench"], "terrace": ["open_pit", "tailings_bench"],
 	"tunnel": ["lava_tube", "adit"], "half_pipe": ["lava_tube"], "drop": ["shaft", "lava_tube"]}
 const PARK_RIM_SEATS := 3
+const COUPLER_EVERY_M := 44.0
 const PARK_FACES_MAX := 48
 const PARK_TOE_MAX := 72
 
@@ -305,7 +313,7 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 				var big_path := RUBBLE_DIR + String(W2_BLOCKS[rng.randi() % W2_BLOCKS.size()])
 				var big_xf := Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s_big),
 					Vector3(big_at.x, foot.x - 0.18 * s_big, big_at.y))
-				if _put(batches, big_path, big_xf):
+				if sites.clear(big_at, 0.0) and _put(batches, big_path, big_xf):
 					_fx.faces.append(big_xf * Vector3(0, 1.8, 0.0))
 					_faces += 1
 				# Downhill scree skirt always seats below the main block.
@@ -313,8 +321,10 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 				var s_sc := rng.randf_range(0.9, 1.25)
 				var sc_foot := _park_seat(sites, sc_at, inward, 2.0 * s_sc)
 				var sc_path := RUBBLE_DIR + String(W2_SCREES[rng.randi() % W2_SCREES.size()])
-				_put(batches, sc_path, Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(-0.35, 0.35)).scaled(Vector3.ONE * s_sc),
-					Vector3(sc_at.x, sc_foot.x - 0.12 * s_sc, sc_at.y)))
+				var sc_xf := Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(-0.35, 0.35)).scaled(Vector3.ONE * s_sc),
+					Vector3(sc_at.x, sc_foot.x - 0.12 * s_sc, sc_at.y))
+				if sites.clear(sc_at, 0.0):
+					_put(batches, sc_path, sc_xf)
 				# One or two smaller downhill blocks.
 				var n_small := 1 if rng.randf() < 0.55 else 2
 				var tangent := Vector2(-inward.y, inward.x)
@@ -323,8 +333,10 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 					var s_sm := rng.randf_range(0.7, 0.92)
 					var sm_foot := _park_seat(sites, sm_at, inward, 1.2 * s_sm)
 					var sm_path := RUBBLE_DIR + String(W2_BLOCKS[rng.randi() % W2_BLOCKS.size()])
-					_put(batches, sm_path, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s_sm),
-						Vector3(sm_at.x, sm_foot.x - 0.16 * s_sm, sm_at.y)))
+					var sm_xf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s_sm),
+						Vector3(sm_at.x, sm_foot.x - 0.16 * s_sm, sm_at.y))
+					if sites.clear(sm_at, 0.0):
+						_put(batches, sm_path, sm_xf)
 			continue
 		if _toes >= PARK_TOE_MAX:
 			continue
@@ -357,7 +369,8 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 			var gs := rng.randf_range(0.92, 1.12)
 			var xf := Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(-0.9, 0.9)).scaled(Vector3.ONE * gs),
 				Vector3(g_at.x, gy - 0.06, g_at.y))
-			_put_lod(batches, _mech(stem + ".glb"), _mech(stem + "_lod1.glb"), _mech(stem + "_lod2.glb"), xf)
+			if sites.clear(g_at, 0.0):
+				_put_lod(batches, _mech(stem + ".glb"), _mech(stem + "_lod1.glb"), _mech(stem + "_lod2.glb"), xf)
 		_toes += group_n
 
 
@@ -984,12 +997,12 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 		_place_moab_arches(batches, sites)
 		_place_copper_benches(batches, sites)
 		_place_moab_struts(batches, sites)
-		_build_command_cables(_scenery, sites, [
+		_lay_command_cables(_scenery, sites, [
 			[Vector2(-235.0, -320.0), Vector2(-180.0, -240.0), Vector2(-130.0, -140.0), Vector2(-95.0, -30.0),
 				Vector2(-75.0, 90.0), Vector2(-42.0, 195.0), Vector2(-12.0, 248.0)],
-			[Vector2(175.0, -162.0), Vector2(155.0, -85.0), Vector2(128.0, 15.0), Vector2(96.0, 120.0),
-				Vector2(56.0, 205.0), Vector2(18.0, 250.0)],
-		], 3.0)
+			[Vector2(175.0, -162.0), Vector2(155.0, -85.0), Vector2(128.0, 15.0), Vector2(100.0, 56.0), Vector2(88.0, 92.0),
+				Vector2(76.0, 130.0), Vector2(54.0, 172.0), Vector2(46.0, 210.0), Vector2(18.0, 250.0)],
+		])
 		_build_pit_waylamps(_scenery, sites)
 		_build_pit_swing_frames(_scenery, sites)
 		_build_pit_hill3_trace(_scenery, sites)
@@ -997,12 +1010,6 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 	elif landmark_kind == "sinkhole":
 		_place_malpais_basalt(sites)
 		_build_lamp_string(_scenery, sites)
-		_build_command_cables(_scenery, sites, [
-			[Vector2(16.0, -345.0), Vector2(68.0, -295.0), Vector2(78.0, -215.0), Vector2(12.0, -168.0),
-				Vector2(-32.0, -92.0), Vector2(-6.0, -28.0)],
-			[Vector2(-10.0, 18.0), Vector2(-58.0, 95.0), Vector2(-12.0, 148.0), Vector2(62.0, 196.0),
-				Vector2(44.0, 272.0), Vector2(12.0, 310.0)],
-		])
 
 
 # Build an additive Fresnel glow volume as an ArrayMesh (avoids SphereMesh in prim_census_test).
@@ -1086,8 +1093,7 @@ static func _add_lip_signal(scenery: Node3D, at: Vector2, sites: ParkSites) -> v
 	kit.mount(scenery, "PitLipSignal", "wind", Vector3(at.x, sites.height(at), at.y))
 
 
-# Every lip flagged with `lip_lamps` has mine lamps of the kind it names, so no two drops look alike from above;
-# a scaled housing from the same kit crowns the headframe with a steady red lamp.
+# Every lip flagged with `lip_lamps` has mine lamps of the kind it names, so no two drops look alike from above.
 func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 	var places: Array[Transform3D] = []
 	for row: Dictionary in sites.map.park.get("park_rows", []):
@@ -1170,48 +1176,6 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 			scenery.add_child(mmi)
 			if spec[0] == "PitLipBulbs" and _fx != null and _fx.available:
 				_fx.lamp_views.append(mmi)
-
-	var st: Array = sites.map.park.get("landmark", {}).get("sight_top", [])
-	if st.size() >= 3:
-		var top := Vector3(float(st[0]), float(st[1]) + 2.8, float(st[2]))
-		if base_mesh != null:
-			var housing := MeshInstance3D.new()
-			housing.name = "HeadframeLampHousing"
-			housing.mesh = base_mesh
-			housing.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.45), Vector3(float(st[0]), float(st[1]) - 0.4, float(st[2]) - 1.5))
-			housing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			scenery.add_child(housing)
-		var red_core := MeshInstance3D.new()
-		red_core.name = "HeadframeRedLamp"
-		var core_mat := StandardMaterial3D.new()
-		core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		core_mat.albedo_color = Color(1.0, 0.24, 0.16)
-		core_mat.disable_fog = true
-		if lamp_mesh != null:
-			red_core.mesh = lamp_mesh
-			red_core.scale = Vector3.ONE * 8.5
-		else:
-			var fallback_box := BoxMesh.new()
-			fallback_box.size = Vector3.ONE * 3.0
-			red_core.mesh = fallback_box
-		red_core.material_override = core_mat
-		red_core.position = top
-		red_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		scenery.add_child(red_core)
-
-		var red_halo := MeshInstance3D.new()
-		red_halo.name = "HeadframeRedHalo"
-		var h_mesh := _halo_sphere_mesh(11.5, 14, 10)
-		var h_mat := ShaderMaterial.new()
-		h_mat.shader = LAMP_HALO_SHADER
-		h_mat.set_shader_parameter("glow_color", Color(1.0, 0.18, 0.12))
-		h_mat.set_shader_parameter("intensity", 1.25)
-		h_mat.set_shader_parameter("sharpness", 3.0)
-		red_halo.mesh = h_mesh
-		red_halo.material_override = h_mat
-		red_halo.position = top
-		red_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		scenery.add_child(red_halo)
 
 
 # Three kit-built mine gantry swing frames along the east cable run so an open bench offers
@@ -1950,15 +1914,11 @@ void fragment() {
 
 
 func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:
-	# One warm string of crew lamps curving left from the skylight drop toward the water mouth.
-	# Batched into 2 MultiMesh draw calls (iron posts + warm amber globes) plus 1 warm drop light
-	# and 1 cold-blue water glow at the mouth.
-	var pts: Array[Vector2] = [
-		Vector2(-224.0, -582.0), Vector2(-206.0, -562.0), Vector2(-198.0, -536.0),
-		Vector2(-202.0, -504.0), Vector2(-203.0, -470.0), Vector2(-180.0, -442.0),
-		Vector2(-148.0, -438.0), Vector2(-114.0, -439.0), Vector2(-78.0, -442.0),
-		Vector2(-44.0, -428.0), Vector2(-18.0, -396.0),
-	]
+	# The crew's lamps, one string from the skylight drop to the corkscrew's mouth and one from the hall to the lake.
+	# Posts and globes are 2 MultiMesh draw calls. The lamp pool lights the ones nearest the ball.
+	var pts: Array[Vector2] = []
+	for string: Array in LAMP_STRINGS:
+		pts.append_array(string)
 	var holder := Node3D.new()
 	holder.name = "LampRoadString"
 	scenery.add_child(holder)
@@ -2006,6 +1966,8 @@ func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:
 		post_xfs.append(pxf)
 		post_mm.set_instance_transform(i, pxf)
 		bulb_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(p.x, gy + 4.62, p.y)))
+		if _fx != null:
+			_fx.lamp_centres.append(Vector3(p.x, gy + 4.62, p.y))
 
 	var post_mat := StandardMaterial3D.new()
 	post_mat.albedo_color = Color(0.18, 0.16, 0.15)
@@ -2043,28 +2005,29 @@ func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:
 	var wire_st := SurfaceTool.new()
 	wire_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var wire_r := 0.08
-	for i in pts.size() - 1:
-		var a2: Vector2 = pts[i]
-		var b2: Vector2 = pts[i + 1]
-		var pa := Vector3(a2.x, sites.height(a2) + 4.42, a2.y)
-		var pb := Vector3(b2.x, sites.height(b2) + 4.42, b2.y)
-		var segs := 6
-		for s in segs:
-			var t0 := float(s) / float(segs)
-			var t1 := float(s + 1) / float(segs)
-			var p0 := pa.lerp(pb, t0) - Vector3(0.0, 1.35 * 4.0 * t0 * (1.0 - t0), 0.0)
-			var p1 := pa.lerp(pb, t1) - Vector3(0.0, 1.35 * 4.0 * t1 * (1.0 - t1), 0.0)
-			var dir := (p1 - p0).normalized()
-			var right := dir.cross(Vector3.UP).normalized() * wire_r
-			var up := right.normalized().cross(dir).normalized() * wire_r
-			for side in 4:
-				var ang0 := float(side) * PI * 0.5
-				var ang1 := float(side + 1) * PI * 0.5
-				var o0 := right * cos(ang0) + up * sin(ang0)
-				var o1 := right * cos(ang1) + up * sin(ang1)
-				var n0 := o0.normalized()
-				var n1 := o1.normalized()
-				_push_quad(wire_st, p0 + o0, p0 + o1, p1 + o1, p1 + o0, n0, n1, n1, n0, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE)
+	for string: Array in LAMP_STRINGS:
+		for i in string.size() - 1:
+			var a2: Vector2 = string[i]
+			var b2: Vector2 = string[i + 1]
+			var pa := Vector3(a2.x, sites.height(a2) + 4.42, a2.y)
+			var pb := Vector3(b2.x, sites.height(b2) + 4.42, b2.y)
+			var segs := 6
+			for s in segs:
+				var t0 := float(s) / float(segs)
+				var t1 := float(s + 1) / float(segs)
+				var p0 := pa.lerp(pb, t0) - Vector3(0.0, 1.35 * 4.0 * t0 * (1.0 - t0), 0.0)
+				var p1 := pa.lerp(pb, t1) - Vector3(0.0, 1.35 * 4.0 * t1 * (1.0 - t1), 0.0)
+				var dir := (p1 - p0).normalized()
+				var right := dir.cross(Vector3.UP).normalized() * wire_r
+				var up := right.normalized().cross(dir).normalized() * wire_r
+				for side in 4:
+					var ang0 := float(side) * PI * 0.5
+					var ang1 := float(side + 1) * PI * 0.5
+					var o0 := right * cos(ang0) + up * sin(ang0)
+					var o1 := right * cos(ang1) + up * sin(ang1)
+					var n0 := o0.normalized()
+					var n1 := o1.normalized()
+					_push_quad(wire_st, p0 + o0, p0 + o1, p1 + o1, p1 + o0, n0, n1, n1, n0, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE)
 	var wire := MeshInstance3D.new()
 	wire.name = "LampStringWire"
 	wire.mesh = wire_st.commit()
@@ -2073,63 +2036,72 @@ func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:
 	wire.visibility_range_end = 380.0
 	holder.add_child(wire)
 
-	# Soft warm ground pools under each lamp post, oriented to the local ground slope (1 MultiMesh draw call).
-	var pool_shader := Shader.new()
-	pool_shader.code = """
-shader_type spatial;
-render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
-void fragment() {
-	vec2 d = UV * 2.0 - 1.0;
-	float fall = pow(max(0.0, 1.0 - dot(d, d)), 2.5);
-	ALBEDO = vec3(1.0, 0.64, 0.22) * fall * 0.34;
-	ALPHA = fall * 0.36;
-}
-"""
-	var pool_mat := ShaderMaterial.new()
-	pool_mat.shader = pool_shader
-	var pool_plane := PlaneMesh.new()
-	pool_plane.size = Vector2(11.0, 11.0)
-	var pool_mm := MultiMesh.new()
-	pool_mm.transform_format = MultiMesh.TRANSFORM_3D
-	pool_mm.instance_count = pts.size()
-	pool_mm.mesh = pool_plane
-	for i in pts.size():
-		var p: Vector2 = pts[i]
-		var gx := sites.height(p + Vector2(1.0, 0.0)) - sites.height(p - Vector2(1.0, 0.0))
-		var gz := sites.height(p + Vector2(0.0, 1.0)) - sites.height(p - Vector2(0.0, 1.0))
-		var n := Vector3(-gx, 2.0, -gz).normalized()
-		var t_vec := n.cross(Vector3.FORWARD).normalized()
-		var b_vec := t_vec.cross(n).normalized()
-		pool_mm.set_instance_transform(i, Transform3D(Basis(t_vec, n, b_vec), Vector3(p.x, sites.height(p) + 0.18, p.y)))
-	var pools := MultiMeshInstance3D.new()
-	pools.name = "LampGroundPools"
-	pools.multimesh = pool_mm
-	pools.material_override = pool_mat
-	pools.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	pools.visibility_range_end = 380.0
-	holder.add_child(pools)
+
+# A round cable that lies on the ground all the way, with a coupler every COUPLER_EVERY_M. It has no body: a ball rolls over it.
+func _lay_command_cables(scenery: Node3D, sites: ParkSites, paths: Array) -> void:
+	var holder := Node3D.new()
+	holder.name = "OldWorksCommandCables"
+	scenery.add_child(holder)
+	var jacket := StandardMaterial3D.new()
+	jacket.vertex_color_use_as_albedo = true
+	jacket.vertex_color_is_srgb = true
+	jacket.roughness = 0.9
+	jacket.uv1_triplanar = true
+	jacket.normal_enabled = true
+	jacket.normal_texture = load("res://assets/textures/pbr/nb3_w2_quarry_iron_normal.png")
+	jacket.roughness_texture = load("res://assets/textures/pbr/nb3_w2_quarry_iron_roughness.png")
+	var coupler := EnemyBossCraft.dig_cable_coupler(0.34)
+	var ground := func(x: float, z: float) -> float: return sites.height(Vector2(x, z))
+	var count := 0
+	for route_i in paths.size():
+		var line := PackedVector2Array(paths[route_i])
+		var cable := MeshInstance3D.new()
+		cable.name = "CommandConduitMesh"
+		cable.mesh = ConduitCable.cable_mesh(line, ground, -1.0, false)
+		cable.material_override = jacket
+		holder.add_child(cable)
+		var path := ConduitCable.lay(line, ground)
+		var due := COUPLER_EVERY_M * 0.5
+		for i in range(1, path.size()):
+			due -= path[i - 1].distance_to(path[i])
+			if due > 0.0:
+				continue
+			due += COUPLER_EVERY_M
+			var round_it := Basis.looking_at((path[i] - path[i - 1]).normalized(), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
+			_add_cable_pulse(holder, coupler, Transform3D(round_it, path[i]), route_i, count)
+			count += 1
 
 
-# The cable is laid in straight pieces of at most piece_m, each end on the ground: short ones follow steps and slopes.
-func _build_command_cables(scenery: Node3D, sites: ParkSites, paths: Array, piece_m := 22.0) -> void:
+func _add_cable_pulse(holder: Node3D, mesh: Mesh, xf: Transform3D, route_i: int, index: int) -> void:
+	var bead := MeshInstance3D.new()
+	bead.name = "CablePulse_%d_%d" % [route_i, index]
+	bead.mesh = mesh
+	bead.material_override = EnemyBossCraft.dig_cable_coupler_material()
+	bead.transform = xf
+	bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bead.visibility_range_end = 220.0
+	bead.visibility_range_end_margin = 0.0
+	holder.add_child(bead)
+	_fx.cable_pulses.append({"node": bead, "phase": float(index) * 0.65, "base_scale": 1.0})
+
+
+func _build_command_cables(scenery: Node3D, sites: ParkSites, paths: Array) -> void:
 	var holder := Node3D.new()
 	holder.name = "OldWorksCommandCables"
 	scenery.add_child(holder)
 	var conduit_mat := EnemyBossCraft.dig_conduit_material()
-	var pulse_mat := EnemyBossCraft.dig_cable_coupler_material()
 	var bead_mesh := EnemyBossCraft.dig_cable_coupler(0.48)
 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var seg_mesh := EnemyBossCraft.dig_cable_segment(0.42, 0.24, 1.0)
 	var bead_idx := 0
-	var bead_every := roundi(44.0 / piece_m)
 	for route_i in paths.size():
 		var pts: Array = paths[route_i]
 		for k in range(pts.size() - 1):
 			var a2: Vector2 = pts[k]
 			var b2: Vector2 = pts[k + 1]
-			var steps := maxi(2, int(ceil(a2.distance_to(b2) / piece_m)))
+			var steps := maxi(2, int(ceil(a2.distance_to(b2) / 22.0)))
 			for s in steps:
 				var t0 := float(s) / float(steps)
 				var t1 := float(s + 1) / float(steps)
@@ -2144,18 +2116,8 @@ func _build_command_cables(scenery: Node3D, sites: ParkSites, paths: Array, piec
 				var mid := (p0 + p1) * 0.5
 				var basis := Basis.looking_at(seg.normalized(), Vector3.UP).scaled(Vector3(1.0, 1.0, length))
 				st.append_from(seg_mesh, 0, Transform3D(basis, mid))
-				if s % bead_every == 0:
-					var bead := MeshInstance3D.new()
-					bead.name = "CablePulse_%d_%d" % [route_i, bead_idx]
-					bead.mesh = bead_mesh
-					bead.material_override = pulse_mat
-					bead.position = mid + Vector3(0.0, 0.14, 0.0)
-					bead.basis = Basis.looking_at(seg.normalized(), Vector3.UP)
-					bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					bead.visibility_range_end = 220.0
-					bead.visibility_range_end_margin = 0.0
-					holder.add_child(bead)
-					_fx.cable_pulses.append({"node": bead, "phase": float(bead_idx) * 0.65, "base_scale": 1.0})
+				if s % 2 == 0:
+					_add_cable_pulse(holder, bead_mesh, Transform3D(Basis.looking_at(seg.normalized(), Vector3.UP), mid + Vector3(0.0, 0.14, 0.0)), route_i, bead_idx)
 					bead_idx += 1
 	st.generate_tangents()
 	var conduit := MeshInstance3D.new()

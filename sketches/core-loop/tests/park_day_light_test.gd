@@ -7,7 +7,9 @@ const T := preload("res://tests/support/t.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 
-const EXPECTED_CHECKS := 36
+const EXPECTED_CHECKS := 40
+# Fog per metre. A plain number, so that a thicker weather row or a changed CLEAR_AIR shows up here.
+const PIT_FOG_MAX := 0.0002
 var _t := T.new("park_day_light_test")
 
 
@@ -26,7 +28,7 @@ func _standing_fog(map: String) -> Dictionary:
 func _run() -> void:
 	var expected := {
 		"park_pit": {"sun": 2.0, "ambient": 0.28, "exposure": 1.08},
-		"park_sinkhole": {"sun": 1.15, "ambient": 0.15, "exposure": 0.96},
+		"park_sinkhole": {"sun": 3.4, "ambient": 1.3, "exposure": 1.12},
 	}
 	for stage in [3, 4]:
 		var map: String = ParkDefs.of(stage).map
@@ -36,7 +38,7 @@ func _run() -> void:
 		_t.check(map + " has no volumetric air", look.air.is_empty())
 		_t.near(map + " sunlight", look.sun_energy, expected[map].sun)
 		_t.near(map + " ambient", look.energy, expected[map].ambient)
-		_t.near(map + " fog density is the standing weather's", look.fog.density, float(fog.density))
+		_t.near(map + " fog density is the standing weather's, cleared for the camera", look.fog.density, float(fog.density) * WorldLook.CLEAR_AIR, 0.000001)
 		_t.eq(map + " fog colour is the standing weather's", look.fog.color, Color(String(fog.color)))
 		_t.eq(map + " keeps the dig name", look.name, "dig")
 		_t.near(map + " exposure", look.exposure, expected[map].exposure)
@@ -51,9 +53,13 @@ func _run() -> void:
 		pit.sun_rotation = Vector3(-48, 45, 0)
 	var toward: Vector3 = WorldLook.grade(pit)["shader_parameter/sun_dir"]
 	_t.check("pit sun behind left", toward.x > 0.4 and toward.z < -0.4 and toward.y >= sin(deg_to_rad(45)) and toward.y <= sin(deg_to_rad(50)))
-	_t.check("the Pit shows the clouds above the darker Sinkhole", pit.grade.energy >= 1.0 and sink.grade.energy == 0.56 and pit.grade.recolor < sink.grade.recolor)
+	_t.check("clear daylight stands over the Pit and over the holes in the Sinkhole's roof", pit.grade.energy >= 1.0 and sink.grade.energy == 1.1 and sink.grade.recolor <= 0.2)
+	_t.eq("the ground under the roof does not mirror the sky", WorldLook.environment(sink, true).reflected_light_source, Environment.REFLECTION_SOURCE_DISABLED)
+	_t.eq("the next park's ground mirrors its sky again", WorldLook.environment(WorldLook.stage_look(5, 3, "park_islands"), true).reflected_light_source, Environment.REFLECTION_SOURCE_BG)
+	_t.check("what lights the Sinkhole's shade is warm", sink.ambient.r > sink.ambient.b * 1.3 and sink.fill_color.r > sink.fill_color.b * 1.3)
 	_t.near("the Pit receives its own sky fill", WorldLook.environment(pit, true).ambient_light_energy, 0.28)
-	_t.near("the Sinkhole keeps its underground bounce", WorldLook.environment(sink, true).ambient_light_energy, 0.46)
+	_t.near("the Sinkhole keeps its underground bounce", WorldLook.environment(sink, true).ambient_light_energy, 1.3)
+	_t.check("the Pit's air stays clear to the far rim", pit.fog.density <= PIT_FOG_MAX, "%.5f" % pit.fog.density)
 	_t.check("Pit lamp pools stay at the fixture", pit.lamps.range <= 4.0 and pit.lamps.energy <= 0.2 and sink.lamps.range == 38.0)
 	var legacy := WorldLook.stage_look(3, 2)
 	_t.eq("legacy stage 3 keeps the dome", legacy.sky, "dome")

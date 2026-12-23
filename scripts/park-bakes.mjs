@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { buildGodotStateEnv, requireGodotBinary } from "./lib/godot-runtime.mjs";
+import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const HELP = `Keeps every park's baked maps in step with its layout file.
 
@@ -15,7 +16,7 @@ const HELP = `Keeps every park's baked maps in step with its layout file.
   --map park_dam     look at one park only (repeatable)
   --sketch-dir DIR   the Godot project (default sketches/core-loop)
 
-The drawn rock of the walls takes one to two minutes for a park. World 3 has none.
+The drawn rock of the walls takes one to two minutes for a park.
 Editing a park's layout file makes all of its maps out of date. Editing a
 file named in a bake tool's TOOL_FILES makes that map out of date in every park.`;
 
@@ -40,7 +41,7 @@ const STAGES = [
   },
   {
     tool: "park_cliff_bake",
-    parks: ["park_dam", "park_flume", "park_pit", "park_sinkhole"],
+    parks: ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"],
     meta: "cliffs.json",
     hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
   },
@@ -49,6 +50,7 @@ const STAGES = [
 const PLACE_TESTS = [
   "park_schema_test",
   "park_sites_reachable_test",
+  "park_ground_traps_test",
   "park_risk_sites_test",
   "ring_spots_test",
 ];
@@ -212,6 +214,7 @@ async function main() {
   for (const id of ids)
     if (!known.includes(id)) throw new Error(`no park called ${id}; have ${known.join(", ")}`);
   if (values.write && staleMaps(sketchDir, ids).length > 0) {
+    await enterQueue({ cores: CORES.headless, kind: "headless", label: "bake" });
     if (!(await rebuild(sketchDir, ids)) || !(await checkPlaces(sketchDir))) process.exit(1);
   }
   const stale = staleMaps(sketchDir, ids);
