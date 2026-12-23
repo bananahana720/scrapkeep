@@ -7,8 +7,6 @@ extends SceneTree
 # PLANT --plant-stays -> [then the crew fights again]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const Threat := preload("res://src/combat/threat_grammar.gd")
-const Telegraph := preload("res://src/combat/telegraph.gd")
 const T := preload("res://tests/support/t.gd")
 
 const CREW := ["chaser", "chaser", "lobber", "line_cutter"]
@@ -78,9 +76,10 @@ func _pass(seconds: float) -> void:
 		await physics_frame
 
 
-# The crews' marks. The park's own machines mark their beat too, and go on with it.
+# The marks the crews themselves hold up, and their shells in the air. The park's own machines go on with their beat.
 func _marks() -> int:
-	return get_nodes_in_group(Threat.GROUP).filter(func(mark: Node) -> bool: return mark is Telegraph).size()
+	var crew := get_nodes_in_group("enemy").filter(func(enemy: Node) -> bool: return enemy.kind != "warden" and enemy.telegraph() != null)
+	return crew.size() + get_nodes_in_group("enemy_shot").size()
 
 
 func _strikes(within_s: float) -> bool:

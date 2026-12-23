@@ -37,8 +37,8 @@ const HIGH := [4.0, 6.5, 9.0, 10.5, 11.5, 12.0, 12.5, 13.0, 14.0]
 const HIGH_BESIDE := [-3.0, -1.0, 1.0, 3.0]
 const HIGH_RUN_M := 9.0
 const FOLDS := {"chunk_lost": "Finger3", "chunk_lost_ring": "Finger2", "chunk_lost_middle": "Finger1", "chunk_lost_index": "Finger0"}
-# How tall the palm's box was before each first joint had one of its own, seen from the box's middle.
-const WIDE_PALM := Vector3(6.8, 10.24, 0.7)
+# The palm's box was once so tall that it held the first joints too. From its present middle it reaches as high like this.
+const WIDE_PALM := Vector3(6.8, 15.5, 0.7)
 # Half a metre into the picture at most, and never more than this much air before it.
 const AIR := 0.5
 
