@@ -15,7 +15,8 @@ const T := preload("res://tests/support/t.gd")
 # (b) the post is level, free ground;
 # (c) from the edge of the guard's fight to the nearest hanging part is at least CLEAR_M: whoever fights the
 #     guard rams no part by accident, and a ball at the rack leaves the guard asleep.
-# Planted: a post CLEAR_M nearer than allowed is refused.
+# (d) from FAR_M away the guard and its part are still drawn, not the crowd's stand-in, which wears nothing.
+# Planted: a post CLEAR_M nearer than allowed is refused; a guard that no longer stands out is swapped.
 # smoke: solo timeout=240s
 
 const CLEAR_M := 12.0
@@ -23,6 +24,7 @@ const LEVEL_M := 1.0
 const FEET_M := 2.5
 const ROOM := Vector3(5.0, 4.0, 5.0)
 const BUY_S := 3.0
+const FAR_M := 150.0
 
 var _t := T.new("guard_place_test")
 var _game
@@ -104,6 +106,15 @@ func _post(row: Dictionary, park) -> void:
 		_game.player.reset_to(_ground(Vector2(stand.x, stand.z)) + Vector3.UP * 1.05)
 		await _ticks(roundi(BUY_S * Engine.physics_ticks_per_second / rack[0].hooks.size()))
 		_t.check(id + " sleeps while somebody buys " + String(hook.row["kind"]), not guard.guard.bounty_woken)
+
+	var away := (at - Vector2(near.x, near.z)).normalized() * FAR_M
+	_game.player.reset_to(_ground(at + away) + Vector3.UP * 1.05)
+	await _ticks(90)
+	var model: Node3D = guard.guard.crowd_model_root()
+	_t.check(id + " is drawn with its part from far away", guard.part_id != "" and model.is_visible_in_tree() and not guard.guard.is_proxy_rendered())
+	guard.guard.stand_out(false)
+	await _ticks(90)
+	_t.check("planted: a machine that does not stand out is swapped", not model.is_visible_in_tree())
 
 
 func _ground(at: Vector2) -> Vector3:

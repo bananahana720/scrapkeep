@@ -289,6 +289,8 @@ var has_combat_mark := false
 var is_swarm := false
 # True while something holds this machine in the air. It neither walks nor strikes, and a line on it bears a ball's weight.
 var hangs := false
+# True while it carries something the player must tell from afar: the crowd's stand-in never takes its place.
+var stands_out := false
 var _is_priority := false
 var _movement_index: RefCounted
 var _spatial_cx := SPATIAL_UNSET
@@ -692,6 +694,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	live = live_ref
 	spec = spec_ref
 	hangs = false
+	stands_out = false
 	_clear_rank()
 	_spec_armour = String(spec_ref.get("armour", ""))
 	_refresh_priority()
@@ -2288,7 +2291,7 @@ func _dress_bake() -> void:
 func _refresh_priority() -> void:
 	# Vaults and site rogues use their fitted distance models. Only crew
 	# signals, active boss rigs and elite emblems need full-time animation.
-	_is_priority = hangs or kind in ["warden", "miniboss", "crew_fitter"] \
+	_is_priority = hangs or stands_out or kind in ["warden", "miniboss", "crew_fitter"] \
 		or leads_pack or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
 
@@ -2880,6 +2883,14 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 			_lod_mode = prev_mode
 		if is_telegraphing():
 			_sync_step_rate()
+
+
+func stand_out(on: bool) -> void:
+	stands_out = on
+	soa_dirty = true
+	_refresh_priority()
+	if on and lod_tier != LodTier.NEAR:
+		set_lod_tier(LodTier.NEAR)
 
 
 # Whoever holds it calls this every tick. `velocity` tells how fast it is carried.

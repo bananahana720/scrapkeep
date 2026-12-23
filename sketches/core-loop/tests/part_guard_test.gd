@@ -80,6 +80,7 @@ class FakeGuard extends Node3D:
 	var bounty_leash := 0.0
 	var bounty_return_speed := 0.0
 	var charging := false
+	var out := false
 	var dead := false
 	var pivot := Node3D.new()
 
@@ -97,6 +98,9 @@ class FakeGuard extends Node3D:
 
 	func carry_bounty(_home: Vector3, _view: MeshInstance3D) -> void:
 		pass
+
+	func stand_out(on: bool) -> void:
+		out = on
 
 	func fall() -> void:
 		dead = true

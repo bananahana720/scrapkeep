@@ -119,6 +119,7 @@ func _dress() -> void:
 	if _view != null:
 		_view.queue_free()
 	_view = PairSeat.loose_view(part_id)
+	guard.stand_out(true)
 	guard.crowd_model_root().add_child(_view)
 	guard.carry_bounty(_post, _view)
 	guard.bounty_wake = POST_WAKE_M
@@ -187,6 +188,7 @@ func _come_off() -> void:
 	_view.remove_from_group(Augments.WORN_GROUP)
 	if is_instance_valid(guard):
 		guard.remove_meta(Augments.WORN)
+		guard.stand_out(false)
 	_view.visible = _draw
 	_view.global_transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * LOOSE_SIZE, _last_at)
 
