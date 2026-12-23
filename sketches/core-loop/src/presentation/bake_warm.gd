@@ -67,6 +67,7 @@ const LineView := preload("res://src/presentation/line_view.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const HitLight := preload("res://src/presentation/hit_light.gd")
 const NoMarks := preload("res://src/presentation/no_marks.gd")
+const StruckCream := preload("res://src/combat/struck_cream.gd")
 const WOG_SIGNAL_SHADER := preload("res://assets/materials/wog_signal.gdshader")
 const CINDER_SHADER := preload("res://assets/materials/dig_stone/cinder.gdshader")
 const CATCH_FLOOR_SHADER := preload("res://assets/materials/highdraft/catch_floor.gdshader")
@@ -861,7 +862,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 		"fx_steam":
 			_add_warm_views(holder, [Contraptions.steam_view()])
 		"fx_line":
-			_add_warm_views(holder, LineView.warm_views() + KillMark.warm_views() + HitLight.warm_views() + NoMarks.warm_views())
+			_add_warm_views(holder, LineView.warm_views() + KillMark.warm_views() + HitLight.warm_views() + NoMarks.warm_views() + StruckCream.warm_views())
 			holder.add_child(GrappleMark.warm_view())
 		"fx_armour":
 			_add_warm_views(holder, ArmourMarks.warm_views())

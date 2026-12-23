@@ -15,6 +15,7 @@ const _Chase := preload("res://src/movement/chase_camera.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
+const StruckCream := preload("res://src/combat/struck_cream.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const _EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
@@ -194,6 +195,7 @@ var _hit_profile := SOLO_HIT
 var _flash := 0.0
 # Where the last hit's cream sits, in this body's own space.
 var _flash_spot := Vector3.ZERO
+var _struck_cream := StruckCream.new()
 var _strike_frames := 0
 # How long the strike's red light still burns after its blow cost the ball something.
 var _strike_held := 0.0
@@ -2065,11 +2067,18 @@ func _paint_flash() -> void:
 	var emit_c := EventKinds.role_color("neutral")
 	var spot := to_global(_flash_spot) if is_inside_tree() else _flash_spot
 	_push_instance_shader(Color(1.0, 1.0, 0.85), w, emit_c, energy, Vector4(spot.x, spot.y, spot.z, HIT_CREAM_M))
+	# A body wider than the cream's reach takes it on the struck part only; its own paint stays.
+	var in_part := radius > HIT_CREAM_M
+	if in_part:
+		_struck_cream.paint(self, spot, HIT_CREAM_M, Color(1.0, 1.0, 0.85), w, emit_c, energy)
 	if _material != null:
-		_material.albedo_color = _base_color.lerp(Color(1.0, 1.0, 0.85), w)
+		_material.albedo_color = _base_color if in_part else _base_color.lerp(Color(1.0, 1.0, 0.85), w)
 		_material.emission_enabled = true
 		_material.emission = emit_c
-		_material.emission_energy_multiplier = energy
+		if in_part:
+			_material.emission_energy_multiplier = 0.0
+		else:
+			_material.emission_energy_multiplier = energy
 
 
 func _update_flash(delta: float) -> void:
@@ -2141,6 +2150,7 @@ func _settle_look() -> void:
 
 func _apply_rest_look() -> void:
 	_push_instance_shader(Color(1.0, 1.0, 0.85), 0.0, Color.BLACK, 0.0)
+	_struck_cream.lift()
 	if _material == null:
 		return
 	_material.albedo_color = _base_color

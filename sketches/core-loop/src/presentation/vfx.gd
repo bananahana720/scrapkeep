@@ -7,6 +7,7 @@ const IconShapes := preload("res://src/core/icon_shapes.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const BallState := preload("res://src/movement/ball_state.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const EdgeFlash := preload("res://src/presentation/edge_flash.gd")
@@ -563,6 +564,9 @@ func anticipation_coil(at: Vector3, normal := Vector3.UP, strength := 0.35, tint
 	spawned["anticipation_coil"] = int(spawned.get("anticipation_coil", 0)) + 1
 	# A hard landing already has its own low pressure ring.
 	if on_ground and player.state.planar_speed() > 6.0:
+		return
+	# The ring and its ticks answer for the ground. Against a wall or a plate they would stand up in front of the ball.
+	if axis.y <= BallState.MAX_SLOPE_DOT:
 		return
 	var primary: Color = tint if tint.a > 0.0 else (player.class_color() if player != null and player.has_method("class_color") else Palette.AMBER)
 	var base_right := Vector3.RIGHT if absf(axis.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
