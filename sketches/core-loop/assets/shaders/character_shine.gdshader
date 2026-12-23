@@ -13,7 +13,7 @@ float pane(vec2 at, vec2 toward, float near, float far, float half_angle) {
 
 void fragment() {
 	vec2 at = NORMAL.xy;
-	float high = pane(at, vec2(-0.669, 0.743), 0.58, 0.88, 0.62);
-	float low = pane(at, vec2(0.643, -0.766), 0.78, 0.90, 0.50);
+	float high = pane(at, vec2(-0.669, 0.743), 0.70, 0.93, 0.62);
+	float low = pane(at, vec2(0.643, -0.766), 0.80, 0.92, 0.50);
 	ALBEDO = sky * strength * (high + 0.35 * low);
 }

@@ -37,20 +37,22 @@ uniform float lift_in_shade = 0.14;
 
 const float SHELL_OUT = 0.965;
 const vec3 BARE = vec3(0.43, 0.385, 0.33);
+// The tone the paint leans to behind the pilot: darker than fur and white, lighter than the ears.
+const vec3 BEHIND = vec3(0.13, 0.19, 0.20);
 
 // x the broad stripe, y the two dark ones, z the rivets beside the broad one. No two stripes are alike or share an axis,
 // so no turn of the ball looks like another.
 vec3 bands(vec3 way) {
 	const vec3 AXLE = vec3(-0.3205, 0.9213, -0.2203);
 	float along = dot(way, AXLE);
-	float broad = abs(along) - 0.215;
-	float middling = abs(dot(way, vec3(0.8729, 0.3786, 0.3076)) - 0.24) - 0.120;
-	float narrow = abs(dot(way, vec3(-0.4505, 0.3003, -0.8408)) + 0.38) - 0.050;
+	float broad = abs(along) - 0.240;
+	float middling = abs(dot(way, vec3(0.8729, 0.3786, 0.3076)) - 0.30) - 0.185;
+	float narrow = abs(dot(way, vec3(-0.4505, 0.3003, -0.8408)) + 0.42) - 0.075;
 	vec3 soft = max(fwidth(vec3(broad, middling, narrow)) * 1.4, vec3(0.010));
 	vec3 on = 1.0 - smoothstep(vec3(0.0), soft, vec3(broad, middling, narrow));
 	vec3 side_a = normalize(cross(AXLE, vec3(0.0, 0.0, 1.0)));
 	float round_it = atan(dot(way, cross(AXLE, side_a)), dot(way, side_a));
-	float rivet = length(vec2(abs(along) - 0.262, sin(round_it * 11.0) / 11.0));
+	float rivet = length(vec2(abs(along) - 0.287, sin(round_it * 11.0) / 11.0));
 	return vec3(on.x, max(on.y, on.z), 1.0 - smoothstep(0.014, 0.020, rivet));
 }
 
@@ -139,9 +141,10 @@ void fragment() {
 		if (wall_side) {
 			// Calmer behind head and shoulders: half the contrast in the middle of the ball.
 			vec3 across = from_middle - eye_way * dot(from_middle, eye_way);
-			c = mix(c, ground * vec3(0.62, 0.70, 0.70), 0.5 * (1.0 - smoothstep(0.38, 0.54, length(across) / SHELL_OUT)));
+			float middle = 1.0 - smoothstep(0.38, 0.58, length(across) / SHELL_OUT);
+			c = mix(c, BEHIND, 0.5 * middle);
 			shine *= 0.4;
-			EMISSION = c * chr_lamp(from_middle, -normalize(FRONT_FACING ? -world_normal : world_normal), vec3(0.0, lamp_height, 0.0), lamp * (0.30 + 0.20 * boost - 0.15 * landing.w));
+			EMISSION = c * chr_lamp(from_middle, -normalize(FRONT_FACING ? -world_normal : world_normal), vec3(0.0, lamp_height, 0.0), lamp * middle * (0.30 + 0.20 * boost - 0.15 * landing.w));
 		}
 		NORMAL = normalize(NORMAL + (side * bump.x + up * bump.y) * 0.25);
 		SPECULAR = 0.5;

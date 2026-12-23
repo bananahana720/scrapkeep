@@ -283,6 +283,9 @@ func _crafted(painter: HeroAssets, shell: Dictionary, own: Dictionary, pilot: St
 	if not t.check("%s takes the seat" % pilot, not seated.is_empty()):
 		return
 	_eyes(seated.pilot, pilot)
+	# Godot takes "_loop" off a clip's name unless the model's import file says otherwise, and that file is easy to leave out of a commit.
+	var clips: Array = (seated.pilot as Node).find_children("*", "AnimationPlayer", true, false).filter(func(player): return player.has_animation("idle_loop"))
+	t.check("%s keeps the clip names of their model (nodes/use_name_suffixes=false, import file committed)" % pilot, not clips.is_empty())
 	var worn := _pilot_surfaces(seated.pilot)
 	var built := _pilot_surfaces(fittings)
 	var paint := _slot(core, "paint")
