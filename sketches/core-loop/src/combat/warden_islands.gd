@@ -246,6 +246,8 @@ func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 	var rope := slice_at(i, at.y).slide(Vector3.UP) - CENTRE
 	_lean_side = across * (-1.0 if rope.dot(across) > 0.0 else 1.0)
 	_clear_marks()
+	if cuts() == 1:
+		_clear_the_floor(w)
 	_missed = false
 	_next_string = _next_rope(i)
 	_idle = 0.0
@@ -256,6 +258,13 @@ func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 		_rig.shed_dust()
 	_signal_hit(w, v.length())
 	_sound(w, "warn_tether", at, 0.85)
+
+
+# The circle that shows where a fight begins lies in the bowl. From the first cut on only blows are marked there.
+func _clear_the_floor(w) -> void:
+	var ctx = w.fleet.ctx if w.fleet != null else null
+	if ctx != null and ctx.flow != null and ctx.flow.beacon != null:
+		ctx.flow.beacon.retire_ring()
 
 
 func _next_rope(after: int) -> int:

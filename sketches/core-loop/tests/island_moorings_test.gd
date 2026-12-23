@@ -9,6 +9,7 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Context := preload("res://src/core/context.gd")
+const Beacon := preload("res://src/core/beacon.gd")
 const Events := preload("res://src/core/game_events.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const IsleRig := preload("res://src/world/park/isle_rig.gd")
@@ -30,6 +31,8 @@ class Bowl:
 
 # As much of the game as the Warden asks for, round the game's own context, so that it must look where things really are.
 class Flow extends Node:
+	var beacon = null
+
 	func stage() -> int:
 		return 5
 
@@ -119,6 +122,13 @@ func _pass(hz: int) -> void:
 	var fleet := Fleet.new()
 	hand.fleet = fleet
 	fleet.ctx.flow = Flow.new()
+	var beacon := Beacon.new()
+	beacon.authored = false
+	world.add_child(beacon)
+	beacon.setup()
+	beacon.place(Vector3(0, 46, 520), 20.0, 24.0)
+	fleet.ctx.flow.beacon = beacon
+	var circle := beacon.get_node("ReadinessRing") as MeshInstance3D
 	if not T.plant_active("--plant-lost"):
 		fleet.ctx.root = game
 	await physics_frame
@@ -139,8 +149,12 @@ func _pass(hz: int) -> void:
 	hand.take_damage(hand.max_hp)
 	t.eq("the Warden cannot be hurt while it hangs high", hand.chunks_left(), 3)
 	var cut := 0
+	t.check("the circle shows where the fight begins", circle.visible)
 	for i: int in ORDERS[hz]:
 		await _cut(i, cut, player, hand, driver, rig, hz)
+		if T.plant_active("--plant-circle"):
+			beacon.place(beacon.global_position, 20.0, 24.0)
+		t.check("the circle is gone once a rope is cut", not circle.visible)
 		if T.plant_active("--plant-bowl"):
 			deck.rotation.x = 0.03
 		t.check("the bowl never moves", deck.global_transform == still)
