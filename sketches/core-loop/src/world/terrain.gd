@@ -128,6 +128,8 @@ var _sample_holes := PackedByteArray()
 var _sample_under := PackedFloat32Array()
 var _sample_roofs := false
 var _sample_tubes: Array = []
+# Blocks that stand on the current stage and are ground until they go: id -> [Rect2, top y].
+var _lids := {}
 var _render: Array[Node3D] = []
 var _render_owner: Array[int] = []
 var last_use_usec := 0
@@ -559,6 +561,21 @@ func geometry_root(index: int) -> Node3D:
 	return _roots[_ensure(index)]
 
 
+## While a lid lies on `area`, everything that asks for the ground there gets at least `top`. -INF takes it off.
+func set_lid(id: String, area: Rect2, top: float) -> void:
+	if top == -INF:
+		_lids.erase(id)
+	else:
+		_lids[id] = [area, top]
+
+
+func _on_lids(x: float, z: float, ground: float) -> float:
+	for lid: Array in _lids.values():
+		if (lid[0] as Rect2).has_point(Vector2(x, z)):
+			ground = maxf(ground, lid[1])
+	return ground
+
+
 # The plants of a stage give way to a rolling ball; returns where shrubs broke.
 func roll_through_plants(index: int, centre: Vector3, radius: float, velocity: Vector3) -> Array[Vector3]:
 	var plants = _plants.get(index - 1)
@@ -568,7 +585,7 @@ func roll_through_plants(index: int, centre: Vector3, radius: float, velocity: V
 
 
 func height(x: float, z: float) -> float:
-	var h := _under_rock(x, z, floor_height(x, z))
+	var h := _on_lids(x, z, _under_rock(x, z, floor_height(x, z)))
 	if overlays.is_empty():
 		return h
 	var ground := h
@@ -660,6 +677,8 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 				var d := _sample_grid[base + side + 1]
 				ground = a + (b - a) * fx + (c - a) * fz if fx + fz <= 1.0 else d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz)
 			var h := _under_rock(p.x, p.y, ground) if tube_ground.has_point(p) else ground
+			if not _lids.is_empty():
+				h = _on_lids(p.x, p.y, h)
 			if has_ids:
 				for id in ids:
 					h = maxf(h, m.overlay_height(id, p.x, p.y, ground))
@@ -668,7 +687,7 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 	for k in points.size():
 		var p := points[k]
 		var ground := _floor(_sample_stage - 1, p.x, p.y)
-		var h := _under_rock(p.x, p.y, ground) if tube_ground.has_point(p) else ground
+		var h := _on_lids(p.x, p.y, _under_rock(p.x, p.y, ground) if tube_ground.has_point(p) else ground)
 		if has_ids:
 			for id in ids:
 				h = maxf(h, m.overlay_height(id, p.x, p.y, ground))

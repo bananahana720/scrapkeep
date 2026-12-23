@@ -2942,8 +2942,8 @@
    "id": "pit_706",
    "template": "low_bell_tail",
    "at": [
-    125,
-    36
+    147,
+    50
    ],
    "yaw_deg": 29.7,
    "near": "floor_dive_windrow_1: The fallen shift bell with its rope tail, a sign board"

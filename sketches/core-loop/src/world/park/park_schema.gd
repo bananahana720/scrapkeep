@@ -69,7 +69,7 @@ const CONTRAPTION_KEYS := {
 # A rope drawn lower than this leaves the ball riding on thin air.
 const ROPE_SAG_M := 2.0
 const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal", "cinder", "glaze", "sluice_valve", "water_tube", "catch_wall"]
-const CONTRAPTION_RECIPES := ["", "gauge", "geyser_vent", "cannon", "trebuchet", "lift_platform", "barge"]
+const CONTRAPTION_RECIPES := ["", "gauge", "geyser_vent", "cannon", "trebuchet", "lift_platform", "barge", "dust_devil"]
 
 const ACTIVITY_KINDS := ["enemy_camp", "surge_run", "ambush_altar", "cracked_cache", "hauler_bounty", "movement_course", "arena", "elite_arena", "objective_limit", "round_arena", "ambush", "scattered_marks", "hold_the_relay"]
 const WEATHER_KINDS := ["clear", "monsoon", "dust_squall", "heat_shimmer", "cave_mist", "cloud_deck", "thunderstorm"]
@@ -172,6 +172,9 @@ const SUNK_FIELDS := {"id": "s", "rect": "a", "drop_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
 # "y" is optional: the foot of a ring that hangs in the air on a glide, instead of standing on the ground.
 const RING_FIELDS := {"id": "s", "kind": ["line", "repair"], "at": "v2", "heading_deg": "n"}
+# A face the player blasts: "at" is the middle of its back edge, "size" how deep, high and wide it is.
+# The slope it leaves is baked under it by park rows of its own.
+const BLAST_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "size": "v3", "post": "v2", "siren_s": "n"}
 # A park over open sky. sail: every pilot can glide here. net_y: the height of the catch net; land below it is sky,
 # not ground. throw_up and throw_out: how fast the net sends a ball back, up and along its way, in m/s.
 const AIR_FIELDS := {"sail": "b", "net_y": "n", "throw_up": "n", "throw_out": "n"}
@@ -388,6 +391,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_smash_row(out, id, groups[id], rows, homes, rescues)
 	if park.has("air"):
 		_fields(out, "air", park["air"], AIR_FIELDS)
+	if park.has("blast_rows"):
+		_rows(out, park, "blast_rows", BLAST_FIELDS)
 	if park.has("far_rooms"):
 		_fields(out, "park", park, {"far_rooms": "b"})
 	if park.has("fall_rows"):
