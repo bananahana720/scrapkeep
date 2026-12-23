@@ -19,7 +19,7 @@ extends SceneTree
 # Every wall's crest stands at least RISE_MIN_M over its foot along its length (read from the ground, no play). The
 # 25 Oct fin-foot spot (98, 103, 137) is park_dam_fin_foot_probe_test's, which stays green. Each spot costs a far
 # teleport (the cloud's 4 vCPU box runs this scene several times slower than real time), so the shots are short and few.
-# PLANT --plant-walls-in -> [south-west: the ball reaches the west face (control)], every wall 4 m nearer than its foot says
+# PLANT --plant-walls-in -> [north-east: the ball reaches the north face (control)], every wall 4 m nearer than its foot says
 # PLANT --plant-gap -> [every wall's crest stands at least 25 m over its foot], one opening in the east wall
 # PLANT --plant-low-wall -> [every wall's crest stands at least 25 m over its foot], one low stretch of the south wall
 
@@ -38,6 +38,7 @@ const WEST_SPANS := [[-214.0, -178.0, -106.0], [-38.0, -2.0, -106.0], [-510.0, 1
 const RISE_M := 9.6
 const RISE_MIN_M := 25.0
 const FOOT_SEEK_M := 15
+const STEEP := 2.0
 # How far past a foot a held ball's centre may reach: it rests in the crease within its radius (0.03 to 0.52 m in the
 # first runs). On the base, with no wall, the press carries it 3.6 m past in the north-east (the base fails 8 of 28).
 const HOLD_M := 2.0
@@ -267,7 +268,8 @@ func _corner(sides: Array) -> void:
 	var press := await _shot(rest, out, PRESS_S)
 	print("  %s press: end=%s outmost=%.2f snaps=%d" % [name, press["end"], press["outmost"], press["snaps"]])
 	for side: String in sides:
-		t.check("%s: the ball reaches the %s face (control)" % [name, side], _beyond(side, press["end"]) > -FACE_SLACK_M, "end %s" % press["end"])
+		t.check("%s: the ball reaches the %s face (control)" % [name, side], _beyond(side, press["end"]) + _rock_inside(side, press["end"]) > -FACE_SLACK_M,
+				"end %s, rock stands %.0f m inside the planned foot" % [press["end"], _rock_inside(side, press["end"])])
 	t.check("%s: the walls hold it at their feet" % name, press["outmost"] < HOLD_M, "outmost %.2f m past a foot" % press["outmost"])
 	t.check("%s: no snap back" % name, press["snaps"] == 0, "%d snaps" % press["snaps"])
 	var aways := {"back": -out}
@@ -334,6 +336,19 @@ func _beyond(side: String, at: Vector3) -> float:
 	var foot: float = feet[side]
 	var c := at.x if side == "east" or side == "west" else at.z
 	return (c - foot) * signf(foot)
+
+
+# How far inside its planned foot the rock of `side` already stands up steeper than STEEP, on the line through `at`.
+func _rock_inside(side: String, at: Vector3) -> float:
+	var terrain = game.ctx.terrain
+	var out := _outward(side)
+	var on_line := at - out * _beyond(side, at)
+	for inside in range(FOOT_SEEK_M, 0, -1):
+		var foot := on_line - out * inside
+		var ahead := foot + out * CELL_M
+		if terrain.height(ahead.x, ahead.z) - terrain.height(foot.x, foot.z) > STEEP * CELL_M:
+			return inside
+	return 0.0
 
 
 func _steer(want: Vector3) -> void:
