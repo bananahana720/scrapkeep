@@ -359,8 +359,12 @@ func _phases(t) -> void:
 	t.eq("every loop row has one step for each part of its words", uneven, [])
 	t.eq("the live step is the one the fight asks for, and the first when it asks for nothing",
 		[Objectives.live_step("line_fight", "latch"), Objectives.live_step("line_fight", "shoot"), Objectives.live_step("line_fight", "core"),
-			Objectives.live_step("slam_caps", "cockpit"), Objectives.live_step("bait_charge", ""), Objectives.live_step("ride_sheet", "sheet")],
-		[0, 1, 2, 1, 0, 0])
+			Objectives.live_step("bait_charge", ""), Objectives.live_step("ride_sheet", "sheet")],
+		[0, 1, 2, 0, 0])
+	# Each of Brindle's lines names one thing to do. The open cockpit is no second step in any of them.
+	t.eq("Brindle's lines name one move each, and none of them the cockpit",
+		PHASE_ROWS.map(func(id): return [Objectives.STEPS.has(id), Objectives.live_step(id, "cockpit"), Objectives.words(id)]),
+		[[false, 0, "Swing loads into the furnace"], [false, 0, "Roll over the valves"], [false, 0, "Lure him into the wall"], [false, 0, "Ram the Admiral's scooter"]])
 	t.eq("the scooter and a fight with no phase have no cockpit row",
 		[Objectives.choose(CASES["ram_scooter"].merged({"open": true}, true)), Objectives.choose({"state": "boss", "open": true})], ["ram_scooter", "break_brindle"])
 
@@ -390,23 +394,45 @@ func _stuck_line(t) -> void:
 		t.near("the stuck line is up once, for its seconds, at %d Hz" % hz, up, Objectives.StuckLine.SECONDS, 1.5 / hz)
 	var line := Objectives.StuckLine.new()
 	line.step(DT, true, true)
-	t.eq("never while a mark is on the ground", line.saying, false)
+	t.eq("never while a mark on the ground holds it back", line.saying, false)
 	line.step(DT, true, false)
-	t.eq("it comes when the mark is gone", line.saying, true)
+	t.eq("it comes when none does", line.saying, true)
 	line.step(DT, true, true)
 	t.eq("and leaves with the next mark", line.saying, false)
-	line.step(DT, true, false)
-	t.eq("cut off before it could be read, it comes back", line.saying, true)
+	var away := 0.0
+	while not line.saying and away < 10.0:
+		line.step(DT, true, false)
+		away += DT
+	t.near("cut off before it could be read, it comes back 3 s later", away, Objectives.StuckLine.AWAY_SECONDS, DT * 1.5)
 	for i in ceili(Objectives.StuckLine.READ_SECONDS / DT) + 1:
 		line.step(DT, true, false)
 	line.step(DT, true, true)
-	line.step(DT, true, false)
+	for i in ceili(Objectives.StuckLine.AWAY_SECONDS / DT) + 2:
+		line.step(DT, true, false)
 	t.eq("once read, not again in this fight", line.saying, false)
 	line.begin()
 	line.step(DT, true, false)
 	t.eq("a new fight may say it again", line.saying, true)
 	line.step(DT, false, false)
 	t.eq("a player who gets on has no line", line.saying, false)
+	# Four asks one after the other, each stuck for 20 s: how often each is written.
+	for lines in [1, 4]:
+		line = Objectives.StuckLine.new()
+		var said := {}
+		for ask in ["1", "2", "3", "4", "2"]:
+			for i in roundi(20.0 / DT):
+				var was := line.saying
+				line.step(DT, true, false, ask, lines)
+				if line.saying and (not was or i == 0):
+					said[ask] = said.get(ask, 0) + 1
+		t.eq("a fight that may write %d writes that many, each once" % lines, said, {"1": 1} if lines == 1 else {"1": 1, "2": 1, "3": 1, "4": 1})
+	line = Objectives.StuckLine.new()
+	line.step(DT, true, false, "1", 4)
+	t.eq("a line is up in the first phase", line.saying, true)
+	line.step(DT, false, false, "2", 4)
+	t.eq("and goes when that phase ends", line.saying, false)
+	line.step(DT, true, false, "1", 4)
+	t.eq("for good", line.saying, false)
 
 
 func _struggle(t) -> void:

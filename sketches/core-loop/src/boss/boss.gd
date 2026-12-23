@@ -374,6 +374,8 @@ func advance(delta: float) -> void:
 	arena.step(clock)
 	var focus: Node3D = works.nearest(ball, phase) if phase < 3 else (scooter if phase == 4 else ship.hull)
 	works.nudge(delta, focus, phase_clock)
+	if _open_to_gain():
+		works.no_gain(delta)
 	works.cooling(delta, phase, ball)
 	_step_vents(ball)
 	_step_hazards(delta, ball)
@@ -2453,8 +2455,13 @@ func _present_opening(delta: float) -> void:
 
 
 func plate_reading() -> Dictionary:
-	# Point at the working machine instead of the cockpit.
-	return {"phase": 0, "open": false}
+	# The open cockpit takes no hit of its own, so it is never what the plate asks for.
+	return {"phase": phase if active() else 0, "open": false, "stuck": active() and works.stuck()}
+
+
+# Whether the player could gain something now: not while he is down, turns to the next phase or warns.
+func _open_to_gain() -> bool:
+	return not (_in_transition() or stunned() or staggered() or active_hazards().any(func(h): return not h.is_live()))
 
 
 func charge_coming() -> bool:
@@ -2465,8 +2472,6 @@ func plate_targets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if state == EJECT and is_instance_valid(scooter):
 		out.append({"at": _drawn_at(scooter), "what": "scooter", "show_tag": scooter_landed()})
-	elif state == FIGHT and phase == 3:
-		out.append({"at": _drawn_at(ship.hull), "what": "cockpit", "show_tag": false})
 	elif state == FIGHT and phase < 3:
 		var target := works.nearest(ctx.player.shown_position(), phase)
 		if target != null:
