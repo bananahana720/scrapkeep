@@ -3,8 +3,11 @@ extends SceneTree
 
 # Whoever meets a single enemy is attacked by it within a few seconds, from whichever side it comes and whether
 # the ball lies still, creeps or rolls its rounds. The first warning counts, not the blow.
-# --only=chaser or --only=splitter_pod runs one kind.
+# "walled" is a still ball with a block between the two: whoever stands pressed against it goes round it.
+# --only=chaser or --only=splitter_pod runs one kind, --ball=still, creeps, rolls or walled one way they meet.
+# --half=1 or 2 runs four of the eight sides.
 # PLANT --plant-stands-about -> [chaser, ball still: every one of them attacks soon]
+# PLANT --plant-never-goes-round -> [chaser, ball walled: every one of them attacks soon]
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
@@ -21,11 +24,16 @@ const SOON_S := 5.0
 const WATCH_S := 10.0
 const STARTS := ["gather", "windup", "warn"]
 # How the ball moves: its pace and the round it rolls.
-const WAYS := {"still": [0.0, 1.0], "creeps": [3.0, 6.0], "rolls": [14.0, 16.0]}
+const WAYS := {"still": [0.0, 1.0], "creeps": [3.0, 6.0], "rolls": [14.0, 16.0], "walled": [0.0, 1.0]}
+# It stands this far from the ball, a little askew, once turned to the left and once to the right.
+const BLOCK := Vector3(6.0, 3.0, 1.5)
+const BLOCK_M := 10.4
+const BLOCK_ASKEW := 0.3
 
 var _t := T.new("lone_attack_test")
 var _game
 var _yard
+var _block: StaticBody3D
 
 
 func _initialize() -> void:
@@ -45,27 +53,33 @@ func _run() -> void:
 		await physics_frame
 	_game.run.set_max_hp(99999.0)
 	for kind in KINDS:
-		if not _asked(kind):
+		if not _asked("--only=", kind):
 			continue
 		for way in WAYS:
+			if not _asked("--ball=", way):
+				continue
 			var waits: Array[float] = []
 			# Two from each side: one circles the ball to the left, the next to the right.
 			for i in 2 * SIDES:
-				waits.append(await _meet(kind, way, TAU * floorf(i * 0.5) / SIDES))
+				if not _asked("--half=", "1" if i < SIDES else "2"):
+					continue
+				waits.append(await _meet(kind, way, TAU * floorf(i * 0.5) / SIDES, BLOCK_ASKEW if i % 4 < 2 else -BLOCK_ASKEW))
 			print("lone_attack %s, ball %s: seconds to the first warning %s" % [kind, way, waits.map(func(s): return "%.1f" % s)])
 			_t.check("%s, ball %s: every one of them attacks soon" % [kind, way], waits.max() <= SOON_S,
 				"longest %.1f s" % waits.max())
 	quit(_t.verdict())
 
 
-func _asked(kind: String) -> bool:
+func _asked(flag: String, part: String) -> bool:
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--only="):
-			return arg.trim_prefix("--only=") == kind
+		if arg.begins_with(flag):
+			return arg.trim_prefix(flag) == part
 	return true
 
 
-func _meet(kind: String, way: String, bearing: float) -> float:
+func _meet(kind: String, way: String, bearing: float, askew: float) -> float:
+	if is_instance_valid(_block):
+		_block.free()
 	for group in ["enemy", "enemy_shot", "telegraph"]:
 		for node in get_nodes_in_group(group):
 			node.free()
@@ -82,12 +96,17 @@ func _meet(kind: String, way: String, bearing: float) -> float:
 		await physics_frame
 	var ball: Vector3 = player.ball_position()
 	var at := ball + Vector3(sin(bearing), 0.0, cos(bearing)) * FROM_M
+	if way == "walled":
+		_block = _put_block(ball + (at - ball).normalized() * BLOCK_M, bearing + askew)
+		await physics_frame
 	var enemy: Node3D = _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(at.x, at.z, 1.8))
 	enemy.hp = 1.0e6
 	for i in roundi(WATCH_S * hz):
 		heading = _drive(player, heading, pace, rounds, hz)
 		if T.plant_active("--plant-stands-about"):
 			enemy.set_meta(AttackBudget.CLOCKED_OUT_META, Engine.get_physics_frames() + 10)
+		if T.plant_active("--plant-never-goes-round"):
+			enemy.way_round.stop()
 		await physics_frame
 		if not is_instance_valid(enemy) or enemy.is_dead():
 			print("  %s from %.0f deg, ball %s: gone after %.1f s" % [kind, rad_to_deg(bearing), way, i / hz])
@@ -102,6 +121,19 @@ func _meet(kind: String, way: String, bearing: float) -> float:
 				enemy.is_on_floor(), enemy.velocity.length(), enemy.is_knocked(), LandingBook.slow(), LandingBook.stopped(), LandingBook.in_exit(here),
 				LandingBook.entry_of(enemy).get("tick", INF) - LandingBook.now(), enemy.is_in_group(AttackBudget.WAITING)])
 	return WATCH_S
+
+
+func _put_block(at: Vector3, yaw: float) -> StaticBody3D:
+	var box := BoxShape3D.new()
+	box.size = BLOCK
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	var block := StaticBody3D.new()
+	block.add_child(shape)
+	_game.add_child(block)
+	block.global_position = Vector3(at.x, _game.ctx.terrain.drop_point(at.x, at.z, 0.0).y + BLOCK.y * 0.5, at.z)
+	block.rotation.y = yaw
+	return block
 
 
 # A round at one pace. Standing still it is left alone, so blows may push it.

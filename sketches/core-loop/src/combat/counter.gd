@@ -6,6 +6,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackMind := preload("res://src/combat/pack_mind.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
+const WayRound := preload("res://src/combat/way_round.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
@@ -95,6 +96,7 @@ var _rest := 0.0
 var _aim_yaw := INF
 var _work_face := Vector3.INF
 var _strafe := 1.0
+var way_round := WayRound.new()
 var _crew: MeshInstance3D
 var _stride := Vector3.ZERO
 var _stride_goal := Vector3.ZERO
@@ -113,6 +115,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	if holds != null and not holds.released.is_connected(_on_hold_released):
 		holds.released.connect(_on_hold_released)
 	_work_face = Vector3.INF
+	way_round.stop()
 	_strafe = float(get_meta("bot_strafe")) if has_meta("bot_strafe") else _spawn_order_sign()
 	phase = Phase.ROAM
 	warned = 0
@@ -465,6 +468,8 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 					roam = _spaced_approach(roam, Engine.get_physics_frames())
 				if OnTheHook.holds(self):
 					roam = Vector3.ZERO
+				if lod_tier == LodTier.NEAR:
+					roam = way_round.steer(self, roam, _strafe, delta)
 				if _lod_horde_active and lod_tier == LodTier.MID:
 					_stride_goal = roam
 				_move(delta, _ramp(tick_dt if _stride_goal != Vector3.ZERO else delta, roam))

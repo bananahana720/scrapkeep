@@ -12,6 +12,8 @@ const BODY_HALF := 0.9
 const WALK := 10.0
 const BLAST_RADIUS := 4.5
 const BLAST_RANGE := 3.5
+# It stops here to light its fuse. Running on, it bumps into a still ball, is batted away and starts over.
+const STANDS_AT := 3.1
 const BLAST_DAMAGE := 12.0
 const BLAST_SHOVE := 8.0
 const FUSE := 1.0
@@ -74,7 +76,7 @@ func _roam(to_ball: Vector3) -> Vector3:
 	if spent:
 		return Vector3.ZERO
 	var distance := to_ball.length()
-	return to_ball / distance * walk_speed if distance > 0.5 else Vector3.ZERO
+	return to_ball / distance * walk_speed if distance > STANDS_AT else Vector3.ZERO
 
 
 func _build_crew() -> void:

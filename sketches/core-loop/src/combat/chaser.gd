@@ -8,6 +8,7 @@ const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const BodyWords := preload("res://src/combat/body_words.gd")
 const SideStep := preload("res://src/combat/side_step.gd")
+const WayRound := preload("res://src/combat/way_round.gd")
 const PackMind := preload("res://src/combat/pack_mind.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
@@ -84,6 +85,7 @@ var state := State.CHASE:
 		if state != v:
 			state = v
 			soa_dirty = true
+			way_round.stop()
 var lunges := 0
 var vaults := 0
 var air_parries := 0
@@ -113,6 +115,7 @@ const INTERRUPT_SHOWN := 0.9
 var body_cue_enabled := true
 var _interrupted_left := 0.0
 var aside := SideStep.new()
+var way_round := WayRound.new()
 var _words := BodyWords.new()
 var _hops_left := false
 var attack_range := LUNGE_RANGE
@@ -142,6 +145,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_vault_parried = false
 	_interrupted_left = 0.0
 	aside.reset()
+	way_round.stop()
 	_low = 0.0
 	_cue_clock = 0.0
 	_cue_painted = false
@@ -205,6 +209,7 @@ func reset_for_pool() -> void:
 	_vault_parried = false
 	_interrupted_left = 0.0
 	aside.reset()
+	way_round.stop()
 	_low = 0.0
 	_cue_clock = 0.0
 	_cue_painted = false
@@ -400,7 +405,10 @@ func _physics_process(delta: float) -> void:
 					desired = _circle(to_ball)
 				elif ball_sq > reach * reach:
 					desired = to_ball.normalized() * _pace()
-				_move(step_dt, _pack_approach(desired))
+				desired = _pack_approach(desired)
+				if lod_tier == LodTier.NEAR:
+					desired = way_round.steer(self, desired, _spin(), step_dt)
+				_move(step_dt, desired)
 				# A stopped ball's hits are paced by their bookings, so the rest after
 				# an attack runs inside the next one's warning.
 				var ready := _rest <= 0.0 or LandingBook.stopped()
@@ -580,10 +588,15 @@ func _lunge_lead(to_ball: Vector3) -> float:
 	return aside.gather + WINDUP + maxf(0.0, to_ball.length() - hit_reach()) / LUNGE_SPEED
 
 
+# Which way round it goes, the ball as well as a wall.
+func _spin() -> float:
+	return 1.0 if _unit_serial % 2 == 0 else -1.0
+
+
 # Close to the waiting ring and go round it, leaving the way out open.
 func _circle(to_ball: Vector3) -> Vector3:
 	var far := to_ball.length()
-	var spin := 1.0 if _unit_serial % 2 == 0 else -1.0
+	var spin := _spin()
 	# Right under a hanging ball there is no way round: walk out from the wall
 	# first, along the edge of the way out and not down the middle of it.
 	if far < 1.0 and LandingBook.exit_open():
