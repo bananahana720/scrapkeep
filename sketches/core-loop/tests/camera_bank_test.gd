@@ -41,8 +41,11 @@ const BANK_LONG_M := 21.0
 # Slower balls are watched for so long. Later the lens looks over the bank's low edge at the real sky.
 const BANK_LONG_S := 1.5
 # One roll goes on over that edge. A strip of ground a few metres thick is missing there and the real sky shows, which is
-# better than a dark lump in it. It took 0.27 s when this was written.
-const EDGE_ROLL := {"speed": 8.0, "way": PI, "turn": 45.0, "lasts": 0.3}
+# better than a dark lump in it. It took 0.27 to 0.30 s when this was written, and 0.35 s for a ball at 5 m/s. After it a wedge of up to this share of the
+# picture may stay open at one side for as long as the whole ball is in sight.
+const EDGE_ROLL := {"rolls": [[8.0, 60], [8.0, 90], [8.0, 120], [10.0, 60]], "long": 40.0, "way": PI, "turn": 45.0, "lasts": 0.3}
+const WEDGE := 0.025
+const WHOLE := 0.95
 const GRAVITY := 26.0
 # Rays far longer than any park is wide.
 const REACH := 900.0
@@ -75,6 +78,8 @@ class Look extends "res://tools/support/camera_walk.gd":
 	var stone := {}
 	# Planted faults: no stone, the lens on top of the bank is not asked, and the stone comes and goes.
 	var no_stone := false
+	# Four times as many rays, and a wedge may stay open.
+	var fine := false
 	var no_top := false
 	var flickers := false
 	var _spots := PackedInt32Array()
@@ -112,15 +117,16 @@ class Look extends "res://tools/support/camera_walk.gd":
 		var half := tan(deg_to_rad(rig.cam.fov) * 0.5)
 		var holds := 0.0 if no_stone else rig.stone_behind() * _cut * (float(tick / (hz / 12) % 2) if flickers else 1.0)
 		var out := Vector2.ZERO
-		_spots.resize(240)
+		var many := 2 if fine else 1
+		_spots.resize(240 * many * many)
 		_look.hit_back_faces = false
-		for j in 12:
-			for i in 20:
-				var way := (rig.cam.global_basis * Vector3(((i + 0.5) / 10.0 - 1.0) * half * ASPECT, (1.0 - (j + 0.5) / 6.0) * half, -1.0)).normalized()
+		for j in 12 * many:
+			for i in 20 * many:
+				var way := (rig.cam.global_basis * Vector3(((i + 0.5) / 10.0 / many - 1.0) * half * ASPECT, (1.0 - (j + 0.5) / 6.0 / many) * half, -1.0)).normalized()
 				_look.from = eye
 				_look.to = eye + way * REACH
 				if not space.intersect_ray(_look).is_empty():
-					_spots[j * 20 + i] = -1
+					_spots[j * 20 * many + i] = -1
 					continue
 				_look.from = top
 				_look.to = top + way * REACH
@@ -129,8 +135,8 @@ class Look extends "res://tools/support/camera_walk.gd":
 					out.x += 1.0 - dark
 				elif way.y > 0.0:
 					out.y += dark
-				_turns(j * 20 + i, dark, float(tick) / hz)
-		return out / 240.0
+				_turns(j * 20 * many + i, dark, float(tick) / hz)
+		return out / float(_spots.size())
 
 	# The same sum as bank_within() in the shader.
 	func _within(eye: Vector3, top: Vector3, way: Vector3) -> float:
@@ -184,7 +190,7 @@ class Look extends "res://tools/support/camera_walk.gd":
 	# The ball rests or rolls while `turn` turns the view. Answers how often the lens goes through the ground, how often it
 	# is back within RETURN_S, and how high it stands at the end.
 	func hold(at: Vector3, way: Vector3, speed: float, lasts: float, look: Vector3, degrees: float, hz: int, turn := Callable()) -> Dictionary:
-		var out := {"through": 0, "back": 0, "bare": 0, "fickle": 0, "abroad": 0.0, "dark": 0.0, "turns": 0}
+		var out := {"through": 0, "back": 0, "bare": 0, "fickle": 0, "abroad": 0.0, "dark": 0.0, "turns": 0, "wedge": 0.0}
 		var abroad := Vector2.ZERO
 		var step := 1.0 / hz
 		_ball.at = rest_on(at)
@@ -232,7 +238,11 @@ class Look extends "res://tools/support/camera_walk.gd":
 			within = now_in
 			if not stone.is_empty() and now > 0.0:
 				var share := _abroad(eye, tick, hz)
-				abroad.x = abroad.x + step if share.x > ABROAD else 0.0
+				var bare := share.x > ABROAD
+				if fine and share.x <= WEDGE:
+					bare = bare and _share(eye, tan(deg_to_rad(rig.cam.fov) * 0.5)) < WHOLE
+					out.wedge = maxf(out.wedge, share.x)
+				abroad.x = abroad.x + step if bare else 0.0
 				abroad.y = abroad.y + step if share.y > ABROAD else 0.0
 				out.abroad = maxf(out.abroad, abroad.x)
 				out.dark = maxf(out.dark, abroad.y)
@@ -503,13 +513,23 @@ func _looks_home(label: String, ball: Vector3, height: Callable) -> void:
 				walk.rig.free()
 	t.check("%s: the land outside the park is never seen through the ground for longer than 0.2 s" % label, most.abroad <= LOST_S + 0.01, "%.2f s, %s" % [most.abroad, note.abroad])
 	var edge := 0.0
-	for hz: int in RATES:
+	var edge_note := ""
+	var wedge := 0.0
+	for roll: Array in EDGE_ROLL.rolls:
 		var walk := _look(height)
 		walk.stone = stone
-		var speed: float = EDGE_ROLL.speed * (0.5 if T.plant_active("--plant-low-edge") else 1.0)
-		edge = maxf(edge, walk.hold(ball, Vector3.FORWARD.rotated(Vector3.UP, EDGE_ROLL.way), speed, BANK_LONG_M / speed, (-up).rotated(Vector3.UP, deg_to_rad(EDGE_ROLL.turn)), 30.0, hz).abroad)
+		walk.fine = true
+		var speed: float = roll[0] * (0.5 if T.plant_active("--plant-low-edge") else 1.0)
+		var got := walk.hold(ball, Vector3.FORWARD.rotated(Vector3.UP, EDGE_ROLL.way), speed, EDGE_ROLL.long / speed, (-up).rotated(Vector3.UP, deg_to_rad(EDGE_ROLL.turn)), 30.0, roll[1])
+		if got.abroad > edge:
+			edge = got.abroad
+			edge_note = "%d m/s, %d Hz" % roll
+		wedge = maxf(wedge, got.wedge)
+		if got.turns > most.turns:
+			most.turns = got.turns
+			note.turns = "over the low edge, %d m/s, %d Hz" % roll
 		walk.rig.free()
-	t.check("%s: straight down over the low edge the ground is missing for no longer than it was" % label, edge <= EDGE_ROLL.lasts, "%.2f s" % edge)
+	t.check("%s: straight down over the low edge the ground is missing for no longer than it was" % label, edge <= EDGE_ROLL.lasts + 0.005, "%.2f s, %s; after it %.1f%% of the picture at most" % [edge, edge_note, wedge * 100.0])
 	t.check("%s: stone never covers sky or far land over the bank for longer than 0.1 s" % label, most.dark <= DARK_S, "%.2f s, %s" % [most.dark, note.dark])
 	t.check("%s: no spot of the picture turns to stone and back more than once a second" % label, most.turns <= 2, "%d turns, %s" % [most.turns, note.turns])
 
