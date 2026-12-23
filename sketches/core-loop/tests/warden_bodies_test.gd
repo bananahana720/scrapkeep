@@ -506,7 +506,7 @@ func _death(case: Dictionary, watched: bool, lies_s := 8.0, clips := true) -> vo
 	for blow in 4:
 		_stagger(warden)
 		_shatter(warden)
-	_kill(warden)
+	_kill(warden, watched)
 	stopping = walls.filter(func(wall): return _stops_ball(wall, warden, place, old)).size()
 	_t.eq(label + ": no shape of him stops the ball in the tick of the last hit", stopping, 0)
 	var stopped := 0
@@ -607,13 +607,15 @@ func _leaves_nothing(case: Dictionary) -> void:
 	var place := warden.get_parent()
 	var old := place.get_children()
 	_t.check("the Warden that leaves nothing was dressed", warden.has_node("HeroWarden"))
-	_kill(warden)
+	_kill(warden, true)
 	var left := {}
 	for i in Engine.physics_ticks_per_second:
 		await physics_frame
 		for child in place.get_children():
 			if not old.has(child) and (child is Node3D):
-				for word in ["HeroWarden", "DeathClip", "DeathScatter", "FallenWardenDust"]:
+				if child.get_script() == EnemyMotion or child.name == "CrowdWreckage":
+					left["pieces"] = true
+				for word in ["HeroWarden", "DeathClip", "FallenWardenDust"]:
 					if String(child.name).begins_with(word):
 						left[word] = true
 	EnemyClips.headless = false
@@ -704,7 +706,9 @@ func _own_pictures() -> void:
 	await _open_sky()
 
 
-func _kill(warden: Node3D) -> void:
+# `crowded`: more machines about than the game draws wrecks for.
+func _kill(warden: Node3D, crowded := false) -> void:
+	_game.ctx.root.set_meta("horde_active", crowded)
 	warden.hp = 0.0
 	warden.take_damage(0.0)
 
