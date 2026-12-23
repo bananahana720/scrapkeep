@@ -27,6 +27,8 @@ uniform float falls_m = 0.0;
 // How much of its height it still has, and 1 where it is full of air and shows light green.
 uniform float upright : hint_range(0.0, 1.0) = 1.0;
 uniform float airy : hint_range(0.0, 1.0) = 0.0;
+// 1 where shallow water over red ground still has to read as clear green water and not as mud.
+uniform float greens : hint_range(0.0, 1.0) = 0.0;
 uniform float froths : hint_range(0.0, 1.0) = 1.0;
 // Metres downstream of a wave that runs over water already standing here. Without one the front itself is the wave.
 uniform float wave = -1e4;
@@ -39,6 +41,7 @@ uniform vec4 lane = vec4(0.0, 1e4, 0.0, 0.0);
 
 // Fast water full of air throws light back.
 const vec3 AIRED = vec3(0.105, 0.215, 0.140);
+const vec3 LEAFY = vec3(0.075, 0.140, 0.070);
 const vec3 MILKY = vec3(0.330, 0.450, 0.380);
 
 const float STANDING_M = 10.0;
@@ -135,9 +138,9 @@ void fragment() {
 		w.cover += 0.8 * (1.0 - smoothstep(0.1, 1.0, off_m / lands.z + (drift - 0.5) * 0.8));
 		// Steep fast water is full of air: it throws green light back, and runs in long white strings.
 		float aired = lip_m > 0.0 ? max(steep, airy) : 0.0;
-		w.silt = mix(OLIVE, AIRED, aired);
+		w.silt = mix(mix(OLIVE, LEAFY, greens), AIRED, aired);
 		w.chop *= 1.0 - 0.6 * aired;
-		w.gloss = 1.0 - 0.15 * aired;
+		w.gloss = 1.0 - 0.15 * aired - 0.3 * greens;
 		float milky = 0.0;
 		if (aired > 0.0) {
 			float strings = texture(water_foam, run / vec2(90.0, 9.0)).r * 0.65 + texture(water_foam, run / vec2(38.0, 4.0) + 0.37).b * 0.35;
@@ -161,7 +164,7 @@ void fragment() {
 			}
 		}
 		w.silt = mix(w.silt, MILKY, milky * 0.75 * (1.0 - w.stirred));
-		w.swallows = 1.3 + 1.3 * w.stirred + aired;
+		w.swallows = 1.3 + 1.3 * w.stirred + aired + 2.0 * greens * (1.0 - w.stirred);
 		WaterFace f = water_face(w, frame, VERTEX, VIEW, SCREEN_UV, FRAGCOORD.xy, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
 		// Foam on a front that hurts is mud whipped up.
 		vec3 mud = mix(vec3(1.0), vec3(0.62, 0.44, 0.30), w.stirred * f.white) * shade * mix(vec3(1.0), vec3(1.02, 1.09, 1.10), airy * (1.0 - w.stirred));

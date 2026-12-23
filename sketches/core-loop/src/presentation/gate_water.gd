@@ -45,6 +45,7 @@ static func sheet_material() -> ShaderMaterial:
 static func yard_material() -> ShaderMaterial:
 	var out := _material(YARD_LIP_M)
 	out.set_shader_parameter("froths", 0.3)
+	out.set_shader_parameter("greens", 1.0)
 	out.set_shader_parameter("rough_m", 0.3)
 	# Before everything else one sees through: the thin edges of the wave, the danger marks and the ball's glass lie over it.
 	out.render_priority = -1
