@@ -39,11 +39,11 @@ void fragment() {
 	float churn = sin(dot(drift, vec2(1.62, 2.32)) + 3.4 * roll + 4.2 * curl.y);
 	float eddy = 0.35 * roll + 0.24 * churn + 0.41 * sin(drift.y * 1.7 + churn + curl.x * 5.0);
 	float foam = smoothstep(0.61, 0.96, eddy + (curl.z - 0.75) * 1.75 + rim * 1.18);
-	vec3 silt = mix(vec3(0.045, 0.021, 0.009), vec3(0.17, 0.078, 0.034), 0.5 + 0.45 * eddy);
-	vec3 pool = mix(silt, vec3(0.56, 0.44, 0.31), foam);
+	vec3 silt = mix(vec3(0.045, 0.033, 0.027), vec3(0.17, 0.126, 0.105), 0.5 + 0.45 * eddy);
+	vec3 pool = mix(silt, vec3(0.56, 0.47, 0.38), foam);
 	float cover = 1.0 - smoothstep(radius - 0.95, radius, r + 0.54 * curl.x);
 	float water = advancing ? smoothstep(0.0, 0.25, run) : fill;
 	float stain = smoothstep(0.0, 0.9, wet + 0.27 * curl.x) * wet;
-	ALBEDO = mix(vec3(0.016, 0.011, 0.007), pool, water);
+	ALBEDO = mix(vec3(0.016, 0.012, 0.01), pool, water);
 	ALPHA = mix(stain * 0.62, 0.78 + 0.17 * foam, water) * cover * chase_coverage(VERTEX, VIEW_MATRIX);
 }
