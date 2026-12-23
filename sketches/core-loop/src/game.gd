@@ -155,6 +155,7 @@ const MENU_PATHS := [
 	"res://src/world/camp_hub.gd",
 	"res://src/ui/camp_enemy_picker.gd",
 ]
+const CAMP_ANSWERS := "res://src/presentation/camp_answers.gd"
 const RUN_MENU_STEPS := 2
 const MENU_STEPS := 4
 const MENU_MODULES_FRAMES_APART := 2
@@ -1299,6 +1300,7 @@ func _menu_step_once() -> void:
 			add_child(camp_morning)
 			camp_morning.setup(hub, self)
 			camp_morning.darkened.connect(_raise_first_park)
+			hub.guests.append(CAMP_ANSWERS)
 		3:
 			script.watch(self)
 	_boot("menu_modules step %d: script %d ms, main-thread build %d ms" % [step, loaded - started, Time.get_ticks_msec() - loaded])

@@ -24,7 +24,8 @@ const KIND_TYPES := {
 
 # The shader cuts each family from the same pooled cards. The rim, the
 # report and the path of the fragments all come from the same strike.
-enum Form { STEEL, SPARK, ICE, SLAG, SLAM, BREAK }
+# SPLINTER and RUBBLE are what wood and rock break into. No machine is made of them, so no strike has them.
+enum Form { STEEL, SPARK, ICE, SLAG, SLAM, BREAK, SPLINTER, RUBBLE }
 const FINISH := {
 	"kinetic": {"form": Form.STEEL, "color": Palette.COPPER, "sound": "", "peel": 1.0, "lift": 1.0},
 	"arc": {"form": Form.SPARK, "color": Palette.ARC, "sound": "zap_hum", "peel": 1.18, "lift": 0.92},
