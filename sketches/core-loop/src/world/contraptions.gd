@@ -2770,7 +2770,7 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 		devil.position = base
 		devil.build(float(spec["radius"]), float(spec["height"]), FxLibrary.erosion_atlas())
 		add_child(devil)
-		return {"spec": spec, "base": base}
+		return {"spec": spec, "base": base, "air": RisingAir.new(spec), "looks": devil.looks}
 	var column := MeshInstance3D.new()
 	var th := float(spec["height"])
 	column.mesh = PropMeshes.fluted_plume_column(float(spec["radius"]) * 0.5, float(spec["radius"]) * 1.3, th)
@@ -2790,7 +2790,7 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 		pylon.position = base + Vector3(float(spec["radius"]) * 0.78, 0.0, 0.0)
 		_range_tree(pylon)
 		add_child(pylon)
-	return {"spec": spec, "base": base, "air": RisingAir.new(spec), "look": column.material_override}
+	return {"spec": spec, "base": base, "air": RisingAir.new(spec), "looks": [column.material_override]}
 
 
 # The ball has touched something it can roll on, so every column carries it afresh.
@@ -2804,8 +2804,9 @@ func _show_air(t: Dictionary, delta: float) -> void:
 	var was := air.shown
 	air.step_shown(delta)
 	if was < 1.0 or air.shown < 1.0:
-		t["look"].set_shader_parameter("shown", air.shown)
-		t["look"].set_shader_parameter("lag_s", air.lag_s)
+		for look: ShaderMaterial in t["looks"]:
+			look.set_shader_parameter("shown", air.shown)
+			look.set_shader_parameter("lag_s", air.lag_s)
 
 
 func _dial(at: Vector3, spec := {}) -> MeshInstance3D:

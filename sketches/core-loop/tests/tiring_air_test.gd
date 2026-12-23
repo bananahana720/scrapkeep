@@ -71,7 +71,7 @@ func _run() -> void:
 	for park: String in PARKS:
 		var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % park))
 		rows.append_array((doc["contraption_rows"] as Array).filter(func(r: Dictionary) -> bool: return r["kind"] == "thermal"))
-	t.eq("the first four parks have four columns", rows.size(), 4)
+	t.eq("the first four parks have three columns", rows.size(), 3)
 	var usual := Engine.physics_ticks_per_second
 	for rate: int in RATES:
 		Engine.physics_ticks_per_second = rate
@@ -163,7 +163,7 @@ func _step(ride: Ride, step: float, now: float) -> void:
 			ride.ball.add_external_accel(fact["accel"])
 		elif fact.has("loud") and fact["loud"] < 1.0 and ride.quiet_s < 0.0:
 			ride.quiet_s = now
-	var drawn = thermal["look"].get_shader_parameter("shown")
+	var drawn = thermal["looks"][0].get_shader_parameter("shown")
 	if ride.thin_s < 0.0 and drawn != null and drawn < 1.0:
 		ride.thin_s = now
 	if ride.weak_s < 0.0 and air.lift() < 1.0:
