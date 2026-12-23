@@ -222,11 +222,13 @@ static func _gallery_seen(valve: Dictionary, ground: Callable) -> bool:
 # A clear cable end can still send the hanging ball through the fin above the apron.
 func _check_cable_rides() -> void:
 	var cables := ParkMap.new(PARK).contraptions.filter(func(c): return c.kind == "cable")
-	if not t.eq("two cable rides", cables.map(func(c): return c.id), ["rim_zip", "ledge_cable"]):
+	if not t.eq("three cable rides", cables.map(func(c): return c.id), ["rim_zip", "ledge_cable", "bend_cable"]):
 		return
 	var ground := ParkGround.ground(MAP)
 	for ride: Dictionary in cables:
-		t.check("%s carries a rolling ball clear of the ground from end to end" % ride.id, _rim_clear(ride, ground))
+		# A hung ring is out of a rolling ball's reach: only the hook takes it, up in the air.
+		if not ride.get("hung", false):
+			t.check("%s carries a rolling ball clear of the ground from end to end" % ride.id, _rim_clear(ride, ground))
 		t.check("%s is drawn as a rope" % ride.id, ride.has("sag_m"))
 	var cable: Dictionary = cables[0]
 	var low: Dictionary = cable.duplicate()
