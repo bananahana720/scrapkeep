@@ -6,9 +6,10 @@ extends SceneTree
 # keep their meaning round the bore, so holding on, dashing after the way out, letting go and
 # looking aside all hit. What D or S held does is printed, not judged.
 # Plant: with the keys read straight off the camera, holding W misses.
-# Turned keys give the camera's frame back: at once when let go, over a moment on landing or on a
-# view turned after the throw. With no Warden, and with one that does not read keys, the frame is
-# the camera's exactly.
+# Let loose with a key held, the turned keys stay where they lie in the world, through the landing and
+# the Warden's death, until the view comes round to them. Letting go ends it at once, a view turned
+# away over a moment. With no Warden, and with one that does not read keys, the frame is the camera's
+# exactly. A landing that hits nothing keeps the push ahead. S held does not hit.
 # And the way in is kept clear: a guard standing in a lit mouth walks off, and stays off.
 # Plant: left where it stands, it does not.
 # No bar is up before the first lamps; then it is the Lamp Warden's, whose death has its own tip.
@@ -20,6 +21,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const HeldFrame := preload("res://src/movement/held_frame.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const DeathTips := preload("res://src/core/death_tips.gd")
 
@@ -119,6 +121,20 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = rate
 		for mouth in fight.ways.size():
 			await _ride(mouth, ["view turned after the throw", Vector2(0, 1), 0.0, false, false], 20.0, 1.2)
+		var braked := 0
+		for mouth in fight.ways.size():
+			for entry: float in ENTRIES:
+				braked += int(await _ride(mouth, STYLES[5], entry))
+		t.eq("steered away it misses: S held hits none", braked, 0)
+		for hz in [60, 90, 120]:
+			Engine.physics_ticks_per_second = hz
+			for mouth in fight.ways.size():
+				await _empty_landing(mouth)
+		Engine.physics_ticks_per_second = rate
+		fight.turns_keys = false
+		var worst := await _empty_landing(0)
+		t.check("plant: today's keys push against the travel", worst > 90.0, "%.0f degrees" % worst)
+		fight.turns_keys = true
 		fight.turns_keys = false
 		var planted := 0
 		for mouth in fight.ways.size():
@@ -132,6 +148,68 @@ func _run() -> void:
 			"%d ticks turned, %d with another view" % [_turned, _view_off])
 	StageLocks.active = locks
 	quit(t.verdict())
+
+
+# W held from the mouth until 1.5 s after a landing with the Warden out of the way: the widest angle
+# between what is pushed and where the ball goes.
+func _empty_landing(mouth: int) -> float:
+	var hz := Engine.physics_ticks_per_second
+	var hold = player.source.hold
+	hold.move = Vector2.ZERO
+	player.reset_to(fight.centre + Vector3(0, 2, -14), Vector3.ZERO)
+	for i in 2 * hz:
+		await physics_frame
+	game.run.hp = 100000.0
+	warden.posture_model().chunks = 4
+	fight.lose(4)
+	fight.lit = mouth
+	var way = fight.ways[mouth]
+	var at: Vector3 = way.frame(-way.mouth_m + 1.0).origin
+	at.y = way.bed(at) + Tuning.RADIUS + 0.16
+	var onwards: Vector3 = way.first.z
+	game.camera.yaw = atan2(-onwards.x, -onwards.z)
+	player.reset_to(at, onwards * 20.0)
+	hold.move = Vector2(0, 1)
+	var out := false
+	var landed := -1
+	var worst := 0.0
+	var swung := 0.0
+	var first := Vector3.ZERO
+	var at_landing := Vector3.ZERO
+	var settled := 0.0
+	var turned_from := 0.0
+	for tick in int(RIDE_S * hz):
+		await physics_frame
+		game.run.hp = 100000.0
+		if fight.flying >= 0:
+			out = true
+		if not out:
+			continue
+		warden.global_position = fight.centre + Vector3(0, -30, 0)
+		# The level way the key means; what the slope under the ball does to it is not the keys.
+		var push: Vector3 = player.held_heading()
+		var travel: Vector3 = player.planar_velocity()
+		if first == Vector3.ZERO and push.length() > 0.5:
+			first = push
+			turned_from = game.camera.yaw
+		if first != Vector3.ZERO:
+			swung = maxf(swung, rad_to_deg(push.angle_to(first)))
+		if push.length() > 0.5 and travel.length() > 5.0:
+			worst = maxf(worst, rad_to_deg(push.angle_to(travel)))
+		if landed < 0 and player.state.grounded:
+			landed = tick
+			at_landing = push
+		if landed >= 0 and push.length() > 0.5:
+			settled = maxf(settled, rad_to_deg(push.angle_to(at_landing)))
+		if landed >= 0 and tick - landed >= int(1.5 * hz):
+			break
+	hold.move = Vector2.ZERO
+	print("LANDING mouth %d at %d Hz: landed %s, push against travel at most %.0f degrees, push swung %.0f in the air and %.0f from the landing, view turned %.0f" % [
+		mouth, hz, landed >= 0, worst, swung, settled, rad_to_deg(absf(wrapf(game.camera.yaw - turned_from, -PI, PI)))])
+	if fight.turns_keys:
+		t.check("mouth %d, %d Hz: after a landing that hits nothing W never pushes back or sideways" % [mouth, hz],
+			out and landed >= 0 and worst < 45.0 and settled < 10.0, "%.0f degrees off the travel, swung %.0f from the landing" % [worst, settled])
+	return worst
 
 
 # Two seconds of every way of holding the keys, the view turning, and every frame the keys are
@@ -159,6 +237,7 @@ func _other_wardens() -> void:
 	var plain := Node3D.new()
 	var odd := _Turning.new()
 	for hz in [60, 90, 120]:
+		player.intent.move = Vector2.ZERO
 		t.check("%d Hz: no Warden, the camera's frame" % hz, game.keys_frame(null, 1.0 / hz) == view)
 		t.check("%d Hz: a Warden that reads no keys, the camera's frame" % hz, game.keys_frame(plain, 1.0 / hz) == view)
 		t.check("%d Hz: plant: one that turns them is seen" % hz, game.keys_frame(odd, 1.0 / hz) != view)
@@ -167,63 +246,100 @@ func _other_wardens() -> void:
 
 
 class _Turning extends Node3D:
-	func keys_basis(view: Basis, _ball: Vector3, _held: bool, _grounded: bool, _delta: float) -> Basis:
-		return Basis(Vector3.UP, 0.5) * view
+	func keys_turn(_ball: Vector3) -> Variant:
+		return 0.5
 
 
-# The angle the keys are turned from the camera, asked of the fight itself along one bore.
-func _off(at: Vector3, held: bool, grounded: bool, delta: float, look := 0.0) -> float:
-	var view := Basis(Vector3.UP, look)
-	return absf(wrapf(fight.keys_basis(view, at, held, grounded, delta).get_euler().y - look, -PI, PI))
+# The angle the keys are turned from the camera, with a ball's place asked of the fight.
+func _off(frame: HeldFrame, at: Vector3, held: bool, delta: float, look := 0.0) -> float:
+	var out := frame.step(Basis(Vector3.UP, look), fight.keys_turn(at), held, delta)
+	return wrapf(out.get_euler().y - look, -PI, PI)
 
 
 # Ride a ball's place up the first bore by hand, out into the air, so the keys are turned right round.
-func _thrown(delta: float) -> Vector3:
+func _thrown(frame: HeldFrame, delta: float) -> Vector3:
 	var way = fight.ways[0]
 	var air: Vector3 = fight.centre + Vector3.UP * 12.0
-	_off(air, false, false, delta)
+	_off(frame, air, false, delta)
 	var mouth: Vector3 = way.frame(-way.mouth_m + 1.0).origin
 	var home: Vector3 = way.frame(way.total - 4.0).origin
-	_off(mouth, true, true, delta)
-	_off(home, true, true, delta)
+	_off(frame, mouth, true, delta)
+	_off(frame, home, true, delta)
 	return air
 
 
 func _give_back(hz: int) -> void:
 	var delta := 1.0 / hz
-	var air := _thrown(delta)
-	t.near("%d Hz: in the air after the way out the keys stay turned right round" % hz, _off(air, true, false, delta), PI, 0.01)
-	t.near("%d Hz: let go, the camera's frame at once" % hz, _off(air, false, false, delta), 0.0, 0.001)
-	for why: String in ["landing with the key held", "the view turned 50 degrees"]:
-		air = _thrown(delta)
-		_off(air, true, false, delta)
-		var landing := why.begins_with("landing")
-		var look := 0.0 if landing else deg_to_rad(50.0)
-		var before := PI
+	var frame := HeldFrame.new()
+	var air := _thrown(frame, delta)
+	t.near("%d Hz: in the air after the way out the keys stay turned right round" % hz, absf(_off(frame, air, true, delta)), PI, 0.01)
+	t.near("%d Hz: let go, the camera's frame at once" % hz, _off(frame, air, false, delta), 0.0, 0.001)
+	# The view turned slowly round, either way, over two seconds: the keys stay where they lie in the
+	# world until the view has come to them, and are the view's from then on.
+	for side: float in [1.0, -1.0]:
+		air = _thrown(frame, delta)
+		var lies := _off(frame, air, true, delta)
 		var most := 0.0
-		var ticks := 0
-		while before > 0.001 and ticks < hz:
-			var now := _off(air, true, landing, delta, look)
-			most = maxf(most, before - now)
+		for i in 2 * hz:
+			var look := side * PI * float(i + 1) / (2 * hz)
+			most = maxf(most, absf(wrapf(look + _off(frame, air, true, delta, look) - lies, -PI, PI)))
+		t.check("%d Hz: the view turned %d degrees leaves the push in the world" % [hz, int(side * 180)], most <= deg_to_rad(10.0),
+			"most %.1f degrees" % rad_to_deg(most))
+		t.near("%d Hz: and then the camera has the keys" % hz, _off(frame, air, true, delta, side * PI), 0.0, 0.001)
+		t.near("%d Hz: which follow the view from there" % hz, _off(frame, air, true, delta, side * (PI - 0.5)), 0.0, 0.001)
+		frame.clear()
+	# A quarter turn, and the view turned away from it: given back over a moment.
+	var view := Basis.IDENTITY
+	frame.step(view, PI / 2.0, true, delta)
+	var before := PI / 2.0
+	var most := 0.0
+	var ticks := 0
+	var look := -deg_to_rad(50.0)
+	# Loose first, the view still where it was.
+	frame.step(view, null, true, delta)
+	while before > 0.001 and ticks < hz:
+		var out := frame.step(Basis(Vector3.UP, look), null, true, delta)
+		var now := absf(wrapf(out.get_euler().y - look, -PI, PI))
+		if ticks == 0:
 			before = now
-			ticks += 1
-		t.check("%d Hz: %s gives the frame back in a blend" % [hz, why],
-			most <= PI * delta / Fight.KEYS_BLEND_S + 0.01 and ticks * delta <= Fight.KEYS_BLEND_S + delta * 1.5,
-			"largest step %.0f degrees, %.2f s" % [rad_to_deg(most), ticks * delta])
-	t.check("plant: a frame given back in one step is over that step", PI > PI * delta / Fight.KEYS_BLEND_S + 0.01)
-	air = _thrown(delta)
-	_off(air, true, false, delta)
-	t.near("%d Hz: a view turned 40 degrees is not aiming" % hz, _off(air, true, false, delta, deg_to_rad(40.0)), PI, 0.01)
-	_off(air, false, false, delta)
+		most = maxf(most, before - now)
+		before = now
+		ticks += 1
+	t.check("%d Hz: the view turned away gives the frame back in a blend" % hz,
+		ticks > 1 and ticks * delta <= HeldFrame.BLEND_S + delta * 2.5 and most <= deg_to_rad(140.0) * delta / HeldFrame.BLEND_S + 0.01,
+		"largest step %.0f degrees, %.2f s" % [rad_to_deg(most), ticks * delta])
+	# Carried on over a half turn, the frame does not jump from one side to the other.
+	frame.clear()
+	var last := 0.0
+	var jump := 0.0
+	for i in 41:
+		var turn := wrapf(deg_to_rad(9.0 * i), -PI, PI)
+		var y := frame.step(view, turn, true, delta).get_euler().y
+		jump = maxf(jump, absf(wrapf(y - last, -PI, PI)))
+		last = y
+	t.check("%d Hz: carried right round, no jump" % hz, jump <= deg_to_rad(9.5), "%.1f degrees" % rad_to_deg(jump))
+	# The Warden gone with a key held: the frame stays, and lets go with the key.
+	game._held_frame.clear()
+	var hold = player.source.hold
+	player.intent.move = Vector2(0, 1)
+	var camera: Basis = game.camera.yaw_basis()
+	var turning := _Turning.new()
+	var during: Basis = game.keys_frame(turning, delta)
+	var after: Basis = game.keys_frame(null, delta)
+	t.check("%d Hz: the Warden gone with W held, the frame does not flip" % hz, during != camera and after.is_equal_approx(during), str(after.get_euler()))
+	player.intent.move = Vector2.ZERO
+	t.check("%d Hz: let go, the camera's" % hz, game.keys_frame(null, delta) == camera)
+	turning.free()
 
 
 # A pad: a stick resting inside its dead zone is let go, one pushed over is held.
 func _stick() -> void:
 	var scripted = player.source
+	var frame := HeldFrame.new()
 	var pad = Intent.Keyboard.new()
 	pad.tuning = game.tuning
 	player.source = pad
-	var air := _thrown(1.0 / Engine.physics_ticks_per_second)
+	var air := _thrown(frame, 1.0 / Engine.physics_ticks_per_second)
 	var move := {}
 	for push: float in [-1.0, -0.12]:
 		var event := InputEventJoypadMotion.new()
@@ -240,7 +356,7 @@ func _stick() -> void:
 	Input.parse_input_event(rest)
 	t.check("a pushed stick is held", (move[-1.0] as Vector2).length_squared() >= 0.02, str(move[-1.0]))
 	t.check("a stick at rest inside its dead zone is let go", move[-0.12] == Vector2.ZERO, str(move[-0.12]))
-	_off(air, false, false, 0.01)
+	_off(frame, air, false, 0.01)
 	player.source = scripted
 
 
@@ -391,6 +507,7 @@ func _ride(mouth: int, style: Array, entry: float, aim := 0.0) -> bool:
 	var closest := ""
 	var hit := false
 	var aimed := false
+	var lay := Basis.IDENTITY
 	_ringed.clear()
 	for tick in int(RIDE_S * hz):
 		await physics_frame
@@ -406,11 +523,14 @@ func _ride(mouth: int, style: Array, entry: float, aim := 0.0) -> bool:
 		if out >= 0.0:
 			hold.shift_held = style[3] and seconds - out < DASH_S
 			if aim != 0.0 and seconds - out >= 0.1 and seconds - out < 0.1 + 1.0 / hz:
+				lay = player.drive_basis
 				game.camera.yaw += aim
-			if aim != 0.0 and seconds - out > 0.1 + Fight.KEYS_BLEND_S + 0.1 and not aimed:
+			if aim != 0.0 and seconds - out > 0.1 + HeldFrame.BLEND_S + 0.1 and not aimed:
 				aimed = true
-				t.check("mouth %d: a view turned after the throw has its own keys" % mouth,
-					player.drive_basis == game.camera.yaw_basis())
+				var moved := rad_to_deg(lay.z.angle_to(player.drive_basis.z))
+				t.check("mouth %d: a view turned towards the keys after the throw leaves the push in the world" % mouth,
+					moved <= 10.0, "moved %.1f degrees, the view %.0f off the keys" % [moved,
+					rad_to_deg(game.camera.yaw_basis().z.angle_to(player.drive_basis.z))])
 			if ball.distance_to(warden.global_position) < near:
 				near = ball.distance_to(warden.global_position)
 				closest = _from_middle(ball) + ", Warden " + _from_middle(warden.global_position)

@@ -74,10 +74,9 @@ func mount_offset(warden, mount_clock: float) -> Vector3:
 	return at
 
 
-# Only the local machine can open the guard.
-# The frame the held keys are read in: the caisson's tubes turn it.
-func keys_basis(view: Basis, ball: Vector3, held: bool, grounded: bool, delta: float) -> Basis:
-	return view if caisson == null else caisson.keys_basis(view, ball, held, grounded, delta)
+# The caisson's tubes turn the held keys.
+func keys_turn(ball: Vector3) -> Variant:
+	return null if caisson == null else caisson.keys_turn(ball)
 
 
 func open_share() -> float:
@@ -93,6 +92,7 @@ func tip_row() -> String:
 	return "" if caisson == null else "warden_caisson"
 
 
+# Only the local machine can open the guard.
 func machine_runs() -> bool:
 	return pit != null or caisson != null
 
