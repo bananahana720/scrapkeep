@@ -1500,7 +1500,7 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 
 
 # One strip per leg, with UV.y in metres. Burn away the margins and
-# whole spans of the strip. Only fractures in the ash still glow.
+# whole spans of the strip. Cold black soot and grey ash, no glow.
 static func _runner_ash() -> ShaderMaterial:
 	var shader := Shader.new()
 	shader.code = """shader_type spatial;
@@ -1525,11 +1525,8 @@ void fragment() {
 	float edge = abs(p.x + 0.25 * (grain(vec2(5.0, p.y * 0.9)) - 0.5));
 	if (edge > min(1.23, width) || sweep + 0.22 * scar < 0.32) { discard; }
 	float ash = smoothstep(0.05, 0.72, edge) * 0.54 + dust * 0.32;
-	ALBEDO = mix(vec3(0.009, 0.006, 0.008), vec3(0.118, 0.084, 0.07), ash);
+	ALBEDO = mix(vec3(0.014, 0.015, 0.018), vec3(0.145, 0.148, 0.155), ash);
 	ROUGHNESS = 1.0;
-	float vein = abs(grain(p * vec2(3.8, 1.5)) + 0.13 * dust - 0.57);
-	float hot = (1.0 - smoothstep(0.012, 0.062, vein)) * smoothstep(0.47, 0.76, scar);
-	EMISSION = vec3(1.0, 0.18, 0.018) * hot;
 }
 """
 	var mat := ShaderMaterial.new()
@@ -1814,12 +1811,29 @@ static func _place_world3_built_examples(parent: Node3D, map, ground: Callable) 
 	var holder := Node3D.new()
 	holder.name = "World3BuiltExamples"
 	parent.add_child(holder)
+	# Colliders sit beside HighdraftScenery under stage_root (matching DigScenery._build_pit_swing_frames)
+	# so decorative scenery stays collision-free and re-entry never doubles bodies.
+	var scenery: Node = parent
+	while scenery != null and scenery.name != "HighdraftScenery":
+		scenery = scenery.get_parent()
+	var stage_root := scenery.get_parent() as Node3D if scenery != null else null
+	var col_holder: Node3D = null
+	if stage_root != null:
+		col_holder = stage_root.get_node_or_null("HighdraftBuiltColliders") as Node3D
+		if col_holder == null:
+			col_holder = Node3D.new()
+			col_holder.name = "HighdraftBuiltColliders"
+			stage_root.add_child(col_holder)
+		else:
+			for old_col in col_holder.get_children():
+				col_holder.remove_child(old_col)
+				old_col.queue_free()
 	# Piece #1: 40 m timber sheerlegs mast on lookout_mesa east shoulder (all 4 stays grounded, clear of bullwheel & 30 m flight line).
 	# Round static colliders on the two splayed legs & rear stiffback so the ball glances off (feet: x 31.2..43.4, z -664.4..-655.0, clear of road & screens).
 	var sy: float = _height(ground, map, 34.0, -660.0)
 	var legs_node := _place_hd_one(holder, "SheerlegsExample", "hd_sheerlegs_40", Vector3(34.0, sy - 0.55, -660.0), deg_to_rad(-118.0), true)
-	if legs_node != null:
-		_add_sheerlegs_colliders(legs_node)
+	if legs_node != null and col_holder != null:
+		_add_sheerlegs_colliders(col_holder, legs_node.transform)
 	# Piece #2 (capstan, bitts, windlass) live in park_islands.json smash_rows so they break without stopping the ball.
 	# Piece #4: Modular cliff plank walk hanging 1.6-3.0 m BELOW the east cliff rim of lookout_mesa.
 	# Stairs descend DOWN from the upper rim deck onto the hanging cliff walk (every brace goes down-and-in into rock).
@@ -1835,8 +1849,8 @@ static func _place_world3_built_examples(parent: Node3D, map, ground: Callable) 
 		["hd_walk_corner", 61.2, y_low, -669.0, 0.0],
 	]:
 		var w_node := _place_hd_one(holder, String(row[0]), String(row[0]), Vector3(float(row[1]), float(row[2]), float(row[3])), float(row[4]))
-		if w_node != null and String(row[0]) == "hd_walk_deck":
-			_add_box_collider(w_node, Vector3(3.6, 0.28, 8.0), Vector3(-2.2, -0.14, 0.0))
+		if w_node != null and String(row[0]) == "hd_walk_deck" and col_holder != null:
+			_add_box_collider(col_holder, w_node.transform, Vector3(3.6, 0.28, 8.0), Vector3(-2.2, -0.14, 0.0))
 	# Piece #5: Three hanging weavers' houses tucked on raked rock braces off the west cliff rim of lookout_mesa,
 	# each suspended by two taut hemp ropes reaching up to a mooring bitt on the deck rim.
 	for row: Array in [
@@ -1896,9 +1910,10 @@ static func _playable_deck_rects(map) -> Array[Rect2]:
 	return rects
 
 
-static func _add_sheerlegs_colliders(parent: Node3D) -> void:
+static func _add_sheerlegs_colliders(parent: Node3D, xf: Transform3D) -> void:
 	var body := StaticBody3D.new()
 	body.name = "SheerlegsCol"
+	body.transform = xf
 	parent.add_child(body)
 	var poles := [
 		[Vector3(-5.2, 1.15, -0.45), Vector3(0.55, 36.8, 0.32), 0.50],
@@ -1921,9 +1936,10 @@ static func _add_sheerlegs_colliders(parent: Node3D) -> void:
 		body.add_child(cs)
 
 
-static func _add_box_collider(parent: Node3D, sz: Vector3, offset: Vector3) -> void:
+static func _add_box_collider(parent: Node3D, xf: Transform3D, sz: Vector3, offset: Vector3) -> void:
 	var body := StaticBody3D.new()
 	body.name = "DeckCol"
+	body.transform = xf
 	parent.add_child(body)
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()

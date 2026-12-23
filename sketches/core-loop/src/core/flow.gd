@@ -151,7 +151,7 @@ func bind_gameplay(ctx_ref, beacon_ref) -> void:
 		layer.add_child(start_card)
 		start_card.pick_requested.connect(take_start_pick)
 		start_card.reroll_requested.connect(reroll_start_pick)
-		start_card.tier_requested.connect(func(value: int): if not _start_card_covered(): choose_run_tier(value))
+		start_card.tier_requested.connect(_choose_shift)
 		start_card.covered = _start_card_covered
 	if not _gameplay_events_wired:
 		_gameplay_events_wired = true
@@ -428,13 +428,14 @@ func show_start_card() -> void:
 	var interactive: bool = not ctx.root.bot_driven and not (take != null and take.busy())
 	var briefing: bool = host != null and host.armed
 	var offered: bool = interactive and in_stage() and ctx.run.start_pick_pending() \
-			and not (host != null and host.kit_pick_due()) and not start_pick_waits()
+			and not (host != null and host.kit_pick_due()) and not start_pick_waits() and not _turn_park() \
+			and not (gift_on_hooks() and not shift_open())
 	var needs_stop: bool = ctx.run.start_pick.get("deferred", false) or (briefing and start_pick_at_yard())
 	_pick_waits = offered and (choice_blocked() or (needs_stop and not start_pick_open() and not choice_may_open()))
 	start_card.set_interactive(interactive)
 	start_card.set_briefing(briefing)
 	if offered and not _pick_waits:
-		start_card.show_picks(ctx.run, ctx.profile)
+		start_card.show_picks(ctx.run, ctx.profile, gift_on_hooks())
 		var view := get_viewport().get_visible_rect().size
 		start_card.position = Vector2((view.x - start_card.size.x) * 0.5,
 			maxf(START_CARD_TOP, (view.y - start_card.size.y) * BRIEFING_CENTRE) if briefing else START_CARD_TOP)
@@ -443,6 +444,21 @@ func show_start_card() -> void:
 	if host != null:
 		host.sync_start_card_pointer()
 		host.sync_briefing()
+
+
+func _turn_park() -> bool:
+	var world = ctx.root.get("world")
+	return world != null and world.has_method("turn_park") and world.turn_park()
+
+
+# The gift hangs in the world, so the card never asks for it there.
+func gift_on_hooks() -> bool:
+	return ctx.build != null and ctx.build.racks.gift_waits()
+
+
+# With harder shifts unlocked the card asks which one this run works.
+func shift_open() -> bool:
+	return RunTier.top_unlocked(ctx.profile) >= RunTier.HARD and ctx.run.run_tier_open()
 
 
 func start_pick_waits() -> bool:
@@ -456,6 +472,10 @@ func wait_for_start_pick() -> void:
 
 func pick_waiting() -> bool:
 	return _pick_waits
+
+
+func slow() -> bool:
+	return ctx.player.planar_velocity().length() <= Tuning.BANK_REST * ctx.player.tuning.tier_cruise()
 
 
 # A Warden or a boss is up, or a ride or a big fall has the screen: no choice opens over it.
@@ -496,6 +516,14 @@ func reroll_start_pick() -> bool:
 	var rerolled: bool = in_stage() and not _start_card_covered() and ctx.run.reroll_start_pick()
 	show_start_card()
 	return rerolled
+
+
+# Without a gift on the card the shift is its only question, so the answer closes it.
+func _choose_shift(value: int) -> void:
+	if _start_card_covered() or not choose_run_tier(value) or not gift_on_hooks():
+		return
+	ctx.run.close_run_tier()
+	show_start_card()
 
 
 func choose_run_tier(value: int, check_unlock := true) -> bool:
@@ -711,7 +739,19 @@ func _progress_doc() -> Dictionary:
 	return {"schema": RunProgress.SCHEMA, "run_id": ctx.run.run_id, "stage": ctx.run.stage, "now": now, "given": ctx.given.to_doc()}
 
 
-# Asked for at a pause and when the game is closed; it returns once the file is on the disk.
+# Asked for at a pause: nobody waits for the disk.
+func keep_soon() -> void:
+	if _park_open():
+		_progress.write(_progress_doc())
+		_keep_wait = KEEP_EVERY_S
+
+
+# Something asked for is not on the disk yet.
+func keeping() -> bool:
+	return _progress != null and _progress.busy()
+
+
+# Asked for when the game is closed or left for the title; it returns once the file is on the disk.
 func keep_now() -> void:
 	if _park_open():
 		_progress.write(_progress_doc())
@@ -800,6 +840,8 @@ func _apply_tree_picks() -> void:
 	var allowed: int = ctx.run.tree_allowed
 	tree.restore_late_skip(ctx.run.tree_late_skipped)
 	tree.allowed = saved.size()
+	tree.restore_turns(ctx.run.craft_turns)
+	tree.replaying = true
 	for id in saved:
 		var picked_ok: bool = tree.pick(id)
 		if not picked_ok and ctx.tuning.world_one() and not tree.world_one and tree.picks.size() < int(upgrade_tree.call("depth_cap", 1)):
@@ -810,6 +852,7 @@ func _apply_tree_picks() -> void:
 			warn_once("resume_pick", "flow: saved tree pick %s does not fit the tree; later picks dropped" % id)
 			break
 	tree.world_one = final_world_one
+	tree.replaying = false
 	if allowed > tree.picks.size():
 		tree.allowed = allowed - 1
 		tree.open_checkpoint()
@@ -1310,7 +1353,9 @@ func _place_beacon() -> void:
 	sealed = ((not ctx.calm) or force_warden) and not ctx.given.taken(WARDEN_BEATEN)
 	warden = _spawn_warden() if sealed else null
 	_warden_at = warden.global_position if warden != null else Vector3.ZERO
-	beacon.visible = warden == null or not bool(warden.get_meta("hides_beacon", false))
+	var beaten: Variant = ctx.given.left_of(WARDEN_BEATEN)
+	beacon.visible = not (warden != null and bool(warden.get_meta("hides_beacon", false))) \
+		and not (beaten is Dictionary and beaten.get("beacon_hidden") == true)
 	if warden == null:
 		sealed = false
 	_stops = GoalStops.new(stops)
@@ -1339,7 +1384,7 @@ func warden_held() -> bool:
 
 
 func _spawn_warden() -> Node3D:
-	if not ctx.can_spawn():
+	if not ctx.can_spawn() or String(stage_def().get("warden_family", "-")).is_empty():
 		return null
 	var spawned = ctx.spawner.spawn_enemy("warden", ctx.terrain.beacon_point(ctx.run.stage))
 	return spawned if spawned is Node3D else null
@@ -1906,7 +1951,8 @@ func _set_state(next: int) -> void:
 	if next not in [GATES, LAUNCH]:
 		_clear_exit_ride()
 	if next == GATES:
-		ctx.given.take(WARDEN_BEATEN)
+		# The beacon a Warden hid stays hidden after its fall.
+		ctx.given.take(WARDEN_BEATEN, {"beacon_hidden": not beacon.visible})
 	if next == GATES and ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		if map.has_method("exit_ride"):

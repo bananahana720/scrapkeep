@@ -95,6 +95,12 @@ func _shells() -> void:
 		for entry in PilotAntics.MOVES[id].clips:
 			_t.check("%s clip %s plays or falls back" % [id, entry[1]], PilotAntics.clip_for(fitted.animator, String(entry[1])) != "")
 		var antic := PilotAntics.new({"holder": holder, "core": core, "pod": pod, "pilot": pilot, "animator": fitted.animator}, id)
+		var uneven := 0.0
+		for i in range(1, 100):
+			antic.apply(i / 100.0)
+			var sides := [core.basis.x.length(), core.basis.y.length(), core.basis.z.length()]
+			uneven = maxf(uneven, sides.max() / sides.min() - 1.0)
+		_t.check(id + " never bends the steel shell", uneven < 0.001, "one axis at most %.4f longer than another" % uneven)
 		antic.apply(0.5)
 		await process_frame
 		_t.check(id + " climbs out of the pod", antic.out and pilot.get_parent() == holder)

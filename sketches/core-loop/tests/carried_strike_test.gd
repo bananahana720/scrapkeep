@@ -104,12 +104,30 @@ func _crossing() -> void:
 		t.eq("a round of 2.5 s in ticks of %.2f s" % uneven[0], ticks, uneven[1])
 
 
+# A strike that waits for the park's tick lands on it, also where free kites hurry it: they leave the warning alone.
+func _beat(hz: float, free: bool) -> void:
+	const BEAT_S := 0.7
+	var strike := Strike.new([Vector3(0, 0, 20)] as Array[Vector3])
+	if free:
+		strike.free_kites()
+	var clock := [0.13]
+	strike.on_tick = func(hum_s: float, step_s: float) -> bool:
+		return ceilf((clock[0] + hum_s) / BEAT_S) * BEAT_S < clock[0] + hum_s + step_s
+	while not strike.live() and clock[0] < 5.0:
+		strike.step(1.0 / hz, Vector3.ZERO, Vector3(0, 0, 14))
+		clock[0] += 1.0 / hz
+	var off: float = absf(clock[0] - roundf(clock[0] / BEAT_S) * BEAT_S)
+	t.check("a strike lands on the tick, %s at %d Hz" % ["free kites" if free else "held kites", int(hz)], strike.live() and off < 1.01 / hz, "%.3f s beside it" % off)
+
+
 func _run() -> void:
 	_crossing()
 	for hz in [60, 90, 120]:
 		_clock(hz)
 		_round(hz, false)
 		_round(hz, true)
+		_beat(hz, false)
+		_beat(hz, true)
 		_drum(hz)
 		await _hardware(hz)
 	_target()
@@ -147,9 +165,12 @@ func _hardware(hz: int) -> void:
 	await physics_frame
 	t.check("slow pass takes bolt and leaves rod %d" % hz, field.carry.spend() and lamp.material_override == dark)
 	fixture.speed = Vector3(-12, 0, 16)
+	var fell := []
+	fixture.events.rail_fell.connect(func(rail: Dictionary): fell.append(rail["clear"]))
 	await physics_frame
 	for i in hz:
 		await physics_frame
+	t.eq("the fall is told once, as it lands and not when the ball is off it %d" % hz, fell, [false])
 	t.check("rail waits for clearance %d" % hz, kit.map_rails().is_empty() and not field.carry.needle().is_finite())
 	fixture.at = Vector3.RIGHT * 10
 	await physics_frame

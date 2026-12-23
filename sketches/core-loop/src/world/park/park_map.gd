@@ -220,9 +220,11 @@ func _fill() -> void:
 
 	ring_spots = []
 	for row in park.get("ring_rows", []):
-		var spot := {"kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))}
-		if row.has("y"):
-			spot["y"] = float(row["y"])
+		var spot := {"id": String(row["id"]), "kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))}
+		if row.has("always"):
+			spot["always"] = String(row["always"])
+		if row.has("side"):
+			spot["side"] = float(row["side"])
 		ring_spots.append(spot)
 
 	approach = {"to": park["approach"]["to"], "smoke": _v2(park["approach"]["smoke"])} if park.has("approach") else {}

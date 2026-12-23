@@ -391,6 +391,11 @@ func pilot_lines() -> Array:
 	return _park_pilot_lines
 
 
+# Nothing new is announced for a moment. What already runs goes on.
+func hold_new(seconds: float) -> void:
+	_park_quiet_until = maxf(_park_quiet_until, stage_time + seconds)
+
+
 func notify_warden_phase(phase: String) -> void:
 	if phase == "broken":
 		_park_quiet_until = stage_time + PARK_QUIET_S

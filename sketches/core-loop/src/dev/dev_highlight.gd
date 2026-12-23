@@ -1,5 +1,6 @@
 extends RefCounted
 
+const RACK_NEAR_M := 25.0
 const Intent := preload("res://src/movement/intent.gd")
 const EVENTS := [
 	"enemy_struck", "enemy_killed", "scrap_collected", "cogs_collected", "carved",
@@ -15,7 +16,8 @@ var rng := RandomNumberGenerator.new()
 var intent := Intent.Scripted.new()
 var lane: String
 var counts := {}
-var station := ""
+var near_rack := false
+var racks_sold := 0
 var destination := Vector3.INF
 var focus_id := 0
 var reaction := 0
@@ -228,19 +230,22 @@ func _target(pos: Vector3, nearest: Vector3, row: Dictionary) -> Vector3:
 	if not build.gates.offers.is_empty():
 		return build.gates.offers[0].at
 	if lane in ["runarc", "pois", "reward"]:
-		var economy = build.economy
-		row["station"] = int(economy.station != "")
-		if economy.station != "" and station != economy.station:
-			row["arrival"] = 1
-		station = economy.station
-		if station != "" and reaction <= 0:
-			row["purchase"] = int(economy.take("part") or economy.take("cell") or economy.take("repair"))
+		var wares: Array = build.racks.wares().filter(func(ware: Dictionary) -> bool: return ware["price"] <= game.run.cogs)
+		wares.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return pos.distance_to(a["at"]) < pos.distance_to(b["at"]))
+		var at_rack: bool = not wares.is_empty() and wares[0]["kind"] != "" and pos.distance_to(wares[0]["at"]) < RACK_NEAR_M
+		row["station"] = int(at_rack)
+		row["arrival"] = int(at_rack and not near_rack)
+		row["purchase"] = int(build.racks.sold > racks_sold)
+		near_rack = at_rack
+		racks_sold = build.racks.sold
 		row["overtime"] = int(game.overtime_active())
 		var closest := Vector3.INF
 		for site in game.world.activities.sites:
 			if is_instance_valid(site) and site.is_inside_tree() and pos.distance_to(site.global_position) < pos.distance_to(closest):
 				closest = site.global_position
-		if closest.is_finite() and station == "":
+		if not wares.is_empty() and pos.distance_to(wares[0]["at"]) < pos.distance_to(closest):
+			return wares[0]["at"]
+		if closest.is_finite():
 			return closest
 	if lane == "horde" and nearest.is_finite() and pos.distance_to(nearest) < 18.0:
 		return pos + (pos - nearest).rotated(Vector3.UP, 0.6)

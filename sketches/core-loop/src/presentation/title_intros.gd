@@ -11,6 +11,7 @@ const WORLD_PROOF := {2: ["ach_d7_mushroom"], 3: ["highdraft_reached", "ach_d7_m
 const BOSS_PROOF := {"brindle": "brindle_routed", "waking": "waking_stilled", "mind": "mind_quieted"}
 const ENDING_PROOF := "mind_quieted"
 
+# sfx: the words the opening shouts. A row without them has neither words nor speed rays.
 const ROWS := [
 	{"id": "sable", "kind": "pilot", "pilot": "pylon_engineer", "world": 1, "theme": "A",
 		"portrait": {"yaw": -0.55, "cant": -0.15, "print": "res://assets/ui/rivet_dawn.svg"},
@@ -35,8 +36,7 @@ const ROWS := [
 		"sfx": ["GLUG", "SPLOOSH", "CLANK!"]},
 	{"id": "brindle", "kind": "boss", "boss": "brindle", "world": 1, "theme": "B",
 		"card": ["ADMIRAL BRINDLE", "Badger · Furnace Fleet", "Height", "two paws", "Iron", "twelve hundred tons (rounded up)", "Voice", "never raised"],
-		"lines": ["The Furnace Fleet. On schedule.", "The arithmetic never worked.", "Brindle rounded it up anyway."],
-		"sfx": ["HONK", "CHUNK", "KA-CHING"]},
+		"lines": ["The Furnace Fleet. On schedule.", "The arithmetic never worked.", "Brindle rounded it up anyway."]},
 	{"id": "rivet", "kind": "pilot", "pilot": "runner_gunner", "world": 1, "theme": "A",
 		"portrait": {"yaw": -0.28, "cant": 0.09},
 		"card": ["RIVET", "Mole · rolling gunner", "Eyesight", "theoretical", "Misses", "none on record", "Stops", "no"],
