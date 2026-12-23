@@ -20,7 +20,10 @@ const KITS := {
 }
 
 var t := T.new("crew_mesh_reuse_test")
-const HZ := 90.0
+# Inside the reach of every crew's attack.
+const BESIDE_BALL := 4.0
+const WIND_UP_FRAMES := 720
+const SETTLE_FRAMES := 180
 
 var plant := T.plant_active("--plant-fresh-mesh")
 var plant_colour := T.plant_active("--plant-shared-colour")
@@ -46,6 +49,10 @@ func _run() -> void:
 		await physics_frame
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
+	# Several crews attack only a ball that rests on the ground.
+	game.player.reset_to(game.ctx.terrain.spawn_point(1))
+	for frame in SETTLE_FRAMES:
+		await physics_frame
 	for kind: String in KITS:
 		await _kind(kind)
 	game.queue_free()
@@ -74,14 +81,11 @@ func _kind(kind: String) -> void:
 
 # One machine warns, is hit and falls. The one beside it and the one that comes after show none of it.
 func _beaten_beside(kind: String, fresh: Array) -> void:
-	var victim: Node3D = await _spawn(kind)
 	var neighbour: Node3D = await _spawn(kind, 5.0)
 	neighbour.process_mode = Node.PROCESS_MODE_DISABLED
-	victim._warn(game.player.shown_position() - victim.global_position)
-	for tick in ceili(victim.warn_seconds * 0.6 * HZ):
-		victim._step_counter(1.0 / HZ, 1.0 / HZ)
-	var warning: Node3D = victim.telegraph()
-	t.check(kind + " stands in its warning", warning != null and warning.progress > 0.3)
+	var victim: Node3D = await _spawn_at(kind, game.player.shown_position() + Vector3(BESIDE_BALL, 0.0, 0.0))
+	await _wind_up(victim)
+	t.check(kind + " stands in its warning", victim.telegraph() != null and victim.windup_run() > 0.5, victim.state_name())
 	t.check(kind + " warning leaves the one beside it alone", _look(neighbour) == fresh)
 	victim.take_damage(1.0)
 	t.check(kind + " lights up when hit", victim.flash_amount() > 0.0 and not victim.is_dead())
@@ -103,9 +107,25 @@ func _beaten_beside(kind: String, fresh: Array) -> void:
 			unit.free()
 
 
+# It starts its next attack by its own rules and is stopped past the middle of the warning.
+func _wind_up(unit: Node3D) -> void:
+	if unit.kind == "line_cutter":
+		unit.next_attack = "boomerang"
+	if "jack_primed" in unit:
+		unit.jack_primed = true
+	unit.set_physics_process(true)
+	for frame in WIND_UP_FRAMES:
+		if unit.windup_run() < 0.0:
+			unit.prime_attack()
+		await physics_frame
+		if unit.windup_run() > 0.5:
+			break
+	unit.set_physics_process(false)
+
+
 # The planted fault: a colour written into the meshes every machine of the kind draws.
 func _stain(kind: String) -> void:
-	for source in BakeWarm.meshes(KITS[kind].call("_parts")):
+	for source in BakeWarm.kit_meshes(KITS[kind]):
 		var mesh: ArrayMesh = source.get_meta("bake_safe") if source.has_meta("bake_safe") else source
 		var surfaces := []
 		for i in mesh.get_surface_count():
@@ -123,14 +143,18 @@ func _stain(kind: String) -> void:
 
 # As if no machine of the kind had stood yet.
 func _forget(kind: String) -> void:
-	for mesh in BakeWarm.meshes(KITS[kind].call("_parts")):
+	for mesh in BakeWarm.kit_meshes(KITS[kind]):
 		if mesh.has_meta("bake_safe"):
 			mesh.remove_meta("bake_safe")
 
 
 func _spawn(kind: String, aside := 0.0) -> Node3D:
 	var spot: Vector3 = game.ctx.terrain.spawn_point(1)
-	var unit: Node3D = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(spot.x + 12.0, spot.z + aside, 1.2))
+	return await _spawn_at(kind, spot + Vector3(12.0, 0.0, aside))
+
+
+func _spawn_at(kind: String, at: Vector3) -> Node3D:
+	var unit: Node3D = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(at.x, at.z, 1.2))
 	unit.set_physics_process(false)
 	await process_frame
 	return unit
@@ -139,7 +163,7 @@ func _spawn(kind: String, aside := 0.0) -> Node3D:
 # The readied copies of the kit's meshes that this machine draws, in the order of its parts.
 func _shared(kind: String, unit: Node3D) -> Array:
 	var readied := []
-	for mesh in BakeWarm.meshes(KITS[kind].call("_parts")):
+	for mesh in BakeWarm.kit_meshes(KITS[kind]):
 		readied.append(mesh.get_meta("bake_safe") if mesh.has_meta("bake_safe") else mesh)
 	return _views(unit).map(func(view): return _mesh_of(view)).filter(func(mesh): return mesh in readied)
 

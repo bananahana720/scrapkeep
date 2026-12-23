@@ -20,8 +20,6 @@ const LIFT := 0.035
 
 var _t := T.new("strike_mark_test")
 var _world := Node3D.new()
-var _fit_us := [0, 0]
-var _paint_us := [0, 0]
 var _bent := 0
 var _flat := 0
 var _planes := 0
@@ -155,8 +153,6 @@ func _run() -> void:
 		_strikes(row.map, ground, spots)
 	_t.check("marks were bent over uneven ground, and others left as they were", _bent > 0 and _flat > 0, "%d bent, %d flat" % [_bent, _flat])
 	_t.check("strikes stood on one plane and on rough ground", _planes > 0 and _rough > 0, "%d on a plane, %d rough" % [_planes, _rough])
-	print("strike_mark_test: fitting %.1f ms, was %.1f ms; a strike's mark %.1f ms, was %.1f ms" % [
-		_fit_us[1] / 1000.0, _fit_us[0] / 1000.0, _paint_us[1] / 1000.0, _paint_us[0] / 1000.0])
 	_world.free()
 	SimClock.ticks = false
 	Threat.reset_for_tests()
@@ -186,14 +182,10 @@ func _misfits(ground, at: Vector3, rng: RandomNumberGenerator) -> Array:
 		var plain := Plain.new()
 		plain.tolerance = maxf(0.04, 0.32 - LIFT)
 		plain.ground = one
-		var start := Time.get_ticks_usec()
 		var want := []
 		for m in marks:
 			want.append(m.tris if m.abs or m.has("height") or m.has("c0") or m.tris.is_empty() else plain.mesh(m.tris))
-		var middle := Time.get_ticks_usec()
 		var got := GroundMark.new().fit(marks, one, many, LIFT)
-		_fit_us[1] += Time.get_ticks_usec() - middle
-		_fit_us[0] += middle - start
 		for i in marks.size():
 			if want[i] == marks[i].tris:
 				_flat += 1
@@ -207,7 +199,6 @@ func _misfits(ground, at: Vector3, rng: RandomNumberGenerator) -> Array:
 func _strikes(label: String, ground, spots: Array[Vector3]) -> void:
 	var apart := []
 	for at in spots:
-		var start := Time.get_ticks_usec()
 		var twice := Telegraph.ring(_world, ground, Threat.Type.INSTANT, at, 5.0, 2.0, Palette.HAZARD, true)
 		var zone: Dictionary = twice.descriptor()
 		var marks := Threat.marks(zone, false) + Threat.driven_marks(zone)
@@ -215,16 +206,13 @@ func _strikes(label: String, ground, spots: Array[Vector3]) -> void:
 			if Creature.STRIKE_INK.has(mark.layer):
 				mark.tone.a *= Creature.STRIKE_INK[mark.layer]
 		twice.painter().paint(marks, Creature.STRIKE_INK.keys())
-		_paint_us[0] += Time.get_ticks_usec() - start
 		var plane: bool = twice.painter().on_plane()
 		_planes += int(plane)
 		_rough += int(not plane)
 		var want := _drawn(twice)
 		var box: AABB = twice.screen_bound_box()
 		twice.free()
-		start = Time.get_ticks_usec()
 		var once := Telegraph.ring(_world, ground, Threat.Type.INSTANT, at, 5.0, 2.0, Palette.HAZARD, true, Creature.STRIKE_INK)
-		_paint_us[1] += Time.get_ticks_usec() - start
 		var got := _drawn(once)
 		if once.screen_bound_box() != box:
 			apart.append([at, "box", once.screen_bound_box(), box])
