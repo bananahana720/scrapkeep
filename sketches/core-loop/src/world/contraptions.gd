@@ -2046,6 +2046,10 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		"bite_was_hooked": false, "car": car}
 
 
+func valve_open(id: String) -> bool:
+	return valves.any(func(v): return v["spec"]["id"] == id and v["open"])
+
+
 func _build_valve(spec: Dictionary) -> Dictionary:
 	var at: Vector2 = spec["at"]
 	var foot: Vector3 = ground.call(at.x, at.y, 0.0)

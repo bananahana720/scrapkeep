@@ -1885,6 +1885,7 @@ func objective_reading() -> Dictionary:
 	var reading := {
 		"state": flow.state_name(),
 		"sealed": flow.sealed,
+		"asleep": game.world != null and game.world.warden_asleep(),
 		"engaged": _engaged,
 		"fight": warden.fight() if warden != null and warden.has_method("fight") else "plating",
 		"staggered": warden != null and warden.has_method("staggered") and warden.staggered(),
