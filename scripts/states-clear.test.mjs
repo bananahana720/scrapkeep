@@ -17,6 +17,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 
 import { claimState, settleState } from "./lib/run-state.mjs";
+import { toolArgs } from "./look-walk.mjs";
 import { checkStates } from "./preflight.mjs";
 import { statesClear, surveyStates } from "./states-clear.mjs";
 
@@ -217,6 +218,13 @@ describe("agent play stop", () => {
     assert.equal(await stopped({ crashed: true }), true);
     assert.equal(await stopped({ fromSave: true }), true);
     assert.equal(await stopped({ words: ["--keep-state"] }), true);
+  });
+});
+
+describe("the keep switch", () => {
+  it("is not handed on to the game by a look walk", () => {
+    const { game: words } = toolArgs(["walk", "--camp", "--keep-state"]);
+    assert.ok(!words.some((word) => word.includes("keep-state")), words.join(" "));
   });
 });
 
