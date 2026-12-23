@@ -109,21 +109,6 @@ func _run() -> void:
 	await _frames(2)
 	t.check("a dead crew unit sighs steam", _moments(fx, "death").size() >= 1)
 
-	# A stunned machine vents steam. One that blows its own keeps the place in front of it clear.
-	for own in [false, true]:
-		var stunned := FakeSpecial.new()
-		game.ctx.root.add_child(stunned)
-		stunned.global_position = ball + Vector3(10, 0, -8)
-		if own:
-			stunned.set_meta("own_steam", true)
-		var before: int = fx.alive_follows()
-		game.ctx.events.posture_changed.emit(stunned, 100.0, true)
-		t.eq("a stunned machine %s" % ("with its own steam shows only its stars" if own else "vents steam under its stars"),
-				fx.alive_follows() - before, 1 if own else 2)
-		game.ctx.events.posture_changed.emit(stunned, 0.0, false)
-		t.eq("and both stop with the stun", fx.alive_follows(), before)
-		stunned.queue_free()
-
 	# A special: spawn, presence, a tell with its effects and sound, then the break.
 	var foreman := FakeSpecial.new()
 	game.ctx.root.add_child(foreman)

@@ -103,7 +103,6 @@ var _cap: MeshInstance3D
 var _spent: Node3D
 var _pipe: Node3D
 var _steam: Node3D
-var _jet: Node3D
 var _throats: Array[MeshInstance3D] = []
 var _rattle: Array[float] = [0.0, 0.0, 0.0]
 var _ball: Node
@@ -237,8 +236,6 @@ func _tower() -> void:
 			_lenses.append(lamp.find_child("Lens", true, false))
 	_steam = Anchor.make("dig_vent")
 	_rig.add_child(_steam)
-	_jet = Anchor.make("flume_lid")
-	add_child(_jet)
 
 
 func _darkness(horn: Node3D) -> MeshInstance3D:
@@ -376,7 +373,8 @@ func _part(driver) -> void:
 	_whistled = whistles
 
 
-# The live horn's cap lifts as it is wound up and is flung back once it is open. Steam leaves its mouth.
+# The live horn's cap lifts as it is wound up, over steam from the floor, and is flung back once it is open. No steam then:
+# the ball flies into the dark opening.
 func _pose_booms(booms, dt: float) -> void:
 	var open := _open > 0.5
 	for i in Booms.COUNT:
@@ -393,8 +391,6 @@ func _pose_booms(booms, dt: float) -> void:
 		_dark[i].visible = not (open and i == booms.live)
 	var before: Vector3 = booms.facing(booms.live)
 	var mouth: Vector3 = booms.mouth()
-	_jet.visible = open
-	_jet.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, before)), global_position + mouth + before * 1.5)
 	_steam.visible = _lift > 0.05 and not open
 	_steam.position = Vector3(mouth.x, 0.21, mouth.z) / SIZE + before * 2.0
 
@@ -633,7 +629,6 @@ func break_span(phase: int, root: Node3D, live := 0) -> void:
 	for lamp in _lenses:
 		lamp.material_override = _iron
 	_steam.hide()
-	_jet.hide()
 	_flood.hide()
 	if _mark != null:
 		_mark.hide()

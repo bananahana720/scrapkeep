@@ -114,7 +114,6 @@ func install(w) -> void:
 	w.posture_model().chunks = w.chunk_count()
 	w.set_meta("warden_hint", "")
 	w.set_meta("hides_beacon", true)
-	w.set_meta("own_steam", true)
 	w.hide_placeholder_body()
 	for child in w.get_children():
 		if child is CollisionShape3D:
