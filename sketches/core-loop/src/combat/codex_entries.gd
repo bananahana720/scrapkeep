@@ -228,9 +228,9 @@ const ENTRIES := [
 	},
 	{
 		"id": "flood_ride", "name": "High Water",
-		"hint": "When the floor floods, the wall is still dry.",
-		"clue": "the Pump Warden's flood + a ride up the wall",
-		"text": "The Pump Warden floods the whole drum floor. Ride up the wall as the wave passes and it lifts you in toward the core.",
+		"hint": "Be on the wall when the wave comes.",
+		"clue": "the Pump Warden's wave + a ride up the wall",
+		"text": "The Pump Warden sends a wave around the drum. Meet it up on the wall and it lifts you in toward the core.",
 	},
 	{
 		"id": "brood_dark", "name": "Lights Out",

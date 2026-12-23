@@ -105,7 +105,7 @@ const GOLDEN_HASHES := {
 	"windup_rows.ROWS": "5869d6d2acd2f9ce4d16a348006614d9f2366d4ed23a2d154d69621305464aba",
 	"upgrade_tree.TREES": "c65015964594faa547f6f4d8b26da21ec2e2d270ea9d19d07f718fb0897a13c6",
 	"upgrade_tree.WORLD_ONE_NODES": "5bd3158b783a1554c20fc60813d5000aa968a78a4b60b4b5c7cf4e2ce5b72f70",
-	"combat.codex_entries.ENTRIES": "f384487149db98853686caa2a43361611a58e0266de54b2a7285b4af9811fda9",
+	"combat.codex_entries.ENTRIES": "4a8e2d2b06b684412b11b75268fed8199f1b742c3181bc98d11ca25002c96014",
 	"boss.codex_entries.ENTRIES": "8bb4b451f9e6af0ba4dae3c1eb6c695608bd9f3399fba6db93065317333b20aa",
 	"boss.codex_entries.WAKING": "444d7be78da38b92c056c1303ec968b0df6816b015ac1eaf9cf8dbebea283c91",
 	"boss.codex_entries.MIND": "ec10394d18dfa3d1c3174a9578f92a8c92343f114b47e5ecfe4a59fe4fc5335c",
