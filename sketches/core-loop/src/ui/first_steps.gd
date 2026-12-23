@@ -1,5 +1,6 @@
 extends Control
 
+const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
@@ -235,12 +236,17 @@ func _teach_turn(delta: float) -> void:
 		_add(_turn["id"], game.player.shown_position(), BALL_OFFSET, "end", parts)
 
 
-# A Warden, another card or voice line, another lesson, and whatever can be opened right here come first.
+# A Warden, another card or voice line, another lesson or key beside the ball, and whatever can be opened right here
+# come first.
 func _turn_hushed() -> bool:
 	var busy = game.ctx.get("screen_busy")
-	return not shown.is_empty() or game.flow.engaged() or game.player.thing_in_front() or game.build.economy.station != "" \
+	return not shown.is_empty() or _key_beside_ball() or game.flow.engaged() or game.player.thing_in_front() or game.build.economy.station != "" \
 		or game.hud.launch_card.showing() or game.hud.holding_dialogue() \
 		or busy != null and (busy.showing() != "" or busy.held_back())
+
+
+func _key_beside_ball() -> bool:
+	return game.hud.key_glyphs.shown_prompts().any(func(verb): return not verb in KeyGlyphs.RETICLE_VERBS)
 
 
 func _on_glanced(enemy: Node3D, _kind: String, punch: float, plating: float) -> void:

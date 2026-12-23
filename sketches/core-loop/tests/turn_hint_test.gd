@@ -7,6 +7,8 @@ const Bindings := preload("res://src/core/bindings.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const CraftTurns := preload("res://src/core/craft_turns.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
+const FirstSteps := preload("res://src/ui/first_steps.gd")
+const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
 const TurnMoves := preload("res://src/combat/turn_moves.gd")
 const T := preload("res://tests/support/t.gd")
@@ -20,6 +22,7 @@ const T := preload("res://tests/support/t.gd")
 #
 #   --plant-hint-deaf    nothing in front of the ball ever has the use key first
 #   --plant-hint-forgets the move is never counted as done
+#   --plant-hint-crowds  the hint does not look for other keys (first_steps.gd is changed before it loads)
 
 const SABLE := "pylon_engineer"
 const START := Vector3(0.0, 401.5, 0.0)
@@ -34,6 +37,7 @@ var _profile
 var _source := Intent.Scripted.new()
 var _in_front := false
 var _opened := 0
+var _saves := 0
 
 
 func _initialize() -> void:
@@ -41,6 +45,12 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	if T.plant_active("--plant-hint-crowds"):
+		var looks := " or _key_beside_ball()"
+		var script: GDScript = FirstSteps
+		_t.check("the plant finds its place", script.source_code.contains(looks))
+		script.source_code = script.source_code.replace(looks, "")
+		script.reload()
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -101,7 +111,7 @@ func _cards() -> void:
 func _pass_time(seconds: float) -> bool:
 	var seen := false
 	for i in roundi(seconds * Engine.physics_ticks_per_second):
-		_game.ctx.screen_busy.drop_all()
+		_hush()
 		await physics_frame
 		seen = seen or not _keys().is_empty()
 	return seen
@@ -109,7 +119,7 @@ func _pass_time(seconds: float) -> bool:
 
 func _until_keys(want: bool, seconds := 3.0) -> bool:
 	for i in roundi(seconds * Engine.physics_ticks_per_second):
-		_game.ctx.screen_busy.drop_all()
+		_hush()
 		await physics_frame
 		if _keys().is_empty() != want:
 			return true
@@ -125,6 +135,25 @@ func _keys() -> Array:
 	return out
 
 
+# Whoever has a craft turn has long learned the keys everybody begins with. In a save of its own each time: a lesson
+# once saved as learned stays learned.
+func _learned(but := "") -> void:
+	_saves += 1
+	_profile.path = "user://turn_hint_test_%d.json" % _saves
+	DirAccess.remove_absolute(_profile.path)
+	_profile.glyph_uses = {"roll": 99, "slam": 99, "plate": 99}
+	for verb: String in KeyGlyphs.RETIRE_AFTER:
+		_profile.glyph_uses[verb] = 0 if verb == but else 99
+
+
+# Whoever has the screen loses it for good, so a voice line ends instead of taking it back the next moment.
+func _hush() -> void:
+	var busy = _game.ctx.screen_busy
+	busy.claim("test", busy.Rank.VICTORY)
+	busy.done("test")
+	busy.drop_all()
+
+
 func _new_run(pilot: String, turns: Array) -> void:
 	_source.hold = {}
 	_in_front = false
@@ -135,12 +164,20 @@ func _new_run(pilot: String, turns: Array) -> void:
 	_game.run.craft_turns.assign(turns)
 	_game.flow.enter_stage(1, Vector3.ZERO, false)
 	_combat.poles.thrown = 0
-	_profile.glyph_uses = {"roll": 99, "slam": 99, "plate": 99}
+	_learned()
+	_game.hud.key_glyphs.new_run()
 	_player.interact_claim = func(_face: bool) -> bool: return _in_front and not T.plant_active("--plant-hint-deaf")
 	_stand()
 	for i in 20 * Engine.physics_ticks_per_second:
 		if not _game.hud.launch_card.showing() and _player.state.grounded:
 			break
+		await physics_frame
+	var quiet := 0
+	for i in 10 * Engine.physics_ticks_per_second:
+		quiet = quiet + 1 if _game.ctx.screen_busy.showing() == "" else 0
+		if quiet > Engine.physics_ticks_per_second / 2:
+			break
+		_hush()
 		await physics_frame
 
 
@@ -183,7 +220,7 @@ func _shown_and_done() -> void:
 	_in_front = true
 	await _pass_time(0.3)
 	_in_front = false
-	_t.check("and stays away as long as nothing changes, whatever came in between", not await _pass_time(6.0))
+	_t.check("and stays away as long as nothing changes, whatever came in between", not await _pass_time(6.0), str(_lessons.shown_ids()))
 	machine.global_position = START + Vector3(0.0, 0.0, -200.0)
 	await _pass_time(1.0)
 	machine.global_position = START + AHEAD
@@ -198,7 +235,7 @@ func _shown_and_done() -> void:
 
 func _others_first() -> void:
 	await _new_run(SABLE, ["turn_s_standing"])
-	_machine(START + AHEAD)
+	var machine := _machine(START + AHEAD)
 	_t.check("the key is there", await _until_keys(true))
 	_in_front = true
 	_t.check("a thing to open comes first", await _until_keys(false, 0.2))
@@ -211,6 +248,13 @@ func _others_first() -> void:
 	_t.check("another card comes first", _keys().is_empty() and busy.holds("other"))
 	busy.done("other")
 	_t.check("and gives it back too", await _until_keys(true))
+	# Right where the hook aims.
+	machine.global_position = START + Vector3(0.0, -0.5, -9.0)
+	_learned("harpoon")
+	_t.check("one key at a time: the hook's comes first while it is still to learn", await _until_keys(false, 1.0)
+		and _game.hud.key_glyphs.shown_verbs() == ["harpoon"], "%s, aim %s" % [_game.hud.key_glyphs.shown_verbs(), _player.kit.aim])
+	_learned()
+	_t.check("and the move's own follows", await _until_keys(true))
 	var flow = _game.flow
 	if not is_instance_valid(flow.warden):
 		flow.warden = _machine(START + Vector3(0.0, -0.5, -40.0))
