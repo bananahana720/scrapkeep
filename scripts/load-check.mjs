@@ -16,6 +16,7 @@ import { unknownConstants } from "./asked-names.mjs";
 import { lastPushed } from "./commit-identity.mjs";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { gitLines, gitOptional } from "./lib/git.mjs";
+import { goneNames, renderGone } from "./gone-names.mjs";
 import { godotStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
 import { CORES, enterQueue, queueTicket } from "./lib/queue.mjs";
 import { DEFAULT_SKETCH } from "./import-stamp.mjs";
@@ -28,6 +29,9 @@ compile. It needs no import cache. Run it after a merge or a join with --base OR
 every script that uses a changed one, which takes seconds for a few scripts and minutes after a big
 join. The push check runs it on the scripts you push, and there the time limit leaves out only
 scripts that name nothing you changed (above 100 changed scripts, any that use one).
+
+An untyped use of a name that was removed loads without a word. So it also names each line that still
+uses one, see scripts/gone-names.mjs; the push check runs that for itself.
 
 Ends with 0 when all is read and loads, 1 when a script does not load, 3 when nothing read is broken
 but a script that uses a changed one was not read.
@@ -567,6 +571,12 @@ async function main() {
     if (!base) throw new Error("no common commit with a base; name one with --base <ref>");
     files = changedSince(root, base);
   }
+  // quirk: the push hook names files and runs this check for itself, a merge without a script of its own too.
+  const gone = !positionals.length && !values.all && base ? goneNames(root, { base }) : [];
+  if (gone.length) {
+    console.log(renderGone(gone));
+    process.exitCode = 1;
+  }
   const prefix = `${DEFAULT_SKETCH}/`;
   const changed = [...new Set(files)]
     .filter((file) => file.startsWith(prefix) && file.endsWith(".gd"))
@@ -585,7 +595,7 @@ async function main() {
   const result = loadCheck(root, { changed, all: values.all, base, push, godot, planned });
   const list = result.errors.length ? writeErrors(root, result.errors) : undefined;
   console.log(render(result, (performance.now() - started) / 1000, { list }));
-  process.exitCode = exitCode(result);
+  process.exitCode = exitCode(result) || (gone.length ? 1 : 0);
 }
 
 if (isMain(import.meta.url)) await main();

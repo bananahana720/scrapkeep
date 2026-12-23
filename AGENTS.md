@@ -15,7 +15,7 @@
 - `npm run states:clear` — private game folders that failed or older runs left under `artifacts/local`; lists them, `-- --yes` removes them. A run that ends well removes its own (`--keep-state` keeps it).
 - `npm run worktree:deps` — link `node_modules` in a fresh worktree (`node scripts/import-stamp.mjs import` for Godot imports).
 - `npm run sketch:lint` — GDScript lint, layer, and word-budget checks.
-- `npm run sketch:load -- --base ORIG_HEAD` — after a merge or a join: every script it changed, and each script using one, still compiles (under 30 s, no import needed; the push check runs it too).
+- `npm run sketch:load -- --base ORIG_HEAD` — after a merge or a join: every script it changed, and each script using one, still compiles, and no line still uses a name that was removed (under 30 s, no import needed; the push check runs both).
 - `npm run park:bake` — rebuild the baked maps of any park whose layout file or bake tools changed (`sketch:lint` fails while one is stale).
 - `npm run sketch:fast -- --base main --shuffle` — diff-scoped Godot tests, lint, and docs.
 - `npm run dev:console -- recipe combat-visual-check` — drawn combat, HUD, and FlashGuard visual check.
