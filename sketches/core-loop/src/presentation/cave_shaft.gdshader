@@ -13,8 +13,8 @@ uniform float radius_m = 12.0;
 uniform float spread = 0.25;
 varying vec3 eye;
 varying vec3 back;
-// Share of the shaft's length over which the light comes up below the hole.
-varying float dawn;
+// Between which shares of the shaft's length below the hole the light comes up.
+varying vec2 dawn;
 
 const int STEPS = 8;
 
@@ -22,10 +22,10 @@ void vertex() {
 	eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	back = VERTEX;
 	// Seen from below the light begins in the hole. Seen from far off the roof hides the hole, and light that
-	// was already at full strength there would be cut along the roof's edge: it comes up slowly instead.
+	// was already at full strength there would be cut along the roof's edge: it begins lower and comes up slowly.
 	float tall = length(MODEL_MATRIX[1].xyz);
 	float steep = -eye.y * tall / max(length(eye.xz), 1.0);
-	dawn = mix(.55, min(12.0 / tall, .55), smoothstep(.3, 1.1, steep));
+	dawn = mix(vec2(.20, .62), vec2(0.0, min(12.0 / tall, .55)), smoothstep(.3, 1.1, steep));
 }
 
 void fragment() {
@@ -56,7 +56,7 @@ void fragment() {
 		vec3 p = eye + ray * (start + stretch * (float(i) + .5) / float(STEPS));
 		float off = length(p.xz) / (radius_m * (1.0 - spread * p.y));
 		float core = max(0.0, 1.0 - off * off);
-		dust += core * core * smoothstep(0.0, dawn, -p.y) * (1.0 - smoothstep(.45, .95, -p.y));
+		dust += core * core * smoothstep(dawn.x, dawn.y, -p.y) * (1.0 - smoothstep(.50, .97, -p.y));
 	}
 	// 1 for a level look through the middle; a look along the shaft levels off instead of burning out.
 	float depth = dust / float(STEPS) * stretch / (radius_m * 1.0667);
