@@ -12,8 +12,9 @@ const TOPS: Array[Vector3] = [Vector3(-26, 140, 441), Vector3(79, 140, 541), Vec
 const BRAID := 11.15
 const EYE := 13.0
 const RAM := 8.0
-# Nothing on the ground touches a rope: below this height above the deck there is only the drum.
-const OFF_THE_DECK := 7.0
+# A rope is cut from a cable's flight, never by a hop. Three jumps off the lid of a winch end under this height above the
+# ground, and the lowest flight that leads through a rope meets it 9 m higher.
+const OFF_THE_DECK := 20.0
 # How far the mountain leans and drops with so many ropes gone, how soon it answers and how long it rocks.
 # It must lean farthest about a second after the cut: a little later it stands too high for the ball's own camera.
 const LEAN_DEG: Array[float] = [0.0, 12.0, 15.0, 20.0]
