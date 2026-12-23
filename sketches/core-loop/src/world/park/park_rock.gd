@@ -11,6 +11,8 @@ extends RefCounted
 #   roads     {rows: ids of the park rows a road runs along, or points: [[x, z], ..], half_m: to the foot of the wall}
 #   rooms     {at, r}
 #   sides     {at, r}: a room that gets its own way to the nearest road
+#   niches    {points, half_m}: room for a machine that stands in the rock. It is cut last, out of the rock and of any
+#             older cliff, with walls so steep that thin rock beside it stays as high as it was
 
 const HALF := 800.0
 const STEP := 2.0
@@ -34,6 +36,9 @@ const RIDE_WIDE_M := RIDE_R_M * 0.70710678
 const CORE_M := 15.0
 const WAY_HALF_M := 11.0
 const ROUGH_M := 3.5
+# A niche's wall is this much steeper than a wall beside a road.
+const NICHE_STEEP := 2.5
+const NICHE_FAR_M := 24.0
 
 
 static func lay(ground: PackedFloat32Array, park: Dictionary) -> void:
@@ -52,6 +57,7 @@ static func _lay_block(ground: PackedFloat32Array, rock: Dictionary, park_rows: 
 	rough.fractal_octaves = 2
 	var first := Vector2i(((box.position + Vector2.ONE * HALF) / STEP).ceil())
 	var last := Vector2i(((box.end + Vector2.ONE * HALF) / STEP).floor())
+	var before := ground.duplicate()
 	for j in range(maxi(first.y, 0), mini(last.y, SIDE - 1) + 1):
 		for i in range(maxi(first.x, 0), mini(last.x, SIDE - 1) + 1):
 			var at := Vector2(i, j) * STEP - Vector2.ONE * HALF
@@ -65,6 +71,32 @@ static func _lay_block(ground: PackedFloat32Array, rock: Dictionary, park_rows: 
 			var floor_y := remap(at.y, bed[0][0], bed[1][0], bed[0][1], bed[1][1])
 			# The curve starts on the ground that is there and ends level.
 			ground[k] = maxf(ground[k], minf(ground[k] + up, floor_y + float(rock.high_m) + rough.get_noise_2dv(at * 1.7) * 3.0))
+	for niche: Dictionary in rock.get("niches", []):
+		_cut_niche(ground, before, niche, bed, rough)
+
+
+# Down to the floor that was there before the rock, or to the bed where an older cliff stood.
+static func _cut_niche(ground: PackedFloat32Array, before: PackedFloat32Array, niche: Dictionary, bed: Array, rough: FastNoiseLite) -> void:
+	var line: Array = niche.points.map(func(p): return Vector2(p[0], p[1]))
+	var half := float(niche.half_m)
+	var room := Rect2(line[0], Vector2.ZERO)
+	for point: Vector2 in line:
+		room = room.expand(point)
+	room = room.grow(half + NICHE_FAR_M)
+	var first := Vector2i(((room.position + Vector2.ONE * HALF) / STEP).ceil()).clampi(0, SIDE - 1)
+	var last := Vector2i(((room.end + Vector2.ONE * HALF) / STEP).floor()).clampi(0, SIDE - 1)
+	for j in range(first.y, last.y + 1):
+		for i in range(first.x, last.x + 1):
+			var at := Vector2(i, j) * STEP - Vector2.ONE * HALF
+			var out := INF
+			for k in line.size() - 1:
+				out = minf(out, at.distance_to(Geometry2D.get_closest_point_to_segment(at, line[k], line[k + 1])) - half)
+			if out > NICHE_FAR_M:
+				continue
+			# The waviness only ever makes room.
+			var up := rise((out - maxf(rough.get_noise_2dv(at), 0.0) * ROUGH_M) * NICHE_STEEP)
+			var k := j * SIDE + i
+			ground[k] = minf(ground[k], minf(before[k], remap(at.y, bed[0][0], bed[1][0], bed[0][1], bed[1][1])) + up)
 
 
 # Height of the wall over its foot, `t` metres into the rock.

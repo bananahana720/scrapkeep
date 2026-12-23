@@ -6,6 +6,9 @@ extends RefCounted
 ##   box     Rect2 the cave lies in
 ##   low, high   metres of air between the roads and over them
 ##   domes   {at, r, high}
+##   climbs  {box, high}: here a fast ball rides up the wall, so the roof keeps `high` metres of air right up to
+##           the rock. The rock there has to stand higher than that
+##   tubes   {box, high}: the same for a water tube that rises there
 ##   holes   {at, r}
 ##   top     metres from the floor up to the land above
 ## A slab of roof that can fall brings its own low piece of roof and its own opening, see SLAB_*.
@@ -24,6 +27,12 @@ const PARKS := {
 			{"at": Vector2(-235, -590), "r": 120.0, "high": 56.0},
 			# Room for a slow ball on the west gallery's steam jet, which flies 40 m high.
 			{"at": Vector2(-128, -84), "r": 60.0, "high": 58.0}],
+		# The lamp road's rock, the great room's and the lake's, and the west side with its galleries.
+		"climbs": [{"box": Rect2(-404, -664, 694, 346), "high": 48.0}, {"box": Rect2(-404, 62, 694, 234), "high": 48.0},
+			{"box": Rect2(-404, -318, 110, 380), "high": 48.0}],
+		# The Warden's three tubes turn upward and come back over their own mouths.
+		"tubes": [{"box": Rect2(-158, 345, 125, 42), "high": 50.0}, {"box": Rect2(34, 250, 104, 84), "high": 50.0},
+			{"box": Rect2(-131, 214, 110, 112), "high": 54.0}],
 		"holes": [{"at": Vector2(-256, -582), "r": 50.0, "open": true}, {"at": Vector2(-188, -440), "r": 11.0}, {"at": Vector2(-7, -336), "r": 17.0, "bright": true},
 			{"at": Vector2(-318, -190), "r": 20.0}, {"at": Vector2(205, -180), "r": 14.0}, {"at": Vector2(-12, 34), "r": 25.0},
 			{"at": Vector2(64, -4), "r": 13.0, "open": true}, {"at": Vector2(172, 62), "r": 12.0}, {"at": Vector2(-226, 6), "r": 13.0},
@@ -36,12 +45,18 @@ const CHUNK := 40
 const SMOOTH_CELLS := 2
 const WALL_RISE_M := 24.0
 const INTO_ROCK_M := 22.0
+## From here to here inside the rock the roof bends down under the rock's own top, so it never ends in the open over a low wall.
+const TUCK_FROM_M := 6.0
+const TUCK_TO_M := 15.0
+const TUCK_UNDER_M := 2.0
 const FOOT_AIR_M := 17.0
 ## The last metres before the wall the roof hangs down like a curtain, steeper than the sun stands,
 ## so neither the seam nor a line of sun along the top of the wall is ever seen.
 const CURTAIN_M := 12.0
 const CURTAIN_FROM_M := 15.0
 const CURTAIN_LOW_M := 7.0
+## How far outside a climb's box the roof comes down to its usual height again.
+const CLIMB_EDGE_M := 40.0
 ## A shadow begins a few metres behind what casts it, so the sun drew a line on the wall right under the roof.
 ## A second sheet, never seen, casts the shadow there from higher up.
 const LID_LIFT_M := 8.0
@@ -163,13 +178,20 @@ func ceiling(x: float, z: float) -> float:
 			air = lerpf(air, float(dome["high"]), smoothstep(0.0, 0.75, t))
 	var open := smoothstep(2.0, 48.0, wall)
 	air = lerpf(FOOT_AIR_M, air, sqrt(open))
+	var climb := 0.0
+	for place: Dictionary in _row.get("climbs", []) + _row.get("tubes", []):
+		var box: Rect2 = place["box"]
+		var off := Vector2(x, z).distance_to(Vector2(x, z).clamp(box.position, box.end))
+		var share := 1.0 - smoothstep(0.0, CLIMB_EDGE_M, off)
+		air = maxf(air, lerpf(air, float(place["high"]), share))
+		climb = maxf(climb, share)
 	air += _big.get_noise_2d(x, z) * 13.0 * (0.35 + 0.65 * open)
 	# Beds break off in steps, so the roof climbs in ledges and not in a slope.
 	var beds := air / LEDGE_M
 	air = lerpf(air, LEDGE_M * (floorf(beds) + smoothstep(0.62, 1.0, beds - floorf(beds))), 0.8)
 	air += (_small.get_noise_2d(x, z) + 0.6) * -2.6 * (0.3 + 0.7 * open)
 	if wall < CURTAIN_FROM_M:
-		air = maxf(air - CURTAIN_M * (1.0 - smoothstep(4.0, CURTAIN_FROM_M, wall)), minf(air, CURTAIN_LOW_M))
+		air = maxf(air - CURTAIN_M * (1.0 - climb) * (1.0 - smoothstep(4.0, CURTAIN_FROM_M, wall)), minf(air, CURTAIN_LOW_M))
 	var y := floor_at(z) + air
 	for slab: Dictionary in _slabs:
 		var off := Vector2(x, z).distance_to(slab["at"])
@@ -177,6 +199,12 @@ func ceiling(x: float, z: float) -> float:
 			var held: float = float(slab["foot"]) + float(slab["high"]) + SLAB_THICK_M
 			var share := (off - 11.0) / (SLAB_REACH_M - 11.0) + 0.10 * _small.get_noise_2d(x, z)
 			y = lerpf(held, y, smoothstep(0.0, 1.0, share))
+	var into := _read(_out, x, z)
+	if into > TUCK_FROM_M:
+		var top := INF
+		for step: Vector2 in [Vector2.ZERO, Vector2(CELL_M, 0) * 0.5, Vector2(-CELL_M, 0) * 0.5, Vector2(0, CELL_M) * 0.5, Vector2(0, -CELL_M) * 0.5]:
+			top = minf(top, float(_height.call(Vector2(x, z) + step)))
+		y = lerpf(y, minf(y, top - TUCK_UNDER_M), smoothstep(TUCK_FROM_M, TUCK_TO_M, into))
 	return y
 
 
