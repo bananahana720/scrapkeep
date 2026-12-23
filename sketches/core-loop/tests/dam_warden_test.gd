@@ -114,6 +114,7 @@ func _run() -> void:
 	for i in int(0.2 * Engine.physics_ticks_per_second):
 		await physics_frame
 	t.check("choice returns after the quiet", game.flow.presenting_gates() and game.build.gates.visible)
+	await _floor_lamps(await _again())
 	await _wreck(game.ctx.terrain.drop_point(4, 604, 1.05), Vector3.ZERO, "ball at the wall")
 	await _wreck(game.ctx.terrain.drop_point(0, 572, 1.05), Vector3.BACK * 25.0, "ball at 25 m/s")
 	await _wreck(game.ctx.terrain.drop_point(0, 580, 1.05), Vector3(18, 0, -18), "ball turning away at 25 m/s")
@@ -208,14 +209,40 @@ func _no_hook(w) -> void:
 	p.source.hold = {}
 
 
+func _winch(w):
+	if w.has_node("GateWinch"):
+		return w.get_node("GateWinch")
+	var view := Winch.new()
+	w.add_child(view)
+	w.mount_driver.bind_winch(view)
+	view.build(w)
+	return view
+
+
+# The chase lens rides low: a floor lamp the ball has reached would lie across the ball in the picture.
+func _floor_lamps(w) -> void:
+	var lamps: Array = _winch(w).find_children("Chevron", "MeshInstance3D", true, false)
+	var p = game.player
+	for z in [518.0, 528.0, 536.0]:
+		p.reset_to(game.ctx.terrain.drop_point(w.home.x, z, 1.05))
+		game.camera.snap(Vector3.BACK)
+		var ahead := 0
+		var behind := 0
+		for i in Engine.physics_ticks_per_second / 2:
+			await physics_frame
+			await process_frame
+		var ball: Vector3 = p.shown_position()
+		for lamp in lamps:
+			if lamp.is_visible_in_tree():
+				ahead += int(lamp.global_position.z > ball.z)
+				behind += int(lamp.global_position.z < ball.z - 0.5)
+		t.eq("ball at z %d: the lamps before it lie there, those it has passed do not" % z, [ahead, behind], [ceili((540.5 - z) / 7.0) if z > 526.0 else 3, 0])
+
+
 # The torn-off drum may not come down on the ball or fill the picture.
 func _wreck(at: Vector3, speed: Vector3, label: String) -> void:
 	var w = await _again()
-	var view = w.get_node("GateWinch") if w.has_node("GateWinch") else Winch.new()
-	if view.get_parent() == null:
-		w.add_child(view)
-		w.mount_driver.bind_winch(view)
-		view.build(w)
+	var view = _winch(w)
 	var p = game.player
 	p.reset_to(at, speed)
 	game.camera.snap(speed if speed != Vector3.ZERO else Vector3.BACK)
