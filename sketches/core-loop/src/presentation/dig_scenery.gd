@@ -336,8 +336,9 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 				var big_path := RUBBLE_DIR + String(W2_BLOCKS[rng.randi() % W2_BLOCKS.size()])
 				var big_xf := Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s_big),
 					Vector3(big_at.x, foot.x - 0.18 * s_big, big_at.y))
-				if sites.clear(big_at, 0.0) and _put(batches, big_path, big_xf):
-					_fx.faces.append(big_xf * Vector3(0, 1.8, 0.0))
+				if sites.clear(big_at, 0.0):
+					if _put_rubble(batches, sites, big_path, big_xf):
+						_fx.faces.append(big_xf * Vector3(0, 1.8, 0.0))
 					_faces += 1
 				# Downhill scree skirt always seats below the main block.
 				var sc_at := at + inward * 1.6
@@ -347,7 +348,7 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 				var sc_xf := Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(-0.35, 0.35)).scaled(Vector3.ONE * s_sc),
 					Vector3(sc_at.x, sc_foot.x - 0.12 * s_sc, sc_at.y))
 				if sites.clear(sc_at, 0.0):
-					_put(batches, sc_path, sc_xf)
+					_put_rubble(batches, sites, sc_path, sc_xf)
 				# One or two smaller downhill blocks.
 				var n_small := 1 if rng.randf() < 0.55 else 2
 				var tangent := Vector2(-inward.y, inward.x)
@@ -359,7 +360,7 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 					var sm_xf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s_sm),
 						Vector3(sm_at.x, sm_foot.x - 0.16 * s_sm, sm_at.y))
 					if sites.clear(sm_at, 0.0):
-						_put(batches, sm_path, sm_xf)
+						_put_rubble(batches, sites, sm_path, sm_xf)
 			continue
 		if _toes >= PARK_TOE_MAX:
 			continue
@@ -375,7 +376,7 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 			var sc_f := _park_seat(sites, at, inward, 1.8 * sc_s)
 			if sc_f.y <= 2.5:
 				var sc_p := RUBBLE_DIR + String(W2_SCREES[rng.randi() % W2_SCREES.size()])
-				_put(batches, sc_p, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * sc_s),
+				_put_rubble(batches, sites, sc_p, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * sc_s),
 					Vector3(at.x, sc_f.x - 0.12 * sc_s, at.y)))
 				_toes += 1
 			continue
@@ -535,9 +536,9 @@ const NB3_W2_PBR := {
 	"basalt_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 16.0, "normal": 0.96, "rough": 0.90, "metal": 0.02, "tint": Color(1.10, 1.12, 1.16), "world": true},
 	"basalt_columns": {"prefix": "w2_basalt_columns", "tile": 2.4, "normal": 1.05, "rough": 0.90, "metal": 0.02, "tint": Color(0.92, 0.96, 1.04), "world": false},
 	"basalt_hex": {"prefix": "w2_basalt_hex", "tile": 2.6, "normal": 0.96, "rough": 0.88, "metal": 0.02, "tint": Color(0.92, 0.96, 1.04), "world": false},
-	"timber_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.86, "metal": 0.16, "tint": Color(1.12, 1.08, 1.04), "world": false, "grain": "plank"},
-	"timber_post": {"prefix": "w2_timber_post", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.08, 1.04, 1.00), "world": false, "grain": "vertical"},
-	"timber_beam": {"prefix": "w2_timber_beam", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.08, 1.04, 1.00), "world": false, "grain": "horizontal"},
+	"timber_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.86, "metal": 0.16, "tint": Color(0.90, 1.06, 1.40), "world": false, "grain": "plank"},
+	"timber_post": {"prefix": "w2_timber_post", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(0.95, 1.12, 1.50), "world": false, "grain": "vertical"},
+	"timber_beam": {"prefix": "w2_timber_beam", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(0.95, 1.12, 1.50), "world": false, "grain": "horizontal"},
 	"quarry_iron": {"prefix": "nb3_w2_quarry_iron", "tile": 2.2, "normal": 0.90, "rough": 0.84, "metal": 0.42, "tint": Color(1.06, 1.05, 1.04), "world": false},
 }
 
@@ -644,6 +645,9 @@ func _parts(path: String) -> Array:
 				if slot in ["world_rock", "world_rock_loose"]:
 					WorldSurface.dress(scene)
 					mat = view.get_surface_override_material(0)
+				elif source is BaseMaterial3D and source.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+					# The back of a tunnel is painted black. Any lit surface would shine there.
+					mat = source
 				else:
 					if (path.ends_with("strut_tall.glb") or path.ends_with("strut_bent.glb")
 							or path.ends_with("shell_crescent.glb") or path.ends_with("shell_saddle.glb")) and slot in ["steel", "enamel"]:
@@ -664,6 +668,27 @@ func _stone(file: String) -> String:
 
 func _mech(file: String) -> String:
 	return mech_dir + file
+
+
+# A heap of rubble has a flat underside and stands level. Where a slope or a lip lets the ground fall away under any part
+# of it, the underside shows and the heap hangs in the air, so it stays out.
+const RUBBLE_COVER_M := 0.1
+
+func _put_rubble(batches: Dictionary, sites: ParkSites, path: String, xf: Transform3D) -> bool:
+	for part in _parts(path):
+		if rubble_air(xf * part["local"], (part["mesh"] as Mesh).get_aabb(), sites.height) > -RUBBLE_COVER_M:
+			return false
+	return _put(batches, path, xf)
+
+
+# How far the underside of a heap stands over the ground at its worst place, over nine points of its footprint.
+static func rubble_air(xf: Transform3D, box: AABB, height: Callable) -> float:
+	var worst := -INF
+	for x: float in [0.1, 0.5, 0.9]:
+		for z: float in [0.1, 0.5, 0.9]:
+			var foot := xf * (box.position + box.size * Vector3(x, 0.0, z))
+			worst = maxf(worst, foot.y - float(height.call(Vector2(foot.x, foot.z))))
+	return worst
 
 
 func _put_lod(batches: Dictionary, p0: String, p1: String, p2: String, xf: Transform3D) -> void:
@@ -1087,6 +1112,15 @@ static func _lip_lamp_places(kind: String, lip: Vector2, sites: ParkSites) -> Ar
 	return out
 
 
+# A lamp at the end of a bank that `end_lamp` names (1 the far end, -1 the near one), its arm out over the gap beside it.
+static func _bank_end_lamp_place(row: Dictionary, sites: ParkSites) -> Transform3D:
+	var yaw := deg_to_rad(float(row.yaw_deg))
+	var out := Vector2(sin(yaw), cos(yaw)) * float(row.end_lamp)
+	var at := Vector2(float(row.at[0]), float(row.at[1])) + out * float(row.size[0]) * 0.5
+	var basis := Basis(Vector3.UP, atan2(out.x, out.y)).scaled(Vector3.ONE * 1.5)
+	return Transform3D(basis, Vector3(at.x, sites.height(at) - 0.15, at.y))
+
+
 static func _in_own_colours(source: Mesh) -> Mesh:
 	var mesh := source.duplicate() as Mesh
 	for i in mesh.get_surface_count():
@@ -1126,10 +1160,13 @@ static func _add_lip_signal(scenery: Node3D, at: Vector2, sites: ParkSites) -> v
 	kit.mount(scenery, "PitLipSignal", "wind", Vector3(at.x, sites.height(at), at.y))
 
 
-# Every lip flagged with `lip_lamps` has mine lamps of the kind it names, so no two drops look alike from above.
+# Every lip flagged with `lip_lamps` has mine lamps of the kind it names, so no two drops look alike from above. A gap
+# between two banks has a lamp at each bank's end.
 func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 	var places: Array[Transform3D] = []
 	for row: Dictionary in sites.map.park.get("park_rows", []):
+		if row.has("end_lamp"):
+			places.append(_bank_end_lamp_place(row, sites))
 		if not row.has("lip_lamps"):
 			continue
 		var lip := Vector2(float(row.at[0]), float(row.at[1]) - float(row.size[0]) * 0.5)
@@ -1609,13 +1646,9 @@ class RidgeHoist extends RefCounted:
 
 
 static func moab_arch_specs() -> Array:
-	# Old timbered underground workings uncovered by the open pit bench cut at (-315, -455) and (115, -270).
-	# The second lies along the foot of the wall, clear of the haul road that crosses the bench at z -236.
-	# The former third sandstone arch at (265, -245) is dropped (nothing lands there).
-	return [
-		{"at": Vector2(-315.0, -455.0), "yaw": deg_to_rad(45.0), "scale": 1.0},
-		{"at": Vector2(115.0, -270.0), "yaw": deg_to_rad(4.0), "scale": 1.0},
-	]
+	# The mouth of an old tunnel in the foot of the first bench's wall. The bench is level right up to the wall here, and
+	# the haul road crosses it 34 m further out.
+	return [{"at": Vector2(103.5, -275.5), "yaw": deg_to_rad(2.0), "scale": 1.0}]
 
 
 static func moab_arch_transform(spec: Dictionary, sites: ParkSites) -> Transform3D:
@@ -1628,11 +1661,8 @@ static func moab_arch_transform(spec: Dictionary, sites: ParkSites) -> Transform
 		for lz: float in [-4.5, 0.0, 4.5]:
 			var off := basis * Vector3(lx * s, 0.0, lz * s)
 			min_y = minf(min_y, sites.height(at + Vector2(off.x, off.z)))
-	# Roots reach -6.0 m in old_workings.glb, so seat the drift floor cleanly on the slope.
-	var y: float = sites.height(at) - 0.12
-	if y - 6.0 > min_y - 0.3:
-		y = min_y + 5.7
-	return Transform3D(basis.scaled(Vector3.ONE * s), Vector3(at.x, y, at.y))
+	# Its floor lies on the level ground in front, not on the wall's own slope behind.
+	return Transform3D(basis.scaled(Vector3.ONE * s), Vector3(at.x, min_y, at.y))
 
 
 func _place_moab_arches(batches: Dictionary, sites: ParkSites) -> void:

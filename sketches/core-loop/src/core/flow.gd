@@ -1872,6 +1872,12 @@ func warden_fight_in() -> float:
 	return left / speed if speed > 0.0 else INF
 
 
+# A fight can open without a blow on the Warden: its own machinery was struck against it.
+func open_warden_fight() -> void:
+	if sealed and not _held and state in [STAGE, BEACON] and is_instance_valid(warden):
+		_engage()
+
+
 func _engage() -> void:
 	if _engaged:
 		return
