@@ -25,6 +25,7 @@ BOX = np.array([4.0, 20.0, 7.5])
 STEP = 0.2
 FACES = 3700     # before the long edges are split
 LONG = 1.7       # no edge is longer: the fight moves the points, and what lies between them stays straight
+GROOVE = (0.60, 0.30)     # half the width of the crack at the foot and at the top, crown_vein.gdshader knows it too
 SIDES = {"left": (1.0, 21), "right": (-1.0, 34)}     # where the torn side looks, and the dice
 
 
@@ -96,7 +97,8 @@ def carve(side, rng, seed):
     far, near = (np.cumsum(np.append(-24.0, rng.uniform(*gap, 40))) for gap in ((4, 12), (1.0, 2.8)))
     line = np.interp(axes[1], far, 0.6 + rng.uniform(-2.2, 2.2, 41)) + np.interp(axes[1], near, rng.uniform(-0.6, 0.6, 41))
     line = line.astype(np.float32)
-    cut = np.minimum.reduce(np.broadcast_arrays(0.42 - np.abs(z - line[None, :, None]), u - 2.9))
+    wide = np.interp(axes[1], (-20, 20), GROOVE).astype(np.float32)[None, :, None]
+    cut = np.minimum.reduce(np.broadcast_arrays(wide - np.abs(z - line[None, :, None]), u - 2.9))
     field = np.minimum(field, -cut)
     field = np.minimum(field, np.minimum.reduce(np.broadcast_arrays(BOX[0] - np.abs(x), BOX[1] - np.abs(h), BOX[2] - np.abs(z))))
     spots, _ = ndimage.label(field > 0)
@@ -195,7 +197,8 @@ def glass(field, axes, side, line):
         row = field[:, k, j] > 0
         i = np.flatnonzero(row)
         edge = axes[0][i.max() if side > 0 else i.min()] + side * (STEP / 2 + 0.05) if len(i) else side * 2.95
-        pos += [(edge, h, z - 0.3), (edge, h, z + 0.3)]
+        half = np.interp(h, (-20, 20), GROOVE)
+        pos += [(edge, h, z - half), (edge, h, z + half)]
     pos = np.array(pos, np.float32)
     pos[:, 0] = np.repeat(ndimage.median_filter(pos[::2, 0], 5), 2)
     tri = []
