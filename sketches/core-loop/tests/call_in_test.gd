@@ -3,7 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
-const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 # The two world calls the radio still says: a fallen trestle, and the Mind's word on a habit, which
 # belongs to the last world and stays up in a fight.
@@ -28,9 +27,16 @@ const ADAPTED := "call.highdraft.adapted"
 # 12. The killing hit calls nobody, and a call that is up does not follow the run off the field.
 # 13. A caller's voice goes with a line that is cut short (a fight, another line taking the
 #     bubble) and is left alone when the line runs out its time.
+# 14. For a second after a hit nothing new comes up; the call waits that second and then speaks.
+#
+# PLANT --plant-no-hit-hold -> [a call right after a hit waits]
+# PLANT --plant-hit-again -> [and speaks once the second is over]
 # smoke: timeout=180s
 
-var _t := preload("res://tests/support/t.gd").new("call_in_test")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
+const T := preload("res://tests/support/t.gd")
+
+var _t := T.new("call_in_test")
 var _game
 var _bubble
 
@@ -52,7 +58,7 @@ func _said(id: String) -> bool:
 
 
 # A stand-in for the sound's two calls, with their rule (one caller at a time; ending is nothing
-# when nobody talks). No frame passes in this test, so a booked caller is still talking until
+# when nobody talks). No frame passes while it stands in, so a booked caller is still talking until
 # stopped. The sound itself is audio_call_in_test's.
 class Voice:
 	extends RefCounted
@@ -111,6 +117,8 @@ func _run() -> void:
 	_game.player.source = Intent.Scripted.new()
 	_game.world.set_physics_process(false)
 	_game.world.activities.set_physics_process(false)
+	# Nothing new comes up for a ball in the air, so this one is at rest.
+	_game.player.set_physics_process(false)
 	_bubble = _game.get_node("Workshop").bubble
 	# The radio's own manners, without the chooser (line_director_test) deciding who talks next.
 	_game.ctx.lines.set_physics_process(false)
@@ -119,7 +127,9 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	for i in 4:
 		await physics_frame
-	_check()
+	_game.player.state.grounded = true
+	_game.player.state.velocity = Vector3.ZERO
+	await _check()
 	_game.free()
 	quit(_t.verdict())
 
@@ -127,11 +137,10 @@ func _run() -> void:
 func _check() -> void:
 	var events = _game.events
 	var at := Vector3.ZERO
-	# The run's cold open is a comic beat with a card (check 10): no frame passes here to end it.
-	_game.presentation.flourish.stop_all()
-	ClearScreen.arrived(_game)
-	# The hello waited for that card too (bubble_gives_way_test) and takes the bubble now.
-	_bubble._process(0.0)
+	# A run opens with a comic beat's card (check 10), the stage's name and the driving lesson: they
+	# have been read. The hello waited for them too (bubble_gives_way_test) and takes the bubble now.
+	ClearScreen.cards(_game)
+	_bubble._process(0.1)
 	# 1. The stage's hello has the bubble: a cause now waits for it, and speaks when it is gone.
 	_trestle()
 	_t.check("a call waits for the stage's hello", _bubble.visible and not _said(TRESTLE) and not _bubble._call.is_empty(),
@@ -172,6 +181,9 @@ func _check() -> void:
 	events.player_hit.emit(1.0, "test")
 	_game.run.hp = hp
 	_t.check("a hit on a low hull brings no radio word", not _bubble.visible and _bubble._call.is_empty(), "bubble '%s'" % _bubble.text)
+	# 14. The second after a hit, in the game's own frames.
+	_quiet()
+	await _check_after_hit()
 	# 6. A freed pilot who has met the one flying.
 	_quiet()
 	_game.codex.mark_known("pair.rivet_sable.1")
@@ -325,3 +337,26 @@ func _check() -> void:
 		"flow %s, hold %.2f" % [_game.flow.state_name(), _bubble._hold])
 	_t.check("and its caller stops with it", voice.stopped == stopped + 1 and not voice.talking, "stopped %d (was %d)" % [voice.stopped, stopped])
 	_game.presentation.audio = sound
+
+
+func _check_after_hit() -> void:
+	var busy = _game.ctx.screen_busy
+	# The radio has said the trestle before: a new run, with its cards read.
+	_new_run()
+	ClearScreen.cards(_game)
+	_quiet()
+	_game.events.player_hit.emit(1.0, "test")
+	_trestle()
+	if T.plant_active("--plant-no-hit-hold"):
+		busy.step(busy.HIT_S)
+	var early := false
+	var waited := 0.0
+	while not _said(TRESTLE) and waited < LoreRows.CALL_FRESH_S + 1.0:
+		if T.plant_active("--plant-hit-again"):
+			_game.events.player_hit.emit(1.0, "test")
+		await process_frame
+		waited += root.get_process_delta_time()
+		early = early or _bubble.visible and waited < busy.HIT_S * 0.9
+	_t.check("a call right after a hit waits", not early and waited >= busy.HIT_S * 0.9, "up after %.2f s" % waited)
+	_t.check("and speaks once the second is over", _said(TRESTLE) and waited < LoreRows.CALL_FRESH_S,
+		"after %.2f s, bubble '%s'" % [waited, _bubble.text])
