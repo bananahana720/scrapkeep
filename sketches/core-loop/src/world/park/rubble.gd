@@ -4,8 +4,8 @@ extends Node3D
 # and says which of them may be how big. None of them is solid.
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const KIT := "res://assets/models/rubble/%s.glb"
-const WORLD := {"park_pit": "w2", "park_sinkhole": "w2", "park_islands": "w3", "park_crown": "w3"}
 const PAINT := "res://assets/park/rubble.gdshader"
 const STEP_M := 0.0256
 const DEEP_M := 300.0
@@ -60,7 +60,7 @@ func start(map_id: String, threaded: bool) -> void:
 	name = "Rubble"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_path = "res://assets/park/%s/rubble.bin" % map_id
-	_world = WORLD.get(map_id, "w1")
+	_world = ParkDefs.RUBBLE.get(map_id, "w1")
 	if not threaded:
 		_read(_path, _chunks)
 		while _next < _chunks.size():
@@ -177,7 +177,7 @@ func _hang(chunk: Dictionary) -> void:
 
 # How far a block lying on level floor can stand out of it, for every metre of its length.
 static func rise_of(map_id: String, kind: int) -> float:
-	return _model(KIT % MODELS[WORLD.get(map_id, "w1")][kind]).get_aabb().end.y + 0.015
+	return _model(KIT % MODELS[ParkDefs.RUBBLE.get(map_id, "w1")][kind]).get_aabb().end.y + 0.015
 
 
 static var _models := {}

@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 # Call-ins (design-v3/STORY-MAP.md, "Call-ins"): a named caller says one line because of what
 # the player just did, and a late reaction is dropped.
@@ -99,6 +100,7 @@ func _check() -> void:
 	var at := Vector3.ZERO
 	# The run's cold open is a comic beat with a card (check 10): no frame passes here to end it.
 	_game.presentation.flourish.stop_all()
+	ClearScreen.arrived(_game)
 	# The hello waited for that card too (bubble_gives_way_test) and takes the bubble now.
 	_bubble._process(0.1)
 	# 1. The stage's hello has the bubble: a cause now waits for it, and speaks when it is gone.
