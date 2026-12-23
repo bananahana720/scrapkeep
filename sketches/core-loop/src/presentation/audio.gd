@@ -198,6 +198,7 @@ var _babble_asked := {}
 var sound_ready := false
 var _pitch_rng := RandomNumberGenerator.new()
 var cue_log: Array = []
+var _sound_priority := {}
 var cue_log_total: int = 0
 var cue_log_cap: int = LOG_CAP
 var last_play_frame := -1
@@ -418,6 +419,16 @@ func cues_since(mark: int) -> Array:
 func reset_cue_log() -> void:
 	cue_log.clear()
 	cue_log_total = 0
+
+
+## The lane of a cue: "warn", "hits" or "rest" (mix_rows.gd LANES).
+func cue_lane(kind: String, sound: String) -> String:
+	return "rest"
+
+
+## The priority the sound was last started with; before any start, that of the event kind.
+func cue_priority(kind: String, sound: String) -> int:
+	return int(_sound_priority.get(sound, _effective_priority(kind)))
 
 
 func _log_drop(entry: Array) -> void:
@@ -2881,6 +2892,7 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 	var tier := SfxBank.resolve(sound, pitch)
 	db += story_duck_db(kind)
 	var priority := Rows.priority(kind) if priority_override < 0 else priority_override
+	_sound_priority[sound] = priority
 	var telegraph := _is_telegraph(kind, sound)
 	if not telegraph and priority < 2 and bus == "SFX" and sound in MixRows.CROWD_SOUNDS:
 		db += MixRows.crowd_db(_live_sfx_voices(), priority)
@@ -2995,6 +3007,7 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 		return false
 	_sync_spatial_slots()
 	var priority := _effective_priority(kind, priority_override)
+	_sound_priority[sound] = priority
 	var telegraph := _is_telegraph(kind, sound)
 	var is_danger: bool = telegraph or sound in DANGER_SOUNDS
 	var limit := int(VOICE_LIMIT.get(sound, MixRows.VOICE_DEFAULT))
