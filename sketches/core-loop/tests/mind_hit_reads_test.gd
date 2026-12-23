@@ -113,6 +113,7 @@ func _reads() -> void:
 	_put(5.0)
 	var missed := await _blow()
 	_t.eq("a blow on the shut guard rings, says guarded, and nothing more", missed, CLOSED)
+	_t.check("and the tower shows the stop sign", _mod.gloves.get_node("ShutSign").visible)
 	_t.eq("and it wears nothing off the piece", [_plate.wear(), _plate.guard()], [0.0, 0.0])
 	await _seconds(1.0)
 	await _until(_shut_and_ready)
@@ -126,6 +127,7 @@ func _reads() -> void:
 	_mark_is_in_reach()
 	await _mark_waits_for_the_lens()
 	var hit := await _blow()
+	_t.check("and no stop sign on it", not _mod.gloves.get_node("ShutSign").visible)
 	_t.eq("a blow that counts flashes, throws the machine back and has its own sound", hit, COUNTS)
 	var told: float = _mod.clock
 	_mod.clock += Mind.STRUCK_SECONDS

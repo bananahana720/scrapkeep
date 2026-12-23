@@ -773,7 +773,6 @@ func machine_runs() -> bool:
 func machine_blow(result: Dictionary, kind: String) -> Dictionary:
 	var ball: Vector3 = ctx.player.ball_position()
 	if bool(result.get("covered", false)):
-		gloves.clang()
 		return result
 	if not kind in CONTACTS or not _counts(result):
 		return result
@@ -832,12 +831,13 @@ func holds_flash(at: Vector3) -> bool:
 	return off < FLASH_NEAR and (_struck or not guard_open() or _bounce_tick == Engine.get_physics_frames())
 
 
-# A blow that does not count rings and sparks where it met the machine.
+# A blow that does not count rings and sparks where it met the machine, and a stop sign says this way is shut.
 func _on_bounced(enemy: Node3D, kind: String, _punch: float, _plating: float) -> void:
 	if enemy != warden or state != FIGHT or not kind in CONTACTS or just_struck() or clock - _clang_at < CLANG_APART:
 		return
 	_clang_at = clock
 	var ball: Vector3 = ctx.player.ball_position()
+	gloves.refuse(ball)
 	var to := Vector3(warden.global_position.x - ball.x, 0.0, warden.global_position.z - ball.z)
 	ctx.events.world_fact.emit("mind_blocked", ball + to.normalized() * float(ctx.tuning.RADIUS))
 

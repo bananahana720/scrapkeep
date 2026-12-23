@@ -24,6 +24,15 @@ const PARRY_TURN := 14.0
 const PARRY_SETTLE := 22.0
 # Where a glove holds its stop sign.
 const SIGN_AT := Vector3(0.0, 1.7, -0.95)
+# A blow this near a glove was turned away by it, and pushes it back this far.
+const REFUSES_R := 5.0
+const GIVES_WAY := 0.6
+# Where no glove stands the tower shows the sign itself: how far out, how far over the ball, and for how long.
+const SHUT_OUT := 2.7
+const SHUT_OVER := 2.4
+const SHUT_UP := Vector2(3.2, 7.5)
+const SHUT_SCALE := 1.25
+const SHUT_SECONDS := 0.5
 const ARROW_R := 7.0
 const ARROW_BOB := 0.7
 const OFFER_UP := 2.2
@@ -76,6 +85,9 @@ var _slap_stays := 0.0
 var _slap_end := Transform3D.IDENTITY
 var _arm := Vector3.FORWARD
 var _signs: Array[StopSign] = []
+var _striker: Node3D
+var _shut: StopSign
+var _shut_left := 0.0
 
 
 func _init() -> void:
@@ -104,6 +116,11 @@ func _init() -> void:
 	add_child(_from_sides)
 	_from_behind = _arrow(lit)
 	add_child(_from_behind)
+	_shut = StopSign.new()
+	_shut.name = "ShutSign"
+	_shut.visible = false
+	add_child(_shut)
+	_signs.append(_shut)
 
 
 func _process(_delta: float) -> void:
@@ -189,6 +206,9 @@ func _step_slap(hand: Node3D, delta: float) -> void:
 # While the guard is `open`, arrows show every way in; the way behind the last glove is always shown. `cover` names the way they block, `left` how many are left, `lone` the last glove that turns to face the ball.
 func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> void:
 	_clock += delta
+	_striker = null
+	_shut_left = maxf(0.0, _shut_left - delta)
+	_shut.visible = _shut_left > 0.0
 	var ease := 1.0 - exp(-(SETTLE if parry == Vector3.ZERO else PARRY_SETTLE) * delta)
 	var aim := facing if parry == Vector3.ZERO else parry
 	_arm = _arm.rotated(Vector3.UP, clampf(_arm.signed_angle_to(aim, Vector3.UP), -PARRY_TURN * delta, PARRY_TURN * delta))
@@ -202,6 +222,7 @@ func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> voi
 		if not there:
 			continue
 		if slaps:
+			_striker = hand
 			_step_slap(hand, delta)
 			continue
 		var out := _arm if lone else Vector3.RIGHT.rotated(Vector3.UP, TAU * k / maxi(1, left) + _clock * SPIN)
@@ -363,10 +384,28 @@ static func _over_the_sight(at: Vector3, eye: Vector3, ball: Vector3) -> Vector3
 	return at + Vector3.UP * maxf(0.0, near.y + OFFER_OVER - at.y) * close
 
 
-# A blow that met the gloves: they flash and hold.
-func clang() -> void:
-	for stop in _signs:
+# A blow from `ball` that did not count. The glove it met flashes its sign and gives way a little. Where none stands, or
+# the one there is away to strike, the sign shows on the tower over the ball.
+func refuse(ball: Vector3) -> StopSign:
+	var at := ball - global_position
+	var best: Node3D = null
+	for hand in _hands:
+		if hand.visible and hand != _striker and hand.position.distance_to(at) < REFUSES_R \
+				and (best == null or hand.position.distance_to(at) < best.position.distance_to(at)):
+			best = hand
+	if best != null:
+		best.position -= best.position.slide(Vector3.UP).normalized() * GIVES_WAY
+		var stop: StopSign = best.get_node("StopSign")
 		stop.refuse()
+		return stop
+	var out := at.slide(Vector3.UP)
+	out = out.normalized() if out.length() > 0.1 else Vector3.FORWARD
+	_shut.transform = Transform3D(Basis.looking_at(out, Vector3.UP).scaled(Vector3.ONE * SHUT_SCALE),
+		out * SHUT_OUT + Vector3.UP * clampf(at.y + SHUT_OVER, SHUT_UP.x, SHUT_UP.y))
+	_shut.visible = true
+	_shut_left = SHUT_SECONDS
+	_shut.refuse()
+	return _shut
 
 
 # The glove nearest the blow leaves for good.
