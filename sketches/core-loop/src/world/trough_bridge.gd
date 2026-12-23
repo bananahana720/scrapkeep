@@ -386,6 +386,9 @@ func step(delta: float, ride: TroughRide) -> void:
 			var on := _pieces[hoop.node.get_meta("piece")]
 			hoop.node.transform = on.moved() * _lifted(hoop.from)
 			hoop.node.visible = on.node.visible
+			# It has gone with its half and never flies on its own.
+			if not on.node.visible:
+				hoop.at_s = INF
 		else:
 			_fly(hoop, GRAVITY)
 	for splinter in _splinters:
