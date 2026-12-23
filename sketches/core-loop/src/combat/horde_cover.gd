@@ -73,8 +73,7 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 			var laid: bool = apart != null and (piece == apart or apart.is_ancestor_of(piece))
 			if aside and not laid:
 				continue
-			# A laid down plate fades at the lens too, beside the line to the ball.
-			_consider(piece, eye, ball, toward, distance, radius, seen, ModelKit.LENS_FADE.y if laid else 0.0)
+			_consider(piece, eye, ball, toward, distance, radius, seen)
 	for part in hulls:
 		_consider(part, eye, ball, toward, distance, radius, seen)
 	clear()
@@ -82,18 +81,24 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 
 
 func _consider(part: GeometryInstance3D, eye: Vector3, ball: Vector3, toward: Vector3, distance: float,
-		radius: float, seen: Dictionary[int, bool], at_lens := 0.0) -> void:
+		radius: float, seen: Dictionary[int, bool]) -> void:
 	if seen.has(part.get_instance_id()):
 		return
 	if part.layers == 0 or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
 		return
 	var box := part.global_transform * part.get_aabb()
-	if not (at_lens > 0.0 and box.grow(at_lens).has_point(eye)) and not _crosses(part, box, eye, ball, toward, distance, radius):
+	if not _at_lens(box, eye) and not _crosses(part, box, eye, ball, toward, distance, radius):
 		return
 	if _paint(part):
 		var id := part.get_instance_id()
 		_open.erase(id)
 		seen[id] = part.material_override != null or part is MultiMeshInstance3D
+
+
+# The coat fades what is this near to the lens, beside the line to the ball too. It goes on where that fade
+# still shows everything, so a part that then crosses the line does not change all at once.
+func _at_lens(box: AABB, eye: Vector3) -> bool:
+	return eye.clamp(box.position, box.end).distance_squared_to(eye) < ModelKit.LENS_FADE.y * ModelKit.LENS_FADE.y
 
 
 # Does it lie on the line from the ball to the lens?

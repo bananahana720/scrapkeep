@@ -3,6 +3,7 @@ extends SceneTree
 # A machine between lens and ball is cut open round the ball in a fight of any size, through the running game.
 # Plant: -- --plant=crowd (only the crowd list is handed over, which is empty in a small fight)
 # or --plant=apart (a part laid down far from its machine is not reported)
+# or --plant=lens (a part gets the coat only on the line to the ball, not at the lens)
 # or --plant=paint (the coat loses the glow mask and the layers over the paint).
 
 const T := preload("res://tests/support/t.gd")
@@ -23,6 +24,12 @@ var _others: Array[Enemy] = []
 class CrowdOnly extends Cover:
 	func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: Array = []) -> void:
 		super.present(bodies if bodies.size() > 8 else [], eye, ball, radius, hulls)
+
+
+# Knows only the line to the ball.
+class LineOnly extends Cover:
+	func _at_lens(_box: AABB, _eye: Vector3) -> bool:
+		return false
 
 
 func _initialize() -> void:
@@ -116,6 +123,7 @@ func _run() -> void:
 	_before = null
 	for kind: String in ["ramp_flipper", "pit_jaw"]:
 		_apart(kind)
+	_past_the_lens()
 	quit(_t.verdict())
 
 
@@ -149,6 +157,59 @@ func _apart(kind: String) -> void:
 	_t.check("%s: it opens at the lens too" % kind, cover.covers(part))
 	cover.clear()
 	body.queue_free()
+
+
+# A large hull and a hammer pass close to the lens, across the line to the ball and out again.
+func _past_the_lens() -> void:
+	var ball: Vector3 = _game.player.shown_position()
+	var eye := ball + Vector3(0, 0, 14)
+	var hull := MeshInstance3D.new()
+	hull.mesh = BoxMesh.new()
+	hull.mesh.size = Vector3(4, 4, 1)
+	hull.material_override = StandardMaterial3D.new()
+	root.add_child(hull)
+	var hammer := _spawn("miniboss", Vector3(60, 2, 0))
+	for off: float in [3.7, 3.0]:
+		_pass_by("hull %.1f m off" % off, hull, [hull], off, eye, ball)
+		_pass_by("hammer %.1f m off" % off, hammer, hammer.hull_parts().filter(func(part): return is_instance_valid(part) and part is MeshInstance3D and part.is_visible_in_tree()), off, eye, ball)
+	hull.queue_free()
+	hammer.queue_free()
+
+
+func _pass_by(who: String, mover: Node3D, parts: Array, off: float, eye: Vector3, ball: Vector3) -> void:
+	var cover: Cover = LineOnly.new() if T.plant_active("--plant=lens") else Cover.new()
+	mover.global_position = eye
+	var front := -INF
+	for part: MeshInstance3D in parts:
+		front = maxf(front, (part.global_transform * part.get_aabb()).end.z - eye.z)
+	var last := {}
+	var most := 0.0
+	var least := 1.0
+	for i in 301:
+		# 6 m/s at 60 pictures a second.
+		mover.global_position = eye + Vector3(-15.0 + 0.1 * i, 0, -off - front)
+		cover.present([mover] if mover is Enemy else [], eye, ball, 1.05, [] if mover is Enemy else parts)
+		for part: MeshInstance3D in parts:
+			var kept := _kept(part, eye) if cover.covers(part) else PackedFloat32Array()
+			for at in 64:
+				var now := kept[at] if not kept.is_empty() else 1.0
+				most = maxf(most, absf(now - last.get([part, at], now)))
+				least = minf(least, now)
+				last[[part, at]] = now
+	_t.check("%s: no spot changes by more than a fifth in one picture" % who, most <= 0.2 and least < 0.8, "most %.2f, least kept %.2f" % [most, least])
+	_t.check("%s: once past, it is whole again" % who, parts.all(func(part): return not cover.covers(part)))
+	cover.clear()
+
+
+# What the coat's fade at the lens leaves of 64 spots on the side of its box towards the lens.
+# The hole round the ball is not in it: its soft rim wanders over the part by design.
+func _kept(part: MeshInstance3D, eye: Vector3) -> PackedFloat32Array:
+	var box := part.global_transform * part.get_aabb()
+	var out := PackedFloat32Array()
+	for i in 64:
+		var at := box.position + box.size * Vector3((i % 8) / 7.0, floorf(i / 8.0) / 7.0, 1.0)
+		out.append(smoothstep(ModelKit.LENS_FADE.x, ModelKit.LENS_FADE.y, at.distance_to(eye)))
+	return out
 
 
 func _passes(from: Material) -> int:
