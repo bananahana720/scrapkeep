@@ -338,6 +338,11 @@ func prepare_frame() -> void:
 func prepare_reap() -> void:
 	set_process(false)
 	_queue.clear()
+	# A row's own models join the tree a slice at a time: free the ones still waiting.
+	for piece: Piece in _pieces.values():
+		for node in [piece.visual, piece.remains]:
+			if node != null and is_instance_valid(node) and node.get_parent() == null:
+				node.queue_free()
 	_pieces.clear()
 	_order.clear()
 	_grid.clear()
