@@ -46,7 +46,8 @@ func _run() -> void:
 	_flutters()
 	_torn_at_once()
 	_over_the_drop()
-	await _in_the_game()
+	var ended = await _in_the_game()
+	t.eq("the part in the game ran to its end", ended, true)
 	WardenMusic.reset_for_tests()
 	quit(t.verdict())
 
@@ -191,7 +192,7 @@ func _over_the_drop() -> void:
 
 
 # The number on its way from the Warden's driver to the band, in the real Game.
-func _in_the_game() -> void:
+func _in_the_game() -> bool:
 	WardenMusic.stand_in = {"spillway": WardenMusic.row("spillway").merged({"climb": WardenMusic.WHEEL})}
 	var game := Game.new()
 	game.test_mode = true
@@ -206,6 +207,8 @@ func _in_the_game() -> void:
 	audio.set_process(false)
 	var guard := Guard.new()
 	root.add_child(guard)
+	audio.advance_music(4096)
+	t.check("the game loads the park's recorded band", audio.ace_ready() and audio.ace.manifest.get("theme") == "spillway", audio.ace_missing)
 	audio.ace.start_level(audio.ace.clock, true)
 	game.flow.warden = guard
 	if t.check("the recorded band plays the fight", audio.ace_playing() and audio.ace.mode == "warden", audio.ace.mode):
@@ -225,3 +228,4 @@ func _in_the_game() -> void:
 	guard.free()
 	game.queue_free()
 	await process_frame
+	return true
