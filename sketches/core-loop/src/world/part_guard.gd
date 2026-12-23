@@ -9,6 +9,8 @@ const GuardRows := preload("res://src/world/guard_rows.gd")
 const Hunts := preload("res://src/build/hunts.gd")
 const Parts := preload("res://src/build/parts.gd")
 const PairSeat := preload("res://src/build/pair_seat.gd")
+const PairLoop := preload("res://src/world/pair_loop.gd")
+const Hitscan := preload("res://src/combat/hitscan.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
 const WAKE_M := 260.0
@@ -47,6 +49,7 @@ var _row := {}
 var _post := Vector3.ZERO
 var _draw := false
 var _view: MeshInstance3D
+var _loop: PairLoop
 var _from := Vector3.ZERO
 var _fall_speed := 0.0
 var _flown := 0.0
@@ -87,6 +90,8 @@ func _physics_process(delta: float) -> void:
 				_wear_at(ball)
 				_last_at = _view.global_position
 				_show_its_trick()
+				if _loop != null:
+					_loop.follow(delta, ball.distance_to(guard.global_position), _ctx.player.state.velocity, _ctx.flow.big_fight_on(), _half_in_view)
 		FALLEN:
 			_fall(delta)
 			if ball.distance_to(_view.global_position) < REACH_M:
@@ -131,6 +136,20 @@ func _dress() -> void:
 	_view.add_to_group(Augments.WORN_GROUP)
 	guard.set_meta(Augments.WORN, [_view])
 	_last_at = _view.global_position
+	_loop = null
+	if _draw and Hunts.pair_of(part_id) != "":
+		_loop = PairLoop.new()
+		_view.add_child(_loop)
+		_loop.trace(Hunts.outline(Hunts.pair_of(part_id)), Hunts.side_of(part_id))
+
+
+# The half the ball has a hole for, on the screen and with no rock in between.
+func _half_in_view() -> bool:
+	var eye := get_viewport().get_camera_3d()
+	if Hunts.missing(Hunts.pair_of(part_id), _ctx.run.parts) != part_id or eye == null or not eye.is_position_in_frustum(_last_at):
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(eye.global_position, _last_at, Hitscan.WORLD)
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
 func _wear_at(ball: Vector3) -> void:
@@ -179,6 +198,9 @@ func _come_off() -> void:
 		return
 	state = FALLEN
 	_fall_speed = 0.0
+	if is_instance_valid(_loop):
+		_loop.queue_free()
+	_loop = null
 	if not is_instance_valid(_view):
 		_view = PairSeat.loose_view(part_id)
 		add_child(_view)

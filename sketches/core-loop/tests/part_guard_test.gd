@@ -139,7 +139,13 @@ class FakeGiven:
 		ids.append(id)
 
 
+class FakeFlow:
+	func big_fight_on() -> bool:
+		return false
+
+
 class FakeCtx:
+	var flow := FakeFlow.new()
 	var given := FakeGiven.new()
 	var terrain := FakeGround.new()
 	var events := FakeEvents.new()
