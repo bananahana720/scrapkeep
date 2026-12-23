@@ -40,7 +40,8 @@ const FURLED := 0.07
 const DISC_TOP := 0.55
 # The model's wheel turns round this axle, in front of the stand it is on. All in the model's own metres.
 const AXLE := Vector3(0.0, 2.95, 0.58)
-const WHEEL_FROM_Z := 0.45
+# The base plate of the stand reaches to 0.46, the wheel begins at 0.48.
+const WHEEL_FROM_Z := 0.47
 const LIE_AT := Vector3(0.0, 0.14, 2.2)
 const LIE_S := 0.7
 
@@ -107,7 +108,7 @@ func is_over() -> bool:
 	return _over
 
 
-# How far the wheel has come down, 0 on its stand and 1 flat on the ground: no hit counts here any more.
+# How far the wheel has come down, 0 on its stand and 1 flat on the ground with its handle up: no hit counts here any more.
 func wheel_down() -> float:
 	return _lie
 
@@ -402,7 +403,7 @@ func _move_pieces(delta: float) -> void:
 		# It turns slowly while it still takes a hit, and stands still when it does not.
 		_turn = fposmod(_turn + delta * (RAISE_TURN if moving else IDLE_TURN if can_raise() else 0.0), TAU)
 	var fallen := _lie * _lie
-	_wheel.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5 * fallen) * Basis(Vector3.BACK, _turn), AXLE.lerp(LIE_AT, fallen))
+	_wheel.transform = Transform3D(Basis(Vector3.LEFT, PI * 0.5 * fallen) * Basis(Vector3.BACK, _turn), AXLE.lerp(LIE_AT, fallen))
 
 
 # "rise" lifts a piece until its foot is at "high". "unfurl" lifts a rolled cloth by its upper edge, then lets it fall open.
