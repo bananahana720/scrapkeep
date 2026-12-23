@@ -22,6 +22,7 @@ const PALM_M := 4.0
 # A ball that flies at a cup from outside, and where it meets the ribs: so far from the cup's middle and above its foot.
 const FLIGHT := 25.0
 const FLIGHT_FROM_M := 11.0
+const RIM_SIDES := 16
 const RIM_AT := Vector2(5.6, 2.6)
 # So high the road lifts a ball that comes to it at 26 m/s.
 const LIFT_M := 2.0
@@ -99,7 +100,7 @@ func _touches(at: Vector3, radius: float) -> Array:
 	_probe.radius = radius
 	_query.collision_mask = 1
 	_query.transform = Transform3D(Basis.IDENTITY, at)
-	return _game.get_world_3d().direct_space_state.intersect_shape(_query, 8).map(func(found): return found.collider)
+	return _game.get_world_3d().direct_space_state.intersect_shape(_query, 32).map(func(found): return found.collider)
 
 
 func _piece(part: String) -> MeshInstance3D:
@@ -148,9 +149,11 @@ func _cups() -> void:
 	_t.check("the fight leaves the cups as they are painted", not null in paint and cups.map(func(cup): return cup.get_surface_override_material(0)) == paint)
 
 
-# A ball flies at an empty cup from eight sides. It may bounce or drop, but it never comes through.
+# A ball flies at an empty cup from sixteen sides, at its ribs and between them. It may bounce or drop, but it never comes through.
 func _rim() -> void:
 	await _park()
+	# A ball this near would wake him, and he would hop onto this very cup.
+	_game.flow.hold_warden()
 	_alone()
 	var normal := Engine.physics_ticks_per_second
 	var post: Array = _game.flow.warden.spec.path[1]
@@ -160,8 +163,8 @@ func _rim() -> void:
 		Engine.physics_ticks_per_second = hz
 		var through := []
 		var met := 0
-		for k in 8:
-			var way := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8.0 + 0.2)
+		for k in RIM_SIDES:
+			var way := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / RIM_SIDES + 0.2)
 			var seconds := (FLIGHT_FROM_M - RIM_AT.x) / FLIGHT
 			var g: float = _game.ctx.tuning.f("gravity")
 			var from := cup.global_position - way * FLIGHT_FROM_M + Vector3.UP * RIM_AT.y
@@ -174,9 +177,10 @@ func _rim() -> void:
 				slowest = minf(slowest, _game.player.state.velocity.dot(way))
 			met += int(slowest < FLIGHT * 0.5)
 			if far > 0.0:
-				through.append("%d deg came %.1f m past the middle" % [k * 45, far])
-		_t.check("an empty cup throws a flying ball off, %d Hz" % hz, met == 8 and through.is_empty(), "%d of 8 stopped; %s" % [met, "; ".join(through)])
+				through.append("%d deg came %.1f m past the middle" % [k * 360 / RIM_SIDES, far])
+		_t.check("an empty cup throws a flying ball off, %d Hz" % hz, met == RIM_SIDES and through.is_empty(), "%d of 16 stopped; %s" % [met, "; ".join(through)])
 	Engine.physics_ticks_per_second = normal
+	_t.check("(premise) he never came near that cup", not _game.flow.engaged() and _game.flow.warden.global_position.distance_to(cup.global_position) > 30.0)
 
 
 # The hand flies off while a ball is in his cup. The ball goes on as it was, and only then the cup closes.
