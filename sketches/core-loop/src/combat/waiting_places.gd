@@ -14,6 +14,8 @@ const FreeGround := preload("res://src/combat/free_ground.gd")
 
 # The least distance between two walking machines, and from a heavy one to any other.
 const APART_M := 5.0
+# The ring most of them wait on.
+const NEAREST_M := PackPressure.WAIT_M + 0.5
 const HEAVY_APART_M := 7.0
 # A second ring this much further out takes whoever finds the first one full, or this much further
 # in where that would be past holding distance. Two ordinary machines on rings a step apart are clear
@@ -55,11 +57,13 @@ static var _refused := {}
 static var _out := {}
 static var _free := {}
 static var _leaving := {}
+static var _moves_up := false
 
 
 static func _reset() -> void:
 	_free = {}
 	_leaving = {}
+	_moves_up = false
 	_held = {}
 	_refused = {}
 	_out = {}
@@ -67,6 +71,12 @@ static func _reset() -> void:
 
 static func forget() -> void:
 	_reset()
+
+
+# Whether one that waits on the outer ring takes a place further in as soon as one is free. Its blow may not
+# reach the ball from out there, so in a fight with few turns it would never get one.
+static func let_move_up(on: bool) -> void:
+	_moves_up = on
 
 
 # Ground that nobody waits on, in a fight or out of one, until the same `name` is given an empty shape. Give
@@ -205,6 +215,11 @@ static func place(unit: Node3D, ball: Vector3, near: float) -> Vector3:
 			mine.look = frame + every
 			var under := _under(unit, ball)
 			good = under == INF or _reachable(unit, ball, under, _point(ball, mine.yaw, mine.far), mine.wade)
+			if good and _moves_up and float(mine.far) > near and under != INF:
+				_held.erase(id)
+				if not _take_place(unit, ball, [near], under):
+					_held[id] = mine
+				mine = _held[id]
 		if good:
 			mine.frame = frame
 			return _point(ball, mine.yaw + _sway(unit, mine.far, frame), mine.far)
@@ -214,24 +229,32 @@ static func place(unit: Node3D, ball: Vector3, near: float) -> Vector3:
 	var floor_y := _under(unit, ball)
 	if floor_y == INF:
 		return Vector3.INF
+	var out := near + RING_STEP_M
+	var second := out if out <= PackPressure.HOLD_M else minf(near, PackPressure.WAIT_M + 0.5)
+	if _take_place(unit, ball, [near, second], floor_y):
+		return _point(ball, _held[id].yaw + _sway(unit, _held[id].far, frame), _held[id].far)
+	_refused[id] = frame + every
+	return Vector3.INF
+
+
+# Gives a unit the first free place on these rings, a dry one if there is any. False when there is none.
+static func _take_place(unit: Node3D, ball: Vector3, rings: Array, floor_y: float) -> bool:
+	var frame := Engine.get_physics_frames()
 	var heavy := String(Roster.row(String(unit.kind)).get("chassis", "")) == "heavy"
 	var apart := HEAVY_APART_M if heavy else APART_M
 	var own := atan2(unit.global_position.x - ball.x, unit.global_position.z - ball.z)
-	var out := near + RING_STEP_M
-	var second := out if out <= PackPressure.HOLD_M else minf(near, PackPressure.WAIT_M + 0.5)
 	for wade: bool in [false, true]:
-		for far: float in [near, second]:
+		for far: float in rings:
 			# The free bearing nearest to where it stands, so nobody crosses the ring for a place.
 			for step in range(0, BEARINGS + 1):
 				var yaw := own + ceilf(step * 0.5) * (1.0 if step % 2 else -1.0) * TAU / BEARINGS
 				if _clear_of_others(ball, yaw, far, apart) and _clear_of_exit(ball, yaw, far) \
 						and _off_free_ground(unit, ball, yaw, far, CLEAR_M) \
 						and _reachable(unit, ball, floor_y, _point(ball, yaw, far), wade):
-					_held[id] = {"unit": unit, "yaw": yaw, "far": far, "apart": apart, "wade": wade,
-						"frame": frame, "look": frame + every}
-					return _point(ball, yaw + _sway(unit, far, frame), far)
-	_refused[id] = frame + every
-	return Vector3.INF
+					_held[unit.get_instance_id()] = {"unit": unit, "yaw": yaw, "far": far, "apart": apart, "wade": wade,
+						"frame": frame, "look": frame + ceili(RECHECK_S * Engine.physics_ticks_per_second)}
+					return true
+	return false
 
 
 static func _point(ball: Vector3, yaw: float, far: float) -> Vector3:

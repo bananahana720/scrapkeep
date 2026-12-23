@@ -6,6 +6,7 @@ const LandingBook := preload("res://src/combat/landing_book.gd")
 const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 const FightRoom := preload("res://src/combat/fight_room.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
+const Roster := preload("res://src/combat/roster.gd")
 
 const START := 6
 const PER_HEFT_CLASS := 1
@@ -249,7 +250,7 @@ static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 
 static func _ask_slow(unit: Node, tree: SceneTree, lead: float) -> bool:
 	if LandingBook.entry_of(unit).is_empty():
-		if LandingBook.in_exit((unit as Node3D).global_position):
+		if LandingBook.in_exit((unit as Node3D).global_position) and not _stands_fast(unit):
 			withdraw(unit)
 			return false
 		_queue(unit)
@@ -263,6 +264,13 @@ static func _ask_slow(unit: Node, tree: SceneTree, lead: float) -> bool:
 	unit.add_to_group(ATTACKING)
 	_stamp(unit, tree)
 	return true
+
+
+# One that cannot walk cannot clear the ball's way out either. In a fight with few turns it strikes from there.
+static func _stands_fast(unit: Node) -> bool:
+	var pace = unit.get("walk_speed")
+	return FightRoom.limited() and String(Roster.row(String(unit.get("kind"))).get("chassis", "")) == "emplacement" \
+		and (pace == null or float(pace) <= 0.0)
 
 
 static func _slow_cap(unit: Node) -> int:

@@ -49,6 +49,7 @@ static func _reset() -> void:
 static func watch(ball: Vector3, warden, crowd: Dictionary) -> void:
 	var rule := crowd if warden != null else {}
 	_few = int(rule.get("attackers", 0))
+	WaitingPlaces.let_move_up(_few > 0)
 	if _few <= 0:
 		_line.clear()
 	_see_opening(warden)
@@ -99,6 +100,12 @@ static func opening() -> bool:
 # Whether the fight has a limit of its own.
 static func limited() -> bool:
 	return _few > 0
+
+
+# How near a machine's reach has to bring it before it need not walk in: `usual`, or in a fight with a limit of its
+# own the nearest waiting place, so that nobody waits just outside its own reach.
+static func waits_within(usual: float) -> float:
+	return WaitingPlaces.NEAREST_M if limited() else usual
 
 
 # How many small machines may strike at once out of the `usual` number.
