@@ -11,6 +11,7 @@ import { REPO_ROOT, isMain } from "../lib/cli.mjs";
 import { gitLines } from "../lib/git.mjs";
 import { loadPrivateWords, scanCommits } from "../lib/private-words.mjs";
 import { NOT_COMPLETE } from "../load-check.mjs";
+import { lostAssets } from "../merge-lost-assets.mjs";
 
 const root = REPO_ROOT;
 const ZERO_SHA = "0000000000000000000000000000000000000000";
@@ -105,6 +106,15 @@ export function checkPushedPrivate(
   );
   errLog("pushed commit and commit the clean files there. A pushed commit cannot be taken back.");
   return false;
+}
+
+// quirk: a notice and no stop, because a merge often takes one side's model on purpose.
+export function noticeLostAssets(revisions, { cwd = root, errLog = console.error } = {}) {
+  try {
+    for (const line of lostAssets(revisions, { cwd })) errLog(`pre-push[assets]: ${line}`);
+  } catch (error) {
+    errLog(`pre-push[assets]: the merges were not read: ${error.message}`);
+  }
 }
 
 export function checkPushedIdentity(revisions, { cwd = root, errLog = console.error } = {}) {
@@ -355,6 +365,7 @@ if (isMain(import.meta.url)) {
     plan.scripts = plan.scripts.filter((file) => written.has(file));
     const named = checkPushedIdentity(unpublished);
     const clean = checkPushedPrivate(unpublished);
+    noticeLostAssets(unpublished);
     const checked = executeHookPlan(plan);
     const ok = named && clean && checked.ok;
     const ranLabels = [...(unpublished.length ? ["private"] : []), ...checked.ranLabels];

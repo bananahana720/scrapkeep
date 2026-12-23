@@ -3,10 +3,10 @@ import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import { gitLines, gitOptional } from "./lib/git.mjs";
 
 const SKETCH = "sketches/core-loop";
-const ASSETS = `${SKETCH}/assets`;
+export const ASSETS = `${SKETCH}/assets`;
 const REGISTRY = `${ASSETS}/registry.json`;
 // quirk: the kinds tests/asset_registry_test.gd reads; the two have to agree.
-const LISTED_KINDS = /\.(?:glb|png|jpe?g|webp|hdr)$/i;
+export const LISTED_KINDS = /\.(?:glb|png|jpe?g|webp|hdr)$/i;
 
 export const NO_ROW = `has no row in the asset list: add one to a file in ${ASSETS}/registry.d (copy a neighbour's), run python3 ${SKETCH}/tools/fold_registry.py and commit both`;
 
