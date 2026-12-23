@@ -7315,6 +7315,17 @@
    "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
   },
   {
+   "id": "tractor_seat",
+   "path": "res://assets/models/camp/tractor_seat.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/wish_thing.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/tractor_seat.py",
+    "note": "Built from plain geometry by the script: an iron tractor seat with slots side by side, a high back and hollows for the legs."
+   }
+  },
+  {
    "id": "cannon_launcher_body",
    "path": "res://assets/models/cannon_launcher_body.glb",
    "class": "landmark",
@@ -16010,21 +16021,25 @@
     "recipe": "tools/blender/park/dam_dressing.py",
     "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
    },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The drape, its perimeter skirt on the north/side edges, the straight concrete south abutment wall with its deck extension, and the wall's -col trimesh are four primitives; the landform class allows one draw.",
    "bounds": {
     "min": [
      -12,
-     -1.9573,
+     -3.25,
      -8
     ],
     "max": [
      12,
-     2.0239,
-     8
+     1.91,
+     10.3
     ],
     "size": [
      24,
-     3.9812,
-     16
+     5.16,
+     18.3
     ]
    }
   },
@@ -16041,18 +16056,18 @@
    "bounds": {
     "min": [
      -12,
-     -1.9013,
+     -1.9063,
      -8
     ],
     "max": [
      12,
-     1.9551,
-     8
+     1.555,
+     6
     ],
     "size": [
      24,
-     3.8564,
-     16
+     3.4613,
+     14
     ]
    }
   },
@@ -16068,19 +16083,19 @@
    },
    "bounds": {
     "min": [
-     -10.8425,
-     -1.8555,
-     -7.921
+     -11.3117,
+     -1.9515,
+     -7.9759
     ],
     "max": [
-     11.3171,
-     1.9255,
-     7.5421
+     11.7942,
+     1.5357,
+     5.914
     ],
     "size": [
-     22.1596,
-     3.781,
-     15.4631
+     23.1059,
+     3.4872,
+     13.8899
     ]
    }
   },
@@ -16094,20 +16109,24 @@
     "recipe": "tools/blender/park/dam_dressing.py",
     "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
    },
+   "exception": {
+    "draws": 2
+   },
+   "exception_why": "The drape and its perimeter concrete skirt diving below ground are two primitives, so the drape's flush contract reads without the skirt; the landform class allows one draw.",
    "bounds": {
     "min": [
      -3,
-     -17.1725,
+     -18.4125,
      -40
     ],
     "max": [
      3,
-     30.1497,
+     19.5256,
      40
     ],
     "size": [
      6,
-     47.3222,
+     37.9381,
      80
     ]
    }
@@ -16124,19 +16143,19 @@
    },
    "bounds": {
     "min": [
-     -1.5,
-     -12.7469,
-     -37.04
+     1,
+     11.0511,
+     -28
     ],
     "max": [
      2,
-     28.0273,
-     35.54
+     15.2098,
+     -20.4
     ],
     "size": [
-     3.5,
-     40.7742,
-     72.58
+     1,
+     4.1587,
+     7.6
     ]
    }
   },
@@ -16152,19 +16171,19 @@
    },
    "bounds": {
     "min": [
-     -2.9606,
-     -16.957,
-     -39.1265
+     -2.908,
+     -16.9952,
+     -39.8707
     ],
     "max": [
-     2.9813,
-     29.8189,
-     39.8493
+     2.9529,
+     17.4322,
+     39.588
     ],
     "size": [
-     5.9419,
-     46.7759,
-     78.9758
+     5.8609,
+     34.4274,
+     79.4587
     ]
    }
   },
@@ -17382,13 +17401,13 @@
     ],
     "max": [
      54,
-     35.9999,
-     28.4118
+     36.8605,
+     26.75
     ],
     "size": [
      108,
-     38.9594,
-     53.4118
+     39.82,
+     51.75
     ]
    }
   },
@@ -22296,6 +22315,28 @@
    }
   },
   {
+   "id": "glove_bench_a_leather_glove.png",
+   "path": "res://assets/models/park/props/crown/glove_bench_a_leather_glove.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/park/props/crown/glove_bench_a.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/park/props/crown.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "glove_bench_a_leather_glove_palm.png",
+   "path": "res://assets/models/park/props/crown/glove_bench_a_leather_glove_palm.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/park/props/crown/glove_bench_a.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/park/props/crown.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
    "id": "dprop_crown_glove_bench_a_lod1",
    "path": "res://assets/models/park/props/crown/glove_bench_a_lod1.glb",
    "class": "dress_prop",
@@ -22349,6 +22390,28 @@
      0.5336,
      0.4383
     ]
+   }
+  },
+  {
+   "id": "glove_bench_a_oak_end_grain.png",
+   "path": "res://assets/models/park/props/crown/glove_bench_a_oak_end_grain.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/park/props/crown/glove_bench_a.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/park/props/crown.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
+   }
+  },
+  {
+   "id": "glove_bench_a_oak_wood.png",
+   "path": "res://assets/models/park/props/crown/glove_bench_a_oak_wood.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "embedded in res://assets/models/park/props/crown/glove_bench_a.glb; unpacked by Godot's import",
+   "provenance": {
+    "recipe": "tools/blender/park/props/crown.py",
+    "note": "Godot unpacks this picture during the import of the model. It is no delivery of its own."
    }
   },
   {
@@ -53620,11 +53683,11 @@
    },
    "ships": true,
    "size_m": [
-    0.86,
+    0.92,
     9.08,
-    2.51
+    2.69
    ],
-   "tris": 1408
+   "tris": 1604
   },
   {
    "class": "prop",
@@ -53643,11 +53706,11 @@
    },
    "ships": true,
    "size_m": [
-    1.15,
+    1.31,
     1.16,
-    8.89
+    9.06
    ],
-   "tris": 746
+   "tris": 942
   },
   {
    "class": "park_large",
@@ -69512,6 +69575,10 @@
   "geyser_launcher_drum",
   "geyser_launcher_fittings",
   "geyser_launcher_grate",
+  "glove_bench_a_leather_glove.png",
+  "glove_bench_a_leather_glove_palm.png",
+  "glove_bench_a_oak_end_grain.png",
+  "glove_bench_a_oak_wood.png",
   "granite_plain.webp",
   "granite_plain_n.webp",
   "granite_tops.webp",
@@ -70938,6 +71005,7 @@
   "trace_wall_split_normal.png",
   "trace_wall_split_surface.png",
   "trace_washer",
+  "tractor_seat",
   "trail_any_downbeat",
   "trail_atlas.png",
   "trail_cannon_recital",

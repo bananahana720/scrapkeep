@@ -1005,6 +1005,15 @@ func crew_figure(class_id: String) -> Node3D:
 	return _crew.get(class_id)
 
 
+# Gives one of them a seat elsewhere in the yard, or without one their own at the table again.
+func seat_crew(class_id: String, at = null) -> void:
+	var figure: Node3D = _crew.get(class_id)
+	if figure == null:
+		return
+	figure.transform = at if at != null else yard.seat(class_id, int(figure.get_meta("crew_index")))
+	(_zones["crew_" + class_id]["area"] as Area3D).global_position = figure.global_position
+
+
 func _build_figure(def, index: int) -> Node3D:
 	var id := String(def.id)
 	var holder := Node3D.new()
