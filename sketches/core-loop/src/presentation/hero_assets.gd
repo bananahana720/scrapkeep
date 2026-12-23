@@ -1010,6 +1010,7 @@ func _steer_pod(rec: Dictionary, player, delta: float) -> void:
 	var craft := pod.get_node_or_null(CraftBall.NODE_NAME)
 	if craft != null:
 		craft.held_at = kit.anchor if kit.get("hooked") == true else Vector3.INF
+		craft.lookout = ctx.get("spawner") if ctx != null else null
 	if kit.get("hooked") == true:
 		steer_fairlead(pod, kit.anchor, delta, carriage)
 	else:

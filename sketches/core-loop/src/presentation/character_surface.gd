@@ -1,13 +1,14 @@
 extends RefCounted
 
-# Dresses a model whose surfaces are named fur, gear, eye and lens with the shared character shaders.
+# Dresses a model whose surfaces are named fur, gear, eye, glow and lens with the shared character shaders.
 # Fur is grown here from the skin the model carries: one surface with LAYERS copies, layer height in UV2.
 
 const FUR := preload("res://assets/shaders/character_fur.gdshader")
 const GEAR := preload("res://assets/shaders/character_gear.gdshader")
 const EYE := preload("res://assets/shaders/character_eye.gdshader")
 const LENS := preload("res://assets/shaders/character_lens.gdshader")
-const SHADERS: Array[Shader] = [FUR, GEAR, EYE, LENS]
+const GLOW := preload("res://assets/shaders/character_glow.gdshader")
+const SHADERS: Array[Shader] = [FUR, GEAR, EYE, LENS, GLOW]
 const LAYERS := 15
 
 static var _grown := {}
@@ -58,6 +59,8 @@ static func _material(kind: String, art: Dictionary, look: Dictionary, metres: f
 			mat.set_shader_parameter("gear_orm", art.gear_m)
 		"eye":
 			mat.shader = EYE
+		"glow":
+			mat.shader = GLOW
 		_:
 			mat.shader = LENS
 	for key in look.get(kind, {}):

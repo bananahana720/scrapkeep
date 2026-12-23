@@ -23,7 +23,8 @@ OLD, OUT = ARGS[:2]
 SIZE = int(ARGS[2]) if len(ARGS) > 2 else 1024
 STEM = os.path.splitext(OUT)[0]
 T0 = time.time()
-FACES = body.FACES + ["aperture_iris"]  # the game asks this pilot for one more
+# The game asks this pilot for one face more. The last five are for craft_mood.gd, which moves ears and scarf.
+FACES = body.FACES + ["aperture_iris", "ears_flat", "ear_tilt_l", "ear_tilt_r", "tails_fly", "tails_swing"]
 
 
 def say(*a):
@@ -34,7 +35,7 @@ RIG = body.Rig(OLD)
 AT = RIG.at
 HEAD_SIZE = 1.60
 ENAMEL, GREEN, STEEL, DARK, BLADE, RUBBER, REPAIR, WELD, PIT, EDGE = range(1, 11)
-gear, fur, eyes = [], [], []
+gear, fur, eyes, glow = [], [], [], []
 
 # ---------------------------------------------------------------- keeping parts
 
@@ -118,8 +119,8 @@ drum = body.lathe("drum", (0, 0, 0), AHEAD, rows([(0.105, REAR - 0.028), (0.180,
                                                   (DRUM_R, 0.095), (0.250, 0.110), (0.230, 0.112)], 0.030), 52)
 put(drum.data, drum_dents(clay.points(drum.data)))
 keep_head(drum, ENAMEL)
-# the back: a square door in the same white, hinged on its left, shut by one upright bar with a lever. Nothing round, no
-# dark middle: from behind, a ring looks like a second eye.
+# the back: a square door in the same white, hinged on its left, with one upright lamp from edge to edge. Nothing round, no
+# dark middle: from behind, a ring looks like a second eye. The lamp burns brighter when it is fast or glad, dim when hurt.
 # It bulges, so that its upper half catches the lamp and stays as white as the barrel.
 def bulged(ob):
     p = clay.points(ob.data)
@@ -131,18 +132,20 @@ def bulged(ob):
 door = Clay(False).add(block((0.0, REAR - 0.008, 0.0), (0.142, 0.044, 0.146), 0.020))
 keep_head(bulged(door.mesh("door", (-0.17, REAR - 0.07, -0.17), (0.17, REAR + 0.05, 0.17), 0.006, 900)), ENAMEL)
 for z in (-0.082, 0.082):
-    keep_head(bulged(body.tube("hinge", [(-0.150, REAR - 0.040, z - 0.034), (-0.150, REAR - 0.040, z + 0.034)], [0.017, 0.017], 12)), STEEL)
-bar = Clay(False).add(block((0.030, REAR - 0.064, 0.0), (0.021, 0.013, 0.180), 0.007))
-keep_head(bulged(bar.mesh("bar", (0.0, REAR - 0.09, -0.21), (0.06, REAR - 0.04, 0.21), 0.005, 400)), STEEL)
+    keep_head(bulged(body.tube("hinge", [(-0.150, REAR - 0.040, z - 0.030), (-0.150, REAR - 0.040, z + 0.030)], [0.015, 0.015], 12)), ENAMEL)
+lamp = body.lathe("lamp", (0.0, REAR - 0.066, -0.150), (0, 0, 1), rows([(0.0, 0.0), (0.024, 0.0), (0.024, 0.300), (0.0, 0.300)], 0.02), 18)
+keep_head(bulged(lamp), 0, kind=glow)
 for z in (-0.158, 0.158):
-    clasp = Clay(False).add(block((0.030, REAR - 0.046, z), (0.040, 0.040, 0.017), 0.008))
-    keep_head(bulged(clasp.mesh("clasp", (-0.02, REAR - 0.10, z - 0.03), (0.08, REAR + 0.01, z + 0.03), 0.005, 160)), GREEN)
-keep_head(bulged(body.tube("lever", [(0.030, REAR - 0.082, 0.0), (0.070, REAR - 0.086, -0.012), (0.118, REAR - 0.082, -0.030)], [0.013, 0.012, 0.015], 10)), STEEL)
+    clasp = Clay(False).add(block((0.0, REAR - 0.052, z), (0.042, 0.046, 0.020), 0.008))
+    keep_head(bulged(clasp.mesh("clasp", (-0.05, REAR - 0.12, z - 0.03), (0.05, REAR + 0.01, z + 0.03), 0.005, 160)), GREEN)
 # one hoop round the middle, bolted together on top
 keep_head(body.lathe("hoop", (0, 0, 0), AHEAD, [(DRUM_R - 0.006, -0.062), (DRUM_R + 0.011, -0.060), (DRUM_R + 0.014, -0.054), (DRUM_R + 0.014, -0.016), (DRUM_R + 0.011, -0.010), (DRUM_R - 0.006, -0.008)], 52), STEEL)
 # the muzzle: a thick steel lip, dark inside
 keep_head(body.lathe("lip", (0, 0, 0), AHEAD, [(0.226, 0.100), (0.262, 0.112), (0.280, 0.132), (0.284, 0.150), (0.284, FRONT - 0.018), (0.276, FRONT - 0.004), (0.262, FRONT), (0.232, FRONT), (0.222, FRONT - 0.010), (0.216, FRONT - 0.050), (0.212, 0.090)], 52), STEEL)
 keep_head(body.lathe("bore", (0, 0, 0), AHEAD, [(0.0, -0.02), (0.212, 0.0), (0.216, 0.125)], 32), PIT)
+# the same light in a thin ring inside the lip: when the head turns, one sees it from the side
+ring = [(0.217 * math.cos(math.tau * k / 40), FRONT - 0.030, 0.217 * math.sin(math.tau * k / 40)) for k in range(41)]
+keep_head(body.tube("ring", ring, [0.008] * 41, 7), 0, kind=glow)
 for k in range(10):
     a = math.tau * (k + 0.5) / 10
     keep_head(bolt((0.247 * math.cos(a), FRONT - 0.001, 0.247 * math.sin(a)), AHEAD, 0.0105, 0.008), STEEL)
@@ -220,11 +223,23 @@ for s in (1, -1):
     def sheet_on(inset, off, leaf=leaf, s=s):
         return lambda u, v: leaf(inset + (1 - 2 * inset) * u, inset + (1 - 2 * inset) * v) + v3((s * -0.4, 0.92, 0)) * off
 
+    def folded(p, s=s):
+        """Laid back along the barrel like the ears of a running dog: from behind nothing stands out beside the head."""
+        out = np.abs(p[:, 0]) - 0.268
+        off = p[:, 1] - (0.150 + 0.48 * out - 0.022 * np.sin(math.pi * np.clip(out / 0.150, 0, 1)))
+        r = 0.299 - 0.017 * ramp(out, 0.0, 0.07) + np.clip(off, -0.014, 0.024)
+        a = (p[:, 2] - 0.040) / 0.30
+        return np.stack([s * r * np.cos(a), 0.146 - out, r * np.sin(a)], 1) - p
+
+    # Seen from behind they are all of its face: up when it is glad, down when it is hurt, one alone when it wonders.
+    mood = {"wince_squint": -52, "brace_grimace": -30, "cheer_grin": 24, "shout_open": 30, "blink": -5,
+            "species_quirk": 26 if s > 0 else -8, "ear_tilt_r": -40 if s > 0 else 10, "ear_tilt_l": 10 if s > 0 else -40}
     on = {"head": 0.5, "ear.R" if s > 0 else "ear.L": 0.5}
-    keep_head(slab(leaf, 6, 6, 0.018), EDGE, weights=on)
-    keep_head(slab(sheet_on(0.035, 0.009), 5, 5, 0.008), ENAMEL, weights=on)
-    keep_head(slab(sheet_on(0.13, 0.014), 5, 5, 0.006), GREEN, weights=on)
-    keep_head(slab(sheet_on(0.20, -0.010), 5, 5, 0.008), ENAMEL, weights=on)
+    for f, n, thick, part in ((leaf, 6, 0.018, EDGE), (sheet_on(0.035, 0.009), 5, 0.008, ENAMEL), (sheet_on(0.13, 0.014), 5, 0.006, GREEN),
+                              (sheet_on(0.20, -0.010), 5, 0.008, ENAMEL)):
+        ob = slab(f, n, n, thick)
+        p = clay.points(ob.data)
+        keep_head(ob, part, {k: turned(p, v3((s * 0.276, 0.148, 0.025)), AHEAD, -s * up) for k, up in mood.items()} | {"ears_flat": folded(p)}, weights=on)
     for z in (-0.050, 0.100):
         keep_head(body.tube("knuckle", [(s * 0.276, 0.148, z - 0.030), (s * 0.276, 0.148, z + 0.030)], [0.014, 0.014], 10), STEEL)
 # The fourth hangs below the muzzle: a chin that lifts when it is glad and drops when it calls out.
@@ -333,7 +348,7 @@ say("body")
 # ---------------------------------------------------------------- the scarf, knitted by hand
 
 
-def knitted(line, radii, flat, weights, start=0.0, sides=18):
+def knitted(line, radii, flat, weights, start=0.0, sides=18, moves=None):
     """A soft tube that knows how far along and how far round every point lies, for the stitches."""
     ob = body.tube("scarf", line, radii, sides, flat=flat)
     gaps = np.append(0.0, np.cumsum(np.linalg.norm(np.diff(np.array(line, F), axis=0), axis=1)))
@@ -344,7 +359,7 @@ def knitted(line, radii, flat, weights, start=0.0, sides=18):
     for key, value in (("run", np.repeat(gaps + start, sides)), ("round_c", np.tile(np.cos(a), n)), ("round_s", np.tile(np.sin(a), n))):
         ob.data.attributes.new(key, "FLOAT", "POINT").data.foreach_set("value", value.astype(F))
     ob.data.attributes.new("way", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.repeat(ways, sides, 0).astype(F).ravel())
-    return keep(fur, ob, weights, 1)
+    return keep(fur, ob, weights, 1, moves(clay.points(ob.data)) if moves else None)
 
 
 loop = []
@@ -357,24 +372,34 @@ r[:2], r[-2:] = (0.030, 0.042), (0.044, 0.034)
 knitted(loop, r, 1.05, {"spine_02": 0.7, "neck": 0.3})
 ENDS = [([(-0.085, -0.145, 0.010), (-0.125, -0.215, -0.020), (-0.165, -0.262, -0.110), (-0.205, -0.285, -0.215), (-0.250, -0.290, -0.315)], (0.046, 0.056, 0.068, 0.076, 0.080)),
         ([(-0.030, -0.150, -0.005), (-0.035, -0.215, -0.040), (-0.048, -0.248, -0.120), (-0.066, -0.262, -0.200)], (0.042, 0.052, 0.062, 0.068))]
+
+
+def blown(p, root):
+    """When it is fast both tails lie up over the shoulders toward whoever rides behind; in a turn they swing to one side."""
+    far = ramp(length(p - root), 0.02, 0.34)
+    long = root[0] < -0.05
+    up = body.turn_about(p, root, (1, 0, 0), -122 if long else -104, far ** 0.6)
+    return {"tails_fly": up + body.turn_about(p + up, root, (0, 1, 0), -8 if long else 38, far), "tails_swing": body.turn_about(p, root, (0, 1, 0), 44, far)}
+
+
 for spots, wide in ENDS:
     line = body.curve(spots, 6)
     t = np.linspace(0, 1, len(line))
     k = np.repeat(ramp(t, 0.15, 0.95), 18)
-    knitted(line, np.interp(t, np.linspace(0, 1, len(wide)), wide), 0.30, {"spine_02": 1 - k, "tail.01": k * 0.6, "tail.02": k * 0.4}, start=1.5 - 0.013 * len(line))
+    knitted(line, np.interp(t, np.linspace(0, 1, len(wide)), wide), 0.30, {"spine_02": 1 - k, "tail.01": k * 0.6, "tail.02": k * 0.4}, start=1.5 - 0.013 * len(line), moves=lambda p, root=line[0]: blown(p, root))
     side = np.cross(line[-1] - line[-2], (0, -1, 0))
     side = side / np.linalg.norm(side)
     down = (line[-1] - line[-3]) / np.linalg.norm(line[-1] - line[-3])
     for j in np.linspace(-0.82, 0.82, 6):
         root = line[-1] + side * j * wide[-1] - down * 0.008
         fringe = [root + down * 0.055 * q + side * 0.010 * j * q for q in (0, 0.35, 0.7, 1.0)]
-        knitted(fringe, [0.0085, 0.0105, 0.0110, 0.0060], 1.0, {"tail.01": 0.6, "tail.02": 0.4}, start=3.0, sides=6)
+        knitted(fringe, [0.0085, 0.0105, 0.0110, 0.0060], 1.0, {"tail.01": 0.6, "tail.02": 0.4}, start=3.0, sides=6, moves=lambda p, root=line[0]: blown(p, root))
 say("scarf")
 
 # ---------------------------------------------------------------- joining, light, paint
 
-FUR, GEAR, EYES = body.join(fur, "FurBase"), body.join(gear, "Gear"), body.join(eyes, "Eyes")
-for ob in (FUR, EYES):
+FUR, GEAR, EYES, GLOW = body.join(fur, "FurBase"), body.join(gear, "Gear"), body.join(eyes, "Eyes"), body.join(glow, "Glow")
+for ob in (FUR, EYES, GLOW):
     ob.data.shade_smooth()
 body.smooth(GEAR, 34)
 size = GEAR.data.attributes.new("big", "FLOAT", "FACE")
@@ -383,6 +408,7 @@ GEAR.data.attributes["part"].data.foreach_get("value", part)
 size.data.foreach_set("value", np.where(np.isin(part, (RUBBER, PIT)), 0.5, 1.0).astype(F))
 body.unwrap(GEAR, 0.002, 60, "big")
 body.unwrap(FUR, 0.004, 75)
+body.unwrap(GLOW, 0.004, 75)
 say("unwrapped")
 
 fp, fn = clay.points(FUR.data), clay.normals(FUR.data)
@@ -551,12 +577,12 @@ bake.save(sheet.image(np.stack([ao, rgh, met], 1), 1.0), STEM + "_gear_m.png")
 bake.save(sheet.image(sheet.bend(height), 0.5), STEM + "_gear_n.png")
 say("metal painted")
 
-# ---------------------------------------------------------------- one pilot, three surfaces
+# ---------------------------------------------------------------- one pilot, four surfaces
 
-for ob, name in ((FUR, "fur"), (GEAR, "gear"), (EYES, "eye")):
+for ob, name in ((FUR, "fur"), (GEAR, "gear"), (EYES, "eye"), (GLOW, "glow")):
     body.slot(ob, name)
     ob.data.uv_layers.active.name = "UVMap"
-PILOT = body.join([GEAR, FUR, EYES], "Pilot")
+PILOT = body.join([GEAR, FUR, EYES, GLOW], "Pilot")
 co = clay.points(PILOT.data)
 PILOT.shape_key_add(name="Basis")
 for k in FACES:

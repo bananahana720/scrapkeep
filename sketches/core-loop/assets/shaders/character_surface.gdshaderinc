@@ -139,7 +139,7 @@ struct ChrEye {
 };
 
 // p: angle from the front of the eye in radians (x right, y up). slope: view direction over the surface.
-ChrEye chr_eye(vec2 p, vec2 slope, vec3 pale, vec3 deep, vec3 white, float iris_r, vec2 pupil) {
+ChrEye chr_eye(vec2 p, vec2 slope, vec3 pale, vec3 deep, vec3 white, float iris_r, vec2 pupil, float painted) {
 	ChrEye e;
 	float r0 = length(p);
 	float in_cornea = 1.0 - smoothstep(iris_r * 0.86, iris_r * 1.10, r0);
@@ -150,6 +150,9 @@ ChrEye chr_eye(vec2 p, vec2 slope, vec3 pale, vec3 deep, vec3 white, float iris_
 	float t = clamp(r / iris_r, 0.0, 1.0);
 	vec3 iris = mix(deep * 1.25, pale, smoothstep(0.18, 0.62, t)) * (0.62 + 0.76 * fibre);
 	iris = mix(iris, deep, smoothstep(0.66, 0.98, t) * 0.85);
+	vec3 flat_iris = mix(mix(deep, pale, 0.55), pale, smoothstep(0.52, 0.55, t));
+	flat_iris = mix(flat_iris, deep, smoothstep(0.80, 0.83, t));
+	iris = mix(iris, flat_iris, painted);
 	float hole = length(q / pupil);
 	iris *= smoothstep(0.90, 1.16, hole);
 	float out_iris = smoothstep(iris_r * 0.93, iris_r * 1.05, r);
