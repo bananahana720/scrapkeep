@@ -987,6 +987,26 @@ func wear_solid(skeleton: Skeleton3D) -> void:
 		_drum.disabled = true
 
 
+# The point of him that is nearest to this one: of his picture, or of the plain drum when he wears none.
+func nearest_point(point: Vector3) -> Vector3:
+	if _solid != null:
+		return _solid.nearest(point)
+	var local := global_transform.affine_inverse() * point
+	var flat := Vector2(local.x, local.z).limit_length(RADIUS)
+	return global_transform * Vector3(flat.x, clampf(local.y, -HALF_HEIGHT, HALF_HEIGHT), flat.y)
+
+
+# Where a blow on his picture lights up, or INF when the plain drum says it.
+func struck_point(from: Vector3) -> Vector3:
+	return _solid.nearest(from) if _solid != null else Vector3.INF
+
+
+# His last part was broken a while ago and he has finished falling.
+func give_out() -> void:
+	_armed = hp
+	take_damage(hp)
+
+
 func _build_body() -> void:
 	var shape := CollisionShape3D.new()
 	_drum = shape

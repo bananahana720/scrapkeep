@@ -407,6 +407,7 @@ var ultimate
 var actives
 var ally_husks
 var last_player_hit := {}
+var _peace: Array[Callable] = []
 var _hit_attack := ""
 var _hit_big := 0.0
 var _hit_from := Vector3.INF
@@ -898,7 +899,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			enemy_spec["pressure"] = pressure
 		if kind == "chaser" and ctx.flow.in_stage():
 			enemy_spec["run_speed"] = Chaser.stage_speed(int(ctx.run.stage))
-	enemy.setup(target, ground, ctx.root, Callable(ctx.flow, "in_play"), health * health_scale, enemy_spec)
+	enemy.setup(target, ground, ctx.root, blows_live, health * health_scale, enemy_spec)
 	if not rank.is_empty() and enemy is EnemyBase:
 		(enemy as EnemyBase).take_rank(rank)
 		at = enemy.global_position
@@ -982,7 +983,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			var far_p := float(preset["far_promote"])
 			var dist_sq := at.distance_squared_to(ctx.player.ball_position())
 			var flow_ref = ctx.get("flow")
-			var flow_cb := Callable(flow_ref, "in_play") if flow_ref != null else Callable()
+			var flow_cb := blows_live if flow_ref != null else Callable()
 			if dist_sq >= far_p * far_p:
 				eb.set_lod_horde_context(HORDE_NEAR_CAP + HORDE_MID_CAP, true)
 				eb.set_lod_tier(EnemyBase.LodTier.FAR)
@@ -2223,8 +2224,8 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 	var player_ref = ctx.get("player") if ctx != null else null
 	var ball: Vector3 = player_ref.ball_position() if player_ref != null else Vector3.ZERO
 	var flow_ref = ctx.get("flow") if ctx != null else null
-	var flow_cb := Callable(flow_ref, "in_play") if flow_ref != null else Callable()
-	var flow_live: bool = flow_ref == null or bool(flow_ref.in_play())
+	var flow_cb := blows_live if flow_ref != null else Callable()
+	var flow_live: bool = flow_ref == null or blows_live()
 	var uncloaked: bool = cloak_left <= 0.0
 	var preset: Dictionary = LOD_PRESETS.get(lod_preset, LOD_PRESETS[DEFAULT_LOD_PRESET])
 	_horde_soa.step_combat(self, delta, enemies, preset, HORDE_NEAR_CAP, HORDE_MID_CAP,
@@ -5986,6 +5987,21 @@ func _on_launched_off(velocity: Vector3) -> void:
 			enemy.shoved_off(at)
 
 
+# While this says yes nobody starts a blow, running ones are called off and none lands. A fight asks for it when a moment
+# belongs to the pilot. It ends by itself, also when whoever is asked has gone.
+func hold_blows_while(asked: Callable) -> void:
+	_peace.append(asked)
+
+
+func blows_live() -> bool:
+	if not ctx.flow.in_play():
+		return false
+	for i in range(_peace.size() - 1, -1, -1):
+		if not _peace[i].is_valid() or not _peace[i].call():
+			_peace.remove_at(i)
+	return _peace.is_empty()
+
+
 func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	var attack := _hit_attack
 	var big := _hit_big
@@ -5997,7 +6013,7 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	_hit_body = null
 	var shooter := _hit_shooter
 	_hit_shooter = null
-	if not ctx.flow.in_play() or (ctx.run != null and (ctx.run.shielded() or (big > 0.0 and not ctx.run.claim_big_hit()))):
+	if not blows_live() or (ctx.run != null and (ctx.run.shielded() or (big > 0.0 and not ctx.run.claim_big_hit()))):
 		# Refused whole: nothing that goes with the blow happens either.
 		if big > 0.0 and is_instance_valid(body):
 			body.blow_landed = false
@@ -6077,7 +6093,7 @@ func _on_lobber_fired(origin: Vector3, landing: Vector3, flight: float, lobber: 
 	var shell := Projectile.new()
 	ctx.root.add_child(shell)
 	var cover: bool = ctx.flow.in_stage() and ChallengeDials.by_stage_or("hazard.shell_cover_by_stage", ctx.flow.stage(), 0.0) > 0.5
-	shell.setup(ctx.player, ground, ctx.root, Callable(ctx.flow, "in_play"), origin, landing, flight, lobber, cover)
+	shell.setup(ctx.player, ground, ctx.root, blows_live, origin, landing, flight, lobber, cover)
 	shell.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_shooter = lobber if is_instance_valid(lobber) else null)
 	shell.hit_player.connect(_on_player_hit.bind("lobber"))
 	shell.returned_landed.connect(_on_shell_returned)

@@ -297,8 +297,7 @@ func _cut(i: int, before: int, player: Player, hand: Warden, driver, rig, hz: in
 			"%.1f s, %.0f m apart" % [float(tick) / hz, player.shown_position().distance_to(hand.global_position)])
 	for k in 3:
 		await physics_frame
-	# The third plate breaks only when the Warden has fallen.
-	t.eq("each hit breaks one plate and tells it once", hand.fleet.breaks(), mini(before + 1, 2))
+	t.eq("each hit breaks one plate and tells it once", hand.fleet.breaks(), before + 1)
 	var after := player.state.velocity.slide(Vector3.UP).length()
 	t.check("the blow takes no speed", after > fast * 0.95, "%.1f to %.1f" % [fast, after])
 

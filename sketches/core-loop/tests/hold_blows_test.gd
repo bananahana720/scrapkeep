@@ -1,0 +1,89 @@
+# smoke: timeout=300s
+extends SceneTree
+
+# A fight can ask for a moment in which nobody strikes at the pilot: no new blow starts, what is marked goes out, and
+# nothing lands. It ends by itself when the one who was asked says no, or is gone.
+# PLANT --plant-deaf -> [no mark stands while the pilot has peace] [nothing costs the pilot health meanwhile]
+# PLANT --plant-stays -> [then the crew fights again]
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
+const T := preload("res://tests/support/t.gd")
+
+const CREW := ["chaser", "chaser", "lobber", "line_cutter"]
+const WAKES_S := 25.0
+const PEACE_S := 6.0
+# A crew that is told to stop may take so long to put its marks away.
+const PUTS_AWAY_S := 0.3
+
+class Asked extends Node:
+	var peace := true
+
+	func still() -> bool:
+		return peace
+
+var t := T.new("hold_blows_test")
+var _game
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	seed(1)
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "park"
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	_game.player.source = Intent.Scripted.new()
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	await _pass(0.5)
+	_game.run.set_max_hp(100000.0)
+	var ball: Vector3 = _game.player.ball_position()
+	for i in CREW.size():
+		var at := ball + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / CREW.size()) * 9.0
+		_game.ctx.spawner.spawn_enemy(CREW[i], _game.ctx.terrain.drop_point(at.x, at.z, 1.4))
+	t.check("a crew strikes at a ball that stands", await _strikes(WAKES_S), "%d marks" % _marks())
+	var asked := Asked.new()
+	root.add_child(asked)
+	if not T.plant_active("--plant-deaf"):
+		_game.ctx.spawner.hold_blows_while(asked.still)
+	await _pass(PUTS_AWAY_S)
+	var most := 0
+	var hp: float = _game.run.hp
+	for i in _ticks(PEACE_S):
+		await physics_frame
+		most = maxi(most, _marks())
+	t.eq("no mark stands while the pilot has peace", most, 0)
+	t.check("nothing costs the pilot health meanwhile", _game.run.hp >= hp, "%.1f to %.1f" % [hp, _game.run.hp])
+	if T.plant_active("--plant-stays"):
+		_game.ctx.spawner.hold_blows_while(func() -> bool: return true)
+	asked.free()
+	t.check("then the crew fights again", await _strikes(WAKES_S), "%d marks" % _marks())
+	_game.free()
+	quit(t.verdict())
+
+
+func _ticks(seconds: float) -> int:
+	return roundi(seconds * Engine.physics_ticks_per_second)
+
+
+func _pass(seconds: float) -> void:
+	for i in _ticks(seconds):
+		await physics_frame
+
+
+func _marks() -> int:
+	return get_nodes_in_group(Threat.GROUP).size()
+
+
+func _strikes(within_s: float) -> bool:
+	for i in _ticks(within_s):
+		await physics_frame
+		if _marks() > 0:
+			return true
+	return false
