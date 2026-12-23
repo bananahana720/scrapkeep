@@ -60,8 +60,6 @@ const SINK := Color("fff3a6")
 const COLD := Color("637485")
 
 var active := false
-# What stands where the foot of the spire hides it, and would bar the lane once the foot is gone.
-var inside_foot: Node3D
 var pull_beside_m := PULL_BESIDE_M
 var source := Vector3.INF
 var destination := Vector3.INF
@@ -481,8 +479,6 @@ func _open_gap() -> void:
 		_retire(foot if foot != null else _rows.landmark)
 		for part in ["left", "right", "crack"]:
 			_shorten(_spire_piece(part))
-		if is_instance_valid(inside_foot):
-			_retire(inside_foot)
 		var stones := _spire_piece("detail2")
 		if stones != null:
 			_retire(stones)

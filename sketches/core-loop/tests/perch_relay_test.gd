@@ -222,6 +222,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 	hand.setup(roller, Ground.new(), arena, func(): return true, 1.0, spec)
 	hand.set_physics_process(false)
 	hand.set_process(false)
+	t.check("the Warden asks for the lane without the park's beacon", hand.get_meta("hides_beacon", false))
 	var mind = hand.mount_driver
 	var relay := Relay.new()
 	root.add_child(relay)
@@ -234,9 +235,6 @@ func _fight(row: Dictionary, hz: int) -> void:
 	var rows := Rows.new()
 	arena.add_child(rows)
 	rows.landmark.position = Vector3(0, 128, 470)
-	var mast := Node3D.new()
-	arena.add_child(mast)
-	relay.inside_foot = mast
 	relay.start(hand, carry, bowl, rows)
 	t.check("the bolt shows the hit: no word or number over it", hand.has_meta(preload("res://src/boss/boss_rules.gd").QUIET_HITS))
 	t.check("the climbed spire stands whole at the start", rows.landmark.is_visible_in_tree() and rows.landmark.scale == Vector3.ONE and rows.part("foot").visible)
@@ -350,7 +348,6 @@ func _fight(row: Dictionary, hz: int) -> void:
 		return beside
 	t.check("two faces open clear of the gap", faces.size() == 2 and nearest.call(-2.0, 10.0) >= relay.GAP - 0.001, "%.2f" % nearest.call(-2.0, 10.0))
 	t.check("and carry the spire over it", nearest.call(34.0, 40.0) < 1.0, "%.2f" % nearest.call(34.0, 40.0))
-	t.check("what stood inside the foot leaves the lane", not mast.visible)
 	t.check("only the foot gives way, the spire above it stays", not rows.part("foot").visible and not rows.part("detail2").visible and rows.part("left").is_visible_in_tree()
 			and rows.part("right").is_visible_in_tree())
 	var hub := Vector3(0, 0, 470)
@@ -438,7 +435,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 	t.check("road opens ahead of winner", open)
 	t.check("unseal clears the storm", not relay.active and carry.seconds_left() == 0)
 	relay.restore()
-	t.check("restore clears road and returns post", mast.visible and rows.part("foot").visible and rows.part("crack").visible
+	t.check("restore clears road and returns post", rows.part("foot").visible and rows.part("crack").visible
 			and rows.part("left").transform == Transform3D.IDENTITY and stump.basis.is_equal_approx(Basis.IDENTITY))
 	t.check("restore cools the glass and gives the whole crack back", _glow() == 0.0 and rows.part("crack").mesh.get_aabb().position.y == 0.0
 			and rows.part("crack").get_active_material(0) == rows.part("crack").get_node("CrackLight").material)

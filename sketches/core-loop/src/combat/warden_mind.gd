@@ -80,6 +80,12 @@ var _posts := 0
 var _pull := Vector3.INF
 
 
+func install(warden) -> void:
+	# The park's beacon stands where the spire splits, right in the lane of the last bolts.
+	if warden.spec.get("strike_relay", false):
+		warden.set_meta("hides_beacon", true)
+
+
 func mount_offset(warden, clock: float) -> Vector3:
 	var delta := maxf(0.0, clock - _clock)
 	_clock = clock
