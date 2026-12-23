@@ -20,12 +20,15 @@ const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const BreatherRows := preload("res://src/world/breather_rows.gd")
 const FightReach := preload("res://tests/support/fight_reach.gd")
 const Breath := preload("res://tests/park_breath_test.gd")
+const BrindleJobs := preload("res://src/core/brindle_jobs.gd")
 
 const WANT := {"park_dam": 1, "park_flume": 0}
 # Line nodes inside a breather with no crew home in the window: where the director's own packs would land.
 const FREE_MIN := 10
 const LINE_MIN := 10
 const CLEAR_M := 25.0
+# No pack is placed this near the hut with the scales.
+const HUT_M := 60.0
 const ParkDefs := preload("res://src/core/park_defs.gd")
 
 var t := T.new("director_breather_test")
@@ -33,6 +36,7 @@ var t := T.new("director_breather_test")
 
 func _initialize() -> void:
 	_data()
+	_scales_hut_is_quiet()
 	_refuses_spots()
 	_live_wiring()
 	_banks_and_pays_back()
@@ -66,6 +70,22 @@ func _data() -> void:
 		if map_id == "park_dam":
 			var planted := {"id": "planted", "at": map.beacon, "radius_m": 60.0}
 			t.check("planted: a breather on the Warden's beacon fails the clearance line", clearance(sites, planted) < CLEAR_M)
+
+
+static func covers(rows: Array, at: Vector2) -> bool:
+	return rows.any(func(b: Dictionary) -> bool: return at.distance_to(b["at"]) + HUT_M <= float(b["radius_m"]))
+
+
+func _scales_hut_is_quiet() -> void:
+	var huts := 0
+	for map_id: String in BrindleJobs.ROWS:
+		var job: Dictionary = BrindleJobs.ROWS[map_id]
+		if job["job"] != "scales":
+			continue
+		huts += 1
+		t.check("%s: no pack is placed within %.0f m of the hut" % [map_id, HUT_M], covers(BreatherRows.rows(map_id), job["at"]))
+		t.check("planted: a hut a metre off its row is not covered", not covers(BreatherRows.rows(map_id), job["at"] + Vector2.RIGHT))
+	t.check("there is a hut with scales to look at", huts > 0)
 
 
 static func _director(with_breather: bool) -> Director:

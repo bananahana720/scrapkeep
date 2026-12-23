@@ -7,6 +7,7 @@ const ROWS := {
 	],
 	"park_pit": [
 		{"id": "upper_haul_breather", "at": Vector2(20.0, -420.0), "radius_m": 25.0},
+		{"id": "weigh_hut_breather", "at": Vector2(-36.0, -335.0), "radius_m": 60.0},
 	],
 	"park_sinkhole": [
 		{"id": "cenote_rim_breather", "at": Vector2(-8.0, -240.0), "radius_m": 60.0},
