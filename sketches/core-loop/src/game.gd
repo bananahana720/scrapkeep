@@ -1852,6 +1852,7 @@ func aim_along(from: Vector3, forward: Vector3) -> Dictionary:
 	player.kit.aim = _harpoon_script.call("target", player.kit, tuning, get_world_3d().direct_space_state,
 		get_tree().get_nodes_in_group("enemy"), from, forward, player.ball_position())
 	_grip_script.call("mark", player.kit.aim, player.heft(), tuning.pole_flail())
+	player.kit.view_aim = player.kit.aim
 	return player.kit.aim
 
 

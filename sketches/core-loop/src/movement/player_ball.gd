@@ -768,6 +768,8 @@ func grapple_to(point: Vector3, normal := Vector3.ZERO, body: Node3D = null) -> 
 		and (kit.hooked or kit.line_end == "let_go" or chain.grace_left > 0.0)
 	var previous: Vector3 = kit.anchor
 	Augments.attach(kit, ball_position(), point, normal, body)
+	if Augments.swings(kit, ball_position(), false):
+		state.swing_from_catch()
 	var hook: Vector3 = kit.anchor
 	kit.grip = Grip.of(body, heft(), tuning.pole_flail())
 	events.grapple_fired.emit(point)
@@ -1276,7 +1278,15 @@ func _step_harpoon_buffer(delta: float) -> void:
 			_emit_harpoon_refusal()
 
 
+# A quick turn can pass another target between the last picture and the press. The player meant the one they saw.
+func _aim_as_shown() -> void:
+	var shown := Harpoon.shown(kit, tuning, get_world_3d().direct_space_state, ball_position())
+	if not shown.is_empty():
+		kit.aim = shown
+
+
 func _press_harpoon() -> void:
+	_aim_as_shown()
 	if chain.miss_left <= 0.0 and _harpoon_refusal() == "":
 		kit.harpoon_buffer = 0.0
 		kit.harpoon_buffer_reason = ""
@@ -1555,6 +1565,8 @@ var _pb_vis_accum := 0.0
 
 
 func _process(delta: float) -> void:
+	kit.shown_aim = {} if kit.hooked else kit.view_aim
+	kit.shown_tick = Engine.get_physics_frames()
 	var shown := shown_transform()
 	_visual_root.global_position = shown.origin
 	_visual_root.global_basis = Basis.IDENTITY
