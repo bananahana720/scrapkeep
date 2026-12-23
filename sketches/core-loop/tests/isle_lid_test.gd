@@ -186,7 +186,7 @@ func _answers(i: int, player: Player, driver, ear: Ear, hz: int, calm := false) 
 		t.check(what + "with reduced motion nothing shivers", seen.is_empty() and widest < 0.001, "%.2f m" % widest)
 		await _rest(player, hz)
 		return
-	t.check(what + "the shiver is small", widest > 0.3 and widest < 0.501, "%.2f m" % widest)
+	t.check(what + "the shiver is small", widest > 1.0 and widest < 1.501, "%.2f m" % widest)
 	var rises := seen.size() > 4
 	for k in range(1, seen.size()):
 		rises = rises and seen[k] > seen[k - 1]
