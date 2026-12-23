@@ -355,7 +355,7 @@
     "sketches/core-loop/tests/boss_plate_test.gd": 1,
     "sketches/core-loop/tests/boss_prompt_test.gd": 2,
     "sketches/core-loop/tests/boss_ring_drive_test.gd": 1,
-    "sketches/core-loop/tests/boss_spill_cogs_test.gd": 5,
+    "sketches/core-loop/tests/boss_spill_cogs_test.gd": 2,
     "sketches/core-loop/tests/boss_weak_crew_test.gd": 97,
     "sketches/core-loop/tests/boss_weak_parts_test.gd": 99,
     "sketches/core-loop/tests/boss_weak_points_test.gd": 92,
