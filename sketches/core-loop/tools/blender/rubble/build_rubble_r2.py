@@ -36,6 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import build_rubble_common as rc  # noqa: E402
+import share_sheet  # noqa: E402
 
 TEX_DIR = os.path.normpath(os.path.join(HERE, "..", "..", "..", "assets", "textures", "rubble"))
 WOOD_ATLAS_PATH = os.path.join(TEX_DIR, "w1_drift_wood_albedo.jpg")
@@ -697,6 +698,7 @@ def _export_wood(obj, stem):
         export_texcoords=True, export_image_format="JPEG", export_extras=False,
         export_animations=False, export_cameras=False, export_lights=False,
     )
+    share_sheet.share(path)
     tris = sum(max(0, len(p.vertices) - 2) for p in obj.data.polygons)
     print(f"DRIFT_R2 {stem}: {tris} tris ({os.path.getsize(path)} bytes)")
 
