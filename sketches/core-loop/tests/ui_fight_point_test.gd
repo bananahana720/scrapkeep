@@ -22,6 +22,14 @@ class Plain:
 	extends Node3D
 
 
+# A drum on a rope: what has to be struck hangs well under the machine's own place.
+class Drum:
+	extends Node3D
+
+	func family_point_at() -> Vector3:
+		return global_position + Vector3.DOWN * 3.0
+
+
 class Guided:
 	extends Node3D
 	var place = null
@@ -214,7 +222,55 @@ func _beside(plain: Node3D) -> void:
 		_t.check("clear of the ball", disc.distance_to(_cam.unproject_position(Vector3(0.0, 1.0, 0.0))) > EdgeMarkers.HEAD_DISC + 40.0, str(disc))
 	plain.global_position = Vector3(0.4, 0.0, 60.0)
 	_t.eq("out of the picture it is one head at the edge, not two", _shown(plain).size(), 1)
+	for hz: int in [60, 90, 120]:
+		_dial(hz)
 	_marks.point_out = false
+
+
+# The part to strike is what the player reads: while it swings, near, far and at the upper edge of the
+# picture, the head stands clear of it, on one side, and goes along without a jump.
+func _dial(hz: int) -> void:
+	var drum := Drum.new()
+	root.add_child(drum)
+	for swing: Array in [["far", Vector3(-3.0, 9.0, -40.0)], ["near", Vector3(2.0, 12.0, -16.0)], ["at the upper edge", Vector3(0.0, 16.0, -22.0)]]:
+		var on_dial := 0
+		var missing := 0
+		var jump := 0.0
+		var moved := 0.0
+		var before := {}
+		var stood := Vector2.ZERO
+		for i in hz * 4:
+			drum.global_position = swing[1] + Vector3(sin(float(i) / hz * PI) * 5.0, absf(cos(float(i) / hz * PI)), 0.0)
+			var at := drum.family_point_at()
+			var middle := _cam.unproject_position(at)
+			var shown := _shown(drum)
+			if shown.size() != 1:
+				missing += 1
+				continue
+			var disc: Vector2 = shown[0].at - shown[0].dir * (EdgeMarkers.HEAD_DISC + EdgeMarkers.HEAD_POINT)
+			var dial := middle.distance_to(_cam.unproject_position(at + _cam.global_basis.x * WardenDam.CORE_RADIUS))
+			on_dial += int(disc.distance_to(middle) < dial + EdgeMarkers.HEAD_DISC or shown[0].at.distance_to(middle) < dial)
+			if not before.is_empty():
+				jump = maxf(jump, disc.distance_to(before.disc))
+				moved = maxf(moved, middle.distance_to(before.middle))
+			before = {"disc": disc, "middle": middle}
+			stood = disc
+		_t.check("%d Hz: a drum swinging %s has its head beside it, never on its dial" % [hz, swing[0]], missing == 0 and on_dial == 0, "%d frames without, %d on the dial, last at %s" % [missing, on_dial, stood])
+		_t.check("%d Hz: and %s it goes along without a jump" % [hz, swing[0]], jump <= moved * 1.5 + 3.0, "%.1f px in a frame, the drum %.1f" % [jump, moved])
+	# Up and out over the upper edge and back: whichever head is shown, beside it or at the edge, is clear of the dial.
+	var covered := 0
+	var none := 0
+	for i in hz * 4:
+		drum.global_position = Vector3(1.0, 20.0 - 8.0 * cos(float(i) / hz * PI * 0.5), -22.0)
+		var at := drum.family_point_at()
+		var middle := _cam.unproject_position(at)
+		var shown := _shown(drum)
+		none += int(shown.is_empty())
+		for mark: Dictionary in shown:
+			var disc: Vector2 = mark.at - mark.dir * (EdgeMarkers.HEAD_DISC + EdgeMarkers.HEAD_POINT)
+			covered += int(disc.distance_to(middle) < middle.distance_to(_cam.unproject_position(at + _cam.global_basis.x * WardenDam.CORE_RADIUS)) + EdgeMarkers.HEAD_DISC)
+	_t.check("%d Hz: a drum swinging out over the upper edge and back always has a head, never on its dial" % hz, covered == 0 and none == 0, "%d frames on the dial, %d without" % [covered, none])
+	drum.free()
 
 
 # Which edge its head stands at while the machine moves along `path` at 8 m/s: how often that changes,
