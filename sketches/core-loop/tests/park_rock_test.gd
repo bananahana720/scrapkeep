@@ -1,6 +1,7 @@
 extends SceneTree
 # The rock between the roads of a cave (src/world/park/park_rock.gd): roads and rooms stay flat and open, the rock stands
-# between them, and a wall to ride carries a ball up to its height at no more than 45 degrees.
+# between them, and a wall to ride carries a ball up to its height at no more than 45 degrees. A park without rock_rows
+# keeps every height it had.
 
 const T := preload("res://tests/support/t.gd")
 const ParkRock := preload("res://src/world/park/park_rock.gd")
@@ -19,6 +20,7 @@ func _initialize() -> void:
 	_t = T.new("park_rock_test")
 	_walls()
 	_block()
+	_without_rows()
 	_parks()
 	quit(_t.verdict())
 
@@ -75,6 +77,26 @@ func _block() -> void:
 	var narrow := BLOCK.duplicate(true)
 	narrow["roads"][0]["half_m"] = 4
 	_t.check("PLANTED: a road cut too narrow is caught", _in_the_way(_laid(narrow)) >= 0.3)
+
+
+func _without_rows() -> void:
+	var before := PackedFloat32Array()
+	before.resize(ParkRock.SIDE * ParkRock.SIDE)
+	for k in before.size():
+		before[k] = BED_Y + float((k * 7919) % 1009) * 0.031
+	var without := 0
+	for file in DirAccess.get_files_at(PARK_DIR):
+		var park = JSON.parse_string(FileAccess.get_file_as_string("%s/%s" % [PARK_DIR, file])) if file.begins_with("park_") and file.ends_with(".json") else null
+		if not park is Dictionary or park.has("rock_rows"):
+			continue
+		without += 1
+		var ground := before.duplicate()
+		ParkRock.lay(ground, park)
+		_t.check("%s has no rock_rows and keeps every height" % file, ground == before)
+		var planted := before.duplicate()
+		ParkRock.lay(planted, park.merged({"park_rows": PARK_ROWS, "rock_rows": [BLOCK]}, true))
+		_t.check("PLANTED: one row in %s changes heights" % file, planted != before)
+	_t.check("there are parks without rock_rows", without > 0, str(without))
 
 
 func _parks() -> void:
