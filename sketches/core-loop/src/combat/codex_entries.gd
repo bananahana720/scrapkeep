@@ -432,7 +432,7 @@ const DETECTORS := {
 
 # Tricks no fight reports yet, and tricks no fight allows any more. The logbook lists either only for a
 # player who already has it.
-const DETECTOR_PENDING := ["flood_ride", "bolt_home"]
+const DETECTOR_PENDING := []
 const RETIRED := ["slag_hop", "choir_switch"]
 
 const FLAVOUR := {
