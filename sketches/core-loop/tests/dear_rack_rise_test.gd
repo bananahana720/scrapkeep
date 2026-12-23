@@ -1,0 +1,220 @@
+# smoke: fixed-fps=60 timeout=340s (the parks with a dear piece; roll-on seconds are counted in physics ticks)
+extends SceneTree
+
+# The dear piece hangs with the free gates while the ball still flies on from the win. In each park with one, the
+# Warden breaks for real once, to learn how long after the win the piece hangs. Then the ball leaves the Warden's
+# body in eight headings at 15, 25 and 40 m/s: straight on, turning hard left or right, or thrown up by the
+# Warden's lift with no hand on the stick. It flies on for as long as the break takes to hang the piece, then
+# 1.5 s more, and must not buy it. One kind also runs at 90 and 120 Hz. Rows count per kind of course, with the
+# nearest pass.
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const HookRacks := preload("res://src/build/hook_racks.gd")
+const RingRows := preload("res://src/core/ring_rows.gd")
+const Warden := preload("res://src/combat/warden.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const T := preload("res://tests/support/t.gd")
+
+const STAGES := [1, 2, 3, 4, 5, 6]
+const SPEEDS := [15.0, 25.0, 40.0]
+const RATES := [60, 90, 120]
+const HEADINGS := 8
+const KINDS := ["straight on", "turning left", "turning right", "thrown up"]
+# The other clocks run every heading of this kind at this speed.
+const CLOCK_KIND := "turning left"
+const CLOCK_SPEED := 25.0
+const TURN_STICK := 0.7
+const ROLL_ON_S := 1.5
+const LIFT := 1.05
+const SPARE_COGS := 500
+const BREAK_WAIT_S := 6.0
+# The ball leaves the Warden just outside its body.
+const OUT_M := Warden.RADIUS + Tuning.RADIUS + 0.6
+
+var _t := T.new("dear_rack_rise_test")
+var _game
+var _build
+var _source := Intent.Scripted.new()
+var _rows: Array[String] = []
+var _open_state := ""
+
+
+func _initialize() -> void:
+	if not _t.refused:
+		_run.call_deferred()
+
+
+func _run() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = Game.LAUNCH_TABLE
+	root.add_child(_game)
+	await _frames(2)
+	_game.ctx.calm = true
+	_game.player.source = _source
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	_build = _game.ctx.build
+	await _frames(3)
+	_open_state = _game.flow.state_name()
+	for stage in STAGES:
+		await _park(stage)
+	for row in _rows:
+		print(row)
+	Engine.physics_ticks_per_second = RATES[0]
+	quit(_t.verdict())
+
+
+func _park(stage: int) -> void:
+	Engine.physics_ticks_per_second = RATES[0]
+	await _enter(stage)
+	var name: String = _game.ctx.terrain.map().title
+	if not _t.check("%s is built" % name, _game.run.stage == stage and _game.ctx.terrain.is_ready(stage)):
+		return
+	if RingRows.dear_price(stage) <= 0 or _game.ctx.stages.is_world_last(stage):
+		return
+	# The Warden stands on the beacon; with the park kept calm none is spawned.
+	var home: Vector3 = _game.ctx.terrain.beacon_point(stage)
+	var hang_s: float = await _real_break(name, home)
+	if not _t.check("%s: the Warden breaks and the piece hangs" % name, hang_s >= 0.0):
+		return
+	for kind in KINDS:
+		var bought: Array[String] = []
+		var cases := 0
+		var near := INF
+		var near_speed := 0.0
+		for r in RATES.size():
+			if r > 0 and kind != CLOCK_KIND:
+				continue
+			Engine.physics_ticks_per_second = RATES[r]
+			for speed in SPEEDS:
+				if r > 0 and speed != CLOCK_SPEED:
+					continue
+				for k in HEADINGS:
+					var heading := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / HEADINGS)
+					await _enter(stage)
+					var label := "%s %dHz %.0fm/s heading %d deg, %s" % [name, RATES[r], speed, roundi(360.0 * k / HEADINGS), kind]
+					var got: Dictionary = await _fly_on(label, home, heading, speed, kind, hang_s)
+					if got.is_empty():
+						continue
+					cases += 1
+					if got["paid"] >= 0.0:
+						bought.append("%.0f m/s %d deg %dHz" % [got["paid"], roundi(360.0 * k / HEADINGS), RATES[r]])
+					if got["near"] < near:
+						near = got["near"]
+						near_speed = got["near_speed"]
+		_rows.append("%s, %s: bought the dear piece in %d of %d courses%s; nearest pass %.1f m at %.0f m/s" % [name, kind, bought.size(), cases,
+			" (%s)" % ", ".join(PackedStringArray(bought)) if not bought.is_empty() else "", near, near_speed])
+	Engine.physics_ticks_per_second = RATES[0]
+
+
+# The Warden breaks for real with the ball leaving it: seconds until the piece hangs, or -1 if none does.
+func _real_break(name: String, home: Vector3) -> float:
+	_build.racks.clear()
+	_build.gates.close()
+	_place_ball(home + Vector3.FORWARD * OUT_M, Vector3.FORWARD * CLOCK_SPEED, {"move": Vector2(0.0, 1.0)})
+	await _ticks(1)
+	_game.flow.unseal()
+	var hz := Engine.physics_ticks_per_second
+	var waited := 0
+	while _dear() == null and waited < BREAK_WAIT_S * hz:
+		await physics_frame
+		waited += 1
+	var rack = _dear()
+	if rack == null:
+		return -1.0
+	var hang_s := float(waited) / hz
+	_rows.append("%s: the piece hangs %.2f s after the win, %.0f m from the Warden" % [name, hang_s, _flat(rack.hooks[0].at(), home)])
+	return hang_s
+
+
+# The ball flies on from the Warden; the piece hangs `hang_s` later. The ball's speed when it paid, or -1, and its
+# nearest pass.
+func _fly_on(label: String, home: Vector3, heading: Vector3, speed: float, kind: String, hang_s: float) -> Dictionary:
+	_build.racks.clear()
+	_build.gates.close()
+	var velocity := heading * speed
+	var hold := {"move": Vector2(0.0, 1.0)}
+	match kind:
+		"turning left":
+			hold = {"move": Vector2(-TURN_STICK, TURN_STICK)}
+		"turning right":
+			hold = {"move": Vector2(TURN_STICK, TURN_STICK)}
+		"thrown up":
+			velocity += Vector3.UP * Warden.PULSE_LIFT
+			hold = {}
+	_place_ball(home + heading * OUT_M, velocity, hold)
+	var hz := Engine.physics_ticks_per_second
+	for i in roundi(hang_s * hz) + 1:
+		await physics_frame
+	_rise()
+	var rack = _dear()
+	_build.gates.close()
+	if not _t.check("%s: a dear piece hangs" % label, rack != null):
+		return {}
+	_game.run.cogs = rack.price(rack.hooks[0].row) + SPARE_COGS
+	var paid := -1.0
+	var near := INF
+	var near_speed := 0.0
+	for i in roundi(ROLL_ON_S * hz):
+		var was: float = _game.player.planar_velocity().length()
+		var at: Vector3 = rack.hooks[0].at()
+		await physics_frame
+		if rack.purchases > 0:
+			paid = maxf(was, _game.player.planar_velocity().length())
+			break
+		var gap := _flat(at, _game.player.shown_position())
+		if gap < near:
+			near = gap
+			near_speed = _game.player.planar_velocity().length()
+	_t.check("%s: nothing bought while flying on" % label, paid < 0.0, "paid at %.1f m/s" % paid)
+	return {"paid": paid, "near": 0.0 if paid >= 0.0 else near, "near_speed": paid if paid >= 0.0 else near_speed}
+
+
+# Into the park before its Warden breaks, again whenever a break or a gate moved the flow on.
+func _enter(stage: int) -> void:
+	var settled: bool = _game.run.stage == stage and _game.flow.state_name() == _open_state and not _build.gate_taken()
+	if not settled:
+		_game.flow.enter_stage(stage, Vector3(0.0, 0.0, 14.0), false)
+	for i in 600:
+		if _game.run.stage == stage and _game.ctx.terrain.is_ready(stage):
+			break
+		await physics_frame
+	if not settled:
+		await _ticks(3)
+		_open_state = _game.flow.state_name()
+
+
+func _rise() -> void:
+	_game.ctx.events.flow_changed.emit("gates")
+
+
+func _dear():
+	for rack in _build.racks.racks:
+		if is_instance_valid(rack) and rack.kind == HookRacks.DEAR:
+			return rack
+	return null
+
+
+func _place_ball(at: Vector3, velocity: Vector3, hold: Dictionary) -> void:
+	var foot: Vector3 = _game.ctx.terrain.drop_point(at.x, at.z, LIFT)
+	_game.player.reset_to(foot, velocity)
+	_game.player.body().global_position = foot
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	_game.camera.snap(flat.normalized() if flat.length() > 0.1 else Vector3.FORWARD)
+	_source.hold = hold
+
+
+static func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _ticks(n: int) -> void:
+	for i in n:
+		await physics_frame
