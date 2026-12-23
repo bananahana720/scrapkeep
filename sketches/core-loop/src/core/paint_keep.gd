@@ -5,7 +5,7 @@ extends RefCounted
 # while it is built, dressed and hit, so one copy of each stays here and later machines find it ready.
 
 # Whole numbers that are values and not switches: they never ask for another shader.
-const VALUES := ["render_priority", "stencil_reference", "distance_fade_min_distance", "resource_local_to_scene"]
+const VALUES := ["render_priority", "stencil_reference", "resource_local_to_scene"]
 
 static var _switches: Array[StringName] = []
 static var _kept := {}
@@ -48,12 +48,13 @@ static func count() -> int:
 
 
 static func holds(paint: StandardMaterial3D) -> bool:
-	return _kept.has(_set_of(paint))
+	return paint != null and _kept.has(_set_of(paint))
 
 
 static func _set_of(paint: StandardMaterial3D) -> Array:
 	if _switches.is_empty():
-		for property in paint.get_property_list():
+		# The class, not this paint: a paint hides the switches that do nothing for it.
+		for property in ClassDB.class_get_property_list(&"StandardMaterial3D"):
 			if property.type in [TYPE_BOOL, TYPE_INT] and property.usage & PROPERTY_USAGE_STORAGE and property.name not in VALUES:
 				_switches.append(StringName(property.name))
 	var out := []

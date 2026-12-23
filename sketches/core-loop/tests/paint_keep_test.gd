@@ -67,6 +67,11 @@ func _changes() -> void:
 	t.check("a colour, a value or an order is no new paint", PaintKeep.holds(other))
 	other.vertex_color_use_as_albedo = true
 	t.check("a switch is", not PaintKeep.holds(other))
+	var cut := StandardMaterial3D.new()
+	cut.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	PaintKeep.hold(cut)
+	cut.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
+	t.check("so is one that only some paints have", not PaintKeep.holds(cut))
 	PaintKeep.hold_lit_and_unlit(other)
 	other.emission_enabled = true
 	t.check("lit and unlit are kept together", PaintKeep.holds(other))
