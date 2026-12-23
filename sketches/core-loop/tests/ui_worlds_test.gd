@@ -6,6 +6,7 @@ const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 const Worlds := preload("res://src/core/worlds.gd")
+const Cues := preload("res://src/presentation/flourish_cues.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 
 # A world opens with a single sign, world first and stage second. Pips and the death
@@ -273,7 +274,8 @@ func _three_step() -> bool:
 		_boot(g)
 		return false
 	_wait += 1
-	if _wait > CARD_WAIT * 4:
+	# A win is told to its end before the numbers come, for WIN_TELL_CAP seconds at most.
+	if _wait > ceili((flow.VICTORY_SECONDS + Cues.HOLD_CAP + flow.WIN_TELL_CAP + 1.0) * Engine.physics_ticks_per_second):
 		_t.check("three: summary reached", false, "stuck in %s" % flow.state_name())
 		return _finish()
 	return false

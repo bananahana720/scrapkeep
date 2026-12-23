@@ -129,18 +129,21 @@ test("parseArgs reads both --stems-from forms, defaults to null and rejects othe
     winProof: false,
     bossSmokeOnly: false,
     selfPlay: false,
+    archive: true,
   });
   assert.deepEqual(parseArgs(["--stems-from=/a"]), {
     stemsFrom: "/a",
     winProof: false,
     bossSmokeOnly: false,
     selfPlay: false,
+    archive: true,
   });
   assert.deepEqual(parseArgs(["--stems-from", "/b"]), {
     stemsFrom: "/b",
     winProof: false,
     bossSmokeOnly: false,
     selfPlay: false,
+    archive: true,
   });
   assert.throws(() => parseArgs(["--nope"]), /unknown argument: --nope/);
 });
@@ -168,12 +171,14 @@ test("parseArgs reads --win-proof beside --stems-from", () => {
     winProof: true,
     bossSmokeOnly: false,
     selfPlay: false,
+    archive: true,
   });
   assert.deepEqual(parseArgs(["--stems-from=/a", "--win-proof"]), {
     stemsFrom: "/a",
     winProof: true,
     bossSmokeOnly: false,
     selfPlay: false,
+    archive: true,
   });
 });
 
@@ -564,12 +569,18 @@ test("runBossSmoke builds the crash command only for the boss the control names"
   ]);
 });
 
+test("an export for testing alone can leave out the archive", () => {
+  assert.equal(parseArgs(["--self-play"]).archive, true);
+  assert.equal(parseArgs(["--self-play", "--no-archive"]).archive, false);
+});
+
 test("parseArgs reads --boss-smoke-only", () => {
   assert.deepEqual(parseArgs(["--boss-smoke-only"]), {
     stemsFrom: null,
     winProof: false,
     bossSmokeOnly: true,
     selfPlay: false,
+    archive: true,
   });
 });
 

@@ -1,7 +1,6 @@
 extends SceneTree
 
 const Gauge := preload("res://src/ui/gauge.gd")
-const Hud := preload("res://src/ui/hud.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The welded stretch of a bar carries its own shape, a cross (UI finding UF-07, principle P2:
@@ -9,9 +8,11 @@ const T := preload("res://tests/support/t.gd")
 # armour bar beside it read as one, so the cross is what says "welded off".
 #   - a plate wide enough carries a cross, inside the plate and clear of its edge;
 #   - a plate too narrow for a clean cross carries none;
-#   - a weld over a tenth of the HUD's health bar is wide enough
+#   - a weld over a tenth of a full-width bar is wide enough
 #     to carry it; a thinner weld is told by the bracket alone;
 #   - planted: a cross as tall as the bar would touch the plate's edge, and the judge says so.
+
+const BAR := 300.0
 
 var _t := T.new("ui_gauge_weld_test")
 
@@ -23,8 +24,8 @@ func _initialize() -> void:
 	_t.check("the cross sits inside the plate, clear of its edge", _clear(plate, mark), str(mark))
 	_t.check("the cross is big enough to see", mark.size.x >= 6.0, "%.1f px" % mark.size.x)
 	_t.eq("a plate too narrow for a clean cross carries none", Gauge.weld_mark(Rect2(Vector2.ZERO, Vector2(8.0, Gauge.BAR_H))).size, Vector2.ZERO)
-	var narrow := Rect2(Vector2.ZERO, Vector2(Hud.HEALTH_BAR * 0.1, Gauge.BAR_H))
-	_t.check("a weld a tenth of the health bar carries the cross", _clear(narrow, Gauge.weld_mark(narrow)))
+	var narrow := Rect2(Vector2.ZERO, Vector2(BAR * 0.1, Gauge.BAR_H))
+	_t.check("a weld a tenth of the bar carries the cross", _clear(narrow, Gauge.weld_mark(narrow)))
 	var full := Vector2.ONE * plate.size.y
 	_t.check("planted: a cross as tall as the bar is not clear of the edge", not _clear(plate, Rect2(plate.get_center() - full * 0.5, full)))
 	quit(_t.verdict())

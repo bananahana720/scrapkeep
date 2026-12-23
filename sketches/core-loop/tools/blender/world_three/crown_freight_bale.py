@@ -25,7 +25,7 @@ def build():
     gcyl(base, "canvas", 1.04, 1.04, 2.96, segs=18, at=(0.0, 1.12, 0.0), rot=(math.pi / 2, 0, 0), color=w3.C_CANVAS)
     # Recessed woven madder end-stripes & spiralled end-cap layers on both ends
     for sz in (-1.0, 1.0):
-        ring_g(base, "canvas", 0.92, 1.07, 0.24, segs=18, at=(0.0, 1.12, sz * 1.12), rot=(math.pi / 2, 0, 0), color=w3.C_STRIPE)
+        ring_g(base, "canvas", 0.92, 1.07, 0.24, segs=18, at=(0.0, 1.12, sz * 1.12), rot=(math.pi / 2, 0, 0), color=w3.C_HD_CANVAS_OCHRE)
         ring_g(base, "canvas", 0.56, 0.85, 0.08, segs=16, at=(0.0, 1.12, sz * 1.49), rot=(math.pi / 2, 0, 0), color=w3.C_CANVAS_DK)
         gcyl(base, "canvas", 0.42, 0.42, 0.12, segs=12, at=(0.0, 1.12, sz * 1.48), rot=(math.pi / 2, 0, 0), color=w3.C_CANVAS)
 

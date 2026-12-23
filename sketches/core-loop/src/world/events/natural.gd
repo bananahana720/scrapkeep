@@ -473,6 +473,10 @@ func handle(action: String, row: Dictionary, ctx: Dictionary) -> void:
 			if row.kind in ["collapse", "cave_in"]:
 				var fill_s := maxf(0.0, float(row.effect.fill_s))
 				_advance_collapse(row, clampf(state.elapsed_s / fill_s, 0.0, 1.0) if fill_s > 0.0 else 1.0)
+			# Water on its way out warns of nothing and pushes nothing.
+			if ctx.get("draining", false):
+				state.mark.hide()
+				return
 			_hazard(row, state, ctx)
 		"end":
 			_end(row)

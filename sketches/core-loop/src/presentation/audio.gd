@@ -4593,7 +4593,8 @@ var _blow_from := Vector3.INF
 
 # A marked blow cracks on top of whatever the hit sounds like.
 func _on_player_blow(blow: Dictionary) -> void:
-	_blow_from = blow["from"]
+	# One the armour took whole has no side to show, but it is still heard from somewhere.
+	_blow_from = blow["side"] if blow["side"].is_finite() else blow["from"]
 	if blow["marked"]:
 		_side_play("slammed", 0.0, Harmony.ratio(-5.0), "SFX", "smash_crack")
 

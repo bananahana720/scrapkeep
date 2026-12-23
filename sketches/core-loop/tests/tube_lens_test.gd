@@ -165,6 +165,8 @@ func _watch(tube: WaterTube, starts: Array, looks: Array, make: Callable) -> Arr
 		for ride in rides:
 			ride.ball.add_external_accel(tube.push(ride.ball.ball_position(), ride.ball.state.velocity)
 					+ tube.steer(ride.ball.ball_position(), ride.ball.state.velocity, ride.ball.held_heading()))
+			if tube.steers(ride.ball.ball_position()):
+				ride.ball.steered_by_ground()
 	var out := []
 	for ride in rides:
 		var w: Watch = ride.watch

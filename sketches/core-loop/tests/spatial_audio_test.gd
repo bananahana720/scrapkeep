@@ -239,6 +239,15 @@ func _test_blow_from_its_side(audio) -> void:
 				_check("%s at yaw %.0f: a blow of %.0f is heard there, as %s" % [side, yaw, case[0], case[1]], placed.size() == 1 and placed[0]["sound"] == case[1]
 					and heard.normalized().dot(side) > 0.99 and heard.length() < 6.0, "%d sounds, heard at %s" % [placed.size(), heard])
 	_reset_pool(audio)
+	var deflect: Callable = run.deflect_hook
+	run.armor_mode = true
+	run.deflect_hook = func(_source: String) -> bool: return true
+	run.damage(4.0, "test", {"from": ball + _cam.global_basis * Vector3.LEFT * 0.8})
+	run.deflect_hook = deflect
+	run.armor_mode = false
+	var ticks: Array = audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] == "armor_deflect")
+	_check("a blow the armour takes whole ticks from its side too", ticks.size() == 1 and _cam.to_local(ticks[0]["player"].global_position).normalized().dot(Vector3.LEFT) > 0.99, str(ticks))
+	_reset_pool(audio)
 	run.hp = run.max_hp
 	run.damage(4.0, "test")
 	_check("a blow without a side still sounds, in the middle", audio.cue_log.any(func(c): return c[1] == "hurt" and c[2] == "now")

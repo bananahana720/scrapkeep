@@ -77,6 +77,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	warden.setup(ctx.player, self, ctx.root, Callable(ctx.flow, "in_play"), 1.0, _warden_spec())
 	warden.died.connect(_on_warden_died)
 	warden.set_meta("plate_name", String(_row().get("name", "Warden")))
+	warden.set_meta("head", String(_row().get("kind", "")))
 	if _row().get("quiet_hits", false):
 		warden.set_meta(BossRules.QUIET_HITS, true)
 	_posture_seen = _posture_signature()
@@ -110,6 +111,11 @@ func exit_arena() -> void:
 	pad = null
 	if state != DEFEATED:
 		state = IDLE
+
+
+# The next run has not beaten this boss.
+func forget_run() -> void:
+	state = IDLE
 
 
 func _physics_process(delta: float) -> void:

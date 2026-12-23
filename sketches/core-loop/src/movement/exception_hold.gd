@@ -92,7 +92,10 @@ func _shapes(body: Node) -> Array:
 	return out
 
 
+# A body taken out of the tree touches nothing, though it may live on until the end of the frame.
 func clear_of(body: PhysicsBody3D) -> bool:
+	if not body.is_inside_tree():
+		return true
 	var at := _ball.global_position
 	for node in _shapes(body):
 		var shape = node.shape

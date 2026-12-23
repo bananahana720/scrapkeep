@@ -368,6 +368,26 @@ func _release() -> void:
 	FxLibrary.burst(self, "steam_puff", to_global(mouth), 6)
 
 
+# The wall is down and the chest stands empty.
+func stand_spent() -> void:
+	super()
+	state = TAKEN
+	prompt.anchor.hide()
+	if _signal != null:
+		_signal.finish(false)
+	if _wall != null:
+		_wall.position += Vector3.DOWN * 400.0
+		_wall.visible = false
+	if not _front_state.is_empty():
+		SecretFronts.stand_open(self, _front_state)
+	if spec.has("risk"):
+		_lower_shutter(1.0)
+		spec.erase("risk")
+		dismiss_tool()
+	_swing(Altar.SWING)
+	_dim()
+
+
 func fire() -> bool:
 	if spent or state == PICKING:
 		return false
@@ -389,6 +409,7 @@ func fire() -> bool:
 			offers.append(relic)
 		else:
 			offers[offers.size() - 1] = relic
+	offers = _same_offers(offers)
 	var ball: Vector3 = ctx.player.ball_position()
 	_inside.clear()
 	for i in _pedestals.size():
@@ -410,6 +431,19 @@ func fire() -> bool:
 		_set_gem(p["gem"], rarity)
 		p["label"].set_parts(Parts.display_name(offers[i]), d.verb, Parts.icon_of(offers[i]))
 	return true
+
+
+# A chest opened before the run was closed holds the parts it showed then.
+func _same_offers(drawn: Array) -> Array:
+	var given = _given()
+	if given == null or id == "":
+		return drawn
+	var key := "offers/" + id
+	var before: Variant = given.left_of(key)
+	if before is Array and before.size() <= PICKS and before.all(func(part): return part is String and Parts.def(part) != null):
+		return before.duplicate()
+	given.take(key, drawn.duplicate())
+	return drawn
 
 
 # A pedestal gem is its rarity's mark (TierMark): the rung's shape in the rung's colour.
@@ -467,21 +501,25 @@ func take(index: int) -> void:
 		return
 	taken = offers[index]
 	state = TAKEN
-	if _tray != null:
-		_tray.set_instance_shader_parameter("lit", 0.0)
-	if _clamps != null:
-		_clamps.set_instance_shader_parameter("lit", 0.0)
 	spent = true
-	if _rim_glow != null:
-		_rim_glow.albedo_color = Palette.CHARCOAL
-		_rim_glow.emission_enabled = false
-		_rim_glow.emission_energy_multiplier = 0.0
+	_dim()
 	for p in _pedestals:
 		p["node"].visible = false
 	ctx.run.add_part(taken, "cache")
 	if spec.has("risk"):
 		system.commit_risk(self)
 	ctx.events.world_fact.emit("cache_spent", global_position)
+
+
+func _dim() -> void:
+	if _tray != null:
+		_tray.set_instance_shader_parameter("lit", 0.0)
+	if _clamps != null:
+		_clamps.set_instance_shader_parameter("lit", 0.0)
+	if _rim_glow != null:
+		_rim_glow.albedo_color = Palette.CHARCOAL
+		_rim_glow.emission_enabled = false
+		_rim_glow.emission_energy_multiplier = 0.0
 
 
 func _collision_box(size: Vector3, at: Vector3) -> StaticBody3D:
@@ -579,6 +617,11 @@ func _on_interact_fired(fam: String, device_id: String, _at: Vector3) -> void:
 func _drop_consumable() -> void:
 	if consumable_dropped != "" or system == null:
 		return
+	var given = _given()
+	if given != null and id != "":
+		if given.taken("drop/" + id):
+			return
+		given.take("drop/" + id)
 	var consumables := load("res://src/build/consumables.gd") as Script
 	consumable_dropped = consumables.roll_id(system.luck(id + ":consumable"))
 	if consumable_dropped != "" and ctx != null and ctx.spawner != null and ctx.spawner.has_method("drop_consumable"):
