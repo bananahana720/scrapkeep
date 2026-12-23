@@ -133,6 +133,7 @@ const PARK_FIELDS := {
 const FITS := ["seat", "tile", "drape"]
 const COVERS := ["hard", "soft", "surface"]
 const CLEAR_VIEW_FIELDS := {"depth_m": "n", "half_width_m": "n"}
+const WALL_FIELDS := {"radius_m": "n", "from_deg": "n", "to_deg": "n", "curl_m": "n", "height_m": "n"}
 const CANOPY_FIELDS := {"y_end": "n"}
 const CANOPY_OPT_NUMS := ["sag", "sag_ramp_m", "end_lip_m", "end_slope", "gap_side", "gap_at", "gap_inner", "gap_outer", "curve"]
 # A landing curve (stamp "catch"): size[1] is the height of its edge; the slopes are rise over run at its foot and edge.
@@ -160,7 +161,11 @@ const COUNTERWEIGHT_FIELDS := {"by": ["counterweight"], "skip": "v2", "wheel": "
 # "car" on a cable: a tram car wedged at_m up from its foot. The named place of the double beat frees it, and then it pulls
 # a ride along at this speed or faster. size: how many times as big as its model.
 const CAR_FIELDS := {"beat": "s", "at_m": "n", "size": "n", "pulls": "n"}
+# What lights a lip: two posts, one that leans, one beside a broken stump, one beside a signal, or one with two arms.
+const LIP_LAMPS := ["pair", "leaning", "broken", "signal", "twin"]
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
+const WORKS_FIELDS := {"origin": "v2", "rows": "a"}
+const WORKS_ROW_FIELDS := {"id": "s", "kind": ["haul", "track", "spill", "brine", "holes"]}
 const SPILL_FIELDS := {"at": "v2", "up_deg": "n", "wall_m": "n", "notch_m": "n", "wide_m": "n", "cone_m": "n", "bend": "b"}
 const SUNK_FIELDS := {"id": "s", "rect": "a", "drop_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
@@ -170,11 +175,13 @@ const RING_FIELDS := {"id": "s", "kind": ["line", "repair"], "at": "v2", "headin
 # not ground. throw_up and throw_out: how fast the net sends a ball back, up and along its way, in m/s.
 const AIR_FIELDS := {"sail": "b", "net_y": "n", "throw_up": "n", "throw_out": "n"}
 
-const FALL_KINDS := ["ore_cart", "rail_cart", "drop_deck", "ore_bin", "shored_brow", "log_rick"]
+const FALL_KINDS := ["ore_cart", "rail_cart", "drop_deck", "ore_bin", "shored_brow", "log_rick", "roof_slab", "shoring_set"]
 const FALL_FIELDS := {"id": "s", "kind": FALL_KINDS, "at": "v2", "yaw_deg": "n"}
 # Fields a falling load may add: the nest it lands on, the point it lands at, what it opens,
-# how many of its holds must go, a deck's tilt and hinge height, how far logs roll.
-const FALL_OPTIONS := {"falls_on": "s", "lands": "v2", "opens": "s", "needs": "n", "tilt_deg": "n", "y": "n", "roll_m": "n", "leaves_s": "n", "via": "v2"}
+# how many of its holds must go, a deck's tilt and hinge height, how far logs roll, and for a roof
+# the shared set of timbers it hangs on, where they stand and how high.
+const FALL_OPTIONS := {"falls_on": "s", "lands": "v2", "opens": "s", "needs": "n", "tilt_deg": "n", "y": "n", "roll_m": "n", "leaves_s": "n", "via": "v2",
+	"group": "s", "posts": "a", "top_m": "n"}
 const APPROACH_FIELDS := {"to": "s", "smoke": "v2"}
 const FAR_CARD_FIELDS := {"at": "v2", "to": "s"}
 const CABLE_FIELDS := {"id": "s", "pip": "n", "to": "s", "via": "a"}
@@ -189,6 +196,8 @@ const LANDMARK_FIELDS := {
 	"budget": ["hero_landmark"], "sight_top": "v3", "sight_share": "n", "beacon": "v2", "reach_m": "n",
 	"warden": "o", "bay_dock": "o", "gate_slots": "a", "light": LIGHTS, "music": "s", "fragment": "s",
 }
+# Optional "smoke": the chimney the Warden's smoke rises from, instead of the landmark's top.
+const LANDMARK_SMOKE_FIELDS := {"at": "v3", "rise_m": "n", "wind": "v3", "width": "n", "foot": "s"}
 # Optional on the landmark, "goal_stops": places one can roll to on the way to the Warden, in order. The goal lamp
 # shows "at" until the ball has been inside "until" ([x_min, z_min, x_max, z_max]), then the next, at the end the Warden.
 # "mast": true puts the lamp on a mast beside the stop; without it only the screen shows the way.
@@ -348,10 +357,10 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_smash_row(out, id, groups[id], rows, homes, rescues)
 	if park.has("air"):
 		_fields(out, "air", park["air"], AIR_FIELDS)
-	if park.has("fall_rows"):
-		_fall_rows(out, park, homes)
 	if park.has("far_rooms"):
 		_fields(out, "park", park, {"far_rooms": "b"})
+	if park.has("fall_rows"):
+		_fall_rows(out, park, homes)
 	if park.has("outer_places"):
 		_fields(out, "park", park, {"outer_places": "n"})
 	if park.has("rib_detour_m"):
@@ -360,6 +369,10 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		var lanes := _rows(out, park, "wear_rows", WEAR_FIELDS)
 		for id in lanes:
 			_wear_row(out, id, lanes[id])
+	if park.has("works") and _fields(out, "works", park["works"], WORKS_FIELDS):
+		var works := _rows(out, park["works"], "rows", WORKS_ROW_FIELDS)
+		for id in works:
+			_works_row(out, id, works[id])
 	if park.has("spill_rows"):
 		_rows(out, park, "spill_rows", SPILL_FIELDS)
 	if park.has("sunk_rows"):
@@ -606,6 +619,8 @@ static func _landmark(out: Array, landmark: Dictionary, ctx: Dictionary) -> void
 		if not MOUNTINGS.get(family, []).has(landmark["warden"]["mounting"]):
 			_add(out, id, "mounting", "%s is not a mounting of %s (%s)" % [landmark["warden"]["mounting"], family,
 				str(MOUNTINGS.get(family, []))])
+	if landmark.has("smoke"):
+		_fields(out, id, landmark["smoke"], LANDMARK_SMOKE_FIELDS)
 	_fields(out, id, landmark["bay_dock"], SLOT_FIELDS)
 	for slot in landmark["gate_slots"]:
 		if not slot is Dictionary:
@@ -647,6 +662,17 @@ static func _wear_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "width", "width_m %s must be above 0" % str(row["width_m"]))
 	if row.has("runner"):
 		_fields(out, id, row["runner"], RUNNER_FIELDS)
+
+
+static func _works_row(out: Array, id: String, row: Dictionary) -> void:
+	if row["kind"] in ["haul", "track"]:
+		var points = row.get("points")
+		if not points is Array or points.size() < 2 or not points.all(func(p): return _is_vec(p, 2)):
+			_add(out, id, "points", "points must be two or more [x, z] pairs")
+		if row["kind"] == "haul" and not (_is_num(row.get("width_m")) and float(row["width_m"]) > 0.0):
+			_add(out, id, "width", "a haul road needs a width_m above 0")
+	elif not _is_vec(row.get("at"), 2) or not _is_vec(row.get("size"), 2) or minf(row["size"][0], row["size"][1]) <= 0.0:
+		_add(out, id, "size", "%s needs at [x, z] and a size [x, z] above 0" % row["kind"])
 
 
 static func _sunk_row(out: Array, id: String, row: Dictionary) -> void:
@@ -830,10 +856,13 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 		_add(out, id, "enum", "cover %s is not in its list" % str(row["cover"]))
 	if row.has("off_spine") and not row["off_spine"] is bool:
 		_add(out, id, "type", "off_spine %s is no bool" % str(row["off_spine"]))
+	if row.has("wall") and _fields(out, id, row["wall"], WALL_FIELDS) \
+			and (float(row["wall"]["radius_m"]) <= float(row["wall"]["curl_m"]) or float(row["wall"]["to_deg"]) <= float(row["wall"]["from_deg"])):
+		_add(out, id, "wall", "wall needs a radius over its curl and an arc that runs forward")
 	if row.has("roped") and not row["roped"] is bool:
 		_add(out, id, "type", "roped %s is no bool" % str(row["roped"]))
-	if row.has("lip_lamps") and not row["lip_lamps"] is bool:
-		_add(out, id, "type", "lip_lamps %s is no bool" % str(row["lip_lamps"]))
+	if row.has("lip_lamps") and not row["lip_lamps"] in LIP_LAMPS:
+		_add(out, id, "enum", "lip_lamps %s is not in its list" % str(row["lip_lamps"]))
 	if row.has("clear_view"):
 		if _fields(out, id, row["clear_view"], CLEAR_VIEW_FIELDS) \
 				and (float(row["clear_view"]["depth_m"]) <= 0.0 or float(row["clear_view"]["half_width_m"]) <= 0.0):
@@ -1096,6 +1125,7 @@ static func _rows(out: Array, park: Dictionary, table: String, spec: Dictionary)
 
 static func _fall_rows(out: Array, park: Dictionary, homes: Dictionary) -> void:
 	var loads := _rows(out, park, "fall_rows", FALL_FIELDS)
+	var groups := {}
 	for id in loads:
 		var row: Dictionary = loads[id]
 		for key in row:
@@ -1109,6 +1139,28 @@ static func _fall_rows(out: Array, park: Dictionary, homes: Dictionary) -> void:
 			_add(out, id, "type", "a rail_cart needs roll_m")
 		if row.has("falls_on") and not homes.has(row["falls_on"]):
 			_add(out, id, "reference", "falls_on %s is no home row" % row["falls_on"])
+		if row.get("kind", "") == "roof_slab":
+			_roof_row(out, id, row, groups)
+
+
+# The first slab of a group stands its timbers, so it must say where.
+static func _roof_row(out: Array, id: String, row: Dictionary, groups: Dictionary) -> void:
+	var group := String(row.get("group", ""))
+	if group == "":
+		_add(out, id, "missing", "a roof slab needs the group of timbers it hangs on")
+		return
+	var posts: Variant = row.get("posts", [])
+	if groups.has(group):
+		if row.has("posts"):
+			_add(out, id, "posts", "only the first slab of %s stands its timbers" % group)
+		return
+	groups[group] = true
+	if not posts is Array or posts.is_empty():
+		_add(out, id, "missing", "the first slab of %s needs posts" % group)
+		return
+	for post in posts:
+		if not _is_vec(post, 2):
+			_add(out, id, "type", "post %s is not v2" % str(post))
 
 
 static func _fields(out: Array, id: String, value, spec: Dictionary) -> bool:

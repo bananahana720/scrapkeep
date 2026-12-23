@@ -31,6 +31,7 @@ const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const Parts := preload("res://src/build/parts.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Daylight := preload("res://src/presentation/daylight.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const TubeSound := preload("res://src/presentation/tube_sound.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
@@ -532,6 +533,17 @@ func _codex_entry(id: String) -> Dictionary:
 	if codex.has_method("name_of"):
 		return {"name": codex.name_of(id)}
 	return {}
+
+
+## Daylight through a hole just knocked in a cave roof: a shaft under `parent` and lamp `index`,
+## which this node owns so that no stage ever frees a light.
+func open_sky(parent: Node3D, index: int, foot: Vector3, hole_h: float) -> void:
+	Daylight.shaft(parent, foot, hole_h)
+	Daylight.lamp(self, index, foot, hole_h)
+
+
+func close_sky() -> void:
+	Daylight.dark(self)
 
 
 # The World 1 surfaces, for world code that dresses its own pieces.
