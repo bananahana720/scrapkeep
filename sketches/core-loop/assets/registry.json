@@ -5021,19 +5021,6 @@
    "exception_why": "Base curb and hub plus rotating plate node with worn rail guides."
   },
   {
-   "id": "ticket_desk",
-   "path": "res://assets/models/camp/story/ticket_desk.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "Islands ticket desk prop",
-   "desk_height_m": 0.7,
-   "seat_height_m": 0.36,
-   "provenance": {
-    "recipe": "tools/blender/camp/story/trace_props.py",
-    "note": "Folding ticket desk (desk height 0.70 m, leg room to 0.62 m, stool seat height 0.36 m, free leg/stool room behind desk). Separate nodes: Stool, Stamp, TicketPile (0.08x0.12x0.04 m), CashTin (child CashTinLid on -Z hinge), PriceBoard (child price_board_face)."
-   }
-  },
-  {
    "id": "cannon_launcher_body",
    "path": "res://assets/models/cannon_launcher_body.glb",
    "class": "landmark",
@@ -10994,18 +10981,18 @@
    },
    "bounds": {
     "min": [
-     -11,
-     -1.8689,
+     -10.625,
+     -1.8052,
      -9
     ],
     "max": [
-     11,
-     1.9662,
+     10.625,
+     1.9612,
      9.3
     ],
     "size": [
-     22,
-     3.8351,
+     21.25,
+     3.7664,
      18.3
     ]
    }
@@ -11022,19 +11009,19 @@
    },
    "bounds": {
     "min": [
-     -10.8384,
-     -1.9788,
-     -9.9699
+     -10.02,
+     -1.7259,
+     -8.5039
     ],
     "max": [
-     10.2423,
-     1.9665,
-     9.4057
+     10.02,
+     1.5421,
+     7.1039
     ],
     "size": [
-     21.0807,
-     3.9453,
-     19.3756
+     20.04,
+     3.268,
+     15.6078
     ]
    }
   },
@@ -16279,6 +16266,9 @@
    "path": "res://assets/models/park/landmark_spire.glb",
    "class": "hero_landmark",
    "ships": true,
+   "exception": {
+    "draws": 7
+   },
    "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
    "provenance": {
     "recipe": "tools/blender/park/landmarks.py",
@@ -48197,6 +48187,23 @@
    }
   },
   {
+   "id": "ticket_stand",
+   "path": "res://assets/models/ticket_stand.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/ticket_stand.gd",
+   "provenance": {
+    "recipe": "tools/blender/ticket_stand.py",
+    "note": "Desk, stool, price board, lantern and the five metre parasol behind them. Moving node: Stamp. LampGlass burns, the empty Lamp says where."
+   },
+   "exception": {
+    "tris": 8500,
+    "verts": 9500,
+    "draws": 4
+   },
+   "exception_why": "One in the game, passed at a few metres."
+  },
+  {
    "id": "trebuchet_launcher_arm",
    "path": "res://assets/models/trebuchet_launcher_arm.glb",
    "class": "landmark",
@@ -49494,7 +49501,7 @@
    "path": "res://assets/models/world_one/canal_intake_board.glb",
    "pivot": "floor, middle; painted face towards -z (upstream)",
    "provenance": {
-    "note": "Five upright planks on three rails; a red triangle warning and a band of slashes, worn; nail heads with rust under them",
+    "note": "Five upright planks on three rails; a cream triangle warning and a band of slashes, worn; nail heads with rust under them",
     "recipe": "tools/blender/world_one/canal_intake_board.py"
    },
    "ships": true,
@@ -56163,13 +56170,13 @@
    "ships": true,
    "loader": "Crown Warden fight (wired separately)",
    "provenance": {
-    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "recipe": "tools/far_spire_halves.py",
     "solid_box": [
      8.0,
      40.0,
      15.0
     ],
-    "note": "Pivot at centre (0,0,0). Shared stone slot (no embedded textures), strike_glass veins on +X, flat -Z road hidden inside flanks with flush ladder."
+    "note": "Pivot at centre (0,0,0). Blocks of the same granite as landmark_spire, torn open on +X with one strike_glass crack, flat -Z road with flush ladder and cable. Vertex colour: red how fresh the break, green water, blue hollows."
    }
   },
   {
@@ -56190,13 +56197,13 @@
    "ships": true,
    "loader": "Crown Warden fight (wired separately)",
    "provenance": {
-    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "recipe": "tools/far_spire_halves.py",
     "solid_box": [
      8.0,
      40.0,
      15.0
     ],
-    "note": "Pivot at centre (0,0,0). Shared stone slot (no embedded textures), strike_glass veins on -X, flat -Z road hidden inside flanks with flush ladder."
+    "note": "Pivot at centre (0,0,0). Blocks of the same granite as landmark_spire, torn open on -X with one strike_glass crack, flat -Z road with flush ladder and cable. Vertex colour: red how fresh the break, green water, blue hollows."
    }
   },
   {
@@ -59252,6 +59259,19 @@
    }
   },
   {
+   "id": "crown_spire_marks.webp",
+   "path": "res://assets/park/crown_spire_marks.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/highdraft_finishes.gd",
+   "provenance": {
+    "recipe": "tools/far_spire.py",
+    "source": "written by the recipe",
+    "licence": "CC0 1.0 Universal",
+    "note": "slices of a volume round landmark_spire: red how fresh the break, green water under ledges, blue hollows"
+   }
+  },
+  {
    "id": "spillway_cloud.png",
    "path": "res://assets/park/spillway_cloud.png",
    "class": "texture",
@@ -59704,17 +59724,6 @@
    "provenance": {
     "recipe": "tools/blender/camp/gate_pylon.py",
     "note": "Procedural 1K aged cream enamel gauge face with plain ticks and red last-sixth zone (no text)."
-   }
-  },
-  {
-   "id": "ticket_price_board",
-   "path": "res://assets/textures/camp/story/ticket_price_board.png",
-   "class": "texture",
-   "ships": true,
-   "loader": "ticket_desk.glb price board face",
-   "provenance": {
-    "recipe": "tools/blender/camp/story/trace_props.py",
-    "note": "Hand-painted fare board graphic (no text)."
    }
   },
   {
@@ -61181,6 +61190,39 @@
    }
   },
   {
+   "id": "ticket_stand_c",
+   "path": "res://assets/textures/props/ticket_stand_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ticket_stand.gd",
+   "provenance": {
+    "recipe": "tools/blender/ticket_stand.py",
+    "note": "Colour of the whole stand."
+   }
+  },
+  {
+   "id": "ticket_stand_m",
+   "path": "res://assets/textures/props/ticket_stand_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ticket_stand.gd",
+   "provenance": {
+    "recipe": "tools/blender/ticket_stand.py",
+    "note": "Occlusion, roughness and metal of the whole stand."
+   }
+  },
+  {
+   "id": "ticket_stand_n",
+   "path": "res://assets/textures/props/ticket_stand_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ticket_stand.gd",
+   "provenance": {
+    "recipe": "tools/blender/ticket_stand.py",
+    "note": "Normals of the whole stand."
+   }
+  },
+  {
    "id": "weigh_hut_c",
    "path": "res://assets/textures/props/weigh_hut_c.webp",
    "class": "texture",
@@ -61987,6 +62029,7 @@
   "crown_scorch_tile",
   "crown_spire_left",
   "crown_spire_left_detail1",
+  "crown_spire_marks.webp",
   "crown_spire_right",
   "crown_spire_right_detail1",
   "crown_storm_kite",
@@ -64548,8 +64591,10 @@
   "tailwater_window",
   "thermal_air",
   "thermal_vent",
-  "ticket_desk",
-  "ticket_price_board",
+  "ticket_stand",
+  "ticket_stand_c",
+  "ticket_stand_m",
+  "ticket_stand_n",
   "timber_portal",
   "timber_portal_detail1",
   "timber_portal_detail2",

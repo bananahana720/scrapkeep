@@ -195,7 +195,6 @@
     "sketches/core-loop/src/world/camp_sandbox.gd": 1,
     "sketches/core-loop/src/world/contraptions.gd": 4,
     "sketches/core-loop/src/world/director.gd": 1,
-    "sketches/core-loop/src/world/event_director.gd": 1,
     "sketches/core-loop/src/world/events/natural.gd": 7,
     "sketches/core-loop/src/world/park/park_map.gd": 2,
     "sketches/core-loop/src/world/park/sockets.gd": 1,
@@ -886,9 +885,9 @@
     "sketches/core-loop/tests/relay_models_test.gd": 3,
     "sketches/core-loop/tests/relics_per_world_test.gd": 8,
     "sketches/core-loop/tests/relics_run_test.gd": 7,
-    "sketches/core-loop/tests/rescue_cage_asset_test.gd": 18,
+    "sketches/core-loop/tests/rescue_cage_asset_test.gd": 15,
     "sketches/core-loop/tests/rescue_quest_test.gd": 6,
-    "sketches/core-loop/tests/rescue_state_read_test.gd": 28,
+    "sketches/core-loop/tests/rescue_state_read_test.gd": 19,
     "sketches/core-loop/tests/rest_bake_threaded_test.gd": 3,
     "sketches/core-loop/tests/restart_latency_test.gd": 1,
     "sketches/core-loop/tests/restart_parity_worlds_test.gd": 2,
@@ -1037,7 +1036,7 @@
     "sketches/core-loop/tests/tom2_worlds_env_objects_test.gd": 15,
     "sketches/core-loop/tests/tom3_specials_companions_test.gd": 22,
     "sketches/core-loop/tests/tom4_endrun_meta_polish_test.gd": 20,
-    "sketches/core-loop/tests/tom4_player_beacons_test.gd": 11,
+    "sketches/core-loop/tests/tom4_player_beacons_test.gd": 7,
     "sketches/core-loop/tests/tom4_title_pilot_select_test.gd": 37,
     "sketches/core-loop/tests/tom4_w23_map_landmarks_test.gd": 12,
     "sketches/core-loop/tests/tom4_world_events_craft_test.gd": 28,
@@ -1258,7 +1257,6 @@
     "sketches/core-loop/src/combat/actives/lift_pulse.gd": 1,
     "sketches/core-loop/src/combat/actives/quake_knock.gd": 1,
     "sketches/core-loop/src/combat/actives/slag_mortar.gd": 1,
-    "sketches/core-loop/src/combat/blast_weight.gd": 1,
     "sketches/core-loop/src/combat/bolts.gd": 1,
     "sketches/core-loop/src/combat/boom_tender.gd": 1,
     "sketches/core-loop/src/combat/burrower_spoil.gd": 1,
@@ -1279,7 +1277,6 @@
     "sketches/core-loop/src/dev/dev_turntable.gd": 1,
     "sketches/core-loop/src/experimental/live_world_actors.gd": 3,
     "sketches/core-loop/src/movement/indicator.gd": 1,
-    "sketches/core-loop/src/movement/player_ball.gd": 1,
     "sketches/core-loop/src/presentation/ally_husk_look.gd": 3,
     "sketches/core-loop/src/presentation/arena_bowl_dress.gd": 3,
     "sketches/core-loop/src/presentation/arena_bowl_lighting.gd": 1,
@@ -1385,5 +1382,12 @@
     "sketches/core-loop/tests/scatter_rows_test.gd": 2,
     "sketches/core-loop/tests/site_variants_test.gd": 2,
     "sketches/core-loop/tests/smoke_column_test.gd": 1
+  },
+  "L53": {
+    "sketches/core-loop/src/ui/key_glyphs.gd": 1,
+    "sketches/core-loop/src/ui/moss_bubble.gd": 1,
+    "sketches/core-loop/src/world/contraptions.gd": 2,
+    "sketches/core-loop/src/world/flood.gd": 1,
+    "sketches/core-loop/src/world/sluice_valves.gd": 5
   }
 }

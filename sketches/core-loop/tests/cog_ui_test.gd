@@ -8,6 +8,7 @@ const Parts := preload("res://src/build/parts.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const T := preload("res://tests/support/t.gd")
 
 # The cog wallet on screen (CG2): scrap is mass, cogs are money, and every place that
 # showed scrap as a wallet now shows cogs.
@@ -31,6 +32,8 @@ var _wait := 0
 
 
 func _initialize() -> void:
+	if T.new("cog_ui_test").refused:
+		return
 	_game = Game.new()
 	_game.table = Game.LAUNCH_TABLE
 	_game.test_mode = true

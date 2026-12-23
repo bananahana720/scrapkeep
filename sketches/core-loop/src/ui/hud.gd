@@ -37,6 +37,7 @@ const RadioDial := preload("res://src/ui/radio_dial.gd")
 const Radio := preload("res://src/core/radio.gd")
 const StrikeRing := preload("res://src/ui/strike_ring.gd")
 const DangerMark := preload("res://src/ui/danger_mark.gd")
+const HurtMark := preload("res://src/ui/hurt_mark.gd")
 const WayPicture := preload("res://src/ui/way_picture.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
@@ -214,6 +215,7 @@ var first_steps
 var edge_markers
 var part_name
 var danger_mark
+var hurt_mark
 var way_picture
 var _strike_ring := StrikeRing.new()
 var launch_card
@@ -627,6 +629,10 @@ func setup(game_ref, menu_profile = null) -> void:
 	add_child(boss_spot)
 	danger_mark = DangerMark.new()
 	add_child(danger_mark)
+	hurt_mark = HurtMark.new()
+	add_child(hurt_mark)
+	hurt_mark.setup(game)
+	hurt_mark.in_sight = edge_markers.in_sight
 	way_picture = WayPicture.new()
 	add_child(way_picture)
 	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, why_callout, damage_numbers, pickup_lines])
@@ -645,8 +651,14 @@ func setup(game_ref, menu_profile = null) -> void:
 	if game.presentation != null and game.presentation.get("flourish") != null:
 		game.presentation.flourish.hold_intro = _hold_crew
 		game.presentation.flourish.in_the_way = plate_in_the_way
+	if game.presentation != null and game.presentation.get("vfx") != null and game.presentation.vfx.get("scrape") != null:
+		game.presentation.vfx.scrape.gives_way = hurt_mark.shown
 	game.codex.lore_found.connect(func(_id: String): _show_lore())
-	game.events.achievement_earned.connect(func(id: String): _raise_card(Achievements.toast_text(id), false))
+	game.events.achievement_earned.connect(_raise_unlock)
+	# Cards an earlier sitting earned and never showed.
+	if game.ctx.profile != null:
+		for id in game.ctx.profile.owed_cards():
+			_raise_unlock(id)
 	var progress = game.get("progress")
 	if progress != null:
 		if progress.has_signal("work_order_changed"):
@@ -1021,10 +1033,23 @@ func _head_card() -> String:
 	return "" if _cards.is_empty() else String(_cards.keys()[0])
 
 
-func _raise_card(text: String, tune: bool) -> void:
+func _raise_card(text: String, tune: bool, unlock := "") -> void:
 	_card_count += 1
 	var key := "hud:%d" % _card_count
-	_cards[key] = {"tune": tune, "text": text}
+	_cards[key] = {"tune": tune, "text": text, "unlock": unlock}
+
+
+func _raise_unlock(id: String) -> void:
+	_raise_card(Achievements.toast_text(id), false, id)
+
+
+# The card has had its time: it is not owed to the next sitting.
+func _unlock_shown(id: String) -> void:
+	var saved = game.ctx.profile
+	if id == "" or saved == null or not saved.card_shown(id):
+		return
+	if saved.can_save and not saved.save():
+		push_warning("hud: card %s shown but not saved: %s" % [id, saved.last_error])
 
 
 func _free_slot(key: String) -> void:
@@ -1063,6 +1088,13 @@ func clear_achievement_toasts() -> void:
 	dismiss_lore()
 
 
+# The ending has the screen: a card that is up goes back to the head of the line, whole.
+func hold_achievement_toasts() -> void:
+	if not _ach_entry.is_empty():
+		_yield_card()
+	dismiss_lore()
+
+
 func dismiss_lore() -> void:
 	_lore_due = false
 	_lore_left = 0.0
@@ -1098,7 +1130,7 @@ func _step_ach(delta: float) -> void:
 		var card: Dictionary = _cards[head]
 		_cards.erase(head)
 		var tune: bool = card["tune"]
-		_ach_entry = {"text": card["text"], "key": head, "tune": tune, "left": ACH_TOTAL, "age": 0.0}
+		_ach_entry = {"text": card["text"], "key": head, "tune": tune, "unlock": card["unlock"], "left": ACH_TOTAL, "age": 0.0}
 		var lines := String(_ach_entry["text"]).split("\n", true, 1)
 		_ach_name.text = lines[0]
 		_ach_detail.text = lines[1] if lines.size() > 1 else ""
@@ -1120,6 +1152,7 @@ func _step_ach(delta: float) -> void:
 	_ach_panel.modulate.a = clampf(minf(_ach_entry["age"] / TOAST_IN, _ach_entry["left"] / TOAST_OUT), 0.0, 1.0)
 	_ach_panel.position = Vector2(_screen_size().x - _ach_panel.size.x - MARGIN, _corner_under(_corner_chip, ACH_TOP))
 	if _ach_entry["left"] <= 0.0:
+		_unlock_shown(_ach_entry["unlock"])
 		_free_slot(_ach_entry["key"])
 		_ach_entry = {}
 		_ach_panel.visible = false
@@ -1130,7 +1163,7 @@ func _step_ach(delta: float) -> void:
 func _yield_card() -> void:
 	var key: String = _ach_entry["key"]
 	# Back to the head of the line.
-	var first := {key: {"tune": _ach_entry["tune"], "text": _ach_entry["text"]}}
+	var first := {key: {"tune": _ach_entry["tune"], "text": _ach_entry["text"], "unlock": _ach_entry["unlock"]}}
 	first.merge(_cards)
 	_cards = first
 	_busy.give_back(key)
@@ -1777,7 +1810,7 @@ func _ball_readouts() -> Array[Rect2]:
 	if not ball.has_area():
 		return out
 	out.append(ball)
-	for rect in [part_name.rect(), danger_mark.rect()]:
+	for rect in [part_name.rect(), danger_mark.rect(), hurt_mark.rect()]:
 		if rect.has_area():
 			out.append(rect)
 	return out
@@ -1790,6 +1823,7 @@ func keep_clear_rects() -> Array[Rect2]:
 		out.append(rect)
 	out.append(part_name.rect())
 	out.append(danger_mark.rect())
+	out.append(hurt_mark.rect())
 	out.append(way_picture.rect())
 	out.append(open_core_rect())
 	return out
@@ -1885,6 +1919,7 @@ func objective_reading() -> Dictionary:
 	var reading := {
 		"state": flow.state_name(),
 		"sealed": flow.sealed,
+		"asleep": game.world != null and game.world.warden_asleep(),
 		"engaged": _engaged,
 		"fight": warden.fight() if warden != null and warden.has_method("fight") else "plating",
 		"staggered": warden != null and warden.has_method("staggered") and warden.staggered(),
@@ -2502,7 +2537,7 @@ func _drive_prompts(playing: bool, confirming: bool, lead: bool) -> void:
 func quiet(on: bool) -> void:
 	_quiet = on
 	# Leave the socket geometry available for a transfer on the very first frame.
-	for piece in [_instruments, edge_markers, boss_spot, danger_mark, way_picture, pickup_lines, _corner_chip]:
+	for piece in [_instruments, edge_markers, boss_spot, danger_mark, hurt_mark, way_picture, pickup_lines, _corner_chip]:
 		if piece != null:
 			piece.modulate.a = 0.0 if on else 1.0
 	if on:
