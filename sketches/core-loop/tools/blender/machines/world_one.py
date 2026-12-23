@@ -224,39 +224,47 @@ def mag_trapper():
         b.beam((s * 0.80, -1.45, 0.42), (s * 0.24, -0.42, 3.0), 0.12, 0.16, "painted", "petrol", up=(1, 0, 0))
         b.beam((s * 0.92, 0.42, 0.50), (s * 0.78, -1.5, 0.42), 0.16, 0.18, "painted", "petrol")
     b.beam((-0.72, 0.12, 1.4), (0.72, 0.12, 1.4), 0.10, 0.14, "painted", "graphite")
+    # Ballast counterweight with a cream rear stripe and brass switch box so the back reads at 30 m.
     b.box((1.45, 0.62, 0.78), (0, -1.35, 0.78), mat="cast", ch=0.07)
+    b.box((1.50, 0.08, 0.26), (0, -1.67, 0.98), mat="painted", paint="cream", ch=0.015)
+    b.number((0, -1.672, 0.62), (0, -1, 0), 0.34)
+    b.box((0.36, 0.24, 0.34), (0.48, -1.35, 1.32), mat="brass", ch=0.025)
     b.lathe([(0, 0.0), (0, 0.42), (0.07, 0.42), (0.07, 0.27), (0.83, 0.27), (0.83, 0.42), (0.9, 0.42), (0.9, 0)], (-0.45, -0.62, 1.0), (1, -0.62, 1.0), 22, "painted", "graphite")
     b.lathe([(0, 0.36), (0.72, 0.36)], (-0.36, -0.62, 1.0), (1, -0.62, 1.0), 22, "brass", wear=0.4)
-    wheels(m, {"WheelL": (-1.05, 0.35, 0.52), "WheelR": (1.05, 0.35, 0.52)}, "MagTrapperBody", 0.52, 0.18, spokes=8, hub=0.12, rim=0.09, segs=26)
+    wheels(m, {"WheelL": (-1.05, 0.35, 0.52), "WheelR": (1.05, 0.35, 0.52)}, "MagTrapperBody", 0.52, 0.18, spokes=8, hub=0.12, rim=0.09, segs=22)
     # Jib over the front.
     b.rod((-0.30, -0.33, 2.97), (0.30, -0.33, 2.97), 0.10, 12, "cast")
     b.beam((0, -0.72, 2.86), (0, 1.75, 3.42), 0.20, 0.30, "painted", "petrol")
     b.beam((0, -0.36, 2.2), (0, 0.95, 3.14), 0.12, 0.14, "painted", "graphite")
-    b.disc((0, 1.78, 3.40), (1, 0, 0), 0.24, 0.12, 20, "cast")
+    b.disc((0, 1.78, 3.40), (1, 0, 0), 0.24, 0.12, 18, "cast")
     for s in (-1, 1):
-        b.box((0.05, 0.42, 0.50), (s * 0.10, 1.76, 3.40), mat="cast")
+        b.box((0.05, 0.42, 0.50), (s * 0.10, 1.76, 3.40), mat="painted", paint="cream", ch=0.015)
     b.tube([(0, -0.62, 1.4), (0.05, -0.62, 2.6), (0.03, 0.2, 3.32), (0, 1.55, 3.60)], 0.03, 6, "rubber", steps=5)
     m.lamp("MagTrapperBody", (0, 1.30, 3.84), (0, 0.55, -1), 1.0, (0, 1.05, 3.4))
     b.number((0.111, 0.45, 3.13), (1, 0, 0), 0.24, (0, -0.22, 1))
     b.number((-0.111, 0.45, 3.13), (-1, 0, 0), 0.24, (0, -0.22, 1))
-    # The tool.
+    # The tool: hoist rod extends high enough that dropping the magnet keeps it connected to the jib pulley.
     t = m.part("MagStack", (0, 1.94, 3.1), "MagTrapperBody")
-    t.rod((0, 1.94, 3.36), (0, 1.94, 2.10), 0.045, 8, "steel")
+    t.rod((0, 1.94, 4.10), (0, 1.94, 2.10), 0.045, 8, "steel")
     t.lathe([(0, 0.0), (0, 0.17), (0.10, 0.24), (0.28, 0.24), (0.36, 0.16), (0.36, 0)], (0, 1.94, 2.05), None, 14, "cast")
     for i in range(3):
         g = math.tau * i / 3 + math.pi / 2
         t.beam((0.10 * math.cos(g), 1.94 + 0.10 * math.sin(g), 2.16), (0.86 * math.cos(g), 1.94 + 0.86 * math.sin(g), 1.62), 0.07, 0.07, "steel")
         t.box((0.20, 0.20, 0.22), (0.86 * math.cos(g), 1.94 + 0.86 * math.sin(g), 1.60), (0, 0, math.degrees(g)), "cast", ch=0.04)
+    # Lifting magnet disc: cream painted outer collar for 30 m visibility, dark graphite/cast inside.
     d = m.part("MagTopDisc", (0, 1.94, 1.4), "MagStack")
-    d.lathe([(0, 0.0), (0, 1.22), (0.04, 1.30), (0.34, 1.30), (0.38, 1.26), (0.42, 1.12), (0.48, 1.06), (0.52, 0.55), (0.56, 0.50), (0.56, 0.0)], (0, 1.94, 1.02), None, 40, "painted", "graphite")
-    d.lathe([(0, 1.315), (0.10, 1.315)], (0, 1.94, 1.16), None, 40, "steel", wear=0.9)
-    d.lathe([(-0.02, 0.0), (-0.02, 1.0), (-0.012, 1.04), (0.0, 1.05)], (0, 1.94, 1.02), None, 40, "steel", wear=0.8)
-    for i in range(16):
-        g = math.tau * i / 16
-        d.beam((0.60 * math.cos(g), 1.94 + 0.60 * math.sin(g), 1.55), (1.10 * math.cos(g), 1.94 + 1.10 * math.sin(g), 1.47), 0.05, 0.05, "painted", "graphite")
+    d.lathe([(0, 0.0), (0, 1.22), (0.04, 1.30), (0.34, 1.30), (0.38, 1.26), (0.42, 1.12), (0.48, 1.06), (0.52, 0.55), (0.56, 0.50), (0.56, 0.0)], (0, 1.94, 1.02), None, 32, "painted", "graphite")
+    d.lathe([(0, 1.315), (0.14, 1.315)], (0, 1.94, 1.15), None, 32, "painted", "cream", wear=0.2)
+    d.lathe([(0, 1.318), (0.06, 1.318)], (0, 1.94, 1.05), None, 32, "steel", wear=0.9)
+    d.lathe([(-0.02, 0.0), (-0.02, 1.0), (-0.012, 1.04), (0.0, 1.05)], (0, 1.94, 1.02), None, 28, "steel", wear=0.8)
+    for i in range(12):
+        g = math.tau * i / 12
+        d.beam((0.60 * math.cos(g), 1.94 + 0.60 * math.sin(g), 1.55), (1.10 * math.cos(g), 1.94 + 1.10 * math.sin(g), 1.47), 0.05, 0.05, "painted", "graphite", ch=0.0)
     b.grease((0, 1.78, 3.4), 0.5)
-    m.breaks = [["Part_Magnet", "MagTopDisc", 1.4], ["Part_Frame", "MagTrapperBody", 1.0], ["Part_WheelL", "WheelL", 0.4], ["Part_WheelR", "WheelR", 0.4]]
-    m.rolling, m.tools = ["Part_Magnet", "Part_WheelL", "Part_WheelR"], ["Part_Magnet"]
+    m.load = "MagTopDisc"
+    m.breaks = [["Part_Jib", "MagStack", 0.8], ["Part_Frame", "MagTrapperBody", 1.0], ["Part_WheelL", "WheelL", 0.4], ["Part_WheelR", "WheelR", 0.4]]
+    m.look.append(["load", "MagTopDisc", 0.3])
+    m.rolling, m.tools = ["Part_WheelL", "Part_WheelR"], ["Part_Jib"]
     m.pose("rest")
     m.pose("notice", MagTrapperBody=((0, 0, 0), (4, 0, 0)), MagStack=((0, 0, 0.10), (8, 0, 0)))
     m.pose("windup", MagTrapperBody=((0, -0.15, 0), (13, 0, 0)), MagStack=((0, -0.05, 0.42), (-13, 0, 0)), MagTopDisc=((0, 0, 0.45), (0, 0, 60)))
@@ -264,6 +272,7 @@ def mag_trapper():
     m.pose("spent", MagTrapperBody=((0, 0.06, -0.02), (-9, 0, 0)), MagStack=((0, 0, -0.78), (9, 0, 0)), MagTopDisc=((0, 0, 0), (0, 0, 60)))
     m.pose("work", MagStack=((0, 0, -0.35), (0, 6, 0)))
     m.pose("off", MagTrapperBody=((0, 0, -0.03), (-9, 0, 0)), MagStack=((0, 0, -0.80), (9, 0, 0)))
+    m.pose("wave", MagTrapperBody=((0, 0, 0.03), (5, 8, -8)), MagStack=((0, 0, 0.25), (0, -28, 0)), MagTopDisc=((0, 0, 0), (0, 0, 45)))
     return m
 
 
@@ -544,6 +553,10 @@ def hooker():
     m.pose("wave", HookerBody=((0, 0, 0.02), (4, 10, -8)),
            HookerDavit=((0, 0, 0), (14, 0, -56)), HookerDrum=((0, 0, 0), (45, 0, 0)),
            HookerHarpoon=((0, 0, 0), (-14, -22, 36)))
+    # Dragged: torn off his feet behind the ball, skidding flat on his back with davit and hook line taut forward.
+    m.pose("dragged", HookerBody=((0, 0, 0.85), (72, 0, 8)),
+           HookerDavit=((0, 0, 0), (-106, 0, -8)), HookerDrum=((0, 0, 0), (-160, 0, 0)),
+           HookerHarpoon=((0, 0, 0), (124, 0, 0)))
     return m
 
 
@@ -553,43 +566,67 @@ def ramp_flipper():
     b = m.part("RampBody", (0, 0, 0.5))
     b.box((1.7, 2.0, 0.28), (0, 0, 0.56), mat="painted", paint="petrol", ch=0.04)
     b.box((1.2, 0.8, 0.62), (0, 0.42, 0.98), mat="painted", paint="petrol", ch=0.05)
-    b.lathe([(0, 0), (0, 0.30), (0.06, 0.34), (1.24, 0.34), (1.30, 0.30), (1.30, 0)], (-0.65, -0.45, 0.98), (1, -0.45, 0.98), 20, "rust")
+    b.box((1.74, 0.08, 0.22), (0, -1.03, 0.58), mat="painted", paint="cream", ch=0.015)
+    b.lathe([(0, 0), (0, 0.30), (0.06, 0.34), (1.24, 0.34), (1.30, 0.30), (1.30, 0)], (-0.65, -0.45, 0.98), (1, -0.45, 0.98), 18, "rust")
     for y in (-0.9, 0.9):
         b.beam((-1.0, y, 0.42), (1.0, y, 0.42), 0.12, 0.14, "cast")
     wheels(m, {"WheelFL": (-1.06, 0.72, 0.38), "WheelFR": (1.06, 0.72, 0.38), "WheelRL": (-1.06, -0.72, 0.38), "WheelRR": (1.06, -0.72, 0.38)},
-           "RampBody", 0.38, 0.20, spokes=6, hub=0.10, rim=0.09, segs=20)
-    m.lamp("RampBody", (0, 1.10, 1.66), (0, 1, -0.45), 1.0, (0, 0.72, 1.25))
+           "RampBody", 0.38, 0.20, spokes=6, hub=0.10, rim=0.09, segs=18)
+    # Lamp sits forward of the flap arc so folding the leaf down never cuts through it.
+    m.lamp("RampBody", (0, 1.38, 1.56), (0, 1, -0.35), 1.05, (0, 0.82, 1.15))
     b.number((0.612, 0.42, 0.98), (1, 0, 0), 0.4)
     b.number((-0.612, 0.42, 0.98), (-1, 0, 0), 0.4)
     # Two rams stand under the leaf.
     rr = m.part("RampRams", (0, 0.1, 0.8), "RampBody")
     for s in (-1, 1):
-        rr.rod((s * 0.72, 0.55, 0.72), (s * 0.72, -0.10, 1.42), 0.13, 14, "painted", "red_lead", ch=0.02)
-        rr.rod((s * 0.72, -0.10, 1.42), (s * 0.72, -0.62, 1.98), 0.07, 12, "steel")
-    # The leaf: a cast tide flap, ribbed on the back, hinged at the tail.
-    p = m.part("RampPlate", (0, -1.05, 0.95), "RampBody")
-    lean = mat4((0, -1.05, 0.95), (62, 0, 0))
+        rr.rod((s * 0.72, 0.55, 0.72), (s * 0.72, -0.10, 1.42), 0.13, 12, "painted", "red_lead", ch=0.02)
+        rr.rod((s * 0.72, -0.10, 1.42), (s * 0.72, -0.62, 1.98), 0.07, 10, "steel")
+    # The leaf: a cast tide flap with cream outer edge trim (dark ribbed back, bright steel top face).
+    # Hinged low at the tail with a ground-hugging tapered steel toe lip so a rolling ball meets zero gap.
+    p = m.part("RampPlate", (0, -1.15, 0.36), "RampBody")
+    lean = mat4((0, -1.15, 0.36), (34, 0, 0))
     with p.on(lean):
         out = [(-1.35, 0.0), (1.35, 0.0), (1.80, 0.55), (1.80, 2.45), (1.30, 3.05), (-1.30, 3.05), (-1.80, 2.45), (-1.80, 0.55)]
-        p.plate(out, 0.12, None, "cast", 0, 0.04, edge=0.10)
+        p.plate(out, 0.12, None, "cast", 0, 0.04, edge=0.08)
+        # Beveled steel approach apron along the bottom hinge edge so it sits flush down to the ground.
+        p.plate([(-1.36, -0.58), (1.36, -0.58), (1.36, 0.12), (-1.36, 0.12)], 0.07,
+                mat4((0, -0.02, -0.02), (-32, 0, 0)), "steel", 0, 0.015, edge=0.015)
+        # Cream warning lip round the outer edge of the tool so it pops at 30 m from front and back.
+        p.box((2.58, 0.16, 0.16), (0, 2.98, 0.0), mat="painted", paint="cream", ch=0.02)
+        for s in (-1, 1):
+            p.box((0.14, 1.88, 0.16), (s * 1.74, 1.50, 0.0), mat="painted", paint="cream", ch=0.015)
         for x in (-1.15, -0.4, 0.4, 1.15):
-            p.box((0.10, 2.72, 0.22), (x, 1.52, -0.14), mat="cast", ch=0.03)
+            p.box((0.10, 2.72, 0.22), (x, 1.52, -0.14), mat="cast", ch=0.02)
         for y in (0.45, 1.35, 2.3):
-            p.box((3.1, 0.11, 0.26), (0, y, -0.15), mat="cast", ch=0.03)
-        p.rod((-1.45, 0, 0), (1.45, 0, 0), 0.12, 14, "steel")
+            p.box((3.1, 0.11, 0.26), (0, y, -0.15), mat="cast", ch=0.02)
+        # Oversized hinge pin & torsion spring across the tail, plus a red-lead lifting ring at the tip.
+        p.rod((-1.52, 0, 0), (1.52, 0, 0), 0.12, 12, "steel")
+        p.spring((-0.55, 0, 0), (0.55, 0, 0), 0.18, 0.032, 5, 5, 8)
+        p.tube([(-0.22, 2.70, 0.10), (-0.22, 2.86, 0.28), (0.22, 2.86, 0.28), (0.22, 2.70, 0.10)], 0.038, 6, "painted", "red_lead", steps=2)
         p.plate([(-1.62, 0.62), (1.62, 0.62), (1.62, 2.38), (1.18, 2.88), (-1.18, 2.88), (-1.62, 2.38)], 0.03, Matrix.Translation((0, 0, 0.075)), "steel", 0, 0.01)
+        p.number((0, 1.52, -0.265), (0, 0, -1), 0.62, (0, 1, 0))
         for i in range(9):
             p.rivets([(-1.5 + 0.375 * i, 0.30, 0.06), (-1.2 + 0.3 * i, 2.97, 0.06)], (0, 0, 1), 0.035, "cast")
-    b.grease((0, -1.0, 0.95), 0.7)
+    b.grease((0, -1.15, 0.36), 0.7)
+    # Gusset brackets tie the low ramp hinge solidly into the rear axle frame.
+    for s in (-1, 1):
+        b.beam((s * 0.88, -0.72, 0.42), (s * 0.88, -1.15, 0.36), 0.14, 0.16, "cast", ch=0.0)
     m.breaks = [["Part_Flap", "RampPlate", 1.4], ["Part_Cart", "RampBody", 1.0], ["Part_WheelL", "WheelFL", 0.3], ["Part_WheelR", "WheelRR", 0.3]]
     m.rolling, m.tools = ["Part_WheelL", "Part_WheelR"], ["Part_Flap"]
     m.pose("rest")
-    m.pose("notice", RampBody=((0, 0, 0.04), (3, 0, 0)), RampPlate=((0, 0, 0), (7, 0, 0)))
-    m.pose("windup", RampBody=((0, -0.1, -0.08), (-9, 0, 0)), RampPlate=((0, 0, 0), (-48, 0, 0)), RampRams=((0, 0.1, -0.35), (0, 0, 0)))
-    m.pose("strike", RampBody=((0, 0, 0.10), (9, 0, 0)), RampPlate=((0, 0, 0), (52, 0, 0)), RampRams=((0, 0, 0.3), (0, 0, 0)))
-    m.pose("spent", RampBody=((0, 0, 0), (3, 0, 0)), RampPlate=((0, 0, 0), (34, 0, 0)), RampRams=((0, 0, 0.2), (0, 0, 0)))
-    m.pose("work", RampPlate=((0, 0, 0), (-14, 0, 0)))
-    m.pose("off", RampBody=((0, 0, -0.03), (0, 0, 0)), RampPlate=((0, 0, 0), (26, 0, 0)))
+    m.pose("notice", RampBody=((0, 0, 0.04), (3, 0, 0)), RampPlate=((0, 0, 0), (5, 0, 0)))
+    m.pose("windup", RampBody=((0, -0.1, -0.06), (-6, 0, 0)), RampPlate=((0, 0, 0), (-26, 0, 0)), RampRams=((0, 0.1, -0.35), (0, 0, 0)))
+    m.pose("strike", RampBody=((0, 0, 0.08), (7, 0, 0)), RampPlate=((0, 0, 0), (34, 0, 0)), RampRams=((0, 0, 0.3), (0, 0, 0)))
+    m.pose("spent", RampBody=((0, 0, 0), (2, 0, 0)), RampPlate=((0, 0, 0), (22, 0, 0)), RampRams=((0, 0, 0.2), (0, 0, 0)))
+    m.pose("work", RampPlate=((0, 0, 0), (-12, 0, 0)))
+    m.pose("off", RampBody=((0, 0, -0.02), (0, 0, 0)), RampPlate=((0, 0, 0), (14, 0, 0)))
+    # Answers to a charging ball (right side; machine_body mirrors for left).
+    m.pose("crouch", RampBody=((0.08, 0, -0.12), (-6, 8, 0)), RampPlate=((0, 0, 0), (-32, 0, 0)), RampRams=((0, 0.05, -0.22), (0, 0, 0)))
+    m.pose("lean", RampBody=((0.14, 0, 0.0), (0, 14, 0)), RampPlate=((0, 0, 0), (-12, -10, 0)))
+    m.pose("hop", RampBody=((0, 0, 0.16), (10, 6, 0)), RampPlate=((0, 0, 0), (-26, 0, 0)))
+    m.pose("open", RampBody=((-0.06, 0, -0.10), (-10, -14, 8)), RampPlate=((0, 0, 0), (40, 0, 0)))
+    m.pose("stumble", RampBody=((0, 0.08, 0.06), (-12, -16, 12)), RampPlate=((0, 0, 0), (28, 12, 0)))
+    m.pose("gather", RampBody=((0, -0.10, -0.16), (-12, 0, 0)), RampPlate=((0, 0, 0), (-42, 0, 0)), RampRams=((0, 0.08, -0.30), (0, 0, 0)))
     return m
 
 
@@ -663,15 +700,24 @@ def foreman():
     wheels(m, {"WheelFL": (-0.80, 0.45, 0.32), "WheelFR": (0.80, 0.45, 0.32), "WheelRL": (-0.80, -0.45, 0.32), "WheelRR": (0.80, -0.45, 0.32)},
            "ForemanBody", 0.32, 0.14, spokes=6, hub=0.08, rim=0.07, segs=18)
     k = m.part("ForemanClock", (0, 0, 3.4), "ForemanBody")
-    k.lathe([(-0.30, 0), (-0.30, 1.02), (-0.24, 1.10), (0.24, 1.10), (0.30, 1.02), (0.30, 0.94), (0.22, 0.90), (0.22, 0)], (0, 0, 4.45), (0, 1, 4.45), 40, "cast")
-    k.lathe([(0.225, 0.90), (0.235, 0.0)], (0, 0, 4.45), (0, 1, 4.45), 40, "enamel", "cream", wear=0.1)
+    k.lathe([(-0.30, 0), (-0.30, 1.02), (-0.24, 1.10), (0.24, 1.10), (0.30, 1.02), (0.30, 0.94), (0.22, 0.90), (0.22, 0)], (0, 0, 4.45), (0, 1, 4.45), 34, "cast")
+    # Cream outer rim round both front and back of the clock drum so it reads at 30 m from any side.
+    k.lathe([(0.16, 1.11), (0.25, 1.11)], (0, 0, 4.45), (0, 1, 4.45), 34, "painted", "cream", wear=0.2)
+    k.lathe([(-0.25, 1.11), (-0.16, 1.11)], (0, 0, 4.45), (0, 1, 4.45), 34, "painted", "cream", wear=0.2)
+    k.lathe([(0.225, 0.90), (0.235, 0.0)], (0, 0, 4.45), (0, 1, 4.45), 34, "enamel", "cream", wear=0.1)
+    # Finished back: cream access ring, crew number, and an oversized brass T-handle winding key!
+    k.disc((0, -0.31, 4.45), (0, -1, 0), 0.72, 0.04, 24, "painted", "petrol")
+    k.number((0, -0.335, 4.02), (0, -1, 0), 0.34)
+    k.rod((0, -0.30, 4.55), (0, -0.68, 4.55), 0.05, 8, "brass")
+    k.beam((-0.28, -0.68, 4.55), (0.28, -0.68, 4.55), 0.08, 0.08, "brass", ch=0.015)
     for i in range(12):
         g = math.tau * i / 12
         with k.on(Matrix.Translation((0, 0.245, 4.45)) @ Matrix.Rotation(g, 4, "Y")):
             k.box((0.05 if i % 3 else 0.09, 0.02, 0.20), (0, 0, 0.74), mat="painted", paint="graphite", ch=0.004)
     h = m.part("ForemanHand", (0, 0.28, 4.45), "ForemanClock")
     h.plate([(-0.05, -0.18), (0.05, -0.18), (0.035, 0.66), (0.0, 0.78), (-0.035, 0.66)], 0.03, Matrix(((1, 0, 0, 0), (0, 0, 1, 0.28), (0, 1, 0, 4.45), (0, 0, 0, 1))), "painted", "graphite", 0.006, edge=0.006)
-    h.disc((0, 0.29, 4.45), (0, 1, 0), 0.08, 0.05, 12, "brass")
+    h.plate([(-0.06, -0.10), (0.06, -0.10), (0.045, 0.44), (0.0, 0.52), (-0.045, 0.44)], 0.03, Matrix(((1, 0, 0, 0), (0, 0, 1, 0.295), (0, 1, 0, 4.45), (0, 0, 0, 1))) @ Matrix.Rotation(math.radians(-65), 4, "Z"), "painted", "red_lead", 0.005, edge=0.005)
+    h.disc((0, 0.30, 4.45), (0, 1, 0), 0.085, 0.05, 12, "brass")
     # The whistle: a brass bell over a cup, big as a bucket.
     w = m.part("ForemanHorn", (0, 0, 5.5), "ForemanClock")
     w.lathe([(0, 0.11), (0.26, 0.11), (0.28, 0.20), (0.38, 0.30), (0.44, 0.31), (0.46, 0.26), (0.40, 0.10)], (0, 0, 5.48), None, 20, "brass")
@@ -685,6 +731,8 @@ def foreman():
     b.number((0, 0.452, 1.75), (0, 1, 0), 0.5)
     m.socket("ClockFace", (0, 0.28, 4.45), "ForemanClock")
     m.socket("HornMouth", (0, 0.1, 6.0), "ForemanHorn")
+    m.socket("Exhaust", (0, -0.1, 6.1), "ForemanHorn", (0, 0, 1))
+    m.socket("SteamValve", (0.62, 0, 5.78), "ForemanHorn")
     m.breaks = [["Part_Clock", "ForemanClock", 1.0], ["Part_Case", "ForemanBody", 1.3], ["Part_Whistle", "ForemanHorn", 0.6], ["Part_WheelL", "WheelFL", 0.3], ["Part_WheelR", "WheelRR", 0.3]]
     m.rolling, m.tools = ["Part_Clock", "Part_WheelL", "Part_WheelR"], ["Part_Whistle"]
     m.pose("rest")
@@ -719,17 +767,25 @@ def dispatcher():
     for x in (-0.55, 0.0, 0.55):
         b.box((0.42, 0.04, 0.46), (x, 0.84, 1.02), mat="glass", paint="graphite", ch=0.01)
         b.box((0.05, 0.08, 0.54), (x + 0.275, 0.85, 1.02), mat="painted", paint="cream", ch=0.01)
+    # Finished rear cabin wall: cream fascia trim, shuttered service hatch, crew number, and stove chimney.
+    b.box((2.12, 0.06, 0.18), (0, -0.84, 1.32), mat="painted", paint="cream", ch=0.012)
+    b.box((0.86, 0.05, 0.64), (-0.42, -0.84, 0.72), mat="painted", paint="petrol", ch=0.012)
+    b.number((0.46, -0.84, 0.82), (0, -1, 0), 0.48)
+    b.lathe([(0, 0.07), (0.65, 0.07), (0.65, 0.11), (0.76, 0.11), (0.76, 0.055)], (-0.72, -0.52, 1.88), None, 10, "rust")
+    m.socket("Exhaust", (-0.72, -0.52, 2.66), "DispatcherBody", (0, 0, 1))
     # The tool: the swan neck.
     k = m.part("DispatcherNeck", (0, -0.15, 1.9), "DispatcherBody")
     k.lathe([(0, 0.34), (0.10, 0.34), (0.14, 0.24), (0.30, 0.24)], (0, -0.15, 1.95), None, 18, "cast")
     path = [(0, -0.15, 2.1), (0, -0.15, 3.3), (0, 0.05, 4.05), (0, 0.75, 4.55), (0, 1.65, 4.50), (0, 2.35, 3.95), (0, 2.52, 3.2)]
-    k.tube(path, 0.21, 16, "painted", "petrol", steps=6)
+    k.tube(path, 0.21, 14, "painted", "petrol", steps=5)
     for p, q in ((Vector((0, -0.15, 2.9)), Vector((0, 0, 1))), (Vector((0, 0.75, 4.55)), Vector((0, 1, 0.15))), (Vector((0, 2.52, 3.25)), Vector((0, 0.15, -1)))):
-        k.disc(p, q, 0.31, 0.10, 18, "cast", bore=0.18)
+        k.disc(p, q, 0.31, 0.10, 16, "cast", bore=0.18)
+    # Cream identification collar on the swan neck crown so it reads against dark gates at 30 m.
+    k.disc(Vector((0, 1.25, 4.56)), Vector((0, 1, 0)), 0.265, 0.34, 16, "painted", "cream")
     k.beam((0, -0.15, 3.1), (0, 1.5, 4.36), 0.07, 0.07, "steel", up=(1, 0, 0))
     n = m.part("DispatcherMouth", (0, 2.54, 3.2), "DispatcherNeck")
-    n.lathe([(0, 0.24), (0.14, 0.26), (0.28, 0.24), (0.42, 0.29), (0.56, 0.27), (0.72, 0.34), (0.90, 0.44), (0.92, 0.42), (0.74, 0.31)], (0, 2.54, 3.2), (0, 2.6, -1), 18, "canvas", smooth=60)
-    n.disc((0, 2.57, 2.30), (0, 0.02, -1), 0.46, 0.06, 20, "brass", bore=0.40)
+    n.lathe([(0, 0.24), (0.14, 0.26), (0.28, 0.24), (0.42, 0.29), (0.56, 0.27), (0.72, 0.34), (0.90, 0.44), (0.92, 0.42), (0.74, 0.31)], (0, 2.54, 3.2), (0, 2.6, -1), 16, "canvas", smooth=60)
+    n.disc((0, 2.57, 2.30), (0, 0.02, -1), 0.46, 0.06, 18, "brass", bore=0.40)
     m.lamp("DispatcherBody", (0, 0.52, 2.48), (0, 1, -0.4), 1.35, (0, 0.24, 2.0))
     b.number((1.032, 0, 0.85), (1, 0, 0), 0.6)
     b.number((-1.032, 0, 0.85), (-1, 0, 0), 0.6)

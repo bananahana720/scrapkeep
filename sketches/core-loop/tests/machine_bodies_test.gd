@@ -17,10 +17,14 @@ const ANSWERS := {
 	"chaser": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
 	"lobber": ["wave", "hang"],
 	"hooker": ["wave", "hang"],
+	"ramp_flipper": ["gather", "crouch", "lean", "hop", "open", "stumble", "hang"],
+	"mag_trapper": ["wave", "hang"],
+	"dispatcher": ["hang"],
+	"foreman": ["hang"],
 }
 
 # Metres from the ball at which each starts a blow by itself.
-const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0}
+const CLOSE := {"chaser": 8.0, "lobber": 15.0, "hooker": 15.0, "ramp_flipper": 15.0, "mag_trapper": 15.0, "dispatcher": 20.0, "foreman": 15.0}
 
 var _game
 var _t := T.new("machine_bodies_test")
