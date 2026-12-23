@@ -627,6 +627,9 @@ func _settle_landmark() -> void:
 	for rig in rows.landmark.get_children() if is_instance_valid(rows.landmark) else []:
 		if rig.has_method("bring_to"):
 			rig.bring_to(rig.LANDED, terrain, ctx.player)
+	var field = strike_field()
+	if field != null:
+		field.stand_won(rows)
 
 
 # Arena entry tears down the stage before the boss can read the meters.
