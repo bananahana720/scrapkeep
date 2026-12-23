@@ -1,12 +1,14 @@
-# smoke: fixed-fps=60 timeout=1200s (the parks with a dear piece, about 350 s each; --park=N runs one; roll-on seconds are counted in physics ticks)
+# smoke: fixed-fps=60 timeout=2400s (the parks with a dear piece, about 350 s each and as long again for a river; --park=N runs one park, --courses=free or river one kind of course; roll-on seconds are counted in physics ticks)
 extends SceneTree
 
 # The dear piece hangs with the free gates while the ball still flies on from the win. In each park with one, the
 # Warden breaks for real once, to learn how long after the win the piece hangs. Then the ball leaves the Warden's
 # body in eight headings at 15, 25 and 40 m/s: straight on, turning hard left or right, or thrown up by the
 # Warden's lift with no hand on the stick. It flies on for as long as the break takes to hang the piece, then
-# 1.5 s more, and must not buy it. One kind also runs at 90 and 120 Hz. Rows count per kind of course, with the
-# nearest pass.
+# 1.5 s more, and must not buy it. One kind also runs at 90 and 120 Hz. In a park whose break sends the ball down a
+# river, the same courses run again with the Warden breaking for real each time, so the river carries the ball as it
+# carries a player's. Rows count per kind of course, with the nearest pass. Last, a ball that comes for the piece once
+# it is for sale buys it at its first hit.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -29,6 +31,11 @@ const ROLL_ON_S := 1.5
 const LIFT := 1.05
 const SPARE_COGS := 500
 const BREAK_WAIT_S := 6.0
+# A ball that comes for the piece starts this far in front of it, this fast, this long after it hung.
+const PURPOSE_M := 14.0
+const PURPOSE_SPEED := 15.0
+const PURPOSE_WAIT_S := 1.5
+const PURPOSE_S := 2.5
 # The ball leaves the Warden just outside its body.
 const OUT_M := Warden.RADIUS + Tuning.RADIUS + 0.6
 
@@ -39,6 +46,7 @@ var _source := Intent.Scripted.new()
 var _rows: Array[String] = []
 var _open_state := ""
 var _stages: Array = STAGES
+var _courses := ["free", "river"]
 
 
 func _initialize() -> void:
@@ -50,6 +58,8 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--park="):
 			_stages = [int(arg.substr(7))]
+		if arg.begins_with("--courses="):
+			_courses = [arg.substr(10)]
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = Game.LAUNCH_TABLE
@@ -83,6 +93,16 @@ func _park(stage: int) -> void:
 	var hang_s: float = await _real_break(name, home)
 	if not _t.check("%s: the Warden breaks and the piece hangs" % name, hang_s >= 0.0):
 		return
+	var rides: bool = _game.flow.riding_exit()
+	for courses in _courses:
+		if courses == "free" or rides:
+			await _count(stage, "%s%s" % [name, " down the river" if courses == "river" else ""], home, hang_s, courses == "river")
+	await _on_purpose(name, stage, home)
+	Engine.physics_ticks_per_second = RATES[0]
+
+
+# Every course of every kind; `river` lets the Warden break for real each time.
+func _count(stage: int, name: String, home: Vector3, hang_s: float, river: bool) -> void:
 	for kind in KINDS:
 		var bought: Array[String] = []
 		var cases := 0
@@ -99,7 +119,7 @@ func _park(stage: int) -> void:
 					var heading := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / HEADINGS)
 					await _enter(stage)
 					var label := "%s %dHz %.0fm/s heading %d deg, %s" % [name, RATES[r], speed, roundi(360.0 * k / HEADINGS), kind]
-					var got: Dictionary = await _fly_on(label, home, heading, speed, kind, hang_s)
+					var got: Dictionary = await _fly_on(label, home, heading, speed, kind, hang_s, river)
 					if got.is_empty():
 						continue
 					cases += 1
@@ -112,6 +132,38 @@ func _park(stage: int) -> void:
 		_rows.append("%s, %s: bought the dear piece in %d of %d courses%s; nearest pass %.1f m at %.0f m/s" % [name, kind, bought.size(), cases,
 			" (%s)" % ", ".join(PackedStringArray(bought)) if not bought.is_empty() else "", near, near_speed])
 	Engine.physics_ticks_per_second = RATES[0]
+
+
+# Once the piece is for sale, a ball rolling straight at it at 15 m/s buys it the first time it comes within reach.
+func _on_purpose(name: String, stage: int, home: Vector3) -> void:
+	await _enter(stage)
+	_build.racks.clear()
+	_build.gates.close()
+	_place_ball(home, Vector3.ZERO, {})
+	await _ticks(1)
+	_rise()
+	var rack = _dear()
+	_build.gates.close()
+	if not _t.check("%s: a dear piece hangs for a ball that comes for it" % name, rack != null):
+		return
+	var hz := Engine.physics_ticks_per_second
+	await _ticks(roundi((HookRacks.HOIST_S + PURPOSE_WAIT_S) * hz))
+	_game.run.cogs = rack.price(rack.hooks[0].row) + SPARE_COGS
+	var facing: Vector3 = -rack.global_basis.z
+	var at: Vector3 = rack.hooks[0].at()
+	_place_ball(Vector3(at.x, 0.0, at.z) - facing * PURPOSE_M, facing * PURPOSE_SPEED, {"move": Vector2(0.0, 1.0)})
+	var first := -1
+	var paid := -1
+	for i in roundi(PURPOSE_S * hz):
+		await physics_frame
+		var ball: Vector3 = _game.player.shown_position()
+		if first < 0 and (rack.purchases > 0 or ball.distance_to(rack.hooks[0].at()) <= Tuning.RADIUS + HookRacks.PART_REACH):
+			first = i
+		if rack.purchases > 0:
+			paid = i
+			break
+	_t.check("%s: a ball that comes for the piece once it is for sale buys it at the first hit" % name, paid >= 0 and paid <= first + 1,
+		"came within reach at tick %d, bought at tick %d" % [first, paid])
 
 
 # The Warden breaks for real with the ball leaving it: seconds until the piece hangs, or -1 if none does.
@@ -134,9 +186,9 @@ func _real_break(name: String, home: Vector3) -> float:
 	return hang_s
 
 
-# The ball flies on from the Warden; the piece hangs `hang_s` later. The ball's speed when it paid, or -1, how long
-# after the piece hung and how far off the ball was then, and its nearest pass.
-func _fly_on(label: String, home: Vector3, heading: Vector3, speed: float, kind: String, hang_s: float) -> Dictionary:
+# The ball flies on from the Warden; the piece hangs `hang_s` later, or as the break hangs it when `river`. The ball's
+# speed when it paid, or -1, how long after the piece hung and how far off the ball was then, and its nearest pass.
+func _fly_on(label: String, home: Vector3, heading: Vector3, speed: float, kind: String, hang_s: float, river: bool) -> Dictionary:
 	_build.racks.clear()
 	_build.gates.close()
 	var velocity := heading * speed
@@ -151,11 +203,20 @@ func _fly_on(label: String, home: Vector3, heading: Vector3, speed: float, kind:
 			hold = {}
 	_place_ball(home + heading * OUT_M, velocity, hold)
 	var hz := Engine.physics_ticks_per_second
-	for i in roundi(hang_s * hz) + 1:
-		await physics_frame
-	_rise()
+	if river:
+		await _ticks(1)
+		_game.flow.unseal()
+		for i in roundi(BREAK_WAIT_S * hz):
+			if _dear() != null:
+				break
+			await physics_frame
+	else:
+		for i in roundi(hang_s * hz) + 1:
+			await physics_frame
+		_rise()
 	var rack = _dear()
-	_build.gates.close()
+	if not river:
+		_build.gates.close()
 	if not _t.check("%s: a dear piece hangs" % label, rack != null):
 		return {}
 	_game.run.cogs = rack.price(rack.hooks[0].row) + SPARE_COGS
@@ -168,6 +229,8 @@ func _fly_on(label: String, home: Vector3, heading: Vector3, speed: float, kind:
 		var was: float = _game.player.planar_velocity().length()
 		var at: Vector3 = rack.hooks[0].at()
 		await physics_frame
+		if not is_instance_valid(rack):
+			break
 		if rack.purchases > 0:
 			paid = maxf(was, _game.player.planar_velocity().length())
 			after_s = float(i + 1) / hz
