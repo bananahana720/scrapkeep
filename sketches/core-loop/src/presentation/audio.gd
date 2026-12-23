@@ -3089,6 +3089,13 @@ func distance_db(at: Vector3) -> float:
 	return HEARD_FAR_DB * clampf(far, 0.0, 1.0)
 
 
+# A mast of iron comes down flat: its body, and the ground under it.
+func _on_rail_fell(rail: Dictionary) -> void:
+	var middle: Vector3 = (rail["from"] + rail["to"]) * 0.5
+	play_at("rail_fell", middle, 3.0, 0.62, "SFX", "destructible_steel")
+	play_at("rail_fell", middle, 2.0, 0.7, "SFX", "drop_thud")
+
+
 const WARDEN_FIGHT := "warden"
 
 const STORY_KIND := "story_sting"
@@ -3639,6 +3646,7 @@ func wire_optional() -> void:
 			_warden_charging = false
 		play("vent_erupted")
 		engine.set_reactor_pedal(false))
+	_listen_optional(events, "rail_fell", _on_rail_fell)
 	_listen_optional(events, "world_fact", func(kind: String, at: Vector3):
 		var row := EventKinds.world_row(kind)
 		if kind in ["lightning_mark_landed", "crust_crack_landed"]:

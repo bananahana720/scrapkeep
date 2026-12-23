@@ -57,6 +57,7 @@ func _physics_process(_delta: float) -> bool:
 	_test_danger_cap_and_planted_fault(audio)
 	_test_blow_from_its_side(audio)
 	_test_wrong_way(audio)
+	_test_rail_fell(audio)
 	_test_weather_beds_and_variants()
 	audio.allow_spatial_without_live_output = false
 	_finish()
@@ -271,6 +272,18 @@ func _test_wrong_way(audio) -> void:
 			heard.append([player.volume_db, player.pitch_scale])
 	_check("faster is louder and lower, up to 30 m/s", heard.size() == 4 and heard[0][0] < heard[1][0] and heard[1][0] < heard[2][0] and is_equal_approx(heard[2][0], heard[3][0])
 		and heard[0][1] > heard[1][1] and heard[1][1] > heard[2][1] and is_equal_approx(heard[2][1], heard[3][1]), str(heard))
+	_reset_pool(audio)
+
+
+# A mast that comes down is heard in the middle of where it lies, deeper than a crate of steel.
+func _test_rail_fell(audio) -> void:
+	_cam.make_current()
+	var at: Vector3 = _cam.global_position + Vector3(0, 0, -8)
+	_reset_pool(audio)
+	_game.ctx.events.rail_fell.emit({"id": "test", "kind": "rail", "from": at + Vector3.LEFT * 12, "to": at + Vector3.RIGHT * 12, "width": 1.0, "floor": 14.0, "clear": false})
+	var placed: Array = audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] in ["destructible_steel", "drop_thud"])
+	_check("a fallen mast is heard as iron and ground, where it lies", placed.size() == 2
+		and placed.all(func(s): return s["player"].global_position.is_equal_approx(at) and s["player"].pitch_scale < 0.8), str(placed))
 	_reset_pool(audio)
 
 
