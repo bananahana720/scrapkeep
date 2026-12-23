@@ -341,8 +341,9 @@ func _gameplay_stage_label() -> String:
 
 
 func request_play(action := "start") -> void:
-	# A supper still owed comes first: the title serves it as soon as the yard is ready.
-	if flow.supper_waits():
+	# A supper still owed comes first: the title serves it as soon as the yard is ready, and nothing starts
+	# under it once it is up.
+	if flow.supper_waits() or (screens != null and screens.ending_open()):
 		return
 	if _gameplay_ready or (action == "start" and screens != null and screens.roster_ready()):
 		_run_play_action(action)
