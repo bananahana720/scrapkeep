@@ -13,6 +13,8 @@ const CRUISE_TIER := 1
 var ctx
 var punch_override := -1.0
 var strikes: Array[Dictionary] = []
+# Combat's name for the blow being told; these blows have none of their own, so it stays empty.
+var last_impact := {}
 var spawned: Array[Node3D] = []
 var _pending := {}
 

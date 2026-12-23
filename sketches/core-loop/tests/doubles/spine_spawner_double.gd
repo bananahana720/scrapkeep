@@ -16,6 +16,8 @@ const CHASER_HP := 80.0
 
 var ctx
 var strikes: Array[Dictionary] = []
+# Combat's name for the blow being told; these blows have none of their own, so it stays empty.
+var last_impact := {}
 # A test can hold deaths back to model a spawner that records the kill late; the
 # contract says the kill is recorded on the tick HP reaches 0, and flow must not open
 # the gates early if one does not.
