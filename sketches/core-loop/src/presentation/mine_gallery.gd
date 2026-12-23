@@ -35,15 +35,23 @@ var _spill := RimCut.LightPools.new()
 var _speed := 0.0
 var _lift := 0.0
 var _ground := Callable()
+var _roofed := false
+
+# The gallery's own roof and all that hangs from it or shines through it. In a place with a rock roof of its own it would
+# close every opening of that roof from above, or hang there from nothing.
+const OF_THE_ARCH := ["BrokenArch", "PendantStone", "RailHangers", "WindingBridge", "HoistCage", "HoistLow_*", "HoistHigh_*",
+	"Gantry_Stop*", "Spur?_*", "Gantry_Spur*", "OreLode_Spur*", "Rift_*"]
 
 
-# All three exports use the park's axes. The smaller tiered arenas have their own frame.
-static func hang(fx: DigFx, plan: Dictionary, frame := Transform3D.IDENTITY, ground := Callable()) -> void:
+# All three exports use the park's axes. The smaller tiered arenas have their own frame. `roofed` says that the place has a
+# rock roof of its own: then the gallery brings only its ore rail and its lamps, see OF_THE_ARCH.
+static func hang(fx: DigFx, plan: Dictionary, frame := Transform3D.IDENTITY, ground := Callable(), roofed := false) -> void:
 	var gallery := new()
 	gallery.name = "MineGallery"
 	gallery.transform = frame
 	gallery._lift = float(plan.get("lift_m", 0.0)) if frame == Transform3D.IDENTITY else 0.0
 	gallery._ground = ground
+	gallery._roofed = roofed
 	for section in ["vault", "lodes", "haulage"]:
 		var path := "res://assets/models/dig/%s_%s.glb" % [plan.model, section]
 		var piece := load(path) as PackedScene
@@ -59,6 +67,10 @@ static func hang(fx: DigFx, plan: Dictionary, frame := Transform3D.IDENTITY, gro
 
 
 func _dress(plan: Dictionary) -> void:
+	if _roofed:
+		for label: String in OF_THE_ARCH:
+			for part in find_children(label, "Node3D", true, false):
+				part.free()
 	var stone := ShaderMaterial.new()
 	stone.shader = Stone
 	stone.set_shader_parameter("stone", load("res://assets/textures/pbr/nb3_w2_basalt_strata_albedo.png"))
@@ -75,7 +87,7 @@ func _dress(plan: Dictionary) -> void:
 			&"BrokenArch", &"PendantStone":
 				view.position.y += _lift
 				view.material_override = stone
-			&"GantryRail", &"WindingBridge":
+			&"GantryRail", &"RailHangers", &"WindingBridge":
 				# Both batches span the mine, including the outer shuttles.
 				view.position.y += _lift
 				view.material_override = steel
@@ -95,17 +107,16 @@ func _dress(plan: Dictionary) -> void:
 	for start: Node3D in find_children("Spur0_*", "Node3D", true, false):
 		var stop := start.get_parent().get_node(String(start.name).replace("Spur0_", "Spur1_")) as Node3D
 		_spurs.append(Spur.new(start.position + Vector3.UP * _lift, stop.position + Vector3.UP * _lift))
-	for i in 2:
-		var low := find_child("HoistLow_%d" % i, true, false) as Node3D
-		var high := find_child("HoistHigh_%d" % i, true, false) as Node3D
+	for low: Node3D in find_children("HoistLow_*", "Node3D", true, false):
 		_bottom.append(low.position)
-		_top.append(high.position)
+		_top.append((find_child(String(low.name).replace("Low", "High"), true, false) as Node3D).position)
 	for batch in [_trolleys, _cars, _cages]:
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.instance_count = _bottom.size() if batch == _cages else _loop_cars + _spurs.size()
 	_view("Wheelsets", _trolleys, steel)
 	_view("Carriers", _cars, steel)
-	_view("Cages", _cages, steel)
+	if not _bottom.is_empty():
+		_view("Cages", _cages, steel)
 
 
 func _view(label: String, batch: MultiMesh, finish: Material) -> void:

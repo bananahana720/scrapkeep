@@ -511,8 +511,9 @@ def side_galleries(rock, steel, floor, shell, crossings, beds, holder, warm, coo
             warm.append((socket - UP * 2, 98))
 
 
-def rail(steel, floor, rooms, design, root, lamps, veins):
-    """A descending ore conveyor. Lift the wire ahead of each ridge, then smooth its crests."""
+def rail(steel, hangers, floor, rooms, design, root, lamps, veins):
+    """A descending ore conveyor. Lift the wire ahead of each ridge, then smooth its crests.
+    The rods up to the arch are a part of their own: a park with a rock roof leaves them out."""
     guides = spline([site(x, z, 0) for x, z in design["drifts"]], 4)
     clearance = spline(guides, 8)
     for i, p in enumerate(clearance):
@@ -535,8 +536,8 @@ def rail(steel, floor, rooms, design, root, lamps, veins):
         p, n = path[i], normals[i]
         mid = p + UP * 1.31
 
-        def beam(a, b, width, colour, alpha=1):
-            steel.beam("paint", a, b, width, color=colour, alpha=alpha)
+        def beam(a, b, width, colour, alpha=1, part=steel):
+            part.beam("paint", a, b, width, color=colour, alpha=alpha)
 
         # A bridge across a skylight can carry a lamp but has no hanging anchor in the void.
         beam(mid - n * 5.2, mid + n * 5.2, 1.06, "c66e39")
@@ -558,9 +559,9 @@ def rail(steel, floor, rooms, design, root, lamps, veins):
                     ).normalized()
             contact = rooms.ray_cast(socket, aim, 380)[0]
             if contact is not None and contact.z > socket.z + 4:
-                beam(socket, contact + aim * 2, 0.52, "795045")
-                beam(socket, socket + aim * 4.2, 0.89, "d68d4b")
-                beam(contact - aim * 1.3, contact + aim * 2, 2.1, "a3502a")
+                beam(socket, contact + aim * 2, 0.52, "795045", part=hangers)
+                beam(socket, socket + aim * 4.2, 0.89, "d68d4b", part=hangers)
+                beam(contact - aim * 1.3, contact + aim * 2, 2.1, "a3502a", part=hangers)
             beam(mid + n * sign * 1.4, socket + UP * 2.8, 0.61, "73322a")
             steel.box("paint", (1.37, 1.37, 1.27), socket, color="4c3842")
             steel.box("paint", (1.18, 1.18, 0.87), socket - UP, color="ffb14d", alpha=0.08)
@@ -571,7 +572,7 @@ def rail(steel, floor, rooms, design, root, lamps, veins):
             common.empty("Gantry_%03d" % i, key, root)
 
 
-def working_lights(steel, floor, ceiling, cradles, holder, warm):
+def working_lights(steel, hangers, floor, ceiling, cradles, holder, warm):
     """Hooded service lights on the hoist benches, in the chute and around the bore."""
     for i, (x, z) in enumerate(cradles):
         source = site(x, z, high(floor, x, z, 8) + 24)
@@ -579,12 +580,14 @@ def working_lights(steel, floor, ceiling, cradles, holder, warm):
         top = source + UP * 12
         dock = ceiling.ray_cast(top, UP, 359)[0]
         assert dock is not None, ("lift cables miss rock", x, z)
-        # The light cage ends in a short yoke with a single drop cable.
+        # The light cage ends in a short yoke with a single drop cable. A rock roof hides its first 30 m, the rest is
+        # a hanger.
         cradle(steel, source, scale, lambda u, v, h: site(u, v, top.z - 4))
         steel.beam("paint", top - site(5.2, 0, 0), top + site(5.2, 0, 0), 0.92, 3.31, "906047")
-        steel.beam("paint", top, dock + UP * 3, 0.4, color="532f25")
+        steel.beam("paint", top, top + UP * 30, 0.4, color="532f25")
+        hangers.beam("paint", top + UP * 30, dock + UP * 3, 0.4, color="532f25")
         steel.rod("paint", top, top + UP * 3, 1, 8, "bd5b2b")
-        steel.rod("paint", dock - UP * 2, dock + UP * 2, 1.6, 8, "74402d")
+        hangers.rod("paint", dock - UP * 2, dock + UP * 2, 1.6, 8, "74402d")
         common.empty("Gantry_Lift%02d" % i, source, holder)
         warm.append((source - UP, 88))
 
@@ -762,7 +765,7 @@ def exports(out, label, items, parent):
         part.to_object(parent=parent)
     count = common.tri_total(parent)
     print("TRIS", label, count)
-    assert count <= 16000 and len(items) <= 3, (label, count, len(items))
+    assert count <= 16000 and len(items) <= 4, (label, count, len(items))
     common.export(parent, str(out / (label + ".glb")), recalc_closed=(label != "sinkhole_vault"))
 
 
@@ -773,11 +776,12 @@ def build(out, key, design, beds):
     dome = common.Part("BrokenArch")
     minerals = common.Part("PendantStone")
     steel = common.Part("GantryRail")
+    hangers = common.Part("RailHangers")
     bucket = common.Part("SuspendedSkip")
     trolley = common.Part("CarrierWheels")
     bridge = common.Part("WindingBridge")
     cage = common.Part("HoistCage")
-    for part in [dome, minerals, steel, trolley, bucket, bridge, cage]:
+    for part in [dome, minerals, steel, hangers, trolley, bucket, bridge, cage]:
         part.slots = ["paint"]
     root = common.empty("Gallery")
     vault(dome, floor, design["vents"], beds, rng)
@@ -785,8 +789,8 @@ def build(out, key, design, beds):
     lamps = []
     veins = []
     seam(minerals, floor, shell, rng, design["keys"], beds, veins, root)
-    rail(steel, floor, shell, design, root, lamps, veins)
-    working_lights(steel, floor, shell, design["bays"], root, lamps)
+    rail(steel, hangers, floor, shell, design, root, lamps, veins)
+    working_lights(steel, hangers, floor, shell, design["bays"], root, lamps)
     car(trolley, bucket, blue_accents=(design is not SINK))
     winder(bridge, cage, shell, floor, design, root)
     for i, (x, z, w, d) in enumerate(design["vents"]):
@@ -797,7 +801,7 @@ def build(out, key, design, beds):
     ceiling = common.empty("Ceiling")
     warm, cool = [], []
     side_galleries(dome, bridge, floor, shell, design["spurs"], beds, ceiling, warm, cool)
-    for part in (steel, bucket, trolley, bridge, cage):
+    for part in (steel, hangers, bucket, trolley, bridge, cage):
         uv = part.bm.loops.layers.uv.new()
         part.bm.normal_update()
         for polygon in part.bm.faces:
@@ -809,7 +813,7 @@ def build(out, key, design, beds):
     light_rock(minerals, lamps, veins, rng)
     exports(out, key + "_vault", [dome, bridge, cage], ceiling)
     exports(out, key + "_lodes", [minerals], common.empty("Crust"))
-    exports(out, key + "_haulage", [steel, bucket, trolley], root)
+    exports(out, key + "_haulage", [steel, hangers, bucket, trolley], root)
 
 
 if __name__ == "__main__":

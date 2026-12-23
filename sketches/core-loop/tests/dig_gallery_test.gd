@@ -9,6 +9,11 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const Bake := preload("res://tools/park_graph.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
+const DigFx := preload("res://src/presentation/dig_fx.gd")
+const MineGallery := preload("res://src/presentation/mine_gallery.gd")
+const CaveVault := preload("res://src/presentation/cave_vault.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const WorldLook := preload("res://src/presentation/world_look.gd")
 
 # Camera and shown pilot positions while fighting across the sump (seed 7,
 # warp -114 125). Include the passes back through the same spot from another angle.
@@ -82,11 +87,17 @@ func _check_park(id: String, stage: int) -> void:
 	elif t.check(id + " has underground galleries", room != null):
 		t.check(id + " dressing adds neither contact nor trigger", room.find_children("*", "CollisionObject3D", true, false).is_empty())
 		t.check(id + " projects its lamps without adding combat lights", room.find_children("*", "Light3D", true, false).is_empty())
-		_check_air(id, room)
-		_check_space(id, room, ground, map)
-		_check_tram(id, room, fx, ground)
-		_check_winder(id, room, fx, ground)
-		_check_spurs(id, room, fx, ground)
+		# The same gallery under its own arch, as the stepped arenas hang it: what the cave must do without.
+		var bare_fx := DigFx.new()
+		holder.add_child(bare_fx)
+		MineGallery.hang(bare_fx, ParkDefs.BASALT_GALLERY, Transform3D.IDENTITY, func(at: Vector2) -> float: return ground.call(at.x, at.y, 0.0).y)
+		var whole := bare_fx.get_node("MineGallery") as Node3D
+		_check_air(id, room, fx.vault, whole)
+		_check_space(id, room, ground, map, scenery)
+		_check_tram(id, room, fx, ground, 0)
+		_check_tram(id + " under the arch", whole, bare_fx, ground, 2)
+		_check_winder(id + " under the arch", whole, bare_fx, ground)
+		_check_spurs(id + " under the arch", whole, bare_fx, ground)
 	holder.free()
 
 
@@ -135,11 +146,50 @@ func _check_sump(scenery: Node3D) -> void:
 	t.check("orbiting beside the sump keeps the pilot clear", orbit_hits == 0, str(orbit_hits))
 
 
-func _check_air(id: String, room: Node3D) -> void:
+# The park has a rock roof of its own. Through each of its openings one sees the sky and nothing of the gallery.
+func _check_air(id: String, room: Node3D, vault: CaveVault, whole: Node3D) -> void:
+	var air := room.get_node_or_null("ColdAir") as MeshInstance3D
+	if not t.check(id + " has a cave roof and haze", vault != null and air != null):
+		return
+	var left := MineGallery.OF_THE_ARCH.filter(func(label: String) -> bool: return room.find_child(label, true, false) != null)
+	t.check(id + " brings nothing that hangs from the arch or shines through it", left.is_empty(), str(left))
+	var missing := MineGallery.OF_THE_ARCH.filter(func(label: String) -> bool: return label != "HoistCage" and whole.find_child(label, true, false) == null)
+	t.check(id + " each of those is there under the arch", missing.is_empty(), str(missing))
+	var shut := _shut_openings(id, vault, _surfaces(id, room))
+	t.check(id + " every opening shows the sky, straight up and toward the sun", shut.is_empty(), str(shut))
+	shut = _shut_openings(id, vault, _surfaces(id, whole))
+	t.check(id + " planted: the whole gallery over the cave shuts its openings", not shut.is_empty())
+	print("MEASURE the arch would stand in %d of %d sight lines" % [shut.size(), 2 * CaveVault.PARKS[id]["holes"].size()])
+	var lamps := room.find_children("Gantry_*", "Node3D", true, false)
+	var dust := room.get_node_or_null("LightShafts") as MultiMeshInstance3D
+	t.check(id + " only the work lights have dust in their light", dust != null and lamps.size() >= 20
+			and dust.multimesh.instance_count == lamps.size() and dust.multimesh.use_custom_data)
+	var anchors := room.find_children("Gantry_Lift*", "Node3D", true, false)
+	var lights = room.get_node_or_null("GantryLight")
+	var lit := 0
+	for socket: Node3D in anchors:
+		if lights != null and lights.volumes.any(func(xf: Transform3D): return xf.origin.is_equal_approx(socket.position)):
+			lit += 1
+	t.check(id + " the side galleries get their own pools of light", lit == anchors.size() and lit >= 8, str(lit))
+
+
+static func _shut_openings(id: String, vault: CaveVault, rock: TriangleMesh) -> Array:
+	var shut := []
+	var sun: Vector3 = -WorldLook.sun_way(WorldLook.MAP_LIGHT[id])
+	for hole: Dictionary in CaveVault.PARKS[id]["holes"]:
+		var at: Vector2 = hole["at"]
+		var middle := Vector3(at.x, vault.ceiling(at.x, at.y), at.y)
+		for way: Vector3 in [Vector3.UP, sun]:
+			if not rock.intersect_segment(middle, middle + way * 600.0).is_empty():
+				shut.append("%s %s" % [at, "up" if way == Vector3.UP else "sun"])
+	return shut
+
+
+# A stepped arena has no roof but the gallery's arch, and daylight comes down through its rifts.
+func _check_arch(id: String, room: Node3D) -> void:
 	var roof := room.find_child("BrokenArch", true, false) as MeshInstance3D
 	var spires := room.find_child("PendantStone", true, false) as MeshInstance3D
-	var air := room.get_node_or_null("ColdAir") as MeshInstance3D
-	if not t.check(id + " spans the wash with rock, hanging minerals and haze", roof != null and spires != null and air != null):
+	if not t.check(id + " spans the wash with rock and hanging minerals", roof != null and spires != null):
 		return
 	var arch := TriangleMesh.new()
 	arch.create_from_faces(roof.global_transform * roof.mesh.get_faces())
@@ -154,13 +204,6 @@ func _check_air(id: String, room: Node3D) -> void:
 	var dust := room.get_node_or_null("LightShafts") as MultiMeshInstance3D
 	t.check(id + " skylights and work lights share the dust draw", dust != null and lamps.size() >= 20
 			and dust.multimesh.instance_count == lamps.size() + vents.size() and dust.multimesh.use_custom_data)
-	var anchors := room.find_children("Gantry_Lift*", "Node3D", true, false)
-	var lights = room.get_node_or_null("GantryLight")
-	var lit := 0
-	for socket: Node3D in anchors:
-		if lights != null and lights.volumes.any(func(xf: Transform3D): return xf.origin.is_equal_approx(socket.position)):
-			lit += 1
-	t.check(id + " the side galleries get their own pools of light", lit == anchors.size() and lit >= 8, str(lit))
 
 
 func _check_tiers(id: String, map: RefCounted) -> void:
@@ -180,6 +223,7 @@ func _check_tiers(id: String, map: RefCounted) -> void:
 				if not cliff.intersect_segment(feet, feet + Vector3.UP * 15.0).is_empty():
 					low.append(Vector2i(x, z))
 		t.check(id + " leaves the tiers open", low.is_empty(), str(low.slice(0, 4)))
+		_check_arch(id, room)
 	holder.free()
 
 
@@ -197,19 +241,40 @@ func _surfaces(id: String, room: Node3D) -> TriangleMesh:
 	return cliff
 
 
-func _check_space(id: String, room: Node3D, ground: Callable, map: ParkMap) -> void:
+# Places on the cave's floor with nothing but sky overhead. The land outside the cave's box is never entered.
+static func _bare_places(id: String, ground: Callable, scenery: Node3D, but_openings: bool) -> Array:
+	var faces := PackedVector3Array()
+	for view: MeshInstance3D in scenery.find_children("*", "MeshInstance3D", true, false):
+		if String(view.name).begins_with("Vault") or String(view.name).begins_with("Land"):
+			faces.append_array(view.global_transform * view.mesh.get_faces())
+	var rock := TriangleMesh.new()
+	rock.create_from_faces(faces)
+	var row: Dictionary = CaveVault.PARKS[id]
+	var box: Rect2 = row["box"].grow(-20.0)
+	var bare := []
+	for z in range(int(box.position.y), int(box.end.y), 16):
+		for x in range(int(box.position.x), int(box.end.x), 16):
+			var open: bool = row["holes"].any(func(hole: Dictionary) -> bool: return Vector2(x, z).distance_to(hole["at"]) < float(hole["r"]) * 1.35)
+			if but_openings and open:
+				continue
+			var feet: Vector3 = ground.call(x, z, 0.0)
+			if rock.intersect_segment(feet, feet + Vector3.UP * 200.0).is_empty():
+				bare.append(Vector2i(x, z))
+	return bare
+
+
+func _check_space(id: String, room: Node3D, ground: Callable, map: ParkMap, scenery: Node3D) -> void:
 	var cliff := _surfaces(id, room)
 	var low := []
-	var covered := 0
 	for z in range(-800, 801, 8):
 		for x in range(-800, 801, 8):
 			var feet: Vector3 = ground.call(x, z, 0.0)
 			if not cliff.intersect_segment(feet, feet + Vector3.UP * 15.0).is_empty():
 				low.append(Vector2i(x, z))
-			if x % 80 == 0 and z % 80 == 0 and not cliff.intersect_segment(feet, feet + Vector3.UP * 425.0).is_empty():
-				covered += 1
 	t.check(id + " both banks and distant chambers have jump clearance", low.is_empty(), str(low.slice(0, 4)))
-	t.check(id + " the vault spans at least four fifths of the park", covered >= 353, str(covered))
+	var bare := _bare_places(id, ground, scenery, true)
+	t.check(id + " the cave's rock spans every place between its openings", bare.is_empty(), str(bare.slice(0, 6)))
+	t.check(id + " planted: the openings themselves are bare", not _bare_places(id, ground, scenery, false).is_empty())
 	var approach := _approach(map)
 	var hidden := _longest_hidden(approach, ground, map.landmark, cliff)
 	t.check(id + " the approach keeps the shaft in sight", hidden <= RAIL_BLINK_M, "%d m" % hidden)
@@ -248,7 +313,7 @@ static func _longest_hidden(line: Curve2D, ground: Callable, sight: Vector3, roc
 	return longest
 
 
-func _check_tram(id: String, room: Node3D, fx: Node, ground: Callable) -> void:
+func _check_tram(id: String, room: Node3D, fx: Node, ground: Callable, cages: int) -> void:
 	var rail := room.find_child("GantryRail", true, false) as MeshInstance3D
 	var wheels := room.get_node_or_null("Wheelsets") as MultiMeshInstance3D
 	var bins := room.get_node_or_null("Carriers") as MultiMeshInstance3D
@@ -256,7 +321,7 @@ func _check_tram(id: String, room: Node3D, fx: Node, ground: Callable) -> void:
 	if not t.check(id + " each pair of wheelsets carries a bin and a lamp", rail != null and bins != null
 			and wheels != null and pools != null and bins.multimesh.instance_count > 6
 			and bins.multimesh.instance_count == wheels.multimesh.instance_count
-			and bins.multimesh.instance_count + 2 == pools.volumes.size()):
+			and bins.multimesh.instance_count + cages == pools.volumes.size()):
 		return
 	var track := TriangleMesh.new()
 	track.create_from_faces(rail.global_transform * rail.mesh.get_faces())
