@@ -14,6 +14,7 @@ const AmbushAltar := preload("res://src/world/ambush_altar.gd")
 const Activities := preload("res://src/world/activities.gd")
 const ParkMachines := preload("res://src/world/park_machines.gd")
 const Dispatcher := preload("res://src/combat/dispatcher.gd")
+const HungMachine := preload("res://src/world/hung_machine.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const CrownCrews := preload("res://src/world/crown_crews.gd")
 
@@ -50,6 +51,7 @@ const RAW_SPAWNS := {
 	"res://src/experimental/live_world_actors.gd": 1,
 	"res://src/world/activities.gd": 2,
 	"res://src/world/crown_crews.gd": 1,
+	"res://src/world/hung_machine.gd": 1,
 	"res://src/world/world.gd": 7,
 }
 
@@ -263,7 +265,17 @@ func _path(stage: int, world: int, label: String, fire: Callable, may_be_empty :
 	_spawned.clear()
 
 
-func _judge(label: String, world: int, stage: int, sent: Array, may_be_empty := false) -> void:
+# What was sent, without the machines hanging over the road at this moment: they are not part of a pack.
+func _loose(sent: Array) -> Array:
+	if T.plant_active("--plant-let-go"):
+		for entry in sent:
+			if HungMachine.holds(entry[0]):
+				entry[0].unhang(Vector3.ZERO)
+	return sent.filter(func(entry: Array) -> bool: return not HungMachine.holds(entry[0]))
+
+
+func _judge(label: String, world: int, stage: int, all_sent: Array, may_be_empty := false) -> void:
+	var sent := _loose(all_sent)
 	var strangers := sent.filter(func(entry: Array) -> bool: return not PackMuster.lives(entry[1], world, stage)).map(func(entry: Array) -> String: return entry[1])
 	var leaders := sent.filter(func(entry: Array) -> bool: return is_instance_valid(entry[0]) and entry[0].get("leads_pack") == true)
 	var fits := sent.size() <= PackMuster.MAX_PACK and (leaders.size() == 1 or may_be_empty and sent.is_empty())
@@ -342,10 +354,11 @@ func _live_director(stage: int, world: int, doubled := false) -> void:
 	await physics_frame
 	_game.world.set_physics_process(false)
 	d.paused = false
+	var sent := _loose(_spawned)
 	if doubled:
-		_t.eq("stage %d Double Shift fills a pack without doubling its leader" % stage, _spawned.size(), 6)
-	_judge("stage %d arrivals on the ground" % stage, world, stage, _spawned.duplicate())
-	_t.check("stage %d leader stands bigger than its crew" % stage, _spawned.is_empty() or _bigger(_spawned), str(_spawned.map(func(entry: Array) -> float: return entry[0].body_size)))
+		_t.eq("stage %d Double Shift fills a pack without doubling its leader" % stage, sent.size(), 6)
+	_judge("stage %d arrivals on the ground" % stage, world, stage, sent)
+	_t.check("stage %d leader stands bigger than its crew" % stage, sent.is_empty() or _bigger(sent), str(sent.map(func(entry: Array) -> float: return entry[0].body_size)))
 	_clear()
 	await physics_frame
 
