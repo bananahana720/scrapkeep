@@ -207,6 +207,11 @@ func laid_open() -> bool:
 	return open() or _flung >= 0.0 or _fall > 0.0
 
 
+# The hook means him while he can be hit, and never while he flies off.
+func draws_hook() -> bool:
+	return open() and _flung < 0.0 and _fall <= 0.0
+
+
 func charge_allowed(_warden) -> bool:
 	return false
 

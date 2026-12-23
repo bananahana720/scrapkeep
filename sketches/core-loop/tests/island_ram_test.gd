@@ -91,6 +91,7 @@ func _run() -> void:
 		await _folded(HIGH_BESIDE if hz == rate else [-1.0])
 		await _turns_away()
 		await _same_path()
+		await _slow_after_the_cut()
 		await _last_blow()
 	Engine.physics_ticks_per_second = rate
 	quit(t.verdict())
@@ -334,6 +335,29 @@ func _same_path() -> void:
 	_world.free()
 
 
+# The ball has cut a rope and hardly moves. He still comes down upright, his palm to where the cut came from.
+func _slow_after_the_cut() -> void:
+	_build(true)
+	var way := Vector3.BACK
+	_player.reset_to(Islands.slice_at(0, 84.0) - way * 30.0, way * 28.0 + Vector3.UP * 14.0)
+	for i in _hz * 3:
+		await physics_frame
+		if _driver.cuts() > 0:
+			break
+	var cut: Vector3 = _player.state.velocity.slide(Vector3.UP).normalized()
+	_player.reset_to(Vector3(0, GROUND + 1.0, 480), cut * 3.0)
+	for i in _hz * 6:
+		await physics_frame
+		if _driver.stands_ready():
+			break
+	var wait: Dictionary = _driver.meets()
+	var turn: Basis = _hand.global_basis
+	t.check("%d Hz: with a slow ball he stands upright and faces the way of the cut" % _hz,
+			_driver.stands_ready() and wait.way.dot(cut) > 0.99 and absf(turn.determinant() - 1.0) < 0.01 and turn.y.dot(cut) > 0.99,
+			"way %s, turned %s" % [wait.way, turn])
+	_world.free()
+
+
 func _last_blow() -> void:
 	_build(true)
 	var bars: Array[int] = []
@@ -344,6 +368,7 @@ func _last_blow() -> void:
 			_world.free()
 			return
 		bars.append(_hand.chunks_left())
+		t.check("%d Hz: the hook leaves him alone while he flies off from ram %d" % [_hz, rope + 1], not _hand.draws_hook() and _hand.laid_open())
 		if rope < 2:
 			for i in int(2.2 * _hz):
 				await physics_frame
