@@ -109,7 +109,7 @@ func _init() -> void:
 	_body.name = "Description"
 	_body.add_theme_font_size_override("font_size", WordBudget.CAPTION_MIN_PX)
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body.custom_minimum_size = Vector2(WIDTH - 90.0, 0.0)
+	_body.custom_minimum_size = Vector2(WIDTH - 92.0, 0.0)
 	_body.add_theme_color_override("font_color", CausePlate.QUIET)
 	_title.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
 	column.add_child(_body)
@@ -288,7 +288,7 @@ func _apply_style(style: String, entry: Dictionary, kind: String) -> void:
 	_style_name = style
 	var card := style == "card"
 	_style.content_margin_top = 6 if card else 10
-	_style.content_margin_bottom = 6 if card else 12
+	_style.content_margin_bottom = 6 if card else 10
 	_body.add_theme_constant_override("line_spacing", -2 if card else 3)
 	_icon.visible = not card
 	_glyph.visible = card
@@ -297,7 +297,7 @@ func _apply_style(style: String, entry: Dictionary, kind: String) -> void:
 	_in_time = IN_TIME
 	_out_time = OUT_TIME
 	_panel.custom_minimum_size = Vector2(WIDTH, 0.0)
-	_body.custom_minimum_size = Vector2(WIDTH - 90.0, 0.0)
+	_body.custom_minimum_size = Vector2(WIDTH - 92.0, 0.0)
 	_body.max_lines_visible = -1
 	_body.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	_title.add_theme_font_size_override("font_size", 24)
