@@ -1623,6 +1623,7 @@ static func _skin_views(spec: Dictionary, recipe: String, parent: Node3D, xform:
 			# Tall launcher gauges sit right beside the rolling line.
 			if recipe == "gauge":
 				view.add_to_group(HordeCover.HULL_GROUP)
+				HordeCover.NearLens.stand(view)
 			view.set_meta(SKIN_META, recipe)
 			view.set_meta(SKIN_ID_META, String(spec.get("id", "")))
 			view.set_meta(RecipeProps.META_FADE, true)
@@ -3034,6 +3035,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 		_dress_grapple_glb(mast_node)
 		ClearViewProps.mark(mast_node, _clear_paints)
 		HordeCover.register_hull(mast_node)
+		HordeCover.NearLens.stand(mast_node)
 		var sy := total_h / ZIP_MAST_SOCKET_Y
 		var sxz := clampf(maxf(sy, ring_r * 0.30), 1.0, 2.05)
 		mast_node.position = Vector3(anchor.x, base_y, anchor.z)
@@ -3054,6 +3056,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 		mast.basis = Basis.looking_at(flat_dir.normalized(), Vector3.UP)
 	_range_part(mast, PART_VIEW_END_M)
 	mast.add_to_group(HordeCover.HULL_GROUP)
+	HordeCover.NearLens.stand(mast)
 	add_child(mast)
 
 

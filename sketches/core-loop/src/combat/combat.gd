@@ -432,6 +432,7 @@ var boils
 var spatial_hash := SpatialHash.new()
 var horde_pool := HordePool.new()
 var view_cover := HordeCover.new()
+var near_lens := HordeCover.NearLens.new()
 var lod_preset := DEFAULT_LOD_PRESET
 var horde_lod_enabled := true
 var horde_lod_threshold := HORDE_NEAR_CAP
@@ -768,6 +769,7 @@ func setup(ctx_ref) -> void:
 
 func _exit_tree() -> void:
 	view_cover.clear()
+	near_lens.clear()
 	EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
 	AttackBudget.clear_spatial_query()
 	AttackBudget.reset_tree(get_tree())
@@ -1947,7 +1949,7 @@ func tick_kill_count() -> int:
 	return _tick_kills
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var count := spatial_hash.size()
 	horde_pool.present_proxies(count >= HORDE_NEAR_CAP * 2)
 	if ctx != null and ctx.player is Node3D and ctx.player.has_method("shown_position"):
@@ -1955,14 +1957,20 @@ func _process(_delta: float) -> void:
 		EnemyModelKit.set_ball_silhouette(ball, BallTuning.RADIUS, true)
 		var camera := get_viewport().get_camera_3d()
 		if camera != null:
-			# The crowd list is empty while a fight is small, and its machines hide the ball too.
+			# The crowd list is empty while a fight is small, and its machines hide the ball and come up to the lens too.
 			var bodies: Array = spatial_hash.all() if _lod_candidates.is_empty() else _lod_candidates
+			# A picture of its own, such as an ending, shows its machines whole.
+			if ctx.camera != null and camera == ctx.camera.cam:
+				near_lens.step(bodies, camera, ball, delta, get_tree().get_nodes_in_group(HordeCover.NearLens.STANDS))
+			else:
+				near_lens.clear()
 			view_cover.present(bodies, camera.global_position, ball, BallTuning.RADIUS,
-				get_tree().get_nodes_in_group(HordeCover.HULL_GROUP))
+				get_tree().get_nodes_in_group(HordeCover.HULL_GROUP), near_lens)
 			return
 	else:
 		EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
 	view_cover.clear()
+	near_lens.clear()
 
 
 func _physics_process(delta: float) -> void:

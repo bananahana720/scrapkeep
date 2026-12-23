@@ -16,7 +16,8 @@ void vertex() {
 }
 
 void fragment() {
-	if (sight_open(VERTEX, VIEW, ball_view, FRAGCOORD.xy)) {
+	// While the outline warns, the whole lamp does.
+	if (!IN_SHADOW_PASS && sight_open(VERTEX, VIEW, ball_view, FRAGCOORD.xy, near_kept, 1.0)) {
 		discard;
 	}
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
