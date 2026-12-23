@@ -43,30 +43,36 @@ func _run() -> void:
 	await _c.ticks(200)
 	_t.check("nothing wakes a Warden again", game.flow.state_name() == "gates" and not is_instance_valid(game.flow.warden))
 
-	# A park may lie still for a moment before it shows its cards; the ring comes with them.
+	# A park may lie still for a moment before it shows its cards; the relic comes with them.
 	for i in 6 * Engine.physics_ticks_per_second:
 		if game.build.gates.visible:
 			break
 		await _c.ticks(1)
 	_t.check("the cards are shown", game.build.gates.visible and game.flow.presenting_gates())
 
-	# The relic ring beside the cards sells its one relic.
-	_t.eq("a relic ring stands by the way out", _c.rings("dear").size(), 1)
+	# The rack beside the cards sells its one relic.
+	_t.eq("a relic hangs by the way out", _c.racks("dear").size(), 1)
+	await _c.ticks(2)
+	var hung: Dictionary = game.build.gates.beside
+	_t.eq("it is named beside the gates", hung.get("id", ""), _c.racks("dear")[0].hooks[0].row["id"])
+	_t.eq("with its price", hung.get("price", 0), _c.racks("dear")[0].price(_c.racks("dear")[0].hooks[0].row))
 	game.run.add_cogs(5000)
-	await _c.through(_c.rings("dear")[0])
-	_t.check("the relic is bought", _c.rings("dear")[0].closed and _c.rings("dear")[0].part_id in game.run.parts)
+	var relic: String = _c.racks("dear")[0].hooks[0].row["id"]
+	await _c.ram(_c.racks("dear")[0].hooks[0])
+	_t.check("the relic is bought", _c.racks("dear")[0].purchases == 1 and relic in game.run.parts)
 	_t.eq("the cards still hang there", game.flow.state_name(), "gates")
-	var relic: String = _c.rings("dear")[0].part_id
+	await _c.ticks(2)
+	_t.check("a sold relic has no name any more", game.build.gates.beside.is_empty(), str(game.build.gates.beside))
 	game.flow.keep_now()
 	before = _c.held()
 	_t.check("Continue with the relic", await _c.again_at_once())
 	game = _c.game
-	if not _t.check("the relic ring is found again", _c.rings("dear").size() == 1, "%d" % _c.rings("dear").size()):
+	if not _t.check("its rack is found again", _c.racks("dear").size() == 1, "%d" % _c.racks("dear").size()):
 		_c.close()
 		quit(_t.verdict())
 		return
-	await _c.through(_c.rings("dear")[0])
-	_t.check("it stays sold", _c.rings("dear")[0].closed and _c.rings("dear")[0].part_id == relic)
+	await _c.ram(_c.racks("dear")[0].hooks[0])
+	_t.check("it stays sold", _c.racks("dear")[0].purchases == 1 and _c.racks("dear")[0].hooks[0].row["id"] == relic)
 	_t.eq("no second relic", _c.difference(before, _c.held()), "")
 
 	# One card is taken, the shell that makes armour take more of a hit; a second visit offers none.

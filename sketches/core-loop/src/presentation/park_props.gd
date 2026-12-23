@@ -12,6 +12,7 @@ const ThreadGuard := preload("res://src/core/thread_guard.gd")
 const NaturalFootprint := preload("res://src/world/events/natural_footprint.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const FloraRows := preload("res://src/world/flora_rows.gd")
+const LakeRows := preload("res://src/core/lake_rows.gd")
 
 const FILE_SCHEMA := "scrapkeep-park-props/1"
 const KIT_SCHEMA := "scrapkeep-park-props-kit/1"
@@ -1019,6 +1020,8 @@ static func _litter(litter: Dictionary, id: String, kit: Dictionary, c: Context,
 				if _meets(feet, at, float(inst["radius"])):
 					continue
 				placed.append(at)
+				if LakeRows.wet(id, at, _height(ground, at)) and not kind in LakeRows.of(id)["stands"]:
+					continue
 				out.append(inst)
 			carried = fmod(carried + length, spacing)
 	return out

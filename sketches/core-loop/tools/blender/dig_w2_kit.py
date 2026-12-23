@@ -11,11 +11,10 @@ Visual Canon Guards enforced in geometry & vertex colours:
     shaft rims — static rims use AMBER (#e5a044), bone (#d2c5a5), and charcoal
     (#242a28) exclusively.
 
-Exports 7 GLBs under sketches/core-loop/assets/models/:
+Exports 6 GLBs under sketches/core-loop/assets/models/:
   dig_stone/moab_arch.glb
   dig_stone/copper_vein_face.glb
   dig_stone/basalt_column_rib.glb
-  dig_mechanical/timber_rock_strut.glb
   bosses/waking_drill_crown.glb
   bosses/waking_hatch_frame.glb
   bosses/waking_rim_coping.glb
@@ -54,8 +53,6 @@ TURQ_PATINA = "42b8a8"
 TURQ_DEEP = "2d7f76"
 BASALT_DARK = "1e2326"
 BASALT_EDGE = "3c454a"
-TIMBER_DARK = "5b3c26"
-TIMBER_LIGHT = "7d5436"
 
 
 def srgb(h):
@@ -306,26 +303,6 @@ def build_basalt_column_rib(out_root: Path):
     return export_glb(root, out_root / "dig_stone/basalt_column_rib.glb", (8000, 16000, 2))
 
 
-def build_timber_rock_strut(out_root: Path):
-    common.reset()
-    root = common.empty("timber_rock_strut")
-    b = Builder("TimberRockStrut", "steel", rough=0.84, metal=0.14)
-    b.add_box((0.55, 0.55, 5.2), loc=(-2.2, 0.0, 2.5), rot=(0.0, 0.08, 0.0), color=TIMBER_DARK)
-    b.add_box((0.55, 0.55, 5.2), loc=(2.2, 0.0, 2.5), rot=(0.0, -0.08, 0.0), color=TIMBER_DARK)
-    b.add_box((5.6, 0.65, 0.65), loc=(0.0, 0.0, 5.05), color=TIMBER_LIGHT)
-    b.add_box((0.35, 0.35, 2.1), loc=(-1.35, 0.0, 4.1), rot=(0.0, 0.78, 0.0), color=TIMBER_LIGHT)
-    b.add_box((0.35, 0.35, 2.1), loc=(1.35, 0.0, 4.1), rot=(0.0, -0.78, 0.0), color=TIMBER_LIGHT)
-    for sx in (-1.95, 1.95):
-        b.add_box((0.85, 0.78, 0.78), loc=(sx, 0.0, 5.05), color=CHARCOAL)
-        b.add_box((0.78, 0.72, 0.45), loc=(sx * 1.12, 0.0, 0.25), color=CHARCOAL)
-    b.add_box((0.45, 0.90, 0.45), loc=(0.0, -0.45, 5.05), color=AMBER)
-    b.add_box((2.4, 1.9, 1.5), loc=(-1.1, 0.1, 6.05), rot=(0.08, 0.12, 0.2), color=RUST)
-    b.add_box((2.6, 2.1, 1.7), loc=(1.0, -0.1, 6.15), rot=(-0.06, -0.14, -0.18), color=mix_hex(RUST, SANDSTONE, 0.45))
-    b.add_box((1.8, 1.5, 1.2), loc=(0.0, 0.0, 7.15), rot=(0.12, 0.05, 0.35), color=SANDSTONE)
-    b.to_object(root)
-    return export_glb(root, out_root / "dig_mechanical/timber_rock_strut.glb", (1200, 2400, 2))
-
-
 def build_waking_drill_crown(out_root: Path):
     common.reset()
     root = common.empty("waking_drill_crown")
@@ -416,7 +393,6 @@ def main():
         build_moab_arch(args.out_root),
         build_copper_vein_face(args.out_root),
         build_basalt_column_rib(args.out_root),
-        build_timber_rock_strut(args.out_root),
         build_waking_drill_crown(args.out_root),
         build_waking_hatch_frame(args.out_root),
         build_waking_rim_coping(args.out_root),
