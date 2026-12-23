@@ -654,7 +654,8 @@ static func _hook_x(i: int, of: int) -> float:
 	return (float(i) - float(of - 1) * 0.5) * HOOK_GAP
 
 
-# How much higher the ground is this far to the side of the rack's middle.
+# How much higher the ground is this far to the side of the rack's middle. In the Crown one hook stands 0.7 m up the slope
+# and another 0.4 m down it.
 func _rise(rack: Rack, x: float) -> float:
 	var at := rack.to_global(Vector3(x, 0.0, 0.0))
 	return clampf(ctx.terrain.height(at.x, at.z) - ctx.terrain.height(rack.global_position.x, rack.global_position.z), -LEVEL_M, LEVEL_M)
