@@ -21,6 +21,8 @@ const NEAR_MISS := 4.0
 const HOOK_MISS := 2.0
 # From farther away nobody throws a hook at it in earnest. The rope is shorter: such a throw falls short and still counts.
 const HOOK_FAR := 60.0
+# From further off, up to here, it is only seen to fall short.
+const HOOK_SEEN := 90.0
 const HOOK_SPEED := 112.0
 # Lower than this over the ground the ball rolls or lands past the drum.
 const LEAP := 3.0
@@ -353,7 +355,7 @@ func _on_hook(at: Vector3, w) -> void:
 
 
 # A hook that finds nothing to hold. With the crosshair on the drum it was meant for the drum: it flies there, or as
-# far as the rope goes, and the drum answers when it arrives.
+# far as the rope goes, and the drum answers when it arrives. Thrown from too far it falls short, and nothing answers.
 func _on_refused(verb: String, reason: String, _at: Vector3, w) -> void:
 	if not is_instance_valid(w) or w.hp <= 0.0 or verb != "harpoon" or reason != "no_aim":
 		return
@@ -362,13 +364,16 @@ func _on_refused(verb: String, reason: String, _at: Vector3, w) -> void:
 	var from: Vector3 = ctx.aim_origin()
 	var drum := _drum(w)
 	var near := Geometry3D.get_closest_point_to_segment(drum, from, from + ctx.aim_forward() * from.distance_to(drum) * 2.0)
-	if near.distance_to(drum) > CORE_RADIUS + HOOK_MISS or ball.distance_to(drum) > HOOK_FAR:
+	var far := ball.distance_to(drum)
+	if near.distance_to(drum) > CORE_RADIUS + HOOK_MISS or far > HOOK_SEEN:
 		return
 	var on_shell := sqrt(maxf(0.0, CORE_RADIUS * CORE_RADIUS - near.distance_squared_to(drum)))
 	var flight := minf(ball.distance_to(near) - on_shell, ctx.player.tuning.f("rope_range"))
-	_hook_flies = flight / HOOK_SPEED
+	var seconds := flight / HOOK_SPEED
+	if far <= HOOK_FAR:
+		_hook_flies = seconds
 	if _view != null:
-		_view.throw_hook(ball + ball.direction_to(near) * flight, _hook_flies)
+		_view.throw_hook(ball + ball.direction_to(near) * flight, seconds)
 
 
 func in_backwash() -> bool:

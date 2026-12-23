@@ -366,6 +366,34 @@ func _glances(w) -> void:
 	for i in hz / 2:
 		await physics_frame
 	t.eq("a shot past it or short of it does not", ticks.size(), 0)
+	game.events.shot_fired.emit("rapid_laser", ball, past.call(6.5))
+	for i in hz / 2:
+		await physics_frame
+	t.check("one close beside it does, on its shell", ticks.size() == 1 and absf(ticks[0].distance_to(view.wreck_at()) - 4.6) < 0.5, str(ticks))
+	# The answer has to be seen from where players try it, in a picture 1280 wide.
+	for gap in [40.0, 60.0, 80.0]:
+		p.reset_to(game.ctx.terrain.drop_point(w.home.x, view.wreck_at().z - gap, 1.05))
+		for i in hz:
+			w.mount_driver.count.time = -2.0
+			_look_at_drum(view)
+			await physics_frame
+		ball = p.shown_position()
+		var way: Vector3 = ball.direction_to(view.wreck_at())
+		ticks.clear()
+		game.events.shot_fired.emit("claw_sweep", ball, ball + way * 19.0)
+		for i in hz:
+			await physics_frame
+		t.eq("from %d m a claw's sweep is not answered" % gap, ticks.size(), 0)
+		# No further than the fox's lightning is aimed.
+		game.events.shot_fired.emit("forked_lead", ball, ball + way * minf(gap, 60.0))
+		var seen := Vector2.ZERO
+		for i in hz:
+			await physics_frame
+			for streak in glance.flying():
+				seen = seen.max(_in_picture(streak))
+		t.check("from %d m a shot at the drum is seen to fly off it" % gap, ticks.size() == 1 and seen.x > 40.0 and seen.y > 4.0, "%d ticks, %s px" % [ticks.size(), seen])
+		t.eq("and then nothing of it is left", glance.flying().size(), 0)
+	p.reset_to(at)
 	for i in 4 * hz:
 		w.mount_driver.count.time = -2.0
 		_look_at_drum(view)
@@ -397,6 +425,39 @@ func _glances(w) -> void:
 	for i in hz:
 		await physics_frame
 	t.eq("and not when it was thrown elsewhere", ticks.size(), 1)
+	var ropes := []
+	glance.thrown.connect(func(to: Vector3): ropes.append(to.distance_to(p.shown_position())))
+	for throw in [[70.0, 1], [100.0, 0]]:
+		p.reset_to(game.ctx.terrain.drop_point(w.home.x, view.wreck_at().z - throw[0], 1.05))
+		for i in hz:
+			w.mount_driver.count.time = -2.0
+			_look_at_drum(view)
+			await physics_frame
+		ropes.clear()
+		ticks.clear()
+		# No gate has been asked for yet.
+		w.mount_driver.count = Count.new()
+		p.source.press = {"harpoon_pressed": true}
+		for i in hz:
+			w.mount_driver.count.time = minf(w.mount_driver.count.time, -1.0)
+			_look_at_drum(view)
+			await physics_frame
+		t.check("a hook thrown at the drum from %d m: the rope is %sseen, falls short and wakes nothing" % [throw[0], "" if throw[1] else "not "],
+			ropes.size() == throw[1] and ropes.all(func(far): return absf(far - p.tuning.f("rope_range")) < 1.5) and ticks.is_empty()
+			and w.mount_driver.count.duration < Count.ASKED_OPEN, str([ropes, ticks, w.mount_driver.count.duration]))
+
+
+# How long and how thick a streak is drawn, in pixels of a picture 1280 wide.
+func _in_picture(streak: Node3D) -> Vector2:
+	var lens := root.get_viewport().get_camera_3d()
+	var size := root.get_viewport().get_visible_rect().size
+	var tail := streak.global_position
+	var tip := streak.to_global(Vector3.FORWARD * streak.get_child(0).mesh.height)
+	if not (lens.is_position_in_frustum(tail) and lens.is_position_in_frustum(tip)):
+		return Vector2.ZERO
+	var thick: float = streak.get_child(0).mesh.top_radius * 2.0 * streak.scale.x
+	return Vector2(lens.unproject_position(tail).distance_to(lens.unproject_position(tip)),
+		lens.unproject_position(tail).distance_to(lens.unproject_position(tail + lens.global_basis.x * thick))) * 1280.0 / size.x
 
 
 # The drum rises with a camera that looks up, so the look closes in on it.
