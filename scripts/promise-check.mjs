@@ -791,7 +791,14 @@ function checkParkAndAuxKeys(parkKeys, auxGroups, index, skipIds) {
       );
     }
   }
-  const AUX_META_SKIP = new Set(["schema", "ball_radius_m", "glbs", "limit_m", "measured", "split_h_m"]);
+  const AUX_META_SKIP = new Set([
+    "schema",
+    "ball_radius_m",
+    "glbs",
+    "limit_m",
+    "measured",
+    "split_h_m",
+  ]);
   for (const grp of auxGroups) {
     for (const entry of [...grp.keys.values()].sort((a, b) => a.path.localeCompare(b.path))) {
       if (NOTES_KEYS.has(entry.key) || AUX_META_SKIP.has(entry.key)) continue;
