@@ -14,7 +14,13 @@ const GRID_M := 2.0
 # The lines the ball comes by on, and how far to the side the pipe may ever get.
 const PLACES := {
 	"park_pit": {"lanes": [-4.0, 0.0, 6.0], "side": 34.0},
-	"park_sinkhole": {"lanes": [0.0, 6.0, 12.0], "side": 46.0},
+	"park_sinkhole": {"lanes": [0.0, 6.0, 12.0], "side": 24.0},
+}
+# Solid things that are not in the ground: where their foot stands beside the pipe, (x, z), measured in the running park.
+# In the Sinkhole it is the wall that leads wide balls into the tube, "mouth_wing_east".
+const FEET := {
+	"park_sinkhole": [Vector2(33.4, -341.0), Vector2(31.9, -338.0), Vector2(30.3, -335.0), Vector2(28.6, -332.0),
+		Vector2(27.3, -329.0), Vector2(26.1, -326.0), Vector2(25.0, -323.0), Vector2(24.6, -320.0)],
 }
 const READ_PX := 45.0
 const READ_S := 0.6
@@ -86,6 +92,7 @@ func _rammed(map_id: String, pace: float, off: float, hz: int) -> void:
 	var room := Rect2(row["room"][0], row["room"][1], row["room"][2], row["room"][3]).grow(0.01)
 	var outside := 0
 	var deep := 0.0
+	var free := INF
 	var told := []
 	for i in hz * 6:
 		ball.z += pace / hz
@@ -94,6 +101,8 @@ func _rammed(map_id: String, pace: float, off: float, hz: int) -> void:
 		told += crew.happened.map(func(one: Array) -> String: return one[0])
 		crew.happened.clear()
 		outside += 0 if room.has_point(Vector2(crew.pos.x, crew.pos.z)) else 1
+		for part: float in [-1.0, 0.0, 1.0]:
+			free = minf(free, _to_a_foot(map_id, crew.pos + crew.along() * PipeCrew.HALF_M * part) - PipeCrew.RADIUS_M)
 		if crew.state == PipeCrew.DIZZY or crew.state == PipeCrew.ROLL and crew.t > 0.5:
 			var from := Vector3(ball.x - crew.pos.x, 0.0, ball.z - crew.pos.z)
 			var beside := from - crew.along() * clampf(from.dot(crew.along()), -PipeCrew.HALF_M, PipeCrew.HALF_M)
@@ -101,7 +110,18 @@ func _rammed(map_id: String, pace: float, off: float, hz: int) -> void:
 	var what := "%s, hit at %d m/s %.1f m off its middle, %d Hz" % [map_id, pace, off, hz]
 	_t.check(what + ": it rolls off and comes to rest", told.has("rammed") and told.has("dizzy"), str(told))
 	_t.eq(what + ": inside its room", outside, 0)
+	_t.check(what + ": and never in a wall", free > 0.0, "%.2f m to it" % free)
 	_t.check(what + ": and out of the ball's way within half a second", deep <= 0.0, "%.2f m" % deep)
+
+
+func _to_a_foot(map_id: String, at: Vector3) -> float:
+	var feet: Array = FEET.get(map_id, [])
+	for i in range(1, feet.size()):
+		var a: Vector2 = feet[i - 1]
+		var b: Vector2 = feet[i]
+		if at.z <= b.y or i == feet.size() - 1:
+			return lerpf(a.x, b.x, inverse_lerp(a.y, b.y, at.z)) - at.x
+	return INF
 
 
 func _show(row: Dictionary) -> PipeCrewShow:

@@ -51,7 +51,8 @@ const MIDDLE_WORTH := 1.0 / 3.0
 const CLEAR_M := 1.4
 const LEAVE_MPS := 13.0
 const DRAG := 9.0
-const LEAVE_ROOM_M := 9.0
+# Out of the ball's line by this much is enough where there is no more room.
+const LEAVE_LEAST_M := 0.3
 const TURN_RATE := 9.0
 const HOME_MPS := 5.0
 const HOME_FROM_M := 26.0
@@ -335,7 +336,7 @@ func _way_off(off: float) -> float:
 	var most := -INF
 	for side: float in [-1.0, 1.0]:
 		var aside := _right(_way) * side
-		var there := pos + aside * LEAVE_ROOM_M
+		var there := pos + aside * maxf(BALL_M + RADIUS_M + LEAVE_LEAST_M - off * side, 0.0)
 		var good := (4.0 if _room.has_point(Vector2(there.x, there.z)) else 0.0) - 2.0 * aside.dot(road()) + (0.5 if off * side > 0.0 else 0.0)
 		if good > most:
 			most = good
@@ -355,7 +356,8 @@ func _roll(dt: float, ball: Vector3, level: Vector3) -> void:
 	var aside := _right(_way) * _leave
 	var from := _flat(pos - ball)
 	var wide := absf(along().dot(aside)) * HALF_M + RADIUS_M
-	var clear := from.dot(aside) - wide - BALL_M > CLEAR_M
+	var gap := from.dot(aside) - wide - BALL_M
+	var clear := gap > CLEAR_M or gap > 0.0 and _kept(pos + aside * 0.05).distance_to(pos) < 0.01
 	if clear:
 		_off = move_toward(_off, 0.0, DRAG * dt)
 		_on = move_toward(_on, 0.0, DRAG * 3.0 * dt)
@@ -363,7 +365,7 @@ func _roll(dt: float, ball: Vector3, level: Vector3) -> void:
 		_off = LEAVE_MPS
 		_on = level.length() + 2.0 if from.dot(_way) > -HALF_M else move_toward(_on, 0.0, DRAG * 3.0 * dt)
 	var next := pos + (aside * _off + _way * _on) * dt
-	var inside_room := Vector3(clampf(next.x, _room.position.x, _room.end.x), next.y, clampf(next.z, _room.position.y, _room.end.y))
+	var inside_room := _kept(next)
 	if inside_room.distance_to(next) > 0.001 and clear:
 		_off = 0.0
 		_on = 0.0
@@ -375,6 +377,10 @@ func _roll(dt: float, ball: Vector3, level: Vector3) -> void:
 			end = 1.0 if _flat(ball - pos).dot(along()) >= 0.0 else -1.0
 			happened.append(["dizzy", _end_at()])
 		_turn_to(DIZZY)
+
+
+func _kept(at: Vector3) -> Vector3:
+	return Vector3(clampf(at.x, _room.position.x, _room.end.x), at.y, clampf(at.z, _room.position.y, _room.end.y))
 
 
 func _go_home(dt: float, far: float) -> void:
