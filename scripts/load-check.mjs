@@ -430,11 +430,10 @@ export async function loadCheck(
       for (let next = waiting.shift(); next; next = waiting.shift()) {
         const [at, rel] = next;
         if (performance.now() > until && !changed.includes(rel)) continue;
-        const seconds = BASE_BUDGET_S * slower;
         found[at] = await run("project", {
           job: `alone-${at}`,
           plan: () => [each(rel)],
-          seconds,
+          seconds: BASE_BUDGET_S * slower,
           must: 1,
         });
       }
