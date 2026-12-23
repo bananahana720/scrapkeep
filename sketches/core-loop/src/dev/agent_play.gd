@@ -14,6 +14,7 @@ var _frame := -1
 var _reply := ""
 var _debug := false
 var _point := Vector2.ZERO
+var _begin_stage := 0
 var _trace := PackedStringArray(["frame,x,y,z,vx,vy,vz,speed,grounded,hooked,on_body,line_state,rewind,anchor_gap,target"])
 var _events
 
@@ -25,11 +26,12 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(inbox.path_join("in"))
 	DirAccess.make_dir_recursive_absolute(inbox.path_join("out"))
 	_reply = inbox.path_join("ready.json")
-	var yard := AppShell.flag_value("--ground=", "", true)
-	if yard != "":
-		var own := "res://src/dev/%s_yard.gd" % yard.get_file()
+	_begin_stage = AppShell.flag_value("--begin-stage=", "", true).to_int()
+	var ground := AppShell.flag_value("--ground=", "", true)
+	if ground != "":
+		var own := "res://src/dev/%s_yard.gd" % ground.get_file()
 		var node = load(own if ResourceLoader.exists(own) else "res://src/dev/ground_yard.gd").new()
-		node.name = yard.get_file()
+		node.name = ground.get_file()
 		node.game = get_parent()
 		get_parent().add_child.call_deferred(node)
 
@@ -42,6 +44,10 @@ func _exit_tree() -> void:
 # The movie mixer advances only when the engine writes a frame.
 func _physics_process(_delta: float) -> void:
 	_note_ball()
+	var flow = get_parent().flow
+	if _begin_stage > 0 and flow != null and flow.in_play():
+		flow.enter_stage(_begin_stage, Vector3.ZERO, false)
+		_begin_stage = 0
 	if get_parent().has_meta(&"intro_hold") or get_parent().has_meta(&"yard_wait") or Engine.get_process_frames() == _frame:
 		return
 	_frame = Engine.get_process_frames()

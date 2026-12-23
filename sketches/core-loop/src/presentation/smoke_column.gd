@@ -79,6 +79,9 @@ static func enter_stage(ctx, stage: int) -> void:
 	var map = ctx.terrain.map_for(stage)
 	if map == null or not "park" in map or map.park.is_empty():
 		return
+	var world: int = ctx.stages.world_of(stage)
+	if not PLUMES.has(world):
+		return
 	var root: Node3D = ctx.terrain.geometry_root(stage)
 	var column = root.get_node_or_null("WardenSmoke")
 	if column == null:
@@ -90,7 +93,6 @@ static func enter_stage(ctx, stage: int) -> void:
 		column.home = Vector3(top[0], top[1] - 16.0, top[2]) if stack.is_empty() else _vec(stack.at)
 		column._build()
 		root.add_child(column)
-	var world: int = ctx.stages.world_of(stage)
 	var look := WorldLook.stage_look(stage, world, map.park.map, map.park, ctx.flow.stage_look_id())
 	var angles: Vector3 = look.sun_rotation
 	var sun := Basis.from_euler(angles * (PI / 180.0)).z

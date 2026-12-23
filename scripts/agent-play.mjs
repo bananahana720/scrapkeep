@@ -39,6 +39,7 @@ to push it uphill, or --ground <name> for the one in artifacts/local/grounds. Th
 8 the ground.
 Start accepts --beyond for the stages no run reaches yet; --beyond --ground track is the great track,
 --beyond --ground door goes through its last door into the fight. There 7 is the next phase, 5 the end of the climb.
+Start accepts --stage 7 to begin a new run in that stage, also in one that no run reaches yet.
 Use gamescope on Linux or Metal on macOS. Stop before the interactive AVI reaches 4 GB.
 Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.
 Use short acts in fights. Adjacent steps keep shared keys down, including across acts.
@@ -95,7 +96,8 @@ async function main() {
         "--agent-play=" + out,
         ...(values.yard ? ["--yard=" + values.yard, "--yard-seed=" + values.seed] : []),
         ...(values.ground ? ["--ground=" + name(values.ground)] : []),
-        ...(values.beyond ? ["--table=beyond"] : []),
+        ...(values.stage ? ["--begin-stage=" + name(values.stage)] : []),
+        ...(values.beyond || values.stage ? ["--table=beyond"] : []),
       ],
     });
     child.unref();
@@ -155,7 +157,7 @@ async function main() {
     if (!(err instanceof PendingFrame)) throw err;
     console.warn("The next act will pick up the missing pictures.");
   }
-  if (values.debug) console.log("ball", response.ball);
+  if (values.debug) console.log("ball", response.ball, "heading", response.heading);
 }
 main().catch((err) => {
   console.error(err.message);

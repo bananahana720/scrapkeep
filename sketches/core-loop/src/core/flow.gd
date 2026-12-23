@@ -1314,7 +1314,7 @@ func _place_beacon() -> void:
 
 
 func _spawn_warden() -> Node3D:
-	if not ctx.can_spawn():
+	if not ctx.can_spawn() or String(stage_def().get("warden_family", "-")).is_empty():
 		return null
 	var spawned = ctx.spawner.spawn_enemy("warden", ctx.terrain.beacon_point(ctx.run.stage))
 	return spawned if spawned is Node3D else null

@@ -9,7 +9,7 @@ const GreatClimb := preload("res://src/world/great_climb.gd")
 const GreatGround := preload("res://src/world/great_ground.gd")
 const GreatRest := preload("res://src/world/great_rest.gd")
 const GreatShow := preload("res://src/presentation/great_show.gd")
-const HeatShow := preload("res://src/presentation/heat_show.gd")
+const HeatView := preload("res://src/presentation/heat_view.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
@@ -43,7 +43,6 @@ var climb := GreatClimb.new()
 var rest := GreatRest.new()
 var show := GreatShow.new()
 var player
-var _heat := HeatShow.new()
 var _ground: GreatGround
 var _plan := {}
 var _skin: MeshInstance3D
@@ -63,11 +62,7 @@ func setup(player_ref, camera, audio, ground: GreatGround, plan: Dictionary) -> 
 	_plan = plan
 	add_child(works)
 	works.setup(player, HeatWorks.rows_of(plan, global_position))
-	works.thrown.connect(func(at: Vector3, heat: float, v: Vector3) -> void:
-		_heat.steam(at, heat)
-		_throw(v))
-	add_child(_heat)
-	_heat.setup(player, works)
+	works.thrown.connect(func(_at: Vector3, _heat: float, v: Vector3) -> void: _throw(v))
 	add_child(show)
 	show.setup(player, camera, audio)
 	_set_bowl(plan.bout)
@@ -87,9 +82,9 @@ func _set_bowl(plan: Dictionary) -> void:
 		_throw(v)
 		show.pushed_off(strength, on_beat, steamed, player.shown_position().direction_to(to_global(bout.centre()))))
 	bout.opened.connect(_open_mouth)
-	bout.kindled.connect(func(at: Vector3) -> void: show.burst(to_global(at), HeatShow.FIRE))
+	bout.kindled.connect(func(at: Vector3) -> void: show.burst(to_global(at), HeatView.FIRE))
 	bout.thrown.connect(func(at: Vector3) -> void: show.burst(to_global(at), GreatShow.STEAM))
-	bout.barred.connect(func(at: Vector3) -> void: show.burst(to_global(at), HeatShow.CLAY))
+	bout.barred.connect(func(at: Vector3) -> void: show.burst(to_global(at), HeatView.CLAY))
 	bout.landed.connect(func(_at: Vector3) -> void:
 		show.camera.shake(0.8, 0.8)
 		begin(GreatBout.THROWN))
@@ -98,7 +93,7 @@ func _set_bowl(plan: Dictionary) -> void:
 	_skin = show.dress(bout.body())
 	_ring = MeshInstance3D.new()
 	_ring.mesh = _ring_mesh(float(plan.ring))
-	_ring.material_override = HeatShow.paint(RING, 1.1)
+	_ring.material_override = HeatView.paint(RING, 1.1)
 	add_child(_ring)
 	for mouth: Array in plan.mouths:
 		_mouths.append(_mouth_view(mouth))
@@ -221,8 +216,8 @@ func _push_up(_left: int, _strength: float, steamed: bool, carry: float) -> void
 
 func _open_mouth(mouth: int, at: Vector3) -> void:
 	_mouths[mouth].visible = false
-	show.burst(to_global(at), HeatShow.CLAY)
-	show.shards(to_global(at) + Vector3.UP * 8.0, 14, HeatShow.CLAY, Vector3(2.4, 1.6, 1.2))
+	show.burst(to_global(at), HeatView.CLAY)
+	show.shards(to_global(at) + Vector3.UP * 8.0, 14, HeatView.CLAY, Vector3(2.4, 1.6, 1.2))
 
 
 func _lose_band(lost: int, at: Vector3) -> void:
@@ -272,7 +267,7 @@ func _post(at: Vector3) -> StaticBody3D:
 	mesh.bottom_radius = 2.2
 	mesh.height = POST_UP
 	view.mesh = mesh
-	view.material_override = HeatShow.paint(POST, 0.12)
+	view.material_override = HeatView.paint(POST, 0.12)
 	body.add_child(view)
 	add_child(body)
 	body.position = Vector3(at.x, _ground.height(at.x, at.z) + POST_UP / 3.0, at.z)
@@ -286,7 +281,7 @@ func _mouth_view(mouth: Array) -> MeshInstance3D:
 	disc.bottom_radius = 11.0
 	disc.height = 3.0
 	door.mesh = disc
-	door.material_override = HeatShow.paint(HeatShow.CLAY, 0.25)
+	door.material_override = HeatView.paint(HeatView.CLAY, 0.25)
 	add_child(door)
 	var at := Vector3(mouth[0], _ground.height(mouth[0], mouth[1]) + 9.0, mouth[1]) * Vector3(1.05, 1.0, 1.05)
 	door.look_at_from_position(to_global(at), to_global(Vector3(0, at.y, 0)))

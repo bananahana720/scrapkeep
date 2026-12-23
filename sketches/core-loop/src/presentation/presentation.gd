@@ -1,6 +1,7 @@
 extends Node
 
 const Audio := preload("res://src/presentation/audio.gd")
+const HeatView := preload("res://src/presentation/heat_view.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
@@ -148,6 +149,9 @@ func setup(ctx_ref, staged := false) -> void:
 		ctx.events.stage_entered.connect(func(stage: int, _retry: bool) -> void:
 			var w := int(ctx.stages.world_of(stage)) if ctx.stages != null and ctx.stages.has_method("world_of") else 1
 			CampSurfaces.prewarm(w))
+		var heat_view := HeatView.new()
+		add_child(heat_view)
+		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works))
 	machine_fx = MachineFx.new()
 	add_child(machine_fx)
 	machine_fx.setup(ctx)

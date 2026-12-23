@@ -37,6 +37,7 @@ const PARKS := {
 		"rock_shader": "res://assets/park/highdraft_wall.gdshader", "tops": GRANITE_TOPS,
 		"canvas": ["yard", "drum", "storm_raft_ramp", "drum_raft_ramp", "kite_raft_ramp"],
 	},
+	"park_kilns": {"stack": "world_two", "beds": Vector4(12, 0, 1, 2), "floor": Vector4(7, 4, 3, 5)},
 	# The very old hole. It has no baked ground maps: its own shader says where the gravel lies.
 	"hole": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY, "deposits": false},
 }

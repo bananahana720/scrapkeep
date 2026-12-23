@@ -289,13 +289,14 @@ export const LIGHT_OWNERS = {
     owner:
       "the glow of the great ball and of the small one beside it, and the daylight over it, freed with the fight",
   },
-  "src/presentation/heat_show.gd": {
-    sites: 3,
-    owner: "the fires, fuses and clay lamps of a ground of heat, freed with that ground",
-  },
   "src/presentation/graphics_preset.gd": {
     sites: 2,
     owner: "SkyFill beside the world sun and GroundBounce under it, both session-lived",
+  },
+  "src/presentation/heat_view.gd": {
+    sites: 1,
+    owner:
+      "six lights that go to the nearest fires and one on the glowing ball, under presentation, session-lived",
   },
   "src/presentation/world_look.gd": {
     sites: 3,
@@ -2417,6 +2418,7 @@ const velocitySites = new Map(
     "src/movement/player_ball.gd:_step_kest_wall_kick": ["Player wall kick"],
     "src/presentation/reward_ceremony.gd:_hold": ["Ceremony restores the held roll"],
     "src/world/victory_lap.gd:_vent": ["Victory vent launch"],
+    "src/world/world.gd:_lay_heat": ["Steam throws a glowing ball"],
     "src/world/world.gd:_on_stage_entered": ["Stage entry launch"],
     "src/world/world.gd:_physics_process": ["Launch rail follows its path"],
     "src/world/world.gd:_on_reward_chosen": ["Reward gate starts a ride"],

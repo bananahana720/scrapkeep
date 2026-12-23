@@ -548,7 +548,7 @@ func _prepare_menu_core() -> void:
 	flow = Flow.new()
 	flow.name = "Flow"
 	add_child(flow)
-	flow.boss_row_override[Worlds.BEYOND.id] = Worlds.BEYOND_BOSS.merged({"script": GREAT_BOSS_PATH, "built": true}, true)
+	flow.boss_row_override[Worlds.HELD_ROWS[0].id] = Worlds.HELD_BOSSES.great.merged({"script": GREAT_BOSS_PATH, "built": true}, true)
 	ctx.flow = flow
 	flow.setup_title(ctx)
 	if not test_mode or run_store_path != "":
@@ -1012,7 +1012,7 @@ func _prepare_run() -> void:
 	flow = Flow.new()
 	flow.name = "Flow"
 	add_child(flow)
-	flow.boss_row_override[Worlds.BEYOND.id] = Worlds.BEYOND_BOSS.merged({"script": GREAT_BOSS_PATH, "built": true}, true)
+	flow.boss_row_override[Worlds.HELD_ROWS[0].id] = Worlds.HELD_BOSSES.great.merged({"script": GREAT_BOSS_PATH, "built": true}, true)
 	ctx.flow = flow
 	opening = (load(OPENING_PATH) as Script).new()
 	add_child(opening)

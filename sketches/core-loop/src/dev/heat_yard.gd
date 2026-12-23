@@ -3,7 +3,6 @@ extends Node3D
 # Key 0 puts the ball back at the start of the lane it is in, 9 changes the lane, 8 the ground where a yard has several.
 # Nothing here ships in a park.
 
-const HeatShow := preload("res://src/presentation/heat_show.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
 
 const UP_M := 420.0
@@ -62,7 +61,6 @@ var works: HeatWorks
 var lane := 0
 var starts: Array = STARTS
 var facts: Array[String] = []
-var _heat: HeatShow
 var _lights: Array = []
 var _sky: MeshInstance3D
 var _was := {}
@@ -135,9 +133,7 @@ func _build() -> void:
 	var rows := _lay()
 	# HeatWorks speaks world metres, the yard is only moved up.
 	works.setup(game.player, rows.map(_lifted))
-	_heat = HeatShow.new()
-	add_child(_heat)
-	_heat.setup(game.player, works)
+	game.events.heat_laid.emit(works)
 	works.thrown.connect(_on_steam)
 	works.melted.connect(func(at, _size): _say("melted", at))
 	works.burned.connect(func(at): _say("BURN", at))
@@ -166,7 +162,6 @@ func _on_steam(at: Vector3, heat: float, v: Vector3) -> void:
 	_flight = {"from": to_local(at), "heat": heat, "speed": Vector2(game.player.state.velocity.x, game.player.state.velocity.z).length(), "out": Vector2(v.x, v.z).length(),
 		"lift": v.y, "top": -INF, "ticks": 0}
 	_throw(v)
-	_heat.steam(at, heat)
 
 
 func place() -> void:

@@ -16,6 +16,7 @@ const EventView := preload("res://src/world/event_view.gd")
 const Launch := preload("res://src/world/launch.gd")
 const CodexWorld := preload("res://src/world/codex_world.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
+const HeatWorks := preload("res://src/world/heat_works.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
 const TerrainEventView := preload("res://src/world/terrain_event_view.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -95,6 +96,7 @@ var codex_world := CodexWorld.new()
 var discoveries: Array = []
 
 var contraptions := {}
+var heat_works: HeatWorks
 var _building := {}
 var _entry_skip_frame := -1
 var terrain_view
@@ -380,6 +382,24 @@ func _add_contraptions(_active_stage := -1) -> void:
 		contraptions[stage_num] = c
 
 
+func _lay_heat(stage: int, m) -> void:
+	if is_instance_valid(heat_works):
+		heat_works.queue_free()
+	heat_works = null
+	var rows: Array = m.park.get("heat_rows", []) if "park" in m else []
+	if rows.is_empty() or ctx.player == null:
+		return
+	heat_works = HeatWorks.new()
+	heat_works.chance.seed = hash("firing:%d:%d" % [ctx.run.run_seed, stage])
+	terrain.geometry_root(stage).add_child(heat_works)
+	var ground := Callable(terrain, "height")
+	heat_works.setup(ctx.player, rows.map(func(row: Dictionary) -> Dictionary: return HeatWorks.on_ground(row, ground)))
+	heat_works.thrown.connect(func(_at: Vector3, _heat: float, velocity: Vector3) -> void: ctx.player.set_velocity_now(velocity, "steam"))
+	ctx.deep_beat.struck.connect(heat_works.beat_struck)
+	heat_works.loosened.connect(ctx.deep_beat.let_go)
+	ctx.events.heat_laid.emit(heat_works)
+
+
 func strike_field():
 	var natural = event_families.get("natural")
 	return natural.field if natural != null else null
@@ -432,6 +452,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	breach = Breach.new(m.breach_plates) if "breach_plates" in m else null
 	if contraptions.has(stage):
 		contraptions[stage].reset()
+	_lay_heat(stage, m)
 	catch_net = CatchNet.made_for(m, ctx.tuning.f("gravity"), Callable(terrain, "heights"), ctx.tuning.f("cruise"))
 	_open_the_sky()
 	layer = ""

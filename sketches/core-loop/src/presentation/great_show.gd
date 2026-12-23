@@ -5,7 +5,7 @@ extends Node3D
 
 const GreatBall := preload("res://src/world/great_ball.gd")
 const GreatRest := preload("res://src/world/great_rest.gd")
-const HeatShow := preload("res://src/presentation/heat_show.gd")
+const HeatView := preload("res://src/presentation/heat_view.gd")
 
 const DUST := Color(0.62, 0.52, 0.42, 0.34)
 const STEAM := Color(0.95, 0.97, 1.0, 0.6)
@@ -53,7 +53,7 @@ func setup(player_ref, camera_ref, audio_ref) -> void:
 	mesh.radius = 1.0
 	mesh.height = 2.0
 	dot.mesh = mesh
-	dot.material_override = HeatShow.paint(HeatShow.FIRE, 1.6)
+	dot.material_override = HeatView.paint(HeatView.FIRE, 1.6)
 	mate.add_child(dot)
 	_open_roof()
 
@@ -81,7 +81,7 @@ static func look(view: MeshInstance3D, bands: int, hot: bool, loose: bool) -> vo
 
 static func _light(energy: float, reach: float) -> OmniLight3D:
 	var out := OmniLight3D.new()
-	out.light_color = HeatShow.FIRE
+	out.light_color = HeatView.FIRE
 	out.light_energy = energy
 	out.omni_range = reach
 	return out
@@ -181,7 +181,7 @@ func shards(at: Vector3, count: int, colour: Color, size: Vector3) -> void:
 		var mesh := BoxMesh.new()
 		mesh.size = size
 		view.mesh = mesh
-		view.material_override = HeatShow.paint(colour, 0.15)
+		view.material_override = HeatView.paint(colour, 0.15)
 		bit.add_child(view)
 		bit.mass = 0.2
 		bit.collision_layer = 0
@@ -262,7 +262,7 @@ static func _moving_air() -> AudioStreamWAV:
 
 
 func cloud_from(at: Vector3, count: int, size: Vector2, colour: Color, fade: Color, way: Vector3, spread: float, speed: Vector2, life: float) -> void:
-	var out := HeatShow.cloud(count, life, size, colour, fade)
+	var out := HeatView.cloud(count, life, size, colour, fade)
 	out.one_shot = true
 	out.explosiveness = 0.95
 	var how: ParticleProcessMaterial = out.process_material

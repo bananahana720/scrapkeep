@@ -41,6 +41,7 @@ func _build() -> void:
 	add_child(fight)
 	fight.setup(game.player, game.camera, game.audio(), ground, plan)
 	works = fight.works
+	game.events.heat_laid.emit(works)
 	_hand = FightHand.new(game, fight)
 
 

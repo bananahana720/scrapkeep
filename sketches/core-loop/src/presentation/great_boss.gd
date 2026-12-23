@@ -92,6 +92,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	for made in _made:
 		ground.lay(made)
 	fight.setup(ctx.player, ctx.camera, _sound(), ground, JSON.parse_string(FileAccess.get_file_as_string(PLAN)))
+	ctx.events.heat_laid.emit(fight.works)
 	fight.began.connect(func(which: int) -> void: phase = which + 1)
 	fight.struck.connect(func(_hot: bool) -> void: ctx.run.big_hit(SOURCE))
 	fight.slowed.connect(_band_leaves)
