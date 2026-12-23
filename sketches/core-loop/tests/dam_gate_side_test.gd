@@ -100,21 +100,39 @@ func _blows() -> void:
 	await physics_frame
 	game.player.reset_to(d.crest(w) + Vector3(0.0, 3.6, 9.0), Vector3(0.0, -4.0, -30.0))
 	var answered := 0.0
+	var pushed := 0.0
+	var shut_for := 0
+	var opened_again := false
 	for i in hz:
 		await physics_frame
-		answered = maxf(answered, view.wreck_at().distance_to(w.family_point_at()))
+		var off: Vector3 = view.wreck_at() - w.family_point_at()
+		if off.length() > answered:
+			answered = off.length()
+			pushed = off.z
+		var shut := _open_ends().x == 0
+		shut_for += int(shut)
+		opened_again = shut_for > 0 and not shut
 	t.check("%d Hz: a blow from the gates breaks nothing while the water stands" % hz, d.sheet_live() and w.chunks_left() == 3, str(w.chunks_left()))
 	t.check("%d Hz: and the drum shrugs it off" % hz, answered > 5.0, "%.1f m" % answered)
+	t.check("%d Hz: away from whoever struck it" % hz, pushed < -4.0, "%.1f m" % pushed)
+	t.check("%d Hz: the slats snap over the open end and are gone again within half a second" % hz, shut_for > 0 and shut_for < hz * 0.5 and opened_again, "%d ticks" % shut_for)
 	for i in hz * 2:
 		await physics_frame
 	d.count.time = Count.COUNT + 0.3
 	var foot: Vector3 = d.foot(w)
+	# A blow just before a ball sets off: the slats give way as soon as the water has the ball.
+	view.recoil(w.home, true, Dam.NO_GATE)
 	_ball(foot + Vector3.BACK - w.home, Vector3.BACK * 30.0)
+	var closed := 0
+	var carried := 0
 	for i in hz * 2:
 		await physics_frame
+		carried = carried + 1 if d.riding else 0
+		closed += int(carried > hz * 0.25 and _open_ends().x == 0)
 		if w.chunks_left() < 3:
 			break
 	t.eq("%d Hz: the same blow up the water breaks a piece" % hz, w.chunks_left(), 2)
+	t.eq("%d Hz: and the end stands open before a ball the water carries" % hz, closed, 0)
 
 
 func _go_marks() -> Array:

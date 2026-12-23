@@ -29,9 +29,15 @@ const COAT := "f2b52c"
 const FACE := "ffe6a6"
 # The open part is its eye: behind steel while a blow would only bounce off, wide and lit while one counts.
 const EYE_WIDE := 1.75
-# From a blow that does not count the drum swings away and back, wider than anything a robot does when it breaks.
+# From a blow that does not count the drum swings away from whoever struck it and back, wider than anything a robot
+# does when it breaks.
 const SHRUG := 1.5
-const SWING := Vector3(0.0, 2.6, 8.0)
+const SWING := 8.0
+const SWING_UP := 2.6
+# How long a blow that does not count snaps the slats over the open dial. It is only drawn: the water goes on.
+const SNAP_S := 0.16
+# Dead iron over a whole fight.
+const CLANK_DB := 10.0
 const NOSE_UP := 0.9
 # Against a gate it flies in this time, and is home again before the lamps are out.
 const TO_GATE := 0.38
@@ -75,6 +81,8 @@ var _ground := Ground.new()
 var _glance := Glance.new()
 var _lesson := Lesson.new()
 var _shutter := Shutter.new()
+var _swings := Vector3.BACK
+var _snap := 0.0
 var _drums: Array[Node3D] = []
 var _cables: Array[MeshInstance3D] = []
 var _slats: Array[Node3D] = []
@@ -291,7 +299,7 @@ func pose(w, driver) -> void:
 	# A rider meets the drum where it really is.
 	var sway := 0.0 if driver.riding else _swing(_shrugged / SHRUG)
 	if _aim == Dam.NO_GATE:
-		_core.position += SWING * sway
+		_core.position += (_swings * SWING + Vector3.UP * SWING_UP) * sway
 	elif not driver.riding:
 		sway = _flight(_shrugged)
 		_core.position = _core.position.lerp(Vector3(_aim * Count.PITCH, 9.0, 15.5), sway)
@@ -337,7 +345,9 @@ func pose(w, driver) -> void:
 	_beat = beat
 	_clock += get_physics_process_delta_time()
 	var breath := 0.0 if MotionPrefs.reduced_motion else 0.07 * sin(_clock * 9.0)
-	_shutter.pose(open and not _lesson.blinks(), get_physics_process_delta_time())
+	# Never before a ball that is on its way in.
+	_snap = 0.0 if driver.riding else maxf(0.0, _snap - get_physics_process_delta_time())
+	_shutter.pose(open and not _lesson.blinks() and _snap == 0.0, get_physics_process_delta_time())
 	for eye in _eyes:
 		eye.material_override = _lens
 		eye.scale = Vector3.ONE * EYE_WIDE * (1.0 + breath) * (1.0 - _shutter.shut())
@@ -409,10 +419,10 @@ func pose(w, driver) -> void:
 					_splash(trail + velocity.normalized().cross(Vector3.UP) * side * 1.4, side)
 
 
-func _play(sound_id: String, at: Vector3, pitch := 1.0) -> void:
+func _play(sound_id: String, at: Vector3, pitch := 1.0, db := 3.0) -> void:
 	var sound = preload("res://src/presentation/world_fx/world_fx_anchor.gd").WorldSound.audio
 	if is_instance_valid(sound):
-		sound.play_at("ride_sheet", at, 3.0, pitch, "SFX", sound_id)
+		sound.play_at("ride_sheet", at, db, pitch, "SFX", sound_id)
 
 
 func _splash(at: Vector3, side: int) -> void:
@@ -472,9 +482,12 @@ func recoil(ball: Vector3, struck: bool, gate: int) -> void:
 	if not struck:
 		_play("ride_cable_clink", at, 0.6)
 		return
-	_play("clank", at, 0.42)
-	_play("land_thud", at, 0.7)
+	_play("clank", at, 0.42, CLANK_DB)
+	_play("land_thud", at, 0.7, CLANK_DB)
 	var out := at.direction_to(ball)
+	var flat := Vector3(out.x, 0.0, out.z)
+	_swings = Vector3.BACK if flat.length() < 0.1 else -flat.normalized()
+	_snap = SNAP_S
 	Fx.burst(self, "slam_dust", at + out * 4.6, 24, GREY, out, true)
 
 
