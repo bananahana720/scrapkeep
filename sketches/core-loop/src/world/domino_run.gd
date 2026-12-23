@@ -36,6 +36,11 @@ var _bodies: Array[AnimatableBody3D] = []
 var _last_ball := Vector3.INF
 
 
+static func sample_files() -> Array:
+	return ["domino_slab", "domino_slab_fallen", "domino_num_1", "domino_num_2", "domino_wedge"].map(
+		func(model: String) -> String: return DominoView.MODELS + model + ".glb")
+
+
 # Two slabs, the wedge and the hut at the origin, with no body: drawing them builds the run's shaders before the
 # park that holds it is entered.
 static func sample(row: Dictionary, dress: Callable) -> Node3D:

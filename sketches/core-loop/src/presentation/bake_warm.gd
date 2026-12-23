@@ -1236,18 +1236,22 @@ func queue_set_pieces(stage: int) -> void:
 		if not park is Dictionary:
 			return
 		var dress := Callable(presentation, "w1_material")
-		var riding := Callable(presentation, "w1_riding")
+		var files: Array = []
 		var makers: Array[Callable] = []
 		for chute: Dictionary in park.get("chute_rows", []):
+			files.append_array(FlumeChute.sample_files())
 			makers.append(FlumeChute.sample.bind(chute, dress))
 		for domino: Dictionary in park.get("domino_rows", []):
-			makers.append(DominoRun.sample.bind(domino, riding))
+			files.append_array(DominoRun.sample_files())
+			makers.append(DominoRun.sample.bind(domino, dress))
 		var warden := "%s:%s" % [row.get("warden_family", ""), row.get("warden_variant", "")]
 		if Warden.MOUNTINGS.get(warden, "") == "flume":
 			makers.append(FlumePump.sample)
 		if makers.is_empty():
 			return
 		_samples[stage] = []
+		for path: String in files:
+			_later.append({"stage": stage, "path": path})
 		for make in makers:
 			_later.append({"stage": stage, "make": make})
 		set_process(true)
@@ -1262,8 +1266,24 @@ func samples_for(stage: int) -> Array:
 func _step_later(live: bool) -> void:
 	if live and (ctx.root.launch_take.busy() or BuildBudget.priority_active() or not BuildBudget.has_room(2000)):
 		return
-	var step: Dictionary = _later.pop_front()
+	var step: Dictionary = _later[0]
 	var began := Time.get_ticks_usec()
+	if step.has("path"):
+		var path: String = step.path
+		if not _held.has(path):
+			if not step.has("asked"):
+				step["asked"] = true
+				BackgroundLoads.request(path)
+			var status := BackgroundLoads.status(path)
+			if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				return
+			if status == ResourceLoader.THREAD_LOAD_LOADED:
+				_held[path] = BackgroundLoads.take(path)
+			elif status == ResourceLoader.THREAD_LOAD_FAILED:
+				BackgroundLoads.drop(path)
+		_later.pop_front()
+		return
+	_later.pop_front()
 	var holder := _make_extra_holder("set_piece")
 	holder.set_meta("kept_until", step.stage)
 	var view: Node3D = step.make.call()
@@ -1281,7 +1301,11 @@ func _step_later(live: bool) -> void:
 # The park now entered has built its own pieces, so its samples have done their work.
 func _drop_samples(entered: int) -> void:
 	var still: Array[Dictionary] = []
-	still.assign(_later.filter(func(step: Dictionary) -> bool: return step.stage > entered))
+	for step in _later:
+		if step.stage > entered:
+			still.append(step)
+		elif step.has("asked"):
+			BackgroundLoads.drop(step.path)
 	_later = still
 	for stage: int in _samples.keys():
 		if stage <= entered:

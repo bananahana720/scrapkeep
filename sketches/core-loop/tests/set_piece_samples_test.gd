@@ -36,9 +36,6 @@ class Dresser:
 	func w1_material(kind: String) -> Material:
 		return Scenery.w1_pbr_material(kind)
 
-	func w1_riding(kind: String) -> Material:
-		return Scenery.w1_riding_material(kind)
-
 	func dress_world_rock(node: Node) -> void:
 		Surface.dress(node)
 
@@ -108,7 +105,7 @@ func _run() -> void:
 	_covers("trough", [chute, shelf], samples[0])
 	var run := DominoRun.new()
 	holder.add_child(run)
-	run.setup(null, park.domino_rows[0], flat, Callable(holder.presentation, "w1_riding"))
+	run.setup(null, park.domino_rows[0], flat, dress)
 	holder.presentation.dress_world_rock(run)
 	_covers("domino run", [run], samples[1])
 
@@ -163,8 +160,7 @@ func _looks(under: Node) -> Dictionary:
 
 func _material_key(material: Material) -> String:
 	if material is ShaderMaterial:
-		var shader := (material as ShaderMaterial).shader
-		return shader.resource_path if not shader.resource_path.is_empty() else str(shader.get_instance_id())
+		return (material as ShaderMaterial).shader.resource_path
 	if material is BaseMaterial3D:
 		var m := material as BaseMaterial3D
 		return "standard %s" % str([m.shading_mode, m.transparency, m.cull_mode, m.vertex_color_use_as_albedo, m.emission_enabled,
