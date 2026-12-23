@@ -19,23 +19,24 @@ import json
 import bpy
 from mathutils import Vector
 
-# Neutral unsaturated concrete greys (poured_concrete.gdshader treats low saturation as poured concrete).
-CONC_WALL = "96938d"
-CONC_PILASTER = "a4a199"
-CONC_COPING = "aca89f"
-CONC_PLINTH = "6e6b65"
-CONC_SILL = "8a8780"
-CONC_BRICK_A = "56534e"
-CONC_BRICK_B = "4b4844"
-CONC_CAVITY = "20201f"
-CONC_SHADOW = "42403c"
-CONC_RUBBLE = "7e7a72"
+# Neutral unsaturated concrete greys (converted sRGB->linear in _hex so poured_concrete.gdshader lands in its natural 0.6-1.1x range).
+CONC_WALL = "9d9a94"
+CONC_PILASTER = "aca8a0"
+CONC_COPING = "b4b0a8"
+CONC_PLINTH = "686560"
+CONC_SILL = "8c8881"
+CONC_BRICK_A = "56524d"
+CONC_BRICK_B = "4a4642"
+CONC_CAVITY = "0e0d0c"
+CONC_SHADOW = "363430"
+CONC_RUBBLE = "7c7870"
 
-# Neutral dark iron/rust and dark soot glass tints (existing game shaders supply the PBR maps).
-STEEL_DARK = "4e4945"
-STEEL_MID = "68615b"
-STEEL_RUST = "6a584c"
-GLASS_DARK = "242527"
+# Deep dark rusted iron & pitch-dark recess backing (sRGB->linear converted into FLOAT_COLOR "Color" -> COLOR_0).
+STEEL_DARK = "4a423d"
+STEEL_MID = "685c54"
+STEEL_RUST = "804628"
+CAVITY_BLACK = "100f0e"
+GLASS_DARK = "202528"
 
 W, H, L = 24.0, 14.0, 40.0
 HX, HZ = W * 0.5, L * 0.5  # 12.0, 20.0
@@ -49,8 +50,17 @@ PLINTH_Y1 = 1.4
 PLINTH_PROUD = 0.16
 
 
+def _srgb_to_lin(v):
+    return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+
 def _hex(c):
-    return (int(c[0:2], 16) / 255.0, int(c[2:4], 16) / 255.0, int(c[4:6], 16) / 255.0, 1.0)
+    return (
+        _srgb_to_lin(int(c[0:2], 16) / 255.0),
+        _srgb_to_lin(int(c[2:4], 16) / 255.0),
+        _srgb_to_lin(int(c[4:6], 16) / 255.0),
+        1.0,
+    )
 
 
 def _box_uv_and_add(bm, v_list, color_hex):
@@ -67,7 +77,7 @@ class _Builder:
         self.name = name
         self.slot = slot
         self.bm = bmesh.new()
-        self.col = self.bm.loops.layers.color.new("Col")
+        self.col = self.bm.loops.layers.float_color.new("Color")
         self.uv = self.bm.loops.layers.uv.new("UVMap")
 
     def _paint(self, faces, color_hex):
@@ -228,12 +238,30 @@ class _Builder:
         faces = [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
         self.prism(verts, faces, color_hex)
 
+    def vcyl(self, cx, cz, r, y0, y1, sides, color_hex):
+        """Solid vertical cylinder from y0 to y1 centered at (cx, cz)."""
+        angs = [math.tau * i / sides for i in range(sides)]
+        verts = (
+            [(cx + r * math.cos(a), y0, cz + r * math.sin(a)) for a in angs]
+            + [(cx + r * math.cos(a), y1, cz + r * math.sin(a)) for a in angs]
+        )
+        faces = [tuple(reversed(range(sides))), tuple(range(sides, 2 * sides))]
+        faces += [(i, (i + 1) % sides, sides + (i + 1) % sides, sides + i) for i in range(sides)]
+        self.prism(verts, faces, color_hex)
+
     def finish(self, parent, mat_cache):
         import bmesh
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
         mesh = bpy.data.meshes.new(self.name)
         self.bm.to_mesh(mesh)
         self.bm.free()
+        # Keep ONLY our FLOAT_COLOR "Color" attribute active so glTF exports it as COLOR_0 (never COLOR_1).
+        for attr in list(mesh.color_attributes):
+            if attr.name != "Color":
+                mesh.color_attributes.remove(attr)
+        if mesh.color_attributes.get("Color") is not None:
+            mesh.color_attributes.active_color = mesh.color_attributes["Color"]
+            mesh.color_attributes.render_color_index = mesh.color_attributes.active_color_index
         mat = mat_cache.get(self.slot)
         if mat is None:
             mat = bpy.data.materials.new(name=self.slot)
@@ -241,7 +269,7 @@ class _Builder:
             bsdf = mat.node_tree.nodes.get("Principled BSDF")
             if bsdf is not None:
                 vcol = mat.node_tree.nodes.new("ShaderNodeVertexColor")
-                vcol.layer_name = "Col"
+                vcol.layer_name = "Color"
                 mat.node_tree.links.new(vcol.outputs["Color"], bsdf.inputs["Base Color"])
                 bsdf.inputs["Roughness"].default_value = 0.85 if self.slot != "window_glass" else 0.18
                 bsdf.inputs["Metallic"].default_value = 0.35 if self.slot == "steel" else (0.16 if self.slot == "window_glass" else 0.0)
@@ -381,11 +409,16 @@ def _build_concrete(b):
                 # Heavy concrete lintel header above door
                 b.fbox(face, u0 - 0.25, u1 + 0.25, 7.4, 8.0, -0.10, 0.22, CONC_SILL)
             elif kind == "pipes":
-                # Two recessed wall pipe sleeves/collars (dark bore backing) + flanking concrete buttresses
+                # Two recessed wall pipe sleeves/collars (dark bore backing) — hero pipes replace stubs on nx
                 mid_u = 0.5 * (u0 + u1)
-                for pu, pv, pr in ((mid_u - 1.45, 5.5, 0.68), (mid_u + 1.55, 7.7, 0.54)):
-                    b.fbox(face, pu - pr - 0.35, pu + pr + 0.35, pv - pr - 0.35, pv + pr + 0.35, -0.05, 0.24, CONC_SILL)
-                    b.fcyl(face, pu, pv, pr * 0.80, -0.10, 0.25, 10, CONC_CAVITY)
+                if face != "nx":
+                    for pu, pv, pr in ((mid_u - 1.45, 5.5, 0.68), (mid_u + 1.55, 7.7, 0.54)):
+                        b.fbox(face, pu - pr - 0.35, pu + pr + 0.35, pv - pr - 0.35, pv + pr + 0.35, -0.05, 0.24, CONC_SILL)
+                        b.fcyl(face, pu, pv, pr * 0.80, -0.10, 0.25, 10, CONC_CAVITY)
+                else:
+                    # Heavy square concrete wall collars right around the hero header & return pipes
+                    for pu, pv, pr in ((-15.65, 8.4, 0.92), (-12.75, 6.2, 0.54)):
+                        b.fbox(face, pu - pr - 0.25, pu + pr + 0.25, pv - pr - 0.25, pv + pr + 0.25, -0.05, 0.22, CONC_SILL)
                 # Small high maintenance louvre band over pipes
                 b.fbox(face, u0 + 0.4, u1 - 0.4, 9.7, 10.0, -0.05, 0.20, CONC_SILL)
                 b.fbox(face, u0 + 0.4, u1 - 0.4, 11.1, 11.4, -0.05, 0.20, CONC_SILL)
@@ -396,13 +429,13 @@ def _build_concrete(b):
                 b.fbox(face, u0 - 0.20, u1 + 0.20, 11.35, 11.75, -recess, 0.26, CONC_SILL)
                 b.fbox(face, u0, u1, 3.6, 11.4, -recess - 0.05, -recess + 0.05, CONC_CAVITY)
                 if kind == "brick_louvre":
-                    # Bricked-up lower half (y = 3.6..7.2 m) with real staggered masonry course relief!
-                    n_courses = 9
+                    # Bricked-up lower half (y = 3.6..7.2 m) with chunky staggered masonry course relief!
+                    n_courses = 5
                     ch = (7.2 - 3.6) / n_courses
                     for ci in range(n_courses):
                         cv0 = 3.6 + ci * ch
                         cv1 = cv0 + ch - 0.03
-                        n_blk = 4
+                        n_blk = 3
                         bw = (u1 - u0) / n_blk
                         for bi in range(n_blk):
                             bu0 = u0 + bi * bw + (0.02 if bi > 0 else 0.0)
@@ -413,6 +446,52 @@ def _build_concrete(b):
                             b.fbox(face, bu0, bu1, cv0, cv1, -recess, depth_out, col)
                     # Concrete transom divider between brick infill and upper louvres
                     b.fbox(face, u0, u1, 7.2, 7.52, -recess, -0.06, CONC_SILL)
+
+    # Heavy poured-concrete ground footing plinth for the external heat-exchanger header pipes on -X (nx).
+    b.box(-15.85, -12.0, 0.0, 1.15, -16.95, -14.35, CONC_PLINTH)
+    b.box(-15.95, -12.0, 0.98, 1.22, -17.05, -14.25, CONC_SILL)
+    b.box(-14.95, -12.0, 0.0, 0.92, -14.35, -11.80, CONC_PLINTH)
+    b.box(-15.02, -12.0, 0.80, 0.98, -14.42, -11.72, CONC_SILL)
+
+
+def _build_hero_pipes(b):
+    """Massive external rusted-iron heat-exchanger header pipe & return pipe on -X (nx), visible past 60 m."""
+    # Main header pipe (1.56 m dia): out of wall at y=8.4, z=-15.65 -> elbow -> straight down into plinth.
+    mz = -15.65
+    mr = 0.78
+    b.fcyl("nx", mz, 8.4, mr, -0.05, 2.55, 10, STEEL_RUST)
+    b.fcyl("nx", mz, 8.4, mr + 0.19, 0.02, 0.22, 10, STEEL_DARK)  # wall collar flange
+    b.fcyl("nx", mz, 8.4, mr + 0.19, 1.85, 2.05, 10, STEEL_DARK)  # horizontal flange
+    # Heavy mitered elbow block connecting horizontal run to vertical riser
+    b.box(-15.35, -13.75, 7.62, 9.18, mz - mr, mz + mr, STEEL_DARK)
+    b.vcyl(-14.55, mz, mr, 1.10, 8.40, 10, STEEL_RUST)
+    # Bolted circular flange rings along the vertical riser
+    for fy in (7.35, 5.15, 2.95, 1.35):
+        b.vcyl(-14.55, mz, mr + 0.18, fy - 0.10, fy + 0.10, 10, STEEL_DARK)
+    # Two heavy dark-iron saddle brackets anchoring main riser back to the concrete wall
+    for by in (3.35, 6.15):
+        b.box(-14.15, -12.0, by - 0.18, by + 0.18, mz - 0.92, mz - 0.62, STEEL_DARK)
+        b.box(-14.15, -12.0, by - 0.18, by + 0.18, mz + 0.62, mz + 0.92, STEEL_DARK)
+        b.box(-12.22, -12.0, by - 0.55, by + 0.55, mz - 1.05, mz + 1.05, STEEL_MID)
+
+    # Secondary return pipe (0.84 m dia) at z=-12.75: out at y=6.2 -> down into plinth + gate valve wheel.
+    rz = -12.75
+    rr = 0.42
+    b.fcyl("nx", rz, 6.2, rr, -0.05, 1.68, 8, STEEL_MID)
+    b.fcyl("nx", rz, 6.2, rr + 0.14, 0.02, 0.18, 8, STEEL_DARK)
+    b.box(-14.08, -13.22, 5.78, 6.62, rz - rr, rz + rr, STEEL_DARK)
+    b.vcyl(-13.65, rz, rr, 0.92, 6.20, 8, STEEL_MID)
+    for fy in (5.20, 3.30, 1.45):
+        b.vcyl(-13.65, rz, rr + 0.13, fy - 0.08, fy + 0.08, 8, STEEL_DARK)
+    b.box(-13.45, -12.0, 3.22, 3.44, rz - 0.52, rz + 0.52, STEEL_DARK)
+    # Cross-brace linking header and return risers
+    b.box(-14.32, -13.88, 4.10, 4.38, mz + 0.55, rz - 0.25, STEEL_DARK)
+    # Gate valve body & protruding handwheel on return pipe at y = 2.45 m
+    b.vcyl(-13.65, rz, rr + 0.16, 2.22, 2.68, 8, STEEL_RUST)
+    b.fcyl("nx", rz, 2.45, 0.10, 1.85, 2.38, 6, STEEL_DARK)
+    b.fcyl("nx", rz, 2.45, 0.46, 2.36, 2.46, 8, STEEL_RUST, hollow_inner_r=0.35)
+    b.fbox("nx", rz - 0.40, rz + 0.40, 2.41, 2.49, 2.37, 2.45, STEEL_DARK)
+    b.fbox("nx", rz - 0.04, rz + 0.04, 2.05, 2.85, 2.37, 2.45, STEEL_DARK)
 
 
 def _build_steel(b):
@@ -445,6 +524,9 @@ def _build_steel(b):
                     else:
                         col = STEEL_MID if si % 4 == 0 else STEEL_DARK
                         b.fbox(face, u0 + 0.22, u1 - 0.22, v_c - sh * 0.42, v_c + sh * 0.42, -0.38, -0.24, col)
+                # Pitch-dark backing panel inside the recessed doorway so crooked bottom gap reads deep
+                b.fbox(face, u0 + 0.04, u1 - 0.04, 0.0, 7.38, -0.70, -0.64, CAVITY_BLACK)
+                b.fbox(face, u0 + 0.62, u1 - 0.62, 9.22, 10.58, -0.64, -0.58, CAVITY_BLACK)
                 # Vertical steel door stiffener seams & clerestory louvres above door
                 for mu in (u0 + 1.8, u1 - 1.8):
                     b.fbox(face, mu - 0.07, mu + 0.07, 9.2, 10.6, -0.36, -0.18, STEEL_DARK)
@@ -454,29 +536,31 @@ def _build_steel(b):
 
             elif kind == "pipes":
                 mid_u = 0.5 * (u0 + u1)
-                # Two big heavy flanged pipe stubs well above y = 3.0 m!
-                for k, (pu, pv, r_in, r_out, length) in enumerate((
-                    (mid_u - 1.45, 5.5, 0.46, 0.62, 1.05),
-                    (mid_u + 1.55, 7.7, 0.36, 0.50, 0.88),
-                )):
-                    col = STEEL_RUST if k == 0 else STEEL_MID
-                    b.fcyl(face, pu, pv, r_out, 0.05, length, 12, col, hollow_inner_r=r_in)
-                    # Heavy bolted flange ring at mouth + wall collar flange
-                    b.fcyl(face, pu, pv, r_out + 0.20, length - 0.14, length + 0.02, 12, STEEL_DARK, hollow_inner_r=r_in)
-                    b.fcyl(face, pu, pv, r_out + 0.18, 0.18, 0.34, 12, STEEL_DARK, hollow_inner_r=r_out - 0.02)
-                    # 6 flange bolt heads around the outer rim
-                    for bi in range(6):
-                        ang = math.tau * bi / 6.0
-                        bu = pu + (r_out + 0.11) * math.cos(ang)
-                        bv = pv + (r_out + 0.11) * math.sin(ang)
-                        b.fbox(face, bu - 0.05, bu + 0.05, bv - 0.05, bv + 0.05, length, length + 0.09, STEEL_MID)
-                # Simple steel hanger bar linking the two stubs to the wall
-                b.fbox(face, mid_u - 2.1, mid_u + 2.2, 6.5, 6.66, 0.12, 0.36, STEEL_DARK)
+                # Skip recessed stubs on -X (nx) where the hero external header pipe bank mounts
+                if face != "nx":
+                    for k, (pu, pv, r_in, r_out, length) in enumerate((
+                        (mid_u - 1.45, 5.5, 0.46, 0.62, 1.05),
+                        (mid_u + 1.55, 7.7, 0.36, 0.50, 0.88),
+                    )):
+                        col = STEEL_RUST if k == 0 else STEEL_MID
+                        b.fcyl(face, pu, pv, r_out, 0.05, length, 12, col, hollow_inner_r=r_in)
+                        b.fcyl(face, pu, pv, r_out + 0.20, length - 0.14, length + 0.02, 12, STEEL_DARK, hollow_inner_r=r_in)
+                        b.fcyl(face, pu, pv, r_out + 0.18, 0.18, 0.34, 12, STEEL_DARK, hollow_inner_r=r_out - 0.02)
+                        for bi in range(6):
+                            ang = math.tau * bi / 6.0
+                            bu = pu + (r_out + 0.11) * math.cos(ang)
+                            bv = pv + (r_out + 0.11) * math.sin(ang)
+                            b.fbox(face, bu - 0.05, bu + 0.05, bv - 0.05, bv + 0.05, length, length + 0.09, STEEL_MID)
+                    b.fbox(face, mid_u - 2.1, mid_u + 2.2, 6.5, 6.66, 0.12, 0.36, STEEL_DARK)
+                # Pitch-dark backing behind upper maintenance louvres
+                b.fbox(face, u0 + 0.42, u1 - 0.42, 10.02, 11.08, -0.63, -0.56, CAVITY_BLACK)
                 # Upper small maintenance louvres
                 for li in range(3):
                     b.fquad_tilted(face, u0 + 0.45, u1 - 0.45, 10.22 + li * 0.34, 0.035, 0.32, 30.0, -0.22, STEEL_RUST)
 
             elif kind == "brick_louvre":
+                # Pitch-dark recess backing behind upper louvres so the opening reads deep in midday sun
+                b.fbox(face, u0 + 0.06, u1 - 0.06, 7.54, 11.33, -0.63, -0.56, CAVITY_BLACK)
                 # Outer steel frame + mullions in upper half (y = 7.52..11.35)
                 b.fbox(face, u0, u0 + 0.14, 7.52, 11.35, -0.34, -0.14, STEEL_DARK)
                 b.fbox(face, u1 - 0.14, u1, 7.52, 11.35, -0.34, -0.14, STEEL_DARK)
@@ -490,6 +574,8 @@ def _build_steel(b):
                     b.fquad_tilted(face, u0 + 0.14, u1 - 0.14, lv, 0.035, 0.38, 32.0, -0.26, STEEL_RUST if li % 2 == 0 else STEEL_MID)
 
             elif kind == "glass_louvre":
+                # Pitch-dark recess backing behind window & top louvre vent band
+                b.fbox(face, u0 + 0.06, u1 - 0.06, 3.67, 11.33, -0.63, -0.56, CAVITY_BLACK)
                 # Full-height rusty steel window frame + 2 mullions + 3 horizontal transoms
                 b.fbox(face, u0, u0 + 0.14, 3.65, 11.35, -0.38, -0.14, STEEL_DARK)
                 b.fbox(face, u1 - 0.14, u1, 3.65, 11.35, -0.38, -0.14, STEEL_DARK)
@@ -543,6 +629,9 @@ def _export_one(out_path, name, builders_list):
 
 def _col_box(b):
     b.box(-HX, HX, 0.0, H, -HZ, HZ, CONC_WALL)
+    # Own exact collision bounds for the external header/return pipe bank & concrete ground plinth on -X (nx).
+    b.box(-15.95, -12.0, 0.0, 9.25, -17.05, -14.25, CONC_WALL)
+    b.box(-15.02, -12.0, 0.0, 6.65, -14.42, -11.72, CONC_WALL)
 
 
 def build(out_dir):
@@ -551,7 +640,7 @@ def build(out_dir):
     import grind
     out = Path(out_dir)
     plans = [
-        ("annex_hall", [("annex_hall_body", "enamel", _build_concrete), ("annex_hall-col-col", "enamel", _col_box)], "base"),
+        ("annex_hall", [("annex_hall_body", "enamel", _build_concrete), ("annex_hall_pipes", "steel", _build_hero_pipes), ("annex_hall-col-col", "enamel", _col_box)], "base"),
         ("annex_hall_detail1", [("annex_hall_detail1_mesh", "steel", _build_steel)], "detail"),
         ("annex_hall_detail2", [("annex_hall_detail2_mesh", "window_glass", _build_glass)], "detail"),
     ]
