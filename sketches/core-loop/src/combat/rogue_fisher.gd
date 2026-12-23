@@ -534,6 +534,7 @@ func _sling() -> void:
 	# Straight ahead of a rolling ball is no place that hides the way it came. For a slow one it is.
 	if cam != null and (to - ball).dot(View.ahead(cam)) < View.OFF_LINE or not ball_can_come(to, ball):
 		to = landing_spot()
+		seconds = _flight_s
 	if not to.is_finite():
 		_let_go(FISH.off_balance_beats)
 		return
