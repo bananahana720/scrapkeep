@@ -611,7 +611,7 @@
     "sketches/core-loop/tests/first_steps_hook_test.gd": 5,
     "sketches/core-loop/tests/first_steps_plate_test.gd": 11,
     "sketches/core-loop/tests/first_steps_test.gd": 1,
-    "sketches/core-loop/tests/first_warm_test.gd": 20,
+    "sketches/core-loop/tests/first_warm_test.gd": 19,
     "sketches/core-loop/tests/first_win_secrets_test.gd": 3,
     "sketches/core-loop/tests/flash_comfort_test.gd": 54,
     "sketches/core-loop/tests/flash_rate_measure_test.gd": 1,
@@ -727,7 +727,7 @@
     "sketches/core-loop/tests/logbook_test.gd": 11,
     "sketches/core-loop/tests/look_after_warm_test.gd": 1,
     "sketches/core-loop/tests/lore_tone_satire_test.gd": 1,
-    "sketches/core-loop/tests/machine_fx_test.gd": 18,
+    "sketches/core-loop/tests/machine_fx_test.gd": 13,
     "sketches/core-loop/tests/maker_bonuses_test.gd": 7,
     "sketches/core-loop/tests/map_sheet_capture_test.gd": 3,
     "sketches/core-loop/tests/mark_cover_measure_test.gd": 7,
@@ -812,7 +812,7 @@
     "sketches/core-loop/tests/persistence_truncation_test.gd": 19,
     "sketches/core-loop/tests/pf41_pf42_pf43_dig_test.gd": 4,
     "sketches/core-loop/tests/phase_music_test.gd": 9,
-    "sketches/core-loop/tests/pick_card_clarity_test.gd": 14,
+    "sketches/core-loop/tests/pick_card_clarity_test.gd": 13,
     "sketches/core-loop/tests/pick_pace_test.gd": 6,
     "sketches/core-loop/tests/picks_words_test.gd": 2,
     "sketches/core-loop/tests/pickup_look_test.gd": 13,
@@ -1205,7 +1205,6 @@
     "sketches/core-loop/src/world/rising_air.gdshader": 1,
     "sketches/core-loop/src/world/swept_rock.gdshader": 2,
     "sketches/core-loop/src/world/trough_shell.gdshader": 1,
-    "sketches/core-loop/src/world/trough_water.gdshader": 1,
     "sketches/core-loop/src/world/water_tube.gdshader": 2
   },
   "L43": {
@@ -1214,7 +1213,6 @@
     "sketches/core-loop/assets/materials/highdraft/catch_floor.gdshader": 1,
     "sketches/core-loop/assets/park/spillway_channel.gdshader": 1,
     "sketches/core-loop/assets/park/spillway_deck.gdshader": 1,
-    "sketches/core-loop/assets/park/spillway_scree.gdshader": 1,
     "sketches/core-loop/src/presentation/rim_cut.gdshader": 1,
     "sketches/core-loop/src/presentation/sandstone.gdshader": 1
   },

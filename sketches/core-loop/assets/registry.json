@@ -5021,6 +5021,17 @@
    "exception_why": "Base curb and hub plus rotating plate node with worn rail guides."
   },
   {
+   "id": "needle_cap",
+   "path": "res://assets/models/camp/needle_cap.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/wish_thing.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/needle_cap.py",
+    "note": "Built from plain geometry by the script: a turning copper chimney cowl of eight blades on an iron sleeve."
+   }
+  },
+  {
    "id": "cannon_launcher_body",
    "path": "res://assets/models/cannon_launcher_body.glb",
    "class": "landmark",
@@ -61614,6 +61625,30 @@
    }
   },
   {
+   "id": "water_foam.png",
+   "path": "res://assets/textures/water/water_foam.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "project.godot, global shader value water_foam",
+   "provenance": {
+    "recipe": "tools/water_maps.py",
+    "source": "authored procedural",
+    "note": "Tiles every 4 m. Each channel holds the order in which foam goes: torn pieces, froth, drawn-out strings."
+   }
+  },
+  {
+   "id": "water_waves.png",
+   "path": "res://assets/textures/water/water_waves.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "project.godot, global shader value water_waves",
+   "provenance": {
+    "recipe": "tools/water_maps.py",
+    "source": "authored procedural",
+    "note": "Tiles every 8 m. Red and green the slope of short, sharp-crested waves, blue their height."
+   }
+  },
+  {
    "path": "res://assets/textures/wet-spill-stone.webp",
    "class": "texture",
    "ships": true,
@@ -64847,6 +64882,7 @@
   "nb3_wet_spill_stone_normal.png",
   "nb3_workshop_enamel_painted_normal.png",
   "nb3_workshop_enamel_painted_roughness.png",
+  "needle_cap",
   "net_deck",
   "net_deck_detail1",
   "net_deck_detail2",
@@ -65805,6 +65841,8 @@
   "wash_dropin_lip_detail1",
   "wash_dropin_lip_detail2",
   "wasteway_log",
+  "water_foam.png",
+  "water_waves.png",
   "weigh_hut",
   "weigh_hut_c",
   "weigh_hut_m",

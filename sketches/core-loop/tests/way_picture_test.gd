@@ -109,14 +109,14 @@ func _clock(delta: float) -> void:
 	_sign.size = Vector2(root.size)
 	_begin()
 	var close := delta * 1.5
-	_t.near("the first comes after forty seconds", _until(true, delta), 40.0, close)
+	_t.near("the first comes after fifteen seconds", _until(true, delta), 15.0, close)
 	_t.near("it stands for three", _until(false, delta), 3.0, close)
 	_t.near("the next comes after twenty five", _until(true, delta), 25.0, close)
 	_step(1.0)
 	_warden.broken = 1
 	_step(delta)
 	_t.check("a broken piece takes it away", not _sign.shown())
-	_t.near("and forty seconds count anew", _until(true, delta) + delta, 40.0, close)
+	_t.near("and then it leaves forty seconds to find out alone", _until(true, delta) + delta, 40.0, close)
 	_until(false, delta)
 	_warden.broken = 2
 	_step(delta)
@@ -125,7 +125,7 @@ func _clock(delta: float) -> void:
 
 func _waves() -> void:
 	_sign.size = Vector2(root.size)
-	for row in [[0.0, 40.0, "with the wave up it comes at once"], [46.0, 46.0, "it waits for the next wave"], [INF, 52.0, "but not longer than twelve seconds"]]:
+	for row in [[0.0, 15.0, "with the wave up it comes at once"], [18.0, 18.0, "it waits for the next wave"], [INF, 21.0, "but not longer than six seconds"]]:
 		_begin()
 		_warden.mount_driver = Wave.new()
 		_warden.mount_driver.from = row[0]

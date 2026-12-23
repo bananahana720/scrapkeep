@@ -29,7 +29,8 @@ const CONVEYOR := {
 	"solid": [
 		{"size": Vector3(3.6, 1.4, 3.0), "at": Vector3(0.0, 0.7, 13.6)},
 		{"size": Vector3(4.0, 14.5, 3.6), "at": Vector3(0.0, 7.25, -11.0)},
-		{"size": Vector3(5.0, 2.0, 5.0), "at": Vector3(0.0, 1.0, -15.6)},
+		# The spoil heap: this box bounds it; its hit shape is the model's "HeapSolid" hull.
+		{"size": Vector3(8.8, 1.7, 8.3), "at": Vector3(0.0, 0.85, -17.75), "heap": true},
 	],
 }
 
@@ -291,6 +292,7 @@ func _build(row: Dictionary, ground: Callable) -> Dictionary:
 	for p in footprint(row):
 		floor_y = minf(floor_y, ground.call(p.x, p.y, 0.0).y)
 	root.transform = Transform3D(basis, Vector3(row.at.x, floor_y, row.at.y))
+	var heap := _take_hull(root, "HeapSolid")
 	_paint(root)
 	var body := StaticBody3D.new()
 	body.name = "Footings"
@@ -298,7 +300,14 @@ func _build(row: Dictionary, ground: Callable) -> Dictionary:
 	body.collision_mask = 0
 	body.set_collision_layer_value(WORLD_LAYER, true)
 	root.add_child(body)
+	if heap != null:
+		var mound := CollisionShape3D.new()
+		mound.name = "Heap"
+		mound.shape = heap
+		body.add_child(mound)
 	for box in kind.solid:
+		if box.get("heap", false):
+			continue
 		var shape := CollisionShape3D.new()
 		var cube := BoxShape3D.new()
 		cube.size = box.size
@@ -317,6 +326,24 @@ func _build(row: Dictionary, ground: Callable) -> Dictionary:
 		"t": float(row.get("phase_s", 0.0)), "sway": 0.0, "sway_v": 0.0, "last_slew": NAN, "last_rate": NAN,
 		"cadence": 1.0,
 	}
+
+
+## A convex hull, in the model's own space, from a mesh the model carries only to say
+## what a ball hits. The mesh is removed, so it is never drawn. Null when there is none.
+static func _take_hull(root: Node3D, node_name: String) -> ConvexPolygonShape3D:
+	var view := root.find_child(node_name, true, false) as MeshInstance3D
+	if view == null:
+		return null
+	var to_root := view.transform
+	var up := view.get_parent()
+	while up != root:
+		to_root = (up as Node3D).transform * to_root
+		up = up.get_parent()
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = to_root * (view.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	view.get_parent().remove_child(view)
+	view.free()
+	return hull
 
 
 static func _belt(root: Node3D, belt: Dictionary) -> void:
@@ -378,6 +405,8 @@ static func _paint(root: Node) -> void:
 						conc.roughness_texture = rgh
 						conc.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 					mat = conc
+				elif slot_name == "gravel":
+					mat = load("res://assets/park/spoil_gravel.tres") as Material
 				elif slot_name == "steel":
 					var slot_row: Dictionary = MaterialSlots.row(slot_name)
 					if slot_row.get("kind") == "resource":

@@ -1,0 +1,232 @@
+extends Node3D
+
+const Augments := preload("res://src/movement/augments.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Kit := preload("res://src/world/camp_kit.gd")
+const Wishes := preload("res://src/core/camp_wishes.gd")
+const Dressing := preload("res://src/world/kit_dressing.gd")
+
+# The thing somebody in Camp wishes for, on its post in a park. Touch the post or hook it, and the thing comes
+# loose and rides behind the ball for the rest of the run. A run that is won brings it home, after one that is lost
+# it is back on its post.
+
+const POST_M := 2.7
+const ARM_M := 0.75
+const HANG_M := 2.45
+# In a park the post stands taller than in Camp, clear above the ball, and the thing sways on it.
+const TALL := 1.6
+const SWAY := 0.16
+const SWAY_HZ := 0.45
+# On its post it is larger than on the ball, so that it can be told from afar.
+const ROOM := Vector3(1.0, 1.1, 1.0)
+# One that sits on a bare pole has the open air round it, and slips over the pole's end.
+const ROOM_ON_TOP := Vector3(1.3, 1.6, 1.3)
+const SLIP_M := 0.2
+# The wind turns it: radians a second, and how much that comes and goes.
+const BREEZE := 1.7
+const GUST := 0.9
+const TOUCH_M := 2.1
+const TOUCH_HIGH_M := 5.0
+const HOOK_M := 2.2
+const BITE_M := 1.0
+const FALL_S := 0.45
+
+var ctx
+var _id := ""
+var _map := ""
+var _stand: Node3D
+var _bite: StaticBody3D
+var _at_middle := Vector3.ZERO
+var _clock := 0.0
+
+
+func setup(ctx_ref) -> void:
+	ctx = ctx_ref
+	name = "WishThing"
+	ctx.events.stage_entered.connect(func(_stage: int, _retry: bool): _enter())
+	ctx.events.grapple_fired.connect(_on_hooked)
+	ctx.events.run_ended.connect(func(won: bool): Wishes.run_over(ctx, won))
+
+
+# A post with an arm and a hook at its end, foot at `at`, or a bare pole for what sits on top.
+static func post(parent: Node3D, at: Transform3D, id: String, pole := POST_M) -> Node3D:
+	var kit := Kit.new()
+	if stands(id):
+		kit.rod(Vector3.ZERO, Vector3.UP * pole, 0.125, "timber", 10, 0.09)
+		kit.rod(Vector3.UP * (pole - 0.42), Vector3.UP * (pole - 0.30), 0.112, "iron")
+		kit.rod(Vector3.UP * pole, Vector3.UP * (pole + 0.14), 0.045, "worn")
+		var bare := kit.finish(parent, "WishPost", at)
+		bare.set_meta("pole", pole)
+		return bare
+	kit.rod(Vector3.ZERO, Vector3.UP * POST_M, 0.07, "timber")
+	kit.rod(Vector3(0.0, POST_M - 0.12, 0.0), Vector3(ARM_M, POST_M - 0.12, 0.0), 0.035, "iron")
+	kit.rod(Vector3(0.0, POST_M - 0.62, 0.0), Vector3(ARM_M * 0.62, POST_M - 0.14, 0.0), 0.025, "iron")
+	kit.rod(Vector3(ARM_M, POST_M - 0.1, 0.0), Vector3(ARM_M, HANG_M, 0.0), 0.02, "iron")
+	return kit.finish(parent, "WishPost", at)
+
+
+static func stands(id: String) -> bool:
+	return bool(Wishes.row(id).get("stands", false))
+
+
+static func breeze(clock: float) -> float:
+	return BREEZE + GUST * sin(clock * 0.8) * sin(clock * 0.31 + 1.0)
+
+
+# The thing of a wish, hung from its top at the origin and no larger than `room`, with nothing in it that the ball or
+# the hook could touch. Null when there is no such file.
+static func view(id: String, room: Vector3, clean := false) -> Node3D:
+	var path := String(Wishes.row(id).get("model", ""))
+	var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
+	if scene == null:
+		push_warning("wish %s: no model at '%s'" % [id, path])
+		return null
+	var model := scene.instantiate() as Node3D
+	_disarm(model)
+	Kit.dress(model, clean)
+	var box := AABB()
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var at := Transform3D.IDENTITY
+		var up: Node = mesh
+		while up != model:
+			at = (up as Node3D).transform * at
+			up = up.get_parent()
+		var part: AABB = at * mesh.get_aabb()
+		box = part if box.size == Vector3.ZERO else box.merge(part)
+	var size := box.size.max(Vector3.ONE * 0.001)
+	var scaled := minf(room.x / size.x, minf(room.y / size.y, room.z / size.z))
+	var top := Vector3(box.get_center().x, box.end.y, box.get_center().z)
+	model.transform = Transform3D(Basis.from_scale(Vector3.ONE * scaled), -top * scaled)
+	var holder := Node3D.new()
+	holder.name = "Thing"
+	holder.set_meta("high", box.size.y * scaled)
+	holder.add_child(model)
+	return holder
+
+
+static func _disarm(model: Node3D) -> void:
+	var solid: Array = model.find_children("*", "CollisionObject3D", true, false)
+	if model is CollisionObject3D:
+		solid.append(model)
+	for body: CollisionObject3D in solid:
+		body.collision_layer = 0
+		body.collision_mask = 0
+		for shape in body.get_children().filter(func(child): return child is CollisionShape3D or child is CollisionPolygon3D):
+			shape.free()
+
+
+# Puts the thing on a post made above. `clean`: somebody has rubbed its metal bright.
+static func hang(on: Node3D, id: String, clean := false) -> Node3D:
+	var thing := view(id, ROOM_ON_TOP if stands(id) else ROOM, clean)
+	if thing != null:
+		thing.position = Vector3.UP * (float(on.get_meta("pole")) - SLIP_M + float(thing.get_meta("high"))) if stands(id) else Vector3(ARM_M, HANG_M, 0.0)
+		on.add_child(thing)
+	return thing
+
+
+# Where it can be taken now, or nothing.
+func waits_at() -> Variant:
+	return _stand.global_position if _id != "" and is_instance_valid(_stand) else null
+
+
+# The middle of the thing on its post, where the hook takes it.
+func hook_at() -> Vector3:
+	return _stand.to_global(_at_middle)
+
+
+func _enter() -> void:
+	_id = ""
+	if is_instance_valid(_bite):
+		_bite.queue_free()
+	_bite = null
+	if is_instance_valid(_stand):
+		_stand.queue_free()
+	_stand = null
+	var map = ctx.terrain.map()
+	_map = String(map.park.get("map", "")) if "park" in map and map.park is Dictionary else ""
+	var waits := Wishes.today(ctx)
+	if _map == "" or waits.get("map", "") != _map:
+		return
+	var at: Vector3 = ctx.terrain.drop_point(waits.at.x, waits.at.y, 0.0)
+	_stand = post(self, Transform3D(Basis.from_scale(Vector3.ONE * TALL), at), waits.id)
+	var thing := hang(_stand, waits.id)
+	if thing == null:
+		_stand.queue_free()
+		return
+	_at_middle = thing.position - Vector3.UP * float(thing.get_meta("high")) * 0.5
+	_add_bite()
+	_id = waits.id
+
+
+func _add_bite() -> void:
+	_bite = Dressing.Bite.new()
+	_bite.name = "Bite"
+	_bite.collision_layer = Augments.GRAPPLE_HANDLE_MASK
+	_bite.collision_mask = 0
+	_bite.add_to_group(Augments.WORLD_ANCHOR_GROUP)
+	_bite.add_to_group(Augments.ANCHOR_GROUP)
+	var shape := CollisionShape3D.new()
+	shape.shape = SphereShape3D.new()
+	shape.shape.radius = BITE_M
+	_bite.add_child(shape)
+	add_child(_bite)
+	_bite.global_position = hook_at()
+
+
+func _process(delta: float) -> void:
+	if _id == "" or MotionPrefs.reduced_motion:
+		return
+	_clock += delta
+	var thing := _stand.get_node("Thing") as Node3D
+	if stands(_id):
+		thing.rotate_y(breeze(_clock) * delta)
+		return
+	thing.rotation = Vector3(SWAY * 0.6 * sin(_clock * TAU * SWAY_HZ * 0.7), 0.0, SWAY * sin(_clock * TAU * SWAY_HZ))
+
+
+func _physics_process(_delta: float) -> void:
+	if ctx == null or not ctx.flow.in_stage():
+		return
+	if _id == "":
+		_drop_bite()
+		return
+	var ball: Vector3 = ctx.player.shown_position()
+	var off := ball - _stand.global_position
+	if Vector2(off.x, off.z).length() < TOUCH_M and off.y > -1.0 and off.y < TOUCH_HIGH_M:
+		_take()
+		_knock_over(ctx.player.state.velocity)
+
+
+func _on_hooked(anchor: Vector3) -> void:
+	if _id != "" and anchor.distance_to(hook_at()) < HOOK_M:
+		_take()
+
+
+# An empty post is nothing to hook. A rope that hangs on it stays until the ball lets go.
+func _drop_bite() -> void:
+	if is_instance_valid(_bite) and not (ctx.player.kit.hooked and ctx.player.kit.anchor_body == _bite):
+		_bite.queue_free()
+		_bite = null
+
+
+func _take() -> void:
+	Wishes.carry(ctx.run, _id, _map)
+	_id = ""
+	var at: Vector3 = _stand.global_position
+	var thing := _stand.get_node_or_null("Thing")
+	if thing != null:
+		thing.queue_free()
+	var audio = ctx.root.audio() if ctx.root != null and ctx.root.has_method("audio") else null
+	if audio != null:
+		audio.play_at("bay_bell", at, 0.0, 1.0, "SFX", "ride_cable_clink")
+
+
+# The post gives way, never the ball.
+func _knock_over(way: Vector3) -> void:
+	var flat := Vector3(way.x, 0.0, way.z)
+	var axis := Vector3.UP.cross(flat.normalized() if flat.length() > 0.5 else Vector3.FORWARD)
+	var start := _stand.basis
+	var stand := _stand
+	create_tween().tween_method(func(turn: float):
+		if is_instance_valid(stand):
+			stand.basis = Basis(axis, turn) * start, 0.0, PI * 0.47, FALL_S).set_ease(Tween.EASE_IN)
