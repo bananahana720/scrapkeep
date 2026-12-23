@@ -3,6 +3,7 @@ extends SceneTree
 # PLANT --plant-late-step -> [nobody stands in the groove when the great ball passes, 60 Hz]
 # PLANT --plant-late-step -> [they are off the groove 0.9 s before it, 60 Hz]
 # PLANT --plant-by-luck -> [nobody stands in the groove when the great ball passes, 60 Hz]
+# PLANT --plant-nearest-mark -> [they know when it comes wherever they stand, few marks]
 
 const T := preload("res://tests/support/t.gd")
 const GreatPath := preload("res://src/world/great_path.gd")
@@ -28,6 +29,22 @@ const WATCHED_S := 34.0
 # A quarter of a metre of air beside the great ball, at least.
 const AIR := 0.25
 const SEEN_S := 0.9
+# A round with a mark at its corners only.
+const FEW_MARKS := [[0, 0, 0, 40], [0, 0, 600, 40], [300, 0, 600, 20], [0, 0, 0, 40]]
+const PLACES := 97
+
+
+# Goes by the nearest mark, put right along the way there.
+class ByMarks:
+	extends GrooveWalk
+
+	func beat_in(clock: float) -> float:
+		var at: Vector3 = path.along(gone).at
+		var wait := path.wait_for(at, clock)
+		for i in 3:
+			var there := path.where(clock + wait)
+			wait += (at - there.at).dot(there.way) / maxf(there.speed, 1.0)
+		return fposmod(wait, path.lap_s())
 
 
 func _initialize() -> void:
@@ -61,8 +78,25 @@ func _initialize() -> void:
 		var walk := GrooveWalk.new()
 		walk.setup(path, CrewDefs.SWEEPERS.walk, stretch.x * path.lap_m(), stretch.y * path.lap_m(), 0.0, 1, 1)
 		t.eq("a stretch where the great ball is slower than they are is refused, %.0f %%" % (stretch.x * 100.0), walk.fits(), stretch == STRETCH)
+	var few := GreatPath.new()
+	few.setup(FEW_MARKS)
+	t.check("they know when it comes wherever they stand, many marks", _beat_misses(path) < 0.1, "%.2f m off at worst" % _beat_misses(path))
+	t.check("they know when it comes wherever they stand, few marks", _beat_misses(few) < 0.1, "%.2f m off at worst" % _beat_misses(few))
 	t.check("the same start ends at the same place", _walk(path, 90, 5).end == _walk(path, 90, 5).end)
 	quit(t.verdict())
+
+
+# How far from them the heavy thing is at worst when they say it is there, all round the lap and at any time of it.
+func _beat_misses(path: GreatPath) -> float:
+	var walk: GrooveWalk = ByMarks.new() if T.plant_active("--plant-nearest-mark") else GrooveWalk.new()
+	walk.setup(path, CrewDefs.SWEEPERS.walk, 0.0, path.lap_m(), 0.0, 1, 1)
+	var worst := 0.0
+	for i in PLACES:
+		walk.gone = path.lap_m() * i / PLACES
+		for k in 5:
+			var clock := path.lap_s() * (0.13 + 0.41 * k)
+			worst = maxf(worst, path.where(clock + walk.beat_in(clock)).at.distance_to(path.along(walk.gone).at))
+	return worst
 
 
 func _point(i: int) -> Array:

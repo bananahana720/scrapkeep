@@ -58,3 +58,13 @@ func wait_for(place: Vector3, clock: float) -> float:
 		if points[i].distance_squared_to(place) < points[best].distance_squared_to(place):
 			best = i
 	return fposmod(times[best] - clock, lap_s())
+
+
+# When the spot so many metres along the lap is reached next, in seconds from `clock`. Exact between the points too.
+func wait_at(gone: float, clock: float) -> float:
+	var m := clampf(gone, 0.0, lap_m())
+	var i := clampi(metres.bsearch(m, false), 1, metres.size() - 1)
+	var into := m - metres[i - 1]
+	var pull := (speeds[i] * speeds[i] - speeds[i - 1] * speeds[i - 1]) / (2.0 * (metres[i] - metres[i - 1]))
+	var speed := sqrt(maxf(speeds[i - 1] * speeds[i - 1] + 2.0 * pull * into, 0.0))
+	return fposmod(times[i - 1] + 2.0 * into / (speeds[i - 1] + speed) - clock, lap_s())

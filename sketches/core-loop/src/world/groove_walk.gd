@@ -73,15 +73,10 @@ func fits() -> bool:
 
 
 # Seconds until the heavy thing is where they stand. The one place that knows it: a beat that others hear too can take over
-# here. GreatPath.wait_for knows its own marks only, so the metres between are put right. Asked anew on every tick: where
-# one lap joins the next it can be wrong for a moment, and who trusted that one answer would stand in the groove.
+# here. It goes by the metre they stand on, not by the nearest mark of the way: on a way with few marks the nearest one can
+# be far round a bend, and they would step off half a lap too soon.
 func beat_in(clock: float) -> float:
-	var at: Vector3 = path.along(gone).at
-	var wait := path.wait_for(at, clock)
-	for i in 3:
-		var there := path.where(clock + wait)
-		wait += (at - there.at).dot(there.way) / maxf(there.speed, 1.0)
-	return fposmod(wait, path.lap_s())
+	return path.wait_at(gone, clock)
 
 
 func step(delta: float, clock: float) -> void:
