@@ -517,6 +517,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_show_ride()
 	terrain.use(stage)
 	_add_contraptions(stage)
+	_settle_landmark()
 	var m = terrain.map()
 	_host_destructibles(m)
 	_host_pipe_works(m)
@@ -594,6 +595,20 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 		fwd = fwd.normalized() if fwd.length_squared() > 0.01 else Vector3.FORWARD
 		ctx.player.set_velocity_now(fwd * ctx.tuning.f("cruise"))
 	_cut_gov_air_refilled = false
+
+
+# Where the Warden was beaten before the run was closed, his landmark stands as the end of the fight left it.
+func _settle_landmark() -> void:
+	var rows: Node = terrain.park_rows(ctx.run.stage)
+	if rows == null or not ctx.given.taken(ctx.flow.WARDEN_BEATEN):
+		return
+	if not rows.is_ready():
+		if not rows.built.is_connected(_settle_landmark):
+			rows.built.connect(_settle_landmark, CONNECT_ONE_SHOT)
+		return
+	for rig in rows.landmark.get_children() if is_instance_valid(rows.landmark) else []:
+		if rig.has_method("bring_to"):
+			rig.bring_to(rig.LANDED, terrain, ctx.player)
 
 
 # Arena entry tears down the stage before the boss can read the meters.
