@@ -66,6 +66,8 @@ var _glow_age := INF
 var _glow_most := 0.0
 var _shaft: MeshInstance3D
 var _shaft_mat: ShaderMaterial
+# Every tin shares these: {the metal: the same, thinning out near the camera}.
+var _tin_looks := {}
 var _wait := INF
 var _listens := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -122,12 +124,15 @@ func _add_tin(k: int, top: Dictionary) -> void:
 
 # The enamel is worn off all of it. The edges and the clasp keep their own darker metal. Near the camera it thins out
 # together with the cabinet, so it never hangs in the air above one that is gone.
-static func _bare(tin: Node3D) -> void:
+func _bare(tin: Node3D) -> void:
 	for view: MeshInstance3D in tin.find_children("*", "MeshInstance3D", true, false):
 		for surface in view.mesh.get_surface_count():
 			if view.mesh.surface_get_material(surface).resource_name == "tin_enamel":
 				view.set_surface_override_material(surface, PropMeshes.weathered_material(TIN_GREY, 0.6, 0.1, 0.0, "", false))
-			view.set_surface_override_material(surface, MindRoom.see_past(view.get_active_material(surface)))
+			var look := view.get_active_material(surface)
+			if not _tin_looks.has(look):
+				_tin_looks[look] = MindRoom.see_past(look)
+			view.set_surface_override_material(surface, _tin_looks[look])
 
 
 # The machine breaks: its loose parts fly out over the floor, more than half of them to where the player looks.
