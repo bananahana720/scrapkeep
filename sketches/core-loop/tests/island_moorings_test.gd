@@ -112,6 +112,8 @@ func _pass(hz: int) -> void:
 		if T.plant_active("--plant-bowl"):
 			deck.rotation.x = 0.03
 		t.check("the bowl never moves", deck.global_transform == still)
+		# A planted fault goes as soon as its own check has seen it, or the rolls after it fail too.
+		deck.global_transform = still
 		cut += 1
 		if cut < 3:
 			await _floor_wakes(player, hand, driver, hz)
@@ -123,9 +125,11 @@ func _pass(hz: int) -> void:
 	var road := world.get_node_or_null("KeelRoad")
 	t.eq("what lies on the ground is told that the road is new", bowl.moved, 1)
 	if t.check("road has a collision surface", road is StaticBody3D):
+		var solid: int = road.collision_layer
 		if T.plant_active("--plant-road"):
 			road.collision_layer = 0
 		await _roll_out(player, hz)
+		road.collision_layer = solid
 		if T.plant_active("--plant-ghost"):
 			rig.tip.collision_layer = 0
 		await _roll_at_tip(player, rig, hz)
