@@ -119,6 +119,7 @@ const HUM_DB := 0.0
 const THREAT_RELEASE := {"threat_lane": "threat_tear"}
 const REV_SOUND := "stop_rev"
 const LET_GO_SOUND := "anchor_clunk"
+const BLASTS := ["bomb_blast_1", "bomb_blast_2", "bomb_blast_3"]
 const REV_SECONDS := SfxBank.REV_SECONDS
 const DANGER_SOUNDS := SfxBank.DANGER_SOUNDS
 const LANDING_FALLBACK_MS := 2000
@@ -3093,7 +3094,7 @@ func distance_db(at: Vector3) -> float:
 # A mast of iron comes down flat: its body, and the ground under it.
 func _on_rail_fell(rail: Dictionary) -> void:
 	var middle: Vector3 = (rail["from"] + rail["to"]) * 0.5
-	play_at("rail_fell", middle, 3.0, 0.62, "SFX", "destructible_steel")
+	play_at("rail_fell", middle, 3.0, 0.62)
 	play_at("rail_fell", middle, 2.0, 0.7, "SFX", "drop_thud")
 
 
@@ -3803,6 +3804,8 @@ func wire_optional() -> void:
 			_character_wired[kind] = true
 			if kind == "vault_kicked":
 				events.connect(kind, _on_vault_kicked)
+			elif kind == "sticky_detonated":
+				events.connect(kind, _on_detonated)
 			elif kind in HORDE_GATED_ENEMY_KINDS:
 				events.connect(kind, _play_horde_gated.bind(kind).unbind(_argc(events, kind)))
 			else:
@@ -3817,6 +3820,15 @@ func _play_horde_gated(kind: String) -> void:
 static func motif_of(class_id: String) -> String:
 	var def: Resource = ClassDef.by_id(class_id)
 	return String(def.motif) if def != null else class_id
+
+
+var _blast := 0
+
+
+# Never the same blast twice in a row.
+func _on_detonated(_at: Vector3, _crit: bool) -> void:
+	if play("sticky_detonated", 0.0, 1.0, "SFX", BLASTS[_blast]):
+		_blast = (_blast + 1) % BLASTS.size()
 
 
 func _on_vault_kicked(_at: Vector3, speed: float) -> void:
@@ -4618,7 +4630,7 @@ func _on_player_blow(blow: Dictionary) -> void:
 	# One the armour took whole has no side to show, but it is still heard from somewhere.
 	_blow_from = blow["side"] if blow["side"].is_finite() else blow["from"]
 	if blow["marked"]:
-		_side_play("slammed", 0.0, Harmony.ratio(-5.0), "SFX", "smash_crack")
+		_side_play("player_blow", 0.0, Harmony.ratio(-5.0))
 
 
 # Where to put a sound so that it comes from the side of `from`, close by and whole: beside the
@@ -4655,7 +4667,7 @@ func wrong_way(at: Vector3, speed_mps: float) -> bool:
 
 func _on_blow_glanced(from: Vector3) -> void:
 	_blow_from = from
-	_side_play("armor_deflect", 0.0, 1.0, "SFX", "armor_deflect")
+	_side_play("blow_glanced")
 
 
 func _on_player_hit(amount: float, _source: String) -> void:

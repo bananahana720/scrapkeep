@@ -16,7 +16,6 @@ const ROCK := 2.2
 const REST := 2.5
 const GAP := {Hoist.Phase.SKIP: 6.0, Hoist.Phase.SWARM: 5.0, Hoist.Phase.PROP: 2.75}
 const FACT := "hoist_ore"
-const CREAK := "hoist_creak"
 
 var falls: Array = []
 var landed := 0
@@ -63,8 +62,6 @@ func _loose() -> void:
 	_side = -_side
 	_mark(ball)
 	_mark(ball + run * WARN + ahead.cross(Vector3.UP) * BESIDE * _side)
-	if _warden.fleet != null:
-		_warden.fleet.events().world_fact.emit(CREAK, ball)
 
 
 func _mark(at: Vector3) -> void:
