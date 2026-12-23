@@ -6128,6 +6128,7 @@ func warden_spec(stage: int) -> Dictionary:
 		"family": family,
 		"plating": float(def.get("warden_plating", fallback["warden_plating"])),
 		"hp": float(def.get("warden_hp", fallback["warden_hp"])),
+		"hit_scale": float(def.get("warden_hit", 1.0)),
 		"posture": def.get("posture", {}),
 	}
 
