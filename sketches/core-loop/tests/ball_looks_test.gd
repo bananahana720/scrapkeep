@@ -10,6 +10,7 @@ const PlayerBall := preload("res://src/movement/player_ball.gd")
 const PilotGlance := preload("res://src/presentation/pilot_glance.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The ball looks (ball_looks.gd, --ball-look): the switch is the cutaway by default, and a
@@ -21,7 +22,8 @@ const T := preload("res://tests/support/t.gd")
 # included, an equipped paint reaches the plating, nothing new blends, and what rides the ball
 # (scrap, panel plates) takes the window without touching a mesh another ball shares. What
 # hero_assets swaps onto a dressed shell later (Kest's bands and fuse, the ready glow) keeps the
-# window and the ink line.
+# window and the ink line. A pilot with hand-built fittings keeps the rolling shell and its window under a new
+# coat; everything level in it is hand-built, so it is held to its own rules.
 
 const CORE_LIMIT := 0.985
 var _pilot_ids := HeroAssets.SHELLS.keys()
@@ -159,6 +161,10 @@ func _plated(look: String) -> void:
 		if shell.is_empty() or own.is_empty():
 			ball.free()
 			continue
+		if CraftBall.worn(look, pilot):
+			_crafted(painter, shell, own, pilot)
+			ball.free()
+			continue
 		var core: Node3D = shell.core
 		var pod: Node3D = shell.pod
 		t.check("%s: %s keeps its hub mounts, so scrap still clamps on" % [look, pilot], core.has_node("Hub_00") == (own.core as Node).has_node("Hub_00"))
@@ -260,6 +266,61 @@ func _plated(look: String) -> void:
 		ball.free()
 	painter.free()
 	plain.free()
+
+
+# The rolling shell stays and wears the new coat. What the level part of the old shell draws goes, while its nodes stay
+# where the game looks for them.
+func _crafted(painter: HeroAssets, shell: Dictionary, own: Dictionary, pilot: String) -> void:
+	var core: Node3D = shell.core
+	var pod: Node3D = shell.pod
+	t.check("%s's hand-built fittings keep the hub mounts" % pilot, core.has_node("Hub_00") == (own.core as Node).has_node("Hub_00"))
+	t.eq("%s's hand-built fittings keep the weapon ring" % pilot, pod.has_node("WeaponRing"), (own.pod as Node).has_node("WeaponRing"))
+	t.check("%s's shell stays inside the collider" % pilot, _reach(core) <= CORE_LIMIT + 0.001, "reach %.4f" % _reach(core))
+	var fittings := pod.get_node_or_null(CraftBall.NODE_NAME) as Node3D
+	if not t.check("%s's shell carries the hand-built fittings" % pilot, fittings != null):
+		return
+	var seated: Dictionary = painter.fit_pilot_into(pod, pilot, Color.WHITE)
+	if not t.check("%s takes the seat" % pilot, not seated.is_empty()):
+		return
+	_eyes(seated.pilot, pilot)
+	var worn := _pilot_surfaces(seated.pilot)
+	var built := _pilot_surfaces(fittings)
+	var paint := _slot(core, "paint")
+	var tint := func(): return (core as MeshInstance3D).get_active_material(paint).get_shader_parameter("paint_tint")
+	var first = tint.call()
+	for when in ["fitted", "repainted"]:
+		if when == "repainted":
+			painter.repaint_shell(shell, {"class": Color.WHITE, "paint": Color.SEA_GREEN})
+			t.check("%s's shell takes the new paint" % pilot, tint.call() != first, str(tint.call()))
+		var plain: Array = []
+		for view in _views(core):
+			for i in view.mesh.get_surface_count():
+				var mat := view.get_active_material(i) as ShaderMaterial
+				if mat == null or mat.shader != CraftBall.SHELL or mat.next_pass != null:
+					plain.append("%s %d" % [view.name, i])
+		t.eq("%s, %s: every surface of the shell wears the new coat, without ink" % [pilot, when], plain, [])
+		var old: Array = _views(pod).filter(func(view):
+			return view.layers != 0 and not fittings.is_ancestor_of(view) and not (seated.pilot as Node).is_ancestor_of(view))
+		t.eq("%s, %s: nothing of the old level part draws" % [pilot, when], old.map(func(view): return view.name), [])
+		t.eq("%s, %s: one set of fittings" % [pilot, when], pod.find_children(CraftBall.NODE_NAME + "*", "Node3D", true, false).size(), 1)
+		t.eq("%s, %s: the fittings keep their materials" % [pilot, when], _pilot_surfaces(fittings), built)
+		t.eq("%s, %s: pilot and held gear keep their materials" % [pilot, when], _pilot_surfaces(seated.pilot), worn)
+	t.eq("no light node rides %s's shell" % pilot, pod.find_children("*", "Light3D", true, false).size(), 0)
+
+
+# A misspelt value in a pilot's row would leave the eye as it was and say nothing.
+func _eyes(seated: Node, pilot: String) -> void:
+	var known := CraftBall.Surface.EYE.get_shader_uniform_list().map(func(row): return String(row.name))
+	var row: Dictionary = CraftBall.EYES.get(CraftBall.KITS[pilot], {})
+	var eyes := 0
+	for mat in _pilot_surfaces(seated):
+		if not mat is ShaderMaterial or mat.shader != CraftBall.Surface.EYE:
+			continue
+		eyes += 1
+		for key: String in row:
+			t.check("the eye has a %s for %s to set" % [key, pilot], key in known, str(known))
+			t.eq("%s's eye wears their own %s" % [pilot, key], mat.get_shader_parameter(key), row[key])
+	t.check("%s has eyes of their own" % pilot, eyes > 0)
 
 
 func _roll_paint(painter: HeroAssets, shell: Dictionary, pilot: String) -> void:

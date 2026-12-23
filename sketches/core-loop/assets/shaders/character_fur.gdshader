@@ -12,6 +12,8 @@ uniform vec3 lamp_at = vec3(0.0, 0.865, 0.02);
 uniform vec3 lamp = vec3(0.0);
 uniform vec3 front_at = vec3(0.0, 0.77, -0.36);
 uniform vec3 front = vec3(0.0);
+uniform vec3 middle = vec3(0.0);
+uniform float reach = 0.0;
 
 varying flat float height;
 varying vec3 along;
@@ -23,6 +25,7 @@ void vertex() {
 	vec4 flow = textureLod(fur_flow, UV, 0.0);
 	ChrHair hair = chr_hair(flow, height, NORMAL, TANGENT, BINORMAL, drift);
 	VERTEX += hair.offset;
+	VERTEX = chr_inside(VERTEX, MODEL_MATRIX, middle, reach);
 	lamplight = chr_lamp(VERTEX, NORMAL, lamp_at, lamp) + chr_lamp(VERTEX, NORMAL, front_at, front);
 	up = NORMAL.y;
 	along = (MODELVIEW_MATRIX * vec4(hair.strand, 0.0)).xyz;

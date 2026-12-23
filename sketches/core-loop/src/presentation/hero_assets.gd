@@ -1840,10 +1840,9 @@ func start_shell(ball: Node3D, pilot: String, variant: String, heft_class: int, 
 
 
 static func _dress_ball(look: String, rec: Dictionary) -> void:
+	BallLooks.dress(look, rec)
 	if CraftBall.worn(look, String(rec.get("pilot", ""))):
 		CraftBall.take_over(rec)
-	else:
-		BallLooks.dress(look, rec)
 
 
 func _dress_hull(rec: Dictionary) -> void:

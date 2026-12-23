@@ -7,6 +7,7 @@ const FUR := preload("res://assets/shaders/character_fur.gdshader")
 const GEAR := preload("res://assets/shaders/character_gear.gdshader")
 const EYE := preload("res://assets/shaders/character_eye.gdshader")
 const LENS := preload("res://assets/shaders/character_lens.gdshader")
+const SHADERS: Array[Shader] = [FUR, GEAR, EYE, LENS]
 const LAYERS := 15
 
 static var _grown := {}

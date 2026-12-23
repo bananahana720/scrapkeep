@@ -1,5 +1,5 @@
 // One surface for everything that is alive or built by hand: fur, worn gear, wet eyes, thick glass.
-// The four character_*.gdshader files are thin users of this file.
+// The character_*.gdshader files are thin users of this file.
 
 float chr_hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -37,6 +37,32 @@ vec3 chr_lamp(vec3 at, vec3 n, vec3 bulb, vec3 glow) {
 // The thin bright line the same bulb draws along whatever turns up towards it and away from the eye.
 float chr_edge(vec3 n, vec3 v, float upward) {
 	return pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.5) * smoothstep(-0.1, 0.7, upward);
+}
+
+// ---- the opening in a round shell -----------------------------------------
+// It always faces the eye. 1 in its middle, 0 at the outline of the shell, below 0 behind the middle of the ball.
+const float CHR_OPENING = 0.64;
+
+float chr_facing(vec3 from_middle, vec3 eye_way, float radius) {
+	float along = dot(from_middle, eye_way);
+	vec3 across = from_middle - eye_way * along;
+	float near = sqrt(max(0.0, 1.0 - dot(across, across) / (radius * radius)));
+	return along > 0.0 ? near : -near;
+}
+
+// Whoever sits in the shell stays in it: ears and tail bend along its inside before they would touch it.
+// `limit` is how far from the middle of the ball anything may come (0: sits in no shell). Returns the vertex.
+vec3 chr_inside(vec3 vertex, mat4 model, vec3 ball, float limit) {
+	vec3 out_way = (model * vec4(vertex, 1.0)).xyz - ball;
+	float far = length(out_way);
+	float free_to = limit * 0.9;
+	if (limit <= 0.0 || far <= free_to) {
+		return vertex;
+	}
+	float room = limit - free_to;
+	float held = free_to + room * (1.0 - exp((free_to - far) / room));
+	vec3 shift = out_way * (held / far - 1.0);
+	return vertex + shift * mat3(model) / dot(model[0].xyz, model[0].xyz);
 }
 
 // ---- fur ----------------------------------------------------------------
