@@ -54,6 +54,11 @@ cliff_cut={
 "value": Vector4(0, 0, 0, 0)
 }
 
+tick_crack={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+
 horde_clear_effects={
 "type": "bool",
 "value": false

@@ -24,6 +24,7 @@ const SHAPE_SAMPLES := [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 const SHAPE_GAP := 0.08
 const START := Vector3(0.0, 1.03, 158.0)
 const RideRail := preload("res://src/world/ride_rail.gd")
+const T := preload("res://tests/support/t.gd")
 # Used only when the tuning has no bank row (the red run before SQ9): a 1 s decay.
 const FALLBACK_DECAY := 1.0
 
@@ -45,6 +46,8 @@ var _peaks := {}
 
 
 func _initialize() -> void:
+	if T.new("speed_bank_test").refused:
+		return
 	_world = Node3D.new()
 	root.add_child(_world)
 	var floor_body := StaticBody3D.new()

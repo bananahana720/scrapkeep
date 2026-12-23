@@ -1,10 +1,9 @@
-"""Story Traces #2–#5: dismantled mine lift, glove bench, brass signal horns, ticket desk.
+"""Story props: dismantled mine lift, glove bench, brass signal horns.
 
 Outputs:
   - `assets/models/camp/story/mine_lift_dismantled.glb`  (8 x 5 m yard, torch-cut stacked parts on sleepers)
   - `assets/models/park/props/crown/glove_bench_a.glb`   (improved existing bench: 5 size slots, 1 dust gap!)
   - `assets/models/camp/story/signal_horns.glb`          (brass, 2 sizes on a cast-iron mast clamp)
-  - `assets/models/camp/story/ticket_desk.glb`           (exact Admiral Brindle measurements + movable nodes!)
 
 Run:
   nice -n 10 /Applications/Blender.app/Contents/MacOS/Blender -b \
@@ -24,19 +23,13 @@ import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
 TEX_OAK = os.path.join(sc.TEX_DIR, "oak_wood.png")
-TEX_TIN = os.path.join(sc.TEX_DIR, "tin_enamel.png")
 TEX_CANVAS = os.path.join(sc.TEX_DIR, "story_canvas.png")
-TEX_CARD = os.path.join(sc.TEX_DIR, "punch_card.png")
-TEX_PRICE = os.path.join(sc.TEX_DIR, "ticket_price_board.png")
 CROWN_PROPS_DIR = os.path.join(sc.SKETCH, "assets", "models", "park", "props", "crown")
 
-# Add local warm leather, ink felt, pale dust, striped canopy shades cleanly!
+# Add local warm leather and pale dust.
 sc.MAT_DEF.setdefault("leather_glove", ((0.58, 0.34, 0.16), 0.78, 0.00))
 sc.MAT_DEF.setdefault("leather_cuff",  ((0.46, 0.25, 0.12), 0.84, 0.00))
 sc.MAT_DEF.setdefault("dust_pale",     ((0.56, 0.49, 0.40), 0.96, 0.00))
-sc.MAT_DEF.setdefault("ink_felt",      ((0.08, 0.09, 0.14), 0.95, 0.00))
-sc.MAT_DEF.setdefault("parasol_stripe", ((0.64, 0.24, 0.18), 0.90, 0.00))
-sc.MAT_DEF.setdefault("parasol_cream",  ((0.82, 0.76, 0.62), 0.90, 0.00))
 sc.MAT_DEF.setdefault("torch_cut",     ((0.78, 0.74, 0.66), 0.28, 0.92))
 
 
@@ -322,128 +315,6 @@ def build_signal_horns():
     sc.export_glb(root, os.path.join(sc.OUT_DIR, "signal_horns.glb"))
 
 
-# ---------------------------------------------------------------------------
-# #5: ticket_desk.glb (EXACT Admiral Brindle builder measurements!)
-# ---------------------------------------------------------------------------
-def build_ticket_desk():
-    sc.reset()
-    root = sc.make_root("ticket_desk")
-    b = sc.Builder("desk_body", (0.0, 0.0, 0.0))
-
-    DESK_Y = 0.70
-    SEAT_Y = 0.36
-
-    # --- Table top: y=0.70 upper face, 1.50 wide (x -0.75..+0.75), 0.54 deep (z -0.27..+0.27) ---
-    # ZERO raised rims along +Z back edge! Front edge clear for x -0.12..+0.12!
-    b.box("oak_wood", (1.50, 0.044, 0.54), (0.0, DESK_Y - 0.022, 0.0), ch=0.005)
-    # Front modesty panel strictly at -Z (leaves leg room x -0.35..+0.35, z 0..+0.27, y 0..0.62 FREE!)
-    b.box("oak_dark", (1.28, 0.40, 0.028), (0.0, 0.44, -0.23), ch=0.004)
-    # Folding X-frame legs strictly at far left & right ends (x = ±0.58, clear of ±0.35 leg room!)
-    for sx in (-0.58, +0.58):
-        b.cyl("oak_dark", (sx, 0.0, -0.21), (sx, DESK_Y - 0.04, +0.21), 0.026, 0.026, segs=8)
-        b.cyl("oak_dark", (sx, 0.0, +0.21), (sx, DESK_Y - 0.04, -0.21), 0.026, 0.026, segs=8)
-        b.box("cast_iron", (0.068, 0.026, 0.48), (sx, 0.013, 0.0))  # ground foot bar
-        b.cyl("brass_aged", (sx - 0.036, (DESK_Y - 0.04) * 0.5, 0.0), (sx + 0.036, (DESK_Y - 0.04) * 0.5, 0.0), 0.018, 0.018, segs=8)
-
-    # --- Ink pad at (+0.46, 0.70, +0.06) ---
-    b.box("cast_iron", (0.12, 0.022, 0.088), (+0.46, DESK_Y + 0.011, +0.06), ch=0.003)
-    b.box("ink_felt", (0.102, 0.006, 0.070), (+0.46, DESK_Y + 0.024, +0.06))
-
-    # --- Parasol pole at x=-0.85, z=+0.12 (underside of cloth >= 2.35 m -> set rim y=2.44 m!) ---
-    px, pz = -0.85, +0.12
-    b.cyl("cast_iron", (px, 0.0, pz), (px, 0.08, pz), 0.24, 0.20, segs=16)  # heavy iron foot
-    b.cyl("cast_iron", (px, 0.08, pz), (px, 0.36, pz), 0.042, 0.036, segs=10)
-    b.cyl("oak_dark", (px, 0.32, pz), (px, 2.86, pz), 0.028, 0.025, segs=12, smooth=True)
-    # Octagonal striped canopy (rim y=2.44 m >= 2.35 m! peak y=2.84 m)
-    segs_p = 8
-    rim_r, rim_y, peak_y = 1.02, 2.44, 2.84
-    for k in range(segs_p):
-        a0 = k * math.tau / segs_p
-        a1 = (k + 1) * math.tau / segs_p
-        p0 = b.bm.verts.new(sc.g(px + math.cos(a0) * rim_r, rim_y, pz + math.sin(a0) * rim_r))
-        p1 = b.bm.verts.new(sc.g(px + math.cos(a1) * rim_r, rim_y, pz + math.sin(a1) * rim_r))
-        pk = b.bm.verts.new(sc.g(px, peak_y, pz))
-        fc = b.bm.faces.new((p0, pk, p1))
-        fc.smooth = False
-        b._paint([fc], "parasol_stripe" if k % 2 == 0 else "parasol_cream")
-        # Underside canopy face so it reads solidly from below too (no backface culling in Godot!)
-        u0 = b.bm.verts.new(sc.g(px + math.cos(a0) * rim_r, rim_y - 0.012, pz + math.sin(a0) * rim_r))
-        u1 = b.bm.verts.new(sc.g(px + math.cos(a1) * rim_r, rim_y - 0.012, pz + math.sin(a1) * rim_r))
-        uk = b.bm.verts.new(sc.g(px, peak_y - 0.012, pz))
-        uf = b.bm.faces.new((u0, u1, uk))
-        uf.smooth = False
-        b._paint([uf], "parasol_stripe" if k % 2 == 0 else "parasol_cream")
-        # Under-rib strut
-        b.cyl("oak_dark", (px, peak_y - 0.14, pz), (px + math.cos(a0) * rim_r * 0.94, rim_y + 0.01, pz + math.sin(a0) * rim_r * 0.94), 0.008, 0.006, segs=5)
-    b.cyl("brass_aged", (px, peak_y, pz), (px, peak_y + 0.11, pz), 0.032, 0.008, segs=10)
-
-    b.to_object(parent=root, image_map={"oak_wood": TEX_OAK, "oak_dark": TEX_OAK}, uv_scale=1.8)
-
-    # --- SEPARATE NODE `PriceBoard`: easel at (+1.08, 0.0, -0.06), strictly > +0.80! ---
-    bx, bz = +1.08, -0.06
-    pbe = sc.Builder("PriceBoard", (bx, 0.0, bz))
-    pbe.box("oak_wood", (0.58, 0.80, 0.044), (bx, 0.88, bz), rot_g=(-0.10, -0.18, 0.0), ch=0.006)
-    for sx in (-0.25, +0.25):
-        pbe.cyl("oak_dark", (bx + sx, 0.0, bz + 0.08), (bx + sx, 1.26, bz - 0.04), 0.022, 0.022, segs=8)
-        pbe.cyl("oak_dark", (bx + sx, 0.0, bz - 0.34), (bx + sx, 1.18, bz - 0.02), 0.020, 0.020, segs=8)
-    price_obj = pbe.to_object(parent=root, image_map={"oak_wood": TEX_OAK, "oak_dark": TEX_OAK}, uv_scale=1.8)
-
-    # Hand-painted price board face UV quad (child of PriceBoard, flush in front toward -Z customer!)
-    yaw_b = -0.18
-    nx_f, nz_f = -math.sin(yaw_b), -math.cos(yaw_b)
-    pb = sc.Builder("price_board_face", (bx + nx_f * 0.028, 0.88, bz + nz_f * 0.028))
-    pb.uv_quad("price_face", 0.50, 0.70, (bx + nx_f * 0.028, 0.88, bz + nz_f * 0.028), rot_g=(+0.10, math.pi + yaw_b, 0.0))
-    pb_obj = pb.to_object(parent=price_obj, image_map={"price_face": TEX_PRICE})
-    pb_obj.location = sc.g(nx_f * 0.028, 0.88, nz_f * 0.028)
-
-    # --- SEPARATE NODE `Stool`: upper face y=0.36, ~0.40 m dia, middle at (0, 0, +0.74)! ---
-    sb = sc.Builder("Stool", (0.0, 0.0, +0.74))
-    sb.cyl("oak_wood", (0.0, SEAT_Y - 0.04, +0.74), (0.0, SEAT_Y, +0.74), 0.20, 0.20, segs=20, smooth=True)
-    for k in range(3):
-        a = k * math.tau / 3.0 + math.pi * 0.5
-        sb.cyl("oak_dark", (math.cos(a) * 0.17, 0.0, +0.74 + math.sin(a) * 0.17),
-               (math.cos(a) * 0.11, SEAT_Y - 0.03, +0.74 + math.sin(a) * 0.11), 0.022, 0.020, segs=8)
-    sb.to_object(parent=root, image_map={"oak_wood": TEX_OAK, "oak_dark": TEX_OAK}, uv_scale=2.2)
-
-    # --- SEPARATE NODE `Stamp`: origin at bottom middle (+0.30, 0.70, +0.08), ~0.11 m high overall! ---
-    st_b = sc.Builder("Stamp", (+0.30, DESK_Y, +0.08))
-    st_b.box("oak_dark", (0.068, 0.016, 0.044), (+0.30, DESK_Y + 0.008, +0.08), ch=0.002)
-    st_b.cyl("brass_aged", (+0.30, DESK_Y + 0.016, +0.08), (+0.30, DESK_Y + 0.034, +0.08), 0.014, 0.011, segs=12)
-    st_b.lathe("oak_wood", [(0.011, DESK_Y + 0.034), (0.022, DESK_Y + 0.068), (0.023, DESK_Y + 0.094),
-                            (0.016, DESK_Y + 0.108), (0.001, DESK_Y + 0.110)],
-               center_g=(+0.30, 0.0, +0.08), segs=14, smooth=True)
-    st_b.to_object(parent=root, image_map={"oak_wood": TEX_OAK}, uv_scale=4.0)
-
-    # --- SEPARATE NODE `TicketPile`: at (-0.24, 0.70, +0.08), 0.08 wide x 0.12 long, ~0.04 m high! ---
-    tp = sc.Builder("TicketPile", (-0.24, DESK_Y, +0.08))
-    for i in range(5):
-        tilt = (sc.hn(23, i) - 0.5) * 0.06
-        tp.box("card_stock", (0.08, 0.006, 0.12), (-0.24, DESK_Y + 0.003 + i * 0.0065, +0.08), rot_g=(0.0, tilt, 0.0))
-    tp.box("brass_aged", (0.048, 0.008, 0.032), (-0.24, DESK_Y + 0.036, +0.08), ch=0.002)
-    tp.to_object(parent=root, image_map={"card_stock": TEX_CARD}, uv_scale=3.5)
-
-    # --- SEPARATE NODE `CashTin` at (-0.52, 0.70, +0.04) with child `CashTinLid` hinged at -Z ---
-    tx, tz = -0.52, +0.04
-    tw, td, th = 0.22, 0.14, 0.092
-    ct = sc.Builder("CashTin", (tx, DESK_Y, tz))
-    ct.box("tin_enamel", (tw, 0.010, td), (tx, DESK_Y + 0.005, tz))
-    ct.box("tin_enamel", (tw, th, 0.010), (tx, DESK_Y + th * 0.5, tz - td * 0.5 + 0.005))  # front wall (-Z)
-    ct.box("tin_enamel", (tw, th, 0.010), (tx, DESK_Y + th * 0.5, tz + td * 0.5 - 0.005))  # back wall (+Z)
-    ct.box("tin_enamel", (0.010, th, td - 0.02), (tx - tw * 0.5 + 0.005, DESK_Y + th * 0.5, tz))
-    ct.box("tin_enamel", (0.010, th, td - 0.02), (tx + tw * 0.5 - 0.005, DESK_Y + th * 0.5, tz))
-    ct.box("brass_aged", (0.036, 0.024, 0.008), (tx, DESK_Y + th - 0.014, tz + td * 0.5 + 0.004))  # clasp on +Z Brindle side
-    ct_obj = ct.to_object(parent=root, image_map={"tin_enamel": TEX_TIN}, uv_scale=3.2)
-
-    lid = sc.Builder("CashTinLid", (tx, DESK_Y + th, tz - td * 0.5))
-    lid.box("tin_enamel", (tw + 0.008, 0.022, td + 0.008), (tx, DESK_Y + th + 0.011, tz), ch=0.003)
-    lid.cyl("tin_bare", (tx - 0.055, DESK_Y + th + 0.002, tz - td * 0.5), (tx + 0.055, DESK_Y + th + 0.002, tz - td * 0.5), 0.005, 0.005, segs=8)
-    lid_obj = lid.to_object(parent=ct_obj, image_map={"tin_enamel": TEX_TIN}, uv_scale=3.2)
-    lid_obj.location = sc.g(0.0, th, -td * 0.5)
-
-    print(f"BUDGET ticket_desk near={sc.tri_count(root)}")
-    sc.export_glb(root, os.path.join(sc.OUT_DIR, "ticket_desk.glb"))
-
-
 if __name__ == "__main__":
     if "--glove-only" in sys.argv:
         build_glove_bench()
@@ -451,4 +322,3 @@ if __name__ == "__main__":
         build_mine_lift_dismantled()
         build_glove_bench()
         build_signal_horns()
-        build_ticket_desk()
