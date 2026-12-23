@@ -97,6 +97,7 @@ func _ride(hz: int, seconds: float, radius: float, dodge: bool, from := 0.7, ste
 	var turned := false
 	_game.player.intent.move = Vector2.RIGHT if steers else Vector2.ZERO
 	# The first blow he lands makes the ball his doing, and nothing the player does takes that back.
+	# Until he has landed it the ball stays in his way.
 	var knocked := steers
 	for i in roundi(seconds * hz):
 		if _boss.phase != 3 or _boss.state != _boss.FIGHT:
@@ -112,7 +113,7 @@ func _ride(hz: int, seconds: float, radius: float, dodge: bool, from := 0.7, ste
 		if lane != null and row.is_empty():
 			row = {"struck": _struck, "hits": _boss.works.hits}
 			turned = false
-		if dodge and lane != null and not lane.aiming() and not turned:
+		if dodge and knocked and lane != null and not lane.aiming() and not turned:
 			turned = true
 			way = -way
 		_boss.advance(dt)
@@ -148,7 +149,7 @@ func _earned(hz: int) -> void:
 	for from in [0.7, 3.9]:
 		_enter()
 		slow.append_array(_ride(hz, 60.0, 36.0, true, from, true, 7.0).filter(func(r): return not r.struck))
-		for radius in [24.0, 47.0]:
+		for radius in [24.0, 36.0, 47.0]:
 			_enter()
 			knocked.append_array(_ride(hz, 60.0, radius, true, from, _planted(hz, "--plant-free-crash")).filter(func(r): return not r.struck))
 	var paid := slow.filter(func(r): return r.wall and r.counted).size()

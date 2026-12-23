@@ -1666,7 +1666,7 @@ func _slide_lane(h) -> void:
 func _draw_lane(h, line: Dictionary) -> void:
 	_charge.merge(line, true)
 	var half := Requisition.HULL.z * 0.5
-	h.commit_lane("charge", Hazard.Threat.Type.LANE, _charge["from"], line.heading, half, line.length + half + (LIP_REACH if line.into_wall else 0.0), Requisition.HULL.x * 0.5 + 1.0,
+	h.commit_lane("charge", Hazard.Threat.Type.LANE, _charge["from"], line.heading, half, line.length + half + (CHARGE_REACH + LIP_REACH if line.into_wall else 0.0), Requisition.HULL.x * 0.5 + 1.0,
 		Requisition.HULL.y + 0.5, _charge_warn(_charge["cued"]), line.length / Rules.CHARGE_SPEED + 0.2)
 	h.lane_front = half + CHARGE_REACH
 
@@ -1741,6 +1741,10 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 			_charge = {"state": CHARGE_HOOK, "timer": FightPhases.CUE_LEAD}
 		else:
 			ship.set_hook_brace(false)
+			# A run that got the ball at the wall leaves him in it, with no way to turn on anyone.
+			var hull := Vector2(Requisition.HULL.x, Requisition.HULL.z) * 0.5
+			if not Backout.off_wall(arena, ship.global_position, ship.heading, hull):
+				_backout.begin(arena, ship.global_position, ship.heading, hull, _charge["travelled"])
 			_charge = {"state": CHARGE_RECOVER, "timer": Rules.CHARGE_RECOVER}
 
 
