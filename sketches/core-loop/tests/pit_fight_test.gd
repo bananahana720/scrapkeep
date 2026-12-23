@@ -210,10 +210,6 @@ func _misses() -> void:
 	var stuck := []
 	var free_lift := []
 	print("way | speed in | lane | landed at | drive | highest lift | slow for | level after | meets it after | speed: crest, off the skip, after the Warden")
-	# The throws that slam 11 and 16 m wide can reach the park's tipple lift. It rises on its own clock 3.2 s
-	# after a reset, which is while the ball is still coming, and the ball then stands against a 4.5 m drum on
-	# the lift's account, not the iron's. Starting it down is not enough: it is held down for these throws.
-	physics_frame.connect(_rest_machines)
 	for row: Array in MISSES:
 		var run := await _throw(0, row[1], row[2], row[0], false, row[0] == "slant")
 		print("%s | %.0f | %+.0f | %s | %.0f | %.1f | %.2f | %s | %s | %.0f, %.0f, %.0f" % [row[0], row[1], row[2], run["landed"], run["punch"], run["top"], run["slow_s"],
@@ -222,7 +218,6 @@ func _misses() -> void:
 			stuck.append("%s: %.2f s, %s" % [row, run["slow_s"], run["slow_at"]])
 		if row[0] == "roll" and not run["level_s"] is String:
 			free_lift.append(str(row))
-	physics_frame.disconnect(_rest_machines)
 	t.eq("a mistimed roll is never slow for longer than the slam's own landing", stuck, [])
 	t.eq("rolling through without a slam never brings the Warden level", free_lift, [])
 
@@ -332,11 +327,8 @@ func _fresh() -> void:
 	pit.ore.clear()
 	warden.posture_model().chunks = 4
 	warden.posture_model().step(99.0)
-	# Every throw starts with the park's machines at rest, whatever an earlier throw left them doing.
-	_rest_machines()
-
-
-func _rest_machines() -> void:
+	# Every throw starts with the park's machines at rest, whatever an earlier throw left them doing. The tipple
+	# lift still rises on its own clock 3.2 s later, and a slam that lands wide can meet its raised drum.
 	game.world.contraptions[game.flow.stage()].reset()
 
 
