@@ -7,10 +7,20 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
 const Palette := preload("res://src/core/palette.gd")
+const KeyRoom := preload("res://src/ui/key_room.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const TurnMoves := preload("res://src/combat/turn_moves.gd")
+const CraftTurns := preload("res://src/core/craft_turns.gd")
 
 
 const RETIRE_AFTER := {"roll": 3, "slam": 3, "plate": 1}
+# The key of a craft turn is asked for (key_glyphs.gd) while its move would do something, until it has been done once.
+# It comes after a moment and stays over a short gap. The next one waits TURN_PAUSE, and TURN_REST from when a key
+# left that had its whole time.
+const TURN_SETTLE := 0.2
+const TURN_GAP := 0.3
+const TURN_REST := 5.0
+const TURN_PAUSE := 1.0
 const DRIVE_LEARNED := 0.3
 const DRIVE_LEAD := 2.5
 const STEER_DEADZONE := 0.3
@@ -20,7 +30,6 @@ const DRIVE_GAP := 2.0
 const DRIVE_DIRS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
 const CORE_LIFT := Vector3(0.0, 3.0, 0.0)
 const SLAM_REACH := 8.0
-const SKIP_LESSON_REACH := 45.0
 # A plate that only a slam breaks: its key stands at the far edge, for a ball in the air above it.
 const PLATE_REACH := 16.0
 const PLATE_EDGE := Vector3(0.0, 1.2, 0.0)
@@ -41,6 +50,7 @@ var game
 var profile
 var shown: Array = []
 var _placed: Array = []
+var _side := {}
 var _steered := 0.0
 var _lead_left := 0.0
 var _drive_done := false
@@ -50,6 +60,9 @@ var _contact := {}
 var _plate_shown := false
 var _plate_at := Vector3.INF
 var _plate_retired := false
+var _moves: TurnMoves
+var _turn := {}
+var _turn_rest := 0.0
 
 
 func setup(game_ref, profile_ref) -> void:
@@ -65,7 +78,8 @@ func setup(game_ref, profile_ref) -> void:
 	game.events.strike_deflected.connect(_on_glanced)
 	game.events.enemy_struck.connect(_on_struck)
 	if game.events.has_signal("tree_picked"):
-		game.events.tree_picked.connect(func(_c: String, _id: String, _d: int): _drive_done = true)
+		# The kit of last time is taken before the stage, when nobody has steered yet.
+		game.events.tree_picked.connect(func(_c: String, _id: String, _d: int): _drive_done = _drive_done or game.flow.in_stage())
 
 
 func new_run() -> void:
@@ -75,12 +89,14 @@ func new_run() -> void:
 	shown = []
 	_was_drawn = {}
 	_glance = {}
+	_end_turn()
+	_turn_rest = 0.0
 	_plate_retired = false
 	_plate_at = Vector3.INF
 
 
 func retired(id: String) -> bool:
-	return profile.uses(id) >= RETIRE_AFTER[id]
+	return profile.uses(id) >= RETIRE_AFTER.get(id, 1)
 
 
 func drive_leads() -> bool:
@@ -93,7 +109,13 @@ func _can_teach_drive() -> bool:
 
 func core_open() -> bool:
 	var warden = game.flow.warden if is_instance_valid(game.flow.warden) else null
-	return warden != null and warden.has_method("staggered") and warden.staggered() and _machine() == null
+	return warden != null and warden.has_method("staggered") and warden.staggered() and _machine() == null and not _rolls_in(warden)
+
+
+# Whether the ball rolls into the open core by itself, so that nobody has to jump for it.
+func _rolls_in(warden) -> bool:
+	var driver = warden.get("mount_driver")
+	return driver != null and driver.has_method("rolls_in") and driver.rolls_in()
 
 
 # The Warden's driver, when the place's own machine is the fight and an open core asks for a ram.
@@ -136,6 +158,7 @@ func step(delta: float, stage_card := false) -> void:
 			_glance = {}
 		else:
 			_add("plate", player.shown_position(), Vector2.ZERO, "streak", [])
+	_teach_turn(delta)
 	var drawn_now := {}
 	for lesson in shown:
 		drawn_now[lesson["id"]] = true
@@ -165,6 +188,7 @@ func _teach_slam(player) -> void:
 	var parts: Array = [{"key": Glyphs.of("haul")}]
 	if player.state.grounded:
 		parts.push_front({"key": Glyphs.of("jump")})
+	# A skip that is the job carries its own tag; a second set of keys beside the ball reads as a second job.
 	if core_open():
 		_add("slam", game.flow.warden.global_position + CORE_LIFT, Vector2.ZERO, "centre", parts)
 		return
@@ -173,10 +197,57 @@ func _teach_slam(player) -> void:
 	if plate.is_finite():
 		_plate_at = plate
 		_add("slam", plate, Vector2.ZERO, "centre", parts)
+
+
+func _teach_turn(delta: float) -> void:
+	var combat = game.get("combat")
+	var tree = game.player.get("tree")
+	if combat == null or tree == null or tree.turns.is_empty():
 		return
-	var hub: Vector3 = game.flow.warden.global_position if is_instance_valid(game.flow.warden) else ball
-	if _slam_spots().any(func(spot): return ball.distance_to(spot) <= SKIP_LESSON_REACH and hub.distance_to(ball) > hub.distance_to(spot)):
-		_add("slam", ball, BALL_OFFSET, "end", parts)
+	if _moves == null:
+		_moves = TurnMoves.new(game.ctx, combat)
+	var keys = game.hud.key_glyphs
+	var open: Array = tree.turns.filter(func(id): return TurnMoves.helps(id) and not retired(id))
+	var done: Array = open.filter(_moves.done)
+	for id: String in done:
+		keys.record_use(id)
+	if open.is_empty() or not done.is_empty():
+		_end_turn()
+		return
+	_turn_rest = maxf(0.0, _turn_rest - delta)
+	if _turn_hushed():
+		keys.hold(_turn.get("id", ""))
+		return
+	var offer := _moves.offer(open)
+	if offer.is_empty():
+		_turn["gap"] = float(_turn.get("gap", 0.0)) + delta
+		if float(_turn["gap"]) > TURN_GAP:
+			_end_turn()
+		return
+	if _turn_rest > 0.0:
+		return
+	if _turn.get("id", offer["id"]) != offer["id"]:
+		_end_turn()
+		return
+	_turn = {"id": offer["id"], "gap": 0.0, "age": float(_turn.get("age", 0.0)) + delta}
+	if float(_turn["age"]) >= TURN_SETTLE:
+		# One key at a time: first the tool, and with the tool in hand the trigger. Beside it the sign from the turn's card.
+		keys.teach(offer["id"], offer["press"][0], CraftTurns.node(tree.class_id, offer["id"])["icon"], offer["at"])
+
+
+func _end_turn() -> void:
+	if _turn.has("id"):
+		_turn_rest = maxf(TURN_PAUSE, TURN_REST - game.hud.key_glyphs.forget(_turn["id"]))
+	_turn = {}
+
+
+# A Warden, another card or voice line, another lesson, and whatever can be opened right here come first. Behind
+# another key the turn's own waits by itself (key_glyphs.gd).
+func _turn_hushed() -> bool:
+	var busy = game.ctx.get("screen_busy")
+	return not shown.is_empty() or game.flow.engaged() or game.player.thing_in_front() \
+		or game.hud.launch_card.showing() or game.hud.holding_dialogue() \
+		or busy != null and (busy.showing() != "" or busy.held_back())
 
 
 func _on_glanced(enemy: Node3D, _kind: String, punch: float, plating: float) -> void:
@@ -314,14 +385,35 @@ func word_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	if not visible or shown.is_empty():
 		return out
-	var placed := _placed if not _placed.is_empty() else _placements()
+	return _rects(_placed if not _placed.is_empty() else _placements())
+
+
+# Where the lessons stood when they were last drawn.
+func last_rects() -> Array[Rect2]:
+	return _rects(_placed if visible else [])
+
+
+static func _rects(placed: Array) -> Array[Rect2]:
+	var out: Array[Rect2] = []
 	for lesson in placed:
-		if lesson.has("dir") or lesson["parts"].is_empty():
-			continue
-		var w := row_width(lesson["parts"])
-		var h: float = lesson.parts.back().cluster.y if lesson.parts.back().has("cluster") else KEY_H
-		out.append(Rect2(Vector2(float(lesson["at"].x), float(lesson["at"].y) - h * 0.5), Vector2(w, h)))
+		if not lesson.has("dir") and not lesson["parts"].is_empty():
+			out.append(_row(lesson["at"], lesson["parts"]))
 	return out
+
+
+static func _row(at: Vector2, parts: Array) -> Rect2:
+	var h: float = parts.back().cluster.y if parts.back().has("cluster") else KEY_H
+	return Rect2(Vector2(at.x, at.y - h * 0.5), Vector2(row_width(parts), h))
+
+
+# The other side of the ball while a machine stands on this one. INF: on both.
+func _beside_ball(id: String, cam: Camera3D, ball: Vector3, at: Vector2, offset: Vector2, parts: Array) -> Vector2:
+	var across := Vector2(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS).x - offset.x, at.y)
+	var taken := KeyRoom.machines(cam, ball, get_tree().get_nodes_in_group("enemy"))
+	taken.append_array(game.hud.key_glyphs.last_rects())
+	var spot := KeyRoom.pick([_row(at, parts), _row(across, parts)], _side.get(id, -1), taken)
+	_side[id] = spot
+	return Vector2.INF if spot < 0 else [at, across][spot]
 
 
 var _phys_accum := 0.0
@@ -359,6 +451,10 @@ func _placements() -> Array:
 			var room := Vector2(PLATE_PAD, KEY_H * 0.5 + PLATE_PAD * 0.7)
 			var plate := Rect2(at - room, Vector2(row_width(lesson["parts"]) + PLATE_PAD * 2.0, room.y * 2.0))
 			at.y = BossSpot.over_mark(plate, game.hud.boss_spot.mark_box()).position.y + room.y
+		if lesson["align"] == "end" and is_inside_tree():
+			at = _beside_ball(lesson["id"], cam, lesson["world"], at, lesson["offset"], lesson["parts"])
+			if not at.is_finite():
+				continue
 		out.append({"at": at.round(), "parts": lesson["parts"]})
 	return out
 

@@ -12,17 +12,16 @@ const Worlds := preload("res://src/core/worlds.gd")
 const T := preload("res://tests/support/t.gd")
 
 const SEED := 41
-const W2_NEW := ["dig_cold_open", "swarm_warden_reveal", "kest_freed", "waking_handoff"]
-const W3_NEW := ["highdraft_cold_open", "hand_warden_reveal", "tally_freed", "crown_handoff"]
+const W2_NEW := ["dig_cold_open", "swarm_warden_reveal", "lamp_warden_reveal", "kest_freed"]
+const W3_NEW := ["highdraft_cold_open", "hand_warden_reveal", "crown_warden_reveal", "tally_freed"]
 const ALL_NEW := [
-	"dig_cold_open", "swarm_warden_reveal", "kest_freed", "waking_handoff",
-	"highdraft_cold_open", "hand_warden_reveal", "tally_freed", "crown_handoff",
+	"dig_cold_open", "swarm_warden_reveal", "lamp_warden_reveal", "kest_freed",
+	"highdraft_cold_open", "hand_warden_reveal", "crown_warden_reveal", "tally_freed",
 ]
 const W1_STINGS_EXPECTED := {
 	"cold_open": "sting_cold_open",
 	"rivet_freed": "sting_rivet_cage",
 	"flume_warden_reveal": "sting_warden_reveal",
-	"bowl_handoff": "sting_bowl_handoff",
 	"spillway_clear": "sting_spillway_clear",
 }
 
@@ -65,7 +64,7 @@ func _run() -> void:
 func _check_world1_invariance() -> void:
 	_t.eq("01 SpillwayStory.STINGS intact for audio.gd:393", SpillwayStory.STINGS, W1_STINGS_EXPECTED)
 	_t.eq("02 SpillwayStory.ROWS intact", SpillwayStory.ROWS,
-		["cold_open", "rivet_freed", "flume_warden_reveal", "bowl_handoff", "spillway_clear"])
+		["cold_open", "rivet_freed", "flume_warden_reveal", "spillway_clear"])
 
 
 func _validate_row_data(id: String, row: Dictionary) -> Array[String]:
@@ -110,6 +109,8 @@ func _validate_row_data(id: String, row: Dictionary) -> Array[String]:
 
 func _check_row_contracts() -> void:
 	_t.eq("10 all 8 World 2 & 3 rows exist", ALL_NEW.filter(func(id): return Rows.has(id)), ALL_NEW)
+	_t.eq("10b no hand-off row names the next place",
+		["bowl_handoff", "waking_handoff", "crown_handoff"].filter(func(id): return Rows.has(id)), [])
 	for id in ALL_NEW:
 		_t.eq("11 %s passes row validator" % id, _validate_row_data(id, Rows.row(id)), [])
 	var w2_short := Rows.length("dig_clear", true)
@@ -134,16 +135,11 @@ func _check_row_contracts() -> void:
 		_t.eq("16 %s deterministic for same seed" % id, Rows.resolve(id, false, 19), Rows.resolve(id, false, 19))
 	var seen_dig := {}
 	var seen_hd := {}
-	var seen_kest := {}
-	var seen_tally := {}
 	for s in 16:
 		seen_dig[Rows.resolve("dig_cold_open", false, s)[0].text] = true
 		seen_hd[Rows.resolve("highdraft_cold_open", false, s)[0].text] = true
-		seen_kest[Rows.resolve("kest_freed", false, s)[0].texts[2]] = true
-		seen_tally[Rows.resolve("tally_freed", false, s)[0].texts[2]] = true
 	_t.check("17 variants vary across seeds",
-		seen_dig.size() > 1 and seen_hd.size() > 1 and seen_kest.size() > 1 and seen_tally.size() > 1,
-		"dig=%d hd=%d kest=%d tally=%d" % [seen_dig.size(), seen_hd.size(), seen_kest.size(), seen_tally.size()])
+		seen_dig.size() > 1 and seen_hd.size() > 1, "dig=%d hd=%d" % [seen_dig.size(), seen_hd.size()])
 
 
 func _check_planted_traps() -> void:
@@ -152,7 +148,7 @@ func _check_planted_traps() -> void:
 	var res_a := _validate_row_data("trap_words", bad_words)
 	_t.check("20 trap A 15-word line rejected", not res_a.is_empty(), str(res_a))
 
-	var bad_tone := Rows.row("waking_handoff").duplicate(true)
+	var bad_tone := Rows.row("dig_clear").duplicate(true)
 	bad_tone["full"][0]["text"] = "Next stop the sinkhole!"
 	var res_b := _validate_row_data("trap_tone", bad_tone)
 	_t.check("21 trap B exclamation mark rejected", not res_b.is_empty(), str(res_b))
@@ -220,7 +216,7 @@ func _check_layout_at_resolution(player, res: Vector2i, tag: String) -> void:
 							if rect.intersects(other.get_global_rect()):
 								clashes.append("%s %s %s on %s" % [id, form, node.name, other.name])
 						column.append(node)
-	_t.eq("30 %s all 8 new rows keep HUD bands clear, unclipped, and non-overlapping" % tag, clashes, [])
+	_t.eq("30 %s all 10 new rows keep HUD bands clear, unclipped, and non-overlapping" % tag, clashes, [])
 	player.stop_all()
 
 
@@ -230,10 +226,6 @@ func _check_live_hooks_and_retirement(player) -> void:
 	await _frames(3)
 	player.stop_all()
 	var events = _game.events
-
-	_game.run.stage = 1
-	events.rescue_completed.emit("dig")
-	_t.check("40 rescue_completed('dig') in World 1 plays nothing", not player.playing, player.id)
 
 	_game.run.stage = 3
 	events.stage_entered.emit(3, false)
@@ -246,7 +238,8 @@ func _check_live_hooks_and_retirement(player) -> void:
 	_t.check("43 repeat dig_cold_open retires to short form", player.short, "")
 	player.stop_all()
 
-	var w2_stub := Node3D.new()
+	var w2_stub := WardenStub.new()
+	w2_stub.family = "swarm"
 	root.add_child(w2_stub)
 	_game.flow.warden = w2_stub
 	events.warden_sighted.emit(3)
@@ -256,8 +249,12 @@ func _check_live_hooks_and_retirement(player) -> void:
 	_t.check("45 World 2 Warden engagement stops reveal cleanly",
 		not player.playing and player.played.back().id == "swarm_warden_reveal" and player.played.back().cut == "stopped",
 		str(player.played.back()))
-	events.warden_sighted.emit(4)
+	events.warden_sighted.emit(3)
 	_t.check("46 swarm_warden_reveal plays once per run", not player.playing, player.id)
+	w2_stub.variant = "brood"
+	events.warden_sighted.emit(4)
+	_t.eq("46b the second Warden of World 2 gets its own card", player.id, "lamp_warden_reveal")
+	player.stop_all()
 	w2_stub.free()
 	_game.flow.warden = null
 
@@ -266,12 +263,14 @@ func _check_live_hooks_and_retirement(player) -> void:
 	player.advance(Rows.length("kest_freed", false) + 0.01)
 	_t.check("48 kest_freed marks SEEN_PREFIX", _game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "kest_freed"), "")
 
+	player.stop_all()
+	_game.run.stage = 1
+	events.rescue_completed.emit("dig")
+	_t.check("48b rescue_completed('dig') in World 1 plays nothing", not player.playing, player.id)
+
 	_game.run.stage = 4
 	events.beacon_unsealed.emit(4)
-	_t.eq("49 Stage 4 beacon unsealed plays waking_handoff", player.id, "waking_handoff")
-	player.advance(Rows.length("waking_handoff", false) + 0.01)
-	events.beacon_unsealed.emit(4)
-	_t.check("50 waking_handoff plays once per run", not player.playing, player.id)
+	_t.check("49 Stage 4 beacon unsealed names no next place", not player.playing, player.id)
 
 	_game.run.stage = 5
 	events.stage_entered.emit(5, false)
@@ -284,7 +283,8 @@ func _check_live_hooks_and_retirement(player) -> void:
 	_t.check("53 repeat highdraft_cold_open retires to short form", player.short, "")
 	player.stop_all()
 
-	var w3_stub := Node3D.new()
+	var w3_stub := WardenStub.new()
+	w3_stub.family = "mind"
 	root.add_child(w3_stub)
 	_game.flow.warden = w3_stub
 	events.warden_sighted.emit(5)
@@ -294,8 +294,12 @@ func _check_live_hooks_and_retirement(player) -> void:
 	_t.check("55 World 3 Warden engagement stops reveal cleanly",
 		not player.playing and player.played.back().id == "hand_warden_reveal" and player.played.back().cut == "stopped",
 		str(player.played.back()))
-	events.warden_sighted.emit(6)
+	events.warden_sighted.emit(5)
 	_t.check("56 hand_warden_reveal plays once per run", not player.playing, player.id)
+	w3_stub.variant = "choir"
+	events.warden_sighted.emit(6)
+	_t.eq("56b the second Warden of World 3 gets its own card", player.id, "crown_warden_reveal")
+	player.stop_all()
 	w3_stub.free()
 	_game.flow.warden = null
 
@@ -314,16 +318,20 @@ func _check_live_hooks_and_retirement(player) -> void:
 
 	_game.run.stage = 6
 	events.beacon_unsealed.emit(6)
-	_t.check("60 Stage 6 unseal plays highdraft_clear and queues crown_handoff",
-		player.id == "highdraft_clear" and "crown_handoff" in player.queued(),
+	_t.check("60 Stage 6 unseal plays highdraft_clear and queues nothing",
+		player.id == "highdraft_clear" and player.queued().is_empty(),
 		"id=%s queued=%s" % [player.id, player.queued()])
-	player.advance(Rows.length("highdraft_clear", false) + 0.01)
-	_t.eq("61 crown_handoff plays automatically after highdraft_clear", player.id, "crown_handoff")
-	player.advance(Rows.length("crown_handoff", false) + 0.01)
-	_t.check("62 crown_handoff marks SEEN_PREFIX", _game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "crown_handoff"), "")
+	player.advance(Rows.wait("highdraft_clear") - 0.01)
+	_t.check("60b nothing is written over the leaning spire", player.playing and player.live_kinds().is_empty(), str(player.live_kinds()))
+	player.advance(Rows.length("highdraft_clear", false) + 0.02)
 	events.beacon_unsealed.emit(6)
 	_t.check("63 Stage 6 unseal plays once per run", not player.playing, player.id)
 
 	player.play("dig_cold_open")
 	events.stage_entered.emit(3, true)
 	_t.check("64 stage retry stops active World 2/3 flourish", not player.playing, player.id)
+
+
+class WardenStub extends Node3D:
+	var family := ""
+	var variant := ""

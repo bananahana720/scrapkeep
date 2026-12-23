@@ -12,8 +12,10 @@ import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const help = `Play Scrapkeep offscreen with Godot and ffmpeg.
 Use a new session name. Each act prints a strip, a full frame and a WAV. Time stops between acts.
-If the button says "Starting", use "wait 4" until it changes. In pilot select, tap E to read each page.
-Tap 1 to pick Sable, then choose a kit by number. Move with WASD. Shift boosts and Space jumps.
+If the button says "Starting", use "wait 4" until it changes. Space on the title rolls straight into the park.
+P opens the pilot page: tap E to read each page, 1 to pick Sable, then choose a kit by number.
+After a death any key goes on to the next morning and Tab opens the page with the numbers.
+Move with WASD. Shift boosts and Space jumps.
 
 1. Start fresh and press Play
   node scripts/agent-play.mjs start --session scout
@@ -34,6 +36,12 @@ Start accepts --save <folder or reach name>, --size 1600x900 and --fps 60 for ju
 trace.csv has one row per physics tick: film frame, ball place, speed, hook. Events of the line stand between the rows.
 Start with --yard <row> for a flat test ground with one pack on it, rolling at once. Hold R 0.6 s to start it
 again. Rows: sketches/core-loop/src/dev/yard_table.gd. --seed <n> plays another fight.
+Start accepts --ground heat for a grey test ground above the park, --ground round to roll beside the great ball, --ground climb
+to push it uphill, or --ground <name> for the one in artifacts/local/grounds. There 0 starts again, 9 changes the lane,
+8 the ground.
+Start accepts --beyond for the stages no run reaches yet; --beyond --ground track is the great track,
+--beyond --ground door goes through its last door into the fight. There 7 is the next phase, 5 the end of the climb.
+Start accepts --stage 7 to begin a new run in that stage, also in one that no run reaches yet.
 Use gamescope on Linux or Metal on macOS. Stop before the interactive AVI reaches 4 GB.
 Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.
 Use short acts in fights. Adjacent steps keep shared keys down, including across acts.
@@ -57,6 +65,8 @@ async function main() {
       save: { type: "string" },
       stage: { type: "string" },
       yard: { type: "string" },
+      ground: { type: "string" },
+      beyond: { type: "boolean" },
       seed: { type: "string", default: "1" },
       debug: { type: "boolean", default: false },
       help: { type: "boolean" },
@@ -87,6 +97,9 @@ async function main() {
       game: [
         "--agent-play=" + out,
         ...(values.yard ? ["--yard=" + values.yard, "--yard-seed=" + values.seed] : []),
+        ...(values.ground ? ["--ground=" + name(values.ground)] : []),
+        ...(values.stage ? ["--begin-stage=" + name(values.stage)] : []),
+        ...(values.beyond || values.stage ? ["--table=beyond"] : []),
       ],
     });
     child.unref();
@@ -146,7 +159,17 @@ async function main() {
     if (!(err instanceof PendingFrame)) throw err;
     console.warn("The next act will pick up the missing pictures.");
   }
-  if (values.debug) console.log("ball", response.ball);
+  if (values.debug)
+    console.log(
+      "ball",
+      response.ball,
+      "heading",
+      response.heading,
+      "pitch",
+      response.pitch,
+      response.state,
+    );
+  if (values.debug && response.near) console.log("near", JSON.stringify(response.near));
 }
 main().catch((err) => {
   console.error(err.message);

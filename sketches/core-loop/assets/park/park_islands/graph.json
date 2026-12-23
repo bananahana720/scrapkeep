@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "ee1136607fe9909d6388888f64e3fafc8b071430a2e83eeacd22d35e55f872ec",
+  "bake_sha256": "b1b1e296d684a24322d840a16655a369bc80094a52e43bc7572ca6814be136c4",
   "beacon_ok": true,
   "breaches": [
     {
@@ -15,10 +15,10 @@
       "rule": "sight"
     }
   ],
-  "bytes": 170915,
-  "edges": 37947,
+  "bytes": 171090,
+  "edges": 37959,
   "files": {
-    "deposits.bin": "fa49c200a9c6febaccab3db427c18f3de378c6eec12a3f030f0b95b458946304"
+    "deposits.bin": "5258f0b7a3abe1d6f32fbe4457985fdfb97fe860d0eea20e2a817d6a925fe5b8"
   },
   "first_failed": "",
   "flags": {
@@ -31,13 +31,13 @@
   },
   "full_visit_m": -1,
   "full_visit_ratio": "unreachable",
-  "graph_sha256": "a0773407101d69f17df8d6a4c96a19921913a95e4fbddcef261108d023646327",
+  "graph_sha256": "234206997658f97174a80807f1482eb1be76fd3142dc0c819c33431a1e09ebe0",
   "line_errors": [],
   "line_path_nodes": 75,
   "longest_est_m": 1733,
   "map": "park_islands",
   "nodes": 40401,
-  "park_sha256": "81918ba350e9b1fd0ce9bd8b6277b12a162cae9d5d587dc64560bea95b827824",
+  "park_sha256": "7e123167c35dd3751fc70851093f6dac610cc72737be0412c21f766ba7c34b43",
   "pockets": [
     {
       "clear_ring": [],
@@ -176,7 +176,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 607,
+      "d_landmark": 599,
       "d_spawn": 885,
       "detour_m": 160,
       "door_at": [
@@ -229,7 +229,7 @@
       "value": -1.0
     }
   ],
-  "tool_sha256": "6ce594c7ffcde41f9e282d8f7a5d0abbbeef16310680a604f3c6aca2df810909",
+  "tool_sha256": "dafb5ecb1785fe25f40e98cdc3fe50db767e227d9533d16114603088bdebcabb",
   "zones": {
     "anchors": [
       {

@@ -16,7 +16,7 @@
         "sketches/core-loop/src/build/parts.gd",
         "sketches/core-loop/src/build/maker_sets.gd",
         "sketches/core-loop/src/build/maker_bonuses.gd",
-        "sketches/core-loop/src/build/stations.gd",
+        "sketches/core-loop/src/build/hook_racks.gd",
         "sketches/core-loop/src/build/shop.gd",
         "sketches/core-loop/src/build/fabricators.gd",
         "sketches/core-loop/src/build/field_rig.gd",
@@ -27,8 +27,6 @@
         "sketches/core-loop/src/core/work_orders.gd",
         "sketches/core-loop/src/core/pilot_story.gd",
         "sketches/core-loop/src/ui/workshop.gd",
-        "sketches/core-loop/src/ui/station_strip.gd",
-        "sketches/core-loop/src/ui/station_strip.gd.uid",
         "sketches/core-loop/src/ui/build_read.gd",
         "sketches/core-loop/src/ui/why_callout.gd"
       ],
@@ -155,9 +153,6 @@
       "title": "Boss Phase 4 Spectacle, Warden Glow & Porcelain Identity, Cockpit Cleanup, Accretion & Jackpot VFX",
       "owned_files": [
         "sketches/core-loop/src/boss/waking.gd",
-        "sketches/core-loop/src/boss/waking_dress.gd",
-        "sketches/core-loop/src/boss/waking_mantle.gd",
-        "sketches/core-loop/src/boss/waking_mantle.gdshader",
         "sketches/core-loop/src/boss/mind_dress.gd",
         "sketches/core-loop/src/boss/mind_dial.gd",
         "sketches/core-loop/src/boss/mind_dial.gdshader",
@@ -200,8 +195,8 @@
     {
       "id": "P4-SYS-02",
       "slice": "4.1A",
-      "summary": "Stations selectable scrap fuel, pre-visible replacement candidates, net cog delta, and spatial preview hysteresis",
-      "probe_key": "stations_selectable_forge"
+      "summary": "One rack beside each park road hangs two parts and one repair, priced before the hit and untouched until it",
+      "probe_key": "hook_rack_wares"
     },
     {
       "id": "P4-SYS-03",
@@ -212,8 +207,8 @@
     {
       "id": "P4-SYS-04",
       "slice": "4.1A",
-      "summary": "StationStrip engraved KEEPER brass rolling dock card replacing raw Label.new() in Workshop with keycaps, icons, and Maker pips",
-      "probe_key": "station_strip_ui"
+      "summary": "Every rack tag shows its price against the purse in five cog holes, without words",
+      "probe_key": "hook_rack_tags"
     },
     {
       "id": "P4-SYS-05",
@@ -224,7 +219,7 @@
     {
       "id": "P4-SYS-06",
       "slice": "4.1A",
-      "summary": "MetaOptions live rolling-station consumption (Spare Reroll, Shelf Preview, Single Docket), earned reconciliation, and PilotStory.next_pair_beat",
+      "summary": "MetaOptions live on the racks (Spare Hook, Long Look, Single Docket), earned reconciliation, and PilotStory.next_pair_beat",
       "probe_key": "meta_options_live"
     },
     {

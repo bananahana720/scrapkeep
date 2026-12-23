@@ -17,6 +17,8 @@ const LOOSE_TOP_M := 7.5
 # The camera keeps clear of the solid ground and knows nothing of the drawn rock. So the rock goes
 # in behind the solid as far as it likes, and does not stand out before it.
 const OUT_M := 0.05
+# Across a wall that is nearly upright, that little out would be metres up, and a block would stand over its rim.
+const UP_M := 0.1
 const INWARD_M := 1.7
 const TIGHT_INWARD_M := 0.1
 const STEEP := 1.19
@@ -465,7 +467,11 @@ func _sink() -> float:
 
 # How far the drawn rock may stand out before the solid here. Below zero it has to stay behind it.
 func most_out() -> float:
-	return OUT_M - _sink()
+	return _stands_out() - _sink()
+
+
+func _stands_out() -> float:
+	return minf(OUT_M, UP_M / steepness)
 
 
 # The point of the solid ground nearest to this one, looked for one cell around.
@@ -508,7 +514,7 @@ func solid(y: float) -> float:
 	bed = 0
 	part = 0
 	scar = 0.0
-	var before := minf(reach, OUT_M)
+	var before := minf(reach, _stands_out())
 	if reach < 0.02 or away > before:
 		return away + sink if reach < 0.02 else away - before * 0.999 + sink
 	if away < -reach:

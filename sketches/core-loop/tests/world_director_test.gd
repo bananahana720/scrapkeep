@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Director := preload("res://src/world/director.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 
 # The spawn director's honesty rules, stepped headless at a fixed h: the clock never
 # toughens an enemy, its tier is clamped, every rise is announced and none is silent,
@@ -128,7 +129,9 @@ func _check_requested_arrivals() -> void:
 		var d := Director.new(5)
 		d.paused = true
 		var ball := Vector2.ZERO
-		var queued := d.request_arrivals("chaser", 9, ball, Vector2.UP, "stamp")
+		# One request sends a pack at most: three over is three never sent.
+		var pack: int = PackMuster.MAX_PACK
+		var queued := d.request_arrivals("chaser", pack + 3, ball, Vector2.UP, "stamp")
 		queued += d.request_arrivals("lobber", 3, ball, Vector2.UP)
 		var sites: Array[Vector2] = []
 		var spaced := true
@@ -142,7 +145,7 @@ func _check_requested_arrivals() -> void:
 		var due := d.advance(1.0 / hz, 0, ball)
 		due.append_array(d.advance(1.0 / hz, 0, ball))
 		var stamped := due.filter(func(a): return a.get("affix") == "stamp")
-		_report("requested wave at %d Hz" % hz, queued == 12 and spaced and early == 0 and due.size() == 12 and stamped.size() == 9,
+		_report("requested wave at %d Hz" % hz, queued == pack + 3 and spaced and early == 0 and due.size() == pack + 3 and stamped.size() == pack,
 			"%d queued, %d early, %d due, %d affixed" % [queued, early, due.size(), stamped.size()])
 		d.request_arrivals("chaser", 1, ball, Vector2.UP)
 		var stepped_inside := d.advance(Director.ARRIVAL, 0, Vector2.UP * Director.MIN_GAP)

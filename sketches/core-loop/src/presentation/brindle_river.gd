@@ -1,7 +1,6 @@
 extends Node3D
 
 const Spillway := preload("res://src/presentation/spillway_scenery.gd")
-const Fx := preload("res://src/presentation/fx_library.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
@@ -9,11 +8,15 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const WATER_EDGE := 41.5
 const Parts := preload("res://src/presentation/brindle_parts.gd")
 const Perch := preload("res://src/presentation/brindle_perch.gd")
+const Smoke := preload("res://src/presentation/brindle_smoke.gd")
+# Behind the furnace throat, on the ship.
+const FUNNEL := Vector3(0.0, 10.2, -3.4)
 var chair := Perch.new()
+var smoke := Smoke.new()
+var _funnel := Node3D.new()
 var _river: Array[MeshInstance3D] = []
 var _iron: Material
 var _water: Material
-var _exhaust: GPUParticles3D
 
 
 # The shared sandstone shader cuts away scenery near the chase lens.
@@ -45,20 +48,7 @@ func build(arena: Node3D) -> void:
 	arena.add_child(self)
 	_iron = Spillway.w1_pbr_material("sluice_iron")
 	_water = Spillway.w1_pbr_material("spillway_water")
-	# Leave a widening trail over the tracks. The plume stays in world
-	# space when the carriage rushes forward.
-	_exhaust = Fx.build("steam_jet")
-	var soot := _exhaust.process_material.duplicate() as ParticleProcessMaterial
-	soot.initial_velocity_max = 11.0
-	soot.initial_velocity_min = 8.5
-	soot.scale_max = 6.0
-	soot.scale_min = 3.8
-	_exhaust.process_material = soot
-	_exhaust.lifetime = 1.9
-	_exhaust.amount = 23
-	_exhaust.visibility_aabb = AABB(Vector3(-56, -3, -56), Vector3(112, 32, 112))
-	_exhaust.set_instance_shader_parameter("tint", Color("53413b"))
-	add_child(_exhaust)
+	add_child(smoke)
 	add_child(chair)
 	# Replace the striped sandstone strip with the unified cinder-and-desert foundry ground shader.
 	var far_mat := ShaderMaterial.new()
@@ -96,8 +86,9 @@ func fit(mouth: Node3D, vents: Array[Node3D]) -> void:
 		Vector2(1.6, 5.7), Vector2(1.6, 7.6), Vector2(2.1, 7.75), Vector2(2.1, 8.15),
 		Vector2(0.15, 8.15)], 0.0, TAU, _iron)
 	support.position.z = mouth.position.z + 1.42
-	_exhaust.reparent(mouth.get_parent(), false)
-	_exhaust.position = Vector3(0, 10.2, -3.4)
+	mouth.get_parent().add_child(_funnel)
+	_funnel.position = FUNNEL
+	smoke.settle((get_parent() as Node3D).global_position)
 	chair.build(get_parent(), mouth.get_parent(), _iron)
 	for vent in vents:
 		# Painted faded arrows flush along the water feed pipe leading to the handwheel.
@@ -113,9 +104,9 @@ func fit(mouth: Node3D, vents: Array[Node3D]) -> void:
 				arrow.rotation.z = side * 0.85
 
 
-func stoke(charging: bool) -> void:
-	_exhaust.visible = charging
-	_exhaust.emitting = charging and not MotionPrefs.reduced_motion
+## One step of his smoke. `effort` runs from 0 at rest to 1 as he goes. `tail` is the ground behind him on a run.
+func stoke(delta: float, effort: float, tail := Vector3.INF) -> void:
+	smoke.breathe(delta, _funnel.global_position, effort, tail)
 
 
 func flood(index: int) -> void:

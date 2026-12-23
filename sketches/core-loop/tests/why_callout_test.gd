@@ -13,6 +13,7 @@ const Icons := preload("res://src/ui/icons.gd")
 const Parts := preload("res://src/build/parts.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
+const T := preload("res://tests/support/t.gd")
 
 # The callout that shows why a synergy fired, through the real game on the slice table. Every
 # CAUSE_ROWS id is fired and must draw a callout in its row's shape and colour with its two
@@ -37,6 +38,8 @@ var _started := false
 
 
 func _initialize() -> void:
+	if T.new("why_callout_test").refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "slice"
@@ -285,7 +288,7 @@ func _run() -> void:
 	events.cause_armed.emit("glacier_hull")
 	_check("WY2-5 armed", _vfx.spawned.get("cause_armed", 0) - armed_before == 3 and _banner.shown == shown_before and _banner.queued() == 0 and not _banner.showing() and _why.callouts().is_empty(),
 		"arming drew %d glyphs at the ball (two causes and the link), banner shown %d to %d, %d queued" % [_vfx.spawned.get("cause_armed", 0) - armed_before, shown_before, _banner.shown, _banner.queued()])
-	events.synergy_discovered.emit("wrecking_ball", "build", true)
+	events.synergy_discovered.emit("shrapnel_bloom", "build", true)
 	_check("WY2-5 discovery burst", _vfx.spawned.get("synergy_discovered", 0) == 0, "discovery drew %d burst or ring glyphs at the ball" % _vfx.spawned.get("synergy_discovered", 0))
 
 	_banner.dismiss(true)

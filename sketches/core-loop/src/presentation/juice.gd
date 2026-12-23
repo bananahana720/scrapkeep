@@ -17,6 +17,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
+const Roster := preload("res://src/combat/roster.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
 
 
@@ -176,7 +177,6 @@ func setup(ctx_ref) -> void:
 	camera = ctx.camera
 	if camera != null and camera.has_method("set_feel_mode"):
 		camera.set_feel_mode(punch_mode())
-	player.builtin_squash = false
 	hit_stop_sink = ctx.hit_stop
 	var events = ctx.events
 	events.landed.connect(_on_landed)
@@ -233,6 +233,7 @@ func wire_optional() -> void:
 	SignalWire.listen(events, "carved", _on_carved)
 	SignalWire.listen(events, "bumped", _on_bumped)
 	SignalWire.listen(events, "enemy_walled", _on_walled)
+	SignalWire.listen(events, "enemy_fell", _on_fell)
 	SignalWire.listen(events, "posture_changed", _on_posture)
 	SignalWire.listen(events, "boss_defeated", _on_boss_defeated)
 
@@ -296,6 +297,17 @@ func _on_walled(_enemy: Node3D, at: Vector3, normal: Vector3, speed: float) -> v
 		vfx.play_fx("enemy_walled", at, Color.TRANSPARENT, "", normal)
 	if player != null and at.distance_to(player.shown_position()) <= float(row["near_m"]):
 		request_shake(float(row["shake"]) * share, 0.15, "enemy_walled")
+
+
+func _on_fell(at: Vector3, speed: float) -> void:
+	var row := EventKinds.juice("enemy_fell")
+	if speed < float(row["min_speed"]):
+		return
+	var share := collision_share(row, speed)
+	if audio != null:
+		audio.play_at("enemy_fell", at, _span(row["db"], share), _span(row["pitch"], share))
+	if vfx != null:
+		vfx.play_fx("enemy_fell", at, Color.TRANSPARENT, "", Vector3.UP)
 
 
 func on_prop_kicked(at: Vector3, mode: String, speed: float, tags: Array) -> void:
@@ -399,6 +411,7 @@ func _rim_flash(tint: Color, scale := 1.0) -> void:
 		vfx.edge.pulse_rim(tint, strength, float(preset["rim_s"]))
 
 
+# Loads the springs and throws the pilot in the seat. The shell is steel and keeps its shape.
 func squash(amount: float, axis: Vector3) -> void:
 	var boosted := amount * (1.14 if (not _reduced_motion and amount >= 0.28) else 1.0)
 	_squash = clampf(boosted, -MAX_SQUASH, MAX_SQUASH)
@@ -454,14 +467,9 @@ func _process(delta: float) -> void:
 		return
 	step_springs(delta)
 	var juice: Node3D = player.juice_node()
-	var basis := _axis_scale(_axis, _squash)
-	var flat: Vector3 = player.planar_velocity()
-	if not _reduced_motion and flat.length() > 1.0:
-		var smear := lerpf(0.06, 0.20, smoothstep(0.20, 1.0, player.speed_fraction()))
-		basis = _axis_scale(flat.normalized(), -smear) * basis
-	juice.basis = basis.scaled(Vector3.ONE * shell)
+	juice.basis = Basis.from_scale(Vector3.ONE * shell)
 	var ground: Vector3 = player.state.contact_normal if player.state.grounded else Vector3.UP
-	juice.position = -_axis * Tuning.RADIUS * clampf(_squash, -0.3, MAX_SQUASH) * 0.9 * shell + ground * Tuning.RADIUS * (shell - 1.0)
+	juice.position = ground * Tuning.RADIUS * (shell - 1.0)
 	var mount: Node3D = player.pod_mount() if player.has_method("pod_mount") else null
 	if mount != null:
 		mount.position = juice.position
@@ -487,16 +495,6 @@ func step_springs(delta: float) -> void:
 		var shell_accel := SHELL_RATE * SHELL_RATE * (target - shell) - 2.0 * 0.45 * SHELL_RATE * _shell_velocity
 		_shell_velocity += shell_accel * h
 		shell += _shell_velocity * h
-
-
-static func _axis_scale(axis: Vector3, amount: float) -> Basis:
-	var up := axis.normalized()
-	var right := Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
-	right = (right - up * right.dot(up)).normalized()
-	var align := Basis(right, up, right.cross(up))
-	var y_scale := clampf(1.0 - amount, 0.44, 1.56)
-	var side := 1.0 / sqrt(y_scale)
-	return align * Basis.from_scale(Vector3(side, y_scale, side)) * align.transposed()
 
 
 func squash_amount() -> float:
@@ -799,7 +797,9 @@ func _flush_hits() -> Dictionary:
 			accent = hit
 		if vfx != null and i < MAX_BURSTS:
 			# A fatal blow may have gained a full spray when health settled.
-			if weight.is_empty() and hit.look.finish.form != ImpactLook.Form.STEEL and vfx.has_method("contact_accent"):
+			# A gun round draws no lightning round its target; frost and heat keep their own cards.
+			var lightning: bool = hit.look.finish.form == ImpactLook.Form.SPARK
+			if (hit["stop"] or not lightning) and weight.is_empty() and hit.look.finish.form != ImpactLook.Form.STEEL and vfx.has_method("contact_accent"):
 				vfx.contact_accent(hit.contact, 0.88 if hit.look.split else 0.67, hit.look.finish)
 			vfx.play_fx("enemy_struck", hit["contact"], DamageNumbers.effect_colour(DamageNumbers.type_of_kind(element), "player", hit["crit"]), "crit" if hit["crit"] else "")
 		if not hit.get("absorbed", false) and not (is_instance_valid(enemy_ref) and enemy_ref.has_meta(BossRules.QUIET_HITS)):
@@ -921,7 +921,9 @@ func _on_unsealed(_stage: int) -> void:
 	request_hit_stop(0.0, "beacon_unsealed")
 
 
-func _on_killed(_kind: String, at: Vector3, _value: int) -> void:
+func _on_killed(kind: String, at: Vector3, _value: int) -> void:
+	if Roster.is_warden_or_boss(kind):
+		return
 	var run = ctx.get("run") if ctx != null else null
 	var tags = run.get("kill_tags") if run != null else null
 	_kills.append(tags.get("contact", at) if tags is Dictionary else at)

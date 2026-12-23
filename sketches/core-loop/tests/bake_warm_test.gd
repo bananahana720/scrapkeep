@@ -15,9 +15,10 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const Context := preload("res://src/core/context.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
-const Director := preload("res://src/world/director.gd")
+const ParkMachines := preload("res://src/world/park_machines.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const FloodWater := preload("res://src/world/flood_water.gd")
 
 # The dam's and the flume's own packs and elite on a bare table: stage 3 is the flume, entered
 # after the dam, so only the kinds the dam cannot send are new to it.
@@ -69,9 +70,12 @@ func _run() -> void:
 		"res://src/combat/netcaster.gd", "res://src/combat/bola_thrower.gd",
 	]
 	var initial_w2: Array = node._queue
+	# The hammer and the big site machines come on top of the world's own kits.
+	var sent_w2: Array = ParkMachines.kinds(TABLE.DEFS[1], TABLE).map(BakeWarm.kit_of)
+	var big: Array = sent_w2.filter(func(kit): return not w2_kits.has(kit))
 	t.check("a world 2 entry queues world 2's kits and none of world 1's exclusives",
-		initial_w2.size() == w2_kits.size() and w1_only.all(func(p): return not initial_w2.has(load(p))),
-		"%d of %d" % [initial_w2.size(), w2_kits.size()])
+		not big.is_empty() and initial_w2.size() == w2_kits.size() + big.size() and w1_only.all(func(p): return not initial_w2.has(load(p))),
+		"%d of %d and %d" % [initial_w2.size(), w2_kits.size(), big.size()])
 	BakeWarm.reset_for_tests()
 	node.queue_free()
 	await process_frame
@@ -81,11 +85,13 @@ func _run() -> void:
 	events.stage_entered.emit(1, false)
 	var kits: Array = BakeWarm.WORLD_KITS[1]
 	# What stage 1 can send: its packs' kinds and its elite's, the plated brute among them.
-	var sent: Array = Director.kinds_sent(TABLE.DEFS[0], TABLE)
-	t.check("the dam's stand list is its packs and its elite", sent.size() == 8 and sent.has("plated_brute") and node._to_stand == sent, str(node._to_stand))
-	t.check("a world 1 entry queues every world 1 kit once", node._queue.size() == kits.size(), "%d of %d" % [node._queue.size(), kits.size()])
+	var sent: Array = ParkMachines.kinds(TABLE.DEFS[0], TABLE)
+	t.check("the dam's stand list is every machine that can appear there", sent.size() > 8 and sent.has("miniboss") and sent.has("plated_brute") and node._to_stand == sent, str(node._to_stand))
+	# The big site machine has no kit of its own in the list.
+	var queued := kits.size() + 1
+	t.check("a world 1 entry queues every world 1 kit and its big machine once", node._queue.size() == queued, "%d of %d" % [node._queue.size(), queued])
 	events.stage_entered.emit(1, true)
-	t.check("a retry queues no kit twice", node._queue.size() == kits.size())
+	t.check("a retry queues no kit twice", node._queue.size() == queued)
 	var sizes := []
 	var spawns := []
 	# process_frame sees what was in the tree for the preceding draw.
@@ -109,7 +115,7 @@ func _run() -> void:
 	var steady := true
 	for i in range(1, sizes.size()):
 		steady = steady and sizes[i - 1] - sizes[i] <= 1
-	t.check("one kit a frame at most, until all are warm", steady and sizes.size() >= kits.size() and node._queue.is_empty(), "%d frames for %d kits" % [sizes.size(), kits.size()])
+	t.check("one kit a frame at most, until all are warm", steady and sizes.size() >= queued and node._queue.is_empty(), "%d frames for %d kits" % [sizes.size(), kits.size()])
 
 	var bare := []
 	var counted := 0
@@ -190,7 +196,8 @@ func _run() -> void:
 	var queued_kits: Array = queued_w2.filter(func(x): return x is Script)
 	var expected_w2_kits: Array = BakeWarm.WORLD_KITS[2].filter(func(k): return not BakeWarm.WORLD_KITS[1].has(k))
 	t.check("on screen, a world 2 entry queues un-warmed world 2 kits and rigs",
-		queued_rigs == expected_w2_rigs and queued_kits == expected_w2_kits,
+		queued_rigs == expected_w2_rigs and queued_kits.filter(func(kit): return expected_w2_kits.has(kit)) == expected_w2_kits
+			and queued_kits.all(func(kit): return expected_w2_kits.has(kit) or sent_w2.has(kit)),
 		"kits=%d/%d rigs=%d/%d" % [queued_kits.size(), expected_w2_kits.size(), queued_rigs.size(), expected_w2_rigs.size()])
 	while not node._queue.is_empty():
 		await process_frame
@@ -250,7 +257,7 @@ func _check_covered_draw() -> void:
 	var water: WeakRef
 	for plane in planes:
 		var mat = plane.material_override
-		if mat is StandardMaterial3D and mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
+		if mat is ShaderMaterial and mat.shader == FloodWater.WATER:
 			water = weakref(mat)
 	t.check("the first flood draws water, crest, boundary and both foam emitters",
 		planes.size() == 3 and foam.size() == 2 and foam.all(func(p): return p.emitting))
@@ -263,6 +270,13 @@ func _check_covered_draw() -> void:
 				var mesh: Mesh = child.multimesh.mesh
 				batch = batch or (mesh.resource_path.contains(".glb") and ParkProps.colour_errors(mesh, "warm prop", child).is_empty())
 	t.check("stage entry submits weathering for both single and instanced props", single and batch)
+	var bricks_holder := Node3D.new()
+	root.add_child(bricks_holder)
+	BakeWarm.warm_wave_shaders(bricks_holder)
+	var has_brick_batch := bricks_holder.get_children().any(func(child):
+		return child is MultiMeshInstance3D and child.material_override is BaseMaterial3D and (child.material_override as BaseMaterial3D).uv1_world_triplanar)
+	t.check("wave warm-up draws the instanced brick rubble material", has_brick_batch)
+	bricks_holder.free()
 	for i in 10:
 		await process_frame
 	t.check("threat views wait for the warmer to release them", is_instance_valid(view))
@@ -299,7 +313,7 @@ func _check_stage_extras(warmer: BakeWarm) -> void:
 		and tags.has("wave_mats") and tags.has("wave_fx")
 		and tags.any(func(tag): return tag.begins_with("w50_prop:")))
 	t.check("the dam prepares shared combat views and the reactor without Brindle or swarm",
-		tags.has("combat_group:enemy_status") and tags.has("combat_group:fx_horde")
+		tags.has("combat_group:enemy_status") and tags.has("combat_group:fx_horde") and tags.has("combat_group:fx_steam")
 		and tags.has("combat_group:misc_reactor_sheet") and not tags.has("combat_group:brindle_status")
 		and not tags.has("combat_group:misc_swarm_pool") and warmer.is_processing() and not warmer.is_warmed())
 	warmer.queue_stage_extras(1, "reactor", "brindle")
@@ -323,7 +337,7 @@ func _event_enemies(ctx: Context, warmer: BakeWarm) -> void:
 	var drawn := {}
 	var seen := {}
 	for stage in range(1, ParkDefs.COUNT + 1):
-		var expected := Director.kinds_sent(ParkDefs.of(stage), ParkDefs)
+		var expected := ParkMachines.kinds(ParkDefs.of(stage), ParkDefs)
 		for event in ctx.terrain.map_for(stage).park.event_rows:
 			if event.effect.has("miniboss") and event.effect.miniboss not in expected:
 				expected.append(event.effect.miniboss)
@@ -338,7 +352,7 @@ func _event_enemies(ctx: Context, warmer: BakeWarm) -> void:
 				if not body is CharacterBody3D or seen.has(id):
 					continue
 				seen[id] = true
-				var kind := BakeWarm.kind_of(body.get_script())
+				var kind := String(view.get_meta("kind"))
 				drawn[kind] = drawn.get(kind, 0) + 1
 			if warmer.is_warmed():
 				break

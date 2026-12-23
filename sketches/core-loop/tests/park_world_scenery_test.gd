@@ -20,6 +20,8 @@ const NODES := {1: "SpillwayScenery", 2: "DigScenery", 3: "HighdraftScenery"}
 
 # A tree this close outside a clear view shows the strip is cut from a planted bank, not an empty one.
 const NEAR_STRIP_M := 25.0
+# The packed basalt wall sections that still stand in the Sinkhole. A piece of single columns takes the place of one or more.
+const BASALT_WALLS := 0
 
 var _t := T.new("park_world_scenery_test")
 
@@ -41,8 +43,7 @@ func _run() -> void:
 	game.flow.choose_class(0)
 	await physics_frame
 	var terrain = game.ctx.terrain
-	var thermals := 0
-	var surfaces := 0
+	var highdraft_promises := {"cloud_sea": 0, "far_land": 0, "sky_net": 0, "sky_net_expected": 0, "hanging_isle": 0, "crown_spire": 0}
 	for stage in range(1, 7):
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 		await physics_frame
@@ -86,6 +87,8 @@ func _run() -> void:
 				var trees := stage_root.get_node_or_null("Cottonwoods")
 				if stage == 2 and trees != null:
 					_clear_view_checks(trees, terrain.map().park["park_rows"])
+				if trees != null:
+					_channel_checks(stage, trees, sites)
 				var planted: int = 0 if trees == null else trees.get_child(0).multimesh.instance_count
 				_t.check("stage %d plants cottonwoods by its water" % stage, planted >= 8 and planted <= Spillway.PARK_TREES_MAX, "%d trees" % planted)
 				_check_spray(stage, scenery.get_node_or_null("WaterMist"), sites)
@@ -113,10 +116,10 @@ func _run() -> void:
 				_t.check("stage %d cut faces raise grit" % stage, fx.faces.size() >= 6 and fx.grit.size() == 2, "%d faces" % fx.faces.size())
 				_t.check("stage %d's dig effects are live on entry" % stage, fx.active and fx.available)
 			3:
-				surfaces += _check_sky_surfaces(stage, stage_root, str(map.park))
+				_check_sky_surfaces(stage, stage_root, str(map.park))
+				_check_highdraft_promises(stage, stage_root, scenery, map, highdraft_promises)
 				var presence = scenery.get_node("Presence")
 				var placed: int = map.park["contraption_rows"].filter(func(row: Dictionary) -> bool: return row["kind"] == "thermal").size()
-				thermals += placed
 				_t.check("stage %d skins every thermal of its layout with vents and rising air" % stage,
 					presence.thermals.size() == placed and game.world.contraptions[stage].thermals.size() == placed,
 					"%d vents, %d in the layout" % [presence.thermals.size(), placed])
@@ -129,7 +132,14 @@ func _run() -> void:
 				var sky: Node3D = scenery.get_node("Sky")
 				_t.check("stage %d's sky rides with the ball" % stage, Vector2(sky.global_position.x - ball.x, sky.global_position.z - ball.z).length() < 1.0,
 					"sky %s, ball %s, visible %s, processing %s" % [sky.global_position, ball, presence.is_visible_in_tree(), presence.can_process()])
-	_t.check("the Highdraft has thermals, marked stone and net decks to look at", thermals > 0 and surfaces > 0, "%d thermals, %d surfaces" % [thermals, surfaces])
+	_t.check("the Highdraft draws cloud sea, far land, hemp net, hanging isle and spire",
+		int(highdraft_promises["cloud_sea"]) == 2
+		and int(highdraft_promises["far_land"]) == 2
+		and int(highdraft_promises["sky_net_expected"]) >= 1
+		and int(highdraft_promises["sky_net"]) == int(highdraft_promises["sky_net_expected"])
+		and int(highdraft_promises["hanging_isle"]) == 1
+		and int(highdraft_promises["crown_spire"]) == 1,
+		str(highdraft_promises))
 	# Stage 1 left memory when the run reached the Highdraft; entering it again builds its scenery again.
 	game.flow.enter_stage(1, Vector3.ZERO, false)
 	await physics_frame
@@ -144,7 +154,7 @@ func _check_basalt(scenery: Node3D, sites: ParkSites) -> int:
 	var bodies := scenery.get_node_or_null("BasaltColumnColliders")
 	var specs := DigScenery.malpais_basalt_specs()
 	var count := specs.size()
-	if not _t.check("each Sinkhole basalt wall has one body", count >= 12 and walls != null
+	if not _t.check("each Sinkhole basalt wall has one body", count == BASALT_WALLS and walls != null
 			and walls.get_child_count() == count and bodies != null and bodies.get_child_count() == count):
 		return 0
 	var collision_nodes := 0
@@ -162,7 +172,37 @@ func _check_basalt(scenery: Node3D, sites: ParkSites) -> int:
 		_t.check("basalt wall %d has matching closed box collider(s)" % i,
 			has_box and body.transform.is_equal_approx(drawn.orthonormalized()))
 		collision_nodes += 1 + shapes
-	return collision_nodes
+	return collision_nodes + _check_basalt_cliffs(scenery, sites)
+
+
+# A cliff piece or a free stand is on its floor and has closed solids, as wide as the drawn rock.
+func _check_basalt_cliffs(scenery: Node3D, sites: ParkSites) -> int:
+	var holder := scenery.get_node_or_null("BasaltCliffs")
+	var rows: Array = DigScenery.BASALT_CLIFFS
+	if not _t.check("each basalt cliff of the list is built", holder != null and holder.get_child_count() == rows.size()):
+		return 0
+	var nodes := 0
+	for i in rows.size():
+		var piece := holder.get_child(i) as Node3D
+		var solids := piece.find_children("*", "CollisionShape3D", true, false)
+		var views := piece.find_children("*", "MeshInstance3D", true, false)
+		_t.check("basalt cliff %d stands on the floor before it" % i, absf(piece.position.y - sites.height(rows[i].floor)) < 0.01)
+		var far := views.filter(func(view: Node) -> bool: return String(view.name).ends_with("_far")).size()
+		var fits: bool = solids.size() >= 1 and far >= 1 and views.size() == 2 * far
+		if fits:
+			var solid := AABB()
+			for hull: CollisionShape3D in solids:
+				fits = fits and hull.shape is ConvexPolygonShape3D and not hull.disabled
+				for point: Vector3 in (hull.shape as ConvexPolygonShape3D).points:
+					solid = solid.expand(point)
+			var drawn := AABB()
+			for view: MeshInstance3D in views:
+				if not String(view.name).ends_with("_far"):
+					drawn = drawn.merge(piece.global_transform.affine_inverse() * view.global_transform * view.mesh.get_aabb())
+			fits = fits and absf(solid.size.x - drawn.size.x) < 1.6 and absf(solid.end.z - drawn.end.z) < 1.2
+		_t.check("basalt cliff %d has closed solids the size of its rock" % i, fits)
+		nodes += 1 + solids.size()
+	return nodes
 
 
 # A park that lays marked stone or net decks draws them, each with its own finish. Returns how many it draws.
@@ -198,12 +238,66 @@ func _check_sky_surfaces(stage: int, holder: Node, layout: String) -> int:
 	return deck + net
 
 
+func _check_highdraft_promises(stage: int, stage_root: Node3D, scenery: Node3D, map, counts: Dictionary) -> void:
+	var far := stage_root.get_node_or_null("FarLand") as Node3D
+	var cloud: MeshInstance3D = far.get_node_or_null("CloudSea") as MeshInstance3D if far != null else null
+	var has_cloud := cloud != null and cloud.is_visible_in_tree() and cloud.mesh != null and cloud.mesh.get_surface_count() > 0
+	var far_slices := 0
+	if far != null:
+		for view: MeshInstance3D in far.find_children("*", "MeshInstance3D", true, false):
+			if not view.is_visible_in_tree() or view.mesh == null or view.mesh.get_surface_count() == 0:
+				continue
+			var mat := view.get_active_material(0) as ShaderMaterial
+			if mat != null and mat.shader != null and mat.shader.resource_path.ends_with("far_land.gdshader"):
+				far_slices += 1
+	_t.check("stage %d draws its sea of cloud" % stage, has_cloud, "CloudSea=%s" % [str(cloud)])
+	_t.check("stage %d draws its far land" % stage, far_slices > 0, "%d far land meshes" % far_slices)
+	if has_cloud:
+		counts["cloud_sea"] = int(counts["cloud_sea"]) + 1
+	if far_slices > 0:
+		counts["far_land"] = int(counts["far_land"]) + 1
+	if map.has_method("sky_below") and float(map.sky_below()) > -INF:
+		counts["sky_net_expected"] = int(counts["sky_net_expected"]) + 1
+		var net := scenery.get_node_or_null("SkyNet") as MeshInstance3D
+		var has_net := net != null and net.is_visible_in_tree() and net.mesh != null and net.mesh.get_surface_count() > 0
+		_t.check("stage %d draws the hemp net below the decks" % stage, has_net, "SkyNet=%s" % [str(net)])
+		if has_net:
+			counts["sky_net"] = int(counts["sky_net"]) + 1
+	var mark: Dictionary = map.park.get("landmark", {})
+	var mark_kind := String(mark.get("kind", ""))
+	var mark_node := "Landmark_%s" % String(mark.get("id", ""))
+	if mark_kind == "sky_island":
+		var isle := stage_root.find_child(mark_node, true, false) as Node3D
+		var isle_meshes := _drawn_meshes(isle)
+		_t.check("stage %d draws the hanging mountain" % stage, isle_meshes > 0, "%s meshes=%d" % [mark_node, isle_meshes])
+		if isle_meshes > 0:
+			counts["hanging_isle"] = int(counts["hanging_isle"]) + 1
+	elif mark_kind == "spire":
+		var spire := stage_root.find_child(mark_node, true, false) as Node3D
+		var spire_meshes := _drawn_meshes(spire)
+		_t.check("stage %d draws the spire" % stage, spire_meshes > 0, "%s meshes=%d" % [mark_node, spire_meshes])
+		if spire_meshes > 0:
+			counts["crown_spire"] = int(counts["crown_spire"]) + 1
+
+
+static func _drawn_meshes(node: Node3D) -> int:
+	if node == null or not node.is_visible_in_tree():
+		return 0
+	var count := 0
+	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		if view.is_visible_in_tree() and view.mesh != null and view.mesh.get_surface_count() > 0:
+			count += 1
+	return count
+
+
 func _wait_stage_build(game, stage_root: Node3D, stage: int) -> void:
 	for _i in 240:
 		var scenery_done := Spillway.is_park_built(stage_root)
 		var c = game.world.contraptions.get(stage)
 		var contraptions_done: bool = c == null or c.is_built()
-		if scenery_done and contraptions_done:
+		var far = stage_root.get_node_or_null("FarLand")
+		var far_done: bool = far == null or not far.has_method("is_ready") or bool(far.call("is_ready"))
+		if scenery_done and contraptions_done and far_done:
 			return
 		await process_frame
 
@@ -240,10 +334,27 @@ static func _at_foot(row: Dictionary, at: Vector3, sites) -> bool:
 		and at.y <= sites.height(foot) + 8.0
 
 
-func _clear_view_checks(trees: Node3D, rows: Array) -> void:
+func _tree_feet(trees: Node3D) -> Array[Vector2]:
 	var feet: Array[Vector2] = []
 	for shell: Node3D in trees.find_children("Cottonwood*", "Node3D", false, false):
 		feet.append(Vector2(shell.global_position.x, shell.global_position.z))
+	return feet
+
+
+func _channel_checks(stage: int, trees: Node3D, sites) -> void:
+	var feet := _tree_feet(trees)
+	var channels: Array = sites.rows(["half_pipe"])
+	var inside := []
+	for row: Dictionary in channels:
+		for foot in feet:
+			if ParkSites.ParkMap.footprint_contains(row, foot):
+				inside.append([String(row["id"]), foot])
+	_t.check("stage %d: no tree stands in a channel the ball rolls through" % stage,
+		inside.is_empty() and not feet.is_empty() and not channels.is_empty(), "%d trees, %d channels, inside %s" % [feet.size(), channels.size(), inside])
+
+
+func _clear_view_checks(trees: Node3D, rows: Array) -> void:
+	var feet := _tree_feet(trees)
 	var strips := 0
 	for row: Dictionary in rows:
 		if not row.has("clear_view"):

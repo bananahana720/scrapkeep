@@ -318,14 +318,14 @@ func _physics_process(delta: float) -> bool:
 		if _settings.get("qa-log", "0") == "1":
 			_qa = QaWatch.new()
 			_qa.setup(_game, _driver, _out.path_join("qa-%d.ndjson" % _seeds[_index]))
+		if _driver.policy == "completionist":
+			_driver.ring_policy = "spend"
 		_driver.start(resume)
 		if _settings.has("from-stage") and not resume and int(_settings["from-stage"]) != 1:
 			_game.flow.enter_stage(int(_settings["from-stage"]), Vector3.ZERO, false)
 		return false
 	if _tick_trace != null:
 		_tick_trace.store_line(JSON.stringify(_snapshot(delta)))
-	if _driver.policy == "completionist":
-		_use_station()
 	_beats.step()
 	if _plants != null:
 		_plants.step()
@@ -404,38 +404,6 @@ func _physics_process(delta: float) -> bool:
 	Engine.time_scale = 1.0
 	_next_pending = true
 	return false
-
-
-func _use_station() -> void:
-	var terminal = _game.build.economy
-	var ws = _game.get_node("Workshop")
-	if ws.pick.is_open() or not _game.flow.in_stage():
-		return
-	var run = _game.run
-	if terminal.can_repair():
-		terminal.take("repair")
-	if terminal.station == "Draft":
-		if run.can_stow_core():
-			terminal.take("carry")
-		if terminal.rerolls == 0 and run.cogs >= terminal.reroll_price() + 40:
-			terminal.take("reroll")
-		if not terminal.draft_done and not terminal.take("part"):
-			terminal.take("cell")
-	elif ws.at_station():
-		var owned: Array = run.companion.get("owned", [])
-		var sockets: Array = run.companion.get("sockets", [])
-		if sockets.size() < mini(run.companion_seats(), owned.size()):
-			var key := InputEventKey.new()
-			key.physical_keycode = KEY_M
-			key.pressed = true
-			if ws.station_key(key):
-				for i in owned.size():
-					if owned[i] not in sockets:
-						ws.companion_panel.pick(i)
-				ws.companion_panel.close()
-		if terminal.take("scrap"):
-			terminal.take("part")
-		terminal.take("cell")
 
 
 func _before_game_free() -> void:

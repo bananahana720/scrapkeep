@@ -1,5 +1,6 @@
 extends SceneTree
 
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Effects := preload("res://src/combat/effects.gd")
@@ -426,6 +427,8 @@ func _check_live_combat_and_vfx() -> void:
 		not _game.presentation.vfx._sparkles.is_empty() and sparkles_shadow_off)
 
 	var spawn: Vector3 = _game.player.ball_position() + Vector3(15.0, 0.0, 0.0)
+	# The pack rat and the owl still stand behind the "machines off" switch. This is their test.
+	MachineBody.enabled = false
 	var lobber = _game.combat.spawn_enemy("lobber", _game.ctx.terrain.drop_point(spawn.x, spawn.z, 2.1))
 	for i in 90:
 		if lobber.is_on_floor():
@@ -467,6 +470,7 @@ func _check_live_combat_and_vfx() -> void:
 	lobber._die()
 	_t.check("lobber: _die restores rest transforms cleanly",
 		not lobber._parts_off_rest and lobber._cart.transform == lobber._cart_rest and lobber._barrel.transform == lobber._barrel_rest)
+	MachineBody.enabled = true
 	await _physics(1)
 
 	var chaser = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.6))

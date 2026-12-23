@@ -3,6 +3,7 @@ extends RefCounted
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const LakeRows := preload("res://src/core/lake_rows.gd")
 const ScatterRows := preload("res://src/world/scatter_rows.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -164,6 +165,7 @@ static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB,
 	var keeps := [[map.spawn, float(clear["spawn"])], [map.beacon, float(clear["beacon"])], [map.vault, float(clear["vault"])]]
 	var keep_out: Array = map.scatter.get("keep_out", [])
 	var sky_below: float = map.sky_below() if map.has_method("sky_below") else -INF
+	var lake: bool = not LakeRows.of(str(map.get("title"))).is_empty()
 	var tall := is_tall(row, aabb)
 	var lane_mask: Dictionary = (lane if not lane.is_empty() else map.scatter.get("lane_mask", {})) if tall else {}
 	var rng := RandomNumberGenerator.new()
@@ -188,6 +190,8 @@ static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB,
 		if _kept_clear(keeps, Vector2(x, z)) or _kept_out(keep_out, Vector2(x, z)):
 			continue
 		if sky_below > -INF and (ground.call(x, z, 0.0) as Vector3).y < sky_below:
+			continue
+		if lake and LakeRows.wet(map.title, Vector2(x, z), (ground.call(x, z, 0.0) as Vector3).y):
 			continue
 		var placed := out.size()
 		_stand(row, ground, aabb, x, z, yaw, s, tilt, out, grounds)
@@ -620,9 +624,9 @@ static func _scene_source(packed: PackedScene) -> Dictionary:
 	return found
 
 
-static func _found(mesh: Mesh, local: Transform3D) -> Dictionary:
-	var arrays := mesh.surface_get_arrays(0)
-	return {"mesh": mesh, "local": local, "aabb": local * mesh.get_aabb(), "verts": (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()}
+# Asks for the count alone: reading the arrays would copy the mesh back from the graphics card and wait for it.
+static func _found(mesh: ArrayMesh, local: Transform3D) -> Dictionary:
+	return {"mesh": mesh, "local": local, "aabb": local * mesh.get_aabb(), "verts": mesh.surface_get_array_len(0)}
 
 
 static func coil_mesh() -> ArrayMesh:

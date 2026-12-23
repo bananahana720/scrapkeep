@@ -21,10 +21,14 @@ const SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 uniform vec3 light : source_color;
+// Metres from the lens: the soft glow is gone at x and whole at y. The glass always stays.
+uniform vec2 glow_from = vec2(2.5, 4.5);
+varying float glow;
 
 void vertex() {
 	float size = length(MODEL_MATRIX[0].xyz);
 	vec4 mid = VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0);
+	glow = smoothstep(glow_from.x, glow_from.y, length(mid.xyz));
 	// Never thinner than a few pixels: from across the yard it still has to be a lamp.
 	size = max(size, -mid.z * 0.022);
 	POSITION = PROJECTION_MATRIX * (mid + vec4(VERTEX.xy * size, size * 0.25, 0.0));
@@ -33,7 +37,7 @@ void vertex() {
 void fragment() {
 	float r = length(UV - vec2(0.5)) * 2.0;
 	float glass = 1.0 - smoothstep(0.20, 0.25, r);
-	float spill = pow(max(0.0, 1.0 - r), 2.6);
+	float spill = pow(max(0.0, 1.0 - r), 2.6) * glow;
 	ALBEDO = mix(light, vec3(1.0, 0.72, 0.6), glass * 0.65) * (glass * 1.7 + spill * 0.85);
 }
 """

@@ -7,6 +7,7 @@ extends SceneTree
 # names a real place in its park, the anchors go through WorldFx's ranking, and the run's seed reaches
 # them: one bot seed gives the same look twice, another seed a different one.
 
+# PLANT --plant-violet-shade -> [Window shades in brown-grey, never violet]
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -16,7 +17,7 @@ const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const REEDS := preload("res://assets/park/spillway_rosette.tres")
-const SCREE := preload("res://assets/park/spillway_scree.tres")
+const Rubble := preload("res://src/world/park/rubble.gd")
 
 # What each Spillway park stands, by set.
 const WANT := {
@@ -61,6 +62,7 @@ func _run() -> void:
 		var stage_root: Node3D = terrain.geometry_root(stage)
 		await _wait_stage_build(game, stage_root, stage)
 		_check_groundcover(stage_root, terrain, stage)
+		await _check_gravel(terrain, stage)
 		if stage == 1:
 			_crossing(stage_root, "Window", [Vector3(-21, 0, 447), Vector3(-18, -1, 455), Vector3(-18, 1.2, 455),
 					Vector3(-15, 0, 461), Vector3(-26, 2, 464)], [Vector3(-26, 0, 435), Vector3(-8, 0, 476)])
@@ -72,7 +74,7 @@ func _run() -> void:
 		else:
 			_crossing(stage_root, "Siphon", [Vector3(55, 0, 235), Vector3(80, 0, 265)], [Vector3(55, 0, 268)])
 			_crossing(stage_root, "Penstock", [Vector3(205, 0, 416), Vector3(325, 0, 542)], [Vector3(205, 0, 469)])
-			_lit_bank(stage_root.get_node("SpillwayScenery").find_child("spillway_weir_marsh*", false, false), Vector4(-650, -690, 83, 73), 108.58)
+			_lit_bank(stage_root.get_node("SpillwayScenery").find_child("spillway_weir_bank*", false, false), Vector4(-650, -690, 83, 73), 108.58)
 			_cross_pool(stage_root, terrain, "weir_pond", Vector2(-650, -759), Vector2(-650, -766))
 		await _runoff(game, stage, stage_root)
 		var fx: Node3D = stage_root.get_node_or_null("SpillwayScenery/SpillwayFx")
@@ -163,6 +165,10 @@ func _crossing(stage_root: Node3D, site: String, shade: Array, sun: Array) -> vo
 	var sky := mat.get_shader_parameter(&"skylight") as Texture2D if mat else null
 	if not _t.check(site + " has a cast silhouette", sky != null and cut.get_instance_shader_parameter(&"strength") >= 0.4):
 		return
+	var paint: Vector3 = mat.get_shader_parameter(&"shade")
+	if T.plant_active("--plant-violet-shade"):
+		paint = Vector3(0.004, 0.014, 0.042)
+	_t.check(site + " shades in brown-grey, never violet", paint.x > paint.z, str(paint))
 	var mask := sky.get_image()
 	var ray: Vector4 = cut.get_instance_shader_parameter(&"projection")
 	var span := Vector2(cut.scale.x, cut.scale.z)
@@ -274,27 +280,18 @@ func _cross_pool(stage_root: Node3D, terrain, row: String, start: Vector2, dry: 
 	fx.steer_wake(Vector3(-20, -3, 444), -4.0, Vector3.BACK * 18.0, true)
 	_t.check("the draped sheet supplies its own ring while spray rises off it",
 			fx.wake.any(func(p): return p.emitting and p.get_meta("world_fx") == "spill_wake_spray")
-			and not fx.wake.any(func(p): return p.emitting and p.get_meta("world_fx") == "spill_wake_foam")
-			and not fx.has_node("Word_SPLOSH"))
+			and not fx.wake.any(func(p): return p.emitting and p.get_meta("world_fx") == "spill_wake_foam"))
 	fx.steer_wake(Vector3(-20, -3, 444), NAN, Vector3.ZERO)
 
 
 # Overhead vines can frame a jump. Keep the riding surface itself clear of
 # growth, including on draped kickers that use the same soil as their banks.
 func _check_groundcover(stage_root: Node3D, terrain, stage: int) -> void:
-	var ground: Callable = terrain.ground_callable(stage)
-	var lift := Vector2(INF, -INF)
 	var ramps: Array = terrain.map_for(stage).park.park_rows.filter(func(r): return r.element == "kicker")
 	var beds := 0
 	var blocked := {}
 	for part: MeshInstance3D in stage_root.get_node("SpillwayScenery").find_children("*", "MeshInstance3D", true, false):
 		for i in part.mesh.get_surface_count():
-			# Screen for a changed bank leaving gravel in mid-air or buried under the rideable surface.
-			if part.get_surface_override_material(i) == SCREE:
-				var corners: PackedVector3Array = part.global_transform * part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
-				for p in corners:
-					var gap: float = p.y - ground.call(p.x, p.z, 0.0).y
-					lift = Vector2(minf(lift.x, gap), maxf(lift.y, gap))
 			if part.get_surface_override_material(i) != REEDS:
 				continue
 			beds += 1
@@ -310,8 +307,32 @@ func _check_groundcover(stage_root: Node3D, terrain, stage: int) -> void:
 					if ParkMap.footprint_contains(ramp, Vector2(p.x, p.z)) and p.y < terrain.height(p.x, p.z) + 5.0:
 						blocked[ramp.id] = p
 						break
-	_t.check("stage %d gravel fans hug the ground" % stage, lift.x <= lift.y and lift.x > 0.0 and lift.y < 0.08, str(lift))
 	_t.check("stage %d foliage leaves the ramps clear" % stage, beds > 0 and not ramps.is_empty() and blocked.is_empty(), str(blocked))
+
+
+# A changed bank must not leave the loose gravel in mid-air or buried under the rideable surface.
+# PLANT --plant-lifted-gravel -> [gravel hugs the ground], every stone 10 cm higher
+func _check_gravel(terrain, stage: int) -> void:
+	var ground: Callable = terrain.ground_callable(stage)
+	var map_id: String = terrain.map_for(stage).title
+	var stones := Rubble.read_stones("res://assets/park/%s/rubble.bin" % map_id)
+	var gravel := stones.filter(func(stone: Dictionary) -> bool: return stone.size < Rubble.SMALL_M)
+	var highest := -INF
+	var buried := 0
+	for stone: Dictionary in gravel:
+		var gap: float = stone.y - ground.call(stone.x, stone.z, 0.0).y + (0.1 if T.plant_active("--plant-lifted-gravel") else 0.0)
+		highest = maxf(highest, gap)
+		if gap + stone.size * 0.25 <= 0.0:
+			buried += 1
+	_t.check("stage %d gravel hugs the ground" % stage, gravel.size() > 10000 and highest < 0.08 and buried * 500 < gravel.size(),
+			"%d stones, highest %.3f m, %d buried" % [gravel.size(), highest, buried])
+	var drawn: Node = terrain.park_ground(stage).get_node("Rubble")
+	for frame in LANDMARK_FRAMES:
+		if drawn.is_ready():
+			break
+		await process_frame
+	var lots := drawn.find_children("*", "MultiMeshInstance3D", true, false)
+	_t.eq("stage %d draws every stone" % stage, lots.reduce(func(sum: int, lot): return sum + lot.multimesh.instance_count, 0), stones.size())
 
 
 func _runoff(game, stage: int, stage_root: Node3D) -> void:

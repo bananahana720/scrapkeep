@@ -16,6 +16,8 @@ class Hand extends Node:
 	var home := Vector3(0, 30, 0)
 	var target
 	var hits := 0
+	var landed_attack := ""
+	var landed: Array[String] = []
 
 	func chunks_left() -> int:
 		return 3
@@ -25,6 +27,7 @@ class Hand extends Node:
 
 	func deal_big_hit(_shove) -> void:
 		hits += 1
+		landed.append(landed_attack)
 
 
 func _initialize() -> void:
@@ -88,7 +91,7 @@ func _dodge(hz: int, speed: int, key: String) -> void:
 	print("DRIVE %d %d %s actual=%.2f delta=%.2f height=%.2f" % [hz, speed, key, speed_in.length(), flat, end.y])
 	mind.strike_ground(hand, ring)
 	t.check("roll %s at %d m/s %d Hz" % [key, speed, hz], absf(speed_in.length() - speed) < 0.3 \
-			and hand.hits == (1 if key == "straight" else 0))
+			and hand.hits == (1 if key == "straight" else 0) and hand.landed.all(func(attack): return attack == "pulse"))
 	ring.free()
 	hand.free()
 	player.free()

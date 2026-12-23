@@ -865,7 +865,7 @@ func _use_map(map) -> Dictionary:
 
 
 func _wire_sites() -> Array:
-	return Secrets.patch_wire_sites(_graph_map, ctx.run.run_seed, ctx.get("codex"))
+	return Secrets.patch_wire_sites(_graph_map, ctx.run.run_seed, ctx.get("codex"), ctx.run)
 
 
 func _plan(map, entry_data: Dictionary) -> Dictionary:
@@ -1211,6 +1211,12 @@ func clear() -> void:
 		remove_child(fallback_dest)
 		fallback_dest.queue_free()
 	_pending_stage = false
+
+
+# Where the signs point: at the place, and once a ride down the flume has begun at its end.
+static func goal_of(s: Node3D) -> Vector3:
+	var course = s.get("course")
+	return course.goal_point() if course is TroughCourse and s.started else s.global_position
 
 
 func on_offer() -> Array:
@@ -1569,10 +1575,18 @@ func _greybox_cache(s: Site) -> void:
 func _dress_find(s: Site) -> void:
 	var id := s.row_id
 	var f: Dictionary = PilotStory.PATCH_TRAIL[id] if PilotStory.PATCH_TRAIL.has(id) else Secrets.find_entry(id)
-	if f.has("workshop") and FindKit.workshop(s, f, Vector3.FORWARD * WALL_DEPTH, ctx):
+	# In a shell the workshop stands against its back wall and is shrunk to its width.
+	var room := SecretFronts.room_of(s.get_meta("front_state", {}))
+	var back := WALL_DEPTH
+	var fit := 1.0
+	if room != Vector3.ZERO:
+		back = room.z - 0.1
+		fit = minf(1.0, (room.x - 0.2) / FindKit.RACK_WIDTH_M)
+	if f.has("workshop") and FindKit.workshop(s, f, Vector3.FORWARD * back, ctx, fit):
 		s.name = "Find_" + id
-		_wall_body(s, Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT + WALL_SINK, FindKit.BENCH_DEPTH),
-			Vector3(0.0, (WALL_HEIGHT - WALL_SINK) * 0.5, -WALL_DEPTH + FindKit.BENCH_DEPTH * 0.5))
+		var bench := FindKit.BENCH_DEPTH * fit
+		_wall_body(s, Vector3(WALL_HALF_W * 2.0 * fit, WALL_HEIGHT + WALL_SINK, bench),
+			Vector3(0.0, (WALL_HEIGHT - WALL_SINK) * 0.5, -back + bench * 0.5))
 	else:
 		_hang_board(s, "Find_" + id, f.name, f.log)
 	s.set_meta("find", id)
@@ -1669,7 +1683,8 @@ func _radio_tell(s: Site, sound: String) -> void:
 	var az := -1.0
 	if s.has_meta("front_state"):
 		var fsz: Vector3 = (s.get_meta("front_state") as Dictionary).get("size", Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT, 1.0))
-		ax = fsz.x * 0.5 + 0.65
+		# Outside the shell, where there is one that would otherwise hide the mast in its wall.
+		ax = maxf(fsz.x * 0.5, SecretFronts.shell_reach(s.get_meta("front_state"))) + 0.65
 		ay = 0.0
 		az = 0.0
 	if aerial != null:
@@ -2283,7 +2298,7 @@ func _watch_round_pickups(s: Site, ball: Vector3) -> void:
 		var now := _touches(ball, reward.pickup.global_position)
 		if now and not reward.inside:
 			for part in reward.parts:
-				ctx.run.add_part(part, String(s.rule.pay.source))
+				ctx.run.add_part(_paid(s, part), String(s.rule.pay.source))
 			_pay_scrap(s, reward.pickup.global_position)
 			reward.pickup.queue_free()
 			s.round_rewards.erase(reward)
@@ -2729,8 +2744,13 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 		if s.surge_row.is_empty():
 			_surge_begin(s)
 			return
+		# Down the trough the water comes first and the siren calls it, so no call is ever without its water.
+		if s.course is TroughCourse:
+			_surge_begin(s)
+			sluice_opened.emit(s.surge_row)
+			return
 		s.surge_wait = float(s.rule["fallback_s"])
-		s.view.say(SURGE_WORDS.open if not s.course is TroughCourse else "")
+		s.view.say(SURGE_WORDS.open)
 		sluice_opened.emit(s.surge_row)
 		return
 	if not s.surge_live:
@@ -3077,8 +3097,10 @@ func _break_wall(s: Site) -> void:
 	s.wall.position += Vector3.DOWN * 400.0
 	s.wall.visible = false
 	if s.has_meta("front_state"):
-		var ball_v: Vector3 = ctx.player.state.velocity if ctx != null and ctx.player != null and ctx.player.state != null else Vector3.ZERO
-		SecretFronts.break_open(s, s.get_meta("front_state"), s, Callable(SfxBank, "stream"), ball_v)
+		var rolling: bool = ctx != null and ctx.player != null and ctx.player.state != null
+		var ball_v: Vector3 = ctx.player.state.velocity if rolling else Vector3.ZERO
+		var ball_at: Vector3 = ctx.player.ball_position() if rolling else Vector3.INF
+		SecretFronts.break_open(s, s.get_meta("front_state"), s, Callable(SfxBank, "stream"), ball_v, ball_at)
 	if s.fired_glow != null:
 		s.fired_glow.emission_enabled = true
 		s.fired_glow.emission = Palette.SAND
@@ -3240,6 +3262,8 @@ func _pay_piece() -> void:
 	if id == "":
 		return
 	ctx.run.companion = Companion.with_piece(ctx.run.companion, id)
+	if ctx.run.companion.get("sockets", []).size() < ctx.run.companion_seats():
+		ctx.run.companion = Companion.reseat(ctx.run.companion, id)
 	_piece_paid = true
 	if _given() != null:
 		_given().take(COMPANION_PIECE)
@@ -3329,6 +3353,11 @@ func _roll_many(id: String, rarities: Array, count: int) -> Array:
 	return Parts.roll(rng, rarities, ctx.run.class_id(), ctx.run.parts, count)
 
 
+# A prize is dealt when its place wakes and stays unnamed until taken: a hunt opened since may withhold it.
+func _paid(s: Site, part_id: String) -> String:
+	return Parts.without_withheld([part_id], ctx.run.class_id(), ctx.run.parts, hash([ctx.run.run_seed, ctx.run.stage, _luck_id(s)]))[0]
+
+
 func _watch_pickup(s: Site, ball: Vector3) -> void:
 	if s.pickup == null or s.pickup_taken:
 		return
@@ -3340,9 +3369,9 @@ func _watch_pickup(s: Site, ball: Vector3) -> void:
 		s.pickup = null
 		if s.rule.has("bundle") or not s.pickup_parts.is_empty():
 			for part in s.pickup_parts:
-				ctx.run.add_part(part, String(s.rule.pay.source))
+				ctx.run.add_part(_paid(s, part), String(s.rule.pay.source))
 		else:
-			ctx.run.add_part(s.pickup_part, String(s.rule["pay"]["source"]))
+			ctx.run.add_part(_paid(s, s.pickup_part), String(s.rule["pay"]["source"]))
 		_pay_scrap(s, at)
 		_remember(s, true, at)
 		if s.rule.has("bundle"):

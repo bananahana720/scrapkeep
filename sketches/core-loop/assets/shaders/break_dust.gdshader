@@ -5,6 +5,10 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, blend_m
 // Follows the merged clear view (horde_effects.gdshaderinc) so dust never covers the ball or pilot.
 #include "res://assets/shaders/horde_effects.gdshaderinc"
 
+// On: the view is kept clear round the ball. Off: each cloud keeps a hole that wide in its own middle, so one narrower
+// than the ball does not show at all. The dust of broken things was judged by eye with it off.
+uniform bool clear_ball = false;
+
 instance uniform float progress = 0.0;
 instance uniform vec4 cloud_tint : source_color = vec4(0.76, 0.72, 0.65, 1.0);
 instance uniform float seed = 0.0;
@@ -64,7 +68,7 @@ void fragment() {
 	// Fast puff-in, long rolling fade-out.
 	float env = smoothstep(0.0, 0.09, t) * pow(1.0 - clamp(t, 0.0, 1.0), 1.45);
 	// Respect clear view around the ball and pilot.
-	float clear_k = horde_coverage(puff_view, puff_center_view);
+	float clear_k = horde_coverage(puff_view, clear_ball ? horde_ball_view : puff_center_view);
 	// Also gently fade puffs that sit directly between camera and ball.
 	float front_fade = smoothstep(1.2, 3.0, -puff_view.z);
 	ALPHA = clamp(body * env * alpha_scale * clear_k * front_fade, 0.0, 0.88);

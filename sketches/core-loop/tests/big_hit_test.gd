@@ -26,6 +26,7 @@ const SliceDefs := preload("res://src/core/slice_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
+const CaissonRig := preload("res://src/combat/caisson_rig.gd")
 const WardenDam := preload("res://src/combat/warden_dam.gd")
 const WardenFlume := preload("res://src/combat/warden_flume.gd")
 const WardenMind := preload("res://src/combat/warden_mind.gd")
@@ -43,9 +44,10 @@ const STAGE_SCALES := [1.0, 1.35, 1.4, 1.6, 1.6, 1.6]
 const BOSS_SCALES := {"brindle": 1.5, "waking": 1.6, "mind": 1.6}
 # How this test drives each machine that pushes with a marked blow, and the ones
 # whose blows are damage alone. A machine in neither fails the test.
-const FIRED := ["boss/boss.gd", "combat/miniboss.gd", "combat/pit_ore_fall.gd", "combat/rogue.gd", "combat/warden.gd",
+const FIRED := ["boss/boss.gd", "combat/caisson_rig.gd", "combat/miniboss.gd", "combat/pit_ore_fall.gd", "combat/rogue.gd", "combat/warden.gd",
 	"combat/warden_dam.gd", "combat/warden_flume.gd", "combat/warden_mind.gd"]
-const DAMAGE_ONLY := ["boss/mind.gd", "boss/waking.gd"]
+# The great ball is solid and as big as a house: what moves the ball there is running into it (great_ball_test, great_bout_test).
+const DAMAGE_ONLY := ["boss/mind.gd", "boss/waking.gd", "combat/warden_islands.gd", "presentation/great_boss.gd", "world/great_round.gd"]
 # Out in his charge's reach and still on the flat floor, where no slope takes speed.
 const CHARGE_SPOT_R := 36.0
 const PUSHES := ["crowd_control(", "set_velocity", "apply_central", "add_external_accel", "shove_ball("]
@@ -103,7 +105,9 @@ func _run() -> void:
 	await _check_big_hit_reads_apart()
 	await _check_warden_pulse()
 	await _check_crown_bolt()
+	await _check_caisson_jet()
 	await _check_brindle()
+	_check_a_warden_of_his_own()
 	_game.free()
 	quit(_t.verdict())
 
@@ -147,7 +151,7 @@ func _check_no_fight_sets_its_own_cost() -> void:
 			own.append("%s: sets big_scale" % file)
 	_t.check("there are big hits to read", calls >= 8, "%d calls" % calls)
 	_t.check("no fight passes its own scale", own.is_empty(), "; ".join(own))
-	var payers: Array = sources.keys().filter(func(file: String) -> bool: return file != "core/run_state.gd" and String(sources[file]).contains("mend_piece()"))
+	var payers: Array = sources.keys().filter(func(file: String) -> bool: return file != "core/run_state.gd" and String(sources[file]).contains(".mend_piece("))
 	_t.eq("pieces are paid for in one place", payers, ["core/flow.gd"])
 
 
@@ -218,6 +222,24 @@ func _check_what_each_fight_costs() -> void:
 	_game.run.stage = held_stage
 	_game.flow.state = held_state
 	_t.eq("a harder run multiplies on top", _game.run.marked(1.3), DamageRule.marked(1.3 * _game.flow.hit_scale()))
+
+
+# `warden_hit` in a stage's row is for that stage's Warden alone: the other Wardens and every other machine on the way hit
+# as hard as before.
+func _check_a_warden_of_his_own() -> void:
+	for row: Dictionary in ParkDefs.DEFS:
+		_t.eq("stage %d: its Warden hits as his row says" % row["stage"], _game.combat.warden_spec(row["stage"])["hit_scale"], row.get("warden_hit", 1.0))
+	_t.eq("only the Flume's Warden has a cost of his own", ParkDefs.DEFS.filter(func(row: Dictionary) -> bool: return row.has("warden_hit")).map(func(row: Dictionary) -> int: return row["stage"]), [2])
+	var took: Array[float] = []
+	for kind: String in ["warden", "miniboss"]:
+		var machine = _spawn(kind)
+		machine.hit_player.connect(func(damage: float, _push: Vector3): took.append(damage))
+		for scale: float in [1.0, 1.6]:
+			machine.spec["hit_scale"] = scale
+			machine.deal_big_hit(Vector3.ZERO)
+	_t.eq("each blow was dealt", took.size(), 4)
+	_t.near("a Warden with 1.6 in his row hits 1.6 times as hard", took[1], took[0] * 1.6, 0.001)
+	_t.near("another machine does not read it", took[3], took[2], 0.001)
 
 
 # Each row lands one attack with its own push pointing along `dir`, through the
@@ -314,19 +336,58 @@ func _check_crown_bolt() -> void:
 			_t.check("the Crown's bolt keeps 90%% of %d m/s" % speed, _flat(moved[1]).length() >= KEPT * speed, "%.1f m/s" % _flat(moved[1]).length())
 
 
+# The Sinkhole caisson's steam jet, erupted through CaissonRig.drop: it reaches a ball on its mark,
+# lifts it, and keeps its speed and line.
+func _check_caisson_jet() -> void:
+	var warden = _spawn("warden")
+	var holder := Node3D.new()
+	_game.add_child(holder)
+	var rig := CaissonRig.new()
+	holder.add_child(rig)
+	rig.build(_spot, [], _game.ctx.terrain, Vector2(40.0, 4.0))
+	for on_mark in [true, false]:
+		var mark_at := _spot if on_mark else _spot + Vector3.RIGHT * 50.0
+		var row := {"name": "caisson jet", "push": false, "fire": func(_dir: Vector3):
+			rig.loosen(_game.ctx.terrain, mark_at, true)
+			rig.drop(CaissonRig.WARN, warden, null)}
+		for speed in SPEEDS:
+			var moved: Array = await _strike(row, Vector3.RIGHT * speed, Vector3.BACK)
+			if not on_mark:
+				_t.check("the caisson's jet spares a ball off its mark at %d m/s" % speed, _landed == 0)
+				continue
+			var before := _flat(moved[0])
+			var after := _flat(moved[1])
+			_t.check("the caisson's jet reaches a ball at %d m/s" % speed, _landed > 0 and not _sources.is_empty() and _sources.back() == "caisson_jet")
+			_t.check("the caisson's jet keeps 90%% of %d m/s" % speed, after.length() >= KEPT * speed, "%.1f m/s" % after.length())
+			_t.check("the caisson's jet turns at most 25 degrees at %d m/s" % speed, rad_to_deg(before.angle_to(after)) <= TURN_MAX_DEG, "%.1f degrees" % rad_to_deg(before.angle_to(after)))
+		if on_mark:
+			var thrown: Array = await _strike(row, Vector3.ZERO, Vector3.BACK)
+			_t.check("the caisson's jet still lifts a stopped ball", _landed > 0 and thrown[1].y > 1.0, "%.2f m/s up" % thrown[1].y)
+	holder.queue_free()
+
+
 # From cruise up a pack's strike glances: it costs nothing and takes no speed.
 func _check_speed_armour() -> void:
 	var mini = _spawn("miniboss")
 	var row := {"name": "pack", "push": true, "fire": func(dir: Vector3): mini.hit_player.emit(10.0, dir * 8.0)}
 	var cruise: float = _game.ctx.tuning.f("cruise")
+	var glances := []
+	var hear := func(from: Vector3): glances.append(from - _game.player.ball_position())
+	_game.events.blow_glanced.connect(hear)
 	for speed in [8.0, cruise - 1.0, cruise + 0.1, 19.97, 24.0]:
+		glances.clear()
 		var moved: Array = await _strike(row, Vector3.RIGHT * speed, Vector3.LEFT)
 		var cost: float = 100000.0 - _game.run.hp
 		if speed < cruise:
-			_t.check("a pack hit costs a ball at %.1f m/s" % speed, cost > 0.0, "cost %.2f" % cost)
+			_t.check("a pack hit costs a ball at %.1f m/s" % speed, cost > 0.0 and glances.is_empty(), "cost %.2f, glances %s" % [cost, glances])
 		else:
 			_t.check("a pack hit costs a ball at %.1f m/s nothing and takes no speed" % speed,
 				cost == 0.0 and _flat(moved[1]).length() >= KEPT * speed, "cost %.2f, %.1f m/s" % [cost, _flat(moved[1]).length()])
+			# The pack stands diagonally ahead and pushes straight back: the place it stands counts, not the push.
+			var stands: Vector3 = (mini.global_position - _game.player.ball_position()).normalized()
+			_t.check("and it says once from which side it slid off", glances.size() == 1 and glances[0].normalized().dot(stands) > 0.99
+				and stands.dot(Vector3.RIGHT) < 0.9, "%s, stands %s" % [glances, stands])
+	_game.events.blow_glanced.disconnect(hear)
 
 
 # Nothing counts in a grace time or on the ride out.
@@ -514,6 +575,16 @@ func _check_mending() -> void:
 		run.advance(1.0, true, case[0])
 		_t.near("a second of mending, big fight %s" % case[0], run.hp - 50.0, case[1] * run.max_hp / 100.0, 0.001)
 	run.hp = 50.0
-	run.mend_piece()
+	var told: Array[Vector3] = []
+	var hear := func(at: Vector3) -> void: told.append(at)
+	run.mended.connect(hear)
+	run.mend_piece(Vector3(1.0, 2.0, 3.0))
 	_t.near("a piece knocked off gives back 15% of full health", run.hp, 65.0, 0.001)
+	run.since_damage = 99.0
+	run.advance(1.0, true, false)
+	run.soften(5.0)
+	run.hp = run.max_hp
+	run.mend_piece()
+	_t.eq("it says where it came from; mending by itself, a softened blow and a whole ball say nothing", told, [Vector3(1.0, 2.0, 3.0)] as Array[Vector3])
+	run.mended.disconnect(hear)
 	_t.check("no Warden and no boss is not a big fight", not _game.flow.big_fight_on())

@@ -49,7 +49,7 @@ func _run() -> void:
 	var lies: Vector3 = waiting.pickup.global_position
 	var taken_id: String = taken.given_id
 
-	var cages: Array = game.world.rescue.waiting()
+	var cages: Array = game.world.rescue.cages.filter(func(c) -> bool: return not c.spent)
 	_t.check("the Dam has a cage", not cages.is_empty())
 	var quest: String = cages[0].quest
 	game.world.rescue.complete(quest)
@@ -64,18 +64,21 @@ func _run() -> void:
 	chest.fire()
 	chest.take(0)
 
-	# Loose scrap, twice over the same way, and one purchase at each kind of ring.
+	# Loose scrap, twice over the same way, and a part and a repair from the rack.
 	var way: Array = game.build.scrap.resting_places().slice(0, 20)
 	var scrap: int = run.scrap
 	await _roll(way)
 	await _roll(way)
 	_t.check("loose scrap was picked up", run.scrap > scrap, "%d, was %d" % [run.scrap, scrap])
 	run.add_cogs(5000)
-	for kind in ["line", "repair"]:
-		var rings: Array = _c.rings(kind)
-		_t.check("the Dam has a %s ring" % kind, not rings.is_empty())
-		await _c.through(rings[0])
-		_t.eq("the %s ring sold once" % kind, _c.rings(kind)[0].purchases, 1)
+	run.hp = run.max_hp * 0.5
+	var rack = await _c.selling()
+	_t.check("the Dam has a rack that sells", rack != null)
+	for i in [0, 2]:
+		await _c.ram(rack.hooks[i])
+	_t.eq("the rack sold a part and a repair", rack.hooks.map(func(hook) -> bool: return hook.part == null or hook.spent), [true, false, true])
+	_t.eq("and counted both", rack.purchases, 2)
+	_t.check("the run goes on from the rack", game.ctx.given.taken(game.flow.START_AT))
 
 	# Out of everything's way, so that only the clock runs.
 	game.player.reset_to(game.ctx.terrain.spawn_point(1) + Vector3.UP * 2.0)
@@ -105,7 +108,9 @@ func _run() -> void:
 	await _c.built()
 	before = _c.held()
 	_t.eq("as much loose scrap lies there", game.build.scrap.resting_places().size(), laid)
-	_t.eq("the rings ask and show what they did", _c.shelves(), shelves)
+	# The two broken walls earned the Long Look, so a rack farther off may have come up as well.
+	var now: Dictionary = _c.shelves()
+	_t.eq("the racks ask and show what they did", shelves.keys().map(func(at): return now.get(at)), shelves.values())
 
 	var found := 0
 	for s in game.world.activities.sites:
@@ -116,14 +121,16 @@ func _run() -> void:
 			found += 1
 			_t.check("the part still lies there", s.done and s.pickup != null and s.pickup.global_position.distance_to(lies) < 0.1)
 	_t.eq("both caches are found again", found, 2)
-	_t.check("the cage is open", game.world.rescue.is_done(quest) and game.world.rescue.cage(quest).spent)
+	var cage = game.world.rescue.cage(quest)
+	_t.check("the cage stands there, open", cage != null and cage.spent and game.world.rescue.is_done(quest))
 	for s in game.world.activities.sites.duplicate():
 		if s.given_id == taken_id:
 			game.world.activities.carve_near(s.global_position, 0.5)
 			await _c.roll_to(s.pedestal + Vector3(40, 10, 0))
 			await _c.roll_to(s.pedestal)
 	game.world.rescue.complete(quest)
-	game.world.rescue.cage(quest).fire()
+	if cage != null:
+		cage.fire()
 	var chests := 0
 	for device in game.world.interact.devices:
 		if device.id == chest_id:
@@ -133,18 +140,19 @@ func _run() -> void:
 			device.take(0)
 	_t.eq("the chest is found again", chests, 1)
 	await _roll(way)
-	var bought := {}
-	for ring in _c.rings("repair"):
-		if ring.purchases > 0:
-			run.hp = run.max_hp * 0.5
-			await _c.through(ring)
-			bought[ring.kind] = ring.purchases
-	_t.eq("the closed forge sells nothing more", bought, {"repair": 1})
+	run.hp = run.max_hp * 0.5
+	rack = await _c.selling()
+	for i in [0, 2]:
+		await _c.ram(rack.hooks[i])
+	var here: Array = _c.racks("part").filter(func(other) -> bool: return other.global_position.distance_to(rack.global_position) < 1.0)
+	_t.eq("the empty hooks sell nothing more", [rack.purchases, here.size()], [2, 1])
 	await _c.ticks(30)
 	_t.eq("nothing pays twice", _c.difference(before, _c.held()), "")
 	var parts: int = run.parts.size()
+	var gained := []
+	game.ctx.events.part_gained.connect(func(part: String, source: String) -> void: gained.append("%s from %s" % [part, source]))
 	await _c.roll_to(lies + Vector3(40, 10, 0))
 	await _c.roll_to(lies)
-	_t.eq("the part that was left pays once", run.parts.size(), parts + 1)
+	_t.check("the part that was left pays once", run.parts.size() == parts + 1, "%d, was %d, gained %s" % [run.parts.size(), parts, gained])
 	_c.close()
 	quit(_t.verdict())

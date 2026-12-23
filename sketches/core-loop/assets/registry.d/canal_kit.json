@@ -1505,11 +1505,11 @@
    },
    "ships": true,
    "size_m": [
-    0.86,
+    0.92,
     9.08,
-    2.51
+    2.69
    ],
-   "tris": 1408
+   "tris": 1604
   },
   {
    "class": "prop",
@@ -1528,11 +1528,11 @@
    },
    "ships": true,
    "size_m": [
-    1.15,
+    1.31,
     1.16,
-    8.89
+    9.06
    ],
-   "tris": 746
+   "tris": 942
   },
   {
    "class": "park_large",
@@ -2167,7 +2167,7 @@
     {
      "center": [
       0.0,
-      0.13,
+      0.145,
       -0.036
      ],
      "name": "sill",
@@ -2175,22 +2175,22 @@
      "shape": "box",
      "size": [
       8.9,
-      0.33,
+      0.293,
       0.752
      ]
     },
     {
      "center": [
-      0.0,
-      3.955,
+      -0.003,
+      3.999,
       -0.092
      ],
      "name": "plate",
      "node": "Bulkhead",
      "shape": "box",
      "size": [
-      9.0,
-      7.67,
+      9.047,
+      7.548,
       0.585
      ]
     }
@@ -2204,21 +2204,21 @@
    "path": "res://assets/models/world_one/slot_bulkhead.glb",
    "pivot": "floor, middle; face towards -z (the slot's approach)",
    "provenance": {
-    "note": "Riveted iron plate on five beams between two posts, sill with hazard paint, a rusted split with two branches where it will give",
+    "note": "Six mismatched patched, rusted iron panels held by bolted jambs and hazard sill, with jagged open daylight cracks and bright torn edges so it reads as breakable from 100 m",
     "recipe": "tools/blender/world_one/canal_bulkhead.py"
    },
    "ships": true,
    "size_m": [
     10.0,
-    8.03,
+    8.0,
     1.05
    ],
-   "tris": 2983
+   "tris": 5739
   },
   {
    "class": "chunk",
    "collision_boxes": [],
-   "draws": 9,
+   "draws": 13,
    "id": "slot_bulkhead_broken",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -2233,16 +2233,16 @@
    "path": "res://assets/models/world_one/slot_bulkhead_broken.glb",
    "pivot": "model origin as the whole bulkhead; each panel's node sits at its own middle",
    "provenance": {
-    "note": "Posts and sill (they stay) and six torn panels that fit together in place; panels are visual chunks",
+    "note": "Posts and sill (they stay) and six torn patched panels that match the whole gate; panels are visual chunks",
     "recipe": "tools/blender/world_one/canal_bulkhead.py"
    },
    "ships": true,
    "size_m": [
     10.0,
-    8.03,
+    8.0,
     1.05
    ],
-   "tris": 2660
+   "tris": 5739
   },
   {
    "class": "prop",

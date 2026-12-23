@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Util := preload("res://tools/alpha_gate/probe_util.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Game := preload("res://src/game.gd")
 const Registry := preload("res://src/core/content_registry.gd")
@@ -22,6 +23,7 @@ const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
 const Mind := preload("res://src/boss/mind_attacks.gd")
 const Trade := preload("res://src/world/trade_pockets.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Practice := preload("res://tools/support/camp_practice.gd")
 const PACKS := "res://assets/music_ace/"
 const CREDIT := "Made with ACE Music (acemusic.ai)"
 const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
@@ -53,7 +55,7 @@ class ParkWins:
 		relay.relay.begin()
 		relay.relay_wave_s = 100.0
 		relay.relay_gap_s = 100.0
-		_watch_relay(relay, relay.relay.rule.T, relay.global_position)
+		_watch_relay(relay, relay.relay.rule["T"], relay.global_position)
 		var altar := _build("ambush_altar", Vector2(130, 100))
 		altar.started = true
 		_watch_ambush(altar, altar.global_position, 0.0)
@@ -653,14 +655,22 @@ func _camp() -> void:
 	bus.activity_done.connect(func(id, _at): facts.append(id))
 	game.ctx.profile.earn(preload("res://src/core/secrets.gd").UNLOCK, 1.0)
 	bus.flow_changed.emit("title")
-	game.screens.toggle_camp()
 	var hub = game.camp_hub
-	while not hub.walking:
+	hub.ensure_built()
+	# The time trial and the ring are off Camp's map. Their music is kept, so they stand here for it.
+	Practice.stand(hub)
+	var trial = Practice.stand_trial(hub)
+	game.screens.toggle_camp()
+	for tick in 600:
+		if hub.walking:
+			break
 		await physics_frame
+	chill["walk_began_in_600_ticks"] = hub.walking
+	if not hub.walking:
+		return
 	await _put(hub.spawn_position())
 	chill["yard"] = hub.walking and _pack() == "camp"
 	camp_packs.append(_pack())
-	var trial = hub.root.get_node("CampTrial")
 	var track = hub.piece(trial.TRACK)
 	var line: Vector3 = hub.socket(trial.TRACK, "start").origin
 	var behind: Vector3 = track.global_basis.z
@@ -729,15 +739,13 @@ func _economy() -> void:
 	game.run.add_cogs(1000)
 	for id in Parts.rows().keys().slice(0, 3):
 		game.run.add_part(id, "probe")
-	var station = game.build.economy
 	var velocity := Vector3(8, 0, 1)
-	var committed := false
-	if not acts.sites.is_empty():
-		game.player.reset_to(acts.sites[0].global_position, velocity)
-		station.step()
-		station.select_fuel(0)
-		station.select_offer(0)
-		committed = station.commit(station.revision)
+	game.player.set_velocity_now(velocity)
+	var rack = Util.hang_rack(game)
+	var held: int = game.run.parts.size()
+	Util.ram_hook(game, rack.hooks[0], 8.0)
+	var committed: bool = game.run.parts.size() > held
+	game.player.set_velocity_now(velocity)
 	_pump(3.0)
 	chill["rolling"] = committed and game.player.state.velocity == velocity
 	chill["forge"] = "fabricator_used" in facts and _pack() == "fabricator"

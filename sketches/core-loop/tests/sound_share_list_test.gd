@@ -27,7 +27,7 @@ const SHARED := {
 	"part_get": {"count": 2, "why": "a part taken: gained from a drop or picked from a tree"},
 	"boost_whoosh": {"count": 9, "why": "the ball being carried faster: a boost, a sprint and each ride's lift; all one 'you are moving faster' whoosh"},
 	"dash_whoosh": {"count": 3, "why": "a short burst sideways: a dash, a blink and a glide drop"},
-	"land_thud": {"count": 3, "why": "the ball or an enemy meeting ground or a wall"},
+	"land_thud": {"count": 5, "why": "a heavy body meeting ground or a wall: the ball, an enemy, one that was hanging, and a pipe pig coming out of its machine"},
 	"pylon_plant": {"count": 2, "why": "a mount and entering the shop: both plant the ball in place"},
 	"pylon_eject": {"count": 3, "why": "the ball leaving a mount or the shop: one 'popped out' spring (a shield vault has the rebound's snap since wave 44)"},
 	"hit_thwack": {"count": 2, "why": "a hit that lands: a strike and a guard step (a pin has its double thwack since wave 44)"},
@@ -56,10 +56,11 @@ const SHARED := {
 	"rebound_spring_snap": {"count": 2, "why": "the ball sprung off something, an enemy or a shield: one spring snap"},
 	"callout_chime": {"count": 4, "why": "the callout card's chime for a lesson (scrap, gates, notes, a wall bait); the card's words say which"},
 	"shop_bell": {"count": 2, "why": "the shop bell for a buy and for a charge"},
-	"bench_clank": {"count": 2, "why": "the bench: a reroll and a sale"},
+	"bench_clank": {"count": 3, "why": "the bench: a reroll and a sale, and a rack that keeps its piece because the cogs are short"},
 	"core_slam": {"count": 2, "why": "the ball's own hardest blow: a slam into the ground and a blow the Mind takes"},
 	"anchor_clunk": {"count": 2, "why": "iron biting home: the harpoon in a wall and the Mind's hand locking back up; neither pays or warns"},
 	"breach_crack": {"count": 2, "why": "the ball breaking through something that stood: a breach wall and the Mind's card cabinet"},
+	"zipline_snap": {"count": 2, "why": "what a taut line held comes away: a warp of the loom and a machine the ball tears off by its line"},
 	"rarity_bell": {"count": 2, "why": "a rare reward and a payoff: both the rarity bell"},
 }
 

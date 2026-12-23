@@ -45,13 +45,13 @@
     {"id": "loom_deck_fall", "element": "ground", "landform": "sky_island", "society": "none", "at": [-17.0, 17.0], "y": null, "size": [214, 10, 314], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
     {"id": "loom_apron", "element": "ground", "landform": "sky_island", "society": "none", "at": [-17.0, -109.5], "y": null, "size": [37, 82, 314], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "catch", "hole": false, "budget": "landform", "routes": [], "fragment": "", "catch": {"drop": 7, "foot_slope": 0.3, "edge_slope": 0.05}},
     {"id": "loom_yard", "element": "ground", "landform": "sky_island", "society": "net_weaver", "at": [104, 62], "y": null, "size": [56, 0.01, 56], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-    {"id": "loom_slot", "element": "ground", "landform": "sky_island", "society": "net_weaver", "at": [38, 52], "y": null, "size": [24, -72, 24], "yaw_deg": 0, "verb": "drop", "ride_fact": "", "home": "", "recipe": "", "stamp": "plateau", "roped": true, "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+    {"id": "loom_slot", "element": "ground", "landform": "sky_island", "society": "net_weaver", "at": [38, 52], "y": null, "size": [24, -72, 24], "yaw_deg": 0, "verb": "drop", "ride_fact": "", "home": "", "recipe": "", "stamp": "plateau", "roped": true, "stones_off_m": 4.5, "hole": false, "budget": "landform", "routes": [], "fragment": ""},
     {"id": "loom_bench", "element": "ground", "landform": "sky_island", "society": "net_weaver", "at": [38, 74], "y": null, "size": [12, 0.01, 16], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "loom_nets", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
     {"id": "lookout_shoulder", "element": "ground", "landform": "sky_island", "society": "net_weaver", "at": [-44, -655], "y": null, "size": [28, 0.01, 28], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "lookout_cutters", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": "dam_era_lookout_log"},
     {"id": "loom_net_pad", "element": "ground", "landform": "sky_island", "society": "net_weaver", "at": [-130, 84], "y": null, "size": [28, 0.01, 28], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "chute_cutters", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
     {"id": "loom_rim", "element": "ground", "landform": "sky_island", "society": "net_weaver", "at": [120, -75], "y": null, "size": [30, 8, 32], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
     {"id": "glide_bowl", "element": "drop", "landform": "sky_island", "society": "none", "at": [0, 221], "y": null, "size": [202, 0.01, 8], "yaw_deg": 0.0, "verb": "glide", "ride_fact": "", "home": "", "recipe": "scatter", "stamp": "", "hole": false, "budget": "landform", "routes": ["main"], "fragment": ""},
-    {"id": "glide_long", "element": "drop", "landform": "sky_island", "society": "none", "at": [-35.0, 284.5], "y": null, "size": [184.32, 0.01, 8], "yaw_deg": 6.855, "verb": "glide", "ride_fact": "", "home": "", "recipe": "scatter", "stamp": "", "hole": false, "budget": "landform", "routes": ["long"], "fragment": ""},
+    {"id": "glide_long", "element": "drop", "landform": "sky_island", "society": "none", "at": [-31.8, 365.0], "y": null, "size": [40.20, 0.01, 8], "yaw_deg": 6.277, "verb": "glide", "ride_fact": "", "home": "", "recipe": "scatter", "stamp": "", "hole": false, "budget": "landform", "routes": ["long"], "fragment": ""},
     {"id": "glide_quay", "element": "drop", "landform": "sky_island", "society": "none", "at": [-210.06, -31.29], "y": null, "size": [82, 0.01, 8], "yaw_deg": -77.735, "verb": "glide", "ride_fact": "", "home": "", "recipe": "scatter", "stamp": "", "hole": false, "budget": "landform", "routes": ["west"], "fragment": ""},
     {"id": "mooring_mesa", "element": "ground", "landform": "mesa_rim", "society": "fleet", "at": [-290.0, 30.0], "y": null, "size": [240, 64, 112], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "plateau", "roped": true, "hole": false, "budget": "landform", "routes": ["west"], "fragment": "fleet_mooring_tags"},
     {"id": "mooring_mesa_fall", "element": "ground", "landform": "mesa_rim", "society": "none", "at": [-290.0, 30.0], "y": null, "size": [240, 10, 112], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
@@ -77,21 +77,12 @@
     {"id": "rope_field", "element": "ground", "landform": "sky_island", "society": "none", "at": [-70, 455], "y": null, "size": [48, 0.01, 48], "yaw_deg": 0, "verb": "roll", "ride_fact": "ride_bowl", "home": "", "recipe": "scatter", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
     {"id": "glide_wheel_east", "element": "drop", "landform": "sky_island", "society": "none", "at": [140.0, 557.5], "y": null, "size": [90.96, 0.01, 8], "yaw_deg": -104.647, "verb": "glide", "ride_fact": "", "home": "", "recipe": "scatter", "stamp": "", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
     {"id": "glide_wheel_west", "element": "drop", "landform": "sky_island", "society": "none", "at": [-19.5, 363.3], "y": null, "size": [91.0, 0.01, 8], "yaw_deg": 32.574, "verb": "glide", "ride_fact": "", "home": "", "recipe": "scatter", "stamp": "", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-    {"id": "lookout_cairn_1", "element": "anchor_field", "landform": "mesa_rim", "society": "net_weaver", "at": [-24, -748], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": "net_weaver_cairn_count"},
-    {"id": "lookout_cairn_2", "element": "anchor_field", "landform": "mesa_rim", "society": "net_weaver", "at": [24, -748], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
-    {"id": "lookout_cairn_3", "element": "anchor_field", "landform": "mesa_rim", "society": "net_weaver", "at": [0, -762], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
-    {"id": "isle_post_5", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [-126, 444], "y": null, "size": [8, 30, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "spire", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
-    {"id": "isle_post_6", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [126, 444], "y": null, "size": [8, 30, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "spire", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
-    {"id": "isle_post_9", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [-100, 398], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
-    {"id": "isle_post_10", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [100, 398], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
-    {"id": "quay_post_1", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [-333, -40], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
-    {"id": "quay_post_2", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [-330, 72], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
+    {"id": "quay_post_1", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [-255, -68], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
+    {"id": "quay_post_2", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [-293, 62], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
     {"id": "quay_post_3", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [-246, 114], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
-    {"id": "loom_post_1", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [-118, 112], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
     {"id": "loom_post_2", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [72, 98], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
     {"id": "loom_post_3", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [72, -14], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
     {"id": "loom_post_4", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [-62, -18], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
-    {"id": "loom_post_5", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [-108, -70], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
     {"id": "roost_post_1", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [306, 42], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
     {"id": "halt_post_1", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [-40, -394], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""},
     {"id": "roost_post_2", "element": "anchor_field", "landform": "sky_island", "society": "none", "at": [320, -78], "y": null, "size": [8, 16, 8], "yaw_deg": 0, "verb": "swing", "ride_fact": "ride_grapple_line", "home": "", "recipe": "anchor_cairn", "stamp": "", "hole": false, "budget": "detail", "routes": [], "fragment": ""}
@@ -115,7 +106,7 @@
     {"id": "loom_kite_canvas", "kind": "glaze", "site": "loom_deck", "recipe": "geyser_vent", "finish": "wind", "strips": [[99, -40, 90, 80, 0, 30]], "push": 9, "cap": 26, "sheen": true},
     {"id": "tramway", "kind": "cable", "site": "tram_halt", "recipe": "gauge", "finish": "wind", "from": [0, 80, -400], "to": [0, 122, -335], "radius": 8.0, "floor": 24.0, "car": {"beat": "tram_halt", "at_m": 42, "size": 2.2, "pulls": 34}},
     {"id": "stray_line", "kind": "cable", "site": "stray_rock", "recipe": "gauge", "finish": "wind", "from": [-150, 65, 161], "to": [-146, 79, 112], "radius": 5.0, "floor": 20.0},
-    {"id": "long_tram", "kind": "cable", "site": "loom_deck", "recipe": "gauge", "finish": "wind", "from": [-67, 79, 45], "to": [-46, 108, 193], "radius": 12.0, "floor": 28.0},
+    {"id": "long_tram", "kind": "cable", "site": "loom_deck", "recipe": "gauge", "finish": "wind", "from": [-67, 79, 45], "to": [-34, 76, 345], "radius": 12.0, "floor": 28.0},
     {"id": "roost_line", "kind": "cable", "site": "mooring_mesa", "recipe": "gauge", "finish": "wind", "from": [-285, 67, 115], "to": [-165, 98, 330], "radius": 12.0, "floor": 28.0},
     {"id": "kite_string", "kind": "cable", "site": "kite_roost", "recipe": "gauge", "finish": "wind", "from": [284, 68, 18], "to": [200, 113, 130], "radius": 16.0, "floor": 34.0},
     {"id": "bullwheel_east_1", "kind": "cable", "site": "net_bowl", "recipe": "gauge", "finish": "wind", "from": [80, 50, 650], "to": [165, 64, 668], "radius": 7.0, "floor": 30.0},
@@ -133,6 +124,9 @@
     {"id": "golden_air", "kind": "clear", "trigger": {"on": "always"}, "lead_s": 0.0, "live_s": 0.0, "gap_s": 0.0, "fog": {"density": 0.00075, "color": "#f0c08e"}, "sky": "clear", "sound": "high_wind_bed", "event_odds": {}, "handling": "none"},
     {"id": "cloud_rise", "kind": "cloud_deck", "trigger": {"on": "clock_tier", "value": 2}, "lead_s": 8.0, "live_s": 60.0, "gap_s": 60.0, "fog": {"density": 0.006, "color": "#ece7da"}, "sky": "clear", "sound": "cloud_hush_bed", "event_odds": {"mooring_dropship": 2.0}, "handling": "none"}
   ],
+  "stay_rows": [
+    {"id": "kite_sails", "hit": {"at": [320, -35], "yaw_deg": 90, "reach_m": 4.0, "model": "world_one/overtime_sluice_wheel", "scale": 1.6}, "stands": [{"at": [280, -5], "size": [1.6, 58, 1.6]}, {"at": [312, -19], "size": [1.2, 10, 1.2]}, {"at": [262, -12], "size": [1.2, 16.5, 1.2]}], "steps": [{"find": "rare", "piece": {"move": "unfurl", "look": "cloth", "at": [312, -19], "size": [8, 5, 0.4], "yaw_deg": -72, "low": 1.5, "high": 9.5}}, {"find": "rare", "piece": {"move": "unfurl", "look": "cloth", "at": [280, -5], "size": [11, 8, 0.4], "yaw_deg": -21, "low": 1.5, "high": 12.5}}, {"find": "relic", "piece": {"move": "unfurl", "look": "cloth", "at": [262, -12], "size": [14, 11.5, 0.4], "yaw_deg": -21, "low": 1.5, "high": 16}}], "company": [{"from_step": 1, "kind": "kite_drone", "count": 3, "from": [350, -62], "every_s": 26}, {"from_step": 2, "kind": "line_cutter", "count": 2, "from": [318, -20], "every_s": 30}, {"from_step": 3, "kind": "ballast_heavy", "count": 2, "from": [316, 12], "every_s": 40}], "calls": []}
+  ],
   "activity_rows": [
     {"id": "camp_anvil", "activity": "enemy_camp", "site": "loom_yard", "at": [104, 62], "pack": ["ballast_heavy", "ballast_heavy", "line_cutter"], "pay": {"named": "rivet_plating"}},
     {"id": "cache_east_wing", "activity": "cracked_cache", "site": "kite_roost", "at": [312, -62], "pack": [], "pay": {"rarities": ["rare"]}},
@@ -146,7 +140,7 @@
   "wear_rows": [
     {"id": "lookout_canvas_race", "points": [[0, -740], [0, -690], [-6, -612]], "width_m": 6.5},
     {"id": "halt_haul_ruts", "points": [[0, -478], [4, -440], [0, -402], [0, -386]], "width_m": 6.5},
-    {"id": "loom_west_turn", "points": [[0, -86], [-30, -40], [-62, 0], [-67, 45]], "width_m": 6.0, "runner": {"colour": "madder", "mark": "chevron"}},
+    {"id": "loom_west_turn", "points": [[0, -86], [-30, -40], [-62, 0], [-67, 45]], "width_m": 6.0, "runner": {"colour": "ochre", "mark": "chevron"}},
     {"id": "loom_quay_race", "points": [[0, -86], [-50, -52], [-110, -40], [-172, -38]], "width_m": 6.0},
     {"id": "loom_kite_race", "points": [[0, -86], [40, -50], [92, -40], [138, -38]], "width_m": 6.0, "runner": {"colour": "indigo", "mark": "diamond"}},
     {"id": "loom_south_run", "points": [[0, -86], [0, 0], [0, 122]], "width_m": 6.5, "runner": {"colour": "ochre", "mark": "bar"}},
@@ -154,15 +148,16 @@
     {"id": "kite_carve", "points": [[232, -34], [270, -30], [296, -8], [284, 18]], "width_m": 5.8}
   ],
   "ring_rows": [
-    {"id": "ring_line", "kind": "line", "at": [-64, 22], "heading_deg": -6},
-    {"id": "ring_repair", "kind": "repair", "at": [0, 362], "heading_deg": 0}
+    {"id": "ring_line", "kind": "line", "at": [-18, -25], "heading_deg": 4}
   ],
   "trace_rows": [
     {"id": "runner_lip", "kind": "dent", "at": [9, -637], "yaw_deg": 0},
     {"id": "runner_loom", "kind": "dent", "at": [17, 113], "yaw_deg": -6},
     {"id": "runner_bowl", "kind": "dent", "at": [-22, 392], "yaw_deg": 10},
-    {"id": "new_square", "kind": "patch", "at": [0, 658], "yaw_deg": 0},
-    {"id": "roost_split_sail", "kind": "split_sail", "at": [318, -5], "yaw_deg": -90}
+    {"id": "new_square", "kind": "patch", "at": [21, 690], "yaw_deg": 7},
+    {"id": "roost_split_sail", "kind": "split_sail", "at": [318, -5], "yaw_deg": -90},
+    {"id": "loom_track", "kind": "track", "points": [[-13.5, 18], [-12, 60], [-10, 118]]},
+    {"id": "quay_stop", "kind": "stop", "at": [-282, 2], "yaw_deg": 0}
   ],
   "smash_rows": [
     {"id": "loom_frames", "piece": "warp_frame", "at": [[2.2, -34, -4], [-2.2, -25, 4], [2.2, -16, -4], [-2.2, -7, 4], [2.2, 2, -4], [-2.2, 11, 4], [2.2, 20, -4], [-2.2, 29, 4]], "yarn_to": [38, 69], "stops_nest": "loom_nets", "opens": "loom_slot"},
@@ -187,6 +182,6 @@
     {"id": "fin_west_hoodoo_bulkhead", "tier": 3, "at": [-128.0, 77.89, 28.0], "size": [3.6, 2.8, 1.5], "yaw_deg": 10},
     {"id": "mooring_rim_crib", "tier": 2, "at": [-250.0, 66.97, 110.0], "size": [3.4, 2.6, 1.4], "yaw_deg": 35},
     {"id": "roost_apron_wall", "tier": 3, "at": [308.0, 65.99, 34.0], "size": [3.8, 2.6, 1.4], "yaw_deg": -30},
-    {"id": "net_span_housing", "tier": 4, "at": [-92.0, 48.25, 404.0], "size": [3.0, 3.0, 3.0], "yaw_deg": 0}
+    {"id": "net_span_housing", "tier": 4, "at": [-146.0, 63.5, 182.0], "size": [3.0, 3.0, 3.0], "yaw_deg": 0}
   ]
 }

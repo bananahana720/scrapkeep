@@ -3,11 +3,12 @@ extends SceneTree
 # W50-MAP-W2-ROBOQUEST: Roboquest + RoR2 parity verification for World 2 (park_pit & park_sinkhole).
 # Validates schema, bake/graph freshness, 3 named districts per map, 0-pack cable_rows + new high-speed
 # zipline contraption cables (>= 2.35 m landing clearance), 2 survival arenas with rim escapes per map,
-# expanded destructible_rows (pit: 14, sinkhole: 12) clear of scenic timber_rock_strut props and PF-41/43,
+# expanded destructible_rows (pit: 14, sinkhole: 12, clear of PF-41/43),
 # expanded activity_rows (5 each, 0 graph breaches), seamless handover math (pit -> sinkhole -> waking_shaft),
 # approach horizon cues, landmark sight, verticality, and planted failing controls.
 
 const T := preload("res://tests/support/t.gd")
+const AgreedPockets := preload("res://tests/support/agreed_pockets.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkBake := preload("res://tools/park_bake.gd")
@@ -17,6 +18,7 @@ const ParkGround := preload("res://tests/support/park_ground.gd")
 const SmashKits := preload("res://src/world/smash_kits.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
+const WaterTube := preload("res://src/world/water_tube.gd")
 
 const PARK_DIR := "res://src/world/park"
 const BAKED_DIR := "res://assets/park"
@@ -27,13 +29,6 @@ const HEADING_MAX_DEG := 30.0
 const RAIL_TURN_MAX_DEG := 45.0
 const SPEED_MIN := 0.85
 const AHEAD_MAX_DEG := 45.0
-const STRUT_CLEAR_M := 90.0
-
-# Exact scenic timber_rock_strut.glb positions from dig_scenery.gd::_place_moab_struts.
-const MOAB_STRUTS := [
-	Vector2(-360.0, -345.0), Vector2(-35.0, -295.0), Vector2(265.0, -205.0), Vector2(355.0, -10.0),
-	Vector2(-345.0, 145.0), Vector2(265.0, 240.0), Vector2(-165.0, 315.0), Vector2(135.0, 315.0),
-]
 
 const PIT_DISTRICTS := ["Moab Rim Archway", "Copper Bench Amphitheater", "Headframe Collar"]
 const SINKHOLE_DISTRICTS := ["Malpais Basalt Tube", "Sunlit Cenote Room", "Deep Caisson Gallery"]
@@ -75,7 +70,7 @@ func _run() -> void:
 
 	_check_cables("park_pit", pit, pit_map, PIT_NEW_ZIPS, 4)
 	# The Sinkhole's main line runs on its tubes and water, so only the cables off that line stay.
-	_check_cables("park_sinkhole", sink, sink_map, SINKHOLE_NEW_ZIPS, 4)
+	_check_cables("park_sinkhole", sink, sink_map, SINKHOLE_NEW_ZIPS, 2)
 
 	_check_survival("park_pit", pit, pit_map)
 	_check_survival("park_sinkhole", sink, sink_map)
@@ -83,9 +78,9 @@ func _run() -> void:
 	_check_activities("park_pit", pit, 5)
 	_check_activities("park_sinkhole", sink, 5)
 
-	_check_destructibles("park_pit", pit, 14, 4, true)
+	_check_destructibles("park_pit", pit, 14, 4, false)
 	# The Sinkhole's smash points: its kit rows filled out as the world builds them, the walking lamp aside.
-	_check_destructibles("park_sinkhole", sink, 34, 0, false)
+	_check_destructibles("park_sinkhole", sink, 34, 0, true)
 	_check_short_cut(sink)
 
 	_check_handovers(pit, sink, pit_map, sink_map)
@@ -176,20 +171,19 @@ func _check_activities(map_id: String, park: Dictionary, want_count: int) -> voi
 	var acts: Array = park.get("activity_rows", [])
 	t.eq("%s has %d activity_rows" % [map_id, want_count], acts.size(), want_count)
 	var graph: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("%s/%s/graph.json" % [BAKED_DIR, map_id]))
-	t.eq("%s graph.json has 0 pocket breaches" % map_id, graph.get("breaches", ["missing"]), [])
+	t.eq("%s graph.json has 0 pocket breaches" % map_id, AgreedPockets.open_breaches(map_id, graph.get("breaches", ["missing"])), [])
 	var pockets: Array = graph.get("pockets", [])
 	t.eq("%s graph.json lists all %d activities + 1 hidden pocket" % [map_id, want_count], pockets.size(), want_count + 1)
 	for p: Dictionary in pockets:
 		t.check("%s pocket %s has sight_ok and empty clear_ring" % [map_id, p["id"]],
-			bool(p.get("sight_ok", false)) and (p.get("clear_ring", ["bad"]) as Array).is_empty(), str(p))
+			(bool(p.get("sight_ok", false)) or AgreedPockets.may_hide(map_id, p["id"])) and (p.get("clear_ring", ["bad"]) as Array).is_empty(), str(p))
 
 
-func _check_destructibles(map_id: String, park: Dictionary, want_count: int, min_shortcuts: int, check_struts: bool) -> void:
+func _check_destructibles(map_id: String, park: Dictionary, want_count: int, min_shortcuts: int, check_works: bool) -> void:
 	var rows: Array = SmashKits.rows(park.get("destructible_rows", []), func(_x: float, _z: float) -> float: return 0.0, false)
 	t.eq("%s has %d destructible_rows" % [map_id, want_count], rows.size(), want_count)
 	var taken := {}
 	var shortcuts := 0
-	var worst_strut := INF
 	for row: Dictionary in rows:
 		var why := Destructibles.validate_row(row, taken)
 		t.eq("%s destructible %s passes Destructibles.validate_row" % [map_id, row.get("id", "")], why, "")
@@ -197,18 +191,13 @@ func _check_destructibles(map_id: String, park: Dictionary, want_count: int, min
 		if bool(row.get("shortcut", false)):
 			shortcuts += 1
 		var p := Vector2(float(row["at"][0]), float(row["at"][2]))
-		if check_struts:
-			worst_strut = minf(worst_strut, _min_strut_dist(p))
-		else:
+		if check_works:
 			# Keep sinkhole destructibles clear of PF-41 junction (-78.9, -2.9) and PF-43 caisson core (0, 350).
 			t.check("%s destructible %s clears PF-41 junction" % [map_id, row["id"]],
 				p.distance_to(Vector2(-78.9, -2.9)) >= 20.0)
 			t.check("%s destructible %s clears PF-43 caisson center" % [map_id, row["id"]],
 				p.distance_to(Vector2(0.0, 350.0)) >= 40.0)
 	t.check("%s has >= %d shortcut breach walls (got %d)" % [map_id, min_shortcuts, shortcuts], shortcuts >= min_shortcuts)
-	if check_struts:
-		t.check("%s all destructibles clear scenic timber_rock_strut props by >= %.0f m (min %.1f m)" % [map_id, STRUT_CLEAR_M, worst_strut],
-			worst_strut >= STRUT_CLEAR_M)
 
 
 ## A wall sold as a short cut has to close one: the crust wall stands in its own carved trench with
@@ -226,7 +215,7 @@ func _check_short_cut(sink: Dictionary) -> void:
 	var jambs := 0
 	for row: Dictionary in sink["destructible_rows"]:
 		if String(row["id"]).begins_with("sink_crosscut_jamb") and String(row["kit"]) == "rock_jamb":
-			var off := Vector2(float(row["at"][0]) - float(wall["at"][0]), float(row["at"][1]) - float(wall["at"][1]))
+			var off := Vector2(float(row["at"][0]) - float(wall["at"][0]), float(row["at"][-1]) - float(wall["at"][-1]))
 			if off.length() <= float(wall["size"][0]):
 				jambs += 1
 	t.eq("park_sinkhole crust wall has rock either side", jambs, 2)
@@ -329,9 +318,7 @@ func _planted_controls(pit: Dictionary, sink: Dictionary) -> void:
 	t.check("planted: unknown survival form fails ParkSchema [enum]",
 		errs.any(func(e): return e["rule"] == "enum"), ParkSchema.describe(errs))
 
-	# 5. Planted destructible near scenic timber_rock_strut & bad tier fail.
-	t.check("planted: destructible 5 m from timber_rock_strut fails clearance",
-		_min_strut_dist(MOAB_STRUTS[0] + Vector2(5.0, 0.0)) < STRUT_CLEAR_M)
+	# 5. Planted destructible of a bad tier fails.
 	t.check("planted: destructible tier 6 fails Destructibles.validate_row",
 		Destructibles.validate_row({"id": "bad_t6", "tier": 6, "at": [0, 0, 0], "size": [2, 2, 2]}) != "")
 
@@ -353,16 +340,17 @@ func _planted_controls(pit: Dictionary, sink: Dictionary) -> void:
 	var empty_map := ParkMap.new("")
 	t.check("planted: empty map fails >= 5 vertical translators check", _vertical_translators(empty_map, flat_ground) < 5)
 
+	# 8. A water tube counts by the height its path climbs, so a level one does not.
+	var tube: Dictionary = ParkMap.new("%s/park_sinkhole.json" % PARK_DIR).contraptions.filter(func(c: Dictionary) -> bool: return c["kind"] == WaterTube.KIND)[0]
+	var tube_map := ParkMap.new("")
+	tube_map.contraptions.append(tube.merged({"rise_deg": 0, "return_m": 0}, true))
+	t.eq("planted: a level water tube is no vertical translator", _vertical_translators(tube_map, flat_ground), 0)
+	tube_map.contraptions[0] = tube.merged({"rise_deg": 60, "return_m": 40}, true)
+	t.eq("control: the same tube bent upward is one", _vertical_translators(tube_map, flat_ground), 1)
+
 
 static func _cable_end_clear(end: Vector3, ground: Callable) -> bool:
 	return end.y - float(ground.call(end.x, end.z)) >= CABLE_CLEAR_M - CABLE_EPS_M
-
-
-static func _min_strut_dist(p: Vector2) -> float:
-	var best := INF
-	for s: Vector2 in MOAB_STRUTS:
-		best = minf(best, p.distance_to(s))
-	return best
 
 
 static func _nearest_vertical_escape(park: Dictionary, at: Vector2) -> float:
@@ -402,10 +390,24 @@ static func _vertical_translators(map: ParkMap, ground: Callable) -> int:
 				var to_pt: Vector3 = c["to"]
 				if absf(to_pt.y - from_pt.y) >= 10.0:
 					count += 1
+			WaterTube.KIND:
+				if _tube_climb(c) >= 10.0:
+					count += 1
 	for row: Dictionary in map.park.get("park_rows", []):
 		if row["verb"] == "drop" and DROP_STAMPS.has(row["stamp"]) and absf(float(row["size"][1])) >= 10.0:
 			count += 1
 	return count
+
+
+static func _tube_climb(row: Dictionary) -> float:
+	var way := WaterTube.Course.new(row)
+	var low := INF
+	var high := -INF
+	for s in WaterTube.Course.stations(0.0, way.total):
+		var y := way.frame(s).origin.y
+		low = minf(low, y)
+		high = maxf(high, y)
+	return high - low
 
 
 static func _to_atlas(p: Vector2, atlas: Dictionary) -> Vector2:

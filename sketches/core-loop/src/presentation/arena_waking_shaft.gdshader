@@ -34,7 +34,9 @@ void fragment() {
 		float edge = sin(PI * UV.x);
 		float haze = texture(grain, UV * 0.55 + vec2(seed, drift * 0.012)).r;
 		ALBEDO = mix(vec3(0.42, 0.69, 0.85), furnace_plume, pit);
-		ALPHA = edge * edge * (0.18 + 0.22 * haze) * (1.0 - smoothstep(0.0, 1.0, UV.y));
+		// Near the eye a shaft would be a white sheet over the whole fight. It thins out there.
+		float away = smoothstep(9.0, 34.0, length(VERTEX));
+		ALPHA = edge * edge * away * (0.10 + 0.14 * haze) * (1.0 - smoothstep(0.0, 1.0, UV.y));
 	} else if (UV2.y > 0.5) {
 		float mote = max(0.0, 1.0 - length(UV * 2.0 - 1.0));
 		ALBEDO = mix(plume, vec3(1.0, 0.72, 0.32), 0.62) * (1.7 + 1.6 * pressure);

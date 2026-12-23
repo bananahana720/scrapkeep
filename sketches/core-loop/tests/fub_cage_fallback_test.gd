@@ -13,7 +13,7 @@ func _initialize() -> void:
 		cage.build()
 		t.check("missing cage keeps greybox bars " + str(i), cage._bars != null and cage._bars.get_child_count() == 11)
 		t.check("missing cage uses boxes " + str(i), cage._bars.get_child(0).mesh is ArrayMesh and cage._bars.get_child(0).mesh.get_surface_count() > 0)
-		t.check("missing cage adds no collision " + str(i), cage.find_children("*", "CollisionObject3D", true, false).is_empty())
+		t.check("missing cage is solid at its bars only " + str(i), cage.find_children("*", "CollisionObject3D", true, false).map(func(body): return String(body.name)) == ["CageBars"])
 		cage.free()
 	t.check("missing cage warning recorded", ModelKit.has_warned(Site.model_path))
 	ModelKit.reset_for_tests()
