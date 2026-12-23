@@ -14,6 +14,7 @@ const ParkGiven := preload("res://src/core/park_given.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const SHIFT_VARIANTS_PATH := "res://src/core/shift_variants.gd"
 const DEATH_CAUSE_PATH := "res://src/core/death_cause.gd"
+const LastDay := preload("res://src/core/last_day.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const DEATH_TIPS_PATH := "res://src/core/death_tips.gd"
 const UPGRADE_TREE_PATH := "res://src/core/upgrade_tree.gd"
@@ -60,6 +61,8 @@ var death_cause := ""
 var death_tip := ""
 var _arrival := {}
 var _last_hit_source := ""
+# Names the picture of what dealt a blow: (source, body) to an id. Set by whoever draws it.
+var foe_of := Callable()
 var _victory_left := 0.0
 var victory_plan := Callable()
 var victory_veil := 0.0
@@ -158,6 +161,7 @@ func bind_gameplay(ctx_ref, beacon_ref) -> void:
 		ctx.events.player_hit.connect(func(_amount: float, source: String): _last_hit_source = source)
 		ctx.events.player_died.connect(_on_player_died)
 		ctx.run.death_saved.connect(func(_hp: float): _on_death_saved())
+		ctx.events.tree_picked.connect(_on_tree_picked)
 		ctx.events.reward_chosen.connect(_on_reward_chosen)
 		ctx.events.launched.connect(_on_launched)
 		ctx.events.world_fact.connect(_mark_start)
@@ -408,10 +412,10 @@ func choose_class(index: int) -> void:
 	_begin_run(classes[index])
 
 
-func launch_from_title(chosen: Resource) -> bool:
+func launch_from_title(chosen: Resource, keep_kit := false) -> bool:
 	if state != TITLE or chosen == null:
 		return false
-	_begin_run(chosen)
+	_begin_run(chosen, keep_kit)
 	return true
 
 
@@ -419,7 +423,7 @@ func new_run() -> void:
 	if ctx.run.class_def == null:
 		_set_state(CLASS_SELECT)
 		return
-	_begin_run(ctx.run.class_def)
+	_begin_run(ctx.run.class_def, true)
 
 
 func show_start_card() -> void:
@@ -543,7 +547,7 @@ func choose_run_tier(value: int, check_unlock := true) -> bool:
 	return true
 
 
-func _begin_run(chosen: Resource) -> void:
+func _begin_run(chosen: Resource, keep_kit := false) -> void:
 	_untake()
 	_pending_replace = ""
 	_flush_pending()
@@ -569,6 +573,7 @@ func _begin_run(chosen: Resource) -> void:
 	ctx.run.route_seed = int(ctx.tuning.base("route_seed")) if ctx.tuning != null else 0
 	var previous := -1 if ctx.run.run_id.is_empty() else posmod(ParkDefs.rotation_seed(ctx.run), 2)
 	ctx.run.begin(chosen)
+	LastDay.tell(ctx.profile, ctx.run)
 	ctx.lamps.begin()
 	if ctx.stages == ParkDefs and not _is_bot():
 		ParkDefs.rotate_opening(ctx.run, previous)
@@ -577,6 +582,8 @@ func _begin_run(chosen: Resource) -> void:
 	_seed_companion()
 	_taken_part = ""
 	ctx.events.run_started.emit(chosen.id)
+	if keep_kit and not _is_bot():
+		_take_kept_kit()
 	_pending_replace = ctx.run.run_id if store != null else ""
 	var heading: Vector3 = ctx.terrain.entry_heading(1)
 	enter_stage(1, heading * ctx.tuning.f("cruise") * _park_speed(1, "arrives", FIRST_DROP_SPEED), false)
@@ -858,6 +865,24 @@ func _apply_tree_picks() -> void:
 		tree.open_checkpoint()
 	else:
 		tree.allowed = maxi(allowed, tree.picks.size())
+
+
+func _take_kept_kit() -> void:
+	var tree = _tree()
+	if tree == null or not tree.pending() or not tree.path().is_empty():
+		return
+	var ids: Array = tree.offered(tree.class_id, 1).map(func(n): return n["id"])
+	if ids.is_empty():
+		return
+	var kept: String = ctx.profile.kept_kit(tree.class_id) if ctx.profile != null else ""
+	tree.pick(kept if kept in ids else ids[0])
+
+
+func _on_tree_picked(class_id: String, node_id: String, depth: int) -> void:
+	if depth != 1 or _is_bot() or ctx.profile == null or ctx.profile.kept_kit(class_id) == node_id:
+		return
+	ctx.profile.keep_kit(class_id, node_id)
+	_save_profile("profile_kit_save")
 
 
 func _on_death_saved() -> void:
@@ -1701,6 +1726,8 @@ func _record_end(won: bool) -> void:
 		_progress.drop()
 	supper_due = false
 	run_won = won
+	if store != null and LastDay.close(ctx.profile, ctx.run.run_id):
+		_save_profile("profile_day_save")
 	if won and RunTier.note_win(ctx.profile, ctx.run.run_tier):
 		_save_profile("profile_ladder_save")
 	ctx.player.set_frozen(true)
@@ -1892,11 +1919,26 @@ func _engage() -> void:
 		show_start_card()
 
 
-func _landed_attack() -> String:
+# The blow that just landed, or an empty one.
+func _landed_blow() -> Dictionary:
 	var last = ctx.spawner.get("last_player_hit") if ctx.spawner != null else null
 	if not (last is Dictionary) or int(last.get("frame", -1)) != Engine.get_physics_frames() or String(last.get("source", "")) != _last_hit_source:
+		return {}
+	return last
+
+
+func _landed_attack() -> String:
+	return String(_landed_blow().get("attack", ""))
+
+
+# Asked while the thing that did it still stands.
+func _landed_foe() -> String:
+	if not foe_of.is_valid():
 		return ""
-	return String(last.get("attack", ""))
+	var body = _landed_blow().get("by")
+	if not is_instance_valid(body):
+		body = warden if is_instance_valid(warden) else null
+	return String(foe_of.call(_last_hit_source, body))
 
 
 func _on_player_died() -> void:
@@ -1910,6 +1952,8 @@ func _on_player_died() -> void:
 	ctx.player.set_frozen(true)
 	ctx.run.end_ride()
 	if store != null:
+		if LastDay.note_death(ctx.profile, ctx.run.run_id, _last_hit_source, _landed_attack(), "" if in_arena else String(stage_def().get("map", "")), ctx.player.shown_position(), _landed_foe()):
+			_save_profile("profile_day_save")
 		_end_run(false)
 		return
 	_set_state(DEAD)

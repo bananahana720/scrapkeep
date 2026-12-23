@@ -704,6 +704,8 @@ func _on_flow_changed(state: String) -> void:
 				_action("start", "key_n", "New run")
 			else:
 				_action("start", "key_space", "New run" if game.flow.saved_run_cause != "" else "Play")
+				if game.ctx.profile != null and game.ctx.profile.last_pilot() != "":
+					_action("pilot", "key_p", "Choose pilot")
 			_action("camp", "key_k", "Camp")
 			_action("settings", "key_g", "Settings")
 			_action("help", "key_h", "Help")
@@ -830,7 +832,7 @@ func _on_flow_changed(state: String) -> void:
 					_open_ending()
 	_veil_wait = game.flow.victory_veil if state == "victory" and "victory_veil" in game.flow else 0.0
 	_still_wait = state in END_STATES and game.run_moments != null and game.run_moments.still_pending()
-	if _veil_wait > 0.0 or _still_wait or state not in MENU_STATES:
+	if _veil_wait > 0.0 or _still_wait or state not in MENU_STATES or _morning_tells():
 		_hide_menu()
 	else:
 		_fade(true)
@@ -857,8 +859,26 @@ func _step_still_wait() -> void:
 	if not _still_wait or game.run_moments.still_pending():
 		return
 	_still_wait = false
-	if _state in END_STATES:
+	if _state in END_STATES and not _morning_tells():
 		_fade(true)
+
+
+func _morning_tells() -> bool:
+	var morning = game.get("next_morning")
+	return morning != null and morning.tells(_state)
+
+
+# The page with the numbers, which a lost run shows only when it is asked for.
+func show_end_page() -> void:
+	if _state in END_STATES:
+		_still_wait = false
+		_fade(true)
+		_update_enabled()
+
+
+func hide_end_page() -> void:
+	if _state in END_STATES:
+		_hide_menu()
 
 
 func _step_veil_wait(delta: float) -> void:
@@ -895,6 +915,14 @@ func refusal_text() -> String:
 
 func prologue_due() -> bool:
 	return _prologue_due()
+
+
+# The first run starts without the pilot page. Whoever takes the note here says it over the radio.
+func take_prologue() -> bool:
+	if not _prologue_due():
+		return false
+	ui_profile.mark_seen(PrologueRows.ID)
+	return true
 
 
 func fade_for_launch() -> void:
@@ -1854,7 +1882,7 @@ func _action(id: String, key: String, words: String) -> void:
 
 func _press(key: String) -> void:
 	var code := OS.find_keycode_from_string(Keycap.label(key))
-	game.screen_key(KEY_SPACE if _state == "summary" and code == KEY_C else code)
+	game.screen_key(code)
 
 
 func _beaten_boss() -> Dictionary:

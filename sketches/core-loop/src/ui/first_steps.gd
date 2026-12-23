@@ -78,7 +78,8 @@ func setup(game_ref, profile_ref) -> void:
 	game.events.strike_deflected.connect(_on_glanced)
 	game.events.enemy_struck.connect(_on_struck)
 	if game.events.has_signal("tree_picked"):
-		game.events.tree_picked.connect(func(_c: String, _id: String, _d: int): _drive_done = true)
+		# The kit of last time is taken before the stage, when nobody has steered yet.
+		game.events.tree_picked.connect(func(_c: String, _id: String, _d: int): _drive_done = _drive_done or game.flow.in_stage())
 
 
 func new_run() -> void:

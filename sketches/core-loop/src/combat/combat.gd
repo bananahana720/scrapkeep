@@ -6078,6 +6078,11 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	ctx.player.crowd_control("knock", shove / get_physics_process_delta_time())
 
 
+# The marked ground a blow of `source` came out of: {at, reach}, or an empty one.
+func ground_mark(source: String) -> Dictionary:
+	return boils.mark() if source == "silt_boil" else {}
+
+
 # The blow the ball just took, however it was dealt.
 func _on_player_blow(blow: Dictionary) -> void:
 	last_player_hit = blow

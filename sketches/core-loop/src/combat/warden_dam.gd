@@ -96,6 +96,10 @@ func bind_winch(view) -> void:
 	_view = view
 
 
+func figure() -> Array:
+	return _view.figure() if is_instance_valid(_view) else []
+
+
 # The fight begins with a ball on the ground of the yard and the drum before its camera.
 func in_sight_of(w, ball: Vector3) -> bool:
 	if absf(ball.x - w.home.x) > YARD_WIDE or ball.y - w.terrain.height(ball.x, ball.z) > YARD_LOW:

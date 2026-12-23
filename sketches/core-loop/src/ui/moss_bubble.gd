@@ -222,8 +222,11 @@ func _begin_exchange(stage: int, retry := false) -> void:
 		_acts_played[world] = true
 		for act_row in PrologueRows.for_world(world):
 			_exchange.append(act_row)
+	var first_run: bool = stage == 1 and _game.screens != null and _game.screens.take_prologue()
+	if first_run:
+		_exchange.append(PrologueRows.ROWS[-1])
 	var exchange_id := ""
-	for row in LoreRows.ROWS:
+	for row in [] if first_run else LoreRows.ROWS:
 		if row["kind"] == "exchange" and row["zone"] == zone:
 			if exchange_id == "":
 				exchange_id = row["exchange"]

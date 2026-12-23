@@ -45,6 +45,10 @@ const NAMES := {
 	"warden_beaten": "yes or no",
 	"brindle_beaten": "yes or no",
 	"run_died": "yes or no",
+	# last_day.gd notes these when a run starts, from what the profile keeps.
+	"mornings": "count",
+	"last_killer": "a name",
+	"last_place": "a map id",
 	# The rest are not noted in a run; line_memory.gd and line_director.gd work them out.
 	"runs": "count",
 	"pilot_runs": "count",

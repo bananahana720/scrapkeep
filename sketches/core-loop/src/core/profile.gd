@@ -33,6 +33,8 @@ const SHAPE := {
 	"tunes": SafeStore.STRINGS,
 	"radio": SafeStore.DICT,
 	"camp": SafeStore.DICT,
+	"kits": SafeStore.STRING_MAP,
+	"days": SafeStore.DICT,
 }
 
 const LOCK_WAIT_MS := 250
@@ -276,6 +278,14 @@ static func merge(ours: Dictionary, theirs: Dictionary) -> Dictionary:
 	for slot in worn:
 		if not out["equipped"].has(slot):
 			out["equipped"][slot] = worn[slot]
+	var kits: Dictionary = out.get("kits", {})
+	kits.merge(theirs.get("kits", {}))
+	out["kits"] = kits
+	var days: Dictionary = theirs.get("days", {})
+	var their_mornings = days.get("mornings", 0)
+	var our_mornings = out.get("days", {}).get("mornings", 0)
+	if SafeStore.is_count(their_mornings) and (not SafeStore.is_count(our_mornings) or int(their_mornings) > int(our_mornings)):
+		out["days"] = days.duplicate(true)
 	for key in theirs:
 		if not out.has(key):
 			out[key] = theirs[key]
@@ -521,6 +531,24 @@ func last_pilot() -> String:
 
 func set_last_pilot(id: String) -> void:
 	_doc["last_pilot"] = id
+
+
+# The first kit pick a pilot last rolled with. A run started without the pilot page takes it again.
+func kept_kit(pilot: String) -> String:
+	return String(_doc["kits"].get(pilot, ""))
+
+
+func keep_kit(pilot: String, node_id: String) -> void:
+	_doc["kits"][pilot] = node_id
+
+
+# Read it through core/last_day.gd.
+func days() -> Dictionary:
+	return _doc["days"].duplicate(true)
+
+
+func set_days(doc: Dictionary) -> void:
+	_doc["days"] = doc.duplicate(true)
 
 
 func companion() -> Dictionary:
@@ -798,6 +826,8 @@ func _defaults() -> Dictionary:
 		"equipped": {},
 		"stats": {},
 		"last_pilot": "",
+		"kits": {},
+		"days": {},
 		"settled": [],
 		"companion": {},
 		"rewards_settled": false,

@@ -495,7 +495,7 @@
     "sketches/core-loop/tests/day_arc_sky_test.gd": 2,
     "sketches/core-loop/tests/death_cause_test.gd": 2,
     "sketches/core-loop/tests/death_menu_timing_test.gd": 1,
-    "sketches/core-loop/tests/death_summary_loop_test.gd": 43,
+    "sketches/core-loop/tests/death_summary_loop_test.gd": 39,
     "sketches/core-loop/tests/deck_moves_test.gd": 14,
     "sketches/core-loop/tests/destructibles_combat_test.gd": 19,
     "sketches/core-loop/tests/destructibles_hooks_test.gd": 32,
