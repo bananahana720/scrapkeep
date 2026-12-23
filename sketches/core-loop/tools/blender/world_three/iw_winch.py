@@ -137,6 +137,31 @@ def _rope_turn(part, y_c, r_major, r_tube, segs=36, col=C_ROPE_A):
                 lp[col_layer] = common.rgba(c_use)
 
 
+def _build_skirt(part):
+    """Timbering under the raft, from its underside down into the ground, which falls away on the outer side.
+
+    It stays inside the solid of src/combat/island_winch.gd, which goes 2.2 m deep there too, and out of sight on a flat floor."""
+    top, foot = -1.9, -4.15
+    def post(x0, x1, z0, z1, color):
+        part.box("ash_beam", (x1 - x0, z1 - z0, top - foot), loc=g((x0 + x1) * 0.5, (top + foot) * 0.5, (z0 + z1) * 0.5), color=color)
+    boards = 7
+    for side in (-1.0, 1.0):
+        for k in range(boards):
+            # Every other board stands back a little, so that the wall reads as timbers and not as one sheet.
+            back = 0.12 * (k % 2)
+            color = mul3(C_TIMBER_DK, 0.86 + 0.14 * ((k * 3) % 5) / 4.0)
+            lo, hi = (-11.4 + 22.8 * (k + e) / boards for e in (0, 1))
+            x0, x1 = sorted((side * (11.0 - back), side * (11.45 - back)))
+            post(x0, x1, lo, hi - 0.06, color)
+            z0, z1 = sorted((side * (10.8 - back), side * (11.2 - back)))
+            post(lo, hi - 0.06, z0, z1, color)
+        # Under the ends of the four long timbers, which stand out over the wall.
+        for x in (-10.8, -5.2, 5.2, 10.8):
+            post(x - 0.6, x + 0.6, *sorted((side * 11.2, side * 12.0)), C_TIMBER)
+    # Under the foot of the gear's bearing.
+    post(11.45, 12.9, -1.5, 1.5, C_TIMBER)
+
+
 def _build_bed(part):
     """Heavy timber & iron winch bed (Y = -2.0 .. -0.35), brake band, pawl, and giant side bull-gear."""
     # Twin massive parallel ash timber skids resting flush on deck Y = -2.0
@@ -155,6 +180,7 @@ def _build_bed(part):
         vmap = {v: part.bm.verts.new(xf @ v.co) for v in sub.verts}
         part.paint([part.bm.faces.new([vmap[v] for v in f.verts]) for f in sub.faces], "ash_beam", C_TIMBER_DK)
         sub.free()
+    _build_skirt(part)
     # Heavy circular iron bearing curb ring seated UNDER drum barrel so lower Tooth band stays 100% visible!
     _ring_band(part, "cast_bronze", 8.2, 10.65, -1.35, 0.72, 28, C_IRON, bolt_count=0, pulled=False)
     # Four iron tie-down corner shoes bolted to deck
