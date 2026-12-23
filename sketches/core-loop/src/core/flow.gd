@@ -710,7 +710,19 @@ func _progress_doc() -> Dictionary:
 	return {"schema": RunProgress.SCHEMA, "run_id": ctx.run.run_id, "stage": ctx.run.stage, "now": now, "given": ctx.given.to_doc()}
 
 
-# Asked for at a pause and when the game is closed; it returns once the file is on the disk.
+# Asked for at a pause: nobody waits for the disk.
+func keep_soon() -> void:
+	if _park_open():
+		_progress.write(_progress_doc())
+		_keep_wait = KEEP_EVERY_S
+
+
+# Something asked for is not on the disk yet.
+func keeping() -> bool:
+	return _progress != null and _progress.busy()
+
+
+# Asked for when the game is closed or left for the title; it returns once the file is on the disk.
 func keep_now() -> void:
 	if _park_open():
 		_progress.write(_progress_doc())
@@ -1308,7 +1320,9 @@ func _place_beacon() -> void:
 	sealed = ((not ctx.calm) or force_warden) and not ctx.given.taken(WARDEN_BEATEN)
 	warden = _spawn_warden() if sealed else null
 	_warden_at = warden.global_position if warden != null else Vector3.ZERO
-	beacon.visible = warden == null or not bool(warden.get_meta("hides_beacon", false))
+	var beaten: Variant = ctx.given.left_of(WARDEN_BEATEN)
+	beacon.visible = not (warden != null and bool(warden.get_meta("hides_beacon", false))) \
+		and not (beaten is Dictionary and beaten.get("beacon_hidden") == true)
 	if warden == null:
 		sealed = false
 	_stops = GoalStops.new(stops)
@@ -1880,7 +1894,8 @@ func _set_state(next: int) -> void:
 	if next not in [GATES, LAUNCH]:
 		_clear_exit_ride()
 	if next == GATES:
-		ctx.given.take(WARDEN_BEATEN)
+		# The beacon a Warden hid stays hidden after its fall.
+		ctx.given.take(WARDEN_BEATEN, {"beacon_hidden": not beacon.visible})
 	if next == GATES and ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		if map.has_method("exit_ride"):
