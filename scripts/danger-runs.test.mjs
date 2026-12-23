@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { finished } from "./run-arc.mjs";
 import { ballNote, fits, partTable, runArgs, RUNS, verdict, whereArgs } from "./danger-runs.mjs";
 
 test("a run to the Pit plays from the start and stops at its exit", () => {
@@ -52,4 +53,12 @@ test("every fresh start says it overstates the danger, and the Dam does not", ()
   assert.match(ballNote({ park: "crown", fresh: true }), /fresh ball, overstates the danger/);
   assert.match(ballNote({ boss: 1 }), /overstates/);
   assert.doesNotMatch(ballNote({ park: "dam" }), /overstates/);
+});
+
+test("a run is closed once its log says it ended or its trace reached the asked length", () => {
+  assert.ok(finished("x\nself-play: done at 213.83 s\nERROR: leaked", "", 0));
+  assert.ok(finished("self-play: stalled at stage 2 stalled at 120.02 s", "", 0));
+  assert.ok(finished("self-play: stage 2 entered at 193.28 s", "239.00 1\n240.01 2\n", 240));
+  assert.ok(!finished("self-play: stage 2 entered at 193.28 s", "239.00 1\n", 240));
+  assert.ok(!finished("self-play: stage 1 exit taken at 183.83 s", "", 0));
 });
