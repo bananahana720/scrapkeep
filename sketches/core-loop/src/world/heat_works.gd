@@ -12,6 +12,8 @@ extends Node3D
 #          "loose" names it for the double beat: on the second blow it stands ajar for a moment, with fire enough in it
 #          to make a ball glow
 #   lamp   lights when a glowing ball passes
+#   bubble  hot glass on a stick. It never slows a ball: it bursts, makes it glow, and is blown again after "back_s"
+#   eye    a round glass in the floor, lit from below by each blow of the double beat
 #   bottle a brick kiln with a door toward its +z, a neck and a pool in its foot. Steam sends a ball up the neck. After
 #          "shots" of those it bursts, and a stump stays
 #   firing no place of its own. One after another the kilns in "of" are fired, each a list of rows that light up in that
@@ -32,6 +34,7 @@ signal burst(at: Vector3)
 # A kiln starts to light up, and is fired once all of it burns.
 signal kiln_lit(at: Vector3)
 signal kiln_fired(at: Vector3)
+signal popped(at: Vector3)
 signal loosened(place: String, at: Vector3)
 
 # How far ahead of the ball a hot thing gives way, in seconds of its own motion. A ball must never touch it.
@@ -60,6 +63,9 @@ const TO_NECK_S := 0.8
 const AJAR_S := 1.0
 const AJAR_REACH_M := 4.0
 const FIRED_PUSH := 2.0
+# How bright each blow of the beat lights an eye, and how long that takes to fade.
+const EYE_BLOWS := [0.6, 1.0]
+const EYE_FADE_S := 0.9
 # The first firing does not wait as long as the later ones.
 const FIRST_FIRING := 0.35
 # How far a fire and a pool reach into the ground, so a ball that rolls over a dip stays in them.
@@ -237,6 +243,16 @@ func step(delta: float) -> void:
 				if not r.open and glow.hot() and at.distance_to(r.frame.origin) < LAMP_REACH_M:
 					r.open = true
 					lit.emit(r.frame.origin)
+			"bubble":
+				if r.open:
+					_set_again(r, delta, at)
+				elif _inside(r, at, Tuning.RADIUS):
+					_open(r, true)
+					r.wait = r.row.back_s
+					glow.value = maxf(glow.value, 1.0)
+					popped.emit(r.frame.origin)
+			"eye":
+				r.share = move_toward(r.share, 0.0, delta / EYE_FADE_S)
 			"fuse":
 				_step_fuse(r, delta, at)
 			"bottle":
@@ -319,10 +335,10 @@ func _kiln(r: Dictionary) -> Array[Dictionary]:
 
 # Listens to the double beat: the first blow warns, the second frees.
 func beat_struck(blow: int, _beat := {}) -> void:
-	if blow != 2:
-		return
 	for r in rows:
-		if r.kind == "melt" and r.row.has("loose") and not r.open:
+		if r.kind == "eye":
+			r.share = EYE_BLOWS[clampi(blow, 1, EYE_BLOWS.size()) - 1]
+		if blow == 2 and r.kind == "melt" and r.row.has("loose") and not r.open:
 			r.ajar = AJAR_S
 			loosened.emit(r.row.loose, r.frame.origin)
 
@@ -337,11 +353,16 @@ static func _inside(r: Dictionary, at: Vector3, margin: float) -> bool:
 	return p.x <= half.x and p.y <= half.y and p.z <= half.z
 
 
+# What gave way comes back once the ball is well clear of it.
+func _set_again(r: Dictionary, delta: float, at: Vector3) -> void:
+	r.wait -= delta
+	if r.row.get("back_s", 0.0) > 0.0 and r.wait <= 0.0 and not _inside(r, at, CLEAR_M):
+		_open(r, false)
+
+
 func _step_melt(r: Dictionary, delta: float, at: Vector3, velocity: Vector3) -> void:
 	if r.open:
-		r.wait -= delta
-		if r.row.get("back_s", 0.0) > 0.0 and r.wait <= 0.0 and not _inside(r, at, CLEAR_M):
-			_open(r, false)
+		_set_again(r, delta, at)
 		return
 	if not glow.hot():
 		return

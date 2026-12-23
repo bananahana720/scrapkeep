@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "8b2335f005061f2528316dde0abcf0e271ce2d00fe24976f936934e53955fc26",
+  "bake_sha256": "4fe487a2c4f5a997d55289561099ff25221ab179c6c04eb557b409854dd1458d",
   "beacon_ok": false,
   "breaches": [
     {
@@ -31,12 +31,24 @@
       "detail": "within 40 m of the door: home hall_lamps (site scorched_bank)",
       "pocket": "hall_camp",
       "rule": "clear_ring"
+    },
+    {
+      "action": "fix",
+      "detail": "128 m from the beacon, want at least 320",
+      "pocket": "gate_cache",
+      "rule": "beacon"
+    },
+    {
+      "action": "log",
+      "detail": "detour 120 m from the line to the pay point, want 150 to 600",
+      "pocket": "gate_cache",
+      "rule": "detour"
     }
   ],
-  "bytes": 1732022,
-  "edges": 310145,
+  "bytes": 1732919,
+  "edges": 310194,
   "files": {
-    "deposits.bin": "e25fc0e13bdcb933a5b752ddf323ac10af85000ca91fe96b51eb94f0ea4886d6"
+    "deposits.bin": "67c2ed4e379b709c4fcdd9f0d510d45ea0c37626eb4886d847042fbe51d0699d"
   },
   "first_failed": "beacon_ok",
   "flags": {
@@ -44,18 +56,18 @@
     "door_ok": 39467,
     "line": 252,
     "open": 40401,
-    "sight_ok": 7135,
+    "sight_ok": 7143,
     "under": 0
   },
-  "full_visit_m": 1720,
-  "full_visit_ratio": "1.620",
-  "graph_sha256": "554c9a94327a166474a01fbf84e870321192d53d342a428b8d671d9085dc3443",
+  "full_visit_m": 1976,
+  "full_visit_ratio": "1.861",
+  "graph_sha256": "f2b52c955465de26dfdc35567992369fd6d1ccc62c061335c3864819607e37b8",
   "line_errors": [],
   "line_path_nodes": 129,
   "longest_est_m": 3211,
   "map": "park_kilns",
   "nodes": 40401,
-  "park_sha256": "5ec530bff015a41aef558a371e996a64567643bd9987ba2ad5720865d939b084",
+  "park_sha256": "3b10a9c584ae22f8a0da71c380cd5e7665a9bb2e91eacad5f2884457b87fbf55",
   "pockets": [
     {
       "clear_ring": [
@@ -117,6 +129,33 @@
     },
     {
       "clear_ring": [],
+      "d_landmark": 128,
+      "d_spawn": 1190,
+      "detour_m": 120,
+      "door_at": [
+        0,
+        568
+      ],
+      "door_m": 120,
+      "flags": [
+        "open",
+        "door_ok",
+        "sight_ok"
+      ],
+      "id": "gate_cache",
+      "kind": "cracked_cache",
+      "nearest_door": 656,
+      "nearest_door_id": "box_cache",
+      "pay_named": "",
+      "pay_rarities": [
+        "rare"
+      ],
+      "role": "reward",
+      "sight_ok": true,
+      "site": "gate_room"
+    },
+    {
+      "clear_ring": [],
       "d_landmark": 528,
       "d_spawn": 653,
       "detour_m": 163,
@@ -132,8 +171,8 @@
       ],
       "id": "box_cache",
       "kind": "cracked_cache",
-      "nearest_door": -1,
-      "nearest_door_id": "",
+      "nearest_door": 656,
+      "nearest_door_id": "gate_cache",
       "pay_named": "",
       "pay_rarities": [
         "rare"
@@ -143,7 +182,7 @@
       "site": "box_yard"
     }
   ],
-  "reward_ratio": "0.614",
+  "reward_ratio": "0.867",
   "ride_edges": 0,
   "routes": {
     "glass": [],
@@ -167,7 +206,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.62
+      "value": 1.861
     }
   ],
   "tool_sha256": "6ce594c7ffcde41f9e282d8f7a5d0abbbeef16310680a604f3c6aca2df810909",
@@ -206,11 +245,11 @@
         "viable": true
       }
     ],
-    "count": 40,
+    "count": 41,
     "crossings": {
-      "drop": 9,
+      "drop": 10,
       "ride": 0,
-      "walk": 89
+      "walk": 90
     },
     "hidden": []
   }
