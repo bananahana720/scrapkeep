@@ -6,7 +6,9 @@ extends Node3D
 
 const Surface := preload("res://src/presentation/character_surface.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
+const Crests := preload("res://src/presentation/pilot_crests.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const METAL := preload("res://assets/shaders/character_metal.gdshader")
 const DETAIL := preload("res://assets/textures/characters/craft_metal_d.webp")
@@ -16,10 +18,17 @@ const LOOK := "forged"
 const NODE_NAME := "CraftBall"
 const KITS := {
 	"pylon_engineer": "sable",
+	"remembered_cannon": "cannon",
 }
 # Values for character_eye.gdshader, by the same short name. What a row leaves out stays as the shader has it.
 const EYES := {
 	"sable": {"iris_pale": Color(1.0, 0.64, 0.14), "iris_deep": Color(0.50, 0.21, 0.04), "pupil_size": Vector2(0.35, 0.41), "iris_size": 0.76, "gaze": Vector2(0.0, 0.07)},
+	"cannon": {"iris_pale": Color(0.74, 1.0, 0.90), "iris_deep": Color(0.03, 0.34, 0.33), "eye_white": Color(0.05, 0.09, 0.10), "iris_size": 0.70, "pupil_size": Vector2(0.27, 0.27)},
+}
+# The far wall behind a pale pilot, by the same short name: colours for actor_ball_cutaway.gdshader, and how much of the
+# rolling paint still crosses it at speed (roll_glass.gdshader). The rim keeps all its colours. No row, no change.
+const WALLS := {
+	"cannon": {"lining": Color(0.055, 0.095, 0.17), "lining_frame": Color(0.17, 0.27, 0.36), "far_paint": 0.0},
 }
 const BALL := "res://assets/models/ball_%s.glb"
 const PILOT := "res://assets/models/pilot_%s_craft.glb"
@@ -52,6 +61,7 @@ var held_at := Vector3.INF
 var grips := Node3D.new()
 
 var _rolling: Node3D
+var _wall := {}
 var _outside: Array[ShaderMaterial] = []
 var _pilot: Array[ShaderMaterial] = []
 var _forged := {}
@@ -83,6 +93,7 @@ static func take_over(shell: Dictionary) -> Node3D:
 		if not _kept(view, pod):
 			_retire(view)
 	_retire(pod)
+	_paint_wall(shell.core, WALLS.get(KITS[shell.pilot], {}))
 	var ball: Node3D = pod.get_node_or_null(NODE_NAME)
 	if ball != null:
 		return ball
@@ -99,6 +110,7 @@ static func seat_pilot(pilot: String) -> Node3D:
 	var art := {}
 	for kind in ["fur_c", "fur_f", "gear_c", "gear_n", "gear_m"]:
 		art[kind] = load(ART % [stem, kind])
+	model.set_meta(Crests.HAND_BUILT_META, true)
 	Surface.dress(model, art, {"fur": lamps(), "gear": lamps(), "eye": lamps().merged(EYES.get(stem, {}))})
 	seat_in_shell(model)
 	for view in model.find_children("*", "MeshInstance3D", true, false):
@@ -124,6 +136,17 @@ static func lamps() -> Dictionary:
 	return {"lamp": LAMP, "lamp_at": (LAMP_AT - drop) / SEAT_SCALE, "front": FRONT_LAMP, "front_at": (FRONT_LAMP_AT - drop) / SEAT_SCALE}
 
 
+static func _paint_wall(core: Node3D, wall: Dictionary) -> void:
+	if wall.is_empty():
+		return
+	for view: MeshInstance3D in core.find_children("*", "MeshInstance3D", true, false) + ([core] if core is MeshInstance3D else []):
+		for i in view.get_surface_override_material_count():
+			var mat := view.get_active_material(i) as ShaderMaterial
+			if mat != null and mat.shader == BallLooks.CUTAWAY_SHADER_RES:
+				mat.set_shader_parameter("lining", wall.lining)
+				mat.set_shader_parameter("lining_frame", wall.lining_frame)
+
+
 static func _kept(view: Node, pod: Node) -> bool:
 	for path in [NODE_NAME, BallLooks.PILOT_NODE]:
 		var root := pod.get_node_or_null(path)
@@ -141,6 +164,7 @@ static func _retire(root: Node) -> void:
 
 func build(stem: String, core: Node3D) -> void:
 	_rolling = core
+	_wall = WALLS.get(stem, {})
 	_pod = get_parent() as Node3D
 	var model := (load(BALL % stem) as PackedScene).instantiate() as Node3D
 	add_child(model)
@@ -288,7 +312,10 @@ func forged(was: Material) -> Material:
 func _quiet_latecomers() -> void:
 	var mount := _rolling.get_parent() if is_instance_valid(_rolling) else null
 	if mount != null:
+		_paint_wall(_rolling, _wall)
 		for child in mount.get_children():
+			if child is RollGlass:
+				child.coat.set_shader_parameter("far_paint", _wall.get("far_paint", 1.0))
 			# On the choice card the seat hangs on the same node as the rolling shell.
 			if child != _rolling and child != _pod and not child.is_ancestor_of(_pod):
 				_carry(child)

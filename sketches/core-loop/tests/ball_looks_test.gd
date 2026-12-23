@@ -11,6 +11,9 @@ const PilotGlance := preload("res://src/presentation/pilot_glance.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const CraftBall := preload("res://src/presentation/craft_ball.gd")
+const Crests := preload("res://src/presentation/pilot_crests.gd")
+const RollGlass := preload("res://src/presentation/roll_glass.gd")
+const Signature := preload("res://src/presentation/pilot_signature.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The ball looks (ball_looks.gd, --ball-look): the switch is the cutaway by default, and a
@@ -283,6 +286,11 @@ func _crafted(painter: HeroAssets, shell: Dictionary, own: Dictionary, pilot: St
 	if not t.check("%s takes the seat" % pilot, not seated.is_empty()):
 		return
 	_eyes(seated.pilot, pilot)
+	if Crests.FITTINGS.has(pilot):
+		t.eq("%s, hand-built, wears no crest of the old model" % pilot, Crests.mount(seated.pilot, pilot).size(), 0)
+		var before := pod.get_child_count()
+		Signature.fit({"class": pilot, "pilot": seated.pilot, "pod": pod, "player": null}, {})
+		t.eq("%s, hand-built, gets no outriggers of the old model" % pilot, pod.get_child_count(), before)
 	# Godot takes "_loop" off a clip's name unless the model's import file says otherwise, and that file is easy to leave out of a commit.
 	var clips: Array = (seated.pilot as Node).find_children("*", "AnimationPlayer", true, false).filter(func(player): return player.has_animation("idle_loop"))
 	t.check("%s keeps the clip names of their model (nodes/use_name_suffixes=false, import file committed)" % pilot, not clips.is_empty())
@@ -302,6 +310,7 @@ func _crafted(painter: HeroAssets, shell: Dictionary, own: Dictionary, pilot: St
 				if mat == null or mat.shader != BallLooks.CUTAWAY_SHADER_RES:
 					plain.append("%s %d" % [view.name, i])
 		t.eq("%s, %s: every surface of the shell keeps the game's rolling paint" % [pilot, when], plain, [])
+		_wall(core, pilot, when)
 		var old: Array = _views(pod).filter(func(view):
 			return view.layers != 0 and not fittings.is_ancestor_of(view) and not (seated.pilot as Node).is_ancestor_of(view))
 		t.eq("%s, %s: nothing of the old level part draws" % [pilot, when], old.map(func(view): return view.name), [])
@@ -309,6 +318,21 @@ func _crafted(painter: HeroAssets, shell: Dictionary, own: Dictionary, pilot: St
 		t.eq("%s, %s: the fittings keep their materials" % [pilot, when], _pilot_surfaces(fittings), built)
 		t.eq("%s, %s: pilot and held gear keep their materials" % [pilot, when], _pilot_surfaces(seated.pilot), worn)
 	t.eq("no light node rides %s's shell" % pilot, pod.find_children("*", "Light3D", true, false).size(), 0)
+
+
+# A pilot's row can darken the far wall behind them. A misspelt value would leave it pale and say nothing.
+func _wall(core: Node3D, pilot: String, when: String) -> void:
+	var row: Dictionary = CraftBall.WALLS.get(CraftBall.KITS[pilot], {})
+	var known := (BallLooks.CUTAWAY_SHADER_RES.get_shader_uniform_list() + RollGlass.GLASS.get_shader_uniform_list()).map(func(one): return String(one.name))
+	for key: String in row:
+		t.check("the shell has a %s for %s to set" % [key, pilot], key in known)
+	for key: String in ["lining", "lining_frame"]:
+		if row.has(key):
+			var worn := {}
+			for view in _views(core):
+				for i in view.mesh.get_surface_count():
+					worn[(view.get_active_material(i) as ShaderMaterial).get_shader_parameter(key)] = true
+			t.eq("%s, %s: the whole far wall wears their %s" % [pilot, when, key], worn.keys(), [row[key]])
 
 
 # A misspelt value in a pilot's row would leave the eye as it was and say nothing.

@@ -42,6 +42,7 @@ MARKS = {"Lamp": LAMP_AT, "Tin1": (0.51, -0.225, -0.31), "Tin2": (0.44, -0.027, 
 
 LOOKS = {
     "sable": {"coat": "3f7a78", "trim": "ad8748", "hide": "6b3d22", "boom": "a8623a"},
+    "cannon": {"coat": "2d6650", "trim": "a5a398", "hide": "4c3626", "boom": "a3aaa2"},
 }
 
 

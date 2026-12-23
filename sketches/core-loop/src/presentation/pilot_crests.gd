@@ -17,8 +17,18 @@ const FITTINGS := {
 }
 
 
+# A pilot model with this mark is hand-built, head and shell fittings too: it wears no crest and no outriggers.
+const HAND_BUILT_META := "hand_built"
+
+
+static func hand_built(pilot: Node) -> bool:
+	return pilot.has_meta(HAND_BUILT_META)
+
+
 static func mount(pilot: Node3D, id: String) -> Array[Node3D]:
 	var parts: Array[Node3D] = []
+	if hand_built(pilot):
+		return parts
 	var rigs := pilot.find_children("*", "Skeleton3D", true, false)
 	var skeleton := rigs.front() as Skeleton3D if not rigs.is_empty() else null
 	if skeleton == null or skeleton.find_bone("head") < 0:
