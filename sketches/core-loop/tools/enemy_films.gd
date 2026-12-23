@@ -200,11 +200,11 @@ func _race() -> void:
 	_game.player.set_velocity_now(Vector3(0, 0, _speed))
 	_src.hold = {"move": Vector2(0.0, 1.0)}
 	var hit := 0
-	for i in 720:
+	for i in 900:
 		await process_frame
 		if _ram: hit = _steer_at_racer(hit)
 		if hit > 0 and _shot > hit + 180: break
-		if not _ram and i >= 480: break
+		if _game.player.shown_position().z > 430.0: break
 		if i % 15 == 0:
 			var p: Vector3 = _game.player.shown_position()
 			for race in get_nodes_in_group("camp_work"):

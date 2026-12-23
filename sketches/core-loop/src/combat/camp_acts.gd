@@ -179,7 +179,7 @@ const POSTS := {
 # `wide` from its middle works `aside` of it. `taken`: metres from `from` where
 # something else stands on that side.
 const LANES := {
-	"park_dam": [{"from": Vector2(128.0, -290.0), "to": Vector2(128.0, -155.0), "wide": 8.0, "aside": Vector2(10.0, 0.0), "taken": [[70.0, 84.0], [110.0, 126.0]]}],
+	"park_dam": [{"from": Vector2(128.0, -290.0), "to": Vector2(128.0, -155.0), "wide": 8.0, "aside": Vector2(8.0, 0.0), "taken": [[70.0, 84.0], [110.0, 126.0]]}],
 }
 # Everybody the act has no part for stands by and bobs.
 const BYSTANDER := [[0.0, 0, 0, 0, 0, 0, 0], [0.5, 0, 0, 0.12, 0, 0, 5], [1.0, 0, 0, 0, 0, 0, 0], [1.5, 0, 0, 0.12, 0, 0, -5], [2.0, 0, 0, 0, 0, 0, 0]]
