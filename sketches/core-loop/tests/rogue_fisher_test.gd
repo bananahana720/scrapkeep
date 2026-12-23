@@ -465,12 +465,23 @@ func _makes_room(hz: int) -> void:
 	_check(close.is_rallying() and Vector2(spot.x - rogue.global_position.x, spot.z - rogue.global_position.z).length() >= Rival.ELBOW_ROOM,
 		"%d Hz: whoever stands close is sent off to %.0f m" % [hz, Vector2(spot.x - rogue.global_position.x, spot.z - rogue.global_position.z).length()])
 	close.free()
-	var next := at + Vector3(50.0, 0.0, 0.0)
-	var there = game.ctx.spawner.spawn_enemy("chaser", next + Vector3(0.0, 0.0, 9.0))
+	var there = game.ctx.spawner.spawn_enemy("chaser", rogue.global_position + Vector3(0.0, 0.0, 50.0))
 	there.set_physics_process(false)
-	_check(rogue.is_crowded(next) and not there.is_rallying(), "%d Hz: whoever stands 50 m off stays there" % hz)
-	rogue._leap(next, 1.7)
-	_check(there.is_rallying(), "%d Hz: and goes once it comes down there next" % hz)
+	for _i in hz:
+		rogue.step_sim(1.0 / hz)
+	_check(not there.is_rallying(), "%d Hz: whoever stands 50 m off stays there" % hz)
+	rogue.begin_act(rogue.Act.LEAP)
+	var waited := 0
+	while not rogue.in_flight() and waited < hz * 3:
+		rogue.step_sim(1.0 / hz)
+		waited += 1
+	var next: Vector3 = rogue.goes_to
+	_check(next.is_finite(), "%d Hz: in the air it knows where it comes down" % hz)
+	there.global_position = game.ctx.terrain.drop_point(next.x, next.z + 9.0, 1.2)
+	_check(rogue.is_crowded(next), "%d Hz: somebody stands 9 m from there" % hz)
+	for _i in hz / 3:
+		rogue.step_sim(1.0 / hz)
+	_check(there.is_rallying(), "%d Hz: and goes before it lands" % hz)
 	there.free()
 	rogue.free()
 
