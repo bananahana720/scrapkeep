@@ -72,6 +72,7 @@ const SETTLES := 3.0
 # Worn cream paint says that the player can use it.
 const CREAM := Color("e8e2d5")
 const DROOP := SEATED + ARM_ABOVE_LIP - HANG * HANDLE_SIZE - Driver.REST_HEIGHT / SIZE
+const WaterBurst := preload("res://src/presentation/water_burst.gd")
 const NearLens := preload("res://src/combat/near_lens.gd")
 const GateView := preload("res://src/presentation/flume_gate_view.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
@@ -127,6 +128,7 @@ var _kick := KICK_TIME
 var _mark: Node3D
 var _gate: GateView
 var _flood := Flood.new()
+var _blast := WaterBurst.new()
 var _ring: MeshInstance3D
 var _away := 0.0
 var _creamed := false
@@ -310,6 +312,11 @@ func build(w) -> void:
 	_rig.scale = Vector3.ONE * SIZE
 	add_child(_rig)
 	add_child(_flood)
+	# Water is no part of the machine, so it does not go with it when the lens is near.
+	for sheet: MeshInstance3D in _blast.find_children("*", "MeshInstance3D", true, false):
+		sheet.set_meta(NearLens.OWN_RULE, true)
+	_blast.ground = w.terrain.height
+	add_child(_blast)
 	for node in [_lid, _frame, _arm]:
 		_rig.add_child(node)
 	_tower()
@@ -586,7 +593,7 @@ func _play(sound_id: String, at: Vector3, pitch := 1.0, volume_db := 3.0) -> voi
 func cue(event: String, driver) -> void:
 	match event:
 		"warn": _play("sluice_valve_warning", driver.pressure.strike, 0.7)
-		"burst": _play("boiler_burst", driver.pressure.strike)
+		"burst": _blast.burst(driver.pressure.strike, Pressure.RADIUS)
 		"vent":
 			_play("boiler_burst", _cap.global_position)
 			var pop := _cap.create_tween()
@@ -704,6 +711,7 @@ func break_span(phase: int, root: Node3D, live := 0) -> void:
 		lamp.material_override = _iron
 	_steam.hide()
 	_flood.hide()
+	_blast.clear()
 	if _mark != null:
 		_mark.hide()
 	var blow := _lid.create_tween()
