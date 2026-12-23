@@ -14,13 +14,15 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Events := preload("res://src/core/game_events.gd")
 const Run := preload("res://src/core/run_state.gd")
 
-# The floor of the drawing-board bowl, Fight.DISH. The starts recorded below were traced on it.
-const CENTRE := Vector3(0, -120, 350)
+# The middle of the caisson's bowl. The floor there and the curve are the layout's.
+const MIDDLE := Vector2(0, 350)
 
 var t := T.new("caisson_ride_test")
 var world := Node3D.new()
 var terrain
 var tubes := []
+var floor_at := Vector3.ZERO
+var curve := 0.0
 
 
 func _initialize() -> void:
@@ -34,6 +36,13 @@ func _run() -> void:
 	terrain = Terrain.new({"DEFS": Parks.DEFS.filter(func(d): return d["map"] == "park_sinkhole")})
 	terrain.build(world)
 	terrain.use(1)
+	floor_at = Vector3(MIDDLE.x, terrain.height(MIDDLE.x, MIDDLE.y), MIDDLE.y)
+	var bowl := Fight.dish(terrain, floor_at)
+	if not t.check("the layout draws a bowl at the caisson", bowl != Vector2.ZERO, str(bowl)):
+		quit(t.verdict())
+		return
+	curve = Fight.curve_of(bowl)
+	print("BOWL radius %.0f depth %.0f, floor in the middle %.2f" % [bowl.x, bowl.y, floor_at.y])
 	for row in terrain.map().contraptions:
 		if row.has("return_m"):
 			var tube := WaterTube.new()
@@ -216,18 +225,18 @@ func _ride(tube: WaterTube) -> void:
 			if ride.out < 0.0:
 				if way.leaves(previous, p):
 					ride.out = seconds
-					ride.meet = CENTRE + Vector3.UP * 11 + way.first.z * 6
-					ride.bottom = CENTRE + Vector3.UP * 4 + Vector3.BACK * 6
+					ride.meet = floor_at + Vector3.UP * 11 + way.first.z * 6
+					ride.bottom = floor_at + Vector3.UP * 4 + Vector3.BACK * 6
 				continue
 			if ride.land < 0.0:
 				if seconds - ride.out <= 0.55 + 1.0 / hz:
-					ride.high_goal = Fight.landing(CENTRE, p, ball.body().linear_velocity, false, Fight.curve_of(Fight.DISH))
-					ride.low_goal = Fight.landing(CENTRE, p, ball.body().linear_velocity, true, Fight.curve_of(Fight.DISH))
+					ride.high_goal = Fight.landing(floor_at, p, ball.body().linear_velocity, false, curve)
+					ride.low_goal = Fight.landing(floor_at, p, ball.body().linear_velocity, true, curve)
 				ride.meet = ride.meet.move_toward(ride.high_goal, Fight.STEP_SPEED / hz)
 				ride.bottom = ride.bottom.move_toward(ride.low_goal, Fight.STEP_SPEED / hz)
 				ride.near = minf(ride.near, p.distance_to(ride.meet))
 				ride.low = minf(ride.low, p.distance_to(ride.bottom))
-				ride.miss = minf(ride.miss, p.distance_to(CENTRE + Vector3.UP * 15.0))
+				ride.miss = minf(ride.miss, p.distance_to(floor_at + Vector3.UP * 15.0))
 				if p.y < -96.0 and ball.state.grounded:
 					ride.land = seconds
 					ride.touch = p
