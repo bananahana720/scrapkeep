@@ -130,7 +130,12 @@ func _dust() -> void:
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.use_custom_data = true
-	multi.mesh = QuadMesh.new()
+	var haze := ShaderMaterial.new()
+	haze.shader = load("res://assets/park/camp/camp_dust.gdshader")
+	haze.set_shader_parameter("home", ground.global_position)
+	var bank := QuadMesh.new()
+	bank.material = haze
+	multi.mesh = bank
 	multi.instance_count = BANKS
 	for k in BANKS:
 		var z := lerpf(18.0, -80.0, (k + rng.randf()) / BANKS)
@@ -139,13 +144,9 @@ func _dust() -> void:
 		var high := rng.randf_range(2.2, 4.4)
 		multi.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(wide, high, 1.0)), Vector3(x, ground.height(x, z) + high * 0.36, z)))
 		multi.set_instance_custom_data(k, Color(rng.randf(), 0.0, 0.0))
-	var haze := ShaderMaterial.new()
-	haze.shader = load("res://assets/park/camp/camp_dust.gdshader")
-	haze.set_shader_parameter("home", ground.global_position)
 	var view := MultiMeshInstance3D.new()
 	view.name = "Dust"
 	view.multimesh = multi
-	view.material_override = haze
 	view.custom_aabb = AABB(Vector3(-24.0, -2.0, -100.0), Vector3(48.0, 12.0, 130.0))
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(view)
