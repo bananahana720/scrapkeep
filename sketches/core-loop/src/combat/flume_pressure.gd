@@ -11,6 +11,11 @@ const ROLLS_EVERY := 7.5
 const REST := 1.5
 const RADIUS := 5.0
 const HEIGHT := 2.5
+# Whoever swings round on the line must not be asked to brake just when it is time to let go. The next mark waits until the
+# ball has been off the line this long, so a good throw is in the mouth by then. But a line is no shelter: once a mark is
+# due, one full circle, or this many seconds for a ball that hardly goes round, is the longest it waits.
+const OFF_LINE := 0.7
+const LONGEST := 6.0
 # The drum's floor is flat for 40 m around the pump. A mark ends where the wall begins.
 const FLOOR := 40.0 - RADIUS
 # Past this speed a mark no longer runs further ahead.
@@ -45,6 +50,11 @@ var _cool := 0.40
 var _rest := 0.0
 var _met := false
 var _laid := false
+var _due := false
+var _off_line := INF
+var _circled := 0.0
+var _waited := 0.0
+var _last_at := Vector2.ZERO
 var _floor := HotFloor.new()
 var _opening := Vector3.ZERO
 var _way := Vector3.ZERO
@@ -72,14 +82,17 @@ func change(next_surge) -> void:
 		_cool = 0.40
 	_rest = REST
 	surge = next_surge
+	_wait_anew()
 
 
 # Water bursts up through one round piece of floor. The mark is laid once and never moves again. The next one waits
-# until the player can see the ball: `seen` is false while something hides it.
-func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool, seen := true) -> bool:
+# until the player can see the ball: `seen` is false while something hides it. `circling` says that the ball is on the line
+# and goes round the way that winds; then the next one waits too.
+func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool, seen := true, circling := false) -> bool:
 	spray = maxf(0.0, spray - dt)
 	_rest -= dt
 	_follow(dt, v)
+	var held := _holds_back(dt, ball, circling)
 	if warning > 0.0:
 		warning = maxf(0.0, warning - dt)
 		if warning > 0.0:
@@ -93,7 +106,11 @@ func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: boo
 		return false
 	_cool -= dt
 	var longer := ROLLS_EVERY - EVERY if phase == 1 and not swinging and _laid else 0.0
-	if _cool <= -longer and _rest <= 0.0 and seen:
+	_due = _due or _cool <= -longer
+	if _due and held:
+		# The place meant for the entrance is past by the time the swing is over.
+		_opening = Vector3.ZERO
+	elif _due and _rest <= 0.0 and seen:
 		var aim := ball - origin
 		if not _opening.is_zero_approx():
 			aim = _opening
@@ -106,7 +123,25 @@ func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: boo
 		warning = WARN
 		_cool = EVERY - WARN
 		_laid = true
+		_wait_anew()
 	return false
+
+
+func _wait_anew() -> void:
+	_due = false
+	_circled = 0.0
+	_waited = 0.0
+
+
+# Whether the swing holds the next mark back.
+func _holds_back(dt: float, ball: Vector3, circling: bool) -> bool:
+	var at := Vector2(ball.x - origin.x, ball.z - origin.z)
+	_off_line = 0.0 if circling else _off_line + dt
+	if _due:
+		_circled += absf(_last_at.angle_to(at))
+		_waited += dt
+	_last_at = at
+	return _off_line < OFF_LINE and _circled < TAU and _waited < LONGEST
 
 
 # How the ball's way over the floor bends, as a yaw.

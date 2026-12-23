@@ -69,8 +69,12 @@ func _let_go(from: float, speed: float, side: float, far: float, wait: float) ->
 	var sign_at := -1
 	var let := -1
 	var beside := INF
+	var marks := 0
+	var warned := 0.0
 	for tick in hz * 9:
 		await _frames(1)
+		marks += int(warned == 0.0 and driver.pressure.warning > 0.0 and (let < 0 or tick < let + hz * 0.5))
+		warned = driver.pressure.warning
 		game.run.hp = game.run.max_hp
 		var v: Vector3 = p.planar_velocity()
 		if v.length() > 3.0:
@@ -90,4 +94,5 @@ func _let_go(from: float, speed: float, side: float, far: float, wait: float) ->
 	print("  %s: the sign comes after %.1f s, let go after %.1f s" % [case, float(sign_at) / hz, float(let) / hz])
 	t.check(case + ": the sign comes", sign_at >= 0)
 	t.eq(case + ": the ball flies in", w.posture_model().chunks, 2)
+	t.eq(case + ": no mark begins on the way", marks, 0)
 	t.check(case + ": and not by a hair", beside < INSIDE, "%.1f m beside the middle" % beside)

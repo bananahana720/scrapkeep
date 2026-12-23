@@ -1,5 +1,6 @@
 extends SceneTree
 
+# PLANT --plant-marks-on-the-swing -> [no mark begins on the swing, nor right after it]
 const T := preload("res://tests/support/t.gd")
 const Swing := preload("res://src/combat/flume_swing.gd")
 const Activities := preload("res://src/world/activities.gd")
@@ -17,6 +18,7 @@ func _initialize() -> void:
 		_entrance(hz)
 		_rest(hz)
 		_beat_of_marks(hz)
+		_swing_without_marks(hz)
 		_pressure(hz)
 		_clear_water(hz)
 		_help(hz)
@@ -239,12 +241,6 @@ func _beat_of_marks(hz: int) -> void:
 			t.check(case + ": lays marks", laid.size() >= 3)
 			for n in laid.size() - 1:
 				t.near(case + ": mark to mark", laid[n + 1] - laid[n], every, 2.01 * dt)
-	# Whoever catches the wheel after a long roll meets a mark on the swing at once, not seconds later.
-	var caught := Pressure.new()
-	for i in hz * 5:
-		caught.step_strike(dt, 1, aside, Vector3.ZERO, false)
-	caught.step_strike(dt, 1, aside, Vector3.ZERO, true)
-	t.near("%d Hz: the first swing has its mark" % hz, caught.warning, Pressure.WARN, 0.0001)
 	var p := Pressure.new()
 	for i in hz * 4:
 		p.step_strike(dt, 2, aside, Vector3.ZERO, false, false)
@@ -256,6 +252,42 @@ func _beat_of_marks(hz: int) -> void:
 		p.step_strike(dt, 2, aside, Vector3.ZERO, false, false)
 		burst = burst or p.spray > 0.0
 	t.check("a mark already laid goes on", burst)
+
+
+# When the next mark begins for a ball that circles at `speed` from the start and is off the line after `off` seconds.
+# A mark is due 0.4 s in.
+func _next_mark(hz: int, phase: int, speed: float, off: float, first := 0.0) -> float:
+	var dt := 1.0 / hz
+	var p := Pressure.new()
+	for i in roundi(first * hz):
+		p.step_strike(dt, phase, Vector3.RIGHT * 14.0, Vector3.ZERO, false)
+	var laid := p.warning > 0.0
+	for i in hz * 12:
+		var out := Vector3.RIGHT.rotated(Vector3.UP, i * dt * speed / 14.0)
+		var on_line := i * dt < off
+		var circling := on_line and not OS.get_cmdline_user_args().has("--plant-marks-on-the-swing")
+		var before := p.warning
+		p.step_strike(dt, phase, out * 14.0, Vector3.UP.cross(out) * speed, on_line, true, circling)
+		if laid and p.spray > 0.0:
+			return i * dt
+		if not laid and before == 0.0 and p.warning > 0.0:
+			t.near("%d Hz: the mark that waited warns in full" % hz, p.warning, Pressure.WARN, 0.0001)
+			return i * dt
+	return INF
+
+
+# Going round on the line and letting go is one thing to do at a time: no mark begins until it is over. But the line is no
+# shelter, and a mark that is already there runs on.
+func _swing_without_marks(hz: int) -> void:
+	for phase in [1, 2, 3]:
+		# All of these are over before the ball has gone round once.
+		for off: float in [1.0, 2.5, 3.5]:
+			var began := _next_mark(hz, phase, 21.0, off)
+			t.check("no mark begins on the swing, nor right after it", began >= off + Pressure.OFF_LINE - 1.01 / hz, "%d Hz, round %d: let go after %.1f s, mark after %.2f s" % [hz, phase, off, began])
+			t.check("then it comes at once", began <= off + Pressure.OFF_LINE + 2.01 / hz, "%d Hz, round %d: let go after %.1f s, mark after %.2f s" % [hz, phase, off, began])
+		t.near("%d Hz, round %d: who stays on the line has it after one circle" % [hz, phase], _next_mark(hz, phase, 21.0, INF), 0.4 + TAU * 14.0 / 21.0, 2.01 / hz)
+		t.near("%d Hz, round %d: who just hangs there has it too" % [hz, phase], _next_mark(hz, phase, 1.0, INF), 0.4 + Pressure.LONGEST, 2.01 / hz)
+		t.near("%d Hz, round %d: a mark from before the catch runs on" % [hz, phase], _next_mark(hz, phase, 21.0, INF, 0.8), Pressure.WARN - 0.4, 2.01 / hz)
 
 
 func _pressure(hz: int) -> void:

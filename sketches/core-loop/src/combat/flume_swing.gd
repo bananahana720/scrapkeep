@@ -2,7 +2,7 @@ extends RefCounted
 
 # The pawl keeps the lift between pulls. Only the last tooth can open the cap, and only once its horn stands in place.
 const TURN := PI / 2.0
-# In the first round the cap needs three times the way, so the ball meets a mark and the player sees the cap follow the turn.
+# In the first round the cap needs three times the way, so the player sees the cap follow the turn.
 const FIRST_TURN := PI * 1.5
 const MIN_ACROSS := 8.0
 const SLACK := 0.4
