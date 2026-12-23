@@ -1,3 +1,4 @@
+# PLANT --plant-shake -> [two about equally near: the lamp stays with one]
 extends SceneTree
 # smoke: solo timeout=300s
 
@@ -10,6 +11,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const T := preload("res://tests/support/t.gd")
+const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 var _t := T.new("stage_locks_test")
@@ -128,6 +130,32 @@ func _stops(game) -> void:
 	_t.check("back on the apron the crew may land", locks.crew_stop(apron))
 
 
+# Two of the crew about equally near: the lamp stays with one, and leaves it for one that is clearly nearer.
+func _lamp_keeps_its_machine(game, crew: Array) -> void:
+	if not _t.check("the first wave has two machines to choose from", crew.size() > 1):
+		return
+	var ball: Vector3 = game.player.shown_position()
+	var stood: Array = crew.map(func(enemy): return enemy.global_position)
+	for i in crew.size():
+		crew[i].global_position = ball + Vector3(60.0 + i, 0.0, 0.0)
+	var marks = game.hud.edge_markers
+	var changes := 0
+	var last = null
+	var shake := 9.0 if "--plant-shake" in OS.get_cmdline_user_args() else 1.0
+	for i in 60:
+		crew[0].global_position = ball + Vector3(12.0 + (shake if i % 2 == 0 else -shake), 0.0, 0.0)
+		crew[1].global_position = ball - Vector3(12.0, 0.0, 0.0)
+		var side: bool = marks.targets()[0].at.x > ball.x
+		changes += int(last != null and side != last)
+		last = side
+	_t.eq("two about equally near: the lamp stays with one", changes, 0)
+	var other: Node3D = crew[1] if last else crew[0]
+	other.global_position = ball + (other.global_position - ball) * 0.5
+	_t.check("one clearly nearer takes the lamp", (marks.targets()[0].at.x > ball.x) != last)
+	for i in crew.size():
+		crew[i].global_position = stood[i]
+
+
 func _lock() -> void:
 	var game = await _game()
 	var locks = game.flow.gate
@@ -153,8 +181,11 @@ func _lock() -> void:
 	# PF-39 (w37 film 020-022): the row gave no count and nothing pointed at the crew. The plate's
 	# bar fills as the crew goes down, over every wave, and the one edge marker is the crew member nearest.
 	var held: Array = game.hud.edge_markers.targets()
-	_t.check("the only edge marker points at the crew member nearest",
-		held.size() == 1 and held[0]["at"] == locks.yard_crew(game.player.shown_position()).global_position and locks.yard_crew(game.player.shown_position()) in crew, str(held))
+	var ball: Vector3 = game.player.shown_position()
+	var led: Array = crew.filter(func(enemy): return held.size() == 1 and enemy.global_position == held[0]["at"])
+	_t.check("the only edge marker points at the crew member nearest, give or take a few metres",
+		led.size() == 1 and led[0].global_position.distance_to(ball) <= locks.yard_crew(ball).global_position.distance_to(ball) + EdgeMarkers.CREW_GAIN_M, str(held))
+	_lamp_keeps_its_machine(game, crew)
 	_t.eq("the yard row's bar starts empty", game.hud.objective_reading()["progress"], 0.0)
 	var crew_total := 0
 	for wave in waves:

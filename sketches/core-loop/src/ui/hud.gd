@@ -1248,6 +1248,11 @@ func _seat_boss_plate() -> void:
 		boss_plate = null
 
 
+# A Warden's or a boss's bar stands on the screen.
+func boss_bar_up() -> bool:
+	return boss_plate != null and not boss_plate.rogue() and boss_plate.active() and boss_plate.in_mind()
+
+
 func _on_rogue_changed() -> void:
 	if boss_plate == null or boss_plate.rogue():
 		_seat_boss_plate()
@@ -2289,6 +2294,7 @@ func _process(delta: float) -> void:
 		edge_markers.foe_open = boss_spot.open()
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()
+		edge_markers.corner_rects.assign([_rect_of(_health), _rect_of(ability_bar)])
 		var signs: Array[Rect2] = []
 		for panel in corner_rects():
 			signs.append(panel.rect)
