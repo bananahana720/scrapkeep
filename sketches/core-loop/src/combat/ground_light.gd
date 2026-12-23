@@ -19,6 +19,8 @@ const SHOVE := 4
 const RING_FRONT := 5
 const SWEEP := 6
 const DASHED := 7
+# An area that fills from its outer edge inwards and grows brighter until it strikes.
+const GATHER := 8
 
 const EDGE_M := 0.2
 # How far under and over the sampled ground a surface still takes the light.
@@ -140,7 +142,7 @@ static func kind_of(d: Dictionary) -> int:
 	if d["form"] == "lane":
 		# A body comes down the street, or everything in it is hit at once.
 		return SHOVE if Threat.travels(d) else LANE
-	return AREA
+	return GATHER if d.has("gathers") else AREA
 
 
 # Draw the zone `d`. `ground` answers the height under a point; without it the zone is taken as
