@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dufktj0e1utgc"
-path="res://.godot/imported/sable_gear_n.webp-6b3143df89a745fec57fd51111ed8044.ctex"
+path.bptc="res://.godot/imported/sable_gear_n.webp-6b3143df89a745fec57fd51111ed8044.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/characters/sable_gear_n.webp"
-dest_files=["res://.godot/imported/sable_gear_n.webp-6b3143df89a745fec57fd51111ed8044.ctex"]
+dest_files=["res://.godot/imported/sable_gear_n.webp-6b3143df89a745fec57fd51111ed8044.bptc.ctex"]
 
 [params]
 

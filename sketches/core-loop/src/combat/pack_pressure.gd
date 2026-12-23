@@ -249,7 +249,7 @@ static func is_harpooned_by(enemy: Node, player) -> bool:
 	var kit = player.get("kit")
 	if kit == null:
 		return false
-	return bool(kit.hooked) and bool(kit.on_body) and kit.anchor_body == enemy
+	return kit.get("hooked") == true and kit.get("on_body") == true and kit.get("anchor_body") == enemy
 
 
 static func is_winching_enemy(enemy: Node, player) -> bool:
