@@ -679,7 +679,13 @@ func open_for_line(urgent: bool, in_fight := false, past_marks := false) -> bool
 		return false
 	var opening = _game.get("opening")
 	return _game.flow.in_play() and not _waits(urgent or (in_fight and not past_marks)) and not _reading() and not (opening != null and opening.live) \
-		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
+		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0 and not _card_waiting())
+
+
+# A find card that has asked for the screen has it before the next line does.
+func _card_waiting() -> bool:
+	var busy = _game.ctx.get("screen_busy") if _game != null and _game.get("ctx") != null else null
+	return busy != null and busy.has_method("card_waiting") and busy.card_waiting()
 
 
 func say_line(speaker: String, words: String, urgent := false, through_fight := false) -> void:
@@ -772,7 +778,7 @@ func _call_may_speak(urgent := false, through_fight := false) -> bool:
 	if opening != null and opening.live:
 		return false
 	# Danger goes before a line that only waits its turn.
-	return not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0)
+	return not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0 and not _card_waiting())
 
 
 func _deliver_call(row: Dictionary) -> void:
