@@ -98,8 +98,6 @@ var home := Vector3.ZERO
 var mount_velocity := Vector3.ZERO
 var shrugs := 0
 var harpoon_anchor := false
-# The attack row of the blow that lands, when a fight has blows of its own.
-var landed_attack := ""
 
 var _pulse_clock := 0.0
 var _lost_peak := 0
