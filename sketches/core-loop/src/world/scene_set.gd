@@ -104,6 +104,12 @@ static func rows_of(map_id: String) -> Array:
 	return JSON.parse_string(FileAccess.get_file_as_string(path)).get("set_rows", [])
 
 
+# Where scattered scenery has to stay away, because a boulder in front would hide what a place has to show.
+static func clear_ground(map_id: String) -> Array:
+	return rows_of(map_id).filter(func(row: Dictionary) -> bool: return row.has("clear_m")).map(func(row: Dictionary) -> Dictionary:
+		return {"at": Vector2(row["at"][0], row["at"][1]), "radius": float(row["clear_m"])})
+
+
 # hands: player, ground(x, z) -> y, gravity, and in a drawn game dust(at, half, kind, dir, speed) and sfx(id, at, db, pitch).
 func setup(row: Dictionary, hands: Dictionary) -> void:
 	name = "SceneSet_" + String(row["id"])

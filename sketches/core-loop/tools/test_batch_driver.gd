@@ -2,9 +2,11 @@ extends RefCounted
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const FrameArrivals := preload("res://src/dev/frame_arrivals.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
+const CampWishes := preload("res://src/core/camp_wishes.gd")
 const Game := preload("res://src/game.gd")
 const CoreFlashGuard := preload("res://src/core/flash_guard.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -41,10 +43,12 @@ const ParkProps := preload("res://src/presentation/park_props.gd")
 const LitterKits := preload("res://src/presentation/litter_kits.gd")
 const ParkScenes := preload("res://src/presentation/park_scenes.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const IconShapes := preload("res://src/core/icon_shapes.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
+const Keycap := preload("res://src/ui/keycap.gd")
 const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -97,6 +101,7 @@ const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const PreviewStage := preload("res://src/ui/preview_stage.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const StopWarning := preload("res://src/presentation/stop_warning.gd")
 const SideStep := preload("res://src/combat/side_step.gd")
 const EventFamilies := preload("res://src/world/events/families.gd")
 const Consumables := preload("res://src/build/consumables.gd")
@@ -266,9 +271,11 @@ func _reset() -> void:
 	Engine.physics_ticks_per_second = physics_ticks
 	Engine.max_physics_steps_per_frame = max_steps
 	Engine.max_fps = max_fps
+	FrameArrivals.reset_for_tests()
 	ParkDefs.reset()
 	ChallengeDials.reset()
 	BuffLedger.reset_for_tests()
+	CampWishes.reset_for_tests()
 	Game.set_motion_statics(false)
 	CoreFlashGuard.reset_for_tests()
 	FlashGuard.on = false
@@ -281,6 +288,8 @@ func _reset() -> void:
 	UiDraw.reset_for_tests()
 	Parts.reset_for_tests()
 	WarningBound.reset_for_tests()
+	GroundLight.reset_for_tests()
+	StopWarning.reset_for_tests()
 	DigScenery.reset_for_tests()
 	ArenaWakingDress.reset_for_tests()
 	DigFx.reset_for_tests()
@@ -384,6 +393,7 @@ func _reset() -> void:
 	ControlsDiagram.CONTROLS = ControlsDiagram.controls()
 	_clear_dir("user://test-%d" % OS.get_process_id())
 	Glyphs.device = "kbm"
+	Keycap.witness = Callable()
 	SettingsPages.last_page = 0
 	StageLocks.active = true
 	EnemyMotion.headless_idle = false

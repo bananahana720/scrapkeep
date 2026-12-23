@@ -4,6 +4,7 @@ const Count := preload("res://src/combat/dam_count.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const Hitscan := preload("res://src/combat/hitscan.gd")
 const CORE_RADIUS := 4.6
 const TIMBER_TIME := 1.2
 const TIMBER_SCRAP := 12
@@ -75,6 +76,11 @@ func install(w) -> void:
 	# At the outside doors the beacon circle starts halfway up the ride.
 	# Wake at the run-up so the first visible sheet already supports a roll.
 	w.set_meta("engage_radius", 82.0)
+	# Its name and the line on it need their time before that: it is announced from this far off,
+	# to a faster ball from as far as these seconds before the fight take it, up to the limit.
+	w.set_meta("sight_radius", 150.0)
+	w.set_meta("sight_seconds", 4.5)
+	w.set_meta("sight_limit", 200.0)
 	# The beacon stands between the yard and the gates, right in front of its face.
 	w.set_meta("hides_beacon", true)
 	# An open crew job in the yard does not keep it asleep before a ball that looks at it.
@@ -97,6 +103,21 @@ func in_sight_of(w, ball: Vector3) -> bool:
 	if absf(ball.x - w.home.x) > YARD_WIDE or ball.y - w.terrain.height(ball.x, ball.z) > YARD_LOW:
 		return false
 	return _in_picture(w)
+
+
+# Announced only to a camera that has the drum in its picture and nothing solid before it.
+func in_plain_view(w) -> bool:
+	var camera: Camera3D = w.get_viewport().get_camera_3d()
+	if camera == null:
+		return true
+	var eye := camera.global_position
+	var drum: Vector3 = w.family_point_at()
+	# This far off the drum is drawn where it hangs, so looking over or under it counts as well.
+	if not camera.is_position_in_frustum(drum):
+		return false
+	# Up to its near side: the gates it hangs before are solid too.
+	var ray := PhysicsRayQueryParameters3D.create(eye, drum + drum.direction_to(eye) * CORE_RADIUS, Hitscan.WORLD)
+	return w.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
 # Only the direction counts: the drum drawn at the gates sinks or rises until the picture holds it.

@@ -45,6 +45,9 @@ const W1_PBR_SETS := {
 	"canal_timber": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(2.06, 2.02, 1.86)},
 	# The same planks for timbers that lie, the grain along them.
 	"canal_beam": {"tex": "timber_beam", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(2.06, 2.02, 1.86), "grain": "horizontal"},
+	# Painted boards. The wood itself is dark brown and would turn any paint brown, so the tint lifts its average to a warm white.
+	"whitewash": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.92, "metallic": 0.0, "tint": Color(2.33, 2.80, 3.12)},
+	"whitewash_beam": {"tex": "timber_beam", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.92, "metallic": 0.0, "tint": Color(2.33, 2.80, 3.12), "grain": "horizontal"},
 }
 # The sets whose pieces are masonry or curb: they take the poured concrete, whose vertex colour keeps their paint.
 const W1_POURED_KINDS := ["dam_concrete", "dam_landmark", "concrete", "canyon_curb"]
@@ -56,6 +59,7 @@ const SANDSTONE := preload("res://assets/park/spillway_wall.tres")
 const CHANNEL := preload("res://assets/park/spillway_channel.tres")
 const LINER := preload("res://assets/park/spillway_chute_liner.tres")
 const CONDUIT := preload("res://assets/park/spillway_conduit.tres")
+const CRIB := preload("res://assets/park/crib_timber.tres")
 const GALLERY := preload("res://assets/park/spillway_gallery.tres")
 const FOUNDRY := preload("res://assets/park/spillway_foundry.tres")
 const PAINTED_DECK := preload("res://assets/park/spillway_painted_deck.tres")
@@ -148,9 +152,9 @@ const EXPOSED_FACES := {
 	"gap_work_deck": CONDUIT,
 	"surge_pylon_28": POURED,
 	"surge_pylon_48": POURED,
-	"crib_pier_28x28x6": CONDUIT,
-	"crib_pier_24x18x6": CONDUIT,
-	"crib_pier_20x28x6": CONDUIT,
+	"crib_pier_28x28x6": CRIB,
+	"crib_pier_24x18x6": CRIB,
+	"crib_pier_20x28x6": CRIB,
 	"crib_pier_12x28x6": CONDUIT,
 	"crib_pier_24x28x20": CONDUIT,
 	"crib_wall_60x24x6": CONDUIT,

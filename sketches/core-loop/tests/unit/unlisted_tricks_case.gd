@@ -3,12 +3,15 @@ extends RefCounted
 const Codex := preload("res://src/core/codex.gd")
 const CombatCodex := preload("res://src/combat/codex_entries.gd")
 const BossCodex := preload("res://src/boss/codex_entries.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A trick no fight allows, or none reports yet, is no goal for a player who lacks it, and stays with a
-# player who has it. Read from a codex file as an old save holds it.
+# player who has it. Read from a codex file as an old save holds it. A trick on a machine that no park
+# sends out is left out the same way, and nothing else is.
 # PLANT --plant-listed-trick -> [a player without them is not shown the unlisted tricks]
+# PLANT --plant-lost-page -> [nothing else is left out]
 
 
 func run(t) -> void:
@@ -20,7 +23,11 @@ func run(t) -> void:
 	if T.plant_active("--plant-listed-trick"):
 		shown.append(unlisted[0])
 	t.check("a player without them is not shown the unlisted tricks", not unlisted.any(func(id): return id in shown), str(shown.size()))
-	t.eq("the rest of the list is whole", shown.size(), ids.size() - unlisted.size())
+	if T.plant_active("--plant-lost-page"):
+		shown.erase("counter_ram")
+	var homeless: Array = ids.filter(func(id): return PackMuster.homeless(String(CombatCodex.DETECTORS.get(id, {}).get("kind", ""))))
+	t.eq("nothing else is left out", ids.filter(func(id): return not id in shown and not id in unlisted and not id in homeless), [])
+	t.eq("and all of those are", homeless.filter(func(id): return id in shown), [])
 	fresh.free()
 	var all_the_rest = _codex(shown)
 	t.eq("the page can be filled without them", all_the_rest.completion("enemy"), 1.0)

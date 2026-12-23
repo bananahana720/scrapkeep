@@ -11,6 +11,7 @@ const ICON_SIZE := 0.52
 const READ_STATES := {"resisted": "dented", "weak": "zzapped"}
 const CODEX_OF := {"plated": "armour_plated", "wet": "armour_wet"}
 const BADGE_SHADER := preload("res://assets/shaders/actor_armour_badge.gdshader")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 
 var ctx
 var fx
@@ -72,7 +73,7 @@ func _on_spawned(enemy: Node3D, _kind: String) -> void:
 
 
 func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
-	if not is_instance_valid(enemy) or not enemy.has_meta("armour_read"):
+	if not is_instance_valid(enemy) or not enemy.has_meta("armour_read") or DullHit.futile(ctx, enemy):
 		return
 	var read := String(enemy.get_meta("armour_read"))
 	var armour := DamageFamilies.armour_of(enemy)

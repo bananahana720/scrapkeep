@@ -8,14 +8,13 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 # One thing to read at a time (moss_bubble.gd _tick_turn): the stage's hello and the Warden's
 # line give the screen to a comic beat's words and take their turn again when the beat has been
-# read. A Warden whose name card introduces them gets no written line as well: it is only
-# spoken. A boss's own line comes when the card has gone.
+# read. The line on a Warden or a boss comes when their name card has gone, never beside it.
 #
 #   W0     the cards hear a sighting before the bubble does, so the reveal card is already
 #          reading when the bubble asks
 #   W1-W3  by the game's real sighting: the flume Warden's reveal card comes up over the crew's
 #          hello; the hello goes down and takes its turn when the card has gone, and the
-#          Warden's line is never written under or after it
+#          Warden's line follows it
 #   W4-W5  a written Warden's line that is up when a beat starts goes down and comes back whole
 #   W6-W7  it waits behind any card that takes the screen, and a shot ends it there
 #   H1-H2  a hello never starts under a beat
@@ -30,6 +29,7 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 #   B1     a boss's name card introduces them: no written line beside it, and the line after it
 #   B2     an intro waits behind a hello that is waiting its own turn
 
+# PLANT --plant-no-line -> [W3b the Warden's line follows the hello]
 # PLANT --plant-no-shot -> [W7 a shot under the title ends it]
 # PLANT --plant-hello-dropped -> [H11 and comes back when the title has gone]
 
@@ -138,12 +138,11 @@ func _wardens_line() -> void:
 	_beat.stop_all()
 	_bubble._process(DT)
 	_t.check("W3 the card gone, the hello is back at its line", _bubble.visible and _bubble.text == hello, "bubble '%s'" % _bubble.text)
+	if T.plant_active("--plant-no-line"):
+		_bubble.stand_down()
 	for i in _bubble._exchange.size():
 		_press("cl_interact")
-	_t.check("W3b the card introduced the Warden: no written line follows the hello", not line.is_empty() and not _bubble.visible,
-		"bubble '%s'" % _bubble.text)
-	_write_wardens_line()
-	_t.check("with no name card the Warden's line is written", _showing(line), "bubble '%s'" % _bubble.text)
+	_t.check("W3b the Warden's line follows the hello", _showing(line), "bubble '%s'" % _bubble.text)
 	_t.check("the beat stands in for any card", _beat.play(BEAT) and _game.presentation.reading())
 	_bubble._process(DT)
 	_t.check("W4 a Warden's line that is up when a beat starts goes down and waits", not _bubble.visible and _bubble._intro_queue.size() == 1,

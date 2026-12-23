@@ -34,6 +34,8 @@ const INTRO_HOLD := 4.0
 # A line on a boss or a Warden belongs to the meeting. One that has waited longer than this is
 # dropped unread, and the retry brings it.
 const INTRO_FRESH_S := 12.0
+# A Warden's line is not begun with less than this left before his fight takes it away.
+const INTRO_READ_S := 2.0
 # The boss's title comes up in the arena's first frames, and his line leaves it the screen.
 const DOOR_S := 0.1
 const KEEP_CLEAR_GROUP := "speech_keep_clear"
@@ -82,8 +84,6 @@ var _exchange_held := false
 var _zones_played := {}
 var _acts_played := {}
 var _intros_played := {}
-# Heard under a name card and never written.
-var _intros_heard := {}
 # The boss's announced attack has this long to run.
 var _attack_s := 0.0
 var _intro_queue: Array = []
@@ -194,7 +194,6 @@ func _on_run_started(_class_id: String) -> void:
 	_zones_played.clear()
 	_acts_played.clear()
 	_intros_played.clear()
-	_intros_heard.clear()
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
@@ -275,10 +274,6 @@ func _queue_intro(zone: String, warden: bool) -> void:
 	if _hushed():
 		return
 	var key := "%s/%s" % [zone, "warden" if warden else "boss"]
-	var presentation = _game.get("presentation")
-	var carded: bool = warden and presentation != null and presentation.introducing(true)
-	if carded and _intros_heard.has(key):
-		return
 	if _intros_played.has(key) or _intro_queue.any(func(queued): return queued["intro_key"] == key):
 		return
 	var pilot: String = _game.run.class_id()
@@ -308,9 +303,6 @@ func _queue_intro(zone: String, warden: bool) -> void:
 	if not chosen.is_empty():
 		var entry := chosen.duplicate()
 		entry["intro_key"] = key
-		# A name card is introducing the Warden, so the crew's line is only spoken. A retry brings no
-		# card, and it is written then. A boss's line waits for the card to go and is written after it.
-		entry["carded"] = carded
 		_intro_queue.append(entry)
 	_flush_intro()
 
@@ -407,14 +399,12 @@ func _close_up() -> bool:
 func _flush_intro() -> void:
 	if _intro_queue.is_empty() or get_tree().paused:
 		return
-	if _intro_queue[0].get("carded", false):
-		var carded: Dictionary = _intro_queue.pop_front()
-		_intros_heard[String(carded["intro_key"])] = true
-		_voice(LoreRows.world_voice_of(carded), LoreRows.spoken(carded))
-		return
 	if not _exchange.is_empty() or _hello_due > 0 or _waits() or _intro_held():
 		return
-	if _yields(_intro_queue[0]) and _reading():
+	# The name card goes first, also one that still waits its own turn.
+	if _yields(_intro_queue[0]) and (_reading() or _game.get("presentation") != null and _game.presentation.introducing(true)):
+		return
+	if _yields(_intro_queue[0]) and _game.flow.warden_fight_in() < INTRO_READ_S:
 		return
 	if not _yields(_intro_queue[0]) and (_attack_s > 0.0 or float(_intro_queue[0].get("waited", 0.0)) < DOOR_S):
 		return
@@ -450,7 +440,7 @@ func _no_intro_due() -> bool:
 
 func _age_intro(delta: float) -> void:
 	var row: Dictionary = _intro_queue[0]
-	if get_tree().paused or _yields(row) and not row.get("aside", false):
+	if get_tree().paused:
 		return
 	row["waited"] = float(row.get("waited", 0.0)) + delta
 	if row["waited"] > INTRO_FRESH_S:
@@ -461,8 +451,11 @@ func _yields(row: Dictionary) -> bool:
 	return row.get("subject", "") == "warden"
 
 
-func _end_intro() -> void:
+# A line cut off by anything but the player has not been read, and the retry writes it again.
+func _end_intro(read := false) -> void:
 	_intro_queue.clear()
+	if _intro_showing and not read:
+		_intros_played.erase(String(_intro_row["intro_key"]))
 	_intro_row = {}
 	if _intro_showing:
 		_intro_showing = false
@@ -513,7 +506,7 @@ func _exchange_input(event: InputEvent) -> void:
 		if event.is_action_pressed("cl_interact") or event.is_action_pressed("cl_fire") or event.is_action_pressed("cl_harpoon"):
 			if event.is_action_pressed("cl_interact"):
 				_took_interact = Engine.get_physics_frames()
-			_end_intro()
+			_end_intro(true)
 		return
 	if _exchange.is_empty():
 		return
@@ -991,7 +984,7 @@ func _seat_caller(who: String, line: String, voice_s: float) -> String:
 		_tile.clear()
 	_lead = PLATE_LEAD if named else 0.0
 	_head = PLATE_HEAD if named else 0.0
-	return line.trim_prefix(shown + ": ") if named else line
+	return LoreRows.spoken({"text": line}) if named else line
 
 
 func caller() -> String:

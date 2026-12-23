@@ -64,6 +64,8 @@ var _ingredients: Array = []
 var _glyph_color := Palette.LEDGER_CREAM
 var _pictures: Array[String] = []
 var _started_ms := -1
+var _hushed_ms := 0
+var _quiet := false
 var _panel: PanelContainer
 var _icon: TextureRect
 var _kicker: Label
@@ -217,6 +219,10 @@ func showing() -> bool:
 	return _started_ms >= 0
 
 
+func quiet(on: bool) -> void:
+	_quiet = on
+
+
 func queued() -> int:
 	return _queue.size()
 
@@ -267,7 +273,8 @@ func _mark_seen(key: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not showing() or _style_name == "banner":
+	# The press that answers a choice does not take away a find nobody can see behind it.
+	if not showing() or not visible or _style_name == "banner":
 		return
 	var pressed := false
 	if event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton:
@@ -315,8 +322,9 @@ func _apply_style(style: String, entry: Dictionary, kind: String) -> void:
 		_glyph_color = row["color"]
 
 
+# What is found while a choice is open waits in the queue, without a sound.
 func show_next() -> void:
-	if _queue.is_empty():
+	if _queue.is_empty() or _quiet:
 		return
 	var head: Array = _queue[0]
 	if head[4] == "auto" and _was_seen(head[6]):
@@ -373,6 +381,15 @@ func show_next() -> void:
 
 
 func _process(_delta: float) -> void:
+	# An open choice has the screen to itself. What was up is read afterwards, for as long as it had left.
+	if _quiet:
+		if visible:
+			visible = false
+			_hushed_ms = int(now_ms.call())
+		return
+	if showing() and not visible:
+		visible = true
+		_started_ms += int(now_ms.call()) - _hushed_ms
 	if _started_ms < 0:
 		show_next()
 		return
