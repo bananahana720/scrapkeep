@@ -19,11 +19,13 @@ const CodexEntries := preload("res://src/combat/codex_entries.gd")
 const T := preload("res://tests/support/t.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const MindWeight := preload("res://src/boss/mind_weight.gd")
 const DT := 1.0 / 60.0
 # 2026-10-11 (PC-KEST): quiet loads, bite events and the fourteen-second reload, including a twelve-second guard.
 # 2026-10-16 (pilot paint): the Rigger Harness is cut; one check added, 71 -> 72.
 # 2026-11-08 (ruling bl): the point-blank enemy bite splits into bite and re-press gap, 72 -> 73.
-const EXPECTED_CHECKS := 73
+# 2026-12-23: a charge on a hanging weight, 73 -> 76.
+const EXPECTED_CHECKS := 76
 
 class HandHull:
 	extends Node3D
@@ -201,6 +203,23 @@ func _cases() -> void:
 	_t.eq("line end detonates in its tick", _blasts.size(), 1)
 	_t.check("line end removes the charge once", _ult.cable.is_empty() and _ult.payloads.charges.is_empty())
 	body.free()
+
+	# A line also bites things that are no machine, like a clock weight on its chain. They cannot die.
+	_fresh()
+	var weight := MindWeight.new()
+	root.add_child(weight)
+	weight.global_position = _player.ball_position() + Vector3.RIGHT * 12.0
+	_player.grapple_to(weight.global_position, Vector3.UP, weight)
+	_cast()
+	_ult._step_payloads(_ult.cable["_duration"])
+	_t.check("a charge sets on a hanging weight", _ult.cable.get("_set", false) and _ult.cable["rider"] == weight)
+	weight.global_position += Vector3.UP * 5.0
+	_ult._step_payloads(DT)
+	_t.check("and rides along with it", _ult.cable["pos"].distance_to(weight.global_position) < 2.0, "%s, weight %s" % [_ult.cable["pos"], weight.global_position])
+	_ult._step_payloads(_ult.cable["fuse"] + DT)
+	_t.eq("and goes off when its fuse is out", _blasts.size(), 1)
+	_player.kit.drop_line("let_go")
+	weight.free()
 
 	_fresh()
 	body = _enemy(_player.ball_position() + Vector3.RIGHT * 1.0)
