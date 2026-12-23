@@ -49,6 +49,8 @@ class Hand:
 	var tall := 1.0
 	var plate: Node3D
 	var paint: MeshInstance3D
+	# The same on the other face: whoever has hit them may stop on either side.
+	var back: MeshInstance3D
 	var mark := 0
 	var arms: Array[MeshInstance3D] = []
 
@@ -89,7 +91,12 @@ func setup(bodies: Array, row: Dictionary, seed_number: int, floor_at: Callable)
 		hand.paint = PaintedNumber.view("1", CREAM)
 		hand.paint.scale = Vector3.ONE * NUMBER_SIZE
 		hand.paint.position.y = NUMBER_UP_M
+		hand.paint.name = "Front"
 		hand.plate.add_child(hand.paint)
+		hand.back = hand.paint.duplicate()
+		hand.back.name = "Back"
+		hand.back.transform = Transform3D(Basis(Vector3.UP, PI)) * hand.paint.transform
+		hand.plate.add_child(hand.back)
 		_pipe.add_child(hand.plate)
 		for side in 2:
 			var arm := PlainShapes.piece(PlainShapes.rod(ARM_M, 1.0), SLEEVE, Vector3.ZERO)
@@ -133,6 +140,8 @@ func _turn_plates(dt: float, ball: Vector3) -> void:
 	var straight := 0.0 if crew.end < 0.0 else PI
 	var off := angle_difference(straight, atan2(to_ball.x, to_ball.z) + PI)
 	var most := TURN_DIZZY if crew.trick == "ram" else PI if crew.trick == "slow" else TURN
+	if crew.trick == "ram" and absf(off) > PI * 0.5:
+		off = angle_difference(PI, off)
 	if absf(off) > BEHIND and crew.trick != "slow":
 		off = 0.0
 	var to := straight + clampf(off, -most, most)
@@ -205,6 +214,7 @@ func _hold(hand: Hand, i: int) -> void:
 		if hand.mark != crew.marks[i]:
 			hand.mark = crew.marks[i]
 			hand.paint.mesh = _numbers[hand.mark - 1]
+			hand.back.mesh = hand.paint.mesh
 		if crew.trick == "slow":
 			# Seen along the pipe they would hide each other.
 			var over := Vector3.UP * (hand.tall * 1.05 + PLATE.y * IDLE_SIZE * 0.5) + frame.x * (1 - i) * IDLE_APART_M * absf(frame.z.z)
