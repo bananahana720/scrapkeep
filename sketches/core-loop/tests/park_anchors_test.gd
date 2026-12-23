@@ -238,7 +238,7 @@ func _fitted() -> void:
 	_t.check("(h) every fitted box lies inside the old 8 m footprint", inside and table["fits"].size() == 15)
 	for fam: String in FAMILIES:
 		var recipe := "anchor_" + fam
-		for entry_size in [2.0, 6.0, 9.0, 23.11, 10.0, 14.0, 16.0, 18.0, 22.0, 30.0, 4.0]:
+		for entry_size: float in table["measured"][recipe]:
 			var row := _fit_row(recipe, entry_size, true)
 			if row.is_empty():
 				continue

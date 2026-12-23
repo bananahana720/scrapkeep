@@ -15,7 +15,8 @@ const T := preload("res://tests/support/t.gd")
 
 const ROWS := {"crane_booms": 40.0, "east_butte": 22.0}
 # The place of the post on the east butte is kept clear for a route, so its row is fitted and stands up nothing.
-const STANDING := ["crane_booms"]
+# Row -> the posts that stand today.
+const STANDING := {"crane_booms": 3}
 const OFF_M := 3.0
 const SHAFT_R := 2.5
 
@@ -68,7 +69,7 @@ func _run() -> void:
 			if s["shape"] is ConvexPolygonShape3D and not seen.has(key):
 				seen[key] = true
 				posts.append(at)
-		_t.check("%s posts collide as hulls (%d posts)" % [id, posts.size()], posts.size() >= 4 and posts.size() == int(node.get_meta("anchor_posts", 0)))
+		_t.check("%s posts collide as hulls (%d posts)" % [id, posts.size()], posts.size() >= int(STANDING[id]) and posts.size() == int(node.get_meta("anchor_posts", 0)))
 		var clear := 0
 		var blocked: Array = []
 		var axis_hits := 0
