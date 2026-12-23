@@ -40,6 +40,8 @@ const SPECS := {
 		"size": 0.62, "colour": "AMBER", "attach": "persist", "blend": "add", "shape": "point", "glow": 1.6, "warm": true, "owner": "vfx"},
 	"cache_wisp": {"pool": 2, "max": 8, "life": 2.4, "speed": [0.4, 0.9], "spread": 15.0, "gravity": 0.5, "scale": [1.0, 1.6],
 		"size": 0.8, "colour": "CHARCOAL", "attach": "persist", "blend": "mix", "shape": "point", "warm": true, "owner": "vfx"},
+	"timber_dust": {"pool": 2, "max": 8, "life": 0.38, "speed": [2.5, 7.0], "spread": 80.0, "gravity": -1.0, "scale": [1.2, 2.6],
+		"size": 1.9, "colour": "COPPER", "attach": "world", "blend": "mix", "shape": "ring", "ring_m": 1.6},
 	"dig_debris": {"pool": 1, "max": 10, "life": 0.7, "speed": [12.0, 17.0], "spread": 35.0, "gravity": -26.0, "scale": [1.0, 1.8],
 		"size": Vector3.ONE * 0.24, "colour": "SANDSTONE", "attach": "world", "blend": "mix", "shape": "point", "owner": "dig"},
 	"dig_dust": {"pool": 1, "max": 12, "life": 0.5, "speed": [7.0, 12.0], "spread": 60.0, "gravity": 1.5, "scale": [2.5, 4.0],

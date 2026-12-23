@@ -20,6 +20,7 @@ const FALL_S := 8.0
 const NEAR_M := 10.5
 # Out of the way of everything that falls.
 const AWAY := Vector3(230.0, 1.05, 480.0)
+const AWAY_TICKS := 12
 
 var _game
 var _course
@@ -72,11 +73,21 @@ func _build() -> void:
 		await physics_frame
 
 
+# The ball out of the way, and the lens with it: a half does not stay whole over either.
+func _go_away() -> void:
+	_game.player.reset_to(AWAY, Vector3.ZERO)
+	_game.camera.snap(Vector3.FORWARD)
+	for tick in AWAY_TICKS:
+		_game.player.reset_to(AWAY, Vector3.ZERO)
+		await physics_frame
+
+
 # Whether this half lay whole and the ball came to it while its span still fell.
 func _roll_into(i: int, half: int) -> bool:
 	var node: Node3D = _course.get_node("Span%d/Half%d" % [i + 1, half + 1])
 	var wall: CollisionShape3D = _course.get_node("Span%d/Wreck%d" % [i + 1, half + 1]).get_child(0)
 	var middle: Node3D = _course.get_node("Span%d/Middle" % (i + 1))
+	await _go_away()
 	_course.bring_down(i)
 	for tick in int(FALL_S * Engine.physics_ticks_per_second):
 		_game.player.reset_to(AWAY, Vector3.ZERO)

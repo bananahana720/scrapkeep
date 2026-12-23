@@ -7,3 +7,4 @@
 render_priority = -90
 shader = ExtResource("1_light")
 shader_parameter/skylight = ExtResource("2_mask")
+shader_parameter/shade = Vector3(0.019, 0.014, 0.013)

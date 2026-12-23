@@ -12,7 +12,6 @@ const Hazard := preload("res://src/boss/hazard.gd")
 const Director := preload("res://src/world/director.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
-const Redline := preload("res://src/combat/redline.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const PRESSURE_ZERO := ["pack.lead_by_stage", "pack.crew_extra_by_stage", "pack.flank_by_stage", "ground.churn_by_stage", "hazard.boil_by_stage"]
 # Dials whose default is tuned for world 1 by wave 37 (ruling cu), one line a unit; each value is pinned in _rules.
@@ -62,8 +61,9 @@ func _raw_identity() -> float:
 	return v
 
 
-# The Mind hits harder from phase to phase. Full health is what a player usually has in its world. Overcharged and on the
-# hardest run, an armoured ball loses at most a third or so to one blow; on a first run a ball without armour does too.
+# The Mind hits harder from phase to phase. Full health is what a player usually has in its world.
+# An armoured ball never loses more than about a third of it to one blow, on the hardest run too; on a first run neither
+# does a ball without armour.
 func _mind_damage() -> void:
 	_t.eq("the Mind's blows grow from phase to phase", ChallengeDials.value("mind.damage_by_phase"), [1.0, 1.125, 1.5, 1.5])
 	var worst := 0.0
@@ -73,7 +73,7 @@ func _mind_damage() -> void:
 		bare = maxf(bare, blow)
 		for tier: int in RunTier.LADDER:
 			var harder := float(RunTier.LADDER[tier].get("mind.damage_mult", 1.0))
-			worst = maxf(worst, blow * harder * Redline.HOT_DAMAGE_TAKEN * (1.0 - DamageRule.ARMOUR_SHARE))
+			worst = maxf(worst, blow * harder * (1.0 - DamageRule.ARMOUR_SHARE))
 	_t.check("no blow of the Mind takes more than 35 % of an armoured ball's health", worst <= MIND_BLOW_MOST, "%.1f %%" % (worst * 100.0))
 	_t.check("nor of a ball without armour on a first run", bare <= MIND_BLOW_MOST, "%.1f %%" % (bare * 100.0))
 

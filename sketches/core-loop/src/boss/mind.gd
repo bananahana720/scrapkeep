@@ -1032,7 +1032,8 @@ func _notification(what: int) -> void:
 
 func _unbook() -> void:
 	if (state == FIGHT or rest.on()) and _sound() != null:
-		_sound().unbook(SOUNDS + REST_SOUNDS)
+		for sound: String in SOUNDS + REST_SOUNDS:
+			_sound().unbook(sound)
 		if _sound().weather_bed() == ROLL:
 			_sound().shape_weather(0.0, 1.0)
 
