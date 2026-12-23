@@ -1838,9 +1838,26 @@ func _read_sighting(ball: Vector3) -> void:
 	if _sighted or _engaged:
 		return
 	var flat := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z)
-	if flat.length() <= beacon.radius * SIGHT_SHARE:
+	if flat.length() <= _sight_reach(ball) and _warden_in_view():
 		_sighted = true
 		ctx.events.warden_sighted.emit(ctx.run.stage)
+
+
+func _warden_in_view() -> bool:
+	return not is_instance_valid(warden) or not warden.has_method("in_plain_view") or warden.in_plain_view()
+
+
+func _sight_reach(ball: Vector3) -> float:
+	if not is_instance_valid(warden) or not warden.has_meta("sight_radius"):
+		return beacon.radius * SIGHT_SHARE
+	var lead: float = _closing_speed(ball) * float(warden.get_meta("sight_seconds"))
+	return clampf(float(warden.get_meta("engage_radius")) + lead, float(warden.get_meta("sight_radius")), float(warden.get_meta("sight_limit")))
+
+
+# How fast the ball comes nearer to the Warden over the ground.
+func _closing_speed(ball: Vector3) -> float:
+	var to := (_warden_at - ball) * Vector3(1.0, 0.0, 1.0)
+	return ctx.player.planar_velocity().dot(to.normalized())
 
 
 func _engage() -> void:
