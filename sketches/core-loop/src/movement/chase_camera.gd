@@ -1034,7 +1034,7 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 	_rib = move_toward(_rib, 1.0 if _rib_rests > 0.0 else 0.0, RIB_RATE * _picture_step())
 	var open := _rib > 0.0 or _passes > 0.0
 	var deep := -_over(cam.global_position, floor_at)
-	var behind := (_drop or _stone > 0.0 and deep > -PROBE_RADIUS) and deep < STONE_DEEP_M
+	var behind := (_in_rock if stands_in_wall(-deep) else _drop) or _stone > 0.0 and deep > -PROBE_RADIUS
 	_stone = move_toward(_stone, 1.0 if behind else 0.0, _picture_step() / STONE_S)
 	if (_in_rock or _lens_low or open) and cut_rock.is_valid():
 		# Behind an open rib or open ground is nothing. The cut has to be whole in the first picture of it.
@@ -1059,6 +1059,11 @@ func wants_bank() -> bool:
 # stone there: 0 not at all, 1 fully. It stays until the lens is out of the ground, so nothing blinks.
 func stone_behind() -> float:
 	return _stone
+
+
+# Whether a lens so far over the ground stands so deep in it that this is a wall and no bank.
+func stands_in_wall(over: float) -> bool:
+	return over <= -STONE_DEEP_M
 
 
 # At the end of a wall its last rib stands between the lens and the ball, and nothing the lens can do in time leads round
