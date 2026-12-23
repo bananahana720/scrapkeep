@@ -19,8 +19,11 @@ masks.r *= max(smoothstep(0.10, 0.24, fall) * (1.0 - smoothstep(3.0, 6.0, there.
 vec2 run_out = mine_run_out(p, field);
 if (run_out.x < 10.0) {
 	brow = 0.0;
-	field.r = mix(run_out.x, field.r, smoothstep(6.5, 10.0, run_out.x));
-	float frayed = run_out.x + 2.4 * (world_patch(p.xz * 0.31 + 3.7) - 0.5) + 1.9 * (world_patch(p.xz * 1.1 + 9.0) - 0.5)
+	// quarry_ground() heaps a ridge between 4.1 and 8.6 metres from a road. Nobody graded this stretch, so it has none:
+	// the distance stops short of the ridge, and further out it comes back to what the ground there has.
+	float ridge = field.r < 6.0 ? field.r : mix(6.0, 4.0, smoothstep(6.1, 8.6, field.r));
+	field.r = mix(min(run_out.x, 4.0), ridge, smoothstep(6.5, 10.0, run_out.x));
+	float frayed = run_out.x + 3.2 * (world_patch(p.xz * 0.31 + 3.7) - 0.5) + 1.9 * (world_patch(p.xz * 1.1 + 9.0) - 0.5)
 			+ 1.3 * (world_patch(p.xz * 3.1 + 17.0) - 0.5);
 	masks.r = mix(bed, (1.0 - smoothstep(2.6, 6.8, frayed)) * run_out.y, smoothstep(0.0, 3.0, field.g));
 }

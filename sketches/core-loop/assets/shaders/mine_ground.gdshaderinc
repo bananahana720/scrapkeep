@@ -70,12 +70,16 @@ vec2 mine_run_out(vec3 p, vec4 field) {
 	away = normalize(away);
 	vec2 foot = p.xz - away * field.g;
 	vec4 fall = mine_field(foot - away * 5.0);
-	// A haul road that leads up to a fall lies at its kink already. One that passes in front of it does not.
-	vec3 lane = vec3(4.0, 14.0, 21.0);
-	for (int i = 0; i < 3; i++) {
-		lane[i] = textureLod(world_works, vec3((foot + away * lane[i] - world_works_rect.xy) / world_works_rect.zw, 0.0), 0.0).r;
+	if (fall.b < 0.3 || fall.r > 10.0) { return vec2(99.0, 0.0); }
+	// A road that passes in front of the foot lies there to the left and to the right as well. One that starts at a
+	// fall or leads up to it does not.
+	vec2 across = vec2(-away.y, away.x) * 16.0;
+	vec4 lane = vec4(14.0, 14.0, 21.0, 21.0);
+	for (int i = 0; i < 4; i++) {
+		vec2 beside = foot + away * lane[i] + (i % 2 == 0 ? across : -across);
+		lane[i] = textureLod(world_works, vec3((beside - world_works_rect.xy) / world_works_rect.zw, 0.0), 0.0).r;
 	}
-	if (fall.b < 0.3 || fall.r > 10.0 || lane.x < 0.8 || min(lane.y, lane.z) > 0.75) { return vec2(99.0, 0.0); }
+	if (min(lane.x, lane.z) > 0.85 || min(lane.y, lane.w) > 0.85) { return vec2(99.0, 0.0); }
 	float here = textureLod(world_works, vec3((p.xz - world_works_rect.xy) / world_works_rect.zw, 0.0), 0.0).r;
 	float behind = textureLod(world_works, vec3((p.xz - away * 8.0 - world_works_rect.xy) / world_works_rect.zw, 0.0), 0.0).r;
 	float worn = 1.0 - 0.46 * smoothstep(0.5, 9.0, field.g) * smoothstep(0.5, 1.0, here);
