@@ -16,6 +16,7 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 #   --plant-forgets-runs   nothing is carried from one run to the next
 #   --plant-no-facts       the run's facts are not saved with it
 #   --plant-cut-is-said    a line taken down unread counts as said
+#   --plant-no-farewell     a fallen boss is left without a last word
 #   --plant-fresh-clock    the Warden's dry spell starts over whenever the ball leaves
 #   --plant-no-hello-rest  a pilot's first words are timed from when the hello went up
 
@@ -139,6 +140,11 @@ class NoHelloRest extends Watch:
 		pass
 
 
+class NoFarewell extends Watch:
+	func _farewell(_boss: String) -> void:
+		pass
+
+
 class NoMemory extends Profile:
 	func set_memory(_doc: Dictionary) -> void:
 		pass
@@ -152,6 +158,7 @@ func _initialize() -> void:
 	_cut_off()
 	_opening()
 	_dry_warden()
+	_farewells()
 	_saves()
 	for game in _games:
 		game.events.free()
@@ -172,6 +179,8 @@ static func _rows(unasked := []) -> Array:
 	rows.append({"id": "back", "speaker": "moss", "moment": "back_again", "text": "back_again", "words": 1,
 		"needs": ["last_freed=rivet"]})
 	rows.append({"id": "hint", "speaker": "moss", "moment": "warden_dry", "text": "hint", "words": 1})
+	rows.append({"id": "bye", "speaker": "brindle", "moment": "boss_beat", "text": "bye", "words": 1,
+		"needs": ["phase=defeat"], "act": [1], "place": "park_slag_bowl"})
 	rows.append({"id": "wall", "speaker": "moss", "moment": "turn", "text": "turn", "words": 1, "thing": "knocks"})
 	rows.append({"id": "evening", "speaker": "moss", "moment": "present_used", "text": "evening", "words": 1,
 		"needs": ["evening>=1", "not_yet=where"]})
@@ -211,7 +220,8 @@ func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked :
 	var watch: Watch = (HurtLandings if T.plant_active("--plant-hurt-landing")
 		else (CutIsSaid if T.plant_active("--plant-cut-is-said")
 		else (FreshClock if T.plant_active("--plant-fresh-clock")
-		else (NoHelloRest if T.plant_active("--plant-no-hello-rest") else Watch)))).new()
+		else (NoHelloRest if T.plant_active("--plant-no-hello-rest")
+		else (NoFarewell if T.plant_active("--plant-no-farewell") else Watch))))).new()
 	root.add_child(watch)
 	watch.set_physics_process(false)
 	watch.setup(game, drawer, _rows(unasked))
@@ -237,6 +247,19 @@ func _fly(rig: Array, seconds: float, delta: float) -> void:
 	rig[0].player.state.grounded = false
 	_play(rig, seconds, delta)
 	rig[0].player.state.grounded = true
+
+
+# Brindle falls in its arena, and its last word is heard in the next park.
+func _farewells() -> void:
+	var rig := _game(_profile("bye"))
+	_settle(rig)
+	rig[0].flow.boss = true
+	rig[0].events.boss_defeated.emit()
+	rig[0].flow.boss = false
+	rig[0].ctx.run.stage = 3
+	rig[0].events.stage_entered.emit(3, false)
+	_play(rig, 15.0, 0.1)
+	_t.eq("a fallen boss's last word is heard in the next park", rig[2].lines, ["bye"])
 
 
 # A fast ball is on a Warden's ground in short visits, and a retry gives the Warden a new body.

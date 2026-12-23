@@ -18,6 +18,8 @@ const ThingRows := preload("res://src/core/thing_rows.gd")
 #   --plant-deaf-to-hits    a blow does not hold the line back
 #   --plant-loose-draw      ties are settled by chance
 #   --plant-answers-back    one answer follows another
+#   --plant-drops-farewell  a new park throws away a fallen boss's last word
+#   --plant-keeps-farewell  a boss's last word follows the ball from park to park
 #   --plant-no-patience     a crew's word runs out during the fight that felled them
 #   --plant-any-thing       a line points at a thing that is not there
 #   --plant-any-order       the opening is told in any order
@@ -190,6 +192,7 @@ func _initialize() -> void:
 	_cage()
 	_boss()
 	_arrival()
+	_farewell()
 	_scenes()
 	_after_a_scene()
 	_gates()
@@ -205,6 +208,19 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
+class DropsFarewell extends Director:
+	func enter_place() -> void:
+		super()
+		_waiting.clear()
+
+
+class KeepsFarewell extends Director:
+	func enter_place() -> void:
+		for moment in _waiting:
+			_waiting[moment].erase("carried")
+		super()
+
+
 class NoPatience extends Director:
 	func _held_back(_moment: String, _scene: Dictionary) -> bool:
 		return false
@@ -218,7 +234,8 @@ func _director(rows: Array, seed_of_run := 7, heard := {}, run_no := 1) -> Direc
 		"--plant-any-order": AnyOrder, "--plant-no-marks": NoMarks, "--plant-all-at-once": AllAtOnce,
 		"--plant-any-park": AnyPark, "--plant-no-lead": NoLead, "--plant-old-ties": OldTies,
 		"--plant-driver-only": DriverOnly, "--plant-rests-at-cage": RestsAtCage,
-		"--plant-picks-again": PicksAgain, "--plant-no-patience": NoPatience, "--plant-keeps-waiting": KeepsWaiting, "--plant-no-boss-gap": NoBossGap, "--plant-drops-the-beat": DropsTheBeat}
+		"--plant-picks-again": PicksAgain, "--plant-no-patience": NoPatience, "--plant-drops-farewell": DropsFarewell,
+		"--plant-keeps-farewell": KeepsFarewell, "--plant-keeps-waiting": KeepsWaiting, "--plant-no-boss-gap": NoBossGap, "--plant-drops-the-beat": DropsTheBeat}
 	for plant in plants:
 		if T.plant_active(plant):
 			script = plants[plant]
@@ -519,6 +536,32 @@ func _arrival() -> void:
 		director = _director(hints, seed_of_run)
 		director.notice("warden_dry")
 		_t.eq("the plainest hint is heard first (run seed %d)" % seed_of_run, _play(director, 0.1, scene), ["plain"])
+
+
+# A boss's last word is chosen in its arena and said in the next park.
+func _farewell() -> void:
+	var rows := [_row("bye", "boss_beat", "brindle", {"needs": ["phase=defeat"], "act": [1], "place": "park_slag_bowl"})]
+	var director := _director(rows)
+	var arena := _scene({"boss": "brindle", "place": "park_slag_bowl"})
+	_t.eq("a boss's last word is chosen as it falls",
+		director.choose("boss_farewell", {"phase": "defeat"}, arena).get("id", ""), "bye")
+	director.enter_place()
+	var next := _scene({"act": 2, "place": "park_pit"})
+	_t.eq("it keeps off the next park's gate", _play(director, 9.0, next), [])
+	_t.eq("and is heard there", _play(director, 3.0, next), ["bye"])
+	director = _director(rows)
+	director.choose("boss_farewell", {"phase": "defeat"}, arena)
+	director.enter_place()
+	director.enter_place()
+	_t.eq("it does not follow into a second park", _play(director, 20.0, next), [])
+	director = _director(rows)
+	director.choose("boss_farewell", {"phase": "defeat"}, arena)
+	director.enter_place()
+	_play(director, 91.0, _scene({"act": 2, "place": "park_pit", "speaking": true}))
+	_t.eq("and is let go when the park has no room for it in a minute and a half", _play(director, 20.0, next), [])
+	director = _director(rows)
+	_t.eq("a boss with no last word leaves nothing waiting",
+		director.choose("boss_farewell", {"phase": "defeat"}, _scene({"boss": "waking", "act": 2})), {})
 
 
 # Everybody quiet for a scene (hush.gd), with the chooser as moment_watch.gd ties them.

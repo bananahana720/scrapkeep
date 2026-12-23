@@ -36,7 +36,8 @@ extends RefCounted
 # opening. before_greetings: when both may be said, this one goes first, and a greeting takes a later
 # turn. patient: seconds a fight, an opening still owed or a line on air may hold it before its wait
 # starts; another line does not throw it away. gap: the quiet it needs after another line, in place of the whole rest. plainest_first: the first of its rows is the only
-# one offered until it has been heard.
+# one offered until it has been heard. carries: its line is chosen as the deed happens, is kept
+# into the next park and no further, and is not checked against where the ball is when it is said.
 
 const ROWS := {
 	"turn": {"rank": 99, "wait": 60.0, "first": true, "set_piece": true, "fixed": true, "odds": true, "must_read": true,
@@ -45,6 +46,8 @@ const ROWS := {
 		"after_arrival": 15.0},
 	"low_health": {"rank": 95, "wait": 10.0, "in_fight": true, "per_act": 1, "set_piece": true, "words": 8},
 	"boss_beat": {"rank": 90, "wait": 3.0, "set_piece": true, "boss": true, "after_hush": true},
+	"boss_farewell": {"rank": 91, "wait": 90.0, "set_piece": true, "boss": true, "after_hush": true,
+		"must_read": true, "carries": true, "also": "boss_beat"},
 	"boss_cue": {"rank": 89, "wait": 1.5, "in_fight": true, "set_piece": true, "boss": true, "also": "boss_beat"},
 	"warden_dry": {"rank": 88, "wait": 2.0, "in_fight": true, "set_piece": true, "words": 8, "plainest_first": true},
 	"pair_setup": {"rank": 85, "wait": 8.0, "set_piece": true, "fixed": true, "odds": true, "must_read": true},

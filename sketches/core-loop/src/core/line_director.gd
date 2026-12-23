@@ -121,10 +121,15 @@ func start_run(run_seed: int, run_no: int, heard_so_far: Dictionary) -> void:
 
 # A new park, or the same one again: what happened before it is over.
 func enter_place() -> void:
-	for moment in _waiting:
+	for moment in _waiting.keys():
+		var kept: Dictionary = _waiting[moment]
+		if MOMENTS[moment].get("carries", false) and kept.has("row") and not kept.get("carried", false):
+			kept.carried = true
+			kept.age = 0.0
+			continue
 		var why := String(_waiting[moment].why)
 		dropped.emit(moment, "left" if why == UNTRIED else why)
-	_waiting.clear()
+		_waiting.erase(moment)
 	_place_age = 0.0
 
 
@@ -386,7 +391,7 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 			var speaker := String(row.speaker)
 			if pair_waits and moment != "pair_setup" and not _leads(rule) and speaker == scene.get("pilot", ""):
 				continue
-			if not _fits(row, rule, facts, scene):
+			if not (rule.get("carries", false) or _fits(row, rule, facts, scene)):
 				continue
 			var other_side := is_other_side(speaker)
 			var past: bool = rule.get("after_fight", false)

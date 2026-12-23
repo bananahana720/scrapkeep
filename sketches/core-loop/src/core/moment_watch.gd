@@ -603,7 +603,13 @@ func _on_boss_defeated() -> void:
 		LineMemory.cleared(memory, _place(), boss)
 		RunFacts.note(_run(), boss + "_beaten", true, _place())
 		_keep(false)
-	notice("boss_beat", {"phase": "defeat"})
+		_farewell(boss)
+
+
+# The boss's last word is chosen where it fell, and waits out the victory for the next park.
+func _farewell(boss: String) -> void:
+	var arena: String = ARENAS.get(_game.ctx.stages.world_of(_run().stage), "")
+	director.choose("boss_farewell", {"phase": "defeat"}, _scene().merged({"boss": boss, "place": arena}, true))
 
 
 func _on_player_hit(amount: float, _source: String) -> void:
