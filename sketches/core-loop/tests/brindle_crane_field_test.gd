@@ -248,7 +248,7 @@ func _check_sweeps(hz: int) -> void:
 	var spill_limited := true
 	var early := T.plant_active("--plant-early-hoist") and hz == 60
 	var overrun := T.plant_active("--plant-long-glow") and hz == 60
-	var rim_vertices := [0, 0]
+	var waiting := [false, false]
 	var revealed := [false, false]
 	var spread := 0.0
 	var clear_tags := true
@@ -297,18 +297,18 @@ func _check_sweeps(hz: int) -> void:
 						idle = 9.65
 					if maxf(idle, active_y) < Ship.DECK - 0.4:
 						hanging += 1.0 / hz
-					rim_vertices[i] = h.painter().vertex_count("motion")
-					rim_only = rim_only and _rim_only(h.descriptor(), double_fill)
+					waiting[i] = true
+					rim_only = rim_only and _rim_only(h.descriptor(), double_fill) and _filled(h) == 0.0
 					continue
-				if not warned[i] or rim_vertices[i] > 0:
+				if not warned[i] or waiting[i]:
 					_check_floor(h.descriptor(), hz, i)
-					if rim_vertices[i] > 0:
+					if waiting[i]:
 						if hz == 60 and T.plant_active("--plant-stuck-rim"):
 							var stale: Dictionary = h.descriptor()
 							stale["outline_only"] = true
-							h.painter().paint(Threat.marks(stale, true), Threat.MOTION_LAYERS)
-						revealed[i] = h.painter().vertex_count("motion") > rim_vertices[i]
-						rim_vertices[i] = 0
+							h.light().show_zone(stale, h.ground)
+						revealed[i] = _filled(h) > 0.0
+						waiting[i] = false
 				warned[i] = true
 				if i == 1 and h.warn_fraction() > 0.60 and h.warn_fraction() < 0.83 and strokes[0].boom.visible:
 					var tip: Vector3 = _boss.ship.to_local(strokes[0].boom.to_global(Vector3.FORWARD * Ship.CraneBoom.LENGTH))
@@ -464,6 +464,11 @@ func _check_crossing(hz: int) -> void:
 		"clear %s, largest step %.3f m, finished at %s" % [clear, peak_step, last])
 
 
+# The share of the zone the ground light has filled.
+func _filled(h: Node) -> float:
+	return (h.light().get_instance_shader_parameter("fill") as Vector4).x
+
+
 func _rim_only(d: Dictionary, double_fill: bool) -> bool:
 	if double_fill:
 		d.erase("outline_only")
@@ -493,9 +498,9 @@ func _check_floor(d: Dictionary, hz: int, i: int) -> void:
 	var tangent := Vector3(-sin(angle), 0.0, cos(angle))
 	for p in marks.get("margin", {}).get("tris", []):
 		half = maxf(half, absf(tangent.dot(p - d.centre)))
-	_t.check("%d Hz arm %d keeps the full contact margin and jump height under a fine warning" % [hz, i],
-		is_equal_approx(half, Threat.WAVE_EDGE) and marks.margin.tone.a < 0.2 and marks.band.height == d.reach
-		and marks.band.tone.a < Threat.BAND_ALPHA and is_equal_approx(marks.front.angle, angle))
+	_t.check("%d Hz arm %d keeps the full contact margin under a fine warning, with nothing upright" % [hz, i],
+		is_equal_approx(half, Threat.WAVE_EDGE) and marks.margin.tone.a < 0.2 and not marks.has("band")
+		and is_equal_approx(marks.front.angle, angle))
 	var veil: PackedVector3Array = marks.get("ahead", {}).get("tris", PackedVector3Array())
 	var teeth := 0
 	for p in marks.get("chevrons", {}).get("tris", []):
