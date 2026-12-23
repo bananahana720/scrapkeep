@@ -19,7 +19,12 @@ const SLEW := 4.0
 # How far ahead of a hooked ball the wheel runs, and up to which speed. Below STARTS the ball has no way round yet.
 const LEAD := 0.6
 const CARRY := 22.0
+# Once a ball on the line has turned round, the wheel comes to its other side this fast, in radians a second. Any faster,
+# a short tight line would snatch the ball off the floor.
+const PULLS := 1.5
 const STARTS := 4.0
+# A wheel that has chosen its way round keeps it until the ball goes this fast the other way.
+const TURNED := 8.0
 # From this share of a full push sideways on, the held way decides which way round the wheel runs.
 const STEERS := 0.35
 # Swung the wrong way the wheel jams: every so often it knocks, jerks a little the right way and falls back.
@@ -83,6 +88,8 @@ var _knock := 0.0
 var _at_skirt := false
 var _inward := 0.0
 var _side := 0.0
+var _lead := 0.0
+var _turned_round := false
 var _skirt: StaticBody3D
 var _trace := OS.has_environment("PUMP_TRACE")
 var _source := ""
@@ -178,23 +185,25 @@ func core_point() -> Vector3:
 
 # Hooked, the wheel runs ahead of a slow ball, so a line thrown straight at the pump pulls it round and not to a stop.
 # A ball that goes round fast enough by itself has the wheel at its side. Whoever steers one way round never gets pulled
-# the other way. Going the wrong way, nobody helps.
+# the other way. Going the wrong way, nobody helps, and against a ball that still rolls fast the wheel does not pull: the
+# player's own steering brings it to a turn first.
 func _ahead(to: Vector3, motion: Vector3, held: Vector3) -> float:
 	if not swing.hooked:
 		_side = 0.0
+		_turned_round = false
 		return 0.0
+	var before := _side
 	var going := to.normalized().cross(motion).y
 	var right := -swing.turn
 	var steer := to.normalized().cross(held).y
-	if absf(steer) >= STEERS:
+	if absf(steer) >= STEERS and going * steer > -STARTS * absf(steer):
 		_side = signf(steer)
-	elif absf(going) >= STARTS:
+	elif absf(going) >= (STARTS if going * _side >= 0.0 else TURNED):
 		_side = signf(going)
-	elif right != 0.0:
-		_side = right
 	elif _side == 0.0:
-		_side = 1.0 if going >= 0.0 else -1.0
-	if right != 0.0 and _side != right:
+		_side = right if right != 0.0 else (1.0 if going >= 0.0 else -1.0)
+	_turned_round = _turned_round or before * _side < 0.0
+	if (right != 0.0 and _side != right) or steer * _side <= -STEERS:
 		return 0.0
 	return _side * LEAD * clampf(1.0 - going * _side / CARRY, 0.0, 1.0)
 
@@ -207,7 +216,9 @@ func mount_offset(w, time: float) -> Vector3:
 	if is_instance_valid(w.target):
 		var to: Vector3 = w.target.shown_position() - pressure.origin
 		if Vector2(to.x, to.z).length() > 3.0:
-			arm_yaw = rotate_toward(arm_yaw, atan2(-to.z, to.x) + _ahead(to, w.target.planar_velocity(), w.target.held_heading()), SLEW * dt)
+			var want := _ahead(to, w.target.planar_velocity(), w.target.held_heading())
+			_lead = move_toward(_lead, want, (PULLS if _turned_round else SLEW) * dt) if swing.hooked else want
+			arm_yaw = rotate_toward(arm_yaw, atan2(-to.z, to.x) + _lead, SLEW * dt)
 	return (core_point() if w.staggered() else grip_point()) - w.home
 
 

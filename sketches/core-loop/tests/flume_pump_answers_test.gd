@@ -55,6 +55,7 @@ func _run() -> void:
 	await _shortest_line()
 	await _head_on()
 	await _steered()
+	await _steered_back()
 	await _wrong_way()
 	await _marks()
 	await _alone()
@@ -194,6 +195,56 @@ func _steered() -> void:
 		p.source.hold = {}
 		p.release_grapple()
 		await _frames(3)
+
+
+# Round two on a short tight line, going the wrong way. The wheel never snatches the ball, whatever is held: toward the
+# pump, or back to turn round. Whoever holds back is helped round the right way. The view looks along the way the ball goes.
+func _steered_back() -> void:
+	var p = game.player
+	var hz := Engine.physics_ticks_per_second
+	await _shut()
+	driver.swing.phase = 2
+	for turn: float in [-1.0, 1.0]:
+		for back: bool in [false, true]:
+			driver.swing.turn = turn
+			driver.swing.lift = 0.0
+			var out := Vector3.RIGHT.rotated(Vector3.UP, 2.0)
+			var way := Vector3.UP.cross(out) * turn
+			p.reset_to(_at(2.0, 17.0))
+			await _frames(hz)
+			p.reset_to(_at(2.0, 17.0), way * 13.0)
+			game.camera.snap(way)
+			await _frames(1)
+			p.grapple_to(driver.grip_point(), Vector3.UP, w)
+			p.source.hold = {"harpoon_held": true, "move": Vector2(0.0, -1.0) if back else Vector2(signf(way.cross(Vector3.UP).dot(-out)), 0.0)}
+			var speeds := PackedFloat32Array()
+			var gain := 0.0
+			var turned := -1.0
+			for tick in hz * 5:
+				await _frames(1)
+				game.run.hp = game.run.max_hp
+				var v: Vector3 = p.planar_velocity()
+				speeds.append(v.length())
+				gain = maxf(gain, v.length() - speeds[maxi(0, tick - hz / 5)])
+				if v.length() > 3.0 and not back:
+					game.camera.yaw = rotate_toward(game.camera.yaw, atan2(-v.x, -v.z), deg_to_rad(200.0) / hz)
+				var to: Vector3 = p.shown_position() - driver.pressure.origin
+				if v.length() > 6.0 and driver.swing.winds(Vector2(to.x, to.z).normalized().cross(Vector2(v.x, v.z))):
+					turned = float(tick) / hz
+					break
+				if not p.kit.hooked:
+					break
+			var case := "turn %+.0f, holding %s" % [turn, "back" if back else "toward the pump"]
+			t.check(case + ": the wheel never snatches the ball", gain < 9.0, "%.1f m/s more within a fifth of a second" % gain)
+			if back:
+				t.check(case + ": the ball comes round the right way", turned >= 0.0, "%.2f s" % turned)
+			p.source.hold = {}
+			p.release_grapple()
+			await _frames(3)
+	driver.swing.phase = 1
+	driver.swing.turn = 0.0
+	driver.swing.rise = 0.0
+	driver.swing.return_left = 0.0
 
 
 # Nobody has to steer: thrown straight at the pump, the line takes the ball round and winds the cap open.
