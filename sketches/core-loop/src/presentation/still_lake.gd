@@ -9,7 +9,7 @@ extends Node3D
 ##            way from the middle of the lake through its place
 
 const Shoreline := preload("res://src/presentation/still_lake_edge.gd")
-const BallCopy := preload("res://src/presentation/still_lake_ball.gd")
+const Twins := preload("res://src/presentation/still_lake_twins.gd")
 const CaveCopy := preload("res://src/presentation/still_lake_cave.gd")
 const WATER := preload("res://src/presentation/still_lake_water.gdshader")
 const SHORE := preload("res://src/presentation/still_lake_shore.gdshader")
@@ -18,7 +18,6 @@ const LAMP := preload("res://src/presentation/still_lake_lamp.gdshader")
 const ROCK := preload("res://src/presentation/still_lake_rock.gdshader")
 const EDGE := preload("res://src/presentation/still_lake_edge.gdshader")
 
-const MIRROR_BIT := 1 << 19
 const MIRROR_SHARE := 0.5
 const NEAR_M := 90.0
 # How far past the lake its mirror still shows the cave. Farther rock only stands in the haze.
@@ -29,6 +28,7 @@ const ROOF := {"BrokenArch": true, "PendantStone": true, "Vault*": false}
 # What the haze makes of rock far away, in linear light.
 const GLOOM := Color(0.022, 0.0185, 0.018)
 const BALL_ASKED_S := 1.8
+const BALL_PART_M := 1.0
 const STANDING_TALL_M := 0.8
 const STANDING_WIDE_M := 14.0
 # Marks painted on the ground are flatter than this share of their width.
@@ -39,7 +39,7 @@ const STANDING_BATCH_M := 3.0
 const STANDING_PX := 6.0
 const STANDING_STAYS := 1.33
 const STANDING_ROOM := 12
-const STANDING_A_FRAME := 6
+const STANDING_A_FRAME := 3
 const MAP_PER_M := 2.0
 const BALL_R := 1.0
 const WAY_ROOM := 48
@@ -91,7 +91,9 @@ var _sheet: MeshInstance3D
 var _shore_task := -1
 var _shore_strip := {}
 var _roof_twins := Node3D.new()
-var _ball := BallCopy.new()
+var _ball := Twins.new()
+var _standing := Twins.new()
+var _still := Twins.new()
 var _cave_parts: Array[Dictionary] = []
 var _cave_task := -1
 var _cave_copy := []
@@ -107,13 +109,6 @@ func setup(row: Dictionary, height: Callable, roof: Callable) -> void:
 	_box = row["box"]
 	process_priority = 1000
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_roof_twins.name = "Roof"
-	_roof_twins.hide()
-	add_child(_roof_twins)
-	_ball.name = "Ball"
-	_ball.layer = MIRROR_BIT
-	_ball.hide()
-	add_child(_ball)
 	_open_mirror()
 	_lay_water()
 	_hang_lamps()
@@ -124,9 +119,9 @@ func setup(row: Dictionary, height: Callable, roof: Callable) -> void:
 ## shafts stay dark: their lit walls would lie in the water like a torn cloth, while the shafts themselves end softly.
 func mirror_cave(scenery: Node3D) -> void:
 	for label: String in LIT_AIR:
-		for air: VisualInstance3D in scenery.find_children(label, "GeometryInstance3D", true, false):
+		for air: GeometryInstance3D in scenery.find_children(label, "GeometryInstance3D", true, false):
 			if _stands_near(air):
-				air.layers |= MIRROR_BIT
+				_still.add(air)
 	for label: String in ROOF:
 		for rock: MeshInstance3D in scenery.find_children(label, "MeshInstance3D", true, false):
 			if _stands_near(rock):
@@ -170,7 +165,6 @@ func _add_rock(label: String, arrays: Array) -> void:
 	twin.name = label
 	twin.mesh = rock
 	twin.material_override = skin
-	twin.layers = MIRROR_BIT
 	twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_roof_twins.add_child(twin)
 
@@ -205,8 +199,6 @@ func _process(delta: float) -> void:
 	var lens := get_viewport().get_camera_3d()
 	var seen := near and lens != null and _in_picture(lens)
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if seen else SubViewport.UPDATE_DISABLED
-	_roof_twins.visible = seen
-	_ball.visible = seen
 	if not near:
 		return
 	_clock += delta
@@ -216,9 +208,11 @@ func _process(delta: float) -> void:
 		_ball_wait -= delta
 		if _ball_wait <= 0.0:
 			_ball_wait = BALL_ASKED_S
-			_ball.look_again(_player)
+			_ball.keep(_ball_parts())
+			_still.follow()
 		_ball.follow()
 		_show_standing()
+		_standing.follow()
 	_tell()
 
 
@@ -229,6 +223,12 @@ func _in_picture(lens: Camera3D) -> bool:
 		if side.distance_to(water.get_support(-side.normal)) > 0.0:
 			return false
 	return true
+
+
+# The ball's parts come and go with its build, so they are asked again now and then.
+func _ball_parts() -> Array:
+	return _player.find_children("*", "MeshInstance3D", true, false).filter(func(part: MeshInstance3D) -> bool:
+			return part.mesh != null and part.layers & 1 and (part.global_transform * part.get_aabb()).get_longest_axis_size() >= BALL_PART_M)
 
 
 func _follow_ball(delta: float) -> void:
@@ -306,10 +306,12 @@ func _tell() -> void:
 		skin.set_shader_parameter("ring_count", _rings.size())
 
 
-# A second camera under the surface, looking up, sees only what carries the mirror's layer.
+# A second camera under the surface, looking up. It has a small world of its own with nothing in it but what the water
+# shows, because in the park's world it would search the whole park once more for every picture.
 func _open_mirror() -> void:
 	_view = SubViewport.new()
 	_view.name = "Mirror"
+	_view.own_world_3d = true
 	_view.use_hdr_2d = true
 	# The beams of the lamps read how far away the rock behind them is. Smoothed edges mix near and far rock into a
 	# place in between, and the beams light it up as a row of dashes.
@@ -320,7 +322,6 @@ func _open_mirror() -> void:
 	_view.size = Vector2i(640, 360)
 	add_child(_view)
 	_eye = Camera3D.new()
-	_eye.cull_mask = MIRROR_BIT
 	_eye.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var air := Environment.new()
 	air.background_mode = Environment.BG_COLOR
@@ -331,14 +332,19 @@ func _open_mirror() -> void:
 	_eye.environment = air
 	_view.add_child(_eye)
 	_eye.current = true
+	var rooms := {"Roof": _roof_twins, "Ball": _ball, "Standing": _standing, "Still": _still}
+	for label: String in rooms:
+		rooms[label].name = label
+		_view.add_child(rooms[label])
 
 
 func _follow_eye(lens: Camera3D) -> void:
 	# What stands in the water is lit in the mirror as it is above it.
 	var day := lens.environment if lens.environment != null else get_world_3d().environment
-	if day != null:
-		_eye.environment.ambient_light_color = day.ambient_light_color
-		_eye.environment.ambient_light_energy = day.ambient_light_energy
+	var night := _eye.environment
+	if day != null and (night.ambient_light_color != day.ambient_light_color or night.ambient_light_energy != day.ambient_light_energy):
+		night.ambient_light_color = day.ambient_light_color
+		night.ambient_light_energy = day.ambient_light_energy
 	var from := lens.get_global_transform_interpolated()
 	var flip := func(v: Vector3) -> Vector3: return Vector3(v.x, -v.y, v.z)
 	var over := Vector3(from.origin.x, 2.0 * _level - from.origin.y, from.origin.z)
@@ -380,7 +386,7 @@ func _ask_for(ids: PackedInt64Array) -> void:
 	_asked.assign(ids)
 	for id: int in _rise.keys():
 		if not ids.has(id):
-			_mirror_part(id, false)
+			_standing.drop(id)
 			_rise.erase(id)
 
 
@@ -411,17 +417,14 @@ func _ask(id: int) -> void:
 	var from := _eye.global_position
 	var far := maxf(from.distance_to(from.clamp(space.position, space.end)), 1.0)
 	var px := (space.end.y - _level) / far * _view.size.y * 0.5 / tan(deg_to_rad(_eye.fov) * 0.5)
-	if part.layers & MIRROR_BIT:
+	if _standing.has(id):
 		px *= STANDING_STAYS
 	var mesh: Mesh = part.mesh if part is MeshInstance3D else part.multimesh.mesh
 	_rise[id] = Vector2(px, mesh.get_surface_count() if mesh != null else 0)
-	_mirror_part(id, px > _least_px)
-
-
-func _mirror_part(id: int, stands: bool) -> void:
-	var part := instance_from_id(id) as GeometryInstance3D
-	if part != null and stands != bool(part.layers & MIRROR_BIT):
-		part.layers ^= MIRROR_BIT
+	if px > _least_px:
+		_standing.add(part)
+	else:
+		_standing.drop(id)
 
 
 func _lay_water() -> void:
@@ -476,9 +479,9 @@ func _hang_lamps() -> void:
 	lines.name = "Strings"
 	lines.mesh = ropes.commit()
 	lines.material_override = CABLE
-	lines.layers = 1 | MIRROR_BIT
 	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lines)
+	_still.add(lines)
 
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
@@ -517,9 +520,9 @@ func _lamps(many: MultiMesh) -> void:
 	view.name = "Lamps"
 	view.multimesh = many
 	view.material_override = skin
-	view.layers = 1 | MIRROR_BIT
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(view)
+	_still.add(view)
 
 
 # Every post is one leaning timber with an arm, its lamp hanging from the arm, and stones that catch the light.
@@ -563,9 +566,9 @@ func _raise_posts(hooks: Array[Transform3D], notes: Array[Color]) -> void:
 	shore.name = "Shore"
 	shore.mesh = st.commit()
 	shore.material_override = skin
-	shore.layers = 1 | MIRROR_BIT
 	shore.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shore)
+	_still.add(shore)
 
 
 # A strip of wet stone and a thin line of light along the water's edge.

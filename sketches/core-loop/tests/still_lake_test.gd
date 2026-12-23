@@ -126,10 +126,20 @@ func _far_away() -> void:
 	eye.current = true
 	lake._process(0.02)
 	t.check("the mirror is drawn at the lake", mirror.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
-	var twins := lake.get_node("Ball").get_children()
-	t.check("the ball stands in it once more, without its outline", twins.size() == 1 and twins[0].visible and twins[0].layers == StillLake.MIRROR_BIT
+	var twins := lake.get_node("Mirror/Ball").get_children()
+	t.check("the ball stands in it once more, without its outline", twins.size() == 1 and twins[0].visible
 			and twins[0].get_active_material(0) != null and twins[0].get_active_material(0).next_pass == null and part.material_override.next_pass != null)
 	t.check("where the ball is", twins.size() == 1 and twins[0].global_position.is_equal_approx(Vector3(2, 0, 0)))
+	t.check("the mirror's eye has a small world of its own to search", mirror.find_world_3d() != lake.get_world_3d() and twins[0].get_world_3d() == mirror.find_world_3d())
+	ball.position.x = 6.0
+	lake._process(0.02)
+	t.check("the ball rolls there as it does here", twins[0].global_position.is_equal_approx(Vector3(8, 0, 0)))
+	part.free()
+	lake._process(0.02)
+	t.check("a part that has come off is gone there too", not twins[0].visible)
+	lake._process(2.0)
+	await process_frame
+	t.check("and is cleared away", lake.get_node("Mirror/Ball").get_child_count() == 0)
 	eye.rotation.x = PI * 0.4
 	await process_frame
 	await process_frame
@@ -182,8 +192,8 @@ func _edge() -> void:
 			var at := Vector2(point.x, point.z)
 			off += int(not shut.has_point(at) or middle.has_point(at) or point.y < level)
 		t.check("it runs along the shore and nowhere else", points.size() > 1000 and off == 0, "%d of %d off" % [off, points.size()])
-		var banks := lake.get_node("Roof/Banks") as MeshInstance3D
-		t.check("the mirror has the banks, and no other eye", banks != null and banks.layers == StillLake.MIRROR_BIT)
+		var banks := lake.get_node("Mirror/Roof/Banks") as MeshInstance3D
+		t.check("the mirror has the banks, and no other eye", banks != null and banks.get_world_3d() != lake.get_world_3d())
 		t.check("they reach far behind the lake all round", banks != null and banks.get_aabb().encloses(AABB(Vector3(-160, level + 3.0, 50), Vector3(330, 0, 230))))
 	_drop(lake, ball)
 
@@ -227,12 +237,12 @@ func _cave() -> void:
 	await process_frame
 	for i in 500:
 		lake._process(0.01)
-		if lake.has_node("Roof/Cave"):
+		if lake.has_node("Mirror/Roof/Cave"):
 			break
 		await process_frame
-	var twins := lake.get_node("Roof").get_children().filter(func(rock: Node) -> bool: return rock.name != "Banks")
-	t.check("a shaft of light stands in the mirror", cave.get_node("SkylightShaft_3").layers == 1 | StillLake.MIRROR_BIT)
-	t.check("the cave stands in it as one plain piece that no other eye sees", twins.size() == 1 and twins[0].layers == StillLake.MIRROR_BIT)
+	var twins := lake.get_node("Mirror/Roof").get_children().filter(func(rock: Node) -> bool: return rock.name != "Banks")
+	t.check("a shaft of light stands in the mirror", lake.get_node("Mirror/Still").has(cave.get_node("SkylightShaft_3").get_instance_id()))
+	t.check("the cave stands in it as one plain piece that no other eye sees", twins.size() == 1 and twins[0].get_world_3d() != lake.get_world_3d())
 	if twins.size() == 1:
 		var arrays: Array = twins[0].mesh.surface_get_arrays(0)
 		var space: AABB = twins[0].get_aabb()
@@ -243,7 +253,7 @@ func _cave() -> void:
 		for i in 5:
 			lake.mirror_standing(ids)
 	ask.call()
-	var stand := func(label: String) -> Array: return cave.find_children(label + "*", "MeshInstance3D", true, false).filter(func(part: MeshInstance3D) -> bool: return part.layers & StillLake.MIRROR_BIT)
+	var stand := func(label: String) -> Array: return cave.find_children(label + "*", "MeshInstance3D", true, false).filter(func(part: MeshInstance3D) -> bool: return lake.get_node("Mirror/Standing").has(part.get_instance_id()))
 	var close: Array = stand.call("Close")
 	t.check("of what stands in the water the largest parts stand in the mirror, no more than it has room for", close.size() > 10 and close.size() + stand.call("Far").size() <= StillLake.STANDING_ROOM and close.has(cave.get_node("Close29")) and not close.has(cave.get_node("Close0")), "%d close, %d far" % [close.size(), stand.call("Far").size()])
 	eye.position.x = 60
@@ -254,7 +264,9 @@ func _cave() -> void:
 	t.check("and the room goes to the others when the eye goes there", stand.call("Far").has(cave.get_node("Far29")) and stand.call("Close").size() < close.size(), "%d close, %d far" % [stand.call("Close").size(), stand.call("Far").size()])
 	for label: String in ["Dome", "Paint"]:
 		t.check("%s is no part that stands in the water" % label.to_lower(), stand.call(label).is_empty())
-	t.check("the rock itself and the land above stay out of it", cave.get_node("Vault0_40").layers == 1 and cave.get_node("Land0_40").layers == 1)
+	for label: String in ["Vault0_40", "Land0_40"]:
+		var id: int = cave.get_node(label).get_instance_id()
+		t.check("%s itself stays out of it" % label, not lake.get_node("Mirror/Still").has(id) and not lake.get_node("Mirror/Standing").has(id))
 	cave.free()
 	_drop(lake, ball)
 
