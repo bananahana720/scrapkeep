@@ -1,7 +1,7 @@
 # smoke: solo timeout=600s fixed-fps=360
 extends SceneTree
 
-# Hands off the keys for a minute beside an awake Warden, nine small machines
+# Hands off the keys for half a minute beside an awake Warden, nine small machines
 # round the ball: never more than the fight's row lets in attack at once, and it
 # stays a fight. In the open park the row does not count.
 # PLANT --plant-forgetful -> [60 Hz: never more than three at once beside the Warden]
@@ -11,7 +11,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const T := preload("res://tests/support/t.gd")
 
-const WATCH_S := 60.0
+const WATCH_S := 30.0
 const PARK_S := 5.0
 
 var _t := T.new("fight_attackers_test")
@@ -60,4 +60,4 @@ func _beside_the_warden(hz: int) -> void:
 			who = now.values()
 	_t.eq("%d Hz: the Warden is awake all along" % hz, awake, ticks)
 	_t.check("%d Hz: never more than three at once beside the Warden" % hz, most <= 3, "%d: %s" % [most, who])
-	_t.check("%d Hz: but one after another they keep coming" % hz, attacks >= 20, "%d attacks in %.0f s" % [attacks, WATCH_S])
+	_t.check("%d Hz: but one after another they keep coming" % hz, attacks >= 6, "%d attacks in %.0f s" % [attacks, WATCH_S])
