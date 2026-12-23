@@ -927,6 +927,7 @@ func _host_blasts(map) -> void:
 			if not ctx.calm:
 				ctx.run.damage(amount, source),
 	}, _blasted)
+	var presentation = ctx.root.get("presentation")
 	if ParkTerrain.draw_regions and presentation != null:
 		presentation.dress_world_rock(blasts)
 
