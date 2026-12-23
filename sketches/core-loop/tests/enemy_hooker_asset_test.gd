@@ -126,7 +126,7 @@ func _run() -> void:
 			print("  constant %s is %s, base %s" % [key, consts.get(key), BASE_CONSTS[key]])
 	_check(same, "lane, tether (spring, damp, reel, snap speed, rope), rating and health constants equal base")
 	var anchor_offset: Vector3 = hooker.anchor() - hooker.global_position
-	_check(anchor_offset.is_equal_approx(Vector3(0.0, 3.1, 0.0)), "the anchor (tether endpoint) is 3.1 m above the origin")
+	_check(anchor_offset.is_equal_approx(Vector3(0.9, 3.1, 0.0)), "the anchor (tether endpoint) is at the cradle, 3.1 m up and 0.9 m out, not %s" % anchor_offset)
 
 	var live := _measure(hooker)
 	print("live assembly: %d T, %d D" % [live["tris"], live["draws"]])

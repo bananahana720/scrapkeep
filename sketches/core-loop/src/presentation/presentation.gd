@@ -433,7 +433,8 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 	vfx.glyph("enemy_spawned", facts.at, 1.0, 1.0, remaining, Vector3.ZERO,
 		cue.shape, EventKinds.role_color(cue.color_role), "P1")
 	if cue.sound != EventKinds.NONE:
-		audio.attack_warning(cue.sound, facts.at, remaining, enemy.telegraph() if enemy.has_method("telegraph") else null)
+		var heard_at: Vector3 = enemy.global_position if cue.heard_from_body else facts.at
+		audio.attack_warning(cue.sound, heard_at, remaining, enemy.telegraph() if enemy.has_method("telegraph") else null)
 
 
 func _physics_process(_delta: float) -> void:

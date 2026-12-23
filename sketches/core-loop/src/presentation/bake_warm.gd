@@ -55,6 +55,8 @@ const HighdraftFinishes := preload("res://src/presentation/highdraft_finishes.gd
 const PocketFog := preload("res://src/world/events/pocket_fog.gd")
 const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const Flood := preload("res://src/world/flood.gd")
+const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
+const SecretFronts := preload("res://src/world/secret_fronts.gd")
 const Holds := preload("res://src/combat/holds.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Effects := preload("res://src/combat/effects.gd")
@@ -726,11 +728,7 @@ func _step_extra(step: Dictionary) -> Node3D:
 					continue
 				if not _stage_kept.has(mat):
 					_stage_kept.append(mat)
-				var mi := MeshInstance3D.new()
-				mi.mesh = box if bool(entry["box"]) else quad
-				mi.material_override = mat
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				holder.add_child(mi)
+				holder.add_child(_warm_entry_view(entry, box, quad))
 			_uncull(holder)
 			return holder
 		"wave_fx":
@@ -1007,6 +1005,9 @@ static func _collect_wave_materials(all_worlds: bool = true) -> Array:
 	out.append({"mat": signal_mat, "box": false})
 	for mat in Flood.warm_materials():
 		out.append({"mat": mat, "box": false})
+	var brick_mat := CampSurfaces.w1_extra_material("brick")
+	if brick_mat != null:
+		out.append({"mat": SecretFronts.brick_batch_material(brick_mat), "box": true, "multimesh": true})
 	if all_worlds:
 		for world in WORLD_KITS:
 			out.append_array(_world_materials(world))
@@ -1052,6 +1053,25 @@ static func _request_threaded(path: String) -> bool:
 	return true
 
 
+static func _warm_entry_view(entry: Dictionary, box: BoxMesh, quad: QuadMesh) -> GeometryInstance3D:
+	var mat: Material = entry["mat"]
+	if bool(entry.get("multimesh", false)):
+		var batch := MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = box
+		mm.instance_count = 1
+		mm.set_instance_transform(0, Transform3D.IDENTITY)
+		batch.multimesh = mm
+		batch.material_override = mat
+		return batch
+	var mi := MeshInstance3D.new()
+	mi.mesh = box if bool(entry["box"]) else quad
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
 static func warm_wave_shaders(holder: Node3D) -> int:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.25, 0.25)
@@ -1065,11 +1085,7 @@ static func warm_wave_shaders(holder: Node3D) -> int:
 			continue
 		if not _stage_kept.has(mat):
 			_stage_kept.append(mat)
-		var mi := MeshInstance3D.new()
-		mi.mesh = box if bool(entry["box"]) else quad
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(mi)
+		holder.add_child(_warm_entry_view(entry, box, quad))
 		count += 1
 	for fx_id in FxLibrary.SPECS:
 		var gp := FxLibrary.build(String(fx_id))
