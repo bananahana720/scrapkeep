@@ -2,6 +2,7 @@ extends Node3D
 
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const Interact := preload("res://src/world/interact.gd")
+const WorkStrokes := preload("res://src/world/work_strokes.gd")
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const Kit := preload("res://src/presentation/destructible_kit.gd")
 const Consumables := preload("res://src/build/consumables.gd")
@@ -43,6 +44,8 @@ const CAMP_DUST_LIFE := 1.35
 const CAMP_DOOR_MAX_RAD := 1.55
 const CAMP_SPIN_RAD_S := 1.6
 const CAMP_SPIN_STOP_S := 2.0
+# Past this a machine at work is a few pixels.
+const WORK_SEEN_M := 220.0
 const DUST_TINTS := {
 	"concrete": Color("dfd6c4"),
 	"iron": Color("9b6043"),
@@ -215,6 +218,8 @@ class Piece extends RefCounted:
 	var spin_angle := 0.0
 	var spin_rate := 0.0
 	var spin_stopping := false
+	var strokes: Array[WorkStrokes.Stroke] = []
+	var work_shown := -1.0
 	var dust_kind := ""
 	var spark_scale := 1.0
 	# Pieces that go up with this one.
@@ -735,7 +740,33 @@ func stop_piece_spin(id: String) -> bool:
 	if p.spin_node == null or not is_instance_valid(p.spin_node):
 		return false
 	p.spin_stopping = true
+	p.strokes.clear()
 	return true
+
+
+# The nearest machine that works to the park's tick, or Vector3.INF.
+func nearest_at_work(from: Vector3, reach_m: float) -> Vector3:
+	var best := Vector3.INF
+	var far := reach_m * reach_m
+	for p in _moving:
+		var gap := p.centre.distance_squared_to(from)
+		if gap < far and not p.strokes.is_empty():
+			far = gap
+			best = p.centre
+	return best
+
+
+func parts_at_work(id: String) -> Array:
+	return (_pieces[id] as Piece).strokes.map(func(s: WorkStrokes.Stroke) -> Node3D: return s.node) if _pieces.has(id) else []
+
+
+func _tick():
+	return _ctx.get("work_tick") if is_instance_valid(_ctx) else null
+
+
+func _eye() -> Vector3:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	return camera.global_position if camera != null else Vector3.ZERO
 
 
 func spin_rate_of(id: String) -> float:
@@ -1126,6 +1157,7 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 	if is_camp:
 		p.lamp_lit = false
 		p.spin_stopping = true
+		p.strokes.clear()
 		_set_lamp_state(p.visual, false)
 	if not _no_visuals and not p.fly_parts.is_empty():
 		_ensure_camp_fx_pools()
@@ -1483,6 +1515,12 @@ func _register(row: Dictionary) -> Piece:
 			p.spin_home = p.spin_node.basis
 			p.spin_rate = CAMP_SPIN_RAD_S
 			_animate(p)
+		if _tick() != null and _tick().kept():
+			p.strokes = WorkStrokes.bind(p.visual, row.get("strokes", []))
+			if not p.strokes.is_empty():
+				p.spin_rate = 0.0
+				WorkStrokes.pose(p.strokes, _tick().work())
+				_animate(p)
 	p.order = _order.size()
 	p.drop_mps = float(row.get("drop_mps", 0.0))
 	var box := AABB()
@@ -1873,6 +1911,9 @@ func _animate(p: Piece) -> void:
 
 func _run_fx(delta: float) -> void:
 	var calm := MotionPrefs.reduced_motion
+	var tick = _tick()
+	var work: float = tick.drawn_work() if tick != null and not calm else -1.0
+	var eye := _eye()
 	for index in range(_moving.size() - 1, -1, -1):
 		var p := _moving[index]
 		if p.wobble_t > 0.0 and p.visual != null and is_instance_valid(p.visual):
@@ -1885,6 +1926,10 @@ func _run_fx(delta: float) -> void:
 			if p.spin_rate > 0.001:
 				p.spin_angle = fposmod(p.spin_angle + p.spin_rate * delta, TAU)
 				p.spin_node.basis = p.spin_home * Basis(p.spin_axis, p.spin_angle)
+		# Work that has not moved on needs no new pose.
+		if work >= 0.0 and work != p.work_shown and not p.strokes.is_empty() and p.centre.distance_squared_to(eye) < WORK_SEEN_M * WORK_SEEN_M:
+			WorkStrokes.pose(p.strokes, work)
+			p.work_shown = work
 		if p.door_t > 0.0 and p.door_node != null and is_instance_valid(p.door_node) and p.intact:
 			p.door_t += delta
 			var open_s := 0.25
@@ -1904,7 +1949,7 @@ func _run_fx(delta: float) -> void:
 				p.door_node.rotation = Vector3(angle, 0.0, 0.0)
 			else:
 				p.door_node.rotation = Vector3(0.0, angle, 0.0)
-		if p.door_t == 0.0 and p.wobble_t == 0.0 and p.spin_rate <= 0.001:
+		if p.door_t == 0.0 and p.wobble_t == 0.0 and p.spin_rate <= 0.001 and p.strokes.is_empty():
 			_moving.remove_at(index)
 	for i in range(_camp_debris.size() - 1, -1, -1):
 		var cd := _camp_debris[i] as CampDebris

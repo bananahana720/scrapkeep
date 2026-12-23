@@ -26,7 +26,25 @@ from skimage import measure
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import far_pillar as rock
 
+MARK_IMPORT = """[remap]
+
+importer="3d_texture"
+type="CompressedTexture3D"
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/channel_pack=0
+mipmaps/generate=false
+mipmaps/limit=-1
+slices/horizontal=23
+slices/vertical=2
+"""
 OUT = Path(__file__).resolve().parent.parent / "assets" / "models" / "park"
+MARKS = OUT.parent.parent / "park" / "crown_spire_marks.webp"
 LOW, TOP = -2.0, 330.0
 CUT = 38.0        # the foot ends here, the halves turn on it
 PIVOT = 15.0
@@ -37,6 +55,8 @@ HALF = 17.0       # half width of the volume
 LOWER = 60.0      # up to here the fight runs round it
 # Up to there a ball meets twelve upright walls whose corners are 15 m out. No rock stands outside them.
 WALLS = [(15 + 30 * k, 15 * np.cos(np.radians(15))) for k in range(12)]
+MARK_M = 0.75     # one step of the volume that tells the shader how old, wet and sunken the rock is
+MARK_AT, MARK_N = (-17.25, -2.0, -17.25), (46, 444, 46)
 BOWL = 0.000441    # the ground rises by this times the square of the way out
 PLATES = 35.0     # flat broken stone lies out to here, on the side the big piece fell to
 # Granite splits along joints: two upright sets that cross at a slant, and level ones that break the columns into blocks.
@@ -224,6 +244,8 @@ def carve(dx, seed=SEED, fine=True):
         if fine and core < 0 and low == LOW - 2:
             # A ball rolls against the blocks at the foot, so no split takes them far back from its walls.
             stones.append(np.c_[rows[:, :3], rows[:, 3] - 0.3])
+    dice = np.random.default_rng(seed + 1)
+    tone = np.zeros(field.shape, np.float32)
     for rows in stones:
         corners = body(rows)
         if corners is None:
@@ -231,7 +253,11 @@ def carve(dx, seed=SEED, fine=True):
         (i0, k0, j0), (i1, k1, j1) = [[np.clip(np.searchsorted(axis, v + d), 0, len(axis)) for axis, v in zip((c, y, c), corner)] for corner, d in ((corners.min(0), -2 * dx), (corners.max(0), 2 * dx))]
         to = [far - a * x[i0:i1] - b * h[:, k0:k1] - d * z[:, :, j0:j1] for a, b, d, far in rows.astype(np.float32)]
         spot = field[i0:i1, k0:k1, j0:j1]
-        np.maximum(spot, np.minimum.reduce(np.broadcast_arrays(*to)), out=spot)
+        here = np.minimum.reduce(np.broadcast_arrays(*to))
+        # Most faces are as old as the rock. One in nine broke of late.
+        age = dice.uniform(0.62, 0.95) if dice.random() < 0.11 else dice.uniform(0.0, 0.34)
+        tone[i0:i1, k0:k1, j0:j1][here > spot] = age
+        np.maximum(spot, here, out=spot)
     if fine:
         field += 0.22 * (n(7, 2.0, 2.6) - 0.5)
     # No air is shut in.
@@ -251,8 +277,10 @@ def carve(dx, seed=SEED, fine=True):
     if fine:
         # Between the blocks at the foot lies smaller stuff, uneven and knee high to a ball.
         field = np.maximum(field, np.minimum(room - 0.45, 1.0 + 0.9 * n(8, 3.0, 9.0) - h))
+        # Its last half metre runs out flat to where the plates begin.
+        field = np.maximum(field, np.minimum(room - 0.02, 0.1 + 0.8 * room + 0.5 * (n(9, 1.6, 9.0) - 0.4) - h))
     field = np.where(h < LOWER + 1, np.minimum(field, room), field)
-    return field.astype(np.float32), c, y, []
+    return field.astype(np.float32), c, y, tone
 
 
 def body(rows):
@@ -518,7 +546,8 @@ def crack(field, deep, c, y, dx):
             half = s * 0.72 * float(gape(p[1]))
             pos.extend([p - half, p + half])
             nor.extend([o, o])
-            uv.extend([(0, p[1] / TOP), (1, p[1] / TOP)])
+            # Counted down from the tip: 1 on the ground, 0 at the top. What runs up it reads it so.
+            uv.extend([(0, 1 - p[1] / TOP), (1, 1 - p[1] / TOP)])
         for k in range(len(line) - 1):
             i = first + 2 * k
             tri.extend([(i, i + 2, i + 1), (i + 1, i + 2, i + 3)])
@@ -544,14 +573,69 @@ def crack(field, deep, c, y, dx):
     return np.array(pos, np.float32), np.array(nor, np.float32), np.array(uv, np.float32), np.array(tri, np.uint32)
 
 
+def marks(path, field, tone, c, y, dx):
+    """How the rock looks, in space: red how fresh the break, green where water comes down under a ledge, blue how
+    deep in a hollow. All three models read it, so none has a colour of its own."""
+    from PIL import Image
+    x, h, z = c[:, None, None], y[None, :, None], c[None, None, :]
+    rock_ = field > 0
+    fresh = tone.copy()
+    # Where the other half tore away: the ledge, the face over it and the inner side of the shard. Only what looks
+    # that way is torn, the old outside round the corner stays old.
+    slope = np.gradient(ndimage.gaussian_filter(field, 0.6 / dx), dx)
+    steep = np.sqrt(sum(s * s for s in slope)) + 1e-6
+    way_x, way_y = -slope[0] / steep, -slope[1] / steep
+    to_left, to_right, to_sky = (np.clip((w - 0.45) / 0.3, 0, 1) for w in (-way_x, way_x, way_y))
+    over = np.clip((h - 97) / 6, 0, 1)
+    fresh = np.maximum(fresh, to_left * over * np.clip((2.6 - np.abs(x - 0.6)) / 0.8, 0, 1) * 0.95)
+    fresh = np.maximum(fresh, to_right * np.clip((h - 116) / 5, 0, 1) * np.clip(2.6 - np.abs(x + 6.6), 0, 1) * 0.8)
+    fresh = np.maximum(fresh, to_sky * over * np.clip((124 - h) / 5, 0, 1) * np.clip((1 - x) / 1.5, 0, 1) * np.clip((x + 8) / 1.5, 0, 1) * 0.9)
+    lips = np.maximum(to_left, to_right)
+    fresh = np.maximum(fresh, 0.75 * lips * np.clip(1.9 - np.abs(x - seam(y)[None, :, None]), 0, 1) * (h < 120))
+    # Water gathers on what lies flat and runs over its rim.
+    top = rock_ & ~np.roll(rock_, -1, 1)
+    catch = np.clip(ndimage.gaussian_filter(top.astype(np.float32), (1.4 / dx, 1.0 / dx, 1.4 / dx)) * (1.0 / dx) * 2.6 * 1.4, 0, 1)
+    drop = int(2.0 / dx)
+    open_ = ndimage.maximum_filter(np.roll(~rock_, drop, 1).astype(np.uint8), (int(2.4 / dx), 1, int(2.4 / dx)))
+    rim = ndimage.maximum_filter(np.where(top & (open_ > 0), catch, 0), (int(2.0 / dx), int(1.2 / dx), int(2.0 / dx)))
+    near = np.abs(field) < 2.2
+    wet = np.zeros_like(field)
+    for k in range(len(y) - 2, -1, -1):
+        wet[:, k] = np.maximum(rim[:, k], wet[:, k + 1] * np.exp(-dx / 11.0) * near[:, k])
+    # Under the rim, not on the ledge.
+    wet = ndimage.gaussian_filter(np.where(rim > 0.02, 0.5 * wet, wet), 0.6)
+    sunk = np.clip((ndimage.gaussian_filter(rock_.astype(np.float32), 2.0 / dx) - 0.42) / 0.4, 0, 1)
+    sheets = []
+    at = [(MARK_AT[a] + (np.arange(MARK_N[a]) + 0.5) * MARK_M - (c[0], y[0], c[0])[a]) / dx for a in range(3)]
+    grid = np.stack(np.meshgrid(*at, indexing="ij"))
+    # A mark reaches a little into the air and the rock, so the coarser models find it too.
+    for mark in (fresh, wet, sunk):
+        solid = ndimage.gaussian_filter((np.abs(field) < 1.0).astype(np.float32), 1.2)
+        wide = ndimage.gaussian_filter(np.where(np.abs(field) < 1.0, mark, 0).astype(np.float32), 1.2) / np.maximum(solid, 1e-3)
+        blend = np.where(solid > 0.02, wide, mark)
+        sheets.append(ndimage.map_coordinates(blend, grid, order=1, mode="nearest"))
+    grey = (np.clip(np.stack(sheets, -1), 0, 1) * 255 + 0.5).astype(np.uint8)
+    # Slices of depth, 23 in a row and two rows, the foot of the rock up: the shader counts from there.
+    n = MARK_N
+    sheet = grey.transpose(2, 1, 0, 3).reshape(2, 23, n[1], n[0], 3).transpose(0, 2, 1, 3, 4).reshape(2 * n[1], 23 * n[0], 3)
+    Image.fromarray(sheet).save(path, "WEBP", lossless=True, method=5)
+    note = Path(str(path) + ".import")
+    if not note.exists():
+        note.write_text(MARK_IMPORT)
+    print("marks: fresh %.2f, wet %.2f, sunk %.2f on the surface" % tuple(float(m[np.abs(field) < dx].mean()) for m in (fresh, wet, sunk)), path.stat().st_size // 1000, "kB")
+
+
 def plates():
     """Flat broken stone in the ground round the foot, a hand high at most, thinner the farther out."""
     rng = np.random.default_rng(5)
     pos, tri, first = [], [], 0
     laid = []
-    for k in range(230):
+    for k in range(316):
         far = (PLATES - 15.2) * rng.random() ** 1.7
         a = np.radians(262 + rng.normal(0, 38 + far))
+        if k >= 230:
+            # All round, close to the rock, so it does not stand on a line.
+            far, a = 1.6 * rng.random() ** 2 - 0.9, rng.uniform(0, 2 * np.pi)
         wide = max(0.25, rng.uniform(0.5, 2.1) * (1 - 0.8 * far / (PLATES - 15.2)))
         if k % 3 == 0:
             wide = rng.uniform(0.16, 0.4)
@@ -563,6 +647,11 @@ def plates():
         ways = np.sort(rng.uniform(0, 2 * np.pi, rng.integers(5, 8)))
         long, spin = rng.uniform(0.5, 1.0), rng.uniform(0, np.pi)
         ring = np.stack([np.cos(ways) * wide, np.sin(ways) * wide * long], 1) @ np.array([[np.cos(spin), -np.sin(spin)], [np.sin(spin), np.cos(spin)]])
+        # Up to the walls and not into them.
+        while min(max((px + x) * np.sin(np.radians(w)) + (pz + z) * np.cos(np.radians(w)) - d for w, d in WALLS) for px, pz in ring * 1.1) < 0:
+            r += 0.05
+            x, z = r * np.sin(a), r * np.cos(a)
+        laid[-1] = (x, z, wide)
         high = min(0.19, rng.uniform(0.05, 0.19))
         # It lies a little askew, so one edge goes under the moss.
         tilt = rng.normal(0, 0.05, 2)
@@ -578,15 +667,18 @@ def plates():
     return creased(pos, np.concatenate(tri), 1)
 
 
+# The colour tells the shader whose pivot a point is measured from: 0 the axis, 0.5 the left half, 1 the right.
+PART = {"landmark_spire_left": 0.5, "landmark_spire_right": 1.0}
+
+
 def read(path):
     blob = Path(path).read_bytes()
     n = struct.unpack("<I", blob[12:16])[0]
     return json.loads(blob[20:20 + n]), blob[28 + n:]
 
 
-def write(path, head, blob, given):
-    """`path` again with other meshes in its nodes. Nodes, materials and the collision mesh stay as they are."""
-    blob = bytearray(blob)
+def surface(head, blob, pos, nor, uv, tri, colour):
+    """Puts one surface at the end of the file and gives the row that names it."""
     def add(data, kind, target):
         blob.extend(b"\0" * (-len(blob) % 4))
         head["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": data.nbytes, "target": target})
@@ -596,6 +688,16 @@ def write(path, head, blob, given):
         head["accessors"].append(row)
         blob.extend(data.tobytes())
         return len(head["accessors"]) - 1
+    at = {"POSITION": add(pos, "VEC3", 34962), "NORMAL": add(nor, "VEC3", 34962)}
+    if uv is not None:
+        at["TEXCOORD_0"] = add(uv, "VEC2", 34962)
+    at["COLOR_0"] = add(colour, "VEC4", 34962)
+    return {"attributes": at, "indices": add(tri.astype(np.uint32).ravel(), "SCALAR", 34963)}
+
+
+def write(path, head, blob, given):
+    """`path` again with other meshes in its nodes. Nodes, materials and the collision mesh stay as they are."""
+    blob = bytearray(blob)
     slots = {m["name"]: i for i, m in enumerate(head["materials"])}
     # The crack is dark until something runs up it.
     for m in head["materials"]:
@@ -606,12 +708,13 @@ def write(path, head, blob, given):
             continue
         slot, pos, nor, tri, uv = given[node["name"]]
         pos = pos - np.array(node.get("translation", (0, 0, 0)), np.float32)
-        at = {"POSITION": add(pos, "VEC3", 34962), "NORMAL": add(nor, "VEC3", 34962)}
-        if uv is not None:
-            at["TEXCOORD_0"] = add(uv, "VEC2", 34962)
-        at["COLOR_0"] = add(np.full((len(pos), 4), (0.9, 0.9, 0.9, 1.0) if slot == "elastomer" else (0.06, 0.05, 0.10, 1.0), np.float32), "VEC4", 34962)
-        head["meshes"][node["mesh"]]["primitives"] = [{"attributes": at, "indices": add(tri.astype(np.uint32).ravel(), "SCALAR", 34963), "material": slots[slot]}]
-    # Only what is still used is kept.
+        colour = np.full((len(pos), 4), (PART.get(node["name"], 0.0), 0.0, 0.0, 1.0) if slot == "elastomer" else (0.06, 0.05, 0.10, 1.0), np.float32)
+        head["meshes"][node["mesh"]]["primitives"] = [{**surface(head, blob, pos, nor, uv, tri, colour), "material": slots[slot]}]
+    pack(path, head, blob)
+
+
+def pack(path, head, blob):
+    """Writes the file with only what is still used in it."""
     used = [a for m in head["meshes"] for p in m["primitives"] for a in [*p["attributes"].values(), p["indices"]]]
     access, views, out = [], [], bytearray()
     new = {}
@@ -642,9 +745,10 @@ def write(path, head, blob, given):
 
 
 def make(out, dx=0.4):
-    field, c, y, _ = carve(dx)
+    field, c, y, tone = carve(dx)
     field = whole(field, dx)
     deep = depth(field, dx)
+    marks(MARKS, field, tone, c, y, dx)
     given = {}
     low = []
     for name, part in parts(field, deep, c, y).items():

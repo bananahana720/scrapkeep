@@ -155,6 +155,7 @@ func _parks(game) -> void:
 	# The Pit smokes from its boiler house, so nothing burns on the headframe.
 	var feet := ["ff891d", "ff891d", "6d6a6b", "ff651b", "739ebb", "739ebb"]
 	var seen := []
+	var necks := []
 	for stage in range(1, game.ctx.terrain.maps.size() + 1):
 		var map = game.ctx.terrain.map_for(stage)
 		if not "park" in map or not map.park.get("landmark", {}).has("warden"):
@@ -168,6 +169,7 @@ func _parks(game) -> void:
 			mat.set_shader_parameter("foot", Color.BLACK)
 		var foot: Color = mat.get_shader_parameter("foot")
 		seen.append(foot.to_html(false))
+		necks.append(mat.get_shader_parameter("neck"))
 		var top: Array = map.park.landmark.sight_top
 		if map.park.landmark.has("smoke"):
 			_from_chimney(map, column)
@@ -176,8 +178,10 @@ func _parks(game) -> void:
 		t.check("park %d marks the Warden's landmark" % stage, Vector2(column.home.x, column.home.z) == Vector2(top[0], top[2])
 			and column.view.visible and mat.get_shader_parameter("pressure") == 0.0)
 	t.eq("every park draws its world colours", seen, feet)
+	t.eq("only the thin spire narrows its foot", necks, [14.0, 14.0, 14.0, 14.0, 14.0, 3.5])
 	var column = game.ctx.terrain.geometry_root(6).get_node("WardenSmoke")
 	var mat: ShaderMaterial = column.view.material_override
+	_on_the_tip(game, column, mat)
 	var saved := FlashGuard.on
 	FlashGuard.on = false
 	column.advance(0.10 / 0.017)
@@ -195,6 +199,22 @@ func _parks(game) -> void:
 		var lifting: bool = column.view.visible
 		column.advance(1.0 / hz)
 		t.check("six-second release at %d Hz" % hz, lifting and not column.view.visible)
+
+
+# The spire is a few metres thin up there: smoke that starts wider or higher hangs free in the air.
+func _on_the_tip(game, column, mat: ShaderMaterial) -> void:
+	var top := Vector3(0.0, -INF, 0.0)
+	for part: MeshInstance3D in game.ctx.terrain.park_rows(6).landmark.find_children("landmark_spire_*", "MeshInstance3D", true, false):
+		for point in part.mesh.get_faces():
+			var at := part.global_transform * point
+			if at.y > top.y:
+				top = at
+	var from: Vector3 = column.home + mat.get_shader_parameter("tip")
+	if T.plant_active("--plant-tip"):
+		from = column.home + Vector3.UP * 16.0
+	var wide: float = float(mat.get_shader_parameter("neck")) * float(mat.get_shader_parameter("width"))
+	t.check("the Crown's smoke starts at the tip of its spire", from.distance_to(top) < 4.0 and from.y < top.y and wide < 4.0,
+		"%.1f m from the tip, %.1f m wide" % [from.distance_to(top), wide])
 
 
 # The landmark itself is the mark here: from every point of the main line its whole width stays clear of the smoke.

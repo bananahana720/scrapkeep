@@ -49498,7 +49498,7 @@
    "path": "res://assets/models/world_one/canal_intake_board.glb",
    "pivot": "floor, middle; painted face towards -z (upstream)",
    "provenance": {
-    "note": "Five upright planks on three rails; a red triangle warning and a band of slashes, worn; nail heads with rust under them",
+    "note": "Five upright planks on three rails; a cream triangle warning and a band of slashes, worn; nail heads with rust under them",
     "recipe": "tools/blender/world_one/canal_intake_board.py"
    },
    "ships": true,
@@ -56167,13 +56167,13 @@
    "ships": true,
    "loader": "Crown Warden fight (wired separately)",
    "provenance": {
-    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "recipe": "tools/far_spire_halves.py",
     "solid_box": [
      8.0,
      40.0,
      15.0
     ],
-    "note": "Pivot at centre (0,0,0). Shared stone slot (no embedded textures), strike_glass veins on +X, flat -Z road hidden inside flanks with flush ladder."
+    "note": "Pivot at centre (0,0,0). Blocks of the same granite as landmark_spire, torn open on +X with one strike_glass crack, flat -Z road with flush ladder and cable. Vertex colour: red how fresh the break, green water, blue hollows."
    }
   },
   {
@@ -56194,13 +56194,13 @@
    "ships": true,
    "loader": "Crown Warden fight (wired separately)",
    "provenance": {
-    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "recipe": "tools/far_spire_halves.py",
     "solid_box": [
      8.0,
      40.0,
      15.0
     ],
-    "note": "Pivot at centre (0,0,0). Shared stone slot (no embedded textures), strike_glass veins on -X, flat -Z road hidden inside flanks with flush ladder."
+    "note": "Pivot at centre (0,0,0). Blocks of the same granite as landmark_spire, torn open on -X with one strike_glass crack, flat -Z road with flush ladder and cable. Vertex colour: red how fresh the break, green water, blue hollows."
    }
   },
   {
@@ -59256,6 +59256,19 @@
    }
   },
   {
+   "id": "crown_spire_marks.webp",
+   "path": "res://assets/park/crown_spire_marks.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/highdraft_finishes.gd",
+   "provenance": {
+    "recipe": "tools/far_spire.py",
+    "source": "written by the recipe",
+    "licence": "CC0 1.0 Universal",
+    "note": "slices of a volume round landmark_spire: red how fresh the break, green water under ledges, blue hollows"
+   }
+  },
+  {
    "id": "spillway_cloud.png",
    "path": "res://assets/park/spillway_cloud.png",
    "class": "texture",
@@ -62013,6 +62026,7 @@
   "crown_scorch_tile",
   "crown_spire_left",
   "crown_spire_left_detail1",
+  "crown_spire_marks.webp",
   "crown_spire_right",
   "crown_spire_right_detail1",
   "crown_storm_kite",

@@ -44,6 +44,7 @@ func setup(world, needles: Array, jars := []) -> void:
 		rod.setup(StrikeRig.NEEDLE, point)
 		_standing[point] = rod
 	carry = Strike.new(points)
+	carry.on_tick = _strikes_on_tick
 	_machines = world.contraptions.get(world.ctx.flow.stage())
 	if _machines != null:
 		_machines.bind_strike(carry)
@@ -96,6 +97,12 @@ func _engage(stage: int) -> void:
 	relay.start(hand, carry, _world.terrain, _world.terrain.park_rows(stage))
 	if _world.warden_chunk_loose():
 		hand.receive_strike()
+
+
+# The hum keeps its length. It is the choice of the next needle that waits, for less than one tick.
+func _strikes_on_tick(hum_s: float, step_s: float) -> bool:
+	var tick = _world.ctx.get("work_tick")
+	return tick == null or not tick.going() or tick.until(hum_s) < hum_s + step_s
 
 
 func _relay_bolt(from: Vector3, to: Vector3) -> void:
