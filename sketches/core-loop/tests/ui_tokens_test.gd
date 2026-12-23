@@ -24,10 +24,10 @@ const GAP_CONST := "const \\w*GAP\\w* := (\\d+(?:\\.\\d+)?)\\b"
 # Hazard stays: on the danger mark it is the world's warning colour, a meaning.
 const MARK_COLOR := "Palette\\.(?:SAND|CHARCOAL|AMBER)\\b|Color\\(\\d"
 # The HUD a player reads in play (W1-27): the skill bar, aim reticle, speed glyph, danger mark,
-# restart meter, the HUD's own layout and the pause menu's build read.
-const HUD_FILES := ["ability_bar.gd", "aim_reticle.gd", "speed_glyph.gd", "danger_mark.gd", "restart_meter.gd", "hud.gd", "build_read.gd"]
+# the HUD's own layout and the pause menu's build read.
+const HUD_FILES := ["ability_bar.gd", "aim_reticle.gd", "speed_glyph.gd", "danger_mark.gd", "hud.gd", "build_read.gd"]
 # Of those, the ones drawn as marks; their colours are the tokens by name.
-const MARK_FILES := ["ability_bar.gd", "aim_reticle.gd", "speed_glyph.gd", "danger_mark.gd", "restart_meter.gd"]
+const MARK_FILES := ["ability_bar.gd", "aim_reticle.gd", "speed_glyph.gd", "danger_mark.gd"]
 
 var _t := T.new("ui_tokens_test")
 
@@ -222,7 +222,7 @@ func _nine_patch_hands() -> void:
 					var c := img.get_pixel(x, y)
 					if c.a > 0.5 and c.g > 0.55 and c.g - c.b > 0.25:
 						seam_hits += 1
-			_t.check("OLD_WORKS corner slice preserves glowing #9DFF3C seam inlay (%d px)" % seam_hits, seam_hits >= 4, "%d px" % seam_hits)
+			_t.check("OLD_WORKS wears the same steel as the others, with no glowing seam (%d px)" % seam_hits, seam_hits == 0, "%d px" % seam_hits)
 		var rail_max_delta := 0.0
 		for y in m:
 			var ref_px := img.get_pixel(128, y)

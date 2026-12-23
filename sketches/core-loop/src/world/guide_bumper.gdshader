@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 // Arrival bell-bumper end-stop fitting at the end of a zip cable.
 // Vertex color carries the real metal/copper/amber parts (rough/metallic steel body + warm copper flange + amber face).
 uniform float run_phase = 0.0;
@@ -16,6 +18,8 @@ void vertex() {
 }
 
 void fragment() {
+	// The bell gives way like the cable it ends, so it never covers the ball that arrives.
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	float d = abs(fract(1.0 - run_phase + 0.5) - 0.5);
 	float pulse = (1.0 - smoothstep(0.0, 0.22, d)) * pulse_amp;
 	// SurfaceTool vertex colors arrive in sRGB; convert to linear so charcoal steel stays dark gunmetal.

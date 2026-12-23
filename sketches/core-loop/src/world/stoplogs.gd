@@ -3,6 +3,8 @@ extends Node3D
 # A wall of timbers across a channel, the pond gathered behind it, and the flood the ball lets go by breaking it.
 # One stoplog_rows entry of a park file places one wall. The wall's bays are pieces of ctx.destructibles, so every
 # move that breaks timber breaks them; this node draws the logs, the frames and the water, and carries what floats.
+# A row with `beat` listens to the double beat at the place of that name: the first blow shakes dust from the joints, the second
+# lifts the wall. While it hangs loose it breaks at any pace. Then it drops back, and opens to a ram as before.
 
 const Flood := preload("res://src/world/stoplog_flood.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
@@ -33,6 +35,9 @@ const NOSE_WET := Color(0.39, 0.36, 0.30)
 const NOSE_TIDE_M := 3.4
 const BAY_SCRAP := 6
 
+# Less than the ball is wide, so a lifted wall is still struck.
+const LIFT_M := 1.4
+const LIFT_MPS := 9.0
 const NEXT_BAY_S := 0.12
 const WRECK_S := 0.45
 const FLOOD_DAMAGE := 12.0
@@ -66,6 +71,9 @@ var _pond_view: MeshInstance3D
 var _sheet: MeshInstance3D
 var _water: ShaderMaterial
 var _foam: Node3D
+var _beat_place := ""
+var _lift := 0.0
+var _loose := false
 
 
 class Flying:
@@ -105,6 +113,9 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 	var pond: Array = row.pond
 	flood = Flood.new(row.run, _along(row.run, at), Rect2(pond[0], pond[1], pond[2], pond[3]), float(row.level), float(row.level) - _foot.y + 0.4,
 		Callable(_ctx.terrain, "height"))
+	if row.has("carry"):
+		var carry: Dictionary = row.carry
+		flood.set_carry(Vector2(carry.from[0], carry.from[1]), Vector2(carry.lip[0], carry.lip[1]), float(carry.mps), float(carry.toss_mps))
 	_build_frames(draw)
 	for bay in bays:
 		_pieces.add_piece({"id": bay_id(bay), "tier": 1, "at": _bay_foot(bay) + Vector3.UP * LOGS_HIGH * LOG_M * 0.5,
@@ -114,6 +125,10 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 		_build_logs()
 		_build_water()
 	_ctx.terrain.add_water(self)
+	_beat_place = String(row.get("beat", ""))
+	var beat = _ctx.get("deep_beat")
+	if beat != null and _beat_place != "":
+		beat.struck.connect(_on_beat)
 
 
 func _exit_tree() -> void:
@@ -135,6 +150,47 @@ func bay_id(bay: int) -> String:
 # The water here, or -INF. Terrain asks this, so the ball sprays, wakes and sounds as it does in any other water.
 func water_surface(point: Vector3) -> float:
 	return flood.surface(point)
+
+
+func is_loose() -> bool:
+	return _loose
+
+
+func _on_beat(blow: int, beat: Dictionary) -> void:
+	if beat.place != _beat_place or flood.phase != Flood.HELD:
+		return
+	for bay in bays:
+		var foot := _bay_foot(bay)
+		for side: float in [-0.5, 0.0, 0.5]:
+			_ctx.events.world_fact.emit("timber_dust", foot + _yaw * Vector3(side * OPEN_M, 0.4 if blow == 2 else LOG_M * LOGS_HIGH * 0.6, LOG_M))
+	if blow == 2:
+		_set_loose(true)
+		_ctx.deep_beat.let_go(_beat_place, _foot + Vector3.UP * LOGS_HIGH * LOG_M * 0.5)
+
+
+func _set_loose(loose: bool) -> void:
+	_loose = loose
+	for bay in bays:
+		_pieces.loosen(bay_id(bay), loose)
+
+
+# The whole wall hangs a little up while it is loose, then sinks back.
+func _step_lift(delta: float) -> void:
+	if _loose and (flood.phase != Flood.HELD or not _ctx.deep_beat.is_loose()):
+		_set_loose(false)
+	var goal := LIFT_M if _loose else 0.0
+	if _lift == goal or flood.phase != Flood.HELD:
+		return
+	_lift = move_toward(_lift, goal, LIFT_MPS * delta)
+	for bay in bays:
+		_pieces.move_piece(bay_id(bay), _bay_foot(bay) + Vector3.UP * (LOGS_HIGH * LOG_M * 0.5 + _lift))
+	var from := 0
+	for kind in _wholes.size():
+		var rows: int = LOGS[kind].until - from
+		for bay in bays:
+			for r in rows:
+				_wholes[kind].multimesh.set_instance_transform(bay * rows + r, _log_rest(bay, from + r))
+		from = LOGS[kind].until
 
 
 func _bay_foot(bay: int) -> Vector3:
@@ -205,7 +261,7 @@ static func _nose_mesh(half: float) -> ArrayMesh:
 
 
 func _log_rest(bay: int, i: int) -> Transform3D:
-	return Transform3D(_yaw * Basis.from_scale(Vector3(STRETCH, 1.0, 1.0)), _bay_foot(bay) + Vector3.UP * LOG_M * (i + 0.5))
+	return Transform3D(_yaw * Basis.from_scale(Vector3(STRETCH, 1.0, 1.0)), _bay_foot(bay) + Vector3.UP * (LOG_M * (i + 0.5) + _lift))
 
 
 func _build_logs() -> void:
@@ -280,7 +336,7 @@ static func sheet_mesh(of: Flood) -> ArrayMesh:
 			var p := of.spot(of.section_m(i), u)
 			made.set_uv(Vector2(of.section_m(i), u))
 			made.set_normal(Vector3.UP)
-			made.add_vertex(Vector3(p.x, minf(of.bases[i], of.floors[i * wide + k]), p.y))
+			made.add_vertex(Vector3(p.x, of.level_at(of.section_m(i), of.bases[i], of.floors[i * wide + k]), p.y))
 	for i in of.sections() - 1:
 		for k in Flood.COLUMNS:
 			var a := i * wide + k
@@ -349,12 +405,13 @@ func _physics_process(delta: float) -> void:
 		if due["in"] <= 0.0:
 			_due.erase(due)
 			_break_by_flood(due.id)
+	_step_lift(delta)
 	if flood.phase != Flood.RUNNING:
 		return
-	flood.step(delta)
 	var velocity: Vector3 = _ctx.player.state.velocity
+	var ball: Vector3 = _ctx.player.ball_position()
+	flood.step(delta, Vector3.INF if _ctx.calm else ball, velocity)
 	if not _ctx.calm:
-		var ball: Vector3 = _ctx.player.ball_position()
 		_ctx.player.add_external_accel(EventDirector.never_brake(flood.push(ball, velocity, _ctx.tuning.f("cruise")), velocity))
 	HazardHits.strike(get_tree(), flood.sweeps, _id, FLOOD_DAMAGE, FLOOD_TOSS, _struck,
 		func(feet: Vector3) -> Vector3: return flood.drift(feet).normalized() + Vector3.UP * 0.5)
