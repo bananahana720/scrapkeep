@@ -114,6 +114,16 @@ def pennant(p, root, length, col, up=0.0):
 @K.kind("loom_frame", hero=True, variants="abc", tags=["machine", "soft"],
         story="Net-weavers' floor loom: chunky bobbins on the bed and a half-woven ochre net in a leaning frame.")
 def loom_frame(p, v, rng):
+    # Match real floor-loom scale (park_crown places variant 'a' at 1.15x).
+    scale_k = {"a": 2.17 / 4.57, "b": 2.30 / 4.58, "c": 2.00 / 3.60}[v]
+    _orig_finish = p.finish
+    def _scaled_finish():
+        from mathutils import Matrix
+        obj = _orig_finish()
+        obj.data.transform(Matrix.Scale(scale_k, 4))
+        obj.data.update()
+        return obj
+    p.finish = _scaled_finish
     T, TD = C["timber"], C["timber_dark"]
     rope_c = C["ochre"]
     lean = 0.16
@@ -597,24 +607,24 @@ def dish_stones(p, v, rng):
     spots = [(-0.8, 0.1, 0.55), (0.55, 0.5, 0.48), (0.2, -0.75, 0.5)]
     for k, (x, y, r) in enumerate(spots):
         col = tint(shade(C["sandstone_pale"], 0.84) if k != 1 else shade(C["concrete_light"], 0.84), rng, 0.05)
-        p.ico(r, (x, y, 0.2), col, scale=(1.0, 1.0, 0.42), rot=(0, 0, rng.uniform(0, 3)), subdiv=2, style="soft")
-        p.cyl(r * 0.6, 0.1, (x, y, 0.37), shade(col, 0.78), segs=10, style="round")
+        p.ico(r, (x, y, 0.10), col, scale=(1.0, 1.0, 0.22), rot=(0, 0, rng.uniform(0, 3)), subdiv=2, style="soft")
+        p.cyl(r * 0.6, 0.04, (x, y, 0.20), shade(col, 0.78), segs=10, style="round")
     if v == "a":
         x, y, _ = spots[0]
-        for k, (dx, dy, dz, rr) in enumerate(((0, 0, 0.62, 0.26), (0.08, -0.04, 0.98, 0.31), (-0.06, 0.05, 1.36, 0.34))):
-            p.ico(rr, (x + dx, y + dy, dz), C["steam"], scale=(1.0, 1.0, 0.8), subdiv=0, style="round")
-        p.cyl(0.13, 0.14, (x + 0.1, y, 0.45), C["ochre_pale"], segs=8, style="hard")
+        for k, (dx, dy, dz, rr) in enumerate(((0, 0, 0.27, 0.04), (0.03, -0.02, 0.305, 0.035), (-0.02, 0.02, 0.335, 0.028))):
+            p.ico(rr, (x + dx, y + dy, dz), C["steam"], scale=(1.0, 1.0, 0.65), subdiv=0, style="round")
+        p.cyl(0.11, 0.08, (x + 0.1, y, 0.24), C["ochre_pale"], segs=8, style="hard")
     elif v == "b":
         for x, y, r in spots[:2]:
-            p.ico(0.18, (x + 0.1, y, 0.38), C["sandstone_dark"], scale=(1, 0.7, 0.4), subdiv=0, style="round")
-        p.ico(0.3, (1.5, -0.2, 0.15), C["sandstone"], scale=(1.0, 0.8, 0.6))
+            p.ico(0.18, (x + 0.1, y, 0.21), C["sandstone_dark"], scale=(1, 0.7, 0.25), subdiv=0, style="round")
+        p.ico(0.3, (1.5, -0.2, 0.10), C["sandstone"], scale=(1.0, 0.8, 0.40))
     else:
         x, y, r = spots[2]
-        p.ico(r * 0.5, (x + 0.55, y - 0.15, 0.14), C["sandstone_pale"], scale=(1.0, 0.8, 0.5), rot=(0.3, 0.4, 0.5), subdiv=0, style="round")
+        p.ico(r * 0.5, (x + 0.55, y - 0.15, 0.09), C["sandstone_pale"], scale=(1.0, 0.8, 0.36), rot=(0.3, 0.4, 0.5), subdiv=0, style="round")
         x, y, _ = spots[0]
         for k in range(9):
             a = TAU * k / 9
-            p.rod((x, y, 0.35), (x + 0.25 * math.cos(a), y + 0.25 * math.sin(a), 0.75), 0.03, C["sage_dark"], r2=0.01, segs=4, style="flat")
+            p.rod((x, y, 0.19), (x + 0.16 * math.cos(a), y + 0.16 * math.sin(a), 0.285), 0.018, C["sage_dark"], r2=0.008, segs=4, style="flat")
 
 
 @K.kind("rope_fence", tags=[], variants="abc",
