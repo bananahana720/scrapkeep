@@ -25,6 +25,10 @@ static func base_price(stage: int, kind: String) -> int:
 	return int(stage_prices(stage).get(kind, 0))
 
 
+# Stages so dark that the parts on a rack need a work lamp hung over them: the Sinkhole and the Crown.
+const LAMP_STAGES := [4, 6]
+
+
 static func part_price(stage: int, tier := 1, purchases := 0) -> int:
 	var base := base_price(stage, "line")
 	var mult := float(PART_TIER_MULT.get(tier, 1.0))

@@ -5,6 +5,7 @@ extends Node3D
 # Nothing here has a body, so a rack never stops or turns the ball. Every price comes from ring_rows.gd.
 
 const Palette := preload("res://src/core/palette.gd")
+const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
@@ -69,6 +70,13 @@ const OLD_ASIDE_M := 7.0
 const LEVEL_M := 1.6
 # Hung, a part is bare metal with a rest of its paint: brass under a warm paint, steel under a cold one.
 const METAL := {"metallic": 0.6, "roughness": 0.85, "tile_m": 8.0, "relief": 0.9, "paint": 0.25, "dirt": 0.08}
+# A dark park hangs one warm work lamp on the beam, on an arm toward the coming ball. It lights the parts; they do not glow.
+const LAMP_AT := Vector3(0.0, 2.4, 5.0)
+const LAMP_M := 0.9
+const LAMP_WARM := Color("ffe0b4")
+const LAMP_ENERGY := 16.0
+const LAMP_REACH_M := 24.0
+const LAMP_ANGLE := 58.0
 const PART := "part"
 const REPAIR := "repair"
 const DEAR := "dear"
@@ -135,6 +143,7 @@ class Rack extends Node3D:
 
 
 var ctx
+var _lamp: SpotLight3D
 var racks: Array[Rack] = []
 var _spots: Array = []
 var _stage := 1
@@ -160,6 +169,16 @@ func setup(ctx_ref) -> void:
 	_frame = Palette.solid(Palette.VERDIGRIS)
 	_mint = Palette.solid(MINT, 0.6, false)
 	_red = Palette.solid(HEART, 0.5, false)
+	# The light outlives every rack: one freed with its stage crashes the renderer.
+	_lamp = SpotLight3D.new()
+	_lamp.name = "RackLamp"
+	_lamp.light_color = LAMP_WARM
+	_lamp.light_energy = LAMP_ENERGY
+	_lamp.spot_range = LAMP_REACH_M
+	_lamp.spot_angle = LAMP_ANGLE
+	_lamp.shadow_enabled = false
+	_lamp.visible = false
+	add_child(_lamp)
 	ctx.events.run_started.connect(func(_id: String) -> void: _known = false)
 	ctx.events.boss_defeated.connect(func() -> void:
 		if _known:
@@ -170,6 +189,7 @@ func clear() -> void:
 	for rack in racks:
 		rack.queue_free()
 	racks.clear()
+	_lamp.visible = false
 	_spots.clear()
 	_last = Vector3.INF
 
@@ -441,8 +461,25 @@ func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int)
 		_box(hook, Vector3(0.12, ROPE, 0.12), Vector3.DOWN * ROPE * 0.5, _dark)
 		_dress(hook, rows[i])
 		rack.hooks.append(hook)
+	if stage in RingRows.LAMP_STAGES:
+		_hang_lamp(rack)
 	racks.append(rack)
 	return rack
+
+
+func _hang_lamp(rack: Rack) -> void:
+	var arm := _box(rack.beam, Vector3(0.22, 0.22, LAMP_AT.length()), LAMP_AT * 0.5, _frame)
+	arm.rotation.x = -atan2(LAMP_AT.y, LAMP_AT.z)
+	var bulb := Palette.solid(LAMP_WARM, 3.0, false)
+	for part: Array in [[SignMeshes.cage(LAMP_M), _dark], [SignMeshes.bulb(LAMP_M), bulb]]:
+		var view := MeshInstance3D.new()
+		view.mesh = part[0]
+		view.material_override = part[1]
+		view.position = LAMP_AT
+		rack.beam.add_child(view)
+	_lamp.global_position = rack.to_global(Vector3(0.0, BEAM_Y, 0.0) + LAMP_AT)
+	_lamp.look_at(rack.to_global(Vector3(0.0, BEAM_Y - ROPE, 0.0)))
+	_lamp.visible = true
 
 
 func _dress(hook: Hook, row: Dictionary) -> void:
