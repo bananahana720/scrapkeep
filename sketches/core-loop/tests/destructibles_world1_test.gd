@@ -12,7 +12,7 @@ extends SceneTree
 #         route walks on the committed graph with every piece solid (a ground edge that crosses a piece grown by the
 #         ball's radius is cut). Planted: a row on a route lane, one on a forbidden row, one that floats and one
 #         buried each fail; a ring of pieces round the drop-in breaks the walk.
-#         A row with a model of its own is a set piece: it stands on the line on purpose, so the rules for loose cover
+#         A row with a model of its own, or a `tint` that braces it as a door, is a set piece: it stands on the line on purpose, so the rules for loose cover
 #         do not fit it. It is tier 1 without hit points instead, which the ball breaks before it touches it, and its
 #         middle is seated; one that only a slam opens is rolled over, so it lies in the floor and follows
 #         its fall. Planted: a set piece with hit points, one in the air, a level slam plate and a proud one each fail.
@@ -48,6 +48,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const GraphTool := preload("res://tools/park_graph.gd")
@@ -234,7 +235,25 @@ static func placement_errors(row: Dictionary, w: Dictionary) -> Array[String]:
 	return out
 
 
-# A piece with a model of its own, on the line: broken before it is touched, and standing on the ground.
+# A piece that stands on the line on purpose: one with a model of its own, or a braced door or grate.
+static func is_set_piece(row: Dictionary) -> bool:
+	return row.has("model") or row.has("tint")
+
+
+# What a set piece stands on: the ground, or for a grate flush in a channel's hole its own thickness under that floor.
+static func floor_y(w: Dictionary, row: Dictionary) -> float:
+	var at := _v3(row["at"])
+	for pipe: Dictionary in w["park"].get("pipe_rows", []):
+		if pipe.get("lid", "") == row["id"]:
+			var near: PipeSweep.Frame = null
+			for f in PipeSweep.frames(pipe):
+				if near == null or f.at.distance_squared_to(at) < near.at.distance_squared_to(at):
+					near = f
+			return near.at.y - float(row["size"][1])
+	return ground_y(w, Vector2(at.x, at.z))
+
+
+# A set piece is broken before it is touched, and stands on its floor.
 static func set_piece_errors(row: Dictionary, w: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	if int(row["tier"]) != 1 or float(row.get("hp", 0.0)) > 0.0:
@@ -249,7 +268,7 @@ static func set_piece_errors(row: Dictionary, w: Dictionary) -> Array[String]:
 			if absf(proud) > FLUSH_M:
 				out.append("flush: only a %s opens it and its top is %.2f m off the floor, want at most %.2f" % [row["break_by"], proud, FLUSH_M])
 				break
-	var off := absf(at.y - float(row["size"][1]) * 0.5 - ground_y(w, Vector2(at.x, at.z)))
+	var off := absf(at.y - float(row["size"][1]) * 0.5 - floor_y(w, row))
 	if off > SET_SEAT_M:
 		out.append("seat: middle %.2f m off the ground, want at most %.2f" % [off, SET_SEAT_M])
 	return out
@@ -321,7 +340,7 @@ static func crowded(rows: Array) -> Array[String]:
 # ---- T7: registration, seat, rules, shortcuts ---------------------------------------------------------------
 
 func _t7(map_id: String, w: Dictionary, rows: Array) -> void:
-	var loose := rows.filter(func(row: Dictionary) -> bool: return not row.has("model"))
+	var loose := rows.filter(func(row: Dictionary) -> bool: return not is_set_piece(row))
 	t.check("%s has %d to %d loose pieces" % [map_id, PIECES_MIN, PIECES_MAX], loose.size() >= PIECES_MIN and loose.size() <= PIECES_MAX, "%d" % loose.size())
 	var pieces := Destructibles.new()
 	pieces.build({"destructible_rows": rows}, {"root": root, "owned_ids": w["owned"], "no_visuals": true})
@@ -333,7 +352,7 @@ func _t7(map_id: String, w: Dictionary, rows: Array) -> void:
 	var tiers := {}
 	var shortcuts := 0
 	for row: Dictionary in rows:
-		var errors := set_piece_errors(row, w) if row.has("model") else placement_errors(row, w)
+		var errors := set_piece_errors(row, w) if is_set_piece(row) else placement_errors(row, w)
 		if not errors.is_empty():
 			bad += 1
 			print("DESTRUCT %s %s %s" % [map_id, row.get("id", "?"), "; ".join(errors)])
@@ -676,6 +695,11 @@ func _planted(w: Dictionary) -> void:
 	plate = _row(rows, "headrace_slam_plate").duplicate(true)
 	plate["size"][1] = 0.46
 	t.check("planted: a slam plate standing proud fails", _has(set_piece_errors(plate, w), "flush"), str(set_piece_errors(plate, w)))
+	for id: String in ["hall_door_west", "hall_door_out", "powerhouse_grate"]:
+		var door := _row(rows, id).duplicate(true)
+		t.eq("planted: %s passes as placed" % id, set_piece_errors(door, w), [] as Array[String])
+		door["at"][1] = float(door["at"][1]) + 1.0
+		t.check("planted: %s hung a metre higher fails the seat" % id, _has(set_piece_errors(door, w), "seat"), str(set_piece_errors(door, w)))
 	var ridden := good.duplicate(true)
 	ridden["element"] = "kicker"
 	t.check("planted: a ridden-element row is refused", _has(placement_errors(ridden, w), "refused"))

@@ -2030,7 +2030,9 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var bite_r := maxf(CABLE_BITE_MIN_R, minf(float(spec["radius"]) * 0.55, clearance))
 	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", from, bite_r, self)
 	var collar := _attach_bite_collar(bite_body, clampf(bite_r * 0.9, 1.1, 2.4))
-	_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
+	# A `hung` ring is held by what is built above it.
+	if not spec.get("hung", false):
+		_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
 	_build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to, true)
 	if not roped and guide_marks != null and is_instance_valid(guide_marks):
 		guide_marks.cable(String(spec["id"]), from, to, spec)
