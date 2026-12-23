@@ -24,7 +24,7 @@ const SINK := 1.5
 # Top of the hoop model, where the ring's sign is bolted.
 const HOOP_CROWN := 9.0
 const TOPPER_M := 2.6
-const TOPPER_SHAPES := {KIND_LINE: "diamond", KIND_REPAIR: "cross", KIND_DEAR: "star"}
+const TOPPER_SHAPES := {KIND_LINE: "diamond", KIND_REPAIR: "plus", KIND_DEAR: "star"}
 const WIDTH := 8.0
 const COG_PRICES := {
 	"reroll_base": 30, "reroll_growth": 1.5, "cell_base": 40, "cell_growth": 1.6, "sell_share": 0.5,
