@@ -5,6 +5,7 @@ extends Node3D
 
 const PaintedNumber := preload("res://src/presentation/painted_number.gd")
 const PipeCrew := preload("res://src/presentation/pipe_crew.gd")
+const PipeWedges := preload("res://src/presentation/pipe_wedges.gd")
 const PlainShapes := preload("res://src/presentation/plain_shapes.gd")
 
 const PLATE := Vector2(2.1, 2.7)
@@ -61,6 +62,7 @@ var happened: Array = []
 
 var _pipe := Node3D.new()
 var _drum := Node3D.new()
+var _wedges := PipeWedges.new()
 var _hands: Array[Hand] = []
 var _numbers: Array[ArrayMesh] = []
 var _clock := 0.0
@@ -75,6 +77,8 @@ func setup(bodies: Array, row: Dictionary, seed_number: int, floor_at: Callable)
 	add_child(_pipe)
 	_pipe.add_child(_drum)
 	_make_pipe()
+	add_child(_wedges)
+	_wedges.setup(crew.pos, crew.along(), PipeCrew.RADIUS_M, floor_at)
 	for i in bodies.size():
 		var hand := Hand.new()
 		hand.body = bodies[i][0]
@@ -113,7 +117,7 @@ func setup(bodies: Array, row: Dictionary, seed_number: int, floor_at: Callable)
 	add_child(top)
 	var beside := crew.pos + crew.road() * (PipeCrew.RADIUS_M + 1.7) - crew.along() * 0.6
 	top.position = Vector3(beside.x, float(floor_at.call(beside.x, beside.z)) + 0.2, beside.z)
-	top.basis = Basis(Vector3.UP, crew.yaw + 0.3) * Basis(Vector3.RIGHT, PI * 0.5 - 0.1)
+	top.basis = Basis(Quaternion(Vector3.UP, PlainShapes.normal(floor_at, beside))) * Basis(Vector3.UP, crew.yaw + 0.3) * Basis(Vector3.RIGHT, PI * 0.5 - 0.1)
 	_draw(Vector3.ZERO)
 
 
@@ -122,6 +126,7 @@ func step(dt: float, ball: Vector3, velocity: Vector3, calm := true, other := Ve
 	crew.step(dt, ball, velocity, calm, other)
 	happened.append_array(crew.happened)
 	crew.happened.clear()
+	_wedges.step(dt, crew.state in [PipeCrew.ROLL, PipeCrew.DIZZY, PipeCrew.HOME])
 	_turn_plates(dt, ball)
 	_draw(ball)
 
@@ -133,6 +138,10 @@ func plates() -> Array:
 
 func people() -> Array:
 	return _hands.map(func(hand: Hand) -> Node3D: return hand.body)
+
+
+func wedges() -> Array:
+	return _wedges.views()
 
 
 func _turn_plates(dt: float, ball: Vector3) -> void:

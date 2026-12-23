@@ -27,10 +27,15 @@ func _run() -> void:
 	for stops: float in [0.0, 6.0, 14.0]:
 		for off: float in [-1.8, 0.0, 1.8]:
 			_hit_and_looked_at(stops, off)
+	for fall: float in [0.35, -0.35, 0.12]:
+		_held_by_wedges(fall)
+	var level := _show()
+	_t.eq("on level ground the pipe needs no wedges", level.wedges().size(), 0)
+	level.free()
 	quit(_t.verdict())
 
 
-func _show(row := ROW) -> PipeCrewShow:
+func _show(row := ROW, floor_at := func(_x: float, _z: float) -> float: return 0.0) -> PipeCrewShow:
 	var bodies := []
 	for i in 3:
 		var body := Node3D.new()
@@ -40,7 +45,7 @@ func _show(row := ROW) -> PipeCrewShow:
 		bodies.append([body, null])
 	var show := PipeCrewShow.new()
 	root.add_child(show)
-	show.setup(bodies, row, 4, func(_x: float, _z: float) -> float: return 0.0)
+	show.setup(bodies, row, 4, floor_at)
 	return show
 
 
@@ -112,3 +117,45 @@ func _hit_and_looked_at(stops: float, off: float) -> void:
 	_t.check("hit %.1f m off its middle, and the ball stops at %.0f m: the numbers can be read from there" % [off, ball.z], read >= 1.0, "%.2f s" % read)
 	_t.check("  the same number on both faces", show.plates().all(func(plate: Node3D) -> bool: return plate.get_node("Front").mesh == plate.get_node("Back").mesh))
 	show.free()
+
+
+# Where the ground falls away to one side, two wedges hold the pipe on that side. Hit, they jump and come down on the upper
+# side of its bed, and when it is home again they are back under it.
+func _held_by_wedges(fall: float) -> void:
+	var what := "a fall of %.2f m per metre" % fall
+	var floor_at := func(x: float, _z: float) -> float: return x * fall
+	var show := _show(ROW, floor_at)
+	_t.eq(what + ": two wedges", show.wedges().size(), 2)
+	_t.check(what + ": on the lower side", show.wedges().all(func(wedge: Node3D) -> bool: return (wedge.position.x - 14.0) * fall < 0.0))
+	_t.check(what + ": they touch the pipe and are not in it", show.wedges().all(func(wedge: Node3D) -> bool: return absf(_from_the_pipe(show, wedge)) < 0.03),
+		str(show.wedges().map(func(wedge: Node3D) -> float: return _from_the_pipe(show, wedge))))
+	_t.check(what + ": and stand on the ground", show.wedges().all(func(wedge: Node3D) -> bool: return absf(_over_ground(wedge, floor_at)) < 0.03))
+	var before: Array = show.wedges().map(func(wedge: Node3D) -> Vector3: return wedge.position)
+	var ball := Vector3(14.0, 1.0, -30.0)
+	var highest := 0.0
+	var lay := 0
+	for i in 60 * 30:
+		ball.z += 20.0 / 60.0
+		ball.y = floor_at.call(14.0, 0.0) + 1.0
+		show.step(1.0 / 60.0, ball, Vector3.BACK * 20.0)
+		for wedge: Node3D in show.wedges():
+			highest = maxf(highest, _over_ground(wedge, floor_at))
+		if show.crew.state == PipeCrew.DIZZY and show.crew.t > 1.0:
+			lay += 1 if show.wedges().all(func(wedge: Node3D) -> bool: return (wedge.position.x - 14.0) * fall > 0.0 and absf(wedge.position.x - 14.0) > 2.0 and absf(_over_ground(wedge, floor_at)) < 0.05) else -1000
+	_t.check(what + ": hit, they jump", highest > 1.0, "%.2f m" % highest)
+	_t.check(what + ": and lie on the ground on the upper side while it is gone", lay > 30, str(lay))
+	_t.check(what + ": the pipe is home, and they hold it again", show.crew.state == PipeCrew.SIT and show.wedges().map(func(wedge: Node3D) -> Vector3: return wedge.position) == before, str(show.crew.state))
+	show.free()
+
+
+# How far the slope of a wedge is from the round of the pipe that lies in its bed.
+func _from_the_pipe(show: PipeCrewShow, wedge: Node3D) -> float:
+	var size := PipeCrewShow.PipeWedges.SIZE
+	var face := wedge.basis * Vector3(-size.y, size.x, 0.0).normalized()
+	var middle := show.crew.pos + Vector3.UP * PipeCrew.RADIUS_M
+	return (middle - wedge.position).dot(face) - PipeCrew.RADIUS_M
+
+
+func _over_ground(wedge: Node3D, floor_at: Callable) -> float:
+	var foot := wedge.position - wedge.basis.y * PipeCrewShow.PipeWedges.SIZE.y * 0.5
+	return foot.y - float(floor_at.call(foot.x, foot.z))
