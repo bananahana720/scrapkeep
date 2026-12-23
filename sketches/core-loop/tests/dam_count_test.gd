@@ -17,8 +17,8 @@ func _initialize() -> void:
 	for i in 16:
 		var roll := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 16) * 14.0 * 0.9
 		t.check("rolling straight clears the mark", not Count.in_splash(Vector3(0, 1, 5) + roll))
-	t.check("15.99 cannot lift", not Count.skims(15.99))
-	t.check("16.01 skims", Count.skims(16.01))
+	t.check("just under the water's speed cannot lift", not Count.skims(Count.SKIM - 0.01))
+	t.check("just over it skims", Count.skims(Count.SKIM + 0.01))
 	quit(t.verdict())
 
 
@@ -41,6 +41,15 @@ func _cycle(hz: int) -> void:
 			t.check("wet for three seconds %d" % hz, c.live())
 	t.eq("clunk ticks %d" % hz, transitions, [hz, 2 * hz, 3 * hz, 6 * hz])
 	t.check("shut at six %d" % hz, not c.live())
+	var ridden := Count.new()
+	for i in 7 * hz:
+		if i > 4 * hz:
+			ridden.hold(dt)
+		ridden.advance(dt, 0)
+	t.check("stays open under a rider %d" % hz, ridden.live() and ridden.turns == 0)
+	ridden.advance(dt, 0)
+	ridden.advance(dt, 0)
+	t.check("shuts behind a rider who left %d" % hz, not ridden.live())
 	c.lose_chunk()
 	t.eq("player left first", c.lane, 1)
 	for i in int(9.5 * hz):

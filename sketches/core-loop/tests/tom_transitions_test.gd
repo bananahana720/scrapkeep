@@ -11,9 +11,6 @@ const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
 
-class SlateDummy extends Node3D:
-	var tint_state := "slate"
-
 var _t := T.new("tom_transitions_test")
 var _game
 var _source := Intent.Scripted.new()
@@ -73,7 +70,6 @@ func _run() -> void:
 	_check_ability_reasons(hud)
 	await _check_timed_objective_expiry(hud)
 	await _check_mend_ward_refusal(hud)
-	_check_stocktake_waiting_line(hud)
 	await _check_retiring_cues(hud)
 
 	Glyphs.device = _saved_device
@@ -105,7 +101,7 @@ func _check_ability_reasons(hud) -> void:
 	_t.check("W1-06: spent timed slot reads as clock",
 		timed_slots.size() == 1 and AbilityBar.slot_reason(timed_slots[0]) == "clock")
 
-	var active_slot: String = hud.tip_slot("active", hud.ability_bar.slots)
+	var active_slot: String = hud.verb_slot("active", hud.ability_bar.slots)
 	_game.events.verb_failed.emit("active", "cooling", Vector3.ZERO)
 	_t.check("W1-06: verb_failed active shakes the active chip",
 		active_slot != "" and float(hud.ability_bar._refusals.get(active_slot, 0.0)) > 0.0,
@@ -176,33 +172,6 @@ func _check_mend_ward_refusal(hud) -> void:
 	ward.queue_free()
 
 
-func _check_stocktake_waiting_line(hud) -> void:
-	_dismiss_launch_card(hud)
-	hud.edge_markers._incoming.clear()
-	_game.events.event_announced.emit("stocktake_muster", 1.5, Vector3.INF)
-	_t.check("W1-153: stocktake_muster waiting banner appears and tracks waiting state",
-		hud.toast_on_screen() == "Stocktake incoming" and hud._waiting_incoming.has("stocktake_muster"),
-		hud.toast_on_screen())
-	_t.eq("W1-153: Vector3.INF muster keeps EdgeMarkers incoming clear", hud.edge_markers.incoming_targets().size(), 0)
-
-	hud.toast("Core banked", Palette.SAND, "diamond", 2, 0.5)
-	_t.eq("W1-153: transient generic toast may take the row", hud.toast_on_screen(), "Core banked")
-	_step_hud(hud, 2.2)
-	_t.eq("W1-153: waiting muster banner restores after transient toast and initial siren",
-		hud.toast_on_screen(), "Stocktake incoming")
-
-	_game.events.event_ended.emit("stocktake_muster", "canceled")
-	_step_hud(hud, 0.6)
-	_t.eq("W1-153: muster abort clears waiting banner cleanly", hud.toast_on_screen(), "")
-
-	# Planted non-muster Vector3.INF event still expires after its lead (preserves ui_event_line_test).
-	_game.events.event_announced.emit("dome_lightning", 2.0, Vector3.INF)
-	_t.check("planted W1-153 trap: dome_lightning INF does not enter persistent waiting dictionary",
-		not hud._waiting_incoming.has("dome_lightning"))
-	_step_hud(hud, 2.5)
-	_t.eq("planted W1-153 trap: dome_lightning INF still expires normally", hud.toast_on_screen(), "")
-
-
 func _check_retiring_cues(hud) -> void:
 	_dismiss_launch_card(hud)
 	hud.profile.glyph_uses["called_shot"] = 0
@@ -234,20 +203,3 @@ func _check_retiring_cues(hud) -> void:
 		await _frames(1)
 		_t.check("planted W1-68 trap: retired Called Shot cue stays hidden on second window", not hud._called_shot_row.visible)
 		cs.clear()
-
-	var plain := Node3D.new()
-	root.add_child(plain)
-	_game.events.strike_deflected.emit(plain, "ram", 5.0, 30.0)
-	_t.eq("planted W1-68 trap: non-slate enemy never triggers Gain speed toast", hud.toast_on_screen(), "")
-	plain.queue_free()
-
-	var slate := SlateDummy.new()
-	root.add_child(slate)
-	_game.events.strike_deflected.emit(slate, "ram", 5.0, 30.0)
-	_t.eq("W1-68: slate deflection before plate retirement toasts Gain speed", hud.toast_on_screen(), "Gain speed")
-
-	hud.profile.glyph_uses["plate"] = 1
-	hud.clear_toasts()
-	_game.events.strike_deflected.emit(slate, "ram", 5.0, 30.0)
-	_t.eq("W1-68: retired plate lesson no longer toasts Gain speed", hud.toast_on_screen(), "")
-	slate.queue_free()

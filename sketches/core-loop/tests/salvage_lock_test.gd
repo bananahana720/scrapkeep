@@ -410,8 +410,8 @@ func _sites() -> void:
 	var offer := {"id": model.id, "model": model, "phase": Director.WAITING}
 	director.offers.append(offer)
 	view.rebuild(director)
-	var emblem := view.find_child("Seal_cross", true, false) as MeshInstance3D
-	if not t.check("relay has a cross", emblem != null):
+	var emblem := view.find_child("Seal_radio", true, false) as MeshInstance3D
+	if not t.check("relay has the radio waves of its mast", emblem != null):
 		view.free()
 		return
 	t.check("waiting events do not advertise", not emblem.is_visible_in_tree())
