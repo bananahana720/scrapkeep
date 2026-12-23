@@ -12,7 +12,7 @@ import { CORES, enterQueue } from "./lib/queue.mjs";
 const usage = `node scripts/look-walk.mjs <new folder> --stage=1..6|--camp [--every=90] [--at="x,z;x,z,heading"] [--turns=0,115] [--jitter=4] [--travel=4] [--hud] [--size=2560x1440] [--stay=600] [--tour="home 7; snap"] [--pilot=pylon_engineer] [--ball-look=forged]
 node scripts/look-walk.mjs <same folder> --do="reload res://a.gdshaderinc; snap 0 3"
 Draws the park through the chase camera at stops along the road to its Warden. --at names the places instead. --jitter=4 draws fractional shifts every fourth stop. --travel=4 adds millimetre probes and a 30 m pass every fourth stop. Use scripts/flicker.py to measure.
---tour gives the orders up front, for a machine that cannot be talked to: outside Camp they run after the stops.
+--tour gives the orders up front, for a machine that cannot be talked to: in Camp they run on the way, elsewhere after the stops. A ride runs on a clock of 60 pictures a second.
 --stay keeps the game open until no order came for that many seconds. Orders: reload <res path>, dress <script path ...>, global <name> <value>, image <name> <file>, at <x> <z> [heading], snap [stop ...], view <x> <metres above ground> <z> <heading> <pitch> [fov] [frames in a row], break <door or kicker id> <speed x> <y> <z> <view numbers>, run <script> [word ...], what <x> <y> [probe id] [half-metre step], cost <node name>..., hide <node name>..., show <node name>..., lens, roll <x> <z> <heading> [1 wall on the left, -1 on the right] [frames], ride <name> <seconds> <speed> <x> <z>... [at=<second>:<console line>], console <line>, wait <seconds>, quit.`;
 
 export function toolArgs(argv) {
@@ -43,8 +43,9 @@ export function toolArgs(argv) {
   const game = Object.entries(values).map(([key, value]) =>
     value === true ? `--${key}` : `--${key}=${value}`,
   );
+  const clock = /(^|;)\s*ride /.test(values.tour ?? "") ? ["--fixed-fps", "60"] : [];
   const tool = values.camp ? "camp_look" : "look_walk";
-  const engine = ["--script", `res://tools/${tool}.gd`];
+  const engine = [...clock, "--script", `res://tools/${tool}.gd`];
   return { out, size: values.size, engine, game: [...game, `--out=${out}`] };
 }
 

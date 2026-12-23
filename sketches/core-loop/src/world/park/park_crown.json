@@ -1234,8 +1234,8 @@
   {"id": "drum_nets", "enemy": "gap_net", "site": "drum", "landform": "sky_island", "advantage": "The net crew weaves catch nets at the west rim of Drum Terrace.", "counter": "Drive through the threads to jam the loom.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 3, "pack": "crown_shift"}, "break": {"by": "ram", "hp": 85, "scrap": 40}, "stops_kind": true, "dormant": false, "post": {"at": [-62, 205], "yaw_deg": 145}}
  ],
  "contraption_rows": [
-  {"id": "thrower_landing", "wants": "strike_once", "kind": "launcher", "site": "landing", "recipe": "cannon", "style": "cannon", "at": [0, -437], "radius": 9.0, "target": [0, 78, -315], "floor": 46.0, "min_flight": 2.4, "charge": 0.0},
-  {"id": "thrower_yard", "wants": "strike", "kind": "launcher", "site": "yard", "recipe": "cannon", "style": "cannon", "at": [0, -77], "radius": 9.0, "target": [0, 110, 45], "floor": 46.0, "min_flight": 2.4, "charge": 0.0},
+  {"id": "thrower_landing", "wants": "strike_once", "kind": "launcher", "site": "landing", "recipe": "cannon", "style": "cannon", "at": [0, -437], "radius": 9.0, "target": [0, 73.8, -315], "floor": 46.0, "min_flight": 2.4, "charge": 0.0},
+  {"id": "thrower_yard", "wants": "strike", "kind": "launcher", "site": "yard", "recipe": "cannon", "style": "cannon", "at": [0, -77], "radius": 9.0, "target": [0, 105.9, 45], "floor": 46.0, "min_flight": 2.4, "charge": 0.0},
   {"id": "thrower_drum", "wants": "strike", "kind": "launcher", "site": "drum", "recipe": "cannon", "style": "cannon", "at": [0, 233], "radius": 9.0, "target": [0, 136, 350], "floor": 46.0, "min_flight": 2.4, "charge": 0.0},
   {"id": "raft_line", "kind": "cable", "site": "kite_raft", "recipe": "gauge", "finish": "wind", "from": [-240, 42, -135], "to": [-55, 116, 34], "radius": 12.0, "floor": 26.0},
   {"id": "drum_locker", "kind": "cracked_wall", "site": "drum", "recipe": "gauge", "finish": "wind", "at": [-72, 96], "size": [10, 6, 1.4], "turn": 1.5708, "cache": {"at": [-80, 96], "face": [1, 0]}, "codex": {"id": "crown_drum_locker", "title": "Riggers' locker", "category": "world", "name": "Riggers' locker", "hint": "A cracked wall on the Drum Terrace, turned away from the road.", "clue": "Roll fast through the cracked wall on the Drum Terrace's west side", "text": "The drum crew walled up their spare shackles before the storm. They meant to come back on Monday."}}
@@ -1388,24 +1388,7 @@
   {"id": "crown_perches", "kind": "track", "points": [[-5, 62], [-4.1, 138]]}
  ],
  "ring_rows": [
-  {
-   "id": "ring_line",
-   "kind": "line",
-   "at": [
-    38,
-    -190
-   ],
-   "heading_deg": 0
-  },
-  {
-   "id": "ring_repair",
-   "kind": "repair",
-   "at": [
-    18,
-    223
-   ],
-   "heading_deg": -15
-  }
+  {"id": "ring_line", "kind": "line", "at": [0, -547], "heading_deg": 0, "side": -1}
  ],
  "survival_rows": [
   {

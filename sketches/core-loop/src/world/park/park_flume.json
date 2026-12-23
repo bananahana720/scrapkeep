@@ -378,8 +378,7 @@
   {"id": "flume_forecourt_stop", "kind": "stop", "at": [125, 380.5], "yaw_deg": 48, "beside": "crumbs", "beside_at": [128.5, 378.5]}
  ],
  "ring_rows": [
-  {"id": "ring_line", "kind": "line", "at": [-75, 47], "heading_deg": 32.2},
-  {"id": "ring_repair", "kind": "repair", "at": [95, 440], "heading_deg": 90}
+  {"id": "ring_line", "kind": "line", "at": [-226, -294], "heading_deg": -6, "side": -1}
  ],
  "survival_rows": [
   {"id": "fields_muster", "form": "muster", "at": [-145, 55]},

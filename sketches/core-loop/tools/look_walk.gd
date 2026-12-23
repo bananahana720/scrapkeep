@@ -155,7 +155,13 @@ func _stop(spot: Vector3, terrain) -> void:
 	await _draw_stop(stops.size() - 1, terrain)
 
 
+# The workshop's card for a new part stops the game until somebody picks, and nobody does here.
+func _go_on() -> void:
+	paused = false
+
+
 func _draw_stop(index: int, terrain) -> void:
+	_go_on()
 	var spot := Vector3(stops[index].at[0], stops[index].heading, stops[index].at[1])
 	var point := Vector3(spot.x, terrain.height(spot.x, spot.z) + 0.95, spot.z)
 	for turn in turns.size():
@@ -212,6 +218,17 @@ func _serve(terrain) -> void:
 # view <x> <y> <z> <heading> <pitch> [fov] [frames]   stills from a free camera, y above the ground there;
 #                              frames > 1 saves that many in a row, for what moves
 # ride, console, wait <seconds>   see _ride and _console
+# flood <front> <ball> [up the wall] [turn] [spans]   a still of the Flume's flood: metres along the trough of its front and
+#                                 of the ball, degrees up the wall and to look aside, and how many spans are down already
+# flood_ride <front> <ball> <mps> [shots] [ticks between]   the same flood, running, from a ball that rolls: rideNNa.jpg, b, c
+# stage <n> [sites]               goes to another park and waits until it stands; with its sites comes the trough, and the enemies
+# climb <x> <mps> <turn> <from s> <s between> <shots>   rides the river out of this park as a player does, the lens turned
+#                              this many degrees from the way ahead: climbNNa.jpg, b, c, with place and speed
+# dash <x> <z> <heading> <mps> [shots] [ticks between]  a ball that rolls over the ground from here: dashNNa.jpg, b, c
+# dip <front> <at> <above> [turn]   the flood through a lens this many metres over its water, below 0 for one half in it
+# event <id> <above> [above]...   starts a natural event of this park, waits until its water stands, and draws it the same way
+# ground <x> <z> <x> <z> <step>  the height of the ground along this line, in metres
+# river <seconds>                 opens the park's exit river this long ago, for the views that follow
 # break <id> <speed x y z> <view ...>   breaks a door or a kicker as a ball at that speed would, eight stills of it
 # what <x> <y> [id] [step]        names hits at the last stop or stored probe pose
 # hide <node name>...             takes these nodes out of the picture until "show"
@@ -269,6 +286,33 @@ func _obey(order: PackedStringArray, terrain) -> String:
 			return "take %d" % take
 		"view":
 			return await _view(order.slice(1), terrain)
+		"river":
+			return await _river(order[1].to_float())
+		"flood":
+			return await _flood(order.slice(1))
+		"ground":
+			var ends := order.slice(1)
+			var from := Vector2(ends[0].to_float(), ends[1].to_float())
+			var to := Vector2(ends[2].to_float(), ends[3].to_float())
+			var heights := PackedStringArray()
+			for i in ceili(from.distance_to(to) / ends[4].to_float()) + 1:
+				var p := from.move_toward(to, i * ends[4].to_float())
+				heights.append("%.1f" % terrain.height(p.x, p.y))
+			return " ".join(heights)
+		"dip":
+			return await _dip(order.slice(1))
+		"event":
+			return await _event(order.slice(1))
+		"flood_ride":
+			return await _flood_ride(order.slice(1))
+		"dash":
+			return await _run_over(order.slice(1), terrain)
+		"stage":
+			return await _to_stage(order[1].to_int(), terrain, "sites" in order)
+		"climb":
+			return await _climb(order.slice(1), terrain)
+		"burst":
+			return await _burst(Vector2(order[1].to_float(), order[2].to_float()), terrain)
 		"break":
 			return await _break(order[1], order.slice(2), terrain)
 		"run":
@@ -473,6 +517,252 @@ func _roll(row: PackedStringArray, terrain) -> String:
 	return folder
 
 
+func _river(seconds: float) -> String:
+	var map = game.ctx.terrain.map_for(stage)
+	var ride = map.exit_ride(game.ctx.terrain.park_rows(stage), game.ctx.tuning.f("cruise"), Vector3.BACK, Callable(game.ctx.terrain, "height"))
+	if ride == null:
+		return "failed: no river here"
+	await _ticks(roundi(seconds * Engine.physics_ticks_per_second))
+	return "foot %s" % ride.foot
+
+
+func _flood(row: PackedStringArray) -> String:
+	var number := Array(row).map(func(text): return float(text))
+	number.resize(5)
+	var course := root.find_child("TroughCourse", true, false)
+	if course == null or not course.ready_to_ride():
+		return "failed: no trough here"
+	# The course would bring the spans down behind the water, and the next picture here would have none.
+	course.set_physics_process(false)
+	var up := deg_to_rad(number[2]) if number[2] != null else 0.0
+	var down := int(number[4]) if number[4] != null else 0
+	course.model.begin()
+	course.model.front = number[0]
+	course.model.trough_front = number[0]
+	for i in course.model.fallen.size():
+		course.model.fallen[i] = 1 if i < down else 0
+	var normal: Vector3 = (course.trough.line.side(number[1]) * -sin(up) + Vector3.UP * cos(up))
+	var heading: Vector3 = _flat(course.trough.line.tangent(number[1])).rotated(Vector3.UP, deg_to_rad(number[3]) if number[3] != null else 0.0)
+	await _place(course.trough.on_wall(number[1], up) + normal * 0.95, heading, SETTLE, -0.2)
+	if not hud:
+		_hide_overlay()
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	var id := "flood%02d" % views
+	views += 1
+	root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
+	return "%s.jpg" % id
+
+
+func _dip(row: PackedStringArray) -> String:
+	var course := root.find_child("TroughCourse", true, false)
+	if course == null or not course.ready_to_ride():
+		return "failed: no trough here"
+	# The course would bring the spans down behind the water, and the next picture here would have none.
+	course.set_physics_process(false)
+	var model = course.model
+	model.begin()
+	model.front = row[0].to_float()
+	model.trough_front = model.front
+	var at := row[1].to_float()
+	var along: Vector3 = _flat(course.trough.line.tangent(at)).rotated(Vector3.UP, deg_to_rad(row[3].to_float()) if row.size() > 3 else 0.0)
+	return await _still_from(course.trough.line.at(at) + Vector3.UP * (model.depth_at(at) + row[2].to_float()), along)
+
+
+func _event(row: PackedStringArray) -> String:
+	var natural := root.find_child("NaturalEvents", true, false)
+	if natural == null or not game.world.events.trigger_event(row[0]):
+		return "failed: no event %s here" % row[0]
+	for i in 60 * Engine.physics_ticks_per_second:
+		await physics_frame
+		var state: Dictionary = natural.active.get(row[0], {})
+		var water = state.get("water")
+		if water == null or state.elapsed_s < 6.0:
+			continue
+		var names := PackedStringArray()
+		var half: Vector2 = water.geometry.half
+		var along := (Vector3.RIGHT if half.x > half.y else Vector3.BACK).rotated(Vector3.UP, water.geometry.yaw)
+		var from: Vector3 = water.geometry.at - along * maxf(half.x, half.y) * 0.5
+		for above in row.slice(1):
+			from.y = water.surface.height(Vector2(from.x, from.z)) + water.depth_m + above.to_float()
+			names.append(await _still_from(from, along))
+		return ", ".join(names)
+	return "failed: %s never brought water" % row[0]
+
+
+# A still from a lens at this point, looking level this way.
+func _still_from(at: Vector3, looks: Vector3) -> String:
+	var lens: Camera3D = game.camera.cam
+	var free := Camera3D.new()
+	free.environment = lens.environment
+	free.attributes = lens.attributes
+	free.cull_mask = lens.cull_mask
+	free.near = lens.near
+	free.far = lens.far
+	free.fov = lens.fov
+	root.add_child(free)
+	free.look_at_from_position(at, at + looks + Vector3.DOWN * 0.08)
+	free.current = true
+	if not hud:
+		_hide_overlay()
+	await _frames(4)
+	await RenderingServer.frame_post_draw
+	var id := "lens%02d" % views
+	views += 1
+	root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
+	lens.current = true
+	free.queue_free()
+	return "%s.jpg" % id
+
+
+func _flood_ride(row: PackedStringArray) -> String:
+	var course := root.find_child("TroughCourse", true, false)
+	if course == null or not course.ready_to_ride():
+		return "failed: no trough here"
+	# The course would bring the spans down behind the water, and the next picture here would have none.
+	course.set_physics_process(false)
+	var from := row[1].to_float()
+	course.model.begin()
+	course.model.fallen.fill(0)
+	course.model.front = row[0].to_float()
+	course.model.trough_front = course.model.front
+	var way: Vector3 = course.trough.line.tangent(from)
+	return await _roll_past("ride", course.trough.on_wall(from, 0.0) + Vector3.UP * 0.95, way * row[2].to_float(), row.slice(3), course.model)
+
+
+func _run_over(row: PackedStringArray, terrain) -> String:
+	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(row[2].to_float()))
+	var at := Vector2(row[0].to_float(), row[1].to_float())
+	return await _roll_past("dash", Vector3(at.x, terrain.height(at.x, at.y) + 0.95, at.y), way * row[3].to_float(), row.slice(4), null)
+
+
+const BURST_LATE_S := [0.05, 0.15, 0.4, 0.75, 1.1, 2.5]
+
+
+# Water breaks through the floor 10 m in front of the resting ball. One picture for each moment of it.
+func _burst(at: Vector2, terrain) -> String:
+	var water: Node3D = root.get_node_or_null("WaterBurst")
+	if water == null:
+		water = preload("res://src/presentation/water_burst.gd").new()
+		root.add_child(water)
+	await _place(Vector3(at.x - 10.0, terrain.height(at.x - 10.0, at.y) + 0.95, at.y), Vector3.RIGHT, SETTLE, -0.2)
+	if not hud:
+		_hide_overlay()
+	var names := PackedStringArray()
+	# Saving a picture takes longer than the water stands, so each picture gets a burst of its own.
+	for late: float in BURST_LATE_S:
+		water.burst(Vector3(at.x, terrain.height(at.x, at.y), at.y))
+		var ran := 0.0
+		while ran < late:
+			await process_frame
+			ran += root.get_process_delta_time()
+		await RenderingServer.frame_post_draw
+		var id := "burst%02d%s" % [views, String.chr(97 + names.size())]
+		root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
+		names.append(id + ".jpg")
+	views += 1
+	return ", ".join(names)
+
+
+func _to_stage(number: int, terrain, sites := false) -> String:
+	stage = number
+	game.ctx.calm = not sites
+	game.flow.enter_stage(number, Vector3.ZERO, false)
+	for i in WAIT_TICKS:
+		if terrain.is_ready(stage) and terrain.rows_ready(stage):
+			break
+		await process_frame
+	if not terrain.rows_ready(stage):
+		return "failed: the park never finished loading"
+	terrain.finish_scatter(stage)
+	game.presentation.park_props.finish()
+	await _sites_stand()
+	game.ctx.calm = true
+	await _frames(30)
+	return Parks.of(stage).map
+
+
+func _sites_stand() -> void:
+	for i in WAIT_TICKS:
+		if game.world.activities.is_built():
+			return
+		await process_frame
+
+
+# The way down from the last start and the shop hold the game: both are over once it has run for a second.
+func _play_runs() -> bool:
+	game.flow.take_start_pick(0)
+	paused = false
+	var free := 0
+	for i in WAIT_TICKS:
+		if free >= 60 and game.launch_take.phase == 0:
+			return true
+		await process_frame
+		free = 0 if paused else free + 1
+	return false
+
+
+func _climb(row: PackedStringArray, terrain) -> String:
+	if not await _play_runs():
+		return "failed: the game stays paused"
+	var map = terrain.map_for(stage)
+	var foot: Array = map.park.exit.river.foot
+	var at := Vector3(foot[0] + row[0].to_float(), 0.0, foot[2] - 2.0)
+	at.y = terrain.height(at.x, at.z) + 0.95
+	await _place(at, Vector3.BACK.rotated(Vector3.UP, deg_to_rad(row[2].to_float())), SETTLE, -0.2)
+	if not hud:
+		_hide_overlay()
+	game.player.body().freeze = false
+	game.player.reset_to(at, Vector3.BACK * row[1].to_float())
+	game.flow.unseal()
+	game.build.gates.close()
+	game.events.reward_chosen.emit("")
+	var hz := Engine.physics_ticks_per_second
+	var due := row[3].to_float()
+	var names := PackedStringArray()
+	for tick in hz * 16:
+		await physics_frame
+		paused = false
+		if game.run.stage != stage or names.size() >= row[5].to_int():
+			break
+		if float(tick) / hz < due:
+			continue
+		due += row[4].to_float()
+		await RenderingServer.frame_post_draw
+		var id := "climb%02d%s" % [views, String.chr(97 + names.size())]
+		root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
+		names.append("%s.jpg %.1f s %s %.0f m/s" % [id, float(tick) / hz, game.player.shown_position().round(), game.player.state.velocity.length()])
+	views += 1
+	if game.run.stage == stage:
+		game.player.body().freeze = true
+	stage = game.run.stage
+	return "\n".join(names)
+
+
+# The ball is let go at `velocity` and the game's own camera follows it, so the pictures show what a rider sees.
+func _roll_past(title: String, point: Vector3, velocity: Vector3, row: PackedStringArray, model) -> String:
+	await _place(point, _flat(velocity), SETTLE, -0.2)
+	if not hud:
+		_hide_overlay()
+	game.player.body().freeze = false
+	game.player.reset_to(point, velocity)
+	var shots := row[0].to_int() if row.size() > 0 else 4
+	var gap := row[1].to_int() if row.size() > 1 else 20
+	var names := PackedStringArray()
+	for n in shots:
+		for i in gap:
+			await physics_frame
+			if model != null:
+				model.step(1.0 / Engine.physics_ticks_per_second, game.player.ball_position(), game.player.state.velocity)
+		await RenderingServer.frame_post_draw
+		var id := "%s%02d%s" % [title, views, String.chr(97 + n)]
+		root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
+		names.append("%s.jpg %.0f m/s" % [id, game.player.state.velocity.length()])
+	views += 1
+	game.player.body().freeze = true
+	return ", ".join(names)
+
+
 # A frustum offset moves every pixel by the same amount at every depth, so a
 # steady picture only slides. The world's clock and the shaders stand still.
 func _probe(id: String, shifts: bool, steps: bool, point: Vector3, terrain) -> void:
@@ -599,6 +889,7 @@ func _ride(row: PackedStringArray, terrain) -> String:
 		else:
 			road.append(Vector2(row[i].to_float(), row[i + 1].to_float()))
 			i += 2
+	_go_on()
 	var start := road[0]
 	var ahead := Vector3(road[1].x - start.x, 0.0, road[1].y - start.y).normalized()
 	await _place(Vector3(start.x, terrain.height(start.x, start.y) + 1.0, start.y), ahead, SETTLE, -0.2)

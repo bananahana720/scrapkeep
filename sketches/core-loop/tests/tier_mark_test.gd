@@ -100,7 +100,7 @@ func _check_pieces() -> void:
 		if not by_rarity.has(r):
 			bad.append("no %s part" % r)
 			continue
-		var piece: Node3D = acc._piece(by_rarity[r])
+		var piece: Node3D = acc.piece(by_rarity[r])
 		var feet := piece.find_children("Foot_*", "Node3D", false, false)
 		var want := "" if r == "common" else "Foot_" + TierMark.shape_of(r)
 		var got := "" if feet.is_empty() else String(feet[0].name)
