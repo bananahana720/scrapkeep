@@ -3,7 +3,7 @@ extends SceneTree
 # Rule: the mix is rows (mix_rows.gd) and the audio director reads them. The buses and the
 # master chain exist with a ceiling under -1 dB, each game state resolves to its snapshot, the
 # levels glide (down fast, up slow), a telegraph pulls the music and the ambience down and is
-# never quieted by the crowd rule, stacked low-priority voices step down per doubling, and the
+# never quieted by the crowd rule, a sound steps back for each more important one and per doubling of its own rank, and the
 # hurt cue makes room: every other effect but a warning steps down while it sounds.
 const Game := preload("res://src/game.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
@@ -55,13 +55,17 @@ func _rows() -> void:
 	_check("every state names known buses", MixRows.STATES.values().all(func(row: Dictionary): return row.keys().all(func(bus): return MixRows.BUS_DB.has(bus))))
 	_check("no state lifts a bus over its row", MixRows.STATES.values().all(func(row: Dictionary): return row.values().all(func(v): return float(v) <= 0.0)))
 	_check("a fight is never quieter than roaming", MixRows.state_db("miniboss", "Music") >= MixRows.state_db("roam", "Music") and MixRows.state_db("boss_3", "Music") >= MixRows.state_db("boss_1", "Music"))
-	_check("telegraphs are crowd-exempt", MixRows.crowd_db(64, 2) == 0.0 and MixRows.crowd_db(64, 3) == 0.0)
+	_check("a warning never steps back", MixRows.crowd_db(MixRows.RANK_WARNING, 64, 64) == 0.0)
+	_check("a small sound steps back for one that matters more, a blow only for a warning", MixRows.crowd_db(MixRows.RANK_SMALL, 1, 0) < 0.0 and MixRows.crowd_db(MixRows.RANK_BLOW, 1, 0) < 0.0
+		and MixRows.rank_of("hit_thwack", false) > MixRows.rank_of("scrap_tick", false) and MixRows.rank_of("threat_tick", true) > MixRows.rank_of("hit_thwack", false))
 	var audio_script := load("res://src/presentation/audio.gd")
 	_check("no danger sound is crowd-quieted", MixRows.CROWD_SOUNDS.all(func(sound): return not sound in audio_script.DANGER_SOUNDS))
 	_check("ultimates are not crowd-quieted", not "ultimate_land" in MixRows.CROWD_SOUNDS)
-	_check("free voices are untouched", MixRows.crowd_db(MixRows.CROWD_FREE, 0) == 0.0)
-	_check("a doubling over free costs its step", is_equal_approx(MixRows.crowd_db(MixRows.CROWD_FREE * 2, 0), -MixRows.CROWD_DB_PER_DOUBLING))
-	_check("the crowd floor holds", MixRows.crowd_db(10000, 1) == MixRows.CROWD_FLOOR_DB)
+	for rank in [MixRows.RANK_SMALL, MixRows.RANK_BLOW]:
+		var free: int = MixRows.CROWD_FREE[rank]
+		_check("rank %d: free voices are untouched" % rank, MixRows.crowd_db(rank, 0, free) == 0.0)
+		_check("rank %d: a doubling over free costs its step" % rank, is_equal_approx(MixRows.crowd_db(rank, 0, free * 2), -MixRows.CROWD_DB_PER_DOUBLING))
+		_check("rank %d: the crowd floor holds" % rank, MixRows.crowd_db(rank, 0, 10000) == MixRows.CROWD_FLOOR_DB)
 	_check("the master ceiling leaves true-peak headroom", MixRows.MASTER_CEILING_DB <= -1.0)
 	_check("the hysteresis has a gap", MixRows.COMBAT_OFF < MixRows.COMBAT_ON)
 

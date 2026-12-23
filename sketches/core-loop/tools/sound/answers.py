@@ -2,7 +2,7 @@
 
 Dull says: it does not give. A bright crack says: it gives way.
 glance: armour that shrugs the blow off. Blunt, low, short.
-bite: the blow breaks the armour. A crack, and a piece of it flies off and drops.
+bite: the blow breaks the armour. A short crack, and chips drop off.
 overdrive_on, overdrive_off: the shell itself runs hot, then lets go. Rubbed metal, no notes."""
 import os
 import sys
@@ -53,22 +53,15 @@ def glance(rng):
 
 
 def bite(rng):
-    s = 0.29
-    t = t_of(s)
-    out = np.zeros(secs(0.42))
-    lay(out, burst(rng, 0.012, 1200, 6000, 0.008, 0.0002), 0, 1.0)
-    lay(out, crowd(rng, 0.06, 330, 900, 18, 0.04, 0.0006), 0, 0.8)
-    # What breaks off spins, so its note flutters while it falls.
-    hz = 1150 + 1900 * (1 - t / s) ** 1.35
-    turn = np.cumsum(46 - 60 * t) / RATE
-    phase = 2 * np.pi * np.cumsum(hz * (1 + 0.012 * np.sin(2 * np.pi * turn))) / RATE
-    note = np.sin(phase + 0.9 * np.sin(phase * 1.503)) + 0.45 * np.sin(phase * 1.503 + 1)
-    shape = np.minimum(1, t / 0.006) * np.interp(t / s, [0, 0.12, 0.7, 1], [0.75, 1, 0.6, 0]) * (0.72 + 0.28 * np.cos(2 * np.pi * turn))
-    lay(out, note * shape, 0.004, 0.62)
-    lay(out, swept(rng, s, 3000, 1200, 0.18) * shape, 0.004, 0.5)
-    for when, gain in ((0.285, 0.5), (0.335, 0.26), (0.365, 0.14)):
-        lay(out, crowd(rng, 0.05, 750, 2600, 16, 0.045, 0.0004), when, gain * 1.1)
-        lay(out, burst(rng, 0.012, 900, 3500, 0.008, 0.0003), when, gain * 0.5)
+    """No glide: a falling note up there is heard as a warning."""
+    out = np.zeros(secs(0.2))
+    lay(out, burst(rng, 0.02, 1200, 6500, 0.016, 0.0002), 0, 1.0)
+    lay(out, crowd(rng, 0.07, 330, 900, 18, 0.05, 0.0006), 0, 0.8)
+    lay(out, crowd(rng, 0.07, 2600, 5200, 22, 0.05, 0.0003), 0.001, 0.9)
+    # What breaks off drops as chips, each smaller than the last.
+    for when, gain in ((0.052, 0.5), (0.088, 0.3), (0.112, 0.18), (0.13, 0.1)):
+        lay(out, crowd(rng, 0.04, 900, 3200, 14, 0.03, 0.0004), when, gain)
+        lay(out, burst(rng, 0.01, 1500, 5000, 0.007, 0.0003), when, gain * 0.6)
     return soft(out / np.max(np.abs(out)), 1.8)
 
 

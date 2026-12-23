@@ -15,8 +15,8 @@ const MASTER_CEILING_DB := -1.5
 const LANES := {
 	"warn": {"bus": "SfxWarn"},
 	"hits": {"bus": "SfxHits", "prefixes": ["destructible_"], "sounds": [
-		"hit_thwack", "clank", "crit_ping", "kill_pop", "shatter", "boss_weak_hit", "pin_double_thwack",
-		"rebound_spring_snap", "shell_spring", "bat_return_clang", "synergy_hit", "zap_hum", "slag_sizzle",
+		"hit_thwack", "crit_ping", "kill_pop", "shatter", "boss_weak_hit", "pin_double_thwack",
+		"rebound_spring_snap", "shell_spring", "bat_return_clang", "zap_hum", "slag_sizzle",
 		"slam_boom", "core_slam", "smash_crack", "womp", "land_thud", "hop", "ride_ledge_scuff",
 		"armor_crack", "armor_deflect", "armor_holds", "armor_gives", "breach_crack", "cracked_wall_crumble",
 		"chunk_low", "kest_kick_thump", "kest_snare_crack",
@@ -75,6 +75,7 @@ const DROP_ROOM_LEAD_S := 0.1
 const MAKE_ROOM := {
 	"hurt": {"db": -10.0, "hold_s": 0.35},
 	"near_whoosh": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
+	"near_air": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
 	"core_slam": {"db": -4.0, "hold_s": 0.15, "only": ["armor_holds", "armor_gives"], "late": true},
 	"threat_window": {"db": -6.0, "hold_s": 0.38},
 	"boss_telegraph": {"db": -7.5, "hold_s": 0.45},
@@ -113,10 +114,59 @@ static func room_db(room_for: String, sound: String, warning: bool, sounding := 
 const CROWD_SOUNDS := ["weapon_zap", "hit_thwack", "clank", "scrap_tick", "cog_tick", "kill_pop", "crit_ping", "shatter",
 	"dash_whoosh", "near_whoosh", "kest_kick_thump", "rarity_tick", "panel_note", "shell_spring", "land_thud", "hop",
 	"pin_double_thwack", "rebound_spring_snap", "kest_snare_crack", "cracked_wall_crumble",
-	"synergy_hit", "breach_crack"]
-const CROWD_FREE := 6
+	"synergy_hit", "breach_crack",
+	"hit_tick", "reclaim_tick", "shot_click", "cable_click", "near_air", "land_tap", "boost_air"]
+# What gives way to what: a warning to nothing, a blow of the ball to warnings, everything else to both.
+const RANK_WARNING := 2
+const RANK_BLOW := 1
+const RANK_SMALL := 0
+const CROWD_FREE := [3, 4, 0]
 const CROWD_DB_PER_DOUBLING := 3.0
+const CROWD_DB_PER_ABOVE := 1.5
 const CROWD_FLOOR_DB := -9.0
+
+# The effects of a fight are one part of the band: one sound for one thing, and small ones thin.
+# The lane sets how loud a small sound is (LANES), a row says what plays and how often. A row is a sound, or "kind/sound" for that sound from one event kind only. Outside a fight none applies.
+#   silent  the picture or another sound already says it
+#   as      the thinner sound that stands in for it
+#   share   it shares one place in every half beat with all others that share, and leaves the start of a warning free
+const FIGHT_STATES := ["combat", "miniboss", "boss_1", "boss_2", "boss_3", "boss_4"]
+const FIGHT_PARTS := {
+	"armor_reclaim": {"as": "reclaim_tick", "share": true},
+	"scrap_tick": {"share": true},
+	"cog_tick": {"share": true},
+	"panel_ratchet": {"share": true},
+	"panel_note": {"share": true},
+	"weapon_zap": {"as": "shot_click", "share": true},
+	"clank": {"share": true},
+	"synergy_hit": {"share": true},
+	"shot_pierce/breach_crack": {"as": "hit_tick", "share": true},
+	"hit_tick": {"share": true},
+	"ride_cable_clink": {"as": "cable_click"},
+	"near_whoosh": {"as": "near_air"},
+	"land_thud": {"as": "land_tap"},
+	"boost_whoosh": {"as": "boost_air"},
+	"smash_whistle": {"as": "smash_breath"},
+	"lock_tick": {"silent": true},
+	"zap_hum": {"silent": true},
+	"ride_bowl_carve": {"silent": true},
+	"fleet_motif": {"silent": true},
+	"enemy_struck/grown_crack": {"silent": true},
+	"enemy_struck/grown_tail": {"silent": true},
+	"enemy_struck/grown_rattle": {"silent": true},
+}
+const LIGHT_HIT := "hit_tick"
+const WARNING_FREE_S := 0.12
+
+
+static func fight_part(kind: String, sound: String) -> Dictionary:
+	return FIGHT_PARTS.get("%s/%s" % [kind, sound], FIGHT_PARTS.get(sound, {}))
+
+
+static func rank_of(sound: String, warning: bool) -> int:
+	if warning:
+		return RANK_WARNING
+	return RANK_BLOW if lane_of(sound, false) == "hits" else RANK_SMALL
 
 const VOICE_DEFAULT := 3
 const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwack": 3, "kill_pop": 3, "enemy_arrive": 2, "beacon_hum": 1, "sluice_siren_two_tone": 1, "steam_whistle_rise": 1, "ride_cable_clink": 2, "ride_rolling_metal": 1,
@@ -130,6 +180,7 @@ const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwa
 	"motif_accumulate_tally": 1, "motif_accumulate_cannon": 1, "motif_accumulate_patch": 1,
 	"bat_return_clang": 2,
 	"kindness_chime": 1, "quick_sync_horn": 1, "shift_over_sigh": 1,
+	"hit_tick": 1, "reclaim_tick": 1, "shot_click": 1, "cable_click": 1, "near_air": 1, "land_tap": 1, "boost_air": 1, "smash_breath": 1,
 	"rail_rise": 1, "rail_sink": 1}
 const MIN_GAP_MS := {"weapon_zap": 120, "scrap_tick": 115, "cog_tick": 135, "enemy_arrive": 200, "hit_thwack": 75, "land_thud": 80, "kill_pop": 45,
 	"synergy_hit": 380, "breach_crack": 160, "shell_spring": 220, "rebound_spring_snap": 220, "boss_weak_hit": 140,
@@ -138,6 +189,7 @@ const MIN_GAP_MS := {"weapon_zap": 120, "scrap_tick": 115, "cog_tick": 135, "ene
 	"grown_sub": 60, "grown_crack": 60, "grown_tail": 120, "grown_rattle": 120,
 	"achievement_chime": 400, "rescue_fanfare": 400, "clank": 140, "bat_return_clang": 70, "rarity_tick": 45,
 	"menu_move": 45, "menu_confirm": 90, "menu_back": 90, "verb_fail": 150, "gauge_dry_click": 120, "marble_tick_ladder": 60,
+	"hit_tick": 75, "reclaim_tick": 60, "shot_click": 120, "cable_click": 110, "near_air": 120, "land_tap": 80,
 	"rail_rise": 250, "rail_sink": 250,
 	"drop_thud": 120, "fender_skin": 60, "drop_whiff": 200, "guard_creak": 700, "beacon_open_chime": 400, "callout_warden_chime": 300,
 	"flood_drop": 60, "fleet_anvil_brass_drop": 60, "lightning_strike": 60, "rockfall_boom": 60, "crater_crump_sub_boom": 60,
@@ -170,10 +222,14 @@ static func state_db(state: String, bus: String) -> float:
 	return float(STATES.get(state, {}).get(bus, 0.0))
 
 
-static func crowd_db(live: int, priority: int) -> float:
-	if priority >= 2 or live <= CROWD_FREE:
+# `above` counts the sounding voices of a higher rank, `beside` those of the same rank.
+static func crowd_db(rank: int, above: int, beside: int) -> float:
+	if rank >= RANK_WARNING:
 		return 0.0
-	return maxf(CROWD_FLOOR_DB, -CROWD_DB_PER_DOUBLING * log(float(live) / CROWD_FREE) / log(2.0))
+	var db := -CROWD_DB_PER_ABOVE * above
+	if beside > CROWD_FREE[rank]:
+		db -= CROWD_DB_PER_DOUBLING * log(float(beside) / CROWD_FREE[rank]) / log(2.0)
+	return maxf(CROWD_FLOOR_DB, db)
 
 
 static func glide(now: float, want: float, delta: float, fast := false) -> float:

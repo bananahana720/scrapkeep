@@ -21,6 +21,18 @@ func _initialize() -> void:
 	var written := 0
 	var total_bytes := 0
 	var seen := {}
+	# --only=a,b renders just these from their recipes and leaves every other file alone.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			for id in arg.trim_prefix("--only=").split(","):
+				var path := abs_dir.path_join(_safe_name(id) + ".wav")
+				if FileAccess.file_exists(path):
+					DirAccess.remove_absolute(path)
+				var wav := Synth.to_wav(SfxBank.samples(id))
+				_write_wav(path, wav.data, wav.mix_rate, wav.stereo)
+				print("BAKED %s %.3f s" % [id, wav.data.size() / 2.0 / wav.mix_rate])
+			quit(0)
+			return
 	for raw_id in Audio.sound_ids():
 		var id := String(raw_id)
 		if seen.has(id):

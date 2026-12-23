@@ -1020,6 +1020,9 @@ static func _limiter(ceiling_db: float) -> AudioEffectHardLimiter:
 var mix_db := {}
 var _focus_until := -1.0
 var _live_sfx := 0
+var _live_ranks: Array[int] = [0, 0, 0]
+var _small_at := -100.0
+var _warned_at := -100.0
 var _live_frame := -1
 
 
@@ -1099,6 +1102,7 @@ func _live_sfx_voices() -> int:
 	if frame != _live_frame:
 		_live_frame = frame
 		_live_sfx = 0
+		_live_ranks = [0, 0, 0]
 		if _sfx != null and not _voices.is_empty():
 			var dead_sounds: Array[String] = []
 			for sound in _voices:
@@ -1115,13 +1119,27 @@ func _live_sfx_voices() -> int:
 					if w < ids.size():
 						ids.resize(w)
 					_live_sfx += w
+					_live_ranks[MixRows.rank_of(sound, sound in DANGER_SOUNDS)] += w
 			for sound in dead_sounds:
 				_voices.erase(sound)
 		for slot in _spatial_slots:
 			var p: AudioStreamPlayer3D = slot["player"]
 			if is_instance_valid(p) and p.playing:
 				_live_sfx += 1
+				_live_ranks[MixRows.rank_of(slot["sound"], _is_telegraph(slot["kind"], slot["sound"]))] += 1
 	return _live_sfx
+
+
+# How far a sound steps back for what already sounds, by what it means to the player.
+func _crowd_db(kind: String, sound: String) -> float:
+	if not sound in MixRows.CROWD_SOUNDS:
+		return 0.0
+	_live_sfx_voices()
+	var rank := MixRows.rank_of(sound, _is_telegraph(kind, sound))
+	var above := 0
+	for higher in range(rank + 1, _live_ranks.size()):
+		above += _live_ranks[higher]
+	return MixRows.crowd_db(rank, above, _live_ranks[rank])
 
 
 func _is_telegraph(kind: String, sound: String) -> bool:
@@ -2844,6 +2862,8 @@ func room_offset_of(sound: String, sounding := true) -> float:
 
 func reset_room_for_tests() -> void:
 	_last_start.clear()
+	_small_at = -100.0
+	_warned_at = -100.0
 	_room_until_ms = -1
 	_room_for = ""
 	_restore_roomed()
@@ -2932,15 +2952,17 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 	var sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
 	if kind.ends_with("_refused"):
 		_menu_sounds.refused()
-	if not _admit(kind, sound, pitch):
+	var part := _fight_part(kind, sound) if bus == "SFX" else {}
+	sound = part.get("as", sound)
+	if not _admit(kind, sound, pitch, part):
 		return false
 	var tier := SfxBank.resolve(sound, pitch)
 	db += story_duck_db(kind)
 	var priority := Rows.priority(kind) if priority_override < 0 else priority_override
 	_sound_priority[sound] = priority
 	var telegraph := _is_telegraph(kind, sound)
-	if not telegraph and priority < 2 and bus == "SFX" and sound in MixRows.CROWD_SOUNDS:
-		db += MixRows.crowd_db(_live_sfx_voices(), priority)
+	if bus == "SFX":
+		db += _crowd_db(kind, sound)
 	var asked := pitch
 	pitch = float(tier["pitch"])
 	if sound in KEYED_SOUNDS or sound in KEST_SOUNDS:
@@ -2956,6 +2978,7 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 		_focus()
 	if bus == "SFX":
 		_live_sfx += 1
+		_live_ranks[MixRows.rank_of(sound, telegraph)] += 1
 		if MixRows.MAKE_ROOM.has(sound):
 			_make_room(kind, sound)
 	if priority >= 2:
@@ -3079,9 +3102,7 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 	var chosen: AudioStreamPlayer3D = slot["player"]
 	if not is_instance_valid(chosen):
 		return false
-	var crowd_adj := 0.0
-	if not telegraph and priority < 2 and sound in MixRows.CROWD_SOUNDS:
-		crowd_adj = MixRows.crowd_db(_live_sfx_voices(), priority)
+	var crowd_adj := _crowd_db(kind, sound)
 	var tier := SfxBank.resolve(sound, pitch)
 	var use_pitch := float(tier["pitch"])
 	if sound in KEYED_SOUNDS or sound in KEST_SOUNDS:
@@ -3134,7 +3155,9 @@ func play_at(kind: String, at: Vector3, db := 0.0, pitch := 1.0, bus := "SFX", s
 	_last_spatial_handle = {}
 	if bus == "SFX" and sound_ready and (live_output or allow_spatial_without_live_output) and is_inside_tree() and get_viewport() != null and get_viewport().get_camera_3d() != null:
 		var sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
-		if sound != "" and _admit(kind, sound, pitch):
+		var part := _fight_part(kind, sound)
+		sound = part.get("as", sound)
+		if sound != "" and _admit(kind, sound, pitch, part):
 			if _play_spatial(kind, at, sound, db, pitch, priority_override):
 				return true
 			return false
@@ -3352,18 +3375,45 @@ func _admit_horde_event(kind: String, cap := HORDE_MOOK_TICK_CAP) -> bool:
 func clear_sound_gap(sound := "") -> void:
 	if sound == "":
 		_last_start.clear()
+		_small_at = -100.0
 	else:
 		_last_start.erase(sound)
 
 
-func _admit(kind: String, sound: String, pitch: float) -> bool:
+# The row a sound follows while a fight is on (mix_rows.gd FIGHT_PARTS), empty when it has none.
+func _fight_part(kind: String, sound: String) -> Dictionary:
+	return MixRows.fight_part(kind, sound) if _in_fight() else {}
+
+
+func _in_fight() -> bool:
+	return mix_state() in MixRows.FIGHT_STATES
+
+
+# One place in every half beat for all small sounds, and none at the start of a warning.
+func _has_place(part: Dictionary) -> bool:
+	if part.get("silent", false):
+		return false
+	if not part.get("share", false):
+		return true
+	if clock - _warned_at < MixRows.WARNING_FREE_S or clock - _small_at < float(grid_unit(2)) / Harmony.RATE:
+		return false
+	_small_at = clock
+	return true
+
+
+func _admit(kind: String, sound: String, pitch: float, part := {}) -> bool:
 	if not sound_ready or sound == "":
 		_log_cue([kind, sound, "skip", -1, pitch])
 		return false
 	if _recent_ms(sound) < int(MIN_GAP_MS.get(sound, 0)):
 		_log_cue([kind, sound, "skip", -1, pitch])
 		return false
+	if not _has_place(part):
+		_log_cue([kind, sound, "skip", -1, pitch])
+		return false
 	_last_start[sound] = roundi(clock * 1000.0)
+	if _is_telegraph(kind, sound):
+		_warned_at = clock
 	return true
 
 
@@ -3472,7 +3522,8 @@ func _warn_threat(node) -> void:
 				play(kind, db, 1.0, "SFX", warn_cue, layer_prio)
 	if _live_sfx_voices() < 12:
 		for layer in [threat.get("owner_voice"), threat.get("mechanic_tag")]:
-			if layer is String and layer != "":
+			# In a fight one warning is one sound; only a layer that warns of something itself stays.
+			if layer is String and layer != "" and (layer in DANGER_SOUNDS or not _in_fight()):
 				if has_pos:
 					play_at(kind, at_pos, base_db, 1.0, "SFX", layer, layer_prio)
 				else:
@@ -5657,7 +5708,9 @@ func _on_slammed(_at: Vector3, strength: float, flatness: float) -> void:
 	var above := HARD_HIT_DB * clamped_strength
 	play("slammed", lerpf(-8.0, 0.0, clamped_strength) + above, lerpf(1.1, 0.9, clampf(strength - 0.5, 0.0, 1.0)))
 	var weight := clamped_strength * lerpf(0.5, 1.0, clampf(flatness, 0.0, 1.0))
-	play("slammed", lerpf(-12.0, 0.0, weight) + above, Harmony.ratio(lerpf(0.0, -5.0, weight)), "SFX", "womp")
+	# In a fight core_slam is the body and smash_crack the edge.
+	if not _in_fight():
+		play("slammed", lerpf(-12.0, 0.0, weight) + above, Harmony.ratio(lerpf(0.0, -5.0, weight)), "SFX", "womp")
 	if strength >= 0.75 and flatness >= 0.5:
 		play("slammed", lerpf(-6.0, -1.5, clamped_strength) + above, lerpf(1.06, 0.94, clamped_strength), "SFX", "smash_crack")
 
@@ -5955,10 +6008,11 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 		return
 	var contact := kind in ["stomp", "ram", "slam"]
 	var db := lerpf(-6.0, 1.0, clampf(force / 30.0, 0.0, 1.0)) if contact else -5.0
+	var sound := "" if contact or not _in_fight() else MixRows.LIGHT_HIT
 	if _on_posture_fight(enemy):
-		play("enemy_struck", db, _posture_note_ratio(enemy))
+		play("enemy_struck", db, _posture_note_ratio(enemy), "SFX", sound)
 	else:
-		play("enemy_struck", db, (1.0 if contact else 1.15) * _warden_ladder(enemy))
+		play("enemy_struck", db, (1.0 if contact else 1.15) * _warden_ladder(enemy), "SFX", sound)
 	if contact and _live_sfx_voices() < 6:
 		_grown_layers(db)
 	_pay_beat(enemy, kind)

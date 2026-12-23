@@ -68,7 +68,7 @@ const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue",
 	"flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure",
 	"rock_grind_dust_hiss",
 	"sluice_valve_warning", "hour_bell_tap", "hour_bell"]
-const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_reclaim", "scrap_tick", "cog_tick", "part_get", "core_socket", "found_chime", "gate_through",
+const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_reclaim", "reclaim_tick", "scrap_tick", "cog_tick", "part_get", "core_socket", "found_chime", "gate_through",
 	"rivet_line_punch", "rivet_line_arrive",
 	"grapple_clink", "grapple_release", "pylon_plant", "beacon_hum", 
 	"enemy_arrive", "element_resolved", "ice_form", "vault_rise", "synergy_hit",
@@ -83,7 +83,7 @@ const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_r
 	"core_slam", "ultimate_land", "kest_demo_knock", "rivet_skid_plate",
 	"active_cutting_torch", "active_magnet_sling", "bat_return_clang",
 	"foley_w3_valve", "foley_w3_gate", "foley_w3_contraption",
-	"sluice_siren_two_tone", "ride_cable_clink", "steam_whistle_rise", "reactor_vent_sine_plume",
+	"sluice_siren_two_tone", "ride_cable_clink", "cable_click", "steam_whistle_rise", "reactor_vent_sine_plume",
 	"lounge_flip", "bay_bell_ring", "hour_bell", "hour_bell_tap", "hour_bell_cracked", "marble_tick_ladder", "lap_start_tick", "lap_done_beeps", "menu_move", "menu_confirm", "menu_back",
 	"ultimate_ready", "found_twinkle", "beacon_open_chime", "callout_warden_chime",
 	"flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure",
@@ -101,6 +101,8 @@ const KEST_SOUNDS := ["cable_kest_fizz", "cable_kest_set", "cable_kest_blast", "
 	"tick_kest_62", "tick_kest_57", "tick_kest_53", "raid_kest_stinger", "raid_kest_boom", "raid_kest_roll"]
 
 const TRIM_DB := {
+	"hit_tick": -3.0, "reclaim_tick": -8.0, "shot_click": -9.0, "cable_click": -9.0, "near_air": -6.0, "land_tap": -7.0,
+	"boost_air": -6.0, "smash_breath": -9.0,
 	"field_sign": -3.0, "field_withdraw": -3.0,
 	"ui_tick": -8.0, "hop": -10.0, "boost_whoosh": -6.0, "dash_whoosh": -5.0, "carve_release": -8.0,
 	"land_thud": -6.0, "slam_boom": -1.0, "grapple_clink": -7.0, "grapple_release": -11.0,
@@ -1062,6 +1064,24 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return clunk()
 		"smash_whistle":
 			return _mix([[_tone(0.55, 700.0, 2400.0, "sine", 2.5), 0, 1.0], [_noise(0.55, 1500.0, 4800.0, 3.0, 0.05), 0, 0.35]])
+		# The thin sounds of a fight (mix_rows.gd FIGHT_PARTS): nothing below the tune's band, nothing that rings.
+		"hit_tick":
+			return _mix([[_noise(0.035, 5200.0, 3200.0, 120.0, 0.0008), 0, 1.0], [_fm(0.03, 3400.0, 1.41, 1.5, 130.0), 0, 0.3]])
+		"reclaim_tick":
+			return _mix([[_fm(0.07, _hz(98), 2.76, 1.0, 48.0), 0, 1.0], [_noise(0.01, 6000.0, 6000.0, 300.0), 0, 0.2]])
+		"shot_click":
+			return _mix([[_noise(0.03, 5600.0, 3600.0, 160.0, 0.0008), 0, 1.0]])
+		"cable_click":
+			return _mix([[_fm(0.05, _hz(103), 2.76, 1.3, 75.0), 0, 1.0], [_noise(0.012, 6000.0, 4800.0, 260.0), 0, 0.4]])
+		"near_air":
+			return _mix([[_noise(0.11, 3200.0, 5200.0, 26.0, 0.016), 0, 1.0]])
+		"boost_air":
+			return _mix([[_noise(0.2, 2400.0, 4200.0, 15.0, 0.03), 0, 1.0]])
+		"smash_breath":
+			return _mix([[_noise(0.09, 3400.0, 3400.0, 38.0, 0.012), 0, 1.0]])
+		# The ball touches down: a dry tap, the lows belong to a slam.
+		"land_tap":
+			return _mix([[_noise(0.05, 900.0, 500.0, 70.0), 0, 0.7], [_tone(0.07, 460.0, 330.0, "sine", 55.0), 0, 1.0]])
 		"dock_click":
 			return _mix([[_noise(0.012, 3800.0, 2600.0, 260.0), 0, 0.8], [_tone(0.07, 600.0, 420.0, "square_dark", 55.0), 0, 1.0]])
 		"line_zip":
