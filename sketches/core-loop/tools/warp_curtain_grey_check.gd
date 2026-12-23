@@ -7,8 +7,7 @@ extends SceneTree
 # Drawn mode (env CURTAIN_OUT=<dir>) also saves stills from the ball's rear camera.
 
 const WarpCurtain := preload("res://src/presentation/warp_curtain.gd")
-const ParkMap := preload("res://src/world/park/park_map.gd")
-const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const ParkProps := preload("res://src/presentation/park_props.gd")
 
 const SPOT_XZ := Vector2(0.0, 36.0)
 const BALL_R := 1.05
@@ -22,13 +21,11 @@ func _initialize() -> void:
 func _run() -> void:
 	var out_dir := OS.get_environment("CURTAIN_OUT")
 	var draw := not out_dir.is_empty() and DisplayServer.get_name() != "headless"
-	var map := ParkMap.load_map("park_islands")
-	var ground_y := 72.0
-	if map.ok:
-		var pt := ParkTerrain.new()
-		pt.setup(map)
-		ground_y = float(pt.height_at(SPOT_XZ.x, SPOT_XZ.y))
-	var origin := Vector3(SPOT_XZ.x, ground_y, SPOT_XZ.y)
+	var world: Dictionary = ParkProps.world_for("park_islands")
+	var map = world["map"]
+	var ground: Callable = world["ground"]
+	var origin: Vector3 = ground.call(SPOT_XZ.x, SPOT_XZ.y, 0.0)
+	var ground_y: float = origin.y
 	print("CURTAIN origin=%s (park_islands ok=%s)" % [str(origin), str(map.ok)])
 
 	var stage := Node3D.new()
@@ -215,7 +212,7 @@ func _capture_stills(stage: Node3D, origin: Vector3, curtain: Node3D, out_dir: S
 	stage.add_child(cam)
 	cam.make_current()
 
-	var shots := [
+	var shots: Array = [
 		["curtain_60m.jpg", Vector3(0.0, BALL_R, -49.0), Vector3(0.0, 4.6, -60.0), Vector3(0.0, 2.2, 0.0), 0],
 		["curtain_25m.jpg", Vector3(0.0, BALL_R, -14.0), Vector3(0.0, 4.6, -25.0), Vector3(0.0, 2.2, 0.0), 0],
 		["curtain_pass_10.jpg", Vector3(0.0, BALL_R, 0.2), Vector3(0.0, 4.4, -10.8), Vector3(0.0, 2.0, 4.0), 10],
@@ -225,7 +222,7 @@ func _capture_stills(stage: Node3D, origin: Vector3, curtain: Node3D, out_dir: S
 		["curtain_settled_10s.jpg", Vector3(0.0, BALL_R, 20.0), Vector3(0.0, 4.4, 9.0), Vector3(0.0, 2.0, 22.0), -30],
 	]
 	for sh: Array in shots:
-		curtain.reset()
+		curtain.call("reset")
 		var bp: Vector3 = origin + (sh[1] as Vector3)
 		var cp: Vector3 = origin + (sh[2] as Vector3)
 		var tgt: Vector3 = origin + (sh[3] as Vector3)
@@ -237,27 +234,27 @@ func _capture_stills(stage: Node3D, origin: Vector3, curtain: Node3D, out_dir: S
 			for k in 12:
 				var frac := float(k) / 11.0
 				var p_step := origin + Vector3(0.0, BALL_R, lerpf(-3.0, 0.2, frac))
-				curtain.step(0.016, p_step, Vector3(0.0, 0.0, float(mode)), cp)
+				curtain.call("step", 0.016, p_step, Vector3(0.0, 0.0, float(mode)), cp)
 		elif mode < 0:
 			var wait_s := 0.5 if mode == -20 else 1.0
-			curtain.step(0.016, origin + Vector3(0.0, BALL_R, -0.5), Vector3(0.0, 0.0, 20.0), cp)
-			curtain.step(0.016, origin + Vector3(0.0, BALL_R, 0.5), Vector3(0.0, 0.0, 20.0), cp)
+			curtain.call("step", 0.016, origin + Vector3(0.0, BALL_R, -0.5), Vector3(0.0, 0.0, 20.0), cp)
+			curtain.call("step", 0.016, origin + Vector3(0.0, BALL_R, 0.5), Vector3(0.0, 0.0, 20.0), cp)
 			var n := int(round(wait_s * 60.0))
 			for k in n:
-				curtain.step(1.0 / 60.0, bp, Vector3(0.0, 0.0, 20.0), cp)
+				curtain.call("step", 1.0 / 60.0, bp, Vector3(0.0, 0.0, 20.0), cp)
 		else:
-			curtain.step(0.016, bp, Vector3(0.0, 0.0, 20.0), cp)
+			curtain.call("step", 0.016, bp, Vector3(0.0, 0.0, 20.0), cp)
 		for f in 4:
 			await process_frame
 		root.get_texture().get_image().save_jpg(out_dir.path_join(String(sh[0])), 0.9)
 
-	curtain.reset()
-	curtain.break_post(-1, Vector3.BACK)
+	curtain.call("reset")
+	curtain.call("break_post", -1, Vector3.BACK)
 	cam.position = origin + Vector3(-2.0, 5.2, -13.0)
 	cam.look_at(origin + Vector3(0.0, 1.0, 0.0), Vector3.UP)
 	ball_vis.position = origin + Vector3(-4.65, BALL_R, 2.5)
 	for k in 45:
-		curtain.step(1.0 / 60.0, ball_vis.position, Vector3(0.0, 0.0, 18.0), cam.position)
+		curtain.call("step", 1.0 / 60.0, ball_vis.position, Vector3(0.0, 0.0, 18.0), cam.position)
 	for f in 4:
 		await process_frame
 	root.get_texture().get_image().save_jpg(out_dir.path_join("curtain_broken.jpg"), 0.9)
