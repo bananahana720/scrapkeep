@@ -524,7 +524,7 @@ func _one_rule_at_the_lens() -> void:
 		for part: MeshInstance3D in view.find_children("*", "MeshInstance3D", true, false):
 			part.remove_meta(NearLens.OWN_RULE)
 	var cam: Camera3D = game.camera.cam
-	for spot: Array in [["skirt", "Bell"], ["boom", "Boom"], ["wheel", "Handle"], ["horn", "Horn"]]:
+	for spot: Array in [["skirt", "Bell"], ["boom", "Boom"], ["wheel", "Handle"], ["dark wheel", "Handle"], ["horn", "Horn"]]:
 		var part := view.find_child(spot[1], true, false) as MeshInstance3D
 		var box: AABB = part.global_transform * part.get_aabb()
 		# The ball beyond the part, then the ball behind the lens.
@@ -540,6 +540,7 @@ func _one_rule_at_the_lens() -> void:
 			await _frames(1)
 			cam.global_position = face + side * 0.6
 			cam.look_at(face)
+			w.set_harpoon_anchor(spot[0] != "dark wheel")
 			for i in 2:
 				driver.clock += 1.0
 				view.pose(w, driver)
@@ -548,8 +549,23 @@ func _one_rule_at_the_lens() -> void:
 				rule.step([w], cam, game.player.shown_position(), 0.1)
 			var case := "%s right before the lens, ball %s" % [spot[0], "beyond it" if beyond else "behind the lens"]
 			t.check(case + ": not hidden as well", not rule.hides(part))
-			t.check(case + ": does not stay solid", view.glass(part) > 0.9, "%.2f" % view.glass(part))
+			if T.plant_active("--plant=paint") and part.material_override != null:
+				part.material_override = StandardMaterial3D.new()
+			t.check(case + ": does not stay solid", _drawn_glass(part) > 0.9, "%.2f" % _drawn_glass(part))
 			rule.clear()
+		if spot[0] == "dark wheel":
+			t.check("the dark wheel wears a paint over all of it", part.material_override != null)
+	w.set_harpoon_anchor(true)
+
+
+# How much of a part is see-through in the paint that is drawn.
+func _drawn_glass(part: MeshInstance3D) -> float:
+	var least := 1.0
+	for i in part.mesh.get_surface_count():
+		var paint := (part.material_override if part.material_override != null else part.get_active_material(i)) as BaseMaterial3D
+		var on := paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+		least = minf(least, paint.distance_fade_max_distance / View.DITHER_SPAN if on else 0.0)
+	return least
 
 
 # Where the way from one point to the other first meets the part. Infinite: nowhere.

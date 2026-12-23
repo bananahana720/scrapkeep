@@ -121,6 +121,7 @@ var _gate: GateView
 var _flood := Flood.new()
 var _ring: MeshInstance3D
 var _veils: Dictionary[MeshInstance3D, Array] = {}
+var _coats: Dictionary[MeshInstance3D, Dictionary] = {}
 var _glass: Dictionary[MeshInstance3D, float] = {}
 var _horn_of: Dictionary[MeshInstance3D, int] = {}
 var _clear_for: Dictionary[MeshInstance3D, float] = {}
@@ -195,12 +196,12 @@ func _detail(distance: float) -> void:
 func _tower() -> void:
 	var column := _mount(_rig, COLUMN)
 	_heat_ring = column.find_child("HeatRing", true, false)
-	_heat_ring.material_override = _hot
+	_wear(_heat_ring, _hot)
 	_mount(_lid, BELL)
 	# Dark and spent under the bell. It shows only once the bell has flown off: a camera close to the bell hides it, and a
 	# player on the line has to see past the pump then, not another wall.
 	_spent = _mount(_rig, CORE, Vector3.UP * 2.4)
-	(_spent.find_child("CoreGlass", true, false) as MeshInstance3D).material_override = _iron
+	_wear(_spent.find_child("CoreGlass", true, false), _iron)
 	_spent.hide()
 	for i in Booms.COUNT:
 		_booms.append(_mount(_frame, BOOM, Vector3.UP * BOOM_HEIGHT))
@@ -336,11 +337,11 @@ func pose(w, driver) -> void:
 		var n := i % 10
 		var lit := n < _heat * 10
 		_lenses[i].material_override = (_hot if n >= 5 else _grip) if lit else _iron
-	_cap.material_override = _hot if swing.ready() else null
+	_wear(_cap, _hot if swing.ready() else null)
 	# The wheel goes dark while it is swung the way that winds nothing, while no hook can take it, and while a mouth stands
 	# open: then the mouth is the place to go.
 	var dead: bool = swing.jammed or _kick < KICK_TIME or not w.harpoon_anchor or w.staggered()
-	_ring.material_override = _danger if swing.parting() > 0.0 else (_hot if swing.ready() else (_iron if dead else null))
+	_wear(_ring, _danger if swing.parting() > 0.0 else (_hot if swing.ready() else (_iron if dead else null)))
 	_ring_in(driver)
 	_part(driver)
 	_pose_mark(w, pressure)
@@ -474,10 +475,26 @@ func _set_glass(piece: MeshInstance3D, amount: float) -> void:
 	if _glass.get(piece, -1.0) == amount:
 		return
 	_glass[piece] = amount
-	for paint: BaseMaterial3D in _veils[piece]:
-		paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-		paint.distance_fade_min_distance = -DITHER_SPAN * (1.0 - amount)
-		paint.distance_fade_max_distance = DITHER_SPAN * amount
+	for paint: BaseMaterial3D in _veils[piece] + _coats.get(piece, {}).values():
+		_thin(paint, amount)
+
+
+static func _thin(paint: BaseMaterial3D, amount: float) -> void:
+	paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	paint.distance_fade_min_distance = -DITHER_SPAN * (1.0 - amount)
+	paint.distance_fade_max_distance = DITHER_SPAN * amount
+
+
+# One paint over all of a part, such as its glow. Each part wears a copy of its own, so it turns to glass with the part.
+func _wear(piece: MeshInstance3D, paint: BaseMaterial3D) -> void:
+	if paint == null:
+		piece.material_override = null
+		return
+	var coats: Dictionary = _coats.get_or_add(piece, {})
+	if not coats.has(paint):
+		coats[paint] = paint.duplicate()
+		_thin(coats[paint], _glass[piece])
+	piece.material_override = coats[paint]
 
 
 # How much of a part must turn to glass: none unless it hides the middle of the ball, or two sides of it. A part that is
