@@ -1,4 +1,4 @@
-// Proves the checks of a place to stay: plants one fault at a time in the game's code and sees that its check turns red.
+// Proves the checks of a place to stay and of a Warden that comes down: plants one fault at a time in the game's code and sees that its check turns red.
 //   GODOT_BIN=... node sketches/core-loop/tools/stay_faults.mjs [--jobs=4] [--only=name]
 // First every test runs without a fault. Several games run side by side in one checkout: a game says READY once all its
 // scripts are loaded, and only then is its fault taken out and the next one put in. The files are as before at the end,
@@ -10,14 +10,21 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const STAY = "src/world/stay_place.gd";
+const DOWN = "src/world/warden_release.gd";
 // name, test, file, the code, the fault in its place, the check that must turn red
 const FAULTS = [
   ["base-plate-turns", "stay_wheel", "src/world/sluice_wheel.gd", "const WHEEL_FROM_Z := 0.47", "const WHEEL_FROM_Z := 0.45", "stage 5: the wheel turns and never goes into the ground"],
-  ["never-closes", "stay_wheel", STAY, "if _spent and not moving and _closed < 1.0:", "if false:", "stage 5: after the last step the plate closes it and it stands still"],
+  ["never-closes", "stay_wheel", STAY, "if not moving and _closed < 1.0 and _finished():", "if false:", "stage 5: after the last step the plate closes it and it stands still"],
   ["sluice-turns-whole", "stay_wheel", "src/world/overtime.gd", 'SluiceWheel.take_off(wheel_glb.find_child("Wheel", true, false) as MeshInstance3D)', 'wheel_glb.find_child("Wheel", true, false) as MeshInstance3D', "and its stand does not move"],
   ["broken-sent-again", "stay_room", STAY, "_world().director.landed(group.tag)", "_standing_of(group.tag)", "machines broken as they land are not sent again at once"],
   ["counted-twice", "stay_room", STAY, '\t\tgroup.tag = ""\n\t\tif group.due == 0:', "\t\tif group.due == 0:", "and it is not forgotten: it comes when there is room"],
+  ["turns-when-full", "stay_room", STAY, '_kind_for({}) != "" and _finds_room()', '_kind_for({}) != ""', "it stands still while the park is full"],
+  ["closed-too-soon", "stay_event", STAY, '_warden_fell and not (_row.has("event") and step == 0)', "_warden_fell", "the Warden has fallen first: no plate closes the wheel, for a hit still opens the way"],
   ["over-the-limit", "stay_room", STAY, "mini(group.due, room)", "group.due", "and asks for that one only"],
+  ["lands-on-the-ball", "warden_release", DOWN, "var room := _room(warden, ball, stand)", "var room := 1.0", "it does not come down on a ball at 60 Hz"],
+  ["never-gives-way", "warden_release", DOWN, "const GIVE_RATE := 8.0", "const GIVE_RATE := 0.0", "and it has made room before the ball is there at 60 Hz"],
+  ["no-mark-while-it-waits", "warden_release", DOWN, "(1.0 if _waits else MARK_COMING) if coming else 0.0", "0.0", "the ground shows its place while it waits at 60 Hz"],
+  ["camera-body-stays", "warden_release", "src/combat/warden.gd", "\t\t\tshell.collision_layer = 0\n", "", "nor does one it is given while it sleeps"],
 ].map(([name, test, file, code, fault, check]) => ({ name, test, file, code, fault, check }));
 
 const arg = (name, or) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? or;

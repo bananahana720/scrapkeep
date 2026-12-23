@@ -49,6 +49,8 @@ func _run() -> void:
 	g.events.player_hit.connect(func(_amount: float, _source: String): hurt += 1)
 	await physics_frame
 	await _enter(1)
+	# Every script is loaded now: tools/stay_faults.mjs takes a planted fault out again at this line.
+	print("READY")
 	t.check("a park without the row has its Warden in the fight", _work() == null and not g.flow.warden_held() and not g.world.warden_asleep()
 		and g.flow.warden.is_in_group("enemy") and g.flow.warden.collision_layer != 0)
 	await _early()
