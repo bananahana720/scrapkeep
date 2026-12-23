@@ -1,0 +1,278 @@
+# PLANT --plant-unseen -> [the escape key is off the machine] and more: the machines are in no group
+extends SceneTree
+
+const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
+const FirstSteps := preload("res://src/ui/first_steps.gd")
+const Bindings := preload("res://src/core/bindings.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
+const T := preload("res://tests/support/t.gd")
+
+# A key beside the ball never lies across a machine: it goes to the free side, or is not there. The
+# key against a closing hit is always there. A new move's key keeps its hours.
+
+
+class Machine:
+	extends Node3D
+	var radius := 1.4
+	var half_height := 1.6
+
+
+class Controls:
+	signal prompt_shown(verb: String)
+	var cam: Camera3D
+	var ball := Vector3.ZERO
+	var used := {}
+	var intent := {"move": Vector2.ZERO}
+	var kit := {"hooked": false}
+	var warden = null
+
+	func in_play() -> bool:
+		return true
+
+	func in_stage() -> bool:
+		return true
+
+	func engaged() -> bool:
+		return false
+
+	func uses(use: String) -> int:
+		return used.get(use, 0)
+
+	func add_use(use: String) -> int:
+		used[use] = uses(use) + 1
+		return used[use]
+
+	func slam_key_busy() -> bool:
+		return true
+
+	func shown_position() -> Vector3:
+		return ball
+
+
+class Warning:
+	var urgent := ""
+
+
+class Mark:
+	var box := Rect2()
+
+	func rect() -> Rect2:
+		return box
+
+
+class Display:
+	var stop_warning := Warning.new()
+	var danger_mark := Mark.new()
+	var hurt_mark := Mark.new()
+	var first_steps
+	var key_glyphs
+
+
+class Play:
+	var camera := Controls.new()
+	var hud := Display.new()
+	var flow := camera
+	var player := camera
+	var events := camera
+
+
+var _t := T.new("key_room_test")
+var _game := Play.new()
+var _view_port := SubViewport.new()
+var _keys: KeyGlyphs
+var _steps: FirstSteps
+var _machines: Array[Machine] = []
+var _blind := false
+
+
+func _initialize() -> void:
+	_blind = "--plant-unseen" in OS.get_cmdline_user_args()
+	_run.call_deferred()
+
+
+func _run() -> void:
+	Bindings.register_actions()
+	# The player has moved the boost to another key: that one is shown.
+	var own := InputEventKey.new()
+	own.physical_keycode = KEY_G
+	Bindings.apply_binding("cl_boost", [own])
+	root.add_child(_view_port)
+	var cam := Camera3D.new()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_view_port.add_child(cam)
+	_game.camera.cam = cam
+	_keys = KeyGlyphs.new()
+	_steps = FirstSteps.new()
+	_game.hud.first_steps = _steps
+	_game.hud.key_glyphs = _keys
+	for piece in [_keys, _steps]:
+		piece.game = _game
+		piece.profile = _game.camera
+		piece.set_process(false)
+		piece.set_physics_process(false)
+		_view_port.add_child(piece)
+	for size in [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(2560, 1440)]:
+		_view_port.size = size
+		_game.player.ball = cam.project_position(Vector2(size) * Vector2(0.5, 0.58), 9.0)
+		_escape(size)
+		_new_move(size)
+		_steer_keys(size)
+	_view_port.size = Vector2i(1600, 900)
+	for hz in [60, 90, 120]:
+		_edge(hz)
+	_hours()
+	_view_port.free()
+	quit(_t.verdict())
+
+
+# Machines at these places of the screen, given in ball widths from the ball.
+func _place(spots: Array) -> void:
+	for machine in _machines:
+		machine.free()
+	_machines.clear()
+	var cam := _game.camera.cam
+	var ball := cam.unproject_position(_game.player.ball)
+	var wide := ball.distance_to(cam.unproject_position(_game.player.ball + Vector3.RIGHT)) * 2.0
+	for spot: Vector2 in spots:
+		var machine := Machine.new()
+		_view_port.add_child(machine)
+		machine.global_position = cam.project_position(ball + spot * wide, 12.0)
+		if not _blind:
+			machine.add_to_group("enemy")
+		_machines.append(machine)
+
+
+func _view(ready := {}) -> Dictionary:
+	return {"ready": ready, "line": "", "charging": false, "mounted": false, "airborne": false, "winching": false,
+		"points": {"boost": _game.player.ball, "interact": _game.player.ball}}
+
+
+func _covers() -> Array[Rect2]:
+	var cam := _game.camera.cam
+	var out: Array[Rect2] = []
+	for machine in _machines:
+		var low := cam.unproject_position(machine.global_position + Vector3(-machine.radius, -machine.half_height, 0.0))
+		var high := cam.unproject_position(machine.global_position + Vector3(machine.radius, machine.half_height, 0.0))
+		out.append(Rect2(low, Vector2.ZERO).expand(high))
+	return out
+
+
+func _clear(rects: Array[Rect2]) -> bool:
+	return not rects.is_empty() and not rects.any(func(rect: Rect2): return _covers().any(func(cover: Rect2): return rect.intersects(cover)))
+
+
+func _escape(size: Vector2i) -> void:
+	_game.hud.stop_warning.urgent = "boost"
+	_keys.new_run()
+	_place([])
+	_keys.step(0.016, _view({"boost": true}))
+	var usual := _keys.word_rects()
+	var cam := _game.camera.cam
+	var ball := cam.unproject_position(_game.player.ball)
+	_t.check("%s the escape key stands beside the ball" % size, usual.size() == 1 and usual[0].position.x > ball.x and usual[0].size.y >= KeyGlyphs.KEY_H * KeyGlyphs.URGENT_SCALE, str(usual))
+	_place([Vector2(1.3, -0.2)])
+	var moved := _keys.word_rects()
+	_t.check("%s the escape key is off the machine" % size, _clear(moved) and moved[0].end.x < ball.x, "%s, machine %s" % [moved, _covers()])
+	_place([Vector2(1.3, -0.2), Vector2(-1.3, -0.2)])
+	var under := _keys.word_rects()
+	_t.check("%s with one on each side it stands under the ball" % size, _clear(under) and under[0].position.y > ball.y, "%s, machines %s" % [under, _covers()])
+	_place([Vector2(1.3, -0.2), Vector2(-1.3, -0.2), Vector2(0.0, 1.0), Vector2(0.0, 1.6)])
+	_t.check("%s and with machines all round it is still there" % size, _keys.word_rects().size() == 1 and _keys.shown_glyphs().size() == 1)
+	# Whichever of them is about to strike, and with the red mark in the way.
+	var around := cam.unproject_position(_game.player.ball + Vector3.RIGHT).distance_to(ball)
+	var hull := Rect2(ball, Vector2.ZERO).grow(around)
+	for i in _machines.size():
+		LandingBook.claim(_machines[i], 0.5)
+		for mark in [Rect2(), Rect2(ball + Vector2(-60.0, around + 4.0), Vector2(120.0, 40.0))]:
+			_game.hud.danger_mark.box = mark
+			var key := _keys.word_rects()
+			_t.check("%s it is off striker %d, the ball and the red mark %s" % [size, i, mark.has_area()], key.size() == 1 and not key[0].intersects(_covers()[i]) and not key[0].intersects(hull)
+				and not key[0].intersects(mark) and _view_port.get_visible_rect().encloses(key[0]), "%s, striker %s, mark %s" % [key, _covers()[i], mark])
+		LandingBook.cancel(_machines[i])
+	_game.hud.danger_mark.box = Rect2()
+	_game.hud.stop_warning.urgent = ""
+
+
+func _new_move(size: Vector2i) -> void:
+	_keys.new_run()
+	_game.camera.used.clear()
+	_place([])
+	_keys.teach("new_move", "cl_boost", "cat_mobility")
+	_keys.step(0.016, _view())
+	_t.check("%s a new move's key stands beside the ball, the player's own" % size, _keys.word_rects().size() == 1 and "G" in _keys.drawn_words(), "%s %s" % [_keys.shown_glyphs(), _keys.drawn_words()])
+	_place([Vector2(1.3, -0.2)])
+	_t.check("%s and off the machine" % size, _clear(_keys.word_rects()), "%s, machine %s" % [_keys.word_rects(), _covers()])
+	_place([Vector2(1.3, -0.2), Vector2(-1.3, -0.2), Vector2(0.0, 1.0), Vector2(0.0, 1.6)])
+	_t.check("%s with machines all round it is not there" % size, _keys.word_rects().is_empty() and _keys.shown_glyphs().is_empty() and _keys.drawn_words().is_empty())
+	_place([])
+	_t.check("%s and comes back when they are gone" % size, _keys.word_rects().size() == 1 and _keys.shown_glyphs().size() == 1)
+
+
+func _steer_keys(size: Vector2i) -> void:
+	_keys.new_run()
+	_place([])
+	_game.camera.used.clear()
+	_steps.new_run()
+	_steps.step(0.016)
+	var ball := _game.camera.cam.unproject_position(_game.player.ball)
+	var usual := _steps.word_rects()
+	_t.check("%s the steering keys stand left of the ball" % size, usual.size() == 1 and usual[0].end.x < ball.x, "%s %s" % [usual, _steps.shown_ids()])
+	_place([Vector2(-1.3, 0.0)])
+	var moved := _steps.word_rects()
+	_t.check("%s and right of it with a machine there" % size, _clear(moved) and moved[0].position.x > ball.x, "%s, machine %s" % [moved, _covers()])
+	_steps.shown.clear()
+
+
+# A machine that trembles at the edge of the key's place moves it once, not every time.
+func _edge(hz: int) -> void:
+	_game.hud.stop_warning.urgent = "boost"
+	_keys.new_run()
+	_place([])
+	_keys.step(1.0 / hz, _view({"boost": true}))
+	var ball := _game.camera.cam.unproject_position(_game.player.ball)
+	var key := _keys.word_rects()[0]
+	_place([Vector2(4.0, -0.2)])
+	var machine := _machines[0]
+	var cam := _game.camera.cam
+	var wide := cam.unproject_position(machine.global_position + Vector3.RIGHT * machine.radius).x - cam.unproject_position(machine.global_position).x
+	var turns := 0
+	var was := false
+	for i in hz * 4:
+		var shake := 9.0 * sin(TAU * 3.0 * i / hz)
+		machine.global_position = cam.project_position(Vector2(key.end.x + wide * 1.2 + shake, key.get_center().y), 12.0)
+		var left := _keys.word_rects()[0].end.x < ball.x
+		turns += int(left != was)
+		was = left
+	_t.check("%d Hz: a machine trembling at its edge moves the key once" % hz, turns == 1, "%d times" % turns)
+	_place([])
+	_t.check("%d Hz: and it goes back when the machine is gone" % hz, _keys.word_rects()[0].position.x > ball.x)
+	_game.hud.stop_warning.urgent = ""
+
+
+func _stands(seconds: float, view: Dictionary) -> float:
+	var stood := 0.0
+	for i in int(seconds * 90.0):
+		_keys.step(1.0 / 90.0, view)
+		stood += float(not _keys.word_rects().is_empty()) / 90.0
+	return stood
+
+
+func _hours() -> void:
+	_keys.new_run()
+	_game.camera.used.clear()
+	_place([])
+	_keys.teach("new_move", "cl_boost", "cat_mobility")
+	var hushed := _view()
+	hushed["hushed"] = true
+	_t.eq("behind a boss's bar, a card or a voice line it waits", _stands(2.0, hushed), 0.0)
+	_t.near("then it stands six seconds", _stands(20.0, _view()), KeyGlyphs.LESSON_SHOWN, 0.05)
+	_t.near("and again after a rest", _stands(20.0, _view()), KeyGlyphs.LESSON_SHOWN, 0.05)
+	_stands(KeyGlyphs.LESSON_REST, _view())
+	_keys.record_use("new_move")
+	_t.eq("done once, it is gone", _stands(40.0, _view()), 0.0)
+	_keys.teach("new_move", "cl_boost", "cat_mobility")
+	_t.eq("and asking again does not bring it back", _stands(10.0, _view()), 0.0)
+	_keys.teach("other", "cl_boost", "cat_mobility")
+	_t.check("any other key goes first", _keys.shown_prompts().is_empty())
+	_keys.step(0.016, _view({"interact": true}))
+	_t.eq("a key the ball needs now goes before it", _keys.shown_prompts(), ["interact"])
