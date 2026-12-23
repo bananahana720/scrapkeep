@@ -4,14 +4,17 @@ const MindRoom := preload("res://src/boss/mind_room.gd")
 const MindBelow := preload("res://src/boss/mind_below.gd")
 const DeepBeat := preload("res://src/core/deep_beat.gd")
 const MindClockHand := preload("res://src/boss/mind_clock_hand.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The Mind's room never covers the ball. A cabinet's cards, burst by a ball at three speeds from eight sides, stay out of
 # the line from the camera to the ball for as long as they live, and end by themselves. All that stands or hangs in the
 # room and the whole of the clock's hand thin out before they reach the lens. The weight the player is sent to is never
-# the one behind the machine, from anywhere on the floor, and the mark on it does not flicker.
+# the one behind the machine, from anywhere on the floor, and the mark on it does not flicker. The red line of a strike
+# lies on the ramps too, so all its paint opens round the ball. `-- --plant-closed-line` takes that out again.
 #
-# Evidence limit: the camera is a point behind and above the ball, which rolls straight on. Nothing is drawn.
+# Evidence limit: the camera is a point behind and above the ball, which rolls straight on. Nothing is drawn: of the red
+# line only the shader's text is read.
 
 const TICK := 1.0 / 90.0
 const EYE_BACK := 9.0
@@ -87,8 +90,28 @@ func _run() -> void:
 	var views := hand.find_children("*", "MeshInstance3D", true, false)
 	_t.check("the clock's hand and its arrows thin out near the lens", views.size() >= 2 and views.all(_thins_out), "%d parts" % views.size())
 	hand.free()
+	_line()
 	_weights()
 	quit(_t.verdict())
+
+
+func _line() -> void:
+	var closed := []
+	var keys := Threat.Painter.warm_keys().filter(func(key): return key[0] != "crowd")
+	for key in keys:
+		if not _opens_round_the_ball(Threat.Painter.mark_material(key[0], key[1], key[2], key[3]).shader.code):
+			closed.append(key)
+	_t.check("the red line on a ramp opens round the ball", keys.size() > 0 and closed.is_empty(), "%d looks, closed %s" % [keys.size(), closed])
+
+
+static func _opens_round_the_ball(code: String) -> bool:
+	var include := "res://assets/shaders/telegraph_mark.gdshaderinc"
+	if include in code:
+		code = (load(include) as ShaderInclude).code
+	if T.plant_active("--plant-closed-line"):
+		code = code.replace(" * chase_coverage(VERTEX, VIEW_MATRIX)", "")
+	var drawn := code.substr(code.find("void fragment()"))
+	return "lens_fade = smoothstep(lens.x, lens.y, length(VERTEX)) * chase_coverage(VERTEX, VIEW_MATRIX)" in drawn and "ALPHA *= a * lens_fade" in drawn
 
 
 func _weights() -> void:
