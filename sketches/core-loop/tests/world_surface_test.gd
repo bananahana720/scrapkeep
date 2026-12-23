@@ -6,6 +6,7 @@ const T := preload("res://tests/support/t.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const ROCK := preload("res://assets/shaders/world_rock.gdshader")
+const SHARED := ["world_surface.gdshaderinc", "world_concrete.gdshaderinc", "highdraft_", "crown_gran", "crown_glass"]
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
 
@@ -88,4 +89,26 @@ func _initialize() -> void:
 	t.near("round its bend neither", ruts_gone.call(16, 16), 1.0, 0.01)
 	t.check("they come back bit by bit", ruts_gone.call(12, -20) > 0.2 and ruts_gone.call(12, -20) < 0.8)
 	t.eq("and further off they are all there", ruts_gone.call(-18, -20), 0.0)
+	t.eq("every shader on the shared rock code compiles", _broken_shaders(), [])
 	quit(t.verdict())
+
+
+# A shader that fails to compile has no uniforms, so one is added to each to ask for.
+func _broken_shaders() -> Array:
+	var broken := []
+	var count := 0
+	var folders := ["res://assets/shaders", "res://assets/park", "res://assets/park/camp", "res://src/presentation", "res://src/world"]
+	for folder: String in folders:
+		for file in DirAccess.get_files_at(folder):
+			if file.get_extension() != "gdshader":
+				continue
+			var code := FileAccess.get_file_as_string(folder.path_join(file))
+			if not SHARED.any(func(part: String) -> bool: return part in code):
+				continue
+			count += 1
+			var probe := Shader.new()
+			probe.code = code + "\nuniform float compiled_probe;\n"
+			if not probe.get_shader_uniform_list().any(func(row: Dictionary) -> bool: return row.name == "compiled_probe"):
+				broken.append(file)
+	t.check("they are found", count > 20, "%d" % count)
+	return broken
