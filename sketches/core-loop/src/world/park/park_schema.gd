@@ -974,8 +974,9 @@ static func _release(out: Array, park: Dictionary, contraptions: Dictionary, act
 		_add(out, "release", "range", "the yard needs a width and a length")
 	elif _is_vec(stand, 3) and not Rect2(yard[0], yard[1], yard[2], yard[3]).has_point(Vector2(stand[0], stand[2])):
 		_add(out, "release", "yard", "the Warden's stand is not in its yard")
-	if not park.get("destructible_rows", []) is Array:
-		_add(out, "destructible_rows", "type", "destructible_rows is not a list")
+	var smash = park.get("destructible_rows", [])
+	if not smash is Array or (smash as Array).any(func(piece): return not piece is Dictionary):
+		_add(out, "destructible_rows", "type", "destructible_rows is not a list of rows")
 		return
 	var pieces: Array = park.get("destructible_rows", []).map(func(piece): return piece.get("id", ""))
 	for id in jobs:

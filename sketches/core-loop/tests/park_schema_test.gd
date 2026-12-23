@@ -94,6 +94,7 @@ func _planted_rows() -> void:
 	_plant("stones_off_m as a word", "bench", "stones_off_m", func(p): _row(p, "park_rows", "bench")["stones_off_m"] = "wide")
 	_plant("water_falls not a flag", "deck", "type", func(p): _row(p, "park_rows", "deck")["water_falls"] = "yes")
 	_plant("destructible_rows as a word", "destructible_rows", "type", func(p): p["destructible_rows"] = "none")
+	_plant("a word among the destructible_rows", "destructible_rows", "type", func(p): p["destructible_rows"].append("x"))
 	var crown: Dictionary = ParkSchema.load_park(PARKS.path_join("park_crown.json"))["data"]
 	var stay: Dictionary = crown["stay_rows"][0]
 	stay["strikes"] = "many"

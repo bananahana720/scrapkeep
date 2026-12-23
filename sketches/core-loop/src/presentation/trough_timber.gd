@@ -110,7 +110,7 @@ func bake_splinter() -> ArrayMesh:
 	var splinter := empty()
 	for i in 4:
 		for tip: float in [1.0, -1.0]:
-			var corners: Array[Vector3] = [Vector3(half.x * 0.3, half.y * tip, 0.0), ring[posmod(i + 1, 4)], ring[i]] if tip > 0.0 else [Vector3(-half.x * 0.4, half.y * tip, 0.0), ring[i], ring[posmod(i + 1, 4)]]
+			var corners := PackedVector3Array([Vector3(half.x * 0.3, half.y * tip, 0.0), ring[posmod(i + 1, 4)], ring[i]] if tip > 0.0 else [Vector3(-half.x * 0.4, half.y * tip, 0.0), ring[i], ring[posmod(i + 1, 4)]])
 			var normal := (corners[2] - corners[0]).cross(corners[1] - corners[0]).normalized()
 			for corner: Vector3 in corners:
 				splinter.points.append(corner)
