@@ -43,7 +43,7 @@ const Motion := preload("res://src/core/motion_prefs.gd")
 const SKINS := [
 	{"slot": "quarry_iron", "pitch": 1.08, "gauge": 0.20, "color": Color("d0efff")},
 	{"slot": "timber_strut", "pitch": 1.65, "gauge": 0.44, "color": Color("fff4c2")},
-	{"slot": "basalt_stone", "pitch": 3.2, "gauge": 0.87, "color": Color("ffa992")},
+	{"slot": "basalt_stone", "pitch": 3.2, "gauge": 0.87, "color": Color("b3bfcc")},
 ]
 const PAIRS := 12
 const DRUM_YIELDS := 3.0
