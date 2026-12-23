@@ -1595,7 +1595,7 @@ func layout(size: Vector2) -> void:
 			_heading.position.y = _plate.position.y + plate_size.y + PLATE_GAP
 			# Beside the plate, not under it: the raised weak point is seen below the phase marks.
 			var beside: float = _plate.position.x - _heading.size.x - PLATE_GAP * 2.0
-			if _plate == boss_plate and _objective.visible and edge_markers.objective_id in OPEN_ROWS and beside >= MARGIN:
+			if _plate == boss_plate and _objective.visible and beside >= MARGIN:
 				_heading.position = Vector2(beside, _plate.position.y + (BossPlate.SIZE.y - _heading.size.y) * 0.5)
 	if part_name != null:
 		part_name.position = Vector2.ZERO
