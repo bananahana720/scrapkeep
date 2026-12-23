@@ -151,6 +151,9 @@ func _ride(way: Vector2, seconds: float) -> void:
 	var rolled := 0.0
 	var lowest := 0.0
 	var since_throw := INF
+	var highest := 0.0
+	var thrown: Node3D = null
+	var inside := 0
 	var was_lifting := false
 	var was_throwing := false
 	var caught := 0
@@ -214,10 +217,19 @@ func _ride(way: Vector2, seconds: float) -> void:
 				hits = rogue.hits_landed
 				since_throw = 0.0
 				lowest = INF
+				highest = 0.0
 			since_throw += dt
 			lowest = minf(lowest, _speed())
+			highest = maxf(highest, _speed())
+			if throwing:
+				if not was_throwing:
+					inside = 0
+				thrown = rogue.carries()
+			if is_instance_valid(thrown) and not thrown.is_dead() and thrown.global_position.distance_to(ball) < 1.0 + float(thrown.radius):
+				inside += 1
 			if since_throw >= AFTER_THROW_S and is_finite(since_throw):
-				_note("ball %.1f m/s before it came down, %.1f at the slowest and %.1f a second later" % [rolled, lowest, _speed()])
+				_note("ball %.1f m/s before it came down, %.1f at the slowest, %.1f at the fastest, %.1f a second later; inside what was thrown for %d ticks" % [rolled, lowest, highest, _speed(), inside])
+				thrown = null
 				since_throw = INF
 			rolled = _speed() if throwing else rolled
 			if rogue.act == rogue.Act.LIFT or throwing:

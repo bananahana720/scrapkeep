@@ -291,25 +291,33 @@ func _throw_hits(hz: int) -> void:
 		rogue.free()
 
 
-# A machine it throws lands on the ball: the ball rolls through it until the two are clear.
+# A machine it throws never stands in the ball's way: it breaks when it hits, and only then.
 func _throws_nothing_solid(hz: int) -> void:
-	var rogue := _crane()
-	rogue.started = true
-	_ball_at(rogue, 24.0)
-	var thrown = game.ctx.spawner.spawn_enemy("chaser", at + Vector3(0.0, 0.0, -14.0))
-	thrown.set_physics_process(false)
-	var layer: int = thrown.collision_layer
-	rogue.begin_act(rogue.Act.LIFT)
-	var held: bool = thrown.collision_layer == 0
-	var seconds := 0.0
-	while rogue.act in [rogue.Act.LIFT, rogue.Act.THROW] and seconds < 6.0:
-		rogue.step_sim(1.0 / hz)
-		seconds += 1.0 / hz
-	var off: float = thrown.global_position.distance_to(game.player.ball_position())
-	_check(held and off < 4.0 and game.player.exceptions.holding(thrown), "%d Hz: a machine thrown at the ball lands %.1f m from its middle and does not block it" % [hz, off])
-	_check(thrown.is_dead() or thrown.collision_layer == layer, "%d Hz: and is solid again for everything else" % hz)
-	thrown.free()
-	rogue.free()
+	for aside in [0.0, 9.0]:
+		var rogue := _crane()
+		rogue.started = true
+		_ball_at(rogue, 24.0)
+		var thrown = game.ctx.spawner.spawn_enemy("chaser", at + Vector3(0.0, 0.0, -14.0))
+		thrown.set_physics_process(false)
+		thrown.hp = 500.0
+		var layer: int = thrown.collision_layer
+		rogue.begin_act(rogue.Act.LIFT)
+		_check(rogue.carries() == thrown and game.player.exceptions.holding(thrown), "%d Hz: the ball rolls through what it carries" % hz)
+		game.player.reset_to(game.player.ball_position() + Vector3(0.0, 0.0, aside))
+		var inside := 0
+		var seconds := 0.0
+		while rogue.act in [rogue.Act.LIFT, rogue.Act.THROW] and seconds < 6.0:
+			rogue.step_sim(1.0 / hz)
+			seconds += 1.0 / hz
+			if not thrown.is_dead() and thrown.global_position.distance_to(game.player.ball_position()) < 1.0 + thrown.radius:
+				inside += 1
+		_check(inside <= hz / 10, "%d Hz: the two overlap for %d ticks" % [hz, inside])
+		if aside == 0.0:
+			_check(thrown.is_dead(), "%d Hz: a machine that hits the ball breaks" % hz)
+		else:
+			_check(not thrown.is_dead() and thrown.collision_layer == layer, "%d Hz: one that misses it stays whole and solid" % hz)
+		thrown.free()
+		rogue.free()
 
 
 # Out of its reach it opens for nobody, but a ball that rolls away still gets a throw. One that

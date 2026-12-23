@@ -15,7 +15,7 @@ const FISH := {
 	"cast_beats": 3.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "swerve": 8.0, "grab": 6.0, "rope_height": 5.0, "snag": 5.0, "low_half": 0.45,
 	"rope": 12.0, "tow_seconds": 3.5, "tow_longest": 7.0, "close": 4.0, "sling_beats": 3.0, "sling_ahead": 1.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
 	"wall_speed": 7.0, "wall_damage": 4.5, "wall_hardest": 20.0, "snap_speed": 15.0, "friend_damage": 2.6, "own_share": 14.0,
-	"lift_beats": 4.0, "throw_beats": 1.5, "lift_reach": 70.0, "throw_radius": 6.0, "steady_turn": 0.6, "steady_speed": 3.0, "steady_s": 0.3, "aim_longest": 1.4, "throw_reach": 105.0, "thrown_damage": 45.0,
+	"lift_beats": 4.0, "throw_beats": 1.5, "lift_reach": 70.0, "throw_radius": 6.0, "steady_turn": 0.6, "steady_speed": 3.0, "steady_s": 0.3, "aim_longest": 1.4, "throw_reach": 105.0, "thrown_damage": 45.0, "thrown_clear": 14.0,
 	"open_beats": 7.0, "off_balance_beats": 7.0,
 	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4,
 }
@@ -680,9 +680,10 @@ func _step_throw(delta: float) -> void:
 	var shown := telegraph()
 	var away := _ball() - _mark
 	away.y = 0.0
-	if shown != null and shown.contains(_ball()):
+	var hit: bool = shown != null and shown.contains(_ball())
+	if hit:
 		_land(away.normalized() if away.length() > 0.1 else Vector3.ZERO)
-	_drop_load(true)
+	_drop_load(true, hit)
 	_clear_telegraph()
 	_beats_open = FISH.off_balance_beats
 	open_or_follow(Act.OPEN)
@@ -697,7 +698,13 @@ func _carry() -> void:
 		_load = null
 
 
-func _drop_load(landed: bool) -> void:
+# What it carries just now, if that is one of the others.
+func carries() -> Node3D:
+	return _load if is_instance_valid(_load) else null
+
+
+# A machine that hits the ball breaks on it. One that lands beside it is thrown clear.
+func _drop_load(landed: bool, hit := false) -> void:
 	if _boiler != null:
 		var way := (_mark - _hook_from) if landed else Vector3.ZERO
 		way.y = 0.0
@@ -715,8 +722,14 @@ func _drop_load(landed: bool) -> void:
 		return
 	body.set_physics_process(true)
 	body.collision_layer = _load_layer
-	if landed:
-		_strike_body(body, float(FISH.thrown_damage))
+	if not landed:
+		return
+	_strike_body(body, float(FISH.thrown_damage))
+	if hit:
+		body.take_damage(body.hp + 1.0)
+	var clear: Vector3 = body.global_position - _ball()
+	clear.y = 0.0
+	body.knock(clear if clear.length() > 0.1 else -_flat_to_ball(), float(FISH.thrown_clear))
 
 
 # --- it gets away ---
