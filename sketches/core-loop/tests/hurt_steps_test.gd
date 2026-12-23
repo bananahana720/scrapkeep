@@ -39,6 +39,7 @@ func _process(_delta: float) -> bool:
 	_armour()
 	_in_a_row()
 	_room()
+	_music()
 	_shapes()
 	_game.free()
 	quit(_t.verdict())
@@ -118,6 +119,25 @@ func _room() -> void:
 	_t.check("and it never takes the room a warning has", _audio.room_offset_of("womp") < 0.0)
 	_audio.reset_room_for_tests()
 	_t.eq("all three belong to the hits", STEPS.map(func(id): return MixRows.lane_of(id, id in SfxBank.DANGER_SOUNDS)), ["hits", "hits", "hits"])
+
+
+# How far the music's lows are down after a blow.
+func _kick_after(blow: Callable) -> float:
+	_audio.music_dsp.step_kick(10.0)
+	blow.call()
+	return _audio.music_dsp.snapshot()["kick_db"]
+
+
+func _music() -> void:
+	var full: float = DamageRule.ordinary(LandingBook.hit_share(1))
+	var kick: Dictionary = MixRows.FIGHT_MIXES["room"]["kick"]
+	var gap: float = kick["hurt_gap_s"]
+	_t.near("a lot opens the music's lows as a hard blow does", _kick_after(func(): _blow(full, {})), kick["db"], 0.01)
+	_t.eq("not again within %.0f s" % gap, _kick_after(func(): _blow(full, {}, gap - 0.5)), 0.0)
+	_t.near("and again after them, counted from the one that did", _kick_after(func(): _blow(full, {}, 0.6)), kick["db"], 0.01)
+	_t.eq("a little never does", _kick_after(func(): _blow(full, {"lost": full * 0.3})), 0.0)
+	_audio.clock += 20.0
+	_t.eq("nor does one that slides off", _kick_after(func(): _game.ctx.events.blow_glanced.emit(Vector3.INF)), 0.0)
 
 
 # Energy shares of a sound: below `hz`.

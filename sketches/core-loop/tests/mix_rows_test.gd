@@ -47,6 +47,7 @@ func _physics_process(_delta: float) -> bool:
 	_glide_and_focus()
 	_loud_stays_loud()
 	_make_room()
+	_fight_mix()
 	_whoosh_room()
 	return false
 
@@ -81,8 +82,11 @@ func _buses() -> void:
 	var sfx := AudioServer.get_bus_index("SFX")
 	for lane in MixRows.LANES:
 		var bus := AudioServer.get_bus_index(MixRows.LANES[lane]["bus"])
-		_check("lane %s passes into SFX untouched" % lane, bus > sfx and AudioServer.get_bus_send(bus) == &"SFX"
-			and AudioServer.get_bus_volume_db(bus) == 0.0 and AudioServer.get_bus_effect_count(bus) == 0)
+		_check("lane %s passes into SFX untouched outside a fight" % lane, bus > sfx and AudioServer.get_bus_send(bus) == &"SFX"
+			and AudioServer.get_bus_volume_db(bus) == 0.0 and range(AudioServer.get_bus_effect_count(bus)).all(func(i):
+				var shelf := AudioServer.get_bus_effect(bus, i) as AudioEffectLowShelfFilter
+				return shelf != null and shelf.gain == 1.0))
+	_check("the player's own hits pass with nothing on them", AudioServer.get_bus_effect_count(AudioServer.get_bus_index("SfxHits")) == 0)
 	var audio = _game.presentation.audio
 	_check("a warning, a blow and a chime each take their lane", audio.cue_lane("threat", "threat_hum") == "warn"
 		and audio.cue_lane("enemy_struck", "hit_thwack") == "hits" and audio.cue_lane("destructible_shatter", "destructible_wood") == "hits"
@@ -101,6 +105,8 @@ func _pressed(db: float, comp: Dictionary) -> float:
 func _loud_stays_loud() -> void:
 	var wrong := range(-24, 6).filter(func(db): return _pressed(db + 1.0, MixRows.SFX_COMP) <= _pressed(db, MixRows.SFX_COMP) + 0.25)
 	_check("a louder effect comes out louder", wrong.is_empty(), str(wrong))
+	wrong = range(-24, 6).filter(func(db): return _pressed(db + 1.0, MixRows.MASTER_COMP) <= _pressed(db, MixRows.MASTER_COMP) + 0.25)
+	_check("a louder moment comes out louder at the end of the chain", wrong.is_empty(), str(wrong))
 	var weak: Array = SfxBank.DANGER_SOUNDS.filter(func(id): return SfxBank.trim_db(id) - float(SfxBank.TRIM_DB.get(id, -8.0)) + float(MixRows.BUS_DB["SFX"]) < -6.0)
 	_check("a quiet warning is as loud as on a bus at -6 dB", weak.is_empty(), str(weak))
 	var audio = _game.presentation.audio
@@ -206,6 +212,197 @@ func _make_room() -> void:
 	_check("the hold runs on the wall clock, not the audio clock slow motion scales", audio._room_offset("reactor_erupt") != 0.0)
 	audio._room_until_ms = 0
 	_check("the room ends after its hold", audio._room_offset("reactor_erupt") == 0.0)
+
+
+# Rule: in the fight's mix only the player's own hard hit, and the few events that mark a moment, move the music.
+# The hit opens a hole in its lows alone, for less than a fifth of a second. The row "old" is the mix before it.
+func _fight_mix() -> void:
+	var audio = _game.presentation.audio
+	var engine = audio.engine
+	var kick: Dictionary = MixRows.FIGHT_MIXES["room"]["kick"]
+	var none := func(): return engine.duck_targets() == [1.0, 1.0] and audio.music_dsp.snapshot()["kick_db"] == 0.0
+	var fresh := func(mix: String):
+		_game.ctx.tuning.set_option("fight_mix", mix)
+		audio.tend_fight_mix()
+		audio.reset_room_for_tests()
+		engine.free_duck()
+		engine.free_bass()
+		audio.music_dsp.step_kick(10.0)
+	fresh.call("room")
+	_check("the ship's mix is the new one", _game.ctx.tuning.base("fight_mix") == 1.0)
+	for sound: Array in [["boss_attack_telegraphed", "boss_telegraph"], ["near_miss", "near_whoosh"], ["player_hit", "hurt"], ["enemy_struck", "clank"]]:
+		fresh.call("room")
+		var started: bool = audio.play(sound[0], 0.0, 1.0, "SFX", sound[1], 3)
+		_check("%s starts and leaves the music alone" % sound[1], started and none.call(), str(engine.duck_targets()))
+	fresh.call("room")
+	audio.on_beat("threat_rose")
+	_check("a fanfare that marks no moment leaves the music alone", none.call())
+	audio.on_beat("boss_phase_changed")
+	_check("a boss's new phase pulls it down", engine.duck_targets()[0] < 1.0)
+	var pulls := func(kind: String, state: String) -> bool:
+		fresh.call("room")
+		audio.tend_fight_room(state, 0.0)
+		audio.on_beat(kind)
+		return not none.call()
+	for kind in ["reward_offered", "milestone_won", "event_announced", "event_started", "heft_class_changed", "synergy_discovered"]:
+		_check("%s pulls the music outside a fight alone" % kind, pulls.call(kind, "roam") and not ["combat", "miniboss", "boss_2"].any(func(state): return pulls.call(kind, state)))
+	for kind in ["beacon_unsealed", "stage_cleared", "ultimate_peak", "boss_phase_changed", "boss_defeated"]:
+		_check("%s is the fight's own and pulls in it" % kind, pulls.call(kind, "miniboss") and pulls.call(kind, "roam"))
+	fresh.call("room")
+	audio.tend_fight_room("miniboss", 0.0)
+	var mode: int = engine.mode
+	engine.mode = engine.PLAY
+	_check("a set made whole in a fight chimes over the music as it is", audio.set_complete("frost") >= 0 and none.call())
+	audio.tend_fight_room("roam", 10.0)
+	_check("outside it the music makes room for the chime", audio.set_complete("frost") >= 0 and not none.call())
+	engine.mode = mode
+	fresh.call("room")
+	_game.ctx.events.slammed.emit(Vector3.ZERO, float(kick["slam_from"]) - 0.05, 1.0)
+	_check("a soft slam leaves the music alone", none.call())
+	fresh.call("room")
+	_game.ctx.events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
+	var open := func() -> float: return audio.music_dsp.snapshot()["kick_db"]
+	_check("a hard slam opens the lows at once", absf(open.call() - float(kick["db"])) < 0.01 and engine.duck_targets()[0] == 1.0, str(open.call()))
+	_check("a second blow in the same flurry does not hold them open", not audio.music_dsp.kick(kick))
+	audio.music_dsp.step_kick(float(kick["hold_s"]) + float(kick["back_s"]) * 0.5)
+	_check("they come back", absf(open.call() - float(kick["db"]) * 0.5) < 0.01, str(open.call()))
+	audio.music_dsp.step_kick(float(kick["back_s"]) * 0.5 + 0.001)
+	_check("and are whole after %.2f s" % (float(kick["hold_s"]) + float(kick["back_s"])), absf(open.call()) < 0.01 and float(kick["hold_s"]) + float(kick["back_s"]) <= 0.2, str(open.call()))
+	_check("the hole lies under the tune", float(kick["hz"]) <= 300.0)
+	var machine := Node3D.new()
+	_game.add_child(machine)
+	for blow: Array in [["ram", 39.0, false], ["ram", 53.0, true], ["rocket", 53.0, false]]:
+		fresh.call("room")
+		audio.music_dsp.step_kick(10.0)
+		_game.ctx.events.enemy_struck.emit(machine, blow[0], blow[1])
+		_check("a %s of %.0f opens the lows: %s" % blow, (open.call() < 0.0) == blow[2], str(open.call()))
+	machine.queue_free()
+	var rest := AudioServer.get_bus_index(MixRows.REST_BUS)
+	var master := AudioServer.get_bus_effect(AudioServer.get_bus_index("Master"), 0) as AudioEffectCompressor
+	var on := func(): return range(AudioServer.get_bus_effect_count(rest)).all(func(i): return AudioServer.is_bus_effect_enabled(rest, i))
+	var pressed := AudioServer.get_bus_effect(rest, 2) as AudioEffectCompressor
+	var warn_row: Dictionary = MixRows.FIGHT_MIXES["room"]["warn"]
+	var warn_shelf := AudioServer.get_bus_effect(AudioServer.get_bus_index("SfxWarn"), 0) as AudioEffectLowShelfFilter
+	var lane := func() -> Array:
+		var gains := range(2).map(func(i): return (AudioServer.get_bus_effect(rest, i) as AudioEffectFilter).gain)
+		return [snappedf(AudioServer.get_bus_volume_db(rest), 0.01), snappedf(gains[0], 0.001), snappedf(gains[1], 0.001), snappedf(pressed.ratio, 0.001)]
+	var row: Dictionary = MixRows.FIGHT_MIXES["room"]["rest"]
+	for state in ["roam", "menu", "camp", "shop", "victory", "run_over"]:
+		audio.tend_fight_room("miniboss", 10.0)
+		audio.tend_fight_room(state, 10.0)
+		_check("in %s small effects play as they are" % state, lane.call() == [0.0, 1.0, 1.0, 1.0] and is_equal_approx(warn_shelf.gain, 1.0), str(lane.call()))
+	for state in ["combat", "miniboss", "boss_1", "boss_4"]:
+		audio.tend_fight_room("roam", 10.0)
+		audio.tend_fight_room(state, float(row["in_s"]) * 0.5)
+		_check("%s thins them bit by bit" % state, is_equal_approx(lane.call()[0], float(row["db"]) * 0.5), str(lane.call()))
+		audio.tend_fight_room(state, float(row["in_s"]) * 0.5)
+		_check("and wholly after %.0f s" % float(row["in_s"]), is_equal_approx(lane.call()[0], float(row["db"])) and lane.call()[1] > 1.0 and is_equal_approx(lane.call()[3], float(row["warn_comp"]["ratio"])), str(lane.call()))
+	_check("a warning gives up lows alone, under its own place", is_equal_approx(linear_to_db(warn_shelf.gain) * 2.0, float(warn_row["db"])) and warn_row["db"] < 0.0 and warn_shelf.cutoff_hz <= 300.0)
+	audio.tend_fight_room("roam", float(row["out_s"]) * 0.5)
+	_check("they come forward slower than they step back", is_equal_approx(lane.call()[0], float(row["db"]) * 0.5) and row["out_s"] > row["in_s"], str(lane.call()))
+	audio.tend_fight_room("miniboss", 10.0)
+	_check("small effects step out of the tune, and further for a warning", on.call() and AudioServer.get_bus_send(rest) == &"SFX"
+		and AudioServer.get_bus_volume_db(rest) <= -6.0 and pressed.sidechain == &"SfxWarn")
+	_check("what is no warning and no blow plays there", MixRows.lane_bus(MixRows.lane_of("scrap_tick", false)) == MixRows.REST_BUS
+		and MixRows.lane_bus(MixRows.lane_of("core_slam", false)) == "SfxHits" and MixRows.lane_bus(MixRows.lane_of("threat_tick", true)) == "SfxWarn")
+	_check("being hurt has its weight with the hits, though it is protected like a warning", MixRows.lane_of("hurt", true) == "hits")
+	_check("the hook's bite and its rope are the player's own", MixRows.lane_of("line_bite", false) == "hits" and MixRows.lane_of("line_hum", false) == "hits")
+	_causes(audio, fresh)
+	_beside_a_recorder(audio, fresh)
+	fresh.call("old")
+	audio.play("boss_attack_telegraphed", 0.0, 1.0, "SFX", "boss_telegraph", 3)
+	_check("the old row ducks for every such sound", engine.duck_targets()[0] < 1.0 and is_equal_approx(engine.duck_targets()[1], 0.3))
+	audio.music_dsp.step_kick(10.0)
+	_game.ctx.events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
+	_check("the old row opens no hole", open.call() == 0.0)
+	_check("the old row lets small effects through and presses the whole", not range(3).any(func(i): return AudioServer.is_bus_effect_enabled(rest, i))
+		and AudioServer.get_bus_volume_db(rest) == 0.0 and master.threshold == -14.0 and master.ratio == 2.5)
+	fresh.call("room")
+	_check("and the new one is back", on.call() and is_equal_approx(master.ratio, MixRows.MASTER_COMP["ratio"]))
+
+
+# A recorder's tap at the head of a bus moves the bus's own effects one place on; the mix still finds them.
+func _beside_a_recorder(audio, fresh: Callable) -> void:
+	var buses := ["Master", "SfxWarn", "SfxShots", MixRows.REST_BUS]
+	var look := func() -> Array:
+		var out := []
+		for name: String in buses:
+			var bus := AudioServer.get_bus_index(name)
+			for i in AudioServer.get_bus_effect_count(bus):
+				var effect := AudioServer.get_bus_effect(bus, i)
+				if not AudioServer.is_bus_effect_enabled(bus, i):
+					if effect is AudioEffectCapture:
+						out.append([name, "the recorder is switched off"])
+				elif effect is AudioEffectFilter:
+					out.append([name, effect.cutoff_hz, effect.gain])
+				elif effect is AudioEffectCompressor:
+					out.append([name, effect.threshold, effect.ratio, effect.sidechain])
+		return out
+	var play := func() -> Array:
+		var out := []
+		for mix in ["old", "room"]:
+			fresh.call(mix)
+			for state in ["roam", "miniboss"]:
+				audio.tend_fight_room(state, 10.0)
+				out.append(look.call())
+		audio.tend_fight_room("roam", 10.0)
+		return out
+	var plain: Array = play.call()
+	for name: String in buses:
+		AudioServer.add_bus_effect(AudioServer.get_bus_index(name), AudioEffectCapture.new(), 0)
+	var taped: Array = play.call()
+	for name: String in buses:
+		AudioServer.remove_bus_effect(AudioServer.get_bus_index(name), 0)
+	var apart := []
+	for i in plain.size():
+		if taped[i] != plain[i]:
+			apart.append("%s: %s against %s" % [["old, roaming", "old, fighting", "room, roaming", "room, fighting"][i], taped[i], plain[i]])
+	_check("a recorder at the head of the buses changes nothing in the mix", apart.is_empty() and plain[2] != plain[3], "\n".join(apart))
+
+
+# The same sound, struck by the ball and by a shot, takes two lanes; what breaks or dies stays with the ball's hits.
+func _causes(audio, fresh: Callable) -> void:
+	var enemy := Node3D.new()
+	_game.add_child(enemy)
+	var events = _game.ctx.events
+	var lane_after := func(kind: String, sound: String, send: Callable) -> String:
+		audio.clear_sound_gap()
+		audio.cue_log.clear()
+		send.call()
+		var rows: Array = audio.cue_log.filter(func(c): return c[0] == kind and c[1] == sound and c[2] == "now")
+		return audio.cue_lane(kind, sound) if rows.size() == 1 else "%d times" % rows.size()
+	for mix: Array in [["room", "shots"], ["old", "hits"]]:
+		fresh.call(mix[0])
+		for cause: Array in [["ram", "hits"], ["rocket", mix[1]], ["slam", "hits"], ["arc", mix[1]], ["pin", "hits"], ["debris", "hits"]]:
+			var got: String = lane_after.call("enemy_struck", "hit_thwack", func(): events.enemy_struck.emit(enemy, cause[0], 30.0))
+			_check("%s: a %s sounds in the lane %s" % [mix[0], cause[0], cause[1]], got == cause[1], got)
+			got = lane_after.call("strike_deflected", "clank", func(): events.strike_deflected.emit(enemy, cause[0], 1.0, 4.0))
+			_check("%s: the ring of a %s off armour is a small sound" % [mix[0], cause[0]], got == "rest", got)
+			enemy.set_meta("armour_read", "resisted")
+			got = lane_after.call("enemy_struck", "armor_holds", func(): events.enemy_struck.emit(enemy, cause[0], 30.0))
+			enemy.remove_meta("armour_read")
+			_check("%s: armour that holds a %s sounds in the lane %s" % [mix[0], cause[0], cause[1]], got == cause[1], got)
+			events.enemy_struck.emit(enemy, cause[0], 30.0)
+			got = lane_after.call("boss_weak_point_hit", "boss_weak_hit", func(): events.boss_weak_point_hit.emit("magnet_1"))
+			_check("%s: a %s on a weak point sounds in the lane %s" % [mix[0], cause[0], cause[1]], got == cause[1], got)
+			got = lane_after.call("boss_weak_point_hit", "boss_weak_hit", func(): events.boss_weak_point_hit.emit("cockpit"))
+			_check("%s: a %s that breaks the cockpit's armour stays a hit" % [mix[0], cause[0]], got == "hits", got)
+		var pierced: String = lane_after.call("shot_pierce", "breach_crack", func(): audio.play("shot_pierce", 0.0, 1.0, "SFX", "breach_crack"))
+		_check("%s: a shot that goes through sounds in the lane %s" % mix, pierced == mix[1], pierced)
+		events.enemy_struck.emit(enemy, "rocket", 30.0)
+		for payoff: Array in [["enemy_killed", "kill_pop"], ["posture_changed", "shatter"], ["destructible_shatter", "destructible_wood"], ["armor_cracked", "breach_crack"]]:
+			audio.clear_sound_gap()
+			audio.play(payoff[0], 0.0, 1.0, "SFX", payoff[1])
+			_check("%s: %s after a shot stays a hit" % [mix[0], payoff[1]], audio.cue_lane(payoff[0], payoff[1]) == "hits", audio.cue_lane(payoff[0], payoff[1]))
+	fresh.call("room")
+	var shelf := AudioServer.get_bus_effect(AudioServer.get_bus_index("SfxShots"), 0) as AudioEffectLowShelfFilter
+	var row: Dictionary = MixRows.FIGHT_MIXES["room"]["shots"]
+	audio.tend_fight_room("roam", 10.0)
+	_check("outside a fight a shot's hit is whole", is_equal_approx(shelf.gain, 1.0))
+	audio.tend_fight_room("miniboss", 10.0)
+	_check("in a fight it gives up its lows alone", is_equal_approx(linear_to_db(shelf.gain) * 2.0, float(row["db"])) and shelf.cutoff_hz <= 300.0
+		and AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SfxShots")) == 0.0)
+	enemy.queue_free()
 
 
 const AceBounce := preload("res://tools/ace_bounce.gd")
