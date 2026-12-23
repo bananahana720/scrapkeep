@@ -31,8 +31,8 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const FRAMES := 120
 # The project's canvas is 1600x900; a 1280x720 window draws it at 0.8.
 const WINDOW_SCALE := 720.0 / 900.0
-const TYPICAL_FROM := {3: 75.0, 4: 75.0}
-const LONGEST_FROM := {3: 45.0, 4: 45.0}
+const TYPICAL_FROM := {3: 120.0, 4: 120.0}
+const LONGEST_FROM := {3: 51.0, 4: 51.0}
 
 var _t := T.new("reward_gate_nameplate_test")
 var _cam: Camera3D
