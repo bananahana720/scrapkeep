@@ -15,8 +15,9 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const WAYS := ["straight", "steer", "answer", "curve", "brake"]
 const SPEEDS := [14.0, 20.0, 28.0]
 const SIDES := [-4.0, 0.0, 4.0]
-const RUN_UP := 50.0
-const ROLL_S := 8.0
+# Out of everybody's reach, or whoever reaches furthest starts before the ball is seen to roll.
+const RUN_UP := 78.0
+const ROLL_S := 10.0
 # How far before and after the strike the ball's line is looked along, in seconds.
 const LOOK_S := 2.0
 const LOOK_STEP := 0.05
@@ -159,6 +160,8 @@ func _answer(now: float, heading: Vector3, speed: float) -> void:
 			continue
 		_seen[id] = true
 		var enemy = _open[id].enemy
+		if not is_instance_valid(enemy):
+			continue
 		var mark: Node3D = enemy.telegraph()
 		if mark == null:
 			continue

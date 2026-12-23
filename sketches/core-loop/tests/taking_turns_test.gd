@@ -22,7 +22,8 @@ const SideStep := preload("res://src/combat/side_step.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const T := preload("res://tests/support/t.gd")
 
-const RUN_UP := 50.0
+# Out of everybody's reach: nearer, whoever reaches furthest starts at a ball that was never seen coming.
+const RUN_UP := 78.0
 const PACE := 20.0
 const WARNS := ["windup", "warn"]
 
@@ -107,7 +108,7 @@ func _roll(retries: int, side := 0.0) -> Dictionary:
 	var marks := {}
 	var low := {}
 	var warned := {}
-	for i in roundi(5.0 * hz):
+	for i in roundi(6.5 * hz):
 		if _game.player.ball_position().z < YardMap.MIDDLE.y + 20.0:
 			_game.player.set_velocity_now(Vector3(0.0, _game.player.state.velocity.y, PACE))
 		await physics_frame
