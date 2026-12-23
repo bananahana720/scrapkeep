@@ -12,6 +12,10 @@ const GRIP := Vector3(0.0, 3.0, 0.0)
 const TIP_LOCAL := Vector3(0.0, -118.0, 0.0)
 const MOUNTING := "under_island"
 const SEEK_EVERY := 0.5
+# What the mountain can be brought to.
+const HANGING := "hanging"
+const FALLING := "falling"
+const LANDED := "landed"
 
 
 class IsleTip:
@@ -58,6 +62,9 @@ var _side := 1.0
 var _shade: Decal
 var _stamp: Decal
 var _dust: CPUParticles3D
+# Dust and stones of the blow.
+var _litter := []
+var _clear_view := false
 var _down := false
 var _start := -1.0
 var _crest := CREST_NEAR
@@ -77,7 +84,7 @@ const SEEN_FROM := Vector2(45.0, 230.0)
 const SEEN_WITHIN := 0.72
 const SWAY_DEG := 1.6
 const SHADE_ALPHA := 0.6
-const LANDED := "isle_landed"
+const LANDED_FACT := "isle_landed"
 # The tip stands beside the road and stuck in the ground, in a heap of what it broke. The road is low, so that a ball
 # without any push still gets over it.
 const ASIDE_M := 19.0
@@ -126,6 +133,88 @@ func _ready() -> void:
 		tip.global_transform = landmark.global_transform
 		tip._was = tip.global_transform
 	_aim_tether()
+
+
+# The one way to change what holds the mountain. "hanging": as it was built, whatever a fight before did to it.
+# "falling": the last blow is struck and nobody holds it any more. "landed": as its fall leaves it, at once and unseen.
+func bring_to(what: String, terrain, player) -> void:
+	_ground = terrain
+	_pilot = player
+	match what:
+		HANGING:
+			_put_back()
+			_hold_up()
+		FALLING:
+			_let_go()
+			_release = 0.0
+			_from = landmark.transform
+		LANDED:
+			# One that has come down already stays where it fell.
+			if not _down:
+				_put_back()
+				_let_go()
+				_stand()
+
+
+func state() -> String:
+	if _down:
+		return LANDED
+	return FALLING if _release >= 0.0 else HANGING
+
+
+func has_road() -> bool:
+	return is_instance_valid(_road)
+
+
+# Nothing is left of the fight before.
+func _put_back() -> void:
+	for node in [_shade, _stamp] + _litter:
+		if is_instance_valid(node):
+			node.queue_free()
+	_litter.clear()
+	_shade = null
+	_stamp = null
+	if is_instance_valid(_road):
+		# What was lifted onto it takes its seat on the bare ground again.
+		_road.collision_layer = 0
+		_road.get_parent().remove_child(_road)
+		_road.queue_free()
+		_ground.surface_moved()
+	_road = null
+	_release = -1.0
+	_start = -1.0
+	_down = false
+	_rising = 0.0
+	_crest = CREST_NEAR
+	_side = 1.0
+	warden = null
+	_seek_left = 0.0
+	_put(rest)
+	set_physics_process(true)
+
+
+func _put(place: Transform3D) -> void:
+	landmark.transform = place
+	tilt_deg = rad_to_deg(place.basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion()))
+	sink = rest.origin.y - place.origin.y
+	if tip != null:
+		tip.global_transform = landmark.global_transform
+		tip._was = tip.global_transform
+
+
+# Nobody was there when it came down: the tip stands, and the road lies there, without any dust.
+func _stand() -> void:
+	_put(Transform3D(rest.basis, _place()))
+	_from = landmark.transform
+	_release = LIFT_TIME
+	_start = 0.0
+	_down = true
+	# With a ball in its way the road comes up later, like after a fall.
+	if _road_is_clear():
+		_lay_road()
+		_rising = RISE_S.y
+		_ground.surface_moved()
+		set_physics_process(false)
 
 
 func _physics_process(delta: float) -> void:
@@ -226,8 +315,14 @@ func tie_point(top: Vector3) -> Vector3:
 	return landmark.global_transform * ((top - rest.origin).slide(Vector3.UP) * 0.68 + Vector3.DOWN * 23.0)
 
 
-func allow_passage(body: PhysicsBody3D) -> void:
-	ClearViewProps.mark(landmark, {}, 10.0)
+# It hangs from its Warden again, throws its shade, and the ball passes through its tip.
+func _hold_up() -> void:
+	if tether != null:
+		tether.visible = true
+		_aim_tether()
+	if not _clear_view:
+		_clear_view = true
+		ClearViewProps.mark(landmark, {}, 10.0)
 	# A soft footprint follows the island. A decal projects down onto the bowl,
 	# including its uneven parts, without putting a surface under a rolling ball.
 	_shade = Decal.new()
@@ -252,7 +347,8 @@ func allow_passage(body: PhysicsBody3D) -> void:
 	_stamp.visible = false
 	landmark.add_child(_stamp)
 	if tip != null:
-		_passer = body
+		tip.collision_layer = Augments.WORLD_MASK
+		_passer = _pilot.body()
 		_passer.add_collision_exception_with(tip)
 
 
@@ -322,21 +418,13 @@ func stamp_shadow(point: Vector3, radius: float, progress: float) -> void:
 	_stamp.modulate = Color(0.035, 0.045, 0.09, lerpf(0.12, 0.82, progress))
 
 
-func detach_hand() -> void:
+func _let_go() -> void:
 	if is_instance_valid(_stamp):
 		_stamp.visible = false
 	if tether != null:
 		tether.visible = false
 	if tip != null:
 		tip.collision_layer = 0
-
-
-# The last blow has fallen: from here on nobody holds the mountain.
-func settle(terrain, player) -> void:
-	_release = 0.0
-	_from = landmark.transform
-	_ground = terrain
-	_pilot = player
 
 
 func _land(delta: float) -> void:
@@ -387,30 +475,19 @@ func _strike() -> void:
 	landmark.add_child(stones)
 	stones.global_position = foot + Vector3.UP
 	stones.emitting = true
+	_litter.append(stones)
 	if tip != null:
 		tip.global_transform = landmark.global_transform
 	if _pilot.events != null:
-		_pilot.events.world_fact.emit(LANDED, foot)
+		_pilot.events.world_fact.emit(LANDED_FACT, foot)
 
 
 # Never puts a new surface under or into a rolling ball: as long as one is in the way, the ground stays as it is.
 func _raise(delta: float) -> void:
 	if _road == null:
-		var p: Vector3 = _pilot.shown_position()
-		var from := rest.origin.z + _crest - ROAD_RUN_M - 2.0
-		if absf(p.x - rest.origin.x) < ASIDE_M + HEAP_REACH.y + 2.0 and p.z > from and p.z < rest.origin.z + GATES_AT + 2.0:
+		if not _road_is_clear():
 			return
-		var crest := Vector3(rest.origin.x, 0.0, rest.origin.z + _crest)
-		crest.y = _ground.height(crest.x, crest.z) + ROAD_RISE_M
-		_road = build_road(crest, _foot(), _ground, GATES_AT - _crest)
-		# Beside the mountain and not under it: it is ground, and the story plate that lay here is lifted onto it.
-		landmark.get_parent().add_child(_road)
-		_road.global_transform = Transform3D.IDENTITY
-		_blow(crest, Vector3(ROAD_EDGE_M, 1, ROAD_RUN_M * 0.7), 9.0)
-		if tip != null:
-			if is_instance_valid(_passer):
-				_passer.remove_collision_exception_with(tip)
-			tip.collision_layer = Augments.WORLD_MASK
+		_blow(_lay_road(), Vector3(ROAD_EDGE_M, 1, ROAD_RUN_M * 0.7), 9.0)
 	# The plate takes its new seat once, where the dust is thickest and the rock is still under the ground.
 	if _rising < RESEAT_S and _rising + delta >= RESEAT_S:
 		_ground.surface_moved()
@@ -418,6 +495,27 @@ func _raise(delta: float) -> void:
 	(_road.get_node("Rock") as Node3D).position.y = -RISE_FROM_M * (1.0 - smoothstep(RISE_S.x, RISE_S.y, _rising))
 	if _rising >= RISE_S.y:
 		set_physics_process(false)
+
+
+func _road_is_clear() -> bool:
+	var p: Vector3 = _pilot.shown_position()
+	var from := rest.origin.z + _crest - ROAD_RUN_M - 2.0
+	return absf(p.x - rest.origin.x) >= ASIDE_M + HEAP_REACH.y + 2.0 or p.z <= from or p.z >= rest.origin.z + GATES_AT + 2.0
+
+
+# The road, and with it a tip that stops a ball. Returns the road's highest point.
+func _lay_road() -> Vector3:
+	var crest := Vector3(rest.origin.x, 0.0, rest.origin.z + _crest)
+	crest.y = _ground.height(crest.x, crest.z) + ROAD_RISE_M
+	_road = build_road(crest, _foot(), _ground, GATES_AT - _crest)
+	# Beside the mountain and not under it: it is ground, and the story plate that lay here is lifted onto it.
+	landmark.get_parent().add_child(_road)
+	_road.global_transform = Transform3D.IDENTITY
+	if tip != null:
+		if is_instance_valid(_passer):
+			_passer.remove_collision_exception_with(tip)
+		tip.collision_layer = Augments.WORLD_MASK
+	return crest
 
 
 # The ground where the tip goes in.
@@ -543,6 +641,7 @@ func _blow(at: Vector3, spread: Vector3, speed: float) -> void:
 	ramp.colors = PackedColorArray([Color(STONE_DUST, 0.0), Color(STONE_DUST, 0.8), Color(STONE_DUST, 0.5), Color(STONE_DUST, 0.0)])
 	dust.color_ramp = ramp
 	landmark.add_child(dust)
+	_litter.append(dust)
 	dust.global_position = at
 	dust.emitting = true
 

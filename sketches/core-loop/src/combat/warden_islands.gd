@@ -195,7 +195,8 @@ func step(w, delta: float) -> void:
 	if not is_instance_valid(_rig):
 		_rig = w.get_tree().get_first_node_in_group("island_rig")
 		if is_instance_valid(_rig):
-			_rig.allow_passage(w.target.body())
+			# Continue keeps the park, and with it what a fight before this one did to the mountain.
+			_rig.bring_to(_rig.HANGING, w.terrain, w.target)
 	var p = w.target
 	var at: Vector3 = p.shown_position()
 	var v: Vector3 = p.state.velocity
@@ -366,8 +367,7 @@ func _strike(w, v: Vector3) -> void:
 		_view.break_chain(w.global_position)
 		_clear_marks()
 		if is_instance_valid(_rig):
-			_rig.detach_hand()
-			_rig.settle(w.terrain, w.target)
+			_rig.bring_to(_rig.FALLING, w.terrain, w.target)
 		return
 	# The whole body goes the way the ball went, well ahead of it, and turns over once.
 	_flung = 0.0
