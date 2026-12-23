@@ -14695,17 +14695,17 @@
    "bounds": {
     "min": [
      -4,
-     -0.4263,
+     -0.1813,
      -22.5
     ],
     "max": [
      4,
-     8.2191,
+     14.8304,
      22.5
     ],
     "size": [
      8,
-     8.6454,
+     15.0117,
      45.0
     ]
    }
@@ -14723,18 +14723,18 @@
    "bounds": {
     "min": [
      -4,
-     -0.3482,
-     -20.7627
+     -0.1663,
+     -20.636
     ],
     "max": [
      4,
-     8.226,
-     20.53
+     14.7763,
+     22.5
     ],
     "size": [
      8,
-     8.5742,
-     41.2927
+     14.9426,
+     43.136
     ]
    }
   },
@@ -14750,19 +14750,19 @@
    },
    "bounds": {
     "min": [
-     -3.8772,
+     -3.8747,
      0.0382,
-     -22.3571
+     -22.3291
     ],
     "max": [
-     3.9074,
+     3.986,
      8.1902,
-     21.4317
+     11.3637
     ],
     "size": [
-     7.7846,
+     7.8607,
      8.152,
-     43.7888
+     33.6928
     ]
    }
   },
@@ -45479,6 +45479,18 @@
    }
   },
   {
+   "id": "spillway_sluice_mouth",
+   "path": "res://assets/models/park/spillway_sluice_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway relief and pressure works",
+    "recipe": "tools/blender/park/sluice_mouth.py: the slope behind the middle gate as one sheet of poured concrete on the baked ground, with torn bars, side frames and a lintel let into it."
+   }
+  },
+  {
    "id": "spillway_sluice_race",
    "path": "res://assets/models/park/spillway_sluice_race.glb",
    "class": "park_large",
@@ -49494,7 +49506,7 @@
    "path": "res://assets/models/world_one/canal_intake_board.glb",
    "pivot": "floor, middle; painted face towards -z (upstream)",
    "provenance": {
-    "note": "Five upright planks on three rails; a red triangle warning and a band of slashes, worn; nail heads with rust under them",
+    "note": "Five upright planks on three rails; a cream triangle warning and a band of slashes, worn; nail heads with rust under them",
     "recipe": "tools/blender/world_one/canal_intake_board.py"
    },
    "ships": true,
@@ -61170,6 +61182,28 @@
    }
   },
   {
+   "id": "works_steel_dents.webp",
+   "path": "res://assets/textures/pbr/works_steel_dents.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/riveted_iron.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/works_steel_masks.py",
+    "note": "normal map of rolled plate: waves, dents and pits, made from noise"
+   }
+  },
+  {
+   "id": "works_steel_wear.webp",
+   "path": "res://assets/textures/pbr/works_steel_wear.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/riveted_iron.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/works_steel_masks.py",
+    "note": "rust blooms, paint flakes, scratches and runs, one per channel, made from noise"
+   }
+  },
+  {
    "id": "pilot-illustrated-fabric.webp",
    "path": "res://assets/textures/pilot-illustrated-fabric.webp",
    "class": "texture",
@@ -64506,6 +64540,7 @@
   "spillway_shingle",
   "spillway_skylight.png",
   "spillway_slot_banks",
+  "spillway_sluice_mouth",
   "spillway_sluice_race",
   "spillway_trestle_springs",
   "spillway_tunnel",
@@ -64894,6 +64929,8 @@
   "works_derrick",
   "works_nr.webp",
   "works_sluice",
+  "works_steel_dents.webp",
+  "works_steel_wear.webp",
   "workshop-enamel-painted.webp",
   "world_one_ah.webp",
   "world_one_nr.webp",

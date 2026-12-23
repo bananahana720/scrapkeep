@@ -182,7 +182,8 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false, "bank": true},
-		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true, "bank_surface": "Cutbank", "dry": "Outlet"},
+		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true, "bank_surface": "Cutbank"},
+		{"path": "res://assets/models/park/spillway_sluice_mouth.glb", "range_m": 450.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_shingle.glb", "range_m": 242.0, "shadow": true, "bank": true},
 		{"path": "res://assets/models/park/spillway_hanging_gardens.glb", "range_m": 187.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_seep.glb", "range_m": 222.0, "shadow": false},
@@ -205,8 +206,8 @@ const RELIEF_SURFACES := {
 	"Cutbank": SANDSTONE,
 	"ShaleFan": preload("res://assets/park/spillway_scree.tres"),
 	"Foundry": FOUNDRY,
+	"SluiceMouth": preload("res://assets/park/spillway_sluice_mouth.tres"),
 	"Spindrift": preload("res://assets/park/spillway_chute.tres"),
-	"Outlet": preload("res://assets/park/spillway_jet.tres"),
 	"SeepGarden": preload("res://assets/park/spillway_rosette.tres"),
 	"Drift": preload("res://assets/park/spillway_spray.tres"),
 }
@@ -1428,7 +1429,6 @@ static func drop_surface(works: Node, slot: String) -> void:
 static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictionary, water, sites: ParkSites) -> void:
 	var works := packed.instantiate()
 	drop_surface(works, relief.get("bank_surface", ""))
-	drop_surface(works, relief.get("dry", ""))
 	scenery.add_child(works)
 	for part: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
 		part.visibility_range_end = relief.range_m
