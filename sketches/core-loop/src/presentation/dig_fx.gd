@@ -8,6 +8,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Kit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const SmashKits := preload("res://src/world/smash_kits.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const RUPTURE_SECONDS := 0.45
 const BURST_SECONDS := 0.85
@@ -23,6 +24,11 @@ static func reset_for_tests() -> void:
 var available := false
 var lamp_centres: Array[Vector3] = []
 var lamp_views: Array[MultiMeshInstance3D] = []
+# Lamps the park's own rows stand and the ball can knock out; they join and leave lamp_centres.
+var _post_lamps: Array[Vector3] = []
+var _post_wait := 0.0
+## The cave roof of a park under ground, null under open sky.
+var vault: RefCounted
 var faces: Array[Vector3] = []
 var cable_pulses: Array = []
 var ruptures: Array = []
@@ -70,6 +76,22 @@ func finish_build() -> void:
 			add_child(p)
 			grit.append(p)
 	Kit.follow_quality(self)
+
+
+## Puts the standing lamp posts in the list the lamp pool draws from and takes the knocked-out ones off it.
+func sync_post_lamps() -> void:
+	if not is_inside_tree():
+		return
+	var now: Array[Vector3] = []
+	for marker in get_tree().get_nodes_in_group(SmashKits.LAMP_GROUP):
+		if (marker as Node3D).is_visible_in_tree():
+			now.append(to_local((marker as Node3D).global_position))
+	if now == _post_lamps:
+		return
+	for at in _post_lamps:
+		lamp_centres.erase(at)
+	lamp_centres.append_array(now)
+	_post_lamps = now
 
 
 func bind_context(ctx, stage: int) -> void:
@@ -241,6 +263,10 @@ func _process(delta: float) -> void:
 	if _frozen or not active:
 		return
 	_clock += delta
+	_post_wait -= delta
+	if _post_wait <= 0.0:
+		_post_wait = 0.25
+		sync_post_lamps()
 	if _story != null:
 		_story.step(delta)
 	_tick_wayfinding_fx()

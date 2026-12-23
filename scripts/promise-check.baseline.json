@@ -321,6 +321,13 @@
       "path": "sketches/core-loop/src/world/park/park_*.json",
       "key": "weather_rows[].handling",
       "reason": "weather handling modifier is never read, so storms and squalls do not change ball grip or feel"
+    },
+    {
+      "id": "park:works.rows",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "works.rows",
+      "reason": "read when the maps are baked (tools/park_works.gd draws the rows into works.bin), and the game reads that map"
     }
   ]
 }

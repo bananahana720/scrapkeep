@@ -26,12 +26,14 @@ const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
 const Neighbours := preload("res://src/presentation/neighbours.gd")
+const BrindleAtWork := preload("res://src/presentation/brindle_at_work.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const Parts := preload("res://src/build/parts.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Daylight := preload("res://src/presentation/daylight.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const TubeSound := preload("res://src/presentation/tube_sound.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
@@ -74,6 +76,7 @@ var set_dressing: Node3D
 var park_props: Node3D
 var ambient_life: Node3D
 var neighbours: Node3D
+var brindle_at_work: Node3D
 var work_machines: Node3D
 var site_markers: Node3D
 var conduit_cable: Node3D
@@ -536,6 +539,17 @@ func _codex_entry(id: String) -> Dictionary:
 	return {}
 
 
+## Daylight through a hole just knocked in a cave roof: a shaft under `parent` and lamp `index`,
+## which this node owns so that no stage ever frees a light.
+func open_sky(parent: Node3D, index: int, foot: Vector3, hole_h: float) -> void:
+	Daylight.shaft(parent, foot, hole_h)
+	Daylight.lamp(self, index, foot, hole_h)
+
+
+func close_sky() -> void:
+	Daylight.dark(self)
+
+
 # The World 1 surfaces, for world code that dresses its own pieces.
 func w1_material(kind: String) -> Material:
 	return SpillwayScenery.w1_pbr_material(kind)
@@ -577,6 +591,10 @@ func _sync_dressing() -> void:
 		neighbours = Neighbours.new()
 		add_child(neighbours)
 		neighbours.setup(ctx)
+	if not is_instance_valid(brindle_at_work):
+		brindle_at_work = BrindleAtWork.new()
+		add_child(brindle_at_work)
+		brindle_at_work.setup(ctx)
 	if is_instance_valid(ambient_life):
 		ambient_life.free()
 	ambient_life = null
