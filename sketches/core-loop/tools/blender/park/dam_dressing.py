@@ -1499,25 +1499,31 @@ def build_eye(d, rows, extra, lens, col):
                 return mixc(base, C("sand"), 0.25)
         return base
     loft_world(d, extra, col, "enamel", outline, zf, zb, eye_color)
-    # Close the dark underside edge along the front and back soffit rims with a thick beveled sandstone lip.
+    # Close the dark underside edge along the front and back soffit rims with one continuous beveled sandstone lip per side.
     lip_col = mixc(C("sand"), C("cream3"), 0.4)
-    for k in range(len(soff) - 1):
-        x0, y0 = soff[k]
-        x1, y1 = soff[k + 1]
-        for z_edge, sgn in ((zf0, -1.0), (zb0, 1.0)):
-            zin = z_edge - sgn * 0.6
-            zout = z_edge + sgn * 0.25
-            pts = [
-                (x0, y0 - 0.12, zin), (x1, y1 - 0.12, zin),
-                (x1, y1 - 0.12, zout), (x0, y0 - 0.12, zout),
-                (x0, y0 + 0.85, zin), (x1, y1 + 0.85, zin),
-                (x1, y1 + 0.85, zout), (x0, y0 + 0.85, zout),
-            ]
-            local_pts = [node_local(d, p) for p in pts]
-            faces = [(0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)]
+    for z_edge, sgn in ((zf0, -1.0), (zb0, 1.0)):
+        zin = z_edge - sgn * 0.6
+        zout = z_edge + sgn * 0.25
+        rings = []
+        for x, y in soff:
+            # Ordered around the cross-section: (in, low), (out, low), (out, high), (in, high)
+            if sgn > 0:
+                sec = [(x, y - 0.12, zin), (x, y - 0.12, zout), (x, y + 0.85, zout), (x, y + 0.85, zin)]
+            else:
+                sec = [(x, y - 0.12, zout), (x, y - 0.12, zin), (x, y + 0.85, zin), (x, y + 0.85, zout)]
+            rings.append([node_local(d, p) for p in sec])
+        for k in range(len(rings) - 1):
+            r0, r1 = rings[k], rings[k + 1]
             col_k = tint(lip_col, 0.94 + 0.08 * hn(d.id, "eyelip", k, int(sgn)))
-            convex_solid(extra, "enamel", local_pts, faces, col_k)
-            convex_solid(col, "col", local_pts, faces, col_k)
+            for s in range(4):
+                sn = (s + 1) % 4
+                quad = [r0[s], r0[sn], r1[sn], r1[s]]
+                extra.add("enamel", quad, col_k, up=False)
+                col.add("col", quad, col_k, up=False)
+        for end_ring, flip in ((rings[0], True), (rings[-1], False)):
+            cap_q = list(reversed(end_ring)) if flip else list(end_ring)
+            extra.add("enamel", cap_q, lip_col, up=False)
+            col.add("col", cap_q, lip_col, up=False)
     top_xs = [p[0] for p in top_poly]
     top_ys = [p[1] for p in top_poly]
     # Rim stones and low sand drifts on BOTH flanks only; strictly >= 12 m clear across the middle (|x| >= 6.0).
