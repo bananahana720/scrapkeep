@@ -93,11 +93,19 @@ class Scripted:
 class Keyboard:
 	extends Source
 
-	var enabled := true
+	const SPENT_ACTIONS := ["cl_bay_1", "cl_bay_2", "cl_bay_3", "cl_jump"]
+
+	# The press that closed a card or a menu is spent there. Until it is let go it picks no tool and jumps nowhere.
+	var enabled := true:
+		set(on):
+			if on and not enabled:
+				_spent = SPENT_ACTIONS.filter(func(action: String): return Input.is_action_pressed(action))
+			enabled = on
 	var held := false
 	var walk := false
 	var tuning
 	var _consumed := {}
+	var _spent: Array = []
 
 	func consume_button(button: JoyButton) -> void:
 		_consumed[button] = true
@@ -109,8 +117,9 @@ class Keyboard:
 			_consumed = {}
 		if not enabled or held:
 			return
+		_spent = _spent.filter(func(action: String): return Input.is_action_pressed(action))
 		out.move = Input.get_vector("cl_left", "cl_right", "cl_back", "cl_forward")
-		out.jump_pressed = Input.is_action_just_pressed("cl_jump")
+		out.jump_pressed = Input.is_action_just_pressed("cl_jump") and not _spent.has("cl_jump")
 		out.jump_held = Input.is_action_pressed("cl_jump")
 		out.shift_pressed = Input.is_action_just_pressed("cl_boost")
 		out.shift_held = Input.is_action_pressed("cl_boost")
@@ -129,7 +138,8 @@ class Keyboard:
 		out.active_pressed = not consumed.has(JOY_BUTTON_DPAD_DOWN) and Input.is_action_just_pressed("cl_active")
 		var picks := ["cl_bay_1", "cl_bay_2", "cl_bay_3"]
 		for i in picks.size():
-			if not consumed.has([JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT][i]) and Input.is_action_just_pressed(picks[i]):
+			if not consumed.has([JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT][i]) and Input.is_action_just_pressed(picks[i]) \
+					and not _spent.has(picks[i]):
 				out.slot_pick = i
 		if walk:
 			out.mount_pressed = false

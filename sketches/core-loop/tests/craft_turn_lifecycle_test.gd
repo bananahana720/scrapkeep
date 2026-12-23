@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const T := preload("res://tests/support/t.gd")
@@ -12,7 +13,9 @@ const T := preload("res://tests/support/t.gd")
 #   Cannon's load.
 # - A retry with a turn on offer brings the card back.
 # - Continue with a turn on offer and not chosen offers it again, also the last one at its door.
-# Plants: --plant-deaf cuts the kits off from the three facts, --plant-no-offer never asks again.
+# - The number that picks a card picks no tool as well.
+# Plants: --plant-deaf cuts the kits off from the three facts, --plant-no-offer never asks again,
+# --plant-press-twice lets the press that chose the card count again.
 
 const DIR := "user://craft_turn_lifecycle_test/"
 const PATH := DIR + "run.json"
@@ -236,6 +239,8 @@ func _continue() -> void:
 	_t.check("also when it was put off before", shop.pick.is_open() and shop.pick.depth == -1)
 	shop.close_all()
 	shop.armed = false
+	# A test game has no keyboard of its own.
+	_game.keyboard = Intent.Keyboard.new()
 	_game.flow.show_title()
 	_t.check("the run goes on from the title", _game.flow.resume_run())
 	shop.armed = true
@@ -243,10 +248,29 @@ func _continue() -> void:
 	if not T.plant_active("--plant-no-offer"):
 		await _until(func(): return shop.pick.is_open())
 	_t.check("and the card is there again", shop.pick.is_open() and shop.pick.depth == -1)
-	shop.choose(0)
-	_t.eq("one choice, one turn", tree.turns.size(), 1)
+	_player.source = _game.keyboard
+	await _press(KEY_2)
+	_t.eq("one press, one turn, the right one", Array(tree.turns), ["turn_s_pass"])
+	_t.eq("the press that chose it picks no tool", _player.abilities.selected, AbilityState.WEAPON)
+	await _press(KEY_2)
+	_t.eq("the next press does", _player.abilities.selected, AbilityState.SPECIAL)
+	_player.source = _source
+	_game.keyboard = null
 	shop.close_all()
 	shop.armed = false
+
+
+func _press(key: Key) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = down
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		if down and T.plant_active("--plant-press-twice"):
+			_player.source = Intent.Keyboard.new()
+		await _wait(0.1)
 
 
 func _continue_at_the_door() -> void:
