@@ -235,6 +235,23 @@ func _fight_mix() -> void:
 	_check("a fanfare that marks no moment leaves the music alone", none.call())
 	audio.on_beat("boss_phase_changed")
 	_check("a boss's new phase pulls it down", engine.duck_targets()[0] < 1.0)
+	var pulls := func(kind: String, state: String) -> bool:
+		fresh.call("room")
+		audio.tend_fight_room(state, 0.0)
+		audio.on_beat(kind)
+		return not none.call()
+	for kind in ["reward_offered", "milestone_won", "event_announced", "event_started", "heft_class_changed", "synergy_discovered"]:
+		_check("%s pulls the music outside a fight alone" % kind, pulls.call(kind, "roam") and not ["combat", "miniboss", "boss_2"].any(func(state): return pulls.call(kind, state)))
+	for kind in ["beacon_unsealed", "stage_cleared", "ultimate_peak", "boss_phase_changed", "boss_defeated"]:
+		_check("%s is the fight's own and pulls in it" % kind, pulls.call(kind, "miniboss") and pulls.call(kind, "roam"))
+	fresh.call("room")
+	audio.tend_fight_room("miniboss", 0.0)
+	var mode: int = engine.mode
+	engine.mode = engine.PLAY
+	_check("a set made whole in a fight chimes over the music as it is", audio.set_complete("frost") >= 0 and none.call())
+	audio.tend_fight_room("roam", 10.0)
+	_check("outside it the music makes room for the chime", audio.set_complete("frost") >= 0 and not none.call())
+	engine.mode = mode
 	fresh.call("room")
 	_game.ctx.events.slammed.emit(Vector3.ZERO, float(kick["slam_from"]) - 0.05, 1.0)
 	_check("a soft slam leaves the music alone", none.call())

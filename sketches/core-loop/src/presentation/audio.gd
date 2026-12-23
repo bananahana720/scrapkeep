@@ -1044,15 +1044,16 @@ func tend_fight_mix() -> void:
 
 # 0 while small effects, warnings and shots play as they are, 1 in the middle of a fight.
 var _fight_room := 0.0
+var _in_fight := false
 
 
 ## Lets the small effects step back as a fight begins, and come forward again after it.
 func tend_fight_room(state: String, delta: float) -> void:
+	_in_fight = state in MixRows.FIGHT_STATES
 	var rest: Dictionary = fight_mix().get("rest", {})
 	if rest.is_empty():
 		return
-	var fight := state in MixRows.FIGHT_STATES
-	var next := move_toward(_fight_room, 1.0 if fight else 0.0, delta / float(rest["in_s" if fight else "out_s"]))
+	var next := move_toward(_fight_room, 1.0 if _in_fight else 0.0, delta / float(rest["in_s" if _in_fight else "out_s"]))
 	if next != _fight_room:
 		_fight_room = next
 		_open_fight_room()
@@ -2857,9 +2858,10 @@ func _duck_danger_bass(hold_s: float) -> void:
 
 
 # A fanfare that marks a moment is heard over the whole band.
-func _duck_for_moment(kind: String, hold_s: float) -> void:
-	if not fight_mix().has("moments") or kind in fight_mix()["moments"]:
-		_duck(0.6, hold_s)
+func _duck_for_moment(kind: String, hold_s: float, amount := 0.6) -> void:
+	var row := fight_mix()
+	if not row.has("moments") or kind in row["fight_moments"] or (not _in_fight and kind in row["moments"]):
+		_duck(amount, hold_s)
 
 
 # The player's own hard hit takes the place of the music's lows for its blow.
@@ -4391,7 +4393,7 @@ func _on_event_announced(event_id: String, seconds: float, _at: Vector3) -> void
 	engine.park_cue(row.music_cue.telegraph, lead, engine.clock, options,
 		PRIORITY_DB[Rows.priority("event_announced")], event_id)
 	_book_park_drop(event_id, _park_cues[event_id])
-	_duck(0.6, seconds)
+	_duck_for_moment("event_announced", seconds)
 
 
 func _book_park_drop(event_id: String, cue: Dictionary) -> void:
@@ -5746,7 +5748,7 @@ func set_complete(element: String) -> int:
 		var done: bool = i == SET_CHIME.size() - 1
 		_note_at("synergy_discovered", SET_CHIME_DONE_VOICE if done else voice, SET_CHIME[i], first + i * eighth,
 			0.0 if done else SfxBank.GRID_UNDER_DB)
-	_duck(SET_CHIME_DUCK, float(first + SET_CHIME.size() * eighth - engine.clock) / Harmony.RATE)
+	_duck_for_moment("synergy_discovered", float(first + SET_CHIME.size() * eighth - engine.clock) / Harmony.RATE, SET_CHIME_DUCK)
 	return first
 
 
