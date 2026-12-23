@@ -41,6 +41,7 @@ const FlumeChute := preload("res://src/world/flume_chute.gd")
 const DominoRun := preload("res://src/world/domino_run.gd")
 const FenderRows := preload("res://src/world/fender_rows.gd")
 const FenderRun := preload("res://src/world/fender_run.gd")
+const SceneSet := preload("res://src/world/scene_set.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
@@ -899,6 +900,14 @@ func _host_set_pieces(stage: int, map) -> void:
 		ctx.root.add_child(fender_run)
 		fender_run.setup(ctx, fenders, ground, dress)
 		_set_pieces.append(fender_run)
+	# Only to look at, so a run without a picture leaves them out.
+	if ParkTerrain.draw_regions:
+		for row in SceneSet.rows_of(String(park.get("map", ""))):
+			var place := SceneSet.new()
+			ctx.root.add_child(place)
+			place.setup(row, {"player": ctx.player, "ground": ground, "gravity": ctx.tuning.f("gravity"),
+				"dust": _ensure_destructibles(map).raise_dust, "sfx": _park_sfx})
+			_set_pieces.append(place)
 
 
 func _release_set_pieces() -> void:
