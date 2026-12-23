@@ -6,7 +6,8 @@ extends Node3D
 # so it can be counted from anywhere without a word. Leaving it alone is always fine.
 # The wheel you hit turns while a hit counts. When none will count any more it lies down in front of its stand.
 # The machines are the price of a step. They come before the ordinary ones, which wait while the park is full; a wave
-# that finds no room to land is sent again; and a step nobody can come for is not raised.
+# that finds no room to land is sent again; and a step nobody can come for is not raised. The park's own hard limit
+# holds for them too: what does not fit comes when there is room.
 # It takes hits until the Warden fight begins: a step has to stand through the park, not just the last blow.
 # A row can own an event instead. Then the first step starts that event and always may; each later one, while the event
 # still waits, gives it its whole warning again; and the pot is paid when what came down lies still, or when the Warden
@@ -126,6 +127,7 @@ func raise() -> bool:
 	var coming := _company.filter(func(group): return int(group.row.from_step) == step + 1)
 	for group in coming:
 		group.due = int(group.row.count)
+		group.tag = ""
 	if not coming.all(func(group): return _call_wave(group)) \
 			or _row.has("event") and not _world().reach_event_step(String(_row.event.id), step + 1):
 		for group in coming:
@@ -205,18 +207,19 @@ func _send(delta: float) -> void:
 			call_row.left += every if started else FULL_RETRY_S
 
 
-# A wave is due until every machine of it has stood on the ground: one that finds the ball too close to its landing
-# place is gone without a word, and is called again. The next wave sends only what no longer stands.
+# A wave is due until every machine of it has landed: one that finds the ball too close to its landing place is gone
+# without a word, and is called again. The next wave sends only what no longer stands. A call is counted once.
 func _see_wave(group: Dictionary) -> void:
-	if _world().director.on_the_way(group.tag) > 0:
-		group.left = LANDED_S
-		return
-	if group.due > 0:
-		group.due = maxi(0, group.due - _standing_of(group.tag))
+	if group.tag != "":
+		if _world().director.on_the_way(group.tag) > 0:
+			group.left = LANDED_S
+			return
+		group.due = maxi(0, group.due - _world().director.landed(group.tag))
+		group.tag = ""
 		if group.due == 0:
 			group.left = float(group.row.every_s)
 			return
-	else:
+	elif group.due == 0:
 		group.due = maxi(0, int(group.row.count) - _standing_of(group.name))
 	if group.due == 0 or not _call_wave(group):
 		group.left = FULL_RETRY_S
@@ -227,14 +230,15 @@ func _see_wave(group: Dictionary) -> void:
 func _call_wave(group: Dictionary) -> bool:
 	var director = _world().director
 	var kind := _kind_for(group.row)
-	if kind == "" or _world().director_held() >= director.total_cap():
+	var room: int = director.total_cap() - _world().director_held() - director.arrivals.size()
+	if kind == "" or room <= 0:
 		return false
 	group.calls += 1
 	group.tag = "%s%d." % [group.name, group.calls]
 	var at: Vector3 = _ctx.player.shown_position()
 	var going: Vector3 = _ctx.player.planar_velocity() * Director.ARRIVAL
 	for ball: Vector2 in [Vector2(at.x + going.x, at.z + going.z), Vector2(at.x, at.z), Vector2(_hit_at.x, _hit_at.z)]:
-		if director.request_arrivals(kind, group.due, ball, way(group.row, ball), "", group.tag) > 0:
+		if director.request_arrivals(kind, mini(group.due, room), ball, way(group.row, ball), "", group.tag) > 0:
 			group.left = LANDED_S
 			return true
 	return false
