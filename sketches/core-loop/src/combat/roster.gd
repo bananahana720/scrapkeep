@@ -270,6 +270,12 @@ static func world_warden_family(world: int) -> String:
 	return WARDEN_FAMILIES[clampi(world, 1, WARDEN_FAMILIES.size()) - 1]
 
 
+## A death that is its own sight: the machine comes down, so nothing is stamped over it.
+static func is_warden_or_boss(kind: String) -> bool:
+	return String(row(kind).get("role", "")) == "warden" or is_boss_piece(kind) \
+		or Worlds.BOSSES.values().any(func(boss: Dictionary): return String(boss["kind"]) == kind)
+
+
 static func is_boss_piece(kind: String) -> bool:
 	if ROWS.has(kind):
 		return false

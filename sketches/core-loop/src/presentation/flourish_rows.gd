@@ -6,14 +6,17 @@ const SEEN_PREFIX := "flourish:"
 const MAX_SECONDS := 6.0
 const MAX_SHORT_SECONDS := 2.5
 const MAX_PLAY_OUT_SECONDS := 15.5
-const PANEL_STEP := 0.6
 const LAND := 0.84
 const LAND_SHORT := 0.58
 const LEDGER_LINE := "One ball, on loan. Not returned."
 const COLLAPSE := {"full": [{"kind": "collapse", "seconds": LAND}], "short": [{"kind": "collapse", "seconds": LAND_SHORT}]}
 const LINE_WORD_CAP := 14
 const SLOTS := ["ticket", "left_top", "left_low", "column", "centre"]
-const KINDS := ["card", "stamp", "caption", "panels", "sfx_word", "speed_lines", "inset"]
+const KINDS := ["card", "stamp", "caption", "sfx_word", "speed_lines", "inset"]
+
+# A freeing writes no strip and no word: the freed one comes out and shows it. Only a rammed cage is told, in one line
+# beside the ball.
+const CAGE_LINE := [{"kind": "caption", "way": "rammed", "at": 0.0, "for": 2.0, "slot": "left_low", "text": "Opened from outside."}]
 
 const ROWS := {
 	"cold_open": {"priority": 1,
@@ -26,12 +29,7 @@ const ROWS := {
 			{"kind": "stamp", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 1.8, "text": "CLOCKED IN"},
 		]},
 	"rivet_freed": {"priority": 2, "pilot": "rivet", "quests": ["rivet"],
-		"full": [
-			{"kind": "sfx_word", "at": 0.0, "for": 1.2, "text": "KLANG", "anchor": "cage"},
-		],
-		"short": [
-			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "KLANG", "anchor": "cage"},
-		]},
+		"full": CAGE_LINE, "short": CAGE_LINE},
 	"gate_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 1, "warden": ["reactor", ""],
 		"full": [
 			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Counts to three, then pours"]},
@@ -139,18 +137,13 @@ const ROWS := {
 		]},
 	"lamp_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2, "warden": ["swarm", "brood"],
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Put its lamp out"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["Ram the iron plate"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Put its lamp out"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Ram the iron plate"]},
 		]},
 	"kest_freed": {"priority": 2, "pilot": "kest", "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
-		"full": [
-			{"kind": "sfx_word", "at": 0.0, "for": 1.2, "text": "WHUMP", "anchor": "cage"},
-		],
-		"short": [
-			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "WHUMP", "anchor": "cage"},
-		]},
+		"full": CAGE_LINE, "short": CAGE_LINE},
 	"waking_handoff": {"priority": 1, "on": "handoff", "world_id": 2,
 		"full": [
 			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: SINKHOLE", "colour": "ARC"},
@@ -223,12 +216,7 @@ const ROWS := {
 			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["Collects lightning. Never spent any"]},
 		]},
 	"tally_freed": {"priority": 2, "pilot": "tally", "on": "rescue", "world_id": 3, "quests": ["isles", "tally"],
-		"full": [
-			{"kind": "sfx_word", "at": 0.0, "for": 1.2, "text": "CLACK", "anchor": "cage"},
-		],
-		"short": [
-			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "CLACK", "anchor": "cage"},
-		]},
+		"full": CAGE_LINE, "short": CAGE_LINE},
 	"crown_handoff": {"priority": 0, "on": "handoff", "world_id": 3,
 		"full": [
 			{"kind": "stamp", "at": 0.0, "for": 1.6, "text": "NEXT: THE CROWN", "colour": "ARC"},
@@ -312,10 +300,13 @@ static func pick(value, run_seed: int, salt: String):
 	return options[absi(hash([run_seed, salt])) % options.size()]
 
 
-static func resolve(id: String, short: bool, run_seed: int) -> Array:
+# `way` names how the story went, as its cage tells it: a piece that names a way is shown for that one only.
+static func resolve(id: String, short: bool, run_seed: int, way := "") -> Array:
 	var out: Array = []
 	var list := pieces(id, short)
 	for i in list.size():
+		if String(list[i].get("way", way)) != way:
+			continue
 		var piece: Dictionary = list[i].duplicate(true)
 		var salt := "%s:%d" % [id, i]
 		if piece.has("card"):
@@ -323,11 +314,6 @@ static func resolve(id: String, short: bool, run_seed: int) -> Array:
 				piece.card[j] = String(pick(piece.card[j], run_seed, "%s:card%d" % [salt, j]))
 		if piece.has("text"):
 			piece.text = String(pick(piece.text, run_seed, salt))
-		if piece.has("texts"):
-			var texts: Array = []
-			for j in piece.texts.size():
-				texts.append(String(pick(piece.texts[j], run_seed, "%s:%d" % [salt, j])))
-			piece.texts = texts
 		out.append(piece)
 	return out
 
@@ -338,15 +324,8 @@ static func lines(id: String) -> Array:
 		for piece in pieces(id, form == "short"):
 			for field in piece.get("card", []):
 				out.append_array(field if field is Array else [field])
-			for key in ["text", "texts"]:
-				if not piece.has(key):
-					continue
-				var values: Array = piece[key] if piece[key] is Array else [piece[key]]
-				for value in values:
-					if value is Array:
-						out.append_array(value)
-					else:
-						out.append(value)
+			if piece.has("text"):
+				out.append_array(piece.text if piece.text is Array else [piece.text])
 	return out
 
 

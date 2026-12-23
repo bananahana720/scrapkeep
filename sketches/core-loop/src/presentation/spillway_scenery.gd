@@ -1212,7 +1212,6 @@ const PARK_WET := ["river_canyon", "canal", "slot_canyon", "dry_wash", "arroyo",
 const PARK_TREES_MAX := 24
 const COTTONWOOD := "cottonwood"
 const COTTONWOOD_SIZE := 0.8		# the model stands 16.7 m; a full-size tree here, 13 m
-const COTTONWOOD_RADIUS := 7.4		# crown of a full-size tree
 const COTTONWOOD_CROWN_M := 12.0
 const PARK_MIST_ROWS_MAX := 10
 const PARK_SPRAY_OUT_M := 4.0
@@ -1521,17 +1520,11 @@ static func _plan_trees_and_mist(scenery: Node3D, sites, map) -> Array:
 			trees = trees.filter(func(tree):
 				var foot: Vector3 = tree["foot"]
 				return not ParkSites.in_clear_view(frame, view, Vector2(foot.x, foot.z)))
-	# Keep the whole crown out of each wash, even while the valve is closed.
-	for works in map.park.get("contraption_rows", []):
-		if works.kind != "sluice_valve":
-			continue
-		var lane: Dictionary = works.lane
-		var a := Vector2(lane.from[0], lane.from[1])
-		var b := Vector2(lane.to[0], lane.to[1])
+	# The ball rolls through a channel. A long one is not among the footprints that ParkSites.clear() keeps free.
+	for row in sites.rows(["half_pipe"]):
 		trees = trees.filter(func(tree):
-			var root := Vector2(tree.foot.x, tree.foot.z)
-			var bank := Geometry2D.get_closest_point_to_segment(root, a, b)
-			return root.distance_to(bank) > lane.half_width + COTTONWOOD_RADIUS * tree["size"])
+			var foot: Vector3 = tree["foot"]
+			return not ParkSites.ParkMap.footprint_contains(row, Vector2(foot.x, foot.z), ParkSites.MARGIN))
 	return trees
 
 

@@ -325,7 +325,7 @@ static func map_rows(map) -> Dictionary:
 			var rid := String(row.get("id", ""))
 			var recipe := String(row.get("recipe", ""))
 			var element := String(row.get("element", ""))
-			var authored := recipe != "" and recipe != "scatter" and recipe != "ground" and not recipe.begins_with("greybox") and element not in ["ground", "anchor_field", "bank", "drop", "sky_island"]
+			var authored := recipe != "" and recipe != "scatter" and recipe != "ground" and not recipe.begins_with("greybox") and element not in ["ground", "anchor_field", "bank", "drop", "sky_island", "half_pipe"]
 			if not worked_ids.has(rid) and not authored:
 				continue
 			var at_arr = row.get("at", [])
@@ -895,6 +895,11 @@ static func keepouts(map, stage: int) -> Array:
 		# A cut beside a routed slope looks like a cliff foot to the clutter planner.
 		# Reserve the riding line down the ramp, leaving its shoulders open to scatter.
 		for row in map.park.get("park_rows", []):
+			if row.get("element", "") == "half_pipe" and String(row.get("recipe", "")).begins_with("liner_"):
+				var pipe := Stamps.frame(row)
+				var half_pipe_run: Vector2 = pipe.along * pipe.length * 0.5
+				rows.append(_row("half pipe", [pipe.at - half_pipe_run, pipe.at + half_pipe_run], pipe.width * 0.5 + 1.5, true))
+				continue
 			if row.get("stamp") != "talus_ramp" or row.get("routes", []).is_empty():
 				continue
 			var ramp := Stamps.frame(row)

@@ -139,9 +139,15 @@ func _check_parks() -> void:
 		events.stage_entered.emit(1, false)
 		var post := ParkRecipes.place_anchor_field(row, rows, Callable(), [], ParkRecipes.ANCHOR_PITCH_M, PackedVector2Array([point]))
 		await physics_frame
-		var posts := post.get_node("Posts") as MultiMeshInstance3D
-		var bounds := posts.multimesh.mesh.get_aabb()
-		var peak := posts.global_transform * posts.multimesh.get_instance_transform(0) * (bounds.get_center() + Vector3.UP * bounds.size.y * 0.5)
+		# A field draws its posts as one batch, or as the plants its recipe names.
+		var posts := post.get_node_or_null("Posts") as MultiMeshInstance3D
+		var stand: Node3D = posts if posts != null else post.get_node("Flora")
+		var peak: Vector3
+		if posts == null:
+			peak = stand.crowns()[0]
+		else:
+			var bounds := posts.multimesh.mesh.get_aabb()
+			peak = posts.global_transform * posts.multimesh.get_instance_transform(0) * (bounds.get_center() + Vector3.UP * bounds.size.y * 0.5)
 		stub.kit.aim = Augments.no_aim()
 		stub.pos = peak + Vector3.UP * 67.0
 		sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
@@ -190,7 +196,7 @@ func _check_parks() -> void:
 			stub.pos = peak + Vector3.UP * 67.0
 			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
 			var shown := signals.multimesh.visible_instance_count
-			posts.free()
+			stand.free()
 			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
 			t.eq("%s a freed post batch drops its signals" % park, [shown, signals.multimesh.visible_instance_count], [1, 0])
 		events.stage_content_cleared.emit("test")
@@ -198,10 +204,53 @@ func _check_parks() -> void:
 		t.eq("%s unload retires sockets despite stale aim" % park, sockets.get_child_count(), 0)
 		stub.kit.drop_line()
 		post.free()
+	await _check_planted(rows, sockets, events, stub)
 	stub.free()
 	sockets.free()
 	rows.free()
 	events.free()
+
+
+# Every field drawn as plants, whole: a vane pair over each crown, and none over a plant the ball has broken.
+func _check_planted(rows: Node, sockets: Node3D, events, stub) -> void:
+	var seen := 0
+	for spec in ParkDefs.PARKS:
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % spec.map))
+		for row: Dictionary in data.park_rows:
+			if row.element != "anchor_field" or not ParkRecipes.ROWS.get(row.recipe, {}).has("plants"):
+				continue
+			var park := "%s/%s" % [spec.map, row.id]
+			events.stage_entered.emit(1, false)
+			var post := ParkRecipes.place_anchor_field(row, rows)
+			await physics_frame
+			var stand := post.get_node_or_null("Flora")
+			if stand == null:		# a dense field is a batch, asked above
+				post.free()
+				continue
+			seen += 1
+			var crowns: PackedVector3Array = stand.crowns()
+			t.eq("%s every planted post has a crown" % park, crowns.size(), int(post.get_meta("anchor_posts")))
+			# Beside the first crown, high enough to be clear of all of them.
+			stub.kit.aim = Augments.no_aim()
+			stub.pos = crowns[0] + Vector3.UP * 20.0
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			var near := Array(crowns).filter(func(top: Vector3) -> bool: return stub.pos.distance_to(top) <= GrappleSockets.SIGNAL_SHOW).size()
+			t.eq("%s one vane pair per crown in reach" % park, _vanes(sockets), near)
+			# Planted fault: the ball takes the first plant down to a stump, and the guard must see one crown fewer.
+			var height := crowns[0].y
+			while stand.roll_through(Vector3(crowns[0].x, height, crowns[0].z), 1.0, Vector3(12.0, 0.0, 0.0)).is_empty() and height > crowns[0].y - 15.0:
+				height -= 0.5
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			t.eq("%s a broken post wears no vanes" % park, [stand.crowns().size(), _vanes(sockets)], [crowns.size() - 1, near - 1])
+			events.stage_content_cleared.emit("test")
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+			post.free()
+	t.check("the parks supply planted fields", seen > 0)
+
+
+func _vanes(sockets: Node3D) -> int:
+	var signals := sockets.get_node_or_null("PerchSignals") as MultiMeshInstance3D
+	return 0 if signals == null else signals.multimesh.visible_instance_count
 
 
 # Whatever leaves the rows while the sockets listen, a mount or a plain Node, raises no error and leaves no signal.

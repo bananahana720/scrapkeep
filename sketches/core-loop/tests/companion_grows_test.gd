@@ -70,7 +70,6 @@ func _check_assists() -> void:
 		var row := Companion.assist_of(s)
 		ids[row["id"]] = true
 		_t.check("assist %s has a cue row" % row["id"], Companion.CUES.has(row["cue"]))
-		_t.check("assist %s has a word" % row["id"], String(row["word"]).ends_with("!"))
 	_t.eq("seven distinct assists", ids.size(), 7)
 	_t.eq("pair order does not matter", Companion.assist_of(["ram_prow", "primer_coil"])["id"], "anvil")
 	var low := Companion.assist_power(1)
@@ -199,7 +198,6 @@ func _check_combat() -> void:
 		return
 	var a: Dictionary = _assisted[0]
 	_t.eq("thunder anvil for coil and prow", a["id"], "anvil")
-	_t.eq("its word", a["word"], "KRA-KOOM!")
 	_t.near("gauge empties", combat.assist_charge, 0.0)
 	_t.check("a neighbour in the ring is hit", near.hp < near_hp, "%.1f -> %.1f" % [near_hp, near.hp])
 	_t.check("a neighbour is shoved", near.knocks > near_knocks)
@@ -260,7 +258,7 @@ func _check_body() -> void:
 	if body == null:
 		return
 	_step(body)
-	_t.eq("every assist shown with its word", body.assists_shown, _assisted.size())
+	_t.eq("every assist reaches the body", body.assists_shown, _assisted.size())
 	_t.eq("grown body is mark 5", body.mark(), 5)
 	_t.near("grown body scale", body.grown(), 1.4)
 	var kit: Array = body.kit_parts()

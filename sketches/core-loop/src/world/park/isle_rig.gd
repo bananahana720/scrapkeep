@@ -152,11 +152,15 @@ func bring_to(what: String, terrain, player) -> void:
 			_release = 0.0
 			_from = landmark.transform
 		LANDED:
-			# One that has come down already stays where it fell.
+			# One that has come down already stays where it fell. Its road goes for a ball that is put down in its way, and
+			# comes up again when that ball has rolled off.
 			if not _down:
 				_put_back()
 				_let_go()
 				_stand()
+			elif has_road() and not _road_is_clear():
+				_take_road_away()
+				set_physics_process(true)
 
 
 func state() -> String:
@@ -177,6 +181,19 @@ func _put_back() -> void:
 	_litter.clear()
 	_shade = null
 	_stamp = null
+	_take_road_away()
+	_release = -1.0
+	_start = -1.0
+	_down = false
+	_crest = CREST_NEAR
+	_side = 1.0
+	warden = null
+	_seek_left = 0.0
+	_put(rest)
+	set_physics_process(true)
+
+
+func _take_road_away() -> void:
 	if is_instance_valid(_road):
 		# What was lifted onto it takes its seat on the bare ground again.
 		_road.collision_layer = 0
@@ -184,16 +201,7 @@ func _put_back() -> void:
 		_road.queue_free()
 		_ground.surface_moved()
 	_road = null
-	_release = -1.0
-	_start = -1.0
-	_down = false
 	_rising = 0.0
-	_crest = CREST_NEAR
-	_side = 1.0
-	warden = null
-	_seek_left = 0.0
-	_put(rest)
-	set_physics_process(true)
 
 
 func _put(place: Transform3D) -> void:

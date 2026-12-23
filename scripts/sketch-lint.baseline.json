@@ -453,7 +453,7 @@
     "sketches/core-loop/tests/cobalt_rung_voice_test.gd": 3,
     "sketches/core-loop/tests/cog_ui_test.gd": 1,
     "sketches/core-loop/tests/collision_feel_test.gd": 1,
-    "sketches/core-loop/tests/colour_cvd_test.gd": 3,
+    "sketches/core-loop/tests/colour_cvd_test.gd": 1,
     "sketches/core-loop/tests/combat_arena_ground_test.gd": 1,
     "sketches/core-loop/tests/combat_bolt_test.gd": 1,
     "sketches/core-loop/tests/combat_bughunt_test.gd": 28,
@@ -581,7 +581,7 @@
     "sketches/core-loop/tests/enemy_miniboss_asset_test.gd": 45,
     "sketches/core-loop/tests/enemy_motion_test.gd": 3,
     "sketches/core-loop/tests/enemy_netcaster_asset_test.gd": 14,
-    "sketches/core-loop/tests/enemy_pit_jaw_test.gd": 12,
+    "sketches/core-loop/tests/enemy_pit_jaw_test.gd": 10,
     "sketches/core-loop/tests/enemy_plated_brute_asset_test.gd": 12,
     "sketches/core-loop/tests/enemy_plated_brute_windup_test.gd": 14,
     "sketches/core-loop/tests/enemy_prop_crew_test.gd": 3,
@@ -717,7 +717,7 @@
     "sketches/core-loop/tests/launch_table_test.gd": 1,
     "sketches/core-loop/tests/launch_take_test.gd": 10,
     "sketches/core-loop/tests/lay_ahead_test.gd": 12,
-    "sketches/core-loop/tests/lens_fade_test.gd": 4,
+    "sketches/core-loop/tests/lens_fade_test.gd": 1,
     "sketches/core-loop/tests/light_lifetime_lint_test.gd": 3,
     "sketches/core-loop/tests/lighting_owner_lifetime_test.gd": 6,
     "sketches/core-loop/tests/line_skill_hook_test.gd": 9,
@@ -1336,7 +1336,6 @@
     "sketches/core-loop/src/world/model_kit.gd": 2,
     "sketches/core-loop/src/world/old_hole.gd": 1,
     "sketches/core-loop/src/world/park/park_recipes.gd": 2,
-    "sketches/core-loop/src/world/pit_props.gd": 1,
     "sketches/core-loop/src/world/radio_cache.gd": 1,
     "sketches/core-loop/src/world/secret_fronts.gd": 4,
     "sketches/core-loop/src/world/smash_show.gd": 5,
@@ -1344,11 +1343,8 @@
     "sketches/core-loop/src/world/victory_lap.gd": 1
   },
   "L47": {
-    "sketches/core-loop/src/core/companion.gd": 11,
     "sketches/core-loop/src/core/event_kinds.gd": 4,
     "sketches/core-loop/src/presentation/pilot_antics.gd": 4,
-    "sketches/core-loop/src/presentation/world_fx/world_fx_specs.gd": 5,
-    "sketches/core-loop/src/presentation/world_fx/world_fx.gd": 1,
     "sketches/core-loop/src/world/camp_skee.gd": 3
   },
   "L49": {

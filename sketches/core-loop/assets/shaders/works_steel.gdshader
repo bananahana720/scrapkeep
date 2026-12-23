@@ -9,7 +9,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // UV      place on the plate, along and across
 // UV2     size of the plate
 // COLOR   r a number of its own, g which rivets (see rivets()), b how open to the sky, a which paint
-// CUSTOM0 along the channel, across it from the middle (signed), 1 on a surface that is ridden, unused
+// CUSTOM0 along the channel, across it from the middle (signed), 1 on a surface that is ridden, 1 under a sheet of water
 // CUSTOM1 where the rubbed lane lies across, its half width, the same two for the water
 
 uniform sampler2D wear_tex : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -36,6 +36,8 @@ const float TILE = 4.0;
 const float RIVET = 0.025;
 const float INSET = 0.065;
 const float PITCH = 0.16;
+// A sheet of water over a whole plate has a wave every so many metres.
+const float WAVE_M = 5.0;
 
 varying flat vec2 size;
 varying flat vec4 plate;
@@ -134,6 +136,7 @@ void fragment() {
 	float film = 0.0;
 	float damp = 0.0;
 	float foam = 0.0;
+	float deep = 0.0;
 	vec2 ripple = vec2(0.0);
 	if (lane.w > 0.05) {
 		float across = way.y - lane.z;
@@ -150,6 +153,17 @@ void fragment() {
 		float rim = smoothstep(0.62, 0.97, edge);
 		float churn = wear(vec2(ahead(way.x, 43.0, mps * 0.8), way.y / 13.0)).r;
 		foam = film * smoothstep(0.70 - rim * 0.22 - churn * 0.26, 1.10, strings * 0.60 + lace * 0.44);
+		if (way.w > 0.5) {
+			// Thin water on a wide steep plate gathers into low waves that lie across its way, foaming at the front.
+			float warp = wear(vec2(ahead(way.x, WAVE_M * 6.0, mps), way.y / 11.0)).r - 0.5;
+			float wave = fract(ahead(way.x, WAVE_M, mps) + warp * 1.1 + way.y * 0.03);
+			float crest = smoothstep(0.78, 0.93, wave) * (1.0 - smoothstep(0.95, 0.99, wave));
+			float tail = smoothstep(0.30, 0.90, wave) * (1.0 - smoothstep(0.95, 0.99, wave));
+			foam = film * clamp(foam * 0.20 + crest * (0.60 + 0.7 * lace) * smoothstep(0.25, 0.5, churn + 0.12)
+				+ tail * smoothstep(0.52, 0.80, lace) * 0.30, 0.0, 1.0);
+			ripple.x -= tail * film * 0.9;
+			deep = film * (0.65 + 0.35 * (1.0 - tail));
+		}
 		p += ripple * 0.05;
 	}
 
@@ -263,7 +277,8 @@ void fragment() {
 	if (lane.w > 0.05) {
 		col *= mix(1.0, 0.46, damp);
 		rough = mix(rough, 0.16, damp * 0.8);
-		vec3 sheet = mix(col, vec3(0.170, 0.300, 0.285), 0.34);
+		vec3 water = way.w > 0.5 ? vec3(0.080, 0.215, 0.215) : vec3(0.170, 0.300, 0.285);
+		vec3 sheet = mix(col, water, 0.34 + 0.58 * deep);
 		col = mix(col, sheet, film);
 		metal *= 1.0 - film * 0.85;
 		rough = mix(rough, 0.055, film);

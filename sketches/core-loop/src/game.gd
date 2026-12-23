@@ -27,6 +27,7 @@ const META_OPTIONS_PATH := "res://src/core/meta_options.gd"
 const PARTS_PATH := "res://src/build/parts.gd"
 const RELICS_PATH := "res://src/build/relics.gd"
 const Tuning := preload("res://src/movement/tuning.gd")
+const HeldFrame := preload("res://src/movement/held_frame.gd")
 const PLAYER_BALL_PATH := "res://src/movement/player_ball.gd"
 const CHASE_CAMERA_PATH := "res://src/movement/chase_camera.gd"
 const INTENT_PATH := "res://src/movement/intent.gd"
@@ -198,6 +199,7 @@ var events
 var run
 var tuning
 var player
+var _held_frame := HeldFrame.new()
 var camera
 var flow
 var beacon
@@ -743,6 +745,8 @@ func _setup_gameplay_run() -> void:
 	player.name = "Player"
 	add_child(player)
 	player.setup(tuning, events, Vector3(0.0, 60.0, 0.0))
+	# A ball put somewhere else starts with the view's own keys.
+	player.body().teleporting.connect(_held_frame.clear)
 	player.shockwave.connect(_on_shockwave)
 	player.set_frozen(true)
 	camera = _take_script(CHASE_CAMERA_PATH).new()
@@ -1015,6 +1019,8 @@ func _prepare_run() -> void:
 	player.name = "Player"
 	add_child(player)
 	player.setup(tuning, events, Vector3(0.0, 60.0, 0.0))
+	# A ball put somewhere else starts with the view's own keys.
+	player.body().teleporting.connect(_held_frame.clear)
 	player.shockwave.connect(_on_shockwave)
 
 	camera = (load(CHASE_CAMERA_PATH) as Script).new()
@@ -1795,7 +1801,8 @@ func _physics_process(delta: float) -> void:
 		if _stop_ticks_left == 0:
 			_end_hit_stop()
 	_step_frozen_targets(delta)
-	player.drive_basis = camera.yaw_basis()
+	player.seen_basis = camera.yaw_basis()
+	player.drive_basis = keys_frame(flow.warden, delta)
 	flow.physics_step(delta)
 	if _hands_on != flow.hands_on():
 		_on_flow_changed(flow.state_name())
@@ -1805,6 +1812,15 @@ func _physics_process(delta: float) -> void:
 		aim_along(camera.aim_origin(), camera.aim_forward())
 	if experimental_bridge != null and not get_tree().paused:
 		experimental_bridge.live_step(delta)
+
+
+# The frame the held keys are read in: the camera's, unless a Warden's fight has turned it, which can
+# outlast the Warden. A stick inside its dead zone reads as nothing held.
+func keys_frame(boss: Variant, delta: float) -> Basis:
+	var carried: Variant = null
+	if is_instance_valid(boss) and boss.has_method("keys_turn"):
+		carried = boss.keys_turn(player.shown_position())
+	return _held_frame.step(camera.yaw_basis(), carried, player.intent.move.length_squared() >= 0.02, delta)
 
 
 func _process(delta: float) -> void:
@@ -1856,6 +1872,7 @@ func aim_along(from: Vector3, forward: Vector3) -> Dictionary:
 	player.kit.aim = _harpoon_script.call("target", player.kit, tuning, get_world_3d().direct_space_state,
 		get_tree().get_nodes_in_group("enemy"), from, forward, player.ball_position())
 	_grip_script.call("mark", player.kit.aim, player.heft(), tuning.pole_flail())
+	player.kit.view_aim = player.kit.aim
 	return player.kit.aim
 
 
@@ -2276,6 +2293,8 @@ func _dam_drawn() -> bool:
 				_park_asked = true
 				if effects != null:
 					effects.prepare_view()
+				if ctx.run.start_pick_pending():
+					first_draws.stand(ctx.build.racks.gift_view())
 				first_draws.mark()
 			if first_draws.settled():
 				_boot("first_draws_settled")

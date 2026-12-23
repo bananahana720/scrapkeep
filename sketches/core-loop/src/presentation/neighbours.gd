@@ -124,8 +124,9 @@ func somebody(kind: String) -> Node3D:
 	return body
 
 
-# A cage broke open. Its body comes out here, from where it sat, and shows itself to the ball.
-func let_out(body: Node3D, animator: AnimationPlayer, who: String) -> void:
+# A cage broke open. Its body comes out here, from where it sat, and shows itself to the ball. home: for a cage that was
+# hanging over a drop, the ring on the ground it hangs from, where they are flung back to.
+func let_out(body: Node3D, animator: AnimationPlayer, who: String, home := Vector3.INF) -> void:
 	_drop_freed()
 	_freed = FreedShow.new()
 	_freed.name = "Freed"
@@ -133,6 +134,8 @@ func let_out(body: Node3D, animator: AnimationPlayer, who: String) -> void:
 	_thanked = false
 	_freed.setup(body, animator, who, ctx.player.shown_position(), ctx.player.state.velocity, _ground(ctx.terrain.stage),
 		-ctx.camera.yaw_basis().z)
+	if home.is_finite():
+		_freed.run.stand_back(home)
 
 
 # The one who has just been freed, as long as they are about.

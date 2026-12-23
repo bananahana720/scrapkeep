@@ -97,7 +97,7 @@ func _rules() -> void:
 	_t.check("every line fits one row, ends on a stop and never shouts", bad.is_empty(), " | ".join(bad))
 	var keyless := PackedStringArray()
 	for key in DeathTips.ROWS:
-		if not EventKinds.has_attack(key) and not (key in ["warden", "warden_counter", "silt_boil", "plated_brute"]):
+		if not EventKinds.has_attack(key) and not (key in ["warden", "warden_caisson", "warden_counter", "silt_boil", "plated_brute"]):
 			keyless.append(key)
 	_t.check("every row keys an attack row or a named source", keyless.is_empty(), ", ".join(keyless))
 	var silent := PackedStringArray()

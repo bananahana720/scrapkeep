@@ -11,6 +11,8 @@ const Synergies := preload("res://src/build/synergies.gd")
 
 
 const SHOW_SECONDS := 1.2
+# A piece hit off a rack is seen before it is named: the word waits this long, and goes with the rest.
+const SHAPE_FIRST_S := 0.2
 const EFFECT_ROW := 22.0
 const NAME_WORDS := 2
 const FONT := UiTokens.BODY
@@ -22,7 +24,7 @@ const AVOID_GAP := 4.0
 var avoid := Rect2()
 var beside_tool := false
 
-# A piece just hit off a rack: it answers the hit at once and waits for no card.
+# A piece just hit off a rack: it waits for no card.
 var bought := false
 var effect := ""
 
@@ -100,11 +102,11 @@ func follow(ball_top: Vector2) -> void:
 
 
 func rect() -> Rect2:
-	return _box(_at) if left > 0.0 else Rect2()
+	return _box(_at) if speaks() else Rect2()
 
 
 func recipe_marks() -> Array:
-	return _pieces + [_mark] if visible and _mark != null else []
+	return _pieces + [_mark] if visible and speaks() and _mark != null else []
 
 
 func _box(at: Vector2) -> Rect2:
@@ -118,14 +120,18 @@ func _box(at: Vector2) -> Rect2:
 	return Rect2(at - extent * 0.5, extent)
 
 
+func speaks() -> bool:
+	return left > 0.0 and not (bought and left > SHOW_SECONDS - SHAPE_FIRST_S)
+
+
 func drawn_words() -> PackedStringArray:
-	if left <= 0.0:
+	if not speaks():
 		return PackedStringArray()
 	return PackedStringArray([text]) if effect == "" else PackedStringArray([text, effect])
 
 
 func word_colors() -> Array[Color]:
-	if left <= 0.0:
+	if not speaks():
 		return []
 	var c := EventKinds.role_color("amber")
 	var alpha := clampf(left / FADE, 0.0, 1.0)
@@ -133,7 +139,7 @@ func word_colors() -> Array[Color]:
 
 
 func _draw() -> void:
-	if left <= 0.0:
+	if not speaks():
 		return
 	var color := EventKinds.role_color("amber")
 	color.a = clampf(left / FADE, 0.0, 1.0)
