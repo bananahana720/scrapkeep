@@ -185,11 +185,14 @@ func _bents() -> Array:
 			var at: Vector3 = bent.at
 			var side: Vector3 = bent.side
 			var feet: Array[Vector3] = []
+			var under: Array[float] = []
 			for way: float in [-1.0, 1.0]:
 				var foot := at + side * way * (LEG_HALF_M + (at.y - LEG_TOP_M - float(_ground.call(at.x, at.z))) * LEG_SPLAY)
 				foot.y = float(_ground.call(foot.x, foot.z))
 				feet.append(foot)
+				under.append(_timber.feet.burial_for(foot, side, _ground) if _timber != null else 0.0)
 			bent["feet"] = feet
+			bent["under"] = under
 			bent["tall"] = at.y - minf(feet[0].y, feet[1].y)
 			bent["frame"] = _upright(bent)
 			return bent))
@@ -275,7 +278,7 @@ static func _bake(of: Trough, frames: Array, bents: Array, hoops: Array, walks: 
 		var feet := []
 		for bent: Dictionary in row:
 			if bent.tall >= LEG_TOP_M:
-				feet.append_array([[bent.feet[0], bent.side], [bent.feet[1], bent.side]])
+				feet.append_array([[bent.feet[0], bent.side, bent.under[0]], [bent.feet[1], bent.side, bent.under[1]]])
 		return null if feet.is_empty() else timber.feet.bake(feet)) if timber != null else []
 	out["mouth"] = _shape_and_mesh(of.piece(of.mouth_m, of.spans[0].x))
 	var in_bridge := range(of.spans.size()).map(func(i: int) -> bool: return _in_bridge(of, i))
@@ -450,9 +453,15 @@ func _show_timber(piece: int, parent: Node3D) -> void:
 
 # What stays where it is when the trough comes down.
 func _show_ground(shell: ShaderMaterial) -> void:
-	for mesh: ArrayMesh in _baked.footings:
-		if mesh != null:
-			add_child(_timber.feet.view(mesh, _timber))
+	for i in _baked.footings.size():
+		var mesh: ArrayMesh = _baked.footings[i]
+		if mesh == null:
+			continue
+		var label := "Footings_Span%d" % (i + 1)
+		add_child(_timber.feet.view(mesh, _timber, label))
+		var faces: PackedVector3Array = _timber.feet.stone_faces(mesh)
+		if not faces.is_empty():
+			add_child(_solid("%s_Body" % label, _shape(faces)))
 	var leaks := PackedFloat32Array()
 	leaks.resize(LEAK_CELLS)
 	for row: Array in _baked.bents:

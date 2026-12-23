@@ -15,6 +15,7 @@ const TOP_M := Vector2(0.88, 0.82)
 const FOOT_M := Vector2(1.3, 1.2)
 const OVER_M := 0.55
 const UNDER_M := 1.7
+const BURIAL_M := 0.35
 const SHOE_M := Vector3(0.62, 0.07, 0.58)
 const BOLT_M := Vector3(0.05, 0.13, 0.05)
 const BOLT_AT := Vector2(0.50, 0.46)
@@ -41,14 +42,34 @@ func _init() -> void:
 	_materials["reed"] = paint
 
 
-# `feet`: [where a leg meets the ground, the way across the trough] for each.
+# Depth needed below `at` so all four bottom corners stay buried below ground.
+func burial_for(at: Vector3, side: Vector3, ground: Callable) -> float:
+	var fwd := side.cross(Vector3.UP).normalized()
+	var lowest := at.y
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var cp := at + side * (FOOT_M.x * sx) + fwd * (FOOT_M.y * sz)
+			lowest = minf(lowest, float(ground.call(cp.x, cp.z)))
+	return maxf(UNDER_M, at.y - lowest + BURIAL_M)
+
+
+# The triangle faces of the concrete blocks, matching the drawn stone surface exactly.
+func stone_faces(mesh: ArrayMesh) -> PackedVector3Array:
+	for i in mesh.get_surface_count():
+		if mesh.surface_get_name(i) == "stone":
+			return mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+	return PackedVector3Array()
+
+
+# `feet`: [where a leg meets the ground, the way across the trough] (with optional burial depth as element 2).
 func bake(feet: Array) -> ArrayMesh:
 	var stone := TroughTimber.empty()
 	var iron := TroughTimber.empty()
 	for foot: Array in feet:
 		var side: Vector3 = foot[1]
+		var under := maxf(UNDER_M, float(foot[2])) if foot.size() > 2 else UNDER_M
 		var frame := Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), foot[0])
-		TroughTimber.board(stone, frame.translated_local(Vector3.DOWN * UNDER_M), frame.translated_local(Vector3.UP * OVER_M), FOOT_M, TOP_M, 0.0, true)
+		TroughTimber.board(stone, frame.translated_local(Vector3.DOWN * under), frame.translated_local(Vector3.UP * OVER_M), FOOT_M, TOP_M, 0.0, true)
 		var top := frame.translated_local(Vector3.UP * OVER_M)
 		_block(iron, top, SHOE_M)
 		for x: float in [-1.0, 1.0]:
@@ -61,9 +82,9 @@ static func _block(into: Dictionary, on: Transform3D, size: Vector3) -> void:
 	TroughTimber.board(into, on, on.translated_local(Vector3.UP * size.y), Vector2(size.x, size.z), Vector2(size.x, size.z), 0.3, true)
 
 
-func view(mesh: ArrayMesh, timber: TroughTimber) -> MeshInstance3D:
+func view(mesh: ArrayMesh, timber: TroughTimber, label := "Footings") -> MeshInstance3D:
 	var out := timber.view(mesh)
-	out.name = "Footings"
+	out.name = label
 	out.visibility_range_end = FAR_M
 	for i in mesh.get_surface_count():
 		if mesh.surface_get_name(i) == "stone":
