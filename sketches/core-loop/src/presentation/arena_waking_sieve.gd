@@ -980,7 +980,7 @@ func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 		var fixing: bool = k == 2 and not f.repairs.is_empty() and f.repairs.front() == i
 		row.patch.visible = state == Floors.PATCH or fixing
 		if fixing:
-			row.patch.scale.x = clampf(f.fitted / f.patch_time, 0.01, 1.0)
+			row.patch.scale.x = clampf(f.patched(), 0.01, 1.0)
 		elif state == Floors.PATCH:
 			row.patch.scale.x = 1.0
 		if f.opening >= 0:

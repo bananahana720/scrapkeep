@@ -133,7 +133,7 @@ func _says_open() -> void:
 	await _roll_over(leaf, way * 10.0)
 	var knocks: int = audio.cues_since(mark).filter(func(cue): return cue[1] == "clank").size()
 	t.check("a roll too slow to open it is answered once", f.opening < 0 and knocks == 1, "%d knocks, opening %d" % [knocks, f.opening])
-	f.fitted = f.patch_time
+	f.fitted = f.mend_time()
 	await _ticks(90)
 	t.check("a mended leaf ends it", f.repairs.size() == 4 and not boss.says_open(), "%d torn" % f.repairs.size())
 	f.strike(Floors.spoke(0) * Floors.RING, true, 0.0)
@@ -143,7 +143,8 @@ func _says_open() -> void:
 
 
 # Every right blow shakes the crew off its leaf, seen and heard, and its time starts over. Whoever
-# strikes once in twelve seconds loses no leaf, whoever stops does.
+# strikes once in twelve seconds loses no leaf, whoever stops does. The first leaf of a fight goes in
+# half the time, and a new fight starts with that again.
 # --plant-stubborn-crew gives it back the time it had.
 func _crew() -> void:
 	await _fresh(2)
@@ -151,6 +152,11 @@ func _crew() -> void:
 	for i in 2:
 		f.strike(Floors.spoke(0) * Floors.RING, true, 0.0)
 	var second := Engine.physics_ticks_per_second
+	await _ticks(roundi(6.5 * second))
+	t.check("the first leaf is mended after six seconds", f.repaired == 1 and is_equal_approx(f.mend_time(), f.patch_time), "%d mended, next in %.1f s" % [f.repaired, f.mend_time()])
+	await _slam(Floors.spoke(0) * Floors.RING)
+	if f.leaves[0] != Floors.TORN:
+		f.strike(Floors.spoke(0) * Floors.RING, true, 0.0)
 	var kept := 0.0
 	var audio = game.presentation.audio
 	for round_number in 3:
@@ -166,9 +172,11 @@ func _crew() -> void:
 			var ran: bool = audio.cues_since(mark).any(func(cue): return cue[1] == "swarm_scatter")
 			t.check("a right blow drives the carts off, and they are heard", ran and f.brood[0].distance_to(f.target(0)) > near + 3.0,
 				"heard %s, from %.1f to %.1f m" % [ran, near, f.brood[0].distance_to(f.target(0))])
-	t.check("one blow in nine seconds is enough to lose no leaf", f.repaired == 0 and f.leaves[0] == Floors.TORN, "%d mended" % f.repaired)
+	t.check("one blow in nine seconds is enough to lose no leaf", f.repaired == 1 and f.leaves[0] == Floors.TORN, "%d mended" % f.repaired)
 	await _ticks(roundi(12.5 * second))
-	t.check("and whoever stops striking loses one", f.repaired == 1, "%d mended" % f.repaired)
+	t.check("and whoever stops striking loses one", f.repaired == 2, "%d mended" % f.repaired)
+	await _fresh(2)
+	t.near("a new try starts with the short time again", f.mend_time(), f.patch_time * Floors.FIRST_PATCH, 0.01)
 
 
 # A roll that is too slow says so, low and hollow. Not twice within a second and a half on one leaf,

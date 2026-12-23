@@ -558,6 +558,7 @@ func _dials() -> void:
 		f.patch_time = 6.0
 		for tap in 2:
 			f.strike(f.target(1), true, 0)
+		f.crew_shown = true
 		for tick in 7 * 60:
 			f.tick(1.0 / 60.0, Vector3.BACK * 10.0)
 		_t.eq("a quicker crew closes a leaf in half the time", f.leaves[1], Floors.PATCH)

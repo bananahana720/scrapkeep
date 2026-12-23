@@ -90,6 +90,9 @@ const RIDE_HEADROOM := 9.0
 const FOOT_ARC := 1.2
 const PROW_ARC := 0.7
 const PATCH_SECONDS := 12.0
+# The first leaf of a fight is mended in this part of the time, so that every player sees once what
+# the crew does. From then on it needs its full time.
+const FIRST_PATCH := 0.5
 # The crew's carts stand round the leaf they mend and close in on it as the time runs.
 const CREW_FAR := 10.0
 const CREW_NEAR := 2.4
@@ -145,6 +148,8 @@ var age := 0.0
 var ball_at := Vector3.ZERO
 var bite_rise := 0.0
 var repaired := 0
+# The crew has mended a leaf in this fight. It outlasts the floor, not the fight.
+var crew_shown := false
 var bites := 0
 var lane_from := Vector3.ZERO
 var lane_dir := Vector3.FORWARD
@@ -412,6 +417,16 @@ func strike(at: Vector3, slam: bool, speed: float) -> bool:
 	return true
 
 
+# How long the crew needs for the leaf in its hands.
+func mend_time() -> float:
+	return patch_time * (1.0 if crew_shown else FIRST_PATCH)
+
+
+# How much of that leaf is mended already, 0 to 1.
+func patched() -> float:
+	return fitted / mend_time()
+
+
 # The last scene does no work any more, but it still looks for the ball.
 func follow(ball: Vector3) -> void:
 	ball_at = ball
@@ -444,12 +459,13 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		fitted += dt
 		for j in brood.size():
 			var out := Vector3.BACK.rotated(Vector3.UP, (j + 0.5) * TAU / brood.size())
-			var goal := target(repairs.front()) + out * lerpf(CREW_FAR, CREW_NEAR, fitted / patch_time)
+			var goal := target(repairs.front()) + out * lerpf(CREW_FAR, CREW_NEAR, patched())
 			brood[j] = brood[j].move_toward(goal.limit_length(BROOM_OUT), dt * (16.0 if shaken > 0.0 else 8.0))
-		if fitted + 0.00001 >= patch_time:
+		if fitted + 0.00001 >= mend_time():
 			leaves[repairs.pop_front()] = PATCH
 			fitted = 0.0
 			repaired += 1
+			crew_shown = true
 			slab_due = true
 			cue = "patch"
 	if k == 3 and age >= BROOM_START:
