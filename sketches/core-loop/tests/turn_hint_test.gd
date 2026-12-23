@@ -169,7 +169,9 @@ func _machine(at: Vector3) -> Node3D:
 func _shown_and_done() -> void:
 	await _new_run(SABLE, ["turn_s_standing"])
 	_t.check("no machine near: no keys", not await _pass_time(1.0))
-	var machine := _machine(START + AHEAD)
+	var machine := _machine(START - AHEAD)
+	_t.check("a machine behind the ball: no keys either", not await _pass_time(1.0))
+	machine.global_position = START + AHEAD
 	_t.check("a machine comes near: the key", await _until_keys(true))
 	_t.eq("it is the use key", _keys(), ["key_e"])
 	await process_frame

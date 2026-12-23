@@ -7,6 +7,8 @@ const Weapons := preload("res://src/combat/weapons.gd")
 # The craft turns whose move is a press nobody would guess: which of its keys (craft_turns.gd "press") make it
 # happen right now, and whether it has been done. No keys: at this moment the press would do nothing.
 const REACH := 26.0
+# How far to the side a machine may stand and still count as ahead.
+const AHEAD := 0.35
 const HELPED := {
 	"turn_s_standing": "_pole", "turn_s_pass": "_pass", "turn_t_carry": "_carry", "turn_k_wait": "_call",
 	"turn_l_tag": "_tag", "turn_l_circuit": "_beacon", "turn_p_crash": "_tie", "turn_p_pin": "_tie",
@@ -54,7 +56,7 @@ func done(id: String) -> bool:
 
 func _pole() -> Array:
 	var player = ctx.player
-	if player.use_taken() or not player.pole_ready() or _near(REACH).is_empty():
+	if player.use_taken() or not player.pole_ready() or not _ahead():
 		return []
 	return ["interact"] if combat.poles.can_throw(player.ball_position(), -player.drive_basis.z, player.planar_velocity().length()) else []
 
@@ -81,11 +83,18 @@ func _tag() -> Array:
 
 
 func _beacon() -> Array:
-	return _tool("turn_l_circuit") if not _near(REACH).is_empty() and bool(combat.tally.card_aim()["valid"]) else []
+	return _tool("turn_l_circuit") if _ahead() and bool(combat.tally.card_aim()["valid"]) else []
 
 
 func _tie() -> Array:
 	return ["harpoon"] if ctx.player.verb_ready("harpoon") and combat.patch.hook_ties() else []
+
+
+# A pole or a beacon goes where the player looks, so a machine behind the ball is no reason for one.
+func _ahead() -> bool:
+	var ball: Vector3 = ctx.player.ball_position()
+	var way: Vector3 = -ctx.player.drive_basis.z
+	return _near(REACH).any(func(enemy): return ball.direction_to(enemy.global_position).dot(way) > AHEAD)
 
 
 func _near(reach: float) -> Array:
