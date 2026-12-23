@@ -163,6 +163,6 @@ func _bosses() -> void:
 			if boss.has_method("advance"):
 				boss.advance(1.0 / Engine.physics_ticks_per_second)
 			await physics_frame
-		_table_row("boss %s" % row.boss, Harness.target(boss) if Harness.target(boss) is Node3D else boss)
+		_table_row("boss %s" % row.boss, boss.ship if "ship" in boss else Harness.target(boss))
 		boss.exit_arena()
 		game.flow.in_arena = false
