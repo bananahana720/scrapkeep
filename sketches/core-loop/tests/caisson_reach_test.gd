@@ -6,15 +6,16 @@ extends SceneTree
 # its own drift as a player does. "In it" is where the fight takes the ride.
 #
 # Facing the mouth: in inside 5.5 s, and a ball that needs more than 4 s is judged twice on the
-# way up to the mouth. Nothing brakes it: speed and height together, v*v/2 + g*height over the
-# floor's middle, never fall more than 5 % under what it started with, so a climb costs nothing
-# and a brake does. It never feels stuck: it is never under 10 m/s. The speed along its own way
+# way up to the mouth. It never feels stuck: it is never under 10 m/s. The speed along its own way
 # and the straight line's speed are printed, not judged. A ball turned away has to brake itself
 # to turn round, and is held to its time alone.
+# No limit is set on what a ball keeps of speed and height together: with no key held its own
+# rolling resistance takes about 38 % of them in one crossing of a clean floor, so such a limit
+# would judge the ball and not the floor.
 # Turned away: inside 6 s. Four seconds for all was made for a bowl deep enough to pull the ball.
 # On the 4 m floor the far side, 28 m out, is about 85 m of rolling from a mouth, so five seconds
 # is honest, and the lit mouth waits for the ball without a clock.
-# Plant: on a floor that brakes, the same balls fail.
+# Plants: on a floor that brakes the same balls are late, and on one that brakes hard they stick.
 const Fight := preload("res://src/combat/caisson_fight.gd")
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -34,17 +35,16 @@ const SECONDS := Fight.TO_MOUTH_S - 0.5
 const AWAY_SECONDS := Fight.TO_MOUTH_S
 const QUICK_S := 4.0
 const STUCK_M_S := 10.0
-# What rounding and small bumps may take off speed and height together.
-const SUM_SHARE := 0.95
 # The planted floor takes this share of the ball's speed every second.
 const BRAKE := 0.3
+# Against the ball's own drive it takes this much to leave it crawling.
+const HARD_BRAKE := 1.0
 # Longer than asked, so a slow start still reports the time it took.
 const WATCH := 8.0
 
 var t := T.new("caisson_reach_test")
 var world := Node3D.new()
 var terrain
-var gravity := Tuning.new().f("gravity")
 var tubes := []
 var centre: Vector3
 
@@ -79,6 +79,7 @@ func _run() -> void:
 	for i in tubes.size():
 		await _mouth(fight, i)
 	await _mouth(fight, 0, BRAKE)
+	await _mouth(fight, 0, HARD_BRAKE)
 	quit(t.verdict())
 
 
@@ -120,8 +121,7 @@ func _mouth(fight: Fight, index: int, brake := 0.0) -> void:
 		var away := (start[3] as Vector3).dot(line) < -0.01
 		balls.append({"ball": ball, "name": start[0], "view": start[3], "in": -1.0, "away": away, "path": [],
 			"limit": AWAY_SECONDS if away else SECONDS, "straight": line.length(), "rolled": 0.0, "last": start[1],
-			"low": INF, "low_at": start[1], "low_t": 0.0, "sum": _sum(start[2], start[1]),
-			"kept": INF, "kept_at": start[1], "kept_t": 0.0})
+			"low": INF, "low_at": start[1], "low_t": 0.0})
 	var way := tube.course
 	var hz := Engine.physics_ticks_per_second
 	var step := TURN / hz
@@ -148,11 +148,6 @@ func _mouth(fight: Fight, index: int, brake := 0.0) -> void:
 				one.low = one.ball.state.velocity.length()
 				one.low_at = p
 				one.low_t = float(tick + 1) / hz
-			var kept: float = _sum(one.ball.state.velocity, p) / one.sum
-			if kept < one.kept:
-				one.kept = kept
-				one.kept_at = p
-				one.kept_t = float(tick + 1) / hz
 			if tick % (hz / 4) == 0:
 				one.path.append([float(tick + 1) / hz, p, one.ball.state.velocity.length(), terrain.height(p.x, p.z)])
 			if way.contains(p) and way.locate(p).x >= 1.0 - way.mouth_m:
@@ -161,33 +156,29 @@ func _mouth(fight: Fight, index: int, brake := 0.0) -> void:
 	var late := balls.filter(func(b): return b.in < 0.0 or b.in > b.limit)
 	# A ball facing its mouth that takes long must not have been braked or left crawling.
 	var long := balls.filter(func(b): return not b.away and (b.in < 0.0 or b.in > QUICK_S))
-	var braked := long.filter(func(b): return b.kept < SUM_SHARE)
 	var stuck := long.filter(func(b): return b.low < STUCK_M_S)
 	if brake > 0.0:
-		t.check("plant: a floor that brakes turns it red", not late.is_empty() and not braked.is_empty(),
-			"%d late, %d of %d braked, %d under %d m/s" % [late.size(), braked.size(), long.size(), stuck.size(), int(STUCK_M_S)])
+		var said := "%d late, %d of %d under %d m/s" % [late.size(), stuck.size(), long.size(), int(STUCK_M_S)]
+		if brake == BRAKE:
+			t.check("plant: a floor that brakes makes balls late", not late.is_empty(), said)
+		else:
+			t.check("plant: a floor that brakes hard leaves balls crawling", not stuck.is_empty(), said)
 	else:
-		_report(index, balls, late, long, braked, stuck)
+		_report(index, balls, late, long, stuck)
 	for one in balls:
 		one.ball.queue_free()
 	await physics_frame
 
 
-# Speed and height together, by the game's own gravity.
-func _sum(velocity: Vector3, at: Vector3) -> float:
-	return velocity.length_squared() * 0.5 + gravity * (at.y - centre.y)
-
-
-func _report(index: int, balls: Array, late: Array, long: Array, braked: Array, stuck: Array) -> void:
+func _report(index: int, balls: Array, late: Array, long: Array, stuck: Array) -> void:
 	for one in late:
 		print("LATE mouth %d, %s%s: %s" % [index, one.name, " (turned away)" if one.away else "",
 			"not in after %d s, at %s" % [int(WATCH), str(one.ball.shown_position().round())] if one.in < 0.0 else "%.2f s" % one.in])
 	for one in long:
 		var took: float = one.in if one.in >= 0.0 else WATCH
-		print("%s mouth %d, %s: %.2f s, rolled %.0f m at %.1f m/s (straight %.0f m, %.1f m/s), lowest %.1f m/s after %.2f s at %s, kept %.0f %% after %.2f s at %s" % [
-			"RED" if braked.has(one) or stuck.has(one) else "LONG", index, one.name, took, one.rolled, one.rolled / took,
-			one.straight, one.straight / took, one.low, one.low_t, str((one.low_at as Vector3).snapped(Vector3.ONE * 0.1)),
-			one.kept * 100.0, one.kept_t, str((one.kept_at as Vector3).snapped(Vector3.ONE * 0.1))])
+		print("%s mouth %d, %s: %.2f s, rolled %.0f m at %.1f m/s (straight %.0f m, %.1f m/s), lowest %.1f m/s after %.2f s at %s" % [
+			"RED" if late.has(one) or stuck.has(one) else "LONG", index, one.name, took, one.rolled, one.rolled / took,
+			one.straight, one.straight / took, one.low, one.low_t, str((one.low_at as Vector3).snapped(Vector3.ONE * 0.1))])
 	# One trace says why: the way of the first ball that never gets there.
 	var lost := balls.filter(func(b): return b.in < 0.0)
 	if not lost.is_empty():
@@ -209,7 +200,5 @@ func _report(index: int, balls: Array, late: Array, long: Array, braked: Array, 
 		t.check("mouth %d: in inside %.1f s %s" % [index, AWAY_SECONDS if away else SECONDS, "turned away" if away else "facing it"],
 			group.all(func(b): return b.in >= 0.0 and b.in <= b.limit),
 			"%d of %d late, slowest entry %.2f s" % [group.filter(func(b): return late.has(b)).size(), group.size(), slowest])
-	t.check("mouth %d: past %d s nothing has braked it" % [index, int(QUICK_S)], braked.is_empty(),
-		"%d of %d braked, the least kept %.0f %%" % [braked.size(), long.size(), 100.0 * long.reduce(func(m, b): return minf(m, b.kept), 1.0)])
 	t.check("mouth %d: past %d s it is never under %d m/s" % [index, int(QUICK_S), int(STUCK_M_S)], stuck.is_empty(),
 		"%d of %d under, the slowest %.1f m/s" % [stuck.size(), long.size(), long.reduce(func(m, b): return minf(m, b.low), 99.0)])

@@ -14,6 +14,13 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Events := preload("res://src/core/game_events.gd")
 const Run := preload("res://src/core/run_state.gd")
 
+# What the tube itself must keep a ball at, pushing on or hands off.
+const TUBE_M_S := 8.0
+# Holding back is the player's own brake, so only this much is asked: not stuck, out in time.
+const HELD_M_S := 5.0
+const HELD_OUT_S := 12.0
+# How long after the way out a flight is followed.
+const FLIGHT_S := 4.0
 # The middle of the caisson's bowl. The floor there and the curve are the layout's.
 const MIDDLE := Vector2(0, 350)
 
@@ -222,6 +229,9 @@ func _ride(tube: WaterTube) -> void:
 			ride.last = p
 			if at.x >= way.lead and at.x < way.straight:
 				ride.over = ride.over or p.y > way.start.y + 2.0
+				if p.y - way.start.y > ride.get("rise", -INF):
+					ride.rise = p.y - way.start.y
+					ride.rise_at = at.x
 			if ride.out < 0.0:
 				if way.leaves(previous, p):
 					ride.out = seconds
@@ -253,7 +263,12 @@ func _ride(tube: WaterTube) -> void:
 		r.ball.queue_free()
 		r.erase("ball")
 		print("RIDE ", tube.name, " ", JSON.stringify(r))
-	t.check("clears " + tube.name, rides.all(func(r): return r.over and r.out > 0.0))
+	# Nothing is built in the bore for a ball to clear: how far it climbs the turning wall is the
+	# ride's look, so it is printed, and the outcome is judged.
+	t.check("clears " + tube.name, rides.all(func(r): return r.out > 0.0))
+	t.check("a ride through %s that stays low still hits" % tube.name,
+		rides.all(func(r): return r.over or r.near <= Fight.TOUCH),
+		str(rides.filter(func(r): return not r.over).map(func(r): return [snappedf(r.rise, 0.01), snappedf(r.near, 0.1)])))
 	t.check("most flights intercept the tender", rides.filter(func(r): return r.near <= Fight.TOUCH).size() >= 13)
 	await physics_frame
 
@@ -296,8 +311,9 @@ func _slip(tube: WaterTube) -> void:
 	await physics_frame
 
 
-# From the first metre of the bore to the way out no ball falls under 8 m/s, whether the player
-# pushes on, lets go or holds back.
+# From the first metre of the bore to the way out no ball falls under 8 m/s, pushing on or hands
+# off: the tube never brakes a ball. A player who holds back brakes it themselves, so that ride
+# is asked only never to fall under 5 m/s, to come out within 12 s and fast enough to hit.
 func _current(tube: WaterTube) -> void:
 	var way := tube.course
 	var rides := []
@@ -311,15 +327,25 @@ func _current(tube: WaterTube) -> void:
 			at.y = way.bed(at) + Tuning.RADIUS + 0.16
 			ride.ball.reset_to(at, way.first.z * speed)
 			ride.ball.source.hold.move = holds[label]
-			ride.merge({"label": "%s from %d m/s" % [label, int(speed)], "slow": INF, "where": 0.0, "bore": true, "last": at, "path": []}, true)
+			var held: bool = holds[label] == Vector2.UP
+			ride.merge({"label": "%s from %d m/s" % [label, int(speed)], "slow": INF, "where": 0.0, "bore": true, "last": at, "path": [],
+				"held": held, "least": HELD_M_S if held else TUBE_M_S, "goal": Vector3.ZERO, "meet": Vector3.INF}, true)
 			rides.append(ride)
-	for tick in 20 * Engine.physics_ticks_per_second:
+	var hz := Engine.physics_ticks_per_second
+	for tick in 20 * hz:
 		await physics_frame
 		for ride in rides:
-			if ride.out >= 0.0:
-				continue
 			var ball: Player = ride.ball
 			var p := ball.shown_position()
+			if ride.out >= 0.0:
+				# The flight after, S still held: the Warden steps under it as in the fight.
+				var since: float = float(tick) / hz - ride.out
+				if ride.held and since <= FLIGHT_S:
+					if since <= 0.55 + 1.0 / hz:
+						ride.goal = Fight.landing(floor_at, p, ball.body().linear_velocity, false, curve)
+					ride.meet = ride.meet.move_toward(ride.goal, Fight.STEP_SPEED / hz)
+					ride.near = minf(ride.near, p.distance_to(ride.meet))
+				continue
 			var push := tube.push(p, ball.state.velocity)
 			ball.add_external_accel(push)
 			if tick % (Engine.physics_ticks_per_second / 4) == 0:
@@ -330,16 +356,22 @@ func _current(tube: WaterTube) -> void:
 					ball.state.velocity.dot(along), here.y, here.z, push.length(),
 					", on its floor" if ball.state.grounded else "", "" if way.contains(p) else ", outside the bore"])
 			if way.leaves(ride.last, p):
-				ride.out = float(tick) / Engine.physics_ticks_per_second
+				ride.out = float(tick) / hz
+				ride.meet = floor_at + Vector3.UP * 11 + way.first.z * 6
 			elif ball.state.velocity.length() < ride.slow:
 				ride.slow = ball.state.velocity.length()
 				ride.where = way.locate(p).x
 				ride.bore = way.contains(p)
 			ride.last = p
 	for ride in rides:
-		t.check("%s, %s: through at 8 m/s or more" % [tube.name, ride.label], ride.out > 0.0 and ride.slow >= 8.0,
-			"slowest %.1f m/s at %d m%s, out after %.1f s" % [ride.slow, int(ride.where), "" if ride.bore else " outside the bore", ride.out])
-		if ride.out <= 0.0 or ride.slow < 8.0:
+		var said := "slowest %.1f m/s at %d m%s, out after %.1f s" % [ride.slow, int(ride.where), "" if ride.bore else " outside the bore", ride.out]
+		t.check("%s, %s: through at %d m/s or more" % [tube.name, ride.label, int(ride.least)],
+			ride.out > 0.0 and ride.slow >= ride.least, said)
+		if ride.held:
+			t.check("%s, %s: out within %d s and can still hit" % [tube.name, ride.label, int(HELD_OUT_S)],
+				ride.out > 0.0 and ride.out <= HELD_OUT_S and ride.near <= Fight.TOUCH, "%s, passed %.1f m off" % [said, ride.near])
+		print("SLOW %s, %s at %d Hz: %s" % [tube.name, ride.label, hz, said])
+		if ride.out <= 0.0 or ride.slow < ride.least:
 			print("SLOWEST %s, %s at %d Hz:\n  %s" % [tube.name, ride.label, Engine.physics_ticks_per_second, "\n  ".join(ride.path)])
 		ride.ball.queue_free()
 	await physics_frame
