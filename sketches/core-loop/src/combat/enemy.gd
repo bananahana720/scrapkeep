@@ -1047,6 +1047,11 @@ func absorbs_hit(_result: Dictionary) -> bool:
 	return false
 
 
+# An absorbed hit may still take a plate or throw a machine off its hold. This one changes nothing at all.
+func hit_is_futile(result: Dictionary) -> bool:
+	return result.get("futile", false)
+
+
 func apply_elite_cue(affix_id: String, tier := 1) -> void:
 	_clear_elite_cue()
 	if not affix_id.is_empty():
