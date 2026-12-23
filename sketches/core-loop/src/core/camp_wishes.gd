@@ -9,6 +9,7 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 #   model    the thing, a scene file; it is drawn to fit the place it hangs in
 #   map, at  the park and the spot (x, z) where it hangs on a post, in the open beside the main road
 #   yard     {"at": (x, z), "yaw": degrees}, the post in Camp that stands empty until it is home
+#   stands   true when it sits on top of a bare pole instead of hanging from an arm
 #   does     what it does in Camp every morning from then on, a name in camp_wish.gd
 #   wish, thanks   what the pilot says while it is missing, and on the first morning it is there; "" says nothing
 #
@@ -22,7 +23,9 @@ const ROWS := {
 	"tally": {"wish": "Nobody's told me who's home, post. You want a horn.", "thanks": "Good evening, horn. Who've we got."},
 	"remembered_cannon": {"wish": "People knock, I gather. I have no knuckles.",
 		"thanks": "I have rung it. I was already in. Sorry."},
-	"pylon_engineer": {"wish": "That pole's bald. Not my business.", "thanks": "Didn't ask for it. Don't move it."},
+	"pylon_engineer": {"model": "res://assets/models/camp/needle_cap.glb", "map": "park_crown", "at": Vector2(9.0, -512.0), "stands": true,
+		"yard": {"at": Vector2(8.0, -12.0), "yaw": 0.0}, "does": "spin",
+		"wish": "That pole's bald. Not my business.", "thanks": "Didn't ask for it. Don't move it."},
 	"line_splicer": {"wish": "Never wanted a coat peg. My blanket likes the floor.",
 		"thanks": "Never asked for that. Is it staying up."},
 }

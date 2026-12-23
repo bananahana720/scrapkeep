@@ -8,11 +8,14 @@ extends SceneTree
 #   - a run that is won has it in the yard, after one that is lost it is back on its post;
 #   - the wish is said once and then every third visit, the thanks count once they are spoken;
 #   - an old profile, a broken row in a profile or a row with a part missing breaks nothing;
-#   - with the game's own rows Camp and all six parks stay silent as long as no thing is made.
-# The parks are run at 90 and at 120 Hz.
+#   - with the game's own rows one thing waits, in its own park and nowhere else, and nobody else in Camp wishes;
+#   - each of them stands clear in its own place there, the hook finds it, and it costs no speed;
+#   - one that sits on a pole turns, and whirls when the ball rolls by.
+# The parks are run at 90 and at 120 Hz, with a thing that hangs from an arm and with one that sits on a pole.
 #
 #   --plant-wish-won-lost   the won run ends as a lost one
 #   --plant-wish-lost-won   the lost run ends as a won one
+#   --plant-wish-still     the thing on the pole does not notice the ball
 #   --plant-wish-drags      the game itself slows the ball as it takes the thing (wish_thing.gd is changed before it loads)
 
 const T := preload("res://tests/support/t.gd")
@@ -34,14 +37,19 @@ const AT := Vector2(-60.0, -560.0)
 const YARD := Vector2(10.5, 22.0)
 const ROW := {"model": "res://assets/models/world_one/flume_pump_whistle_lod60.glb", "map": "park_dam", "at": AT,
 	"yard": {"at": YARD, "yaw": 90.0}, "does": "whistle", "wish": "It used to have a voice.", "thanks": "There it is."}
+const ON_TOP := "pylon_engineer"
 const PATH := "user://camp_wish_test/profile.json"
 const ROLL := 20.0
 const AHEAD_M := 45.0
+const CLEAR_M := 2.6
 
 var _t := T.new("camp_wish_test")
 var _game
 var _thing
 var _at := AT
+# The pilot whose thing is looked at, and its row.
+var _who := WHO
+var _row: Dictionary = ROW
 
 
 func _initialize() -> void:
@@ -53,7 +61,9 @@ func _initialize() -> void:
 
 func _run() -> void:
 	if T.plant_active("--plant-wish-drags"):
-		_plant_drag()
+		_plant(WishThing, "func _take() -> void:\n", "\tctx.player.reset_to(ctx.player.shown_position(), ctx.player.state.velocity * 0.7)\n")
+	if T.plant_active("--plant-wish-still"):
+		_plant(CampWish, "func _spin(_id: String) -> void:\n", "\treturn\n")
 	_table()
 	_view()
 	Wishes.use()
@@ -66,35 +76,35 @@ func _run() -> void:
 	_game.ctx.calm = true
 	_game.screens.prologue_enabled = false
 	_thing = _game.world.wish
-	await _silent()
+	await _own_rows()
 	for hz in [90, 120]:
 		Engine.physics_ticks_per_second = hz
-		await _season()
+		for id: String in [WHO, ON_TOP]:
+			_who = id
+			_row = ROW if id == WHO else Wishes.ROWS[id]
+			await _season()
 	Engine.physics_ticks_per_second = 90
 	_end()
 
 
-# A fault in the game's own code: taking the thing costs speed.
-func _plant_drag() -> void:
-	var script: GDScript = WishThing
-	var head := "func _take() -> void:\n"
-	_t.check("the plant finds its place", script.source_code.contains(head))
-	script.source_code = script.source_code.replace(head, head + "\tctx.player.reset_to(ctx.player.shown_position(), ctx.player.state.velocity * 0.7)\n")
-	script.reload()
+# A fault in the game's own code, as the first thing a function does.
+func _plant(what: GDScript, head: String, fault: String) -> void:
+	_t.check("the plant finds its place", what.source_code.contains(head))
+	what.source_code = what.source_code.replace(head, head + fault)
+	what.reload()
 
 
 # The game's own rows, with every pilot free.
-func _silent() -> void:
+func _own_rows() -> void:
 	var profile = _game.ctx.profile
 	for id: String in Wishes.ROWS:
 		profile.unlock_pilot(id)
-	if not Wishes.ids().is_empty():
-		return
-	await _start()
-	for stage in range(1, StageDefs.COUNT + 1):
-		_game.flow.enter_stage(stage, Vector3.ZERO, false)
-		await _frames(2)
-		_t.check("nothing waits in the park of stage %d" % stage, _thing.waits_at() == null and _thing.get_child_count() == 0)
+	var first := Wishes.open(profile)
+	while Wishes.open(profile) != "":
+		_who = Wishes.open(profile)
+		await _own_place()
+		Wishes.bring_home(profile, _who)
+	profile.camp_set(Wishes.KEY, {})
 	_game.flow.show_title()
 	await _frames(2)
 	var hub = _game.camp_hub
@@ -103,14 +113,41 @@ func _silent() -> void:
 	hub.pilot_quipped.connect(hear)
 	hub.enter_walk()
 	await _frames(3)
-	_t.eq("no post stands in the yard", hub.root.get_node("Wishes").posts(), {})
+	_t.eq("one post stands in the yard, and it is empty", hub.root.get_node("Wishes").posts(), {first: false} if first != "" else {})
 	for id: String in hub.crew_standing():
 		await _beside(id)
 	hub.pilot_quipped.disconnect(hear)
-	_t.check("nobody wishes and nobody thanks", not said.any(func(row_id): return row_id.begins_with("wish_") or row_id.begins_with("thanks_")), str(said))
-	_t.eq("and nothing is written down", profile.camp_get(Wishes.KEY, {}), {})
+	var odd := said.filter(func(row_id): return (row_id.begins_with("wish_") and row_id != "wish_" + first) or row_id.begins_with("thanks_"))
+	_t.eq("nobody else wishes and nobody thanks", odd, [])
 	hub.leave_walk()
+	profile.camp_set(Wishes.KEY, {})
 	await _frames(2)
+
+
+# A thing in the place its row gives it, and in no other park.
+func _own_place() -> void:
+	var row := Wishes.row(_who)
+	await _start()
+	for stage in range(1, StageDefs.COUNT + 1):
+		_game.flow.enter_stage(stage, Vector3.ZERO, false)
+		await _frames(2)
+		var here: bool = String(_game.ctx.terrain.map().park.get("map", "")) == row["map"]
+		_t.check("%s: %s in the park of stage %d" % [_who, "it waits" if here else "nothing waits", stage], (_thing.waits_at() != null) == here)
+		if not here or _thing.waits_at() == null:
+			continue
+		var waits: Vector3 = _thing.waits_at()
+		_t.near("where its row says", Vector2(waits.x, waits.z).distance_to(row["at"]), 0.0, 0.1)
+		var room := PhysicsShapeQueryParameters3D.new()
+		room.shape = SphereShape3D.new()
+		room.shape.radius = CLEAR_M
+		room.transform.origin = waits + Vector3.UP * (CLEAR_M + 1.2)
+		var close: Array = _game.get_world_3d().direct_space_state.intersect_shape(room).filter(func(hit): return hit.collider.name != "Bite")
+		_t.check("with open air round it", close.is_empty(), str(close.map(func(hit): return hit.collider.get_path())))
+		_reach(_thing.hook_at())
+		var with: float = await _roll_into(waits)
+		_t.eq("rolling into it takes it", Wishes.carried(_game.run), _who)
+		_t.near("at no cost in speed", with, await _roll_into(waits), 0.3)
+		Wishes.carry(_game.run, "")
 
 
 func _beside(id: String) -> void:
@@ -129,9 +166,10 @@ func _season() -> void:
 	var from: Vector3 = _game.ctx.terrain.spawn_point(1)
 	var ahead: Vector3 = _game.ctx.terrain.entry_heading(1) * AHEAD_M
 	_at = Vector2(from.x + ahead.x, from.z + ahead.z)
-	Wishes.use({WHO: ROW.merged({"map": String(_game.ctx.terrain.map().park["map"]), "at": _at}, true)})
+	Wishes.use({_who: _row.merged({"map": String(_game.ctx.terrain.map().park["map"]), "at": _at}, true)})
 	for visit in 5:
-		await _camp(false, ROW.wish if visit % 3 == 0 else "", visit % 3 != 0)
+		await _camp(false, _row.wish if visit % 3 == 0 else "", visit % 3 != 0)
+	await _at_the_gate()
 	await _start()
 	var waits: Variant = _thing.waits_at()
 	if not _t.check("the thing waits in the park", waits != null):
@@ -139,19 +177,19 @@ func _season() -> void:
 	_t.near("where its row says", Vector2(waits.x, waits.z).distance_to(_at), 0.0, 0.1)
 	_reach(_thing.hook_at())
 	var with: float = await _roll_into(waits)
-	_t.eq("rolling into its post takes it", Wishes.carried(_game.run), WHO)
+	_t.eq("rolling into its post takes it", Wishes.carried(_game.run), _who)
 	_t.check("and nothing waits there any more", _thing.waits_at() == null)
 	_t.check("nor can the empty post be hooked", not _thing.has_node("Bite"))
 	_t.near("and costs the ball no speed", with, await _roll_into(waits), 0.3)
 	await _on_the_ball()
 	_game.flow.enter_stage(1, Vector3.ZERO, true)
 	await _frames(3)
-	_t.check("after a retry it is still on the ball, and not on its post too", Wishes.carried(_game.run) == WHO and _thing.waits_at() == null)
+	_t.check("after a retry it is still on the ball, and not on its post too", Wishes.carried(_game.run) == _who and _thing.waits_at() == null)
 
 	_game.flow.end_run_summary(T.plant_active("--plant-wish-lost-won"))
 	await _frames(3)
 	_t.eq("off the course nothing hangs on the ball", _hung(), "")
-	_t.check("a lost run brings nothing home", not Wishes.is_home(profile, WHO))
+	_t.check("a lost run brings nothing home", not Wishes.is_home(profile, _who))
 	await _start()
 	waits = _thing.waits_at()
 	_t.check("the next run finds it on its post again", waits != null and Vector2(waits.x, waits.z).distance_to(_at) < 0.1, str(waits))
@@ -165,29 +203,74 @@ func _season() -> void:
 		for i in 3:
 			await physics_frame
 		_t.check("and then the post is nothing to hook", not _thing.has_node("Bite"))
-	_t.eq("hooking takes it", Wishes.carried(_game.run), WHO)
+	_t.eq("hooking takes it", Wishes.carried(_game.run), _who)
 	_game.flow.end_run_summary(not T.plant_active("--plant-wish-won-lost"))
 	await _frames(3)
-	_t.check("a won run brings it home", Wishes.is_home(profile, WHO))
+	_t.check("a won run brings it home", Wishes.is_home(profile, _who))
 	_t.eq("and off the ball", _hung(), "")
 	await _walk_past()
-	_t.check("thanks nobody heard are not said yet", not Wishes.thanked(profile, WHO))
-	await _camp(true, ROW.thanks)
-	_t.check("once spoken they are", Wishes.thanked(profile, WHO))
-	_t.eq("two walks after one run are one morning", Wishes.mornings(profile, WHO), 1)
+	_t.check("thanks nobody heard are not said yet", not Wishes.thanked(profile, _who))
+	await _camp(true, _row.thanks)
+	if WishThing.stands(_who):
+		await _whirls()
+	_t.check("once spoken they are", Wishes.thanked(profile, _who))
+	_t.eq("two walks after one run are one morning", Wishes.mornings(profile, _who), 1)
 	await _start()
 	_t.check("what is home waits nowhere", _thing.waits_at() == null and Wishes.carried(_game.run) == "")
 	_game.flow.end_run_summary(false)
 	await _walk_past()
-	_t.eq("the next run brings the next morning", Wishes.mornings(profile, WHO), 2)
-	Wishes.bring_home(profile, WHO)
-	_t.check("home twice is home once", Wishes.mornings(profile, WHO) == 2 and Wishes.thanked(profile, WHO))
-	Wishes.use({WHO: ROW.merged({"thanks": ""}, true)})
+	_t.eq("the next run brings the next morning", Wishes.mornings(profile, _who), 2)
+	Wishes.bring_home(profile, _who)
+	_t.check("home twice is home once", Wishes.mornings(profile, _who) == 2 and Wishes.thanked(profile, _who))
+	Wishes.use({_who: _row.merged({"thanks": ""}, true)})
 	profile.camp_set(Wishes.KEY, {})
-	Wishes.bring_home(profile, WHO)
+	Wishes.bring_home(profile, _who)
 	await _camp(true, "")
-	_t.check("whoever has no thanks to say is done with it", Wishes.thanked(profile, WHO))
+	_t.check("whoever has no thanks to say is done with it", Wishes.thanked(profile, _who))
 	Wishes.use()
+
+
+# The pilot who wishes is the one who flies next, so nobody says it, and still its post stands empty.
+func _at_the_gate() -> void:
+	await _start(_who)
+	_game.flow.end_run_summary(false)
+	_game.flow.show_title()
+	await _frames(2)
+	var hub = _game.camp_hub
+	hub.enter_walk()
+	await _frames(3)
+	_t.check("the pilot at the gate is not at the table", not _who in hub.crew_standing(), str(hub.crew_standing()))
+	_t.eq("and the empty post stands all the same", hub.root.get_node("Wishes").posts(), {_who: false})
+	hub.leave_walk()
+	await _frames(2)
+
+
+# How far the thing turns in ten frames, with the ball far off and then beside it.
+func _whirls() -> void:
+	var hub = _game.camp_hub
+	_game.flow.show_title()
+	await _frames(2)
+	hub.enter_walk()
+	await _frames(3)
+	var post: Node3D = hub.root.get_node("Wishes").post_of(_who)
+	var far := await _turned(post, Vector3(0.0, 1.2, 30.0))
+	var near := await _turned(post, Vector3(0.0, 1.2, 3.0))
+	_t.check("it turns by itself", far > 0.01, "%.3f" % far)
+	_t.check("and whirls when the ball rolls by", near > far * 2.5, "%.3f, %.3f by itself" % [near, far])
+	hub.leave_walk()
+	await _frames(2)
+
+
+func _turned(post: Node3D, off: Vector3) -> float:
+	var thing: Node3D = post.get_node("Thing")
+	var sum := 0.0
+	for i in 12:
+		_game.camp_hub.ball.reset_to(post.global_position + off)
+		var before := thing.rotation.y
+		await process_frame
+		if i >= 2:
+			sum += absf(angle_difference(before, thing.rotation.y))
+	return sum
 
 
 func _walk_past() -> void:
@@ -288,11 +371,13 @@ func _state_of(doc: Dictionary) -> String:
 	return doc["camp"][Wishes.KEY]["b"]["state"]
 
 
-func _start() -> void:
+# With `flies` at the controls, or else anybody but the pilot whose thing is looked at: whoever flew last sits at the gate.
+func _start(flies := "") -> void:
 	if _game.flow.state != _game.flow.TITLE:
 		_game.flow.show_title()
 	_game.flow.press_start()
-	_game.flow.choose_class(0)
+	var pilots: Array = _game.flow.classes.map(func(def): return String(def.id))
+	_game.flow.choose_class(pilots.find(flies) if flies != "" else 1 if pilots[0] == _who else 0)
 	await _frames(4)
 
 
@@ -315,7 +400,7 @@ func _roll_into(waits: Vector3) -> float:
 func _on_the_ball() -> void:
 	await _frames(3)
 	var seen: Array = _game.find_children(CarriedThing.NODE, "", true, false)
-	if not _t.check("it hangs on the ball", seen.size() == 1 and seen[0].shown() == WHO and seen[0].has_node("Thing"), str(seen)):
+	if not _t.check("it hangs on the ball", seen.size() == 1 and seen[0].shown() == _who and seen[0].has_node("Thing"), str(seen)):
 		return
 	var hung = seen[0]
 	var box := AABB(CarriedThing.HOOK - Vector3(0.22, 0.48, 0.21), CarriedThing.ROOM).grow(0.01)
@@ -330,7 +415,7 @@ func _on_the_ball() -> void:
 	_t.check("it swings when the ball is pulled about", most > 0.05, "%.3f" % most)
 	_game.run.damage(5.0, "test")
 	await _frames(2)
-	_t.eq("a hit does not take it off", Wishes.carried(_game.run), WHO)
+	_t.eq("a hit does not take it off", Wishes.carried(_game.run), _who)
 
 
 # `other`: whatever else its pilot says on this visit is all right.
@@ -342,8 +427,8 @@ func _camp(home: bool, words: String, other := false) -> void:
 	hub.enter_walk()
 	await _frames(3)
 	var wish = hub.root.get_node("Wishes")
-	_t.eq("the post in the yard stands %s" % ("with the thing on it" if home else "empty"), wish.posts(), {WHO: home})
-	var voice := String(LoreRows.camp_quip(WHO)["speaker"])
+	_t.eq("the post in the yard stands %s" % ("with the thing on it" if home else "empty"), wish.posts(), {_who: home})
+	var voice := String(LoreRows.camp_quip(_who)["speaker"])
 	var said := []
 	var hear := func(speaker: String, row_id: String, line: String):
 		if speaker == voice:
@@ -351,12 +436,12 @@ func _camp(home: bool, words: String, other := false) -> void:
 	hub.pilot_quipped.connect(hear)
 	# Whoever spoke on the walk before may still have to finish.
 	for i in 8:
-		await _beside(WHO)
+		await _beside(_who)
 		if not said.is_empty():
 			break
 	hub.pilot_quipped.disconnect(hear)
 	if other:
-		_t.check("the wish is not said on this visit", not said.is_empty() and said[0][0] != "wish_" + WHO, str(said))
+		_t.check("the wish is not said on this visit", not said.is_empty() and said[0][0] != "wish_" + _who, str(said))
 	elif words == "":
 		_t.eq("without a line its pilot is silent, with no empty bubble", said, [])
 	else:

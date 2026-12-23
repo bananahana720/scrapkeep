@@ -19,6 +19,12 @@ const SWAY := 0.16
 const SWAY_HZ := 0.45
 # On its post it is larger than on the ball, so that it can be told from afar.
 const ROOM := Vector3(1.0, 1.1, 1.0)
+# One that sits on a bare pole has the open air round it, and slips over the pole's end.
+const ROOM_ON_TOP := Vector3(1.3, 1.6, 1.3)
+const SLIP_M := 0.2
+# The wind turns it: radians a second, and how much that comes and goes.
+const BREEZE := 1.7
+const GUST := 0.9
 const TOUCH_M := 2.1
 const TOUCH_HIGH_M := 5.0
 const HOOK_M := 2.2
@@ -30,6 +36,7 @@ var _id := ""
 var _map := ""
 var _stand: Node3D
 var _bite: StaticBody3D
+var _at_middle := Vector3.ZERO
 var _clock := 0.0
 
 
@@ -41,14 +48,27 @@ func setup(ctx_ref) -> void:
 	ctx.events.run_ended.connect(func(won: bool): Wishes.run_over(ctx, won))
 
 
-# A post with an arm and a hook at its end, foot at `at`.
-static func post(parent: Node3D, at: Transform3D) -> Node3D:
+# A post with an arm and a hook at its end, foot at `at`, or a bare pole for what sits on top.
+static func post(parent: Node3D, at: Transform3D, id: String) -> Node3D:
 	var kit := Kit.new()
+	if stands(id):
+		kit.rod(Vector3.ZERO, Vector3.UP * POST_M, 0.125, "timber", 10, 0.09)
+		kit.rod(Vector3.UP * (POST_M - 0.42), Vector3.UP * (POST_M - 0.30), 0.112, "iron")
+		kit.rod(Vector3.UP * POST_M, Vector3.UP * (POST_M + 0.14), 0.045, "worn")
+		return kit.finish(parent, "WishPost", at)
 	kit.rod(Vector3.ZERO, Vector3.UP * POST_M, 0.07, "timber")
 	kit.rod(Vector3(0.0, POST_M - 0.12, 0.0), Vector3(ARM_M, POST_M - 0.12, 0.0), 0.035, "iron")
 	kit.rod(Vector3(0.0, POST_M - 0.62, 0.0), Vector3(ARM_M * 0.62, POST_M - 0.14, 0.0), 0.025, "iron")
 	kit.rod(Vector3(ARM_M, POST_M - 0.1, 0.0), Vector3(ARM_M, HANG_M, 0.0), 0.02, "iron")
 	return kit.finish(parent, "WishPost", at)
+
+
+static func stands(id: String) -> bool:
+	return bool(Wishes.row(id).get("stands", false))
+
+
+static func breeze(clock: float) -> float:
+	return BREEZE + GUST * sin(clock * 0.8) * sin(clock * 0.31 + 1.0)
 
 
 # The thing of a wish, hung from its top at the origin and no larger than `room`, with nothing in it that the ball or
@@ -61,6 +81,7 @@ static func view(id: String, room: Vector3) -> Node3D:
 		return null
 	var model := scene.instantiate() as Node3D
 	_disarm(model)
+	Kit.dress(model)
 	var box := AABB()
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var at := Transform3D.IDENTITY
@@ -76,6 +97,7 @@ static func view(id: String, room: Vector3) -> Node3D:
 	model.transform = Transform3D(Basis.from_scale(Vector3.ONE * scaled), -top * scaled)
 	var holder := Node3D.new()
 	holder.name = "Thing"
+	holder.set_meta("high", box.size.y * scaled)
 	holder.add_child(model)
 	return holder
 
@@ -91,11 +113,11 @@ static func _disarm(model: Node3D) -> void:
 			shape.free()
 
 
-# Hangs the thing on a post made above.
-static func hang(on: Node3D, id: String, room := ROOM) -> Node3D:
-	var thing := view(id, room)
+# Puts the thing on a post made above.
+static func hang(on: Node3D, id: String) -> Node3D:
+	var thing := view(id, ROOM_ON_TOP if stands(id) else ROOM)
 	if thing != null:
-		thing.position = Vector3(ARM_M, HANG_M, 0.0)
+		thing.position = Vector3.UP * (POST_M - SLIP_M + float(thing.get_meta("high"))) if stands(id) else Vector3(ARM_M, HANG_M, 0.0)
 		on.add_child(thing)
 	return thing
 
@@ -107,7 +129,7 @@ func waits_at() -> Variant:
 
 # The middle of the thing on its post, where the hook takes it.
 func hook_at() -> Vector3:
-	return _stand.to_global(Vector3(ARM_M, HANG_M - ROOM.y * 0.5, 0.0))
+	return _stand.to_global(_at_middle)
 
 
 func _enter() -> void:
@@ -124,10 +146,12 @@ func _enter() -> void:
 	if _map == "" or waits.get("map", "") != _map:
 		return
 	var at: Vector3 = ctx.terrain.drop_point(waits.at.x, waits.at.y, 0.0)
-	_stand = post(self, Transform3D(Basis.from_scale(Vector3.ONE * TALL), at))
-	if hang(_stand, waits.id) == null:
+	_stand = post(self, Transform3D(Basis.from_scale(Vector3.ONE * TALL), at), waits.id)
+	var thing := hang(_stand, waits.id)
+	if thing == null:
 		_stand.queue_free()
 		return
+	_at_middle = thing.position - Vector3.UP * float(thing.get_meta("high")) * 0.5
 	_add_bite()
 	_id = waits.id
 
@@ -151,7 +175,11 @@ func _process(delta: float) -> void:
 	if _id == "" or MotionPrefs.reduced_motion:
 		return
 	_clock += delta
-	(_stand.get_node("Thing") as Node3D).rotation = Vector3(SWAY * 0.6 * sin(_clock * TAU * SWAY_HZ * 0.7), 0.0, SWAY * sin(_clock * TAU * SWAY_HZ))
+	var thing := _stand.get_node("Thing") as Node3D
+	if stands(_id):
+		thing.rotate_y(breeze(_clock) * delta)
+		return
+	thing.rotation = Vector3(SWAY * 0.6 * sin(_clock * TAU * SWAY_HZ * 0.7), 0.0, SWAY * sin(_clock * TAU * SWAY_HZ))
 
 
 func _physics_process(_delta: float) -> void:

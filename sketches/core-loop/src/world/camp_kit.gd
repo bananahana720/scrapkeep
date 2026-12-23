@@ -24,6 +24,7 @@ const MATERIALS := {
 	"canvas": ["nb3_w3_sailcloth_canopy", 3.4, Color(0.52, 0.41, 0.28), 0.0, 1.0, true],
 	"leather": ["nb3_w3_sailcloth_canopy", 1.1, Color(0.26, 0.145, 0.08), 0.0, 0.75, true],
 	"denim": ["nb3_w3_sailcloth_canopy", 0.9, Color(0.17, 0.205, 0.26), 0.0, 1.0, true],
+	"copper": ["w3_cast_bronze", 1.2, Color(1.52, 1.40, 1.52), 0.55, 0.7],
 	"brass": ["w3_cast_bronze", 1.2, Color(1.1, 0.95, 0.70), 0.8, 0.8],
 }
 const GLOW := {"bulb": [Color("ffb45e"), 14.0], "lamp": [Color("ffe0ae"), 16.0], "dish": [Color("ffa045"), 1.5], "window": [Color("ff8a34"), 1.15], "ember": [Color("ff5a1c"), 3.0]}
@@ -41,6 +42,16 @@ static func material(key: String) -> Material:
 	made.resource_name = "camp_" + key
 	_cache[key] = made
 	return made
+
+
+# Gives a model its surfaces: a slot named camp_iron gets "iron", and so on. Other slots keep their own.
+static func dress(model: Node) -> void:
+	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i in view.mesh.get_surface_count():
+			var own := view.mesh.surface_get_material(i)
+			var key := String(own.resource_name).trim_prefix("camp_") if own != null else ""
+			if own != null and own.resource_name.begins_with("camp_") and (MATERIALS.has(key) or GLOW.has(key)):
+				view.set_surface_override_material(i, material(key))
 
 
 static func _glowing(row: Array) -> Material:
