@@ -257,6 +257,9 @@ class Piece:
         row = self.row
         if z < self.back or abs(x) > row["half"]:
             return None
+        # The hill's low end closes over these: single tops came through it and seemed to hang there.
+        if "twin" not in row and x < -6.9 and z < -0.9:
+            return None
         crest = self.crest(x)
         swell = self.swell(x) + 0.25 * wave(x, 2.0, 8, 1.4)
         depth = self.front(x) + swell - z + rng.uniform(-0.45, 0.3)
