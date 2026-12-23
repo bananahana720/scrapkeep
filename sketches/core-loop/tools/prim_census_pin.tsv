@@ -116,3 +116,27 @@ roll_glass.gd	SphereMesh	Juice/MeshInstance3D/RollGlass	code	-	transparent coati
 roll_track.gd	BoxMesh	Node3D/PresentationFx/RollTrack	code	-	projection volumes stamp the short-lived track behind the ball
 arena.gd	TorusMesh	Node3D/SlagBowl/PressureWave	code	-	FurnacePressure previews the expanding shock wave with a brass ring
 game.gd	QuadMesh	Node3D/PresentationFx/MeshInstance3D	code	-	contact flash and combination marks use flat impact cards
+stoplogs.gd	PlaneMesh	World/Stoplogs_headrace_stoplogs/Pond	code	-	the headrace pond: water
+far_land.gd	PlaneMesh	Stage/FarLand/Lake	code	-	the far lake: water
+far_land.gd	BoxMesh	Stage/FarLand/Sky	code	-	the sky: a box the sky shader paints on
+flora.gd	QuadMesh	Stage/Flora/Drift	code	-	leaves falling from the crowns: an effect
+arena.gd	CylinderMesh	SlagBowl/WaterVent/DarkWaterPool	code	-	the water in a quench vent
+flume_flood.gd	PlaneMesh	Flood/Node3D/Bore	code	-	the flood's wave front: water
+flume_flood.gd	PlaneMesh	Flood/Node3D/Steam	code	-	steam off the flood
+flume_flood.gd	PlaneMesh	FlumePump/Flood/Basin	code	-	the flood's basin: water
+flume_pump.gd	PlaneMesh	CharacterBody3D/FlumePump/Danger	code	-	warning painted on the ground by its shader
+flume_pump.gd	TorusMesh	CharacterBody3D/FlumePump/Pool	code	-	the pump's glowing ring
+flume_pump.gd	PlaneMesh	FlumePump/Pool/MeshInstance3D	code	-	the light spilled inside the pump's ring
+fabricators.gd	TorusMesh	Fabricators/Node3D/InnerAura	code	-	the glow inside a forge ring; the ring is a model
+fabricators.gd	TorusMesh	Fabricators/Ring_dear/InnerAura	code	-	the glow inside a forge ring; the ring is a model
+fabricators.gd	TorusMesh	Fabricators/Ring_line/InnerAura	code	-	the glow inside a forge ring; the ring is a model
+fabricators.gd	TorusMesh	Fabricators/Ring_repair/InnerAura	code	-	the glow inside a forge ring; the ring is a model
+grapple_mark.gd	QuadMesh	GrappleSockets/FieldSocket/Glow	code	-	the glow round a grapple socket
+grapple_mark.gd	SphereMesh	GrappleSockets/FieldSocket/Light	code	-	the point of light on a grapple socket
+counterweight_rescue.gd	SphereMesh	Cage/pit_kest_cage/MeshInstance3D	code	-	the glow round the cage's lamp; the cage is a model
+cracked_cache.gd	CapsuleMesh	Interact/risk_flume_wasteway/CacheRimGlow	code	-	the glow along the cache's rim
+requisition.gd	QuadMesh	fd_furnace_mouth/fd_furnace_mouth/CrashEmber	code	-	furnace fire seen through the gap a plate left
+dam_winch.gd	BoxMesh	Node3D/dw_gate_leaf/MeshInstance3D	code	-	lit tally marks on a gate leaf; the leaf is a model
+dam_winch.gd	BoxMesh	Node3D/Node3D/MeshInstance3D	code	-	the same lit tally marks on a leaf the engine named itself
+brindle_works.gd	BoxMesh	RiverWorks/Quench/Chevron_	code	-	painted arrows flat on a water feed pipe: a mark
+brindle_works.gd	BoxMesh	RiverWorks/Quench/Chevron_-	code	-	painted arrows flat on a water feed pipe: a mark
