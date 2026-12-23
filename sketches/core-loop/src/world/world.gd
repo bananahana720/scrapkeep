@@ -40,10 +40,13 @@ const CrownWorks := preload("res://src/world/crown_works.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
 const DominoRun := preload("res://src/world/domino_run.gd")
+const FenderRows := preload("res://src/world/fender_rows.gd")
+const FenderRun := preload("res://src/world/fender_run.gd")
+const SceneSet := preload("res://src/world/scene_set.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
-const PitBlast := preload("res://src/world/pit_blast.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
+const PitBlast := preload("res://src/world/pit_blast.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
 const SmashKits := preload("res://src/world/smash_kits.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -124,6 +127,7 @@ var swap_log: Array[Dictionary] = []
 var breach
 var neutral_works: Node3D
 var domino_runs: Array[DominoRun] = []
+var fender_run: FenderRun
 var _set_pieces: Array[Node3D] = []
 var blasts: PitBlast
 var _blasted := {}
@@ -486,11 +490,11 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 		_fallen.clear()
 		_blasted.clear()
 	_host_falls(map, stage)
-	_host_blasts(map)
 	# The pressure of a park grows with the time spent in it, and leaving does not take it back.
 	var clocks: Variant = ctx.given.kept(CLOCKS)
 	if clocks is Dictionary:
 		director.stage_time = maxf(0.0, float(clocks.get("director", 0.0)))
+	_host_blasts(map)
 	flood.cycle = events.flood
 	var basin: Dictionary = map.basin
 	if not basin.is_empty():
@@ -892,11 +896,25 @@ func _host_set_pieces(stage: int, map) -> void:
 	for row in park.get("domino_rows", []):
 		var run := DominoRun.new()
 		ctx.root.add_child(run)
-		run.setup(ctx, row, ground, dress)
+		run.setup(ctx, row, ground, presentation.w1_riding if dress.is_valid() else dress)
 		if dress.is_valid():
 			presentation.dress_world_rock(run)
 		domino_runs.append(run)
 		_set_pieces.append(run)
+	var fenders := FenderRows.of(String(park.get("map", "")))
+	if not fenders.is_empty():
+		fender_run = FenderRun.new()
+		ctx.root.add_child(fender_run)
+		fender_run.setup(ctx, fenders, ground, dress)
+		_set_pieces.append(fender_run)
+	# Only to look at, so a run without a picture leaves them out.
+	if ParkTerrain.draw_regions:
+		for row in SceneSet.rows_of(String(park.get("map", ""))):
+			var place := SceneSet.new()
+			ctx.root.add_child(place)
+			place.setup(row, {"player": ctx.player, "ground": ground, "gravity": ctx.tuning.f("gravity"),
+				"dust": _ensure_destructibles(map).raise_dust, "sfx": _park_sfx})
+			_set_pieces.append(place)
 
 
 func _release_set_pieces() -> void:
@@ -906,6 +924,7 @@ func _release_set_pieces() -> void:
 			piece.queue_free()
 	_set_pieces.clear()
 	domino_runs.clear()
+	fender_run = null
 
 
 # The faces a player can blast. One that is down stays down until the stage is left for good.

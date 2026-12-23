@@ -64,7 +64,7 @@ const DROP_MAX_M := 14.0
 # "park/row": who puts it right. A start nobody can meet yet stands here, and comes off once it is met.
 const UNMET := {}
 # "park/stand": who puts it right. A stand a cable's rider meets today, held to the same rule as UNMET.
-const ON_A_CABLE := {"park_pit/survival:copper_bench_yard": "the Pit"}
+const ON_A_CABLE := {}
 
 const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3}
 const ZONE_OF := {"park_dam": "1-1", "park_flume": "1-2", "park_pit": "2-1", "park_sinkhole": "2-2", "park_islands": "3-1", "park_crown": "3-2"}

@@ -14,6 +14,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const Objectives := preload("res://src/core/objectives.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const T := preload("res://tests/support/t.gd")
@@ -203,7 +204,7 @@ func _check_sightline() -> void:
 	hud.clear_toasts()
 	hud.confirm_kit("Kit taken", Icons.shape("diamond"), Color.WHITE)
 	var kit := await _notice(hud)
-	var diamonds: Rect2 = hud.piece_rects().top[2]
+	var diamonds: Rect2 = hud.piece_rects().top.back()
 	if T.plant_active("--plant-covered-kit"):
 		kit.position = diamonds.get_center()
 	_t.check("the kit clears the plate while the objective is hidden", hud.kit_confirming() and not hud.objective_rect().has_area()
@@ -220,10 +221,10 @@ func _check_sightline() -> void:
 		hud.layout(size)
 		var top: Array = hud.piece_rects().top
 		var goal: Rect2 = top[0]
-		var order: String = hud.objective_reading().id
-		var plate: Rect2 = top[2]
+		var order: String = Objectives.words(hud.objective_reading().id)
+		var plate: Rect2 = top.back()
 		if T.plant_active("--plant-cockpit-order"):
-			order = "shoot_magnets"
+			order = "Shoot magnets, then cockpit"
 		_t.check("%d wide the objective leaves the plate clear and never orders a cockpit shot" % int(size.x), hud.objective_rect().has_area()
-			and order == "break_brindle" and not goal.intersects(plate), "%s %s against %s" % [order, goal, plate])
+			and order == "Swing loads into the furnace" and not goal.intersects(plate), "%s %s against %s" % [order, goal, plate])
 	hud.layout(root.get_visible_rect().size)

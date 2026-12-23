@@ -18,6 +18,7 @@ func run(t) -> void:
 	_adds_up(t)
 	_phases(t)
 	_nudge(t)
+	_window(t)
 	_rates(t)
 
 
@@ -123,6 +124,26 @@ func _nudge(t) -> void:
 	var seen := _run(hoist, Hoist.IDLE_SECONDS + 1.0)
 	t.eq("after twenty quiet seconds it moves by itself, once", seen.map(func(e): return e[0]), [Hoist.NUDGED])
 	t.check("and the player sees it rise", hoist.height > 2.0, "%.2f m" % hoist.height)
+
+
+# The window's clock waits for the ball to move, three seconds after the blow at most.
+func _window(t) -> void:
+	for hz: int in RATES:
+		var still := Hoist.new(2)
+		still.strike(0, SLAM, HEFT)
+		var seen := _run(still, 12.0, hz)
+		var away := Hoist.new(2)
+		away.strike(0, SLAM, HEFT)
+		var opened := _run(away, 1.5, hz)
+		var open: float = away.open_left
+		away.release()
+		var after := _run(away, 9.0, hz)
+		var sank := float(seen.filter(func(e): return e[0] == Hoist.SANK)[0][1])
+		var released := float(after.filter(func(e): return e[0] == Hoist.SANK)[0][1])
+		t.check("a ball that has not moved gets the whole window three seconds after the blow, at %d Hz" % hz,
+			absf(sank - (Hoist.HOLD_MOST + open)) <= 0.05, "shut %.3f s after the blow, window %.2f s" % [sank, open])
+		t.check("a moving ball starts the window at once, at %d Hz" % hz,
+			opened.any(func(e): return e[0] == Hoist.ARRIVED) and absf(released - open) <= 0.05, "shut %.3f s after release" % released)
 
 
 func _rates(t) -> void:

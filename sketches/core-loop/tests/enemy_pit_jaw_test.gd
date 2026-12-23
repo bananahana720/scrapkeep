@@ -45,6 +45,8 @@ func _boot() -> void:
 	var spawn: Vector3 = game.ctx.terrain.spawn_point(1)
 	ball = game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05)
 	game.player.reset_to(ball)
+	# The drop is on a bank: only on the brake does the ball stay where it is put.
+	game.player.source.hold = {"brake_held": true}
 	await _frames(30)
 	ball = game.player.ball_position()
 
@@ -71,6 +73,8 @@ func _bite() -> void:
 		await physics_frame
 		frames += 1
 	t.check("it sets under a ball on the floor", unit.phase == unit.Phase.WARN, "%d frames" % frames)
+	var drift: float = game.player.planar_velocity().length()
+	t.check("and that ball is still", drift < 0.5, "%.2f m/s" % drift)
 	var first: Dictionary = facts[0] if not facts.is_empty() else {}
 	t.eq("first fact row", first.get("row"), "E30")
 	t.eq("telegraph is a floor ring", first.get("geometry", {}).get("form"), "radial")
@@ -78,7 +82,9 @@ func _bite() -> void:
 	while unit.bitten == 0 and frames < 240:
 		await physics_frame
 		frames += 1
-	t.eq("it bit the ball once", unit.bitten, 1)
+	if not t.eq("it bit the ball once", unit.bitten, 1):
+		unit.free()
+		return
 	t.check("and does not hold it", unit.caught == 0, "caught %d" % unit.caught)
 	t.check("the bite stung", hits == 1, "hits %d" % hits)
 	game.events.slammed.emit(unit.telegraph().center, 1.0, 1.0)
@@ -91,6 +97,7 @@ func _bite() -> void:
 # A ball rolling through the jaws is hurt and keeps going: no tick slows or turns it.
 func _through(rate: int, speed: float) -> void:
 	Engine.physics_ticks_per_second = rate
+	game.player.source.hold = {}
 	game.player.reset_to(ball)
 	await _frames(20)
 	var unit = await _spawn(Vector3(0.0, 0.0, 12.0))

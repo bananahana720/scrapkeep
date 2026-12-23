@@ -13,7 +13,8 @@ const RADIUS := 5.0
 const BESIDE := 2.0 * RADIUS + 0.5
 const DROP := 34.0
 const SHOVE := 4.0
-const ROCK := 2.2
+# How high the middle of a load is when it lands.
+const SITS := 0.9
 const REST := 2.5
 const GAP := {Hoist.Phase.SKIP: 6.0, Hoist.Phase.SWARM: 5.0, Hoist.Phase.PROP: 2.75}
 const FACT := "hoist_ore"
@@ -81,7 +82,7 @@ func _mark(at: Vector3, warn: float) -> void:
 	cue.name = "OreWarning"
 	cue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring.add_child(cue)
-	var rock: Node3D = _rig.make_rock(ROCK)
+	var rock: Node3D = _rig.make_load()
 	rock.global_position = Vector3(at.x, up + DROP, at.z)
 	falls.append({"at": Vector3(at.x, up, at.z), "age": 0.0, "warn": warn, "ring": ring, "cue": cue, "rock": rock, "down": false})
 
@@ -90,7 +91,7 @@ func _step_fall(fall: Dictionary, delta: float) -> void:
 	fall["age"] += delta
 	var share := clampf(float(fall["age"]) / fall["warn"], 0.0, 1.0)
 	if is_instance_valid(fall["rock"]):
-		fall["rock"].global_position.y = fall["at"].y + ROCK * 0.4 + DROP * (1.0 - share * share)
+		fall["rock"].global_position.y = fall["at"].y + SITS + DROP * (1.0 - share * share)
 	if is_instance_valid(fall["ring"]):
 		fall["ring"].set_progress(share)
 		fall["cue"].position.y = lerpf(3.0, 1.0, share)

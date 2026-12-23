@@ -170,11 +170,10 @@ const WORKS_ROW_FIELDS := {"id": "s", "kind": ["haul", "track", "spill", "brine"
 const SPILL_FIELDS := {"at": "v2", "up_deg": "n", "wall_m": "n", "notch_m": "n", "wide_m": "n", "cone_m": "n", "bend": "b"}
 const SUNK_FIELDS := {"id": "s", "rect": "a", "drop_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
-# "y" is optional: the foot of a ring that hangs in the air on a glide, instead of standing on the ground.
-const RING_FIELDS := {"id": "s", "kind": ["line", "repair"], "at": "v2", "heading_deg": "n"}
-# A face the player blasts: "at" is the middle of its back edge, "size" how deep, high and wide it is.
-# The slope it leaves is baked under it by park rows of its own.
-const BLAST_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "size": "v3", "post": "v2", "siren_s": "n"}
+# A line is the park's selling rack beside its road, a gift the place of the run's first gift.
+# "always" is optional on a gift: the part one of its three hooks holds for every pilot.
+# "side" is optional on a line: -1 hangs the rack left of the road first, where a current pushes the ball right.
+const RING_FIELDS := {"id": "s", "kind": ["line", "gift"], "at": "v2", "heading_deg": "n"}
 # A park over open sky. sail: every pilot can glide here. net_y: the height of the catch net; land below it is sky,
 # not ground. throw_up and throw_out: how fast the net sends a ball back, up and along its way, in m/s.
 const AIR_FIELDS := {"sail": "b", "net_y": "n", "throw_up": "n", "throw_out": "n"}
@@ -184,7 +183,7 @@ const FALL_FIELDS := {"id": "s", "kind": FALL_KINDS, "at": "v2", "yaw_deg": "n"}
 # Fields a falling load may add: the nest it lands on, the point it lands at, what it opens,
 # how many of its holds must go, a deck's tilt and hinge height, how far logs roll, and for a roof
 # the shared set of timbers it hangs on, where they stand and how high.
-const FALL_OPTIONS := {"falls_on": "s", "lands": "v2", "opens": "s", "needs": "n", "tilt_deg": "n", "y": "n", "roll_m": "n", "leaves_s": "n", "via": "v2",
+const FALL_OPTIONS := {"falls_on": "s", "lands": "v2", "opens": "s", "needs": "n", "tilt_deg": "n", "y": "n", "roll_m": "n", "leaves_s": "n", "via": "v2", "switch": "v2",
 	"group": "s", "posts": "a", "top_m": "n"}
 const APPROACH_FIELDS := {"to": "s", "smoke": "v2"}
 const FAR_CARD_FIELDS := {"at": "v2", "to": "s"}
@@ -381,8 +380,10 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 	if park.has("ring_rows"):
 		_rows(out, park, "ring_rows", RING_FIELDS)
 		for row in park["ring_rows"]:
-			if row is Dictionary and row.has("y") and not (_is_num(row["y"]) and park.has("air")):
-				_add(out, String(row.get("id", "ring_rows")), "ring_height", "a ring hangs in the air only in a park with an air row, at a number y")
+			if row is Dictionary and row.has("always") and not (row.get("kind") == "gift" and row["always"] is String):
+				_add(out, String(row.get("id", "ring_rows")), "ring_always", "only a gift names a part it always holds")
+			if row is Dictionary and row.has("side") and not (row.get("kind") == "line" and (row["side"] is int or row["side"] is float) and absf(row["side"]) == 1.0):
+				_add(out, String(row.get("id", "ring_rows")), "ring_side", "only a line names the side its rack hangs on, 1 or -1")
 	if park.has("trace_rows"):
 		_rows(out, park, "trace_rows", TRACE_FIELDS)
 	if park.has("smash_rows"):
@@ -391,8 +392,6 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_smash_row(out, id, groups[id], rows, homes, rescues)
 	if park.has("air"):
 		_fields(out, "air", park["air"], AIR_FIELDS)
-	if park.has("blast_rows"):
-		_rows(out, park, "blast_rows", BLAST_FIELDS)
 	if park.has("far_rooms"):
 		_fields(out, "park", park, {"far_rooms": "b"})
 	if park.has("fall_rows"):
@@ -1013,6 +1012,8 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 		_add(out, id, "type", "roped %s is no bool" % str(row["roped"]))
 	if row.has("lip_lamps") and not row["lip_lamps"] in LIP_LAMPS:
 		_add(out, id, "enum", "lip_lamps %s is not in its list" % str(row["lip_lamps"]))
+	if row.has("end_lamp") and not (row["end_lamp"] is float and absf(row["end_lamp"]) == 1.0 and row["stamp"] == "ridge"):
+		_add(out, id, "end_lamp", "end_lamp names the end of a ridge, 1 or -1, not %s" % str(row["end_lamp"]))
 	if row.has("clear_view"):
 		if _fields(out, id, row["clear_view"], CLEAR_VIEW_FIELDS) \
 				and (float(row["clear_view"]["depth_m"]) <= 0.0 or float(row["clear_view"]["half_width_m"]) <= 0.0):
@@ -1292,6 +1293,8 @@ static func _fall_rows(out: Array, park: Dictionary, homes: Dictionary) -> void:
 				_add(out, id, "type", "%s %s is not %s" % [key, str(row[key]), FALL_OPTIONS[key]])
 		if row.get("kind") == "rail_cart" and not row.has("roll_m"):
 			_add(out, id, "type", "a rail_cart needs roll_m")
+		if row.has("switch") and not row.has("via"):
+			_add(out, id, "missing", "a switch needs the via where the track forks")
 		if row.has("falls_on") and not homes.has(row["falls_on"]):
 			_add(out, id, "reference", "falls_on %s is no home row" % row["falls_on"])
 		if row.get("kind", "") == "roof_slab":

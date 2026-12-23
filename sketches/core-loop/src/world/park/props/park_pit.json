@@ -2,6 +2,10 @@
  "schema": "scrapkeep-park-props/1",
  "map": "park_pit",
  "kit": "res://assets/models/park/props/pit/manifest.json",
+ "set_rows": [
+  {"id": "shed", "model": "world_two/pit_change_house", "at": [30, -362], "yaw_deg": -136.3},
+  {"id": "face_shelter", "model": "world_two/pit_face_shelter", "at": [-250, 52], "yaw_deg": 180}
+ ],
  "templates": {
   "parked_truck": {
    "story": "A haul truck left standing where its driver heard the whistle, so a step has something of known size on it.",
@@ -2623,11 +2627,10 @@
  },
  "high_ground": {"above_y": -5, "kinds": ["bursage", "cholla", "prickly_pear", "saguaro_bones", "timber_lagging"]},
  "spots": [
-  {"id": "step_1_truck", "template": "parked_truck", "at": [40, -209], "yaw_deg": 112, "near": "fall_ore_1"},
-  {"id": "step_2_hut", "template": "bench_hut", "at": [30, -121], "yaw_deg": 188, "near": "fall_ore_2"},
-  {"id": "step_3_truck", "template": "parked_truck", "at": [-38, -38], "yaw_deg": 75, "near": "fall_ore_3"},
-  {"id": "step_4_hut", "template": "bench_hut", "at": [-44, 46], "yaw_deg": 171, "near": "fall_ore_4"},
-  {"id": "step_5_truck", "template": "parked_truck", "at": [-36, 118], "yaw_deg": 205, "near": "fall_ore_5"},
+  {"id": "step_1_truck", "template": "parked_truck", "at": [-80, -209], "yaw_deg": 112, "near": "fall_ore_1"},
+  {"id": "step_2_hut", "template": "bench_hut", "at": [-66, -129], "yaw_deg": 188, "near": "fall_ore_2"},
+  {"id": "step_3_truck", "template": "parked_truck", "at": [-82, -42], "yaw_deg": 75, "near": "fall_ore_3"},
+  {"id": "step_5_truck", "template": "parked_truck", "at": [64, 154], "yaw_deg": 205, "near": "fall_ore_5"},
   {
    "id": "pit_011",
    "template": "low_scrub",
@@ -2891,20 +2894,14 @@
   {
    "id": "pit_534",
    "template": "low_marker",
-   "at": [
-    -113,
-    77
-   ],
+   "at": [-108, 46],
    "yaw_deg": 104.4,
    "near": "bench4_ore_bin: Bench marker knocked flat, the old bell on its side, lagging"
   },
   {
    "id": "pit_539",
    "template": "low_cores",
-   "at": [
-    -106,
-    162
-   ],
+   "at": [-106, 168],
    "yaw_deg": -75.6,
    "near": "floor_sump: Spilled drill-core trays beside dropped lagging, scrub"
   },
@@ -2942,8 +2939,8 @@
    "id": "pit_706",
    "template": "low_bell_tail",
    "at": [
-    125,
-    36
+    147,
+    50
    ],
    "yaw_deg": 29.7,
    "near": "floor_dive_windrow_1: The fallen shift bell with its rope tail, a sign board"

@@ -19,6 +19,11 @@ const KILL_FORCE := 60.0
 # A slam and the ball's own contact with the plate are one blow when they land this close together.
 const ONE_BLOW := 0.25
 const MISS_REACH := 75.0
+# The window a slam opens starts to run when the ball is moving this fast again.
+const GO_SPEED := 8.0
+# A skip driven this hard raises a skirt of dust this wide round the ball.
+const DUST_THROW := 3.0
+const DUST_REACH := 7.0
 
 const FACTS := {
 	Hoist.STRUCK: "hoist_struck",
@@ -55,11 +60,12 @@ func open(warden) -> void:
 	rig = Rig.new()
 	_world(warden).add_child(rig)
 	var deck: Vector3 = warden.home + Vector3.UP * (Hoist.LEVEL - warden.HALF_HEIGHT)
-	rig.build(deck, bearings, warden.terrain, hoist)
+	rig.build(deck, bearings, warden.terrain, hoist, warden.fleet.ctx.terrain if warden.fleet != null else null)
 	ore = OreFall.new(rig, warden)
 	warden.weight = BALL_WEIGHT_UNDER
 	if warden.fleet != null:
 		SignalLifetime.listen(rig, warden.fleet.events().slammed, _on_slammed.bind(warden))
+		rig.watch(warden.fleet.ctx.camera)
 	SignalLifetime.listen(rig, warden.tree_exiting, _on_warden_gone.bind(warden))
 
 
@@ -74,10 +80,14 @@ func offset(warden, delta: float) -> Vector3:
 func step(warden, delta: float) -> void:
 	_since_blow += delta
 	_read_ball(warden, delta)
+	_hold_window(warden)
 	_show_height(warden)
 	var target = warden.target
 	var away := Vector2(target.ball_position().x - rig.global_position.x, target.ball_position().z - rig.global_position.z).length()
 	_called = _called or away <= CALL_REACH
+	# The fight is on from the moment the job is first said, so no other job arrives in the middle of it.
+	if _called:
+		_wake(warden)
 	ore.step(delta, away <= ENGAGE_REACH, hoist.phase)
 
 
@@ -191,6 +201,30 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 	ore.shake()
 
 
+# A crew that was waiting for the Warden to wake stands down.
+func _wake(warden) -> void:
+	if warden.fleet != null and warden.fleet.ctx.flow != null:
+		warden.fleet.ctx.flow.open_warden_fight()
+
+
+# The Warden stays open while the ball climbs out of its own slam.
+func _hold_window(warden) -> void:
+	if not hoist.is_open() or hoist.hold_left <= 0.0:
+		return
+	var velocity: Vector3 = warden.target.body().linear_velocity
+	if Vector2(velocity.x, velocity.z).length() > GO_SPEED:
+		hoist.release()
+	else:
+		warden.open_guard(hoist.open_left)
+
+
+# The skip's drop is mostly under the ball. The dust is what a player sees of it.
+func _raise_dust(warden, thrown: float) -> void:
+	if thrown >= DUST_THROW and warden.fleet != null and warden.fleet.combat.effects != null:
+		var ball: Vector3 = warden.target.ball_position()
+		warden.fleet.combat.effects.blast(Vector3(ball.x, rig.ground.height(ball.x, ball.z), ball.z), DUST_REACH)
+
+
 # The guard bar is the cage's height, so a player sees every blow count.
 func _show_height(warden) -> void:
 	if hoist.phase < Hoist.Phase.PROP and not warden.staggered():
@@ -209,6 +243,8 @@ func _on_event(warden, event: Dictionary) -> void:
 		Hoist.ARRIVED:
 			arrivals += 1
 			warden.open_guard(event["open"])
+		Hoist.STRUCK:
+			_raise_dust(warden, event["thrown"])
 		Hoist.NUDGED:
 			for perch in perches:
 				if perch != null:
