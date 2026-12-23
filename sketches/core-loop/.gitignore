@@ -28,3 +28,5 @@ assets/music_ace/.gdignore
 # Local evidence (tools write here; the repo-root artifacts/local/ rule does not reach this folder).
 artifacts/local/
 .mcp/
+# Imported as a volume, not as a flat picture.
+!assets/park/crown_spire_marks.webp.import
