@@ -7,12 +7,14 @@ extends SceneTree
 # PLANT --plant-tap-throws -> [a tap stays an empty throw]
 # PLANT --plant-takes-all -> [a target off the line is left alone]
 # PLANT --plant-takes-all -> [nothing but the marked target is taken]
+# PLANT --plant-into-the-sand -> [a look onto the ground ahead sends the hook on over it]
 
 const T := preload("res://tests/support/t.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const Harpoon := preload("res://src/movement/harpoon.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
 const RATES := [60, 90, 120]
@@ -27,6 +29,7 @@ var _player
 var _source := Intent.Scripted.new()
 var _ahead: StaticBody3D
 var _aside: StaticBody3D
+var _floor: StaticBody3D
 var _dry: Array[int] = []
 var _misses := 0
 var _fails: Array[String] = []
@@ -46,6 +49,7 @@ func _run() -> void:
 	_player.source = _source
 	_ahead = _machine(Vector3(0.0, 0.0, -48.0))
 	_aside = _machine(Vector3(14.0, 0.0, -46.0))
+	_floor = _ground()
 	events.line_state_changed.connect(func(state: String, _target, _at, _cause):
 		if state == "dry_fire":
 			_dry.append(_tick)
@@ -93,6 +97,12 @@ func _rate(hz: int) -> void:
 	var renewed := await _press({"again": 0.4})
 	t.check("a new press into nothing starts from the ball", _dry.size() == 1 and absf(float(_dry[0]) / hz - 0.4 - Tuning.EMPTY_THROW_S) <= tick \
 		and renewed.restarted <= tick, "%s: ticks %s, hook %.3f s out after the new press" % [rate, _dry, renewed.restarted])
+	var low := await _press({"look": Vector3(0.0, -0.3, -1.0), "floor": true})
+	var off := rad_to_deg(Vector3.FORWARD.angle_to(low.way))
+	t.check("a look onto the ground ahead sends the hook on over it", low.reach > 40.0 and low.way.y > 0.0 and off < Harpoon.EMPTY_OFF_DEG,
+		"%s: flies %.1f m, %.1f degrees off the way ahead" % [rate, low.reach, off])
+	low = await _press({"look": Vector3(0.0, -0.3, -1.0), "floor": true, "comes": 0.3})
+	t.check("and it still takes what comes into reach ahead", low.body == _ahead, "%s: %s" % [rate, low.body])
 	var wound := await _press({"comes": 0.3, "winding": 0.08})
 	t.check("also when the rope was still being wound up", wound.body == _ahead and _dry.is_empty(), "%s: %s, ticks %s" % [rate, wound.body, _dry])
 
@@ -113,7 +123,8 @@ func _press(plan: Dictionary) -> Dictionary:
 	await physics_frame
 	await physics_frame
 	_player.reset_to(BALL, SPEED)
-	kit.look = Vector3.FORWARD
+	_floor.collision_layer = Augments.WORLD_MASK if plan.has("floor") else 0
+	kit.look = plan.get("look", Vector3.FORWARD).normalized()
 	kit.look_from = BALL + Vector3(0.0, 0.0, 6.0)
 	kit.shown_aim = {}
 	kit.view_aim = {}
@@ -123,7 +134,7 @@ func _press(plan: Dictionary) -> Dictionary:
 	_dry.clear()
 	_misses = 0
 	_fails.clear()
-	var seen := {"body": null, "hooked": -1.0, "jolt": 0.0, "velocity": Vector3.ZERO, "restarted": NEVER}
+	var seen := {"body": null, "hooked": -1.0, "jolt": 0.0, "velocity": Vector3.ZERO, "restarted": NEVER, "way": Vector3.DOWN, "reach": 0.0}
 	var let_go := false
 	var twice := false
 	var before: Vector3 = SPEED
@@ -146,10 +157,16 @@ func _press(plan: Dictionary) -> Dictionary:
 			kit.empty_held = false
 		if T.plant_active("--plant-tap-throws") and kit.empty_age >= 0.0:
 			kit.empty_age = maxf(kit.empty_age, Tuning.HOOK_TAP_S)
+		if T.plant_active("--plant-into-the-sand"):
+			kit.empty_way = kit.look
+			kit.empty_reach = 4.0
 		if T.plant_active("--plant-takes-all"):
 			kit.empty_mark = {}
 			kit.empty_way = _player.ball_position().direction_to(target.global_position)
 		await physics_frame
+		if tick == 1:
+			seen.way = kit.empty_way
+			seen.reach = kit.empty_reach
 		if twice and seen.restarted == NEVER:
 			seen.restarted = kit.empty_age
 		var now: Vector3 = _player.state.velocity
@@ -162,6 +179,19 @@ func _press(plan: Dictionary) -> Dictionary:
 		if seen.body != null and at >= seen.hooked + 0.1:
 			break
 	return seen
+
+
+func _ground() -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(200.0, 2.0, 200.0)
+	body.add_child(shape)
+	body.collision_layer = 0
+	body.collision_mask = 0
+	root.add_child(body)
+	body.global_position = BALL + Vector3.DOWN * 2.2
+	return body
 
 
 func _machine(at: Vector3) -> StaticBody3D:

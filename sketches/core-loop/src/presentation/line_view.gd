@@ -69,8 +69,9 @@ const DRY_DART := 8.0
 const DRY_TIME := 0.25
 const DRY_REACH_AT := 0.08
 const DRY_SAG := 1.6
-# How far an empty throw hangs through on its way home, as a share of its length.
-const EMPTY_HANG := 0.06
+# How high an empty throw's hook comes home over the line it flew out on, as a share of its length. The rope hangs
+# through by a quarter of that, so no part of it dips below that line and into the ground.
+const EMPTY_RISE := 0.06
 const LET_GO_TIME := 0.15
 const BROKE_TIME := 0.3
 const SMASH_FLASH := 0.12
@@ -820,8 +821,8 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 			flight_live = not casting
 	elif way >= 0.0:
 		var home := maxf(0.0, way - 1.0)
-		var hang: float = kit.empty_reach * EMPTY_HANG * sin(PI * home)
-		var tip: Vector3 = ball + kit.empty_way * kit.empty_reach * minf(way, 1.0 - home * home) + Vector3.DOWN * hang
+		var rise: float = kit.empty_reach * EMPTY_RISE * sin(PI * home)
+		var tip: Vector3 = ball + kit.empty_way * kit.empty_reach * minf(way, 1.0 - home * home) + Vector3.UP * rise
 		if not _empty_out or way < _empty_was:
 			cable_solver.trigger_launch()
 			flight_head.set_mode("launch")
@@ -832,7 +833,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		_cable_material.emission_energy_multiplier = 0.0
 		cable_tip = tip
 		cable_solver.step(delta, ball, tip, false)
-		_ribbon_points(mesh, _solve_points(ball, tip, hang, false), cable_radius, _cable_ink)
+		_ribbon_points(mesh, _solve_points(ball, tip, rise * 0.25, false), cable_radius, _cable_ink)
 		show_flight_head = true
 		flight_tip = tip
 		flight_dir = kit.empty_way

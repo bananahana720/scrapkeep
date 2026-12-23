@@ -14,6 +14,10 @@ const SHOWN_S := 0.1
 # place only where it was marked.
 const EMPTY_OFF_DEG := 8.0
 const EMPTY_SAME_M := 1.5
+# Ground cannot be hooked. A look onto ground this near sends the empty throw on over it, this much above it in degrees,
+# or it would end behind the ball, where nobody sees it.
+const EMPTY_GROUND_M := 12.0
+const EMPTY_GROUND_UP_DEG := 4.0
 # A near enemy beats a far one that is a little closer to the aim.
 const NEAR_WEIGHT := 0.5
 # A choice between a hook point and an enemy stays until the aim is this far off it, one between two
@@ -155,10 +159,19 @@ static func throw_empty(kit, tuning, space: PhysicsDirectSpaceState3D, ball: Vec
 	kit.empty_mark = seen.get("beyond", {}) if int(seen.get("state", Augments.AIM_NONE)) == Augments.AIM_NONE else seen
 	var goal: Vector3 = kit.empty_mark.get("point", kit.look_from + kit.look * (kit.look_from.distance_to(ball) + reach))
 	kit.empty_way = ball.direction_to(goal)
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, ball + kit.empty_way * reach, Augments.WORLD_MASK | Augments.ENEMY_MASK))
+	var hit := _first_in_way(space, ball, kit.empty_way, reach)
+	if kit.empty_mark.is_empty() and not hit.is_empty() and hit.normal.y > Augments.WALKABLE_Y and ball.distance_to(hit.position) < EMPTY_GROUND_M:
+		var along: Vector3 = kit.empty_way.slide(hit.normal)
+		if along.length() > 0.1:
+			kit.empty_way = along.normalized().slerp(hit.normal, EMPTY_GROUND_UP_DEG / 90.0)
+			hit = _first_in_way(space, ball, kit.empty_way, reach)
 	kit.empty_reach = reach if hit.is_empty() else ball.distance_to(hit.position)
 	kit.empty_age = 0.0
 	kit.empty_held = held
+
+
+static func _first_in_way(space: PhysicsDirectSpaceState3D, ball: Vector3, way: Vector3, reach: float) -> Dictionary:
+	return space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, ball + way * reach, Augments.WORLD_MASK | Augments.ENEMY_MASK))
 
 
 # Whether what a press would hook now is what the empty throw was meant for.
