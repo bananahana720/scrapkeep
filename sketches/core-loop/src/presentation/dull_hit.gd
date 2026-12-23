@@ -1,0 +1,38 @@
+extends Node
+
+# A heavy blow that changes nothing at all: grey dust where the ball met it and one weak bump, because it did hit
+# something heavy. The dull sound and the mark belong to every deflected hit.
+
+const EventKinds := preload("res://src/core/event_kinds.gd")
+const ImpactLook := preload("res://src/combat/impact_look.gd")
+const Palette := preload("res://src/core/palette.gd")
+
+# A puff to each side of the contact, which the ball itself hides from the lens.
+const DUST := 8
+const ASIDE := 0.8
+# Of the full kick of its kind. A blow that counts gives about two thirds of that, so this stays under a third of it.
+const BUMP := 0.2
+
+var _ctx
+var _juice
+var _vfx
+
+
+func setup(ctx, juice, vfx) -> void:
+	_ctx = ctx
+	_juice = juice
+	_vfx = vfx
+	ctx.events.strike_deflected.connect(_on_deflected)
+
+
+func _on_deflected(enemy: Node3D, kind: String, _punch: float, _plating: float) -> void:
+	if not _ctx.spawner.pending_strike_result(enemy).get("futile", false) or EventKinds.impact(kind).stop != "heavy":
+		return
+	var ball: Vector3 = _ctx.player.shown_position()
+	var at: Vector3 = ImpactLook.current(enemy).get("at", ImpactLook.contact_point(enemy, ball))
+	var aside := ball.direction_to(at).cross(Vector3.UP).normalized() * ASIDE
+	for side in [-1.0, 1.0]:
+		_vfx.burst("dust", at + aside * side, Palette.STEEL_RIM, DUST)
+	if _ctx.camera != null:
+		var kick := float(EventKinds.weigh("enemy_struck", {"kind": kind, "strength": 1.0}).kick)
+		_ctx.camera.kick(ball.direction_to(at), kick * float(_juice.punch_preset().bump_kick) * BUMP)

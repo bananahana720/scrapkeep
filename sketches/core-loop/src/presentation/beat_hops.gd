@@ -243,7 +243,7 @@ func _on_struck(blow: int, _beat: Dictionary) -> void:
 	var moved := nearest(ball, ctx.player.state.velocity)
 	for id in moved:
 		var tip := Vector3(rng.randf_range(-TURN_RAD, TURN_RAD), rng.randf_range(0.4, 1.0) * TIP_RAD, rng.randf_range(-PI, PI))
-		kicks.hop(id, height * float(loose[id]["lift"]), tip)
+		kicks.toss(id, height * float(loose[id]["lift"]), tip)
 	for line in _seams:
 		_shed(line, ball, blow, rng)
 	# After the seams, so a full pool drops old grit and never these.

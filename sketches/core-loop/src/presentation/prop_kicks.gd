@@ -19,8 +19,13 @@ const BEND_S := 0.9
 const WAKE_SPEED := 9.0
 const WAKE_RADIUS_M := 3.6
 const WAKE_S := 0.55
-# Gentler than a thrown prop's fall, so a hop stays in the air long enough to be seen from a ball.
-const HOP_GRAVITY := 12.0
+const HOP_GRAVITY := 13.0
+const HOP_BOUNCE := 0.3
+const HOP_ROCK := 0.32
+const HOP_FAVOURED := "lunch_pail"
+const HOP_FAVOUR_M := 25.0
+# A thrown-up thing falls gentler than a kicked one, so it is in the air long enough to be seen.
+const TOSS_GRAVITY := 12.0
 
 var _props: Array = []
 var _grid := {}
@@ -76,7 +81,7 @@ func index(instances: Array, eligible: Callable, views: Array) -> void:
 		if not eligible.call(inst):
 			continue
 		var id := _props.size()
-		_props.append({"inst": inst, "slots": [], "base": place_of(inst), "mode": mode_of(inst), "tags": inst.get("tags", []),
+		_props.append({"inst": inst, "slots": [], "base": place_of(inst), "mode": mode_of(inst), "kind": String(inst.get("kind", "")), "tags": inst.get("tags", []),
 			"height": float(inst["height"]), "reach": clampf(float(inst["height"]) * 0.4, 0.35, 1.0)})
 		by_key[_key(inst["pos"])] = id
 	for view in views:
@@ -108,7 +113,7 @@ func step(delta: float, ball_at: Vector3, velocity: Vector3, radius: float, heig
 		for dx in range(-1, 2):
 			for dz in range(-1, 2):
 				for id: int in _grid.get(home + Vector2i(dx, dz), []):
-					if (_live.has(id) and not _live[id].has("hop")) or _live.size() >= LIVE_CAP:
+					if (_live.has(id) and not _live[id].has("toss")) or _live.size() >= LIVE_CAP:
 						continue
 					var prop: Dictionary = _props[id]
 					var at: Vector3 = prop["base"].origin
@@ -125,7 +130,7 @@ func step(delta: float, ball_at: Vector3, velocity: Vector3, radius: float, heig
 						_start_wake(id, flat, speed, gap - hit_reach)
 						wakes += 1
 	for id in _live.keys():
-		if _run(id, delta, height):
+		if _run_hop(id, delta) if _live[id].get("move", "") == "hop" else _run(id, delta, height):
 			_live.erase(id)
 	for id in _wakes.keys():
 		if _run_wake(id, delta):
@@ -133,20 +138,68 @@ func step(delta: float, ball_at: Vector3, velocity: Vector3, radius: float, heig
 	return out
 
 
-# A jolt from below: up `height` and down onto exactly where it stood, turned and tipped by `tip`
-# (yaw, lean, lean bearing in radians) at the top. A prop the ball has thrown is left to fly.
-func hop(id: int, height: float, tip: Vector3) -> void:
-	if _live.has(id) and not _live[id].has("hop"):
-		return
-	_wakes.erase(id)
-	_live[id] = {"t": 0.0, "hop": height, "tip": tip, "from": _props[id]["base"]}
+# The nearest `cap` small things leave the ground together, `height_m` high, and land where they stood.
+# A lunch pail counts as nearer than it is: it is the one thing that hops in every world.
+func hop(at: Vector3, reach_m: float, cap: int, height_m: float) -> Array:
+	var near := []
+	var cells := ceili(reach_m / CELL_M)
+	var home := _cell(at.x, at.z)
+	for dx in range(-cells, cells + 1):
+		for dz in range(-cells, cells + 1):
+			for id: int in _grid.get(home + Vector2i(dx, dz), []):
+				var prop: Dictionary = _props[id]
+				if prop["mode"] != "fly" or (_live.has(id) and _live[id].get("move", "") != "hop"):
+					continue
+				var gap: float = (prop["base"] as Transform3D).origin.distance_to(at)
+				if gap <= reach_m:
+					near.append([gap - (HOP_FAVOUR_M if prop["kind"] == HOP_FAVOURED else 0.0), id])
+	near.sort()
+	var out := []
+	for row: Array in near.slice(0, cap):
+		var id: int = row[1]
+		_wakes.erase(id)
+		var turn := _rng.randf_range(0.0, TAU)
+		_live[id] = {"move": "hop", "t": 0.0, "up": sqrt(2.0 * HOP_GRAVITY * height_m * _rng.randf_range(0.7, 1.0)),
+			"axis": Vector3(cos(turn), 0.0, sin(turn)), "from": _props[id]["base"]}
+		out.append((_props[id]["base"] as Transform3D).origin)
+	return out
 
 
 func _run_hop(id: int, delta: float) -> bool:
 	var move: Dictionary = _live[id]
 	move["t"] = float(move["t"]) + delta
-	var height: float = move["hop"]
-	var air := 2.0 * sqrt(2.0 * height / HOP_GRAVITY)
+	var from: Transform3D = move["from"]
+	var up: float = move["up"]
+	var air := 2.0 * up / HOP_GRAVITY
+	var t: float = move["t"]
+	var side := 1.0
+	if t > air:
+		t -= air
+		up *= HOP_BOUNCE
+		air *= HOP_BOUNCE
+		side = -HOP_BOUNCE
+	if t >= air:
+		_place(id, from)
+		return true
+	var rise := up * t - 0.5 * HOP_GRAVITY * t * t
+	_place(id, Transform3D(Basis(move["axis"] as Vector3, side * HOP_ROCK * sin(PI * t / air)) * from.basis, from.origin + Vector3.UP * rise))
+	return false
+
+
+# A jolt from below: up `height` and down onto exactly where it stood, turned and tipped by `tip`
+# (yaw, lean, lean bearing in radians) at the top. A prop the ball has thrown is left to fly.
+func toss(id: int, height: float, tip: Vector3) -> void:
+	if _live.has(id) and not _live[id].has("toss"):
+		return
+	_wakes.erase(id)
+	_live[id] = {"t": 0.0, "toss": height, "tip": tip, "from": _props[id]["base"]}
+
+
+func _run_toss(id: int, delta: float) -> bool:
+	var move: Dictionary = _live[id]
+	move["t"] = float(move["t"]) + delta
+	var height: float = move["toss"]
+	var air := 2.0 * sqrt(2.0 * height / TOSS_GRAVITY)
 	var from: Transform3D = move["from"]
 	var share := float(move["t"]) / air
 	if share >= 1.0:
@@ -210,8 +263,8 @@ func _start(id: int, flat: Vector3, speed: float, ball_at: Vector3) -> void:
 
 
 func _run(id: int, delta: float, height: Callable) -> bool:
-	if _live[id].has("hop"):
-		return _run_hop(id, delta)
+	if _live[id].has("toss"):
+		return _run_toss(id, delta)
 	var prop: Dictionary = _props[id]
 	var move: Dictionary = _live[id]
 	move["t"] = float(move["t"]) + delta

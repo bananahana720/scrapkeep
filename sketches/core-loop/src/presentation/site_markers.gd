@@ -1,6 +1,7 @@
 extends Node3D
 
 const Shade := preload("res://src/presentation/site_markers.gdshader")
+const DigFx := preload("res://src/presentation/dig_fx.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
@@ -47,6 +48,9 @@ const FAR_FULL_M := 450.0
 const FAR_GONE_M := 600.0
 const GROW_FROM_M := 130.0
 const GROW_MAX := 2.5
+## Smoke under a roof ends below the rock instead of being cut off by it, and has only the cave's light on it.
+const UNDER_ROOF_M := 1.5
+const ROOF_SHADE := 0.75
 const READ_EVERY := 0.25
 const LEAVE_S := 1.4
 const EYE_STILL_M := 0.25
@@ -349,12 +353,30 @@ func fade_for(eye: Vector3) -> void:
 		return
 	_last_eye = eye
 	for key in views:
-		_show(views[key], eye, 1.0)
+		_show(views[key], eye, 1.0, _roof_over(views[key]))
 	for view in leaving:
-		_show(view, eye, float(view.get_meta("leave")))
+		_show(view, eye, float(view.get_meta("leave")), _roof_over(view))
 
 
-static func _show(view: MeshInstance3D, eye: Vector3, keep: float) -> void:
+func _roof_over(view: MeshInstance3D) -> float:
+	var at: Vector3 = view.get_meta("at")
+	var low := INF
+	for cave in get_tree().get_nodes_in_group(DigFx.ROOF_GROUP) if is_inside_tree() else []:
+		var roof: float = cave.roof_at(at.x, at.z)
+		if roof > at.y:
+			low = minf(low, roof)
+	return low
+
+
+## The scale of a plume `tall` metres high at true size with `air` metres over its foot.
+static func size(distance_m: float, tall: float, air: float) -> Vector3:
+	var free := grow(distance_m)
+	var high := minf(free, maxf(air - UNDER_ROOF_M, 1.0) / tall)
+	var wide := minf(free, maxf(1.0, high * 1.5))
+	return Vector3(wide, high, wide)
+
+
+static func _show(view: MeshInstance3D, eye: Vector3, keep: float, roof: float) -> void:
 	var at: Vector3 = view.get_meta("at")
 	var distance := Vector2(at.x - eye.x, at.z - eye.z).length()
 	var far: bool = view.get_meta("far")
@@ -365,7 +387,7 @@ static func _show(view: MeshInstance3D, eye: Vector3, keep: float) -> void:
 		view.global_position = eye + (at - eye) * k
 		view.scale = Vector3.ONE * k
 	else:
-		var base_scale := Vector3.ONE * grow(distance)
+		var base_scale := size(distance, float(KINDS[view.get_meta("kind")]["height"]), roof - at.y)
 		if keep < 1.0 and String(view.get_meta("kind", "")) == "crew":
 			var collapse_y := maxf(0.03, keep * keep)
 			var widen := lerpf(1.0, 1.35, 1.0 - keep)
@@ -375,6 +397,7 @@ static func _show(view: MeshInstance3D, eye: Vector3, keep: float) -> void:
 			view.global_position = at
 			view.scale = base_scale
 	(view.material_override as ShaderMaterial).set_shader_parameter("near_alpha", share)
+	(view.material_override as ShaderMaterial).set_shader_parameter("shade", 1.0 if roof == INF else ROOF_SHADE)
 
 
 func leave(delta: float) -> void:

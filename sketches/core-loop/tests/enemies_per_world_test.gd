@@ -12,6 +12,7 @@ const Cards := preload("res://src/world/director_cards.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const AmbushAltar := preload("res://src/world/ambush_altar.gd")
 const Activities := preload("res://src/world/activities.gd")
+const ParkMachines := preload("res://src/world/park_machines.gd")
 const Dispatcher := preload("res://src/combat/dispatcher.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const CrownCrews := preload("res://src/world/crown_crews.gd")
@@ -55,6 +56,7 @@ const RAW_SPAWNS := {
 var _t := T.new("enemies_per_world_test")
 var _game
 var _spawned: Array = []
+var _unprepared := {}
 var _posts := 0
 
 
@@ -123,7 +125,11 @@ func _run() -> void:
 	while _game.flow == null:
 		await physics_frame
 	_game.player.source = Intent.Scripted.new()
-	_game.events.enemy_spawned.connect(func(enemy: Node3D, kind: String) -> void: _spawned.append([enemy, kind]))
+	_game.events.enemy_spawned.connect(func(enemy: Node3D, kind: String) -> void:
+		_spawned.append([enemy, kind])
+		var row := ParkDefs.of(_game.run.stage)
+		if kind != "warden" and kind not in ParkMachines.kinds(row, ParkDefs):
+			_unprepared["%s in park %d" % [kind, row.stage]] = true)
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	_game.run.set_max_hp(999999.0)
@@ -136,6 +142,7 @@ func _run() -> void:
 		await _stage(stage)
 		_clear()
 		_game.player.set_physics_process(true)
+	_t.check("loading prepares every machine that came in the six parks", _unprepared.is_empty(), str(_unprepared.keys()))
 	_t.check("the Crown's posts were staffed and counted", _posts > 0, "%d posts" % _posts)
 	_game.free()
 	await process_frame

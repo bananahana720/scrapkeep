@@ -62,6 +62,17 @@ var mount_point := Vector3.ZERO
 var mount_face := Vector3.ZERO
 var mount_normal := Vector3.ZERO
 var mount_block := 0.0
+var pass_buffer := 0.0
+var sling_closing := false
+var fresh_pole: Node3D
+var fresh_left := 0.0
+var pass_fresh := false
+# The machine a claw leap would reach now, and the one the ball is on its way to.
+var leap_aim: Node3D
+var leap_body: Node3D
+var leap_left := 0.0
+var leap_rest := 0.0
+var pass_faces: Array[String] = []
 var mount_planted := false
 var mount_banked := 0.0
 # For rolling off a wall: whether this mount allows it, how long it has lasted, how long a direction key
@@ -111,6 +122,12 @@ func fit(movement: String, smash: String) -> void:
 		set_on(spec["key"], spec["key"] in keys)
 
 
+# A pole just thrown is what the next hook is for, unless the aim is locked on a machine.
+func offer_pole(pole: Node3D) -> void:
+	fresh_pole = pole
+	fresh_left = Augments.FRESH_POLE_S
+
+
 func knob(name: String):
 	return tree.knob(name)
 
@@ -141,6 +158,10 @@ func toggle(key: String) -> bool:
 
 func tick_timers(delta: float) -> void:
 	mount_block = maxf(0.0, mount_block - delta)
+	pass_buffer = maxf(0.0, pass_buffer - delta)
+	fresh_left = maxf(0.0, fresh_left - delta)
+	leap_left = maxf(0.0, leap_left - delta)
+	leap_rest = maxf(0.0, leap_rest - delta)
 	reel_left = maxf(0.0, reel_left - delta)
 	if reel_left <= 0.0:
 		reel_body = null
@@ -177,6 +198,7 @@ func drop_line(end := "let_go") -> void:
 	smash_left = 0.0
 	smash_floor = 0.0
 	line_closing = 0.0
+	sling_closing = false
 
 
 func clear_runtime() -> void:
@@ -186,6 +208,9 @@ func clear_runtime() -> void:
 	slam_landed = 0.0
 	brake_from_ground = true
 	mount_block = 0.0
+	pass_buffer = 0.0
+	fresh_left = 0.0
+	pass_faces.clear()
 	mount_banked = 0.0
 	vault_faces.clear()
 	reel_body = null

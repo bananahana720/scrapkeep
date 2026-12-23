@@ -80,7 +80,7 @@ func _run() -> void:
 	_bubble._show_exchange_line()
 	var crew_ok: bool = _bubble.caller() == "flume_crew" and label.text == "Morning. Mind the sluice." and _bubble.text == "Flume crew: Morning. Mind the sluice."
 	_bubble._exchange = []
-	_bubble._intro_queue = [{"intro_key": "test.brindle", "text": "Brindle: On schedule."}]
+	_bubble._intro_queue = [{"intro_key": "test.brindle", "text": "Brindle: On schedule.", "waited": MossBubble.DOOR_S}]
 	_bubble._clear_line()
 	# The run's own hello is still waiting for the cold open's card, and an intro waits behind
 	# a waiting hello (bubble_gives_way_test B2). The plate is this check's subject.
