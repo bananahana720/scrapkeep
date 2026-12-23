@@ -39,7 +39,7 @@ export function classifyAffected(changedFiles, { full = false } = {}) {
     (godotFiles.length >= GODOT_SHARD_THRESHOLD ||
       godotFiles.some((f) => GODOT_PARK_PATTERN.test(f) || GODOT_HUB_PATTERN.test(f)));
   const godotMedium = godot && !godotWide && godotFiles.length >= GODOT_MEDIUM_THRESHOLD;
-  const godot_shards = godotWide ? 4 : godotMedium ? 2 : 1;
+  const godot_shards = godotWide ? 8 : godotMedium ? 3 : 1;
   const godot_matrix = JSON.stringify(Array.from({ length: godot_shards }, (_, i) => i + 1));
   const node = workflowTouched || godot || files.some((f) => NODE_PATTERN.test(f));
   const docs = workflowTouched || files.some((f) => DOCS_PATTERN.test(f));

@@ -37,23 +37,25 @@ class PlantedClamp extends "res://src/boss/boss.gd":
 			super()
 
 
-static func run(tree: SceneTree, game: Node, plant := "") -> Dictionary:
+static func run_enemies(tree: SceneTree, game: Node) -> Dictionary:
 	game.ctx.calm = false
 	var contracts := await _probe_contracts(tree, game)
 	var meta_rows := _probe_meta_option_rows(game)
 	game.ctx.calm = true
 	var affixes_pack := await _probe_elite_affixes(tree, game)
 	var wardens := await _probe_wardens(tree, game)
-	game.ctx.calm = false
-	var bosses := await _probe_bosses(tree, game, plant)
 	return {
 		"contracts": contracts,
 		"meta_options": meta_rows,
 		"elite_affixes": affixes_pack["affixes"],
 		"elite_affixes_director_default_tier": affixes_pack["director_default_tier"],
 		"wardens": wardens,
-		"bosses": bosses,
 	}
+
+
+static func run_bosses(tree: SceneTree, game: Node, plant := "") -> Dictionary:
+	game.ctx.calm = false
+	return {"bosses": await _probe_bosses(tree, game, plant)}
 
 
 static func _probe_contracts(tree: SceneTree, game: Node) -> Array:
