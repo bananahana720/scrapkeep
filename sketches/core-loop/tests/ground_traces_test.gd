@@ -71,9 +71,33 @@ func _initialize() -> void:
 	_t.eq("a park that is not built has none", late.home.get_child_count(), 0)
 	late.stage_built.emit(1)
 	_t.eq("until it is", late.home.get_child_count(), 1)
+	_steps_checks()
 	for stub in [early, late]:
 		stub.home.free()
 	quit(_t.verdict())
+
+
+func _steps_checks() -> void:
+	var next := StubTerrain.new()
+	next.park["trace_rows"] = [0, 100, 200].map(func(x: int) -> Dictionary: return {"id": "way", "kind": "track", "points": [[x, 0], [x, 40]]})
+	next.home.visible = false
+	root.add_child(next.home)
+	GroundTraces.hook(next)
+	next.stage_built.emit(1)
+	var traces := next.home.get_node("GroundTraces")
+	var marks := func() -> int: return traces.get_children().filter(func(mark: Node) -> bool: return mark is Decal).size()
+	var steps: Node = traces.get_node("Steps")
+	_t.eq("the next park has no mark at first", marks.call(), 0)
+	steps._process(0.0)
+	var one: int = marks.call()
+	_t.check("one row comes a frame", one > 0)
+	steps._process(0.0)
+	_t.eq("then the next", marks.call(), one * 2)
+	next.home.visible = true
+	steps._process(0.0)
+	_t.eq("whoever gets there early finds them all", marks.call(), one * 3)
+	_t.check("and nothing goes on counting", steps.is_queued_for_deletion())
+	next.home.free()
 
 
 class StubTerrain:

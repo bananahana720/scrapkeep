@@ -98,54 +98,85 @@ static func _on_stage_built(stage: int, terrain_ref: WeakRef) -> void:
 		var troughs: Array = map.park.get("chute_rows", []).map(FlumeChute.trough_of)
 		var world := ParkDefs.world_of(stage)
 		var light: Vector3 = WorldLook.stage_look(stage, world, map.park["map"], map.park)["sun_rotation"]
-		build(terrain.geometry_root(stage), rows, terrain.ground_callable(stage), surface, world, troughs, deg_to_rad(light.y))
+		var home: Node3D = terrain.geometry_root(stage)
+		var draw := _draw.bind(_root(home), terrain.ground_callable(stage), surface, world, troughs, deg_to_rad(light.y))
+		if home.is_visible_in_tree():
+			rows.map(draw)
+		else:
+			var steps := Steps.new()
+			steps.name = "Steps"
+			steps.left = rows
+			steps.draw = draw
+			home.get_node("GroundTraces").add_child(steps)
 
 
 # `ground` gives the solid ground's point at x, z, `surface` names what a point lies on. A line that begins and ends in
 # one of the `troughs` lies in there and not on the ground below. The sun stands at `sun_yaw`.
 static func build(parent: Node3D, rows: Array, ground: Callable, surface: Callable, world: int, troughs := [], sun_yaw := 0.0) -> Node3D:
+	var root := _root(parent)
+	rows.map(_draw.bind(root, ground, surface, world, troughs, sun_yaw))
+	return root
+
+
+static func _root(parent: Node3D) -> Node3D:
 	var root := Node3D.new()
 	root.name = "GroundTraces"
 	parent.add_child(root)
 	var far := FarLines.new()
 	far.name = "Far"
-	for row: Dictionary in rows:
-		var tiles: Array[Dictionary] = []
-		match String(row["kind"]):
-			"track":
-				tiles = _run(way(row["points"]))
-			"circle":
-				tiles = _run(way(row["points"]), false, false, RING_TILE_M)
-			"skid":
-				tiles = _skid(row)
-			"stop":
-				tiles = _stop(row)
-			"scratches":
-				tiles = _scratches(row)
-			"dent":
-				tiles = [_single("dent", _point(row["at"]), _ahead(row))]
-			"knocks":
-				_knocks(root, row, ground, world)
-			"arrow":
-				_chalk(root, "arrow", _point(row["at"]), _ahead(row), ground, world)
-		match String(row.get("beside", "")):
-			"boot_print", "grease":
-				tiles.append(_single(row["beside"], _point(row["beside_at"]), _ahead(row)))
-			"hello":
-				_chalk(root, "hello", _point(row["beside_at"]), _ahead(row), ground, world)
-			"glove", "crumbs":
-				_stand(root, THINGS[row["beside"]], _point(row["beside_at"]), _ahead(row), ground)
-		var inside: Array = troughs.filter(_holds.bind(row.get("points", [])))
-		for tile in tiles:
-			var mark: Decal
-			if inside.is_empty():
-				mark = _lay(root, tile, ground, surface, world)
-			else:
-				mark = _lay(root, tile, _in_trough.bind(inside[0]), func(_at: Vector3) -> String: return PLANKS, world)
-			if mark != null and row["kind"] == "track":
-				far.add(mark, "start" if tile["tile"] == "start" else "run", Vector3(sin(sun_yaw), 0.0, cos(sun_yaw)))
 	root.add_child(far)
 	return root
+
+
+static func _draw(row: Dictionary, root: Node3D, ground: Callable, surface: Callable, world: int, troughs: Array, sun_yaw: float) -> void:
+	var far: FarLines = root.get_node("Far")
+	var tiles: Array[Dictionary] = []
+	match String(row["kind"]):
+		"track":
+			tiles = _run(way(row["points"]))
+		"circle":
+			tiles = _run(way(row["points"]), false, false, RING_TILE_M)
+		"skid":
+			tiles = _skid(row)
+		"stop":
+			tiles = _stop(row)
+		"scratches":
+			tiles = _scratches(row)
+		"dent":
+			tiles = [_single("dent", _point(row["at"]), _ahead(row))]
+		"knocks":
+			_knocks(root, row, ground, world)
+		"arrow":
+			_chalk(root, "arrow", _point(row["at"]), _ahead(row), ground, world)
+	match String(row.get("beside", "")):
+		"boot_print", "grease":
+			tiles.append(_single(row["beside"], _point(row["beside_at"]), _ahead(row)))
+		"hello":
+			_chalk(root, "hello", _point(row["beside_at"]), _ahead(row), ground, world)
+		"glove", "crumbs":
+			_stand(root, THINGS[row["beside"]], _point(row["beside_at"]), _ahead(row), ground)
+	var inside: Array = troughs.filter(_holds.bind(row.get("points", [])))
+	for tile in tiles:
+		var mark: Decal
+		if inside.is_empty():
+			mark = _lay(root, tile, ground, surface, world)
+		else:
+			mark = _lay(root, tile, _in_trough.bind(inside[0]), func(_at: Vector3) -> String: return PLANKS, world)
+		if mark != null and row["kind"] == "track":
+			far.add(mark, "start" if tile["tile"] == "start" else "run", Vector3(sin(sun_yaw), 0.0, cos(sun_yaw)))
+
+
+# The next park stands ready while the ball still rolls in this one, so its marks come one row a frame.
+class Steps extends Node:
+	var left: Array
+	var draw: Callable
+
+	func _process(_delta: float) -> void:
+		while not left.is_empty():
+			draw.call(left.pop_front())
+			if not (get_parent() as Node3D).is_visible_in_tree():
+				return
+		queue_free()
 
 
 class FarLines extends Node3D:
