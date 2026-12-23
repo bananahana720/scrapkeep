@@ -165,7 +165,7 @@ static func breeze(clock: float) -> float:
 
 # The thing of a wish, hung from its top at the origin and no larger than `room`, with nothing in it that the ball or
 # the hook could touch. Null when there is no such file.
-static func view(id: String, room: Vector3, clean := false) -> Node3D:
+static func view(id: String, room: Vector3, clean := false, on_ball := false) -> Node3D:
 	var path := String(Wishes.row(id).get("model", ""))
 	var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
 	if scene == null:
@@ -173,7 +173,7 @@ static func view(id: String, room: Vector3, clean := false) -> Node3D:
 		return null
 	var model := scene.instantiate() as Node3D
 	_disarm(model)
-	Kit.dress(model, clean)
+	Kit.dress(model, clean, on_ball)
 	var box := AABB()
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var at := Transform3D.IDENTITY
@@ -220,7 +220,7 @@ static func hang(on: Node3D, id: String, clean := false) -> Node3D:
 			nod(on, thing, id, 0.0)
 		on.add_child(thing)
 		if glints(id):
-			_add_edge(thing)
+			add_edge(thing)
 	return thing
 
 
@@ -236,7 +236,7 @@ static func _down(thing: Node3D, part: float) -> Vector3:
 
 
 # The same shape a little larger, seen only where it stands out behind the thing.
-static func _add_edge(thing: Node3D) -> void:
+static func add_edge(thing: Node3D) -> void:
 	if _edge == null:
 		_edge = SalvageMesh.paint(true)
 		_edge.albedo_color = EDGE
