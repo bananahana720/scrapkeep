@@ -340,7 +340,8 @@ static func _clip_edge(polygon: Array, a: Vector2, b: Vector2) -> Array:
 
 
 # The sheet of a flood before it rises, level across: a basin has one height, and a flood that runs falls evenly along its
-# longer side. It fills from the low ground there, a few pits aside, and holds only the cells that `deep_m` more can reach.
+# longer side. It follows the low ground there and starts so low that `deep_m` more is the depth of its deepest pit. It
+# holds only the cells that this can reach.
 static func water_surface(world, geometry: Dictionary, runs: bool, deep_m: float) -> Surface:
 	var half: Vector2 = geometry.half
 	var ground := project_surface(world, geometry, [[-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]], Callable(), true, null, null, null, true)
@@ -351,10 +352,14 @@ static func water_surface(world, geometry: Dictionary, runs: bool, deep_m: float
 		var local := (Vector2(p.x, p.z) - centre).rotated(geometry.yaw)
 		return (local.x if long_x else local.y) + reach
 	var levels := _levels(ground.vertices, along, reach * 2.0 if runs else 0.0)
+	var deepest := 0.0
+	for p in ground.vertices:
+		deepest = maxf(deepest, _level_at(levels, along.call(p)) - p.y)
+	for i in levels.size():
+		levels[i] -= deepest
 	var out := Surface.new()
 	out.downhill = signf(levels[0] - levels[-1])
 	var normals := PackedVector3Array()
-	var last := levels.size() - 1
 	for cell in ground.cells:
 		var faces := []
 		for k: int in ground.cells[cell]:
@@ -362,8 +367,7 @@ static func water_surface(world, geometry: Dictionary, runs: bool, deep_m: float
 			var wet := false
 			for i in 3:
 				var p := ground.vertices[k + i]
-				var at := clampf(along.call(p) / WATER_CELL_M, 0.0, last)
-				var y := lerpf(levels[floori(at)], levels[ceili(at)], at - floorf(at))
+				var y := _level_at(levels, along.call(p))
 				wet = wet or p.y < y + deep_m
 				face.append(Vector3(p.x, y, p.z))
 			if not wet:
@@ -375,6 +379,11 @@ static func water_surface(world, geometry: Dictionary, runs: bool, deep_m: float
 		if not faces.is_empty():
 			out.cells[cell] = faces
 	return mesh_surface(out, normals, null, true)
+
+
+static func _level_at(levels: PackedFloat32Array, along_m: float) -> float:
+	var at := clampf(along_m / WATER_CELL_M, 0.0, levels.size() - 1)
+	return lerpf(levels[floori(at)], levels[ceili(at)], at - floorf(at))
 
 
 # One height for every WATER_CELL_M along the water, or a single one for a basin. It never climbs downstream, so behind
