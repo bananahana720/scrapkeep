@@ -12,6 +12,7 @@ CELLS, HALF, STEP = 800, 800.0, 2.0
 GROUND = ["dust", "dust", "hard", "dust", "hard", None]
 RUN = ["start", "run_a", "run_b"]
 TILES = {"track": RUN, "circle": RUN, "stop": RUN + ["stop"], "skid": ["skid_a", "skid_b"], "scratches": ["scratch"], "dent": ["dent"]}
+FAR = ["run_left", "run_right", "start_left", "start_right"]
 WALL = {"knocks": ["knock_a", "knock_b", "knock_c"], "arrow": ["arrow"], "hello": ["hello"]}
 THINGS = {"glove": "trace_glove_post", "crumbs": "trace_lunch_crate"}
 
@@ -44,6 +45,9 @@ def shown(park, surface):
         for tile in TILES.get(row["kind"], []) + [t for t in ("boot_print", "grease") if row.get("beside") == t]:
             for kind in grounds:
                 yield from pictures(kind, tile)
+        if row["kind"] == "track" and grounds:
+            for tile in FAR:
+                yield from pictures("far", tile)
         for tile in WALL.get(row["kind"], []) + WALL.get(row.get("beside"), []):
             yield from pictures("wall", tile)
         if row.get("beside") in THINGS:

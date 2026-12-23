@@ -15,6 +15,7 @@ extends RefCounted
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
 const Trough := preload("res://src/world/trough.gd")
+const WorldLook := preload("res://src/presentation/world_look.gd")
 
 const PICTURES := "res://assets/textures/traces/%s_%s_%s.png"
 # The size of a tile in metres, and how far two neighbours lie over each other, as in tools/trace_marks.py.
@@ -51,6 +52,15 @@ const THINGS := {
 const THING_VIEW_END_M := 160.0
 const FADE_FROM_M := 150.0
 const FADE_OVER_M := 50.0
+# A track gets darker, wider lines the farther it lies from the lens, so that it looks as strong at 45 m as close by.
+# It begins to at the first of these and has it all at the second. The lens is about 7 m behind the ball.
+const FAR_FROM_M := 24.0
+const FAR_ALL_M := 48.0
+const FAR_WIDER := 0.35
+const FAR_SHARE := 0.9
+# Over the near one, so that the two are always drawn in this order.
+const FAR_LIFT_M := 0.05
+const FAR := "far"
 const DUST := "dust"
 const HARD := "hard"
 const WALL := "wall"
@@ -84,15 +94,19 @@ static func _on_stage_built(stage: int, terrain_ref: WeakRef) -> void:
 		# On cloth a dent is a mat, and highdraft_cloth.gd draws it.
 		var rows: Array = map.park["trace_rows"].filter(func(row: Dictionary) -> bool: return row["kind"] != "dent" or not map.park.has("air"))
 		var troughs: Array = map.park.get("chute_rows", []).map(FlumeChute.trough_of)
-		build(terrain.geometry_root(stage), rows, terrain.ground_callable(stage), surface, ParkDefs.world_of(stage), troughs)
+		var world := ParkDefs.world_of(stage)
+		var light: Vector3 = WorldLook.stage_look(stage, world, map.park["map"], map.park)["sun_rotation"]
+		build(terrain.geometry_root(stage), rows, terrain.ground_callable(stage), surface, world, troughs, deg_to_rad(light.y))
 
 
 # `ground` gives the solid ground's point at x, z, `surface` names what a point lies on. A line that begins and ends in
-# one of the `troughs` lies in there and not on the ground below.
-static func build(parent: Node3D, rows: Array, ground: Callable, surface: Callable, world: int, troughs := []) -> Node3D:
+# one of the `troughs` lies in there and not on the ground below. The sun stands at `sun_yaw`.
+static func build(parent: Node3D, rows: Array, ground: Callable, surface: Callable, world: int, troughs := [], sun_yaw := 0.0) -> Node3D:
 	var root := Node3D.new()
 	root.name = "GroundTraces"
 	parent.add_child(root)
+	var far := FarLines.new()
+	far.name = "Far"
 	for row: Dictionary in rows:
 		var tiles: Array[Dictionary] = []
 		match String(row["kind"]):
@@ -121,11 +135,47 @@ static func build(parent: Node3D, rows: Array, ground: Callable, surface: Callab
 				_stand(root, THINGS[row["beside"]], _point(row["beside_at"]), _ahead(row), ground)
 		var inside: Array = troughs.filter(_holds.bind(row.get("points", [])))
 		for tile in tiles:
+			var mark: Decal
 			if inside.is_empty():
-				_lay(root, tile, ground, surface, world)
+				mark = _lay(root, tile, ground, surface, world)
 			else:
-				_lay(root, tile, _in_trough.bind(inside[0]), func(_at: Vector3) -> String: return PLANKS, world)
+				mark = _lay(root, tile, _in_trough.bind(inside[0]), func(_at: Vector3) -> String: return PLANKS, world)
+			if mark != null and row["kind"] == "track":
+				far.add(mark, "start" if tile["tile"] == "start" else "run", Vector3(sin(sun_yaw), 0.0, cos(sun_yaw)))
+	root.add_child(far)
 	return root
+
+
+class FarLines extends Node3D:
+	func add(near: Decal, tile: String, to_sun: Vector3) -> void:
+		var line := Decal.new()
+		# A groove has its light on the side away from the sun.
+		var side := "left" if near.basis.x.dot(to_sun) > 0.0 else "right"
+		line.texture_albedo = load(PICTURES % [FAR, tile + "_" + side, "colour"])
+		line.modulate = near.modulate
+		line.albedo_mix = FAR_SHARE
+		line.size = near.size
+		line.upper_fade = near.upper_fade
+		line.lower_fade = near.lower_fade
+		line.distance_fade_enabled = true
+		line.distance_fade_begin = FADE_FROM_M
+		line.distance_fade_length = FADE_OVER_M
+		line.transform = near.transform.translated_local(Vector3.UP * FAR_LIFT_M)
+		line.visible = false
+		add_child(line)
+
+	func _process(_delta: float) -> void:
+		var lens := get_viewport().get_camera_3d()
+		if lens != null and is_visible_in_tree():
+			show_from(lens.global_position)
+
+	func show_from(lens: Vector3) -> void:
+		for line: Decal in get_children():
+			var share := smoothstep(FAR_FROM_M, FAR_ALL_M, lens.distance_to(line.global_position))
+			line.visible = share > 0.0
+			if line.visible:
+				line.modulate.a = share
+				line.size.x = WIDE_M * (1.0 + FAR_WIDER * share)
 
 
 static func _holds(trough: Trough, points: Array) -> bool:
@@ -255,14 +305,14 @@ static func _straight(from: Vector2, to: Vector2) -> Curve2D:
 	return curve
 
 
-static func _lay(root: Node3D, tile: Dictionary, ground: Callable, surface: Callable, world: int) -> void:
+static func _lay(root: Node3D, tile: Dictionary, ground: Callable, surface: Callable, world: int) -> Decal:
 	var from: Vector2 = tile["from"]
 	var to: Vector2 = tile["to"]
 	var middle := (from + to) * 0.5
 	var centre: Vector3 = ground.call(middle.x, middle.y, 0.0)
 	var kind: String = GROUNDS.get(surface.call(centre), "")
 	if kind.is_empty():
-		return
+		return null
 	var back: Vector3 = ground.call(from.x, from.y, 0.0)
 	var front: Vector3 = ground.call(to.x, to.y, 0.0)
 	var aside := (to - from).orthogonal().normalized() * WIDE_M * 0.25
@@ -275,10 +325,10 @@ static func _lay(root: Node3D, tile: Dictionary, ground: Callable, surface: Call
 	if tile["tile"] in SINGLES:
 		size = SINGLES[tile["tile"]]
 	# Halfway between the chord and the ground under it, so a hump or a dip stays inside the box.
-	_project(root, kind, tile["tile"], world, Transform3D(Basis(up.cross(along), up, along), (centre + (back + front) * 0.5) * 0.5), size)
+	return _project(root, kind, tile["tile"], world, Transform3D(Basis(up.cross(along), up, along), (centre + (back + front) * 0.5) * 0.5), size)
 
 
-static func _project(root: Node3D, kind: String, tile: String, world: int, place: Transform3D, size: Vector2) -> void:
+static func _project(root: Node3D, kind: String, tile: String, world: int, place: Transform3D, size: Vector2) -> Decal:
 	var mark := Decal.new()
 	mark.texture_albedo = load(PICTURES % [kind, tile, "colour"])
 	mark.texture_orm = load(PICTURES % [kind, tile, "surface"])
@@ -295,3 +345,4 @@ static func _project(root: Node3D, kind: String, tile: String, world: int, place
 	mark.distance_fade_length = FADE_OVER_M
 	mark.transform = place
 	root.add_child(mark)
+	return mark

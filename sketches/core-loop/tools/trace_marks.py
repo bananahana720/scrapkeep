@@ -25,6 +25,8 @@ TILES = {"run_a": (4.3, 256), "run_b": (4.3, 256), "start": (4.3, 256), "skid_a"
 SINGLES = {"scratch": (2.4, 5.0, 256, 256), "dent": (4.0, 4.0, 256, 256)}
 WALL = {"knock_a": (2.2, 2.2, 256, 256), "knock_b": (2.2, 2.2, 256, 256), "knock_c": (2.2, 2.2, 256, 256), "arrow": (1.0, 2.0, 128, 256), "hello": (1.0, 1.0, 128, 128)}
 SMALL = {"boot_print": (1.0, 1.6, 128, 192), "grease": (2.4, 2.4, 192, 192)}
+# A track once more, for a look from far away: "left" and "right" say which edge of each wheel line has the light.
+FAR = dict.fromkeys(["run_left", "run_right", "start_left", "start_right"], (4.3, 128))
 LAP_M = 0.3
 BAND_M = 0.42
 WHEEL_M = 0.6
@@ -34,8 +36,8 @@ SKID_M = 2 * (TILES["skid_a"][0] - LAP_M)
 
 def lay_out(tile):
     global WIDE_M, LONG_M, UU, VV
-    if tile in TILES:
-        (LONG_M, rows), WIDE_M, columns = TILES[tile], 2.4, WIDE
+    if tile in TILES or tile in FAR:
+        (LONG_M, rows), WIDE_M, columns = {**TILES, **FAR}[tile], 2.4, WIDE
     else:
         WIDE_M, LONG_M, columns, rows = {**SINGLES, **WALL, **SMALL}[tile]
     across = (np.arange(columns) + 0.5) / columns * WIDE_M - WIDE_M / 2
@@ -123,7 +125,7 @@ def ends(tile, strength):
     """Two tiles overlap by LAP_M. Their fades multiply to the full strength there."""
     head = np.clip(VV / LAP_M, 0.0, 1.0)
     tail = np.clip((LONG_M - VV) / LAP_M, 0.0, 1.0)
-    if tile in ("start", "skid_a"):
+    if tile.startswith("start") or tile == "skid_a":
         head = step(0.0, TILES["start"][0] - LAP_M, VV) ** 1.3
     if tile == "skid_b":
         tail = np.ones_like(VV)
@@ -183,6 +185,18 @@ def hard(tile, rng):
     tone = tone * (1 - 0.85 * np.clip(burnt * 1.3, 0, 1)) * (1 - 0.55 * pool)
     rough = 0.30 + 0.12 * combed + 0.25 * wheel + 0.2 * burnt
     return tone, strength, np.zeros_like(UU), np.ones_like(UU), rough
+
+
+def far(tile, rng):
+    """What is left of a track at forty metres: two dark lines, wide enough to be seen, with the light on one edge."""
+    sunny = -1.0 if tile.endswith("left") else 1.0
+    ragged = 0.03 * noise(rng, 0.2, 0.5) * loose(tile)
+    line = 1.0 - step(0.09, 0.15, np.abs(np.abs(UU) - WHEEL_M + ragged))
+    edge = np.exp(-(((np.abs(UU + ragged - sunny * 0.21) - WHEEL_M) / 0.055) ** 2)) * (1.0 - line)
+    band = 1.0 - step(BAND_M - 0.04, BAND_M + 0.04, np.abs(UU) + ragged)
+    strength = np.maximum.reduce([0.45 * band, 0.97 * line, 0.8 * edge])
+    tone = 0.20 * (1 - line) * (1 - edge) + 0.035 * line + 0.95 * edge
+    return tone, strength, np.zeros_like(UU), None, None
 
 
 def rings(at_u=0.0, at_v=None):
@@ -315,6 +329,7 @@ def scratch(paint):
 GROUNDS = {
     "dust": {**dict.fromkeys(TILES, dust), "scratch": scratch(dust), "dent": pressed, "boot_print": pressed, "grease": grease},
     "hard": {**dict.fromkeys(TILES, hard), "scratch": scratch(hard), "grease": grease},
+    "far": dict.fromkeys(FAR, far),
     "wall": {"knock_a": knock, "knock_b": knock, "knock_c": knock, "arrow": chalk, "hello": chalk},
 }
 
@@ -329,9 +344,10 @@ def main(folder):
             # The tones above are linear light. The file holds sRGB.
             srgb = np.where(tone < 0.0031308, tone * 12.92, 1.055 * np.maximum(tone, 1e-6) ** (1 / 2.4) - 0.055)
             pictures = {
-                "colour": np.dstack([srgb, srgb, srgb, ends(tile, strength) if tile in TILES else strength]),
-                "surface": np.dstack([np.clip(shade, 0, 1), np.clip(rough, 0.05, 1), np.zeros_like(shade)]),
+                "colour": np.dstack([srgb, srgb, srgb, ends(tile, strength) if tile in TILES or tile in FAR else strength]),
             }
+            if shade is not None:
+                pictures["surface"] = np.dstack([np.clip(shade, 0, 1), np.clip(rough, 0.05, 1), np.zeros_like(shade)])
             if height.any():
                 pictures["normal"] = normal(height) * 0.5 + 0.5
             for part, picture in pictures.items():

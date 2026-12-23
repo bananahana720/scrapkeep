@@ -17,6 +17,8 @@ func _initialize() -> void:
 	marks.remove_at(marks.size() / 2)
 	_t.check("a missing piece would show", not _covered(marks, GroundTraces.way(track["points"])))
 
+	_far_lines_checks(track)
+
 	marks = _marks([{"id": "slide", "kind": "skid", "at": [20, 60], "yaw_deg": 90}])
 	_t.near("a skid ends where the row says", _far_end(marks, Vector2(1, 0)), 20.0, GroundTraces.LAP_M)
 	_t.near("and lies on that line", (marks[0] as Decal).position.z, 60.0, 0.1)
@@ -112,7 +114,30 @@ func _marks(rows: Array, troughs := []) -> Array:
 	root.add_child(park)
 	var built := GroundTraces.build(park, rows, _ground, _surface, 1, troughs)
 	_t.check("nothing solid", built.find_children("*", "CollisionObject3D", true, false).is_empty())
-	return built.get_children()
+	return built.get_children().filter(func(mark: Node) -> bool: return mark.name != "Far")
+
+
+# From far away a track has a second, darker and wider drawing. Close by there is none, and it comes without a step.
+func _far_lines_checks(track: Dictionary) -> void:
+	var park := Node3D.new()
+	root.add_child(park)
+	var far: Node3D = GroundTraces.build(park, [track, {"id": "wait", "kind": "stop", "at": [50, 0], "yaw_deg": 0}], _ground, _surface, 1, [], PI / 2.0).get_node("Far")
+	var lines := far.get_children()
+	_t.check("the far drawing lies along the whole track", _covered(lines, GroundTraces.way(track["points"])))
+	_t.check("and only there", lines.all(func(line: Decal) -> bool: return line.position.x < 20.0))
+	var line: Decal = lines[lines.size() / 2]
+	var seen_from := func(metres: float) -> float:
+		far.show_from(line.global_position + Vector3(0.0, 0.0, -metres))
+		return line.modulate.a if line.visible else 0.0
+	_t.eq("close by it is not there", seen_from.call(15.0), 0.0)
+	_t.near("far away it is all there", seen_from.call(55.0), 1.0, 0.001)
+	_t.check("and wider", line.size.x > GroundTraces.WIDE_M * 1.2)
+	var most := 0.0
+	for k in 100:
+		most = maxf(most, absf(seen_from.call(15.0 + k * 0.4) - seen_from.call(15.4 + k * 0.4)))
+	_t.check("it comes without a step", most < 0.03)
+	_t.check("the light lies on the edge away from the sun", lines.all(func(one: Decal) -> bool:
+		return ("_left_" in one.texture_albedo.resource_path) == (one.basis.x.x > 0.0)))
 
 
 # Every half metre of the line, the ground there lies well inside one of the boxes.
