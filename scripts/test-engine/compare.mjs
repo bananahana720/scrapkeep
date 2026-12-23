@@ -3,7 +3,6 @@
 // Every check line counts, with its numbers left out. Exit 1 when a test ends or checks differently.
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { resolveGodotBinary, testGodot, userDataEnv } from "../lib/godot-runtime.mjs";
 import { testFixedFps, testTimeoutMs } from "../sketch-smoke.mjs";
@@ -13,13 +12,7 @@ const out = path.resolve("artifacts/local/test-engine");
 const args = process.argv.slice(2);
 const width = args[0] === "--width" ? Number(args.splice(0, 2)[1]) : 2;
 const stock = resolveGodotBinary();
-const fast = testGodot(stock, {
-  env: {
-    SCRAPKEEP_TEST_GODOT:
-      process.env.SCRAPKEEP_TEST_GODOT ??
-      path.join(os.homedir(), ".cache/scrapkeep-engine/godot-tests"),
-  },
-});
+const fast = testGodot(stock);
 if (fast.binary === stock || args.length === 0) {
   console.error("Name the tests, and build the engine first: scripts/test-engine/build.sh");
   process.exit(2);

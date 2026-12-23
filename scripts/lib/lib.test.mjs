@@ -156,15 +156,24 @@ test("git helpers execute bounded commands and return null on optional misses", 
   }
 });
 
-test("tests take the fast engine only when it is named and there, and only then ask it to keep parse trees", () => {
-  const named = { SCRAPKEEP_TEST_GODOT: "/fast/godot-tests" };
-  assert.deepEqual(testGodot("/stock", { env: named, exists: () => true }), {
-    binary: "/fast/godot-tests",
-    env: { SCRAPKEEP_KEEP_PARSERS: "2" },
-  });
-  const stock = { binary: "/stock", env: {} };
-  assert.deepEqual(testGodot("/stock", { env: named, exists: () => false }), stock);
-  assert.deepEqual(testGodot("/stock", { env: {}, exists: () => true }), stock);
+test("tests take the fast engine where it is installed, and a stand-in or a wish for stock keeps it out", () => {
+  const home = "/home/u";
+  const engine = (stock, env, exists = () => true) => testGodot(stock, { env, exists, home });
+  const fast = (binary) => ({ binary, env: { SCRAPKEEP_KEEP_PARSERS: "2" } });
+  const plain = (binary) => ({ binary, env: {} });
+  const installed = "/home/u/.cache/scrapkeep-engine/godot-tests";
+  assert.deepEqual(engine("/usr/bin/godot", {}), fast(installed));
+  assert.deepEqual(engine(macAppGodot(home), {}), fast(installed));
+  assert.deepEqual(engine("/usr/bin/godot", { SCRAPKEEP_TEST_GODOT: "/other" }), fast("/other"));
+  assert.deepEqual(
+    engine("/usr/bin/godot", {}, () => false),
+    plain("/usr/bin/godot"),
+  );
+  assert.deepEqual(engine("/tmp/stand-in", {}), plain("/tmp/stand-in"));
+  assert.deepEqual(
+    engine("/usr/bin/godot", { SCRAPKEEP_TEST_GODOT: "stock" }, (file) => file !== "stock"),
+    plain("/usr/bin/godot"),
+  );
 });
 
 test("godot-runtime resolves binaries across platforms and builds isolated Linux/macOS scratch envs", () => {
