@@ -71,6 +71,7 @@ func build(tile_x: int, tile_z: int, fineness: int, skirt: bool) -> bool:
 	_place_points()
 	_hold_behind_ground()
 	_hold_near_ground()
+	_hold_behind_ground()
 	_make_faces(quads, skirt)
 	return not faces.is_empty()
 
@@ -407,7 +408,16 @@ func _add_skirt() -> void:
 		for p: int in [edge.x, edge.y]:
 			if not inner.has(p):
 				inner[p] = points.size()
-				points.append(points[p] - normal[p] * SKIRT_M)
+				var at := points[p]
+				var pushed := at - normal[p] * SKIRT_M
+				shape.stand_at(pushed.x, pushed.z)
+				if (pushed.y - shape.h) / shape.steepness - shape.most_out() > 0.0:
+					shape.stand_at(at.x, at.z)
+					pushed = at - Vector3(-shape.dhx, 1.0, -shape.dhz).normalized() * SKIRT_M
+					shape.stand_at(pushed.x, pushed.z)
+					if (pushed.y - shape.h) / shape.steepness - shape.most_out() > 0.0:
+						pushed = at
+				points.append(pushed)
 				shade.append(-1.0)
 		faces.append_array([edge.y, edge.x, inner[edge.x], edge.y, inner[edge.x], inner[edge.y]])
 
