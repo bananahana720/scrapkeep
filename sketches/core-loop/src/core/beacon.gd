@@ -31,7 +31,7 @@ const RING_SHOW_M := 45.0
 const RING_HIDE_M := 60.0
 const RING_FADE_S := 0.5
 const RING_COLOUR := Palette.LEDGER
-const RING_EDGE_COLOUR := Color("3d342a")
+const RING_EDGE_COLOUR := Color("2b231b")
 
 static var _packed_models: Dictionary = {}
 static var _slot_materials: Dictionary = {}
