@@ -86,6 +86,7 @@ func _run() -> void:
 			await _leave(row, way)
 	await _continue()
 	await _continue_at_the_door()
+	await _find_steps_back()
 	await _quick_taps()
 	_game.free()
 	_clean()
@@ -257,6 +258,35 @@ func _continue() -> void:
 	_t.eq("the next press does", _player.abilities.selected, AbilityState.SPECIAL)
 	_player.source = _source
 	_game.keyboard = null
+	shop.close_all()
+	shop.armed = false
+
+
+# A find that is on the screen when a choice opens makes room for it and is there again afterwards.
+func _find_steps_back() -> void:
+	var tree = _player.tree
+	var shop = _game.get_node("Workshop")
+	var busy = _game.ctx.screen_busy
+	var banner = _game.presentation.banner
+	await _new_run(SABLE, [], StageDefs.first_of(2))
+	await _stand_still()
+	await _until(func(): return tree.turn_pending())
+	shop.armed = true
+	# At the top rank, before and after: no voice line or park card may take the screen from it here.
+	await _until(func(): return busy.claim("find:test", busy.Rank.VICTORY))
+	banner.show_discovery("Coil", "part", "Winds up", "Found", "find:test")
+	busy.claim("find:test", busy.Rank.VICTORY)
+	_t.check("a find is up", banner.card_rect().has_area())
+	shop.open_pick()
+	await process_frame
+	await process_frame
+	_t.check("a choice opens and the find is out of its way", shop.pick.is_open() and not banner.card_rect().has_area(), str(banner.card_rect()))
+	shop.pick.later.emit()
+	await process_frame
+	await process_frame
+	_t.check("put off, the choice gives the find back", not shop.pick.is_open() and banner.card_rect().has_area(),
+		"open %s, showing %s, holder %s" % [shop.pick.is_open(), banner.showing(), busy.showing()])
+	banner.dismiss()
 	shop.close_all()
 	shop.armed = false
 

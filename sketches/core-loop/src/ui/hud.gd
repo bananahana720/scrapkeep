@@ -2470,6 +2470,10 @@ func _drive_prompts(playing: bool, confirming: bool, lead: bool) -> void:
 
 func quiet(on: bool) -> void:
 	_quiet = on
+	var stage = game.get("presentation") if game != null else null
+	var banner = stage.get("banner") if stage != null else null
+	if banner != null:
+		banner.quiet(on)
 	# Leave the socket geometry available for a transfer on the very first frame.
 	for piece in [_instruments, edge_markers, boss_spot, danger_mark, pickup_lines, _corner_chip]:
 		if piece != null:

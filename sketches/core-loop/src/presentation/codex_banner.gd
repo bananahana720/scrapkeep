@@ -64,6 +64,8 @@ var _ingredients: Array = []
 var _glyph_color := Palette.LEDGER_CREAM
 var _pictures: Array[String] = []
 var _started_ms := -1
+var _hushed_ms := 0
+var _quiet := false
 var _panel: PanelContainer
 var _icon: TextureRect
 var _kicker: Label
@@ -215,6 +217,10 @@ func show_discovery(title: String, category: String, detail := "", kicker := "Ne
 
 func showing() -> bool:
 	return _started_ms >= 0
+
+
+func quiet(on: bool) -> void:
+	_quiet = on
 
 
 func queued() -> int:
@@ -373,6 +379,15 @@ func show_next() -> void:
 
 
 func _process(_delta: float) -> void:
+	# An open choice has the screen to itself. What was up is read afterwards, for as long as it had left.
+	if _quiet:
+		if visible:
+			visible = false
+			_hushed_ms = int(now_ms.call())
+		return
+	if showing() and not visible:
+		visible = true
+		_started_ms += int(now_ms.call()) - _hushed_ms
 	if _started_ms < 0:
 		show_next()
 		return
