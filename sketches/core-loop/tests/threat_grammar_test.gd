@@ -18,7 +18,7 @@ const Density := preload("res://src/presentation/density.gd")
 const DT := 1.0 / 90.0
 const EXPECTED := {
 	Threat.Type.INSTANT: ["area", "edge", "fill", "solid"],
-	Threat.Type.WAVE: ["band", "band_top", "chevrons", "front", "outline"],
+	Threat.Type.WAVE: ["chevrons", "front", "outline"],
 	Threat.Type.PROJECTILE: ["area", "edge", "fill", "trace"],
 	Threat.Type.LANE: ["area", "edge", "run"],
 }
@@ -251,11 +251,11 @@ func _check_wave() -> void:
 		var behind: bool = f > Threat.WAVE_EDGE + 0.3 and wave.contains(at + Vector3(f - Threat.WAVE_EDGE - 0.3, 1.0, 0.0))
 		var above: bool = wave.contains(at + Vector3(f, 3.6, 0.0))
 		var ok: bool = absf(drawn - f) < 0.0001 and absf(f - 8.0 * (clock - 1.0)) < 0.001 and on and not ahead and not behind and not above \
-			and is_equal_approx(band.get("height", -1.0), 3.5) and _mark(d, "swept").get("layer", "") == "stripe_motion"
+			and band.is_empty() and _mark(d, "swept").get("layer", "") == "stripe_motion"
 		agree = agree and ok
 		rows.append("t %.2f drawn %.2f damage %.2f" % [clock, drawn, f])
 	_report("wave front", agree,
-		"the drawn front is the damage front, speed x elapsed, with a 3.5 m band a jump clears and stripes on the swept ground: %s" % ", ".join(rows))
+		"the drawn front is the damage front, speed x elapsed, with nothing upright and stripes on the swept ground: %s" % ", ".join(rows))
 	wave.free()
 
 

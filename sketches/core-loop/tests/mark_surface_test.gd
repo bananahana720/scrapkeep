@@ -6,6 +6,10 @@ extends SceneTree
 # PLANT --plant-wider-hit -> [the hit reaches further than the mark]
 # PLANT --plant-light-thin -> [the light keeps to a thin level band]
 # PLANT --plant-sunk-part -> [a flat part of a mark lies under the ground]
+# Then two places of the Flume, its Warden's pit and a cliff's foot, where marks once stood up
+# the walls: light and paint stop where the blow stops, and nothing stands up from the floor.
+# PLANT --plant-uncapped -> [paint laid on the bare ground height]
+# PLANT --plant-rails -> [a look that stands posts and rails on the outline]
 
 const T := preload("res://tests/support/t.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -14,6 +18,17 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const Reach := preload("res://src/combat/reach.gd")
+const Game := preload("res://src/game.gd")
+const Lit := preload("res://tests/support/lit.gd")
+
+const PLACES := {"Warden's pit": Vector3(220.5, -13.0, 518.2), "cliff's foot": Vector3(34.5, 0.9, 153.2)}
+# A painted line lies no higher than this over the ground under it; a post or a rail stands higher.
+const LAID_M := 0.6
+# How far over CLIMB_M the edge of a line may lie.
+const SLACK_M := 0.5
+# How far over CLIMB_M the light's window may open, above ground the blow reaches.
+const WINDOW_M := 1.3
 
 # Metres either side of an outline where mark and hit may differ.
 const EDGE_M := 0.35
@@ -49,7 +64,131 @@ func _run() -> void:
 		for z in [0.0, 4.0]:
 			for kind in _kinds():
 				_case("%s z=%d %s" % [shape, int(z), kind[0]], ground, kind[1], Vector3(0.0, 0.0, z))
+	await _places()
 	quit(t.verdict())
+
+
+func _places() -> void:
+	var game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	game.ctx.calm = true
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	game.flow.enter_stage(2, Vector3.ZERO, false)
+	while not game.ctx.terrain.rows_ready(2):
+		await process_frame
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	var ground = game.ctx.spawner.ground
+	if T.plant_active("--plant-rails"):
+		Threat.set_look("classic")
+	for place: String in PLACES:
+		await _place(place, ground, PLACES[place])
+	game.free()
+
+
+func _place(name: String, ground, at: Vector3) -> void:
+	var floor_y: float = Telegraph.ground_under(ground, at)
+	at.y = floor_y
+	# Toward the highest ground 8 m off: the wall.
+	var wall := Vector3.RIGHT
+	var high := -INF
+	for i in 16:
+		var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 16.0)
+		var rise: float = Telegraph.ground_under(ground, at + way * 8.0) - floor_y
+		if rise > high:
+			high = rise
+			wall = way
+	t.check(name + ": a wall stands beside it", high > Reach.CLIMB_M + 1.0, "highest ground 8 m off stands %.1f m over the floor" % high)
+	var kinds := [
+		["ring", func(w, g, p): return Telegraph.ring(w, g, Threat.Type.INSTANT, p, 9.0)],
+		["street", func(w, g, p): return Telegraph.lane(w, g, Threat.Type.LANE, p - wall * 4.0, wall, 16.0, 4.0)],
+		["slice", func(w, g, p): return Telegraph.wedge(w, g, Threat.Type.INSTANT, p, wall, 11.0, 40.0)],
+		["wave", func(w, g, p): return Telegraph.wave(w, g, p, 11.0, 8.0, 0.5)],
+		["boss ring", func(w, g, p): return _place_ring(w, g, p)],
+	]
+	for kind in kinds:
+		# Lit, as a warning lies on the floor, then painted, as one in a crowd is.
+		for lit in [true, false]:
+			GroundLight.floor_light = lit
+			var world := Node3D.new()
+			root.add_child(world)
+			var mark: Node3D = kind[1].call(world, ground, at)
+			if mark.has_method("set_progress"):
+				mark.set_progress(0.6)
+			else:
+				mark.step(0.6)
+			if T.plant_active("--plant-uncapped"):
+				var painter = mark.painter()
+				painter.ground = func(p: Vector3) -> float: return Telegraph.ground_under(ground, p)
+				painter.ground_many = Callable()
+				painter.invalidate_ground()
+				painter.paint(Threat.marks(mark.descriptor(), false), Threat.ALL_BUILD_LAYERS)
+			await process_frame
+			var label := "%s, %s %s" % [name, "lit" if lit else "painted", kind[0]]
+			_stops_at_wall(label, ground, mark, floor_y)
+			world.free()
+	GroundLight.floor_light = true
+
+
+func _place_ring(world: Node, ground, at: Vector3) -> Node3D:
+	var hazard := Hazard.new()
+	hazard.ground = func(p: Vector3) -> float: return Telegraph.ground_under(ground, p)
+	hazard.color = Palette.BRASS
+	hazard.commit_annulus("shown", Threat.Type.INSTANT, at, Vector2(0.0, 9.0), 3.5, 2.0, 0.5)
+	world.add_child(hazard)
+	return hazard
+
+
+# Nothing of the mark lies higher up than CLIMB_M over its floor, and no paint stands up from
+# the ground under it.
+func _stops_at_wall(name: String, ground, mark: Node3D, floor_y: float) -> void:
+	var height := func(p: Vector3) -> float: return Telegraph.ground_under(ground, p)
+	# A street or a slice may lie on floor that rises gently under it.
+	var walked := Reach.new()
+	walked.lay(mark.descriptor(), height)
+	var under := floor_y
+	for post in walked.posts:
+		under = maxf(under, post)
+	var top := under + Reach.CLIMB_M + SLACK_M
+	var shown := 0
+	var climbed := -INF
+	var stands := -INF
+	var layers: Dictionary = mark.painter().drawn_layers()
+	for layer in layers:
+		for v: Vector3 in layers[layer]["vertices"]:
+			shown += 1
+			climbed = maxf(climbed, minf(v.y, float(height.call(v))) - floor_y)
+			stands = maxf(stands, v.y - float(height.call(v)))
+	var light: GeometryInstance3D = mark.light()
+	if light != null and light.visible:
+		# The window the light looks through: a rock ledge inside it takes the light.
+		var origin: Vector4 = light.get_instance_shader_parameter("origin")
+		var band: Vector4 = light.get_instance_shader_parameter("band")
+		if T.plant_active("--plant-uncapped"):
+			band.y = 14.0
+		var window: float = origin.y + band.y
+		t.check(name + ": its window opens no higher than the blow climbs", window <= under + Reach.CLIMB_M + WINDOW_M,
+			"opens %.2f m over the floor under it, at most %.2f" % [window - under, Reach.CLIMB_M + WINDOW_M])
+		var box: AABB = light.lit_box()
+		var x := box.position.x
+		while x <= box.end.x:
+			var z := box.position.z
+			while z <= box.end.z:
+				var p := Vector3(x, 0.0, z)
+				p.y = height.call(p)
+				if Lit.covers(light, p) and Lit.takes(light, height, p):
+					shown += 1
+					climbed = maxf(climbed, p.y - floor_y)
+				z += STEP_M
+			x += STEP_M
+	t.check(name + ": it shows", shown > 0, "%d points" % shown)
+	t.check(name + ": it stops where the blow stops", floor_y + climbed <= top,
+		"reaches %.2f m over the floor under it, at most %.2f" % [floor_y + climbed - under, Reach.CLIMB_M + SLACK_M])
+	t.check(name + ": nothing stands up from the floor", stands <= LAID_M, "paint stands %.2f m over the ground" % maxf(stands, 0.0))
 
 
 func _kinds() -> Array:
@@ -191,6 +330,7 @@ func _lit(light: GeometryInstance3D, ground: Ground, at: Vector3) -> Dictionary:
 	var aside := p.distance_to(from + line * share / 7.0)
 	var walled: bool = upright < climb.y and at.y - floor_y > climb.x \
 		or at.y - maxf(floor_y, origin.y) > climb.x + sqrt(1.0 - climb.y * climb.y) / climb.y * aside
+	walled = walled or at.y - floor_y > climb.x and at.y > float(light.get_instance_shader_parameter("ceiling"))
 	edge = edge or (absf(at.y - floor_y - climb.x) < 0.25 and absf(upright - climb.y) < 0.1)
 	var lit: bool = light.visible and d <= 0.0 and height >= band.x and height <= band.y and not walled and upright > 0.12
 	return {"lit": lit, "edge": edge}

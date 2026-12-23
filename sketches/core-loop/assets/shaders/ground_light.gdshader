@@ -113,7 +113,11 @@ void fragment() {
 	if (face.y < climb.y && over > climb.x) {
 		discard;
 	}
-	// Nor does it take a ledge higher than any bank beside the middle line rolls up to (reach.gd).
+	// Nor anything above the highest floor the blow walks up to, nor a ledge higher than any bank
+	// beside the middle line rolls up to (reach.gd).
+	if (over > climb.x && at.y > ceiling) {
+		discard;
+	}
 	float grade = sqrt(1.0 - climb.y * climb.y) / climb.y;
 	if (at.y - max(under.x, origin.y) > climb.x + grade * under.y) {
 		discard;

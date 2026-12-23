@@ -29,7 +29,7 @@ const DISC_SIDES := 12
 const OUT_S := 0.15
 # The mesh painter's marks that stay painted: those that stand up in the air, and a boss's brass
 # rim ticks, which say whose blow it is. Everything else it drew on the floor is the light's.
-const STANDING_ROLES := ["band", "band_top", "trace", "trace_under", "owner"]
+const STANDING_ROLES := ["trace", "trace_under", "owner"]
 
 # Off, a floor mark is left to the mesh painter, as one in the air is: the painter's own tests
 # draw that way.
@@ -231,10 +231,13 @@ func _shape(d: Dictionary, ground: Callable) -> void:
 			samples.append(c + out * r_out * 0.5)
 		mesh = _drum
 
-	# Least-squares slope of the ground, so a mark on a bank is a thin tilted slab.
+	# Least-squares slope of the ground, so a mark on a bank is a thin tilted slab. Ground the blow
+	# does not reach neither tilts the slab nor opens it upward: a rock ledge up a cliff stays dark.
+	_reach.lay(d, ground)
 	var heights := PackedFloat64Array()
 	for at in samples:
-		heights.append(float(ground.call(at)) if ground.is_valid() else c.y)
+		var height := float(ground.call(at)) if ground.is_valid() else c.y
+		heights.append(height if _reach.reaches(at, ground) else _reach.floor_at(at))
 	var sxx := 0.0
 	var sxz := 0.0
 	var szz := 0.0
@@ -262,7 +265,6 @@ func _shape(d: Dictionary, ground: Callable) -> void:
 	_span = Vector2(low - BELOW_M, high + ABOVE_M)
 	# The plane can stand well off the floor between samples, at the foot of a wall or in a pipe:
 	# take the light from the floor itself up to where the blow stops.
-	_reach.lay(d, ground)
 	for at in samples:
 		var plane := c.y + slope.x * (at.x - c.x) + slope.y * (at.z - c.z)
 		var under := _reach.floor_at(at) if not d.get("tall", false) else c.y
@@ -276,6 +278,7 @@ func _shape(d: Dictionary, ground: Callable) -> void:
 	set_instance_shader_parameter("origin", origin)
 	set_instance_shader_parameter("extent", extent)
 	set_instance_shader_parameter("slope", slope)
+	set_instance_shader_parameter("ceiling", _reach.ceiling)
 
 	# The rim's dark line lies just outside the zone.
 	half += Vector2(0.3, 0.3)

@@ -28,6 +28,8 @@ var aerial := false
 # The blow really goes up, so it is not cut off on walls (reach.gd).
 var tall := false
 var _reach := Reach.new()
+# The floor under the mark as it is. The painter's own is held at the walls, the light's is not.
+var _ground := Callable()
 var terrain
 var progress := 0.0
 var age := 0.0
@@ -297,7 +299,7 @@ func land() -> void:
 		d["type"] = Threat.Type.PROJECTILE
 	var flash := Threat.flash(get_parent(), d, center.y, _painter.lift if floor else LIFT, _painter.ground if floor else Callable(), _painter.ground_many if floor else Callable())
 	if lit and flash != null:
-		GroundLight.strike(flash, zone, _painter.ground if floor else Callable())
+		GroundLight.strike(flash, zone, _ground if floor else Callable())
 
 
 func run_body(along: float, reach: float) -> void:
@@ -426,6 +428,9 @@ func _build() -> void:
 		_painter.ground = func(point: Vector3) -> float: return ground_under(land, point)
 		if terrain.has_method("heights"):
 			_painter.ground_many = terrain.heights
+		_ground = _painter.ground
+		_reach.lay(d, _painter.ground)
+		_painter.hold(_reach, _painter.ground, _painter.ground_many)
 	_painter.lift = 0.035 if _ground_strike else LIFT
 	_painter.driven = _driven
 	_painter.centre = center
@@ -459,7 +464,7 @@ func _shine() -> void:
 	if _light == null:
 		return
 	_light.visible = not _ground_strike or progress < 1.0
-	_light.show_zone(descriptor(), _painter.ground)
+	_light.show_zone(descriptor(), _ground)
 
 
 func _paint_motion() -> void:

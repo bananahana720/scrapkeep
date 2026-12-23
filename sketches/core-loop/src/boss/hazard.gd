@@ -145,14 +145,13 @@ func _ready() -> void:
 		push_error("hazard %s: a WAVE hazard is a sector sweep" % attack_id)
 		return
 	_painter = Threat.Painter.new()
-	_painter.ground = ground_at
-	if ground_many.is_valid():
-		_painter.ground_many = _ground_many_cached
 	_painter.floor_y = centre.y
 	_painter.lift = DRAW_LIFT
 	if shape == Shape.ANNULUS and excluded.is_valid():
 		_open = _open_segments()
 	var d0 := descriptor()
+	_reach.lay(d0, ground_at)
+	_painter.hold(_reach, ground_at, _ground_many_cached if ground_many.is_valid() else Callable())
 	_driven = Threat.can_drive(d0)
 	_painter.driven = _driven
 	_painter.centre = centre
@@ -197,6 +196,7 @@ func _follow_shape() -> void:
 	_painter.centre = centre
 	_painter.heading = Vector2(heading.x, heading.z)
 	_painter.floor_y = centre.y
+	_reach.lay(descriptor(), ground_at)
 	_painter.invalidate_ground()
 
 
@@ -271,6 +271,7 @@ func finish() -> void:
 func invalidate_ground() -> void:
 	_ground_cache.clear()
 	_reach.forget()
+	_reach.lay(descriptor(), ground_at)
 	if _light != null:
 		_light.forget()
 	if _painter != null:
