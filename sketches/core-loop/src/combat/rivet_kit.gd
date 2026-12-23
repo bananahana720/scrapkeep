@@ -33,6 +33,10 @@ const PIN_WINDOW := 1.5
 const ARROW_LENGTH := 6.0
 const BLADE_RAYS := 32
 const RING_RAYS := 40
+# The ground is scorched where it lies at most this far under a cut, sampled this often along a straight one.
+const SCORCH_UNDER := Weapons.FULL_CUT_WIDTH * 0.5
+const SCORCH_FROM := 3.0
+const SCORCH_RAYS := 10
 const WAVE_ROWS := 6
 
 var blade: CutterBlade
@@ -596,7 +600,21 @@ func _sector_shape(sector: Dictionary, cells: Array, shadows: Array, centre := {
 
 func _draw_beam(index: int, beam: Dictionary) -> void:
 	beam_shapes.append(beam)
-	blade.beam("rivet_beam_%d" % index, beam, index > 0)
+	blade.beam("rivet_beam_%d" % index, beam, index > 0, _scorched(beam))
+
+
+# The ground under a straight cut, up to where it rises too far above it.
+func _scorched(beam: Dictionary) -> PackedVector3Array:
+	var from: Vector3 = beam["origin"]
+	var to: Vector3 = beam["endpoint"]
+	var points := PackedVector3Array()
+	for i in SCORCH_RAYS:
+		var at := from.move_toward(to, SCORCH_FROM).lerp(to, float(i) / (SCORCH_RAYS - 1))
+		var ground: Vector3 = combat.floor_at(at)
+		if at.y - ground.y > SCORCH_UNDER:
+			break
+		points.append(ground)
+	return points
 
 
 # Where the blade ends on its way across a sector: at its reach, or on the world that stops it.
@@ -605,7 +623,14 @@ func _sweep_blade(layer: String, shape: Dictionary) -> void:
 	for i in BLADE_RAYS + 1:
 		var way := (shape["direction"] as Vector3).rotated(shape["up"], lerpf(-1.0, 1.0, float(i) / BLADE_RAYS) * float(shape["half_angle"]))
 		var line := _commit_beam(shape["origin"], way, shape["length"], 0.0)
-		ends.append({"to": line["endpoint"], "normal": line["cover"][1]} if line.has("cover") else {"to": line["endpoint"]})
+		var end := {"to": line["endpoint"]}
+		if line.has("cover"):
+			end["normal"] = line["cover"][1]
+		else:
+			var ground: Vector3 = combat.floor_at(end["to"])
+			if end["to"].y - ground.y <= SCORCH_UNDER:
+				end["ground"] = ground
+		ends.append(end)
 	blade.sweep(layer, shape, ends)
 
 
@@ -618,7 +643,7 @@ func _clear_beams() -> void:
 func _beam_hit(enemy: Node3D, damage: float, from: Vector3) -> void:
 	_cut[enemy.get_instance_id()] = true
 	var toward := (from - enemy.global_position).normalized()
-	blade.touch(enemy.global_position + toward * combat.enemy_hull(enemy), toward)
+	blade.gash(enemy, toward, combat.enemy_hull(enemy))
 	if _warden(enemy):
 		combat.apply_ult_hit(enemy, "runner", damage, from, false)
 	elif _boss(enemy):

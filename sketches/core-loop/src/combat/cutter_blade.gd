@@ -1,7 +1,7 @@
 extends "res://src/combat/own_light.gd"
 
-# The light of Rivet's cutter: a thin hot blade from the ball to what it cuts, sparks and a glowing seam where it
-# touches, and a trace that fades.
+# The light of Rivet's cutter: a thin hot blade from the ball to what it cuts, heavy sparks where it bites, a glowing
+# seam on ground and machine that cools for a second, and two lamps that light up the ground under it and what it hits.
 
 const BEAM_HOT := 0.09
 # No shorter than FlashGuard.MIN_PERIOD, so an idle blade has always rested long enough to flash again.
@@ -12,7 +12,22 @@ const TRAIL_STEPS := 4
 const TRAIL_ALPHA := 0.16
 const RIM_ALPHA := 0.4
 const WIDEST := 0.9
-const SEAM_WIDTH := 0.26
+# How long the ground and the machine show a cut.
+const SCAR_LIFE := 1.0
+# A seam is as wide as it must be to be seen from the ball: this share of its distance, between these widths.
+const SEAM_SHARE := 0.045
+const SEAM_WIDTH := Vector2(0.3, 0.95)
+const RIM_WIDTH := 0.14
+const GASH_BENDS := 8
+const GASH_ROUND := 0.95
+const GASH_WIDTH := 0.42
+const BITE_SPARKS := 12
+const HEAVY_SPARKS := 6
+# The lamp under the blade and the one at the bite: how strong, how far, and where along the blade.
+const LAMP := Vector2(5.0, 13.0)
+const BITE_LAMP := Vector2(6.0, 9.0)
+const LAMP_OUT := 7.0
+const BITE_OFF := 1.6
 const SEAM_JUMP := 3.0
 # The light leaves the ball at its crown and meets the cut where the cut ends: from the axle it would hide behind the ball.
 const CROWN := Vector3.UP * 0.9
@@ -22,6 +37,10 @@ const NEAR_REACH := 16.0
 const FAR_STEP := 6.0
 
 var _cuts: Array = []
+var _seams: Array = []
+var _bite := {}
+var _lamps: Array[OmniLight3D] = []
+var _side := 1.0
 
 
 func _init() -> void:
@@ -29,48 +48,106 @@ func _init() -> void:
 	name = "CutterBlade"
 
 
-# One straight cut. `shape` is the committed line.
-func beam(layer: String, shape: Dictionary, together := false) -> void:
+func _ready() -> void:
+	super._ready()
+	for size in [LAMP, BITE_LAMP]:
+		var lamp := OmniLight3D.new()
+		lamp.light_color = Palette.CUT_GOLD
+		lamp.omni_range = size.y
+		lamp.shadow_enabled = false
+		lamp.visible = false
+		add_child(lamp)
+		_lamps.append(lamp)
+
+
+# One straight cut. `shape` is the committed line, `ground` the points under it that it scorches.
+func beam(layer: String, shape: Dictionary, together := false, ground := PackedVector3Array()) -> void:
 	shapes[layer] = shape
 	var cover: Array = shape.get("cover", [])
 	_cuts.append({"from": shape["origin"] + CROWN, "ends": [{"to": shape["endpoint"]}], "width": shape["width"], "age": 0.0,
 		"life": BEAM_LIFE, "heat": _cuts[-1]["heat"] if together and not _cuts.is_empty() else _flash()})
+	if ground.size() > 1:
+		_seams.append({"points": ground, "from": shape["origin"], "age": 0.0})
 	if not cover.is_empty():
 		touch(cover[0], cover[1])
 	set_process(true)
 
 
 # The blade swung across a sector. `ends` are where it reaches, from one side to the other: {"to", "normal"},
-# with a normal only where the world stops it.
+# with a normal only where the world stops it, and "ground" where the cut reaches down to the ground there.
 func sweep(layer: String, shape: Dictionary, ends: Array) -> void:
 	shapes[layer] = shape
-	_cuts.append({"from": shape["origin"] + CROWN, "ends": ends, "width": WIDEST, "age": 0.0, "life": SWEEP + SEAM_LIFE,
+	_cuts.append({"from": shape["origin"] + CROWN, "ends": ends, "width": WIDEST, "age": 0.0, "life": SWEEP + SCAR_LIFE,
 		"heat": _flash(), "met": 0, "step": 2.0 * float(shape["half_angle"]) / maxf(1.0, ends.size() - 1)})
 	set_process(true)
 
 
 # The blade bites here: a hot spot that cools, and sparks.
-func touch(at: Vector3, normal: Vector3, count := 6) -> void:
+func touch(at: Vector3, normal: Vector3) -> void:
 	_spots.append({"at": at, "age": 0.0})
-	_throw(at, normal, count)
+	_throw(at, normal, HEAVY_SPARKS, false, true)
+	_throw(at, normal, BITE_SPARKS)
+	_bite = {"at": at + normal * BITE_OFF, "age": 0.0}
 	set_process(true)
+
+
+# A machine is cut on the side that faces `toward`: a seam round its hull that stays on it, and the bite itself.
+func gash(on: Node3D, toward: Vector3, hull: float) -> void:
+	var flat := Vector3(toward.x, 0.0, toward.z).normalized()
+	_side = -_side
+	var points := PackedVector3Array()
+	for k in GASH_BENDS + 1:
+		var bend := lerpf(-GASH_ROUND, GASH_ROUND, float(k) / GASH_BENDS)
+		points.append((flat.rotated(Vector3.UP, bend) + Vector3.UP * (toward.y + _side * bend * 0.45)) * hull)
+	_seams.append({"points": points, "on": on, "age": 0.0})
+	touch(on.global_position + toward * hull, toward)
 
 
 func clear() -> void:
 	_cuts.clear()
+	_seams.clear()
+	_bite = {}
+	for lamp in _lamps:
+		lamp.visible = false
 	super.clear()
 
 
 func lit() -> bool:
-	return not _cuts.is_empty() or super.lit()
+	return not (_cuts.is_empty() and _seams.is_empty()) or super.lit()
 
 
 func _age(delta: float) -> void:
 	super._age(delta)
+	_seams = _older(_seams, delta, SCAR_LIFE).filter(func(seam): return not seam.has("on") or (is_instance_valid(seam["on"]) and seam["on"].is_visible_in_tree()))
+	if not _bite.is_empty():
+		_bite["age"] += delta
 	_cuts = _older(_cuts, delta, BEAM_LIFE)
 	for cut in _cuts:
 		if cut.has("met"):
 			_meet(cut)
+	_shine()
+
+
+# The lamps follow the brightest blade and the newest bite, and fade with them.
+func _shine() -> void:
+	var power := 0.0
+	var at := Vector3.ZERO
+	for cut in _cuts:
+		var swing := SWEEP if cut.has("met") else 0.0
+		var left: float = (1.0 - smoothstep(swing + BEAM_HOT, swing + BEAM_LIFE, cut["age"])) * float(cut["heat"])
+		if left > power:
+			power = left
+			var to := _end(cut["ends"], _reached(cut) if cut.has("met") and not MotionPrefs.reduced_motion else (cut["ends"].size() - 1) * 0.5)
+			at = (cut["from"] as Vector3).move_toward(to, minf(LAMP_OUT, (cut["from"] as Vector3).distance_to(to) * 0.6))
+	_burn(_lamps[0], LAMP.x * power, at)
+	var bite := 0.0 if _bite.is_empty() or _cuts.is_empty() else (1.0 - smoothstep(BEAM_HOT, BEAM_LIFE, _bite["age"])) * float(_cuts[-1]["heat"])
+	_burn(_lamps[1], BITE_LAMP.x * bite, _bite.get("at", Vector3.ZERO))
+
+
+func _burn(lamp: OmniLight3D, energy: float, at: Vector3) -> void:
+	lamp.visible = energy > FAINT
+	lamp.light_energy = FlashGuard.spike(0.0, energy)
+	lamp.global_position = at
 
 
 func _reached(cut: Dictionary) -> float:
@@ -83,7 +160,10 @@ func _meet(cut: Dictionary) -> void:
 	while int(cut["met"]) <= int(_reached(cut)) and int(cut["met"]) < ends.size():
 		var end: Dictionary = ends[cut["met"]]
 		if end.has("normal"):
+			_throw(end["to"], end["normal"], 1, false, true)
 			_throw(end["to"], end["normal"], 2)
+		elif end.has("ground"):
+			_throw(end["ground"], Vector3.UP, 1, int(cut["met"]) % 2 == 0, true)
 		cut["met"] = int(cut["met"]) + 1
 
 
@@ -94,7 +174,26 @@ func _draw() -> void:
 		else:
 			var left := 1.0 - smoothstep(BEAM_HOT, BEAM_LIFE, cut["age"])
 			_blade(cut["from"], cut["ends"][0]["to"], float(cut["width"]) * lerpf(0.4, 1.0, left), left * float(cut["heat"]), 1.0 - left)
+	for seam in _seams:
+		_draw_seam(seam)
 	super._draw()
+
+
+func _draw_seam(seam: Dictionary) -> void:
+	var points: PackedVector3Array = seam["points"]
+	var off: Vector3 = seam["on"].global_position if seam.has("on") else Vector3.ZERO
+	var cold: float = clampf(seam["age"] / SCAR_LIFE, 0.0, 1.0)
+	for i in range(1, points.size()):
+		var a := points[i - 1] + off
+		var b := points[i] + off
+		if absf(a.y - b.y) > SEAM_JUMP:
+			continue
+		var hot := _uneven(cold, i)
+		_ribbon(_lifted(a), _lifted(b), (GASH_WIDTH if seam.has("on") else _seam_width(b.distance_to(seam["from"]))) * (0.35 + 0.65 * hot), hot, cold)
+
+
+static func _seam_width(distance: float) -> float:
+	return clampf(distance * SEAM_SHARE, SEAM_WIDTH.x, SEAM_WIDTH.y)
 
 
 func _draw_sweep(cut: Dictionary) -> void:
@@ -122,13 +221,15 @@ func _draw_sweep(cut: Dictionary) -> void:
 		var a: Dictionary = ends[i - 1]
 		var b: Dictionary = ends[i]
 		var passed := 0.0 if MotionPrefs.reduced_motion else SWEEP * float(i) / (ends.size() - 1)
-		var cold := clampf((age - passed) / SEAM_LIFE, 0.0, 1.0)
-		var met := a.has("normal") and b.has("normal")
+		var cold := clampf((age - passed) / SCAR_LIFE, 0.0, 1.0)
+		var at_a: Vector3 = a.get("ground", a["to"])
+		var at_b: Vector3 = b.get("ground", b["to"])
+		var met := (a.has("normal") or a.has("ground")) and (b.has("normal") or b.has("ground"))
 		# A step in depth is a corner of the world the blade never drew across.
-		if absf(from.distance_to(a["to"]) - from.distance_to(b["to"])) > SEAM_JUMP:
+		if absf(from.distance_to(at_a) - from.distance_to(at_b)) > SEAM_JUMP:
 			continue
 		var hot := _uneven(cold, i)
-		_ribbon(_lifted(a["to"]), _lifted(b["to"]), SEAM_WIDTH * (0.35 + 0.9 * hot) * (1.0 if met else 0.5), (1.0 if met else RIM_ALPHA) * hot * hot, cold)
+		_ribbon(_lifted(at_a), _lifted(at_b), (_seam_width(from.distance_to(at_b)) if met else RIM_WIDTH) * (0.35 + 0.65 * hot), (1.0 if met else RIM_ALPHA) * hot, cold)
 
 
 static func _end(ends: Array, index: float) -> Vector3:

@@ -79,7 +79,7 @@ func _strike_seen(id: String, aim: Vector3) -> void:
 	var beat := 0
 	var landed := false
 	var t := 0.0
-	while t < 2.4 + CutterBlade.SWEEP + CutterBlade.SEAM_LIFE + 0.2:
+	while t < 2.4 + CutterBlade.SWEEP + CutterBlade.SCAR_LIFE + 0.2:
 		_ball = start + Vector3.RIGHT * SPEED * minf(t, 2.4)
 		if beat < 6 and t >= BEAT * (beat + 1):
 			beat += 1

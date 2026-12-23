@@ -19,9 +19,11 @@ const HALO_ALPHA := 0.4
 const SEAM_LIFE := 0.6
 const SPOT := 0.55
 const SPARK_LIFE := 0.34
-const SPARK_CAP := 96
+const SPARK_CAP := 160
 const SPARK_FALL := 16.0
 const SPARK_WIDTH := 0.09
+const HEAVY_LIFE := 0.6
+const HEAVY_WIDTH := 0.17
 const EARTH_LIFE := 0.6
 const EARTH_WIDTH := 0.2
 # The ball with its gear on: nothing nearer to the lens crosses it.
@@ -143,7 +145,7 @@ func _draw() -> void:
 		if spark["earth"]:
 			_strip(from, _fallen(spark, t), EARTH_WIDTH, _earth(1.0 - share * share))
 		else:
-			_ribbon(from, _fallen(spark, t), SPARK_WIDTH, 1.0 - share, share)
+			_ribbon(from, _fallen(spark, t), spark["width"], 1.0 - share, share)
 
 
 # How bright a new blow may start: full, or warm when the last full one was less than a third of a second ago.
@@ -155,13 +157,14 @@ func _flash() -> float:
 	return 1.0
 
 
-func _throw(at: Vector3, normal: Vector3, count: int, earth := false) -> void:
+# Heavy sparks are thicker and fly longer; earth is dark.
+func _throw(at: Vector3, normal: Vector3, count: int, earth := false, heavy := false) -> void:
 	if MotionPrefs.reduced_motion:
 		return
 	for i in mini(count, SPARK_CAP - _sparks.size()):
 		var way := normal + Vector3(_rng.randf_range(-0.8, 0.8), _rng.randf_range(-0.2, 0.9), _rng.randf_range(-0.8, 0.8))
 		_sparks.append({"at": at, "way": way.normalized() * _rng.randf_range(5.0, 11.0), "age": _rng.randf_range(0.0, 0.08),
-			"life": EARTH_LIFE if earth else SPARK_LIFE, "earth": earth})
+			"life": EARTH_LIFE if earth else HEAVY_LIFE if heavy else SPARK_LIFE, "width": HEAVY_WIDTH if heavy else SPARK_WIDTH, "earth": earth})
 
 
 static func _fallen(spark: Dictionary, t: float) -> Vector3:
