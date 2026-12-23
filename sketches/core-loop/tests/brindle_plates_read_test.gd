@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const Requisition := preload("res://src/boss/requisition.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 # Brindle's armour plates (W1-48, visual-assets-audit.md finding 7). Three pins:
@@ -14,8 +15,9 @@ const Palette := preload("res://src/core/palette.gd")
 #    it in an inked twin override), so a plate is never a blank slab of slate or amber.
 # 2. A hit lifts the plates in their own tint. The old flash drew every plate near white
 #    under steady fire (PC film 0124), so slate and amber, the plating read, looked the same.
-# 3. A vent cap has no tint, so its hit stays a white pop, and an open cap's hazard glow
-#    comes back after the hit (it used to go dark on the first hit).
+# 3. A vent cap has no tint, so its hit stays a white pop, and an open cap's glow comes
+#    back after the hit (it used to go dark on the first hit). It burns in his warm orange:
+#    red belongs to the warnings alone.
 #
 # Evidence limit: materials and vertex colours are read through the nodes, not pixels. The
 # look itself is judged from stills (the PR) and a PC still under fire.
@@ -150,7 +152,7 @@ func _run() -> void:
 	cap._process(0.01)
 	var popped := cap_mat.emission_enabled and cap_mat.emission == Color.WHITE and cap_mat.emission_energy_multiplier >= 1.0
 	cap._process(1.0)
-	var back := cap_mat.emission_enabled and cap_mat.emission == Palette.HAZARD and is_equal_approx(cap_mat.emission_energy_multiplier, 1.2)
+	var back := cap_mat.emission_enabled and cap_mat.emission == Requisition.FIRE and cap_mat.emission != Palette.HAZARD and is_equal_approx(cap_mat.emission_energy_multiplier, 1.2)
 	_report("a cap pops white and an open cap keeps its glow", popped and back,
 		"popped %s, after %s x %.2f on %s" % [popped, cap_mat.emission.to_html(false), cap_mat.emission_energy_multiplier, cap_mat.emission_enabled])
 	ship.open_caps(false)

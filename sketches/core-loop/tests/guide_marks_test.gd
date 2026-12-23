@@ -89,6 +89,9 @@ func _run() -> void:
 					total_cables += 1
 					t.check("%s cable %s has work lamps & arrival fitting" % [park_id, spec["id"]],
 						node.get_node_or_null("CableWorkLamps") != null and node.get_node_or_null("CableArrivalFitting") != null)
+					t.check("%s cable %s: lamps and fitting give way between the eye and the ball" % [park_id, spec["id"]],
+						node.find_children("*", "GeometryInstance3D", true, false).all(func(part: GeometryInstance3D) -> bool:
+							return "chase_cut" in (part.material_override as ShaderMaterial).shader.code))
 		t.check("%s landing/mouth marks conform to sloped terrain (<= %.2f m)" % [park_id, MAX_FLOAT_M],
 			max_lift <= MAX_FLOAT_M, "max_lift=%.3f m" % max_lift)
 		t.eq("%s nothing of a launch guide hangs in the air" % park_id, hung, [] as Array[String])

@@ -64,6 +64,8 @@ const TallyKit := preload("res://src/combat/tally_kit.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const OnTheHook := preload("res://src/combat/on_the_hook.gd")
+const SideStep := preload("res://src/combat/side_step.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LAUNCH_CLEAR_M := 8.0
@@ -401,6 +403,8 @@ var last_player_hit := {}
 var _hit_attack := ""
 var _hit_big := 0.0
 var _hit_from := Vector3.INF
+# Who sent what struck the ball, where that was not its own body.
+var _hit_shooter: Node3D
 var _hit_body: Node = null
 var last_impact := {}
 var _cloud := {}
@@ -551,6 +555,7 @@ func setup(ctx_ref) -> void:
 	relic_swaps = preload("res://src/combat/relic_swaps.gd").new()
 	add_child(relic_swaps)
 	relic_swaps.setup(ctx, self)
+	ctx.events.harpoon_bit.connect(OnTheHook.bite)
 	ctx.events.grapple_fired.connect(func(anchor: Vector3):
 		_bite_load()
 		_on_grapple_fired_muts(anchor)
@@ -5756,6 +5761,8 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	_hit_from = Vector3.INF
 	var body := _hit_body
 	_hit_body = null
+	var shooter := _hit_shooter
+	_hit_shooter = null
 	if not ctx.flow.in_play() or (ctx.run != null and (ctx.run.shielded() or (big > 0.0 and not ctx.run.claim_big_hit()))):
 		# Refused whole: nothing that goes with the blow happens either.
 		if big > 0.0 and is_instance_valid(body):
@@ -5791,10 +5798,13 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	# A blow that does not push still has a side it came from.
 	if from == Vector3.INF or not shove.is_zero_approx():
 		from = ctx.player.ball_position() - shove
+	# What the player is shown: the attacker's own place, not the way it pushed.
+	var side: Vector3 = body.global_position if is_instance_valid(body) else from
 	var riding: bool = ultimate != null and ultimate.active()
 	if amount > 0.0:
 		LandingBook.landed()
-	ctx.run.damage(amount, source, {"from": from, "attack": attack, "marked": big > 0.0, "shove": shove})
+	ctx.run.damage(amount, source, {"from": from, "attack": attack, "marked": big > 0.0, "shove": shove,
+		"by": body if is_instance_valid(body) else shooter, "side": side})
 	if not riding:
 		_charge_assist("hull")
 	if ctx.calm or riding:
@@ -5832,8 +5842,10 @@ func _on_lobber_fired(origin: Vector3, landing: Vector3, flight: float, lobber: 
 	ctx.root.add_child(shell)
 	var cover: bool = ctx.flow.in_stage() and ChallengeDials.by_stage_or("hazard.shell_cover_by_stage", ctx.flow.stage(), 0.0) > 0.5
 	shell.setup(ctx.player, ground, ctx.root, Callable(ctx.flow, "in_play"), origin, landing, flight, lobber, cover)
+	shell.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_shooter = lobber if is_instance_valid(lobber) else null)
 	shell.hit_player.connect(_on_player_hit.bind("lobber"))
 	shell.returned_landed.connect(_on_shell_returned)
+	shell.hit_friend.connect(func(friend: Node3D): strike(friend, "shell", SHELL_RETURN_DAMAGE))
 	shell.exploded.connect(func(at: Vector3, blast: float, _hit: bool): effects.ring(at, blast, Palette.HAZARD))
 
 
@@ -6000,6 +6012,7 @@ func _on_stage_entered(_stage: int, _retry: bool) -> void:
 	last_burst = {}
 	_since_slingshot = INF
 	_rebuild_patterns()
+	consumables.lay_again()
 
 
 func _on_player_died() -> void:
@@ -6075,6 +6088,7 @@ func _start_attempt() -> void:
 	if relic_swaps != null: relic_swaps.reset()
 	if ctx != null and ctx.run != null:
 		consumables.seed_rng(int(ctx.run.run_seed), int(ctx.run.stage))
+		SideStep.begin_stage(int(ctx.run.run_seed), int(ctx.run.stage), int(ctx.run.retries))
 	_spring_until = -1.0
 	_warden_slam_hits = 0
 	_mounted_boost_left = 0.0
