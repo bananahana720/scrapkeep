@@ -63,6 +63,8 @@ const ROWS := {
 	"present_used": {"rank": 56, "wait": 4.0, "set_piece": true},
 	"stepped_aside": {"rank": 42, "wait": 2.0, "set_piece": true},
 	"pack_offshift": {"rank": 58, "wait": 4.0, "set_piece": true, "words": 8},
+	"rogue_towed": {"rank": 57, "wait": 3.0, "in_fight": true},
+	"rogue_left": {"rank": 59, "wait": 4.0},
 	"rolled_past": {"rank": 50, "wait": 10.0},
 	"crew_brought_down": {"rank": 52, "wait": 12.0, "words": 8, "after_arrival": 15.0, "before_greetings": true,
 		"patient": 45.0, "gap": 8.0},

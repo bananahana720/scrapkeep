@@ -1249,7 +1249,9 @@ func _seat_boss_plate() -> void:
 	var warden = game.flow.warden if _engaged or claimed else _brindle_hull()
 	var posture: bool = is_instance_valid(warden) and warden.has_method("fight") and warden.fight() == "posture"
 	var body = warden if posture else game.world.rogue
-	if is_instance_valid(body) and _plate_claim != "wait":
+	# A rogue gets its plate when it comes down to fight, not while it stands far off.
+	if is_instance_valid(body) and _plate_claim != "wait" \
+			and (posture or not body.has_method("in_the_fight") or body.in_the_fight()):
 		if boss_plate == null:
 			boss_plate = BossPlate.new()
 		boss_plate.leaves = game.flow.bar_rule() if posture else {}
@@ -2346,7 +2348,7 @@ func _process(delta: float) -> void:
 		edge_markers.objective_id = goal["id"]
 		edge_markers.objective_icon = goal["icon"]
 		edge_markers.engaged = _engaged
-		edge_markers.foe = boss_plate.body() if boss_plate != null and not boss_plate.rogue() else null
+		edge_markers.foe = boss_plate.foe() if boss_plate != null else null
 		edge_markers.foe_open = boss_spot.open()
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()

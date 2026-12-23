@@ -3,6 +3,7 @@ extends SceneTree
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+const Fisher := preload("res://src/combat/rogue_fisher.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
@@ -15,9 +16,11 @@ const T := preload("res://tests/support/t.gd")
 # - a retry takes it down, and engaging again puts it back;
 # - breaking the Warden takes it down;
 # - while a Warden's bar is up no sign that names a price or a stake is seated, and any other sign is;
-# - a rogue machine that wakes (world.gd _watch_rogue) with the slot free puts the plate up in the
-#   Rogue's hand, stencilled with its crew number; an engaged Warden takes the plate from it and the
-#   rogue does not take it back; the rogue's death takes its plate down.
+# - a rogue machine that comes down to fight with the slot free puts the plate up in the Rogue's hand
+#   (while it only stands there, awake and far off, there is none), stencilled with its crew number; an engaged Warden takes the plate from it and the
+#   rogue does not take it back; the rogue's leaving and its death take its plate down.
+
+const LEAVES_WITHIN_S := 25
 
 var _t := T.new("ui_boss_plate_mount_test")
 # F6 2026-10-04: the local plating row is gone; every Warden gets a plate.
@@ -147,9 +150,12 @@ func _wake_rogue() -> Node3D:
 	_game.world.rogue_plan = {"kind": "rogue_crane", "site": "test", "at": Vector2(ball.x, ball.z), "radius_m": 12.0, "trigger_m": 20.0}
 	_game.world._watch_rogue(ball)
 	_game.ctx.calm = true
-	_t.check("waking the rogue puts up its plate before the next draw", _plates().size() == 1 and _plates()[0].hand() == UiTokens.Hand.ROGUE)
+	var rogue: Node3D = _game.world.rogue
+	_t.eq("a rogue that only stands there has no plate", _plates().size(), 0)
+	rogue.begin_act(Fisher.Act.OPEN)
+	_t.check("the rogue that comes to fight puts up its plate before the next draw", _plates().size() == 1 and _plates()[0].hand() == UiTokens.Hand.ROGUE)
 	await _frames(3)
-	return _game.world.rogue
+	return rogue
 
 
 func _rogue() -> void:
@@ -177,6 +183,16 @@ func _rogue() -> void:
 	_t.eq("a retry takes the plate down", _plates().size(), 0)
 	rogue = await _wake_rogue()
 	_t.check("the next attempt's rogue wakes with its plate up", is_instance_valid(rogue) and _plates().size() == 1 and _plates()[0].hand() == UiTokens.Hand.ROGUE)
+	rogue.break_off()
+	var waited := 0
+	while is_instance_valid(rogue) and waited < LEAVES_WITHIN_S * Engine.physics_ticks_per_second:
+		await physics_frame
+		waited += 1
+	_t.check("a rogue that has had enough gets away", not is_instance_valid(rogue), "%d ticks" % waited)
+	_t.eq("it takes its plate with it", _plates().size(), 0)
+	await _frames(2)
+	rogue = await _wake_rogue()
+	rogue.meet(2)
 	var guard := 0
 	while is_instance_valid(rogue) and not rogue.is_dead() and guard < 120:
 		rogue.take_damage(rogue.max_hp)

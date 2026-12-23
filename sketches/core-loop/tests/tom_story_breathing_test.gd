@@ -240,13 +240,20 @@ func _check_wire_hint() -> void:
 	_bubble.hide()
 	var events = _game.events
 	events.pressure_changed.emit(0.85)
-	events.enemy_killed.emit("rogue_crane", Vector3.ZERO, 0)
+	# A run that would draw the west rim, which lies behind where the crane falls: the radio has to
+	# name the room the park opens, and that is the one ahead.
+	var usual: int = _game.run.run_seed
+	while PilotStory.patch_spot("patch.wire.w1", _game.run.run_seed, "park_dam").site != "west_rim_bench":
+		_game.run.run_seed += 1
+	events.enemy_killed.emit("rogue_crane", Vector3(0.0, 0.0, 400.0), 0)
 	_bubble._process(LoreRows.CALL_GAP_S + 1.0)
 	_t.check("The wire clue stays out of combat", not _bubble.visible)
 	events.activity_done.emit("hold_the_relay", Vector3.ZERO)
 	_game.ctx.screen_busy.fight_over()
 	_step_past_beat(MossBubble.CALL_BREATHE_S + 0.1)
-	var spot := PilotStory.patch_spot("patch.wire.w1", _game.run.run_seed, "park_dam")
+	var spot := PilotStory.patch_spot("patch.wire.w1", _game.run.run_seed, "park_dam", 400.0)
+	_t.eq("The room lies ahead of where the crane fell", spot.site, "powerhouse")
+	_game.run.run_seed = usual
 	_t.check("The first quiet beat names this run's wall", _bubble.visible and spot["call"] in _bubble.text, _bubble.text)
 	events.world_fact.emit("patch.wire.w1", Vector3.ZERO)
 	for frame in ceili((MossBubble.FADE + 0.15) * Engine.physics_ticks_per_second):

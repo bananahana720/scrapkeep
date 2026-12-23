@@ -1525,7 +1525,9 @@ func physics_step(delta: float) -> void:
 			if _held:
 				_rescue_if_fallen(ball)
 				return
-			var done: bool = beacon.advance(delta, ball, sealed)
+			# A ball the Warden does not wake for has not arrived: the ring stays as it was, and only a later one inside starts it.
+			var wakes: bool = not sealed or not warden.has_method("in_sight_of") or warden.in_sight_of(ball)
+			var done: bool = beacon.advance(delta, ball, sealed, wakes)
 			if sealed:
 				var charge: float = 1.0 - warden_integrity()
 				beacon.show_progress(beacon.duration * minf(SEALED_CAP, charge))
@@ -1533,7 +1535,7 @@ func physics_step(delta: float) -> void:
 				var yard_waiting: bool = gate != null and gate.yard_ahead() and not bool(warden.get_meta("starts_on_sight", false))
 				var on_runup := not yard_waiting and to_warden <= float(warden.get_meta("engage_radius", -1.0))
 				var called: bool = on_runup or beacon.phase != beacon.IDLE or bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting))
-				if called and (not warden.has_method("in_sight_of") or warden.in_sight_of(ball)):
+				if called and wakes:
 					_engage()
 				else:
 					_read_sighting(ball)
