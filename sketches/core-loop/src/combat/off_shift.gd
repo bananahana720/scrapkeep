@@ -30,9 +30,10 @@ const SHED := {
 	"break": {"kit": "Tools", "parts": 2, "size": 0.7},
 	"adrift": {"kit": "Rigging", "parts": 3, "size": 0.55},
 }
-# The Fleet's paint is off after this long. The angry light in the eyes goes down
-# with it, and out altogether when the machine signs off.
-const PAINT_OFF_S := 0.35
+# The Fleet's paint has come off after this long, from the blow outwards. The angry
+# light in the eyes goes down faster, and out altogether when the machine signs off.
+const PAINT_OFF_S := 1.0
+const EYES_DOWN_S := 0.35
 const CALM := {"old_job": 0.7, "break": 0.5, "adrift": 0.6}
 # Struck down in front of a fast ball it keeps up for a moment and goes out of
 # the way sideways: by all of its own length on that side, and some room more.
@@ -67,8 +68,6 @@ const QUIET_LOOK_S := 0.4
 const SIGN_OFF_S := 2.0
 const SIGN_OFF_FOR_S := 0.9
 const NOD := 0.16
-const NUMBER_SETTLES_S := 2.5
-const NUMBER_SHARE := 0.3
 const ROPE_S := 0.5
 
 static var _rope: ArrayMesh
@@ -102,11 +101,10 @@ var _quiet := 0.0
 var _look := 0.0
 var _signed := 0.0
 var _lamp: MeshInstance3D
-var _number: Label3D
 var _skin: Array[GeometryInstance3D] = []
 var _shade := -1.0
 var _dim := -1.0
-# The body chips and shows its number by itself.
+# The body chips by itself.
 var _own_number := false
 var _line: MeshInstance3D
 
@@ -136,7 +134,7 @@ static func clear(tree: SceneTree) -> void:
 		node.queue_free()
 
 
-# facts: number (-1: painted on by this node),
+# facts: number (-1: a body that does not chip by itself),
 # kind, radius, half_height, player, velocity, arrived(kind, at), report(at, velocity, radius)
 static func take(art: Node3D, facts: Dictionary) -> Node3D:
 	var parent := art.get_parent()
@@ -247,13 +245,22 @@ func _settle_in(art: Node3D) -> void:
 	_rock_axis = Vector3.UP.cross(away.normalized()) if away.length_squared() > 0.01 else global_basis.x
 	_rocked = 0.0
 	match manner:
-		"old_job":
-			_number = _paint_number() if not _own_number else null
 		"break":
 			_lamp = _headlamp()
 		"adrift":
 			_wind = away.normalized() if away.length_squared() > 0.01 else -global_basis.z
 			_line = _loose_rope()
+	_mark_blow(away)
+
+
+# The paint starts to come off where it was struck: on the side it is pushed from.
+func _mark_blow(away: Vector3) -> void:
+	var from: Vector3 = away.normalized() if away.length_squared() > 0.01 else (global_position - _player.shown_position()).slide(Vector3.UP).normalized()
+	var blow: Vector3 = global_position - from * radius
+	for view in _skin:
+		var across: float = maxf(0.001, view.global_basis.get_scale().x)
+		var at := view.to_local(blow)
+		view.set_instance_shader_parameter(&"inst_blow", Vector4(at.x, at.y, at.z, 2.0 * maxf(radius, half_height) / across))
 
 
 # The contract a hooked anchor answers.
@@ -279,6 +286,11 @@ func _physics_process(delta: float) -> void:
 	_move(delta)
 	_thrown = maxf(0.0, _thrown - delta)
 	_pose(delta)
+
+
+# Seconds since it was beaten.
+func age() -> float:
+	return _age
 
 
 # Whether anybody is close enough to see it move.
@@ -404,25 +416,11 @@ func _pose(delta: float) -> void:
 	if _line != null:
 		_whip_rope()
 	_wear()
-	if _number != null:
-		_number.modulate.a = clampf((_age - 0.06) / 0.1, 0.0, 1.0)
-		if _age < NUMBER_SETTLES_S:
-			_number.position.y = _drawn_top() + 0.55
-
-
-# However it lies, its number stands right above it.
-func _drawn_top() -> float:
-	var top := 0.0
-	for view in _skin:
-		if view is MeshInstance3D and view.mesh != null and view.is_visible_in_tree():
-			var box: AABB = view.global_transform * view.get_aabb()
-			top = maxf(top, box.end.y - global_position.y)
-	return top
 
 
 func _wear() -> void:
 	var bare := minf(1.0, _age / PAINT_OFF_S) if manner == "old_job" else 0.0
-	var dim: float = lerpf(float(CALM[manner]) * minf(1.0, _age / PAINT_OFF_S), 1.0, _signed if _lamp != null or manner != "old_job" else 0.0)
+	var dim: float = lerpf(float(CALM[manner]) * minf(1.0, _age / EYES_DOWN_S), 1.0, _signed if _lamp != null or manner != "old_job" else 0.0)
 	if bare == _shade and is_equal_approx(dim, _dim):
 		return
 	_shade = bare
@@ -441,23 +439,6 @@ func _floor_under(at: Vector3, last: float) -> float:
 	var top := maxf(at.y, last + STEP_UP) if last != -INF else at.y
 	var hit := _ray(Vector3(at.x, top, at.z), Vector3(at.x, top - 40.0, at.z))
 	return (hit.position as Vector3).y if not hit.is_empty() else -INF
-
-
-# The Fleet's paint is gone. Two figures off the old crew list were under it.
-func _paint_number() -> Label3D:
-	var label := Label3D.new()
-	label.name = "CrewNumber"
-	label.text = "%02d" % (1 + absi(hash(Vector3i(global_position.round()))) % 98)
-	label.font_size = 160
-	label.outline_size = 22
-	label.pixel_size = clampf(half_height * NUMBER_SHARE * 2.0, 0.6, 1.1) / 160.0
-	label.modulate = Palette.LEDGER_CREAM
-	label.outline_modulate = Palette.CHARCOAL
-	label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	label.visibility_range_end = NEAR_M * 1.5
-	add_child(label)
-	label.position = Vector3.UP * (half_height + 0.55)
-	return label
 
 
 func _headlamp() -> MeshInstance3D:
