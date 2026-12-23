@@ -634,7 +634,9 @@ func _strew_bolts() -> void:
 
 # Whether this part of the last scene is before the player's eyes: a few of the loose bolts for
 # the knock, machine and hammer for everything else.
-func finale_seen(what: String, eye: Camera3D) -> bool:
+func finale_seen(what: String, eye: Camera3D, since: float) -> bool:
+	if what == "strike" and not _machine.stands(since):
+		return false
 	if eye == null:
 		return true
 	var view := eye.global_transform

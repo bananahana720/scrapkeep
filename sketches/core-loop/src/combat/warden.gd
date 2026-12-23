@@ -870,10 +870,10 @@ func chunk_count() -> int:
 	return 3 if _is_mounted_dam() or _is_mounted_flume() else BossPosture.CHUNKS
 
 
-# What the piece in work still asks for, where the fight counts it itself.
-func tally() -> Dictionary:
-	var count = spec.get("tally")
-	return count.call() if count is Callable and count.is_valid() else {}
+# How far the piece in work is broken, 0..1, where the fight counts that itself.
+func work() -> float:
+	var done = spec.get("work")
+	return done.call() if done is Callable and done.is_valid() else 0.0
 
 
 func chunks_lost() -> int:

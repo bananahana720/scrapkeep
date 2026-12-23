@@ -12,11 +12,8 @@ const Guard := preload("res://src/core/flash_guard.gd")
 const Motion := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
-# How far off the ball's way the machine stands in the last scene, seen from the ball.
 # From its seat past the rim to its place over the deck.
 const COME_SECONDS := 1.6
-# How long it takes to its place in the last scene.
-const GLIDE := 1.5
 const STAND_UP := 8.0
 const EYE_BEHIND := 12.0
 # It sees a ball coming this long before, gets up in that time and sits down a little slower.
@@ -557,10 +554,10 @@ func _facing() -> Vector3:
 # It picks its place for the last scene once, on free ground, where whoever goes on rolling will
 # have it before their eyes. If they turn away before the blow, it steps over once, calmly.
 func take_stage(ball: Vector3, travel: Vector3, eye: Camera3D, clock: float) -> void:
-	if eye == null or _to.is_finite() and (_stepped or clock - _went_at < GLIDE):
+	if eye == null or _to.is_finite() and (_stepped or clock - _went_at < Finale.GLIDE):
 		return
 	var again := _to.is_finite()
-	var soonest := maxf(GLIDE, Finale.STRIKE - clock)
+	var soonest := maxf(Finale.GLIDE, Finale.STRIKE - clock)
 	var next := Stage.place(ball, travel, global_transform.affine_inverse() * eye.global_transform, Stage.half_of(eye), soonest, soonest + Finale.HELD + 1.0)
 	if again and next.distance_to(_to) < 6.0:
 		return
@@ -569,6 +566,11 @@ func take_stage(ball: Vector3, travel: Vector3, eye: Camera3D, clock: float) -> 
 	_high = _head.position.y
 	_to = next
 	_went_at = clock
+
+
+# It stands on the place it chose.
+func stands(clock: float) -> bool:
+	return clock - _went_at >= Finale.GLIDE
 
 
 func set_stage(at: Vector3) -> void:
@@ -598,7 +600,7 @@ func play_finale(f: Floors, scene: Finale, since: float) -> void:
 	var struck := t - Finale.STRIKE
 	if t < Finale.PLACE:
 		var sag := 2.6 * smoothstep(0.0, 1.1, struck) if struck > 0.0 else 0.0
-		var way := smoothstep(0.0, GLIDE, since - _went_at)
+		var way := smoothstep(0.0, Finale.GLIDE, since - _went_at)
 		_head.position = _left.lerp(_to, way)
 		_head.position.y = lerpf(_high, 7.4, way) + 1.6 * sin(PI * way) - sag
 		# It looks at the ball until it strikes. From then on it does not move from there.

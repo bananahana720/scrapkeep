@@ -358,6 +358,8 @@ func _foot() -> void:
 # Up a slope a ball nobody drives slows down by itself, so this one is driven: forward is held and the
 # look follows the bend.
 func _slant() -> void:
+	var source := Intent.Scripted.new()
+	ball.source = source
 	for speed: float in [16.0, 26.0, 36.0]:
 		for slant: float in [20.0, 45.0]:
 			await _fresh(4, 0.3)

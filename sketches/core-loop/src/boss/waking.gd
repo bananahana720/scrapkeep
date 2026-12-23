@@ -233,6 +233,8 @@ func _physics_process(delta: float) -> void:
 	_slam = Vector3.INF
 	_sieve.pose(floors, _top() - _center.y, _gaze())
 	_breathe(delta)
+	# A blow on its body counts for nothing and leaves nothing behind.
+	warden.posture_model().posture = 0.0
 	ctx.flow.boss_plating = live_plating()
 	_publish_posture()
 
@@ -575,7 +577,7 @@ func seat_bolt() -> void:
 func _play_finale(delta: float, ball: Vector3) -> void:
 	var eye: Camera3D = ctx.camera.get("cam") if ctx.camera != null else null
 	var gate := _finale.needs(delta)
-	var seen: bool = gate == "" or _sieve.finale_seen(gate, eye)
+	var seen: bool = gate == "" or _sieve.finale_seen(gate, eye, _finale_since)
 	var beats := _finale.tick(delta, seen)
 	_finale_since += delta
 	floors.follow(Vector3(ball.x - _center.x, 0.0, ball.z - _center.z))
@@ -583,7 +585,7 @@ func _play_finale(delta: float, ball: Vector3) -> void:
 		_wind_tighter(delta)
 	if stage_at.is_finite():
 		_sieve.set_stage(stage_at)
-	elif _finale_since <= delta * 1.5 or gate == "strike" and not seen:
+	elif _finale_since <= delta * 1.5 or gate == "strike" and not seen and _finale.time_to_step():
 		_sieve.take_stage(ball - _center, ctx.player.planar_velocity(), eye, _finale_since)
 	_sieve.play_finale(floors, _finale, _finale_since)
 	var at: Vector3 = _sieve.finale_at()
@@ -763,7 +765,7 @@ func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
 func _warden_spec() -> Dictionary:
 	var spec := super()
 	# The plate breaks the piece of this floor as far as the work on it has gone.
-	spec["tally"] = func() -> Dictionary: return {"left": 1.0 - minf(floors.floor_share(), 0.99), "of": 1}
+	spec["work"] = func() -> float: return minf(floors.floor_share(), 0.99) if floors != null else 0.0
 	spec["posture_gate"] = func() -> bool: return true
 	spec["charge_allowed"] = func() -> bool: return false
 	spec["monster_heft"] = MonsterHeft.waking_threshold()

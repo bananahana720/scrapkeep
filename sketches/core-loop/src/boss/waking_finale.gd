@@ -22,6 +22,8 @@ const LINE_TIME := 2.6
 # but never longer than this: whoever looks away on purpose is not kept.
 const HELD := 4.0
 const HELD_IN_ALL := 8.0
+# How long the machine takes to its place. It strikes standing, never on the way.
+const GLIDE := 1.5
 const LONG_BEAT := 0.6
 const SHORT_BEAT := 0.3
 
@@ -46,6 +48,11 @@ func needs(delta: float) -> String:
 		if clock < gate[1] and gate[1] <= clock + delta:
 			return gate[0]
 	return ""
+
+
+# Whether it can still step aside and stand again before its patience for the blow runs out.
+func time_to_step() -> bool:
+	return waited + GLIDE < HELD - 0.1
 
 
 # Each beat once, in order, whatever the clock rate.
