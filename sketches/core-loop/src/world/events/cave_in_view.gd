@@ -32,11 +32,15 @@ const STONES := [
 	{"pos": Vector3(-2.0, -0.22, -0.45), "rad": Vector3(0.78, 0.55, 0.68), "rot": Vector3(-0.2, 2.7, 0.5), "seed": 113, "rock": "mid"},
 	{"pos": Vector3(0.1, 0.55, -0.25), "rad": Vector3(0.88, 0.58, 0.82), "rot": Vector3(0.35, -1.6, 0.1), "seed": 131, "rock": "slag"},
 ]
+# Thrown out of an open floor the stones are pieces of that floor: its colour, this much darker inside.
+const FRESH_BREAK := {"mid": 0.28, "dark": 0.42, "slag": 0.56}
+# Dust in the air catches the sun: a cloud in the exact colour of the floor under it cannot be seen.
+const DUST_LIT := 0.7
 # How far a corner of a stone may stand out over its radius, see _stone_mesh.
 const STONE_REACH := 1.18
 const GRIT := 24
-const PLATES := 10
-const SEEPS := 4
+const PLATES := 16
+const SEEPS := 8
 const CLOUDS := 8
 
 var _age := 0.0
@@ -91,8 +95,10 @@ func begin(at: Vector3, radius: float, warn_s: float, roof_y: float, ground: Cal
 	for many: MultiMeshInstance3D in [_grit, _plates]:
 		many.material_override = _soil_material(dust.darkened(0.12))
 		many.custom_aabb = AABB(at + Vector3(-radius, -3.0, -radius), Vector3(radius * 2.0, _from_y - at.y + 5.0, radius * 2.0))
+	for i in _stones.size():
+		_stones[i].material_override = _rock_material(STONES[i].rock) if _under_rock else _soil_material(dust.darkened(FRESH_BREAK[STONES[i].rock]))
 	for cloud in _dust:
-		cloud.set_instance_shader_parameter("cloud_tint", dust)
+		cloud.set_instance_shader_parameter("cloud_tint", dust.lightened(DUST_LIT))
 	_starts = starts
 	_age = 0.0
 	_busy = true
@@ -263,9 +269,11 @@ func _plate(i: int, after: float) -> Transform3D:
 		var grown := clampf(_age / _warn_s, 0.0, 1.0)
 		up += grown * 0.05 * (0.5 + 0.5 * sin(_age * 47.0 + dice.y * TAU))
 		tilt = Vector3(sin(_age * 41.0 + dice.x * TAU), 0.0, sin(_age * 53.0 + dice.z * TAU)) * 0.05 * grown
-	var wide := Vector3(lerpf(0.5, 0.85, dice.x), 0.07, lerpf(0.4, 0.7, dice.y))
+	var wide := Vector3(lerpf(0.28, 0.55, dice.x), 0.08, lerpf(0.24, 0.46, dice.y))
+	# Broken loose, no piece lies level any more.
+	tilt += Vector3(dice.y - 0.5, 0.0, dice.z - 0.5) * 0.5 * smoothstep(0.0, 0.35, _age)
 	return Transform3D(Basis.from_euler(tilt) * Basis(Vector3.UP, dice.z * TAU) * Basis.from_scale(wide),
-			_on_floor(turn, _radius * lerpf(0.38, 0.7, dice.y)) + Vector3.UP * up)
+			_on_floor(turn, _radius * lerpf(0.3, 0.8, dice.y)) + Vector3.UP * up)
 
 
 # Numbers from 0 to 1 that belong to one piece and never change.
@@ -277,12 +285,12 @@ static func _dice(i: int) -> Vector3:
 
 func _pose_dust(after: float) -> void:
 	for i in SEEPS:
-		_cloud(_dust[i], (_age - 0.2 - 0.22 * float(i)) / 0.85 if not _under_rock else -1.0,
-				TAU * (float(i) + 0.2) / float(SEEPS), _radius * 0.5, 0.25, Vector2(1.0, 0.45), 0.8)
+		_cloud(_dust[i], (_age - 0.15 - 0.09 * float(i)) / 0.75 if not _under_rock else -1.0,
+				TAU * (float(i * 3 % SEEPS) + 0.2) / float(SEEPS), _radius * lerpf(0.4, 0.8, _dice(i).z), 0.25, Vector2(0.9, 0.5), 0.9)
 	for i in CLOUDS:
 		var dice := _dice(i)
 		_cloud(_dust[SEEPS + i], after / lerpf(1.1, AFTER_S - 0.05, dice.x),
-				TAU * (float(i) + 0.5 * dice.y) / float(CLOUDS), _radius * 0.36, _radius * 0.4, Vector2(lerpf(1.3, 1.9, dice.y), DUST_TOP_M * lerpf(0.4, 0.5, dice.z)), 0.8)
+				TAU * (float(i) + 0.5 * dice.y) / float(CLOUDS), _radius * 0.36, _radius * 0.4, Vector2(lerpf(1.3, 1.9, dice.y), DUST_TOP_M * lerpf(0.4, 0.5, dice.z)), 1.2)
 
 
 # `share` of its life, from 0 to 1. Still dust keeps its place, its size and its swirl, and only fades.
@@ -294,8 +302,9 @@ func _cloud(cloud: MeshInstance3D, share: float, turn: float, from: float, roll:
 	var spread := 0.6 if calm else 1.0 - pow(1.0 - share, 2.5)
 	half *= lerpf(0.6, 1.0, spread)
 	cloud.transform = Transform3D(Basis.from_scale(Vector3(half.x, half.y, half.x)), _on_floor(turn, from + roll * spread) + Vector3.UP * half.y)
-	cloud.set_instance_shader_parameter("progress", 0.2 if calm else share)
-	cloud.set_instance_shader_parameter("alpha_scale", thick * (1.0 - share if calm else 1.0))
+	# The shader thins a cloud from its first moment on. This one stays whole for half its life and then goes.
+	cloud.set_instance_shader_parameter("progress", 0.2 if calm else lerpf(0.09, 0.4, share))
+	cloud.set_instance_shader_parameter("alpha_scale", thick * smoothstep(0.0, 0.12, share) * (1.0 - smoothstep(0.5, 1.0, share)))
 
 
 # --- meshes and materials ---
