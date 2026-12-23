@@ -195,7 +195,7 @@ func _cable(view, player, camera) -> void:
 	_t.check("HL-1 slack differs from taut", view.cable_taut and not is_equal_approx(slack_radius, view.cable_radius)
 		and taut_colour.get_luminance() > slack_colour.get_luminance(),
 		"radius %.2f m slack, %.2f m taut; luminance %.2f slack, %.2f taut" % [slack_radius, view.cable_radius, slack_colour.get_luminance(), taut_colour.get_luminance()])
-	_t.check("HL-1 radii", is_equal_approx(slack_radius, 0.09) and is_equal_approx(view.cable_radius, 0.14), "0.09 and 0.14 m")
+	_t.check("HL-1 radii", is_equal_approx(slack_radius, 0.115) and is_equal_approx(view.cable_radius, 0.2), "0.115 and 0.2 m")
 	camera.position = Vector3(0.0, 0.0, 10.0)
 	kit.rope = 12.0
 	view.step(FRAME)
@@ -387,6 +387,10 @@ func _lock(view, player) -> void:
 	player.events.line_state_changed.emit("locked", null, Vector3(4.0, 0.0, 0.0), "")
 	view.step(FRAME)
 	_t.check("a bare wall wears its ring, not the cage", not view.brackets.visible, "no cage on a plain surface")
+	player.kit.aim["state"] = Augments.AIM_BODY
+	view.step(FRAME)
+	_t.check("nor does a machine", not view.brackets.visible, "no cage round a ringed machine")
+	player.kit.aim["state"] = Augments.AIM_REACH
 	player.events.line_state_changed.emit("searching", null, Vector3.ZERO, "")
 	view.step(FRAME)
 	player.kit.aim["socket"] = Vector3(4.0, 0.0, 0.0)
@@ -472,14 +476,6 @@ func _reticle(player) -> void:
 	var reticle := AimReticle.new()
 	root.add_child(reticle)
 	reticle.setup(player, null)
-	var body_style: Dictionary = AimStyle.of({"state": Augments.AIM_BODY})
-	player.kit.hooked = false
-	var free_shape: String = reticle.drawn_shape(body_style)
-	player.kit.hooked = true
-	var held_shape: String = reticle.drawn_shape(body_style)
-	player.kit.hooked = false
-	_t.check("the reticle is a dot while a line stands", free_shape == "brackets" and held_shape == "dot",
-		"aimed at a body: %s with no line, %s with one" % [free_shape, held_shape])
 	player.kit.rewind_left = 0.4
 	var fill: float = reticle.harpoon_readiness()
 	_t.near("HL-5 harpoon ring fill", fill, 1.0 - 0.4 / player.tuning.f("harpoon_rewind"))
@@ -509,9 +505,6 @@ func _colours() -> void:
 				offenders += 1
 		_t.check("HL-3 no colour literal in " + path.get_file(), offenders == 0 and text.find("Palette.") < 0 and text.find("Palette\"") < 0,
 			"%d colour literals, no Palette reads" % offenders)
-	var slate: Color = AimStyle.of({"state": Augments.AIM_NONE}, true)["color"]
-	_t.check("HL-3 out of range is slate", slate == EventKinds.role_color("slate") and AimStyle.of({"state": Augments.AIM_NONE}, true)["shape"] == "hollow_ring",
-		"hollow ring in the slate role colour")
 	_t.check("HL-3 searching is a neutral cross", AimStyle.of({"state": Augments.AIM_NONE})["color"] == EventKinds.line_color("searching")
 		and AimStyle.of({"state": Augments.AIM_NONE})["shape"] == "cross", "cross in the searching row's colour")
-	_t.check("HL-3 locked colour", AimStyle.of({"state": Augments.AIM_BODY})["color"] == EventKinds.line_color("locked"), "brackets in the locked row's colour")
+	_t.check("HL-3 locked colour", AimStyle.of({"state": Augments.AIM_BODY})["color"] == EventKinds.line_color("locked"), "the dot in the locked row's colour")

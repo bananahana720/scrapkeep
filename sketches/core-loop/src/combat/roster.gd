@@ -27,6 +27,8 @@ const FACTIONS := {
 
 const WARDEN_FAMILIES := [REACTOR, SWARM, MIND]
 const WARDEN_NAMES := {REACTOR: {"": "Gate Warden", "meltdown": "Pump Warden"}, SWARM: {"": "Hoist Warden", "brood": "Lamp Warden"}, MIND: {"": "Ballast Warden", "choir": "Crown Warden"}}
+# Which head stands for a family at the edge of the picture. A body may name another in its "head" meta.
+const WARDEN_HEADS := {REACTOR: "reactor", SWARM: "hive", MIND: "hand"}
 
 const T_INSTANT := Threat.Type.INSTANT
 const T_WAVE := Threat.Type.WAVE

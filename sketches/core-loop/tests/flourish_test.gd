@@ -203,17 +203,20 @@ func _caption_arrow(player, size: Vector2) -> void:
 	var home := Vector2(view.position.x, caption.get_center().y)
 	var cam: Camera3D = _game.camera.cam
 	var target := cam.project_position(centre + (home - centre) * 1.5, 20.0)
-	marks.note_incoming("dome_lightning", 6.0, target)
+	# One lamp stands at the edge, and it is the goal's: so the goal itself is put there.
+	var warden: Node3D = _game.flow.warden
+	var stood := warden.global_position
+	warden.global_position = target
 	var heading := (home - centre).normalized()
 	var arrows: Array = marks.markers(size).filter(func(row):
-		return row.get("icon") == "obj_event" and row.has("dir") and row.dir.dot(heading) > 0.999999)
-	marks.note_incoming("dome_lightning", 0.0, target)
-	if not _t.eq("A warning aimed through a shift note remains on the edge", arrows.size(), 1):
+		return row.has("dir") and row.dir.dot(heading) > 0.999999)
+	warden.global_position = stood
+	if not _t.eq("The goal's lamp aimed through a shift note remains on the edge", arrows.size(), 1):
 		return
 	var arrow: Dictionary = arrows.front()
 	var home_box := EdgeMarkers.edge_footprint(home, arrow.dir, arrow.size)
 	var actual := EdgeMarkers.edge_footprint(arrow.at, arrow.dir, arrow.size)
-	_t.check("The offscreen warning clears the visible shift note", home_box.intersects(caption) and not actual.intersects(caption),
+	_t.check("The goal's lamp clears the visible shift note", home_box.intersects(caption) and not actual.intersects(caption),
 		"note %s, home %s, drawn %s" % [caption, home_box, actual])
 
 

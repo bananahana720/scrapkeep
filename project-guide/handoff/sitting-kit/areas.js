@@ -14,7 +14,7 @@ window.SITTING = {
     ["Interact / Mount", "E"],
     ["Reroll / Field notes", "V / Tab"],
     ["Radio next track", "."],
-    ["Pause / Restart", "P or Esc / Hold R"],
+    ["Pause / New run", "P or Esc / N in the pause menu, twice"],
   ],
   areas: [
     {
@@ -494,7 +494,7 @@ window.SITTING = {
       try: [
         "Launch the packed Linux Scrapkeep.AppImage via the desktop app-menu entry and time cold boot to the interactive 2D title (~2 s).",
         "Watch every stage hand-over across Stages 1-6 (Dam -> Flume -> Slag Bowl -> Pit -> Sinkhole -> Waking -> Islands -> Crown -> Mind) for hitches > 33 ms.",
-        "Pause (P/Esc), resume, hold R to restart, unplug/replug gamepad if used, and switch Hyprland workspaces to confirm clean auto-pause.",
+        "Pause (P/Esc), resume, press N twice for a new run, unplug/replug gamepad if used, and switch Hyprland workspaces to confirm clean auto-pause.",
         "Quit from main menu, relaunch with the saved profile, and log any crash, soft-lock, or visual bug in your sitting notes.",
       ],
       where: [

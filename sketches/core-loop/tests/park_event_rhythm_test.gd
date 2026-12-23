@@ -5,6 +5,7 @@ const Flow := preload("res://src/core/flow.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Director := preload("res://src/world/event_director.gd")
+const Sample := preload("res://tests/support/park_sample.gd")
 const FAR := Vector3(3000, 1, 3000)
 const OPENERS := ["plunge_pool_flood", "wasteway_flash_flood", "tailings_slump", "cenote_drain", "fin_rim_collapse", "needle_strikes"]
 
@@ -20,7 +21,8 @@ func _initialize() -> void:
 	for stage in range(1, ParkDefs.COUNT + 1):
 		var def := ParkDefs.of(stage)
 		var map := Map.new()
-		map.park = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % def.map))
+		# The park with every row on, so the rhythm is read on all of them.
+		map.park = Sample.switch_on(JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % def.map)))
 		var first_s: Vector2i = ParkDefs.EVENT_RHYTHMS[def.map].first_s
 		var firsts := {}
 		for seed_n in [7, 24, 81, 99]:
