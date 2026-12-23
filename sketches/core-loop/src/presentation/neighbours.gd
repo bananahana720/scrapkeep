@@ -7,6 +7,7 @@ const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
 const BarrowShow := preload("res://src/presentation/barrow_show.gd")
 const FloatFlock := preload("res://src/presentation/float_flock.gd")
+const Judges := preload("res://src/presentation/judges.gd")
 const FreedShow := preload("res://src/presentation/freed_show.gd")
 const PipeCrewShow := preload("res://src/presentation/pipe_crew_show.gd")
 const PlainShapes := preload("res://src/presentation/plain_shapes.gd")
@@ -30,6 +31,8 @@ const SOUNDS := {
 	"crew_rammed": ["res://assets/audio/ambient/weir_keeper_react.wav", -4.0, 0.55],
 	"crew_dizzy": ["res://assets/audio/ambient/prospector_react.wav", -10.0, 0.8],
 	"crew_gift": ["res://assets/audio/ambient/prospector_call.wav", -8.0, 1.3],
+	"judges_heave": ["res://assets/audio/ambient/weir_keeper_react.wav", -6.0, 0.8],
+	"judges_up": ["res://assets/audio/ambient/weir_keeper_react.wav", -2.0, 0.6],
 	"barrow_splash": ["res://assets/audio/ambient/puddle_toad_react.wav", -7.0, 0.6],
 }
 const FACTS := {"join": "floats_joined", "scatter": "floats_scattered", "lost": "float_lost", "knock": "float_knocked", "first_swim": "floats_swim",
@@ -37,10 +40,14 @@ const FACTS := {"join": "floats_joined", "scatter": "floats_scattered", "lost": 
 	"crew_numbers": "crew_scores", "crew_rammed": "crew_rammed", "crew_gift": "crew_pays"}
 # What somebody may talk about later.
 const MOMENTS := {"join": "floats_joined", "back": "floats_back", "left": "floats_left", "barrow_beaten": "barrow_beaten", "barrow_wins": "barrow_wins",
-	"crew_numbers": "crew_scored", "crew_rammed": "crew_rammed"}
+	"crew_numbers": "crew_scored", "crew_rammed": "crew_rammed", "judges_up": "judges_score"}
 # Further off nobody can tell it from the rest of the canal.
 const BARROW_FAR_M := 150.0
 const CREW_FAR_M := 150.0
+const JUDGE_KIND := "weir_keeper"
+const JUDGE_SIZE := 1.7
+# Whoever comes to the foot of the water this slow or this fast gets their least and their best.
+const JUDGE_MPS := Vector2(12.0, 28.0)
 const CREW_KIND := "prospector"
 # With a machine this near they stay in their pipe, and with the rival this near they only have eyes for it.
 const CREW_FIGHT_M := 45.0
@@ -69,6 +76,8 @@ var _freed: FreedShow
 var _thanked := false
 var _barrow: BarrowShow
 var _crew: PipeCrewShow
+var _judges: Judges
+var _judged := false
 # How much of their gift the workers of a park have given in this run.
 var _crew_gave := {}
 
@@ -178,6 +187,10 @@ func _people(stage: int) -> void:
 		add_child(_barrow)
 		_barrow.setup(barrow, ctx.run.run_seed + stage, _ground(stage), water)
 	_place_crew(map_id, stage)
+	if _judges != null:
+		_judges.queue_free()
+		_judges = null
+	_judged = false
 	flock.setup(AmbientKinds.floats_in(map_id), ctx.run.run_seed + stage,
 		_ground(stage), water,
 		AmbientKinds.floats_behind(map_id), AmbientKinds.floats_end(map_id), AmbientKinds.floats_ahead(map_id))
@@ -194,6 +207,7 @@ func _process(delta: float) -> void:
 		return
 	_sound_wait -= delta
 	_step_freed(delta)
+	_step_judges(delta)
 	_step_crew(delta)
 	_step_barrow(delta)
 	if _views.is_empty():
@@ -271,6 +285,46 @@ func _step_crew(delta: float) -> void:
 	_crew.happened.clear()
 
 
+# Three hands on a raft beyond the crest, on the side of the stream the ball is on. They are there from the moment the water has it.
+func _step_judges(delta: float) -> void:
+	if _judges == null and (_judged or not ctx.flow.ride_carrying()):
+		return
+	var out: Vector3 = ctx.flow.ride_out()
+	var ball: Vector3 = ctx.player.shown_position()
+	var row := AmbientKinds.judges(String(ctx.stages.of(ctx.terrain.stage).map))
+	if _judges == null:
+		_judged = true
+		if not row.is_empty():
+			_seat_judges(row, out, ball)
+	elif out.is_finite():
+		var from := Vector2(row["from_m"][0], row["from_m"][1])
+		_judges.step(minf(delta, 0.1), Judges.way_up(Vector2(out.y - ball.y, out.z - ball.z), from))
+		for thing in _judges.happened:
+			_tell("judges_" + thing[0], thing[1], 1.0)
+		_judges.happened.clear()
+
+
+func _seat_judges(row: Dictionary, out: Vector3, ball: Vector3) -> void:
+	var bodies := []
+	for i in Judges.SPANS.size():
+		var body := somebody(JUDGE_KIND)
+		if body == null:
+			return
+		body.scale = Vector3.ONE * JUDGE_SIZE
+		bodies.append([body, body.find_child("AnimationPlayer", true, false)])
+	var pace: float = ctx.player.state.velocity.length()
+	_judges = Judges.new()
+	_judges.name = "Judges"
+	add_child(_judges)
+	_judges.setup(bodies, Judges.verdict(inverse_lerp(JUDGE_MPS.x, JUDGE_MPS.y, pace), ctx.run.run_seed))
+	var side := 1.0 if ball.x >= out.x else -1.0
+	var deck: float = row["deck_m"]
+	var size: float = row["size"]
+	_judges.raft(deck)
+	_judges.scale = Vector3.ONE * size
+	_judges.position = out + Vector3(side * float(row["at"][0]), deck * size - float(row["water_m"]), float(row["at"][1]))
+
+
 func _rival() -> Vector3:
 	var world = ctx.root.get("world") if ctx.root != null else null
 	var rogue = world.get("rogue") if world != null else null
@@ -293,7 +347,7 @@ func _tell(what: String, at: Vector3, force: float) -> void:
 	if FACTS.has(what):
 		ctx.events.world_fact.emit(FACTS[what], at)
 	if MOMENTS.has(what):
-		ctx.events.moment_seen.emit(MOMENTS[what], {"by": "barrow"} if what.begins_with("barrow_") else {"by": "pipe_crew", "best": _crew.crew.marks[0]} if what.begins_with("crew_") else {"by": "float", "count": flock.following()})
+		ctx.events.moment_seen.emit(MOMENTS[what], {"by": "barrow"} if what.begins_with("barrow_") else {"by": "pipe_crew", "best": _crew.crew.best()} if what.begins_with("crew_") else {"by": "dam_judge", "best": _judges.marks.max()} if what.begins_with("judges_") else {"by": "float", "count": flock.following()})
 	if not SOUNDS.has(what) or _sound_wait > 0.0:
 		return
 	for voice in _voices:

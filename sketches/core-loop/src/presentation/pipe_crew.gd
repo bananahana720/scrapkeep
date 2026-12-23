@@ -29,6 +29,8 @@ const NERVE_S := 0.37
 const NEAR_M := 7.0
 const CLOSE_M := 0.6
 const FAST := Vector2(8.0, 26.0)
+# Whoever rolls by a little faster than one cruises gets a middling number for that alone, however far off.
+const PLAIN_MPS := 16.0
 # Whoever gets this high has jumped over it. They are generous: the pipe itself is half a metre higher.
 const CLEARS_M := RADIUS_M * 2.0 - 0.5
 # The ball has to have been this far away before they judge it again.
@@ -56,6 +58,8 @@ const HOME_FROM_M := 26.0
 
 # Somebody else is here whom they would rather look at: this far out of the pipe.
 const PEEK_S := 0.5
+# Whoever has jumped over them and comes down on the far end of the pipe within this time keeps their numbers.
+const LANDS_S := 1.4
 
 enum { SIT, IN, OUT, TELL, BACK, ROLL, DIZZY, HOME }
 
@@ -123,11 +127,19 @@ func road() -> Vector3:
 	return along().cross(Vector3.UP) * _road
 
 
-# How they saw it: two kind ones a point apart, and one who finds fault with everything and never gives the top one.
+# How they saw it: two kind ones a point apart, now this one kinder and now that one, and one who finds fault with
+# everything and never gives the top one.
 static func verdict(points: int, seed_number: int) -> Array[int]:
-	var kind := clampi(points, 1, TOP)
-	var other := kind - 1 if kind == TOP or (kind > 1 and posmod(seed_number, 2) == 0) else kind + 1
-	return [kind, other, clampi(kind - 2, 1, STRICT_TOP)]
+	var kind := clampi(points, 2, TOP)
+	var strict := clampi(kind - 2, 1, STRICT_TOP)
+	if posmod(seed_number, 2) == 0:
+		return [kind, kind - 1, strict]
+	return [kind - 1, kind, strict]
+
+
+# The highest number they hold up. That one counts.
+func best() -> int:
+	return marks.max()
 
 
 # What part of their gift a number is worth. A low one gets applause.
@@ -139,7 +151,7 @@ static func worth(mark: int) -> float:
 static func points_for_passing(gap: float, speed: float, near := NEAR_M) -> int:
 	var close := clampf(1.0 - (gap - CLOSE_M) / (near - CLOSE_M), 0.0, 1.0)
 	var fast := clampf((speed - FAST.x) / (FAST.y - FAST.x), 0.0, 1.0)
-	return 1 + roundi(close * lerpf(0.35, 1.0, fast) * 3.0)
+	return maxi(1 + roundi(close * lerpf(0.35, 1.0, fast) * 3.0), MIDDLE if speed >= PLAIN_MPS else 1)
 
 
 # calm: nobody is fighting here. Otherwise they stay in the pipe. other: somebody they look at instead, INF for nobody.
@@ -250,7 +262,7 @@ func _judge(what: String, points: int) -> void:
 	marks = verdict(points, _seed)
 	out = 0.0
 	happened.append(["numbers", _end_at()])
-	_owed = maxf(worth(marks[0]) - given, 0.0)
+	_owed = maxf(worth(best()) - given, 0.0)
 
 
 static func _sooner(gap: float, speed: float) -> float:
@@ -276,21 +288,22 @@ func _beside(ball: Vector3) -> Vector3:
 	return from - along() * clampf(from.dot(along()), -HALF_M, HALF_M)
 
 
-# No number for this, only arms that hold them upside down, and never anything to pick up.
+# The lowest numbers for this, upside down at first, and never anything to pick up.
 func _hit(ball: Vector3, level: Vector3) -> void:
 	_way = level.normalized() if level.length() > 0.5 else -_beside(ball).normalized()
 	_leave = _way_off(_flat(pos - ball).dot(_right(_way)))
 	_off = LEAVE_MPS
 	_on = level.length() + 2.0
-	inside = 1.0
-	out = 0.0
-	trick = "ram"
-	_owed = 0.0
-	_last = "ram"
-	_again = 0
 	_armed = false
-	marks = [TOP - 1, 2, STRICT_TOP]
-	happened.append(["rammed", pos])
+	if trick != "jump" or state not in [OUT, TELL] or t > LANDS_S:
+		inside = 1.0
+		out = 0.0
+		trick = "ram"
+		_owed = 0.0
+		_last = "ram"
+		_again = 0
+		marks = [2, 1, 1]
+		happened.append(["rammed", pos])
 	_turn_to(ROLL)
 
 
@@ -310,6 +323,7 @@ func _way_off(off: float) -> float:
 
 # It swings round until it lies along the ball's line, keeps in front of the ball until it is out of that line, and rolls on.
 func _roll(dt: float, ball: Vector3, level: Vector3) -> void:
+	inside = move_toward(inside, 1.0, dt / IN_S)
 	if level.length() > 2.0:
 		_way = level.normalized()
 	var straight := atan2(_way.x, _way.z)
@@ -335,8 +349,9 @@ func _roll(dt: float, ball: Vector3, level: Vector3) -> void:
 		pos = _on_ground(inside_room)
 		rolled += _off * dt / RADIUS_M * (1.0 if aside.dot(along().cross(Vector3.UP)) > 0.0 else -1.0)
 	if _off <= 0.2 and _on <= 0.2:
-		end = 1.0 if _flat(ball - pos).dot(along()) >= 0.0 else -1.0
-		happened.append(["dizzy", _end_at()])
+		if trick == "ram":
+			end = 1.0 if _flat(ball - pos).dot(along()) >= 0.0 else -1.0
+			happened.append(["dizzy", _end_at()])
 		_turn_to(DIZZY)
 
 

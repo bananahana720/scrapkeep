@@ -1,6 +1,6 @@
 extends Node3D
 
-# Three dam hands on their break. While the ball is carried up to them they crank old valve covers upright, each with a
+# Three dam hands on their break on a raft. While the ball is carried up to them they crank old valve covers upright, each with a
 # number painted on it. They never agree, and the third is always too strict. The covers are 3 m across so the numbers
 # read from 45 m away. Local -Z is where the ball comes from.
 
@@ -17,6 +17,13 @@ const CRANK_AT := Vector3(1.95, 0.85, -0.1)
 const SPANS := [Vector2(0.0, 0.82), Vector2(0.06, 0.9), Vector2(0.12, 1.0)]
 const STRICT := 2
 const TOP := 10
+# The climb's share of the way, and how far they need the ball to come on after it.
+const CLIMB := 0.65
+const OVER_M := 32.0
+# The raft's ends to the side, how deep it is, and its legs along it.
+const RAFT := Vector2(-10.6, 8.2)
+const RAFT_DEEP := 3.6
+const RAFT_LEGS := 5
 const RATTLE_S := 0.7
 const JOY_S := 0.62
 const JOY_M := 0.5
@@ -57,6 +64,14 @@ static func verdict(well: float, seed_number: int) -> Array[int]:
 	return [kind, other, strict]
 
 
+# How much of its way up to them the ball has behind it: most of that is the climb, the rest the last stretch over the edge.
+# left: so far it still has to go up and on. from: the same when it leaves the foot.
+static func way_up(left: Vector2, from: Vector2) -> float:
+	var up := clampf(1.0 - left.x / from.x, 0.0, 1.0)
+	var on := clampf((from.y - left.y) / OVER_M, 0.0, 1.0)
+	return up * CLIMB + on * (1.0 - CLIMB)
+
+
 # bodies: three people with their clips, [Node3D, AnimationPlayer or null].
 func setup(bodies: Array, numbers: Array[int]) -> void:
 	marks = numbers
@@ -83,6 +98,20 @@ func setup(bodies: Array, numbers: Array[int]) -> void:
 	top.position = Vector3(-APART_M - 3.4, 0.16, 0.5)
 	add_child(top)
 	step(0.0, 0.0)
+
+
+# They stand on a raft: planks on trestles on drums, this high over the water.
+func raft(deck_m: float) -> void:
+	var root := Node3D.new()
+	root.name = "Raft"
+	add_child(root)
+	var wide := RAFT.y - RAFT.x
+	root.add_child(PlainShapes.piece(PlainShapes.box(wide, 0.16, RAFT_DEEP), WOOD, Vector3((RAFT.x + RAFT.y) * 0.5, -0.08, 0.2)))
+	for i in RAFT_LEGS:
+		var x := lerpf(RAFT.x + 0.6, RAFT.y - 0.6, i / float(RAFT_LEGS - 1))
+		for z: float in [-1.0, 1.4]:
+			root.add_child(PlainShapes.piece(PlainShapes.box(0.18, deck_m, 0.18), WOOD.darkened(0.2), Vector3(x, -deck_m * 0.5, z)))
+			root.add_child(PlainShapes.piece(PlainShapes.rod(0.5, 1.5), RIM, Vector3(x, -deck_m, z), Vector3(0.0, 0.0, PI * 0.5)))
 
 
 # way: how much of its way up to them the ball has behind it, 0 to 1. Nothing here runs on its own clock until a number

@@ -27,6 +27,9 @@ const BEHIND := 2.4
 const IDLE_SIZE := 0.75
 const IDLE_APART_M := 1.6
 const BORED := 0
+# After a hit they need a moment to see that they hold their plates upside down, one after the other.
+const TURNS_UP := Vector2(0.9, 1.25)
+const TURNS_UP_APART_S := 0.2
 
 const STEEL := Color(0.4, 0.45, 0.47)
 const STEEL_IN := Color(0.07, 0.08, 0.09)
@@ -215,15 +218,17 @@ func _hold(hand: Hand, i: int) -> void:
 		var spot: Vector3 = FAN[i]
 		var tilt := sin(_clock * 6.0 + i * 1.9) * 0.05 * (0.0 if i == STRICT else 1.0) + (i - 1) * 0.12
 		var sway := Vector3.ZERO
+		var upright := 1.0
 		if crew.trick == "ram":
 			# Too dizzy to know which way is up.
-			tilt = PI + sin(_clock * 4.0 + i) * 0.35
-			sway = Vector3(cos(_clock * 5.0 + i * 2.1), sin(_clock * 5.0 + i * 2.1), 0.0) * 0.4
+			upright = smoothstep(TURNS_UP.x, TURNS_UP.y, crew.t - i * TURNS_UP_APART_S) if crew.state == PipeCrew.DIZZY else 0.0
+			tilt = PI * (1.0 - upright) + sin(_clock * 4.0 + i) * lerpf(0.35, 0.08, upright)
+			sway = (1.0 - upright) * Vector3(cos(_clock * 5.0 + i * 2.1), sin(_clock * 5.0 + i * 2.1), 0.0) * 0.4
 		var hidden := Vector3(spot.x * 0.15, 0.0, 1.6)
 		var at := hidden.lerp(Vector3(spot.x * 0.15, 0.0, -0.6), minf(shown * 2.0, 1.0)).lerp(spot + sway, clampf(shown * 2.0 - 1.0, 0.0, 1.0))
 		hand.plate.transform = Transform3D((frame * Basis(Vector3.BACK, tilt)).scaled_local(Vector3.ONE * lerpf(0.4, 1.0, shown)), mouth + frame * at)
 		for side in 2:
-			_reach(hand.arms[side], from, hand.plate.position + hand.plate.basis * Vector3((side - 0.5) * 1.3, -PLATE.y * 0.42 * (-1.0 if crew.trick == "ram" else 1.0), 0.12))
+			_reach(hand.arms[side], from, hand.plate.position + hand.plate.basis * Vector3((side - 0.5) * 1.3, -PLATE.y * 0.42 * (upright * 2.0 - 1.0), 0.12))
 		return
 	var free := outside and hand.body.visible and crew.inside <= 0.0
 	for side in 2:

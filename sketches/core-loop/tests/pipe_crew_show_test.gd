@@ -1,7 +1,7 @@
 extends SceneTree
 
 # What one sees of the three workers and their pipe (pipe_crew_show.gd): plates big enough to read from the rolling ball,
-# upside down once the pipe has been hit, and nobody in the picture while they are inside.
+# upside down when the pipe has been hit until they notice, and nobody in the picture while they are inside.
 
 const T := preload("res://tests/support/t.gd")
 const PipeCrew := preload("res://src/presentation/pipe_crew.gd")
@@ -71,13 +71,14 @@ func _hit() -> void:
 	var show := _show()
 	var ball := Vector3(14.0, 1.0, -30.0)
 	var down := 0
-	var up := 0
-	for i in 60 * 5:
+	var up := 0.0
+	for i in 60 * 8:
 		ball.z += 20.0 / 60.0
 		show.step(1.0 / 60.0, ball, Vector3.BACK * 20.0)
 		if show.crew.state == PipeCrew.DIZZY and show.crew.out >= 1.0:
-			for plate: Node3D in show.plates():
-				down += 1 if plate.global_basis.y.y < 0.0 else 0
-				up += 1 if plate.global_basis.y.y > 0.0 else 0
-	_t.check("after a hit the numbers are upside down", down > 60 and up == 0, "%d down, %d up" % [down, up])
+			var upright := show.plates().filter(func(plate: Node3D) -> bool: return plate.global_basis.y.normalized().y > 0.8).size()
+			down += 1 if upright == 0 and up == 0.0 else 0
+			up += 1.0 / 60.0 if upright == 3 else 0.0
+	_t.check("after a hit the numbers are upside down at first", down > 30, "%d steps" % down)
+	_t.check("and then upright, long enough to read them", up >= 1.0, "%.2f s" % up)
 	show.free()

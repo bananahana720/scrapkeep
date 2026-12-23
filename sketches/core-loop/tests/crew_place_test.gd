@@ -13,8 +13,8 @@ const SIDE := 801
 const GRID_M := 2.0
 # The lines the ball comes by on, and how far to the side the pipe may ever get.
 const PLACES := {
-	"park_pit": {"lanes": [-4.0, 0.0, 6.0], "side": 34.0, "from": -50.0},
-	"park_sinkhole": {"lanes": [0.0, 6.0, 12.0], "side": 46.0, "from": -340.0},
+	"park_pit": {"lanes": [-4.0, 0.0, 6.0], "side": 34.0},
+	"park_sinkhole": {"lanes": [0.0, 6.0, 12.0], "side": 46.0},
 }
 const READ_PX := 45.0
 const READ_S := 0.6

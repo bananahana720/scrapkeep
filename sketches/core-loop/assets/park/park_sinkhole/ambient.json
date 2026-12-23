@@ -6,5 +6,5 @@
     "prospector",
     "tube_bat"
   ],
-  "pipe_crew": {"at": [24, -316], "yaw_deg": 0, "road": 1, "near_m": 26, "room": [22, -320, 20, 18], "keep_m": 8}
+  "pipe_crew": {"at": [19.5, -336], "yaw_deg": 0, "road": 1, "near_m": 22, "room": [18.5, -341, 20, 18], "keep_m": 8}
 }

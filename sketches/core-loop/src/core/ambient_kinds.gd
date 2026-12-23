@@ -248,6 +248,13 @@ static func pipe_crew(map_id: String) -> Dictionary:
 	return _read(map_id).get("pipe_crew", {})
 
 
+# Who waits on a raft where the water leaves the park, {} for none: "at" [so far to the side of the stream, so far beyond its
+# end], "water_m" so far below that end the still water lies, "deck_m" the raft's height over it before "size", which makes
+# all of it bigger, and "from_m", so far below and before its end the ball is when they start.
+static func judges(map_id: String) -> Dictionary:
+	return _read(map_id).get("judges", {})
+
+
 # Who sits in this park's cage once its pilot has been freed: {"kind": one above, "who": the person the lines know}.
 static func cage_guest(map_id: String) -> Dictionary:
 	return _read(map_id).get("cage_guest", {})

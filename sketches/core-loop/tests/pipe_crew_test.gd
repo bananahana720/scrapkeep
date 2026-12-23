@@ -26,6 +26,7 @@ func _initialize() -> void:
 		if hz > 30:
 			_jumps(hz, 12.8, false)
 		_jumps(hz, 10.5, true)
+		_lands_on_its_end(hz)
 		_creeps(hz)
 		_fight(hz)
 	_scores()
@@ -108,13 +109,13 @@ func _jumps(hz: int, before_m: float, dives: bool) -> void:
 	var what := "jumped over from %.1f m, %d Hz" % [before_m, hz]
 	_t.check(what + ": they judge that and the pipe stays", crew.trick == "jump" and not told.has("rammed"), "%s %s" % [crew.trick, told])
 	_t.eq(what + ": in the pipe or not", most_in > 0.0, dives)
-	_t.check(what + ": a high score", crew.marks[0] >= PipeCrew.HIGH, str(crew.marks))
+	_t.check(what + ": a high score", crew.best() >= PipeCrew.HIGH, str(crew.marks))
 
 
 # What they told, and how far they were in the pipe at most.
-func _jump(crew: PipeCrew, hz: int, before_m: float) -> Array:
+func _jump(crew: PipeCrew, hz: int, before_m: float, pace := 22.0) -> Array:
 	var ball := Vector3(14.0, 1.0, -40.0)
-	var v := Vector3(0.0, 0.0, 22.0)
+	var v := Vector3(0.0, 0.0, pace)
 	var told := []
 	var most_in := 0.0
 	while ball.z < 40.0:
@@ -132,12 +133,21 @@ func _jump(crew: PipeCrew, hz: int, before_m: float) -> Array:
 	return [told, most_in]
 
 
+# Slower, the same jump comes down on the far end: the pipe rolls off, and the numbers for the jump stay as they are.
+func _lands_on_its_end(hz: int) -> void:
+	var crew := _crew()
+	var told: Array = _jump(crew, hz, 12.8, 20.0)[0]
+	_t.eq("down on the far end of the pipe, %d Hz: judged once, paid, and not taken for a hit" % hz, [told, crew.trick], [["numbers", "gift"], "jump"])
+	_t.check("down on the far end of the pipe, %d Hz: it has rolled off" % hz, crew.pos.x > 15.0, str(crew.pos))
+	_t.check("down on the far end of the pipe, %d Hz: upright and high" % hz, crew.best() >= PipeCrew.HIGH, str(crew.marks))
+
+
 func _creeps(hz: int) -> void:
 	var crew := _crew()
 	var most := [0.0]
 	var told := _roll(crew, hz, 3.0, 9.0, func(_ball: Vector3) -> void: most[0] = maxf(most[0], crew.inside))
 	_t.eq("%d Hz: nobody dives for a ball that creeps by" % hz, [told, most[0]], [["numbers"], 0.0])
-	_t.eq("%d Hz: and it gets next to nothing" % hz, [crew.trick, crew.marks[0]], ["slow", 1])
+	_t.eq("%d Hz: and it gets next to nothing" % hz, [crew.trick, crew.best()], ["slow", 2])
 
 
 func _fight(hz: int) -> void:
@@ -160,12 +170,14 @@ func _scores() -> void:
 		last = points
 	_t.eq("as near and fast as can be: one short of the top", last, 4)
 	_t.check("and slower is worth less", PipeCrew.points_for_passing(1.0, 9.0, 15.0) < last)
+	_t.eq("plain speed far off: a middling number all the same", PipeCrew.points_for_passing(14.5, 22.0, 15.0), PipeCrew.MIDDLE)
+	_t.eq("and at a crawl far off next to nothing", PipeCrew.points_for_passing(14.5, 10.0, 15.0), 1)
 	for points in range(-3, 9):
 		for seed_number in 6:
 			var marks := PipeCrew.verdict(points, seed_number)
 			_t.check("%d points: numbers from 1 to 5, two a point apart, and the strict one never at the top" % points,
 				marks.all(func(mark: int) -> bool: return mark >= 1 and mark <= PipeCrew.TOP) and absi(marks[0] - marks[1]) == 1
-				and marks[2] <= PipeCrew.STRICT_TOP and marks[2] <= maxi(marks[0] - 1, 1), str(marks))
+				and marks[2] <= PipeCrew.STRICT_TOP and marks[2] <= mini(marks[0], marks[1]), str(marks))
 
 
 # The same again gets one less each time, and something new more than it would have.
@@ -175,19 +187,19 @@ func _again() -> void:
 	var gifts := 0
 	for time in 4:
 		gifts += _roll(crew, 60, 24.0, 10.8).count("gift")
-		got.append(crew.marks[0])
-	_t.eq("the same trick four times", got, [4, 3, 2, 1])
+		got.append(crew.best())
+	_t.eq("the same trick four times", got, [4, 3, 2, 2])
 	_roll(crew, 60, 3.0, 9.0)
-	_t.eq("creeping up is nothing new", crew.marks[0], 1)
+	_t.eq("creeping up is nothing new", crew.best(), 2)
 	gifts += _roll(crew, 60, 24.0, 10.8).count("gift")
-	_t.eq("but the first trick is new once more", crew.marks[0], PipeCrew.TOP)
+	_t.eq("but the first trick is new once more", crew.best(), PipeCrew.TOP)
 	_t.eq("the gift comes once", gifts, 1)
 	crew = _crew()
 	var got_so_far := []
 	_roll(crew, 60, 24.0, 7.5)
-	got_so_far.append([crew.marks[0], snappedf(crew.given, 0.01)])
+	got_so_far.append([crew.best(), snappedf(crew.given, 0.01)])
 	_jump(crew, 60, 12.8)
-	got_so_far.append([crew.marks[0], snappedf(crew.given, 0.01)])
+	got_so_far.append([crew.best(), snappedf(crew.given, 0.01)])
 	_t.eq("a middling number gets a third of it, and a better one later only the rest", got_so_far, [[3, 0.33], [5, 1.0]])
 
 
