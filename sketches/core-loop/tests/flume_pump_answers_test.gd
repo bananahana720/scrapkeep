@@ -529,7 +529,7 @@ func _one_rule_at_the_lens() -> void:
 		var box: AABB = part.global_transform * part.get_aabb()
 		# The ball beyond the part, then the ball behind the lens.
 		for beyond: bool in [true, false]:
-			var out := (box.get_center() - driver.pressure.origin).slide(Vector3.UP).normalized() if spot[1] != "Bell" else Vector3.RIGHT
+			var out: Vector3 = (box.get_center() - driver.pressure.origin).slide(Vector3.UP).normalized() if spot[1] != "Bell" else Vector3.RIGHT
 			var side := out.cross(Vector3.UP)
 			var face := _face(part, box.get_center() + side * 20.0, box.get_center())
 			t.check("%s: a side to look at" % spot[0], face.is_finite())
