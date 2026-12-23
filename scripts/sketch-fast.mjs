@@ -25,6 +25,8 @@ import {
   stopOnScriptError,
   plantedScriptErrors,
   settleScriptErrors,
+  leakedAtExit,
+  leakLine,
   finishBatch,
   isBot,
   isSolo,
@@ -1230,6 +1232,7 @@ function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = nul
         scriptErrors: scriptErrorCount(output),
         killed: child.killedByLane === true,
         timedOut,
+        leaked: leakedAtExit(output),
         output,
       });
     });
@@ -1258,7 +1261,7 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
       clearTimeout(timer);
       running.delete(child);
       rmSync(dataHome, { recursive: true, force: true });
-      const { done, cut, rest } = collector.finish();
+      const { done, cut, rest, outside } = collector.finish();
       const runs = done.map((row) => {
         const verdict = judge({ test: "res://" + row.test, status: row.exit, output: row.output });
         return {
@@ -1272,6 +1275,7 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
           passes: countChecks(row.output).passes,
           tail: row.output.split("\n").slice(-30).join("\n"),
           scriptErrors: scriptErrorCount(row.output),
+          leaked: leakedAtExit(row.output),
           killed: false,
           timedOut: false,
           output: row.output,
@@ -1281,6 +1285,7 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
       resolve({
         runs,
         unfinished: cut ? [cut, ...rest] : rest,
+        leaked: leakedAtExit(outside),
         killed: child.killedByLane === true,
       });
     });
@@ -1614,7 +1619,11 @@ async function main() {
   if (options.ciGodotOnly) receipt.ci_godot_only = true;
   if (options.shard) receipt.shard = options.shard;
   if (namedMode) receipt.named_tests = options.tests;
+  const leaking = new Set();
+  let leakyBatches = 0;
   const finish = (code) => {
+    const leaks = leakLine([...leaking].sort(), leakyBatches);
+    if (leaks) log(leaks);
     receipt.wall_ms = Date.now() - started;
     if (baseTree) gitRun(["worktree", "remove", "--force", baseTree]);
     const file = path.join(receiptDirectory, `${receiptName}.json`);
@@ -2212,6 +2221,7 @@ async function main() {
   const notesByTest = new Map();
 
   async function handle(result) {
+    if (result.leaked) leaking.add(result.test);
     const quarantined = quarantine.has(path.posix.basename(result.test, ".gd"));
     if (result.output && (changedTests.has(result.test) || result.output.includes("XPASS ["))) {
       notesByTest.set(result.test, parseSkipsAndXfails(result.output));
@@ -2294,6 +2304,7 @@ async function main() {
     );
     receipt.batch.batches++;
     receipt.batch.tests += batch.runs.length;
+    if (batch.leaked) leakyBatches++;
     for (const run of batch.runs) {
       if (shouldStop()) return;
       if (run.ok || run.scriptErrors) {

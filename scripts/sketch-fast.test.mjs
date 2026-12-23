@@ -1401,6 +1401,7 @@ if (existsSync(cache + "/script-error")) {
 const bad = existsSync(cache + "/head-only") || !existsSync(cache + "/imported");
 console.log("[isolated] -> " + (bad ? "FAIL" : "PASS"));
 console.log("isolated_test: " + (bad ? "FAIL" : "PASS") + " (1 checks)");
+console.log("WARNING: 4 ObjectDB instances were leaked at exit.");
 process.exit(bad ? 1 : 0);
 `,
       { mode: 0o755 },
@@ -1448,6 +1449,7 @@ process.exit(bad ? 1 : 0);
       assert.equal(run.status, 1, run.stdout + run.stderr);
       assert.match(run.stdout, expected);
       assert.match(run.stdout, /isolated_test.gd: pr-red/);
+      assert.match(run.stdout, /a warning, not red\): isolated_test$/m);
     }
     writeFileSync(path.join(sketch, ".godot/script-error"), "");
     const broken = runLane();

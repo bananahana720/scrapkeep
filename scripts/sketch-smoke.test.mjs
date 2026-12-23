@@ -2235,3 +2235,60 @@ setTimeout(() => console.log(stem + ": PASS (1 checks)"), 300);
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a test that leaves objects or resources behind is named in a warning, not turned red", () => {
+  const objects =
+    "WARNING: 4 ObjectDB instances were leaked at exit (run with `--verbose` for details).\n";
+  assert.equal(smoke.leakedAtExit(`a_test: PASS\n${objects}`), true);
+  assert.equal(smoke.leakedAtExit("ERROR: 1 resources still in use at exit.\n"), true);
+  assert.equal(smoke.leakedAtExit('note: "ObjectDB instances leaked at exit"\n'), false);
+  assert.equal(smoke.leakLine([]), null);
+  assert.equal(
+    smoke.leakLine(["tests/a_test.gd"], 2),
+    "1 tests left objects or resources behind at exit (a warning, not red): a_test; 2 warm batches leaked too, tests not named",
+  );
+  const many = Array.from({ length: 12 }, (_, i) => `tests/t${i}_test.gd`);
+  assert.match(smoke.leakLine(many), /^12 tests .*t9_test, \+2 more$/);
+
+  const dir = mkdtempSync(path.join(os.tmpdir(), "smoke-leak-"));
+  try {
+    copySmokeScripts(dir);
+    const sketch = path.join(dir, "sketches/core-loop");
+    mkdirSync(path.join(sketch, "tests"), { recursive: true });
+    writeFileSync(path.join(sketch, "project.godot"), "config_version=5\n");
+    writeFileSync(path.join(sketch, "tests/drip_test.gd"), "extends SceneTree\n");
+    const fake = path.join(dir, "godot");
+    writeFileSync(
+      fake,
+      `#!${process.execPath}
+const args = process.argv.slice(2);
+if (args.includes("--version")) { console.log("fake"); process.exit(0); }
+if (args.includes("--import")) process.exit(0);
+console.log("drip_test: PASS (1 checks)");
+console.log(${JSON.stringify(objects.trim())});
+`,
+      { mode: 0o755 },
+    );
+    const ran = spawnSync(
+      process.execPath,
+      [path.join(dir, "scripts/sketch-smoke.mjs"), "--sketch", "core-loop", "--test", "drip_test"],
+      {
+        encoding: "utf8",
+        timeout: 20_000,
+        env: {
+          ...process.env,
+          GODOT_BIN: fake,
+          SMOKE_JOBS: "1",
+          SMOKE_SLOTS: "6",
+          SCRAPKEEP_LOCK_DIR: dir,
+          SMOKE_LOG_DIR: path.join(dir, "logs"),
+          SMOKE_FLAGS: "",
+        },
+      },
+    );
+    assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+    assert.match(ran.stdout, /a warning, not red\): drip_test$/m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

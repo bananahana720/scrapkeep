@@ -33,6 +33,17 @@ const TEARDOWN_NOISE =
   /^ERROR: \d+ (?:RID allocations of type '\w*RendererDummy\w*' were leaked|resources still in use) at exit\b.*\r?\n?/gm;
 export const withoutTeardownNoise = (output, platform = process.platform) =>
   platform === "darwin" ? output.replace(TEARDOWN_NOISE, "") : output;
+const EXIT_LEAK =
+  /^(?:WARNING: [^\n]*ObjectDB instances? [^\n]*leaked at exit|ERROR: \d+ resources? still in use at exit)/m;
+export const leakedAtExit = (output) => EXIT_LEAK.test(output ?? "");
+
+export function leakLine(tests, warmBatches = 0) {
+  if (!tests.length && !warmBatches) return null;
+  const named = tests.slice(0, 10).map((test) => path.posix.basename(test, ".gd"));
+  const more = tests.length > named.length ? `, +${tests.length - named.length} more` : "";
+  const unnamed = warmBatches ? `; ${warmBatches} warm batches leaked too, tests not named` : "";
+  return `${tests.length} tests left objects or resources behind at exit (a warning, not red): ${named.join(", ")}${more}${unnamed}`;
+}
 const TIMEOUT_MS = 180_000;
 const SLOWEST = 10;
 const RECEIPT_SCHEMA = "scrapkeep-smoke-receipt/1";
@@ -1059,6 +1070,7 @@ function report(job, status, output, ms, signal = null, timedOut = false) {
     exit: status,
     ms,
     solo: Boolean(job.solo),
+    leak: job.test && leakedAtExit(output) ? job.test : null,
     passes,
     fails,
     verdict_line: verdict,
@@ -1196,6 +1208,8 @@ function readSmokeTimings(file = TIMINGS_FILE) {
   }
 }
 
+let warmBatchLeaks = 0;
+
 async function runBatchJobs(batchJobs) {
   const directory = batchJobs[0].directory;
   const fixedFps = batchJobs[0].fixedFps ?? null;
@@ -1229,6 +1243,7 @@ async function runBatchJobs(batchJobs) {
   });
   const { done, cut, rest, outside } = splitBatch(result.output, rels, Date.now() - started);
   const outsideLeak = batchHasOutsideError(outside);
+  if (!outsideLeak && leakedAtExit(outside)) warmBatchLeaks++;
   const unexpectedExit =
     result.signal !== null ||
     result.code === null ||
@@ -1492,6 +1507,8 @@ async function main() {
     console.log(`  ${result.label}`);
     for (const line of result.skips.slice(0, 3)) console.log(`    ${line}`);
   }
+  const leaks = leakLine(results.map((result) => result.leak).filter(Boolean), warmBatchLeaks);
+  if (leaks) console.log(leaks);
   for (const line of quarantineLines(quarantineRecords(results))) console.log(line);
   for (const entry of expired) console.log(expiredLine(entry));
   const unverdicted = results.filter(
