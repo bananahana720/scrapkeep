@@ -22,6 +22,7 @@ var _deposits: Texture2D
 var _lava: Texture2D
 var _tops: Texture2D
 var _cover: Texture2D
+var _burnt := Vector4.ZERO
 
 
 # Call once on an instantiated glTF, before batching it. Override the
@@ -136,6 +137,9 @@ func load_park(id: String, rows: Array) -> void:
 	if _row.has("tops"):
 		_tops = load(_row.tops)
 		_cover = _cover_map(rows, _row)
+	for row: Dictionary in rows:
+		if row["id"] == _row.get("burnt", ""):
+			_burnt = Vector4(row.at[0], row.at[1], float(row["size"][0]) * 0.5, 0.0)
 
 
 # What people laid on the rock, on the grid of the deposits: paving red, canvas blue.
@@ -237,6 +241,7 @@ func activate() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_lava", _lava)
 	RenderingServer.global_shader_parameter_set(&"world_tops", _tops)
 	RenderingServer.global_shader_parameter_set(&"world_cover", _cover)
+	RenderingServer.global_shader_parameter_set(&"world_burnt", _burnt)
 	RenderingServer.global_shader_parameter_set(&"world_bedding", _bedding)
 	RenderingServer.global_shader_parameter_set(&"world_dip", RockBeds.DIP)
 	RenderingServer.global_shader_parameter_set(&"world_floor_layers", _row.floor)
@@ -269,6 +274,7 @@ static func reset() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_lava", null)
 	RenderingServer.global_shader_parameter_set(&"world_tops", null)
 	RenderingServer.global_shader_parameter_set(&"world_cover", null)
+	RenderingServer.global_shader_parameter_set(&"world_burnt", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_bedding", null)
 	RenderingServer.global_shader_parameter_set(&"world_dip", Vector2.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_ah", null)

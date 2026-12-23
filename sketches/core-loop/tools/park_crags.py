@@ -7,7 +7,8 @@ broken off lower and stand there as ledges and slim towers with air behind them.
 What a ball rolls on stays as it is: the top is the baked ground, and outside the rim stone keeps to most_out(), the
 curve of src/world/park/crag_shape.gd. tools/park_cliff_bake.gd starts this with DIR/cloth.bin, where canvas is slung
 instead of stone, DIR/slopes.bin, the slopes behind a rim that the ground leaves out, and DIR/line.bin, where the way through the park runs, and makes cliffs.res of the DIR/decks.bin it leaves. --box carves only the decks that reach into that place.
-Needs numpy, scipy, numba, scikit-image, zstandard and fast-simplification 0.1.12.
+Needs numpy, scipy, numba, scikit-image, zstandard and fast-simplification. PYTHON_SETUP in tools/park_cliff_bake.gd installs
+them in the versions that carved the stone in the repository.
 """
 
 import json
@@ -36,12 +37,17 @@ VOXEL = 0.8
 MARGIN = 20.0
 KEEP_IN = 11.5  # how far in from the rim the drawn top reaches, a little past crag_shape.gd BEHIND_M
 FACE_M2 = 2.2  # mean size of a triangle
+SAIL_FACE_M2 = 5.5  # under a sail, where no ball comes near
 BLOCK_M = 80.0  # one drawn piece
 GREEN = ("ledge_grass", "ledge_bush", "pine", "pine_low")  # species of src/world/flora_rows.gd, in the order of park_cliff_bake.gd
 NOTCH_M = 0.4  # how far into the rim a block may be missing at the top. The solid edge stays, a ball must not roll on air.
 WAY_M = 14.0  # this near the way through the park the rim is whole
 TONES = (0.66, 0.82, 1.0, 1.2)  # how bright a pillar is. crag_rock.gdshader knows the last one as TONE_MOST.
 LEAST_M2 = 400.0  # smaller land is no deck
+SAIL_M2 = 10000.0  # a sail this big lies on stone, a smaller one is slung over air
+SAIL_BACK_M = 1.0  # the stone stands this far behind the edge of a sail and as far under it
+SAIL_HEM_M = 4.6  # so far down the cloth hangs before the stone
+COARSER = (1, 2, 4, 8)  # further away the ground is drawn on every second, fourth, eighth sample and cuts across a fold of the cloth
 
 
 def most_out(deep, under):
@@ -375,9 +381,9 @@ def standing(rng, xs, zs, off, top, way):
     return out, gully, np.array(joints), arc, np.array(breaks), np.array(looks)
 
 
-def carve(heights, land, seed, net_y, way=(), outline=None):
+def carve(heights, land, seed, net_y, way=(), outline=None, sail=False):
     """Distances into the stone (above zero) under one deck, where its samples lie, which body each belongs to, and the
-    bodies with their looks."""
+    bodies with their looks. Under a `sail` it keeps back so that the cloth hangs free before it."""
     rng = np.random.default_rng(seed)
     z0, x0, z1, x1 = [f(axis) * STEP - HALF for f in (np.min, np.max) for axis in np.nonzero(land)]
     xs = np.arange(x0 - MARGIN + VOXEL / 2, x1 + MARGIN, VOXEL, dtype=np.float32)
@@ -394,8 +400,8 @@ def carve(heights, land, seed, net_y, way=(), outline=None):
     rim = np.minimum(rim, ndimage.gaussian_filter(ndimage.minimum_filter(rim, 5), 1.0))
     rim = np.where(land, part, rim)
     grid = np.meshgrid((xs + HALF) / 2 - cols.start, (zs + HALF) / 2 - rows.start, indexing="ij")
-    off = ndimage.map_coordinates(off, grid[::-1], order=1, mode="nearest").astype(np.float32)
-    top = ndimage.map_coordinates(rim, grid[::-1], order=1, mode="nearest").astype(np.float32)
+    off = ndimage.map_coordinates(off, grid[::-1], order=1, mode="nearest").astype(np.float32) + SAIL_BACK_M * sail
+    top = ndimage.map_coordinates(rim, grid[::-1], order=1, mode="nearest").astype(np.float32) - SAIL_BACK_M * sail
     reach, low = (ndimage.map_coordinates(a, grid[::-1], order=1, mode="nearest").astype(np.float32) for a in (reach, low))
     ys = np.arange(FOOT_Y + VOXEL / 2, float(top[off < 18].max()) + 2.0, VOXEL, dtype=np.float32)
     flat = np.zeros(1, np.float32)
@@ -432,6 +438,8 @@ def carve(heights, land, seed, net_y, way=(), outline=None):
     # A ball may also come from the deck next door.
     out = (off > 0.0)[:, None, :]
     field = np.where(out, np.minimum(field, most_out(low[:, None, :] - ys[None, :, None], under) - reach[:, None, :]), field)
+    if sail:
+        field = np.minimum(field, np.maximum(inside, (deep - SAIL_HEM_M + SAIL_BACK_M) * 0.7))
     return field.astype(np.float32), xs, ys, zs, off, top, (owner, np.array([b[0] for b in bodies]), looks)
 
 
@@ -535,9 +543,9 @@ def green(rng, field, xs, ys, zs, off, top, pos, n, shade):
     return np.concatenate(rows).astype("<f4")
 
 
-def deck(heights, land, seed, net_y, slopes, way):
+def deck(heights, land, seed, net_y, slopes, way, sail=False):
     outline = outline_of(heights)
-    field, xs, ys, zs, off, top, (owner, bodies, looks) = carve(heights, land, seed, net_y, way, outline)
+    field, xs, ys, zs, off, top, (owner, bodies, looks) = carve(heights, land, seed, net_y, way, outline, sail)
     field = largest(field)
     pos, tri, _, _ = measure.marching_cubes(field, 0.0)
     pos = (pos * VOXEL + np.array([xs[0], ys[0], zs[0]])).astype(np.float32)
@@ -551,10 +559,15 @@ def deck(heights, land, seed, net_y, slopes, way):
         return ndimage.map_coordinates(grid, [(p[:, 2] + HALF) / STEP, (p[:, 0] + HALF) / STEP], order=1, mode="nearest")
 
     reach = ndimage.maximum_filter(slopes, 5)
-    tri = tri[((where(pos, off) > -KEEP_IN) | (where(pos, top) - pos[:, 1] > 1.5) | (slope(pos, reach) > 0.5))[tri].any(1)]
+    seen = (where(pos, off) > -(3.0 if sail else KEEP_IN)) | (where(pos, top) - pos[:, 1] > 1.5)
+    tri = tri[(seen if sail else seen | (slope(pos, reach) > 0.5))[tri].any(1)]
+    if sail:
+        # Where it meets the next deck nobody can look in.
+        inland = ndimage.distance_transform_edt(heights > SKY_Y) * STEP
+        tri = tri[(slope(pos, inland) < MARGIN)[tri].any(1)]
     before = len(tri)
     area = np.linalg.norm(np.cross(pos[tri[:, 1]] - pos[tri[:, 0]], pos[tri[:, 2]] - pos[tri[:, 0]]), axis=1).sum() / 2
-    goal = int(area / FACE_M2)
+    goal = int(area / (SAIL_FACE_M2 if sail else FACE_M2))
     while len(tri) > goal * 1.05:
         now = len(tri)
         pos, tri = fast_simplification.simplify(pos, tri, target_count=max(goal, now // 2), agg=4)
@@ -565,11 +578,20 @@ def deck(heights, land, seed, net_y, slopes, way):
     pos, tri = pos[used].astype(np.float32), back.reshape(-1, 3)
     # Under the ground's own skin where that is drawn too, and never through it.
     o, h = where(pos, off), where(pos, top)
-    h = np.where(o < -0.2, slope(pos, outline[1]), h)
+    h = np.where(o < -0.2, slope(pos, outline[1]) - SAIL_BACK_M * sail, h)
     sink = 0.12 * np.clip((-o - 2.2) / 1.6, 0, 1) * (1 - slope(pos, slopes))
     # What is left of the flat top lies on the ground again, wherever thinning the faces has moved it.
     lies = (o < -0.8) & (pos[:, 1] > h - 1.2) & (dress(field, xs, ys, zs, pos)[0][:, 1] > 0.55)
     pos[:, 1] = np.where(o < -0.2, np.where(lies, h - sink, np.minimum(pos[:, 1], h - sink)), pos[:, 1])
+    if sail:
+        def cloth(p):
+            low = np.full(len(p), np.inf)
+            for k in COARSER:
+                drawn = ndimage.map_coordinates(heights[::k, ::k], [(p[:, 2] + HALF) / STEP / k, (p[:, 0] + HALF) / STEP / k], order=1, mode="nearest")
+                low = np.where(slope(p, inland) > STEP * k + STEP, np.minimum(low, drawn), low)
+            return low - SAIL_BACK_M / 2
+
+        pos = below(pos, tri, cloth)
     n, shade = dress(field, xs, ys, zs, pos)
     # The engine draws the side from which a face runs clockwise.
     ways = np.cross(pos[tri[:, 2]] - pos[tri[:, 0]], pos[tri[:, 1]] - pos[tri[:, 0]])
@@ -586,8 +608,29 @@ def deck(heights, land, seed, net_y, slopes, way):
     soil = np.clip((n[:, 1] - 0.45) / 0.3, 0, 1) * np.clip(h - pos[:, 1] - 1.0, 0, 1)
     print(f"deck at {xs.mean():.0f}, {zs.mean():.0f}: {area:.0f} m2 of rock, {len(tri)} of {before} faces kept, {len(pos)} points", flush=True)
     plants = green(np.random.default_rng(seed + 50), field, xs, ys, zs, off, top, pos, n, shade)
+    if sail:
+        plants = plants[where(plants[:, :3], top) - plants[:, 1] > SAIL_HEM_M]
     print("  " + ", ".join(f"{(plants[:, 5] == kind).sum()} {name}" for kind, name in enumerate(GREEN)), flush=True)
     return pos, *(a.astype(np.float32) for a in (n, shade, soil, look[:, 0] / TONES[-1], streak)), tri, plants
+
+
+def below(pos, tri, roof):
+    """Where cloth sags or folds between the corners of a big face, the face sinks until all of it hangs under the cloth."""
+    parts = np.array([[a, b, 1 - a - b] for a in np.linspace(0, 1, 6) for b in np.linspace(0, 1 - a, 6)], np.float32)
+    for _ in range(4):
+        spots = np.einsum("kq,tqd->tkd", parts, pos[tri])
+        over = (spots[..., 1] - roof(spots.reshape(-1, 3)).reshape(len(tri), -1)).max(1)
+        if over.max() <= 0:
+            break
+        drop = np.zeros(len(pos), np.float32)
+        np.maximum.at(drop, tri, np.maximum(over, 0)[:, None])
+        pos = pos - drop[:, None] * np.array([0, 1, 0], np.float32)
+    return pos
+
+
+def pieces_of(land, least_m2):
+    spots, count = ndimage.label(land)
+    return [spots == k for k in range(1, count + 1) if (spots == k).sum() * STEP * STEP > least_m2]
 
 
 def decks_of(park, cloth=None):
@@ -596,8 +639,7 @@ def decks_of(park, cloth=None):
     land = heights > SKY_Y
     if cloth is not None:
         land &= cloth == 0
-    spots, count = ndimage.label(land)
-    return heights, [spots == k for k in range(1, count + 1) if (spots == k).sum() * STEP * STEP > LEAST_M2]
+    return heights, pieces_of(land, LEAST_M2)
 
 
 def write(path, built):
@@ -631,9 +673,14 @@ def write(path, built):
 if __name__ == "__main__":
     flags = dict(a[2:].split("=", 1) for a in sys.argv[2:])
     work = Path(flags["work"])
-    heights, lands = decks_of(sys.argv[1], np.fromfile(work / "cloth.bin", np.uint8).reshape(SIDE, SIDE))
+    cloth = np.fromfile(work / "cloth.bin", np.uint8).reshape(SIDE, SIDE)
+    heights, lands = decks_of(sys.argv[1], cloth)
+    sails = pieces_of((heights > SKY_Y) & (cloth > 0), SAIL_M2)
     slopes = np.fromfile(work / "slopes.bin", np.uint8).reshape(SIDE, SIDE).astype(np.float32)
     x0, z0, x1, z1 = (int((float(v) + HALF) / STEP) for v in flags.get("box", f"{-HALF},{-HALF},{HALF},{HALF}").split(","))
     net_y = net_of(sys.argv[1])
     way = np.fromfile(work / "line.bin", "<f4").reshape(-1, 2)
-    write(work / "decks.bin", [deck(heights, land, 5 + 100 * k, net_y, slopes, way) for k, land in enumerate(lands) if land[z0:z1, x0:x1].any()])
+    built = [deck(heights, land, 5 + 100 * k, net_y, slopes, way) for k, land in enumerate(lands) if land[z0:z1, x0:x1].any()]
+    # They come last, so the stone of the decks stays as it is.
+    built += [deck(heights, land, 2005 + 100 * k, net_y, slopes, way, sail=True) for k, land in enumerate(sails) if land[z0:z1, x0:x1].any()]
+    write(work / "decks.bin", built)
