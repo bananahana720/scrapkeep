@@ -6,6 +6,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const Codex := preload("res://src/core/codex.gd")
 const Push := preload("res://tests/workshop/push.gd")
+const T := preload("res://tests/support/t.gd")
 
 const SETTLE_FRAMES := 12
 # The driving lesson and the stage name hold the screen's one card before the crew speaks
@@ -21,6 +22,8 @@ var _failures := 0
 
 
 func _initialize() -> void:
+	if T.new("ui_lore_wiring_test").refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "alpha"

@@ -40,7 +40,7 @@ const TRY_FIRST := [
 	"Break the Warden. The line at the top of the screen says what it wants next. At the dam, ride the water sheet up the face into its core. At the flume, hook your line onto it and fire. Its gates open when it breaks, and rolling through one takes its part.",
 	"As Sable, hit a steep face at speed, plant a pylon, fire, then hold and release jump to slingshot off.",
 	"Get scrapped on purpose, then hold restart for a new run as the same pilot from world 1.",
-	"Against Brindle, read the line at the top of the screen. Shoot the crane magnets in phase 1 and slam the vent caps in phase 2. In phase 3, bait his charge into the rim wall and hit the open cockpit. Then ram or stomp the scooter when he runs.",
+	"Against Brindle, hook a load off his crane and swing it into his furnace in phase 1, and roll over the valves on the rim in phase 2. In phase 3, lure his charge into the wall. Then ram or stomp the scooter when he runs.",
 ]
 
 const VERB_ROWS := ControlsDiagram.VERB_ROWS

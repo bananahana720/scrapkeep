@@ -105,13 +105,8 @@ static func _probe_workshop(tree: SceneTree, game: Node, plant: String) -> Dicti
 		comp.owned = ["primer_coil", "ram_prow", "escape_vent", "cog_scoop"]
 		comp.unassemble()
 		game.run.companion = comp.to_dict()
-		game.world.activities.finish_build()
-		var sites: Array = game.world.activities.sites
-		if sites.is_empty():
-			return {"ok": false, "checks": checks, "failures": ["No pocket Salvage sites"]}
-		game.player.reset_to(sites[0].global_position + Vector3.UP)
-		game.build.economy.step()
-		var opened := bool(ws.station_key(_key(KEY_M)))
+		var refused := not bool(ws.open_companion())
+		var opened := refused and bool(panel.open())
 		await Util.step_frames(tree, 2, 1)
 		checks["companion_panel_opened"] = opened and bool(panel.is_open())
 		if not opened or not panel.is_open():
@@ -124,11 +119,10 @@ static func _probe_workshop(tree: SceneTree, game: Node, plant: String) -> Dicti
 			checks["companion_sockets_seated"] = seated.duplicate()
 			if seated.size() != 2 or not seated.has("primer_coil") or not seated.has("ram_prow"):
 				failures.append("CompanionPanel failed to seat SPIL-9 pieces (got %s)" % str(seated))
-			game.player.reset_to(sites[0].global_position + Vector3.UP * 20.0)
 			await Util.step_frames(tree, 3, 3)
 			checks["companion_panel_closed"] = not bool(panel.is_open())
 			if panel.is_open():
-				failures.append("Panel stayed open out of range")
+				failures.append("Panel stayed open over a run")
 				panel.close()
 
 	ws.armed = prev_armed
@@ -388,71 +382,38 @@ static func _camp(tree: SceneTree, game: Node) -> Dictionary:
 
 static func _hybrid(tree: SceneTree, game: Node, plant: String) -> Dictionary:
 	var checks := {}
-	var terminal = game.build.economy
-	var ws = game.workshop()
 	var run = game.run
-	var sites: Array = game.world.activities.sites
-	if sites.is_empty():
-		return {"ok": false, "checks": checks}
+	if run.start_pick_pending():
+		run.take_start_pick(0)
 	game.progress.settle("ledger.found.1", false)
-	game.player.reset_to(sites[0].global_position + Vector3.UP)
-	terminal.step()
-	checks.leaves = game.progress.leaves_returned() > 0
-	run.add_cogs(2000)
-	run.add_part("hot_rivets", "station")
-	run.add_part("hot_rivets", "station")
-	var pad := InputEventJoypadButton.new()
-	pad.button_index = JOY_BUTTON_LEFT_SHOULDER
-	pad.pressed = true
-	checks.spil9 = ws.station_key(pad) and ws.companion_panel.is_open()
-	ws.companion_panel.close()
-	var fuel: String = terminal.fuel()
-	var held: int = run.parts.count(fuel)
-	var part: String = terminal.pick
-	var size: int = run.parts.size()
-	for i in 16:
-		if Parts.stacked_out(part, run.parts):
-			break
-		run.parts.append(part)
-	checks.stacked = Parts.stacked_out(part, run.parts) and not terminal.take("scrap") and run.parts.count(fuel) == held
-	run.parts.resize(size)
-	var scrapped: bool = terminal.take("scrap") and run.parts.count(fuel) == held - 1
-	game.player.reset_to(sites[0].global_position + Vector3.UP * 13.5)
-	terminal.step()
-	checks.hysteresis = ws.at_station()
-	game.player.reset_to(sites[0].global_position + Vector3.UP * 14.5)
-	terminal.step()
-	checks.hysteresis = checks.hysteresis and not ws.at_station()
-	if sites.size() > 1:
-		game.player.reset_to(sites[1].global_position + Vector3.UP)
-		terminal.step()
-		checks.scoped = ws.at_station() and not terminal.take("part")
-	game.player.reset_to(sites[0].global_position + Vector3.UP)
-	terminal.step()
-	var recast_cost: int = terminal.recast_price()
-	checks.recast = scrapped and terminal.price() == recast_cost and terminal.take("part") and run.parts.has(part)
-	var cell: Dictionary = terminal.cell()
-	checks.cell = not cell.is_empty() and terminal.take("cell") and run.parts.has(cell.part_id)
-	game.player.reset_to(game.flow.beacon.global_position + Vector3.UP)
 	run.hp = run.max_hp * 0.5
-	terminal.step()
+	run.cogs = 0
+	var rack = Util.hang_rack(game)
+	checks.three_hooks = rack.hooks.size() == 3 and rack.hooks[2].row["kind"] == "repair"
+	var held: Array = run.parts.duplicate()
+	Util.ram_hook(game, rack.hooks[0])
+	checks.too_poor = run.parts == held and run.cogs == 0 and rack.hooks[0].part != null
+	checks.leaves_stay = game.progress.leaves_returned() == 0
+	run.add_cogs(5000)
 	var before: int = run.cogs
-	var repair_cost: int = terminal.repair_price()
-	checks.repair = terminal.take("repair") and is_equal_approx(run.hp, run.max_hp * 0.85) and run.cogs == before - repair_cost and not terminal.draft_done
-	game.flow.unseal()
-	await Util.step_frames(tree)
-	var gates = game.build.gates
-	if gates.offers.is_empty():
-		return {"ok": false, "checks": checks}
+	var cost: int = rack.price(rack.hooks[2].row)
+	Util.ram_hook(game, rack.hooks[2])
+	checks.repair = is_equal_approx(run.hp, run.max_hp * (0.5 + 1.0 / 3.0)) and run.cogs == before - cost
+	checks.leaves = game.progress.leaves_returned() == 1
+	var part: String = rack.hooks[0].row["id"]
+	var first: int = rack.price(rack.hooks[0].row)
 	before = run.cogs
-	game.player.reset_to(gates.offers[0].at + Vector3.UP * 6.0, Vector3.RIGHT * 8.0)
-	terminal.step()
-	var cost: int = terminal.reroll_price()
-	var velocity: Vector3 = game.player.state.velocity
-	pad.button_index = JOY_BUTTON_DPAD_DOWN
-	checks.no_auto_debit = not ws.station_key(pad) and run.cogs == before
-	checks.reroll = run.cogs == before and ws.station_key(_key(KEY_7)) and run.cogs == before - cost and terminal.reroll_price() > cost and velocity == game.player.state.velocity
-	checks.draft = not terminal.cell().is_empty() and ws.station_key(_key(KEY_4)) and terminal.draft_done and not terminal.take("cell") and gates.is_open()
+	Util.ram_hook(game, rack.hooks[0])
+	checks.part = run.parts.has(part) and run.cogs == before - first and rack.price(rack.hooks[1].row) > first
+	Util.ram_hook(game, rack.hooks[0])
+	checks.once = run.cogs == before - first
+	run.hp = run.max_hp
+	rack = Util.hang_rack(game)
+	var cell: String = rack.hooks[2].row["id"]
+	Util.ram_hook(game, rack.hooks[2])
+	checks.cell = cell.begins_with("cell_") and run.parts.has(cell)
+	game.build.racks.clear()
+	await Util.step_frames(tree)
 	if Util.plant_has(plant, "hybrid_broken"):
-		checks.reroll = false
+		checks.part = false
 	return {"ok": not checks.values().has(false), "checks": checks}

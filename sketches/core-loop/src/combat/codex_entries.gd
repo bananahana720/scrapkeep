@@ -1,5 +1,6 @@
 extends RefCounted
 
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const CATEGORY := "enemy"
 const OWNER := "A combat"
 
@@ -489,6 +490,7 @@ static func all() -> Array:
 		entry["owner"] = OWNER
 		entry["participants"] = ["player"]
 		entry["unlisted"] = row["id"] in DETECTOR_PENDING or row["id"] in RETIRED
+		entry["unmet"] = PackMuster.homeless(String(DETECTORS.get(entry["id"], {}).get("kind", "")))
 		out.append(entry)
 	return out
 

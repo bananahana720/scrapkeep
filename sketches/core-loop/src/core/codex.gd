@@ -80,6 +80,8 @@ func declare(entry: Dictionary) -> void:
 		"clue": String(entry.get("clue", "")),
 		"text": String(entry.get("text", "")),
 		"unlisted": bool(entry.get("unlisted", false)),
+		# About something no run can meet: listed, and counted, only once it is known.
+		"unmet": bool(entry.get("unmet", false)),
 	}
 
 
@@ -149,7 +151,7 @@ func entries(category := "", profile = null) -> Array:
 		var entry: Dictionary = _entries[id]
 		if category != "" and entry["category"] != category:
 			continue
-		if entry["unlisted"] and not known(id):
+		if (entry["unlisted"] or entry["unmet"]) and not known(id):
 			continue
 		if _visibility_fn.is_valid() and not bool(_visibility_fn.call(id, known_cb)):
 			continue
