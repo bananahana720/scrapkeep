@@ -250,7 +250,7 @@ func step(delta: float) -> void:
 					_quench(at, velocity)
 			"draught":
 				if _inside(r, at, 0.0) and (r.row.get("speed") == null or velocity.dot(r.frame.basis.z) < r.row.speed):
-					ball.add_external_accel(r.frame.basis.z * float(r.row.push) * (FIRED_PUSH if r.fired else 1.0))
+					ball.add_external_accel(r.frame.basis.z * float(r.row.push) * pull(r))
 			"melt":
 				if r.get("ajar", 0.0) > 0.0:
 					r.ajar -= delta
@@ -346,6 +346,30 @@ func _step_firing(r: Dictionary, delta: float) -> void:
 	if done:
 		r.t = -1.0
 		r.due = chance.randf_range(r.row.every_s[0], r.row.every_s[1])
+
+
+# How many times its own strength a draught pulls now. A fired one does not add to what it has gained.
+static func pull(r: Dictionary) -> float:
+	return maxf(r.get("gain", 1.0), FIRED_PUSH if r.fired else 1.0)
+
+
+# How high a fire burns, from 0 to 1: what a firing gives it, or what it has gained for good.
+static func height(r: Dictionary) -> float:
+	return maxf(r.share, r.get("lift", 0.0))
+
+
+# From now on the draught of that name pulls so many times as hard. A retry keeps it.
+func strengthen(id: String, gain: float) -> void:
+	for r in rows:
+		if r.id == id:
+			r["gain"] = gain
+
+
+# So high the fire of that name burns, whatever is fired.
+func lift(id: String, high: float) -> void:
+	for r in rows:
+		if r.id == id:
+			r["lift"] = high
 
 
 func _kiln(r: Dictionary) -> Array[Dictionary]:

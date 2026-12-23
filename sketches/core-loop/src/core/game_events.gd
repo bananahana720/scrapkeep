@@ -160,6 +160,8 @@ signal overflow_cashed(active_id: String, pieces: int)
 signal heat_laid(works: Node3D)
 # The great ball rolls through this stage. `ball` is a GreatRound and goes with the stage.
 signal great_ball_rolls(ball: Node3D)
+# Prizes hang over the kilns of a stage. `prizes` is a BottlePrizes and goes with the stage.
+signal prizes_hung(prizes: Node3D)
 
 var consumable_used: Signal
 var environment_baited_kill: Signal

@@ -29,7 +29,7 @@ func step() -> void:
 	if _fresh(KEY_5):
 		fight.begin(GreatBout.THROWN, 0)
 		put(fight.start_behind(BEHIND_M), 6.0)
-	_where()
+	tell_where()
 
 
 func put(at: Array, speed: float) -> void:
@@ -45,7 +45,7 @@ func _fresh(key: Key) -> bool:
 
 
 # Four times a second where both balls are.
-func _where() -> void:
+func tell_where() -> void:
 	if Engine.get_physics_frames() % 22 != 0:
 		return
 	var me: Vector3 = fight.to_local(game.player.shown_position())

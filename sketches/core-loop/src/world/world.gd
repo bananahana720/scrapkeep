@@ -18,6 +18,7 @@ const CodexWorld := preload("res://src/world/codex_world.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const GreatRows := preload("res://src/world/great_rows.gd")
 const GreatRound := preload("res://src/world/great_round.gd")
+const BottlePrizes := preload("res://src/world/bottle_prizes.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
 const TerrainEventView := preload("res://src/world/terrain_event_view.gd")
@@ -401,6 +402,18 @@ func _lay_heat(stage: int, m) -> void:
 	ctx.deep_beat.struck.connect(heat_works.beat_struck)
 	heat_works.loosened.connect(ctx.deep_beat.let_go)
 	ctx.events.heat_laid.emit(heat_works)
+	_hang_prizes(m)
+
+
+func _hang_prizes(m) -> void:
+	var row: Dictionary = _great_rows(m).get("prizes", {})
+	if row.is_empty():
+		return
+	var prizes := BottlePrizes.new()
+	heat_works.add_child(prizes)
+	prizes.hang(ctx.player, heat_works, row, func(id: String) -> bool: return ctx.given.taken("find/" + id),
+		func(id: String, at: Vector3) -> void: activities.pay_find(id, at, row.rarities))
+	ctx.events.prizes_hung.emit(prizes)
 
 
 static func _great_rows(m) -> Dictionary:

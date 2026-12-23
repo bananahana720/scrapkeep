@@ -157,7 +157,7 @@ async function main() {
     if (!(err instanceof PendingFrame)) throw err;
     console.warn("The next act will pick up the missing pictures.");
   }
-  if (values.debug) console.log("ball", response.ball, "heading", response.heading);
+  if (values.debug) console.log("ball", response.ball, "heading", response.heading, "pitch", response.pitch, response.state);
 }
 main().catch((err) => {
   console.error(err.message);

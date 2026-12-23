@@ -196,11 +196,11 @@ func _fuse(r: Dictionary) -> Node3D:
 func _show_share(r: Dictionary, view: Node3D) -> void:
 	match r.kind:
 		"fire":
-			view.get_child(0).scale = Vector3(1.0, 1.0 + 2.0 * r.share, 1.0)
+			view.get_child(0).scale = Vector3(1.0, 1.0 + 2.0 * HeatWorks.height(r), 1.0)
 		"eye":
 			FlashGuard.set_emission(view.material_override, EYE_REST, EYE_REST + 3.0 * r.share)
 		"draught":
-			view.get_child(0).speed_scale = 2.0 if r.fired else 1.0
+			view.get_child(0).speed_scale = HeatWorks.pull(r)
 		"bottle":
 			var belts := view.get_child(0).get_children()
 			for i in belts.size():
@@ -279,7 +279,7 @@ func _burning() -> Array:
 	for r in works.rows:
 		match r.kind:
 			"fire":
-				out.append([r.frame.origin + Vector3.UP * 4.0, BLUE if r.row.has("top") else FIRE, 3.0 + 4.0 * r.share, 34.0])
+				out.append([r.frame.origin + Vector3.UP * 4.0, BLUE if r.row.has("top") else FIRE, 3.0 + 4.0 * HeatWorks.height(r), 34.0])
 			"bottle":
 				if r.share > 0.0:
 					out.append([r.frame.origin + Vector3.UP * r.size.y * (r.share - 0.4), FIRE, 6.0 * r.share, 40.0])
