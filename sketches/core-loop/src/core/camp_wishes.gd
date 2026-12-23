@@ -13,6 +13,7 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 #            and off the ways the ball takes from there, for nothing on it is solid; "tall" makes post and
 #            thing so much larger there, "pole" is how high a bare pole is before that, in metres
 #   stands   true when it sits on top of a bare pole instead of hanging from an arm
+#   face     where a seat on its pole looks, in degrees: 0 is along +z, 90 along +x
 #   glints   true when its metal catches the light while it hangs, in the park and in Camp
 #   does     what it does in Camp every morning from then on, a name in camp_wish.gd; "sit" puts it on a sprung arm there
 #            and the pilot on top, looking away from the arm's foot
@@ -22,7 +23,9 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 # whoever rolls past the thing loses nothing.
 const ROWS := {
 	"runner_gunner": {"wish": "Post. Wants a whistle.", "thanks": "Whistle. Half flat. Mine."},
-	"tarn": {"wish": "An iron seat might hold me, I sometimes think.", "thanks": ""},
+	"tarn": {"model": "res://assets/models/camp/tractor_seat.glb", "map": "park_flume", "at": Vector2(111.0, 245.0), "post": 2.0, "stands": true,
+		"glints": true, "face": -95.0, "yard": {"at": Vector2(-6.5, -6.0), "yaw": 110.0, "tall": 1.5}, "does": "sit",
+		"wish": "An iron seat might hold me, I sometimes think.", "thanks": ""},
 	"demolitions_caster": {"wish": "Rain barrel. Half full. About half. I hate about.",
 		"thanks": "Forty one point two. Thank you. Point three."},
 	"tally": {"wish": "Nobody's told me who's home, post. You want a horn.", "thanks": "Good evening, horn. Who've we got."},

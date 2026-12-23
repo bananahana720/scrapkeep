@@ -43,6 +43,11 @@ const EDGE := Color("ffe2a8")
 const EDGE_M := 0.035
 # What is left of it when nothing moves: a still gleam.
 const GLEAM := 0.3
+# A seat on its pole is tipped towards the road, so that whoever comes along looks into its pan, and it nods on its spring.
+const LEAN := 0.68
+const NOD := 0.10
+const NOD_HZ := 0.55
+const SPIKE_M := 0.14
 # In Camp a seat lies on the end of a sprung iron arm: where the arm turns, how long it is, and how steep it stands with
 # nobody on the seat and with somebody.
 const HINGE := Vector3(0.0, 0.2, 0.74)
@@ -79,7 +84,10 @@ static func post(parent: Node3D, at: Transform3D, id: String, pole := POST_M) ->
 	if stands(id):
 		kit.rod(Vector3.ZERO, Vector3.UP * pole, 0.125, "timber", 10, 0.09)
 		kit.rod(Vector3.UP * (pole - 0.42), Vector3.UP * (pole - 0.30), 0.112, "iron")
-		kit.rod(Vector3.UP * pole, Vector3.UP * (pole + 0.14), 0.045, "worn")
+		if is_seat(id):
+			_brace(kit, pole)
+		else:
+			kit.rod(Vector3.UP * pole, Vector3.UP * (pole + SPIKE_M), 0.045, "worn")
 		var bare := kit.finish(parent, "WishPost", at)
 		bare.set_meta("pole", pole)
 		return bare
@@ -90,6 +98,14 @@ static func post(parent: Node3D, at: Transform3D, id: String, pole := POST_M) ->
 	var armed := kit.finish(parent, "WishPost", at)
 	armed.set_meta("pole", pole)
 	return armed
+
+
+# What somebody did to make a seat stay up there: three struts at the pole's foot, and an iron strap round them.
+static func _brace(kit, pole: float) -> void:
+	for k in 3:
+		var out := Vector3(sin(k * TAU / 3.0 + 0.4), 0.0, cos(k * TAU / 3.0 + 0.4))
+		kit.bar(out * 0.62 - Vector3.UP * 0.05, out * 0.05 + Vector3.UP * 0.85, 0.11, 0.07, "plank")
+	kit.rod(Vector3.UP * 0.74, Vector3.UP * 0.84, 0.135, "iron")
 
 
 # The arm for a seat, its foot behind, and an empty bolt plate at its end.
@@ -106,9 +122,11 @@ static func arm(parent: Node3D, at: Transform3D) -> Node3D:
 	for k in range(1, 7):
 		var t := k / 6.0
 		var next := Vector3(0.0, -0.09 * sin(t * PI), -LEAF_M * t)
-		leaf.bar(last, next, 0.13, 0.026, "iron")
+		leaf.bar(last, next, 0.17, 0.034, "worn")
 		if k < 5:
-			leaf.bar(last - Vector3.UP * 0.028, next - Vector3.UP * 0.028, 0.11, 0.022, "plate")
+			leaf.bar(last - Vector3.UP * 0.036, next - Vector3.UP * 0.036, 0.15, 0.030, "iron")
+		if k < 3:
+			leaf.bar(last - Vector3.UP * 0.070, next - Vector3.UP * 0.070, 0.13, 0.028, "plate")
 		last = next
 	leaf.rod(last, last + Vector3.UP * PLATE_M, 0.13, "worn", 12)
 	leaf.finish(stand, "Leaf", Transform3D(Basis.IDENTITY, HINGE))
@@ -197,11 +215,24 @@ static func hang(on: Node3D, id: String, clean := false) -> Node3D:
 		return seat
 	var thing := view(id, ROOM_ON_TOP if stands(id) else ROOM, clean)
 	if thing != null:
-		thing.position = Vector3.UP * (float(on.get_meta("pole")) - (0.0 if is_seat(id) else SLIP_M) + float(thing.get_meta("high"))) if stands(id) else Vector3(ARM_M, float(on.get_meta("pole")) - DROP_M, 0.0)
+		thing.position = Vector3.UP * (float(on.get_meta("pole")) - SLIP_M + float(thing.get_meta("high"))) if stands(id) else Vector3(ARM_M, float(on.get_meta("pole")) - DROP_M, 0.0)
+		if is_seat(id):
+			nod(on, thing, id, 0.0)
 		on.add_child(thing)
 		if glints(id):
 			_add_edge(thing)
 	return thing
+
+
+# Tips a seat on its pole, the foot of its spring staying where it is.
+static func nod(on: Node3D, thing: Node3D, id: String, clock: float) -> void:
+	thing.basis = Basis(Vector3.UP, deg_to_rad(float(Wishes.row(id).get("face", 0.0)))) * Basis(Vector3.RIGHT, LEAN + NOD * sin(clock * TAU * NOD_HZ) * sin(clock * 0.31 + 1.0))
+	thing.position = Vector3.UP * float(on.get_meta("pole")) - thing.basis * (thing.get_child(0) as Node3D).position
+
+
+# A point of a thing, so far down from its top.
+static func _down(thing: Node3D, part: float) -> Vector3:
+	return thing.transform * (Vector3.DOWN * float(thing.get_meta("high")) * part)
 
 
 # The same shape a little larger, seen only where it stands out behind the thing.
@@ -257,7 +288,7 @@ static func shine(star: MeshInstance3D, thing: Node3D, bright: float) -> void:
 		return
 	var way: Vector3 = (star.get_parent() as Node3D).global_transform.affine_inverse() * lens.global_position - thing.position
 	way.y = 0.0
-	star.position = thing.position - Vector3.UP * float(thing.get_meta("high")) * 0.42 + way.normalized() * 0.75
+	star.position = _down(thing, 0.42) + way.normalized() * 0.75
 	star.scale = Vector3.ONE * bright
 
 
@@ -308,7 +339,7 @@ func _enter() -> void:
 	if thing == null:
 		_stand.queue_free()
 		return
-	_at_middle = thing.position - Vector3.UP * float(thing.get_meta("high")) * 0.5
+	_at_middle = _down(thing, 0.5)
 	_add_bite()
 	_star = add_flash(_stand) if glints(id) else null
 	_id = id
@@ -337,6 +368,9 @@ func _process(delta: float) -> void:
 	if _star != null:
 		shine(_star, thing, glint(_clock, MotionPrefs.reduced_motion))
 	if MotionPrefs.reduced_motion:
+		return
+	if is_seat(_id):
+		nod(_stand, thing, _id, _clock)
 		return
 	if stands(_id):
 		thing.rotate_y(breeze(_clock) * delta)

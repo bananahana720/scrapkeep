@@ -1,4 +1,4 @@
-"""Iron tractor seat: a pressed pan with a high back, two hollows for the legs and rows of slots, on its own coil spring.
+"""Iron tractor seat: a pressed pan with a high back, two hollows for the legs, two to sit in and slots side by side, on its own coil spring.
 
   blender -b --threads 2 --python-exit-code 1 -P sketches/core-loop/tools/blender/camp/tractor_seat.py -- [--out-dir DIR] [--render DIR]
 
@@ -22,11 +22,15 @@ import parts_kit as pk  # noqa: E402
 NAME = "tractor_seat"
 SEGS = 32
 SIT = 0.27
-# How far out each ring of the pan lies, as a part of the way to its edge. The slots run between two of them.
-RINGS = [0.16, 0.26, 0.46, 0.54, 0.82, 0.93, 1.0]
+# How far out each ring of the pan lies, as a part of the way from its keel to its edge.
+RINGS = [0.16, 0.30, 0.44, 0.62, 0.80, 0.93, 1.0]
 THICK = 0.016
-# Rings between which slots are cut, every how many-th step round there is one, and where they begin.
-SLOTS = {1: (4, 0), 3: (4, 2)}
+# The rings start from a short line across the pan, not from a point: so the slots run side by side from back to front, and
+# the pan does not look like a dial.
+KEEL = 0.27
+# Where slots are cut: between which rings, and at which steps round the pan, the same on both sides.
+SLOT_RINGS = (2, 3)
+SLOT_STEPS = {2, 4, 6, 9, 11, 13, 20, 27}
 
 
 def _front(a):
@@ -38,7 +42,7 @@ def _edge(a):
     """How far the edge is from the middle. 0 is the side, 90 degrees the back, 270 the front with its two hollows."""
     back = max(0.0, math.sin(a))
     leg = math.exp(-((abs(_front(a)) - 0.66) / 0.34) ** 2)
-    return 0.50 - 0.06 * back ** 2 + 0.035 * leg - 0.19 * math.exp(-(_front(a) / 0.27) ** 2)
+    return 0.50 - 0.06 * back ** 2 + 0.035 * leg - 0.17 * math.exp(-(_front(a) / 0.35) ** 2)
 
 
 def _height(a, f):
@@ -46,7 +50,14 @@ def _height(a, f):
     back = max(0.0, math.sin(a))
     leg = math.exp(-((abs(_front(a)) - 0.66) / 0.42) ** 2)
     rim = 0.13 + 0.25 * back ** 1.3 - 0.17 * leg
-    return SIT + rim * f ** 2.2
+    x, y = _spot(a, f)
+    cheeks = math.exp(-((abs(x) - 0.19) / 0.12) ** 2 - ((y - 0.02) / 0.17) ** 2)
+    return SIT + rim * f ** 2.2 - 0.035 * cheeks
+
+
+def _spot(a, f):
+    out = _edge(a) * f
+    return (KEEL * (1.0 - f) + out) * math.cos(a), out * math.sin(a)
 
 
 def _tube(p, slot, points, r, closed, rgb):
@@ -72,13 +83,13 @@ def _pan(p):
     top, under = [], []
     for side, drop in ((top, 0.0), (under, THICK)):
         for f in RINGS:
-            side.append([p.bm.verts.new((_edge(a) * f * math.cos(a), _edge(a) * f * math.sin(a), _height(a, f) - drop))
+            side.append([p.bm.verts.new((*_spot(a, f), _height(a, f) - drop))
                          for a in (2.0 * math.pi * k / SEGS for k in range(SEGS))])
     middle = [p.bm.verts.new((0.0, 0.0, z)) for z in (SIT, SIT - THICK)]
     worn, dull = [], []
 
     def open_at(i, k):
-        return i in SLOTS and k % SLOTS[i][0] == SLOTS[i][1]
+        return i in SLOT_RINGS and k % SEGS in SLOT_STEPS
 
     for k in range(SEGS):
         n = (k + 1) % SEGS
@@ -88,7 +99,11 @@ def _pan(p):
         for i in range(len(RINGS) - 1):
             corners = [(i, k), (i + 1, k), (i + 1, n), (i, n)]
             if open_at(i, k):
-                for (ia, ka), (ib, kb) in zip(corners, corners[1:] + corners[:1]):
+                # Walls on the sides where the pan goes on.
+                beside = [(i, k - 1), (i + 1, k), (i, k + 1), (i - 1, k)]
+                for (ia, ka), (ib, kb), next_to in zip(corners, corners[1:] + corners[:1], beside):
+                    if open_at(*next_to):
+                        continue
                     dull.append(p.bm.faces.new((top[ib][kb], top[ia][ka], under[ia][ka], under[ib][kb])))
                 continue
             worn.append(p.bm.faces.new([top[a][b] for a, b in corners]))

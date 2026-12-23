@@ -17,6 +17,7 @@ extends SceneTree
 #   - closing the game with it on the ball and going on with the run keeps it there, and after a crash it is in one
 #     place, on the ball or on its post, and the post itself stands there either way;
 #   - a seat has somebody on it in Camp, who sinks with it once the ball is near, and is back at the table without it;
+#   - a seat on its pole looks at the road, and nods without leaving the pole;
 #   - the bright edge is one material, however many things wear it.
 # The parks are run at 60, 90 and 120 Hz, with a thing that hangs from an arm and with one that sits on a pole.
 #
@@ -51,9 +52,6 @@ const ROW := {"model": "res://assets/models/world_one/flume_pump_whistle_lod60.g
 	"yard": {"at": YARD, "yaw": 90.0}, "does": "whistle", "wish": "It used to have a voice.", "thanks": "There it is."}
 const ON_TOP := "pylon_engineer"
 const SITS := "tarn"
-const SEAT := {"model": "res://assets/models/camp/tractor_seat.glb", "map": "park_flume", "at": Vector2(111.0, 245.0), "post": 2.6, "stands": true,
-	"glints": true, "yard": {"at": Vector2(-6.5, -6.0), "yaw": 160.0, "tall": 1.2}, "does": "sit",
-	"wish": "An iron seat might hold me, I sometimes think.", "thanks": ""}
 const PATH := "user://camp_wish_test/profile.json"
 const ROLL := 20.0
 const AHEAD_M := 45.0
@@ -89,13 +87,12 @@ func _run() -> void:
 	if T.plant_active("--plant-wish-stiff"):
 		_plant(CampWish, "func _sit(id: String) -> void:\n", "\treturn\n")
 	if T.plant_active("--plant-wish-no-post"):
-		_plant(WishThing, "func _bare() -> void:\n", "\t_clear()\n\treturn\n")
+		_plant(WishThing, "func _bare() -> void:\n", "\t_id = \"\"\n\t_stand.queue_free()\n\treturn\n")
 	_table()
 	_view()
 	_lamps()
 	_edges()
-	Wishes.use({SITS: SEAT})
-	_yard()
+	_leaning()
 	Wishes.use()
 	_yard()
 	_game = Game.new()
@@ -385,13 +382,36 @@ func _edges() -> void:
 	holder.free()
 
 
-# The seat on its post in the park, and then under its pilot in Camp.
+func _leaning() -> void:
+	Wishes.use()
+	var holder := Node3D.new()
+	var post := WishThing.post(holder, Transform3D.IDENTITY, SITS, 2.0)
+	var thing := WishThing.hang(post, SITS)
+	var model := thing.get_child(0) as Node3D
+	var face := deg_to_rad(float(Wishes.ROWS[SITS]["face"]))
+	var road := Vector3(sin(face), 0.0, cos(face))
+	var least := INF
+	var most := -INF
+	var off := 0.0
+	for i in 600:
+		WishThing.nod(post, thing, SITS, i * 0.05)
+		off = maxf(off, (thing.transform * model.transform * Vector3.ZERO).distance_to(Vector3.UP * 2.0))
+		var lean := (thing.transform * model.transform).basis.y.normalized().dot(road)
+		least = minf(least, lean)
+		most = maxf(most, lean)
+	_t.check("the pan of a seat on its pole looks at the road", least > 0.4 and most < 0.9, "%.2f to %.2f" % [least, most])
+	_t.check("it nods", most - least > 0.08, "%.2f" % (most - least))
+	_t.check("and its foot stays on the pole", off < 0.001, "%.4f m" % off)
+	holder.free()
+
+
+# The seat under its pilot in Camp.
 func _seat() -> void:
 	var profile = _game.ctx.profile
 	_who = SITS
-	Wishes.use({SITS: SEAT})
+	Wishes.use({SITS: Wishes.ROWS[SITS]})
 	profile.unlock_pilot(SITS)
-	await _own_place()
+	await _start()
 	_game.flow.end_run_summary(false)
 	var hub = _game.camp_hub
 	await _walk(true)
@@ -405,7 +425,7 @@ func _seat() -> void:
 	hub.ball.reset_to(post.global_position + Vector3(0.0, 1.2, 30.0))
 	await _frames(3)
 	var high := figure.position.y
-	_t.check("its pilot sits there instead of at the table", Vector2(figure.position.x, figure.position.z).distance_to(SEAT["yard"]["at"]) < 0.4, str(figure.position))
+	_t.check("its pilot sits there instead of at the table", Vector2(figure.position.x, figure.position.z).distance_to(Wishes.ROWS[SITS]["yard"]["at"]) < 0.4, str(figure.position))
 	_t.near("where the ball meets them", hub.zone_position("crew_" + SITS).distance_to(figure.global_position), 0.0, 0.01)
 	await _frames(20)
 	_t.near("high on it while nobody is near", figure.position.y, high, 0.001)
