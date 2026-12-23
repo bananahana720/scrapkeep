@@ -1,3 +1,4 @@
+#include "res://assets/park/far_walls.gdshaderinc"
 vec3 p = v_vertex;
 vec3 face = normalize(w_normal);
 vec3 facet = world_facet(p, face);

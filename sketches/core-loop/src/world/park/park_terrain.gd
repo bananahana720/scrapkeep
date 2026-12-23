@@ -486,22 +486,7 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	// Steep rock is drawn by cliff_skin.gd, see CliffShape.Ground.mask().
 	vec2 on_mask = (v_vertex.xz + 801.0) / 1602.0;
 	if (textureLod(cliff_mask, on_mask, 0.0).r * 255.0 > 220.0) { discard; }
-	// Far off the mesh has a corner every 4 to 32 m, so it hangs like an apron from the last corner on
-	// a wall to the first one before it. What hangs over the true ground there would hide the rock.
-	if (v_vertex_xz_dist > 150.0 && textureLod(cliff_mask, on_mask, 4.0).r > 0.0) {
-		vec2 cell = floor(UV);
-		vec2 part = fract(UV);
-		vec4 corner = vec4(texelFetch(_height_maps, get_index_coord(cell, FRAGMENT_PASS), 0).r,
-				texelFetch(_height_maps, get_index_coord(cell + vec2(1.0, 0.0), FRAGMENT_PASS), 0).r,
-				texelFetch(_height_maps, get_index_coord(cell + vec2(0.0, 1.0), FRAGMENT_PASS), 0).r,
-				texelFetch(_height_maps, get_index_coord(cell + vec2(1.0), FRAGMENT_PASS), 0).r);
-		vec2 across = mix(corner.xz, corner.yw, part.x);
-		float solid = mix(across.x, across.y, part.y);
-		// Where the apron cuts through a wall it would stay as a thin spear, so there the wall's foot counts.
-		float foot = min(min(corner.x, corner.y), min(corner.z, corner.w));
-		if (max(max(corner.x, corner.y), max(corner.z, corner.w)) - foot > 2.5) { solid = foot; }
-		if (v_vertex.y > solid + 1.0) { discard; }
-	}
+
 	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
 		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
 		vec3 ray_to_ball = horde_sight_ball.xyz - CAMERA_POSITION_WORLD;
