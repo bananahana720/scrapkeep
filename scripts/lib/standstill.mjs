@@ -88,3 +88,57 @@ export function firstStartVerdict({ changes, phases, goal, errors, machines, thr
   if (!reasons.length) return { verdict: "PASS", reasons };
   return { verdict: full ? "NOT MEASURABLE NOW" : "FAIL", reasons };
 }
+
+// The game logs every frame over 50 ms by its own clock, before play and in it.
+export function longFrames(log) {
+  return [
+    ...log.matchAll(
+      /LIVE_FRAME t=(\d+) gap=(\d+)|SCRAPKEEP_BOOT menu frame gap=(\d+)[^\n]*? ms=(\d+)/g,
+    ),
+  ].map((m) => {
+    const to = m[1] === undefined ? +m[4] : +m[1] / 1000;
+    return { from: to - +(m[2] ?? m[3]) / 1000, to };
+  });
+}
+
+// The recording sometimes dies while the game goes on. The rest of the run then counts by the
+// game's own frames, or a dead recording would read as one long standstill.
+export function mendRecording(changes, frames) {
+  const end = changes.at(-1);
+  const lost = changes.at(-2);
+  const rest = frames.filter(({ to }) => to > lost).sort((a, b) => a.from - b.from);
+  const longest = Math.max(0, ...rest.map(({ from, to }) => to - from));
+  if (!(end - lost > 5000) || !rest.length || longest > (end - lost) / 2) return { changes };
+  const mended = changes.slice(0, -1);
+  const fill = (until) => {
+    while (mended.at(-1) + 100 < until) mended.push(mended.at(-1) + 100);
+  };
+  for (const { from, to } of rest) {
+    if (to <= mended.at(-1) || to >= end) continue;
+    fill(from);
+    if (from > mended.at(-1)) mended.push(Math.round(from));
+    mended.push(Math.round(to));
+  }
+  fill(end);
+  return { changes: [...mended, end], lostAt: lost };
+}
+
+// One row for each place on the way: how long it lasts, how long the picture stands there in all
+// (every stop over 0.3 s), its longest stop, and how many last over a second.
+export function standstillTable(changes, phases, end) {
+  const stops = standstills(changes, 300);
+  return phases
+    .filter(({ at }) => at < end)
+    .map(({ name, at }, i, rows) => {
+      const until = rows[i + 1]?.at ?? end;
+      const here = stops.filter(({ from }) => from >= at && from < until);
+      const lengths = here.map(({ from, to }) => to - from);
+      return {
+        place: name,
+        seconds: (until - at) / 1000,
+        still: lengths.reduce((sum, ms) => sum + ms, 0) / 1000,
+        longest: Math.max(0, ...lengths) / 1000,
+        overSecond: lengths.filter((ms) => ms > FIRST_START.stillMs).length,
+      };
+    });
+}
