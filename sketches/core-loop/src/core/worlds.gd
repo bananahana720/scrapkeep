@@ -38,6 +38,12 @@ const BOSSES := {
 		"epitaph": "The Mind, quieted in the Highdraft. Glove set by the empty place."},
 }
 
+# The world no run reaches yet, and its fight. Whoever lists the worlds does not see it; whoever asks for it by number does.
+const BEYOND := {"id": 4, "name": "The Kilns", "boss": "great", "final": true, "world_one_rules": false, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}}
+# Its script comes with the table that has the stages (game.gd). Nothing is written over its end and no band plays it off. "pack": the band that plays, instead of the one of "music".
+const BEYOND_BOSS := {"name": "The Great Ball", "title": "", "big_hit": 1.6, "kind": "great",
+	"music": "mind", "pack": "2-2", "built": false, "quiet_end": true, "victory": "", "epitaph": "The great ball, up on the edge and at rest."}
+
 const DEFAULT_LOOK_KEY := "spillway"
 
 # World-aware cool sky-rim & crisp bevel profiles anchored to the PR-01 3-world color script.
@@ -127,7 +133,7 @@ static func row(world: int) -> Dictionary:
 	for r in ROWS:
 		if int(r["id"]) == world:
 			return r
-	return {}
+	return BEYOND if world == BEYOND.id else {}
 
 
 static func is_final(world: int) -> bool:
@@ -167,7 +173,7 @@ static func boss_of(world: int) -> Dictionary:
 	var r := row(world)
 	if r.is_empty():
 		return {}
-	return BOSSES.get(String(r["boss"]), {})
+	return BEYOND_BOSS if world == BEYOND.id else BOSSES.get(String(r["boss"]), {})
 
 
 static func world_of(defs: Array, stage: int) -> int:

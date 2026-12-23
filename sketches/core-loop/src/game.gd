@@ -169,6 +169,8 @@ const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const TABLES := {"default": StageDefs, "slice": SliceDefs, "alpha": AlphaDefs, "park": ParkDefs}
 const LAUNCH_TABLE := "park"
+# The fight at the end of the stages only `--table=beyond` has.
+const GREAT_BOSS_PATH := "res://src/presentation/great_boss.gd"
 
 var test_mode := false:
 	set(value):
@@ -543,6 +545,7 @@ func _prepare_menu_core() -> void:
 	flow = Flow.new()
 	flow.name = "Flow"
 	add_child(flow)
+	flow.boss_row_override[Worlds.BEYOND.id] = Worlds.BEYOND_BOSS.merged({"script": GREAT_BOSS_PATH, "built": true}, true)
 	ctx.flow = flow
 	flow.setup_title(ctx)
 	if not test_mode or run_store_path != "":
@@ -1003,6 +1006,7 @@ func _prepare_run() -> void:
 	flow = Flow.new()
 	flow.name = "Flow"
 	add_child(flow)
+	flow.boss_row_override[Worlds.BEYOND.id] = Worlds.BEYOND_BOSS.merged({"script": GREAT_BOSS_PATH, "built": true}, true)
 	ctx.flow = flow
 	opening = (load(OPENING_PATH) as Script).new()
 	add_child(opening)

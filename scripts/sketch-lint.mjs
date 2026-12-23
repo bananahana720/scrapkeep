@@ -284,14 +284,14 @@ export function lintL5(text, tests, file = "sketches/core-loop/tests/QUARANTINE.
 }
 
 export const LIGHT_OWNERS = {
-  "src/dev/ground_yard.gd": {
+  "src/presentation/great_show.gd": {
     sites: 2,
     owner:
-      "the light behind the round ball in a grey yard and the daylight at its end, dev only, kept until the game closes",
+      "the glow of the great ball and of the small one beside it, and the daylight over it, freed with the fight",
   },
-  "src/dev/heat_yard.gd": {
+  "src/presentation/heat_show.gd": {
     sites: 3,
-    owner: "the grey heat yard under the game itself, dev only, kept until the game closes",
+    owner: "the fires, fuses and clay lamps of a ground of heat, freed with that ground",
   },
   "src/presentation/graphics_preset.gd": {
     sites: 2,
@@ -399,6 +399,10 @@ export function lintL6Owners(counts, relative, owners = LIGHT_OWNERS) {
 }
 
 export const SIM_READS = {
+  "src/presentation/great_fight.gd": {
+    sites: 1,
+    why: "the air of the hole and the floor that lifts a pressed ball are rules of the fight, asked at the tick",
+  },
   "src/presentation/audio.gd": {
     sites: 1,
     why: "the landing-sound guard repeats the director's own clearance check, so it asks about the same ball the director does",
@@ -2376,6 +2380,9 @@ const velocitySites = new Map(
     "src/combat/ultimate.gd:_land": ["Ultimate releases into a roll"],
     "src/dev/dev_fight.gd:_cmd_vel": ["Developer velocity command"],
     "src/dev/dev_fight.gd:_cmd_speed": ["Developer speed command"],
+    "src/presentation/great_fight.gd:_throw": [
+      "The great ball, its steam and the air of the hole throw the ball",
+    ],
     "src/dev/heat_yard.gd:_throw": ["Steam or a heavy ball throws you on a grey yard"],
     "src/game.gd:_fire_gate": ["Gate launches the next stage"],
     "src/movement/player_ball.gd:set_velocity_now": ["Player API forwards to Jolt"],

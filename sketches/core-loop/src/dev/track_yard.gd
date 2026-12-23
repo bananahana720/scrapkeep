@@ -25,10 +25,14 @@ func height(x: float, z: float) -> float:
 	return game.ctx.terrain.height(x, z)
 
 
-func _lay() -> Array:
+func _open_ground() -> Dictionary:
 	global_position = Vector3.ZERO
 	print("[heat] ground ", game.ctx.terrain.map().title)
-	return _stand(JSON.parse_string(FileAccess.get_file_as_string(PLAN)))
+	return _plan_of(PLAN)
+
+
+func _lay() -> Array:
+	return _stand(_plan_of(PLAN))
 
 
 func _next_ground() -> void:

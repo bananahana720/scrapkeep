@@ -46,6 +46,25 @@ func setup(ball_ref, from: Array) -> void:
 		rows.append(_build(row))
 
 
+# The rows for what a ground's plan lists, moved to `at`. Rows speak world metres.
+static func rows_of(plan: Dictionary, at := Vector3.ZERO) -> Array:
+	var out := []
+	for f in plan.get("fires", []):
+		var row := {"kind": "fire", "at": [f.x, f.y + 1.0, f.z], "size": [f.w, 4.0, f.l]}
+		if f.kind == "blue":
+			row["top"] = 1.4
+		out.append(row)
+	for f in plan.get("pools", []):
+		out.append({"kind": "pool", "at": [f.x, f.y, f.z], "size": [f.w, 1.0, f.l]})
+	for f in plan.get("glass", []):
+		out.append({"kind": "melt", "form": "glass", "at": [f.x, f.y, f.z], "size": [f.w, 1.2, f.l], "yaw_deg": f.yaw, "back_s": 6.0})
+	for f in plan.get("draughts", []):
+		out.append({"kind": "draught", "at": [f.x, f.y, f.z], "size": [f.w, f.h, f.l], "yaw_deg": f.yaw, "push": f.push})
+	for row in out:
+		row.at = [row.at[0] + at.x, row.at[1] + at.y, row.at[2] + at.z]
+	return out
+
+
 static func _v3(a: Array) -> Vector3:
 	return Vector3(a[0], a[1], a[2])
 
