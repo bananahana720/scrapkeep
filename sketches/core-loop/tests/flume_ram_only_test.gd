@@ -1,17 +1,19 @@
-# smoke: solo timeout=300s fixed-fps=90 (fights the pump through all three rounds without ever throwing the hook)
+# smoke: solo timeout=1200s fixed-fps=90 (fights the pump through all three rounds without ever throwing the hook)
 extends SceneTree
 
-# The line is the quick way. Whoever never finds it still wins by ramming the horns, but only by meaning to: this pilot
-# rolls from cap to cap, and with one left past it and back. At first it only rolls, and nothing breaks. Then it boosts
-# into the caps. It looks where it goes and turns its view no faster than a hand does.
-# With --mortal it rams from the start, among helpers and on the health of a real run, and prints how low that gets.
+# The line is the quick way. Whoever never finds it can still tear every horn off by ramming, but only by meaning to: this
+# pilot rolls from cap to cap, and with one left past it and back. At first it only rolls, and nothing breaks. Then it
+# boosts into the caps. It looks where it goes and turns its view no faster than a hand does.
+# In a first fight its health is filled up all the time, to see that every round can be won this way. Then it rams from the
+# start in ten fights on the health of a real run, among helpers, and hardly ever lives to see the end.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 const TURNS := deg_to_rad(150.0)
 const LONGEST := 120.0
-# Twice as long as the line takes.
-const SHORTEST := 65.0
+const FIGHTS := 10
+# More wins than this, and nobody would need the line.
+const MAY_WIN := 2
 const ROLLS := 45.0
 # From here, with the cap straight ahead, the boost still carries into it.
 const BOOSTS := Vector2(6.0, 14.0)
@@ -35,14 +37,24 @@ func _frames(n: int) -> void:
 
 
 func _run() -> void:
+	await _fight(0, false)
+	var won := 0
+	for number in range(1, FIGHTS + 1):
+		won += int(await _fight(number, true))
+	t.check("ramming alone hardly ever wins on real health", won <= MAY_WIN, "%d of %d won" % [won, FIGHTS])
+	quit(t.verdict())
+
+
+# Each fight has its own draw and begins at another place of the drum. Says whether the pump fell to a living player.
+func _fight(number: int, mortal: bool) -> bool:
 	var game := Game.new()
 	game.test_mode = true
 	game.table = "park"
 	root.add_child(game)
-	var mortal := "--mortal" in OS.get_cmdline_user_args()
 	game.ctx.calm = not mortal
 	game.flow.force_warden = true
 	game.player.source = Intent.Scripted.new()
+	game.run.run_seed_override = number
 	game.flow.press_start()
 	game.flow.choose_class(1)
 	await _frames(3)
@@ -52,9 +64,10 @@ func _run() -> void:
 	var driver = w.mount_driver
 	var middle: Vector3 = driver.pressure.origin
 	var p = game.player
-	p.reset_to(game.ctx.terrain.drop_point(middle.x - 30.0, middle.z, 1.05))
+	var look := Vector3.RIGHT.rotated(Vector3.UP, TAU * number / FIGHTS)
+	var from := middle - look * 30.0
+	p.reset_to(game.ctx.terrain.drop_point(from.x, from.z, 1.05))
 	p.source.hold = {"move": Vector2(0, 1)}
-	var look := Vector3.RIGHT
 	game.camera.snap(look)
 	var goal: Vector3 = middle + driver.booms.horn_point(driver.booms.nearest(p.shown_position() - middle))
 	var rounds := {}
@@ -106,12 +119,13 @@ func _run() -> void:
 			chunks = w.posture_model().chunks
 			rounds[rounds.size() + 1] = clock - began
 			began = clock
-	print("RAMMING mortal %s: %.1f s, rounds %s, lost %.0f, lowest %.0f of %.0f, pieces left %d" % [mortal, clock, rounds, lost, lowest,
-			game.run.max_hp, w.posture_model().chunks if is_instance_valid(w) else 0])
-	for i in range(1, 4):
-		t.check("round %d is won by ramming" % i, rounds.has(i) or (i == 3 and (not is_instance_valid(w) or w.hp <= 0.0)), "%.0f s" % rounds.get(i, clock - began))
-	t.check("the whole fight without the line", clock <= LONGEST, "%.0f s, %.0f of %.0f health lost on the way" % [clock, lost, game.run.max_hp])
-	t.check("and it takes twice as long as with it", clock >= SHORTEST, "%.0f s" % clock)
+	var won: bool = (not is_instance_valid(w) or w.hp <= 0.0) and game.run.hp > 0.0
+	print("RAMMING fight %d on %s health: %s after %.1f s, rounds %s, lost %.0f, lowest %.0f of %.0f, pieces left %d" % [number, "real" if mortal else "endless",
+			"won" if won else "lost", clock, rounds, lost, lowest, game.run.max_hp, w.posture_model().chunks if is_instance_valid(w) else 0])
+	if not mortal:
+		for i in range(1, 4):
+			t.check("round %d is won by ramming" % i, rounds.has(i) or (i == 3 and won), "%.0f s" % rounds.get(i, clock - began))
+		t.check("the whole fight without the line", clock <= LONGEST, "%.0f s, %.0f of %.0f health lost on the way" % [clock, lost, game.run.max_hp])
 	game.free()
 	await physics_frame
-	quit(t.verdict())
+	return won

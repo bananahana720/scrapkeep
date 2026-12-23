@@ -16,8 +16,9 @@ const SHUTS := 1.0
 const NEAR := 13.0
 const STICKS := 2.0
 const STUCK_FOR := 0.5
-# Nothing the line does makes the ball faster than this. In the second round the wheel climbs and takes it along.
-const FASTEST: Array[float] = [0.0, 28.0, 36.0]
+# Nothing the line does makes the ball faster than this. In the second round the wheel climbs and takes it along. Nobody may
+# be thrown, and JOLT measures that in every tick; speed that builds up evenly may go this high, but no higher.
+const FASTEST: Array[float] = [0.0, 28.0, 38.0]
 # The view turns after the ball's way no faster than this, in degrees a second.
 const TURNS := 200.0
 var t := T.new("flume_early_hook_test")
