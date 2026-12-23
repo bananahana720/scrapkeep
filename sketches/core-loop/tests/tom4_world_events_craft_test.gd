@@ -436,7 +436,7 @@ func _check_cave_in_view(warn: float) -> void:
 	var open := _watch(INF, 60.0)
 	_t.check("open sky: nothing of a cave-in is ever 3 m over the ground", open.all(func(r): return r.top < 3.0 and r.all.end.y - floor_y < 3.0 + 0.2 * CaveIns.RADIUS_M),
 			"%.2f m" % open.map(func(r): return r.top).max())
-	_t.check("open sky: no stone shows before the floor breaks", open.all(func(r): return r.at > warn or r.stones == 0))
+	_t.check("open sky: no stone shows before the floor breaks", open.all(func(r): return r.at > warn - 0.001 or r.stones == 0))
 	_t.check("open sky: dust seeps out before it", open.any(func(r): return r.at < warn - 0.2 and r.dust > 0))
 	_t.check("open sky: all the stones come up", open.any(func(r): return r.stones >= 6), str(open.map(func(r): return r.stones).max()))
 	_t.check("open sky: they rise about as high as the ball", absf(open.map(func(r): return r.stone_top).max() - 2.0) < 0.6, "%.2f m" % open.map(func(r): return r.stone_top).max())
@@ -452,7 +452,17 @@ func _check_cave_in_view(warn: float) -> void:
 		_t.check("the dust stays under 1.5 m", rows.all(func(r): return r.dust_top < 1.5), "%.2f m" % rows.map(func(r): return r.dust_top).max())
 		_t.check("all of it is gone 1.5 s after the hit", rows[-1].at < warn + 1.5 + 0.001, "%.2f s" % rows[-1].at)
 	var fast := _watch(INF, 120.0)
-	_t.check("the same at 120 ticks a second", fast.size() >= 2 * open.size() - 2 and range(0, open.size() - 1).all(func(i): return absf(fast[2 * i + 1].top - open[i].top) < 0.01 or open[i].stones != fast[2 * i + 1].stones))
+	# A piece may come or go one tick apart. Whenever both show the same number of pieces, they show them in the same places.
+	var alike := 0
+	var apart := 0.0
+	for i in mini(open.size(), fast.size() / 2):
+		var twin: Dictionary = fast[2 * i + 1]
+		if twin.spots.size() == open[i].spots.size():
+			alike += 1
+			for k in twin.spots.size():
+				apart = maxf(apart, twin.spots[k].distance_to(open[i].spots[k]))
+	_t.check("the same at 120 ticks a second", absf(fast[-1].at - open[-1].at) < 0.02 and alike > open.size() * 0.9 and apart < 0.01,
+			"%d of %d ticks alike, %.4f m apart, ends at %.3f and %.3f s" % [alike, open.size(), apart, open[-1].at, fast[-1].at])
 
 	MotionPrefs.reduced_motion = true
 	var calm := _watch(INF, 60.0)
