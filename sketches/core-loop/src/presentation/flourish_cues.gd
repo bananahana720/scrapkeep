@@ -447,7 +447,8 @@ func _reduced_motion() -> bool:
 
 
 func _world_beat(id: String, beat: Dictionary, anchors: Dictionary) -> void:
-	if _reduced_motion():
+	var still := _reduced_motion()
+	if still and (beat.get("kind") != "collapse" or FlourishRows.row(id).has("fall")):
 		return
 	match String(beat.get("kind", "")):
 		"slow":
@@ -463,13 +464,17 @@ func _world_beat(id: String, beat: Dictionary, anchors: Dictionary) -> void:
 					if kit == null:
 						return
 				var fall := BrindleFall.new()
-				if crash_spray.is_valid():
+				if crash_spray.is_valid() and not still:
 					fall.landed.connect(crash_spray)
 				anchors.arena.add_child(fall)
 				_world.append(fall)
 				_playing[id]["fall"] = fall
 				if kit != null:
 					anchors["wreck"] = fall.stage_kit(kit, motion, ctx.player.shown_position(), beat.seconds, ctx.root.audio(), Callable())
+				elif still:
+					# Nothing tumbles and the lens stays put. He simply lies where he would have come to rest.
+					anchors["wreck"] = fall.stage(anchors.get("scooter"), ctx.player.shown_position(), beat.seconds, ctx.root.audio())
+					fall.settle()
 				else:
 					fall.stage(anchors.get("scooter"), ctx.player.shown_position(), beat.seconds, ctx.root.audio())
 					anchors["wreck"] = fall.frame_rout(ctx.player.shown_position)

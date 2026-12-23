@@ -61,11 +61,15 @@ func _initialize() -> void:
 	var places := PackedVector3Array()
 	var triangles := 0
 	var drawn := {}
-	for mesher in built:
-		if mesher != null:
-			meshes.append(mesher.mesh())
-			places.append(mesher.corner)
-			triangles += mesher.faces.size() / 3
+	var blocks := {}
+	for at in built.size():
+		if built[at] != null:
+			triangles += built[at].faces.size() / 3
+			blocks.get_or_add(Vector2i(tiles[at].x, tiles[at].y) / ParkBake.JOINED, []).append(built[at])
+	for block: Vector2i in blocks:
+		var from := Vector3(block.x, 0.0, block.y) * ParkBake.JOINED * CliffMesher.TILE_M - Vector3(CliffShape.HALF, 0.0, CliffShape.HALF)
+		meshes.append(CliffMesher.mesh_of(blocks[block], from))
+		places.append(from)
 	for tile in tiles:
 		drawn[Vector2i(tile.x, tile.y)] = true
 	var pack := Resource.new()

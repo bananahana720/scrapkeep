@@ -33,7 +33,12 @@ var system
 var id := ""
 var family := "secret"
 var spec := {}
-var spent := false
+# Used up once and for all. The park remembers it, so a run that is continued finds it used up.
+var spent := false:
+	set(value):
+		if value and not spent:
+			_remember(true)
+		spent = value
 var roll = null
 var prompt: Label
 var _prompt_anchor: Node3D
@@ -56,12 +61,37 @@ func setup(ctx_ref, system_ref, spec_ref: Dictionary) -> void:
 	prompt.attach(_prompt_anchor, Vector3.ZERO, Interactables.GLYPH_REACH)
 	_prompt_anchor.add_child(prompt)
 	build()
+	if not spent and used_before():
+		stand_spent()
 	if spec.get("device") == "salvage_lock":
 		FlumeCrew.mount(get_node("SalvageWorks"), spent)
 
 
 func build() -> void:
 	pass
+
+
+# Shows it as it was left, without paying or telling again.
+func stand_spent() -> void:
+	spent = true
+
+
+# Whether this park has already given what it holds, before the run was closed.
+func used_before() -> bool:
+	return id != "" and _given() != null and _given().taken(_given_id())
+
+
+func _given():
+	return ctx.get("given") if ctx != null else null
+
+
+func _given_id() -> String:
+	return "device/" + id
+
+
+func _remember(left: Variant) -> void:
+	if id != "" and _given() != null:
+		_given().take(_given_id(), left)
 
 
 func stage_world() -> int:
