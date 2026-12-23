@@ -1,4 +1,5 @@
 # smoke: fixed-fps=60 timeout=2400s (the parks with a dear piece, about 350 s each and as long again for a river; --park=N runs one park, --courses=free or river one kind of course; roll-on seconds are counted in physics ticks)
+# PLANT --plant-for-sale-at-once
 extends SceneTree
 
 # The dear piece hangs with the free gates while the ball still flies on from the win. In each park with one, the
@@ -219,6 +220,9 @@ func _fly_on(label: String, home: Vector3, heading: Vector3, speed: float, kind:
 		_build.gates.close()
 	if not _t.check("%s: a dear piece hangs" % label, rack != null):
 		return {}
+	if T.plant_active("--plant-for-sale-at-once"):
+		rack.hooks[0].wait = 0.0
+		rack.hooks[0].hoist = 0.0
 	_game.run.cogs = rack.price(rack.hooks[0].row) + SPARE_COGS
 	var off := _flat(rack.hooks[0].at(), _game.player.shown_position())
 	var after_s := -1.0
