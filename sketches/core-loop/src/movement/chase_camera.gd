@@ -109,8 +109,12 @@ const DROP_LOOK := 0.07
 const DROP_SHAPE := Vector2(0.5, 0.25)
 const DROP_PACE := 7.0
 # On ground a ball rides the lens stays over the ground while a tenth of the ball at most is under the picture's lower edge from
-# there. That is this share of the angle the ball fills. The first lets the lens into the ground, and the second takes it out.
-const DROP_OUT := Vector2(0.13, 0.11)
+# there. That is this share of the angle the ball fills: 0.155 of the angle is a tenth of the face. The first lets the lens
+# into the ground, and the second takes it out.
+const DROP_OUT := Vector2(0.155, 0.11)
+# So long it has to be so from one picture on, and never for one alone: on a slow machine the ball goes a metre from one
+# picture to the next, and one of them can be wrong. The first picture after a cut decides at once.
+const DROP_SURE_S := 0.03
 # How high over the ball's foot the ground has to be to hold a lens that looks level, and so much less keeps it.
 const DROP_LENS_M := 3.4
 const DROP_KEEPS_M := 0.4
@@ -289,6 +293,7 @@ var _rib_turn := 0
 var _rib_seen: Array[bool] = [false, false, false, false, false, false]
 var _humped := false  # The ground between ball and lens is higher than under the lens.
 var _drop := false  # The bank or the edge of a drop behind the ball counts as a wall.
+var _drop_low := INF  # Seconds the ball would have been too far under the lower edge from over the bank. Under 0: it is not.
 var _drop_age := INF  # Seconds since that changed.
 var _stone := 0.0  # How far the sky and the far land behind that bank are stone.
 var _room_seam := Vector3.ZERO
@@ -452,6 +457,7 @@ func forget_lens() -> void:
 	_sheer = false
 	_lens_low = false
 	_drop = false
+	_drop_low = INF
 	_drop_age = INF
 	_stone = 0.0
 	_passes = 0.0
@@ -1420,6 +1426,8 @@ func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
 	var look := -cam.global_basis.z.y
 	var held := _humped
 	_humped = false
+	var low := _drop_low
+	_drop_low = -1.0
 	if not floor_at.is_valid() or look < BANK_LOOK:
 		return false
 	var foot := float(floor_at.call(ball.x, ball.z))
@@ -1460,7 +1468,12 @@ func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
 	if look <= begins - keeps or most <= (BANK_OUT if _drop else BANK_IN) or climbs * (1.0 - smoothstep(WALL_FROM, WALL_FULL, most)) <= (DROP_SHAPE.y if _drop else DROP_SHAPE.x):
 		return false
 	# On ground a ball rides, a level or low view stays over the ground as long as the ball is in the picture from there.
-	return look > DROP_LOOK - keeps or not _fits_over(ball, desired, floor_at)
+	if look > DROP_LOOK - keeps:
+		return true
+	if _fits_over(ball, desired, floor_at):
+		return false
+	_drop_low = low + _picture_step() if low >= 0.0 else 0.0
+	return _drop or _drop_low >= DROP_SURE_S
 
 
 # Whether a lens over the bank has the ball in the picture, opened as far as it goes. A wall is no ground to stay over.

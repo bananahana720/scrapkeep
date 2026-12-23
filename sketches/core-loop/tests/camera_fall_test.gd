@@ -5,7 +5,9 @@ extends SceneTree
 # lower. The lens stays over that ground, for the ball is in the picture from there. A lens in the ground would show a band
 # of dark stone along the lower edge. The picture opens for the ball first, and then a tenth of the ball at most may be under
 # that edge. The view stays the player's.
+# A slow machine that draws 11 pictures a second shows the same: one picture alone never sends the lens into the ground.
 # PLANT --plant-early -> [view 0 degrees up: no band of dark stone]
+# PLANT --plant-one-picture -> [a slow machine: the lens stays over the ground]
 
 const T := preload("res://tests/support/t.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -21,6 +23,9 @@ const SEEN := 0.85
 const HALF := 0.5
 const EDGE_S := 0.15
 const JUMP_M := 0.6
+const SLOW: Array[int] = [11, 12, 20, 25]
+# How soon the lens goes into the ground once the ball is lost from over it, at any rate from 30 pictures a second on.
+const SURE_S := Vector2(0.03, 0.04)
 const WIDE := 81
 const DEEP := 121
 const FAR_M := 28
@@ -32,12 +37,37 @@ class Early extends "res://src/movement/chase_camera.gd":
 		return false
 
 
+# As it was: the first picture decides.
+class OnePicture extends "res://src/movement/chase_camera.gd":
+	func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
+		_drop_low = INF
+		return super(ball, desired, floor_at)
+
+
+# From half way down on the ball is lost from over the ground.
+class Lost extends "res://src/movement/chase_camera.gd":
+	const FROM_Z := -180.0
+	var waits := 0.0
+	var went := -1.0
+
+	func _fits_over(ball: Vector3, _desired: Vector3, _floor_at: Callable) -> bool:
+		return ball.z < FROM_Z
+
+	func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
+		var out := super(ball, desired, floor_at)
+		if ball.z >= FROM_Z and went < 0.0:
+			if out:
+				went = waits
+			waits += _picture_step()
+		return out
+
+
 class Fall extends "res://tools/support/camera_walk.gd":
 	var _gravity := Tuning.new().f("gravity")
 
-	func plant(parent: Node3D) -> void:
+	func plant(parent: Node3D, faulty: Script) -> void:
 		rig.free()
-		rig = Early.new()
+		rig = faulty.new()
 		parent.add_child(rig)
 		rig.set_process(false)
 		rig.setup(_ball, Tuning.new())
@@ -138,7 +168,7 @@ func _run() -> void:
 			for hz: int in [60, 90, 120]:
 				var walk := Fall.new(world, ground)
 				if T.plant_active("--plant-early"):
-					walk.plant(world)
+					walk.plant(world, Early)
 				var got := walk.down(speed, degrees, hz)
 				walk.rig.free()
 				for key: String in got:
@@ -153,7 +183,41 @@ func _run() -> void:
 			"%.0f%% at least, %s, less than %.0f%% for %.2f s" % [most.least * 100.0, at.get("least", "all"), SEEN * 100.0, most.short])
 		t.check("%s: the lens never jumps" % view, most.jump <= JUMP_M, "%.2f m from one picture to the next, %s" % [most.jump, at.jump])
 		t.check("%s: the view stays the player's" % view, most.turned == 0.0, "%.4f" % most.turned)
+	_slow(ground)
+	_sure(ground)
 	quit(t.verdict())
+
+
+func _slow(ground: Callable) -> void:
+	var low := INF
+	var under := 0.0
+	var where := ""
+	for degrees: float in [0.0, -10.0]:
+		for speed: float in [5.0, 8.0, 14.0]:
+			for hz in SLOW:
+				var walk := Fall.new(world, ground)
+				if T.plant_active("--plant-one-picture"):
+					walk.plant(world, OnePicture)
+				var got := walk.down(speed, degrees, hz)
+				walk.rig.free()
+				under = maxf(under, got.under)
+				if got.low < low:
+					low = got.low
+					where = "view %d, %d m/s, %d Hz" % [degrees, speed, hz]
+	t.check("a slow machine: the lens stays over the ground", low >= 0.0, "%.2f m, %s" % [low, where])
+	t.check("a slow machine: an eighth of the ball at most is under the lower edge", under <= 0.125, "%.0f%%" % (under * 100.0))
+
+
+func _sure(ground: Callable) -> void:
+	var took := []
+	for hz: int in [30, 60, 90, 120]:
+		var walk := Fall.new(world, ground)
+		walk.plant(world, Lost)
+		walk.down(8.0, 0.0, hz)
+		took.append(snappedf(walk.rig.went, 0.001))
+		walk.rig.free()
+	t.check("a lost ball sends the lens into the ground after the same short time at 30, 60, 90 and 120 pictures a second",
+		took.all(func(s: float) -> bool: return s >= SURE_S.x and s <= SURE_S.y), str(took))
 
 
 # The fall as the parks have ground: heights on a 2 m grid, and the solid world to them.
