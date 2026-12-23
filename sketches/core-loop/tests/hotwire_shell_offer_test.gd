@@ -5,6 +5,7 @@ extends SceneTree
 const Parts := preload("res://src/build/parts.gd")
 const Build := preload("res://src/build/build.gd")
 const RunState := preload("res://src/core/run_state.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 
@@ -48,18 +49,19 @@ func _entry() -> void:
 		_check("field " + side, Icons.has(icon) and words >= 1 and words <= 3,
 			"icon %s, \"%s\" is %d words" % [icon, row[side]["words"], words])
 	var line := String(Parts.def("riveted_shell").verb)
-	_check("label", line == "Double armour. Air steering −25%." and Parts.def("riveted_shell").rarity == "rare",
+	_check("label", line == "Armour takes 75% of a hit, not 50%. Air steering −25%." and Parts.def("riveted_shell").rarity == "rare",
 		"gate card line \"%s\"" % line)
 	# The numbers come from the constants.
-	var mult: float = Build.RIVETED_ARMOUR
+	var share := "%d%%" % int(round(Build.RIVETED_SHARE * 100.0))
+	var bare := "%d%%" % int(round(DamageRule.ARMOUR_SHARE * 100.0))
 	var steer := int(round((1.0 - Build.RIVETED_AIR_FACTOR) * 100.0))
 	# The stored words carry placeholders, so a typed "25" or "2x" cannot pass as derived.
 	var raw := Parts.hotwired("riveted_shell")
 	var templated: bool = "{steer}" in raw["downside"]["words"] and "{armor" in raw["upside"]["words"] \
 		and "{steer}" in raw["label"] and "{armor" in raw["label"]
 	_check("templated", templated, "upside \"%s\", downside \"%s\", label \"%s\"" % [raw["upside"]["words"], raw["downside"]["words"], raw["label"]])
-	_check("derived", is_equal_approx(mult, 2.0) and steer == 25 and "Double" in line and str(steer) in line,
-		"multiplier %.1f (Build.RIVETED_ARMOUR), steering %d; card line \"%s\"" % [mult, steer, line])
+	_check("derived", share == "75%" and bare == "50%" and steer == 25 and share in line and bare in line and str(steer) in line,
+		"armour %s instead of %s, steering %d; card line \"%s\"" % [share, bare, steer, line])
 
 
 func _offer() -> void:

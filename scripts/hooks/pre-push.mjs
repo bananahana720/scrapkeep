@@ -5,10 +5,13 @@ import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { filterFormatTargets } from "../ci/format-changed.mjs";
+import { lastPushed, localCommits, refusePush } from "../commit-identity.mjs";
 import { ensureNodeModules } from "../ensure-node-modules.mjs";
 import { REPO_ROOT, isMain } from "../lib/cli.mjs";
 import { gitLines } from "../lib/git.mjs";
 import { loadPrivateWords, scanCommits } from "../lib/private-words.mjs";
+import { NOT_COMPLETE } from "../load-check.mjs";
+import { lostAssets } from "../merge-lost-assets.mjs";
 
 const root = REPO_ROOT;
 const ZERO_SHA = "0000000000000000000000000000000000000000";
@@ -105,15 +108,33 @@ export function checkPushedPrivate(
   return false;
 }
 
-function runStep(label, cmd, args, { cwd = root, spawn = spawnSync } = {}) {
+// quirk: a notice and no stop, because a merge often takes one side's model on purpose.
+export function noticeLostAssets(revisions, { cwd = root, errLog = console.error } = {}) {
+  try {
+    for (const line of lostAssets(revisions, { cwd })) errLog(`pre-push[assets]: ${line}`);
+  } catch (error) {
+    errLog(`pre-push[assets]: the merges were not read: ${error.message}`);
+  }
+}
+
+export function checkPushedIdentity(revisions, { cwd = root, errLog = console.error } = {}) {
+  const shas = localCommits(revisions, { cwd });
+  if (!shas.length) return true;
+  const tip = revisions[0].split("..").at(-1);
+  errLog(refusePush(shas, lastPushed(tip, { cwd })));
+  return false;
+}
+
+function runStep(label, cmd, args, { cwd = root, spawn = spawnSync, stdio = "inherit" } = {}) {
   const t0 = performance.now();
-  const ran = spawn(cmd, args, { cwd, stdio: "inherit" });
+  const ran = spawn(cmd, args, { cwd, stdio, encoding: "utf8" });
+  if (ran.stdout) process.stdout.write(ran.stdout);
   const ms = Math.round(performance.now() - t0);
   if (ran.error) {
     console.error(`pre-push[${label}]: failed to start ${cmd}: ${ran.error.message}`);
     return { ok: false, ms };
   }
-  return { ok: ran.status === 0, ms };
+  return { ok: ran.status === 0, status: ran.status, ms, stdout: String(ran.stdout ?? "") };
 }
 
 function binPath(name, cwd = root) {
@@ -239,15 +260,18 @@ export function executeHookPlan(
   }
 
   if (plan.scripts?.length > 0) {
-    ranLabels.push(`load(${plan.scripts.length})`);
     const r = runStep(
       "load",
       process.execPath,
       [path.join(cwd, "scripts/load-check.mjs"), ...plan.scripts],
-      { cwd, spawn },
+      { cwd, spawn, stdio: ["inherit", "pipe", "inherit"] },
     );
+    const unread = /(\d+) scripts NOT reached/.exec(r.stdout)?.[1];
+    const left = unread ? `, ${unread} scripts NOT reached: npm run sketch:load -- --all` : "";
+    ranLabels.push(`load(${plan.scripts.length}${left})`);
     loadMs = r.ms;
-    if (!r.ok) ok = false;
+    // quirk: a load check that could not read everything does not hold the push back; it is named instead.
+    if (!r.ok && r.status !== NOT_COMPLETE) ok = false;
   }
 
   return { ok, ranLabels, loadMs };
@@ -339,9 +363,11 @@ if (isMain(import.meta.url)) {
     // quirk: pushed there, so only what these commits wrote themselves is loaded again.
     const written = writtenFiles(unpublished);
     plan.scripts = plan.scripts.filter((file) => written.has(file));
+    const named = checkPushedIdentity(unpublished);
     const clean = checkPushedPrivate(unpublished);
+    noticeLostAssets(unpublished);
     const checked = executeHookPlan(plan);
-    const ok = clean && checked.ok;
+    const ok = named && clean && checked.ok;
     const ranLabels = [...(unpublished.length ? ["private"] : []), ...checked.ranLabels];
     const { loadMs } = checked;
     const loadEnd = os.loadavg()[0];

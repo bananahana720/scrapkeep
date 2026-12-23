@@ -4,6 +4,7 @@ const Roster := preload("res://src/combat/roster.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
@@ -423,6 +424,8 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 					roam = LandingBook.around(global_position, _strafe) * walk_speed
 				if _lod_horde_active and lod_tier == LodTier.NEAR and kind not in Roster.PACK_LEADERS:
 					roam = _spaced_approach(roam, Engine.get_physics_frames())
+				if OnTheHook.holds(self):
+					roam = Vector3.ZERO
 				if _lod_horde_active and lod_tier == LodTier.MID:
 					_stride_goal = roam
 				_move(delta, _ramp(tick_dt if _stride_goal != Vector3.ZERO else delta, roam))

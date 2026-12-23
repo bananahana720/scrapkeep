@@ -105,6 +105,9 @@ func _check_reprise_preview() -> void:
 		while commit_idx < _commits.size():
 			var row: Dictionary = _commits[commit_idx]
 			commit_idx += 1
+			# Crates fly between the rings. Only a ring leads or answers a ring.
+			if not String(row["id"]).begins_with("slag_ring_"):
+				continue
 			if lead_at < 0.0:
 				lead_at = float(row["at"])
 				lead_warn = float(row["warn"])

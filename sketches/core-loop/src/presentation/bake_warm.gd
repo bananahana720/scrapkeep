@@ -17,6 +17,7 @@ const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const GlideSail := preload("res://src/movement/glide_sail.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
@@ -207,7 +208,7 @@ const WORLD_LANDMARKS := {
 	2: ["dig_bore_thumper"],
 	3: ["highdraft_wind_pylon"],
 }
-const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "machine_words", "hero_chunks"]
+const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "machine_words", "hero_chunks", "glide_sail"]
 const GLYPHS_A_FRAME := 4
 const EXTRA_FX_PER_FRAME := 2
 const EXTRA_MATS_PER_FRAME := 4
@@ -761,6 +762,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			var sparks := BrindleFall.BrindleShower.batch(1, 1.0, 2.0)
 			holder.add_child(sparks)
 			_stage_kept.append(sparks.material_override)
+			holder.add_child(BrindleFall.open_ledger())
 		"enemy_status":
 			for view in Enemy.warm_status_views():
 				holder.add_child(view)
@@ -1112,6 +1114,8 @@ func _process(_delta: float) -> void:
 			continue
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			_held[path] = BackgroundLoads.take(path)
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(path)
 		_loading.erase(path)
 
 	_advance_shown(live, Engine.get_frames_drawn())
@@ -1253,6 +1257,8 @@ static func first_view(first: String, parent: Node) -> Node3D:
 			views = [Combat.arc_mark_view()]
 		"scrap_pickup":
 			views = ScrapField.warm_views()
+		"glide_sail":
+			views = GlideSail.warm_views()
 		"mind_shaders":
 			_warm["mind_shaders"] = true
 			warm_mind_shaders()

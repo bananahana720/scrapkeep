@@ -1,5 +1,6 @@
 extends Node3D
 
+const ParkGiven := preload("res://src/core/park_given.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Relics := preload("res://src/build/relics.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
@@ -500,6 +501,44 @@ func step(ball: Vector3, delta: float, cogs: int, held: Array, hp := 1.0, max_hp
 			crossings.append(fab)
 		_refresh_label(fab, cogs, held, hp, max_hp)
 	return crossings
+
+
+static func _sale_key(fab: Dictionary) -> String:
+	if fab["kind"] == KIND_DEAR:
+		return KIND_DEAR
+	return "%s/%d_%d" % [fab["kind"], roundi(fab["at"].x), roundi(fab["at"].z)]
+
+
+# What each ring has sold and shows, by its kind and its place.
+func sales() -> Dictionary:
+	var out := {}
+	for fab in _fabs:
+		out[_sale_key(fab)] = {"purchases": fab["purchases"], "closed": fab["closed"], "restock": fab["restock"], "part_id": fab["part_id"],
+			"at": ParkGiven.spot(fab["at"]), "facing": ParkGiven.spot(fab["facing"])}
+	return out
+
+
+# Rings stand as they stood when the run was closed. The dear ring is not laid out with the others: it came with the gates.
+func stand_sold(before: Variant) -> void:
+	if not before is Dictionary:
+		return
+	if before.has(KIND_DEAR):
+		var dear: Dictionary = before[KIND_DEAR]
+		_add(ParkGiven.at_spot(dear.at), ParkGiven.at_spot(dear.facing), [], String(dear.part_id), KIND_DEAR)
+	for fab in _fabs:
+		_stand_as_left(fab, before.get(_sale_key(fab)))
+
+
+func _stand_as_left(fab: Dictionary, left: Variant) -> void:
+	if not left is Dictionary:
+		return
+	fab["purchases"] = int(left.get("purchases", 0))
+	fab["closed"] = bool(left.get("closed", false))
+	fab["restock"] = float(left.get("restock", 0.0))
+	if fab["part_id"] != "" and Parts.def(String(left.get("part_id", ""))) != null:
+		fab["part_id"] = String(left.part_id)
+	fab["shutter_target"] = 1.0 if fab["closed"] or fab["restock"] > 0.0 else 0.0
+	_refresh_glyph(fab)
 
 
 func sold(fab: Dictionary) -> void:

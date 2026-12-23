@@ -6,6 +6,7 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const Rows := preload("res://src/presentation/music_rows.gd")
 const Bank := preload("res://src/presentation/sfx_bank.gd")
 const Synth := preload("res://src/presentation/synth.gd")
+const VoiceBank := preload("res://src/presentation/voice_bank.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Call-ins (SOUND-STORY section 8, "Who talks on what"). Every caller has a voice of their own:
@@ -30,6 +31,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_voices()
+	_sheets()
 	_mouths()
 	_pilots()
 	_crew()
@@ -77,6 +79,28 @@ func _voices() -> void:
 		and levels.min() >= Bank.TRIM_DB["babble"] - 3.0 and levels.max() <= Bank.TRIM_DB["babble"] + 7.0, "trims %s" % [levels])
 
 
+# Whoever has a sheet of their own syllables says a line from it: as many as the caption has, up
+# to a limit that is shorter while the ball rolls, a question rising and a full stop falling.
+func _sheets() -> void:
+	t.check("Moss, Sable and the pump crew have sheets", ["moss", "sable", "pump_crew"].all(VoiceBank.has), str(VoiceBank.speakers()))
+	t.eq("a caption is cut into its syllables", VoiceBank.syllables("Mind the seams.")[0]["words"].map(func(word): return word["said"].size()), [1, 1, 1])
+	var long := "Pump two is up, the seams are green and the whole wall is talking to me again. Mind the gate, keeper."
+	for speaker: String in VoiceBank.speakers():
+		var limits := [VoiceBank.REST_LIMIT_S, VoiceBank.ROLL_LIMIT_S]
+		var lasts := limits.map(func(limit: float): return VoiceBank.seconds(speaker, long, limit))
+		t.check("%s keeps a long caption short, shorter for a rolling ball" % speaker, lasts[0] <= limits[0] and lasts[1] <= limits[1] and lasts[1] < lasts[0], str(lasts))
+		var chatty := "One. Two of them. Three over there. Four, if you count me. Five."
+		t.check("%s keeps to it with many short sentences too" % speaker, VoiceBank.seconds(speaker, chatty, VoiceBank.ROLL_LIMIT_S) <= VoiceBank.ROLL_LIMIT_S, "%.2f s" % VoiceBank.seconds(speaker, chatty, VoiceBank.ROLL_LIMIT_S))
+		var strays := [LINE, FRESH, long, "Hm.", "What?", "Go on"].map(func(text): return VoiceBank.plan(speaker, text)["parts"].filter(func(part): return not VoiceBank.records(speaker, part[1]))).filter(func(found): return not found.is_empty())
+		t.check("%s has a recording for everything a plan asks for" % speaker, strays.is_empty(), str(strays))
+		var ends := ["Go on.", "Go on?"].map(func(text): return VoiceBank.plan(speaker, text)["parts"].map(func(part): return part[1]).filter(func(clip): return clip.begins_with("end/")).back())
+		t.check("%s falls on a full stop and rises on a question" % speaker, "/down/" in ends[0] and "/up/" in ends[1], str(ends))
+		var rest: PackedFloat32Array = Bank.samples(Bank.say_id(speaker, long))
+		var roll: PackedFloat32Array = Bank.samples(Bank.say_id(speaker, long, true))
+		t.check("%s: the bank says both and knows how long each lasts" % speaker, roll.size() < rest.size() and Synth.peak(roll) > 0.5
+			and absf(float(roll.size()) / Harmony.RATE - Bank.say_seconds(speaker, long, Harmony.STEP, true)) < 0.01, "%d and %d samples" % [rest.size(), roll.size()])
+
+
 # Everyone alive has a mouth (Andrew, 10 November 2026); the Foreman has none, and the Cannon,
 # a machine on the crew's side, keeps its bent chime. Moss and Brindle, the low voices, are
 # said high so they do not turn into the talking growls he ruled out.
@@ -84,7 +108,7 @@ func _mouths() -> void:
 	var mouthed: Array = Bank.CALLERS.keys().filter(func(speaker: String): return Bank.CALLERS[speaker].has("mouth"))
 	t.eq("Only the three machines speak without a mouth",
 		Bank.CALLERS.keys().filter(func(speaker: String): return not speaker in mouthed), ["cannon", "waking", "mind"])
-	var unsaid: Array = mouthed.filter(func(speaker: String): return not _said_by_mouth(speaker))
+	var unsaid: Array = mouthed.filter(func(speaker: String): return not VoiceBank.has(speaker) and not _said_by_mouth(speaker))
 	t.check("a mouthed caller's line is its letters said by its own mouth, and the Cannon's is not", unsaid.is_empty() and mouthed.size() == 16
 		and not _said_by_mouth("cannon"), "not said by the mouth: %s" % [unsaid])
 	var plan: Array = Bank._say_plan("sable", "Go on")[0]

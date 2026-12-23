@@ -30,6 +30,10 @@ var smash_left := 0.0
 var smash_floor := 0.0
 var line_closing := 0.0
 var lock_body: Node3D = null
+# Where the last look for a target went, what it weighed best, and which half of a crowd it took.
+var lock_look := Vector3.ZERO
+var lock_best: Array[Dictionary] = []
+var lock_half := false
 var grip := ""
 var pole_time := 0.0
 var rewind_left := 0.0
@@ -58,8 +62,27 @@ var mount_point := Vector3.ZERO
 var mount_face := Vector3.ZERO
 var mount_normal := Vector3.ZERO
 var mount_block := 0.0
+var pass_buffer := 0.0
+var sling_closing := false
+var fresh_pole: Node3D
+var fresh_left := 0.0
+var pass_fresh := false
+# The machine a claw leap would reach now, and the one the ball is on its way to.
+var leap_aim: Node3D
+var leap_body: Node3D
+var leap_left := 0.0
+var leap_rest := 0.0
+var pass_faces: Array[String] = []
 var mount_planted := false
 var mount_banked := 0.0
+# For rolling off a wall: whether this mount allows it, how long it has lasted, how long a direction key
+# has been held on it, the keys down now, those still down from before it, and the way the ball came.
+var mount_rolls := false
+var mount_age := 0.0
+var mount_key_s := 0.0
+var mount_keys := Vector2.ZERO
+var mount_key_old := Vector2.ZERO
+var mount_along := Vector3.ZERO
 var dismount_fired := false
 var dismount_velocity := Vector3.ZERO
 var slingshot = AbilityState.Gauge.new(Augments.SLINGSHOT_CHARGE)
@@ -99,6 +122,12 @@ func fit(movement: String, smash: String) -> void:
 		set_on(spec["key"], spec["key"] in keys)
 
 
+# A pole just thrown is what the next hook is for, unless the aim is locked on a machine.
+func offer_pole(pole: Node3D) -> void:
+	fresh_pole = pole
+	fresh_left = Augments.FRESH_POLE_S
+
+
 func knob(name: String):
 	return tree.knob(name)
 
@@ -129,6 +158,10 @@ func toggle(key: String) -> bool:
 
 func tick_timers(delta: float) -> void:
 	mount_block = maxf(0.0, mount_block - delta)
+	pass_buffer = maxf(0.0, pass_buffer - delta)
+	fresh_left = maxf(0.0, fresh_left - delta)
+	leap_left = maxf(0.0, leap_left - delta)
+	leap_rest = maxf(0.0, leap_rest - delta)
 	reel_left = maxf(0.0, reel_left - delta)
 	if reel_left <= 0.0:
 		reel_body = null
@@ -165,6 +198,7 @@ func drop_line(end := "let_go") -> void:
 	smash_left = 0.0
 	smash_floor = 0.0
 	line_closing = 0.0
+	sling_closing = false
 
 
 func clear_runtime() -> void:
@@ -174,6 +208,9 @@ func clear_runtime() -> void:
 	slam_landed = 0.0
 	brake_from_ground = true
 	mount_block = 0.0
+	pass_buffer = 0.0
+	fresh_left = 0.0
+	pass_faces.clear()
 	mount_banked = 0.0
 	vault_faces.clear()
 	reel_body = null
@@ -184,6 +221,9 @@ func clear_runtime() -> void:
 	slingshot_aim = {}
 	hemmed_in = false
 	lock_body = null
+	lock_look = Vector3.ZERO
+	lock_best = []
+	lock_half = false
 	rewind_left = 0.0
 	movement_buffer = 0.0
 	harpoon_buffer = 0.0

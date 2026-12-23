@@ -82,6 +82,7 @@ const MECHA_PEDAL_EVENTS := {"dashed": 1, "boosted": 1, "blink_used": 2, "sprint
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const CosmeticPresentation := preload("res://src/presentation/cosmetic_presentation.gd")
+const CraftBall := preload("res://src/presentation/craft_ball.gd")
 const PILOTS := {
 	"runner_gunner": "res://assets/models/pilot_rivet_anim.glb",
 	"pylon_engineer": "res://assets/models/pilot_sable_anim.glb",
@@ -607,6 +608,8 @@ func poll_pilot_scene(pilot_id: String) -> bool:
 	_pilot_loading.erase(path)
 	if status == ResourceLoader.THREAD_LOAD_LOADED:
 		_scenes[path] = BackgroundLoads.take(path) as PackedScene
+	elif status == ResourceLoader.THREAD_LOAD_FAILED:
+		BackgroundLoads.drop(path)
 	return true
 
 
@@ -1006,6 +1009,9 @@ func _steer_pod(rec: Dictionary, player, delta: float) -> void:
 	if not is_instance_valid(carriage):
 		carriage = pod.get_node_or_null("Fairlead") as Node3D
 		rec["fairlead"] = carriage
+	var craft := pod.get_node_or_null(CraftBall.NODE_NAME)
+	if craft != null:
+		craft.held_at = kit.anchor if kit.get("hooked") == true else Vector3.INF
 	if kit.get("hooked") == true:
 		steer_fairlead(pod, kit.anchor, delta, carriage)
 	else:
@@ -1840,6 +1846,8 @@ func _dress_hull(rec: Dictionary) -> void:
 	BallLooks.dress(ball_look(), rec)
 	if BallLooks.PLATED.has(ball_look()):
 		PilotGearKit.mount_cockpit_rig(pod, rec.tints.get("class", Palette.ARC))
+		if CraftBall.worn(ball_look(), rec.pilot):
+			CraftBall.take_over(rec)
 	for sub_name in ["Gyro", "GyroInner", "Cockpit", "Fairlead", "PodMount"]:
 		var sub := pod.find_child(sub_name, true, false)
 		if sub is GeometryInstance3D:
@@ -2337,7 +2345,8 @@ func _fit_pilot(rec: Dictionary) -> void:
 
 
 func _dress_live_pilot(rec: Dictionary) -> SkeletonModifier3D:
-	PilotGearKit.mount_pilot_wearables(rec.pilot, rec.player.class_color(), true)
+	if not CraftBall.worn(ball_look(), rec["class"]):
+		PilotGearKit.mount_pilot_wearables(rec.pilot, rec.player.class_color(), true)
 	var live: SkeletonModifier3D = rec.glance.liveliness()
 	var pod := rec.pod as Node3D
 	var rig := pod.get_node_or_null(BallLooks.COCKPIT_RIG_NODE) if pod != null else null
@@ -2401,7 +2410,8 @@ func fit_pilot_into(pod: Node3D, class_id: String, class_color: Color) -> Dictio
 	var pilot_path := String(PILOTS.get(class_id, ""))
 	if pilot_path == "":
 		return {}
-	var pilot := _scene(ModelVariants.path(pilot_path)) as Node3D
+	var crafted := CraftBall.worn(ball_look(), class_id)
+	var pilot := CraftBall.seat_pilot(class_id) if crafted else _scene(ModelVariants.path(pilot_path)) as Node3D
 	if pilot == null:
 		return {}
 	pilot.name = BallLooks.PILOT_NODE
@@ -2409,10 +2419,11 @@ func fit_pilot_into(pod: Node3D, class_id: String, class_color: Color) -> Dictio
 	if placeholder != null:
 		hide_placeholder(placeholder)
 	pod.add_child(pilot)
-	paint(pilot, {"class": class_color})
-	BallLooks.light_pilot(ball_look(), pilot, class_id)
-	for child in pilot.find_children("*", "MeshInstance3D", true, false):
-		(child as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not crafted:
+		paint(pilot, {"class": class_color})
+		BallLooks.light_pilot(ball_look(), pilot, class_id)
+		for child in pilot.find_children("*", "MeshInstance3D", true, false):
+			(child as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	InkOutline.apply(pilot, "pilot")
 	var animator := pilot.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if animator != null and animator.has_animation("idle_loop"):
@@ -3791,6 +3802,8 @@ func _step_prewarm() -> void:
 		_warden_loading = false
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			_scenes[WARDEN_BASE] = BackgroundLoads.take(WARDEN_BASE) as PackedScene
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(WARDEN_BASE)
 		_begin_warden_stroke_prewarm()
 		return
 	if not _warden_stroke_state.is_empty():

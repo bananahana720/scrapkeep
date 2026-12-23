@@ -13,6 +13,7 @@ const Icons := preload("res://src/ui/icons.gd")
 const Parts := preload("res://src/build/parts.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
+const T := preload("res://tests/support/t.gd")
 
 # The callout that shows why a synergy fired, through the real game on the slice table. Every
 # CAUSE_ROWS id is fired and must draw a callout in its row's shape and colour with its two
@@ -37,6 +38,8 @@ var _started := false
 
 
 func _initialize() -> void:
+	if T.new("why_callout_test").refused:
+		return
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = "slice"

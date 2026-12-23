@@ -114,6 +114,11 @@ static func stack_challenge(run, at := Vector3.ZERO) -> Dictionary:
 	return challenge_modifiers(run).merged({"ok": true, "reason": "ok", "at": at}, true)
 
 
+static func take_back_challenge(run, stacks: int) -> void:
+	if stacks > 0:
+		challenge_state(run)["stacks"] = mini(stacks, CHALLENGE_STAKE_CAP)
+
+
 static func reset_challenge_stakes(run) -> void:
 	if run == null:
 		return
@@ -463,6 +468,14 @@ func fire() -> bool:
 			var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 			tw.tween_method(_open_lid, 0.0, 1.0, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	return took
+
+
+func stand_spent() -> void:
+	super()
+	if _signal != null:
+		_signal.finish(false)
+	if _lid != null:
+		_open_lid(1.0)
 
 
 func _open_lid(fraction: float) -> void:
