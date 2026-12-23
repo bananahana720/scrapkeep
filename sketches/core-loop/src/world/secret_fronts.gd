@@ -781,6 +781,22 @@ static func _ensure_rubble_node(site: Node3D, state: Dictionary) -> Node3D:
 	return rubble
 
 
+static func brick_batch_material(paint: Material) -> Material:
+	if paint is BaseMaterial3D:
+		var mat := paint.duplicate() as BaseMaterial3D
+		# The pieces are one unit box stretched to size: the texture has to lie by the world, not the box.
+		mat.uv1_world_triplanar = mat.uv1_triplanar
+		return mat
+	return paint
+
+
+static func warm_materials() -> Array[Material]:
+	var brick: Material = load("res://src/presentation/camp_surfaces.gd").w1_extra_material("brick")
+	if brick == null:
+		return []
+	return [brick_batch_material(brick)]
+
+
 static func _step_bricks_prep(site: Node3D, state: Dictionary, job: Dictionary, sz: Vector3, sink: float,
 		deadline_usec: int) -> bool:
 	var phase := String(job["bricks_phase"])
@@ -850,11 +866,7 @@ static func _step_bricks_prep(site: Node3D, state: Dictionary, job: Dictionary, 
 		brick.size = Vector3.ONE
 		batch.multimesh.mesh = brick
 		batch.multimesh.instance_count = boxes.size()
-		var paint: Material = job["brick_paint"]
-		if paint is BaseMaterial3D:
-			paint = paint.duplicate()
-			(paint as BaseMaterial3D).uv1_world_triplanar = (paint as BaseMaterial3D).uv1_triplanar
-		batch.material_override = paint
+		batch.material_override = brick_batch_material(job["brick_paint"])
 		rubble.add_child(batch)
 		job["brick_batch"] = batch.multimesh
 		job["brick_i"] = 0
@@ -996,11 +1008,7 @@ static func _prepare_bricks(rubble: Node, sz: Vector3, sink: float, wall: Node3D
 	brick.size = Vector3.ONE
 	batch.multimesh.mesh = brick
 	batch.multimesh.instance_count = boxes.size()
-	if paint is BaseMaterial3D:
-		paint = paint.duplicate()
-		# The pieces are one unit box stretched to size: the texture has to lie by the world, not the box.
-		(paint as BaseMaterial3D).uv1_world_triplanar = (paint as BaseMaterial3D).uv1_triplanar
-	batch.material_override = paint
+	batch.material_override = brick_batch_material(paint)
 	rubble.add_child(batch)
 	var stays := FrontRubble.stubs(boxes)
 	for i in boxes.size():
