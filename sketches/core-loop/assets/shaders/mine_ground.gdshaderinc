@@ -59,6 +59,29 @@ float mine_brow(vec3 p, float road) {
 	return brow;
 }
 
+// Between the foot of a fall and a haul road that passes in front of it the wheels have worn the ground on from one to
+// the other. x: metres to the middle of that stretch, 99 away from any. y: how well worn it is, least half way along.
+vec2 mine_run_out(vec3 p, vec4 field) {
+	if (world_works_rect.z == 0.0 || field.g > 23.0 || field.r > 9.0) { return vec2(99.0, 0.0); }
+	if (textureLod(world_deposits, (p.xz * 0.5 + 400.5) / 801.0, 4.0).b < 0.003) { return vec2(99.0, 0.0); }
+	vec2 away = vec2(mine_field(p.xz + vec2(6.0, 0.0)).g - mine_field(p.xz - vec2(6.0, 0.0)).g,
+			mine_field(p.xz + vec2(0.0, 6.0)).g - mine_field(p.xz - vec2(0.0, 6.0)).g);
+	if (length(away) < 1.5) { return vec2(99.0, 0.0); }
+	away = normalize(away);
+	vec2 foot = p.xz - away * field.g;
+	vec4 fall = mine_field(foot - away * 5.0);
+	// A haul road that leads up to a fall lies at its kink already. One that passes in front of it does not.
+	vec3 lane = vec3(4.0, 14.0, 21.0);
+	for (int i = 0; i < 3; i++) {
+		lane[i] = textureLod(world_works, vec3((foot + away * lane[i] - world_works_rect.xy) / world_works_rect.zw, 0.0), 0.0).r;
+	}
+	if (fall.b < 0.3 || fall.r > 10.0 || lane.x < 0.8 || min(lane.y, lane.z) > 0.75) { return vec2(99.0, 0.0); }
+	float here = textureLod(world_works, vec3((p.xz - world_works_rect.xy) / world_works_rect.zw, 0.0), 0.0).r;
+	float behind = textureLod(world_works, vec3((p.xz - away * 8.0 - world_works_rect.xy) / world_works_rect.zw, 0.0), 0.0).r;
+	float worn = 1.0 - 0.46 * smoothstep(0.5, 9.0, field.g) * smoothstep(0.5, 1.0, here);
+	return vec2(fall.r, worn * (1.0 - smoothstep(-0.10, 0.25, here - behind)));
+}
+
 // grade: the fall of the ground here. road: metres to the middle of the wheel road. brow: see mine_brow().
 Surface mine_ground(Surface base, vec3 p, vec3 n, float grade, float road, float brow) {
 	vec2 at = (p.xz - world_works_rect.xy) / world_works_rect.zw;

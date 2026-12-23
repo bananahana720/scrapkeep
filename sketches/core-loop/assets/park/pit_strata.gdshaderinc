@@ -8,11 +8,23 @@ vec4 masks = world_deposit_masks(p, field, 0.0);
 // both over the kink where a fall begins, here a few metres and there not at all.
 vec2 dragged = vec2(world_patch(p.xz * 0.19 + 5.0), world_patch(p.xz * 0.19 + 27.0)) - 0.5;
 dragged += 0.3 * (vec2(world_patch(p.xz * 0.87 + 1.0), world_patch(p.xz * 0.87 + 14.0)) - 0.5);
-float fall = world_deposit_at(p + vec3(dragged.x, 0.0, dragged.y) * 14.0).b;
-// Under a haul road that comes down to a fall they lead on in under its gravel.
+vec4 there = world_deposit_at(p + vec3(dragged.x, 0.0, dragged.y) * 14.0);
+float fall = there.b;
+// Under a haul road that comes down to a fall they lead on in under its gravel. Where one passes in front of the foot
+// they run out on to it.
 float brow = masks.r > 0.0 ? mine_brow(p, field.r) : 0.0;
-masks.r *= max(smoothstep(0.10, 0.24, fall), smoothstep(0.08, 0.45, brow));
-Surface loose = mine_ground(world_ground(p, face, masks, 0.0), p, face, fall, field.r, brow);
+float bed = masks.r;
+// A road that only passes by a fall has no rails to bring along from it.
+masks.r *= max(smoothstep(0.10, 0.24, fall) * (1.0 - smoothstep(3.0, 6.0, there.r - field.r) * (1.0 - smoothstep(0.05, 0.15, field.b))), smoothstep(0.08, 0.45, brow));
+vec2 run_out = mine_run_out(p, field);
+if (run_out.x < 10.0) {
+	brow = 0.0;
+	field.r = mix(run_out.x, field.r, smoothstep(6.5, 10.0, run_out.x));
+	float frayed = run_out.x + 2.4 * (world_patch(p.xz * 0.31 + 3.7) - 0.5) + 1.9 * (world_patch(p.xz * 1.1 + 9.0) - 0.5)
+			+ 1.3 * (world_patch(p.xz * 3.1 + 17.0) - 0.5);
+	masks.r = mix(bed, (1.0 - smoothstep(2.6, 6.8, frayed)) * run_out.y, smoothstep(0.0, 3.0, field.g));
+}
+Surface loose = mine_ground(quarry_ground(p, face, masks, field, 0.0), p, face, fall, field.r, brow);
 Surface cut = world_rock(p, face, 0.62, 0.0);
 float rock = 1.0 - smoothstep(0.47, 0.75, facet.y + 0.24 * (loose.occlusion - cut.occlusion));
 float copper = smoothstep(0.04, 0.23, color_map.g - color_map.r);
