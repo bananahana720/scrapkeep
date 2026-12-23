@@ -24,12 +24,13 @@ const JIB_TIP := Vector3(0.0, 3.1, -6.9)
 const TILT := 1.15
 const REEL := 0.5
 
-# What it wears and loses, one piece to a good ram: size and place on its own body.
+# What it wears and loses, one piece to a good ram: size and place on its own body. None reaches
+# past its solid base, or the ball would roll into it.
 const WEARS := [
-	{"size": Vector3(1.5, 1.1, 0.3), "at": Vector3(-1.9, -2.7, -1.9), "tint": Palette.BRASS},
-	{"size": Vector3(1.5, 1.1, 0.3), "at": Vector3(1.9, -2.7, -1.9), "tint": Palette.BRASS},
-	{"size": Vector3(1.5, 1.1, 0.3), "at": Vector3(-1.9, -2.7, 1.9), "tint": Palette.BRASS},
-	{"size": Vector3(1.5, 1.1, 0.3), "at": Vector3(1.9, -2.7, 1.9), "tint": Palette.BRASS},
+	{"size": Vector3(1.2, 1.1, 0.3), "at": Vector3(-1.25, -2.7, -1.8), "tint": Palette.BRASS},
+	{"size": Vector3(1.2, 1.1, 0.3), "at": Vector3(1.25, -2.7, -1.8), "tint": Palette.BRASS},
+	{"size": Vector3(1.2, 1.1, 0.3), "at": Vector3(-1.25, -2.7, 1.8), "tint": Palette.BRASS},
+	{"size": Vector3(1.2, 1.1, 0.3), "at": Vector3(1.25, -2.7, 1.8), "tint": Palette.BRASS},
 	{"size": Vector3(0.3, 1.8, 1.6), "at": Vector3(-1.3, -0.6, 0.0), "tint": Palette.SAND},
 	{"size": Vector3(0.3, 1.8, 1.6), "at": Vector3(1.3, -0.6, 0.0), "tint": Palette.SAND},
 	{"size": Vector3(1.6, 1.6, 0.3), "at": Vector3(0.0, 0.8, 1.4), "tint": Palette.SAND},

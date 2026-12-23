@@ -218,6 +218,10 @@ func pieces_left() -> int:
 	return _loose.size()
 
 
+func wears(piece: MeshInstance3D) -> bool:
+	return piece in _loose
+
+
 # The machine never goes white as a whole: a hit that counts shows by what comes off.
 func flash() -> void:
 	soa_dirty = true

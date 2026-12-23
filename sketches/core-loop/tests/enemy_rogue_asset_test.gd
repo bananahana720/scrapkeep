@@ -2,6 +2,11 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+const Rival := preload("res://src/combat/rival.gd")
+
+# What a rival wears over its body and loses piece by piece: each piece is drawn on its own.
+const WORN_DRAWS := 10
+const WORN_VERTICES := 1500
 
 # The three rogue GLBs (assets/models/rogues, PR #388) as the live game assembles them: each
 # spawn renders its sculpted body in the shared enemy budget with no primitive or stamp left,
@@ -53,6 +58,10 @@ func _site_size(kind: String) -> void:
 	var rig := rogue.visual_root().get_node("RogueBody") as Node3D
 	var shape := rogue.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D
 	var capsule := shape.shape as CapsuleShape3D
+	if rogue is Rival:
+		_stays_whole(rogue, kind, rig, shape)
+		rogue.free()
+		return
 	for site in [[20.0, 0.6], [44.0, 1.1]]:
 		rogue.set_lod_tier(Rogue.LodTier.MID)
 		var batch = game.find_child("HordeFarProxy_" + kind, true, false)
@@ -74,21 +83,39 @@ func _site_size(kind: String) -> void:
 	rogue.free()
 
 
+# A rival is one of a kind and never becomes part of the crowd: it shows its own body at every distance.
+func _stays_whole(rogue, kind: String, rig: Node3D, shape: CollisionShape3D) -> void:
+	for site in [[20.0, 0.6], [44.0, 1.1]]:
+		rogue.fit_site(site[0])
+		for tier in [Rogue.LodTier.MID, Rogue.LodTier.FAR, Rogue.LodTier.NEAR]:
+			rogue.set_lod_tier(tier)
+			_check(not rogue.is_proxy_rendered() and rig.is_visible_in_tree()
+				and is_equal_approx((shape.shape as CapsuleShape3D).radius, float(Rogue.ROWS[kind].radius) * float(site[1]))
+				and rig.global_basis.get_scale().is_equal_approx(Vector3.ONE * float(site[1])),
+				"%s shows its own body, fitted to the %d m site, in tier %d" % [kind, site[0], tier])
+
+
 func _assembly(rogue, kind: String) -> void:
 	var tris := 0
 	var vertices := 0
 	var draws := 0
+	var worn := [0, 0]
 	var primitive := false
 	for child in rogue.find_children("*", "MeshInstance3D", true, false):
 		var mi := child as MeshInstance3D
 		primitive = primitive or mi.mesh is PrimitiveMesh
+		if rogue is Rival and rogue.wears(mi):
+			worn[0] += 1
+			worn[1] += (mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			continue
 		for s in mi.mesh.get_surface_count():
 			var arrays := mi.mesh.surface_get_arrays(s)
 			vertices += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 			var indices = arrays[Mesh.ARRAY_INDEX]
 			tris += (indices.size() if indices != null else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 			draws += 1
-	print("%s live: %d T / %d V / %d D" % [kind, tris, vertices, draws])
+	print("%s live: %d T / %d V / %d D, and %d pieces worn with %d V" % [kind, tris, vertices, draws, worn[0], worn[1]])
+	_check(worn[0] <= WORN_DRAWS and worn[1] <= WORN_VERTICES, kind + " wears few and plain pieces")
 	_check(rogue._rig != null, kind + " loads its GLB")
 	_check(tris > 0 and tris <= 8800 and vertices <= 4900 and draws == 3, kind + " fits the shared enemy budget")
 	_check(not primitive and rogue.find_children("*", "Label3D", true, false).is_empty(),
