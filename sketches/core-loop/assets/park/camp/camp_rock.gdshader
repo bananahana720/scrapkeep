@@ -30,10 +30,10 @@ void fragment() {
 	rock.albedo *= rock_tint;
 	// Sand blown up from the ground beside it (COLOR.g, tools/camp_cliff_bake.gd), in tongues and never on steep rock.
 	float sand = COLOR.g * smoothstep(0.30, 0.62, (INV_VIEW_MATRIX * vec4(lie, 0.0)).y);
+	vec2 p = place.xz;
+	vec2 dx = dFdx(p);
+	vec2 dy = dFdy(p);
 	if (sand > 0.05) {
-		vec2 p = place.xz;
-		vec2 dx = dFdx(p);
-		vec2 dy = dFdy(p);
 		float wide = world_patch(p / 29.0);
 		float mid = world_patch(p / 5.7 + 4.1);
 		float ragged = 0.62 * world_patch(p * 0.43) + 0.30 * world_patch(p * 1.3) + 0.14 * world_patch(p * 4.7);

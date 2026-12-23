@@ -57,6 +57,7 @@ const CREW_LOOK_RADIUS := 18.0
 const PET_LOOK_RADIUS := 11.0
 const BOOST_REACT_SPEED := 18.0
 const REACT_RADIUS_M := 16.0
+const FAR_LAND_PART := 0.08
 const REACT_COOLDOWN_S := 2.0
 const QUIP_HOLD_S := 2.2
 const QUIP_PER_WORD_S := 0.28
@@ -670,9 +671,14 @@ func _read_in(path: String) -> void:
 	_read.append(load(path))
 
 
-# How much of Camp stands, 0 to 1.
+# How much of Camp stands, 0 to 1. The last part is the far land, which a worker unpacks.
 func how_built() -> float:
-	return 1.0 if built else 1.0 - float(_to_build.size()) / maxf(_pieces_of_it, 1.0)
+	return 1.0 if built else (1.0 - FAR_LAND_PART) * (1.0 - float(_to_build.size()) / maxf(_pieces_of_it, 1.0))
+
+
+# Every piece is up and only the worker is not done: asking again in the same frame brings nothing.
+func only_waits() -> bool:
+	return root != null and not built and _to_build.is_empty()
 
 
 func _furnish() -> void:

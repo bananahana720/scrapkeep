@@ -79,8 +79,8 @@ const DAYLIT_ARENAS := {"brindle": {"world": 1, "time": "noon", "over": {
 	"grade": {"top": Color("9cb2c8"), "horizon": Color("e6dfd2"), "recolor": 0.24, "highlight": 6.0,
 		"glow": Color("48443e"), "energy": 1.02},
 	"fog": {"color": Color("9ea0a0"), "density": 0.0014, "aerial_perspective": 0.36}, "fill_color": Color("8daac8")}}}
-# Last light. The sun is behind the east rim, so what falls on Camp is the evening sky: `sun` is that
-# sky's bright side, broad and blue. `last_sun` still burns on the top of the wall, see camp_light.gdshaderinc.
+# Last light. A low, warm sun comes in from the side, so everything in Camp has a bright side and a shaded one.
+# `last_sun` still burns on the top of the wall, see camp_light.gdshaderinc.
 const CAMP := {"name": "camp", "sky": "hdri", "background": Color("1d2f55"),
 	"ambient": Color("7688c2"), "energy": 0.58, "ground_fill": 0.12, "horizon_fill": 0.12, "exposure": 1.12, "saturation": 1.18, "contact_radius": 1.1,
 	"fog": {"color": Color("51689a"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0}, "fog_sky_affect": 0.1,
@@ -89,7 +89,8 @@ const CAMP := {"name": "camp", "sky": "hdri", "background": Color("1d2f55"),
 	"time": "dusk", "grade": {"top": Color("12245b"), "horizon": Color("ee8791"), "recolor": 0.76, "highlight": 1.6,
 		"glow": Color("b55231"), "energy": 0.48},
 	"last_sun": {"last_sun_way": Vector3(0.937, 0.070, -0.341), "last_sun_colour": Color("ffa06c"), "last_sun_energy": 0.8, "shade_y": 27.0}}
-# The title's picture was taken a little later the same evening: the sun has left the yard, only the wall's top burns.
+# The title's picture was taken a little later the same evening. The sun is behind the east rim, so what falls on
+# Camp is the evening sky: `sun` is that sky's bright side, broad and blue. Only the top of the wall still burns.
 const CAMP_TITLE := {"name": "camp", "sky": "hdri", "background": Color("1d2f55"),
 	"ambient": Color("7688c2"), "energy": 0.60, "ground_fill": 0.12, "horizon_fill": 0.12, "exposure": 1.12, "saturation": 1.18, "contact_radius": 1.1,
 	"fog": {"color": Color("51689a"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0}, "fog_sky_affect": 0.1,

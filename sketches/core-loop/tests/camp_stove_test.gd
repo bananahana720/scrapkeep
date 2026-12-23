@@ -17,7 +17,7 @@ func _initialize() -> void:
 
 
 # Lets time go by with the ball `far` away and says how wide the door stood at most and at least.
-func _wait(seconds: float, far: float, rate := 72, motion := true) -> Vector2:
+func _wait(seconds: float, far: float, rate := 60, motion := true) -> Vector2:
 	var span := Vector2(-INF, INF)
 	for i in ceili(seconds * rate):
 		_stove.step(1.0 / rate, i / float(rate), far, motion)
@@ -30,7 +30,7 @@ func _run() -> void:
 	root.add_child(door)
 	var glow := Decal.new()
 	root.add_child(glow)
-	for rate in [30, 72, 144]:
+	for rate in [60, 90, 120]:
 		_stove = Stove.new()
 		root.add_child(_stove)
 		_stove.setup(door, [glow] as Array[Decal])
