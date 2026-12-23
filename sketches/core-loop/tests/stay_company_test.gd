@@ -58,6 +58,11 @@ func _came(step: int) -> Array:
 	return get_nodes_in_group("enemy").filter(func(enemy): return String(enemy.get_meta("called_by", "")).begins_with("stay_%d#" % index))
 
 
+# Machines the place has called and that have not landed. The park sends its own all the time.
+func _on_the_way() -> bool:
+	return g.world.director.arrivals.any(func(arrival): return String(arrival.get("tag", "")).begins_with("stay_"))
+
+
 func _of(step: int) -> Dictionary:
 	return _groups().filter(func(group): return int(group.from_step) == step)[0]
 
@@ -163,7 +168,7 @@ func _waves() -> void:
 		await _hold(at, rate, 1.0, func(): return false)
 		for enemy in _came(1):
 			enemy.queue_free()
-		waits.append(await _hold(at, rate, 2.0 * EVERY_S, func(): return not g.world.director.arrivals.is_empty()))
+		waits.append(await _hold(at, rate, 2.0 * EVERY_S, func(): return _on_the_way()))
 	Engine.physics_ticks_per_second = hz
 	_of(1).every_s = every
 	t.check("the next wave comes after the row's time", waits.all(func(wait): return absf(wait - EVERY_S + 1.0) < 0.5), str(waits))
