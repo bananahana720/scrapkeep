@@ -393,8 +393,8 @@ func _spillway_tricks(home: Vector3) -> void:
 	flap._t = 0.0
 	flap._go_live()
 	player.state.tier = tier
-	_report("flap_ride", _combat.discovered.has("flap_ride") and flap.rides == 1 and flap.broken_by == "speed" and not fleet.holds.held(flap),
-		"a FAST ball rode a sluice flap, never held (rides %d, broken by %s)" % [flap.rides, flap.broken_by])
+	_report("flap_ride", _combat.discovered.has("flap_ride") and flap.rides == 1 and flap.flings == 0 and not fleet.holds.held(flap),
+		"a FAST ball rode a sluice flap, never held (rides %d)" % flap.rides)
 
 	fleet.holds.clear()
 	fleet.holds.immune_left = 0.0
@@ -414,10 +414,10 @@ func _spillway_tricks(home: Vector3) -> void:
 	boom._live(1.0 / 60.0)
 	player.state.tier = tier
 	var touched: int = boom.pops
-	_report("boom_pop", _combat.discovered.has("boom_pop") and touched >= 1 and boom.pinned == 0,
-		"a FAST ball in a boom tender's lane burst %d float(s), never pinned" % touched)
+	_report("boom_pop", _combat.discovered.has("boom_pop") and touched >= 1 and boom.struck == 0,
+		"a FAST ball in a boom tender's lane burst %d float(s), unhurt" % touched)
 	# The ball stands in at each float in turn, the pass a full FAST sweep down the lane makes;
-	# the lane, tier and SWEEP gates are the boom_pop row's above.
+	# the lane and tier gates are the boom_pop row's above.
 	for i in boom.FLOAT_OUT.size():
 		boom._bowl_through(boom.float_position(i))
 	_report("boom_strike", _combat.discovered.has("boom_strike") and boom.strikes == 1,

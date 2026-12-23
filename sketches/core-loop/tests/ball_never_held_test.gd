@@ -28,7 +28,7 @@ const KINDS := {
 	"catch_trap": {"beside": 10.0},
 	"swatter": {"beside": 5.0},
 }
-const FREE := ["pit_jaw", "hooker", "winch_drone", "anchor_crew", "mag_trapper"]
+const FREE := ["pit_jaw", "hooker", "winch_drone", "anchor_crew", "mag_trapper", "ramp_flipper", "boom_tender"]
 const SPEEDS := [0.0, 12.0, 25.0]
 const PASSING := [4.0, 8.0, 12.0, 25.0]
 const MIDDLE := Vector2(0.0, -40.0)

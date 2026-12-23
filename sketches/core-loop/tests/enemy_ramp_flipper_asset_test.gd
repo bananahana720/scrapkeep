@@ -4,8 +4,8 @@ extends SceneTree
 
 const Palette := preload("res://src/core/palette.gd")
 const GLB := "res://assets/models/world_one/enemy_ramp_flipper.glb"
-const BASE_CONSTS := {"PLATE_RADIUS": 3.6, "LEAD": .9, "TILT": .35, "FLING_UP": 30.0,
-	"FLING_SIDE": 22.0, "RIDE_UP": 9.0, "HP": 45.0}
+const BASE_CONSTS := {"PLATE_RADIUS": 3.6, "LEAD": .9, "TILT": .35, "FLING_UP": 12.0,
+	"FLING_SIDE": 11.0, "RIDE_UP": 9.0, "HP": 45.0}
 const BASE_VALUES := {"radius": .8, "half_height": 1.1, "weight": 1.2, "scrap_value": 4,
 	"warn_seconds": 1.0, "live_seconds": .4, "rest_seconds": 3.0, "attack_range": 26.0,
 	"walk_speed": 3.8, "keep_near": 9.0, "keep_far": 23.4, "first_rest": 1.5,

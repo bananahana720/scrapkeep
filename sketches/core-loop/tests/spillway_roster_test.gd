@@ -180,12 +180,11 @@ func _flap_live(tier: int) -> Node3D:
 
 func _flaps() -> void:
 	var fast := _flap_live(SpeedTier.FAST)
-	_t.eq("a FAST ball rides the flap and is never held", [fast.rides, fast.flings, fast.broken_by, _fleet.holds.held(fast)],
-		[1, 0, "speed", false])
+	_t.eq("a FAST ball rides the flap and is never held", [fast.rides, fast.flings, _fleet.holds.held(fast)], [1, 0, false])
 	_t.check("riding the flap discovers its codex entry", _combat.discovered.has("flap_ride"), str(_combat.discovered.keys()))
 	fast.queue_free()
-	var slow := _flap_live(SpeedTier.CRUISE)
-	_t.eq("a cruising ball is flung", [slow.rides, slow.flings, _fleet.holds.held(slow)], [0, 1, true])
+	var slow := _flap_live(SpeedTier.WALK)
+	_t.eq("a slow ball is thrown once and never held", [slow.rides, slow.flings, _fleet.holds.held(slow)], [0, 1, false])
 	_fleet.holds.clear()
 	slow.queue_free()
 
@@ -218,13 +217,13 @@ func _boom_live(tier: int) -> Node3D:
 
 
 func _boom() -> void:
-	var slow := _boom_live(SpeedTier.CRUISE)
-	_t.eq("a cruising ball in the lane is pinned", [slow.pinned, slow.pops, _fleet.holds.held(slow)], [1, 0, true])
+	var slow := _boom_live(SpeedTier.WALK)
+	_t.eq("a slow ball in the lane is struck once and never held", [slow.struck, slow.pops, _fleet.holds.held(slow)], [1, 0, false])
 	_fleet.holds.clear()
 	slow.queue_free()
 	var fast := _boom_live(SpeedTier.FAST)
-	_t.check("a FAST ball bursts the floats it touches and is never pinned",
-		fast.pops >= 1 and fast.pinned == 0 and not _fleet.holds.held(fast), "pops %d pinned %d" % [fast.pops, fast.pinned])
+	_t.check("a FAST ball bursts the floats it touches and is not struck",
+		fast.pops >= 1 and fast.struck == 0 and not _fleet.holds.held(fast), "pops %d struck %d" % [fast.pops, fast.struck])
 	_t.check("bursting a float discovers its codex entry", _combat.discovered.has("boom_pop"), str(_combat.discovered.keys()))
 	fast.queue_free()
 	var bowl := _boom_live(SpeedTier.FAST)

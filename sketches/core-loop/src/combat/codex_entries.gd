@@ -96,9 +96,9 @@ const ENTRIES := [
 	},
 	{
 		"id": "flap_ride", "name": "Ride the Flap",
-		"hint": "A sluice flap tips over what is slow. What is fast, it launches.",
-		"clue": "a ramp flipper's tilting flap + top speed, or a jump on the tilt",
-		"text": "Reach a sluice flap fast, or jump as it tilts, and it throws you up and forward along your own line instead of off it.",
+		"hint": "A sluice flap throws what stands. What rolls, it lifts.",
+		"clue": "a ramp flipper's raised flap + a ball at cruising speed, or a jump on the tilt",
+		"text": "A raised sluice flap is a ramp for a rolling ball. Come in fast and jump as it snaps, and it launches you.",
 	},
 	{
 		"id": "hook_out", "name": "Hook Out",
@@ -108,15 +108,15 @@ const ENTRIES := [
 	},
 	{
 		"id": "boom_pop", "name": "Bowl Through",
-		"hint": "A boom pins what is slow. What is fast goes through it.",
-		"clue": "a boom tender's sweep + top speed through its floats",
-		"text": "Cross a boom tender's sweep at top speed and every float you touch bursts and pays scrap; slower, and the boom pins you to its hull.",
+		"hint": "A boom that has come down lies there for the taking.",
+		"clue": "a boom tender's fallen boom + a roll through its floats",
+		"text": "Keep rolling and the boom misses and sticks in the ground. Every float you roll through then bursts and pays scrap.",
 	},
 	{
 		"id": "boom_strike", "name": "Strike",
 		"hint": "Five floats in a row, like pins.",
 		"clue": "a boom tender's fresh boom + all five floats in one pass",
-		"text": "Burst all five of a boom tender's floats in one sweep. The tug never refloats them.",
+		"text": "Roll up a stuck boom from its tip and burst all five floats on the way. The tug never refloats them.",
 	},
 	{
 		"id": "line_cut", "name": "Under the Cutter",

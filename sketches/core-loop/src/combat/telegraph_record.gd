@@ -102,7 +102,7 @@ const ROWS := {
 	"E33": {"kind": "gap_net", "pre_shoot": 1.0, "cooldown": 1.25, "radius": 0.6, "length": 14.0, "marker": "line", "band": "ray",
 		"recovery_before": 0.0, "reason": "A net that charges for 1.0 s and holds 3.5 s, then hangs slack for 2.0 s: cross in the slack or faster than it holds."},
 	"E40": {"kind": "boom_tender", "pre_shoot": 1.1, "cooldown": 3.25, "radius": 1.5, "length": 8.4, "marker": "line", "band": "ray",
-		"recovery_before": 0.0, "reason": "The lamps light out along the boom for 1.1 s, then it swings through the lane for 0.6 s: leave the lane, or bowl through it at FAST tier and pop the floats."},
+		"recovery_before": 0.0, "reason": "The lamps light out along the boom for 1.1 s, then it comes down along the lane and sticks: roll on, or roll back through it and pop the floats."},
 }
 
 const ACTIVE_SECONDS := {
@@ -135,7 +135,7 @@ const ACTIVE_SECONDS := {
 	"E31": 0.0,
 	"E32": 0.2,
 	"E33": 3.5,
-	"E40": 0.6,
+	"E40": 0.35,
 }
 
 const SPECIAL_WINDOWS := {
