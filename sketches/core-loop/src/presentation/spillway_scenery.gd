@@ -56,7 +56,10 @@ const LINER := preload("res://assets/park/spillway_chute_liner.tres")
 const CONDUIT := preload("res://assets/park/spillway_conduit.tres")
 const GALLERY := preload("res://assets/park/spillway_gallery.tres")
 const FOUNDRY := preload("res://assets/park/spillway_foundry.tres")
+const PAINTED_DECK := preload("res://assets/park/spillway_painted_deck.tres")
 const DECK := preload("res://assets/park/spillway_deck.tres")
+# Deck ramps whose take-off the paint marks (spillway_deck.gdshader lip_m).
+const MARKED_LIP := ["dam_apron_kicker"]
 const CANAL := preload("res://assets/park/canal_lining.tres")
 const POURED := preload("res://assets/park/poured_concrete.tres")
 # Recipes whose origin is the level ground they stand on, so their concrete gets a dirty, sanded foot.
@@ -74,6 +77,8 @@ const WATER_SURFACES := {
 const HIDDEN_DRAPE_MESHES := {
 	"dam_the_eye": ["dam_the_eye", "dam_the_eye_detail1", "dam_the_eye_detail2"],
 }
+# Detail shells that keep their authored vertex colours (e.g. timber ties and concrete rail bed on a sandstone ridge).
+const KEEP_DETAIL_PAINT := ["dam_incline_spine_detail1"]
 # The general enamel slot covers everything from canyon fins to ceramic flumes.
 const EXPOSED_FACES := {
 	"dam_domes_fin_east": SANDSTONE,
@@ -87,6 +92,7 @@ const EXPOSED_FACES := {
 	"dam_eye_fin_far": SANDSTONE,
 	"dam_eye_fin_west": SANDSTONE,
 	"dam_eye_mouth": SANDSTONE,
+	"dam_incline_spine": SANDSTONE,
 	"dam_eye_fall_spire_east": SANDSTONE,
 	"dam_eye_fall_spire_west": SANDSTONE,
 	"dam_the_eye": SANDSTONE,
@@ -133,10 +139,10 @@ const EXPOSED_FACES := {
 	"plate_kicker_18x4x10": DECK,
 	"plate_kicker_16x6x24": DECK,
 	"plate_kicker_8x3x20": DECK,
-	"dam_survey_gate_red": FOUNDRY,
-	"dam_survey_gate_blue": FOUNDRY,
-	"dam_pipeline_bridge": FOUNDRY,
-	"dam_crest_rail": FOUNDRY,
+	"dam_survey_gate_red": PAINTED_DECK,
+	"dam_survey_gate_blue": PAINTED_DECK,
+	"dam_pipeline_bridge": PAINTED_DECK,
+	"dam_crest_rail": PAINTED_DECK,
 	"gap_work_deck": CONDUIT,
 	"surge_pylon_28": POURED,
 	"surge_pylon_48": POURED,
@@ -177,8 +183,7 @@ const CROSSINGS := {
 const RELIEF := {
 	"landmark_dam": [
 		{"path": "res://assets/models/park/spillway_eye_shelves.glb", "feet": [Vector3(-29, 121, 148), Vector3(19, 121, 148)], "range_m": 310.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(60, 18, 530)],
-			"roof_feet": [Vector4(101.7, 21.4, 532, 19.9)], "range_m": 237.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(60, 18, 530)], "range_m": 237.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false, "bank": true},
@@ -739,6 +744,10 @@ static func _dress_park_row_node(row_node: Node) -> void:
 		if String(view.name) in hidden_meshes:
 			view.visible = false
 			continue
+		if String(view.name) in KEEP_DETAIL_PAINT:
+			# Match the parent drape's skin_lift so ties, rails and concrete edge stay above the rock skin.
+			view.position.y += 0.075
+			continue
 		var view_lower := String(view.name).to_lower()
 		for i in view.mesh.get_surface_count():
 			var active := view.get_surface_override_material(i)
@@ -747,7 +756,7 @@ static func _dress_park_row_node(row_node: Node) -> void:
 			if active == null:
 				continue
 			var slot := String(active.resource_name).to_lower()
-			if active == SANDSTONE or active == face or slot == "slickrock" or (face != null and slot == "enamel") or (face == FOUNDRY and slot == "steel"):
+			if active == SANDSTONE or active == face or slot == "slickrock" or (face != null and slot == "enamel") or ((face == FOUNDRY or face == PAINTED_DECK) and slot == "steel"):
 				var finish := SANDSTONE if slot == "slickrock" or active == SANDSTONE else face
 				view.set_surface_override_material(i, finish)
 				if finish == POURED and recipe in FOOTED:
@@ -761,6 +770,8 @@ static func _dress_park_row_node(row_node: Node) -> void:
 					view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				elif face == DECK:
 					view.set_instance_shader_parameter(&"half_m", maxf(1.0, view.mesh.get_aabb().size.x * 0.5))
+					if recipe in MARKED_LIP:
+						view.set_instance_shader_parameter(&"lip_m", view.mesh.get_aabb().end.z)
 				elif face == CHANNEL or face == LINER:
 					view.set_instance_shader_parameter(&"bank_m", maxf(3.0, view.mesh.get_aabb().size.x * 0.5 - 2.5))
 				continue
@@ -1447,8 +1458,14 @@ static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictiona
 				water.reflect_on(part)
 	if relief.has("feet"):
 		var kit := IndustrialKit.new()
+		var foot_width := 1.3
+		var foot_half := foot_width * 0.89 + 0.4
 		for foot: Vector3 in relief.feet:
-			kit.pier(foot, sites.height(Vector2(foot.x, foot.z)) - 1.0, 1.3)
+			var low := INF
+			for dx: float in [-foot_half, 0.0, foot_half]:
+				for dz: float in [-foot_half, 0.0, foot_half]:
+					low = minf(low, sites.height(Vector2(foot.x + dx, foot.z + dz)))
+			kit.pier(foot, low - 1.0, foot_width)
 		# These stand on a roof, whose height is the fourth number, and not on the ground under it.
 		for foot: Vector4 in relief.get("roof_feet", []):
 			kit.pier(Vector3(foot.x, foot.y, foot.z), foot.w - 0.2, 1.3)

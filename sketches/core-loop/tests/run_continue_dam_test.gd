@@ -49,7 +49,7 @@ func _run() -> void:
 	var lies: Vector3 = waiting.pickup.global_position
 	var taken_id: String = taken.given_id
 
-	var cages: Array = game.world.rescue.waiting()
+	var cages: Array = game.world.rescue.cages.filter(func(c) -> bool: return not c.spent)
 	_t.check("the Dam has a cage", not cages.is_empty())
 	var quest: String = cages[0].quest
 	game.world.rescue.complete(quest)

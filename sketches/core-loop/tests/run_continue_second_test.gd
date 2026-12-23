@@ -34,7 +34,7 @@ func _twice(ending: String) -> void:
 	_t.check("%s: a cache waits in the first run" % ending, site != null)
 	if site != null:
 		game.world.activities.carve_near(site.global_position, 0.5)
-	for cage in game.world.rescue.waiting():
+	for cage in game.world.rescue.cages:
 		game.world.rescue.complete(cage.quest)
 	game.flow.unseal()
 	await _c.ticks(3)
@@ -76,5 +76,5 @@ func _fresh(game, ending: String, who: String, first: String) -> void:
 	_t.eq(label + "has its own cogs", game.run.cogs, 7)
 	_t.check(label + "has no part or panel of the first", not "boost_coil" in game.run.parts and game.run.panels.is_empty(), "%s %s" % [game.run.parts, game.run.panels])
 	_t.eq(label + "has been given nothing", game.ctx.given.ids(), [])
-	_t.check(label + "finds every cage and cache shut", not game.world.rescue.waiting().is_empty() and game.world.activities.sites.all(func(s): return not s.done))
+	_t.check(label + "finds every cage and cache shut", not game.world.rescue.cages.is_empty() and game.world.rescue.cages.all(func(c): return not c.spent) and game.world.activities.sites.all(func(s): return not s.done))
 	_t.check(label + "has a Warden to beat", game.flow.sealed and is_instance_valid(game.flow.warden) and not game.flow.run_won and not game.flow.supper_due)

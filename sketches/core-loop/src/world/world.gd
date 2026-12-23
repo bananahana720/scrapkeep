@@ -25,9 +25,11 @@ const SurveyPosts := preload("res://src/world/survey_posts.gd")
 const GoalMast := preload("res://src/world/goal_mast.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
+const TickWatch := preload("res://src/world/tick_watch.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
+const CraftTurns := preload("res://src/core/craft_turns.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const Breach := preload("res://src/world/breach.gd")
 const EventFamilies := preload("res://src/world/events/families.gd")
@@ -49,6 +51,8 @@ const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Stoplogs := preload("res://src/world/stoplogs.gd")
 const SurgeTank := preload("res://src/world/surge_tank.gd")
 const KitDressing := preload("res://src/world/kit_dressing.gd")
+const StayPlace := preload("res://src/world/stay_place.gd")
+const WardenRelease := preload("res://src/world/warden_release.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
 const HungLine := preload("res://src/world/hung_line.gd")
 const WorkCrew := preload("res://src/world/work_crew.gd")
@@ -111,6 +115,7 @@ var survey_posts: Node3D
 var goal_mast: Node3D
 var bowl_approach: Node3D
 var beat_watch: BeatWatch
+var tick_watch: TickWatch
 var rescue
 var layer := ""
 var swap_log: Array[Dictionary] = []
@@ -138,6 +143,7 @@ const CLOCKS := "clocks"
 const ROGUE := "rogue"
 var _picks_opened := {}
 var _picks_waiting: Array[int] = []
+var _turn_checked := 0
 var _class_picks_owed := 0
 var _pressure := -1.0
 const BUILD_REFRESH := 1.0
@@ -210,6 +216,10 @@ func setup(ctx_ref, staged := false) -> void:
 		Threat.Painter.warm_during_menu(ctx.root)
 	else:
 		Threat.Painter.warm_up(ctx.root)
+	# The tick starts before the machines that work to it are built.
+	tick_watch = TickWatch.new()
+	ctx.root.add_child(tick_watch)
+	tick_watch.setup(ctx)
 	ctx.events.stage_entered.connect(_on_stage_entered)
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
 	ctx.events.reward_chosen.connect(_on_reward_chosen)
@@ -223,6 +233,7 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.events.run_started.connect(func(_class_id: String):
 		_picks_opened.clear()
 		_picks_waiting.clear()
+		_turn_checked = 0
 		_class_picks_owed = 0)
 	ctx.given.keep(HAULERS, func() -> Variant: return neutral_works.loot_paid() if is_instance_valid(neutral_works) else null)
 	ctx.given.keep(PIECES, func() -> Variant: return ctx.destructibles.paid() if is_instance_valid(ctx.get("destructibles")) else null)
@@ -249,6 +260,7 @@ func setup(ctx_ref, staged := false) -> void:
 	beat_watch = BeatWatch.new()
 	ctx.root.add_child(beat_watch)
 	beat_watch.setup(ctx)
+	tick_watch.beats = beat_watch
 	ctx.events.stage_entered.connect(_build_trail)
 	activities.sluice_opened.connect(func(row_id: String):
 		if events != null:
@@ -626,13 +638,18 @@ func _host_park_works(map) -> void:
 	_release_park_works()
 	if not "park" in map:
 		return
-	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing]:
+	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease]:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
 			var work: Node3D = kind.new()
 			add_child(work)
 			work.setup(ctx, row, ParkTerrain.draw_regions)
 			_park_works.append(work)
+
+
+# A stay row can own an event: its first step starts it, and a later one pushes the start back while it still can.
+func reach_event_step(id: String, step: int) -> bool:
+	return events.trigger_event(id) if step == 1 else events.hold_back(id)
 
 
 func _release_park_works() -> void:
@@ -1063,6 +1080,22 @@ func _on_neutral_player_hit(amount: float, push: Vector3, source: String) -> voi
 		ctx.player.shove(push)
 
 
+func warden_release() -> WardenRelease:
+	for work in _park_works:
+		if work is WardenRelease:
+			return work
+	return null
+
+
+# True while this park's Warden still sleeps because jobs are open (warden_release.gd). A park without jobs: false.
+func warden_asleep() -> bool:
+	return ctx.flow.warden_held() and warden_release() != null and not warden_release().is_awake()
+
+
+func valve_open(id: String) -> bool:
+	return contraptions.has(ctx.run.stage) and contraptions[ctx.run.stage].valve_open(id)
+
+
 static func _destructible_rows(map) -> Array:
 	if "park" in map and (map.park as Dictionary).has("destructible_rows"):
 		return map.park["destructible_rows"]
@@ -1109,6 +1142,7 @@ func _physics_process(delta: float) -> void:
 	if ctx == null or events == null or not ctx.flow.in_stage():
 		return
 	var player = ctx.player
+	offer_turn()
 	_deliver_waiting_picks()
 	_deliver_class_picks()
 	if _vault_pending:
@@ -1583,6 +1617,8 @@ func _step_director(delta: float) -> void:
 			enemy = ctx.spawner.spawn_enemy(kind_name, point, affix, perch, hp_mult)
 		if enemy != null:
 			enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
+			if spawn.has("tag"):
+				enemy.set_meta("called_by", spawn["tag"])
 			if spawn.has("home"):
 				var hid := String(spawn["home"])
 				track_home_enemy(enemy, hid)
@@ -1763,8 +1799,34 @@ func _first_of_world(stage: int) -> bool:
 	return stage <= 1 or ctx.stages.world_of(stage - 1) != ctx.stages.world_of(stage)
 
 
+# The turn of the craft: one choice when the pilot first rolls in the world behind a fallen boss.
+func offer_turn() -> void:
+	if _turn_checked == ctx.run.stage or not _pick_calm() or WhyCallout.warden_fight_live(ctx.flow):
+		return
+	_turn_checked = ctx.run.stage
+	var tree = ctx.player.tree if "tree" in ctx.player else null
+	if tree == null:
+		return
+	tree.open_turns(ctx.stages.world_of(ctx.run.stage))
+	if not turn_park():
+		_on_class_rise(ctx.run.heft_class(), 0.0)
+
+
+# The last turn is chosen at the door of the last fight. Whoever owns that door calls this.
+func offer_last_turn() -> bool:
+	var tree = ctx.player.tree if "tree" in ctx.player else null
+	return tree != null and tree.open_turns(ctx.stages.world_of(ctx.run.stage), true)
+
+
+# In the park a turn opens, it is the only choice. Every other card waits one park.
+func turn_park() -> bool:
+	var world: int = ctx.stages.world_of(ctx.run.stage)
+	var id: String = ctx.run.class_id()
+	return _first_of_world(ctx.run.stage) and CraftTurns.due(id, world) > CraftTurns.due(id, world - 1)
+
+
 func _on_class_rise(heft_class: int, _heft: float) -> void:
-	if not ctx.stages.PICK_ON_CLASS_UP or heft_class <= ctx.run.class_rewarded:
+	if not ctx.stages.PICK_ON_CLASS_UP or heft_class <= ctx.run.class_rewarded or turn_park():
 		return
 	_class_picks_owed += heft_class - ctx.run.class_rewarded
 	ctx.run.class_rewarded = heft_class

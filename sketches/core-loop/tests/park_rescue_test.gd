@@ -5,6 +5,8 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
+const SiteMarkers := preload("res://src/presentation/site_markers.gd")
+const T := preload("res://tests/support/t.gd")
 
 # The park table rescues Rivet and Kest (KD7 makes it the launch default): park_dam and park_pit
 # pass the schema with their rescue_rows, stage 1 (park_dam) stands Rivet's cage and stage 3
@@ -15,6 +17,7 @@ const RescueSites := preload("res://src/world/rescue_site.gd")
 # from, and Sable rolling in along that bench at cruise speed and slamming the skip frees Kest without
 # mounting a face. Either rescue fires its quest and unlocks its pilot. Every wait is counted in
 # physics frames; none reads the wall clock.
+# PLANT --plant-loud-cage -> [no marker gives it away], a cage that does not know it is a quiet one
 
 const HOLD_FRAMES := 60
 const ROLL_IN := 15.0
@@ -34,7 +37,7 @@ const CAGES := [
 	{"stage": 3, "map": "park_pit", "id": "kest_cage", "quest": "dig", "pilot": "demolitions_caster", "by": "counterweight"},
 ]
 
-var _t := preload("res://tests/support/t.gd").new("park_rescue_test")
+var _t := T.new("park_rescue_test")
 var _game
 var _source := Intent.Scripted.new()
 var _rescued: Array = []
@@ -182,6 +185,10 @@ func _run() -> void:
 				not _game.world.interact.devices.has(cage) and _game.world.rescue.waiting().is_empty())
 		else:
 			_t.check("%s's cage is a registered ally device" % label, _game.world.interact.devices.has(cage) and cage.family == "ally")
+			if T.plant_active("--plant-loud-cage"):
+				cage.quiet = false
+			var marks := SiteMarkers.sites(_game.world, null, _game.ctx.terrain).filter(func(m: Dictionary) -> bool: return m["kind"] == "cage")
+			_t.check("%s's cage waits for its machine, and no marker gives it away" % label, cage.asleep() and marks.is_empty() and _game.world.rescue.waiting().is_empty(), str(marks))
 		var pilot = ClassDef.by_id(row["pilot"])
 		_t.check("%s starts locked" % row["pilot"], not profile.has_pilot(row["pilot"]) and not _game.pilot_unlocked(pilot))
 
