@@ -846,12 +846,18 @@ func _show_lore() -> void:
 
 # Unlock notes are never read while rolling: they wait for the title or Camp. Where a run has just ended the notes'
 # key opens that run's page, so no note offers it there.
-func _notes_time() -> bool:
+# An unlock card takes no key: it comes between runs, the page at the end of one among them.
+func _cards_time() -> bool:
 	var flow = game.flow
-	if flow != null and game.notes_blocked():
+	if flow != null and game.cards_blocked():
 		return false
 	return flow == null or not (flow.in_play() or flow.state_name() == "victory") \
 		and not (game.screens != null and game.screens.ending_open())
+
+
+# The field note's pill asks for a key, and the end page answers only its own.
+func _notes_time() -> bool:
+	return _cards_time() and (game.flow == null or game.flow.state_name() != "summary")
 
 
 func _reading() -> bool:
@@ -1161,7 +1167,7 @@ func clear_toasts() -> void:
 
 
 func _step_ach(delta: float) -> void:
-	if not _notes_time():
+	if not _cards_time():
 		if not _ach_entry.is_empty():
 			_yield_card()
 		return
