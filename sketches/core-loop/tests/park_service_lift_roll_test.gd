@@ -1,7 +1,7 @@
 extends "res://tests/park_hollow_lift_roll_test.gd"
 # smoke: timeout=900s
 
-# The dam's service_lift stays down until a ball rests on it (contraptions.gd WEIGHED_LIFTS). A ball that rolls across goes
+# The dam's service_lift stays down until a ball rests on it (contraptions.gd WEIGHED_LIFT). A ball that rolls across goes
 # on as over ground; a ball that rests goes up, gets off, and the plate comes down only when nobody is at it, level again.
 # park_hollow_lift_roll_test.gd has the game set-up and the readers. park_tipple_lift_roll_test.gd and
 # park_great_room_lift_roll_test.gd read the other two.
@@ -93,6 +93,16 @@ func _cross(dir: Vector3, speed: float, steer := {}) -> Dictionary:
 			break
 	source.hold = {}
 	return out
+
+
+# The floor the lift stands in. Looking down from the sky finds the rock over a cave.
+func _ground(at: Vector3) -> float:
+	var y: float = lift.global_position.y if box.is_empty() else (box["home"] as Vector3).y
+	var space := game.player.body().get_world_3d().direct_space_state as PhysicsDirectSpaceState3D
+	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, y + 6.0, at.z), Vector3(at.x, y - 30.0, at.z))
+	q.exclude = exclude
+	var hit := space.intersect_ray(q)
+	return at.y if hit.is_empty() else float(hit.position.y)
 
 
 # A fresh lift. The cycle is a new object after a reset.

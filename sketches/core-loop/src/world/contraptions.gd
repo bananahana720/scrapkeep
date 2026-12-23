@@ -313,9 +313,9 @@ const PLATE_SPEED := 56.0
 const LIFT_SIDES := 32
 const LIFT_PLATE_FLOOR := -0.5
 const LIFT_REST_SINK := 0.45
-# A lift of these recipes stays down until a ball has rested on its plate: rest_s on it, slower than slow_mps over the
-# ground. A ball that rolls across never raises it. A row with "waits" is thrown by a ride instead.
-const WEIGHED_LIFTS := {"lift_platform": {"slow_mps": 4.0, "rest_s": 0.6}}
+# A lift stays down until a ball has rested on its plate: rest_s on it, slower than slow_mps over the ground. A ball
+# that rolls across never raises it. A row with "waits" is thrown by a ride instead, and a "clocked" row rises by itself.
+const WEIGHED_LIFT := {"slow_mps": 4.0, "rest_s": 0.6}
 # The plate drawn this much lower under a ball; its collider stays put.
 const LIFT_GIVE := 0.04
 const LIFT_GIVE_MPS := 0.4
@@ -660,7 +660,7 @@ static func _lift_cycle(spec: Dictionary) -> SteamCycle:
 
 
 static func _weighing(spec: Dictionary) -> Dictionary:
-	return {} if spec.get("waits", false) else WEIGHED_LIFTS.get(_recipe_of(spec), {})
+	return {} if spec.get("waits", false) or spec.get("clocked", false) else WEIGHED_LIFT
 
 
 func _reset_built_item(kind: String, d: Dictionary) -> void:
