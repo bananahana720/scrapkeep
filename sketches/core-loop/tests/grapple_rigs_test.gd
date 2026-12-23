@@ -27,6 +27,15 @@ var _dt := 1.0 / Engine.physics_ticks_per_second
 var t := T.new("grapple_rigs_test")
 
 
+class ErrorLog extends Logger:
+	var errors: Array[String] = []
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String,
+			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type != Logger.ERROR_TYPE_WARNING:
+			errors.append(code + rationale)
+
+
 class SocketRows extends Node3D:
 	func park_rows(_stage: int) -> Node:
 		return self
@@ -93,6 +102,7 @@ func _run() -> void:
 	_check_real_player_ball_snapshot()
 	await _check_socket_target()
 	await _check_parks()
+	_check_teardown()
 	_check_fittings()
 	for rate in [60, 90, 120]:
 		_check_cast(rate)
@@ -192,6 +202,58 @@ func _check_parks() -> void:
 	sockets.free()
 	rows.free()
 	events.free()
+
+
+# Whatever leaves the rows while the sockets listen, a mount or a plain Node, raises no error and leaves no signal.
+func _check_teardown() -> void:
+	var rows := SocketRows.new()
+	root.add_child(rows)
+	var sockets := GrappleSockets.new()
+	root.add_child(sockets)
+	var events := GameEvents.new()
+	sockets.setup(rows, events)
+	events.stage_entered.emit(1, false)
+	var stub := StubPlayer.new()
+	stub.setup_class(_class_by_id("runner_gunner"))
+	stub.kit.aim = Augments.no_aim()
+	var log := ErrorLog.new()
+	OS.add_logger(log)
+	for stepped in [false, true]:
+		var mounts: Array[Node] = [Node3D.new(), _post_mount(), _post_mount(), Node.new()]
+		for mount in mounts:
+			rows.add_child(mount)
+		if stepped:
+			sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+		for mount in mounts:
+			mount.free()
+		sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+		var when := "after a step" if stepped else "before the first step"
+		t.eq("mounts freed %s raise no error" % when, log.errors, [])
+		var signals := sockets.get_node_or_null("PerchSignals") as MultiMeshInstance3D
+		t.check("mounts freed %s leave no signal behind" % when, signals == null or signals.multimesh.visible_instance_count == 0)
+	OS.remove_logger(log)
+	rows.add_child(_post_mount())
+	sockets.step(0.2, stub.grapple_rig_state(), stub.grapple_range(), Vector3.INF, false)
+	var lit := sockets.get_node_or_null("PerchSignals") as MultiMeshInstance3D
+	t.check("a post that stands still gets its signal", lit != null and lit.multimesh.visible_instance_count == 1)
+	stub.free()
+	sockets.free()
+	rows.free()
+	events.free()
+
+
+func _post_mount() -> Node3D:
+	var mount := Node3D.new()
+	mount.set_meta("anchor_posts", true)
+	var posts := MultiMeshInstance3D.new()
+	posts.name = "Posts"
+	posts.multimesh = MultiMesh.new()
+	posts.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	posts.multimesh.mesh = BoxMesh.new()
+	posts.multimesh.instance_count = 1
+	posts.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+	mount.add_child(posts)
+	return mount
 
 
 func _check_fittings() -> void:
