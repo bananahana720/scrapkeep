@@ -13,7 +13,10 @@ const CRUISE_TIER := 1
 var ctx
 var punch_override := -1.0
 var strikes: Array[Dictionary] = []
+# Combat's name for the blow being told; these blows have none of their own, so it stays empty.
+var last_impact := {}
 var spawned: Array[Node3D] = []
+var _pending := {}
 
 
 class Marker:
@@ -87,12 +90,18 @@ func strike(enemy: Node3D, kind: String, force: float, part := "") -> void:
 		return
 	var result := resolve(enemy, kind, force, part)
 	strikes.append({"enemy": enemy, "kind": kind, "force": force, "result": result})
+	_pending = {"enemy": enemy, "result": result}
 	ctx.events.enemy_struck.emit(enemy, kind, force)
 	if not result["full"]:
 		ctx.events.strike_deflected.emit(enemy, kind, result["punch"], result["plating"])
+	_pending = {}
 	if enemy.has_method("on_struck"):
 		enemy.on_struck(kind, result["part"], result)
 	enemy.take_damage(result["dealt"])
+
+
+func pending_strike_result(enemy: Node3D) -> Dictionary:
+	return _pending.result if _pending.get("enemy") == enemy else {}
 
 
 func punch_now() -> float:
