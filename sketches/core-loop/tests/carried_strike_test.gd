@@ -410,6 +410,9 @@ func _path() -> void:
 	var original := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
+		# As in _hardware: after a slow frame the first ball would fall for some ticks at the old step.
+		while not is_equal_approx(root.get_physics_process_delta_time(), 1.0 / hz):
+			await physics_frame
 		var valid_fuse := true
 		var path := PackedVector3Array()
 		var worst := 0.0
