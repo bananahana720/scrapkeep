@@ -34,8 +34,9 @@ const STONES := [
 ]
 # Thrown out of an open floor the stones are pieces of that floor: its colour, this much darker inside.
 const FRESH_BREAK := {"mid": 0.28, "dark": 0.42, "slag": 0.56}
-# Dust in the air catches the sun: a cloud in the exact colour of the floor under it cannot be seen.
-const DUST_LIT := 0.7
+# Dust keeps the hue of its floor. In the sun it is as bright as it gets, or nobody sees it over that same floor.
+# Under rock there is no sun: this many times the floor's own brightness, more looks like cotton wool in the dark.
+const DUST_UNDER_ROCK := 1.15
 # How far a corner of a stone may stand out over its radius, see _stone_mesh.
 const STONE_REACH := 1.18
 const GRIT := 24
@@ -97,8 +98,9 @@ func begin(at: Vector3, radius: float, warn_s: float, roof_y: float, ground: Cal
 		many.custom_aabb = AABB(at + Vector3(-radius, -3.0, -radius), Vector3(radius * 2.0, _from_y - at.y + 5.0, radius * 2.0))
 	for i in _stones.size():
 		_stones[i].material_override = _rock_material(STONES[i].rock) if _under_rock else _soil_material(dust.darkened(FRESH_BREAK[STONES[i].rock]))
+	var haze := Color.from_hsv(dust.h, dust.s, minf(dust.v * DUST_UNDER_ROCK, 1.0) if _under_rock else 1.0)
 	for cloud in _dust:
-		cloud.set_instance_shader_parameter("cloud_tint", dust.lightened(DUST_LIT))
+		cloud.set_instance_shader_parameter("cloud_tint", haze)
 	_starts = starts
 	_age = 0.0
 	_busy = true
@@ -290,7 +292,7 @@ func _pose_dust(after: float) -> void:
 	for i in CLOUDS:
 		var dice := _dice(i)
 		_cloud(_dust[SEEPS + i], after / lerpf(1.1, AFTER_S - 0.05, dice.x),
-				TAU * (float(i) + 0.5 * dice.y) / float(CLOUDS), _radius * 0.36, _radius * 0.4, Vector2(lerpf(1.3, 1.9, dice.y), DUST_TOP_M * lerpf(0.4, 0.5, dice.z)), 1.2)
+				TAU * (float(i) + 0.5 * dice.y) / float(CLOUDS), _radius * 0.36, _radius * 0.4, Vector2(lerpf(1.8, 2.5, dice.y), DUST_TOP_M * lerpf(0.4, 0.5, dice.z)), 1.2)
 
 
 # `share` of its life, from 0 to 1. Still dust keeps its place, its size and its swirl, and only fades.
