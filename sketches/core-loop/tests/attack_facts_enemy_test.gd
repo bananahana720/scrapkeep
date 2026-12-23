@@ -24,14 +24,15 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 # - Nothing about the attacks changes: TIMELINE below is captured from base 1c2f777 (md5 of the text), where
 #   the same scenario ran with no facts. Wave 37 unit D2 runs chasers at 9 m/s on the dam, and wave 39 holds a
 #   chaser at Chaser.SPEED for its first ENTRY_GRACE_S alive (the pocket entry stays safe), so in its 13 chase
-#   ticks the stage 0 chaser runs at base pace again and the timeline equals base's.
+#   ticks the stage 0 chaser runs at base pace again and the timeline equals base's. Since then a chaser goes
+#   down on its haunches for Chaser's 0.3 s before its wind-up, and TIMELINE holds that crouch.
 
 const TICK_LIMIT := 480
 const OFFSET := Vector3(8.0, 0.0, 0.0)
 const FRACTIONS := [0.25, 0.5, 0.95]
 const TIMELINE_STAGES := [0, 1, 2, 3, 4, 5, 6]
 const LAST_STAGE := 7
-const TIMELINE_GOLDEN := "31b06bf983e69dd05bff824779147fe1"
+const TIMELINE_GOLDEN := "ad13400dd4396916de81f990e5d73642"
 
 var _game
 var _ctx
