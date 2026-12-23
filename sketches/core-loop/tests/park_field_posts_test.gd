@@ -8,7 +8,8 @@ extends SceneTree
 # (b) every dropped post has a kept post within ANCHOR_POST_M, so the ground it covered stays covered;
 # (c) a field's own posts are untouched: its kept posts are anchor_posts' own, in order, and every one-post field (an
 #     authored anchor such as crown tarn_west_gap_anchor) keeps its post;
-# (d) the drops are pinned per park, and a field planted over another drops its post (the positive control);
+# (d) no park plants two fields over the same ground: nothing is dropped in any of them, and a second field planted beside
+#     a post drops its own (the positive control, in the two parks whose posts are single authored rows);
 # (e) the perch tops are the kept posts: every PerchPoints.derive top stands on one.
 # Evidence limit: placement data only; the look is the clip audit's stills.
 
@@ -17,8 +18,8 @@ const PerchPoints := preload("res://src/world/perch_points.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PARKS := ["dam", "flume", "pit", "sinkhole", "islands", "crown"]
-# Posts dropped per park (counted by this test, printed below). The dam has no overlapping fields.
-const DROPPED := {"dam": 0, "flume": 0, "pit": 0, "sinkhole": 0, "islands": 211, "crown": 0}
+# Parks whose posts are single authored rows, to hook and to stand on.
+const AUTHORED := ["islands", "crown"]
 
 var _t := T.new("park_field_posts_test")
 
@@ -33,8 +34,9 @@ func _park(name: String) -> Dictionary:
 
 func _planted_drops(park: Dictionary) -> int:
 	var twice: Dictionary = park.duplicate(true)
+	var open := ParkRecipes.clear_zones(park)
 	for row: Dictionary in park["park_rows"]:
-		if ParkRecipes.is_anchor_field(row):
+		if ParkRecipes.is_anchor_field(row) and not ParkRecipes.anchor_posts(row, open).is_empty():
 			var twin: Dictionary = row.duplicate(true)
 			twin["id"] = "planted_twin"
 			twin["at"][0] = float(twin["at"][0]) + 2.0
@@ -97,10 +99,10 @@ func _run() -> void:
 		_t.check("(c) %s: kept posts are each field's own, in order" % name, own_ok)
 		_t.eq("(c) %s: one-post fields that lose their post" % name, lost_single, 0)
 		print("park_field_posts_test: %s keeps %d posts, drops %d" % [name, points.size(), dropped.size()])
-		_t.eq("(d) %s posts dropped" % name, dropped.size(), int(DROPPED[name]))
-		if name == "crown":
-			_t.check("the crown has posts to hook and to stand on", points.size() >= 6, str(points.size()))
-			_t.eq("(d) planted: a second field beside a post drops its own", _planted_drops(park), 1)
+		_t.eq("(d) %s plants no two fields over the same ground: posts dropped" % name, dropped.size(), 0)
+		if AUTHORED.has(name):
+			_t.check("%s has posts to hook and to stand on" % name, points.size() >= 6, str(points.size()))
+			_t.eq("(d) %s, planted: a second field beside a post drops its own" % name, _planted_drops(park), 1)
 			var flat := func(_x: float, _z: float) -> float: return 0.0
 			var tops := PerchPoints.derive(park, flat)
 			var stray := 0
@@ -111,5 +113,5 @@ func _run() -> void:
 						on_kept = true
 						break
 				stray += 0 if on_kept else 1
-			_t.check("(e) crown perch tops stand on kept posts only (%d tops, %d kept posts)" % [tops.size(), points.size()], stray == 0 and tops.size() <= points.size(), "%d tops off the kept posts" % stray)
+			_t.check("(e) %s perch tops stand on kept posts only (%d tops, %d kept posts)" % [name, tops.size(), points.size()], stray == 0 and tops.size() <= points.size(), "%d tops off the kept posts" % stray)
 	quit(_t.verdict())
