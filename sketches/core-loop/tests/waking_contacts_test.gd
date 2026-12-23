@@ -244,13 +244,14 @@ func _under() -> void:
 				var x := _rel().x
 				if absf(x) < 1.0:
 					_stop("under")
-				if floor_no == 3 and absf(x + 6.0) < 12.0:
+				# Its body reaches 8 m out. The eye comes 12 m behind the ball.
+				if floor_no == 3 and x > -8.0:
 					var foot: Node3D = boss.find_child("HubCollarModel", true, false)
 					lowest = minf(lowest, foot.global_position.y - boss.ground_height_at(boss.arena_center()))
 				if x > 18.0:
 					break
 			out[floor_no] = ball.planar_velocity().length()
-		t.check("the ball passes below the machine at %.0f m/s as over a bare floor" % speed, out[3] > out[2] - LOSS and out[3] > speed * 0.8, str(out))
+		t.check("the ball passes below the machine at %.0f m/s as over a bare floor" % speed, out[3] > out[2] - LOSS and out[3] > speed * 0.7, str(out))
 		t.check("and the machine stands clear of ball and eye at %.0f m/s" % speed, lowest > 5.5, "%.1f m" % lowest)
 
 

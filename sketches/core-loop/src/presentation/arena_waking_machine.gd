@@ -17,6 +17,10 @@ const ASIDE := 0.42
 const COME_SECONDS := 1.6
 const STAND_UP := 8.0
 const EYE_BEHIND := 12.0
+# It sees a ball coming this long before, gets up in that time and sits down a little slower.
+const GET_UP := 0.45
+const SIT_DOWN := 0.7
+const BELOW := Vector2(8.5, 10.0)
 const MODELS := "res://assets/models/bosses/"
 const MODEL_STEMS := [
 	"waking_eye_head",
@@ -49,6 +53,9 @@ var _lens: StandardMaterial3D
 var _glass: StandardMaterial3D
 var _head := Node3D.new()
 var _rubble: Node3D
+var _rise := 0.0
+var _rises := false
+var _ball_was := Vector2.INF
 var _rotor := Node3D.new()
 var _eyelid: Node3D
 var _pupil: Node3D
@@ -404,7 +411,7 @@ func work(f: Floors, floor_y: float, gaze := Vector3.FORWARD) -> void:
 		# are in the picture and no leaf is behind it.
 		_head.position = _ahead(f.ball_at, gaze, 32.0, 2.4) + Vector3.UP * (7.6 + sin(t * 1.4) * 0.3)
 	elif k == 3:
-		var up := out_of_the_way(f.ball_at, gaze)
+		var up := _out_of_the_way(f.ball_at, gaze)
 		_hub.position.y = up
 		if _rubble != null:
 			_rubble.position.y = -1.3 * up
@@ -441,11 +448,18 @@ func work(f: Floors, floor_y: float, gaze := Vector3.FORWARD) -> void:
 
 # On the third floor it stands in the middle, where balls roll. It never stops one: it gets up while
 # the ball, or the eye behind it, passes below, as it lifts its jaws on the first floor.
-static func out_of_the_way(ball: Vector3, gaze: Vector3) -> float:
+func _out_of_the_way(ball: Vector3, gaze: Vector3) -> float:
+	var dt := get_physics_process_delta_time()
 	var flat := Vector2(ball.x, ball.z)
+	var travel := (flat - _ball_was) / dt if _ball_was.is_finite() and flat.distance_to(_ball_was) < 2.0 else Vector2.ZERO
+	_ball_was = flat
 	var eye := flat - Vector2(gaze.x, gaze.z).normalized() * EYE_BEHIND
-	var near := Geometry2D.get_closest_point_to_segment(Vector2.ZERO, flat, eye).length()
-	return STAND_UP * (1.0 - smoothstep(8.0, 17.0, near))
+	var near := INF
+	for end: Vector2 in [eye, flat + travel * GET_UP]:
+		near = minf(near, Geometry2D.get_closest_point_to_segment(Vector2.ZERO, flat, end).length())
+	_rises = near < (BELOW.y if _rises else BELOW.x)
+	_rise = move_toward(_rise, float(_rises), dt / (GET_UP if _rises else SIT_DOWN))
+	return STAND_UP * smoothstep(0.0, 1.0, _rise)
 
 
 # It sleeps until somebody cracks its floor, blinks through the rest of the first one
