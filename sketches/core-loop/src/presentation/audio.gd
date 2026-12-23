@@ -304,6 +304,7 @@ var _summary_due := -1
 var _grid_key := ""
 var _warm_grid_pending: Array[String] = []
 var _hum_voice := -1
+var _hum_lane: AudioStreamPlaybackPolyphonic
 var _gates := {}
 var _fired_this_run := {}
 var _notes: Array = []
@@ -864,6 +865,7 @@ func _exit_tree() -> void:
 	_spatial_roomed.clear()
 	_last_spatial_handle.clear()
 	_sfx = null
+	_hum_lane = null
 	_lanes.clear()
 	_sfx_budget.clear()
 	music_dsp.reset()
@@ -1020,21 +1022,44 @@ func tend_fight_mix() -> void:
 	_fight_mix_set = name
 	var row := fight_mix()
 	_set_compressor(AudioServer.get_bus_effect(AudioServer.get_bus_index("Master"), 0) as AudioEffectCompressor, row["master_comp"])
-	var rest: Dictionary = row.get("rest", {})
 	var bus := AudioServer.get_bus_index(MixRows.REST_BUS)
-	AudioServer.set_bus_volume_db(bus, float(rest.get("db", 0.0)))
 	for i in AudioServer.get_bus_effect_count(bus):
-		AudioServer.set_bus_effect_enabled(bus, i, not rest.is_empty())
+		AudioServer.set_bus_effect_enabled(bus, i, row.has("rest"))
+	if row.has("rest"):
+		var pressed := AudioServer.get_bus_effect(bus, 2) as AudioEffectCompressor
+		_set_compressor(pressed, row["rest"]["warn_comp"])
+		pressed.sidechain = MixRows.LANES["warn"]["bus"]
+	_thin_rest_lane()
+
+
+# 0 while small effects play as they are, 1 in the middle of a fight.
+var _fight_room := 0.0
+
+
+## Lets the small effects step back as a fight begins, and come forward again after it.
+func tend_fight_room(state: String, delta: float) -> void:
+	var rest: Dictionary = fight_mix().get("rest", {})
+	if rest.is_empty():
+		return
+	var fight := state in MixRows.FIGHT_STATES
+	var next := move_toward(_fight_room, 1.0 if fight else 0.0, delta / float(rest["in_s" if fight else "out_s"]))
+	if next != _fight_room:
+		_fight_room = next
+		_thin_rest_lane()
+
+
+func _thin_rest_lane() -> void:
+	var rest: Dictionary = fight_mix().get("rest", {})
+	var bus := AudioServer.get_bus_index(MixRows.REST_BUS)
+	AudioServer.set_bus_volume_db(bus, float(rest.get("db", 0.0)) * _fight_room)
 	if rest.is_empty():
 		return
 	for i in 2:
 		var shelf := AudioServer.get_bus_effect(bus, i) as AudioEffectFilter
 		var side: Dictionary = rest[["low", "high"][i]]
 		shelf.cutoff_hz = float(side["hz"])
-		shelf.gain = MusicDsp.shelf_gain(float(side["db"]))
-	var pressed := AudioServer.get_bus_effect(bus, 2) as AudioEffectCompressor
-	_set_compressor(pressed, rest["warn_comp"])
-	pressed.sidechain = MixRows.LANES["warn"]["bus"]
+		shelf.gain = MusicDsp.shelf_gain(float(side["db"]) * _fight_room)
+	(AudioServer.get_bus_effect(bus, 2) as AudioEffectCompressor).ratio = lerpf(1.0, float(rest["warn_comp"]["ratio"]), _fight_room)
 
 
 static func _bus_has_limiter(bus_idx: int) -> bool:
@@ -1073,6 +1098,7 @@ var _live_frame := -1
 func _tend_mix(delta: float) -> void:
 	tend_fight_mix()
 	var state := mix_state()
+	tend_fight_room(state, delta)
 	var focus := clock < _focus_until or _slowed
 	var room := _drop_room_now()
 	var moved := false
@@ -4154,7 +4180,8 @@ func _start_hum() -> void:
 		return
 	if not hum_on:
 		if _sfx != null:
-			_hum_voice = _sfx.play_stream(SfxBank.stream("line_hum"), 0.0, SfxBank.trim_db("line_hum") + HUM_DB, 1.0, AudioServer.PLAYBACK_TYPE_DEFAULT, "SFX")
+			_hum_lane = _lanes[MixRows.LANES.keys().find("hits")] if not _lanes.is_empty() else _sfx
+			_hum_voice = _hum_lane.play_stream(SfxBank.stream("line_hum"), 0.0, SfxBank.trim_db("line_hum") + HUM_DB, 1.0, AudioServer.PLAYBACK_TYPE_DEFAULT, "SFX")
 			if _hum_voice == AudioStreamPlaybackPolyphonic.INVALID_ID:
 				_log_cue(["line_state_changed", "line_hum", "skip", -1, 1.0])
 				return
@@ -4167,8 +4194,9 @@ func _stop_hum() -> void:
 	if not hum_on:
 		return
 	hum_on = false
-	if _sfx != null and _hum_voice != AudioStreamPlaybackPolyphonic.INVALID_ID and _sfx.is_stream_playing(_hum_voice):
-		_sfx.stop_stream(_hum_voice)
+	if _sfx != null and _hum_voice != AudioStreamPlaybackPolyphonic.INVALID_ID and _hum_lane.is_stream_playing(_hum_voice):
+		_hum_lane.stop_stream(_hum_voice)
+	_hum_lane = null
 	_hum_voice = -1
 	hum_pitch = 1.0
 	_log_cue(["line_state_changed", "line_hum", "stop", engine.clock, 1.0])
@@ -4190,8 +4218,8 @@ func _tend_hum() -> void:
 		_stop_hum()
 		return
 	hum_pitch = hum_ratio(player.shown_position().distance_to(kit.anchor)) if kit.on_body else pow(2.0, player.swing_gain())
-	if _sfx != null and _hum_voice != AudioStreamPlaybackPolyphonic.INVALID_ID:
-		_sfx.set_stream_pitch_scale(_hum_voice, hum_pitch)
+	if _hum_lane != null and _hum_voice != AudioStreamPlaybackPolyphonic.INVALID_ID:
+		_hum_lane.set_stream_pitch_scale(_hum_voice, hum_pitch)
 
 
 const SHELL_RISE_SEMITONES := 7.0

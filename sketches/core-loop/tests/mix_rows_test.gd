@@ -249,10 +249,28 @@ func _fight_mix() -> void:
 	var master := AudioServer.get_bus_effect(AudioServer.get_bus_index("Master"), 0) as AudioEffectCompressor
 	var on := func(): return range(AudioServer.get_bus_effect_count(rest)).all(func(i): return AudioServer.is_bus_effect_enabled(rest, i))
 	var pressed := AudioServer.get_bus_effect(rest, 2) as AudioEffectCompressor
+	var lane := func() -> Array:
+		var gains := range(2).map(func(i): return (AudioServer.get_bus_effect(rest, i) as AudioEffectFilter).gain)
+		return [snappedf(AudioServer.get_bus_volume_db(rest), 0.01), snappedf(gains[0], 0.001), snappedf(gains[1], 0.001), snappedf(pressed.ratio, 0.001)]
+	var row: Dictionary = MixRows.FIGHT_MIXES["room"]["rest"]
+	for state in ["roam", "menu", "camp", "shop", "victory", "run_over"]:
+		audio.tend_fight_room("miniboss", 10.0)
+		audio.tend_fight_room(state, 10.0)
+		_check("in %s small effects play as they are" % state, lane.call() == [0.0, 1.0, 1.0, 1.0], str(lane.call()))
+	for state in ["combat", "miniboss", "boss_1", "boss_4"]:
+		audio.tend_fight_room("roam", 10.0)
+		audio.tend_fight_room(state, float(row["in_s"]) * 0.5)
+		_check("%s thins them bit by bit" % state, is_equal_approx(lane.call()[0], float(row["db"]) * 0.5), str(lane.call()))
+		audio.tend_fight_room(state, float(row["in_s"]) * 0.5)
+		_check("and wholly after %.0f s" % float(row["in_s"]), is_equal_approx(lane.call()[0], float(row["db"])) and lane.call()[1] > 1.0 and is_equal_approx(lane.call()[3], float(row["warn_comp"]["ratio"])), str(lane.call()))
+	audio.tend_fight_room("roam", float(row["out_s"]) * 0.5)
+	_check("they come forward slower than they step back", is_equal_approx(lane.call()[0], float(row["db"]) * 0.5) and row["out_s"] > row["in_s"], str(lane.call()))
+	audio.tend_fight_room("miniboss", 10.0)
 	_check("small effects step out of the tune, and further for a warning", on.call() and AudioServer.get_bus_send(rest) == &"SFX"
 		and AudioServer.get_bus_volume_db(rest) <= -6.0 and pressed.sidechain == &"SfxWarn")
 	_check("what is no warning and no blow plays there", MixRows.lane_bus(MixRows.lane_of("scrap_tick", false)) == MixRows.REST_BUS
 		and MixRows.lane_bus(MixRows.lane_of("core_slam", false)) == "SfxHits" and MixRows.lane_bus(MixRows.lane_of("hurt", true)) == "SfxWarn")
+	_check("the hook's bite and its rope are the player's own", MixRows.lane_of("line_bite", false) == "hits" and MixRows.lane_of("line_hum", false) == "hits")
 	fresh.call("old")
 	audio.play("boss_attack_telegraphed", 0.0, 1.0, "SFX", "boss_telegraph", 3)
 	_check("the old row ducks for every such sound", engine.duck_targets()[0] < 1.0 and is_equal_approx(engine.duck_targets()[1], 0.3))
