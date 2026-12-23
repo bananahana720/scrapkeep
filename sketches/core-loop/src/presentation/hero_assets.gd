@@ -3134,6 +3134,7 @@ void fragment() {
 		ksub.set_meta("no_shadow", true)
 	InkOutline.apply(base, "warden", _warden_owned(rec))
 	_wardens[warden.get_instance_id()] = rec
+	_edge_warden(rec)
 	warden.fit_camera_shell()
 	warden.tree_exiting.connect(_forget_warden.bind(warden.get_instance_id()), CONNECT_ONE_SHOT)
 	_update_warden(rec)
@@ -3214,6 +3215,7 @@ func _dress_warden_body(warden) -> void:
 		SignalLifetime.listen(body, warden.mount_driver.took_off, func(_a: int, _b: int): _play_body(rec, ["takeoff", "glide"]))
 		SignalLifetime.listen(body, warden.mount_driver.landed, func(_p: int): _play_body(rec, ["land"]))
 	_wardens[id] = rec
+	_edge_warden(rec)
 	warden.fit_camera_shell()
 	warden.tree_exiting.connect(_forget_warden.bind(id), CONNECT_ONE_SHOT)
 	_play_body(rec, ["idle"])
@@ -3224,6 +3226,14 @@ func _dress_warden_body(warden) -> void:
 			bus.posture_changed.connect(_warden_posture_changed)
 		if not bus.stage_entered.is_connected(_warden_stage_entered):
 			bus.stage_entered.connect(_warden_stage_entered)
+
+
+# The shell keeps its own paint: a hit or a strike lights its outline, as on every machine.
+func _edge_warden(rec: Dictionary) -> void:
+	var enamel := rec.materials.get("ancient_enamel") as StandardMaterial3D
+	if enamel != null:
+		enamel.albedo_color = WARDEN_PORCELAIN.get(rec.warden.family, WARDEN_ENAMEL)
+	rec.warden.wear_edge_on(rec.base, rec.materials.values())
 
 
 func _warden_owned(rec: Dictionary) -> Array:
@@ -3405,15 +3415,6 @@ func _update_warden_body(rec: Dictionary) -> void:
 		for key in rec.materials:
 			if String(key).begins_with("ancient_light"):
 				(rec.materials[key] as StandardMaterial3D).emission_energy_multiplier = 0.0 if key in rec.dark else FlashGuard.emit(seam)
-	var enamel := rec.materials.get("ancient_enamel") as StandardMaterial3D
-	if enamel != null:
-		var flash: float = float(warden.flash_amount())
-		var body_col: Color = look_node.body_material.albedo_color
-		if absf(flash - float(rec.get("last_body_flash", -1.0))) > 0.002 or rec.get("last_body_albedo") != body_col:
-			rec["last_body_flash"] = flash
-			rec["last_body_albedo"] = body_col
-			var rest: Color = WARDEN_PORCELAIN.get(warden.family, WARDEN_ENAMEL)
-			enamel.albedo_color = rest.lerp(body_col, flash)
 	_drive_body(rec)
 	_hold_body(warden.get_instance_id())
 
@@ -4015,7 +4016,6 @@ func _update_warden(rec: Dictionary) -> void:
 	var warden = rec.warden
 	var look_node = warden.look_node()
 	var kit_node = warden.kit_node()
-	var flash: float = warden.flash_amount()
 	rec.base.rotation.y = look_node.jaws_node().rotation.y
 	rec.weak.scale = kit_node.open_node().scale
 	if rec.queen_hatch != null:
@@ -4029,18 +4029,6 @@ func _update_warden(rec: Dictionary) -> void:
 		rec["last_seam"] = seam_e
 		var light: StandardMaterial3D = rec.materials.ancient_light
 		light.emission_energy_multiplier = FlashGuard.emit(seam_e)
-	var enamel: StandardMaterial3D = rec.materials.ancient_enamel
-	var body_mat: StandardMaterial3D = look_node.body_material
-	var body_em: Color = body_mat.emission
-	var body_em_e: float = body_mat.emission_energy_multiplier
-	if absf(flash - float(rec.get("last_flash", -1.0))) > 0.002 or rec.get("last_body_em") != body_em or absf(float(rec.get("last_body_em_e", -1.0)) - body_em_e) > 0.002:
-		rec["last_flash"] = flash
-		rec["last_body_em"] = body_em
-		rec["last_body_em_e"] = body_em_e
-		var rest: Color = WARDEN_PORCELAIN.get(warden.family, WARDEN_ENAMEL)
-		enamel.albedo_color = rest.lerp(body_mat.albedo_color, flash)
-		enamel.emission = EventKinds.role_color("neutral") if not rec.jaws.is_empty() else body_em
-		enamel.emission_energy_multiplier = FlashGuard.emit(body_em_e) if flash > 0.0 else 0.0
 	var rim: StandardMaterial3D = rec.materials.ancient_light_jaw
 	var plate: StandardMaterial3D = look_node.plate_material
 	var cued: bool = warden.tint_state != ""

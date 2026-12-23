@@ -2,6 +2,7 @@ extends SceneTree
 
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const Game := preload("res://src/game.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
@@ -171,13 +172,14 @@ func check_family() -> void:
 	var enamel: StandardMaterial3D = rec.materials.ancient_enamel
 	var other_enamel: StandardMaterial3D = second.materials.ancient_enamel
 	check("enamel ready but dark before damage", enamel.emission_enabled and is_zero_approx(enamel.emission_energy_multiplier))
+	var paint := enamel.albedo_color
 	warden.flash()
 	for dt in [0.01, 0.5]:
 		warden._update_flash(dt)
 		hook._update_warden(rec)
-		var power := enamel.emission_energy_multiplier
-		check("damage flash isolated", other_enamel.emission_enabled and is_zero_approx(other_enamel.emission_energy_multiplier))
-		check("enamel keeps its shader as the flash fades", enamel.emission_enabled and (power > 0.0 if dt < 0.1 else is_zero_approx(power)))
+		check("damage flash isolated", HitEdge.worn_by(other) == 0 and other_enamel.emission_enabled and is_zero_approx(other_enamel.emission_energy_multiplier))
+		check("a hit keeps the shell's paint and glow", enamel.albedo_color == paint and enamel.emission_enabled and is_zero_approx(enamel.emission_energy_multiplier))
+		check("a hit lights the shell's outline, then lets go", HitEdge.light_on(rec.base).a > 0.0 if dt < 0.1 else HitEdge.worn_by(rec.base) == 0)
 	var point: Vector3 = warden.family_point_at()
 	check("open weak point hit contract", warden.plating_for("runner", warden.family_point()) == 0.0 and warden.weak_points().any(func(p): return p.id == warden.family_point() and p.at == point))
 	warden._posture.staggered = false

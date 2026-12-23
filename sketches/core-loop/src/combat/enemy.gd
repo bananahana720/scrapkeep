@@ -1906,6 +1906,12 @@ func _show_strike(mat: StandardMaterial3D = null, base := Color.WHITE) -> void:
 	mat.emission_energy_multiplier = energy
 
 
+# A dressed model stands in for the hidden plain body: its parts painted with `paints` wear the edge.
+func wear_edge_on(model: Node, paints: Array) -> void:
+	HitEdge.clear(_plain_meshes)
+	_plain_meshes = HitEdge.wearing(model, paints)
+
+
 func _light_plain(from: Vector3, color: Color, strength: float, kind: float) -> void:
 	if _material == null:
 		return
