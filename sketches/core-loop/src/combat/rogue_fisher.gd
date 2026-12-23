@@ -10,7 +10,7 @@ const Rope := preload("res://src/combat/rival_rope.gd")
 const View := preload("res://src/combat/rival_view.gd")
 
 const FISH := {
-	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "tries": 8, "looks": 3, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 62.0, "leap_long": 78.0, "leap_speed": 37.0, "clears": 3.0, "leap_longest": 3.6,
+	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "tries": 8, "looks": 3, "gave_up_beats": 1.5, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 62.0, "leap_long": 78.0, "leap_speed": 37.0, "clears": 3.0, "leap_longest": 3.6,
 	"view_metres": [18.0, 26.0, 36.0], "view_degrees": [35.0, 48.0, 24.0], "stays_off": 32.0, "shortest": 8.0,
 	"cast_beats": 3.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "swerve": 8.0, "grab": 6.0, "rope_height": 5.0, "snag": 5.0, "low_half": 0.45,
 	"rope": 12.0, "tow_seconds": 3.5, "tow_longest": 7.0, "close": 4.0, "sling_beats": 3.0, "sling_ahead": 1.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
@@ -75,6 +75,8 @@ var _owed := false
 var _went := false
 var _look_in := 0.0
 var _looked := 0
+# How long the hook still hangs before it takes up something to throw.
+var _gave_up := 0.0
 var _flight_s := 0.0
 var _throws := 0
 var _steady := 0.0
@@ -103,6 +105,10 @@ func begin_act(next: int) -> void:
 
 func lay_hook(at: Vector3) -> void:
 	_hook_at = at
+
+
+func hook_hangs() -> bool:
+	return not _hook_at.is_finite()
 
 
 func in_flight() -> bool:
@@ -172,8 +178,9 @@ func _step_leap(delta: float) -> void:
 				_looked = 0
 				_leap(spot, seconds_over(spot, _flight_s))
 			elif _looked >= int(FISH.looks):
-				# Nowhere to go that the player would see: it throws from where it stands.
+				# Nowhere to go that the player would see: it lets the hook hang, then throws from where it stands.
 				_looked = 0
+				_gave_up = float(FISH.gave_up_beats) * beat()
 				_arrive()
 				_begin(Act.AIM)
 				return
@@ -228,6 +235,11 @@ func _comes() -> bool:
 # ball is going. A ball that keeps turning gets its throw all the same, only less true.
 func _step_aim(delta: float) -> void:
 	_move(delta, Vector3.ZERO)
+	if _gave_up > 0.0:
+		_gave_up -= delta
+		_hook_at = Vector3.INF
+		_clock = 0.0
+		return
 	_whirl()
 	if not ball_in_reach() and not can_throw_after():
 		_hook_at = Vector3.INF

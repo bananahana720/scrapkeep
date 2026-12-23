@@ -465,10 +465,18 @@ func _finds_nowhere(hz: int) -> void:
 	View.plant = "nowhere"
 	rogue.begin_act(rogue.Act.LEAP)
 	var seconds := 0.0
+	var hung := 0.0
 	while not rogue.act in [rogue.Act.LIFT, rogue.Act.THROW] and seconds < 8.0:
 		rogue.step_sim(1.0 / hz)
 		seconds += 1.0 / hz
+		if rogue.act == rogue.Act.AIM and rogue.hook_hangs():
+			hung += 1.0 / hz
+	var warned := 0.0
+	while rogue.act == rogue.Act.LIFT and warned < 6.0:
+		rogue.step_sim(1.0 / hz)
+		warned += 1.0 / hz
 	View.plant = ""
+	_check(hung >= 0.5 and warned >= LEAST_WARNING, "%d Hz: its hook hangs for %.2f s first, then the throw warns %.2f s" % [hz, hung, warned])
 	_check(seconds < 6.0, "%d Hz: with no place in sight it throws from where it is after %.1f s" % [hz, seconds])
 	rogue.free()
 

@@ -29,6 +29,7 @@ const PLACE_EVERY_S := 4.0
 const PACES := {"stand": 0.0, "stroll": 4.0, "cruise": 15.0}
 const AFTER_THROW_S := 1.0
 const JOLT := 4.0
+const LETS_GO := 3.5
 
 var _before := Vector3.ZERO
 var _args := {"stage": "1", "site": "0", "style": "ram", "seconds": "75", "dir": "", "log": "", "at": "", "alone": "0", "seed": "7", "meeting": "1", "radius": "", "way": "", "via": ""}
@@ -307,7 +308,9 @@ func _idle(heading: Vector3, dt: float) -> void:
 		_game.camera.yaw = rotate_toward(_game.camera.yaw, atan2(-heading.x, -heading.z), TURN_RATE * dt)
 	var off: Vector3 = heading.normalized() * pace - _game.player.planar_velocity()
 	off = off.rotated(Vector3.UP, -_game.camera.yaw)
-	_src.hold["move"] = Vector2(off.x, -off.z).limit_length(1.0)
+	# A direction pressed from rest is the player's own standing start. Whoever stands presses nothing.
+	var lets_go: bool = pace == 0.0 and _speed() < LETS_GO
+	_src.hold["move"] = Vector2.ZERO if lets_go else Vector2(off.x, -off.z).limit_length(1.0)
 
 
 func _along(way: Vector2, ball: Vector3) -> Vector3:
