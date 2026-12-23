@@ -47,6 +47,7 @@ var turn := Transform3D.IDENTITY
 var _yaw := 0.0
 var _aim := NAN
 var _catching := false
+var _committed := NAN
 var _root_yaw := NAN
 var _felt := Vector3.ZERO
 var _tilt := Vector3.ZERO
@@ -99,8 +100,10 @@ func hold() -> void:
 	_glance_left = 0.0
 
 
-func committed() -> void:
+# The visible body settles on `yaw` at once. The solid one takes most of the wind-up to turn there.
+func committed(yaw: float) -> void:
 	_catching = true
+	_committed = yaw
 	_aim = NAN
 	_has_held = false
 
@@ -126,7 +129,11 @@ func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking :=
 		var want := angle_difference(root_yaw, _aim)
 		_yaw += clampf(angle_difference(_yaw, want), -TURN_RATE * delta, TURN_RATE * delta)
 	elif _catching:
-		_yaw *= exp(-delta / CATCH)
+		var left := 0.0 if is_nan(_committed) else angle_difference(root_yaw, _committed)
+		if absf(left) < 0.001:
+			_committed = NAN
+			left = 0.0
+		_yaw = left + angle_difference(left, _yaw) * exp(-delta / CATCH)
 		if absf(_yaw) < 0.001:
 			_yaw = 0.0
 	_aim = NAN

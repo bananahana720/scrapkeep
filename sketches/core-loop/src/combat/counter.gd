@@ -764,7 +764,7 @@ func _facing(to_ball: Vector3) -> void:
 	if to_ball.length() > 0.5:
 		_aim_yaw = _facing_yaw(to_ball)
 		if _gait != null:
-			_gait.committed()
+			_gait.committed(_aim_yaw)
 
 
 func _settle_look() -> void:

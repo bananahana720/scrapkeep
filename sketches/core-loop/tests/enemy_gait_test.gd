@@ -102,7 +102,7 @@ func _unit() -> void:
 	_t.check("reaches its aim", absf(gait.yaw() - 1.0) < 0.001, "%.3f rad" % gait.yaw())
 	# The commit faces the led aim, half a radian past where the model was watching.
 	body.rotation.y = 1.5
-	gait.committed()
+	gait.committed(1.5)
 	gait.step(dt, body, Vector3.ZERO, 0.6)
 	var after_snap := body.rotation.y + gait.yaw()
 	var one_ease := 0.5 * (1.0 - exp(-dt / EnemyGait.CATCH))
@@ -112,6 +112,25 @@ func _unit() -> void:
 		gait.step(dt, body, Vector3.ZERO, 0.6)
 		ticks += 1
 	_t.check("the model closes on the committed yaw inside the wind-up", ticks * dt <= 0.15, "%d ticks" % ticks)
+	# A solid body takes most of the wind-up to turn. The model watches the ball already and never looks away again.
+	var slow := Node3D.new()
+	root.add_child(slow)
+	var ahead := EnemyGait.new()
+	for i in 20:
+		ahead.aim(1.2)
+		ahead.step(dt, slow, Vector3.ZERO, 0.6)
+	ahead.committed(1.4)
+	var strayed := 0.0
+	for i in 60:
+		slow.rotation.y = rotate_toward(slow.rotation.y, 1.4, 2.8 * dt)
+		ahead.step(dt, slow, Vector3.ZERO, 0.6)
+		strayed = maxf(strayed, 1.2 - slow.rotation.y - ahead.yaw())
+	_t.check("the model stays on the ball while the solid body turns after it", strayed < 0.01 and absf(slow.rotation.y + ahead.yaw() - 1.4) < 0.01, "strayed %.3f rad, ends at %.3f" % [strayed, slow.rotation.y + ahead.yaw()])
+	slow.rotation.y = 0.4
+	for i in 20:
+		ahead.step(dt, slow, Vector3.ZERO, 0.6)
+	_t.check("and is one with it from then on", absf(ahead.yaw()) < 0.02, "%.3f rad apart" % ahead.yaw())
+	slow.free()
 	gait.aim(1.0)
 	body.rotation.y = 0.0
 	var lean := 0.0
