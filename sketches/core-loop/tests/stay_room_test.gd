@@ -19,10 +19,13 @@ func _run() -> void:
 
 
 # A fresh stage with the ball at rest beside the place. These checks need no opening: nobody is held back in this park.
+# The ball stays there for a moment before a step is raised, or the machines are called to where it entered the park.
 func _fresh() -> Vector3:
 	await _enter(5, true)
 	var hit: Vector3 = _place().hit_at()
-	return _on_ground([hit.x, hit.z + 12.0]) + Vector3.UP * 1.2
+	var at := _on_ground([hit.x, hit.z + 12.0]) + Vector3.UP * 1.2
+	await _hold(at, _hz(), 1.0, func(): return false)
+	return at
 
 
 # Leave this much room in the park, for some seconds: the rest is taken by machines on their way that never land in calm.
