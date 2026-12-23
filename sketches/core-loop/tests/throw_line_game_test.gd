@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=360s
 # The Pit's throwing machines in the real game and the real park, headless.
 # (a) the stage hosts the line, and all of it stands on the floor;
 # (b) nine balls roll down the line of the layout's east_switchback_ruts, three lanes and three headings, with W held and the view down the road:
@@ -7,7 +8,10 @@ extends SceneTree
 # (c) who turns only the view, who steers and who times gets farther along the line; SPREAD rows say how far;
 # (d) a ball that rides both cables with W held is neither stopped nor thrown back;
 # (e) a line that reaches the last machine pours the bin and brings the deck up.
-# `-- --part=cable|forward|look|steer|lookboost|timed` runs one share, so that they can run side by side.
+# (f) nine balls come down the truck ramp, three lanes at three speeds, for each kind of player: all find the first
+#     machine, and who looks, steers or times hits three; the strip past its narrow end keeps a ball moving.
+# `-- --part=cable|forward|look|steer|lookboost|timed|ramp-<who>|past` runs one share, so that they can run side by side.
+# Without it only the shares in ALONE run: all of them in a row take longer than one test may.
 # `-- --trail` adds where the ball was, five times a second.
 # Evidence limit: no picture, no sound, no feel; the calm switch keeps packs and hits out.
 
@@ -25,8 +29,16 @@ const EDGE_Z := 88.0
 const LANES := [-4.0, 0.0, 4.0]
 const HEADINGS := [-6.0, 0.0, 6.0]
 const CRUISE := 14.0
+# The head of the truck ramp, and what a ball may have when it comes there. Down the ramp that becomes 25 to 34 m/s.
+const RAMP_HEAD := Vector2(130.0, 22.0)
+const RAMP_LANES := [-5.0, 0.0, 5.0]
+const RAMP_MPS := [14.0, 22.0, 30.0]
+# Past the narrow end of the first machine, on the floor: the strip that is known to be open, and stones that are only drawn.
+const PAST_X := [141.0, 142.0, 142.5, 143.0, 144.0, 145.0, 147.0]
 const STUCK_MPS := 4.0
 const QUIET_S := 2.6
+
+const ALONE := ["cable", "ramp-forward", "ramp-steer"]
 
 var _t := T.new("throw_line_game_test")
 var _game
@@ -76,13 +88,29 @@ func _run() -> void:
 			_t.check("the road leads into the first machine", straight == LANES.size(), "%d of %d lanes" % [straight, LANES.size()])
 		else:
 			_t.check("%s finds the first machine from the road" % who, got[1] == got[0], "%d of %d" % [got[1], got[0]])
+	for who in ["forward", "look", "steer", "timed", "none"].filter(func(w): return _asked("ramp-" + w)):
+		var got := [0, 0, 0, 0, 0]
+		var n := 0
+		for x in RAMP_LANES:
+			for mps in RAMP_MPS:
+				var hits: int = await _entry(line, 0.0, 0.0, who, n, RAMP_HEAD + Vector2(x, 0.0), 0.0, mps)
+				n += 1
+				for i in 1 + mini(hits, 4):
+					got[i] += 1
+		print("RAMP %s of %d: 1+ %d, 2+ %d, 3+ %d, line %d" % [who, got[0], got[1], got[2], got[3], got[4]])
+		_t.check("%s finds the first machine from the ramp" % who, got[1] == got[0], "%d of %d" % [got[1], got[0]])
+		if who in ["look", "steer", "timed"]:
+			_t.check("%s hits three machines from the ramp" % who, got[3] >= got[0] - 1, "%d of %d" % [got[3], got[0]])
+	if _asked("past"):
+		for x in PAST_X:
+			await _entry(line, 0.0, 0.0, "forward", 0, Vector2(x, 100.0), 0.0, 29.0)
 	print("%s: %d checks, %d failures" % ["PASS" if _t.failures == 0 else "FAIL", _t.checks, _t.failures])
 	quit(1 if _t.failures > 0 else 0)
 
 
 func _asked(share: String) -> bool:
 	var args := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--part="))
-	return args.is_empty() or args[0] == "--part=" + share
+	return share in ALONE if args.is_empty() else args[0] == "--part=" + share
 
 
 func _forward(from: Vector3, to: Vector3) -> void:
@@ -138,18 +166,18 @@ func _finish(line) -> void:
 	_t.check("the bin poured and the deck is up", line.poured == 1 and line.deck.is_up(), "poured %d" % line.poured)
 
 
-func _entry(line, lane: float, off: float, who: String, n: int) -> int:
+func _entry(line, lane: float, off: float, who: String, n: int, from := BENCH, deg := ThrowPlayer.ROAD_DEG, mps := CRUISE) -> int:
 	line.machines.reset()
-	var heading := deg_to_rad(ThrowPlayer.ROAD_DEG + off)
+	var heading := deg_to_rad(deg + off)
 	var way := Vector3(sin(heading), 0.0, cos(heading))
-	var at := Vector3(BENCH.x, 0.0, BENCH.y) + Vector3(way.z, 0.0, -way.x) * lane
+	var at := Vector3(from.x, 0.0, from.y) + Vector3(way.z, 0.0, -way.x) * lane
 	at.y = _game.ctx.terrain.height(at.x, at.z) + 1.05
 	_forward(at, at + way)
 	var player = _game.player
 	var hands := ThrowPlayer.new(who, player.source, line.machines, n)
 	hands.facing = heading
-	player.source.hold = {"move": Vector2(0.0, 1.0)}
-	player.reset_to(at, way * CRUISE)
+	player.source.hold = {"move": Vector2(0.0, 1.0)} if who != "none" else {}
+	player.reset_to(at, way * mps)
 	_hits.clear()
 	var slowest := INF
 	var quiet := 0.0
@@ -175,7 +203,7 @@ func _entry(line, lane: float, off: float, who: String, n: int) -> int:
 		if p.z > EDGE_Z:
 			hands.play(tick, p, now, player.drive_basis, _hits.size(), quiet)
 			_game.camera.yaw = hands.facing + PI
-	var label := "SPREAD %s lane%+.0f a%+.0f" % [who, lane, off]
+	var label := "SPREAD %s x%.1f lane%+.0f a%+.0f v%.0f" % [who, from.x, lane, off, mps]
 	_print_hits(label)
 	if "--trail" in OS.get_cmdline_user_args():
 		print("%s TRAIL%s" % [label, trail])

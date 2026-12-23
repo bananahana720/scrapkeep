@@ -9,7 +9,10 @@ extends SceneTree
 # (g) a boost from 0.15 s before the touch to 0.1 s after it throws farther and along the aim; one outside that,
 #     or one of many in a row, changes nothing. Only the first machine of a line turns that aim toward the next one.
 # (h) the first machine alone asks to be hit: its mouth opens and snaps shut with nobody near, at the same beat at 60, 90
-#     and 120 Hz, a hit shuts it at once, it has the line's one lamp, its plate lies in the face, and it leaves the ball's way free.
+#     and 120 Hz, a hit shuts it at once, its plate lies in the face, and it leaves the ball's way free.
+# (i) one lamp burns at a time: on the first machine, after a hit on the one it throws to, and when the line is over
+#     or has run out on the first again.
+# (j) a machine between the lens and the ball is seen through, and only that one; from in front all of them are whole.
 # PLANT --plant-shut -> (b) the bin asks for more hits than the line has
 # PLANT --plant-deaf -> (g) the boost key never reaches the machine
 # PLANT --plant-still -> (h) the mouth never gets its time
@@ -63,6 +66,8 @@ func _run() -> void:
 	_speeds()
 	_timing(row)
 	_mouth(row)
+	_lamps(row)
+	_lens(row)
 	print("%s: %d checks, %d failures" % ["PASS" if _t.failures == 0 else "FAIL", _t.checks, _t.failures])
 	quit(1 if _t.failures > 0 else 0)
 
@@ -214,14 +219,48 @@ func _mouth(row: Dictionary) -> void:
 	for i in 20:
 		hit.step(1.0 / 90.0, Vector3.INF, Vector3.ZERO)
 	_t.check("a hit shuts it at once", threw != Vector3.ZERO and hit.mouth.open < 0.01, "%.2f open" % hit.mouth.open)
-	_t.check("one lamp, on the first machine", hit.find_children("Lamp", "MeshInstance3D", true, false).size() == 1 and hit.mouth.get_parent().name == "belt")
 	_t.check("nothing of it is solid", hit.mouth.find_children("*", "CollisionObject3D", true, false).is_empty() and hit.mouth.find_children("*", "CollisionShape3D", true, false).is_empty())
 	var front := -INF
-	for ring in hit.get_node("belt/Part").find_children("*", "MeshInstance3D", true, false):
-		if ring.mesh is CylinderMesh:
-			front = maxf(front, ring.position.z + ring.mesh.height * 0.5)
+	var plate: Node3D = hit.get_node("belt/Part/Plate")
+	for ring in plate.get_children():
+		front = maxf(front, plate.position.z + ring.position.z + ring.mesh.height * 0.5)
 	hit.queue_free()
 	_t.check("the round plate lies in the face the ball meets", front > 0.5 and front <= float(row["machines"][0]["size"][2]) * 0.5, "%.2f m before the middle" % front)
+
+
+func _lamps(row: Dictionary) -> void:
+	var line := _line(row)
+	var seen := [line.called()]
+	for k in 4:
+		var out: Vector3 = line.get_node(String(row["machines"][k]["id"])).global_basis.z
+		line.step(1.0 / 90.0, line.machines.strike_point(k), -out * 20.0)
+		seen.append(line.called())
+		var burning := line.find_children("Mark", "", true, false).filter(func(mark): return mark.lit)
+		_t.check("one lamp burns after hit %d" % (k + 1), burning.size() == 1, str(burning.size()))
+	_t.check("the lamp goes ahead of the ball and home at the end", seen == ["belt", "buffer", "stamp", "tipple", "belt"], str(seen))
+	var out: Vector3 = line.get_node("belt").global_basis.z
+	for i in 40:
+		line.step(1.0 / 90.0, Vector3(0.0, 1.0, 0.0), Vector3.ZERO)
+	line.step(1.0 / 90.0, line.machines.strike_point(0), -out * 20.0)
+	var called := line.called()
+	for i in 90 * 5 + 2:
+		line.step(1.0 / 90.0, Vector3(0.0, 1.0, 0.0), Vector3.ZERO)
+	_t.check("a line that runs out calls to the first again", called == "buffer" and line.called() == "belt", "%s, then %s" % [called, line.called()])
+	line.queue_free()
+
+
+func _lens(row: Dictionary) -> void:
+	var line := _line(row)
+	var buffer: Node3D = line.get_node("buffer")
+	var ball := buffer.to_global(Vector3(0.0, 1.0, 4.0))
+	for view in [[Vector3(2.0, 5.0, -5.0), true], [Vector3(2.0, 5.0, 12.0), false]]:
+		for i in 30:
+			line.see_through(1.0 / 90.0, buffer.to_global(view[0]), ball)
+		var thin: Array = row["machines"].map(func(m): return m["id"]).filter(func(id):
+			return line.get_node(String(id)).find_children("*", "GeometryInstance3D", true, false).all(func(part): return part.transparency > 0.5))
+		_t.check("from %s the buffer is %s" % ["behind" if view[1] else "in front", "seen through" if view[1] else "whole"],
+			thin == (["buffer"] if view[1] else []), str(thin))
+	line.queue_free()
 
 
 # How low the mouth reaches in front of the machine's face.

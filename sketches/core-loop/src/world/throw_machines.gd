@@ -152,13 +152,15 @@ func strike_point(index: int) -> Vector3:
 	return _strike_point(machines[index])
 
 
-# Where a ball's middle is when it meets the machine's front square on. A deep machine aimed at by its own
+# Where a ball's middle is when it meets the machine's front square on, at its mouth if it has one. A deep machine aimed at by its own
 # middle would be met near a corner.
 static func _strike_point(m: Dictionary) -> Vector3:
 	var row: Dictionary = m["row"]
 	var heading := deg_to_rad(float(row["face_deg"]))
 	var out := float(row["size"][2]) * 0.5 + Tuning.RADIUS
-	return Vector3(m["at"].x + sin(heading) * out, float(m["base"]) + Tuning.RADIUS, m["at"].y + cos(heading) * out)
+	var along := float(row.get("mouth", {"off": 0.0})["off"])
+	return Vector3(m["at"].x + sin(heading) * out + cos(heading) * along, float(m["base"]) + Tuning.RADIUS,
+		m["at"].y + cos(heading) * out - sin(heading) * along)
 
 
 # The first moment within this tick at which the ball meets the machine, and the face it meets.

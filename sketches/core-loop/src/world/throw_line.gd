@@ -5,6 +5,7 @@ extends Node3D
 
 const ThrowMachines := preload("res://src/world/throw_machines.gd")
 const ThrowMouth := preload("res://src/world/throw_mouth.gd")
+const ThrowMark := preload("res://src/world/throw_mark.gd")
 const TipDeck := preload("res://src/world/tip_deck.gd")
 const Palette := preload("res://src/core/palette.gd")
 
@@ -28,6 +29,21 @@ const SPARKS := 24
 const SPARK_MPS := 22.0
 const SHAKE := 0.12
 const EMPTY_SHARE := 0.2
+const MAST_R := 0.55
+const MAST_OUT := 4.5
+# After a hit the machine to hit next rings, from where it stands.
+const RING_S := 0.18
+const RING_DB := -2.0
+# The arrows that run along the belt, the way it throws.
+const ARROW_GAP := 3.5
+const ARROW_MPS := 5.0
+# A machine between the lens and the ball is seen through. The camera itself is left alone.
+const CLEAR := 0.85
+const CLEAR_S := 0.08
+const LENS_BACK := 14.0
+const LENS_FRONT := 1.2
+const LENS_SLACK := 0.6
+const MOUTH_REACH := 9.0
 const GREYS := [Color(0.42, 0.42, 0.42), Color(0.58, 0.58, 0.58), Color(0.27, 0.27, 0.27)]
 
 var machines: ThrowMachines
@@ -40,6 +56,12 @@ var poured := 0
 var _ctx
 var _bin := {}
 var _moving := {}
+var _marks := {}
+var _first := ""
+var _ring_in := 0.0
+var _arrows: Array[Node3D] = []
+var _run := 0.0
+var _clear := {}
 var _heap: Node3D
 var _rng := RandomNumberGenerator.new()
 
@@ -88,6 +110,10 @@ func setup(ctx_ref, row: Dictionary, ground: Callable, gravity: float) -> void:
 	machines.setup(row["machines"], ground, gravity)
 	for m in machines.machines:
 		_build_machine(m)
+	for m in row["machines"]:
+		if m.get("invites", false):
+			_first = m["id"]
+	_call(_first)
 	_bin = row["bin"]
 	_build_bin(ground)
 	var ramp: Dictionary = row["deck"]
@@ -102,6 +128,8 @@ func _physics_process(delta: float) -> void:
 	if _ctx == null or _ctx.player == null:
 		return
 	var player = _ctx.player
+	if _ctx.camera != null and _ctx.camera.cam != null:
+		see_through(delta, _ctx.camera.cam.global_position, player.ball_position())
 	if player.is_frozen() or player.in_set_piece():
 		step(delta, Vector3.INF, Vector3.ZERO)
 		return
@@ -123,14 +151,23 @@ func step(delta: float, ball: Vector3, velocity: Vector3, aim := Vector3.ZERO, p
 	_animate(delta)
 	if mouth != null:
 		mouth.step(delta)
+	for id in _marks:
+		_marks[id].step(delta)
+	_ring(delta)
+	_roll_arrows(delta)
 	if not ball.is_finite():
 		return Vector3.ZERO
 	var hit := machines.step(delta, ball, velocity, aim, pressed)
+	if machines.chain == 0 and called() != _first:
+		_call(_first)
 	if hit.is_empty():
 		return Vector3.ZERO
 	_moving[hit["id"]] = KICK_S
 	if mouth != null and mouth.get_parent().name == hit["id"]:
 		mouth.bite()
+	_call(_after(hit["id"]))
+	if not hit.has("late"):
+		_ring_in = RING_S
 	var level: int = hit["level"]
 	if hit["timed"]:
 		_answer(hit)
@@ -143,6 +180,67 @@ func step(delta: float, ball: Vector3, velocity: Vector3, aim := Vector3.ZERO, p
 		_open()
 	thrown.emit(hit)
 	return hit["velocity"] - velocity
+
+
+func _ring(delta: float) -> void:
+	if _ring_in <= 0.0:
+		return
+	_ring_in -= delta
+	if _ring_in <= 0.0 and called() != "":
+		_sound(RUNG, _marks[called()].global_position + Vector3.UP * ThrowMark.PLATE_Y, RING_DB, LADDER_PITCH[mini(machines.chain, LADDER_PITCH.size() - 1)])
+
+
+func _roll_arrows(delta: float) -> void:
+	_run = fmod(_run + delta * ARROW_MPS, ARROW_GAP)
+	var half := ARROW_GAP * _arrows.size() * 0.5
+	for i in _arrows.size():
+		var x := -half + i * ARROW_GAP + _run
+		_arrows[i].position.x = x
+		# They grow out of one drum and go into the other.
+		_arrows[i].scale = Vector3.ONE * clampf((half - absf(x)) / ARROW_GAP, 0.01, 1.0)
+
+
+# How much of each machine is taken out of the picture: all of it that the lens is behind or inside of, while the ball
+# is in front, and the mouth of a machine that is not to be hit now.
+func see_through(delta: float, lens: Vector3, ball: Vector3) -> void:
+	for m in machines.machines:
+		var row: Dictionary = m["row"]
+		var body: Node3D = get_node(String(row["id"]))
+		var eye := body.to_local(lens)
+		var was: float = _clear.get(row["id"], 0.0)
+		var slack := LENS_SLACK if was > 0.0 else 0.0
+		var half := float(row["size"][0]) * 0.5 + 2.0 + slack
+		var face := float(row["size"][2]) * 0.5
+		var hides := absf(eye.x) < half and eye.z > -LENS_BACK - slack and eye.z < face + LENS_FRONT + slack and body.to_local(ball).z > 0.0
+		if row.get("invites", false) and not _marks[row["id"]].lit:
+			hides = hides or (absf(eye.x) < half + MOUTH_REACH and absf(eye.z) < MOUTH_REACH + slack)
+		var now := move_toward(was, CLEAR if hides else 0.0, delta * CLEAR / CLEAR_S)
+		if now == was:
+			continue
+		_clear[row["id"]] = now
+		for view in body.find_children("*", "GeometryInstance3D", true, false):
+			view.transparency = now
+
+
+# The machine whose lamp burns.
+func called() -> String:
+	for id in _marks:
+		if _marks[id].lit:
+			return id
+	return ""
+
+
+func _call(id: String) -> void:
+	for other in _marks:
+		_marks[other].light(other == id)
+
+
+# Whom a machine throws to first. The last one throws to no machine, and there the line begins again.
+func _after(id: String) -> String:
+	for m in machines.machines:
+		if m["row"]["id"] == id and m["row"]["next"][0] is String:
+			return m["row"]["next"][0]
+	return _first
 
 
 # A well-timed boost: one more voice over the machine's own, and sparks off the face, along the throw.
@@ -187,12 +285,23 @@ func _build_machine(m: Dictionary) -> void:
 	if row.get("invites", false):
 		mouth = ThrowMouth.new()
 		body.add_child(mouth)
-		mouth.setup(size, part)
+		# A machine may reach on past its mouth, so that no ball slips by at that end.
+		var asks: Dictionary = row.get("mouth", {"off": 0.0, "wide": size.x})
+		mouth.position.x = float(asks["off"])
+		mouth.setup(Vector3(float(asks["wide"]), size.y, size.z))
+	# In the belt's own face, which lies open; on the front of the others, which are shut.
+	var mark := ThrowMark.new()
+	body.add_child(mark)
+	mark.setup(part, float(row.get("mouth", {"off": 0.0})["off"]), size.z * 0.5 + (-0.29 if row["kind"] == "belt" else 0.05),
+		-size.z * 0.5 - 0.9, 17.0 if row["kind"] == "stamp" else ThrowMark.HIGH)
+	_marks[String(row["id"])] = mark
 	match row["kind"]:
 		"belt":
 			for side in [-1.0, 1.0]:
 				_drum(body, size.z * 0.75, size.y + 0.8, Vector3(side * (size.x * 0.5 - size.z * 0.5), (size.y + 0.8) * 0.5, 0.0), 2)
 			_box(part, Vector3(size.x - 1.0, size.y * 0.6, size.z * 0.5), Vector3(0.0, size.y * 0.5, 0.0), 0)
+			for i in int((size.x - 2.0) / ARROW_GAP):
+				_arrows.append(_arrow(part, Vector3(0.0, size.y * 0.5, size.z * 0.25 + 0.03)))
 		"buffer":
 			_box(part, Vector3(size.x, size.y, 0.5), Vector3(0.0, size.y * 0.5, size.z * 0.5 - 0.25), 1)
 			for k in 3:
@@ -220,10 +329,12 @@ func _build_bin(ground: Callable) -> void:
 	body.position = at
 	body.rotation.y = deg_to_rad(float(_bin["yaw_deg"]))
 	add_child(body)
-	for x in [-3.2, 3.2]:
-		for z in [-2.2, 2.2]:
-			_box(body, Vector3(0.6, 7.0, 0.6), Vector3(x, 3.5, z), 2)
-			_solid(body, Vector3(0.6, 7.0, 0.6), Vector3(x, 3.5, z))
+	# One round mast at the side: four legs under the bin stood in the way of balls that roll through there.
+	_drum(body, MAST_R, 9.6, Vector3(0.0, 4.8, MAST_OUT), 2)
+	_solid_round(body, MAST_R, 9.6, Vector3(0.0, 4.8, MAST_OUT))
+	for x in [-2.4, 2.4]:
+		_box(body, Vector3(0.5, 0.6, MAST_OUT + 2.6), Vector3(x, 6.6, (MAST_OUT - 2.6) * 0.5), 2)
+	_box(body, Vector3(5.4, 0.8, 0.8), Vector3(0.0, 6.6, MAST_OUT), 2)
 	_box(body, Vector3(7.6, 0.4, 5.4), Vector3(0.0, 7.0, 0.0), 0)
 	_solid(body, Vector3(7.6, 3.2, 5.4), Vector3(0.0, 8.4, 0.0))
 	for x in [-3.7, 3.7]:
@@ -268,6 +379,31 @@ func _solid(body: StaticBody3D, size: Vector3, at: Vector3) -> void:
 	holder.shape = shape
 	holder.position = at
 	body.add_child(holder)
+
+
+func _solid_round(body: StaticBody3D, radius: float, length: float, at: Vector3) -> void:
+	var holder := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = radius
+	shape.height = length
+	holder.shape = shape
+	holder.position = at
+	body.add_child(holder)
+
+
+func _arrow(parent: Node3D, at: Vector3) -> Node3D:
+	var arrow := Node3D.new()
+	arrow.position = at
+	parent.add_child(arrow)
+	for side in [-1.0, 1.0]:
+		var bar := MeshInstance3D.new()
+		bar.mesh = BoxMesh.new()
+		bar.mesh.size = Vector3(1.5, 0.42, 0.06)
+		bar.material_override = Palette.solid(ThrowMark.LIGHT, ThrowMark.LIGHT_GLOW)
+		bar.position = Vector3(0.0, side * 0.42, 0.0)
+		bar.rotation.z = -side * PI * 0.25
+		arrow.add_child(bar)
+	return arrow
 
 
 func _box(parent: Node3D, size: Vector3, at: Vector3, grey: int) -> void:
