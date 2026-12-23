@@ -30,6 +30,9 @@ const TitleIntros := preload("res://src/presentation/title_intros.gd")
 const SEED := 23
 const WORLD_ONE := ["cold_open", "rivet_freed", "flume_warden_reveal", "bowl_handoff", "spillway_clear", "brindle_chase"]
 
+# One place to roll to before the Warden, as the park's layout file writes it.
+const STOP := {"at": [40, -300], "until": [35, -305, 45, -295]}
+
 var _t := T.new("flourish_test")
 var _game
 
@@ -191,7 +194,10 @@ func _budget() -> void:
 	_t.check("30 world 1's repeat-run beats are 10 s or less on screen", total <= 10.0, "%.2f s" % total)
 
 
-func _caption_arrow(player, size: Vector2) -> void:
+# The goal's lamp stands at the edge where the note lies: `stop`: for a stop on the way, else for the Warden.
+func _caption_arrow(player, size: Vector2, stop: bool) -> void:
+	var what := "stop on the way" if stop else "Warden"
+	_t.check("the goal is the %s" % what, _game.flow.goal_stop().is_finite() == stop)
 	var caption := Rect2()
 	for node in player.live_nodes():
 		if node is Control and node.get_meta("flourish_kind", "") == "caption":
@@ -203,26 +209,35 @@ func _caption_arrow(player, size: Vector2) -> void:
 	var home := Vector2(view.position.x, caption.get_center().y)
 	var cam: Camera3D = _game.camera.cam
 	var target := cam.project_position(centre + (home - centre) * 1.5, 20.0)
-	# One lamp stands at the edge, and it is the goal's: so the goal itself is put there.
+	# One lamp stands at the edge, and it is the goal's: so the goal itself is put there. A stop cannot be
+	# moved, so for that the camera turns.
 	var warden: Node3D = _game.flow.warden
 	var stood := warden.global_position
-	warden.global_position = target
+	var looked := cam.global_basis
+	var smooth := cam.physics_interpolation_mode
+	if stop:
+		cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		var eye := cam.global_position
+		cam.global_basis = Basis(Quaternion(eye.direction_to(target), eye.direction_to(_game.flow.goal_stop()))) * looked
+	else:
+		warden.global_position = target
 	var heading := (home - centre).normalized()
 	var arrows: Array = marks.markers(size).filter(func(row):
 		return row.has("dir") and row.dir.dot(heading) > 0.999999)
 	warden.global_position = stood
-	if not _t.eq("The goal's lamp aimed through a shift note remains on the edge", arrows.size(), 1):
+	cam.global_basis = looked
+	cam.physics_interpolation_mode = smooth
+	if not _t.eq("The lamp for the %s, aimed through a shift note, remains on the edge" % what, arrows.size(), 1):
 		return
 	var arrow: Dictionary = arrows.front()
 	var home_box := EdgeMarkers.edge_footprint(home, arrow.dir, arrow.size)
 	var actual := EdgeMarkers.edge_footprint(arrow.at, arrow.dir, arrow.size)
-	_t.check("The goal's lamp clears the visible shift note", home_box.intersects(caption) and not actual.intersects(caption),
+	_t.check("The lamp for the %s clears the visible shift note" % what, home_box.intersects(caption) and not actual.intersects(caption),
 		"note %s, home %s, drawn %s" % [caption, home_box, actual])
 
 
 func _live(player) -> void:
-	# Without stops on the way the goal is the Warden itself, which _caption_arrow puts where it needs it.
-	_game.ctx.terrain.map_for(1).goal_stops = []
+	_game.ctx.terrain.map_for(1).goal_stops = [STOP]
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	# A run opens with the ball falling in, and nothing new comes up in flight: these checks are about
@@ -249,7 +264,15 @@ func _live(player) -> void:
 	player.advance(1.6)
 	await _frames(1)
 	var size: Vector2 = root.get_visible_rect().size
-	_caption_arrow(player, size)
+	_caption_arrow(player, size, true)
+	# Past the stop the Warden is the goal.
+	var began: Vector3 = _game.player.ball_position()
+	_game.player.reset_to(Vector3(STOP.at[0], began.y, STOP.at[1]))
+	for i in 3:
+		await physics_frame
+	_game.player.reset_to(began)
+	await _frames(1)
+	_caption_arrow(player, size, false)
 	_t.check("a visible crew line holds discoveries", gate.opening_line.call())
 	var ticket := Rect2()
 	var lines := []
