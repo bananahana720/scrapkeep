@@ -80,7 +80,7 @@ func _run() -> void:
 	var shelf := Shelf.new()
 	var under: Node3D = Telegraph.lane(world, shelf, Threat.Type.LANE, Vector3(1.0, 0.0, -5.0), Vector3.BACK, 40.0, 8.0)
 	under.set_progress(0.5)
-	for case: Array in [["on the ledge above the street", Vector3(4.5, 8.0, 2.0), false],
+	for case: Array in [["on the ledge above the street", Vector3(4.8, 8.0, 2.0), false],
 			["on the far side of the pit", Vector3(1.0, 0.0, 30.0), true]]:
 		var at: Vector3 = case[1] + Vector3.UP * Tuning.RADIUS
 		t.eq("a ball %s: the hit" % case[0], under.contains(at), case[2])

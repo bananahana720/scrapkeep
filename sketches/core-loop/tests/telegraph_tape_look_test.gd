@@ -41,9 +41,14 @@ func _striped_layers(world: Node3D, tone: Color) -> Array:
 	var zone: Dictionary = ring.descriptor()
 	ring.free()
 	var painter := Threat.Painter.new()
+	painter.flat_ground = true
 	world.add_child(painter)
-	painter.paint(Threat.marks(zone, false), Threat.STATIC_LAYERS)
-	painter.paint(Threat.marks(zone, true), Threat.MOTION_LAYERS)
+	# Unbatched, so every layer is a node of this painter's own to read.
+	Threat.Painter.batching_enabled = false
+	# As a mark in the air paints an instant ring (telegraph.gd).
+	painter.driven = true
+	painter.paint(Threat.marks(zone, false) + Threat.driven_marks(zone), Threat.ALL_BUILD_LAYERS)
+	Threat.Painter.batching_enabled = true
 	var out := []
 	for layer in painter._layers:
 		var view: MeshInstance3D = painter._layers[layer]
