@@ -98,8 +98,8 @@ static func warm_views() -> Array[Node3D]:
 		chunk.mesh = CraftedGear.chunk_mesh(idx)
 		chunk.material_override = mat
 		chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		InkOutline.apply(chunk, "pilot")
 		out.append(chunk)
+	ink(out)
 	var std_common := _cached_piece_material("std:common", Palette.COPPER, 0.4, 0.60, 0.36)
 	var std_rare := _cached_piece_material("std:rare", Palette.COBALT, 1.4, 0.60, 0.36)
 	var part_mesh := CraftedGear.part_mesh("stat", "stat")
@@ -114,6 +114,12 @@ static func warm_views() -> Array[Node3D]:
 		if foot != null:
 			out.append(foot)
 	return out
+
+
+# The line round scrap on the ball. It goes on last, over whatever finish the scrap wears by then.
+static func ink(views: Array[Node3D]) -> void:
+	for view in views:
+		InkOutline.apply(view, "pilot")
 
 
 static func chunks_for(mass: float) -> int:
