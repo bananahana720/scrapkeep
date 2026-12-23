@@ -86,12 +86,14 @@ func _run() -> void:
 	# 3. After either post breaks, within 1 s nothing solid or drawn remains in the cleared road
 	#    (broken post + crossbar outside x = -6..6, flat, and the broken post body is gone).
 	Engine.physics_ticks_per_second = 60
+	var break_ticks := Engine.physics_ticks_per_second
+	var break_dt := 1.0 / float(break_ticks)
 	for side: int in [-1, 1]:
 		curtain.reset()
 		await physics_frame
 		curtain.break_post(side, Vector3.BACK)
-		for _i in 60:
-			curtain.step(1.0 / 60.0, Vector3(0.0, BALL_R, 20.0), Vector3.ZERO, Vector3(0.0, 4.0, -10.0))
+		for _i in break_ticks:
+			curtain.step(break_dt, Vector3(0.0, BALL_R, 20.0), Vector3.ZERO, Vector3(0.0, 4.0, -10.0))
 		if plant_bar:
 			var bar := curtain.get_node("Crossbar") as Node3D
 			bar.position = Vector3(0.0, 0.17, 4.0)
@@ -101,8 +103,8 @@ func _run() -> void:
 
 	# Breaking the second post clears both post bodies and the entire x = -6..6 corridor.
 	curtain.break_post(-1, Vector3.BACK)
-	for _i in 60:
-		curtain.step(1.0 / 60.0, Vector3(0.0, BALL_R, 20.0), Vector3.ZERO, Vector3(0.0, 4.0, -10.0))
+	for _i in break_ticks:
+		curtain.step(break_dt, Vector3(0.0, BALL_R, 20.0), Vector3.ZERO, Vector3(0.0, 4.0, -10.0))
 	await physics_frame
 	var space := root.world_3d.direct_space_state
 	var all_clear := true
@@ -164,7 +166,7 @@ func _check_cords_and_posts(curtain: Node3D) -> void:
 		var hit := space.intersect_ray(qp)
 		if hit.is_empty() or not bool((hit["collider"] as Node).get_meta("warp_curtain_post", false)):
 			posts_solid = false
-	var ok := not curtain.has_thread_collider() and cord_bodies.is_empty() and opening_clear and posts_solid and curtain.post_collider_count() == 2
+	var ok: bool = not curtain.has_thread_collider() and cord_bodies.is_empty() and opening_clear and posts_solid and curtain.post_collider_count() == 2
 	t.check(
 		"cords have no collision and posts have one",
 		ok,
@@ -193,8 +195,8 @@ func _check_broken_clear(curtain: Node3D, side: int) -> void:
 				break
 		if not road_clear:
 			break
-	var post_gone := curtain.post_collider_count() == 1
-	var ok := outside and flat and road_clear and post_gone
+	var post_gone: bool = curtain.post_collider_count() == 1
+	var ok: bool = outside and flat and road_clear and post_gone
 	t.check(
 		"broken post and bar stay outside x -6 to 6",
 		ok,
