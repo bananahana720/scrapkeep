@@ -33,6 +33,8 @@ const MetTools := preload("res://src/ui/met_tools.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const PartName := preload("res://src/ui/part_name.gd")
+const RackName := preload("res://src/ui/rack_name.gd")
+const RackWords := preload("res://src/ui/rack_words.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
 const Radio := preload("res://src/core/radio.gd")
 const StrikeRing := preload("res://src/ui/strike_ring.gd")
@@ -163,13 +165,13 @@ const ROW_COLOR := {"find_warden": "warden_engaged", "break_guard": "warden_enga
 	"find_activity": "activity_done", "roll_gate": "reward_offered", "hold_line": "launched", "break_brindle": "boss_arena_entered",
 	"break_yard_crew": "pack_arrived",
 	"ride_sheet": "warden_engaged", "line_fight": "warden_engaged",
-	"slam_skip": "warden_engaged", "clear_skip": "warden_engaged", "ram_warden": "warden_engaged", "knock_prop": "warden_engaged",
+	"slam_skip": "warden_engaged", "clear_skip": "warden_engaged", "ram_warden": "warden_engaged", "knock_prop": "warden_engaged", "cut_rope": "warden_engaged",
 	"mind_dodge": "warden_engaged", "mind_strike": "boss_arena_entered", "mind_over": "boss_arena_entered", "mind_side": "boss_arena_entered",
 	"mind_weight": "boss_arena_entered", "mind_behind": "boss_arena_entered", "mind_run_up": "boss_arena_entered",
 	"shoot_magnets": "boss_arena_entered", "slam_caps": "boss_arena_entered", "bait_charge": "boss_arena_entered",
 	"ram_scooter": "boss_arena_entered"}
 const RING_ROWS := ["find_warden", "break_guard", "smash_core", "grow_return", "break_warden", "charge_beacon",
-	"ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
+	"ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 const DONE_FACTS := {"yard_won": "yard"}
 const NOTE_KEY := "hud:note"
 const TOAST_KEY := "hud:toast"
@@ -213,6 +215,7 @@ var stop_warning
 var first_steps
 var edge_markers
 var part_name
+var rack_name: RackName
 var danger_mark
 var hurt_mark
 var way_picture
@@ -622,6 +625,14 @@ func setup(game_ref, menu_profile = null) -> void:
 	add_child(why_callout)
 	why_callout.setup(game, profile)
 	why_callout.ball_box = ball_rect
+	rack_name = RackName.new()
+	rack_name.playing = func() -> bool: return game.flow.in_play() and not _quiet and not (_busy != null and _busy.signs_wait())
+	add_child(rack_name)
+	if game.build != null:
+		rack_name.racks = game.build.racks
+		game.build.racks.bought.connect(func(row: Dictionary) -> void:
+			part_name.show_bought(RackWords.of(row))
+			_seat_part_name())
 	part_name = PartName.new()
 	add_child(part_name)
 	boss_spot = BossSpot.new()
@@ -1464,7 +1475,9 @@ func _step_cards() -> void:
 	_sync_objective()
 	if _corner_chip is RadioDial and not (_corner_chip.visible and _corner_chip.swollen()):
 		_busy.done(RADIO_KEY)
-	if part_name.visible and not _busy.holds(PART_KEY):
+	if part_name.visible and part_name.bought:
+		_busy.done(PART_KEY)
+	elif part_name.visible and not _busy.holds(PART_KEY):
 		part_name.clear()
 	elif not part_name.visible:
 		_busy.done(PART_KEY)
@@ -1816,7 +1829,7 @@ func _ball_readouts() -> Array[Rect2]:
 	if not ball.has_area():
 		return out
 	out.append(ball)
-	for rect in [part_name.rect(), danger_mark.rect(), hurt_mark.rect()]:
+	for rect in [part_name.rect(), rack_name.rect(), danger_mark.rect(), hurt_mark.rect()]:
 		if rect.has_area():
 			out.append(rect)
 	return out
@@ -1828,6 +1841,7 @@ func keep_clear_rects() -> Array[Rect2]:
 	for rect in prompt_rects.values():
 		out.append(rect)
 	out.append(part_name.rect())
+	out.append(rack_name.rect())
 	out.append(danger_mark.rect())
 	out.append(hurt_mark.rect())
 	out.append(way_picture.rect())
@@ -1928,7 +1942,8 @@ func objective_reading() -> Dictionary:
 		"asleep": game.world != null and game.world.warden_asleep(),
 		"engaged": _engaged,
 		"fight": warden.fight() if warden != null and warden.has_method("fight") else "plating",
-		"staggered": warden != null and warden.has_method("staggered") and warden.staggered(),
+		# A fight with words of its own opens the core with its machine, and the machine takes the piece.
+		"staggered": warden != null and warden.has_method("staggered") and warden.staggered() and not warden.get("guard_words"),
 		"struggling": _struggle.struggling,
 		"distance": distance,
 		"card": launch_card.showing(),
@@ -1946,11 +1961,16 @@ func objective_reading() -> Dictionary:
 		reading.merge(boss.plate_reading(), true)
 		asked.append_array(boss.plate_targets())
 	var id := Objectives.choose(reading)
+	# A fight that sends the ball from place to place asks for nothing while there is no such place.
+	if id == "break_guard" and warden != null and warden.has_method("where_now"):
+		var to = warden.where_now()
+		if to is Vector3 and not to.is_finite():
+			id = ""
 	if id == "":
 		return {"id": "", "icon": "", "words": "", "color": Palette.SAND, "progress": -1.0, "distance": -1, "step": 0}
 	var words := Objectives.words(id)
-	if id == "break_guard" and warden != null and warden.get("spec") is Dictionary:
-		words = warden.spec.get("guard_line", words)
+	if id == "break_guard" and warden != null and warden.get("guard_words"):
+		words = warden.guard_words
 	if id == "hold_line" and flow.riding_exit():
 		words = flow.objective_text()
 	var icon := Objectives.glyph(id)
@@ -2218,7 +2238,7 @@ func _process(delta: float) -> void:
 				piece.visible = playing
 		if _plate != null and _plate.visible != playing:
 			_plate.visible = playing
-	var want_part_vis: bool = playing and not confirming and part_name.left > 0.0
+	var want_part_vis: bool = playing and (part_name.bought or not confirming) and part_name.left > 0.0
 	if part_name.visible != want_part_vis:
 		part_name.visible = want_part_vis
 	if _quiet and not _hud_last_quiet:
@@ -2345,20 +2365,25 @@ func _process(delta: float) -> void:
 		nixie_rail.set_piece = ability_bar.set_piece
 		consumable_slot.set_piece = ability_bar.set_piece
 	if (hud_mid or not playing) and part_name.visible:
-		var cam := get_viewport().get_camera_3d()
-		if cam == null:
-			cam = game.camera.cam
-		var top: Vector3 = game.player.shown_position() + cam.global_basis.y * Tuning.RADIUS
-		if not cam.is_position_behind(top):
-			var over: Vector2 = cam.unproject_position(top)
-			if part_name.beside_tool and part_name.visible:
-				# The hardware settles on top of the cage. Keep the other prize beside it.
-				var edge := cam.unproject_position(top + cam.global_basis.x * Tuning.RADIUS * 2.25)
-				var width: float = part_name.rect().size.x
-				over.x = clampf(edge.x + width * 0.5, MARGIN + width * 0.5, size.x - MARGIN - width * 0.5)
-			part_name.follow(over)
+		_seat_part_name()
 	if (hud_mid or not playing) and not _piece_sizes_match():
 		layout(size)
+
+
+func _seat_part_name() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		cam = game.camera.cam
+	var top: Vector3 = game.player.shown_position() + cam.global_basis.y * Tuning.RADIUS
+	if cam.is_position_behind(top):
+		return
+	var over: Vector2 = cam.unproject_position(top)
+	if part_name.beside_tool and part_name.visible:
+		# The hardware settles on top of the cage. Keep the other prize beside it.
+		var edge := cam.unproject_position(top + cam.global_basis.x * Tuning.RADIUS * 2.25)
+		var width: float = part_name.rect().size.x
+		over.x = clampf(edge.x + width * 0.5, MARGIN + width * 0.5, _screen_size().x - MARGIN - width * 0.5)
+	part_name.follow(over)
 
 
 static func verb_slot(verb: String, slots: Array) -> String:
@@ -2482,7 +2507,7 @@ func _physics_process(delta: float) -> void:
 		var read: Dictionary = boss.plate_reading() if in_fight else {}
 		var row: Dictionary = game.flow.boss_row(game.ctx.stages.world_of(game.run.stage)) if in_fight else {}
 		var marked: bool = Threat.warning_up(get_tree()) if row.get("help_beside_fire", false) else get_tree().get_node_count_in_group(Threat.GROUP) > 0
-		_stuck.step(delta, KeyGlyphs.fight_live(game.flow) and (_struggle.struggling or read.get("stuck", false)),
+		_stuck.step(delta, KeyGlyphs.fight_live(game.flow) and (_struggle.struggling or _fight_lost()),
 			marked, str(read.get("phase", "")), row.get("help_lines", 1))
 	_hud_phys_tick += 1
 	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
@@ -2494,10 +2519,20 @@ func _physics_process(delta: float) -> void:
 		if slow_phys or _hud_done_words == "":
 			_hud_done_words = String(objective_reading()["words"])
 		_done.step(delta, _hud_done_words)
-	if not kit_confirming():
+	if part_name.bought or not kit_confirming():
 		part_name.step(delta)
 	if (_hud_phys_tick % 3) == 0:
 		_step_fight_hint()
+
+
+# Whether the fight itself says that the player has found nothing to do in it for a while.
+func _fight_lost() -> bool:
+	var boss = game.ctx.boss
+	if is_instance_valid(boss) and boss.has_method("plate_reading") and boss.plate_reading().get("stuck", false):
+		return true
+	var warden = game.flow.warden
+	var driver = warden.get("mount_driver") if is_instance_valid(warden) else null
+	return driver != null and driver.has_method("plate_reading") and driver.plate_reading(warden).get("stuck", false)
 
 
 func _step_fight_hint() -> void:

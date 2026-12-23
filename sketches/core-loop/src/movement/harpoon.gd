@@ -462,7 +462,8 @@ static func marks_surface(aim: Dictionary) -> bool:
 static func warden_guarded(aim: Dictionary) -> bool:
 	var body = aim.get("body")
 	return is_instance_valid(body) and body.get("kind") == "warden" and not body.get_meta("guardless", false) \
-		and body.has_method("staggered") and not body.staggered()
+		and body.has_method("staggered") and not body.staggered() \
+		and not (body.has_method("laid_open") and body.laid_open())
 
 
 static func line_snapshot(player) -> Dictionary:

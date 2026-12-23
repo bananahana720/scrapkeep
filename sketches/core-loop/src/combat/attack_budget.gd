@@ -102,7 +102,8 @@ static func cap_for(unit: Node) -> int:
 	var director = world_node.get("director") if world_node != null else null
 	if director == null:
 		return START
-	return cap_at(int(director.heft_class), int(director.world))
+	var crowd = director.get("crowd")
+	return mini(cap_at(int(director.heft_class), int(director.world)), int(crowd.get("attackers", LATE)) if crowd is Dictionary else LATE)
 
 
 static func attackers(tree: SceneTree) -> int:

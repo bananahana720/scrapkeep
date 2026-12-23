@@ -68,6 +68,10 @@ func _run() -> void:
 	var away := await _stagger(dials, false)
 	_t.check("a ball outside the core ring is not hit (ring still committed)", away["hits"].is_empty() and away["counters"] == 1 and not away["ring_after"], str(away))
 
+	var relayed := await _stagger(dials, true, 4.0, STAGE, {"strike_relay": true})
+	_t.check("a Warden brought down by carried bolts draws no counter under the ball",
+			relayed["counters"] == 0 and relayed["hits"].is_empty() and relayed["ring_at"] < 0.0, str(relayed))
+
 	var fast := await _stagger({"warden.counter_damage_by_stage": [0.0, 0.0, 20.0, 0.0, 0.0, 0.0],
 		"warden.counter_telegraph_by_stage": [0.1, 0.1, 0.1, 0.1, 0.1, 0.1], "warden.counter_delay_by_stage": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, true)
 	_t.near("telegraph 0.1 floors at 0.6", float(fast["hit_at"]) - float(fast["ring_at"]), 0.6, 0.05)
@@ -117,9 +121,10 @@ func _place_ball(warden: Node3D, at_core: bool) -> void:
 
 
 # One stagger on a fresh Warden, stepped like _physics_process does. Returns what happened.
-func _stagger(dials: Dictionary, at_core: bool, seconds := 4.0, stage := STAGE) -> Dictionary:
+func _stagger(dials: Dictionary, at_core: bool, seconds := 4.0, stage := STAGE, more := {}) -> Dictionary:
 	ChallengeDials.set_overrides(dials)
 	var warden = _make(stage)
+	warden.spec.merge(more, true)
 	var fleet = warden.get_meta("fleet")
 	warden._posture.stagger_seconds = seconds
 	var out := {"hits": [], "vents": 0, "hit_at": -1.0, "ring_at": -1.0, "ticks": 0}

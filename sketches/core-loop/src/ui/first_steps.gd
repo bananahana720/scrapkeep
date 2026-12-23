@@ -210,7 +210,7 @@ func _teach_turn(delta: float) -> void:
 	if _moves == null:
 		_moves = TurnMoves.new(game.ctx, combat)
 	var keys = game.hud.key_glyphs
-	var open: Array = tree.turns.filter(func(id): return not retired(id))
+	var open: Array = tree.turns.filter(func(id): return TurnMoves.helps(id) and not retired(id))
 	var done: Array = open.filter(_moves.done)
 	for id: String in done:
 		keys.record_use(id)

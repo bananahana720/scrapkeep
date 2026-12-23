@@ -86,28 +86,28 @@ const TABLES := {
 const GOLDEN_HASHES := {
 	"achievements.ROWS": "d6df50ed4e5a2aad22f210996235fea6f660b85588631ecaa5101ccd7717e420",
 	"cosmetics.ROWS": "c9891d6c630fa0127927ee3d725b9864e825d4d446d529f23663ae8a4f920390",
-	"event_kinds.ROWS": "3461f01373796725f72a22314933e37b1376a80c990a8cec9d6505204fcdb89f",
+	"event_kinds.ROWS": "24ab4608a81842b14729dfd9e9d5b86a1ab48dab96ddcb614c4fa1101a856453",
 	"event_kinds.LINE_ROWS": "e12a4f23c3424e0652113f27beea0fbb9b1cc6e18729c1d8a7983dd9f94eeee6",
 	"event_kinds.STATE_ROWS": "3593d9d4f1a83b2869b23f84f4075ebb33a27a4e57cce85846153c1ef54acb85",
 	"event_kinds.CAUSE_ROWS": "0fe73f39536de2cfd33f1abd6ba55e3bd83f164e690d782e03623ff347b280cf",
 	"event_kinds.ACTIVITY_ROWS": "98f7d3d38a100943b7c21b0352c7cdcae8fa3f159bcb609cea661c2dc73b9c8d",
 	"event_kinds.LOOT_ROWS": "b8994ab7c9c8120badb0585d58e11043533ce5fdc55ef45d6d9cea429d62d92c",
 	"event_kinds.UI_ROWS": "653a053558150798baf5628caacc442af202d5d7bcc559615db5045dc4a3e712",
-	"event_kinds.WORLD_ROWS": "6becb77b2703670bb584e276d48b9c409cf203a710ffddde85b5e410125540c5",
+	"event_kinds.WORLD_ROWS": "c593028d93ca5279cfe7f974ca264cb84668ba94e17b2084520d0ca8753248ac",
 	"event_kinds.THREAT_ROWS": "c9ac3869afab260e82a475014772bfcf3106cbfbd7f9734975d5345d3a04151e",
-	"event_kinds.ATTACK_ROWS": "8bc4c847e313672e041d1fcff4d34485420f6315d130080a8df2fab89c6413ab",
+	"event_kinds.ATTACK_ROWS": "e6a468819967d44dea2e6dcd5de7020998a2f64d9ebf5267bba3512b122f1fd3",
 	"event_kinds.IMPACT": "5f6e775fb137e380a441ece806c938f58ccd524dd7fc613e9aa3d0fa9700f4e1",
 	"event_kinds.REACTIONS": "122ef2a9415cc9372547e696959bbbc723e0c3bf84d01fe1a9b0a97191d39991",
 	"event_kinds.CODEX_CATEGORIES": "4a61092895a1a12b1981249a32217abfacddc1bdec293c03948ca9f245700016",
-	"objectives.ROWS": "0b22993034491787f84a82cdf2c8d7472078b259e71729436a72f53213ee5510",
-	"lore_rows.ROWS": "922514367fbbb5326f2fe5386571b9d2c47baf9621739e5ac8fc33b9cbcf0728",
+	"objectives.ROWS": "f92ee623c551e9b66161665e564a45791ce97b891d47adc1b372cfddf9a2973e",
+	"lore_rows.ROWS": "c80fa2b1c472b3ce540707cb0bfffe1e396537cd67f7a6ee171aec7d4248a939",
 	"music_rows.ROWS": "c4fed9fb2ee5b44c992e89878321dcd019a0e19b870d90c79d505ae017b946e2",
 	"windup_rows.ROWS": "5869d6d2acd2f9ce4d16a348006614d9f2366d4ed23a2d154d69621305464aba",
 	"upgrade_tree.TREES": "c65015964594faa547f6f4d8b26da21ec2e2d270ea9d19d07f718fb0897a13c6",
 	"upgrade_tree.WORLD_ONE_NODES": "5bd3158b783a1554c20fc60813d5000aa968a78a4b60b4b5c7cf4e2ce5b72f70",
-	"combat.codex_entries.ENTRIES": "0a85ae68440f13e9af91881e333cd315548d4a9e388a19664689e530c6404bab",
+	"combat.codex_entries.ENTRIES": "4a8e2d2b06b684412b11b75268fed8199f1b742c3181bc98d11ca25002c96014",
 	"boss.codex_entries.ENTRIES": "a081856b137c9cb2987f6c3a6a0ae72b6ef260c9a566d483eae09392f9ac3139",
-	"boss.codex_entries.WAKING": "cf77e5e481614790c0c581cf2ffc7cc7ad206802fb7f7adf41ca682c345e808f",
+	"boss.codex_entries.WAKING": "444d7be78da38b92c056c1303ec968b0df6816b015ac1eaf9cf8dbebea283c91",
 	"boss.codex_entries.MIND": "ec10394d18dfa3d1c3174a9578f92a8c92343f114b47e5ecfe4a59fe4fc5335c",
 	"parts.rows": "ac6173aab242389180dd8c6bf6f6ae5278c8772ce56e83472ea79e8d8520d934",
 	"item_gen.RARITY": "2d1781de2528d605c781d9dbb96366c3fec9b75ec0944e75e35997bd31f6ebab",
@@ -116,7 +116,7 @@ const GOLDEN_HASHES := {
 	"alpha_defs.DEFS": "e2edcb2e95a806d26ea962b1baac3cafc2fd43d346928c09846a5e70c4d4298f",
 	"park_defs.DEFS": "7507da21bbd80a604f707096a686c01f2dcceeeb31b977bf564ed9a2a3412bff",
 	"slice_defs.DEFS": "b989f790856077878ed3920909c48714f921fd9c5faab0331e2aa998c9977c35",
-	"roster.ROWS": "cb439def3be66c04ca7dd0a23e0f6bd8527a547b5731c2c3d0fbd97a9f3634c7",
+	"roster.ROWS": "03489b330b98495aa5386f4433bb5c210412356d3a8a59bd16e1dd156c230948",
 	"pockets.ROWS": "2fc34b7178ddf70aec2e9853133accb38aeba7e5f3deba47191a5027b29dc843",
 }
 
@@ -362,7 +362,7 @@ static func _validate_row(name: String, id: String, row: Dictionary, kind: Strin
 			if row.threat != "":
 				_ref(issues, name, id, "threat", row.threat, _ids(tables.get("event_kinds.THREAT_ROWS", {})))
 			var owners := {"roster": Roster.ROWS.keys(), "faction": Roster.FACTIONS.keys(), "class": pilots,
-				"boss": Worlds.BOSSES.keys(), "pilot_any": ["any"], "rogue": Rogue.ROWS.keys()}
+				"boss": Worlds.BOSSES.keys(), "pilot_any": ["any"], "rogue": Rogue.ROWS.keys(), "warden": ["warden"]}
 			_ref(issues, name, id, "owner_kind", row.owner_kind, owners)
 			_ref(issues, name, id, "owner", row.owner, owners.get(row.owner_kind, []))
 		"objectives":
@@ -611,7 +611,7 @@ static func _objective_ids() -> Array:
 			for mask in 128:
 				for lesson in ["plate", "caps", "magnet", "unknown"]:
 					for extra in [{}, {"mount": "dam_face", "open": true}, {"mount": "flume"}, {"job": "slam_skip"}, {"job": "clear_skip"},
-							{"job": "ram_warden"}, {"job": "knock_prop"},
+							{"job": "ram_warden"}, {"job": "knock_prop"}, {"job": "cut_rope"},
 							{"job": "mind_dodge"}, {"job": "mind_strike"}, {"job": "mind_run_up"}, {"job": "mind_over"}, {"job": "mind_side"}, {"job": "mind_weight"}, {"job": "mind_behind"},
 							{"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 3, "open": true}, {"phase": 4}]:
 						var reading := {"state": state, "fight": fight, "sealed": bool(mask & 1),

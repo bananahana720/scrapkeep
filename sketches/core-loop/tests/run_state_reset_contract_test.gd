@@ -36,6 +36,7 @@ func _initialize() -> void:
 	run.grant_consumable_grace(4.0)
 	run.escape_window_left = 1.5
 	run.death_save_spent = true
+	run.sails_out = true
 	run.parts.append("spring_hull")
 	run.panels.append("hull")
 	run.consumables.append("patch")
@@ -94,6 +95,7 @@ func _initialize() -> void:
 	_t.near("consumable_grace_left resets to 0.0", run.consumable_grace_left, 0.0)
 	_t.near("escape_window_left resets to 0.0", run.escape_window_left, 0.0)
 	_t.check("death_save_spent resets to false", not run.death_save_spent)
+	_t.check("sails_out resets to false", not run.sails_out)
 	_t.check("parts resets empty", run.parts.is_empty())
 	_t.check("panels resets empty", run.panels.is_empty())
 	_t.check("consumables resets empty", run.consumables.is_empty())

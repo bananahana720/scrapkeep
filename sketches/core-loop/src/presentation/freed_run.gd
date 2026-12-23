@@ -10,6 +10,8 @@ const AHEAD_M := 4.5
 const LEAD_S := 0.4
 const OUT_M := 3.8
 const CLEAR_M := 2.4
+# How much further from the ball a side has to be in the picture to be chosen for it.
+const CLEARER_M := 1.0
 const RUN_MPS := 18.0
 const GO_MPS := 8.0
 const ACT_AFTER_S := 0.35
@@ -43,8 +45,8 @@ var _air_s := 1.0
 var _act_t := -1.0
 
 
-# floor_at: how high the ground is at x, z. velocity: the ball's, as the cage breaks.
-func setup(at: Vector3, ball: Vector3, velocity: Vector3, floor_at: Callable) -> void:
+# floor_at: how high the ground is at x, z. velocity: the ball's, as the cage breaks. look: where the camera faces.
+func setup(at: Vector3, ball: Vector3, velocity: Vector3, floor_at: Callable, look := Vector3.ZERO) -> void:
 	_floor = floor_at
 	pos = at
 	var level := _flat(velocity)
@@ -53,7 +55,7 @@ func setup(at: Vector3, ball: Vector3, velocity: Vector3, floor_at: Callable) ->
 		_way = level.normalized()
 	elif _flat(at - ball).length() > 0.2:
 		_way = _flat(at - ball).normalized()
-	side = roomier_side(floor_at, ball, _way, signf((at - ball).dot(_across())))
+	side = roomier_side(floor_at, ball, _way, _clearer_side(look, signf((at - ball).dot(_across()))))
 	_air_s = clampf(0.6 + level.length() * 0.034, 0.7, 1.45)
 	var land := _place(ball + level * _air_s)
 	vel = _flat(land - at) / _air_s + Vector3.UP * ((_ground(land) - at.y) / _air_s + GRAVITY * _air_s * 0.5)
@@ -78,6 +80,16 @@ static func roomier_side(floor_at: Callable, ball: Vector3, way: Vector3, otherw
 	if absi(room[1.0] - room[-1.0]) < LOOK_AHEAD.size() * 2:
 		return 1.0 if otherwise >= 0.0 else -1.0
 	return 1.0 if room[1.0] > room[-1.0] else -1.0
+
+
+# The side on which the ball does not hide them, for a ball that rolls across the picture. Else the side given.
+func _clearer_side(look: Vector3, otherwise: float) -> float:
+	var right := _flat(look).cross(Vector3.UP).normalized()
+	var ahead := _way.dot(right) * AHEAD_M
+	var out := _across().dot(right) * OUT_M
+	if absf(absf(ahead + out) - absf(ahead - out)) < CLEARER_M:
+		return otherwise
+	return 1.0 if absf(ahead + out) > absf(ahead - out) else -1.0
 
 
 func step(dt: float, ball: Vector3, velocity: Vector3) -> void:

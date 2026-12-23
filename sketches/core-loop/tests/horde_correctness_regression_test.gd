@@ -8,6 +8,7 @@ const PackMuster := preload("res://src/combat/pack_muster.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const WinchDrone := preload("res://src/combat/winch_drone.gd")
 const CatchTrap := preload("res://src/combat/catch_trap.gd")
 const BolaThrower := preload("res://src/combat/bola_thrower.gd")
@@ -262,6 +263,21 @@ func _test_near_horde_telegraph_and_airborne_lod(ball: Vector3) -> void:
 	var prev_headless: bool = EnemyClips.headless
 	EnemyClips.headless = true
 	var dt := 1.0 / float(Engine.physics_ticks_per_second)
+	# A crew machine thinks as rarely as the others, but close by it never stands frozen.
+	var machine = _game.combat.spawn_enemy("chaser", ball + Vector3(10.0, 0.0, 0.0))
+	machine.hp = 1000.0
+	for _i in 25:
+		if machine.is_on_floor():
+			break
+		await physics_frame
+	machine.set_lod_tier(EnemyBase.LodTier.NEAR)
+	for rank in [5, 9]:
+		machine.set_lod_horde_context(rank, true)
+		_t.check("NEAR rank=%d idle crew machine moves its body while its thinking is throttled" % rank,
+			machine.machine != null and not machine.is_physics_processing() and machine.seated_clips().is_physics_processing())
+	machine.free()
+	# The rest is about bodies that do stand still between two steps.
+	MachineBody.enabled = false
 	# Rank = 5 NEAR non-priority enemy: throttled while idle on floor, wakes clips + physics when telegraphing.
 	var e5 = _game.combat.spawn_enemy("chaser", ball + Vector3(12.0, 0.0, 0.0))
 	e5.hp = 1000.0
@@ -340,6 +356,7 @@ func _test_near_horde_telegraph_and_airborne_lod(ball: Vector3) -> void:
 		air_idle_paused and off_floor and air_woke_step and air_kept_ctx and moved_in_air,
 		"paused=%s off_floor=%s woke=%s kept=%s moved=%s" % [air_idle_paused, off_floor, air_woke_step, air_kept_ctx, moved_in_air])
 	e9_air.free()
+	MachineBody.enabled = true
 	if not prev_headless:
 		EnemyClips.reset_for_tests()
 	else:

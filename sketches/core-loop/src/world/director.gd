@@ -60,6 +60,7 @@ const FIRST_SPAWN := 4.0
 const HEFT_CAP_STEP := 2
 const NEAR_FIGHTER_CAP := Cards.NEAR_FIGHTER_CAP
 const HOLD_M := 150.0
+const CROWD_M := 300.0
 const LEAVE_M := 260.0
 const NEVER_HOLDS := ["warden"]
 const HORDE_TOTAL_BASE := Cards.HORDE_TOTAL_BASE
@@ -114,6 +115,11 @@ var play_rect := Rect2(-150.0, -150.0, 300.0, 300.0)
 var terrain = null
 var paused := false
 var arrivals: Array[Dictionary] = []
+# A fight's own limit on its crowd, from the park's data: "large" names the big machines, "large_max" how many of them
+# may be near the ball at once, "attackers" how many machines may strike at once. Empty: no limit of its own.
+var crowd := {}
+# Big machines near the ball now, counted by the world.
+var large_near := 0
 var stage := 0
 var _row := {}
 var pressure_row := {}
@@ -311,6 +317,8 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 	var kind := KIND_NAMES.find(kind_name)
 	if kind == -1 or _kind_stopped(kind):
 		return 0
+	if is_large(kind_name):
+		count = 1
 	var dir := forward.normalized() if forward.length_squared() > 0.0001 else Vector2.UP
 	var side := Vector2(-dir.y, dir.x)
 	var role := Cards.role_of(kind_name)
@@ -862,6 +870,7 @@ func use_row(row: Dictionary, breath_option := "", tier_reader := Callable()) ->
 	if row.has("unlock_base") and row.has("ancient"):
 		_row = {"unlock_base": int(row["unlock_base"]), "ancient": String(row["ancient"])}
 	pressure_row = row.get("pressure", {})
+	crowd = {}
 	breath = breath_option
 	_read_homes(String(row.get("map", "")))
 
@@ -1235,7 +1244,7 @@ func _try_home_reinforce(room: int, ball: Vector2, heading: Vector2, home_alive:
 		if not play_rect.has_point(spot) or spot.distance_to(ball) < MIN_GAP:
 			continue
 		var want := 2 if (not authored.is_empty() and cur_tier >= 2) else 1
-		var count := mini(mini(room, max_alive - living), want)
+		var count := mini(mini(room, max_alive - living), 1 if is_large(kind_name) else want)
 		var side := Vector2(-out_dir.y, out_dir.x)
 		var queued := 0
 		for i in count:
@@ -1264,7 +1273,25 @@ func keep_out(kind_name: String, out: bool) -> void:
 
 
 func _kind_stopped(kind: int) -> bool:
-	return _stopped_kinds.has(KIND_NAMES[kind]) or _kept_out.has(KIND_NAMES[kind])
+	return _stopped_kinds.has(KIND_NAMES[kind]) or _kept_out.has(KIND_NAMES[kind]) or _too_large(KIND_NAMES[kind])
+
+
+# A Warden's limit on its crowd counts from the approach on, or the ball would find the crowd already there. It
+# outlasts the Warden, until the next stage.
+func near_warden(spec: Dictionary, off_m: float) -> void:
+	if spec.has("crowd") and off_m <= CROWD_M:
+		crowd = spec["crowd"]
+
+
+func is_large(kind_name: String) -> bool:
+	return kind_name in crowd.get("large", [])
+
+
+func _too_large(kind_name: String) -> bool:
+	if not is_large(kind_name):
+		return false
+	var coming := arrivals.filter(func(a): return is_large(KIND_NAMES[a["kind"]])).size()
+	return large_near + coming >= int(crowd.get("large_max", 0))
 
 
 func _home_at(home: Dictionary) -> Vector2:

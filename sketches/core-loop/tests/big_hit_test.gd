@@ -45,7 +45,8 @@ const BOSS_SCALES := {"brindle": 1.5, "waking": 1.6, "mind": 1.6}
 # whose blows are damage alone. A machine in neither fails the test.
 const FIRED := ["boss/boss.gd", "combat/miniboss.gd", "combat/pit_ore_fall.gd", "combat/rogue.gd", "combat/warden.gd",
 	"combat/warden_dam.gd", "combat/warden_flume.gd", "combat/warden_mind.gd"]
-const DAMAGE_ONLY := ["boss/mind.gd", "boss/waking.gd"]
+# The great ball is solid and as big as a house: what moves the ball there is running into it (great_ball_test, great_bout_test).
+const DAMAGE_ONLY := ["boss/mind.gd", "boss/waking.gd", "combat/warden_islands.gd", "presentation/great_boss.gd", "world/great_round.gd"]
 # Out in his charge's reach and still on the flat floor, where no slope takes speed.
 const CHARGE_SPOT_R := 36.0
 const PUSHES := ["crowd_control(", "set_velocity", "apply_central", "add_external_accel", "shove_ball("]

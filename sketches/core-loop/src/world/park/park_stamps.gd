@@ -1,5 +1,6 @@
 extends RefCounted
 
+const ParkLay := preload("res://src/world/park/park_lay.gd")
 
 const TERRACE_STEP_M := 20.0
 
@@ -28,7 +29,7 @@ static func surface_slot(landform: String) -> int:
 static func frame(row: Dictionary) -> Dictionary:
 	var a := deg_to_rad(float(row["yaw_deg"]))
 	var size: Array = row["size"]
-	return {
+	var out := {
 		"stamp": String(row["stamp"]),
 		"at": Vector2(float(row["at"][0]), float(row["at"][1])),
 		"along": Vector2(sin(a), cos(a)),
@@ -46,9 +47,14 @@ static func frame(row: Dictionary) -> Dictionary:
 		"side_slope": float(row.get("side_slope", 0.25)),
 		"rim_rough": maxf(float(row.get("rim_rough", 0.0)), 0.0),
 	}
+	if row["stamp"] == "lay":
+		out["lay"] = ParkLay.prepare(row["lay"])
+	return out
 
 
 static func bounds(f: Dictionary) -> Array:
+	if f.has("lay"):
+		return ParkLay.bounds(f["lay"])
 	var hl: Vector2 = f["along"] * f["length"] * 0.5
 	var hw: Vector2 = f["across"] * f["width"] * 0.5
 	var ex := absf(hl.x) + absf(hw.x)
@@ -63,10 +69,17 @@ static func local(f: Dictionary, x: float, z: float) -> Vector2:
 
 
 static func inside(f: Dictionary, x: float, z: float) -> bool:
+	if f.has("lay"):
+		return ParkLay.inside(f["lay"], x, z)
 	var p := local(f, x, z)
 	if f["ellipse"]:
 		return 4.0 * (p.x * p.x + p.y * p.y) <= 1.0
 	return absf(p.x) <= 0.5 and absf(p.y) <= 0.5
+
+
+# The ground at (x, z) after this row's stamp, from the ground before it.
+static func height(f: Dictionary, x: float, z: float, ground: float) -> float:
+	return ParkLay.height(f["lay"], x, z, ground) if f.has("lay") else ground + offset(f, x, z)
 
 
 static func offset(f: Dictionary, x: float, z: float) -> float:
