@@ -25,7 +25,7 @@ func _frames(n: int) -> void:
 # Near enough to see the ring's line, for longer than it takes to fade.
 func _beside_the_ring() -> void:
 	var ring = game.flow.beacon
-	var at: Vector3 = game.world.terrain.drop_point(ring.global_position.x, ring.global_position.z - ring.radius - 30.0, 1.0)
+	var at: Vector3 = game.world.terrain.drop_point(ring.global_position.x, ring.global_position.z - ring.radius - 40.0, 1.0)
 	for i in 6:
 		game.player.reset_to(at)
 		await _frames(8)

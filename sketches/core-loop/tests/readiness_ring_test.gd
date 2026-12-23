@@ -15,7 +15,8 @@ const T := preload("res://tests/support/t.gd")
 
 const RATES := {1: 60, 2: 90, 3: 120, 4: 60, 5: 90, 6: 120}
 const FADED_S := Beacon.RING_FADE_S + 0.2
-const OUTSIDE_M := 30.0
+# Near enough to see the line, and on the Dam, whose fight starts 82 m from the Warden, still before the fight.
+const OUTSIDE_M := 40.0
 
 var t := T.new("readiness_ring_test")
 var g
