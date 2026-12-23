@@ -60,6 +60,10 @@ const LANE_STEP := 0.5
 # Planted faults for the test: nobody sees the ball turn, or a mark that has appeared slides along with the ball.
 var blind_to_turns := false
 var marks_follow := false
+# Which stage's rules the machines and the hits follow.
+var stage := 1
+# What all rolls since the last clear() of it came to: packs met, seconds rolled, blows that cost something, health lost.
+var took := {}
 var game
 var _hz := 90
 var _tick := 0
@@ -79,6 +83,7 @@ func _init(game_ref) -> void:
 	# The ball's own shell cooks off when it is held at a high speed. That is no machine's blow.
 	game.events.player_hit.connect(func(amount, source): _hurt += 0.0 if source == Redline.COOK_OFF_SOURCE else amount)
 	game.events.enemy_struck.connect(func(enemy, kind, _force): _rammed(enemy, kind))
+	game.events.player_blow.connect(func(blow): _pays(blow))
 
 
 # Every blow of one roll. `path` is past, at, turn or hand. `answer` is empty or one of ANSWERS.
@@ -106,6 +111,7 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 	var stations := clampi(int((ROLL_S * pace - FIRST_M) / EVERY_M) + 1, 2, STATIONS) if path != "turn" else clampi(int(TAU * ring / EVERY_M), 1, STATIONS)
 	var beside: float = 0.0 if path == "at" else float(spec.beside)
 	var units := await _stand(tree, spec, stations, way, beside, path, TAU * ring)
+	game.run.stage = stage
 	game.run.set_max_hp(99999.0)
 	PackPressure.reset_for_tests()
 	PackMind.begin_stage(7, 1, _tries)
@@ -170,11 +176,20 @@ func roll(kind: String, path: String, pace: float, answer := "") -> Array:
 					blow.answered = true
 					break
 	player.source.hold = {}
+	took.packs = int(took.get("packs", 0)) + stations
+	took.seconds = float(took.get("seconds", 0.0)) + _tick / float(_hz)
 	for blow in _blows:
 		_measure(blow, spec)
 	if not _blows.is_empty():
 		_blows[0].hurt = _hurt
 	return _blows.filter(func(blow): return blow.answered) if answer != "" else _blows
+
+
+func _pays(blow: Dictionary) -> void:
+	if blow.source == Redline.COOK_OFF_SOURCE or blow.lost <= 0.0:
+		return
+	took.paid = int(took.get("paid", 0)) + 1
+	took.health = float(took.get("health", 0.0)) + blow.lost
 
 
 static func count(blows: Array) -> Dictionary:

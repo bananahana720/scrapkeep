@@ -7,6 +7,8 @@ extends SceneTree
 #   --paths=past,at,turn,hand   beside them, over them, round a circle through them, steered as by hand (all four)
 #   --answers     the ball reads each warning instead and answers it with a player's keys (Rig.ANSWERS)
 #   --rolls=3     this many rolls for each row (1)
+#   --stage=4     that stage's rules (1). A "cost" line under each row says what the blows took from the ball there,
+#                 with --tune=mobs.glance_share_by_stage=... for the share a ball at speed pays
 #   --hz=60       physics ticks a second (90)
 #   --blows       one line for each blow as well
 #
@@ -42,6 +44,7 @@ func _run(game) -> void:
 		await physics_frame
 	Engine.physics_ticks_per_second = int(_list("hz", [90])[0])
 	var rig := Rig.new(game)
+	rig.stage = int(_list("stage", [1])[0])
 	var kinds: Array = _list("kinds", Rig.KINDS.keys())
 	var paces: Array = _list("paces", PACES).map(func(p): return float(p))
 	print("hits | machine | ball | m/s | marks | broken | sent back | landed | lands % | misses: m outside (median) | s off (median) | early/late | in/out (left/right) | hurt")
@@ -50,15 +53,18 @@ func _run(game) -> void:
 			for answer in Rig.ANSWERS:
 				for pace in paces:
 					_say(kind, answer, pace, await _rolls(rig, kind, "past", pace, answer))
+					_cost(kind, answer, pace, rig)
 		else:
 			for path in _list("paths", PATHS):
 				for pace in paces:
 					_say(kind, path, pace, await _rolls(rig, kind, path, pace))
+					_cost(kind, path, pace, rig)
 	quit(0)
 
 
 func _rolls(rig, kind: String, path: String, pace: float, answer := "") -> Array:
 	var blows := []
+	rig.took = {}
 	for i in int(_list("rolls", [1])[0]):
 		blows.append_array(await rig.roll(kind, path, pace, answer))
 	return blows
@@ -79,3 +85,9 @@ func _say(kind: String, path: String, pace: float, blows: Array) -> void:
 	if "--blows" in OS.get_cmdline_user_args():
 		for blow in blows:
 			print("blow | %s | %s | %.0f | %s" % [kind, path, pace, Rig.line(blow)])
+
+
+func _cost(kind: String, path: String, pace: float, rig) -> void:
+	var health := float(rig.took.get("health", 0.0))
+	print("cost | %s | %s | %.0f | stage %d | %d packs | %.0f s | %d paid | %.1f health | %.1f a minute" % [kind, path, pace, rig.stage,
+		rig.took.packs, rig.took.seconds, rig.took.get("paid", 0), health, health * 60.0 / maxf(0.1, rig.took.seconds)])
