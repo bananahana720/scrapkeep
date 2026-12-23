@@ -79,7 +79,7 @@ Surface quarry_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	return world_finish(face_rock, shore, n, pixel, wet);
 }
 
-Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet, float stray) {
+Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 	vec2 dx = dFdx(p.xz);
 	vec2 dy = dFdy(p.xz);
 	float pixel = max(length(dx), length(dy));
@@ -87,8 +87,7 @@ Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet, float s
 	float grit = world_patch(p.xz * 0.93);
 	float apron = world_patch((p.xz + 2.0 * fan) * 0.049);
 	float foot = 1.0 - smoothstep(1.5, 4.0 + 18.0 * apron * apron, field.g + grit - 1.3 * fan);
-	float verge = field.r + stray;
-	float berm = smoothstep(4.1, 5.9, verge) * (1.0 - smoothstep(6.1, 8.6, verge + grit));
+	float berm = smoothstep(4.1, 5.9, field.r) * (1.0 - smoothstep(6.1, 8.6, field.r + grit));
 	float waste = smoothstep(0.07, 0.22, world_deposit_at(p + vec3(fan - 0.5, 0.0, grit - 0.5) * 11.0).b);
 	float slide = 1.0 - smoothstep(2.0, 6.0, field.a);
 	float stones = max(max(foot, 0.82 * waste), max(berm, slide)) * (0.41 + 0.31 * grit + 0.45 * fan);
@@ -108,7 +107,7 @@ Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet, float s
 	float road = masks.r * (1.0 - 0.32 * berm);
 	if (road > 0.0) {
 		WorldScan tyre = world_scatter(world_floor_layers.y, p.xz, dx, dy, 2.0);
-		float rut = abs(field.r - 3.1 + 0.23 * (fan - 0.5) + 0.3 * stray);
+		float rut = abs(field.r - 3.1 + 0.23 * (fan - 0.5));
 		float tread = (1.0 - smoothstep(0.41, 0.79 + pixel, rut)) * world_ruts_at(p);
 		float rail = 1.0 - smoothstep(0.064, 0.171 + 0.46 * pixel, abs(field.r - 0.82));
 		// Read from the map's small copy, the fall comes on over several metres, and the ruts fade in with it.
@@ -122,8 +121,4 @@ Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet, float s
 	}
 	dirt.ah.rgb *= 0.85 + 0.31 * fan;
 	return world_finish(dirt, p, n, pixel, wet);
-}
-
-Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
-	return quarry_ground(p, n, masks, field, wet, 0.0);
 }

@@ -147,11 +147,10 @@ float world_ruts_at(vec3 p) {
 }
 
 // Road centreline, foot of a steep slope, grade and watercourse.
-// stray: metres this place puts a road border away from where it was drawn.
-vec4 world_deposit_masks(vec3 p, vec4 field, float wear, float stray) {
+vec4 world_deposit_masks(vec3 p, vec4 field, float wear) {
 	float grit = world_patch(p.xz * 1.45) - 0.5;
 	float drift = world_patch(p.xz * 0.26 + 3.7) - 0.5;
-	float edge = field.r + 1.7 * drift + 0.72 * grit + stray;
+	float edge = field.r + 1.7 * drift + 0.72 * grit;
 	float lane = 1.0 - smoothstep(4.0, 6.5, edge);
 	float shoulder = smoothstep(4.0, 5.6, edge) * (1.0 - smoothstep(5.5, 7.9, edge));
 	float sediment = field.a + 1.54 * drift + 1.1 * grit;
@@ -162,10 +161,6 @@ vec4 world_deposit_masks(vec3 p, vec4 field, float wear, float stray) {
 	float gravel = max(shoulder * 0.61, max(rubble * 0.56, stream * (0.36 + 0.19 * fan))) * (1.0 + 0.51 * grit);
 	float slab = smoothstep(0.12, 0.36, field.b + 0.16 * drift + 0.08 * grit) * (1.0 - stream);
 	return vec4(max(wear, lane), gravel, slab * (1.0 - rubble), mud);
-}
-
-vec4 world_deposit_masks(vec3 p, vec4 field, float wear) {
-	return world_deposit_masks(p, field, wear, 0.0);
 }
 
 WorldScan world_floor_cut(float layer, vec2 cell, vec2 p, vec2 dx, vec2 dy, float size) {

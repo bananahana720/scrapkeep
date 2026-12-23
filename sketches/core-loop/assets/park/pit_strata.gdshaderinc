@@ -3,9 +3,7 @@ vec3 p = v_vertex;
 vec3 face = normalize(w_normal);
 vec3 facet = world_facet(p, face);
 vec4 field = world_deposit_at(p);
-// One read for every road border of this pixel: the tile turned, 48 metres a side.
-vec2 lie = mine_road_lie(texture(noise_texture, mat2(vec2(0.86, 0.51), vec2(-0.51, 0.86)) * p.xz / 48.0).rg);
-vec4 masks = world_deposit_masks(p, field, 0.0, lie.x);
+vec4 masks = world_deposit_masks(p, field, 0.0);
 // The incline's rails run on the falls only. On the flat a road is what the park file draws. Wheels carry
 // both over the kink where a fall begins, here a few metres and there not at all.
 vec2 dragged = vec2(world_patch(p.xz * 0.19 + 5.0), world_patch(p.xz * 0.19 + 27.0)) - 0.5;
@@ -29,7 +27,7 @@ if (run_out.x < 10.0) {
 			+ 1.3 * (world_patch(p.xz * 3.1 + 17.0) - 0.5);
 	masks.r = mix(bed, (1.0 - smoothstep(2.6, 6.8, frayed)) * run_out.y, smoothstep(0.0, 3.0, field.g));
 }
-Surface loose = mine_ground(quarry_ground(p, face, masks, field, 0.0, lie.x), p, face, fall, field.r, brow, lie);
+Surface loose = mine_ground(quarry_ground(p, face, masks, field, 0.0), p, face, fall, field.r, brow);
 Surface cut = world_rock(p, face, 0.62, 0.0);
 float rock = 1.0 - smoothstep(0.47, 0.75, facet.y + 0.24 * (loose.occlusion - cut.occlusion));
 float copper = smoothstep(0.04, 0.23, color_map.g - color_map.r);
