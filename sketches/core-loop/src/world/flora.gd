@@ -184,11 +184,19 @@ func _cull(view: GeometryInstance3D, held: float) -> void:
 		view.visibility_range_begin = maxf(0.0, band.x * held - FADE_M - band.z)
 
 
+# Foot of a stand on the ground: uses precomputed drawn_y at stand[6] when present, else ground().
+static func foot_of(stand: Array, ground: Callable) -> Vector3:
+	var at: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
+	if stand.size() > 6:
+		at.y = float(stand[6])
+	return at
+
+
 func _plant(stands: Array, ground: Callable, sky: float) -> void:
 	var placed := {}
 	for stand: Array in stands:
 		var species: String = stand[0]
-		var at: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
+		var at := foot_of(stand, ground)
 		if stand.size() > 5:
 			at.y += float(stand[5])
 		if not placed.has(species):
@@ -211,7 +219,11 @@ static func litter(parent: Node3D, stands: Array, ground: Callable, sky := -INF)
 		var radius := float(Rows.SPECIES[stand[0]].litter) * float(stand[4])
 		if radius <= 0.0:
 			continue
-		var at: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
+		if stand.size() > 6:
+			var raw_y: float = (ground.call(float(stand[1]), float(stand[2]), 0.0) as Vector3).y
+			if absf(float(stand[6]) - raw_y) > 0.3:
+				continue		# seated on a cliff lip; skip flat ground decal so it cannot stretch down the wall
+		var at := foot_of(stand, ground)
 		var key := Vector2i((Vector2(at.x, at.z) / CELL_M).floor())
 		if not cells.has(key):
 			var patches := SurfaceTool.new()
@@ -313,7 +325,7 @@ func _shed(stands: Array, ground: Callable) -> void:
 	for stand: Array in stands:
 		var row: Dictionary = Rows.SPECIES[stand[0]]
 		var size: float = stand[4]
-		var foot: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
+		var foot := foot_of(stand, ground)
 		for i in int(row.get("drop", 0)):
 			var crown: Array = row.crown
 			var off := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * float(crown[0]) * size
