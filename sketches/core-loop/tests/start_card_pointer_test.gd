@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Intent := preload("res://src/movement/intent.gd")
+const KeyGate := preload("res://src/ui/key_gate.gd")
 const Game := preload("res://src/game.gd")
 const Profile := preload("res://src/core/profile.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -19,7 +20,7 @@ const T := preload("res://tests/support/t.gd")
 #   camera, a click does not recapture), Esc, P and pad Start open the pause menu over the tier
 #   choice and close it again with the cursor left free for the tier (w23 cautious red team watch 3),
 #   and engaging stage 1's Warden gives look back;
-# - the run summary: Esc goes to the camp, as K does, and never quits (w23 cautious watch 4); under
+# - the run summary: Esc leads nowhere, K goes to the camp, and nothing quits (w23 cautious watch 4); under
 #   the summary's input latch it does nothing.
 # Real pointer capture on a desktop is a hands-on check (alpha-status/sitting-watch-list.md).
 
@@ -312,9 +313,12 @@ func _summary() -> void:
 	game.summary_latched = false
 	await _send(_key(KEY_ESCAPE))
 	t.eq("summary: Esc quits nothing", game.quits, quits)
-	t.check("summary: Esc lands on the title with the camp open, as K does",
-		game.flow.state_name() == "title" and game.screens.camp_open(), game.flow.state_name())
+	t.eq("summary: a key the page does not show leads nowhere", game.flow.state_name(), "summary")
+	await _send(_key(KEY_K))
+	t.check("summary: K lands on the title with the camp open", game.flow.state_name() == "title" and game.screens.camp_open(), game.flow.state_name())
+	# One key starts one thing: right after it the next press is swallowed.
+	game.key_gate.step(KeyGate.SETTLE_S)
 	await _send(_key(KEY_ESCAPE))
-	t.check("summary: a second Esc leaves the camp for the title", game.flow.state_name() == "title" and not game.screens.camp_open())
+	t.check("summary: Esc leaves the camp for the title", game.flow.state_name() == "title" and not game.screens.camp_open())
 	t.eq("summary: and still quits nothing", game.quits, quits)
 	game.test_mode = true
