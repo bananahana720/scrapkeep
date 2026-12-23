@@ -19,6 +19,8 @@ const EMPTY_LINE := "Nothing pasted in yet. The paste pot is full and has been w
 const LINE_SECONDS := 5.0
 const LINE_GROUP := "camp_line"
 const LINE_FADE := 1.2
+# Clear of the key strip along the bottom, which it stands beside.
+const LINE_LIFT := 116.0
 const PAGE_H := 560.0
 const HINT_PARTS := [{"cap": "key_q", "say": "Q"}, {"cap": "key_e", "say": "E"}, {"say": "turn"}, {"cap": "key_esc", "say": "Esc"}, {"say": "back"}]
 
@@ -179,8 +181,8 @@ static func show_line(layer: Node, text: String) -> Control:
 	card.add_child(label)
 	card.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	card.offset_left = 24.0
-	card.offset_bottom = -90.0
-	card.offset_top = -90.0
+	card.offset_bottom = -LINE_LIFT
+	card.offset_top = -LINE_LIFT
 	card.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	layer.add_child(card)
 	var tween := card.create_tween()
