@@ -264,10 +264,10 @@ def claw(look):
     return k
 
 
-# The arms keep low and close to the glass: what stands high or thick there hides the way ahead.
-BOOM = [(1.095, -0.130), (1.140, 0.080), (1.085, 0.400), (0.925, 0.700), (0.690, 0.970), (0.505, 1.150)]  # out and up, on the right side
+# The arms keep low and a thumb's width off the turning shell: what stands high or thick there hides the way ahead.
+BOOM = [(1.095, -0.130), (1.112, 0.080), (1.040, 0.400), (0.865, 0.705), (0.665, 0.905), (0.495, 1.060)]  # out and up, on the right side
 BOOM_R = (0.055, 0.045)  # at the foot and at the head
-HEAD_X, HEAD_Z, HEAD = 0.298, 1.165, 0.70  # where the electrodes face each other, and their size
+HEAD_X, HEAD_Z, HEAD = 0.298, 1.085, 0.70  # where the electrodes face each other, and their size
 SAIL_AT = (1.234, 0.600)  # the glide sail hangs here, on a bracket: right and up from the middle of the ball
 
 
