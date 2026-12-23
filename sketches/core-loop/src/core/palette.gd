@@ -303,10 +303,10 @@ static func water_tone() -> Color:
 	return VERDIGRIS.lerp(ARC, 0.35)
 
 
-static func fade_scenery(mat: BaseMaterial3D) -> void:
+static func fade_scenery(mat: BaseMaterial3D, gone := 3.0, whole := 5.5) -> void:
 	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-	mat.distance_fade_min_distance = 3.0
-	mat.distance_fade_max_distance = 5.5
+	mat.distance_fade_min_distance = gone
+	mat.distance_fade_max_distance = whole
 
 
 static func water(color: Color) -> StandardMaterial3D:

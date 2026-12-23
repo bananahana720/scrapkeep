@@ -38,7 +38,6 @@ var ground_many := Callable()
 var excluded := Callable()
 var color := Palette.HAZARD
 var fine_lines := false
-var hatched := false
 var warning_only := false
 var owner_voice := ""
 var mechanic_tag := ""
@@ -341,8 +340,6 @@ func descriptor() -> Dictionary:
 		"live": state == LIVE}
 	if fine_lines:
 		d["fine_lines"] = true
-		if hatched:
-			d["hatched"] = true
 		if state == WARN and is_instance_valid(_preceding_sweep) and not _preceding_sweep.is_done():
 			d["outline_only"] = true
 	if state == LIVE:

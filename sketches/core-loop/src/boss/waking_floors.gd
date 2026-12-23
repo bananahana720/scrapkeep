@@ -58,12 +58,10 @@ const HELP_FIRST := 10.0
 const SEATS := 12
 const ENTRY_RADIUS := 42.0
 const SEAT_AWAY := 35.0
+const ROLLING := 3.0
 const RISE_SECONDS := 1.2
 const SEAT_DROP := 26.0
 const FIRST_AFTER := 5.5
-const FIRST_LATEST := 9.0
-# Coming in is no blow. Until then a ball rolling over a bolt of the first floor cracks nothing.
-const COMING_IN := 3.0
 const FIRST_LATEST := 9.0
 const HELP_AFTER := 20.0
 const CALL_SECONDS := 8.0
@@ -78,8 +76,6 @@ const RAMP_WIDTH := 13.0
 const RAMP_ARC := TAU * 5.0 / 6.0
 const RAMP_HEIGHT := 10.0
 const ENTRY := 21.5
-# How far ahead of the ride its planks already lie. Whoever lands on one of them rides on from there.
-const LAID_AHEAD := 1.35
 const RAMP_STEPS := 48
 # A jump, even a double one, stays part of the climb.
 const RIDE_HEADROOM := 9.0
@@ -91,10 +87,10 @@ const PATCH_SECONDS := 12.0
 # Right after the first planks the outer side curls up into a wall and a little over.
 # A slow ball never meets it. A fast one lies in it and is carried round the bend.
 const CURL_IN := 0.15
-const CURL_FULL := 0.5
+const CURL_FULL := 0.6
 const CURL_FROM := 2.2
 const CURL_RADIUS := 4.2
-const CURL_TURN := 2.2
+const CURL_TURN := 1.66
 
 enum { WHOLE, CRACK, TORN, PATCH, OPEN }
 
@@ -334,8 +330,7 @@ func target(i: int) -> Vector3:
 func ready(i: int) -> bool:
 	match current_floor():
 		1:
-			# It has bitten once before its own floor can go, so nobody leaves here unwarned.
-			return landed >= 0.0 and leaves[i] == CRACK and hump.distance_to(target(i)) <= 8.0
+			return leaves[i] == CRACK and hump.distance_to(target(i)) <= 8.0
 		2:
 			return leaves[i] == TORN and repairs.size() >= TEARS
 		3:
@@ -350,9 +345,8 @@ func strike(at: Vector3, slam: bool, speed: float) -> bool:
 	var i := sector(at)
 	var old: int = leaves[i]
 	var ram := speed >= (8.0 if old == PATCH and not patch_holds else RAM_SPEED) and at.distance_to(target(i)) < 4.0
-	ram = ram and (current_floor() != 1 or age >= COMING_IN)
-		return false
 	if not slam and (not ram or last_struck == i or lockout > 0.0):
+		return false
 	if ready(i) and (slam or (current_floor() != 1 and speed >= OPEN_SPEED)) and (current_floor() != 1 or hump.distance_to(at) <= 10.0):
 		leaves[i] = OPEN
 		opening = i
@@ -499,17 +493,16 @@ func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
 	return "loose"
 
 
-# It comes up ahead of the view: a ball let in from a kept run may fly one way and look another.
-# The seat is taken once, the moment the ball comes in, and nothing about the ball or the view changes.
-# It keeps its distance from where the ball rolls while it comes up, too.
+# It comes up ahead of the ball's own way, or ahead of the view if the ball hardly rolls. The seat
+# is taken once, the moment the ball comes in, and nothing about the ball or the view changes.
 func arrive(ball: Vector3, travel: Vector3, gaze: Vector3) -> void:
-	var way := (gaze * Vector3(1, 0, 1)).normalized()
-	var there := ball + travel * Vector3(1, 0, 1) * RISE_SECONDS * 1.15
+	var way := travel if Vector2(travel.x, travel.z).length() >= ROLLING else gaze
+	way = (way * Vector3(1, 0, 1)).normalized()
 	var least := INF
 	for i in SEATS:
 		var place := seat_at(i)
 		var to := (place - ball) * Vector3(1, 0, 1)
-		if place.distance_to(Geometry3D.get_closest_point_to_segment(place, ball, there)) < SEAT_AWAY:
+		if to.length() < SEAT_AWAY:
 			continue
 		var off := absf(to.signed_angle_to(way, Vector3.UP))
 		if off < least:
@@ -704,7 +697,7 @@ func ride(p: Vector3, grounded: bool) -> bool:
 	var h := ramp_height(p)
 	if h <= 0.0 or p.y < h - 0.2 or p.y > h + RIDE_HEADROOM:
 		riding = false
-	elif grounded and (h < 2.0 or ramp_angle(p) <= built_angle + LAID_AHEAD * 0.8):
+	elif grounded and (h < 2.0 or ramp_angle(p) <= built_angle):
 		riding = true
 	if riding:
 		ride_angle = ramp_angle(p)

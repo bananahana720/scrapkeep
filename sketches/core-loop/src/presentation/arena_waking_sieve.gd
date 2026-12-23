@@ -3,7 +3,6 @@ extends Node3D
 const Floors := preload("res://src/boss/waking_floors.gd")
 const Finale := preload("res://src/boss/waking_finale.gd")
 const Palette := preload("res://src/core/palette.gd")
-const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
 const Machine := preload("res://src/presentation/arena_waking_machine.gd")
 
@@ -44,14 +43,14 @@ const SKINS := [
 	{"slot": "basalt_stone", "pitch": 3.2, "gauge": 0.87, "color": Color("ffa992")},
 ]
 const PAIRS := 12
-const DRUM_YIELDS := 3.0
 const ROW := 16
 const LOOSE := 42
 const CURLS := 8
 const CURL_STEPS := 8
+const EYE_CLEAR := Vector2(10.0, 14.0)
 const DRUM_HEIGHT := 10.5
 var _curls: Array[MeshInstance3D] = []
-var _curl_mat: StandardMaterial3D
+var _curl_mats: Array[StandardMaterial3D] = []
 var _line_mat: StandardMaterial3D
 var _planks: StandardMaterial3D
 var _iron_vc: StandardMaterial3D
@@ -61,7 +60,6 @@ var _hot_dim: StandardMaterial3D
 var _tip: Node3D
 var _shell: Node3D
 var _clutch: Node3D
-var _pressed := 0.0
 var _ore: Array[Node3D] = []
 var _bolts: Array[Node3D] = []
 var _teeth: Array[Node3D] = []
@@ -460,8 +458,7 @@ func build_tools() -> void:
 	_fill_puffs()
 	_slab = _put_waking_glb("waking_falling_slab", self, Vector3.ZERO, true)
 	for i in 18:
-		var chip := _box(self, Vector3(0.24, 0.27, 1.3), Vector3.ZERO, _planks if i % 3 == 0 else _iron)
-		ClearViewProps.mark(chip)
+		var chip := _box(self, Vector3(0.24, 0.27, 1.3), Vector3.ZERO, _paint if i % 3 == 0 else _iron)
 		chip.hide()
 		_chips.append(chip)
 	_ramp = StaticBody3D.new()
@@ -511,8 +508,6 @@ func build_tools() -> void:
 	_bolt = _put_waking_glb("waking_climb_bolt", _ramp, end + Vector3.UP * 1.8)
 
 
-	# High in the wall the eye hangs outside of it. Whatever of the climb is before the ball opens.
-	ClearViewProps.mark(_ramp)
 # The outer wall of the climb: one smooth face to roll on, in eight lengths that come
 # with their planks, and a worn cream line along the top.
 func _curl() -> PackedVector3Array:
@@ -534,7 +529,11 @@ func _curl() -> PackedVector3Array:
 		if faces.is_empty():
 			_curls.append(null)
 			continue
-		var wall := _mesh(_ramp, _foot_mesh(faces), Vector3.ZERO, _curl_wood())
+		var wall := _mesh(_ramp, _foot_mesh(faces), Vector3.ZERO, _curl_wood(false))
+		var back := PackedVector3Array()
+		for k in range(0, faces.size(), 3):
+			back.append_array([faces[k], faces[k + 2], faces[k + 1]])
+		_mesh(wall, _foot_mesh(back), Vector3.ZERO, _curl_wood(true))
 		_mesh(wall, _foot_mesh(line), Vector3.ZERO, _cream_line())
 		_curls.append(wall)
 	return all
@@ -551,17 +550,21 @@ static func _curl_at(angle: float, i: int) -> Vector3:
 		+ Vector3.UP * (1.0 - cos(turn)) * Floors.CURL_RADIUS * Floors.curl_share(angle)
 
 
-func _curl_wood() -> StandardMaterial3D:
-	if _curl_mat == null:
-		_curl_mat = _planks.duplicate()
-		_curl_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return _curl_mat
+# The side to roll on is always solid. The outer side clears over the length of the boss arm,
+# like the lip of the rim: high in the wall the eye hangs outside and would see only planks.
+func _curl_wood(outer: bool) -> StandardMaterial3D:
+	if _curl_mats.is_empty():
+		for side in 2:
+			_curl_mats.append(_planks.duplicate())
+		Palette.fade_scenery(_curl_mats[1], EYE_CLEAR.x, EYE_CLEAR.y)
+	return _curl_mats[int(outer)]
 
 
 func _cream_line() -> StandardMaterial3D:
 	if _line_mat == null:
 		_line_mat = _paint_lit.duplicate()
 		_line_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		Palette.fade_scenery(_line_mat, EYE_CLEAR.x - 3.0, EYE_CLEAR.y - 3.0)
 	return _line_mat
 
 
@@ -780,7 +783,7 @@ func _physics_process(dt: float) -> void:
 
 
 func _lay_planks(f: Floors) -> void:
-	var front := (f.built_angle + Floors.LAID_AHEAD) * Floors.RAMP_STEPS / Floors.RAMP_ARC
+	var front := (f.built_angle + 1.35) * Floors.RAMP_STEPS / Floors.RAMP_ARC
 	for i in _boards.size():
 		var board := _boards[i]
 		var lift := smoothstep(-2.0, 2.0, i - front)
@@ -812,13 +815,6 @@ func _strike_row(f: Floors) -> void:
 
 
 # On the second floor the drum stands on edge behind the rail like a wheel.
-# It lies under a deck that only looks bowed, so it goes down under the weight of the ball. Else
-# the ball would roll about inside it.
-func _press_drum(f: Floors) -> void:
-	var on := 1.0 - smoothstep(8.0, 11.5, f.ball_at.distance_to(f.hump))
-	_pressed = move_toward(_pressed, on, get_physics_process_delta_time() * 5.0)
-
-
 func _seat_drum(f: Floors, k: int) -> void:
 	_hump.visible = k == 1 or k == 2
 	if k == 2:
@@ -828,7 +824,7 @@ func _seat_drum(f: Floors, k: int) -> void:
 		var turn := atan2(f.hump.x, f.hump.z) * Floors.DRUM_RAIL / Floors.DRUM_SIZE
 		_hump.basis = Basis(into.cross(Vector3.UP).normalized(), into, Vector3.UP).orthonormalized() * Basis(Vector3.UP, turn)
 	else:
-		_hump.position = f.hump + Vector3.UP * (-0.16 + 0.16 * sin(f.age * 6.0) - DRUM_YIELDS * _pressed)
+		_hump.position = f.hump + Vector3.UP * (-0.16 + 0.16 * sin(f.age * 6.0))
 		_hump.basis = Basis.IDENTITY
 
 
@@ -848,7 +844,6 @@ func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 		_bolt.position = _ramp.basis.inverse() * f.bolt_at()
 		return
 	_seat_drum(f, k)
-	_press_drum(f)
 	_broom.visible = k == 3
 	_broom.rotation.y = f.broom
 	if k == 3:
@@ -866,7 +861,6 @@ func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 			var local := f.hump.rotated(Vector3.UP, -i * Floors.ARC)
 			row.skin.set_shader_parameter("crown", Vector2(local.x, local.z))
 		if row.state != state:
-			row.skin.set_shader_parameter("bow", 1.78 * (1.0 - 0.85 * _pressed))
 			row.state = state
 			if k == 3 and state == Floors.TORN:
 				_flung[i] = f.age
@@ -888,7 +882,7 @@ func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 			row.leaf.get_parent().get_node("CatchTray").hide()
 		var bump := maxf(0.0, 1.0 - at.distance_to(f.hump) / 14.0) if k < 3 else 0.0
 		var knock := absf(sin(f.age * 32.0)) if f.bite_left > 0 and not Motion.reduced_motion else 0.0
-		row.nut.position = at + Vector3.UP * bump * (0.4 + knock) * (1.0 - _pressed)
+		row.nut.position = at + Vector3.UP * bump * (0.4 + knock)
 		row.screen.rotation.x = -bump * 0.009
 		if state == Floors.OPEN:
 			# The chosen casting tears off first and drops ahead of the ball.
