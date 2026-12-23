@@ -44,14 +44,28 @@ static func material(key: String) -> Material:
 	return made
 
 
-# Gives a model its surfaces: a slot named camp_iron gets "iron", and so on. Other slots keep their own.
-static func dress(model: Node) -> void:
+# One of the scanned metals after somebody has rubbed it bright: no dirt left on it, and it takes the light.
+static func polished(key: String) -> Material:
+	var name := "clean_" + key
+	if not _cache.has(name):
+		var made := material(key).duplicate() as ShaderMaterial
+		made.set_shader_parameter("weathered", 0.12)
+		made.set_shader_parameter("roughness", float(MATERIALS[key][4]) * 0.6)
+		made.set_shader_parameter("metal", float(MATERIALS[key][3]) * 0.5)
+		made.set_shader_parameter("tint", Vector3(made.get_shader_parameter("tint")) * Vector3(1.4, 1.12, 0.95))
+		_cache[name] = made
+	return _cache[name]
+
+
+# Gives a model its surfaces: a slot named camp_iron gets "iron", and so on. Other slots keep their own. `clean`: the
+# metals among them are rubbed bright.
+static func dress(model: Node, clean := false) -> void:
 	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for i in view.mesh.get_surface_count():
 			var own := view.mesh.surface_get_material(i)
 			var key := String(own.resource_name).trim_prefix("camp_") if own != null else ""
 			if own != null and own.resource_name.begins_with("camp_") and (MATERIALS.has(key) or GLOW.has(key)):
-				view.set_surface_override_material(i, material(key))
+				view.set_surface_override_material(i, polished(key) if clean else material(key))
 
 
 static func _glowing(row: Array) -> Material:

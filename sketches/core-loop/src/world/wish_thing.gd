@@ -49,13 +49,15 @@ func setup(ctx_ref) -> void:
 
 
 # A post with an arm and a hook at its end, foot at `at`, or a bare pole for what sits on top.
-static func post(parent: Node3D, at: Transform3D, id: String) -> Node3D:
+static func post(parent: Node3D, at: Transform3D, id: String, pole := POST_M) -> Node3D:
 	var kit := Kit.new()
 	if stands(id):
-		kit.rod(Vector3.ZERO, Vector3.UP * POST_M, 0.125, "timber", 10, 0.09)
-		kit.rod(Vector3.UP * (POST_M - 0.42), Vector3.UP * (POST_M - 0.30), 0.112, "iron")
-		kit.rod(Vector3.UP * POST_M, Vector3.UP * (POST_M + 0.14), 0.045, "worn")
-		return kit.finish(parent, "WishPost", at)
+		kit.rod(Vector3.ZERO, Vector3.UP * pole, 0.125, "timber", 10, 0.09)
+		kit.rod(Vector3.UP * (pole - 0.42), Vector3.UP * (pole - 0.30), 0.112, "iron")
+		kit.rod(Vector3.UP * pole, Vector3.UP * (pole + 0.14), 0.045, "worn")
+		var bare := kit.finish(parent, "WishPost", at)
+		bare.set_meta("pole", pole)
+		return bare
 	kit.rod(Vector3.ZERO, Vector3.UP * POST_M, 0.07, "timber")
 	kit.rod(Vector3(0.0, POST_M - 0.12, 0.0), Vector3(ARM_M, POST_M - 0.12, 0.0), 0.035, "iron")
 	kit.rod(Vector3(0.0, POST_M - 0.62, 0.0), Vector3(ARM_M * 0.62, POST_M - 0.14, 0.0), 0.025, "iron")
@@ -73,7 +75,7 @@ static func breeze(clock: float) -> float:
 
 # The thing of a wish, hung from its top at the origin and no larger than `room`, with nothing in it that the ball or
 # the hook could touch. Null when there is no such file.
-static func view(id: String, room: Vector3) -> Node3D:
+static func view(id: String, room: Vector3, clean := false) -> Node3D:
 	var path := String(Wishes.row(id).get("model", ""))
 	var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
 	if scene == null:
@@ -81,7 +83,7 @@ static func view(id: String, room: Vector3) -> Node3D:
 		return null
 	var model := scene.instantiate() as Node3D
 	_disarm(model)
-	Kit.dress(model)
+	Kit.dress(model, clean)
 	var box := AABB()
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var at := Transform3D.IDENTITY
@@ -113,11 +115,11 @@ static func _disarm(model: Node3D) -> void:
 			shape.free()
 
 
-# Puts the thing on a post made above.
-static func hang(on: Node3D, id: String) -> Node3D:
-	var thing := view(id, ROOM_ON_TOP if stands(id) else ROOM)
+# Puts the thing on a post made above. `clean`: somebody has rubbed its metal bright.
+static func hang(on: Node3D, id: String, clean := false) -> Node3D:
+	var thing := view(id, ROOM_ON_TOP if stands(id) else ROOM, clean)
 	if thing != null:
-		thing.position = Vector3.UP * (POST_M - SLIP_M + float(thing.get_meta("high"))) if stands(id) else Vector3(ARM_M, HANG_M, 0.0)
+		thing.position = Vector3.UP * (float(on.get_meta("pole")) - SLIP_M + float(thing.get_meta("high"))) if stands(id) else Vector3(ARM_M, HANG_M, 0.0)
 		on.add_child(thing)
 	return thing
 
