@@ -56,9 +56,12 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-# Where a world point lies from the ball, as a direction on the ring.
 func _screen_dir(point: Vector3) -> Vector2:
-	var cam: Camera3D = game.camera.cam
+	return ground_dir(game.camera.cam, game.player.shown_position(), point)
+
+
+# Where a world point lies from the ball, as a direction on the screen: up is ahead, down is behind.
+static func ground_dir(cam: Camera3D, ball: Vector3, point: Vector3) -> Vector2:
 	var forward := -cam.global_basis.z
 	forward.y = 0.0
 	if forward.length() < 0.05:
@@ -66,7 +69,7 @@ func _screen_dir(point: Vector3) -> Vector2:
 		forward.y = 0.0
 	forward = forward.normalized()
 	var right := forward.cross(Vector3.UP)
-	var to: Vector3 = point - game.player.shown_position()
+	var to := point - ball
 	var out := Vector2(to.dot(right), -to.dot(forward))
 	return out.normalized() if out.length() > 0.05 else Vector2.DOWN
 

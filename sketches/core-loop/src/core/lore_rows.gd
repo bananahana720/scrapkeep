@@ -441,7 +441,7 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_islands.note.lookout", "kind": "field_note", "zone": "3-1", "fragment": "dam_era_lookout_log",
-		"text": "Fire lookout log: isle's waterfall seen from the tower. Mist never reaches the net. Net is wet anyway.",
+		"text": "Lookout log: isle's waterfall. Mist never reaches the net. Net is wet anyway.",
 	},
 	{
 		"id": "lore.park_islands.note.balloon", "kind": "field_note", "zone": "3-1", "fragment": "fleet_cage_manifest",
@@ -746,25 +746,6 @@ const WORLD_TWO_COLD_OPEN := {
 	},
 }
 
-const KEST_RESCUE_BANTER := [
-	{
-		"id": "lore.dig.kest_rescue.1",
-		"zone": "2-1",
-		"speaker": "Kest",
-		"line": "Bolt jammed three shifts ago. Good thing you roll heavier than the Fleet.",
-		"skippable": true,
-		"duration_s": 2.8,
-	},
-	{
-		"id": "lore.dig.kest_rescue.2",
-		"zone": "2-1",
-		"speaker": "Moss",
-		"line": "Is that Kest? Tell her the tea's measured.",
-		"skippable": true,
-		"duration_s": 2.8,
-	},
-]
-
 const WAKING_INTRO_CARD := {
 	"id": "lore.dig_depths.waking_card",
 	"zone": "2-2",
@@ -778,10 +759,6 @@ const WAKING_INTRO_CARD := {
 
 static func world_two_cold_open(landmark_kind: String) -> Dictionary:
 	return WORLD_TWO_COLD_OPEN.get(landmark_kind, {})
-
-
-static func kest_rescue_banter() -> Array:
-	return KEST_RESCUE_BANTER
 
 
 const WORLD_THREE_COLD_OPEN := {

@@ -6,6 +6,9 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const CORE_RADIUS := 4.6
 const TIMBER_TIME := 1.2
+const TIMBER_SCRAP := 12
+# How many timbers have paid, in the list of what the park has given.
+const TIMBER_PAID := "warden_timber"
 # Blows in quick succession get one answer.
 const SHRUG := 0.9
 # The yard before the gates, and how low a ball has to be to have rolled into it.
@@ -48,6 +51,7 @@ var count := Count.new()
 var vent := Vent.new()
 var riding := false
 var timber := false
+var _broken_timbers := 0
 var _running := false
 var _struck := false
 var _entry_speed := 0.0
@@ -221,7 +225,7 @@ func step(w, delta: float) -> void:
 		if absf(ball.x - log_at.x) < 8.0 and absf(ball.z - log_at.z) < bow and absf(ball.y - log_at.y) < 3.5:
 			timber = false
 			if riding or Count.skims(speed):
-				ctx.run.add_scrap(12, ball)
+				_pay_timber(ctx, ball)
 				if _view != null:
 					_view.break_timber(log_at)
 				_log(w, "smash")
@@ -251,6 +255,15 @@ func step(w, delta: float) -> void:
 		posture.contact = true
 		w.fleet.combat.strike(w, "ram", speed * player.heft(), w.family_point())
 		posture.contact = false
+
+
+# The fight starts over after Continue, but a timber that has paid does not pay again.
+func _pay_timber(ctx, at: Vector3) -> void:
+	_broken_timbers += 1
+	if _broken_timbers <= int(ctx.given.left_of(TIMBER_PAID, 0)):
+		return
+	ctx.given.take(TIMBER_PAID, _broken_timbers)
+	ctx.run.add_scrap(TIMBER_SCRAP, at)
 
 
 # The drum shrugs off a blow or a touch that the water did not carry.
