@@ -154,14 +154,14 @@ func normal_at(r: float, bearing: Vector3) -> Vector3:
 	return (Vector3.UP - bearing * slope).normalized()
 
 
-# `at` is the middle of the deck, on its surface. `terrain` answers for heights; `park` holds the layout, which the
-# stand-in combat hands its bodies does not.
-func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park) -> void:
+# `at` is the middle of the deck, on its surface. `terrain` answers for heights. A caller whose `terrain` is the
+# stand-in combat hands its bodies gives `park` too: the stand-in has no layout to read.
+func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null) -> void:
 	name = "PitHoist"
 	global_position = at
 	_hoist = hoist
 	ground = Ground.new(terrain, self)
-	_read_dish(park, at)
+	_read_dish(park if park != null else terrain, at)
 	_lip_up = land(LIP) + LIP_CLEAR
 	_chute = minf(CHUTE, (CREST_UP - _lip_up) / (CREST - LIP))
 	for deg in bearings_deg:
@@ -174,7 +174,7 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park) -> voi
 # The narrowest bowl of the layout round the headframe is the machine's own: a wider one is the mine itself.
 # Iron built on a guessed dish misses the ground by metres, so a layout with no such row is said aloud.
 func _read_dish(park, at: Vector3) -> void:
-	var map = park.map() if park != null and park.has_method("map") else null
+	var map = park.map() if park.has_method("map") else null
 	var rows: Array = map.park["park_rows"] if map != null and map.has_method("warden_spec") and map.ok else []
 	var narrowest := INF
 	for row: Dictionary in rows:
