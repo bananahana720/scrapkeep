@@ -203,10 +203,12 @@ func _over(plain: Node3D, hz: int) -> void:
 	_t.check("%d Hz: and does not jump sideways" % hz, behind.jump < SIZE.x * 0.02, str(behind))
 	var away := _edges(plain, [high + Vector3.BACK, high + Vector3.BACK * 24.0, high + Vector3.BACK], hz)
 	_t.eq("%d Hz: on its way off and back it changes once each way" % hz, away.changes, 2)
-	var rim := (lens.y - high.y - lift) * -1.0
-	var wobble := [high + Vector3.BACK * rim * 0.95, high + Vector3.BACK * rim * 1.05]
-	var still := _edges(plain, wobble + wobble + wobble, hz)
-	_t.check("%d Hz: at the border it does not flicker" % hz, still.changes <= 1, str(still))
+	# At each of the two borders: where it goes to the bottom, and where it comes back.
+	for border: float in [EdgeMarkers.OVER_UNTIL, EdgeMarkers.OVER_FROM]:
+		var rim := (high.y + lift - lens.y) / border
+		var wobble := [high + Vector3.BACK * rim * 0.95, high + Vector3.BACK * rim * 1.05]
+		var still := _edges(plain, wobble + wobble + wobble, hz)
+		_t.check("%d Hz: at the border %.1f it does not flicker" % [hz, border], still.changes <= 1, str(still))
 
 
 # What the fight wants hit now: one ring on it, as on an open boss, and only in the picture.
