@@ -18,8 +18,37 @@ const MAX_STREAK := 7.0
 # the eye gets the whole way from muzzle to contact however fast it flew.
 const SPENT_S := 0.05
 const MIN_STREAK := 0.8
-# A gun whose shot does not look like the others': times as wide, share as long, and its own tone. Rivet's is a slug.
-const LOOKS := {"rapid_laser": {"wide": 2.0, "long": 0.45, "tone": Palette.SAND}}
+# A gun whose shot does not look like the others': times as wide, share as long, its own tone, and whether it leaves a
+# line from muzzle to contact. Rivet's is a slug; Sable's is too quick and thin for the eye to follow without the line.
+const LOOKS := {"rapid_laser": {"wide": 2.0, "long": 0.45, "tone": Palette.SAND}, "arc_caster": {"line": true}}
+const LINES := 8
+const LINE_WIDTH := 0.07
+const LINE_ALPHA := 0.8
+# A ribbon that turns its flat side to the eye. INSTANCE_CUSTOM.x is how much of its time is left: it goes from the
+# muzzle on, so its last picture lies at the point of contact. No brighter than its tone, so it never glows.
+const LINE_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
+varying float left;
+varying float along;
+void vertex() {
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	left = INSTANCE_CUSTOM.x;
+	along = UV.y;
+	vec3 way = MODEL_MATRIX[2].xyz;
+	vec3 at = MODEL_MATRIX[3].xyz + way * (UV.y - 0.5);
+	vec3 across = normalize(cross(way, INV_VIEW_MATRIX[3].xyz - at));
+	at += across * (UV.x - 0.5) * length(MODEL_MATRIX[0].xyz);
+	MODELVIEW_MATRIX = VIEW_MATRIX;
+	VERTEX = at;
+}
+void fragment() {
+	float gone = (1.0 - left) * 0.9;
+	ALBEDO = COLOR.rgb;
+	ALPHA = COLOR.a * smoothstep(gone - 0.35, gone + 0.25, along) * friendly_coverage(VERTEX, horde_ball_view);
+}
+"""
 const ALPHA_FULL := 0.9
 const ALPHA_CROWDED := 0.4
 const CROWD_START := 16
@@ -56,6 +85,7 @@ var fired := 0
 
 var _bolts: Array = []
 var _spent: Array = []
+var _lines: MultiMesh
 var _wall_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, WORLD_MASK)
 var _multimesh: MultiMesh
 var _rivet_muzzle_shot := 0
@@ -143,6 +173,47 @@ func setup() -> void:
 		view.material_override = fallback_material()
 	view.top_level = true
 	add_child(view)
+	var line_view := _line_view(LINES)
+	_lines = line_view.multimesh
+	add_child(line_view)
+
+
+static func _line_view(count: int) -> MultiMeshInstance3D:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.use_custom_data = true
+	many.mesh = QuadMesh.new()
+	many.instance_count = count
+	many.visible_instance_count = 0
+	var shader := Shader.new()
+	shader.code = LINE_SHADER
+	var look := ShaderMaterial.new()
+	look.shader = shader
+	look.render_priority = PRIORITY - 1
+	var view := MultiMeshInstance3D.new()
+	view.multimesh = many
+	view.material_override = look
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.top_level = true
+	view.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	view.custom_aabb = AABB(Vector3.ONE * -4000.0, Vector3.ONE * 8000.0)
+	return view
+
+
+# The line's material on one instance, for the warm-up behind the loading cover.
+static func warm_view() -> Node3D:
+	var view := _line_view(1)
+	view.multimesh.visible_instance_count = 1
+	view.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+	view.top_level = false
+	return view
+
+
+# The lines standing right now, each from muzzle to contact with what is left of its time.
+func lines() -> Array:
+	return _spent.filter(func(bolt): return bool(_look(bolt).get("line", false))).slice(-LINES).map(func(bolt):
+		return {"from": bolt["line_from"], "to": bolt["shown"], "left": clampf(float(bolt["spent_left"]) / SPENT_S, 0.0, 1.0), "tone": tint(bolt)})
 
 
 static func crowd_alpha(live_count: int) -> float:
@@ -162,6 +233,7 @@ func clear() -> void:
 	_rivet_muzzle_shot = 0
 	if _multimesh != null:
 		_multimesh.visible_instance_count = 0
+		_lines.visible_instance_count = 0
 
 
 func fire(bolt: Dictionary) -> void:
@@ -382,6 +454,7 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 
 
 func _spend(bolt: Dictionary, at: Vector3, flown: float) -> void:
+	bolt["line_from"] = (bolt["origin"] as Vector3) + _draw_offset(bolt)
 	bolt["shown"] = at
 	bolt["travelled"] = flown
 	bolt["spent_left"] = SPENT_S
@@ -602,10 +675,27 @@ static func custom_data(bolt: Dictionary) -> Color:
 
 
 func _process(delta: float) -> void:
+	_draw_bolts()
+	# Counted down after drawing, so what has just landed gets its whole time.
 	for i in range(_spent.size() - 1, -1, -1):
 		_spent[i]["spent_left"] -= delta
-		if _spent[i]["spent_left"] <= 0.0:
+		if _spent[i]["spent_left"] <= 0.001:
 			_spent.remove_at(i)
+
+
+func _draw_lines() -> void:
+	var standing := lines() if not _spent.is_empty() else []
+	_lines.visible_instance_count = standing.size()
+	for i in standing.size():
+		var line: Dictionary = standing[i]
+		var way: Vector3 = line["to"] - line["from"]
+		_lines.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT * LINE_WIDTH, Vector3.UP, way), line["from"] + way * 0.5))
+		_lines.set_instance_color(i, Color((line["tone"] as Color).srgb_to_linear(), LINE_ALPHA * (0.5 if reduce_flashes else 1.0)))
+		_lines.set_instance_custom_data(i, Color(line["left"], 0.0, 0.0, 0.0))
+
+
+func _draw_bolts() -> void:
+	_draw_lines()
 	var live_count := _bolts.size()
 	var count := mini(live_count + _spent.size(), MAX_LIVE)
 	_multimesh.visible_instance_count = count

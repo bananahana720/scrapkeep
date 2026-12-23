@@ -116,16 +116,17 @@ func build() -> void:
 
 
 # A shot flying along `flight` met `stuff` at this point. `normal` is the wall it met; off a
-# machine, which gives none, the bits bounce back towards the shooter and to both sides. `share` scales how much comes off.
-func strike(stuff: String, at: Vector3, flight: Vector3, normal := Vector3.ZERO, share := 1.0) -> void:
+# machine, which gives none, the bits bounce back towards the shooter and to both sides. `share` scales how much comes off,
+# `sparks` how strongly this gun makes it fly: more pieces, and larger ones.
+func strike(stuff: String, at: Vector3, flight: Vector3, normal := Vector3.ZERO, share := 1.0, sparks := 1.0) -> void:
 	var across := flight.cross(Vector3.UP).normalized()
 	if across == Vector3.ZERO:
 		across = Vector3.RIGHT
 	if normal == Vector3.ZERO:
 		var back := -Vector3(flight.x, 0.0, flight.z).normalized()
-		_throw(stuff, at, "count", share, func(out: float, row: Dictionary) -> Vector3:
+		_throw(stuff, at, "count", share * sparks, func(out: float, row: Dictionary) -> Vector3:
 			_side = -_side
-			return across * _side * out + back * _rng.randf_range(row["back"].x, row["back"].y) if row.has("back") else across * _side * out)
+			return across * _side * out + back * _rng.randf_range(row["back"].x, row["back"].y) if row.has("back") else across * _side * out, 0.0, sqrt(sparks))
 		return
 	var off := Vector3(normal.x, 0.0, normal.z)
 	_throw(stuff, at, "count", share, func(out: float, _row: Dictionary) -> Vector3:
@@ -173,14 +174,14 @@ func warm_views() -> Array[Node3D]:
 	return out
 
 
-func _throw(stuff: String, at: Vector3, many_of: String, times: float, way: Callable, start := 0.0) -> void:
+func _throw(stuff: String, at: Vector3, many_of: String, times: float, way: Callable, start := 0.0, larger := 1.0) -> void:
 	build()
 	last.clear()
 	_hits += 1
 	for row: Dictionary in THROWN.get(stuff, []):
 		if int(row[many_of]) == 0:
 			continue
-		var big := float(row["big"]) if many_of == "charge" else 1.0
+		var big := float(row["big"]) if many_of == "charge" else larger
 		var many := _soft if row["shape"] == "puff" else _hard
 		var tone: Color = (row["tone"] as Color).lerp(Palette.CHARCOAL, float(row["dark"])).srgb_to_linear()
 		tone.a = float(row["life"]) + (2.0 if row["shape"] == "streak" else 0.0)

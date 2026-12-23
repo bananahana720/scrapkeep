@@ -42,6 +42,7 @@ func _run() -> void:
 	_t.check("drawn under the danger marks",
 		chips.get_children().all(func(v): return v.material_override.render_priority < Threat.LINE_UNDER_PRIORITY))
 	_machine(chips, effects)
+	_stronger(chips, effects)
 	_wall(chips, effects)
 	_charge(chips, effects)
 	for hz in [60, 90, 120]:
@@ -62,6 +63,17 @@ func _machine(chips: ShotChips, effects: Node3D) -> void:
 		_t.check("shot %d: every bit bounces up and back at the shooter" % shot,
 			chips.last.all(func(v): return v.y > 0.0 and v.z >= 2.0), str(chips.last))
 		_t.check("shot %d: to both sides" % shot, chips.last.any(func(v): return v.x > 1.0) and chips.last.any(func(v): return v.x < -1.0), str(chips.last))
+	effects.clear()
+
+
+# A gun with a sparks share throws more, and never as much as a charge.
+func _stronger(chips: ShotChips, effects: Node3D) -> void:
+	effects.clear()
+	effects.strike("metal", Vector3.ZERO, Vector3.FORWARD)
+	var plain := chips.live()
+	effects.clear()
+	effects.strike("metal", Vector3.ZERO, Vector3.FORWARD, Vector3.ZERO, 1.0, float(EventKinds.SHOT_FORCE["arc"]["sparks"]))
+	_t.check("Sable's hit throws a step more", chips.live() >= plain * 1.4 and chips.live() < plain * 2, "%d against %d" % [chips.live(), plain])
 	effects.clear()
 
 
@@ -127,7 +139,8 @@ func _bolt_arrives() -> void:
 	var dummy := Dummy.new()
 	root.add_child(dummy)
 	dummy.global_position = Vector3(0.0, 500.0, -13.0)
-	for speed: float in [110.0, 190.0]:
+	for gun in ["arc_caster", "rapid_laser"]:
+		var speed: float = {"arc_caster": 110.0, "rapid_laser": 190.0}[gun]
 		for hz in [60, 90, 120]:
 			var bolts := Bolts.new()
 			root.add_child(bolts)
@@ -135,14 +148,20 @@ func _bolt_arrives() -> void:
 			var drawn: MultiMesh = bolts.get_child(0).multimesh
 			var landed := [0]
 			bolts.on_hit = func(_bolt, _enemy, _point, _part): landed[0] += 1
-			var bolt := {"origin": Vector3(0.3, 500.0, 0.0), "dir": Vector3.FORWARD, "speed": speed, "max_dist": 60.0, "radius": 0.2,
+			var bolt := {"weapon_id": gun, "origin": Vector3(0.3, 500.0, 0.0), "dir": Vector3.FORWARD, "speed": speed, "max_dist": 60.0, "radius": 0.2,
 				"damage": 1.0, "color": Color.WHITE, "wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0}
 			bolts.fire(bolt)
 			var flying := 0
 			var arrived := 0
+			var lined := 0
+			var ribbon: MultiMesh = bolts.get_child(1).multimesh
+			var ends := [Vector3.INF, Vector3.INF]
 			for i in hz:
 				bolts.step(1.0 / hz, root.world_3d.direct_space_state, [dummy])
 				bolts._process(1.0 / hz)
+				lined += ribbon.visible_instance_count
+				for line in bolts.lines():
+					ends = [line["from"], line["to"]]
 				if drawn.visible_instance_count > 0:
 					if landed[0] == 0:
 						flying += 1
@@ -154,6 +173,13 @@ func _bolt_arrives() -> void:
 			_t.check("a %.0f m/s bolt is seen to its contact at %d Hz" % [speed, hz], landed[0] == 1 and flying + arrived >= 4 and arrived >= 2, said)
 			_t.check("its head stops on the near side of the plates", head.z > dummy.global_position.z and gap >= dummy.radius and gap < dummy.radius + 0.5, said)
 			_t.check("and it is gone after a moment", drawn.visible_instance_count == 0 and arrived <= ceili(Bolts.SPENT_S * hz) + 1, said)
+			if gun == "arc_caster":
+				var want := [Bolts.drawn_transform(bolt.merged({"travelled": 0.0, "shown": bolt["origin"]}, true)).origin, head]
+				_t.check("Sable's shot leaves a line from muzzle to plates for a twentieth of a second at %d Hz" % hz,
+					lined == ceili(Bolts.SPENT_S * hz - 0.05) and ends[0].distance_to(want[0]) < 0.5 and ends[1].distance_to(head) < 0.01,
+					"%d frames, %s" % [lined, ends])
+			else:
+				_t.eq("Rivet's leaves none at %d Hz" % hz, lined, 0)
 			bolts.free()
 	dummy.free()
 	var look := {}
