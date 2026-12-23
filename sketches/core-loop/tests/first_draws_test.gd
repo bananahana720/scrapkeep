@@ -104,6 +104,16 @@ func _waits_for_the_driver() -> void:
 	WorkerThreadPool.wait_for_task_completion(compile)
 	draws.mark()
 	t.check("a new mark starts the wait again", not draws.settled())
+	var room := view.find_children("*", "ReflectionProbe", false, false)[0] as ReflectionProbe
+	t.check("no room is asked for where none stands", not room.visible)
+	draws.mark(true)
+	t.check("a room in the park is asked for", room.visible)
+	t.check("its light draws nothing, so no picture waits for the queue", room.cull_mask == 0)
+	RenderingServer.frame_post_draw.emit()
+	RenderingServer.frame_post_draw.emit()
+	t.check("its light is drawn a frame later, so the wait goes on", not _settles_undrawn(draws))
+	RenderingServer.frame_post_draw.emit()
+	t.check("and then it settles", _settles_undrawn(draws))
 	draws.finish()
 	for i in 200:
 		await process_frame
@@ -119,6 +129,15 @@ func _falls(stone: RigidBody3D) -> bool:
 	for i in 5:
 		await physics_frame
 	return stone.global_position.y < from
+
+
+# Without a frame between, since each frame counts as drawn.
+func _settles_undrawn(draws: FirstDraws) -> bool:
+	for i in 1000:
+		if draws.settled():
+			return true
+		WorkerThreadPool.wait_for_task_completion(WorkerThreadPool.add_task(func(): pass))
+	return false
 
 
 func _settles(draws: FirstDraws, frames: int) -> bool:
