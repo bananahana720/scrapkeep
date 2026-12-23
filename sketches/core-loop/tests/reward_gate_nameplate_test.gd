@@ -34,6 +34,9 @@ const WINDOW_SCALE := 720.0 / 900.0
 const TYPICAL_FROM := {3: 75.0, 4: 75.0}
 const LONGEST_FROM := {3: 45.0, 4: 45.0}
 
+# Frames in which a line that may begin has begun: the Warden's own card is read first.
+const LINE_WAITS := 400
+
 var _t := T.new("reward_gate_nameplate_test")
 var _cam: Camera3D
 
@@ -564,6 +567,8 @@ func _game_part() -> void:
 	var workshop = game.get_node("Workshop")
 	var bubble = workshop.bubble
 	var base_y := view.y * 0.30
+	# The gates stand on a slope: the ball is put back here before it has rolled past them.
+	var stood: Vector3 = game.player.ball_position()
 
 	# The dear piece beside the gates has its name in the bubble's column: away with it for the seat, back again below.
 	var racks = game.ctx.build.racks
@@ -631,19 +636,22 @@ func _game_part() -> void:
 	low.queue_free()
 	await process_frame
 	# A line that is not about danger does not begin while the names are there to be read.
+	game.player.reset_to(stood)
+	ClearScreen.hold_ball(game)
 	game.events.warden_sighted.emit(game.run.stage)
 	for _i in 60:
 		await process_frame
-	_t.check("G. a new line waits while the gates' names are in view", not gates.keep_clear_rects().is_empty() and not bubble.visible)
+	_t.check("G. a new line waits while the gates' names are in view", not gates.keep_clear_rects().is_empty() and not bubble.visible, "%d names, bubble '%s'" % [gates.keep_clear_rects().size(), bubble.text if bubble.visible else ""])
 	gates.hide()
 	var waited := 0
-	while not bubble.visible and waited < 60:
+	while not bubble.visible and waited < LINE_WAITS:
 		await process_frame
 		waited += 1
-	_t.check("G. and begins once they are gone", bubble.visible, "after %d frames" % waited)
+	_t.check("G. and begins once they are gone", bubble.visible, "after %d frames: card '%s', flourish '%s', settling %s" % [waited, game.ctx.screen_busy.showing(), game.presentation.flourish.id, game.ctx.screen_busy.settling()])
 	bubble.stand_down()
 	gates.show()
-	await process_frame
+	for _i in 3:
+		await process_frame
 
 	# Names hide when the game is not in play: the run ends under the standing gates, or a menu pauses the game.
 	var showing := _named(gates).size()
@@ -661,6 +669,8 @@ func _game_part() -> void:
 	var paused_named := _named(gates).size()
 	game.get_tree().paused = false
 	_t.check("G. a pause (a menu over the world) hides the names", paused_named == 0, "%d named while paused" % paused_named)
+
+	ClearScreen.hold_ball(game, false)
 
 	# G. The hand-over, as the game emits it. Flow and world both hear reward_chosen; whichever is first, the
 	# take's stamp is the part's name.
