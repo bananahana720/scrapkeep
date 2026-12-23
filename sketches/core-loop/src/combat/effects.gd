@@ -31,6 +31,12 @@ const STATUS_ARC_LIFE := 0.14
 const BOLT_LIFE := 0.4
 const BOLT_CAP := 16
 const BOLT_ALPHA := 0.9
+# The thick lines are the ball's own. None is drawn as a surface close to the lens, or wider than this share of the
+# picture, so one that passes the camera cannot cover what is ahead.
+const LENS_GONE_M := 3.0
+const LENS_WHOLE_M := 5.0
+const LENS_CUT_M := 1.5
+const LENS_SHARE := 1.0 / 30.0
 
 var _arcs: Array = []
 var _rings: Array = []
@@ -39,6 +45,8 @@ var _beams: Array = []
 var _bolts: Array = []
 var _flair: Array = []
 var _mesh: ImmediateMesh
+var _thin: StandardMaterial3D
+var _thick: StandardMaterial3D
 var _weight: BlastWeight
 var _chips: ShotChips
 var _arc_rng := RandomNumberGenerator.new()
@@ -55,14 +63,8 @@ func setup() -> void:
 	var view := MeshInstance3D.new()
 	view.mesh = _mesh
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.render_priority = PRIORITY
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	view.material_override = mat
+	_thin = _material()
+	_thick = _material(true)
 	view.top_level = true
 	add_child(view)
 	_weight = BlastWeight.new()
@@ -76,22 +78,7 @@ func setup() -> void:
 	set_process(false)
 
 
-static func warm_views() -> Array[Node3D]:
-	var view := MeshInstance3D.new()
-	var im := ImmediateMesh.new()
-	im.surface_begin(Mesh.PRIMITIVE_LINES)
-	im.surface_set_color(Color.WHITE)
-	im.surface_add_vertex(Vector3.ZERO)
-	im.surface_set_color(Color.WHITE)
-	im.surface_add_vertex(Vector3.UP * 0.5)
-	im.surface_end()
-	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for corner in [Vector3.ZERO, Vector3.UP * 0.5, Vector3.RIGHT * 0.5]:
-		im.surface_set_color(Color.WHITE)
-		im.surface_add_vertex(corner)
-	im.surface_end()
-	view.mesh = im
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+static func _material(fades_at_lens := false) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
@@ -99,7 +86,29 @@ static func warm_views() -> Array[Node3D]:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.render_priority = PRIORITY
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	view.material_override = mat
+	if fades_at_lens:
+		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		mat.distance_fade_min_distance = LENS_GONE_M
+		mat.distance_fade_max_distance = LENS_WHOLE_M
+	return mat
+
+
+static func warm_views() -> Array[Node3D]:
+	var view := MeshInstance3D.new()
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_LINES, _material())
+	im.surface_set_color(Color.WHITE)
+	im.surface_add_vertex(Vector3.ZERO)
+	im.surface_set_color(Color.WHITE)
+	im.surface_add_vertex(Vector3.UP * 0.5)
+	im.surface_end()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _material(true))
+	for corner in [Vector3.ZERO, Vector3.UP * 0.5, Vector3.RIGHT * 0.5]:
+		im.surface_set_color(Color.WHITE)
+		im.surface_add_vertex(corner)
+	im.surface_end()
+	view.mesh = im
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var out: Array[Node3D] = [view]
 	var weight := BlastWeight.new()
 	out.append_array(weight.warm_views())
@@ -277,13 +286,13 @@ func _process(delta: float) -> void:
 		_mesh_accum = 0.0
 	_mesh.clear_surfaces()
 	if not _bolts.is_empty():
-		_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _thick)
 		for entry in _bolts:
 			_draw_bolt(entry)
 		_mesh.surface_end()
 	if total == _bolts.size():
 		return
-	_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	_mesh.surface_begin(Mesh.PRIMITIVE_LINES, _thin)
 	for entry in _arcs:
 		_draw_arc(entry)
 	for entry in _rings:
@@ -376,6 +385,18 @@ func _draw_arc(entry: Dictionary) -> void:
 func _draw_bolt(entry: Dictionary) -> void:
 	var points: PackedVector3Array = entry["points"]
 	var color := Color(entry["color"], bolt_alpha(entry))
+	var half := float(entry["width"]) * 0.5
+	var lens := get_viewport().get_camera_3d()
+	var eye := Vector3.ZERO
+	var way := Vector3.ZERO
+	# Half of the widest a line may be, for each metre it is in front of the lens.
+	var per_metre := 0.0
+	if lens != null:
+		eye = lens.global_position
+		way = -lens.global_basis.z
+		var frame := lens.get_viewport().get_visible_rect().size
+		var wide := frame.x / frame.y if lens.keep_aspect == Camera3D.KEEP_HEIGHT else 1.0
+		per_metre = tan(deg_to_rad(lens.fov) * 0.5) * wide * LENS_SHARE
 	for i in points.size() - 1:
 		var a := points[i]
 		var b := points[i + 1]
@@ -383,9 +404,24 @@ func _draw_bolt(entry: Dictionary) -> void:
 			continue
 		var along := (b - a).normalized()
 		var across := along.cross(Vector3.RIGHT if absf(along.y) > 0.9 else Vector3.UP).normalized()
+		var half_a := half
+		var half_b := half
+		if lens != null:
+			var deep_a := (a - eye).dot(way)
+			var deep_b := (b - eye).dot(way)
+			if maxf(deep_a, deep_b) <= LENS_CUT_M:
+				continue
+			# Cut where it comes up to the lens, so the widths between the two ends stay under the limit too.
+			if deep_a < LENS_CUT_M:
+				a = a.lerp(b, (LENS_CUT_M - deep_a) / (deep_b - deep_a))
+			elif deep_b < LENS_CUT_M:
+				b = b.lerp(a, (LENS_CUT_M - deep_b) / (deep_a - deep_b))
+			half_a = minf(half, maxf(deep_a, LENS_CUT_M) * per_metre)
+			half_b = minf(half, maxf(deep_b, LENS_CUT_M) * per_metre)
 		for side in [across, along.cross(across)]:
-			var half: Vector3 = side * float(entry["width"]) * 0.5
-			for corner in [a - half, a + half, b + half, a - half, b + half, b - half]:
+			var from: Vector3 = side * half_a
+			var to: Vector3 = side * half_b
+			for corner in [a - from, a + from, b + to, a - from, b + to, b - to]:
 				_mesh.surface_set_color(color)
 				_mesh.surface_add_vertex(corner)
 

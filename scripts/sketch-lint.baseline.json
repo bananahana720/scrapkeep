@@ -1264,7 +1264,7 @@
     "sketches/core-loop/src/combat/burrower.gd": 1,
     "sketches/core-loop/src/combat/churn_ground.gd": 1,
     "sketches/core-loop/src/combat/drill_crew_rig.gd": 1,
-    "sketches/core-loop/src/combat/effects.gd": 2,
+    "sketches/core-loop/src/combat/effects.gd": 1,
     "sketches/core-loop/src/combat/enemy.gd": 7,
     "sketches/core-loop/src/combat/miniboss.gd": 1,
     "sketches/core-loop/src/combat/orbital_satellites.gd": 2,
