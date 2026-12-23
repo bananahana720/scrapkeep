@@ -692,8 +692,8 @@ func _generator() -> void:
 	_hold(kit, "generator", {"smoke": Vector3(-0.8, deck + 1.9, -0.45)})
 
 
-# Where the lunches are made: a stove under the open sky beside the road, a bench, and nobody. Drawn like the
-# crew at 1.6 times its model, in whose metres the points are.
+# A stove under the open sky beside the road, and a bench. Drawn like the crew at 1.6 times its model, in whose
+# metres the points are.
 func _stove() -> void:
 	var kit := Kit.new()
 	kit.solid_box(Vector3(0.90, 1.0, 0.74), Transform3D(Basis.IDENTITY, Vector3(-0.78, 0.5, 0.0)))
@@ -713,7 +713,7 @@ func _stove() -> void:
 	for view: MeshInstance3D in _model(STOVE_THINGS, made, Transform3D.IDENTITY).find_children("*", "MeshInstance3D", true, false):
 		view.visibility_range_end = 45.0
 		view.visibility_range_end_margin = 3.0
-	# Two lunches: one tied up, the other not yet.
+	# Two tins on the bench.
 	for tin: Array in [["tin_a", TINS[0], 78.0], ["tin_b", TINS[1], 97.0]]:
 		_model(tin[1], made, Transform3D(Basis(Vector3.UP, deg_to_rad(tin[2])), made.find_child(tin[0], true, false).position))
 	_smoke(holder, Vector3(-0.60, 1.74, -0.22) * STOVE_SIZE, Vector2(1.7, 3.4))

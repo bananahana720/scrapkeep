@@ -42,7 +42,7 @@ def build_seat_rivet():
         p.cyl("camp_iron", 0.032, 0.032, 0.10, segs=6, loc=(-bench_w * 0.5 - 0.03, hy, frame_z), rot=(0.0, math.pi * 0.5, 0.0), rgb=(0.08, 0.0, 0.66))
     p.box("camp_iron", (0.14, 0.08, 0.026), loc=(bench_w * 0.5 + 0.04, 0.04, frame_z + 0.015), rot=(0.0, -0.18, 0.0), rgb=(0.08, 0.0, 0.58))
 
-    # Seven barred steel cage rods running across the door opening (one slightly bent from breaking out!).
+    # Seven barred steel cage rods running across the door opening (one slightly bent).
     for i in range(7):
         ry = -0.22 + i * (0.44 / 6.0)
         bend = 0.032 if i == 3 else (0.012 if i == 2 else 0.0)

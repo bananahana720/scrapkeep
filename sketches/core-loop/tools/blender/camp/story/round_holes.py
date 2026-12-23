@@ -1,7 +1,6 @@
 """Story prop #5: round holes as parts (400..1,500 tris each)
 
-Four real-size samples, each with ONE CLEAN 6 cm (r = 0.030 m) cylindrical through-hole
-bored cleanly front-to-back so real sunlight or lamp light falls straight through:
+Four real-size samples of a wall with a bore of r = 0.030 m, front to back:
   - `hole_board.glb`  — weathered timber plank section (0.44 x 0.28 x 0.036 m) with nail pins
   - `hole_tin.glb`    — corrugated tin sheet (0.40 x 0.34 x 0.008 m) with bright punched rim
   - `hole_canvas.glb` — stitched canvas swatch (0.42 x 0.36 x 0.007 m) with brass corner grommets

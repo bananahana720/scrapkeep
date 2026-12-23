@@ -1,8 +1,8 @@
-"""Camp people piece 1: moss_place.glb — Moss's stove & prep bench (left a second ago).
+"""Camp people piece 1: moss_place.glb — Moss's stove & prep bench.
 
 Contains:
   - Cast-iron wood stove with stovepipe stub, firebox glow crack, and separate hinged node `Door`
-    (left hinge pivot, slightly ajar as if still swinging).
+    (left hinge pivot, slightly ajar).
   - Salvaged timber prep bench right beside the stove, with two clear spots marked by the empties `tin_a`
     and `tin_b`. What else lies on it is stove_things.glb (stove_things.py), in the same metres.
 Target: 300 to 4,000 triangles.
@@ -81,7 +81,7 @@ def _add_stove(part, sx, sy):
 
 
 def _build_stove_door(hinge_pt, door_w, door_h):
-    """Separate node `Door` hinged at left edge, rotated slightly open as if still swinging."""
+    """Separate node `Door` hinged at left edge, rotated slightly open."""
     d = pk.CampPart("Door")
     hx, hy, hz = hinge_pt
     cx = hx + door_w * 0.5

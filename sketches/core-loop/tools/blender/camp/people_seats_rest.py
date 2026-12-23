@@ -143,7 +143,7 @@ def build_seat_kest():
     return root
 
 
-# --- Tally (pack rat): little switchboard with 12 lamps, ONE dark and polished ---
+# --- Tally (pack rat): little switchboard with 12 lamps ---
 
 def build_seat_tally():
     pk.reset_scene()
@@ -172,7 +172,7 @@ def build_seat_tally():
     p.box("camp_iron", (0.78, 0.18, 0.68), loc=(bx, by + 0.04, bz), rot=(tilt, 0.0, 0.0), rgb=(0.12, 0.0, 0.46))
     p.box("camp_plate", (0.82, 0.22, 0.045), loc=face_pt(0.0, 0.0, 0.34), rot=(tilt, 0.0, 0.0), rgb=(0.18, 0.0, 0.52))
 
-    # Twelve brass-rimmed indicator lamps (4 x 3 grid): ELEVEN glowing warm, ONE dark & polished!
+    # Twelve brass-rimmed indicator lamps (4 x 3 grid).
     dark_idx = 9  # bottom-second-from-left memorable spot
     for r in range(3):
         for c in range(4):
@@ -183,7 +183,7 @@ def build_seat_tally():
             bulb_pos = face_pt(dx, -0.108, dz)
             p.ring("camp_brass", 0.028, 0.038, 0.022, segs=10, loc=ring_pos, rot=(math.pi * 0.5 + tilt, 0.0, 0.0), rgb=(0.0, 0.0, 0.03))
             if idx == dark_idx:
-                # The ONE dark and carefully polished lamp!
+                # An unlit lamp.
                 p.ico("prop_lamp_dark", 0.028, subdiv=1, loc=bulb_pos, rgb=(1.0, 1.0, 1.0))
             else:
                 p.ico("camp_lamp", 0.025, subdiv=1, loc=bulb_pos, rgb=(0.0, 0.0, 0.0))
@@ -209,10 +209,10 @@ def build_seat_tally():
     return root
 
 
-# --- Cannon (old machine): mat with "please" stitched on it, scarf on a hook ---
+# --- Cannon (old machine): stitched mat, scarf on a hook ---
 
 def _add_stitched_word_please(part, cx, cy, z_top):
-    """Simple crisp raised wool stitch strokes spelling 'please' on the woven mat (no font texture)."""
+    """Raised wool stitch strokes on the woven mat (no font texture)."""
     # Each letter defined as tiny line segments in local (x, y) in [0..1] x [0..1].
     glyphs = {
         "p": [((0, 0), (0, 1)), ((0, 1), (0.6, 1)), ((0.6, 1), (0.6, 0.55)), ((0.6, 0.55), (0, 0.55))],

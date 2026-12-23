@@ -50,7 +50,7 @@ def build_trophy_plates():
     return root
 
 
-# --- 2. pen_small: cozy salvage pen for one small beaten machine ---
+# --- 2. pen_small: small salvage pen ---
 
 def build_pen_small():
     pk.reset_scene()
@@ -215,7 +215,7 @@ def build_washing_line():
     p.box("camp_plank", (0.024, 0.044, 0.075), loc=(s2x - 0.16, 0.0, z2 + 0.012), rgb=(0.12, 0.0, 0.14))
     p.box("camp_plank", (0.024, 0.044, 0.075), loc=(s2x + 0.16, 0.0, z2 + 0.012), rgb=(0.12, 0.0, 0.14))
 
-    # One lone cuffed leather work glove pinned near the right end!
+    # A cuffed leather work glove pinned near the right end!
     gx = 1.92
     zg = cable_z((gx + half) / span)
     p.box("camp_plank", (0.026, 0.044, 0.072), loc=(gx, 0.0, zg + 0.012), rgb=(0.12, 0.0, 0.14))
@@ -227,7 +227,7 @@ def build_washing_line():
     return root
 
 
-# --- 4. gauge_board: Tally's board of brass tags on nails (who is out, who is back) ---
+# --- 4. gauge_board: board of brass tags on nails ---
 
 def build_gauge_board():
     pk.reset_scene()
@@ -251,7 +251,7 @@ def build_gauge_board():
         if i >= 4:
             tx = -0.32 + (i - 4) * 0.32
         p.rod("camp_iron", (tx, -0.04, tz + 0.06), (tx, -0.095, tz + 0.06), 0.009, segs=4, rgb=(0.0, 0.0, 0.42))
-        # Hang 5 tags straight ("in"), leave 2 slots subtly tilted/empty feel
+        # Five tags hang straight, two slots are tilted
         tilt = 0.08 * math.sin(i * 2.1)
         p.cyl("camp_brass", 0.052, 0.052, 0.014, segs=10, loc=(tx, -0.082, tz - 0.02),
               rot=(math.pi * 0.5, 0.0, tilt), rgb=(0.0, 0.0, 0.04))

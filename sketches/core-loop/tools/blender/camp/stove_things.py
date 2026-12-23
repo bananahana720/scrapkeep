@@ -1,7 +1,7 @@
 """stove_things.glb: what lies on the bench beside Moss's stove, in the stove's own metres.
 
 A round loaf with one end cut off and a slice before it, the knife, brown paper with its creases, a ball
-of string with its tail, a pencil, spectacles, an apple somebody stopped peeling and the peel. One mesh,
+of string with its tail, a pencil, spectacles, a half-peeled apple and the peel. One mesh,
 one atlas painted here with numpy, one draw call. The places of the two tins stay clear (people_moss.py).
 
   blender -b -P tools/blender/camp/stove_things.py -- --out-dir assets/models/camp/people

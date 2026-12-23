@@ -1,7 +1,7 @@
 extends Node3D
 
-# Moss's stove by the road, left a moment ago: when a ball comes its door swings out, a lid clinks, and then
-# the door hangs still again. Nobody is ever seen there. Everything counts in metres of the stove's own model.
+# The stove by the road: when a ball comes its door swings out, a lid clinks, and then the door hangs still
+# again. Everything counts in metres of the stove's own model.
 
 # The door was thrown open: where a lid clinks.
 signal swung(at: Vector3)

@@ -5,7 +5,6 @@ hooks, and brass crew tags (zero readable words):
   - Mitered weathered timber frame + narrow chalk ledge along bottom
   - 1K dusty blue-grey chalk slate (`rota_slate.png`)
   - 2 rows x 5 forged iron nail hooks holding slightly askew round brass tags
-    (one hook empty, one tag hung with a small round punch hole near its top!)
 
 Run:
   nice -n 10 /Applications/Blender.app/Contents/MacOS/Blender -b \
@@ -37,7 +36,7 @@ def build():
     b.box("oak_wood", (w, 0.044, 0.060), (0.0, -h * 0.5 + 0.022, 0.016), ch=0.005)  # ledge
     for sx in (-1.0, 1.0):
         b.box("oak_wood", (0.044, h - 0.08, 0.042), (sx * (w * 0.5 - 0.022), 0.0, 0.008), ch=0.005)
-    # Two rows x 5 forged iron hooks holding brass tags (one hook left empty!)
+    # Two rows x 5 forged iron hooks holding brass tags
     for r, hy in enumerate((0.105, -0.095)):
         for c in range(5):
             hx = -0.24 + c * 0.12

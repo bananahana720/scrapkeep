@@ -5,8 +5,7 @@ Wall-mounted industrial oak-case time clock (~0.42 x 0.88 x 0.24 m + side card r
   - Crisp 1K cream tick dial (`time_clock_dial.png`, zero words/numbers)
   - Card throat slot centered under dial for punching cards
   - Cast-iron dome bell & striker on top
-  - Side timber card rack holding 12 manila time cards (one card clearly showing
-    more clean round punch holes than the others!)
+  - Side timber card rack holding 12 manila time cards
   - EXACT separate movable nodes (origin strictly on hinge/pivot!):
       * `Lever`      — side pull lever + turned oak handle grip
       * `HandHour`   — hour hand pivoted at dial center
@@ -134,7 +133,7 @@ def build():
     b.box("oak_dark", (0.17, 0.62, 0.06), (0.325, 0.38, 0.01), ch=0.005)
     for sx in (0.245, 0.405):
         b.box("oak_wood", (0.018, 0.62, 0.08), (sx, 0.38, 0.03), ch=0.003)
-    # 12 tiered pocket dividers + 12 manila time cards (slot #4 stands proud with extra round holes!)
+    # 12 tiered pocket dividers + 12 manila time cards
     cb = sc.Builder("card_faces", (0.0, 0.0, 0.0))
     for r in range(12):
         py = 0.11 + r * 0.048
@@ -146,7 +145,7 @@ def build():
         b.box("card_stock", (0.092, 0.044, 0.004), (cx_c, py + 0.004, 0.046 + z_off),
               rot_g=(0.0, 0.0, tilt))
         cb.uv_quad("card_face", 0.090, 0.042, (cx_c, py + 0.004, 0.0486 + z_off), rot_g=(0.0, 0.0, tilt))
-        # Crisp dark round punch holes on cards (1..2 normal, 6 stacked cleanly on the worn card!)
+        # Crisp dark round punch holes on cards
         n_holes = 6 if is_special else (1 + (r % 2))
         for hi in range(n_holes):
             hx = 0.296 + (hi % 3) * 0.022

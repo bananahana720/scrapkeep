@@ -5736,7 +5736,7 @@
    "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/people_trophy.py",
-    "note": "Upright gauge board with seven brass tags on nails, tag_1..tag_7 empties, and three blank brass dials."
+    "note": "Upright gauge board with brass tags on nails, tag_1..tag_7 empties, and three blank brass dials."
    },
    "exception": {
     "draws": 5
@@ -5751,7 +5751,7 @@
    "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/people_stool.py",
-    "note": "Low wide tortoise-shaped stool (0.30 m high) worn smooth on four stubby flared pegged legs."
+    "note": "Low wide stool (0.30 m high) worn smooth on four stubby flared pegged legs."
    }
   },
   {
@@ -5792,7 +5792,7 @@
    "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/people_seats_rest.py",
-    "note": "Cannon corner: bolted steel seat block, woven mat stitched with please, and knitted scarf on an iron hook."
+    "note": "Cannon corner: bolted steel seat block, woven mat, and knitted scarf on an iron hook."
    },
    "exception": {
     "draws": 5
@@ -5867,7 +5867,7 @@
    "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/people_seats_rest.py",
-    "note": "Tally corner: dispatch stool beside a tilted twelve-lamp switchboard with eleven lit lamps and one dark polished lamp."
+    "note": "Tally corner: dispatch stool beside a tilted switchboard with lamps."
    },
    "exception": {
     "draws": 7
@@ -5945,7 +5945,7 @@
    "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/people_trophy.py",
-    "note": "Two steel pipes, sagging wire cable, blanket, two crew shirts, and one lone glove with wind vertex colour."
+    "note": "Two steel pipes, sagging wire cable, blanket, two crew shirts and a glove with wind vertex colour."
    },
    "exception": {
     "draws": 4
@@ -6005,7 +6005,7 @@
    "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/round_holes.py",
-    "note": "Weathered timber board with one clean 6 cm round through-hole."
+    "note": "Weathered timber board with a bore."
    }
   },
   {
@@ -6016,7 +6016,7 @@
    "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/round_holes.py",
-    "note": "Kiln brick with one clean 6 cm round through-hole."
+    "note": "Kiln brick with a bore."
    }
   },
   {
@@ -6027,7 +6027,7 @@
    "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/round_holes.py",
-    "note": "Stitched canvas swatch with brass grommets and one clean 6 cm round through-hole."
+    "note": "Stitched canvas swatch with brass grommets and a bore."
    }
   },
   {
@@ -6038,7 +6038,7 @@
    "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/round_holes.py",
-    "note": "Corrugated tin sheet with one clean 6 cm round through-hole."
+    "note": "Corrugated tin sheet with a bore."
    }
   },
   {
@@ -6247,7 +6247,7 @@
    "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/rota_board.py",
-    "note": "Framed chalk-ruled slate board with 10 hooks and 9 brass crew tags."
+    "note": "Framed chalk-ruled slate board with hooks and brass tags."
    }
   },
   {
@@ -6269,7 +6269,7 @@
    "loader": "none (nothing in the game loads it yet)",
    "provenance": {
     "recipe": "tools/blender/camp/story/time_clock.py",
-    "note": "Oak-case wall time clock with bell, 12-card rack, tick dial, movable nodes Lever/HandHour/HandMinute/Punch."
+    "note": "Oak-case wall time clock with bell, card rack, tick dial, movable nodes Lever/HandHour/HandMinute/Punch."
    }
   },
   {

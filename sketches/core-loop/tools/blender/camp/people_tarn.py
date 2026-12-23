@@ -1,9 +1,9 @@
 """Camp people piece 3: seat_tarn.glb — Tarn's corner (tiger: small stool mended with brass + stapled teacup).
 
 Contains:
-  - A heavy wooden workshop stool, much too small for a tiger, slightly bowed,
+  - A heavy wooden workshop stool, slightly bowed,
     with brass mending straps/cuffs riveted around a cracked leg and seat rim.
-  - A riveted brass cup-ring bracket right beside the seat ("never spills").
+  - A riveted brass cup-ring bracket right beside the seat.
   - A small ceramic teacup resting inside the ring, showing a crack stitched with shiny brass staples!
 Target: 300 to 2,000 triangles.
 """
@@ -52,7 +52,7 @@ def build_seat_tarn():
     # Diagonal brass mending strap bolted from underside of seat to leg i == 1.
     p.beam("camp_brass", (-0.15, 0.15, seat_z - 0.18), (-0.06, 0.06, seat_z - 0.08), 0.036, 0.014, rgb=(0.0, 0.0, 0.06))
 
-    # Riveted iron & brass cup-holder arm projecting off the right side of the stool ("never spills").
+    # Riveted iron & brass cup-holder arm projecting off the right side of the stool.
     cup_x, cup_y, cup_z = 0.36, -0.06, seat_z - 0.02
     p.box("camp_iron", (0.20, 0.052, 0.028), loc=(0.24, -0.04, seat_z - 0.075), rot=(0.0, 0.0, -0.15), rgb=(0.06, 0.0, 0.42))
     # Brass cradle ring holding the teacup snugly

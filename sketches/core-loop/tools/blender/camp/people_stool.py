@@ -1,8 +1,8 @@
-"""Camp people piece 4: low_stool.glb — the runner's low, wide stool nobody sits on yet.
+"""Camp people piece 4: low_stool.glb — a low, wide stool.
 
 Spec:
-  Worn smooth, wide as a tortoise (~0.72 m W x 0.56 m D), EXACTLY 0.30 m high.
-  Standalone GLB so Camp can stand it somewhere different each time.
+  Worn smooth (~0.72 m W x 0.56 m D), EXACTLY 0.30 m high.
+  Standalone GLB, so Camp can place it by itself.
 Target: 300 to 2,000 triangles.
 """
 
