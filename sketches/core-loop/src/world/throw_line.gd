@@ -37,13 +37,11 @@ const RING_DB := -2.0
 # The arrows that run along the belt, the way it throws.
 const ARROW_GAP := 3.5
 const ARROW_MPS := 5.0
-# A machine between the lens and the ball is seen through. The camera itself is left alone.
-const CLEAR := 0.85
-const CLEAR_S := 0.08
+# A machine between the lens and the ball is left out of the picture. The camera itself is left alone.
 const LENS_BACK := 14.0
 const LENS_FRONT := 1.2
 const LENS_SLACK := 0.6
-const MOUTH_REACH := 9.0
+const MOUTH_REACH := 6.0
 const GREYS := [Color(0.42, 0.42, 0.42), Color(0.58, 0.58, 0.58), Color(0.27, 0.27, 0.27)]
 
 var machines: ThrowMachines
@@ -129,7 +127,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var player = _ctx.player
 	if _ctx.camera != null and _ctx.camera.cam != null:
-		see_through(delta, _ctx.camera.cam.global_position, player.ball_position())
+		see_through(_ctx.camera.cam.global_position, player.ball_position())
 	if player.is_frozen() or player.in_set_piece():
 		step(delta, Vector3.INF, Vector3.ZERO)
 		return
@@ -200,26 +198,33 @@ func _roll_arrows(delta: float) -> void:
 		_arrows[i].scale = Vector3.ONE * clampf((half - absf(x)) / ARROW_GAP, 0.01, 1.0)
 
 
-# How much of each machine is taken out of the picture: all of it that the lens is behind or inside of, while the ball
-# is in front, and the mouth of a machine that is not to be hit now.
-func see_through(delta: float, lens: Vector3, ball: Vector3) -> void:
+# Takes out of the picture, but not out of its shadow, each machine that the lens is behind or inside of while the ball
+# is in front, and the mouth of one that is not to be hit now when the lens comes into it.
+func see_through(lens: Vector3, ball: Vector3) -> void:
 	for m in machines.machines:
 		var row: Dictionary = m["row"]
-		var body: Node3D = get_node(String(row["id"]))
+		var id := String(row["id"])
+		var body: Node3D = get_node(id)
 		var eye := body.to_local(lens)
-		var was: float = _clear.get(row["id"], 0.0)
-		var slack := LENS_SLACK if was > 0.0 else 0.0
+		var slack := LENS_SLACK if _clear.get(id, false) else 0.0
 		var half := float(row["size"][0]) * 0.5 + 2.0 + slack
 		var face := float(row["size"][2]) * 0.5
 		var hides := absf(eye.x) < half and eye.z > -LENS_BACK - slack and eye.z < face + LENS_FRONT + slack and body.to_local(ball).z > 0.0
-		if row.get("invites", false) and not _marks[row["id"]].lit:
-			hides = hides or (absf(eye.x) < half + MOUTH_REACH and absf(eye.z) < MOUTH_REACH + slack)
-		var now := move_toward(was, CLEAR if hides else 0.0, delta * CLEAR / CLEAR_S)
-		if now == was:
+		_leave_out(id, body, hides)
+		if mouth != null and row.get("invites", false):
+			slack = LENS_SLACK if _clear.get("mouth", false) else 0.0
+			var inside: bool = not _marks[id].lit and absf(eye.x) < half + MOUTH_REACH and absf(eye.z) < MOUTH_REACH + slack
+			_leave_out("mouth", mouth, hides or inside)
+
+
+func _leave_out(key: String, node: Node3D, out: bool) -> void:
+	if _clear.get(key, false) == out:
+		return
+	_clear[key] = out
+	for view: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false):
+		if key != "mouth" and mouth != null and mouth.is_ancestor_of(view):
 			continue
-		_clear[row["id"]] = now
-		for view in body.find_children("*", "GeometryInstance3D", true, false):
-			view.transparency = now
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if out else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 # The machine whose lamp burns.
@@ -233,6 +238,8 @@ func called() -> String:
 func _call(id: String) -> void:
 	for other in _marks:
 		_marks[other].light(other == id)
+	if mouth != null:
+		mouth.asks = id == _first
 
 
 # Whom a machine throws to first. The last one throws to no machine, and there the line begins again.

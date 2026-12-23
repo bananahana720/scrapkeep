@@ -15,6 +15,9 @@ const JAW_SHUT := deg_to_rad(18.0)
 const JAW_OPEN := deg_to_rad(66.0)
 const WING_SHUT := deg_to_rad(20.0)
 const WING_OPEN := deg_to_rad(55.0)
+# While another machine is to be hit, the wings lie flat along this one, out of the ball's picture.
+const WING_AWAY := deg_to_rad(-88.0)
+const AWAY_S := 0.25
 const JAW_M := 5.5
 const JAW_Y := 7.4
 const WING := Vector3(0.4, 4.2, 7.0)
@@ -27,9 +30,11 @@ const LIGHT_GLOW := 0.22
 # How far open, 0 to 1, and how often it has snapped shut.
 var open := 0.0
 var snaps := 0
+var asks := true
 
 var _at_s := 0.0
 var _from := 1.0
+var _away := 0.0
 var _jaw: Node3D
 var _wings: Array[Node3D] = []
 
@@ -58,6 +63,7 @@ func setup(size: Vector3) -> void:
 
 
 func step(delta: float) -> void:
+	_away = move_toward(_away, 0.0 if asks else 1.0, delta / AWAY_S)
 	_at_s += delta
 	if _at_s >= BEAT_S:
 		_at_s -= BEAT_S
@@ -81,7 +87,7 @@ func bite() -> void:
 func _pose() -> void:
 	_jaw.rotation.x = -lerpf(JAW_SHUT, JAW_OPEN, open)
 	for wing in _wings:
-		wing.rotation.y = float(wing.get_meta("side")) * lerpf(WING_SHUT, WING_OPEN, open)
+		wing.rotation.y = float(wing.get_meta("side")) * lerpf(lerpf(WING_SHUT, WING_OPEN, open), WING_AWAY, _away)
 
 
 func _hinge(at: Vector3) -> Node3D:

@@ -254,12 +254,14 @@ func _lens(row: Dictionary) -> void:
 	var buffer: Node3D = line.get_node("buffer")
 	var ball := buffer.to_global(Vector3(0.0, 1.0, 4.0))
 	for view in [[Vector3(2.0, 5.0, -5.0), true], [Vector3(2.0, 5.0, 12.0), false]]:
-		for i in 30:
-			line.see_through(1.0 / 90.0, buffer.to_global(view[0]), ball)
+		line.see_through(buffer.to_global(view[0]), ball)
 		var thin: Array = row["machines"].map(func(m): return m["id"]).filter(func(id):
-			return line.get_node(String(id)).find_children("*", "GeometryInstance3D", true, false).all(func(part): return part.transparency > 0.5))
+			return line.get_node(String(id)).find_children("*", "GeometryInstance3D", true, false).all(func(part): return part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY))
 		_t.check("from %s the buffer is %s" % ["behind" if view[1] else "in front", "seen through" if view[1] else "whole"],
 			thin == (["buffer"] if view[1] else []), str(thin))
+	line.see_through(line.mouth.to_global(Vector3(3.0, 4.0, 3.0)), line.mouth.to_global(Vector3(0.0, 1.0, 8.0)))
+	_t.check("the mouth that asks stays in the picture", not line.mouth.find_children("*", "GeometryInstance3D", true, false).any(func(part):
+		return part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY))
 	line.queue_free()
 
 
