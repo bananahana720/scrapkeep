@@ -427,7 +427,7 @@ func show_start_card() -> void:
 	var interactive: bool = not ctx.root.bot_driven and not (take != null and take.busy())
 	var briefing: bool = host != null and host.armed
 	var offered: bool = interactive and in_stage() and ctx.run.start_pick_pending() \
-			and not (host != null and host.kit_pick_due()) and not start_pick_waits()
+			and not (host != null and host.kit_pick_due()) and not start_pick_waits() and not _turn_park()
 	var needs_stop: bool = ctx.run.start_pick.get("deferred", false) or (briefing and start_pick_at_yard())
 	_pick_waits = offered and (choice_blocked() or (needs_stop and not start_pick_open() and not choice_may_open()))
 	start_card.set_interactive(interactive)
@@ -444,6 +444,11 @@ func show_start_card() -> void:
 		host.sync_briefing()
 
 
+func _turn_park() -> bool:
+	var world = ctx.root.get("world")
+	return world != null and world.has_method("turn_park") and world.turn_park()
+
+
 func start_pick_waits() -> bool:
 	return start_pick_at_yard() and gate.yard_ahead()
 
@@ -455,6 +460,10 @@ func wait_for_start_pick() -> void:
 
 func pick_waiting() -> bool:
 	return _pick_waits
+
+
+func slow() -> bool:
+	return ctx.player.planar_velocity().length() <= Tuning.BANK_REST * ctx.player.tuning.tier_cruise()
 
 
 # A Warden or a boss is up, or a ride or a big fall has the screen: no choice opens over it.
@@ -811,6 +820,8 @@ func _apply_tree_picks() -> void:
 	var allowed: int = ctx.run.tree_allowed
 	tree.restore_late_skip(ctx.run.tree_late_skipped)
 	tree.allowed = saved.size()
+	tree.restore_turns(ctx.run.craft_turns)
+	tree.replaying = true
 	for id in saved:
 		var picked_ok: bool = tree.pick(id)
 		if not picked_ok and ctx.tuning.world_one() and not tree.world_one and tree.picks.size() < int(upgrade_tree.call("depth_cap", 1)):
@@ -821,6 +832,7 @@ func _apply_tree_picks() -> void:
 			warn_once("resume_pick", "flow: saved tree pick %s does not fit the tree; later picks dropped" % id)
 			break
 	tree.world_one = final_world_one
+	tree.replaying = false
 	if allowed > tree.picks.size():
 		tree.allowed = allowed - 1
 		tree.open_checkpoint()
