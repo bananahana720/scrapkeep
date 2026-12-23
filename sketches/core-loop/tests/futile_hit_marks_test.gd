@@ -56,6 +56,14 @@ func _run() -> void:
 			_t.check("a gun hit that counts starts the vanes", shown.vanes, str(shown))
 		elif how in ["a ram", "a slam", "a harpoon smash"]:
 			_t.check("%s that counts draws the comic frame" % how, shown.frames == 1, str(shown))
+	_stand_ahead()
+	boss.flash()
+	var spots: Array = boss.shader_instances().map(func(view): return view.get_instance_shader_parameter("inst_flash_spot"))
+	var reach: float = boss.radius + boss.half_height
+	var local := spots.filter(func(spot): return spot is Vector4 and is_equal_approx(spot.w, boss.HIT_CREAM_M) \
+		and Vector3(spot.x, spot.y, spot.z).distance_to(boss.global_position) < reach)
+	_t.check("a hit turns cream round the place struck, not the whole machine",
+		not spots.is_empty() and local.size() == spots.size(), str(spots))
 	boss.enter_phase(2)
 	for how in raised:
 		var shown := await _shows(raised[how])
