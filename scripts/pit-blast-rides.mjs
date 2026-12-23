@@ -12,12 +12,13 @@ import { staleMaps } from "./park-bakes.mjs";
 
 const HELP = `Rides the Pit's blast with the real ball, headless, and prints every result as one report.
 
-  node scripts/pit-blast-rides.mjs              all four parts
-  node scripts/pit-blast-rides.mjs --part rail  one part only (crank, rides, rail, stay; repeatable)
+  node scripts/pit-blast-rides.mjs              all five parts
+  node scripts/pit-blast-rides.mjs --part rail  one part only (crank, rides, rail, stay, plain; repeatable)
 
   The crank part needs no baked maps and takes the shortest.
 
   --trace       with the rail part: where the ball is and how fast, for 2 s after the crank
+  --hz N        steps a second the game counts: 60, 90 or 120 (default 90)
   --slots N     how many Godot processes run at once (default 4)
   --stale-ok    ride even when the Pit's baked maps do not match its layout file
 
@@ -31,6 +32,7 @@ export const PARTS = [
   { id: "rides", title: "Rides", args: [], rows: 26 },
   { id: "rail", title: "Off the end of the rail to the crank", args: ["--rail"], rows: 21 },
   { id: "stay", title: "Whoever stays", args: ["--stay"], rows: 14 },
+  { id: "plain", title: "Nobody cranks", args: ["--plain"], rows: 8 },
 ];
 
 const ERROR_LINE = /^\s*(SCRIPT ERROR|ERROR|Parse Error|USER ERROR)\b/;
@@ -98,7 +100,7 @@ async function main() {
   if (process.argv.includes("--help")) return console.log(HELP);
   const { values } = parseCliArgs(process.argv.slice(2), {
     flags: ["stale-ok", "trace"],
-    values: ["slots"],
+    values: ["slots", "hz"],
     multi: ["part"],
   });
   const unknown = values.part.filter((id) => !PARTS.some((part) => part.id === id));
@@ -106,6 +108,9 @@ async function main() {
   const parts = PARTS.filter((part) => values.part.length === 0 || values.part.includes(part.id));
   const slots = Number(values.slots ?? 4);
   if (!Number.isInteger(slots) || slots < 1) throw new Error("--slots needs a whole number from 1");
+
+  const hz = Number(values.hz ?? 90);
+  if (![60, 90, 120].includes(hz)) throw new Error("--hz takes 60, 90 or 120");
 
   if (!existsSync(path.join(SKETCH, ".godot", "imported")))
     throw new Error(
@@ -120,7 +125,7 @@ async function main() {
 
   const railArgs = values.trace ? ["--trace"] : [];
   const godot = requireGodotBinary();
-  const base = ["--headless", "--audio-driver", "Dummy", "--fixed-fps", "90", "--path", SKETCH];
+  const base = ["--headless", "--audio-driver", "Dummy", "--fixed-fps", String(hz), "--path", SKETCH];
   const script = (part) =>
     `res://${part.test ? "tests/pit_blast_test" : "tools/pit_blast_rides"}.gd`;
   const started = Date.now();
@@ -132,6 +137,7 @@ async function main() {
         "--script",
         script(part),
         "--",
+        `--hz=${hz}`,
         ...part.args,
         ...(part.id === "rail" ? railArgs : []),
       ]);

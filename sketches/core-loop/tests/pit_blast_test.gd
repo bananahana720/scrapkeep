@@ -62,9 +62,6 @@ class StubGround extends RefCounted:
 class StubOwner extends RefCounted:
 	var rock: BlastRock
 
-	func ground(_at: Vector3) -> float:
-		return -20.0
-
 
 class StubMachine extends Node3D:
 	var kind := "swarm"
@@ -341,6 +338,8 @@ func _check_mark() -> void:
 					whole = whole and marks[0].contains(Vector3(x, -20.0, z))
 			whole = whole and not marks[0].contains(Vector3(84.0, -20.0, 0.0)) and not marks[0].contains(Vector3(70.0, -20.0, 33.0))
 			_t.check("the lane is a danger the player is warned of", marks.size() == 1 and marks[0].is_hostile())
+			var band: Vector4 = marks[0].light().get_instance_shader_parameter("band")
+			_t.check("and it stays on the floor, off the rock", band.y < PitBlast.MARK_UP_M + 0.001 and band.x < 0.0, str(band))
 		if moved < 0.0 and _told.has("slide"):
 			moved = i / 90.0
 			_t.check("the lane still lies there when the rock moves", marks.size() == 1)
@@ -408,17 +407,25 @@ func _picture() -> Array:
 		func(piece: MeshInstance3D) -> Transform3D: return piece.global_transform)
 
 
+# The game binds the face into the question, as here. A bare method would hold on to nobody.
+func _flat(_at: Vector3, _owner: StubOwner) -> float:
+	return -20.0
+
+
 # The rock asks its owner for the ground while it is built. If it held on to it, neither would ever be freed.
 func _check_let_go() -> void:
 	var holder := Node3D.new()
+	_t.check("a rock that is let go is freed with its owner", _built_and_let_go(holder).get_ref() == null)
+	holder.free()
+
+
+# In a call of its own, because a call keeps what it handed over until it ends.
+func _built_and_let_go(holder: Node3D) -> WeakRef:
 	var owner := StubOwner.new()
 	owner.rock = BlastRock.new()
 	owner.rock.build(holder, Transform3D.IDENTITY, Vector3(57, 20, 62), [holder] as Array[Node3D], {"shots": 6, "shot_gap_s": 0.25, "slide_at_s": 1.0,
-		"run_m": 24.0, "run_s": 1.9}, owner.ground, null, 1)
-	var seen: WeakRef = weakref(owner)
-	owner = null
-	_t.check("a rock that is let go is freed with its owner", seen.get_ref() == null)
-	holder.free()
+		"run_m": 24.0, "run_s": 1.9}, _flat.bind(owner), null, 1)
+	return weakref(owner)
 
 
 func _check_dust() -> void:

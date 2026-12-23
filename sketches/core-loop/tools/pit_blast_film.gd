@@ -114,10 +114,11 @@ func _run() -> void:
 
 func _look_round() -> void:
 	var ground: Vector3 = blasts.world_of(FACE, Vector3(0.0, 0.0, 58.0))
-	var began := Time.get_ticks_usec()
-	var mark := Telegraph.secondary_lane(blasts, game.ctx.terrain, Threat.Type.INSTANT, ground, Vector3.RIGHT, PitBlast.RUN_M, 62.0, 2.5)
-	print("| laying the red lane took %.2f ms" % ((Time.get_ticks_usec() - began) / 1000.0))
-	mark.free()
+	for go: String in ["the first time", "again"]:
+		var began := Time.get_ticks_usec()
+		var mark := Telegraph.secondary_lane(blasts, game.ctx.terrain, Threat.Type.INSTANT, ground, Vector3.RIGHT, PitBlast.RUN_M, 62.0, 2.5)
+		print("| laying the red lane took %.2f ms %s" % [(Time.get_ticks_usec() - began) / 1000.0, go])
+		mark.free()
 	game.presentation.hide_ui()
 	var eye := Camera3D.new()
 	eye.fov = 70.0

@@ -1,6 +1,8 @@
 extends SceneTree
 # The blast in the Pit, ridden by the real ball in the real park, headless. One line per ride.
 #   godot --headless --fixed-fps 90 --path sketches/core-loop --script res://tools/pit_blast_rides.gd -- [--only=top] [--trace]
+# --hz=N: how many steps a second the game counts, 90 without it. Give --fixed-fps the same number.
+# --plain: nobody cranks. The ball rolls over the block and off its front edge, and the block has to stay.
 # top: on the block when it goes. front: on the bench before the face. far: on the main line, 150 m off.
 
 const Game := preload("res://src/game.gd")
@@ -38,6 +40,13 @@ const STAYS := [
 	["across at 15", 15.0, 28.0, 0.0, 15.0, Vector3(-1, 0, 0)], ["across at 30", 30.0, 28.0, 0.0, 30.0, Vector3(-1, 0, 0)],
 ]
 
+# Nobody cranks: name, x across, z forward at the start, speed, way (x across, z forward)
+const PLAINS := [
+	["over the front edge", 0.0, 0.0, 14.0, Vector3(0, 0, 1)], ["over the front edge", 0.0, 0.0, 30.0, Vector3(0, 0, 1)],
+	["across the block", 26.0, 28.0, 14.0, Vector3(-1, 0, 0)], ["at rest on the block", 0.0, 28.0, 0.0, Vector3(0, 0, 1)],
+]
+const PLAIN_S := 12.0
+
 var game
 var player
 var trace := false
@@ -52,6 +61,8 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			only = arg.trim_prefix("--only=")
+		if arg.begins_with("--hz="):
+			Engine.physics_ticks_per_second = int(arg.trim_prefix("--hz="))
 		trace = trace or arg == "--trace"
 	game = Game.new()
 	game.test_mode = true
@@ -69,6 +80,14 @@ func _run() -> void:
 		for stay: Array in STAYS:
 			for heft: float in [LIGHT, HEAVY]:
 				await _stay(stay, heft)
+		game.free()
+		quit()
+		return
+	if "--plain" in OS.get_cmdline_user_args():
+		_row("nobody cranks          ball   m/s in   slowest in the first 1.5 s   lowest over ground   block whole   health lost   ends at (x, y, z)")
+		for plain: Array in PLAINS:
+			for heft: float in [LIGHT, HEAVY]:
+				await _plain(plain, heft)
 		game.free()
 		quit()
 		return
@@ -196,6 +215,33 @@ func _stay(stay: Array, heft: float) -> void:
 	var at: Vector3 = player.shown_position()
 	_row("%-20s %s %8.1f %12.2f        (%6.1f, %6.1f) %10.1f %8.2f" % [stay[0], "light" if heft == LIGHT else "heavy", slow, inside,
 		at.x, at.z, player.body().linear_velocity.length(), at.y - game.ctx.terrain.height(at.x, at.z)])
+
+
+func _plain(plain: Array, heft: float) -> void:
+	game.flow.enter_stage(STAGE, Vector3.ZERO, false)
+	for i in 30:
+		await physics_frame
+	var blasts: PitBlast = game.world.blasts
+	player.heft_of = func() -> float: return heft
+	player.source.hold = {}
+	var zero := blasts.world_of(FACE, Vector3.ZERO)
+	var from := blasts.world_of(FACE, Vector3(plain[1], 0.0, plain[2]))
+	from.y = maxf(zero.y, game.ctx.terrain.height(from.x, from.z)) + 1.05
+	player.reset_to(from, (blasts.world_of(FACE, plain[4]) - zero) * float(plain[3]))
+	var health: float = game.run.hp
+	var hz := float(Engine.physics_ticks_per_second)
+	var slowest := INF
+	var lowest := INF
+	var whole := true
+	for i in roundi(PLAIN_S * hz):
+		await physics_frame
+		var ball: Vector3 = player.shown_position()
+		if i / hz < 1.5:
+			slowest = minf(slowest, player.body().linear_velocity.length())
+		lowest = minf(lowest, ball.y - game.ctx.terrain.height(ball.x, ball.z))
+		whole = whole and blasts.phase_of(FACE) == PitBlast.Phase.WHOLE
+	_row("%-22s %s %5.0f %18.1f %24.2f %17s %13.1f   %s" % [plain[0], "light" if heft == LIGHT else "heavy", plain[3], slowest, lowest,
+		"yes" if whole else "NO", health - float(game.run.hp), player.shown_position().round()])
 
 
 # Down the conveyor rail to its end at z 60 and on: forward only, or steering at the crank. Hands off once it is cranked.

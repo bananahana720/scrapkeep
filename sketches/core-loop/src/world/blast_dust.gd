@@ -38,11 +38,11 @@ func build(parent: Node3D, place: Transform3D, size: Vector3, waits: PackedFloat
 			Vector3(4.0, _rng.randf_range(8.0, 13.0), _rng.randf_range(0.8, 2.6)), slide - 0.15 + _rng.randf() * 0.85, _rng.randf_range(3.0, 3.9), 0.95, SMOKE)
 	for i in CURTAIN:
 		_puff(Vector3(_rng.randf_range(-half, half), _rng.randf_range(-17.0, -3.0), size.x + _rng.randf_range(-9.0, 5.0)),
-			Vector3(_some(3.0), 0.0, _rng.randf_range(1.0, 7.0)), Vector3(4.5, 11.5, -1.0), slide + 0.05 + _rng.randf() * 0.8, 3.3, 0.9, SMOKE)
+			Vector3(_some(3.0), 0.0, _rng.randf_range(1.0, 7.0)), Vector3(4.5, 11.5, -1.0), slide + 0.05 + _rng.randf() * 0.8, 3.3, 0.7, SMOKE)
 	for k in range(1, waits.size()):
 		for i in SEAM:
 			_puff(Vector3(_rng.randf_range(-half, half), -2.0, size.x * k / waits.size() + _some(2.0)), Vector3(_some(3.0), 0.0, _some(3.0)),
-				Vector3(2.0, 7.5, 1.6), slide + waits[k] + _rng.randf() * 0.4, 2.6, 0.85, JET)
+				Vector3(2.0, 7.5, 1.6), slide + waits[k] + _rng.randf() * 0.4, 2.6, 0.85, SMOKE)
 	_draw(parent, place, size)
 
 

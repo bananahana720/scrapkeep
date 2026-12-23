@@ -40,6 +40,8 @@ const RUN_PUSH := 55.0
 const CRUSH_HARM := 240.0
 ## The red lane on the ground in front stands this long before the first shot, so 2.5 s before the rock moves.
 const MARK_S := 1.5
+## The red stays this near the floor, off the face and the boulders that fall through it.
+const MARK_UP_M := 0.6
 ## The picture runs on this long after the first shot: the dust thins out and the boulders sink in.
 const PICTURE_S := 6.0
 const CRANK_MID := Vector3(0.0, 1.0, 0.0)
@@ -474,6 +476,7 @@ func _mark_ground(f: Face, delta: float) -> void:
 		f.mark = Telegraph.secondary_lane(self, _ctx.terrain, Threat.Type.INSTANT, foot, f.basis.z, RUN_M, f.size.z, MARK_S + SLIDE_AT_S)
 		# The rock's own dust is the blow.
 		f.mark.lands_on_live = false
+		f.mark.keep_low(MARK_UP_M)
 	elif f.mark != null:
 		f.mark.step(delta)
 

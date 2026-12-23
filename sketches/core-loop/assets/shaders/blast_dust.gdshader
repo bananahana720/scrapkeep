@@ -63,7 +63,7 @@ void fragment() {
 	float life = smoothstep(0.0, 0.07, age) * (1.0 - smoothstep(0.4, 1.0, age));
 	vec4 hit = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth_texture, SCREEN_UV).r, 1.0);
 	float behind = puff_view.z - hit.z / hit.w;
-	float soft = smoothstep(0.0, radius * 0.35, behind);
+	float soft = smoothstep(0.0, radius * 0.7, behind);
 	// The ball and the pilot stay clear, and so do the metres in front of the lens.
 	float clear = horde_coverage(puff_view, horde_ball_view) * smoothstep(4.0, 12.0, -puff_view.z);
 	ALBEDO = seen;
