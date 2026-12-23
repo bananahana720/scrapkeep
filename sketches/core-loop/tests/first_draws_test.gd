@@ -31,6 +31,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await _waits_for_the_driver()
 	await _parks_views_until_drawn()
+	_keeps_the_pilot_dark()
 	quit(t.verdict())
 
 
@@ -52,6 +53,11 @@ func _waits_for_the_driver() -> void:
 	driver.post()
 	t.check("it lifts once that compile is done", await _settles(draws, 600))
 	t.check("physics runs again then", await _falls(stone))
+	draws.mark()
+	RenderingServer.frame_post_draw.emit()
+	for i in 200:
+		await process_frame
+	t.check("physics comes back even when nobody asks", await _falls(stone))
 	WorkerThreadPool.wait_for_task_completion(compile)
 	draws.mark()
 	t.check("a new mark starts the wait again", not draws.settled())
@@ -78,6 +84,36 @@ func _settles(draws: FirstDraws, frames: int) -> bool:
 			return true
 		await process_frame
 	return false
+
+
+class Driver extends Node:
+	var title_open := false
+	var marks := 0
+	var done := false
+	func mark() -> void:
+		marks += 1
+	func settled() -> bool:
+		return done
+
+
+# A drawn pilot waits for the driver, and the picture with it. Its card has a portrait to show meanwhile.
+func _keeps_the_pilot_dark() -> void:
+	var preview = load("res://src/ui/class_preview.gd").new(load("res://src/core/class_def.gd").all()[0], Vector2(300, 200), false, true)
+	root.add_child(preview)
+	var view: SubViewport = preview.get_child(0)
+	var driver := Driver.new()
+	for i in 60:
+		preview.prepare_next(driver)
+	t.check("the pilot stands but asks for nothing before the title opens", view.get_child_count() > 1 and driver.marks == 0)
+	driver.title_open = true
+	for i in 5:
+		preview.prepare_next(driver)
+	t.check("it is asked for once and stays dark", driver.marks == 1 and not preview.prepared() and view.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+	driver.done = true
+	preview.prepare_next(driver)
+	t.check("it is drawn once the driver is done", preview.prepared() and view.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
+	driver.free()
+	preview.free()
 
 
 func _parks_views_until_drawn() -> void:

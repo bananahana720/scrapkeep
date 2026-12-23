@@ -2469,7 +2469,7 @@ func _present(card: Control) -> void:
 	if is_instance_valid(_presenting) and _presenting != card:
 		_presenting.retire_preview()
 	_presenting = card
-	card.prepare_preview(_preview_script)
+	card.prepare_preview(_preview_script, game.get("first_draws"))
 
 
 func _prepare_chosen() -> void:

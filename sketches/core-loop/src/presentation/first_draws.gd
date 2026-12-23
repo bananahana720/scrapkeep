@@ -19,6 +19,7 @@ var _freed := {}
 # Pipelines are asked for while a frame is drawn, so a mark counts from the next one.
 var _asked := false
 var _probes: Array[int] = []
+var _leaving := false
 
 
 func _ready() -> void:
@@ -45,6 +46,7 @@ func mark() -> void:
 	_asked = false
 	_freed = {}
 	PhysicsServer3D.set_active(false)
+	set_process(true)
 
 
 # The engine does not say when a pipeline is done. Its queue is first in, first out, so once
@@ -81,13 +83,17 @@ func _collect() -> void:
 
 # A probe can still stand behind a long compile. Leave once it has answered.
 func finish() -> void:
+	_leaving = true
 	PhysicsServer3D.set_active(true)
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	set_process(true)
 
 
 func _process(_delta: float) -> void:
-	if _probes.all(WorkerThreadPool.is_task_completed):
+	# Whoever set the mark may be gone, and physics must not stay off with it.
+	if not _leaving:
+		set_process(not settled())
+	elif _probes.all(WorkerThreadPool.is_task_completed):
 		_collect()
 		queue_free()
 
