@@ -33,6 +33,8 @@ func add(part: GeometryInstance3D) -> void:
 	var twin: GeometryInstance3D = _twins.get(id)
 	if twin == null:
 		twin = MultiMeshInstance3D.new() if part is MultiMeshInstance3D else MeshInstance3D.new()
+		# Not the part's own name: whoever looks for the part must not find its twin.
+		twin.name = "Mirrored%s" % part.name
 		twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(twin)
 		_twins[id] = twin

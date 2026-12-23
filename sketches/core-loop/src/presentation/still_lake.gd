@@ -90,7 +90,8 @@ var _rise := {}
 var _least_px := STANDING_PX
 var _told_quiet := false
 var _skins: Array[ShaderMaterial] = []
-var _rings_changed := false
+# True at first, so the shaders are told once that there are none.
+var _rings_changed := true
 var _standing_wait := 0.0
 var _sheet: MeshInstance3D
 var _shore_task := -1
