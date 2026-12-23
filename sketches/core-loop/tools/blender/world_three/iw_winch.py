@@ -5,8 +5,8 @@ Massive mooring winch drum that holds a Ø22.3 m rope bundle:
     so ground deck sits at Y = -2.0 m (drum center 2 m above deck per parts.md!).
   - Separate nodes: `Bed` (timber & iron bed + brake band + pawl + giant side bull-gear),
     `Drum` (flanged drum + stacked twisted rope turns), `Tooth` (Y = -1.25 m), `Tooth2` (Y = +1.75 m).
-  - Weak-point bands (`Tooth`, `Tooth2`): rust-red worn steel under strain, bright stretched metal
-    near split tension lugs, visibly pulled hex bolts so players read "RAM HERE" from 150 m.
+  - Bands (`Tooth`, `Tooth2`): dark weathered iron, bright stretched metal near split tension lugs,
+    visibly pulled hex bolts.
 
 Variants:
   - iw_winch.glb             : whole, ready to break (nodes Bed, Drum, Tooth, Tooth2)
@@ -35,7 +35,7 @@ C_TIMBER = (0.90, 0.84, 0.72)
 C_TIMBER_DK = (0.68, 0.62, 0.52)
 C_IRON = (0.56, 0.63, 0.72)          # cool slate iron offsets bronze texture warmth
 C_IRON_LT = (0.76, 0.82, 0.88)
-C_RUST_STRAIN = (0.94, 0.28, 0.18)   # unmistakable rust-red weak-point band
+C_WORN = (0.40, 0.405, 0.415)        # dark weathered iron: red and orange mean danger here
 C_STRETCH = (0.96, 0.97, 1.00)       # bright stretched steel lips & pulled bolts
 C_ROPE_A = (0.64, 0.60, 0.56)
 C_ROPE_B = (0.94, 0.88, 0.76)
@@ -167,7 +167,7 @@ def _build_bed(part):
     _ring_band(part, "cast_bronze", 11.25, 11.65, -0.35, 0.56, 20, C_IRON_LT, open_gap=2.2, xf=Matrix.Rotation(math.pi, 4, "Z"))
     part.box("cast_bronze", (1.6, 1.4, 0.72), loc=g(-11.15, -1.42, -3.5), color=C_IRON)
     part.beam("cast_bronze", g(-11.35, -1.5, -3.5), g(-13.1, 2.1, -3.5), 0.34, h=0.42, color=C_IRON_LT)
-    part.beam("cast_bronze", g(-11.30, -0.35, -3.5), g(-12.4, 0.8, -3.5), 0.24, color=C_RUST_STRAIN)
+    part.beam("cast_bronze", g(-11.30, -0.35, -3.5), g(-12.4, 0.8, -3.5), 0.24, color=C_WORN)
 
     # Giant bull-gear, ratchet & pawl on +X side
     gear_x, gear_y, gear_z = 11.6, 0.9, 0.0
@@ -179,7 +179,7 @@ def _build_bed(part):
     part.cyl("cast_bronze", 1.15, 1.15, 1.25, segs=12, loc=g(gear_x + 0.62, gear_y, gear_z),
              rot=(0.0, math.pi * 0.5, 0.0), color=C_IRON_LT)
     # Gear rim + 24 bold teeth
-    _ring_band(part, "cast_bronze", 2.05, 2.95, 0.0, 0.62, 24, C_RUST_STRAIN, xf=gear_xf)
+    _ring_band(part, "cast_bronze", 2.05, 2.95, 0.0, 0.62, 24, C_WORN, xf=gear_xf)
     for ti in range(24):
         a = ti * (math.tau / 24.0)
         tx, ty = math.cos(a) * 3.18, math.sin(a) * 3.18
@@ -190,7 +190,7 @@ def _build_bed(part):
         part.paint([part.bm.faces.new([vmap[v] for v in f.verts]) for f in sub.faces], "cast_bronze", C_STRETCH if ti % 4 == 0 else C_IRON_LT)
         sub.free()
     # Curved half-shroud steel guard hood over top of bull-gear (crisp circular arc, NO flared ends!)
-    _ring_band(part, "cast_bronze", 3.56, 3.80, 0.0, 0.96, 18, C_RUST_STRAIN, open_gap=math.pi * 1.05,
+    _ring_band(part, "cast_bronze", 3.56, 3.80, 0.0, 0.96, 18, C_WORN, open_gap=math.pi * 1.05,
                xf=gear_xf @ Matrix.Rotation(math.pi * 0.5, 4, "Z"), flare_ends=False)
     # Ratchet pawl bar anchored to bed engaging gear teeth
     part.beam("cast_bronze", g(gear_x + 0.2, -1.3, 3.8), g(gear_x + 0.0, 0.35, 3.15), 0.32, h=0.28, color=C_IRON_LT)
@@ -258,7 +258,7 @@ def _build_tooth_band(part, y_c, broken=False, tip_deg=0.0):
     tip_xf = Matrix.Rotation(math.radians(tip_deg), 4, "X")
     # Rotate broken open gap toward front (-Z) so snapped state reads instantly!
     band_xf = tip_xf @ (Matrix.Rotation(math.pi * 0.5, 4, "Z") if broken else Matrix.Identity(4))
-    _ring_band(part, "cast_bronze", 11.02, 11.58, y_c, 0.58, 28, C_RUST_STRAIN,
+    _ring_band(part, "cast_bronze", 11.02, 11.58, y_c, 0.58, 28, C_WORN,
                open_gap=1.15 if broken else 0.0,
                stretch_col=C_STRETCH,
                bolt_count=12 if not broken else 8,
