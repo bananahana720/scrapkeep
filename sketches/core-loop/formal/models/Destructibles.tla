@@ -200,7 +200,7 @@ Collect ==
   /\ last' = "Collect" /\ freed' = {}
   /\ UNCHANGED <<heft, intact, collider, paid, scrapPaid, cogsPaid, consPaid, ball, ran, stage, tries, overTier>>
 
-\* flow.gd retry_stage (a held R in a storeless flow, or the death screen's stage replay): run.restore(), then
+\* flow.gd retry_stage (a storeless flow, or the death screen's stage replay): run.restore(), then
 \* stage_entered(stage, true), whose handlers rebuild the pieces (world.gd _host_destructibles -> build -> teardown
 \* zeroes the meter) and lay the scrap field out again (build.gd scrap.lay_out -> clear(), combat._clear_consumables_runtime).
 RetryStage ==

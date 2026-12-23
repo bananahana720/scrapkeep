@@ -211,6 +211,11 @@ func step(delta: float) -> void:
 	set_progress(TelegraphRecord.phase_progress(age, warn_seconds))
 
 
+# How much of the warning has run, 1 at the hit. A Hazard answers the same question.
+func warn_fraction() -> float:
+	return progress
+
+
 func timing_progress() -> float:
 	return clampf(progress, 0.0, 1.0)
 
