@@ -81,18 +81,21 @@ func _run() -> void:
 	_combat.heft_override = 1.0
 	_clear_field()
 	await _sim(0.2)
-	await _rebound_through()
+	await _rebound_through("plated_brute", true)
+	await _rebound_through("lobber", false)
 	await _stomp_through()
 	print("harpoon_rebound_cut_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
 	quit(1 if _failures > 0 else 0)
 
 
-func _rebound_through() -> void:
+# A heavy machine in the haul's way sends the ball back, so the line lets go. A light one gives way
+# and the haul goes on, though whatever hangs on a rebound is still paid.
+func _rebound_through(kind: String, cuts: bool) -> void:
 	_pilot("sable")
 	_combat.heft_override = 1.0
 	var a := _spawn("chaser", _point(0, -26, 1.5))
-	var b := _spawn("lobber", _point(0, -12, 1.5))
+	var b := _spawn(kind, _point(0, -12, 1.5))
 	b.hp = 1000000.0
 	b.max_hp = 1000000.0
 	await _sim(0.4)
@@ -117,7 +120,8 @@ func _rebound_through() -> void:
 			break
 	_source.hold = {}
 	_game.events.enemy_rebounded.disconnect(tally)
-	_check("rebound lets go of the haul", smash_seen and rebounds[0] >= 1 and not hooked_after_first[0] and rebounds[0] <= 2,
+	_check("rebound off a %s lets go of the haul" % kind if cuts else "a %s in the way gives and the haul goes on" % kind,
+		smash_seen and rebounds[0] >= 1 and hooked_after_first[0] != cuts and rebounds[0] <= 2,
 		"haul committed %s; rebounds off B %d; line still hooked in SMASH right after the first rebound %s; charges now %s" % [smash_seen, rebounds[0], hooked_after_first[0], _player.abilities.slot("movement").charges if _player.abilities.slot("movement") != null else "?"])
 	for e in [a, b]:
 		if is_instance_valid(e):
