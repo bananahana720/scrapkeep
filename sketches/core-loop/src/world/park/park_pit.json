@@ -180,7 +180,7 @@
   {"id": "dust_devils", "kind": "dust_squall", "trigger": {"on": "clock_tier", "value": 2}, "lead_s": 6, "live_s": 30, "gap_s": 90, "fog": {"density": 0.006, "color": "#c9a36b"}, "sky": "dust", "sound": "dust_hiss", "event_odds": {"bench3_drill_barge": 1.5}, "handling": "none"}
  ],
  "activity_rows": [
-  {"id": "cache_lip", "activity": "cracked_cache", "site": "pit", "at": [-235, -245], "pack": [], "pay": {"rarities": ["rare"]}},
+  {"id": "cache_lip", "activity": "cracked_cache", "site": "pit", "at": [-340, 178], "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "switchback_camp_site", "activity": "enemy_camp", "site": "switchback_camp", "at": [180, -160], "pack": ["burrower", "burrower", "drill_crew"], "pay": {"named": "rivet_plating"}},
   {"id": "bench3_altar", "activity": "ambush_altar", "site": "pit", "at": [-205, -20], "pack": ["drill_crew", "lamp_swarm", "drill_crew"], "pay": {"rarities": ["common", "rare"]}},
   {"id": "moab_rim_relay", "activity": "hold_the_relay", "site": "pit", "at": [130, -240], "pack": [], "pay": {"rarities": ["common", "rare"]}},
