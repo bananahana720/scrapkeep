@@ -7,6 +7,7 @@ const HookRacks := preload("res://src/build/hook_racks.gd")
 const Relics := preload("res://src/build/relics.gd")
 const RelicShapes := preload("res://src/build/relic_shapes.gd")
 const PartShapes := preload("res://src/build/part_shapes.gd")
+const Parts := preload("res://src/build/parts.gd")
 const Util := preload("res://tools/alpha_gate/probe_util.gd")
 
 # Rolls the ball through one hook at 60, 90 and 120 Hz and prints one measured row per case: the speed in the last
@@ -322,7 +323,9 @@ func _judge_shapes() -> void:
 			gifts[id] = true
 	var plain: Array = gifts.keys().filter(func(id: String) -> bool: return not PartShapes.has(id))
 	_report("every piece a gift rack can hold has a shape of its own", gifts.size() > 10 and plain.is_empty(), "%d pieces, without: %s" % [gifts.size(), plain])
-	var dull: Array = PartShapes.OWN.keys().filter(func(id: String) -> bool: return _glows(_racks.hung_mesh(id)) or _racks.hung_mesh(id).get_surface_count() > 4)
+	var lost: Array = PartShapes.ShopShapes.OWN.keys().filter(func(id: String) -> bool: return not Parts.has(id) or PartShapes.OWN.has(id))
+	_report("every shop shape belongs to a part, and to one list only", lost.is_empty(), str(lost))
+	var dull: Array = PartShapes.ids().filter(func(id: String) -> bool: return _glows(_racks.hung_mesh(id)) or _racks.hung_mesh(id).get_surface_count() > 4)
 	_report("none of them glows, and each is drawn in four strokes at most", dull.is_empty(), str(dull))
 	for id: String in RelicShapes.SHAPES:
 		_racks.clear()

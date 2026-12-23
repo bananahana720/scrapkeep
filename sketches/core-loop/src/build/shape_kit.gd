@@ -52,6 +52,40 @@ static func box(piece: Node3D, size: Vector3, at: Vector3, mat: Material, roll :
 	return bit
 
 
+# A flat plate cut to an outline, the same from both sides.
+static func slab(piece: Node3D, outline: PackedVector2Array, deep: float, at: Vector3, mat: Material, roll := 0.0) -> MeshInstance3D:
+	var skin := SurfaceTool.new()
+	skin.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var line := outline.duplicate()
+	if not Geometry2D.is_polygon_clockwise(line):
+		line.reverse()
+	var faces := Geometry2D.triangulate_polygon(line)
+	for side: float in [1.0, -1.0]:
+		for i in range(0, faces.size(), 3):
+			var three := [line[faces[i]], line[faces[i + 1]], line[faces[i + 2]]]
+			if Geometry2D.is_polygon_clockwise(PackedVector2Array(three)) != (side > 0.0):
+				three.reverse()
+			for dot: Vector2 in three:
+				_dot(skin, Vector3(dot.x, dot.y, side * deep * 0.5), Vector3.BACK * side, dot)
+	for i in line.size():
+		var from := line[i]
+		var to := line[(i + 1) % line.size()]
+		var out := (to - from).orthogonal().normalized()
+		var edge := Vector3(-out.x, -out.y, 0.0)
+		for dot: Array in [[from, 1.0], [from, -1.0], [to, 1.0], [to, 1.0], [from, -1.0], [to, -1.0]]:
+			_dot(skin, Vector3(dot[0].x, dot[0].y, dot[1] * deep * 0.5), edge, dot[0] + Vector2.ONE * dot[1] * deep * 0.5)
+	skin.generate_tangents()
+	var bit := _add(piece, skin.commit(), at, mat)
+	bit.rotation.z = roll
+	return bit
+
+
+static func _dot(skin: SurfaceTool, at: Vector3, normal: Vector3, uv: Vector2) -> void:
+	skin.set_normal(normal)
+	skin.set_uv(uv * 0.25)
+	skin.add_vertex(at)
+
+
 # A ring that faces the coming ball.
 static func ring(piece: Node3D, radius: float, thick: float, at: Vector3, mat: Material) -> MeshInstance3D:
 	var mesh := TorusMesh.new()

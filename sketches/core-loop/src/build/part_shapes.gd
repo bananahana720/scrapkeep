@@ -5,6 +5,7 @@ extends RefCounted
 
 const Kit := preload("res://src/build/shape_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
+const ShopShapes := preload("res://src/build/shop_shapes.gd")
 
 # The piece's own colour. The shape alone must do without it.
 const OWN := {
@@ -17,7 +18,15 @@ const TEETH := 8
 
 
 static func has(id: String) -> bool:
-	return OWN.has(id)
+	return OWN.has(id) or ShopShapes.OWN.has(id)
+
+
+static func ids() -> Array:
+	return OWN.keys() + ShopShapes.OWN.keys()
+
+
+static func colour(id: String) -> Color:
+	return OWN[id] if OWN.has(id) else ShopShapes.OWN[id]
 
 
 static func build(id: String, own: Material, brass: Material, cream: Material, dark: Material) -> MeshInstance3D:
@@ -111,4 +120,6 @@ static func build(id: String, own: Material, brass: Material, cream: Material, d
 			for side: float in [-1.0, 1.0]:
 				Kit.rod(piece, Vector3.ZERO, Vector3(0.0, side * 2.0, 0.0), 1.6, 0.02, own, 4)
 			Kit.tin(piece, 1.68, 1.68, 0.3, Vector3.ZERO, brass, 4)
+	if ShopShapes.OWN.has(id):
+		ShopShapes.add(piece, id, own, brass, cream, dark)
 	return Kit.weld(piece)

@@ -566,7 +566,7 @@ func _shape_of(id: String) -> Mesh:
 
 func hung_mesh(id: String) -> Mesh:
 	if not _hung.has(id):
-		var piece := PartShapes.build(id, Palette.solid(PartShapes.OWN[id]), _metal(_gold, 1.0, 0.0), _worn, _metal(_dull, 1.0, 0.0))
+		var piece := PartShapes.build(id, Palette.solid(PartShapes.colour(id)), _metal(_gold, 1.0, 0.0), _worn, _metal(_dull, 1.0, 0.0))
 		_hung[id] = piece.mesh
 		piece.free()
 	return _hung[id]
