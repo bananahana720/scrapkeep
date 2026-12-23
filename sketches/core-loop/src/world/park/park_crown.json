@@ -2,6 +2,7 @@
  "schema": "scrapkeep-park/1",
  "map": "park_crown",
  "size_m": 1600,
+ "far_rooms": false,
  "air": {"sail": false, "net_y": 18.0, "throw_up": 98.0, "throw_out": 26.0},
  "time_of_day": "dusk",
  "spawn": {
