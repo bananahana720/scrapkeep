@@ -3,7 +3,7 @@ extends SceneTree
 # How often do the two blows of the Islands' Warden meet a ball that does nothing, one that weaves, and one that
 # brakes, jumps, boosts or turns away? Real balls on the real bowl, the fight's own marks.
 #   godot --headless --audio-driver Dummy --fixed-fps 90 --path sketches/core-loop --script res://tools/isle_attack_dodges.gd
-# DODGE lines: hit / tried for each blow, speed and answer. BLOW lines (alone with -- --blows): what a
+# DODGE lines: hit / tried for each blow, speed and answer, and how far the ball was from where the blow was aimed. BLOW lines (alone with -- --blows): what a
 # blow does to a rolling ball.
 const Tuning := preload("res://src/movement/tuning.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -58,7 +58,7 @@ func _run() -> void:
 	for blow in ["whip1", "whip2", "whip3", "ballast"]:
 		for speed: float in SPEEDS:
 			for answer: String in ANSWERS:
-				tally["%s at %d, %s" % [blow, speed, answer]] = [0, 0]
+				tally["%s at %d, %s" % [blow, speed, answer]] = [0, 0, 0.0, 0]
 				for k in PLACES:
 					jobs.append({"blow": blow, "speed": speed, "answer": answer, "k": k})
 	var trials: Array[Dictionary] = []
@@ -83,7 +83,7 @@ func _run() -> void:
 			else:
 				trials[i] = _start(player)
 	for key: String in tally:
-		print("DODGE %s: %d / %d" % [key, tally[key][0], tally[key][1]])
+		print("DODGE %s: %d / %d, %.1f m from the spot, %d boosts" % [key, tally[key][0], tally[key][1], tally[key][2] / tally[key][1], tally[key][3]])
 	quit()
 
 
@@ -153,6 +153,10 @@ func _start(player) -> Dictionary:
 	return {"player": player, "job": job, "way": way, "tick": 0, "mark": null, "aimed": 0, "warn": 0.0}
 
 
+func _note_boost(_dir: Vector3, key: String) -> void:
+	tally[key][3] += 1
+
+
 func _step(trial: Dictionary) -> bool:
 	trial.tick += 1
 	var player = trial.player
@@ -176,6 +180,8 @@ func _step(trial: Dictionary) -> bool:
 		trial.mark = Islands.ballast_mark(_world, terrain, at, v) if ballast else Islands.whip_mark(_world, terrain, String(job.blow).right(1).to_int() - 1, at, v)
 		trial.warn = Islands.BALLAST_WARN if ballast else Islands.PLUCK_WARN
 		trial.aimed = trial.tick
+		trial.spot = at + v.slide(Vector3.UP) * trial.warn
+		player.events.boosted.connect(_note_boost.bind("%s at %d, %s" % [job.blow, job.speed, job.answer]), CONNECT_ONE_SHOT)
 		return false
 	var since := float(trial.tick - trial.aimed) / HZ
 	if since >= REACT_S and since - REACT_S < 1.5 / HZ:
@@ -194,5 +200,9 @@ func _step(trial: Dictionary) -> bool:
 	var row: Array = tally["%s at %d, %s" % [job.blow, job.speed, job.answer]]
 	row[0] += int(trial.mark.contains(player.shown_position()))
 	row[1] += 1
+	row[2] += (player.shown_position() - trial.spot).slide(Vector3.UP).length()
+	for wired: Dictionary in player.events.boosted.get_connections():
+		if wired.callable.get_method() == &"_note_boost":
+			player.events.boosted.disconnect(wired.callable)
 	trial.mark.queue_free()
 	return true

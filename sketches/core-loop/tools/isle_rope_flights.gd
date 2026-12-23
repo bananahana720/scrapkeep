@@ -5,6 +5,7 @@ extends SceneTree
 #   godot --headless --audio-driver Dummy --fixed-fps 90 --path sketches/core-loop --script res://tools/isle_rope_flights.gd \
 #     -- --out=/abs/flights.json --count=20
 # --only=kite,tram flies just those ways.
+# With --steer the pilot answers the mark: once a rope is marked, they look at it and hold W with the sail.
 # With --road in place of those two it rolls a ball over the road out instead, at both ends of where its crest may lie.
 # With --edges it rolls badly aimed balls at the edges of that road and over the stones round the tip, W held.
 # Real Jolt contacts, the real sail, drag and net, no enemies and no rescue.
@@ -35,6 +36,7 @@ const RIDES := {
 	"west_to_1": [Vector3(-61.25, 84, 298), Vector3(-44, 92, 325), 30.0],
 	"west_to_3": [Vector3(-155, 74, 345), Vector3(-134, 86, 384), 30.0]}
 const LATE_MOST := 0.6
+const REACT_S := 0.4
 const SIDE_MOST := 3.0
 const TURN_MOST := 5.0
 const FLIGHT_S := 14.0
@@ -53,6 +55,7 @@ var only := PackedStringArray()
 var jobs: Array[Dictionary] = []
 var done: Array[Dictionary] = []
 var fight := Fight.new()
+var steer := "--steer" in OS.get_cmdline_user_args()
 
 
 func _initialize() -> void:
@@ -337,7 +340,7 @@ func _start(player: PlayerBall) -> Dictionary:
 	player.drive_basis = Basis.looking_at(job.look)
 	return {"player": player, "job": job, "fight": Fight.new(), "ticks": 0, "thrown": -1, "down": 0,
 		"net": CatchNet.made_for(terrain.map(), tuning.f("gravity"), terrain.heights, tuning.f("cruise")),
-		"row": {"way": job.way, "speed": job.speed, "path": [], "thrown": -1, "rope": -1, "met_s": 0.0, "called": -1}}
+		"row": {"way": job.way, "speed": job.speed, "path": [], "thrown": -1, "rope": -1, "met_s": 0.0, "called": -1}, "marked_s": 0.0}
 
 
 func _over(trial: Dictionary) -> bool:
@@ -352,7 +355,12 @@ func _over(trial: Dictionary) -> bool:
 		trial.row.rope = fight.rope_at(terrain, p)
 		trial.row.met_s = snappedf(now, 0.01)
 		# Would the fight's mark send this flight to a rope?
-		trial.row.called = maxi(trial.row.called, trial.fight.rope_called(p, v))
+		var marked: int = trial.fight.rope_called(p, v)
+		trial.row.called = maxi(trial.row.called, marked)
+		trial.marked_s = trial.marked_s + 1.0 / HZ if marked >= 0 else 0.0
+		if steer and trial.marked_s >= REACT_S:
+			player.drive_basis = Basis.looking_at((Fight.slice_at(marked, p.y) - p).slide(Vector3.UP).normalized())
+			player.source.hold = {"jump_held": true, "move": Vector2(0, 1)}
 	var push: Vector3 = trial.net.step(1.0 / HZ, p, v, -player.drive_basis.z, player.kit.gliding)
 	if push != Vector3.ZERO:
 		player.add_external_accel(push)
