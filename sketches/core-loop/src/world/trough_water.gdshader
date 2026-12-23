@@ -5,6 +5,7 @@ render_mode cull_disabled, depth_draw_always;
 #include "res://src/world/trough_bow.gdshaderinc"
 #define WATER_SEES
 #include "res://assets/shaders/water_body.gdshaderinc"
+#include "res://assets/shaders/water_surge.gdshaderinc"
 
 // Round the ball and the eye behind it the water stays this shallow, so the rider looks over it and never through it.
 const float NEAR_DEEP_M = 0.9;
@@ -47,6 +48,9 @@ const float STANDING_HIGH_M = 0.24;
 // How high the long and the short lumps of its head are, against the waves behind it.
 const float HEAP = 1.5;
 const float LUMP = 1.3;
+// At its front it rolls over itself: a lip of foam, this long, whose lumps stand this high.
+const float LIP_LONG_M = 5.0;
+const float LIP_HIGH_M = 0.9;
 
 varying float back_m;
 varying vec2 at_m;
@@ -90,6 +94,8 @@ void vertex() {
 	vec2 over = vec2(UV.x - TIME * HEAD_MPS, UV.y * half_m);
 	float chop = water_lift(run * vec2(0.8, 1.0), 5.0, 3.0) + water_standing(vec2(UV.x, run.y), STANDING_M, STANDING_HIGH_M).x;
 	chop += (water_lift(over, 5.0, 3.0) * HEAP + water_lift(over.yx + 3.0, 2.2, 2.0) * LUMP) * rough_head;
+	float rolls = smoothstep(-0.5, 1.2, back_m) * (1.0 - smoothstep(LIP_LONG_M * 0.5, LIP_LONG_M * 1.6, back_m));
+	chop += (surge_lumps(back_m, UV.y * half_m, TIME, 4.5) - 0.3) * LIP_HIGH_M * rolls;
 	half_m += (textureLod(water_waves, vec2(run.x * 0.045, sign(UV.y) * 0.31), 3.0).b - 0.5) * 2.2 * body;
 	float edge = 1.0 - UV.y * UV.y * 0.35;
 	float across = UV.y * half_m;
@@ -149,14 +155,20 @@ void fragment() {
 	// White on the tops, coarse and thick at the head and sparse behind it, and torn where the water beats on the boards.
 	float drift = texture(water_waves, run / vec2(71.0, 23.0)).b;
 	float head = 1.0 - smoothstep(4.0, 40.0, torn);
-	float cover = mix(0.03, 0.20, smoothstep(0.42, 0.70, drift)) + 0.62 * top;
-	cover += 0.85 * (1.0 - smoothstep(0.25, 1.7, to_edge + (drift - 0.5) * 2.2));
+	// Behind the head it runs dark and open, with foam drawn out into long strings along the current. Round blots of
+	// foam would read as dry earth wherever the sun does not reach.
+	float strings = texture(water_foam, run / vec2(90.0, 9.0)).r * 0.6 + texture(water_foam, run / vec2(38.0, 4.0) + 0.37).b * 0.4;
+	float cover = max(0.14 * smoothstep(0.42, 0.70, drift) + 0.30 * top, 0.66 * smoothstep(0.46, 0.86, strings));
+	cover += 0.75 * (1.0 - smoothstep(0.10, 0.9, to_edge + (drift - 0.5) * 1.4));
 	// The head is dark and wet inside. Its white is what tears off along the top.
 	float rim = smoothstep(0.72, 1.02, up_share + ragged * 0.35) * smoothstep(-2.0, 1.0, back_m) * (1.0 - smoothstep(7.0, 16.0, back_m)) * (1.0 - clear);
 	cover = mix(cover, 0.20 + 0.42 * top, head) + 0.55 * rim + loose * 0.4;
 	// Its front stands over the boards like a wall, and under the lip there is no light and no foam.
 	float under = (1.0 - smoothstep(0.45, 1.0, up_share + ragged * 0.3)) * smoothstep(-1.0, 0.5, back_m) * (1.0 - smoothstep(4.0, 11.0, back_m)) * (1.0 - clear);
 	cover *= 1.0 - 0.85 * under;
+	float lumps_here = surge_lumps(back_m, at_m.y, TIME, 3.0);
+	float lip = smoothstep(-2.0, 0.0, torn) * (1.0 - smoothstep(LIP_LONG_M * 0.35, LIP_LONG_M, torn + (lumps_here - 0.5) * 2.0));
+	cover = max(cover, lip * (0.62 + 0.36 * lumps_here));
 
 	vec3 ball = VERTEX - (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	float way = slip_mps < 0.0 ? -1.0 : 1.0;
@@ -164,18 +176,23 @@ void fragment() {
 	vec3 wake = water_wake(vec2(dot(ball, way_along) * way, dot(ball, way_side)), 5.0 + abs(slip_mps), strength, 0.0, texture(water_foam, run / vec2(7.0, 4.0) + 0.21).r - 0.5);
 	cover += wake.x * 0.75;
 
-	WaterRun w = water_run(at_m, TIME * FLOW_MPS, 1.7);
+	WaterRun w = water_run(at_m, TIME * FLOW_MPS, 3.4);
 	w.lean = (swell.xy + vec2(stands.y, 0.0) + lumps * rough_head * 0.7) * body;
 	w.lean.y -= 0.7 * at_m.y / max(half_at * half_at, 1.0) * deep_at;
 	w.lean += wake.yz * vec2(way, 1.0);
+	// Along the boards it climbs a finger's breadth, and that wet rim catches the sky.
+	w.lean.y += sign(at_m.y) * 0.8 * (1.0 - smoothstep(0.05, 0.6, to_edge)) * body;
+	// Between the foam it is smooth, so at a flat angle the sky lies in it, also in the shade.
+	w.chop = mix(0.38, 1.0, head);
 	w.cover = cover * mix(1.0, 0.75, clear * (1.0 - head) * (1.0 - min(wake.x, 1.0)));
 	w.stirred = 1.0;
 	w.crest = smoothstep(-0.30, 0.50, high_m) * (1.0 - under);
 	w.coarse = 1.0 - smoothstep(8.0, 34.0, torn);
-	w.gloss = 0.5;
+	w.airy = 0.55;
+	w.gloss = 1.0;
 	w.swallows = 2.6;
 	WaterFace f = water_face(w, mat3(way_along, way_side, way_up), VERTEX, VIEW, SCREEN_UV, FRAGCOORD.xy, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
-	ALBEDO = f.albedo;
+	ALBEDO = f.albedo * mix(1.0, mix(0.60, 1.10, lumps_here), lip);
 	EMISSION = f.emission;
 	NORMAL = f.normal;
 	RADIANCE = f.mirror;

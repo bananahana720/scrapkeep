@@ -139,6 +139,7 @@ struct WaterRun {
 	float stirred;    // 0 its own colour, 1 the mud of a flood
 	float crest;      // in a flood, 0 the trough of a wave and 1 its top
 	float coarse;     // 0 foam in shreds, 1 in the big torn pieces a breaking wave throws
+	float airy;       // 0 the thin foam of a flood is mostly silt, 1 it is as white as a river's
 	float gloss;      // 1 mirrors all it can, 0.5 so broken up that little of the sky holds together in it
 	float swallows;   // 1 silty, 0.2 clear
 	float pixel;      // metres in a pixel
@@ -168,6 +169,7 @@ WaterRun water_run(vec2 at, float travel, float stretch) {
 	w.stirred = 0.0;
 	w.crest = 0.5;
 	w.coarse = 0.0;
+	w.airy = 0.0;
 	w.gloss = 1.0;
 	w.swallows = 1.0;
 	w.pixel = max(length(dFdx(at)), length(dFdy(at)));
@@ -223,7 +225,7 @@ WaterFace water_face(WaterRun w, mat3 frame, vec3 vertex, vec3 view, vec2 screen
 	float dither = fract(52.98 * fract(dot(pixel_at, vec2(0.0671, 0.00584))));
 	vec4 hit = f.white < 0.9 ? water_mirror(vertex, sky, projection, dither) : vec4(0.0);
 
-	vec3 foam = mix(CREAM * 0.72, SCUM, clamp(w.stirred, 0.0, 1.0) * (1.0 - far * 0.5));
+	vec3 foam = mix(CREAM * 0.72, SCUM, clamp(w.stirred, 0.0, 1.0) * (1.0 - far * 0.5) * (1.0 - w.airy));
 	foam = mix(foam, CREAM, thick) * mix(0.86, 1.08, froth);
 	f.albedo = mix(silt * (1.0 - through) * (1.0 - mirror), foam, f.white);
 	f.emission = bottom * through * (1.0 - mirror) * (1.0 - f.white);
