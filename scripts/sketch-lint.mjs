@@ -293,8 +293,22 @@ export const LIGHT_OWNERS = {
     owner:
       "the Dig's LampPool under its stage geometry root, kept across stage changes; Night Shift's NightLights under the stage roots' parent, session-lived and darkened when the day returns",
   },
+  "src/presentation/brindle_at_work.gd": {
+    sites: 1,
+    owner:
+      "BrindleAtWork under presentation, session-lived; one lantern, hidden when he leaves a stage",
+  },
+  "src/presentation/daylight.gd": {
+    sites: 1,
+    owner:
+      "daylight lamps under the session-lived Presentation node, hidden when the stage's roof goes",
+  },
+  "src/presentation/window_lamps.gd": {
+    sites: 1,
+    owner: "presentation's WindowLamps, session-lived; a room only aims them and lets go",
+  },
   "src/presentation/title_stage.gd": {
-    sites: 3,
+    sites: 2,
     owner: "presentation's title stage, session-lived",
   },
   "src/ui/class_preview.gd": {
@@ -331,9 +345,13 @@ export const LIGHT_OWNERS = {
     owner: "landmark under its stage geometry root, kept across stage changes",
   },
   "src/world/terrain.gd": { sites: 1, owner: "the world sun, session-lived" },
-  "src/world/camp_hub.gd": {
+  "src/world/camp_lamps.gd": {
     sites: 2,
-    owner: "the camp hub's root under the game node, session-lived and hidden outside the walk",
+    owner: "Camp's places under the camp hub's root, session-lived and hidden outside the walk",
+  },
+  "src/presentation/title_view.gd": {
+    sites: 1,
+    owner: "the sun over the title's view of Camp, in the title stage's own world, session-lived",
   },
   "src/presentation/arena_bowl_lighting.gd": {
     sites: 1,
@@ -344,6 +362,11 @@ export const LIGHT_OWNERS = {
     sites: 4,
     owner:
       "WakingLightPool under ctx.root, session-lived; lent to the arena and floors, darkened and returned before exit or drop",
+  },
+  "src/presentation/park_scenes.gd": {
+    sites: 1,
+    owner:
+      "session-lived SceneLampPool under park_props; darkened and hidden on reset, never freed with a stage-freed scene node",
   },
 };
 
@@ -2373,6 +2396,9 @@ const velocitySites = new Map(
     "src/movement/player_ball.gd:_on_enemy_touched": [
       "Stomp rebounds from contact",
       "Bowl restores pre-contact momentum",
+    ],
+    "src/movement/player_ball.gd:roll_through": [
+      "A body that gives way restores pre-contact momentum",
     ],
     "src/movement/player_ball.gd:_rebound": ["Heavy contact rebounds"],
     "src/movement/player_ball.gd:_step_kest_wall_kick": ["Player wall kick"],

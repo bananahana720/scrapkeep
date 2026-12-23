@@ -145,6 +145,9 @@ func _run() -> void:
 	_t.check("HUD on restores camp hints", _screens.camp_page().visible and line_card.visible, "")
 	_t.check("a dry line card shows on entering the walk", line_card != null and line_card.get_child_count() > 0
 		and line_card.get_child(0).text.length() > 10 and line_card.mouse_filter == Control.MOUSE_FILTER_IGNORE, str(line_card))
+	var line_box := (line_card as Control).get_global_rect()
+	var keys_box := (_screens.camp_page().find_child("WalkKeys", true, false).get_parent() as Control).get_global_rect()
+	_t.check("the line stands clear of the key strip", keys_box.size.x > 100.0 and not line_box.grow(6.0).intersects(keys_box), "%s, %s" % [line_box, keys_box])
 	_t.eq("the flow stays on the title", flow.state_name(), "title")
 	_t.check("the run is not in play", not flow.in_play(), "")
 	_t.check("the ball is unfrozen", not player.frozen(), "")
@@ -165,7 +168,7 @@ func _run() -> void:
 	_t.check("every place stands", missing.is_empty(), str(missing))
 	_t.check("each solid place has a world collider", not _hub.piece("camp_launch_gate").find_children("*", "CollisionShape3D", true, false).is_empty()
 		and not _hub.piece("camp_lockers").find_children("*", "CollisionShape3D", true, false).is_empty(), "")
-	_t.check("the lamps stay inside the budget of six", _hub.light_count > 0 and _hub.light_count <= 6, str(_hub.light_count))
+	_t.check("the lamps stay inside the budget of six", _hub.lamps.lights.size() > 0 and _hub.lamps.lights.size() <= 6, str(_hub.lamps.lights.size()))
 	# The small machine's ball lies on the ground, not over it or in it.
 	var toy: Node3D = _hub.piece("camp_toy_ball")
 	var foot := INF

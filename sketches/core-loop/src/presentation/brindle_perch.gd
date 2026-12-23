@@ -23,7 +23,7 @@ var _reach := 0.0
 var _time := 0.0
 var _warn := 0.0
 var _arena
-var _lamp := Palette.unshaded(Palette.AMBER)
+var _lamp := Palette.unshaded(Palette.BRASS)
 
 
 func build(arena, ship: Node3D, iron: Material) -> void:
@@ -99,4 +99,3 @@ func travel(ball: Vector3, camera: Camera3D, delta: float) -> void:
 	_started = true
 	_crane.rig(self)
 	_man.signal_order(_warn, _side)
-	_lamp.albedo_color = Palette.HAZARD if _warn > 0.0 else Palette.BRASS

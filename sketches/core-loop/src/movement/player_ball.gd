@@ -1166,6 +1166,11 @@ func harpoon_landing() -> bool:
 	return _harpoon_landing
 
 
+## What the ball was slamming through gave way, so the slam is used up and the level speed stays.
+func spend_slam() -> void:
+	Augments.spend_slam(kit)
+
+
 func slam_key_busy() -> bool:
 	return kit.hooked or kit.mounted or _ctrl_claimed or kit.brake_from_ground
 
@@ -2091,6 +2096,15 @@ func resolving_contact(enemy: Node3D, kind: String) -> bool:
 # Does the ball meet this body now? The solver's own contacts, or the strike it is resolving.
 func touches(other: Node3D) -> bool:
 	return _rigid.touching(other) or (is_instance_valid(other) and _strike_target == other)
+
+
+# A body that gives way costs the ball nothing: it rolls on through at the speed it came in with.
+func roll_through(body: PhysicsBody3D) -> void:
+	var before := pre_contact_velocity()
+	exceptions.hold(body)
+	exceptions.release(body)
+	if before.slide(Vector3.UP).length() > planar_velocity().length() + 0.5:
+		set_velocity_now(before)
 
 
 func contact_speed_for(enemy: Node3D, kind: String) -> float:

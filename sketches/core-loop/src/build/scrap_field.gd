@@ -112,6 +112,8 @@ const COG_LINE_SIDE := 1.5
 const COG_RING := 1.8
 var cog_values: Array[int] = []
 var _panels := {}
+var _laid := {}
+var _laid_gone: Array[String] = []
 var _panel_stacks := {}
 var panel_takes: Array[Dictionary] = []
 var _panel_mesh: Mesh
@@ -458,6 +460,69 @@ func lay_trail(terrain, trail: Dictionary) -> void:
 		_trail[_add(spot + Vector3.UP * TRAIL_OVER_GROUND)] = true
 	_batch_depth -= 1
 	_sync_multimeshes()
+
+
+# Names what the stage laid out, each piece by the spot it lies on, and takes away what was picked up before.
+func note_laid(gone: Array) -> void:
+	_laid.clear()
+	_laid_gone.clear()
+	var before := {}
+	for spot in gone:
+		before[String(spot)] = true
+	_batch_depth += 1
+	for item in _items.duplicate():
+		var spot := "%d_%d" % [roundi(item.position.x * 10.0), roundi(item.position.z * 10.0)]
+		_laid[item] = spot
+		if before.has(spot):
+			_forget(item)
+			_spatial_remove(item)
+			_items_remove(item)
+			if item is PickupItem:
+				_bucket_remove(item)
+			_recycle(item)
+	_batch_depth -= 1
+	_sync_multimeshes()
+
+
+# The spots of the laid pieces that are gone.
+func laid_gone() -> Array:
+	return _laid_gone.duplicate()
+
+
+# What fell and was not picked up: scrap and cogs with their amount, plates with their name. A spill that fades by itself
+# is not among it, nor what the stage lays out again.
+func lying() -> Array:
+	var out := []
+	for item in _items:
+		if not is_instance_valid(item) or _value.has(item) or _caches.has(item):
+			continue
+		var at: Vector3 = item.position
+		if _panels.has(item):
+			out.append(["plate", at.x, at.y, at.z, _panels[item]["id"], bool(_panels[item]["jackpot"])])
+		elif _cogs.has(item):
+			out.append(["cogs", at.x, at.y, at.z, int(_cogs[item])])
+		else:
+			var amount: int = int(_units.get(item, 0)) + (0 if _laid.has(item) else 1)
+			if amount > 0:
+				out.append(["scrap", at.x, at.y, at.z, amount])
+	return out
+
+
+func lay_again(left: Array) -> void:
+	begin_batch()
+	for row in left:
+		var at := Vector3(row[1], row[2], row[3])
+		match row[0]:
+			"plate":
+				if Panels.ROWS.has(row[4]):
+					drop_panel(at + Vector3.DOWN * 1.2, row[4], bool(row[5]))
+			"cogs":
+				_add_cog(at, int(row[4]))
+			"scrap":
+				var piece := _add(at)
+				if int(row[4]) > 1:
+					_units[piece] = int(row[4]) - 1
+	_finish_drop()
 
 
 # Where the trail's pieces still on the field float, in the order laid.
@@ -921,6 +986,8 @@ func clear() -> void:
 	_age.clear()
 	_cogs.clear()
 	_units.clear()
+	_laid.clear()
+	_laid_gone.clear()
 	_panels.clear()
 	_panel_stacks.clear()
 	_caches.clear()
@@ -973,11 +1040,12 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 	return pulled
 
 
-# Loose pickups drift by `drift` (metres a second, zero where nothing moves them) and stay on the ground as they go.
+# Loose pickups drift by `drift` (metres a second, zero where nothing moves them) and stay on the ground as they go. A rib
+# cache is tied to its lamp post and stays.
 func carry(drift: Callable, ground: Callable, delta: float) -> int:
 	var moved := 0
 	for item in _items:
-		if not is_instance_valid(item) or _caught.has(item) or (item is PickupItem and ((item as PickupItem).is_caught or _in_flight(item as PickupItem))):
+		if not is_instance_valid(item) or _caught.has(item) or _caches.has(item) or (item is PickupItem and ((item as PickupItem).is_caught or _in_flight(item as PickupItem))):
 			continue
 		var from: Vector3 = item.global_position
 		var by: Vector3 = drift.call(from) * delta
@@ -1130,7 +1198,7 @@ func clear_caches() -> void:
 			_items_remove(item)
 			_moving_remove(item)
 			_forget(item)
-			item.queue_free()
+			_recycle(item)
 	_caches.clear()
 
 
@@ -1744,6 +1812,9 @@ func _forget(item) -> void:
 		_phase.erase(item)
 	if not _base_y.is_empty():
 		_base_y.erase(item)
+	if _laid.has(item):
+		_laid_gone.append(_laid[item])
+		_laid.erase(item)
 
 
 # Loose scrap pieces: no recovery cluster, no gear.
