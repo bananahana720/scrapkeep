@@ -56,6 +56,7 @@ const REEL_GRACE := 0.25
 const SWING_APEX_IMPULSE := 0.25
 const SWING_APEX_MIN_SPEED := 6.0
 const SWING_TENSION_MARGIN := 0.65
+const SWING_TIGHT_M := 0.1
 const LINE_IDLE := 0
 const LINE_LATCHED := 1
 const LINE_SMASH := 2
@@ -946,6 +947,16 @@ static func _grapple(kit, tuning, intent, aim: Basis, body_state, step: float) -
 			kit.reel_left = REEL_GRACE
 		return
 	_ride(kit, tuning, kit.winching, body_state, step, Vector3.ZERO, MIN_ROPE)
+
+
+# The line is tight and sits on something that does not give: the world, a post or a Warden. A rope that already
+# swings the ball counts as tight until it hangs through by SWING_TENSION_MARGIN.
+static func swings(kit, origin: Vector3, already: bool) -> bool:
+	if kit == null or not kit.hooked or kit.mounted or kit.line_state != LINE_LATCHED:
+		return false
+	if kit.on_body and not (anchor_line(kit.anchor_body) or pole_line(kit)):
+		return false
+	return origin.distance_to(kit.anchor) >= kit.rope - (SWING_TENSION_MARGIN if already else SWING_TIGHT_M)
 
 
 static func anchor_line(body) -> bool:
