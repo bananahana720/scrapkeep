@@ -1572,12 +1572,13 @@ class RidgeHoist extends RefCounted:
 
 
 static func moab_arch_specs() -> Array:
-	# Old timbered underground workings uncovered by the open pit bench cut at (-315, -455) and (115, -270).
-	# The second lies along the foot of the wall, clear of the haul road that crosses the bench at z -236.
+	# Old timbered underground workings uncovered by the open pit bench cut at (-315, -455) and (115, -272.5).
+	# The second is a mouth in the foot of the wall, clear of the haul road that crosses the bench at z -236. "low" sets
+	# its sill on the bench in front, so the scree of the wall lies in the mouth.
 	# The former third sandstone arch at (265, -245) is dropped (nothing lands there).
 	return [
 		{"at": Vector2(-315.0, -455.0), "yaw": deg_to_rad(45.0), "scale": 1.0},
-		{"at": Vector2(115.0, -270.0), "yaw": deg_to_rad(4.0), "scale": 1.0},
+		{"at": Vector2(115.0, -272.5), "yaw": deg_to_rad(4.0), "scale": 1.0, "low": true},
 	]
 
 
@@ -1592,7 +1593,7 @@ static func moab_arch_transform(spec: Dictionary, sites: ParkSites) -> Transform
 			var off := basis * Vector3(lx * s, 0.0, lz * s)
 			min_y = minf(min_y, sites.height(at + Vector2(off.x, off.z)))
 	# Roots reach -6.0 m in old_workings.glb, so seat the drift floor cleanly on the slope.
-	var y: float = sites.height(at) - 0.12
+	var y: float = (min_y if spec.get("low", false) else sites.height(at)) - 0.12
 	if y - 6.0 > min_y - 0.3:
 		y = min_y + 5.7
 	return Transform3D(basis.scaled(Vector3.ONE * s), Vector3(at.x, y, at.y))
