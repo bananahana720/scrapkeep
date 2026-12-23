@@ -2,7 +2,7 @@ extends SceneTree
 
 # No machine is placed where the world would remove it as it lands (director.gd _window_homes, LEAVE_M): on every
 # park's pilot lines, ridden either way, each pack and each crew reinforcement lands well inside LEAVE_M of the ball.
-# Where the only crew homes ahead by road are too far off, the line or flank places the pack in the same call.
+# Where the only crew homes ahead by road are too far off, a pack is still placed in the same step.
 # PLANT --plant-road-window -> [park_crown: every machine lands within 200 m of the ball]
 
 const T := preload("res://tests/support/t.gd")
@@ -15,18 +15,36 @@ const STEP_M := 10.0
 var t := T.new("director_reach_test")
 
 
-# The planted fault: a home counts as ahead by road distance alone.
-class RoadWindow extends "res://src/world/director.gd":
+class Watched extends "res://src/world/director.gd":
+	# The planted fault: a home counts as ahead by road distance alone.
+	var road_only := false
+
 	func _init(seed_value: int) -> void:
 		super(seed_value)
 
 	func _window_homes(ball: Vector2, heading := Vector2.ZERO) -> Array[Dictionary]:
+		if not road_only:
+			return super(ball, heading)
 		var out: Array[Dictionary] = []
 		for home in homes:
-			var at := _home_at(home)
-			if not home.broken and not home.dormant and _ahead(at, ball) and facing(heading, at - ball, HOME_CONE):
+			if _awake_ahead(home, ball, heading):
 				out.append(home)
 		return out
+
+	func _awake_ahead(home: Dictionary, ball: Vector2, heading: Vector2) -> bool:
+		var at := _home_at(home)
+		return not home.broken and not home.dormant and _ahead(at, ball) and facing(heading, at - ball, HOME_CONE)
+
+	# Whether crew homes are ahead by road from here, all of them further off than a pack is held.
+	func only_far_homes(ball: Vector2, heading: Vector2) -> bool:
+		var ahead := 0
+		for home in homes:
+			if not _awake_ahead(home, ball, heading):
+				continue
+			if _home_at(home).distance_to(ball) <= HOLD_M:
+				return false
+			ahead += 1
+		return ahead > 0
 
 
 func _initialize() -> void:
@@ -37,33 +55,21 @@ func _initialize() -> void:
 	quit(t.verdict())
 
 
-static func _staged(row: Dictionary) -> Director:
-	var d: Director = RoadWindow.new(3101) if T.plant_active("--plant-road-window") else Director.new(3101)
+static func _staged(row: Dictionary) -> Watched:
+	var d := Watched.new(3101)
+	d.road_only = T.plant_active("--plant-road-window")
 	d.author(row, ParkDefs)
 	d.use_row(row)
 	d.breathers = []
 	d.play_rect = Rect2(-800.0, -800.0, 1600.0, 1600.0)
-	# Every crew home awake and due, at a tier that reinforces.
+	# Every crew home awake, at a tier that reinforces.
 	d.spike = true
 	for home in d.homes:
 		d.activate_home(String(home.id))
 	return d
 
 
-# Whether crew homes are ahead by road from here, all of them further off than a pack is held.
-static func _only_far_homes(d: Director, ball: Vector2, heading: Vector2) -> bool:
-	var ahead := 0
-	for home in d.homes:
-		var at: Vector2 = d._home_at(home)
-		if home.broken or home.dormant or not d._ahead(at, ball) or not Director.facing(heading, at - ball, Director.HOME_CONE):
-			continue
-		if at.distance_to(ball) <= Director.HOLD_M:
-			return false
-		ahead += 1
-	return ahead > 0
-
-
-# Returns how many places along the lines had only far homes ahead.
+# Returns how many places along the lines had only far crew homes ahead.
 func _park(row: Dictionary) -> int:
 	var d := _staged(row)
 	var map := String(row.map)
@@ -74,25 +80,26 @@ func _park(row: Dictionary) -> int:
 	var housed := 0
 	var far_only := 0
 	var far_only_placed := 0
-	for line: Array in d._corridors.pilot_lines():
+	for line: Array in Director.read_park(map).corridors.pilot_lines():
 		for i in range(1, line.size()):
 			var a: Vector2 = line[i - 1]
 			var b: Vector2 = line[i]
 			for k in maxi(1, int(a.distance_to(b) / STEP_M)):
 				var ball := a.move_toward(b, k * STEP_M)
 				for heading: Vector2 in [(b - a).normalized(), (a - b).normalized()]:
+					var far := d.only_far_homes(ball, heading)
 					d.arrivals.clear()
-					var far := _only_far_homes(d, ball, heading)
-					var at := d.spawn_spot(ball, heading * 10.0, heading)
-					if at != Vector2.INF:
-						d._place_pack(at, ["chaser", "lobber"], ball, false, 8)
-					if far:
-						far_only += 1
-						far_only_placed += int(not d.arrivals.is_empty())
 					for home in d.homes:
 						d.set_home_timer(String(home.id), 0.0)
 					d.home_reinforce_now(4, ball, heading, {})
-					for arrival: Dictionary in d.arrivals:
+					var queued: Array = d.arrivals.duplicate()
+					d.arrivals.clear()
+					# One whole interval, so the director's own timer sends a pack.
+					d.advance(d.interval(), 0, ball, heading * 10.0, heading)
+					if far:
+						far_only += 1
+						far_only_placed += int(not d.arrivals.is_empty())
+					for arrival: Dictionary in queued + d.arrivals:
 						placed += 1
 						housed += int(arrival.has("home"))
 						var off: float = (arrival.at as Vector2).distance_to(ball)
@@ -105,6 +112,6 @@ func _park(row: Dictionary) -> int:
 	t.check("%s: every machine lands within %.0f m of the ball" % [map, limit], worst <= limit,
 		"furthest %.0f m: %s" % [worst, where])
 	if far_only > 0:
-		t.check("%s: with only far homes ahead, the pack is placed at once elsewhere" % map,
+		t.check("%s: with only far homes ahead, a pack is still placed at once" % map,
 			far_only_placed >= far_only * 9 / 10, "%d of %d" % [far_only_placed, far_only])
 	return far_only
