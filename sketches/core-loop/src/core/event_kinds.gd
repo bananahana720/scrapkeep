@@ -93,6 +93,7 @@ const ROWS := {
 	"skid_smashed": {"group": "movement", "color": ClassDef.RIVET_COLOR, "shape": "chevron", "sound": "rivet_skid_plate", "sound_next": "rivet_snare_flam", "hud": "", "objective": "", "priority": 1},
 	"demo_slammed": {"group": "movement", "color": ClassDef.KEST_COLOR, "shape": "burst", "sound": "kest_demo_knock", "sound_next": "kest_falling_triad", "hud": "", "objective": "", "priority": 1},
 	"hold_started": {"group": "combat", "color": Palette.HAZARD, "shape": "bar", "sound": "hold_pit", "sound_next": "hold_by_kind", "hud": "", "objective": "", "priority": 1},
+	"hung_machine_ended": {"group": "combat", "color": Palette.SAND, "shape": "burst", "sound": "zipline_snap", "hud": "", "objective": "", "priority": 1},
 	"hold_broken": {"group": "combat", "color": Palette.SAND, "shape": "burst", "sound": "shatter", "sound_next": "class_break", "hud": "", "objective": "", "priority": 1},
 	"hold_ended": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"tenacity_gained": {"group": "combat", "color": Palette.SAND, "shape": "square", "sound": "tenacity_choke", "hud": "", "objective": "", "priority": 1},
@@ -144,7 +145,7 @@ const ROWS := {
 }
 
 const GRAMMAR_SIGNALS := ["prompt_shown", "escape_window", "slot_selected", "slot_cast", "line_skill_expired",
-	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "overflow_cashed", "trade_taken"]
+	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "overflow_cashed", "trade_taken", "moment_seen"]
 
 const JUICE := {
 	"enemy_struck": {"stop_ms": 10.0, "stop_per_damage": 0.4, "stop_min_ms": 12.0, "stop_cap_ms": 40.0,
@@ -332,6 +333,7 @@ const WEIGHT_EXEMPT := {
 	"interact_armed": "World, interaction and activity rows own their contextual glyph and sound.",
 	"field_tool": "Hardware has its own sound. An actual strike is carried by enemy_struck.",
 	"interact_fired": "World, interaction and activity rows own their contextual glyph and sound.",
+	"hung_machine_ended": "A machine comes off what held it; the blow that did it is enemy_struck's own.",
 	"interaction_found": "World, interaction and activity rows own their contextual glyph and sound.",
 	"jumped": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
 	"landed": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
@@ -348,6 +350,7 @@ const WEIGHT_EXEMPT := {
 	"pack_arrived": "Threat, windup and floor cues keep their committed geometry and sound; impact must not restyle them.",
 	"part_gained": "Reward and economy ladders own the cue; rewards never stop time.",
 	"panel_gained": "Reward and economy ladders own the cue; rewards never stop time.",
+	"blow_glanced": "A strike slid off a ball at speed and cost nothing; its small tick never stops time.",
 	"player_blow": "The scrape on the ball's rim toward the blow; the damage of the same hit is weighted through player_hit.",
 	"pressure_changed": "Run and stage lifecycle owns music and cleanup, not an impact.",
 	"rescue_completed": "Reward and economy ladders own the cue; rewards never stop time.",

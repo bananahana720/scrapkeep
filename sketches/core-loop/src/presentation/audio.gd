@@ -118,6 +118,7 @@ const HUM_NEAR := 3.0
 const HUM_DB := 0.0
 const THREAT_RELEASE := {"threat_lane": "threat_tear"}
 const REV_SOUND := "stop_rev"
+const LET_GO_SOUND := "anchor_clunk"
 const REV_SECONDS := SfxBank.REV_SECONDS
 const DANGER_SOUNDS := SfxBank.DANGER_SOUNDS
 const LANDING_FALLBACK_MS := 2000
@@ -3096,6 +3097,15 @@ func _on_rail_fell(rail: Dictionary) -> void:
 	play_at("rail_fell", middle, 2.0, 0.7, "SFX", "drop_thud")
 
 
+# A machine comes off what held it: torn away by the ball's line, or let go once the ball is past. One that is
+# killed there is heard as any other that dies.
+func _on_hung_machine_ended(_holder: String, how: String, at: Vector3) -> void:
+	if how == "torn":
+		play_at("hung_machine_ended", at)
+	elif how == "let_go":
+		play_at("hung_machine_ended", at, 0.0, 1.0, "SFX", LET_GO_SOUND)
+
+
 const WARDEN_FIGHT := "warden"
 
 const STORY_KIND := "story_sting"
@@ -3650,6 +3660,7 @@ func wire_optional() -> void:
 		play("vent_erupted")
 		engine.set_reactor_pedal(false))
 	_listen_optional(events, "rail_fell", _on_rail_fell)
+	_listen_optional(events, "hung_machine_ended", _on_hung_machine_ended)
 	_listen_optional(events, "world_fact", func(kind: String, at: Vector3):
 		var row := EventKinds.world_row(kind)
 		if kind in ["lightning_mark_landed", "crust_crack_landed"]:
@@ -5843,7 +5854,15 @@ func _answer_armour(enemy: Node3D) -> void:
 		play_at("enemy_struck", enemy.global_position, 0.0, 1.0, "SFX", answer)
 
 
+# The hit changes nothing. Its only sound is the dull answer when it is told as deflected.
+func _is_futile(enemy: Node3D) -> bool:
+	var spawner = ctx.get("spawner") if ctx != null else null
+	return spawner != null and spawner.has_method("pending_strike_result") and spawner.pending_strike_result(enemy).get("futile", false)
+
+
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
+	if _is_futile(enemy):
+		return
 	_answer_armour(enemy)
 	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
@@ -6359,11 +6378,14 @@ func _on_weak_point(_point_id: String) -> void:
 	play("boss_weak_point_hit", 0.0, Harmony.ratio(Harmony.pentatonic_step(_weak_combo)))
 
 
-func _on_deflected(_enemy: Node3D, _kind: String, punch: float, plating: float) -> void:
+func _on_deflected(enemy: Node3D, _kind: String, punch: float, plating: float) -> void:
 	if not _admit_horde_event("strike_deflected", 1):
 		return
+	if _is_futile(enemy):
+		play_at("strike_deflected", enemy.global_position, 0.0, 1.0, "SFX", ARMOUR_ANSWERS["resisted"])
+		return
 	var closeness := clampf(punch / maxf(plating, 1.0), 0.0, 1.0)
-	play("strike_deflected", 0.0, Harmony.ratio(lerpf(-7.0, 0.0, closeness)) * _warden_ladder(_enemy))
+	play("strike_deflected", 0.0, Harmony.ratio(lerpf(-7.0, 0.0, closeness)) * _warden_ladder(enemy))
 
 
 func _on_core(_source: String, _at: Vector3, count: int) -> void:
