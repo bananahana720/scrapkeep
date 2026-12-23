@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const BracedPlate := preload("res://src/presentation/braced_plate.gd")
 
 
 const TIER_MIN := 1
@@ -131,6 +132,20 @@ static func piece_mesh(tier: int, size: Vector3) -> ArrayMesh:
 	mesh.set_meta("seam_thickness", gap)
 	mesh.set_meta("triangles", triangle_count(mesh))
 	return mesh
+
+
+## A door or a hatch that says it breaks: orange plates under a crossed brace. A `torn` one shows what lies behind it.
+static func braced_mesh(size: Vector3, torn := false) -> ArrayMesh:
+	return BracedPlate.whole(size, torn)
+
+
+## The iron round it, which stays.
+static func braced_frame(size: Vector3) -> ArrayMesh:
+	return BracedPlate.frame(size)
+
+
+static func braced_burst(parent: Node3D, place: Transform3D, size: Vector3, at: Vector3, carried: Vector3) -> void:
+	BracedPlate.burst(parent, place, size, at, carried)
 
 
 static func _slab_y(i: int, height: float, slab_h: float, gap: float) -> float:

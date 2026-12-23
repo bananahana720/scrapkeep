@@ -13,7 +13,7 @@ const usage = `node scripts/look-walk.mjs <new folder> --stage=1..6|--camp [--ev
 node scripts/look-walk.mjs <same folder> --do="reload res://a.gdshaderinc; snap 0 3"
 Draws the park through the chase camera at stops along the road to its Warden. --at names the places instead. --jitter=4 draws fractional shifts every fourth stop. --travel=4 adds millimetre probes and a 30 m pass every fourth stop. Use scripts/flicker.py to measure.
 --tour gives a Camp session its orders on the way, for a machine that cannot be talked to.
---stay keeps the game open until no order came for that many seconds. Orders: reload <res path>, global <name> <value>, image <name> <file>, at <x> <z> [heading], snap [stop ...], view <x> <metres above ground> <z> <heading> <pitch> [fov] [frames in a row], run <script> [word ...], what <x> <y> [probe id] [half-metre step], cost <node name>..., hide <node name>..., show <node name>..., lens, roll <x> <z> <heading> [1 wall on the left, -1 on the right] [frames], quit.`;
+--stay keeps the game open until no order came for that many seconds. Orders: reload <res path>, dress <script path ...>, global <name> <value>, image <name> <file>, at <x> <z> [heading], snap [stop ...], view <x> <metres above ground> <z> <heading> <pitch> [fov] [frames in a row], break <door or kicker id> <speed x> <y> <z> <view numbers>, run <script> [word ...], what <x> <y> [probe id] [half-metre step], cost <node name>..., hide <node name>..., show <node name>..., lens, roll <x> <z> <heading> [1 wall on the left, -1 on the right] [frames], quit.`;
 
 export function toolArgs(argv) {
   const { values, positionals } = parseArgs({

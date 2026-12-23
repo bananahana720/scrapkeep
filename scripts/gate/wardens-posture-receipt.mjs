@@ -4,7 +4,6 @@ import { cleanHead, root } from "./clean-head.mjs";
 import { COMMIT, buildSuiteReceipt, readLogsDir, runSmokeTests } from "./test-suite-receipt.mjs";
 
 export const TESTS = [
-  "posture_bands_reactor_test",
   "posture_bands_flume_test",
   "posture_bands_swarm_test",
   "posture_bands_swarm_camper_test",

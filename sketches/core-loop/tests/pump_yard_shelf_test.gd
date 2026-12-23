@@ -25,8 +25,9 @@ const T := preload("res://tests/support/t.gd")
 #  - ride: pushed south from z 462 along x 145 at 1.0 and 1.5 x (north from z 556 at 1.0 x), the ball rides the top
 #    (0.4 m or more up for nine tenths of z 487..539) and rolls off the far ramp onto the yard floor, south at the
 #    abutment's foot (the crest line up to the Warden), with no snag;
-#  - roof: rolled east off the powerhouse roof at z 490, 502, 515, 528 and 541 (0.75, 1.0, 1.5 x), the ball lands on
-#    the shelf or the floor past it and rolls on, never snagging or turning back (round 2's west slope stopped it);
+#  - roof: leaving the powerhouse roof's east edge eastward at z 490, 502, 515, 528 and 541 (0.75, 1.0, 1.5 x), the
+#    ball lands on the shelf or the floor past it and rolls on, never snagging or turning back (round 2's west slope
+#    stopped it). The lanes start in the air just past the edge: the roof's curved wall stands over it;
 #  - crossings into the east side (square, 30 and 60 degrees off square either way) and into each end (square, and
 #    30 and 60 degrees off; the north end's turn away from the powerhouse's north-east corner), the corner
 #    diagonals, runs along both ramps and the east side, and two 8 degree grazes along the wall: no snag, no
@@ -52,6 +53,8 @@ const TOP_Z := Vector2(487.0, 539.0)
 const TOP_Y := 0.4
 const RIDE_X := 145.0
 const END_X := 150.0
+# Where a ball that leaves the powerhouse's roof eastward starts its fall: just past the wall, level with the roof.
+const EAVE := Vector2(142.0, 18.5)
 # The powerhouse's east wall: x 141, z 485..545 (a ball against it stands at about x 143); a lane is at the wall within
 # 4 m of it.
 const WALL_X := 145.0
@@ -95,7 +98,7 @@ func _run() -> void:
 		north["snag"] == "" and north["back"] == "" and north["passed"] and north["top_share"] >= 0.9, str(north))
 	for z in [490.0, 502.0, 515.0, 528.0, 541.0]:
 		for k in KS:
-			_lane("roof edge east at z %d" % z, await _roll(Vector2(134.0, z), _dir(0.0), k, 28.0), k, false)
+			_lane("roof edge east at z %d" % z, await _roll(Vector2(EAVE.x, z), _dir(0.0), k, 20.0, false, 0.0, EAVE.y), k, false)
 	var c := FOOT.get_center()
 	# [heading off square, speeds]: the east side takes both hands; the ends take one each, mirrored.
 	for lane in [[0.0, [0.75, 1.5]], [30.0, [1.0]], [-30.0, [1.0]], [60.0, [0.75, 1.0]], [-60.0, [0.75, 1.0]]]:
@@ -117,8 +120,9 @@ func _run() -> void:
 		_lane("north-east corner diagonal", await _cross(Vector2(FOOT.end.x, WALL_Z.x - 1.0), _dir(135.0), k), k, true)
 		_lane("south-east corner diagonal", await _cross(Vector2(FOOT.end.x, FOOT.end.y), _dir(225.0), k), k, true)
 	for k in [0.75, 1.0]:
-		_lane("along the north ramp eastward, z 477", await _cross(Vector2(FOOT.position.x, 477.0), _dir(0.0), k, 24.0), k, false)
-		_lane("along the south ramp eastward, z 548", await _cross(Vector2(FOOT.position.x, 548.0), _dir(0.0), k, 24.0), k, false)
+		# Both start east of the powerhouse and its ramp, which fill the ground west of x 141.
+		_lane("along the north ramp eastward, z 477", await _cross(Vector2(END_X - 2.0, 477.0), _dir(0.0), k, 17.0), k, false)
+		_lane("along the south ramp eastward, z 548", await _cross(Vector2(END_X - 2.0, 548.0), _dir(0.0), k, 17.0), k, false)
 	for x in [FOOT.end.x - 2.0, FOOT.end.x + 2.0]:
 		_lane("along the east side southward, x %d" % x, await _cross(Vector2(x, FOOT.position.y), _dir(90.0), 1.0, 40.0), 1.0, false)
 		_lane("along the east side northward, x %d" % x, await _cross(Vector2(x, FOOT.end.y), _dir(270.0), 1.0, 40.0), 1.0, false)
@@ -177,14 +181,15 @@ func _cross(entry: Vector2, dir: Vector2, k: float, run_m := 0.0) -> Dictionary:
 # time runs out (after `limit_s` when given). Returns the snag ("" or where), the turn-back, the wall snag, whether
 # the far side was reached, the run, the slowest flat speed over cruise, the worst 0.2 s drop, the time and, with
 # `top`, the share of samples over TOP_Z that stand TOP_Y or more up.
-func _roll(at: Vector2, dir: Vector2, k: float, run_m: float, top := false, limit_s := 0.0) -> Dictionary:
+func _roll(at: Vector2, dir: Vector2, k: float, run_m: float, top := false, limit_s := 0.0, high := NAN) -> Dictionary:
 	var cruise: float = _game.player.tuning.tier_cruise()
+	var from: Vector3 = _game.ctx.terrain.drop_point(at.x, at.y, 1.0) if is_nan(high) else Vector3(at.x, high, at.y)
 	# Held still at the start for 0.2 s, so a wall grip or carve left by the lane before has ended.
 	for i in 18:
 		_game.player.set_velocity_now(Vector3.ZERO, "probe")
-		_game.player.body().global_position = _game.ctx.terrain.drop_point(at.x, at.y, 1.0)
+		_game.player.body().global_position = from
 		await physics_frame
-	_game.player.body().global_position = _game.ctx.terrain.drop_point(at.x, at.y, 1.0)
+	_game.player.body().global_position = from
 	_game.player.set_velocity_now(Vector3(dir.x, 0.0, dir.y) * cruise * k, "probe")
 	var tick_s := 1.0 / float(Engine.physics_ticks_per_second)
 	var span := maxi(1, roundi(SNAG_S / tick_s))
