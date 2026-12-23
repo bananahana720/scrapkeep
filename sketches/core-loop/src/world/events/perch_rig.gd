@@ -38,6 +38,12 @@ const FLARE_TO_Y := 17.0
 const FLARE_IN_X := -12.0
 const FLARE_OUT_X := 3.0
 const FLARE_Z := 1.95
+# The cup of a post hangs this far below the middle of the hand that sits in it, so its rim holds the heel of the hand.
+const CUP_DOWN_M := 6.0
+# While the hand is this near, or a ball this near its middle, a cup lets everything through.
+const CUP_HAND_M := 10.0
+const CUP_ROOM_M := 7.5
+const CUP_MIDDLE_M := 2.0
 const CAGE := preload("res://assets/models/world_three/crown_perch_cage.glb")
 const ARROW := preload("res://assets/models/world_three/crown_post_arrow.glb")
 const LEFT := preload("res://assets/models/world_three/crown_spire_left.glb")
@@ -51,17 +57,54 @@ var _climbing := false
 var _crack: ShaderMaterial
 var _glass: MeshInstance3D
 var _lamps: Array[MeshInstance3D] = []
+var _cups: Array[Node3D] = []
 # The bolts of glass in the two feet, down where the ball sees them.
 var _foot_glass: Array[BaseMaterial3D] = []
 var _lit := paint(ION)
 var _dark := paint(Color("334558"))
 
 
-func setup(posts: Array[Vector3], top: Vector3) -> void:
+# The cups stand on their posts from the start of the park. `hand_y` is the height of the hand's middle on a post.
+func raise_posts(posts: Array[Vector3], hand_y: float) -> void:
 	for foot in posts:
-		var cage := _part(CAGE, self)
-		cage.global_position = Vector3(foot.x, top.y - 6.0, foot.z)
-		_lamps.append(cage.find_child("Lamp", true, false))
+		var cup := _part(CAGE, self)
+		cup.global_position = Vector3(foot.x, hand_y - CUP_DOWN_M, foot.z)
+		_lamps.append(cup.find_child("Lamp", true, false))
+		var body := StaticBody3D.new()
+		body.name = "Solid"
+		body.collision_layer = 0
+		var ribs := CollisionShape3D.new()
+		ribs.shape = (cup.find_child("Cage", true, false) as MeshInstance3D).mesh.create_trimesh_shape()
+		body.add_child(ribs)
+		cup.add_child(body)
+		_cups.append(cup)
+	light_post(-1)
+
+
+func has_posts() -> bool:
+	return not _cups.is_empty()
+
+
+# The cup of the post that goes over here, or null. It falls as the post does and never turns solid again.
+func let_go(foot: Vector3) -> Node3D:
+	for cup in _cups:
+		if Vector2(cup.global_position.x - foot.x, cup.global_position.z - foot.z).length() < 1.0:
+			(cup.get_node("Solid") as StaticBody3D).collision_layer = 0
+			_cups.erase(cup)
+			return cup
+	return null
+
+
+# An empty cup is solid. Under the hand it lets the ball and its hook through to him, and no ball is ever shut in.
+func hold(hand: Vector3, ball: Vector3) -> void:
+	for cup in _cups:
+		var middle := cup.to_global(Vector3.UP * CUP_MIDDLE_M)
+		var free := middle.distance_to(hand) > CUP_HAND_M and middle.distance_to(ball) > CUP_ROOM_M
+		(cup.get_node("Solid") as StaticBody3D).collision_layer = 1 if free else 0
+
+
+# The lightning that jumps from post to post.
+func string_links() -> void:
 	light_post(0)
 	var mesh := BoxMesh.new()
 	var white := paint(BOLT)
@@ -258,6 +301,18 @@ static func _part(scene: PackedScene, parent: Node3D) -> Node3D:
 			_fade(mat)
 			part.set_surface_override_material(i, mat)
 	return piece
+
+
+# Detach the lenses and their surface overrides before their RIDs retire.
+static func strip(owner: Node3D) -> void:
+	for mesh: MeshInstance3D in owner.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = null
+		for i in mesh.get_surface_override_material_count():
+			mesh.set_surface_override_material(i, null)
+
+
+func _exit_tree() -> void:
+	strip(self)
 
 
 static func paint(tint: Color) -> StandardMaterial3D:
