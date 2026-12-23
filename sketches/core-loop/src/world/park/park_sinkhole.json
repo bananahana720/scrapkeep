@@ -390,7 +390,7 @@
   {"id": "sink_crust_haulage_jamb_e", "kit": "rock_jamb", "at": [47.05, 104.71], "yaw_deg": -110},
   {"id": "sink_crust_haulage_jamb_back", "kit": "rock_jamb", "at": [43.76, 97.66], "yaw_deg": 160},
   {"id": "sink_crust_haulage_cache", "kit": "crew_cache", "at": [42.05, 102.36], "yaw_deg": -20},
-  {"id": "sink_crosscut_jamb_w", "kit": "rock_jamb", "at": [70.4, 78], "yaw_deg": 0},
-  {"id": "sink_crosscut_jamb_e", "kit": "rock_jamb", "at": [89.6, 78], "yaw_deg": 0}
+  {"id": "sink_crosscut_jamb_w", "kit": "rock_jamb", "at": [70.4, -96.8, 78], "yaw_deg": 0},
+  {"id": "sink_crosscut_jamb_e", "kit": "rock_jamb", "at": [89.6, -96.8, 78], "yaw_deg": 0}
  ]
 }
