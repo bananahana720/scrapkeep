@@ -12,6 +12,18 @@ var _pause := 0
 var _around := ""
 
 
+# Reads nothing: it is asked about every file first, on the thread that loads it, and says so.
+class LoadTrace extends ResourceFormatLoader:
+	func _recognize_path(path: String, _type: StringName) -> bool:
+		print("LIVE_LOAD us=%d thread=%d %s" % [Time.get_ticks_usec(), OS.get_thread_caller_id(), path])
+		return false
+
+
+func _init() -> void:
+	if "--trace-loads" in OS.get_cmdline_user_args():
+		ResourceLoader.add_resource_format_loader(LoadTrace.new(), true)
+
+
 func watch(tree: SceneTree) -> void:
 	tree.node_added.connect(_arrived)
 	begin()

@@ -47,6 +47,7 @@ if (args.includes("--help")) {
   console.log(
     "--time-listeners names every listener of a new run or stage that takes over 2 ms after the pick.",
   );
+  console.log("--trace-loads names every file at the moment its load starts, with its thread.");
   console.log("Build the Linux proof executable with npm run sketch:export -- --self-play.");
   process.exit(0);
 }
@@ -133,6 +134,7 @@ const spec = hardenGamescopeLaunch(
       ...(beforeBoss ? ["--live-before-boss=" + beforeBoss] : []),
       ...(args.includes("--collect-materials") ? ["--collect-materials"] : []),
       ...(args.includes("--time-listeners") ? ["--time-listeners"] : []),
+      ...(args.includes("--trace-loads") ? ["--trace-loads"] : []),
       ...(args.includes("--plant-menu-stall") ? ["--plant-menu-stall"] : []),
       ...(args.includes("--plant-live-stall") ? ["--plant-live-stall"] : []),
     ],
