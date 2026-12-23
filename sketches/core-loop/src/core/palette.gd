@@ -34,6 +34,9 @@ const KINDNESS := Color("d936b0")
 const SODIUM := Color("ffc070")
 const DAWN_VIOLET := Color("a8a4de")
 const APRICOT := Color("ffac74")
+# The light of the player's cutter: white hot, and pale gold as it cools. Never the red or orange of danger.
+const CUT_HOT := Color("fffaf0")
+const CUT_GOLD := Color("ffe3a3")
 const TURQUOISE := Color("a4d6d0")
 const BRASS_FINISH := {"roughness": 0.5, "metallic": 0.35, "specular": 0.5}
 

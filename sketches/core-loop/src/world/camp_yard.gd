@@ -192,6 +192,11 @@ func _hold(kit: Kit, id: String, points := {}, size := 1.0) -> Node3D:
 	return holder
 
 
+# A part that moves on its own: made in metres of `at`, which is where it hangs or turns.
+func _part(kit: Kit, holder: Node3D, label: String, at := Transform3D.IDENTITY) -> Node3D:
+	return kit.finish(holder, label, at)
+
+
 # How far the ground at a place's own x and z lies above or below its middle.
 func _drop(id: String, x: float, z: float, size := 1.0) -> float:
 	var at := Layout.pose(id) * (Vector3(x, 0.0, z) * size)
@@ -450,14 +455,16 @@ func _fire() -> void:
 		kit.box(Vector3.ONE * (0.16 + 0.05 * sin(k * 3.1)), Transform3D(Basis(Vector3(1, 1, 0).normalized(), k * 1.3), Vector3(0.36 * sin(k * 2.1), 0.5, -1.0 + k * 0.25)), "ember")
 	kit.rod(Vector3(1.75, -0.3, -0.5), Vector3(1.75, 2.9, -0.5), 0.075, "iron")
 	kit.rod(Vector3(1.75, 2.85, -0.5), Vector3(0.15, 2.95, -0.1), 0.055, "iron")
-	kit.rod(Vector3(0.2, 2.93, -0.1), Vector3(0.2, 2.35, -0.1), 0.02, "iron", 6)
-	kit.rod(Vector3(0.2, 1.95, -0.1), Vector3(0.2, 2.35, -0.1), 0.27, "iron", 14, 0.2)
+	var kettle := Kit.new()
+	kettle.rod(Vector3.ZERO, Vector3(0.0, -0.58, 0.0), 0.02, "iron", 6)
+	kettle.rod(Vector3(0.0, -0.98, 0.0), Vector3(0.0, -0.58, 0.0), 0.27, "iron", 14, 0.2)
 	for k in 14:
 		var row := 0 if k < 6 else 1 if k < 11 else 2
 		var step := k if row == 0 else k - 6 if row == 1 else k - 11
 		kit.rod(Vector3(-2.7 + 0.05 * sin(k), 0.14 + row * 0.24, -0.9 + step * 0.29 + row * 0.14),
 			Vector3(-4.1 + 0.12 * sin(k * 2.0), 0.14 + row * 0.24, -0.9 + step * 0.29 + row * 0.14), 0.13, "timber", 8, 0.11)
 	var holder := _hold(kit, "fire", {"light_0": Vector3(0.0, 1.9, 0.0), "fire": Vector3(0.0, 0.75, 0.0)})
+	_part(kettle, holder, "Kettle", Transform3D(Basis.IDENTITY, Vector3(0.2, 2.93, -0.1)))
 	_solid_box(holder, Vector3(2.4, 1.4, 3.2), Vector3(0.0, 0.7, 0.0))
 	var flames := MeshInstance3D.new()
 	flames.name = "Flames"
@@ -551,11 +558,11 @@ func _wagon() -> void:
 	for y: float in [1.05, 1.7, 2.35]:
 		kit.box(Vector3(1.9, 0.1 if y != 1.7 else 0.05, 0.1), Transform3D(Basis.IDENTITY, Vector3(-2.2, FLOOR + y, 1.76)), "timber")
 	# The door stands a hand open.
-	var door := Transform3D(Basis(Vector3.UP, -1.05), Vector3(0.9, FLOOR, 1.78))
+	var door := Kit.new()
 	for k in 5:
-		kit.box(Vector3(0.3, 2.5, 0.06), door * Transform3D(Basis.IDENTITY, Vector3(0.16 + k * 0.31, 1.25, 0.0)), "plank")
+		door.box(Vector3(0.3, 2.5, 0.06), Transform3D(Basis.IDENTITY, Vector3(0.16 + k * 0.31, 1.25, 0.0)), "plank")
 	for y: float in [0.4, 2.0]:
-		kit.box(Vector3(1.5, 0.2, 0.05), door * Transform3D(Basis.IDENTITY, Vector3(0.78, y, 0.05)), "timber")
+		door.box(Vector3(1.5, 0.2, 0.05), Transform3D(Basis.IDENTITY, Vector3(0.78, y, 0.05)), "timber")
 	kit.box(Vector3(LONG - 0.3, 0.05, DEEP - 0.2), Transform3D(Basis.IDENTITY, Vector3(0.0, FLOOR + 0.02, 0.0)), "plank")
 	for step in 2:
 		var y := _drop("wagon", 1.7, 2.6)
@@ -573,6 +580,7 @@ func _wagon() -> void:
 				kit.box(Vector3(0.4 if k % 2 == 0 else 2.4, 0.27, 2.9 if k % 2 == 0 else 0.4), Transform3D(Basis(Vector3.UP, 0.05 * sin(k * 2.0)),
 					Vector3(x, _drop("wagon", x, 0.0) + 0.12 + k * 0.27, 0.0 if k % 2 == 0 else 0.9)), "timber")
 	var holder := _hold(kit, "wagon", {"window_light": Vector3(-2.2, FLOOR + 1.6, 2.6), "door_light": Vector3(1.7, FLOOR + 1.6, 0.6), "chimney": Vector3(3.45, FLOOR + HIGH + 2.5, -0.7)})
+	_part(door, holder, "Door", Transform3D(Basis(Vector3.UP, -1.05), Vector3(0.9, FLOOR, 1.78)))
 	var pane := MeshInstance3D.new()
 	pane.name = "LitWindow"
 	pane.mesh = QuadMesh.new()
@@ -589,20 +597,28 @@ func _wagon() -> void:
 
 func _lockers() -> void:
 	var kit := Kit.new()
+	var doors := {}
 	for k in 6:
 		var x := -2.75 + k * 1.1
 		kit.box(Vector3(1.06, 2.9, 1.0), Transform3D(Basis(Vector3.BACK, 0.004 * (k % 3 - 1)), Vector3(x, 1.65, -0.3)), "plate", true)
 		var open := 0.7 if k == 1 else 0.0
 		var door := Transform3D(Basis(Vector3.UP, -open), Vector3(x - 0.5, 1.65, 0.24))
-		kit.box(Vector3(0.98, 2.74, 0.05), door * Transform3D(Basis.IDENTITY, Vector3(0.5, 0.0, 0.0)), "iron")
+		# Three of them fly open when the ball comes in.
+		var on := kit
+		if k in [0, 3, 4]:
+			on = Kit.new()
+			doors[k] = [on, door]
+			door = Transform3D.IDENTITY
+		on.box(Vector3(0.98, 2.74, 0.05), door * Transform3D(Basis.IDENTITY, Vector3(0.5, 0.0, 0.0)), "iron")
 		for y: float in [0.95, 1.05, 1.15]:
-			kit.box(Vector3(0.5, 0.03, 0.03), door * Transform3D(Basis.IDENTITY, Vector3(0.5, y, 0.04)), "plate")
-		kit.box(Vector3(0.05, 0.3, 0.09), door * Transform3D(Basis.IDENTITY, Vector3(0.85, 0.0, 0.05)), "worn")
+			on.box(Vector3(0.5, 0.03, 0.03), door * Transform3D(Basis.IDENTITY, Vector3(0.5, y, 0.04)), "plate")
+		on.box(Vector3(0.05, 0.3, 0.09), door * Transform3D(Basis.IDENTITY, Vector3(0.85, 0.0, 0.05)), "worn")
 	kit.box(Vector3(7.0, 0.22, 1.3), Transform3D(Basis.IDENTITY, Vector3(0.0, 0.1, -0.2)), "timber")
-	# Block under the bearer, down to wherever the ground is.
+	# Block under the bearer, down to wherever the ground is. It and the turntable stay when the rest goes up.
+	var stays := Kit.new()
 	for x: float in [-3.1, -1.05, 1.05, 3.1]:
 		var foot := minf(minf(_drop("lockers", x, 0.35), _drop("lockers", x, -0.75)), 0.0) - 0.15
-		kit.box(Vector3(0.55, -foot, 1.2), Transform3D(Basis.IDENTITY, Vector3(x, foot * 0.5, -0.2)), "concrete")
+		stays.box(Vector3(0.55, -foot, 1.2), Transform3D(Basis.IDENTITY, Vector3(x, foot * 0.5, -0.2)), "concrete")
 	for x: float in [-3.7, 3.7]:
 		kit.rod(Vector3(x, _drop("lockers", x, 2.2) - 0.3, 2.2), Vector3(x, 3.7, 2.2), 0.08, "iron")
 		kit.rod(Vector3(x, _drop("lockers", x, -1.0) - 0.3, -1.0), Vector3(x, 4.3, -1.0), 0.08, "iron")
@@ -619,9 +635,12 @@ func _lockers() -> void:
 	var plate := 0.0
 	for k in 12:
 		plate = maxf(plate, _drop("lockers", 1.7 * sin(k * TAU / 12.0), 4.2 + 1.7 * cos(k * TAU / 12.0)) + 0.07)
-	kit.rod(Vector3(0.0, plate - 0.4, 4.2), Vector3(0.0, plate, 4.2), 1.6, "plate", 28)
-	kit.arc(Vector3(0.0, plate - 0.02, 4.2), Vector3.RIGHT, Vector3.BACK, 1.6, 0.0, 360.0, 0.1, 0.12, "worn", false, 28)
-	_hold(kit, "lockers", {"interact": Vector3(0.0, 1.1, 4.2), "lamp": Vector3(0.0, 3.4, 1.6)})
+	stays.rod(Vector3(0.0, plate - 0.4, 4.2), Vector3(0.0, plate, 4.2), 1.6, "plate", 28)
+	stays.arc(Vector3(0.0, plate - 0.02, 4.2), Vector3.RIGHT, Vector3.BACK, 1.6, 0.0, 360.0, 0.1, 0.12, "worn", false, 28)
+	var holder := _hold(kit, "lockers", {"interact": Vector3(0.0, 1.1, 4.2), "lamp": Vector3(0.0, 3.4, 1.6)})
+	_part(stays, holder, "Foot")
+	for k: int in doors:
+		_part(doors[k][0], holder, "Door%d" % k, doors[k][1])
 
 
 func _moss() -> void:
@@ -780,9 +799,10 @@ func _slab() -> void:
 	kit.ramp(rows, "concrete")
 	var edge: Vector3 = rows[-1][1]
 	kit.box(Vector3(5.5, 0.62, 0.5), Transform3D(Basis(Vector3.RIGHT, -0.36), edge + Vector3(0.0, -0.36, -0.3)), "concrete")
+	var rods := Kit.new()
 	for k in 6:
-		var at := edge + Vector3(-2.3 + k * 0.92 + 0.1 * sin(k * 5.0), -0.28, -0.05)
-		kit.rod(at, at + Vector3(0.12 * sin(k * 2.0), 0.02 - 0.12 * (k % 3), 0.35 + 0.2 * (k % 2)), 0.028, "iron", 6)
+		var at := Vector3(-2.3 + k * 0.92 + 0.1 * sin(k * 5.0), 0.0, 0.0)
+		rods.rod(at, at + Vector3(0.12 * sin(k * 2.0), 0.02 - 0.12 * (k % 3), 0.35 + 0.2 * (k % 2)), 0.028, "iron", 6)
 	for k in 9:
 		var x := -2.5 + (k % 3) * 2.5
 		var z := 3.4 - (k / 3) * 2.0
@@ -790,7 +810,7 @@ func _slab() -> void:
 		var high := foot + 2.7 * pow((z + 5.4) / 9.6, 1.45) - 0.2
 		if high - low > 0.35:
 			kit.box(Vector3(1.6, high - low + 0.5, 1.5), Transform3D(Basis(Vector3.UP, 0.4 * sin(k * 3.3)), Vector3(x, (high + low) * 0.5 - 0.25, z)), "concrete", true)
-	_hold(kit, "slab", {"lip": edge})
+	_part(rods, _hold(kit, "slab", {"lip": edge}), "Rods", Transform3D(Basis.IDENTITY, edge + Vector3(0.0, -0.28, -0.05)))
 
 
 # A flat wagon that somebody winched across the wash: the way over, and a jump for a ball that takes it at speed.
@@ -879,18 +899,23 @@ func _music() -> void:
 		kit.box(Vector3(0.05, 0.62, 0.04), Transform3D(Basis.IDENTITY, Vector3(-0.64 + k * 0.16, 0.76, 0.49)), "brass")
 	kit.box(Vector3(1.4, 0.62, 0.02), Transform3D(Basis.IDENTITY, Vector3(0.0, 0.76, 0.475)), "iron")
 	kit.rod(Vector3(0.35, 1.65, -0.1), Vector3(0.35, 1.7, -0.1), 0.42, "worn", 26)
-	kit.rod(Vector3(0.35, 1.7, -0.1), Vector3(0.35, 1.73, -0.1), 0.38, "iron", 26)
-	var last := Vector3(-0.5, 1.62, -0.25)
+	var record := Kit.new()
+	record.rod(Vector3.ZERO, Vector3(0.0, 0.03, 0.0), 0.38, "iron", 26)
+	var horn := Kit.new()
+	var foot := Vector3(-0.5, 1.62, -0.25)
+	var last := Vector3.ZERO
 	var width := 0.045
 	for k in range(1, 12):
 		var t := k / 11.0
-		var at := Vector3(-0.5 + 0.12 * sin(t * PI), 1.62 + 1.0 * sin(t * 2.0), -0.25 + 0.85 * t * t)
+		var at := Vector3(0.12 * sin(t * PI), sin(t * 2.0), 0.85 * t * t)
 		var next := 0.045 + 0.46 * pow(t, 3.2)
-		kit.rod(last, at, width, "brass", 18, next, false, false)
-		kit.rod(at, last, next * 0.985, "brass", 18, width * 0.97, false, false)
+		horn.rod(last, at, width, "brass", 18, next, false, false)
+		horn.rod(at, last, next * 0.985, "brass", 18, width * 0.97, false, false)
 		last = at
 		width = next
-	_hold(kit, "music")
+	var holder := _hold(kit, "music")
+	_part(record, holder, "Record", Transform3D(Basis.IDENTITY, Vector3(0.35, 1.7, -0.1)))
+	_part(horn, holder, "Horn", Transform3D(Basis.IDENTITY, foot))
 
 
 # A field radio on two crates, its wire run up a pole.
@@ -980,10 +1005,12 @@ func _board() -> void:
 		kit.bar(Vector3(x, _drop("board", x, 0.0) - 0.4, 0.0), Vector3(x * 0.96, 4.5, 0.0), 0.2, 0.26, "iron", true, Vector3.BACK)
 	kit.box(Vector3(4.4, 0.2, 0.24), Transform3D(Basis.IDENTITY, Vector3(0.0, 4.35, 0.0)), "iron")
 	kit.box(Vector3(3.3, 2.6, 0.12), Transform3D(Basis(Vector3.BACK, 0.012), Vector3(0.0, 2.55, 0.08)), "plate", true)
+	var papers := Kit.new()
+	var pinned := Vector3(0.0, 3.55, 0.17)
 	for k in 6:
 		var at := Vector3(-1.05 + (k % 3) * 1.05 + 0.08 * sin(k * 2.2), 3.1 - floorf(k / 3.0) * 1.15, 0.17)
-		kit.box(Vector3(0.62, 0.84, 0.015), Transform3D(Basis(Vector3.BACK, 0.07 * sin(k * 3.7)), at), "canvas")
-	_hold(kit, "board", {"interact": Vector3(0.0, 1.0, 2.0)})
+		papers.box(Vector3(0.62, 0.84, 0.015), Transform3D(Basis(Vector3.BACK, 0.07 * sin(k * 3.7)), at - pinned), "canvas")
+	_part(papers, _hold(kit, "board", {"interact": Vector3(0.0, 1.0, 2.0)}), "Papers", Transform3D(Basis.IDENTITY, pinned))
 
 
 func _pen() -> void:
@@ -1000,10 +1027,14 @@ func _pen() -> void:
 		kit.rod(Vector3(x, 2.85, -1.3), Vector3(x, 2.85, 1.3), 0.08, "iron")
 		for z: float in [-1.0, 1.0]:
 			kit.rod(Vector3(x, 2.85, z - 0.07), Vector3(x, 2.85, z + 0.07), 0.42, "iron", 18)
-	kit.box(Vector3(3.2, 0.12, 0.9), Transform3D(Basis(Vector3.UP, 0.1), Vector3(5.4, 1.35, 0.6)), "plank", true)
-	for x: float in [4.2, 6.5]:
-		kit.box(Vector3(0.5, 1.3, 0.7), Transform3D(Basis.IDENTITY, Vector3(x, 0.62, 0.6)), "iron", true)
-	_hold(kit, "pen", {"interact": Vector3(0.0, 1.0, 3.6), "pet_home": Vector3(-1.4, 0.0, 3.4), "bench": Vector3(5.4, 1.0, 2.8)})
+	# The companion's bench beside it stands by itself.
+	var bench := Kit.new()
+	var stands := Vector3(5.4, 0.0, 0.6)
+	bench.box(Vector3(3.2, 0.12, 0.9), Transform3D(Basis(Vector3.UP, 0.1), Vector3(0.0, 1.35, 0.0)), "plank", true)
+	for x: float in [-1.2, 1.1]:
+		bench.box(Vector3(0.5, 1.3, 0.7), Transform3D(Basis.IDENTITY, Vector3(x, 0.62, 0.0)), "iron", true)
+	var holder := _hold(kit, "pen", {"interact": Vector3(0.0, 1.0, 3.6), "pet_home": Vector3(-1.4, 0.0, 3.4), "bench": Vector3(5.4, 1.0, 2.8)})
+	_part(bench, holder, "Bench", Transform3D(Basis.IDENTITY, stands))
 
 
 # An old spillway chute that ends in a kicker, and beyond it three pipe rings in a frame.

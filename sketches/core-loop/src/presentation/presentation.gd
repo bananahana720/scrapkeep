@@ -39,6 +39,7 @@ const Neighbours := preload("res://src/presentation/neighbours.gd")
 const BrindleAtWork := preload("res://src/presentation/brindle_at_work.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
 const GroundTraces := preload("res://src/presentation/ground_traces.gd")
+const StoneMarks := preload("res://src/presentation/stone_marks.gd")
 const TraceSight := preload("res://src/presentation/trace_sight.gd")
 const TraceThings := preload("res://src/presentation/trace_things.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
@@ -97,6 +98,7 @@ var set_dressing: Node3D
 var park_props: Node3D
 var ambient_life: Node3D
 var neighbours: Node3D
+var stone_marks: StoneMarks
 var brindle_at_work: Node3D
 var work_machines: Node3D
 var site_markers: Node3D
@@ -336,6 +338,11 @@ func introducing(warden: bool) -> bool:
 
 func reading() -> bool:
 	return flourish != null and flourish.reading()
+
+
+# A clear's stamp is due, waiting for the card or playing.
+func clear_pending() -> bool:
+	return flourish_cues != null and flourish_cues.clear_pending()
 
 
 func close_up() -> bool:
@@ -706,6 +713,7 @@ func _sync_dressing() -> void:
 	add_child(park_props)
 	park_props.setup(ctx)
 	park_props.prop_kicked.connect(juice.on_prop_kicked)
+	park_props.prop_heaved.connect(juice.on_prop_heaved)
 	if not is_instance_valid(work_machines):
 		work_machines = WorkMachines.new()
 		add_child(work_machines)
@@ -714,6 +722,10 @@ func _sync_dressing() -> void:
 		neighbours = Neighbours.new()
 		add_child(neighbours)
 		neighbours.setup(ctx)
+	if not is_instance_valid(stone_marks):
+		stone_marks = StoneMarks.new()
+		add_child(stone_marks)
+		stone_marks.setup(ctx, vfx, audio)
 	if not is_instance_valid(brindle_at_work):
 		brindle_at_work = BrindleAtWork.new()
 		add_child(brindle_at_work)

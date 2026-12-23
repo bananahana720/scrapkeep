@@ -20,19 +20,36 @@ import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stam
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { globToRegExp as compileGlob, parseTsv } from "./lib/fs-walk.mjs";
 import { gitOptional } from "./lib/git.mjs";
-import { resolveGodotBinary, scratchHomeEnv, userDataEnv } from "./lib/godot-runtime.mjs";
+import {
+  resolveGodotBinary,
+  scratchHomeEnv,
+  testGodot,
+  userDataEnv,
+} from "./lib/godot-runtime.mjs";
 import { noVerdictLine } from "./lib/no-verdict.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const root = REPO_ROOT;
 const TIMINGS_FILE = path.join(root, "scripts", "sketch-fast.timings.json");
 export const binary = resolveGodotBinary();
+export const testEngine = testGodot(binary);
 const errorLine = /^(SCRIPT ERROR|ERROR|FAIL)\b/m;
 // quirk: headless Godot on macOS logs dummy-renderer RID/resource teardown noise at exit.
 const TEARDOWN_NOISE =
   /^ERROR: \d+ (?:RID allocations of type '\w*RendererDummy\w*' were leaked|resources still in use) at exit\b.*\r?\n?/gm;
 export const withoutTeardownNoise = (output, platform = process.platform) =>
   platform === "darwin" ? output.replace(TEARDOWN_NOISE, "") : output;
+const EXIT_LEAK =
+  /^(?:WARNING: [^\n]*ObjectDB instances? [^\n]*leaked at exit|ERROR: \d+ resources? still in use at exit)/m;
+export const leakedAtExit = (output) => EXIT_LEAK.test(output ?? "");
+
+export function leakLine(tests, warmBatches = 0) {
+  if (!tests.length && !warmBatches) return null;
+  const named = tests.slice(0, 10).map((test) => path.posix.basename(test, ".gd"));
+  const more = tests.length > named.length ? `, +${tests.length - named.length} more` : "";
+  const unnamed = warmBatches ? `; ${warmBatches} warm batches leaked too, tests not named` : "";
+  return `${tests.length} tests left objects or resources behind at exit (a warning, not red): ${named.join(", ")}${more}${unnamed}`;
+}
 const TIMEOUT_MS = 180_000;
 const SLOWEST = 10;
 const RECEIPT_SCHEMA = "scrapkeep-smoke-receipt/1";
@@ -59,6 +76,7 @@ export function testScripts(directory) {
 const SOLO_MARKER = /^#\s*smoke:\s*solo\b/;
 const BOT_MARKER = /^#\s*smoke:\s*bots\b/;
 const FIXED_FPS_MARKER = /^#\s*smoke:.*\bfixed-fps=(\d+)\b/;
+const SCRIPT_ERRORS_MARKER = /^#\s*smoke:.*\bscript-errors=(\d+)\b/;
 const MAX_FIXED_FPS = 1000;
 const MARKER_LINES = 5;
 
@@ -66,6 +84,9 @@ const TIMEOUT_MARKER = /^#\s*smoke:.*\btimeout=(\d+)s\b/;
 const MAX_TIMEOUT_MS = 360_000;
 const MAX_BOT_TIMEOUT_MS = 2_400_000;
 const BOT_TIMEOUT_MS = 1_200_000;
+const LONG_MIN_MS = 600_000;
+const LONG_UNTIMED_MS = 1_200_000;
+const LIMIT_FACTOR = 4;
 
 export function isBot(source) {
   return source.split("\n", MARKER_LINES).some((line) => BOT_MARKER.test(line.replace(/\r$/, "")));
@@ -82,6 +103,22 @@ export function testFixedFps(source) {
   return null;
 }
 
+export function plantedScriptErrors(source) {
+  for (const line of source.split("\n", MARKER_LINES)) {
+    const match = SCRIPT_ERRORS_MARKER.exec(line.replace(/\r$/, ""));
+    if (match) return Number(match[1]);
+  }
+  return 0;
+}
+
+export function settleScriptErrors(output, planted, timedOut = false) {
+  if (!planted) return output;
+  const seen = scriptErrorCount(output);
+  if (seen === planted || (timedOut && seen < planted))
+    return output.replace(/^SCRIPT ERROR\b/gm, "PLANTED SCRIPT ERROR");
+  return `${output}\nFAIL: says it plants ${planted} script errors and ${seen} came\n`;
+}
+
 const MAX_TIME_SCALE = 4;
 
 export function timeScale(env = process.env) {
@@ -94,7 +131,8 @@ export function timeScale(env = process.env) {
   return scale;
 }
 
-export function testTimeoutMs(source, scale = 1) {
+// quirk: macrun sets SMOKE_LONG_LIMITS, because a healthy test on a busy Mac outlasts the limits below and then has no verdict.
+export function testTimeoutMs(source, scale = 1, timedMs, env = process.env) {
   const bots = isBot(source);
   let limit = bots ? BOT_TIMEOUT_MS : TIMEOUT_MS;
   for (const line of source.split("\n", MARKER_LINES)) {
@@ -107,7 +145,23 @@ export function testTimeoutMs(source, scale = 1) {
       break;
     }
   }
-  return Math.round(limit * scale);
+  const own = Math.round(limit * scale);
+  if (env.SMOKE_LONG_LIMITS !== "1") return own;
+  const long = Number.isFinite(timedMs)
+    ? Math.max(LONG_MIN_MS, timedMs * LIMIT_FACTOR)
+    : LONG_UNTIMED_MS;
+  return Math.max(own, long);
+}
+
+// quirk: one engine runs a whole batch, so the sum of the single limits lets one hung test hold it for over an hour.
+export function batchTimeoutMs(rows) {
+  const sum = rows.reduce((total, row) => total + row.timeoutMs, 0);
+  const longest = Math.max(...rows.map((row) => row.timeoutMs));
+  const measured = rows.reduce(
+    (total, row) => total + (Number.isFinite(row.timedMs) ? row.timedMs : SMOKE_BATCH_FALLBACK_MS),
+    0,
+  );
+  return Math.min(sum, Math.max(longest, measured * LIMIT_FACTOR));
 }
 
 export function isSolo(source) {
@@ -171,7 +225,12 @@ export function batchable(source) {
       .split("\n")
       .map((line) => line.replace(/\r$/, "").trim())
       .find((line) => line !== "" && !line.startsWith("#")) ?? "";
-  return /^extends SceneTree$/.test(firstCode) && !isSolo(source) && !BATCH_SOLO.test(source);
+  return (
+    /^extends SceneTree$/.test(firstCode) &&
+    !isSolo(source) &&
+    !BATCH_SOLO.test(source) &&
+    !plantedScriptErrors(source)
+  );
 }
 
 export function takeBatch(queue, canBatch, maxTests = BATCH_MAX_TESTS, maxMs = BATCH_MAX_MS) {
@@ -704,7 +763,11 @@ function gitState() {
 
 function godotState() {
   const result = spawnSync(binary, ["--version"], { encoding: "utf8", timeout: 20_000 });
-  return { binary, version: result.status === 0 ? result.stdout.trim() : null };
+  return {
+    binary,
+    version: result.status === 0 ? result.stdout.trim() : null,
+    ...(testEngine.binary === binary ? {} : { test_binary: testEngine.binary }),
+  };
 }
 
 function countStems(directory) {
@@ -1017,6 +1080,7 @@ function report(job, status, output, ms, signal = null, timedOut = false) {
     exit: status,
     ms,
     solo: Boolean(job.solo),
+    leak: job.test && leakedAtExit(output) ? job.test : null,
     passes,
     fails,
     verdict_line: verdict,
@@ -1108,11 +1172,12 @@ export async function importWithRetry(name, base, run = runImport, log = console
 }
 
 // quirk: A GDScript exception can unwind the only coroutine that would quit the tree.
-export function stopOnScriptError(child) {
+export function stopOnScriptError(child, planted = 0) {
   let failed = false;
+  let seen = 0;
   for (const input of [child.stdout, child.stderr]) {
     createInterface({ input }).on("line", (line) => {
-      if (!failed && /^SCRIPT ERROR:/.test(line)) {
+      if (!failed && /^SCRIPT ERROR:/.test(line) && ++seen > planted) {
         failed = true;
         child.kill("SIGKILL");
       }
@@ -1125,8 +1190,10 @@ function runAsync(job) {
   return new Promise((resolve) => {
     const started = Date.now();
     const dataHome = mkdtempSync(path.join(os.tmpdir(), "sketch-smoke-"));
-    const child = spawn(binary, job.args, { env: { ...process.env, ...userDataEnv(dataHome) } });
-    const scriptFailed = stopOnScriptError(child);
+    const child = spawn(testEngine.binary, job.args, {
+      env: { ...process.env, ...testEngine.env, ...userDataEnv(dataHome) },
+    });
+    const scriptFailed = stopOnScriptError(child, job.planted);
     let output = "";
     child.stdout.on("data", (chunk) => (output += chunk));
     child.stderr.on("data", (chunk) => (output += chunk));
@@ -1139,7 +1206,8 @@ function runAsync(job) {
       clearTimeout(timer);
       rmSync(dataHome, { recursive: true, force: true });
       const exit = scriptFailed() ? 1 : code;
-      resolve(report(job, exit, output, Date.now() - started, signal, timedOut));
+      const settled = settleScriptErrors(output, job.planted, timedOut);
+      resolve(report(job, exit, settled, Date.now() - started, signal, timedOut));
     });
   });
 }
@@ -1152,21 +1220,24 @@ function readSmokeTimings(file = TIMINGS_FILE) {
   }
 }
 
+let warmBatchLeaks = 0;
+
 async function runBatchJobs(batchJobs) {
   const directory = batchJobs[0].directory;
   const fixedFps = batchJobs[0].fixedFps ?? null;
   const fixedFpsArgs = fixedFps ? ["--fixed-fps", String(fixedFps)] : [];
   const rels = batchJobs.map((job) => job.rel);
-  const timeoutMs = batchJobs.reduce((sum, job) => sum + (job.timeoutMs || TIMEOUT_MS), 0);
+  const timeoutMs = batchTimeoutMs(batchJobs);
   const dataHome = mkdtempSync(path.join(os.tmpdir(), "sketch-smoke-"));
   const started = Date.now();
   const result = await new Promise((resolve) => {
     const child = spawn(
-      binary,
+      testEngine.binary,
       ["--headless", ...fixedFpsArgs, "--path", directory, "--script", "res://tools/test_batch.gd"],
       {
         env: {
           ...process.env,
+          ...testEngine.env,
           ...userDataEnv(dataHome),
           SCRAPKEEP_TEST_BATCH: rels.join(","),
         },
@@ -1185,6 +1256,7 @@ async function runBatchJobs(batchJobs) {
   });
   const { done, cut, rest, outside } = splitBatch(result.output, rels, Date.now() - started);
   const outsideLeak = batchHasOutsideError(outside);
+  if (!outsideLeak && leakedAtExit(outside)) warmBatchLeaks++;
   const unexpectedExit =
     result.signal !== null ||
     result.code === null ||
@@ -1395,8 +1467,8 @@ async function main() {
       const isSoloJob = isSolo(source);
       const fixedFps = testFixedFps(source);
       const fixedFpsArgs = fixedFps ? ["--fixed-fps", String(fixedFps)] : [];
-      const timeoutMs = testTimeoutMs(source, scale);
       const timedMs = timings[rel];
+      const timeoutMs = testTimeoutMs(source, scale, timedMs);
       const canBatch =
         options.batch &&
         batchSize > 1 &&
@@ -1414,8 +1486,10 @@ async function main() {
         fixedFps,
         ms: Number.isFinite(timedMs) ? timedMs : SMOKE_BATCH_FALLBACK_MS,
         canBatch,
+        planted: plantedScriptErrors(source),
         solo: isSoloJob,
         timeoutMs,
+        timedMs,
         quarantined: quarantine.has(path.posix.basename(script, ".gd")),
         quarantine: quarantineRows.find((row) => row.test === path.posix.basename(script, ".gd")),
       };
@@ -1446,6 +1520,8 @@ async function main() {
     console.log(`  ${result.label}`);
     for (const line of result.skips.slice(0, 3)) console.log(`    ${line}`);
   }
+  const leaks = leakLine(results.map((result) => result.leak).filter(Boolean), warmBatchLeaks);
+  if (leaks) console.log(leaks);
   for (const line of quarantineLines(quarantineRecords(results))) console.log(line);
   for (const entry of expired) console.log(expiredLine(entry));
   const unverdicted = results.filter(

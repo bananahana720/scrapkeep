@@ -12,6 +12,8 @@ uniform float roughness = 1.0;
 uniform float metal = 0.0;
 // Cloth carries no dirt: its red says how freely the wind moves it.
 uniform float weathered = 1.0;
+// What the ball itself carries stays whole: it always hangs between the lens and the ball.
+uniform bool carried = false;
 // Vertical posts swap side-face U/V so horizontal wood grain runs along Y.
 uniform bool vertical_grain = false;
 uniform vec3 stain : source_color = vec3(0.30, 0.15, 0.09);
