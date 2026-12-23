@@ -175,6 +175,10 @@ func _pass(hz: int) -> void:
 	hand.take_damage(hand.max_hp)
 	t.eq("the Warden cannot be hurt while it hangs high", hand.chunks_left(), 3)
 	t.eq("and no break is told", fleet.breaks(), 0)
+	var named := {}
+	hand.hit_player.connect(func(_amount: float, _shove: Vector3) -> void:
+		var id: String = "W09" if T.plant_active("--plant-misnamed") else hand.landed_attack
+		named[id] = int(named.get(id, 0)) + 1)
 	var cut := 0
 	t.check("the circle shows where the fight begins", circle.visible)
 	for i: int in ORDERS[hz]:
@@ -192,6 +196,8 @@ func _pass(hz: int) -> void:
 		if cut < 3:
 			await _floor_wakes(player, hand, driver, hz)
 			await _rhythm(player, driver, hz, 2.5 if cut == 2 else 3.5, game.presentation.audio)
+	t.check("each blow that meets the ball carries its own name", int(named.get("W08", 0)) > 0 and named.get("W08", 0) == driver.struck.pluck
+			and named.get("W09", 0) == driver.struck.ballast and not named.has(""), "%s, struck %s" % [named, driver.struck])
 	t.eq("nothing is marked once the Warden falls", driver.plate_targets(hand), [])
 	await _comes_down(player, hand, rig, hz)
 	t.check("the Warden is gone", not is_instance_valid(hand))

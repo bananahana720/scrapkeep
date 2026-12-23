@@ -51,6 +51,8 @@ const PRESS_S := 1.5
 const ROLLS_MPS := 8.0
 const ROLLS_S := 1.0
 const BALLAST_WARN := 1.15
+# What each blow is called when it was the last one (core/event_kinds.gd).
+const ATTACK_IDS := {"pluck": "W08", "ballast": "W09"}
 # The stone comes down so far ahead of the middle of its ring, where the ball sees it land.
 const STONE_AHEAD := 5.0
 # The string is heard three times: it runs out, pulls tight, a fifth higher, and snaps.
@@ -587,8 +589,10 @@ func _step_marks(w, at: Vector3, v: Vector3, delta: float) -> void:
 		if mark.contains(at):
 			struck[row.kind] += 1
 		# A blow takes health and nothing else: even a small hop would cost a ball in a hard turn its line.
+		w.landed_attack = ATTACK_IDS[row.kind]
 		if not mark.contains(at) or w.deal_big_hit(Vector3.ZERO):
 			_sound(w, "womp", spot, 0.85)
+		w.landed_attack = ""
 		_erase(i)
 
 
