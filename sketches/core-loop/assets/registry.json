@@ -5021,19 +5021,6 @@
    "exception_why": "Base curb and hub plus rotating plate node with worn rail guides."
   },
   {
-   "id": "ticket_desk",
-   "path": "res://assets/models/camp/story/ticket_desk.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "Islands ticket desk prop",
-   "desk_height_m": 0.7,
-   "seat_height_m": 0.36,
-   "provenance": {
-    "recipe": "tools/blender/camp/story/trace_props.py",
-    "note": "Folding ticket desk (desk height 0.70 m, leg room to 0.62 m, stool seat height 0.36 m, free leg/stool room behind desk). Separate nodes: Stool, Stamp, TicketPile (0.08x0.12x0.04 m), CashTin (child CashTinLid on -Z hinge), PriceBoard (child price_board_face)."
-   }
-  },
-  {
    "id": "cannon_launcher_body",
    "path": "res://assets/models/cannon_launcher_body.glb",
    "class": "landmark",
@@ -48041,6 +48028,23 @@
    }
   },
   {
+   "id": "ticket_stand",
+   "path": "res://assets/models/ticket_stand.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/ticket_stand.gd",
+   "provenance": {
+    "recipe": "tools/blender/ticket_stand.py",
+    "note": "Desk, stool, price board, lantern and the five metre parasol behind them. Moving node: Stamp. LampGlass burns, the empty Lamp says where."
+   },
+   "exception": {
+    "tris": 8500,
+    "verts": 9500,
+    "draws": 4
+   },
+   "exception_why": "One in the game, passed at a few metres."
+  },
+  {
    "id": "trebuchet_launcher_arm",
    "path": "res://assets/models/trebuchet_launcher_arm.glb",
    "class": "landmark",
@@ -59551,17 +59555,6 @@
    }
   },
   {
-   "id": "ticket_price_board",
-   "path": "res://assets/textures/camp/story/ticket_price_board.png",
-   "class": "texture",
-   "ships": true,
-   "loader": "ticket_desk.glb price board face",
-   "provenance": {
-    "recipe": "tools/blender/camp/story/trace_props.py",
-    "note": "Hand-painted fare board graphic (no text)."
-   }
-  },
-  {
    "id": "brindle_fur_c",
    "path": "res://assets/textures/characters/brindle_fur_c.webp",
    "class": "texture",
@@ -61015,6 +61008,39 @@
    "provenance": {
     "recipe": "tools/nano_banana/generate_pbr_suite.py + process_pbr_suite.py",
     "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "ticket_stand_c",
+   "path": "res://assets/textures/props/ticket_stand_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ticket_stand.gd",
+   "provenance": {
+    "recipe": "tools/blender/ticket_stand.py",
+    "note": "Colour of the whole stand."
+   }
+  },
+  {
+   "id": "ticket_stand_m",
+   "path": "res://assets/textures/props/ticket_stand_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ticket_stand.gd",
+   "provenance": {
+    "recipe": "tools/blender/ticket_stand.py",
+    "note": "Occlusion, roughness and metal of the whole stand."
+   }
+  },
+  {
+   "id": "ticket_stand_n",
+   "path": "res://assets/textures/props/ticket_stand_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ticket_stand.gd",
+   "provenance": {
+    "recipe": "tools/blender/ticket_stand.py",
+    "note": "Normals of the whole stand."
    }
   },
   {
@@ -64377,8 +64403,10 @@
   "tailwater_window",
   "thermal_air",
   "thermal_vent",
-  "ticket_desk",
-  "ticket_price_board",
+  "ticket_stand",
+  "ticket_stand_c",
+  "ticket_stand_m",
+  "ticket_stand_n",
   "timber_portal",
   "timber_portal_detail1",
   "timber_portal_detail2",

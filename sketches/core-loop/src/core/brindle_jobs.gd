@@ -13,25 +13,29 @@ const ROWS := {
 	},
 	"park_islands": {
 		"job": "desk",
-		# Ten metres left of the tram's cable, looking up the deck to the lip the ball comes over two seconds earlier.
-		"at": Vector2(-10.0, -412.0),
-		"looks_at": Vector2(-1.0, -440.0),
+		# Twelve metres beside the road where the ball lands from the first big jump: he has no body, and nobody lands on the
+		# line exactly. The menders' corner is six metres behind him, and the rope spools roll on ahead, away from him.
+		# He looks up the road to where the ball comes from.
+		"at": Vector2(-12.0, -470.0),
+		"looks_at": Vector2(0.0, -507.0),
 	},
 }
 
+# held: what of the furniture he takes in his paw, {node: bone}. lamp: the one lantern he works by.
 # work: nobody there. rise: he has seen you. hold: until you are past. greet: as you go by. after: once you are gone.
 # Only at the scales: look: the plate felt you. book: he writes it down. awed: you are much heavier than last time.
 const JOBS := {
 	"desk": {
-		"furniture": "res://assets/models/camp/story/ticket_desk.glb",
-		# How far in front of him the middle of it stands, and what of it he takes in his paw: {node: bone}.
+		# How far in front of him the middle of the desk stands: src/presentation/ticket_stand.gd.
 		"ahead": 0.62,
+		"lamp": {"energy": 2.2, "range_m": 5.0},
 		"held": {"Stamp": "stamp"},
 		"hooked": {"work": "desk_work", "rise": "desk_rise", "hold": "desk_offer", "greet": "desk_salute", "after": "desk_after_free"},
 		"singed": {"work": "desk_work", "rise": "desk_bill", "hold": "desk_bill_hold", "greet": "", "after": "desk_after_bill"},
 	},
 	# He stands at his own desk in front of the weighing hut: src/presentation/weigh_hut.gd.
 	"scales": {
+		"lamp": {"energy": 1.1, "range_m": 2.6},
 		"held": {"Counter": "counter", "Rider": "rider", "Pebble1": "pebble"},
 		"hooked": {"work": "scale_work", "rise": "scale_rise", "hold": "scale_watch", "greet": "", "after": "scale_missed", "look": "scale_look", "book": "scale_write", "awed": "scale_impressed"},
 		"singed": {"work": "scale_work", "rise": "scale_rise", "hold": "scale_watch", "greet": "", "after": "scale_missed", "look": "scale_look", "book": "scale_write", "awed": "scale_impressed"},
