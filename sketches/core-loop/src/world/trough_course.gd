@@ -56,6 +56,8 @@ const CRUSH_TOSS := 14.0
 const NEAR_M := 60.0
 # A half that lands across the way of the ball within this long bursts as if it had landed on it.
 const LENS_UNDER_M := 0.5
+# The camera stands still between two pictures, and this is how long that may be.
+const LENS_LOOK_S := 1.0 / 30.0
 const LAND_LOOK_S: Array[float] = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
 
 # Makes the node that shows the flood. Presentation sets it, so a game without pictures runs the same ride.
@@ -705,6 +707,8 @@ func _bursts(reach: Vector2, stands: Transform3D, now: Transform3D, lands: bool)
 		return TroughBurst.covers(trough, reach, stands, now, ball + Vector3(velocity.x, 0.0, velocity.z) * late))
 	# It never comes down through the picture. A lens that is still up in the trough is not under it.
 	on_ball = on_ball or _ctx.camera != null and TroughBurst.covers(trough, reach, stands, now, _ctx.camera.global_position, LENS_UNDER_M)
+	# Nor does the lens roll in at its open end while the ball is under it.
+	on_ball = on_ball or _ctx.camera != null and TroughBurst.hides(trough, reach, stands, now, _ctx.camera.global_position + velocity * LENS_LOOK_S, ball)
 	var under := _enemies_under(reach, stands, now)
 	if not on_ball and under.is_empty():
 		return false

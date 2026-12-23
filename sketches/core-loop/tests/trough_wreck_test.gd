@@ -7,7 +7,9 @@ extends SceneTree
 # (c) its staves fly clear of the ball;
 # (d) it does not come down through the camera either;
 # (e) a half with nobody under it stays whole and solid, unless it would lie across the way down.
+# (f) nor does it close in round the camera of a ball that rolls along the trough under it, at 30 pictures a second.
 # `-- spans=0-3` drops only these, so that several runs can share the work. (e) goes with the last span.
+# `-- along spans=0-3` does only (f).
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -20,6 +22,7 @@ const AFTER_S := 0.4
 # A blow, and not the ground: a ball loses this much in one step.
 const HIT_MPS := 4.0
 const HIGH_M := 16.0
+const PICTURES := 30
 const ALONE_S := 6.0
 const CLEAR_M := 1.4
 # Out of the way of everything that falls.
@@ -36,6 +39,12 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _boot()
+	if "along" in OS.get_cmdline_user_args():
+		await _build()
+		for i: int in _which():
+			await _along(i)
+		await _leave()
+		return
 	for first_fast: bool in [false, true]:
 		await _build()
 		for i: int in _which():
@@ -179,14 +188,49 @@ func _under(i: int, half: int, fast: bool) -> void:
 	_t.check(name + "it does not come down through the camera", through == 0, "%d times" % through)
 
 
+# The ball comes along the trough at speed and each half in turn comes down on it.
+func _along(i: int) -> void:
+	Engine.max_fps = PICTURES
+	for half in 1 if _is_bridge(i) else 2:
+		await _build()
+		var node: Node3D = _pieces(i, half)[0]
+		var line = _course.trough.line
+		var d := _middle(i, half)
+		var way: Vector3 = (line.tangent(d) * Vector3(1.0, 0.0, 1.0)).normalized() * FAST_MPS
+		var spot := _on_ground(line.at(d))
+		_drop(i)
+		var falls: float = sqrt(2.0 * maxf(node.position.y - _pieces(i, half)[1].position.y, 1.0) / _course.FALL_GRAVITY) + half * _course.HALF_LATE_S
+		_game.player.reset_to(_on_ground(spot - way * falls), way)
+		_game.camera.snap(way.normalized())
+		var seen := {"pictures": 0, "inside": 0}
+		var look := func() -> void:
+			var lens := _lens_over(i, half, node)
+			seen.pictures += 1
+			seen.inside += int(node.visible and lens > 0.0 and lens < _course.trough.wall_height() and _on_piece(i, half, node, _game.player.shown_position()).z < 0.0)
+		var each := func() -> void: look.call_deferred()
+		process_frame.connect(each)
+		for tick in int((falls + AFTER_S) * Engine.physics_ticks_per_second):
+			if _speed() > 1.0:
+				_game.player.set_velocity_now(_game.player.state.velocity.normalized() * FAST_MPS)
+			await physics_frame
+		process_frame.disconnect(each)
+		_t.check("(f) span %d half %d, 25 m/s along it: the camera is never in it with the ball under it" % [i, half], seen.inside == 0 and not node.visible, "%d of %d pictures, %s" % [seen.inside, seen.pictures, "whole" if node.visible else "in pieces"])
+	Engine.max_fps = 0
+
+
 # How far the camera is over the floor of this piece, negative under it. INF beside it.
 func _lens_over(i: int, half: int, node: Node3D) -> float:
+	var reach: Vector2 = _course.trough.spans[i]
+	var at := _on_piece(i, half, node, _game.ctx.camera.global_position)
+	return at.z if absf(at.x - _middle(i, half)) < (reach.y - reach.x) * 0.2 and absf(at.y) < _course.trough.half_width(at.x) else INF
+
+
+func _on_piece(i: int, half: int, node: Node3D, place: Vector3) -> Vector3:
 	var reach: Vector2 = _course.trough.spans[i]
 	var stands := _middle(i, half)
 	if _is_bridge(i):
 		stands = reach.y if i == _course.trough.break_span else reach.x
-	var at: Vector3 = _course.trough.line.locate(_course.trough.line.at(stands) + node.transform.affine_inverse() * _game.ctx.camera.global_position)
-	return at.z if absf(at.x - _middle(i, half)) < (reach.y - reach.x) * 0.2 and absf(at.y) < _course.trough.half_width(at.x) else INF
+	return _course.trough.line.locate(_course.trough.line.at(stands) + node.transform.affine_inverse() * place)
 
 
 func _alone() -> void:
@@ -205,6 +249,10 @@ func _alone() -> void:
 			if pieces[0].visible != _solid(pieces[1]) or _is_bridge(i) and not pieces[0].visible:
 				odd.append([i, half])
 	_t.check("(e) with nobody under it what is whole is solid, and what is gone is not", odd.is_empty() and whole >= 4 and _staves().is_empty(), "%d whole, %s" % [whole, odd])
+
+
+func _speed() -> float:
+	return _game.player.state.velocity.length()
 
 
 # What of the trough stands at this place.
