@@ -304,6 +304,8 @@ func _breakup(hz: int) -> void:
 	await physics_frame
 	await physics_frame
 	var parent: Node = target.get_parent()
+	# A crew machine breaks into its own parts.
+	var own: bool = target.machine != null
 	var kills: int = _game.run.kills
 	var velocity: Vector3 = _game.player.state.velocity
 	var at: Vector3 = target.global_position + Vector3.FORWARD
@@ -317,10 +319,10 @@ func _breakup(hz: int) -> void:
 	while ticks < ceili(0.20 * hz):
 		await physics_frame
 		ticks += 1
-		wreck = parent.get_node_or_null("DeathScatter")
+		wreck = parent.get_node_or_null("LooseParts" if own else "DeathScatter")
 		if wreck != null:
 			break
-	var burst := wreck.get_node_or_null("Motor/ShellBurst") as MeshInstance3D if wreck != null else null
+	var burst := wreck.get_child(0).get_node_or_null("ShellBurst") as MeshInstance3D if wreck != null else null
 	_t.check("the delayed casing retains the killing element at %d Hz" % hz, burst != null
 		and burst.get_instance_shader_parameter("form") == Impact.Form.ICE
 		and burst.visible and not burst.get_instance_shader_parameter("dust")
@@ -384,9 +386,9 @@ func _falling_roof() -> void:
 		if wreck != null:
 			break
 	var pop := wreck.get_child(0).get_node_or_null("ShellBurst") as MeshInstance3D if wreck != null else null
-	_t.check("the falling roof keeps its warning while the crew sheds slam wreckage", is_instance_valid(fall)
+	_t.check("the falling roof keeps its warning while the crew sheds its tools", is_instance_valid(fall)
 		and fall.committed() and is_instance_valid(crew) and crew.is_dead() and not crew.visible
-		and pop != null and wreck.has_node("Jack") and wreck.has_node("Timber") and wreck.ground.is_valid()
+		and pop != null and wreck.has_node("Strut") and wreck.has_node("Timber") and wreck.ground.is_valid()
 		and pop.get_instance_shader_parameter("form") == Impact.Form.SLAM)
 
 

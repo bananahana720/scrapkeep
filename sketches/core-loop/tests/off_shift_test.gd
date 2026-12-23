@@ -11,7 +11,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const STAY := {"plated_brute": "old_job", "prop_crew": "break", "ballast_heavy": "adrift"}
-const APART := ["chaser", "ramp_flipper", "winch_drone", "burrower", "lamp_swarm", "kite_drone", "line_cutter"]
+const APART := ["chaser", "lobber", "hooker", "mag_trapper", "ramp_flipper", "winch_drone", "burrower", "lamp_swarm", "kite_drone", "line_cutter"]
 const TICK_RATES := [60, 90, 120]
 
 
@@ -20,11 +20,13 @@ class Body extends Node3D:
 	var number := 42
 	var wear := 0.0
 	var left := {"Part_Disc": true, "Part_Barrel": false, "Part_WheelL": true}
+	var tool := ""
+	var hangs := {}
 
 	func parts() -> Array[Dictionary]:
 		var out: Array[Dictionary] = []
 		for part_name in left:
-			out.append({"name": part_name, "weight": 1.0, "rolls": left[part_name]})
+			out.append({"name": part_name, "weight": 1.0, "rolls": left[part_name], "tool": part_name == tool})
 		return out
 
 	func take_off(part_name: String) -> Node3D:
@@ -32,12 +34,25 @@ class Body extends Node3D:
 			return null
 		var loose := MeshInstance3D.new()
 		loose.mesh = CylinderMesh.new()
-		loose.mesh.height = 0.2
+		loose.name = part_name
+		loose.mesh.height = 0.2 if part_name != "Part_Barrel" else 1.4
 		loose.transform = global_transform
+		if left.has(hangs.get(part_name)):
+			var hung := take_off(hangs[part_name])
+			hung.transform = Transform3D(Basis.IDENTITY, Vector3.UP)
+			loose.add_child(hung)
 		return loose
 
 	func show_wear(amount: float) -> void:
 		wear = amount
+
+
+# Stands in for the pool of a horde: only where its wrecks go.
+class Crowd extends RefCounted:
+	var space: Node3D
+
+	func scatter_space() -> Node3D:
+		return space
 
 
 var game
@@ -85,6 +100,7 @@ func _run() -> void:
 	await _ball_keeps_speed()
 	await _never_throws_a_resting_ball()
 	await _nothing_trails_the_ball()
+	await _stands_where_it_fell()
 	await _leaves_a_spent_ball()
 	await _bump_at_every_rate()
 	await _shoved_into_a_pack()
@@ -93,6 +109,7 @@ func _run() -> void:
 	await _light_parts()
 	await _shed_while_alive()
 	await _crew_machines()
+	await _crew_machine_ends()
 	game.events.stage_content_cleared.emit("arena")
 	await _frames(0.05)
 	t.check("the next place starts empty", OffShift.standing(self).is_empty())
@@ -216,6 +233,46 @@ func _nothing_trails_the_ball() -> void:
 	OffShift.clear(self)
 
 
+# A heavy one is a landmark: rammed at full speed it still stands near the place
+# where it was beaten, beside the road, on the ground and on its feet. The way
+# runs down a slope, where a machine that is only thrown sails out of the picture.
+func _stands_where_it_fell() -> void:
+	var before := Engine.physics_ticks_per_second
+	for kind in ["boom_tender", "plated_brute"]:
+		var went := []
+		var beside := []
+		var highest := 0.0
+		var upright := 1.0
+		for hz in TICK_RATES:
+			Engine.physics_ticks_per_second = hz
+			await process_frame
+			await physics_frame
+			OffShift.clear(self)
+			game.player.reset_to(ball)
+			var enemy = game.combat.spawn_enemy(kind, game.ctx.terrain.drop_point(ball.x + 0.3, ball.z + 3.4, 1.5))
+			await _frames(0.6)
+			var from: Vector3 = enemy.global_position
+			game.player.reset_to(ball, Vector3.BACK * 28.0)
+			enemy.take_damage(99999.0)
+			game.combat.bowl_hulk(enemy, Vector3.BACK, 28.0)
+			for i in ceili(1.8 * hz):
+				await physics_frame
+				for body in OffShift.standing(self):
+					highest = maxf(highest, body.global_position.y - body.half_height - game.ctx.terrain.height(body.global_position.x, body.global_position.z))
+			for body in OffShift.standing(self):
+				went.append(body.global_position.distance_to(from))
+				beside.append(absf(body.global_position.x - ball.x))
+				upright = minf(upright, (body.get_node("Tilt").get_child(0) as Node3D).global_basis.y.normalized().y)
+		t.check("a beaten %s stands near where it was hit" % kind, went.size() == TICK_RATES.size() and went.max() < 20.0, str(went))
+		t.check("the %s stands beside the road" % kind, beside.size() == TICK_RATES.size() and beside.min() > 2.4, str(beside))
+		t.check("the %s never flies off upwards" % kind, highest < 1.6, "%.2f m" % highest)
+		t.check("the %s stands on its feet" % kind, upright > 0.95, "%.2f" % upright)
+	Engine.physics_ticks_per_second = before
+	await process_frame
+	game.player.reset_to(ball)
+	OffShift.clear(self)
+
+
 # The blow took all of the ball's speed: the way ahead is free all the same.
 func _leaves_a_spent_ball() -> void:
 	OffShift.clear(self)
@@ -295,11 +352,12 @@ func _signs_off_last() -> void:
 func _shed_while_alive() -> void:
 	var enemy = game.combat.spawn_enemy("chaser", game.ctx.terrain.drop_point(ball.x + 14.0, ball.z, 1.5))
 	await _frames(0.3)
-	t.check("a living machine can lose a named part", enemy.shed_part("fin") and EnemyMotion.live_parts() == 1 and not enemy.is_dead())
-	t.check("but only once", not enemy.shed_part("fin"))
+	var part: String = enemy.machine.parts()[0].name if enemy.machine != null else "fin"
+	t.check("a living machine can lose a named part", enemy.shed_part(part) and EnemyMotion.live_parts() == 1 and not enemy.is_dead(), part)
+	t.check("but only once", not enemy.shed_part(part))
 	t.check("and none it never had", not enemy.shed_part("no_such_part"))
 	enemy.queue_free()
-	await _frames(3.0)
+	await _frames(4.0)
 	t.check("the shed part is swept up too", EnemyMotion.live_parts() == 0)
 
 
@@ -321,15 +379,57 @@ func _crew_machines() -> void:
 	enemy = game.combat.spawn_enemy("plated_brute", game.ctx.terrain.drop_point(ball.x + 14.0, ball.z, 1.5))
 	await _frames(0.3)
 	var body := Body.new()
+	body.tool = "Part_Disc"
 	enemy.machine = body
 	enemy.reaction_pivot.add_child(body)
 	enemy.take_damage(99999.0)
 	await _frames(1.2)
 	var held := OffShift.standing(self)
-	t.check("a heavy crew machine stays whole", held.size() == 1 and held[0].is_ancestor_of(body) and body.left.size() == 3)
+	t.check("a heavy crew machine stays and loses only what it hit with", held.size() == 1 and held[0].is_ancestor_of(body) and body.left.keys() == ["Part_Barrel", "Part_WheelL"], str(body.left))
 	t.check("its paint comes off and its own number shows", body.wear == 1.0 and held[0].find_child("CrewNumber", true, false) == null)
 	OffShift.clear(self)
 	await _frames(3.0)
+
+
+# Whichever way it ends, a crew machine breaks into its own parts, and a body
+# that has none breaks as the old ones do.
+func _crew_machine_ends() -> void:
+	var at: Vector3 = game.ctx.terrain.drop_point(ball.x + 14.0, ball.z, 1.5)
+	var crowd := Crowd.new()
+	crowd.space = game.ctx.root
+	for case in ["over the edge", "in a crowd", "with a crest", "without parts"]:
+		for i in 40:
+			if EnemyMotion.live_parts() == 0:
+				break
+			await _frames(0.1)
+		var enemy = game.combat.spawn_enemy("chaser", at)
+		await _frames(0.1)
+		var body := Body.new()
+		body.hangs = {"Part_Disc": "Part_Barrel"}
+		if case == "without parts":
+			body.left = {}
+		enemy.machine = body
+		enemy.reaction_pivot.add_child(body)
+		var wreck := {"elite": false, "crest": _crest() if case == "with a crest" else null, "weight": {}, "finish": {}}
+		if case == "over the edge":
+			enemy.ringed_out = true
+			enemy.shed_shell()
+		elif case == "in a crowd":
+			EnemyMotion.scatter_crowd(crowd, enemy, "chaser", Vector3.RIGHT, Callable(), Color.RED, wreck)
+		else:
+			EnemyMotion.scatter(enemy, "chaser", Vector3.RIGHT, Callable(), 0.0, wreck)
+		var own := _loose("LooseParts").size()
+		var old := _loose("DeathScatter").size()
+		var want := {"over the edge": 3, "in a crowd": 2, "with a crest": 4, "without parts": 0}
+		t.check("%s: its own parts" % case, own == want[case] and (old == 0) == (want[case] > 0), "%d own, %d of the old kit" % [own, old])
+		enemy.queue_free()
+	await _frames(1.5)
+
+
+func _crest() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, SphereMesh.new().get_mesh_arrays())
+	return mesh
 
 
 func _loose(holder: String) -> Array:
@@ -342,7 +442,7 @@ func _loose(holder: String) -> Array:
 
 func _never_too_many() -> void:
 	for i in OffShift.STANDING + 4:
-		var enemy = game.combat.spawn_enemy("lobber", game.ctx.terrain.drop_point(ball.x + 10.0 + i, ball.z + 8.0, 1.5))
+		var enemy = game.combat.spawn_enemy("plated_brute", game.ctx.terrain.drop_point(ball.x + 10.0 + i, ball.z + 8.0, 1.5))
 		await _frames(0.03)
 		enemy.take_damage(99999.0)
 	await _frames(1.0)
@@ -361,8 +461,8 @@ func _light_parts() -> void:
 	for i in ceili(Engine.physics_ticks_per_second * 0.9):
 		await physics_frame
 		most = maxi(most, EnemyMotion.live_parts())
-	for node in game.find_children("*Roll", "MeshInstance3D", true, false):
-		rolled = rolled or node.is_visible_in_tree()
+	for node in game.find_children("LooseParts*", "Node3D", true, false):
+		rolled = rolled or node.get_children().any(func(piece: Node) -> bool: return piece.has_meta("rim") and piece.is_visible_in_tree())
 	t.check("a light machine leaves a wheel that rolls", rolled)
 	t.check("loose parts keep to their number", most > 10 and most <= EnemyMotion.LIVE_PARTS, str(most))
 	t.check("a light machine leaves nobody standing", OffShift.standing(self).is_empty())
