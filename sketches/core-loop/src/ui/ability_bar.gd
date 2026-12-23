@@ -8,6 +8,7 @@ const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const DISC := preload("res://assets/ui/signs/tool_disc.svg")
 
 
@@ -641,7 +642,7 @@ func _draw_disc(entry: Dictionary, rect: Rect2) -> void:
 		draw_texture_rect(entry.gear_mark, face, false, Color(Color.WHITE, light * there))
 	else:
 		# The bold shape, not the painted picture: that one brings a dark ground, and dark means not ready.
-		draw_texture_rect(Icons.shape(entry.get("shape", Icons.glyph_of(entry["icon"]))), face, false, ink)
+		draw_texture_rect(AbilitySlots.sign_of(entry), face, false, ink)
 	var rim := r * 0.93
 	if state == "active":
 		draw_arc(mid, rim, 0.0, TAU, 40, Color(Palette.ARC, there), 3.5, true)
