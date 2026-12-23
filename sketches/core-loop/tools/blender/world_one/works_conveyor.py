@@ -1,5 +1,6 @@
 import math
 import os
+import random
 import sys
 import bmesh
 import bpy
@@ -8,6 +9,7 @@ import common
 from common import Part
 common.reset()
 common.SLOTS["works_paint"] = {"vc": True, "rough": 0.78, "metal": 0.15}
+common.SLOTS["gravel"] = {"vc": True, "rough": 0.9, "metal": 0.0}
 
 SLOT = "works_paint"
 PETROL = common.mix("petrol", "bone", 0.12)
@@ -91,10 +93,71 @@ box(p, (1.0, 1.0, 1.6), (2.1, HEAD_TOP[1] - 0.3, hz), IRON)
 p.cyl(SLOT, 0.3, 0.3, 0.6, segs=8, loc=g(2.1, HEAD_TOP[1] + 0.4, hz - 0.5), color=IRON)
 chute = [(-0.9, 0.0), (0.9, 0.0), (0.6, -4.5), (-0.6, -4.5)]
 p.prism(SLOT, chute, 1.2, matrix=common.mtx(g(0, HEAD_TOP[1] - 1.2, hz - 1.9), (math.pi / 2 - 0.35, 0, 0)), color=RUST)
-for (x, z, r, h) in ((0.0, hz - 4.6, 4.2, 3.4), (-2.4, hz - 3.0, 2.6, 1.8), (2.2, hz - 6.2, 2.4, 1.4)):
-    p.cyl(SLOT, r, r * 0.25, h, segs=12, loc=g(x, h / 2 - 0.2, z), color=GRAVEL)
-    p.cyl(SLOT, r * 0.25, 0.1, h * 0.25, segs=12, loc=g(x, h - 0.2 + h * 0.125, z), color=GRAVEL_LIGHT)
 finish(p, parent=root)
+
+# The spoil heap: one rounded mound, no side steeper than 30 degrees, so a ball rolls over it.
+# HEAP is (x half-width, reach to the tower side, reach away from it, height). The toe stops 1.3 m
+# short of the tower in the world, so a ball against the tower rests on the ground and is not
+# wedged there by the slope. "HeapSolid" is the smooth hit shape work_machines.gd makes a convex hull of.
+HEAP_Z = hz - 6.75
+HEAP = (4.4, 4.15, 4.15, 1.7)
+ROUND = 0.35
+# The toe ring lies 0.2 under the floor, level with the cups parked below the belt.
+TOE = 1.085
+
+
+def heap_at(n, a, lift=0.0):
+    ax, near, far, top = HEAP
+    s, c = math.sin(a), math.cos(a)
+    bz = near if c > 0.0 else far
+    fall = (math.sqrt(n * n + ROUND * ROUND) - ROUND) / (math.sqrt(1.0 + ROUND * ROUND) - ROUND)
+    return (ax * n * s, top * (1.0 - fall) + lift, HEAP_Z + bz * n * c)
+
+
+def mound(p, slot, rings, segs, rise, tone):
+    """Triangles over the heap; rise(n) is added to each point's height."""
+    def vert(n, a):
+        at = heap_at(n, a)
+        return (p.bm.verts.new(g(at[0], at[1] + rise(n), at[2])), n)
+    top = vert(0.0, 0.0)
+    loops = [[vert(n, math.tau * (i + 0.5 * (k % 2)) / segs) for i in range(segs)] for k, n in enumerate(rings)]
+    tris = [(top, loops[0][i], loops[0][(i + 1) % segs]) for i in range(segs)]
+    for k in range(len(loops) - 1):
+        lo, hi = loops[k], loops[k + 1]
+        shift = k % 2
+        for i in range(segs):
+            j = (i + 1) % segs
+            tris.append((lo[i], hi[(i + shift) % segs], lo[j]))
+            tris.append((lo[j], hi[(i + shift) % segs], hi[(i + 1 + shift) % segs]))
+    for tri in tris:
+        face = p.bm.faces.new([v for v, _ in tri])
+        face.normal_update()
+        if face.normal.z < 0.0:
+            face.normal_flip()
+        height = max(0.0, 1.0 - sum(n for _, n in tri) / 3.0)
+        p.paint([face], slot, tone(height))
+
+
+rng = random.Random(23)
+p = Part("Heap")
+# The drawn lumps sit mostly under the hit shape, so a rolling ball does not sink into them.
+mound(p, "gravel", [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, TOE], 44,
+      lambda n: rng.uniform(-0.11, 0.04) if n < TOE else rng.uniform(0.0, 0.04), lambda h: (rng.random(), h, 0.0, 1.0))
+for i in range(70):
+    # Coarse stones roll to the foot; a few lie on the flank, bedded nearly to their tops.
+    n = rng.uniform(0.88, 1.05) if i < 52 else rng.uniform(0.3, 0.85)
+    r = rng.uniform(0.13, 0.3) if i < 52 else rng.uniform(0.08, 0.15)
+    at = heap_at(n, rng.uniform(0.0, math.tau))
+    stone = p.ico("gravel", r, subdiv=1, loc=g(at[0], max(at[1] - r * 0.35, r * 0.84 - 0.19), at[2]),
+                  scale=(1.0, rng.uniform(0.7, 1.1), 0.62), rot=(rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(0.0, math.tau)),
+                  color=(rng.random(), max(0.0, 1.0 - n), 1.0, 1.0))
+    p.jitter(stone, rng, r * 0.22)
+# An open sheet: recalculating its normals could turn the whole mound inside out.
+p.to_object(parent=root)
+
+p = Part("HeapSolid")
+mound(p, SLOT, [0.2, 0.4, 0.6, 0.8, 1.0, TOE], 24, lambda n: 0.0, lambda h: (1.0, 1.0, 1.0, 1.0))
+p.to_object(parent=root)
 
 for name, full in (("CupFull", True), ("CupEmpty", False)):
     p = Part(name)
@@ -112,8 +175,8 @@ for name, full in (("CupFull", True), ("CupEmpty", False)):
     obj.location = g(0.0, 0.11, 0.0)
 
 bpy.context.view_layer.update()
-tris = common.tri_total(root)
-draws = sum(len(o.data.materials) for o in common.tree(root) if o.type == "MESH")
+tris = common.tri_total(root, skip=("HeapSolid",))
+draws = sum(len(o.data.materials) for o in common.tree(root) if o.type == "MESH" and o.name != "HeapSolid")
 print("WORKS_CONVEYOR_BUDGET", tris, "T", draws, "D")
 if tris > 6000 or draws > 4:
     raise SystemExit("works conveyor budget exceeded")

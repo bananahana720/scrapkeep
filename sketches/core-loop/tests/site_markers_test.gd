@@ -263,6 +263,10 @@ func _distance_rule() -> void:
 	t.eq("true size up to GROW_FROM_M", SiteMarkers.grow(100.0), 1.0)
 	t.near("grows with distance past it, keeping its screen size", SiteMarkers.grow(260.0), 2.0)
 	t.eq("never more than GROW_MAX", SiteMarkers.grow(590.0), SiteMarkers.GROW_MAX)
+	t.eq("under open sky a plume grows alike in every direction", SiteMarkers.size(260.0, 56.0, INF), Vector3.ONE * 2.0)
+	for distance: float in [50.0, 260.0, 590.0]:
+		var under := SiteMarkers.size(distance, 56.0, 38.0)
+		t.check("a crew's smoke ends below a roof 38 m up, seen from %d m" % distance, under.y * 56.0 < 38.0 and under.y * 56.0 > 30.0 and under.x >= 1.0, str(under))
 	for kind in SiteMarkers.KINDS:
 		var row: Dictionary = SiteMarkers.KINDS[kind]
 		if row.get("far", false):

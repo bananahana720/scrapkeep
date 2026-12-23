@@ -2,9 +2,11 @@ extends RefCounted
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const FrameArrivals := preload("res://src/dev/frame_arrivals.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
+const CampWishes := preload("res://src/core/camp_wishes.gd")
 const Game := preload("res://src/game.gd")
 const CoreFlashGuard := preload("res://src/core/flash_guard.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -29,6 +31,7 @@ const MindHand := preload("res://src/combat/mind_hand.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const RivalView := preload("res://src/combat/rival_view.gd")
+const SetPieceModels := preload("res://src/world/set_piece_models.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const MechaMotion := preload("res://src/presentation/mecha_motion.gd")
 const WorldFxGrain := preload("res://src/presentation/world_fx/world_fx_grain.gd")
@@ -45,6 +48,7 @@ const Projectile := preload("res://src/combat/projectile.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const IconShapes := preload("res://src/core/icon_shapes.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
+const Keycap := preload("res://src/ui/keycap.gd")
 const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -65,6 +69,7 @@ const RescueSite := preload("res://src/world/rescue_site.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const VoiceBank := preload("res://src/presentation/voice_bank.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const HighdraftScenery := preload("res://src/presentation/highdraft_scenery.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
@@ -88,6 +93,7 @@ const Foreman := preload("res://src/combat/foreman.gd")
 const ReactorRelic := preload("res://src/combat/reactor_relic.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
+const WardenMusic := preload("res://src/presentation/warden_music.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const PreviewStage := preload("res://src/ui/preview_stage.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -147,6 +153,7 @@ const Chaser := preload("res://src/combat/chaser.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
+const HitRing := preload("res://src/presentation/hit_ring.gd")
 const WorldFxKit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
 const WorldFxSpecs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
@@ -260,9 +267,11 @@ func _reset() -> void:
 	Engine.physics_ticks_per_second = physics_ticks
 	Engine.max_physics_steps_per_frame = max_steps
 	Engine.max_fps = max_fps
+	FrameArrivals.reset_for_tests()
 	ParkDefs.reset()
 	ChallengeDials.reset()
 	BuffLedger.reset_for_tests()
+	CampWishes.reset_for_tests()
 	Game.set_motion_statics(false)
 	CoreFlashGuard.reset_for_tests()
 	FlashGuard.on = false
@@ -288,6 +297,7 @@ func _reset() -> void:
 	SpillwayScenery.reset_for_tests()
 	PackPressure.reset_for_tests()
 	RivalView.reset_for_tests()
+	SetPieceModels.reset_for_tests()
 	Cosmetics.reset_for_tests()
 	MechaMotion.reset_for_tests()
 	WeatherAudio.reset_for_tests()
@@ -314,6 +324,7 @@ func _reset() -> void:
 	SimClock.reset_for_tests()
 	RadioTakes.reset_for_tests()
 	MusicCredit.reset_for_tests()
+	WardenMusic.reset_for_tests()
 	Accretion.reset_for_tests()
 	PanelShell.reset_for_tests()
 	ElementField.reset_for_tests()
@@ -376,6 +387,7 @@ func _reset() -> void:
 	ControlsDiagram.CONTROLS = ControlsDiagram.controls()
 	_clear_dir("user://test-%d" % OS.get_process_id())
 	Glyphs.device = "kbm"
+	Keycap.witness = Callable()
 	SettingsPages.last_page = 0
 	StageLocks.active = true
 	EnemyMotion.headless_idle = false
@@ -402,6 +414,7 @@ func _reset() -> void:
 	BakeWarm.reset_for_tests()
 	HeroAssets.reset_for_tests()
 	KillMark.reset_for_tests()
+	HitRing.reset_for_tests()
 	WorldFxKit.reset_for_tests()
 	WorldFxSpecs.reset_for_tests()
 	AmbientKinds.reset_for_tests()
@@ -411,6 +424,7 @@ func _reset() -> void:
 	Synth.score_transpose = 0
 	Synth.reset_score_ctx()
 	SfxBank.reset_for_tests()
+	VoiceBank.reset_for_tests()
 	Footings.plant_ignore_lines = false
 	RescueSite.model_path = RescueSite.MODEL
 	RescueSite.scarf_path = RescueSite.SCARF

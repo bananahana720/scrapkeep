@@ -142,10 +142,11 @@ func _through_the_break() -> void:
 
 
 # The live lead voice's target level, 0.0 when none sounds.
+# The band's own lead. A guest is another pack's tune: a fallen Warden's break plays the park's on purpose.
 func _lead(ace: Ace) -> float:
 	var level := 0.0
 	for v in ace.voices:
-		if v.stem == "other":
+		if v.stem == "other" and v.guest.is_empty():
 			level = maxf(level, v.target)
 	return level
 
