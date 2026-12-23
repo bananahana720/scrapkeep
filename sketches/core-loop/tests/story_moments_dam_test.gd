@@ -1,7 +1,7 @@
 extends SceneTree
 
 # The Dam's own moments, in the real park: the Warden's line waits for the ball to be on its floor
-# and stays up as the fight starts, a fight with no dent for a long while asks for one hint once no
+# and comes through its own fight, a fight with no dent for a long while asks for one hint once no
 # machine is left by the ball, and a work crew behind the ball tells what became of it.
 # smoke: solo timeout=280s
 #
@@ -71,30 +71,28 @@ func _warden() -> void:
 	_game.presentation.flourish.stop_all()
 	bubble.dismiss_exchange()
 	bubble.stand_down()
-	await _place(warden.home + Vector3(0.0, 0.0, -130.0))
-	_game.events.warden_sighted.emit(_game.run.stage)
+	# Sighted from beyond its floor: the line is kept until the ball gets there.
+	await _place(warden.home + Vector3(0.0, 0.0, -101.0))
 	for i in 90:
 		await physics_frame
 	t.check("from the yard the Warden is not introduced", not bubble.text.contains("Warden"), bubble.text)
-	await _place(warden.home + Vector3(30.0, 0.0, -90.0))
-	_game.presentation.flourish.stop_all()
-	for i in 900:
-		if bubble.text.contains("Warden"):
-			break
-		await physics_frame
-	t.check("on its floor it is", bubble.visible and bubble.text.contains("Warden"), bubble.text)
-	_game.events.warden_engaged.emit(_game.run.stage)
-	t.check("and the start of the fight does not cut the line", bubble.visible and bubble.text.contains("Warden"), bubble.text)
-	bubble.stand_down()
 
-	# The fight starts as a player starts it: on the yard's ground, looking at the Warden.
+	# A fast ball is on the floor and seen before the line could go up: the fight starts as a
+	# player starts it, on the yard's ground, looking at the Warden.
 	await _place(warden.home + Vector3(0.0, 0.0, -55.0))
+	_game.presentation.flourish.stop_all()
 	_game.camera.snap(Vector3(0, 0, 1))
 	for i in 180:
 		if _game.flow.engaged():
 			break
 		await physics_frame
 	t.check("the fight is on", _game.flow.engaged())
+	for i in 900:
+		if bubble.text.contains("Warden"):
+			break
+		await physics_frame
+	t.check("its own fight does not keep the line back", bubble.visible and bubble.text.contains("Warden"), bubble.text)
+	bubble.stand_down()
 	_clear(warden)
 	await physics_frame
 	lines.director.picked.connect(func(_id: String, moment: String) -> void: _said.append(moment))

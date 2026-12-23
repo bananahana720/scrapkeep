@@ -18,6 +18,7 @@ const ThingRows := preload("res://src/core/thing_rows.gd")
 #   --plant-deaf-to-hits    a blow does not hold the line back
 #   --plant-loose-draw      ties are settled by chance
 #   --plant-answers-back    one answer follows another
+#   --plant-no-patience     a crew's word runs out during the fight that felled them
 #   --plant-any-thing       a line points at a thing that is not there
 #   --plant-any-order       the opening is told in any order
 #   --plant-wrong-thing     a shipped line names a thing that stands nowhere
@@ -204,6 +205,11 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
+class NoPatience extends Director:
+	func _held_back(_moment: String, _scene: Dictionary) -> bool:
+		return false
+
+
 func _director(rows: Array, seed_of_run := 7, heard := {}, run_no := 1) -> Director:
 	var script = Director
 	var plants := {"--plant-saves-moments": SavesMoments, "--plant-never-expires": NeverExpires,
@@ -212,7 +218,7 @@ func _director(rows: Array, seed_of_run := 7, heard := {}, run_no := 1) -> Direc
 		"--plant-any-order": AnyOrder, "--plant-no-marks": NoMarks, "--plant-all-at-once": AllAtOnce,
 		"--plant-any-park": AnyPark, "--plant-no-lead": NoLead, "--plant-old-ties": OldTies,
 		"--plant-driver-only": DriverOnly, "--plant-rests-at-cage": RestsAtCage,
-		"--plant-picks-again": PicksAgain, "--plant-keeps-waiting": KeepsWaiting, "--plant-no-boss-gap": NoBossGap, "--plant-drops-the-beat": DropsTheBeat}
+		"--plant-picks-again": PicksAgain, "--plant-no-patience": NoPatience, "--plant-keeps-waiting": KeepsWaiting, "--plant-no-boss-gap": NoBossGap, "--plant-drops-the-beat": DropsTheBeat}
 	for plant in plants:
 		if T.plant_active(plant):
 			script = plants[plant]
@@ -477,14 +483,23 @@ func _arrival() -> void:
 	_t.eq("and comes soon after", _play(director, 1.5, scene), ["open"])
 	director = _director(rows)
 	director.enter_place()
-	director.notice("opening")
 	_play(director, 7.0, scene)
 	director.notice("crew_brought_down")
+	_play(director, 16.0, _scene({"pilot": "sable", "fighting": true}))
+	_t.check("a crew's word is not let go for the fight that felled them", director.is_waiting("crew_brought_down"))
 	said = []
-	for i in 90:
+	for i in 20:
 		director.notice("opening")
 		said.append_array(_play(director, 0.1, scene))
-	_t.eq("what the ball just did goes before the opening", said, ["down"])
+	_t.eq("the opening is heard before it", said, ["open"])
+	_t.eq("which keeps a few seconds off the opening", _play(director, 5.0, scene), [])
+	_t.eq("and then does not sit out the whole rest", _play(director, 3.0, scene), ["down"])
+	director = _director(rows)
+	director.enter_place()
+	_play(director, 20.0, scene)
+	director.notice("crew_brought_down")
+	_t.eq("an opening that is not ready is waited for a while", _play(director, 40.0, scene), [])
+	_t.eq("but not for ever", _play(director, 8.0, scene), ["down"])
 	director = _director([_row("morning", "first_words"), _row("open", "opening", "sable")])
 	director.enter_place()
 	said = []

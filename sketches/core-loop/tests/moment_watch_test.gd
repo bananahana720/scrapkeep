@@ -16,6 +16,7 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 #   --plant-forgets-runs   nothing is carried from one run to the next
 #   --plant-no-facts       the run's facts are not saved with it
 #   --plant-cut-is-said    a line taken down unread counts as said
+#   --plant-fresh-clock    the Warden's dry spell starts over whenever the ball leaves
 
 const DIR := "user://moment_watch_test"
 const HZ := [60.0, 90.0, 120.0]
@@ -39,6 +40,10 @@ class Player extends RefCounted:
 
 class Flow extends RefCounted:
 	var boss := false
+	var warden: Node3D
+
+	func engaged() -> bool:
+		return true
 
 	func in_play() -> bool:
 		return true
@@ -112,6 +117,17 @@ class CutIsSaid extends Watch:
 		pass
 
 
+class Dam extends Node3D:
+	var home := Vector3.ZERO
+	var hp := 100.0
+
+
+class FreshClock extends Watch:
+	func _warden_left() -> void:
+		super()
+		_dry_of = ""
+
+
 class NoMemory extends Profile:
 	func set_memory(_doc: Dictionary) -> void:
 		pass
@@ -124,6 +140,7 @@ func _initialize() -> void:
 	_over_runs()
 	_cut_off()
 	_opening()
+	_dry_warden()
 	_saves()
 	for game in _games:
 		game.events.free()
@@ -143,6 +160,7 @@ static func _rows(unasked := []) -> Array:
 	rows.append({"id": "let_out", "speaker": "rivet", "moment": "cage_thanks", "text": "let_out", "words": 1})
 	rows.append({"id": "back", "speaker": "moss", "moment": "back_again", "text": "back_again", "words": 1,
 		"needs": ["last_freed=rivet"]})
+	rows.append({"id": "hint", "speaker": "moss", "moment": "warden_dry", "text": "hint", "words": 1})
 	rows.append({"id": "wall", "speaker": "moss", "moment": "turn", "text": "turn", "words": 1, "thing": "knocks"})
 	rows.append({"id": "evening", "speaker": "moss", "moment": "present_used", "text": "evening", "words": 1,
 		"needs": ["evening>=1", "not_yet=where"]})
@@ -180,7 +198,8 @@ func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked :
 		game.ctx.run = run_of
 	var drawer := Drawer.new()
 	var watch: Watch = (HurtLandings if T.plant_active("--plant-hurt-landing")
-		else (CutIsSaid if T.plant_active("--plant-cut-is-said") else Watch)).new()
+		else (CutIsSaid if T.plant_active("--plant-cut-is-said")
+		else (FreshClock if T.plant_active("--plant-fresh-clock") else Watch))).new()
 	root.add_child(watch)
 	watch.set_physics_process(false)
 	watch.setup(game, drawer, _rows(unasked))
@@ -205,6 +224,36 @@ func _fly(rig: Array, seconds: float, delta: float) -> void:
 	rig[0].player.state.grounded = false
 	_play(rig, seconds, delta)
 	rig[0].player.state.grounded = true
+
+
+# A fast ball is on a Warden's ground in short visits, and a retry gives the Warden a new body.
+func _dry_warden() -> void:
+	for hz in HZ:
+		var delta := 1.0 / float(hz)
+		var rig := _game(_profile("dam%d" % int(hz)))
+		_settle(rig)
+		var bodies: Array = [_dam(), _dam()]
+		rig[0].flow.warden = bodies[0]
+		for visit in 2:
+			rig[0].player.at = Vector3.ZERO
+			_play(rig, 15.0, delta)
+			rig[0].player.at = Vector3(150.0, 0.0, 0.0)
+			_play(rig, 5.0, delta)
+		rig[0].flow.warden = bodies[1]
+		rig[0].player.at = Vector3.ZERO
+		_play(rig, 8.0, delta)
+		_t.eq("thirty-eight seconds by the Warden ask for nothing at %d Hz" % int(hz), rig[2].lines, [])
+		_play(rig, 4.0, delta)
+		_t.eq("the dry spell adds up over visits and a retry at %d Hz" % int(hz), rig[2].lines, ["hint"])
+		rig[0].flow.warden = null
+		for body in bodies:
+			body.free()
+
+
+func _dam() -> Dam:
+	var dam := Dam.new()
+	dam.set_meta("intro_within_m", 96.0)
+	return dam
 
 
 func _flights() -> void:

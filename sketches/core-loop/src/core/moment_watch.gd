@@ -85,9 +85,11 @@ var _finisher := ""
 var _finishers: Array = []
 var _habit := ""
 var _opening_ready := 0
-# The Warden being fought, what it had left when last dented, how long ago that was, and whether
-# the fight has had its hint.
-var _warden: Node3D
+# The Warden whose dry spell is counted (by run and stage, so a retry keeps the count), the body
+# last seen for it and what that had left, the seconds by it without a dent, and whether it has
+# had its hint.
+var _dry_of := ""
+var _warden_body := 0
 var _warden_hp := 0.0
 var _dry := 0.0
 var _dry_told := false
@@ -340,29 +342,46 @@ func _joined() -> Array:
 
 # The kinds of machine near the ball.
 # A Warden that has not been dented for a long while gets one hint, once no machine of its wave is
-# left standing by the ball.
+# left standing by the ball. The while adds up over every visit: it stands still while the ball is
+# away, and starts over after a dent or for another Warden.
 func _watch_warden(delta: float) -> void:
-	var warden: Node3D = _game.flow.get("warden")
-	if not is_instance_valid(warden) or not _game.flow.engaged():
-		_warden = null
-		director.forget("warden_dry")
+	# Untyped: the flow may still name a Warden that has been freed.
+	var warden = _game.flow.get("warden")
+	if not is_instance_valid(warden) or not _game.flow.engaged() or _away_from(warden):
+		_warden_left()
 		return
-	if warden != _warden:
-		_warden = warden
-		_warden_hp = warden.hp
+	var which := "%s/%d" % [_run().run_id, _run().stage]
+	if which != _dry_of:
+		_dry_of = which
 		_dry = 0.0
 		_dry_told = false
+		_warden_body = 0
+	if warden.get_instance_id() != _warden_body:
+		_warden_body = warden.get_instance_id()
+		_warden_hp = warden.hp
 	_dry += delta
 	if warden.hp < _warden_hp:
-		_warden_hp = warden.hp
 		_dry = 0.0
 		director.forget("warden_dry")
+	_warden_hp = warden.hp
 	if _dry_told or _dry < WARDEN_DRY_S or hushed():
 		return
 	if _wave_standing(warden):
 		director.forget("warden_dry", "fight")
 	else:
 		notice("warden_dry")
+
+
+func _warden_left() -> void:
+	director.forget("warden_dry")
+
+
+# Off the ground the Warden is introduced on (see moss_bubble.gd).
+func _away_from(warden: Node3D) -> bool:
+	if not warden.has_meta("intro_within_m"):
+		return false
+	var off: Vector3 = _game.player.shown_position() - warden.home
+	return Vector2(off.x, off.z).length() > float(warden.get_meta("intro_within_m"))
 
 
 func _wave_standing(warden: Node3D) -> bool:

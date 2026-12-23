@@ -72,6 +72,7 @@ var _refused := {}
 var _rest := 0.0
 var _said := 0
 var _since_hit := INF
+var _since_said := INF
 var _since_sound := INF
 var _place_age := INF
 var _since := {}
@@ -106,6 +107,7 @@ func start_run(run_seed: int, run_no: int, heard_so_far: Dictionary) -> void:
 	_rest = 0.0
 	_said = 0
 	_since_hit = INF
+	_since_said = INF
 	_since_sound = INF
 	_place_age = INF
 	_since.clear()
@@ -130,7 +132,7 @@ func notice(moment: String, detail: Dictionary = {}) -> void:
 	if _hushed() and not _held(moment):
 		dropped.emit(moment, "hush")
 	elif MOMENTS.has(moment):
-		_waiting[moment] = {"age": 0.0, "detail": detail, "why": UNTRIED}
+		_waiting[moment] = {"age": 0.0, "held": 0.0, "detail": detail, "why": UNTRIED}
 
 
 # Chooses a moment's line as it happens, for an owner that has to act on it, and keeps it for the
@@ -233,6 +235,7 @@ func hit() -> void:
 # Somebody else put words up: the rest starts from those too.
 func spoke(act := 1) -> void:
 	_rest = maxf(_rest, _draw_rest(act))
+	_since_said = 0.0
 
 
 # Words picked elsewhere (a find's line, a job's next step) ask before they go up. `needed`
@@ -262,6 +265,7 @@ func claim_sound(speaking: bool) -> bool:
 func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 	_rest = maxf(0.0, _rest - delta)
 	_since_hit += delta
+	_since_said += delta
 	_since_sound += delta
 	_place_age += delta
 	_since_boss += delta
@@ -270,7 +274,12 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 	var hushed := _hushed()
 	for moment in _waiting.keys():
 		# Only what is held waits through a quiet, and its wait has not started.
-		_waiting[moment].age = 0.0 if hushed else _waiting[moment].age + delta
+		if hushed:
+			_waiting[moment].age = 0.0
+		elif _held_back(moment, scene):
+			_waiting[moment].held += delta
+		else:
+			_waiting[moment].age += delta
 		if _waiting[moment].age > float(MOMENTS[moment].wait):
 			dropped.emit(moment, _waiting[moment].why)
 			_waiting.erase(moment)
@@ -278,9 +287,11 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 		return {}
 	var alone := _waiting.keys().filter(func(m): return MOMENTS[m].get("alone", false))
 	var blocker := _blocker(scene, not alone.is_empty())
-	# A boss does not sit out the rest after somebody's line, only its own gap.
+	# A boss does not sit out the rest after somebody's line, only its own gap, and neither does
+	# a moment that names the quiet it needs.
 	if blocker == "resting":
-		alone = _waiting.keys().filter(func(m): return MOMENTS[m].get("boss", false))
+		alone = _waiting.keys().filter(func(m): return MOMENTS[m].get("boss", false) \
+			or (MOMENTS[m].has("gap") and _since_said >= float(MOMENTS[m].gap)))
 		if not alone.is_empty():
 			blocker = _blocker(scene, true)
 	if blocker == "":
@@ -291,6 +302,12 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 	for moment in _waiting:
 		_waiting[moment].why = blocker
 	return {}
+
+
+# A patient moment's wait does not run while a fight, an opening still owed or a line on air holds it.
+func _held_back(moment: String, scene: Dictionary) -> bool:
+	return float(_waiting[moment].held) < float(MOMENTS[moment].get("patient", 0.0)) \
+		and (scene.get("fighting", false) or scene.get("speaking", false) or first_call_due(scene))
 
 
 # What stands in the way of any line at all, or "".
@@ -331,6 +348,7 @@ func _said_now(row: Dictionary, moment: String, scene: Dictionary) -> void:
 	recent[row.speaker] = marks.slice(-KEPT)
 	_last_speaker = row.speaker
 	_said += 1
+	_since_said = 0.0
 	_rest = maxf(_draw_rest(int(scene.get("act", 1))), MOMENTS[moment].get("hush", {}).get(row.speaker, 0.0))
 	var used := "%s/%d" % [moment, int(scene.get("act", 1))]
 	_used_in_act[used] = int(_used_in_act.get(used, 0)) + 1
@@ -352,7 +370,8 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 			why = "share"
 		elif _answered and _is_answer(rule):
 			why = "answered"
-		elif owed and (moment == "pair_setup" or rule.get("greeting", false)):
+		elif owed and (moment == "pair_setup" or rule.get("greeting", false) \
+				or float(_waiting[moment].held) < float(rule.get("patient", 0.0))):
 			why = "opening"
 		elif _place_age < float(rule.get("after_arrival", 0.0)):
 			why = "arrived"
@@ -381,8 +400,7 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 	if candidates.is_empty():
 		return {}
 	if candidates.any(func(c): return MOMENTS[c.moment].get("before_greetings", false)):
-		candidates = candidates.filter(func(c):
-			return not (MOMENTS[c.moment].get("first_call", false) or MOMENTS[c.moment].get("greeting", false)))
+		candidates = candidates.filter(func(c): return not MOMENTS[c.moment].get("greeting", false))
 	_let_lead(candidates)
 	candidates.sort_custom(_before)
 	var best: Dictionary = candidates[0]
@@ -391,9 +409,9 @@ func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 		"over": candidates.slice(1).map(func(c): return c.row.id),
 		"also_waiting": _waiting.keys().filter(func(m): return m != best.moment)}
 	_said_now(row, best.moment, scene)
-	# Whatever else happened in the same breath is not saved for later.
+	# Whatever else happened in the same breath is not saved for later, save what is first or patient.
 	for moment in _waiting.keys():
-		if moment == best.moment or not MOMENTS[moment].get("first", false):
+		if moment == best.moment or not (MOMENTS[moment].get("first", false) or MOMENTS[moment].has("patient")):
 			if moment != best.moment:
 				var fitted := candidates.any(func(c): return c.moment == moment)
 				dropped.emit(moment, "outranked" if fitted else String(_waiting[moment].why))

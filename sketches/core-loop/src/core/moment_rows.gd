@@ -33,8 +33,9 @@ extends RefCounted
 # while it waits. named_only: only the speaker the emit names as "by" answers it, and may be a
 # pilot who is not driving. after_arrival: said no sooner than this many seconds into a park, so
 # that it does not tread on the park's own gate. greeting: not said while the pilot still owes an
-# opening. before_greetings: when both may be said, this one goes first, and a greeting or an opening
-# takes a later turn. plainest_first: the first of its rows is the only
+# opening. before_greetings: when both may be said, this one goes first, and a greeting takes a later
+# turn. patient: seconds a fight, an opening still owed or a line on air may hold it before its wait
+# starts; another line does not throw it away. gap: the quiet it needs after another line, in place of the whole rest. plainest_first: the first of its rows is the only
 # one offered until it has been heard.
 
 const ROWS := {
@@ -60,8 +61,10 @@ const ROWS := {
 	"stepped_aside": {"rank": 42, "wait": 2.0, "set_piece": true},
 	"pack_offshift": {"rank": 58, "wait": 4.0, "set_piece": true, "words": 8},
 	"rolled_past": {"rank": 50, "wait": 10.0},
-	"crew_brought_down": {"rank": 52, "wait": 12.0, "words": 8, "after_arrival": 15.0, "before_greetings": true},
-	"crew_rolled_past": {"rank": 51, "wait": 12.0, "words": 8, "after_arrival": 15.0, "before_greetings": true},
+	"crew_brought_down": {"rank": 52, "wait": 12.0, "words": 8, "after_arrival": 15.0, "before_greetings": true,
+		"patient": 45.0, "gap": 8.0},
+	"crew_rolled_past": {"rank": 51, "wait": 12.0, "words": 8, "after_arrival": 15.0, "before_greetings": true,
+		"patient": 45.0, "gap": 8.0},
 	"trick_repeated": {"rank": 48, "wait": 4.0, "words": 8},
 	"beat_felt": {"rank": 45, "wait": 2.5, "per_act": 1},
 	"trace_seen": {"rank": 40, "wait": 2.5, "quiet": true},
