@@ -9,7 +9,7 @@ const SLOW_MPS := 8.0
 const SLOW_FOR_S := 0.5
 # The arms stand on roofs and the camera looks down, so an arm nearer than this is above the picture.
 const NEAR_M := 20.0
-const FAR_M := 50.0
+const FAR_M := 60.0
 # Where in the picture the arm has to be, in shares of its width and height.
 const IN_VIEW := Rect2(1.0 / 6.0, 1.0 / 12.0, 4.0 / 6.0, 5.0 / 6.0 - 1.0 / 12.0)
 # A blade so close to a card on the screen is half behind it.

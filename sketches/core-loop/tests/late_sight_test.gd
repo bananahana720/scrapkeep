@@ -2,10 +2,10 @@ extends SceneTree
 
 # A late tick waits for a player who would notice it. In the running Islands, beside a machine at work, with a
 # late tick long due: it comes to a ball that rolls slowly with the machine's arm before its eyes, and to no ball
-# that is fast, in the air, looks away, has a fight on or a warning running anywhere in the park. A warning that
-# begins while the machines stand still ends the wait at once. Neither the ball nor the camera is touched by it.
+# that is fast, in the air, looks away, stands too far from the arm to notice it, has a fight on or a warning running
+# anywhere in the park. A warning that begins while the machines stand still ends the wait at once. Neither the ball nor the camera is touched by it.
 # Plants, each must turn this red: --plant-hasty (a late tick does not mind how fast the ball is),
-# --plant-careless (it minds no warning).
+# --plant-careless (it minds no warning), --plant-farsighted (it takes machines 5 m beyond its limit).
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -20,6 +20,8 @@ const ISLANDS := 5
 const WATCHED_S := 3.0
 const PAST_DUE_S := 40.0
 const BESIDE_M := 36.0
+# The limit counts from the machine's middle, the test from the blade over it.
+const BLADE_OFF_M := 3.0
 # The park's own squalls and events go on in here. The longest warning of one is 10 s.
 const QUIET_WITHIN_S := 30.0
 
@@ -54,11 +56,20 @@ class _Slow:
 
 class _Ball:
 	var state := {"grounded": true, "velocity": Vector3.ZERO}
+	var back := Vector3.ZERO
 	var _ball
 	func _init(ball) -> void:
 		_ball = ball
 	func shown_position() -> Vector3:
-		return _ball.shown_position()
+		return _ball.shown_position() + back
+
+
+class _Farther:
+	var _real
+	func _init(real) -> void:
+		_real = real
+	func arms_at_work(from: Vector3, near_m: float, far_m: float) -> Array[Vector3]:
+		return _real.arms_at_work(from, near_m, far_m + 5.0)
 
 
 func _initialize() -> void:
@@ -119,6 +130,8 @@ func _cases(hz: int) -> void:
 	var turned: Dictionary = await _watch(hz, spot, side * 3.0, -away)
 	t.check("not to one that looks away", turned["holds"] == 0, str(turned))
 	await _quiet(hz)
+	await _reach(spot, away)
+	await _quiet(hz)
 	var high: Dictionary = await _watch(hz, spot + Vector3.UP * 50.0, Vector3.ZERO, away)
 	t.check("not to one in the air", high["holds"] == 0, str(high))
 	await _quiet(hz)
@@ -140,6 +153,24 @@ func _cases(hz: int) -> void:
 	await _quiet(hz)
 	_every_warning(hz)
 	await _gives_up(hz, spot, side * 3.0, away)
+
+
+# How far from the arm the ball may stand. The camera keeps its view of the arm, only the ball's distance grows.
+func _reach(spot: Vector3, away: Vector3) -> void:
+	g.player.reset_to(spot)
+	g.camera.snap(away)
+	for i in 3:
+		await physics_frame
+	var ctx := _Slow.new(g.ctx)
+	if T.plant_active("--plant-farsighted"):
+		ctx.destructibles = _Farther.new(g.ctx.destructibles)
+	var sight := LateSight.new()
+	var camera := root.get_camera_3d()
+	var reach := 0.0
+	while sight.step(LateSight.SLOW_FOR_S, ctx, camera) and reach < LateSight.FAR_M * 2.0:
+		reach = ctx.player.shown_position().distance_to(machine)
+		ctx.player.back -= away * 0.5
+	t.check("it comes as far out as its limit and no farther", absf(reach - LateSight.FAR_M) <= BLADE_OFF_M, "%.1f m" % reach)
 
 
 # Waits until the park's own warnings are over, so that a case is about its own reason alone.
