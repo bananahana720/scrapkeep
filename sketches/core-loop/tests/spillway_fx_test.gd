@@ -7,6 +7,7 @@ extends SceneTree
 # names a real place in its park, the anchors go through WorldFx's ranking, and the run's seed reaches
 # them: one bot seed gives the same look twice, another seed a different one.
 
+# PLANT --plant-violet-shade -> [Window shades in brown-grey, never violet]
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -164,6 +165,10 @@ func _crossing(stage_root: Node3D, site: String, shade: Array, sun: Array) -> vo
 	var sky := mat.get_shader_parameter(&"skylight") as Texture2D if mat else null
 	if not _t.check(site + " has a cast silhouette", sky != null and cut.get_instance_shader_parameter(&"strength") >= 0.4):
 		return
+	var paint: Vector3 = mat.get_shader_parameter(&"shade")
+	if T.plant_active("--plant-violet-shade"):
+		paint = Vector3(0.004, 0.014, 0.042)
+	_t.check(site + " shades in brown-grey, never violet", paint.x > paint.z, str(paint))
 	var mask := sky.get_image()
 	var ray: Vector4 = cut.get_instance_shader_parameter(&"projection")
 	var span := Vector2(cut.scale.x, cut.scale.z)

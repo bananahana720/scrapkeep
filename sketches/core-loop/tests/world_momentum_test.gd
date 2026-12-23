@@ -31,6 +31,7 @@ const Natural := preload("res://src/world/events/natural.gd")
 const NeutralWorks := preload("res://src/world/neutral_works.gd")
 const HungMachine := preload("res://src/world/hung_machine.gd")
 const World := preload("res://src/world/world.gd")
+const FenderRun := preload("res://src/world/fender_run.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
@@ -54,7 +55,8 @@ const OWN_MOVES := ["game.gd", "movement/player_ball.gd", "combat/combat.gd", "c
 	# `course.shove` is a force already held to `EventDirector.never_brake`.
 	"world/activities.gd:_watch_surge"]
 # A push that only adds speed along the ball's own way.
-const ALONG_ONLY := ["combat/warden_mind.gd:on_shrug"]
+# hook_rack_test drives the rack at 24 m/s and holds both its speed and its heading.
+const ALONG_ONLY := ["combat/warden_mind.gd:on_shrug", "build/hook_racks.gd:_touch"]
 
 # Every driven place, by `file:function`. `force` acts every tick while the ball
 # is in it; `net` is a wall the ball runs into; `airborne` starts off the ground.
@@ -71,6 +73,7 @@ const PLACES := {
 	"world/events/natural.gd:_strike_ball": {"drive": "natural", "lifts": true},
 	"world/world.gd:_on_neutral_player_hit": {"drive": "neutral"},
 	"world/hung_machine.gd:_on_died": {"drive": "hung"},
+	"world/fender_run.gd:_strike": {"drive": "drum"},
 }
 
 
@@ -355,6 +358,13 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 			return func(): probe.hit(push * NeutralWorks.SURGE_BALL_TOSS + Vector3.UP * NeutralWorks.SURGE_BALL_LIFT)
 		"hung":
 			return func(): _smash_hung(true, delta)
+		"drum":
+			# The struck drum stands on the far side of the push. A second one far off keeps the field from paying.
+			var drums := FenderRun.new()
+			var foot := ball - push * FenderRun.DRUM_R
+			drums.setup(context.merged({"root": {}}), {"drums": [[foot.x, foot.z], [900.0, 900.0]]}, func(_x, _z): return 0.0, Callable())
+			_made.append(drums)
+			return func(): drums.step(delta, _player.ball_position(), _player.state.velocity)
 	return Callable()
 
 

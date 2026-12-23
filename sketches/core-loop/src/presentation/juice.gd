@@ -796,7 +796,9 @@ func _flush_hits() -> Dictionary:
 			accent = hit
 		if vfx != null and i < MAX_BURSTS:
 			# A fatal blow may have gained a full spray when health settled.
-			if weight.is_empty() and hit.look.finish.form != ImpactLook.Form.STEEL and vfx.has_method("contact_accent"):
+			# A gun round draws no lightning round its target; frost and heat keep their own cards.
+			var lightning: bool = hit.look.finish.form == ImpactLook.Form.SPARK
+			if (hit["stop"] or not lightning) and weight.is_empty() and hit.look.finish.form != ImpactLook.Form.STEEL and vfx.has_method("contact_accent"):
 				vfx.contact_accent(hit.contact, 0.88 if hit.look.split else 0.67, hit.look.finish)
 			vfx.play_fx("enemy_struck", hit["contact"], DamageNumbers.effect_colour(DamageNumbers.type_of_kind(element), "player", hit["crit"]), "crit" if hit["crit"] else "")
 		if not hit.get("absorbed", false) and not (is_instance_valid(enemy_ref) and enemy_ref.has_meta(BossRules.QUIET_HITS)):

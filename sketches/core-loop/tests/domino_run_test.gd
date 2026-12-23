@@ -14,7 +14,8 @@ extends SceneTree
 # (h) a run built again stands again;
 # (i) a ball climbs the fallen ramp to the ledge from a 40 m flat run-up, at cruise and slow.
 # (j) the real stage builds the run and the breakables on its own ground;
-# (k) what the run and the trough draw builds, the slabs in the shared rock slot.
+# (k) what the run and the trough draw builds, the slabs in the shared rock slot;
+# (l) on the real stage no moving piece wears a finish whose pattern is fixed in the world.
 # PLANT --plant-stop  -> (b) a slab stands in the trough, and (e) the ball runs into it
 # PLANT --plant-late  -> (c) the run takes longer than 9 s
 # PLANT --plant-short -> (d) the last slab falls short of the ledge
@@ -634,6 +635,30 @@ func _sees(eye: Vector3, at: Vector3, drawn: PackedVector3Array) -> bool:
 	return true
 
 
+# Nothing that moves in the run wears a finish whose pattern is fixed in the world: it would swim over the piece.
+func _finishes_ride(run: Node) -> void:
+	var moving: Array[Node] = []
+	for named in ["Number*", "Wedge", "Stay", "*"]:
+		for node: Node in run.view.find_children(named, "", false, false):
+			if named == "*":
+				if node is MultiMeshInstance3D:
+					moving.append(node)
+			else:
+				moving.append_array([node] if node is MeshInstance3D else node.find_children("*", "MeshInstance3D", true, false))
+	var swimming := []
+	var riding := 0
+	for node: GeometryInstance3D in moving:
+		var worn := node.material_override as ShaderMaterial
+		if worn == null or not worn.resource_name.begins_with("w1_"):
+			continue
+		if worn.shader.code.contains("#define RIDES_PIECE"):
+			riding += 1
+		else:
+			swimming.append("%s wears %s" % [node.get_parent().name + "/" + node.name, worn.resource_name])
+	t.eq("(l) no moving piece's surface swims", swimming, [])
+	t.check("(l) and the pieces that move carry their own finish", riding > 0, "%d of %d parts" % [riding, moving.size()])
+
+
 # Every check above hands the set pieces their ground itself. This one boots the game, so the world's own ground and
 # breakables are the ones they are built on.
 func _stage() -> void:
@@ -664,6 +689,8 @@ func _stage() -> void:
 			if absf(at.y - float(ground.call(at.x, at.z))) > 6.0:
 				astray.append("slab %d at %.1f" % [i + 1, at.y])
 		t.check("(j) standing on the stage's ground", astray.is_empty(), str(astray))
+	if runs.size() == 1:
+		_finishes_ride(runs[0])
 	var pieces = game.ctx.destructibles
 	for id in ["chute_board_1", "chute_rail_1", "chute_log_1", "window_strongbox_1", "camp_weir_lobbers"]:
 		t.check("(j) %s stands to be broken" % id, pieces.has_piece(id))

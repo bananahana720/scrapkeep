@@ -151,7 +151,7 @@ func bind_gameplay(ctx_ref, beacon_ref) -> void:
 		layer.add_child(start_card)
 		start_card.pick_requested.connect(take_start_pick)
 		start_card.reroll_requested.connect(reroll_start_pick)
-		start_card.tier_requested.connect(func(value: int): if not _start_card_covered(): choose_run_tier(value))
+		start_card.tier_requested.connect(_choose_shift)
 		start_card.covered = _start_card_covered
 	if not _gameplay_events_wired:
 		_gameplay_events_wired = true
@@ -428,13 +428,14 @@ func show_start_card() -> void:
 	var interactive: bool = not ctx.root.bot_driven and not (take != null and take.busy())
 	var briefing: bool = host != null and host.armed
 	var offered: bool = interactive and in_stage() and ctx.run.start_pick_pending() \
-			and not (host != null and host.kit_pick_due()) and not start_pick_waits() and not _turn_park()
+			and not (host != null and host.kit_pick_due()) and not start_pick_waits() and not _turn_park() \
+			and not (gift_on_hooks() and not shift_open())
 	var needs_stop: bool = ctx.run.start_pick.get("deferred", false) or (briefing and start_pick_at_yard())
 	_pick_waits = offered and (choice_blocked() or (needs_stop and not start_pick_open() and not choice_may_open()))
 	start_card.set_interactive(interactive)
 	start_card.set_briefing(briefing)
 	if offered and not _pick_waits:
-		start_card.show_picks(ctx.run, ctx.profile)
+		start_card.show_picks(ctx.run, ctx.profile, gift_on_hooks())
 		var view := get_viewport().get_visible_rect().size
 		start_card.position = Vector2((view.x - start_card.size.x) * 0.5,
 			maxf(START_CARD_TOP, (view.y - start_card.size.y) * BRIEFING_CENTRE) if briefing else START_CARD_TOP)
@@ -448,6 +449,16 @@ func show_start_card() -> void:
 func _turn_park() -> bool:
 	var world = ctx.root.get("world")
 	return world != null and world.has_method("turn_park") and world.turn_park()
+
+
+# The gift hangs in the world, so the card never asks for it there.
+func gift_on_hooks() -> bool:
+	return ctx.build != null and ctx.build.racks.gift_waits()
+
+
+# With harder shifts unlocked the card asks which one this run works.
+func shift_open() -> bool:
+	return RunTier.top_unlocked(ctx.profile) >= RunTier.HARD and ctx.run.run_tier_open()
 
 
 func start_pick_waits() -> bool:
@@ -505,6 +516,14 @@ func reroll_start_pick() -> bool:
 	var rerolled: bool = in_stage() and not _start_card_covered() and ctx.run.reroll_start_pick()
 	show_start_card()
 	return rerolled
+
+
+# Without a gift on the card the shift is its only question, so the answer closes it.
+func _choose_shift(value: int) -> void:
+	if _start_card_covered() or not choose_run_tier(value) or not gift_on_hooks():
+		return
+	ctx.run.close_run_tier()
+	show_start_card()
 
 
 func choose_run_tier(value: int, check_unlock := true) -> bool:
