@@ -240,8 +240,8 @@ class Surface:
                 gt = tone if grain_tones is None else grain_tones[i % len(grain_tones)]
                 self.add(base_pts, [(i, inext, sides + inext, sides + i)], gt, mottle=mottle)
         if cap:
-            self.add(rings[0], [tuple(range(sides))], tone, mottle=mottle)
-            self.add(rings[-1], [tuple(range(sides - 1, -1, -1))], tone, mottle=mottle)
+            self.add(rings[0], [tuple(range(sides - 1, -1, -1))], tone, mottle=mottle)
+            self.add(rings[-1], [tuple(range(sides))], tone, mottle=mottle)
 
     def sinker(self, x, y, z, r=0.085, h=0.18, tone=G_DARK):
         self.rod((x, y, z), (x, y + h, z), r, tone, sides=4, r_end=r * 0.72)
