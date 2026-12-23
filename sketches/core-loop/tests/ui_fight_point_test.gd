@@ -171,9 +171,44 @@ func _beside(plain: Node3D) -> void:
 		_t.check("clear of the ball", disc.distance_to(_cam.unproject_position(Vector3(0.0, 1.0, 0.0))) > EdgeMarkers.HEAD_DISC + 40.0, str(disc))
 	plain.global_position = Vector3(0.4, 0.0, 60.0)
 	_t.eq("out of the picture it is one head at the edge, not two", _shown(plain).size(), 1)
+	_past_a_sign(plain)
 	for hz: int in [60, 90, 120]:
 		_dial(hz)
 	_marks.point_out = false
+
+
+# All round the picture's edge, a sign lies where the machine's head would stand. The head makes way for it, and
+# never onto the gauge or the tools.
+func _past_a_sign(plain: Node3D) -> void:
+	_marks.corner_rects.assign([Rect2(16.0, 516.0, 188.0, 188.0), Rect2(216.0, 592.0, 270.0, 100.0)])
+	var close := 0
+	var moved := 0
+	for deg in range(0, 360, 2):
+		var turn := deg_to_rad(deg)
+		plain.global_position = _cam.global_position - _cam.global_basis.z * 20.0 + (_cam.global_basis.x * cos(turn) + _cam.global_basis.y * sin(turn)) * 200.0
+		_marks.sign_rects.clear()
+		var free: Vector2 = _shown(plain)[0].at
+		for aside: Vector2 in [Vector2(0.0, -30.0), Vector2(0.0, 30.0), Vector2(-30.0, 0.0), Vector2(30.0, 0.0)]:
+			_marks.sign_rects.assign([Rect2(free + aside, Vector2.ZERO).grow(50.0)])
+			var head: Dictionary = _shown(plain)[0]
+			var body := Rect2(head.at - head.dir * (EdgeMarkers.HEAD_DISC + EdgeMarkers.HEAD_POINT), Vector2.ZERO).grow(EdgeMarkers.HEAD_DISC).expand(head.at)
+			moved += int(head.at.distance_to(free) > 1.0)
+			close += int(_marks.corner_rects.any(func(piece: Rect2): return piece.grow(EdgeMarkers.CORNER_ROOM - 0.5).intersects(body)))
+	_t.check("a head makes way for a sign at the edge", moved > 100, "%d times" % moved)
+	_t.eq("and keeps %d px of air from the gauge and the tools as it does" % EdgeMarkers.CORNER_ROOM, close, 0)
+	# A tool that comes up right beside a head which has made way sends it on.
+	_marks.corner_rects.clear()
+	_marks.sign_rects.clear()
+	plain.global_position = _cam.global_position - _cam.global_basis.z * 20.0 - _cam.global_basis.y * 200.0
+	var below: Vector2 = _shown(plain)[0].at
+	_marks.sign_rects.assign([Rect2(below + Vector2(-4.0, 0.0), Vector2.ZERO).grow(20.0)])
+	var beside: Vector2 = _shown(plain)[0].at
+	_marks.corner_rects.assign([Rect2(beside.x + EdgeMarkers.HEAD_DISC + 5.0, below.y - 90.0, 120.0, 90.0)])
+	var sent: Vector2 = _shown(plain)[0].at
+	_t.check("a tool coming up 5 px beside such a head gets its %d px too" % EdgeMarkers.CORNER_ROOM, beside.x > below.x + 1.0
+		and _marks.corner_rects[0].position.x - sent.x >= EdgeMarkers.HEAD_DISC + EdgeMarkers.CORNER_ROOM - 0.5, "%s, then %s, then %s" % [below, beside, sent])
+	_marks.sign_rects.clear()
+	_marks.corner_rects.clear()
 
 
 # The part to strike is what the player reads: while it swings, near, far and at the upper edge of the
