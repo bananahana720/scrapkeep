@@ -4,7 +4,7 @@ const BossModel := preload("res://src/boss/boss_model.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const Water := preload("res://src/world/park/dam_water.gd")
+const GateWater := preload("res://src/presentation/gate_water.gd")
 const Ground := preload("res://src/presentation/dam_ground.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Fx := preload("res://src/presentation/fx_library.gd")
@@ -80,6 +80,7 @@ var _ticks: Array[MeshInstance3D] = []
 var _beat := 0
 var _bulbs: Array[MeshInstance3D] = []
 var _chutes: Array[MeshInstance3D] = []
+var _poured := 0
 var _spray := 0.0
 var _live := false
 var _rigid: Array[MeshInstance3D] = []
@@ -236,18 +237,7 @@ func _look_for(w, dt: float) -> void:
 
 
 func _flume(width: float) -> MeshInstance3D:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 19:
-		var u := i / 18.0
-		for side in [0, 1]:
-			st.set_uv(Vector2(side, u * Count.RUN))
-			st.add_vertex(Vector3((side - 0.5) * width, u * u * (Count.RISE - 1.0), u * Count.RUN))
-		if i > 0:
-			for j in [0, 1, 2, 2, 1, 3]:
-				st.add_index(2 * i - 2 + j)
-	st.generate_normals()
-	return _part(self, st.commit(), Vector3.ZERO, Water.river_material(Count.RUN, width))
+	return _part(self, GateWater.sheet(Count.RISE - 1.0, width), Vector3.ZERO, GateWater.sheet_material())
 
 
 # Only the length of the visible cable follows the sight line. The
@@ -331,7 +321,7 @@ func pose(w, driver) -> void:
 		_stripes[i].material_override = _lamp if active and counting else null
 		for k in 3:
 			_ticks[3 * i + k].visible = active and k < beat
-		_gates[i].position.y = -22.0 * smoothstep(3.0, 3.38, c.time) if open and active else 0.0
+		_gates[i].position.y = -22.0 * GateWater.gate_open(c.time) if active and (open or counting) else 0.0
 		_bulbs[i].material_override = (_lamp if counting else _warm) if i < c.lamps() else _iron
 	for i in 2:
 		var cable := _cables[i]
@@ -342,7 +332,10 @@ func pose(w, driver) -> void:
 		cable.global_transform = Transform3D(Basis.looking_at(wire).scaled_local(Vector3(1, 1, wire.length())), spool + wire * 0.5)
 		_claws[i].visible = c.phase < 3
 		_claws[i].rotation.z = (i * 2 - 1) * (0.27 + 1.0 * smoothstep(2.5, 3.1, c.time))
-		_chutes[i].visible = open and i == int(c.jammed)
+		_chutes[i].visible = GateWater.pour(_chutes[i].material_override, c, _ground.pour) and i == _poured
+		if not GateWater.runs(c):
+			continue
+		_poured = int(c.jammed)
 		_chutes[i].position = base + Vector3.UP * 0.3
 		if i == 0 and c.phase == 1:
 			_chutes[i].position.x = point.x

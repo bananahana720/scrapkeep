@@ -10,7 +10,7 @@ const KINDS := ["part", "cogs", "core"]
 const START_COGS := 60
 const SOURCE := "start_pick"
 const EFFECT_WORDS := 6
-const COGS_EFFECT := "Spend at scrap stations"
+const COGS_EFFECT := "Ram racks to spend them"
 const CORE_EFFECT := "Rarer parts this stage"
 
 const LISTS := {
@@ -71,7 +71,8 @@ static func row(pilot: String, id: String) -> Dictionary:
 	for r in list_for(pilot):
 		if r["id"] == id:
 			return r
-	return {}
+	# A park may hold a part ready that is not on this pilot's own list.
+	return _resolve({"do": "part", "part": id}) if Parts.has(id) else {}
 
 
 static func _resolve(spec: Dictionary) -> Dictionary:

@@ -188,10 +188,30 @@ func record_use(use: String) -> void:
 
 # Shows the key of a new move beside the ball: the player's own key for `action`, with the picture
 # `icon` (icons.gd). It stands LESSON_SHOWN at a time, behind every other key, waits while a boss's
-# bar, a card or a voice line is up, and is gone for good after record_use(id).
-func teach(id: String, action: String, icon := "") -> void:
-	if profile.uses(id) == 0 and not _lessons.has(id):
-		_lessons[id] = {"action": action, "icon": icon, "left": LESSON_SHOWN, "rest": 0.0}
+# bar, a card or a voice line is up, and is gone for good after record_use(id). With `at` it stands on the
+# thing the move works on, without a picture.
+# Another action is the next step of the same move and gets the whole time again.
+func teach(id: String, action: String, icon := "", at := Vector3.INF) -> void:
+	if profile.uses(id) > 0:
+		return
+	if not _lessons.has(id) or _lessons[id].action != action:
+		_lessons[id] = {"action": action, "left": LESSON_SHOWN, "rest": 0.0}
+	_lessons[id].merge({"icon": icon, "at": at, "held": false}, true)
+
+
+# Something else comes first: the key goes at once and keeps the time it has left until teach() is called again.
+func hold(id: String) -> void:
+	if _lessons.has(id):
+		_lessons[id].held = true
+	shown = shown.filter(func(prompt): return prompt["verb"] != id)
+
+
+# The moment for the move is over. Returns how long ago its key had stood there for its whole time, INF when it had not.
+func forget(id: String) -> float:
+	hold(id)
+	var rest: float = _lessons[id].rest if _lessons.has(id) else 0.0
+	_lessons.erase(id)
+	return LESSON_REST - rest if rest > 0.0 else INF
 
 
 func _lesson_now(delta: float, view: Dictionary, alone: bool) -> String:
@@ -204,7 +224,7 @@ func _lesson_now(delta: float, view: Dictionary, alone: bool) -> String:
 		return ""
 	for id: String in _lessons:
 		var lesson: Dictionary = _lessons[id]
-		if lesson.rest > 0.0:
+		if lesson.rest > 0.0 or lesson.held:
 			continue
 		if not _covered.has(id):
 			lesson.left -= delta
@@ -376,7 +396,7 @@ func step(delta: float, view: Dictionary) -> void:
 		candidates = [{"verb": LUNCH, "state": _state_of(LUNCH, view), "word": ""}]
 	var lesson := _lesson_now(delta, view, candidates.is_empty())
 	if lesson != "":
-		_points[lesson] = _points["boost"]
+		_points[lesson] = _lessons[lesson].at if _lessons[lesson].at.is_finite() else _points["boost"]
 		candidates.append({"verb": lesson, "state": "", "word": ""})
 	if candidates.size() > 1:
 		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -425,6 +445,8 @@ func vault_anchor() -> Vector3:
 
 # A key on the thing it works on needs no picture either: the thing says the rest.
 func on_thing(verb: String) -> bool:
+	if _lessons.has(verb):
+		return _lessons[verb].at.is_finite()
 	match verb:
 		"harpoon", SHOOT: return true
 		"winch": return _line == "body"
@@ -449,7 +471,7 @@ func _far_machine(delta: float) -> Vector3:
 			if far >= SHOOT_FROM and far < nearest and cam.global_position.direction_to(enemy.global_position).dot(-cam.global_basis.z) > SHOOT_CONE:
 				nearest = far
 				_prey = enemy
-	return _prey.global_position if is_instance_valid(_prey) else Vector3.INF
+	return _prey.global_position if is_instance_valid(_prey) and _prey.is_inside_tree() else Vector3.INF
 
 
 func _hump_ahead() -> Vector3:
@@ -472,7 +494,7 @@ static func _order(verb: String) -> int:
 
 
 func _glyph(verb: String) -> String:
-	return Glyphs.of_action(_lessons[verb].action, "key_bind") if _lessons.has(verb) else glyph_of(verb)
+	return Glyphs.of_step(_lessons[verb].action) if _lessons.has(verb) else glyph_of(verb)
 
 
 static func glyph_of(verb: String) -> String:
@@ -784,7 +806,7 @@ func _placements() -> Array:
 			out.append({"verb": prompt["verb"], "at": gap, "anchor_x": gap.x, "word": prompt["word"] if prompt["verb"] in WORDED else "", "glyph": _glyph(prompt["verb"]), "icon": ""})
 			continue
 		var verb: String = prompt.verb
-		var by_ball := _lessons.has(verb) or (verb in BALL_VERBS and not on_thing(verb)) \
+		var by_ball := (_lessons.has(verb) and not on_thing(verb)) or (verb in BALL_VERBS and not on_thing(verb)) \
 			or (_line == "world" and verb in ["winch", LETGO])
 		var at := cam.unproject_position(ball if by_ball else prompt_point(verb)).round()
 		var anchor_x := at.x

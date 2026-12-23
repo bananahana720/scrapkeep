@@ -64,18 +64,21 @@ func _run() -> void:
 	chest.fire()
 	chest.take(0)
 
-	# Loose scrap, twice over the same way, and one purchase at each kind of ring.
+	# Loose scrap, twice over the same way, and a part and a repair from the rack.
 	var way: Array = game.build.scrap.resting_places().slice(0, 20)
 	var scrap: int = run.scrap
 	await _roll(way)
 	await _roll(way)
 	_t.check("loose scrap was picked up", run.scrap > scrap, "%d, was %d" % [run.scrap, scrap])
 	run.add_cogs(5000)
-	for kind in ["line", "repair"]:
-		var rings: Array = _c.rings(kind)
-		_t.check("the Dam has a %s ring" % kind, not rings.is_empty())
-		await _c.through(rings[0])
-		_t.eq("the %s ring sold once" % kind, _c.rings(kind)[0].purchases, 1)
+	run.hp = run.max_hp * 0.5
+	var rack = await _c.selling()
+	_t.check("the Dam has a rack that sells", rack != null)
+	for i in [0, 2]:
+		await _c.ram(rack.hooks[i])
+	_t.eq("the rack sold a part and a repair", rack.hooks.map(func(hook) -> bool: return hook.part == null or hook.spent), [true, false, true])
+	_t.eq("and counted both", rack.purchases, 2)
+	_t.check("the run goes on from the rack", game.ctx.given.taken(game.flow.START_AT))
 
 	# Out of everything's way, so that only the clock runs.
 	game.player.reset_to(game.ctx.terrain.spawn_point(1) + Vector3.UP * 2.0)
@@ -105,7 +108,7 @@ func _run() -> void:
 	await _c.built()
 	before = _c.held()
 	_t.eq("as much loose scrap lies there", game.build.scrap.resting_places().size(), laid)
-	_t.eq("the rings ask and show what they did", _c.shelves(), shelves)
+	_t.eq("the racks ask and show what they did", _c.shelves(), shelves)
 
 	var found := 0
 	for s in game.world.activities.sites:
@@ -133,18 +136,18 @@ func _run() -> void:
 			device.take(0)
 	_t.eq("the chest is found again", chests, 1)
 	await _roll(way)
-	var bought := {}
-	for ring in _c.rings("repair"):
-		if ring.purchases > 0:
-			run.hp = run.max_hp * 0.5
-			await _c.through(ring)
-			bought[ring.kind] = ring.purchases
-	_t.eq("the closed forge sells nothing more", bought, {"repair": 1})
+	run.hp = run.max_hp * 0.5
+	rack = await _c.selling()
+	for i in [0, 2]:
+		await _c.ram(rack.hooks[i])
+	_t.eq("the empty hooks sell nothing more", [rack.purchases, _c.racks("part").size()], [2, 1])
 	await _c.ticks(30)
 	_t.eq("nothing pays twice", _c.difference(before, _c.held()), "")
 	var parts: int = run.parts.size()
+	var gained := []
+	game.ctx.events.part_gained.connect(func(part: String, source: String) -> void: gained.append("%s from %s" % [part, source]))
 	await _c.roll_to(lies + Vector3(40, 10, 0))
 	await _c.roll_to(lies)
-	_t.eq("the part that was left pays once", run.parts.size(), parts + 1)
+	_t.check("the part that was left pays once", run.parts.size() == parts + 1, "%d, was %d, gained %s" % [run.parts.size(), parts, gained])
 	_c.close()
 	quit(_t.verdict())

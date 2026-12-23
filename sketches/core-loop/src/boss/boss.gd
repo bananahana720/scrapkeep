@@ -369,11 +369,14 @@ func advance(delta: float) -> void:
 	phase_clock += delta
 	if _phases != null:
 		_phases.tick(clock)
+	ship.step_turn(delta)
 	var ball: Vector3 = ctx.player.shown_position()
 	_rescue(ball)
 	arena.step(clock)
 	var focus: Node3D = works.nearest(ball, phase) if phase < 3 else (scooter if phase == 4 else ship.hull)
 	works.nudge(delta, focus, phase_clock)
+	if _open_to_gain():
+		works.no_gain(delta)
 	works.cooling(delta, phase, ball)
 	_step_vents(ball)
 	_step_hazards(delta, ball)
@@ -740,6 +743,7 @@ func _aim_crane(h, i: int) -> void:
 	var sweep := 1.0 if i == 0 else -1.0
 	h.commit_sector("crane_%d" % i, Hazard.Threat.Type.WAVE, centre, Works.sweep_band(to_ball.length()), bearing - sweep * Rules.CRANE_SPAN * 0.5,
 		bearing + sweep * Rules.CRANE_SPAN * 0.5, Rules.CRANE_REACH, ChallengeDials.tell("brindle", Rules.CRANE_WARN, Hazard.MIN_WARN), Rules.CRANE_SWEEP)
+	h.tall = true  # The boom swings overhead and is not stopped by the lie of the ground.
 
 
 # Load the end nearest the first strike after the ship has travelled through the wind-up.
@@ -802,6 +806,7 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 			at = at.lerp(ship.magnet_rest(i), smoothstep(3.0, 4.0, elapsed))
 		if works.loads[i].step(delta, at, works.mouth(), ball, ctx.player.planar_velocity(), ctx.player.kit):
 			c["dropped"] = clock
+			_discover(CodexEntries.CRANE_DROP, works.mouth())
 			works.score(phase, works.mouth(), ship.magnets[i].point_id)
 			if clock < _braked_until:
 				return
@@ -1251,6 +1256,7 @@ func _commit_slag(turn: int, cued: bool, live_override := -1.0) -> float:
 		h.cued = true
 	h.commit_annulus(id, Hazard.Threat.Type.INSTANT, arena.global_position, band, Rules.SLAG_REACH, slag_warn, live)
 	h.excluded = works.cooled
+	h.gathers = true
 	# His deck already showed him the first ring of the phase, and the ones he cues.
 	if not cued and _slag_turn > 0:
 		h.take_aim(Rules.aim_of(h.warn_seconds), _slide_ring.bind(band))
@@ -1268,6 +1274,12 @@ func _slide_ring(h, band: Vector2) -> void:
 	var out := smoothstep(0.0, 1.0, (h.age + _delta) / h.aim_seconds)
 	h.r_out = lerpf(Rules.FURNACE_CLOSE_BAND.x + 1.5, band.y, out)
 	h.r_in = lerpf(Rules.FURNACE_CLOSE_BAND.x, band.x, out)
+
+
+# While he visibly changes nothing counts. He waits longer than that before he attacks, and those are free hits.
+# However slowly the change plays, it never shuts him for longer than that wait.
+func _turning() -> bool:
+	return state == FIGHT and phase > 1 and ship.turning() and _in_transition()
 
 
 func _in_transition() -> bool:
@@ -2140,8 +2152,8 @@ func _step_hazards(delta: float, ball: Vector3) -> void:
 		elif h.shape == Hazard.Shape.ANNULUS and h.attack_id.begins_with("slag_ring_") and not h.is_done() and is_instance_valid(_wave) and is_instance_valid(ship):
 			_wave.pulse_at(h, ship.global_position, calm)
 			pulsed = true
-			if h.is_live() and not calm and not h.has_meta("slag_wall_sparks"):
-				h.set_meta("slag_wall_sparks", true)
+			if h.is_live() and not calm and not h.has_meta("slag_sparks"):
+				h.set_meta("slag_sparks", true)
 				for k in 8:
 					var ang := TAU * float(k) / 8.0
 					var rim_pt: Vector3 = h.centre + Vector3(cos(ang), 0.0, sin(ang)) * h.r_out
@@ -2321,7 +2333,7 @@ func take_damage(target, _amount: float, full: bool, part: String) -> float:
 
 
 func fight(target) -> String:
-	return "posture" if target.role == "hull" else "plating"
+	return "posture" if target.role == "hull" or (target.role == "cap" and _turning()) else "plating"
 
 
 func posture() -> float:
@@ -2349,6 +2361,9 @@ func chunk_cracked() -> bool:
 
 
 func judge_hit(target, kind: String, punch: float, smash: bool, tier: int) -> Dictionary:
+	if target.role in ["hull", "cap"] and _turning():
+		return {"kind": kind, "punch": punch, "plating": plating_for(target, kind, ""), "full": false, "dealt": 0.0, "part": "", "shred": false,
+			"gain": 0.0, "glance": false, "shatter": false, "crack": false, "contact": kind in Rules.CONTACT_KINDS, "futile": true}
 	if target.role != "hull" or state != FIGHT:
 		return {}
 	var part := ""
@@ -2364,13 +2379,13 @@ func judge_hit(target, kind: String, punch: float, smash: bool, tier: int) -> Di
 		result["shatter"] = false
 		result["dealt"] = 0.0
 		result["crack"] = true
-	if _held() or _in_transition():
+	if _held():
 		_bank(result)
 	return result
 
 
 func _pressure(kind: String, result: Dictionary) -> void:
-	if _posture.staggered or (_held() and not banking()) or _in_transition() or not bool(result.get("full", false)):
+	if _posture.staggered or (_held() and not banking()) or _turning() or not bool(result.get("full", false)):
 		return
 	var judged := _posture.judge({"kind": kind, "punch": float(result.get("punch", 0.0)),
 			"plating": float(result.get("plating", 0.0)), "charging": charging(), "frame": Engine.get_physics_frames()})
@@ -2382,7 +2397,7 @@ func _pressure(kind: String, result: Dictionary) -> void:
 func _apply_posture(result: Dictionary) -> void:
 	var before := _posture_signature()
 	var was_staggered: bool = _posture.staggered
-	if _held() or _in_transition():
+	if _held() or _turning():
 		result = result.duplicate()
 		_bank(result)
 	if result.get("shatter", false):
@@ -2397,7 +2412,7 @@ func _apply_posture(result: Dictionary) -> void:
 func _step_posture(delta: float) -> void:
 	var before := _posture_signature()
 	var was_staggered: bool = _posture.staggered
-	if (_held() or _in_transition()) and not _posture.staggered:
+	if (_held() or _turning()) and not _posture.staggered:
 		_posture.idle = 0.0
 	_posture.step(delta)
 	_sync_stagger(was_staggered)
@@ -2462,8 +2477,13 @@ func _present_opening(delta: float) -> void:
 
 
 func plate_reading() -> Dictionary:
-	# Point at the working machine instead of the cockpit.
-	return {"phase": 0, "open": false}
+	# The open cockpit takes no hit of its own, so it is never what the plate asks for.
+	return {"phase": phase if active() else 0, "open": false, "stuck": active() and works.stuck()}
+
+
+# Whether the player could gain something now: not while he is down, turns to the next phase or warns.
+func _open_to_gain() -> bool:
+	return not (_in_transition() or stunned() or staggered() or active_hazards().any(func(h): return not h.is_live()))
 
 
 func charge_coming() -> bool:
@@ -2474,8 +2494,6 @@ func plate_targets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if state == EJECT and is_instance_valid(scooter):
 		out.append({"at": _drawn_at(scooter), "what": "scooter", "show_tag": scooter_landed()})
-	elif state == FIGHT and phase == 3:
-		out.append({"at": _drawn_at(ship.hull), "what": "cockpit", "show_tag": false})
 	elif state == FIGHT and phase < 3:
 		var target := works.nearest(ctx.player.shown_position(), phase)
 		if target != null:

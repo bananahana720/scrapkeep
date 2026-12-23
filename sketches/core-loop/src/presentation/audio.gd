@@ -118,6 +118,7 @@ const HUM_NEAR := 3.0
 const HUM_DB := 0.0
 const THREAT_RELEASE := {"threat_lane": "threat_tear"}
 const REV_SOUND := "stop_rev"
+const LET_GO_SOUND := "anchor_clunk"
 const REV_SECONDS := SfxBank.REV_SECONDS
 const DANGER_SOUNDS := SfxBank.DANGER_SOUNDS
 const LANDING_FALLBACK_MS := 2000
@@ -1068,7 +1069,9 @@ func _live_sfx_voices() -> int:
 
 
 func _is_telegraph(kind: String, sound: String) -> bool:
-	return sound in DANGER_SOUNDS or EventKinds.THREAT_ROWS.has(kind)
+	# The caisson answer must carry across the bowl. Keep the music
+	# stinger that uses the same anvil on its ordinary mix.
+	return sound in DANGER_SOUNDS or EventKinds.THREAT_ROWS.has(kind) or (kind == "world_fact" and sound == "fleet_anvil")
 
 
 func _focus() -> void:
@@ -2098,16 +2101,18 @@ func _stage_theme(stage: int) -> int:
 	return MusicRows.stage_theme(stages.of(stage), stages)
 
 
-func _boss_track() -> String:
-	var track := "brindle"
+func _boss_row() -> Dictionary:
 	var stages = ctx.get("stages") if ctx != null else null
 	var run = ctx.get("run") if ctx != null else null
 	if stages == null or run == null:
-		return track
+		return {}
 	var world: int = stages.world_of(int(run.stage))
 	var flow = ctx.get("flow")
-	var row: Dictionary = flow.boss_row(world) if flow != null and flow.has_method("boss_row") else Worlds.boss_of(world)
-	track = str(row.get("music", "brindle"))
+	return flow.boss_row(world) if flow != null and flow.has_method("boss_row") else Worlds.boss_of(world)
+
+
+func _boss_track() -> String:
+	var track := str(_boss_row().get("music", "brindle"))
 	if not track in MusicEngine.BOSS_TRACKS:
 		_warn_music_once("boss_track_" + track, "music: boss track '%s' has no music yet; playing brindle" % track)
 		return "brindle"
@@ -2126,7 +2131,7 @@ func _ace_package_for(stage: int) -> String:
 
 
 # Starts the stage's band at at. Returns the written build the start played, as _start_build does.
-func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER) -> Dictionary:
+func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER, back_in_fight := false) -> Dictionary:
 	if radio_hold != "":
 		return {}
 	_moment_playing = "" if fight else TuneMoments.top(_moments, tune_available)
@@ -2144,7 +2149,7 @@ func _ace_stage(stage: int, at: int, fight := false, start := _START_OTHER) -> D
 		_ace_flight = false
 		_handover_at = -1
 		_prime_band_parameters()
-		var build := _start_build(at if at >= 0 else engine.clock, band_bar, start, func(begin: int, with_build: bool): ace.start_level(begin, fight, with_build))
+		var build := _start_build(at if at >= 0 else engine.clock, band_bar, start, func(begin: int, with_build: bool): ace.start_level(begin, fight, with_build, back_in_fight))
 		engine.grid = ace
 		_fit_engine_pivot()
 		return build
@@ -2594,7 +2599,7 @@ func _ace_return(stage: int, at: int) -> void:
 	var plan := MusicArbiter.resolve(_arbiter_state())
 	match plan["owner"]:
 		MusicArbiter.OWNER_WARDEN:
-			_ace_stage(stage, at, true)
+			_ace_stage(stage, at, true, _START_OTHER, true)
 		MusicArbiter.OWNER_CHAMPION:
 			if not _restore_champion_pack(at):
 				_ace_stage(stage, at, false)
@@ -3094,6 +3099,15 @@ func _on_rail_fell(rail: Dictionary) -> void:
 	var middle: Vector3 = (rail["from"] + rail["to"]) * 0.5
 	play_at("rail_fell", middle, 3.0, 0.62, "SFX", "destructible_steel")
 	play_at("rail_fell", middle, 2.0, 0.7, "SFX", "drop_thud")
+
+
+# A machine comes off what held it: torn away by the ball's line, or let go once the ball is past. One that is
+# killed there is heard as any other that dies.
+func _on_hung_machine_ended(_holder: String, how: String, at: Vector3) -> void:
+	if how == "torn":
+		play_at("hung_machine_ended", at)
+	elif how == "let_go":
+		play_at("hung_machine_ended", at, 0.0, 1.0, "SFX", LET_GO_SOUND)
 
 
 const WARDEN_FIGHT := "warden"
@@ -3649,7 +3663,12 @@ func wire_optional() -> void:
 			_warden_charging = false
 		play("vent_erupted")
 		engine.set_reactor_pedal(false))
+	_listen_optional(events, "caisson_roof", func(at: Vector3):
+		play_at("world_fact", at, 0.0, 1.0, "SFX", "cave_in_rumble", 2))
+	_listen_optional(events, "caisson_knock", func(at: Vector3, speed: float):
+		play_at("world_fact", at, lerpf(-9.0, 4.0, clampf(speed / 35.0, 0.0, 1.0)), 1.0, "SFX", "fleet_anvil", 2))
 	_listen_optional(events, "rail_fell", _on_rail_fell)
+	_listen_optional(events, "hung_machine_ended", _on_hung_machine_ended)
 	_listen_optional(events, "world_fact", func(kind: String, at: Vector3):
 		var row := EventKinds.world_row(kind)
 		if kind in ["lightning_mark_landed", "crust_crack_landed"]:
@@ -3657,7 +3676,7 @@ func wire_optional() -> void:
 		if kind == "kindness_offered" and not row.is_empty():
 			_play_kindness_chime(row)
 		elif not row.is_empty():
-			play("world_fact", 0.0, 1.0, "SFX", Rows.heard(row, cue_context()), int(row.get("priority", 0)))
+			play("world_fact", float(row.get("db", 0.0)), 1.0, "SFX", Rows.heard(row, cue_context()), int(row.get("priority", 0)))
 		_set_world_fact(kind)
 		if kind == "cache_spent":
 			_play_site_flip("cache_spent:%d,%d" % [roundi(at.x), roundi(at.z)])
@@ -5074,6 +5093,9 @@ func _run_modifiers() -> Array:
 
 
 func _boss_entry(music: String) -> String:
+	var own := String(_boss_row().get("pack", ""))
+	if own != "" and pack_available.call(own):
+		return own
 	return TuneMoments.remixed(music, PhaseMusic.entry_track(music, pack_available), _remixes, tune_available)
 
 
@@ -5250,7 +5272,7 @@ func _on_boss_defeated() -> void:
 	_boss_arena_track = ""
 	_boss_phase = 1
 	_phase_music_done = 0
-	if _played_off:
+	if _played_off or bool(_boss_row().get("quiet_end", false)):
 		_played_off = false
 		return
 	on_beat("boss_defeated", 0.0, true)
@@ -5843,7 +5865,15 @@ func _answer_armour(enemy: Node3D) -> void:
 		play_at("enemy_struck", enemy.global_position, 0.0, 1.0, "SFX", answer)
 
 
+# The hit changes nothing. Its only sound is the dull answer when it is told as deflected.
+func _is_futile(enemy: Node3D) -> bool:
+	var spawner = ctx.get("spawner") if ctx != null else null
+	return spawner != null and spawner.has_method("pending_strike_result") and spawner.pending_strike_result(enemy).get("futile", false)
+
+
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
+	if _is_futile(enemy):
+		return
 	_answer_armour(enemy)
 	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
@@ -5951,14 +5981,15 @@ var _played_off := false
 
 
 # The band leaves a bar at a time: the drums, then the bass, then the rest over two bars. Nothing is cut short.
-func band_walks_out() -> void:
+# `leaves` is who goes first, second and last.
+func band_walks_out(leaves: Array[String] = ["drums", "bass", "other"]) -> void:
 	if not ace_playing():
 		return
 	var bar := _bar_len()
 	var at := engine.next_bar()
-	ace.trim_at(at, {"drums": 0.0}, bar / 8)
-	ace.trim_at(at + bar, {"drums": 0.0, "bass": 0.0}, bar / 2)
-	ace.trim_at(at + 2 * bar, {"drums": 0.0, "bass": 0.0, "other": 0.0}, 2 * bar)
+	ace.trim_at(at, {leaves[0]: 0.0}, bar / 8)
+	ace.trim_at(at + bar, {leaves[0]: 0.0, leaves[1]: 0.0}, bar / 2)
+	ace.trim_at(at + 2 * bar, {leaves[0]: 0.0, leaves[1]: 0.0, leaves[2]: 0.0}, 2 * bar)
 	_log_cue(["boss_phase_music", "walks_out", "bar", at, 1.0])
 
 
@@ -6126,6 +6157,25 @@ func _follow_synth_form(posture: float, staggered: bool, landed: bool) -> int:
 		elif engine.track in MusicEngine.BOSS_TRACKS:
 			engine.brindle_hp(clampf(posture / 100.0, 0.0, 1.0), true, tight, "synth_form")
 	return -1
+
+
+# A fender drum: the deep skin, always the same, and over it rubber and spring, one step up the music's own scale for
+# each flag. The music steps back for the length of the blow. The chord comes under the last.
+const FENDER_DUCK := 0.45
+const FENDER_BLOW_S := 0.15
+
+
+func fender_struck(rung: int, at: Vector3, whole: bool) -> void:
+	var key := Harmony.ratio(live_key())
+	var step := Harmony.ratio(Harmony.pentatonic_step(rung))
+	_duck(FENDER_DUCK, FENDER_BLOW_S)
+	play_at("drop_landed", at, 6.0, 1.0, "SFX", "fender_skin")
+	play_at("drop_landed", at, 6.0, key * step, "SFX", "drop_thud")
+	# The spring is a keyed sound: the mixer puts it in the music's key.
+	play_at("shell_air_shift", at, 3.0, step, "SFX", "shell_spring")
+	if whole:
+		for midi in SfxBank.break_midis(POSTURE_PHRASE):
+			play("posture_changed", 4.0, key, "SFX", SfxBank.cause_note_id(midi))
 
 
 func _stagger_chord() -> void:
@@ -6340,11 +6390,14 @@ func _on_weak_point(_point_id: String) -> void:
 	play("boss_weak_point_hit", 0.0, Harmony.ratio(Harmony.pentatonic_step(_weak_combo)))
 
 
-func _on_deflected(_enemy: Node3D, _kind: String, punch: float, plating: float) -> void:
+func _on_deflected(enemy: Node3D, _kind: String, punch: float, plating: float) -> void:
 	if not _admit_horde_event("strike_deflected", 1):
 		return
+	if _is_futile(enemy):
+		play_at("strike_deflected", enemy.global_position, 0.0, 1.0, "SFX", ARMOUR_ANSWERS["resisted"])
+		return
 	var closeness := clampf(punch / maxf(plating, 1.0), 0.0, 1.0)
-	play("strike_deflected", 0.0, Harmony.ratio(lerpf(-7.0, 0.0, closeness)) * _warden_ladder(_enemy))
+	play("strike_deflected", 0.0, Harmony.ratio(lerpf(-7.0, 0.0, closeness)) * _warden_ladder(enemy))
 
 
 func _on_core(_source: String, _at: Vector3, count: int) -> void:

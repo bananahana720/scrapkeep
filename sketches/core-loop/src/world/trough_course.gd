@@ -54,6 +54,16 @@ const FALL_LOOK_S: Array[float] = [0.0, 0.6, 1.2, 1.8]
 const CRUSH_FORCE := 240.0
 const CRUSH_TOSS := 14.0
 const NEAR_M := 60.0
+# So near under it, a camera has it coming down on itself.
+const LENS_UNDER_M := 0.5
+# What lies on the ground stays a body for a slow ball. From this speed on it goes to pieces before a blow that would
+# take more than this share of the speed.
+const RAMS_MPS := 11.5
+const RAM_TAKES := 0.05
+const RAM_LOOK_TICKS := 3.0
+const RAM_TOUCH_M := 0.05
+# Only what has come down of the trough is on this layer, so that the look ahead sees nothing else.
+const WRECK_LAYER := 1 << 24
 # A half that lands across the way of the ball within this long bursts as if it had landed on it.
 const LAND_LOOK_S: Array[float] = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
 
@@ -79,6 +89,7 @@ var _task := -1
 var _baked := {}
 var _recock := 0.0
 var _owed := 0
+var _ram_shape := SphereShape3D.new()
 var _groaned := false
 var _lift := Vector3.INF
 var _lift_armed := false
@@ -174,11 +185,18 @@ func _bents() -> Array:
 			var at: Vector3 = bent.at
 			var side: Vector3 = bent.side
 			var feet: Array[Vector3] = []
+			var under: Array[float] = []
 			for way: float in [-1.0, 1.0]:
-				var foot := at + side * way * (LEG_HALF_M + (at.y - LEG_TOP_M - float(_ground.call(at.x, at.z))) * LEG_SPLAY)
-				foot.y = float(_ground.call(foot.x, foot.z))
+				var leg_y := float(_ground.call(at.x, at.z))
+				var foot := Vector3.ZERO
+				for _it in 4:
+					foot = at + side * way * (LEG_HALF_M + (at.y - LEG_TOP_M - leg_y) * LEG_SPLAY)
+					leg_y = float(_ground.call(foot.x, foot.z))
+				foot.y = leg_y
 				feet.append(foot)
+				under.append(_timber.feet.burial_for(foot, side, _ground) if _timber != null else 0.0)
 			bent["feet"] = feet
+			bent["under"] = under
 			bent["tall"] = at.y - minf(feet[0].y, feet[1].y)
 			bent["frame"] = _upright(bent)
 			return bent))
@@ -264,7 +282,7 @@ static func _bake(of: Trough, frames: Array, bents: Array, hoops: Array, walks: 
 		var feet := []
 		for bent: Dictionary in row:
 			if bent.tall >= LEG_TOP_M:
-				feet.append_array([[bent.feet[0], bent.side], [bent.feet[1], bent.side]])
+				feet.append_array([[bent.feet[0], bent.side, bent.under[0]], [bent.feet[1], bent.side, bent.under[1]]])
 		return null if feet.is_empty() else timber.feet.bake(feet)) if timber != null else []
 	out["mouth"] = _shape_and_mesh(of.piece(of.mouth_m, of.spans[0].x))
 	var in_bridge := range(of.spans.size()).map(func(i: int) -> bool: return _in_bridge(of, i))
@@ -327,6 +345,8 @@ func _attach() -> void:
 	_burst.setup(trough, _baked.burst, _timber, _ground)
 	if _bridge != null:
 		_bridge.bursts = _bursts
+		_bridge.mark_wrecks(WRECK_LAYER)
+	_ram_shape.radius = TroughRide.BALL_M + RAM_TOUCH_M
 	_deck = deck
 	add_child(_deck)
 	if _timber != null:
@@ -388,6 +408,7 @@ func _build_span(i: int, shell: ShaderMaterial) -> Span:
 		span.halves.append(node)
 		span.rests.append(rest)
 		var wreck := _solid("Wreck%d" % (half + 1), baked[0])
+		wreck.collision_layer |= WRECK_LAYER
 		(wreck.get_child(0) as CollisionShape3D).disabled = true
 		span.add_child(wreck)
 		wreck.transform = rest
@@ -436,9 +457,15 @@ func _show_timber(piece: int, parent: Node3D) -> void:
 
 # What stays where it is when the trough comes down.
 func _show_ground(shell: ShaderMaterial) -> void:
-	for mesh: ArrayMesh in _baked.footings:
-		if mesh != null:
-			add_child(_timber.feet.view(mesh, _timber))
+	for i in _baked.footings.size():
+		var mesh: ArrayMesh = _baked.footings[i]
+		if mesh == null:
+			continue
+		var label := "Footings_Span%d" % (i + 1)
+		add_child(_timber.feet.view(mesh, _timber, label))
+		var faces: PackedVector3Array = _timber.feet.stone_faces(mesh)
+		if not faces.is_empty():
+			add_child(_solid("%s_Body" % label, _shape(faces)))
 	var leaks := PackedFloat32Array()
 	leaks.resize(LEAK_CELLS)
 	for row: Array in _baked.bents:
@@ -472,8 +499,9 @@ static func _beam(a: Vector3, b: Vector3, thick: float) -> Transform3D:
 	return Transform3D(Basis(across * thick, b - a, across.cross(up) * thick), (a + b) * 0.5)
 
 
+# The water of the next ride comes from close behind the ball that starts it.
 func settle() -> void:
-	pass
+	model.comes_behind(_ctx.player.ball_position())
 
 
 # Whether the ball is where the ride starts. Nothing starts while the last water is still running out.
@@ -524,6 +552,11 @@ func ride_wish(ball: Vector3) -> Vector3:
 	return along.rotated(Vector3.UP, -turn * RIDE_TURN)
 
 
+# The end of the ride, whichever way the ball goes down.
+func goal_point() -> Vector3:
+	return trough.line.at(trough.line.total)
+
+
 func next_gate_point() -> Vector3:
 	var i: int = clampi(model.next_gate, 0, model.gates.size() - 1)
 	return Vector3(model.gates[i].x, model.gate_heights[i], model.gates[i].y)
@@ -542,6 +575,7 @@ func _physics_process(delta: float) -> void:
 	_step_falls(delta)
 	if _bridge != null:
 		_bridge.step(delta, model)
+	_ram(delta)
 	var ball: Vector3 = _ctx.player.ball_position()
 	_aim_lift()
 	_tell_the_screen(model.phase == TroughRide.RUNNING and not model.finished())
@@ -624,7 +658,7 @@ func _drop_owed() -> void:
 	for late in FALL_LOOK_S:
 		places.append(_ctx.player.ball_position() + velocity * late)
 		if _ctx.camera != null:
-			places.append(_ctx.camera.global_position + velocity * late)
+			places.append(_ctx.camera.cam.global_position + velocity * late)
 	var i := model.drop_held(places)
 	if i >= 0:
 		_owed -= 1
@@ -672,7 +706,6 @@ func _step_falls(delta: float) -> void:
 			# One that has landed is solid and stays: in pieces it would leave a wall that nobody sees.
 			if node.visible and wreck.disabled and _bursts(_half_reach(i, half), Transform3D(Basis.IDENTITY, from), node.transform, share >= 1.0):
 				node.visible = false
-				_ctx.events.world_fact.emit("trestle_wrecked", node.position + Vector3.UP * 2.0)
 			if share < 1.0:
 				moving = true
 			elif node.visible and wreck.disabled:
@@ -689,16 +722,79 @@ func _bursts(reach: Vector2, stands: Transform3D, now: Transform3D, lands: bool)
 	var velocity: Vector3 = _ctx.player.state.velocity
 	var on_ball := (LAND_LOOK_S if lands else LAND_LOOK_S.slice(0, 1)).any(func(late: float) -> bool:
 		return TroughBurst.covers(trough, reach, stands, now, ball + Vector3(velocity.x, 0.0, velocity.z) * late))
+	# It never comes down through the picture. A lens that is still up in the trough is not under it.
+	on_ball = on_ball or _ctx.camera != null and TroughBurst.covers(trough, reach, stands, now, _ctx.camera.cam.global_position, LENS_UNDER_M)
 	var under := _enemies_under(reach, stands, now)
 	if not on_ball and under.is_empty():
 		return false
 	if on_ball:
-		_burst.burst(reach, stands, now, ball, velocity)
+		_break_up(reach, stands, now, ball, velocity)
 	else:
-		_burst.burst(reach, stands, now, under[0].global_position, Vector3.ZERO)
+		_break_up(reach, stands, now, under[0].global_position, Vector3.ZERO)
 	for enemy in under:
 		_crush(enemy, now.origin)
 	return true
+
+
+# Speed is never lost on a piece of rotten timber: one that has landed goes to pieces under a fast ball that hits it.
+func _ram(delta: float) -> void:
+	var velocity: Vector3 = _ctx.player.state.velocity
+	if velocity.length() < RAMS_MPS:
+		return
+	var wreck := _rammed(velocity, velocity * delta * RAM_LOOK_TICKS)
+	if wreck == null:
+		return
+	for i in _spans.size():
+		var half := _spans[i].wrecks.find(wreck) if _spans[i] != null else -1
+		if half >= 0:
+			_shatter(_half_reach(i, half), Transform3D(Basis.IDENTITY, trough.line.at(_half_middle(i, half))), _spans[i].halves[half], wreck)
+			return
+	var piece = _bridge.piece_of(wreck) if _bridge != null else null
+	if piece != null:
+		_shatter(piece.reach, piece.stands, piece.node, wreck)
+
+
+# The piece on the ground that would slow the ball on this way, or null. The look along the way does not see what the
+# ball touches already, so that is asked first.
+func _rammed(velocity: Vector3, way: Vector3) -> StaticBody3D:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _ram_shape
+	query.collision_mask = WRECK_LAYER
+	query.transform.origin = _ctx.player.ball_position()
+	var space := get_world_3d().direct_space_state
+	var hit := space.get_rest_info(query)
+	if hit.is_empty() or blow_takes(velocity, hit.normal) < RAM_TAKES:
+		query.motion = way
+		var free := space.cast_motion(query)
+		if free.is_empty() or free[1] >= 1.0:
+			return null
+		query.transform.origin += way * free[1]
+		query.motion = Vector3.ZERO
+		hit = space.get_rest_info(query)
+	if hit.is_empty() or blow_takes(velocity, hit.normal) < RAM_TAKES:
+		return null
+	return instance_from_id(hit.collider_id) as StaticBody3D
+
+
+# The share of its speed a ball loses on a face with this normal. Under a face that leans over it the ball cannot give
+# way downwards, the ground is there: it is stopped as by an upright one.
+static func blow_takes(velocity: Vector3, normal: Vector3) -> float:
+	if normal.y < 0.0:
+		velocity.y = 0.0
+		normal.y = 0.0
+	var into := maxf(-velocity.normalized().dot(normal.normalized()), 0.0)
+	return 1.0 - sqrt(maxf(1.0 - into * into, 0.0))
+
+
+# In pieces round a ball that rolls like this, and told where they are seen and heard: beside its way, never on it.
+func _break_up(reach: Vector2, stands: Transform3D, now: Transform3D, ball: Vector3, velocity: Vector3) -> void:
+	_ctx.events.world_fact.emit("trestle_wrecked", _burst.burst(reach, stands, now, ball, velocity))
+
+
+func _shatter(reach: Vector2, stands: Transform3D, node: Node3D, wreck: StaticBody3D) -> void:
+	_break_up(reach, stands, node.transform, _ctx.player.ball_position(), _ctx.player.state.velocity)
+	node.visible = false
+	(wreck.get_child(0) as CollisionShape3D).disabled = true
 
 
 func _enemies_under(reach: Vector2, stands: Transform3D, now: Transform3D) -> Array[Node3D]:

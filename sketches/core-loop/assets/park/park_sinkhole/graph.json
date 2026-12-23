@@ -1,34 +1,53 @@
 {
-  "bake_sha256": "1e1b67568db26dbfbb6028f04c8783622680d76aa1c3c623dd4dbef8e84b44e1",
+  "bake_sha256": "09b287e85dc085340ce2f8c6e12e4ef065cbe1e1a4c48fdcfdd0af24fd8cc9fe",
   "beacon_ok": true,
-  "breaches": [],
-  "bytes": 881816,
-  "edges": 306238,
+  "breaches": [
+    {
+      "action": "move",
+      "detail": "125 m from sealed_crosscut, want at least 200",
+      "pocket": "east_chamber_bounty",
+      "rule": "door_to_door"
+    },
+    {
+      "action": "log",
+      "detail": "no clear ray from the door to a line node within 240 m",
+      "pocket": "sealed_crosscut",
+      "rule": "sight"
+    },
+    {
+      "action": "move",
+      "detail": "125 m from east_chamber_bounty, want at least 200",
+      "pocket": "sealed_crosscut",
+      "rule": "door_to_door"
+    }
+  ],
+  "bytes": 932181,
+  "edges": 305615,
   "files": {
-    "deposits.bin": "dbb264b1ceae366354059cae94227a5a75331ae078f66a66ae95e9396c746750"
+    "deposits.bin": "71cc472fdcba206f228ba656bf25d1e1a51a4b5a11d165c2a59ec999994da03f"
   },
   "first_failed": "",
   "flags": {
     "deck": 25,
-    "door_ok": 40040,
-    "line": 271,
+    "door_ok": 40069,
+    "line": 242,
     "open": 40406,
-    "sight_ok": 7380,
+    "sight_ok": 5561,
     "under": 20
   },
-  "full_visit_m": 1609,
-  "full_visit_ratio": "1.510",
-  "graph_sha256": "76711d4918f4f1abdc76fd82a168459de85e5dc682133d24bd42a354e954bd4c",
+  "full_visit_m": 1563,
+  "full_visit_ratio": "1.463",
+  "graph_sha256": "c16043c0ae2965d94d0ee734d1f24a1c8f6bdfae6face7abb43d717206878d43",
   "line_errors": [],
-  "line_path_nodes": 93,
-  "longest_est_m": 2443,
+  "line_path_nodes": 98,
+  "longest_est_m": 2458,
   "map": "park_sinkhole",
   "nodes": 40426,
-  "park_sha256": "aad94b9442f09d7f8d8fa6b8bee2e42db79382958a39665b05476a46393b3a07",
+  "park_sha256": "c7ad2d78dce0a085df40ad840b31afefd48e6853873b16494f19f1ff68eee0f9",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 375,
+      "d_landmark": 380,
       "d_spawn": 694,
       "detour_m": 0,
       "door_at": [
@@ -55,14 +74,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 390,
-      "d_spawn": 826,
-      "detour_m": 168,
+      "d_landmark": 397,
+      "d_spawn": 835,
+      "detour_m": 184,
       "door_at": [
-        176,
-        40
+        184,
+        32
       ],
-      "door_m": 168,
+      "door_m": 184,
       "flags": [
         "open",
         "door_ok",
@@ -70,7 +89,7 @@
       ],
       "id": "east_chamber_bounty",
       "kind": "hauler_bounty",
-      "nearest_door": 246,
+      "nearest_door": 125,
       "nearest_door_id": "sealed_crosscut",
       "pay_named": "",
       "pay_rarities": [
@@ -83,14 +102,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 466,
-      "d_spawn": 602,
-      "detour_m": 216,
+      "d_landmark": 484,
+      "d_spawn": 696,
+      "detour_m": 212,
       "door_at": [
         -224,
         -16
       ],
-      "door_m": 216,
+      "door_m": 212,
       "flags": [
         "open",
         "door_ok",
@@ -98,7 +117,7 @@
       ],
       "id": "west_chamber_cache",
       "kind": "cracked_cache",
-      "nearest_door": 205,
+      "nearest_door": 345,
       "nearest_door_id": "sealed_crosscut",
       "pay_named": "",
       "pay_rarities": [
@@ -110,14 +129,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 786,
+      "d_landmark": 784,
       "d_spawn": 284,
-      "detour_m": 57,
+      "detour_m": 42,
       "door_at": [
         -104,
         -384
       ],
-      "door_m": 57,
+      "door_m": 42,
       "flags": [
         "open",
         "door_ok",
@@ -138,14 +157,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 158,
-      "d_spawn": 975,
-      "detour_m": 73,
+      "d_landmark": 141,
+      "d_spawn": 964,
+      "detour_m": 55,
       "door_at": [
-        80,
+        48,
         232
       ],
-      "door_m": 73,
+      "door_m": 55,
       "flags": [
         "open",
         "door_ok",
@@ -165,32 +184,31 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 308,
-      "d_spawn": 758,
-      "detour_m": 24,
+      "d_landmark": 307,
+      "d_spawn": 824,
+      "detour_m": 95,
       "door_at": [
-        -56,
-        72
+        80,
+        80
       ],
-      "door_m": 49,
+      "door_m": 87,
       "flags": [
         "open",
-        "door_ok",
-        "sight_ok"
+        "door_ok"
       ],
       "id": "sealed_crosscut",
       "kind": "cracked_wall",
-      "nearest_door": 205,
-      "nearest_door_id": "west_chamber_cache",
+      "nearest_door": 125,
+      "nearest_door_id": "east_chamber_bounty",
       "pay_named": "",
       "pay_rarities": [],
       "role": "hidden",
-      "sight_ok": true,
+      "sight_ok": false,
       "site": "crosscut_drift"
     }
   ],
-  "reward_ratio": "0.712",
-  "ride_edges": 10,
+  "reward_ratio": "0.771",
+  "ride_edges": 8,
   "routes": {
     "bore_shaft": [],
     "breach_caps": [],
@@ -213,13 +231,13 @@
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
-    "d_landmark": 1066,
+    "d_landmark": 1068,
     "farther_share": "0.174",
     "ok": true,
     "run": true
   },
-  "spawn_beacon_m": 1066,
-  "spawn_beacon_share": "0.436",
+  "spawn_beacon_m": 1068,
+  "spawn_beacon_share": "0.434",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -229,22 +247,30 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.51
+      "value": 1.463
     }
   ],
-  "tool_sha256": "6ce594c7ffcde41f9e282d8f7a5d0abbbeef16310680a604f3c6aca2df810909",
+  "tool_sha256": "dafb5ecb1785fe25f40e98cdc3fe50db767e227d9533d16114603088bdebcabb",
   "zones": {
     "anchors": [
       {
-        "cost": 1035.8,
-        "d_landmark": 11.4,
+        "cost": 1042.3,
+        "d_landmark": 11.3,
         "name": "caisson_exit_ramp_e",
         "on_route": true,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 898.1,
+        "cost": 955.7,
+        "d_landmark": 205.3,
+        "name": "bore_rails",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 900.0,
         "d_landmark": -1.0,
         "name": "haulage_rails",
         "on_route": false,
@@ -252,56 +278,56 @@
         "viable": false
       },
       {
-        "cost": 800.0,
-        "d_landmark": 363.7,
+        "cost": 810.4,
+        "d_landmark": 362.6,
         "name": "east_chamber",
         "on_route": false,
         "rank": 1,
         "viable": true
       },
       {
-        "cost": 685.9,
-        "d_landmark": 410.8,
+        "cost": 686.6,
+        "d_landmark": 416.1,
         "name": "skylight_2",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 584.3,
-        "d_landmark": 442.9,
+        "cost": 673.6,
+        "d_landmark": 461.6,
         "name": "west_chamber",
         "on_route": false,
         "rank": 2,
         "viable": true
       },
       {
-        "cost": 491.6,
-        "d_landmark": 477.0,
-        "name": "corkscrew_hill.2",
+        "cost": 547.6,
+        "d_landmark": 654.9,
+        "name": "west_cenote",
         "on_route": false,
         "rank": 3,
         "viable": true
       },
       {
-        "cost": 451.0,
-        "d_landmark": 477.0,
-        "name": "corkscrew_hill",
+        "cost": 505.7,
+        "d_landmark": 482.0,
+        "name": "corkscrew_hill.2",
         "on_route": false,
         "rank": 4,
         "viable": true
       },
       {
-        "cost": 406.4,
-        "d_landmark": 655.4,
-        "name": "west_cenote",
+        "cost": 451.0,
+        "d_landmark": 477.7,
+        "name": "corkscrew_hill",
         "on_route": false,
         "rank": 5,
         "viable": true
       },
       {
         "cost": 82.4,
-        "d_landmark": 962.4,
+        "d_landmark": 975.5,
         "name": "west_tube_roof",
         "on_route": false,
         "rank": 0,
@@ -309,26 +335,25 @@
       },
       {
         "cost": 69.4,
-        "d_landmark": 998.4,
+        "d_landmark": 999.5,
         "name": "crater_breach",
-        "on_route": true,
+        "on_route": false,
         "rank": 0,
         "viable": false
       }
     ],
-    "count": 129,
+    "count": 132,
     "crossings": {
-      "drop": 32,
-      "ride": 9,
+      "drop": 36,
+      "ride": 8,
       "walk": 271
     },
     "hidden": [
       {
-        "count": 3,
+        "count": 2,
         "id": "sealed_crosscut",
         "zones": [
           "crosscut_drift",
-          "main_tube_lower_3",
           "open.2"
         ]
       }
