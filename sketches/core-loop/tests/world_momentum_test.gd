@@ -507,6 +507,8 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 	match kind:
 		"boss":
 			var boss := BossProbe.new()
+			# His shove notes where the player was pushing, which is the stick turned by the view.
+			context["camera"] = {"yaw": 0.0}
 			boss.ctx = context
 			_made.append(boss)
 			return func(): boss.hit(push * 14.0 + Vector3.UP * 9.0)
