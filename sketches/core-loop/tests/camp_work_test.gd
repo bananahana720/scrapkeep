@@ -100,6 +100,33 @@ func _places() -> void:
 			var at := Vector2(cable.at[0], cable.at[1])
 			t.check("the race of %s keeps clear of %s" % [park, cable.id],
 				Geometry2D.segment_intersects_segment(race.from, race.to, at - half, at + half) == null)
+	for park in Acts.LANES:
+		var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % park))
+		for lane in Acts.LANES[park]:
+			_beside(park, lane, rows.destructible_rows)
+
+
+# In a channel the ball rolls straight at whatever comes down ahead of it. The
+# scene is 8 to 12 m to the side of that, and does not stand in a box or a grate.
+func _beside(park: String, lane: Dictionary, things: Array) -> void:
+	var way: Vector2 = (lane.to - lane.from).normalized()
+	var near := INF
+	var far := 0.0
+	var clear := INF
+	var back := 0.0
+	for m in range(0, floori(lane.from.distance_to(lane.to)) + 1):
+		var down: Vector2 = lane.from + way * m
+		var at := CampWork.beside_the_lane([lane], down + way.orthogonal() * 3.0, down - way * 60.0)
+		near = minf(near, absf((at - lane.from).cross(way)))
+		far = maxf(far, absf((at - lane.from).cross(way)))
+		back = maxf(back, (down - at).dot(way))
+		for thing in things:
+			clear = minf(clear, Vector2(thing.at[0], thing.at[2]).distance_to(at) - Vector2(thing.size[0], thing.size[2]).length() * 0.5)
+	t.check("%s: a scene is beside the ball's way" % park, near >= 8.0 and far <= 12.0, "%.1f to %.1f m" % [near, far])
+	t.check("%s: and never nearer to the ball for it" % park, back < 0.1, "%.1f m" % back)
+	t.check("%s: and stands in nothing" % park, clear > 3.0, "%.1f m" % clear)
+	var off: Vector2 = lane.from + way * 40.0 + way.orthogonal() * (float(lane.wide) + 1.0)
+	t.check("%s: one that is beside it already stays there" % park, CampWork.beside_the_lane([lane], off, lane.from) == off)
 
 
 # Whoever works at something looks at it, whichever way its body is built, and
@@ -295,14 +322,24 @@ func _barrel_race() -> void:
 		t.check("nobody starts before the ball comes, %d Hz" % hz, not race.racing() and pack.all(func(enemy) -> bool: return enemy.is_at_work()))
 		var beside := 0.0
 		var rolled := 0.0
+		var kegs := race.get_children().filter(func(node: Node) -> bool: return node is MeshInstance3D and not String(node.name).begins_with("Chequers"))
+		var line: Node3D = race.get_node("Chequers")
+		var drawn := line.global_position
+		var strayed := 0.0
+		var highest := 0.0
 		game.player.set_frozen(false)
 		for i in ceili(9.0 * hz):
-			game.player.set_velocity_now(Vector3(0.0, game.player.state.velocity.y, 30.0))
+			_roll(Vector3(0.0, 0.0, 1.0), 30.0)
 			await physics_frame
 			var by: float = game.player.shown_position().z
 			var on: bool = is_instance_valid(race) and race.racing()
 			if on and pack.any(func(enemy) -> bool: return is_instance_valid(enemy) and enemy.is_at_work() and absf(enemy.global_position.z - by) < 30.0):
 				beside += 1.0 / hz
+			if is_instance_valid(line):
+				strayed = maxf(strayed, line.global_position.distance_to(drawn))
+			for keg in kegs:
+				if is_instance_valid(keg):
+					highest = maxf(highest, keg.global_position.y - game.ctx.terrain.height(keg.global_position.x, keg.global_position.z))
 			for enemy in pack:
 				if is_instance_valid(enemy) and not enemy.is_at_work():
 					rolled = maxf(rolled, enemy.global_basis.y.angle_to(Vector3.UP))
@@ -311,6 +348,8 @@ func _barrel_race() -> void:
 		t.check("they race beside the ball, %d Hz" % hz, beside > 3.0, "%.1f s, the ball came from %.0f to %.0f" % [beside, above.z, game.player.shown_position().z])
 		t.check("and are enemies again at the end, %d Hz" % hz, pack.all(func(enemy) -> bool: return not is_instance_valid(enemy) or not enemy.is_at_work()))
 		t.check("the last one falls off head over heels, %d Hz" % hz, rolled > 2.0, "%.1f rad" % rolled)
+		t.check("the barrels roll on low enough to stay in the picture, %d Hz" % hz, kegs.size() == 2 and highest > 1.5 and highest < 8.0, "%.1f m up" % highest)
+		t.check("and the line they start at stays where it is, %d Hz" % hz, strayed < 0.1, "%.1f m" % strayed)
 		Engine.physics_ticks_per_second = usual
 	# One blow knocks a racer off its barrel, and it pays double.
 	await _start_over()
@@ -318,7 +357,7 @@ func _barrel_race() -> void:
 	var race: Node3D = pack.pop_back()
 	game.player.set_frozen(false)
 	for i in ceili(3.0 * Engine.physics_ticks_per_second):
-		game.player.set_velocity_now(Vector3(0.0, game.player.state.velocity.y, 30.0))
+		_roll(Vector3(0.0, 0.0, 1.0), 30.0)
 		await physics_frame
 		if race.racing() and i % 10 == 0 and pack[0].global_position.z > row.from.y + 10.0:
 			break
@@ -328,7 +367,49 @@ func _barrel_race() -> void:
 	t.check("the race is on", race.racing())
 	pack[0].take_damage(1.0)
 	t.eq("one blow is enough on a barrel, and pays double", paid[0], pays * 2)
+	await _ram_a_racer(row, above)
 	game.player.reset_to(ball)
+
+
+# Beside them the ball never catches them. Steered onto their track it does, and
+# without going faster than it went.
+func _ram_a_racer(row: Dictionary, above: Vector3) -> void:
+	await _start_over()
+	var pack := await _racers(row, above)
+	var race: Node3D = pack.pop_back()
+	# The right one passes the foot of the cable that carries the ball away.
+	var left: Node3D = pack[0] if pack[0].global_position.x < pack[1].global_position.x else pack[1]
+	var causes := []
+	var dead := [0]
+	for enemy in pack:
+		enemy.noticed.connect(func(cause: String): causes.append(cause))
+		enemy.died.connect(func(_at: Vector3, _scrap: int): dead[0] += 1)
+	var speed := 0.0
+	game.player.set_frozen(false)
+	for i in ceili(8.0 * Engine.physics_ticks_per_second):
+		var at: Vector3 = game.player.shown_position()
+		var way := Vector3(0.0, 0.0, 1.0)
+		if race.racing() and at.z > row.from.y - 26.0:
+			way = (left.global_position - at).slide(Vector3.UP).normalized()
+		_roll(way, 25.0)
+		await physics_frame
+		if not causes.is_empty():
+			break
+	# From here on nobody pushes: the ball meets the machine by itself.
+	await _frames(0.5)
+	speed = game.player.planar_velocity().length()
+	t.check("a ball that steers at a racer hits it", causes.has("hit"), "%s at z %.0f of %.0f" % [causes, game.player.shown_position().z, row.to.y])
+	t.eq("and the one blow is a real one", dead[0], 1)
+	t.check("and rolls on", speed > 20.0, "%.1f m/s" % speed)
+
+
+# At this speed that way, along the ground. In the air it falls as it would.
+func _roll(way: Vector3, speed: float) -> void:
+	var at: Vector3 = game.player.shown_position()
+	var ground: float = game.ctx.terrain.height(at.x, at.z)
+	var next: float = game.ctx.terrain.height(at.x + way.x, at.z + way.z)
+	var sink: float = game.player.state.velocity.y - 24.0 / Engine.physics_ticks_per_second
+	game.player.set_velocity_now(way * speed + Vector3.UP * (sink if at.y > ground + 1.6 else (next - ground) * speed))
 
 
 # The racers and, last, their race. The ball waits up the slope until the ground is there.

@@ -37,6 +37,8 @@ const TIDY_S := 9.0
 # than the first number, never faster than the second.
 const RUN_SPEED := Vector2(12.0, 46.0)
 const RUN_AHEAD_M := 9.0
+# They keep ahead of a ball beside their track. One that steers onto it catches them.
+const RUN_CLEAR_M := Vector2(5.0, 12.0)
 const RUN_PUSH := 24.0
 const LEAP_UP := 1.6
 const RACE_PAYS := 2
@@ -91,7 +93,7 @@ static func clear(tree: SceneTree) -> void:
 
 # Puts a freshly delivered pack to work. Null when none of them has a trade, or
 # the ball is so near that it would see them arrive.
-static func gather(pack: Array, parent: Node3D, player, terrain, events: Node, facing: Vector3, patience := INF) -> Node3D:
+static func gather(pack: Array, parent: Node3D, player, terrain, events: Node, facing: Vector3, patience := INF, at := Vector2.INF) -> Node3D:
 	var able := pack.filter(func(enemy) -> bool: return is_instance_valid(enemy) and enemy.can_work())
 	if able.is_empty() or not able.any(func(enemy) -> bool: return Roster.row(enemy.kind).has("work")):
 		return null
@@ -108,10 +110,28 @@ static func gather(pack: Array, parent: Node3D, player, terrain, events: Node, f
 	var middle := Vector3.ZERO
 	for enemy in able:
 		middle += enemy.global_position / able.size()
+	if at != Vector2.INF:
+		middle = Vector3(at.x, 0.0, at.y)
 	node.global_position = Vector3(middle.x, terrain.height(middle.x, middle.z), middle.z)
 	node.rotation.y = atan2(-facing.x, -facing.z)
 	node._cast(able)
 	return node
+
+
+# Where a scene goes that came down at `middle`. In a lane the ball rolls straight
+# at it and hides it, so there it moves to the side, and on past what stands there.
+static func beside_the_lane(lanes: Array, middle: Vector2, ball: Vector2) -> Vector2:
+	for lane in lanes:
+		var way: Vector2 = (lane.to - lane.from).normalized()
+		var along: float = (middle - lane.from).dot(way)
+		if along < 0.0 or along > lane.from.distance_to(lane.to) or absf((middle - lane.from).cross(way)) >= float(lane.wide):
+			continue
+		var onward: bool = (middle - ball).dot(way) > 0.0
+		for span in lane.taken:
+			if along > span[0] and along < span[1]:
+				along = span[1] if onward else span[0]
+		return lane.from + way * along + lane.aside
+	return middle
 
 
 # A race with a start and an end in the world. The row says who, from where, to
@@ -156,10 +176,13 @@ func _race(ball: Vector3, delta: float) -> void:
 	_leap += delta
 	if _leap < PLACES_S * 0.5:
 		return
-	var want := clampf(pace + (along + RUN_AHEAD_M - _travel) * 0.8, RUN_SPEED.x, RUN_SPEED.y)
+	var aside: float = (to_ball - _run.way * along).slide(Vector3.UP).length()
+	var ahead := lerpf(-RUN_AHEAD_M, RUN_AHEAD_M, smoothstep(RUN_CLEAR_M.x, RUN_CLEAR_M.y, aside))
+	var want := clampf(pace + (along + ahead - _travel) * 0.8, RUN_SPEED.x, RUN_SPEED.y)
 	_run_speed = move_toward(_run_speed, want, RUN_PUSH * delta)
 	_travel += _run_speed * delta
 	global_position = _run.from + _run.way * _travel
+	_run_down(ball)
 	if _travel >= float(_run.length):
 		var still := _pack.filter(func(hand: Dictionary) -> bool: return is_instance_valid(hand.enemy) and hand.woken < 0.0)
 		# Whoever is behind when it ends does not get off, but falls off.
@@ -168,6 +191,27 @@ func _race(ball: Vector3, delta: float) -> void:
 		for i in still.size():
 			still[i].tumbles = i == 0
 			still[i].enemy.notice("seen")
+
+
+# A ball that takes the barrel away brings its rider down right in front of it,
+# and then meets it like any other machine.
+func _run_down(ball: Vector3) -> void:
+	var push: Vector3 = _player.planar_velocity()
+	if push.length() < QUIET_SPEED:
+		return
+	for hand in _pack.duplicate():
+		if not is_instance_valid(hand.enemy) or hand.woken >= 0.0 or hand.seat >= _props.size() or _props[hand.seat].loose:
+			continue
+		var keg: Dictionary = _props[hand.seat]
+		var gap: Vector3 = keg.view.global_position - ball
+		if gap.slide(Vector3.UP).length() > Tuning.RADIUS + KEG_RADIUS * float(keg.size) + 0.2 or absf(gap.y) > 3.0:
+			continue
+		var enemy = hand.enemy
+		enemy.notice("hit")
+		_pack.erase(hand)
+		var spot: Vector3 = ball + push.normalized() * (Tuning.RADIUS + enemy.radius + 0.3)
+		enemy.global_transform = Transform3D(Basis(Vector3.UP, hand.yaw), Vector3(spot.x, _terrain.height(spot.x, spot.z) + enemy.half_height, spot.z))
+		enemy.end_work()
 
 
 func _go() -> void:
@@ -184,7 +228,7 @@ func _go() -> void:
 	var row := 0
 	for prop in _props:
 		if prop.row.get("stays", false):
-			prop.loose = true
+			_set_loose(prop, Vector3.ZERO)
 			continue
 		prop.keys = act.props[row].keys
 		row += 1
@@ -301,16 +345,22 @@ func _drop(stage: Dictionary) -> void:
 		if at.y < _terrain.height(at.x, at.z):
 			continue
 		var out: Vector3 = (at - to_global(stage.at)).slide(Vector3.UP)
-		prop.loose = true
-		prop.flying = (out.normalized() if out.length() > 0.3 else global_basis.x) * DROP_OUT + Vector3.DOWN
+		_set_loose(prop, (out.normalized() if out.length() > 0.3 else global_basis.x) * DROP_OUT + Vector3.DOWN)
+
+
+# From here on it is no longer carried along when the scene moves.
+func _set_loose(prop: Dictionary, flying: Vector3) -> void:
+	prop.loose = true
+	prop.flying = flying
+	if is_instance_valid(prop.view):
+		prop.view.top_level = true
 
 
 # Whoever jumps off leaves the barrel to roll on by itself.
 func _let_roll(hand: Dictionary) -> void:
 	var keg: int = hand.seat
 	if keg < _props.size() and not _props[keg].loose:
-		_props[keg].loose = true
-		_props[keg].flying = _run.way * _run_speed + Vector3.UP * 2.0
+		_set_loose(_props[keg], _run.way * _run_speed + Vector3.UP * 2.0)
 
 
 # One blow is enough up there, it pays double, and the barrel goes with the ball.
@@ -518,8 +568,7 @@ func _kick(ball: Vector3, delta: float) -> void:
 			var push: Vector3 = _player.planar_velocity()
 			if Vector2(gap.x, gap.z).length() > Tuning.RADIUS + float(prop.row.get("wide", KICK_NEAR_M)) * float(prop.stage.size) or absf(gap.y) > 3.0 or push.length() < 3.0:
 				continue
-			prop.loose = true
-			prop.flying = push * 0.9 + Vector3.UP * (3.0 + push.length() * 0.18)
+			_set_loose(prop, push * 0.9 + Vector3.UP * (3.0 + push.length() * 0.18))
 			_drop(prop.stage)
 		if prop.flying == Vector3.ZERO:
 			continue

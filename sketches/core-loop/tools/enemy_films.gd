@@ -3,7 +3,8 @@ extends SceneTree
 # Films the enemies from the rolling ball, at the camera the player has.
 #   --film=smash  one ram for each of --kinds, then --brake seconds later the brakes
 #   --film=scene  the --kinds at work, reached once at each of --speed
-#   --film=race   the barrel race in the Dam
+#   --film=race   the barrel race in the Dam, with --ram=1 the ball steers into one
+#   --film=lane   the --kinds come down in the Dam's channel, the ball rolls at them
 # Numbered pictures (60 for each second) and notes.txt go to --out.
 const Game := preload("res://src/game.gd")
 const CampWork := preload("res://src/combat/camp_work.gd")
@@ -27,6 +28,7 @@ var _brake := 0.0
 var _brake_after := 0.0
 var _brake_at := 0
 var _film := "smash"
+var _ram := false
 var _speeds := []
 var _lines := []
 var _game
@@ -40,6 +42,7 @@ func _initialize() -> void:
 			"--kinds": _kinds = Array(v.split(","))
 			"--lead": _lead = v == "1"
 			"--film": _film = v
+			"--ram": _ram = v == "1"
 			"--speed": _speeds = Array(v.split(",")).map(func(one: String) -> float: return float(one))
 			"--brake": _brake_after = float(v)
 			"--after": _after = float(v)
@@ -86,6 +89,8 @@ func _main() -> void:
 		if terrain.rows_ready(_stage) and terrain.is_ready(_stage) and _game.flow.in_play() and i > 120: break
 	if _film == "race":
 		await _race()
+	elif _film == "lane":
+		await _lane()
 	else:
 		var spot := _open_spot()
 		if spot.is_empty():
@@ -194,13 +199,70 @@ func _race() -> void:
 	_game.player.set_frozen(false)
 	_game.player.set_velocity_now(Vector3(0, 0, _speed))
 	_src.hold = {"move": Vector2(0.0, 1.0)}
-	for i in 480:
+	var hit := 0
+	for i in 720:
 		await process_frame
+		if _ram: hit = _steer_at_racer(hit)
+		if hit > 0 and _shot > hit + 180: break
+		if not _ram and i >= 480: break
 		if i % 15 == 0:
 			var p: Vector3 = _game.player.shown_position()
 			for race in get_nodes_in_group("camp_work"):
 				if race.name.begins_with("CampRace"): note("race on %s at z %.0f" % [race.racing(), race.global_position.z])
 			note("ball %.0f %.1f %.0f speed %.1f" % [p.x, p.y, p.z, _game.player.planar_velocity().length()])
+	_rec = false
+
+
+# Holds the speed and turns towards the left racer: the right one passes the foot
+# of the cable that carries the ball away. Returns the picture of the blow.
+func _steer_at_racer(hit: int) -> int:
+	if hit > 0: return hit
+	var p: Vector3 = _game.player.shown_position()
+	var best: Node3D = null
+	for e in get_nodes_in_group("enemy"):
+		if e.is_dead() or not e.is_at_work() or absf(e.global_position.x - 107.0) > 7.0: continue
+		if best == null or e.global_position.x < best.global_position.x: best = e
+	if best == null: return 0
+	if not best.has_meta("filmed"):
+		best.set_meta("filmed", true)
+		best.died.connect(func(_at: Vector3, scrap: int): best.set_meta("paid", scrap))
+		best.noticed.connect(func(cause: String): note("racer %s, ball speed %.1f" % [cause, _game.player.planar_velocity().length()]))
+	var to: Vector3 = (best.global_position - p).slide(Vector3.UP)
+	if to.length() < 2.8: return _shot
+	if p.z > 236.0:
+		_roll(to.normalized())
+	return 0
+
+
+# At the speed of the film that way, along the ground. In the air it falls.
+func _roll(way: Vector3) -> void:
+	var at: Vector3 = _game.player.shown_position()
+	var ground: float = _ground(Vector2(at.x, at.z)).y
+	var next: float = _ground(Vector2(at.x + way.x, at.z + way.z)).y
+	_game.player.set_velocity_now(way * _speed + Vector3.UP * (_game.player.state.velocity.y - 0.4 if at.y > ground + 1.6 else (next - ground) * _speed))
+
+
+func _lane() -> void:
+	var terrain = _game.ctx.terrain
+	var pack := []
+	for i in _kinds.size():
+		pack.append(_game.combat.spawn_enemy(_kinds[i], _ground(Vector2(126.0 + 4.0 * i, -200.0)) + Vector3.UP * 2.0))
+	var place: Vector2 = CampWork.beside_the_lane(CampWork.Acts.LANES.park_dam, Vector2(128.0, -200.0), Vector2(128.0, -270.0))
+	CampWork.gather(pack, _game.ctx.root, _game.ctx.player, terrain, _game.events, Vector3(128.0 - place.x, 0.0, 70.0).normalized() * Vector3(-1.0, 0.0, 1.0), INF, place)
+	for e in pack:
+		e.noticed.connect(func(cause: String): note("%s %s at %.0f m" % [e.kind, cause, e.global_position.distance_to(_game.player.shown_position())]))
+	_game.player.set_frozen(true)
+	_game.player.reset_to(_ground(Vector2(128.0, -270.0)) + Vector3.UP * 1.02, Vector3.ZERO)
+	_game.ctx.camera.snap(Vector3(0, 0, 1))
+	for i in 150: await process_frame
+	_rec = true
+	_game.player.set_frozen(false)
+	for i in 900:
+		await process_frame
+		var p: Vector3 = _game.player.shown_position()
+		if p.z > -180.0: break
+		_roll(Vector3((128.0 - p.x) * 0.06, 0.0, 1.0).normalized())
+		if i % 30 == 0: note("ball z %.0f, %.0f m to go" % [p.z, place.y - p.z])
 	_rec = false
 
 

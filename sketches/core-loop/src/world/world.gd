@@ -1495,12 +1495,16 @@ func leader_fell(leader: Node3D, kind: String, away: Vector3, threat: float) -> 
 	return DeathLeavings.leave(leader, kind, away, threat, ctx.spawner, terrain)
 
 
+func _camp_rows(table: Dictionary, none: Variant) -> Variant:
+	var map = terrain.map()
+	return table.get(String(map.title), none) if "title" in map else none
+
+
 # Set up while the ball is still far off, and only once for each stage.
 func _step_camp_race(ball: Vector3) -> void:
 	if _race_ready or ctx.calm or ctx.spawner == null:
 		return
-	var map = terrain.map()
-	var row: Dictionary = CampWork.Acts.RACES.get(String(map.title), {}) if "title" in map else {}
+	var row: Dictionary = _camp_rows(CampWork.Acts.RACES, {})
 	if row.is_empty() or Vector2(ball.x, ball.z).distance_to(row.from) > float(row.sets_up_m):
 		return
 	_race_ready = true
@@ -1518,8 +1522,7 @@ func _step_camp_race(ball: Vector3) -> void:
 func _step_camp_posts(ball: Vector3) -> void:
 	if ctx.calm or ctx.spawner == null:
 		return
-	var map = terrain.map()
-	for row in CampWork.Acts.POSTS.get(String(map.title), []) if "title" in map else []:
+	for row in _camp_rows(CampWork.Acts.POSTS, []):
 		var away := Vector2(ball.x, ball.z).distance_to(row.at)
 		if _posts_up.has(row.id) or away > float(row.sets_up_m):
 			continue
@@ -1606,11 +1609,15 @@ func _step_director(delta: float) -> void:
 			enemy.set_meta("elite_pack", true)
 	for pack_id in landed:
 		var pack: Array = landed[pack_id]
+		var middle := Vector2.ZERO
+		for enemy in pack:
+			middle += Vector2(enemy.global_position.x, enemy.global_position.z) / pack.size()
+		var place: Vector2 = CampWork.beside_the_lane(_camp_rows(CampWork.Acts.LANES, []), middle, Vector2(ball.x, ball.z))
 		# Side on to the way the ball comes, so that the whole scene can be read.
-		var to: Vector3 = (ball - pack[0].global_position).slide(Vector3.UP).normalized()
+		var to := Vector3(ball.x - place.x, 0.0, ball.z - place.y).normalized()
 		var waits: bool = _first_pack or live_here.has(pack_id)
 		_first_pack = false
-		CampWork.gather(pack, ctx.root, ctx.player, terrain, ctx.events, -to, INF if waits else WORK_MOST_S)
+		CampWork.gather(pack, ctx.root, ctx.player, terrain, ctx.events, -to, INF if waits else WORK_MOST_S, place)
 	var pressure: float = minf(1.0, director.pressure(alive) + events.pressure_bonus())
 	if absf(pressure - _pressure) >= PRESSURE_STEP:
 		_pressure = pressure

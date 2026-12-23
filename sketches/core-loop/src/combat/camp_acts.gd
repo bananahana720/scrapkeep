@@ -175,6 +175,12 @@ const RACES := {
 const POSTS := {
 	"park_dam": [{"id": "canal", "at": Vector2(128.0, 8.0), "way": Vector2(0.0, 1.0), "kinds": ["chaser", "chaser"], "sets_up_m": 150.0}],
 }
+# Where the ball rolls straight down a channel. A pack that comes down less than
+# `wide` from its middle works `aside` of it. `taken`: metres from `from` where
+# something else stands on that side.
+const LANES := {
+	"park_dam": [{"from": Vector2(128.0, -290.0), "to": Vector2(128.0, -155.0), "wide": 8.0, "aside": Vector2(10.0, 0.0), "taken": [[70.0, 84.0], [110.0, 126.0]]}],
+}
 # Everybody the act has no part for stands by and bobs.
 const BYSTANDER := [[0.0, 0, 0, 0, 0, 0, 0], [0.5, 0, 0, 0.12, 0, 0, 5], [1.0, 0, 0, 0, 0, 0, 0], [1.5, 0, 0, 0.12, 0, 0, -5], [2.0, 0, 0, 0, 0, 0, 0]]
 
