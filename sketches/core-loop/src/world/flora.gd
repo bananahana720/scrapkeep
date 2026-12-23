@@ -32,6 +32,7 @@ const SCRAPS := [[Rect2(0.5, 0.75, 0.25, 0.25), 48, LEAF_M], [Rect2(0.0, 0.5, 0.
 
 var _materials: Array[ShaderMaterial] = []
 var _shrubs := {}		# Vector2i -> the shrubs and cacti still standing there
+var _tips := {}		# species -> the highest point of its mesh, from its foot
 
 
 static func stands_for(map) -> Array:
@@ -72,6 +73,26 @@ static func perch(parent: Node3D, placed: Dictionary) -> Node3D:
 	for species: String in placed:
 		holder._batch(species, placed[species])
 	return holder
+
+
+# The top of each plant here that no ball has broken yet, in world space.
+func crowns() -> PackedVector3Array:
+	var tops := PackedVector3Array()
+	for near: Array in _shrubs.values():
+		for plant: Dictionary in near:
+			if not _tips.has(plant.species):
+				_tips[plant.species] = _tip((plant.parts[0][0] as MultiMesh).mesh)
+			tops.append(global_transform * ((plant.stood as Transform3D) * (_tips[plant.species] as Vector3)))
+	return tops
+
+
+static func _tip(mesh: Mesh) -> Vector3:
+	var tip := Vector3.ZERO
+	for i in mesh.get_surface_count():
+		for point: Vector3 in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			if point.y > tip.y:
+				tip = point
+	return tip
 
 
 # The plants give way to the ball; a radius of 0 means there is none.
