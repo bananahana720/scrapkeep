@@ -48,6 +48,7 @@ func _process(_delta: float) -> bool:
 	_check_stances()
 	_check_wave()
 	_check_sweep()
+	_check_hatch()
 	# The netcaster catches only in the air, so its live ring must not wear the ground scorch
 	# (ruling #241 6347013047 section 4). Built the way netcaster._commit builds it; the planted
 	# control is the same descriptor without "air", which must still get the scorch.
@@ -272,6 +273,43 @@ func _check_sweep() -> void:
 	_report("crane sweep front", agree,
 		"the drawn spoke sits at the sweep offset the boss's swept test reads (span x live fraction): %s" % ", ".join(rows))
 	h.free()
+
+
+# The hatch belongs to the boss that asks for it. Without the option a mark holds no hatch at all,
+# and with it every other part is the very same, vertex for vertex. --plant-hatch-always fails it.
+func _check_hatch() -> void:
+	var plain := _fine_marks(false)
+	var hatched := _fine_marks(true)
+	var same := plain.size() == hatched.size()
+	var bars := 0
+	for i in plain.size():
+		var rest: Array = hatched[i].filter(func(m): return not String(m["role"]).begins_with("hatch"))
+		bars += int(rest.size() == hatched[i].size() - 2)
+		same = same and rest == plain[i]
+	_report("hatch only where asked", same and bars == plain.size() and plain.size() == 3,
+		"warning, waiting and live: %d of %d hold the two hatch layers with the option, all else equal to the mark without it: %s" % [bars, plain.size(), same])
+
+
+func _fine_marks(hatched: bool) -> Array:
+	var first := Hazard.new()
+	var second := Hazard.new()
+	var out: Array = []
+	for h in [first, second]:
+		h.ground = func(_p: Vector3) -> float: return 0.0
+		h.fine_lines = true
+		if hatched or OS.get_cmdline_user_args().has("--plant-hatch-always"):
+			h.hatched = true
+		h.commit_sector("hatch_test", Threat.Type.WAVE, Vector3(0.0, 0.0, 120.0), Vector2(3.0, 20.0), 0.2, 1.6, 0.0, 1.0, 1.2)
+	second.hold_fill_until_clear(first)
+	for h in [first, second]:
+		_world.add_child(h)
+		h.step(0.5)
+		out.append(Threat.all_marks(h.descriptor()))
+	first.step(0.9)
+	out.append(Threat.all_marks(first.descriptor()))
+	first.free()
+	second.free()
+	return out
 
 
 func _check_projectile() -> void:

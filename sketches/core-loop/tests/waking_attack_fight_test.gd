@@ -42,6 +42,8 @@ func _run() -> void:
 	for tick in Engine.physics_ticks_per_second * 7:
 		await physics_frame
 	t.eq("no timed drop", boss.phase, 1)
+	# The first floor may have bitten it already. Four blows in all are its whole health.
+	game.run.hp = game.run.max_hp
 	boss.jump_to_phase(2)
 	player.reset_to(top + Vector3(0, -8, -18), Vector3.ZERO)
 	for tick in Engine.physics_ticks_per_second * 2:

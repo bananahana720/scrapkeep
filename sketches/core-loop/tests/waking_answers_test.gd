@@ -28,7 +28,7 @@ func _run() -> void:
 	await _slams()
 	await _help()
 	await _found()
-	t.check("every check was reached", t.checks == 12, "%d of 12" % t.checks)
+	t.check("every check was reached", t.checks == 13, "%d of 13" % t.checks)
 	game.free()
 	quit(t.verdict())
 
@@ -90,12 +90,18 @@ func _slams() -> void:
 	var early: Array = await _slam(f.target(0))
 	t.check("a second slam before the machine is there is answered by the machine", early.has("clank") and early.has("scrap_rip") and f.called == 0, "%s, called %d" % [early, f.called])
 	var came := -1.0
-	for i in 6 * Engine.physics_ticks_per_second:
+	var bitten := false
+	var soon := -1.0
+	for i in 9 * Engine.physics_ticks_per_second:
 		await physics_frame
-		if f.ready(0):
+		if came < 0.0 and f.hump.distance_to(f.target(0)) <= 8.0:
 			came = float(i) / Engine.physics_ticks_per_second
+		bitten = bitten or f.landed >= 0.0
+		if f.ready(0):
+			soon = float(i) / Engine.physics_ticks_per_second
 			break
 	t.check("and it is there within four seconds", came >= 0.0 and came < 4.0, "%.1f s" % came)
+	t.check("it bites there first, and then the leaf is ready", bitten and soon >= came and f.landed <= Floors.FIRST_LATEST + 1.05, "ready after %.1f s, bitten at %.1f" % [soon, f.landed])
 	await _slam(f.target(0))
 	t.check("then the same slam breaks the floor", f.shattered > 0 or f.opening == 0 or boss.phase == 2, "phase %d" % boss.phase)
 
