@@ -30,7 +30,7 @@ const CONVEYOR := {
 		{"size": Vector3(3.6, 1.4, 3.0), "at": Vector3(0.0, 0.7, 13.6)},
 		{"size": Vector3(4.0, 14.5, 3.6), "at": Vector3(0.0, 7.25, -11.0)},
 		# The spoil heap: this box bounds it; its hit shape is the model's "HeapSolid" hull.
-		{"size": Vector3(8.8, 1.7, 9.15), "at": Vector3(0.0, 0.85, -18.17), "heap": true},
+		{"size": Vector3(8.8, 1.7, 8.3), "at": Vector3(0.0, 0.85, -17.75), "heap": true},
 	],
 }
 
