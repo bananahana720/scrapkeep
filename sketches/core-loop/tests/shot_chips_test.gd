@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Bolts := preload("res://src/combat/bolts.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const Effects := preload("res://src/combat/effects.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -8,7 +9,19 @@ const ShotChips := preload("res://src/combat/shot_chips.gd")
 const T := preload("res://tests/support/t.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-# What a hit throws off: it leaves to the side and up, never along the line of fire, from a fixed pool, for a moment.
+# What a hit throws off: it leaves the point of contact to the side and a little up, never further into the machine,
+# from a fixed pool, for a moment. The bolt itself is drawn all the way to the plates it met.
+
+class Dummy extends Node3D:
+	var radius := 1.4
+	var half_height := 1.6
+
+	func is_dead() -> bool:
+		return false
+
+	func weak_points() -> Array:
+		return []
+
 
 var _t := T.new("shot_chips_test")
 
@@ -31,6 +44,7 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		_spent(chips, effects, hz)
 	_gentle(chips, effects)
+	await _bolt_arrives()
 	for stuff in Destructibles.STUFF.values():
 		_t.check("%s has something to throw" % stuff, ShotChips.THROWN.has(stuff))
 	var shares: Array = EventKinds.FORCE_CLASS.map(func(row): return row["chips"])
@@ -45,8 +59,8 @@ func _machine(chips: ShotChips, effects: Node3D) -> void:
 		effects.strike("metal", Vector3.ZERO, Vector3.FORWARD)
 		var way := signf(chips.last[0].x)
 		sides[way] = true
-		_t.check("shot %d: every bit leaves up and to one side, none along the shot" % shot,
-			chips.last.all(func(v): return v.y > 3.0 and signf(v.x) == way and absf(v.z) < 0.1), str(chips.last))
+		_t.check("shot %d: every bit leaves up and to one side, none on into the machine" % shot,
+			chips.last.all(func(v): return v.y > 0.0 and signf(v.x) == way and v.z > 0.0 and v.z <= 3.0), str(chips.last))
 	_t.eq("one shot after another throws to either side", sides.size(), 2)
 	effects.clear()
 
@@ -66,8 +80,16 @@ func _charge(chips: ShotChips, effects: Node3D) -> void:
 	effects.clear()
 	effects.blast(Vector3(0.0, 500.0, 0.0), 3.0, "water")
 	_t.check("a charge throws far more than a shot", chips.live() > one * 2, "%d against %d" % [chips.live(), one])
-	_t.check("and all round", chips.last.any(func(v): return v.x > 0.5) and chips.last.any(func(v): return v.x < -0.5)
-		and chips.last.any(func(v): return v.z > 0.5) and chips.last.any(func(v): return v.z < -0.5))
+	for stuff in ShotChips.THROWN:
+		effects.clear()
+		effects.blast(Vector3(0.0, 500.0, 0.0), 3.0, stuff)
+		_t.check("a charge throws %s to both sides and none down the player's line" % stuff,
+			chips.last.any(func(v): return v.x > 2.0) and chips.last.any(func(v): return v.x < -2.0)
+			and chips.last.all(func(v): return absf(v.x) > absf(v.z)), str(chips.last))
+	for stuff in ["sand", "rock"]:
+		effects.clear()
+		effects.blast(Vector3(0.0, 500.0, 0.0), 3.0, stuff)
+		_t.check("four clods of %s at most" % stuff, chips.last.size() <= 4, str(chips.last.size()))
 	effects.clear()
 	effects.blast(Vector3(0.0, 500.0, 0.0), 3.0)
 	_t.eq("a charge on nothing known throws only its smoke", chips.live(), 0)
@@ -97,3 +119,40 @@ func _gentle(chips: ShotChips, effects: Node3D) -> void:
 	_t.check("Reduce Flashes throws fewer sparks", chips.live() < full, "%d against %d" % [chips.live(), full])
 	FlashGuard.on = false
 	effects.clear()
+
+
+# A bolt at a machine 13 m off: seen on its way, then for a moment with its head on the plates, not in the middle.
+func _bolt_arrives() -> void:
+	await physics_frame
+	var dummy := Dummy.new()
+	root.add_child(dummy)
+	dummy.global_position = Vector3(0.0, 500.0, -13.0)
+	for speed: float in [110.0, 190.0]:
+		for hz in [60, 90, 120]:
+			var bolts := Bolts.new()
+			root.add_child(bolts)
+			bolts.setup()
+			var drawn: MultiMesh = bolts.get_child(0).multimesh
+			var landed := [0]
+			bolts.on_hit = func(_bolt, _enemy, _point, _part): landed[0] += 1
+			var bolt := {"origin": Vector3(0.3, 500.0, 0.0), "dir": Vector3.FORWARD, "speed": speed, "max_dist": 60.0, "radius": 0.2,
+				"damage": 1.0, "color": Color.WHITE, "wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0}
+			bolts.fire(bolt)
+			var flying := 0
+			var arrived := 0
+			for i in hz:
+				bolts.step(1.0 / hz, root.world_3d.direct_space_state, [dummy])
+				bolts._process(1.0 / hz)
+				if drawn.visible_instance_count > 0:
+					if landed[0] == 0:
+						flying += 1
+					else:
+						arrived += 1
+			var head: Vector3 = bolt["shown"]
+			var gap := Vector2(head.x - dummy.global_position.x, head.z - dummy.global_position.z).length()
+			var said := "%d frames on the way, %d on the plates, head %.2f m from the middle" % [flying, arrived, gap]
+			_t.check("a %.0f m/s bolt is seen to its contact at %d Hz" % [speed, hz], landed[0] == 1 and flying + arrived >= 4 and arrived >= 2, said)
+			_t.check("its head stops on the near side of the plates", head.z > dummy.global_position.z and gap >= dummy.radius and gap < dummy.radius + 0.5, said)
+			_t.check("and it is gone after a moment", drawn.visible_instance_count == 0 and arrived <= ceili(Bolts.SPENT_S * hz) + 1, said)
+			bolts.free()
+	dummy.free()

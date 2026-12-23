@@ -3066,11 +3066,12 @@ func _on_bolt_hit(bolt: Dictionary, enemy: Node3D, point: Vector3, part := "") -
 			_note_micro("long_barrel", {"dist": hit_dist, "knock": hit_knock})
 	var chip := Weapons.PIERCE_CHIP if bool(bolt.get("pierce_chip", false)) else CHIP
 	var element := "frost" if bool(bolt.get("hoar", false)) else ("heat" if ShotBits.has(acts, ShotBits.bit("heat")) else "")
+	var face := Bolts.face(enemy, point, bolt["dir"])
 	_hit(enemy, bolt["kind"], damage, bolt["dir"], hit_knock, part, bolt.get("source", "weapon"), "", chip, point, element)
 	if bolt.has("charge") and is_instance_valid(enemy) and enemy is EnemyBase:
 		(enemy as EnemyBase).deepen_shot(float(bolt["charge"]))
 	if String(bolt.get("source", "weapon")) == "weapon" and is_instance_valid(enemy) and enemy is EnemyBase:
-		effects.strike("metal", point, bolt["dir"], Vector3.ZERO, float(EventKinds.force_class((enemy as EnemyBase).weight)["chips"]))
+		effects.strike("metal", face, bolt["dir"], Vector3.ZERO, float(EventKinds.force_class((enemy as EnemyBase).weight)["chips"]))
 	if long_barrel_stagger and is_instance_valid(enemy) and not enemy.is_dead() and enemy.has_method("react"):
 		enemy.react("stagger", bolt["dir"], true)
 	if bool(bolt.get("breaks_props", false)) and String(bolt.get("source", "")) == "weapon":
@@ -5232,6 +5233,7 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
 	if bool(charge.get("relay_overclock", false)):
 		damage *= 1.55 if _evolution_live("command_grid") else 1.35
 	var charge_src: String = charge.get("_source", "weapon")
+	var on_metal := false
 	var candidates := spatial_hash.query_radius(at, radius * (1.0 + AbilityState.FORGIVENESS), 2.5) if spatial_hash.size() > 0 else _enemies_pool()
 	for enemy in candidates:
 		if enemy.is_dead():
@@ -5241,6 +5243,7 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
 		var dealt := damage
 		if float(enemy.get("plating") if enemy.get("plating") != null else 0.0) > 0.0:
 			dealt *= _knob("sticky_breach")
+		on_metal = on_metal or (enemy.global_position - at).length() - _hull(enemy) < STUFF_REACH
 		if _marks.get(enemy.get_instance_id(), -1.0) > _clock:
 			dealt *= Weapons.MARK_BONUS
 		if charge.has("_kest_cast"):
@@ -5254,7 +5257,7 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
 		effects.ring(at, radius, ClassDef.KEST_COLOR)
 	# An item's borrowed spark stays light.
 	if charge_src != "item_proc":
-		effects.blast(at, radius, _stuff_under(at))
+		effects.blast(at, radius, "metal" if on_metal else _stuff_under(at))
 	ctx.break_props(at, radius, "sticky")
 	ctx.events.sticky_detonated.emit(at, charge["crit"])
 	if charge_src != "item_proc" and _synergy_live("pack_relay"):

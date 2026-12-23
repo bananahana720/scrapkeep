@@ -225,6 +225,7 @@ const REACTIONS := {
 	"stagger": {"angle": 28.0, "rise": 0.05, "hold": 0.07, "recover": 0.24, "overshoot": 0.18, "tumble": 0.0, "limit": 0.45},
 	"launch": {"angle": 65.0, "rise": 0.05, "hold": 0.0, "recover": 0.18, "overshoot": 0.0, "tumble": 220.0, "limit": 0.9},
 	"jolt": {"angle": 18.0, "rise": 0.03, "hold": 0.0, "recover": 0.19, "overshoot": 0.0, "tumble": 0.0, "limit": 0.25},
+	"rock": {"angle": 15.5, "rise": 0.02, "hold": 0.045, "recover": 0.08, "overshoot": 0.0, "tumble": 0.0, "limit": 0.15},
 	"rattle": {"angle": 12.0, "rise": 0.02, "hold": 0.0, "recover": 0.14, "overshoot": 0.0, "tumble": 0.0, "limit": 0.18},
 	"reel": {"angle": 45.0, "rise": 0.06, "hold": 0.12, "recover": 0.7, "overshoot": 0.22, "tumble": 0.0, "limit": 0.9},
 }
@@ -244,11 +245,14 @@ const SHOT_FORCE := {
 	"rocket": {"react": "", "press": 0.0, "reel_s": 0.5},
 }
 # How a body of a given weight takes it, lightest first. press: share of the added walk. hop: share of a
-# blast's lift. twist, blast_twist: degrees the body turns when a shot or a blast hits it off its middle.
+# blast's lift. twist, blast_twist: degrees the body turns when a shot or a blast hits it off its middle. rocks: the
+# pose a gun's hit gives it instead of the gun's own. sway: degrees that pose is swung off the line of fire towards the
+# unhit side, because a lean straight away from the player cannot be seen from the player's seat. slow: share of its
+# walk a gun's hits take off while they keep coming.
 const FORCE_CLASS := [
-	{"id": "light", "upto": 1.7, "press": 1.0, "hop": 1.0, "twist": 30.0, "blast_twist": 60.0, "chips": 0.4, "reels": false},
-	{"id": "middle", "upto": 2.5, "press": 0.5, "hop": 1.0, "twist": 24.0, "blast_twist": 40.0, "chips": 0.7, "reels": false},
-	{"id": "heavy", "upto": INF, "press": 0.0, "hop": 0.0, "twist": 18.0, "blast_twist": 25.0, "chips": 1.0, "reels": true},
+	{"id": "light", "upto": 1.7, "press": 1.0, "hop": 1.0, "twist": 30.0, "blast_twist": 60.0, "chips": 0.4, "reels": false, "rocks": "", "sway": 0.0, "slow": 0.0},
+	{"id": "middle", "upto": 2.5, "press": 0.5, "hop": 1.0, "twist": 24.0, "blast_twist": 40.0, "chips": 0.7, "reels": false, "rocks": "", "sway": 0.0, "slow": 0.0},
+	{"id": "heavy", "upto": INF, "press": 0.0, "hop": 0.0, "twist": 10.0, "blast_twist": 25.0, "chips": 1.0, "reels": true, "rocks": "rock", "sway": 55.0, "slow": 0.45},
 ]
 # A fully charged shot leans and turns a body this much further. It shoves and hurts no more for it.
 const CHARGED_LEAN := 1.5
@@ -257,10 +261,15 @@ const PRESS_CAP := 3.0
 const PRESS_DECAY := 5.0
 # Pressed this hard, a machine takes no step of its own.
 const PRESS_STOPS_WALK := 1.8
+# A slowed machine has its full walk back this long after the last hit, and gets it back over the last SLOW_EASE.
+const SLOW_S := 0.4
+const SLOW_EASE := 0.1
+# Only a walk is slowed. Anything faster is an attack on its way, and shots never take the force out of one.
+const SLOW_UPTO := 8.0
 # A machine that starts an attack catches itself this much faster, so its wind-up is not read as a reel.
 const REEL_CATCH := 3.0
 const IMPACT_STOPS := ["none", "hit", "heavy"]
-const IMPACT_REACTS := ["flinch", "stagger", "launch", "jolt", "rattle", "reel"]
+const IMPACT_REACTS := ["flinch", "stagger", "launch", "jolt", "rattle", "rock", "reel"]
 const IMPACT_FALLBACK := {"knock": 0.0, "lift": 0.0, "stop": "hit", "shake": 0.1, "react": "flinch"}
 
 const STOP_GAP_MS := 90

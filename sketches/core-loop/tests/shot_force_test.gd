@@ -49,6 +49,7 @@ func _run() -> void:
 		await _attacks_go_on(rate)
 		await _poses(rate)
 		await _heavy(rate)
+		await _heavy_held(rate)
 		await _left_alone(rate)
 	Engine.physics_ticks_per_second = original
 	await _charged_shot()
@@ -166,6 +167,12 @@ func _attacks_go_on(rate: int) -> void:
 	_t.check("%d Hz a chaser under fire still attacks" % rate, wound and lunged, "wound up %s, lunged %s" % [wound, lunged])
 
 
+func _aim_at(enemy: Node3D) -> void:
+	var to: Vector3 = enemy.global_position - _game.ctx.aim_origin()
+	_game.camera.yaw = atan2(-to.x, -to.z)
+	_game.camera.pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), -1.2, 1.2)
+
+
 func _tilt(enemy: Node3D) -> float:
 	if enemy.reaction_pivot == null:
 		return 0.0
@@ -210,12 +217,14 @@ func _charged_shot() -> void:
 		var landed := [0]
 		var note := func(who: Node3D, _kind: String, _force: float) -> void: landed[0] += int(who == enemy)
 		_game.events.enemy_struck.connect(note)
+		# The eye follows the aim a frame later, so it is on the machine before the trigger goes.
+		for i in 10:
+			_aim_at(enemy)
+			await physics_frame
 		_game.player.source.press = {"fire_pressed": true}
 		var peak := 0.0
 		for i in roundi((hold + 0.6) * Engine.physics_ticks_per_second):
-			var to: Vector3 = enemy.global_position - _game.ctx.aim_origin()
-			_game.camera.yaw = atan2(-to.x, -to.z)
-			_game.camera.pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), -1.2, 1.2)
+			_aim_at(enemy)
 			_game.player.source.hold = {"fire_held": true} if i < hold * Engine.physics_ticks_per_second else {}
 			await physics_frame
 			peak = maxf(peak, _tilt(enemy))
@@ -231,14 +240,14 @@ func _heavy(rate: int) -> void:
 	var enemy := _spawn("plated_brute", 24.0)
 	await _wait(0.8)
 	var from := enemy.global_position
-	var foot := from.y
 	_hit(enemy, "sticky")
 	var tip := 0.0
 	var turn := 0.0
 	var rise := 0.0
 	for i in roundi(1.0 * rate):
 		await physics_frame
-		rise = maxf(rise, enemy.global_position.y - foot)
+		var ground: float = _game.ctx.terrain.height(enemy.global_position.x, enemy.global_position.z)
+		rise = maxf(rise, enemy.global_position.y - enemy.half_height - ground)
 		if enemy.reaction_pivot != null:
 			var pose: Basis = enemy.reaction_pivot.basis.orthonormalized()
 			tip = maxf(tip, rad_to_deg(pose.y.angle_to(Vector3.UP)))
@@ -249,6 +258,39 @@ func _heavy(rate: int) -> void:
 	_t.check("%d Hz a blast turns it" % rate, turn > 2.0, "%.1f degrees" % turn)
 	_t.check("%d Hz it keeps its feet down" % rate, rise < 0.35, "%.2f m up" % rise)
 	_t.check("%d Hz it staggers a step, it does not fly" % rate, slid > 0.5 and slid < 3.5, "%.2f m" % slid)
+
+
+# A gun on a heavy machine that walks at the ball: every hit rocks it to one side and is over at once, its walk loses
+# at least a third while the hits come, it never stands still, and it has the whole walk back soon after.
+func _heavy_held(rate: int) -> void:
+	for id in ["Sable", "Rivet"]:
+		var row: Dictionary = VOLLEYS[id]
+		var enemy := _spawn("plated_brute", 26.0)
+		await _wait(1.2)
+		var free_walk := await _closing(enemy, 0.6)
+		var from := _away(enemy).length()
+		var rocks := PackedStringArray()
+		var rocked := true
+		for shot in int(row["shots"]):
+			_hit(enemy, row["hit"])
+			var lean := await _lean(enemy, 0.16)
+			rocks.append("%.1f>%.1f" % [lean.x, lean.y])
+			rocked = rocked and lean.x > 6.0 and lean.x < 12.0 and lean.y < 2.0
+			await _wait(float(row["gap"]) - 0.16)
+		var held := (from - _away(enemy).length()) / (float(row["gap"]) * int(row["shots"]))
+		await _wait(EventKinds.SLOW_S)
+		var after := await _closing(enemy, 0.6)
+		_t.check("%d Hz each of %s's hits rocks a heavy machine and lets it up" % [rate, id], rocked, ", ".join(rocks))
+		_t.check("%d Hz %s slows it by a third and never stops it" % [rate, id], held < free_walk * 0.67 and held > free_walk * 0.1,
+			"%.2f m/s free, %.2f under fire" % [free_walk, held])
+		_t.check("%d Hz after %s it walks on as before" % [rate, id], after > free_walk * 0.9, "%.2f m/s free, %.2f after" % [free_walk, after])
+
+
+# Metres a second a machine gains on the ball.
+func _closing(enemy: Node3D, seconds: float) -> float:
+	var from := _away(enemy).length()
+	await _wait(seconds)
+	return (from - _away(enemy).length()) / seconds
 
 
 func _left_alone(rate: int) -> void:
@@ -292,9 +334,7 @@ func _standing(pilot: int) -> void:
 		for foe in crew:
 			if _away(foe).length() < _away(nearest).length():
 				nearest = foe
-		var to: Vector3 = nearest.global_position - _game.ctx.aim_origin()
-		_game.camera.yaw = atan2(-to.x, -to.z)
-		_game.camera.pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), -1.2, 1.2)
+		_aim_at(nearest)
 		await physics_frame
 	_game.player.source.hold = {}
 	_game.events.player_hit.disconnect(on_hit)

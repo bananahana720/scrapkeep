@@ -148,13 +148,14 @@ func frost_flash(at: Vector3) -> void:
 	_add_flair({"kind": "frost", "at": at, "color": Palette.ICE}, PAYOFF_ALPHA, PAYOFF_LIFE, PAYOFF_CAP)
 
 
-# The smoke, dust and rubble of a demolition charge. It opens around the ball, wherever `ball_at` says it is.
+# The smoke and dust of a demolition charge, and what it throws up. It opens around the ball, wherever `ball_at` says it is.
 # `stuff` is what it went off on, and flies with it.
 func blast(at: Vector3, radius: float, stuff := "") -> void:
 	if _weight != null:
 		_weight.blast(at, radius)
 	if _chips != null and stuff != "":
-		_chips.blast(stuff, at, radius)
+		var sight: Vector3 = at - _weight.ball_at.call() if _weight != null and _weight.ball_at.is_valid() else Vector3.FORWARD
+		_chips.blast(stuff, at, radius, sight)
 
 
 # What a shot flying along `flight` knocks off the thing it met. `normal` is a wall's face; a machine has none.

@@ -10,7 +10,7 @@ const Weapons := preload("res://src/combat/weapons.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The two marks a pilot leaves on the ground.
-#   - Kest's charge raises smoke, dust, rubble and a burn: it comes in over several frames, never
+#   - Kest's charge raises smoke, dust and a burn: it comes in over several frames, never
 #     bright, gentler with Reduce Flashes, drawn under every danger mark, gone when its time is up,
 #     and set off by a real charge but not by an item's borrowed spark.
 #   - Tally's plate keeps its mark for as long as it pulls, not for one flash, and a reset drops it.
@@ -84,10 +84,6 @@ func _check_blast() -> void:
 	_t.check("and it is dust and smoke, never light", peak.y < 0.6, "%.2f" % peak.y)
 	var drawn_under := weight.get_children().all(func(v): return v.material_override.render_priority < Threat.LINE_UNDER_PRIORITY)
 	_t.check("all of it drawn under the danger marks", drawn_under)
-	for view in weight.get_children():
-		var stone := view.material_override as BaseMaterial3D
-		if stone != null:
-			_t.check("rubble does not mask depth-tested warnings", stone.depth_draw_mode == BaseMaterial3D.DEPTH_DRAW_DISABLED)
 	effects.clear()
 	_t.eq("a cleared stage takes it away", weight.showing(), 0)
 	_t.check("a cleared stage hides the blast meshes", not weight.is_visible_in_tree())

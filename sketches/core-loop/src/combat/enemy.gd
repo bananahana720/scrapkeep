@@ -172,6 +172,7 @@ var _knock := Vector3.ZERO
 var _press := Vector3.ZERO
 var _press_until := 0
 var _reel_left := 0.0
+var _slow_left := 0.0
 var _knockdown_left := 0.0
 var _rally_left := 0.0
 var _rally_target := Vector3.ZERO
@@ -899,7 +900,7 @@ func _apply_knock(direction: Vector3, force: float) -> void:
 
 
 # A weapon's hit beyond its shove (EventKinds.SHOT_FORCE): quick shots add up until a light machine walks
-# backwards, a heavy one reels on its feet, and the body turns toward the side it was hit on. None of it counts
+# backwards, a heavy one rocks and slows or reels on its feet, and the body turns toward the side it was hit on. None of it counts
 # as knock speed, so it never breaks an attack or bowls a body.
 func take_shot(hit: String, direction: Vector3, contact := Vector3.INF, share := 1.0) -> void:
 	var row: Dictionary = EventKinds.SHOT_FORCE.get(hit, {})
@@ -908,15 +909,21 @@ func take_shot(hit: String, direction: Vector3, contact := Vector3.INF, share :=
 		return
 	var body: Dictionary = EventKinds.force_class(weight)
 	var along := Vector3(direction.x, 0.0, direction.z).normalized()
+	var side := 0.4 if knocks % 2 == 0 else -0.4
+	if contact.is_finite():
+		side = clampf((contact - global_position).cross(along).y / maxf(radius, 0.1) + 0.5 * side, -1.0, 1.0)
 	if float(row["reel_s"]) > 0.0 and bool(body["reels"]):
 		_knock.y *= float(body["hop"])
 		_reel_left = maxf(_reel_left, float(row["reel_s"]))
 		react("reel", along, true, false)
 	elif row["react"] != "":
-		react(row["react"], along, true, false)
-	var side := 0.4 if knocks % 2 == 0 else -0.4
-	if contact.is_finite():
-		side = clampf((contact - global_position).cross(along).y / maxf(radius, 0.1) + 0.5 * side, -1.0, 1.0)
+		if body["rocks"] != "":
+			react(body["rocks"], along.rotated(Vector3.UP, deg_to_rad(float(body["sway"])) * signf(side)), true, false)
+		else:
+			react(row["react"], along, true, false)
+	if float(row["press"]) > 0.0 and float(body["slow"]) > 0.0:
+		_slow_left = EventKinds.SLOW_S
+		soa_dirty = true
 	_react_twist = float(body["blast_twist" if float(row["reel_s"]) > 0.0 else "twist"]) * side
 	var push := float(row["press"]) * float(body["press"]) * clampf(share, 0.0, 1.0)
 	if push <= 0.0 or _braced():
@@ -955,6 +962,8 @@ func _step_press(delta: float) -> Vector3:
 func _forced_stride(stride: Vector3, pressed: Vector3) -> Vector3:
 	if _reel_left > 0.0 and not _braced():
 		stride = Vector3.ZERO
+	if _slow_left > 0.0 and not _braced() and stride.length() < EventKinds.SLOW_UPTO:
+		stride *= 1.0 - float(EventKinds.force_class(weight)["slow"]) * minf(1.0, _slow_left / EventKinds.SLOW_EASE)
 	return stride * (1.0 - minf(1.0, pressed.length() / EventKinds.PRESS_STOPS_WALK)) + pressed
 
 
@@ -1376,6 +1385,7 @@ func reset_for_pool() -> void:
 	_knock = Vector3.ZERO
 	_press = Vector3.ZERO
 	_reel_left = 0.0
+	_slow_left = 0.0
 	velocity = Vector3.ZERO
 	_rally_left = 0.0
 	_flash = 0.0
@@ -1574,7 +1584,7 @@ func _move(delta: float, desired: Vector3) -> void:
 
 func _move_body(delta: float, desired: Vector3) -> void:
 	var pressed := _step_press(delta)
-	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0 and pressed == Vector3.ZERO and _reel_left <= 0.0:
+	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0 and pressed == Vector3.ZERO and _reel_left <= 0.0 and _slow_left <= 0.0:
 		_move_distant(delta, desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO)
 		return
 	if _knocked_speed() >= RALLY_INTERRUPT_KNOCK:
@@ -1588,6 +1598,7 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	elif _rally_left > 0.0:
 		_rally_left = maxf(0.0, _rally_left - delta)
 	_reel_left = maxf(0.0, _reel_left - delta)
+	_slow_left = maxf(0.0, _slow_left - delta)
 	if _knock.y > 0.0:
 		velocity.y = _knock.y
 		_knock.y = 0.0
@@ -2588,7 +2599,7 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 	if _clips_tried:
 		f |= SOA_FLAG_CLIPS_READY
 	if not _dead and not _hitstop_frozen and not _is_priority and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
-			and _clips_tried and _knock == Vector3.ZERO and not is_pressed() and _reel_left <= 0.0 and _knockdown_left <= 0.0 and _rally_left <= 0.0 and (_standard_far_move or is_swarm):
+			and _clips_tried and _knock == Vector3.ZERO and not is_pressed() and _reel_left <= 0.0 and _slow_left <= 0.0 and _knockdown_left <= 0.0 and _rally_left <= 0.0 and (_standard_far_move or is_swarm):
 		f |= SOA_FLAG_CAN_FAST
 	if is_instance_valid(_proxy) and proxy_slot >= 0:
 		f |= SOA_FLAG_PROXIED

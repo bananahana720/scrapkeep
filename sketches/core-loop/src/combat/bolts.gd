@@ -11,8 +11,13 @@ const BOLT_SHADER := preload("res://assets/shaders/bolt_projectile.gdshader")
 const MAX_LIVE := 64
 const PRIORITY := 0
 const WORLD_MASK := 1
-const WIDTH := 0.16
-const STREAK_SECONDS := 0.018
+const WIDTH := 0.2
+const STREAK_SECONDS := 0.03
+# A bolt that met something is drawn this much longer, its head on the point of contact and its tail catching up, so
+# the eye gets the whole way from muzzle to contact however fast it flew.
+const SPENT_S := 0.05
+# A machine's plates stand this far outside the body a bolt is tested against.
+const PLATE_M := 0.3
 const MIN_STREAK := 0.8
 const ALPHA_FULL := 0.9
 const ALPHA_CROWDED := 0.4
@@ -49,6 +54,7 @@ var retired := 0
 var fired := 0
 
 var _bolts: Array = []
+var _spent: Array = []
 var _wall_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, WORLD_MASK)
 var _multimesh: MultiMesh
 var _rivet_muzzle_shot := 0
@@ -151,6 +157,7 @@ func live() -> int:
 
 func clear() -> void:
 	_bolts.clear()
+	_spent.clear()
 	_rivet_muzzle_shot = 0
 	if _multimesh != null:
 		_multimesh.visible_instance_count = 0
@@ -336,6 +343,7 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 			else:
 				stopped = true
 				flown = target["point"]
+				_spend(bolt, face(target["enemy"], flown, bolt["dir"]), before + from.distance_to(flown))
 				break
 			(bolt["exclude"] as Array).append(hit_id)
 			if index != null:
@@ -351,6 +359,7 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 			if _glance(bolt, end, normal, before + from.distance_to(end), enemies):
 				survivors.append(bolt)
 				continue
+			_spend(bolt, end, before + from.distance_to(end))
 			if on_stop.is_valid():
 				on_stop.call(end, bolt["color"])
 			continue
@@ -365,6 +374,27 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 	_bolts = survivors
 	for kid in spawned:
 		fire(kid)
+
+
+func _spend(bolt: Dictionary, at: Vector3, flown: float) -> void:
+	bolt["shown"] = at
+	bolt["travelled"] = flown
+	bolt["spent_left"] = SPENT_S
+	bolt["draw_slot"] = -1
+	_spent.append(bolt)
+
+
+# Where a bolt on its way to `point` enters the machine's body. The test for a hit answers with the point nearest the
+# machine's middle, which is inside it.
+static func face(enemy: Node3D, point: Vector3, dir: Vector3) -> Vector3:
+	var flat := Vector2(dir.x, dir.z)
+	var off := Vector2(point.x - enemy.global_position.x, point.z - enemy.global_position.z)
+	var reach := float(enemy.radius) + PLATE_M
+	var inside := reach * reach - off.length_squared()
+	if flat.length() < 0.3 or inside <= 0.0:
+		return point
+	var along := off.dot(flat.normalized())
+	return point - dir * ((along + sqrt(along * along + inside)) / flat.length())
 
 
 func _glance(bolt: Dictionary, at: Vector3, normal: Vector3, used: float, targets = []) -> bool:
@@ -579,16 +609,21 @@ static func custom_data(bolt: Dictionary) -> Color:
 	return Color(flow, boost, flair, flash_scale)
 
 
-func _process(_delta: float) -> void:
-	var count := _bolts.size()
+func _process(delta: float) -> void:
+	for i in range(_spent.size() - 1, -1, -1):
+		_spent[i]["spent_left"] -= delta
+		if _spent[i]["spent_left"] <= 0.0:
+			_spent.remove_at(i)
+	var live_count := _bolts.size()
+	var count := mini(live_count + _spent.size(), MAX_LIVE)
 	_multimesh.visible_instance_count = count
 	if count == 0:
 		return
-	var alpha := crowd_alpha(count)
+	var alpha := crowd_alpha(live_count)
 	var tail := Density.SHED_STREAK_SCALE if Density.live().sheds("bolt_tails") else 1.0
 	for i in count:
-		var bolt: Dictionary = _bolts[i]
-		_multimesh.set_instance_transform(i, drawn_transform(bolt, tail))
+		var bolt: Dictionary = _bolts[i] if i < live_count else _spent[i - live_count]
+		_multimesh.set_instance_transform(i, drawn_transform(bolt, tail * float(bolt.get("spent_left", SPENT_S)) / SPENT_S))
 		_multimesh.set_instance_color(i, drawn_color(bolt, alpha))
 		_multimesh.set_instance_custom_data(i, custom_data(bolt))
 		if bolt["draw_slot"] != i:

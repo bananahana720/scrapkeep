@@ -1,8 +1,8 @@
 extends Node3D
 
 # What makes a demolition charge look heavy from across the park: a burnt patch on the ground, a skirt of dust thrown
-# out to the edge of the blast, a hard pale burst, a thin head of smoke that jumps clear of the ground and drifts off,
-# and rubble tossed out of it. What the charge hit is always seen: a quarter second in, only the low dust stands
+# out to the edge of the blast, a hard pale burst, and a thin head of smoke that jumps clear of the ground and drifts
+# off. What it throws is ShotChips' business. What the charge hit is always seen: a quarter second in, only the low dust stands
 # between the ground and CLEAR_UP, and soon not even that. Nothing here gives off light or appears at full strength in one frame. All of it is drawn under
 # the danger marks, and none of the smoke is drawn nearer to the eye than the ball.
 
@@ -13,7 +13,6 @@ const SLOTS := 6
 const BURST := 5
 const HEAD := 6
 const SKIRT := 14
-const RUBBLE := 12
 const PUFFS := SKIRT + BURST + HEAD
 const LIFE := 1.6
 const SCORCH_LIFE := 3.5
@@ -30,7 +29,6 @@ const HEAD_THIN := 0.5
 const BURST_PALE := 0.65
 # The dust skirt stays below a machine's chest however wide the charge reaches.
 const DUST_TALL := 1.6
-const FALL := 24.0
 const GROUND_REACH := 2.5
 # Under every danger mark and combat line.
 const PRIORITY := -3
@@ -74,7 +72,6 @@ var _next := 0
 var _rng := RandomNumberGenerator.new()
 var _puffs: MultiMesh
 var _scorches: MultiMesh
-var _rubble: MultiMesh
 var _puff_look: ShaderMaterial
 var _built := false
 
@@ -90,20 +87,6 @@ func build() -> void:
 	_puff_look = _look(1.0)
 	_puffs = _many(_square(), _puff_look, SLOTS * PUFFS)
 	_scorches = _many(_square(Basis(Vector3.RIGHT, -PI * 0.5)), _look(0.0), SLOTS)
-	# Five sides and one ring: a broken shard with faces that catch the light differently, not a box.
-	var chunk := SphereMesh.new()
-	chunk.radius = 0.6
-	chunk.height = 0.85
-	chunk.radial_segments = 5
-	chunk.rings = 1
-	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Palette.CHARCOAL.lerp(Palette.SANDSTONE, 0.4)
-	stone.roughness = 1.0
-	# Opaque geometry would write depth in front of the ground warnings regardless of priority.
-	stone.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	stone.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	stone.render_priority = PRIORITY + 1
-	_rubble = _many(chunk, stone, SLOTS * RUBBLE, false)
 	for slot in SLOTS:
 		_blasts.append({"t": LIFE + SCORCH_LIFE})
 		_hide(slot)
@@ -122,13 +105,8 @@ func blast(at: Vector3, reach: float) -> void:
 	for i in PUFFS:
 		bits.append({"turn": TAU * float(i) / float(SKIRT) + _rng.randf_range(-0.2, 0.2), "out": _rng.randf_range(0.0, 1.0),
 			"up": _rng.randf_range(0.0, 1.0), "seed": _rng.randf_range(0.0, TAU)})
-	var rocks := []
-	for i in RUBBLE:
-		var turn := _rng.randf_range(0.0, TAU)
-		rocks.append({"move": Vector3(cos(turn), 0.0, sin(turn)) * _rng.randf_range(2.0, 7.0) + Vector3.UP * _rng.randf_range(7.0, 13.0),
-			"size": _rng.randf_range(0.4, 0.9), "spin": Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0), 1.0).normalized()})
 	var wind := _rng.randf_range(0.0, TAU)
-	_blasts[slot] = {"t": 0.0, "wind": Vector3(cos(wind), 0.0, sin(wind)), "at": at, "reach": reach, "ground": ground, "bits": bits, "rocks": rocks}
+	_blasts[slot] = {"t": 0.0, "wind": Vector3(cos(wind), 0.0, sin(wind)), "at": at, "reach": reach, "ground": ground, "bits": bits}
 	_draw_blast(slot)
 	show()
 	set_process(true)
@@ -243,7 +221,7 @@ func _draw_blast(slot: int) -> void:
 		else:
 			var level := float(i - SKIRT - BURST) / float(HEAD - 1)
 			wide = reach * lerpf(0.75, 1.05, level) * lerpf(0.5, 1.0, jumped) * lerpf(0.85, 1.15, bit["up"])
-			var under := (CLEAR_UP + wide * 0.5) * jumped
+			var under := (CLEAR_UP + 0.1 + wide * 0.5) * jumped
 			where = foot + round_way * reach * 0.3 * bit["out"] + b["wind"] * reach * HEAD_DRIFT * went_on * (0.4 + 0.6 * level) \
 				+ Vector3.UP * (under + reach * level * (0.6 * jumped + HEAD_CLIMB * went_on))
 			# Dark below and pale at the crown, so one end of it stands out on any ground.
@@ -260,13 +238,6 @@ func _draw_blast(slot: int) -> void:
 	b["strength"] = strongest
 	b["light"] = lightest
 	b["spans"] = spans
-	for i in RUBBLE:
-		var rock: Dictionary = b["rocks"][i]
-		var size: float = rock["size"] * came * (1.0 - smoothstep(0.8, 1.2, t))
-		var where: Vector3 = foot + Vector3.UP * 0.3 + rock["move"] * t + Vector3.DOWN * 0.5 * FALL * t * t
-		if ground != null:
-			where.y = maxf(where.y, foot.y + size * 0.3)
-		_rubble.set_instance_transform(slot * RUBBLE + i, Transform3D(Basis(rock["spin"], t * 9.0).scaled(Vector3.ONE * size), where))
 	if ground != null:
 		_draw_scorch(slot, b)
 
@@ -297,8 +268,6 @@ func _hide(slot: int) -> void:
 	var none := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)
 	for i in PUFFS:
 		_puffs.set_instance_transform(slot * PUFFS + i, none)
-	for i in RUBBLE:
-		_rubble.set_instance_transform(slot * RUBBLE + i, none)
 	_scorches.set_instance_transform(slot, none)
 
 
@@ -323,11 +292,11 @@ func _square(facing := Basis()) -> ArrayMesh:
 	return st.commit()
 
 
-func _many(mesh: Mesh, mat: Material, count: int, shaded := true) -> MultiMesh:
+func _many(mesh: Mesh, mat: Material, count: int) -> MultiMesh:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.use_colors = shaded
-	many.use_custom_data = shaded
+	many.use_colors = true
+	many.use_custom_data = true
 	many.mesh = mesh
 	many.instance_count = count
 	var view := MultiMeshInstance3D.new()
