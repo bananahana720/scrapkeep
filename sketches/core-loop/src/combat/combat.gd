@@ -64,6 +64,8 @@ const TallyKit := preload("res://src/combat/tally_kit.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const OnTheHook := preload("res://src/combat/on_the_hook.gd")
+const SideStep := preload("res://src/combat/side_step.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LAUNCH_CLEAR_M := 8.0
@@ -553,6 +555,7 @@ func setup(ctx_ref) -> void:
 	relic_swaps = preload("res://src/combat/relic_swaps.gd").new()
 	add_child(relic_swaps)
 	relic_swaps.setup(ctx, self)
+	ctx.events.harpoon_bit.connect(OnTheHook.bite)
 	ctx.events.grapple_fired.connect(func(anchor: Vector3):
 		_bite_load()
 		_on_grapple_fired_muts(anchor)
@@ -5829,6 +5832,7 @@ func _on_lobber_fired(origin: Vector3, landing: Vector3, flight: float, lobber: 
 	shell.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_shooter = lobber if is_instance_valid(lobber) else null)
 	shell.hit_player.connect(_on_player_hit.bind("lobber"))
 	shell.returned_landed.connect(_on_shell_returned)
+	shell.hit_friend.connect(func(friend: Node3D): strike(friend, "shell", SHELL_RETURN_DAMAGE))
 	shell.exploded.connect(func(at: Vector3, blast: float, _hit: bool): effects.ring(at, blast, Palette.HAZARD))
 
 
@@ -5995,6 +5999,7 @@ func _on_stage_entered(_stage: int, _retry: bool) -> void:
 	last_burst = {}
 	_since_slingshot = INF
 	_rebuild_patterns()
+	consumables.lay_again()
 
 
 func _on_player_died() -> void:
@@ -6070,6 +6075,7 @@ func _start_attempt() -> void:
 	if relic_swaps != null: relic_swaps.reset()
 	if ctx != null and ctx.run != null:
 		consumables.seed_rng(int(ctx.run.run_seed), int(ctx.run.stage))
+		SideStep.begin_stage(int(ctx.run.run_seed), int(ctx.run.stage), int(ctx.run.retries))
 	_spring_until = -1.0
 	_warden_slam_hits = 0
 	_mounted_boost_left = 0.0
