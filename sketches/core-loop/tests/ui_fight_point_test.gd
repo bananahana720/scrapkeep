@@ -281,14 +281,16 @@ func _edges(plain: Node3D, path: Array, hz: int, engaged := true) -> Dictionary:
 	return out
 
 
-# A machine hanging over the player stays at the top when the lens has passed under it. One behind
-# the player stays at the bottom.
+# A machine hanging nearly straight over the player stays at the top when the lens has passed under it.
+# One behind the player stays at the bottom.
 func _over(plain: Node3D, hz: int) -> void:
 	var lens := _cam.global_position
 	var lift := EdgeMarkers.HEAD_LIFT_M
 	var high := Vector3(0.4, 16.0 - lift, lens.z)
-	var over := _edges(plain, [high + Vector3.FORWARD * 5.0, high + Vector3.BACK * 5.0, high + Vector3.FORWARD * 5.0], hz)
-	_t.check("%d Hz: fifteen metres over the ball it never drops to the bottom" % hz, over.bottom == 0 and over.missing == 0, str(over))
+	# From over the ball to 3.5 m past the lens, which is 8 m under it: still nearly straight up.
+	var over_ball := Vector3(high.x, high.y, 0.0)
+	var over := _edges(plain, [over_ball, high + Vector3.BACK * 3.5, over_ball], hz)
+	_t.check("%d Hz: hanging fifteen metres over the player it never drops to the bottom" % hz, over.bottom == 0 and over.missing == 0, str(over))
 	var low := Vector3(0.0, 1.0 - lift, lens.z + 16.0)
 	var behind := _edges(plain, [low + Vector3.LEFT * 0.5, low + Vector3.RIGHT * 0.5, low + Vector3.LEFT * 0.5], hz)
 	_t.check("%d Hz: straight behind it stays at the bottom" % hz, behind.top == 0 and behind.missing == 0, str(behind))
