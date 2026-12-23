@@ -1251,7 +1251,8 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 
 # Three kit-built mine gantry swing frames along the east cable run so an open bench offers
 # solid overhead beams to grapple-swing under at 20+ m/s. Colliders sit on stage_root so
-# DigScenery itself stays collision-free (park_world_scenery_test).
+# DigScenery itself stays collision-free (park_world_scenery_test). The floor frame stands north of the
+# floor road, west of the throwing machines: nearer to them a leg comes between the camera and the ball.
 func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 	var timber_path := "res://assets/models/world_two/sink_room_timber.glb"
 	var brace_path := "res://assets/models/world_two/sink_shoring_set.glb"
@@ -1278,7 +1279,7 @@ func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 	var frames := [
 		{"name": "swing_rim_to_chute", "at": Vector2(139.5, -181.5), "yaw_deg": 39.0, "height_m": 19.0, "span_half": 11.5},
 		{"name": "swing_ore_chutes", "at": Vector2(191.5, -70.5), "yaw_deg": 24.5, "height_m": 19.0, "span_half": 11.5},
-		{"name": "swing_floor_approach", "at": Vector2(98.0, 108.1), "yaw_deg": 153.5, "height_m": 19.0, "span_half": 11.5},
+		{"name": "swing_floor_approach", "at": Vector2(46.0, 92.0), "yaw_deg": 0.0, "height_m": 19.0, "span_half": 11.5},
 	]
 	var stage_root := scenery.get_parent() as Node3D
 	var col_holder := stage_root.get_node_or_null("PitSwingFrames") as Node3D if stage_root != null else null
