@@ -66,6 +66,12 @@ const MADE_UP := "a 45 degree bank"
 const DROPS := {"park_pit": {"the Pit's first drop": Vector2(0, -272), "the Pit's third drop": Vector2(0, -101)}}
 
 
+# A planted fault: a steep bank lets the lens in without a look at how the ball stands from over it.
+class Careless extends "res://src/movement/chase_camera.gd":
+	func _fits_over(_ball: Vector3, _desired: Vector3, _floor_at: Callable) -> bool:
+		return false
+
+
 # The walk, with what is on the screen picture by picture.
 class Look extends "res://tools/support/camera_walk.gd":
 	# Degrees up, the share of the picture that is ground before the ball, the share of the ball in sight.
@@ -87,6 +93,14 @@ class Look extends "res://tools/support/camera_walk.gd":
 	var _painted := false
 	var _cut := 0.0
 	var _look := PhysicsRayQueryParameters3D.new()
+
+	func careless(parent: Node3D) -> void:
+		rig.free()
+		rig = Careless.new()
+		parent.add_child(rig)
+		rig.set_process(false)
+		rig.setup(_ball, Tuning.new())
+		rig.cam.make_current()
 
 	func _over(eye: Vector3) -> float:
 		var cam := rig.cam
@@ -463,6 +477,8 @@ func _low_rise() -> void:
 		var more := 0.6 if T.plant_active("--plant-told-higher") else 0.0
 		var told := func(x: float, _z: float) -> float: return clampf((x - 1.5) * 0.7, 0.0, high + more)
 		var walk := _look(told)
+		if more > 0.0:
+			walk.careless(world)
 		walk.hold(Vector3(0.0, 1.0, 0.0), Vector3.ZERO, 0.0, 1.5, Vector3.LEFT, 2.5, 60)
 		var eye := walk.rig.cam.global_position
 		var over := eye.y - float(ground.call(eye.x, eye.z))
