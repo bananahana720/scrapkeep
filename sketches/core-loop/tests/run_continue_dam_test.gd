@@ -108,7 +108,9 @@ func _run() -> void:
 	await _c.built()
 	before = _c.held()
 	_t.eq("as much loose scrap lies there", game.build.scrap.resting_places().size(), laid)
-	_t.eq("the racks ask and show what they did", _c.shelves(), shelves)
+	# The two broken walls earned the Long Look, so a rack farther off may have come up as well.
+	var now: Dictionary = _c.shelves()
+	_t.eq("the racks ask and show what they did", shelves.keys().map(func(at): return now.get(at)), shelves.values())
 
 	var found := 0
 	for s in game.world.activities.sites:
@@ -142,7 +144,8 @@ func _run() -> void:
 	rack = await _c.selling()
 	for i in [0, 2]:
 		await _c.ram(rack.hooks[i])
-	_t.eq("the empty hooks sell nothing more", [rack.purchases, _c.racks("part").size()], [2, 1])
+	var here: Array = _c.racks("part").filter(func(other) -> bool: return other.global_position.distance_to(rack.global_position) < 1.0)
+	_t.eq("the empty hooks sell nothing more", [rack.purchases, here.size()], [2, 1])
 	await _c.ticks(30)
 	_t.eq("nothing pays twice", _c.difference(before, _c.held()), "")
 	var parts: int = run.parts.size()
