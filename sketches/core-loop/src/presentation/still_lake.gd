@@ -216,7 +216,8 @@ func _process(delta: float) -> void:
 	_tell()
 
 
-# The mirror costs nothing while none of the water is in the picture.
+# The mirror costs nothing while none of the water is in the picture. Like the engine's own test this one may say yes for a
+# lake just past the edge, but never no for one in sight.
 func _in_picture(lens: Camera3D) -> bool:
 	var water := AABB(Vector3(_box.position.x, _level, _box.position.y), Vector3(_box.size.x, 0.1, _box.size.y))
 	for side: Plane in lens.get_frustum():

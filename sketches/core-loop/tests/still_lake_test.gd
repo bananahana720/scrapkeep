@@ -140,12 +140,13 @@ func _far_away() -> void:
 	lake._process(2.0)
 	await process_frame
 	t.check("and is cleared away", lake.get_node("Mirror/Ball").get_child_count() == 0)
-	eye.rotation.x = PI * 0.4
+	# On the shore with the lake at one's back.
+	eye.position.z = 100.0
 	await process_frame
 	await process_frame
 	lake._process(0.02)
 	t.check("and costs nothing while none of the water is in the picture", mirror.render_target_update_mode == SubViewport.UPDATE_DISABLED)
-	eye.rotation.x = 0.0
+	eye.rotation.y = PI
 	await process_frame
 	await process_frame
 	lake._process(0.02)
