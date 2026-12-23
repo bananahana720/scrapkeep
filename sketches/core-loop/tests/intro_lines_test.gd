@@ -30,6 +30,14 @@ func _sight() -> void:
 	_game.flow._read_sighting(_game.flow._warden_at)
 
 
+# The place has shown its name and the ball lies still: nobody talks to a ball in the air.
+func _clear() -> void:
+	ClearScreen.arrived(_game)
+	_game.player.state.grounded = true
+	_game.player.state.velocity = Vector3.ZERO
+	_game.ctx.screen_busy.drop_all()
+
+
 func _initialize() -> void:
 	_check_registry()
 	_game = Game.new()
@@ -130,7 +138,7 @@ func _physics_process(_delta: float) -> bool:
 			# A test's run has no opening: the cold open's card starts with the stage, and the
 			# hello and the Warden's line wait for a card (bubble_gives_way_test).
 			_game.presentation.flourish.stop_all()
-			ClearScreen.arrived(_game)
+			_clear()
 			_bubble._process(0.016)
 			_bubble.dismiss_exchange()
 			_sight()
@@ -146,11 +154,11 @@ func _physics_process(_delta: float) -> bool:
 			_game.flow.enter_stage(2, Vector3.ZERO, false)
 			_next("exchange")
 		"exchange":
-			ClearScreen.arrived(_game)
+			_clear()
 			_bubble._process(0.016)
 			_t.check("Reach exchange is playing", _bubble.visible and not _showing(reach_boss), _bubble.text)
 			_game.events.boss_arena_entered.emit()
-			ClearScreen.arrived(_game)
+			_clear()
 			_t.check("arena entry waits behind the exchange", not _showing(reach_boss), _bubble.text)
 			_press("cl_interact")
 			_press("cl_interact")
@@ -165,6 +173,7 @@ func _physics_process(_delta: float) -> bool:
 			# The arena's own beat would hold the Warden's line. Arena, then a sighting, is this
 			# test's order and not a run's.
 			_game.presentation.flourish.stop_all()
+			_clear()
 			_sight()
 			_t.check("Reach Warden line shows at the sighting", _showing(reach_warden), _bubble.text)
 			_game.flow._engage()
@@ -177,7 +186,7 @@ func _physics_process(_delta: float) -> bool:
 			_game.events.boss_arena_entered.emit()
 			_t.check("no intro while paused", _silent(), _bubble.text)
 			paused = false
-			ClearScreen.arrived(_game)
+			_clear()
 			_bubble._process(0.016)
 			_t.check("intro plays once the pause lifts", _showing(dig_boss), _bubble.text)
 			print("intro_lines_test: %s" % ("PASS" if _t.verdict() == 0 else "FAIL"))
