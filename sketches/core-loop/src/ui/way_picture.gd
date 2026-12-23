@@ -12,11 +12,13 @@ const META := "head"
 const PICTURES := {
 	"dam": preload("res://assets/ui/signs/ways/dam_wave.svg"),
 }
-const FIRST_S := 40.0
+const FIRST_S := 15.0
+# A broken piece shows that the player is finding out alone.
+const AFTER_PIECE_S := 40.0
 const SHOWN_S := 3.0
 const AGAIN_S := 25.0
 # When it is due it waits this long for the moment it speaks of, such as the wave.
-const MOMENT_S := 12.0
+const MOMENT_S := 6.0
 # Pushed away before it stood this long nobody has read it: then it comes again at once, elsewhere.
 const READ_S := 2.0
 const RETRY_S := 0.4
@@ -67,7 +69,7 @@ func step(delta: float, warden: Node3D, cam: Camera3D, ball: Rect2, taken: Calla
 	var broken: int = warden.chunks_lost()
 	if broken != _pieces:
 		_pieces = broken
-		_wait = FIRST_S
+		_wait = AFTER_PIECE_S
 		_leave()
 	if _pieces >= KNOWN_AT:
 		return
