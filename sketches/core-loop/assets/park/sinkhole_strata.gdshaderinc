@@ -1,3 +1,4 @@
+// Behind: res://assets/park/sinkhole_hole.gdshaderinc
 vec3 p = v_vertex;
 vec3 face = normalize(w_normal);
 vec3 facet = world_facet(p, face);
