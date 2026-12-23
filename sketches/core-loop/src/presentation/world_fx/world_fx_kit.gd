@@ -249,22 +249,19 @@ void fragment() {
 		col *= FRONT_FACING ? 1.0 : 0.72;
 	} else if (shape == 3) {
 		// Ripples and foam lying on water, or serrated shockwave and relay rings.
-		float ang = atan(p.y, p.x) / 6.283185 + 0.5;
 		if (style == 1) {
-			// A ripple on water, never a drawn hoop: short uneven arcs from the first
-			// frame, which shorten and thin away as they spread.
-			float turn = atan(p.y, p.x);
-			float seed = v_seed * 6.283185;
+			// A ripple is only bent water: the slope that leans towards the eye shows the dark depth, the one that leans
+			// away the sky. So a ring stays thin and whole, and is gone where the water is flat again.
 			float age = clamp(v_life, 0.0, 1.0);
-			float wobble = 0.045 * sin(3.0 * turn + seed) + 0.025 * sin(7.0 * turn - 2.0 * seed);
-			float foam = texture(wind_mask, vec2(ang * 2.0 + v_seed * 0.7, r * 1.4 + v_life * 0.3)).g;
-			float crest = abs(r - 0.78 - wobble);
-			float aa = max(fwidth(crest), 0.01);
-			float line = 1.0 - smoothstep(mix(0.055, 0.015, age), mix(0.055, 0.015, age) + aa * 1.5, crest);
-			float arcs = 0.5 + 0.34 * sin(3.0 * turn + 1.7 * seed) + 0.16 * sin(5.0 * turn - seed);
-			float open = 0.34 + 0.44 * age;
-			a = line * smoothstep(open, open + 0.22, arcs + 0.5 * (foam - 0.5)) * (1.0 - smoothstep(0.15, 1.0, age));
-			col = mix(vec3(0.36, 0.63, 0.61), vec3(0.89, 0.91, 0.83), 0.35 + 0.65 * foam);
+			float wide = max(mix(0.075, 0.035, age), fwidth(r) * 1.2);
+			float off = (r - 0.80 - 0.02 * sin(atan(p.y, p.x) * 2.0 + v_seed * 6.283185)) / wide;
+			float lean = sin(off * 2.4) * exp(-off * off * 0.55);
+			vec2 out_way = normalize(v_world.xz - centre.xz + vec2(1e-5));
+			vec2 eye_way = normalize(CAMERA_POSITION_WORLD.xz - centre.xz + vec2(1e-5));
+			float to_eye = lean * dot(out_way, eye_way);
+			float dark = smoothstep(-0.25, 0.25, to_eye);
+			col = mix(vec3(0.46, 0.58, 0.63), vec3(0.020, 0.045, 0.038), dark);
+			a = (abs(to_eye) * mix(0.42, 0.55, dark) + abs(lean) * 0.12) * pow(1.0 - age, 1.4) * smoothstep(1.0, 0.94, r);
 		} else if (style == 9) {
 			// Rafts of foam, never a hoop.
 			vec2 torn = torn_water(p, vec2(0.22), v_seed, v_life);
