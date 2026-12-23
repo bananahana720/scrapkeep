@@ -55,6 +55,8 @@ const URGENT_SCALE := 2.0
 const KEY_H := 28.0
 const TRACK_H := 4.0
 const PLATE_PAD := 8.0
+# From one key to the next on a plate with two, with the small arrow between them.
+const THEN_GAP := 18.0
 const BALL_OFFSET := Vector2(52.0, -34.0)
 # The visible cage extends past the collider, especially during a bank or a landing.
 const CAGE_RADIUS := Tuning.RADIUS * 1.32
@@ -191,10 +193,20 @@ func record_use(use: String) -> void:
 
 # Shows the key of a new move beside the ball: the player's own key for `action`, with the picture
 # `icon` (icons.gd). It stands LESSON_SHOWN at a time, behind every other key, waits while a boss's
-# bar, a card or a voice line is up, and is gone for good after record_use(id).
-func teach(id: String, action: String, icon := "") -> void:
+# bar, a card or a voice line is up, and is gone for good after record_use(id). A move of two keys names
+# the second one as `then`: both stand on one plate, in the order they are pressed.
+func teach(id: String, action: String, icon := "", then := "") -> void:
 	if profile.uses(id) == 0 and not _lessons.has(id):
-		_lessons[id] = {"action": action, "icon": icon, "left": LESSON_SHOWN, "rest": 0.0}
+		_lessons[id] = {"action": action, "icon": icon, "then": then, "left": LESSON_SHOWN, "rest": 0.0}
+
+
+# Takes a new move's key away for now, because something else is to be heard or seen. It does not count as
+# done: the key comes back by itself after `seconds`, for its whole time.
+func set_aside(id: String, seconds := LESSON_REST) -> void:
+	if _lessons.has(id):
+		_lessons[id].left = LESSON_SHOWN
+		_lessons[id].rest = seconds
+		shown = shown.filter(func(prompt: Dictionary) -> bool: return prompt["verb"] != id)
 
 
 func _lesson_now(delta: float, view: Dictionary, alone: bool) -> String:
@@ -479,6 +491,11 @@ func _glyph(verb: String) -> String:
 	return Glyphs.of_action(_lessons[verb].action, "key_bind") if _lessons.has(verb) else glyph_of(verb)
 
 
+# The second key of a move that takes two, else nothing.
+func _then(verb: String) -> String:
+	return Glyphs.of_action(_lessons[verb].then, "key_bind") if _lessons.has(verb) and _lessons[verb].then != "" else ""
+
+
 static func glyph_of(verb: String) -> String:
 	match verb:
 		LETGO: return Glyphs.of("harpoon")
@@ -522,6 +539,8 @@ func shown_glyphs() -> Array[String]:
 	for prompt in shown:
 		if _seen(prompt):
 			out.append(_glyph(prompt["verb"]))
+			if _then(prompt["verb"]) != "":
+				out.append(_then(prompt["verb"]))
 	return out
 
 
@@ -548,6 +567,7 @@ func drawn_words() -> PackedStringArray:
 		if not _seen(prompt):
 			continue
 		out.append_array(Keycap.words(_glyph(prompt["verb"])))
+		out.append_array(Keycap.words(_then(prompt["verb"])))
 		if prompt["word"] != "" and prompt["verb"] in WORDED:
 			out.append(prompt["word"])
 	return out
@@ -581,6 +601,8 @@ static func _bounds(item: Dictionary) -> Rect2:
 	var at: Vector2 = item["at"]
 	var size := Keycap.size_of(item["glyph"], KEY_H)
 	var left := at - size * 0.5
+	if item.get("then", "") != "":
+		size.x += THEN_GAP + Keycap.size_of(item["then"], KEY_H).x
 	if PICTURES.has(item["verb"]) or item["icon"] != "":
 		size.x += 5.0 + KEY_H * 0.9
 	if item["word"] != "":
@@ -809,7 +831,7 @@ func _placements() -> Array:
 			at += THING_OFFSET
 		var alone := on_thing(verb)
 		out.append({"verb": verb, "at": at, "anchor_x": anchor_x, "word": prompt["word"] if verb in WORDED else "",
-			"glyph": _glyph(verb), "icon": "" if alone or PICTURES.has(verb) else (_lessons[verb].icon if _lessons.has(verb) else icon_of(verb, _line))})
+			"glyph": _glyph(verb), "then": _then(verb), "icon": "" if alone or PICTURES.has(verb) else (_lessons[verb].icon if _lessons.has(verb) else icon_of(verb, _line))})
 	if not out.is_empty():
 		_clear_sight(cam, ball, out)
 	return out.filter(func(item: Dictionary): return not item.get("off", false))
@@ -855,8 +877,13 @@ func _process(_delta: float) -> void:
 		label.position = item.at
 		label.scale = Vector2.ONE * (URGENT_SCALE if item.verb == urgent else 1.0)
 		if i >= previous.size() or item.glyph != previous[i].glyph or item.word != previous[i].word \
-				or item.icon != previous[i].icon or item.verb != previous[i].verb or item.verb == LUNCH:
+				or item.icon != previous[i].icon or item.get("then") != previous[i].get("then") or item.verb != previous[i].verb or item.verb == LUNCH:
 			label.queue_redraw()
+
+
+func _draw_key(canvas: Node2D, at: Vector2, glyph: String) -> Rect2:
+	var cream := Palette.LEDGER_CREAM
+	return Keycap.draw(canvas, at, glyph, cream if Keycap.is_mouse(glyph) else UiTokens.INK, KEY_H, cream, cream.darkened(0.35))
 
 
 func _draw_hint(canvas: Node2D, index: int) -> void:
@@ -868,7 +895,12 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 	var bounds := _bounds(placed)
 	bounds.position -= placed.at
 	UiDraw.steel_plate(canvas, bounds.grow_individual(PLATE_PAD, PLATE_PAD * 0.7, PLATE_PAD if placed.word == "" else PLATE_PAD + 3.0, PLATE_PAD * 0.7))
-	var cap := Keycap.draw(canvas, Vector2.ZERO, placed.glyph, cream if Keycap.is_mouse(placed.glyph) else UiTokens.INK, KEY_H, cream, cream.darkened(0.35))
+	var cap := _draw_key(canvas, Vector2.ZERO, placed.glyph)
+	var then: String = placed.get("then", "")
+	if then != "":
+		var tip := cap.end.x + THEN_GAP * 0.5 + 3.0
+		canvas.draw_colored_polygon(PackedVector2Array([Vector2(tip - 6.0, -5.0), Vector2(tip, 0.0), Vector2(tip - 6.0, 5.0)]), cream)
+		cap = _draw_key(canvas, Vector2(cap.end.x + THEN_GAP + Keycap.size_of(then, KEY_H).x * 0.5, 0.0), then)
 	var edge := cap.end.x + 5.0
 	if PICTURES.has(placed.verb) or placed.icon != "":
 		var box := Rect2(Vector2(edge, -KEY_H * 0.45), Vector2(KEY_H * 0.9, KEY_H * 0.9))

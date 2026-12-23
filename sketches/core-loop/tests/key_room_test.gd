@@ -3,6 +3,7 @@
 # PLANT --plant-unseen -> [the escape key is off the machine] and more: the machines are in no group
 extends SceneTree
 
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
 const Bindings := preload("res://src/core/bindings.gd")
@@ -414,6 +415,22 @@ func _hours() -> void:
 	_t.eq("done once, it is gone", _stands(40.0, _view()), 0.0)
 	_keys.teach("new_move", "cl_boost", "cat_mobility")
 	_t.eq("and asking again does not bring it back", _stands(10.0, _view()), 0.0)
+	_keys.teach("aside", "cl_boost", "cat_mobility")
+	_stands(1.0, _view())
+	_keys.set_aside("aside")
+	_t.check("put aside, a key is gone at once", _keys.word_rects().is_empty() and _keys.shown_prompts().is_empty())
+	_t.eq("and stays away for a while", _stands(KeyGlyphs.LESSON_REST - 1.0, _view()), 0.0)
+	_t.near("it has not counted as done: it comes back for its whole time", _stands(20.0, _view()), KeyGlyphs.LESSON_SHOWN, 0.05)
+	_keys.record_use("aside")
+	_keys.teach("one", "cl_boost")
+	_keys.step(0.016, _view())
+	var single := _keys.word_rects()[0]
+	_keys.record_use("one")
+	_keys.teach("two", "cl_boost", "", "cl_fire")
+	_keys.step(0.016, _view())
+	var both := _keys.word_rects()
+	_t.check("a move of two keys has them on one plate, in their order", both.size() == 1 and both[0].size.x > single.size.x + 20.0 and _keys.shown_glyphs() == ["key_g", Glyphs.of("fire")], "%s after %s, %s" % [both, single, _keys.shown_glyphs()])
+	_keys.record_use("two")
 	_keys.teach("other", "cl_boost", "cat_mobility")
 	_t.check("any other key goes first", _keys.shown_prompts().is_empty())
 	_keys.step(0.016, _view({"interact": true}))
