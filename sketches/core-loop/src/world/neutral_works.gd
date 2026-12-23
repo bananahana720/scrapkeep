@@ -297,6 +297,13 @@ func hauler_telegraph(index: int) -> Node3D:
 	return tele if tele != null and is_instance_valid(tele) else null
 
 
+# The park's haulers paid this much before the run was closed; their caps count it.
+func paid_before(left: Variant) -> void:
+	if left is Dictionary:
+		_cogs_paid = int(left.get("cogs", 0))
+		_scrap_paid = int(left.get("scrap", 0))
+
+
 func loot_paid() -> Dictionary:
 	return {"cogs": _cogs_paid, "scrap": _scrap_paid, "harvested": _harvested}
 

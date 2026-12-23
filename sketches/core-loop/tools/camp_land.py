@@ -34,13 +34,13 @@ SOLID = 192       # half width of the ground the ball can touch
 SUN = (-4.0, 110.0)
 
 # The canyon floor, clockwise from the closed south end. Everything outside is rock.
-VALLEY = [(-6, 330), (-34, 250), (-16, 200), (-34, 152), (-70, 108), (-87, 62), (-91, 10), (-95, -38), (-85, -84),
+VALLEY = [(4, 161), (-14, 158), (-30, 146), (-48, 131), (-70, 108), (-87, 62), (-91, 10), (-95, -38), (-85, -84),
           (-61, -117), (-36, -136), (-31, -158), (-62, -222), (-190, -420), (-560, -1100), (1100, -1100), (1100, -560),
-          (420, -290), (212, -178), (130, -126), (100, -86), (93, -40), (97, 10), (91, 60), (68, 106), (24, 146), (24, 192), (12, 246), (28, 330)]
+          (420, -290), (212, -178), (130, -126), (100, -86), (93, -40), (97, 10), (91, 60), (68, 106), (43, 133), (22, 154)]
 WASH = [(12, 330), (4, 250), (12, 200), (4, 152), (42, 112), (70, 66), (76, 22), (69, -20), (75, -62), (98, -104), (160, -190), (380, -400), (900, -760)]
 # Where the ball rolls: how many ruts lie side by side, how far they stray, how deep, then the line.
 TRACKS = [
-    (4, 1.7, 1.0, [(2, 300), (-8, 246), (0, 200), (-12, 154), (2, 104), (0, 70), (0, 34), (0.4, 0), (0, -30), (0, -71), (0, -112), (22, -220), (60, -420), (40, -900)]),
+    (4, 1.7, 1.0, [(-7, 146), (-7, 126), (2, 104), (0, 70), (0, 34), (0.4, 0), (0, -30), (0, -71), (0, -112), (22, -220), (60, -420), (40, -900)]),
     (2, 0.7, 1.0, [(0, 18), (-10, 13), (-26, 9), (-38, 3)]),
     (2, 0.7, 0.9, [(-38, 3), (-32, -10), (-35, -24)]),
     (2, 0.8, 1.0, [(-35, -24), (-22, -40), (-7, -53), (0, -64)]),
@@ -116,6 +116,9 @@ def height(x, z):
         + np.interp(wall, [9.0, 12.6], [0, 1]) * (1 - tread + 0.02) + np.interp(wall, [12.6, 60, 300], [0, 0.05, 0.14])
     up = rim * np.maximum(talus, cliff + 0.1 * smooth(-1, 2, wall))
     up *= smooth(440, 250, d)
+    # Whoever gets up over the rim finds the ground climbing ever steeper before the solid ends, except in the north.
+    edge = np.maximum(np.abs(x), z)
+    up += 0.03 * np.clip(edge - (SOLID - 27), 0, 27) ** 2 * smooth(SOLID + 60, SOLID + 2, edge) * smooth(-118, -98, z)
     # Floor: a wash along the east side, swells between the places, a bank where no wall stands.
     floor = basic(x, z)
     open_floor = smooth(-10, -24, d)
