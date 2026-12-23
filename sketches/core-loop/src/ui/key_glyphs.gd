@@ -9,8 +9,8 @@ const Icons := preload("res://src/ui/icons.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
-
-
+const KeyRoom := preload("res://src/ui/key_room.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
@@ -60,6 +60,10 @@ const CAGE_RADIUS := Tuning.RADIUS * 1.32
 const THING_OFFSET := Vector2(78.0, 0.0)
 const STACK := 44.0
 const WORD_SIZE := UiTokens.BODY
+# How long a new move's key stands at a time, and how long it leaves the screen alone after that.
+const LESSON_SHOWN := 6.0
+const LESSON_REST := 25.0
+const ATTACK_PAUSE := 0.6
 
 var game
 var profile
@@ -79,6 +83,9 @@ var _vault := Vector3.INF
 var _placed: Array = []
 var _labels: Array[Node2D] = []
 var _left_of_anchor := {}
+var _place := {}
+var _covered := {}
+var _lessons := {}
 var _was_drawn := {}
 var _boost_rest := 0.0
 var _lunch_left := 0.0
@@ -121,6 +128,11 @@ func setup(game_ref, profile_ref) -> void:
 
 func new_run() -> void:
 	_left_of_anchor.clear()
+	_place.clear()
+	_covered.clear()
+	_lessons.clear()
+	_escape = ""
+	_escaped.clear()
 	_placed.clear()
 	for label in _labels:
 		label.hide()
@@ -172,6 +184,36 @@ func record_use(use: String) -> void:
 		_stood = 0.0
 	if verb == "boost":
 		_boost_rest = BOOST_REST
+
+
+# Shows the key of a new move beside the ball: the player's own key for `action`, with the picture
+# `icon` (icons.gd). It stands LESSON_SHOWN at a time, behind every other key, waits while a boss's
+# bar, a card or a voice line is up, and is gone for good after record_use(id).
+func teach(id: String, action: String, icon := "") -> void:
+	if profile.uses(id) == 0 and not _lessons.has(id):
+		_lessons[id] = {"action": action, "icon": icon, "left": LESSON_SHOWN, "rest": 0.0}
+
+
+func _lesson_now(delta: float, view: Dictionary, alone: bool) -> String:
+	for id: String in _lessons.keys():
+		if profile.uses(id) > 0:
+			_lessons.erase(id)
+	for id: String in _lessons:
+		_lessons[id].rest = maxf(0.0, _lessons[id].rest - delta)
+	if not alone or view.get("hushed", false) or view.get("learning_drive", false):
+		return ""
+	for id: String in _lessons:
+		var lesson: Dictionary = _lessons[id]
+		if lesson.rest > 0.0:
+			continue
+		if not _covered.has(id):
+			lesson.left -= delta
+		if lesson.left <= 0.0:
+			lesson.left = LESSON_SHOWN
+			lesson.rest = LESSON_REST
+			continue
+		return id
+	return ""
 
 
 func returned(verb: String, reason := "") -> void:
@@ -282,6 +324,10 @@ func step(delta: float, view: Dictionary) -> void:
 			if _forced[verb] <= 0.0:
 				ready[verb] = false
 	urgent = game.hud.stop_warning.urgent if game.hud.stop_warning != null else ""
+	_escape_rest = 0.0 if urgent != "" else _escape_rest + delta
+	if _escape_rest > ATTACK_PAUSE:
+		_escape = ""
+		_escaped.clear()
 	if urgent != "" and view["ready"].get(urgent, false):
 		ready[urgent] = true
 		_revived[urgent] = true
@@ -328,6 +374,10 @@ func step(delta: float, view: Dictionary) -> void:
 		_lunch_left -= delta
 		_points[LUNCH] = _points["boost"]
 		candidates = [{"verb": LUNCH, "state": _state_of(LUNCH, view), "word": ""}]
+	var lesson := _lesson_now(delta, view, candidates.is_empty())
+	if lesson != "":
+		_points[lesson] = _points["boost"]
+		candidates.append({"verb": lesson, "state": "", "word": ""})
 	if candidates.size() > 1:
 		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			var ra: int = Bindings.STATES.find(a["state"])
@@ -338,7 +388,7 @@ func step(delta: float, view: Dictionary) -> void:
 	shown = candidates.slice(0, MAX_PROMPTS)
 	for prompt in shown:
 		var verb: String = prompt["verb"]
-		if verb in PROMPT_VERBS and not (verb == "jump" and vault_only) and (_first[verb] or _revived[verb]):
+		if verb in PROMPT_VERBS and not _covered.has(verb) and not (verb == "jump" and vault_only) and (_first[verb] or _revived[verb]):
 			_free[verb] += delta
 			if _free[verb] >= FAIL_RETURN:
 				_first[verb] = false
@@ -348,7 +398,7 @@ func step(delta: float, view: Dictionary) -> void:
 	var drawn_now := {}
 	for prompt in shown:
 		var verb: String = prompt["verb"]
-		if _drawn(prompt):
+		if _seen(prompt):
 			drawn_now[verb] = true
 			if not _was_drawn.has(verb):
 				game.events.prompt_shown.emit(verb)
@@ -421,6 +471,10 @@ static func _order(verb: String) -> int:
 	return at if at >= 0 else PROMPT_VERBS.size()
 
 
+func _glyph(verb: String) -> String:
+	return Glyphs.of_action(_lessons[verb].action, "key_bind") if _lessons.has(verb) else glyph_of(verb)
+
+
 static func glyph_of(verb: String) -> String:
 	match verb:
 		LETGO: return Glyphs.of("harpoon")
@@ -447,6 +501,11 @@ func _drawn(prompt: Dictionary) -> bool:
 	return not cam.is_position_behind(world) and cam.get_viewport().get_visible_rect().has_point(cam.unproject_position(world))
 
 
+# With a machine in every place it could take, a key is not there.
+func _seen(prompt: Dictionary) -> bool:
+	return _drawn(prompt) and not _covered.has(prompt["verb"])
+
+
 # A closing hit, or the way out of an ultimate: this key goes before every other.
 func calls_first() -> bool:
 	return shown.any(func(prompt): return prompt["verb"] == urgent or prompt["verb"] in RETICLE_VERBS)
@@ -457,8 +516,8 @@ func shown_glyphs() -> Array[String]:
 	if not visible:
 		return out
 	for prompt in shown:
-		if _drawn(prompt):
-			out.append(glyph_of(prompt["verb"]))
+		if _seen(prompt):
+			out.append(_glyph(prompt["verb"]))
 	return out
 
 
@@ -482,9 +541,9 @@ func drawn_words() -> PackedStringArray:
 	if not visible:
 		return out
 	for prompt in shown:
-		if not _drawn(prompt):
+		if not _seen(prompt):
 			continue
-		out.append_array(Keycap.words(glyph_of(prompt["verb"])))
+		out.append_array(Keycap.words(_glyph(prompt["verb"])))
 		if prompt["word"] != "" and prompt["verb"] in WORDED:
 			out.append(prompt["word"])
 	return out
@@ -506,6 +565,14 @@ func word_rects() -> Array[Rect2]:
 	return out
 
 
+# Where the key stood when it was last drawn.
+func last_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for item in _placed if visible else []:
+		out.append(item["rect"])
+	return out
+
+
 static func _bounds(item: Dictionary) -> Rect2:
 	var at: Vector2 = item["at"]
 	var size := Keycap.size_of(item["glyph"], KEY_H)
@@ -519,6 +586,97 @@ static func _bounds(item: Dictionary) -> Rect2:
 	return Rect2(left, size)
 
 
+# The same as it is drawn: the key against a closing hit is twice the size.
+func _room(item: Dictionary) -> Rect2:
+	var box := _bounds(item)
+	if item["verb"] != urgent:
+		return box
+	return Rect2(item["at"] + (box.position - item["at"]) * URGENT_SCALE, box.size * URGENT_SCALE)
+
+
+# These stand on a machine on purpose.
+func _on_machine(verb: String) -> bool:
+	return on_thing(verb) and verb not in ["boost", "interact"]
+
+
+# The free side of the ball, else under it. False: a machine in every place, and nothing that has to be
+# seen now.
+func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, sight: Rect2, left_side: bool, left: float, right: float, taken: Array[Rect2]) -> bool:
+	var verb: String = item.verb
+	_covered.erase(verb)
+	if _on_machine(verb) or verb in RETICLE_VERBS:
+		return true
+	var rect: Rect2 = item.rect
+	var places: Array[Rect2] = [rect]
+	var names := ["left" if left_side else "right"]
+	var across := right if left_side else left
+	if across >= area.position.x and across + rect.size.x <= area.end.x:
+		places.append(Rect2(Vector2(across, rect.position.y), rect.size))
+		names.append("right" if left_side else "left")
+	var under := Rect2(Vector2(sight.get_center().x - rect.size.x * 0.5, sight.end.y), rect.size)
+	if area.encloses(under):
+		places.append(under)
+		names.append("under")
+	if verb == urgent:
+		if names.back() != "under":
+			places.append(under)
+			names.append("under")
+		var never := _never(cam, ball)
+		_escape = _escape_place(places, names, taken, never, area.end.y)
+		item.rect = KeyRoom.lowered(places[names.find(_escape)], never, area.end.y)
+		return true
+	var spot := KeyRoom.pick(places, names.find(_place.get(verb, "")), taken)
+	if spot < 0:
+		_place.erase(verb)
+		_covered[verb] = true
+		return false
+	_place[verb] = names[spot]
+	item.rect = places[spot]
+	return true
+
+
+# The escape key keeps its place through an attack. Only the ball, the red mark or the machine about to
+# strike send it away, and each machine once: after that the key goes lower on the side where it is.
+func _escape_place(places: Array[Rect2], names: Array, taken: Array[Rect2], never: Array[Rect2], floor_y: float) -> String:
+	if _escape == "":
+		var spot := KeyRoom.pick(places, -1, taken)
+		return names[spot if spot >= 0 else KeyRoom.least(places, taken, never)]
+	var kept := names.find(_escape)
+	var striker := LandingBook.next_striker()
+	var whose := striker.get_instance_id() if striker != null else 0
+	if kept >= 0 and (_escaped.has(whose) or not KeyRoom.blocked(places[kept], never)):
+		return _escape
+	_escaped[whose] = true
+	if not KeyRoom.blocked(KeyRoom.lowered(places.back(), never, floor_y), never):
+		return "under"
+	return names[KeyRoom.least(places, taken, never)]
+
+
+func _machines(cam: Camera3D, ball: Vector3) -> Array[Rect2]:
+	if not is_inside_tree():
+		return []
+	var out := KeyRoom.machines(cam, ball, get_tree().get_nodes_in_group("enemy"))
+	out.append_array(game.hud.first_steps.last_rects())
+	out.append_array(_red_marks())
+	return out
+
+
+func _red_marks() -> Array[Rect2]:
+	var out: Array[Rect2] = [game.hud.danger_mark.rect(), game.hud.hurt_mark.rect()]
+	return out.filter(func(rect: Rect2): return rect.has_area())
+
+
+# What even the key against a closing hit never lies across.
+func _never(cam: Camera3D, ball: Vector3) -> Array[Rect2]:
+	var out := _red_marks()
+	var centre := cam.unproject_position(ball)
+	out.append(Rect2(centre, Vector2.ZERO).grow(centre.distance_to(cam.unproject_position(ball + cam.global_basis.x * CAGE_RADIUS))))
+	var striker := LandingBook.next_striker()
+	if striker != null:
+		out.append(KeyRoom.box_of(cam, striker))
+	return out
+
+
 func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
 	var area := cam.get_viewport().get_visible_rect().grow(-UiTokens.GAP_M)
 	var sight := Rect2(area.get_center(), Vector2.ZERO).grow(AimReticle.meter_radius() + AimReticle.METER_WIDTH)
@@ -528,8 +686,9 @@ func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
 		sight = sight.merge(Rect2(centre, Vector2.ZERO).grow(centre.distance_to(rim)))
 	sight = sight.grow(UiTokens.GAP_L)
 	var previous := Rect2()
+	var taken := _machines(cam, ball)
 	for item in placed:
-		var wanted := _bounds(item)
+		var wanted := _room(item)
 		var rect := wanted
 		if previous.has_area() and rect.grow(UiTokens.GAP_S).intersects(previous):
 			rect.position.y = previous.position.y + (-STACK if rect.position.y < previous.position.y else STACK)
@@ -552,13 +711,18 @@ func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
 		if previous.has_area() and rect.grow(UiTokens.GAP_XS).intersects(previous):
 			var below := previous.position.y + STACK
 			rect.position.y = below if below + rect.size.y <= area.end.y else previous.position.y - STACK
-		item.at += rect.position - wanted.position
 		item["rect"] = rect
-		previous = rect
+		item["off"] = not _off_machines(item, cam, ball, area, sight, left_side, left, right, taken)
+		item.at += item.rect.position - wanted.position
+		previous = item.rect
 
 
 # The verb a closing hit makes urgent: its key is drawn double size.
 var urgent := ""
+# Where that key stands, the machines that have sent it away, and how long no hit has been closing.
+var _escape := ""
+var _escaped := {}
+var _escape_rest := 0.0
 var _phys_accum := 0.0
 
 
@@ -568,6 +732,7 @@ func _physics_process(delta: float) -> void:
 	if not visible or not game.flow.in_play():
 		shown = []
 		_was_drawn.clear()
+		_covered.clear()
 		_phys_accum = 0.0
 		return
 	if game.player.in_set_piece():
@@ -588,6 +753,8 @@ func _physics_process(delta: float) -> void:
 		_phys_accum = 0.0
 	var view := view_of(game.player)
 	view["fight"] = fight_live(game.flow)
+	var busy = game.ctx.get("screen_busy")
+	view["hushed"] = game.hud.boss_bar_up() or busy != null and busy.showing() != ""
 	var prey := _far_machine(delta)
 	if prey.is_finite():
 		view["prey"] = prey
@@ -614,10 +781,10 @@ func _placements() -> Array:
 			continue
 		if prompt["verb"] in RETICLE_VERBS:
 			var gap := (cam.get_viewport().get_visible_rect().size * 0.5 + Vector2(0.0, AimReticle.meter_radius())).round()
-			out.append({"verb": prompt["verb"], "at": gap, "anchor_x": gap.x, "word": prompt["word"] if prompt["verb"] in WORDED else "", "glyph": glyph_of(prompt["verb"]), "icon": ""})
+			out.append({"verb": prompt["verb"], "at": gap, "anchor_x": gap.x, "word": prompt["word"] if prompt["verb"] in WORDED else "", "glyph": _glyph(prompt["verb"]), "icon": ""})
 			continue
 		var verb: String = prompt.verb
-		var by_ball := (verb in BALL_VERBS and not on_thing(verb)) \
+		var by_ball := _lessons.has(verb) or (verb in BALL_VERBS and not on_thing(verb)) \
 			or (_line == "world" and verb in ["winch", LETGO])
 		var at := cam.unproject_position(ball if by_ball else prompt_point(verb)).round()
 		var anchor_x := at.x
@@ -628,10 +795,10 @@ func _placements() -> Array:
 			at += THING_OFFSET
 		var alone := on_thing(verb)
 		out.append({"verb": verb, "at": at, "anchor_x": anchor_x, "word": prompt["word"] if verb in WORDED else "",
-			"glyph": glyph_of(verb), "icon": "" if alone or PICTURES.has(verb) else icon_of(verb, _line)})
+			"glyph": _glyph(verb), "icon": "" if alone or PICTURES.has(verb) else (_lessons[verb].icon if _lessons.has(verb) else icon_of(verb, _line))})
 	if not out.is_empty():
 		_clear_sight(cam, ball, out)
-	return out
+	return out.filter(func(item: Dictionary): return not item.get("off", false))
 
 
 var _kg_last_pframe := -1

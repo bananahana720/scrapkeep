@@ -126,6 +126,7 @@ func _receive() -> bool:
 	var response := {"ready": true, "pid": OS.get_process_id()}
 	if _debug and get_parent().player != null:
 		response["ball"] = str(get_parent().player.shown_position())
+		response["near"] = _near()
 		if get_parent().camera != null:
 			response["heading"] = rad_to_deg(get_parent().camera.yaw)
 		response["play"] = _read()
@@ -151,6 +152,23 @@ func _receive() -> bool:
 			return true
 		OS.delay_msec(15)
 	return false
+
+
+# Which way the ball rolls and looks, and the eight nearest machines, so a script can steer at them.
+func _near() -> Dictionary:
+	var game := get_parent()
+	var ball: Vector3 = game.player.shown_position()
+	var speed: Vector3 = game.player.planar_velocity()
+	var aim: Vector3 = game.ctx.aim_forward()
+	var machines := []
+	for enemy in game.combat.nearest_enemies(ball, 120.0, 8):
+		var at: Vector3 = enemy.global_position
+		machines.append({"kind": enemy.get("kind"), "at": [at.x, at.y, at.z]})
+	var eye: Vector3 = get_viewport().get_camera_3d().global_position
+	var hook: Dictionary = game.player.kit.aim
+	var body = hook.get("body")
+	return {"at": [ball.x, ball.y, ball.z], "speed": [speed.x, speed.z], "aim": [aim.x, aim.z], "tilt": rad_to_deg(asin(clampf(aim.y, -1.0, 1.0))),
+		"eye": [eye.x, eye.y, eye.z], "hook": body.get("kind") if is_instance_valid(body) else null, "hooked": game.player.kit.hooked, "machines": machines}
 
 
 # Sets the ball down near a thing to test one contact: x, z, heading, height or null, starting speed. A film with a warp is no proof of normal play.
