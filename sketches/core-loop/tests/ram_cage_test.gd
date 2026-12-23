@@ -156,7 +156,10 @@ func _run() -> void:
 		_t.eq("a hit at %d Hz frees the runner once" % rate, _rescued, ["rivet"])
 		await _frames(rate)
 		if rate == RATES[0]:
-			_t.check("the card says the cage was opened from outside", _card_words().contains("Opened from outside."), _card_words())
+			_t.check("one line says the cage was opened from outside", _card_words() == "Opened from outside.", _card_words())
+			var line: Array = _game.presentation.flourish.live_nodes()
+			_t.check("the line stands left of the ball, not over it", line.size() == 1
+				and line[0].get_global_rect().end.x < line[0].get_viewport_rect().size.x * 0.4, str(line.map(func(node): return node.get_global_rect())))
 		_t.check("a hit at %d Hz brings every piece down" % rate, _highest(cage) < DOWN_M, "highest %.2f m" % _highest(cage))
 		var c: int = hit.contact
 		if c < 0:
@@ -247,7 +250,7 @@ func _before_the_machine(by_hit: bool) -> void:
 func _card_words() -> String:
 	var words: PackedStringArray = []
 	for node in _game.presentation.flourish.live_nodes():
-		for label: Label in node.find_children("*", "Label", true, false):
+		for label: Label in ([node] if node is Label else node.find_children("*", "Label", true, false)):
 			words.append(label.text)
 	return " | ".join(words)
 
@@ -309,7 +312,7 @@ func _after() -> void:
 	_t.check("what flew off and what still hangs leaves the picture close to the lens", not loose.is_empty()
 		and loose.all(func(part: Node): return part.is_in_group(&"lens_stand")) and frame != null and frame.is_in_group(&"lens_stand"),
 		"%d loose, %d of them in the group" % [loose.size(), loose.filter(func(part: Node): return part.is_in_group(&"lens_stand")).size()])
-	_t.check("the card says the lock was broken", _card_words().contains("Lock broken before the latch cooled."), _card_words())
+	_t.check("one line says this cage was opened from outside too", _card_words() == "Opened from outside.", _card_words())
 	_t.check("and the bookkeeper walks out of it", _walked_out("tally") and _standing(cage) == 0,
 		"%s out, %d still in the cage" % [_who_is_out(), _standing(cage)])
 	await _frames(Engine.physics_ticks_per_second)

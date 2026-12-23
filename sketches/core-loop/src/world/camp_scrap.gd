@@ -93,7 +93,7 @@ static func _heap(kit: Kit, rng: RandomNumberGenerator, foot: Callable) -> void:
 			kit.angle(from, to, 0.17, "iron")
 		else:
 			kit.tube(from, to, 0.11, 0.09, "iron")
-	kit.mound(WIDE * 0.92, WIDE * 0.25, HIGH * 0.72)
+	kit.mound(WIDE * 0.92, WIDE * 0.25, HIGH * 0.72, foot)
 
 
 static func _bent_plate(kit: Kit, rng: RandomNumberGenerator, lie: Transform3D, size: Vector2, of: String) -> void:
@@ -202,7 +202,7 @@ static func _wheel(kit: Kit, rng: RandomNumberGenerator, foot: Callable) -> void
 	var lean := Transform3D(Basis(Vector3.RIGHT, -0.32), Vector3(0.0, foot.call(0.0, 0.0) + 1.55, 0.0))
 	_wheel_at(kit, lean, 1.75, "iron")
 	kit.box(Vector3(1.0, 1.1, 0.9), Transform3D(Basis(Vector3.UP, 0.3), Vector3(0.1, foot.call(0.0, -1.2) + 0.42, -1.15)), "concrete", true)
-	kit.solid_box(Vector3(3.2, 3.2, 0.3), lean)
+	kit.solid_rod(lean * Vector3(0.0, 0.0, -0.15), lean * Vector3(0.0, 0.0, 0.15), 1.75)
 
 
 # A spoked wheel in the plane of its own x and y.

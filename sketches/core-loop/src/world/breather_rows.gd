@@ -16,6 +16,9 @@ const ROWS := {
 	"park_islands": [
 		{"id": "lee_span_breather", "at": Vector2(-120.0, 70.0), "radius_m": 40.0},
 	],
+	"park_kilns": [
+		{"id": "gully_mouth_breather", "at": Vector2(66.0, 386.0), "radius_m": 40.0},
+	],
 }
 
 

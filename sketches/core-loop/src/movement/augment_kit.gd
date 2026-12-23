@@ -34,6 +34,11 @@ var lock_body: Node3D = null
 var lock_look := Vector3.ZERO
 var lock_best: Array[Dictionary] = []
 var lock_half := false
+# Where the view last looked for a target and what it found, what the last picture showed of that, and the tick it was drawn after.
+var look := Vector3.ZERO
+var view_aim := {}
+var shown_aim := {}
+var shown_tick := 0
 var grip := ""
 var pole_time := 0.0
 var rewind_left := 0.0
@@ -224,6 +229,8 @@ func clear_runtime() -> void:
 	lock_look = Vector3.ZERO
 	lock_best = []
 	lock_half = false
+	view_aim = {}
+	shown_aim = {}
 	rewind_left = 0.0
 	movement_buffer = 0.0
 	harpoon_buffer = 0.0
