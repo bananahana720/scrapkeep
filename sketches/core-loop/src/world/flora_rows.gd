@@ -25,7 +25,7 @@ const SPECIES := {
 	"bunchgrass": {"low": true, "model": "res://assets/plants/w1_bunchgrass_a.glb", "reach": [16.0, 45.0, 170.0],
 		"sway": 0.11, "flutter": 0.007, "bend": 0.55, "litter": 0.5, "tint": Color(1.75, 1.38, 0.82)},
 	"reeds": {"model": "res://assets/plants/w1_reeds_a.glb", "reach": [24.0, 70.0, 220.0],
-		"sway": 0.13, "flutter": 0.008, "bend": 0.55, "litter": 0.6, "tint": Color(1.2, 1.32, 0.98)},
+		"sway": 0.13, "flutter": 0.008, "bend": 0.55, "litter": 0.6, "tint": Color(0.46, 0.6, 0.4)},
 	"cottonwood": {"model": "res://assets/plants/w1_cottonwood_a.glb", "reach": [60.0, 700.0],
 		"sway": 0.14, "flutter": 0.025, "bend": 0.0, "litter": 4.5, "tint": Color(1.22, 1.24, 1.08),
 		"atlas": "w1_broad", "bark": "w1_bark_grey", "drop": 30, "crown": [7.0, 5.0, 13.0], "fallen": 1.0},

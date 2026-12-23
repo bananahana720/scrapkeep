@@ -415,7 +415,7 @@ def reeds(seed, detail):
                  (1.0, 1.0, 1.0), 0.95, rows=1, curl=0.0, soft=0.9)
         return step
     keep = 1 if detail == 0 else 3
-    wide = 1.0 if detail == 0 else 2.2
+    wide = 1.0 if detail == 0 else 1.5
     parts = 5 if detail == 0 else 3
     for i in range(260):
         r = abs(rng.gauss(0.0, 0.2))
@@ -915,10 +915,10 @@ def spines(step, rng, pts, radii, ribs, depth, spacing, forks=(), fork_at=0.0, l
                 out = side * math.cos(a) + other * math.sin(a)
                 r = (radii[i] + (radii[i + 1] - radii[i]) * g) * (1.0 - depth * (1.0 - rib_profile(f, 1.0 if k in forks else 0.0)))
                 if at.y > lo:
-                    pale = rng.uniform(1.0, 1.25)
+                    pale = rng.uniform(0.75, 0.95)
                     card(step.leaf, tiles.TILES["clump"][0], at + out * (r - 0.006), out - UP * rng.uniform(0.05, 0.45),
-                         other * math.cos(a) - side * math.sin(a), (0.085, 0.055), at, 0.0, 0.0,
-                         (pale, pale * 0.97, pale * 0.9), 1.0, rows=1, curl=0.0, soft=1.0)
+                         other * math.cos(a) - side * math.sin(a), (0.065, 0.042), at, 0.0, 0.0,
+                         (pale * 0.86, pale, pale * 1.25), 0.8, rows=1, curl=0.0, soft=1.0)
                 d += spacing * rng.uniform(0.85, 1.15)
 
 
@@ -957,7 +957,7 @@ def saguaro(seed, detail, which="a", limb_only=False):
     ribs = 5 if far else (15 if young else 19)
     forks = () if far else ((3, 11) if young else (2, 9, 14))
     fork_at = form["top"] * 0.4
-    green = (1.0, 1.0, 1.0)
+    green = (0.72, 0.96, 1.3)		# the grey-green of a live one, against a warm sun
     wood = (1.04, 1.02, 0.98)
 
     pts, radii = saguaro_form.trunk(form, spacing, bottom=-0.3 if young else -1.0)
