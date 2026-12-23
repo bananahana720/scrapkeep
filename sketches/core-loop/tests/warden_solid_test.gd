@@ -151,10 +151,25 @@ func _fly(case: Dictionary) -> void:
 				if got.met and not got.close:
 					beside.append(label)
 	if HOOK_SPEED in _speeds:
+		# One whose fight says when he lies open takes no hook before a rope is cut, and shuts again when he is hit.
+		var opens: bool = warden.mount_driver.has_method("draws_hook")
+		if opens:
+			var early := 0
+			for k in 8:
+				early += int(await _latch(warden, Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8.0), case.line))
+			_t.eq(case.mounting + ": the hook does not take him before a rope is cut", early, 0)
 		var hooked := 0
 		for k in 8:
 			var out := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8.0)
-			if not await _latch(warden, out, case.line):
+			if opens:
+				picture.free_all()
+				warden.free()
+				warden = _spawn(case, 45.0)
+				await _ticks(0.2)
+				if _drum:
+					warden.wear_solid(null)
+				picture = Picture.new(warden.get_node("HeroWarden"), _game.ctx.root)
+			if not await _latch(warden, out, case.line, opens):
 				continue
 			hooked += 1
 			_player.body().set_velocity_now(-out * HOOK_SPEED)
@@ -205,7 +220,7 @@ func _pass(warden, picture: Picture, out: Vector3, speed: float, side: float, he
 
 
 # The ball hangs still beside him, aims at his nearest hold and shoots the hook.
-func _latch(warden, out: Vector3, line: float) -> bool:
+func _latch(warden, out: Vector3, line: float, cut := false) -> bool:
 	var from: Vector3 = warden.global_position + out * HOOK_OUT + Vector3.UP * line
 	var kit = _player.kit
 	_player.source.hold = {}
@@ -216,6 +231,10 @@ func _latch(warden, out: Vector3, line: float) -> bool:
 		var way: Vector3 = (holds[0] - _game.camera.aim_origin()).normalized()
 		_game.camera.yaw = atan2(-way.x, -way.z)
 		_game.camera.pitch = clampf(asin(way.y), -1.25, 0.55)
+		await physics_frame
+	if cut:
+		# He stays in his place for a moment before he comes down.
+		warden.mount_driver.gone[0] = true
 		await physics_frame
 	_player.source.hold = {"harpoon_held": true}
 	_player.source.press = {"harpoon_pressed": true}

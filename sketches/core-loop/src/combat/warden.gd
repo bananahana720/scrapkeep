@@ -22,6 +22,8 @@ const WardenSolid := preload("res://src/combat/warden_solid.gd")
 signal counter_hit(amount: float, shove: Vector3)
 
 const HALF_HEIGHT := 1.6
+# How long his finished body lies after his death. His own row may ask for another time with "lies_s".
+const LIES_S := 8.0
 const RADIUS := 2.8
 const DEFAULT_REACH := 30.0
 const PULSE_CYCLE := 6.0
@@ -227,6 +229,12 @@ func hide_placeholder_body() -> void:
 		_kit.visible = false
 
 
+# A Warden that is part of its place is drawn there. Any other wears its body under itself.
+func figure() -> Array:
+	var drawn: Array = mount_driver.figure() if mount_driver != null and mount_driver.has_method("figure") else []
+	return drawn if not drawn.is_empty() else [self]
+
+
 func knock(_direction: Vector3, _force: float) -> void:
 	pass
 
@@ -272,6 +280,23 @@ func family_point_at() -> Vector3:
 	if variant == "choir":
 		at += (Vector3.RIGHT * CHOIR_RADIUS).rotated(Vector3.UP, open_lens * TAU / 3.0)
 	return at
+
+
+# The one place the ball should go to now, or INF for none. Null: the machine is the mark.
+func where_now():
+	if goal.is_valid():
+		return goal.call(target.shown_position()) if not _dead else null
+	return mount_driver.where_now(self) if mount_driver != null and mount_driver.has_method("where_now") else null
+
+
+# Whether the water at that place runs now. Null: the way there is not water.
+func where_open():
+	return mount_driver.where_open(self) if mount_driver != null and mount_driver.has_method("where_open") else null
+
+
+# Where the ball has to meet it. A place's machine names it when that is not the family's point.
+func strike_point_at() -> Vector3:
+	return mount_driver.strike_point() if _machine_runs() and mount_driver.has_method("strike_point") else family_point_at()
 
 
 func family_open() -> bool:
@@ -532,8 +557,10 @@ func anchor_velocity() -> Vector3:
 
 
 # The hook means this Warden before the small machines around it. One whose fight says when it lies open is no target
-# for the hook until then.
+# for the hook until then, and it may say that apart.
 func draws_hook() -> bool:
+	if mount_driver != null and mount_driver.has_method("draws_hook"):
+		return mount_driver.draws_hook()
 	return mount_driver == null or not mount_driver.has_method("laid_open") or mount_driver.laid_open()
 
 
@@ -1020,6 +1047,26 @@ func wear_solid(skeleton: Skeleton3D) -> void:
 		_drum.disabled = true
 
 
+# The point of him that is nearest to this one: of his picture, or of the plain drum when he wears none.
+func nearest_point(point: Vector3) -> Vector3:
+	if _solid != null:
+		return _solid.nearest(point)
+	var local := global_transform.affine_inverse() * point
+	var flat := Vector2(local.x, local.z).limit_length(RADIUS)
+	return global_transform * Vector3(flat.x, clampf(local.y, -HALF_HEIGHT, HALF_HEIGHT), flat.y)
+
+
+# Where a blow on his picture lights up, or INF when the plain drum says it.
+func struck_point(from: Vector3) -> Vector3:
+	return _solid.nearest(from) if _solid != null else Vector3.INF
+
+
+# His last part was broken a while ago and he has finished falling.
+func give_out() -> void:
+	_armed = hp
+	take_damage(hp)
+
+
 func _build_body() -> void:
 	var shape := CollisionShape3D.new()
 	_drum = shape
@@ -1113,6 +1160,14 @@ func _dress_hero_materials() -> void:
 				mi.set_surface_override_material(s, dressed)
 
 
+# How far what you see of it reaches under its middle.
+func foot_drop() -> float:
+	var shell := get_node_or_null("CameraShell")
+	if shell == null:
+		return half_height
+	return ((shell.get_child(0) as CollisionShape3D).shape as CylinderShape3D).height * 0.5 - shell.position.y
+
+
 func fit_camera_shell() -> void:
 	_hero_dress_dirty = true
 	_dress_hero_materials()
@@ -1147,6 +1202,10 @@ func fit_camera_shell() -> void:
 		shell.name = "CameraShell"
 		shell.add_child(CollisionShape3D.new())
 		add_child(shell)
+		if has_meta("aside_layers"):
+			# It is set aside (combat.gd), so its new body is too, and comes back with it.
+			(get_meta("aside_layers") as Array).append([shell, shell.collision_layer, shell.collision_mask])
+			shell.collision_layer = 0
 	var drum := CylinderShape3D.new()
 	drum.radius = radius
 	drum.height = box.size.y
@@ -1180,6 +1239,10 @@ func fight() -> String:
 
 func posture() -> float:
 	return _posture.posture
+
+
+func _is_open() -> bool:
+	return staggered()
 
 
 func staggered() -> bool:
@@ -1281,11 +1344,6 @@ func apply_posture_hit(result: Dictionary) -> void:
 	_apply_posture(result)
 
 
-# The one place the ball should go to now, or INF for none. Null: this fight has no such place.
-func where_now():
-	return goal.call(target.shown_position()) if goal.is_valid() and not _dead else null
-
-
 # Use the normal stagger, chunk and death hooks. In flight the charge stays
 # on the hand until it has finished falling.
 func receive_strike() -> bool:
@@ -1343,6 +1401,16 @@ func _apply_posture(result: Dictionary, strike := false) -> void:
 # True while the place's own machine decides when the guard opens. A blow on the body then only scratches.
 func _machine_runs() -> bool:
 	return mount_driver != null and mount_driver.has_method("machine_runs") and mount_driver.machine_runs()
+
+
+# The blows a place's machine wants before its guard gives: {"of", "done"}, or empty for a guard that fills by force.
+func guard_fields() -> Dictionary:
+	return mount_driver.guard_fields() if _machine_runs() and mount_driver.has_method("guard_fields") else {}
+
+
+# Its guard shut on a blow that counted, so for a moment nothing calls it guarded.
+func just_struck() -> bool:
+	return _machine_runs() and mount_driver.has_method("just_struck") and mount_driver.just_struck()
 
 
 func show_guard(share: float) -> void:
@@ -1440,6 +1508,21 @@ func _posture_signature() -> Array:
 func _publish_posture(before: Array) -> void:
 	if fleet != null and _posture_signature() != before:
 		fleet.events().posture_changed.emit(self, _posture.posture, _posture.staggered)
+
+
+# There is one of him, however many machines are about.
+func dies_in_crowd() -> bool:
+	return false
+
+
+# A Warden whose row lets him lie for no time leaves nothing behind.
+func shed_shell() -> void:
+	if lies_seconds() > 0.0:
+		super.shed_shell()
+
+
+func lies_seconds() -> float:
+	return float(spec.get("lies_s", LIES_S))
 
 
 func take_damage(_amount: float) -> float:

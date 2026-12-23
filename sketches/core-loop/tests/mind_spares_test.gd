@@ -1,0 +1,129 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Harness := preload("res://tests/doubles/module_harness.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const T := preload("res://tests/support/t.gd")
+
+# After a strike of the Mind has hit, no other lands for a while and none touches the ball without counting: the glove that
+# follows the hand holds back, and one that is already on its way goes back to its guard and takes its mark along. After
+# that while the ball can be hit again.
+#
+# Evidence limit: the ball is put on its place every tick, on a circle round the clock or before the last glove. There it
+# stays where it is while a mark is down: the machine walks, and a ball kept before it would be carried along. Headless.
+
+const Mind := preload("res://src/boss/mind.gd")
+const STRIKES := 8
+const ROUND_R := 25.0
+const ROUND_SPEED := 14.0
+const BEFORE_R := 12.0
+
+var _t := T.new("mind_spares_test")
+var _game
+var _mod
+
+
+func _initialize() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	root.add_child(_game)
+	_run()
+
+
+func _run() -> void:
+	while _game.flow == null:
+		await physics_frame
+	_game.player.source = Intent.Scripted.new()
+	_game.flow.victory_lap = false
+	Harness.boot(_game)
+	Harness.enter_world(_game, 3)
+	_game.run.set_max_hp(100000.0)
+	_mod = Harness.module(_game, 3)
+	for phase: int in [2, 4]:
+		_mod.jump_to_phase(phase)
+		var told := await _strikes(phase)
+		var apart := []
+		for k in range(1, told["hits"].size()):
+			apart.append(snappedf(told["hits"][k] - told["hits"][k - 1], 0.01))
+		_t.check("phase %d: a ball that does nothing about it is hit again and again" % phase, apart.size() >= 2, str(apart))
+		_t.check("phase %d: and never twice within %.0f s" % [phase, Mind.SPARES_FOR], apart.all(func(gap): return gap >= Mind.SPARES_FOR), str(apart))
+		_t.eq("phase %d: no strike touches the ball without counting" % phase, told["touched"], 0)
+		if phase == 2:
+			await _taken_back()
+	_game.free()
+	quit(_t.verdict())
+
+
+# When the next strikes hit, and how many came down on a part of the ball that was spared and did not count.
+func _strikes(phase: int) -> Dictionary:
+	var landed := {}
+	var hits := []
+	var touched := {}
+	var stands := Vector3.ZERO
+	var ticks := 0
+	while ticks < 60 * Engine.physics_ticks_per_second:
+		await physics_frame
+		ticks += 1
+		var hub: Vector3 = _mod.warden.global_position
+		if _mod.attacks.is_empty():
+			stands = hub + _mod.gloves.facing * BEFORE_R
+		var out: Vector3 = stands - hub
+		var going := Vector3.ZERO
+		if phase != 4:
+			var turned := ROUND_SPEED / ROUND_R * ticks / Engine.physics_ticks_per_second
+			out = Vector3.RIGHT.rotated(Vector3.UP, turned) * ROUND_R
+			going = Vector3.UP.cross(out).normalized() * ROUND_SPEED
+		_game.player.reset_to(_mod.drop_point(hub.x + out.x, hub.z + out.z, _game.tuning.RADIUS), going)
+		if _mod.phase != phase:
+			continue
+		for attack in _mod.attacks:
+			var h = attack["hazards"][0]
+			var id: int = h.get_instance_id()
+			if attack["landed"] and not landed.get(id, false):
+				hits.append(_mod.clock)
+				touched.erase(id)
+			landed[id] = attack["landed"]
+			var ball: Vector3 = _game.player.ball_position()
+			if not hits.is_empty() and _mod.clock < hits.back() + Mind.SPARES_FOR and h.is_live() and not attack["landed"] and h.lane_along(ball) > -_game.tuning.RADIUS and absf(h.lane_lateral(ball)) < h.half_width + _game.tuning.RADIUS:
+				touched[id] = true
+		if landed.size() > STRIKES and _mod.attacks.is_empty():
+			break
+	return {"hits": hits, "touched": touched.size()}
+
+
+# The ball stands beside the hand when it lands, so the glove sets off for it, and then rolls under the hand.
+func _taken_back() -> void:
+	var glove: RefCounted = null
+	var hit := false
+	for tick in 40 * Engine.physics_ticks_per_second:
+		await physics_frame
+		var hub: Vector3 = _mod.warden.global_position
+		var hand := []
+		if _mod.attacks.is_empty():
+			glove = null
+		for attack in _mod.attacks:
+			if attack["family"] == "lane":
+				hand.append(attack["hazards"][0])
+			else:
+				glove = weakref(attack["hazards"][0])
+		var out := Vector3.RIGHT
+		if not hand.is_empty():
+			out = hand[0].heading if glove != null else hand[0].side()
+		_game.player.reset_to(_mod.drop_point(hub.x + out.x * BEFORE_R, hub.z + out.z * BEFORE_R, _game.tuning.RADIUS), Vector3.ZERO)
+		hit = glove != null and _mod.attacks.any(func(attack): return attack["landed"])
+		if hit:
+			break
+	if not _t.check("the hand hits a ball the glove has already set off for", hit):
+		return
+	await physics_frame
+	await physics_frame
+	_t.check("the glove's mark goes out at once", glove.get_ref() == null)
+	_t.check("and only the hand is left on the floor", _mod.attacks.all(func(attack): return attack["landed"]), str(_mod.attacks.size()))
+	_t.check("the glove no longer strikes", not _mod.gloves.slapping())
+	for tick in Engine.physics_ticks_per_second / 2:
+		await physics_frame
+	var farthest := 0.0
+	for model: Node3D in _mod.gloves.find_children("GloveModel", "", true, false):
+		if model.is_visible_in_tree():
+			farthest = maxf(farthest, model.global_position.distance_to(_mod.gloves.global_position))
+	_t.check("and half a second later every glove is at its guard", farthest > 0.0 and farthest < 9.0, "%.1f m from the machine" % farthest)

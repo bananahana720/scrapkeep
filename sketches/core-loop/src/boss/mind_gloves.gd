@@ -6,9 +6,9 @@ const BossModel := preload("res://src/boss/boss_model.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
-const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MindGuard := preload("res://src/boss/mind_guard.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const StopSign := preload("res://src/boss/mind_stop_sign.gd")
 
 const MODEL := "res://assets/models/bosses/mind_hand.glb"
 const SCALE := 1.05
@@ -19,15 +19,28 @@ const AWAY_UP := 13.0
 const AWAY_R := 7.0
 const SPIN := 0.5
 const SETTLE := 6.0
-const GLOW_SECONDS := 0.35
-const SIGN_R := 1.3
-const SIGN_UP := 1.7
-const SIGN_THICK := 0.12
+# The last glove reaches for a ball that comes at it: radians a second, and how fast the hand follows its arm.
+const PARRY_TURN := 14.0
+const PARRY_SETTLE := 22.0
+# Where a glove holds its stop sign.
+const SIGN_AT := Vector3(0.0, 1.7, -0.95)
+# A blow this near a glove was turned away by it, and pushes it back this far.
+const REFUSES_R := 5.0
+const GIVES_WAY := 0.6
+# Where no glove stands the tower shows the sign itself: how far out, how far over the ball, and for how long.
+const SHUT_OUT := 2.7
+const SHUT_OVER := 2.4
+const SHUT_UP := Vector2(3.2, 7.5)
+const SHUT_SCALE := 1.25
+const SHUT_SECONDS := 0.5
 const ARROW_R := 7.0
 const ARROW_BOB := 0.7
 const OFFER_UP := 2.2
 const OFFER_SETTLE := 5.0
 const OFFER_FOLLOWS := 1.4
+# How high over the line of sight it rises, and between which distances beside that line the rise fades out.
+const OFFER_OVER := 3.2
+const OFFER_BESIDE := Vector2(1.2, 3.6)
 const KNOCK_OUT := 10.0
 const KNOCK_UP := 46.0
 const KNOCK_SECONDS := 2.2
@@ -49,6 +62,8 @@ const SLAP_SETTLE := 9.0
 signal landed(at)
 
 var facing := Vector3.FORWARD
+# The way to a ball that comes at the shut side of the last glove, or zero.
+var parry := Vector3.ZERO
 # Height of the floor or the bank under a place, set by the fight.
 var ground := func(_x: float, _z: float) -> float: return global_position.y
 
@@ -62,23 +77,21 @@ var _from_behind: Node3D
 var _near: Array = []
 var _offer: Node3D
 var _offered := 0.0
+var _offer_place := Vector3.ZERO
 var _clock := 0.0
 var _slap: Hazard
 var _slap_out := 0.0
 var _slap_stays := 0.0
 var _slap_end := Transform3D.IDENTITY
-var _glow := 0.0
-var _plate: StandardMaterial3D
-var _bar: StandardMaterial3D
+var _arm := Vector3.FORWARD
+var _signs: Array[StopSign] = []
+var _striker: Node3D
+var _shut: StopSign
+var _shut_left := 0.0
 
 
 func _init() -> void:
 	name = "MindGloves"
-	_plate = Palette.solid(Palette.HAZARD, 0.5, false)
-	_plate.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_bar = Palette.solid(Palette.LEDGER_CREAM, 0.4, false)
-	Palette.fade_scenery(_plate)
-	Palette.fade_scenery(_bar)
 	for k in MindGuard.GLOVES:
 		var hand := _glove()
 		hand.position = Vector3.UP * AWAY_UP
@@ -103,12 +116,23 @@ func _init() -> void:
 	add_child(_from_sides)
 	_from_behind = _arrow(lit)
 	add_child(_from_behind)
+	_shut = StopSign.new()
+	_shut.name = "ShutSign"
+	_shut.visible = false
+	add_child(_shut)
+	_signs.append(_shut)
 
 
 func _process(_delta: float) -> void:
 	var eye := get_viewport().get_camera_3d()
 	if eye != null:
 		BossModel.clear_around(_near, eye.global_position)
+
+
+func clear_sight(eye: Vector3, ball: Vector3) -> void:
+	var out := eye.distance_to(ball)
+	for stop in _signs:
+		stop.clear_sight(out)
 
 
 # A flat arrow that points along +x: the way in the gloves leave clear.
@@ -139,41 +163,11 @@ func _glove() -> Node3D:
 		if player != null and player.has_animation("brace"):
 			BossModel.own_clips(player)
 			BossModel.play(player, "brace")
-	root.add_child(_sign_part("mind_glove_stop", _stop_plate, _plate))
-	root.add_child(_sign_part("mind_glove_bar", _stop_bar, _bar))
+	var stop := StopSign.new()
+	stop.position = SIGN_AT
+	root.add_child(stop)
+	_signs.append(stop)
 	return root
-
-
-# Each glove holds up a stop sign: eight sides and a bar across, read by its shape before its colour.
-func _sign_part(key: String, build: Callable, material: Material) -> MeshInstance3D:
-	var view := MeshInstance3D.new()
-	view.name = key
-	view.mesh = PropMeshes.cached_mesh(key, build)
-	view.material_override = material
-	view.position = Vector3(0.0, SIGN_UP, -0.95)
-	return view
-
-
-static func _stop_plate() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
-	for k in 8:
-		var a := Vector3.UP.rotated(Vector3.BACK, TAU * (k + 0.5) / 8.0) * SIGN_R
-		var b := Vector3.UP.rotated(Vector3.BACK, TAU * (k + 1.5) / 8.0) * SIGN_R
-		var front := Vector3.FORWARD * SIGN_THICK
-		for p in [front, a + front, b + front, -front, b - front, a - front, a + front, a - front, b - front, a + front, b - front, b + front]:
-			st.add_vertex(p)
-	st.generate_normals()
-	return st.commit()
-
-
-static func _stop_bar() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	PropMeshes.bevel_box(st, Vector3.FORWARD * SIGN_THICK, Vector3(SIGN_R * 1.35, SIGN_R * 0.42, 0.12), 0.03)
-	st.generate_normals()
-	return st.commit()
 
 
 # One glove strikes this mark, `out` metres along it.
@@ -212,9 +206,12 @@ func _step_slap(hand: Node3D, delta: float) -> void:
 # While the guard is `open`, arrows show every way in; the way behind the last glove is always shown. `cover` names the way they block, `left` how many are left, `lone` the last glove that turns to face the ball.
 func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> void:
 	_clock += delta
-	_glow = maxf(0.0, _glow - delta)
-	_plate.emission_energy_multiplier = FlashGuard.emit(0.5 + 2.0 * _glow / GLOW_SECONDS)
-	var ease := 1.0 - exp(-SETTLE * delta)
+	_striker = null
+	_shut_left = maxf(0.0, _shut_left - delta)
+	_shut.visible = _shut_left > 0.0
+	var ease := 1.0 - exp(-(SETTLE if parry == Vector3.ZERO else PARRY_SETTLE) * delta)
+	var aim := facing if parry == Vector3.ZERO else parry
+	_arm = _arm.rotated(Vector3.UP, clampf(_arm.signed_angle_to(aim, Vector3.UP), -PARRY_TURN * delta, PARRY_TURN * delta))
 	for k in _hands.size():
 		var hand := _hands[k]
 		var slaps := k == left - 1 and slapping()
@@ -225,9 +222,10 @@ func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> voi
 		if not there:
 			continue
 		if slaps:
+			_striker = hand
 			_step_slap(hand, delta)
 			continue
-		var out := facing if lone else Vector3.RIGHT.rotated(Vector3.UP, TAU * k / maxi(1, left) + _clock * SPIN)
+		var out := _arm if lone else Vector3.RIGHT.rotated(Vector3.UP, TAU * k / maxi(1, left) + _clock * SPIN)
 		var want := out * SIDE_R
 		var stance := Basis.looking_at(out, Vector3.UP)
 		if cover == MindGuard.TOP and not lone:
@@ -245,6 +243,11 @@ func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> voi
 	_from_behind.rotation.y = atan2(-facing.z, facing.x)
 	_step_flying(delta)
 	_step_down(delta)
+
+
+# Where the last glove is, seen from the machine.
+func lone_at() -> Vector3:
+	return _hands[0].position if not _hands.is_empty() else Vector3.ZERO
 
 
 # The arrow that lies behind the last glove and points at the open side.
@@ -290,8 +293,7 @@ func _fall(glove: Node3D, from: Vector3, at: Vector3, seconds: float) -> void:
 
 
 static func _unsign(glove: Node3D) -> void:
-	for part in ["mind_glove_stop", "mind_glove_bar"]:
-		(glove.get_node(part) as Node3D).visible = false
+	(glove.get_node("StopSign") as Node3D).visible = false
 
 
 # It comes down palm first, stands on the floor for a moment and falls over.
@@ -354,21 +356,56 @@ func held_out() -> Node3D:
 	return _offer
 
 
-# It comes to `at` with its fingers to the ball, and stays where it is once it has been there a moment.
-func offer(delta: float, at: Vector3, ball: Vector3) -> void:
-	_offered += delta
-	if _offer == null or _offered > OFFER_FOLLOWS:
+# It comes to `at` with its fingers to the ball, and stays there once it has been there a moment. Where its place comes
+# near the line from the player's `eye` to the ball it rises over that line, so it never hides the ball. One that lay
+# behind the ball comes down out of the sky.
+func offer(delta: float, at: Vector3, ball: Vector3, eye: Vector3) -> void:
+	if _offer == null:
 		return
-	var ease := 1.0 - exp(-OFFER_SETTLE * delta)
-	var to := Vector3(ball.x - at.x, 0.0, ball.z - at.z)
-	_offer.global_position = _offer.global_position.lerp(at + Vector3.UP * OFFER_UP, ease)
-	if to.length() > 0.5:
-		_offer.global_basis = Basis(_offer.global_basis.get_rotation_quaternion().slerp(Basis.looking_at(Vector3.UP, to.normalized()).get_rotation_quaternion(), ease))
+	if _offered == 0.0:
+		var behind := (_offer.global_position - ball).dot(ball - eye) < 0.0
+		_offer_place = at + Vector3.UP * DROP_FROM if behind else _offer.global_position
+	_offered += delta
+	if _offered <= OFFER_FOLLOWS:
+		var ease := 1.0 - exp(-OFFER_SETTLE * delta)
+		_offer_place = _offer_place.lerp(at + Vector3.UP * OFFER_UP, ease)
+		var to := Vector3(ball.x - at.x, 0.0, ball.z - at.z)
+		if to.length() > 0.5:
+			_offer.global_basis = Basis(_offer.global_basis.get_rotation_quaternion().slerp(Basis.looking_at(Vector3.UP, to.normalized()).get_rotation_quaternion(), ease))
+	_offer.global_position = _over_the_sight(_offer_place, eye, ball)
 
 
-# A blow that met the gloves: they light and hold.
-func clang() -> void:
-	_glow = GLOW_SECONDS
+static func _over_the_sight(at: Vector3, eye: Vector3, ball: Vector3) -> Vector3:
+	var flat := Vector3(1.0, 0.0, 1.0)
+	var line := (ball - eye) * flat
+	var along := clampf(((at - eye) * flat).dot(line) / maxf(line.length_squared(), 0.01), 0.0, 1.0)
+	var near := eye.lerp(ball, along)
+	var close := 1.0 - smoothstep(OFFER_BESIDE.x, OFFER_BESIDE.y, ((at - near) * flat).length())
+	return at + Vector3.UP * maxf(0.0, near.y + OFFER_OVER - at.y) * close
+
+
+# A blow from `ball` that did not count. The glove it met flashes its sign and gives way a little. Where none stands, or
+# the one there is away to strike, the sign shows on the tower over the ball.
+func refuse(ball: Vector3) -> StopSign:
+	var at := ball - global_position
+	var best: Node3D = null
+	for hand in _hands:
+		if hand.visible and hand != _striker and hand.position.distance_to(at) < REFUSES_R \
+				and (best == null or hand.position.distance_to(at) < best.position.distance_to(at)):
+			best = hand
+	if best != null:
+		best.position -= best.position.slide(Vector3.UP).normalized() * GIVES_WAY
+		var stop: StopSign = best.get_node("StopSign")
+		stop.refuse()
+		return stop
+	var out := at.slide(Vector3.UP)
+	out = out.normalized() if out.length() > 0.1 else Vector3.FORWARD
+	_shut.transform = Transform3D(Basis.looking_at(out, Vector3.UP).scaled(Vector3.ONE * SHUT_SCALE),
+		out * SHUT_OUT + Vector3.UP * clampf(at.y + SHUT_OVER, SHUT_UP.x, SHUT_UP.y))
+	_shut.visible = true
+	_shut_left = SHUT_SECONDS
+	_shut.refuse()
+	return _shut
 
 
 # The glove nearest the blow leaves for good.

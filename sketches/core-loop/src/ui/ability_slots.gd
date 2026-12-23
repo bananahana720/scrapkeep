@@ -35,6 +35,9 @@ func slots(game, arriving: Texture2D = null) -> Array:
 	var tree = game.player.get("tree")
 	if tree is UpgradeTree:
 		_fit_marks(tree, by_slot, arriving)
+	var kit = game.player.get("kit")
+	if by_slot.has(AbilityState.SMASH) and kit != null and kit.hooked and not kit.on_body:
+		by_slot[AbilityState.SMASH]["hold"] = 1.0 if kit.winching else 0.0
 	var out := []
 	for name in AbilityState.BAR + AbilityState.CHIPS:
 		if by_slot.has(name):

@@ -42,6 +42,9 @@ static var _box: BoxMesh
 static var _drum: CylinderMesh
 static var _material: ShaderMaterial
 
+# What `_shape` works out, for a second light on the same zone to take over.
+const SHAPE_PARAMETERS := [&"middle", &"floor_near", &"floor_far", &"origin", &"extent", &"slope", &"ceiling"]
+
 var _key := []
 var _reach := Reach.new()
 # Lowest and highest metres from the tilted ground plane that take the light.
@@ -92,12 +95,20 @@ static func standing(marks: Array) -> Array:
 	return marks.filter(func(m: Dictionary) -> bool: return m["role"] in STANDING_ROLES)
 
 
+# The floor is walked once for a mark: its owner, which asks whom the blow hits, hands its own here.
+func share_floor(reach: Reach) -> void:
+	_reach = reach
+
+
 # The blow has landed: the whole zone is lit for the frame it hits and is gone OUT_S later.
-static func strike(parent: Node, d: Dictionary, ground := Callable()) -> Node3D:
+# `warned` is the light that warned of it, already fitted to the ground.
+static func strike(parent: Node, d: Dictionary, ground := Callable(), warned: MeshInstance3D = null) -> Node3D:
 	var light: MeshInstance3D = load("res://src/combat/ground_light.gd").new()
 	light._out = 0.0
 	light.strength = FlashGuard.info(1.0)
 	parent.add_child(light)
+	if warned != null:
+		light._take_shape(warned)
 	var full := d.duplicate()
 	full["live"] = true
 	light.show_zone(full, ground)
@@ -196,6 +207,17 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 			else:
 				bits.y |= 1 << (i - 24)
 	set_instance_shader_parameter("open_bits", bits)
+
+
+func _take_shape(other: MeshInstance3D) -> void:
+	_key = other._key
+	_reach = other._reach
+	_span = other._span
+	_lit = other._lit
+	mesh = other.mesh
+	transform = other.transform
+	for parameter: StringName in SHAPE_PARAMETERS:
+		set_instance_shader_parameter(parameter, other.get_instance_shader_parameter(parameter))
 
 
 # The volume the shader runs in: hugging the zone's outline, tilted with the ground under it.

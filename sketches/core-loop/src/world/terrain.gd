@@ -3,6 +3,7 @@ extends RefCounted
 const EventGround := preload("res://src/world/events/event_ground.gd")
 
 const Palette := preload("res://src/core/palette.gd")
+const StageReaper := preload("res://src/core/stage_reaper.gd")
 const PylonBite := preload("res://src/world/pylon_bite.gd")
 const Spillway := preload("res://src/world/map_spillway.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
@@ -62,7 +63,10 @@ class StageRoot extends Node3D:
 		if value == parked:
 			return
 		parked = value
-		visible = not parked
+		if parked:
+			StageReaper.let_go_of_lamps(self, hide)
+		else:
+			show()
 		position = Vector3.DOWN * PARK_DEPTH if parked else Vector3.ZERO
 		if is_inside_tree():
 			watch_additions(parked)
@@ -292,6 +296,23 @@ func prepare(index: int) -> void:
 	if not _is_park[i] or _roots[i] != null or _parent == null:
 		return
 	_build_park_stage(i, worker_builds())
+
+
+# A run is over and only its last picture still stands. The first park is built behind it, in the place of
+# the park that would have come next.
+func prepare_new_run() -> void:
+	if not _is_park[0] or _roots[0] != null or _parent == null or not worker_builds():
+		return
+	for i in _roots.size():
+		if _roots[i] != null and _is_park[i] and i != stage - 1:
+			_free_stage(i)
+	prepare(1)
+	_grounds[0].build_while_held()
+
+
+# On its way in the background. Whoever enters it now waits for the rest with the game frozen.
+func under_way(index: int) -> bool:
+	return _roots[_index(index)] != null and not is_ready(index)
 
 
 static func worker_builds() -> bool:
@@ -533,7 +554,8 @@ class Reaper extends Node:
 			root.park(true)
 			if root.is_inside_tree():
 				root.watch_additions(false)
-		root.visible = false
+		if root.visible:
+			StageReaper.let_go_of_lamps(root, root.hide)
 		root.process_mode = Node.PROCESS_MODE_DISABLED
 		var reaper := Reaper.new()
 		reaper.name = "Reaper"
@@ -1018,10 +1040,16 @@ func rolled(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> v
 		_safe.roll(delta, ball, velocity, on_floor)
 
 
+# Whether the ball has been for a while where no way leads back into the park.
+func strayed() -> bool:
+	return _safe != null and _safe.strayed()
+
+
 # Where a ball that fell out goes, and how it moves there. In a park that is ground it stood on.
 func way_back(ball: Vector3, velocity: Vector3) -> Dictionary:
 	if _safe_ground() == null:
 		return {"at": rescue_point(ball), "velocity": Vector3(velocity.x, 0.0, velocity.z)}
+	_safe.came_back()
 	var at: Vector2 = _safe.place()
 	return {"at": drop_point(at.x, at.y), "velocity": _safe.velocity()}
 

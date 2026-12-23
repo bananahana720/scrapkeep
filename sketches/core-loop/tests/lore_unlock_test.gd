@@ -206,6 +206,10 @@ func _check_hud() -> void:
 	await process_frame
 	_t.check("an unlock note never comes up over play", not hud.lore_pulse_visible())
 	game.flow.end_run_summary(false)
+	for i in 90:
+		await process_frame
+	_t.check("no pulse offers the key that opens the ended run's page", game.notes_blocked() and not hud.lore_pulse_visible())
+	game.flow.show_title()
 	await _pulse_up(game)
 	_t.check("the pulse shows once the run is over", hud.lore_pulse_visible())
 	hud._process(1.5)
