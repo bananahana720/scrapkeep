@@ -18,7 +18,7 @@ const T := preload("res://tests/support/t.gd")
 # starting card, picks up the first half, then takes everything the first park can deal: a rack hung
 # before the pickup, one hung after it and every kind of roll. The run must reach the second park with
 # the hole open and the pair asleep. No half hangs on a rack by chance. Once the guard is met the
-# missing half takes the first part hook that still sells, or the place of a part of the same shape,
+# missing half takes the first part hook that still sells,
 # on one rack of the park; a rack sold out stays so, the last hook keeps its repair or cell, Continue
 # hangs it again, and when the pair closes the part it stood in for comes back. A rack changes only
 # while the ball is far off, and never a piece that still swings. The gift may offer a first half and
@@ -72,7 +72,6 @@ func _physics_process(_delta: float) -> bool:
 	_arrives_with_a_hole()
 	_guard_met()
 	_rack_follows()
-	_twin_makes_room()
 	_rack_continues()
 	_two_racks()
 	_gift()
@@ -87,6 +86,8 @@ func _table() -> void:
 		var pair := Hunts.halves(pair_id)
 		_t.check("%s is two known parts only its own pair wakes" % pair_id, pair[0] != pair[1] and Synergies.pair_only(pair_id)
 			and pair.all(func(id): return Parts.has(id) and Hunts.pair_of(id) == pair_id), "%s" % [pair])
+		var twins: Array = Parts.ids().filter(func(id): return pair.any(func(half): return id != half and _build.racks.alike(id, half)))
+		_t.eq("no other part looks like a half of %s on a rack" % pair_id, twins, [])
 		for def in ClassDef.all():
 			_t.check("%s starting card holds no half of %s" % [def.id, pair_id],
 				not StartPicks.ids_for(def.id).any(func(id): return id in pair), "%s" % [StartPicks.ids_for(def.id)])
@@ -281,20 +282,6 @@ func _rack_follows() -> void:
 	_run.meet_guard(PAIR)
 	_far(rack)
 	_t.eq("a rack sold out stays sold out, and its last hook as it was", _rows(rack), before)
-
-
-# Two pieces of one shape cannot be told apart from the road.
-func _twin_makes_room() -> void:
-	var rack = _rack_with_a_hole(13)
-	var twins: Array = Parts.ids().filter(func(id): return id != _second and _build.racks.alike(id, _second))
-	if twins.is_empty():
-		_t.skip("a twin makes room", "no other part has the shape of %s" % _second)
-		return
-	rack.hooks[1].row["id"] = twins[0]
-	var first: String = rack.hooks[0].row["id"]
-	_run.meet_guard(PAIR)
-	_far(rack)
-	_t.eq("the half hangs in its twin's place", _ids(rack).slice(0, 2), [first, _second])
 
 
 func _rack_continues() -> void:

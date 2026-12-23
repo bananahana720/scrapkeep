@@ -412,11 +412,8 @@ func _follow_hunts(rack: Rack) -> void:
 		var free := selling.filter(func(hook: Hook) -> bool: return not hook.row.has("instead_of"))
 		if free.is_empty() or _sells(id):
 			continue
-		# In a twin's place rather than beside it.
-		var twins := free.filter(func(hook: Hook) -> bool: return alike(hook.row["id"], id))
-		var place: Hook = free[0] if twins.is_empty() else twins[0]
-		if _hangs_still(place):
-			_redress(place, _ware(id).merged({"instead_of": place.row}))
+		if _hangs_still(free[0]):
+			_redress(free[0], _ware(id).merged({"instead_of": free[0].row}))
 
 
 func _sells(id: String) -> bool:
