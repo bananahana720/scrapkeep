@@ -26,7 +26,7 @@ const FACTIONS := {
 }
 
 const WARDEN_FAMILIES := [REACTOR, SWARM, MIND]
-const WARDEN_NAMES := {REACTOR: {"": "Reactor Warden", "meltdown": "Meltdown Warden"}, SWARM: {"": "Hive Warden", "brood": "Brood Warden"}, MIND: {"": "Mind Warden", "choir": "Crown Warden"}}
+const WARDEN_NAMES := {REACTOR: {"": "Reactor Warden", "meltdown": "Meltdown Warden"}, SWARM: {"": "Hive Warden", "brood": "Lamp Warden"}, MIND: {"": "Mind Warden", "choir": "Crown Warden"}}
 
 const T_INSTANT := Threat.Type.INSTANT
 const T_WAVE := Threat.Type.WAVE

@@ -263,6 +263,8 @@ var _speed: Control
 var _plate: Control
 var _plate_floor := Vector2.ZERO
 var boss_plate: Control
+# What the Warden's fight says of the bar, as last seated.
+var _plate_claim := ""
 var _engaged := false
 var _struggle := Objectives.Struggle.new()
 var _done := Objectives.Done.new()
@@ -1208,13 +1210,15 @@ func _begin_engagement(engaged: bool) -> void:
 
 
 func _seat_boss_plate() -> void:
-	var warden = game.flow.warden if _engaged else _brindle_hull()
+	_plate_claim = _warden_claim()
+	var claimed := _plate_claim == "warden"
+	var warden = game.flow.warden if _engaged or claimed else _brindle_hull()
 	var posture: bool = is_instance_valid(warden) and warden.has_method("fight") and warden.fight() == "posture"
 	var body = warden if posture else game.world.rogue
-	if is_instance_valid(body):
+	if is_instance_valid(body) and _plate_claim != "wait":
 		if boss_plate == null:
 			boss_plate = BossPlate.new()
-		boss_plate.bind(body, _arena_phases() if posture and not _engaged else null)
+		boss_plate.bind(body, _arena_phases() if posture and not _engaged and not claimed else null)
 		mount_plate(boss_plate)
 	elif boss_plate != null:
 		if _plate == boss_plate:
@@ -1222,6 +1226,11 @@ func _seat_boss_plate() -> void:
 		boss_plate.unbind()
 		boss_plate.queue_free()
 		boss_plate = null
+
+
+func _warden_claim() -> String:
+	var warden = game.flow.warden
+	return String(warden.plate_claim()) if is_instance_valid(warden) and warden.has_method("plate_claim") else ""
 
 
 func _on_rogue_changed() -> void:
@@ -2282,6 +2291,8 @@ func _process(delta: float) -> void:
 	var pf := Engine.get_physics_frames()
 	var phys_ticks := pf - _hud_last_pframe if _hud_last_pframe >= 0 else 1
 	var ran_phys := phys_ticks != 0
+	if ran_phys and _warden_claim() != _plate_claim:
+		_seat_boss_plate()
 	_hud_last_pframe = pf
 	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
 	var flow = game.flow

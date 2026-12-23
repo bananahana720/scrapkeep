@@ -71,6 +71,15 @@ func keys_basis(view: Basis, ball: Vector3, held: bool, grounded: bool, delta: f
 	return view if caisson == null else caisson.keys_basis(view, ball, held, grounded, delta)
 
 
+func plate_claim() -> String:
+	return "" if caisson == null else caisson.plate_claim()
+
+
+# The death screen's own tip for this fight.
+func tip_row() -> String:
+	return "" if caisson == null else "warden_caisson"
+
+
 func machine_runs() -> bool:
 	return pit != null or caisson != null
 

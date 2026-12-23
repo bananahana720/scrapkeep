@@ -9,12 +9,16 @@ extends SceneTree
 # Turned keys give the camera's frame back: at once when let go, over a moment on landing or on a
 # view turned after the throw. With no Warden, and with one that does not read keys, the frame is
 # the camera's exactly.
+# And the way in is kept clear: a guard standing in a lit mouth walks off, and stays off.
+# Plant: left where it stands, it does not.
+# No bar is up before the first lamps; then it is the Lamp Warden's, whose death has its own tip.
 const T := preload("res://tests/support/t.gd")
 const Fight := preload("res://src/combat/caisson_fight.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const DeathTips := preload("res://src/core/death_tips.gd")
 
 const ENTRIES := [14.0, 20.0, 28.0]
 # Name, held keys (x right, y onwards), view off the mouth's line, a dash after the way out, judged.
@@ -79,11 +83,18 @@ func _run() -> void:
 		await physics_frame
 	fight = warden.mount_driver.caisson
 	if t.check("the park uses the caisson", fight != null):
+		await _bar()
 		for hz in [60, 90, 120]:
 			Engine.physics_ticks_per_second = hz
 			_give_back(hz)
 		Engine.physics_ticks_per_second = rate
 		await _stick()
+		var clear := await _mouth_guards(0)
+		t.check("guards in a lit mouth walk off and stay off", clear >= Fight.CLEAR_MOUTH - 0.5, "nearest %.1f m" % clear)
+		fight.clears_mouths = false
+		var planted_near := await _mouth_guards(0)
+		t.check("plant: left to themselves they do not", planted_near < Fight.CLEAR_MOUTH - 0.5, "nearest %.1f m" % planted_near)
+		fight.clears_mouths = true
 		for mouth in fight.ways.size():
 			for style: Array in STYLES:
 				var hits := 0
@@ -218,6 +229,55 @@ func _stick() -> void:
 	t.check("a stick at rest inside its dead zone is let go", move[-0.12] == Vector2.ZERO, str(move[-0.12]))
 	_off(air, false, false, 0.01)
 	player.source = scripted
+
+
+func _bar() -> void:
+	player.reset_to(fight.centre + Vector3(0, 2, -14), Vector3.ZERO)
+	for i in 30:
+		await physics_frame
+	var plate = game.hud.boss_plate
+	t.check("no bar before the first lamps", plate == null or not plate.active(),
+		"" if plate == null else plate.plate_name())
+	fight.lit = 0
+	for i in 30:
+		await physics_frame
+	plate = game.hud.boss_plate
+	t.eq("with the lamps the bar is the Lamp Warden's", "" if plate == null else plate.plate_name(), "Lamp Warden")
+	var marks: Array = fight.targets(warden)
+	t.check("the marks on the tubes read the same", not marks.is_empty() and marks.all(func(m): return m["what"] == "tube"),
+		str(marks))
+	t.eq("a death in this fight says how he opens", DeathTips.line("swarm_remnant", "", {}, warden.tip_row()),
+		"He only opens when you come flying out of the lit tube.")
+	fight.lit = -1
+
+
+# A lamp guard and a rack set down in a lit mouth, the ball waiting in front of it. After four
+# seconds to walk, how near the mouth the nearest of them comes in two more.
+func _mouth_guards(i: int) -> float:
+	var hz := Engine.physics_ticks_per_second
+	player.source.hold.move = Vector2.ZERO
+	fight.lose(4)
+	var lip: Vector3 = fight.mouth(i)
+	var ball: Vector3 = lip - fight.ways[i].first.z * 9.0
+	ball.y = game.ctx.terrain.drop_point(ball.x, ball.z, Tuning.RADIUS + 0.1).y
+	player.reset_to(ball, Vector3.ZERO)
+	var at: Vector3 = lip + fight.ways[i].first.x * 2.0
+	var lamp = warden.fleet.spawn_guard(at, at + Vector3.UP, "lamp_swarm")
+	var rack = warden.fleet.spawn_guard(at, at + Vector3.UP)
+	var nearest := INF
+	for tick in 6 * hz:
+		fight.lit = i
+		game.run.hp = 100000.0
+		await physics_frame
+		if tick < 4 * hz:
+			continue
+		for foe: Node3D in lamp.alive() + rack.alive():
+			nearest = minf(nearest, Vector2(foe.global_position.x - lip.x, foe.global_position.z - lip.z).length())
+	t.check("there were guards to move", not lamp.alive().is_empty() and not rack.alive().is_empty())
+	for foe in lamp.alive() + rack.alive():
+		foe.withdraw()
+	fight.lit = -1
+	return nearest
 
 
 # The Warden whole again, the ball at rest on the floor with no key held, then in the mouth.

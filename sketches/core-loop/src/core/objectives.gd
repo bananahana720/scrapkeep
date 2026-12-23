@@ -88,8 +88,6 @@ const TAGS := {
 	"core": "CORE",
 	"plate": "RAM",
 	"tube": "RIDE",
-	"short": "SHORT",
-	"high": "HIGH",
 	"skip": "SLAM",
 	"ram": "RAM",
 	"prop": "KNOCK OUT",

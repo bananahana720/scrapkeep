@@ -128,10 +128,10 @@ const ROWS := {
 		]},
 	"brood_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2, "mounting": "sinkhole",
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "accent": "ANCIENT", "card": ["BROOD WARDEN"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "accent": "ANCIENT", "card": ["LAMP WARDEN"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["BROOD WARDEN"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["LAMP WARDEN"]},
 		]},
 	"kest_freed": {"priority": 2, "pilot": "kest", "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
 		"full": [

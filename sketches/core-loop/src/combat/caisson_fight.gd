@@ -22,6 +22,11 @@ const LONG := 2
 const TOUCH := 7.5
 const WINDOW := 4.5
 const STEP_SPEED := 28.0
+# No guard stands this near a lit mouth, at about its height.
+const CLEAR_MOUTH := 15.0
+const CLEAR_RISE := 6.0
+# A guard rack's own post and spread reach this much past its middle.
+const RACK_REACH := 8.0
 # How long before the way out the Warden is asked for: the first moment it can be in the picture.
 const EXIT_CUE := 0.3
 # How level the bore must run again before the held keys turn with it, so they do not swing about
@@ -52,11 +57,14 @@ var _next_mark := 6.0
 var _nest := 0.0
 var _brood
 var _called := false
+var _lamped := false
 var _inside := false
 var _meet := Vector3.ZERO
 var _last := Vector3.INF
 # False is the keys as they were before the tubes turned them: the ride proof's planted fault.
 var turns_keys := true
+# False leaves guards where they stand: the same proof's plant for the mouths.
+var clears_mouths := true
 var _keys_way := -1
 var _keys_turn := 0.0
 var _keys_thrown := Vector3.ZERO
@@ -175,13 +183,22 @@ func approach(i: int, ball: Vector3) -> Vector3:
 	return lip - axis * 16.0 * outside * smoothstep(-11.0, 0.0, depth)
 
 
+# Whose bar is up: nobody's concern far off, no bar at all until the first lamps, then the
+# Warden's own.
+func plate_claim() -> String:
+	if not _called:
+		return ""
+	return "warden" if _lamped else "wait"
+
+
 func targets(warden) -> Array:
 	match job():
 		"knock_caisson": return [{"what": "plate", "at": centre + Vector3.UP}]
 		"ride_tube":
-			var choices := [{"what": "short" if alternate >= 0 else "tube", "at": approach(lit, warden.target.shown_position())}]
+			# The lamps alone tell the tubes apart: the marks read the same.
+			var choices := [{"what": "tube", "at": approach(lit, warden.target.shown_position())}]
 			if alternate >= 0:
-				choices.append({"what": "high", "at": approach(alternate, warden.target.shown_position())})
+				choices.append({"what": "tube", "at": approach(alternate, warden.target.shown_position())})
 			return choices
 		"ram_warden": return [{"what": "ram", "at": warden.global_position}]
 	return []
@@ -216,6 +233,7 @@ func step(warden, delta: float) -> void:
 		if not _called:
 			return
 	_clear_bank()
+	_clear_mouths(delta)
 	rig.clear_view(warden, ball)
 	_age += delta
 	rig.drop(delta, warden, _brood)
@@ -223,6 +241,7 @@ func step(warden, delta: float) -> void:
 	_last = ball
 	if riding < 0 and flying < 0:
 		_floor(warden, ball, speed, delta)
+	_lamped = _lamped or lit >= 0
 	rig.pose(delta, lit, _age, alternate)
 	rig.beckon(wants_knock())
 	if not warden.staggered():
@@ -274,7 +293,8 @@ func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 		_mark(warden, ball)
 	if _left > 1 and speed < 7.0:
 		_nest += delta
-		if _nest >= 1.5 and (_brood == null or _brood.alive().is_empty()):
+		if _nest >= 1.5 and (_brood == null or _brood.alive().is_empty()) \
+				and not _lit_mouth_near(ball, CLEAR_MOUTH + RACK_REACH).is_finite():
 			_brood = warden.fleet.spawn_guard(ball, ball + Vector3.BACK * 6.0)
 			_nest = 0.0
 	else:
@@ -338,9 +358,9 @@ func _answer(warden, ball: Vector3) -> void:
 		return
 	if _left in [2, 3]:
 		alternate = LONG
-		var home: Vector3 = mouth(lit) + ways[lit].first.z * 9.0 - Vector3.UP * 6.0
+		var home := _guard_post(warden.terrain, lit)
 		if _brood == null or _brood.alive().is_empty():
-			_brood = warden.fleet.spawn_guard(home, home - ways[lit].first.z * 9.0)
+			_brood = warden.fleet.spawn_guard(home, home)
 		else:
 			_brood.home = home
 	_knock(warden, lit)
@@ -418,6 +438,56 @@ static func landing(origin: Vector3, at: Vector3, velocity: Vector3, bottom: boo
 	var stride := (here + velocity * hi) * Vector3(1, 0, 1)
 	stride = stride.limit_length(reach)
 	return origin + stride + Vector3.UP * (height + stride.length_squared() * curve)
+
+
+# Off to the pit side of a mouth, clear of the way in and of the mouth itself.
+func _guard_post(terrain, i: int) -> Vector3:
+	var lip := mouth(i)
+	var side: Vector3 = ways[i].first.x
+	if side.dot(centre - lip) < 0.0:
+		side = -side
+	var at := lip + side * (CLEAR_MOUTH + RACK_REACH + 2.0)
+	return terrain.drop_point(at.x, at.z, 1.4)
+
+
+# The lit mouth nearest `at` within `reach` of it, or Vector3.INF.
+func _lit_mouth_near(at: Vector3, reach: float) -> Vector3:
+	var found := Vector3.INF
+	for i: int in [lit, alternate]:
+		if i < 0:
+			continue
+		var lip := mouth(i)
+		var flat := Vector2(at.x - lip.x, at.z - lip.z).length()
+		if flat < reach and absf(at.y - lip.y) < CLEAR_RISE:
+			reach = flat
+			found = lip
+	return found
+
+
+# Whoever stands by a lit mouth walks off and nobody walks in. A rack is moved whole, and may not
+# dive from there; a machine that cannot walk is taken away.
+func _clear_mouths(delta: float) -> void:
+	var moved := []
+	for foe in rig.get_tree().get_nodes_in_group("enemy"):
+		if not foe is Enemy or not Enemy.is_ordinary_kind(foe.kind) or foe.is_dead():
+			continue
+		var at: Vector3 = foe.global_position
+		var lip := _lit_mouth_near(at, CLEAR_MOUTH + 1.0) if clears_mouths else Vector3.INF
+		foe.keep_off(lip, CLEAR_MOUTH)
+		if not lip.is_finite():
+			continue
+		var rack = foe.get("swarm")
+		if rack != null:
+			if rack in moved:
+				continue
+			moved.append(rack)
+			rack.end_dive()
+			var away := ((at - lip) * Vector3(1, 0, 1)).normalized() * Enemy.WALK_OFF * delta
+			rack.centre += away
+			if rack.home is Vector3:
+				rack.home += away
+		elif foe.get("walk_speed") != null and foe.walk_speed <= 0.0:
+			foe.withdraw()
 
 
 # Keep the first two guards in scene order, excluding machines that
