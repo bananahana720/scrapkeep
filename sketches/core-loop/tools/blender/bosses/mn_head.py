@@ -161,23 +161,24 @@ def build_head():
     })
 
     # Three cumulative phase-break clips (1.00 s = 30f each, tearing 2-3 lamp arms loose per phase!)
-    # Each tuple: (arm_idx_0_based, (rx_deg_droop, ry_deg_hang, rz_deg_twist))
+    # Fallen arms swing OUTWARD sideways (+/-98..132 deg) and droop BACKWARD (-16..-24 deg around X toward -Z)
+    # so the open chest & green weak lamp stay 100% CLEAR from front AND 45 deg left/right!
     broken_p2 = {
-        0: (14.0, -148.0, 12.0),   # Arm_1 outer left hangs straight down askew
-        8: (16.0,  144.0, -10.0),  # Arm_9 outer right hangs down askew
-        3: (10.0,  -46.0, 6.0),    # Arm_4 tilts loose beside center
+        0: (-16.0, -124.0,  8.0),  # Arm_1 outer left swings wide out & back
+        8: (-16.0,  124.0, -8.0),  # Arm_9 outer right swings wide out & back
+        3: (-20.0, -110.0,  6.0),  # Arm_4 swings out left behind dial
     }
     broken_p3 = dict(broken_p2)
     broken_p3.update({
-        1: (18.0, -162.0, -8.0),   # Arm_2 drops loose
-        7: (15.0,  160.0, 9.0),    # Arm_8 drops loose
-        5: (12.0,   52.0, -7.0),   # Arm_6 kicks sideways askew
+        1: (-22.0, -114.0, -6.0),  # Arm_2 drops out left
+        7: (-22.0,  114.0,  6.0),  # Arm_8 drops out right
+        5: (-18.0,  108.0, -6.0),  # Arm_6 swings out right behind dial
     })
     broken_p4 = dict(broken_p3)
     broken_p4.update({
-        2: (16.0, -132.0, 14.0),   # Arm_3 hangs askew
-        6: (14.0,  134.0, -12.0),  # Arm_7 hangs askew
-        4: (10.0,  -22.0, 8.0),    # Arm_5 top lamp canted broken
+        2: (-24.0,  -98.0,  9.0),  # Arm_3 splayed wide left
+        6: (-24.0,   98.0, -9.0),  # Arm_7 splayed wide right
+        4: (-16.0,  -24.0,  8.0),  # Arm_5 top lamp canted crooked
     })
 
     for cname, prev_map, next_map in (
@@ -200,7 +201,8 @@ def build_head():
                 d[arm] = [(0, None, r0), (15, None, (r0[0], r0[1] + 0.0004, r0[2])), (30, None, r1)]
         _make_head_clip(cname, d)
 
-    # final_quiet (2.00 s = 60f): Hour & Minute fall straight down to 6:00 (180 deg) + all 9 arms hang limp!
+    # final_quiet (2.00 s = 60f): Hour & Minute fall straight down to 6:00 (180 deg) + all 9 arms slump
+    # OUTWARD to both sides (100..136 deg, pitched -18 deg back) leaving chest clear from front & 45 deg!
     dq = {
         hour_obj: [
             (0, None, (0.0, 0.0, 0.0)),
@@ -215,12 +217,12 @@ def build_head():
             (60, None, (0.0, math.radians(-180.0), 0.0)),
         ],
     }
+    quiet_targets = [-136.0, -124.0, -112.0, -100.0, 128.0, 100.0, 112.0, 124.0, 136.0]
     for i, arm in enumerate(arms):
         p_deg = broken_p4.get(i)
         r0 = tuple(math.radians(v) for v in p_deg) if p_deg else (0.0, rest_angs[i], 0.0)
-        # Every arm droops down into a heavy limp arc around 155..205 deg!
-        tgt_y = math.radians(-168.0 + i * 4.5 if i < 4 else (168.0 - (8 - i) * 4.5 if i > 4 else 178.0))
-        dq[arm] = [(0, None, r0), (45, None, (math.radians(12.0), tgt_y, 0.0)), (60, None, (math.radians(10.0), tgt_y, 0.0))]
+        tgt_y = math.radians(quiet_targets[i])
+        dq[arm] = [(0, None, r0), (45, None, (math.radians(-20.0), tgt_y, 0.0)), (60, None, (math.radians(-18.0), tgt_y, 0.0))]
     _make_head_clip("final_quiet", dq)
 
     C.export_glb("mn_head.glb", export_anims=True)

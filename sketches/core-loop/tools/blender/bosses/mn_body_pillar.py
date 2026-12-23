@@ -129,11 +129,13 @@ def build_body():
             px = 1.32 - (5 - idx) * 0.44
             cx_local = -slat_w * 0.5
         bm_sh = bmesh.new()
-        C.add_box(bm_sh, (cx_local, 0.0, 0.0), (slat_w - 0.02, 0.09, slat_h), bevel=0.015)
+        # Slightly wider overlapped slats (staggered Y by 0.015 on odd/even) so ZERO gaps/white flashes leak when shut!
+        C.add_box(bm_sh, (cx_local, 0.0, 0.0), (slat_w + 0.04, 0.09, slat_h), bevel=0.015)
         # Single-material hinge barrels (saves 6 draws + keeps mn_body under 9,000 tris!)
-        C.add_box(bm_sh, (0.0, 0.0, slat_h * 0.32), (0.08, 0.11, 0.22))
-        C.add_box(bm_sh, (0.0, 0.0, -slat_h * 0.32), (0.08, 0.11, 0.22))
-        sh_obj = C.make_obj(f"Shutter{idx}", bm_sh, "mn_iron", parent=counter, loc=(px, -2.74, 3.74))
+        C.add_box(bm_sh, (0.0, 0.0, slat_h * 0.32), (0.06, 0.11, 0.22))
+        C.add_box(bm_sh, (0.0, 0.0, -slat_h * 0.32), (0.06, 0.11, 0.22))
+        y_stagger = -2.74 - (0.02 if (idx % 2 == 1) else 0.0)
+        sh_obj = C.make_obj(f"Shutter{idx}", bm_sh, "mn_iron", parent=counter, loc=(px, y_stagger, 3.74))
         shutters.append((sh_obj, left))
 
     # Roof ring (z=5.45..6.36, 6.5 across => R=3.25)

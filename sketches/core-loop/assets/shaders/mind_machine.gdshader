@@ -95,18 +95,15 @@ void fragment() {
 		n_map = skin.rgb;
 		n_depth = 0.14;
 	} else if (slot_mode == 2) {
-		// Smooth chalky cream vitreous enamel (sRGB ~220,210,188), tiny dark-iron chips only at sharpest edges (zero streaks, zero red rust flood!).
-		vec4 rust = texture(mind_ah, vec3(UV * 1.8, 2.0));
-		vec4 nr = texture(mind_nr, vec3(UV * 1.1, 1.0));
-		vec3 cream = vec3(0.70, 0.64, 0.52) * tint.rgb;
-		float chip = smoothstep(0.88, 0.92, edge * (0.45 + 0.72 * rust.a));
-		float ring = smoothstep(0.82, 0.88, edge * (0.45 + 0.72 * rust.a)) * (1.0 - chip);
-		albedo = mix(cream, vec3(0.09, 0.095, 0.105), ring * 0.55);
-		albedo = mix(albedo, vec3(0.095, 0.10, 0.112), chip * 0.85);
-		rough = mix(0.24, 0.68, chip);
-		metal = mix(0.04, 0.56, chip);
+		// Smooth calm chalky cream vitreous enamel (sRGB ~222,213,192); zero blocky bricks or hash squares!
+		vec4 nr = texture(mind_nr, vec3(UV * 0.55, 1.0));
+		float gentle = clamp((nr.a - 0.5) * 0.05, -0.025, 0.025);
+		albedo = vec3(0.73, 0.67, 0.56) * tint.rgb * (1.0 + gentle);
+		rough = clamp(0.28 + gentle * 2.0, 0.22, 0.36);
+		metal = 0.04;
+		ao = 1.0;
 		n_map = nr.rgb;
-		n_depth = mix(0.015, 0.24, chip);
+		n_depth = 0.012;
 	} else if (slot_mode == 3) {
 		// Dark blued oiled iron (dial hands, clock-hand girder, mullions, shafts, chain, lamp cage).
 		vec4 plate = texture(mind_ah, vec3(UV * 1.4, 1.0));
@@ -142,23 +139,23 @@ void fragment() {
 		rough = 0.28;
 		emission = vec3(0.15, 0.13, 0.035) * dim_factor;
 	} else if (slot_mode == 7) {
-		// mn_sign_plate: weathered slate-charcoal enamel stop plate (crisp contrast vs warm brown leather, zero bright red!).
-		vec4 rust = texture(mind_ah, vec3(UV * 1.6, 2.0));
+		// mn_sign_plate: dull dark iron (#1d2224 = Palette.STEEL_PLATE), matches mind_stop_sign.gd (1cb158a27f).
 		vec4 nr = texture(mind_nr, vec3(UV * 1.4, 1.0));
-		float chip = smoothstep(0.74, 0.80, edge * 0.55 + rust.a * 0.65);
-		albedo = mix(vec3(0.125, 0.145, 0.168) * tint.rgb, vec3(0.075, 0.068, 0.062), chip * 0.85);
-		metal = mix(0.32, 0.72, chip);
-		rough = mix(0.36, 0.72, chip);
+		float chip = smoothstep(0.80, 0.88, edge * (0.75 + nr.a * 0.35));
+		albedo = mix(vec3(0.012, 0.016, 0.018) * tint.rgb, vec3(0.048, 0.056, 0.064), chip * 0.75);
+		metal = mix(0.38, 0.72, chip);
+		rough = mix(0.62, 0.44, chip);
 		n_map = nr.rgb;
-		n_depth = mix(0.14, 0.34, chip);
+		n_depth = mix(0.10, 0.22, chip);
 	} else if (slot_mode == 8) {
-		// mn_sign_bar: cream painted bar across the stop plate.
-		vec4 nr = texture(mind_nr, vec3(UV * 1.4, 1.0));
-		albedo = vec3(0.72, 0.67, 0.56);
-		metal = 0.08;
-		rough = 0.44;
+		// mn_sign_bar: pale cold steel grey (#a3b3c3 = Palette.SLATE_INK), NOT cream — matches mind_stop_sign.gd (1cb158a27f).
+		vec4 nr = texture(mind_nr, vec3(UV * 1.2, 1.0));
+		albedo = vec3(0.366, 0.451, 0.546);
+		metal = 0.28;
+		rough = 0.42;
+		emission = vec3(0.05, 0.06, 0.075);
 		n_map = nr.rgb;
-		n_depth = 0.10;
+		n_depth = 0.06;
 	} else if (slot_mode == 9) {
 		// Hall curved clock-case wall: pale ashlar blocks 1.6 x 0.8 m laid strictly along arc length, zero fanning.
 		float r = max(length(v_local.xz), 0.001);

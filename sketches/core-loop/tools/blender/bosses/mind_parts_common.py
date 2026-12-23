@@ -44,8 +44,8 @@ SLOT_LOOKS = {
     "mn_leather":    ("5a3c28", 0.04, 0.68, None),
     "mn_cuff_band":  ("3a4f5e", 0.12, 0.62, None),
     "mn_guide":      ("e6d47a", 0.65, 0.32, "d8c858"),
-    "mn_sign_plate": ("4d3d35", 0.24, 0.52, None),
-    "mn_sign_bar":   ("ddd6c5", 0.10, 0.42, None),
+    "mn_sign_plate": ("1d2224", 0.38, 0.62, None),
+    "mn_sign_bar":   ("a3b3c3", 0.28, 0.42, "6c8296"),
     "mn_glass":      ("d8e6ea", 0.10, 0.08, None),
     "mn_lamp_lit":   ("f5deb0", 0.05, 0.25, "f2c97a"),
     "mn_weak_green": ("34b858", 0.08, 0.24, "34d864"),
@@ -130,6 +130,10 @@ def make_obj(name, bm, slot_name=None, parent=None, loc=(0, 0, 0), rot=(0, 0, 0)
     mesh = bpy.data.meshes.new(name + "_mesh")
     bm.to_mesh(mesh)
     bm.free()
+    # Explicitly activate the vertex Color attribute so Blender 5.3 glTF exports real edge-wear values (not 1,1,1,1!)
+    if len(mesh.color_attributes) > 0:
+        mesh.color_attributes.active_color_index = 0
+        mesh.color_attributes.render_color_index = 0
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(obj)
     if slot_name:
@@ -292,6 +296,7 @@ def export_glb(filename, out_dir=OUT_DIR, export_anims=True):
         export_force_sampling=True,
         export_frame_range=False,
         export_attributes=True,
+        export_vertex_color="ACTIVE",
         export_texcoords=True,
         export_normals=True,
         export_materials="EXPORT",
