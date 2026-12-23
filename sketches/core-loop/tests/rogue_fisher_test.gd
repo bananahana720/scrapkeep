@@ -166,6 +166,8 @@ func _goes_ahead(hz: int) -> void:
 		var spot: Vector3 = rogue.goes_to
 		var before: float = rogue.seconds_ahead(spot) if spot.is_finite() else -INF
 		_check(rogue.in_flight() and spot.z > z and before >= 1.2, "%d Hz: a ball at %.0f m/s, at z %.0f, sends it to z %.0f, %.1f s before the ball" % [hz, speed, z, spot.z, before])
+		# The timber gate at z 100 is taller than it is: behind that nobody sees it wait.
+		_check(spot.z < 96.0, "%d Hz: it waits on the near side of the timber gate, at z %.0f" % [hz, spot.z])
 		_check(absf(spot.x - 128.0) - Tuning.RADIUS >= 8.0, "%d Hz: %.1f m beside the way of the ball's edge" % [hz, absf(spot.x - 128.0) - Tuning.RADIUS])
 		rogue.free()
 
