@@ -38,6 +38,7 @@ func _run() -> void:
 	FlashGuard.on = false
 	_check_loadout()
 	_check_casts()
+	_check_landing()
 	for hz in [60, 90, 120]:
 		_check_relay(hz)
 		_check_salvo(hz)
@@ -117,6 +118,37 @@ func _check_casts() -> void:
 	FlashGuard.on = false
 
 
+# The leap is its arc and its tip, and it tells each machine it reaches exactly once.
+func _check_landing() -> void:
+	var events := GameEvents.new()
+	var rig := Vanes.new()
+	root.add_child(rig)
+	rig.setup({"events": events})
+	rig.set_process(false)
+	var first := Node3D.new()
+	var second := Node3D.new()
+	root.add_child(first)
+	root.add_child(second)
+	first.global_position = CENTER + Vector3(-4.0, 0.0, -6.0)
+	second.global_position = CENTER + Vector3(3.0, 1.0, -8.0)
+	var reached: Array = []
+	rig.landed.connect(func(target: Node3D): reached.append(target))
+	events.active_fired.emit("magnet_sling", CENTER, 2)
+	events.enemy_struck.emit(first, "arc", 1.0)
+	events.enemy_struck.emit(second, "arc", 1.0)
+	var parts := 0.0
+	for tick in 60:
+		rig.step(1.0 / 60.0, CENTER, Basis.IDENTITY, 0.0)
+		var relay := rig.get_node_or_null("VaneRelay") as MeshInstance3D
+		if relay != null and relay.mesh != null and parts == 0.0:
+			for vertex: Vector3 in relay.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				parts = maxf(parts, vertex.z)
+	checks.check("the leap lands once on each machine, with no disc, claws or ring of its own",
+		reached == [first, second] and is_equal_approx(parts, 1.0), "%d landings, last part %.0f" % [reached.size(), parts])
+	for node in [rig, first, second, events]:
+		node.free()
+
+
 func _check_relay(hz: int) -> void:
 	var events := GameEvents.new()
 	var rig := Vanes.new()
@@ -156,28 +188,17 @@ func _check_relay(hz: int) -> void:
 			checks.check("bolt departs from firing side" + suffix, relay.visible and launch.x < CENTER.x - 1.6 and (launch + relay.get_instance_shader_parameter(&"span")).is_equal_approx(anchor))
 			first.free()
 			second.free()
-		elif tick == roundi(hz * 0.24):
-			var impact: Vector3 = relay.get_instance_shader_parameter(&"impact")
-			if plant:
-				impact.y = 1.0
-			checks.check("white contact precedes fracture" + suffix, impact.x > 0.85 and impact.y == 0.0)
 		elif tick == roundi(hz * 0.27):
 			var beat: Vector3 = relay.get_instance_shader_parameter(&"beat")
 			if plant:
 				relay.global_position = center
 			checks.check("impact holds in world space before jumping" + suffix, relay.visible and relay.global_position.is_equal_approx(launch) and beat.x == 1.0 and beat.y > 0.0)
-		elif tick == roundi(hz * 0.31):
-			var impact: Vector3 = relay.get_instance_shader_parameter(&"impact")
-			checks.check("fracture outlasts white core" + suffix, impact.x == 0.0 and impact.y > 0.5 and impact.z < 1.5)
 		elif tick == roundi(hz * 0.41):
 			var beat: Vector3 = relay.get_instance_shader_parameter(&"beat")
 			checks.check("second hop skips duplicates and keeps both contacts" + suffix, relay.visible and relay.global_position.is_equal_approx(anchor) and (relay.global_position + relay.get_instance_shader_parameter(&"span")).is_equal_approx(destination) and beat.x < 1.0)
 			if plant:
 				left.scale *= 1.4
 			checks.check("vane recovers before second impact" + suffix, left.scale.abs().is_equal_approx(right.scale.abs()) and left.get_instance_shader_parameter(&"drive").y < 0.3)
-		elif tick == roundi(hz * 0.56):
-			var impact: Vector3 = relay.get_instance_shader_parameter(&"impact")
-			checks.check("chain owns the wide pulse" + suffix, impact.z > 2.0 and impact.y > 0.5)
 		elif tick == roundi(hz * 0.63):
 			if plant:
 				relay.visible = true

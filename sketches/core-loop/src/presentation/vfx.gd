@@ -1223,6 +1223,14 @@ func _hot(kind: String) -> Color:
 
 
 
+## The vanes' leap arrived: the plain hit ring round that machine, unless one is still up.
+func landing_ring(enemy: Node3D) -> void:
+	if hit_ring == null or not is_instance_valid(enemy) or not enemy.is_inside_tree() or (enemy.has_method("is_dead") and enemy.is_dead()):
+		return
+	hit_ring.reduced_motion = camera != null and camera.get("reduced_motion") == true
+	hit_ring.show_on(enemy, ImpactLook.CONTACT.hit, Palette.LEDGER_CREAM, _govern_fx("enemy_struck").x)
+
+
 ## Two thin rings round `enemy`: the ball's own blow on the beat, or a pin streak.
 func twin_ring(enemy: Node3D, tint := Palette.LEDGER_CREAM) -> void:
 	if hit_ring == null:
