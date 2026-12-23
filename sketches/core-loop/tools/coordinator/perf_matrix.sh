@@ -52,5 +52,5 @@ for k in $(seq 1 "$runs"); do
 		done
 	done
 done
-if [ "$failed" = 0 ] && [ -n "$made" ] && ! grep -rqE 'SCRIPT ERROR|SHADER ERROR' --include='run*.log' "$out"; then rm -rf "$state"; fi
+if [ "$failed" = 0 ] && [ -n "$made" ] && ! grep -qsE 'SCRIPT ERROR|SHADER ERROR' "$out"/*/run*.log; then rm -rf "$state"; fi
 exit "$failed"
