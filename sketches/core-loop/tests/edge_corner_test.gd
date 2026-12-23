@@ -31,6 +31,7 @@ func _initialize() -> void:
 		var view := EdgeMarkers.view_rect(size)
 		var worst := 0.0
 		var hidden := 0
+		var heads := 0
 		var before := Vector2.INF
 		for i in roundi(360.0 / TURN_DEG) + 1:
 			var dir := Vector2.from_angle(deg_to_rad(i * TURN_DEG))
@@ -38,10 +39,13 @@ func _initialize() -> void:
 			var lamp := EdgeMarkers.LAMP_SIZE * EdgeMarkers.LAMP_FAR
 			var body := Rect2(tip - dir * EdgeMarkers.LAMP_POINT * EdgeMarkers.LAMP_FAR - lamp * 0.5, lamp).expand(tip)
 			hidden += int(body.intersects(pieces[0]) or body.intersects(pieces[1]))
+			var disc := Rect2(tip - dir * (EdgeMarkers.HEAD_DISC + EdgeMarkers.HEAD_POINT), Vector2.ZERO).grow(EdgeMarkers.HEAD_DISC).expand(tip)
+			heads += int(pieces.any(func(piece: Rect2): return disc.intersects(piece.grow(EdgeMarkers.CORNER_ROOM))))
 			if before.is_finite():
 				worst = maxf(worst, before.distance_to(tip))
 			before = tip
 		t.eq("%s: the lamp is never on the gauge or the tools" % shape, hidden, 0)
+		t.eq("%s: a machine's head keeps %d px of air from them" % [shape, EdgeMarkers.CORNER_ROOM], heads, 0)
 		t.check("%s: and never jumps" % shape, worst < STEP_PX, "%.2f px in one step of the turn" % worst)
 	var middle := Vector2(800, 450)
 	var wide := EdgeMarkers.view_rect(middle * 2.0)

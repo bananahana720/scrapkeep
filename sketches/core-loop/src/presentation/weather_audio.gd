@@ -21,6 +21,7 @@ const BED_DB := {
 	"cloud_hush_bed": -14.0,
 	"storm_bed": -11.5,
 	"rain_bed": -12.0,
+	"hall_roll_bed": -19.5,
 }
 
 const EVENT_SPECS := {
@@ -232,6 +233,12 @@ static func _render_plain_bed(id: String) -> PackedFloat32Array:
 				lp1 = lerpf(lp1, raw, 0.11 * sway + 0.03)
 				lp2 = lerpf(lp2, lp1, 0.14)
 				out[i] = (lp1 * 0.45 + lp2 * 0.95) * sway
+		# The ball on a bare floor, between 100 and 400 Hz. How loud and how high it is follows the ball.
+		"hall_roll_bed":
+			for i in n:
+				lp1 = lerpf(lp1, rng.randf_range(-1.0, 1.0), 0.108)
+				lp2 = lerpf(lp2, lp1, 0.028)
+				out[i] = lp1 - lp2
 		"cloud_hush_bed":
 			for i in n:
 				var t := float(i) / RATE

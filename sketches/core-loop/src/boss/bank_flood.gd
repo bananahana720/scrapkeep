@@ -72,6 +72,22 @@ func part(at: Vector3, radius: float) -> void:
 	_material.set_shader_parameter("dry", _dry)
 
 
+# He moves off while it burns. The dry circle grows until it holds his new place as well: ground that was
+# dry never burns again.
+func widen(at: Vector3, radius: float) -> void:
+	if _dry.z <= 0.0:
+		part(at, radius)
+		return
+	var here := Vector2(_dry.x, _dry.y)
+	var there := Vector2(at.x - centre.x, at.z - centre.z)
+	var apart := here.distance_to(there)
+	if apart + radius <= _dry.z:
+		return
+	var reach := (apart + radius + _dry.z) * 0.5
+	var middle := here.move_toward(there, reach - _dry.z)
+	part(centre + Vector3(middle.x, 0.0, middle.y), reach)
+
+
 # The drawn edge and front as they stand now: the shader's numbers and the burn's limits.
 func _look() -> Dictionary:
 	return {"rim": r_out, "jag_top": JAG_TOP, "front_mps": FRONT_MPS, "front_jag": FRONT_JAG,

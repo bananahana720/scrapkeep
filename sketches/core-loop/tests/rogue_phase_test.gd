@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+const Rival := preload("res://src/combat/rival.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 
 # Phase two of the rogue fleet machines (Andrew 19:02Z and 19:11Z 23 Oct): the hit that takes
@@ -10,6 +11,7 @@ const WindupRows := preload("res://src/presentation/windup_rows.gd")
 # shorten by PHASE_TWO_WIND, and the wind-up rows read the shorter leads; its first attack
 # chains into its second with no vented window, through a CUE_LEAD sound-cue beat that commits
 # nothing, and the second still vents; its anthem moves to the heavier variant id.
+# A rival has no second phase: at half health of its first meeting it leaves, and nothing more hurts it.
 
 var failures := 0
 var game
@@ -28,11 +30,25 @@ func _check(ok: bool, label: String) -> void:
 	print("%s %s" % ["PASS" if ok else "FAIL", label])
 
 
+func _leaves_instead(rogue, kind: String) -> void:
+	rogue.meet(1)
+	rogue.take_damage(rogue.max_hp * 0.4)
+	_check(not rogue.leaving, kind + " fights on above half health")
+	rogue.take_damage(rogue.max_hp * 0.4)
+	_check(rogue.leaving and not rogue.is_dead() and is_equal_approx(rogue.hp, rogue.max_hp * 0.5), kind + " leaves at half health and is not beaten")
+	_check(rogue.phase == 1 and rogue.telegraph() == null, kind + " drops its attack and starts no second phase")
+	_check(rogue.take_damage(50.0) == 0.0, kind + " takes no damage while it leaves")
+	rogue.free()
+
+
 func _run() -> void:
 	game.ctx.calm = true
 	for kind in Rogue.ROWS:
 		var rogue = game.ctx.spawner.spawn_enemy(kind, Vector3(0, 40, 0))
 		rogue.set_physics_process(false)
+		if rogue is Rival:
+			_leaves_instead(rogue, kind)
+			continue
 		var row: Dictionary = Rogue.ROWS[kind]
 		var first := String(row.attacks[0])
 		var second := String(row.attacks[1])

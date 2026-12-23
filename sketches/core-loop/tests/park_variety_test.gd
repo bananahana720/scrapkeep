@@ -103,10 +103,12 @@ func _stage(map_id: String, stage: int) -> void:
 	t.check("%s: the same seed draws the same set" % map_id, again["key"] == first["key"], again["key"])
 	var n := keys.size()
 	print("MAPCHECK %s layout_sets %d pass>=%d %s" % [map_id, n, SETS_MIN, "PASS" if n >= SETS_MIN else "FAIL"])
-	for part in [["rogue", "rogue_sites_drawn"], ["modifier", "modifiers_drawn"]]:
+	# A park that names its rogue places is met at those: each of them has to be drawn, however few there are.
+	var places: Array = sites_doc.get("rogue_places", [])
+	for part in [["rogue", "rogue_sites_drawn", PART_MIN if places.is_empty() else places.size()], ["modifier", "modifiers_drawn", PART_MIN]]:
 		var k: int = parts[part[0]].size()
-		print("MAPCHECK %s %s %d pass>=%d %s" % [map_id, part[1], k, PART_MIN, "PASS" if k >= PART_MIN else "FAIL"])
-		t.check("%s: %s >= %d" % [map_id, part[1], PART_MIN], k >= PART_MIN, "%d" % k)
+		print("MAPCHECK %s %s %d pass>=%d %s" % [map_id, part[1], k, part[2], "PASS" if k >= part[2] else "FAIL"])
+		t.check("%s: %s >= %d" % [map_id, part[1], part[2]], k >= part[2], "%d" % k)
 	print("MAPCHECK %s variety_parts pockets=%d (exact interior and node) report INFO" % [map_id, parts["pockets"].size()])
 	t.check("%s: %d run seeds draw >= %d distinct (pockets, rogue site, modifier) sets" % [map_id, RUNS, SETS_MIN], n >= SETS_MIN, "%d sets" % n)
 	if stage == 1:
@@ -115,6 +117,7 @@ func _stage(map_id: String, stage: int) -> void:
 
 func _planted(g, map, map_id: String, stage: int, prepared: Dictionary, pool, sites_doc: Dictionary) -> void:
 	var one := sites_doc.duplicate(true)
+	one.erase("rogue_places")
 	one["miniboss_sites"] = [sites_doc["miniboss_sites"][0]]
 	var keys := {}
 	var modifiers := {}

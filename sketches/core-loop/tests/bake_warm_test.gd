@@ -270,6 +270,13 @@ func _check_covered_draw() -> void:
 				var mesh: Mesh = child.multimesh.mesh
 				batch = batch or (mesh.resource_path.contains(".glb") and ParkProps.colour_errors(mesh, "warm prop", child).is_empty())
 	t.check("stage entry submits weathering for both single and instanced props", single and batch)
+	var bricks_holder := Node3D.new()
+	root.add_child(bricks_holder)
+	BakeWarm.warm_wave_shaders(bricks_holder)
+	var has_brick_batch := bricks_holder.get_children().any(func(child):
+		return child is MultiMeshInstance3D and child.material_override is BaseMaterial3D and (child.material_override as BaseMaterial3D).uv1_world_triplanar)
+	t.check("wave warm-up draws the instanced brick rubble material", has_brick_batch)
+	bricks_holder.free()
 	for i in 10:
 		await process_frame
 	t.check("threat views wait for the warmer to release them", is_instance_valid(view))

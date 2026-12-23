@@ -14,7 +14,7 @@ const H := 1.0 / 30.0
 
 # Every row of every park that the director may still pick by itself.
 const PICKED := {
-	"park_dam": ["east_bench_dropship", "dawn_still"],
+	"park_dam": ["dawn_still"],
 	"park_flume": ["head_gate_sluice", "morning_clear"],
 	"park_pit": ["noon_shimmer"],
 	"park_sinkhole": ["west_roof_cave_in", "tube_mist"],

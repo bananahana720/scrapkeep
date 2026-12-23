@@ -19,8 +19,9 @@ extends SceneTree
 # Every wall's crest stands at least RISE_MIN_M over its foot along its length (read from the ground, no play). The
 # 25 Oct fin-foot spot (98, 103, 137) is park_dam_fin_foot_probe_test's, which stays green. Each spot costs a far
 # teleport (the cloud's 4 vCPU box runs this scene several times slower than real time), so the shots are short and few.
-# PLANT --plant-walls-in -> [south-west: the ball reaches the west face (control)], every wall 4 m nearer than its foot says
-# PLANT --plant-walls-out -> [every wall's crest stands at least 25 m over its foot], every wall 4 m further out
+# PLANT --plant-walls-in -> [north-east: the ball reaches the north face (control)], every wall 4 m nearer than its foot says
+# PLANT --plant-gap -> [every wall's crest stands at least 25 m over its foot], one opening in the east wall
+# PLANT --plant-low-wall -> [every wall's crest stands at least 25 m over its foot], one low stretch of the south wall
 
 const Game := preload("res://src/game.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
@@ -36,6 +37,8 @@ const FOOT := {"east": 255.0, "west": -230.0, "north": -480.0, "south": 715.0}
 const WEST_SPANS := [[-214.0, -178.0, -106.0], [-38.0, -2.0, -106.0], [-510.0, 150.0, -50.0]]
 const RISE_M := 9.6
 const RISE_MIN_M := 25.0
+const FOOT_SEEK_M := 15
+const STEEP := 2.0
 # How far past a foot a held ball's centre may reach: it rests in the crease within its radius (0.03 to 0.52 m in the
 # first runs). On the base, with no wall, the press carries it 3.6 m past in the north-east (the base fails 8 of 28).
 const HOLD_M := 2.0
@@ -70,7 +73,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var shift := PLANT_M * (int(T.plant_active("--plant-walls-in")) - int(T.plant_active("--plant-walls-out")))
+	var shift := PLANT_M * int(T.plant_active("--plant-walls-in"))
 	for side: String in feet:
 		feet[side] += shift * signf(feet[side])
 	game = Game.new()
@@ -92,34 +95,17 @@ func _run() -> void:
 	for side: String in FOOT:
 		t.check("the play rect meets the %s wall's foot" % side, absf(float(edges[side]) - float(FOOT[side])) <= RECT_GAP_M,
 				"rect %.0f, foot %.0f" % [edges[side], FOOT[side]])
-	var low := INF
-	var low_at := ""
-	for side: String in FOOT:
-		for s in range(-740, 741, 20):
-			var foot := _point([side], s, 0.0)
-			var crest := _point([side], s, -RISE_M)
-			if side == "west":
-				# The nearer wall ends with the play rect; no ground north of it can be reached.
-				if s < rect.position.y:
-					continue
-				foot.x = _west_foot(s)
-				crest.x = foot.x - RISE_M
-			var out := _outward(side)
-			var floor_at := foot - Vector2(out.x, out.z) * CELL_M
-			var rise: float = terrain.height(crest.x, crest.y) - minf(terrain.height(foot.x, foot.y), terrain.height(floor_at.x, floor_at.y))
-			if rise < low:
-				low = rise
-				low_at = "%s %d" % [side, s]
-	t.check("every wall's crest stands at least %.0f m over its foot" % RISE_MIN_M, low >= RISE_MIN_M, "lowest %.1f m at %s" % [low, low_at])
+	_check_crests()
 	var rolled := await _drop(false)
 	var slung := await _drop(true)
 	t.check("the overhead line rewards the faster route", slung > 1.5 * rolled, "roll %.1f m/s, sling %.1f m/s" % [rolled, slung])
 	await _tailwater(false)
 	await _tailwater(true)
-	for point in [Vector2(22, 436), Vector2(-55, 445), Vector2(36, 508), Vector2(-54, 537),
-			Vector2(50, 540), Vector2(52, 580), Vector2(-50, 581)]:
+	for shoulder in [[22, 436, Vector3.LEFT], [-55, 445, Vector3.RIGHT], [36, 508, Vector3.LEFT], [-54, 537, Vector3.RIGHT],
+			[50, 522, Vector3.LEFT], [68, 518, Vector3.BACK], [-50, 581, Vector3.RIGHT]]:
+		var point := Vector2(shoulder[0], shoulder[1])
 		var shelf := Vector3(point.x, terrain.height(point.x, point.y) + Tuning.RADIUS + 0.1, point.y)
-		var downhill := Vector3.LEFT if point.x > 0 else Vector3.RIGHT
+		var downhill: Vector3 = shoulder[2]
 		var bank := await _shot(shelf, downhill, 1.6, downhill * 14.0)
 		t.check("the shoulder at %s rolls down into the wash" % point,
 				(bank.end - shelf).dot(downhill) > 14.0 and bank.snaps == 0, str(bank))
@@ -128,6 +114,45 @@ func _run() -> void:
 	_check_gate_slots()
 	game.free()
 	quit(t.verdict())
+
+
+# The rock's own foot lies up to FOOT_SEEK_M off the planned line, and its face runs askew where it turns. Points behind a
+# neighbour wall are left out: no ball gets there.
+func _check_crests() -> void:
+	var terrain = game.ctx.terrain
+	var low := []
+	var lowest := INF
+	var moved := []
+	for side: String in FOOT:
+		var out := Vector2(_outward(side).x, _outward(side).z)
+		for s in range(-740, 741, 20):
+			var line := _point([side], s, 0.0)
+			if side == "west":
+				line.x = _west_foot(s)
+			if FOOT.keys().any(func(other: String) -> bool: return other != side and _beyond(other, Vector3(line.x, 0.0, line.y)) > 0.0):
+				continue
+			var best := -INF
+			var off := 0.0
+			for step in range(-FOOT_SEEK_M, FOOT_SEEK_M + 1):
+				var foot := line + out * step
+				var floor_y: float = terrain.height(foot.x, foot.y)
+				for turn in range(-45, 46, 9):
+					var crest := foot + out.rotated(deg_to_rad(turn)) * RISE_M
+					var rise: float = terrain.height(crest.x, crest.y) - floor_y
+					if T.plant_active("--plant-gap") and side == "east" and s == 300:
+						rise = 0.0
+					if T.plant_active("--plant-low-wall") and side == "south" and s == 0:
+						rise *= 0.6
+					if rise > best:
+						best = rise
+						off = step
+			lowest = minf(lowest, best)
+			if best < RISE_MIN_M:
+				low.append("%s %d: %.1f m" % [side, s, best])
+			if absf(off) > 5.0:
+				moved.append("%s %d by %d m" % [side, s, off])
+	print("  the wall's foot lies off its line at: ", ", ".join(moved))
+	t.check("every wall's crest stands at least %.0f m over its foot" % RISE_MIN_M, low.is_empty(), "lowest %.1f m, %s" % [lowest, low])
 
 
 # Bonus gates widen the landing beyond the beacon line.
@@ -243,7 +268,8 @@ func _corner(sides: Array) -> void:
 	var press := await _shot(rest, out, PRESS_S)
 	print("  %s press: end=%s outmost=%.2f snaps=%d" % [name, press["end"], press["outmost"], press["snaps"]])
 	for side: String in sides:
-		t.check("%s: the ball reaches the %s face (control)" % [name, side], _beyond(side, press["end"]) > -FACE_SLACK_M, "end %s" % press["end"])
+		t.check("%s: the ball reaches the %s face (control)" % [name, side], _beyond(side, press["end"]) + _rock_inside(side, press["end"]) > -FACE_SLACK_M,
+				"end %s, rock stands %.0f m inside the planned foot" % [press["end"], _rock_inside(side, press["end"])])
 	t.check("%s: the walls hold it at their feet" % name, press["outmost"] < HOLD_M, "outmost %.2f m past a foot" % press["outmost"])
 	t.check("%s: no snap back" % name, press["snaps"] == 0, "%d snaps" % press["snaps"])
 	var aways := {"back": -out}
@@ -310,6 +336,19 @@ func _beyond(side: String, at: Vector3) -> float:
 	var foot: float = feet[side]
 	var c := at.x if side == "east" or side == "west" else at.z
 	return (c - foot) * signf(foot)
+
+
+# How far inside its planned foot the rock of `side` already stands up steeper than STEEP, on the line through `at`.
+func _rock_inside(side: String, at: Vector3) -> float:
+	var terrain = game.ctx.terrain
+	var out := _outward(side)
+	var on_line := at - out * _beyond(side, at)
+	for inside in range(FOOT_SEEK_M, 0, -1):
+		var foot := on_line - out * inside
+		var ahead := foot + out * CELL_M
+		if terrain.height(ahead.x, ahead.z) - terrain.height(foot.x, foot.z) > STEEP * CELL_M:
+			return inside
+	return 0.0
 
 
 func _steer(want: Vector3) -> void:

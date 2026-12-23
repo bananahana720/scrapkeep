@@ -6,6 +6,8 @@ shader_type spatial;
 uniform vec3 foot;
 uniform vec3 head;
 uniform vec3 pluck;
+// One shiver that runs along it: which way and how far it throws the rope, and how far up the rope it is.
+uniform vec4 shiver;
 // Where it parted, how far the two ends have whipped away, how far the lower one has dropped, and how the upper one sways.
 uniform float cut_m;
 uniform float open : hint_range(0.0, 1.0);
@@ -71,6 +73,8 @@ vec3 middle(float s, bool upper) {
 	vec3 way = (head - foot) / whole;
 	float h = clamp(s / whole, 0.0, 1.0);
 	vec3 at = foot + way * s + pluck * (6.75 * h * (1.0 - h) * (1.0 - h));
+	float past = s - shiver.w;
+	at += shiver.xyz * exp(-past * past / 260.0) * cos(past * 0.2) * smoothstep(0.0, 0.05, h) * smoothstep(1.0, 0.8, h);
 	if (open <= 0.0) { return at; }
 	if (upper) {
 		// It springs back up and hangs from the mountain.
