@@ -13,6 +13,9 @@ const ROOM_SLIDE_MAX := 40.0
 const ROOM_FEEL_M := 0.35
 const ROOM_AHEAD_S := 0.15
 const ROOM_NEAR_M := 3.0
+const ROOM_DRAW_M := 0.25
+const ROOM_SKIN_M := 0.6
+const ROOM_BACK_M_S := 30.0
 const ROOM_CLEAR_M := 7.0
 const ROOM_CROWD_COST := 4.0
 const ROOM_LET_GO := 4.0
@@ -205,6 +208,8 @@ var _contact_subject: Node3D
 var _room: Node3D
 var _room_slip := Vector3.ZERO
 var _room_wide := 0.0
+# How far from the ball the drawn-in lens stood in the last picture.
+var _room_reach := INF
 # Where the lens stood in the last picture, seen from the ball in its own directions, whether a
 # room held it then, and what is left of the step between the two ways of holding it.
 var _room_eye := Vector3.INF
@@ -547,6 +552,65 @@ func room() -> Node3D:
 func _inside(point: Vector3) -> Vector3:
 	var closed := room()
 	return point if closed == null else closed.hold_lens(point)
+
+
+# Rolling round the outside of a half turn can pinch the lens against the ball. Where the room cuts
+# away what stands before the ball, the lens is slid until the ball is in the picture, then drawn in
+# until it is inside the room's walls. The bore fades along this sightline, never the aim. Before the
+# full bore the slid lens is only held as the room holds any lens: drawing it along its line there is
+# one long step.
+func _room_place(point: Vector3, ball: Vector3) -> Vector3:
+	var lens := _inside(point)
+	var closed := room()
+	if closed == null or not closed.cuts_foreground():
+		return lens
+	var offset := cam.global_basis.inverse() * (lens - ball)
+	offset.z = maxf(offset.z, ROOM_NEAR_M)
+	var edge := maxf(0.0, offset.z * tan(deg_to_rad(cam.fov) * 0.5) * 0.94 - ROOM_BALL_R)
+	var size := get_viewport().get_visible_rect().size
+	offset.y = clampf(offset.y, -edge, edge)
+	offset.x = clampf(offset.x, -edge * size.aspect(), edge * size.aspect())
+	if closed.metres(ball) < 0.0:
+		_room_reach = INF
+		return _inside(ball + cam.global_basis * offset)
+	return _drawn_in(ball, cam.global_basis * offset)
+
+
+# The way out to the slid lens at `ball + line`, as far as it stays inside the room. It starts behind
+# the ball along the view, held into the room: right beside the ball it would leave the lens at the
+# ball's shoulder. It stops at the first wall, so the lens never looks back in from past one.
+func _drawn_in(ball: Vector3, line: Vector3) -> Vector3:
+	var closed := room()
+	var from: Vector3 = closed.hold_lens(ball + cam.global_basis.z * ROOM_NEAR_M)
+	var to := ball + line
+	var step := ROOM_DRAW_M / maxf(from.distance_to(to), ROOM_DRAW_M)
+	var held := 0.0
+	while held < 1.0 and _stays(closed, from.lerp(to, minf(held + step, 1.0))):
+		held = minf(held + step, 1.0)
+	if held < 1.0:
+		var past := minf(held + step, 1.0)
+		for i in 6:
+			var middle := (held + past) * 0.5
+			if _stays(closed, from.lerp(to, middle)):
+				held = middle
+			else:
+				past = middle
+	var at := from.lerp(to, held)
+	# Drawn in at once, let out at a set pace: a lens that leaps back out hops between near and far.
+	var want := at.distance_to(ball)
+	var far := _room_reach + ROOM_BACK_M_S * _picture_step()
+	if far < want:
+		var eased := ball.lerp(at, far / want)
+		if _stays(closed, eased):
+			at = eased
+	_room_reach = at.distance_to(ball)
+	return at
+
+
+# A slid lens may use some of the margin the room keeps from its wall. Held to the whole margin, a
+# lens running along it flips between far and near from one picture to the next.
+func _stays(closed: Node3D, at: Vector3) -> bool:
+	return closed.hold_lens(at).distance_to(at) <= ROOM_SKIN_M
 
 
 # Slides the lens a little way toward the better picture, judged for the ball now and where it is
@@ -991,7 +1055,7 @@ func _ease_room(ball: Vector3, floor_at: Callable) -> void:
 			_room_seam = Vector3.ZERO
 		var motion := view * _room_seam
 		if held:
-			cam.global_position = _inside(at + motion)
+			cam.global_position = _room_place(at + motion, ball)
 		else:
 			_query.transform = Transform3D(Basis.IDENTITY, at)
 			_query.motion = motion
@@ -1306,6 +1370,8 @@ func _sight_reach(climb: float, land: PackedFloat64Array, reach: float) -> float
 
 # Answers which rule placed the lens.
 func _frame_ball(ball: Vector3, floor_at: Callable, previous: Vector3) -> LensWay:
+	if room() == null:
+		_room_reach = INF
 	var local := cam.to_local(ball)
 	var half := tan(deg_to_rad(cam.fov) * 0.5)
 	var depth := clampf(-local.z, 4.6 / half, 24.0 / half)
@@ -1317,19 +1383,7 @@ func _frame_ball(ball: Vector3, floor_at: Callable, previous: Vector3) -> LensWa
 	var rest := cam.global_position
 	var desired := ball + cam.global_basis * shift
 	if room() != null:
-		var lens := _inside(_in_picture(ball, desired))
-		if room().cuts_foreground():
-			# Rolling round the outside of a half turn can pinch the lens
-			# against the ball. Slide it just far enough to keep the ball
-			# in frame. The bore fades along this sightline, never the aim.
-			var offset := cam.global_basis.inverse() * (lens - ball)
-			offset.z = maxf(offset.z, ROOM_NEAR_M)
-			var edge := maxf(0.0, offset.z * half * 0.94 - ROOM_BALL_R)
-			var size := get_viewport().get_visible_rect().size
-			offset.y = clampf(offset.y, -edge, edge)
-			offset.x = clampf(offset.x, -edge * size.aspect(), edge * size.aspect())
-			lens = ball + cam.global_basis * offset
-		cam.global_position = lens
+		cam.global_position = _room_place(_in_picture(ball, desired), ball)
 		return LensWay.ROOM
 	if _room_slip != Vector3.ZERO:
 		_room_slip *= exp(-ROOM_LET_GO * _picture_step())
