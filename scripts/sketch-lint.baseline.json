@@ -464,7 +464,7 @@
     "sketches/core-loop/tests/combat_bughunt_test.gd": 28,
     "sketches/core-loop/tests/combat_cap_test.gd": 1,
     "sketches/core-loop/tests/combat_codex_test.gd": 55,
-    "sketches/core-loop/tests/combat_delivered_damage_test.gd": 13,
+    "sketches/core-loop/tests/combat_delivered_damage_test.gd": 12,
     "sketches/core-loop/tests/combat_juice_elevation_test.gd": 15,
     "sketches/core-loop/tests/combat_knockback_test.gd": 5,
     "sketches/core-loop/tests/combat_pin_step_target_test.gd": 2,
