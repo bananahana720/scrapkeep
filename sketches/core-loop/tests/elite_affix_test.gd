@@ -19,9 +19,6 @@ const Lit := preload("res://tests/support/lit.gd")
 const SPAWNS := 50
 const TICK := 1.0 / 90.0
 const EDGE_STEP := 0.05
-# A blow on the floor reaches this high up a wall and no higher; a wall is ground steeper than this from level.
-const WALL_CLIMB_M := 2.0
-const WALL_STEEP_DEG := 40.0
 const EXPECTED_GEOMETRY := {
 	"stamp": {"shape": Telegraph.Shape.RING, "radius": 2.8, "reach": 2.2},
 	"rail": {"shape": Telegraph.Shape.LANE, "length": 14.0, "width": 2.4, "reach": 2.2},
@@ -36,6 +33,9 @@ const EXPECTED := {
 var t := T.new("elite_affix_test")
 var game
 var ball_at := Vector3.ZERO
+# A blow on the floor reaches this high up a wall and no higher; a wall is ground steeper than this from level.
+const WALL_CLIMB_M := 2.0
+const WALL_STEEP_DEG := 40.0
 var _walled_probes := 0
 var _hit_probes := 0
 
