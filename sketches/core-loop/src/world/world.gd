@@ -25,6 +25,7 @@ const SurveyPosts := preload("res://src/world/survey_posts.gd")
 const GoalMast := preload("res://src/world/goal_mast.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
+const BlastRows := preload("res://src/world/blast_rows.gd")
 const TickWatch := preload("res://src/world/tick_watch.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
@@ -910,7 +911,7 @@ func _release_set_pieces() -> void:
 # The faces a player can blast. One that is down stays down until the stage is left for good.
 func _host_blasts(map) -> void:
 	_release_blasts()
-	var rows: Array = map.park.get("blast_rows", []) if "park" in map else []
+	var rows: Array = BlastRows.of(String(map.park.get("map", ""))) if "park" in map else []
 	if rows.is_empty():
 		return
 	blasts = PitBlast.new()

@@ -1,5 +1,6 @@
 extends SceneTree
 # The blast's clock, crank and lamp rows on a made-up slope, with a ball that is only a point.
+# 0. The Pit's file of rows has every field, and a wrong one is found.
 # 1. The first hit starts the siren, the next two wind it back to full, a third wind does nothing.
 #    Before the first hit and from the first shot on, winding does nothing either.
 # 2. One more lamp row is lit with each hit, and the rows stand along the front edge, one above the other.
@@ -11,6 +12,7 @@ extends SceneTree
 
 const PitBlast := preload("res://src/world/pit_blast.gd")
 const BlastLamps := preload("res://src/world/blast_lamps.gd")
+const BlastRows := preload("res://src/world/blast_rows.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -53,6 +55,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_check_rows()
 	_check_winding()
 	_check_too_late()
 	_check_lamps()
@@ -115,6 +118,21 @@ func _pass(speed: float, hz: int, wide := 0.0) -> void:
 		_blast.step(1.0 / hz)
 	_player.state.velocity = Vector3.ZERO
 	_player.at = HOME
+
+
+func _check_rows() -> void:
+	var data := BlastRows.read(BlastRows.PATH % "park_pit")
+	_t.eq("the Pit's rows can be built", BlastRows.faults(data, "park_pit"), [] as Array[String])
+	_t.eq("the Pit has one face", BlastRows.of("park_pit").size(), 1)
+	_t.eq("a park without a file has none", BlastRows.of("park_dam"), [])
+	var row: Dictionary = data["blast_rows"][0]
+	for wrong: Array in [["a field nothing reads", {"sirens": 9.0}, ""], ["a misspelt field", {"sirens": 9.0}, "siren_s"], ["a missing field", {}, "post"], ["a wrong type", {"size": [57.0, 20.0]}, ""],
+			["a word for a number", {"yaw_deg": "east"}, ""]]:
+		var bad := row.merged(wrong[1], true)
+		bad.erase(wrong[2])
+		_t.check("%s is found" % wrong[0], not BlastRows.faults(data.merged({"blast_rows": [bad]}, true), "park_pit").is_empty())
+	_t.check("a row that stands twice is found", not BlastRows.faults(data.merged({"blast_rows": [row, row]}, true), "park_pit").is_empty())
+	_t.check("a file for another park is found", not BlastRows.faults(data, "park_dam").is_empty())
 
 
 func _check_winding() -> void:

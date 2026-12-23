@@ -41,8 +41,6 @@ const STAYS := [
 var game
 var player
 var trace := false
-## Where to stand the crank instead of the place in the park row.
-var post_at := PackedFloat64Array()
 
 
 func _initialize() -> void:
@@ -55,8 +53,6 @@ func _run() -> void:
 		if arg.begins_with("--only="):
 			only = arg.trim_prefix("--only=")
 		trace = trace or arg == "--trace"
-		if arg.begins_with("--post="):
-			post_at = arg.trim_prefix("--post=").split_floats(",")
 	game = Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -204,8 +200,6 @@ func _stay(stay: Array, heft: float) -> void:
 
 # Down the conveyor rail to its end at z 60 and on: forward only, or steering at the crank. Hands off once it is cranked.
 func _rail(speed: float, steer: bool) -> void:
-	if post_at.size() == 2:
-		game.ctx.terrain.map_for(STAGE).park.blast_rows[0].post = [post_at[0], post_at[1]]
 	game.flow.enter_stage(STAGE, Vector3.ZERO, false)
 	for i in 30:
 		await physics_frame
