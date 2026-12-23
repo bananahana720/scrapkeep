@@ -760,6 +760,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			var sparks := BrindleFall.BrindleShower.batch(1, 1.0, 2.0)
 			holder.add_child(sparks)
 			_stage_kept.append(sparks.material_override)
+			holder.add_child(BrindleFall.open_ledger())
 		"enemy_status":
 			for view in Enemy.warm_status_views():
 				holder.add_child(view)
@@ -1111,6 +1112,8 @@ func _process(_delta: float) -> void:
 			continue
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			_held[path] = BackgroundLoads.take(path)
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(path)
 		_loading.erase(path)
 
 	_advance_shown(live, Engine.get_frames_drawn())

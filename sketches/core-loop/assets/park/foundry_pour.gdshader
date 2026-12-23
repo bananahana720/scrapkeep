@@ -7,6 +7,11 @@ render_mode cull_disabled, unshaded;
 // inside the cracks, advancing front, and lower lip; a ragged upper edge licks up the
 // bricks and cools to a dull cherry-red afterglow. No blur, no cell+1.0 hashes.
 uniform float rim;
+// Metres below the rim the ragged upper edge bites, least and most.
+uniform vec2 jag_top;
+// The lit front's run down the bank, and how far it wanders either way.
+uniform float front_mps;
+uniform float front_jag;
 uniform float seconds;
 uniform float open_heat;
 uniform float brightness;
@@ -88,12 +93,12 @@ void fragment() {
 	// Ragged upper edge that licks up the bricks while preserving exact arc ends.
 	float tongue_n = fbm3(vec2(arc_m * 0.42, seconds * 0.35 + 1.9));
 	float tongue_hi = noise2(vec2(arc_m * 1.45, seconds * 0.9 - 3.1));
-	float upper_bite = 0.45 + 1.95 * tongue_n + 0.85 * tongue_hi;
-	if (!IN_SHADOW_PASS && drop < upper_bite * 0.55) { discard; }
+	float upper_bite = mix(jag_top.x, jag_top.y, (1.95 * tongue_n + 0.85 * tongue_hi) / 2.8);
+	if (!IN_SHADOW_PASS && drop < upper_bite) { discard; }
 
 	// Advancing front racing downslope on pour start.
 	float warp = fbm3(vec2(arc_m * 0.34, flow_v * 0.30)) - 0.5;
-	float head = seconds * 33.0 - drop + warp * 2.6;
+	float head = seconds * front_mps - drop + warp * 2.0 * front_jag;
 	float pool = smoothstep(-0.9, 0.45, head);
 	float front = 1.0 - smoothstep(0.0, 0.95, abs(head));
 
@@ -115,7 +120,7 @@ void fragment() {
 
 	// Brightest molten zones: plate cracks, advancing front, lower pooling lip, small upper rim licks.
 	float lower_lip = (1.0 - smoothstep(0.0, 2.35, (span - drop) + warp * 1.8)) * (0.65 + 0.35 * tongue_hi);
-	float upper_lick = (1.0 - smoothstep(0.0, 1.35, drop - upper_bite * 0.55)) * smoothstep(0.32, 0.82, tongue_hi);
+	float upper_lick = (1.0 - smoothstep(0.0, 1.35, drop - upper_bite)) * smoothstep(0.32, 0.82, tongue_hi);
 	float flame_lick = upper_lick * (0.55 + 0.45 * noise2(vec2(arc_m * 2.8, seconds * 4.2 + drop * 1.5)));
 
 	float hot_zone = max(max(crack, lower_lip * 0.92), max(front, flame_lick * 0.88));

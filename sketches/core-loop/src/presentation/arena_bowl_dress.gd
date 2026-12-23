@@ -793,6 +793,28 @@ func _ramp_cheeks(arena: Node3D, ramps: Array[Transform3D], rules: GDScript) -> 
 	arena.add_child(view)
 
 
+# The iron cladding of the ramp or kicker nearest this point goes with it.
+static func clear_wedge(arena: Node3D, at: Vector3) -> void:
+	var nearest: Callable
+	var closest := 9.0
+	var cheeks := arena.get_node_or_null("RivetedRampChevrons") as MultiMeshInstance3D
+	if cheeks != null:
+		var frames := cheeks.multimesh
+		var middle := frames.mesh.get_aabb().get_center()
+		for i in frames.instance_count:
+			var pose := frames.get_instance_transform(i)
+			var gap := (cheeks.global_transform * pose * middle).distance_to(at)
+			if gap < closest and absf(pose.basis.determinant()) > 0.001:
+				closest = gap
+				nearest = frames.set_instance_transform.bind(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), pose.origin))
+	for holder in arena.get_children():
+		if holder is Node3D and String(holder.name).begins_with("KickerWedge") and holder.global_position.distance_to(at) < closest:
+			closest = holder.global_position.distance_to(at)
+			nearest = holder.hide
+	if nearest.is_valid():
+		nearest.call()
+
+
 func _kicker(arena: Node3D, view: MeshInstance3D) -> void:
 	var holder := Node3D.new()
 	holder.name = "KickerWedge"
@@ -815,16 +837,17 @@ class SlagBowlPhaseRim extends Node3D:
 	var _clock := 0.0
 	var _shutter_deg := 6.0
 	var _vent_mat: StandardMaterial3D
+	# What the outlets wear. A lens behind a ball high on the bank stands right among them.
+	var _vent_paint: ShaderMaterial
 	var _shutters: Array[Node3D] = []
 	var _core_mesh: ArrayMesh
 
 	func _ready() -> void:
 		if AppShell.headless() or _vent_mat == null or _core_mesh == null:
 			return
-		var warm_mat := _vent_mat.duplicate() as StandardMaterial3D
-		warm_mat.emission_enabled = true
-		warm_mat.emission = Palette.AMBER
-		warm_mat.emission_energy_multiplier = 1.0
+		var warm_mat := _vent_paint.duplicate() as ShaderMaterial
+		warm_mat.set_shader_parameter("glow", Palette.AMBER)
+		warm_mat.set_shader_parameter("energy", 1.0)
 		var warm := MeshInstance3D.new()
 		warm.name = "RimVentGlowWarm"
 		warm.process_mode = Node.PROCESS_MODE_DISABLED
@@ -854,6 +877,8 @@ class SlagBowlPhaseRim extends Node3D:
 		_vent_mat = Palette.solid(Palette.AMBER, 0.0)
 		_vent_mat.resource_name = "slag_glow"
 		_vent_mat.vertex_color_use_as_albedo = true
+		_vent_paint = ClearViewProps.material(_vent_mat)
+		var housing_paint := ClearViewProps.material(housing_mat)
 		var housing_mesh := _cached(mesh_cache, "bowl_crucible_housing", func(st: SurfaceTool):
 			_box(st, Vector3.ZERO, Vector3(3.2, 1.8, 1.4), 0.12))
 		housing_mesh.surface_set_material(0, housing_mat)
@@ -864,15 +889,14 @@ class SlagBowlPhaseRim extends Node3D:
 		var shutter_mesh := _cached(mesh_cache, "bowl_crucible_shutter", func(st: SurfaceTool):
 			_box(st, Vector3.ZERO, Vector3(2.5, 0.56, 0.18), 0.04))
 		shutter_mesh.surface_set_material(0, housing_mat)
-		var housings := _vent_batch(housing_mesh, housing_mat)
-		var cores := _vent_batch(core_mesh, _vent_mat)
+		var housings := _vent_batch("OutletHousings", housing_mesh, housing_paint)
+		var cores := _vent_batch("OutletGlow", core_mesh, _vent_paint)
+		var places := outlets()
 		_shutters.clear()
 		for i in VENT_COUNT:
-			var angle := TAU * float(i) / float(VENT_COUNT) + PI / 8.0
 			var pivot := Node3D.new()
 			pivot.name = "BowlRimVent%d" % i
-			pivot.position = Vector3(cos(angle) * RIM_R, RIM_Y, sin(angle) * RIM_R)
-			pivot.basis = Basis(Vector3.UP, atan2(-cos(angle), -sin(angle)))
+			pivot.transform = places[i]
 			add_child(pivot)
 			housings.set_instance_transform(i, pivot.transform)
 			cores.set_instance_transform(i, pivot.transform.translated_local(Vector3(0.0, 0.0, 0.55)))
@@ -880,7 +904,7 @@ class SlagBowlPhaseRim extends Node3D:
 				var leaf := MeshInstance3D.new()
 				leaf.name = "ShutterTop" if sgn > 0.0 else "ShutterBottom"
 				leaf.mesh = shutter_mesh
-				leaf.material_override = housing_mat
+				leaf.material_override = housing_paint
 				leaf.position = Vector3(0.0, sgn * 0.48, 0.80)
 				leaf.set_meta("sign", sgn)
 				leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -888,12 +912,21 @@ class SlagBowlPhaseRim extends Node3D:
 				_shutters.append(leaf)
 		_apply(0.0)
 
-	func _vent_batch(mesh: Mesh, material: Material) -> MultiMesh:
+	# Where the outlets stand, from the middle of the bowl.
+	static func outlets() -> Array[Transform3D]:
+		var out: Array[Transform3D] = []
+		for i in VENT_COUNT:
+			var angle := TAU * float(i) / float(VENT_COUNT) + PI / 8.0
+			out.append(Transform3D(Basis(Vector3.UP, atan2(-cos(angle), -sin(angle))), Vector3(cos(angle) * RIM_R, RIM_Y, sin(angle) * RIM_R)))
+		return out
+
+	func _vent_batch(label: String, mesh: Mesh, material: Material) -> MultiMesh:
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.mesh = mesh
 		batch.instance_count = VENT_COUNT
 		var view := MultiMeshInstance3D.new()
+		view.name = label
 		view.multimesh = batch
 		view.material_override = material
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -948,7 +981,7 @@ class SlagBowlPhaseRim extends Node3D:
 		for leaf in _shutters:
 			var sgn: float = float(leaf.get_meta("sign"))
 			leaf.rotation.x = -sgn * rad
-		var col := Palette.ANCIENT if _staggered else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1))
+		var col := Palette.ANCIENT if _staggered else Palette.AMBER
 		var lit := _phase > 1 or _staggered
 		var energy := FlashGuard.spike(1.4, 3.4) if _staggered else (0.0 if _phase == 1 else (1.85 if _phase == 2 else FlashGuard.spike(1.8, 3.6)))
 		if _vent_mat != null:
@@ -956,6 +989,9 @@ class SlagBowlPhaseRim extends Node3D:
 			_vent_mat.albedo_color = col
 			_vent_mat.emission = col
 			_vent_mat.emission_energy_multiplier = FlashGuard.spike(energy, energy * (1.0 + amp * wave))
+			_vent_paint.set_shader_parameter("paint", col)
+			_vent_paint.set_shader_parameter("glow", col)
+			_vent_paint.set_shader_parameter("energy", _vent_mat.emission_energy_multiplier if lit else 0.0)
 
 	static func _cached(cache: Dictionary, key: String, builder: Callable) -> ArrayMesh:
 		if cache.has(key):

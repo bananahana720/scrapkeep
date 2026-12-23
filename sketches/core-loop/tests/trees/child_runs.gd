@@ -237,8 +237,7 @@ static func _start(job: Dictionary, log_path: String, project: String) -> Dictio
 	var args: Array = ["--headless", "--fixed-fps", "90", "--log-file", log_path, "--path", project,
 		"--script", job["script"], "--"] + job.get("args", [])
 	if job["script"] in ["res://tools/bot_run.gd", "res://tools/posture_sweep.gd",
-		"res://tests/posture_bands_mind_test.gd", "res://tests/posture_bands_reactor_test.gd",
-		"res://tests/posture_bands_swarm_test.gd"]:
+		"res://tests/posture_bands_mind_test.gd", "res://tests/posture_bands_swarm_test.gd"]:
 		args.append("--gate=1")
 	var env_words: Array = []
 	var home := String(job.get("home", ""))

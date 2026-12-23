@@ -71,7 +71,18 @@ func _run() -> void:
 	quit(t.verdict())
 
 
+# The slab behind the cut bank wears one flat picture; a layered pack leaves it blank.
+func _check_lining(arena: Node3D) -> void:
+	var picture: Texture2D
+	for child in arena.get_children():
+		if child.get_meta("bowl_surface", "") == "Bank" and child.has_node("BankLining"):
+			var lining := child.get_node("BankLining") as MeshInstance3D
+			picture = (lining.material_override as BaseMaterial3D).albedo_texture
+	t.check("the lining behind the bank shows brick", picture != null and picture.get_width() > 0)
+
+
 func _check_dress(arena: Node3D, dressing: Node3D) -> void:
+	_check_lining(arena)
 	for part in Dress.FOUNDRY_PARTS + ["SpillwayRimStone"]:
 		t.check("foundry part exists: " + part, dressing.get_node_or_null(part) != null)
 	var stone_count := 0

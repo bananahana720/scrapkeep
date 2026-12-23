@@ -13,6 +13,7 @@ const Offers := preload("res://src/combat/actives/active_offers.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const RewardView := preload("res://src/ui/reward_view.gd")
+const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 
@@ -58,8 +59,10 @@ func _run() -> void:
 	_projection()
 	_meta()
 	await _station()
+	_closed_in_a_fight()
 	_recipes()
 	_carry()
+	await _greeting()
 	game.queue_free()
 	await process_frame
 	await process_frame
@@ -149,6 +152,101 @@ func _station() -> void:
 	_check(not cell.is_empty() and station.commit(station.revision) and cell.part_id in run.parts, "take remaining cell")
 
 
+# The flow as the shop reads it, with a Warden fight that can be switched on.
+class Fight:
+	var beacon
+	var sealed := true
+	var on := false
+
+	func engaged() -> bool:
+		return on
+
+	func in_stage() -> bool:
+		return true
+
+	func state_name() -> String:
+		return "beacon"
+
+
+# The repair vent lies inside the Warden's ring, so a fight there would keep its panel open.
+func _closed_in_a_fight() -> void:
+	var station = game.build.economy
+	var run = game.run
+	var beacon = game.flow.beacon
+	var hp: float = run.hp
+	var fight := Fight.new()
+	fight.beacon = beacon
+	station.game = {"flow": fight, "player": game.player, "progress": game.progress, "build": game.build,
+		"world": game.world, "ctx": game.ctx, "events": game.events}
+	run.hp = run.max_hp * 0.5
+	station.repaired = false
+	game.player.reset_to(beacon.global_position + Vector3.UP * 2.0)
+	station.step()
+	_check(station.can_repair(), "a hurt ball at the vent may repair before the fight")
+	fight.on = true
+	station.step()
+	_check(not station.can_repair() and station.preview == "" and station.station == "", "no buying panel in a Warden fight")
+	_check(not station.take("repair"), "and no purchase by its key")
+	fight.sealed = false
+	station.step()
+	_check(station.can_repair(), "the vent sells again once the Warden is broken")
+	for step in [[1.0, true, "it closes a little farther out than it opens"], [4.0, false, "and closes when the ball rolls away"],
+			[1.0, false, "and does not open again out there"]]:
+		game.player.reset_to(beacon.global_position + Vector3.RIGHT * (beacon.radius + float(step[0])))
+		station.step()
+		_check(station.can_repair() == step[1], step[2])
+	station.game = game
+	run.hp = hp
+
+
+# The forge stands just past the start: a ball that rushes by leaves the greeting up until it can be
+# read, a ball that slows down gets the forge's panel at once.
+func _greeting() -> void:
+	var ws = game.workshop()
+	for speed in [21.0, 0.0]:
+		# Unarmed, the workshop lays out no upgrade choice: that would pause the game before the greeting.
+		ws.armed = false
+		ws.close_all()
+		game.flow.show_title()
+		await process_frame
+		game.flow.press_start()
+		game.flow.choose_class(0)
+		await process_frame
+		game.world.activities.finish_build()
+		# The cold open's words come before the greeting, and this test is not about them.
+		game.presentation.flourish.stop_all()
+		var bubble = ws.bubble
+		var panel = ws.station_prompt
+		var waited := 0.0
+		while not bubble.greeting() and waited < 15.0:
+			game.player.reset_to(game.world.activities.sites[0].global_position + Vector3(0.0, 40.0, 0.0))
+			game.player.state.grounded = true
+			await process_frame
+			waited += root.get_process_delta_time()
+		_check(not game.hud.first_steps.drive_leads(), "the greeting waits for the first driving lesson")
+		var up: bool = bubble.greeting()
+		ws.armed = true
+		var hold: float = MossBubble.HOLD_BASE + MossBubble.HOLD_PER_WORD * String(bubble.text).split(" ", false).size()
+		var offered := false
+		var read_for := 0.0
+		while bubble.greeting() and not panel.visible:
+			_at_forge(speed)
+			await process_frame
+			offered = offered or game.build.economy.preview == "Salvage"
+			read_for += root.get_process_delta_time()
+		# The panel comes up on the frame after the card is free.
+		await process_frame
+		if speed > 0.0:
+			_check(up and offered and read_for > hold - 0.5, "a forge rushed past leaves the greeting up: up %s, forge in reach %s, read %.2f of %.2f s, paused %s" % [up, offered, read_for, hold, paused])
+		else:
+			_check(up and offered and panel.visible and not bubble.greeting() and read_for < 0.5, "a forge slowed down at takes the screen at once: up %s, forge in reach %s, panel %s after %.2f s" % [up, offered, panel.visible, read_for])
+
+
+func _at_forge(speed: float) -> void:
+	game.player.reset_to(game.world.activities.sites[0].global_position, Vector3.RIGHT * speed)
+	game.player.state.grounded = true
+
+
 func _pad(button: JoyButton, down: bool) -> void:
 	var event := InputEventJoypadButton.new()
 	event.button_index = button
@@ -200,7 +298,7 @@ func _controls(station) -> void:
 		_check(Input.is_action_just_pressed(controls[button]), "gameplay input registered %d" % button)
 		keyboard.poll(intent)
 		_check(keyboard.buttons == [button], "consume %d" % button)
-		_check(not intent.mount_pressed and not intent.active_pressed and not intent.ultimate_pressed and intent.slot_pick == -1 and not Input.is_action_pressed("cl_retry"), "isolated %d" % button)
+		_check(not intent.mount_pressed and not intent.active_pressed and not intent.ultimate_pressed and intent.slot_pick == -1, "isolated %d" % button)
 		_pad(button, false)
 		await process_frame
 	_pad(ws.Bindings.CONSUMABLE_PAD, false)

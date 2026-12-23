@@ -64,6 +64,8 @@ const TallyKit := preload("res://src/combat/tally_kit.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const OnTheHook := preload("res://src/combat/on_the_hook.gd")
+const SideStep := preload("res://src/combat/side_step.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const LAUNCH_CLEAR_M := 8.0
@@ -401,6 +403,8 @@ var last_player_hit := {}
 var _hit_attack := ""
 var _hit_big := 0.0
 var _hit_from := Vector3.INF
+# Who sent what struck the ball, where that was not its own body.
+var _hit_shooter: Node3D
 var _hit_body: Node = null
 var last_impact := {}
 var _cloud := {}
@@ -551,6 +555,7 @@ func setup(ctx_ref) -> void:
 	relic_swaps = preload("res://src/combat/relic_swaps.gd").new()
 	add_child(relic_swaps)
 	relic_swaps.setup(ctx, self)
+	ctx.events.harpoon_bit.connect(OnTheHook.bite)
 	ctx.events.grapple_fired.connect(func(anchor: Vector3):
 		_bite_load()
 		_on_grapple_fired_muts(anchor)
@@ -1655,6 +1660,7 @@ func pending_strike_source() -> String:
 	return _pending.get("source", "")
 
 
+# "futile" is true when the target takes nothing at all just now, however hard the hit.
 func pending_strike_result(enemy: Node3D) -> Dictionary:
 	if is_instance_valid(enemy) and not _pending.is_empty() and int(_pending.get("id", 0)) == enemy.get_instance_id():
 		var pend_res = _pending.get("result")
@@ -4153,11 +4159,11 @@ func _fire_cannon_lane(weapon: String, shot_desc := {}, source := "weapon") -> v
 		overrides["color"] = Palette.SAND
 	var entry := _commit_cannon("lane", plan["target"], plan["centre"], plan["radius"], damage, source, false, overrides)
 	var h = entry["hazards"][0]
-	var kit = ctx.player.kit
-	if kit.hooked and kit.on_body and is_instance_valid(kit.anchor_body):
-		var held: Vector3 = kit.anchor_body.global_position
+	var hooked := _hooked_foe()
+	if ctx.player.kit.hooked and ctx.player.kit.on_body and hooked != null:
+		var held: Vector3 = hooked.global_position
 		if h.contains(Vector3(held.x, h.ground_at(held) + 1.0, held.z)) and not h.contains(held):
-			(entry["options"] as Dictionary)["forced"] = kit.anchor_body
+			(entry["options"] as Dictionary)["forced"] = hooked
 	var end: Vector3 = (h.centre as Vector3) + (h.heading as Vector3) * float(h.length)
 	if shot_kind == WeaponDriver.SHOT_RAIL:
 		var side: Vector3 = Vector3.UP.cross(h.heading as Vector3).normalized() * float(h.half_width)
@@ -4659,7 +4665,7 @@ func _fire_line_skill(id: String, fraction: float) -> void:
 		return
 	var kit = ctx.player.kit
 	var mult := float(ctx.player.chain.multiplier())
-	var target: Node3D = kit.anchor_body if kit.on_body and is_instance_valid(kit.anchor_body) and not (id in AbilityState.BANK_LINES and Augments.anchor_line(kit.anchor_body)) else null
+	var target: Node3D = _hooked_foe() if kit.on_body and is_instance_valid(kit.anchor_body) and not (id in AbilityState.BANK_LINES and Augments.anchor_line(kit.anchor_body)) else null
 	var at: Vector3 = kit.anchor
 	var on := "body" if target != null else "world"
 	var prev_source := _forced_source
@@ -5742,6 +5748,8 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	_hit_from = Vector3.INF
 	var body := _hit_body
 	_hit_body = null
+	var shooter := _hit_shooter
+	_hit_shooter = null
 	if not ctx.flow.in_play() or (ctx.run != null and (ctx.run.shielded() or (big > 0.0 and not ctx.run.claim_big_hit()))):
 		# Refused whole: nothing that goes with the blow happens either.
 		if big > 0.0 and is_instance_valid(body):
@@ -5777,10 +5785,13 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	# A blow that does not push still has a side it came from.
 	if from == Vector3.INF or not shove.is_zero_approx():
 		from = ctx.player.ball_position() - shove
+	# What the player is shown: the attacker's own place, not the way it pushed.
+	var side: Vector3 = body.global_position if is_instance_valid(body) else from
 	var riding: bool = ultimate != null and ultimate.active()
 	if amount > 0.0:
 		LandingBook.landed()
-	ctx.run.damage(amount, source, {"from": from, "attack": attack, "marked": big > 0.0, "shove": shove})
+	ctx.run.damage(amount, source, {"from": from, "attack": attack, "marked": big > 0.0, "shove": shove,
+		"by": body if is_instance_valid(body) else shooter, "side": side})
 	if not riding:
 		_charge_assist("hull")
 	if ctx.calm or riding:
@@ -5818,8 +5829,10 @@ func _on_lobber_fired(origin: Vector3, landing: Vector3, flight: float, lobber: 
 	ctx.root.add_child(shell)
 	var cover: bool = ctx.flow.in_stage() and ChallengeDials.by_stage_or("hazard.shell_cover_by_stage", ctx.flow.stage(), 0.0) > 0.5
 	shell.setup(ctx.player, ground, ctx.root, Callable(ctx.flow, "in_play"), origin, landing, flight, lobber, cover)
+	shell.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_shooter = lobber if is_instance_valid(lobber) else null)
 	shell.hit_player.connect(_on_player_hit.bind("lobber"))
 	shell.returned_landed.connect(_on_shell_returned)
+	shell.hit_friend.connect(func(friend: Node3D): strike(friend, "shell", SHELL_RETURN_DAMAGE))
 	shell.exploded.connect(func(at: Vector3, blast: float, _hit: bool): effects.ring(at, blast, Palette.HAZARD))
 
 
@@ -5986,6 +5999,7 @@ func _on_stage_entered(_stage: int, _retry: bool) -> void:
 	last_burst = {}
 	_since_slingshot = INF
 	_rebuild_patterns()
+	consumables.lay_again()
 
 
 func _on_player_died() -> void:
@@ -6061,6 +6075,7 @@ func _start_attempt() -> void:
 	if relic_swaps != null: relic_swaps.reset()
 	if ctx != null and ctx.run != null:
 		consumables.seed_rng(int(ctx.run.run_seed), int(ctx.run.stage))
+		SideStep.begin_stage(int(ctx.run.run_seed), int(ctx.run.stage), int(ctx.run.retries))
 	_spring_until = -1.0
 	_warden_slam_hits = 0
 	_mounted_boost_left = 0.0
@@ -8119,13 +8134,19 @@ func _collect_pack_relay_nodes() -> Array[Vector3]:
 	return nodes
 
 
+# The body on the hook, if it is one to hit. A hanging load, a mast or a valve only holds the line.
+func _hooked_foe() -> Node3D:
+	var body = ctx.player.kit.anchor_body
+	return body if is_instance_valid(body) and not body.is_in_group(Augments.WORLD_ANCHOR_GROUP) else null
+
+
 func _pick_pack_relay_target(origin: Vector3, reach: float, enemies: Array) -> Node3D:
 	var reach2 := reach * reach
 	if ctx != null and ctx.player != null and ctx.player.get("kit") != null:
-		var hooked = ctx.player.kit.anchor_body
-		if is_instance_valid(hooked) and not DamageDoor.dead(hooked):
-			if (hooked as Node3D).global_position.distance_squared_to(origin) <= reach2 * 2.25:
-				return hooked as Node3D
+		var hooked := _hooked_foe()
+		if hooked != null and not DamageDoor.dead(hooked):
+			if hooked.global_position.distance_squared_to(origin) <= reach2 * 2.25:
+				return hooked
 	var best: Node3D = null
 	var best_d2 := reach2
 	for enemy in enemies:

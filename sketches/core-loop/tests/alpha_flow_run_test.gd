@@ -4,6 +4,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
+const ModuleHarness := preload("res://tests/doubles/module_harness.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -12,8 +13,9 @@ const T := preload("res://tests/support/t.gd")
 # the stage's Warden broken through the real spawner, a gate rolled through, and the launch
 # landing on the next stage; each world's last launch lands in that world's arena, whose
 # module is the one flow names for the world. Brindle falls through the harness defeat seam
-# (boss.gd _defeat); any other boss module's Warden through its TARGET surface (judge_hit,
-# on_struck, take_damage on a shatter). Victory follows each boss; after the last one the
+# (boss.gd _defeat); any other boss module's Warden through its TARGET surface, struck every
+# frame by the way its guard leaves open (module_harness.gd hit), with health enough to stand
+# through the fight. Victory follows each boss; after the last one the
 # summary, run_won, one run_ended, and a run store left as a tombstone that refuses a stale
 # write. Everything is read from ctx.stages, so it holds on any stage count.
 #
@@ -28,6 +30,8 @@ const STORE_PATH := STORE_DIR + "/run.json"
 const FRAME_CAP := 180 * 90
 const STATE_FRAMES := 90 * 20
 const STRIKE_FRAMES := 90 * 10
+const FIGHT_FRAMES := 90 * 100
+const FIGHT_HP := 100000.0
 const GATE_APPROACH := 3.0
 const GATE_SPEED := 20.0
 const GATE_RETRY := 45
@@ -151,7 +155,15 @@ func _clear_stage(s: int) -> bool:
 	var want := "boss" if last_of_world else "stage"
 	await _until(func(): return flow.state_name() == want or flow.state_name() == "dead")
 	if last_of_world:
-		return _t.check("stage %d launch lands in the arena" % s, flow.state_name() == "boss", "state %s" % flow.state_name())
+		if not _t.check("stage %d launch lands in the arena" % s, flow.state_name() == "boss", "state %s" % flow.state_name()):
+			return false
+		# The launch was a ride; cards and lines wait for a ride's end.
+		var waited := 0.0
+		while waited < game.ctx.screen_busy.RIDE_TAIL + 0.5:
+			await process_frame
+			waited += root.get_process_delta_time()
+		return _t.check("stage %d: a second after the launch the screen is free" % s, not game.ctx.screen_busy.riding(),
+			"state %s, still riding" % flow.state_name())
 	return _t.check("stage %d launch lands on stage %d" % [s, s + 1], flow.state_name() == "stage" and game.run.stage == s + 1,
 		"state %s on stage %d" % [flow.state_name(), game.run.stage])
 
@@ -179,10 +191,10 @@ func _beat_boss(w: int) -> bool:
 		Harness.defeat(game)
 		hits = 1
 	else:
-		while is_instance_valid(module.warden) and not module.warden.is_dead() and hits < STRIKE_FRAMES:
-			_target_hit(module.warden)
-			hits += 1
-			await physics_frame
+		game.run.set_max_hp(FIGHT_HP)
+		hits = (await ModuleHarness.fight(game, module, FIGHT_FRAMES))["hits"]
+		_t.check("world %d boss falls to its own guard's rules" % w, not is_instance_valid(module.warden) or module.warden.is_dead(),
+			"stands after %d frames, state %s, %d deaths" % [hits, flow.state_name(), _deaths])
 	print("world %d boss %s: %d hit(s) to defeat" % [w, path.get_file(), hits])
 	await _until(func(): return flow.state_name() != "boss")
 	if not _t.eq("world %d victory" % w, flow.state_name(), "victory"):
@@ -196,14 +208,6 @@ func _beat_boss(w: int) -> bool:
 	return _t.check("world %d victory lands on world %d's first stage %d" % [w, w + 1, next],
 		flow.state_name() == "stage" and game.run.stage == next and _worlds.has(w + 1),
 		"state %s on stage %d, worlds entered %s" % [flow.state_name(), game.run.stage, _worlds])
-
-
-# BossContract.TARGET: the hit judged, applied, and on a shatter the chunk's damage taken.
-func _target_hit(warden) -> void:
-	var result: Dictionary = warden.judge_hit("slam", 9999.0, true, 3)
-	warden.on_struck("slam", String(result.get("part", "")), result)
-	if bool(result.get("shatter", false)):
-		warden.take_damage(float(result.get("dealt", 0.0)))
 
 
 func _settle_summary(stale, stale_doc: Dictionary) -> void:

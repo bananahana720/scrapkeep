@@ -9,6 +9,8 @@ const BANDS := {
 }
 const ORDER := ["top", "toasts", "prompts", "bottom"]
 const SIDE_MARGIN := 0.06
+# The gauge and the purse beside it stand in the bottom left corner, higher than the bottom band.
+const CORNER := Vector2(360.0, 206.0)
 const TOAST_ROWS := 1
 const MAX_PROMPTS := 3
 const PROMPT_WIDTH := 360.0
@@ -26,8 +28,14 @@ static func rect(region: String, size: Vector2) -> Rect2:
 	return Rect2(x, size.y * band.x, w, size.y * (band.y - band.x))
 
 
+static func corner(size: Vector2) -> Rect2:
+	return Rect2(0.0, size.y - CORNER.y, CORNER.x, CORNER.y)
+
+
 static func clamp_prompt(at: Vector2, prompt_size: Vector2, size: Vector2) -> Vector2:
 	var band := rect("prompts", size)
 	var x := clampf(at.x - prompt_size.x * 0.5, band.position.x, maxf(band.position.x, band.end.x - prompt_size.x))
 	var y := clampf(at.y - prompt_size.y, band.position.y, maxf(band.position.y, band.end.y - prompt_size.y))
+	if Rect2(Vector2(x, y), prompt_size).intersects(corner(size)):
+		x = CORNER.x
 	return Vector2(x, y)
