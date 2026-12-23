@@ -10,16 +10,14 @@ const LaidPart := preload("res://src/combat/laid_part.gd")
 
 const JAW_RADIUS := 2.4
 const LEAD := 0.7
-const HOLD := 1.2
-const STOP := 14.0
-const CENTRE := 10.0
 const BITE_DAMAGE := 6.0
+const REOPEN_AFTER := 0.18
 const HP := 40.0
 const PRIMARY_WARN := 1.0
 const PRIMARY_LIVE := 2.0
 const JAW_SPREAD := 0.06
 const JAW_GAPE := 0.6
-const SPIT_WARN := 0.9
+const SPIT_WARN := 1.0
 const SPIT_LIVE := 0.70
 const SPIT_RADIUS := 3.2
 const SPIT_DAMAGE := 9.0
@@ -45,7 +43,8 @@ var _jaw_set := Vector3.ZERO
 var _jaw_rig: PropMotionRig
 var _pose_clock := 0.0
 var _hardware: PitJawRig
-var _release_at := 0.0
+var _snap_at := 0.0
+var _bit := false
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	super(target_ref, terrain_ref, root_ref, live_ref, threat, spec_ref)
@@ -130,7 +129,12 @@ func _wants_attack(to_ball: Vector3) -> bool:
 	var player = _player()
 	if player == null or not FloorRule.on_floor(player.state):
 		return false
-	return to_ball.length() <= attack_range
+	return to_ball.length() <= attack_range and not _kept_off(_ball()) and not _kept_off(_ball() + target.planar_velocity() * LEAD)
+
+
+func _kept_off(at: Vector3) -> bool:
+	var clear: Dictionary = spec.get("clear_ground", {})
+	return not clear.is_empty() and Vector2(at.x - clear["centre"].x, at.z - clear["centre"].z).length() < clear["radius"]
 
 
 func _use_spring_spit() -> bool:
@@ -169,7 +173,8 @@ func _commit(_to_ball: Vector3) -> Node3D:
 
 
 func _go_live() -> void:
-	_release_at = 0.18
+	_snap_at = 0.0
+	_bit = false
 	if not _spring_spit:
 		return
 	spits += 1
@@ -194,14 +199,11 @@ func _live(_delta: float) -> bool:
 		return true
 	var player = _player()
 	var ball := _real_ball()
-	if not _holding():
-		if player != null and caught_live == 0 and ring.contains(ball) and FloorRule.on_floor(player.state) and _catch(HOLD):
-			bitten += 1
-			hit_player.emit(BITE_DAMAGE, Vector3.ZERO)
-		return true
-	var to_centre: Vector3 = ring.center - ball
-	to_centre.y = 0.0
-	_pull(-player.planar_velocity() * STOP + to_centre * CENTRE)
+	if not _bit and player != null and FloorRule.on_floor(player.state) and ring.contains(ball):
+		_bit = true
+		_snap_at = _t
+		bitten += 1
+		hit_player.emit(BITE_DAMAGE, Vector3.ZERO)
 	return true
 
 
@@ -211,11 +213,10 @@ func _fire_bench_skip_cannon(at: Vector3) -> void:
 	last_cannon_launch = {"at": launch_pos, "slam_at": at, "lift": BENCH_SKIP_LIFT, "frame": Engine.get_physics_frames()}
 	var player = _player()
 	if player != null:
-		if player.has_method("body") and player.body() != null and player.has_method("set_velocity_now"):
-			var v: Vector3 = player.body().linear_velocity
-			var launch := Vector3(v.x, maxf(v.y, BENCH_SKIP_LIFT), v.z)
-			player.set_velocity_now(launch, "bench_skip_cannon")
-			player.body().set_live_velocity(launch)
+		if player.has_method("body") and player.body() != null and player.has_method("add_velocity"):
+			# The jaw throws the ball up. It adds lift and takes nothing from the way the ball is going.
+			var rising: float = player.body().linear_velocity.y
+			player.add_velocity(Vector3.UP * maxf(0.0, BENCH_SKIP_LIFT - rising))
 		elif player.has_method("crowd_control"):
 			player.crowd_control("bench_skip_cannon", Vector3.UP * BENCH_SKIP_LIFT / maxf(get_physics_process_delta_time(), 0.001))
 	if fleet != null:
@@ -232,14 +233,14 @@ func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
 
 
 func _on_slammed(at: Vector3, _strength: float, _flatness: float) -> void:
-	if is_dead() or _holding() or (phase != Phase.WARN and phase != Phase.LIVE):
+	if is_dead() or (phase != Phase.WARN and phase != Phase.LIVE):
 		return
 	if clenched and _spring_spit:
 		var jaw_pos := _jaw.global_position if _jaw != null and _jaw.is_inside_tree() else global_position
 		if Vector2(at.x - jaw_pos.x, at.z - jaw_pos.z).length() <= grown(CANNON_RADIUS):
 			_fire_bench_skip_cannon(at)
 		return
-	if phase == Phase.LIVE and caught_live > 0:
+	if phase == Phase.LIVE and _bit:
 		return
 	var ring := telegraph()
 	if ring == null:
@@ -307,12 +308,12 @@ func _pose() -> void:
 	var closed := part * 0.19
 	var trailing := 0.0
 	var heat := part
+	# A bite shuts the jaws again, so the snap is seen where it lands.
+	var since := _t - _snap_at
 	if phase == Phase.LIVE:
-		part = 1.0 - smoothstep(0.0, PitJawRig.SNAP, _t)
-		heat = 1.0 - smoothstep(PitJawRig.SNAP, 0.22, _t)
-		if _holding():
-			_release_at = maxf(_release_at, _t)
-		var spring := _t - _release_at
+		part = 1.0 - smoothstep(0.0, PitJawRig.SNAP, since)
+		heat = 1.0 - smoothstep(PitJawRig.SNAP, 0.22, since)
+		var spring := since - REOPEN_AFTER
 		closed = lerpf(0.94, 0.19, part)
 		var open := smoothstep(0.0, 0.21, spring)
 		trailing = closed * (open - smoothstep(0.06, 0.29, spring)) * motion
@@ -320,10 +321,10 @@ func _pose() -> void:
 		closed += 0.085 * motion * sin(PI * smoothstep(0.21, 0.285, spring))
 	_close_lips(closed, trailing)
 	_hardware.set_load(heat)
-	var snap_squash := 0.15 * motion * sin(PI * smoothstep(0.0, 0.17, _t)) if phase == Phase.LIVE else 0.0
+	var snap_squash := 0.15 * motion * sin(PI * smoothstep(0.0, 0.17, since)) if phase == Phase.LIVE else 0.0
 	var tremor := deg_to_rad(7.0 * part * sin(_pose_clock * 28.0)) * motion if phase == Phase.WARN and part > 0.5 else 0.0
 	_jaw.global_position = _jaw_set
 	_jaw.rotation.y = tremor
 	_jaw.scale = Vector3(1.0 + JAW_SPREAD * part + snap_squash * 0.5, maxf(0.55, 1.0 + JAW_GAPE * part - snap_squash),
 		1.0 + JAW_SPREAD * part + snap_squash * 0.5) * mark_size
-	_hardware.plant(_t if phase == Phase.LIVE and motion > 0.0 else -1.0)
+	_hardware.plant(since if phase == Phase.LIVE and motion > 0.0 else -1.0)

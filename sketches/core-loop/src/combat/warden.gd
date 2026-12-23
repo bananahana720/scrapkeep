@@ -16,6 +16,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
+const PitFight := preload("res://src/combat/pit_fight.gd")
 
 signal counter_hit(amount: float, shove: Vector3)
 
@@ -178,6 +179,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float
 	_build_body()
 	if mount_driver != null and mount_driver.has_method("install"):
 		mount_driver.install(self)
+	PitFight.mark(self)
 
 
 func state_name() -> String:

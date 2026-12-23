@@ -53,6 +53,7 @@ const SceneSet := preload("res://src/world/scene_set.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
+const PitBlast := preload("res://src/world/pit_blast.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
 const SmashKits := preload("res://src/world/smash_kits.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -138,6 +139,8 @@ var neutral_works: Node3D
 var domino_runs: Array[DominoRun] = []
 var fender_run: FenderRun
 var _set_pieces: Array[Node3D] = []
+var blasts: PitBlast
+var _blasted := {}
 var falls: PitProps
 var _fallen := {}
 var _neutral_works_cache := {}
@@ -570,11 +573,13 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_host_camp_bodies()
 	if not retry:
 		_fallen.clear()
+		_blasted.clear()
 	_host_falls(map, stage)
 	# The pressure of a park grows with the time spent in it, and leaving does not take it back.
 	var clocks: Variant = ctx.given.kept(CLOCKS)
 	if clocks is Dictionary:
 		director.stage_time = maxf(0.0, float(clocks.get("director", 0.0)))
+	_host_blasts(map)
 	flood.cycle = events.flood
 	var basin: Dictionary = map.basin
 	if not basin.is_empty():
@@ -630,6 +635,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 		events.squall.unbind_field()
 	_release_park_works()
 	_release_set_pieces()
+	_release_blasts()
 	_release_falls()
 	_release_destructibles()
 	_release_pipe_works()
@@ -1037,6 +1043,37 @@ func _release_set_pieces() -> void:
 	fender_run = null
 
 
+# The faces a player can blast. One that is down stays down until the stage is left for good.
+func _host_blasts(map) -> void:
+	_release_blasts()
+	var rows: Array = map.park.get("blast_rows", []) if "park" in map else []
+	if rows.is_empty():
+		return
+	blasts = PitBlast.new()
+	blasts.name = "Blasts"
+	ctx.root.add_child(blasts)
+	blasts.build(rows, {
+		"height": Callable(terrain, "height"),
+		"lid": Callable(terrain, "set_lid"),
+		"player": ctx.player,
+		"events": ctx.events,
+		"seed": _stage_seed,
+		"draw": ParkTerrain.draw_regions,
+		"hurt": func(amount: float, source: String) -> void:
+			if not ctx.calm:
+				ctx.run.damage(amount, source),
+	}, _blasted)
+
+
+func _release_blasts() -> void:
+	if blasts == null:
+		return
+	if is_instance_valid(blasts):
+		blasts.teardown()
+		blasts.queue_free()
+	blasts = null
+
+
 # The stage's falling loads. What a ball has knocked out stays out until the stage is left for good.
 func _host_falls(map, stage: int) -> void:
 	_release_falls()
@@ -1143,6 +1180,7 @@ func _exit_tree() -> void:
 	_release_falls()
 	if _map_reader != null and _map_reader.is_started():
 		_map_reader.wait_to_finish()
+	_release_blasts()
 	_release_destructibles(true)
 	_release_neutral_works(true)
 	StageReaper.flush(self)
@@ -1312,6 +1350,8 @@ func _physics_process(delta: float) -> void:
 	if falls != null:
 		falls.step(delta)
 	var riding: bool = ride != null or launch.flying()
+	if blasts != null:
+		blasts.step(delta)
 	var screen = ctx.get("screen_busy")
 	if screen != null:
 		screen.ride("world", riding)
