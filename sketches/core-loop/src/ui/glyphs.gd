@@ -22,6 +22,11 @@ const PAD_TRIGGERS := {JOY_AXIS_TRIGGER_LEFT: "pad_lt", JOY_AXIS_TRIGGER_RIGHT: 
 const PAD_STICKS := {"roll": "pad_ls", "look": "pad_rs"}
 
 
+static func reset_for_tests() -> void:
+	device = "kbm"
+	_read.clear()
+
+
 static func is_pad() -> bool:
 	return device == "pad"
 

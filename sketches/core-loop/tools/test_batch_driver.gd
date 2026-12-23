@@ -376,7 +376,7 @@ func _reset() -> void:
 	UiTokens.reduced_motion = false
 	ControlsDiagram.CONTROLS = ControlsDiagram.controls()
 	_clear_dir("user://test-%d" % OS.get_process_id())
-	Glyphs.device = "kbm"
+	Glyphs.reset_for_tests()
 	SettingsPages.last_page = 0
 	StageLocks.active = true
 	EnemyMotion.headless_idle = false
