@@ -3,6 +3,7 @@ extends SceneTree
 const Hand := preload("res://src/combat/warden.gd")
 const Relay := preload("res://src/world/events/perch_relay.gd")
 const Strike := preload("res://src/world/events/carried_strike.gd")
+const Habits := preload("res://src/combat/habits.gd")
 const Schema := preload("res://src/world/park/park_schema.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
@@ -39,9 +40,10 @@ class Rows extends Node3D:
 		return landmark.get_node("landmark_spire_" + id)
 
 
-# Notes the tricks a fight reports.
+# Notes the tricks a fight reports. Nobody hears its events, and the player has no habit yet.
 class Fleet:
 	var found := []
+	var ctx = null
 	var habits := Habits.new()
 	var _events := GameEvents.new()
 

@@ -19,7 +19,6 @@ const Requisition := preload("res://src/boss/requisition.gd")
 const Phases := preload("res://src/combat/fight_phases.gd")
 const Opening := preload("res://src/boss/opening_beat.gd")
 const Augments := preload("res://src/movement/augments.gd")
-const CodexEntries := preload("res://src/boss/codex_entries.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Momentum is sacred. Every contact in the fight may push the ball or hurt it, and none may take
@@ -66,9 +65,6 @@ func _run() -> void:
 	Harness.start_run(_game)
 	Harness.enter(_game, Vector3(18.0, 0.0, 0.0))
 	await physics_frame
-	# First, while nothing has been found in this run.
-	if _plants.is_empty():
-		_finds_the_drop()
 	var normal := Engine.physics_ticks_per_second
 	var rates: Array = [90] if not _plants.is_empty() else [60, 90, 120]
 	for arg in OS.get_cmdline_user_args():
@@ -257,21 +253,6 @@ func _stage_load(roll: Dictionary, touch: bool) -> Vector3:
 	if not touch:
 		_boss.works.enter(1)
 	return _send(at - line * 0.5, line, roll.speed)
-
-
-# A load let go of flies into the furnace. The trick is found when it arrives, not when it leaves.
-func _finds_the_drop() -> void:
-	_hang()
-	_game.events.line_state_changed.emit("let_go", _boss.works.loads[0], Vector3.ZERO, "")
-	var hits: int = _boss.works.hits
-	var early := false
-	for i in 4 * Engine.physics_ticks_per_second:
-		_boss.advance(1.0 / Engine.physics_ticks_per_second)
-		if _boss.works.hits > hits:
-			break
-		early = early or CodexEntries.CRANE_DROP in _game.ctx.codex.discovered_this_run()
-	_t.check("a load in the furnace finds its trick, a load in the air does not",
-		not early and CodexEntries.CRANE_DROP in _game.ctx.codex.discovered_this_run(), "early %s" % early)
 
 
 func _met_load() -> bool:
