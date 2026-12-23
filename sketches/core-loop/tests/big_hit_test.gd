@@ -331,7 +331,10 @@ func _check_speed_armour() -> void:
 		else:
 			_t.check("a pack hit costs a ball at %.1f m/s nothing and takes no speed" % speed,
 				cost == 0.0 and _flat(moved[1]).length() >= KEPT * speed, "cost %.2f, %.1f m/s" % [cost, _flat(moved[1]).length()])
-			_t.check("and it says once from which side it slid off", glances.size() == 1 and glances[0].normalized().dot(Vector3.RIGHT) > 0.99, str(glances))
+			# The pack stands diagonally ahead and pushes straight back: the place it stands counts, not the push.
+			var stands: Vector3 = (mini.global_position - _game.player.ball_position()).normalized()
+			_t.check("and it says once from which side it slid off", glances.size() == 1 and glances[0].normalized().dot(stands) > 0.99
+				and stands.dot(Vector3.RIGHT) < 0.9, "%s, stands %s" % [glances, stands])
 	_game.events.blow_glanced.disconnect(hear)
 
 
