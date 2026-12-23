@@ -852,7 +852,6 @@
     "sketches/core-loop/tests/post_brindle_turns_test.gd": 1,
     "sketches/core-loop/tests/posture_bands_flume_test.gd": 1,
     "sketches/core-loop/tests/posture_bands_mind_test.gd": 3,
-    "sketches/core-loop/tests/posture_bands_reactor_test.gd": 3,
     "sketches/core-loop/tests/presentation_ace_director_test.gd": 32,
     "sketches/core-loop/tests/presentation_audio_test.gd": 3,
     "sketches/core-loop/tests/presentation_bass_test.gd": 4,
@@ -887,9 +886,9 @@
     "sketches/core-loop/tests/relay_models_test.gd": 3,
     "sketches/core-loop/tests/relics_per_world_test.gd": 8,
     "sketches/core-loop/tests/relics_run_test.gd": 7,
-    "sketches/core-loop/tests/rescue_cage_asset_test.gd": 18,
+    "sketches/core-loop/tests/rescue_cage_asset_test.gd": 15,
     "sketches/core-loop/tests/rescue_quest_test.gd": 6,
-    "sketches/core-loop/tests/rescue_state_read_test.gd": 28,
+    "sketches/core-loop/tests/rescue_state_read_test.gd": 19,
     "sketches/core-loop/tests/rest_bake_threaded_test.gd": 3,
     "sketches/core-loop/tests/restart_latency_test.gd": 1,
     "sketches/core-loop/tests/restart_parity_worlds_test.gd": 2,
@@ -1008,7 +1007,7 @@
     "sketches/core-loop/tests/telegraph_tape_look_test.gd": 2,
     "sketches/core-loop/tests/telegraph_timing_mind_test.gd": 5,
     "sketches/core-loop/tests/telegraph_timing_pack_test.gd": 4,
-    "sketches/core-loop/tests/telegraph_timing_reactor_test.gd": 10,
+    "sketches/core-loop/tests/telegraph_timing_reactor_test.gd": 8,
     "sketches/core-loop/tests/telegraph_timing_swarm_test.gd": 4,
     "sketches/core-loop/tests/test_batch_reset_test.gd": 125,
     "sketches/core-loop/tests/thread_guard_test.gd": 19,
@@ -1386,5 +1385,12 @@
     "sketches/core-loop/tests/scatter_rows_test.gd": 2,
     "sketches/core-loop/tests/site_variants_test.gd": 2,
     "sketches/core-loop/tests/smoke_column_test.gd": 1
+  },
+  "L53": {
+    "sketches/core-loop/src/ui/key_glyphs.gd": 1,
+    "sketches/core-loop/src/ui/moss_bubble.gd": 1,
+    "sketches/core-loop/src/world/contraptions.gd": 2,
+    "sketches/core-loop/src/world/flood.gd": 1,
+    "sketches/core-loop/src/world/sluice_valves.gd": 5
   }
 }

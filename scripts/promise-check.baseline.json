@@ -71,13 +71,6 @@
       "reason": "reward tier pause policy is never read, so rare/ceremony drops ignore pause == calm"
     },
     {
-      "id": "core:src/core/lore_rows.gd:KEST_RESCUE_BANTER.skippable",
-      "kind": "unread-key",
-      "path": "sketches/core-loop/src/core/lore_rows.gd",
-      "key": "KEST_RESCUE_BANTER.skippable",
-      "reason": "per-line skippable flag is never read at runtime (validated only by content_registry.gd)"
-    },
-    {
       "id": "core:src/core/lore_rows.gd:ROWS.skippable",
       "kind": "unread-key",
       "path": "sketches/core-loop/src/core/lore_rows.gd",

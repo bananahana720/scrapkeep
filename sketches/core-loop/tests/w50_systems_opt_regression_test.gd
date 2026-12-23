@@ -96,9 +96,6 @@ func _test_bindings_and_story_and_lore() -> void:
 		var entry: Dictionary = LoreRows.WORLD_TWO_COLD_OPEN[key]
 		var blob := "%s %s" % [String(entry.get("title", "")), String(entry.get("line", ""))]
 		_check(not blob.contains("—"), "WORLD_TWO_COLD_OPEN[%s] has no em-dash" % String(key))
-	for row in LoreRows.KEST_RESCUE_BANTER:
-		var blob := String(row.get("line", row.get("text", ""))) if row is Dictionary else String(row)
-		_check(not blob.contains("—"), "KEST_RESCUE_BANTER has no em-dash")
 
 	_check(not String(Consumables.row_of(Consumables.CAP_CHARGE)["headline"]).contains("Tier 5"),
 		"CAP_CHARGE headline clean of Tier 5 jargon")

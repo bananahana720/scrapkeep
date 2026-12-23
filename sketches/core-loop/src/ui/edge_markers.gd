@@ -3,6 +3,7 @@ extends Control
 # Marks read the picture after every camera correction of the frame, or they trail their target.
 const AFTER_LENS := 120
 const SimClock := preload("res://src/core/sim_clock.gd")
+const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
@@ -15,7 +16,6 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
-const Roster := preload("res://src/combat/roster.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
@@ -76,18 +76,13 @@ const LAMP_FADE := 18.0
 const LAMP_POINT := 46.0
 # In a fight the lamp is out: the way to go is the machine. While that is out of the picture, its
 # own head stands at the edge.
-const HEADS := {
-	"dam": preload("res://assets/ui/signs/heads/dam.svg"),
-	"reactor": preload("res://assets/ui/signs/heads/reactor.svg"),
-	"hive": preload("res://assets/ui/signs/heads/hive.svg"),
-	"hand": preload("res://assets/ui/signs/heads/hand.svg"),
-	"brindle": preload("res://assets/ui/signs/heads/brindle.svg"),
-	"waking": preload("res://assets/ui/signs/heads/waking.svg"),
-	"mind": preload("res://assets/ui/signs/heads/mind.svg"),
-}
 const HEAD_DISC := 29.0
 const HEAD_PX := 42.0
+const HEAD_POINT := 14.0
 const HEAD_LIFT_M := 2.0
+# How far from the machine's middle that points at it, in metres, and in pixels at least and at most.
+const BESIDE_M := 5.0
+const BESIDE_PX := Vector2(40.0, 150.0)
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
@@ -101,6 +96,8 @@ var engaged := false
 var foe: Node3D
 # The open boss carries the "hit this now" mark itself.
 var foe_open := false
+# While a picture explains the machine, its head stands beside it even in plain sight.
+var point_out := false
 var yard_locked := false
 var gate_points: Array[Vector3] = []
 var keep_clear: Array[Rect2] = []
@@ -244,7 +241,7 @@ func targets() -> Array[Dictionary]:
 			for target in incoming_targets():
 				if worth_turning(target.at, _latch_key(target)):
 					out.append(target)
-			if not engaged:
+			if not engaged and not _thanking():
 				var gate = flow.get("gate")
 				var stop: Dictionary = gate.job_target() if gate != null and gate.has_method("job_target") else {}
 				if not stop.is_empty() and not worth_turning(stop.at, "job"):
@@ -340,6 +337,12 @@ func unfinished_sites() -> Array:
 	if game == null or game.world == null or game.world.activities == null:
 		return []
 	return game.world.activities.on_offer()
+
+
+# While a freed one says thank you, no side place calls. What comes at the ball still does.
+func _thanking() -> bool:
+	var rescue = game.world.get("rescue") if game.world != null else null
+	return rescue != null and rescue.thanking()
 
 
 func cage_targets() -> Array[Dictionary]:
@@ -647,6 +650,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		var head := _foe_mark(cam, screen, inner_screen)
 		if not head.is_empty():
 			away.append(head)
+		elif point_out and is_instance_valid(foe):
+			out.append(_head_beside(cam, view, taken, ball_at))
 	elif not lit.is_empty():
 		var far := sqrt(lit.m)
 		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
@@ -716,12 +721,6 @@ func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vecto
 	return at if at.distance_to(middle) >= room else BossSpot.clear_of(at, middle, room)
 
 
-# Which head a machine carries: its own, or its family's.
-static func head_of(body: Node) -> String:
-	var own := String(body.get_meta("head", ""))
-	return own if own in HEADS else String(Roster.WARDEN_HEADS.get(body.get("family"), "reactor"))
-
-
 # The machine itself, once it has left the picture and until it is well back in it.
 func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	if not is_instance_valid(foe):
@@ -730,7 +729,26 @@ func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	var at := foe.global_position + Vector3.UP * HEAD_LIFT_M
 	var seen := not cam.is_position_behind(at) and (inner if _foe_away else screen).has_point(cam.unproject_position(at))
 	_foe_away = not seen
-	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": head_of(foe)}
+	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": FoeShapes.head_of(foe)}
+
+
+# The machine's head next to it in the picture, pointing at it: on the first side with room.
+func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3) -> Dictionary:
+	var at := foe.global_position + Vector3.UP * HEAD_LIFT_M
+	var middle := cam.unproject_position(at)
+	var off := clampf(middle.distance_to(cam.unproject_position(at + cam.global_basis.x * BESIDE_M)), BESIDE_PX.x, BESIDE_PX.y)
+	var clear: Array[Rect2] = taken.duplicate()
+	clear.append_array(keep_clear)
+	var first := {}
+	for side: Vector2 in [Vector2.DOWN, Vector2.RIGHT, Vector2.LEFT, Vector2.UP]:
+		var tip := (middle + side * off).round()
+		var disc := tip + side * (HEAD_DISC + HEAD_POINT)
+		var mark := {"at": tip, "dir": -side, "size": MAX_SIZE, "color": Palette.LEDGER_CREAM, "icon": "", "scale": 1.0, "head": FoeShapes.head_of(foe)}
+		if first.is_empty():
+			first = mark
+		if _free(Rect2(disc, Vector2.ZERO).grow(HEAD_DISC), view, clear) and _off_ball(disc, HEAD_DISC, cam, ball) == disc:
+			return mark
+	return first
 
 
 # Whether the machine can be seen now. A big one stands behind nothing for long.
@@ -1084,11 +1102,11 @@ func _draw_lamp(at: Vector2, scaled: float, strength: float) -> void:
 
 # Cream on steel, one plate cut to a point: a place is amber, a blow is red, a machine is neither.
 func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2) -> void:
-	var middle := at - dir * (HEAD_DISC + 14.0)
+	var middle := at - dir * (HEAD_DISC + HEAD_POINT)
 	var point := PackedVector2Array([at, middle + dir * HEAD_DISC * 0.5 + side * HEAD_DISC * 0.8, middle + dir * HEAD_DISC * 0.5 - side * HEAD_DISC * 0.8])
 	draw_colored_polygon(point, Palette.LEDGER_CREAM)
 	draw_circle(middle, HEAD_DISC, UiTokens.STEEL_FILL, true, -1.0, true)
-	draw_texture_rect(HEADS[head], Rect2(middle - Vector2.ONE * HEAD_PX * 0.5, Vector2.ONE * HEAD_PX), false)
+	FoeShapes.draw_on(self, head, middle, HEAD_PX)
 
 
 # Two cream arrowheads pointing down at a place to go to. What to hit now has the ring as well.

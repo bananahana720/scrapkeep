@@ -27,11 +27,15 @@ const QUAKE_SEGMENTS := 32
 const PRESS_POP := 0.4
 const STATUS_ARC_CAP := 18
 const STATUS_ARC_LIFE := 0.14
+const BOLT_LIFE := 0.4
+const BOLT_CAP := 16
+const BOLT_ALPHA := 0.9
 
 var _arcs: Array = []
 var _rings: Array = []
 var _sparks: Array = []
 var _beams: Array = []
+var _bolts: Array = []
 var _flair: Array = []
 var _mesh: ImmediateMesh
 var _weight: BlastWeight
@@ -55,6 +59,7 @@ func setup() -> void:
 	mat.vertex_color_is_srgb = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.render_priority = PRIORITY
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	view.material_override = mat
 	view.top_level = true
 	add_child(view)
@@ -74,6 +79,11 @@ static func warm_views() -> Array[Node3D]:
 	im.surface_set_color(Color.WHITE)
 	im.surface_add_vertex(Vector3.UP * 0.5)
 	im.surface_end()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for corner in [Vector3.ZERO, Vector3.UP * 0.5, Vector3.RIGHT * 0.5]:
+		im.surface_set_color(Color.WHITE)
+		im.surface_add_vertex(corner)
+	im.surface_end()
 	view.mesh = im
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := StandardMaterial3D.new()
@@ -82,6 +92,7 @@ static func warm_views() -> Array[Node3D]:
 	mat.vertex_color_is_srgb = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.render_priority = PRIORITY
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	view.material_override = mat
 	var out: Array[Node3D] = [view]
 	var weight := BlastWeight.new()
@@ -126,6 +137,36 @@ func spark(at: Vector3, color: Color) -> void:
 func beam(from: Vector3, to: Vector3, color: Color, life: float) -> void:
 	_beams.append({"from": from, "to": to, "color": color, "life": life, "span": life})
 	set_process(true)
+
+
+# A thick bolt of lightning. It keeps one shape and fades, so it is seen at speed and does not flicker.
+func bolt(from: Vector3, to: Vector3, color: Color, width: float) -> void:
+	var points := PackedVector3Array([from])
+	var jitter := minf(1.6, from.distance_to(to) * 0.08)
+	for i in range(1, ARC_SEGMENTS):
+		points.append(from.lerp(to, float(i) / ARC_SEGMENTS)
+			+ Vector3(_arc_rng.randf_range(-1.0, 1.0), _arc_rng.randf_range(-1.0, 1.0), _arc_rng.randf_range(-1.0, 1.0)) * jitter)
+	points.append(to)
+	ribbon(points, color, width)
+
+
+# A thick line through these points, seen from every side, that fades.
+func ribbon(points: PackedVector3Array, color: Color, width: float) -> void:
+	if _bolts.size() >= BOLT_CAP:
+		_bolts.pop_front()
+	_bolts.append({"points": points, "color": color, "width": width, "life": BOLT_LIFE})
+	set_process(true)
+
+
+# A ram through a machine: a bow wave thrown to both sides and a crest over it.
+func bow_wave(at: Vector3, way: Vector3, reach: float, color: Color, crest: Color) -> void:
+	var side := Vector3(-way.z, 0.0, way.x)
+	for row in [[side, 0.12, color, 0.55], [-side, 0.12, color, 0.55], [side * 0.55, 0.85, crest, 0.32], [-side * 0.55, 0.85, crest, 0.32]]:
+		var points := PackedVector3Array()
+		for i in 6:
+			var t := float(i) / 5.0
+			points.append(at + way * (1.4 - 2.2 * t * t) + (row[0] as Vector3) * reach * t + Vector3.UP * (reach * float(row[1]) * sin(t * PI * 0.6) + 0.2))
+		ribbon(points, row[2], row[3])
 
 
 func bit_hit(bit_name: String, point: Vector3, dir: Vector3, aim := Vector3.ZERO, fork_deg := Bolts.SPLIT_ANGLE_DEG) -> void:
@@ -180,6 +221,7 @@ func clear() -> void:
 	if _weight != null:
 		_weight.clear()
 	_beams.clear()
+	_bolts.clear()
 	_flair.clear()
 	_arcs.clear()
 	_rings.clear()
@@ -189,7 +231,7 @@ func clear() -> void:
 
 
 func live_mark_count() -> int:
-	return _arcs.size() + _rings.size() + _sparks.size() + _beams.size() + _flair.size()
+	return _arcs.size() + _rings.size() + _sparks.size() + _beams.size() + _bolts.size() + _flair.size()
 
 
 func _process(delta: float) -> void:
@@ -201,14 +243,16 @@ func _process(delta: float) -> void:
 		_sparks = _age(_sparks, delta)
 	if not _beams.is_empty():
 		_beams = _age(_beams, delta)
+	if not _bolts.is_empty():
+		_bolts = _age(_bolts, delta)
 	if not _flair.is_empty():
 		_flair = _age(_flair, delta)
-	if _arcs.is_empty() and _rings.is_empty() and _sparks.is_empty() and _beams.is_empty() and _flair.is_empty():
+	if _arcs.is_empty() and _rings.is_empty() and _sparks.is_empty() and _beams.is_empty() and _bolts.is_empty() and _flair.is_empty():
 		_mesh.clear_surfaces()
 		_mesh_accum = 0.0
 		set_process(false)
 		return
-	var total := _arcs.size() + _rings.size() + _sparks.size() + _beams.size() + _flair.size()
+	var total := _arcs.size() + _rings.size() + _sparks.size() + _beams.size() + _bolts.size() + _flair.size()
 	if total > 0:
 		_mesh_accum += delta
 		if _mesh_accum < 0.022 and _mesh.get_surface_count() > 0:
@@ -217,6 +261,13 @@ func _process(delta: float) -> void:
 	else:
 		_mesh_accum = 0.0
 	_mesh.clear_surfaces()
+	if not _bolts.is_empty():
+		_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		for entry in _bolts:
+			_draw_bolt(entry)
+		_mesh.surface_end()
+	if total == _bolts.size():
+		return
 	_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
 	for entry in _arcs:
 		_draw_arc(entry)
@@ -249,6 +300,10 @@ static func beam_alpha(entry: Dictionary) -> float:
 	return entry["color"].a * clampf(entry["life"] / entry["span"], 0.0, 1.0)
 
 
+static func bolt_alpha(entry: Dictionary) -> float:
+	return FlashGuard.info(entry["color"].a * BOLT_ALPHA * clampf(entry["life"] / BOLT_LIFE, 0.0, 1.0))
+
+
 static func flair_alpha(entry: Dictionary) -> float:
 	return FlashGuard.info(entry["color"].a * float(entry["shade"]) * clampf(entry["life"] / entry["span"], 0.0, 1.0))
 
@@ -263,6 +318,8 @@ func brightest() -> float:
 		best = maxf(best, spark_alpha(entry))
 	for entry in _beams:
 		best = maxf(best, beam_alpha(entry))
+	for entry in _bolts:
+		best = maxf(best, bolt_alpha(entry))
 	for entry in _flair:
 		best = maxf(best, flair_alpha(entry))
 	return best
@@ -298,6 +355,24 @@ func _draw_arc(entry: Dictionary) -> void:
 			point += Vector3(_arc_rng.randf_range(-1.0, 1.0), _arc_rng.randf_range(-1.0, 1.0), _arc_rng.randf_range(-1.0, 1.0)) * jitter
 		_line(previous, point, color)
 		previous = point
+
+
+# Two crossed ribbons, so it has the same width from every side.
+func _draw_bolt(entry: Dictionary) -> void:
+	var points: PackedVector3Array = entry["points"]
+	var color := Color(entry["color"], bolt_alpha(entry))
+	for i in points.size() - 1:
+		var a := points[i]
+		var b := points[i + 1]
+		if a.is_equal_approx(b):
+			continue
+		var along := (b - a).normalized()
+		var across := along.cross(Vector3.RIGHT if absf(along.y) > 0.9 else Vector3.UP).normalized()
+		for side in [across, along.cross(across)]:
+			var half: Vector3 = side * float(entry["width"]) * 0.5
+			for corner in [a - half, a + half, b + half, a - half, b + half, b - half]:
+				_mesh.surface_set_color(color)
+				_mesh.surface_add_vertex(corner)
 
 
 func _draw_ring(entry: Dictionary) -> void:

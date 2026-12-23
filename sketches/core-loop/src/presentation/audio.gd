@@ -3558,7 +3558,10 @@ func _connect_all(events) -> void:
 	events.cogs_collected.connect(_on_cogs)
 	events.achievement_earned.connect(func(_id: String): play("achievement_earned"))
 	events.rescue_completed.connect(func(quest: String):
-		if SpillwayStory.rescue_has_sting(quest):
+		var world = ctx.root.get("world") if ctx.get("root") != null else null
+		var rescue = world.get("rescue") if world != null else null
+		var guest: bool = rescue != null and rescue.has_method("guest_in") and rescue.guest_in(quest) != ""
+		if not guest and SpillwayStory.rescue_has_sting(quest):
 			_story_until_ms = SimClock.display_msec() + STORY_HOLD_MS
 		play("rescue_completed")
 		_play_site_flip("cage:" + quest))
@@ -6181,7 +6184,6 @@ func _connect_redline() -> void:
 	var redline = ctx.player.get("redline") if ctx != null and ctx.get("player") != null else null
 	if redline == null:
 		return
-	_hits_hot_heard = redline.hits_hot
 	redline.changed.connect(func(value: float, band: int):
 		if band > _redline_band:
 			play("slammed", -6.0, Harmony.ratio(REDLINE_RUNGS[band]), "SFX", "smash_whistle")
@@ -6199,7 +6201,6 @@ func _connect_redline() -> void:
 
 const HOT_BAND := 2
 var _cool_due := false
-var _hits_hot_heard := 0
 
 
 func _tend_heat() -> void:
@@ -6209,10 +6210,6 @@ func _tend_heat() -> void:
 	if _cool_due:
 		_cool_due = false
 		play("slammed", 0.0, 1.0, "SFX", "heat_cool")
-	var hits: int = redline.hits_hot
-	if hits > _hits_hot_heard:
-		play("slammed", 0.0, 1.0, "SFX", "heat_hot_hit")
-	_hits_hot_heard = hits
 
 
 var _kettle_on := false

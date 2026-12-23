@@ -1,6 +1,7 @@
 extends SceneTree
 
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
+const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const WardenDam := preload("res://src/combat/warden_dam.gd")
 
 # In a fight there is no goal lamp: the way to go is the machine. While it is in the picture nothing
@@ -134,11 +135,33 @@ func _run() -> void:
 	shown = _shown(plain, false)
 	_t.check("before the fight the amber lamp shows the way", shown.size() == 1 and not shown[0].has("head"), str(shown))
 	for id in ["reactor", "swarm", "mind"]:
-		_t.check("the family %s has a head" % id, EdgeMarkers.HEADS.has(EdgeMarkers.Roster.WARDEN_HEADS[id]))
+		_t.check("the family %s has a head" % id, FoeShapes.PICTURES.has(FoeShapes.Roster.WARDEN_HEADS[id]))
+	_beside(plain)
 	_aims(warden)
 	_offers(plain)
 	_marks.free()
 	quit(_t.verdict())
+
+
+# While a picture explains it, the machine in plain sight wears its head beside it, off the ball.
+func _beside(plain: Node3D) -> void:
+	plain.global_position = Vector3(3.0, 1.0, -20.0)
+	_t.eq("in plain sight it has no head", _shown(plain).size(), 0)
+	_marks.point_out = true
+	for at in [Vector3(3.0, 1.0, -20.0), Vector3(0.0, 1.0, -4.0), Vector3(-16.0, 6.0, -20.0)]:
+		plain.global_position = at
+		var shown := _shown(plain)
+		_t.check("explained by a picture it has, at %s" % at, shown.size() == 1 and shown[0].get("head", "") != "", str(shown))
+		if shown.size() != 1:
+			continue
+		var machine := _cam.unproject_position(at + Vector3.UP * EdgeMarkers.HEAD_LIFT_M)
+		var tip: Vector2 = shown[0].at
+		_t.check("and it points at the machine", tip.direction_to(machine).dot(shown[0].dir) > 0.99, str(shown))
+		var disc: Vector2 = tip - shown[0].dir * (EdgeMarkers.HEAD_DISC + EdgeMarkers.HEAD_POINT)
+		_t.check("clear of the ball", disc.distance_to(_cam.unproject_position(Vector3(0.0, 1.0, 0.0))) > EdgeMarkers.HEAD_DISC + 40.0, str(disc))
+	plain.global_position = Vector3(0.4, 0.0, 60.0)
+	_t.eq("out of the picture it is one head at the edge, not two", _shown(plain).size(), 1)
+	_marks.point_out = false
 
 
 # What the fight wants hit now: one ring on it, as on an open boss, and only in the picture.
