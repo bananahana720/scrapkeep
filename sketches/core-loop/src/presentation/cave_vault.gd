@@ -8,6 +8,7 @@ extends RefCounted
 ##   domes   {at, r, high}
 ##   climbs  {box, high}: here a fast ball rides up the wall, so the roof keeps `high` metres of air right up to
 ##           the rock. The rock there has to stand higher than that
+##   tubes   {box, high}: the same for a water tube that rises there
 ##   holes   {at, r}
 ##   top     metres from the floor up to the land above
 ## A slab of roof that can fall brings its own low piece of roof and its own opening, see SLAB_*.
@@ -29,6 +30,9 @@ const PARKS := {
 		# The lamp road's rock, the great room's and the lake's, and the west side with its galleries.
 		"climbs": [{"box": Rect2(-404, -664, 694, 346), "high": 48.0}, {"box": Rect2(-404, 62, 694, 234), "high": 48.0},
 			{"box": Rect2(-404, -318, 110, 380), "high": 48.0}],
+		# The Warden's three tubes turn upward and come back over their own mouths.
+		"tubes": [{"box": Rect2(-158, 345, 125, 42), "high": 50.0}, {"box": Rect2(34, 250, 104, 84), "high": 50.0},
+			{"box": Rect2(-131, 214, 110, 112), "high": 54.0}],
 		"holes": [{"at": Vector2(-256, -582), "r": 50.0, "open": true}, {"at": Vector2(-188, -440), "r": 11.0}, {"at": Vector2(-7, -336), "r": 17.0, "bright": true},
 			{"at": Vector2(-318, -190), "r": 20.0}, {"at": Vector2(205, -180), "r": 14.0}, {"at": Vector2(-12, 34), "r": 25.0},
 			{"at": Vector2(64, -4), "r": 13.0, "open": true}, {"at": Vector2(172, 62), "r": 12.0}, {"at": Vector2(-226, 6), "r": 13.0},
@@ -175,7 +179,7 @@ func ceiling(x: float, z: float) -> float:
 	var open := smoothstep(2.0, 48.0, wall)
 	air = lerpf(FOOT_AIR_M, air, sqrt(open))
 	var climb := 0.0
-	for place: Dictionary in _row.get("climbs", []):
+	for place: Dictionary in _row.get("climbs", []) + _row.get("tubes", []):
 		var box: Rect2 = place["box"]
 		var off := Vector2(x, z).distance_to(Vector2(x, z).clamp(box.position, box.end))
 		var share := 1.0 - smoothstep(0.0, CLIMB_EDGE_M, off)

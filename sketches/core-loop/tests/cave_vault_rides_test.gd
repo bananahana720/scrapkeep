@@ -70,6 +70,9 @@ func _run() -> void:
 			print("MEASURE climb %d at %d m/s: %d of %d balls above the roof too long, without climbs %d; highest %.0f m over the floor" % [index, speed, over.size(), seen["now"].size(), planted.size(), seen["top"]])
 			if speed == 48.0:
 				_t.check("planted, climb %d without its height: balls are above the roof" % index, planted.size() >= 2, "%d" % planted.size())
+	for place: Dictionary in row["tubes"]:
+		var gaps := _gaps(roof, (place["box"] as Rect2).grow(CaveVault.CLIMB_EDGE_M))
+		_t.check("tubes in %s: the roof ends inside the rock" % place["box"], gaps[0].is_empty() and gaps[1] >= 40, "%d of %d places: %s" % [gaps[0].size(), gaps[1], gaps[0].slice(0, 8)])
 	var loose := _loose(roof)
 	_t.check("what hangs starts just inside the roof", loose[0].is_empty() and loose[1] > 0, "%d of %d: %s" % [loose[0].size(), loose[1], loose[0]])
 	_t.check("planted, a roof without climbs: plants do not start in it", not _loose(roofs["planted"])[0].is_empty())
