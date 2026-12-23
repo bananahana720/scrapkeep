@@ -101,14 +101,25 @@ func _gap(mark: Node3D) -> float:
 	return low - ground
 
 
-# Metres between the middle of a patch of paint and what is under it.
+# The corner of the paint that hangs highest over what lies under it. Paint follows the ground, so its middle says
+# nothing about a mark that lies across a kerb.
 func _paint_gap(paint: MeshInstance3D) -> float:
-	var at := (paint.global_transform * paint.mesh.get_aabb()).get_center()
-	var ground: float = _game.world.terrain.height(at.x, at.z)
-	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * LOOK_DOWN_M)
-	var hit := paint.get_world_3d().direct_space_state.intersect_ray(ray)
-	var under := ground if hit.is_empty() else maxf(ground, (hit["position"] as Vector3).y)
-	return at.y - under
+	var space := paint.get_world_3d().direct_space_state
+	var worst := -INF
+	var seen := {}
+	for corner: Vector3 in paint.mesh.get_faces():
+		if seen.has(corner):
+			continue
+		seen[corner] = true
+		var at := paint.global_transform * corner
+		var gap: float = at.y - _game.world.terrain.height(at.x, at.z)
+		if gap > REACH_M:
+			var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * LOOK_DOWN_M)
+			var hit := space.intersect_ray(ray)
+			if not hit.is_empty():
+				gap = minf(gap, at.y - (hit["position"] as Vector3).y)
+		worst = maxf(worst, gap)
+	return INF if seen.is_empty() else worst
 
 
 func _lands(target: Vector3) -> bool:
@@ -138,4 +149,9 @@ func _planted_faults(standing: Node3D) -> void:
 	_game.add_child(sky)
 	sky.global_position = standing.global_position + Vector3(0.0, 9.0, 6.0)
 	_t.check("planted: paint hung in the air is caught", _paint_gap(sky) > REACH_M, "%.2f" % _paint_gap(sky))
+	sky.global_position = standing.global_position + Vector3(0.0, 0.0, 6.0)
+	sky.global_position.y = _game.world.terrain.height(sky.global_position.x, sky.global_position.z)
+	sky.rotation.x = 0.6
+	sky.scale = Vector3.ONE * 3.0
+	_t.check("planted: paint with one edge in the air is caught", _paint_gap(sky) > REACH_M, "%.2f" % _paint_gap(sky))
 	sky.free()

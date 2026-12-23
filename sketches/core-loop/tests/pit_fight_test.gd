@@ -14,6 +14,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Rig := preload("res://src/combat/pit_hoist_rig.gd")
+const ShaftDraft := preload("res://src/world/shaft_draft.gd")
 const Ore := preload("res://src/combat/pit_ore_fall.gd")
 const Fight := preload("res://src/combat/pit_fight.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
@@ -603,8 +604,8 @@ func _whole_fight() -> void:
 	if not is_instance_valid(rig):
 		return
 	player.source.hold = {}
-	var rising := Rig.DRAFT_SPEED + 16.0
-	player.reset_to(rig.global_position + Vector3.DOWN * (Rig.DRAFT_DEPTH + 3.0), Vector3.UP * rising)
+	var rising := ShaftDraft.UP_MPS + 16.0
+	player.reset_to(rig.global_position + Vector3.DOWN * (ShaftDraft.DEPTH + 3.0), Vector3.UP * rising)
 	for i in 4:
 		await physics_frame
 	t.check("the shaft draft never brakes a faster ascent", player.body().linear_velocity.y > rising - 5.0, str(player.body().linear_velocity))

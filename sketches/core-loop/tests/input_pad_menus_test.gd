@@ -90,6 +90,10 @@ func _run() -> void:
 		_t.check("S5-3 A with %s open starts nothing" % page, flow.state_name() == "title" and _game.screens.overlay_open(), "state %s" % flow.state_name())
 		Push.pad(root, JOY_BUTTON_B)
 		await _frames(2)
+		# The A above has turned the help to its second page: from there the first B only goes back a page.
+		if page == "toggle_help" and _game.screens.help_open():
+			Push.pad(root, JOY_BUTTON_B)
+			await _frames(2)
 		_t.check("S5-3 B closes %s" % page, not _game.screens.overlay_open() and flow.state_name() == "title", "state %s" % flow.state_name())
 	Push.pad(root, JOY_BUTTON_DPAD_DOWN)
 	await _frames(2)
@@ -179,7 +183,7 @@ func _run() -> void:
 	_t.check("S5-2 no focus after a new run from the death screen", flow.in_play() and _focus() == null, "state %s focus %s" % [flow.state_name(), _focus()])
 	flow._set_state(flow.SUMMARY)
 	_game.summary_latched = false
-	_t.eq("S5-5 B on the summary is Space", _game.pad_screen_key(_pad(JOY_BUTTON_B)), KEY_SPACE)
+	_t.eq("S5-5 B on the summary is C", _game.pad_screen_key(_pad(JOY_BUTTON_B)), KEY_C)
 	_t.eq("S5-5 A on the summary is N", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_N)
 	_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
 	_t.check("S5-5 A on the summary starts a new run", flow.in_play(), "state %s" % flow.state_name())

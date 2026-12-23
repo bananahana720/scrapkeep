@@ -28,6 +28,7 @@ const HINT_BAND := 56.0
 const COPY_HEIGHT := 110.0
 const SHADE_FROM := 0.68
 const CREDITS_WIDTH := 0.34
+const CREDITS_MARGIN := 24.0
 const SKIP_HINT := [{"say": "Any key skips to the summary"}]
 const PRELUDE_HINT := [{"say": "Any key skips to the victory lap"}]
 const SUPPER_HINT := [{"say": "Any key goes to the title"}]
@@ -61,19 +62,23 @@ var _credits_clip: Control
 var skip_hint
 var _picture: TextureRect
 var _shade: TextureRect
-var _credits_back: ColorRect
+var _credits_back: TextureRect
 var _cut: ColorRect
 var quiet_gun: Node3D
 var cannon_answered := false
 var cannon_answer_at := -1.0
 var lap := {}
 var prelude := false
+# Who ran and who is home, for the pictures.
+var runner_id := ""
+var pilots_home: Array[String] = []
 var _opened_at := 0.0
 var _credits_source := CREDITS
 var _credits_pages: PackedStringArray = PackedStringArray()
 
 
-func start(game_ref, lap_stats := {}, prelude_only := false) -> void:
+# `owed` is what a run that was left kept for its supper (company()); it replaces the run in hand.
+func start(game_ref, lap_stats := {}, prelude_only := false, owed := {}) -> void:
 	game = game_ref
 	lap = lap_stats
 	prelude = prelude_only
@@ -83,16 +88,21 @@ func start(game_ref, lap_stats := {}, prelude_only := false) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var began := Time.get_ticks_usec()
 	_order = _world_order()
+	var told: Dictionary = owed if owed.has("runner") else company(game)
+	runner_id = String(told.runner)
+	pilots_home.assign(told.home)
+	# After the ride only the supper is left, whether or not the ride's numbers were kept. So it is where a world's
+	# end has nothing to tell.
+	var after_ride := not lap.is_empty() or not owed.is_empty() or Worlds.ends_untold(game.ctx.stages.world_of(game.run.stage))
 	_build_view()
 	_build_crew()
-	var untold := Worlds.ends_untold(game.ctx.stages.world_of(game.run.stage))
-	if lap.is_empty() and not untold:
+	if not after_ride:
 		_build_worlds()
 	if not prelude:
 		supper = _build_picture("supper")
 	if prelude:
 		skip_hint.setup(PRELUDE_HINT)
-	elif not lap.is_empty():
+	elif after_ride:
 		skip_hint.setup(SUPPER_HINT)
 	prepare_usec = Time.get_ticks_usec() - began
 	active = true
@@ -100,7 +110,7 @@ func start(game_ref, lap_stats := {}, prelude_only := false) -> void:
 	_credits_source = credits_text(lap)
 	_credits_pages = _build_credits_pages(_credits_source)
 	_credits.text = _credits_source
-	if untold or not lap.is_empty():
+	if after_ride:
 		elapsed = WORLD_SECONDS * 3.0
 		_opened_at = elapsed
 	advance(0.0)
@@ -173,12 +183,11 @@ func _build_view() -> void:
 	_copy.offset_bottom = -HINT_BAND
 	_copy.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_credits_back = _backing(0.0, 1.0, Color(works.fill, 0.55))
-	_credits_back.anchor_right = CREDITS_WIDTH
+	_credits_back = _side_fade(Color(works.fill, 0.55))
 	_credits_back.visible = false
 	_credits_clip = Control.new()
 	_credits_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_credits_clip.offset_bottom = -HINT_BAND - COPY_HEIGHT
+	_credits_clip.offset_bottom = -HINT_BAND
 	# The roll keeps to the left so it never covers the people at the table.
 	_credits_clip.anchor_right = CREDITS_WIDTH
 	_credits_clip.clip_contents = true
@@ -191,6 +200,8 @@ func _build_view() -> void:
 	_credits_clip.add_child(_credits)
 	_credits.text = CREDITS
 	_credits.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_credits.offset_left = CREDITS_MARGIN
+	_credits.offset_right = -CREDITS_MARGIN
 	_credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	skip_hint = CreditsHint.new()
 	skip_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -216,7 +227,7 @@ static func compose_credits(stats: Dictionary, music: PackedStringArray) -> Stri
 		text = text.substr(0, at) + "\n" + "\n".join(music) + text.substr(at)
 	if stats.is_empty():
 		return text
-	var block := "Victory lap\nTop speed %d m/s · Best air %.1f s · Rim laps %d" % [int(stats.get("top_speed", 0.0)),
+	var block := "Victory lap\nTop speed %d m/s\nBest air %.1f s\nRim laps %d" % [int(stats.get("top_speed", 0.0)),
 		float(stats.get("best_air", 0.0)), int(stats.get("rim_laps", 0))]
 	var thanks := text.rfind("\n\n")
 	return text.substr(0, thanks) + "\n\n" + block + text.substr(thanks)
@@ -238,6 +249,11 @@ func shade_rect() -> Rect2:
 
 func words_font_size() -> int:
 	return _copy.get_theme_font_size("font_size")
+
+
+# The line under the picture as the player sees it, empty when none stands there.
+func words_shown() -> String:
+	return _copy.text if _copy.visible else ""
 
 
 func words_rect() -> Rect2:
@@ -287,6 +303,29 @@ func _fade_to_dark(from: float, colour: Color) -> TextureRect:
 	return shade
 
 
+# Behind the roll, with no edge through the picture: full strength under the words, then gone over a
+# third of their width.
+func _side_fade(colour: Color) -> TextureRect:
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.75, 1.0])
+	ramp.colors = PackedColorArray([colour, colour, Color(colour, 0.0)])
+	var texture := GradientTexture2D.new()
+	texture.gradient = ramp
+	texture.fill_from = Vector2(0.0, 0.0)
+	texture.fill_to = Vector2(1.0, 0.0)
+	texture.width = 256
+	texture.height = 4
+	var back := TextureRect.new()
+	back.texture = texture
+	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	back.stretch_mode = TextureRect.STRETCH_SCALE
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back.anchor_right = CREDITS_WIDTH * 4.0 / 3.0
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(back)
+	return back
+
+
 # Words laid straight on a picture carry their own outline.
 func _caption_label(size_px: int, color: Color) -> Label:
 	var label := _label(size_px, color)
@@ -316,10 +355,14 @@ static func home_pilots(of_game) -> Array[String]:
 	return home
 
 
+static func company(of_game) -> Dictionary:
+	return {"runner": _runner(of_game), "home": home_pilots(of_game)}
+
+
 func _build_picture(key) -> Node3D:
 	var picture := EndingStage.new()
 	_scene.add_child(picture)
-	picture.build(key, home_pilots(game), _runner(game), shell, Tuning.RADIUS)
+	picture.build(key, pilots_home, runner_id, shell, Tuning.RADIUS)
 	picture.visible = false
 	return picture
 
@@ -476,8 +519,7 @@ func _advance_supper(at: float) -> void:
 	_credits_back.visible = rolling
 	_credits_clip.visible = rolling
 	_world_label.visible = false
-	_set_credits_copy(at)
-	supper.heed(Worlds.ending_close_to(home_pilots(game), int(at / CREDITS_LINE_SECONDS)))
+	supper.heed(Worlds.ending_close_to(pilots_home, int(at / CREDITS_LINE_SECONDS)))
 	if rolling:
 		_roll_credits(clampf(at / CREDITS_SECONDS, 0.0, 1.0))
 	_cut.color.a = 0.0 if UiTokens.reduced_motion else clampf(1.0 - at / 0.8, 0.0, 1.0)
@@ -486,7 +528,7 @@ func _advance_supper(at: float) -> void:
 
 func _roll_credits(p: float) -> void:
 	var view_h := get_viewport_rect().size.y
-	var height := view_h - HINT_BAND - COPY_HEIGHT
+	var height := view_h - HINT_BAND
 	if UiTokens.reduced_motion:
 		var page_count := maxi(1, _credits_pages.size())
 		var page_idx := mini(page_count - 1, int(p * float(page_count)))
@@ -499,17 +541,6 @@ func _roll_credits(p: float) -> void:
 		if _credits.text != _credits_source:
 			_credits.text = _credits_source
 		_credits.position.y = lerpf(height, -_credits.get_minimum_size().y, p)
-
-
-func _set_credits_copy(credits_at: float) -> void:
-	var close := Worlds.ending_close(home_pilots(game))
-	var slot := int(credits_at / CREDITS_LINE_SECONDS)
-	_copy.visible = true
-	_copy.text = close[slot] if slot < close.size() else String(Worlds.ENDING.sign)
-	if UiTokens.reduced_motion:
-		_copy.modulate.a = 1.0
-	else:
-		_copy.modulate.a = clampf(fmod(credits_at, CREDITS_LINE_SECONDS) / 0.4, 0.0, 1.0) if slot < close.size() else 1.0
 
 
 static func _build_credits_pages(source: String) -> PackedStringArray:
@@ -550,6 +581,8 @@ func _enter_supper() -> void:
 	for picture in worlds:
 		picture.visible = false
 	supper.visible = true
+	# Nothing is said under the supper.
+	_copy.visible = false
 	_light(supper.row["light"])
 	if quiet_gun != null:
 		quiet_gun.visible = false

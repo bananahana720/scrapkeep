@@ -16,7 +16,7 @@ const T := preload("res://tests/support/t.gd")
 #
 # PLANT --plant-shut-valve -> [quench ride]
 # PLANT --plant-soft-hull -> [damage alone breaks no phase]
-# PLANT --plant-late-phase -> [four hits by his own iron break every phase]
+# PLANT --plant-late-phase -> [hits by his own iron break every phase]
 # PLANT --plant-fast-scooter -> [scooter pace]
 
 const DT := 1.0 / 90.0
@@ -135,7 +135,8 @@ func _clash_checks() -> void:
 	var hull = _boss.ship.hull
 	var spot: Vector3 = _boss.arena.point_at(0.3, 30.0, 1.0)
 	Harness.put_ball(_game, spot)
-	for _tick in int(6.0 / DT):
+	# He lets a bank that is about to burn go first.
+	for _tick in int(12.0 / DT):
 		if _boss.charging():
 			break
 		_boss.advance(DT)
@@ -224,7 +225,7 @@ func _fight_to_the_end() -> void:
 	await _damage_alone()
 	_phases.clear()
 	flow.retry_stage()
-	# What breaks him is his own iron: four hits by it in each phase.
+	# What breaks him is his own iron: as many hits by it as the phase asks for.
 	for phase in [1, 2, 3]:
 		for i in Works.QUOTAS[phase]:
 			_boss.works.score(phase, _boss.works.mouth())
@@ -233,7 +234,7 @@ func _fight_to_the_end() -> void:
 	var on_tick: bool = _phases.all(func(p): return p["live_phase"] == p["phase"] and p["phase_clock"] == 0.0)
 	if T.plant_active("--plant-late-phase"):
 		on_tick = false
-	_report("four hits by his own iron break every phase", order == [1, 2, 3, 4] and on_tick and _phases[3]["name"] == "chase",
+	_report("hits by his own iron break every phase", order == [1, 2, 3, 4] and on_tick and _phases[3]["name"] == "chase",
 		"phases %s, each published on the tick it began: %s" % [str(order), on_tick])
 	var breaks: Array = _phases.slice(1).map(func(p): return p["spilled"])
 	_report("phase breaks pay scrap", breaks.size() == 3 and breaks.all(func(v): return v >= Rules.BREAK_SPILL),

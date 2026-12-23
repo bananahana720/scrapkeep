@@ -17,10 +17,14 @@ const LIFT := 3.6
 const WRECK_S := 2.2
 # He bends down for the next one in between.
 const PAUSE := 4.5
+# How far out he can throw.
+const FAR := 57.0
 
 var thrown := 0
 var _burst: Callable
 var _next := INF
+var _way := 0.0
+var _straight := true
 var _air: Array[Dictionary] = []
 
 
@@ -53,6 +57,71 @@ func throw(mark, deck: Node3D, from: Vector3, clock: float) -> void:
 	crate.scale = Vector3.ONE * _fit(crate)
 	crate.global_position = deck.to_global(from)
 	_air.append({"mark": mark, "crate": crate, "deck": deck, "from": from})
+
+
+# No place is free of iron, so this one stays on the deck.
+func skip(clock: float) -> void:
+	_next = clock + PAUSE
+
+
+# Is the whole ring on ground where no iron lies? `iron` holds the bands, `cold` knows the quarters that are shut off.
+static func dry(arena, at: Vector3, iron: Array[Vector2], cold: Callable) -> bool:
+	var out: float = arena.radius_of(at)
+	var turn: float = arena.angle_of(at)
+	for band in iron:
+		if out + RADIUS <= band.x or out - RADIUS >= band.y:
+			continue
+		for i in 17:
+			var spot := at
+			if i > 0:
+				spot += arena.dir(turn + i * TAU / 8.0) * RADIUS * (1.0 if i <= 8 else 0.5)
+			var r: float = arena.radius_of(spot)
+			if r > band.x and r < band.y and not cold.call(spot):
+				return false
+	return true
+
+
+# The dry place nearest to `want` on its spoke, or INF. Once he has moved a throw in or out he stays with that
+# side, so the edge does not jump across the iron while it slides.
+func place(arena, want: Vector3, near: Callable, iron: Array[Vector2], cold: Callable) -> Vector3:
+	if near.call(want) and dry(arena, want, iron, cold):
+		return want
+	var turn: float = arena.angle_of(want)
+	var out: float = arena.radius_of(want)
+	var best := Vector3.INF
+	var least := INF
+	for way: float in [1.0, -1.0]:
+		for i in range(1, ceili(FAR * 2.0)):
+			var r := out + way * i * 0.5
+			var cost := i * 0.5 + (0.0 if _way == 0.0 or _way == way else FAR)
+			if r < 0.0 or r > FAR or cost >= least:
+				break
+			var at: Vector3 = arena.point_at(turn, r)
+			if near.call(at) and dry(arena, at, iron, cold):
+				best = at
+				least = cost
+				break
+	if best != Vector3.INF:
+		_way = signf(arena.radius_of(best) - out)
+	return best
+
+
+# The edge slides out from under the ball. Where iron lies in between it comes round on the dry ring instead.
+func begin(arena, ball: Vector3, spot: Vector3, iron: Array[Vector2], cold: Callable) -> void:
+	_straight = true
+	for i in 9:
+		_straight = _straight and dry(arena, ball.lerp(spot, i / 8.0), iron, cold)
+
+
+func slide(arena, ball: Vector3, spot: Vector3, share: float) -> Vector3:
+	var way := smoothstep(0.0, 1.0, share)
+	if _straight:
+		return ball.lerp(spot, way)
+	return arena.point_at(lerp_angle(arena.angle_of(ball), arena.angle_of(spot), way), arena.radius_of(spot))
+
+
+func forget() -> void:
+	_way = 0.0
 
 
 static func _fit(crate: Node3D) -> float:

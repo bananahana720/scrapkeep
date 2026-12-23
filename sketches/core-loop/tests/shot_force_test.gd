@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Hitscan := preload("res://src/combat/hitscan.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const Foreman := preload("res://src/combat/foreman.gd")
@@ -51,6 +52,7 @@ func _run() -> void:
 	_rows()
 	physics_frame.connect(_pin)
 	await _boot(0)
+	await _first_tap("the first shot of a run", 0)
 	var original := Engine.physics_ticks_per_second
 	for rate in RATES:
 		Engine.physics_ticks_per_second = rate
@@ -62,11 +64,15 @@ func _run() -> void:
 		await _braced(rate)
 		await _heavy_held(rate)
 		await _left_alone(rate)
+		for i in 3:
+			_spawn("plated_brute", 13.0)
+			await _first_tap("%d Hz, straight after the ball was moved" % rate, 0, get_first_node_in_group("enemy"))
 	Engine.physics_ticks_per_second = original
 	await _charged_shot()
 	_game.free()
 	for pilot in STANDING_PILOTS:
 		await _boot(pilot)
+		await _first_tap("the first shot of a run", pilot)
 		if pilot in WALK_PILOTS:
 			for rate in RATES:
 				Engine.physics_ticks_per_second = rate
@@ -234,6 +240,36 @@ func _poses(rate: int) -> void:
 	_t.check("%d Hz each of Rivet's hits is a kick of its own" % rate, free, "lean, and what is left before the next hit: %s" % ", ".join(kicks))
 
 
+# Waits like a player: the trigger goes when the crosshair is on the machine. Returns the seconds that took, INF if never.
+func _until_aimed(enemy: Node3D) -> float:
+	var space: PhysicsDirectSpaceState3D = _game.get_world_3d().direct_space_state
+	for i in 2 * Engine.physics_ticks_per_second:
+		_aim_at(enemy)
+		await physics_frame
+		if Hitscan.aim(space, _game.ctx.aim_origin(), _game.ctx.aim_forward(), _game.player.ball_position(), 60.0)["on_enemy"]:
+			return float(i + 1) / Engine.physics_ticks_per_second
+	return INF
+
+
+# A tap hits what the crosshair stands on, from the first moment on. Without an `enemy` one is put ahead of the ball.
+func _first_tap(when: String, pilot: int, enemy: Node3D = null) -> void:
+	if enemy == null:
+		var ahead: Vector3 = _game.player.ball_position() + _game.ctx.heading() * 13.0
+		enemy = _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(ahead.x, ahead.z, 1.6))
+		enemy.hp = 100000.0
+	var landed := [0]
+	var note := func(who: Node3D, _kind: String, _force: float) -> void: landed[0] += int(who == enemy)
+	_game.events.enemy_struck.connect(note)
+	var took := await _until_aimed(enemy)
+	_game.player.source.press = {"fire_pressed": true}
+	for i in roundi(0.6 * Engine.physics_ticks_per_second):
+		await physics_frame
+	_game.events.enemy_struck.disconnect(note)
+	_t.check("pilot %d, %s: a tap with the crosshair on the machine hits it" % [pilot, when], landed[0] >= 1,
+		"%d hits, aimed after %.2f s" % [landed[0], took])
+	_clear()
+
+
 # A held trigger, for real: the shot that leaves on release rocks a heavy machine further than a tap does.
 func _charged_shot() -> void:
 	var leans := []
@@ -243,10 +279,7 @@ func _charged_shot() -> void:
 		var landed := [0]
 		var note := func(who: Node3D, _kind: String, _force: float) -> void: landed[0] += int(who == enemy)
 		_game.events.enemy_struck.connect(note)
-		# The eye follows the aim a frame later, so it is on the machine before the trigger goes.
-		for i in 10:
-			_aim_at(enemy)
-			await physics_frame
+		await _until_aimed(enemy)
 		_game.player.source.press = {"fire_pressed": true}
 		var peak := 0.0
 		for i in roundi((hold + 0.6) * Engine.physics_ticks_per_second):

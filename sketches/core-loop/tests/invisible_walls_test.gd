@@ -62,10 +62,10 @@ func _run() -> void:
 	_t.check("the jukebox cabinet is solid as high as a ball is, and not above what is drawn (%.2f m, drawn to %.2f m)" % [box_top, cabinet.end.y],
 		box_top > 1.4 and box_top < cabinet.end.y + 0.1)
 
-	var row := {"id": "hoodoo_1", "recipe": "anchor_hoodoo", "size": [283, 10, 273]}
+	var row := {"id": "hoodoo_1", "recipe": "anchor_hoodoo", "size": [283, 9, 273]}
 	var fit := ParkRecipes.anchor_fit_boxes(row)
 	var upper := fit.filter(func(b): return float(b["h"][0]) >= 2.0)
-	_t.check("hoodoo a at size 10 splits its upper column (%d bands)" % upper.size(), upper.size() >= 2)
+	_t.check("hoodoo a at size 9 splits its upper column (%d bands)" % upper.size(), upper.size() >= 2)
 	var widest := 0.0
 	var narrowest := INF
 	for b: Dictionary in upper:

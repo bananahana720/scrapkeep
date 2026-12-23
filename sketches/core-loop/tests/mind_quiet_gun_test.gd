@@ -15,6 +15,12 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 
 
+# The gun needs no hall around it. What the hall does when the Mind falls is mind_rest_test's.
+class NoHall extends Mind:
+	func _begin_rest() -> void:
+		pass
+
+
 func _expected_checks() -> int:
 	return EXPECTED_QUIET_CHECKS
 
@@ -31,7 +37,7 @@ func _cases() -> void:
 	_t = T.new("mind_quiet_gun_test")
 	await _reset()
 	_game.run.class_def = ClassDef.by_id("pylon_engineer")
-	var mind := Mind.new()
+	var mind := NoHall.new()
 	root.add_child(mind)
 	mind.setup(_game.ctx)
 	mind.set_physics_process(false)

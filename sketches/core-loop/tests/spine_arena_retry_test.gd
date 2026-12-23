@@ -120,17 +120,17 @@ func _physics_process(_delta: float) -> bool:
 			_wait = 0
 		"victory":
 			if flow.state_name() == "summary" and not _s.has("summary_first"):
-				_s["summary_first"] = _game.screen_key(KEY_SPACE)
-				_s["after_early_space"] = flow.state_name()
+				_s["summary_first"] = _game.screen_key(KEY_C)
+				_s["after_early_key"] = flow.state_name()
 				held_release()
 				if _game.screens.ending_open():
 					_game.screens._close_ending()
 				_game.summary_latched = false
-				_game.screen_key(KEY_SPACE)
-				_s["after_late_space"] = flow.state_name()
-				_report("summary guard", _s["after_early_space"] == "summary" and _s["after_late_space"] == "class_select",
-					"Space the moment the summary appeared left flow in %s; after the latch opened Space went to %s"
-						% [_s["after_early_space"], _s["after_late_space"]])
+				_game.screen_key(KEY_C)
+				_s["after_late_key"] = flow.state_name()
+				_report("summary guard", _s["after_early_key"] == "summary" and _s["after_late_key"] == "class_select",
+					"C the moment the summary appeared, with Space still held, left flow in %s; after the latch opened C went to %s"
+						% [_s["after_early_key"], _s["after_late_key"]])
 				print("spine_arena_retry_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 				quit(0 if _failures == 0 else 1)
 				return true
