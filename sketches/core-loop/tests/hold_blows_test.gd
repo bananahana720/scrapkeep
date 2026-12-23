@@ -8,6 +8,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
 const T := preload("res://tests/support/t.gd")
 
 const CREW := ["chaser", "chaser", "lobber", "line_cutter"]
@@ -77,8 +78,9 @@ func _pass(seconds: float) -> void:
 		await physics_frame
 
 
+# The crews' marks. The park's own machines mark their beat too, and go on with it.
 func _marks() -> int:
-	return get_nodes_in_group(Threat.GROUP).size()
+	return get_nodes_in_group(Threat.GROUP).filter(func(mark: Node) -> bool: return mark is Telegraph).size()
 
 
 func _strikes(within_s: float) -> bool:

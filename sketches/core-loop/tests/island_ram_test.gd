@@ -33,7 +33,7 @@ const LEAD_S := 1.0
 const SHORT_OF_HIM_M := 12.0
 # Balls in the air reach the fingers, which point up: so high over the ground, and so far beside his middle. The highest
 # fly over fingers that are folded.
-const HIGH := [4.0, 6.5, 9.0, 11.5, 14.0]
+const HIGH := [4.0, 6.5, 9.0, 10.5, 11.5, 12.0, 12.5, 13.0, 14.0]
 const HIGH_BESIDE := [-3.0, -1.0, 1.0, 3.0]
 const HIGH_RUN_M := 9.0
 const FOLDS := {"chunk_lost": "Finger3", "chunk_lost_ring": "Finger2", "chunk_lost_middle": "Finger1", "chunk_lost_index": "Finger0"}
