@@ -215,18 +215,6 @@
  "sprung": "",
  "breaks": [
   {
-   "name": "Part_Jib",
-   "bone": "MagStack",
-   "weight": 0.8,
-   "rolls": false,
-   "tool": true,
-   "heart": [
-    0.0,
-    -0.305,
-    -0.2067
-   ]
-  },
-  {
    "name": "Part_Frame",
    "bone": "MagTrapperBody",
    "weight": 1.0,
@@ -236,6 +224,18 @@
     0.0,
     1.4905,
     0.245
+   ]
+  },
+  {
+   "name": "Part_Jib",
+   "bone": "MagStack",
+   "weight": 0.8,
+   "rolls": false,
+   "tool": true,
+   "heart": [
+    0.0,
+    -0.305,
+    -0.2067
    ]
   },
   {

@@ -263,7 +263,7 @@ def mag_trapper():
         d.beam((0.60 * math.cos(g), 1.94 + 0.60 * math.sin(g), 1.55), (1.10 * math.cos(g), 1.94 + 1.10 * math.sin(g), 1.47), 0.05, 0.05, "painted", "graphite", ch=0.0)
     b.grease((0, 1.78, 3.4), 0.5)
     m.load = "MagTopDisc"
-    m.breaks = [["Part_Jib", "MagStack", 0.8], ["Part_Frame", "MagTrapperBody", 1.0], ["Part_WheelL", "WheelL", 0.4], ["Part_WheelR", "WheelR", 0.4]]
+    m.breaks = [["Part_Frame", "MagTrapperBody", 1.0], ["Part_Jib", "MagStack", 0.8], ["Part_WheelL", "WheelL", 0.4], ["Part_WheelR", "WheelR", 0.4]]
     m.look.append(["load", "MagTopDisc", 0.3])
     m.rolling, m.tools = ["Part_WheelL", "Part_WheelR"], ["Part_Jib"]
     m.pose("rest")
@@ -748,7 +748,7 @@ def foreman():
     m.socket("HornMouth", (0, 0.1, 6.0), "ForemanHorn")
     m.socket("Exhaust", (0, -0.1, 6.1), "ForemanHorn", (0, 0, 1))
     m.socket("SteamValve", (0.62, 0, 5.78), "ForemanHorn")
-    m.breaks = [["Part_Clock", "ForemanClock", 1.0], ["Part_Case", "ForemanBody", 1.3], ["Part_Whistle", "ForemanHorn", 0.6], ["Part_WheelL", "WheelFL", 0.3], ["Part_WheelR", "WheelRR", 0.3]]
+    m.breaks = [["Part_Case", "ForemanBody", 1.3], ["Part_Clock", "ForemanClock", 1.0], ["Part_Whistle", "ForemanHorn", 0.6], ["Part_WheelL", "WheelFL", 0.3], ["Part_WheelR", "WheelRR", 0.3]]
     m.rolling, m.tools = ["Part_Clock", "Part_WheelL", "Part_WheelR"], ["Part_Whistle"]
     m.pose("rest")
     m.pose("notice", ForemanClock=((0, 0, 0.08), (0, 0, 12)), ForemanHand=((0, 0, 0), (0, 30, 0)))
@@ -810,7 +810,7 @@ def dispatcher():
     r.plate([(0, -0.12), (0.95, -0.16), (0.82, 0.0), (0.95, 0.16), (0, 0.12)], 0.03, Matrix(((1, 0, 0, 0.85), (0, 0, 1, -0.55), (0, 1, 0, 2.9), (0, 0, 0, 1))), "enamel", "ochre", 0.008)
     m.socket("drop_mouth", (0, 2.58, 2.28), "DispatcherMouth")
     m.socket("Beacon", (0, 0.52, 2.48), "DispatcherBody")
-    m.breaks = [["Part_Neck", "DispatcherNeck", 1.0], ["Part_Cabin", "DispatcherBody", 1.6], ["Part_Signal", "DispatcherRadar", 0.4]]
+    m.breaks = [["Part_Cabin", "DispatcherBody", 1.6], ["Part_Neck", "DispatcherNeck", 1.0], ["Part_Signal", "DispatcherRadar", 0.4]]
     m.rolling, m.tools = [], ["Part_Neck"]
     m.pose("rest")
     m.pose("notice", DispatcherNeck=((0, 0, 0), (0, 0, 14)), DispatcherRadar=((0, 0, 0), (0, -40, 0)))

@@ -313,9 +313,9 @@ def lamp_swarm():
         fx, fy = math.cos(a) * 0.98, math.sin(a) * 0.98
         st.beam((fx, fy, 0.08), (0, 0, 1.15), 0.11, 0.11, "cast", ch=0.0)
         st.disc((fx, fy, 0.05), (0, 0, 1), 0.20, 0.10, 10, "steel")
-    # Central oiled-iron carbide gas generator tank + brass manifold cap
+    # Central dull rust-brown carbide gas generator tank + brass manifold cap (never competes with orange ball)
     st.lathe([(0, 0), (0, 0.40), (0.08, 0.44), (0.90, 0.44), (0.98, 0.38), (0.98, 0)],
-             (0, 0, 0.88), None, 12 if kit.COARSE else 18, "painted", "slate")
+             (0, 0, 0.88), None, 12 if kit.COARSE else 18, "rust")
     st.disc((0, 0, 1.88), (0, 0, 1), 0.48, 0.14, 14, "cast")
     st.number((0, -0.43, 1.32), (0, -1, 0), 0.30)
     st.rod((0, 0, 1.88), (0, 0, 3.42), 0.085, 10, "cast")
