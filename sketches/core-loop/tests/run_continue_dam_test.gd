@@ -119,14 +119,16 @@ func _run() -> void:
 			found += 1
 			_t.check("the part still lies there", s.done and s.pickup != null and s.pickup.global_position.distance_to(lies) < 0.1)
 	_t.eq("both caches are found again", found, 2)
-	_t.check("the cage is open", game.world.rescue.is_done(quest) and game.world.rescue.cage(quest).spent)
+	var cage = game.world.rescue.cage(quest)
+	_t.check("the cage stands there, open", cage != null and cage.spent and game.world.rescue.is_done(quest))
 	for s in game.world.activities.sites.duplicate():
 		if s.given_id == taken_id:
 			game.world.activities.carve_near(s.global_position, 0.5)
 			await _c.roll_to(s.pedestal + Vector3(40, 10, 0))
 			await _c.roll_to(s.pedestal)
 	game.world.rescue.complete(quest)
-	game.world.rescue.cage(quest).fire()
+	if cage != null:
+		cage.fire()
 	var chests := 0
 	for device in game.world.interact.devices:
 		if device.id == chest_id:

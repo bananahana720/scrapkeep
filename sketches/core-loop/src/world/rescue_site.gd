@@ -613,11 +613,11 @@ func thanking() -> bool:
 
 
 # Who sits in this cage for the run. False where nobody does: its pilot was let out of it in an earlier run, and the
-# park has no neighbour for it. Then no cage stands there.
+# park has no neighbour for it. Then no cage stands there. One that was opened in this run stands open, also after Continue.
 func _seat(spec: Dictionary) -> bool:
 	var quest := String(spec.get("quest", ""))
 	var def := ClassDef.by_id(String(spec.get("pilot", PILOT_QUESTS.get(quest, ""))))
-	if _sat.has(quest) or def == null or ctx.run == null:
+	if _sat.has(quest) or is_done(quest) or def == null or ctx.run == null:
 		return true
 	var free: bool = ctx.run.class_id() == def.id or (ctx.root != null and ctx.root.has_method("pilot_unlocked") and ctx.root.pilot_unlocked(def))
 	var map = ctx.terrain.map()
