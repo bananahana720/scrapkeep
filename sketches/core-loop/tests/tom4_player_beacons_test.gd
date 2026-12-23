@@ -100,7 +100,7 @@ func _check_player_augments() -> void:
 		and _tri_count(mast) >= 40 and _tri_count(coils) >= 120 and _tri_count(plate) >= 40,
 		"mast=%d coils=%d plate=%d tris" % [_tri_count(mast), _tri_count(coils), _tri_count(plate)])
 
-	_check_pole_sides([mast, coils, plate])
+	_check_pole_sides([mast, coils, plate, PlayerBall.pylon_rim_mesh()])
 
 	var raw_fin := BoxMesh.new()
 	raw_fin.size = Vector3(2.6, 0.12, 1.5)
