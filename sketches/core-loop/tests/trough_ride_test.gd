@@ -469,11 +469,20 @@ func _water_at(flood: TroughFlood, sheet: int) -> Array:
 
 
 func _clear_of_machines() -> void:
+	var machines: Array = WorkMachines.rows_for("park_flume")
+	if not t.check("(h) working machines stand in the park", not machines.is_empty()):
+		return
 	var gap := _machine_gap(row)
 	t.check("(h) every working machine stands %.0f m clear of the trough" % MACHINE_CLEAR_M, gap > MACHINE_CLEAR_M, "%.1f m" % gap)
+	# The whole trough moved, so that its middle runs over one corner of a machine that is really there.
+	var line := Trough.from_row(row).line.points
+	var middle := line[line.size() / 2]
+	var corner: Vector2 = WorkMachines.footprint(machines[0])[0]
 	var through := row.duplicate(true)
-	through.points[4] = [-130, 42, -90]
-	t.check("(h) a trough laid through the rim road sluice is caught", _machine_gap(through) < 0.0)
+	for point: Array in through.points:
+		point[0] += corner.x - middle.x
+		point[2] += corner.y - middle.z
+	t.check("(h) a trough laid through %s is caught" % machines[0].id, _machine_gap(through) < 0.0)
 
 
 func _machine_gap(of: Dictionary) -> float:
