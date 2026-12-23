@@ -144,6 +144,11 @@ const BANK_LOOK_KEEPS := 0.05
 # How steep the ground has to climb behind the ball: 26 degrees to let the lens in, under 24 it comes out again.
 const BANK_IN := 0.49
 const BANK_OUT := 0.44
+# A built ramp counts as ground where the lens comes this near its top from above, or is under it by no more than this.
+const RAMP_FEEL_M := 0.45
+const RAMP_HIGH_M := 9.0
+const RAMP_LEVEL := 0.6
+const RAMP_OVER_M := 0.3
 # How far the line from the ball to the lens is over the ground when that ground begins to go, and when it is gone.
 const PASS_FROM_M := 0.55
 const PASS_FULL_M := 0.1
@@ -295,6 +300,7 @@ var _rib_seen: Array[bool] = [false, false, false, false, false, false]
 var _humped := false  # The ground between ball and lens is higher than under the lens.
 var _drop := false  # The bank or the edge of a drop behind the ball counts as a wall.
 var _drop_low := INF  # Seconds the ball would have been too far under the lower edge from over the bank. Under 0: it is not.
+var _ramp := false  # The lens's usual place, or the lens, is in a built ramp or close over it.
 var _drop_age := INF  # Seconds since that changed.
 var _stone := 0.0  # How far the sky and the far land behind that bank are stone.
 var _room_seam := Vector3.ZERO
@@ -1372,6 +1378,8 @@ func _land(ball: Vector3, desired: Vector3, floor_at: Callable) -> PackedFloat64
 		# A built floor reaches all the way to the ball unless it stands up like a step.
 		if i == LAND_STEPS or slab < ball.y - 0.5:
 			ground = maxf(ground, slab + CAM_FLOOR_CLEARANCE)
+		if _ramp:
+			ground = maxf(ground, _ramp_over(ball.lerp(desired, float(i) / LAND_STEPS), floor_at))
 		land.append(ground - ball.y)
 	return land
 
@@ -1506,9 +1514,38 @@ func _ground_under(at: Vector3, ball: Vector3, floor_at: Callable) -> float:
 	if not floor_at.is_valid():
 		return -INF
 	var ground := float(floor_at.call(at.x, at.z))
+	if _ramp:
+		ground = maxf(ground, _ramp_over(at, floor_at) - CAM_FLOOR_CLEARANCE)
 	if not _walled or ground + CAM_FLOOR_CLEARANCE <= at.y:
 		return ground
 	return _ground_along(ball, at, floor_at)[LAND_STEPS - 1]
+
+
+# A built ramp is a hollow skin: a lens wholly inside touches nothing and has the ramp's underside right across the
+# picture. Nothing opens it, so its top is ground to stay over, and never a wall or a bank to stand in.
+func _ramp_near(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
+	if not floor_at.is_valid() or _ramp_over(ball, floor_at) > -INF:
+		return false
+	return _ramp_over(desired, floor_at) > -INF or _land_eye.is_finite() and _ramp_over(ball + yaw_basis() * _land_eye, floor_at) > -INF
+
+
+# How high the lens has to be at `at` to stay out of a built ramp there, -INF where none is. Going up from inside one
+# meets its skin from behind. A roof or a beam overhead shows its front.
+func _ramp_over(at: Vector3, floor_at: Callable) -> float:
+	# From over the natural ground, or a lens low in that would meet it first.
+	var from := maxf(at.y - RAMP_FEEL_M, float(floor_at.call(at.x, at.z)) + RAMP_OVER_M)
+	_floor_ray.from = Vector3(at.x, from, at.z)
+	_floor_ray.to = Vector3(at.x, maxf(at.y, from) + RAMP_HIGH_M, at.z)
+	var space := get_world_3d().direct_space_state
+	var top := space.intersect_ray(_floor_ray)
+	if top.is_empty() or absf((top.normal as Vector3).y) < RAMP_LEVEL:
+		return -INF
+	_floor_ray.hit_back_faces = false
+	var front := space.intersect_ray(_floor_ray)
+	_floor_ray.hit_back_faces = true
+	if not front.is_empty() and (front.position as Vector3).y < (top.position as Vector3).y + 0.01:
+		return -INF
+	return (top.position as Vector3).y + CAM_FLOOR_CLEARANCE / absf((top.normal as Vector3).y)
 
 
 # The lens at its usual distance, raised until the ground neither buries it nor stands before the ball.
@@ -1642,14 +1679,17 @@ func _frame_ball(ball: Vector3, floor_at: Callable, previous: Vector3) -> LensWa
 		desired = ball + cam.global_basis * shift
 		cam.global_position = desired
 	_drop_age += _picture_step()
-	if _short_drop(ball, desired, floor_at) != _drop and (_drop_age >= DROP_HOLDS_S or not _ball_shown(ball)):
+	_ramp = _ramp_near(ball, desired, floor_at)
+	var drops := not _ramp and _short_drop(ball, desired, floor_at)
+	_humped = _humped and not _ramp
+	if drops != _drop and (_ramp or _drop_age >= DROP_HOLDS_S or not _ball_shown(ball)):
 		_drop = not _drop
 		_drop_age = 0.0
 	var land := _land(ball, desired, floor_at)
 	var gives := Vector3.INF
 	var lifted := false
 	var covered := false
-	var buried := floor_at.is_valid() and desired.y < float(floor_at.call(desired.x, desired.z))
+	var buried := floor_at.is_valid() and (_ramp or desired.y < float(floor_at.call(desired.x, desired.z)))
 	if not land.is_empty():
 		var raised := _raised(desired - ball, land)
 		if _low_edge(raised) <= deg_to_rad(maxf(OPEN_FOV, cam.fov)) * 0.5 and raised.length() <= LAND_FAR * desired.distance_to(ball):
@@ -1658,6 +1698,9 @@ func _frame_ball(ball: Vector3, floor_at: Callable, previous: Vector3) -> LensWa
 			buried = _over(desired, floor_at) < 0.0
 		else:
 			gives = ball + _give_way(desired - ball, land)
+			if _ramp:
+				cam.global_position = gives
+				return LensWay.LAND
 			# Beyond a hump the lens can hang in the free air and still not see the ball.
 			covered = _humped and not buried and raised.y > desired.y - ball.y + COVERED_M and gives.distance_to(ball) > COVERED_NEAR * desired.distance_to(ball) and not _sees(desired, ball)
 			buried = buried or not floor_at.is_valid()
@@ -1691,7 +1734,7 @@ func _frame_ball(ball: Vector3, floor_at: Callable, previous: Vector3) -> LensWa
 				continue
 			_query.transform.origin = probe
 			if space.intersect_shape(_query, 1).is_empty() \
-					and not (floor_at.is_valid() and probe.y < float(floor_at.call(probe.x, probe.z)) + CAM_FLOOR_CLEARANCE):
+					and not (floor_at.is_valid() and probe.y < maxf(float(floor_at.call(probe.x, probe.z)) + CAM_FLOOR_CLEARANCE, _ramp_over(probe, floor_at))):
 				cam.global_position = probe
 				return LensWay.SIDE
 	# With no free probe, keep the framed picture. The compressed arm
