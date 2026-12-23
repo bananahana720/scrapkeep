@@ -84,7 +84,7 @@ func _armour() -> void:
 	_t.eq("an ordinary hit behind armour still costs a lot", _names(_blow(full, {"lost": full, "hull": full * DamageRule.ARMOUR_SHARE})), ["hurt"])
 	_run.armor_mode = true
 	for form: Dictionary in [{"lost": full}, {"lost": full, "hull": 0.0}]:
-		_audio._on_armor_hit(50.0, 0, "test")
+		_run.armor_hit.emit(50.0, 0, "test")
 		_t.eq("a blow the armour takes whole is only its plates, with %s" % [form], _names(_blow(full, form)), [])
 	_run.metrics["hull_damage"] = float(_run.metrics.get("hull_damage", 0.0)) + full * 0.5
 	_t.eq("the next one through it is heard", _names(_blow(full, {})), ["hurt"])
@@ -103,7 +103,7 @@ func _in_a_row() -> void:
 	_blow(full, little, 1.0)
 	_blow(full, little, 1.0)
 	_t.near("a lot among them keeps its level", _blow(full, {}, 0.2)[0][5], before, 0.01)
-	_t.near("the first little one after a pause is full", _blow(full, little, float(MixRows.HURT["pause_s"]))[0][5], first, 0.01)
+	_t.near("the first little one after a pause is full", _blow(full, little, 3.5)[0][5], first, 0.01)
 
 
 func _room() -> void:
