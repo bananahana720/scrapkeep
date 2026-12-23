@@ -114,9 +114,10 @@ func _hooks() -> void:
 
 
 # Whatever hits the drum gets the water, from wherever and however fast it comes.
+# The last two places lie on either side of the banked wall before the west gate.
 func _every_place() -> void:
 	for at in [Vector2(0, -44), Vector2(0, -30), Vector2(14, -40), Vector2(-14, -40), Vector2(26, -30), Vector2(-26, -30), Vector2(8, -22),
-			Vector2(-8, -22), Vector2(20, -16), Vector2(-20, -16)]:
+			Vector2(-8, -22), Vector2(20, -16), Vector2(-20, -26), Vector2(-14, 8)]:
 		await _fight()
 		_ball(Vector3(at.x, 0.0, at.y), Vector3.ZERO, true)
 		for i in hz:
