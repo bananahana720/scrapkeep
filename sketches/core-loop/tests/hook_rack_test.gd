@@ -258,6 +258,7 @@ func _judge_tags() -> void:
 		run.add_part(cases[name], "test")
 		_game.build.recompute()
 		var true_change: float = run.max_hp - held
+		_report(name + ", and the cream half hangs only with something on it", hook.leaf.visible == (signs > 0), "%d signs" % signs)
 		_report(name, signs == want and (hook.old == full) == (cases[name] == _swap or name.begins_with("less")) and absf(true_change - hook.health) < 0.5 and name.begins_with("less") == (hook.health < 0.0),
 			"%s: flies out '%s', health %+.0f promised, %+.0f true, %d signs" % [cases[name], hook.old, hook.health, true_change, signs])
 		run.remove_part(cases[name])

@@ -48,11 +48,17 @@ func _run() -> void:
 
 	# The rack beside the cards sells its one relic.
 	_t.eq("a relic hangs by the way out", _c.racks("dear").size(), 1)
+	await _c.ticks(2)
+	var hung: Dictionary = game.build.gates.beside
+	_t.eq("it is named beside the gates", hung.get("id", ""), _c.racks("dear")[0].hooks[0].row["id"])
+	_t.eq("with its price", hung.get("price", 0), _c.racks("dear")[0].price(_c.racks("dear")[0].hooks[0].row))
 	game.run.add_cogs(5000)
 	var relic: String = _c.racks("dear")[0].hooks[0].row["id"]
 	await _c.ram(_c.racks("dear")[0].hooks[0])
 	_t.check("the relic is bought", _c.racks("dear")[0].purchases == 1 and relic in game.run.parts)
 	_t.eq("the cards still hang there", game.flow.state_name(), "gates")
+	await _c.ticks(2)
+	_t.check("a sold relic has no name any more", game.build.gates.beside.is_empty(), str(game.build.gates.beside))
 	game.flow.keep_now()
 	before = _c.held()
 	_t.check("Continue with the relic", await _c.again_at_once())

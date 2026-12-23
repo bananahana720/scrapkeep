@@ -26,6 +26,7 @@ const ALONG_M := [0.0, 8.0, -8.0, 16.0, -16.0]
 const HOOK_GAP := 6.0
 const POST_ROOM := 2.9
 const BEAM_Y := 8.2
+const BEAM_HALF_M := 0.4
 const ROPE := 5.8
 const PART_REACH := 1.9
 # Every part hangs equally big, whatever its size on the ball. Part and tag must read 1.5 s before a hit at 25 m/s.
@@ -113,6 +114,8 @@ class Hook extends Node3D:
 	var fly_over := Vector3.ZERO
 	# What this piece would do to the ball as it is now.
 	var signs: Node3D
+	# The cream half of the tag. It hangs only while it has something to say.
+	var leaf: Node3D
 	var signs_for := 0
 	var old := ""
 	var health := 0.0
@@ -291,6 +294,14 @@ func _leave_empty(hook: Hook, old: String) -> void:
 		hook.old = old
 	else:
 		hook.hoist = 1.0
+
+
+# The dear piece while it hangs for sale, for the name beside the gates. Empty once it is sold.
+func dear_on_sale() -> Dictionary:
+	for rack in racks:
+		if rack.kind == DEAR and rack.hooks[0].open:
+			return {"id": rack.hooks[0].row["id"], "price": rack.price(rack.hooks[0].row), "top": rack.to_global(Vector3.UP * (BEAM_Y + BEAM_HALF_M))}
+	return {}
 
 
 func has_dear() -> bool:
@@ -669,9 +680,12 @@ func _hang_tag(hook: Hook) -> void:
 	hook.tag = Node3D.new()
 	hook.add_child(hook.tag)
 	var row_y := TAG_Y + (TAG.y - HOLE_ROW_M) * 0.5 - 0.07
-	_box(hook.tag, Vector3(TAG.x + 0.16, TAG.y + 0.16, 0.12), Vector3(0.0, TAG_Y, 0.0), _dark)
-	_box(hook.tag, Vector3(TAG.x, TAG.y, 0.18), Vector3(0.0, TAG_Y, 0.0), _cream)
-	_box(hook.tag, Vector3(TAG.x, HOLE_ROW_M, 0.24), Vector3(0.0, row_y, 0.0), _dark)
+	_box(hook.tag, Vector3(TAG.x + 0.16, HOLE_ROW_M + 0.16, 0.24), Vector3(0.0, row_y, 0.0), _dark)
+	hook.leaf = Node3D.new()
+	hook.leaf.visible = false
+	hook.tag.add_child(hook.leaf)
+	_box(hook.leaf, Vector3(TAG.x + 0.16, TAG.y + 0.16, 0.12), Vector3(0.0, TAG_Y, 0.0), _dark)
+	_box(hook.leaf, Vector3(TAG.x, TAG.y, 0.18), Vector3(0.0, TAG_Y, 0.0), _cream)
 	for i in HOLES:
 		var hole := _disc(HOLE_R, 0.34, 8)
 		hole.position = Vector3((float(i) - float(HOLES - 1) * 0.5) * HOLE_STEP, row_y, 0.0)
@@ -687,6 +701,7 @@ func _read_out(hook: Hook) -> void:
 	if hook.signs != null:
 		hook.signs.queue_free()
 		hook.signs = null
+	hook.leaf.visible = false
 	hook.poorer = false
 	if hook.row["kind"] == REPAIR or not Parts.has(hook.row["id"]):
 		return
@@ -702,6 +717,7 @@ func _read_out(hook: Hook) -> void:
 		signs.append(_cut(STEP_DOWN, _dark))
 	if signs.is_empty() and hook.row["fits"] != "":
 		signs.append(_show_piece(hook.row["fits"], SIGN_M))
+	hook.leaf.visible = not signs.is_empty()
 	hook.signs = Node3D.new()
 	hook.signs.position = Vector3(0.0, TAG_Y - HOLE_ROW_M * 0.5, SIGN_Z)
 	hook.add_child(hook.signs)
@@ -857,6 +873,7 @@ func _hang_old(hook: Hook, old: String, ball: Vector3, way: Vector3) -> void:
 	hook.spent = true
 	hook.keeps = true
 	hook.old = old
+	hook.leaf.visible = false
 	if hook.signs != null:
 		hook.signs.queue_free()
 		hook.signs = null

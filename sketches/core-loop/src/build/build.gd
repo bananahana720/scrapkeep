@@ -2049,6 +2049,7 @@ func _physics_process(delta: float) -> void:
 			gates.visible = true
 			_hang_dear_piece(gates.offers, ctx.flow.stage())
 			ctx.events.reward_offered.emit(gates.offers)
+		gates.beside = racks.dear_on_sale() if gates.visible else {}
 		if gates.step(ball, _heading()):
 			ctx.events.reward_offered.emit(gates.offers)
 	_step_elements(ball, delta)

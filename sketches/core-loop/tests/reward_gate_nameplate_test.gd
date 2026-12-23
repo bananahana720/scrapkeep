@@ -167,6 +167,14 @@ func _fit_part() -> void:
 	_t.check("B. it comes back below with NAME_HOLD px to spare", not RewardGates.fit_names([hang], space)[0]["above"])
 
 
+	# A thing for sale beside the gates carries its own sign under the beam, so its name stands over the beam.
+	var over := Dictionary(_entry(-1, 400.0, 50.0))
+	over["col"] = Vector2(400.0, 300.0)
+	over["over"] = true
+	var stood: Dictionary = RewardGates.fit_names([over], space)[0]
+	_t.check("B. a name beside the gates stands on its beam", stood["shown"] and is_equal_approx((stood["rect"] as Rect2).end.y, 300.0 - RewardGates.NAME_DROP), str(stood))
+
+
 func _focal() -> float:
 	var view := Vector2(root.get_visible_rect().size)
 	return view.y * 0.5 / tan(deg_to_rad(_cam.fov) * 0.5)
