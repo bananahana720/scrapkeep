@@ -47,7 +47,7 @@ BEHIND = -1.0
 
 PIECES = {
     "basalt_cliff_a": {
-        "seed": 41, "half": 10.6, "rim": (11.3, 0.5), "crest_max": 12.8, "spacing": 1.04,
+        "seed": 48, "half": 10.6, "rim": (11.3, 0.5), "crest_max": 12.8, "spacing": 0.88,
         "front": 2.7, "bow": 0.006, "ends": ((-7.0, 0.8), (7.6, 1.0)), "foot_m": 2.5, "foot_high": 4.2,
     },
 }
@@ -80,19 +80,19 @@ class Column:
     """One column from `low` to `high`, before the bundle's bend."""
 
     def __init__(self, site, poly, low, high, rng, joints=True):
-        self.site, self.poly, self.low, self.high = site, poly, low, high
+        self.place, self.site, self.poly, self.low, self.high = site, site, poly, low, high
         self.tone = rng.uniform(0.18, 0.82)
         cuts = [low]
         if joints:
-            y = low + rng.uniform(0.2, 1.7)
+            y = low + rng.uniform(0.5, 3.4)
             while y < high - 0.45:
                 cuts.append(y)
-                y += rng.choice((rng.uniform(0.6, 1.0), rng.uniform(1.0, 2.0), rng.uniform(1.6, 2.6)))
+                y += rng.choice((rng.uniform(1.1, 2.0), rng.uniform(2.0, 3.6), rng.uniform(3.2, 5.2)))
         cuts.append(high)
         self.drums = []
         walk = Vector((0.0, 0.0))
         for k in range(len(cuts) - 1):
-            walk = walk * 0.4 + Vector((rng.uniform(-0.03, 0.03), rng.uniform(-0.03, 0.03)))
+            walk = walk * 0.4 + Vector((rng.uniform(-0.018, 0.018), rng.uniform(-0.018, 0.018)))
             self.drums.append({
                 "low": cuts[k], "high": cuts[k + 1], "off": walk.copy(), "wide": rng.uniform(0.975, 1.0),
                 "turn": rng.uniform(-0.015, 0.015), "tone": self.tone + rng.uniform(-0.06, 0.06),
@@ -102,6 +102,9 @@ class Column:
         # The break on top is rougher than a joint.
         self.tips[-1] = (rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2))
         self.drums[-1]["chips"][1] = [rng.uniform(0.08, 0.3) if rng.random() < 0.4 else 0.0 for _ in poly]
+
+    def move(self, by):
+        self.site, self.poly = (self.site[0], self.site[1] + by), [(x, z + by) for x, z in self.poly]
 
     def corner(self, k, i, y, end):
         """Corner i of drum k at height y. `end` 0 or 1 when y is the drum's own lower or upper joint."""
@@ -164,9 +167,40 @@ def draw_column(soup, col, beside, least):
             soup.tri(mid, rim[i], rim[(i + 1) % n], ((0.0, 1.0), (0.5, 1.0), (0.5, 1.0)), (1.0, 2.0), col.tone - 0.1, 0.0)
 
 
+def ball_stop(tree, start, way):
+    """Where a ball of 1 m that rolls from `start` along `way` touches the surface, or None."""
+    at = Vector(start)
+    for _ in range(60):
+        gap = tree.find_nearest(at)[3] - 1.0
+        if gap < 0.01:
+            return at + way
+        at += way * gap
+        if (at - Vector(start)).length > 14.0:
+            break
+    return None
+
+
+def hull_mesh(points):
+    bm = bmesh.new()
+    for p in points:
+        bm.verts.new(p)
+    got = bmesh.ops.convex_hull(bm, input=bm.verts)
+    bmesh.ops.delete(bm, geom=list({v for v in got["geom_interior"] + got["geom_unused"] if isinstance(v, bmesh.types.BMVert)}), context="VERTS")
+    return bm
+
+
+def hull_tree(points):
+    bm = hull_mesh(points)
+    tree = BVHTree.FromBMesh(bm)
+    bm.free()
+    return tree
+
+
 class Piece:
     def __init__(self, row):
         self.row = row
+        # How far settle() has moved single stumps out of the rock, by the column's place.
+        self.moved = {}
 
     def rim(self, x):
         return self.row["rim"][0] + self.row["rim"][1] * x
@@ -181,9 +215,9 @@ class Piece:
         return -0.55 + min(0.55, 1.35 * wave(x, 9.0, 2, 3.0))
 
     def crest(self, x):
-        # At the western end it comes down to the foot, and the cap with it.
+        # Towards both ends it comes down to the foot, so the last columns are low ones that lead into the cliff.
         return min(self.rim(x) - 1.3 + 1.1 * wave(x, 0.0, 3, 3.1), self.row["crest_max"] + 0.7 * wave(x, 4.0, 5, 2.4),
-                   1.2 + 1.35 * (self.row["half"] + x))
+                   1.2 + 1.35 * (self.row["half"] + x), 1.0 + 2.3 * (self.row["half"] - x))
 
     def slope(self, x, z):
         """Height of the slant the stumps climb: a rolling ball meets this, so it is even along the cliff."""
@@ -199,13 +233,16 @@ class Piece:
         half, step = row["half"], row["spacing"]
         nx, nz = int(2 * half / step) + 6, int(11.0 / (step * 0.866)) + 2
         sites = [(x, z + 0.8) for x, z in _jittered_grid_points(nx, nz, step, step * 0.29, rng)]
+        # Where a place stays empty its neighbours grow into it: so a few wide columns stand among the slim ones.
+        sites = [s for s in sites if rng.random() > 0.11]
         out, sizes = [], {}
-        for site, poly in voronoi_columns(sites, gap=0.012, clip_r=step * 1.3):
+        for site, poly in voronoi_columns(sites, gap=0.012, clip_r=step * 1.45):
             own = random.Random("%d %.3f %.3f" % (row["seed"], *site))
             span = self.stand(site, max(p[1] for p in poly), own)
             if span is not None:
                 sizes[site] = span
                 out.append(Column(site, poly, *span, own, joints))
+                out[-1].move(self.moved.get(site, 0.0))
         return sites, out, sizes
 
     def stand(self, site, lip, rng):
@@ -232,12 +269,12 @@ class Piece:
         low = -0.6
         if depth < 0.95:
             roll = rng.random()
-            if roll < 0.52:
-                high = max(min(slope, 4.0), crest * rng.uniform(0.38, 0.93))
-            elif roll < 0.64 and crest > 8.0 and east > 2.0:
+            if roll < 0.36:
+                high = max(min(slope, 4.0), crest * rng.uniform(0.42, 0.95))
+            elif roll < 0.42 and crest > 8.0 and east > 4.5:
                 low = rng.uniform(3.6, 6.4)
-        elif depth < 1.9 and rng.random() < 0.28:
-            high = crest * rng.uniform(0.62, 0.95)
+        elif depth < 1.9 and rng.random() < 0.2:
+            high = crest * rng.uniform(0.7, 0.97)
         if east < 1.1 and rng.random() < 0.6:
             high *= rng.uniform(0.45, 0.9)
         if west < 2.6:
@@ -257,9 +294,12 @@ class Piece:
             z = back + (self.front(x) - 1.1 + self.swell(x) - back) * t + 0.45 * step * wave(i, j, 12, 1.3)
             lump = 1.1 * wave(x, z, 13, 2.1) + 0.8 * abs(wave(x, z, 14, 1.1))
             top = self.rim(x) + 0.45 + (lump if j else -0.9)
-            edge = self.crest(x) - 1.7
+            # Never a long sheet: where the columns are low the cliff itself stands behind them.
+            edge = max(self.crest(x) - 1.7, top - 2.4)
             y = top + (edge - top) * max(0.0, (t - 0.45) / 0.55) ** 1.3
             side = min(half - abs(x), 1.6) / 1.6
+            # Beyond the cap's end the sheet dives into the cliff.
+            y -= 2.0 * max(0.0, self.rim(x) - 2.6 - self.crest(x))
             return Vector((x, y - 1.2 * (1.0 - side) ** 2, z - (3.0 * (1.0 - side) if x < 0.0 else 0.0) * t))
 
         grid = [[at(i, j) for j in range(nz + 1)] for i in range(nx + 1)]
@@ -277,17 +317,20 @@ class Piece:
     def rubble(self, soup, cols, near):
         """Short broken pieces: tipped over between columns and cap, and chips on the steps of the stair."""
         rng = random.Random(self.row["seed"] + 5)
-        for k in range(74):
+        for k in range(112):
             x = rng.uniform(-self.row["half"] + 1.9, self.row["half"] - 0.8)
             up = rng.uniform(0.0, 1.0)
-            z = self.front(x) + self.swell(x) - 0.45 - 2.6 * up
+            z = self.front(x) + self.swell(x) - 0.85 - 2.4 * up
             y = self.crest(x) - 0.2 + (self.rim(x) + 0.5 - self.crest(x)) * up ** 0.7
-            # The far mesh keeps every other one, in the same place.
-            self.block(soup if near or k % 2 else Soup(), rng, Vector((x, y, z)), rng.uniform(0.4, 0.78), rng.uniform(0.9, 2.2), rng.uniform(0.05, 0.6), 0.3)
+            # Where the columns run out low there is no cap. The far mesh keeps every third block, in the same place.
+            drawn = self.crest(x) > self.rim(x) - 3.4 and (near or k % 3 == 0)
+            self.block(soup if drawn else Soup(), rng, Vector((x, y, z)), rng.uniform(0.4, 0.78), rng.uniform(0.9, 2.2), rng.uniform(0.05, 0.6), 0.3)
         if not near:
             return
-        stumps = [c for c in cols if 0.3 < c.high < 3.6]
-        for col in rng.sample(stumps, min(20, len(stumps))):
+        for col in cols:
+            rng = random.Random("chip %.3f %.3f" % col.place)
+            if not 0.3 < col.high < 3.6 or rng.random() > 0.22:
+                continue
             r = rng.uniform(0.1, 0.19)
             at = Vector((col.site[0] + rng.uniform(-0.2, 0.2), col.high + 0.02, col.site[1] + rng.uniform(-0.2, 0.2)))
             self.block(soup, rng, at, r, r * 1.7, 1.4, 0.3, sides=4)
@@ -329,17 +372,49 @@ class Piece:
                 if way.dot(mid - Vector(col.site)) < 0.0:
                     way = -way
                 spot = mid + way.normalized() * 0.12
-                other = min((s for s in sites if s != col.site), key=lambda s: (s[0] - spot.x) ** 2 + (s[1] - spot.y) ** 2)
+                other = min((s for s in sites if s != col.place), key=lambda s: (s[0] - spot.x) ** 2 + (s[1] - spot.y) ** 2)
                 # Sides that look into the rock are never seen.
                 buried = way.normalized().y < -0.35 and col.site[1] < self.front(col.site[0]) + 0.6
-                beside.append((-9.0, 99.0) if buried else spans.get(other))
+                # Beside a stump that settle() moved nothing fits any more, so there every side is drawn.
+                apart = col.place in self.moved or other in self.moved
+                beside.append((-9.0, 99.0) if buried else None if apart else spans.get(other))
             draw_column(soup, col, beside, 0.3 if near else 0.6)
             if near:
                 self.close_slits(soup, col, beside)
         self.cap(soup, near)
         self.rubble(soup, cols, near)
         soup.points = [self.bend(p) for p in soup.points]
-        return soup, len(cols)
+        return soup, spans
+
+    def settle(self):
+        """Moves single stumps in or out until a ball meets the drawn stair where it meets the solid.
+
+        Returns how many metres the two still lie apart at the worst place."""
+        solid = hull_tree(self.foot_hull())
+        half, best = self.row["half"], (99.0, {})
+        for turn in range(36):
+            soup, spans = self.build(True)
+            tree = BVHTree.FromPolygons(soup.points, [f[0] for f in soup.faces])
+            off, worst = {}, 0.0
+            for y in (1.0, 1.5, 2.0, 2.5):
+                for k in range(int(16 * half) + 1):
+                    start = (0.125 * k - half, y, 9.0)
+                    rock, hull = (ball_stop(t, start, Vector((0, 0, -1))) for t in (tree, solid))
+                    if rock is None or hull is None:
+                        continue
+                    gap = hull.z - rock.z
+                    worst = max(worst, abs(gap))
+                    if abs(gap) < 0.25:
+                        continue
+                    spot = tree.find_nearest(rock + Vector((0, 0, 1)))[0]
+                    site = min(spans, key=lambda s: (s[0] - spot.x) ** 2 + (s[1] + self.moved.get(s, 0.0) - spot.z + 0.3) ** 2)
+                    off.setdefault(site, []).append(gap)
+            if worst < best[0]:
+                best = (worst, dict(self.moved))
+            for site, gaps in off.items():
+                self.moved[site] = max(-1.0, min(1.0, self.moved.get(site, 0.0) + (0.7 if turn < 10 else 0.3) * (max(gaps) + min(gaps)) / 2))
+        self.moved = best[1]
+        return round(best[0], 2)
 
     def close_slits(self, soup, col, beside):
         """The sides that look out of the cliff but have a neighbour before them, plain. Without them the cliff behind shines
@@ -366,7 +441,7 @@ class Piece:
             x = -half + 2 * half * k / 16
             f = self.front(x) - FOOT_IN_M
             out_m, full = self.row["foot_m"], self.row["foot_high"]
-            high = min(full, 0.7 + 0.9 * (half + x))
+            high = min(full, 1.25 + 0.9 * (half + x))
             for y, z in ((-0.6, f + out_m + 0.2), (0.5, f + out_m), (high, f + 0.3 + (out_m - 0.3) * (1.0 - high / full)), (high, -4.0), (-0.6, -4.0)):
                 out.append(self.bend(Vector((x, y, z))))
         return out
@@ -374,17 +449,6 @@ class Piece:
     def upper_hulls(self, soup, bays=8):
         """Above the stumps one convex solid per bay, laid where a ball would touch the drawn columns."""
         tree = BVHTree.FromPolygons(soup.points, [f[0] for f in soup.faces])
-
-        def touch(start, way):
-            at = Vector(start)
-            for _ in range(60):
-                gap = tree.find_nearest(at)[3] - 1.0
-                if gap < 0.01:
-                    return at + way
-                at += way * gap
-                if (at - Vector(start)).length > 14.0:
-                    break
-            return None
 
         half, high = self.row["half"] - 0.3, self.row["foot_high"]
         marks = []
@@ -394,11 +458,11 @@ class Piece:
             rows = [Vector((x, high - 0.4, -4.0)), Vector((x, top - 0.3, -4.0))]
             levels = [high - 0.4] + [y for y in (5.4, 7.0, 9.0, 11.0, 13.0) if y < top - 1.2]
             for y in levels:
-                got = [p.z for p in (touch((x + dx, max(y, 5.4), 9.0), Vector((0, 0, -1))) for dx in (-0.8, 0.0, 0.8)) if p]
+                got = [p.z for p in (ball_stop(tree, (x + dx, max(y, 5.4), 9.0), Vector((0, 0, -1))) for dx in (-0.8, 0.0, 0.8)) if p]
                 if got:
                     rows.append(Vector((x, y, sum(got) / len(got) - 0.15)))
             for z in (0.2, -2.0):
-                p = touch((x, top + 6.0, z), Vector((0, -1, 0)))
+                p = ball_stop(tree, (x, top + 6.0, z), Vector((0, -1, 0)))
                 if p and p.y > high:
                     rows.append(p)
             marks.append(rows)
@@ -493,11 +557,7 @@ def level(near, far, sky):
 
 
 def to_solid(name, points, root):
-    bm = bmesh.new()
-    for p in points:
-        bm.verts.new((p.x, -p.z, p.y))
-    got = bmesh.ops.convex_hull(bm, input=bm.verts)
-    bmesh.ops.delete(bm, geom=list({v for v in got["geom_interior"] + got["geom_unused"] if isinstance(v, bmesh.types.BMVert)}), context="VERTS")
+    bm = hull_mesh([(p.x, -p.z, p.y) for p in points])
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
@@ -509,7 +569,8 @@ def to_solid(name, points, root):
 
 def make(name):
     piece = Piece(PIECES[name])
-    near, count = piece.build(True)
+    apart = piece.settle()
+    near, spans = piece.build(True)
     far, _ = piece.build(False)
     sky = open_sky([near, far])
     sky = [drop_unseen(near, sky[0], 0.03), drop_unseen(far, sky[1], 0.12)]
@@ -520,7 +581,7 @@ def make(name):
     to_object(name, near, sky[0], root, mat)
     to_object(name + "_far", far, sky[1], root, mat)
     solids = [to_solid("%s_hull%d" % (name, k), points, root) for k, points in enumerate([piece.foot_hull()] + piece.upper_hulls(near))]
-    print("BASALT_CLIFF", json.dumps({"piece": name, "columns": count, "near": near.triangles(), "far": far.triangles(), "solids": len(solids)}))
+    print("BASALT_CLIFF", json.dumps({"piece": name, "columns": len(spans), "stumps moved": len(piece.moved), "solid off by": apart, "near": near.triangles(), "far": far.triangles(), "solids": len(solids)}))
     return root
 
 
@@ -528,9 +589,12 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(MODELS))
+    parser.add_argument("--seed", type=int, help="try another throw of the dice")
     args = parser.parse_args(argv)
     for name in PIECES:
         common.reset()
+        if args.seed is not None:
+            PIECES[name]["seed"] = args.seed
         root = make(name)
         path = Path(args.out) / (name + ".glb")
         common.export(root, str(path), recalc_closed=False)

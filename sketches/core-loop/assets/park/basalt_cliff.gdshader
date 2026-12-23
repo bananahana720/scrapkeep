@@ -12,8 +12,8 @@ varying vec3 at;
 varying vec3 side;
 
 // The warm shade of the cave takes most of the blue out again: this comes out as dark blue-grey.
-const vec3 FRESH = vec3(0.150, 0.200, 0.268);
-const vec3 BROKEN = vec3(0.310, 0.340, 0.365);
+const vec3 FRESH = vec3(0.202, 0.268, 0.356);
+const vec3 BROKEN = vec3(0.600, 0.655, 0.700);
 const vec3 RUST = vec3(0.235, 0.128, 0.066);
 // The cliff stands in even shade, where every side of a column would come out alike. The great room opens to this side,
 // so the sides that look there are paler.
@@ -55,8 +55,9 @@ void fragment() {
 		float edge = 0.5 * UV2.x - abs(UV.x) + rough;
 		float joint = min(UV.y, UV2.y - UV.y) + rough;
 		float near = 1.0 - smoothstep(0.02, 0.09, pixel);
-		// A joint is an open crack a finger wide, an edge is knocked round and pale.
-		rock *= 1.0 - 0.62 * near * (1.0 - smoothstep(0.006, 0.034 + pixel, joint));
+		// A joint is a hair crack that often closes half way round, an edge is knocked round and pale.
+		float open = smoothstep(0.38, 0.62, world_patch(vec2((at.x - at.z) * 1.3, (at.x + at.z) * 1.3 + at.y * 2.0)));
+		rock *= 1.0 - 0.36 * near * open * (1.0 - smoothstep(0.003, 0.018 + pixel, joint));
 		float worn = near * (1.0 - smoothstep(0.012, 0.075 + pixel, edge));
 		rock *= 1.0 + 0.5 * worn;
 		vec3 along = cross(WORLD_Y, n);
@@ -64,7 +65,7 @@ void fragment() {
 		lean = along * turn * worn * 0.75 * (1.0 - up);
 	}
 	float sky = COLOR.b;
-	rock *= mix(0.42, 1.0, smoothstep(0.02, 0.55, sky));
+	rock *= mix(0.58, 1.0, smoothstep(0.02, 0.55, sky));
 
 	vec3 slope = coarse.slope + 0.6 * pores.slope;
 	slope -= n * dot(n, slope);
@@ -72,6 +73,6 @@ void fragment() {
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(n + lean + slope * mix(0.18, 0.62, fine)));
 	ROUGHNESS = mix(0.72, 0.92, dust);
 	SPECULAR = 0.36;
-	AO = clamp(sky * 1.25, 0.06, 1.0);
+	AO = clamp(sky * 1.25, 0.16, 1.0);
 	AO_LIGHT_AFFECT = 0.45;
 }
