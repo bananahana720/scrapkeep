@@ -156,7 +156,8 @@ var _since_cut := INF
 var _hang := Vector3.ZERO
 var _swing_from := Vector3.ZERO
 var _meet := Vector3.INF
-var _meet_way := Vector3.ZERO
+# Never without a direction: his stand is built from it, whoever cut the rope.
+var _meet_way := Vector3.BACK
 var _meet_side := 1.0
 var _swing := -1.0
 # How far to the side of the meeting place he stands, how far his hand is held out, and how he was turned before.
