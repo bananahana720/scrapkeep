@@ -20,7 +20,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if ResourceLoader.exists(OUT):
 		for mat: Material in load(OUT).materials:
-			_keep(mat)
+			_keep(_bare(mat))
 	_shipped = _found.size()
 	get_tree().node_added.connect(func(node: Node): _look.call_deferred(weakref(node)))
 
@@ -36,6 +36,10 @@ func _process(delta: float) -> void:
 func _look_around() -> void:
 	for node in get_tree().root.find_children("*", "", true, false):
 		_look(weakref(node))
+
+
+func count() -> int:
+	return _found.size()
 
 
 func save() -> void:
@@ -62,6 +66,8 @@ func _look(ref: WeakRef) -> void:
 	elif node is Camera3D:
 		_sky(node.environment)
 	elif node is GeometryInstance3D:
+		if node is Label3D or node is SpriteBase3D:
+			_keep(_lettering(node))
 		_take(node.material_override)
 		_take(node.material_overlay)
 		if node is MeshInstance3D and node.mesh != null:
@@ -100,6 +106,29 @@ func _take(mat: Material) -> void:
 		_keep(_bare(mat))
 
 
+# Labels and sprites have no material to read: the engine makes one from their switches
+# (BaseMaterial3D::get_material_for_2d), and this has to come out as the same shader.
+static func _lettering(node: GeometryInstance3D) -> Material:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL if node.shaded else BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED if node.double_sided else BaseMaterial3D.CULL_BACK
+	if node is Label3D or node.transparent:
+		mat.transparency = {
+			Label3D.ALPHA_CUT_DISCARD: BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR,
+			Label3D.ALPHA_CUT_OPAQUE_PREPASS: BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS,
+			Label3D.ALPHA_CUT_HASH: BaseMaterial3D.TRANSPARENCY_ALPHA_HASH,
+		}.get(node.alpha_cut, BaseMaterial3D.TRANSPARENCY_ALPHA)
+	mat.vertex_color_is_srgb = true
+	mat.vertex_color_use_as_albedo = true
+	mat.no_depth_test = node.no_depth_test
+	mat.fixed_size = node.fixed_size
+	mat.alpha_antialiasing_mode = node.alpha_antialiasing_mode
+	mat.texture_filter = node.texture_filter
+	mat.billboard_mode = node.billboard
+	mat.billboard_keep_scale = node.billboard != BaseMaterial3D.BILLBOARD_DISABLED
+	return mat
+
+
 # In an export the file is fixed, so what counts there is the line that says what it lacks.
 func _keep(mat: Material) -> void:
 	var kind := _kind(mat)
@@ -107,7 +136,9 @@ func _keep(mat: Material) -> void:
 		return
 	_found[kind] = mat
 	if _shipped > 0:
-		print("CODE_MATERIAL_NEW %s: %s" % [_wearer.get_path() if _wearer is Node and _wearer.is_inside_tree() else _wearer, kind.left(300).c_escape()])
+		var plain := [] if mat is ShaderMaterial else Array(_kind(ClassDB.instantiate(mat.get_class())).split(" ").slice(1))
+		var words := Array(kind.split(" ")).filter(func(word: String): return not word in plain)
+		print("CODE_MATERIAL_NEW %s: %s" % [_wearer.get_path() if _wearer is Node and _wearer.is_inside_tree() else _wearer, " ".join(words).left(300).c_escape()])
 
 
 # Only what decides the shader's code: switches and modes. Colours, numbers and pictures do not.
@@ -122,7 +153,7 @@ static func _bare(mat: Material) -> Material:
 		return bare
 	var copy: Material = ClassDB.instantiate(mat.get_class())
 	for row in mat.get_property_list():
-		if not row.usage & PROPERTY_USAGE_STORAGE or row.name in UNREAD:
+		if not _counts(row):
 			continue
 		var value: Variant = mat.get(row.name)
 		if value is bool or value is int:
@@ -130,6 +161,10 @@ static func _bare(mat: Material) -> Material:
 		elif value is Texture and mat is ParticleProcessMaterial:
 			copy.set(row.name, PlaceholderTexture2D.new())
 	return copy
+
+
+static func _counts(row: Dictionary) -> bool:
+	return row.usage & PROPERTY_USAGE_STORAGE and not row.name in UNREAD and not row.name.begins_with("metadata/")
 
 
 static func _written_in_code(shader: Shader) -> bool:
@@ -143,7 +178,7 @@ static func _kind(mat: Material) -> String:
 		return "shader " + (mat.shader.code if _written_in_code(mat.shader) else mat.shader.resource_path)
 	var words := [mat.get_class()]
 	for row in mat.get_property_list():
-		if row.usage & PROPERTY_USAGE_STORAGE and not row.name in UNREAD:
+		if _counts(row):
 			var value: Variant = mat.get(row.name)
 			if value is bool or value is int or value is Texture:
 				words.append("%s=%s" % [row.name, value if not value is Texture else "picture"])
