@@ -46,6 +46,11 @@ func free_kites() -> void:
 	_rate = 2.0
 
 
+func add(point: Vector3) -> void:
+	if not _needles.has(point):
+		_needles.append(point)
+
+
 func fell(point: Vector3) -> void:
 	_needles.erase(point)
 	if _needle == point:
@@ -109,20 +114,22 @@ func tick_fuse(delta: float) -> bool:
 
 
 # True only on the tick the fuse runs out. Pickup measures to the shaft,
-# so a glider and a roller can take the very same strike.
-func step(delta: float, ball: Vector3, velocity: Vector3) -> bool:
+# so a glider and a roller can take the very same strike. A resting storm ends the strike it has begun and picks no other.
+func step(delta: float, ball: Vector3, velocity: Vector3, resting := false) -> bool:
 	if _left > 0.0:
 		return tick_fuse(delta)
 	_dry += delta
 	if not _needle.is_finite():
-		if on_tick.is_valid() and not on_tick.call(HUM_S / _rate, delta):
+		if resting or (on_tick.is_valid() and not on_tick.call(HUM_S, delta)):
 			return false
 		_needle = StormSeek.ahead(_needles, ball, velocity, _retry)
 		_age = 0.0
 		if not _needle.is_finite():
 			return false
 		_retry = false
-	_age += delta * _rate
+	# Free kites hurry the strike itself, never its warning. A tick that crosses into it hurries only its last part.
+	var warned := minf(delta, maxf(0.0, HUM_S - _age))
+	_age += warned + (delta - warned) * _rate
 	if _age + CLOCK_EPS >= HUM_S + LIVE_S:
 		_needle = Vector3.INF
 	elif live():
