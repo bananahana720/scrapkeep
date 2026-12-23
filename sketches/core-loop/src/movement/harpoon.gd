@@ -91,7 +91,8 @@ static func _lock(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array,
 			continue
 		if gap > 0.05 and forward.angle_to(from_ball) > ball_cone * stick:
 			continue
-		if Augments.hookable_body(enemy):
+		# A Warden without a guard gives the line nothing to pull on.
+		if Augments.hookable_body(enemy) and not enemy.get_meta("guardless", false):
 			found.append([cam_angle, enemy])
 	found.sort_custom(func(a, b): return a[0] < b[0])
 	var cam_to_ball := from.distance_to(ball)
@@ -151,7 +152,7 @@ static func marks_surface(aim: Dictionary) -> bool:
 
 static func warden_guarded(aim: Dictionary) -> bool:
 	var body = aim.get("body")
-	return is_instance_valid(body) and body.get("kind") == "warden" \
+	return is_instance_valid(body) and body.get("kind") == "warden" and not body.get_meta("guardless", false) \
 		and body.has_method("staggered") and not body.staggered()
 
 
