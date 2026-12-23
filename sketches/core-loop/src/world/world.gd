@@ -16,6 +16,8 @@ const EventView := preload("res://src/world/event_view.gd")
 const Launch := preload("res://src/world/launch.gd")
 const CodexWorld := preload("res://src/world/codex_world.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
+const GreatRows := preload("res://src/world/great_rows.gd")
+const GreatRound := preload("res://src/world/great_round.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
 const TerrainEventView := preload("res://src/world/terrain_event_view.gd")
@@ -96,6 +98,7 @@ var codex_world := CodexWorld.new()
 var discoveries: Array = []
 
 var contraptions := {}
+var great_ball: GreatRound
 var heat_works: HeatWorks
 var _building := {}
 var _entry_skip_frame := -1
@@ -386,7 +389,7 @@ func _lay_heat(stage: int, m) -> void:
 	if is_instance_valid(heat_works):
 		heat_works.queue_free()
 	heat_works = null
-	var rows: Array = m.park.get("heat_rows", []) if "park" in m else []
+	var rows: Array = m.park.get("heat_rows", _great_rows(m).get("heat", [])) if "park" in m else []
 	if rows.is_empty() or ctx.player == null:
 		return
 	heat_works = HeatWorks.new()
@@ -398,6 +401,26 @@ func _lay_heat(stage: int, m) -> void:
 	ctx.deep_beat.struck.connect(heat_works.beat_struck)
 	heat_works.loosened.connect(ctx.deep_beat.let_go)
 	ctx.events.heat_laid.emit(heat_works)
+
+
+static func _great_rows(m) -> Dictionary:
+	return GreatRows.of(String(m.park.get("map", ""))) if "park" in m else {}
+
+
+func _roll_great_ball(stage: int, m) -> void:
+	if is_instance_valid(great_ball):
+		great_ball.queue_free()
+	great_ball = null
+	var row: Dictionary = _great_rows(m).get("ball", {})
+	if row.is_empty() or ctx.player == null:
+		return
+	great_ball = GreatRound.new()
+	terrain.geometry_root(stage).add_child(great_ball)
+	great_ball.roll(ctx.player, ctx.run, m.park, row)
+	var throw := func(velocity: Vector3) -> void: ctx.player.set_velocity_now(velocity, "great_ball")
+	great_ball.struck.connect(throw)
+	great_ball.body().let_go.connect(throw)
+	ctx.events.great_ball_rolls.emit(great_ball)
 
 
 func strike_field():
@@ -453,6 +476,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	if contraptions.has(stage):
 		contraptions[stage].reset()
 	_lay_heat(stage, m)
+	_roll_great_ball(stage, m)
 	catch_net = CatchNet.made_for(m, ctx.tuning.f("gravity"), Callable(terrain, "heights"), ctx.tuning.f("cruise"))
 	_open_the_sky()
 	layer = ""

@@ -1,6 +1,7 @@
 extends Node
 
 const Audio := preload("res://src/presentation/audio.gd")
+const GreatShow := preload("res://src/presentation/great_show.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
@@ -152,6 +153,12 @@ func setup(ctx_ref, staged := false) -> void:
 		var heat_view := HeatView.new()
 		add_child(heat_view)
 		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works))
+		ctx.events.great_ball_rolls.connect(func(ball: Node3D) -> void:
+			var show := GreatShow.new()
+			ball.add_child(show)
+			show.setup(ctx.player, ctx.camera, audio)
+			show.follow(ball)
+			ball.flattened.connect(show.flattened))
 	machine_fx = MachineFx.new()
 	add_child(machine_fx)
 	machine_fx.setup(ctx)

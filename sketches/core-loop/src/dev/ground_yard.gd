@@ -14,7 +14,6 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const KEPT := "res://src/dev/grounds/"
 const PLACES: Array[String] = ["res://assets/grounds/", KEPT, "res://../../artifacts/local/grounds/"]
 const EVERYWHERE := Rect2(-GreatGround.HALF, -GreatGround.HALF, 2.0 * GreatGround.HALF, 2.0 * GreatGround.HALF)
-const GRIND_EVERY_S := 1.1
 const UNDER_M := 3.0
 # From the start of the way in to the crossing, less a moment, so that it is seen coming.
 const CROSS_S := 8.1
@@ -24,7 +23,6 @@ var stone: GreatBall
 var fight: GreatFight
 var _show: GreatShow
 var _hand: FightHand
-var _grind_in := 0.0
 var _rides := []
 
 
@@ -115,8 +113,7 @@ func _roll(rows: Array) -> void:
 	_show = GreatShow.new()
 	add_child(_show)
 	_show.setup(game.player, game.camera, game.audio())
-	_show.dress(stone.body())
-	stone.knocked.connect(_show.knock)
+	_show.follow(stone)
 	stone.body().let_go.connect(func(v):
 		print("[heat] LET GO %.0f on, %.0f up" % [Vector2(v.x, v.z).length(), v.y])
 		_throw(v))
@@ -167,15 +164,3 @@ func _keep_up() -> void:
 	print("[heat] UNDER THE GROUND at ", at.round())
 	var v: Vector3 = game.player.state.velocity
 	game.player.reset_to(to_global(Vector3(at.x, top + Tuning.RADIUS + 0.3, at.z)), Vector3(v.x, 0.0, v.z))
-
-
-func _process(delta: float) -> void:
-	super(delta)
-	if stone == null or works == null:
-		return
-	var gap := clampf(stone.now.speed * 1.3, 11.0, 60.0)
-	_show.mate.global_position = to_global(stone.path.where(maxf(0.0, stone.clock - gap / maxf(stone.now.speed, 1.0))).at + Vector3.UP * 1.2)
-	_grind_in -= delta
-	if _grind_in <= 0.0 and stone.centre().distance_to(game.player.shown_position()) < 90.0:
-		_grind_in = GRIND_EVERY_S
-		_show.hear(stone.centre(), -4.0, clampf(0.5 + stone.now.speed / 80.0, 0.5, 1.1), "rock_grind_dust_hiss")

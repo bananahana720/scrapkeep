@@ -2420,6 +2420,7 @@ const velocitySites = new Map(
     "src/world/victory_lap.gd:_vent": ["Victory vent launch"],
     "src/world/world.gd:_lay_heat": ["Steam throws a glowing ball"],
     "src/world/world.gd:_on_stage_entered": ["Stage entry launch"],
+    "src/world/world.gd:_roll_great_ball": ["The great ball throws whoever is in its way"],
     "src/world/world.gd:_physics_process": ["Launch rail follows its path"],
     "src/world/world.gd:_on_reward_chosen": ["Reward gate starts a ride"],
     "src/world/world.gd:_hold_ride": ["Ride follows its path", "Ride restores exit velocity"],

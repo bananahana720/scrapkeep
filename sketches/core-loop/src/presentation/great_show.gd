@@ -30,6 +30,12 @@ const AIR_S := 6.0
 const AIR_RATE := 22050
 const AIR_JOIN_S := 1.0
 const AIR_DULL := 0.035
+const GRIND_EVERY_S := 1.1
+const GRIND_M := 90.0
+# The second small ball is so many seconds behind the stone, between these distances.
+const MATE_BEHIND_S := 1.3
+const MATE_BEHIND_M := Vector2(11.0, 60.0)
+const MATE_UP_M := 1.2
 
 var player
 var camera
@@ -39,6 +45,8 @@ var mate: OmniLight3D
 var _daylight: SpotLight3D
 var _shaft: MeshInstance3D
 var _air := AudioStreamPlayer.new()
+var _round: GreatBall
+var _grind_in := 0.0
 
 
 func setup(player_ref, camera_ref, audio_ref) -> void:
@@ -56,6 +64,31 @@ func setup(player_ref, camera_ref, audio_ref) -> void:
 	dot.material_override = HeatView.paint(HeatView.FIRE, 1.6)
 	mate.add_child(dot)
 	_open_roof()
+
+
+# Everything of a stone that rolls its round, for as long as it rolls.
+func follow(stone: GreatBall) -> void:
+	_round = stone
+	dress(stone.body())
+	stone.knocked.connect(knock)
+
+
+func _process(delta: float) -> void:
+	if _round == null:
+		return
+	var fast := maxf(_round.now.speed, 1.0)
+	var gap := clampf(fast * MATE_BEHIND_S, MATE_BEHIND_M.x, MATE_BEHIND_M.y)
+	mate.global_position = _round.to_global(_round.path.where(maxf(0.0, _round.clock - gap / fast)).at + Vector3.UP * MATE_UP_M)
+	_grind_in -= delta
+	if _grind_in <= 0.0 and _round.centre().distance_to(player.shown_position()) < GRIND_M:
+		_grind_in = GRIND_EVERY_S
+		hear(_round.centre(), -4.0, clampf(0.5 + fast / 80.0, 0.5, 1.1), "rock_grind_dust_hiss")
+
+
+# It went over something at `at`.
+func flattened(at: Vector3) -> void:
+	dust(at, 40, 12.0, Vector3.UP, 80.0)
+	hear(at, 2.0, 1.0, "rockfall_boom")
 
 
 # Puts the skin and its glow on a great ball. `look` changes them.
@@ -226,6 +259,7 @@ func _open_roof() -> void:
 
 func _let_in(much: float) -> void:
 	_daylight.light_energy = 14.0 * much
+	_daylight.visible = much > 0.0
 	_shaft.visible = much > 0.0
 	_shaft.material_override.set_shader_parameter("lit", much)
 	_air.volume_db = AIR_DB + linear_to_db(maxf(much, 0.001))
