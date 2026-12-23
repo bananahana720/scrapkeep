@@ -546,7 +546,8 @@ def crack(field, deep, c, y, dx):
             half = s * 0.72 * float(gape(p[1]))
             pos.extend([p - half, p + half])
             nor.extend([o, o])
-            uv.extend([(0, p[1] / TOP), (1, p[1] / TOP)])
+            # Counted down from the tip: 1 on the ground, 0 at the top. What runs up it reads it so.
+            uv.extend([(0, 1 - p[1] / TOP), (1, 1 - p[1] / TOP)])
         for k in range(len(line) - 1):
             i = first + 2 * k
             tri.extend([(i, i + 2, i + 1), (i + 1, i + 2, i + 3)])

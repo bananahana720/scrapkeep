@@ -201,8 +201,8 @@ func _crack(spire: Node3D) -> void:
 	var along: PackedVector2Array = rows[Mesh.ARRAY_TEX_UV]
 	var off := 0.0
 	for i in points.size():
-		off = maxf(off, absf(along[i].y - points[i].y / TOP))
-	_t.check("the crack tells its height from 0 to 1", off < 0.01, "%.3f off" % off)
+		off = maxf(off, absf(along[i].y - (1.0 - points[i].y / TOP)))
+	_t.check("the crack counts its height down, 1 on the ground and 0 at the tip", off < 0.01, "%.3f off" % off)
 	var box := _box(points)
 	_t.check("the crack runs from the foot to the tip", box.position.y < 3.0 and box.end.y > TOP - 25.0, "%s" % box)
 
