@@ -903,7 +903,7 @@ func _seat_caller(who: String, line: String, voice_s: float) -> String:
 		_tile.clear()
 	_lead = PLATE_LEAD if named else 0.0
 	_head = PLATE_HEAD if named else 0.0
-	return line.trim_prefix(shown + ": ") if named else line
+	return LoreRows.spoken({"text": line}) if named else line
 
 
 func caller() -> String:

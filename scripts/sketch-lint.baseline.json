@@ -1056,7 +1056,7 @@
     "sketches/core-loop/tests/ui_boss_plate_mount_test.gd": 4,
     "sketches/core-loop/tests/ui_breath_row_test.gd": 11,
     "sketches/core-loop/tests/ui_build_readout_test.gd": 1,
-    "sketches/core-loop/tests/ui_caller_bubble_test.gd": 24,
+    "sketches/core-loop/tests/ui_caller_bubble_test.gd": 23,
     "sketches/core-loop/tests/ui_caller_tile_test.gd": 2,
     "sketches/core-loop/tests/ui_camp_menu_test.gd": 11,
     "sketches/core-loop/tests/ui_class_card_level_test.gd": 8,
