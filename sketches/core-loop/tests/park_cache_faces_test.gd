@@ -57,8 +57,8 @@ const FLUME_EXCEPTIONS := [
 	# ride 40 rolls: 16 in, 8 stayed, 16 broke, 8/8 out (stick alone 0.3-0.4 s), 0 stuck; floor 3.3 m above approach.
 	{"name": "break_room", "map": "park_flume", "kind": "mouth", "at": Vector2(-98.0, 152.0)},
 ]
-# Planted sixth bad place (not in FLUME_EXCEPTIONS): must still fail the rule.
-const PLANTED_SIXTH := {"at": [42.0, -136.0], "face": [0.0, 1.0]}
+# Planted sixth bad place (not in FLUME_EXCEPTIONS): weir_mesa back wall under a real cliff (> 4 m).
+const PLANTED_SIXTH := {"at": [-518.0, -620.0], "face": [1.0, 0.0]}
 
 var _t := T.new("park_cache_faces_test")
 
@@ -117,7 +117,8 @@ func _run() -> void:
 			var under := _back_rise(game, OLD_BEND, south)
 			_t.check("planted: the old bend_cache under the cliff fails", under > RISE_M, "%.1f m" % under)
 			var sixth_at := Vector2(PLANTED_SIXTH["at"][0], PLANTED_SIXTH["at"][1])
-			var sixth_back := _back_rise(game, sixth_at, south)
+			var sixth_face := Vector2(PLANTED_SIXTH["face"][0], PLANTED_SIXTH["face"][1]).normalized()
+			var sixth_back := _back_rise(game, sixth_at, sixth_face, true)
 			_t.check("planted: a sixth bad place is not excepted and fails",
 				not _excepted(map_id, "back", sixth_at) and sixth_back > RISE_M, "%.1f m" % sixth_back)
 	_t.check("park caches found", caches >= 8, "%d" % caches)
