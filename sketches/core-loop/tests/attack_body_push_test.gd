@@ -29,6 +29,8 @@ const PUSHED_MIN := 3.0
 const PUSHED_MAX := 8.0
 # A step this far beyond the ball's own speed is something else moving it.
 const STEP_SLACK := 0.05
+# The most one step of a lunge may change the ball's speed along the ground.
+const FLING_MAX := 8.0
 # The hit is its own event: it can come before the bodies touch, on that step or after it.
 const ORDERS := ["before the touch", "on the touch", "a step after the touch"]
 
@@ -62,6 +64,9 @@ func _run() -> void:
 		await _in_turn(rate, false)
 		for speed in [1.0, 4.0, 8.0]:
 			await _rolling(speed, rate)
+		await _from_behind(rate)
+		await _no_fling(0.0, true, rate)
+		await _no_fling(12.6, false, rate)
 	await _in_turn(90, true)
 	Engine.physics_ticks_per_second = hz
 	quit(_t.verdict())
@@ -384,6 +389,7 @@ func _rolling(speed: float, rate: int) -> void:
 			player.reset_to(at, Vector3(12.0, 0.0, 0.0) if i % (rate * 4 / 5) < 2 else roll)
 			await physics_frame
 		player.reset_to(at, roll)
+		_hits = 0
 		var lunged: bool = enemy.state == Chaser.State.LUNGE
 		var was: Vector3 = player.shown_position()
 		var before := speed
@@ -396,7 +402,110 @@ func _rolling(speed: float, rate: int) -> void:
 			before = now
 		_t.check("%d Hz, a lunge at a ball rolling %.0f m/s at %.0f deg: the body never carries it" % [rate, speed, rad_to_deg(way)],
 			lunged and worst <= STEP_SLACK, "lunged %s, worst step %.2f m beyond its speed" % [lunged, worst])
+		# A ball that stays on the lane is caught, not merely stopped short of.
+		if way != PI * 0.5 or speed <= 1.0:
+			_t.check("%d Hz, a lunge at a ball rolling %.0f m/s at %.0f deg: a ball still in its lane is hit" % [rate, speed, rad_to_deg(way)],
+				_hits > 0, "%d hits" % _hits)
 		enemy.free()
+
+
+# A blow from behind takes a rolling ball to ramming speed. Neither the machine that gave it nor one
+# beside that one is rammed with the speed; one truly in the ball's way is.
+func _from_behind(rate: int) -> void:
+	var player = _game.player
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	player.reset_to(_spot)
+	var at: Vector3 = player.shown_position()
+	var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x, at.z + 8.0, 2.5))
+	enemy.hp = 100000.0
+	var lane: Vector3 = at - enemy.global_position
+	lane.y = 0.0
+	lane = lane.normalized()
+	var roll := lane * 5.0
+	_game.ctx.calm = false
+	for i in rate * 30:
+		if enemy.state == Chaser.State.LUNGE:
+			break
+		player.reset_to(at, Vector3(12.0, 0.0, 0.0) if i % (rate * 4 / 5) < 2 else roll)
+		await physics_frame
+	player.reset_to(at, roll)
+	var lunged: bool = enemy.state == Chaser.State.LUNGE
+	var others: Array = []
+	for off in [lane * -2.5 + lane.cross(Vector3.UP) * 1.8, lane * 7.0]:
+		var to: Vector3 = at + off
+		var still = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(to.x, to.z, 1.0))
+		still.hp = 100000.0
+		still.live = func(): return false
+		others.append(still)
+	var rammed: Array = []
+	var note := func(body, _kind, _force): rammed.append(body)
+	player.struck.connect(note)
+	_hits = 0
+	var fastest := 0.0
+	for i in rate:
+		await physics_frame
+		fastest = maxf(fastest, _planar(player.state.velocity).length())
+	player.struck.disconnect(note)
+	var name := "%d Hz, a blow from behind" % rate
+	_t.check("%s: lands and takes the ball to ramming speed" % name,
+		lunged and _hits > 0 and fastest >= player.tuning.tier_cruise(), "%d hits, %.1f m/s" % [_hits, fastest])
+	_t.check("%s: rams neither the attacker nor the one beside it" % name,
+		not rammed.has(enemy) and not rammed.has(others[0]), "attacker %s, beside %s" % [rammed.has(enemy), rammed.has(others[0])])
+	_t.check("%s: bowls over one that is in the way" % name, rammed.has(others[1]), "%d strikes" % rammed.size())
+	for unit in [enemy] + others:
+		unit.free()
+
+
+# A lunge met with no room to give way, the ball standing with its back to a wall or rolling head-on
+# into the machine, never flings it within one step.
+func _no_fling(speed: float, walled: bool, rate: int) -> void:
+	var player = _game.player
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	player.reset_to(_spot)
+	for i in rate:
+		await physics_frame
+	var at: Vector3 = player.shown_position()
+	var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x, at.z + 8.0, 2.5))
+	enemy.hp = 100000.0
+	var lane: Vector3 = at - enemy.global_position
+	lane.y = 0.0
+	lane = lane.normalized()
+	var wall: StaticBody3D = null
+	if walled:
+		wall = StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(8.0, 3.0, 1.0)
+		shape.shape = box
+		wall.add_child(shape)
+		root.add_child(wall)
+		wall.global_position = at + lane * (Tuning.RADIUS + box.size.z * 0.5)
+	var roll := -lane * speed
+	_game.ctx.calm = false
+	for i in rate * 30:
+		if enemy.state == Chaser.State.LUNGE:
+			break
+		var stir := speed > 0.0 and i % (rate * 4 / 5) < 2
+		player.reset_to(at, Vector3(12.0, 0.0, 0.0) if stir else roll)
+		await physics_frame
+	player.reset_to(at, roll)
+	var lunged: bool = enemy.state == Chaser.State.LUNGE
+	_hits = 0
+	var before := speed
+	var worst := 0.0
+	for i in rate:
+		await physics_frame
+		var now := _planar(player.state.velocity).length()
+		worst = maxf(worst, absf(now - before))
+		before = now
+	var name := "%d Hz, a lunge at a ball %s" % [rate, "against a wall" if walled else "rolling %.1f m/s head-on" % speed]
+	_t.check("%s: meets it and never flings it in one step" % name, lunged and _hits > 0 and worst <= FLING_MAX,
+		"lunged %s, %d hits, worst step %.1f m/s" % [lunged, _hits, worst])
+	enemy.free()
+	if wall != null:
+		wall.free()
 
 
 # The ball crosses the lane so that both arrive at the same point together.

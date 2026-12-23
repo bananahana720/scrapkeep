@@ -5813,6 +5813,9 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 		return
 	if amount > 0.0:
 		shove = DamageRule.shove(ctx.player.state.velocity, shove)
+	var dealer: Node3D = body if is_instance_valid(body) else (shooter if is_instance_valid(shooter) else null)
+	if dealer != null and ctx.player.has_method("shoved_by"):
+		ctx.player.shoved_by(dealer)
 	ctx.player.crowd_control("knock", shove / get_physics_process_delta_time())
 
 
