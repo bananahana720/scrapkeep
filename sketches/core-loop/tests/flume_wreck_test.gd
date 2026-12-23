@@ -41,8 +41,12 @@ func _run() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	await _frames(3)
+	var only := -1
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--from="):
+			only = int(arg.trim_prefix("--from="))
 	for n in 4:
-		if OS.get_cmdline_user_args().any(func(arg: String) -> bool: return arg.begins_with("--from=")) and not T.plant_active("--from=%d" % n):
+		if only >= 0 and n != only:
 			continue
 		await _win([21.0, 26.0, 33.0][n % 3], n * PI * 0.5)
 	game.free()
