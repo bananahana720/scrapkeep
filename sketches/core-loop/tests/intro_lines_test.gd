@@ -4,6 +4,7 @@ const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Registry := preload("res://src/core/content_registry.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Worlds := preload("res://src/core/worlds.gd")
@@ -129,6 +130,7 @@ func _physics_process(_delta: float) -> bool:
 			# A test's run has no opening: the cold open's card starts with the stage, and the
 			# hello and the Warden's line wait for a card (bubble_gives_way_test).
 			_game.presentation.flourish.stop_all()
+			ClearScreen.arrived(_game)
 			_bubble._process(0.016)
 			_bubble.dismiss_exchange()
 			_sight()
@@ -144,8 +146,11 @@ func _physics_process(_delta: float) -> bool:
 			_game.flow.enter_stage(2, Vector3.ZERO, false)
 			_next("exchange")
 		"exchange":
+			ClearScreen.arrived(_game)
+			_bubble._process(0.016)
 			_t.check("Reach exchange is playing", _bubble.visible and not _showing(reach_boss), _bubble.text)
 			_game.events.boss_arena_entered.emit()
+			ClearScreen.arrived(_game)
 			_t.check("arena entry waits behind the exchange", not _showing(reach_boss), _bubble.text)
 			_press("cl_interact")
 			_press("cl_interact")
@@ -172,6 +177,7 @@ func _physics_process(_delta: float) -> bool:
 			_game.events.boss_arena_entered.emit()
 			_t.check("no intro while paused", _silent(), _bubble.text)
 			paused = false
+			ClearScreen.arrived(_game)
 			_bubble._process(0.016)
 			_t.check("intro plays once the pause lifts", _showing(dig_boss), _bubble.text)
 			print("intro_lines_test: %s" % ("PASS" if _t.verdict() == 0 else "FAIL"))

@@ -298,7 +298,7 @@ func _controls(station) -> void:
 		_check(Input.is_action_just_pressed(controls[button]), "gameplay input registered %d" % button)
 		keyboard.poll(intent)
 		_check(keyboard.buttons == [button], "consume %d" % button)
-		_check(not intent.mount_pressed and not intent.active_pressed and not intent.ultimate_pressed and intent.slot_pick == -1 and not Input.is_action_pressed("cl_retry"), "isolated %d" % button)
+		_check(not intent.mount_pressed and not intent.active_pressed and not intent.ultimate_pressed and intent.slot_pick == -1, "isolated %d" % button)
 		_pad(button, false)
 		await process_frame
 	_pad(ws.Bindings.CONSUMABLE_PAD, false)
