@@ -78,6 +78,8 @@ const LAMP_POINT := 46.0
 # Between the gauge or the tools and the point of a mark that goes round them. More than half a lamp,
 # which hangs lower than its point when the way is nearly level.
 const CORNER_AIR := 46.0
+# The air a mark's own body keeps from the gauge and the tools.
+const CORNER_ROOM := 12.0
 # A goal that passes behind the ball changes its side at once. The lamp goes there along the edge: half
 # way round in a quarter of a second.
 const GLIDE_RAD_S := PI / 0.25
@@ -693,6 +695,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	_off_words = off_words
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
+	# Making way for a sign must not push a mark onto the gauge or the tools.
+	for piece in corner_rects:
+		taken.append(piece.grow(CORNER_ROOM))
 	if fighting():
 		away.clear()
 		var head := _foe_mark(cam, screen, inner_screen)
