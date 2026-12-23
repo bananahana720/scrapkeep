@@ -87,11 +87,12 @@ func _initialize() -> void:
 	ctx.player.at = Vector3(0.0, 1.0, 1.05)
 	await process_frame
 	_t.check("the crack is not drawn on the ball that made it", not _covers(mark, Vector3(0.0, 1.0, 0.3)))
-	_t.check("it is drawn on stone that stands behind the solid face", _covers(mark, Vector3(0.0, 1.0, -4.8)))
+	_t.check("it is drawn on stone that stands behind the solid face", _covers(mark, Vector3(0.0, 1.0, -0.8)))
+	_t.check("and not on what stands farther behind", not _covers(mark, Vector3(0.0, 1.0, -2.5)))
 	ctx.player.at = Vector3(0.0, 1.0, 9.0)
 	await process_frame
 	await process_frame
-	_t.check("and on what stands out of it, once the ball is away", _covers(mark, Vector3(0.0, 1.0, 0.6)) and _covers(mark, Vector3(0.0, 1.0, -4.8)))
+	_t.check("and on what stands out of it, once the ball is away", _covers(mark, Vector3(0.0, 1.0, 0.6)) and _covers(mark, Vector3(0.0, 1.0, -0.8)))
 
 	var small := mark.size.x
 	_hit(Vector3(0.4, 1.0, 0.0), 14.0)
