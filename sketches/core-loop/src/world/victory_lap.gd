@@ -52,7 +52,7 @@ var best_air := 0.0
 var rim_laps := 0
 var records: Array = []
 var captions: Array = []
-# After a world that ends untold the ride has no line either.
+# Set where the world has an empty "ending_log": the ride shows no lines.
 var _untold := false
 var rescues := 0
 var vent_shots := 0

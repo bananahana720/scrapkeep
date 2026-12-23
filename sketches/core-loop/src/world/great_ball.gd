@@ -9,7 +9,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 # "long" when the flat side comes down, "short" when it comes off it again.
 signal knocked(kind: String, at: Vector3)
-# The ball was in its way. Whoever owns the ball applies the throw and the damage.
+# The ball was in its way and `lands` let the blow count. Whoever owns the ball applies the throw.
 signal struck(velocity: Vector3)
 
 const RADIUS := GreatBody.RADIUS
@@ -41,6 +41,10 @@ const WAKE_CLOSE_MOST := 9.0
 
 var path := GreatPath.new()
 var clock := 0.0
+# How fast its clock runs, 1 for the speeds of its way.
+var pace := 1.0
+# Asked before it throws anybody. A blow that does not count throws nobody.
+var lands := func() -> bool: return true
 var ball
 var now := {}
 var in_wake := false
@@ -84,8 +88,9 @@ func _physics_process(delta: float) -> void:
 
 
 func step(delta: float) -> void:
-	clock += delta
+	clock += delta * pace
 	now = path.where(clock)
+	now.speed *= pace
 	_place()
 	_step_knock(delta)
 	_step_ball(delta)
@@ -117,15 +122,15 @@ func _step_ball(delta: float) -> void:
 	var closing: float = (way * now.speed - velocity).dot(off.normalized())
 	# A line holds you beside it and behind it. In front it lets go, and you are thrown clear like anybody else.
 	var held: bool = _body.holds(ball)
-	if closing > THROW_FROM and (not held or _body.in_front(ball.ball_position())) and _rest <= 0.0 and off.length() < RADIUS + Tuning.RADIUS + 0.2 + closing * THROW_AHEAD_S:
+	if closing > THROW_FROM and (not held or _body.in_front(ball.ball_position())) and _rest <= 0.0 and off.length() < RADIUS + Tuning.RADIUS + 0.2 + closing * THROW_AHEAD_S and lands.call():
 		_rest = THROW_REST_S
 		if held:
 			ball.release_grapple()
-		struck.emit(throw_off(way, now.speed, off))
+		struck.emit(keep_going(throw_off(way, now.speed, off), velocity, off))
 		return
 	var behind := -off.dot(way)
 	# The air follows the way the ball has rolled, round the bends.
-	var then := path.where(maxf(0.0, clock - behind / maxf(now.speed, 1.0)))
+	var then := path.where(maxf(0.0, clock - behind * pace / maxf(now.speed, 1.0)))
 	var pull := wake(global_basis * then.way, now.speed, velocity, behind, ball.ball_position() - to_global(then.at))
 	in_wake = pull.is_finite()
 	if in_wake:
@@ -138,6 +143,17 @@ static func throw_off(way: Vector3, speed: float, off: Vector3) -> Vector3:
 	if off.dot(side) < 0.0:
 		side = -side
 	return way * speed * 0.6 + side * THROW_SIDE + Vector3.UP * THROW_UP
+
+
+# The same throw for a ball that was rolling: it goes on along its own way as fast as it did, and what of that went into the
+# stone goes along the throw instead. Nobody leaves slower than they came.
+static func keep_going(throw: Vector3, velocity: Vector3, off: Vector3) -> Vector3:
+	var out := Vector3(off.x, 0.0, off.z).normalized()
+	var came := Vector3(velocity.x, 0.0, velocity.z)
+	var own := came - out * minf(0.0, came.dot(out))
+	var flat := Vector3(throw.x, 0.0, throw.z)
+	flat += own.normalized() * maxf(0.0, own.length() - flat.dot(own.normalized()))
+	return flat.normalized() * maxf(flat.length(), came.length()) + Vector3.UP * throw.y
 
 
 # How the air beside and behind a rolling ball of this size pulls a small one, INF where there is none. `along` is the way

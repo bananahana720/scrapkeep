@@ -1,8 +1,8 @@
 extends SceneTree
 
-# PLANT --plant-old-lines -> [after a world that ends untold the ride says nothing]
+# PLANT --plant-old-lines -> [with an empty log the ride shows no lines]
 
-# The ride after the end (world/victory_lap.gd): with lines after the third world, without a word after the fourth.
+# The lines of the ride (world/victory_lap.gd): shown for the third world, none for one with an empty "ending_log".
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
@@ -25,9 +25,9 @@ func _run() -> void:
 	Harness.boot(game)
 	await physics_frame
 	var told := _said(game, 6)
-	t.check("after the third world the ride has its lines", told.size() >= 6 and told.has(VictoryLap.CRASH) and told.has(VictoryLap.BANNER), str(told))
+	t.check("for the third world the ride shows its lines", told.size() >= 6 and told.has(VictoryLap.CRASH) and told.has(VictoryLap.BANNER), str(told))
 	var untold := _said(game, 6 if T.plant_active("--plant-old-lines") else 8)
-	t.check("after a world that ends untold the ride says nothing", untold.is_empty(), str(untold))
+	t.check("with an empty log the ride shows no lines", untold.is_empty(), str(untold))
 	game.free()
 	quit(t.verdict())
 
