@@ -104,6 +104,11 @@ static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		return
 	_crew.free()
 	_crew = null
 	_dress_painted(_material)
@@ -178,9 +183,17 @@ func _go_live() -> void:
 	var pit := telegraph()
 	if pit == null or not windup_pose_enabled:
 		return
-	var disc := MeshInstance3D.new()
-	disc.name = "DeployedDisc"
-	disc.mesh = _top_disc.mesh
+	var disc: MeshInstance3D
+	if machine != null:
+		disc = machine.shot()
+		if disc == null:
+			return
+		disc.name = "DeployedDisc"
+		machine.show_load(0.0)
+	else:
+		disc = MeshInstance3D.new()
+		disc.name = "DeployedDisc"
+		disc.mesh = _top_disc.mesh
 	pit.add_child(disc)
 	var at: Vector3 = pit.center
 	var x := Vector3.RIGHT * DISC_RADIUS
@@ -377,7 +390,17 @@ func _punt_disc() -> void:
 			puck.heading = pvel.normalized() if pvel.length() > 0.5 else Vector3.FORWARD
 		world_root.add_child(puck)
 		puck.global_position = _flip_center + Vector3.UP * 0.35
-		puck.setup_visual(_top_disc.mesh if _top_disc != null else null)
+		var puck_mesh: Mesh = null
+		if is_instance_valid(_deployed_disc):
+			puck_mesh = _deployed_disc.mesh
+		elif _top_disc != null:
+			puck_mesh = _top_disc.mesh
+		elif machine != null:
+			var shot_node: MeshInstance3D = machine.shot()
+			if shot_node != null:
+				puck_mesh = shot_node.mesh
+				shot_node.free()
+		puck.setup_visual(puck_mesh)
 		FxLibrary.burst(world_root, "brass_spark", _flip_center + Vector3.UP * 0.4, 14)
 
 
@@ -436,6 +459,8 @@ func _on_end() -> void:
 	_polarity_flip = false
 	_flip_t = 0.0
 	_deployed_disc = null
+	if machine != null:
+		machine.show_load(1.0)
 	live_seconds = BASE_LIVE_SECONDS
 	if is_instance_valid(_pile):
 		_pile.drop()

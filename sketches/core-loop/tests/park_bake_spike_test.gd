@@ -89,7 +89,8 @@ func _run() -> void:
 
 
 static func _net_y(map_id: String) -> float:
-	var park = JSON.parse_string(FileAccess.get_file_as_string(PARK_DIR + "/" + map_id + ".json"))
+	var path := PARK_DIR + "/" + map_id + ".json"
+	var park = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
 	return float(park["air"]["net_y"]) if park is Dictionary and park.has("air") else -INF
 
 
@@ -115,9 +116,12 @@ func _ground(path: String) -> PackedFloat32Array:
 
 
 # One byte per grid point, 1 inside the footprint of a stamped row no wider than NARROW_M.
+# A map with no layout file (the camp) has no rows, so nothing on it is exempt.
 func _narrow(park_path: String) -> PackedByteArray:
 	var out := PackedByteArray()
 	out.resize(SIDE * SIDE)
+	if not FileAccess.file_exists(park_path):
+		return out
 	var park = JSON.parse_string(FileAccess.get_file_as_string(park_path))
 	if not t.check("%s parses" % park_path, park is Dictionary and park.get("park_rows") is Array):
 		return out

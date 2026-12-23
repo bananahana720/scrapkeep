@@ -109,21 +109,23 @@ func _run() -> void:
 		"glyph %s, bar %.3f" % [plate.glyph_id(), plate.bar_fraction()])
 	_report("the stagger chord plays", _chords() > chords_before, "posture_changed cues %d -> %d" % [chords_before, _chords()])
 
-	# A contact in the opening cracks the chunk; only a furnace strike can shatter it.
+	# The load took one piece off the bar. A contact in the opening cracks the next one; only another load takes it.
+	_report("one load takes one piece", _filled(plate) == 3 and plate.pips().size() == 4, "%d of %d" % [_filled(plate), plate.pips().size()])
 	await _hit(hull, "ram", RAM_FORCE)
-	var cracked: bool = plate.pips()[3]["cracked"]
+	var cracked: bool = plate.pips()[2]["cracked"]
 	for _i in int(ceil((BossPosture.STAGGER_SECONDS + 0.1) / DT)):
 		Harness.put_ball(_game, _boss.arena.global_position + Vector3.UP * 40.0)
 		_boss.advance(DT)
 	for i in 6:
 		await _hit(hull, "ram", RAM_FORCE)
 	_report("ramming the closed hull never banks a stagger", not _boss.staggered() and _boss.posture() == 0.0, str(_boss.posture()))
-	_report("hull contact alone cannot finish the phase", _boss.chunks_left() == 4 and _filled(plate) == 4, str(_boss.chunks_left()))
+	_report("hull contact alone cannot finish the phase", _boss.chunks_left() == 4 and _filled(plate) == 3, str(_boss.chunks_left()))
 	for i in _boss.works.QUOTAS[1] - _boss.works.hits:
 		_boss.works.score(_boss.phase, _boss.works.mouth())
 	await physics_frame
 	await physics_frame
-	_report("chunk loss updates the count", cracked and _boss.chunks_left() == 3 and _filled(plate) == 3 and is_equal_approx(plate.health(), 0.75),
+	# His health keeps the count of the phases. The bar is whole again and counts the hits of the new one.
+	_report("chunk loss updates the count", cracked and _boss.chunks_left() == 3 and _filled(plate) == 4 and is_equal_approx(plate.health(), 0.75),
 		"cracked mark %s, %d chunks, %d pips filled, health %.2f" % [cracked, _boss.chunks_left(), _filled(plate), plate.health()])
 
 	# Nothing is filed under a stage's Warden row.
