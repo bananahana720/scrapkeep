@@ -1,11 +1,12 @@
 extends SceneTree
 
 const MindRoom := preload("res://src/boss/mind_room.gd")
+const MindClockHand := preload("res://src/boss/mind_clock_hand.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The Mind's room never covers the ball. A cabinet's cards, burst by a ball at three speeds from eight sides, stay out of
-# the line from the camera to the ball for as long as they live, and end by themselves. The cards and the arrows on the
-# kick ramps thin out before they reach the lens.
+# the line from the camera to the ball for as long as they live, and end by themselves. The cards, the arrows on the
+# kick ramps and the whole of the clock's hand thin out before they reach the lens.
 #
 # Evidence limit: the camera is a point behind and above the ball, which rolls straight on. Nothing is drawn.
 
@@ -59,6 +60,10 @@ func _run() -> void:
 	_t.eq("four ramps", ramps.size(), MindRoom.KICKERS)
 	_t.check("the arrows thin out near the lens", ramps.all(func(ramp): return _thins_out(ramp.get_child(1))))
 	room.free()
+	var hand := MindClockHand.new()
+	var views := hand.find_children("*", "MeshInstance3D", true, false)
+	_t.check("the clock's hand and its arrows thin out near the lens", views.size() >= 2 and views.all(_thins_out), "%d parts" % views.size())
+	hand.free()
 	quit(_t.verdict())
 
 

@@ -114,10 +114,11 @@ static func clear_of(at: Vector2, middle: Vector2, room: float) -> Vector2:
 
 
 static func spot_of(body: Node3D) -> Vector3:
-	if body.has_method("family_point_at"):
-		var at: Vector3 = body.family_point_at()
-		if at.is_finite():
-			return at
+	for point in ["strike_point_at", "family_point_at"]:
+		if body.has_method(point):
+			var at: Vector3 = body.call(point)
+			if at.is_finite():
+				return at
 	return body.global_position + Vector3.UP * LIFT_M
 
 

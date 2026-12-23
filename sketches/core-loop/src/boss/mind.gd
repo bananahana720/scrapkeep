@@ -35,6 +35,8 @@ const JAM_COUNTS := 8.0
 const WALK_OUT_COUNTS := 10.0
 const TOWER_R := 2.4
 const TOWER_UP := 9.0
+# How high on the tower a ball lands its blow: one that rolls at it, and at most one that comes over the gloves.
+const STRIKE_UP := Vector2(1.6, 7.0)
 const AXLE_CLEAR := 6.0
 const LAST_PHASE := 4
 const CONTACTS := Rules.CONTACT_KINDS
@@ -801,6 +803,15 @@ func machine_blow(result: Dictionary, kind: String) -> Dictionary:
 
 func just_struck() -> bool:
 	return clock - _blow_at < STRUCK_SECONDS
+
+
+# The dial is out of reach. The place to hit is on the tower, on the ball's side and as high as the ball: the hand
+# is a ramp, and from up there a mark at the foot would lie across the ball.
+func strike_point() -> Vector3:
+	var hub := warden.global_position
+	var ball: Vector3 = ctx.player.shown_position()
+	var out := (ball - hub).slide(Vector3.UP)
+	return Vector3(hub.x, _top() + clampf(ball.y - _top(), STRIKE_UP.x, STRIKE_UP.y), hub.z) + out.normalized() * TOWER_R
 
 
 func guard_fields() -> Dictionary:

@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
+const BossSpot := preload("res://src/ui/boss_spot.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Mind := preload("res://src/boss/mind.gd")
@@ -121,6 +122,7 @@ func _reads() -> void:
 	_put(5.0)
 	_t.check("open, the piece is still whole and the ring on the machine has its time", _plate.wear() == 0.0 and _plate.open_left() > 0.5,
 		"wear %.2f, time %.2f" % [_plate.wear(), _plate.open_left()])
+	_mark_is_in_reach()
 	var hit := await _blow()
 	_t.eq("a blow that counts flashes, throws the machine back and has its own sound", hit, COUNTS)
 	var told: float = _mod.clock
@@ -143,6 +145,17 @@ func _reads() -> void:
 			and (_mod.guard_open() or is_equal_approx(_mod.warden.posture(), 100.0 / 3.0))
 		await physics_frame
 	_t.check("the piece stays worn by a third for nine seconds, open and shut", steady, "%.3f, posture %.1f" % [_plate.wear(), _mod.warden.posture()])
+
+
+# "Hit this now" stands where a rolling ball meets the tower, not on the dial far above it.
+func _mark_is_in_reach() -> void:
+	for up: float in [3.2, 0.0]:
+		_put(5.0, 0.0, up)
+		var ball: Vector3 = _game.player.shown_position()
+		var at: Vector3 = BossSpot.spot_of(_mod.warden)
+		_t.check("%.1f m up, the open mark is within the ball's reach and never below it" % up, at.distance_to(ball) < 4.0 and at.y >= ball.y - 0.01,
+			"%.1f m away, %.1f m above it" % [at.distance_to(ball), at.y - ball.y])
+		_t.check("planted: the dial is out of its reach", _mod.warden.family_point_at().distance_to(ball) > 5.0)
 
 
 # How the ball goes when the guard shuts, whether its blow a moment later counts, and whether the next turn is still good.

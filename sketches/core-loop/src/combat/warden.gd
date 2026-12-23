@@ -259,6 +259,11 @@ func family_point_at() -> Vector3:
 	return at
 
 
+# Where the ball has to meet it. A place's machine names it when that is not the family's point.
+func strike_point_at() -> Vector3:
+	return mount_driver.strike_point() if _machine_runs() and mount_driver.has_method("strike_point") else family_point_at()
+
+
 func family_open() -> bool:
 	return _posture.staggered
 
