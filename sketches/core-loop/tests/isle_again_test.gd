@@ -9,6 +9,7 @@ extends SceneTree
 #   landed    title when it stands, then Continue
 #   reopened  the game is closed when it stands, then Continue
 #   next_run  the next run comes to the Islands again
+#   bought    title when it stands, then Continue puts the ball down where it bought: in the way of the road
 #   gates     nobody leaves: the ball is at the gates when it comes down, and rolls back at it
 # `-- --case=falling` plays one of them alone.
 
@@ -17,7 +18,7 @@ const Continued := preload("res://tests/support/continued_run.gd")
 const Islands := preload("res://src/combat/warden_islands.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
-const CASES := ["leaning", "falling", "won", "landed", "reopened", "next_run", "gates"]
+const CASES := ["leaning", "falling", "won", "landed", "reopened", "next_run", "bought", "gates"]
 const BEATEN := ["won", "landed", "reopened"]
 
 var t := T.new("isle_again_test")
@@ -64,7 +65,12 @@ func _play() -> void:
 	if _case == "won":
 		await _until(func() -> bool: return not game.flow.sealed, 6.0)
 		t.check(_named("the win is written while the mountain still comes down"), not game.flow.sealed and _tip_up() > 5.0, "%.1f m up" % _tip_up())
-	elif _case in ["landed", "reopened", "next_run"]:
+	elif _case in ["landed", "reopened", "next_run", "bought"]:
+		if _case == "bought":
+			await _until(func() -> bool: return not game.flow.sealed, 6.0)
+			game.player.reset_to(Vector3(0, _floor(0, 600) + 1.0, 600))
+			await _wait(0.1)
+			game.events.world_fact.emit("forge_sold", game.player.shown_position())
 		await _until(func() -> bool: return _tip_up() < 0.0, 20.0)
 		# A road never comes up under a ball.
 		game.player.reset_to(Vector3(-60, _floor(-60, 430) + 1.0, 430))
@@ -87,7 +93,9 @@ func _play() -> void:
 			await run.built()
 		else:
 			t.check(_named("Continue takes the run up"), game.flow.resume_run())
-	if _case in BEATEN:
+	if _case == "bought":
+		await _keeps_off_the_ball()
+	elif _case in BEATEN:
 		await _until(func() -> bool: return _rig() != null and _road() != null, 8.0)
 		_tell("again")
 		_stands_beaten()
@@ -122,6 +130,20 @@ func _stands_beaten() -> void:
 	t.eq(_named("it throws no shade any more"), _shades(), 0)
 	t.check(_named("nobody holds it"), not _rig().tether.visible)
 	t.check(_named("its tip is solid"), _rig().tip.collision_layer == Augments.WORLD_MASK and not _passes())
+
+
+# The road waits until the ball has rolled off its strip.
+func _keeps_off_the_ball() -> void:
+	await _until(func() -> bool: return _rig() != null and _tip_up() < 0.0, 8.0)
+	await _wait(1.0)
+	_tell("again")
+	var at: Vector3 = game.player.shown_position()
+	t.check(_named("the ball is where it bought"), at.distance_to(Vector3(0, at.y, 600)) < 5.0, "%.1v" % at)
+	t.check(_named("the mountain stands and no road lies over the ball"), _tip_up() < 0.0 and _road() == null, "tip %.1f m up" % _tip_up())
+	t.check(_named("its tip is solid"), _rig().tip.collision_layer == Augments.WORLD_MASK and not _passes())
+	game.player.reset_to(Vector3(-60, _floor(-60, 430) + 1.0, 430))
+	await _until(func() -> bool: return _road() != null, 3.0)
+	_stands_beaten()
 
 
 # A player who goes for the card at once is on the road's strip when the mountain comes down.
