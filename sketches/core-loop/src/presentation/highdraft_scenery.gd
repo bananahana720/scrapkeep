@@ -1567,12 +1567,12 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 		state.shelter_clank = clank
 
 
-# One strip per leg, with UV.y in metres. Burn away the margins and
-# whole spans of the strip. Cold black soot and grey ash, no glow.
+# One strip per path, with UV.y in metres along it and UV2.x in metres to its nearer end. Soot only darkens the
+# cloth below it, so weave and seams show through in any light. It thins out to the sides, the ends and over whole spans.
 static func _runner_ash() -> ShaderMaterial:
 	var shader := Shader.new()
 	shader.code = """shader_type spatial;
-render_mode cull_disabled;
+render_mode unshaded, blend_mul, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
 float coal(vec2 p) {
 	vec3 q = fract(p.xyx * vec3(0.1031, 0.11369, 0.13787));
 	q += dot(q, q.yzx + 19.19);
@@ -1591,10 +1591,10 @@ void fragment() {
 	float sweep = grain(vec2(13.2, p.y * 0.44));
 	float width = 0.04 + 1.05 * sweep + 0.56 * (scar - 0.5) + 0.28 * (dust - 0.5);
 	float edge = abs(p.x + 0.25 * (grain(vec2(5.0, p.y * 0.9)) - 0.5));
-	if (edge > min(1.23, width) || sweep + 0.22 * scar < 0.32) { discard; }
-	float ash = smoothstep(0.05, 0.72, edge) * 0.54 + dust * 0.32;
-	ALBEDO = mix(vec3(0.014, 0.015, 0.018), vec3(0.145, 0.148, 0.155), ash);
-	ROUGHNESS = 1.0;
+	float soot = 1.0 - smoothstep(0.1, 1.0, edge / clamp(width + 0.25, 0.2, 1.23));
+	soot *= smoothstep(0.24, 0.46, sweep + 0.22 * scar) * smoothstep(0.0, 6.0, UV2.x);
+	soot *= 0.62 + 0.38 * dust;
+	ALBEDO = mix(vec3(1.0), vec3(0.30, 0.285, 0.275), soot);
 }
 """
 	var mat := ShaderMaterial.new()
@@ -1613,6 +1613,9 @@ static func _build_runner_trace(parent: Node3D, map, ground: Callable) -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for pts: Array in paths:
 		var along := 0.0
+		var whole := 0.0
+		for i in pts.size() - 1:
+			whole += (pts[i] as Vector2).distance_to(pts[i + 1])
 		for seg_i in pts.size() - 1:
 			var a: Vector2 = pts[seg_i]
 			var b: Vector2 = pts[seg_i + 1]
@@ -1632,10 +1635,13 @@ static func _build_runner_trace(parent: Node3D, map, ground: Callable) -> void:
 						var metres := along + length * (k if end else k - 1) / steps
 						st.set_normal(Vector3.UP)
 						st.set_uv(Vector2(corner % 2, metres))
+						st.set_uv2(Vector2(minf(metres, whole - metres), 0.0))
 						st.add_vertex(pair[corner % 2] if end else prev[corner % 2])
 				prev = pair
 			along += length
 	var mat := _runner_ash()
+	# Under every mark that means something in play.
+	mat.render_priority = -10
 	var view := MeshInstance3D.new()
 	view.name = "RunnerTrace"
 	view.mesh = st.commit()
