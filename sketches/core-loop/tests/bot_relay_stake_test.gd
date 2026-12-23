@@ -171,9 +171,11 @@ func _staked_game(k: int) -> void:
 	_t.eq("k=%d: rewards = 1 + k" % k, row.get("rewards"), 1 + k)
 	_t.eq("k=%d: minibosses = 1 + k" % k, s.minibosses_sent, 1 + k)
 	_t.eq("k=%d: the game's own staked() agrees" % k, snappedf(Cards.staked(base, k), 0.01), snappedf(float(row.get("credit", -1.0)), 0.01))
+	# The rule names the pack in the first world's enemies; each world fields its own.
+	var pack: Array = activities.muster(s.rule["pack"]).map(func(rank: Dictionary) -> String: return rank["kind"])
 	var expected := []
 	for wave in int(s.rule["waves"]) * (1 + k):
-		expected.append_array(s.rule["pack"])
+		expected.append_array(pack)
 	_t.eq("k=%d: the credit bought waves x (1 + k) complete packs in order" % k, arrivals, expected)
 	# Planted negative control: the same readout against the wrong multiplier (k) must not match.
 	_t.check("k=%d: planted control: base x k does not match the credit" % k, absf(float(row.get("credit", -1.0)) - base * k) > 0.01, str(row))
