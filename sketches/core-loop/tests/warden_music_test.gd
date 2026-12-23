@@ -25,6 +25,7 @@ func _initialize() -> void:
 	_back_in_fight()
 	_fall()
 	_bed_after_the_fall()
+	_way_home()
 	_guests()
 	_breath()
 	WardenMusic.reset_for_tests()
@@ -104,7 +105,7 @@ func _dam() -> void:
 	while band.section != "home" and band.clock < 60 * Ace.RATE:
 		band.step_native(1024)
 	_to(band, 0.5)
-	t.check("the way home opens on the park's tune", band.section == "home" and _loud(band, "other") > 0.9 and _loud(band, "drums") == 0.0 and _loud(band, "bass") > 0.4, "%s %.2f %.2f" % [band.section, _loud(band, "other"), _loud(band, "drums")])
+	t.check("the way home opens on the park's tune", band.section == "home" and _loud(band, "other") > 0.9 and _loud(band, "drums") < 0.9 and _loud(band, "bass") > 0.4, "%s %.2f %.2f" % [band.section, _loud(band, "other"), _loud(band, "drums")])
 	_to(band, 3.0)
 	t.check("and its drums come after", is_equal_approx(_loud(band, "drums"), 1.0), "%.2f" % _loud(band, "drums"))
 	t.eq("no voice ran out", band.misses, 0)
@@ -181,6 +182,31 @@ func _bed_after_the_fall() -> void:
 		var low: float = beds.map(func(levels): return levels.min()).min()
 		t.check(park + " keeps its bed under a card and a call, without a hole", low >= -34.0 and beds.slice(1).all(func(levels): return absf(mean.call(levels) - alone) < 0.5),
 			"bed %.1f with a card %.1f with a call %.1f, lowest quarter bar %.1f" % [alone, mean.call(beds[1]), mean.call(beds[2]), low])
+
+
+# The band never falls away as it turns from the return into the way home, with whole armour or thin.
+func _way_home() -> void:
+	if not _real:
+		t.skip("the way home", "the band's files are not here, and the stand-in tones have no level of their own")
+		return
+	for park: String in WardenMusic.ROWS:
+		for armour in [1.0, 0.2]:
+			var band := Ace.new("res://assets/music_ace/%s/manifest.json" % park)
+			var bar := int(band.clips["build"]["bar"])
+			band.parameter_enabled = true
+			band.parameters = {"threat": 0.0, "speed": 1.0, "chain": 0.0, "approach": 0.0, "armour": armour}
+			band.start_level(0, true)
+			band.render(bar * 6)
+			band.warden_broken()
+			var levels := {"return": [], "home": []}
+			while band.section != "home" and band.clock < bar * 24:
+				var into: Array = levels["return"] if band.section == "return" else []
+				into.append(_heard(band, bar / 4))
+			for part in 12:
+				levels["home"].append(_heard(band, bar / 4))
+			var back: float = levels["return"].reduce(func(a, b): return a + b, 0.0) / maxi(levels["return"].size(), 1)
+			t.check("%s holds its level on the way home, armour %.1f" % [park, armour], band.section == "home" and levels["home"].min() >= back - 9.0,
+				"return %.1f, home %s" % [back, levels["home"].map(func(v): return snappedf(v - back, 0.1))])
 
 
 # Six parks, one shape: a quiet start, a fight with room above it, a breath with the park's tune

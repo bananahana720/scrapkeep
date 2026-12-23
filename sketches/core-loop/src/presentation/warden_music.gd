@@ -33,9 +33,10 @@ const WAKE_TUNE := {
 const DARK := {"other": {"open_hz": 300.0, "open_bars": 1000.0}}
 # The band's last notes under the breath, in bars.
 const RING := {"drums": 0.75, "bass": 0.5, "other": 1.0}
-# The park's tune is back at once, its bass under it and its drums after a bar and a half.
+# The park's tune is back at once over a softer band. Its bass rests in these bars and thin armour takes the tune
+# away, so the drums carry the way home from its first beat.
 const HOME := {
-	"drums": {"swell": [SILENT_DB, 0.0, 1.5, 1.5]},
+	"drums": {"swell": [-5.0, 0.0, 0.0, 2.0]},
 	"bass": {"swell": [-6.0, 0.0, 0.0, 2.0]},
 }
 const HIT := {"pack": "mind", "clip": "pivot", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "on_entry": true, "swell": [0.0, SILENT_DB, 0.25, 0.5]}
