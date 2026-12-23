@@ -205,13 +205,6 @@ func trophy_up() -> bool:
 	return _holder != "" and _rank == Rank.VICTORY
 
 
-# A crew line: it takes an empty screen and nothing else, and no fight.
-func claim_line(key: String) -> bool:
-	if _holder == key:
-		return true
-	return _holder == "" and not fighting() and claim(key, Rank.LINE)
-
-
 # Whether a claim at this rank would be given the card now.
 func open_to(key: String, rank: Rank) -> bool:
 	return not held_back() and (_holder == key or not _not_now(rank) and (_holder == "" or rank > _rank))

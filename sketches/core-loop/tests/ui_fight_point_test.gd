@@ -230,6 +230,19 @@ func _aims(guided: Node3D) -> void:
 		rings.append_array(_shown(warden, true, "slam_skip").map(func(m): return m.ring))
 	_t.eq("near, the arrowheads alone mark it, and the ring comes back with room to spare", rings, [true, false, false, true])
 	warden.mount_driver.places = [far, near]
+	# A find's words at the gates: the mark gives way, and comes back only well clear of them.
+	var words: Array[Rect2] = []
+	_marks.find_words = func() -> Array[Rect2]: return words
+	warden.mount_driver.places = [near]
+	shown = _shown(warden, true, "slam_skip")
+	var room: Rect2 = EdgeMarkers.BossSpot.room_of(shown[0].box.get_center(), shown[0].box.size.x * 0.5)
+	var there := []
+	for gap: float in [40.0, -4.0, 6.0, 40.0, 6.0]:
+		words.assign([Rect2(room.end.x + gap, room.position.y, 300.0, 90.0)])
+		there.append(_shown(warden, true, "slam_skip").any(func(m): return m.get("here", false)))
+	_t.eq("over a find's words it waits, and does not flicker beside them", there, [true, false, false, true, true])
+	_marks.find_words = Callable()
+	warden.mount_driver.places = [far, near]
 	_marks.foe_open = true
 	_t.eq("an open boss carries the mark itself", _shown(warden, true, "slam_skip").size(), 0)
 	_marks.foe_open = false

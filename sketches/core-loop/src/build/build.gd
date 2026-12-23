@@ -1120,6 +1120,11 @@ func _redraw(immediate := false) -> void:
 	_show_shell()
 
 
+# How far the parts and armour on the ball stand out from its middle, in metres.
+func shell_reach() -> float:
+	return maxf(accretion.reach(), PanelShell.extent(ctx.run.panels.size()))
+
+
 func _show_shell() -> void:
 	pair_seat.show_parts(ctx.run.parts)
 	if not pair_seat.locking():

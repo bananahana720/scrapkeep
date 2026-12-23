@@ -2408,7 +2408,7 @@ func _lod_base_step(dt: float) -> void:
 
 func step_affix_rig(dt: float) -> void:
 	if _elite_cue != null:
-		_EliteAffixes.step_affix_rig(_elite_cue, dt, _affix_progress(), EnemyMotion.motion_scale <= 0.0, FlashGuard.on)
+		_EliteAffixes.step_affix_rig(_elite_cue, dt, _affix_progress(), EnemyMotion.motion_scale <= 0.0, FlashGuard.on, _reaction_ball())
 
 
 func _affix_progress() -> float:

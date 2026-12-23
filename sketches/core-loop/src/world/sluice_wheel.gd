@@ -13,7 +13,7 @@ const WHEEL_FROM_Z := 0.47
 # model without a wheel of that name: then nothing turns.
 static func take_off(model: MeshInstance3D) -> Node3D:
 	if model == null:
-		push_error("sluice wheel: the model has no mesh named Wheel, so nothing turns")
+		push_warning("sluice wheel: the model has no mesh named Wheel, so nothing turns")
 		return null
 	var axle := Node3D.new()
 	axle.name = "Axle"

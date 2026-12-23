@@ -42,6 +42,8 @@ const CURSE_SOURCES := ["trade_pocket", "blood_shrine", "burden", "hotwired", "c
 signal armor_hit(removed: float, spill: int, source: String)
 signal wear_taken(removed: float)
 signal death_saved(hp: float)
+# Health given at one stroke, not the slow mending. `at` is where it came from, INF for nowhere.
+signal mended(at: Vector3)
 signal curses_changed(total_stacks: int, curse_id: String)
 
 var events
@@ -773,14 +775,24 @@ func set_max_hp(value: float) -> void:
 	hp = minf(max_hp, hp + gained)
 
 
-func heal(amount: float) -> void:
+func heal(amount: float, at := Vector3.INF) -> void:
+	if not alive():
+		return
+	var before := hp
+	hp = minf(max_hp, hp + amount)
+	if hp > before:
+		mended.emit(at)
+
+
+# Part of the blow just taken, given back: a smaller loss, and no gift.
+func soften(amount: float) -> void:
 	if alive():
 		hp = minf(max_hp, hp + amount)
 
 
 # A piece knocked off a Warden or boss: attacking is how you heal.
-func mend_piece() -> void:
-	heal(max_hp * DamageRule.PIECE_MEND_SHARE)
+func mend_piece(at := Vector3.INF) -> void:
+	heal(max_hp * DamageRule.PIECE_MEND_SHARE, at)
 
 
 func big_hit_open() -> bool:

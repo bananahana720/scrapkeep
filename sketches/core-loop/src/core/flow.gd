@@ -1282,7 +1282,11 @@ func bar_rule() -> Dictionary:
 # The machine the ball is fighting, null while there is none: a blow with no body of its own comes
 # from there.
 func fight_body() -> Node3D:
-	var fight = _boss_body() if state == BOSS else warden
+	return _body_of(_boss_body() if state == BOSS else warden)
+
+
+# The part of a fight that stands in the world: a boss is run by a node that has no place itself.
+static func _body_of(fight) -> Node3D:
 	if not is_instance_valid(fight):
 		return null
 	for part in ["ship", "warden"]:
@@ -1311,8 +1315,14 @@ func _pay_for_pieces() -> void:
 			continue
 		var id: int = body.get_instance_id()
 		for i in int(_pieces.get(id, left)) - left:
-			ctx.run.mend_piece()
+			ctx.run.mend_piece(_piece_from(_body_of(body)))
 		_pieces[id] = left
+
+
+static func _piece_from(body: Node3D) -> Vector3:
+	if body == null:
+		return Vector3.INF
+	return body.family_point_at() if body.has_method("family_point_at") else body.global_position
 
 
 # A boss, or a Warden that has woken.
