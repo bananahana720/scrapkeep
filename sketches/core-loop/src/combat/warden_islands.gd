@@ -36,8 +36,6 @@ const BEATS := [1.6, 1.1]
 # The floor stays quiet from a cut until the Warden was hit or missed, and so long after that.
 const QUIET_S := 1.2
 const BALLAST_WARN := 1.15
-# A blow only lifts the ball. It never pushes against its way or to the side.
-const BLOW := Vector3.UP * 4.0
 
 # The ways up out of the bowl: where the first cable takes the ball, and the ropes its last one can point at. Where the
 # west wheel forks, one branch runs and the other stands still.
@@ -499,11 +497,23 @@ func _step_marks(w, at: Vector3, delta: float) -> void:
 			row.stone.global_position = mark.center + Vector3.UP * (2.5 + 55.0 * (1.0 - t * t))
 		if t < 1.0:
 			continue
+		_break_on(w, row, at)
 		if mark.contains(at):
 			struck[row.kind] += 1
-		if not mark.contains(at) or w.deal_big_hit(BLOW):
+		# A blow takes health and nothing else: even a small hop would cost a ball in a hard turn its line.
+		if not mark.contains(at) or w.deal_big_hit(Vector3.ZERO):
 			_sound(w, "womp", mark.center, 0.85)
 		_erase(i)
+
+
+# The stone bursts where it falls. The rope lashes the ground along its whole length, and dust flies where the ball is.
+func _break_on(w, row: Dictionary, at: Vector3) -> void:
+	var spot: Vector3 = row.mark.center
+	if row.kind == "pluck":
+		var along: Vector3 = row.mark.dir
+		spot += along * clampf((at - spot).dot(along), 0.0, row.mark.length)
+	spot.y = w.terrain.height(spot.x, spot.z)
+	_view.burst(row.kind, spot, row.mark.dir)
 
 
 # What lies on the ground just now and will fall.

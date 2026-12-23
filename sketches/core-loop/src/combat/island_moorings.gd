@@ -5,6 +5,14 @@ const Rope := preload("res://src/combat/island_rope.gd")
 const Braid := preload("res://assets/shaders/island_braid.gdshader")
 
 const JERK_M := 13.0
+# What flies where a blow meets the ground: how many pieces, how large a patch, how fast, and their surface.
+const DEBRIS := {
+	"pluck": {"bits": 34, "piece": Vector3(0.09, 0.8, 0.09), "patch": Vector3(1.2, 0.1, 22), "speed": 11.0, "skin": "w1_mooring_rope"},
+	"ballast": {"bits": 30, "piece": Vector3(0.55, 0.45, 0.5), "patch": Vector3(2.2, 0.2, 2.2), "speed": 15.0, "skin": "nb3_w3_cloud_stone"},
+}
+# None of it is drawn this close to the lens, and it is whole from here on.
+const CLEAR_M := Vector2(10, 15)
+const SKIN := "res://assets/textures/pbr/%s_%s.png"
 const MODEL := "res://assets/models/world_three/iw_%s.glb"
 
 var eye: Node3D
@@ -17,6 +25,7 @@ var _strands: Array[Rope] = []
 var _tail: Array[MeshInstance3D] = []
 var _winches: Array[Node3D] = []
 var _runs := PackedFloat32Array()
+var _debris := {}
 var _tops: Array = []
 var _wind: Node3D
 var _dark := _dye(Palette.CHARCOAL)
@@ -80,6 +89,10 @@ func build(terrain, feet: Array, tops: Array) -> void:
 		drum.visible = on_deck
 		_winches.append(drum)
 		_runs.append(0.0)
+	for kind: String in DEBRIS:
+		_debris[kind] = [_bits(DEBRIS[kind]), _puffs(DEBRIS[kind])]
+		for part: CPUParticles3D in _debris[kind]:
+			add_child(part)
 	_wind = Node3D.new()
 	_wind.name = "Updraft"
 	add_child(_wind)
@@ -177,6 +190,91 @@ func tumble(point: Vector3, t: float) -> void:
 		var normal := side.rotated(axis, PI * 0.5 * (i % 2))
 		link.basis = Basis(axis * 1.55, normal, axis.cross(normal))
 		anchor += axis * 4.0
+
+
+# Splinters or chips and low dust, thrown up where a blow met the ground.
+func burst(kind: String, at: Vector3, along: Vector3) -> void:
+	var flat := along.slide(Vector3.UP)
+	for part: CPUParticles3D in _debris[kind]:
+		part.global_transform = Transform3D(Basis.looking_at(flat) if flat.length() > 0.1 else Basis.IDENTITY, at + Vector3.UP * 0.3)
+		part.restart()
+		part.emitting = true
+
+
+static func _bits(row: Dictionary) -> CPUParticles3D:
+	var piece := PrismMesh.new()
+	piece.size = row.piece
+	var look := StandardMaterial3D.new()
+	look.albedo_texture = load(SKIN % [row.skin, "albedo"])
+	look.normal_enabled = true
+	look.normal_texture = load(SKIN % [row.skin, "normal"])
+	look.roughness_texture = load(SKIN % [row.skin, "roughness"])
+	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	var bits := _thrown(row, piece, look, "Bits")
+	bits.amount = row.bits
+	bits.lifetime = 1.1
+	bits.spread = 48.0
+	bits.gravity = Vector3.DOWN * 24.0
+	bits.angle_max = 360.0
+	bits.scale_amount_min = 0.6
+	bits.scale_amount_max = 1.5
+	bits.particle_flag_rotate_y = true
+	return bits
+
+
+static func _puffs(row: Dictionary) -> CPUParticles3D:
+	var soft := GradientTexture2D.new()
+	soft.fill = GradientTexture2D.FILL_RADIAL
+	soft.fill_from = Vector2(0.5, 0.5)
+	soft.fill_to = Vector2(1.0, 0.5)
+	soft.gradient = Gradient.new()
+	soft.gradient.offsets = PackedFloat32Array([0.0, 1.0])
+	soft.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+	var look := StandardMaterial3D.new()
+	look.albedo_texture = soft
+	look.vertex_color_use_as_albedo = true
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	look.billboard_keep_scale = true
+	look.proximity_fade_enabled = true
+	look.proximity_fade_distance = 1.5
+	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	var puffs := _thrown(row, QuadMesh.new(), look, "Puffs")
+	puffs.amount = 26
+	puffs.lifetime = 0.9
+	puffs.spread = 80.0
+	puffs.gravity = Vector3.ZERO
+	puffs.initial_velocity_min = 1.0
+	puffs.initial_velocity_max = 5.0
+	puffs.damping_min = 3.0
+	puffs.damping_max = 5.0
+	puffs.scale_amount_min = 1.8
+	puffs.scale_amount_max = 4.0
+	puffs.color = Palette.SAND
+	puffs.color_ramp = Gradient.new()
+	puffs.color_ramp.offsets = PackedFloat32Array([0.0, 0.1, 1.0])
+	puffs.color_ramp.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)])
+	return puffs
+
+
+static func _thrown(row: Dictionary, piece: PrimitiveMesh, look: StandardMaterial3D, label: String) -> CPUParticles3D:
+	look.distance_fade_min_distance = CLEAR_M.x
+	look.distance_fade_max_distance = CLEAR_M.y
+	piece.material = look
+	var part := CPUParticles3D.new()
+	part.name = label
+	part.mesh = piece
+	part.one_shot = true
+	part.emitting = false
+	part.explosiveness = 1.0
+	part.local_coords = false
+	part.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	part.emission_box_extents = row.patch
+	part.direction = Vector3.UP
+	part.initial_velocity_min = row.speed * 0.4
+	part.initial_velocity_max = row.speed
+	return part
 
 
 func weight() -> Node3D:

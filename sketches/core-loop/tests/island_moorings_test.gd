@@ -9,6 +9,7 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Events := preload("res://src/core/game_events.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const IsleRig := preload("res://src/world/park/isle_rig.gd")
 
 class Bowl:
@@ -113,7 +114,7 @@ func _pass(hz: int) -> void:
 		t.check("the bowl never moves", deck.global_transform == still)
 		cut += 1
 		if cut < 3:
-			await _floor_wakes(player, driver, hz)
+			await _floor_wakes(player, hand, driver, hz)
 	t.eq("nothing is marked once the Warden falls", driver.plate_targets(hand), [])
 	await _comes_down(player, hand, rig, hz)
 	t.check("the Warden is gone", not is_instance_valid(hand))
@@ -207,13 +208,28 @@ func _comes_down(player: Player, hand: Warden, rig, hz: int) -> void:
 		await physics_frame
 
 
-func _floor_wakes(player: Player, driver, hz: int) -> void:
+func _floor_wakes(player: Player, hand: Warden, driver, hz: int) -> void:
 	player.reset_to(Vector3(0, 47, 480), Vector3.BACK * 6.0)
 	var most := 0
+	# A blow reaches the ball the way the game's own combat passes it on.
+	var blows: Array[Vector3] = []
+	var pass_on := func(_amount: float, shove: Vector3) -> void:
+		if T.plant_active("--plant-hop"):
+			shove += Vector3.UP * 4.0
+		blows.append(shove)
+		player.crowd_control("knock", DamageRule.shove(player.state.velocity, shove) * hz)
+	hand.hit_player.connect(pass_on)
+	var rise := 0.0
 	for tick in hz * 4:
 		await physics_frame
 		most = maxi(most, driver.threats())
+		if not blows.is_empty():
+			rise = maxf(rise, player.state.velocity.y)
+	hand.hit_player.disconnect(pass_on)
 	t.check("then the Warden strikes back", most > 0)
+	t.check("a ball that does nothing is struck", not blows.is_empty())
+	t.check("a blow gives the ball no push", blows.all(func(shove: Vector3) -> bool: return shove.is_zero_approx()) and rise < 0.5,
+			"%s, rises with %.1f m/s" % [blows, rise])
 
 
 # The wheels of the real park: those that lead to a rope run, and the fork points at one rope.

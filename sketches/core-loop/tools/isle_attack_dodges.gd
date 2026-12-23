@@ -102,13 +102,17 @@ func _blows() -> void:
 			var free := await _roll(player, speed, turning, -1.0)
 			var again := await _roll(player, speed, turning, -1.0)
 			_tell("%s at %d, no blow twice" % ["turn" if turning else "straight", speed], free, again)
-			for lift: float in [Islands.BLOW.y, 3.0, 2.0, 1.0]:
+			# The fight's own blow has no lift. The others show what a hop would cost.
+			for lift: float in [0.0, 1.0, 2.0, 3.0, 4.0]:
 				_tell("%s at %d, lift %.0f" % ["turn" if turning else "straight", speed, lift], free, await _roll(player, speed, turning, lift))
+			# With speed still banked from a landing, which every blow takes away.
+			free = await _roll(player, speed, turning, -1.0, true)
+			_tell("%s at %d with a bank, lift 0" % ["turn" if turning else "straight", speed], free, await _roll(player, speed, turning, 0.0, true))
 	player.set_frozen(true)
 
 
 # Ground speed and place 0.5 s after the blow. A lift under 0 is no blow.
-func _roll(player, speed: float, turning: bool, lift: float) -> Dictionary:
+func _roll(player, speed: float, turning: bool, lift: float, banked := false) -> Dictionary:
 	var from := CENTRE + Vector3.FORWARD * RING_M
 	from.y = terrain.height(from.x, from.z) + Tuning.RADIUS * 1.05
 	player.source.hold = {"move": Vector2(0, 1)}
@@ -120,6 +124,8 @@ func _roll(player, speed: float, turning: bool, lift: float) -> Dictionary:
 		# The turn is well under way when the blow comes, and goes on after it.
 		if turning and tick >= 12 and flat.length() > 1.0:
 			player.drive_basis = Basis.looking_at(flat.normalized().rotated(Vector3.UP, PI * 0.5))
+		if tick == 29 and banked:
+			player.speed_bank = {"row": Tuning.bank_row(""), "t": 0.0, "bonus0": 4.0, "bonus": 4.0}
 		if tick == 30 and lift >= 0.0:
 			player.crowd_control("knock", DamageRule.shove(player.state.velocity, Vector3.UP * lift) * HZ)
 		await physics_frame
