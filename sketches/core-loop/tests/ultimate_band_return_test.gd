@@ -30,6 +30,10 @@ func _bars(count: float) -> void:
 		_audio._pump(mini(4096, until - _audio.engine.clock))
 
 
+func _flush() -> void:
+	_audio._flush_flow()
+
+
 func _state() -> String:
 	return "mode=%s section=%s track=%s in_drop=%s" % [_ace.mode, _ace.section, _audio.engine.track, _audio.engine.in_drop()]
 
@@ -70,7 +74,7 @@ func _run() -> void:
 	_audio = _game.presentation.audio
 	_audio.bake_now()
 	_audio.set_process(false)
-	_audio._flush_flow()
+	_flush()
 	_ace = _audio.ace
 	_bars(2)
 	if not t.check("the stage's recorded band plays", _audio.ace_playing() and _ace.mode == "level", _state()):
@@ -80,6 +84,7 @@ func _run() -> void:
 		return
 	_roaming()
 	_cancels()
+	_landings()
 	_warden()
 	_game.flow.warden = null
 	_game.queue_free()
@@ -130,6 +135,25 @@ func _cancels() -> void:
 	t.check("a band that was not playing is not started by an ultimate", not _audio.ace_playing(), _state())
 	_audio._ace_stage(1, _audio.engine.next_bar())
 	_bars(2)
+
+
+# A park reached by a landing gets its band back whole, and it comes down from there. An ultimate that cuts into
+# the landing's drop brings it back at its rolling level.
+func _landings() -> void:
+	for cut in [false, true]:
+		_game.events.launched.emit(Vector3.UP * 30.0)
+		_game.flow.enter_stage(1, Vector3.UP * 30.0, false)
+		_flush()
+		_game.events.landed.emit(12.0)
+		_bars(0.25)
+		if cut:
+			_start()
+			_bars(1)
+			_land()
+		_through_the_drop()
+		_bars(1)
+		t.check("the band is back after %s" % ("an ultimate" if cut else "a landing"), _audio.ace_playing() and _ace.mode == "level", _state())
+		t.check("and comes down from there only after a landing", _ace.arrival == 0.0 if cut else _ace.arrival > 0.6, "arrival %.2f" % _ace.arrival)
 
 
 func _warden() -> void:
@@ -183,7 +207,7 @@ func _moved_on() -> void:
 	_land()
 	_bars(1)
 	_audio._flow_queue.append(["unseal"])
-	_audio._flush_flow()
+	_flush()
 	var came_back := false
 	for i in 64:
 		_bars(0.25)
@@ -194,7 +218,7 @@ func _moved_on() -> void:
 	_bars(2)
 	_start()
 	_audio._flow_queue.append(["unseal"])
-	_audio._flush_flow()
+	_flush()
 	_bars(1)
 	_land()
 	_through_the_drop()

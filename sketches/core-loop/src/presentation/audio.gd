@@ -189,7 +189,8 @@ var _handover_at := -1
 var _release_answered := false
 var _ace_arrival_stage := 0
 var _ace_arrival_at := -1
-var _landed_here := false
+# Where the last landing's drop was put. Only the band that waits for that drop takes over from a landing.
+var _landing_at := -1
 var _band_fade_start := -1
 var _character_wired := {}
 var _optional_listeners := {}
@@ -1682,12 +1683,12 @@ func _pump(virtual_frames := -1) -> void:
 			_ace_stage(_stage_now, engine.next_bar())
 	if _ace_arrival_stage > 0 and _ace_arrival_at >= 0 and engine.clock > _ace_arrival_at and not engine.in_drop():
 		var stage := _ace_arrival_stage
+		var landed := _ace_arrival_at == _landing_at
 		_ace_arrival_stage = 0
 		_ace_arrival_at = -1
 		_ace_return(stage, engine.next_bar())
-		if _landed_here and ace_playing() and ace.mode == "level":
+		if landed and ace_playing() and ace.mode == "level":
 			ace.arrive()
-		_landed_here = false
 	var ace_live := ace != null and ace.active()
 	if ace != null and (ace_live or ace.lead_returned):
 		if ace_live:
@@ -5660,7 +5661,7 @@ func _land_drop() -> void:
 	var at := engine.drop_now(4, 0.85, {}, _landing_theme if radio_hold == "" else -1)
 	if _ace_arrival_stage > 0:
 		_ace_arrival_at = at
-		_landed_here = true
+		_landing_at = at
 	_log_drop([touchdown, at])
 	if _ace_flight:
 		_ace_flight = false
