@@ -72,7 +72,6 @@ const LOG_SEATS := [Vector2(-0.58, 0.575), Vector2(0.0, 0.575), Vector2(0.58, 0.
 const LOG_DT := 1.0 / 60.0
 const LOG_STEPS := 480
 const LOG_DRAG := 2.0
-const LOG_SPILL_SPEED := 6.0
 const LOG_KICK_SPEED := 6.0
 const LOG_KICK_GAP_S := 0.6
 # A roof slab: a piece of cave roof held up by timbers it shares with the rest of its group.
@@ -168,9 +167,6 @@ func build(fall_rows: Array, ctx: Dictionary, broken: Dictionary) -> void:
 		_marks.setup(ctx.ground, SURFACE_WORLD)
 	for row: Dictionary in fall_rows:
 		_loads.append(_make(row))
-		if row.get("down", false):
-			for part_id in _loads[-1].parts:
-				_broken[part_id] = true
 	for l in _loads:
 		_restore(l)
 	# A load can land between the camera and the pilot: it opens a window there instead of hiding them.
@@ -1141,9 +1137,6 @@ func _start_logs(l: Load) -> void:
 	var v: Vector3 = l.data.get("ball_velocity", Vector3.ZERO)
 	# Fast enough from a standing hit to clear the lip and cross the bench below.
 	var speed := clampf(12.0 + maxf(0.0, v.dot(l.fwd())) * 0.4, 12.0, 18.0)
-	# A stack that burst before anyone came had only its own weight behind it.
-	if l.row.get("down", false):
-		speed = LOG_SPILL_SPEED
 	var path := _roll_path(l.origin, l.fwd(), speed, float(l.row.get("roll_m", 45.0)))
 	var logs: Array = []
 	for i in LOG_SEATS.size():

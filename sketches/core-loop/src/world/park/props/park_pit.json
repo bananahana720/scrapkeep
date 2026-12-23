@@ -2890,20 +2890,14 @@
   {
    "id": "pit_534",
    "template": "low_marker",
-   "at": [
-    -90,
-    86
-   ],
+   "at": [-108, 46],
    "yaw_deg": 104.4,
    "near": "bench4_ore_bin: Bench marker knocked flat, the old bell on its side, lagging"
   },
   {
    "id": "pit_539",
    "template": "low_cores",
-   "at": [
-    -106,
-    162
-   ],
+   "at": [-106, 168],
    "yaw_deg": -75.6,
    "near": "floor_sump: Spilled drill-core trays beside dropped lagging, scrub"
   },

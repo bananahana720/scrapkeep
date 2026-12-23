@@ -182,9 +182,9 @@ const AIR_FIELDS := {"sail": "b", "net_y": "n", "throw_up": "n", "throw_out": "n
 const FALL_KINDS := ["ore_cart", "rail_cart", "drop_deck", "ore_bin", "shored_brow", "log_rick", "roof_slab", "shoring_set"]
 const FALL_FIELDS := {"id": "s", "kind": FALL_KINDS, "at": "v2", "yaw_deg": "n"}
 # Fields a falling load may add: the nest it lands on, the point it lands at, what it opens,
-# how many of its holds must go, a deck's tilt and hinge height, how far logs roll, whether it already lies
-# down when the ball arrives, and for a roof the shared set of timbers it hangs on, where they stand and how high.
-const FALL_OPTIONS := {"falls_on": "s", "lands": "v2", "opens": "s", "needs": "n", "tilt_deg": "n", "y": "n", "roll_m": "n", "leaves_s": "n", "via": "v2", "switch": "v2", "down": "b",
+# how many of its holds must go, a deck's tilt and hinge height, how far logs roll, and for a roof
+# the shared set of timbers it hangs on, where they stand and how high.
+const FALL_OPTIONS := {"falls_on": "s", "lands": "v2", "opens": "s", "needs": "n", "tilt_deg": "n", "y": "n", "roll_m": "n", "leaves_s": "n", "via": "v2", "switch": "v2",
 	"group": "s", "posts": "a", "top_m": "n"}
 const APPROACH_FIELDS := {"to": "s", "smoke": "v2"}
 const FAR_CARD_FIELDS := {"at": "v2", "to": "s"}
