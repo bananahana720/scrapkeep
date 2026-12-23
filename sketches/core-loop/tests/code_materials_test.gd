@@ -16,6 +16,8 @@ func _initialize() -> void:
 func _run() -> void:
 	var collector := Collector.new()
 	root.add_child(collector)
+	t.check("the boot card's poster is shipped with the text it has today", load(Collector.OUT).materials.any(func(mat: Material) -> bool:
+		return mat is ShaderMaterial and mat.shader != null and mat.shader.code == Collector.TitleReveal.POSTER))
 	var shipped := collector.count()
 	t.check("the shipped file holds no kind twice", shipped > 0 and shipped == load(Collector.OUT).materials.size())
 	await _show(_block(1))

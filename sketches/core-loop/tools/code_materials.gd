@@ -4,11 +4,13 @@ extends Node
 # the materials the game builds in code while it plays, one of each kind, for a file that the
 # export does find: res://assets/generated/code_materials.tres.
 # It starts from what that file holds, so an entry stays until someone takes it out. Some entries
-# are only a shader's text: the sweep never sees a material that is changed or replaced within
-# one frame, the poster of the boot card, or the ground shaders Terrain3D writes for itself.
+# are only a shader's text: the poster of the boot card, which is gone before the sweep begins, the
+# ground shaders Terrain3D writes for itself, and materials changed or replaced within one frame,
+# which the sweep never sees.
 
 const OUT := "res://assets/generated/code_materials.tres"
 const CodeMaterials := preload("res://src/presentation/code_materials.gd")
+const TitleReveal := preload("res://src/boot/title_reveal.gd")
 const LOOK_S := 1.0
 const UNREAD := ["render_priority", "resource_local_to_scene", "resource_name", "resource_path", "script"]
 
@@ -25,6 +27,8 @@ func _ready() -> void:
 		for mat: Material in load(OUT).materials:
 			_keep(bare(mat))
 	_shipped = _found.size()
+	_wearer = self
+	_text(TitleReveal.POSTER)
 	get_tree().node_added.connect(func(node: Node): _look.call_deferred(weakref(node)))
 
 
@@ -86,6 +90,8 @@ func _look(ref: WeakRef) -> void:
 				_mesh(node.get_draw_pass_mesh(i))
 	elif node is GPUParticles2D:
 		_take(node.process_material)
+	elif node != null and node.is_class("Terrain3D") and node.material != null:
+		_text(RenderingServer.shader_get_code(node.material.get_shader_rid()))
 
 
 func _mesh(mesh: Mesh) -> void:
@@ -107,6 +113,15 @@ func _take(mat: Material) -> void:
 	# The export finds a file's own materials, but not what code switched on in one after loading it.
 	if mat.resource_path == "" or mat is BaseMaterial3D:
 		_keep(bare(mat))
+
+
+func _text(code: String) -> void:
+	if code == "":
+		return
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = code
+	_keep(mat)
 
 
 # Labels and sprites have no material to read: the engine makes one from their switches
