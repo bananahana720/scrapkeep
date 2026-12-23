@@ -34,23 +34,18 @@ func _physics_process(_delta: float) -> bool:
 		return false
 	if _ticks < 12:
 		return false
-	if _ticks == 12:
-		# The start card hides every drawn word under it, so it is taken first: the run is rolling.
-		_t.check("guard: the start card is taken", _game.flow.take_start_pick(0))
-		return false
-	if _ticks < 16:
-		return false
 	_check_effects()
 	_check_assists()
 	quit(_t.verdict())
 	return true
 
 
-# What text stands in the world right now, one entry per label and wording.
+# Every word there is in the world, one entry per label and wording. Hidden ones count: a card
+# up or a layer switched off only holds a word back until the screen is clear.
 func _text() -> Dictionary:
 	var out := {}
 	for label: Label3D in root.find_children("*", "Label3D", true, false):
-		if label.is_visible_in_tree() and label.text != "":
+		if label.text != "":
 			out["%d %s" % [label.get_instance_id(), label.text]] = label.text
 	return out
 
