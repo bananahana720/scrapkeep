@@ -58,8 +58,10 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
+# On the bare ground, as the game builds it (DigScenery): Terrain.height() also counts the rock laid over a tube.
 func _built(row: Dictionary, terrain: Terrain) -> CaveVault:
-	var vault := CaveVault.new(row, terrain.map().park["park_rows"], func(at: Vector2) -> float: return terrain.height(at.x, at.y))
+	var ground := terrain.ground_callable(1)
+	var vault := CaveVault.new(row, terrain.map().park["park_rows"], func(at: Vector2) -> float: return (ground.call(at.x, at.y, 0.0) as Vector3).y)
 	vault.start()
 	var parent := Node3D.new()
 	while vault.build_next(parent):
