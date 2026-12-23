@@ -9,6 +9,7 @@ extends SceneTree
 #   landed    title when it stands, then Continue
 #   reopened  the game is closed when it stands, then Continue
 #   next_run  the next run comes to the Islands again
+#   gates     nobody leaves: the ball is at the gates when it comes down, and rolls back at it
 # `-- --case=falling` plays one of them alone.
 
 const T := preload("res://tests/support/t.gd")
@@ -16,7 +17,7 @@ const Continued := preload("res://tests/support/continued_run.gd")
 const Islands := preload("res://src/combat/warden_islands.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
-const CASES := ["leaning", "falling", "won", "landed", "reopened", "next_run"]
+const CASES := ["leaning", "falling", "won", "landed", "reopened", "next_run", "gates"]
 const BEATEN := ["won", "landed", "reopened"]
 
 var t := T.new("isle_again_test")
@@ -54,6 +55,12 @@ func _play() -> void:
 		await _hit()
 		await _cut(2)
 		await _hit()
+	if _case == "gates":
+		await _waits_at_the_gates()
+		run.close()
+		game = null
+		await _wait(0.1)
+		return
 	if _case == "won":
 		await _until(func() -> bool: return not game.flow.sealed, 6.0)
 		t.check(_named("the win is written while the mountain still comes down"), not game.flow.sealed and _tip_up() > 5.0, "%.1f m up" % _tip_up())
@@ -115,6 +122,28 @@ func _stands_beaten() -> void:
 	t.eq(_named("it throws no shade any more"), _shades(), 0)
 	t.check(_named("nobody holds it"), not _rig().tether.visible)
 	t.check(_named("its tip is solid"), _rig().tip.collision_layer == Augments.WORLD_MASK and not _passes())
+
+
+# A player who goes for the card at once is on the road's strip when the mountain comes down.
+func _waits_at_the_gates() -> void:
+	await _until(func() -> bool: return not game.flow.sealed, 6.0)
+	var here := Vector3(0, _floor(0, 650) + 1.0, 650)
+	for k in 32:
+		game.player.reset_to(here)
+		await _wait(0.5)
+	_tell("at the gates")
+	t.check(_named("the mountain came down and no road came up under the ball"), _tip_up() < 0.0 and _road() == null, "tip %.1f m up" % _tip_up())
+	t.check(_named("its tip is solid"), _rig().tip.collision_layer == Augments.WORLD_MASK and not _passes())
+	var foot: Vector3 = _rig().tip_point()
+	for turn: float in [1.0, -1.0]:
+		var at := Vector3(foot.x, 0.0, foot.z + 20.0 * turn)
+		at.y = _floor(at.x, at.z) + 1.0
+		game.player.reset_to(at, Vector3.FORWARD * 26.0 * turn)
+		var near := INF
+		for k in 2 * Engine.physics_ticks_per_second:
+			await physics_frame
+			near = minf(near, (game.player.shown_position() - foot).slide(Vector3.UP).length())
+		t.check(_named("the standing mountain stops a ball"), near > 1.5 and near < 12.0, "%.1f m from its middle" % near)
 
 
 func _rolls_out() -> void:

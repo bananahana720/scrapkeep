@@ -93,6 +93,9 @@ const ROAD_RISE_M := 2.4
 const ROAD_RUN_M := 40.0
 const ROAD_LANE_M := 10.0
 const ROAD_EDGE_M := 24.0
+# The rock widens upwards from the tip. A ball within this has not left the room it stands in.
+const TIP_ROOM_M := 7.0
+const TIP_WIDENS := 0.45
 const HEAP_M := 5.0
 const HEAP_REACH := Vector2(4.0, 13.0)
 # The hill comes up in the dust of the blow.
@@ -209,12 +212,13 @@ func _stand() -> void:
 	_release = LIFT_TIME
 	_start = 0.0
 	_down = true
+	_harden()
 	# With a ball in its way the road comes up later, like after a fall.
 	if _road_is_clear():
 		_lay_road()
 		_rising = RISE_S.y
 		_ground.surface_moved()
-		set_physics_process(false)
+		set_physics_process(not _is_solid())
 
 
 func _physics_process(delta: float) -> void:
@@ -483,7 +487,9 @@ func _strike() -> void:
 
 
 # Never puts a new surface under or into a rolling ball: as long as one is in the way, the ground stays as it is.
+# The tip stands beside the road and does not wait for it.
 func _raise(delta: float) -> void:
+	_harden()
 	if _road == null:
 		if not _road_is_clear():
 			return
@@ -493,20 +499,35 @@ func _raise(delta: float) -> void:
 		_ground.surface_moved()
 	_rising += delta
 	(_road.get_node("Rock") as Node3D).position.y = -RISE_FROM_M * (1.0 - smoothstep(RISE_S.x, RISE_S.y, _rising))
-	if _rising >= RISE_S.y:
+	if _rising >= RISE_S.y and _is_solid():
 		set_physics_process(false)
+
+
+# The rock stops a ball from the moment none is in the room it stands in, so that none is ever shut in.
+func _harden() -> void:
+	if _is_solid() or not _tip_is_clear():
+		return
+	if is_instance_valid(_passer):
+		_passer.remove_collision_exception_with(tip)
+	tip.collision_layer = Augments.WORLD_MASK
+
+
+func _is_solid() -> bool:
+	return tip == null or tip.collision_layer != 0
+
+
+func _tip_is_clear() -> bool:
+	var off: Vector3 = _pilot.shown_position() - tip_point()
+	return off.slide(Vector3.UP).length() >= off.y * TIP_WIDENS + TIP_ROOM_M
 
 
 func _road_is_clear() -> bool:
 	var p: Vector3 = _pilot.shown_position()
-	# Nor does the rock close round a ball that is flying where it stands.
-	if (p - tip_point()).slide(Vector3.UP).length() < (p.y - tip_point().y) * 0.45 + 4.0:
-		return false
 	var from := rest.origin.z + _crest - ROAD_RUN_M - 2.0
 	return absf(p.x - rest.origin.x) >= ASIDE_M + HEAP_REACH.y + 2.0 or p.z <= from or p.z >= rest.origin.z + GATES_AT + 2.0
 
 
-# The road, and with it a tip that stops a ball. Returns the road's highest point.
+# Returns the road's highest point.
 func _lay_road() -> Vector3:
 	var crest := Vector3(rest.origin.x, 0.0, rest.origin.z + _crest)
 	crest.y = _ground.height(crest.x, crest.z) + ROAD_RISE_M
@@ -514,10 +535,6 @@ func _lay_road() -> Vector3:
 	# Beside the mountain and not under it: it is ground, and the story plate that lay here is lifted onto it.
 	landmark.get_parent().add_child(_road)
 	_road.global_transform = Transform3D.IDENTITY
-	if tip != null:
-		if is_instance_valid(_passer):
-			_passer.remove_collision_exception_with(tip)
-		tip.collision_layer = Augments.WORLD_MASK
 	return crest
 
 
