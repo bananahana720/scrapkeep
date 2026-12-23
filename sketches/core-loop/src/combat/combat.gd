@@ -5963,7 +5963,7 @@ func _warn_no_director() -> void:
 func _watch_ball() -> void:
 	var player = ctx.player
 	var mounted: bool = player.kit.mounted
-	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage)
+	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage, ctx.flow != null and ctx.flow.big_fight_on())
 	player.set_hemmed_in(mounted and LandingBook.under_attack())
 	if not LandingBook.stopped() or (LandingBook.exit_open() and not mounted):
 		return

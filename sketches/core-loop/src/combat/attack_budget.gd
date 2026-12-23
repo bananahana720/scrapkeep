@@ -3,6 +3,7 @@ extends RefCounted
 # A slow ball books each attack by when it lands (LandingBook); a rolling one is
 # paced by when attacks start.
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 
 const START := 6
@@ -19,6 +20,10 @@ const VOLLEY_META := "attack_budget_volley"
 const PACK_META := "pack_seq"
 const CLOCKED_OUT_META := "clocked_out_until"
 const HOLD_MOST_S := 3.0
+# How long one that has left the waiting ring has to get its turn before it gives way to the next, and
+# how long ago it may last have asked and still count as out there.
+const COME_IN_S := 3.0
+const COME_IN_LAPSE_S := 0.5
 const ALLY_ATTACKING := "ally_attack_budget"
 const ALLY_WAITING := "ally_attack_budget_wait"
 const ALLY_LAST_META := "ally_attack_budget_last"
@@ -32,6 +37,7 @@ static var _spatial_query := Callable()
 static var _head_cache := {}
 static var _volley_count := 0
 static var _hold_until := -INF
+static var _coming_in := {}
 
 
 static func _reset() -> void:
@@ -39,14 +45,18 @@ static func _reset() -> void:
 	_head_cache.clear()
 	_volley_count = 0
 	_hold_until = -INF
+	_coming_in.clear()
 	LandingBook._reset()
+	WaitingPlaces._reset()
 
 
 static func reset_tree(tree: SceneTree) -> void:
 	_head_cache.clear()
 	_volley_count = 0
 	_hold_until = -INF
+	_coming_in.clear()
 	LandingBook._reset()
+	WaitingPlaces._reset()
 	if tree == null:
 		return
 	for node in tree.get_nodes_in_group(ATTACKING):
@@ -109,6 +119,74 @@ static func attackers(tree: SceneTree) -> int:
 	return tree.get_nodes_in_group(ATTACKING).size()
 
 
+# Everybody small who is attacking, has a hit booked or a shot in the air.
+static func at_the_ball(tree: SceneTree) -> Dictionary:
+	var out := {}
+	for node in tree.get_nodes_in_group(ATTACKING):
+		out[node.get_instance_id()] = true
+	for id in LandingBook.coming_from():
+		out[id] = true
+	# A shell can land a tick or two after the time booked for it: it counts until it is down.
+	for shot in tree.get_nodes_in_group("enemy_shot"):
+		var by = shot.get("lobber")
+		if is_instance_valid(by) and not shot.returned:
+			out[by.get_instance_id()] = true
+	return out
+
+
+# Beside an awake Warden or boss only a few small machines attack at once.
+# Whoever already does may follow up with a second blow.
+static func _fight_room(unit: Node, tree: SceneTree) -> bool:
+	var cap := LandingBook.fight_cap()
+	if cap <= 0:
+		return true
+	var busy := at_the_ball(tree)
+	return busy.has(unit.get_instance_id()) or busy.size() < cap
+
+
+# Whether a machine may leave the waiting ring to get near the ball: one that cuts ahead of it, or has
+# to be close to strike. Ask each step while it wants to. Beside an awake Warden or boss no more are out
+# at once than there are turns free, so the others do not all run at the same spot behind them.
+static func may_come_in(unit: Node) -> bool:
+	if not unit.is_inside_tree() or _off(unit):
+		return true
+	var tree := unit.get_tree()
+	var free := cap_for(unit) - attackers(tree)
+	var cap := LandingBook.fight_cap()
+	if cap <= 0:
+		return free > 0
+	var busy := at_the_ball(tree)
+	var id := unit.get_instance_id()
+	if busy.has(id):
+		return true
+	free = mini(free, cap - busy.size())
+	var now := Engine.get_physics_frames()
+	var span := ceili(COME_IN_S * Engine.physics_ticks_per_second)
+	var lapse := ceili(COME_IN_LAPSE_S * Engine.physics_ticks_per_second)
+	for other in _coming_in.keys():
+		if busy.has(other) or now - int(_coming_in[other].seen) > lapse:
+			_coming_in.erase(other)
+	var mine: Dictionary = _coming_in.get(id, {})
+	# One that had its time and got no turn stays out of the way as long again.
+	if not mine.is_empty():
+		mine.seen = now
+		if now - int(mine.since) >= span * 2:
+			_coming_in.erase(id)
+			mine = {}
+		elif now - int(mine.since) >= span:
+			return false
+	var ahead := 0
+	for other in _coming_in:
+		if other == id:
+			break
+		ahead += int(now - int(_coming_in[other].since) < span)
+	if ahead >= free:
+		return false
+	if mine.is_empty():
+		_coming_in[id] = {"since": now, "seen": now}
+	return true
+
+
 # `lead` is the seconds from starting this attack to the earliest it can hurt.
 # A slow ball gets a landing time booked first, and true only once it is time to
 # start; keep asking with the latest lead until then. An attack that does no
@@ -126,7 +204,7 @@ static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 		return _ask_slow(unit, tree, lead)
 	_drop_reservation(unit)
 	_queue(unit)
-	if cap_for(unit) - attackers(tree) <= 0:
+	if cap_for(unit) - attackers(tree) <= 0 or not _fight_room(unit, tree):
 		return false
 	var joins := _joins_volley(unit, tree)
 	if not joins:
@@ -155,7 +233,7 @@ static func _ask_slow(unit: Node, tree: SceneTree, lead: float) -> bool:
 			withdraw(unit)
 			return false
 		_queue(unit)
-		if LandingBook.pending() >= _slow_cap(unit) or not _is_head(unit, tree, WAITING, HEAD_META):
+		if LandingBook.pending() >= _slow_cap(unit) or not _fight_room(unit, tree) or not _is_head(unit, tree, WAITING, HEAD_META):
 			return false
 		unit.remove_from_group(WAITING)
 		_invalidate_head(tree, HEAD_META, unit)
@@ -192,6 +270,8 @@ static func ask_if_slow(unit: Node, lead: float) -> bool:
 		return _ask_slow(unit, unit.get_tree(), lead)
 	if not unit.is_in_group(ATTACKING):
 		withdraw(unit)
+		if not _fight_room(unit, unit.get_tree()):
+			return false
 		LandingBook.claim(unit as Node3D, lead)
 	return true
 
@@ -204,6 +284,8 @@ static func ask_follow_up(unit: Node, lead: float) -> bool:
 		return true
 	var tree := unit.get_tree()
 	var body := unit as Node3D
+	if not _fight_room(unit, tree):
+		return false
 	if not LandingBook.slow():
 		if not (_gap_open(tree) or _joins_volley(unit, tree)):
 			return false
@@ -225,6 +307,8 @@ static func ask_elite(unit: Node, lead: float) -> bool:
 		return true
 	if _held(unit) and LandingBook.entry_of(unit, LandingBook.ELITE).is_empty():
 		return false
+	if not _fight_room(unit, unit.get_tree()):
+		return false
 	if not LandingBook.slow():
 		LandingBook.claim(unit as Node3D, lead, LandingBook.ELITE)
 		return true
@@ -235,7 +319,7 @@ static func ask_elite(unit: Node, lead: float) -> bool:
 
 # A machine too big to be made to wait: the pack books around its blow.
 static func claim(unit: Node3D, lead: float) -> void:
-	LandingBook.claim(unit, lead)
+	LandingBook.claim(unit, lead, LandingBook.MAIN, true)
 
 
 # The attack has left the attacker and lands on its own.

@@ -1230,7 +1230,7 @@ func _try_home_reinforce(room: int, ball: Vector2, heading: Vector2, home_alive:
 		var door_info: Dictionary = _home_doors.get(id, {})
 		var spot: Vector2 = door_info.get("at", home_post(home)["at"])
 		var out_dir: Vector2 = door_info.get("dir", Vector2.DOWN)
-		if not play_rect.has_point(spot) or spot.distance_to(ball) < MIN_GAP:
+		if not play_rect.has_point(spot) or spot.distance_to(ball) < MIN_GAP or spot.distance_to(ball) > HOLD_M:
 			continue
 		var want := 2 if (not authored.is_empty() and cur_tier >= 2) else 1
 		var count := mini(mini(room, max_alive - living), want)
@@ -1270,13 +1270,15 @@ func _ahead(at: Vector2, ball: Vector2) -> bool:
 	return is_finite(ahead) and ahead >= HOME_WINDOW.x and ahead <= HOME_WINDOW.y
 
 
+# `_ahead` measures along the roads, so a home far off to the side counts as ahead too. A pack sent
+# there is removed as it lands (LEAVE_M): the home must also be close in a straight line.
 func _window_homes(ball: Vector2, heading := Vector2.ZERO) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for home in homes:
 		if home.broken or home.dormant or _stopped_kinds.has(home.enemy):
 			continue
 		var at := _home_at(home)
-		if _ahead(at, ball) and facing(heading, at - ball, HOME_CONE):
+		if _ahead(at, ball) and at.distance_to(ball) <= HOLD_M and facing(heading, at - ball, HOME_CONE):
 			out.append(home)
 	return out
 
@@ -1414,7 +1416,7 @@ func _pack_gap(spot: Vector2, assigned: Array[Vector2]) -> bool:
 
 func _home_point_safe(site: Dictionary, spot: Vector2, ball: Vector2, assigned: Array[Vector2]) -> bool:
 	return play_rect.has_point(spot) and _park_map.footprint_contains(site, spot) and _ahead(spot, ball) \
-		and spot.distance_to(ball) >= MIN_GAP and _park_safe(spot) and _pack_gap(spot, assigned)
+		and spot.distance_to(ball) >= MIN_GAP and spot.distance_to(ball) <= HOLD_M and _park_safe(spot) and _pack_gap(spot, assigned)
 
 
 func _home_spot(home: Dictionary, ball: Vector2, preferred := Vector2.ZERO, assigned: Array[Vector2] = []) -> Vector2:
