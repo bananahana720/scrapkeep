@@ -11,13 +11,35 @@ import {
 import { load, page, placeTable } from "./danger-table.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
-const usage = `Usage: node scripts/danger-runs.mjs <folder> [--park=dam|flume|pit] [--full] [--minutes=<n>] [--extras] [--no-check] [--only=<run>,...]
-The recording check, then seven seeded bot runs one after another: from the start to the end of --park
-(dam when left out), or whole with --full. <folder>/results gets that park's table and the full page after
-every run, and a run that is there already is not played again. With --minutes no run is started that would
-likely end later than that, so the command ends by itself. --extras then measures steering and lead_aim.`;
+const usage = `Usage: node scripts/danger-runs.mjs <folder> [--park=<park> [--fresh] | --boss=<1|2|3>] [--full]
+         [--minutes=<n>] [--only=<run>,...] [--extras] [--no-check] [--check-only]
+The recording check, then seven seeded bot runs one after another. --park (dam when left out) is played from
+the start to that park's end, or with --fresh from the park itself with a ball that has no upgrades. --boss
+plays one world's boss fight with a fresh ball, --full the whole game. <folder>/results gets the table of
+that park or boss and the full page after every run, and a run that is there already is not played again.
+With --minutes no run is started that would likely end later than that, so the command ends by itself.
+--extras then measures steering and lead_aim. --check-only plays four short fights first and ends with RED
+and exit 1 when no attack is named or no health lost is recorded, then runs the recording check.`;
 
-export const PARKS = { dam: 1, flume: 2, pit: 3 };
+export const PARKS = { dam: 1, flume: 2, pit: 3, sinkhole: 4, islands: 5, crown: 6 };
+
+export const BOSSES = {
+  1: { from: 2, until: "3" },
+  2: { from: 4, until: "5" },
+  3: { from: 6, until: "win" },
+};
+
+export function whereArgs({ park = "dam", fresh = false, boss = 0, full = false }) {
+  if (boss)
+    return [
+      `--self-play-from=${BOSSES[boss].from}`,
+      "--self-play-boss=1",
+      `--self-play-until=${BOSSES[boss].until}`,
+    ];
+  if (full) return [];
+  const stage = PARKS[park];
+  return [...(fresh ? [`--self-play-from=${stage}`] : []), `--self-play-until=exit${stage}`];
+}
 
 export const RUNS = [
   ["completionist", 1],
@@ -31,14 +53,28 @@ export const RUNS = [
 
 export const runName = ([policy, seed, weave]) => `${policy}-${seed}${weave ? "-w" : ""}`;
 
-export function runArgs(folder, [policy, seed, weave], stage) {
+export function runArgs(folder, [policy, seed, weave], where) {
   return [
     folder,
     `--policy=${policy}`,
     `--seed=${seed}`,
-    ...(stage ? [`--self-play-until=exit${stage}`] : []),
+    ...where,
     ...(weave ? ["--self-play-weave"] : []),
   ];
+}
+
+export const TINY = [
+  ["pit", { park: "pit", fresh: true }],
+  ["boss-1", { boss: 1 }],
+  ["boss-2", { boss: 2 }],
+  ["boss-3", { boss: 3 }],
+];
+
+export function verdict(rows) {
+  const named = rows.flat().filter((r) => r.row === "hit" && r.attack);
+  if (!named.length) return "no attack is named";
+  if (!named.some((r) => r.lost > 0)) return "no health lost is recorded";
+  return "";
 }
 
 const node = (script, args) =>
@@ -64,19 +100,105 @@ function measure(folder, script, wanted) {
 export const fits = (spentMin, longestMin, budgetMin) =>
   !budgetMin || spentMin + longestMin <= budgetMin;
 
-function tables(results, park) {
+const isPark = (place) => Object.keys(PARKS).includes(place.toLowerCase());
+const title = (word) => word[0].toUpperCase() + word.slice(1);
+
+export function partTable(rows, weaving, { park = "dam", boss = 0 }) {
+  if (!boss) return placeTable(rows, title(park), weaving);
+  const places = [...new Set(rows.flat().map((r) => r.place))].filter((p) => p && !isPark(p));
+  if (!places.length) return `boss ${boss}: no run has reached the fight`;
+  return places.map((place) => placeTable(rows, place, weaving)).join("\n\n");
+}
+
+export const ballNote = ({ park = "dam", fresh = false, boss = 0 }) =>
+  boss || (fresh && park !== "dam")
+    ? "fresh ball, overstates the danger"
+    : "a ball that played from the start";
+
+function heading(part) {
+  const commit = spawnSync("git", ["rev-parse", "--short=10", "HEAD"], {
+    cwd: root,
+    encoding: "utf8",
+  }).stdout.trim();
+  return `${commit}, ${ballNote(part)}`;
+}
+
+function tables(results, part) {
   const done = RUNS.filter((run) => existsSync(path.join(results, runName(run), "arc.ndjson")));
   if (!done.length) return;
   const rows = done.map((run) => load(path.join(results, runName(run))));
-  const place = park[0].toUpperCase() + park.slice(1);
-  const one = placeTable(
+  const one = `${heading(part)}\n${partTable(
     rows,
-    place,
     done.map((run) => run[2]),
-  );
-  writeFileSync(path.join(results, `${park}.txt`), `${one}\n`);
-  writeFileSync(path.join(results, "table.txt"), `${page(rows)}\n`);
+    part,
+  )}`;
+  const name = part.boss ? `boss-${part.boss}` : (part.park ?? "dam");
+  writeFileSync(path.join(results, `${name}.txt`), `${one}\n`);
+  writeFileSync(path.join(results, "table.txt"), `${heading(part)}\n${page(rows)}\n`);
   console.log(one);
+}
+
+function recordingCheck(out) {
+  const same = path.join(out, "same");
+  rmSync(same, { recursive: true, force: true });
+  const ran = node("run-arc-check.mjs", [
+    same,
+    "--policy=completionist",
+    "--seed=1",
+    "--seconds=240",
+    "--twice",
+  ]);
+  const said = `${ran.stdout}${ran.stderr}`
+    .split("\n")
+    .filter((line) => /PASS|FAIL|first difference|nudge|compared|failed/.test(line))
+    .join("\n");
+  return { status: ran.status, said: `${said}\nexit ${ran.status}` };
+}
+
+function countOnTheNewGame(out) {
+  const rows = [];
+  const lines = [];
+  let broken = "";
+  for (const [name, part] of TINY) {
+    const played = path.join(out, "tiny", name);
+    rmSync(played, { recursive: true, force: true });
+    const trace = [`--self-play-trace=${played}.trace`, "--self-play-trace-s=150"];
+    node("run-arc.mjs", runArgs(played, RUNS[0], [...whereArgs(part), ...trace]));
+    const read = (file) => {
+      const full = path.join(played, file);
+      return existsSync(full) ? readFileSync(full, "utf8") : "";
+    };
+    const errors = read("play.log")
+      .split("\n")
+      .filter((line) => line.includes("SCRIPT ERROR"));
+    const got = read("arc.ndjson") ? load(played) : [];
+    rows.push(got);
+    const hits = got.filter((r) => r.row === "hit");
+    const lost = hits.reduce((n, r) => n + r.lost, 0);
+    const places = [...new Set(got.map((r) => r.place))].filter(Boolean).join("/");
+    lines.push(
+      `${name}: ${hits.length} hits, ${lost.toFixed(0)} health lost, in ${places || "nowhere"}, ${errors.length} script errors`,
+    );
+    lines.push(...errors.slice(0, 3));
+    if (/(arc_log|danger_log)\.gd/.test(read("play.log")) && errors.length)
+      broken = "the recorder has script errors";
+  }
+  return { why: broken || verdict(rows), lines };
+}
+
+function check(out, results) {
+  const tiny = countOnTheNewGame(out);
+  const said = [...tiny.lines];
+  let why = tiny.why;
+  if (!why) {
+    const same = recordingCheck(out);
+    said.push(same.said);
+    if (same.status !== 0) why = "the recording check failed";
+  }
+  said.push(why ? `RED: ${why}. Do not start the other parts.` : "GREEN: start the other parts.");
+  writeFileSync(path.join(results, "check.txt"), `${said.join("\n")}\n`);
+  console.log(said.join("\n"));
+  if (why) process.exitCode = 1;
 }
 
 function main(argv) {
@@ -84,28 +206,23 @@ function main(argv) {
   const [folder, ...flags] = argv;
   if (!folder || folder.startsWith("--")) throw new Error(usage);
   const value = (name) => flags.find((f) => f.startsWith(`--${name}=`))?.slice(name.length + 3);
-  const park = value("park") ?? "dam";
+  const part = {
+    park: value("park") ?? "dam",
+    fresh: flags.includes("--fresh"),
+    boss: Number(value("boss") ?? 0),
+    full: flags.includes("--full"),
+  };
   const budget = Number(value("minutes") ?? 0);
-  if (!PARKS[park] || !(budget >= 0)) throw new Error(usage);
+  if (!PARKS[part.park] || (value("boss") && !BOSSES[part.boss]) || !(budget >= 0))
+    throw new Error(usage);
   const out = path.resolve(folder);
   const results = path.join(out, "results");
   mkdirSync(results, { recursive: true });
-  const check = path.join(results, "check.txt");
-  if (!flags.includes("--no-check") && !existsSync(check)) {
-    const same = path.join(out, "same");
-    rmSync(same, { recursive: true, force: true });
-    const ran = node("run-arc-check.mjs", [
-      same,
-      "--policy=completionist",
-      "--seed=1",
-      "--seconds=240",
-      "--twice",
-    ]);
-    const said = `${ran.stdout}${ran.stderr}`
-      .split("\n")
-      .filter((line) => /PASS|FAIL|first difference|nudge|compared|failed/.test(line))
-      .join("\n");
-    writeFileSync(check, `${said}\nexit ${ran.status}\n`);
+  if (flags.includes("--check-only")) return check(out, results);
+  const checked = path.join(results, "check.txt");
+  if (!flags.includes("--no-check") && !existsSync(checked)) {
+    const { said } = recordingCheck(out);
+    writeFileSync(checked, `${said}\n`);
     console.log(said);
   }
   const only = flags
@@ -127,8 +244,7 @@ function main(argv) {
     const began = Date.now();
     const played = path.join(out, name);
     rmSync(played, { recursive: true, force: true });
-    const stage = flags.includes("--full") ? 0 : PARKS[park];
-    const ran = node("run-arc.mjs", runArgs(played, run, stage));
+    const ran = node("run-arc.mjs", runArgs(played, run, whereArgs(part)));
     longest = Math.max(longest, minutes(began));
     console.log(`${name}: ${ran.stdout.trim()}${ran.stderr.trim()}`);
     if (!existsSync(path.join(played, "arc.ndjson"))) continue;
@@ -141,9 +257,9 @@ function main(argv) {
     if (errors.length)
       writeFileSync(path.join(kept, "errors.txt"), `${errors.slice(0, 20).join("\n")}\n`);
     copyFileSync(path.join(played, "arc.ndjson"), path.join(kept, "arc.ndjson"));
-    tables(results, park);
+    tables(results, part);
   }
-  tables(results, park);
+  tables(results, part);
   if (flags.includes("--extras")) {
     writeFileSync(
       path.join(results, "steer.txt"),
