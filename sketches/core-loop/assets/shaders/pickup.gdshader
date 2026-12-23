@@ -21,12 +21,19 @@ uniform vec4 worn_color : source_color = vec4(0.0);
 uniform float worn_dark = 0.6;
 uniform float worn_pale = 1.7;
 uniform float worn_ink = 0.2;
+// The same metal in the air, before it has taken any dirt: its own colour on the pale paint, a dark
+// but not black one in the joints. It fades into the worn look as the piece comes to rest.
+uniform vec4 clean_color : source_color = vec4(0.0);
+uniform float clean_dark = 0.15;
 varying float worn;
+varying float clean;
 
 void vertex() {
 	worn = worn_color.a > 0.0 && INSTANCE_CUSTOM.w >= 0.0 ? 1.0 : 0.0;
+	clean = 0.0;
 	if (INSTANCE_CUSTOM.w > 0.0) {
 		float u = clamp((fall_clock - INSTANCE_CUSTOM.w) / 0.5, 0.0, 1.0);
+		clean = worn * (1.0 - smoothstep(0.8, 1.0, u));
 		float left = (1.0 - u) * (1.0 - u);
 		float v = u / 0.72;
 		float w = (u - 0.72) / 0.28;
@@ -55,6 +62,8 @@ void fragment() {
 	float direct_ink = clamp(edge_ink * ink_strength * 0.94, 0.0, 0.94) * inked;
 	vec3 cool_tint = mix(vec3(1.0), vec3(0.84, 0.90, 0.96), clamp(metal_boost, 0.0, 1.0));
 	vec3 base_col = ALBEDO * body_tone * cool_tint * mix(0.40, 1.04, hemi);
+	float pale = min(dot(COLOR.rgb, vec3(0.3, 0.6, 0.1)) * 1.5, 1.0);
+	base_col = mix(base_col, clean_color.rgb * mix(clean_dark, 1.0, pale) * mix(0.75, 1.0, hemi), clean);
 	ALBEDO = mix(base_col, vec3(0.045, 0.055, 0.052), direct_ink);
 	AO = mix(mix(0.10, 0.6, worn), 1.0, hemi) * (1.0 - edge_ink * ink_strength * inked);
 	AO_LIGHT_AFFECT = 0.96;

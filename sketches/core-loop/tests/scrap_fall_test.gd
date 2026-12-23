@@ -131,10 +131,32 @@ func _run() -> void:
 		for speed in [15.0, 40.0]:
 			_rammed(speed, hz)
 		_round_ends(hz)
+	_told_apart()
 	_laid_shine()
 	_continued()
 	_ride()
 	quit(t.verdict())
+
+
+# Gears out of one machine start apart, so the first pictures already show them one by one.
+func _told_apart() -> void:
+	var field := _field()
+	var at := Vector3(0.0, 1.0, 0.0)
+	var ball := at + Vector3(-20.0, 0.0, 0.0)
+	field.step(ball, 0.0, 0.0)
+	field.drop_cogs(at, COGS)
+	var middle := at + Vector3.UP * Field.FALL_FROM
+	var off: Array = field.loose().map(func(piece): return piece.at.distance_to(middle))
+	t.check("no gear starts farther than %.2f m from the middle" % Field.BURST_APART_M, off.max() <= Field.BURST_APART_M + 0.001,
+		"the farthest %.2f m" % off.max())
+	_run_for(field, ball, 0.05, 60)
+	var pieces := field.loose()
+	var least := INF
+	for i in pieces.size():
+		for j in i:
+			least = minf(least, pieces[i].at.distance_to(pieces[j].at))
+	t.check("three pictures in, no two gears are within 0.3 m", least >= 0.3, "nearest two %.2f m" % least)
+	field.free()
 
 
 # Lines and trails are laid for the player to follow, so they keep the shine.

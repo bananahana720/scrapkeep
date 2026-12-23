@@ -132,10 +132,15 @@ const FALL_SKIN_M := 0.03
 const BURST_NEAR_M := 1.1
 const BURST_FAR_M := 2.8
 const BURST_FAN := PI * 0.85
+# How far from the middle of the machine a piece may start.
+const BURST_APART_M := 0.35
 const GROUND_LOOKS_PER_STEP := 12
 const WORLD_MASK := 1
 const WORN_STEEL := Color("80838a")
 const WORN_BRASS := Color("7f6b47")
+# The same metals while they fly, clean.
+const CLEAN_STEEL := Color("a8adb3")
+const CLEAN_BRASS := Color("c7a363")
 # The born of a piece on its way to the ball; the shader lets it shine.
 const PULLED := -1.0
 # A ram's pieces and gears are caught as ever but fly home, and can be taken, only this long after they burst.
@@ -263,12 +268,14 @@ func setup() -> void:
 		_material = _pickup_material(Palette.ARC)
 		_cluster_material = _pickup_material(Palette.AMBER)
 		(_material as ShaderMaterial).set_shader_parameter("worn_color", WORN_STEEL)
+		(_material as ShaderMaterial).set_shader_parameter("clean_color", CLEAN_STEEL)
 		_material.resource_name = "field"
 		_cluster_material.resource_name = "field"
 	if _cog_model != null:
 		_cog_mesh = _cog_model
 		_cog_material = _cog_glow()
 		(_cog_material as ShaderMaterial).set_shader_parameter("worn_color", WORN_BRASS)
+		(_cog_material as ShaderMaterial).set_shader_parameter("clean_color", CLEAN_BRASS)
 	_rebuild_multimeshes()
 
 
@@ -1227,7 +1234,7 @@ func drop_cogs(at: Vector3, amount: int, bursting := false) -> void:
 	var way := _burst_way(at)
 	if horde_active and amount > 0:
 		var one := _add_cog(at + Vector3.UP * FALL_FROM, amount)
-		_burst(one, at, _burst_spot(at, way, 0))
+		_burst(one, at, _burst_spot(at, way, 0), 97)
 		if bursting:
 			_hold(one)
 	else:
@@ -1236,7 +1243,7 @@ func drop_cogs(at: Vector3, amount: int, bursting := false) -> void:
 			var angle := TAU * i / float(amount)
 			var cog := _add_cog(at + Vector3(cos(angle) * COG_RING, FALL_FROM, sin(angle) * COG_RING), 1)
 			# Cogs take their places between the pieces'.
-			_burst(cog, at, _burst_spot(at, way, i + 97))
+			_burst(cog, at, _burst_spot(at, way, i + 97), i + 97)
 			if bursting:
 				_hold(cog)
 	_finish_drop()
@@ -1308,7 +1315,7 @@ func drop(at: Vector3, amount: int, rng: RandomNumberGenerator, bursting := fals
 		var offset := Vector3(rng.randf_range(-2.0, 2.0), 1.2, rng.randf_range(-2.0, 2.0))
 		if i < pieces:
 			var piece := _add(at + offset)
-			_burst(piece, at, _burst_spot(at, way, i))
+			_burst(piece, at, _burst_spot(at, way, i), i)
 			if bursting:
 				_hold(piece)
 			if i + pieces < amount:
@@ -1399,16 +1406,27 @@ func _burst_spot(at: Vector3, way: Vector3, n: int) -> Vector3:
 	return at + ahead.rotated(Vector3.UP, turn * (BURST_FAN if way != Vector3.ZERO else TAU)) * far
 
 
+# Where piece number `n` of a burst starts, off the middle of the machine, each its own way, so that they can be
+# told apart from the first pictures on.
+static func _apart(n: int) -> Vector3:
+	var turn := n * 2.39996
+	var way := Vector3(cos(turn), 0.6 * sin(n * 1.7), sin(turn)).normalized()
+	return way * BURST_APART_M * lerpf(0.75, 1.0, fposmod(n * 0.754878, 1.0))
+
+
 # Sends a new piece from the machine's place to lie at `spot`. It waits where it burst until its ground is known.
-func _burst(item: PickupItem, at: Vector3, spot: Vector3) -> void:
+# Pieces burst together pass their number `n`, and start that far apart.
+func _burst(item: PickupItem, at: Vector3, spot: Vector3, n := -1) -> void:
 	var start := at + Vector3.UP * FALL_FROM
 	_grid_remove(item)
 	item.position = Vector3(spot.x, start.y, spot.z)
+	if n >= 0:
+		start += _apart(n)
 	_grid_add(item)
 	item.fall_from = start - item.position
 	item.born = FALL_PENDING
 	item.lies = true
-	item.place_height = start.y
+	item.place_height = item.position.y
 	item.rotation = Vector3(0.0, item.phase, 0.0)
 	_looks.append(item)
 	_mark_mm_dirty(item, Upload.PLACE)
