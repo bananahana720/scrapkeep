@@ -485,6 +485,186 @@ def max_segs_in_band(tris, y_mid, band_half_h):
 # Build the 6 approved ironwork forms on landmark_spire.glb
 # ---------------------------------------------------------------------------
 
+def _front_face_band_pts(tris, y_mid, height, is_left, x_end, x_step=0.75, outer_wrap_steps=10):
+    """Trace the exact -Z front rock face from x_end (near the crack) outward around the flank.
+
+    Follows protruding rock corners tightly using nearest -Z rays across the band height,
+    then continues around the outer flank using radial rays.
+    """
+    segs = max_segs_in_band(tris, y_mid, height * 0.44)
+    if not segs:
+        return [], [], 0.0, 0.0
+    ox = sum(0.5 * (s[0][0] + s[1][0]) for s in segs) / len(segs)
+    oz = sum(0.5 * (s[0][1] + s[1][1]) for s in segs) / len(segs)
+
+    # Outer edge X of this half
+    xs_all = [p[0] for s in segs for p in s]
+    x_outer = min(xs_all) if is_left else max(xs_all)
+    # Front -Z points from near-crack (index 0) outward toward flank
+    front_pts = []
+    front_norms = []
+    direction = -1.0 if is_left else 1.0
+    x = x_end
+    limit = x_outer - direction * 0.45
+    broke_at_gap = False
+    while (x >= limit if is_left else x <= limit):
+        # Take the frontmost (min z) rock face in a tiny x window so the strap presses
+        # snugly onto protruding blocks instead of slicing inside them.
+        best_z = None
+        for dx in (-0.28, 0.0, 0.28):
+            h = ray_hit_2d(segs, x + dx, -26.0, 0.0, 1.0, nearest=True)
+            if h is not None:
+                if best_z is None or h[1] < best_z:
+                    best_z = h[1]
+        if best_z is not None:
+            # Stop at open sky gaps between separate shard columns (never bridge thin air).
+            if front_pts and abs(best_z - front_pts[-1][1]) > 4.2:
+                broke_at_gap = True
+                break
+            front_pts.append((x, best_z))
+            front_norms.append((0.0, 0.0, -1.0))
+        elif front_pts:
+            broke_at_gap = True
+            break
+        x += direction * x_step
+
+    if not front_pts:
+        return [], [], ox, oz
+
+    # Wrap smoothly around the outer flank from the last front point (unless we stopped at an air gap).
+    last_x, last_z = front_pts[-1]
+    pts_2d = list(front_pts)
+    norms = list(front_norms)
+    if broke_at_gap:
+        # Fold cleanly into the column's own side face without crossing open air.
+        pts_2d.append((last_x + direction * 0.22, last_z + 1.15))
+        norms.append((direction, 0.0, -0.3))
+        pts_2d.append((last_x + direction * 0.15, last_z + 2.40))
+        norms.append((direction, 0.0, 0.0))
+    else:
+        start_ang = math.atan2(last_z - oz, last_x - ox)
+        sweep_rad = math.radians(-118.0 if is_left else 118.0)
+        for k in range(1, outer_wrap_steps + 1):
+            a = start_ang + sweep_rad * (k / float(outer_wrap_steps))
+            h = surface_point_band(segs, (ox, oz), a)
+            if h is not None:
+                pts_2d.append(h)
+                norms.append(vnorm((h[0] - ox, 0.0, h[1] - oz)))
+
+    # Smooth interior normals gently so the strap turns corners cleanly without twisting
+    out_norms = []
+    n = len(pts_2d)
+    for i in range(n):
+        acc = [0.0, 0.0, 0.0]
+        for j in range(max(0, i - 1), min(n, i + 2)):
+            acc[0] += norms[j][0]
+            acc[2] += norms[j][2]
+        out_norms.append(vnorm((acc[0], 0.0, acc[2])))
+    return pts_2d, out_norms, ox, oz
+
+
+def _add_torn_frayed_tip(mesh, p_tip, n_out, tang_to_crack, height, thick, is_left, rough=False):
+    """Frayed, bent-outward torn band end with a ripped-open rivet hole notch between jaws."""
+    # Upper and lower torn jaws split apart at slightly different lengths leaving an open ripped hole
+    u_len = 0.78 if is_left else 0.92
+    l_len = 1.05 if is_left else 0.64
+    if rough:
+        u_len *= 0.85
+        l_len *= 0.75
+    jaw_h = height * 0.34
+    for sign_y, jlen, flare, twist in (
+        (+1.0, u_len, 0.42 if is_left else 0.34, 0.14 if is_left else -0.10),
+        (-1.0, l_len, 0.28 if is_left else 0.48, -0.18 if is_left else 0.16),
+    ):
+        base_p = (p_tip[0], p_tip[1] + sign_y * (height * 0.31), p_tip[2])
+        mid_p = vadd(vadd(base_p, vmul(tang_to_crack, jlen * 0.55)), vmul(n_out, flare * 0.45))
+        end_p = vadd(vadd(base_p, vmul(tang_to_crack, jlen)), vmul(n_out, flare))
+        end_p = (end_p[0], end_p[1] + twist, end_p[2])
+        cols = [clerp(IRON_BLK, IRON_RUST, 0.45), clerp(IRON_BLK, IRON_RUST, 0.70), IRON_CHAR]
+        mesh.add_strap([base_p, mid_p, end_p], jaw_h, thick * 0.86, cols, normals=[n_out] * 3, embed=0.14)
+    # Ripped rivet pin still clinging to the upper jaw rim beside the open hole
+    pin_c = vadd(vadd(p_tip, vmul(tang_to_crack, 0.22)), vadd((0.0, height * 0.24, 0.0), vmul(n_out, thick + 0.12)))
+    mesh.add_axis_box(pin_c, 0.28, 0.28, 0.28, IRON_RUST)
+
+
+def build_front_torn_band(mesh, tris, y_mid, height, thick, is_left, x_crack, hero_lowest=False):
+    """Wrap one half tightly across the -Z front face right up to the crack edge at y_mid.
+
+    Left stops ~0.5 m from the crack, right stops ~1.0 m from the crack, forming clearly
+    matching halves of ONE torn band at the same height.
+    """
+    gap = 0.50 if is_left else 1.00
+    # Wait: keep frayed jaw tips clearly separated across the crack (never touching/overlapping).
+    if hero_lowest and is_left:
+        gap = 0.68
+    elif hero_lowest:
+        gap = 1.12
+    x_end = x_crack - gap if is_left else x_crack + gap
+    raw_2d, norms, ox, oz = _front_face_band_pts(
+        tris, y_mid, height, is_left, x_end,
+        x_step=0.65 if hero_lowest else 0.90,
+        outer_wrap_steps=12 if hero_lowest else 8,
+    )
+    if len(raw_2d) < 4:
+        return
+
+    pts = []
+    cols = []
+    n = len(raw_2d)
+    base_seed = y_mid * 0.13 + (3.7 if is_left else 9.1)
+    for i, (px, pz) in enumerate(raw_2d):
+        out_n = norms[i]
+        # Press closely on the granite across the face; only curl gently outward near the tear.
+        proud = 0.08 if hero_lowest else 0.10
+        curl = 0.0
+        dy = 0.0
+        if i <= 3:
+            t = (3 - i) / 3.0
+            curl = (0.72 if hero_lowest else 0.55) * (t * t)
+            dy = (0.08 if is_left else -0.06) * t * t
+        elif i >= n - 3:
+            t = (i - (n - 3)) / 2.0
+            curl = 0.45 * t * t
+            dy = (-0.18 if is_left else 0.16) * t
+        pts.append((px + out_n[0] * (proud + curl), y_mid + dy, pz + out_n[2] * (proud + curl)))
+        c = iron_tone(base_seed + i * 0.48)
+        if i <= 1 or i >= n - 2:
+            c = clerp(c, IRON_RUST, 0.55)
+        cols.append(c)
+
+    # Start main strap just back from the split jaws so the open ripped rivet hole reads clearly.
+    mesh.add_strap(pts, height, thick, cols, normals=norms, embed=0.38)
+
+    # Frayed jaws + ripped-open rivet hole facing directly across the crack
+    tang_crack = vnorm(vsub(pts[0], pts[1]))
+    # Keep tear mostly horizontal across the crack
+    tang_crack = vnorm((1.0 if is_left else -1.0, 0.0, tang_crack[2] * 0.35))
+    _add_torn_frayed_tip(mesh, pts[0], norms[0], tang_crack, height, thick, is_left, rough=(not hero_lowest))
+
+    # Rivets hugging the pressed strap (dense double row on lowest 72 m hero band)
+    rivet_step = 3 if hero_lowest else 4
+    for i in range(2, len(pts) - 1, rivet_step):
+        p = pts[i]
+        out_n = norms[i]
+        rows = (-height * 0.30, height * 0.30) if hero_lowest else (0.0,)
+        for ry in rows:
+            rc = (p[0] + out_n[0] * (thick + 0.09), p[1] + ry, p[2] + out_n[2] * (thick + 0.09))
+            mesh.add_axis_box(rc, 0.30, 0.30, 0.30, iron_tone(base_seed + i * 1.1 + ry))
+
+    # Bolted splice flange on lowest 72 m left front face (not near the crack tear)
+    if hero_lowest and is_left:
+        idx_f = min(8, len(pts) - 3)
+        p = pts[idx_f]
+        n_f = norms[idx_f]
+        t_f = vnorm(vsub(pts[idx_f + 1], pts[idx_f - 1]))
+        b_f = (0.0, 1.0, 0.0)
+        fc = vadd(p, vmul(n_f, thick + 0.20))
+        mesh.add_box(fc, t_f, b_f, n_f, 0.58, height * 0.60, 0.30, IRON_BLK)
+        for dy in (-0.86, 0.0, 0.86):
+            bc = vadd(fc, vadd(vmul(b_f, dy), vmul(n_f, 0.30)))
+            mesh.add_axis_box(bc, 0.28, 0.28, 0.28, IRON_RUST)
+
+
 def build_torn_band(mesh, tris, y_mid, height, thick, is_left, hero_lowest=False, drop_deg=0.0):
     """Wrap one half's rock silhouette with a proud, continuous torn iron band + curled ends."""
     segs = max_segs_in_band(tris, y_mid, height * 0.42)
@@ -638,39 +818,9 @@ def build_crack_clamp(mesh, tris, y_mid, is_left):
                    normals=[(0.0, 0.0, -1.0)] * 3, embed=0.25)
 
 
-def build_anchor_shoe(mesh, tris, y_low, y_high, is_left, scorched=False):
-    """Heavy base anchor shoe bolted to the lower flank (y = 6.2..9.5 m)."""
-    segs = max_segs_in_band(tris, 0.5 * (y_low + y_high), 1.4)
-    if not segs:
-        return
-    ang = math.radians(-118.0 if is_left else -58.0)
-    ox = sum(0.5 * (s[0][0] + s[1][0]) for s in segs) / len(segs)
-    oz = sum(0.5 * (s[0][1] + s[1][1]) for s in segs) / len(segs)
-    h = surface_point_band(segs, (ox, oz), ang)
-    if h is None:
-        return
-    out_n = vnorm((h[0] - ox, 0.0, h[1] - oz))
-    tang = (-out_n[2], 0.0, out_n[0])
-    ym = 0.5 * (y_low + y_high)
-    hh = (y_high - y_low) * 0.5
-    base_col = IRON_CHAR if scorched else IRON_BLK
-    center = (h[0] + out_n[0] * 0.14, ym, h[1] + out_n[2] * 0.14)
-    mesh.add_box(center, tang, (0.0, 1.0, 0.0), out_n, 1.18, hh, 0.44, base_col)
-    cap = (h[0] + out_n[0] * 0.40, y_high - 0.35, h[1] + out_n[2] * 0.40)
-    mesh.add_box(cap, tang, (0.0, 1.0, 0.0), out_n, 1.32, 0.32, 0.46, IRON_RUST)
-    for sx in (-0.82, 0.82):
-        for sy in (-hh * 0.62, hh * 0.30):
-            bc = vadd(center, vadd(vmul(tang, sx), vadd((0.0, sy, 0.0), vmul(out_n, 0.48))))
-            mesh.add_axis_box(bc, 0.34, 0.34, 0.30, IRON_RUST)
-    if scorched:
-        # Burnt scorched-iron grounding lug hugging the iron itself (NO ground paint).
-        lug = (h[0] + out_n[0] * 0.50, y_low + 0.45, h[1] + out_n[2] * 0.50)
-        mesh.add_box(lug, tang, (0.0, 1.0, 0.0), out_n, 0.94, 0.58, 0.40, IRON_CHAR)
-
-
 def build_ladder(mesh, tris):
-    """Climbable iron rung run ONLY y = 7..24 m (14 rungs + rails + 3 brackets), left -Z FRONT face."""
-    y_bot, y_top = 7.0, 24.0
+    """Climbable iron rung run y = 7..24 m, ending broken at 7 m (no box, two thick bolts)."""
+    y_top = 24.0
     xs = (-5.2, -3.7)
     z_front = 0.0
     for y in (7.0, 10.5, 14.0, 17.5, 21.0, 24.0):
@@ -679,39 +829,52 @@ def build_ladder(mesh, tris):
             hit = ray_hit_2d(segs, x, -22.0, 0.0, 1.0, nearest=True)
             if hit is not None:
                 z_front = min(z_front, hit[1])
-    # Place rails proudly 0.36 m in front of the granite face (while inside the 12-gon collider!).
-    z_rail = z_front - 0.36
-    # Verify inside wall collider with margin at both rails.
+    z_rail = z_front - 0.34
     for x in xs:
         wd = wall_dist(x, z_rail)
         if wd > -0.10:
             z_rail += (wd + 0.10)
-    p0_l, p1_l = (xs[0], y_bot, z_rail), (xs[0], y_top, z_rail)
-    p0_r, p1_r = (xs[1], y_bot, z_rail), (xs[1], y_top, z_rail)
+
+    # Uneven broken rail bottoms: left longer (7.05 m), right snapped shorter (8.25 m)
+    p0_l, p1_l = (xs[0], 7.05, z_rail), (xs[0], y_top, z_rail)
+    p0_r, p1_r = (xs[1], 8.25, z_rail), (xs[1], y_top, z_rail)
     mesh.add_beam(p0_l, p1_l, 0.115, 0.115, sides=6, color=IRON_BLK)
     mesh.add_beam(p0_r, p1_r, 0.115, 0.115, sides=6, color=IRON_BLK)
 
-    # 14 rungs evenly spaced y = 7..24 m
-    for i in range(14):
-        t = i / 13.0
-        pl = vlerp(p0_l, p1_l, t)
-        pr = vlerp(p0_r, p1_r, t)
+    # 13 intact rungs evenly spaced y = 8.45..24.0 m
+    for i in range(13):
+        t = i / 12.0
+        y_r = 8.45 + (y_top - 8.45) * t
+        pl = (xs[0], y_r, z_rail)
+        pr = (xs[1], y_r, z_rail)
         mesh.add_beam(pl, pr, 0.088, 0.088, sides=6, color=iron_tone(i * 0.9))
 
-    # 3 mounting brackets bolted back into rock
-    for t in (0.10, 0.50, 0.90):
-        for p in (vlerp(p0_l, p1_l, t), vlerp(p0_r, p1_r, t)):
-            mesh.add_beam(p, (p[0], p[1], p[2] + 3.2), 0.10, 0.12, sides=6, color=IRON_RUST)
-            mesh.add_axis_box((p[0], p[1], p[2] + 0.55), 0.32, 0.32, 0.24, IRON_BLK)
+    # 14th (lowest) rung hangs broken from the left rail, pulled slightly outward
+    mesh.add_beam((xs[0], 7.65, z_rail), (xs[1] - 0.14, 6.72, z_rail - 0.16), 0.088, 0.082, sides=6, color=clerp(IRON_BLK, IRON_RUST, 0.65))
+
+    # Two thick forged anchor bolts into the rock at the broken lower end (NO box)
+    for bx, by in ((xs[0], 8.65), (xs[1], 8.65)):
+        segs_b = slice_segments_at_y(tris, by)
+        hit_b = ray_hit_2d(segs_b, bx, -22.0, 0.0, 1.0, nearest=True)
+        z_rock = hit_b[1] if hit_b is not None else z_front
+        mesh.add_beam((bx, by, z_rail - 0.18), (bx, by, z_rock + 0.65), 0.14, 0.15, sides=6, color=IRON_RUST)
+        mesh.add_axis_box((bx, by, z_rail - 0.16), 0.36, 0.36, 0.24, IRON_BLK)
+
+    # Upper two mounting brackets bolted back into rock
+    for y_br in (15.5, 22.2):
+        for bx in xs:
+            mesh.add_beam((bx, y_br, z_rail), (bx, y_br, z_rail + 3.2), 0.10, 0.12, sides=6, color=IRON_RUST)
+            mesh.add_axis_box((bx, y_br, z_rail + 0.55), 0.32, 0.32, 0.24, IRON_BLK)
 
 
 def build_lightning_rod_and_brackets(mesh_foot, mesh_right, tris_foot, tris_right):
     """Blackened rod line y = 6.2..334 m (right half + right side of foot) + 6 brackets + finial."""
     ang = math.radians(-58.0)
-    sample_ys = [6.2, 18.0, 32.0, 37.9, 38.1, 48.0, 62.0, 88.0, 118.0, 148.0, 178.0, 210.0, 244.0, 274.0, 304.0, 326.0]
+    sample_ys = [6.2, 8.2, 18.0, 32.0, 37.9, 38.1, 48.0, 62.0, 88.0, 118.0, 148.0, 178.0, 210.0, 244.0, 274.0, 304.0, 326.0]
     bracket_ys = {18.0, 62.0, 118.0, 178.0, 244.0, 304.0}
 
     pts_foot, pts_right, bracket_data = [], [], []
+    base_clamp = None
     for y in sample_ys:
         is_foot = y < CUT_Y
         segs = slice_segments_at_y(tris_foot if is_foot else tris_right, min(y, 325.0))
@@ -728,6 +891,8 @@ def build_lightning_rod_and_brackets(mesh_foot, mesh_right, tris_foot, tris_righ
         if is_foot:
             p_rod = clamp_inside_wall(p_rod, margin=0.22)
             pts_foot.append(p_rod)
+            if y == 8.2:
+                base_clamp = (p_rock, p_rod, out_n)
         else:
             if y < 60.0:
                 p_rod = clamp_inside_wall(p_rod, margin=0.22)
@@ -736,20 +901,28 @@ def build_lightning_rod_and_brackets(mesh_foot, mesh_right, tris_foot, tris_righ
             bracket_data.append((is_foot, p_rock, p_rod, out_n))
 
     if len(pts_foot) >= 2:
-        radii_f = [0.25 if p[1] < 12.0 else 0.20 for p in pts_foot]
-        cols_f = [IRON_CHAR if p[1] < 14.0 else iron_tone(i * 0.7) for i, p in enumerate(pts_foot)]
+        # Burnt scorched end of the rod line itself (NO box/cabinet)
+        radii_f = [0.16 if p[1] < 7.0 else (0.24 if p[1] < 9.5 else 0.20) for p in pts_foot]
+        cols_f = [IRON_CHAR if p[1] < 12.0 else iron_tone(i * 0.7) for i, p in enumerate(pts_foot)]
         mesh_foot.add_polyline_beam(pts_foot, radii_f, sides=6, colors=cols_f)
 
+    # Single forged lower clamp gripping the rod directly into the granite (NO box)
+    if base_clamp is not None:
+        p_rock, p_rod, out_n = base_clamp
+        tang = (-out_n[2], 0.0, out_n[0])
+        mesh_foot.add_beam(vsub(p_rock, vmul(out_n, 0.45)), p_rod, 0.16, 0.13, sides=6, color=IRON_RUST)
+        mesh_foot.add_box(vadd(p_rod, vmul(out_n, -0.02)), tang, (0.0, 1.0, 0.0), out_n, 0.46, 0.48, 0.28, IRON_CHAR)
+        for sx in (-0.34, 0.34):
+            bc = vadd(p_rock, vadd(vmul(tang, sx), vmul(out_n, 0.16)))
+            mesh_foot.add_axis_box(bc, 0.28, 0.28, 0.26, IRON_RUST)
+
     if len(pts_right) >= 2:
-        # Step neatly to the measured peak crest (x=3.28, z=1.75) for the vertical finial mast.
-        top_p = pts_right[-1]
         peak_x, peak_z = 3.28, 1.75
         pts_right.append((peak_x, 329.2, peak_z))
         pts_right.append((peak_x, 334.0, peak_z))
         radii_r = [0.21 if p[1] < 220.0 else (0.18 if p[1] < 328.0 else (0.15 if p[1] < 331.0 else 0.055)) for p in pts_right]
         cols_r = [iron_tone(i * 0.65) for i in range(len(pts_right))]
         mesh_right.add_polyline_beam(pts_right, radii_r, sides=6, colors=cols_r)
-        # Forged finial collar + twin cross-barb near y = 331.2 m (silhouettes clearly against sky!)
         mesh_right.add_axis_box((peak_x, 331.2, peak_z), 0.62, 0.44, 0.62, IRON_RUST)
         mesh_right.add_beam((peak_x - 1.25, 331.4, peak_z), (peak_x + 1.25, 331.4, peak_z), 0.11, 0.11, sides=6, color=IRON_BLK)
 
@@ -782,11 +955,14 @@ def update_landmark_spire():
     m_left = IronMesh(clamp_wall=True)
     m_right = IronMesh(clamp_wall=True)
 
-    # 1. Three torn iron bands (72 m hero w/ rivets + splice flange, 148 m, 238 m hanging loose west)
-    build_torn_band(m_left, tris_left, 72.0, height=2.65, thick=0.52, is_left=True, hero_lowest=True)
-    build_torn_band(m_right, tris_right, 72.0, height=2.55, thick=0.50, is_left=False, hero_lowest=True)
-    build_torn_band(m_left, tris_left, 148.0, height=2.15, thick=0.46, is_left=True)
-    build_torn_band(m_right, tris_right, 148.0, height=2.15, thick=0.46, is_left=False)
+    # 1. Three torn iron bands:
+    #    72 m hero pressed flush right to the crack (L ~0.5 m, R ~1.0 m) w/ frayed jaws & ripped rivet hole;
+    #    148 m matching more roughly right to the crack;
+    #    238 m unchanged (hanging loose west on right half).
+    build_front_torn_band(m_left, tris_left, 72.0, height=2.65, thick=0.46, is_left=True, x_crack=-0.28, hero_lowest=True)
+    build_front_torn_band(m_right, tris_right, 72.0, height=2.65, thick=0.46, is_left=False, x_crack=-0.28, hero_lowest=True)
+    build_front_torn_band(m_left, tris_left, 148.0, height=2.15, thick=0.42, is_left=True, x_crack=-0.19, hero_lowest=False)
+    build_front_torn_band(m_right, tris_right, 148.0, height=2.15, thick=0.42, is_left=False, x_crack=-0.19, hero_lowest=False)
     build_torn_band(m_right, tris_right, 238.0, height=2.10, thick=0.44, is_left=False, drop_deg=-26.0)
 
     # 2. Three heavy crack-clamp staples (48, 112, 196 m, -Z FRONT road face, sheared at crack)
@@ -796,15 +972,11 @@ def update_landmark_spire():
     build_crack_clamp(m_right, tris_right, 112.0, is_left=False)
     build_crack_clamp(m_right, tris_right, 196.0, is_left=False)
 
-    # 3 & 4. Blackened lightning rod line y = 6.2..334 m + 6 stand-off brackets + finial
+    # 3 & 4. Blackened lightning rod line y = 6.2..334 m + clamp + burnt end + 6 stand-off brackets + finial
     build_lightning_rod_and_brackets(m_foot, m_right, tris_foot, tris_right)
 
-    # 5. Climbable iron rung run ONLY y = 7..24 m (14 rungs + rails + 3 brackets)
+    # 5. Climbable iron rung run y = 7..24 m, broken bottom with hanging rung + 2 thick bolts
     build_ladder(m_foot, tris_foot)
-
-    # 6. Two base anchor shoes (y = 6.2..9.5 m; right one carries burnt scorched-iron grounding lug)
-    build_anchor_shoe(m_foot, tris_foot, 6.2, 9.5, is_left=True, scorched=False)
-    build_anchor_shoe(m_foot, tris_foot, 6.2, 9.5, is_left=False, scorched=True)
 
     built = {
         "landmark_spire_foot": m_foot,
