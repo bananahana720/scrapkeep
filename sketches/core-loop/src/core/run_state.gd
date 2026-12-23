@@ -141,6 +141,7 @@ var extra := {}
 var tree_picks: Array[String] = []
 var tree_allowed := 0
 var tree_late_skipped := false
+var craft_turns: Array[String] = []
 var _loaded_class_id := ""
 
 var _snapshot := {}
@@ -263,6 +264,7 @@ func begin(chosen_class: Resource) -> void:
 	tree_picks.clear()
 	tree_allowed = 0
 	tree_late_skipped = false
+	craft_turns.clear()
 	parts.clear()
 	relics = {}
 	kills = 0
@@ -683,6 +685,14 @@ func part_count(part_id: String) -> int:
 
 func start_pick_options() -> Array:
 	return (start_pick.get("options", []) as Array).duplicate()
+
+
+# One of the three is always this part. It takes the last place, unless the draw already holds it.
+func hold_in_start_pick(part_id: String) -> void:
+	var options := start_pick_options()
+	if start_pick_pending() and not options.is_empty() and not part_id in options and StartPicks.Parts.has(part_id):
+		options[-1] = part_id
+		start_pick["options"] = options
 
 
 func defer_start_pick() -> void:
@@ -1362,13 +1372,15 @@ const ENTRANCE_KEYS := {
 	"entry_position": "vec3", "entry_velocity": "vec3", "camera_yaw": "num",
 	"tree_picks": "strs", "tree_allowed": "int", "retries_spent": "dict",
 }
-const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries", "lamps": "num"}
+const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "craft_turns": "strs", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries", "lamps": "num"}
 
 
 func to_entrance_doc(tree = null) -> Dictionary:
 	if tree != null:
 		tree_picks.assign(tree.picks)
 		tree_allowed = int(tree.allowed)
+		if "turns" in tree:
+			craft_turns.assign(tree.turns)
 		tree_late_skipped = tree.has_method("late_skipped") and tree.late_skipped()
 	var pos := Vector3.ZERO
 	var vel := Vector3.ZERO
@@ -1410,6 +1422,7 @@ func to_entrance_doc(tree = null) -> Dictionary:
 		"tree_picks": Array(tree_picks),
 		"tree_allowed": tree_allowed,
 		"tree_late_skipped": tree_late_skipped,
+		"craft_turns": Array(craft_turns),
 		"death_save_spent": death_save_spent,
 		"retries_spent": spent,
 		"earned_cogs": earned_cogs,
@@ -1742,6 +1755,7 @@ func from_entrance_doc(doc) -> bool:
 	tree_picks.assign(doc["tree_picks"])
 	tree_allowed = int(doc["tree_allowed"])
 	tree_late_skipped = bool(doc.get("tree_late_skipped", false))
+	craft_turns.assign(doc.get("craft_turns", []))
 	death_save_spent = bool(doc.get("death_save_spent", false))
 	retries_spent = {}
 	for w in doc["retries_spent"]:

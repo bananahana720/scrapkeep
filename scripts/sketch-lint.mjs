@@ -16,6 +16,7 @@ import {
 } from "./sketch-lint-arch.mjs";
 export { lintL25File, stripGdLineComment };
 import { CONTEXT_FILE, contextNames, contextReads } from "./sketch-lint-context.mjs";
+import { NO_ROW, trackedAssets, unlisted } from "./asset-rows.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 import { lintNames, sketchSources } from "./source-names.mjs";
 import { lintShaderText } from "./shader-text.mjs";
@@ -55,6 +56,7 @@ const COUNT_BASELINED_RULES = [
   "L47",
   "L49",
   "L53",
+  "L54",
 ];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
@@ -286,6 +288,11 @@ export function lintL5(text, tests, file = "sketches/core-loop/tests/QUARANTINE.
 }
 
 export const LIGHT_OWNERS = {
+  "src/build/hook_racks.gd": {
+    sites: 1,
+    owner:
+      "the racks module under build, session-lived; its one lamp is moved and hidden, never freed",
+  },
   "src/presentation/graphics_preset.gd": {
     sites: 2,
     owner: "SkyFill beside the world sun and GroundBounce under it, both session-lived",
@@ -312,6 +319,11 @@ export const LIGHT_OWNERS = {
   "src/presentation/title_stage.gd": {
     sites: 2,
     owner: "presentation's title stage, session-lived",
+  },
+  "src/presentation/title_intro_player.gd": {
+    sites: 1,
+    owner:
+      "the light on Brindle's face, under the title's stage, session-lived; hidden outside his openings",
   },
   "src/ui/class_preview.gd": {
     sites: 2,
@@ -1339,9 +1351,7 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/world/park/park_recipes.gd:_anchor_meshes",
   "src/world/park/park_recipes.gd:_budgets",
   "src/world/park/park_recipes.gd:_ends",
-  "src/world/park/park_recipes.gd:_origins",
   "src/world/park/park_recipes.gd:_origins_lock",
-  "src/world/park/park_recipes.gd:_origins_read",
   "src/world/park/park_recipes.gd:_tiles",
   "src/world/park/park_schema.gd:_registry_ids",
   "src/world/park/park_schema.gd:_registry_lock",
@@ -2741,6 +2751,8 @@ export function lintSketch(sketch) {
     findings.push(...lintL14Baseline(seenSrcRels, relative));
     findings.push(...lintL21(directory, relative));
     const read = (rel) => readFileSync(path.join(directory, rel), "utf8");
+    for (const file of unlisted(trackedAssets(root), read("assets/registry.json")))
+      findings.push(finding("L54", file, 1, `this picture or model ${NO_ROW}`));
     const godotFiles = sketchSources(directory);
     for (const { rule, rel, line, message, unconditional } of [
       ...lintNames(godotFiles, read),

@@ -3,6 +3,7 @@ extends Node
 
 const BotDriver := preload("res://tools/bot_driver.gd")
 const QaWatch := preload("res://tools/qa_watch.gd")
+const ArcLog := preload("res://tools/arc_log.gd")
 const EyeFilm := preload("res://tools/eye_film.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const RunState := preload("res://src/core/run_state.gd")
@@ -67,6 +68,8 @@ var _plant_end := false
 var _plant_limit := 0.0
 var _watch_on := false
 var _watch
+var _arc_file := ""
+var _arc
 var _read_gap := 0.0
 var _stages: Array[int] = []
 var _watch_told := false
@@ -139,6 +142,8 @@ func _ready() -> void:
 			_beat = float(arg.trim_prefix("--self-play-beat="))
 		elif arg.begins_with("--self-play-watch="):
 			_watch_on = arg.trim_prefix("--self-play-watch=") == "1"
+		elif arg.begins_with("--self-play-arc="):
+			_arc_file = arg.trim_prefix("--self-play-arc=")
 		elif arg.begins_with("--self-play-film="):
 			_film_dir = arg.trim_prefix("--self-play-film=")
 		elif arg.begins_with("--self-play-film-every="):
@@ -228,6 +233,8 @@ func _step(delta: float) -> void:
 			return
 		_start()
 		return
+	if _arc != null:
+		_arc.step(delta, _now())
 	if _quit_code >= 0:
 		if _now() >= _min:
 			get_tree().quit(_quit_code)
@@ -513,6 +520,9 @@ func _start() -> void:
 	game.events.world_fact.connect(func(kind: String, _at: Vector3):
 		if kind == "fabricator_used":
 			pass)
+	if _arc_file != "":
+		_arc = ArcLog.new()
+		_arc.setup(game, _arc_file)
 	if _watch_on:
 		_watch = QaWatch.new()
 		_watch.setup(game, _driver, String(game.storage_dir).path_join("qa.ndjson"))

@@ -40,6 +40,7 @@ import {
   testFixedFps,
   testTimeoutMs,
 } from "./sketch-smoke.mjs";
+import { noVerdictLine } from "./lib/no-verdict.mjs";
 import { readLedger } from "./known-failing.mjs";
 import { parseKnownFailingTsv } from "./ledger-audit.mjs";
 import {
@@ -74,6 +75,25 @@ export const DEFAULT_ESTIMATE_MS = 180_000;
 export const UNKNOWN_BOT_NAME = /^(bot_.*|.*_sweep_.*)\.gd$/;
 export const HUB_TESTS = 25;
 export const CANARY_COUNT = 4;
+const HELP = `Usage: npm run sketch:fast [-- <flags>]
+
+Runs the Godot tests, the lint and the docs checks that what you changed calls for.
+
+  --base <ref>       what you changed is what differs from this commit (default origin/main)
+  --test <name>      run this test and no other; may be given more than once, * is a wildcard
+  --list             print the tests a hand-in needs and start nothing
+  --dry-run          print the plan and start nothing
+  --budget <s>       seconds the run may take (default 900)
+  --width <n>        how many games run at once
+  --shard <i>/<n>    run one part of n
+  --shuffle          run in another order; --seed <number> repeats one
+  --no-batch         one game for each test
+  --base-check       also run a red test at the base; --no-base-check never does
+  --receipt <name>   name of the result file (default fast)
+  --ci-godot-only    leave the Node stages to CI
+  --pre <number>     also the tests of this pull request
+  --fold-timings <receipt.json ...>   take test times from receipts`;
+
 export const ALWAYS = [
   "tests/unit_suite_test.gd",
   "tests/new_world_cost_test.gd",
@@ -104,6 +124,12 @@ export const PATH_RULES = [
     name: "jobs and locks",
     match: /(^|\/)lock_rows\.gd$|^src\/world\/park\/park_\w+\.json$|^src\/core\/park_defs\.gd$/,
     tests: ["tests/park_jobs_test.gd", "tests/stage_locks_test.gd"],
+  },
+  {
+    // quirk: a hump laid in front of a cage leaves the cage's own data untouched.
+    name: "cages after a bake",
+    match: /^src\/world\/park\/park_\w+\.json$|^tools\/blender\/park\/|^assets\/park\//,
+    tests: ["tests/park_rescue_test.gd", "tests/counterweight_rescue_test.gd"],
   },
   {
     name: "asset registry and model kits",
@@ -565,6 +591,9 @@ export function classifyFailure({
   }
   return { kind: "pr-red", newChecks: [] };
 }
+
+// quirk: a script error seen before the stop is still a red.
+export const noVerdictRun = (run) => Boolean(run.timedOut) && !run.scriptErrors;
 
 export const LEDGER_FLAKE_RUNS = 3;
 
@@ -1296,7 +1325,10 @@ export async function runBootTask({ inLane, shouldStop, run, onStop, stage, log 
     if (shouldStop()) return { ok: true, killed: true };
     const boot = await run();
     if (boot.killed) return { ok: true, killed: true };
-    const ok = stage("boot", boot.ok, { note: boot.reason ?? "300 frames" });
+    const ok = stage("boot", boot.ok, {
+      note: boot.reason ?? "300 frames",
+      ...(noVerdictRun(boot) ? { no_verdict: true } : {}),
+    });
     if (!ok) {
       if (log && boot.output) {
         const lines = boot.output.trim().split("\n");
@@ -1515,7 +1547,8 @@ async function main() {
   const log = (line) => console.log(line);
   const stage = (name, ok, detail = {}) => {
     receipt.stages.push({ name, ok, ms: Date.now() - started, ...detail });
-    log(`${ok ? "PASS" : "FAIL"} ${name}${detail.note ? ` (${detail.note})` : ""}`);
+    const word = ok ? "PASS" : detail.no_verdict ? "NO VERDICT" : "FAIL";
+    log(`${word} ${name}${detail.note ? ` (${detail.note})` : ""}`);
     if (!ok) receipt.ok = false;
     return ok;
   };
@@ -1575,10 +1608,11 @@ async function main() {
     const file = path.join(receiptDirectory, `${receiptName}.json`);
     writeJsonAtomic(file, receipt);
     log(`receipt ${file}`);
+    const onlyUnjudged = !receipt.ok && receipt.stages.every((row) => row.ok || row.no_verdict);
     log(
-      `sketch:fast ${receipt.ok ? "pass" : "fail"} in ${Math.round(receipt.wall_ms / 1000)}s on ${receipt.head.slice(0, 8)} (merge base ${mergeBase.slice(0, 8)}). Fast lane only: the staging full gate and red team still judge the wave.`,
+      `sketch:fast ${onlyUnjudged ? "NO VERDICT" : receipt.ok ? "pass" : "fail"} in ${Math.round(receipt.wall_ms / 1000)}s on ${receipt.head.slice(0, 8)} (merge base ${mergeBase.slice(0, 8)}). Fast lane only: the staging full gate and red team still judge the wave.`,
     );
-    process.exit(code ?? (receipt.ok ? 0 : 1));
+    process.exit(code ?? (receipt.ok ? 0 : onlyUnjudged ? 124 : 1));
   };
 
   if (namedMode) {
@@ -1979,6 +2013,7 @@ async function main() {
   const ledgerFlaky = [];
   const flakeRows = ledgerFlakes((await readLedger(root))?.rows ?? []);
   const baseRed = [];
+  const noVerdict = [];
   let prRed = null;
   let bootFailed = false;
   const shouldStop = () => Boolean(prRed || bootFailed);
@@ -2133,6 +2168,7 @@ async function main() {
       baseRun = await basePending;
     }
     if (rerun.killed) return { kind: "stopped", newChecks: [], rerun };
+    if (noVerdictRun(rerun)) return { kind: "no-verdict", newChecks: [], rerun };
     baseRun = usableBaseRun(rerun, baseRun);
     const baseOk = rerun.ok || !baseRun ? null : baseRun.ok;
     const baseChecks = rerun.ok || !baseRun ? [] : baseRun.checks;
@@ -2177,9 +2213,10 @@ async function main() {
       reason: result.reason,
       quarantined,
     });
-    log(
-      `${result.ok ? "PASS" : "FAIL"} ${result.test} exit=${result.exit} ${(result.ms / 1000).toFixed(1)}s${quarantined ? " (quarantined)" : ""}`,
-    );
+    const head = noVerdictRun(result)
+      ? noVerdictLine(result.test, result.ms)
+      : `${result.ok ? "PASS" : "FAIL"} ${result.test} exit=${result.exit} ${(result.ms / 1000).toFixed(1)}s`;
+    log(`${head}${quarantined ? " (quarantined)" : ""}`);
     if (!result.ok && quarantined) {
       const entry = quarantineEntries.find(
         (row) => row.test === path.posix.basename(result.test, ".gd"),
@@ -2197,7 +2234,8 @@ async function main() {
       `  ${result.test}: ${kind}${ledger ? " (a known-failing ledger flake: green on a later head run)" : ""}${newChecks.length ? ` (new failing checks: ${newChecks.join("; ")})` : ""}`,
     );
     if (kind === "stopped") return;
-    if (kind === "flaky") {
+    if (kind === "no-verdict") noVerdict.push(result.test);
+    else if (kind === "flaky") {
       flaky.push(result.test);
       if (ledger) ledgerFlaky.push(result.test);
     } else if (kind === "base-red") baseRed.push(result.test);
@@ -2315,6 +2353,7 @@ async function main() {
   receipt.flaky = flaky;
   receipt.ledger_flaky = ledgerFlaky;
   receipt.base_red = baseRed;
+  receipt.no_verdict = noVerdict;
   receipt.changed_notes = [...notesByTest.entries()]
     .filter(
       ([test, notes]) =>
@@ -2346,6 +2385,11 @@ async function main() {
       note: `${prRed.test} is the PR's red: ${prRed.reason}`,
       pr_red: prRed.test,
     });
+  } else if (noVerdict.length) {
+    stage("tests", false, {
+      note: `stopped at the time limit twice, run them again: ${noVerdict.join(", ")}`,
+      no_verdict: true,
+    });
   } else {
     stage("tests", true, {
       note: `${results.length} run, ${flaky.length} flaky, ${baseRed.length} base-red`,
@@ -2373,9 +2417,10 @@ async function main() {
               [job.flag],
             );
             const judged = judgePlantRun(run, job.check);
-            log(
-              `${judged.caught ? "PASS" : "FAIL"} plant ${job.test} ${job.flag} exit=${run.exit} ${(run.ms / 1000).toFixed(1)}s${judged.caught ? "" : ` (${judged.reason})`}`,
-            );
+            const head = noVerdictRun(run)
+              ? noVerdictLine(`plant ${job.test} ${job.flag}`, run.ms)
+              : `${judged.caught ? "PASS" : "FAIL"} plant ${job.test} ${job.flag} exit=${run.exit} ${(run.ms / 1000).toFixed(1)}s${judged.caught ? "" : ` (${judged.reason})`}`;
+            log(head);
             return {
               test: job.test,
               flag: job.flag,
@@ -2384,6 +2429,7 @@ async function main() {
               exit: run.exit,
               ms: run.ms,
               reason: judged.reason,
+              ...(noVerdictRun(run) ? { stopped: true } : {}),
             };
           }),
         ),
@@ -2395,6 +2441,7 @@ async function main() {
           ? `uncaught plant reported: ${uncaught.map((row) => `${row.test} ${row.flag}`).join("; ")}`
           : `${plantResults.length} plant${plantResults.length === 1 ? "" : "s"} caught`,
         plants: plantResults,
+        ...(uncaught.length && uncaught.every((row) => row.stopped) ? { no_verdict: true } : {}),
       });
     }
   }
@@ -2412,7 +2459,9 @@ async function main() {
 }
 
 if (isMain(import.meta.url)) {
-  if (process.argv[2] === "--fold-timings") {
+  if (process.argv.some((arg) => arg === "--help" || arg === "-h")) {
+    console.log(HELP);
+  } else if (process.argv[2] === "--fold-timings") {
     const files = process.argv.slice(3);
     if (files.length === 0)
       throw new Error(
