@@ -1225,8 +1225,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/combat/plated_brute.gd:_mask",
   "src/combat/plated_brute.gd:_shared",
   "src/combat/plated_brute.gd:_warned_asset",
-  "src/combat/rivet_kit.gd:_cap_unit",
-  "src/combat/rivet_kit.gd:_strip_unit",
   "src/combat/rogue.gd:_model_warned",
   "src/combat/roster.gd:ROWS",
   "src/combat/roster.gd:SPECIALS",

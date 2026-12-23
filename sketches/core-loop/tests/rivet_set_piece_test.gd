@@ -63,7 +63,8 @@ func _initialize() -> void:
 	# 2026-10-18 (stage/alpha-w17): 238 -> 239, RIVET-CURVE on top of EARNED-COSMETICS' one check;
 	# 239 -> 244 with "Beat later" and "Spread every Breach" (header); 244 -> 255 with the level-ground
 	# Breach (Andrew's 18 Oct ruling, option B).
-	_expected_checks = 255
+	# 2026-12-23: 255 -> 252, the painter of cut cells is gone; rivet_cutter_look_test and rivet_drive_look_test read the light.
+	_expected_checks = 252
 	super._initialize()
 
 
@@ -179,7 +180,7 @@ func _shape_dispatch_fixture() -> void:
 		_t.check(label + " terrain-covered target missed", not touched.call(covered))
 		var selected = _kit.get("selected_shapes")
 		_t.check(label + " dispatch called the selector", selected is Array and not selected.is_empty())
-		var drawn: Array = (_player.indicator.shapes.values() + _kit.volume_indicator.shapes.values() + _kit.blade.shapes.values()).filter(func(s): return s.has("rivet_shape"))
+		var drawn: Array = (_player.indicator.shapes.values() + _kit.heat.shapes.values() + _kit.blade.shapes.values()).filter(func(s): return s.has("rivet_shape"))
 		_t.check(label + " visual consumes the selected record", selected is Array and not drawn.is_empty() and drawn.all(func(s): return selected.has(s)))
 		if id == "foundry_cutter" and entry == "peak":
 			var scar: Dictionary = _kit.blade.shapes.get("rivet_scar", {})
@@ -192,28 +193,6 @@ func _shape_dispatch_fixture() -> void:
 					vertices.append_array(face)
 			var origin: Vector3 = _player.ball_position()
 			_t.check("Full Cut drawn volume stays inside independent height and terrain limits", not vertices.is_empty() and vertices.all(func(v): return absf(v.y - origin.y) <= Weapons.FULL_CUT_WIDTH * 0.5 + 0.001 and v.x - origin.x <= wall_x - 0.25 + 0.001))
-			var indicator = _kit.volume_indicator
-			var other_shapes: Dictionary = indicator.shapes
-			indicator.shapes = {"rivet_scar": scar}
-			_kit.volume_indicator._process(0.0)
-			var arrays: Array = _kit.volume_indicator.scar_mesh.surface_get_arrays(0)
-			var rendered: Array = []
-			for i in (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
-				if arrays[Mesh.ARRAY_COLOR][i].a < 1.0:
-					rendered.append(arrays[Mesh.ARRAY_VERTEX][i])
-			var expected_vertices: Array = []
-			if selected is Array and not selected.is_empty():
-				for cell in selected[0]["cells"]:
-					for face in cell["faces"]:
-						for i in range(1, face.size() - 1):
-							for v in [face[0], face[i], face[i + 1]]:
-								expected_vertices.append(v + Vector3.UP * indicator.LIFT)
-			var max_error := 0.0
-			if rendered.size() == expected_vertices.size():
-				for i in rendered.size():
-					max_error = maxf(max_error, rendered[i].distance_to(expected_vertices[i]))
-			_t.check("Full Cut rendered fill matches the selection snapshot", not expected_vertices.is_empty() and rendered.size() == expected_vertices.size() and max_error < 0.001, "%d rendered, %d selected vertices, max error %s" % [rendered.size(), expected_vertices.size(), max_error])
-			indicator.shapes = other_shapes
 		wall.queue_free()
 	await _fresh()
 	_piece("juggernaut_drive")
@@ -229,9 +208,6 @@ func _shape_dispatch_fixture() -> void:
 	past_inner.set_physics_process(false)
 	_combat.ultimate._strike(_player.ball_position())
 	_t.check("Breach Skid inner ring keeps its centre-based radius", _hits(past_inner).is_empty())
-	await _fresh()
-	_kit._draw_shape("rivet_scar", {"kind": "rivet_volume", "origin": _player.ball_position(), "cells": [{"faces": [], "planes": []}]})
-	_t.check("an empty clipped volume never starts a mesh surface", not _player.indicator.shapes.has("rivet_scar") and not _kit.volume_indicator.shapes.has("rivet_scar"))
 	await _fresh()
 
 
@@ -353,15 +329,6 @@ func _alpha_terrain_cost_fixture() -> void:
 	_combat.ultimate._peak(_player.ball_position())
 	_t.eq("captured alpha Reach peak commits through one selector", _kit.selected_shapes.size(), 1)
 	_t.check("captured alpha Reach peak draws the committed volume", _kit.blade.shapes.get("rivet_scar", {}) == _kit.selected_shapes[0])
-	var indicator = _kit.volume_indicator
-	indicator.set_shape("rivet_ram", _kit.selected_shapes[0])
-	indicator._process(0.0)
-	var changes := [0]
-	var changed := func(): changes[0] += 1
-	indicator.scar_mesh.changed.connect(changed)
-	indicator._process(0.0)
-	_t.eq("captured alpha frozen volume does not rebuild its mesh", changes[0], 0)
-	indicator.scar_mesh.changed.disconnect(changed)
 	await _fresh()
 	var arena := Arena.new()
 	arena.position = Vector3(0.0, 50.75909, 118.0)

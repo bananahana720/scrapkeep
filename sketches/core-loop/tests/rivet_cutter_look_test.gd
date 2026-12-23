@@ -202,11 +202,11 @@ func _calm() -> void:
 	_t.check("with reduced motion the whole cut shows at once, without a swing", sides.min() > 19.0, str(sides))
 
 
-# The kit and the blade are stepped by hand.
+# The kit and its light are stepped by hand.
 func _hold_steps() -> void:
 	_kit.set_physics_process(false)
 	_kit.late_work = 1000000
-	_kit.blade.clear()
+	_view().clear()
 
 
 func _aim_from(at: Vector3, aim: Vector3) -> void:
@@ -220,8 +220,13 @@ func _look_from(name: String) -> void:
 	_lens.look_at_from_position(_ball + LENSES[name][0], _ball + Vector3.UP * 0.8)
 
 
+# The light that is measured.
+func _view() -> Node3D:
+	return _kit.blade
+
+
 func _mesh() -> ImmediateMesh:
-	return _kit.blade.get_child(0).mesh
+	return _view().get_child(0).mesh
 
 
 func _corners() -> PackedVector3Array:
@@ -238,9 +243,13 @@ func _reddest() -> float:
 
 func _drawn() -> PackedVector3Array:
 	var out := _corners()
-	if _plant and _kit.blade.shapes.has("rivet_scar"):
-		out.append_array(_solid(_kit.blade.shapes["rivet_scar"]))
+	if _plant and _view().shapes.has(_planted_layer()):
+		out.append_array(_solid(_view().shapes[_planted_layer()]))
 	return out
+
+
+func _planted_layer() -> String:
+	return "rivet_scar"
 
 
 func _solid(shape: Dictionary) -> PackedVector3Array:

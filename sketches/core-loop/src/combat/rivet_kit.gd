@@ -11,10 +11,10 @@ const PlayerBall := preload("res://src/movement/player_ball.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const Palette := preload("res://src/core/palette.gd")
-const Indicator := preload("res://src/movement/indicator.gd")
 const TerrainFaces := preload("res://src/combat/terrain_faces.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const CutterBlade := preload("res://src/combat/cutter_blade.gd")
+const DriveHeat := preload("res://src/combat/drive_heat.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const ChainState := preload("res://src/combat/chain.gd")
 const MOVING_GROUP := "park_row_moving"
@@ -32,133 +32,11 @@ const CUTTER_CARD_CUTS := 3
 const PIN_WINDOW := 1.5
 const ARROW_LENGTH := 6.0
 const BLADE_RAYS := 32
+const RING_RAYS := 40
+const WAVE_ROWS := 6
 
-class VolumeIndicator extends Indicator:
-	var scar_mesh := ArrayMesh.new()
-	var _drawn_shapes := {}
-	var _built := {}
-	static var _strip_unit := PackedVector3Array([Vector3(1, 0, 0), Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(1, 0, 0), Vector3(-1, 0, 1), Vector3(-1, 0, 0)])
-	static var _cap_unit := _cap_points(EDGE * 0.5)
-
-	func _ready() -> void:
-		super._ready()
-		_mesh.mesh = scar_mesh
-		_mesh.material_override = _materials[0]
-
-	func _process(delta: float) -> void:
-		if shapes == _drawn_shapes and _collapsing.is_empty():
-			return
-		_drawn_shapes = shapes.duplicate()
-		for layer in _collapsing.keys():
-			_collapsing[layer]["t"] += delta
-			if _collapsing[layer]["t"] >= COLLAPSE:
-				_collapsing.erase(layer)
-		scar_mesh.clear_surfaces()
-		if shapes.is_empty() and _collapsing.is_empty():
-			return
-		var now := SimClock.display_msec() / 1000.0
-		var vertices := PackedVector3Array()
-		var colors := PackedColorArray()
-		var built := {}
-		for layer in shapes:
-			var cached: Dictionary = _built.get(layer, {})
-			if cached.is_empty() or not is_same(cached["shape"], shapes[layer]):
-				cached = _build(shapes[layer], now)
-			built[layer] = cached
-			vertices.append_array(_placed(cached, 1.0))
-			colors.append_array(cached["colors"])
-		_built = built
-		for layer in _collapsing:
-			var entry: Dictionary = _collapsing[layer]
-			if not entry.has("drawn"):
-				entry["drawn"] = _build(entry["shape"], now)
-			var drawn: Dictionary = entry["drawn"]
-			vertices.append_array(_placed(drawn, 1.0 - clampf(entry["t"] / COLLAPSE, 0.0, 1.0)))
-			colors.append_array(drawn["colors"])
-		var arrays: Array = []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = vertices
-		arrays[Mesh.ARRAY_COLOR] = colors
-		scar_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		scar_mesh.surface_set_material(0, _materials[0])
-
-	func set_shape(layer: String, shape: Dictionary) -> void:
-		if (shape["cells"] as Array).all(func(cell): return (cell["faces"] as Array).is_empty()):
-			clear(layer)
-			last_shape[layer] = shape
-			return
-		super.set_shape(layer, shape)
-
-	static func _placed(drawn: Dictionary, k: float) -> PackedVector3Array:
-		var origin: Vector3 = drawn["shape"]["origin"]
-		return Transform3D(Basis.from_scale(Vector3.ONE * k), origin * (1.0 - k) + Vector3.UP * LIFT) * (drawn["vertices"] as PackedVector3Array)
-
-	static func _build(shape: Dictionary, now: float) -> Dictionary:
-		var look := style(shape, now)
-		var fill: Color = look["fill"]
-		var keyline := PackedColorArray()
-		keyline.resize(6)
-		keyline.fill(Palette.CHARCOAL)
-		var strip := PackedColorArray()
-		strip.resize(6)
-		strip.fill(look["edge"])
-		var cap := PackedColorArray()
-		cap.resize(_cap_unit.size())
-		cap.fill(look["edge"])
-		var vertices := PackedVector3Array()
-		var colors := PackedColorArray()
-		var keylines := PackedVector3Array()
-		var keyline_colors := PackedColorArray()
-		var edges := PackedVector3Array()
-		var edge_colors := PackedColorArray()
-		var edged := {}
-		var capped := {}
-		for cell in shape["cells"]:
-			for face in cell["faces"]:
-				for i in range(1, face.size() - 1):
-					vertices.append(face[0])
-					vertices.append(face[i])
-					vertices.append(face[i + 1])
-					colors.append(fill)
-					colors.append(fill)
-					colors.append(fill)
-				for i in face.size():
-					var a: Vector3 = face[i]
-					var b: Vector3 = face[(i + 1) % face.size()]
-					if (edged.get(a, {}) as Dictionary).has(b) or (edged.get(b, {}) as Dictionary).has(a):
-						continue
-					if not edged.has(a):
-						edged[a] = {}
-					edged[a][b] = true
-					var along := b - a
-					var flat := Vector3(along.x, 0.0, along.z)
-					var side := flat.cross(Vector3.UP).normalized() if flat.length_squared() > 0.0001 else Vector3.RIGHT
-					keylines.append_array(Transform3D(Basis(side * (EDGE * 0.5 + KEYLINE), Vector3.UP, along), a) * _strip_unit)
-					keyline_colors.append_array(keyline)
-					edges.append_array(Transform3D(Basis(side * (EDGE * 0.5), Vector3.UP, along), a) * _strip_unit)
-					edge_colors.append_array(strip)
-					for corner: Vector3 in [a, b]:
-						if not capped.has(corner):
-							capped[corner] = true
-							edges.append_array(Transform3D(Basis.IDENTITY, corner) * _cap_unit)
-							edge_colors.append_array(cap)
-		vertices.append_array(keylines)
-		vertices.append_array(edges)
-		colors.append_array(keyline_colors)
-		colors.append_array(edge_colors)
-		return {"shape": shape, "vertices": vertices, "colors": colors}
-
-	static func _cap_points(radius: float) -> PackedVector3Array:
-		var points := PackedVector3Array()
-		for i in 8:
-			points.append(Vector3.ZERO)
-			points.append(_around(TAU * float(i) / 8.0) * radius)
-			points.append(_around(TAU * float(i + 1) / 8.0) * radius)
-		return points
-
-
-var volume_indicator: VolumeIndicator
 var blade: CutterBlade
+var heat: DriveHeat
 var combat
 var ctx
 var pulses: Array = []
@@ -238,11 +116,12 @@ static func line_row(owner) -> Dictionary:
 func setup(owner) -> void:
 	combat = owner
 	ctx = owner.ctx
-	volume_indicator = VolumeIndicator.new()
-	add_child(volume_indicator)
 	blade = CutterBlade.new()
 	blade.ball_at = func() -> Vector3: return ctx.player.shown_position()
 	add_child(blade)
+	heat = DriveHeat.new()
+	heat.ball_at = blade.ball_at
+	add_child(heat)
 	process_physics_priority = 10
 	ctx.events.run_started.connect(func(_pilot: String):
 		_shrugs = 0
@@ -715,10 +594,6 @@ func _sector_shape(sector: Dictionary, cells: Array, shadows: Array, centre := {
 		"cells": cells, "shadows": shadows, "centre_endpoint": centre["endpoint"]})
 
 
-func _draw_shape(layer: String, shape: Dictionary) -> void:
-	volume_indicator.set_shape(layer, shape)
-
-
 func _draw_beam(index: int, beam: Dictionary) -> void:
 	beam_shapes.append(beam)
 	blade.beam("rivet_beam_%d" % index, beam, index > 0)
@@ -797,7 +672,7 @@ func _bow_wave(ball: Vector3) -> int:
 		cells.append(SectorCarver.commit_cell([ball + near, ball + far, ball + far + heading * Weapons.DRIVE_WAVE_AHEAD, ball + near + heading * Weapons.DRIVE_WAVE_AHEAD], Vector3.UP, ctx.player.tuning.RADIUS))
 	cells = _commit_terrain(ball, cells, shadows)
 	var shape: Dictionary = ctx.player.yours({"kind": "rivet_volume", "rivet_shape": true, "origin": ball, "cells": cells, "shadows": shadows, "hull_forgiveness": false})
-	_draw_shape("rivet_wave", shape)
+	heat.wave("rivet_wave", shape, _wave_rows(ball, heading, side))
 	var thrown := 0
 	for enemy in select(shape):
 		if _warden(enemy) or _boss(enemy):
@@ -808,6 +683,34 @@ func _bow_wave(ball: Vector3) -> int:
 		enemy.flash()
 		thrown += 1
 	return thrown
+
+
+# The ground under the bow wave: for each side and step ahead, where it starts beside the ball and where it ends.
+func _wave_rows(ball: Vector3, heading: Vector3, side: Vector3) -> Array:
+	var rows: Array = []
+	for way in [-1.0, 1.0]:
+		var row: Array = []
+		for i in WAVE_ROWS:
+			var from := ball + heading * Weapons.DRIVE_WAVE_AHEAD * i / (WAVE_ROWS - 1.0)
+			row.append([_ground_towards(ball, from + side * way * Weapons.DRIVE_WAVE_NEAR), _ground_towards(ball, from + side * way * Weapons.DRIVE_WAVE_FAR)])
+		rows.append(row)
+	return rows
+
+
+# Where a landing reaches on the ground, all the way round: its reach ahead, its inner ring behind, or the world.
+func _ring_edge(shape: Dictionary) -> Array:
+	var edge: Array = []
+	for i in RING_RAYS:
+		var angle := TAU * (float(i) / RING_RAYS - 0.5)
+		var reach: float = shape["length"] if absf(angle) <= float(shape["half_angle"]) else shape["inner"]
+		var origin: Vector3 = shape["origin"]
+		edge.append(_ground_towards(origin, origin + (shape["direction"] as Vector3).rotated(Vector3.UP, angle) * reach))
+	return edge
+
+
+# The ground at a point, or in front of the wall that stands between.
+func _ground_towards(from: Vector3, to: Vector3) -> Vector3:
+	return combat.floor_at(_commit_beam(from, from.direction_to(to), from.distance_to(to), 0.0)["endpoint"])
 
 
 func peak(id: String, at: Vector3) -> void:
@@ -944,7 +847,7 @@ func _breach(id: String, shape: Dictionary, at: Vector3, heading: Vector3, reach
 	if id in BEAM_PIECES:
 		_sweep_blade("rivet_breach", shape)
 	else:
-		_draw_shape("rivet_breach", shape)
+		heat.ring("rivet_breach", shape, _ring_edge(shape))
 	_scar_left = maxf(_scar_left, Weapons.FULL_CUT_SCAR)
 	return [hits, dealt]
 
@@ -1058,7 +961,7 @@ func _step_piece(delta: float) -> void:
 		if _scar_left <= 0.0:
 			blade.release("rivet_scar")
 			blade.release("rivet_breach")
-			volume_indicator.clear("rivet_breach")
+			heat.release("rivet_breach")
 	if _piece != "juggernaut_drive" or combat.ultimate == null or combat.ultimate.phase() != Ultimate.FLIGHT:
 		return
 	drive_step(ctx.player.ball_position())
@@ -1086,7 +989,7 @@ func drive_step(ball: Vector3) -> int:
 			held.hold(enemy)
 			_excepted.append(enemy)
 	var shape := _commit_sector(ball, heading, drive_reach(), PI, 0.0, ctx.player.tuning.RADIUS)
-	_draw_shape("rivet_ram", shape)
+	heat.press("rivet_ram", shape, heading, drive_reach(), combat.floor_at(ball))
 	for enemy in select(shape):
 		var to: Vector3 = enemy.global_position - ball
 		var id: int = enemy.get_instance_id()
@@ -1199,13 +1102,6 @@ func _warm_volume_materials() -> void:
 	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3(0.05, 0.0, 0.0), Vector3(0.0, 0.0, 0.05)])
 	arrays[Mesh.ARRAY_COLOR] = PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE])
 	tri.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	for aim in [false, true]:
-		var iv := MeshInstance3D.new()
-		iv.mesh = tri
-		iv.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		iv.extra_cull_margin = 16384.0
-		iv.material_override = Indicator.material(aim)
-		holder.add_child(iv)
 	var blade_iv := MeshInstance3D.new()
 	blade_iv.mesh = tri
 	blade_iv.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1468,8 +1364,8 @@ func _clear_piece() -> void:
 	_release_exceptions()
 	if ctx != null:
 		_clear_beams()
-		volume_indicator.clear("rivet_wave")
-		volume_indicator.clear("rivet_ram")
+		heat.release("rivet_wave")
+		heat.release("rivet_ram")
 
 
 func _clear() -> void:
@@ -1491,6 +1387,6 @@ func _clear() -> void:
 	_scar_left = 0.0
 	if ctx != null:
 		blade.clear()
-		for layer in ["rivet_line", "rivet_arrival", "rivet_haul", "rivet_rail", "rivet_breach", "rivet_wave", "rivet_ram"]:
+		heat.clear()
+		for layer in ["rivet_line", "rivet_arrival", "rivet_haul", "rivet_rail"]:
 			ctx.player.indicator.clear(layer)
-			volume_indicator.clear(layer)
