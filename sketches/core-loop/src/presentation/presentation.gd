@@ -665,6 +665,7 @@ func _sync_dressing() -> void:
 	add_child(park_props)
 	park_props.setup(ctx)
 	park_props.prop_kicked.connect(juice.on_prop_kicked)
+	park_props.prop_heaved.connect(juice.on_prop_heaved)
 	if not is_instance_valid(work_machines):
 		work_machines = WorkMachines.new()
 		add_child(work_machines)

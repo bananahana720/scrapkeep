@@ -118,6 +118,8 @@ const RUMBLE := {
 const RUMBLE_FLOOR := 0.05
 const CARVE_PITCH_SPEED := 14.0
 
+const ANSWERED_DB := -10.0
+
 var ctx
 var player
 var camera
@@ -132,6 +134,8 @@ var resolve_of: Callable
 var plating_of: Callable
 var heft_of: Callable
 var number_sink: Callable
+# Whether the thing the ball hit there speaks for itself. The plain thud then stays under it.
+var bump_answered: Callable
 var shell := 1.0
 var stop_scale := 1.0
 var shake_scale := 1.0
@@ -285,7 +289,8 @@ func _on_bumped(at: Vector3, normal: Vector3, speed: float) -> void:
 	squash(lerpf(0.16, float(row["squash"]), share) * float(preset["bump_squash"]), normal)
 	_camera("kick", "bumped", -normal, maxf(0.10, float(row["kick"]) * share) * float(preset["bump_kick"]) * couple)
 	if audio != null:
-		audio.play("bumped", _span(row["db"], share), _span(row["pitch"], share))
+		var spoken := bump_answered.is_valid() and bool(bump_answered.call(at))
+		audio.play("bumped", _span(row["db"], share) + (ANSWERED_DB if spoken else 0.0), _span(row["pitch"], share))
 	if vfx != null:
 		vfx.play_fx("bumped", at, Color.TRANSPARENT, "", normal)
 	if share >= float(row["shake_from"]):
@@ -324,6 +329,21 @@ func on_prop_kicked(at: Vector3, mode: String, speed: float, tags: Array) -> voi
 		audio.play("prop_kicked", float(row["db"]) + 4.0 * share, _span(row["pitch"], share), "SFX", sound)
 	if vfx != null and vfx.has_method("burst"):
 		vfx.burst("dust", at - Vector3.UP * 0.4, EventKinds.color("landed"), int(row["dust"]))
+
+
+# A truck, a hut or an engine goes up under the ball, and comes down behind it.
+func on_prop_heaved(at: Vector3, what: String, speed: float, tags: Array) -> void:
+	var all: Dictionary = EventKinds.juice("prop_heaved")
+	var row: Dictionary = all[what]
+	var share := clampf(speed / float(all["full_speed"]), 0.0, 1.0)
+	var stuff := "machine" if "machine" in tags else ("soft" if "soft" in tags else "other")
+	if audio != null:
+		audio.play("prop_heaved", _span(row["db"], share), _span(row["pitch"], share), "SFX", String(row[stuff]))
+	if vfx != null:
+		vfx.play_fx("prop_heaved", at, Color.TRANSPARENT, what)
+	var player = ctx.get("player")
+	if player != null and at.distance_to(player.shown_position()) <= float(all["near_m"]):
+		request_shake(float(row["shake"]) * share, 0.15, "prop_heaved")
 
 
 func _reset() -> void:
