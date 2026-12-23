@@ -31,6 +31,9 @@ var _game
 var _player
 var _base := Vector3.ZERO
 var _rams := 0
+# The one the ball is aimed at, and the rams that met it and not one of its mates.
+var _aimed_at: Node3D
+var _rams_on_it := 0
 var _hurt := 0.0
 var _struck: Array[String] = []
 
@@ -54,9 +57,10 @@ func _run() -> void:
 	for i in 60:
 		await physics_frame
 	_game.run.set_max_hp(99999.0)
-	_player.struck.connect(func(_enemy, kind, _force):
+	_player.struck.connect(func(enemy, kind, _force):
 		_struck.append(kind)
-		_rams += int(kind == "ram"))
+		_rams += int(kind == "ram")
+		_rams_on_it += int(kind == "ram" and enemy == _aimed_at))
 	_game.events.player_hit.connect(func(amount, _source): _hurt += amount)
 	_base = _game.ctx.terrain.spawn_point(1) + Vector3(20.0, 0.0, 40.0)
 	_ways()
@@ -137,9 +141,11 @@ func _roll(speed: float, more := Callable(), hold_s := 3.0, pick := 0) -> Dictio
 
 
 func _ram(enemy: Node3D, speed: float, more := Callable(), hold_s := 3.0, beside := 0.0) -> Dictionary:
-	var out := {"states": [], "way": Vector3.ZERO, "moved": Vector3.ZERO, "rams": 0, "hurt": 0.0, "beaten": false, "struck": [], "nearest": INF, "open": 0.0, "did": [], "poses": []}
+	var out := {"states": [], "way": Vector3.ZERO, "moved": Vector3.ZERO, "rams": 0, "rams_on_it": 0, "hurt": 0.0, "beaten": false, "struck": [], "nearest": INF, "open": 0.0, "did": [], "poses": []}
 	var at := enemy.global_position
 	_rams = 0
+	_aimed_at = enemy
+	_rams_on_it = 0
 	_hurt = 0.0
 	_struck.clear()
 	_player.reset_to(_ground(at - Vector3.RIGHT * LINE_M + Vector3.BACK * beside, 1.1), Vector3.RIGHT * speed)
@@ -172,6 +178,7 @@ func _ram(enemy: Node3D, speed: float, more := Callable(), hold_s := 3.0, beside
 			out.poses.append(enemy.aside.pose_name())
 		out.open += float(phase == SideStep.Phase.OPEN) / Engine.physics_ticks_per_second
 	out.rams = _rams
+	out.rams_on_it = _rams_on_it
 	out.hurt = _hurt
 	out.struck = _struck.duplicate()
 	return out
@@ -364,8 +371,8 @@ func _pack() -> void:
 				SideStep.begin_stage(turn, ram)
 			tries += 1
 			var did := await _ram(rank[ram], 20.0, Callable(), 1.9)
-			print("side_step pack: %s, nearest %.1f m, struck %s, beaten %s, ball hurt %.0f" % [did.did, did.nearest, did.struck, did.beaten, did.hurt])
-			hits += int(did.rams > 0 or did.beaten or did.hurt > 0.0)
+			print("side_step pack: %s, nearest %.1f m, struck %s, %d on it, beaten %s, ball hurt %.0f" % [did.did, did.nearest, did.struck, did.rams_on_it, did.beaten, did.hurt])
+			hits += int(did.rams_on_it > 0 or did.beaten or did.hurt > 0.0)
 	_t.check("a pack of four: three of four straight rams hit", hits * 4 >= tries * 3, "%d of %d" % [hits, tries])
 
 
