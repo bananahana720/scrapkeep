@@ -1,6 +1,6 @@
 extends RefCounted
 # What rolls, burns and can be won in the two parks of the fourth world, by map.
-#   ball   its round, see great_round.gd
+#   ball   its round, see great_round.gd, and the "prize" that rides on it, see ball_prize.gd
 #   heat   rows as a park's "heat_rows", for a park whose file has none of its own
 #   prizes what hangs over the bottle kilns, see bottle_prizes.gd
 
@@ -11,7 +11,8 @@ const ROWS := {
 			"hearths": ["great_hearth_1", "great_hearth_2", "great_hearth_3", "great_hearth_4", "great_hearth_5", "great_hearth_6"]},
 	},
 	"park_track": {
-		"ball": {"way": "round", "meets": [0, -345], "from_m": 255.0, "in_s": 6.0},
+		"ball": {"way": "round", "meets": [0, -345], "from_m": 255.0, "in_s": 6.0,
+			"prize": {"id": "great_ball", "rings": 3, "knocks": 5, "rarities": ["rare"]}},
 		"heat": [
 			{"id": "fall_hearth", "kind": "fire", "at": [0, -512], "size": [50, 4, 26], "yaw_deg": 0},
 			{"id": "fall_pan", "kind": "pool", "at": [0, -420], "size": [50, 1, 10], "yaw_deg": 0},

@@ -1,9 +1,9 @@
 extends Node3D
-# What the prizes over the bottle kilns look like: the sign of a find with a column of light over it, seen from the way
-# in, and one iron ring for every shot that is still missing. The rings glow while the ball is hot enough to break one.
+# What prizes that hang in the open look like: the sign of a find with a column of light over it, seen from the way in,
+# and an iron ring for each that still holds it. The rings glow while the player can break one.
 
 const ActivityView := preload("res://src/world/activity_view.gd")
-const BottlePrizes := preload("res://src/world/bottle_prizes.gd")
+const HungPrizes := preload("res://src/world/hung_prizes.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -23,7 +23,7 @@ const RINGS_FROM_M := -4.0
 const HINT_M := 110.0
 const TURN := 0.6
 
-var _prizes: BottlePrizes
+var _prizes: HungPrizes
 var _audio
 var _views: Array[Node3D] = []
 var _iron: StandardMaterial3D
@@ -32,7 +32,7 @@ var _hot: StandardMaterial3D
 var _going: Array = []
 
 
-func show_prizes(prizes: BottlePrizes, audio) -> void:
+func show_prizes(prizes: HungPrizes, audio) -> void:
 	_prizes = prizes
 	_audio = audio
 	_iron = HeatView.paint(HeatView.SOOT, 0.0)
@@ -55,7 +55,7 @@ func _view(p: Dictionary) -> Node3D:
 	column.material_override = Palette.unshaded(Color(HeatView.FIRE, COLUMN_ALPHA))
 	column.position.y = COLUMN_M * 0.5 + 4.0
 	holder.add_child(column)
-	for i in int(p.bottle.row.shots):
+	for i in int(p.rings):
 		var hoop := TorusMesh.new()
 		hoop.inner_radius = RING_M
 		hoop.outer_radius = RING_M + RING_THICK_M
@@ -75,13 +75,16 @@ func _process(delta: float) -> void:
 		view.visible = not p.won
 		if p.won:
 			continue
+		if p.has("on"):
+			var body: Node3D = p.on
+			view.global_position = p.at + body.get_global_transform_interpolated().origin - body.global_position
 		var off := at.distance_to(p.at)
 		var sign_of: Node3D = view.get_child(0)
 		sign_of.rotate_y(TURN * delta)
 		sign_of.scale = Vector3.ONE * clampf(off * SIGN_PER_M, SIGN_SCALE.x, SIGN_SCALE.y)
 		var column: MeshInstance3D = view.get_child(1)
 		column.material_override.albedo_color.a = COLUMN_ALPHA * smoothstep(COLUMN_FADE_M.x, COLUMN_FADE_M.y, off)
-		var ready := off < HINT_M and _prizes.works.glow.hot()
+		var ready := off < HINT_M and _prizes.ready_for(p)
 		for k in range(2, view.get_child_count()):
 			var ring: MeshInstance3D = view.get_child(k)
 			ring.visible = k - 2 < p.left
@@ -113,7 +116,7 @@ func _fly_home(delta: float, at: Vector3) -> void:
 # The highest ring that still held falls apart in sparks.
 func _broke(p: Dictionary) -> void:
 	_sparks(p.at + Vector3.UP * (RINGS_FROM_M + p.left * RING_GAP_M), RING_M)
-	_sound(p.at, "reveal_clank", 2.0, 0.8 + 0.15 * (int(p.bottle.row.shots) - p.left))
+	_sound(p.at, "reveal_clank", 2.0, 0.8 + 0.15 * (int(p.rings) - p.left))
 
 
 func _sparks(at: Vector3, wide: float) -> void:

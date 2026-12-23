@@ -3,6 +3,7 @@ extends Node3D
 # breaks, the second small ball beside the player's, and the daylight that falls in at the end. All places are the world's.
 # Its fires and its glow never follow the run's lamps. The daylight does not either.
 
+const EventKinds := preload("res://src/core/event_kinds.gd")
 const GreatBall := preload("res://src/world/great_ball.gd")
 const GreatRest := preload("res://src/world/great_rest.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
@@ -30,6 +31,11 @@ const AIR_S := 6.0
 const AIR_RATE := 22050
 const AIR_JOIN_S := 1.0
 const AIR_DULL := 0.035
+# An iron eye round each chain hole, in the colour of the hook's own line once a throw could reach it.
+const EYE_M := 2.3
+const EYE_THICK_M := 0.7
+const EYE_OUT_M := 7.75
+const EYE_LIT_M := Vector2(72.0, 82.0)
 const GRIND_EVERY_S := 1.1
 const GRIND_M := 90.0
 # The second small ball is so many seconds behind the stone, between these distances.
@@ -47,6 +53,8 @@ var _shaft: MeshInstance3D
 var _air := AudioStreamPlayer.new()
 var _round: GreatBall
 var _grind_in := 0.0
+var _eyes: StandardMaterial3D
+var _eyes_lit := false
 
 
 func setup(player_ref, camera_ref, audio_ref) -> void:
@@ -70,7 +78,34 @@ func setup(player_ref, camera_ref, audio_ref) -> void:
 func follow(stone: GreatBall) -> void:
 	_round = stone
 	dress(stone.body())
+	_eyes = HeatView.paint(HeatView.SOOT, 0.0)
+	for side: float in [-1.0, 1.0]:
+		stone.body().add_child(_eye(side))
 	stone.knocked.connect(knock)
+
+
+func _eye(side: float) -> MeshInstance3D:
+	var hoop := TorusMesh.new()
+	hoop.inner_radius = EYE_M
+	hoop.outer_radius = EYE_M + EYE_THICK_M
+	var out := MeshInstance3D.new()
+	out.mesh = hoop
+	out.material_override = _eyes
+	out.rotation.z = PI * 0.5
+	out.position.x = side * EYE_OUT_M
+	return out
+
+
+func _light_eyes() -> void:
+	var lit := _round.centre().distance_to(player.shown_position()) < (EYE_LIT_M.y if _eyes_lit else EYE_LIT_M.x)
+	if lit == _eyes_lit:
+		return
+	_eyes_lit = lit
+	var hook: Color = EventKinds.line_color("latched_world")
+	_eyes.albedo_color = hook if lit else HeatView.SOOT
+	_eyes.emission_enabled = lit
+	_eyes.emission = hook
+	_eyes.emission_energy_multiplier = 1.0
 
 
 func _process(delta: float) -> void:
@@ -79,6 +114,7 @@ func _process(delta: float) -> void:
 	var fast := maxf(_round.now.speed, 1.0)
 	var gap := clampf(fast * MATE_BEHIND_S, MATE_BEHIND_M.x, MATE_BEHIND_M.y)
 	mate.global_position = _round.to_global(_round.path.where(maxf(0.0, _round.clock - gap / fast)).at + Vector3.UP * MATE_UP_M)
+	_light_eyes()
 	_grind_in -= delta
 	if _grind_in <= 0.0 and _round.centre().distance_to(player.shown_position()) < GRIND_M:
 		_grind_in = GRIND_EVERY_S

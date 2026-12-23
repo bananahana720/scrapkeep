@@ -17,6 +17,7 @@ const Launch := preload("res://src/world/launch.gd")
 const CodexWorld := preload("res://src/world/codex_world.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const GreatRows := preload("res://src/world/great_rows.gd")
+const BallPrize := preload("res://src/world/ball_prize.gd")
 const GreatRound := preload("res://src/world/great_round.gd")
 const BottlePrizes := preload("res://src/world/bottle_prizes.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
@@ -411,9 +412,16 @@ func _hang_prizes(m) -> void:
 		return
 	var prizes := BottlePrizes.new()
 	heat_works.add_child(prizes)
-	prizes.hang(ctx.player, heat_works, row, func(id: String) -> bool: return ctx.given.taken("find/" + id),
-		func(id: String, at: Vector3) -> void: activities.pay_find(id, at, row.rarities))
+	prizes.hang(ctx.player, heat_works, row, _had_find, _pay_find.bind(row.rarities))
 	ctx.events.prizes_hung.emit(prizes)
+
+
+func _had_find(id: String) -> bool:
+	return ctx.given.taken("find/" + id)
+
+
+func _pay_find(id: String, at: Vector3, rarities: Array) -> void:
+	activities.pay_find(id, at, rarities)
 
 
 static func _great_rows(m) -> Dictionary:
@@ -434,6 +442,10 @@ func _roll_great_ball(stage: int, m) -> void:
 	great_ball.struck.connect(throw)
 	great_ball.body().let_go.connect(throw)
 	ctx.events.great_ball_rolls.emit(great_ball)
+	var prize := BallPrize.new()
+	great_ball.add_child(prize)
+	prize.ride(ctx.player, great_ball, row.prize, _had_find, _pay_find.bind(row.prize.rarities))
+	ctx.events.prizes_hung.emit(prize)
 
 
 func strike_field():

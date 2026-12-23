@@ -1,4 +1,4 @@
-extends Node3D
+extends "res://src/world/hung_prizes.gd"
 # A prize over the neck of each bottle kiln. Every shot of steam up the neck breaks one of the rings that hold it, and
 # the last one gives it to whoever flew up there. Each prize won makes a draught of the same works pull harder for good.
 #
@@ -7,11 +7,6 @@ extends Node3D
 # flare up one after another, and burn higher from then on.
 
 const HeatWorks := preload("res://src/world/heat_works.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
-
-# A ring broke. `prize` is the entry in `prizes`, its "left" the rings that still hold.
-signal loosened(prize: Dictionary)
-signal won(prize: Dictionary)
 
 const OVER_NECK_M := 6.0
 const FLARE_EVERY_S := 0.28
@@ -20,10 +15,8 @@ const FLARE_S := 1.2
 const RESTS_AT := 0.7
 const TOUCH_M := Tuning.RADIUS + 3.0
 
-# Each: "id", "at" where it hangs, "left", "won", "bottle" the row of the works.
-var prizes: Array[Dictionary] = []
+# Each prize also has its "bottle", the row of the works.
 var works: HeatWorks
-var ball
 var _row := {}
 var _pay := Callable()
 # Seconds since the last prize.
@@ -38,10 +31,14 @@ func hang(ball_ref, heat_works: HeatWorks, row: Dictionary, had: Callable, pay: 
 	_pay = pay
 	for r in works.rows:
 		if r.kind == "bottle" and r.id in row.bottles:
-			prizes.append({"id": r.id, "at": r.frame * Vector3(0.0, r.size.y * 0.5 + OVER_NECK_M, 0.0), "left": int(r.row.shots),
+			prizes.append({"id": r.id, "at": r.frame * Vector3(0.0, r.size.y * 0.5 + OVER_NECK_M, 0.0), "rings": int(r.row.shots), "left": int(r.row.shots),
 				"won": had.call(r.id), "bottle": r})
 	_strengthen()
 	_flare()
+
+
+func ready_for(_prize: Dictionary) -> bool:
+	return works.glow.hot()
 
 
 func _physics_process(delta: float) -> void:
@@ -57,10 +54,7 @@ func step(delta := 0.0) -> void:
 			continue
 		var bottle: Dictionary = p.bottle
 		var left := maxi(0, int(bottle.row.shots) - int(bottle.shots))
-		if left < p.left:
-			p.left = left
-			loosened.emit(p)
-		p.left = left
+		_hold(p, left)
 		if left == 0 and (bottle.open or ball.ball_position().distance_to(p.at) < TOUCH_M):
 			p.won = true
 			_since = 0.0
