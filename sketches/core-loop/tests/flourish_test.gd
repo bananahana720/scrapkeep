@@ -2,6 +2,8 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Palette := preload("res://src/core/palette.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
 const Rows := preload("res://src/presentation/flourish_rows.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
@@ -60,6 +62,7 @@ func _run() -> void:
 	_rows()
 	_named_once()
 	_seeds()
+	_last_lines()
 	_budget()
 	_game = Game.new()
 	_game.test_mode = true
@@ -195,6 +198,24 @@ func _seeds() -> void:
 	_t.check("21 sixteen seeds show more than one panel line", seen.size() > 1, "%d distinct" % seen.size())
 	var piece: Dictionary = Rows.resolve("rivet_freed", false, 3)[0]
 	_t.check("22 every panel resolves to a line", piece.texts.size() == 3 and piece.texts.all(func(x): return x is String and x != ""), str(piece.texts))
+
+
+# A line after a boss has fallen stands on the boss's own dark plate, over any ground.
+func _last_lines() -> void:
+	for id in ["brindle_rout", "mind_hired"]:
+		var line: Dictionary = Rows.pieces(id, false).filter(func(p): return p.kind == "caption")[0]
+		var player := FlourishPlayer.new()
+		root.add_child(player)
+		player.setup(null)
+		player.play(id, 1, {}, "full")
+		player.advance(float(line.at) + 0.05)
+		var plates := player.live_nodes().filter(func(node): return node.get_meta("flourish_kind", "") == "caption")
+		var plate = plates[0] if plates.size() == 1 else null
+		_t.check("31 %s's line is on the dark plate" % id, plate is PanelContainer and (plate.get_theme_stylebox("panel") as StyleBoxFlat).bg_color == Palette.STEEL_PLATE, str(plates))
+		if plate != null:
+			var label: Label = plate.find_children("*", "Label", true, false)[0]
+			_t.check("32 with its words whole and large enough", label.text == line.text and label.get_theme_font_size("font_size") >= WordBudget.CAPTION_MIN_PX, "%s %d" % [label.text, label.get_theme_font_size("font_size")])
+		player.free()
 
 
 func _budget() -> void:

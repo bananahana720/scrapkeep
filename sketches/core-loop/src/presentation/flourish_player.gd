@@ -629,9 +629,8 @@ func _ticket_tab(text: String, size: int, fill: Color, ink := INK) -> PanelConta
 	return tab
 
 
-# The same dark steel plate the boss wears at the top of the screen, larger, with its name on it.
-func _card(card: Array, slot: String) -> Control:
-	var s := _scale()
+# The same dark steel plate the boss wears at the top of the screen.
+func _steel() -> PanelContainer:
 	var panel := _panel(Palette.STEEL_PLATE, 1)
 	var plate := panel.get_theme_stylebox("panel") as StyleBoxFlat
 	plate.border_color = Palette.STEEL_RIM
@@ -639,6 +638,12 @@ func _card(card: Array, slot: String) -> Control:
 	plate.set_corner_radius_all(4)
 	plate.shadow_offset = Vector2.ZERO
 	plate.shadow_size = 2
+	return panel
+
+
+func _card(card: Array, slot: String) -> Control:
+	var s := _scale()
+	var panel := _steel()
 	panel.name = "FlourishCard"
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", int(2 * s))
@@ -654,13 +659,13 @@ func _card(card: Array, slot: String) -> Control:
 
 func _caption(text: String, slot: String) -> Control:
 	var line := _wrapped(text, maxi(WordBudget.CAPTION_MIN_PX, int(24 * _scale())))
-	line.name = "FlourishCaption"
 	line.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
-	line.add_theme_color_override("font_outline_color", INK)
-	line.add_theme_constant_override("outline_size", int(6 * _scale()))
-	_overlay.add_child(line)
-	_seat(line, _column_at(slot))
-	return line
+	var plate := _steel()
+	plate.name = "FlourishCaption"
+	plate.add_child(line)
+	_overlay.add_child(plate)
+	_seat(plate, _column_at(slot))
+	return plate
 
 
 func _panels(texts: Array) -> Control:
