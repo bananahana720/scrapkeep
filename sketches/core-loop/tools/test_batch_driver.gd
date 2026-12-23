@@ -169,6 +169,7 @@ const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const PocketFog := preload("res://src/world/events/pocket_fog.gd")
 const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const Flood := preload("res://src/world/flood.gd")
+const FrontRubble := preload("res://src/world/front_rubble.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const SHIM_EXTENDS := 'extends "res://tools/test_batch_shim.gd"'
@@ -454,6 +455,7 @@ func _reset() -> void:
 	PocketFog.reset_for_tests()
 	CaveIns.reset_for_tests()
 	Flood.reset_for_tests()
+	FrontRubble.reset_for_tests()
 	Warden.reset_for_tests()
 	FlourishPlayer.reduced_motion = false
 	QuietGun.housing_path = QuietGun.HOUSING
