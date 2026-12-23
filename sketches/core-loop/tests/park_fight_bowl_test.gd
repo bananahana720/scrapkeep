@@ -36,9 +36,7 @@ const BAKE_SIDE := 801
 
 # Stages under their line today. {"<stage>": {"value": measured median m, "why": "..."}}. Pruned by the
 # test itself: an entry that now meets the line fails it.
-const OWED := {
-	"park_dam": {"value": 0.95, "why": "The canal brings the ball onto the east bench by the powerhouse, and that floor is flat. The bowl round the apron yard kicker is not on this line."},
-}
+const OWED := {}
 
 var t := T.new("park_fight_bowl_test")
 

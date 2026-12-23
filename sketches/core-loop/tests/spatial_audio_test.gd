@@ -58,6 +58,7 @@ func _physics_process(_delta: float) -> bool:
 	_test_blow_from_its_side(audio)
 	_test_wrong_way(audio)
 	_test_rail_fell(audio)
+	_test_hung_machine(audio)
 	_test_weather_beds_and_variants()
 	audio.allow_spatial_without_live_output = false
 	_finish()
@@ -284,6 +285,20 @@ func _test_rail_fell(audio) -> void:
 	var placed: Array = audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] in ["destructible_steel", "drop_thud"])
 	_check("a fallen mast is heard as iron and ground, where it lies", placed.size() == 2
 		and placed.all(func(s): return s["player"].global_position.is_equal_approx(at) and s["player"].pitch_scale < 0.8), str(placed))
+	_reset_pool(audio)
+
+
+# A machine that comes off what held it is heard there, and the two ways sound different. One that dies there is
+# heard as a kill and not a second time.
+func _test_hung_machine(audio) -> void:
+	_cam.make_current()
+	var at: Vector3 = _cam.global_position + Vector3(0, 0, -8)
+	var heard := {}
+	for how in ["torn", "let_go", "killed"]:
+		_reset_pool(audio)
+		_game.ctx.events.hung_machine_ended.emit("test", how, at)
+		heard[how] = audio.spatial_slots().filter(func(s): return s["playing"] and s["player"].global_position.is_equal_approx(at)).map(func(s): return s["sound"])
+	_check("a machine torn off or let go is heard where it was, each in its own way", heard == {"torn": ["zipline_snap"], "let_go": ["anchor_clunk"], "killed": []}, str(heard))
 	_reset_pool(audio)
 
 
