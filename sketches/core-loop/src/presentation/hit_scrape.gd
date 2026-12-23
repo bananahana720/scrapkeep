@@ -25,6 +25,8 @@ const TEETH: Array[float] = [0.0, 0.5, 0.34, 0.86, 0.6, 1.0, 0.72, 0.96, 0.66, 1
 const HOT_S := 0.16
 const FADE_S := 0.18
 
+# While this says yes another mark tells the side, and two on one side are one too many.
+var gives_way := Callable()
 var _way := Vector3.ZERO
 var _weight := 0.0
 var _big := false
@@ -102,7 +104,7 @@ func step(delta: float, cam: Camera3D, ball: Vector3) -> void:
 	_at = cam.unproject_position(ball)
 	_px = _at.distance_to(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS))
 	_dir = screen_way(cam.global_basis, _way)
-	visible = _inner(EDGE) > 0.0
+	visible = _inner(EDGE) > 0.0 and not (gives_way.is_valid() and gives_way.call())
 	queue_redraw()
 
 

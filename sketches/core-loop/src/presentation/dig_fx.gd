@@ -14,6 +14,8 @@ const RUPTURE_SECONDS := 0.45
 const BURST_SECONDS := 0.85
 const GRIT_REACH := 22.0
 const GRIT_INTERVAL := 0.2
+## Whoever has to stay under a cave's roof asks the nodes in this group, see roof_at.
+const ROOF_GROUP := &"cave_roof"
 const LAMP_SHADER_PATH := "res://assets/materials/dig_mechanical/lamp_motion.gdshader"
 static var lamp_shader_path := LAMP_SHADER_PATH
 
@@ -53,7 +55,13 @@ var _cold_open_shown := false
 var _story: StageCard
 
 
+## Height of the roof over a place in the stage that is shown, INF under open sky.
+func roof_at(x: float, z: float) -> float:
+	return vault.roof_at(x, z) if vault != null and is_visible_in_tree() else INF
+
+
 func prepare(stage_root: Node3D, map: RefCounted) -> void:
+	add_to_group(ROOF_GROUP)
 	_stage_root = stage_root
 	_map = map
 	if ResourceLoader.exists(lamp_shader_path):
@@ -106,8 +114,6 @@ func bind_context(ctx, stage: int) -> void:
 			ctx.events.boss_arena_entered.connect(_dismiss_cards)
 		if ctx.events.has_signal("flow_changed"):
 			ctx.events.flow_changed.connect(_on_flow_changed)
-		if ctx.events.has_signal("rescue_completed"):
-			ctx.events.rescue_completed.connect(_on_rescue_completed)
 		ctx.terrain.stage_freed.connect(_on_stage_freed)
 	_on_stage_entered(stage, false)
 
@@ -137,8 +143,6 @@ func _on_stage_freed(stage: int) -> void:
 		_ctx.events.boss_arena_entered.disconnect(_dismiss_cards)
 	if _ctx.events.has_signal("flow_changed") and _ctx.events.flow_changed.is_connected(_on_flow_changed):
 		_ctx.events.flow_changed.disconnect(_on_flow_changed)
-	if _ctx.events.has_signal("rescue_completed") and _ctx.events.rescue_completed.is_connected(_on_rescue_completed):
-		_ctx.events.rescue_completed.disconnect(_on_rescue_completed)
 	_dismiss_cards()
 	active = false
 	set_process(false)
@@ -158,20 +162,6 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 		if not card.is_empty():
 			_cold_open_shown = true
 			_enqueue(card)
-
-
-func _on_rescue_completed(quest_id: String) -> void:
-	if not active or _map == null or not ("park" in _map):
-		return
-	var matched := false
-	for row in _map.park.get("rescue_rows", []):
-		if String(row.get("quest", "")) == quest_id:
-			matched = true
-			break
-	if not matched:
-		return
-	for beat in LoreRows.kest_rescue_banter():
-		_enqueue(beat)
 
 
 func _deactivate() -> void:
