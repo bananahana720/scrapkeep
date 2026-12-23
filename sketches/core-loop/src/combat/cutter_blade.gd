@@ -23,10 +23,10 @@ const TRAIL_STEPS := 4
 const TRAIL_ALPHA := 0.16
 const RIM_ALPHA := 0.4
 const WARM_ALPHA := 0.55
-const WIDEST := 1.2
+const WIDEST := 0.9
 const CORE_SHARE := 0.3
 const HALO_ALPHA := 0.4
-const SEAM_WIDTH := 0.34
+const SEAM_WIDTH := 0.26
 const SEAM_JUMP := 3.0
 const SPOT := 0.55
 const SPARK_LIFE := 0.34
@@ -35,6 +35,9 @@ const SPARK_FALL := 16.0
 const SPARK_WIDTH := 0.09
 # The ball with its gear on: the blade starts outside it, and nothing nearer to the lens crosses it.
 const BALL_HULL := 1.35
+# The light leaves the ball at its crown and meets the cut where the cut ends: from the axle it would hide behind the ball.
+const CROWN := Vector3.UP * 0.9
+const CROWN_GAP := 0.6
 const NEAR_STEP := 1.0
 const NEAR_REACH := 16.0
 const FAR_STEP := 6.0
@@ -91,7 +94,7 @@ static func material() -> StandardMaterial3D:
 func beam(layer: String, shape: Dictionary, together := false) -> void:
 	shapes[layer] = shape
 	var cover: Array = shape.get("cover", [])
-	_cuts.append({"from": shape["origin"], "ends": [{"to": shape["endpoint"]}], "width": shape["width"], "age": 0.0,
+	_cuts.append({"from": shape["origin"] + CROWN, "ends": [{"to": shape["endpoint"]}], "width": shape["width"], "age": 0.0,
 		"life": BEAM_LIFE, "heat": _cuts[-1]["heat"] if together and not _cuts.is_empty() else _flash()})
 	if not cover.is_empty():
 		touch(cover[0], cover[1])
@@ -102,7 +105,7 @@ func beam(layer: String, shape: Dictionary, together := false) -> void:
 # with a normal only where the world stops it.
 func sweep(layer: String, shape: Dictionary, ends: Array) -> void:
 	shapes[layer] = shape
-	_cuts.append({"from": shape["origin"], "ends": ends, "width": WIDEST, "age": 0.0, "life": SWEEP + SEAM_LIFE,
+	_cuts.append({"from": shape["origin"] + CROWN, "ends": ends, "width": WIDEST, "age": 0.0, "life": SWEEP + SEAM_LIFE,
 		"heat": _flash(), "met": 0, "step": 2.0 * float(shape["half_angle"]) / maxf(1.0, ends.size() - 1)})
 	set_process(true)
 
@@ -278,7 +281,9 @@ func _draw_sweep(cut: Dictionary) -> void:
 		# A step in depth is a corner of the world the blade never drew across.
 		if absf(from.distance_to(a["to"]) - from.distance_to(b["to"])) > SEAM_JUMP:
 			continue
-		_ribbon(_lifted(a["to"]), _lifted(b["to"]), SEAM_WIDTH if met else SEAM_WIDTH * 0.5, (1.0 if met else RIM_ALPHA) * (1.0 - cold), cold)
+		# Metal cools unevenly: some of it stays hot and wide, some is dark at once.
+		var hot := pow(1.0 - cold, 1.0 + 2.5 * absf(sin(i * 2.4)))
+		_ribbon(_lifted(a["to"]), _lifted(b["to"]), SEAM_WIDTH * (0.35 + 0.9 * hot) * (1.0 if met else 0.5), (1.0 if met else RIM_ALPHA) * hot * hot, cold)
 
 
 static func _end(ends: Array, index: float) -> Vector3:
@@ -304,7 +309,7 @@ func _blade(from: Vector3, to: Vector3, width: float, alpha: float, cold: float)
 
 func _start(from: Vector3, way: Vector3) -> float:
 	var passed: float = (ball_at.call() - from).dot(way) if ball_at.is_valid() else 0.0
-	return maxf(0.0, passed) + BALL_HULL
+	return maxf(CROWN_GAP, passed + BALL_HULL)
 
 
 # A thin sheet between two blades, only as deep as the trail behind the leading edge.
