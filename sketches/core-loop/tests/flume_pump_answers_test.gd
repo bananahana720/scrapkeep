@@ -1,4 +1,4 @@
-# smoke: solo timeout=240s fixed-fps=90 (hooks, circles and rams the pump and listens for its answers)
+# smoke: solo timeout=300s fixed-fps=90 (hooks, circles and rams the pump and listens for its answers)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -6,6 +6,13 @@ const Intent := preload("res://src/movement/intent.gd")
 const View := preload("res://src/presentation/flume_pump.gd")
 const Pump := preload("res://src/combat/warden_flume.gd")
 const T := preload("res://tests/support/t.gd")
+# So long a part that swings between lens and ball may stay solid.
+const BLINK := 0.2
+# And after this no more than a trace of a horn may be left before the ball.
+const TRACE := 0.1
+const THINS := 0.3
+# Slower than this a ball crawls.
+const ROLLS := 5.0
 var t := T.new("flume_pump_answers_test")
 var game
 var w
@@ -57,9 +64,11 @@ func _run() -> void:
 	await _steered()
 	await _steered_back()
 	await _wrong_way()
+	await _wheel_in_sight()
 	await _marks()
 	await _alone()
 	await _glass()
+	await _under_the_horns()
 	game.free()
 	await physics_frame
 	quit(t.verdict())
@@ -76,6 +85,15 @@ func _shut() -> void:
 	driver.swing.lift = 0.0
 
 
+func _dot_on_wheel(case: String) -> void:
+	for i in 8:
+		var to: Vector3 = game.camera.aim_origin().direction_to(driver.grip_point())
+		game.camera.pitch += asin(to.y) - asin(game.camera.aim_forward().y)
+		await _frames(1)
+	var off: float = game.camera.aim_forward().angle_to(driver.grip_point() - game.camera.aim_origin())
+	t.check(case + ": the dot is on it", rad_to_deg(off) < 1.0, "%.1f degrees" % rad_to_deg(off))
+
+
 # Whoever looks at the wheel hooks the wheel, also past a small machine on the floor in front of it: with the view as it
 # rides along, the dot on the floor between the two, and with the dot on the wheel itself.
 func _small_machine() -> void:
@@ -90,12 +108,7 @@ func _small_machine() -> void:
 		var small = game.ctx.spawner.spawn_enemy("chaser", _at(2.0, 17.0))
 		await _frames(12)
 		if on_wheel:
-			for i in 8:
-				var to: Vector3 = game.camera.aim_origin().direction_to(driver.grip_point())
-				game.camera.pitch += asin(to.y) - asin(game.camera.aim_forward().y)
-				await _frames(1)
-			var off: float = game.camera.aim_forward().angle_to(driver.grip_point() - game.camera.aim_origin())
-			t.check(case + ": the dot is on it", rad_to_deg(off) < 1.0, "%.1f degrees" % rad_to_deg(off))
+			await _dot_on_wheel(case)
 		t.check(case + ": a small machine stands before the wheel", is_instance_valid(small) and small.is_in_group("enemy"))
 		t.eq(case + ": the aim is the wheel", p.kit.aim.get("body"), w)
 		p.source.hold = {"harpoon_held": true}
@@ -137,32 +150,40 @@ func _skirt() -> void:
 			t.check("%.1f m aside the ball slides on" % aside, least > 19.0 * aside / 9.15 * 0.85, "%.1f m/s" % least)
 
 
-# On the shortest line the ball goes round the skirt and keeps its speed.
+# On the shortest line the ball goes round the skirt and keeps its speed. Where the wheel hangs far off when the hook takes
+# it, the line first has to come round, and the ball still never crawls.
 func _shortest_line() -> void:
-	var p = game.player
 	for spin: float in [-1.0, 1.0]:
-		await _shut()
-		p.reset_to(_at(2.0, 14.0), Vector3.RIGHT.rotated(Vector3.UP, 2.0 - spin * PI * 0.5) * 20.0)
-		await _frames(2)
-		p.grapple_to(driver.grip_point(), Vector3.UP, w)
-		p.source.hold = {"harpoon_held": true}
-		view.heard.clear()
-		var near := INF
-		var short := INF
-		var least := INF
-		for tick in Engine.physics_ticks_per_second * 4:
-			driver.swing.lift = 0.0
-			await _frames(1)
-			var off: Vector3 = p.shown_position() - driver.pressure.origin
-			near = minf(near, Vector2(off.x, off.z).length())
-			short = minf(short, p.shown_position().distance_to(driver.grip_point()))
-			least = minf(least, p.planar_velocity().length())
-		t.check("way %+.0f: the line gets as short as it can" % spin, short < 7.0, "%.2f m" % short)
-		t.eq("way %+.0f: no blow against the skirt" % spin, view.heard.count("thud"), 0)
-		t.check("way %+.0f: the ball keeps going round" % spin, least > 12.0, "least %.1f m/s, nearest %.2f m" % [least, near])
-		p.source.hold = {}
-		p.release_grapple()
-		await _frames(3)
+		for apart: float in [0.0, 90.0, 180.0, -90.0]:
+			await _round_the_skirt(spin, apart)
+
+
+func _round_the_skirt(spin: float, apart: float) -> void:
+	var p = game.player
+	var case := "way %+.0f, wheel %.0f degrees off" % [spin, apart]
+	await _shut()
+	p.reset_to(_at(2.0, 14.0), Vector3.RIGHT.rotated(Vector3.UP, 2.0 - spin * PI * 0.5) * 20.0)
+	driver.arm_yaw = 2.0 + deg_to_rad(apart)
+	await _frames(2)
+	p.grapple_to(driver.grip_point(), Vector3.UP, w)
+	p.source.hold = {"harpoon_held": true}
+	view.heard.clear()
+	var near := INF
+	var short := INF
+	var least := INF
+	for tick in Engine.physics_ticks_per_second * 4:
+		driver.swing.lift = 0.0
+		await _frames(1)
+		var off: Vector3 = p.shown_position() - driver.pressure.origin
+		near = minf(near, Vector2(off.x, off.z).length())
+		short = minf(short, p.shown_position().distance_to(driver.grip_point()))
+		least = minf(least, p.planar_velocity().length())
+	t.check(case + ": the line gets as short as it can", short < 7.0, "%.2f m" % short)
+	t.eq(case + ": no blow against the skirt", view.heard.count("thud"), 0)
+	t.check(case + ": the ball keeps going round", least > (12.0 if apart == 0.0 else ROLLS), "least %.1f m/s, nearest %.2f m" % [least, near])
+	p.source.hold = {}
+	p.release_grapple()
+	await _frames(3)
 
 
 # A slow ball goes round the way its player steers, also where the wheel alone would run the other way.
@@ -247,8 +268,8 @@ func _steered_back() -> void:
 	driver.swing.return_left = 0.0
 
 
-# Nobody has to steer: thrown straight at the pump, the line takes the ball round and winds the cap open. Half a turn takes
-# a slow ball from far out a good four seconds.
+# Nobody has to steer: thrown straight at the pump, the line takes the ball round and winds the cap open. Three quarters of a
+# turn take a slow ball from far out a good six seconds.
 func _head_on() -> void:
 	var p = game.player
 	for far: float in [16.0, 28.0]:
@@ -271,7 +292,7 @@ func _head_on() -> void:
 					ready = float(tick) / Engine.physics_ticks_per_second
 					break
 			var case := "%.0f m out at %.0f m/s" % [far, speed]
-			t.check(case + ": the cap opens", ready > 0.0 and ready < 5.0, "%.2f s" % ready)
+			t.check(case + ": the cap opens", ready > 0.0 and ready < 7.5, "%.2f s" % ready)
 			t.check(case + ": the ball never hangs still", slow <= roundi(Engine.physics_ticks_per_second * 0.3), "%d ticks" % slow)
 			t.check(case + ": nor does the wheel whirl it", most < 45.0, "%.1f m/s" % most)
 			p.source.hold = {}
@@ -355,15 +376,81 @@ func _alone() -> void:
 
 # The white mark stands on the wheel or on the open mouth, and otherwise nowhere.
 func _marks() -> void:
+	for case: String in ["the wheel swings away", "the wheel is back", "last round, too close", "last round, on the bank"]:
+		var holds: bool = case in ["the wheel is back", "last round, on the bank"]
+		driver.swing.phase = 3 if case.begins_with("last") else 2
+		for on_wheel: bool in [false, true]:
+			driver.swing.return_left = 2.0 if case == "the wheel swings away" else 0.0
+			await _throw_at_wheel(case + (", dot on it" if on_wheel else ""), 18.0 if case.ends_with("close") else 27.0, holds, on_wheel)
 	driver.swing.phase = 2
-	driver.swing.return_left = 2.0
-	w.set_harpoon_anchor(false)
-	t.eq("no mark while there is nothing to do", driver.plate_targets(w), [])
-	w.set_harpoon_anchor(true)
-	driver.swing.return_left = 0.0
 	w.apply_posture_hit({"gain": 100.0, "lift": true})
 	t.eq("on the open mouth", driver.plate_targets(w), [{"at": driver.core_point(), "what": "core"}])
 	await _shut()
+
+
+# While the ball hangs on the wheel and the player looks along the ride, the wheel stays in the picture. It is dark while a
+# mouth stands open and yellow again as soon as that has shut.
+func _wheel_in_sight() -> void:
+	var p = game.player
+	var ring := view.find_child("Handle", true, false) as MeshInstance3D
+	driver.swing.phase = 1
+	driver.swing.turn = 0.0
+	driver.swing.return_left = 0.0
+	for speed: float in [12.0, 20.0, 30.0]:
+		await _shut()
+		var way := Vector3.RIGHT.rotated(Vector3.UP, 2.0 + PI * 0.5)
+		p.reset_to(_at(2.0, 20.0), way * speed)
+		game.camera.snap(way)
+		await _frames(2)
+		p.grapple_to(driver.grip_point(), Vector3.UP, w)
+		p.source.hold = {"harpoon_held": true, "move": Vector2(0, 1)}
+		var most := 0.0
+		var solid := 0
+		var ticks := 0
+		for tick in Engine.physics_ticks_per_second * 4:
+			await _frames(1)
+			var v: Vector3 = p.planar_velocity()
+			var pump: Vector3 = (driver.pressure.origin - p.shown_position()).slide(Vector3.UP).normalized()
+			game.camera.snap(v.normalized().slerp(pump, 0.2) if v.length() > 3.0 else pump)
+			if driver.swing.ready() or not p.kit.hooked:
+				break
+			ticks += 1
+			most = maxf(most, view.glass(ring))
+			solid += int(view.glass(ring) == 0.0)
+		t.check("on the line at %.0f m/s the wheel stays to be seen" % speed, ticks > 60 and most <= View.GLASS and solid > ticks * 0.8,
+				"solid %d of %d ticks, at most %.2f glass" % [solid, ticks, most])
+		p.source.hold = {}
+		p.release_grapple()
+		await _frames(3)
+	await _shut()
+	w.apply_posture_hit({"gain": 100.0, "lift": true})
+	await _frames(3)
+	t.check("the wheel is dark while a mouth is open", ring.material_override != null)
+	await _shut()
+	await _frames(2)
+	t.eq("and yellow once it is shut", ring.material_override, null)
+
+
+# Where a line would not hold, nothing invites one: no mark, no aim, a dark wheel. Where the mark is, the line stays on.
+func _throw_at_wheel(case: String, far: float, holds: bool, on_wheel: bool) -> void:
+	var p = game.player
+	await _shut()
+	p.reset_to(_at(2.0, far))
+	game.camera.snap(((driver.pressure.origin - _at(2.0, far)) * Vector3(1, 0, 1)).normalized())
+	await _frames(12)
+	if on_wheel:
+		await _dot_on_wheel(case)
+	var ring := view.find_child("Handle", true, false) as MeshInstance3D
+	t.eq(case + ": a mark", driver.plate_targets(w).size(), int(holds))
+	t.eq(case + ": the aim is the wheel", p.kit.aim.get("body") == w, holds)
+	t.eq(case + ": the wheel is dark", ring.material_override != null, not holds)
+	p.source.hold = {"harpoon_held": true}
+	p.source.press = {"harpoon_pressed": true}
+	await _frames(20)
+	t.eq(case + ": the line holds", p.kit.hooked and p.kit.anchor_body == w, holds)
+	p.source.hold = {}
+	p.release_grapple()
+	await _frames(3)
 
 
 # Nothing of the pump vanishes. What hides the ball turns to glass, and back.
@@ -395,13 +482,27 @@ func _glass() -> void:
 	driver.clock += 1.0
 	view.pose(w, driver)
 	t.check("a horn round the lens is almost gone", view.glass(horn) > 0.9, "%.2f" % view.glass(horn))
+	# With the ball and the lens both right at the skirt, the skirt does not fill the picture.
+	var here := _at(2.0, 9.4)
+	game.player.reset_to(here)
+	await _frames(2)
+	game.camera.cam.global_position = _at(4.1, 9.4) + Vector3.UP
+	driver.clock += 1.0
+	view.pose(w, driver)
+	t.check("the skirt right before the lens is almost gone", view.glass(bell) > 0.9, "%.2f" % view.glass(bell))
 	# On the edge of the skirt the picture stays calm: the ball in and out of sight ten times a second changes nothing.
+	game.player.reset_to(_at(2.0, 12.0))
+	await _frames(2)
+	game.camera.cam.global_position = _at(2.0, 25.0) + Vector3.UP * 3.0
+	for i in 2:
+		driver.clock += 1.0
+		view.pose(w, driver)
+	t.eq("the skirt is solid again", view.glass(bell), 0.0)
 	var turns := 0
 	var was := view.glass(bell)
 	var rising := true
 	for look in 40:
-		var here := _at(2.0, -12.0 if look % 2 == 0 else 12.0)
-		game.player.reset_to(here)
+		game.player.reset_to(_at(2.0, -12.0 if look % 2 == 0 else 12.0))
 		await _frames(2)
 		driver.clock += 0.05
 		view.pose(w, driver)
@@ -411,3 +512,61 @@ func _glass() -> void:
 			rising = not rising
 		was = now
 	t.eq("glass does not flicker", turns, 0)
+
+
+# The horns hang in the way of a ball that goes round where they stand. They may cross it, but only for a blink does more
+# than half of what lies between lens and ball stay solid. Everything of one horn thins out together.
+func _under_the_horns() -> void:
+	var p = game.player
+	var hz := Engine.physics_ticks_per_second
+	var parts: Array = view.find_children("*", "MeshInstance3D", true, false).filter(func(part: MeshInstance3D) -> bool: return part.mesh != null)
+	var shapes := {}
+	for speed: float in [15.0, 22.0]:
+		for spin: float in [1.0, -1.0]:
+			for share: float in [0.0, 0.35]:
+				await _shut()
+				p.reset_to(_at(0.4, 24.0), Vector3.UP.cross(Vector3.RIGHT.rotated(Vector3.UP, 0.4)) * spin * speed)
+				p.source.hold = {"move": Vector2(0, 1)}
+				var covered := 0
+				var longest := 0
+				var crossed := 0
+				var thick := 0
+				var thickest := 0
+				var worst := ""
+				for tick in hz * 5:
+					var ball: Vector3 = p.shown_position()
+					var out: Vector3 = (ball - driver.pressure.origin).slide(Vector3.UP).normalized()
+					var way: Vector3 = (Vector3.UP.cross(out) * spin + out * clampf(24.0 - (ball - driver.pressure.origin).slide(Vector3.UP).length(), -4.0, 4.0) * 0.1).normalized()
+					game.camera.snap(way.slerp(-out, share))
+					await _frames(1)
+					driver.pressure.warning = 0.0
+					ball = p.shown_position()
+					var lens: Vector3 = game.camera.cam.global_position
+					var solid := 0.0
+					var by := ""
+					var horn := 0.0
+					for part: MeshInstance3D in parts:
+						if not part.is_visible_in_tree():
+							continue
+						var into := part.global_transform.affine_inverse()
+						if not part.get_aabb().intersects_segment(into * lens, into * ball):
+							continue
+						if not shapes.has(part):
+							shapes[part] = part.mesh.generate_triangle_mesh()
+						if shapes[part] != null and not shapes[part].intersect_segment(into * lens, into * ball).is_empty():
+							if String(view.get_path_to(part)).contains("Horn"):
+								horn = maxf(horn, 1.0 - view.glass(part))
+							if 1.0 - view.glass(part) > solid:
+								solid = 1.0 - view.glass(part)
+								by = part.name
+					crossed += int(solid > 0.0)
+					thick = thick + 1 if horn > TRACE else 0
+					thickest = maxi(thickest, thick)
+					covered = covered + 1 if solid > 0.5 else 0
+					if covered > longest:
+						longest = covered
+						worst = by
+				var case := "%.0f m/s round %+.0f, looking %.0f %% at the pump" % [speed, spin, share * 100.0]
+				t.check(case + ": a horn hides the ball for a blink at most", longest <= roundi(BLINK * hz), "%.2f s, last %s, something before it for %.2f s" % [float(longest) / hz, worst, float(crossed) / hz])
+				t.check(case + ": then only a trace of the horn is left", thickest <= roundi(THINS * hz), "%.2f s" % (float(thickest) / hz))
+				p.source.hold = {}

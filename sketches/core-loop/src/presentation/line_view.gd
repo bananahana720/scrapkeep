@@ -170,6 +170,7 @@ func setup(player_ref, camera_ref: Camera3D, events_ref, live_chords: Array = []
 	_cable_material = _wound_steel()
 	_fuse_material = _material()
 	_fuse_material.vertex_color_use_as_albedo = true
+	_fuse_material.vertex_color_is_srgb = true
 	_jacket = _cable_material.albedo_texture
 	cable = _node("Cable", _cable_material)
 	cable.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -994,7 +995,8 @@ func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, 
 		var width := radius
 		if heat >= 0.0:
 			var front := heat - (1.0 - float(index) / (points.size() - 1))
-			var hot := EventKinds.role_color("hazard") if front > 0.06 else EventKinds.role_color("amber").lightened(0.65)
+			# Winding is the right thing to do, so the line turns yellow, and white in the last moment. Red stays for danger.
+			var hot := EventKinds.role_color("amber").lightened(0.92 if front <= 0.06 else 0.7 * smoothstep(0.8, 1.0, heat))
 			mesh.surface_set_color(hot if front >= 0.0 else EventKinds.role_color("live").lightened(TAUT_LIGHTEN))
 			if absf(front) < 0.055:
 				width *= 1.8

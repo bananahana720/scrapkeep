@@ -7,18 +7,26 @@ const Driver := preload("res://src/combat/warden_flume.gd")
 const Booms := preload("res://src/combat/flume_booms.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const Palette := preload("res://src/core/palette.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 # A part that stands between the camera and the ball lets it shine through. No part of the pump ever goes. The dither is
 # on all the time and only its distances change, so nothing has to be compiled in the middle of the fight.
 const GLASS := 0.66
 # A horn that swings through the camera is dark inside, and as glass it would still darken half the picture. All of it
-# thins out almost wholly while the lens is in it.
+# thins out almost wholly while the lens is in it. So does any part this near before the lens: it fills the picture.
 const THIN := 0.94
+const NEAR_LENS := 3.0
+const NEAR_LENS_LEFT := 4.0
+# The wheel holds the line, so it stays in the picture until the lens is as good as in it.
+const NEAR_WHEEL := 1.0
+const NEAR_WHEEL_LEFT := 1.5
 const HORN_ROOM := AABB(Vector3(-2.3, -3.6, -3.6), Vector3(7.0, 8.7, 7.2))
 const DITHER_SPAN := 1000.0
 const GLASS_RATE := 5.0
-# So long the ball must be in plain sight before the glass turns solid again.
+# So long the ball must be in plain sight before the glass turns solid again, and the lens away from a part before that part
+# is more than a shadow again.
 const STAYS := 0.3
 # Around the ball's middle: this much of it must be free to see.
 const PEEK := 0.75
@@ -27,9 +35,14 @@ const SIZE := Driver.SIZE
 const SEATED := 0.65
 const ARM_ABOVE_LIP := 5.85
 const BOOM_HEIGHT := 8.7
-# How far a cap swings up while it is wound, and how much further once it is open. A blow makes it rattle.
-const WOUND := deg_to_rad(38.0)
-const FLUNG := deg_to_rad(80.0)
+# How far a cap swings up while it is wound, and how much further once it is open. A blow makes it rattle. Seen from the
+# front, the gap below it is a third of the mouth after the first quarter of the way, and grows evenly from there. Behind
+# the gap the mouth is black until the cap flies open.
+const WOUND := deg_to_rad(75.0)
+const GAPES := 0.6
+const MOUTH := Vector3(-0.95, 0.0, 0.0)
+const MOUTH_RADIUS := 2.65
+const FLUNG := deg_to_rad(45.0)
 const RATTLE := deg_to_rad(13.0)
 const RATTLE_TIME := 0.7
 const ARM_REACH := 5.4
@@ -67,6 +80,7 @@ var _frame := Node3D.new()
 var _booms: Array[Node3D] = []
 var _horns: Array[Node3D] = []
 var _caps: Array[Node3D] = []
+var _dark: Array[MeshInstance3D] = []
 var _handle := Node3D.new()
 var _arm := Node3D.new()
 var _extension: Node3D
@@ -98,8 +112,9 @@ var _flood := Flood.new()
 var _ring: MeshInstance3D
 var _veils: Dictionary[MeshInstance3D, Array] = {}
 var _glass: Dictionary[MeshInstance3D, float] = {}
+var _horn_of: Dictionary[MeshInstance3D, int] = {}
 var _clear_for: Dictionary[MeshInstance3D, float] = {}
-var _wanted: Dictionary[MeshInstance3D, float] = {}
+var _far_for: Dictionary[MeshInstance3D, float] = {}
 var _note := 0
 var _note_at := 0.0
 var _ended := false
@@ -186,6 +201,10 @@ func _tower() -> void:
 		_set_glass(throat, 0.0)
 		_throats.append(throat)
 		_caps.append(_horns[i].find_child("Cap", true, false))
+		_dark.append(_darkness(_horns[i]))
+		for part in _veils:
+			if _horns[i].is_ancestor_of(part):
+				_horn_of[part] = i
 	var arm := _mount(_arm, ARM)
 	_extension = arm.find_child("ArmExt", true, false)
 	_hanger = arm.find_child("Hanger", true, false)
@@ -208,6 +227,25 @@ func _tower() -> void:
 	_rig.add_child(_steam)
 	_jet = Anchor.make("flume_lid")
 	add_child(_jet)
+
+
+func _darkness(horn: Node3D) -> MeshInstance3D:
+	var disc := CylinderMesh.new()
+	disc.top_radius = MOUTH_RADIUS
+	disc.bottom_radius = MOUTH_RADIUS
+	disc.height = 0.02
+	disc.radial_segments = 32
+	disc.rings = 0
+	disc.material = _paint("1c1613")
+	var dark := MeshInstance3D.new()
+	dark.name = "Darkness"
+	dark.mesh = disc
+	dark.position = MOUTH
+	dark.rotation.z = PI * 0.5
+	dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	horn.add_child(dark)
+	_veil(dark)
+	return dark
 
 
 func build(w) -> void:
@@ -256,8 +294,10 @@ func pose(w, driver) -> void:
 		var lit := n < _heat * 10
 		_lenses[i].material_override = (_hot if n >= 5 else _grip) if lit else _iron
 	_cap.material_override = _hot if swing.ready() else null
-	# The wheel goes dark while it is swung the way that winds nothing.
-	_ring.material_override = _hot if swing.ready() else (_iron if swing.jammed or _kick < KICK_TIME else null)
+	# The wheel goes dark while it is swung the way that winds nothing, while no hook can take it, and while a mouth stands
+	# open: then the mouth is the place to go.
+	var dead: bool = swing.jammed or _kick < KICK_TIME or not w.harpoon_anchor or w.staggered()
+	_ring.material_override = _hot if swing.ready() else (_iron if dead else null)
 	_ring_in(driver)
 	_pose_mark(w, pressure)
 	_flood.pose(pressure, driver.clock)
@@ -294,7 +334,8 @@ func _pose_booms(booms, dt: float) -> void:
 		_horns[i].rotation = Vector3(0.0, booms.mouth_yaw(i) + PI, -TIPPED * booms.tip)
 		_rattle[i] = maxf(0.0, _rattle[i] - dt / RATTLE_TIME)
 		var shake := absf(sin(_rattle[i] * 22.0)) * _rattle[i] * RATTLE
-		_caps[i].rotation.z = -(_lift * WOUND + _open * FLUNG if i == booms.live else 0.0) - shake
+		_caps[i].rotation.z = -(acos(1.0 - pow(_lift, GAPES) * (1.0 - cos(WOUND))) + _open * FLUNG if i == booms.live else 0.0) - shake
+		_dark[i].visible = not (open and i == booms.live)
 	var before: Vector3 = (Vector3.RIGHT * cos(TIPPED * booms.tip) + Vector3.UP * sin(TIPPED * booms.tip)).rotated(Vector3.UP, booms.mouth_yaw(booms.live))
 	var mouth: Vector3 = booms.mouth()
 	_jet.visible = open
@@ -326,21 +367,32 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 	var points: Array[Vector3] = [ball]
 	for way in [camera.global_basis.x, -camera.global_basis.x, camera.global_basis.y]:
 		points.append(ball + way * PEEK)
-	var swallowed := _horns.filter(func(horn: Node3D) -> bool: return HORN_ROOM.has_point(horn.to_local(lens)))
+	var with_shadow: Array[Vector3] = points + ([ball + Vector3.DOWN * Tuning.RADIUS] as Array[Vector3])
+	var wanted: Dictionary[MeshInstance3D, float] = {}
+	var wholes: Array[float] = []
+	for horn in _horns:
+		wholes.append(THIN if HORN_ROOM.has_point(horn.to_local(lens)) else 0.0)
 	for part in _veils:
-		var want := GLASS if _covers(part, lens, points, _glass[part] > 0.0) else 0.0
-		if swallowed.any(func(horn: Node3D) -> bool: return horn.is_ancestor_of(part)):
-			want = THIN
+		var index: int = _horn_of.get(part, -1)
+		wanted[part] = _wanted_glass(part, lens, points if index < 0 else with_shadow)
+		if index >= 0 and wanted[part] > 0.0:
+			wholes[index] = THIN
+	for part in _veils:
+		# A horn is a shell of many layers and rushes past. Before the ball or its shadow all of it goes at once, and only a
+		# trace of it stays.
+		var want: float = wholes[_horn_of[part]] if _horn_of.has(part) else wanted[part]
 		_clear_for[part] = 0.0 if want > 0.0 else _clear_for.get(part, STAYS) + dt
-		if want == 0.0 and _clear_for[part] < STAYS:
-			want = _wanted[part]
-		_wanted[part] = want
+		_far_for[part] = 0.0 if want == THIN else _far_for.get(part, STAYS) + dt
+		if _far_for[part] < STAYS:
+			want = THIN
+		elif _clear_for[part] < STAYS:
+			want = GLASS
 		_set_glass(part, move_toward(_glass[part], want, GLASS_RATE * dt))
 
 
 # How much of a part is see-through now.
 func glass(part: MeshInstance3D) -> float:
-	return _glass[part]
+	return _glass.get(part, 0.0)
 
 
 func _veil(piece: MeshInstance3D) -> void:
@@ -364,19 +416,30 @@ func _set_glass(piece: MeshInstance3D, amount: float) -> void:
 		paint.distance_fade_max_distance = DITHER_SPAN * amount
 
 
-# Whether a part hides the middle of the ball, or two sides of it. A part that is glass already stays so for one side.
-func _covers(part: MeshInstance3D, lens: Vector3, points: Array[Vector3], already: bool) -> bool:
+# How much of a part must turn to glass: none unless it hides the middle of the ball, or two sides of it. A part that is
+# glass already stays so for one side.
+func _wanted_glass(part: MeshInstance3D, lens: Vector3, points: Array[Vector3]) -> float:
 	if not part.is_visible_in_tree():
-		return false
+		return 0.0
 	var into := part.global_transform.affine_inverse()
 	var from := into * lens
 	var bounds := part.get_aabb()
 	var hidden := 0
+	var nearest := INF
 	for i in points.size():
 		var to := into * points[i]
-		if bounds.intersects_segment(from, to) and not _shape(part).intersect_segment(from, to).is_empty():
+		if not bounds.intersects_segment(from, to):
+			continue
+		var hit := _shape(part).intersect_segment(from, to)
+		if not hit.is_empty():
 			hidden += 2 if i == 0 else 1
-	return hidden >= (1 if already else 2)
+			nearest = minf(nearest, lens.distance_to(part.global_transform * (hit.position as Vector3)))
+	if hidden < (1 if _glass[part] > 0.0 or _horn_of.has(part) else 2):
+		return 0.0
+	var thin := _glass[part] > GLASS
+	if _handle.is_ancestor_of(part):
+		return THIN if nearest < (NEAR_WHEEL_LEFT if thin else NEAR_WHEEL) else GLASS
+	return THIN if nearest < (NEAR_LENS_LEFT if thin else NEAR_LENS) else GLASS
 
 
 func _shape(part: MeshInstance3D) -> TriangleMesh:
@@ -417,15 +480,26 @@ func cue(event: String, driver) -> void:
 				FxLibrary.burst(self, "brass_spark", hinge, 16)
 				FxLibrary.burst(self, "steam_puff", hinge, 5)
 		"thud":
-			var from: Vector3 = _ball.shown_position() - global_position
-			_rattle[driver.booms.nearest(from)] = 1.0
-			_play("destructible_timber", _ball.shown_position(), 0.55, 5.0)
-			_play("warden_gate_clunk", _throats[driver.booms.nearest(from)].global_position, 1.35, 6.0)
-			FxLibrary.burst(self, "slam_dust", global_position + from.limit_length(8.2), 16)
+			_dull(driver, global_position + (_ball.shown_position() - global_position).limit_length(8.2))
+		"nudge": _dull(driver, _ball.shown_position())
+		"ram":
+			var bent: Vector3 = _throats[driver.booms.live].global_position
+			_rattle[driver.booms.live] = 1.0
+			_play("warden_gate_clunk", bent, 1.0, 9.0)
+			FxLibrary.burst(self, "brass_spark", bent + Vector3.UP * 1.5, 16)
+			FxLibrary.burst(self, "steam_puff", bent, 8)
 		"rise": _play("sluice_gush_roar", global_position + Vector3(-26, 1, -22), 0.8)
 		"ride": _play("sluice_gush_roar", _steam.global_position)
 		"chunk", "win": _play("destructible_timber", _lid.global_position)
-		"ram", "offer": _play("warden_gate_clunk", _lid.global_position)
+		"offer": _play("warden_gate_clunk", _lid.global_position)
+
+
+# The answer to a blow that does nothing: grey dust, a low clang, and the nearest horn hardly stirs.
+func _dull(driver, at: Vector3) -> void:
+	_rattle[driver.booms.nearest(_ball.shown_position() - global_position)] = 0.2
+	_play("destructible_timber", at, 0.55, 5.0)
+	_play("warden_gate_clunk", at, 0.5, 3.0)
+	FxLibrary.burst(self, "slam_dust", at, 16, Palette.SLATE)
 
 
 func dress_gate(gate) -> void:
