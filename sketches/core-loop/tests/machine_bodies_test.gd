@@ -10,6 +10,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
 const T := preload("res://tests/support/t.gd")
 
 const NEAR_TRIANGLES := 10000
@@ -95,6 +96,7 @@ func _until_windup(enemy, ticks: int) -> bool:
 func _run() -> void:
 	# Without this nothing plays headless, and every machine would stand at rest.
 	EnemyClips.headless = true
+	_lamp_and_paint_apart()
 	await _boot()
 	for kind: String in MachineBody.BUILT:
 		await _stands(kind)
@@ -114,6 +116,21 @@ func _run() -> void:
 	for kind: String in MachineBody.BUILT:
 		await _same_fight(kind)
 	quit(_t.verdict())
+
+
+# Paint and lamp are two materials of one mesh, and the engine hands both the same row of values. If two of
+# them share a place, a hit writes into the lamp and it burns red with nobody about to strike.
+func _lamp_and_paint_apart() -> void:
+	var places := {}
+	var shared := []
+	var numbered := RegEx.create_from_string("instance uniform \\w+ (\\w+)([^;]*);")
+	for shader: Shader in [WornPaint.SHADER, WornPaint.LAMP]:
+		for found in numbered.search_all(shader.code):
+			var place := found.get_string(2).get_slice("instance_index(", 1).to_int() if found.get_string(2).contains("instance_index(") else -1
+			if place < 0 or places.has(place):
+				shared.append(found.get_string(1))
+			places[place] = true
+	_t.check("the lamp and the paint of a machine keep their values apart", places.size() >= 4 and shared.is_empty(), str(shared))
 
 
 func _stands(kind: String) -> void:
