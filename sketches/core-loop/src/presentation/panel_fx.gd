@@ -44,7 +44,7 @@ var _row_left: Array = []
 var _waiting: Array = []
 
 
-func setup(ctx_ref, audio_ref) -> void:
+func setup(ctx_ref, audio_ref, vfx_ref = null) -> void:
 	ctx = ctx_ref
 	audio = audio_ref
 	name = "PanelFx"
@@ -54,6 +54,8 @@ func setup(ctx_ref, audio_ref) -> void:
 	var vanes := ActiveFx.new()
 	add_child(vanes)
 	vanes.setup(ctx)
+	if vfx_ref != null:
+		vanes.landed.connect(vfx_ref.landing_ring)
 
 
 func _on_run_started(_class_id: String) -> void:

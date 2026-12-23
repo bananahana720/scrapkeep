@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { renderAsked, stillAsked, unknownConstants } from "./asked-names.mjs";
+import { askedByMerge, renderAsked, stillAsked, unknownConstants } from "./asked-names.mjs";
 
 const SKETCH = "sketches/core-loop";
 
@@ -28,7 +28,7 @@ function repo(files, run) {
     git("init", "-q");
     write(files);
     git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "first");
-    return run({ root, write, asked: () => stillAsked(root) });
+    return run({ root, write, git, asked: () => stillAsked(root) });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -72,6 +72,25 @@ test("a name that is only moved or still kept by someone is not reported", () =>
         "src/cycle.gd": "const OTHER := 2\n",
       });
       assert.deepEqual(asked(), []);
+    },
+  );
+});
+
+test("a test that goes away takes its names only from the scripts that load it", () => {
+  repo(
+    {
+      "tests/old_test.gd": "const T := 3\n",
+      "tools/probe.gd": "func run(relay):\n\tprint(relay.rule.T)\n",
+      "tools/reuse.gd":
+        'const Old = preload("res://tests/old_test.gd")\nfunc run():\n\tprint(Old.T)\n',
+    },
+    ({ root, asked }) => {
+      rmSync(path.join(root, SKETCH, "tests/old_test.gd"));
+      spawnSync("git", ["add", "-A"], { cwd: root });
+      assert.deepEqual(
+        asked().map(({ file }) => path.basename(file)),
+        ["reuse.gd"],
+      );
     },
   );
 });
@@ -123,5 +142,70 @@ test("a constant no script declares is found behind a variable, but a dictionary
       "tests/a_test.gd:2 asks for sheet.SHEET_SECONDS",
       "tests/a_test.gd:3 asks for camp_hub.GROUND_R",
     ],
+  );
+});
+
+// quirk: commits one change on each side and merges them without committing, as the hook sees it.
+function merged(files, mine, theirs, byHand, run) {
+  repo(files, ({ root, write, git }) => {
+    const commit = (message) =>
+      git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", message);
+    git("checkout", "-qb", "trunk");
+    write(theirs);
+    commit("theirs");
+    git("checkout", "-q", "-");
+    write(mine);
+    commit("mine");
+    git(
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@t",
+      "merge",
+      "-q",
+      "--no-ff",
+      "--no-commit",
+      "trunk",
+    );
+    write(byHand);
+    return run({
+      found: askedByMerge(root).map(({ name, file }) => `${name} ${path.basename(file)}`),
+      ordinary: stillAsked(root).map(({ name, file }) => `${name} ${path.basename(file)}`),
+    });
+  });
+}
+
+const GAUGE = "const Gauge := 1\nconst KEPT := 2\n";
+
+test("a merge that brings a removal to a new use of the name warns", () => {
+  merged(
+    { "src/a.gd": GAUGE },
+    { "tools/new_use.gd": "func run(a):\n\tprint(a.Gauge)\n" },
+    { "src/a.gd": "const KEPT := 2\n" },
+    {},
+    ({ found }) => assert.deepEqual(found, ["Gauge new_use.gd"]),
+  );
+});
+
+test("a merge is silent about what came in with the other side", () => {
+  merged(
+    { "src/a.gd": GAUGE, "tools/probe.gd": "func run(rule):\n\tprint(rule.Gauge)\n" },
+    { "src/other.gd": "const MINE := 1\n" },
+    { "src/a.gd": "const KEPT := 2\n" },
+    {},
+    ({ found, ordinary }) => {
+      assert.deepEqual(found, []);
+      assert.deepEqual(ordinary, ["Gauge probe.gd"]);
+    },
+  );
+});
+
+test("a merge that loses a name by hand warns", () => {
+  merged(
+    { "src/a.gd": GAUGE, "tools/probe.gd": "func run(a):\n\tprint(a.Gauge)\n" },
+    { "src/mine.gd": "const MINE := 1\n" },
+    { "src/theirs.gd": "const THEIRS := 1\n" },
+    { "src/a.gd": "const KEPT := 2\n" },
+    ({ found }) => assert.deepEqual(found, ["Gauge probe.gd"]),
   );
 });
