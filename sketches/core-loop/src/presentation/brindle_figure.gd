@@ -92,10 +92,10 @@ func wear(hooked: bool) -> void:
 		mat.set_shader_parameter("burnt", 0.0 if hooked else SINGED)
 
 
-# Before he has anything to sell: a whole coat and empty paws.
-func empty_handed() -> void:
-	wear(true)
-	for thing in ["TicketRoll", "Tickets", "Slip"]:
+# Where he has nothing to sell: his coat and empty paws.
+func empty_handed(hooked := true) -> void:
+	wear(hooked)
+	for thing in ["TicketRoll", "Tickets", "Slip", "Bill", "BillRoll", "Pen"]:
 		_things[thing].hide()
 
 
