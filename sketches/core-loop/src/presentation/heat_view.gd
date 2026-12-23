@@ -2,17 +2,24 @@ extends Node3D
 # What heat looks like: the fires, water, wax and lamps of one HeatWorks, and the glow on the ball that has been in them.
 
 const HeatWorks := preload("res://src/world/heat_works.gd")
+const BallLamp := preload("res://src/presentation/ball_lamp.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FiredClay := preload("res://src/world/fired_clay.gd")
 
 const GREY := Color(0.42, 0.42, 0.44)
 const FIRE := Color(1.0, 0.52, 0.16)
-const BLUE := Color(0.25, 0.5, 1.0)
+const BLUE := Color(0.03, 0.14, 1.0)
 const GLAZE := Color(0.45, 0.72, 0.62, 0.55)
 const WATER := Color(0.35, 0.55, 0.8, 0.85)
 const WAX := Color(0.78, 0.66, 0.40)
 const CLAY := Color(0.95, 0.68, 0.52)
 const SOOT := Color(0.03, 0.028, 0.03)
 const TRAIL_S := 0.67
+const STEAM_THIN_M := Vector2(6.0, 26.0)
+const FLAME_MPS := 6.0
+const EYE_REST := 0.12
+const EYE_BARS := 7
+const EYE_DEPTH := Color(0.10, 0.22, 0.20)
 const BELTS := 7
 # The ones below it would bar the door.
 const FIRST_BELT := 2
@@ -33,7 +40,7 @@ var _brick: StandardMaterial3D
 var _iron: StandardMaterial3D
 var _hot_iron: StandardMaterial3D
 var _brick_inside: StandardMaterial3D
-var _lamp: OmniLight3D
+var _lamp := BallLamp.new()
 var _shell: MeshInstance3D
 var _shell_look: ShaderMaterial
 var _sparks: GPUParticles3D
@@ -43,14 +50,12 @@ var _trail_s := 0.0
 
 func _ready() -> void:
 	top_level = true
-	for i in LIGHTS + 1:
+	for i in LIGHTS:
 		var light := OmniLight3D.new()
 		light.visible = false
 		add_child(light)
 		_lights.append(light)
-	_lamp = _lights.pop_back()
-	_lamp.omni_range = 30.0
-	_lamp.shadow_enabled = true
+	add_child(_lamp)
 	_dress_ball()
 
 
@@ -68,6 +73,7 @@ func show_works(ball_ref, from: HeatWorks) -> void:
 	works.thrown.connect(func(at: Vector3, heat: float, _velocity: Vector3) -> void:
 		_trail_s = TRAIL_S
 		_puff(at, heat))
+	works.popped.connect(_puff.bind(0.4))
 	works.burst.connect(func(at: Vector3) -> void:
 		for i in 5:
 			_puff(at + Vector3(sin(i * TAU / 5.0) * 7.0, 0.0, cos(i * TAU / 5.0) * 7.0), 1.0))
@@ -89,7 +95,7 @@ func _view(r: Dictionary) -> Node3D:
 			mesh.size.y = 0.12
 			up = HeatWorks.SUNK_M.fire - r.size.y * 0.5 + 0.05
 			color = BLUE if r.row.has("top") else FIRE
-			glow = 1.6
+			glow = 0.8 if r.row.has("top") else 1.6
 			view.add_child(flames(r.size, r.row.has("top")))
 		"pool":
 			mesh.size.y = 0.1
@@ -100,6 +106,7 @@ func _view(r: Dictionary) -> Node3D:
 			color = GLAZE if r.row.get("form", "") == "glass" else WAX
 			glow = 0.12
 			if r.row.has("loose"):
+				_door_frame(r, view)
 				var gap := flames(Vector3(r.size.x, 0.2, 3.0), false)
 				gap.position.y = -r.size.y * 0.5
 				gap.emitting = false
@@ -111,15 +118,120 @@ func _view(r: Dictionary) -> Node3D:
 		"lamp":
 			mesh.size = Vector3(1.2, 3.5, 1.2)
 			color = CLAY
+		"bubble":
+			var ball_of := SphereMesh.new()
+			ball_of.radius = r.size.x * 0.5
+			ball_of.height = r.size.x
+			var stick := MeshInstance3D.new()
+			var pipe := BoxMesh.new()
+			pipe.size = Vector3(0.12, r.size.y - r.size.x, 0.12)
+			stick.mesh = pipe
+			stick.position.y = -r.size.y * 0.5
+			stick.material_override = paint(SOOT, 0.0)
+			view.add_child(stick)
+			view.mesh = ball_of
+			up = (r.size.y - r.size.x) * 0.5
+			color = FIRE
+			glow = 0.45
+		"eye":
+			var glass := CylinderMesh.new()
+			glass.top_radius = r.size.x * 0.5
+			glass.bottom_radius = glass.top_radius
+			glass.height = 0.1
+			var rim := MeshInstance3D.new()
+			var iron := TorusMesh.new()
+			iron.inner_radius = glass.top_radius - 0.2
+			iron.outer_radius = glass.top_radius + 0.8
+			rim.mesh = iron
+			rim.scale.y = 0.2
+			rim.material_override = paint(SOOT, 0.0)
+			view.add_child(rim)
+			# The bars of the grate below, as they show through the glass.
+			for i in EYE_BARS:
+				var off := (float(i + 1) / (EYE_BARS + 1) * 2.0 - 1.0) * glass.top_radius
+				var bar := MeshInstance3D.new()
+				var iron_bar := BoxMesh.new()
+				iron_bar.size = Vector3(0.5, 0.02, 2.0 * sqrt(glass.top_radius * glass.top_radius - off * off))
+				bar.mesh = iron_bar
+				bar.position = Vector3(off, 0.05, 0.0)
+				bar.material_override = rim.material_override
+				view.add_child(bar)
+			view.mesh = glass
+			up = 0.04 - r.size.y * 0.5
+			color = EYE_DEPTH
+			glow = 2.0
 		"bottle":
 			return _bottle(r)
-	if r.kind != "draught":
+	if r.row.has("sheet"):
+		up = 0.0
+		view.mesh = _sheet(r)
+		_burn_on(view, r)
+	elif r.kind != "draught" and view.mesh == null:
 		view.mesh = mesh
 	view.material_override = paint(color, glow)
 	view.top_level = true
 	_on.add_child(view)
 	view.global_transform = r.frame.translated_local(Vector3.UP * up)
 	return view
+
+
+# The top of a fire bed or of water, as the ground it lies on makes it.
+static func _sheet(r: Dictionary) -> ArrayMesh:
+	var bits: Vector2i = r.row.sheet.bits
+	var skin := SurfaceTool.new()
+	skin.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for p: Vector3 in r.row.sheet.points:
+		skin.add_vertex(r.inverse * p)
+	for j in bits.y:
+		for i in bits.x:
+			var at := j * (bits.x + 1) + i
+			for k in [at, at + 1, at + bits.x + 1, at + 1, at + bits.x + 2, at + bits.x + 1]:
+				skin.add_index(k)
+	skin.generate_normals()
+	return skin.commit()
+
+
+# Flames stand on the bed wherever it goes.
+static func _burn_on(view: Node3D, r: Dictionary) -> void:
+	if r.kind != "fire":
+		return
+	var points: PackedVector3Array = r.row.sheet.points
+	var places := Image.create(points.size(), 1, false, Image.FORMAT_RGBF)
+	for i in points.size():
+		var p: Vector3 = r.inverse * points[i]
+		places.set_pixel(i, 0, Color(p.x, p.y, p.z))
+	var way: ParticleProcessMaterial = view.get_child(0).process_material
+	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_POINTS
+	way.emission_point_texture = ImageTexture.create_from_image(places)
+	way.emission_point_count = points.size()
+
+
+# Somebody walled this up from outside: a brick arch, and the fire behind it shows in the cracks and the peep holes.
+# The arch stays when the door is gone.
+func _door_frame(r: Dictionary, view: Node3D) -> void:
+	var size: Vector3 = r.size
+	var half := size * 0.5
+	var brick := FiredClay.surface(CLAY)
+	var hot := paint(FIRE, 1.4)
+	var face := -half.z - 0.03
+	for part: Array in [
+			[Vector3(-half.x - 0.7, 0.4, 0.0), Vector3(1.4, size.y + 0.8, 2.6), brick], [Vector3(half.x + 0.7, 0.4, 0.0), Vector3(1.4, size.y + 0.8, 2.6), brick],
+			[Vector3(0.0, half.y + 0.7, 0.0), Vector3(size.x + 4.0, 1.4, 2.6), brick],
+			[Vector3(0.0, -half.y + 0.15, face), Vector3(size.x, 0.3, 0.06), hot], [Vector3(0.0, half.y - 0.1, face), Vector3(size.x, 0.2, 0.06), hot],
+			[Vector3(-half.x + 0.1, 0.0, face), Vector3(0.2, size.y, 0.06), hot], [Vector3(half.x - 0.1, 0.0, face), Vector3(0.2, size.y, 0.06), hot],
+			[Vector3(-3.6, 0.6, face), Vector3(1.1, 0.7, 0.06), hot], [Vector3(0.0, 0.6, face), Vector3(1.1, 0.7, 0.06), hot], [Vector3(3.6, 0.6, face), Vector3(1.1, 0.7, 0.06), hot]]:
+		var piece := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = part[1]
+		piece.mesh = box
+		piece.position = part[0]
+		piece.material_override = part[2]
+		if part[2] == hot:
+			view.add_child(piece)
+		else:
+			piece.top_level = true
+			_on.add_child(piece)
+			piece.global_transform = r.frame.translated_local(part[0])
 
 
 # One bit of rope per piece of its line. What has burnt is black, and sparks fly where it burns.
@@ -161,16 +273,21 @@ func _fuse(r: Dictionary) -> Node3D:
 func _show_share(r: Dictionary, view: Node3D) -> void:
 	match r.kind:
 		"fire":
-			view.get_child(0).scale = Vector3(1.0, 1.0 + 2.0 * r.share, 1.0)
+			var way: ParticleProcessMaterial = view.get_child(0).process_material
+			var high: float = FLAME_MPS * (1.0 + 2.0 * HeatWorks.height(r))
+			if way.initial_velocity_max != high:
+				way.initial_velocity_max = high
+		"eye":
+			FlashGuard.set_emission(view.material_override, EYE_REST, EYE_REST + 3.0 * r.share)
 		"draught":
-			view.get_child(0).speed_scale = 2.0 if r.fired else 1.0
+			view.get_child(0).speed_scale = HeatWorks.pull(r)
 		"bottle":
 			var belts := view.get_child(0).get_children()
 			for i in belts.size():
 				belts[i].material_override = _hot_iron if r.share * belts.size() > i else _iron
 		"melt":
 			if view.get_child_count() > 0:
-				view.get_child(0).emitting = r.get("ajar", 0.0) > 0.0
+				view.get_child(-1).emitting = r.get("ajar", 0.0) > 0.0
 
 
 func _burn(r: Dictionary, rope: MultiMeshInstance3D) -> void:
@@ -242,10 +359,16 @@ func _burning() -> Array:
 	for r in works.rows:
 		match r.kind:
 			"fire":
-				out.append([r.frame.origin + Vector3.UP * 4.0, BLUE if r.row.has("top") else FIRE, 3.0 + 4.0 * r.share, 34.0])
+				out.append([r.frame.origin + Vector3.UP * 4.0, BLUE if r.row.has("top") else FIRE, (1.6 if r.row.has("top") else 3.0) + 4.0 * HeatWorks.height(r), 34.0])
 			"bottle":
 				if r.share > 0.0:
 					out.append([r.frame.origin + Vector3.UP * r.size.y * (r.share - 0.4), FIRE, 6.0 * r.share, 40.0])
+			"melt":
+				if r.row.has("loose") and not r.open:
+					out.append([r.frame * Vector3(0.0, 0.0, -5.0), FIRE, 2.5, 22.0])
+			"eye":
+				if r.share > 0.0:
+					out.append([r.frame.origin + Vector3.UP * 5.0, WAX, FlashGuard.spike(0.0, 8.0 * r.share), 50.0])
 			"lamp":
 				if r.open:
 					out.append([r.frame.origin + Vector3.UP * 3.5, FIRE, 5.0, 26.0])
@@ -315,14 +438,14 @@ static func cloud(count: int, life: float, size: Vector2, color: Color, fade: Co
 
 
 static func flames(size: Vector3, blue: bool) -> GPUParticles3D:
-	var out := cloud(int(size.x * size.z * 0.5), 0.7, Vector2(1.6, 2.4), Color(0.35, 0.65, 1.0, 0.55) if blue else Color(1.0, 0.72, 0.3, 0.55), Color(0.2, 0.1, 0.9, 0.0) if blue else Color(0.9, 0.2, 0.05, 0.0))
+	var out := cloud(int(size.x * size.z * 0.5), 0.7, Vector2(1.6, 2.4), Color(0.08, 0.28, 1.0, 0.6) if blue else Color(1.0, 0.72, 0.3, 0.55), Color(0.1, 0.02, 0.7, 0.0) if blue else Color(0.9, 0.2, 0.05, 0.0))
 	var way: ParticleProcessMaterial = out.process_material
 	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	way.emission_box_extents = Vector3(size.x * 0.5, 0.1, size.z * 0.5)
 	way.direction = Vector3.UP
 	way.spread = 12.0
 	way.initial_velocity_min = 2.5
-	way.initial_velocity_max = 6.0
+	way.initial_velocity_max = FLAME_MPS
 	way.gravity = Vector3.ZERO
 	return out
 
@@ -346,6 +469,11 @@ func _puff(at: Vector3, heat: float) -> void:
 	var out := cloud(70, 1.6, Vector2(5, 5), Color(0.95, 0.97, 1.0, 0.3), Color(0.8, 0.86, 0.95, 0.0))
 	out.one_shot = true
 	out.explosiveness = 0.94
+	# Steam between the camera and the ball is thin, so the flight it gives stays in sight.
+	var look: StandardMaterial3D = (out.draw_pass_1 as QuadMesh).material
+	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	look.distance_fade_min_distance = STEAM_THIN_M.x
+	look.distance_fade_max_distance = STEAM_THIN_M.y
 	var way: ParticleProcessMaterial = out.process_material
 	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	way.emission_sphere_radius = 1.5
@@ -408,10 +536,7 @@ func _process(delta: float) -> void:
 	var at: Vector3 = ball.shown_position()
 	var heat := works.glow.value
 	var colour := heat_colour(heat)
-	_lamp.visible = heat > 0.0
-	_lamp.global_position = at + Vector3.UP * 1.5
-	_lamp.light_color = colour
-	_lamp.light_energy = heat * 7.0
+	_lamp.show_at(at, heat, colour)
 	_shell.global_position = at
 	_shell_look.set_shader_parameter("hot", Color(colour, minf(1.0, heat)))
 	_sparks.global_position = at
@@ -434,7 +559,7 @@ func _process(delta: float) -> void:
 					_burnt[r.id] = r.burnt
 					_burn(r, view)
 				continue
-			"melt", "gate":
+			"melt", "gate", "bubble":
 				view.visible = not r.open
 			"bottle":
 				view.get_child(0).visible = not r.open

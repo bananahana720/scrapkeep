@@ -33,7 +33,9 @@ func _run() -> void:
 		{"kind": "fuse", "id": "fuse", "points": [[0, 1, -40], [0, 1, -60], [0, 1, -80]], "opens": "gate"},
 		{"kind": "gate", "id": "gate", "at": [50, 1, 0], "size": [4, 4, 1]},
 		{"kind": "bottle", "id": "bottle", "at": [100, 13, 0], "size": [22, 26, 22], "shots": 1},
-		{"kind": "firing", "id": "firing", "of": [["bottle"]], "every_s": [300, 301], "rise_s": 1, "for_s": 1}])
+		{"kind": "firing", "id": "firing", "of": [["bottle"]], "every_s": [300, 301], "rise_s": 1, "for_s": 1},
+		{"kind": "bubble", "id": "bubble", "at": [0, 1.5, 300], "size": [2, 3, 2], "back_s": 9},
+		{"kind": "eye", "id": "eye", "at": [200, 0, 0], "size": [30, 1, 30]}])
 	works.set_physics_process(false)
 	var view := View.new()
 	root.add_child(view)
@@ -60,6 +62,14 @@ func _run() -> void:
 	works.rows[4].due = 0.0
 	go.call(1.5)
 	t.check("a fired kiln glows", belt.material_override != cold and belt.material_override.emission_enabled)
+	var dark: float = pictures[5].material_override.emission_energy_multiplier
+	works.beat_struck(2)
+	view._process(1.0 / 60.0)
+	t.check("a beat lights the eye", pictures[5].material_override.emission_energy_multiplier > dark * 5.0)
+	ball.at = Vector3(0, 1, 300)
+	go.call(0.1)
+	t.check("a burst bubble is gone", not pictures[4].visible)
+	ball.at = Vector3(0, 1, 200)
 	works.rows[3].wait = 0.05
 	go.call(0.2)
 	t.check("a burst kiln leaves its stump", not pictures[3].get_child(0).visible and pictures[3].get_child(1).visible)

@@ -5,7 +5,7 @@ extends AnimatableBody3D
 # One that stands is a tall stack on the same hinge: it falls over instead, and lies as that ramp.
 
 const RISE_S := 0.9
-const FALL_S := 1.7
+const FALL_S := 1.3
 const UPRIGHT := deg_to_rad(88.0)
 const THICK_M := 3.0
 # While it is down it lies this far under the ground, and nothing touches it.
@@ -84,7 +84,8 @@ func heap() -> PackedVector3Array:
 	var ground := Basis(Vector3.RIGHT, rise)
 	var out := PackedVector3Array()
 	for x: float in [-width * 0.5, width * 0.5]:
-		out.append_array([Vector3(x, 0, -LEAD_M), Vector3(x, 0, length), ground * Vector3(x, -BURIED_M, -LEAD_M), ground * Vector3(x, -BURIED_M, length)])
+		# Its end stands square to the deck, like the boxes that are drawn there.
+		out.append_array([Vector3(x, 0, -LEAD_M), Vector3(x, 0, length), ground * Vector3(x, -BURIED_M, -LEAD_M), ground * Vector3(x, -BURIED_M, length / cos(rise))])
 	return out
 
 

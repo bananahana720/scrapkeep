@@ -60,8 +60,13 @@ const MOST := 46.0
 const PUSH_TURN := Vector2(0.45, 1.0)
 const PUSH_SPEED := Vector2(23.0, 40.0)
 # A push that points this near to where the ball belongs next goes there, and one up to twice as far off goes nearer:
-# the gullies lead.
-const LEAD := deg_to_rad(26.0)
+# the gullies lead. A push from LED_FROM on, an ordinary roll into it, is led all the way: it turns this fast, in
+# radians a second, never gets slower than LED_LEAST and is let go after LED_S at the latest.
+const LEAD := deg_to_rad(35.0)
+const LED_FROM := 0.35
+const LED_TURN := 0.9
+const LED_LEAST := 22.0
+const LED_S := 12.0
 
 # A push counts from this speed, and in full from PUSH_FULL. Slower is a tap and does nothing.
 const PUSH_FROM := 3.0
@@ -112,6 +117,9 @@ var _off_to := 0.0
 var _rest := 0.0
 var _mouth_rest := 0.0
 var _pushed := 0.0
+# Where a good push sends it, flat round this node, or INF.
+var _led_to := Vector3.INF
+var _led_for := 0.0
 var _beat := 0.0
 var _short_in := -1.0
 var _air := 0.0
@@ -141,6 +149,7 @@ func begin(phase: int) -> void:
 	_rest = 0.0
 	_mouth_rest = 0.0
 	_pushed = 0.0
+	_led_to = Vector3.INF
 	_beat = 0.0
 	_short_in = -1.0
 	_owed = 0.0
@@ -268,6 +277,7 @@ func _roll_free() -> void:
 			speed *= move_toward(now, want, GATHER * STEP_S) / now
 		elif now > LOSE_TO:
 			speed *= move_toward(now, maxf(want, LOSE_TO), (LOSE if _pushed > 0.0 else LOSE_AFTER) * STEP_S) / now
+	_follow_lead()
 	speed = speed.limit_length(MOST)
 	_at_gates()
 	at = _on_ground(at + speed * STEP_S)
@@ -282,6 +292,17 @@ func _roll_free() -> void:
 		_air = 0.0
 		_from = at
 		thrown.emit(at)
+
+
+func _follow_lead() -> void:
+	_led_for -= STEP_S
+	if _led_for <= 0.0 or _led_to not in goals():
+		_led_to = Vector3.INF
+		return
+	_pushed = PUSHED_S
+	var to := (_led_to - Vector3(at.x, 0.0, at.z)).normalized()
+	var turn := way().signed_angle_to(to, Vector3.UP)
+	speed = way().rotated(Vector3.UP, clampf(turn, -LED_TURN * STEP_S, LED_TURN * STEP_S)) * maxf(speed.length(), LED_LEAST)
 
 
 func _in_round(place: Array) -> bool:
@@ -402,7 +423,8 @@ func _push(into: Vector3, run: float) -> void:
 		var fast := maxf(speed.length(), lerpf(PUSH_SPEED.x, PUSH_SPEED.y, share))
 		var on := way().lerp(to, lerpf(PUSH_TURN.x, PUSH_TURN.y, share))
 		_pushed = PUSHED_S
-		speed = _led((on if on.length() > 0.05 else to).normalized()) * fast
+		_led_to = Vector3.INF
+		speed = _led((on if on.length() > 0.05 else to).normalized(), share >= LED_FROM) * fast
 	if steamed:
 		glow.reset()
 	# Off the stone like off a wall, no slower than they came.
@@ -413,15 +435,20 @@ func _push(into: Vector3, run: float) -> void:
 	pushed.emit(strength, on_beat, steamed, global_basis * back)
 
 
-func _led(on: Vector3) -> Vector3:
+func _led(on: Vector3, all_the_way: bool) -> Vector3:
 	var flat := Vector3(on.x, 0.0, on.z).normalized()
 	var turn := INF
+	var best := Vector3.INF
 	for goal: Vector3 in goals():
 		var off_by := flat.signed_angle_to(goal - Vector3(at.x, 0.0, at.z), Vector3.UP)
 		if absf(off_by) < absf(turn):
 			turn = off_by
+			best = goal
 	if absf(turn) >= LEAD * 2.0:
 		return on
+	if all_the_way:
+		_led_to = best
+		_led_for = LED_S
 	return on.rotated(Vector3.UP, turn if absf(turn) <= LEAD else signf(turn) * (LEAD * 2.0 - absf(turn)))
 
 

@@ -766,6 +766,8 @@ func _poll_glbs() -> void:
 		var status := BackgroundLoads.status(path)
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			BackgroundLoads.take(path)
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(path)
 		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_loading_glbs.erase(path)
 
@@ -1209,6 +1211,12 @@ func clear() -> void:
 		remove_child(fallback_dest)
 		fallback_dest.queue_free()
 	_pending_stage = false
+
+
+# Where the signs point: at the place, and once a ride down the flume has begun at its end.
+static func goal_of(s: Node3D) -> Vector3:
+	var course = s.get("course")
+	return course.goal_point() if course is TroughCourse and s.started else s.global_position
 
 
 func on_offer() -> Array:
@@ -2727,8 +2735,13 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 		if s.surge_row.is_empty():
 			_surge_begin(s)
 			return
+		# Down the trough the water comes first and the siren calls it, so no call is ever without its water.
+		if s.course is TroughCourse:
+			_surge_begin(s)
+			sluice_opened.emit(s.surge_row)
+			return
 		s.surge_wait = float(s.rule["fallback_s"])
-		s.view.say(SURGE_WORDS.open if not s.course is TroughCourse else "")
+		s.view.say(SURGE_WORDS.open)
 		sluice_opened.emit(s.surge_row)
 		return
 	if not s.surge_live:
@@ -3238,6 +3251,8 @@ func _pay_piece() -> void:
 	if id == "":
 		return
 	ctx.run.companion = Companion.with_piece(ctx.run.companion, id)
+	if ctx.run.companion.get("sockets", []).size() < ctx.run.companion_seats():
+		ctx.run.companion = Companion.reseat(ctx.run.companion, id)
 	_piece_paid = true
 	if _given() != null:
 		_given().take(COMPANION_PIECE)

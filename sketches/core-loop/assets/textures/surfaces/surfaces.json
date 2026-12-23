@@ -1,5 +1,6 @@
 {
 	"size": 2048,
+	"sizes": {"worn": 1024},
 	"grid": [4, 2],
 	"quality": {"world_three": [70, 64]},
 	"stacks": {
@@ -8,10 +9,10 @@
 			{"scan": "marble_cliff_03", "metres": 5.75, "use": "hard beds and big blocks"},
 			{"scan": "rock_face", "metres": 2.38, "use": "dark varnished face"},
 			{"scan": "sandstone_cracks", "metres": 2.0, "use": "bare slab in the floor"},
-			{"scan": "red_dirt_mud_01", "metres": 1.5, "use": "red gravelly soil"},
+			{"scan": "red_dirt_mud_01", "metres": 1.5, "flatten": 0.047, "use": "red gravelly soil"},
 			{"scan": "sandy_gravel_02", "metres": 2.53, "use": "packed sand road"},
 			{"scan": "mud_cracked_dry_riverbed_002", "metres": 2.0, "use": "dry river mud"},
-			{"scan": "dry_river_pebbles", "metres": 2.0, "use": "river gravel"}
+			{"scan": "dry_river_pebbles", "metres": 2.0, "flatten": 0.047, "use": "river gravel"}
 		],
 		"world_two": [
 			{"scan": "marble_cliff_06", "metres": 8.14, "use": "ochre bench rock"},
@@ -38,6 +39,16 @@
 			{"scan": "concrete_layers_02", "metres": 2.0, "use": "poured concrete with lift lines"},
 			{"scan": "concrete_slab_wall", "metres": 2.3, "use": "board-marked concrete"},
 			{"scan": "cracked_concrete", "metres": 2.0, "use": "broken slab"}
+		],
+		"worn": [
+			{"scan": "green_metal_rust", "metres": 2.0, "use": "old paint on plate"},
+			{"scan": "metal_plate_02", "metres": 1.6, "use": "bare worked steel and cast iron"},
+			{"scan": "rusty_metal_04", "metres": 1.4, "use": "where paint lets go"},
+			{"scan": "rust_coarse_01", "metres": 1.2, "use": "even rust"},
+			{"scan": "rusty_metal_05", "metres": 1.6, "use": "deep flaking rust"},
+			{"scan": "brown_leather", "metres": 0.6, "use": "rubber"},
+			{"scan": "denim_fabric", "metres": 0.5, "use": "canvas and rope"},
+			{"scan": "rough_wood", "metres": 1.2, "use": "timber"}
 		]
 	}
 }

@@ -1,6 +1,6 @@
 {
-  "bake_sha256": "29d6484f351d27132d9fa3001f21dcce5bbd3839155cce00c775e12df708f9dc",
-  "beacon_ok": true,
+  "bake_sha256": "7fdeb1387126682682e117a99feb187b1b9745218a1bce0cff68531ad63257a4",
+  "beacon_ok": false,
   "breaches": [
     {
       "action": "fix",
@@ -27,29 +27,29 @@
       "rule": "count"
     }
   ],
-  "bytes": 1717477,
+  "bytes": 1717618,
   "edges": 299574,
   "files": {
-    "deposits.bin": "a3f632cb480f7192b96ad0ee0284ff6d05645052ca984159018ab8acf36a979c"
+    "deposits.bin": "9b9f6c687deda3404e0743b025544ffdffa408ec0a1f73a01b4382c21c28acea"
   },
-  "first_failed": "",
+  "first_failed": "beacon_ok",
   "flags": {
     "deck": 0,
-    "door_ok": 40031,
-    "line": 216,
+    "door_ok": 40041,
+    "line": 204,
     "open": 40401,
-    "sight_ok": 8510,
+    "sight_ok": 8442,
     "under": 0
   },
   "full_visit_m": -1,
   "full_visit_ratio": "unreachable",
-  "graph_sha256": "b0d72f19dc4d01410970184ccec0ec44e8edecd729226b06e4e0215c11b23712",
+  "graph_sha256": "fde5985da54fc8911113c2986f5cc13eb5e55f39e05ef8c417f1167ee77ae626",
   "line_errors": [],
-  "line_path_nodes": 143,
+  "line_path_nodes": 139,
   "longest_est_m": 3137,
   "map": "park_track",
   "nodes": 40401,
-  "park_sha256": "605c22c81422fe4332951321317a2035786c1993759bf02a35e0c9b7344699fa",
+  "park_sha256": "2351ff1bb4bec8036ae5f3f73d073fa5b3f1a24de60309b325a6a07e3abf3125",
   "pockets": [],
   "reward_ratio": "unreachable",
   "ride_edges": 0,
@@ -60,16 +60,15 @@
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
-    "d_landmark": 1168,
-    "farther_share": "0.219",
-    "ok": true,
-    "run": true
+    "d_landmark": -1,
+    "farther_share": "0.000",
+    "ok": false,
+    "run": false
   },
-  "spawn_beacon_m": 1168,
-  "spawn_beacon_share": "0.372",
+  "spawn_beacon_m": 1136,
+  "spawn_beacon_share": "0.362",
   "stage_checked": [
-    "beacon_ok",
-    "spawn"
+    "beacon_ok"
   ],
   "targets": [
     {
@@ -79,12 +78,12 @@
       "value": -1.0
     }
   ],
-  "tool_sha256": "6ce594c7ffcde41f9e282d8f7a5d0abbbeef16310680a604f3c6aca2df810909",
+  "tool_sha256": "dafb5ecb1785fe25f40e98cdc3fe50db767e227d9533d16114603088bdebcabb",
   "zones": {
     "anchors": [
       {
         "cost": 1197.7,
-        "d_landmark": 313.7,
+        "d_landmark": 300.4,
         "name": "mouth_wind",
         "on_route": false,
         "rank": 1,
@@ -100,7 +99,7 @@
       },
       {
         "cost": 958.2,
-        "d_landmark": 292.1,
+        "d_landmark": 269.4,
         "name": "runner_corner",
         "on_route": false,
         "rank": 2,
@@ -108,7 +107,7 @@
       },
       {
         "cost": 740.3,
-        "d_landmark": 665.3,
+        "d_landmark": 633.3,
         "name": "mouth_water",
         "on_route": false,
         "rank": 3,
@@ -116,7 +115,7 @@
       },
       {
         "cost": 730.8,
-        "d_landmark": 373.3,
+        "d_landmark": 341.3,
         "name": "star_hill",
         "on_route": true,
         "rank": 0,
@@ -124,7 +123,7 @@
       },
       {
         "cost": 713.3,
-        "d_landmark": 486.8,
+        "d_landmark": 454.8,
         "name": "bell_stair",
         "on_route": false,
         "rank": 4,
@@ -132,7 +131,7 @@
       },
       {
         "cost": 662.5,
-        "d_landmark": 740.0,
+        "d_landmark": 708.0,
         "name": "mouth_hoist",
         "on_route": false,
         "rank": 5,
@@ -140,7 +139,7 @@
       },
       {
         "cost": 657.0,
-        "d_landmark": 471.3,
+        "d_landmark": 439.3,
         "name": "casting_floor",
         "on_route": false,
         "rank": 6,
@@ -148,7 +147,7 @@
       },
       {
         "cost": 528.9,
-        "d_landmark": 622.9,
+        "d_landmark": 590.9,
         "name": "hill_road",
         "on_route": true,
         "rank": 0,
@@ -156,7 +155,7 @@
       },
       {
         "cost": 405.4,
-        "d_landmark": 716.4,
+        "d_landmark": 684.4,
         "name": "seesaw_yard",
         "on_route": false,
         "rank": 7,
@@ -164,7 +163,7 @@
       },
       {
         "cost": 299.7,
-        "d_landmark": 812.3,
+        "d_landmark": 780.3,
         "name": "crossing",
         "on_route": true,
         "rank": 0,
@@ -172,7 +171,7 @@
       },
       {
         "cost": 59.4,
-        "d_landmark": 1055.4,
+        "d_landmark": 1023.4,
         "name": "fall",
         "on_route": true,
         "rank": 0,

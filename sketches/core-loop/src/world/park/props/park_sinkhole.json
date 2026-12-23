@@ -2,6 +2,10 @@
  "schema": "scrapkeep-park-props/1",
  "map": "park_sinkhole",
  "kit": "res://assets/models/park/props/sinkhole/manifest.json",
+ "set_rows": [
+  {"id": "hook_rack", "model": "world_two/sink_hook_rack", "at": [-228, -579.5], "yaw_deg": 200, "raise": 0.5, "clear_m": 6},
+  {"id": "listening_post", "model": "world_two/sink_listening_post", "at": [-212, -512], "yaw_deg": 137}
+ ],
  "templates": {
   "pump_station": {
    "story": "The caisson crew's pump parked off mid-shift: hose on its reel, a cart of tailings, drill steels and the tally of shifts nobody finished.",
@@ -104,17 +108,6 @@
      "yaw_deg": 40,
      "scale": 0.9,
      "tilt_deg": 0
-    },
-    {
-     "kind": "mist_rings",
-     "v": "b",
-     "at": [
-      -2,
-      -10
-     ],
-     "yaw_deg": 0,
-     "scale": 0.7,
-     "tilt_deg": 0
     }
    ]
   },
@@ -129,7 +122,7 @@
       6.5
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 0.49,
      "tilt_deg": 0
     },
     {
@@ -300,17 +293,6 @@
      ],
      "yaw_deg": 0,
      "scale": 1.0,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "mist_rings",
-     "v": "b",
-     "at": [
-      10,
-      -7
-     ],
-     "yaw_deg": 0,
-     "scale": 0.7,
      "tilt_deg": 0
     }
    ]
@@ -686,17 +668,6 @@
      "tilt_deg": 0
     },
     {
-     "kind": "mist_rings",
-     "v": "b",
-     "at": [
-      -3.38,
-      -4.5
-     ],
-     "yaw_deg": 60,
-     "scale": 0.8,
-     "tilt_deg": 0
-    },
-    {
      "kind": "cave_fern",
      "v": "a",
      "at": [
@@ -801,17 +772,6 @@
      "tilt_deg": 0
     },
     {
-     "kind": "mist_rings",
-     "v": "a",
-     "at": [
-      -1.12,
-      -6.75
-     ],
-     "yaw_deg": 0,
-     "scale": 0.8,
-     "tilt_deg": 0
-    },
-    {
      "kind": "cave_fern",
      "v": "c",
      "at": [
@@ -838,39 +798,6 @@
   "mid_rimstone_pool": {
    "story": "Stepped limestone lips where the pool edge seeps, ferns and lichen on the wet side and a mist of nothing but water.",
    "props": [
-    {
-     "kind": "mist_rings",
-     "v": "a",
-     "at": [
-      0.0,
-      0.75
-     ],
-     "yaw_deg": 10,
-     "scale": 0.8,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "mist_rings",
-     "v": "b",
-     "at": [
-      4.5,
-      -1.88
-     ],
-     "yaw_deg": 70,
-     "scale": 0.8,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "mist_rings",
-     "v": "a",
-     "at": [
-      -3.75,
-      -2.62
-     ],
-     "yaw_deg": 200,
-     "scale": 0.8,
-     "tilt_deg": 0
-    },
     {
      "kind": "cave_fern",
      "v": "b",
@@ -965,17 +892,6 @@
      "tilt_deg": 0
     },
     {
-     "kind": "mist_rings",
-     "v": "b",
-     "at": [
-      -1,
-      -3
-     ],
-     "yaw_deg": 60,
-     "scale": 0.6,
-     "tilt_deg": 0
-    },
-    {
      "kind": "cave_fern",
      "v": "a",
      "at": [
@@ -1062,28 +978,6 @@
   "low_stones": {
    "story": "Terraced rimstone and lichen cushions at a seep, a fern or two and a few fallen stubs.",
    "props": [
-    {
-     "kind": "mist_rings",
-     "v": "a",
-     "at": [
-      0,
-      0
-     ],
-     "yaw_deg": 10,
-     "scale": 0.6,
-     "tilt_deg": 0
-    },
-    {
-     "kind": "mist_rings",
-     "v": "b",
-     "at": [
-      3,
-      -1
-     ],
-     "yaw_deg": 70,
-     "scale": 0.55,
-     "tilt_deg": 0
-    },
     {
      "kind": "cave_fern",
      "v": "c",
@@ -1279,17 +1173,6 @@
      "yaw_deg": 0,
      "scale": 0.9,
      "tilt_deg": 0
-    },
-    {
-     "kind": "mist_rings",
-     "v": "b",
-     "at": [
-      -1.2,
-      -2.6
-     ],
-     "yaw_deg": 70,
-     "scale": 0.55,
-     "tilt_deg": 0
     }
    ]
   },
@@ -1330,88 +1213,83 @@
      "tilt_deg": 0
     }
    ]
+  },
+  "gear_drop": {
+   "story": "What two hands let fall at once: a hose, a coat and the steels.",
+   "props": [
+    {
+     "kind": "hose_reel",
+     "v": "b",
+     "at": [
+      0,
+      0
+     ],
+     "yaw_deg": 40,
+     "scale": 0.9,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "coat_hooks",
+     "v": "b",
+     "at": [
+      -3.4,
+      -1.2
+     ],
+     "yaw_deg": 65,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "drill_steels",
+     "v": "b",
+     "at": [
+      2.4,
+      -2.2
+     ],
+     "yaw_deg": 115,
+     "scale": 1.0,
+     "tilt_deg": 0
+    }
+   ]
+  },
+  "cart_left": {
+   "story": "A tin cart left where its wheels stopped, the pusher's coat beside the way back.",
+   "props": [
+    {
+     "kind": "tin_cart",
+     "v": "b",
+     "at": [
+      0,
+      0
+     ],
+     "yaw_deg": 20,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "coat_hooks",
+     "v": "b",
+     "at": [
+      -6,
+      -3
+     ],
+     "yaw_deg": 65,
+     "scale": 1.0,
+     "tilt_deg": 0
+    }
+   ]
   }
  },
  "spots": [
   {
-   "id": "s022_low_gear",
-   "template": "low_gear",
-   "at": [
-    -354.0,
-    -550.7
-   ],
-   "yaw_deg": 24.8,
-   "near": "cinder_kicker: dropped gear in the dust"
-  },
-  {
-   "id": "s023_low_ferns",
-   "template": "low_ferns",
-   "at": [
-    -314.2,
-    -567.6
-   ],
-   "yaw_deg": 20.2,
-   "near": "lava_channel_10: ferns in the cracks"
-  },
-  {
-   "id": "s031_low_stones",
-   "template": "low_stones",
-   "at": [
-    -166.3,
-    -582.4
-   ],
-   "yaw_deg": -44.0,
-   "near": "crater_breach: rimstone and lichen"
-  },
-  {
    "id": "s032_mid_skylight_garden",
    "template": "mid_skylight_garden",
    "at": [
-    -170.0,
-    -610.0
+    -275.0,
+    -588.0
    ],
    "yaw_deg": -38.0,
    "near": "lava_channel_13: ferns under the skylight"
-  },
-  {
-   "id": "s034_lamp_wall",
-   "template": "lamp_wall",
-   "at": [
-    -150.91,
-    -565.79
-   ],
-   "yaw_deg": 100.3,
-   "near": "crater_breach: lamps facing the wrong way"
-  },
-  {
-   "id": "s036_mid_column_field",
-   "template": "mid_column_field",
-   "at": [
-    -130.0,
-    -550.0
-   ],
-   "yaw_deg": 100.3,
-   "near": "lava_channel_14: basalt stubs, lichen caps"
-  },
-  {
-   "id": "s040_low_gear",
-   "template": "low_gear",
-   "at": [
-    -194.7,
-    -414.3
-   ],
-   "yaw_deg": -23.7,
-   "near": "lava_channel_17: dropped gear in the dust"
-  },
-  {
-   "id": "s041_gallery_fall",
-   "template": "gallery_fall",
-   "at": [
-    -210.0,
-    -310.0
-   ],
-   "yaw_deg": -129.4,
-   "near": "west_gallery_4: timbers down, water mark"
   },
   {
    "id": "s042_mid_skylight_garden",
@@ -1424,54 +1302,14 @@
    "near": "west_gallery_5: ferns under the skylight"
   },
   {
-   "id": "s043_mid_tailings_cart",
-   "template": "mid_tailings_cart",
-   "at": [
-    -150.0,
-    -390.0
-   ],
-   "yaw_deg": -22.1,
-   "near": "lava_channel_17: carts of tailings left"
-  },
-  {
    "id": "s044_pump_station",
    "template": "pump_station",
    "at": [
-    -240.0,
-    -400.0
+    -222.0,
+    -428.0
    ],
    "yaw_deg": -61.2,
    "near": "lava_channel_16: pumped dry, left parked"
-  },
-  {
-   "id": "s045_mid_rimstone_pool",
-   "template": "mid_rimstone_pool",
-   "at": [
-    -200.0,
-    -400.0
-   ],
-   "yaw_deg": -22.1,
-   "near": "lava_channel_17: rimstone lips at the seep"
-  },
-  {
-   "id": "s046_low_ferns",
-   "template": "low_ferns",
-   "at": [
-    -137.7,
-    -395.4
-   ],
-   "yaw_deg": 14.4,
-   "near": "lava_channel_17: ferns in the cracks"
-  },
-  {
-   "id": "s048_low_stones",
-   "template": "low_stones",
-   "at": [
-    -82.7,
-    -398.6
-   ],
-   "yaw_deg": -3.1,
-   "near": "lava_channel_19: rimstone and lichen"
   },
   {
    "id": "s049_gallery_fall",
@@ -1484,36 +1322,6 @@
    "near": "west_gallery_6: timbers down, water mark"
   },
   {
-   "id": "s050_mid_skylight_garden",
-   "template": "mid_skylight_garden",
-   "at": [
-    -130.0,
-    -350.0
-   ],
-   "yaw_deg": -152.0,
-   "near": "west_gallery_2: ferns under the skylight"
-  },
-  {
-   "id": "s051_low_gear",
-   "template": "low_gear",
-   "at": [
-    -109.9,
-    -461.0
-   ],
-   "yaw_deg": -165.6,
-   "near": "lava_chute: dropped gear in the dust"
-  },
-  {
-   "id": "s052_mid_column_field",
-   "template": "mid_column_field",
-   "at": [
-    -160.0,
-    -330.0
-   ],
-   "yaw_deg": -145.3,
-   "near": "west_gallery_3: basalt stubs, lichen caps"
-  },
-  {
    "id": "s053_mid_rimstone_pool",
    "template": "mid_rimstone_pool",
    "at": [
@@ -1524,31 +1332,11 @@
    "near": "cannon_tube_kicker: rimstone lips at the seep"
   },
   {
-   "id": "s055_low_ferns",
-   "template": "low_ferns",
-   "at": [
-    -44.55,
-    -454.66
-   ],
-   "yaw_deg": 141.4,
-   "near": "lava_channel_20: ferns in the cracks"
-  },
-  {
-   "id": "s058_mid_shift_board",
-   "template": "mid_shift_board",
-   "at": [
-    170.0,
-    -370.0
-   ],
-   "yaw_deg": 147.7,
-   "near": "east_drift_3: lunch spot, tally strokes"
-  },
-  {
    "id": "s059_pump_station",
    "template": "pump_station",
    "at": [
-    28.42,
-    -404.41
+    50.0,
+    -386.0
    ],
    "yaw_deg": 136.7,
    "near": "lava_channel_21: pumped dry, left parked"
@@ -1572,26 +1360,6 @@
    ],
    "yaw_deg": -58.4,
    "near": "east_drift_2: pumped dry, left parked"
-  },
-  {
-   "id": "s066_gallery_fall",
-   "template": "gallery_fall",
-   "at": [
-    200.0,
-    -360.0
-   ],
-   "yaw_deg": 138.9,
-   "near": "east_drift_4: timbers down, water mark"
-  },
-  {
-   "id": "s067_low_gear",
-   "template": "low_gear",
-   "at": [
-    99.0,
-    -376.5
-   ],
-   "yaw_deg": 160.8,
-   "near": "east_drift_2: dropped gear in the dust"
   },
   {
    "id": "s068_low_stones",
@@ -1622,16 +1390,6 @@
    ],
    "yaw_deg": 50.6,
    "near": "west_gallery_4: dropped gear in the dust"
-  },
-  {
-   "id": "s072_lamp_wall",
-   "template": "lamp_wall",
-   "at": [
-    -11.64,
-    -444.52
-   ],
-   "yaw_deg": 141.4,
-   "near": "east_drift_1: lamps facing the wrong way"
   },
   {
    "id": "s073_low_stones",
@@ -1874,16 +1632,6 @@
    "near": "west_gallery_9: timbers down, water mark"
   },
   {
-   "id": "s102_lamp_wall",
-   "template": "lamp_wall",
-   "at": [
-    -114.75,
-    185.17
-   ],
-   "yaw_deg": 129.2,
-   "near": "west_breakthrough_5: lamps facing the wrong way"
-  },
-  {
    "id": "s103_gallery_fall",
    "template": "gallery_fall",
    "at": [
@@ -1902,16 +1650,6 @@
    ],
    "yaw_deg": 30.9,
    "near": "east_drift_7: pumped dry, left parked"
-  },
-  {
-   "id": "s105_mid_skylight_garden",
-   "template": "mid_skylight_garden",
-   "at": [
-    -180.0,
-    90.0
-   ],
-   "yaw_deg": -119.6,
-   "near": "west_breakthrough_4: ferns under the skylight"
   },
   {
    "id": "s106_mid_shift_board",
@@ -1937,8 +1675,8 @@
    "id": "s109_mid_shift_board",
    "template": "mid_shift_board",
    "at": [
-    0.0,
-    60.0
+    12.0,
+    55.0
    ],
    "yaw_deg": 41.9,
    "near": "main_tube_lower_1: lunch spot, tally strokes"
@@ -1984,30 +1722,10 @@
    "near": "east_drift_10: lamps facing the wrong way"
   },
   {
-   "id": "s114_mid_shift_board",
-   "template": "mid_shift_board",
-   "at": [
-    80.0,
-    70.0
-   ],
-   "yaw_deg": -29.6,
-   "near": "east_haulage_3: lunch spot, tally strokes"
-  },
-  {
-   "id": "s116_pump_station",
-   "template": "pump_station",
-   "at": [
-    210.0,
-    70.0
-   ],
-   "yaw_deg": 124.0,
-   "near": "east_chamber: pumped dry, left parked"
-  },
-  {
    "id": "s117_mid_shift_board",
    "template": "mid_shift_board",
    "at": [
-    -26.0,
+    -34.0,
     90.0
    ],
    "yaw_deg": 127.5,
@@ -2017,21 +1735,21 @@
    "id": "s118_low_stones",
    "template": "low_stones",
    "at": [
-    73.8,
-    56.9
+    98.0,
+    34.0
    ],
    "yaw_deg": -29.6,
-   "near": "east_haulage_2: rimstone and lichen"
+   "near": "east of the sealed crosscut: rimstone and lichen"
   },
   {
-   "id": "s119_gallery_fall",
-   "template": "gallery_fall",
+   "id": "s114_mid_shift_board",
+   "template": "mid_shift_board",
    "at": [
-    49.85,
-    50.78
+    60.0,
+    51.0
    ],
    "yaw_deg": -29.6,
-   "near": "east_haulage_1: timbers down, water mark"
+   "near": "beside the sealed crosscut: lunch spot, tally strokes"
   },
   {
    "id": "s120_low_gear",
@@ -2044,36 +1762,6 @@
    "near": "east_drift_12: dropped gear in the dust"
   },
   {
-   "id": "s121_low_ferns",
-   "template": "low_ferns",
-   "at": [
-    -30.9,
-    88.4
-   ],
-   "yaw_deg": 127.5,
-   "near": "main_tube_lower_4: ferns in the cracks"
-  },
-  {
-   "id": "s122_mid_rimstone_pool",
-   "template": "mid_rimstone_pool",
-   "at": [
-    -175.0,
-    210.0
-   ],
-   "yaw_deg": -63.9,
-   "near": "west_breakthrough_6: rimstone lips at the seep"
-  },
-  {
-   "id": "s123_low_stones",
-   "template": "low_stones",
-   "at": [
-    107.9,
-    80.7
-   ],
-   "yaw_deg": -37.2,
-   "near": "east_haulage_3: rimstone and lichen"
-  },
-  {
    "id": "s124_mid_tailings_cart",
    "template": "mid_tailings_cart",
    "at": [
@@ -2084,26 +1772,6 @@
    "near": "east_drift_10: carts of tailings left"
   },
   {
-   "id": "s125_low_gear",
-   "template": "low_gear",
-   "at": [
-    140.8,
-    104.0
-   ],
-   "yaw_deg": -46.5,
-   "near": "east_haulage_4: dropped gear in the dust"
-  },
-  {
-   "id": "s126_low_stones",
-   "template": "low_stones",
-   "at": [
-    -99.1,
-    67.3
-   ],
-   "yaw_deg": 46.4,
-   "near": "west_breakthrough_3: rimstone and lichen"
-  },
-  {
    "id": "s127_mid_column_field",
    "template": "mid_column_field",
    "at": [
@@ -2112,66 +1780,6 @@
    ],
    "yaw_deg": -133.6,
    "near": "west_breakthrough_3: basalt stubs, lichen caps"
-  },
-  {
-   "id": "s129_pump_station",
-   "template": "pump_station",
-   "at": [
-    -100.0,
-    180.0
-   ],
-   "yaw_deg": 129.2,
-   "near": "crosscut_drift: pumped dry, left parked"
-  },
-  {
-   "id": "s139_low_gear",
-   "template": "low_gear",
-   "at": [
-    -132.5,
-    118.4
-   ],
-   "yaw_deg": 60.4,
-   "near": "main_tube_lower_4: dropped gear in the dust"
-  },
-  {
-   "id": "s140_gallery_fall",
-   "template": "gallery_fall",
-   "at": [
-    127.62,
-    108.28
-   ],
-   "yaw_deg": -46.5,
-   "near": "east_haulage_4: timbers down, water mark"
-  },
-  {
-   "id": "s141_pump_station",
-   "template": "pump_station",
-   "at": [
-    160.0,
-    280.0
-   ],
-   "yaw_deg": 39.7,
-   "near": "east_haulage_8: pumped dry, left parked"
-  },
-  {
-   "id": "s142_mid_shift_board",
-   "template": "mid_shift_board",
-   "at": [
-    200.0,
-    230.0
-   ],
-   "yaw_deg": 63.6,
-   "near": "east_haulage_7: lunch spot, tally strokes"
-  },
-  {
-   "id": "s143_low_ferns",
-   "template": "low_ferns",
-   "at": [
-    -123.7,
-    175.9
-   ],
-   "yaw_deg": 102.3,
-   "near": "west_breakthrough_6: ferns in the cracks"
   },
   {
    "id": "f10_low_gear",
@@ -2282,6 +1890,36 @@
    ],
    "yaw_deg": -144.2,
    "near": "great_room: gear dropped at the rim"
+  },
+  {
+   "id": "sc1_gear_drop",
+   "template": "gear_drop",
+   "at": [
+    63.0,
+    121.0
+   ],
+   "yaw_deg": -120.0,
+   "near": "crosscut_drift: gear dropped beside the short cut"
+  },
+  {
+   "id": "ed1_cart_left",
+   "template": "cart_left",
+   "at": [
+    78.0,
+    -332.0
+   ],
+   "yaw_deg": 0.0,
+   "near": "east_drift_1: a cart left at the rim"
+  },
+  {
+   "id": "gr5_gear_drop",
+   "template": "gear_drop",
+   "at": [
+    35.0,
+    -5.0
+   ],
+   "yaw_deg": -170.0,
+   "near": "great_room: gear dropped on the way in from the east"
   }
  ],
  "litter": {
@@ -2289,10 +1927,6 @@
    {
     "kind": "cave_fern",
     "weight": 4
-   },
-   {
-    "kind": "mist_rings",
-    "weight": 2
    },
    {
     "kind": "drill_steels",

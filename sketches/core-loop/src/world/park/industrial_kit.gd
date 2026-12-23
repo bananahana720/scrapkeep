@@ -1,21 +1,34 @@
 extends RefCounted
 
 const Props := preload("res://src/core/craft_prop_meshes.gd")
-const FINISHES := {"sluice": Color("4d8982"), "bore": Color("c47a39"), "wind": Color("9c907b"), "brass": Color("d39a50")}
+const FINISHES := {"sluice": Color("4d8982"), "bore": Color("c47a39"), "wind": Color("9c907b"), "brass": Color("d39a50"),
+		"galvanised": Color("8d877c")}
+# Finishes whose pier footings use weathered concrete with a dirty ground edge instead of paint.
+const FOOTING_COLORS := {"sluice": Color("5e554a")}
 const LINES := {
 	"sluice_trestle": ["flume_bent_32", 0.14],
-	"sluice_conduit": ["flume_pour_spout", 0.28],
+	# A third field: the line runs along a concrete road, so its rail is bare galvanised steel.
+	"sluice_conduit": ["flume_pour_spout", 0.28, "road"],
 	"bore_rail": ["ore_bin", 0.26],
 	"bore_portal": ["timber_portal", 0.65],
 	"wind_mooring": ["hd_sheerlegs_40", 0.2],
 }
 
+const ROAD_MATERIAL := "res://assets/park/road_concrete.tres"
+const ROAD_LIFT_M := 0.07
+const SLAB_M := 6.0
+const JOINT_M := 0.05
+# Slabs that have lost a corner: [slab, side, at its far end, metres along each edge].
+const BROKEN := [[2, 1.0, false, 2.6], [9, -1.0, true, 2.4], [15, 1.0, true, 3.0], [21, -1.0, false, 2.2]]
+
 var steel := SurfaceTool.new()
 var paint := SurfaceTool.new()
+var footing := SurfaceTool.new()
+var _footings: Array[Dictionary] = []
 
 
 func _init() -> void:
-	for surface in [steel, paint]:
+	for surface in [steel, paint, footing]:
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 
@@ -30,10 +43,23 @@ static func beam(surface: SurfaceTool, a: Vector3, b: Vector3, width: float) -> 
 func mount(parent: Node3D, label: String, finish: String, at := Vector3.ZERO) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	var mesh := ArrayMesh.new()
+	var concrete_foot: bool = FOOTING_COLORS.has(finish)
+	for entry: Dictionary in _footings:
+		var base: Vector3 = entry["base"]
+		var width: float = float(entry["width"])
+		if concrete_foot:
+			Props.bevel_box(steel, base + Vector3.UP * 0.48, Vector3(width * 1.56, 1.15, width * 1.56), 0.1)
+			Props.bevel_box(footing, base + Vector3.UP * 0.92, Vector3(width * 1.78, 0.42, width * 1.78), 0.1)
+		else:
+			Props.bevel_box(paint, base + Vector3.UP * 0.45, Vector3(width * 1.7, 1.25, width * 1.7), 0.1)
 	steel.set_material(Props.weathered_material(Color("6e6357"), 0.78, 0.34))
 	paint.set_material(Props.weathered_material(FINISHES[finish], 0.64, 0.38))
 	steel.commit(mesh)
 	paint.commit(mesh)
+	if concrete_foot and not _footings.is_empty():
+		footing.set_material(Props.weathered_material(FOOTING_COLORS[finish], 0.94, 0.06))
+		footing.commit(mesh)
+	_footings.clear()
 	view.mesh = mesh
 	view.name = label
 	view.position = at
@@ -53,6 +79,9 @@ func line(parent: Node3D, row: Dictionary, ground: Callable) -> Transform3D:
 		height = 3.8
 	elif recipe == "bore_portal":
 		height = 2.8
+	var paved: bool = (LINES[recipe] as Array).has("road")
+	if paved:
+		road(parent, row, ground)
 	var terminal := Transform3D.IDENTITY
 	var last := Vector3.ZERO
 	for i in bays + 1:
@@ -78,14 +107,96 @@ func line(parent: Node3D, row: Dictionary, ground: Callable) -> Transform3D:
 				else:
 					beam(steel, last - Vector3.UP * 0.6, head - Vector3.UP * 0.6, 0.16)
 		last = head
-	mount(parent, recipe, recipe.get_slice("_", 0))
+	mount(parent, recipe, "galvanised" if paved else recipe.get_slice("_", 0))
 	return terminal
+
+
+## Cast slabs laid on the ground the row covers: joints every SLAB_M, two darker wheel tracks and
+## edges broken short of the line. Drawn only; the ball rolls on the ground itself, ROAD_LIFT_M below.
+static func road(parent: Node3D, row: Dictionary, ground: Callable) -> void:
+	var half_l := float(row.size[0]) * 0.5
+	var half_w := float(row.size[2]) * 0.5
+	var along: Array[float] = []
+	var z := -half_l
+	while z < half_l:
+		along.append(z)
+		z += 1.0
+	along.append(half_l)
+	var joint := -half_l + SLAB_M
+	while joint < half_l - 1.0:
+		along.append_array([joint - JOINT_M, joint + JOINT_M])
+		joint += SLAB_M
+	along.sort()
+	var cols := ceili(half_w * 2.0)
+	var at := func(i: int, k: int) -> Vector3:
+		var x := -half_w + half_w * 2.0 * k / cols
+		# The outer edges have broken back unevenly, in long bites with small chips in them.
+		if k == 0 or k == cols:
+			x -= signf(x) * (0.8 * _drift(along[i] / 4.7, k) + 0.15 * _scatter(i, k))
+		var w := parent.transform * Vector3(x, 0.0, along[i])
+		var y := float(ground.call(w.x, w.z)) - parent.position.y if ground.is_valid() else 0.0
+		return Vector3(x, y + ROAD_LIFT_M, along[i])
+	# Laid out once: every point asks the ground its height.
+	var rows: Array[PackedVector3Array] = []
+	for i in along.size():
+		var line := PackedVector3Array()
+		for k in cols + 1:
+			line.append(at.call(i, k))
+		rows.append(line)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in along.size() - 1:
+		var middle := (along[i] + along[i + 1]) * 0.5
+		var slab := floori((middle + half_l) / SLAB_M)
+		var seam := along[i + 1] - along[i] < JOINT_M * 2.5
+		for k in cols:
+			var x := -half_w + half_w * 2.0 * (k + 0.5) / cols
+			var tone := 0.47 + 0.12 * _scatter(slab, 91)
+			if absf(absf(x) - half_w * 0.36) < 0.8:
+				tone -= 0.09
+			if seam:
+				tone = 0.22
+			# Each corner carries how far in from the slab's edge it lies, and how far from a broken-off corner.
+			for tri: Array in [[[i, k], [i, k + 1], [i + 1, k + 1]], [[i, k], [i + 1, k + 1], [i + 1, k]]]:
+				var p: Array[Vector3] = [rows[tri[0][0]][tri[0][1]], rows[tri[1][0]][tri[1][1]], rows[tri[2][0]][tri[2][1]]]
+				st.set_normal((p[2] - p[0]).cross(p[1] - p[0]).normalized())
+				for n in 3:
+					var left: Vector3 = rows[tri[n][0]][0]
+					var right: Vector3 = rows[tri[n][0]][cols]
+					var gone := 10.0
+					for corner: Array in BROKEN:
+						if int(corner[0]) != slab:
+							continue
+						var joint_z := -half_l + SLAB_M * (slab + (1 if corner[2] else 0))
+						var from_side := right.x - p[n].x if float(corner[1]) > 0.0 else p[n].x - left.x
+						gone = absf(p[n].z - joint_z) + from_side - float(corner[3])
+					st.set_color(Color(tone, tone, tone))
+					st.set_uv(Vector2(minf(p[n].x - left.x, right.x - p[n].x), gone))
+					st.add_vertex(p[n])
+	st.set_material(load(ROAD_MATERIAL) as Material)
+	var view := MeshInstance3D.new()
+	view.mesh = st.commit()
+	view.name = "Road"
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.visibility_range_end = 420.0
+	view.visibility_range_end_margin = 22.0
+	parent.add_child(view, true)
+
+
+## Uneven ground noise along one line: scattered values a step apart, eased between.
+static func _drift(t: float, k: int) -> float:
+	var i := floori(t)
+	return lerpf(_scatter(i, k), _scatter(i + 1, k), smoothstep(0.0, 1.0, t - i))
+
+
+static func _scatter(i: int, k: int) -> float:
+	return fposmod(sin(float(i) * 12.989 + float(k) * 78.233) * 43758.5453, 1.0)
 
 
 func pier(top: Vector3, bottom: float, width: float) -> void:
 	var base := Vector3(top.x, minf(bottom, top.y - 0.6), top.z)
 	beam(steel, base, top, width)
-	Props.bevel_box(paint, base + Vector3.UP * 0.45, Vector3(width * 1.7, 1.25, width * 1.7), 0.1)
+	_footings.append({"base": base, "width": width})
 	Props.bevel_box(paint, top, Vector3(width * 1.5, 0.55, width * 1.5))
 
 

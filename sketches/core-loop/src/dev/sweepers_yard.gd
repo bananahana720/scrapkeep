@@ -4,6 +4,7 @@ extends "res://src/dev/ground_yard.gd"
 
 const CrewDefs := preload("res://src/world/crew_defs.gd")
 const Sweepers := preload("res://src/world/sweepers.gd")
+const GreatView := preload("res://src/presentation/great_view.gd")
 const SweeperView := preload("res://src/presentation/sweeper_view.gd")
 
 # "from" metres behind the crew (below 0: in front of it), "speed" the ball starts with, "passes_s" when the great ball
@@ -47,7 +48,7 @@ func _lay() -> Array:
 	for view in get_children():
 		if view is MeshInstance3D:
 			view.layers |= SHADED
-	GreatView.new().show_signs(stone, _hear, game.player.shown_position, height, SHADED)
+	GreatView.new().show_signs(stone, _show.hear, game.player.shown_position, height, SHADED)
 	_new_crew()
 	return rows
 
@@ -59,7 +60,7 @@ func _new_crew() -> void:
 	if _crew_view != null:
 		_crew_view.queue_free()
 	_crew_view = SweeperView.new()
-	_crew_view.show_crew(crew, _hear, game.camera.shake, seed_value)
+	_crew_view.show_crew(crew, _show.hear, game.camera.shake, seed_value)
 	for part in _crew_view.find_children("*", "MeshInstance3D", true, false):
 		part.layers |= SHADED
 

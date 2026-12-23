@@ -4,5 +4,6 @@
     "horned_lizard",
     "pit_burro",
     "prospector"
-  ]
+  ],
+  "pipe_crew": {"at": [14, -42], "yaw_deg": 0, "road": 1, "near_m": 20, "room": [12, -45, 18, 18], "keep_m": 8}
 }

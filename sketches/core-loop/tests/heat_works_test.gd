@@ -1,6 +1,7 @@
 extends SceneTree
 
 # PLANT --plant-weak-bottle -> [steam lifts a ball over the neck]
+# PLANT --plant-old-lift -> [90 Hz: a ball that is hot but not white gets over the neck too]
 
 # The heat works that hold more than one rule (world/heat_works.gd): a bottle kiln, driven tick by tick with a ball
 # that only has a place and a speed, and a fuse that opens its gate.
@@ -30,11 +31,16 @@ func _initialize() -> void:
 	var t := T.new("heat_works_test")
 	for rate: int in [60, 90, 120]:
 		_bottle(t, rate)
+		_not_white(t, rate)
 		_flue(t, rate)
 		_firing(t, rate)
 		_ajar(t, rate)
 	_door(t)
 	_fuse(t)
+	for rate in [60, 90, 120]:
+		_bubble(t, rate)
+	_eye(t)
+	_sheets(t)
 	quit(t.verdict())
 
 
@@ -70,6 +76,32 @@ func _bottle(t, rate: int) -> void:
 		t.check("%d Hz: it holds %d times, then bursts" % [rate, 2], bottle.open == (shot == 2) and bursts.size() == (1 if shot == 2 else 0), "shot %d" % (shot + 1))
 	works.reset()
 	t.check("%d Hz: a retry finds it whole" % rate, not bottle.open and bottle.shots == 0)
+	works.free()
+
+
+# Four fifths of white, as after one quick crossing of the hearth. It once left the water at 36 m/s and fell back in from the
+# very edge of the neck. In the game the air takes a little more than its weight off it.
+func _not_white(t, rate: int) -> void:
+	const HEAT := 0.807
+	const SLOWS := 27.2
+	const LIFTED := 1.4
+	var ball := Ball.new()
+	var works := Works.new()
+	works.setup(ball, [{"kind": "bottle", "id": "b", "at": [0, 13, 0], "size": SIZE, "shots": 3},
+		{"kind": "pool", "id": "p", "at": [0, 0, 0], "size": [14, 1, 14]}])
+	var old := "--plant-old-lift" in OS.get_cmdline_user_args()
+	works.thrown.connect(func(_at, _heat, velocity: Vector3) -> void:
+		ball.state.velocity = Vector3(velocity.x, velocity.y * (LIFTED / Works.BOTTLE_UP if old else 1.0), velocity.z))
+	ball.at = Vector3(0, 1, -6)
+	ball.state.velocity = Vector3(0, 0, 21)
+	works.glow.value = HEAT
+	var high := 0.0
+	for i in 2 * rate:
+		works.step(1.0 / rate)
+		ball.state.velocity.y -= SLOWS / rate
+		ball.at += ball.state.velocity / rate
+		high = maxf(high, ball.at.y)
+	t.check("%d Hz: a ball that is hot but not white gets over the neck too" % rate, high > SIZE[1] + 1.5, "%.1f m" % high)
 	works.free()
 
 
@@ -216,3 +248,60 @@ func _fuse(t) -> void:
 		works.step(1.0 / 60.0)
 	t.check("then it opens", works.rows[1].open)
 	works.free()
+
+
+# A bubble is no wall: it bursts, heats a cold ball, and is blown again only once the ball is away.
+func _bubble(t, rate: int) -> void:
+	var ball := Ball.new()
+	var works := Works.new()
+	var pops := []
+	works.popped.connect(func(at: Vector3) -> void: pops.append(at))
+	works.setup(ball, [{"kind": "bubble", "id": "b", "at": [0, 1.5, 0], "size": [2, 3, 2], "back_s": 2}])
+	t.check("%d Hz: a bubble stops nobody" % rate, works.get_child_count() == 0)
+	ball.at = Vector3(0, 1, -9)
+	works.step(1.0 / rate)
+	t.check("%d Hz: it waits for a touch" % rate, pops.is_empty() and works.glow.value == 0.0)
+	ball.at = Vector3(0, 1, -1)
+	for i in rate * 3:
+		works.step(1.0 / rate)
+	t.check("%d Hz: touched, it bursts once" % rate, pops.size() == 1 and works.rows[0].open, str(pops.size()))
+	works.reset()
+	works.step(1.0 / rate)
+	t.check("%d Hz: and the ball glows" % rate, works.glow.hot(), "heat %.2f" % works.glow.value)
+	ball.at = Vector3(0, 1, 60)
+	for i in int(rate * 2.1):
+		works.step(1.0 / rate)
+	t.check("%d Hz: then there is a new one" % rate, not works.rows[0].open)
+	works.free()
+
+
+func _eye(t) -> void:
+	var works := Works.new()
+	works.setup(Ball.new(), [{"kind": "eye", "id": "e", "at": [0, 0, 0], "size": [30, 1, 30]}])
+	works.beat_struck(1)
+	var first: float = works.rows[0].share
+	works.beat_struck(2)
+	t.check("the second blow lights the eye brighter", first > 0.0 and works.rows[0].share > first)
+	for i in 60:
+		works.step(1.0 / 60.0)
+	t.check("and it is dark a second later", works.rows[0].share == 0.0)
+	works.free()
+
+
+# On a round hill a flat sheet stood in the air at its corners, and in a trough its ends were under the ground.
+func _sheets(t) -> void:
+	for shape: Array in [["hill", -0.02], ["trough", 0.02]]:
+		var ground := func(x: float, z: float) -> float: return 10.0 + shape[1] * (x * x + z * z)
+		for kind: String in ["fire", "pool"]:
+			var row := Works.on_ground({"kind": kind, "id": "s", "at": [0, 0], "size": [40, 1, 10], "yaw_deg": 30, "y": null}, ground)
+			var over := -INF
+			var under := INF
+			for p: Vector3 in row.sheet.points:
+				over = maxf(over, p.y - ground.call(p.x, p.z))
+				under = minf(under, p.y - ground.call(p.x, p.z))
+			t.check("%s on a %s: no edge in the air" % [kind, shape[0]], over <= Works.SHEET_UP_M + 0.001, "%.2f" % over)
+			if kind == "fire":
+				t.check("fire on a %s: none of it is buried" % shape[0], under > 0.0, "%.2f" % under)
+			var level: Array = Array(row.sheet.points).map(func(p: Vector3) -> float: return p.y)
+			if kind == "pool" and shape[0] == "trough":
+				t.check("water in a trough is level", level.max() - level.min() < 0.001)

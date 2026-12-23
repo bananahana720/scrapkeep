@@ -29,16 +29,17 @@ Tap 1 to pick Sable, then choose a kit by number. Move with WASD. Shift boosts a
 
 Hold keys or LMB, RMB, MMB for seconds. Use + to combine. Tap releases after 0.1 s.
 Use "click 300 280" in screen pixels. Look uses degrees right/down. Use --debug on act for ball position.
-Start accepts --ground heat for a grey test yard above the park, --ground round to roll beside the great ball, --ground climb
-to push it uphill, or --ground <name> for the ground in artifacts/local/grounds. There 0 starts again, 9 changes the lane,
-8 the ground.
-Start accepts --beyond for the stages no run reaches yet; --beyond --ground track is the great track.
-Start accepts --stage 7 to begin a new run in that stage, also in one that no run reaches yet.
 Use "aim 900 400 over 0.3 while W" to turn the view until that screen pixel is in the middle.
 Start accepts --save <folder or reach name>, --size 1600x900 and --fps 60 for judging motion. Only a copy is used.
 trace.csv has one row per physics tick: film frame, ball place, speed, hook. Events of the line stand between the rows.
 Start with --yard <row> for a flat test ground with one pack on it, rolling at once. Hold R 0.6 s to start it
 again. Rows: sketches/core-loop/src/dev/yard_table.gd. --seed <n> plays another fight.
+Start accepts --ground heat for a grey test ground above the park, --ground round to roll beside the great ball, --ground climb
+to push it uphill, or --ground <name> for the one in artifacts/local/grounds. There 0 starts again, 9 changes the lane,
+8 the ground.
+Start accepts --beyond for the stages no run reaches yet; --beyond --ground track is the great track,
+--beyond --ground door goes through its last door into the fight. There 7 is the next phase, 5 the end of the climb.
+Start accepts --stage 7 to begin a new run in that stage, also in one that no run reaches yet.
 Use gamescope on Linux or Metal on macOS. Stop before the interactive AVI reaches 4 GB.
 Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.
 Use short acts in fights. Adjacent steps keep shared keys down, including across acts.
@@ -156,7 +157,17 @@ async function main() {
     if (!(err instanceof PendingFrame)) throw err;
     console.warn("The next act will pick up the missing pictures.");
   }
-  if (values.debug) console.log("ball", response.ball);
+  if (values.debug)
+    console.log(
+      "ball",
+      response.ball,
+      "heading",
+      response.heading,
+      "pitch",
+      response.pitch,
+      response.state,
+    );
+  if (values.debug && response.near) console.log("near", JSON.stringify(response.near));
 }
 main().catch((err) => {
   console.error(err.message);

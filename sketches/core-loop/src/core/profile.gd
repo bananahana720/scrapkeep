@@ -4,6 +4,8 @@ extends RefCounted
 const SafeStore := preload("res://src/core/safe_store.gd")
 
 const SCHEMA := 4
+const CARD_OWED := "card_owed:"
+const CARD_SHOWN := "card_shown:"
 const MAX_GENERATION := SafeStore.MAX_SAFE_INT
 const RUN_TALLY_KEYS := ["stages_cleared", "time", "kills", "deaths", "wardens_seen"]
 const RUN_TALLY_PREFIX := "run_tallies."
@@ -302,9 +304,21 @@ static func _merge_camp(mine: Dictionary, other: Dictionary) -> Dictionary:
 			if _whole(theirs_ring[pilot]) and int(theirs_ring[pilot]) > int(ours_ring.get(pilot, 0)):
 				ours_ring[pilot] = theirs_ring[pilot]
 		out["ring"] = ours_ring
+	if other.get("wishes") is Dictionary:
+		out["wishes"] = _merge_wishes(out.get("wishes"), other["wishes"])
 	for key in other:
 		if not out.has(key):
 			out[key] = other[key]
+	return out
+
+
+# What is home in either copy is home (camp_wishes.gd).
+static func _merge_wishes(mine: Variant, other: Dictionary) -> Dictionary:
+	var out: Dictionary = (mine as Dictionary).duplicate(true) if mine is Dictionary else {}
+	for id in other:
+		var theirs: Variant = other[id]
+		if theirs is Dictionary and (not out.get(id) is Dictionary or (str(theirs.get("state")) == "home" and str(out[id].get("state")) != "home")):
+			out[id] = theirs.duplicate(true)
 	return out
 
 
@@ -314,6 +328,11 @@ func generation() -> int:
 
 func has_pilot(id: String) -> bool:
 	return _doc["pilots"].has(id)
+
+
+# In the order they came.
+func pilot_ids() -> Array:
+	return _doc["pilots"].duplicate()
 
 
 func unlock_pilot(id: String) -> void:
@@ -569,6 +588,26 @@ func mark_seen(id: String) -> bool:
 
 func seen_ids() -> Array:
 	return _doc["seen"].duplicate()
+
+
+# An unlock card the player has not had yet is two marks in the seen list, under names no other
+# reader of that list asks for: owed when it is earned, shown once it has had its time. A save
+# without them owes nothing.
+func owe_card(id: String) -> void:
+	mark_seen(CARD_OWED + id)
+
+
+func card_shown(id: String) -> bool:
+	return mark_seen(CARD_SHOWN + id)
+
+
+func owed_cards() -> Array[String]:
+	var out: Array[String] = []
+	for mark in _doc["seen"]:
+		var id := String(mark).trim_prefix(CARD_OWED)
+		if id != mark and not is_seen(CARD_SHOWN + id):
+			out.append(id)
+	return out
 
 
 func has_option(id: String) -> bool:

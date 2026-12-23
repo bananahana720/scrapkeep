@@ -90,10 +90,11 @@ static func world_voice_of(row: Dictionary) -> String:
 	return voice_of(row, true)
 
 
+# The words alone. The name before them tells who speaks, and the plate shows that.
 static func spoken(row: Dictionary) -> String:
 	var text := String(row.get("text", ""))
 	var named := text.get_slice(": ", 0)
-	return text.trim_prefix(named + ": ") if SPEAKERS.find_key(named) != null else text
+	return text.trim_prefix(named + ": ") if SPEAKERS.find_key(named) != null or WORLD_SPEAKER_ALIASES.has(named) else text
 
 
 static func call_text(row: Dictionary, run_seed: int) -> String:
@@ -409,7 +410,7 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_sinkhole.intro.warden", "kind": "intro", "zone": "2-2", "subject": "warden",
-		"text": "Brood Warden at the pool. That's the Waking knocking underneath.",
+		"text": "Lamp Warden at the pool. That's the Waking knocking underneath.",
 	},
 	{
 		"id": "lore.dig_depths.intro.waking", "kind": "intro", "zone": "2-2",
@@ -440,7 +441,7 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_islands.note.lookout", "kind": "field_note", "zone": "3-1", "fragment": "dam_era_lookout_log",
-		"text": "Fire lookout log: isle's waterfall seen from the tower. Mist never reaches the net. Net is wet anyway.",
+		"text": "Lookout log: isle's waterfall. Mist never reaches the net. Net is wet anyway.",
 	},
 	{
 		"id": "lore.park_islands.note.balloon", "kind": "field_note", "zone": "3-1", "fragment": "fleet_cage_manifest",
@@ -745,25 +746,6 @@ const WORLD_TWO_COLD_OPEN := {
 	},
 }
 
-const KEST_RESCUE_BANTER := [
-	{
-		"id": "lore.dig.kest_rescue.1",
-		"zone": "2-1",
-		"speaker": "Kest",
-		"line": "Bolt jammed three shifts ago. Good thing you roll heavier than the Fleet.",
-		"skippable": true,
-		"duration_s": 2.8,
-	},
-	{
-		"id": "lore.dig.kest_rescue.2",
-		"zone": "2-1",
-		"speaker": "Moss",
-		"line": "Is that Kest? Tell her the tea's measured.",
-		"skippable": true,
-		"duration_s": 2.8,
-	},
-]
-
 const WAKING_INTRO_CARD := {
 	"id": "lore.dig_depths.waking_card",
 	"zone": "2-2",
@@ -777,10 +759,6 @@ const WAKING_INTRO_CARD := {
 
 static func world_two_cold_open(landmark_kind: String) -> Dictionary:
 	return WORLD_TWO_COLD_OPEN.get(landmark_kind, {})
-
-
-static func kest_rescue_banter() -> Array:
-	return KEST_RESCUE_BANTER
 
 
 const WORLD_THREE_COLD_OPEN := {
@@ -893,7 +871,7 @@ const WORLD_CALLS := [
 	{"id": "call.dig.warden_pit", "on": "beacon_unsealed", "arg": [0, 3], "world": 2, "speaker": "dig_crew",
 		"text": ["Headframe gates unsealed. Pit stopped knocking for six seconds.", "Warden off the bench. Hoist bell rang once by itself.", "Pit Warden clocked out. We counted our fingers twice to check."]},
 	{"id": "call.dig.warden_sinkhole", "on": "beacon_unsealed", "arg": [0, 4], "world": 2, "speaker": "caisson_crew",
-		"text": ["Brood quieted. Pool dropped two rungs while nobody looked.", "Sinkhole gates open. Lamps turned back toward the door.", "Warden down in the dark. Our pumps finally agree on direction."]},
+		"text": ["Lamp Warden quiet. Pool dropped two rungs while nobody looked.", "Sinkhole gates open. Lamps turned back toward the door.", "Warden down in the dark. Our pumps finally agree on direction."]},
 	{"id": "call.dig.tailings", "on": "event_started", "arg": [0, "tailings_slump"], "world": 2, "speaker": "dig_crew",
 		"text": ["Bench slipped. Heard the knock before the stones went.", "That cut just settled. Nobody's digging on this shift."]},
 	{"id": "call.dig.drain", "on": "event_started", "arg": [0, "cenote_drain"], "world": 2, "speaker": "caisson_crew",

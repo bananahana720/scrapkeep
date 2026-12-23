@@ -7,7 +7,7 @@ const RUN_KEY := "field_tools"
 
 const ROWS := {
 	RELAY: {
-		"world": 1, "name": "Pump Relay", "shape": "wave", "icon": RELAY,
+		"world": 1, "name": "Pump Striker", "shape": "wave", "icon": RELAY,
 		"action": "Ram two machines in 2s for lightning.",
 		"story": "The old pump crew used a second knock to close the circuit.",
 	},

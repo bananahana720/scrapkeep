@@ -12,6 +12,8 @@ extends Node3D
 #          "loose" names it for the double beat: on the second blow it stands ajar for a moment, with fire enough in it
 #          to make a ball glow
 #   lamp   lights when a glowing ball passes
+#   bubble  hot glass on a stick. It never slows a ball: it bursts, makes it glow, and is blown again after "back_s"
+#   eye    a round glass in the floor, lit from below by each blow of the double beat
 #   bottle a brick kiln with a door toward its +z, a neck and a pool in its foot. Steam sends a ball up the neck. After
 #          "shots" of those it bursts, and a stump stays
 #   firing no place of its own. One after another the kilns in "of" are fired, each a list of rows that light up in that
@@ -32,6 +34,7 @@ signal burst(at: Vector3)
 # A kiln starts to light up, and is fired once all of it burns.
 signal kiln_lit(at: Vector3)
 signal kiln_fired(at: Vector3)
+signal popped(at: Vector3)
 signal loosened(place: String, at: Vector3)
 
 # How far ahead of the ball a hot thing gives way, in seconds of its own motion. A ball must never touch it.
@@ -55,15 +58,21 @@ const DOOR_SIDES := 4
 const DOOR_RINGS := 2
 const STUMP_RINGS := 1
 # Shut in, steam throws harder. It reaches the middle of the neck as it comes up to it.
-const BOTTLE_UP := 1.4
+const BOTTLE_UP := 1.5
 const TO_NECK_S := 0.8
 const AJAR_S := 1.0
 const AJAR_REACH_M := 4.0
 const FIRED_PUSH := 2.0
+# How bright each blow of the beat lights an eye, and how long that takes to fade.
+const EYE_BLOWS := [0.6, 1.0]
+const EYE_FADE_S := 0.9
 # The first firing does not wait as long as the later ones.
 const FIRST_FIRING := 0.35
 # How far a fire and a pool reach into the ground, so a ball that rolls over a dip stays in them.
 const SUNK_M := {"fire": 1.0, "pool": 0.5}
+# A fire bed lies on the ground as it is. Water is level, and where the ground falls away under it, it runs down with it.
+const SHEET_BIT_M := 1.5
+const SHEET_UP_M := 0.1
 
 var glow := BallGlow.new()
 var ball
@@ -91,6 +100,25 @@ func remove(built: Dictionary) -> void:
 		if is_same(rows[i], built):
 			rows.remove_at(i)
 			return
+
+
+# The rows for what a ground's plan lists, moved to `at`. Rows speak world metres.
+static func rows_of(plan: Dictionary, at := Vector3.ZERO) -> Array:
+	var out := []
+	for f in plan.get("fires", []):
+		var row := {"kind": "fire", "at": [f.x, f.y + 1.0, f.z], "size": [f.w, 4.0, f.l]}
+		if f.kind == "blue":
+			row["top"] = 1.4
+		out.append(row)
+	for f in plan.get("pools", []):
+		out.append({"kind": "pool", "at": [f.x, f.y, f.z], "size": [f.w, 1.0, f.l]})
+	for f in plan.get("glass", []):
+		out.append({"kind": "melt", "form": "glass", "at": [f.x, f.y, f.z], "size": [f.w, 1.2, f.l], "yaw_deg": f.yaw, "back_s": 6.0})
+	for f in plan.get("draughts", []):
+		out.append({"kind": "draught", "at": [f.x, f.y, f.z], "size": [f.w, f.h, f.l], "yaw_deg": f.yaw, "push": f.push})
+	for row in out:
+		row.at = [row.at[0] + at.x, row.at[1] + at.y, row.at[2] + at.z]
+	return out
 
 
 # A row of a park's "heat_rows" in world metres. Its "y" is a foot. Without one it lies on the ground, at its slope.
@@ -128,7 +156,24 @@ static func on_ground(row: Dictionary, ground: Callable) -> Dictionary:
 	out["up"] = up
 	var at: Vector3 = Vector3(row.at[0], foot, row.at[1]) + up * (row.size[1] * 0.5 - SUNK_M.get(row.kind, 0.0))
 	out["at"] = [at.x, at.y, at.z]
+	if SUNK_M.has(row.kind):
+		out["sheet"] = _sheet(row, foot, ground)
 	return out
+
+
+# The drawn top of a fire or a pool: rows of points across it, in world metres.
+static func _sheet(row: Dictionary, foot: float, ground: Callable) -> Dictionary:
+	var turn := Basis(Vector3.UP, deg_to_rad(row.yaw_deg))
+	var bits := Vector2i(maxi(1, ceili(row.size[0] / SHEET_BIT_M)), maxi(1, ceili(row.size[2] / SHEET_BIT_M)))
+	var points := PackedVector3Array()
+	for j in bits.y + 1:
+		for i in bits.x + 1:
+			var p := turn * Vector3((float(i) / bits.x - 0.5) * row.size[0], 0.0, (float(j) / bits.y - 0.5) * row.size[2]) + Vector3(row.at[0], 0.0, row.at[1])
+			p.y = ground.call(p.x, p.z)
+			if row.kind == "pool":
+				p.y = minf(p.y, foot)
+			points.append(p + Vector3.UP * SHEET_UP_M)
+	return {"bits": bits, "points": points}
 
 
 static func _v3(a: Array) -> Vector3:
@@ -238,7 +283,7 @@ func step(delta: float) -> void:
 					_quench(at, velocity)
 			"draught":
 				if _inside(r, at, 0.0) and (r.row.get("speed") == null or velocity.dot(r.frame.basis.z) < r.row.speed):
-					ball.add_external_accel(r.frame.basis.z * float(r.row.push) * (FIRED_PUSH if r.fired else 1.0))
+					ball.add_external_accel(r.frame.basis.z * float(r.row.push) * pull(r))
 			"melt":
 				if r.get("ajar", 0.0) > 0.0:
 					r.ajar -= delta
@@ -250,6 +295,16 @@ func step(delta: float) -> void:
 				if not r.open and glow.hot() and at.distance_to(r.frame.origin) < LAMP_REACH_M:
 					r.open = true
 					lit.emit(r.frame.origin)
+			"bubble":
+				if r.open:
+					_set_again(r, delta, at)
+				elif _inside(r, at, Tuning.RADIUS):
+					_open(r, true)
+					r.wait = r.row.back_s
+					glow.value = maxf(glow.value, 1.0)
+					popped.emit(r.frame.origin)
+			"eye":
+				r.share = move_toward(r.share, 0.0, delta / EYE_FADE_S)
 			"fuse":
 				_step_fuse(r, delta, at)
 			"bottle":
@@ -326,16 +381,40 @@ func _step_firing(r: Dictionary, delta: float) -> void:
 		r.due = chance.randf_range(r.row.every_s[0], r.row.every_s[1])
 
 
+# How many times its own strength a draught pulls now. A fired one does not add to what it has gained.
+static func pull(r: Dictionary) -> float:
+	return maxf(r.get("gain", 1.0), FIRED_PUSH if r.fired else 1.0)
+
+
+# How high a fire burns, from 0 to 1: what a firing gives it, or what it has gained for good.
+static func height(r: Dictionary) -> float:
+	return maxf(r.share, r.get("lift", 0.0))
+
+
+# From now on the draught of that name pulls so many times as hard. A retry keeps it.
+func strengthen(id: String, gain: float) -> void:
+	for r in rows:
+		if r.id == id:
+			r["gain"] = gain
+
+
+# So high the fire of that name burns, whatever is fired.
+func lift(id: String, high: float) -> void:
+	for r in rows:
+		if r.id == id:
+			r["lift"] = high
+
+
 func _kiln(r: Dictionary) -> Array[Dictionary]:
 	return rows.filter(func(other: Dictionary) -> bool: return other.id in r.row.of[r.kiln])
 
 
 # Listens to the double beat: the first blow warns, the second frees.
 func beat_struck(blow: int, _beat := {}) -> void:
-	if blow != 2:
-		return
 	for r in rows:
-		if r.kind == "melt" and r.row.has("loose") and not r.open:
+		if r.kind == "eye":
+			r.share = EYE_BLOWS[clampi(blow, 1, EYE_BLOWS.size()) - 1]
+		if blow == 2 and r.kind == "melt" and r.row.has("loose") and not r.open:
 			r.ajar = AJAR_S
 			loosened.emit(r.row.loose, r.frame.origin)
 
@@ -350,11 +429,16 @@ static func _inside(r: Dictionary, at: Vector3, margin: float) -> bool:
 	return p.x <= half.x and p.y <= half.y and p.z <= half.z
 
 
+# What gave way comes back once the ball is well clear of it.
+func _set_again(r: Dictionary, delta: float, at: Vector3) -> void:
+	r.wait -= delta
+	if r.row.get("back_s", 0.0) > 0.0 and r.wait <= 0.0 and not _inside(r, at, CLEAR_M):
+		_open(r, false)
+
+
 func _step_melt(r: Dictionary, delta: float, at: Vector3, velocity: Vector3) -> void:
 	if r.open:
-		r.wait -= delta
-		if r.row.get("back_s", 0.0) > 0.0 and r.wait <= 0.0 and not _inside(r, at, CLEAR_M):
-			_open(r, false)
+		_set_again(r, delta, at)
 		return
 	if not glow.hot():
 		return

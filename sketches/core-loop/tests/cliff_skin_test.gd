@@ -4,12 +4,18 @@ extends SceneTree
 # rock it hits, and every steep part of a baked park has drawn rock in place of the plain
 # ground. No piece of it hangs in the air. Measured on the baked files. A skin pushed out by
 # half a metre, a skin with a tile missing and a loose block must all be caught.
+# However steep the wall, the rock ends at its rim. That is measured on a shaft built here, not on the baked files.
+# In a park in the sky nothing but the net lies below the rim, so there the rule is about flight: a ball that
+# leaves the rim at half its cruise speed never meets drawn rock, and the drawn top lies on the ground it rolls on.
 
 const T := preload("res://tests/support/t.gd")
 const CliffShape := preload("res://src/world/park/cliff_shape.gd")
+const CragShape := preload("res://src/world/park/crag_shape.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Bake := preload("res://tools/park_cliff_bake.gd")
+const CliffMesher := preload("res://tools/cliff_mesher.gd")
 const ParkBake := preload("res://tools/park_region_bake.gd")
 const ALLOWED_M := 0.3
 const BALL_TOP_M := 5.0
@@ -20,10 +26,21 @@ const STRAY := 0
 # The camera keeps about this far from a steep face.
 const OUT_ALLOWED_M := 0.1
 const OVER_ALLOWED_M := 0.02
+# A drawn edge this much lower than the solid one is air to roll on. As much as EDGE_M of it may be missing from the
+# rim inward, and the voxels of the carver are HALF_VOXEL_M more or less.
+const EDGE_DROP_M := 0.5
+const EDGE_M := 0.4
+const HALF_VOXEL_M := 0.4
 const TILE_M := 40.0
 # One drawn mesh holds several tiles. Points this near the side of a tile belong to the next one too, points this near each other are one.
 const SIDE_M := 2.1
 const WELD_M := 0.04
+# A shaft in a level top, as deep and as sheer as the steepest one in a park.
+const SHAFT_M := 72.0
+const SHAFT_HALF_M := 6.0
+const TOP_Y := 76.0
+const OVER_RIM_M := 0.2
+
 
 var t := T.new("cliff_skin_test")
 
@@ -33,6 +50,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_check_rim()
 	var seen := 0
 	for map_id: String in ParkBake.ALL_MAPS:
 		if not CliffSkin.has_bake(map_id):
@@ -43,6 +61,10 @@ func _run() -> void:
 		var pack: Resource = load(dir + "/cliffs.res")
 		var tiles: Array = pack.get_meta(&"tiles")
 		var places: PackedVector3Array = pack.get_meta(&"places")
+		var outline := Bake.outline_of(map_id, ground)
+		if outline != null:
+			_check_crag(map_id, ground, outline, tiles, places)
+			continue
 		var off := _measure(ground, tiles, places, 0.0)
 		t.check("%s: drawn rock lies on the solid rock where a ball can be" % map_id, off.points > 1000 and off.worst <= ALLOWED_M,
 			"%d points, worst %.2f m at %s, %d beyond %.1f m" % [off.points, off.worst, off.at, off.beyond, ALLOWED_M])
@@ -79,6 +101,190 @@ func _run() -> void:
 			hurried.free()
 	t.check("a park has drawn rock", seen > 0)
 	quit(t.verdict())
+
+
+func _check_rim() -> void:
+	var side := CliffShape.SIDE
+	var heights := PackedFloat32Array()
+	heights.resize(side * side)
+	heights.fill(TOP_Y)
+	var middle := side / 2 + int(CliffMesher.TILE_M * 0.5 / CliffShape.STEP)
+	var reach := int(SHAFT_HALF_M / CliffShape.STEP)
+	for z in range(middle - reach, middle + reach + 1):
+		for x in range(middle - reach, middle + reach + 1):
+			heights[z * side + x] = TOP_Y - SHAFT_M
+	var skip := PackedByteArray()
+	skip.resize((side - 1) * (side - 1))
+	var ground := CliffShape.Ground.make(heights, skip)
+	var tile := int(CliffShape.HALF / CliffMesher.TILE_M)
+	for rock: String in CliffShape.ROCKS:
+		var worst := -INF
+		var on_wall := 0
+		var shape := CliffShape.new(ground, CliffShape.ROCKS[rock], 1)
+		var mesher := CliffMesher.new(shape)
+		mesher.build(tile, tile, 0, false)
+		for at in mesher.points:
+			worst = maxf(worst, at.y - TOP_Y)
+			on_wall += 1 if at.y < TOP_Y - 5.0 else 0
+		# The points of a mesh may miss the worst place, so the rule itself is asked too, close behind the rim.
+		var rim := (middle - reach) * CliffShape.STEP - CliffShape.HALF
+		for n in 24:
+			shape.stand_at(rim - CliffShape.STEP + 0.01, rim + n * 0.5)
+			for up in 40:
+				if shape.solid(TOP_Y + up * 0.05) < 0.0:
+					worst = maxf(worst, up * 0.05)
+		t.check("%s: the rock of a sheer wall ends at its rim" % rock, on_wall > 1000 and worst <= OVER_RIM_M,
+			"up to %.2f m over the rim, %d points on the wall" % [worst, on_wall])
+
+
+func _check_crag(map_id: String, ground: CliffShape.Ground, outline: CragShape.Outline, tiles: Array, places: PackedVector3Array) -> void:
+	var flight := _in_flight(map_id, ground, outline, tiles, places)
+	t.check("%s: a ball that leaves the rim meets no drawn rock" % map_id, flight.points > 1000 and flight.share < 0.002,
+		"%d points, %.2f %% in its way, worst %.2f m" % [flight.points, flight.share * 100.0, flight.worst])
+	t.check("%s: rock pushed out by two metres is caught" % map_id, _in_flight(map_id, ground, outline, tiles, places, 2.0).share > 0.01)
+	var top := _on_top(ground, outline, tiles, places)
+	t.check("%s: the drawn top lies on the ground a ball rolls on" % map_id, top.points > 1000 and top.share < 0.005,
+		"%d points, %.2f %% off, worst %.2f m" % [top.points, top.share * 100.0, top.worst])
+	t.check("%s: a top a hand too high is caught" % map_id, _on_top(ground, outline, tiles, places, 0.6).share > 0.5)
+	var edge := _on_air(ground, outline, tiles, places)
+	t.check("%s: a ball at the rim rolls on drawn rock" % map_id, edge.points > 1000 and edge.share < 0.002,
+		"%d spots, %.2f %% on air, first %s" % [edge.points, edge.share * 100.0, edge.first])
+	t.check("%s: a rim that sits back by a metre and a half is caught" % map_id, _on_air(ground, outline, tiles, places, 1.5).share > 0.05)
+	var left_out := outline.mask(ground)
+	for k in left_out.size():
+		if outline.off[k] > 0.0:
+			left_out[k] = 0
+	# A cell on the rim is part rock, part open sky. Only its rock has to be drawn.
+	var shape := CragShape.new(ground, CliffShape.ROCKS.granite, 1, outline)
+	var on_rock := func(spots: PackedVector2Array) -> PackedVector2Array:
+		var kept := PackedVector2Array()
+		for spot in spots:
+			shape.stand_at(spot.x, spot.y)
+			if shape.off <= 0.0:
+				kept.append(spot)
+		return kept
+	var open := _gaps(left_out, tiles, places)
+	var gaps: PackedVector2Array = on_rock.call(open)
+	t.check("%s: no gap between the ground and the drawn rock" % map_id, gaps.size() <= STRAY,
+		"%d spots, first %s, %d more over open sky" % [gaps.size(), gaps.slice(0, 3), open.size() - gaps.size()])
+	open = _gaps(left_out, tiles.slice(1), places.slice(1))
+	gaps = on_rock.call(open)
+	t.check("%s: missing rock leaves gaps" % map_id, gaps.size() > STRAY, "%d spots, %d more over open sky" % [gaps.size(), open.size() - gaps.size()])
+	var loose := _loose(tiles, places)
+	t.check("%s: no piece of rock hangs in the air" % map_id, loose.is_empty(), "%d pieces, first %s" % [loose.size(), loose.slice(0, 3)])
+
+
+# The rock outside the outline of the tops, against the way of a ball that leaves them level at half its cruise speed.
+# Above the net it also keeps to CragShape.OUT_CAP_M, however high the top.
+func _in_flight(map_id: String, ground: CliffShape.Ground, outline: CragShape.Outline, tiles: Array, places: PackedVector3Array, push := 0.0) -> Dictionary:
+	var shape := CragShape.new(ground, CliffShape.ROCKS.granite, 1, outline)
+	var tuning := Tuning.new()
+	var leaves := tuning.f("cruise") * 0.5
+	var falls := tuning.f("gravity")
+	var net_y := float(JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id)).air.net_y)
+	var out := {"points": 0, "share": 0.0, "worst": 0.0}
+	var met := 0
+	for i in tiles.size():
+		var points: PackedVector3Array = tiles[i].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for p in range(i % EVERY, points.size(), EVERY):
+			var at := points[p] + places[i]
+			shape.stand_at(at.x, at.z)
+			if not shape.sheer or shape.off < 0.5:
+				continue
+			out.points += 1
+			var flown := leaves * sqrt(2.0 * maxf(shape.rim_y - at.y, 0.0) / falls)
+			if at.y > net_y:
+				flown = minf(flown, CragShape.OUT_CAP_M)
+			var before := shape.off + push - flown
+			if before > ALLOWED_M + CragShape.LIP_M:
+				met += 1
+				out.worst = maxf(out.worst, before)
+	out.share = float(met) / maxi(out.points, 1)
+	return out
+
+
+func _on_top(ground: CliffShape.Ground, outline: CragShape.Outline, tiles: Array, places: PackedVector3Array, push := 0.0) -> Dictionary:
+	var shape := CragShape.new(ground, CliffShape.ROCKS.granite, 1, outline)
+	var out := {"points": 0, "share": 0.0, "worst": 0.0}
+	var wrong := 0
+	for i in tiles.size():
+		# A flat top has few points, so the middle of every face that looks up is measured too.
+		var faces: PackedVector3Array = tiles[i].get_faces()
+		for p in faces.size():
+			var f := p - p % 3
+			if absf((faces[f + 1] - faces[f]).cross(faces[f + 2] - faces[f]).normalized().y) < 0.7:
+				continue
+			var at := faces[p] if p % 3 > 0 else (faces[f] + faces[f + 1] + faces[f + 2]) / 3.0
+			at += places[i]
+			shape.stand_at(at.x, at.z)
+			# Steps on the top belong to the rule for walls. At the outline itself the ground breaks off within a metre.
+			if not shape.sheer or shape.off > -1.0 or shape.steepness > 1.4 or at.y < shape.h - 1.0:
+				continue
+			out.points += 1
+			var off := absf(at.y + push - shape.h)
+			if off > ALLOWED_M:
+				wrong += 1
+				out.worst = maxf(out.worst, off)
+	out.share = float(wrong) / maxi(out.points, 1)
+	return out
+
+
+# Half-metre spots along the rim of the tops, where the ground itself is not drawn, and the drawn rock under each.
+# `back` leaves out all rock that near the rim.
+func _on_air(ground: CliffShape.Ground, outline: CragShape.Outline, tiles: Array, places: PackedVector3Array, back := 0.0) -> Dictionary:
+	var shape := CragShape.new(ground, CliffShape.ROCKS.granite, 1, outline)
+	var bare := outline.mask(ground)
+	var side := CliffShape.SIDE
+	var spots := {}
+	var out := {"points": 0, "share": 0.0, "first": []}
+	for z in range(1, side - 2):
+		for x in range(1, side - 2):
+			var k := z * side + x
+			var near := minf(minf(absf(outline.off[k]), absf(outline.off[k + 1])), minf(absf(outline.off[k + side]), absf(outline.off[k + side + 1])))
+			if near > 2.0 or mini(mini(bare[k], bare[k + 1]), mini(bare[k + side], bare[k + side + 1])) <= CliffShape.BARE:
+				continue
+			var here := PackedVector3Array()
+			for n in 16:
+				var at := Vector2(x + (n % 4 + 0.53) / 4.0, z + (n / 4 + 0.46) / 4.0) * CliffShape.STEP - Vector2.ONE * CliffShape.HALF
+				shape.stand_at(at.x, at.y)
+				if shape.sheer and shape.off < -EDGE_M - HALF_VOXEL_M and shape.off > -2.0 and shape.steepness < 1.4:
+					here.append(Vector3(at.x, shape.h, at.y))
+			if not here.is_empty():
+				spots[Vector2i(x, z)] = here
+				out.points += here.size()
+	for i in tiles.size():
+		var faces: PackedVector3Array = tiles[i].get_faces()
+		for f in range(0, faces.size(), 3):
+			var a := faces[f] + places[i]
+			var b := faces[f + 1] + places[i]
+			var c := faces[f + 2] + places[i]
+			var low := Vector2i(((Vector2(minf(a.x, minf(b.x, c.x)), minf(a.z, minf(b.z, c.z))) + Vector2.ONE * CliffShape.HALF) / CliffShape.STEP).floor())
+			var high := Vector2i(((Vector2(maxf(a.x, maxf(b.x, c.x)), maxf(a.z, maxf(b.z, c.z))) + Vector2.ONE * CliffShape.HALF) / CliffShape.STEP).floor())
+			for z in range(low.y, high.y + 1):
+				for x in range(low.x, high.x + 1):
+					var cell := Vector2i(x, z)
+					if not spots.has(cell):
+						continue
+					var left := PackedVector3Array()
+					for spot: Vector3 in spots[cell]:
+						var hit = Geometry3D.ray_intersects_triangle(spot + Vector3.UP * EDGE_DROP_M, Vector3.DOWN, a, b, c)
+						if hit != null and back > 0.0:
+							shape.stand_at(spot.x, spot.z)
+							if shape.off > -back:
+								hit = null
+						if hit == null or hit.y < spot.y - EDGE_DROP_M:
+							left.append(spot)
+					if left.is_empty():
+						spots.erase(cell)
+					else:
+						spots[cell] = left
+	var open := 0
+	for cell: Vector2i in spots:
+		open += spots[cell].size()
+		if out.first.size() < 3:
+			out.first.append(spots[cell][0])
+	out.share = float(open) / maxi(out.points, 1)
+	return out
 
 
 func _measure(ground: CliffShape.Ground, tiles: Array, places: PackedVector3Array, push: float) -> Dictionary:

@@ -217,6 +217,9 @@ static func dress_wall(parent: Node3D, body: Node3D, kit_id: String, size: Vecto
 static func _model(parent: Node3D, model: String, at: Vector3) -> Node3D:
 	var node: Node3D = (load(MODELS % model) as PackedScene).instantiate()
 	EnemyCampBodies.dress(node, SURFACE_WORLD)
+	# The crust closes a gap in the park's cliff and is made of the same stone.
+	if model.begins_with("sink_crust_wall"):
+		EnemyCampBodies.dress_rock(node, "plain_rock")
 	parent.add_child(node)
 	node.position = at
 	return node

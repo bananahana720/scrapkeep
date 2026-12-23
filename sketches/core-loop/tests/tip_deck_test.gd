@@ -33,5 +33,9 @@ func _initialize() -> void:
 		t.check("%d Hz: it waits for a ball in the way" % rate, deck.collision_layer == 0)
 		deck.step(1.0 / rate, Vector3(0, 30, 0))
 		t.check("%d Hz: then it is solid" % rate, deck.collision_layer == 1)
+		var foot := 0.0
+		for p: Vector3 in deck.heap():
+			foot = maxf(foot, (deck.transform * p).z)
+		t.check("%d Hz: it is solid as far as its boxes are drawn" % rate, absf(foot - LONG / cos(deg_to_rad(RISE))) < 0.6, str(foot))
 		deck.free()
 	quit(t.verdict())

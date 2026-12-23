@@ -26,6 +26,9 @@ const CUT_STEP_S := 0.05
 const CUT_MAX_S := 5.0
 const BANK_SPAN := TAU / 3.0
 const PATIENCE := 45.0
+# The machine itself reminds an idle player at 20 s. Only when that did not help is the player stuck.
+# The clock stands still while a mark warns, and the later phases warn far more often, so their waits are shorter.
+const STUCK_S := [30.0, 30.0, 15.0, 15.0, 30.0]
 const VENT_NEAR := 8.0
 const QUOTAS := [0, 4, 4, 4]
 const WALL_NEAR := 5.0
@@ -37,6 +40,11 @@ const NEAR_SPEED := 17.0
 const FLEE_SPEED := 23.0
 const FLEE_S := 1.5
 const SPIN_S := 0.7
+# His coat and head as they are drawn on the seat, a hand's breadth smaller. Hat and feather are left out.
+const RIDER_R := 1.6
+const RIDER_H := 3.8
+const RIDER_NEAR := 1.4
+const RIDER_TOP := 0.7
 const HONK_NEAR := 14.0
 # A crash is baited, never given away: shorter than this and he has not charged at all.
 const RUN_UP := 16.0
@@ -60,6 +68,8 @@ var hits := 0
 var reminders := 0
 var _burst: Callable
 var _idle := 0.0
+var _since_gain := 0.0
+var _patience := INF
 var _audio
 var _mouth: Node3D
 var _river
@@ -71,6 +81,7 @@ var _honk := 0.0
 var _jet := 0
 var _cases: Array[Node3D] = []
 var _stool: MeshInstance3D
+var _rider_shape: CollisionShape3D
 var _spar: MeshInstance3D
 var _wheels: Array[Node3D] = []
 
@@ -146,6 +157,8 @@ func enter(phase: int) -> void:
 		_river.stoke(phase == 3)
 	if phase == 3 and _lighting != null:
 		_lighting.fit_crash_plates(QUOTAS[phase])
+	_since_gain = 0.0
+	_patience = STUCK_S[phase]
 	if _mouth != null:
 		_mouth.basis = Basis(Vector3.RIGHT, -PI * 0.5)
 	if phase <= 2:
@@ -163,6 +176,7 @@ func score(phase: int, at: Vector3, part := "cockpit") -> void:
 	if hits >= QUOTAS[phase]:
 		return
 	hits += 1
+	_since_gain = 0.0
 	if phase in [1, 3] and _lighting != null:
 		_lighting.fracture(hits)
 	if phase == 3:
@@ -334,6 +348,15 @@ static func run_on(elapsed: float) -> float:
 	return Rules.CHARGE_OVERSHOOT + Rules.CHARGE_SPEED * 0.5 * impatience(elapsed)
 
 
+# No load in the furnace, no valve, no crash and no hit on the scooter for a long while.
+func stuck() -> bool:
+	return _since_gain >= _patience
+
+
+func no_gain(dt: float) -> void:
+	_since_gain += dt
+
+
 func nudge(dt: float, target: Node3D, elapsed := 0.0) -> void:
 	_idle += dt
 	var impatient := elapsed >= PATIENCE and elapsed - dt < PATIENCE
@@ -416,8 +439,16 @@ func settle_seat(scooter: Node3D, elapsed: float, distance: float) -> void:
 	var rider = scooter.get_node_or_null("Admiral")
 	if rider == null:
 		return
+	if not is_instance_valid(_rider_shape):
+		_rider_shape = CollisionShape3D.new()
+		_rider_shape.name = "RiderShape"
+		_rider_shape.shape = CapsuleShape3D.new()
+		_rider_shape.shape.radius = RIDER_R
+		_rider_shape.shape.height = RIDER_H
+		scooter.add_child(_rider_shape)
 	var travel := smoothstep(0.0, 0.22, elapsed) * (1.0 - smoothstep(1.15, 2.4, elapsed))
 	rider.absorb_landing(travel)
+	_rider_shape.transform = rider.torso()
 	var foot := scooter.to_local(_stool.get_parent_node_3d().to_global(Vector3(-2.75, 3.03, 1.2)))
 	var seat: Vector3 = rider.position - Vector3.UP * 0.75
 	_stool.global_position = scooter.to_global(seat)
@@ -427,6 +458,29 @@ func settle_seat(scooter: Node3D, elapsed: float, distance: float) -> void:
 		return
 	_spar.position = foot + arm * 0.5
 	_spar.basis = Basis(Quaternion(Vector3.UP, arm.normalized())).scaled_local(Vector3(1, arm.length(), 1))
+
+
+# While he spins off and flees he cannot be caught, and his body would swing round into the ball.
+func rider_passes(on: bool) -> void:
+	if is_instance_valid(_rider_shape):
+		_rider_shape.disabled = on
+
+
+# The ball is on him, not on the scooter below him.
+func meets_rider(ball: Vector3) -> bool:
+	return is_instance_valid(_rider_shape) and not _rider_shape.disabled and _rider_gap(ball).length() <= RIDER_R + RIDER_NEAR
+
+
+# From above on him: the ball stands on his head or his shoulders.
+func over_rider(ball: Vector3) -> bool:
+	return meets_rider(ball) and _rider_gap(ball).normalized().y >= RIDER_TOP
+
+
+# From the middle line of his body to the ball.
+func _rider_gap(ball: Vector3) -> Vector3:
+	var body := _rider_shape.global_transform
+	var reach := body.basis.y * (RIDER_H * 0.5 - RIDER_R)
+	return ball - Geometry3D.get_closest_point_to_segment(ball, body.origin - reach, body.origin + reach)
 
 
 func shed_case(at: Vector3) -> bool:

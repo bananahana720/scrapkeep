@@ -72,9 +72,18 @@ var _victory_hold := 0.0
 var _engaged := false
 var _sighted := false
 const SIGHT_SHARE := 3.5
+# A way round is for a Warden behind rock. Whoever has a near one before their eyes for this long rolls straight at it.
+const SEEN_S := 0.5
+# From farther off the Warden can be in sight across a drop or over a bank that no ball rolls straight through.
+const SEEN_NEAR_M := 150.0
+# What stands this close to the Warden is part of its place and hides nothing.
+const SEEN_SLACK_M := 6.0
+const WORLD_LAYER := 1
 var _warden_at := Vector3.ZERO
+var _held := false
 var _stops := GoalStops.new()
 var _stop_at := Vector3.INF
+var _seen_s := 0.0
 const SEALED_CAP := 0.99
 const WARDEN_MATCH := 6.0
 var _warned := {}
@@ -89,6 +98,8 @@ var _home_boss: Node = null
 var _pieces := {}
 var _world := 0
 var _exit_ride
+# The Warden is just falling, and the ride out of its park is not laid yet.
+var _falls := false
 var _launched := false
 var _flight := 0.0
 var _seam_take := false
@@ -150,7 +161,7 @@ func bind_gameplay(ctx_ref, beacon_ref) -> void:
 		layer.add_child(start_card)
 		start_card.pick_requested.connect(take_start_pick)
 		start_card.reroll_requested.connect(reroll_start_pick)
-		start_card.tier_requested.connect(func(value: int): if not _start_card_covered(): choose_run_tier(value))
+		start_card.tier_requested.connect(_choose_shift)
 		start_card.covered = _start_card_covered
 	if not _gameplay_events_wired:
 		_gameplay_events_wired = true
@@ -301,6 +312,8 @@ func _read_boss_ahead() -> void:
 	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		return
 	var script = BackgroundLoads.take(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
+	if status == ResourceLoader.THREAD_LOAD_FAILED:
+		BackgroundLoads.drop(path)
 	_boss_reads[path] = script if script is Script else false
 	if script is Script and script.get_script_method_list().any(func(m): return m.name == "prepare_arena"):
 		script.call("prepare_arena")
@@ -425,13 +438,14 @@ func show_start_card() -> void:
 	var interactive: bool = not ctx.root.bot_driven and not (take != null and take.busy())
 	var briefing: bool = host != null and host.armed
 	var offered: bool = interactive and in_stage() and ctx.run.start_pick_pending() \
-			and not (host != null and host.kit_pick_due()) and not start_pick_waits()
+			and not (host != null and host.kit_pick_due()) and not start_pick_waits() and not _turn_park() \
+			and not (gift_on_hooks() and not shift_open())
 	var needs_stop: bool = ctx.run.start_pick.get("deferred", false) or (briefing and start_pick_at_yard())
 	_pick_waits = offered and (choice_blocked() or (needs_stop and not start_pick_open() and not choice_may_open()))
 	start_card.set_interactive(interactive)
 	start_card.set_briefing(briefing)
 	if offered and not _pick_waits:
-		start_card.show_picks(ctx.run, ctx.profile)
+		start_card.show_picks(ctx.run, ctx.profile, gift_on_hooks())
 		var view := get_viewport().get_visible_rect().size
 		start_card.position = Vector2((view.x - start_card.size.x) * 0.5,
 			maxf(START_CARD_TOP, (view.y - start_card.size.y) * BRIEFING_CENTRE) if briefing else START_CARD_TOP)
@@ -440,6 +454,21 @@ func show_start_card() -> void:
 	if host != null:
 		host.sync_start_card_pointer()
 		host.sync_briefing()
+
+
+func _turn_park() -> bool:
+	var world = ctx.root.get("world")
+	return world != null and world.has_method("turn_park") and world.turn_park()
+
+
+# The gift hangs in the world, so the card never asks for it there.
+func gift_on_hooks() -> bool:
+	return ctx.build != null and ctx.build.racks.gift_waits()
+
+
+# With harder shifts unlocked the card asks which one this run works.
+func shift_open() -> bool:
+	return RunTier.top_unlocked(ctx.profile) >= RunTier.HARD and ctx.run.run_tier_open()
 
 
 func start_pick_waits() -> bool:
@@ -453,6 +482,10 @@ func wait_for_start_pick() -> void:
 
 func pick_waiting() -> bool:
 	return _pick_waits
+
+
+func slow() -> bool:
+	return ctx.player.planar_velocity().length() <= Tuning.BANK_REST * ctx.player.tuning.tier_cruise()
 
 
 # A Warden or a boss is up, or a ride or a big fall has the screen: no choice opens over it.
@@ -493,6 +526,14 @@ func reroll_start_pick() -> bool:
 	var rerolled: bool = in_stage() and not _start_card_covered() and ctx.run.reroll_start_pick()
 	show_start_card()
 	return rerolled
+
+
+# Without a gift on the card the shift is its only question, so the answer closes it.
+func _choose_shift(value: int) -> void:
+	if _start_card_covered() or not choose_run_tier(value) or not gift_on_hooks():
+		return
+	ctx.run.close_run_tier()
+	show_start_card()
 
 
 func choose_run_tier(value: int, check_unlock := true) -> bool:
@@ -708,7 +749,19 @@ func _progress_doc() -> Dictionary:
 	return {"schema": RunProgress.SCHEMA, "run_id": ctx.run.run_id, "stage": ctx.run.stage, "now": now, "given": ctx.given.to_doc()}
 
 
-# Asked for at a pause and when the game is closed; it returns once the file is on the disk.
+# Asked for at a pause: nobody waits for the disk.
+func keep_soon() -> void:
+	if _park_open():
+		_progress.write(_progress_doc())
+		_keep_wait = KEEP_EVERY_S
+
+
+# Something asked for is not on the disk yet.
+func keeping() -> bool:
+	return _progress != null and _progress.busy()
+
+
+# Asked for when the game is closed or left for the title; it returns once the file is on the disk.
 func keep_now() -> void:
 	if _park_open():
 		_progress.write(_progress_doc())
@@ -797,6 +850,8 @@ func _apply_tree_picks() -> void:
 	var allowed: int = ctx.run.tree_allowed
 	tree.restore_late_skip(ctx.run.tree_late_skipped)
 	tree.allowed = saved.size()
+	tree.restore_turns(ctx.run.craft_turns)
+	tree.replaying = true
 	for id in saved:
 		var picked_ok: bool = tree.pick(id)
 		if not picked_ok and ctx.tuning.world_one() and not tree.world_one and tree.picks.size() < int(upgrade_tree.call("depth_cap", 1)):
@@ -807,6 +862,7 @@ func _apply_tree_picks() -> void:
 			warn_once("resume_pick", "flow: saved tree pick %s does not fit the tree; later picks dropped" % id)
 			break
 	tree.world_one = final_world_one
+	tree.replaying = false
 	if allowed > tree.picks.size():
 		tree.allowed = allowed - 1
 		tree.open_checkpoint()
@@ -925,7 +981,7 @@ func riding_exit() -> bool:
 
 
 func presenting_gates() -> bool:
-	return not riding_exit() or _exit_ride.reveal_in <= 0.0
+	return not _falls and (not riding_exit() or _exit_ride.reveal_in <= 0.0)
 
 
 # The water over the dam has the ball right now.
@@ -1301,16 +1357,41 @@ func _place_beacon() -> void:
 	if is_instance_valid(warden):
 		warden.queue_free()
 	_engaged = false
+	_held = false
 	_arrival = {}
 	_sighted = false
 	sealed = ((not ctx.calm) or force_warden) and not ctx.given.taken(WARDEN_BEATEN)
 	warden = _spawn_warden() if sealed else null
 	_warden_at = warden.global_position if warden != null else Vector3.ZERO
-	beacon.visible = warden == null or not bool(warden.get_meta("hides_beacon", false))
+	var beaten: Variant = ctx.given.left_of(WARDEN_BEATEN)
+	beacon.visible = not (warden != null and bool(warden.get_meta("hides_beacon", false))) \
+		and not (beaten is Dictionary and beaten.get("beacon_hidden") == true)
 	if warden == null:
 		sealed = false
 	_stops = GoalStops.new(stops)
+	_seen_s = 0.0
 	_show_stop()
+
+
+# A park can keep its Warden out of the stage until enough of its jobs are done (world/warden_release.gd). A held
+# Warden is no part of the fight, and rolling into its yard starts nothing.
+func hold_warden() -> void:
+	if _engaged or not sealed or not is_instance_valid(warden):
+		return
+	_held = true
+	ctx.spawner.set_aside(warden)
+
+
+func wake_warden() -> void:
+	if not _held:
+		return
+	_held = false
+	if is_instance_valid(warden):
+		ctx.spawner.bring_back(warden)
+
+
+func warden_held() -> bool:
+	return _held
 
 
 func _spawn_warden() -> Node3D:
@@ -1384,12 +1465,19 @@ func physics_step(delta: float) -> void:
 			_finish_stage(crest)
 			return
 	var ball: Vector3 = ctx.player.ball_position()
-	if state == STAGE and _stops.pass_by(Vector2(ball.x, ball.z)):
-		_show_stop()
+	if state == STAGE and _stop_at.is_finite():
+		_seen_s = _seen_s + delta if _warden_before_the_eyes() else 0.0
+		if _seen_s >= SEEN_S:
+			_stops.finish()
+		if _stops.pass_by(Vector2(ball.x, ball.z)) or _seen_s >= SEEN_S:
+			_show_stop()
 	match state:
 		STAGE, BEACON:
 			if sealed and not is_instance_valid(warden):
 				_warden_vanished()
+				return
+			if _held:
+				_rescue_if_fallen(ball)
 				return
 			var done: bool = beacon.advance(delta, ball, sealed)
 			if sealed:
@@ -1749,7 +1837,9 @@ func _unseal() -> void:
 	sealed = false
 	warden = null
 	beacon.open()
+	_falls = true
 	ctx.events.beacon_unsealed.emit(ctx.run.stage)
+	_falls = false
 	_set_state(GATES)
 	ctx.events.beacon_charge_changed.emit(1.0)
 
@@ -1763,9 +1853,62 @@ func _read_sighting(ball: Vector3) -> void:
 	if _sighted or _engaged:
 		return
 	var flat := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z)
-	if flat.length() <= beacon.radius * SIGHT_SHARE:
+	if flat.length() <= _sight_reach(ball) and _warden_in_view():
 		_sighted = true
 		ctx.events.warden_sighted.emit(ctx.run.stage)
+
+
+# May the Warden be announced? A kind that must be seen for it says so itself.
+func _warden_in_view() -> bool:
+	return not is_instance_valid(warden) or not warden.has_method("in_plain_view") or warden.in_plain_view()
+
+
+# Is a way round needed no more? The Warden is announced, near, in the picture, and nothing is in between.
+func _warden_before_the_eyes() -> bool:
+	var cam: Camera3D = ctx.camera.get("cam") if ctx.camera != null else null
+	if not _sighted or not is_instance_valid(warden) or cam == null or not cam.is_inside_tree():
+		return false
+	var ball: Vector3 = ctx.player.ball_position()
+	if Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length() > SEEN_NEAR_M:
+		return false
+	var at: Vector3 = warden.family_point_at() if warden.has_method("family_point_at") else warden.global_position
+	if not cam.is_position_in_frustum(at):
+		return false
+	var hit := cam.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, at, WORLD_LAYER))
+	return hit.is_empty() or hit["position"].distance_to(at) <= SEEN_SLACK_M
+
+
+func _sight_reach(ball: Vector3) -> float:
+	if not is_instance_valid(warden) or not warden.has_meta("sight_radius"):
+		return beacon.radius * SIGHT_SHARE
+	var lead: float = _closing_speed(ball) * float(warden.get_meta("sight_seconds"))
+	return clampf(float(warden.get_meta("engage_radius")) + lead, float(warden.get_meta("sight_radius")), float(warden.get_meta("sight_limit")))
+
+
+# How fast the ball comes nearer to the Warden over the ground.
+func _closing_speed(ball: Vector3) -> float:
+	var to := (_warden_at - ball) * Vector3(1.0, 0.0, 1.0)
+	return ctx.player.planar_velocity().dot(to.normalized())
+
+
+# Seconds until the ball, rolling on as it does, reaches the distance where the Warden's fight begins.
+# None are left inside it. Endless for a ball farther off that is not coming nearer, and for a Warden
+# without such a distance.
+func warden_fight_in() -> float:
+	if _engaged or not is_instance_valid(warden) or not warden.has_meta("engage_radius"):
+		return INF
+	var ball: Vector3 = ctx.player.ball_position()
+	var left := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length() - float(warden.get_meta("engage_radius"))
+	if left <= 0.0:
+		return 0.0
+	var speed := _closing_speed(ball)
+	return left / speed if speed > 0.0 else INF
+
+
+# A fight can open without a blow on the Warden: its own machinery was struck against it.
+func open_warden_fight() -> void:
+	if sealed and not _held and state in [STAGE, BEACON] and is_instance_valid(warden):
+		_engage()
 
 
 func _engage() -> void:
@@ -1795,7 +1938,8 @@ func _on_player_died() -> void:
 	var death_cause_script := load(DEATH_CAUSE_PATH) as Script
 	var death_tips_script := load(DEATH_TIPS_PATH) as Script
 	death_cause = String(death_cause_script.call("line", _last_hit_source, _landed_attack(), String(death_cause_script.call("phase_note", _boss_module())) if state == BOSS else ""))
-	death_tip = String(death_tips_script.call("line", _last_hit_source, _landed_attack(), _fight_gap()))
+	var tip_row := String(warden.tip_row()) if big_fight_on() and is_instance_valid(warden) and warden.has_method("tip_row") else ""
+	death_tip = String(death_tips_script.call("line", _last_hit_source, _landed_attack(), _fight_gap(), tip_row))
 	ctx.player.set_frozen(true)
 	ctx.run.end_ride()
 	if store != null:
@@ -1878,7 +2022,8 @@ func _set_state(next: int) -> void:
 	if next not in [GATES, LAUNCH]:
 		_clear_exit_ride()
 	if next == GATES:
-		ctx.given.take(WARDEN_BEATEN)
+		# The beacon a Warden hid stays hidden after its fall.
+		ctx.given.take(WARDEN_BEATEN, {"beacon_hidden": not beacon.visible})
 	if next == GATES and ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		if map.has_method("exit_ride"):

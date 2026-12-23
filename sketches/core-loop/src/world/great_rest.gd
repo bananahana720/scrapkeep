@@ -63,7 +63,9 @@ func reset() -> void:
 
 # `at` and `speed` are the ball's. Gives the pull of the air on it, for add_external_accel, or none.
 func step(delta: float, at: Vector3, speed: Vector3) -> Vector3:
-	if state == WAITING or state == GONE:
+	if state == GONE:
+		return Vector3.UP * GRAVITY
+	if state == WAITING:
 		return Vector3.ZERO
 	_clock += delta
 	var to := Vector3(_hole.x - at.x, 0.0, _hole.z - at.z)

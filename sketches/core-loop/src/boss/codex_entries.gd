@@ -11,21 +11,21 @@ const SCOOTER_STOMP := "brindle_scooter_stomp"
 const ENTRIES := [
 	{
 		"id": CRANE_DROP, "name": "Requisition Denied",
-		"hint": "What the magnet takes, the magnet can drop.",
-		"clue": "a crane holding your scrap + a shot",
-		"text": "Shoot a crane magnet while it still holds your scrap. It drops the lot in one pile and the ship takes the hit.",
+		"hint": "What the crane lifts, you can swing.",
+		"clue": "a hanging load + your hook",
+		"text": "Hook a load off a crane and swing it into the ship's own furnace.",
 	},
 	{
 		"id": WALL_BAIT, "name": "Rim Shot",
 		"hint": "He charges where you are, not where the wall is.",
 		"clue": "a charge lane + the rim wall behind you",
-		"text": "Stand near the rim wall so the charge lane ends in it, then get out of the lane. The Requisition hits the wall and sits stunned with its cockpit open.",
+		"text": "Stand near the rim wall so the charge lane ends in it, then get out of the lane. The Requisition hits the wall and sits stunned.",
 	},
 	{
 		"id": QUENCH_RIDE, "name": "Cold Crossing",
 		"hint": "Slag hates water.",
-		"clue": "a rim water vent + live slag",
-		"text": "Roll over a rim water vent while slag runs. The vent quenches its sector into rock, and you ride the crust straight across the channel.",
+		"clue": "a rim valve + live slag",
+		"text": "Roll over a rim valve while slag runs. The water quenches its sector into rock, and you ride the crust straight across the channel.",
 	},
 	{
 		"id": SCOOTER_STOMP, "name": "Boarding Party",
@@ -82,7 +82,7 @@ const WAKING := [
 		"id": WAKING_WALL_HOME, "name": "The Wall Is Home",
 		"hint": "The floor fights back. The bank doesn't.",
 		"clue": "a burrow lane, a cave-in and a bore breach + carving through each",
-		"text": "Carve through a live burrow lane, cave-in and bore breach on the rim bank, untouched.",
+		"text": "Carve through a live burrow lane, cave-in and bore breach on the rim bank.",
 	},
 ]
 
@@ -113,6 +113,8 @@ const MIND := [
 	},
 ]
 
+# Tricks no fight reports yet. The logbook lists one only for a player who already has it.
+const DETECTOR_PENDING := []
 
 const FLAVOUR := {
 	CRANE_DROP: {"speaker": "tally", "text": "Logged under unsolicited scrap returns. Brindle still invoiced the drop."},
@@ -156,4 +158,9 @@ static func for_boss(id: String) -> Array:
 
 
 static func all() -> Array:
-	return ENTRIES + WAKING + MIND
+	var out := []
+	for row in ENTRIES + WAKING + MIND:
+		var entry: Dictionary = row.duplicate()
+		entry["unlisted"] = row["id"] in DETECTOR_PENDING
+		out.append(entry)
+	return out

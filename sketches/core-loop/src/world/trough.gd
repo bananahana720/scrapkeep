@@ -541,20 +541,24 @@ func _frame_at(d: float) -> Dictionary:
 # The water sheet: each vertex holds its floor point, the way across it, [metres along, -1 to 1 across]
 # and the lean of the fast water there.
 static func sheet(over: Line, from: float, lean_at := Callable()) -> Array:
-	const ACROSS := 14
+	const ACROSS := 28
+	const ROW_M := 0.75
 	var points := PackedVector3Array()
 	var sides := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var leans := PackedVector2Array()
 	var indices := PackedInt32Array()
-	var count := maxi(2, roundi((over.total - from) / STEP_M * 2.0))
+	var count := maxi(2, roundi((over.total - from) / ROW_M))
 	for i in count + 1:
 		var d := lerpf(from, over.total, float(i) / count)
+		var at := over.at(d)
+		var side := over.side(d)
+		var lean := Vector2(lean_at.call(d) if lean_at.is_valid() else 0.0, 0.0)
 		for k in ACROSS + 1:
-			points.append(over.at(d))
-			sides.append(over.side(d))
+			points.append(at)
+			sides.append(side)
 			uvs.append(Vector2(d, lerpf(-1.0, 1.0, float(k) / ACROSS)))
-			leans.append(Vector2(lean_at.call(d) if lean_at.is_valid() else 0.0, 0.0))
+			leans.append(lean)
 		if i == 0:
 			continue
 		for k in ACROSS:

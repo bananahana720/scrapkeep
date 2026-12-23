@@ -1,9 +1,13 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 
+// Posts, catwalk and ladders lean in over the bowl's lip. They open with the wall behind them.
+#define CHASE_LIP_INSET 1.8
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 
 instance uniform float rout_fade = 0.0;
+// Nothing of this body is drawn nearer to the lens than this.
+uniform float clear_m;
 uniform vec4 paint : source_color = vec4(1.0);
 uniform vec3 glow : source_color;
 uniform float energy;
@@ -41,7 +45,7 @@ vec3 sample_paint(sampler2D tex, vec2 uv) {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && ((!FRONT_FACING && !double_sided) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
+	if (!IN_SHADOW_PASS && (length(VERTEX) < clear_m || (!FRONT_FACING && !double_sided) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
 	if (!IN_SHADOW_PASS && rout_fade > 0.0 && fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584)))) < rout_fade) { discard; }
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 	vec3 base = paint.rgb * sample_paint(pigment, UV) * (vertex_paint ? COLOR.rgb : vec3(1.0));

@@ -3,6 +3,7 @@ extends SceneTree
 # PLANT --plant-tick-steps -> [the same way at 60, 90 and 120 ticks a second]
 # PLANT --plant-soft-ring -> [left alone it stays on its ring]
 # PLANT --plant-no-posts -> [the posts keep it in, whichever way it runs]
+# PLANT --plant-short-lead -> [one good push takes it across the whole bowl to the mouth it was led to]
 # PLANT --plant-no-lead -> [a push a little beside a mouth is led into it, one well beside it goes where it was sent]
 
 const T := preload("res://tests/support/t.gd")
@@ -157,6 +158,20 @@ func _initialize() -> void:
 		hand.at.y = 500
 	t.check("a push a little beside a mouth is led into it, one well beside it goes where it was sent",
 		led[0] < 2.0 and led[1] < 2.0 and led[2] < 25.0 and absf(led[3] - 80.0) < 3.0, str(led))
+
+	# From the far side of the bowl, a little beside the mouth, and left alone from then on.
+	bout.begin(GreatBout.FREE)
+	bout.at = Vector3(-60, _bowl(-60, -40), -40)
+	var far_mouth := Vector3(PLAN.mouths[2][0], 0, PLAN.mouths[2][1])
+	bout.speed = (far_mouth - bout.at).normalized() * 10.0
+	hand.state.velocity = Vector3.ZERO
+	bout.step(1.0 / 90)
+	_run_at(hand, bout, (far_mouth - bout.at).rotated(Vector3.UP, deg_to_rad(20.0)), 4.0 if T.plant_active("--plant-short-lead") else 18.0)
+	bout.step(1.0 / 90)
+	hand.at.y = 500
+	for i in 12 * 90:
+		bout.step(1.0 / 90)
+	t.check("one good push takes it across the whole bowl to the mouth it was led to", bout.shut == [true, true, false], str(bout.shut))
 
 	var furthest := 0.0
 	var lay := 0.0

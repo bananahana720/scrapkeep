@@ -60,6 +60,7 @@ const FIRST_SPAWN := 4.0
 const HEFT_CAP_STEP := 2
 const NEAR_FIGHTER_CAP := Cards.NEAR_FIGHTER_CAP
 const HOLD_M := 150.0
+const CROWD_M := 300.0
 const LEAVE_M := 260.0
 const NEVER_HOLDS := ["warden"]
 const HORDE_TOTAL_BASE := Cards.HORDE_TOTAL_BASE
@@ -114,6 +115,11 @@ var play_rect := Rect2(-150.0, -150.0, 300.0, 300.0)
 var terrain = null
 var paused := false
 var arrivals: Array[Dictionary] = []
+# A fight's own limit on its crowd, from the park's data: "large" names the big machines, "large_max" how many of them
+# may be near the ball at once, "attackers" how many machines may strike at once. Empty: no limit of its own.
+var crowd := {}
+# Big machines near the ball now, counted by the world.
+var large_near := 0
 var stage := 0
 var _row := {}
 var pressure_row := {}
@@ -152,6 +158,7 @@ static var _parks := {}
 var _home_sites := {}
 var _forward_homes: Array[Dictionary] = []
 var _stopped_kinds := {}
+var _kept_out := {}
 var _home_timers := {}
 var _home_doors := {}
 # A pack needs room for its twins, and a crew does not move evenly: arrivals stay so much farther off than the crew's distance.
@@ -311,7 +318,9 @@ func _spot_supported(spot: Vector2, max_slope: float) -> bool:
 	return terrain == null or _support_slope(spot) <= max_slope
 
 
-func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vector2, affix := "") -> int:
+# A caller that gives a tag can find its own machines again: here while they are on their way, and as "called_by" on
+# the machine once it stands.
+func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vector2, affix := "", tag := "") -> int:
 	if near_a_crew():
 		_held_request = {"kind": kind_name, "count": count, "affix": affix}
 		return 0
@@ -321,6 +330,8 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 	var kind := KIND_NAMES.find(kind_name)
 	if kind == -1 or _kind_stopped(kind):
 		return 0
+	if is_large(kind_name):
+		count = 1
 	var dir := forward.normalized() if forward.length_squared() > 0.0001 else Vector2.UP
 	var side := Vector2(-dir.y, dir.x)
 	var role := Cards.role_of(kind_name)
@@ -386,6 +397,8 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 			"requested": true, "role": role, "vignette": vignette}
 		if affix != "":
 			arrival["affix"] = affix
+		if tag != "":
+			arrival["tag"] = tag
 		arrivals.append(arrival)
 		taken.append(chosen)
 		queued += 1
@@ -393,6 +406,30 @@ func request_arrivals(kind_name: String, count: int, ball: Vector2, forward: Vec
 		_rank_last(queued, ball)
 		_pack_seq += 1
 	return queued
+
+
+func on_the_way(tag: String) -> int:
+	return arrivals.filter(func(a: Dictionary) -> bool: return a.get("tag", "") == tag).size()
+
+
+# Machines without a tag are the park's own, and nobody calls those off.
+func call_off(tag: String) -> void:
+	if tag == "":
+		return
+	arrivals.assign(arrivals.filter(func(a: Dictionary) -> bool: return a.get("tag", "") != tag))
+
+
+# The first of these kinds that still comes, or else the first of the stage's own packs. A broken camp stops its kind.
+# "" when nobody comes any more.
+func kind_that_comes(wanted: Array) -> String:
+	for kind: String in wanted:
+		if not _stopped_kinds.has(kind):
+			return kind
+	for pack in authored:
+		for kind: String in pack.kinds:
+			if not _stopped_kinds.has(kind):
+				return kind
+	return ""
 
 
 func _rank_last(count: int, ball: Vector2) -> void:
@@ -486,6 +523,8 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 					spawn["elite"] = true
 				if a.has("requested"):
 					spawn["requested"] = true
+				if a.has("tag"):
+					spawn["tag"] = a["tag"]
 				if a.has("home"):
 					spawn["home"] = a["home"]
 				if a.has("rank"):
@@ -606,6 +645,11 @@ func trigger_risk_beacon(count := 1) -> float:
 	credits_accrued += bonus
 	release_banked_credits("surge", true)
 	return bonus
+
+
+# The stakes end with the Warden. What is already on its way still lands.
+func clear_risk_beacons() -> void:
+	risk_beacons = 0
 
 
 func release_banked_credits(kind: String, force := false) -> float:
@@ -881,6 +925,7 @@ func use_row(row: Dictionary, breath_option := "", tier_reader := Callable()) ->
 	if row.has("unlock_base") and row.has("ancient"):
 		_row = {"unlock_base": int(row["unlock_base"]), "ancient": String(row["ancient"])}
 	pressure_row = row.get("pressure", {})
+	crowd = {}
 	breath = breath_option
 	_read_homes(String(row.get("map", "")))
 
@@ -889,6 +934,7 @@ func _read_homes(map_id: String) -> void:
 	homes.clear()
 	_home_sites.clear()
 	_stopped_kinds.clear()
+	_kept_out.clear()
 	_forward_homes.clear()
 	_home_timers.clear()
 	_home_doors.clear()
@@ -1250,10 +1296,10 @@ func _try_home_reinforce(room: int, ball: Vector2, heading: Vector2, home_alive:
 		var door_info: Dictionary = _home_doors.get(id, {})
 		var spot: Vector2 = door_info.get("at", home_post(home)["at"])
 		var out_dir: Vector2 = door_info.get("dir", Vector2.DOWN)
-		if not play_rect.has_point(spot) or spot.distance_to(ball) < MIN_GAP or not _clear_of_crews(spot):
+		if not play_rect.has_point(spot) or spot.distance_to(ball) < MIN_GAP or spot.distance_to(ball) > HOLD_M or not _clear_of_crews(spot):
 			continue
 		var want := 2 if (not authored.is_empty() and cur_tier >= 2) else 1
-		var count := mini(mini(room, max_alive - living), want)
+		var count := mini(mini(room, max_alive - living), 1 if is_large(kind_name) else want)
 		var side := Vector2(-out_dir.y, out_dir.x)
 		var queued := 0
 		for i in count:
@@ -1273,8 +1319,34 @@ func _try_home_reinforce(room: int, ball: Vector2, heading: Vector2, home_alive:
 	return false
 
 
+# While `out` holds no new machine of this kind arrives.
+func keep_out(kind_name: String, out: bool) -> void:
+	if out:
+		_kept_out[kind_name] = true
+	else:
+		_kept_out.erase(kind_name)
+
+
 func _kind_stopped(kind: int) -> bool:
-	return _stopped_kinds.has(KIND_NAMES[kind])
+	return _stopped_kinds.has(KIND_NAMES[kind]) or _kept_out.has(KIND_NAMES[kind]) or _too_large(KIND_NAMES[kind])
+
+
+# A Warden's limit on its crowd counts from the approach on, or the ball would find the crowd already there. It
+# outlasts the Warden, until the next stage.
+func near_warden(spec: Dictionary, off_m: float) -> void:
+	if spec.has("crowd") and off_m <= CROWD_M:
+		crowd = spec["crowd"]
+
+
+func is_large(kind_name: String) -> bool:
+	return kind_name in crowd.get("large", [])
+
+
+func _too_large(kind_name: String) -> bool:
+	if not is_large(kind_name):
+		return false
+	var coming := arrivals.filter(func(a): return is_large(KIND_NAMES[a["kind"]])).size()
+	return large_near + coming >= int(crowd.get("large_max", 0))
 
 
 func _home_at(home: Dictionary) -> Vector2:
@@ -1290,13 +1362,15 @@ func _ahead(at: Vector2, ball: Vector2) -> bool:
 	return is_finite(ahead) and ahead >= HOME_WINDOW.x and ahead <= HOME_WINDOW.y
 
 
+# `_ahead` measures along the roads, so a home far off to the side counts as ahead too. A pack sent
+# there is removed as it lands (LEAVE_M): the home must also be close in a straight line.
 func _window_homes(ball: Vector2, heading := Vector2.ZERO) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for home in homes:
 		if home.broken or home.dormant or _stopped_kinds.has(home.enemy):
 			continue
 		var at := _home_at(home)
-		if _ahead(at, ball) and facing(heading, at - ball, HOME_CONE):
+		if _ahead(at, ball) and at.distance_to(ball) <= HOLD_M and facing(heading, at - ball, HOME_CONE):
 			out.append(home)
 	return out
 
@@ -1434,7 +1508,7 @@ func _pack_gap(spot: Vector2, assigned: Array[Vector2]) -> bool:
 
 func _home_point_safe(site: Dictionary, spot: Vector2, ball: Vector2, assigned: Array[Vector2]) -> bool:
 	return play_rect.has_point(spot) and _park_map.footprint_contains(site, spot) and _ahead(spot, ball) \
-		and spot.distance_to(ball) >= MIN_GAP and _park_safe(spot) and _pack_gap(spot, assigned)
+		and spot.distance_to(ball) >= MIN_GAP and spot.distance_to(ball) <= HOLD_M and _park_safe(spot) and _pack_gap(spot, assigned)
 
 
 func _home_spot(home: Dictionary, ball: Vector2, preferred := Vector2.ZERO, assigned: Array[Vector2] = []) -> Vector2:

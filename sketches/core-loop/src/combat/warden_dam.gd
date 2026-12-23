@@ -4,8 +4,12 @@ const Count := preload("res://src/combat/dam_count.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const Hitscan := preload("res://src/combat/hitscan.gd")
 const CORE_RADIUS := 4.6
 const TIMBER_TIME := 1.2
+const TIMBER_SCRAP := 12
+# How many timbers have paid, in the list of what the park has given.
+const TIMBER_PAID := "warden_timber"
 # Blows in quick succession get one answer.
 const SHRUG := 0.9
 # The yard before the gates, and how low a ball has to be to have rolled into it.
@@ -48,6 +52,7 @@ var count := Count.new()
 var vent := Vent.new()
 var riding := false
 var timber := false
+var _broken_timbers := 0
 var _running := false
 var _struck := false
 var _entry_speed := 0.0
@@ -66,12 +71,16 @@ var _source := ""
 func install(w) -> void:
 	w.replace_posture(GatePosture.new())
 	w.posture_model().chunks = w.chunk_count()
-	w.set_meta("plate_name", "Dam Warden")
 	w.set_meta("head", "dam")
 	w.set_meta("guardless", true)
 	# At the outside doors the beacon circle starts halfway up the ride.
 	# Wake at the run-up so the first visible sheet already supports a roll.
 	w.set_meta("engage_radius", 82.0)
+	# Its name and the line on it need their time before that: it is announced from this far off,
+	# to a faster ball from as far as these seconds before the fight take it, up to the limit.
+	w.set_meta("sight_radius", 150.0)
+	w.set_meta("sight_seconds", 4.5)
+	w.set_meta("sight_limit", 200.0)
 	# The beacon stands between the yard and the gates, right in front of its face.
 	w.set_meta("hides_beacon", true)
 	# An open crew job in the yard does not keep it asleep before a ball that looks at it.
@@ -92,6 +101,21 @@ func in_sight_of(w, ball: Vector3) -> bool:
 	if absf(ball.x - w.home.x) > YARD_WIDE or ball.y - w.terrain.height(ball.x, ball.z) > YARD_LOW:
 		return false
 	return _in_picture(w)
+
+
+# Announced only to a camera that has the drum in its picture and nothing solid before it.
+func in_plain_view(w) -> bool:
+	var camera: Camera3D = w.get_viewport().get_camera_3d()
+	if camera == null:
+		return true
+	var eye := camera.global_position
+	var drum: Vector3 = w.family_point_at()
+	# This far off the drum is drawn where it hangs, so looking over or under it counts as well.
+	if not camera.is_position_in_frustum(drum):
+		return false
+	# Up to its near side: the gates it hangs before are solid too.
+	var ray := PhysicsRayQueryParameters3D.create(eye, drum + drum.direction_to(eye) * CORE_RADIUS, Hitscan.WORLD)
+	return w.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
 # Only the direction counts: the drum drawn at the gates sinks or rises until the picture holds it.
@@ -222,7 +246,7 @@ func step(w, delta: float) -> void:
 		if absf(ball.x - log_at.x) < 8.0 and absf(ball.z - log_at.z) < bow and absf(ball.y - log_at.y) < 3.5:
 			timber = false
 			if riding or Count.skims(speed):
-				ctx.run.add_scrap(12, ball)
+				_pay_timber(ctx, ball)
 				if _view != null:
 					_view.break_timber(log_at)
 				_log(w, "smash")
@@ -252,6 +276,15 @@ func step(w, delta: float) -> void:
 		posture.contact = true
 		w.fleet.combat.strike(w, "ram", speed * player.heft(), w.family_point())
 		posture.contact = false
+
+
+# The fight starts over after Continue, but a timber that has paid does not pay again.
+func _pay_timber(ctx, at: Vector3) -> void:
+	_broken_timbers += 1
+	if _broken_timbers <= int(ctx.given.left_of(TIMBER_PAID, 0)):
+		return
+	ctx.given.take(TIMBER_PAID, _broken_timbers)
+	ctx.run.add_scrap(TIMBER_SCRAP, at)
 
 
 # The drum shrugs off a blow or a touch that the water did not carry.

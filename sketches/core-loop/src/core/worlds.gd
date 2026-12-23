@@ -23,14 +23,9 @@ const ROWS := [
 	{"id": 3, "name": "The Highdraft", "boss": "mind", "final": true, "scenery": "highdraft_scenery", "world_one_rules": false, "sign": "pennant", "wind": Vector3(110, 0, -30), "ending_log": ENDING_LOG_3, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}, "park_dusk_sun_color": Color("f0b478")},
 ]
 
-# Worlds in the making: a held stage can name one, nothing that lists the worlds sees it.
-const HELD_ROWS := [
-	{"id": 4, "name": "The Kilns", "boss": "", "final": false, "scenery": "", "world_one_rules": false, "ending_log": [], "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}},
-]
-
 const BOSSES := {
 	"brindle": {"name": "Admiral Brindle", "title": "SPILLWAY RECLAIMED", "script": "res://src/boss/boss.gd", "big_hit": 1.5, "kind": "brindle", "music": "brindle",
-		"built": true, "card_icon": "fac_fleet", "card_event_tint": true,
+		"built": true, "card_icon": "fac_fleet", "card_event_tint": true, "help_lines": 4, "help_beside_fire": true,
 		"victory": "Back on the crew's books, kettle and all.", "epitaph": "Brindle, crane parked over the Slag Bowl. Anchors accounted for."},
 	"waking": {"name": "The Waking", "title": "THE WAKING STILLED", "script": "res://src/boss/waking.gd", "big_hit": 1.6, "kind": "waking", "music": "waking",
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,
@@ -41,6 +36,16 @@ const BOSSES := {
 		"obj_closed": "Break the Mind's guard", "obj_open": "Smash the Mind's core",
 		"victory": "The Mind is quiet.", "stamp": "HIRED", "quiet_hits": true, "finale_lift_semitones": 2, "quiet_phase": 4,
 		"epitaph": "The Mind, quieted in the Highdraft. Glove set by the empty place."},
+}
+
+# Worlds no run reaches yet, and their fights. Whoever lists the worlds does not see them; whoever asks for one by number does.
+const HELD_ROWS := [
+	{"id": 4, "name": "The Embers", "boss": "great", "final": true, "scenery": "", "world_one_rules": false, "ending_log": [], "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}},
+]
+# Its script comes with the table that has the stages (game.gd). Nothing is written over its end and no band plays it off. "pack": the band that plays, instead of the one of "music".
+const HELD_BOSSES := {
+	"great": {"name": "The Great Ball", "title": "", "big_hit": 1.6, "kind": "great",
+		"music": "mind", "pack": "2-2", "built": false, "quiet_end": true, "victory": "", "epitaph": "The great ball, up on the edge and at rest."},
 }
 
 const DEFAULT_LOOK_KEY := "spillway"
@@ -135,6 +140,11 @@ static func row(world: int) -> Dictionary:
 	return {}
 
 
+# A world whose log is there and empty: after its fight nothing is told, neither pictures nor lines.
+static func ends_untold(world: int) -> bool:
+	return row(world).get("ending_log") == []
+
+
 static func is_final(world: int) -> bool:
 	return bool(row(world).get("final", false))
 
@@ -172,7 +182,7 @@ static func boss_of(world: int) -> Dictionary:
 	var r := row(world)
 	if r.is_empty():
 		return {}
-	return BOSSES.get(String(r["boss"]), {})
+	return BOSSES.get(String(r["boss"]), HELD_BOSSES.get(String(r["boss"]), {}))
 
 
 static func world_of(defs: Array, stage: int) -> int:

@@ -2,6 +2,7 @@
  "schema": "scrapkeep-park/1",
  "map": "park_crown",
  "size_m": 1600,
+ "far_rooms": false,
  "air": {"sail": false, "net_y": 18.0, "throw_up": 98.0, "throw_out": 26.0},
  "time_of_day": "dusk",
  "spawn": {
@@ -114,12 +115,20 @@
    0,
    470
   ],
+  "goal_stops": [
+   {"at": [0, -437], "until": [-100, -437, 100, -77]},
+   {"at": [0, -77], "until": [-120, -77, 120, 233]},
+   {"at": [0, 233], "until": [-140, 233, 140, 620]}
+  ],
   "reach_m": 120,
   "warden": {
    "family": "mind",
    "mounting": "spires",
    "strike_relay": true,
+   "fetch_line": "Pick up the bolt",
    "guard_line": "Carry the bolt to its post",
+   "last_line": "Carry the bolt into the spire",
+   "crowd": {"large": ["ballast_heavy", "anchor_crew", "gap_net", "kite_drone"], "large_max": 1, "attackers": 2},
    "harpoon_anchor": true,
    "anchor": [
     39,
@@ -1221,7 +1230,7 @@
   }
  ],
  "event_rows": [
-  {"id": "needle_strikes", "kind": "lightning", "family": "natural", "site": "yard", "trigger": {"on": "clock_tier", "value": 1}, "weight": 1.0, "telegraph": {"lead_s": 3.5, "form": "lightning_mark", "on_bar": true}, "live_s": 20.0, "effect": {"strike_m": 8.0, "needles": [[-14, -535], [5, -535], [-6, -493], [-6, -240], [6, -240], [14, -172], [-5, -172], [6, -132], [-14, 150], [5, 150], [12, 166], [-6, 182]], "jars": [[41, 137], [41, 143], [45, 137], [45, 143], [-52, 202], [-52, 208], [-48, 202], [-48, 208]]}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 0.0, "cooldown_s": 40.0, "once": false, "music_cue": {"telegraph": "riser_natural", "land": "drop_lightning"}},
+  {"id": "needle_strikes", "kind": "lightning", "family": "natural", "site": "yard", "trigger": {"on": "clock_tier", "value": 1}, "weight": 1.0, "telegraph": {"lead_s": 3.5, "form": "lightning_mark", "on_bar": true}, "live_s": 20.0, "effect": {"strike_m": 8.0, "rests_on": ["thrower_yard"], "needles": [[-14, -535], [5, -535], [-6, -493], [-6, -240], [6, -240], [14, -172], [-5, -172], [6, -132], [-14, 150], [5, 150], [12, 166], [-6, 182]], "jars": [[41, 137], [41, 143], [45, 137], [45, 143], [-52, 202], [-52, 208], [-48, 202], [-48, 208]]}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 0.0, "cooldown_s": 40.0, "once": false, "music_cue": {"telegraph": "riser_natural", "land": "drop_lightning"}},
   {"id": "gauntlet_dropship", "kind": "zipline_drop", "family": "fleet", "site": "drum", "trigger": {"on": "clock_tier", "value": 1}, "weight": 1.0, "telegraph": {"lead_s": 10.0, "form": "zipline_inbound", "on_bar": true}, "live_s": 0.0, "effect": {"trolley": "barge_zipline", "home": "drum_nets", "footprint_m": [20, 16], "anchor_m": [60.0, 40.0], "anchor_up_m": 35.0}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 25.0, "cooldown_s": 0.0, "once": true, "music_cue": {"telegraph": "riser_fleet", "land": "drop_fleet_anvil"}},
   {"id": "collector_burst", "kind": "boiler_burst", "family": "industrial", "site": "crown_collector", "trigger": {"on": "warden_phase", "value": "chunk_2"}, "weight": 1.0, "telegraph": {"lead_s": 5.0, "form": "boiler_pressure", "on_bar": true}, "live_s": 8.0, "effect": {"hazard": "arc_steam_cone", "hazard_m": [24, 10], "damage": 6.0, "swap": "collector_catwalk_ramp"}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 14.0, "cooldown_s": 0.0, "once": true, "music_cue": {"telegraph": "riser_industrial", "land": "drop_boiler"}},
   {"id": "raft_drop", "kind": "zipline_drop", "family": "fleet", "site": "kite_raft", "trigger": {"on": "clock_tier", "value": 1}, "weight": 1.0, "telegraph": {"lead_s": 10.0, "form": "zipline_inbound", "on_bar": true}, "live_s": 0.0, "effect": {"trolley": "barge_zipline", "home": "needle_kites", "footprint_m": [20, 16], "anchor_m": [-34, 12], "anchor_up_m": 35.0}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 25.0, "cooldown_s": 0.0, "once": true, "music_cue": {"telegraph": "riser_fleet", "land": "drop_fleet_anvil"}}
@@ -1234,11 +1243,11 @@
   {"id": "drum_nets", "enemy": "gap_net", "site": "drum", "landform": "sky_island", "advantage": "The net crew weaves catch nets at the west rim of Drum Terrace.", "counter": "Drive through the threads to jam the loom.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 3, "pack": "crown_shift"}, "break": {"by": "ram", "hp": 85, "scrap": 40}, "stops_kind": true, "dormant": false, "post": {"at": [-62, 205], "yaw_deg": 145}}
  ],
  "contraption_rows": [
-  {"id": "thrower_landing", "wants": "strike_once", "kind": "launcher", "site": "landing", "recipe": "cannon", "style": "cannon", "at": [0, -437], "radius": 9.0, "target": [0, 78, -315], "floor": 46.0, "min_flight": 2.4, "charge": 0.0},
-  {"id": "thrower_yard", "wants": "strike", "kind": "launcher", "site": "yard", "recipe": "cannon", "style": "cannon", "at": [0, -77], "radius": 9.0, "target": [0, 110, 45], "floor": 46.0, "min_flight": 2.4, "charge": 0.0},
+  {"id": "thrower_landing", "wants": "strike_once", "kind": "launcher", "site": "landing", "recipe": "cannon", "style": "cannon", "at": [0, -437], "radius": 9.0, "target": [0, 73.8, -315], "floor": 46.0, "min_flight": 2.4, "charge": 0.0},
+  {"id": "thrower_yard", "wants": "strike", "kind": "launcher", "site": "yard", "recipe": "cannon", "style": "cannon", "at": [0, -77], "radius": 9.0, "target": [0, 105.9, 45], "floor": 46.0, "min_flight": 2.4, "charge": 0.0},
   {"id": "thrower_drum", "wants": "strike", "kind": "launcher", "site": "drum", "recipe": "cannon", "style": "cannon", "at": [0, 233], "radius": 9.0, "target": [0, 136, 350], "floor": 46.0, "min_flight": 2.4, "charge": 0.0},
   {"id": "raft_line", "kind": "cable", "site": "kite_raft", "recipe": "gauge", "finish": "wind", "from": [-240, 42, -135], "to": [-55, 116, 34], "radius": 12.0, "floor": 26.0},
-  {"id": "drum_locker", "kind": "cracked_wall", "site": "drum", "recipe": "gauge", "finish": "wind", "at": [-72, 96], "size": [10, 6, 1.4], "turn": 1.5708, "cache": {"at": [-80, 96], "face": [1, 0]}, "codex": {"id": "crown_drum_locker", "title": "Riggers' locker", "category": "world", "name": "Riggers' locker", "hint": "A cracked wall on the Drum Terrace, turned away from the road.", "clue": "Roll fast through the cracked wall on the Drum Terrace's west side", "text": "The drum crew walled up their spare shackles before the storm. They meant to come back on Monday."}}
+  {"id": "drum_locker", "kind": "cracked_wall", "site": "drum", "recipe": "gauge", "finish": "wind", "at": [-66, 104], "size": [10, 6, 1.4], "turn": 1.5708, "cache": {"at": [-58, 104], "face": [-1, 0]}, "codex": {"id": "crown_drum_locker", "title": "Riggers' locker", "category": "world", "name": "Riggers' locker", "hint": "A cracked wall on the Drum Terrace, turned away from the road.", "clue": "Come down off the Drum Terrace's west rim, fast, through the cracked wall", "text": "The drum crew walled up their spare shackles before the storm. They meant to come back on Monday."}}
  ],
  "weather_rows": [
   {
@@ -1280,6 +1289,9 @@
    },
    "handling": "none"
   }
+ ],
+ "stay_rows": [
+  {"id": "storm_rod", "hit": {"at": [28, 70], "yaw_deg": 0, "reach_m": 4.0, "model": "world_one/overtime_sluice_wheel", "scale": 1.6}, "stands": [{"at": [28, 64], "size": [3.4, 3, 3.4]}, {"at": [28, 64], "size": [1.5, 26, 1.5]}], "steps": [{"find": "rare", "piece": {"move": "rise", "look": "disc", "at": [28, 64], "size": [7, 0.5, 7], "yaw_deg": 0, "low": -3, "high": 4.5}}, {"find": "rare", "piece": {"move": "rise", "look": "disc", "at": [28, 64], "size": [7, 0.5, 7], "yaw_deg": 0, "low": -3, "high": 6.3}}, {"find": "relic", "piece": {"move": "rise", "look": "disc", "at": [28, 64], "size": [7, 0.5, 7], "yaw_deg": 0, "low": -3, "high": 8.1}}], "company": [{"from_step": 1, "kind": "line_cutter", "count": 2, "from": [113, 176], "every_s": 26}, {"from_step": 2, "kind": "gap_net", "count": 2, "from": [60, 40], "every_s": 30}, {"from_step": 3, "kind": "kite_drone", "count": 3, "from": [-110, 140], "every_s": 24}], "calls": [], "strikes": [{"from_step": 1, "at": [28, 64]}]}
  ],
  "activity_rows": [
   {"id": "free_the_sheet", "activity": "enemy_camp", "site": "yard", "at": [-55, -172], "home": "alcove_anchor_crew", "pack": ["anchor_crew", "anchor_crew", "anchor_crew"], "pay": {"rarities": ["common"]}},
@@ -1379,25 +1391,13 @@
    "width_m": 6.0
   }
  ],
+ "trace_rows": [
+  {"id": "between_the_needles", "kind": "track", "points": [[-4.5, -590], [-4.5, -505]]},
+  {"id": "yard_stop", "kind": "stop", "at": [4.5, -206], "yaw_deg": 0},
+  {"id": "crown_perches", "kind": "track", "points": [[-5, 62], [-4.1, 138]]}
+ ],
  "ring_rows": [
-  {
-   "id": "ring_line",
-   "kind": "line",
-   "at": [
-    38,
-    -190
-   ],
-   "heading_deg": 0
-  },
-  {
-   "id": "ring_repair",
-   "kind": "repair",
-   "at": [
-    18,
-    223
-   ],
-   "heading_deg": -15
-  }
+  {"id": "ring_line", "kind": "line", "at": [0, -547], "heading_deg": 0, "side": -1}
  ],
  "survival_rows": [
   {
@@ -1432,11 +1432,11 @@
   {"id": "storm_kite_2", "tier": 1, "family": "storm_kite", "at": [-258, 0, -169], "size": [6.0, 1.16, 3.98]},
   {"id": "storm_kite_3", "tier": 1, "family": "storm_kite", "at": [-264, 0, -169], "size": [6.0, 1.16, 3.98]},
   {"id": "storm_kite_4", "tier": 1, "family": "storm_kite", "at": [-270, 0, -169], "size": [6.0, 1.16, 3.98]},
-  {"id": "meter_cabinet_1", "tier": 1, "family": "meter_cabinet", "at": [36, 0, 88], "size": [1.42, 3.03, 0.98], "house": [40, 90], "yaw_deg": 180},
-  {"id": "meter_cabinet_2", "tier": 1, "family": "meter_cabinet", "at": [40, 0, 88], "size": [1.42, 3.03, 0.98], "yaw_deg": 180},
-  {"id": "meter_cabinet_3", "tier": 1, "family": "meter_cabinet", "at": [44, 0, 88], "size": [1.42, 3.03, 0.98], "yaw_deg": 180},
-  {"id": "meter_cabinet_4", "tier": 1, "family": "meter_cabinet", "at": [36, 0, 91], "size": [1.42, 3.03, 0.98], "yaw_deg": 180},
-  {"id": "meter_cabinet_5", "tier": 1, "family": "meter_cabinet", "at": [40, 0, 91], "size": [1.42, 3.03, 0.98], "yaw_deg": 180},
-  {"id": "meter_cabinet_6", "tier": 1, "family": "meter_cabinet", "at": [44, 0, 91], "size": [1.42, 3.03, 0.98], "yaw_deg": 180}
+  {"id": "meter_cabinet_1", "tier": 1, "family": "meter_cabinet", "at": [32, 0, 88], "size": [1.42, 3.03, 0.98], "house": [36, 90], "yaw_deg": 180},
+  {"id": "meter_cabinet_2", "tier": 1, "family": "meter_cabinet", "at": [36, 0, 88], "size": [1.42, 3.03, 0.98], "yaw_deg": 180},
+  {"id": "meter_cabinet_3", "tier": 1, "family": "meter_cabinet", "at": [40, 0, 88], "size": [1.42, 3.03, 0.98], "yaw_deg": 180},
+  {"id": "meter_cabinet_4", "tier": 1, "family": "meter_cabinet", "at": [32, 0, 91], "size": [1.42, 3.03, 0.98], "yaw_deg": 180},
+  {"id": "meter_cabinet_5", "tier": 1, "family": "meter_cabinet", "at": [36, 0, 91], "size": [1.42, 3.03, 0.98], "yaw_deg": 180},
+  {"id": "meter_cabinet_6", "tier": 1, "family": "meter_cabinet", "at": [40, 0, 91], "size": [1.42, 3.03, 0.98], "yaw_deg": 180}
  ]
 }

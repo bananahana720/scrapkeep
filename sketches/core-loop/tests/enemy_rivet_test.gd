@@ -9,8 +9,7 @@ const Roster := preload("res://src/combat/roster.gd")
 # that fires is refused at the crowd-control door (cc_ignored with its mechanic) with
 # no hold taken. Then the sprint stops and the same field holds him: the control.
 
-const HOLDERS := ["mag_trapper", "hooker", "bola_thrower", "winch_drone", "gyro_jammer", "swatter", "ramp_flipper",
-	"catch_trap"]
+const HOLDERS := ["bola_thrower", "gyro_jammer", "swatter", "catch_trap"]
 const RING := 9.5
 const SPRINT_SECONDS := 7.0
 const CONTROL_SECONDS := 6.0

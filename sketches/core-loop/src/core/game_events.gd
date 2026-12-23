@@ -22,9 +22,11 @@ signal panel_gained(panel_id: String, count: int, at: Vector3, jackpot: bool)
 signal evolution_fired(part_id: String)
 signal player_hit(amount: float, source: String)
 # Everything shown about one accepted blow, sent once by run_state just before
-# player_hit: amount, source, from (Vector3.INF when it has no side), attack,
-# marked, shove and the physics frame.
+# player_hit: amount, lost (what armour and health paid of it), source, from (Vector3.INF when it
+# has no side), attack, marked, shove and the physics frame.
 signal player_blow(blow: Dictionary)
+# A strike slid off a ball at speed: it cost nothing. `from` is where the attacker stands, like `side` in player_blow.
+signal blow_glanced(from: Vector3)
 signal escape_window(seconds: float)
 signal player_died
 signal enemy_killed(kind: String, at: Vector3, scrap_value: int)
@@ -83,6 +85,8 @@ signal boss_defeated
 signal enemy_rebounded(enemy: Node3D, speed: float)
 signal enemy_pinned(enemy: Node3D, damage: float)
 signal enemy_ringed_out(kind: String, at: Vector3)
+# A beaten heavy machine has just gone off shift.
+signal pack_offshift(kind: String, at: Vector3)
 signal enemy_walled(enemy: Node3D, at: Vector3, normal: Vector3, speed: float)
 signal vault_kicked(at: Vector3, speed: float)
 signal gauge_charging(ability_id: String)
@@ -101,6 +105,9 @@ signal demo_slammed(at: Vector3)
 signal tree_offered(class_id: String, depth: int, choices: Array)
 signal tree_picked(class_id: String, node_id: String, depth: int)
 
+signal caisson_knock(at: Vector3, speed: float)
+signal caisson_roof(at: Vector3)
+# It lies now. `clear` turns true once the ball is off it: only then is it solid and can be ridden.
 signal rail_fell(rail: Dictionary)
 signal world_fact(kind: String, at: Vector3)
 
@@ -160,6 +167,10 @@ signal overflow_cashed(active_id: String, pieces: int)
 signal heat_laid(works: Node3D)
 # The crews of a stage are at work. `crews` is a world/crews.gd and goes with the stage.
 signal crews_laid(crews: Node3D)
+# The great ball rolls through this stage. `ball` is a GreatRound and goes with the stage.
+signal great_ball_rolls(ball: Node3D)
+# Prizes hang in the open of a stage. `prizes` is a HungPrizes and goes with the stage.
+signal prizes_hung(prizes: Node3D)
 
 var consumable_used: Signal
 var environment_baited_kill: Signal

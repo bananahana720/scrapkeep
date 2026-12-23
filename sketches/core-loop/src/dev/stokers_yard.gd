@@ -53,7 +53,7 @@ func _new_crew() -> void:
 	var yard: Dictionary = CrewDefs.PLACES.top_yard
 	var half: float = 0.5 * (SLOPE_LINE_M if row.at == SLOPE else yard.from.distance_to(yard.to))
 	crew.setup(game.player, works, yard.crew, height, _grounded(mid - way * half), _grounded(mid + way * half), seed_value)
-	StokerView.new().show_crew(crew, _hear, seed_value)
+	StokerView.new().show_crew(crew, _show.hear, seed_value)
 	crew.braced.connect(func(): _tell("BEHIND THE CART"))
 	crew.thrown.connect(func(who, _from, _to, _s): _tell("pot from %d" % who))
 	crew.ran_away.connect(func(): _tell("THE CART GETS AWAY"))

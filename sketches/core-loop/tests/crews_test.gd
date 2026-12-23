@@ -176,8 +176,10 @@ func _check_standing(row: Dictionary, host: Crews) -> void:
 		for said: Array in after.said:
 			times[said[0]] = true
 		_t.check("%d: the pack that waited comes once, and no second with it" % i, times.size() == 1, str(after.said))
-		var fight := _watch(row, host, spot + away * 20.0, 30.0, Vector2.ZERO, null, not T.plant_active("--plant-quiet-beacon"))
-		_t.check("%d: in the big fight packs come to a ball near a crew, and arrive no nearer to the crew" % i, fight.came.size() > 3 and fight.off_m >= calm.in, "%d came, nearest %.1f m" % [fight.came.size(), fight.off_m])
+		# How many come depends on the ground there as well: as many as with nobody at work, or nearly.
+		var alone: int = _watch(row, null, spot + away * 20.0, WATCHED_S).came.size()
+		var fight := _watch(row, host, spot + away * 20.0, WATCHED_S, Vector2.ZERO, null, not T.plant_active("--plant-quiet-beacon"))
+		_t.check("%d: in the big fight packs come to a ball near a crew, and arrive no nearer to the crew" % i, alone > 0 and fight.came.size() >= alone * 0.7 and fight.off_m >= calm.in, "%d came, %d with no crew there, nearest %.1f m" % [fight.came.size(), alone, fight.off_m])
 		_at_work = true
 
 
