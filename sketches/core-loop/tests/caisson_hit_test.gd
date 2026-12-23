@@ -44,6 +44,9 @@ var warden
 var fight
 var _ringed := []
 var _missed := 0
+# Ticks with the keys turned from the view, and ticks the player's view was not the camera's.
+var _turned := 0
+var _view_off := 0
 
 
 func _initialize() -> void:
@@ -125,6 +128,8 @@ func _run() -> void:
 			"%d of %d still hit" % [planted, fight.ways.size() * ENTRIES.size()])
 		fight.turns_keys = true
 		t.check("a missed throw was seen, with its ring", _missed > 0, str(_missed))
+		t.check("round the bores the keys turn and the view stays the camera's", _turned > 0 and _view_off == 0,
+			"%d ticks turned, %d with another view" % [_turned, _view_off])
 	StageLocks.active = locks
 	quit(t.verdict())
 
@@ -392,6 +397,9 @@ func _ride(mouth: int, style: Array, entry: float, aim := 0.0) -> bool:
 		game.run.hp = 100000.0
 		var seconds := float(tick + 1) / hz
 		var ball: Vector3 = player.shown_position()
+		var looking: Basis = game.camera.yaw_basis()
+		_turned += int(player.drive_basis != looking)
+		_view_off += int(player.view_basis() != looking)
 		if out < 0.0 and fight.flying >= 0:
 			out = seconds
 			speed = player.body().linear_velocity.length()

@@ -1731,6 +1731,7 @@ func _physics_process(delta: float) -> void:
 		if _stop_ticks_left == 0:
 			_end_hit_stop()
 	_step_frozen_targets(delta)
+	player.seen_basis = camera.yaw_basis()
 	player.drive_basis = keys_frame(flow.warden, delta)
 	flow.physics_step(delta)
 	if _hands_on != flow.hands_on():
