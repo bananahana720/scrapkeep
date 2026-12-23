@@ -1294,12 +1294,13 @@ def pit_aged(c):
     return lerp(c, vscale(brown, k), 0.78)
 
 
-def pit_dusted(surf, first):
-    """Pale dust from the pit floor on every point from number `first` on: thick at the ground, gone at PIT_DUST_Y."""
-    pale = col("a89c88")
+def pit_dusted(surf, first, scanned):
+    """Pale dust from the pit floor on every point from number `first` on: thick at the ground, gone at PIT_DUST_Y.
+    scanned: the game lays a dark brown rock scan over this surface and multiplies, so its dust has to be near white."""
+    pale = (0.80, 0.92, 1.0) if scanned else col("c8bda8")
     for i in range(first, len(surf.v)):
         t = max(0.0, min(1.0, 1.0 - surf.v[i][1] / PIT_DUST_Y))
-        surf.c[i] = lerp(surf.c[i], pale, 0.72 * t ** 0.8)
+        surf.c[i] = lerp(surf.c[i], pale, 0.86 * t ** 1.1)
 
 
 def build_pit_hoist_house(base, mid, far, colm):
@@ -1643,7 +1644,7 @@ def build_pit_hoist_house(base, mid, far, colm):
     frustum(fs, (sc[0], sc[2]), 1.75, r_cut, 0.0, PIT_DUST_Y, 6, brick_a)
     frustum(fs, (sc[0], sc[2]), r_cut, 1.15, PIT_DUST_Y, 34.0, 6, brick_a)
     for surf, first in before:
-        pit_dusted(surf, first)
+        pit_dusted(surf, first, surf is stone)
 
 
 def build_headframe():
