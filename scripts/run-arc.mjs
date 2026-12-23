@@ -10,6 +10,16 @@ The self-play bot plays the default game without a window. <folder>/arc.ndjson g
 
 const OWN = /^--(policy|seed|save|minutes|table)=./;
 const GAME = "--game=";
+const ENDED = /^self-play: (done at|run won at|stalled at|run ended)/m;
+const TRACE = "--self-play-trace=";
+const TRACE_S = "--self-play-trace-s=";
+export const CLOSING_MS = 90_000;
+
+export function finished(log, trace, seconds) {
+  if (ENDED.test(log)) return true;
+  const last = Number(trace.trimEnd().split("\n").at(-1).split(" ")[0]);
+  return seconds > 0 && last >= seconds;
+}
 
 export function plan(argv) {
   const [folder, ...rest] = argv;
@@ -47,11 +57,21 @@ async function main(argv) {
   if (save) copySave(savePath(save), path.join(userDir(out), "self-play-arc"));
   const child = launch(out, { game, engine: ["--fixed-fps", "90"], headless: true });
   const stop = () => process.kill(-child.pid, "SIGTERM");
+  const value = (flag) => game.find((a) => a.startsWith(flag))?.slice(flag.length);
+  const read = (file) => (file && existsSync(file) ? readFileSync(file, "utf8") : "");
+  let closing;
+  const watch = setInterval(() => {
+    const log = read(path.join(out, "play.log"));
+    if (closing || !finished(log, read(value(TRACE)), Number(value(TRACE_S) ?? 0))) return;
+    closing = setTimeout(() => process.kill(-child.pid, "SIGKILL"), CLOSING_MS);
+  }, 5_000);
   const clock = setTimeout(stop, minutes * 60_000);
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
   const [code] = await once(child, "exit");
   clearTimeout(clock);
+  clearInterval(watch);
+  clearTimeout(closing);
   const said = readFileSync(path.join(out, "play.log"), "utf8").split("\n");
   console.log(
     said
