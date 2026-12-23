@@ -9,11 +9,14 @@ const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const LOOK := preload("res://src/world/water_burst.gdshader")
 
 const AT_ONCE := 2
-const STANDS_S := 1.4
+# It is this old when it is first drawn, so the picture of the hit already shows it standing.
+const FIRST_S := 0.03
+const STANDS_S := 1.0
 const DRIES_S := 6.0
 const PARTS: Array[String] = ["Column", "Skirt", "Wet"]
-const ROUND := 28
-const UP: Array[int] = [14, 9, 6]
+# No side of a face is wider than half a ball where the skirt lies flat and widest.
+const ROUND: Array[int] = [40, 48, 28]
+const UP: Array[int] = [18, 12, 6]
 const REACH_M := 16.0
 
 
@@ -28,7 +31,7 @@ var _bursts: Array[Burst] = []
 
 func _init() -> void:
 	name = "WaterBurst"
-	var meshes := UP.map(_grid)
+	var meshes := range(PARTS.size()).map(func(part: int): return _grid(ROUND[part], UP[part]))
 	for i in AT_ONCE:
 		var burst := Burst.new()
 		burst.visible = false
@@ -50,12 +53,12 @@ func _init() -> void:
 
 
 # `at` lies on the floor, in world space. `radius` is how far the skirt runs, in metres.
-func burst(at: Vector3, radius := 7.0) -> void:
+func burst(at: Vector3, radius := 5.0) -> void:
 	var next := _bursts[0]
 	for each in _bursts:
 		if each.age > next.age:
 			next = each
-	next.age = 0.0
+	next.age = FIRST_S
 	next.visible = true
 	next.global_position = at
 	for look in next.looks:
@@ -93,17 +96,17 @@ func _show(each: Burst) -> void:
 
 
 # The shader places every point by its UV.
-static func _grid(rows: int) -> ArrayMesh:
+static func _grid(sides: int, rows: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in rows + 1:
-		for j in ROUND + 1:
-			st.set_uv(Vector2(float(j) / ROUND, float(i) / rows))
+		for j in sides + 1:
+			st.set_uv(Vector2(float(j) / sides, float(i) / rows))
 			st.set_normal(Vector3.UP)
-			st.add_vertex(Vector3(cos(TAU * j / ROUND), float(i) / rows, sin(TAU * j / ROUND)))
+			st.add_vertex(Vector3(cos(TAU * j / sides), float(i) / rows, sin(TAU * j / sides)))
 			if i > 0 and j > 0:
-				var b := i * (ROUND + 1) + j
-				var a := b - ROUND - 1
+				var b := i * (sides + 1) + j
+				var a := b - sides - 1
 				for index in [a - 1, a, b, b, b - 1, a - 1]:
 					st.add_index(index)
 	return st.commit()
