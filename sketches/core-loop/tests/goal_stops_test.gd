@@ -59,16 +59,18 @@ func _roll_to(at: Vector2) -> void:
 		await physics_frame
 
 
-# Keeps the Warden before the camera for so long, with or without a wall in between.
+# Holds the ball where the camera sees the Warden for so long, with or without a wall in between. The eye
+# stands clear of the ground, so that nothing else is in the way.
 func _before_eyes(seconds: float, wall: Node3D) -> void:
 	var cam: Camera3D = _game.camera.cam
 	var warden: Node3D = _game.flow.warden
+	var point: Vector3 = warden.family_point_at()
+	var at := Vector3(point.x, point.y + 6.0, warden.global_position.z - float(warden.get_meta("sight_radius")) * 0.9)
 	for i in ceili(seconds * Engine.physics_ticks_per_second):
-		var way := -cam.global_basis.z
-		warden.global_position += cam.global_position + way * 40.0 - warden.family_point_at()
+		_game.player.reset_to(at)
+		_game.camera.snap(Vector3.BACK, -0.3)
 		if wall != null:
-			wall.global_position = cam.global_position + way * 20.0
-		_game.player.set_velocity_now(Vector3.ZERO)
+			wall.global_position = cam.global_position + cam.global_position.direction_to(point) * 20.0
 		await physics_frame
 
 
@@ -115,6 +117,7 @@ func _run() -> void:
 
 	# The lamp says the same as the eyes: a Warden in plain view is the goal, whatever stops are left.
 	flow.enter_stage(1, Vector3.ZERO, false)
+	_game.camera.snap(Vector3.FORWARD)
 	await _roll_to(warden + Vector2(0.0, -float(flow.warden.get_meta("sight_radius")) * 0.9))
 	_t.eq("near the Warden the stop is still the goal while it is not seen", _goal(), first)
 	var told: Array[int] = []
