@@ -109,6 +109,8 @@ static func _on_stage_built(stage: int, terrain_ref: WeakRef) -> void:
 			steps.name = "Steps"
 			steps.left = rows
 			steps.draw = draw
+			# A park can be entered while a card holds the game. Its marks must not appear only when that closes.
+			steps.process_mode = Node.PROCESS_MODE_ALWAYS
 			home.get_node("GroundTraces").add_child(steps)
 
 

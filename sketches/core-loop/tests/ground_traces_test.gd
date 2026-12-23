@@ -122,6 +122,9 @@ func _steps_checks() -> void:
 	_t.check("one row comes a frame", one > 0)
 	steps._process(0.0)
 	_t.eq("then the next", marks.call(), one * 2)
+	paused = true
+	_t.check("a held game does not hold them back", steps.can_process())
+	paused = false
 	next.home.visible = true
 	steps._process(0.0)
 	_t.eq("whoever gets there early finds them all", marks.call(), one * 3)
