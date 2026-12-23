@@ -265,7 +265,11 @@ func _fight(row: Dictionary, hz: int) -> void:
 	roller.at = Vector3(0, 129, 400)
 	t.check("two fully warned shots fit the perch", hand.pulse_rest() >= 1.0 and hand.pulse_rest() < opening_rest \
 			and 2 * mind.MARK_S + hand.pulse_rest() + mind.FLIGHT_SECONDS < 8)
-	t.check("lead at speed", mind.aim(hand).is_equal_approx(Vector3(mind.MARK_S * 20, 0, 400)))
+	t.check("lead at speed, a fifth short", mind.aim(hand).is_equal_approx(Vector3(mind.MARK_S * 20 * 0.8, 0, 400)))
+	var pace: Vector3 = roller.travel
+	roller.travel = Vector3.RIGHT * 40
+	t.check("a fast ball is never led more than 8.1 m short", mind.aim(hand).is_equal_approx(Vector3(mind.MARK_S * 40 - 8.1, 0, 400)), str(mind.aim(hand)))
+	roller.travel = pace
 	roller.at = Vector3(120, 129, 470)
 	t.check("stay inside rim", mind.aim(hand).x + mind.MARK_M <= 135)
 	roller.travel = Vector3.ZERO
