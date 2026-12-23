@@ -102,7 +102,7 @@ const KEST_SOUNDS := ["cable_kest_fizz", "cable_kest_set", "cable_kest_blast", "
 
 const TRIM_DB := {
 	"hit_tick": -3.0, "reclaim_tick": -8.0, "shot_click": -9.0, "cable_click": -9.0, "near_air": -6.0, "land_tap": -7.0,
-	"boost_air": -6.0, "smash_breath": -9.0,
+	"boost_air": -6.0, "smash_breath": -9.0, "kill_crack": -2.0, "timber_crack": -1.0,
 	"field_sign": -3.0, "field_withdraw": -3.0,
 	"ui_tick": -8.0, "hop": -10.0, "boost_whoosh": -6.0, "dash_whoosh": -5.0, "carve_release": -8.0,
 	"land_thud": -6.0, "slam_boom": -1.0, "grapple_clink": -7.0, "grapple_release": -11.0,
@@ -1067,6 +1067,12 @@ static func _bake(id: String) -> PackedFloat32Array:
 		# The thin sounds of a fight (mix_rows.gd FIGHT_PARTS): nothing below the tune's band, nothing that rings.
 		"hit_tick":
 			return _mix([[_noise(0.035, 5200.0, 3200.0, 120.0, 0.0008), 0, 1.0], [_fm(0.03, 3400.0, 1.41, 1.5, 130.0), 0, 0.3]])
+		"timber_crack":
+			return _mix([[_fm(0.12, 820.0, 1.4, 2.2, 30.0, -4.0), 0, 1.0], [_noise(0.07, 2300.0, 1100.0, 42.0, 0.0008), 0, 1.3],
+				[_noise(0.06, 2000.0, 1200.0, 55.0, 0.0008), Synth.seconds(0.05), 0.9], [_noise(0.06, 1800.0, 1000.0, 60.0, 0.0008), Synth.seconds(0.115), 0.6]], true)
+		"kill_crack":
+			return _mix([[_fm(0.09, 1250.0, 1.41, 2.2, 38.0), 0, 1.0], [_noise(0.07, 2200.0, 1300.0, 45.0, 0.0008), 0, 1.4],
+				[_tone(0.09, 330.0, 170.0, "sine", 30.0), 0, 0.5]], true)
 		"reclaim_tick":
 			return _mix([[_fm(0.07, _hz(98), 2.76, 1.0, 48.0), 0, 1.0], [_noise(0.01, 6000.0, 6000.0, 300.0), 0, 0.2]])
 		"shot_click":
