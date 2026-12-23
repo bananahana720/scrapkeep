@@ -127,12 +127,17 @@ func _the_tower_comes_down() -> void:
 	t.check("and lies on the ground once they have noticed", heights.call().max() < 1.5, "%.1f m" % heights.call().max())
 
 
-func _pack(kinds: Array, away := FAR, patience := INF) -> Array:
+# Nobody of the last scene is left to stand in the ball's way.
+func _start_over() -> void:
 	CampWork.clear(self)
 	for old in get_nodes_in_group("enemy"):
 		old.queue_free()
 	game.player.reset_to(ball)
 	await _frames(0.1)
+
+
+func _pack(kinds: Array, away := FAR, patience := INF) -> Array:
+	await _start_over()
 	var out := []
 	for i in kinds.size():
 		out.append(game.combat.spawn_enemy(kinds[i], game.ctx.terrain.drop_point(ball.x + away, ball.z + 4.0 * i, 1.5)))
@@ -226,7 +231,8 @@ func _quiet_gets_closer() -> void:
 			if made[1].any(func(enemy) -> bool: return not enemy.is_at_work()):
 				break
 			var to: Vector3 = made[0].global_position - game.player.shown_position()
-			game.player.set_velocity_now(Vector3(to.x, 0.0, to.z).normalized() * speed)
+			# It keeps its fall, or it would sail over their heads.
+			game.player.set_velocity_now(Vector3(to.x, 0.0, to.z).normalized() * speed + Vector3.UP * game.player.state.velocity.y)
 			await physics_frame
 			gap = Vector2(to.x, to.z).length()
 		gaps.append(gap)
@@ -260,9 +266,7 @@ func _barrel_race() -> void:
 	for hz in TICK_RATES:
 		var usual := Engine.physics_ticks_per_second
 		Engine.physics_ticks_per_second = hz
-		CampWork.clear(self)
-		game.player.reset_to(ball)
-		await _frames(0.1)
+		await _start_over()
 		var pack := []
 		for i in 2:
 			pack.append(game.combat.spawn_enemy("chaser", game.ctx.terrain.drop_point(row.from.x, row.from.y + 4.0 * i, 1.5)))
@@ -278,7 +282,7 @@ func _barrel_race() -> void:
 				beside += 1.0 / hz
 			if pack.all(func(enemy) -> bool: return not is_instance_valid(enemy) or not enemy.is_at_work()):
 				break
-		t.check("they race beside the ball, %d Hz" % hz, beside > 3.0, "%.1f s" % beside)
+		t.check("they race beside the ball, %d Hz" % hz, beside > 3.0, "%.1f s, started %s, the ball came %.0f m" % [beside, is_instance_valid(race) and race.racing(), game.player.shown_position().x - ball.x])
 		t.check("and are enemies again at the end, %d Hz" % hz, pack.all(func(enemy) -> bool: return not is_instance_valid(enemy) or not enemy.is_at_work()))
 		Engine.physics_ticks_per_second = usual
 	game.player.reset_to(ball)
