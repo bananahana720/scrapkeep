@@ -103,6 +103,10 @@ func _pass(speed: float, overrides: Dictionary, head_on := false, own_speed := t
 		if own_speed and "run_speed" in enemy:
 			enemy.run_speed = Chaser.SPEED
 	enemy._rest = 0.0
+	# A chaser that sees a fast ball come straight at it jumps aside instead of winding up (side_step_test). One that
+	# has just done so stands its ground for four seconds: long enough to read the lead by itself.
+	enemy.aside.land()
+	enemy.aside.stop()
 	var wound_at := -1
 	var wound_m := -1.0
 	# Ticks the led aim was inside lunge range while the chaser still chased, and how many of them it was off

@@ -2,9 +2,12 @@ extends Node3D
 
 # Pipe pigs that a machine sends rolling down a channel, and a rack of five more on a hump that throws the ball.
 # One pig_rows entry of a park file places one run. The machine stops sending them once it is wrecked.
+# A row with `perch` stands an enemy of that kind with its feet `up_m` above the machine's roof. Killed there or torn off by a line, it takes
+# the machine with it, and the pigs still inside run ahead of the ball.
 
 const Roller := preload("res://src/world/roller.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
+const HungMachine := preload("res://src/world/hung_machine.gd")
 const PIG := preload("res://assets/models/world_one/canal_pig.glb")
 const RACK := preload("res://assets/models/world_one/canal_pig_rack.glb")
 
@@ -16,11 +19,15 @@ const SENT_UP_M := 1.0
 # The hump's side line as the model has it, [along, up], its ramp towards the ball. Rack slots: across, up, along.
 const HUMP := [[-4.5, 0.0], [-3.2, 0.22], [-2.0, 0.68], [-0.9, 1.3], [0.0, 1.9], [3.3, 1.9], [4.5, 0.55], [4.5, 0.0]]
 const HUMP_HALF_M := 6.0
+# Where a sign about the hump stands: beside its foot, on the ramp's side and off the ball's line.
+const HUMP_GROUP := "launch_hump"
+const SIGN := Vector3(7.0, 1.6, -5.0)
 const RACK_PIGS := 5
 const RACK_SLOT := Vector3(2.2, 3.0, 1.6)
 const TRIP_M := 7.0
 const TRIP_MPS := 7.0
 const RACK_GAIN := 6.0
+const BURST_PIGS := 4
 
 # The racked five first, then the ones the machine sends.
 var pigs: Array[Roller] = []
@@ -35,10 +42,21 @@ var _muzzle := Vector2.ZERO
 var _channel: Roller.Channel
 var _rack := Transform3D.IDENTITY
 var _racked := true
+var _guard: HungMachine
+var _perch_up_m := 0.0
 
 
 static func rows_in(park: Dictionary) -> Array:
 	return park.get("pig_rows", [])
+
+
+func sign_place() -> Vector3:
+	return _rack * SIGN
+
+
+# Is a ball at `at` still before the ramp, and so has a use for the sign?
+func before_hump(at: Vector3) -> bool:
+	return (_rack.affine_inverse() * at).z < HUMP[4][0]
 
 
 func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
@@ -49,8 +67,13 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 	_crew = String(row.crew)
 	_period = float(row.period_s)
 	_wait = _period * 0.25
+	add_to_group(HUMP_GROUP)
 	_muzzle = Vector2(row.muzzle[0], row.muzzle[1])
 	_channel = Roller.Channel.new(row.run)
+	if row.has("perch"):
+		_perch_up_m = float(row.perch.up_m)
+		_guard = HungMachine.new(_ctx, _id, String(row.perch.kind))
+		_guard.ended.connect(_on_guard_ended)
 	_build_hump(Vector2(row.rack[0], row.rack[1]), float(row.rack_yaw_deg), draw)
 	for i in RACK_PIGS + LIVE_MAX:
 		var pig := Roller.new()
@@ -101,6 +124,11 @@ func rolling() -> Array[Roller]:
 func _physics_process(delta: float) -> void:
 	var ball: Vector3 = _ctx.player.ball_position()
 	var velocity: Vector3 = _ctx.player.state.velocity
+	if _guard != null:
+		if running() and _ctx.destructibles.has_piece(_crew):
+			_guard.hold(_perch() + Vector3.UP * _guard.half_height(), Basis.IDENTITY, delta)
+		else:
+			_guard.let_go()
 	_wait -= delta
 	if _wait <= 0.0 and running() and Vector2(ball.x, ball.z).distance_to(_muzzle) < AWAKE_M:
 		_wait = _period
@@ -114,8 +142,27 @@ func _physics_process(delta: float) -> void:
 		pig.meet_enemies(get_tree(), _id)
 
 
-# Out of the machine nose first.
-func _send() -> void:
+# The machine's roof is asked for as it stands: the world builds the crew's body after this run.
+func _perch() -> Vector3:
+	var roof: AABB = _ctx.destructibles.bounds_of(_crew)
+	return roof.get_center() + Vector3.UP * (roof.size.y * 0.5 + _perch_up_m)
+
+
+func guard() -> HungMachine:
+	return _guard
+
+
+func _on_guard_ended(how: String, at: Vector3) -> void:
+	if how == "let_go" or not running():
+		return
+	_ctx.destructibles.hit_piece(_crew, "damage", INF, at, Vector3.DOWN, 0.0)
+	_ctx.events.world_fact.emit("pigs_loose", at)
+	for i in BURST_PIGS:
+		_send(_ctx.player.state.velocity.length() + RACK_GAIN)
+
+
+# Out of the machine nose first, no slower than `least`.
+func _send(least := 0.0) -> void:
 	for i in range(RACK_PIGS, pigs.size()):
 		var pig := pigs[i]
 		if pig.phase != Roller.SPENT:
@@ -125,7 +172,7 @@ func _send() -> void:
 		pig.lane = LANES[_sent % LANES.size()]
 		_sent += 1
 		pig.axle = way
-		pig.roll(Vector3(_muzzle.x, _ctx.terrain.height(_muzzle.x, _muzzle.y) + pig.radius + SENT_UP_M, _muzzle.y), way * pig.pace)
+		pig.roll(Vector3(_muzzle.x, _ctx.terrain.height(_muzzle.x, _muzzle.y) + pig.radius + SENT_UP_M, _muzzle.y), way * clampf(least, pig.pace, pig.fastest))
 		_ctx.events.world_fact.emit("pig_sent", pig.at)
 		return
 

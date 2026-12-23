@@ -83,7 +83,7 @@ func _init() -> void:
 	}
 	unique_events = ["scrap_stampede", "hold_the_relay"]
 	activity_sites = [{"id": "enemy_camp", "at": Vector2(96.0, -120.0), "pack": ["chaser", "chaser", "chaser"], "pay": {"named": "hot_rivets"}}]
-	rescue_sites = [{"id": "rivet_cage", "quest": "rivet", "prompt": "free the runner", "at": Vector2(60.0, -150.0), "face": Vector2(-1.0, 0.0)}]
+	rescue_sites = [{"id": "rivet_cage", "quest": "rivet", "prompt": "free the machinist", "at": Vector2(60.0, -150.0), "face": Vector2(-1.0, 0.0)}]
 
 
 func ground_inputs() -> Array:

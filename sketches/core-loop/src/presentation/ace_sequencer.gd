@@ -342,6 +342,11 @@ func stop(ramp := STOP_RAMP) -> void:
 	events_log.append(["stop", clock, ""])
 
 
+# Whether any part of the band sounds. With every part trimmed away it only counts on.
+func is_heard() -> bool:
+	return (voices + fading).any(func(v: Voice) -> bool: return (v.effective_gain if native_mode else v.gain) > 0.00001)
+
+
 # The pack playing before this one, with any voices it still held, keeps sounding until this
 # pack's first section begins, then fades out over at least ramp.
 func take_over(from, ramp: int) -> void:
