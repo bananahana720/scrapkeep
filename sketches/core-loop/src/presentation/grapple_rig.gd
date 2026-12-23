@@ -104,10 +104,10 @@ const AIM_RING_SEGMENTS := 24
 const AIM_RING_RADIUS := 0.72
 const AIM_LINE_HALF := 0.045
 const LOCK_RING_RADIUS := 0.85
-# How much a flying head grows at least, and how wide it is at the rope's end on a screen 1080 high: a third of the
-# pilot's head.
+# How much a flying head grows at least, and how wide it is at the rope's end on a screen 1080 high. The rope covers its
+# middle, so about a third of the pilot's head is left to see.
 const HEAD_SWELL := 1.65
-const HEAD_PX := 30.0
+const HEAD_PX := 42.0
 const HEAD_MIN_M := 0.1
 
 const KEST_FLUKE_PHIS := [PI * 0.5, PI * 0.5 + TAU / 3.0, PI * 0.5 + 2.0 * TAU / 3.0]
@@ -130,6 +130,7 @@ var drive_node: Node3D
 var line_node: Node3D
 var head_node: Node3D
 var _head_width := HEAD_MIN_M
+var _head_upright := false
 var socket_drive: Node3D
 var socket_line: Node3D
 var socket_head: Node3D
@@ -627,7 +628,9 @@ func _bind_skeletons() -> void:
 	_capture_rest(mount_skeleton, _mount_rest)
 	_capture_rest(drive_skeleton, _drive_rest)
 	_capture_rest(head_skeleton, _head_rest)
-	_head_width = width_of(head_node)
+	var size := size_of(head_node)
+	_head_width = maxf(HEAD_MIN_M, maxf(size.x, size.y))
+	_head_upright = size.y > size.x * 1.5
 
 
 static func _find_skeleton(root: Node, preferred: String) -> Skeleton3D:
@@ -1022,16 +1025,19 @@ func _pose_head_world(head_pos: Vector3, fairlead: Vector3, normal: Vector3) -> 
 	head_node.global_transform = Transform3D(Basis.looking_at(forward, up), head_pos)
 
 
-# In flight the head grows, and far out as much as it takes to be seen at the rope's end. `share` is 0 at the ball.
+# In flight the head grows, and far out as much as it takes to be seen at the rope's end. A hook that hangs down lies on
+# its side, or the rope would hide it. `share` is 0 at the ball.
 func _swell_head(share: float) -> void:
 	if head_node == null or not head_node.is_inside_tree():
 		return
 	var seen: float = HEAD_PX * line_view.metres_per_px(head_node.global_position) / _head_width
+	if _head_upright:
+		head_node.rotate_object_local(Vector3.FORWARD, PI * 0.5 * share)
 	head_node.scale = Vector3.ONE * (1.0 + maxf(HEAD_SWELL, seen - 1.0) * share)
 
 
-# How wide the head is from behind, in metres.
-static func width_of(head: Node3D) -> float:
+# How wide and how high the head is from behind, in metres.
+static func size_of(head: Node3D) -> Vector2:
 	var box := AABB()
 	for mesh: MeshInstance3D in head.find_children("*", "MeshInstance3D", true, false):
 		var pose := Transform3D.IDENTITY
@@ -1042,7 +1048,7 @@ static func width_of(head: Node3D) -> float:
 			node = node.get_parent()
 		var part := pose * mesh.get_aabb()
 		box = part if box.size == Vector3.ZERO else box.merge(part)
-	return maxf(HEAD_MIN_M, maxf(box.size.x, box.size.y))
+	return Vector2(box.size.x, box.size.y)
 
 
 func _pose_line(from: Vector3, to: Vector3, show_line: bool, span_len: float) -> void:

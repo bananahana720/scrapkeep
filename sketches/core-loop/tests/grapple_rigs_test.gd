@@ -437,8 +437,9 @@ func _check_mobile(rate: int) -> void:
 	view.step(delta)
 	rig.step(delta)
 	var head: Node3D = rig.head_node
-	var wide := GrappleRig.width_of(head) * head.scale.x / view.metres_per_px(head.global_position)
-	t.check("%d Hz a hook thrown at nothing is seen at the rope's end" % rate, wide > 24.0 and wide < 36.0 and head.global_position.is_equal_approx(view.cable_tip),
+	var size := GrappleRig.size_of(head)
+	var wide := maxf(size.x, size.y) * head.scale.x / view.metres_per_px(head.global_position)
+	t.check("%d Hz a hook thrown at nothing is seen at the rope's end" % rate, wide > 34.0 and wide < 50.0 and head.global_position.is_equal_approx(view.cable_tip),
 		"%.1f px wide, %.1f m out" % [wide, view.cable_tip.distance_to(stub.shown_position())])
 	stub.kit.empty_age = -1.0
 	var start := Vector3(-8, 5, -10)
