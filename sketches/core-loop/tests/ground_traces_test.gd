@@ -11,6 +11,8 @@ var _t := T.new("ground_traces_test")
 
 
 func _initialize() -> void:
+	# From the first frame on the root stands in the tree, and only there has a mark a place in the world.
+	await process_frame
 	var track := {"id": "bend", "kind": "track", "points": [[0, 0], [8, 40], [0, 80]]}
 	var marks := _marks([track])
 	_t.check("a bending track over humps has no gap", _covered(marks, GroundTraces.way(track["points"])))
