@@ -11,6 +11,7 @@ extends SceneTree
 #   - with the game's own rows one thing waits, in its own park and nowhere else, and nobody else in Camp wishes;
 #   - each of them stands clear in its own place there, the hook finds it, and it costs no speed;
 #   - one that sits on a pole turns, and whirls when the ball rolls by;
+#   - rubbed bright, a thing keeps its lamps;
 #   - closing the game with it on the ball and going on with the run keeps it there, and after a crash it is in one
 #     place, on the ball or on its post.
 # The parks are run at 90 and at 120 Hz, with a thing that hangs from an arm and with one that sits on a pole.
@@ -33,6 +34,7 @@ const CarriedThing := preload("res://src/presentation/carried_thing.gd")
 const WishThing := preload("res://src/world/wish_thing.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
+const Kit := preload("res://src/world/camp_kit.gd")
 const Continued := preload("res://tests/support/continued_run.gd")
 
 const WHO := "runner_gunner"
@@ -69,6 +71,7 @@ func _run() -> void:
 		_plant(CampWish, "func _spin(_id: String) -> void:\n", "\treturn\n")
 	_table()
 	_view()
+	_lamps()
 	Wishes.use()
 	_game = Game.new()
 	_game.test_mode = true
@@ -314,6 +317,33 @@ func _view() -> void:
 		and thing.find_children("*", "CollisionObject3D", true, false).all(func(part): return part.collision_layer == 0 and part.collision_mask == 0))
 	_t.eq("and it is still to be seen", thing.find_children("*", "MeshInstance3D", true, false).size(), 1)
 	thing.free()
+
+
+# A lamp has no metal to rub.
+func _lamps() -> void:
+	var source := Node3D.new()
+	for slot in ["camp_bulb", "camp_iron"]:
+		var mesh := MeshInstance3D.new()
+		mesh.name = slot
+		mesh.mesh = BoxMesh.new()
+		mesh.mesh.material = StandardMaterial3D.new()
+		mesh.mesh.material.resource_name = slot
+		source.add_child(mesh)
+		mesh.owner = source
+	var scene := PackedScene.new()
+	scene.pack(source)
+	source.free()
+	var path := PATH.get_base_dir().path_join("lamp.tscn")
+	_t.eq("a model with a lamp is written", ResourceSaver.save(scene, path), OK)
+	Wishes.use({"a": ROW.merged({"model": path}, true)})
+	for clean in [false, true]:
+		var thing := WishThing.view("a", Vector3.ONE, clean)
+		var wears := {}
+		for mesh: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
+			wears[String(mesh.name)] = mesh.get_surface_override_material(0)
+		_t.eq("its lamp shines, rubbed bright or not", wears.get("camp_bulb"), Kit.material("bulb"))
+		_t.eq("and its iron is as it should be", wears.get("camp_iron"), Kit.polished("iron") if clean else Kit.material("iron"))
+		thing.free()
 
 
 func _closed_and_continued() -> void:
