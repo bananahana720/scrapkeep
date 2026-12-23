@@ -29,6 +29,9 @@ const SHEET_DEEP_M := 0.65
 const YARD_DEEP_M := 0.35
 # Ground this much higher than the lanes the gates pour on stays dry.
 const MOUND_M := 0.6
+# The yard's bed begins this many metres up the outlet, which is this wide to each side.
+const OUTLET_M := 8.0
+const OUTLET_HALF_M := 16.0
 const ROW_M := 1.5
 
 
@@ -91,7 +94,13 @@ static func yard(area: Rect2, drape: Callable) -> ArrayMesh:
 		# The lanes of the side gates lie higher than the middle one.
 		var level := maxf(drape.call(Vector3(0.0, 0.0, z)).y, drape.call(Vector3(-Count.PITCH, 0.0, z)).y)
 		return [here, (next - here).normalized(), Vector2(down * area.size.y, at.x),
-			Vector2(YARD_DEEP_M - maxf(0.0, here.y - level - MOUND_M), (0.5 - absf(x - 0.5)) * area.size.x)])
+			Vector2(YARD_DEEP_M - maxf(0.0, here.y - level - MOUND_M) - _off_outlet(at.x, down * area.size.y), (0.5 - absf(x - 0.5)) * area.size.x)])
+
+
+# What the bed lacks in depth up in the outlet: it starts thin, and beside the opening there is none.
+static func _off_outlet(x: float, down_m: float) -> float:
+	var beside := smoothstep(OUTLET_HALF_M - 1.0, OUTLET_HALF_M + 1.0, absf(x)) * (1.0 - smoothstep(OUTLET_M, OUTLET_M + 1.0, down_m))
+	return YARD_DEEP_M * 1.2 * maxf(beside, 1.0 - smoothstep(0.0, 3.0, down_m))
 
 
 static func _grid(columns: int, rows: int, spot: Callable) -> ArrayMesh:

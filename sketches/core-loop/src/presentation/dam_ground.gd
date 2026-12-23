@@ -7,8 +7,8 @@ const Vent := preload("res://src/combat/dam_vent.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Lamp := preload("res://assets/models/world_one/dw_ground_lamp.glb")
-# The part of the yard the water runs over, in x and z before the gates.
-const YARD := Rect2(-42.0, -114.0, 84.0, 132.0)
+# The part of the yard the water runs over, in x and z before the gates. It begins on the floor of the outlet behind them.
+const YARD := Rect2(-42.0, -114.0, 84.0, 140.0)
 # The breaking wave runs out from the gates over this much ground before the drum.
 const SPLASH_FROM := 9.5
 const SPLASH_M := 9.0

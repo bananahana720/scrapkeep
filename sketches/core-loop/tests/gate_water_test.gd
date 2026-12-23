@@ -2,12 +2,14 @@ extends SceneTree
 
 # PLANT --plant-late-front -> [the front is at the foot when the sheet starts to carry]
 # PLANT --plant-brown-ride -> [the first opening is never brown]
+# PLANT --plant-dry-outlet -> [the water begins in the outlet]
 
 # The water out of the first Warden's gate is drawn as it plays: it reaches the foot with the moment it carries, is brown
 # only while the breakout hurts, and its face is the slope the ball rides on.
 
 const Water := preload("res://src/presentation/gate_water.gd")
 const Count := preload("res://src/combat/dam_count.gd")
+const Ground := preload("res://src/presentation/dam_ground.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
@@ -45,6 +47,7 @@ func _initialize() -> void:
 	hurting.time = Count.COUNT + Water.HURTS_S
 	t.near("and clear again when it no longer does", Water.hurts(hurting), 0.0, 0.01)
 	_face(t)
+	_outlet(t, 8.0 if "--plant-dry-outlet" in args else 0.0)
 	quit(t.verdict())
 
 
@@ -65,3 +68,19 @@ func _face(t) -> void:
 			lowest_rim = maxf(lowest_rim, p.y)
 	t.check("the drawn face is the slope that carries", seen > 100 and off < 0.02, "%d points, off by %.3f m" % [seen, off])
 	t.check("its back and its sides reach under the ground", lowest_rim <= -1.0, str(lowest_rim))
+
+
+# The gates stand at z 19. Behind them the outlet is 32 m wide and the dam's wall is dry.
+func _outlet(t, short: float) -> void:
+	var area := Ground.YARD
+	area.size.y -= short
+	var bed: Array = Water.yard(area, func(at: Vector3) -> Vector3: return at).surface_get_arrays(0)
+	var wet_from := -INF
+	var spilt := 0
+	for i in bed[Mesh.ARRAY_VERTEX].size():
+		var p: Vector3 = bed[Mesh.ARRAY_VERTEX][i]
+		if (bed[Mesh.ARRAY_TEX_UV2][i] as Vector2).x > 0.1:
+			wet_from = maxf(wet_from, p.z)
+			spilt += int(p.z > 18.5 and absf(p.x) > 16.5)
+	t.check("the water begins in the outlet", wet_from >= 22.0, str(wet_from))
+	t.eq("and not beside it", spilt, 0)
