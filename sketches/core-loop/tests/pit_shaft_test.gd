@@ -14,7 +14,8 @@ const PIT := 3
 const RATES := [60, 120]
 const WAYS := ["wait", "forward", "jump", "round", "boost"]
 const OUT_S := 6.0
-const STAY_S := 6.0
+# Long enough for a ball that turns on the side of the bowl to roll back into the hole.
+const STAY_S := 14.0
 const GRAVITY := 26.0
 
 var _t := T.new("pit_shaft_test")

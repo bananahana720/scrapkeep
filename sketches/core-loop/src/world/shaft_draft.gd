@@ -11,7 +11,8 @@ const UP_MPS := 36.0
 ## How far under the rim the air takes hold. A ball that crosses the hole fast never gets this deep.
 const DEPTH := 3.4
 const REST_S := 1.0
-const OUT_MPS := 15.0
+## Enough to roll up and out of a bowl 4 m deep. A slower ball turns on its side and comes back to the hole.
+const OUT_MPS := 20.0
 ## The ball's middle is this far over the rim before it is pushed sideways: clear of the edge.
 const CLEAR_M := 1.6
 ## Slower than this over the ground a ball goes nowhere of its own.
