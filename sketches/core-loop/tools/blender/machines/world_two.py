@@ -161,10 +161,24 @@ def drill_crew():
     m.rolling, m.tools = ["Part_WheelL", "Part_WheelR"], ["Part_Drill"]
 
     m.pose("rest")
-    m.pose("notice", DrillBody=((0, 0, 0.04), (-3, 0, 0)), DrillBit=((0, 0.05, 0), (0, 22, 0)))
-    m.pose("windup", DrillBody=((0, -0.22, -0.06), (-7, 0, 0)), DrillBit=((0, -0.28, 0), (0, 140, 0)), DrillPlate=((0, -0.04, 0.02), (-4, 0, 0)))
-    m.pose("strike", DrillBody=((0, 0.36, -0.04), (8, 0, 0)), DrillBit=((0, 0.46, 0), (0, 520, 0)), DrillPlate=((0, 0.06, -0.02), (4, 0, 0)))
-    m.pose("spent", DrillBody=((0, 0.14, -0.05), (5, 0, 0)), DrillBit=((0, 0.10, -0.04), (0, 620, 0)), DrillPlate=((0, 0.0, 0), (8, 0, 0)))
+    m.pose("notice", DrillBody=((0, 0, 0.06), (5, 0, 0)), DrillBit=((0, 0.04, 0), (0, 22, 0)))
+    # Windup: whole carriage rears back ~22 deg onto rear wheels (z +0.27 keeps rear tread on z=0),
+    # auger pulled back and aimed clearly upward (+26 deg total).
+    m.pose("windup",
+           DrillBody=((0, -0.28, 0.27), (22, 0, 0)),
+           DrillBit=((0, -0.45, 0.0), (4, 180, 0)),
+           DrillPlate=((0, -0.06, 0.04), (4, 0, 0)))
+    # Strike: slams level and thrusts the auger out by ~1.05 m (over a third of its 2.95 m length).
+    m.pose("strike",
+           DrillBody=((0, 0.45, -0.02), (0, 0, 0)),
+           DrillBit=((0, 1.05, 0.0), (0, 620, 0)),
+           DrillPlate=((0, 0.08, -0.02), (-3, 0, 0)))
+    # Spent (helpless opening): nose dips slightly, auger tip rests cleanly on the ground (-16 deg total,
+    # zero floor penetration), and the timber shield swings wide aside to expose the bare carriage.
+    m.pose("spent",
+           DrillBody=((0, 0.12, 0.0), (-6, 0, 0)),
+           DrillBit=((0, 0.10, 0.04), (-10, 700, 0)),
+           DrillPlate=((0.62, 0.22, -0.06), (-6, 18, -52)))
     m.pose("work", DrillBit=((0, 0.12, 0), (0, 90, 0)))
     m.pose("off", DrillBody=((0, -0.06, -0.04), (-2, 0, 0)), DrillBit=((0, -0.10, 0), (0, 0, 0)))
     m.pose("crouch", DrillBody=((0, 0, -0.16), (6, 0, 0)))
