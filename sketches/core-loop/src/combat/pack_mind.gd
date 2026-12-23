@@ -27,6 +27,8 @@ const FELT_S := 0.4
 const FELT_REACH := 16.0
 const LUCK := 0.3
 const AGAIN := 1.5
+# Whoever stands this near to the ball's line blocks neither side of it more than the other.
+const AHEAD_M := 0.5
 
 static var _packs := {}
 static var _rng := RandomNumberGenerator.new()
@@ -116,6 +118,23 @@ static func stopped(unit: Node3D, pack: int) -> void:
 		var off: Vector3 = other.global_position - unit.global_position
 		if off.length() < FELT_REACH:
 			other.react("stagger", off, false, false)
+
+
+# The side a ball turns to when it gets out of this pack's way: 1 is along `right`, -1 against it. It is
+# away from whoever strikes, or from the nearest one that could. Straight ahead, `unit`'s own side.
+static func way_out(unit: Node3D, pack: int, ball: Vector3, right: Vector3) -> float:
+	var striker = instance_from_id(holder(pack)) if holder(pack) != 0 else null
+	if not is_instance_valid(striker) or striker == unit or striker.is_dead():
+		striker = null
+		for other in unit.get_tree().get_nodes_in_group("enemy"):
+			if other == unit or int(other.get_meta("pack_seq", -1)) != pack or other.is_dead() or not other.has_method("strike_point"):
+				continue
+			if striker == null or other.global_position.distance_squared_to(ball) < striker.global_position.distance_squared_to(ball):
+				striker = other
+	var off := right.dot(striker.global_position - ball) if striker != null else 0.0
+	if absf(off) < AHEAD_M:
+		return 1.0 if right.dot(unit.global_position - ball) >= 0.0 else -1.0
+	return -signf(off)
 
 
 static func holder(pack: int) -> int:
