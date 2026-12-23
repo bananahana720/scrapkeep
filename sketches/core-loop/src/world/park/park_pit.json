@@ -171,7 +171,7 @@
   {"id": "dust_devil_floor", "kind": "thermal", "site": "pit", "recipe": "dust_devil", "at": [-30, 160], "radius": 20, "height": 60},
   {"id": "skip_cable", "kind": "cable", "site": "pit", "recipe": "gauge", "finish": "bore", "from": [143.8, -32.8, -175.0], "to": [188, -48.0, -78], "radius": 6, "floor": 26},
   {"id": "floor_zip", "kind": "cable", "site": "pit", "recipe": "gauge", "finish": "bore", "from": [192.5, -51.2, -63.2], "to": [115, -96.5, 92], "radius": 6, "floor": 26},
-  {"id": "hoist_overlook_zip", "kind": "cable", "site": "hoist_house", "recipe": "gauge", "finish": "bore", "from": [-175, -85.3, 255], "to": [-55, -97, 235], "radius": 6, "floor": 24}
+  {"id": "hoist_overlook_zip", "kind": "cable", "site": "hoist_house", "recipe": "gauge", "finish": "bore", "from": [-163, -77, 314], "to": [-55, -97, 235], "radius": 6, "floor": 24}
  ],
  "weather_rows": [
   {"id": "noon_shimmer", "kind": "heat_shimmer", "trigger": {"on": "always"}, "lead_s": 0, "live_s": 0, "gap_s": 0, "fog": {"density": 0.00065, "color": "#e8d7b0"}, "sky": "clear", "sound": "heat_tick", "event_odds": {}, "handling": "none"},
