@@ -214,21 +214,13 @@ def _carbide_lamp_head(part, pos, aim=(0, 1, -0.2), scale=1.0, shutters=False):
 
 
 def burrower():
-    """Vertical Archimedes corkscrew erupting from a heavy bolted borehole collar ringed with pushed ore stones.
-    `BurrowMarker` (collar + ore mound) reads from 30 m while travelling underground."""
+    """Vertical Archimedes corkscrew erupting from a heavy bolted iron borehole collar.
+    The earth hump is drawn separately while travelling underground so it never flies as a loose part."""
     m = Machine("burrower")
     mk = m.part("BurrowMarker", (0, 0, 0.16))
     segs = 12 if kit.COARSE else 20
-    # Wide sloped thrown-up earth mound (kind=STONE -> takes park ground dust_color, matte 0.95 roughness!)
-    mk.lathe([(0.0, 1.06), (0.0, 2.26), (0.14, 2.12), (0.34, 1.78), (0.48, 1.46), (0.48, 1.24), (0.38, 1.06)],
-             (0, 0, 0.0), None, segs, "stone")
-    # Every rubble rock sits firmly half-buried inside the sloped mound cone (lowest corner >= -0.02 so collider seats flush!).
-    for i in range(9):
-        a = math.tau * i / 9 + 0.18 * (i % 3)
-        r = 1.66 + 0.08 * (i % 2)
-        rx, ry = math.cos(a), math.sin(a)
-        mk.box((0.50 + 0.12 * (i % 2), 0.42 + 0.08 * ((i + 1) % 3), 0.30 + 0.06 * (i % 3)),
-               (rx * r, ry * r, 0.24 + 0.02 * (i % 2)), (4 * (i % 2), 6 - 4 * (i % 2), math.degrees(a) + 18 * i), "stone", ch=0.06)
+    # Solid cast-iron borehole collar seated flush at z=0.0 (no baked earth disc on Part_Collar).
+    mk.disc((0, 0, 0.19), (0, 0, 1), 1.40, 0.38, segs, "cast", bore=1.06)
     # Visible cast hinge brackets welded onto the iron collar + hinged steel clamp jaws pivoted EXACTLY at the hinge pin!
     for side, s in (("L", -1), ("R", 1)):
         hx = s * 1.24
@@ -241,7 +233,8 @@ def burrower():
             jt.beam((hx, hy, 0.42), (s * 1.56, hy, 0.94), 0.22, 0.14, "steel", ch=0.0)
             jt.box((0.26, 0.18, 0.14), (s * 1.56, hy, 0.94), (0, s * 28, 0), "cast", ch=0.02)
     mk.disc((0, 0, 0.38), (0, 0, 1), 1.32, 0.08, segs, "painted", "slate", bore=1.06)
-    mk.number((0, -1.56, 0.36), (0, -1, 0), 0.24)
+    mk.box((0.36, 0.16, 0.28), (0, -1.35, 0.20), mat="cast", ch=0.01)
+    mk.number((0, -1.435, 0.20), (0, -1, 0), 0.24)
     mk.grease((0, 0, 0.44), 0.9)
 
     # Telescoping steel inner shaft anchored inside the collar (rest low = 0.02 so collider seats flush on z=0).

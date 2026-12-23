@@ -5,8 +5,72 @@ const Kit := preload("res://src/combat/enemy_model_kit.gd")
 const Geo := preload("res://src/combat/projectile.gd")
 const WornPaint := preload("res://src/core/worn_paint.gd")
 const STONES := 14
+const EARTH_CLODS := 8
 const PLUMES := 7
 const SETTLE := 0.55
+const CLOD_GRAVITY := 22.0
+const CLOD_LIFE := 2.4
+
+
+class DroppedClods extends Node3D:
+	var _terrain
+	var _items: Array[Dictionary] = []
+	var _age := 0.0
+
+	func setup(origin: Vector3, terrain_ref, clod_mesh: ArrayMesh, mat: Material) -> void:
+		name = "BurrowClods"
+		top_level = true
+		_terrain = terrain_ref
+		global_position = origin
+		for i in EARTH_CLODS:
+			var angle := TAU * (float(i) + 0.17 * float(i % 3)) / float(EARTH_CLODS)
+			var dir := Vector3(cos(angle), 0.0, sin(angle))
+			var size := 0.55 + 0.28 * float((i * 5) % 4) / 3.0
+			var mi := MeshInstance3D.new()
+			mi.mesh = clod_mesh
+			mi.material_override = mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.position = dir * (0.45 + 0.35 * float(i % 2)) + Vector3.UP * 0.16
+			var turn := Basis(Vector3.UP, angle) * Basis(Vector3.RIGHT, 0.3 * float(i % 3))
+			mi.basis = turn.scaled(Vector3(1.0, 0.75, 0.88) * size)
+			add_child(mi)
+			var out_spd := 2.2 + 1.8 * float(i % 3) * 0.5
+			var up_spd := 3.2 + 1.4 * float((i + 1) % 3) * 0.5
+			_items.append({"node": mi, "vel": dir * out_spd + Vector3.UP * up_spd, "spin": dir.cross(Vector3.UP) * 6.0, "turn": turn, "size": size, "landed": false})
+
+	func _physics_process(delta: float) -> void:
+		_age += delta
+		if _age >= CLOD_LIFE:
+			queue_free()
+			return
+		var fade := clampf((CLOD_LIFE - _age) / 0.35, 0.05, 1.0)
+		for item in _items:
+			var mi: MeshInstance3D = item.node
+			if not item.landed:
+				var vel: Vector3 = item.vel
+				vel.y -= CLOD_GRAVITY * delta
+				mi.position += vel * delta
+				var turn: Basis = item.turn
+				var spin: Vector3 = item.spin
+				if spin.length_squared() > 0.01:
+					turn = turn.rotated(spin.normalized(), spin.length() * delta)
+					item.turn = turn
+				var world_at := global_position + mi.position
+				var floor_y: float = float(_terrain.height(world_at.x, world_at.z)) if _terrain != null else global_position.y
+				var rest_y := floor_y - global_position.y + 0.09 * float(item.size)
+				if mi.position.y <= rest_y:
+					mi.position.y = rest_y
+					if vel.y < -1.8:
+						vel.y = -vel.y * 0.22
+						vel.x *= 0.42
+						vel.z *= 0.42
+						item.spin = spin * 0.35
+					else:
+						vel = Vector3.ZERO
+						item.spin = Vector3.ZERO
+						item.landed = true
+				item.vel = vel
+			mi.basis = (item.turn as Basis).scaled(Vector3(1.0, 0.75, 0.88) * float(item.size) * fade)
 
 var _stones: Forge.Assembly
 var _haze: Forge.Assembly
@@ -84,16 +148,28 @@ func hide() -> void:
 
 
 # Built burrowers kick up small matte earth clods matching the park ground (no orange, no blue, no ink outline).
-func use_earth_clods() -> void:
+func use_earth_clods(mat: Material = null) -> void:
 	_earth = true
-	var clod := _earth_clod()
-	clod.set_meta("ink_hull", false)
-	_stones.multimesh.mesh = clod
-	_stones.material_override = WornPaint.material()
+	_stones.multimesh.mesh = _shared_earth_clod()
+	_stones.material_override = mat if mat != null else WornPaint.material()
 	_stones.set_instance_shader_parameter(&"inst_emit_energy", 0.0)
 
 
-func _earth_clod() -> ArrayMesh:
+# Spawns 8 small earth clods on world_root that arc out, land, and stay down even if the burrower is freed.
+static func drop_earth_clods(parent: Node, origin: Vector3, terrain_ref, mat: Material) -> Node3D:
+	if parent == null:
+		return null
+	var clods := DroppedClods.new()
+	parent.add_child(clods)
+	clods.setup(origin, terrain_ref, _shared_earth_clod(), mat)
+	return clods
+
+
+static func _shared_earth_clod() -> ArrayMesh:
+	return Kit.cached_mesh("burrow_earth_clod", _build_earth_clod)
+
+
+static func _build_earth_clod() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rings := 4
@@ -109,15 +185,18 @@ func _earth_clod() -> ArrayMesh:
 			var p11 := _clod_pt(t1, a1)
 			var p01 := _clod_pt(t0, a1)
 			for p: Vector3 in [p00, p01, p11, p00, p11, p10]:
-				st.set_color(Color(0.0, 1.0, 0.0, 1.0))
+				var shade := 0.84 + 0.18 * clampf(p.y / 0.18, -1.0, 1.0)
+				st.set_color(Color(shade, shade, shade, 1.0))
 				st.set_uv(Vector2(p.x * 2.0, p.z * 2.0))
 				st.set_uv2(Vector2(12.5 / 16.0, 0.0))
 				st.add_vertex(p)
 	st.generate_normals()
-	return st.commit()
+	var mesh := st.commit()
+	mesh.set_meta("ink_hull", false)
+	return mesh
 
 
-func _clod_pt(theta: float, alpha: float) -> Vector3:
+static func _clod_pt(theta: float, alpha: float) -> Vector3:
 	var rad := 0.22 * (1.0 + 0.18 * sin(alpha * 3.0 + theta * 2.0) + 0.12 * cos(alpha * 2.0))
 	return Vector3(sin(theta) * cos(alpha) * rad, cos(theta) * rad * 0.72, sin(theta) * sin(alpha) * rad)
 
@@ -132,19 +211,23 @@ func pose(point: Vector3, clock: float, charge: float, live: float, wake: float,
 		_haze.multimesh.visible_instance_count = PLUMES + 1 if trailing or eject else 1
 		_haze.place(0, Transform3D(Basis.from_scale(Vector3(1.38, 1.0, 1.15)), Vector3.UP * 0.045))
 		_haze.multimesh.set_instance_color(0, Color(0.022, 0.013, 0.017, 0.85 if surfaced else 0.0))
+	if _earth and surfaced:
+		_stones.visible = false
+		return
 	_stones.visible = not surfaced or eject
 	if not _stones.visible:
 		return
 	_stones.global_position = _breach if eject else point
-	_stones.multimesh.visible_instance_count = STONES + PLUMES if trailing else STONES
+	var base_count := EARTH_CLODS if _earth else STONES
+	_stones.multimesh.visible_instance_count = base_count + PLUMES if trailing else base_count
 	if not _earth:
 		_stones.set_instance_shader_parameter(&"inst_emit_energy", 0.38 + 2.4 * charge * charge)
 	var age := clampf((live if eject else wake) / SETTLE, 0.0, 1.0)
 	if eject or trailing:
 		_scatter((_breach if eject else _wake) - point, age, trailing)
-	for index in STONES:
+	for index in base_count:
 		var inner := index < 5
-		var turn := TAU * (index / 5.0 if inner else (index - 5) / 9.0)
+		var turn := TAU * (index / 5.0 if inner else (index - 5) / float(maxi(1, base_count - 5)))
 		var seed_angle := index * 2.4
 		var beat := sin(clock * 9.0 + seed_angle) * motion
 		var radius := (1.15 if inner else 1.72) if _earth else (0.37 if inner else 0.94)

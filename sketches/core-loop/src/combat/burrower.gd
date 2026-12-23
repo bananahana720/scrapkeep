@@ -27,6 +27,10 @@ const WALL_SKIM_DAMAGE := 9.0
 const WALL_SKIM_SHOVE := 5.0
 const WALL_SKIM_ARC_H := 4.5
 const AIRBORNE_PIN_RADIUS := 3.2
+# Freshly turned earth tones (darker desaturated grey-brown than the road, never orange).
+const EARTH_TONES := {"park_pit": Color("5e544b"), "park_sinkhole": Color("353230")}
+const EARTH_FALLBACK := Color("5a5149")
+static var _earth_mats := {}
 
 var hidden := true
 var bursts := 0
@@ -61,7 +65,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_claws = Forge.cluster(_visual_parent(), "BreachClaws", 6, Palette.SODIUM)
 		_spoil = Spoil.new(self)
 		if machine != null:
-			_spoil.use_earth_clods()
+			_spoil.use_earth_clods(_earth_material())
 	_surfaced = false
 	_dived = false
 	_pose_clock = 0.0
@@ -103,12 +107,12 @@ func _configure(threat: float) -> void:
 
 func _build_marker() -> void:
 	if EnemyClips.has_machine(kind):
-		# Low bulging ground hump (matte park-ground stone, zero ink outline, skirt sunk -0.35 m below ground).
+		# Low bulging ground hump (matte freshly turned park earth, zero ink outline, skirt sunk -0.35 m below ground).
 		_marker = MeshInstance3D.new()
 		_marker.name = "BurrowMarker"
 		_marker.mesh = _earth_hump_mesh(2.05, 0.42, 0.35)
 		_marker.mesh.set_meta("ink_hull", false)
-		_marker.material_override = WornPaint.material()
+		_marker.material_override = _earth_material()
 		_marker.position.y = -half_height
 		_marker.top_level = false
 		add_child(_marker)
@@ -145,7 +149,7 @@ func _build_tool() -> void:
 		_crew = null
 		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
 		if _spoil != null:
-			_spoil.use_earth_clods()
+			_spoil.use_earth_clods(_earth_material())
 		return
 	for part in _parts():
 		if part.name == "BurrowHull":
@@ -181,12 +185,28 @@ static func _earth_hump_mesh(radius: float, peak: float, sink: float) -> ArrayMe
 			var p11 := _hump_pt(f1, a1, radius, peak, sink)
 			var p01 := _hump_pt(f0, a1, radius, peak, sink)
 			for p: Vector3 in [p00, p11, p01, p00, p10, p11]:
-				st.set_color(Color(0.0, 1.0, 0.0, 1.0))
+				var shade := 0.86 + 0.14 * clampf(p.y / maxf(peak, 0.01), -0.6, 1.0)
+				st.set_color(Color(shade, shade, shade, 1.0))
 				st.set_uv(Vector2(p.x, p.z))
 				st.set_uv2(Vector2(12.5 / 16.0, 0.0))
 				st.add_vertex(p)
 	st.generate_normals()
 	return st.commit()
+
+
+func _earth_material() -> StandardMaterial3D:
+	var map_id := String(terrain.park.get("map", "")) if terrain != null and "park" in terrain and terrain.park is Dictionary else ""
+	var tone: Color = EARTH_TONES.get(map_id, EARTH_FALLBACK)
+	var key := tone.to_html(false)
+	if not _earth_mats.has(key):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = tone
+		mat.vertex_color_use_as_albedo = true
+		mat.roughness = 0.96
+		mat.metallic = 0.0
+		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		_earth_mats[key] = mat
+	return _earth_mats[key]
 
 
 static func _hump_pt(frac: float, angle: float, radius: float, peak: float, sink: float) -> Vector3:
@@ -370,9 +390,12 @@ func _commit(to_ball: Vector3) -> Node3D:
 func _go_live() -> void:
 	_surfaced = true
 	_dived = false
+	var was_hidden := hidden
 	if _wall_skim:
 		_spoil.breach(_floor_point(global_position))
 		_set_hidden(false)
+		if was_hidden and machine != null and world_root != null:
+			Spoil.drop_earth_clods(world_root, _floor_point(global_position), terrain, _earth_material())
 		airborne_skim = true
 		wall_skims += 1
 		_skim_base_y = Telegraph.ground_under(terrain, global_position) + half_height
@@ -384,6 +407,8 @@ func _go_live() -> void:
 		_follow_ring(ring, 1.0)
 	_spoil.breach(_floor_point(global_position))
 	_set_hidden(false)
+	if was_hidden and machine != null and world_root != null:
+		Spoil.drop_earth_clods(world_root, _floor_point(global_position), terrain, _earth_material())
 	bursts += 1
 	if ring == null:
 		return
@@ -449,6 +474,16 @@ func _pin_airborne(at: Vector3) -> void:
 	if fleet != null:
 		fleet.discover("burrow_lane", global_position)
 	take_damage(hp)
+
+
+func _die() -> void:
+	if _marker != null and _marker.visible:
+		_marker.visible = false
+		if machine != null and world_root != null:
+			Spoil.drop_earth_clods(world_root, _floor_point(global_position), terrain, _earth_material())
+	elif machine != null and _spoil != null:
+		_spoil.hide()
+	super._die()
 
 
 func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
