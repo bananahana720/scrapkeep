@@ -175,9 +175,11 @@ func check_family() -> void:
 	for dt in [0.01, 0.5]:
 		warden._update_flash(dt)
 		hook._update_warden(rec)
-		var power := enamel.emission_energy_multiplier
 		check("damage flash isolated", other_enamel.emission_enabled and is_zero_approx(other_enamel.emission_energy_multiplier))
-		check("enamel keeps its shader as the flash fades", enamel.emission_enabled and (power > 0.0 if dt < 0.1 else is_zero_approx(power)))
+		# The flash is a layer round the place struck; the enamel itself never lights whole.
+		check("enamel keeps its shader as the flash fades", enamel.emission_enabled and is_zero_approx(enamel.emission_energy_multiplier))
+		var layered: Array = warden.find_children("*", "MeshInstance3D", true, false).filter(func(part: MeshInstance3D): return part.material_overlay is ShaderMaterial)
+		check("the struck layer lasts as long as the flash", not layered.is_empty() == (dt < 0.1))
 	var point: Vector3 = warden.family_point_at()
 	check("open weak point hit contract", warden.plating_for("runner", warden.family_point()) == 0.0 and warden.weak_points().any(func(p): return p.id == warden.family_point() and p.at == point))
 	warden._posture.staggered = false

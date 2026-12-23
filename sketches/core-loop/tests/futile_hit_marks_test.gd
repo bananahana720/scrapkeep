@@ -72,15 +72,11 @@ func _run() -> void:
 	var paint := hull.get_surface_override_material(0) as StandardMaterial3D
 	var rest := paint.albedo_color
 	boss.flash()
-	var spots: Array = boss.shader_instances().map(func(view): return view.get_instance_shader_parameter("inst_flash_spot"))
-	var reach: float = boss.radius + boss.half_height
-	var local := spots.filter(func(spot): return spot is Vector4 and is_equal_approx(spot.w, boss.HIT_CREAM_M) \
-		and Vector3(spot.x, spot.y, spot.z).distance_to(boss.global_position) < reach)
-	_t.check("a hit turns cream round the place struck, not the whole machine",
-		not spots.is_empty() and local.size() == spots.size(), str(spots))
+	var spot: Vector4 = hull.material_overlay.get_shader_parameter("spot") if hull.material_overlay != null else Vector4.ZERO
 	_t.check("a painted hull keeps its colour and takes the cream as a layer round the place struck",
-		paint.albedo_color.is_equal_approx(rest) and hull.material_overlay != null
-			and hull.material_overlay.get_shader_parameter("spot").w == boss.HIT_CREAM_M, str(paint.albedo_color))
+		paint.albedo_color.is_equal_approx(rest) and is_equal_approx(spot.w, boss.HIT_CREAM_M)
+			and Vector3(spot.x, spot.y, spot.z).distance_to(boss.global_position) < boss.radius + boss.half_height,
+		"%s %s" % [paint.albedo_color, spot])
 	boss.set_physics_process(true)
 	for i in Engine.physics_ticks_per_second:
 		await physics_frame
@@ -91,8 +87,9 @@ func _run() -> void:
 	var rings: int = vfx.spawned.get("landed", 0)
 	vfx.anticipation_coil(boss.global_position, Vector3.BACK, 0.4)
 	_t.eq("a bounce off a plate draws no ring in front of the ball", int(vfx.spawned.get("landed", 0)), rings)
-	vfx.anticipation_coil(boss.global_position, Vector3.UP, 0.4)
-	_t.check("a bounce off the ground still draws it", int(vfx.spawned.get("landed", 0)) > rings)
+	# A slope: ground, but not the floor the ball rolls on, so no landing ring of its own stands in for this one.
+	vfx.anticipation_coil(boss.global_position, Vector3(0.6, 0.8, 0.0), 0.4)
+	_t.check("a bounce off a slope still draws it", int(vfx.spawned.get("landed", 0)) > rings)
 	boss.enter_phase(2)
 	for how in raised:
 		var shown := await _shows(raised[how])
