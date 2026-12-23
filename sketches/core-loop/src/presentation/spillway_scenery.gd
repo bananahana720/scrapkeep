@@ -12,6 +12,7 @@ const Spillway := preload("res://src/world/map_spillway.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
+const TreeRoom := preload("res://src/presentation/tree_room.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Flora := preload("res://src/world/flora.gd")
@@ -215,8 +216,8 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_canal_banks.glb", "range_m": 315.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_weir_cascade.glb", "range_m": 413.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_weir_cliff.glb", "range_m": 320.0, "shadow": true, "bank_surface": "Spring"},
-		{"path": "res://assets/models/park/spillway_weir_marsh.glb", "range_m": 294.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_weir_bank.glb", "range_m": 255.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_weir_marsh.glb", "range_m": 294.0, "shadow": false, "planted": "SeepGarden"},
+		{"path": "res://assets/models/park/spillway_weir_bank.glb", "range_m": 255.0, "shadow": false, "planted": "SeepGarden"},
 	],
 }
 const RELIEF_SURFACES := {
@@ -1231,6 +1232,10 @@ const PARK_WET := ["river_canyon", "canal", "slot_canyon", "dry_wash", "arroyo",
 const PARK_TREES_MAX := 24
 const COTTONWOOD := "cottonwood"
 const COTTONWOOD_SIZE := 0.8		# the model stands 16.7 m; a full-size tree here, 13 m
+const COTTONWOOD_RADIUS := 7.4		# crown of a full-size tree
+const COTTONWOOD_TALL_M := 16.7 * COTTONWOOD_SIZE
+const TREE_MOVE_M := 30				# how far a tree is carried to give it room before it is left out
+const TREE_APART_M := 6.0
 const COTTONWOOD_CROWN_M := 12.0
 const PARK_MIST_ROWS_MAX := 10
 const PARK_SPRAY_OUT_M := 4.0
@@ -1460,6 +1465,7 @@ static func drop_surface(works: Node, slot: String) -> void:
 static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictionary, water, sites: ParkSites) -> void:
 	var works := packed.instantiate()
 	drop_surface(works, relief.get("bank_surface", ""))
+	drop_surface(works, relief.get("planted", ""))	# flora.json's own plants grow there
 	scenery.add_child(works)
 	for part: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
 		part.visibility_range_end = relief.range_m
@@ -1494,23 +1500,9 @@ static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictiona
 
 
 static func _plan_trees_and_mist(scenery: Node3D, sites, map) -> Array:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = ("spillway_scenery_" + String(map.park["map"])).hash()
+	var rng := _park_rng(map)
+	var trees := park_trees(sites, map, {}, rng)
 	var rows: Array = sites.rows([], PARK_WET).filter(func(row): return row["element"] != "anchor_field")
-	var trees := []
-	for row in rows:
-		for seat in sites.flank(row, 2, rng.randf_range(4.0, 12.0), rng):
-			if trees.size() >= PARK_TREES_MAX:
-				break
-			var at: Vector2 = seat["at"]
-			var low := INF
-			var high := -INF
-			for probe in [Vector2.ZERO, Vector2(3, 0), Vector2(-3, 0), Vector2(0, 3), Vector2(0, -3)]:
-				var h: float = sites.height(at + probe)
-				low = minf(low, h)
-				high = maxf(high, h)
-			if high - low <= 1.5:
-				trees.append({"foot": Vector3(at.x, low, at.y), "size": rng.randf_range(0.6, 1.0)})
 	var mist: Array[Transform3D] = []
 	# Spray hangs at the foot of a row that water falls over, and nowhere else.
 	var falls: Array = rows.filter(func(row): return row.get("water_falls", false))
@@ -1531,19 +1523,98 @@ static func _plan_trees_and_mist(scenery: Node3D, sites, map) -> Array:
 		puff.size = Vector2(2, 2)
 		puff.flip_faces = true
 		_batch(scenery, "WaterMist", puff, mist, Color("bcd4da"))
-	for row in map.park["park_rows"]:
-		if row.has("clear_view"):
-			var frame := ParkSites.frame(row)
-			var view: Dictionary = row["clear_view"]
-			trees = trees.filter(func(tree):
-				var foot: Vector3 = tree["foot"]
-				return not ParkSites.in_clear_view(frame, view, Vector2(foot.x, foot.z)))
-	# The ball rolls through a channel. A long one is not among the footprints that ParkSites.clear() keeps free.
-	for row in sites.rows(["half_pipe"]):
-		trees = trees.filter(func(tree):
-			var foot: Vector3 = tree["foot"]
-			return not ParkSites.ParkMap.footprint_contains(row, Vector2(foot.x, foot.z), ParkSites.MARGIN))
 	return trees
+
+
+static func _park_rng(map) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = ("spillway_scenery_" + String(map.park["map"])).hash()
+	return rng
+
+
+# The park's cottonwoods, {"foot": Vector3, "size": float}, beside its washes and channels, each with the
+# room tree_room.gd asks for. `tally` is told how many were planned, moved for that room and left out.
+static func park_trees(sites, map, tally := {}, rng: RandomNumberGenerator = null) -> Array:
+	if rng == null:
+		rng = _park_rng(map)
+	var planted := []
+	for row in sites.rows([], PARK_WET).filter(func(row): return row["element"] != "anchor_field"):
+		for seat in sites.flank(row, 2, rng.randf_range(4.0, 12.0), rng):
+			if planted.size() >= PARK_TREES_MAX:
+				break
+			var foot: Variant = _tree_foot(sites, seat["at"])
+			if foot != null:
+				planted.append({"foot": foot, "size": rng.randf_range(0.6, 1.0)})
+	var room := TreeRoom.of(map.park, func(x: float, z: float) -> float: return sites.height(Vector2(x, z)))
+	var trees := []
+	tally.merge({"planned": 0, "moved": 0, "dropped": 0}, true)
+	for tree: Dictionary in planted:
+		if not _tree_allowed(map, tree["foot"], tree["size"]):
+			continue
+		tally["planned"] += 1
+		var reach := tree_reach(tree["size"])
+		if TreeRoom.crowds(room, tree["foot"], reach.x, reach.y):
+			var foot: Variant = _room_beside(sites, map, room, tree, planted)
+			if foot == null:
+				tally["dropped"] += 1
+				continue
+			tree["foot"] = foot
+			tally["moved"] += 1
+		trees.append(tree)
+	return trees
+
+
+# How far round a cottonwood of this size stands, and how high.
+static func tree_reach(size: float) -> Vector2:
+	return Vector2(COTTONWOOD_RADIUS, COTTONWOOD_TALL_M) * maxf(0.5, size)
+
+
+# Where a tree at `at` stands, or null where the ground falls away too much for one.
+static func _tree_foot(sites, at: Vector2) -> Variant:
+	var low := INF
+	var high := -INF
+	for probe in [Vector2.ZERO, Vector2(3, 0), Vector2(-3, 0), Vector2(0, 3), Vector2(0, -3)]:
+		var h: float = sites.height(at + probe)
+		low = minf(low, h)
+		high = maxf(high, h)
+	return Vector3(at.x, low, at.y) if high - low <= 1.5 else null
+
+
+static func _tree_allowed(map, foot: Vector3, size: float) -> bool:
+	var at := Vector2(foot.x, foot.z)
+	for row in map.park["park_rows"]:
+		if row.has("clear_view") and ParkSites.in_clear_view(ParkSites.frame(row), row["clear_view"], at):
+			return false
+		# The ball rolls through a channel. A long one is not among the footprints that ParkSites.clear() keeps free.
+		if String(row.get("element", "")) == "half_pipe" and ParkSites.ParkMap.footprint_contains(row, at, ParkSites.MARGIN):
+			return false
+	# Keep the whole crown out of each wash, even while the valve is closed.
+	for works in map.park.get("contraption_rows", []):
+		if works.kind != "sluice_valve":
+			continue
+		var lane: Dictionary = works.lane
+		var bank := Geometry2D.get_closest_point_to_segment(at, Vector2(lane.from[0], lane.from[1]), Vector2(lane.to[0], lane.to[1]))
+		if at.distance_to(bank) <= lane.half_width + COTTONWOOD_RADIUS * size:
+			return false
+	return true
+
+
+# The nearest flat, free ground beside a crowding tree where it has its room, or null.
+static func _room_beside(sites, map, room: Dictionary, tree: Dictionary, others: Array) -> Variant:
+	var from := Vector2(tree["foot"].x, tree["foot"].z)
+	var reach := tree_reach(tree["size"])
+	for out in range(1, TREE_MOVE_M + 1):
+		for k in 16:
+			var at := from + Vector2.from_angle(TAU * k / 16.0) * out
+			# The cheap question first: most spots beside a crowding tree are too near as well.
+			if TreeRoom.crowds(room, Vector3(at.x, sites.height(at), at.y), reach.x, reach.y) or not sites.clear(at) \
+					or others.any(func(other: Dictionary) -> bool:
+						return not is_same(other, tree) and Vector2(other["foot"].x, other["foot"].z).distance_to(at) < TREE_APART_M):
+				continue
+			var foot: Variant = _tree_foot(sites, at)
+			if foot != null and _tree_allowed(map, foot, tree["size"]) and not TreeRoom.crowds(room, foot, reach.x, reach.y):
+				return foot
+	return null
 
 
 static func _cottonwoods(stage_root: Node3D, trees: Array = []) -> Node3D:
