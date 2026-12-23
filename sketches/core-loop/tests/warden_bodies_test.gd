@@ -48,6 +48,8 @@ const GLBS := {
 const CLASS_DRAWS := {"warden_base": 32, "warden_kit": 18}
 const PULSE_EXTRA := {"dam_face": "gates_open", "flume": "pour"}
 const STAGGER_CLIP := {"swarm": "stagger_open", "mind": "grip_falter"}
+# How many shapes stop the ball while he lives: a hand has one on each bone, the others a plain drum.
+const SHAPES := {"reactor": 1, "swarm": 1, "mind": 21}
 const FINAL_CLIP := {"reactor": "final_quiet", "swarm": "break", "mind": "final_quiet"}
 
 var _t := T.new("warden_bodies_test")
@@ -101,6 +103,8 @@ func _run() -> void:
 		await _case(case)
 		if case.get("fight", false):
 			await _death(case, false)
+			await _death(case, true)
+		if case.mounting == "spires":
 			await _death(case, true)
 		if case.family == "swarm" and case.get("fight", false):
 			await _death(case, true, 4.0)
@@ -493,12 +497,19 @@ func _death(case: Dictionary, watched: bool, lies_s := 8.0, clips := true) -> vo
 	var from := _seen.size()
 	for p in rec.players:
 		(p as AnimationPlayer).animation_started.connect(_record.bind(p))
+	await _frames(2)
 	var place := warden.get_parent()
 	var old := place.get_children()
+	var walls := _walls(warden)
+	var stopping: int = walls.filter(func(wall): return _stops_ball(wall, warden, place, old)).size()
+	_t.eq(label + ": every shape of him stops the ball while he lives", [walls.size(), stopping], [SHAPES[case.family], SHAPES[case.family]])
 	for blow in 4:
 		_stagger(warden)
 		_shatter(warden)
 	_kill(warden)
+	stopping = walls.filter(func(wall): return _stops_ball(wall, warden, place, old)).size()
+	_t.eq(label + ": no shape of him stops the ball in the tick of the last hit", stopping, 0)
+	var stopped := 0
 	var hz := Engine.physics_ticks_per_second
 	var lain := 0
 	var aside := 0.0
@@ -515,6 +526,11 @@ func _death(case: Dictionary, watched: bool, lies_s := 8.0, clips := true) -> vo
 		aside = maxf(aside, Vector2(body.global_position.x - at.x, body.global_position.z - at.z).length())
 		var box: AABB = _box(body)
 		air = box.position.y - _game.ctx.terrain.height(box.get_center().x, box.get_center().z)
+		var whole := BoxShape3D.new()
+		whole.size = box.size
+		if (walls + [{"shape": whole, "at": Transform3D(Basis.IDENTITY, box.get_center())}]).any(
+				func(wall): return _stops_ball(wall, warden, place, old)):
+			stopped += 1
 		for part in plain:
 			if is_instance_valid(part) and part.is_inside_tree() and (part.layers & eye.cull_mask) != 0 and part.is_visible_in_tree():
 				bare[part.name] = true
@@ -538,6 +554,7 @@ func _death(case: Dictionary, watched: bool, lies_s := 8.0, clips := true) -> vo
 	_t.check(label + ": no plain part shows", lain > 0 and bare.is_empty(), str(bare.keys()))
 	_pieces(label, flown)
 	_t.check(label + ": nothing of him is solid", lain > 0 and solid.is_empty(), str(solid.keys()))
+	_t.eq(label + ": the ball passes where he was and where he lies", stopped, 0)
 	_t.check(label + ": it plays its last clip", _names(from).has(FINAL_CLIP[case.family]), str(_names(from)))
 	if watched:
 		_t.check(label + ": he lies as long as he should", absf(seconds - lies_s) < 0.2, "%.2f s" % seconds)
@@ -549,6 +566,34 @@ func _death(case: Dictionary, watched: bool, lies_s := 8.0, clips := true) -> vo
 	if is_instance_valid(before):
 		before.make_current()
 	await _frames(2)
+
+
+# The shapes a ball meets on him, where they stand now.
+static func _walls(warden: CollisionObject3D) -> Array:
+	var out: Array = []
+	for id in warden.get_shape_owners():
+		if warden.is_shape_owner_disabled(id):
+			continue
+		for i in warden.shape_owner_get_shape_count(id):
+			out.append({"shape": warden.shape_owner_get_shape(id, i), "at": warden.global_transform * warden.shape_owner_get_transform(id)})
+	return out
+
+
+# Asks the physics with the ball's own mask. The ground and whatever stood here before do not count, only he and what came after him.
+func _stops_ball(wall: Dictionary, warden, place: Node, old: Array) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = wall.shape
+	query.transform = wall.at
+	query.collision_mask = _player.body().collision_mask
+	for hit in place.get_world_3d().direct_space_state.intersect_shape(query, 32):
+		var top: Node = hit.collider
+		if is_instance_valid(warden) and top == warden:
+			return true
+		while top != null and top.get_parent() != place:
+			top = top.get_parent()
+		if top != null and not old.has(top):
+			return true
+	return false
 
 
 # A row that lets him lie for no time: no body, no pieces, no dust.
