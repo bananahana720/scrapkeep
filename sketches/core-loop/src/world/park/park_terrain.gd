@@ -491,11 +491,16 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	if (v_vertex_xz_dist > 150.0 && textureLod(cliff_mask, on_mask, 4.0).r > 0.0) {
 		vec2 cell = floor(UV);
 		vec2 part = fract(UV);
-		float near_edge = mix(texelFetch(_height_maps, get_index_coord(cell, FRAGMENT_PASS), 0).r,
-				texelFetch(_height_maps, get_index_coord(cell + vec2(1.0, 0.0), FRAGMENT_PASS), 0).r, part.x);
-		float far_edge = mix(texelFetch(_height_maps, get_index_coord(cell + vec2(0.0, 1.0), FRAGMENT_PASS), 0).r,
-				texelFetch(_height_maps, get_index_coord(cell + vec2(1.0), FRAGMENT_PASS), 0).r, part.x);
-		if (v_vertex.y > mix(near_edge, far_edge, part.y) + 1.0) { discard; }
+		vec4 corner = vec4(texelFetch(_height_maps, get_index_coord(cell, FRAGMENT_PASS), 0).r,
+				texelFetch(_height_maps, get_index_coord(cell + vec2(1.0, 0.0), FRAGMENT_PASS), 0).r,
+				texelFetch(_height_maps, get_index_coord(cell + vec2(0.0, 1.0), FRAGMENT_PASS), 0).r,
+				texelFetch(_height_maps, get_index_coord(cell + vec2(1.0), FRAGMENT_PASS), 0).r);
+		vec2 across = mix(corner.xz, corner.yw, part.x);
+		float solid = mix(across.x, across.y, part.y);
+		// Where the apron cuts through a wall it would stay as a thin spear, so there the wall's foot counts.
+		float foot = min(min(corner.x, corner.y), min(corner.z, corner.w));
+		if (max(max(corner.x, corner.y), max(corner.z, corner.w)) - foot > 2.5) { solid = foot; }
+		if (v_vertex.y > solid + 1.0) { discard; }
 	}
 	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
 		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
