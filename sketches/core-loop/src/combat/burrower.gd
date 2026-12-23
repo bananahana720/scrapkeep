@@ -60,6 +60,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_marker_y = _marker.position.y
 		_claws = Forge.cluster(_visual_parent(), "BreachClaws", 6, Palette.SODIUM)
 		_spoil = Spoil.new(self)
+		if machine != null:
+			_spoil.use_earth_clods()
 	_surfaced = false
 	_dived = false
 	_pose_clock = 0.0
@@ -178,7 +180,7 @@ static func _earth_hump_mesh(radius: float, peak: float, sink: float) -> ArrayMe
 			var p10 := _hump_pt(f1, a0, radius, peak, sink)
 			var p11 := _hump_pt(f1, a1, radius, peak, sink)
 			var p01 := _hump_pt(f0, a1, radius, peak, sink)
-			for p: Vector3 in [p00, p01, p11, p00, p11, p10]:
+			for p: Vector3 in [p00, p11, p01, p00, p10, p11]:
 				st.set_color(Color(0.0, 1.0, 0.0, 1.0))
 				st.set_uv(Vector2(p.x, p.z))
 				st.set_uv2(Vector2(12.5 / 16.0, 0.0))
