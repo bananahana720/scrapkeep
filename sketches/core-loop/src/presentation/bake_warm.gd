@@ -207,7 +207,7 @@ const WORLD_LANDMARKS := {
 	2: ["dig_bore_thumper"],
 	3: ["highdraft_wind_pylon"],
 }
-const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "machine_words", "hero_chunks"]
+const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "machine_words", "hero_chunks", "glide_sail"]
 const GLYPHS_A_FRAME := 4
 const EXTRA_FX_PER_FRAME := 2
 const EXTRA_MATS_PER_FRAME := 4
@@ -847,7 +847,6 @@ func _step_combat_group(group_id: String) -> Node3D:
 			_add_warm_views(holder, Consumables.warm_views())
 		"fx_player_0":
 			_add_warm_views(holder, PlayerFx.warm_views_part(0))
-			_add_warm_views(holder, GlideSail.warm_views())
 		"fx_player_1":
 			_add_warm_views(holder, PlayerFx.warm_views_part(1))
 		"fx_player_2":
@@ -1254,6 +1253,8 @@ static func first_view(first: String, parent: Node) -> Node3D:
 			views = [Combat.arc_mark_view()]
 		"scrap_pickup":
 			views = ScrapField.warm_views()
+		"glide_sail":
+			views = GlideSail.warm_views()
 		"mind_shaders":
 			_warm["mind_shaders"] = true
 			warm_mind_shaders()

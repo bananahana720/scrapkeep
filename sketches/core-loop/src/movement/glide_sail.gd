@@ -225,12 +225,19 @@ static func _ease_out_back(t: float) -> float:
 	return 1.0 + C3 * p * p * p + C1 * p * p
 
 
-# Tiny off-frame probes so stage-start warm compiles glide_sail.gdshader and both
-# wing materials before the player's first jump.
+# Direct MeshInstance3D probes so stage-start warm compiles glide_sail.gdshader and
+# keeps both materials alive in BakeWarm._stage_kept before the player's first jump.
 static func warm_views() -> Array[Node3D]:
 	var sail := new()
-	sail.visible = true
-	var out: Array[Node3D] = [sail]
+	var wing_l := sail.find_child("SailL", true, false)
+	var out: Array[Node3D] = []
+	for child_name: String in ["SailCloth", "SailRig"]:
+		var mi := wing_l.get_node_or_null(child_name) as MeshInstance3D if wing_l != null else null
+		if mi != null:
+			mi.get_parent().remove_child(mi)
+			mi.visible = true
+			out.append(mi)
+	sail.free()
 	return out
 
 
