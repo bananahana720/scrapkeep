@@ -28,7 +28,7 @@ const ROWS := {
 	"scrap_collected": {"group": "economy", "color": Palette.AMBER, "shape": "square", "sound": "scrap_tick", "hud": "", "objective": "", "priority": 1},
 	"cogs_collected": {"group": "economy", "color": Palette.AMBER, "shape": "square", "sound": "cog_tick", "hud": "", "objective": "", "priority": 1},
 	"part_gained": {"group": "economy", "color": Palette.AMBER, "shape": "diamond", "sound": "part_get", "hud": "+ {part}", "objective": "", "priority": 2},
-	"hunt_closed": {"group": "economy", "color": Palette.BRASS, "shape": "none", "sound": "chunk_low", "hud": "", "objective": "", "priority": 3},
+	"hunt_closed": {"group": "economy", "color": Palette.BRASS, "shape": "none", "sound": "chunk_low", "hud": "", "objective": "", "priority": 2},
 	"panel_gained": {"group": "economy", "color": Palette.SAND, "shape": "square", "sound": "panel_ratchet", "hud": "", "objective": "", "priority": 1},
 	"player_hit": {"group": "combat", "color": Palette.RUST, "shape": "burst", "sound": "hurt", "hud": "", "objective": "", "priority": 2},
 	"escape_window": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
@@ -141,10 +141,14 @@ const ROWS := {
 	"maker_set_completed": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"overflow_cashed": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"trade_taken": {"group": "event", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
+	"hunt_opened": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
+	"hunt_met": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
+	"hunt_locked": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 }
 
 const GRAMMAR_SIGNALS := ["prompt_shown", "escape_window", "slot_selected", "slot_cast", "line_skill_expired",
-	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "overflow_cashed", "trade_taken"]
+	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "overflow_cashed", "trade_taken",
+	"hunt_opened", "hunt_met", "hunt_locked"]
 
 const JUICE := {
 	"enemy_struck": {"stop_ms": 10.0, "stop_per_damage": 0.4, "stop_min_ms": 12.0, "stop_cap_ms": 40.0,
@@ -361,6 +365,9 @@ const WEIGHT_EXEMPT := {
 	"maker_set_completed": "Achievement facts own no impact; the earned toast is the cue.",
 	"overflow_cashed": "Achievement facts own no impact; the earned toast is the cue.",
 	"trade_taken": "World, interaction and activity rows own their contextual glyph and sound.",
+	"hunt_opened": "A rule of the hunt; what the player sees and hears of it is hunt_closed.",
+	"hunt_met": "A rule of the hunt; what the player sees and hears of it is hunt_closed.",
+	"hunt_locked": "A rule of the hunt; what the player sees and hears of it is hunt_closed.",
 	"ultimate_peak": "The verb or ability grammar owns this cue; its landed strike is enemy_struck.",
 	"ultimate_ready": "The verb or ability grammar owns this cue; its landed strike is enemy_struck.",
 	"ultimate_started": "The verb or ability grammar owns this cue; its landed strike is enemy_struck.",
