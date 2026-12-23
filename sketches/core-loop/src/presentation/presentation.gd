@@ -50,6 +50,7 @@ const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 
 var _cliff_cut := Vector4.ZERO
+var _ground_pass := 0.0
 var _last_eye := Vector3.INF
 var ctx
 var audio
@@ -295,6 +296,10 @@ func _process(_delta: float) -> void:
 		_last_eye = ctx.camera.cam.global_position - ctx.player.shown_position() if stage and ctx.camera.cam.current else Vector3.INF
 	else:
 		_last_eye = Vector3.INF
+	var passes: float = ctx.camera.passes_ground() if ctx != null and ctx.camera != null and _last_eye.is_finite() else 0.0
+	if passes != _ground_pass:
+		_ground_pass = passes
+		RenderingServer.global_shader_parameter_set(&"chase_pass", passes)
 	if previous != _cliff_cut:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", _cliff_cut)
 
@@ -312,6 +317,8 @@ func _cut_rock(eye: Vector3, ball: Vector3, depth: float) -> void:
 
 
 func _exit_tree() -> void:
+	if _ground_pass > 0.0:
+		RenderingServer.global_shader_parameter_set(&"chase_pass", 0.0)
 	if _cliff_cut.w > 0.0:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", Vector4.ZERO)
 	if get_tree().node_added.is_connected(_on_node_added):

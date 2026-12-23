@@ -102,17 +102,23 @@ const WALL_FULL := 2.14
 const WALL_FEEL_M := 0.42
 const DROP_LOW_M := 1.8
 const DROP_FULL_M := 3.2
-const DROP_FROM := 0.6
-const DROP_STEEP := 0.75
-# Sine of the view's angle, and share of the shape: from where the rule begins and until where it holds.
-const DROP_LOOK := Vector2(0.07, 0.03)
+# Sine of the view's angle from where the lens goes into a bank of 26 degrees. On one of 45 it does so from BANK_LOOK on,
+# and it stays until the view is BANK_LOOK_KEEPS lower.
+const DROP_LOOK := 0.07
+# Share of the climb that lets the lens in, and that keeps it there.
 const DROP_SHAPE := Vector2(0.5, 0.25)
-const DROP_REACH_M := 48.0
-const DROP_LEVEL_M := 6.0
-const DROP_TALL_M := 22.0
-const DROP_TOO_TALL_M := 29.0
 const DROP_PACE := 7.0
-const DROP_NEAR := 0.75
+# A view that turns up or down faster than this, in radians a second, takes the lens along as much faster.
+const DROP_TURN := 0.7
+const BANK_LOOK := -0.1
+const BANK_LOOK_KEEPS := 0.05
+# How steep the ground has to climb behind the ball: 26 degrees to let the lens in, under 24 it comes out again.
+const BANK_IN := 0.49
+const BANK_OUT := 0.44
+# How far the line from the ball to the lens is over the ground when that ground begins to go, and when it is gone.
+const PASS_FROM_M := 0.55
+const PASS_FULL_M := 0.1
+const PASS_RATE := 30.0
 const SEAM_M := 0.1
 const LAND_LOST_COST := 2.5
 const FOLLOW_PACE := 11.0
@@ -232,7 +238,9 @@ var _opened := 0.0  # Degrees the picture is wider than it would be without the 
 var _lens_low := false  # Only a wall lets the lens this near the ground, and it keeps that right until it is clear.
 var _in_rock := false  # The lens stands in the rock of a wall, or is on its way out of it.
 var _walled := false  # A wall that does not count as ground stands behind the ball.
-var _drop := false  # The edge of a short drop behind the ball counts as a wall.
+var _tilt := 0.0  # How far up the last picture looked.
+var _passes := 0.0  # How far the ground before the lens is gone while the lens goes through it.
+var _drop := false  # The bank or the edge of a drop behind the ball counts as a wall.
 var _room_seam := Vector3.ZERO
 var _room_settle := 0.0
 var _query := PhysicsShapeQueryParameters3D.new()
@@ -391,6 +399,7 @@ func forget_lens() -> void:
 	_in_rock = false
 	_lens_low = false
 	_drop = false
+	_passes = 0.0
 	_opened = 0.0
 	_room_seam = Vector3.ZERO
 	_room_settle = 0.0
@@ -970,12 +979,33 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 		_lens_low = false
 		_opened = 0.0
 	_lens_way = way
+	_tilt = asin(clampf(-cam.global_basis.z.y, -1.0, 1.0))
+	_passes = move_toward(_passes, _pass_share(ball, floor_at), PASS_RATE * _picture_step())
 	# The picture's corners go behind the face before the lens does, so the cut hears of it a little earlier.
 	if (_in_rock or _lens_low) and cut_rock.is_valid():
 		cut_rock.call(cam.global_position, ball, -_over(cam.global_position, floor_at))
 	_lens_roofed = ground.is_valid() and _under_roof(cam.global_position, ball, ground)
 	_room_eye = cam.global_basis.inverse() * (cam.global_position - ball)
 	_land_eye = yaw_basis().inverse() * (cam.global_position - ball)
+
+
+# A lens on its way through the ground would have it right across the picture. Presentation takes that ground away
+# before the lens gets there: 0 none of it, 1 all of it.
+func passes_ground() -> float:
+	return _passes
+
+
+# The ground goes as it comes between the lens and the ball, on the way in and on the way out. On a plain bank it never
+# does, and the ground stays.
+func _pass_share(ball: Vector3, floor_at: Callable) -> float:
+	if not floor_at.is_valid() or not (_drop or _in_rock or _passes > 0.0):
+		return 0.0
+	var eye := cam.global_position
+	var least := INF
+	for share: float in [0.2, 0.4, 0.6, 0.8]:
+		least = minf(least, _over(ball.lerp(eye, share), floor_at))
+	# A lens deep in the rock has nothing before it that is drawn.
+	return (1.0 - smoothstep(PASS_FULL_M, PASS_FROM_M, least)) * smoothstep(-0.6, -0.2, _over(eye, floor_at))
 
 
 func _sees(at: Vector3, ball: Vector3) -> bool:
@@ -1027,18 +1057,19 @@ func _ease_room(ball: Vector3, floor_at: Callable) -> void:
 # can make the picture step. Over the ground the place turns with the player's yaw alone, otherwise with the view.
 # In the open only a step no kick or shake explains is held back, as when the arm meets the floor between two ticks.
 func _follow_lens(ball: Vector3, floor_at: Callable, way: LensWay) -> void:
+	var along := _look_pace() * _land_eye.length() if (_in_rock or _drop) and _land_eye.is_finite() else 0.0
 	# In the rock the ball is seen through it. There nothing pushes the lens, and it comes out by itself. It turns
 	# with the player's yaw alone, or a look up would swing it under the ground before the wall.
 	if _in_rock and _land_eye.is_finite():
-		cam.global_position = (ball + yaw_basis() * _land_eye).move_toward(cam.global_position, FOLLOW_PACE * _picture_step())
+		cam.global_position = (ball + yaw_basis() * _land_eye).move_toward(cam.global_position, (FOLLOW_PACE + along) * _picture_step())
 		return
 	var frame := yaw_basis() if way == LensWay.LAND else cam.global_basis
 	var last := _land_eye if way == LensWay.LAND else _room_eye
 	# In an arena a ramp's top is part of the way too, or the lens would be on it in one picture.
 	var at := cam.global_position if floor_at.is_valid() else _over_ground(cam.global_position, ball, floor_at)
 	var goal := frame.inverse() * (at - ball)
-	# Over the edge of a drop the view's own turn adds to the glide, so the glide is slower there.
-	var pace := DROP_PACE if _drop else FOLLOW_PACE
+	# Slower than in the rock: here the place turns with the view, and a view of 45 degrees a second adds up to 6 m/s.
+	var pace := (DROP_PACE if _drop else FOLLOW_PACE) + along
 	var most := pace * _picture_step()
 	if way == LensWay.FREE and not _lens_lags:
 		most = maxf(most, STEP_PACE * _picture_step() + _shake * SHAKE_M + _kick.length())
@@ -1064,6 +1095,12 @@ func _follow_lens(ball: Vector3, floor_at: Callable, way: LensWay) -> void:
 # never jumps.
 func _no_farther(stay: Vector3, to: Vector3) -> Vector3:
 	return stay.move_toward(to, PUSH_PACE * _picture_step())
+
+
+# How much faster than DROP_TURN the view turned up or down since the last picture.
+func _look_pace() -> float:
+	var tilt := asin(clampf(-cam.global_basis.z.y, -1.0, 1.0))
+	return maxf(absf(tilt - _tilt) / _picture_step() - DROP_TURN, 0.0)
 
 
 func _over(at: Vector3, floor_at: Callable) -> float:
@@ -1219,14 +1256,14 @@ func _ground_along(ball: Vector3, at: Vector3, floor_at: Callable) -> PackedFloa
 	return out
 
 
-# A ball just over the edge of a drop has the level ground it came from behind it and above it. From up there a view
-# that looks up loses the ball, so then that edge counts as a wall. It does so fully or not at all: a lens halfway,
-# just over the edge, would have the edge before the ball.
+# THE PLAYER NEVER SEES BLACK, NEVER SEES GREY GROUND ACROSS THE PICTURE, AND NEVER LOSES THE BALL.
+# A bank or the edge of a drop behind the ball leaves a view that looks up no such place over the ground. There that
+# ground counts as a wall and the lens stands in it, for the game does not draw ground from below. It does so fully or
+# not at all: a lens halfway would have the ground before the ball. Level ground, gentle banks and views down stay as
+# they are.
 func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
-	if not floor_at.is_valid() or -cam.global_basis.z.y < (DROP_LOOK.y if _drop else DROP_LOOK.x):
-		return false
-	# A lens that already gave way stays close. On its way out again it would lose the ball for a while.
-	if not _drop and _land_eye.is_finite() and _land_eye.length() < DROP_NEAR * REST_ARM:
+	var look := -cam.global_basis.z.y
+	if not floor_at.is_valid() or look < BANK_LOOK:
 		return false
 	var foot := float(floor_at.call(ball.x, ball.z))
 	# At speed the lens stands to one side of the view.
@@ -1236,16 +1273,6 @@ func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
 	var climbs := smoothstep(DROP_LOW_M, DROP_FULL_M, float(floor_at.call(ball.x + way.x * REST_ARM, ball.z + way.y * REST_ARM)) - foot)
 	if climbs <= 0.0:
 		return false
-	var level := 0.0
-	var before := foot
-	for i in int(DROP_REACH_M / DROP_LEVEL_M):
-		var far := way * DROP_LEVEL_M * (i + 1)
-		var ground := float(floor_at.call(ball.x + far.x, ball.z + far.y))
-		if i > 0:
-			level = maxf(level, (1.0 - smoothstep(0.15, 0.5, absf(ground - before) / DROP_LEVEL_M))
-				* (1.0 - smoothstep(DROP_TALL_M, DROP_TOO_TALL_M, ground - foot)))
-		before = ground
-	# A drop is steeper than a bank and no wall.
 	var last := foot
 	var most := 0.0
 	var gap := REST_ARM * 0.25
@@ -1253,8 +1280,16 @@ func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
 		var here := float(floor_at.call(ball.x + way.x * gap * i, ball.z + way.y * gap * i))
 		most = maxf(most, (here - last) / gap)
 		last = here
-	var shape := climbs * level * smoothstep(DROP_FROM, DROP_STEEP, most) * (1.0 - smoothstep(WALL_FROM, WALL_FULL, most))
-	return shape > (DROP_SHAPE.y if _drop else DROP_SHAPE.x)
+	# A bank is as steep as it is, whichever way the player looks along it.
+	var mid := Vector2(ball.x, ball.z) + way * gap * 2.0
+	var side := way.orthogonal() * gap
+	var across := (float(floor_at.call(mid.x + side.x, mid.y + side.y)) - float(floor_at.call(mid.x - side.x, mid.y - side.y))) / (2.0 * gap)
+	most = sqrt(most * most + across * across)
+	# The steeper the bank, the earlier the ball would be lost.
+	var begins := lerpf(DROP_LOOK, BANK_LOOK + BANK_LOOK_KEEPS, smoothstep(0.55, 0.95, most))
+	if _drop:
+		return look > begins - BANK_LOOK_KEEPS and most > BANK_OUT and climbs * (1.0 - smoothstep(WALL_FROM, WALL_FULL, most)) > DROP_SHAPE.y
+	return look > begins and most > BANK_IN and climbs * (1.0 - smoothstep(WALL_FROM, WALL_FULL, most)) > DROP_SHAPE.x
 
 
 func _steepness(x: float, z: float, floor_at: Callable) -> float:

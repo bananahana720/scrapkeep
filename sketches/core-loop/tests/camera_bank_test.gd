@@ -1,0 +1,278 @@
+extends SceneTree
+
+# THE PLAYER NEVER SEES BLACK, NEVER SEES GREY GROUND ACROSS THE PICTURE, AND NEVER LOSES THE BALL.
+# On a bank of about 30 degrees or more behind the ball, with the view up, the lens stands in the bank. Here: how it goes
+# through the surface and back, that it does not tremble there, what stays in sight from within, and that the player
+# does not see the world from outside.
+# PLANT --plant-solid-ground -> [the Dam's 45 degree bank, view up at 45 degrees a second: ground across the picture for two pictures at most]
+# PLANT --plant-blind -> [the Dam's 45 degree bank, view up at 45 degrees a second: the ball is lost for two pictures at most]
+# PLANT --plant-forgets -> [the Dam's 45 degree bank: a view that shivers takes the lens through the ground once at most]
+# PLANT --plant-drawn-within -> [the Dam's 45 degree bank: a machine beside the ball is in sight from within]
+# PLANT --plant-open-sky -> [the Dam's 45 degree bank: no sky under the horizon]
+# PLANT --plant-all-fade -> [only ground and rock go for a lens on its way through]
+const T := preload("res://tests/support/t.gd")
+const Walk := preload("res://tools/support/camera_walk.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const RATES := [60, 90, 120]
+# Two pictures at 60 Hz.
+const PASS_S := 0.034
+# Ground over more than this much of the picture, nearer than the ball, is ground across the picture.
+const ACROSS := 0.2
+const HALF_BALL := 0.5
+# The ball may roll out of a bank and into the next. Coming back sooner than this is trembling.
+const RETURN_S := 0.5
+# Rays far longer than any park is wide.
+const REACH := 900.0
+# The sky under the horizon the lens sees where the ball sees ground, in hundredths of the picture.
+const OPEN := 3.0
+# From here on down, as the ray's y, the sky is painted as stone while the lens is in the rock: time_sky.gdshader.
+const PAINTED := 0.03
+const FADES := ["res://assets/park/cliff_rock.gdshader", "res://src/world/park/park_terrain.gd"]
+const PLACES := {
+	"park_dam": {"the Dam's 45 degree bank": Vector2(66, 608), "the Dam's 30 degree bank": Vector2(-162, 242)},
+	"park_pit": {"the Pit's first drop": Vector2(0, -272), "the Pit's third drop": Vector2(0, -101)},
+}
+
+
+# The walk, with what is on the screen picture by picture.
+class Look extends "res://tools/support/camera_walk.gd":
+	# Degrees up, the share of the picture that is ground before the ball, the share of the ball in sight.
+	var rows: Array = []
+	var solid := false
+	var blind := false
+	var _look := PhysicsRayQueryParameters3D.new()
+
+	func _over(eye: Vector3) -> float:
+		var cam := rig.cam
+		var half := tan(deg_to_rad(cam.fov) * 0.5)
+		var ball := cam.global_basis.inverse() * (_ball.at - eye)
+		var mid := ball.y / -ball.z / half
+		var near := 0
+		_look.hit_back_faces = false
+		for j in 12:
+			for i in 20:
+				var up := 1.0 - (j + 0.5) / 6.0
+				if up < mid:
+					continue
+				_look.from = eye
+				_look.to = eye + cam.global_basis * Vector3(((i + 0.5) / 10.0 - 1.0) * half * ASPECT, up * half, -1.0) * -ball.z * 0.9
+				near += int(not space.intersect_ray(_look).is_empty())
+		var gone := 0.0 if solid else rig.passes_ground()
+		rows.append([rad_to_deg(rig.pitch), near / 240.0 * (1.0 - gone), 0.0 if blind and gone > 0.0 else lerpf(_share(eye, half), _framed(eye, half), gone)])
+		return super(eye)
+
+	# As _share, where nothing stands before the ball.
+	func _framed(eye: Vector3, half: float) -> float:
+		var axes := rig.cam.global_basis
+		var framed := 0
+		for k in SPOTS:
+			var out := 0.92 * sqrt((k + 0.5) / SPOTS)
+			var local := axes.inverse() * (_ball.at + (axes.x * cos(TAU * 0.618034 * k) + axes.y * sin(TAU * 0.618034 * k)) * out - eye)
+			framed += int(local.z < -0.05 and absf(local.y) < -local.z * half and absf(local.x) < -local.z * half * ASPECT)
+		return float(framed) / SPOTS
+
+
+	# The ball rests or rolls while `turn` turns the view. Answers how often the lens goes through the ground, how often it
+	# is back within RETURN_S, and how high it stands at the end.
+	func hold(at: Vector3, way: Vector3, speed: float, lasts: float, look: Vector3, degrees: float, hz: int, turn := Callable()) -> Dictionary:
+		var out := {"through": 0, "back": 0}
+		var step := 1.0 / hz
+		_ball.at = rest_on(at)
+		_ball.state.velocity = way * speed
+		_ball.state.grounded = true
+		rig.snap(look, deg_to_rad(degrees))
+		var physics := 1.0
+		var shown := Vector3.INF
+		var within := false
+		var since := INF
+		for tick in int((0.5 + lasts) * hz):
+			var now := maxf(tick * step - 0.5, 0.0)
+			var spot := at + way * speed * now
+			_ball.at = _on_ground(spot, float(floor_at.call(spot.x, spot.z)) + 1.0)
+			if turn.is_valid():
+				turn.call(rig, now)
+			physics += step * PHYSICS_HZ
+			if physics >= 1.0:
+				physics = fmod(physics, 1.0)
+				_tick_arm()
+			if no_ease:
+				rig.forget_lens()
+			rig._process(step)
+			rig.frame_pod(_told, _on_cut, shown)
+			var eye := rig.cam.global_position
+			shown = eye - _ball.at
+			since += step
+			var over := eye.y - float(floor_at.call(eye.x, eye.z))
+			# In when it is well in and out when it is well out: a lens along the surface is neither.
+			var now_in := over < -0.3 if not within else over < 0.2
+			if now_in != within and now > 0.0:
+				out.through += 1
+				out.back += int(since < RETURN_S)
+				since = 0.0
+			within = now_in
+		return out
+
+	func cut_share() -> float:
+		var over: float = rig.cam.global_position.y - float(floor_at.call(rig.cam.global_position.x, rig.cam.global_position.z))
+		return smoothstep(-0.3, -0.05, -over) if _opened else 0.0
+
+
+var t := T.new("camera_bank_test")
+var world := Node3D.new()
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	root.add_child(world)
+	_only_ground_goes()
+	var drawn := ParkTerrain.draw_regions
+	ParkTerrain.draw_regions = false
+	for row: Dictionary in ParkDefs.DEFS:
+		if not PLACES.has(row.map):
+			continue
+		var ground := ParkTerrain.new()
+		root.add_child(ground)
+		ground.start(row.map, Terrain.map_named(row.map, row.stage), false)
+		await physics_frame
+		await physics_frame
+		var height := func(x: float, z: float) -> float: return Terrain.grid_height(ground.heights, x, z, ground.holes, ground.under)
+		for label: String in PLACES[row.map]:
+			var at: Vector2 = PLACES[row.map][label]
+			var slope := Vector3(height.call(at.x + 2.0, at.y) - height.call(at.x - 2.0, at.y), 0, height.call(at.x, at.y + 2.0) - height.call(at.x, at.y - 2.0))
+			var up := slope.normalized() if row.map == "park_dam" else Vector3.FORWARD
+			var ball := Vector3(at.x, float(height.call(at.x, at.y)) + 1.0, at.y)
+			_through(label, ball, up, height)
+			_still(label, ball, up, height)
+			_within(label, ball, up, height)
+		ground.free()
+	ParkTerrain.draw_regions = drawn
+	quit(t.verdict())
+
+
+func _look(height: Callable) -> Look:
+	var walk := Look.new(world, height)
+	walk.solid = T.plant_active("--plant-solid-ground")
+	walk.blind = T.plant_active("--plant-blind")
+	walk.no_ease = T.plant_active("--plant-forgets")
+	return walk
+
+
+# The view goes from 15 degrees down to 35 up and back, slowly, as a player looks up, and fast.
+func _through(label: String, ball: Vector3, up: Vector3, height: Callable) -> void:
+	for pace: float in [15.0, 45.0, 120.0]:
+		var worst := {"up": Vector2.ZERO, "down": Vector2.ZERO}
+		for hz: int in (RATES if pace == 45.0 else [60]):
+			var walk := _look(height)
+			walk.rise(walk.rest_on(ball), up, 0.0, hz, 0.0, -15.0, 35.0, pace)
+			walk.rig.free()
+			var top := 0
+			for k in walk.rows.size():
+				if walk.rows[k][0] > walk.rows[top][0]:
+					top = k
+			for leg: String in worst:
+				var seconds := Vector2.ZERO
+				for row: Array in (walk.rows.slice(0, top + 1) if leg == "up" else walk.rows.slice(top + 1)):
+					seconds += Vector2(float(row[1] > ACROSS), float(row[2] < HALF_BALL)) / hz
+				worst[leg] = (worst[leg] as Vector2).max(seconds)
+		for leg: String in worst:
+			var name := "%s, view %s at %d degrees a second" % [label, leg, pace]
+			t.check("%s: ground across the picture for two pictures at most" % name, worst[leg].x <= PASS_S, "%.3f s" % worst[leg].x)
+			t.check("%s: the ball is lost for two pictures at most" % name, worst[leg].y <= PASS_S, "%.3f s" % worst[leg].y)
+
+
+# A view once round goes in and out once. A view that shivers where the lens goes in, and a ball that rolls across the bank
+# or down it, do not make it go to and fro.
+func _still(label: String, ball: Vector3, up: Vector3, height: Callable) -> void:
+	var round := 0
+	var shivers := 0
+	var back := 0
+	var note := ""
+	for hz: int in RATES:
+		for degrees: float in [2.0, 20.0]:
+			var walk := _look(height)
+			var turns := func(rig: Walk.Chase, now: float) -> void: rig.yaw = atan2(up.x, up.z) + TAU * now / 6.0
+			round = maxi(round, walk.hold(ball, Vector3.ZERO, 0.0, 6.0, -up, degrees, hz, turns).through)
+			for case: Array in [["across", up.cross(Vector3.UP), 6.0], ["across", up.cross(Vector3.UP), 14.0], ["down", -up, 6.0], ["down", -up, 14.0]]:
+				var got := walk.hold(ball, case[1], case[2], 2.0, -up, degrees, hz)
+				if got.back > back:
+					back = got.back
+					note = "%s at %d m/s, %d up, %d Hz" % [case[0], case[2], degrees, hz]
+			walk.rig.free()
+		for degrees: float in [-5.0, -3.0, -1.0, 1.0, 3.0, 5.0, 7.0]:
+			var walk := _look(height)
+			var shiver := func(rig: Walk.Chase, now: float) -> void: rig.pitch = deg_to_rad(degrees + 0.4 * sin(now * 25.0))
+			shivers = maxi(shivers, walk.hold(ball, Vector3.ZERO, 0.0, 1.5, -up, degrees, hz, shiver).through)
+			walk.rig.free()
+	t.check("%s: a view once round takes the lens through the ground twice at most" % label, round <= 2, str(round))
+	t.check("%s: a view that shivers takes the lens through the ground once at most" % label, shivers <= 1, str(shivers))
+	t.check("%s: a rolling ball does not bring the lens back at once" % label, back == 0, "%d times, %s" % [back, note])
+
+
+# What a lens in the bank shows at rest.
+func _within(label: String, ball: Vector3, up: Vector3, height: Callable) -> void:
+	var open := 0.0
+	var hidden := 0
+	var least := 1.0
+	var side := up.cross(Vector3.UP)
+	var ray := PhysicsRayQueryParameters3D.new()
+	ray.hit_back_faces = T.plant_active("--plant-drawn-within")
+	for degrees: float in [15.0, 30.0]:
+		var walk := _look(height)
+		walk.hold(ball, Vector3.ZERO, 0.0, 1.0, -up, degrees, 60)
+		var cam := walk.rig.cam
+		var half := tan(deg_to_rad(cam.fov) * 0.5)
+		var at := walk.rest_on(ball)
+		least = minf(least, walk._share(cam.global_position, half))
+		for spot: Vector3 in ([side * 3.0, side * -3.0, up * -3.0 + side * 2.0] if degrees < 20.0 else [side * 3.0, side * -3.0]):
+			var machine := at + spot
+			machine.y = float(height.call(machine.x, machine.z)) + 1.0
+			ray.from = cam.global_position
+			ray.to = machine
+			hidden += int(not cam.is_position_in_frustum(machine) or not walk.space.intersect_ray(ray).is_empty())
+		open = maxf(open, _open(walk, at, half))
+		walk.rig.free()
+	t.check("%s: three quarters of the ball are in sight from within" % label, least >= 0.75, "%.0f%%" % (least * 100.0))
+	t.check("%s: a machine beside the ball is in sight from within" % label, hidden == 0, "%d of 5 hidden" % hidden)
+	t.check("%s: no sky under the horizon" % label, open <= OPEN, "%.1f hundredths of the picture" % open)
+
+
+# How many hundredths of the picture are sky under the horizon where the ball itself sees ground.
+func _open(walk: Look, ball: Vector3, half: float) -> float:
+	var cam := walk.rig.cam
+	var cut := 0.0 if T.plant_active("--plant-open-sky") else walk.cut_share()
+	var ray := PhysicsRayQueryParameters3D.new()
+	ray.hit_back_faces = false
+	var open := 0.0
+	for j in 14:
+		for i in 24:
+			var way := (cam.global_basis * Vector3(((i + 0.5) / 12.0 - 1.0) * half * Walk.ASPECT, (1.0 - (j + 0.5) / 7.0) * half, -1.0)).normalized()
+			if way.y >= 0.0:
+				continue
+			ray.from = cam.global_position
+			ray.to = ray.from + way * REACH
+			if not walk.space.intersect_ray(ray).is_empty():
+				continue
+			ray.from = ball
+			ray.to = ball + way * (REACH - 20.0)
+			open += 0.0 if walk.space.intersect_ray(ray).is_empty() else 1.0 - cut * smoothstep(0.0, PAINTED, -way.y)
+	return open / 3.36
+
+
+# Machines, warnings and things keep their own rules while the lens goes through the ground.
+func _only_ground_goes() -> void:
+	var others := PackedStringArray()
+	var paths := ["res://assets/shaders/chase_clearance.gdshaderinc"] if not T.plant_active("--plant-all-fade") else [FADES[0]]
+	for folder: String in ["res://assets/shaders", "res://src/combat", "res://src/boss", "res://src/world", "res://src/presentation"]:
+		for file: String in DirAccess.get_files_at(folder):
+			if file.get_extension() in ["gdshader", "gdshaderinc"]:
+				paths.append(folder.path_join(file))
+	for path: String in paths:
+		if FileAccess.get_file_as_string(path).contains("chase_pass"):
+			others.append(path.get_file())
+	var both := FADES.all(func(path: String) -> bool: return FileAccess.get_file_as_string(path).contains("chase_pass"))
+	t.check("only ground and rock go for a lens on its way through", others.is_empty() and both, ", ".join(others))
