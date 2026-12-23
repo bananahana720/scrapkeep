@@ -1,14 +1,30 @@
 extends SceneTree
 
+const Bolts := preload("res://src/combat/bolts.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const Effects := preload("res://src/combat/effects.gd")
+const EventKinds := preload("res://src/core/event_kinds.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const ShotChips := preload("res://src/combat/shot_chips.gd")
 const T := preload("res://tests/support/t.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-# What a charge throws off the thing it lay against: out to both sides and up, never between the player and what was
-# hit, from a fixed pool, for a moment.
+# What a hit throws off: it leaves the point of contact to the side and a little up, never further into the machine,
+# from a fixed pool, for a moment. The bolt itself is drawn all the way to the plates it met.
+
+class Dummy extends Node3D:
+	var radius := 1.4
+	var half_height := 1.6
+
+	func armour_at(point: Vector3, dir: Vector3) -> Vector3:
+		return point - dir * 1.7
+
+	func is_dead() -> bool:
+		return false
+
+	func weak_points() -> Array:
+		return []
+
 
 var _t := T.new("shot_chips_test")
 
@@ -25,17 +41,57 @@ func _run() -> void:
 	_t.check("starts cold", not chips.visible and not chips.is_processing() and chips.live() == 0)
 	_t.check("drawn under the danger marks",
 		chips.get_children().all(func(v): return v.material_override.render_priority < Threat.LINE_UNDER_PRIORITY))
+	_machine(chips, effects)
+	_stronger(chips, effects)
+	_wall(chips, effects)
 	_charge(chips, effects)
 	for hz in [60, 90, 120]:
 		_spent(chips, effects, hz)
 	_gentle(chips, effects)
+	await _bolt_arrives()
 	for stuff in Destructibles.STUFF.values():
 		_t.check("%s has something to throw" % stuff, ShotChips.THROWN.has(stuff))
+	var shares: Array = EventKinds.FORCE_CLASS.map(func(row): return row["chips"])
+	_t.check("the heavier the machine, the more comes off", shares[0] < shares[1] and shares[1] < shares[2], str(shares))
 	effects.free()
 	quit(_t.verdict())
 
 
+func _machine(chips: ShotChips, effects: Node3D) -> void:
+	for shot in 6:
+		effects.strike("metal", Vector3.ZERO, Vector3.FORWARD)
+		_t.check("shot %d: every bit bounces up and back at the shooter" % shot,
+			chips.last.all(func(v): return v.y > 0.0 and v.z >= 2.0), str(chips.last))
+		_t.check("shot %d: to both sides" % shot, chips.last.any(func(v): return v.x > 1.0) and chips.last.any(func(v): return v.x < -1.0), str(chips.last))
+	effects.clear()
+
+
+# A gun with a sparks share throws more, and never as much as a charge.
+func _stronger(chips: ShotChips, effects: Node3D) -> void:
+	effects.clear()
+	effects.strike("metal", Vector3.ZERO, Vector3.FORWARD)
+	var plain := chips.live()
+	effects.clear()
+	effects.strike("metal", Vector3.ZERO, Vector3.FORWARD, Vector3.ZERO, 1.0, float(EventKinds.SHOT_FORCE["arc"]["sparks"]))
+	_t.check("Sable's hit throws a step more", chips.live() >= plain * 1.4 and chips.live() < plain * 2, "%d against %d" % [chips.live(), plain])
+	effects.clear()
+
+
+func _wall(chips: ShotChips, effects: Node3D) -> void:
+	effects.strike("rock", Vector3.ZERO, Vector3.FORWARD, Vector3.BACK)
+	_t.check("a wall throws its bits back out of itself", chips.last.all(func(v): return v.z > 0.0 and v.y > 0.0), str(chips.last))
+	effects.strike("", Vector3.ZERO, Vector3.FORWARD, Vector3.BACK)
+	effects.clear()
+	effects.strike("", Vector3.ZERO, Vector3.FORWARD, Vector3.BACK)
+	_t.eq("an unknown face throws nothing", chips.live(), 0)
+
+
 func _charge(chips: ShotChips, effects: Node3D) -> void:
+	effects.strike("water", Vector3.ZERO, Vector3.FORWARD)
+	var one := chips.live()
+	effects.clear()
+	effects.blast(Vector3(0.0, 500.0, 0.0), 3.0, "water")
+	_t.check("a charge throws far more than a shot", chips.live() > one * 2, "%d against %d" % [chips.live(), one])
 	for stuff in ShotChips.THROWN:
 		effects.clear()
 		effects.blast(Vector3(0.0, 500.0, 0.0), 3.0, stuff)
@@ -52,26 +108,85 @@ func _charge(chips: ShotChips, effects: Node3D) -> void:
 	effects.clear()
 
 
-# Charges one after another for longer than the clock's turn, then silence.
+# Held fire for longer than the clock's turn, then silence.
 func _spent(chips: ShotChips, effects: Node3D, hz: int) -> void:
 	var most := 0
 	for i in roundi((ShotChips.CLOCK + 2.0) * hz):
-		if i % roundi(0.5 * hz) == 0:
-			effects.blast(Vector3(0.0, 500.0, 0.0), 3.0, "metal")
+		if i % roundi(0.2 * hz) == 0:
+			effects.strike("metal", Vector3.ZERO, Vector3.FORWARD)
 		chips._process(1.0 / hz)
 		most = maxi(most, chips.live())
-	_t.check("a run of charges stays inside the pool at %d Hz" % hz, most > 9 and most < ShotChips.PIECES / 2, str(most))
+	_t.check("held fire stays inside the pool at %d Hz" % hz, most > 9 and most < ShotChips.PIECES / 2, str(most))
 	for i in ceili(0.75 * hz):
 		chips._process(1.0 / hz)
 	_t.check("and is gone soon after at %d Hz" % hz, chips.live() == 0 and not chips.visible and not chips.is_processing())
 
 
 func _gentle(chips: ShotChips, effects: Node3D) -> void:
-	effects.blast(Vector3(0.0, 500.0, 0.0), 3.0, "metal")
+	effects.strike("metal", Vector3.ZERO, Vector3.FORWARD)
 	var full := chips.live()
 	effects.clear()
 	FlashGuard.on = true
-	effects.blast(Vector3(0.0, 500.0, 0.0), 3.0, "metal")
+	effects.strike("metal", Vector3.ZERO, Vector3.FORWARD)
 	_t.check("Reduce Flashes throws fewer sparks", chips.live() < full, "%d against %d" % [chips.live(), full])
 	FlashGuard.on = false
 	effects.clear()
+
+
+# A bolt at a machine 13 m off: seen on its way, then for a moment with its head on the plates, not in the middle.
+func _bolt_arrives() -> void:
+	await physics_frame
+	var dummy := Dummy.new()
+	root.add_child(dummy)
+	dummy.global_position = Vector3(0.0, 500.0, -13.0)
+	for gun in ["arc_caster", "rapid_laser"]:
+		var speed: float = {"arc_caster": 110.0, "rapid_laser": 190.0}[gun]
+		for hz in [60, 90, 120]:
+			var bolts := Bolts.new()
+			root.add_child(bolts)
+			bolts.setup()
+			var drawn: MultiMesh = bolts.get_child(0).multimesh
+			var landed := [0]
+			bolts.on_hit = func(_bolt, _enemy, _point, _part): landed[0] += 1
+			var bolt := {"weapon_id": gun, "origin": Vector3(0.3, 500.0, 0.0), "dir": Vector3.FORWARD, "speed": speed, "max_dist": 60.0, "radius": 0.2,
+				"damage": 1.0, "color": Color.WHITE, "wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0}
+			bolts.fire(bolt)
+			var flying := 0
+			var arrived := 0
+			var lined := 0
+			var ribbon: MultiMesh = bolts.get_child(1).multimesh
+			var ends := [Vector3.INF, Vector3.INF]
+			for i in hz:
+				bolts.step(1.0 / hz, root.world_3d.direct_space_state, [dummy])
+				bolts._process(1.0 / hz)
+				lined += ribbon.visible_instance_count
+				for line in bolts.lines():
+					ends = [line["from"], line["to"]]
+				if drawn.visible_instance_count > 0:
+					if landed[0] == 0:
+						flying += 1
+					else:
+						arrived += 1
+			var head: Vector3 = bolt["shown"]
+			var gap := Vector2(head.x - dummy.global_position.x, head.z - dummy.global_position.z).length()
+			var said := "%d frames on the way, %d on the plates, head %.2f m from the middle" % [flying, arrived, gap]
+			_t.check("a %.0f m/s bolt is seen to its contact at %d Hz" % [speed, hz], landed[0] == 1 and flying + arrived >= 4 and arrived >= 2, said)
+			_t.check("its head stops on the near side of the plates", head.z > dummy.global_position.z and gap >= dummy.radius and gap < dummy.radius + 0.5, said)
+			_t.check("and it is gone after a moment", drawn.visible_instance_count == 0 and arrived <= ceili(Bolts.SPENT_S * hz) + 1, said)
+			if gun == "arc_caster":
+				var want := [Bolts.drawn_transform(bolt.merged({"travelled": 0.0, "shown": bolt["origin"]}, true)).origin, head]
+				_t.check("Sable's shot leaves a line from muzzle to plates for a twentieth of a second at %d Hz" % hz,
+					lined == ceili(Bolts.SPENT_S * hz - 0.05) and ends[0].distance_to(want[0]) < 0.5 and ends[1].distance_to(head) < 0.01,
+					"%d frames, %s" % [lined, ends])
+			else:
+				_t.eq("Rivet's leaves none at %d Hz" % hz, lined, 0)
+			bolts.free()
+	dummy.free()
+	var look := {}
+	for id in ["arc_caster", "rapid_laser"]:
+		var bolt := {"weapon_id": id, "dir": Vector3.FORWARD, "shown": Vector3.FORWARD * 20.0, "travelled": 20.0,
+			"speed": {"arc_caster": 110.0, "rapid_laser": 190.0}[id], "color": Color.CYAN}
+		var size := Bolts.drawn_transform(bolt).basis.get_scale()
+		look[id] = {"wide": size.x, "long": size.z, "tone": Bolts.drawn_color(bolt, 1.0)}
+	_t.check("Rivet's shot is thicker and shorter than Sable's and has its own tone", look["rapid_laser"]["wide"] > look["arc_caster"]["wide"] * 1.5
+		and look["rapid_laser"]["long"] < look["arc_caster"]["long"] * 0.7 and look["rapid_laser"]["tone"] != look["arc_caster"]["tone"], str(look))
