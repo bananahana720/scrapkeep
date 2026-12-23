@@ -1724,6 +1724,15 @@ func _hold_crowd() -> void:
 		director.near_warden(spec, Vector2(off.x, off.z).length())
 
 
+# The machines free to fight near the ball: none that somebody holds, none that guards a site.
+func attackers() -> int:
+	var at: Vector3 = ctx.player.shown_position()
+	return get_tree().get_nodes_in_group("enemy").filter(func(enemy: Node) -> bool:
+		return enemy is Node3D and enemy.get("hangs") != true and not (enemy.has_method("is_dead") and enemy.is_dead()) \
+			and Director.holds(str(enemy.get("kind")), Vector2(enemy.global_position.x, enemy.global_position.z), Vector2(at.x, at.z)) \
+			and not activities.keeps(enemy)).size()
+
+
 func director_held(dismiss_left := false) -> int:
 	var at: Vector3 = ctx.player.shown_position()
 	var ball := Vector2(at.x, at.z)
