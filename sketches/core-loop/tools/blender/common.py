@@ -25,7 +25,7 @@ HEX = {
     "petrol": "365754",
     "amber": "e5a044",
     "mint": "8bf0d3",
-    "hazard": "ff5a3c",
+    "hazard": "ff3420",
     "brass": "d9b44a",
     "ice": "c8f0ff",
     "ancient": "9dff3c",

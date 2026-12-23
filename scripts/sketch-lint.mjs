@@ -17,6 +17,7 @@ import {
 export { lintL25File, stripGdLineComment };
 import { CONTEXT_FILE, contextNames, contextReads } from "./sketch-lint-context.mjs";
 import { NO_ROW, trackedAssets, unlisted } from "./asset-rows.mjs";
+import { definedMethods, methodFindings } from "./sketch-lint-methods.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 import { lintNames, sketchSources } from "./source-names.mjs";
 import { lintShaderText } from "./shader-text.mjs";
@@ -1891,7 +1892,7 @@ export function lintL21(sketchDir, relative, presets = ["Linux x64", "Linux x64 
   return results;
 }
 
-function maskGdStringsAndComments(text) {
+export function maskGdStringsAndComments(text) {
   const out = [];
   for (const line of text.split("\n")) {
     const code = stripGdLineComment(line);
@@ -2688,8 +2689,9 @@ export function lintSketch(sketch) {
   const declaredContext = existsSync(contextFile)
     ? contextNames(readFileSync(contextFile, "utf8"))
     : null;
+  const toolScripts = sources(path.join(directory, "tools"), new Set([".gd"]));
   if (declaredContext) {
-    for (const file of sources(path.join(directory, "tools"), new Set([".gd"])))
+    for (const file of toolScripts)
       findings.push(...lintL53(file.path, file.text, declaredContext));
   }
   const lit = new Set();
@@ -2746,8 +2748,19 @@ export function lintSketch(sketch) {
     for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
       findings.push(...lintL31(file.path, file.text));
     // quirk: The proof export and the self-play pack carry tools/, so it has to compile in an export too.
-    for (const file of sources(path.join(directory, "tools"), new Set([".gd"])))
-      findings.push(...lintL40(file.path, file.text));
+    for (const file of toolScripts) findings.push(...lintL40(file.path, file.text));
+    const scripts = [...testFiles, ...srcFiles, ...toolScripts].map((file) => ({
+      ...file,
+      rel: file.path.slice(relative.length + 1),
+    }));
+    const addons = sources(path.join(directory, "addons"), new Set([".gd"]));
+    const defined = definedMethods([...scripts, ...addons]);
+    for (const { file, line, message } of methodFindings(
+      scripts,
+      defined,
+      maskGdStringsAndComments,
+    ))
+      findings.push(finding("L55", file, line, message, { unconditional: true }));
     findings.push(...lintL14Baseline(seenSrcRels, relative));
     findings.push(...lintL21(directory, relative));
     const read = (rel) => readFileSync(path.join(directory, rel), "utf8");
