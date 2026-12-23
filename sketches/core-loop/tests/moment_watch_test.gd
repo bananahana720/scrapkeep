@@ -17,6 +17,7 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 #   --plant-no-facts       the run's facts are not saved with it
 #   --plant-cut-is-said    a line taken down unread counts as said
 #   --plant-fresh-clock    the Warden's dry spell starts over whenever the ball leaves
+#   --plant-no-hello-rest  a pilot's first words are timed from when the hello went up
 
 const DIR := "user://moment_watch_test"
 const HZ := [60.0, 90.0, 120.0]
@@ -88,6 +89,8 @@ class Drawer extends RefCounted:
 	var lines: Array = []
 	var up := 0.0
 	var fighting := false
+	# Seconds the crew's hello stays up to be read.
+	var hello := 0.0
 
 	func open_for_line(_urgent: bool, _in_fight := false, _past_marks := false) -> bool:
 		return true
@@ -104,7 +107,7 @@ class Drawer extends RefCounted:
 		return up > 0.0
 
 	func greeting() -> bool:
-		return false
+		return hello > 0.0
 
 	func in_combat() -> bool:
 		return fighting
@@ -129,6 +132,11 @@ class FreshClock extends Watch:
 	func _warden_left() -> void:
 		super()
 		_dry_of = ""
+
+
+class NoHelloRest extends Watch:
+	func _watch_greeting() -> void:
+		pass
 
 
 class NoMemory extends Profile:
@@ -202,7 +210,8 @@ func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked :
 	var drawer := Drawer.new()
 	var watch: Watch = (HurtLandings if T.plant_active("--plant-hurt-landing")
 		else (CutIsSaid if T.plant_active("--plant-cut-is-said")
-		else (FreshClock if T.plant_active("--plant-fresh-clock") else Watch))).new()
+		else (FreshClock if T.plant_active("--plant-fresh-clock")
+		else (NoHelloRest if T.plant_active("--plant-no-hello-rest") else Watch)))).new()
 	root.add_child(watch)
 	watch.set_physics_process(false)
 	watch.setup(game, drawer, _rows(unasked))
@@ -214,6 +223,7 @@ func _game(profile: Profile, run_of = null, pilot := "pylon_engineer", unasked :
 func _play(rig: Array, seconds: float, delta := 1.0 / 90.0) -> void:
 	for i in int(round(seconds / delta)):
 		rig[2].up = maxf(0.0, rig[2].up - delta)
+		rig[2].hello = maxf(0.0, rig[2].hello - delta)
 		rig[1].step(delta)
 
 
@@ -498,6 +508,15 @@ func _opening() -> void:
 	var second := _game(profile, null, "pylon_engineer", ["opening"])
 	_play(second, 120.0, 0.1)
 	_t.eq("a later run has none of it", second[2].lines.filter(func(l): return l.begins_with("open.")), [])
+
+	# The crew's hello is slow to be read: the pilot's first words leave their rest after it.
+	var met := _game(_profile("hello_first"), null, "pylon_engineer", ["opening"])
+	met[2].hello = 20.0
+	met[2].said.emit("exchange")
+	_play(met, 49.0, 0.1)
+	_t.eq("a pilot's first words wait a full rest after the hello is read", met[2].lines, [])
+	_play(met, 30.0, 0.1)
+	_t.eq("and are then said", met[2].lines.slice(0, 1), ["open.0"])
 
 	# Another pilot's runs from the first quiet stretch to the last without a launch.
 	var other := _game(_profile("other_opening"), null, "runner_gunner", ["opening"])
