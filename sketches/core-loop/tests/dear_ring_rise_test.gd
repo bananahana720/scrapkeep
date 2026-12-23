@@ -178,8 +178,12 @@ func _drive_at(label: String, speed: float) -> void:
 	for i in roundi(DRIVE_S * Engine.physics_ticks_per_second):
 		var rel: Vector3 = _game.player.ball_position() - (fab.at as Vector3)
 		if crossed_at < 0:
-			var aim: Vector3 = (fab.at as Vector3) + (fab.facing as Vector3) * 3.0 - _game.player.ball_position()
-			_game.camera.snap(Vector3(aim.x, 0.0, aim.z).normalized())
+			# Steer as a player does: toward the hoop, against the drift a slope gives.
+			var to: Vector3 = (fab.at as Vector3) + (fab.facing as Vector3) * 3.0 - _game.player.ball_position()
+			to.y = 0.0
+			var velocity: Vector3 = _game.player.planar_velocity()
+			var push: Vector3 = to.normalized() * maxf(speed, velocity.length()) - velocity
+			_game.camera.snap((push if push.length() > 1.0 else to).normalized())
 			miss = "sideways %.1f m, up %.1f m" % [absf(rel.dot((fab.facing as Vector3).cross(Vector3.UP))), rel.y]
 		var words: PackedStringArray = _build.fabricators.sign_words(fab)
 		if not words.is_empty():
