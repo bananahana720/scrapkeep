@@ -6,6 +6,7 @@ repo_root="$(git rev-parse --show-toplevel)"
 node "$repo_root/scripts/commit-identity.mjs"
 if [ -e "$(git rev-parse --git-path MERGE_HEAD)" ]; then
   node "$repo_root/scripts/merge-replayed.mjs" || true
+  node "$repo_root/scripts/merge-undone-rows.mjs" || true
 fi
 node "$repo_root/scripts/source-names.mjs" --staged
 exec node "$repo_root/scripts/asked-names.mjs"

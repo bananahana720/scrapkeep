@@ -306,6 +306,27 @@ export function splitFlags(text) {
   return (text || "").split(/\s+/).filter(Boolean);
 }
 
+const FORM =
+  'npm run sketch:smoke -- [--sketch NAME [--test NAME]] [--flags "part1 part2"] [--bots] [--receipt LABEL] [--strict-verdict] [--no-batch]';
+const VALUED = ["--sketch", "--test", "--flags", "--receipt"];
+const SWITCHES = ["--strict-verdict", "--bots", "--no-batch"];
+
+function argumentProblem(argv) {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--")
+      return 'sketch:smoke does not read what follows "--"; give a test its parts with --flags "part1 part2"';
+    if (VALUED.includes(arg)) {
+      const value = argv[++i];
+      if (value === undefined || (value === "" && arg !== "--flags"))
+        return `sketch:smoke ${arg} needs a value; use: ${FORM}`;
+    } else if (!SWITCHES.includes(arg)) {
+      return `sketch:smoke does not know ${arg}; use: ${FORM}`;
+    }
+  }
+  return null;
+}
+
 export function parseArgs(argv, env = {}) {
   const options = {
     sketches: [],
@@ -315,6 +336,7 @@ export function parseArgs(argv, env = {}) {
     strict: false,
     bots: false,
     batch: env.SMOKE_BATCH !== "0",
+    problem: argumentProblem(argv),
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -1419,6 +1441,11 @@ async function main() {
 }
 
 if (isMain(import.meta.url)) {
+  const { problem } = parseArgs(process.argv.slice(2));
+  if (problem) {
+    console.error(problem);
+    process.exit(2);
+  }
   await enterQueue({ cores: CORES.fast, kind: "headless", label: "smoke" });
   main();
 }
