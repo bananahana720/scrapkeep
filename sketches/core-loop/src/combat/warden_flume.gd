@@ -31,6 +31,8 @@ const STEERS := 0.35
 const KNOCK_EVERY := 0.7
 const KNOCK := 0.16
 const JERK := 0.11
+# Its red plate and ring on the floor say the same as the water's mark, and it throws the ball off the line.
+const UNWANTED := "ramp_flipper"
 # The pump's skirt is solid: straight up to where it narrows to the neck. The ball slides along it.
 const SKIRT := 8.0
 const SKIRT_RINGS: Array[Vector2] = [Vector2(8.0, -1.0), Vector2(8.0, 3.0), Vector2(4.2, 7.5), Vector2(4.2, 9.0)]
@@ -228,7 +230,8 @@ func rolls_in() -> bool:
 	return swing.phase != 2
 
 
-# Nobody joins the fight while the line holds, while a mouth stands open, or in the last round.
+# Nobody joins the fight while the line holds, while a mouth stands open, or in the last round. In the first two rounds
+# nobody comes before the first catch either, so nothing stands in the way of it. Whoever puts it off has Swing.HELP seconds.
 func _hold_helpers(w, held: bool) -> void:
 	w.fleet.ctx.root.world.director.paused = held
 
@@ -255,6 +258,7 @@ func step(w, dt: float) -> void:
 		if _trace:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
 		_log(w, "start")
+		ctx.root.world.director.keep_out(UNWANTED, true)
 		booms.yaw = arm_yaw + PI
 		gate = Gate.new()
 		w.world_root.add_child(gate)
@@ -274,7 +278,7 @@ func step(w, dt: float) -> void:
 			_log(w, "roll")
 		while not _after.is_empty() and clock >= _after[0].at:
 			_log(w, _after.pop_front().event)
-	_hold_helpers(w, swing.hooked or swing.phase == 3 or w.staggered())
+	_hold_helpers(w, swing.hooked or swing.unproven() or swing.phase == 3 or w.staggered())
 	_water(w, dt, ball, v)
 	_touch_skirt(w, offset, v)
 	if w.staggered():
@@ -490,6 +494,7 @@ func on_exit(w) -> void:
 		gate.queue_free()
 	if clock > 0.0 and is_instance_valid(w.fleet):
 		_hold_helpers(w, false)
+		w.fleet.ctx.root.world.director.keep_out(UNWANTED, false)
 		var events = w.fleet.events()
 		events.line_state_changed.disconnect(_line_state.bind(w))
 		if _trace:
