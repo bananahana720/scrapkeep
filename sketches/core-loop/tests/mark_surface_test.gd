@@ -217,8 +217,11 @@ func _stops_at_wall(name: String, ground, mark: Node3D, floor_y: float) -> void:
 		if T.plant_active("--plant-uncapped"):
 			band.y = 14.0
 		var window: float = origin.y + band.y
-		t.check(name + ": its window opens no higher than the blow climbs", window <= under + Reach.CLIMB_M + WINDOW_M,
-			"opens %.2f m over the floor under it, at most %.2f" % [window - under, Reach.CLIMB_M + WINDOW_M])
+		# A disc's posts are its centre alone; up a bank the blow climbs from the floor walked to its
+		# edge, which is what the ceiling holds.
+		var highest := walked.ceiling + WINDOW_M
+		t.check(name + ": its window opens no higher than the blow climbs", window <= highest,
+			"opens %.2f m over the floor under it, at most %.2f" % [window - under, highest - under])
 		var box: AABB = light.lit_box()
 		var x := box.position.x
 		while x <= box.end.x:

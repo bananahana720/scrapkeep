@@ -23,6 +23,7 @@ const UNCHANGED := [
       "family": "reactor",
       "hp": 650.0,
       "plating": 105.0,
+      "hit_scale": 1.0,
       "posture": {
         "curve": 2.0,
         "ram_shatters": false
@@ -40,6 +41,7 @@ const UNCHANGED := [
       "family": "reactor",
       "hp": 800.0,
       "plating": 110.0,
+      "hit_scale": 1.63,
       "posture": {
         "curve": 2.0,
         "ram_shatters": false
@@ -57,6 +59,7 @@ const UNCHANGED := [
       "family": "swarm",
       "hp": 950.0,
       "plating": 130.0,
+      "hit_scale": 1.0,
       "posture": {
         "contact_gain_floor": 0.55,
         "contact_gain_scale": 150.0,
@@ -77,6 +80,7 @@ const UNCHANGED := [
       "family": "swarm",
       "hp": 1100.0,
       "plating": 150.0,
+      "hit_scale": 1.0,
       "posture": {
         "contact_gain_floor": 0.55,
         "contact_gain_scale": 150.0,
@@ -96,6 +100,7 @@ const UNCHANGED := [
       "family": "mind",
       "hp": 1250.0,
       "plating": 170.0,
+      "hit_scale": 1.0,
       "posture": {
         "contact_gain_floor": 0.55,
         "contact_gain_scale": 150.0,
@@ -120,6 +125,7 @@ const UNCHANGED := [
       "family": "mind",
       "hp": 1400.0,
       "plating": 190.0,
+      "hit_scale": 1.0,
       "posture": {
         "contact_gain_floor": 0.55,
         "contact_gain_scale": 150.0,
