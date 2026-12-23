@@ -1067,12 +1067,7 @@ const VALLEY := {
 			],
 			"flight_line": Vector4(0, 100, -606, -0.053),
 		},
-		"keel_banks": [
-			[Vector3(-21, 35, -20), 48, 13, 0.66], [Vector3(26, 43, 6), 43, 9, 0.72],
-			[Vector3(34, 84, -24), 73, 15, 0.82], [Vector3(-45, 109, 26), 81, 18, 0.73],
-			[Vector3(-39, 123, -41), 76, 17, 0.78], [Vector3(54, 186, 39), 99, 23, 0.86],
-			[Vector3(60, 209, -53), 87, 14, 0.76], [Vector3(-67, 262, -48), 117, 22, 0.84],
-		],
+		"isle_crown": true,
 		"tram_ends": [["tramway", 0], ["long_tram", 0], ["roost_line", 0], ["kite_string", 0]],
 		"haul_line": [[625.0, -720.0], [625.0, -480.0], [625.0, -240.0], [625.0, 0.0], [625.0, 240.0], [625.0, 470.0]],
 	},
@@ -1203,11 +1198,10 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 		var sky_light: Dictionary = dress.skyline.duplicate()
 		sky_light["deck_rects"] = _playable_deck_rects(map)
 		_airspace(root, state, sky_light, _park_gusts(map, ground), false)
-	if dress.has("keel_banks"):
+	if dress.get("isle_crown", false):
 		var stage_root: Node = parent.get_parent()
 		var spawn := Vector3(map.spawn.x, _height(ground, map, map.spawn.x, map.spawn.y), map.spawn.y)
 		var on_the_isle := func(rig: Node) -> void:
-			rig.carry_at_tip(Skyline.keel_mist(state.banks, dress.keel_banks))
 			IsleCrown.dress(rig.landmark, spawn)
 		var rig := stage_root.find_child("IsleRig", true, false)
 		if rig != null:
@@ -2191,14 +2185,22 @@ static func _launch_beacons(root: Node3D, map, ground: Callable) -> void:
 				var pwp := at + fwd * (origin_z + pad_lz)
 				pads.append(Transform3D(pbasis, Vector3(pwp.x, base_y + pc + 0.12, pwp.y)))
 			continue
-		var half_w := minf(w * 0.5 + 2.6, 16.0) if is_lip else clampf(w * 0.30, 8.5, 13.0)
+		var half_w := minf(w * 0.5 + 2.6, 16.0) if is_lip else clampf(w * 0.30, 8.5, maxf(8.5, d * 0.5 - 4.4))
 		var lead := d * (0.28 if is_isle else 0.15)
 		var deck_y := _height(ground, map, at.x, at.y)
 		for side in [-1.0, 1.0]:
 			var pos: Vector2 = at + fwd * lead + right * (half_w * float(side))
 			var y := _height(ground, map, pos.x, pos.y)
-			# Skip flanks that drop off a sheer cliff edge rather than seating on the island deck.
+			# Require the beacon and a 3 m collar all round to sit solidly on stone.
 			if absf(y - deck_y) > 7.5:
+				continue
+			var on_rim := false
+			for off: Vector2 in [Vector2(3.0, 0), Vector2(-3.0, 0), Vector2(0, 3.0), Vector2(0, -3.0)]:
+				var near_y := _height(ground, map, pos.x + off.x, pos.y + off.y)
+				if absf(near_y - y) > 1.2:
+					on_rim = true
+					break
+			if on_rim:
 				continue
 			var scale := 1.25 if is_isle else 1.05
 			var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale)
@@ -2544,14 +2546,6 @@ static func _sky_pieces(parent: Node3D, drop := 0.0, machines := true) -> Node3D
 static func _offshore(sky: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7_310_006
-	var clouds: Array[Transform3D] = []
-	for k in 36:
-		var angle := TAU * k / 36.0 + rng.randf_range(-0.05, 0.05)
-		var reach := rng.randf_range(250.0, 560.0)
-		var wide := rng.randf_range(1.6, 3.0)
-		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(wide, 1.0, wide))
-		clouds.append(Transform3D(basis, Vector3(cos(angle) * reach, -26.0, sin(angle) * reach)))
-	_multi(sky, "CloudDeck", _mesh("sky_cloud.glb", "CloudHull"), clouds)
 	var mesas: Array[Transform3D] = []
 	for k in 7:
 		var angle := TAU * k / 7.0 + rng.randf_range(-0.2, 0.2)
