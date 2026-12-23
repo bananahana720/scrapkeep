@@ -5,4 +5,11 @@ extends "res://tests/support/stay_event_rig.gd"
 
 
 func _initialize() -> void:
-	_held_up.call_deferred(120)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	await _start("stay_event_120_test")
+	await _held_up(120)
+	g.free()
+	quit(t.verdict())

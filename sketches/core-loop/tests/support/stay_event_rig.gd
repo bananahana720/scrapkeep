@@ -14,15 +14,12 @@ const BLAST := {"id": "siren_crank", "hit": {"at": [-246, 70], "yaw_deg": 90, "r
 
 # What happens to a stay at one tick rate when its event cannot come: the ball lies in its place, or a fight is near.
 func _held_up(rate: int) -> void:
-	await _start("stay_event_%d_test" % rate)
 	var hz := Engine.physics_ticks_per_second
 	Engine.physics_ticks_per_second = rate
 	g.ctx.terrain.map_for(3).park["stay_rows"] = [BLAST.duplicate(true)]
 	await _taken(rate)
 	await _fought(rate)
 	Engine.physics_ticks_per_second = hz
-	g.free()
-	quit(t.verdict())
 
 
 func _slump() -> Dictionary:
