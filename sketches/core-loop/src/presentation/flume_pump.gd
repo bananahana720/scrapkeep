@@ -677,6 +677,8 @@ func break_span(phase: int, root: Node3D, live := 0, wreck: Wreck = null) -> voi
 		var snap := _pipe.create_tween()
 		snap.tween_property(_pipe, "rotation:x", PI * 0.45, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		snap.tween_property(_pipe, "position:y", -8.0, 0.34)
+		# It lies under the floor now. The falling tower would swing it back up.
+		snap.tween_callback(_pipe.hide)
 	if phase != 3:
 		return
 	_ended = true

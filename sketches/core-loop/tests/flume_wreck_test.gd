@@ -5,6 +5,7 @@ extends SceneTree
 # lie still everything drawn is solid and nothing else is.
 # `-- --from=0..3` runs one direction alone.
 # PLANT --plant-hollow-wreck -> [what is drawn is solid]
+# PLANT --plant-raised-pipe -> [the pipe that sank stays out of sight]
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Booms := preload("res://src/combat/flume_booms.gd")
@@ -113,6 +114,11 @@ func _win(speed: float, yaw: float) -> void:
 		for body: StaticBody3D in bodies:
 			body.collision_layer = 0
 	t.check(case + ": all of it is solid now", bodies.size() == 3 and (T.plant_active("--plant-hollow-wreck") or bodies.all(func(body: StaticBody3D) -> bool: return body.collision_layer != 0)))
+	var pipe := view.find_child("OutletLong", true, false) as MeshInstance3D
+	if T.plant_active("--plant-raised-pipe"):
+		pipe.show()
+	var top := (pipe.global_transform * pipe.get_aabb()).end.y - middle.y
+	t.check(case + ": the pipe that sank stays out of sight", not pipe.is_visible_in_tree() or top < 0.0, "%.1f m up" % top)
 	_compare(case, view, wreck, middle)
 	game.flow.retry_stage()
 	await _frames(3)
