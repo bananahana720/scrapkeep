@@ -6,6 +6,7 @@ extends Node3D
 
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
 const HALF_WIDTH := 8.0
@@ -56,6 +57,7 @@ var ground: Ground
 
 var _hoist: Hoist
 var _look := Look.new()
+var _open_paints := {}  # A ramp or a skip between the lens and the ball opens round the ball.
 var _clear: Array[float] = []
 var _armed: Array[bool] = []
 var _last_velocity := Vector3.ZERO
@@ -145,11 +147,13 @@ func _build_lane(deg: float) -> void:
 	for k in 9:
 		var r := lerpf(CREST + 0.4, FOOT - 6.0, k / 8.0)
 		ramp.add_child(Look.view(Look.skin(_stripe(out, r, 0.9, 0.0)), _look.timber()))
+	ClearViewProps.mark(ramp, _open_paints)
 	_place(ramp)
 	var skip := AnimatableBody3D.new()
 	skip.name = "Skip%d" % int(deg)
 	_plate(skip, out, LIP, CREST, _look.iron())
 	_dress_skip(skip, out)
+	ClearViewProps.mark(skip, _open_paints)
 	_place(skip)
 	skips.append(skip)
 	_clear.append(CLEAR_SECONDS)
