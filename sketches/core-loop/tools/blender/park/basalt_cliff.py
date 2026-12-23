@@ -51,7 +51,7 @@ PIECES = {
         "front": 2.7, "bow": 0.006, "ends": ((-7.0, 0.8), (7.6, 1.0)), "foot_m": 2.5, "foot_high": 4.2,
     },
 }
-# A stand that is free on all sides: the same columns twice, back to back, without the sheet of rock behind them.
+# A stand that is free on all sides: the same columns twice, back to back, with their backs drawn.
 # twin: how far each half stands out from the middle. The file holds one half and shows it twice.
 PIECES["basalt_stand_a"] = {**PIECES["basalt_cliff_a"], "twin": 1.2}
 
@@ -288,44 +288,11 @@ class Piece:
             high = min(high, max(0.4, crest * (0.22 + 0.3 * west) * rng.uniform(0.7, 1.1)))
         return low, high
 
-    def cap(self, soup, fine):
-        """Lumps of rock over the columns. Its front edge dives behind their tops, so no line shows."""
-        step = 0.8 if fine else 3.1
-        half, back = self.row["half"], -4.2
-        nx = int(2 * half / step)
-        nz = int((self.row["front"] - 0.4 - back) / step)
-
-        def at(i, j):
-            x = -half + 2 * half * i / nx + 0.45 * step * wave(i, j, 11, 1.3)
-            t = j / nz
-            z = back + (self.front(x) - 2.1 + self.swell(x) - back) * t + 0.45 * step * wave(i, j, 12, 1.3)
-            lump = 1.1 * wave(x, z, 13, 2.1) + 0.8 * abs(wave(x, z, 14, 1.1))
-            top = self.rim(x) + 0.45 + (lump if j else -0.9)
-            # Never a long sheet: where the columns are low the cliff itself stands behind them.
-            edge = max(self.crest(x) - 1.7, top - 2.4)
-            y = top + (edge - top) * max(0.0, (t - 0.45) / 0.55) ** 1.3
-            side = min(half - abs(x), 1.6) / 1.6
-            # Beyond the cap's end the sheet dives into the cliff.
-            y -= 2.0 * max(0.0, self.rim(x) - 2.6 - self.crest(x))
-            return Vector((x, max(-0.6, y - 1.2 * (1.0 - side) ** 2), z - (3.0 * (1.0 - side) if x < 0.0 else 0.0) * t))
-
-        grid = [[at(i, j) for j in range(nz + 1)] for i in range(nx + 1)]
-        for i in range(nx):
-            for j in range(nz):
-                a, b, c, d = grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]
-                tone = 0.35 + 0.3 * wave(i, j, 15, 1.7)
-                uv, size, dust = ((0.0, 1.0),) * 4, (4.0, 4.0), 0.2
-                if (i + j) % 2:
-                    a, b, c, d = b, c, d, a
-                soup.tri(a, b, c, uv[:3], size, tone, dust)
-                soup.tri(a, c, d, uv[:3], size, tone + 0.06, dust)
-        return grid
-
     def rubble(self, soup, cols, near):
         """What is left of the next drum on the high columns, and chips on the steps of the stair."""
         for k, col in enumerate(cols):
             rng = random.Random("slab %.3f %.3f" % col.place)
-            if col.high > 4.0 and col.high > self.crest(col.site[0]) - 1.6 and rng.random() < 0.55 and (near or k % 3 == 0):
+            if col.high > 4.0 and col.high > self.crest(col.site[0]) - 1.6 and rng.random() < 0.55 and (near or k % 5 == 0):
                 self.slab(soup, rng, col)
         if not near:
             return
@@ -396,19 +363,17 @@ class Piece:
                 spot = mid + way.normalized() * 0.12
                 other = min((s for s in sites if s != col.place), key=lambda s: (s[0] - spot.x) ** 2 + (s[1] - spot.y) ** 2)
                 others.append(other)
-                # Sides that look into the rock are never seen.
+                # Of a side that looks into the hill only what rises above it is seen.
                 buried = "twin" not in self.row and way.normalized().y < -0.35 and col.site[1] < self.front(col.site[0]) + 0.6
                 # Beside a stump that settle() moved nothing fits any more, so there every side is drawn.
                 apart = col.place in self.moved or other in self.moved
-                beside.append((-9.0, 99.0) if buried else None if apart else spans.get(other))
+                beside.append((-9.0, self.rim(col.site[0]) - 1.6) if buried else None if apart else spans.get(other))
             draw_column(soup, col, beside, 0.3 if near else 0.6)
             if near:
                 self.close_clefts(soup, col, beside, others, spans)
-        # A stand has its other half behind it in place of the cave's wall and the rock above.
-        if "twin" not in self.row:
-            if near:
-                self.curtain(soup, cols)
-            self.cap(soup, near)
+        # A stand has its other half behind it in place of the cave's wall.
+        if near and "twin" not in self.row:
+            self.curtain(soup, cols)
         self.rubble(soup, cols, near)
         soup.points = [self.bend(p) for p in soup.points]
         return soup, spans
@@ -485,7 +450,8 @@ class Piece:
             return x, z, tops[len(tops) > 2] - 0.35 if tops else 0.0
 
         half = self.row["half"]
-        posts = [post(-half + step * k) for k in range(int(2 * half / step) + 1)]
+        # Towards the ends the columns are low and it would look out beside them.
+        posts = [post(2.4 - half + step * k) for k in range(int((2 * half - 4.4) / step) + 1)]
         for (xa, za, ha), (xb, zb, hb) in zip(posts, posts[1:]):
             high = min(ha, hb)
             levels = [-0.6] + [high * 0.5, high]
