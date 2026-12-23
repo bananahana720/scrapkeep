@@ -245,7 +245,7 @@ func setup(ctx_ref, staged := false) -> void:
 	ceremony.carded.connect(func(part_id: String): banner.mark_seen(RewardCeremony.FIND_CARD + part_id))
 	panel_fx = PanelFx.new()
 	add_child(panel_fx)
-	panel_fx.setup(ctx, audio)
+	panel_fx.setup(ctx, audio, vfx)
 	flourish = FlourishPlayer.new()
 	add_child(flourish)
 	flourish.setup(ctx)
@@ -585,6 +585,12 @@ func close_sky() -> void:
 # The World 1 surfaces, for world code that dresses its own pieces.
 func w1_material(kind: String) -> Material:
 	return SpillwayScenery.w1_pbr_material(kind)
+
+
+# The same finish with its maps fixed to the piece, for what world code swings, drops or throws. Null for a name
+# World 1 has no set for: the model's own finish stays.
+func w1_riding(kind: String) -> Material:
+	return SpillwayScenery.w1_riding_material(kind)
 
 
 # Gives every `world_rock` slot under `root` the one shared stone, for world code that draws its own rock.

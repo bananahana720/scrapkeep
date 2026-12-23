@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const Util := preload("res://tools/alpha_gate/probe_util.gd")
 const Profile := preload("res://src/core/profile.gd")
 const Progress := preload("res://src/core/progress.gd")
 const RunState := preload("res://src/core/run_state.gd")
@@ -177,17 +178,19 @@ func _l6() -> void:
 		await physics_frame
 	var profile = _game.ctx.profile
 	_t.check("L6 the Game's profile is under test storage", profile.path.begins_with(_game.storage_dir), profile.path)
-	_game.world.activities.finish_build()
-	var site: Vector3 = _game.world.activities.sites[0].global_position
 	profile.settle("ledger.found.1")
-	_game.player.reset_to(site + Vector3.UP)
-	_game.build.economy.step()
-	_t.eq("L6 contact returns a held leaf", _game.progress.leaves_returned(), 1)
+	_game.run.cogs = 0
+	var rack = Util.hang_rack(_game)
+	Util.ram_hook(_game, rack.hooks[0])
+	_t.eq("L6 a refused hit returns none", _game.progress.leaves_returned(), 0)
+	_game.run.cogs = 100000
+	Util.ram_hook(_game, rack.hooks[0])
+	_t.eq("L6 a buy returns a held leaf", _game.progress.leaves_returned(), 1)
 	profile.settle("ledger.found.2")
 	profile.settle("ledger.found.3")
 	_game.events.boss_defeated.emit()
 	await process_frame
-	_t.eq("L6 connected terminal returns boss leaves", _game.progress.leaves_returned(), 3)
+	_t.eq("L6 after a buy the boss leaves are handed in too", _game.progress.leaves_returned(), 3)
 	_t.check("L6 tally unlocked", profile.has_pilot("tally"), "ctx.profile")
 
 

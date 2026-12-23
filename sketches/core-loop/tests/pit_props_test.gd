@@ -9,6 +9,11 @@ extends SceneTree
 # 4. Each load dropped on a resting ball, twelve places each: the ball is not inside it and can roll away.
 # 5. The same end at 60, 90 and 120 Hz.
 # 6. The rail cart leaves by itself or when its chocks go, and takes no speed from a ball it passes or lies in front of.
+# 7. The rail cart throws the same puffs at 60, 90 and 120 Hz and in slow motion, and none while the ball is far off.
+#    Two carts side by side never hold more than half of the dust clouds, and still raise dust.
+# PLANT --plant-puffs -> (7) a puff is found by looking one 60 Hz tick back, whatever the tick is
+# PLANT --plant-far   -> (7) the far ball is near after all
+# PLANT --plant-share -> (7) a cart no longer looks how many clouds are in the air
 
 const Game := preload("res://src/game.gd")
 const Ground := preload("res://tests/support/pit_falls_map.gd")
@@ -44,6 +49,13 @@ class StubPlayer extends RefCounted:
 
 	func shift_to(point: Vector3) -> void:
 		at = point
+
+
+class PuffLog extends Destructibles:
+	var at: Array[Vector3] = []
+
+	func raise_dust(where: Vector3, _half: Vector3, _kind: String, _dir := Vector3.FORWARD, _speed := 10.0, _most := 10) -> void:
+		at.append(where)
 
 
 func _initialize() -> void:
@@ -82,6 +94,7 @@ func _run() -> void:
 	for load_id in LOADS:
 		await _check_resting(load_id)
 	await _check_rates()
+	_check_puffs()
 	_game.queue_free()
 	Director.release_parks()
 	quit(_t.verdict())
@@ -424,3 +437,92 @@ func _check_rates() -> void:
 		pieces.queue_free()
 	_t.eq("same end at 90 Hz as at 60", ends[90.0], ends[60.0])
 	_t.eq("same end at 120 Hz as at 60", ends[120.0], ends[60.0])
+
+
+# The module as it is, or with one line of it changed when the run asks for that fault.
+func _planted(flag: String, line: String, fault: String) -> GDScript:
+	if not flag in OS.get_cmdline_user_args():
+		return PitProps
+	var module: GDScript = PitProps
+	_t.eq("the plant finds its line", module.source_code.count(line), 1)
+	var kind := GDScript.new()
+	kind.source_code = module.source_code.replace(line, fault)
+	kind.reload()
+	return kind
+
+
+# Where the cart threw dust on its whole run. The ball rides along beside it, or stays far away.
+func _puffs(hz: float, pace: float, far: bool) -> Array[Vector3]:
+	var kind := _planted("--plant-puffs", "	if puff != l.data.puff:",
+			"	if puff != int((l.t - %f) / RAIL_ORE_EVERY_S):" % (1.0 / Engine.physics_ticks_per_second))
+	var pieces := PuffLog.new()
+	root.add_child(pieces)
+	pieces.build({"destructible_rows": []}, {"no_visuals": true})
+	var falls: Node3D = kind.new()
+	root.add_child(falls)
+	var player := StubPlayer.new()
+	falls.build([_rows.rail], {"height": Callable(_game.ctx.terrain, "height"), "pieces": pieces, "player": player,
+		"gravity": _game.ctx.tuning.f("gravity"), "draw": false}, {})
+	# Halfway along the track, or off to its side by more than the reach.
+	player.at = falls.rest_of("rail") + Vector3(PitProps.RAIL_DUST_REACH_M * 2.0 if far else 0.0, 0.0, float(_rows.rail.roll_m) * 0.5)
+	var ticks := int(20.0 * hz / pace)
+	while falls.state_of("rail") != "down" and ticks > 0:
+		ticks -= 1
+		falls.step(pace / hz)
+	var out := pieces.at
+	falls.queue_free()
+	pieces.queue_free()
+	return out
+
+
+func _check_puffs() -> void:
+	var tick := float(Engine.physics_ticks_per_second)
+	var base := _puffs(tick, 1.0, false)
+	_t.check("a cart near the ball throws dust", base.size() > 20, str(base.size()))
+	for run: Array in [["90 Hz", 90.0, 1.0], ["120 Hz", 120.0, 1.0], ["a fifth of the speed", tick, 0.2]]:
+		var got := _puffs(run[1], run[2], false)
+		var most := 0.0
+		# The last cloud is the wreck's own.
+		for i in mini(got.size(), base.size()) - 1:
+			most = maxf(most, got[i].distance_to(base[i]))
+		# One tick of a cart at its top speed, and the run may end just before or after its last puff.
+		_t.check("the same puffs at %s" % run[0], absi(got.size() - base.size()) <= 1 and most < PitProps.RAIL_TOP_MPS / tick + 0.05,
+				"%d and %d puffs, %.2f m apart" % [got.size(), base.size(), most])
+	var away := _puffs(tick, 1.0, not "--plant-far" in OS.get_cmdline_user_args())
+	_t.eq("a cart far from the ball throws none", away.size(), 0)
+	_check_share(tick)
+
+
+# The real pool of clouds, two carts abreast and the ball between them.
+func _check_share(tick: float) -> void:
+	var half := Destructibles.CAMP_DUST_POOL / 2
+	var second: Dictionary = _rows.rail.duplicate(true)
+	second.id = "rail_2"
+	second.leaves_s = float(second.leaves_s) + 0.5
+	var pieces := Destructibles.new()
+	root.add_child(pieces)
+	pieces.build({"destructible_rows": []}, {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": false, "cruise": 14.0})
+	pieces.finish_build()
+	pieces.set_process(false)
+	var falls: Node3D = _planted("--plant-share", "	var free := RAIL_DUST_MOST - int(_ctx.pieces.live_dust_clouds())", "	var free := 99").new()
+	root.add_child(falls)
+	var player := StubPlayer.new()
+	falls.build([_rows.rail, second], {"height": Callable(_game.ctx.terrain, "height"), "pieces": pieces, "player": player,
+		"gravity": _game.ctx.tuning.f("gravity"), "draw": false}, {})
+	player.at = falls.rest_of("rail") + Vector3(0.0, 0.0, float(_rows.rail.roll_m) * 0.5)
+	var most := 0
+	var dusty := 0
+	var rolling := 0
+	for i in int(20.0 * tick):
+		falls.step(1.0 / tick)
+		pieces.step_fx(1.0 / tick)
+		var live := pieces.live_dust_clouds()
+		most = maxi(most, live)
+		if falls.state_of("rail") == "falling" and falls.state_of("rail_2") == "falling":
+			rolling += 1
+			dusty += int(live >= half - 2)
+	_t.check("two carts leave half of the clouds free", most <= half, "%d of %d taken" % [most, Destructibles.CAMP_DUST_POOL])
+	_t.check("and trail dust nearly all the way", rolling > 0 and dusty > rolling * 0.8, "%d of %d ticks" % [dusty, rolling])
+	falls.queue_free()
+	pieces.teardown()
+	pieces.queue_free()

@@ -25,7 +25,7 @@ const ROWS := [
 
 const BOSSES := {
 	"brindle": {"name": "Admiral Brindle", "title": "SPILLWAY RECLAIMED", "script": "res://src/boss/boss.gd", "big_hit": 1.5, "kind": "brindle", "music": "brindle",
-		"built": true, "card_icon": "fac_fleet", "card_event_tint": true,
+		"built": true, "card_icon": "fac_fleet", "card_event_tint": true, "help_lines": 4, "help_beside_fire": true,
 		"victory": "Back on the crew's books, kettle and all.", "epitaph": "Brindle, crane parked over the Slag Bowl. Anchors accounted for."},
 	"waking": {"name": "The Waking", "title": "THE WAKING STILLED", "script": "res://src/boss/waking.gd", "big_hit": 1.6, "kind": "waking", "music": "waking",
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,

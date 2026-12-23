@@ -205,8 +205,7 @@ func _check_offers() -> void:
 # The functions that build an offer card, by file: none may read an offered id through
 # Parts.def( or Parts.headline(, which give level 1.
 const CARD_BUILDERS := {
-	"res://src/build/reward_gates.gd": ["_place"],
-	"res://src/build/fabricators.gd": ["_refresh_label"],
+	"res://src/build/reward_gates.gd": ["_build_offer_record"],
 	"res://src/build/shop.gd": ["_offer"],
 }
 const LEVEL_ONE_READS := ["Parts.def(", "Parts.headline("]
@@ -247,12 +246,12 @@ func _check_card_guard() -> void:
 		sources[path] = FileAccess.get_file_as_string(path)
 	var clean := card_problems(sources)
 	var planted := sources.duplicate()
-	var fab := "res://src/build/fabricators.gd"
-	planted[fab] = String(planted[fab]).replace("Parts.offer_headline(part_id, held)", "Parts.headline(part_id)")
+	var gates := "res://src/build/reward_gates.gd"
+	planted[gates] = String(planted[gates]).replace("Parts.offer_headline(part_id, _held)", "Parts.headline(part_id)")
 	var caught := card_problems(planted)
 	_report("card builders read offers at the next level", clean.is_empty(), "problems %s" % [clean])
-	_report("a planted level-1 read is caught", caught == ["fabricators.gd _refresh_label calls Parts.headline("],
-		"planting Parts.headline(part_id) in the fabricator card: %s" % [caught])
+	_report("a planted level-1 read is caught", caught == ["reward_gates.gd _build_offer_record calls Parts.headline("],
+		"planting Parts.headline(part_id) in the gate card: %s" % [caught])
 
 
 class StakeRun:
@@ -302,10 +301,6 @@ func _check_driven_run() -> void:
 		"two Hot Rivets: weapon_damage x%.4f (level 2 x%.2f), punch %s; offer marks %s / %s / %s"
 			% [damage, want, _build.punch_bonus(), [plain], [one], [two]])
 	var ball: Vector3 = _game.player.ball_position()
-	var fab: Dictionary = _build.fabricators.add_at(ball + Vector3(0.0, 0.0, 30.0), Vector3(0.0, 0.0, 1.0), "hot_rivets")
-	_build.fabricators._refresh_label(fab, 0, run.parts)
-	var fab_text: String = fab["text"]
-	_build.fabricators.clear()
 	var shelf: Dictionary = _build.shop._offer("hot_rivets", false, 0)
 	var offers: Array = _build.gates.open(["hot_rivets", "rivet_plating"], ball, Vector3.FORWARD, run.parts)
 	_build.gates.close()
@@ -313,10 +308,8 @@ func _check_driven_run() -> void:
 	var first: Resource = Parts.def("rivet_plating")
 	var card: Dictionary = offers[0] if offers.size() == 2 else {}
 	var fresh: Dictionary = offers[1] if offers.size() == 2 else {}
-	var punch_words := "+%d punch" % int(next.punch)
-	_report("fabricator and shop cards show the level it would give", next.text in fab_text and punch_words in fab_text
-		and shelf.get("text", "") == next.text,
-		"holding two Hot Rivets: fabricator card %s; shop card %s (level 3: %s, %s)" % [[fab_text], [shelf.get("text", "")], next.text, punch_words])
+	_report("the shop card shows the level it would give", shelf.get("text", "") == next.text,
+		"holding two Hot Rivets: shop card %s (level 3: %s)" % [[shelf.get("text", "")], next.text])
 	_report("an offer card shows the level it would give", card.get("text", "") == next.text
 		and is_equal_approx(float(card.get("punch", 0.0)), next.punch) and ("+%d punch" % int(next.punch)) in String(card.get("headline", ""))
 		and fresh.get("text", "") == first.text,

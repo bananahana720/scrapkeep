@@ -288,6 +288,11 @@ export function lintL5(text, tests, file = "sketches/core-loop/tests/QUARANTINE.
 }
 
 export const LIGHT_OWNERS = {
+  "src/build/hook_racks.gd": {
+    sites: 1,
+    owner:
+      "the racks module under build, session-lived; its one lamp is moved and hidden, never freed",
+  },
   "src/presentation/great_show.gd": {
     sites: 2,
     owner: "the lights of the great ball and its arena, freed with the fight",
@@ -1359,9 +1364,7 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/world/park/park_recipes.gd:_anchor_meshes",
   "src/world/park/park_recipes.gd:_budgets",
   "src/world/park/park_recipes.gd:_ends",
-  "src/world/park/park_recipes.gd:_origins",
   "src/world/park/park_recipes.gd:_origins_lock",
-  "src/world/park/park_recipes.gd:_origins_read",
   "src/world/park/park_recipes.gd:_tiles",
   "src/world/park/park_schema.gd:_registry_ids",
   "src/world/park/park_schema.gd:_registry_lock",
