@@ -102,6 +102,8 @@ var _deferred_call := {}
 var _deferred_fresh := 0.0
 var _owed: Array = []
 var _breathe_quiet := CALL_BREATHE_S
+# Seconds since the last warning lay on the ground.
+var _mark_quiet := CALL_BREATHE_S
 var _beat_wait_from := -1
 var _took_interact := -1000
 var _call_index_ready := false
@@ -185,6 +187,7 @@ func _on_run_started(_class_id: String) -> void:
 	_deferred_fresh = 0.0
 	_owed.clear()
 	_breathe_quiet = CALL_BREATHE_S
+	_mark_quiet = CALL_BREATHE_S
 	_beat_wait_from = -1
 	_call_quiet = LoreRows.CALL_GAP_S
 	if mood == "call":
@@ -685,6 +688,9 @@ func _is_urgent_call(row: Dictionary) -> bool:
 func open_for_line(urgent: bool, in_fight := false, past_marks := false) -> bool:
 	if not (urgent or past_marks) and WhyCallout.threat_live(get_tree() if is_inside_tree() else null):
 		return false
+	# The gap between two attacks is too short to read in: a quiet line waits for a breath without either.
+	if not (urgent or in_fight or past_marks) and minf(_breathe_quiet, _mark_quiet) < CALL_BREATHE_S:
+		return false
 	var opening = _game.get("opening")
 	return _game.flow.in_play() and not _waits(urgent or (in_fight and not past_marks)) and not _reading() and not (opening != null and opening.live) \
 		and not visible and (urgent or _exchange.is_empty() and _no_intro_due() and _hello_due == 0 and not _card_waiting())
@@ -821,6 +827,7 @@ func _tick_call(delta: float) -> void:
 			hush()
 	else:
 		_breathe_quiet += delta
+	_mark_quiet = 0.0 if WhyCallout.threat_live(get_tree() if is_inside_tree() else null) else _mark_quiet + delta
 	if not _call.is_empty():
 		var urgent := _is_urgent_call(_call)
 		if _call_may_speak(urgent, _call.has("through_fight")) and _granted(_call):
