@@ -71,6 +71,10 @@ func keys_basis(view: Basis, ball: Vector3, held: bool, grounded: bool, delta: f
 	return view if caisson == null else caisson.keys_basis(view, ball, held, grounded, delta)
 
 
+func open_share() -> float:
+	return -1.0 if caisson == null else caisson.open_share()
+
+
 func plate_claim() -> String:
 	return "" if caisson == null else caisson.plate_claim()
 

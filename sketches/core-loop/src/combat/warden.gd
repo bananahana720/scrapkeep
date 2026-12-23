@@ -361,7 +361,8 @@ func _step_encounter(delta: float) -> void:
 	_step_shrug(delta)
 	_step_slag(delta)
 	_step_choir(delta)
-	_discharge.step(delta, charge_fraction(), staggered())
+	var left := float(mount_driver.open_share()) if mount_driver != null and mount_driver.has_method("open_share") else -1.0
+	_discharge.step(delta, charge_fraction(), staggered(), left)
 	if _discharge.visible:
 		_discharge.global_position = family_point_at()
 

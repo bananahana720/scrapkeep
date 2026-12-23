@@ -3,6 +3,9 @@ extends RefCounted
 const Enemy := preload("res://src/combat/enemy.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
 const Objectives := preload("res://src/core/objectives.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
+const Palette := preload("res://src/core/palette.gd")
 
 const BANK_BEYOND := 14.0
 const LAST_GUARDS := 2
@@ -58,6 +61,7 @@ var _nest := 0.0
 var _brood
 var _called := false
 var _lamped := false
+var _window: Node3D
 var _inside := false
 var _meet := Vector3.ZERO
 var _last := Vector3.INF
@@ -109,6 +113,8 @@ func open(warden, base: Node3D, floor_at: Vector3, tubes: Array) -> void:
 	rig.build(centre, ways, warden.terrain, bowl)
 	warden.weight = 0.1
 	warden.set_harpoon_anchor(false)
+	# Its bar is the pieces alone: the time left to ram is shown on the Warden.
+	warden.set_meta("guardless", true)
 	_meet = centre + Vector3.UP * 10.0
 
 
@@ -242,6 +248,7 @@ func step(warden, delta: float) -> void:
 	if riding < 0 and flying < 0:
 		_floor(warden, ball, speed, delta)
 	_lamped = _lamped or lit >= 0
+	_show_window(warden)
 	rig.pose(delta, lit, _age, alternate)
 	rig.beckon(wants_knock())
 	if not warden.staggered():
@@ -370,6 +377,37 @@ func _answer(warden, ball: Vector3) -> void:
 func ahead(ball: Vector3, velocity: Vector3) -> int:
 	var projected := ball + velocity.normalized() * 40.0
 	return 0 if projected.distance_squared_to(mouth(0)) < projected.distance_squared_to(mouth(1)) else 1
+
+
+# How much of the time to ram is left, 1 to 0; below zero while there is none.
+func open_share() -> float:
+	return clampf(1.0 - _age / WINDOW, 0.0, 1.0) if flying >= 0 else -1.0
+
+
+func window_ring() -> Node3D:
+	return _window if is_instance_valid(_window) else null
+
+
+# The shared warning ring, in a tone that threatens nothing, closing on the Warden as the time
+# runs out, as wide as a ram reaches.
+func _show_window(warden) -> void:
+	if flying < 0 or not warden.staggered():
+		_drop_window()
+		return
+	var at: Vector3 = warden.global_position
+	if window_ring() == null:
+		_window = Telegraph.aerial_ring(warden.world_root, warden.terrain, Threat.Type.INSTANT, at,
+			TOUCH, 2.0, Palette.ARC)
+	var stride: Vector3 = at - _window.center
+	_window.center = at
+	_window.global_position += stride
+	_window.set_progress(_age / WINDOW)
+
+
+func _drop_window() -> void:
+	if window_ring() != null:
+		_window.queue_free()
+	_window = null
 
 
 func _knock(warden, i: int) -> void:
@@ -513,6 +551,7 @@ func _clear_bank() -> void:
 
 
 func lose(left: int) -> void:
+	_drop_window()
 	_left = left
 	if left == 1:
 		_clear_bank()

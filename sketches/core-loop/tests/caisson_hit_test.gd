@@ -39,6 +39,8 @@ var game
 var player
 var warden
 var fight
+var _ringed := []
+var _missed := 0
 
 
 func _initialize() -> void:
@@ -117,6 +119,7 @@ func _run() -> void:
 		t.check("plant: today's keys turn it red", planted < fight.ways.size() * ENTRIES.size(),
 			"%d of %d still hit" % [planted, fight.ways.size() * ENTRIES.size()])
 		fight.turns_keys = true
+		t.check("a missed throw was seen, with its ring", _missed > 0, str(_missed))
 	StageLocks.active = locks
 	quit(t.verdict())
 
@@ -246,6 +249,7 @@ func _bar() -> void:
 	var marks: Array = fight.targets(warden)
 	t.check("the marks on the tubes read the same", not marks.is_empty() and marks.all(func(m): return m["what"] == "tube"),
 		str(marks))
+	t.check("and it has no second bar", plate != null and not plate.shows_guard())
 	t.eq("a death in this fight says how he opens", DeathTips.line("swarm_remnant", "", {}, warden.tip_row()),
 		"He only opens when you come flying out of the lit tube.")
 	fight.lit = -1
@@ -307,6 +311,7 @@ func _ride(mouth: int, style: Array, entry: float, aim := 0.0) -> bool:
 	var near := INF
 	var hit := false
 	var aimed := false
+	_ringed.clear()
 	for tick in int(RIDE_S * hz):
 		await physics_frame
 		game.run.hp = 100000.0
@@ -324,6 +329,8 @@ func _ride(mouth: int, style: Array, entry: float, aim := 0.0) -> bool:
 				t.check("mouth %d: a view turned after the throw has its own keys" % mouth,
 					player.drive_basis == game.camera.yaw_basis())
 			near = minf(near, ball.distance_to(warden.global_position))
+		if fight.window_ring() != null:
+			_ringed.append(fight.window_ring().progress)
 		if warden.chunks_left() < 4:
 			hit = true
 			break
@@ -334,4 +341,9 @@ func _ride(mouth: int, style: Array, entry: float, aim := 0.0) -> bool:
 		"hit" if hit else "missed"])
 	hold.move = Vector2.ZERO
 	hold.shift_held = false
+	# A miss runs the time out: the ring on the Warden closes all the way through it.
+	if out >= 0.0 and not hit:
+		_missed += 1
+		t.check("mouth %d, %s: the time left closes on the Warden" % [mouth, style[0]],
+			_ringed.size() > hz and _ringed[-1] > _ringed[0] + 0.5, "%d frames" % _ringed.size())
 	return hit
