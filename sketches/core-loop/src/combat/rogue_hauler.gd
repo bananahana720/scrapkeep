@@ -26,7 +26,9 @@ const HAUL := {
 	"answers": 6.0, "bend_costs": 0.35, "bend_turns": 2.2, "lurch_every": 2.7, "lurch_for": 0.45, "lurch_costs": 0.3, "lurch_from": 0.6,
 	"slow_ball": 5.0, "slow_for": 1.0, "rolls_again": 8.0, "show_round": 14.0, "show_mps": 17.0,
 	# Round a ball that stands: it tips no sooner than this, and looks no longer for a good side to come from.
-	"first_look": 0.5, "lines_up": 1.2, "lined_up": 0.4, "comes_from": 30.0, "goes_past": 13.0, "by_the_ball": 25.0, "thinks_every": 0.15,
+	"first_look": 0.5, "lines_up": 0.8, "lined_up": 0.4, "comes_from": 30.0, "goes_past": 16.0, "by_the_ball": 25.0, "thinks_every": 0.15,
+	# A piece this near to it, and this far from the ball, it takes along before it comes in, if that takes no longer.
+	"handy": 14.0, "off_the_ball": 6.0, "handy_for": 1.5, "scoops": 5.0,
 	# So far back over the edge of its floor it goes for a ball that hardly rolls there.
 	"strays": 20.0,
 	"lane_clear": 9.0, "hop_near": 1.9, "hop_apart": 0.5,
@@ -75,6 +77,7 @@ var _bolts := false
 var _there := false
 var _goal := Vector3.INF
 var _halts := false
+var _rounds := Vector3.ZERO
 var _aimed := {}
 var _winds := 0.0
 var _thinks_in := 0.0
@@ -275,6 +278,17 @@ func _drive(delta: float, way: Vector3, speed: float) -> void:
 	_roll = wrapf(_roll + _speed * delta / WHEEL_RADIUS, 0.0, TAU)
 
 
+# As near to that way as it gets, and only where its lane can still go through the ball. From a place where it
+# cannot, on a bank or behind a wall, it makes for the ball first.
+func _way_round(way: Vector3) -> Vector3:
+	for degrees in HAUL.turns:
+		var turned := way.rotated(Vector3.UP, deg_to_rad(float(degrees)))
+		var spot := global_position + turned * float(HAUL.looks_m) * 0.5
+		if _may_go(spot) and ball_can_come(spot, global_position) and ball_can_come(_ball(), spot):
+			return turned
+	return _flat_to_ball().normalized()
+
+
 func _open_way(way: Vector3) -> Vector3:
 	for degrees in HAUL.turns:
 		var turned := way.rotated(Vector3.UP, deg_to_rad(float(degrees)))
@@ -345,7 +359,7 @@ func _step_rush(delta: float) -> void:
 		# It pushes the ball out of its lane, never along it and never back.
 		var side: Vector3 = lane.dir.cross(Vector3.UP)
 		_land(side if side.dot(_flat_to_ball()) >= 0.0 else -side)
-	if comes_in and is_instance_valid(_wants) and _flat_to(_wants).length() <= float(HAUL.there):
+	if comes_in and is_instance_valid(_wants) and _flat_to(_wants).length() <= float(HAUL.scoops):
 		_pick_up()
 	if to.length() <= float(HAUL.there) or to.dot(lane.dir) <= 0.0 or _clock >= float(HAUL.rush_longest):
 		_done()
@@ -438,8 +452,9 @@ func has_one_out() -> bool:
 func _circle(delta: float) -> void:
 	var out := _bearing()
 	var off := clampf((_flat_to_ball().length() - float(HAUL.show_round)) / (float(HAUL.show_round) * 0.5), -1.0, 1.0)
-	var way := (out.cross(Vector3.UP) * _round * (1.0 - absf(off) * 0.8) - out * off).normalized()
-	_drive(delta, way, lerpf(float(HAUL.show_mps), float(HAUL.fastest), maxf(off, 0.0)))
+	if _look_in - delta <= 0.0 or _rounds == Vector3.ZERO:
+		_rounds = _way_round((out.cross(Vector3.UP) * _round * (1.0 - absf(off) * 0.8) - out * off).normalized())
+	_drive(delta, _rounds, lerpf(float(HAUL.show_mps), float(HAUL.fastest), maxf(off, 0.0)))
 	if _way == Vector3.ZERO:
 		_round = -_round
 
@@ -447,7 +462,7 @@ func _circle(delta: float) -> void:
 func _step_show(delta: float) -> void:
 	if _halts:
 		_skid(delta)
-	else:
+	elif not _takes_along(delta):
 		_circle(delta)
 	# A ball that is only knocked about has not rolled off yet.
 	if target.planar_velocity().length() > float(HAUL.rolls_again):
@@ -468,7 +483,26 @@ func _step_show(delta: float) -> void:
 		begin_act(Act.TIP)
 		return
 	var lined_up := absf(_bearing().signed_angle_to(_good_side(), Vector3.UP)) <= float(HAUL.lined_up)
-	_halts = (lined_up or _clock >= float(HAUL.lines_up)) and _lane_is_clear() and gap <= float(HAUL.comes_from) and _way_through().is_finite()
+	_halts = (lined_up or _clock >= float(HAUL.lines_up)) and (_handy() == null or _clock >= float(HAUL.handy_for)) and _lane_is_clear() and gap <= float(HAUL.comes_from) and _way_through().is_finite()
+
+
+# A piece it can have without coming near the ball.
+func _handy() -> Node3D:
+	for thing in _lying:
+		if thing.lies() and _flat_to(thing).length() <= float(HAUL.handy) and thing.global_position.distance_to(_ball()) >= float(HAUL.off_the_ball) and carries() < int(HAUL.holds) and _may_fetch(thing) and ball_can_come(thing.global_position, global_position):
+			return thing
+	return null
+
+
+func _takes_along(delta: float) -> bool:
+	var thing := _handy() if _clock < float(HAUL.handy_for) else null
+	if thing == null:
+		return false
+	_drive(delta, _flat_to(thing).normalized(), float(HAUL.show_mps))
+	if _flat_to(thing).length() <= float(HAUL.there):
+		_wants = thing
+		_pick_up()
+	return true
 
 
 # It stands: from here its lane goes through the ball. If that is no way any more, it drives on and looks again.

@@ -320,6 +320,9 @@ func _no_peace_for_a_standing_ball(hz: int) -> void:
 			_step(rogue, hz)
 			if rogue.act != was:
 				told += " %.1f %s" % [seconds, String(Hauler.Act.keys()[rogue.act]).to_lower()]
+			if rogue.act == Hauler.Act.SHOW and i % (2 * hz) == 0:
+				var to: Vector3 = here - rogue.global_position
+				told += " (%.0f m off, %.1f up, way %s)" % [Vector2(to.x, to.z).length(), -to.y, rogue.ball_can_come(game.player.ball_position(), rogue.global_position)]
 			var mark = rogue.telegraph()
 			if rogue.lying() > had and out_before:
 				greedy += 1
