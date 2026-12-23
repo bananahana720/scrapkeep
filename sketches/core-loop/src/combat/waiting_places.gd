@@ -7,19 +7,22 @@ extends RefCounted
 # only given where its holder can walk to it: no wall, ledge, drop or water.
 
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const Roster := preload("res://src/combat/roster.gd")
 
 # The least distance between two walking machines, and from a heavy one to any other.
 const APART_M := 5.0
 const HEAVY_APART_M := 7.0
-# A second ring this much further out takes whoever finds the first one full.
+# A second ring this much further out takes whoever finds the first one full, or this much further
+# in where that would be past holding distance. Two ordinary machines on rings a step apart are clear
+# of each other at any bearing, the step being no less than APART_M.
 const RING_STEP_M := 5.0
 const BEARINGS := 36
 # How far each walks to either side, how long one to and fro takes, and the most one lags another.
 const SWAY_M := 1.2
 const SWAY_S := 9.0
 const SHIFT_S := 1.2
-# Two walkers out of step come this much closer than their places are, so places stand wider.
+# Two walkers on one ring, out of step, come this much closer than their places are.
 const SWAY_SLACK_M := 1.0
 # A place not asked for this long is free again.
 const LAPSE_S := 1.0
@@ -84,9 +87,11 @@ static func place(unit: Node3D, ball: Vector3, near: float) -> Vector3:
 	if floor_y == INF:
 		return Vector3.INF
 	var heavy := String(Roster.row(String(unit.kind)).get("chassis", "")) == "heavy"
-	var apart := (HEAVY_APART_M if heavy else APART_M) + SWAY_SLACK_M
+	var apart := HEAVY_APART_M if heavy else APART_M
 	var own := atan2(unit.global_position.x - ball.x, unit.global_position.z - ball.z)
-	for far: float in [near, near + RING_STEP_M]:
+	var out := near + RING_STEP_M
+	var second := out if out <= PackPressure.HOLD_M else minf(near, PackPressure.WAIT_M + 0.5)
+	for far: float in [near, second]:
 		# The free bearing nearest to where it stands, so nobody crosses the ring for a place.
 		for step in range(0, BEARINGS + 1):
 			var yaw := own + ceilf(step * 0.5) * (1.0 if step % 2 else -1.0) * TAU / BEARINGS
@@ -120,7 +125,11 @@ static func _clear_of_exit(ball: Vector3, yaw: float, far: float) -> bool:
 static func _clear_of_others(ball: Vector3, yaw: float, far: float, apart: float) -> bool:
 	var spot := _point(ball, yaw, far)
 	for other: Dictionary in _held.values():
-		if spot.distance_to(_point(ball, other.yaw, other.far)) < maxf(apart, other.apart):
+		var need := maxf(apart, other.apart)
+		# Rings that far apart keep them clear however they walk.
+		if absf(far - float(other.far)) >= need:
+			continue
+		if spot.distance_to(_point(ball, other.yaw, other.far)) < need + SWAY_SLACK_M:
 			return false
 	return true
 

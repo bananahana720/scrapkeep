@@ -10,6 +10,7 @@ extends SceneTree
 
 const WaitingPlaces := preload("res://src/combat/waiting_places.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const T := preload("res://tests/support/t.gd")
 
 const NEAR_M := 9.5
@@ -79,6 +80,12 @@ func _open_floor() -> void:
 	_t.check("no two ever closer than they may be", tight == "", tight)
 	_t.check("all on one of the two rings", far_off == "", far_off)
 	_t.check("they do not walk as one", apart_in_step == INF)
+
+	WaitingPlaces.forget()
+	var beyond := bodies.map(func(b: Body) -> Vector3: return WaitingPlaces.place(b, ball, PackPressure.HOLD_M - 1.0)) \
+			.filter(func(p: Vector3) -> bool: return p != Vector3.INF and p.distance_to(ball) > PackPressure.HOLD_M)
+	_t.eq("one that waits far out has no place past holding distance", beyond.size(), 0)
+	WaitingPlaces.forget()
 
 	places = bodies.map(func(b: Body) -> Vector3: return _ask(b, ball))
 	var moved := Vector3(20.0, 1.0, 5.0)
