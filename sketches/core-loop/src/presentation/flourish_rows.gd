@@ -27,7 +27,8 @@ const ROWS := {
 		"full": [
 			{"kind": "panels", "at": 0.3, "for": 5.3,
 				"texts": ["The cage. Opened from inside.", ["They measured the bars. Twice.", "Visor up. Tiny proud eyes."],
-					["Moss packed spare lenses.", "Moss packed a spare visor.", "Moss had a feeling."]]},
+					["Moss packed spare lenses.", "Moss packed a spare visor.", "Moss had a feeling."]],
+				"rammed": "The cage. Opened from outside."},
 		],
 		"short": [
 			{"kind": "stamp", "at": 0.2, "for": 1.4, "text": "BACK ON SHIFT", "colour": "ARC"},
@@ -207,7 +208,8 @@ const ROWS := {
 		"full": [
 			{"kind": "panels", "at": 0.3, "for": 5.3,
 				"texts": ["The cage. Lock picked before the latch cooled.", ["Key ring accounted for. Circuit back online.", "Tally checked the wire log. Three lines short."],
-					["Moss packed fresh jumper clips.", "Moss packed an honest ledger.", "Moss kept the switchboard warm."]]},
+					["Moss packed fresh jumper clips.", "Moss packed an honest ledger.", "Moss kept the switchboard warm."]],
+				"rammed": "The cage. Lock broken before the latch cooled."},
 		],
 		"short": [
 			{"kind": "stamp", "at": 0.2, "for": 1.4, "text": "BACK ON SHIFT", "colour": "ARC"},
@@ -274,7 +276,8 @@ static func pick(value, run_seed: int, salt: String):
 	return options[absi(hash([run_seed, salt])) % options.size()]
 
 
-static func resolve(id: String, short: bool, run_seed: int) -> Array:
+# `way` names how the story went, as its cage tells it: a piece with a line of that name leads with it.
+static func resolve(id: String, short: bool, run_seed: int, way := "") -> Array:
 	var out: Array = []
 	var list := pieces(id, short)
 	for i in list.size():
@@ -286,6 +289,8 @@ static func resolve(id: String, short: bool, run_seed: int) -> Array:
 			var texts: Array = []
 			for j in piece.texts.size():
 				texts.append(String(pick(piece.texts[j], run_seed, "%s:%d" % [salt, j])))
+			if way != "" and piece.has(way):
+				texts[0] = String(piece[way])
 			piece.texts = texts
 		out.append(piece)
 	return out
@@ -297,7 +302,7 @@ static func lines(id: String) -> Array:
 		for piece in row(id).get(form, []):
 			for field in piece.get("card", []):
 				out.append(field)
-			for key in ["text", "texts"]:
+			for key in ["text", "texts", "rammed"]:
 				if not piece.has(key):
 					continue
 				var values: Array = piece[key] if piece[key] is Array else [piece[key]]

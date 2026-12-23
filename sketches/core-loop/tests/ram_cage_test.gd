@@ -6,9 +6,11 @@ const RescueSites := preload("res://src/world/rescue_site.gd")
 
 # A hit opens what E opens. On the launch table, at 60, 90 and 120 Hz, a ball set coasting at the
 # Dam's cage:
-#   touch    under the hit speed it stays locked, sways, and the ball comes back off the bars;
+#   touch    under the hit speed it stays locked, sways, rattles its door and the ball comes back;
 #   hit      it opens in the frame of the contact, the rescue fires once, and the ball keeps
 #            its speed: what it loses across the cage is what it loses over open ground.
+# The Dam's cage gives no sign until the launcher's machine is gone: hit open or opened with E
+# before that, the runner is counted once and nothing calls for the empty cage afterwards.
 # Then once: the Dam's broken cage is still broken when the stage is built again, a cage E
 # opened bursts to a later hit without a second rescue, and the hanging cage in the Islands
 # opens in the air and keeps its frame on the rope.
@@ -68,6 +70,9 @@ func _roll(cage, speed: float, run: float) -> Dictionary:
 	var least_away := INF
 	var back := false
 	var swayed := 0.0
+	var gate := cage.find_child("CageGate", true, false) as Node3D
+	var shut := gate.transform
+	var rattled := 0.0
 	var ticks := int(Engine.physics_ticks_per_second * (run / speed + 0.8))
 	for tick in ticks:
 		await physics_frame
@@ -77,10 +82,13 @@ func _roll(cage, speed: float, run: float) -> Dictionary:
 		back = back or away > least_away + 0.15
 		var shell := cage.find_child("Shell", true, false) as Node3D
 		swayed = maxf(swayed, shell.transform.basis.y.angle_to(Vector3.UP))
+		if is_instance_valid(gate):
+			rattled = maxf(rattled, gate.transform.basis.x.angle_to(shut.basis.x))
 		speeds.append(_planar())
 		if contact < 0 and away <= 2.8:
 			contact = tick
-	return {"speeds": speeds, "contact": contact, "least_away": least_away, "back": back, "swayed": swayed}
+	return {"speeds": speeds, "contact": contact, "least_away": least_away, "back": back, "swayed": swayed,
+		"rattled": rattled, "gate": gate, "shut": shut}
 
 
 func _run() -> void:
@@ -118,12 +126,18 @@ func _run() -> void:
 		var touch := await _roll(cage, TOUCH_MPS, 6.0)
 		_t.check("a touch at %d Hz leaves the cage locked" % rate, not cage.spent and _rescued.is_empty(), "spent %s" % cage.spent)
 		_t.check("a touch at %d Hz sways it" % rate, touch.swayed > 0.01, "%.3f rad" % touch.swayed)
+		await _frames(int(RescueSites.SWAY_SECONDS * rate))
+		var shut: bool = touch.gate.transform.is_equal_approx(touch.shut)
+		_t.check("a touch at %d Hz rattles the door, which then shuts" % rate, touch.rattled > 0.03 and shut,
+			"%.3f rad, shut %s" % [touch.rattled, shut])
 		_t.check("a touch at %d Hz comes back off the bars" % rate, touch.back and touch.least_away > 2.3, "nearest %.2f m" % touch.least_away)
 
 		var hit := await _roll(cage, HIT_MPS, 14.0)
 		_t.check("a hit at %d Hz opens the cage" % rate, cage.spent and cage.find_child("Wreck", true, false) != null, "spent %s" % cage.spent)
 		_t.eq("a hit at %d Hz frees the runner once" % rate, _rescued, ["rivet"])
 		await _frames(rate)
+		if rate == RATES[0]:
+			_t.check("the card says the cage was opened from outside", _card_words().contains("Opened from outside."), _card_words())
 		_t.check("a hit at %d Hz brings every piece down" % rate, _highest(cage) < DOWN_M, "highest %.2f m" % _highest(cage))
 		var c: int = hit.contact
 		if c < 0:
@@ -138,6 +152,8 @@ func _run() -> void:
 
 	Engine.physics_ticks_per_second = 90
 	await _after()
+	await _before_the_machine(true)
+	await _before_the_machine(false)
 	_game.free()
 	quit(_t.verdict())
 
@@ -164,6 +180,54 @@ func _highest(cage) -> float:
 	return highest
 
 
+# The launcher's machine, while it still hangs.
+func _guard() -> Node3D:
+	for work in _game.world.get_children():
+		if work.has_method("guard") and work.guard() != null and work.guard().hanging():
+			return work.guard().body()
+	return null
+
+
+func _before_the_machine(by_hit: bool) -> void:
+	var how := "a hit" if by_hit else "E"
+	var cage = await _fresh()
+	_rescued.clear()
+	var ended: Array = []
+	var hear := func(holder: String, _how: String, _at: Vector3): ended.append(holder)
+	_game.events.hung_machine_ended.connect(hear)
+	var listed := func() -> bool:
+		return _game.world.rescue.waiting().any(func(entry): return entry["quest"] == "rivet")
+	if by_hit:
+		await _roll(cage, HIT_MPS, 14.0)
+	else:
+		_game.player.reset_to(cage.reach_point(), Vector3.ZERO)
+		print("  before the machine is gone the cage is listed for a marker: %s" % listed.call())
+		cage.fire()
+		await _frames(int((RescueSites.BREAK_SECONDS + 0.5) * Engine.physics_ticks_per_second))
+	var guard := _guard()
+	_t.check("%s opens the cage while the launcher's machine still hangs" % how,
+		cage.spent and guard != null and ended.is_empty(), "spent %s, machine %s, ended %s" % [cage.spent, guard, ended])
+	if guard != null:
+		guard.take_damage(100000.0)
+	await _frames(Engine.physics_ticks_per_second)
+	_t.eq("%s: the machine then goes" % how, ended, ["headrace_pigs"])
+	_game.player.reset_to(cage.reach_point(), Vector3.ZERO)
+	await _frames(Engine.physics_ticks_per_second)
+	_t.eq("%s: the runner is counted once" % how, _rescued, ["rivet"])
+	_t.check("%s: no marker for the empty cage" % how, not listed.call())
+	_t.check("%s: nothing to press and no prompt beside it" % how,
+		_game.world.interact.target != cage and cage.prompt.is_empty())
+	_game.events.hung_machine_ended.disconnect(hear)
+
+
+func _card_words() -> String:
+	var words: PackedStringArray = []
+	for node in _game.presentation.flourish.live_nodes():
+		for label: Label in node.find_children("*", "Label", true, false):
+			words.append(label.text)
+	return " | ".join(words)
+
+
 # The paths a single hit does not reach.
 func _after() -> void:
 	_game.flow.enter_stage(1, Vector3.ZERO, false)
@@ -177,6 +241,7 @@ func _after() -> void:
 	cage.fire()
 	await _frames(int((RescueSites.BREAK_SECONDS + 0.5) * Engine.physics_ticks_per_second))
 	_t.check("E still opens the cage", cage.spent and cage.find_child("Wreck", true, false) == null)
+	_t.eq("and its story stays the one told from inside", cage.story_way(), "")
 	await _roll(cage, HIT_MPS, 14.0)
 	_t.check("a hit bursts a cage E opened", cage.find_child("Wreck", true, false) != null)
 	# Its frame, seat and four swung walls, each bar and rail a piece of its own.
@@ -206,5 +271,6 @@ func _after() -> void:
 	var frame := cage.find_child("CageFrame", true, false) as MeshInstance3D
 	_t.check("its frame stays on the rope", frame != null and frame.is_visible_in_tree())
 	var pilot := cage.find_child("RescuedPilot", true, false) as Node3D
+	_t.check("the card says the lock was broken", _card_words().contains("Lock broken before the latch cooled."), _card_words())
 	_t.check("the bookkeeper lands by the ring", pilot != null and pilot.global_position.distance_to(cage.global_position) < 4.0,
 		"%.1f m" % (pilot.global_position.distance_to(cage.global_position) if pilot != null else -1.0))

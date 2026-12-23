@@ -193,7 +193,9 @@ func _start(row_id: String, seed_value: int, anchors: Dictionary, form: String) 
 	for entry in _live.duplicate():
 		_drop(entry)
 	_clear_lines()
-	_pieces = Rows.resolve(row_id, short, run_seed)
+	var cage = anchors.get("cage")
+	var way: String = cage.story_way() if is_instance_valid(cage) and cage.has_method("story_way") else ""
+	_pieces = Rows.resolve(row_id, short, run_seed, way)
 	_started.clear()
 	_started.resize(_pieces.size())
 	_started.fill(false)

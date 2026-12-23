@@ -64,7 +64,9 @@ func _run() -> void:
 	t.check("folded gate rests beside the cage floor", gate_low.y >= -0.05 and gate_high.y <= 0.3,
 		"gate Y %.2f..%.2f" % [gate_low.y, gate_high.y])
 	t.check("freed signal keeps a completion glow", cage._signal.emission == Palette.ARC and cage._signal.emission_energy_multiplier >= 0.7 and cage._signal.emission_energy_multiplier <= 1.2)
-	t.check("presentation adds no colliders", cage.find_children("*", "CollisionObject3D", true, false).is_empty())
+	var bodies: Array = cage.find_children("*", "CollisionObject3D", true, false)
+	t.check("presentation adds no collider beyond the cage's bars", bodies.size() == 1 and bodies[0].name == &"CageBars",
+		str(bodies.map(func(body): return body.name)))
 	t.eq("rescue radius unchanged", Site.RING_RADIUS, 4.0)
 	t.eq("rescue hold unchanged", Site.BREAK_SECONDS, 2.0)
 	Site.model_path = "res://assets/models/world_one/does_not_exist.glb"

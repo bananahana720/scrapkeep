@@ -42,6 +42,10 @@ class Keeper extends RefCounted:
 	func complete(_quest: String) -> void:
 		freed = true
 
+	# Never hit open here.
+	func wreck_of(_quest: String) -> Variant:
+		return null
+
 
 class FieldBuild extends RefCounted:
 	var scrap := Scrap.new()

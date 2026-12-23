@@ -49,6 +49,11 @@ const SWAY_HZ := 3.0
 const SWAY_DIES := 3.2
 const SWAY_SECONDS := 1.4
 const LOOK_SECONDS := 1.6
+# A touch knocks the door against its lock: how far it gives, how high it jumps, how fast.
+const RATTLE_RAD := 0.13
+const RATTLE_HOP_M := 0.09
+const RATTLE_HZ := 8.0
+const RATTLE_DIES := 4.0
 # What a hit does: the door and whatever stands in the ball's path leave ahead of it.
 const DOOR_PACE := 1.25
 const DOOR_LEAST_MPS := 11.0
@@ -78,6 +83,8 @@ class Cage extends "res://src/world/device.gd":
 	var _bars: Node3D
 	var _freed_wall: Node3D
 	var _model_gate: MeshInstance3D
+	var _gate_rest := Transform3D.IDENTITY
+	var _gate_hinge := Transform3D.IDENTITY
 	var _open_walls: Node3D
 	var _latch: Node3D
 	var _pilot: Node3D
@@ -161,12 +168,12 @@ class Cage extends "res://src/world/device.gd":
 		body.add_child(_solid)
 		add_child(body)
 
-	# Everything that sways with the cage hangs under one node. A hung cage's seal stays on the deck.
+	# What sways with the cage hangs under one node. Its seal and scarf stay on the cage itself.
 	func _gather_shell(ring_node: Node) -> void:
 		_shell = Node3D.new()
 		_shell.name = "Shell"
 		for child in get_children():
-			if child != ring_node and child != _prompt_anchor and not (child == _seal and spec.has("hang")):
+			if child not in [ring_node, _prompt_anchor, _seal, _scarf]:
 				remove_child(child)
 				_shell.add_child(child)
 		add_child(_shell)
@@ -325,6 +332,9 @@ class Cage extends "res://src/world/device.gd":
 			if part.name == "CageGate":
 				_bars.add_child(view)
 				_model_gate = view
+				_gate_rest = view.transform
+				var door := view.transform * view.mesh.get_aabb()
+				_gate_hinge.origin = Vector3(door.position.x, 0.0, door.get_center().z)
 			elif part.name == "CageLatch":
 				_bars.add_child(view)
 			else:
@@ -509,7 +519,7 @@ class Cage extends "res://src/world/device.gd":
 		else:
 			_ring(blow)
 
-	# A touch: the bars ring, the cage sways and the prisoner looks up.
+	# A touch: the bars ring, the cage sways, the door rattles in its lock and the prisoner looks up.
 	func _ring(blow: Dictionary) -> void:
 		var along := _flat_local(-(blow["face"] as Vector3))
 		_sway_axis = Vector3.UP.cross(along).normalized()
@@ -662,11 +672,25 @@ class Cage extends "res://src/world/device.gd":
 				_swayed = -1.0
 				lean = 0.0
 			_shell.transform = Transform3D(Basis(_sway_axis, lean), Vector3.ZERO)
+			_rattle()
 		if _looking > 0.0:
 			_looking -= delta
 			if _looking <= 0.0 and not spent:
 				_pose = ""
 				_visual_state()
+
+	func _rattle() -> void:
+		if _model_gate == null:
+			return
+		var knock := 0.0
+		if _swayed >= 0.0:
+			knock = _sway / SWAY_RAD * exp(-RATTLE_DIES * _swayed) * absf(sin(PI * RATTLE_HZ * _swayed)) * EnemyMotion.motion_scale
+		var give := Transform3D(Basis(Vector3.UP, -RATTLE_RAD * knock), Vector3.UP * RATTLE_HOP_M * knock)
+		_model_gate.transform = _gate_hinge * give * _gate_hinge.affine_inverse() * _gate_rest
+
+	# How the story of this cage went, for the card told about it.
+	func story_way() -> String:
+		return "" if _wreck == null else "rammed"
 
 	func _sound(sound: String, at: Vector3, db: float, pitch: float) -> void:
 		if ctx.get("root") != null and ctx.root.get("presentation") != null:
