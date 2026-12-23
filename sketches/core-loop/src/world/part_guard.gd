@@ -21,6 +21,9 @@ const POST_RETURN := 9.0
 const DROP_M := 3.0
 # Upright on the shoulders, so its outline stands clear of the body from both sides.
 const WORN_AT := Vector3(0.0, 1.9, -0.5)
+# Upright and facing ahead. The guard turns to the ball even asleep, so whoever comes sees the counterpart of the
+# hole on the ball and not its mirror image.
+const WORN_FACE := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)
 const WORN_SIZE := 3.2
 # Beyond TRUE_M the part is drawn larger the farther it is, so that its outline can be told from the far
 # end of a straight. The hook reaches nowhere near that far.
@@ -28,6 +31,7 @@ const TRUE_M := 60.0
 const FAR_SIZE := 2.2
 const FAR_RISE := 0.5
 const LOOSE_SIZE := 1.8
+const SHRINK := 8.0
 const BEHIND := -0.25
 const NEAR_M := 60.0
 const PASSED_M := 90.0
@@ -50,13 +54,13 @@ var _post := Vector3.ZERO
 var _draw := false
 var _view: MeshInstance3D
 var _loop: PairLoop
-var _from := Vector3.ZERO
+var _from := Transform3D.IDENTITY
 var _fall_speed := 0.0
 var _flown := 0.0
 var _came_near := false
 var _passed := false
 var _charging := false
-var _last_at := Vector3.ZERO
+var _last := Transform3D.IDENTITY
 
 
 static func rows_in(park: Dictionary) -> Array:
@@ -88,10 +92,10 @@ func _physics_process(delta: float) -> void:
 				_come_off()
 			else:
 				_wear_at(ball)
-				_last_at = _view.global_position
+				_last = _view.global_transform
 				_show_its_trick()
 				if _loop != null:
-					_loop.follow(delta, ball.distance_to(guard.global_position), _ctx.player.state.velocity, _ctx.flow.big_fight_on(), _half_in_view)
+					_loop.follow(delta, ball.distance_to(guard.global_position), _ctx.player.state.velocity, _fighting(), _half_in_view)
 		FALLEN:
 			_fall(delta)
 			if ball.distance_to(_view.global_position) < REACH_M:
@@ -99,7 +103,7 @@ func _physics_process(delta: float) -> void:
 		FLYING:
 			_flown += delta
 			var t := minf(_flown / FLY_S, 1.0)
-			_view.global_position = _from.lerp(_ctx.build.arrival_point(part_id), t * t) + Vector3.UP * sin(t * PI) * FLY_RISE
+			_view.global_transform = _from.interpolate_with(_ctx.build.arrival_pose(part_id), t * t).translated(Vector3.UP * sin(t * PI) * FLY_RISE)
 			if t >= 1.0:
 				_take()
 	_note_passing(ball)
@@ -135,7 +139,7 @@ func _dress() -> void:
 	_wear_at(_ctx.player.shown_position())
 	_view.add_to_group(Augments.WORN_GROUP)
 	guard.set_meta(Augments.WORN, [_view])
-	_last_at = _view.global_position
+	_last = _view.global_transform
 	_loop = null
 	if _draw and Hunts.pair_of(part_id) != "":
 		_loop = PairLoop.new()
@@ -143,18 +147,22 @@ func _dress() -> void:
 		_loop.trace(Hunts.outline(Hunts.pair_of(part_id)), Hunts.side_of(part_id))
 
 
+func _fighting() -> bool:
+	return _ctx.flow.big_fight_on() or _ctx.screen_busy.fighting()
+
+
 # The half the ball has a hole for, on the screen and with no rock in between.
 func _half_in_view() -> bool:
 	var eye := get_viewport().get_camera_3d()
-	if Hunts.missing(Hunts.pair_of(part_id), _ctx.run.parts) != part_id or eye == null or not eye.is_position_in_frustum(_last_at):
+	if Hunts.missing(Hunts.pair_of(part_id), _ctx.run.parts) != part_id or eye == null or not eye.is_position_in_frustum(_last.origin):
 		return false
-	var ray := PhysicsRayQueryParameters3D.create(eye.global_position, _last_at, Hitscan.WORLD)
+	var ray := PhysicsRayQueryParameters3D.create(eye.global_position, _last.origin, Hitscan.WORLD)
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
 func _wear_at(ball: Vector3) -> void:
 	var larger := clampf(ball.distance_to(guard.global_position) / TRUE_M, 1.0, FAR_SIZE)
-	_view.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * WORN_SIZE * larger, WORN_AT + Vector3.UP * FAR_RISE * (larger - 1.0))
+	_view.transform = Transform3D(WORN_FACE * WORN_SIZE * larger, WORN_AT + Vector3.UP * FAR_RISE * (larger - 1.0))
 
 
 func _part_to_wear() -> String:
@@ -212,20 +220,21 @@ func _come_off() -> void:
 		guard.remove_meta(Augments.WORN)
 		guard.stand_out(false)
 	_view.visible = _draw
-	_view.global_transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * LOOSE_SIZE, _last_at)
+	_view.global_transform = _last
 
 
 func _fall(delta: float) -> void:
 	var at := _view.global_position
 	_fall_speed += FALL * delta
 	at.y = maxf(at.y - _fall_speed * delta, _ctx.terrain.drop_point(at.x, at.z, 1.0).y)
-	_view.global_position = at
+	var size := move_toward(_view.scale.x, LOOSE_SIZE, SHRINK * delta)
+	_view.global_transform = Transform3D(_view.global_basis.orthonormalized() * size, at)
 
 
 func _fly() -> void:
 	state = FLYING
 	_flown = 0.0
-	_from = _view.global_position
+	_from = _view.global_transform
 
 
 func _take() -> void:

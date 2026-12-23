@@ -64,11 +64,15 @@ static func loose_edge(outline: String, side: int) -> ArrayMesh:
 
 
 static func _centred(outline: String, side: int) -> PackedVector2Array:
+	return Transform2D(0.0, -middle(outline, side)) * polygon(outline, side)
+
+
+static func middle(outline: String, side: int) -> Vector2:
 	var points := polygon(outline, side)
 	var box := Rect2(points[0], Vector2.ZERO)
 	for p in points:
 		box = box.expand(p)
-	return Transform2D(0.0, -box.get_center()) * points
+	return box.get_center()
 
 
 # The dark floor of a hole, in the exact outline of the half that is missing.
@@ -105,7 +109,7 @@ static func open_line(outline: String, side: int) -> ArrayMesh:
 	var key := "open:%s:%d" % [outline, side]
 	if _meshes.has(key):
 		return _meshes[key]
-	var to_middle := _centred(outline, side)[0] - polygon(outline, side)[0]
+	var to_middle := -middle(outline, side)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for part in 2:

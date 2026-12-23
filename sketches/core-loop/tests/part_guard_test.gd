@@ -11,6 +11,9 @@ extends SceneTree
 # (e) the seat shows a hole in the missing outline, locks when it fills, says so once, and is right after a jump in state;
 #     and it stays level at the back while the ball's level part turns, or takes the model's own place;
 # (f) the block's arm fits through the ring's mouth, and once the ring has turned it no longer comes out.
+# (g) from in front of the guard the worn half is the counterpart of the hole on the ball, not its mirror image; torn off
+#     it turns and shrinks in small steps and ends where the seat's own half begins;
+# (h) the line over it comes for a hole only, and never in a fight, a big one or an ordinary one.
 
 const PartGuard := preload("res://src/world/part_guard.gd")
 const PairSeat := preload("res://src/build/pair_seat.gd")
@@ -121,9 +124,10 @@ class FakeSpawner:
 
 class FakeBuild:
 	var shown: Array = []
+	var seat: PairSeat
 
-	func arrival_point(_part_id: String) -> Vector3:
-		return Vector3.ZERO
+	func arrival_pose(part_id: String) -> Transform3D:
+		return seat.arrival_pose(part_id) if seat != null else Transform3D.IDENTITY
 
 	func show_trick(pair_id: String, _at: Vector3) -> void:
 		shown.append(pair_id)
@@ -140,12 +144,22 @@ class FakeGiven:
 
 
 class FakeFlow:
+	var big := false
+
 	func big_fight_on() -> bool:
-		return false
+		return big
+
+
+class FakeBusy:
+	var fight := false
+
+	func fighting() -> bool:
+		return fight
 
 
 class FakeCtx:
 	var flow := FakeFlow.new()
+	var screen_busy := FakeBusy.new()
 	var given := FakeGiven.new()
 	var terrain := FakeGround.new()
 	var events := FakeEvents.new()
@@ -169,6 +183,8 @@ func _initialize() -> void:
 	_passed()
 	_trick()
 	_seat()
+	_turns_in()
+	_line()
 	_fits()
 	quit(t.verdict())
 
@@ -404,3 +420,72 @@ func _fits() -> void:
 		t.eq("(f) %s: they go together without touching" % pair_id, Geometry2D.intersect_polygons(ring, key).size(), 0)
 		var turned := Transform2D(PI * 0.5, Vector2.ZERO) * ring
 		t.check("(f) %s: a quarter turn holds them" % pair_id, Geometry2D.intersect_polygons(turned, key).size() > 0)
+
+
+func _turns_in() -> void:
+	for held: String in [_first, _second]:
+		for hz: int in HZ:
+			var label := "(g) %d Hz, %s held: " % [hz, held]
+			var ball := Node3D.new()
+			root.add_child(ball)
+			ball.position = Vector3(0, 1, -30)
+			var seat := PairSeat.new()
+			ball.add_child(seat)
+			seat.show_parts([held])
+			var made := _stand([held])
+			made[1].build.seat = seat
+			_roll(made, 40.0, 24.0, hz)
+			var post: PartGuard = made[0]
+			var view: MeshInstance3D = made[1].spawner.made[0].get_meta(Augments.WORN)[0]
+			var worn := view.global_transform
+			t.check(label + "its right and its top are those of whoever stands in front", worn.basis.x.normalized().is_equal_approx(Vector3.RIGHT)
+				and worn.basis.z.normalized().is_equal_approx(Vector3.DOWN), str(worn.basis))
+			var side := Hunts.side_of(post.part_id)
+			var pose := seat.arrival_pose(post.part_id)
+			made[1].events.harpoon_bit.emit(view, Vector3.ZERO)
+			var steps := [worn, view.global_transform]
+			while post.state == PartGuard.FLYING:
+				post._physics_process(1.0 / hz)
+				steps.append(view.global_transform)
+			var turn := 0.0
+			var shrink := 0.0
+			for i in range(1, steps.size()):
+				turn = maxf(turn, steps[i - 1].basis.get_rotation_quaternion().angle_to(steps[i].basis.get_rotation_quaternion()))
+				shrink = maxf(shrink, absf(steps[i - 1].basis.x.length() - steps[i].basis.x.length()))
+			t.check(label + "it turns and shrinks without a jump", turn < 14.0 / hz and shrink < 10.0 / hz, "%.3f rad, %.3f" % [turn, shrink])
+			t.check(label + "it ends at the hole", steps[-1].is_equal_approx(pose), str([steps[-1], pose]))
+			t.check(label + "the seat takes it in", seat.take_in(post.part_id, [_first, _second]))
+			var middle := PairShapes.middle(Hunts.outline(PAIR), side)
+			var half: Node3D = seat.get_children().filter(func(part): return part.mesh == PairShapes.half(Hunts.outline(PAIR), side))[0]
+			var own: Transform3D = half.global_transform * Transform3D(Basis.IDENTITY, Vector3(middle.x, 0.0, middle.y))
+			t.check(label + "the seat's half begins there", own.is_equal_approx(pose), str([own, pose]))
+			_drop(made)
+			ball.free()
+
+
+func _line() -> void:
+	var eye := Camera3D.new()
+	eye.far = 1000.0
+	# No frame is drawn here: an interpolated camera would still stand at the origin.
+	eye.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	root.add_child(eye)
+	eye.look_at_from_position(Vector3(0, 8, -120), Vector3(0, 5, 0))
+	eye.make_current()
+	for case: Array in [["open sight", [_first], "", 3], ["an ordinary part", [_first, _second], "", 0], ["a big fight", [_first], "big", 0], ["an ordinary fight", [_first], "fight", 0]]:
+		var made := _stand(case[1])
+		made[1].player.at = Vector3(0, 1, -110)
+		made[1].player.state.velocity = Vector3(0, 0, 14)
+		if case[2] == "big":
+			made[1].flow.big = true
+		elif case[2] == "fight":
+			made[1].screen_busy.fight = true
+		var starts := 0
+		var was := false
+		for i in 30 * HZ[0]:
+			made[0]._physics_process(1.0 / HZ[0])
+			var now := not get_nodes_in_group(&"pair_loop_showing").is_empty()
+			starts += int(now and not was)
+			was = now
+		t.eq("(h) %s: how often the line comes" % case[0], starts, case[3])
+		_drop(made)
+	eye.free()

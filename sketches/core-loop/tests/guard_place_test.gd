@@ -16,7 +16,8 @@ const T := preload("res://tests/support/t.gd")
 # (c) from the edge of the guard's fight to the nearest hanging part is at least CLEAR_M: whoever fights the
 #     guard rams no part by accident, and a ball at the rack leaves the guard asleep.
 # (d) from FAR_M away and in a crowd the guard sleeps at its post and is still drawn with its part, not as the
-#     crowd's stand-in, which wears nothing;
+#     crowd's stand-in, which wears nothing; asleep it still turns to the ball, so from the rack and from FAR_M beyond
+#     the post the part's right is the player's right, as on the ball: never a mirror image;
 # (e) a ball that stops BEFORE_M short of the post on the way from the rack wakes it; whoever aims at the part has the
 #     real hook on it for HOOK_S, while the guard lives and keeps the part.
 # Planted: a post CLEAR_M nearer than allowed is refused; a guard that no longer stands out is swapped.
@@ -115,6 +116,8 @@ func _post(row: Dictionary, park) -> void:
 		await _ticks(roundi(BUY_S * Engine.physics_ticks_per_second / rack[0].hooks.size()))
 		_t.check(id + " sleeps while somebody buys " + String(hook.row["kind"]), not guard.guard.bounty_woken)
 
+	_t.check(id + " shows the part the right way round to a ball at the rack", _right_way_round(guard))
+
 	# Far away, with a crowd round the post.
 	var away := toward * FAR_M
 	var crowd := _crowd(at - away * 0.1)
@@ -122,6 +125,7 @@ func _post(row: Dictionary, park) -> void:
 	await _ticks(180)
 	var model: Node3D = guard.guard.crowd_model_root()
 	_t.check(id + " is drawn with its part from far away", guard.part_id != "" and model.is_visible_in_tree() and not guard.guard.is_proxy_rendered())
+	_t.check(id + " shows the part the right way round to a ball far beyond it", _right_way_round(guard))
 	var left := Vector2(guard.guard.global_position.x, guard.guard.global_position.z).distance_to(at)
 	_t.check(id + " sleeps at its post in a crowd", left < 1.0 and not guard.guard.bounty_woken, "%.1f m from it" % left)
 	for machine in crowd:
@@ -147,6 +151,12 @@ func _post(row: Dictionary, park) -> void:
 	_game.player.reset_to(_ground(at + away) + Vector3.UP * 1.05)
 	await _ticks(90)
 	_t.check("planted: a machine that does not stand out is swapped", not model.is_visible_in_tree())
+
+
+func _right_way_round(guard) -> bool:
+	var part: Node3D = guard.guard.crowd_model_root().get_node("WornPart")
+	var to_part: Vector3 = part.global_position - _game.player.shown_position()
+	return part.global_basis.x.normalized().dot(to_part.cross(Vector3.UP).normalized()) > 0.8
 
 
 func _crowd(at: Vector2) -> Array:

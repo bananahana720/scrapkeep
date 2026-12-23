@@ -140,6 +140,12 @@ func take_in(part_id: String, parts: Array) -> bool:
 	return true
 
 
+# Where a loose view of this half stands just as take_in() begins.
+func arrival_pose(part_id: String) -> Transform3D:
+	var middle := PairShapes.middle(Hunts.outline(Hunts.pair_of(part_id)), Hunts.side_of(part_id))
+	return global_transform * Transform3D(Basis.IDENTITY, Vector3(middle.x, DROP_FROM, middle.y))
+
+
 # Burning steadily: the next hit is the big one.
 func charge(on: bool) -> void:
 	if _halves.size() < 2:

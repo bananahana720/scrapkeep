@@ -3,7 +3,7 @@ extends MeshInstance3D
 # Drawn over a part that a guard wears, seen from afar: a thin line lights the part's outline, then runs round
 # the half it belongs to as an open, broken line. Only the lock on the ball ever closes that one.
 # It comes at most LOOPS times for one sighting and not again until the guard was out of view for FORGET_S.
-# It never starts while the ball is in a turn, and only one shows at a time. With reduced motion it stands still,
+# It never starts while the ball is in a turn, nor in a fight, and only one shows at a time. With reduced motion it stands still,
 # once, for as long as the loops would have taken.
 
 const PairShapes := preload("res://src/build/pair_shapes.gd")
