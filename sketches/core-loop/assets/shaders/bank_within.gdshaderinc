@@ -3,8 +3,10 @@
 // Everywhere else the player looks over the bank. Nothing is looked up while the lens is free: cliff_bank.z is 0.
 // Lens XZ, distance down to the pod's contact plane, and cut strength.
 global uniform vec4 cliff_cut;
-// The lens's height, the height just over the ground there, and how far all this holds.
+// The lens's height, the height just over the ground there, and how far all this holds. Deep in a wall the second one is
+// lower than the first: from the top of a wall one looks over everything, so there the place to look from is the ball.
 global uniform vec3 cliff_bank;
+global uniform vec4 horde_sight_ball;
 // The height of the ground every 2 m, the first one 800 m north-west of the middle.
 global uniform sampler2D cliff_heights : filter_linear, repeat_disable, hint_default_black;
 uniform sampler2D bank_strata : source_color, repeat_enable, filter_linear_mipmap;
@@ -33,10 +35,11 @@ float bank_within(vec3 way) {
 	if (within <= 0.0) {
 		return 0.0;
 	}
+	vec3 from = cliff_bank.y < cliff_bank.x ? horde_sight_ball.xyz : vec3(cliff_cut.x, cliff_bank.y, cliff_cut.z);
 	float top = TOP_EDGE_M;
 	float far = TOP_FIRST_M;
 	for (int i = 0; i < TOP_STEPS && top > 0.0; i++) {
-		top = min(top, over_ground(vec3(cliff_cut.x, cliff_bank.y, cliff_cut.z) + way * far));
+		top = min(top, over_ground(from + way * far));
 		far = far * TOP_GROWS + TOP_ADDS_M;
 	}
 	return within * smoothstep(0.0, WITHIN_EDGE_M, -over) * (1.0 - smoothstep(0.0, TOP_EDGE_M, top));

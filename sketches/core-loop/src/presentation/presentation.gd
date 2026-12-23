@@ -352,7 +352,8 @@ func _cut_rock(eye: Vector3, ball: Vector3, depth: float) -> void:
 		_cliff_cut = Vector4(eye.x, maxf(eye.y - ball.y + Tuning.RADIUS, 0.5), eye.z, smoothstep(-0.3, -0.05, depth))
 
 
-# The lens's height, the height just over the ground there, and how far what lies behind its bank is stone.
+# The lens's height, the height just over the ground there (deep in a wall any lower one), and how far what lies behind its
+# bank is stone.
 func _bank_ahead() -> Vector3:
 	var stone: float = ctx.camera.stone_behind()
 	var park = ctx.terrain.park_ground(ctx.terrain.stage) if stone > 0.0 else null
@@ -362,7 +363,8 @@ func _bank_ahead() -> Vector3:
 		_cliff_ground = park.heights_picture
 		RenderingServer.global_shader_parameter_set(&"cliff_heights", _cliff_ground)
 	var eye: Vector3 = ctx.camera.cam.global_position
-	return Vector3(eye.y, maxf(eye.y, ctx.terrain.floor_height(eye.x, eye.z) + ctx.camera.CAM_FLOOR_CLEARANCE), stone)
+	var ground: float = ctx.terrain.floor_height(eye.x, eye.z)
+	return Vector3(eye.y, eye.y - 1.0 if ctx.camera.stands_in_wall() else maxf(eye.y, ground + ctx.camera.CAM_FLOOR_CLEARANCE), stone)
 
 
 func _exit_tree() -> void:

@@ -113,9 +113,10 @@ const DROP_LENS_M := 3.4
 const DROP_KEEPS_M := 0.4
 # So long the lens stays in the ground or over it once it has changed, while the ball is in the picture from there.
 const DROP_HOLDS_S := 0.5
-# What lies behind a bank is stone within this time. A lens deeper than this stands in a wall and not in a bank.
+# What lies behind a bank is stone within this time. A lens deeper than the first stands in a wall and not in a bank, until
+# it is less deep than the second, and neither for less than DROP_HOLDS_S.
 const STONE_S := 0.12
-const STONE_DEEP_M := 3.5
+const STONE_DEEP_M := Vector2(3.7, 3.3)
 # A built floor is at least so high over the ground.
 const SLAB_OVER_M := 0.1
 # A ball whose middle is higher over the ground than this flies, and its lens with it.
@@ -149,6 +150,8 @@ const RIB_LINGERS_S := 0.15
 const RIB_SPOTS: Array[Vector2] = [Vector2(-0.6, 0.55), Vector2(0.6, -0.1), Vector2(-0.3, 0.2), Vector2(0.6, 0.55), Vector2(-0.6, -0.1), Vector2(0.3, 0.2)]
 # So fast the lens goes through a rib that parts it from its next place.
 const RIB_PACE := 30.0
+# The most a sheer wall's face leans up, as the height of its normal.
+const SHEER := 0.3
 const SEAM_M := 0.1
 # Ground that asks for this much more lift than the picture allows stands before the ball.
 const COVERED_M := 0.3
@@ -271,6 +274,9 @@ var _lens_roofed := false
 var _opened := 0.0  # Degrees the picture is wider than it would be without the ground.
 var _lens_low := false  # Only a wall lets the lens this near the ground, and it keeps that right until it is clear.
 var _in_rock := false  # The lens stands in the rock of a wall, or is on its way out of it.
+var _in_wall := false  # It stands so deep in the ground that this is a wall and no bank.
+var _wall_age := INF  # Since that last changed.
+var _sheer := false  # The wall the lens was last kept before is nearly upright.
 var _walled := false  # A wall that does not count as ground stands behind the ball.
 var _tilt := 0.0  # How far up the last picture looked.
 var _passes := 0.0  # How far the ground before the lens is gone while the lens goes through it.
@@ -438,6 +444,9 @@ func forget_lens() -> void:
 	_lens_lags = false
 	_lens_roofed = false
 	_in_rock = false
+	_in_wall = false
+	_wall_age = INF
+	_sheer = false
 	_lens_low = false
 	_drop = false
 	_drop_age = INF
@@ -1031,7 +1040,11 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 	_rib = move_toward(_rib, 1.0 if _rib_rests > 0.0 else 0.0, RIB_RATE * _picture_step())
 	var open := _rib > 0.0 or _passes > 0.0
 	var deep := -_over(cam.global_position, floor_at)
-	var behind := (_drop or _stone > 0.0 and deep > -PROBE_RADIUS) and deep < STONE_DEEP_M
+	_wall_age += _picture_step()
+	if _wall_age >= DROP_HOLDS_S and _in_wall != (deep >= (STONE_DEEP_M.y if _in_wall else STONE_DEEP_M.x)):
+		_in_wall = not _in_wall
+		_wall_age = 0.0
+	var behind := (_in_rock if _in_wall else _drop) or _stone > 0.0 and deep > -PROBE_RADIUS
 	_stone = move_toward(_stone, 1.0 if behind else 0.0, _picture_step() / STONE_S)
 	if (_in_rock or _lens_low or open) and cut_rock.is_valid():
 		# Behind an open rib or open ground is nothing. The cut has to be whole in the first picture of it.
@@ -1056,6 +1069,11 @@ func wants_bank() -> bool:
 # stone there: 0 not at all, 1 fully. It stays until the lens is out of the ground, so nothing blinks.
 func stone_behind() -> float:
 	return _stone
+
+
+# Whether the lens stands so deep in the ground that this is a wall and no bank.
+func stands_in_wall() -> bool:
+	return _in_wall
 
 
 # At the end of a wall its last rib stands between the lens and the ball, and nothing the lens can do in time leads round
@@ -1108,8 +1126,13 @@ func _ball_shown(ball: Vector3) -> bool:
 	if not _land_eye.is_finite():
 		return false
 	var eye := ball + yaw_basis() * _land_eye
+	return _whole_from(eye, ball) and (_passes > 0.5 or _sees(eye, ball))
+
+
+# Whether the picture is high enough for the whole ball from there.
+func _whole_from(eye: Vector3, ball: Vector3) -> bool:
 	var local := cam.global_basis.inverse() * (ball - eye)
-	return absf(local.y) + ROOM_BALL_R < -local.z * tan(deg_to_rad(cam.fov) * 0.5) and (_passes > 0.5 or _sees(eye, ball))
+	return absf(local.y) + ROOM_BALL_R < -local.z * tan(deg_to_rad(cam.fov) * 0.5)
 
 
 func _sees(at: Vector3, ball: Vector3) -> bool:
@@ -1184,7 +1207,13 @@ func _follow_lens(ball: Vector3, floor_at: Callable, way: LensWay) -> void:
 		return
 	# A wall the ball rolls towards pushes the lens before it. The lens goes on to its place with the pace that leaves.
 	var stay := ball + frame * (last if last.is_finite() else goal)
+	var walled := _walled
+	# With a place before a sheer wall that wall pushes too, or the ball would take the lens along into the rock.
+	_walled = walled and not (way == LensWay.SIDE and _sheer)
 	var pushed := _out_of_ground(stay, ball, floor_at)
+	if walled and not _walled and not _whole_from(pushed, ball):
+		_walled = true
+		pushed = _out_of_ground(stay, ball, floor_at)
 	var spent := (pushed - stay) / _picture_step()
 	var on := spent.dot(pushed.direction_to(at))
 	var left := clampf(sqrt(maxf(on * on + PUSH_PACE * PUSH_PACE - spent.length_squared(), 0.0)) - on, 0.0, pace)
@@ -1647,6 +1676,7 @@ func stay_in_channel() -> void:
 # corner and the requested picture still fits the pod at the same bearing.
 # INF where no such picture exists: then the lens gives way over the ground.
 func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callable, buried: bool, previous: Vector3) -> Vector3:
+	_sheer = false
 	var space := get_world_3d().direct_space_state
 	var axes := cam.global_basis
 	# The sphere touches a grazing wall before the centre ray does.
@@ -1673,6 +1703,7 @@ func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callabl
 	var opposite := near - across * 4.5
 	var first := near if oblique == 0.0 else edge
 	var second := edge if oblique == 0.0 else near
+	_sheer = normal.y < SHEER
 	for point: Vector3 in [first, second, opposite, near + across * 2.25, near - across * 2.25,
 			ball + (high + across) * 4.6, ball + (high - across) * 4.6, ball + high * 4.6,
 			ball + (back + across) * 4.5, ball + (back - across) * 4.5]:

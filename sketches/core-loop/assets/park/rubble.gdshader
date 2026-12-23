@@ -1,16 +1,19 @@
 shader_type spatial;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/wall_carries.gdshaderinc"
 #include "res://assets/shaders/world_surface.gdshaderinc"
 
 varying vec3 v_world;
+varying flat float v_gone;
 
 void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_gone = float(wall_carries(MODEL_MATRIX[3].xyz));
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+	if (!IN_SHADOW_PASS && (v_gone > 0.5 || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) {
 		discard;
 	}
 	// The stones have the colour of the wall they fell from. Red marks the dust that settled on them.
