@@ -281,11 +281,36 @@ func _find_steps_back() -> void:
 	await process_frame
 	await process_frame
 	_t.check("a choice opens and the find is out of its way", shop.pick.is_open() and not banner.card_rect().has_area(), str(banner.card_rect()))
+	var before: Array = [banner.shown, banner.showing(), banner.queued()]
+	banner.last_audio_cue = ""
+	banner.show_discovery("Spring", "part", "Bounces", "Found", "find:later")
+	banner.show_next()
+	var press := InputEventKey.new()
+	press.physical_keycode = KEY_F9
+	press.pressed = true
+	root.push_input(press)
+	await process_frame
+	_t.check("what is found meanwhile makes no sound and no picture", banner.last_audio_cue == "" and not banner.card_rect().has_area(),
+		"cue '%s', %s" % [banner.last_audio_cue, banner.card_rect()])
+	_t.eq("it waits its turn, and a press takes nothing away", [banner.shown, banner.showing(), banner.queued()], [before[0], true, before[2] + 1])
 	shop.pick.later.emit()
 	await process_frame
 	await process_frame
 	_t.check("put off, the choice gives the find back", not shop.pick.is_open() and banner.card_rect().has_area(),
 		"open %s, showing %s, holder %s" % [shop.pick.is_open(), banner.showing(), busy.showing()])
+	banner.dismiss()
+	shop.open_pick()
+	await process_frame
+	await _until(func(): return busy.claim("find:second", busy.Rank.VICTORY), 1.0)
+	banner.last_audio_cue = ""
+	banner.show_discovery("Hinge", "part", "Swings", "Found", "find:second")
+	_t.check("with nothing up before, a find still waits for the choice", shop.pick.is_open() and not banner.showing() and banner.last_audio_cue == "" and banner.queued() == 1,
+		"open %s, showing %s, cue '%s'" % [shop.pick.is_open(), banner.showing(), banner.last_audio_cue])
+	shop.pick.later.emit()
+	busy.claim("find:second", busy.Rank.VICTORY)
+	await process_frame
+	await process_frame
+	_t.check("and comes up with its sound afterwards", banner.showing() and banner.last_audio_cue != "")
 	banner.dismiss()
 	shop.close_all()
 	shop.armed = false
