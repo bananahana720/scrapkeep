@@ -100,7 +100,7 @@ finish(p, parent=root)
 # short of the tower in the world, so a ball against the tower rests on the ground and is not
 # wedged there by the slope. "HeapSolid" is the smooth hit shape work_machines.gd makes a convex hull of.
 HEAP_Z = hz - 6.75
-HEAP = (4.4, 4.15, 5.0, 1.7)
+HEAP = (4.4, 4.15, 4.15, 1.7)
 ROUND = 0.35
 # The toe ring lies 0.2 under the floor, level with the cups parked below the belt.
 TOE = 1.085
