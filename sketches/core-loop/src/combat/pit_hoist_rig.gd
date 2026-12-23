@@ -1,13 +1,14 @@
 extends Node3D
 
 # The iron and timber of the Pit hoist: a ramp and an ore skip on each bearing, the grated deck over the shaft,
-# and the cage the Warden rides. The ball rolls on these bodies. The rig reads the ball and never writes to it,
-# except to blow it back out of the open shaft once the fight is won.
+# and the cage the Warden rides. The ball rolls on these bodies. The rig reads the ball and never writes to it.
 
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
+# What lies over the shaft is in this group for as long as it does.
+const COVERS := "shaft_cover"
 const HALF_WIDTH := 8.0
 const MOUTH := 22.0
 const FLARE_FROM := 48.0
@@ -25,7 +26,6 @@ const LIP_CLEAR := 0.08
 const BANK := 1.6
 const SHELL := 0.6
 const DECK_RADIUS := 13.0
-const SHAFT_RADIUS := 9.0
 const DECK_RINGS := 8
 const DECK_SIDES := 40
 const HATCH := 3.4
@@ -64,9 +64,6 @@ const PROP_GAP := 1.2
 const PROP_REACH := PROP_GAP + PROP_RADIUS + TOUCH
 const PIECE_SECONDS := 2.4
 const PIECE_FALL := 26.0
-const DRAFT_SPEED := 36.0
-const DRAFT_DEPTH := 3.0
-const DRAFT_SECONDS := 1.0
 
 var skips: Array[AnimatableBody3D] = []
 var bearings: Array[Vector3] = []
@@ -169,6 +166,7 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist, park = null)
 	_build_deck()
 	_build_cage()
 	pose()
+	add_to_group(COVERS)
 
 
 # The narrowest bowl of the layout round the headframe is the machine's own: a wider one is the mine itself.
@@ -561,9 +559,9 @@ func _let_fly(node: Node3D, velocity: Vector3, spin: Vector3) -> void:
 	_pieces.append({"node": node, "velocity": velocity, "spin": spin, "left": PIECE_SECONDS})
 
 
-# Called when the Warden goes and the shaft is open: the iron stays until the stage does.
+# Called when the Warden goes and the shaft is open: the iron covers it no longer and stays until the stage goes.
 func outlive(warden) -> void:
-	open_draft(warden.target)
+	remove_from_group(COVERS)
 	if warden.fleet != null:
 		var events = warden.fleet.events()
 		SignalLifetime.listen(self, events.stage_content_cleared, func(_reason = ""): queue_free())
@@ -582,35 +580,6 @@ func _physics_process(delta: float) -> void:
 		piece["node"].global_position += piece["velocity"] * delta
 		if piece["spin"].length_squared() > 0.0:
 			piece["node"].global_rotate(piece["spin"].normalized(), piece["spin"].length() * delta)
-
-
-# Each ball gets its own release timer when the deck gives way.
-func open_draft(player) -> void:
-	var draft := ShaftDraft.new()
-	draft.ball = player
-	draft.origin = global_position
-	add_child(draft)
-
-
-class ShaftDraft:
-	extends Node
-
-	var ball
-	var origin: Vector3
-	var wait := 0.0
-
-	func _physics_process(delta: float) -> void:
-		wait = maxf(0.0, wait - delta)
-		if not is_instance_valid(ball) or wait > 0.0:
-			return
-		var local: Vector3 = ball.shown_position() - origin
-		if Vector2(local.x, local.z).length() > SHAFT_RADIUS or local.y > -DRAFT_DEPTH:
-			return
-		var rising: float = ball.body().linear_velocity.y
-		if rising >= DRAFT_SPEED:
-			return
-		wait = DRAFT_SECONDS
-		ball.add_external_accel(Vector3.UP * (DRAFT_SPEED - rising) / maxf(delta, 0.0001))
 
 
 func _plate(body: PhysicsBody3D, out: Vector3, from: float, to: float, mat: Material) -> void:

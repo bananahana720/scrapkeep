@@ -1871,6 +1871,11 @@ func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
 	return Vector3.INF
 
 
+# A cloud of the machines' own steam, for a neighbour of theirs that blows.
+func steam_cloud(at: Vector3, size: float) -> void:
+	_puff(at, size)
+
+
 func lift_top(index: int) -> float:
 	return lifts[index]["body"].global_position.y + 0.5
 

@@ -19,10 +19,12 @@ const Swarm := preload("res://src/combat/warden_swarm.gd")
 const Posture := preload("res://src/combat/boss_posture.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const HoistRig := preload("res://src/combat/pit_hoist_rig.gd")
+const ShaftDraft := preload("res://src/world/shaft_draft.gd")
 const IDS := ["rivet_plating", "pylon_capacitor", "grapple_coil"]
 const MASSES := [0.0, 5046.25]
 const STARTS := 8
 const RADIUS := 18.0
+const GRAVITY := 26.0
 
 var t := T.new("park_gate_roll_test")
 
@@ -153,8 +155,8 @@ func _park(terrain, world) -> void:
 			for count in counts:
 				for gate in count:
 					rows.append(_approach(world, terrain, at, mass, count, gate))
-	# The open shaft is part of the terrain. The ramps and the draft that lifts a ball
-	# out of it belong to the rig left behind when the Warden dies.
+	# The open shaft is part of the terrain and has its own air, which lifts a ball out of it.
+	# The ramps belong to the rig left behind when the Warden dies.
 	if spec.has("skips"):
 		var anchor: Array = spec.anchor
 		var home := Vector3(anchor[0], anchor[1], anchor[2])
@@ -166,7 +168,7 @@ func _park(terrain, world) -> void:
 		rig.build(home + Vector3.UP * (Hoist.LEVEL - Warden.HALF_HEIGHT), spec.skips, terrain, hoist)
 		rig.break_deck()
 		for row in rows:
-			rig.open_draft(row.ball)
+			row["draft"] = ShaftDraft.new(m.park["park_rows"], Callable(terrain, "height"), func() -> bool: return false)
 	await _roll(rows, is_finite(floor_y))
 	for mass in MASSES:
 		for count in counts:
@@ -208,6 +210,8 @@ func _roll(rows: Array, slow: bool) -> void:
 				continue
 			var ball: Player = r.ball
 			r.last = ball.shown_position()
+			if r.has("draft"):
+				ball.add_external_accel(r.draft.step(1.0 / hz, r.last, ball.body().linear_velocity, GRAVITY))
 			r.gates.step(r.last, Vector3.FORWARD)
 			if r.hit >= 0:
 				ball.queue_free()
