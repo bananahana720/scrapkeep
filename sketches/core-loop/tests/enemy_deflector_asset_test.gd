@@ -209,12 +209,15 @@ func _check_paint(dish: Node3D) -> void:
 				ok = ok and v.z < 0.9 and v.y < 1.6
 			_check(ok, "the flashing surface is the crew, not the dish")
 	_check(mat != null, "the body's paint surface is the enemy's flashing material")
-	_check(dish._base_color.is_equal_approx(Palette.RUST) and dish._material.albedo_color.is_equal_approx(Palette.RUST),
+	var paint: StandardMaterial3D = dish._material
+	_check(dish._base_color.is_equal_approx(Palette.RUST) and paint.albedo_color.is_equal_approx(Palette.RUST),
 		"resting state: the body is Fleet oxide (RUST)")
+	var trim: Array = [paint.emission_enabled, paint.emission, paint.emission_energy_multiplier]
 	dish.flash()
 	dish._update_flash(0.0)
-	_check(HitEdge.worn_by(dish) > 0 and dish._material.albedo_color.is_equal_approx(Palette.RUST) and not dish._material.emission_enabled,
-		"hit state: the outline lights and the paint stays oxide")
+	var during: Array = [paint.emission_enabled, paint.emission, paint.emission_energy_multiplier]
+	_check(HitEdge.worn_by(dish) > 0 and paint.albedo_color.is_equal_approx(Palette.RUST) and during == trim,
+		"hit state: the outline lights and the paint stays oxide (worn %d, %s, glow %s to %s)" % [HitEdge.worn_by(dish), paint.albedo_color, trim, during])
 	for i in 20:
 		dish._update_flash(0.1)
-	_check(HitEdge.worn_by(dish) == 0 and dish._material.albedo_color.is_equal_approx(Palette.RUST) and not dish._material.emission_enabled, "recovery state: the light is gone")
+	_check(HitEdge.worn_by(dish) == 0 and paint.albedo_color.is_equal_approx(Palette.RUST) and not paint.emission_enabled, "recovery state: the light is gone")

@@ -1919,9 +1919,14 @@ func _settle_look() -> void:
 	_update_flash(0.0)
 
 
-func _apply_rest_look() -> void:
+# Takes the light of a hit, strike or cue off the outline. Every rest look begins with it.
+func _unlight() -> void:
 	_push_instance_shader(Color(1.0, 1.0, 0.85), 0.0, Color.BLACK, 0.0)
 	HitEdge.clear(_plain_meshes)
+
+
+func _apply_rest_look() -> void:
+	_unlight()
 	if _material == null:
 		return
 	_material.albedo_color = _base_color

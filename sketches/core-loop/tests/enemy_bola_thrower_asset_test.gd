@@ -166,23 +166,26 @@ func _check_shape(bola: Node3D) -> void:
 func _check_paint(bola: Node3D) -> void:
 	var body := bola.find_child("BolaThrowerBody", true, false) as MeshInstance3D
 	var found := false
+	var paint: StandardMaterial3D = bola._material
 	for s in body.mesh.get_surface_count():
 		var mat := body.get_surface_override_material(s) as StandardMaterial3D
-		if mat != null and mat == bola._material and mat.albedo_color.is_equal_approx(Palette.RUST):
+		if mat != null and mat == paint and mat.albedo_color.is_equal_approx(Palette.RUST):
 			found = true
 	_check(found, "the resting body surface is the Fleet oxide colour (RUST) on the enemy's own material")
+	var trim: Array = [paint.emission_enabled, paint.emission, paint.emission_energy_multiplier]
 	bola.flash()
 	bola._update_flash(0.0)
-	_check(HitEdge.worn_by(bola) > 0 and bola._material.albedo_color.is_equal_approx(Palette.RUST) and not bola._material.emission_enabled,
-		"a hit lights the outline through the existing event and keeps the paint")
+	var during: Array = [paint.emission_enabled, paint.emission, paint.emission_energy_multiplier]
+	_check(HitEdge.worn_by(bola) > 0 and paint.albedo_color.is_equal_approx(Palette.RUST) and during == trim,
+		"a hit lights the outline through the existing event and keeps the paint (worn %d, %s, glow %s to %s)" % [HitEdge.worn_by(bola), paint.albedo_color, trim, during])
 	for i in 20:
 		bola._update_flash(0.1)
-	_check(HitEdge.worn_by(bola) == 0 and bola._material.albedo_color.is_equal_approx(Palette.RUST) and not bola._material.emission_enabled, "the light is gone after the flash")
+	_check(HitEdge.worn_by(bola) == 0 and paint.albedo_color.is_equal_approx(Palette.RUST) and not paint.emission_enabled, "the light is gone after the flash")
 	var second: Node3D = game.ctx.spawner.spawn_enemy("bola_thrower", Vector3(20, 30, 0))
 	second.flash()
 	second._update_flash(0.0)
 	bola._update_flash(0.0)
-	_check(second._material != bola._material and HitEdge.worn_by(second) > 0 and HitEdge.worn_by(bola) == 0,
+	_check(second._material != paint and HitEdge.worn_by(second) > 0 and HitEdge.worn_by(bola) == 0,
 		"a second thrower's flash leaves this one's body unlit")
 
 

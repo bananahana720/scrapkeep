@@ -294,7 +294,7 @@ func _run() -> void:
 		frame._heat = case[1]
 		frame._seed = case[2]
 		frame._focus = Vector2(900.0, 500.0)
-		var now: Array = frame._shapes(screen)
+		var now: Array = frame.shapes(screen)
 		var old := _old_shapes(screen, frame._focus, case[0], case[1], case[2])
 		var same := now.size() == old.size()
 		for k in mini(now.size(), old.size()):
@@ -305,9 +305,9 @@ func _run() -> void:
 	frame._strength = 1.0
 	frame._heat = 0.9
 	frame._seed = 5
-	var open_shapes: Array = frame._shapes(screen)
+	var open_shapes: Array = frame.shapes(screen)
 	var open_wedges := open_shapes.filter(func(sh): return sh.has("color"))
-	t.eq("a hot full-strength frame is 8 wash trapezoids and its wedges", open_shapes.size() - open_wedges.size(), 8)
+	t.eq("a hot full-strength frame is wedges only, with no wash over the edge", open_shapes.size() - open_wedges.size(), 0)
 
 	# A synthetic rect on the edge reaches the shader as a uniform, and the shader's test (written
 	# out in GDScript) discards inside the rect plus the margin and keeps a pixel on its edge.
@@ -612,25 +612,14 @@ class FlatGround:
 		return 0.0
 
 
-# The impact frame as it was before it yielded (player_fx.gd at f259e8cf), written out again
-# here so a change to the live geometry cannot move this reference with it.
+# The frame's geometry, written out again here so a change to the live drawing cannot move this
+# reference with it: cream and white speed lines, thin, in the outer fifth of the picture.
 static func _old_shapes(rect: Vector2, focus_in: Vector2, strength: float, heat: float, seed_value: int) -> Array:
 	var out := []
 	var band := minf(rect.x, rect.y) * 0.2
 	var focus := focus_in.clamp(Vector2.ZERO, rect)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var ink_base := PlayerFx.INK
-	if heat > 0.0:
-		var dark := Color(ink_base.r, ink_base.g, ink_base.b, 0.8 * heat)
-		var hot := Color(PlayerFx.HEAT_COLOR.r, PlayerFx.HEAT_COLOR.g, PlayerFx.HEAT_COLOR.b, PlayerFx.FlashGuard.alpha(0.4 * heat))
-		var clear := Color(hot.r, hot.g, hot.b, 0.0)
-		for ring in [[0.0, band * 0.6, dark, hot], [band * 0.6, band, hot, clear]]:
-			var o := [Vector2(ring[0], ring[0]), Vector2(rect.x - ring[0], ring[0]), rect - Vector2(ring[0], ring[0]), Vector2(ring[0], rect.y - ring[0])]
-			var n_in := [Vector2(ring[1], ring[1]), Vector2(rect.x - ring[1], ring[1]), rect - Vector2(ring[1], ring[1]), Vector2(ring[1], rect.y - ring[1])]
-			for k in 4:
-				var n := (k + 1) % 4
-				out.append({"poly": PackedVector2Array([o[k], o[n], n_in[n], n_in[k]]), "colors": PackedColorArray([ring[2], ring[2], ring[3], ring[3]])})
 	for i in int(56 * strength):
 		var angle := TAU * (float(i) + rng.randf() * 0.8) / float(56 * strength)
 		var dir := Vector2(cos(angle), sin(angle))
@@ -646,15 +635,13 @@ static func _old_shapes(rect: Vector2, focus_in: Vector2, strength: float, heat:
 		if exit == INF or exit < 1.0:
 			continue
 		var inner := maxf(0.0, exit - band * rng.randf_range(0.5, 1.0))
-		var width := rng.randf_range(5.0, 16.0) * (0.6 + 0.4 * strength)
+		var width := rng.randf_range(3.0, 8.0) * (0.6 + 0.4 * strength)
 		var side := Vector2(-dir.y, dir.x) * width
 		var tip := focus + dir * inner
 		var outer := focus + dir * (exit + width * 2.0)
-		var accent := i % (3 if heat > 0.0 else 7) == 0
-		var ink := ink_base
-		ink.a = 0.75 + 0.2 * heat
-		if accent:
-			ink = Color(1, 1, 1, 0.5).lerp(Color(PlayerFx.HEAT_COLOR.r, PlayerFx.HEAT_COLOR.g, PlayerFx.HEAT_COLOR.b, 0.9), heat)
-			ink.a = PlayerFx.FlashGuard.alpha(ink.a)
-		out.append({"poly": PackedVector2Array([tip, outer + side, outer - side]), "color": ink})
+		var line := PlayerFx.Palette.LEDGER_CREAM
+		line.a = 0.55 + 0.2 * heat
+		if i % (3 if heat > 0.0 else 7) == 0:
+			line = Color(1.0, 1.0, 1.0, PlayerFx.FlashGuard.alpha(0.5 + 0.3 * heat))
+		out.append({"poly": PackedVector2Array([tip, outer + side, outer - side]), "color": line})
 	return out

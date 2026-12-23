@@ -88,6 +88,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 
 
 func _apply_rest_look() -> void:
+	_unlight()
 	# Keep the dithered flash shader resident between strikes, even on the last drone.
 	if _material != null:
 		_material.albedo_color = _base_color
