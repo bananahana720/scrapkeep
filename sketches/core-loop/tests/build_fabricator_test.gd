@@ -153,6 +153,21 @@ func _check_rich() -> void:
 		"accreted hardware pieces %d before, %d after" % [_pieces_before, _build.accretion.piece_count()])
 	_report("fabricator used, once at the hoop", _used.size() == 1 and _used[0] == _fab["at"], "fabricator_used facts %s" % [_used])
 	_report("fabricator restocks", _fab["restock"] > 0.0, "restock timer %.2f s after the sale" % _fab["restock"])
+	var iris: MeshInstance3D = _fab.get("shutter_iris")
+	var smat: BaseMaterial3D = iris.material_override as BaseMaterial3D if iris != null else null
+	var max_cam_arm := 12.0
+	var fades_ok := smat != null \
+		and smat.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA \
+		and smat.distance_fade_min_distance >= max_cam_arm \
+		and smat.distance_fade_max_distance > smat.distance_fade_min_distance \
+		and smat.distance_fade_max_distance <= 20.0
+	_report("shutter pane fades clear of chase camera", fades_ok,
+		"mode=%s min=%.1f max=%.1f (max cam arm %.1f m)" % [
+			smat.distance_fade_mode if smat != null else -1,
+			smat.distance_fade_min_distance if smat != null else 0.0,
+			smat.distance_fade_max_distance if smat != null else 0.0,
+			max_cam_arm,
+		])
 
 
 func _start_poor_pass() -> void:

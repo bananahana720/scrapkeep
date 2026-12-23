@@ -45,6 +45,10 @@ const DETAIL_FONT_PX := 16
 const BURST_SECONDS := 0.45
 const SHUTTER_SPEED := 5.0
 const SHUTTER_DELAY := 0.32
+# Chase camera rests at 7.5 m, rolls at 8.1 m, pulls to 10.5 m fast and 12.0 m in falling/boss profiles;
+# keep the closed iris invisible anywhere behind the ball and fully closed by 20 m in front.
+const SHUTTER_FADE_MIN_M := 13.0
+const SHUTTER_FADE_MAX_M := 18.0
 const SIGN_LAYER := 2
 const TOP_BAND_PAD := 6.0
 const SIGN_SIDE_MARGIN := 12.0
@@ -655,6 +659,9 @@ func _build_hoop(fab: Dictionary) -> void:
 	shutter_mat.metallic = 0.45
 	shutter_mat.roughness = 0.42
 	shutter_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	shutter_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	shutter_mat.distance_fade_min_distance = SHUTTER_FADE_MIN_M
+	shutter_mat.distance_fade_max_distance = SHUTTER_FADE_MAX_M
 	if _shutter_mesh_cache == null:
 		var disc := CylinderMesh.new()
 		disc.top_radius = 3.92
