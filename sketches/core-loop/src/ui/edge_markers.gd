@@ -79,6 +79,10 @@ const LAMP_POINT := 46.0
 const HEAD_DISC := 29.0
 const HEAD_PX := 42.0
 const HEAD_LIFT_M := 2.0
+# Metres above the lens for each metre behind it: from here on a machine out of the picture is over
+# the player and its head stands at the top, and below here it is behind them.
+const OVER_FROM := 1.2
+const OVER_UNTIL := 0.8
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
@@ -127,6 +131,7 @@ var _edge_latched := {}
 var _breath_bucket := -1
 var _hung := 1.0
 var _foe_away := false
+var _foe_over := false
 var _by_warden := false
 var _left_behind := {}
 var _lead_at := Vector3.INF
@@ -659,7 +664,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			dir = Vector2(local.x, -local.y)
 			# Straight behind, a hair to either side must not throw the mark across the picture.
 			if target.has("head"):
-				dir.y = maxf(dir.y, 0.0) + absf(local.z) * 0.5
+				dir = _way_behind(cam, at, dir)
 			if dir.length() < 0.001:
 				dir = Vector2.DOWN
 		else:
@@ -716,6 +721,16 @@ func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	var seen := not cam.is_position_behind(at) and (inner if _foe_away else screen).has_point(cam.unproject_position(at))
 	_foe_away = not seen
 	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": FoeShapes.head_of(foe)}
+
+
+# The way to a machine the lens has passed. Hanging over the player it stays up, whatever way the lens
+# is tilted; else it is behind, and there it is always down.
+func _way_behind(cam: Camera3D, at: Vector3, seen: Vector2) -> Vector2:
+	var off := at - cam.global_position
+	var back := cam.global_basis.z.slide(Vector3.UP).normalized()
+	var behind := maxf(0.0, off.dot(back))
+	_foe_over = off.y > behind * (OVER_UNTIL if _foe_over else OVER_FROM)
+	return Vector2(seen.x, -off.y if _foe_over else maxf(seen.y, 0.0) + cam.global_basis.z.dot(off) * 0.5)
 
 
 # Whether the machine can be seen now. A big one stands behind nothing for long.
