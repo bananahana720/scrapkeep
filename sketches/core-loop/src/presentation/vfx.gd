@@ -15,6 +15,7 @@ const Interactables := preload("res://src/world/interactables.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Density := preload("res://src/presentation/density.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
@@ -1225,7 +1226,7 @@ func _hot(kind: String) -> Color:
 
 ## The vanes' leap arrived: the plain hit ring round that machine, unless one is still up.
 func landing_ring(enemy: Node3D) -> void:
-	if hit_ring == null or not is_instance_valid(enemy) or not enemy.is_inside_tree() or (enemy.has_method("is_dead") and enemy.is_dead()):
+	if hit_ring == null or not is_instance_valid(enemy) or not enemy.is_inside_tree() or (enemy.has_method("is_dead") and enemy.is_dead()) or DullHit.futile(ctx, enemy):
 		return
 	hit_ring.reduced_motion = camera != null and camera.get("reduced_motion") == true
 	hit_ring.show_on(enemy, ImpactLook.CONTACT.hit, Palette.LEDGER_CREAM, _govern_fx("enemy_struck").x)
@@ -1233,14 +1234,14 @@ func landing_ring(enemy: Node3D) -> void:
 
 ## Two thin rings round `enemy`: the ball's own blow on the beat, or a pin streak.
 func twin_ring(enemy: Node3D, tint := Palette.LEDGER_CREAM) -> void:
-	if hit_ring == null:
+	if hit_ring == null or DullHit.futile(ctx, enemy):
 		return
 	hit_ring.reduced_motion = camera != null and camera.get("reduced_motion") == true
 	hit_ring.double(enemy, ImpactLook.CONTACT.heavy, tint, _govern_fx("enemy_struck").x)
 
 
 func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
-	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or hit_ring == null:
+	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or hit_ring == null or DullHit.futile(ctx, enemy):
 		return
 	var look := ImpactLook.current(enemy)
 	var beat: Dictionary = look.get("beat", ImpactLook.CONTACT.none)

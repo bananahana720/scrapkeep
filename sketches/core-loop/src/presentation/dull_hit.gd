@@ -18,6 +18,15 @@ var _juice
 var _vfx
 
 
+## Whether the blow on `enemy` costs it nothing, so nothing may show that it counted. While the blow is being told of
+## its verdict is read; once that is over the machine itself is asked.
+static func futile(ctx, enemy) -> bool:
+	if not is_instance_valid(enemy) or not enemy.has_method("hit_is_futile"):
+		return false
+	var spawner = ctx.get("spawner")
+	return enemy.hit_is_futile({} if spawner == null else spawner.pending_strike_result(enemy))
+
+
 func setup(ctx, juice, vfx) -> void:
 	_ctx = ctx
 	_juice = juice
