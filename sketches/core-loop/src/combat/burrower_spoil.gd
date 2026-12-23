@@ -211,23 +211,19 @@ func pose(point: Vector3, clock: float, charge: float, live: float, wake: float,
 		_haze.multimesh.visible_instance_count = PLUMES + 1 if trailing or eject else 1
 		_haze.place(0, Transform3D(Basis.from_scale(Vector3(1.38, 1.0, 1.15)), Vector3.UP * 0.045))
 		_haze.multimesh.set_instance_color(0, Color(0.022, 0.013, 0.017, 0.85 if surfaced else 0.0))
-	if _earth and surfaced:
-		_stones.visible = false
-		return
 	_stones.visible = not surfaced or eject
 	if not _stones.visible:
 		return
 	_stones.global_position = _breach if eject else point
-	var base_count := EARTH_CLODS if _earth else STONES
-	_stones.multimesh.visible_instance_count = base_count + PLUMES if trailing else base_count
+	_stones.multimesh.visible_instance_count = STONES + PLUMES if trailing else STONES
 	if not _earth:
 		_stones.set_instance_shader_parameter(&"inst_emit_energy", 0.38 + 2.4 * charge * charge)
 	var age := clampf((live if eject else wake) / SETTLE, 0.0, 1.0)
 	if eject or trailing:
 		_scatter((_breach if eject else _wake) - point, age, trailing)
-	for index in base_count:
+	for index in STONES:
 		var inner := index < 5
-		var turn := TAU * (index / 5.0 if inner else (index - 5) / float(maxi(1, base_count - 5)))
+		var turn := TAU * (index / 5.0 if inner else (index - 5) / 9.0)
 		var seed_angle := index * 2.4
 		var beat := sin(clock * 9.0 + seed_angle) * motion
 		var radius := (1.15 if inner else 1.72) if _earth else (0.37 if inner else 0.94)
@@ -238,7 +234,7 @@ func pose(point: Vector3, clock: float, charge: float, live: float, wake: float,
 		if eject:
 			var arc := 4.0 * age * (1.0 - age)
 			radius += age * (1.1 if _earth else 1.5)
-			height = (0.10 + arc * 0.65 * size) if _earth else (0.15 + arc * 1.55 * size)
+			height = (0.10 + arc * 1.9 * size) if _earth else (0.15 + arc * 1.55 * size)
 			size *= 1.0 - smoothstep(0.0, 0.95, age) * 0.94
 			roll += age * 5.0
 		var radial := Basis(Vector3.UP, turn + 0.62 * clock * motion)

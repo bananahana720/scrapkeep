@@ -152,6 +152,8 @@ func _build_tool() -> void:
 		_crew.free()
 		_crew = null
 		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		if machine != null and machine.skin != null:
+			machine.skin.name = "BurrowBody"
 		if _spoil != null:
 			_spoil.use_earth_clods(_earth_material())
 		return
@@ -309,6 +311,9 @@ func _pose() -> void:
 	elif _crew != null:
 		_crew.rotation = Vector3.ZERO
 		_crew.scale = Vector3.ONE
+	elif machine != null and machine.skin != null:
+		var dive := smoothstep(live_seconds - 0.19, live_seconds, _t) * motion if (not hidden and _surfaced and _t >= 0.28) else 0.0
+		machine.skin.scale = Vector3(1.0 + 0.15 * dive, 1.0 - 0.29 * dive, 1.0 + 0.15 * dive)
 
 
 # The hidden hull follows the travelling spoil. It is already seated
@@ -394,12 +399,9 @@ func _commit(to_ball: Vector3) -> Node3D:
 func _go_live() -> void:
 	_surfaced = true
 	_dived = false
-	var was_hidden := hidden
 	if _wall_skim:
 		_spoil.breach(_floor_point(global_position))
 		_set_hidden(false)
-		if was_hidden and machine != null and world_root != null:
-			Spoil.drop_earth_clods(world_root, _floor_point(global_position), terrain, _earth_material())
 		airborne_skim = true
 		wall_skims += 1
 		_skim_base_y = Telegraph.ground_under(terrain, global_position) + half_height
@@ -411,8 +413,6 @@ func _go_live() -> void:
 		_follow_ring(ring, 1.0)
 	_spoil.breach(_floor_point(global_position))
 	_set_hidden(false)
-	if was_hidden and machine != null and world_root != null:
-		Spoil.drop_earth_clods(world_root, _floor_point(global_position), terrain, _earth_material())
 	bursts += 1
 	if ring == null:
 		return
