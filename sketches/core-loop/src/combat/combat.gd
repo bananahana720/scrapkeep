@@ -853,6 +853,8 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 				enemy = Chaser.new()
 		if horde_pool.is_poolable_kind(kind) and "pooled_archetype" in enemy:
 			enemy.set("pooled_archetype", true)
+	if enemy is EnemyBase:
+		(enemy as EnemyBase).shove_body = bowl_body
 	enemy.position = ctx.root.global_transform.affine_inverse() * at
 	if enemy.get_parent() == null:
 		ctx.root.add_child(enemy)
@@ -5865,9 +5867,18 @@ func wreck_hit(victim: Node3D, to: Vector3, speed: float, damage: float) -> void
 	strike(victim, "pin", damage)
 
 
+func _hulks_full() -> bool:
+	return _hulks.size() >= (4 if spatial_hash.size() > HORDE_NEAR_CAP else 12)
+
+
+# A beaten machine shoved into a pack hits it like any other knocked one.
+func bowl_body(at: Vector3, velocity: Vector3, radius: float) -> void:
+	if not _hulks_full() and velocity.length() > Weapons.PIN_MIN_SPEED:
+		_hulks.append({"at": at, "vel": velocity, "radius": radius, "left": Weapons.HULK_SECONDS, "hit": {}, "mult": heft()})
+
+
 func bowl_hulk(enemy: Node3D, direction: Vector3, speed: float) -> void:
-	var hulk_cap := 4 if spatial_hash.size() > HORDE_NEAR_CAP else 12
-	if _hulks.size() >= hulk_cap:
+	if _hulks_full():
 		return
 	var flat := Vector3(direction.x, 0.0, direction.z)
 	if speed <= Weapons.PIN_MIN_SPEED or flat.length_squared() < 0.0001 or not is_instance_valid(enemy) or enemy.get("swarm") != null:
@@ -6078,7 +6089,9 @@ func _on_lobber_fired(origin: Vector3, landing: Vector3, flight: float, lobber: 
 	ctx.root.add_child(shell)
 	var cover: bool = ctx.flow.in_stage() and ChallengeDials.by_stage_or("hazard.shell_cover_by_stage", ctx.flow.stage(), 0.0) > 0.5
 	shell.setup(ctx.player, ground, ctx.root, Callable(ctx.flow, "in_play"), origin, landing, flight, lobber, cover)
-	shell.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_shooter = lobber if is_instance_valid(lobber) else null)
+	# The shell can outlive whoever fired it.
+	var sender: WeakRef = weakref(lobber)
+	shell.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_shooter = sender.get_ref())
 	shell.hit_player.connect(_on_player_hit.bind("lobber"))
 	shell.returned_landed.connect(_on_shell_returned)
 	shell.hit_friend.connect(func(friend: Node3D): strike(friend, "shell", SHELL_RETURN_DAMAGE))
