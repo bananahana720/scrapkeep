@@ -238,8 +238,8 @@ func hit() -> void:
 
 
 # Somebody else put words up: the rest starts from those too.
-func spoke(act := 1) -> void:
-	_rest = maxf(_rest, _draw_rest(act))
+func spoke(act := 1, rest := 0.0) -> void:
+	_rest = maxf(_rest, rest if rest > 0.0 else _draw_rest(act))
 	_since_said = 0.0
 
 
