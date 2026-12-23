@@ -4,7 +4,7 @@ extends SceneTree
 # The name comes at 25 m and goes at 29 m, never lies on a price light or on the ball, and says in at most five words what the piece does.
 # The words at the ball are gone 1.2 s after the hit, also while a new kit is being shown.
 # The piece itself flies from its hook onto the ball, over it and in the picture, and stays out of the picture's middle road.
-# In a fight it does so without a word.
+# In a fight it does so without a word, half as high and a third smaller.
 # The gift rack goes dark the moment its gift is taken.
 
 const Game := preload("res://src/game.gd")
@@ -39,6 +39,8 @@ var _sold := 0
 var _since := -1
 var _piece: Node3D
 var _way := []
+# How high over the ball and how big the piece rides, for each roll.
+var _ride := {}
 
 
 func _initialize() -> void:
@@ -72,6 +74,9 @@ func _physics_process(_delta: float) -> bool:
 		"fight":
 			if _roll_done():
 				_judge_way("a piece won in a fight")
+				var calm: Vector2 = _ride.get("shop", Vector2.ONE)
+				var tight: Vector2 = _ride.get("fight", Vector2.ONE * INF)
+				_t.check("in a fight it rides half as high and a third smaller", absf(tight.x / calm.x - 0.5) < 0.03 and absf(tight.y / calm.y - 0.67) < 0.03, "%s, calm %s" % [tight, calm])
 				_game.ctx.screen_busy.fight_over()
 				_start_roll("gift")
 		"gift":
@@ -251,6 +256,8 @@ func _watch() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	var at := _piece.global_position
 	var seen := cam.unproject_position(at)
+	if _since == roundi(0.4 * Engine.physics_ticks_per_second):
+		_ride[_phase] = Vector2(at.y - ball.y, _piece.scale.x)
 	_way.append([at.distance_to(ball), seen.y < cam.unproject_position(ball).y, not cam.is_position_behind(at) and get_root().get_visible_rect().has_point(seen),
 		not _game.hud.part_name.rect().has_point(seen), int(_game.hud.part_name.speaks()) + int(_game.hud.rack_name.plate.visible)])
 
