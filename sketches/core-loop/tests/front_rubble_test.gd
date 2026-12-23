@@ -122,14 +122,26 @@ func _hanging(boxes: Array[AABB]) -> Array[AABB]:
 	var held: Array[AABB] = []
 	var out: Array[AABB] = []
 	for box: AABB in low:
-		var rests := box.position.y <= ON_GROUND_M or held.any(func(under: AABB) -> bool:
-			return box.position.y - under.end.y <= ON_GROUND_M and under.position.x < box.end.x
-				and box.position.x < under.end.x and under.position.z < box.end.z and box.position.z < under.end.z)
-		if rests:
+		if box.position.y <= ON_GROUND_M or _lies_on_one(box, held):
 			held.append(box)
 		else:
 			out.append(box)
 	return out
+
+
+func _lies_on_one(box: AABB, held: Array[AABB]) -> bool:
+	for under in held:
+		if box.position.y - under.end.y <= ON_GROUND_M and under.position.x < box.end.x \
+				and box.position.x < under.end.x and under.position.z < box.end.z and box.position.z < under.end.z:
+			return true
+	return false
+
+
+func _touches_one(box: AABB, held: Array[AABB]) -> bool:
+	for other in held:
+		if other.grow(TOUCH_M).intersects(box):
+			return true
+	return false
 
 
 # A torn frame is held from its sides, so its parts count as held when they touch a part that reaches the ground.
@@ -150,8 +162,7 @@ func _torn(site: Node3D, broken: Node) -> int:
 		grew = false
 		for i in range(rest.size() - 1, -1, -1):
 			var box: AABB = rest[i]
-			if box.position.y <= ON_GROUND_M or held.any(func(other: AABB) -> bool:
-					return other.grow(TOUCH_M).intersects(box)):
+			if box.position.y <= ON_GROUND_M or _touches_one(box, held):
 				held.append(box)
 				rest.remove_at(i)
 				grew = true
