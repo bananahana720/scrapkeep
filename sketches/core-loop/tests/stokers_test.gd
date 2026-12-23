@@ -3,6 +3,7 @@ extends SceneTree
 # PLANT --plant-hard-cart -> [no push takes speed from the ball, 60 Hz]
 # PLANT --plant-lie-there -> [nothing they knock over is between ball and camera, 26 m/s, 60 Hz]
 # PLANT --plant-burns-anywhere -> [below_the_steps: they stay out of the round glass in the middle]
+# PLANT --plant-rolls-in -> [a cart that gets away straight at the third bottle tips before it]
 # PLANT --plant-late-pots -> [no pot comes down beside or behind a ball that rolls past, 25 m/s]
 
 const T := preload("res://tests/support/t.gd")
@@ -73,6 +74,7 @@ func _initialize() -> void:
 		_check_pusher(rate)
 		_check_view(rate)
 	_check_place()
+	_check_bottles()
 	quit(_t.verdict())
 
 
@@ -84,7 +86,7 @@ func _crew(ball: Ball, seed_value: int, from := Vector3(0, 0, -30), to := Vector
 	var crew: Stokers = Late.new() if T.plant_active("--plant-late-pots") else Stokers.new()
 	root.add_child(crew)
 	var row: Dictionary = CrewDefs.STOKERS.duplicate(true) if place == "" else CrewDefs.crew_at(place)
-	if T.plant_active("--plant-burns-anywhere"):
+	if T.plant_active("--plant-burns-anywhere") or T.plant_active("--plant-rolls-in"):
 		row.cold = []
 	if T.plant_active("--plant-lie-there"):
 		row.flung.body_m = 0.0
@@ -407,6 +409,7 @@ func _ground_of(map: String) -> Callable:
 # Whoever rolls down the way beside them, as fast as it makes a ball, has the cart and all four in front.
 func _check_way_down(id: String, ground: Callable) -> void:
 	var yard: Dictionary = CrewDefs.PLACES[id]
+	var carts := PackedVector2Array()
 	for speed: float in [17.0, 25.0, 36.0]:
 		var least := INF
 		var fewest := 4
@@ -425,6 +428,7 @@ func _check_way_down(id: String, ground: Callable) -> void:
 				ball.at.y = ground.call(ball.at.x, ball.at.z) + 1.0
 				ball.pull = Vector3.ZERO
 				crew.step(1.0 / 60)
+				carts.append(Vector2(crew.cart_at.x, crew.cart_at.z))
 				if told.ran > 0.0 and crew.clock - told.ran < 2.0:
 					least = minf(least, crew.cart_at.z - ball.at.z)
 					fewest = mini(fewest, crew.folk.filter(func(one): return one.at.z > ball.at.z).size())
@@ -432,6 +436,43 @@ func _check_way_down(id: String, ground: Callable) -> void:
 			crew.works.free()
 			crew.free()
 		_t.check("%s: the cart runs ahead of whoever comes down the way, %d m/s" % [id, speed], ran == 6 and least > 10.0 and fewest == 4, "%d of 6, %.0f m ahead at least, %d in front" % [ran, least, fewest])
+	for spot: Dictionary in CrewDefs.KEEP_OUT[yard.map]:
+		var nearest := INF
+		for at in carts:
+			nearest = minf(nearest, at.distance_to(spot.at) - spot.radius_m)
+		_t.check("%s: running ahead of somebody it stays out of the %s" % [id, spot.id], nearest > 1.8, "%.1f m" % nearest)
+
+
+# Here the ground falls straight to each bottle, steeper than the park's, and the cart gets away from every side with the run of
+# the place below the steps: it still tips outside.
+func _check_bottles() -> void:
+	for spot: Dictionary in CrewDefs.KEEP_OUT.park_kilns.filter(func(one): return one.id.ends_with("bottle")):
+		var middle := Vector3(spot.at.x, 0.0, spot.at.y)
+		var ground := func(x: float, z: float) -> float: return 0.12 * spot.at.distance_to(Vector2(x, z))
+		var nearest := INF
+		var burns := INF
+		var ran := 0
+		for seed_value in 12:
+			var out := Vector3.FORWARD.rotated(Vector3.UP, TAU * seed_value / 12.0)
+			var ball := Ball.new()
+			var line := [middle + out * 48.0, middle + out * 40.0].map(func(at): return Vector3(at.x, ground.call(at.x, at.z), at.z))
+			var crew := _crew(ball, seed_value + 1, line[0], line[1], 0.0, "below_the_steps", ground)
+			ball.at = crew.cart_at + out * 40.0 + Vector3.UP
+			ball.state.velocity = -out * 17.0
+			var told := {"ran": false}
+			crew.ran_away.connect(func(): told.ran = true)
+			for i in 8 * 60:
+				ball.at += ball.state.velocity / 60.0
+				ball.pull = Vector3.ZERO
+				crew.step(1.0 / 60)
+				if told.ran and crew.state in [Stokers.RUNAWAY, Stokers.TIPPED]:
+					nearest = minf(nearest, Vector2(crew.cart_at.x, crew.cart_at.z).distance_to(spot.at) - spot.radius_m)
+				for fire in crew.fires:
+					burns = minf(burns, Vector2(fire.at.x, fire.at.z).distance_to(spot.at) - spot.radius_m)
+			ran += int(told.ran)
+			crew.works.free()
+			crew.free()
+		_t.check("a cart that gets away straight at the %s tips before it" % spot.id, ran == 12 and nearest > 1.8 and burns > 0.0, "%d of 12 got away, %.1f m outside, fire %.1f m outside" % [ran, nearest, burns])
 
 
 # How far the cart strays from its line: pushed, and from being hit until it is back. Where it goes and what burns is added to `carts` and `burns`.

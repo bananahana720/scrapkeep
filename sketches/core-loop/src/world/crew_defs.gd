@@ -131,8 +131,12 @@ const KEEP_OUT := {
 		{"id": "clay stacks and where their chimney falls", "at": Vector2(-154.0, -33.0), "radius_m": 60.0},
 		{"id": "foot of the climb", "at": Vector2(0.0, 386.0), "radius_m": 17.0},
 		{"id": "mouth of the road", "at": Vector2(-72.0, 375.0), "radius_m": 25.0},
-		# Three gates or four stand in a row there, and each shows its price to a ball that comes near. "line_m": no line is nearer.
+		# The brick bottles themselves. DOORS below is only the strip in front of each.
+		{"id": "first bottle", "at": Vector2(-62.0, 26.0), "radius_m": 13.0},
+		{"id": "second bottle", "at": Vector2(58.0, 40.0), "radius_m": 13.0},
+		{"id": "third bottle", "at": Vector2(30.0, -62.0), "radius_m": 13.0},
 		{"id": "round glass in the middle", "at": Vector2.ZERO, "radius_m": 21.5},
+		# Three gates or four stand in a row there, and each shows its price to a ball that comes near. "line_m": no line is nearer.
 		{"id": "outer gate", "at": Vector2(-30.0, 508.0), "radius_m": 11.0, "fires": true, "line_m": 30.0},
 		{"id": "left gate", "at": Vector2(-15.0, 508.0), "radius_m": 12.0, "fires": true, "line_m": 30.0},
 		{"id": "middle gate", "at": Vector2(0.0, 508.0), "radius_m": 11.0, "fires": true, "line_m": 30.0},
