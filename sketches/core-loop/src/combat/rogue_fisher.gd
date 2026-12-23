@@ -717,11 +717,9 @@ func _step_throw(delta: float) -> void:
 	if t < 1.0:
 		return
 	var shown := telegraph()
-	var away := _ball() - _mark
-	away.y = 0.0
 	var hit: bool = shown != null and shown.contains(_ball())
 	if hit:
-		_land(away.normalized() if away.length() > 0.1 else Vector3.ZERO)
+		_land(way_off(_mark))
 	_drop_load(true, hit)
 	_clear_telegraph()
 	_beats_open = FISH.off_balance_beats

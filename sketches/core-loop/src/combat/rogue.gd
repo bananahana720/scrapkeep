@@ -56,6 +56,7 @@ const PHASE_TWO_WIND := 0.75
 const TURN_SECONDS := 2.0
 const CUE_LEAD := 0.5
 const CUED_TOTAL := CUE_LEAD + ChallengeDials.TELL_FLOOR
+const RIGHT_UNDER := 1.5
 const ATTACK_IDS := {"sweep": "E34", "drop": "E35", "haul": "E36", "dump": "E37", "harpoon": "E38", "whip": "E39"}
 const CARVE_COLLAPSE_REACH := 12.0
 
@@ -450,9 +451,7 @@ func _strike(delta: float) -> void:
 				elif kind == "rogue_tender" and attack == "whip":
 					_trigger_perch_drop(shape.global_position)
 				if shape.contains(_ball()):
-					var away := _ball() - shape.global_position
-					away.y = 0.0
-					_land(away.normalized() if away.length() > 0.1 else Vector3.ZERO)
+					_land(way_off(shape.global_position))
 
 
 func _trigger_carve_collapse(at: Vector3) -> void:
@@ -482,6 +481,16 @@ func _trigger_perch_drop(at: Vector3) -> void:
 # The push a landed `id` attack asks for, pointing along `direction`.
 static func strike_push(id: String, direction: Vector3) -> Vector3:
 	return direction * float(ATTACKS[id].shove) + Vector3.UP * 4.0
+
+
+# Which way a blow with its middle here throws the ball: out of it. A ball right under it has no way
+# out of its own, so it goes away from the machine that dealt the blow.
+func way_off(middle: Vector3) -> Vector3:
+	var out := _ball() - middle
+	out.y = 0.0
+	if out.length() < RIGHT_UNDER:
+		out = _flat_to_ball()
+	return out.normalized() if out.length() > 0.1 else -global_basis.z
 
 
 func _land(direction: Vector3) -> void:

@@ -70,6 +70,7 @@ func _run() -> void:
 		_near_is_enough(hz)
 		_throws_after(hz)
 		_throw_hits(hz)
+		_throws_the_ball_off(hz)
 		_throws_nothing_solid(hz)
 		_slings(hz)
 		_walls_have_a_limit(hz)
@@ -203,6 +204,8 @@ func _rams(hz: int) -> void:
 	rogue.begin_act(rogue.Act.OPEN)
 	var open := _ram(rogue, 22.0)
 	_check(shut > soft and open > shut * 1.5, "%d Hz: a good ram takes %.0f shut and %.0f open" % [hz, shut, open])
+	var fast := _ram(rogue, 25.0)
+	_check(fast >= open, "%d Hz: a good ram at 25 m/s while it lies open takes %.0f of %.0f" % [hz, fast, rogue.max_hp])
 	var half: float = rogue.max_hp * Rival.LEAVE_AT
 	_check(half / shut > 6.0 and half / shut < 13.0 and half / open > 3.0 and half / open < 7.0,
 		"%d Hz: the first meeting lasts %.1f good rams shut or %.1f open" % [hz, half / shut, half / open])
@@ -289,6 +292,29 @@ func _throw_hits(hz: int) -> void:
 				_check(Vector2(after.x, after.z).length() >= 20.0 - 0.01, "%d Hz: and it takes no speed from a ball rolling %s" % [hz, way])
 		else:
 			_check(hits.is_empty(), "%d Hz: a ball that left the mark goes free" % hz)
+		rogue.free()
+
+
+# The nearer to the middle, the surer the push: right under it, away from the crane, and further out, out of the mark.
+func _throws_the_ball_off(hz: int) -> void:
+	for off in [Vector3.ZERO, Vector3(0.0, 0.0, 0.5), Vector3(-0.5, 0.0, 0.0), Vector3(0.0, 0.0, 2.0)]:
+		var rogue := _crane()
+		rogue.started = true
+		_ball_at(rogue, 24.0)
+		var pushes := []
+		rogue.hit_player.connect(func(_amount: float, shove: Vector3): pushes.append(Vector3(shove.x, 0.0, shove.z)))
+		rogue.begin_act(rogue.Act.LIFT)
+		game.player.reset_to(game.player.ball_position() + off)
+		var seconds := 0.0
+		while rogue.act in [rogue.Act.LIFT, rogue.Act.THROW] and seconds < 6.0:
+			rogue.step_sim(1.0 / hz)
+			seconds += 1.0 / hz
+		var from_it: Vector3 = game.player.ball_position() - rogue.global_position
+		from_it.y = 0.0
+		var way: Vector3 = off.normalized() if off.length() > 1.5 else from_it.normalized()
+		var push: Vector3 = pushes[0] if pushes.size() == 1 else Vector3.ZERO
+		_check(absf(push.length() - 9.0) < 0.01 and push.normalized().dot(way) > 0.99,
+			"%d Hz: %.1f m from the middle it gives %d push of %.1f m/s, %s" % [hz, off.length(), pushes.size(), push.length(), "out of the mark" if off.length() > 1.5 else "away from the crane"])
 		rogue.free()
 
 
