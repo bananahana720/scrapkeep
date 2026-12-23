@@ -18,6 +18,7 @@ const MATERIALS := {
 	"plate": ["nb3_rusted_salvaged_plate_worn", 3.2, Color(0.66, 0.46, 0.34), 0.30, 1.0],
 	"worn": ["nb3_w1_sluice_iron", 1.7, Color(1.25, 1.18, 1.10), 0.75, 0.55],
 	"timber": ["w1_timber_beam", 2.4, Color(1.15, 1.02, 0.90), 0.0, 1.0],
+	"timber_v": ["w1_timber_beam", 2.4, Color(1.15, 1.02, 0.90), 0.0, 1.0],
 	"plank": ["w1_timber", 2.2, Color(1.25, 1.12, 1.0), 0.0, 1.0],
 	"new_plank": ["w1_timber", 2.6, Color(2.3, 1.85, 1.4), 0.0, 1.0],
 	"concrete": ["nb3_w1_dam_concrete", 4.0, Color(0.62, 0.50, 0.42), 0.0, 1.0],
@@ -37,7 +38,7 @@ var _solids: Array[Dictionary] = []
 static func material(key: String) -> Material:
 	if _cache.has(key):
 		return _cache[key]
-	var made := _glowing(GLOW[key]) if GLOW.has(key) else _scanned(MATERIALS[key]) if MATERIALS.has(key) else StandardMaterial3D.new()
+	var made := _glowing(GLOW[key]) if GLOW.has(key) else _scanned(MATERIALS[key], key == "timber_v") if MATERIALS.has(key) else StandardMaterial3D.new()
 	made.resource_name = "camp_" + key
 	_cache[key] = made
 	return made
@@ -52,12 +53,13 @@ static func _glowing(row: Array) -> Material:
 	return made
 
 
-static func _scanned(row: Array) -> Material:
+static func _scanned(row: Array, vertical_grain := false) -> Material:
 	var cloth := row.size() > 5
 	var made := ShaderMaterial.new()
 	made.shader = load(CLOTH if cloth else SCRAP)
 	if not cloth:
 		made.set_shader_parameter("look", load(PLATE if row[0] == "nb3_rusted_salvaged_plate_worn" else PBR % [row[0], "albedo"]))
+		made.set_shader_parameter("vertical_grain", vertical_grain)
 	made.set_shader_parameter("relief", load(PBR % [row[0], "normal"]))
 	made.set_shader_parameter("rough", load(PBR % [row[0], "roughness"]))
 	var tint: Color = row[2].srgb_to_linear()

@@ -3438,6 +3438,231 @@
    "exception_why": "One figure per place, seen from two metres; built like the rebuilt pilots, with fur, cloth and held things as separate surfaces."
   },
   {
+   "id": "ball_cradle",
+   "path": "res://assets/models/camp/ball_cradle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_cradle_bench.py",
+    "note": "Two Vignoles rails on split sleepers with curved boiler-ring saddles, tie plates, wedges, and mooring chain."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
+  },
+  {
+   "id": "ball_cradle_lod1",
+   "path": "res://assets/models/camp/ball_cradle_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_cradle_bench.py",
+    "note": "Two Vignoles rails on split sleepers with curved boiler-ring saddles, tie plates, wedges, and mooring chain. LOD1."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
+  },
+  {
+   "id": "ball_cradle_lod2",
+   "path": "res://assets/models/camp/ball_cradle_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_cradle_bench.py",
+    "note": "Two Vignoles rails on split sleepers with curved boiler-ring saddles, tie plates, wedges, and mooring chain. LOD2."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
+  },
+  {
+   "id": "bean_a",
+   "path": "res://assets/models/camp/bean_a.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_bean.py",
+    "note": "Inverted hard-hat planter on a brick with soil and bent sprout."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "bean_a_lod1",
+   "path": "res://assets/models/camp/bean_a_lod1.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_bean.py",
+    "note": "Inverted hard-hat planter on a brick with soil and bent sprout. LOD1."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "bean_a_lod2",
+   "path": "res://assets/models/camp/bean_a_lod2.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_bean.py",
+    "note": "Inverted hard-hat planter on a brick with soil and bent sprout. LOD2."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "bean_b",
+   "path": "res://assets/models/camp/bean_b.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_bean.py",
+    "note": "Inverted hard-hat planter with 0.70 m climbing bean on a stick and four large leaves."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "bean_b_lod1",
+   "path": "res://assets/models/camp/bean_b_lod1.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_bean.py",
+    "note": "Inverted hard-hat planter with 0.70 m climbing bean on a stick and four large leaves. LOD1."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "bean_b_lod2",
+   "path": "res://assets/models/camp/bean_b_lod2.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_bean.py",
+    "note": "Inverted hard-hat planter with 0.70 m climbing bean on a stick and four large leaves. LOD2."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "bean_c",
+   "path": "res://assets/models/camp/bean_c.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_bean.py",
+    "note": "Inverted hard-hat planter with bean vine climbing 2.0 m up a string with large leaves."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "bean_c_lod1",
+   "path": "res://assets/models/camp/bean_c_lod1.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_bean.py",
+    "note": "Inverted hard-hat planter with bean vine climbing 2.0 m up a string with large leaves. LOD1."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "bean_c_lod2",
+   "path": "res://assets/models/camp/bean_c_lod2.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_bean.py",
+    "note": "Inverted hard-hat planter with bean vine climbing 2.0 m up a string with large leaves. LOD2."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "bean_d",
+   "path": "res://assets/models/camp/bean_d.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_bean.py",
+    "note": "Inverted hard-hat planter with bean vine climbing 2.6 m up and 1.6 m left over a door frame with pods."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "bean_d_lod1",
+   "path": "res://assets/models/camp/bean_d_lod1.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_bean.py",
+    "note": "Inverted hard-hat planter with bean vine climbing 2.6 m up and 1.6 m left over a door frame with pods. LOD1."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "bean_d_lod2",
+   "path": "res://assets/models/camp/bean_d_lod2.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_bean.py",
+    "note": "Inverted hard-hat planter with bean vine climbing 2.6 m up and 1.6 m left over a door frame with pods. LOD2."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
    "id": "board_frame",
    "path": "res://assets/models/camp/board_frame.glb",
    "class": "park_large",
@@ -3481,6 +3706,231 @@
     "draws": 4
    },
    "exception_why": "Steel door frame, concrete footings, and separate bent-corner paper node."
+  },
+  {
+   "id": "boot_a",
+   "path": "res://assets/models/camp/boot_a.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_boot.py",
+    "note": "Empty rubber work boot with straw tufts."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "boot_a_lod1",
+   "path": "res://assets/models/camp/boot_a_lod1.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_boot.py",
+    "note": "Empty rubber work boot with straw tufts. LOD1."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "boot_a_lod2",
+   "path": "res://assets/models/camp/boot_a_lod2.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_boot.py",
+    "note": "Empty rubber work boot with straw tufts. LOD2."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "boot_b",
+   "path": "res://assets/models/camp/boot_b.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_boot.py",
+    "note": "Rubber work boot with nesting hen and separate HenHead node."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "boot_b_lod1",
+   "path": "res://assets/models/camp/boot_b_lod1.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_boot.py",
+    "note": "Rubber work boot with nesting hen and separate HenHead node. LOD1."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "boot_b_lod2",
+   "path": "res://assets/models/camp/boot_b_lod2.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_boot.py",
+    "note": "Rubber work boot with nesting hen and separate HenHead node. LOD2."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "boot_c",
+   "path": "res://assets/models/camp/boot_c.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_boot.py",
+    "note": "Rubber work boot with nesting hen, HenHead, and two chicks (Chick1, Chick2)."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "boot_c_lod1",
+   "path": "res://assets/models/camp/boot_c_lod1.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_boot.py",
+    "note": "Rubber work boot with nesting hen, HenHead, and two chicks (Chick1, Chick2). LOD1."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "boot_c_lod2",
+   "path": "res://assets/models/camp/boot_c_lod2.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_boot.py",
+    "note": "Rubber work boot with nesting hen, HenHead, and two chicks (Chick1, Chick2). LOD2."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "boot_crate",
+   "path": "res://assets/models/camp/boot_crate.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_boot.py",
+    "note": "0.70 x 0.50 x 0.35 m slatted wooden crate with corner cleats and iron straps."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "boot_crate_lod1",
+   "path": "res://assets/models/camp/boot_crate_lod1.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_boot.py",
+    "note": "0.70 x 0.50 x 0.35 m slatted wooden crate with corner cleats and iron straps. LOD1."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "boot_crate_lod2",
+   "path": "res://assets/models/camp/boot_crate_lod2.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_boot.py",
+    "note": "0.70 x 0.50 x 0.35 m slatted wooden crate with corner cleats and iron straps. LOD2."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "boot_d",
+   "path": "res://assets/models/camp/boot_d.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_boot.py",
+    "note": "Rubber work boot with hen on the toe (HenHead) and five chicks (Chick1..Chick5)."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "boot_d_lod1",
+   "path": "res://assets/models/camp/boot_d_lod1.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_boot.py",
+    "note": "Rubber work boot with hen on the toe (HenHead) and five chicks (Chick1..Chick5). LOD1."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "boot_d_lod2",
+   "path": "res://assets/models/camp/boot_d_lod2.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_boot.py",
+    "note": "Rubber work boot with hen on the toe (HenHead) and five chicks (Chick1..Chick5). LOD2."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
   },
   {
    "id": "camp_barrel",
@@ -4664,6 +5114,231 @@
    }
   },
   {
+   "id": "jar_a",
+   "path": "res://assets/models/camp/jar_a.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_jar.py",
+    "note": "Preserving jar with wire clip, tied cloth, clear Brew vertex gradient, separate Glass, and cucumbers."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "jar_a_lod1",
+   "path": "res://assets/models/camp/jar_a_lod1.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_jar.py",
+    "note": "Preserving jar with wire clip, tied cloth, clear Brew vertex gradient, separate Glass, and cucumbers. LOD1."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "jar_a_lod2",
+   "path": "res://assets/models/camp/jar_a_lod2.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_jar.py",
+    "note": "Preserving jar with wire clip, tied cloth, clear Brew vertex gradient, separate Glass, and cucumbers. LOD2."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "jar_b",
+   "path": "res://assets/models/camp/jar_b.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_jar.py",
+    "note": "Preserving jar with milky-bottom Brew vertex gradient, separate Glass, and cucumbers."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "jar_b_lod1",
+   "path": "res://assets/models/camp/jar_b_lod1.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_jar.py",
+    "note": "Preserving jar with milky-bottom Brew vertex gradient, separate Glass, and cucumbers. LOD1."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "jar_b_lod2",
+   "path": "res://assets/models/camp/jar_b_lod2.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_jar.py",
+    "note": "Preserving jar with milky-bottom Brew vertex gradient, separate Glass, and cucumbers. LOD2."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "jar_c",
+   "path": "res://assets/models/camp/jar_c.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_jar.py",
+    "note": "Preserving jar with cloudy Brew vertex gradient, two glass bubbles, and domed tied cloth."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "jar_c_lod1",
+   "path": "res://assets/models/camp/jar_c_lod1.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_jar.py",
+    "note": "Preserving jar with cloudy Brew vertex gradient, two glass bubbles, and domed tied cloth. LOD1."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "jar_c_lod2",
+   "path": "res://assets/models/camp/jar_c_lod2.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_jar.py",
+    "note": "Preserving jar with cloudy Brew vertex gradient, two glass bubbles, and domed tied cloth. LOD2."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "jar_d",
+   "path": "res://assets/models/camp/jar_d.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_jar.py",
+    "note": "Preserving jar with opaque Brew vertex gradient, pushed-up cloth, dried glass dribble, and wood ring."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "jar_d_lod1",
+   "path": "res://assets/models/camp/jar_d_lod1.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_jar.py",
+    "note": "Preserving jar with opaque Brew vertex gradient, pushed-up cloth, dried glass dribble, and wood ring. LOD1."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "jar_d_lod2",
+   "path": "res://assets/models/camp/jar_d_lod2.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_jar.py",
+    "note": "Preserving jar with opaque Brew vertex gradient, pushed-up cloth, dried glass dribble, and wood ring. LOD2."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct matte storytelling material slots and animated child nodes (HenHead, Chick1..5, Glass, Brew)."
+  },
+  {
+   "id": "lamp_shade",
+   "path": "res://assets/models/camp/lamp_shade.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
+    "note": "0.84 m flared tin enamel lamp shade with chipped rim, brass socket, wire guard cage, pear bulb, and drop cable."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
+  },
+  {
+   "id": "lamp_shade_lod1",
+   "path": "res://assets/models/camp/lamp_shade_lod1.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
+    "note": "0.84 m flared tin enamel lamp shade with chipped rim, brass socket, wire guard cage, pear bulb, and drop cable. LOD1."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
+  },
+  {
+   "id": "lamp_shade_lod2",
+   "path": "res://assets/models/camp/lamp_shade_lod2.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
+    "note": "0.84 m flared tin enamel lamp shade with chipped rim, brass socket, wire guard cage, pear bulb, and drop cable. LOD2."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
+  },
+  {
    "id": "lane_chute_a",
    "path": "res://assets/models/camp/lane_chute_a.glb",
    "class": "park_large",
@@ -5021,6 +5696,451 @@
    "exception_why": "Base curb and hub plus rotating plate node with worn rail guides."
   },
   {
+   "id": "people_gauge_board",
+   "path": "res://assets/models/camp/people/gauge_board.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_trophy.py",
+    "note": "Upright gauge board with seven brass tags on nails, tag_1..tag_7 empties, and three blank brass dials."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_low_stool",
+   "path": "res://assets/models/camp/people/low_stool.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_stool.py",
+    "note": "Low wide tortoise-shaped stool (0.30 m high) worn smooth on four stubby flared pegged legs."
+   }
+  },
+  {
+   "id": "people_moss_place",
+   "path": "res://assets/models/camp/people/moss_place.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_moss.py",
+    "note": "The iron stove beside the road, with its Door on a hinge, the pipe, logs and coals inside, and the bench beside it."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "The door swings by itself, and stove, bench, coals and wood wear Camp's own materials."
+  },
+  {
+   "id": "people_pen_small",
+   "path": "res://assets/models/camp/people/pen_small.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_trophy.py",
+    "note": "Small corrugated shelter pen with wooden slat wings, blanket nest, wire coil, and collected nuts."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_seat_cannon",
+   "path": "res://assets/models/camp/people/seat_cannon.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_seats_rest.py",
+    "note": "Cannon corner: bolted steel seat block, woven mat stitched with please, and knitted scarf on an iron hook."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_seat_kest",
+   "path": "res://assets/models/camp/people/seat_kest.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_seats_rest.py",
+    "note": "Kest corner: angled timber and iron perch with white chalk tally marks, hanging brass plumb line, and stopwatch."
+   },
+   "exception": {
+    "draws": 7
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_seat_patch",
+   "path": "res://assets/models/camp/people/seat_patch.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_seats_rest.py",
+    "note": "Patch corner: dented kettle beside a rumpled blanket nest under a low timber table frame."
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_seat_rivet",
+   "path": "res://assets/models/camp/people/seat_rivet.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_rivet.py",
+    "note": "Rivet seat: bent iron cage door on timber chocks, brass listening rod, and five steel bearings in size order."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_seat_sable",
+   "path": "res://assets/models/camp/people/seat_sable.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_seats_rest.py",
+    "note": "Sable corner: bolted timber drop-off ledge with worn steel lip, scuffed landing pad, and oil rag."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_seat_tally",
+   "path": "res://assets/models/camp/people/seat_tally.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_seats_rest.py",
+    "note": "Tally corner: dispatch stool beside a tilted twelve-lamp switchboard with eleven lit lamps and one dark polished lamp."
+   },
+   "exception": {
+    "draws": 7
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_seat_tarn",
+   "path": "res://assets/models/camp/people/seat_tarn.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_tarn.py",
+    "note": "Tarn seat: small heavy stool mended with brass collar and rim, riveted cup-ring, and cracked teacup mended with brass staples."
+   },
+   "exception": {
+    "draws": 5
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_stove_things",
+   "path": "res://assets/models/camp/people/stove_things.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_yard.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/stove_things.py",
+    "note": "What lies on the bench beside the stove: loaf, knife, paper, string, pencil, spectacles and an apple with its peel. One mesh, one painted atlas."
+   }
+  },
+  {
+   "id": "people_trophy_plates",
+   "path": "res://assets/models/camp/people/trophy_plates.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_trophy.py",
+    "note": "Six stamped machine number plates wired crooked onto a weathered timber rail."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "people_washing_line",
+   "path": "res://assets/models/camp/people/washing_line.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/people_trophy.py",
+    "note": "Two steel pipes, sagging wire cable, blanket, two crew shirts, and one lone glove with wind vertex colour."
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "Distinct material slots for small Camp storytelling props (iron, wood, brass, paper, enamel, cloth)."
+  },
+  {
+   "id": "pole_foot",
+   "path": "res://assets/models/camp/pole_foot.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
+    "note": "0.84 m riveted steel drum filled with concrete, rolled chime rims, dents, anchor bolts, and wedged base stones."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
+  },
+  {
+   "id": "pole_foot_lod1",
+   "path": "res://assets/models/camp/pole_foot_lod1.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
+    "note": "0.84 m riveted steel drum filled with concrete, rolled chime rims, dents, anchor bolts, and wedged base stones. LOD1."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
+  },
+  {
+   "id": "pole_foot_lod2",
+   "path": "res://assets/models/camp/pole_foot_lod2.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
+    "note": "0.84 m riveted steel drum filled with concrete, rolled chime rims, dents, anchor bolts, and wedged base stones. LOD2."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
+  },
+  {
+   "id": "hole_board",
+   "path": "res://assets/models/camp/story/hole_board.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/round_holes.py",
+    "note": "Weathered timber board with one clean 6 cm round through-hole."
+   }
+  },
+  {
+   "id": "hole_brick",
+   "path": "res://assets/models/camp/story/hole_brick.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/round_holes.py",
+    "note": "Kiln brick with one clean 6 cm round through-hole."
+   }
+  },
+  {
+   "id": "hole_canvas",
+   "path": "res://assets/models/camp/story/hole_canvas.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/round_holes.py",
+    "note": "Stitched canvas swatch with brass grommets and one clean 6 cm round through-hole."
+   }
+  },
+  {
+   "id": "hole_tin",
+   "path": "res://assets/models/camp/story/hole_tin.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/round_holes.py",
+    "note": "Corrugated tin sheet with one clean 6 cm round through-hole."
+   }
+  },
+  {
+   "id": "lunch_tin_closed",
+   "path": "res://assets/models/camp/story/lunch_tin_closed.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "Closed dented enamel lunch tin (24x16x10 cm), bottom-center origin, wire catches, wooden handle grip."
+   }
+  },
+  {
+   "id": "lunch_tin_closed_lod1",
+   "path": "res://assets/models/camp/story/lunch_tin_closed_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "lunch_tin_closed LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "LOD1 for lunch_tin_closed."
+   }
+  },
+  {
+   "id": "lunch_tin_closed_lod2",
+   "path": "res://assets/models/camp/story/lunch_tin_closed_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "lunch_tin_closed LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "LOD2 for lunch_tin_closed."
+   }
+  },
+  {
+   "id": "lunch_tin_open_empty",
+   "path": "res://assets/models/camp/story/lunch_tin_open_empty.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "Open clean empty lunch tin, lid swung back 112 deg, loose catches."
+   }
+  },
+  {
+   "id": "lunch_tin_open_empty_lod1",
+   "path": "res://assets/models/camp/story/lunch_tin_open_empty_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "lunch_tin_open_empty LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "LOD1 for lunch_tin_open_empty."
+   }
+  },
+  {
+   "id": "lunch_tin_open_empty_lod2",
+   "path": "res://assets/models/camp/story/lunch_tin_open_empty_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "lunch_tin_open_empty LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "LOD2 for lunch_tin_open_empty."
+   }
+  },
+  {
+   "id": "lunch_tin_open_full",
+   "path": "res://assets/models/camp/story/lunch_tin_open_full.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "Open lunch tin with bread loaf in wax paper, green leaves, and yellow dandelions."
+   }
+  },
+  {
+   "id": "lunch_tin_open_full_lod1",
+   "path": "res://assets/models/camp/story/lunch_tin_open_full_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "lunch_tin_open_full LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "LOD1 for lunch_tin_open_full."
+   }
+  },
+  {
+   "id": "lunch_tin_open_full_lod2",
+   "path": "res://assets/models/camp/story/lunch_tin_open_full_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "lunch_tin_open_full LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "LOD2 for lunch_tin_open_full."
+   }
+  },
+  {
+   "id": "lunch_tin_string",
+   "path": "res://assets/models/camp/story/lunch_tin_string.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "Closed lunch tin wrapped in butcher paper and twine string with bow."
+   }
+  },
+  {
+   "id": "lunch_tin_string_lod1",
+   "path": "res://assets/models/camp/story/lunch_tin_string_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "lunch_tin_string LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "LOD1 for lunch_tin_string."
+   }
+  },
+  {
+   "id": "lunch_tin_string_lod2",
+   "path": "res://assets/models/camp/story/lunch_tin_string_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "lunch_tin_string LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "LOD2 for lunch_tin_string."
+   }
+  },
+  {
+   "id": "rota_board",
+   "path": "res://assets/models/camp/story/rota_board.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/rota_board.py",
+    "note": "Framed chalk-ruled slate board with 10 hooks and 9 brass crew tags."
+   }
+  },
+  {
+   "id": "story_cup",
+   "path": "res://assets/models/camp/story/story_cup.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/story_cup.py",
+    "note": "Enamel mug (~10x11 cm) with chipped dark rolled rim, D-handle, separate tea node surface."
+   }
+  },
+  {
    "id": "ticket_desk",
    "path": "res://assets/models/camp/story/ticket_desk.glb",
    "class": "prop",
@@ -5032,6 +6152,107 @@
     "recipe": "tools/blender/camp/story/trace_props.py",
     "note": "Folding ticket desk (desk height 0.70 m, leg room to 0.62 m, stool seat height 0.36 m, free leg/stool room behind desk). Separate nodes: Stool, Stamp, TicketPile (0.08x0.12x0.04 m), CashTin (child CashTinLid on -Z hinge), PriceBoard (child price_board_face)."
    }
+  },
+  {
+   "id": "time_clock",
+   "path": "res://assets/models/camp/story/time_clock.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp story prop (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/time_clock.py",
+    "note": "Oak-case wall time clock with bell, 12-card rack, tick dial, movable nodes Lever/HandHour/HandMinute/Punch."
+   }
+  },
+  {
+   "id": "table_bench",
+   "path": "res://assets/models/camp/table_bench.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_cradle_bench.py",
+    "note": "Two weathered 4.0 m bench planks resting on an axle stand, cut sleeper stub, and stacked wooden crates."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
+  },
+  {
+   "id": "table_bench_lod1",
+   "path": "res://assets/models/camp/table_bench_lod1.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_cradle_bench.py",
+    "note": "Two weathered 4.0 m bench planks resting on an axle stand, cut sleeper stub, and stacked wooden crates. LOD1."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
+  },
+  {
+   "id": "table_bench_lod2",
+   "path": "res://assets/models/camp/table_bench_lod2.glb",
+   "class": "park_prop",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_cradle_bench.py",
+    "note": "Two weathered 4.0 m bench planks resting on an axle stand, cut sleeper stub, and stacked wooden crates. LOD2."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
+  },
+  {
+   "id": "table_trestle",
+   "path": "res://assets/models/camp/table_trestle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
+    "note": "8.27 m sluice-gate table deck with riveted edge channels, under-ribs, end guide wheel, and braced timber trestles."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
+  },
+  {
+   "id": "table_trestle_lod1",
+   "path": "res://assets/models/camp/table_trestle_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
+    "note": "8.27 m sluice-gate table deck with riveted edge channels, under-ribs, end guide wheel, and braced timber trestles. LOD1."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
+  },
+  {
+   "id": "table_trestle_lod2",
+   "path": "res://assets/models/camp/table_trestle_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/camp_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/parts_c_table_lamp_pole.py",
+    "note": "8.27 m sluice-gate table deck with riveted edge channels, under-ribs, end guide wheel, and braced timber trestles. LOD2."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
   },
   {
    "id": "cannon_launcher_body",
@@ -49494,7 +50715,7 @@
    "path": "res://assets/models/world_one/canal_intake_board.glb",
    "pivot": "floor, middle; painted face towards -z (upstream)",
    "provenance": {
-    "note": "Five upright planks on three rails; a red triangle warning and a band of slashes, worn; nail heads with rust under them",
+    "note": "Five upright planks on three rails; a cream triangle warning and a band of slashes, worn; nail heads with rust under them",
     "recipe": "tools/blender/world_one/canal_intake_board.py"
    },
    "ships": true,
@@ -59707,6 +60928,61 @@
    }
   },
   {
+   "id": "oak_wood",
+   "path": "res://assets/textures/camp/story/oak_wood.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "Story prop oak surfaces",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/time_clock.py",
+    "note": "Procedural 512px aged oak wood grain."
+   }
+  },
+  {
+   "id": "punch_card",
+   "path": "res://assets/textures/camp/story/punch_card.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "time_clock.glb card rack stock",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/time_clock.py",
+    "note": "Procedural 512px ruled manila card stock."
+   }
+  },
+  {
+   "id": "rota_slate",
+   "path": "res://assets/textures/camp/story/rota_slate.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "rota_board.glb slate face",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/rota_board.py",
+    "note": "Procedural 1K dusty chalk-ruled slate surface (no text)."
+   }
+  },
+  {
+   "id": "story_brick",
+   "path": "res://assets/textures/camp/story/story_brick.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "hole_brick.glb clay surface",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/round_holes.py",
+    "note": "Procedural 512px kiln-fired clay brick surface."
+   }
+  },
+  {
+   "id": "story_canvas",
+   "path": "res://assets/textures/camp/story/story_canvas.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "hole_canvas.glb weave surface",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/round_holes.py",
+    "note": "Procedural 512px heavy woven canvas swatch."
+   }
+  },
+  {
    "id": "ticket_price_board",
    "path": "res://assets/textures/camp/story/ticket_price_board.png",
    "class": "texture",
@@ -59715,6 +60991,28 @@
    "provenance": {
     "recipe": "tools/blender/camp/story/trace_props.py",
     "note": "Hand-painted fare board graphic (no text)."
+   }
+  },
+  {
+   "id": "time_clock_dial",
+   "path": "res://assets/textures/camp/story/time_clock_dial.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "time_clock.glb dial face",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/time_clock.py",
+    "note": "Procedural 1K aged cream clock dial with plain ticks (no text/numbers)."
+   }
+  },
+  {
+   "id": "tin_enamel",
+   "path": "res://assets/textures/camp/story/tin_enamel.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "Story prop enamel tin surfaces",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/lunch_tin.py",
+    "note": "Procedural 512px speckled weathered enamel tin."
    }
   },
   {
@@ -61689,6 +62987,9 @@
   "arena_bowl_foundry",
   "arena_bowl_yard",
   "arena_waking_rim_sector.glb",
+  "ball_cradle",
+  "ball_cradle_lod1",
+  "ball_cradle_lod2",
   "ball_look_bell",
   "ball_look_cutaway",
   "ball_look_cutaway_c2",
@@ -61722,6 +63023,18 @@
   "bc_run_lamp_low",
   "bc_run_lamp_tall",
   "bc_warning_beam",
+  "bean_a",
+  "bean_a_lod1",
+  "bean_a_lod2",
+  "bean_b",
+  "bean_b_lod1",
+  "bean_b_lod2",
+  "bean_c",
+  "bean_c_lod1",
+  "bean_c_lod2",
+  "bean_d",
+  "bean_d_lod1",
+  "bean_d_lod2",
   "bed_cut",
   "bed_floor",
   "bed_recess",
@@ -61739,6 +63052,21 @@
   "boom_crane_wreck_a_tripo",
   "boom_log",
   "boom_tender_clips",
+  "boot_a",
+  "boot_a_lod1",
+  "boot_a_lod2",
+  "boot_b",
+  "boot_b_lod1",
+  "boot_b_lod2",
+  "boot_c",
+  "boot_c_lod1",
+  "boot_c_lod2",
+  "boot_crate",
+  "boot_crate_lod1",
+  "boot_crate_lod2",
+  "boot_d",
+  "boot_d_lod1",
+  "boot_d_lod2",
   "boss_brindle",
   "boss_brindle_admiral",
   "boss_brindle_admiral_detail1",
@@ -63651,6 +64979,10 @@
   "highdraft_wind_harp_b_far",
   "highdraft_wind_horizon",
   "highdraft_wind_mesas",
+  "hole_board",
+  "hole_brick",
+  "hole_canvas",
+  "hole_tin",
   "hooker_clips",
   "hr_ledge_bush",
   "hr_ledge_grass",
@@ -63693,6 +65025,18 @@
   "isle_stone_basket_empty",
   "isle_tram_head",
   "isle_wind_screen",
+  "jar_a",
+  "jar_a_lod1",
+  "jar_a_lod2",
+  "jar_b",
+  "jar_b_lod1",
+  "jar_b_lod2",
+  "jar_c",
+  "jar_c_lod1",
+  "jar_c_lod2",
+  "jar_d",
+  "jar_d_lod1",
+  "jar_d_lod2",
   "jolt_layer_clips",
   "keeper_flag",
   "kicker_wedge",
@@ -63702,6 +65046,9 @@
   "kite_drone_clips",
   "kloofendal_48d_partly_cloudy_puresky_2k.hdr",
   "lamp_curve_module",
+  "lamp_shade",
+  "lamp_shade_lod1",
+  "lamp_shade_lod2",
   "lamp_straight_module",
   "lamp_swarm_clips",
   "landmark_dam",
@@ -63845,6 +65192,18 @@
   "lockers_turntable",
   "lockers_turntable_lod1",
   "lockers_turntable_lod2",
+  "lunch_tin_closed",
+  "lunch_tin_closed_lod1",
+  "lunch_tin_closed_lod2",
+  "lunch_tin_open_empty",
+  "lunch_tin_open_empty_lod1",
+  "lunch_tin_open_empty_lod2",
+  "lunch_tin_open_full",
+  "lunch_tin_open_full_lod1",
+  "lunch_tin_open_full_lod2",
+  "lunch_tin_string",
+  "lunch_tin_string_lod1",
+  "lunch_tin_string_lod2",
   "mag_trapper_clips",
   "mend_ward_post",
   "mesa_lip_kicker",
@@ -63997,6 +65356,7 @@
   "net_shoe",
   "net_tile",
   "netcaster_clips",
+  "oak_wood",
   "old_workings",
   "orbital_flywheel_sat",
   "ordnance_lobber_mortar",
@@ -64099,6 +65459,20 @@
   "penstock_run",
   "penstock_run_detail1",
   "penstock_run_detail2",
+  "people_gauge_board",
+  "people_low_stool",
+  "people_moss_place",
+  "people_pen_small",
+  "people_seat_cannon",
+  "people_seat_kest",
+  "people_seat_patch",
+  "people_seat_rivet",
+  "people_seat_sable",
+  "people_seat_tally",
+  "people_seat_tarn",
+  "people_stove_things",
+  "people_trophy_plates",
+  "people_washing_line",
   "ph_boiler",
   "ph_boiler_break",
   "ph_boiler_detail1",
@@ -64287,6 +65661,9 @@
   "poi_yard_gate",
   "poi_yard_gate_lod1",
   "poi_yard_gate_lod2",
+  "pole_foot",
+  "pole_foot_lod1",
+  "pole_foot_lod2",
   "primer_coil",
   "primer_coil__escape_rail",
   "primer_coil__escape_vent",
@@ -64311,6 +65688,7 @@
   "prop_scrap_ingot",
   "prop_spool",
   "pump_relay",
+  "punch_card",
   "quarry_bellows",
   "radio_cache",
   "rail_run",
@@ -64345,6 +65723,8 @@
   "rogue_cable_tender",
   "rogue_gate_crane",
   "rogue_haul_skip",
+  "rota_board",
+  "rota_slate",
   "rubble_cluster",
   "sable_fur_c.webp",
   "sable_fur_f.webp",
@@ -64521,6 +65901,9 @@
   "station_part_press",
   "station_scrapper",
   "station_tri_terminal",
+  "story_brick",
+  "story_canvas",
+  "story_cup",
   "strut_bent",
   "strut_tall",
   "sunwheel_bend",
@@ -64542,6 +65925,12 @@
   "survey_tent_a_tripo",
   "swarm_remnant_clips",
   "swatter_clips",
+  "table_bench",
+  "table_bench_lod1",
+  "table_bench_lod2",
+  "table_trestle",
+  "table_trestle_lod1",
+  "table_trestle_lod2",
   "tailings_lip",
   "tailings_lip_detail1",
   "tailings_lip_detail2",
@@ -64553,6 +65942,9 @@
   "timber_portal",
   "timber_portal_detail1",
   "timber_portal_detail2",
+  "time_clock",
+  "time_clock_dial",
+  "tin_enamel",
   "trail_any_downbeat",
   "trail_atlas.png",
   "trail_cannon_recital",
