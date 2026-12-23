@@ -539,7 +539,7 @@ static func live(device) -> bool:
 
 
 func _forward() -> Vector3:
-	return -ctx.player.drive_basis.z
+	return -ctx.player.view_basis().z
 
 
 # The device E would reach now. While a hold runs it is the held device, as long as its

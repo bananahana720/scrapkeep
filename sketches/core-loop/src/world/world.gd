@@ -524,7 +524,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_show_ride()
 	terrain.use(stage)
 	_add_contraptions(stage)
-	_settle_landmark()
+	# Only then does the ball stand where the run goes on, and nothing may be put over it.
+	_settle_landmark.call_deferred()
 	var m = terrain.map()
 	_host_destructibles(m)
 	_host_pipe_works(m)

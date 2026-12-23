@@ -153,13 +153,14 @@ const SKID_KEEP := 0.6
 const SAIL_CLIMB_GRAVITY := 0.6
 
 
-static func apply(kit, state, tuning, intent, aim: Basis, body_state) -> void:
+# `aim` is where the player looks. `keys` is the frame the held keys are read in, where that differs.
+static func apply(kit, state, tuning, intent, aim: Basis, body_state, keys: Variant = null) -> void:
 	if kit == null:
 		return
 	var step: float = body_state.step
 	kit.tick_timers(step)
 	kit.vault_aim = {}
-	if _mount(kit, state, tuning, intent, aim, body_state, step):
+	if _mount(kit, state, tuning, intent, aim, body_state, step, keys):
 		if kit.on(SPRINT):
 			kit.abilities.slot(AbilityState.MOVEMENT).active = false
 			state.cruise_boost = 1.0
@@ -668,7 +669,7 @@ static func _hold_plant(kit, state, intent, body_state, step: float) -> bool:
 	return false
 
 
-static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: float) -> bool:
+static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: float, keys: Variant = null) -> bool:
 	if kit.mounted:
 		# The anchor already moved while we were pinned, including on the release tick.
 		_keep_body_line(kit, tuning, body_state)
@@ -700,7 +701,7 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 			return false
 		var roll := Vector3.ZERO
 		if _rolls_off(kit, intent, gauge.charging, step):
-			roll = _roll_off(kit, tuning, intent, aim, body_state.get_space_state())
+			roll = _roll_off(kit, tuning, intent, aim, aim if keys == null else keys, body_state.get_space_state())
 			if kit.mount_keys == kit.mount_key_old and not _ground_ahead(kit, roll.normalized(), body_state.get_space_state()):
 				kit.mount_key_s = 0.0
 				roll = Vector3.ZERO
@@ -842,10 +843,10 @@ static func _ground_ahead(kit, way: Vector3, space: PhysicsDirectSpaceState3D) -
 	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(to, to + Vector3.DOWN * MOUNT_DROP_M, WORLD_MASK)).is_empty()
 
 
-# The way the keys ask for as the camera sees it, or along the wall if they point into it. Speed the ball
+# The way the keys ask for, or along the wall if they point into it. Speed the ball
 # already had that way stays whole. Speed it only had into the wall comes back up to cruise.
-static func _roll_off(kit, tuning, intent, aim: Basis, space: PhysicsDirectSpaceState3D) -> Vector3:
-	var way := Rules.level_way(intent, aim).normalized()
+static func _roll_off(kit, tuning, intent, aim: Basis, keys: Basis, space: PhysicsDirectSpaceState3D) -> Vector3:
+	var way := Rules.level_way(intent, keys).normalized()
 	var out := Vector3(kit.mount_normal.x, 0.0, kit.mount_normal.z).normalized()
 	var into := way.dot(out)
 	if kit.mount_normal.y < WALKABLE_Y and into < 0.0:
