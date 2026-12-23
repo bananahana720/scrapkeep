@@ -9,11 +9,11 @@ extends "res://src/combat/rival.gd"
 const Rope := preload("res://src/combat/rival_rope.gd")
 
 const FISH := {
-	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "ahead": 12.0, "leap_max": 62.0, "clears": 3.0, "leap_longest": 3.6,
+	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 62.0, "clears": 3.0, "leap_longest": 3.6,
 	"cast_beats": 3.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "swerve": 8.0, "grab": 6.0, "rope_height": 5.0, "snag": 5.0, "low_half": 0.45,
 	"rope": 12.0, "tow_seconds": 3.5, "tow_longest": 7.0, "close": 4.0, "sling_beats": 3.0, "sling_ahead": 1.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
 	"wall_speed": 7.0, "wall_damage": 4.5, "wall_hardest": 20.0, "snap_speed": 15.0, "friend_damage": 2.6, "own_share": 14.0,
-	"lift_beats": 4.0, "throw_beats": 1.5, "lift_reach": 70.0, "throw_radius": 6.0, "thrown_damage": 45.0,
+	"lift_beats": 4.0, "throw_beats": 1.5, "lift_reach": 70.0, "throw_radius": 6.0, "steady_turn": 0.6, "steady_speed": 8.0, "steady_s": 0.3, "aim_longest": 1.4, "thrown_damage": 45.0,
 	"open_beats": 7.0, "off_balance_beats": 7.0,
 	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4,
 }
@@ -37,11 +37,11 @@ const WEARS := [
 ]
 const BOILER := {"radius": 1.1, "length": 2.8}
 
-enum Act { WAIT, LEAP, CAST, FLY, STUCK, TOW, LIFT, THROW, OPEN, LEAVE }
+enum Act { WAIT, LEAP, CAST, FLY, STUCK, TOW, LIFT, THROW, OPEN, LEAVE, AIM }
 
 # What the rest of the game reads of each act: the same words every rogue answers with.
 const READS := {
-	Act.WAIT: State.STALK, Act.LEAP: State.STALK, Act.CAST: State.WIND, Act.FLY: State.STRIKE, Act.STUCK: State.WEAK, Act.TOW: State.WEAK,
+	Act.WAIT: State.STALK, Act.LEAP: State.STALK, Act.AIM: State.STALK, Act.CAST: State.WIND, Act.FLY: State.STRIKE, Act.STUCK: State.WEAK, Act.TOW: State.WEAK,
 	Act.LIFT: State.WIND, Act.THROW: State.STRIKE, Act.OPEN: State.WEAK, Act.LEAVE: State.TURN,
 }
 
@@ -68,6 +68,9 @@ var _load: Node3D
 var _load_layer := 0
 var _boiler: MeshInstance3D
 var _owed := false
+var _throws := 0
+var _steady := 0.0
+var _heading := Vector3.ZERO
 var _rope: Node3D
 var _tilt := 0.0
 var _tilt_way := Vector3.FORWARD
@@ -105,9 +108,11 @@ func _physics_process(delta: float) -> void:
 		return
 	_clock += delta
 	_watch(delta)
+	_watch_turns(delta)
 	match act:
 		Act.WAIT: _step_wait(delta)
 		Act.LEAP: _step_leap(delta)
+		Act.AIM: _step_aim(delta)
 		Act.CAST: _step_cast(delta)
 		Act.FLY: _step_fly(delta)
 		Act.STUCK: _step_stuck(delta)
@@ -149,7 +154,39 @@ func _step_leap(delta: float) -> void:
 		_begin(Act.OPEN)
 	else:
 		attacks += 1
-		begin_act(Act.CAST if attacks % 2 == 1 else Act.LIFT)
+		if wants_to_throw():
+			_begin(Act.AIM)
+		else:
+			_throws = 0
+			begin_act(Act.CAST)
+
+
+# A ball that comes for it gets the hook after every throw. One that only rolls on gets two throws first.
+func wants_to_throw() -> bool:
+	var v: Vector3 = target.planar_velocity()
+	var comes := v.length() > 4.0 and v.normalized().dot(-_flat_to_ball().normalized()) > 0.6
+	return _throws < (1 if comes else 2)
+
+
+# It swings its hook and waits for the ball to roll straight, so that the mark lies where the
+# ball is going. A ball that keeps turning gets its throw all the same, only less true.
+func _step_aim(delta: float) -> void:
+	_move(delta, Vector3.ZERO)
+	_whirl()
+	if not ball_in_reach():
+		_hook_at = Vector3.INF
+		_begin(Act.LEAP)
+	elif _steady >= float(FISH.steady_s) or _clock >= float(FISH.aim_longest):
+		_throws += 1
+		begin_act(Act.LIFT)
+
+
+func _watch_turns(delta: float) -> void:
+	var v: Vector3 = target.planar_velocity()
+	var turned: float = absf(_heading.signed_angle_to(v, Vector3.UP)) if v.length() > 1.0 and _heading.length() > 1.0 else PI
+	_heading = v
+	var straight: bool = v.length() >= float(FISH.steady_speed) and target.state.grounded and turned <= float(FISH.steady_turn) * delta
+	_steady = _steady + delta if straight else 0.0
 
 
 # Beside and a little ahead of where the ball will be, on the side it is already on.
@@ -162,13 +199,15 @@ func _spot_beside() -> Vector3:
 		out.y = 0.0
 		return _within(_ball() + (out.normalized() if out.length() > 0.5 else Vector3.BACK) * float(FISH.beside))
 	var way := v.normalized()
+	# Far enough ahead that the ball passes it while it winds up, in the player's sight.
+	var lead := clampf(v.length() * float(FISH.ahead_s), float(FISH.ahead), float(FISH.ahead_max))
 	var right := way.cross(Vector3.UP)
 	var off := (global_position - _ball()).dot(right)
 	_side = signf(off) if absf(off) > 2.0 else _side
 	var best := Vector3.INF
 	for share in [1.0, 0.7, 0.4]:
 		for side in [_side, -_side]:
-			var spot := _within(ahead + way * float(FISH.ahead) + right * side * float(FISH.beside) * share)
+			var spot := _within(ahead + way * lead + right * side * float(FISH.beside) * share)
 			if absf(spot.y - half_height - ahead.y) <= float(FISH.level):
 				return spot
 			if not best.is_finite() or absf(spot.y - ahead.y) < absf(best.y - ahead.y):

@@ -4,11 +4,14 @@ const Game := preload("res://src/game.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const Rival := preload("res://src/combat/rival.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const Brute := preload("res://src/combat/plated_brute.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 
 # The gate crane's first meeting (combat/rogue_fisher.gd on combat/rival.gd), stepped by hand
 # at 60, 90 and 120 Hz: it waits for its place's line, warns at least 1.2 s, opens only for a
 # ball in reach and for one run-up of 3 s, loses a piece to every good ram and nothing to a
 # soft one, is dragged by a ball that rolls over its rope without costing that ball anything,
+# hits a ball that stays on its mark with the push of any heavy hit, which takes no speed from a ball,
 # keeps the others from attacking, and leaves at half health. A catch far off is wound in without
 # the pull adding up, a cast that lands near the ball takes, the ride ends by itself with the
 # crane lying open ahead of the ball, its hull turns and climbs slowly enough for SolidWatch, and it leaps over
@@ -50,6 +53,7 @@ func _run() -> void:
 		_drags(hz)
 		_drags_from_afar(hz)
 		_near_is_enough(hz)
+		_throw_hits(hz)
 		_slings(hz)
 		_walls_have_a_limit(hz)
 		_hull_stays_slow(hz)
@@ -209,6 +213,31 @@ func _cast_beside(hz: int, metres: float) -> bool:
 	var took: bool = rogue.act == rogue.Act.TOW
 	rogue.free()
 	return took
+
+
+func _throw_hits(hz: int) -> void:
+	for aside in [0.0, 9.0]:
+		var rogue := _crane()
+		rogue.started = true
+		_ball_at(rogue, 24.0)
+		var hits := []
+		rogue.hit_player.connect(func(amount: float, shove: Vector3): hits.append([amount, shove]))
+		rogue.begin_act(rogue.Act.LIFT)
+		game.player.reset_to(game.player.ball_position() + Vector3(0.0, 0.0, aside))
+		var seconds := 0.0
+		while rogue.act in [rogue.Act.LIFT, rogue.Act.THROW] and seconds < 6.0:
+			rogue.step_sim(1.0 / hz)
+			seconds += 1.0 / hz
+		if aside == 0.0:
+			_check(hits.size() == 1 and float(hits[0][0]) > 0.0, "%d Hz: its throw hits a ball on the mark once" % hz)
+			var push: Vector3 = hits[0][1] if hits.size() == 1 else Vector3.INF
+			_check(Vector2(push.x, push.z).length() <= Brute.SLAM_SHOVE + 0.01, "%d Hz: with the push of any heavy hit, %.1f m/s" % [hz, Vector2(push.x, push.z).length()])
+			for way in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+				var after: Vector3 = way * 20.0 + DamageRule.shove(way * 20.0, Vector3(9.0, 4.0, 0.0))
+				_check(Vector2(after.x, after.z).length() >= 20.0 - 0.01, "%d Hz: and it takes no speed from a ball rolling %s" % [hz, way])
+		else:
+			_check(hits.is_empty(), "%d Hz: a ball that left the mark goes free" % hz)
+		rogue.free()
 
 
 func _near_is_enough(hz: int) -> void:

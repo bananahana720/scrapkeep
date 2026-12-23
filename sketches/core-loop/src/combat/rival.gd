@@ -19,7 +19,7 @@ const WOUND_OF := {"slam": SLAMMED, "stomp": SLAMMED, "ram": RAMMED, "flail": HO
 
 const REACH := 45.0
 const RUN_UP_S := 3.0
-const LOST_S := 2.5
+const LOST_S := 1.5
 
 const GOOD_RAM := 14.0
 const RAM_APART_S := 0.4

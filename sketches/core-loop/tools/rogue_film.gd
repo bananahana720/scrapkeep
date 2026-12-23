@@ -2,7 +2,8 @@ extends SceneTree
 
 # One rogue fight, met the way the world's own director wakes it, ridden by a simple
 # scripted player. Drawn it saves frames, headless it only writes the log.
-#   -- --stage=1 --site=1 --style=ram|hook|pass|take --seconds=75 --dir=<frames> --log=<file>
+#   -- --stage=1 --site=1 --style=ram|hook|pass|watch|take --seconds=75 --dir=<frames> --log=<file>
+#   pass rolls on along the road, watch does the same but steers out of every mark that hurts;
 #   take rolls into the first attack's mark, then drags what caught it into its own crew;
 #   --meeting=2 asks for the second meeting;
 #   --site=own takes the park's own rogue place, --way=x,z the direction to come from;
@@ -100,7 +101,7 @@ func _main() -> void:
 	if String(_args.way) != "":
 		way = Vector2(float(String(_args.way).get_slice(",", 0)), float(String(_args.way).get_slice(",", 1))).normalized()
 	var from: Vector2 = plan.at - way * RUN_UP
-	if String(_args.style) == "pass":
+	if String(_args.style) in ["pass", "watch"]:
 		from += way.orthogonal() * PASS_SIDE
 	for spot in String(_args.via).split(";", false):
 		_via.append(Vector2(float(spot.get_slice(",", 0)), float(spot.get_slice(",", 1))))
@@ -163,13 +164,13 @@ func _ride(way: Vector2, seconds: float) -> void:
 			_note("over: gone after %.1f s, %.1f s of it within 30 m, its fastest step %.0f m/s" % [_clock, near_s, fastest_body])
 			ended = 0.0
 			continue
-		if rogue == null or String(_args.style) == "pass" or rogue.get("started") == false:
-			_drive(_along(way, ball), dt)
+		if rogue == null or String(_args.style) in ["pass", "watch"] or rogue.get("started") == false:
+			_drive(_clear_of(rogue, _along(way, ball), ball), dt)
 		else:
 			_fight(rogue, ball, dt)
 		if rogue == null:
 			continue
-		if String(_args.style) == "pass" and _via.is_empty() and String(_args.via) != "":
+		if String(_args.style) in ["pass", "watch"] and _via.is_empty() and String(_args.via) != "":
 			_note("the road is over")
 			break
 		var gap := ball.distance_to(rogue.global_position)
@@ -238,6 +239,21 @@ func _along(way: Vector2, ball: Vector3) -> Vector3:
 		_via.pop_front()
 	var to := _via[0] - Vector2(ball.x, ball.z) if not _via.is_empty() else way
 	return Vector3(to.x, 0.0, to.y)
+
+
+# The watcher turns off the straight way when it leads through a mark that hurts.
+func _clear_of(rogue: Node3D, way: Vector3, ball: Vector3) -> Vector3:
+	var mark: Node3D = rogue.telegraph() if rogue != null and String(_args.style) == "watch" else null
+	if mark == null or rogue.attack == String(rogue.row.attacks[0]):
+		return way
+	var to := mark.global_position - ball
+	to.y = 0.0
+	var v: Vector3 = _game.player.planar_velocity()
+	var side := v.normalized().cross(Vector3.UP)
+	var past := to.dot(side)
+	if to.dot(v) < 0.0 or absf(past) > float(mark.radius) + 3.0:
+		return way
+	return v.normalized() - side * (1.0 if past >= 0.0 else -1.0)
 
 
 func _goal(rogue: Node3D, ball: Vector3) -> Vector3:
