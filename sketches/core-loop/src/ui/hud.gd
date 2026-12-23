@@ -622,6 +622,7 @@ func setup(game_ref, menu_profile = null) -> void:
 	part_name = PartName.new()
 	add_child(part_name)
 	boss_spot = BossSpot.new()
+	boss_spot.place = _place_boss_spot
 	add_child(boss_spot)
 	danger_mark = DangerMark.new()
 	add_child(danger_mark)
@@ -1830,6 +1831,15 @@ func plate_in_the_way(plates: Array, waiting: bool) -> bool:
 	return plates.any(func(plate): return play.any(func(thing): return thing.has_area() and plate.grow(room).intersects(thing)))
 
 
+func _place_boss_spot(delta: float) -> void:
+	if game == null or game.flow == null or not game.flow.in_play():
+		return
+	if boss_plate != null:
+		boss_spot.step(delta, boss_plate.body(), game.camera.cam, boss_plate.guard(), boss_plate.open_left(), ball_rect(), game.player.shown_position())
+	else:
+		boss_spot.step(delta, null, null, 0.0, 0.0)
+
+
 # Where the ball is drawn, in screen pixels; empty when it is behind the camera.
 func ball_rect() -> Rect2:
 	var cam: Camera3D = game.camera.cam
@@ -2162,10 +2172,6 @@ func _process(delta: float) -> void:
 		_hud_last_quiet = false
 	if playing:
 		_health.follow(game.camera.cam, game.player.shown_position(), Tuning.RADIUS)
-		if boss_plate != null:
-			boss_spot.step(delta, boss_plate.body(), game.camera.cam, boss_plate.guard(), boss_plate.open_left(), ball_rect(), game.player.shown_position())
-		else:
-			boss_spot.step(delta, null, null, 0.0, 0.0)
 	if hud_mid or not playing:
 		danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
 		if playing:
