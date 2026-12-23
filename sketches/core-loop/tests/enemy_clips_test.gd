@@ -529,12 +529,13 @@ func _upgraded_combatants() -> void:
 # A machine without a crew body breaks up along its row: every part after the
 # first comes off by itself, also one whose row names two places for it.
 func _parts_come_loose() -> void:
-	for kind in EnemyClips.ROWS:
+	var seen: Array[String] = []
+	for kind: String in EnemyClips.ROWS:
 		var rows: Dictionary = EnemyClips.ROWS[kind].parts
 		if rows.size() < 2:
 			continue
 		var enemy = _spawn(kind)
-		var wanted := []
+		var wanted: Array[Node3D] = []
 		for part_name in rows.keys().slice(1):
 			for spec in rows[part_name]:
 				var part := EnemyClips.resolve_part(enemy.reaction_pivot, spec)
@@ -542,15 +543,21 @@ func _parts_come_loose() -> void:
 					wanted.append(part)
 		await _frames(2)
 		var driver = enemy.seated_clips()
-		if driver == null or wanted.is_empty():
-			enemy.free()
-			continue
-		var loose: Array = driver.loose_parts()
-		_t.check("%s breaks into the parts of its row" % kind,
-			wanted.all(func(part): return part in loose) and driver.part_named(rows.keys()[1]) in wanted,
-			"%d of %d" % [loose.size(), wanted.size()])
+		# The Warden's parts stand beside the model, where a search by name does not look.
+		var inside: bool = not wanted.is_empty() and enemy.reaction_pivot.is_ancestor_of(wanted[0])
+		if driver != null and not wanted.is_empty() and driver.die(Vector3.FORWARD):
+			seen.append(kind)
+			var loose: Array[Node3D] = driver.loose_parts()
+			_t.check("%s breaks into the parts of its row" % kind,
+				wanted.all(func(part): return part in loose) and (not inside or driver.part_named(rows.keys()[1]) in wanted),
+				"%d loose, %d in the row" % [loose.size(), wanted.size()])
+			enemy.get_parent().get_node("DeathClip").free()
 		enemy.free()
 		await _frames(1)
+	var two_places := EnemyClips.ROWS.keys().filter(func(kind):
+		return EnemyClips.ROWS[kind].parts.values().any(func(specs): return specs.any(func(spec): return spec is Array)))
+	_t.eq("no machine with two places for a part was left out",
+		two_places.filter(func(kind): return not kind in seen), [])
 
 
 func _run() -> void:

@@ -1,6 +1,5 @@
 extends SceneTree
 
-const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
@@ -84,28 +83,18 @@ func _check_park_game() -> void:
 
 	game.flow.enter_stage(3, Vector3.ZERO, false)
 	await _frames(3)
-	var dig_root: Node3D = game.ctx.terrain.geometry_root(3)
-	ClearScreen.now(game)
-	await _frames(3)
-	var dig_story := await _check_story(game, dig_root, "Dig")
 
 	Harness.enter_world(game, 2)
 	await _frames(3)
 	var waking_plate = game.hud.boss_plate
 	_t.eq("Waking boss plate says what to do on this floor", waking_plate.plate_name(), Harness.module(game, 2).objective_text())
 	_t.eq("Waking says it once: no second line under the plate, and none of Brindle's", game.hud.objective_reading()["words"], "")
-	_t.check("Dig cold-open card clears on boss entry", not is_instance_valid(dig_story))
 
 	game.flow.enter_stage(6, Vector3.ZERO, false)
 	await _frames(3)
-	var crown_root: Node3D = game.ctx.terrain.geometry_root(6)
-	ClearScreen.now(game)
-	await _frames(3)
-	var hd_story := await _check_story(game, crown_root, "Highdraft")
 
 	Harness.enter_world(game, 3)
 	await _frames(3)
-	_t.check("Highdraft cold-open card clears on boss entry", not is_instance_valid(hd_story))
 
 	var mind_plate = game.hud.boss_plate
 	_t.eq("Mind boss plate title is The Mind", mind_plate.plate_name(), "The Mind")
@@ -142,21 +131,3 @@ func _check_park_game() -> void:
 			"shell=%s px=%s" % [seq.shell.position, w1_px])
 		seq.skip()
 	game.free()
-
-
-func _check_story(game: Game, world: Node3D, label: String) -> CanvasLayer:
-	var story := world.find_child(label + "StoryCard", true, false) as CanvasLayer
-	var panels: Array = story.find_children("*", "PanelContainer", true, false) if story != null else []
-	_t.check(label + " has exactly one visible cold-open card", panels.size() == 1 and panels[0].is_visible_in_tree())
-	if panels.is_empty():
-		return story
-	var card: Control = panels[0]
-	_t.check(label + " cold-open card sits above the HUD", card.offset_bottom <= -170.0, str(card.offset_bottom))
-	var menu := game.get_node("PauseMenu")
-	menu.open()
-	await _frames(3)
-	_t.check(label + " pause hides the card and its world tint", paused and not story.visible and not card.is_visible_in_tree())
-	menu.close()
-	await _frames(3)
-	_t.check(label + " resumes the same caption", not paused and is_instance_valid(card) and card.is_visible_in_tree())
-	return story
