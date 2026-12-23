@@ -6,4 +6,4 @@
   {"id": "flume_rogue", "at": [-250, -200], "radius_m": 45,
    "why": "every way passes it on level ground; never together with weir_surge beside it, and never on a ball riding a trough"}],
  "risk_rows": [
-  {"id": "flume_wasteway", "route": "canal_lower", "hazards": ["wasteway_flash_flood"], "reward": "wasteway_chute", "payload": {"kind": "double_core_cache", "cores": 2, "at": [136, 455]}}]}
+  {"id": "flume_wasteway", "route": "canal_lower", "hazards": ["forecourt_brutes", "wasteway_chasers"], "reward": "wasteway_chute", "payload": {"kind": "double_core_cache", "cores": 2, "at": [136, 455]}}]}

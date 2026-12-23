@@ -276,7 +276,7 @@ const SHIFT_ORDERS := {
 		"pays": {"license_stamp": "waking"},
 	},
 	"so_w2_waking_warden": {
-		"name": "Bench Sweep", "text": "Break a Hive Warden in the Dig.",
+		"name": "Bench Sweep", "text": "Break the Hoist Warden in the Pit.",
 		"track": "shift", "issuer": "moss", "maker": "waking", "world": 2,
 		"objective": {"on": "beacon_unsealed", "count": 1, "need": {"world": 2}},
 		"pays": {"license_stamp": "waking"},
@@ -294,7 +294,7 @@ const SHIFT_ORDERS := {
 		"pays": {"license_stamp": "spillway_works"},
 	},
 	"so_w3_mind_warden": {
-		"name": "Crown Sweep", "text": "Break a Mind Warden in the Highdraft.",
+		"name": "Isle Sweep", "text": "Break the Ballast Warden at the Hanging Isles.",
 		"track": "shift", "issuer": "moss", "maker": "mind_glass", "world": 3,
 		"objective": {"on": "beacon_unsealed", "count": 1, "need": {"world": 3}},
 		"pays": {"license_stamp": "mind_glass"},

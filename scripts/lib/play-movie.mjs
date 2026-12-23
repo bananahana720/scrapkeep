@@ -13,6 +13,23 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 export class PendingFrame extends Error {}
 
+export function wavFile(pcm) {
+  const head = Buffer.alloc(44);
+  head.write("RIFF", 0);
+  head.writeUInt32LE(36 + pcm.length, 4);
+  head.write("WAVEfmt ", 8);
+  head.writeUInt32LE(16, 16);
+  head.writeUInt16LE(1, 20);
+  head.writeUInt16LE(2, 22);
+  head.writeUInt32LE(48000, 24);
+  head.writeUInt32LE(48000 * 4, 28);
+  head.writeUInt16LE(4, 32);
+  head.writeUInt16LE(16, 34);
+  head.write("data", 36);
+  head.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([head, pcm]);
+}
+
 export async function pictures(out, cursor) {
   for (let retry = 0; ; retry++) {
     try {
@@ -120,24 +137,7 @@ export function frames(out, cursor = {}) {
           } catch {}
         });
       }
-      execFileSync(
-        "ffmpeg",
-        [
-          "-loglevel",
-          "error",
-          "-y",
-          "-f",
-          "s16le",
-          "-ar",
-          "48000",
-          "-ac",
-          "2",
-          "-i",
-          "pipe:0",
-          wav,
-        ],
-        { input: Buffer.concat(audio.slice(0, count)) },
-      );
+      writeFileSync(wav, wavFile(Buffer.concat(audio.slice(0, count))));
       Object.assign(result, { strip, wav });
     }
     return result;

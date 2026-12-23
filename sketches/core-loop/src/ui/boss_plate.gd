@@ -426,6 +426,9 @@ func guard() -> float:
 func open_left() -> float:
 	if not active() or not _open():
 		return 0.0
+	# A machine that times its own opening runs the ring by that clock.
+	if not rogue() and _warden.has_method("open_share") and _warden.open_share() >= 0.0:
+		return maxf(0.01, _warden.open_share())
 	return 1.0 if rogue() else maxf(0.01, bar_fraction())
 
 

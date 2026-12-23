@@ -9,18 +9,31 @@ const CraftTurns := preload("res://src/core/craft_turns.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const TurnMoves := preload("res://src/combat/turn_moves.gd")
+const Interact := preload("res://src/world/interact.gd")
+const StakeDevices := preload("res://src/world/stake_devices.gd")
 const T := preload("res://tests/support/t.gd")
 
-# smoke: timeout=300s
+# smoke: timeout=420s
 # The key of a craft turn, beside the ball (turn_moves.gd, first_steps.gd, key_glyphs.gd):
 #   - it is the player's own, a pad's when a pad was used last; of two the first, and the second once that is pressed;
 #   - it stands there only while the move would do something, six seconds at most, and never again once it was done;
 #   - a Warden, another card, another key and a thing to open in front of the ball come first;
-#   - one press of the use key opens the thing or makes the move, on the rope too, never both.
+#   - one press of the use key opens the thing or makes the move, on the rope too, never both;
+#   - opening any kind of thing in mid-swing leaves the ball its speed and its way, and the game runs on;
+#   - a turn that needs no key costs no search in front of the ball.
 #
 #   --plant-hint-deaf    nothing in front of the ball ever has the use key first
 #   --plant-hint-forgets the move is never counted as done
+#   --plant-hint-stalls  opening a thing holds the ball for a moment
 #   --plant-hint-crowds  the hint does not wait behind other keys (key_glyphs.gd is changed before it loads)
+
+# It looks for the park's ground, which lies far under the deck of this test.
+class OnTheDeck:
+	extends "res://src/world/cracked_cache.gd"
+
+	func ground_y(_at: Vector3) -> float:
+		return 0.0
+
 
 const SABLE := "pylon_engineer"
 const START := Vector3(0.0, 401.5, 0.0)
@@ -37,6 +50,7 @@ var _in_front := false
 var _opened := 0
 var _saves := 0
 var _crowded := 0
+var _searched := 0
 
 
 func _initialize() -> void:
@@ -74,6 +88,7 @@ func _run() -> void:
 	await _shown_and_done()
 	await _others_first()
 	await _one_press()
+	await _in_mid_swing()
 	await _two_keys()
 	await _other_pilots()
 	_t.eq("never two lessons side by side, not for one tick", _crowded, 0)
@@ -149,8 +164,11 @@ func _learned(but := "") -> void:
 		_profile.glyph_uses[verb] = 0 if verb == but else 99
 
 
-# Whoever has the screen loses it for good, so a voice line ends instead of taking it back the next moment.
+# Whoever has the screen loses it for good. A greeting that only lost the screen would wait and come back.
 func _hush() -> void:
+	var bubble = _game.get_node("Workshop").bubble
+	if bubble.greeting():
+		bubble.hush()
 	var busy = _game.ctx.screen_busy
 	busy.claim("test", busy.Rank.VICTORY)
 	busy.done("test")
@@ -169,7 +187,9 @@ func _new_run(pilot: String, turns: Array) -> void:
 	_combat.poles.thrown = 0
 	_learned()
 	_game.hud.key_glyphs.new_run()
-	_player.interact_claim = func(_face: bool) -> bool: return _in_front and not T.plant_active("--plant-hint-deaf")
+	_player.interact_claim = func(_face: bool) -> bool:
+		_searched += 1
+		return _in_front and not T.plant_active("--plant-hint-deaf")
 	_stand()
 	for i in 20 * Engine.physics_ticks_per_second:
 		if not _game.hud.launch_card.showing() and _player.state.grounded:
@@ -301,6 +321,76 @@ func _one_press() -> void:
 				_in_front = false
 
 
+# The same swing twice past the same thing, once without the key and once opening it.
+func _in_mid_swing() -> void:
+	var opened := []
+	_game.events.interact_armed.connect(func(_family: String, id: String, _at: Vector3): opened.append(id))
+	for turn in ["turn_s_standing", "turn_s_pass"]:
+		await _new_run(SABLE, [turn])
+		_player.interact_claim = _game.world.interact.claims
+		for kind: String in Interact.DEVICES.keys() + [StakeDevices.CHALLENGE_DEVICE]:
+			var ways := []
+			for opens in [false, true]:
+				opened.clear()
+				ways.append(await _swing_past(kind, opens))
+				_t.eq("%s, %s: %s" % [turn, kind, "the key opens it from the rope" if opens else "it stays shut without the key"], opened.size(), int(opens))
+			var slower := 0.0
+			var aside := 0.0
+			for i in ways[0]["at"].size():
+				slower = maxf(slower, ways[0]["speed"][i] - ways[1]["speed"][i])
+				aside = maxf(aside, ways[0]["at"][i].distance_to(ways[1]["at"][i]))
+			print("turn_hint_test: %s, %s: at most %.3f m/s slower and %.3f m aside, slowest %.1f m/s" % [turn, kind, slower, aside, ways[1]["speed"].min()])
+			_t.check("and the ball swings on as if nothing was opened", slower < 0.3 and aside < 0.3, "%.2f m/s slower, %.2f m aside" % [slower, aside])
+			_t.check("on the same rope, in a game that runs on", ways[1]["on"])
+	_game.ctx.calm = true
+
+
+func _swing_past(kind: String, opens: bool) -> Dictionary:
+	var hz := Engine.physics_ticks_per_second
+	var run = _game.run
+	_game.ctx.calm = kind != "ambush_altar"
+	run.hp = run.max_hp * (0.4 if kind == "healing_ward" else 1.0)
+	run.bonus_cores = 9
+	run.cogs = 900
+	var device: Node3D = OnTheDeck.new() if kind == "cracked_cache" else \
+		Interact.DEVICES["trade_chest" if kind == StakeDevices.CHALLENGE_DEVICE else kind].new()
+	_game.world.interact.add_child(device)
+	device.global_position = START + Vector3(4.0, -1.0, -6.0)
+	var spec := {"id": "swing_%d_%s_%s" % [_saves, kind, opens], "device": kind, "tier": 1}
+	if kind == "cracked_cache":
+		# The one that lies open on a shelf: the other stands in a room no rope reaches into.
+		spec["hook"] = device.global_position + Vector3.UP * 12.0
+	device.setup(_game.ctx, _game.world.interact, spec)
+	if kind == "cracked_cache":
+		device.state = device.OPEN
+	_game.world.interact.register(device)
+	_stand()
+	for i in hz / 4:
+		_hush()
+		await physics_frame
+	_player.reset_to(START + Vector3(0.0, 3.0, 0.0), Vector3(0.0, 0.0, -16.0))
+	await physics_frame
+	_player.grapple_to(START + Vector3(0.0, 20.0, -10.0), Vector3.BACK, null)
+	var out := {"at": [], "speed": [], "on": true}
+	for i in roundi(hz * 0.9):
+		if opens and i == roundi(hz * 0.22):
+			_source.press = {"mount_pressed": true}
+			_source.hold = {"mount_held": true}
+		_hush()
+		await physics_frame
+		if opens and i == roundi(hz * 0.6) and T.plant_active("--plant-hint-stalls"):
+			_player.set_frozen(true)
+			_player.set_frozen(false)
+		out["at"].append(_player.ball_position())
+		out["speed"].append(_player.state.velocity.length())
+		out["on"] = out["on"] and _player.kit.hooked and not _player.frozen() and not paused and is_equal_approx(Engine.time_scale, 1.0)
+	_source.hold = {}
+	_player.release_grapple()
+	_game.world.interact.unregister(device)
+	device.free()
+	return out
+
+
 func _two_keys() -> void:
 	for turn in ["turn_l_tag", "turn_l_circuit"]:
 		await _new_run("tally", [turn])
@@ -341,6 +431,14 @@ func _other_pilots() -> void:
 	_source.press = {"fire_pressed": true}
 	await _pass_time(0.5)
 	_t.eq("the throw is what counts", _profile.uses("turn_t_carry"), 1)
+
+	var searches := []
+	for turns in [[], ["turn_t_leap"]]:
+		await _new_run("tarn", turns)
+		_searched = 0
+		await _pass_time(1.0)
+		searches.append(_searched)
+	_t.eq("a turn without a key of its own adds no search in front of the ball", searches[1], searches[0])
 
 	await _new_run("demolitions_caster", ["turn_k_wait"])
 	_player.abilities.refill()

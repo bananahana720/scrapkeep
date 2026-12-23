@@ -100,7 +100,7 @@ const OVER_UNTIL := 0.8
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
-const MOUNT_ROWS := ["ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
+const MOUNT_ROWS := ["knock_caisson", "hear_tube", "ride_tube", "ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 
 var game
 var objective_id := ""
@@ -252,6 +252,8 @@ func targets() -> Array[Dictionary]:
 				out.append({"at": next, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
 			elif is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
 				pass
+			elif objective_id == Objectives.IN_TUBE:
+				pass
 			elif game.world != null and game.world.warden_asleep():
 				var job: Vector3 = game.world.warden_release().open_job_at(game.player.shown_position())
 				if job.is_finite():
@@ -259,7 +261,12 @@ func targets() -> Array[Dictionary]:
 			elif flow.sealed and not marks.is_empty() and objective_id in Objectives.MACHINE_ROWS:
 				pass
 			elif flow.sealed and is_instance_valid(flow.warden):
-				out.append({"at": flow.warden.global_position, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
+				# A fight that sends the ball from place to place: the arrow goes where the goal line does, or nowhere.
+				var to = flow.warden.where_now() if flow.warden.has_method("where_now") else null
+				if to == null:
+					out.append({"at": flow.warden.global_position, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
+				elif to.is_finite():
+					out.append({"at": to, "kind": "warden_engaged", "icon": _row_icon()})
 			elif game.beacon != null:
 				out.append({"at": game.beacon.global_position, "kind": "beacon_charge_changed", "state": game.beacon.state_id(), "icon": _glyph("obj_beacon")})
 			if near_warden():
@@ -356,6 +363,9 @@ func _mount_marks() -> Array[Dictionary]:
 	for target in driver.plate_targets(warden):
 		out.append({"at": target["at"], "kind": "warden_engaged", "icon": _row_icon(), "mark": true,
 			"tag": Objectives.tag(target["what"])})
+		# A way to take, not a thing to hit.
+		if target.get("go", false):
+			out.back()["go"] = true
 	return out
 
 
@@ -1114,7 +1124,8 @@ func _job_place() -> Vector3:
 	if next.is_finite():
 		return next
 	if flow.sealed and is_instance_valid(flow.warden):
-		return flow.warden.global_position
+		# Where a mast would be taken for a part of the fight, only the lamp on the screen shows the way.
+		return Vector3.INF if flow.warden.get_meta("hides_goal_mast", false) else flow.warden.global_position
 	return game.beacon.global_position if game.beacon != null else Vector3.INF
 
 
