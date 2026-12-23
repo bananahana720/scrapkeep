@@ -212,7 +212,7 @@ func _dies_hidden() -> void:
 		near.step([body], _view, _ball, _step_s)
 	var was := near.gone(body) and body.gone_at_lens
 	if not T.plant_active("--plant=dies"):
-		body._dead = true
+		body.withdraw()
 	near.step([body], _view, _ball, _step_s)
 	var hidden := body.whole_body().filter(func(part) -> bool: return near.hides(part)).size()
 	var kept: Variant = body.machine.skin.get_instance_shader_parameter(NearLens.VALUE)
