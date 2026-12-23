@@ -52,7 +52,7 @@ export function plan(world) {
   );
   const boss = one(`boss-${world}`, "boss", EQUIPPED[0], { boss: world }, true);
   const bare = world === 1 ? [one("dam-bare", "Dam", EQUIPPED[0], { park: "dam" }, false)] : [];
-  return [...equipped, ...bare, boss];
+  return [...bare, ...equipped, boss];
 }
 
 export function gameArgs(folder, job, minutes) {
@@ -262,7 +262,7 @@ async function main(argv) {
     console.log(check);
   };
   const queue = [...jobs.map((job) => () => run(job))];
-  if (world === 1) queue.splice(lanes - 1, 0, recording);
+  if (world === 1) queue.splice(1, 0, recording);
   const lane = async () => {
     while (queue.length && left() >= LEAST_MIN) await queue.shift()();
   };

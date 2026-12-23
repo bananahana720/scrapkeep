@@ -39,7 +39,7 @@ test("a world plays both its parks three times and its boss once, and only world
     "sinkhole-2",
     "sinkhole-3",
   ]);
-  assert.ok(names(1).includes("dam-bare"));
+  assert.equal(names(1)[0], "dam-bare");
   assert.ok(!names(3).some((name) => name.includes("bare")));
 });
 
