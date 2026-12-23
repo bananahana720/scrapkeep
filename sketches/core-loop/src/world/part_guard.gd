@@ -184,7 +184,6 @@ func _come_off() -> void:
 		guard.remove_meta(Augments.WORN)
 	_view.visible = _draw
 	_view.global_transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * LOOSE_SIZE, _last_at)
-	_meet()
 
 
 func _fall(delta: float) -> void:
@@ -204,14 +203,15 @@ func _take() -> void:
 	state = TAKEN
 	_view.queue_free()
 	_ctx.run.add_part(part_id, SOURCE)
+	_meet()
 
 
-# Rolling on is allowed: once the guard is well behind, shops may sell what it wears.
+# Rolling on is allowed: once the guard is well behind, or its part is left lying, shops may sell it.
 func _note_passing(ball: Vector3) -> void:
 	if _passed or state == WAITING:
 		return
 	var away := ball.distance_to(_post)
-	_came_near = _came_near or away < NEAR_M
+	_came_near = _came_near or away < NEAR_M or state == FALLEN
 	if _came_near and away > PASSED_M:
 		_passed = true
 		_meet()

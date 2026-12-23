@@ -93,7 +93,7 @@ func _check_table() -> void:
 			if not tag in PartDef.TAGS:
 				bad.append("%s glyph tag %s" % [key, tag])
 	for maker in MakerSets.SETS:
-		if Synergies.of_maker(maker).is_empty() and not Synergies.ROWS.keys().any(func(key): return Synergies.ROWS[key]["maker"] == maker and Synergies.pair_only(key)):
+		if Synergies.of_maker(maker).is_empty():
 			bad.append("%s carries no trick" % maker)
 	_report("trick table", bad.is_empty() and Synergies.ROWS.has("storm_lattice") and Synergies.ROWS.has("thermal_shock"),
 		"%d tricks over %d makers; problems %s" % [Synergies.ROWS.size(), MakerSets.SETS.size(), bad])

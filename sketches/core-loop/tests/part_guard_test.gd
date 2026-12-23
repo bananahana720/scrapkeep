@@ -4,7 +4,8 @@ extends SceneTree
 # (a) it wears the half a hole asks for, else an ordinary part, and changes when a hole opens;
 # (b) hooked, beaten or rammed from behind the part comes off, at 14, 24 and 30 m/s and 60, 90 and 120 Hz,
 #     reaches the ball once, and nothing touches the ball; a ram from the front takes nothing off;
-# (c) rolled past, the guard is met and keeps its part; a guard beaten far away leaves it lying;
+# (c) rolled past, the guard is met and keeps its part; a guard beaten far away leaves it lying, and is met once
+#     the ball has left it there; a part on its way to the ball is not promised to a shop;
 # (d) its charge shows the pair's trick once each, and an ordinary part shows none;
 # (e) the seat shows a hole in the missing outline, locks when it fills, says so once, and is right after a jump in state;
 #     and it stays level at the back while the ball's level part turns, or takes the model's own place;
@@ -237,11 +238,12 @@ func _after(label: String, made: Array, pace: float, hz: int) -> void:
 	var player: FakePlayer = made[1].player
 	var before := player.state.velocity
 	t.check(label + ", it is off", made[0].state in [PartGuard.FALLEN, PartGuard.FLYING])
-	t.eq(label + ", the guard counts as met", made[1].run.met, [PAIR])
+	t.eq(label + ", no shop is promised it on the way", made[1].run.met, [])
 	for i in 2 * hz:
 		player.at += before / hz
 		made[0]._physics_process(1.0 / hz)
 	t.eq(label + ", the half is on the ball once", made[1].run.gained, [[_second, "guard"]])
+	t.eq(label + ", the guard counts as met", made[1].run.met, [PAIR])
 	t.eq(label + ", the ball kept its speed", player.state.velocity, before)
 	t.check(label + ", the speed is the one it came with", is_equal_approx(before.length(), pace))
 	_drop(made)
@@ -262,7 +264,9 @@ func _passed() -> void:
 	made[1].spawner.made[0].fall()
 	for i in 3 * HZ[0]:
 		made[0]._physics_process(1.0 / HZ[0])
-	t.eq("(c) beaten from afar, the part lies there", [made[0].state, made[1].run.gained], [PartGuard.FALLEN, []])
+	t.eq("(c) beaten from afar, the part lies there", [made[0].state, made[1].run.gained, made[1].run.met], [PartGuard.FALLEN, [], []])
+	_roll(made, 100.0, 24.0, HZ[0])
+	t.eq("(c) left lying, the guard is met", [made[0].state, made[1].run.met], [PartGuard.FALLEN, [PAIR]])
 	_roll(made, 0.0, 24.0, HZ[0])
 	t.eq("(c) until the ball comes by", made[1].run.gained, [[_second, "guard"]])
 	_drop(made)

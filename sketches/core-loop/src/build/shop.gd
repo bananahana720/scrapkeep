@@ -130,21 +130,29 @@ func _stock_stage(here: Array) -> void:
 
 
 # Stock dealt before a hunt opened stops selling the missing half; once its guard is behind, the
-# first slot sells it.
+# first slot not yet sold sells it, until the pair closes and the slot's own part comes back.
 func follow_hunts() -> void:
+	var due := Parts.promised()
+	for i in shelf.size():
+		if shelf[i].has("instead_of") and not shelf[i]["sold"] and not shelf[i]["part_id"] in due:
+			shelf[i] = shelf[i]["instead_of"]
 	var luck := hash([SEED, ctx.run.run_seed, ctx.run.stage, "hunt"])
 	for stock in [shelf, tri_terminal, [top] if not top.is_empty() else []]:
 		var ids: Array = stock.map(func(entry): return entry["part_id"])
 		var fresh := Parts.without_withheld(ids, ctx.run.class_id(), ctx.run.parts, luck)
 		for i in stock.size():
-			stock[i]["part_id"] = fresh[i]
+			if not stock[i]["sold"]:
+				stock[i]["part_id"] = fresh[i]
 	_shelve_promised()
 
 
 func _shelve_promised() -> void:
 	for part_id in Parts.promised():
-		if not shelf.is_empty() and not shelf.any(func(entry): return entry["part_id"] == part_id):
-			shelf[0] = {"part_id": part_id, "sold": false, "odds": []}
+		if shelf.any(func(entry): return entry["part_id"] == part_id and not entry["sold"]):
+			continue
+		var free := shelf.find_custom(func(entry): return not entry["sold"])
+		if free >= 0:
+			shelf[free] = {"part_id": part_id, "sold": false, "odds": [], "instead_of": shelf[free]}
 
 
 func _carried_hook() -> Dictionary:

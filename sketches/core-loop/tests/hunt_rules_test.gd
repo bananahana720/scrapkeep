@@ -16,7 +16,9 @@ const T := preload("res://tests/support/t.gd")
 # starting card, picks up the first half, then takes everything the first park can deal: stock laid
 # out before the pickup and every kind of roll after it. The run must reach the second park with
 # the hole open and the pair asleep. Once the guard is met the next shelf sells the missing half,
-# both halves wake the pair, and what the pair grows into waits for the next park.
+# both halves wake the pair, and what the pair grows into waits for the next park. The missing half
+# takes no sold place on the shelf, and leaves it when the pair closes. The other trick of the
+# pair's maker still wakes on any two of its parts, but not on just the pair.
 # Planted: with the guard already met the same sweep does deal the missing half, and stock that
 # holds it before the pickup is caught.
 # smoke: timeout=240s
@@ -64,6 +66,7 @@ func _physics_process(_delta: float) -> bool:
 	_exact()
 	_arrives_with_a_hole()
 	_guard_met()
+	_shelf_follows()
 	_saved_cards()
 	_next_park()
 	_game.free()
@@ -81,16 +84,28 @@ func _table() -> void:
 				not StartPicks.ids_for(def.id).any(func(id): return id in pair), "%s" % [StartPicks.ids_for(def.id)])
 
 
+func _awake(held: Array) -> Array:
+	return Synergies.active(Parts.maker_counts(held), held)
+
+
 # Fleet Surplus makes fourteen parts of the default pool. All of them but one half leave the pair asleep.
 func _exact() -> void:
-	for id in ["wrecking_ball", "glacier_hull"]:
-		var call := Synergies.callout(id)
-		var others: Array = Parts.ids().filter(func(part_id): return Parts.maker_of(part_id) == Synergies.ROWS[id]["maker"] and part_id != call["b"])
-		_t.check("%s sleeps on every other part of its maker" % id, others.size() > 10 and call["a"] in others and not id in Synergies.active(Parts.maker_counts(others), others),
-			"%d parts" % others.size())
-		_t.check("%s wakes on its own two" % id, id in Synergies.active(Parts.maker_counts([call["a"], call["b"]]), [call["a"], call["b"]]), "")
+	var maker: String = Synergies.ROWS[PAIR]["maker"]
+	var others: Array = Parts.ids().filter(func(part_id): return Parts.maker_of(part_id) == maker and part_id != _second)
+	_t.check("the pair sleeps on every other part of its maker", others.size() > 10 and _first in others and not PAIR in _awake(others), "%d parts" % others.size())
+	_t.eq("its own two wake the pair and nothing else", _awake([_first, _second]), [PAIR])
+	var plain: Array = others.filter(func(part_id): return part_id != _first)
+	var two_plain: Array = []
+	for i in plain.size():
+		if _awake([plain[i], plain[(i + 1) % plain.size()]]) != ["glacier_hull"]:
+			two_plain.append(plain[i])
+	_t.eq("any two others of the maker wake its other trick", two_plain, [])
+	_t.eq("one half and another part wake it too", [_awake([_first, plain[0]]), _awake([_second, plain[0]])], [["glacier_hull"], ["glacier_hull"]])
+	_t.eq("the pair and a third part wake both", _awake([_first, _second, plain[0]]), [PAIR, "glacier_hull"])
+	_t.eq("each part is named as the one that wakes them", [Parts.completed_by(_second, [_first]), Parts.completed_by(plain[0], [_first]),
+		Parts.completed_by(plain[0], [_first, _second]), Parts.completed_by(plain[1], [_first, plain[0]])], [PAIR, "glacier_hull", "glacier_hull", ""])
 	_t.check("another maker still wakes on any two of its parts", "shrapnel_bloom" in Synergies.active({"redjaw": 2}, ["cross_split", "spring_shims"]), "")
-	_t.eq("the first half wakes nothing", Synergies.active(Parts.maker_counts([_first, "rivet_plating"]), [_first, "rivet_plating"]), [])
+	_t.eq("the first half alone wakes nothing", _awake([_first]), [])
 
 
 func _begin(def: Resource, run_seed: int) -> void:
@@ -208,6 +223,37 @@ func _guard_met() -> void:
 	_build.recompute()
 	_t.check("the park begun again: hole open, guard back, no waves", Hunts.missing(PAIR, _run.parts) == _second and Parts.withheld() == [_second]
 		and not _build.has_transformer(PAIR), "%s" % [_run.parts])
+
+
+# The second park's shelf, laid out with the hole open and one thing on it bought.
+func _shelf_with_a_gap() -> Array:
+	_begin(ClassDef.all()[0], 13)
+	_run.add_part(_first, "test")
+	_run.enter_stage(2)
+	_build.shop.enter()
+	_run.cogs = 100000
+	_t.check("something is bought from the shelf", _build.shop.buy(0)["ok"], "%s" % [_build.shop.shelf])
+	return _build.shop.shelf.duplicate(true)
+
+
+func _shelf_follows() -> void:
+	var before := _shelf_with_a_gap()
+	_run.meet_guard(PAIR)
+	var shelf: Array = _build.shop.shelf
+	_t.check("the missing half takes the first place still for sale", shelf[0] == before[0] and before[0]["sold"]
+		and shelf[1]["part_id"] == _second and not shelf[1]["sold"], "%s" % [shelf])
+	_run.add_part(_second, "guard")
+	_t.eq("the pair closes, and the shelf is as before", _build.shop.shelf, before)
+	_shelf_with_a_gap()
+	for entry in _build.shop.shelf:
+		entry["sold"] = true
+	before = _build.shop.shelf.duplicate(true)
+	_run.meet_guard(PAIR)
+	_t.eq("a shelf sold out stays sold out", _build.shop.shelf, before)
+	_shelf_with_a_gap()
+	_run.meet_guard(PAIR)
+	_t.check("bought from the shelf, it closes the pair and its place is sold", _build.shop.buy(1)["ok"] and _build.shop.shelf[1]["part_id"] == _second
+		and _build.shop.shelf[1]["sold"] and Hunts.missing(PAIR, _run.parts) == "", "%s" % [_build.shop.shelf])
 
 
 # A card saved with a part its list has lost must still show three things that can be taken.

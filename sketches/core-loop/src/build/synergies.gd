@@ -33,7 +33,7 @@ const ROWS := {
 	"glacier_hull": {
 		"name": "Glacier Hull", "maker": "fleet_surplus", "tags": ["mass", "frost"],
 		"text": "Hard landings crack out a frost ring that hits machines near you and freezes water.",
-		"transformers": ["glacier_hull"], "wakes_on": "pair",
+		"transformers": ["glacier_hull"],
 		"callout": {"a": "slag_rounds", "b": "rivet_plating", "words": "Landings burst ice"},
 	},
 	"shrapnel_bloom": {
@@ -200,7 +200,13 @@ static func of_maker(maker: String) -> Array:
 static func active(counted: Dictionary, held: Array) -> Array:
 	return ROWS.keys().filter(func(key): return in_play(key) and (
 		_holds_all(held, [callout(key)["a"], callout(key)["b"]]) if pair_only(key)
-		else int(counted.get(ROWS[key]["maker"], 0)) >= AT))
+		else _any_two(ROWS[key]["maker"], int(counted.get(ROWS[key]["maker"], 0)), held)))
+
+
+# Any two parts of a maker wake its other tricks, unless those two are just a pair-only trick's own.
+static func _any_two(maker: String, count: int, held: Array) -> bool:
+	return count > AT or count == AT and not ROWS.keys().any(func(key): return pair_only(key)
+		and ROWS[key]["maker"] == maker and _holds_all(held, [callout(key)["a"], callout(key)["b"]]))
 
 
 # The other half of a pair-only trick, or "".
@@ -218,7 +224,8 @@ static func completed_by(counted: Dictionary, held: Array, part_id: String, make
 		var other := other_half(key, part_id)
 		if other != "" and other in held and in_play(key):
 			return key
-	if maker == "" or int(counted.get(maker, 0)) != AT - 1:
+	var count := int(counted.get(maker, 0))
+	if maker == "" or _any_two(maker, count, held) or not _any_two(maker, count + 1, held + [part_id]):
 		return ""
 	var tricks := of_maker(maker)
 	return tricks[0] if not tricks.is_empty() else ""

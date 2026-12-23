@@ -2249,6 +2249,7 @@ func _follow_hunt(part_id: String) -> void:
 	if Hunts.closes(part_id, ctx.run.parts):
 		_loaded[pair_id] = true
 		var seen: bool = pair_seat.take_in(part_id, ctx.run.parts)
+		shop.follow_hunts()
 		ctx.events.hunt_locked.emit(pair_id)
 		if not seen:
 			ctx.events.hunt_closed.emit(pair_id)
