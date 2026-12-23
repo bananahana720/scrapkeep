@@ -5,6 +5,7 @@ render_mode cull_back;
 // whole near field as scenery does, only a window the size of the ball where it hides the ball.
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/rib_window.gdshaderinc"
 #include "res://assets/shaders/world_surface.gdshaderinc"
 
 global uniform vec4 cliff_cut;
@@ -54,7 +55,8 @@ void fragment() {
 		if (cliff_cut.w > 0.0 && seen_from_within(CAMERA_POSITION_WORLD)) {
 			discard;
 		}
-		if (hides_ball(VERTEX, VIEW_MATRIX, FRAGCOORD.xy) || gives_way(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+		if (hides_ball(VERTEX, VIEW_MATRIX, FRAGCOORD.xy) || gives_way(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)
+				|| rib_open(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX, SCREEN_UV, FRAGCOORD.xy)) {
 			discard;
 		}
 	}

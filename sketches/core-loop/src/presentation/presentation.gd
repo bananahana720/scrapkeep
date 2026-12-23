@@ -53,6 +53,7 @@ const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 var _cliff_cut := Vector4.ZERO
 var _ground_pass := 0.0
+var _rib_pass := 0.0
 var _indoors := LensIndoors.new()
 var _last_eye := Vector3.INF
 var ctx
@@ -307,6 +308,10 @@ func _process(_delta: float) -> void:
 	if passes != _ground_pass:
 		_ground_pass = passes
 		RenderingServer.global_shader_parameter_set(&"chase_pass", passes)
+	var rib: float = ctx.camera.passes_rib() if ctx != null and ctx.camera != null and _last_eye.is_finite() else 0.0
+	if rib != _rib_pass:
+		_rib_pass = rib
+		RenderingServer.global_shader_parameter_set(&"rib_pass", rib)
 	if previous != _cliff_cut:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", _cliff_cut)
 
@@ -327,6 +332,8 @@ func _exit_tree() -> void:
 	_indoors.show_all()
 	if _ground_pass > 0.0:
 		RenderingServer.global_shader_parameter_set(&"chase_pass", 0.0)
+	if _rib_pass > 0.0:
+		RenderingServer.global_shader_parameter_set(&"rib_pass", 0.0)
 	if _cliff_cut.w > 0.0:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", Vector4.ZERO)
 	if get_tree().node_added.is_connected(_on_node_added):

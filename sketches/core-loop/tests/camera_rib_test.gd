@@ -1,0 +1,200 @@
+extends SceneTree
+
+# A ball that rolls out past the end of a wall leaves the wall's last rib between itself and the lens. A picture is bad
+# when the ball is not in it, or when a wall's rock nearer than the ball covers the crosshair or more than half of it.
+# Here: such pictures never last, the lens never jumps on its way past, and the rib opens only where it has to.
+# The ball itself always has its window in rock and ground, see cliff_rock.gdshader.
+# PLANT --plant-whole-rib -> [the Flume, 60 Hz: no bad picture lasts]
+# PLANT --plant-forgets -> [the Flume, 60 Hz: no bad picture lasts]
+# PLANT --plant-open-ground -> [a bank of 30 degrees never opens]
+# PLANT --plant-late-cut -> [the stone behind an open rib is there from its first picture]
+# PLANT --plant-all-open -> [only rock and steep ground open]
+const T := preload("res://tests/support/t.gd")
+const Walk := preload("res://tools/support/camera_walk.gd")
+const Sites := preload("res://tools/support/cliff_sites.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+# The Dam and the high parks have no such corner among their first places.
+const PARKS := {"park_flume": ["the Flume", [60, 120]], "park_pit": ["the Pit", [60, 90]], "park_sinkhole": ["the Sinkhole", [60]]}
+const PLACES := 10
+const LOOKS := [0.0, 45.0, 315.0]
+const LASTS_S := 0.2
+const JUMP_M := 1.5
+# Metres a second between the lens and the ball: a jump of a metre and a half at 60 Hz has 90.
+const PACE := 45.0
+const OPENS := ["res://assets/park/cliff_rock.gdshader", "res://src/world/park/park_terrain.gd"]
+
+
+class Eye extends "res://tools/support/camera_walk.gd":
+	const WIDE := 8
+	const HIGH := 5
+	# The window of rib_window.gdshaderinc, a little smaller than where it begins to close.
+	const WINDOW := Vector2(0.67, 0.97)
+	const REACHES := 0.92
+	const FOOT := 0.9
+	const STEEP := 0.7
+	var hz := 60
+	var whole := false
+	var late := false
+	var bad := 0
+	var longest := 0
+	var most := 0.0
+	var opened := 0
+	var uncut := 0
+	var where := ""
+	var _run := 0
+	var _cut := false
+
+	func _judge(_out: Dictionary, before: Vector3, local: Vector3, _seen: Vector3, _tick: int, name: String) -> void:
+		var eye := rig.cam.global_position
+		var half := tan(deg_to_rad(rig.cam.fov) * 0.5)
+		var axes := rig.cam.global_basis
+		var covered := 0
+		for y in HIGH:
+			for x in WIDE:
+				covered += int(_rock_before(eye, axes * Vector3(((x + 0.5) * 2.0 / WIDE - 1.0) * half * ASPECT, ((y + 0.5) * 2.0 / HIGH - 1.0) * half, -1.0), -local.z))
+		var framed := local.z < -1.0 and absf(local.y) < -local.z * half and absf(local.x) < -local.z * half * ASPECT
+		_run = 0 if framed and covered * 2 <= WIDE * HIGH and not _rock_before(eye, -axes.z, -local.z) else _run + 1
+		bad += int(_run > 0)
+		if _run > longest:
+			longest = _run
+			where = name
+		most = maxf(most, local.distance_to(before))
+		opened += int(rig.passes_rib() > 0.0)
+		uncut += int(rig.passes_rib() > 0.0 and not _cut)
+		_cut = false
+
+	func _on_cut(eye: Vector3, at: Vector3, depth: float) -> void:
+		super(eye, at, depth)
+		_cut = _cut or depth - (0.3 if late else 0.0) >= -0.05
+
+	# Whether a wall's rock that is drawn stands nearer than the ball on this line.
+	func _rock_before(eye: Vector3, way: Vector3, depth: float) -> bool:
+		if depth <= 0.0:
+			return false
+		var half := tan(deg_to_rad(rig.cam.fov) * 0.5)
+		var ball := rig.cam.global_basis.inverse() * (_ball.at - eye)
+		var local := rig.cam.global_basis.inverse() * way
+		var spot := Vector2((local.x / -local.z - 0.5 * ball.x / depth) / half / ASPECT, local.y / -local.z / half + 0.05)
+		var window := (spot / WINDOW).length() < 1.0 and rig.passes_rib() > 0.5 and not whole
+		_ray.to = eye + way * depth * 0.97
+		_ray.from = eye
+		for i in 5:
+			var hit := space.intersect_ray(_ray)
+			if hit.is_empty():
+				return false
+			var at: Vector3 = hit.position
+			var part := (at - eye).dot(way) / way.length_squared() / depth
+			var steep: bool = (hit.normal as Vector3).y < STEEP
+			if not (rig.passes_ground() > 0.5 and part < 0.82) \
+					and not (window and steep and part < REACHES and at.y - lerpf(eye.y, _ball.at.y, part) > -FOOT):
+				return steep
+			_ray.from = at + way.normalized() * 0.05
+		return false
+
+
+var t := T.new("camera_rib_test")
+var world := Node3D.new()
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	root.add_child(world)
+	ParkTerrain.draw_regions = false
+	await _open_ground()
+	for row: Dictionary in ParkDefs.DEFS:
+		if PARKS.has(row.map):
+			await _park(row)
+	_only_rock_opens()
+	quit(t.verdict())
+
+
+func _eye(ground: Callable, hz: int) -> Eye:
+	var walk := Eye.new(world, ground)
+	walk.hz = hz
+	walk.whole = T.plant_active("--plant-whole-rib")
+	walk.no_ease = T.plant_active("--plant-forgets")
+	walk.late = T.plant_active("--plant-late-cut")
+	return walk
+
+
+# Level ground, a bank and the view along a wall have nothing before the ball, so nothing may open there.
+func _open_ground() -> void:
+	for steep: float in [0.0, 30.0]:
+		var land := Walk.valley(world, 30.0, steep if steep > 0.0 else 0.01, 2.0)
+		var height: Callable = land.ground
+		if T.plant_active("--plant-open-ground"):
+			height = _post(land.body, height)
+		await physics_frame
+		var opened := 0
+		for look: float in [0.0, 90.0, 180.0, 270.0]:
+			for pitch: float in [-0.5, -0.05, 0.4]:
+				var walk := _eye(height, 60)
+				walk.pass_by(walk.rest_on(Walk.beside(land.ground, 30.0)), Vector3.RIGHT, deg_to_rad(look), pitch, 60, 14.0, Walk.tally())
+				opened += walk.opened
+				walk.rig.free()
+		t.check("%s never opens" % ("level ground" if steep == 0.0 else "a bank of 30 degrees"), opened == 0, "%d pictures" % opened)
+		land.body.free()
+
+
+# A rib of rock on the open ground, for the ball to roll past.
+func _post(body: StaticBody3D, ground: Callable) -> Callable:
+	var part := CollisionShape3D.new()
+	part.shape = BoxShape3D.new()
+	part.shape.size = Vector3(2.0, 16.0, 3.0)
+	part.position = Vector3(17.0, 0.0, 0.0)
+	body.add_child(part)
+	return func(x: float, z: float) -> float: return maxf(ground.call(x, z), 8.0 if absf(x - 17.0) < 1.0 and absf(z) < 1.5 else 0.0)
+
+
+func _park(row: Dictionary) -> void:
+	var ground := ParkTerrain.new()
+	root.add_child(ground)
+	ground.start(row.map, Terrain.map_named(row.map, row.stage), false)
+	await physics_frame
+	await physics_frame
+	var height := func(x: float, z: float) -> float: return Terrain.grid_height(ground.heights, x, z, ground.holes, ground.under)
+	var places := Sites.find(ground, PLACES)
+	for hz: int in PARKS[row.map][1]:
+		var bad := 0
+		var longest := 0
+		var most := 0.0
+		var uncut := 0
+		var where := ""
+		for place: Dictionary in places:
+			for look: float in LOOKS:
+				var walk := _eye(height, hz)
+				walk.roll_s = 1.2
+				walk.pass_by(walk.rest_on(place.at + Vector3.UP), place.wall, deg_to_rad(look), -0.05, hz, 14.0, Walk.tally())
+				bad += walk.bad
+				uncut += walk.uncut
+				most = maxf(most, walk.most)
+				if walk.longest > longest:
+					longest = walk.longest
+					where = walk.where
+				walk.rig.free()
+		var name := "%s, %d Hz" % [PARKS[row.map][0], hz]
+		t.check("%s: no bad picture lasts" % name, longest <= LASTS_S * hz, "%.2f s, %.2f s in all, %s" % [float(longest) / hz, float(bad) / hz, where])
+		t.check("%s: the lens never jumps" % name, most <= JUMP_M and most * hz <= PACE, "%.2f m from one picture to the next" % most)
+		t.check("%s: the stone behind an open rib is there from its first picture" % name, uncut == 0, "%d pictures" % uncut)
+	ground.free()
+
+
+# The floor, machines, warnings and things stay as they are.
+func _only_rock_opens() -> void:
+	var others := PackedStringArray()
+	var paths := PackedStringArray([OPENS[0]] if T.plant_active("--plant-all-open") else [])
+	for folder: String in ["res://assets/shaders", "res://src/combat", "res://src/boss", "res://src/world", "res://src/presentation"]:
+		for file: String in DirAccess.get_files_at(folder):
+			if file.get_extension() in ["gdshader", "gdshaderinc"] and file != "rib_window.gdshaderinc":
+				paths.append(folder.path_join(file))
+	for path: String in paths:
+		var code := FileAccess.get_file_as_string(path)
+		if code.contains("rib_pass") or code.contains("rib_window"):
+			others.append(path.get_file())
+	var both := OPENS.all(func(path: String) -> bool: return FileAccess.get_file_as_string(path).contains("rib_open("))
+	t.check("only rock and steep ground open", others.is_empty() and both, ", ".join(others))

@@ -119,6 +119,16 @@ const BANK_OUT := 0.44
 const PASS_FROM_M := 0.55
 const PASS_FULL_M := 0.1
 const PASS_RATE := 30.0
+# Rock that stands nearer than this share of the way to the ball stands before it. It opens when it covers the crosshair
+# or so many of the spots in RIB_SPOTS, and closes when it has covered neither for a while. The ball has its own window.
+const RIB_SHARE := 0.88
+const RIB_MANY := 4
+const RIB_STEEP := 0.7
+const RIB_RATE := 20.0
+const RIB_LINGERS_S := 0.15
+const RIB_SPOTS: Array[Vector2] = [Vector2(-0.6, 0.55), Vector2(0.6, -0.1), Vector2(-0.3, 0.2), Vector2(0.6, 0.55), Vector2(-0.6, -0.1), Vector2(0.3, 0.2)]
+# So fast the lens goes through a rib that parts it from its next place.
+const RIB_PACE := 30.0
 const SEAM_M := 0.1
 const LAND_LOST_COST := 2.5
 const FOLLOW_PACE := 11.0
@@ -240,6 +250,10 @@ var _in_rock := false  # The lens stands in the rock of a wall, or is on its way
 var _walled := false  # A wall that does not count as ground stands behind the ball.
 var _tilt := 0.0  # How far up the last picture looked.
 var _passes := 0.0  # How far the ground before the lens is gone while the lens goes through it.
+var _rib := 0.0  # How far the rock between the lens and the ball is gone.
+var _rib_rests := 0.0
+var _rib_turn := 0
+var _rib_seen: Array[bool] = [false, false, false, false, false, false]
 var _drop := false  # The bank or the edge of a drop behind the ball counts as a wall.
 var _room_seam := Vector3.ZERO
 var _room_settle := 0.0
@@ -400,6 +414,8 @@ func forget_lens() -> void:
 	_lens_low = false
 	_drop = false
 	_passes = 0.0
+	_rib = 0.0
+	_rib_rests = 0.0
 	_opened = 0.0
 	_room_seam = Vector3.ZERO
 	_room_settle = 0.0
@@ -982,8 +998,11 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 	_tilt = asin(clampf(-cam.global_basis.z.y, -1.0, 1.0))
 	_passes = move_toward(_passes, _pass_share(ball, floor_at), PASS_RATE * _picture_step())
 	# The picture's corners go behind the face before the lens does, so the cut hears of it a little earlier.
-	if (_in_rock or _lens_low) and cut_rock.is_valid():
-		cut_rock.call(cam.global_position, ball, -_over(cam.global_position, floor_at))
+	_rib_rests = RIB_LINGERS_S if _rib_before(ball, floor_at) else _rib_rests - _picture_step()
+	_rib = move_toward(_rib, 1.0 if _rib_rests > 0.0 else 0.0, RIB_RATE * _picture_step())
+	if (_in_rock or _lens_low or _rib > 0.0) and cut_rock.is_valid():
+		# Behind an open rib is no ground. The cut has to be whole in the first picture of it.
+		cut_rock.call(cam.global_position, ball, maxf(-_over(cam.global_position, floor_at), 0.0 if _rib > 0.0 else -INF))
 	_lens_roofed = ground.is_valid() and _under_roof(cam.global_position, ball, ground)
 	_room_eye = cam.global_basis.inverse() * (cam.global_position - ball)
 	_land_eye = yaw_basis().inverse() * (cam.global_position - ball)
@@ -993,6 +1012,38 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 # before the lens gets there: 0 none of it, 1 all of it.
 func passes_ground() -> float:
 	return _passes
+
+
+# At the end of a wall its last rib stands between the lens and the ball, and nothing the lens can do in time leads round
+# it. That rock opens round the crosshair and the ball, down to the ball's foot: 0 it is whole, 1 it is open.
+func passes_rib() -> float:
+	return _rib
+
+
+# Two spots a picture are enough, for a rock wide enough to matter covers them for longer.
+func _rib_before(ball: Vector3, floor_at: Callable) -> bool:
+	var eye := cam.global_position
+	var axes := cam.global_basis
+	var depth := -(axes.inverse() * (ball - eye)).z * RIB_SHARE
+	if not floor_at.is_valid() or depth < 1.0:
+		return false
+	var half := tan(deg_to_rad(cam.fov) * 0.5) * depth
+	var wide := half * cam.get_viewport().get_visible_rect().size.aspect()
+	for i in 2:
+		_rib_turn = (_rib_turn + 1) % RIB_SPOTS.size()
+		var spot := RIB_SPOTS[_rib_turn]
+		_rib_seen[_rib_turn] = _is_rock(eye, eye - axes.z * depth + axes.x * spot.x * wide + axes.y * spot.y * half, floor_at)
+	return _rib_seen.count(true) >= RIB_MANY or _is_rock(eye, eye - axes.z * depth, floor_at)
+
+
+# Whether a wall's rock is the first thing on a line. A lens in the rock looks out of it freely, as it is drawn.
+func _is_rock(from: Vector3, to: Vector3, floor_at: Callable) -> bool:
+	_floor_ray.from = from
+	_floor_ray.to = to
+	_floor_ray.hit_back_faces = false
+	var hit := get_world_3d().direct_space_state.intersect_ray(_floor_ray)
+	_floor_ray.hit_back_faces = true
+	return not hit.is_empty() and (hit.normal as Vector3).y < RIB_STEEP and _over(hit.position, floor_at) < 0.5
 
 
 # The ground goes as it comes between the lens and the ball, on the way in and on the way out. On a plain bank it never
@@ -1089,12 +1140,25 @@ func _follow_lens(ball: Vector3, floor_at: Callable, way: LensWay) -> void:
 	cam.global_position = next if _over(next, floor_at) < 0.0 or _over(at, floor_at) < 0.0 else _slide(next, at, ball, floor_at)
 	if not floor_at.is_valid():
 		cam.global_position = _no_farther(stay, cam.global_position)
+	else:
+		cam.global_position = _through_rib(stay, cam.global_position, ball, floor_at)
 
 
 # In an arena the next place that sees the ball can lie metres off, past a ramp or a beam. The lens goes there and
 # never jumps.
 func _no_farther(stay: Vector3, to: Vector3) -> Vector3:
 	return stay.move_toward(to, PUSH_PACE * _picture_step())
+
+
+# In a park a rib of a wall can part the lens from the next place that sees the ball. The rib is open meanwhile, and the
+# lens goes through its rock as it does through a wall's. Ground that is no wall still holds it up.
+func _through_rib(stay: Vector3, to: Vector3, ball: Vector3, floor_at: Callable) -> Vector3:
+	var at := stay.move_toward(to, maxf(RIB_PACE, target.state.velocity.length()) * _picture_step())
+	if at == to:
+		return to
+	at.y = maxf(at.y, _ground_along(ball, at, floor_at)[LAND_STEPS - 1] + CAM_FLOOR_CLEARANCE)
+	_in_rock = _over(at, floor_at) < 0.0
+	return at
 
 
 # How much faster than DROP_TURN the view turned up or down since the last picture.
