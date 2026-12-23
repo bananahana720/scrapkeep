@@ -1890,7 +1890,7 @@ func _fire_fx(id: String, kind: String, count: int, at: Vector3, tint := Color.T
 
 
 func _on_world_fact_fx(kind: String, at: Vector3) -> void:
-	if kind == "call_met":
+	if kind in ["call_met", "hook_taken"]:
 		contact_accent(at, 1.35, ImpactLook.FINISH["break"])
 	if not FxLibrary.effects(kind).is_empty() and kind != "breach_opened":
 		play_fx(kind, at)

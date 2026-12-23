@@ -167,9 +167,6 @@
   {"id": "forecourt_brutes", "enemy": "plated_brute", "site": "drum_forecourt", "landform": "penstock", "advantage": "The forecourt is the drum's front door, and a brute's 6 m slam ring (plated_brute.gd:12) covers the doorway every ground line rolls through.", "counter": "Take the forecourt geyser over the ring into the drum, come off the bluff rim and land on the brute from above, or keep the flume's speed to the pour lip and drop into the drum over the doorway.", "reinforce": {"from_tier": 2, "every_s": 40.0, "max_alive": 2, "pack": "elite"}, "break": {"by": "damage", "hp": 140.0, "scrap": 20}, "stops_kind": true, "dormant": false, "post": {"at": [176, 412], "yaw_deg": -149}},
   {"id": "weir_hookers", "enemy": "hooker", "site": "weir_head_watch", "landform": "mesa_rim", "advantage": "From the weir head apron a hooker cables balls cutting across the mesa toward the intake chute or drop ramp.", "counter": "Snap the line with a burst or launch straight into the flume trough.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 3, "pack": "weir_strung"}, "break": {"by": "ram", "hp": 70.0, "scrap": 12}, "stops_kind": true, "dormant": false, "post": {"at": [-388, -522], "yaw_deg": 180}}
  ],
- "guard_rows": [
-  {"id": "bend_guard", "enemy": "plated_brute", "at": [-240, -302], "wears": "missing_half"}
- ],
  "contraption_rows": [
   {"id": "weir_valve", "kind": "valve", "site": "butte_gap", "recipe": "gauge", "at": [-30, 243], "door": {"at": [-22, 261], "size": [12, 6, 1], "turn": 0.6}, "cache": {"at": [-12, 275]}, "codex": {"id": "flume_weir_cache", "title": "Pressure keeps the change", "category": "world", "name": "Pressure keeps the change", "hint": "A cracked wheel beside a copper door.", "clue": "Ram the valve on the Reach's west shelf + the copper door", "text": "A rolling ram turns the old valve. Behind the sinking door, the crew's spare parts wait."}},
   {"id": "hollow_lift", "kind": "lift", "site": "trestle_hollow", "recipe": "lift_platform", "at": [-82, 81], "radius": 6.0, "rise": 30.0, "charge": 1.0, "offset": 0.0, "waits": true},
@@ -376,8 +373,7 @@
   {"id": "forecourt_drum_entry", "points": [[72.0, 322.0], [104.0, 360.0], [138.0, 404.0], [166.0, 444.0], [202.0, 466.0], [238.0, 494.0], [264.0, 520.0]], "width_m": 7.2}
  ],
  "ring_rows": [
-  {"id": "ring_line", "kind": "line", "at": [-75, 47], "heading_deg": 32.2},
-  {"id": "ring_repair", "kind": "repair", "at": [95, 440], "heading_deg": 90}
+  {"id": "ring_line", "kind": "line", "at": [-226, -294], "heading_deg": -6, "side": -1}
  ],
  "survival_rows": [
   {"id": "fields_muster", "form": "muster", "at": [-145, 55]},

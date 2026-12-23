@@ -119,6 +119,7 @@ const HUM_NEAR := 3.0
 const HUM_DB := 0.0
 const THREAT_RELEASE := {"threat_lane": "threat_tear"}
 const REV_SOUND := "stop_rev"
+const LET_GO_SOUND := "anchor_clunk"
 const REV_SECONDS := SfxBank.REV_SECONDS
 const DANGER_SOUNDS := SfxBank.DANGER_SOUNDS
 const LANDING_FALLBACK_MS := 2000
@@ -3097,6 +3098,15 @@ func _on_rail_fell(rail: Dictionary) -> void:
 	play_at("rail_fell", middle, 2.0, 0.7, "SFX", "drop_thud")
 
 
+# A machine comes off what held it: torn away by the ball's line, or let go once the ball is past. One that is
+# killed there is heard as any other that dies.
+func _on_hung_machine_ended(_holder: String, how: String, at: Vector3) -> void:
+	if how == "torn":
+		play_at("hung_machine_ended", at)
+	elif how == "let_go":
+		play_at("hung_machine_ended", at, 0.0, 1.0, "SFX", LET_GO_SOUND)
+
+
 const WARDEN_FIGHT := "warden"
 
 const STORY_KIND := "story_sting"
@@ -3652,6 +3662,7 @@ func wire_optional() -> void:
 		play("vent_erupted")
 		engine.set_reactor_pedal(false))
 	_listen_optional(events, "rail_fell", _on_rail_fell)
+	_listen_optional(events, "hung_machine_ended", _on_hung_machine_ended)
 	_listen_optional(events, "world_fact", func(kind: String, at: Vector3):
 		var row := EventKinds.world_row(kind)
 		if kind in ["lightning_mark_landed", "crust_crack_landed"]:
@@ -3659,7 +3670,7 @@ func wire_optional() -> void:
 		if kind == "kindness_offered" and not row.is_empty():
 			_play_kindness_chime(row)
 		elif not row.is_empty():
-			play("world_fact", 0.0, 1.0, "SFX", Rows.heard(row, cue_context()), int(row.get("priority", 0)))
+			play("world_fact", float(row.get("db", 0.0)), 1.0, "SFX", Rows.heard(row, cue_context()), int(row.get("priority", 0)))
 		_set_world_fact(kind)
 		if kind == "cache_spent":
 			_play_site_flip("cache_spent:%d,%d" % [roundi(at.x), roundi(at.z)])
@@ -5845,7 +5856,15 @@ func _answer_armour(enemy: Node3D) -> void:
 		play_at("enemy_struck", enemy.global_position, 0.0, 1.0, "SFX", answer)
 
 
+# The hit changes nothing. Its only sound is the dull answer when it is told as deflected.
+func _is_futile(enemy: Node3D) -> bool:
+	var spawner = ctx.get("spawner") if ctx != null else null
+	return spawner != null and spawner.has_method("pending_strike_result") and spawner.pending_strike_result(enemy).get("futile", false)
+
+
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
+	if _is_futile(enemy):
+		return
 	_answer_armour(enemy)
 	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
@@ -6130,6 +6149,25 @@ func _follow_synth_form(posture: float, staggered: bool, landed: bool) -> int:
 	return -1
 
 
+# A fender drum: the deep skin, always the same, and over it rubber and spring, one step up the music's own scale for
+# each flag. The music steps back for the length of the blow. The chord comes under the last.
+const FENDER_DUCK := 0.45
+const FENDER_BLOW_S := 0.15
+
+
+func fender_struck(rung: int, at: Vector3, whole: bool) -> void:
+	var key := Harmony.ratio(live_key())
+	var step := Harmony.ratio(Harmony.pentatonic_step(rung))
+	_duck(FENDER_DUCK, FENDER_BLOW_S)
+	play_at("drop_landed", at, 6.0, 1.0, "SFX", "fender_skin")
+	play_at("drop_landed", at, 6.0, key * step, "SFX", "drop_thud")
+	# The spring is a keyed sound: the mixer puts it in the music's key.
+	play_at("shell_air_shift", at, 3.0, step, "SFX", "shell_spring")
+	if whole:
+		for midi in SfxBank.break_midis(POSTURE_PHRASE):
+			play("posture_changed", 4.0, key, "SFX", SfxBank.cause_note_id(midi))
+
+
 func _stagger_chord() -> void:
 	var key := Harmony.ratio(live_key())
 	for midi in SfxBank.break_midis(POSTURE_PHRASE):
@@ -6342,11 +6380,14 @@ func _on_weak_point(_point_id: String) -> void:
 	play("boss_weak_point_hit", 0.0, Harmony.ratio(Harmony.pentatonic_step(_weak_combo)))
 
 
-func _on_deflected(_enemy: Node3D, _kind: String, punch: float, plating: float) -> void:
+func _on_deflected(enemy: Node3D, _kind: String, punch: float, plating: float) -> void:
 	if not _admit_horde_event("strike_deflected", 1):
 		return
+	if _is_futile(enemy):
+		play_at("strike_deflected", enemy.global_position, 0.0, 1.0, "SFX", ARMOUR_ANSWERS["resisted"])
+		return
 	var closeness := clampf(punch / maxf(plating, 1.0), 0.0, 1.0)
-	play("strike_deflected", 0.0, Harmony.ratio(lerpf(-7.0, 0.0, closeness)) * _warden_ladder(_enemy))
+	play("strike_deflected", 0.0, Harmony.ratio(lerpf(-7.0, 0.0, closeness)) * _warden_ladder(enemy))
 
 
 func _on_core(_source: String, _at: Vector3, count: int) -> void:

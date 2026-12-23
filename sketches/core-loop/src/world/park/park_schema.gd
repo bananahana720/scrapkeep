@@ -7,8 +7,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ParkEvents := preload("res://src/core/park_events.gd")
 const Director := preload("res://src/world/director.gd")
-const Hunts := preload("res://src/build/hunts.gd")
-const Parts := preload("res://src/build/parts.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 
@@ -172,8 +170,10 @@ const WORKS_ROW_FIELDS := {"id": "s", "kind": ["haul", "track", "spill", "brine"
 const SPILL_FIELDS := {"at": "v2", "up_deg": "n", "wall_m": "n", "notch_m": "n", "wide_m": "n", "cone_m": "n", "bend": "b"}
 const SUNK_FIELDS := {"id": "s", "rect": "a", "drop_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
-# "y" is optional: the foot of a ring that hangs in the air on a glide, instead of standing on the ground.
-const RING_FIELDS := {"id": "s", "kind": ["line", "repair"], "at": "v2", "heading_deg": "n"}
+# A line is the park's selling rack beside its road, a gift the place of the run's first gift.
+# "always" is optional on a gift: the part one of its three hooks holds for every pilot.
+# "side" is optional on a line: -1 hangs the rack left of the road first, where a current pushes the ball right.
+const RING_FIELDS := {"id": "s", "kind": ["line", "gift"], "at": "v2", "heading_deg": "n"}
 # A park over open sky. sail: every pilot can glide here. net_y: the height of the catch net; land below it is sky,
 # not ground. throw_up and throw_out: how fast the net sends a ball back, up and along its way, in m/s.
 const AIR_FIELDS := {"sail": "b", "net_y": "n", "throw_up": "n", "throw_out": "n"}
@@ -219,7 +219,6 @@ const HOME_FIELDS := {
 	"id": "s", "enemy": "s", "site": "s", "landform": LANDFORMS, "advantage": "s", "counter": "s",
 	"reinforce": "o", "break": "o", "stops_kind": "b", "dormant": "b",
 }
-const GUARD_FIELDS := {"id": "s", "enemy": "s", "at": "v2", "wears": "s"}
 const REINFORCE_FIELDS := {"from_tier": "n", "every_s": "n", "max_alive": "n", "pack": "s"}
 const BREAK_FIELDS := {"by": HOME_BREAK, "hp": "n", "scrap": "n"}
 const POST_FIELDS := {"at": "v2", "yaw_deg": "n"}
@@ -381,8 +380,10 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 	if park.has("ring_rows"):
 		_rows(out, park, "ring_rows", RING_FIELDS)
 		for row in park["ring_rows"]:
-			if row is Dictionary and row.has("y") and not (_is_num(row["y"]) and park.has("air")):
-				_add(out, String(row.get("id", "ring_rows")), "ring_height", "a ring hangs in the air only in a park with an air row, at a number y")
+			if row is Dictionary and row.has("always") and not (row.get("kind") == "gift" and row["always"] is String):
+				_add(out, String(row.get("id", "ring_rows")), "ring_always", "only a gift names a part it always holds")
+			if row is Dictionary and row.has("side") and not (row.get("kind") == "line" and (row["side"] is int or row["side"] is float) and absf(row["side"]) == 1.0):
+				_add(out, String(row.get("id", "ring_rows")), "ring_side", "only a line names the side its rack hangs on, 1 or -1")
 	if park.has("trace_rows"):
 		_rows(out, park, "trace_rows", TRACE_FIELDS)
 	if park.has("smash_rows"):
@@ -433,13 +434,6 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		if pigs[id].has("perch"):
 			_fields(out, id, pigs[id]["perch"], HUNG_FIELDS)
 		_run_points(out, id, pigs[id]["run"])
-	var guards := _rows(out, park, "guard_rows", GUARD_FIELDS) if park.has("guard_rows") else {}
-	for id in guards:
-		var worn := String(guards[id]["wears"])
-		if not Director.KIND_NAMES.has(guards[id]["enemy"]):
-			_add(out, id, "reference", "enemy %s is no roster kind" % guards[id]["enemy"])
-		if worn != Hunts.MISSING_HALF and not Parts.rows().has(worn):
-			_add(out, id, "reference", "wears %s, which is no part" % worn)
 	var lines := _rows(out, park, "hung_rows", HUNG_LINE_FIELDS) if park.has("hung_rows") else {}
 	for id in lines:
 		var slides = lines[id].get("slides", 0.0)

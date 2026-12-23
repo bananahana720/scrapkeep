@@ -1,18 +1,20 @@
 extends Node3D
 
-# One `guard_rows` entry of a park file: an enemy that keeps its post and wears a part in the open.
+# One entry of guard_rows.gd: an enemy that keeps its post and wears a part in the open.
 # `wears` names a part, or "missing_half" for the half a hole on the ball asks for; without a hole it is
 # an ordinary part. The part comes off when it is hooked, or the guard is beaten or rammed from behind,
 # and flies to the ball.
 
+const GuardRows := preload("res://src/world/guard_rows.gd")
 const Hunts := preload("res://src/build/hunts.gd")
 const Parts := preload("res://src/build/parts.gd")
 const PairSeat := preload("res://src/build/pair_seat.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
 const WAKE_M := 260.0
-const POST_WAKE_M := 45.0
-const POST_LEASH_M := 45.0
+# The ball starts the fight inside the first and ends it outside the second, both measured from the post.
+const POST_WAKE_M := 32.0
+const POST_LEASH_M := 36.0
 const POST_RETURN := 9.0
 const DROP_M := 3.0
 # Upright on the shoulders, so its outline stands clear of the body from both sides.
@@ -54,7 +56,7 @@ var _last_at := Vector3.ZERO
 
 
 static func rows_in(park: Dictionary) -> Array:
-	return park.get("guard_rows", [])
+	return GuardRows.of(String(park.get("map", "")))
 
 
 func setup(ctx_ref, row: Dictionary, draw: bool) -> void:

@@ -3,7 +3,7 @@ extends RefCounted
 const Synergies := preload("res://src/build/synergies.gd")
 
 # Pairs a player hunts. Whoever holds one half has a hole on the ball in the shape of the other,
-# and a guard wears it: a park's `guard_rows` say `"wears": "missing_half"`. No offer names the
+# and a guard wears it: its row in guard_rows.gd says `"wears": "missing_half"`. No offer names the
 # missing half until that guard is met, or `kept_until_stage` is behind. `outline` is a pair of
 # shapes in pair_shapes.gd that close into each other.
 const ROWS := {
@@ -27,6 +27,14 @@ static func pair_of(part_id: String) -> String:
 		if part_id in halves(pair_id):
 			return pair_id
 	return ""
+
+
+# Every half of every pair: a rack hangs none of them by chance.
+static func parts() -> Array:
+	var out: Array = []
+	for pair_id in ROWS:
+		out.append_array(halves(pair_id))
+	return out
 
 
 # The half that would fill the hole, or "" with neither half or both.

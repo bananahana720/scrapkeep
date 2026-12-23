@@ -697,6 +697,14 @@ func start_pick_options() -> Array:
 	return (start_pick.get("options", []) as Array).duplicate()
 
 
+# One of the three is always this part. It takes the last place, unless the draw already holds it.
+func hold_in_start_pick(part_id: String) -> void:
+	var options := start_pick_options()
+	if start_pick_pending() and not options.is_empty() and not part_id in options and StartPicks.Parts.has(part_id):
+		options[-1] = part_id
+		start_pick["options"] = options
+
+
 func defer_start_pick() -> void:
 	if start_pick_pending():
 		start_pick["deferred"] = true
@@ -732,13 +740,6 @@ func take_start_pick(index: int) -> bool:
 		return false
 	start_pick["taken"] = id
 	return true
-
-
-# A saved card that offers something its pilot's list no longer holds is dealt again.
-func _deal_missing_picks() -> void:
-	if not start_pick_pending() or start_pick_options().all(func(id): return not StartPicks.row(class_id(), String(id)).is_empty()):
-		return
-	start_pick["options"] = StartPicks.draw(class_id(), run_seed, StartPicks.REROLLS - int(start_pick["rerolls_left"]))
 
 
 static func _start_pick_from(value) -> Dictionary:
@@ -1324,7 +1325,6 @@ func restore() -> void:
 		extra["hotwire"] = hotwire.duplicate(true)
 	hunts_met = {}
 	start_pick = _start_pick_from(_snapshot.get("start_pick", {}))
-	_deal_missing_picks()
 	run_tier = int(_snapshot.get("run_tier", 0))
 	event_core_grants = int(_snapshot.get("event_core_grants", 0))
 	_parts_ref = load("res://src/build/parts.gd")
@@ -1784,7 +1784,6 @@ func from_entrance_doc(doc) -> bool:
 	settled.assign(doc.get("settled", []))
 	hunts_met = {}
 	start_pick = _start_pick_from(doc.get("start_pick", {}))
-	_deal_missing_picks()
 	run_tier = int(doc.get("run_tier", 0))
 	event_core_grants = int(doc.get("event_core_grants", 0))
 	_parts_ref = load("res://src/build/parts.gd")
