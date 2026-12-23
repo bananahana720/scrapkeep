@@ -135,7 +135,7 @@ const DROP_ROOM_BARS := 2
 const DROP_ROOM_LEAD_S := 0.1
 
 const MAKE_ROOM := {
-	"hurt": {"db": -10.0, "hold_s": 0.35, "spare": ["blow_taken_1", "blow_taken_2"]},
+	"hurt": {"db": -18.0, "own_db": -10.0, "hold_s": 0.35, "spare": ["blow_taken_1", "blow_taken_2"]},
 	"hurt_little": {"db": -8.0, "hold_s": 0.2, "late": true, "only": ["hit_tick", "shot_click", "reclaim_tick", "scrap_tick", "cog_tick",
 		"cable_click", "near_air", "land_tap", "boost_air", "clank", "synergy_hit", "panel_ratchet", "panel_note"]},
 	"near_whoosh": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
@@ -166,15 +166,16 @@ const MAKE_ROOM := {
 }
 
 
-# `only` names who steps back, `spare` who does not. One that starts during the hold keeps its level, unless the row says `late`.
-static func room_db(room_for: String, sound: String, warning: bool, sounding := true) -> float:
+# `only` names who steps back, `spare` who does not; the ball's own hits (`own`) step back by `own_db` where a row has one. One that starts during the hold keeps its level, unless the row says `late`.
+static func room_db(room_for: String, sound: String, warning: bool, sounding := true, own := false) -> float:
 	if sound == room_for or not MAKE_ROOM.has(room_for):
 		return 0.0
 	if MAKE_ROOM[room_for].has("only"):
 		return float(MAKE_ROOM[room_for]["db"]) if (sounding or MAKE_ROOM[room_for].get("late", false)) and sound in MAKE_ROOM[room_for]["only"] else 0.0
 	if warning or sound in MAKE_ROOM[room_for].get("spare", []):
 		return 0.0
-	return float(MAKE_ROOM[room_for]["db"])
+	var row: Dictionary = MAKE_ROOM[room_for]
+	return float(row.get("own_db", row["db"]) if own else row["db"])
 
 const CROWD_SOUNDS := ["weapon_zap", "hit_thwack", "clank", "scrap_tick", "cog_tick", "kill_pop", "crit_ping", "shatter",
 	"dash_whoosh", "near_whoosh", "bomb_blast_1", "bomb_blast_2", "bomb_blast_3", "rarity_tick", "panel_note", "shell_spring", "land_thud", "hop",
