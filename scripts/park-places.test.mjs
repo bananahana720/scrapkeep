@@ -7,7 +7,6 @@ const PARK = "park_test";
 const SIDE = 101;
 const BLOCK = 4096;
 
-// A baked ground 200 m wide, flat but for one square hill, packed the way the game packs it.
 function ground({ hillAt, hillM = 0 } = {}) {
   const raw = Buffer.alloc(SIDE * SIDE * 4);
   if (hillAt) {
@@ -78,7 +77,10 @@ test("code names its park on the line, points with a height count by x and z", (
     "const ELSEWHERE := Vector3(40, 3.5, -30)",
   ].join("\n");
   const places = moved(ground({ hillAt: [40, -30], hillM: 12 }), "src/home.gd", code);
-  assert.deepEqual(places.map(({ line, x, z }) => [line, x, z]), [[1, 40, -30]]);
+  assert.deepEqual(
+    places.map(({ line, x, z }) => [line, x, z]),
+    [[1, 40, -30]],
+  );
 });
 
 test("a size is not a place", () => {

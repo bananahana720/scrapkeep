@@ -19,7 +19,6 @@ that makes the new ground stands in the list as well.`;
 const PROJECT = "sketches/core-loop";
 const PARKS = ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"];
 const CELL_M = 2;
-// The bakes' own outputs name corners and heights, not places.
 const BAKED = new Set([
   "bake.json",
   "cliffs.json",
@@ -40,7 +39,6 @@ function git(args, cwd) {
   return execFileSync("git", args, { cwd, maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"] });
 }
 
-// Godot's compressed file: magic, mode, block size, length, the size of every block, the blocks.
 export function readGround(file) {
   const block = file.readUInt32LE(8);
   const length = file.readUInt32LE(12);
@@ -85,7 +83,8 @@ function spansOf(name, text, park) {
   }
   let start = 0;
   for (const line of text.split("\n")) {
-    if (line.includes(park) && !line.includes(`"${park}":`)) spans.push([start, start + line.length]);
+    if (line.includes(park) && !line.includes(`"${park}":`))
+      spans.push([start, start + line.length]);
     start += line.length + 1;
   }
   return spans;
@@ -96,7 +95,10 @@ export function movedPlaces({ name, text, park, before, after }) {
   for (const [from, to] of spansOf(name, text, park)) {
     for (const hit of text.slice(from, to).matchAll(PLACE)) {
       const start = from + hit.index;
-      const numbers = hit.slice(1).filter((value) => value !== undefined).map(Number);
+      const numbers = hit
+        .slice(1)
+        .filter((value) => value !== undefined)
+        .map(Number);
       const [x, z] = [numbers[0], numbers.at(-1)];
       if (NO_PLACE.test(text.slice(Math.max(0, start - 14), start))) continue;
       if (Math.max(Math.abs(x), Math.abs(z)) >= Math.min(before.half, after.half)) continue;
@@ -118,7 +120,10 @@ function filesNaming(park, commit, root) {
   } catch (error) {
     if (error.status !== 1) throw error;
   }
-  const code = named.split("\n").filter(Boolean).map((line) => line.slice(line.indexOf(":") + 1));
+  const code = named
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => line.slice(line.indexOf(":") + 1));
   const data = git(["ls-tree", "-r", "--name-only", commit, maps], root).toString().split("\n");
   return [...code, ...data.filter((name) => name.endsWith(".json"))].filter((name) => {
     const base = path.posix.basename(name);
@@ -157,7 +162,9 @@ function main() {
       const where = `${name.slice(PROJECT.length + 1)}:${line}`;
       console.log(`  ${was.toFixed(0)} -> ${is.toFixed(0)}  (${x}, ${z})  ${where}  ${row}`);
     }
-    console.log(`${park}: ${places.length === 0 ? "nothing moved" : `${places.length} places moved`}`);
+    console.log(
+      `${park}: ${places.length === 0 ? "nothing moved" : `${places.length} places moved`}`,
+    );
   }
   process.exit(total === 0 ? 0 : 1);
 }
