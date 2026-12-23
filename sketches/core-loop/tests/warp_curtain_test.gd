@@ -72,9 +72,13 @@ func _run() -> void:
 	# 1. Identical ball path and speed with vs without the curtain at 10/20/30 m/s, 60/90/120 Hz.
 	for hz: int in RATES:
 		Engine.physics_ticks_per_second = hz
-		# Let the new physics tick rate take effect before spawning the first ball of this rate.
-		await physics_frame
-		await physics_frame
+		# Wait for Main::iteration() to pick up the new fixed physics step before spawning any ball.
+		var want_dt := 1.0 / float(hz)
+		for _w in 12:
+			await process_frame
+			await physics_frame
+			if _w >= 1 and absf(root.get_physics_process_delta_time() - want_dt) < 0.0001:
+				break
 		for spd: float in SPEEDS:
 			var a := await _roll_trial(stage, hz, spd, false, curtain)
 			var b := await _roll_trial(stage, hz, spd, true, curtain)
@@ -82,8 +86,9 @@ func _run() -> void:
 			var dv: Vector3 = (b["vel"] as Vector3) - (a["vel"] as Vector3)
 			var detail := "%d Hz %.0f m/s dp=%s dv=%s" % [hz, spd, str(dp), str(dv)]
 			if dp != Vector3.ZERO or dv != Vector3.ZERO:
-				detail += " a_vel=%s b_vel=%s a_pos=%s b_pos=%s" % [
-					str(a["vel"]), str(b["vel"]), str(a["pos"]), str(b["pos"])
+				detail += " a_vel=%s b_vel=%s a_pos=%s b_pos=%s a_dt=%.5f b_dt=%.5f a_f=%d b_f=%d" % [
+					str(a["vel"]), str(b["vel"]), str(a["pos"]), str(b["pos"]),
+					float(a["max_dt"]), float(b["max_dt"]), int(a["frames"]), int(b["frames"])
 				]
 			t.check(
 				"ball path and speed match with and without curtain",
@@ -240,11 +245,14 @@ func _roll_trial(stage: Node3D, hz: int, spd: float, with_curtain: bool, curtain
 	ball.linear_velocity = Vector3(0.0, 0.0, spd)
 	var dt := 1.0 / float(hz)
 	var steps := int(ceil(28.0 / spd * float(hz)))
+	var f0 := Engine.get_physics_frames()
+	var max_dt := 0.0
 	for _i in steps:
 		if with_curtain:
 			curtain.call("step", dt, ball.global_position, ball.linear_velocity, ball.global_position + Vector3(0.0, 3.6, -11.0))
 		await physics_frame
-	var res := {"pos": ball.global_position, "vel": ball.linear_velocity}
+		max_dt = maxf(max_dt, root.get_physics_process_delta_time())
+	var res := {"pos": ball.global_position, "vel": ball.linear_velocity, "max_dt": max_dt, "frames": Engine.get_physics_frames() - f0}
 	ball.queue_free()
 	await physics_frame
 	return res
