@@ -197,8 +197,8 @@ func build(w) -> void:
 			piece.material_override = _face
 		elif piece.name.begins_with("Hand"):
 			piece.material_override = _iron
-	for face in ["Lens_Front", "Lens_Back"]:
-		_eyes.append(clock.find_child(face, true, false))
+	_eyes.append(clock.find_child("Lens_Front", true, false))
+	(clock.find_child("Lens_Back", true, false) as Node3D).visible = false
 	_core.add_child(_shutter)
 	_headlamps()
 	var signals := _mount(_bar, SignalBox)

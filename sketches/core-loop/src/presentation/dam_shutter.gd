@@ -1,7 +1,8 @@
 extends MultiMeshInstance3D
 
 # Steel slats over both dials of the drum. They lie shut like a roller blind while a blow would only bounce off
-# and fold away while one counts, so the drum and the water say the same thing.
+# and fold away while one counts, so the drum and the water say the same thing. The water carries a ball only from
+# the yard, so the dial towards the gates stays shut for good.
 
 const Palette := preload("res://src/core/palette.gd")
 
@@ -35,7 +36,7 @@ func _init() -> void:
 	_lay()
 
 
-# 1 while the slats lie shut, 0 while the dial is free.
+# 1 while the slats towards the yard lie shut, 0 while that dial is free.
 func shut() -> float:
 	return _shut
 
@@ -48,15 +49,13 @@ func pose(open: bool, dt: float) -> void:
 
 
 func _lay() -> void:
-	visible = _shut > 0.0
-	if not visible:
-		return
 	for i in SLATS * 2:
+		var front := i < SLATS
 		var top := TOP - HIGH * (i % SLATS)
 		var far := maxf(absf(top), absf(top - HIGH))
-		var turn := Basis(Vector3.UP, PI if i < SLATS else 0.0)
+		var turn := Basis(Vector3.UP, PI if front else 0.0)
 		multimesh.set_instance_transform(i, Transform3D(
-			turn * Basis.from_scale(Vector3(sqrt(RIM * RIM - far * far), _shut, 1.0)), Vector3.UP * top + turn.z * OUT))
+			turn * Basis.from_scale(Vector3(sqrt(RIM * RIM - far * far), _shut if front else 1.0, 1.0)), Vector3.UP * top + turn.z * OUT))
 
 
 # One slat, a metre to each side, hanging from its upper edge and leaning outward, with a dark lower edge.

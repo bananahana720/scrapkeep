@@ -73,6 +73,8 @@ var vent := Vent.new()
 var riding := false
 var timber := false
 var _broken_timbers := 0
+# The ball is between the water and the gates, and has not come back to the yard since.
+var _beyond := false
 var _running := false
 var _struck := false
 var _entry_speed := 0.0
@@ -198,14 +200,30 @@ func plate_targets(w) -> Array[Dictionary]:
 
 
 # Where the player should be: at the foot of the water that comes next or runs now. Null once it carries them, for then
-# the drum itself is the mark.
+# the drum itself is the mark. From between the water and the gates the way back is to where a run-up begins.
 func where_now(w):
-	return null if riding else foot(w)
+	if riding:
+		return null
+	return run_up(w) if _beyond else foot(w)
 
 
 # Whether that place can be used now.
 func where_open(_w) -> bool:
-	return sheet_live()
+	return sheet_live() and not _beyond
+
+
+func run_up(w) -> Vector3:
+	var at := foot(w) + Vector3.FORWARD * Count.LAMP_RUN
+	at.y = w.terrain.height(at.x, at.z)
+	return at
+
+
+# Two lines, so that the mark does not jump to and fro at one of them.
+func _watch_side(w, ball: Vector3) -> void:
+	if ball.z > crest(w).z:
+		_beyond = true
+	elif ball.z < foot(w).z - Count.LAMP_RUN * 0.5:
+		_beyond = false
 
 
 func step(w, delta: float) -> void:
@@ -214,6 +232,7 @@ func step(w, delta: float) -> void:
 	var ball: Vector3 = player.shown_position()
 	var v: Vector3 = player.body().linear_velocity
 	var pouring := sheet_live()
+	_watch_side(w, ball)
 	ctx.root.world.shut_launcher(YARD_VENT, w.hp > 0.0)
 	var before := count.lamps()
 	var asleep: bool = not ctx.flow.engaged()
