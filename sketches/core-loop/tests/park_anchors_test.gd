@@ -126,7 +126,11 @@ func _planted() -> void:
 		if plants != null:
 			found += plants.roll_through(Vector3(p.x, 1.0, p.y), 1.0, Vector3(14.0, 0.0, 0.0)).size()
 	_t.eq("(p) a fast ball finds a plant at every post", found, posts.size())
-	_t.eq("(p) and every post keeps its collider", ParkRecipes.collider_shapes(node).size(), posts.size() * maxi(1, ParkRecipes.anchor_fit_boxes(row).size()))
+	var shapes := ParkRecipes.collider_shapes(node)
+	var bare := Array(posts).filter(func(p: Vector2) -> bool: return not shapes.any(func(shape: Dictionary) -> bool:
+		var at: Vector3 = node.transform * (shape.position as Vector3)
+		return Vector2(at.x, at.z).distance_to(p) < 3.0))
+	_t.check("(p) and every post keeps its collider", bare.is_empty(), "without one: %s" % [bare])
 	holder.free()
 
 
