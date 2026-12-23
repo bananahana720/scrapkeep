@@ -22,8 +22,11 @@ const LIFT_M := 0.14
 const OVER_SPAR_M := 2.0
 const FOOT_M := 4.0
 const HANG_OUT_M := 2.7
-const HANG_M := Vector2(9.0, 25.0)
+const HANG_M := Vector2(3.5, 9.0)
+# How far it keeps from the furthest that stone may stand out there.
+const HANG_CLEAR_M := 0.5
 const HANG_ROWS := 8
+const HANG_CELLS := 6  # across one strip
 const LANDING_SHARE := 0.62
 # A curve that runs right round a deck is sewn from this many sheets.
 const RING_SHEETS := 8
@@ -160,24 +163,31 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(label)
 	var next := 0
+	var drop := 0.0
 	while next < strips:
 		var wide := mini(rng.randi_range(1, 3), strips - next)
 		var left := -half + next * STRIP_M
-		var drop := rng.randf_range(HANG_M.x, HANG_M.y)
-		var tail := rng.randf_range(0.0, 0.5)
+		# No two neighbours of one length.
+		var last := drop
+		while absf(drop - last) < 1.8 or drop == 0.0:
+			drop = rng.randf_range(HANG_M.x, HANG_M.y)
+		var tail := rng.randf_range(-0.3, 0.3)
 		for j in HANG_ROWS + 1:
 			var down := float(j) / HANG_ROWS
-			for i in wide * 2 + 1:
-				var share := float(i) / (wide * 2)
+			for i in wide * HANG_CELLS + 1:
+				var share := float(i) / (wide * HANG_CELLS)
 				var top: Vector3 = at.call(left + share * wide * STRIP_M, -HANG_OUT_M)
+				var rim: Vector3 = at.call(left + share * wide * STRIP_M, 0.0)
 				var out := _out(lie, left + share * wide * STRIP_M)
-				var ragged := 1.0 - tail * down * absf(share * 2.0 - 1.0)
+				# One side hangs lower, and between the seams the hem sags in a slack curve.
+				var ragged := 1.0 - down * (absf(tail) * 0.5 - tail * (share - 0.5) + 0.2 * (1.0 - absf(sin(share * wide * PI))))
 				var bulge := sin(down * PI) * 0.8 + down * 0.7
+				bulge = maxf(bulge, _stone_out(rim.y - top.y + drop * down * ragged) + HANG_CLEAR_M * (1.0 + down * down) - HANG_OUT_M)
 				hung.set_uv(Vector2(left + share * wide * STRIP_M, -HANG_OUT_M - drop * down * ragged))
 				hung.set_color(Color(down, 0.0, 0.0))
 				hung.add_vertex(top + Vector3(out.x, 0.0, out.y) * bulge + Vector3.DOWN * drop * down * ragged)
-		_weld(hung, wide * 2, HANG_ROWS, first)
-		first += (wide * 2 + 1) * (HANG_ROWS + 1)
+		_weld(hung, wide * HANG_CELLS, HANG_ROWS, first)
+		first += (wide * HANG_CELLS + 1) * (HANG_ROWS + 1)
 		next += wide
 	_show(root, "Hung_" + label, hung, material)
 
@@ -189,6 +199,11 @@ static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 		_add(kit, "hd_canvas_edge", _seat(low, edge, out, -_pitch(at, u, -1.0)))
 		_add(kit, "hd_canvas_edge", _seat(high, edge, -out, _pitch(at, u, length - 2.0)))
 	return at
+
+
+# The furthest that the rock under a deck stands out from its rim, this deep below it: most_out() of tools/park_crags.py.
+static func _stone_out(deep: float) -> float:
+	return minf(9.0, 0.3 + 1.9 * sqrt(maxf(deep, 0.0)))
 
 
 # The way out over the foot of a sheet.
