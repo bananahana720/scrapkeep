@@ -687,7 +687,9 @@ func _leave_clear(batches: Dictionary) -> void:
 		var away := func(at: Vector3) -> bool: return Vector2(at.x, at.z).distance_to(spot["at"]) >= spot["radius"]
 		var stands_away := func(xf: Transform3D) -> bool: return away.call(xf.origin)
 		for batch in batches.values():
-			batch["xf"] = batch["xf"].filter(stands_away)
+			# A lamp stays: the road needs it, and its light belongs to its place in the batch.
+			if not batch.has("custom"):
+				batch["xf"] = batch["xf"].filter(stands_away)
 		_cart_bodies.assign(_cart_bodies.filter(stands_away))
 		_fx.faces.assign(_fx.faces.filter(away))
 
