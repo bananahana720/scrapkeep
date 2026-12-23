@@ -689,6 +689,10 @@ static func _rock_row(out: Array, id: String, row: Dictionary, places: Dictionar
 		for room in row.get(key, []):
 			if not room is Dictionary or not _is_vec(room.get("at"), 2) or not _is_num(room.get("r")) or float(room["r"]) <= 0.0:
 				_add(out, id, "room", "%s need at [x, z] and r above 0" % key)
+	for niche in row.get("niches", []):
+		if not niche is Dictionary or not _is_num(niche.get("half_m")) or float(niche["half_m"]) <= 0.0 \
+				or not niche.get("points") is Array or niche["points"].size() < 2 or not niche["points"].all(func(p): return _is_vec(p, 2)):
+			_add(out, id, "niche", "a niche needs two or more [x, z] points and a half_m above 0")
 
 
 static func _works_row(out: Array, id: String, row: Dictionary) -> void:

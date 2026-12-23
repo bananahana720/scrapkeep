@@ -90,9 +90,27 @@ func _block() -> void:
 	_t.check("the way into the side room is open", _at(ground, -90, 40) < 0.3, "%.2f m" % _at(ground, -90, 40))
 	_t.check("the rock stands between them", absf(_at(ground, 80, 80) - HIGH_M) < 4.0, "%.2f m" % _at(ground, 80, 80))
 	_t.eq("nothing outside the box changes", _at(ground, 170, 80), 0.0)
+	_niche(ground)
 	var narrow := BLOCK.duplicate(true)
 	narrow["roads"][0]["half_m"] = 4
 	_t.check("PLANTED: a road cut too narrow is caught", _in_the_way(_laid(narrow)) >= 0.3)
+
+
+# A niche across the rock, and one cut into an older cliff.
+func _niche(plain: PackedFloat32Array) -> void:
+	var cut := BLOCK.merged({"niches": [{"points": [[60, 50], [60, 120]], "half_m": 10}]})
+	var ground := _laid(cut)
+	var worst := 0.0
+	for x in range(50, 71, 2):
+		for z in range(50, 121, 2):
+			worst = maxf(worst, _at(ground, x, z))
+	_t.check("a niche is open over its whole width", worst < 0.3 and _at(plain, 60, 90) > 20.0, "%.2f m, %.2f m without it" % [worst, _at(plain, 60, 90)])
+	_t.check("and the rock beside it stands as high as before", _at(ground, 86, 90) == _at(plain, 86, 90) and _at(ground, 86, 90) > 20.0, "%.2f m" % _at(ground, 86, 90))
+	var cliff := PackedFloat32Array()
+	cliff.resize(ParkRock.SIDE * ParkRock.SIDE)
+	cliff.fill(BED_Y + 100.0)
+	ParkRock.lay(cliff, {"park_rows": PARK_ROWS, "rock_rows": [cut]})
+	_t.check("it is cut out of an older cliff too", _at(cliff, 60, 90) < 0.3 and _at(cliff, 100, 90) == 100.0, "%.2f m" % _at(cliff, 60, 90))
 
 
 func _without_rows() -> void:
@@ -123,7 +141,8 @@ func _parks() -> void:
 			continue
 		seen += 1
 		var broken: Array[Dictionary] = [{"box": [0, 0, 0, 5]}, {"high_m": 0}, {"bed": [[0, 1]]}, {"roads": [{"rows": ["nowhere", "no"], "half_m": 5}]},
-			{"roads": [{"points": [[0, 0], [5, 5]], "half_m": 0}]}, {"rooms": [{"at": [0, 0]}]}]
+			{"roads": [{"points": [[0, 0], [5, 5]], "half_m": 0}]}, {"rooms": [{"at": [0, 0]}]},
+			{"niches": [{"points": [[0, 0]], "half_m": 5}]}]
 		for fault in broken:
 			var bad: Dictionary = park.duplicate(true)
 			bad["rock_rows"].append(park["rock_rows"][0].merged(fault, true).merged({"id": "bad"}, true))
