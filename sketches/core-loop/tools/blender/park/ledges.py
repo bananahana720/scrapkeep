@@ -686,19 +686,26 @@ def viga_pivot(base, col, d1, d2):
         col.box((C_WALL_FRONT - .05, C_BEAM_Y - C_BEAM_R, z - C_BEAM_R), (C_BEAM_TIP, C_BEAM_Y + C_BEAM_R, z + C_BEAM_R))
 
     # 4. Three open-spoked linen sailwheels aligned to Crown wind (-1, -0.12) -> local (+0.12, 0, -1)
-    # Upwind large wheel (east face, z = 28.8), crest wheel (z = 18.25), downwind wheel (west face, z = 7.6)
-    base.box((-6.45, 14.3, 27.9), (-5.85, 14.9, 29.0), G_IRON, mottle=.04)
+    # Upwind large wheel (east face, z = 29.0), crest wheel (z = 18.25), downwind wheel (west face, z = 7.45)
+    # Each axle housing sits directly on a braced bearing pedestal tied into the end frame / saddle.
+    base.box((-6.45, 12.95, 27.9), (-5.85, 14.9, 28.3), G_TIMBER, mottle=.06)
+    base.box((-6.45, 14.3, 27.9), (-5.85, 14.9, 29.2), G_IRON, mottle=.04)
+    base.rod((-6.15, 13.0, 28.1), (-4.25, 12.95, 28.1), 0.14, G_TIMBER, sides=5)
     _wind_wheel(base, (-6.15, 14.6, 29.0), 5.3, C_WIND_DIR, 6, G_TIMBER, G_IRON, G_LINEN, phase=0.22)
 
-    base.box((-6.2, 17.5, 18.0), (-5.6, 18.1, 18.9), G_IRON, mottle=.04)
+    base.box((-6.2, 17.5, 17.8), (-5.6, 18.1, 18.9), G_IRON, mottle=.04)
     _wind_wheel(base, (-5.9, 17.8, 18.25), 4.4, C_WIND_DIR, 6, G_TIMBER, G_IRON, G_LINEN, phase=0.72)
 
+    base.box((-6.45, 12.95, 8.2), (-5.85, 13.9, 8.6), G_TIMBER, mottle=.06)
     base.box((-6.45, 13.3, 7.2), (-5.85, 13.9, 8.6), G_IRON, mottle=.04)
+    base.rod((-6.15, 13.0, 8.4), (-4.25, 12.95, 8.4), 0.14, G_TIMBER, sides=5)
     _wind_wheel(base, (-6.15, 13.6, 7.45), 4.2, C_WIND_DIR, 6, G_TIMBER, G_IRON, G_LINEN, phase=1.18)
 
-    # Corner granite stones at the crib feet (no obstruction to lane)
+    # Corner granite stones at the crib feet (seated into the ramp/shelf slope, no obstruction to lane)
     for k in range(4):
-        base.rock((r.uniform(-5.6, -4.1), SHELF_Y + .2, r.choice([r.uniform(5.2, 7.0), r.uniform(29.8, 31.4)])), (r.uniform(.7, 1.3), r.uniform(.5, .9), r.uniform(.7, 1.3)), G_STONE_DARK)
+        sz = r.choice([r.uniform(5.2, 7.0), r.uniform(29.8, 31.4)])
+        sy = SHELF_Y * min(1.0, min(sz, C_LEN - sz) / C_RAMP)
+        base.rock((r.uniform(-5.6, -4.1), sy - 0.02, sz), (r.uniform(.7, 1.3), r.uniform(.5, .9), r.uniform(.7, 1.3)), G_STONE_DARK)
 
     # Mid detail shell (<= 120 m): corner guy lines, curb rails, base talus
     d = d1
