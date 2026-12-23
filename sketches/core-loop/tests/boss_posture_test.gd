@@ -9,7 +9,7 @@ extends SceneTree
 #
 # PLANT --plant-open-guard -> [phase 1: rams never fill the bar]
 # PLANT --plant-soft-core -> [phase 2: neither rams, smashes nor shots take a piece from the open core]
-# PLANT --plant-lost-hit -> [four hits by his own machines take one piece and turn the phase]
+# PLANT --plant-lost-hit -> [the hits by his own machines that a phase asks for take one piece and turn it]
 # PLANT --plant-dry-piece -> [every piece knocked off gives health back]
 # PLANT --plant-no-pause -> [the bar opens on the tick his change into phase 2 is over]
 # PLANT --plant-long-pause -> [the bar opens on the tick his change into phase 3 is over]
@@ -260,7 +260,7 @@ func _pieces() -> void:
 			await physics_frame
 			await physics_frame
 			mended.append(snappedf(run.hp / run.max_hp - 0.5, 0.01))
-	_t.eq("four hits by his own machines take one piece and turn the phase", [turns, _phases], [[4, 4, 4, 3, 3, 3, 3, 2, 2, 2, 2, 1], [2, 3, 4]])
+	_t.eq("the hits by his own machines that a phase asks for take one piece and turn it", [turns, _phases], [[4, 4, 4, 3, 3, 3, 3, 2, 2, 2, 1], [2, 3, 4]])
 	var back := DamageRule.PIECE_MEND_SHARE if not T.plant_active("--plant-dry-piece") else 0.0
 	_t.eq("every piece knocked off gives health back", mended, [0.0, 0.0, 0.0, back, 0.0, 0.0, 0.0, back, 0.0, 0.0, 0.0, back])
 	_t.eq("with one piece left he takes to his scooter", _boss.state_name(), "eject")
