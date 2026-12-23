@@ -5,6 +5,7 @@ const Weapons := preload("res://src/combat/weapons.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const Parts := preload("res://src/build/parts.gd")
 const BuildSheet := preload("res://src/build/build_sheet.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -55,6 +56,8 @@ func _tricks() -> void:
 		if Synergies.pair_only(key):
 			var own: Array = [Synergies.callout(key)["a"], Synergies.callout(key)["b"]]
 			pieces = pieces.filter(func(id): return id in own)
+		else:
+			pieces = pieces.filter(func(id): return Hunts.pair_of(id) == "")
 		_t.check("%s is in the alpha table" % key, AlphaDefs.synergy_in_play(key) and Synergies.in_play(key), "")
 		_t.check("%s wakes on two alpha pieces of %s" % [key, maker], pieces.size() >= 2 and key in Synergies.active(Parts.maker_counts(pieces.slice(0, 2)), pieces.slice(0, 2))
 			and not key in Synergies.active(Parts.maker_counts(pieces.slice(0, 1)), pieces.slice(0, 1)), "pieces %s" % [pieces])

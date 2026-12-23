@@ -128,7 +128,7 @@ func _begin(def: Resource, run_seed: int) -> void:
 
 
 func _hang(stage: int):
-	_build.racks.clear()
+	_build.racks.lay_out(null, stage)
 	return _build.racks.hang_shop(_game.ctx.terrain.drop_point(RACK_AT.x, RACK_AT.y, 0.0), Vector3.BACK, stage)
 
 
@@ -298,9 +298,7 @@ func _twin_makes_room() -> void:
 
 
 func _rack_continues() -> void:
-	_rack_with_a_hole(13)
-	_build.racks.lay_out(null, 2)
-	var rack = _hang(2)
+	var rack = _rack_with_a_hole(13)
 	var before := _ids(rack)
 	_run.meet_guard(PAIR)
 	_far(rack)
