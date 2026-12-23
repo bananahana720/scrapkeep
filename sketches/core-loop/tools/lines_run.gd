@@ -47,6 +47,8 @@ func _initialize() -> void:
 		return
 	_game = Game.new()
 	_game.test_mode = true
+	# The parks a player gets, not the test table.
+	_game.table = Game.LAUNCH_TABLE
 	root.add_child(_game)
 
 
