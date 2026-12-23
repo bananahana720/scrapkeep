@@ -2631,6 +2631,7 @@ func _rope_fight(target: Node3D, delta: float) -> void:
 	var ball: Vector3 = player.shown_position()
 	var v: Vector3 = player.planar_velocity()
 	var ride = game.world.ride
+	_tell_ropes(driver)
 	if _rope_hand == null or _rope_cuts != driver.cuts():
 		_rope_cuts = driver.cuts()
 		_rope_hand = RopeHand.new(seed_value, _rope_cuts)
@@ -2672,6 +2673,21 @@ func _rope_fight(target: Node3D, delta: float) -> void:
 		_:
 			_goal = "roll to a wheel"
 			_act(at, null, delta)
+
+
+# One line for every rope, every blow and every hit taken, and the whole count in the stage's note.
+func _tell_ropes(driver) -> void:
+	var now := {"cuts": driver.cuts(), "hits": driver.hits, "whips": driver.plucks, "stones": driver.stones,
+		"whip_hits": driver.struck.pluck, "stone_hits": driver.struck.ballast}
+	var was: Dictionary = _note.get("ropes", {})
+	if was.get("count", {}) == now:
+		return
+	var first: float = was.get("first_s", game.run.stage_time if now.cuts > 0 else -1.0)
+	if first < 0.0 and now.cuts > 0:
+		first = game.run.stage_time
+	_note_set("ropes", {"count": now, "first_s": first, "last_s": game.run.stage_time, "hp": game.run.hp})
+	print("ROPES %s seed=%d t=%.1f hp=%.0f/%.0f %s%s" % [class_id(), seed_value, game.run.stage_time, game.run.hp, game.run.max_hp, now,
+		" WON %.1f s after the first cut" % (game.run.stage_time - first) if now.hits == driver.FEET.size() else ""])
 
 
 # From the drop to the first rope: the tram, the fins, the long tram.

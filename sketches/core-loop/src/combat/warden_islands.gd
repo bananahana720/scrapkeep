@@ -82,6 +82,8 @@ var gone: Array[bool] = [false, false, false]
 var hits := 0
 var plucks := 0
 var stones := 0
+# How many blows of each kind met the ball.
+var struck := {"pluck": 0, "ballast": 0}
 var _view: Moorings
 var _rig
 var _lean := Vector3.ZERO
@@ -495,6 +497,8 @@ func _step_marks(w, at: Vector3, delta: float) -> void:
 			row.stone.global_position = mark.center + Vector3.UP * (2.5 + 55.0 * (1.0 - t * t))
 		if t < 1.0:
 			continue
+		if mark.contains(at):
+			struck[row.kind] += 1
 		if not mark.contains(at) or w.deal_big_hit(Vector3.UP * 4.0):
 			_sound(w, "womp", mark.center, 0.85)
 		_erase(i)
