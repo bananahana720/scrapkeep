@@ -72,15 +72,23 @@ func _run() -> void:
 	# 1. Identical ball path and speed with vs without the curtain at 10/20/30 m/s, 60/90/120 Hz.
 	for hz: int in RATES:
 		Engine.physics_ticks_per_second = hz
+		# Let the new physics tick rate take effect before spawning the first ball of this rate.
+		await physics_frame
+		await physics_frame
 		for spd: float in SPEEDS:
 			var a := await _roll_trial(stage, hz, spd, false, curtain)
 			var b := await _roll_trial(stage, hz, spd, true, curtain)
 			var dp: Vector3 = (b["pos"] as Vector3) - (a["pos"] as Vector3)
 			var dv: Vector3 = (b["vel"] as Vector3) - (a["vel"] as Vector3)
+			var detail := "%d Hz %.0f m/s dp=%s dv=%s" % [hz, spd, str(dp), str(dv)]
+			if dp != Vector3.ZERO or dv != Vector3.ZERO:
+				detail += " a_vel=%s b_vel=%s a_pos=%s b_pos=%s" % [
+					str(a["vel"]), str(b["vel"]), str(a["pos"]), str(b["pos"])
+				]
 			t.check(
 				"ball path and speed match with and without curtain",
 				dp == Vector3.ZERO and dv == Vector3.ZERO,
-				"%d Hz %.0f m/s dp=%s dv=%s" % [hz, spd, str(dp), str(dv)]
+				detail
 			)
 
 	# 3. After either post breaks, within 1 s nothing solid or drawn remains in the cleared road
@@ -182,8 +190,11 @@ func _check_broken_clear(curtain: Node3D, side: int) -> void:
 		if side < 0 else (float(fb["post_min_x"]) >= ROAD_HALF_W and float(fb["bar_min_x"]) >= ROAD_HALF_W)
 	var flat := float(fb["post_max_y"]) <= MAX_FALLEN_Y and float(fb["bar_max_y"]) <= MAX_FALLEN_Y
 	var space := root.world_3d.direct_space_state
-	var xs: Array[float] = [-5.9, -4.65, -3.0, -1.5, 0.0, 1.5, 3.0, 4.0] if side < 0 \
-		else [-4.0, -3.0, -1.5, 0.0, 1.5, 3.0, 4.65, 5.9]
+	var xs: Array[float] = []
+	if side < 0:
+		xs = [-5.9, -4.65, -3.0, -1.5, 0.0, 1.5, 3.0, 4.0]
+	else:
+		xs = [-4.0, -3.0, -1.5, 0.0, 1.5, 3.0, 4.65, 5.9]
 	var road_clear := true
 	var hit_at := ""
 	for x: float in xs:
