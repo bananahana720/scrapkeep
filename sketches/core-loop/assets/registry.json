@@ -9217,7 +9217,7 @@
   {
    "id": "machine_boom_tender_parts.glb",
    "path": "res://assets/models/machines/boom_tender_parts.glb",
-   "class": "enemy",
+   "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
    "provenance": {
@@ -9253,7 +9253,7 @@
   {
    "id": "machine_chaser_parts.glb",
    "path": "res://assets/models/machines/chaser_parts.glb",
-   "class": "enemy",
+   "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
    "provenance": {
@@ -9289,7 +9289,7 @@
   {
    "id": "machine_dispatcher_parts.glb",
    "path": "res://assets/models/machines/dispatcher_parts.glb",
-   "class": "enemy",
+   "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
    "provenance": {
@@ -9325,7 +9325,7 @@
   {
    "id": "machine_foreman_parts.glb",
    "path": "res://assets/models/machines/foreman_parts.glb",
-   "class": "enemy",
+   "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
    "provenance": {
@@ -9361,7 +9361,7 @@
   {
    "id": "machine_hooker_parts.glb",
    "path": "res://assets/models/machines/hooker_parts.glb",
-   "class": "enemy",
+   "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
    "provenance": {
@@ -9397,7 +9397,7 @@
   {
    "id": "machine_lobber_parts.glb",
    "path": "res://assets/models/machines/lobber_parts.glb",
-   "class": "enemy",
+   "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
    "provenance": {
@@ -9433,7 +9433,7 @@
   {
    "id": "machine_mag_trapper_parts.glb",
    "path": "res://assets/models/machines/mag_trapper_parts.glb",
-   "class": "enemy",
+   "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
    "provenance": {
@@ -9469,7 +9469,7 @@
   {
    "id": "machine_plated_brute_parts.glb",
    "path": "res://assets/models/machines/plated_brute_parts.glb",
-   "class": "enemy",
+   "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
    "provenance": {
@@ -9505,7 +9505,7 @@
   {
    "id": "machine_ramp_flipper_parts.glb",
    "path": "res://assets/models/machines/ramp_flipper_parts.glb",
-   "class": "enemy",
+   "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
    "provenance": {

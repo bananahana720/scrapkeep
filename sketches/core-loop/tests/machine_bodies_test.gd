@@ -97,6 +97,7 @@ func _run() -> void:
 	# Without this nothing plays headless, and every machine would stand at rest.
 	EnemyClips.headless = true
 	_lamp_and_paint_apart()
+	_a_part_is_one_draw()
 	await _boot()
 	for kind: String in MachineBody.BUILT:
 		await _stands(kind)
@@ -131,6 +132,20 @@ func _lamp_and_paint_apart() -> void:
 				shared.append(found.get_string(1))
 			places[place] = true
 	_t.check("the lamp and the paint of a machine keep their values apart", places.size() >= 4 and shared.is_empty(), str(shared))
+
+
+# The parts of a kind lie in one file that is never drawn whole, so its budget (class machine_parts) says
+# nothing about what one of them costs in flight.
+func _a_part_is_one_draw() -> void:
+	var files := Array(ResourceLoader.list_directory(MachineBody.DIR)).filter(func(file: String) -> bool: return file.ends_with("_parts.glb"))
+	var dear := []
+	for file: String in files:
+		var box := (load(MachineBody.DIR + file) as PackedScene).instantiate()
+		for part: MeshInstance3D in box.find_children("*", "MeshInstance3D", true, false):
+			if part.mesh.get_surface_count() > (2 if part.name == "look" else 1):
+				dear.append("%s in %s" % [part.name, file])
+		box.free()
+	_t.check("a loose part is one draw, the head with its lamp two", files.size() >= MachineBody.BUILT.size() and dear.is_empty(), "%d files, too dear: %s" % [files.size(), dear])
 
 
 func _stands(kind: String) -> void:
