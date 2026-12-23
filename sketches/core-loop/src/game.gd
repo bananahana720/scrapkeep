@@ -168,6 +168,8 @@ const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const TABLES := {"default": StageDefs, "slice": SliceDefs, "alpha": AlphaDefs, "park": ParkDefs}
 const LAUNCH_TABLE := "park"
+# The fight at the end of the stages only `--table=beyond` has.
+const GREAT_BOSS_PATH := "res://src/presentation/great_boss.gd"
 const YARD_PATH := "res://src/dev/yard.gd"
 const YARD_TABLE_PATH := "res://src/dev/yard_table.gd"
 
@@ -546,6 +548,7 @@ func _prepare_menu_core() -> void:
 	flow = Flow.new()
 	flow.name = "Flow"
 	add_child(flow)
+	flow.boss_row_override[Worlds.HELD_ROWS[0].id] = Worlds.HELD_BOSSES.great.merged({"script": GREAT_BOSS_PATH, "built": true}, true)
 	ctx.flow = flow
 	flow.setup_title(ctx)
 	if not test_mode or run_store_path != "":
@@ -1009,6 +1012,7 @@ func _prepare_run() -> void:
 	flow = Flow.new()
 	flow.name = "Flow"
 	add_child(flow)
+	flow.boss_row_override[Worlds.HELD_ROWS[0].id] = Worlds.HELD_BOSSES.great.merged({"script": GREAT_BOSS_PATH, "built": true}, true)
 	ctx.flow = flow
 	opening = (load(OPENING_PATH) as Script).new()
 	add_child(opening)
@@ -1571,6 +1575,10 @@ func _chosen_table():
 		id = AppShell.flag_value("--table=")
 	if id.is_empty():
 		return StageDefs if test_mode else TABLES[LAUNCH_TABLE]
+	if id == "beyond":
+		# The run with the stages behind it that are still being built.
+		TABLES[LAUNCH_TABLE].reset(TABLES[LAUNCH_TABLE].PARKS, true)
+		return TABLES[LAUNCH_TABLE]
 	if not TABLES.has(id):
 		push_warning("game: unknown stage table '%s'; using the default" % id)
 		return StageDefs

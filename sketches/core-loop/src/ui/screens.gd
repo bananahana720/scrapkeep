@@ -1590,7 +1590,7 @@ func start_ending_prelude() -> void:
 	if is_instance_valid(ending_sequence):
 		return
 	var script := _ending_sequence_script()
-	if script == null:
+	if script == null or Worlds.ends_untold(game.ctx.stages.world_of(game.run.stage)):
 		game.flow.start_lap()
 		return
 	# A win still being told holds the victory banner back, and these screens stay hidden with it.

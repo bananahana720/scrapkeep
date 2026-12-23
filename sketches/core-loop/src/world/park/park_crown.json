@@ -1282,7 +1282,7 @@
   }
  ],
  "stay_rows": [
-  {"id": "storm_rod", "hit": {"at": [28, 70], "yaw_deg": 0, "reach_m": 4.0, "model": "world_one/overtime_sluice_wheel", "scale": 1.6}, "stands": [{"at": [28, 64], "size": [3.4, 3, 3.4]}, {"at": [28, 64], "size": [1.5, 26, 1.5]}], "steps": [{"find": "rare", "piece": {"move": "rise", "look": "disc", "at": [28, 64], "size": [9, 1.5, 9], "yaw_deg": 0, "low": -3, "high": 4.5}}, {"find": "rare", "piece": {"move": "rise", "look": "disc", "at": [28, 64], "size": [9, 1.5, 9], "yaw_deg": 0, "low": -3, "high": 8}}, {"find": "relic", "piece": {"move": "rise", "look": "disc", "at": [28, 64], "size": [9, 1.5, 9], "yaw_deg": 0, "low": -3, "high": 11.5}}], "company": [{"from_step": 1, "kind": "line_cutter", "count": 2, "from": [113, 176], "every_s": 26}, {"from_step": 2, "kind": "gap_net", "count": 2, "from": [60, 40], "every_s": 30}, {"from_step": 3, "kind": "kite_drone", "count": 3, "from": [-110, 140], "every_s": 24}], "calls": [], "strikes": [{"from_step": 1, "at": [28, 64]}]}
+  {"id": "storm_rod", "hit": {"at": [28, 70], "yaw_deg": 0, "reach_m": 4.0, "model": "world_one/overtime_sluice_wheel", "scale": 1.6}, "stands": [{"at": [28, 64], "size": [3.4, 3, 3.4]}, {"at": [28, 64], "size": [1.5, 26, 1.5]}], "steps": [{"find": "rare", "piece": {"move": "rise", "look": "disc", "at": [28, 64], "size": [7, 0.5, 7], "yaw_deg": 0, "low": -3, "high": 4.5}}, {"find": "rare", "piece": {"move": "rise", "look": "disc", "at": [28, 64], "size": [7, 0.5, 7], "yaw_deg": 0, "low": -3, "high": 6.3}}, {"find": "relic", "piece": {"move": "rise", "look": "disc", "at": [28, 64], "size": [7, 0.5, 7], "yaw_deg": 0, "low": -3, "high": 8.1}}], "company": [{"from_step": 1, "kind": "line_cutter", "count": 2, "from": [113, 176], "every_s": 26}, {"from_step": 2, "kind": "gap_net", "count": 2, "from": [60, 40], "every_s": 30}, {"from_step": 3, "kind": "kite_drone", "count": 3, "from": [-110, 140], "every_s": 24}], "calls": [], "strikes": [{"from_step": 1, "at": [28, 64]}]}
  ],
  "activity_rows": [
   {"id": "free_the_sheet", "activity": "enemy_camp", "site": "yard", "at": [-55, -172], "home": "alcove_anchor_crew", "pack": ["anchor_crew", "anchor_crew", "anchor_crew"], "pay": {"rarities": ["common"]}},
@@ -1381,6 +1381,11 @@
    ],
    "width_m": 6.0
   }
+ ],
+ "trace_rows": [
+  {"id": "between_the_needles", "kind": "track", "points": [[-4.5, -590], [-4.5, -505]]},
+  {"id": "yard_stop", "kind": "stop", "at": [4.5, -206], "yaw_deg": 0},
+  {"id": "crown_perches", "kind": "track", "points": [[-5, 62], [-4.1, 138]]}
  ],
  "ring_rows": [
   {"id": "ring_line", "kind": "line", "at": [0, -547], "heading_deg": 0, "side": -1}

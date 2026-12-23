@@ -21,6 +21,7 @@ const ROWS := {
 	"clear_skip": {"glyph": "cat_defense", "words": "Knock its swarm off"},
 	"ram_warden": {"glyph": "obj_warden", "words": "Ram the Warden"},
 	"knock_prop": {"glyph": "cat_damage", "words": "Knock out the prop"},
+	"cut_rope": {"glyph": "cat_mobility", "words": "Fly through a rope"},
 	"mind_dodge": {"glyph": "cat_defense", "words": "Dodge the clock's hand"},
 	"mind_strike": {"glyph": "cat_damage", "words": "Hit it now"},
 	"mind_run_up": {"glyph": "cat_mobility", "words": "Back up, then ram it"},
@@ -108,7 +109,7 @@ static func activity_words(kind: String, called := "") -> String:
 
 
 # Rows a place's machine may ask for by name.
-const MACHINE_ROWS := ["slam_skip", "clear_skip", "ram_warden", "knock_prop"]
+const MACHINE_ROWS := ["slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 const JOB_TAGS := {
 	"hold_the_relay": "Hold relay",
 	"hauler_bounty": "Stop hauler",
@@ -175,6 +176,8 @@ static func choose(reading: Dictionary) -> String:
 					return r["job"] if r["job"] in MACHINE_ROWS else "find_warden"
 				if r["job"] in MACHINE_ROWS:
 					return r["job"]
+				if r["mount"] == "under_island":
+					return ""
 				if r["mount"] == "dam_face":
 					return "ride_sheet" if r["open"] else ""
 				if r["mount"] == "flume" and (r["staggered"] or not r["struggling"]):

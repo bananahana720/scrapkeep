@@ -96,14 +96,6 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 		var ground: Callable = terrain.ground_callable(stage)
 		var scenery := build_park(root, map, contraptions, ground, ctx.player) if park \
 			else build(root, map, contraptions, ground, ctx.player)
-		var lamp: Dictionary = ParkDefs.FLOOR_PATCHES.get(map.title, {}).get("lookout_lamp", {}) if park else {}
-		if not lamp.is_empty():
-			var rows = terrain.park_rows(stage)
-			var mount := _lookout_lamp.bind(rows, lamp, map.spawn)
-			if rows.is_ready():
-				mount.call()
-			else:
-				rows.built.connect(mount, CONNECT_ONE_SHOT)
 		var effects := scenery.get_node_or_null("WindEffects")
 		if effects != null and ctx.player != null and ctx.events.has_signal("landed"):
 			ctx.events.connect("landed", effects.on_landed.bind(ctx.player))
@@ -119,6 +111,9 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 		var rig := dressed.get_node_or_null("Presence") as Updater
 		if rig != null:
 			rig.reset_fronts(ctx.events)
+		var sails := dressed.get_node_or_null("HighdraftCloth/DeckSails")
+		if sails != null:
+			sails.watch(ctx.events, ctx.run)
 	if dressed != null and live_contraptions != null:
 		var presence := dressed.get_node_or_null("Presence")
 		if presence != null:
@@ -526,44 +521,6 @@ static func _strip(into: Array[Transform3D], from: Vector2, to: Vector2, from_y:
 		var at := from.lerp(to, t)
 		var basis := Basis(x_axis, y_axis, z_axis * stretch)
 		into.append(Transform3D(basis, Vector3(at.x, lerpf(from_y, to_y, t), at.y) + y_axis * STRIP_LIFT))
-
-
-# Face the glass toward the drop, backed by the existing grabbable rock.
-static func _lookout_lamp(rows: Node, fixture: Dictionary, spawn: Vector2) -> void:
-	var host := rows.get_node_or_null("Park_%s/Posts" % fixture.post) as MultiMeshInstance3D
-	if host == null or host.multimesh.instance_count != 1:
-		return
-	var body := host.get_parent().get_node_or_null("Collider") as StaticBody3D
-	if body == null or body.get_shape_owners().is_empty():
-		return
-	# A fitted hoodoo's hulls all share the cleared post origin, which can differ from the row centre.
-	var owner: int = body.get_shape_owners()[0]
-	if not body.shape_owner_get_shape(owner, 0) is ConvexPolygonShape3D:
-		return
-	var foot := body.shape_owner_get_transform(owner).origin
-	var cage := _mesh("prop_lamp_body.glb", "Surface")
-	var lens := _mesh("prop_lamp_glass.glb", "Surface")
-	if cage == null or lens == null:
-		return
-	var glass := lens.surface_get_material(0).duplicate() as BaseMaterial3D
-	glass.emission_enabled = true
-	glass.emission = LOOK["catch_edge"]
-	glass.emission_energy_multiplier = FlashGuard.emit(2.4)
-	lens.surface_set_material(0, glass)
-	var face := host.to_local(Vector3(spawn.x, 0.0, spawn.y)) - foot
-	face.y = 0.0
-	var facing := Basis.looking_at(face)
-	var pose := Transform3D(facing.scaled(Vector3.ONE * float(fixture.scale)), foot + facing * (fixture.mount as Vector3))
-	for mesh: Mesh in [cage, lens]:
-		var lamp := MeshInstance3D.new()
-		lamp.name = "LookoutCage" if mesh == cage else "LookoutGlass"
-		lamp.mesh = mesh
-		lamp.transform = pose
-		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		lamp.visibility_range_end = host.visibility_range_end
-		lamp.visibility_range_end_margin = host.visibility_range_end_margin
-		lamp.visibility_range_fade_mode = host.visibility_range_fade_mode
-		host.add_child(lamp)
 
 
 static func _barges(contraptions: Node) -> void:
