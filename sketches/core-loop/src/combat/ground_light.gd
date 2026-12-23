@@ -29,7 +29,7 @@ const DISC_SIDES := 12
 const OUT_S := 0.15
 # The mesh painter's marks that stay painted: those that stand up in the air, and a boss's brass
 # rim ticks, which say whose blow it is. Everything else it drew on the floor is the light's.
-const STANDING_ROLES := ["trace", "trace_under", "owner"]
+const STANDING_ROLES := ["trace", "trace_under", "band", "band_top", "owner"]
 
 # Off, a floor mark is left to the mesh painter, as one in the air is: the painter's own tests
 # draw that way.
