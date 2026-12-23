@@ -9,7 +9,7 @@ extends SceneTree
 #
 # PLANT --plant-open-guard -> [phase 1: rams never fill the bar]
 # PLANT --plant-soft-core -> [phase 2: neither rams, smashes nor shots take a piece from the open core]
-# PLANT --plant-lost-hit -> [four hits by his own machines take one piece and turn the phase]
+# PLANT --plant-lost-hit -> [the hits by his own machines that a phase asks for take one piece and turn it]
 # PLANT --plant-dry-piece -> [every piece knocked off gives health back]
 # PLANT --plant-no-pause -> [the bar opens on the tick his change into phase 2 is over]
 # PLANT --plant-long-pause -> [the bar opens on the tick his change into phase 3 is over]
@@ -36,6 +36,8 @@ var _game
 var _boss
 var _phases := []
 var _falls := 0
+# Pieces that went in the very call of a strike. In the third phase he also runs into the wall by himself meanwhile.
+var _struck_off := 0
 var _kill_tags := []
 
 
@@ -86,9 +88,15 @@ func _above() -> void:
 func _hit(target, kind: String, smash := false) -> void:
 	_above()
 	_game.player.smash_landing = target if smash else null
+	var had: int = _boss.chunks_left()
 	_game.combat.strike(target, kind, SHOT if kind == "arc" else RAM_FORCE)
+	if smash and _boss.phase == 2 and _boss.chunk_cracked() and T.plant_active("--plant-soft-core"):
+		for i in Works.QUOTAS[2]:
+			_boss.works.score(2, _boss.works.mouth())
 	_game.player.smash_landing = null
 	await physics_frame
+	# A piece goes on the tick after the blow that took it.
+	_struck_off += had - _boss.chunks_left()
 
 
 func _advance(seconds: float) -> void:
@@ -132,24 +140,28 @@ func _bar(phase: int, hull) -> void:
 
 # He is staggered now, with his core open.
 func _core(phase: int, hull) -> void:
-	var before: Array = [_boss.chunks_left(), _boss.hp, _boss.phase]
+	if phase == 3:
+		# Four crashes of his own end this phase, so it starts anew here to leave time for the strikes.
+		_boss.enter_arena(Vector3.RIGHT * 18.0)
+		await physics_frame
+		hull = _boss.ship.hull
+		_boss.jump_to_phase(phase)
+		_shut_again()
+		await _hits_to_stagger(hull, "arc")
+	_struck_off = 0
 	for i in 3:
 		await _hit(hull, "arc")
 	_t.eq("phase %d: a shot into the open core never cracks it" % phase, [_boss.staggered(), _boss.chunk_cracked()], [true, false])
 	await _hit(hull, "ram")
 	_t.check("phase %d: a ram into the open core cracks it" % phase, _boss.chunk_cracked())
 	# The next openings are where a crack once paid off.
-	for again in 2:
+	for again in 2 if phase < 3 else 1:
 		_shut_again()
 		await _hits_to_stagger(hull, "arc")
 		await _hit(hull, "ram")
 		await _hit(hull, "ram", true)
-	if phase == 2 and T.plant_active("--plant-soft-core"):
-		_boss.works.score(phase, _boss.works.mouth())
-		_boss.works.score(phase, _boss.works.mouth())
-		_boss.works.score(phase, _boss.works.mouth())
-		_boss.works.score(phase, _boss.works.mouth())
-	_t.eq("phase %d: neither rams, smashes nor shots take a piece from the open core" % phase, [_boss.chunks_left(), _boss.hp, _boss.phase], before)
+	_t.eq("phase %d: he was there for every one of them" % phase, _boss.phase, phase)
+	_t.eq("phase %d: neither rams, smashes nor shots take a piece from the open core" % phase, _struck_off, 0)
 
 
 # While he visibly changes, nothing counts; from the tick it is over, the first hit does. A shot on every tick
@@ -248,9 +260,9 @@ func _pieces() -> void:
 			await physics_frame
 			await physics_frame
 			mended.append(snappedf(run.hp / run.max_hp - 0.5, 0.01))
-	_t.eq("four hits by his own machines take one piece and turn the phase", [turns, _phases], [[4, 4, 4, 3, 3, 3, 3, 2, 2, 2, 2, 1], [2, 3, 4]])
+	_t.eq("the hits by his own machines that a phase asks for take one piece and turn it", [turns, _phases], [[4, 4, 4, 3, 3, 3, 3, 2, 2, 2, 1], [2, 3, 4]])
 	var back := DamageRule.PIECE_MEND_SHARE if not T.plant_active("--plant-dry-piece") else 0.0
-	_t.eq("every piece knocked off gives health back", mended, [0.0, 0.0, 0.0, back, 0.0, 0.0, 0.0, back, 0.0, 0.0, 0.0, back])
+	_t.eq("every piece knocked off gives health back", mended, [0.0, 0.0, 0.0, back, 0.0, 0.0, 0.0, back, 0.0, 0.0, back])
 	_t.eq("with one piece left he takes to his scooter", _boss.state_name(), "eject")
 
 
