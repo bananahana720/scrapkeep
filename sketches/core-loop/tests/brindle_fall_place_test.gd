@@ -239,10 +239,9 @@ func _run() -> void:
 	_game.events.boss_defeated.connect(func(): seen["visible"] = boss.scooter.visible)
 	var fx = _game.presentation.machine_fx
 	var player_fx = _game.presentation.player_fx
-	var whams: int = player_fx.spawned.get("word_wham", 0)
-	var beats: int = player_fx.spawned.get("word_beat", 0)
+	var beats: int = player_fx.spawned.get("beat_burst", 0)
 	var machine_words: int = fx.moments.filter(func(entry): return entry[1] == "word").size()
-	_report("a live scooter still gets ordinary hit words", not PlayerFx.rout_owns_hit(boss.scooter), "before contact")
+	_report("a live scooter still gets ordinary hit marks", not PlayerFx.rout_owns_hit(boss.scooter), "before contact")
 	Harness.put_ball(_game, caught_at, Vector3.FORWARD * 55.0)
 	_game.player.touch_body(boss.scooter, Vector3.BACK)
 	var wreck = boss.arena.get_node_or_null("RoutScooter")
@@ -251,10 +250,10 @@ func _run() -> void:
 	_report("the caught model tumbles without a second build", model != null and wreck != null and wreck.is_ancestor_of(model), "at the catch")
 	player_fx.on_beat_hit(boss.scooter, "ram")
 	_report("a finishing ram leaves the accent to the rout", PlayerFx.rout_owns_hit(boss.scooter)
-		and player_fx.spawned.get("word_wham", 0) == whams and fx.moments.filter(func(entry): return entry[1] == "word").size() == machine_words,
+		and fx.moments.filter(func(entry): return entry[1] == "word").size() == machine_words,
 		"after contact")
 	await physics_frame
-	_report("the deferred beat cannot add a second accent", player_fx.spawned.get("word_beat", 0) == beats, "after beat")
+	_report("the deferred beat cannot add a second accent", player_fx.spawned.get("beat_burst", 0) == beats, "after beat")
 	var falls: Array = fx.moments.filter(func(m): return m[1] == "boss_fall")
 	var fall_at: Vector3 = falls[-1][3] if not falls.is_empty() else Vector3.INF
 	_report("the scooter is in sight when the fall is announced", seen["visible"] and not boss.scooter.visible,
