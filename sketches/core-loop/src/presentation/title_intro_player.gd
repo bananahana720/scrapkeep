@@ -14,6 +14,7 @@ const Wordmark := preload("res://src/ui/wordmark.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const BrindleFigure := preload("res://src/presentation/brindle_figure.gd")
 
 const SET_AT := Vector3(600.0, 0.0, 0.0)
 const LAYER := 6
@@ -36,7 +37,10 @@ const BOSS_MODELS := {
 	"waking": "res://assets/models/bosses/boss_waking_base.glb",
 	"mind": "res://assets/models/warden_mind.glb",
 }
-const SCOOTER := "res://assets/models/bosses/boss_brindle_scooter.glb"
+const SCOOTER := "res://assets/models/world_one/fd_scooter.glb"
+# Where he stands on what he drives, and what he does there. The machine and the scooter are turned around, so ahead is -Z.
+const BRINDLE_ON_DECK := {"at": Vector3(0.0, 3.05, -3.6), "scale": 1.0, "move": "scale_watch"}
+const BRINDLE_ON_SCOOTER := {"at": Vector3(0.0, 0.7, 0.0), "scale": 0.8, "move": "desk_work"}
 const CHASER := "res://assets/models/world_one/enemy_chaser.glb"
 const BARGE := "res://assets/models/moss_hover_barge.glb"
 const DIG_PARTS := "res://assets/models/dig_mechanical/"
@@ -240,6 +244,8 @@ func _build_set() -> void:
 			_subject = _model(BOSS_MODELS[String(_row.boss)], "Subject", 9.0)
 			if _subject != null:
 				_subject.rotation.y = PI
+				if _row.boss == "brindle":
+					_seat_brindle(_subject, BRINDLE_ON_DECK)
 		"world":
 			_subject = _shell("pylon_engineer", "Subject")
 	if _subject == null:
@@ -265,10 +271,13 @@ func _build_set() -> void:
 		if machine != null:
 			machine.position = Vector3(0.0, 0.0, -160.0)
 			machine.rotation.y = PI + 0.4
-		var scooter := _model(SCOOTER, "Scooter", 1.4)
+			if _row.cameo == "brindle":
+				_seat_brindle(machine, BRINDLE_ON_DECK)
+		var scooter := _model(SCOOTER, "Scooter", 2.4)
 		if scooter != null:
-			scooter.position = Vector3(30.0, 0.7, -160.0)
+			scooter.position = Vector3(30.0, 0.0, -160.0)
 			scooter.rotation.y = PI
+			_seat_brindle(scooter, BRINDLE_ON_SCOOTER)
 		var span := float(ROLLCALL.size() - 1) * 0.5
 		for i in ROLLCALL.size():
 			var mate := _shell(String(ROLLCALL[i][0]), "Mate%d" % i)
@@ -351,6 +360,22 @@ func _postcard_piece(piece: Dictionary) -> void:
 	model.scale = piece.scale
 	model.rotation_degrees.y = float(piece.yaw_deg)
 	_postcard.add_child(model)
+
+
+func _seat_brindle(on: Node3D, place: Dictionary) -> void:
+	var stand_in := on.find_child("Admiral", true, false) as Node3D
+	if stand_in != null:
+		stand_in.hide()
+	var art := {}
+	for kind in BrindleFigure.ART_KINDS:
+		art[kind] = load(BrindleFigure.ART % kind)
+	var brindle := BrindleFigure.new()
+	on.add_child(brindle)
+	brindle.build(load(BrindleFigure.MODEL), art)
+	brindle.position = place.at
+	brindle.scale = Vector3.ONE * float(place.scale)
+	brindle.empty_handed()
+	brindle.play(place.move)
 
 
 func _shell(class_id: String, label: String) -> Node3D:
@@ -614,6 +639,9 @@ func _frame_shot(kind: String, t: float) -> void:
 				at = Vector3(0.8, 0.25, 3.6) * s
 				look = Vector3(0.0, 1.7, 0.0) * s
 				roll = -8.0
+				if _row.kind == "boss" and _row.boss == "brindle":
+					at = Vector3(2.0, 1.4, 9.0)
+					look = Vector3(0.0, 3.7, 2.0)
 			at = at.lerp(look, 0.12 * push)
 		"card":
 			at = Vector3(1.0, 1.0, 3.1) * s
@@ -627,6 +655,10 @@ func _frame_shot(kind: String, t: float) -> void:
 				at = Vector3(0.7, 1.3, 1.9) * s
 				look = Vector3(0.0, 1.15, 0.0) * s
 				roll = -4.0
+				if _row.boss == "brindle":
+					# His face, left of the name card.
+					at = Vector3(0.9, 4.25, 6.8)
+					look = Vector3(0.75, 4.1, 3.6)
 		"antics":
 			at = Vector3(0.9, 1.5, 6.4) * s
 			look = Vector3(0.0, 0.9, 0.0) * s
