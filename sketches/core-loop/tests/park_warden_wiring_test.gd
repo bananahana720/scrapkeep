@@ -80,6 +80,7 @@ const UNCHANGED := [
       "hp": 1100.0,
       "plating": 150.0,
       "hit_scale": 1.0,
+      "lies_s": 4.5,
       "posture": {
         "contact_gain_floor": 0.55,
         "contact_gain_scale": 150.0,
