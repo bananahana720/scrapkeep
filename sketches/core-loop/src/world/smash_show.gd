@@ -59,15 +59,16 @@ const LID_HANG_RAD := 1.48
 const THREAD_COLOUR := Color("f7e9c8")
 const YARN_COLOURS := [Color("e8dcc2"), Color("c8b08a"), Color("a8987e"), Color("d4ba88")]
 const CLOTH_COLOURS := [Color("e6dac0"), Color("c4ab80"), Color("9c8b70"), Color("b8a88c")]
-const CLOTH_M := Vector2(8.6, 10.5)
 const CLOTH_GAP_M := 10.6
-const LINE_HALF_M := 29.0
-const LINE_UP_M := 6.2
-const LINE_SAG_M := 4.2
+const LINE_HALF_M := 30.8
+const LINE_UP_M := 6.4
+const LINE_SAG_M := 2.05
 const LINE_FALL_S := 1.1
 # Per-line half-full flags (lines 1 and 3 carry only two storm strips each).
 const LINE_SLOTS := [[0, 1, 2, 3], [0, 3], [0, 1, 2, 3], [1, 2], [0, 1, 2, 3]]
-const LINE_SAG_SCALE := [0.88, 1.24, 1.02, 1.32, 0.94]
+const LINE_SAG_SCALE := [0.85, 1.22, 1.02, 1.28, 0.94]
+const CLOTH_FRAY_MAX_M := 0.95
+const CLOTH_FLOOR_Y := -7.95
 const BLOW_S := 2.4
 const BLOW_M := 46.0
 # Per-screen [width, height, lean_l, lean_r, belly, torn] for the 6 lookout wind screens.
@@ -98,8 +99,6 @@ var _veils := {}
 var _spinning: Array[Node3D] = []
 var _thread_box: BoxMesh
 var _warp_box: BoxMesh
-var _cloth: ArrayMesh
-var _half_line: ArrayMesh
 var _cloth_mats: Array[ShaderMaterial] = []
 var _screen_mats: Array[ShaderMaterial] = []
 var _screen_wood: StandardMaterial3D
@@ -134,11 +133,11 @@ func step(delta: float) -> void:
 
 
 # The whole and the broken picture of one piece, hung at the middle of its box.
-func dress(kind: String, half_height: float, id: String, index: int) -> Dictionary:
+func dress(kind: String, half_height: float, id: String, index: int, world_at: Vector3 = Vector3.INF) -> Dictionary:
 	var look: Dictionary = LOOKS[kind]
 	if look.has("cloths"):
-		var line := _cloth_line(index)
-		var torn := _cloth_line(index)
+		var line := _cloth_line(index, world_at)
+		var torn := _cloth_line(index, world_at)
 		_models[id] = {"kind": kind, "rest": torn}
 		return {"visual": line, "remains": torn}
 	if kind == "wind_screen":
@@ -378,8 +377,8 @@ func _hung_strip(size: Vector2, cells: Vector2i, loosest: float, twist: float, d
 			var u := t * size.x * width_scale
 			var fray := 0.0
 			if j == cells.y:
-				fray = -0.8 - 2.6 * absf(sin(float(i) * 2.4 + seed_v * 1.7))
-			var billow := 1.25 * sin(t * PI * 1.5 + seed_v) * down + drift_z * down * down
+				fray = -0.15 - (CLOTH_FRAY_MAX_M - 0.15) * absf(sin(float(i) * 2.4 + seed_v * 1.7))
+			var billow := 0.95 * sin(t * PI * 1.5 + seed_v) * down + drift_z * down * down
 			var x_p := u * ca + billow * sa * 0.45
 			var z_p := -u * sa + billow * ca
 			var y_p := -down * size.y + fray
@@ -428,11 +427,62 @@ func _rope_half(sag_scale := 1.0) -> ArrayMesh:
 	return tool.commit()
 
 
-func _cloth_line(index: int) -> Node3D:
+func _line_pole(side: float, index: int, world_at: Vector3) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "PoleW" if side < 0.0 else "PoleE"
+	var tie := Vector3(side * LINE_HALF_M, LINE_UP_M, 0.0)
+	var wall_local_y := LINE_UP_M - 4.2
+	if world_at.is_finite() and _height.is_valid():
+		var wall_y := float(_height.call(world_at.x + side * (LINE_HALF_M + 0.4), world_at.z))
+		if wall_y > 1.0:
+			wall_local_y = wall_y - world_at.y
+	# Plant deeply into the rim so the crooked ash spar never floats, and clear the rope tie by ~0.8 m.
+	var bot_y := minf(wall_local_y - 1.0, LINE_UP_M - 3.0)
+	var top_y := maxf(LINE_UP_M + 0.85, wall_local_y + 2.4)
+	var lean_x := side * (0.34 + 0.18 * absf(sin(float(index) * 1.7 + side)))
+	var lean_z := 0.22 * cos(float(index) * 2.3 + side * 0.9)
+	var base_pos := Vector3(tie.x + lean_x * 0.7, bot_y, -lean_z * 0.4)
+	var top_pos := Vector3(tie.x + lean_x, top_y, lean_z)
+	var t_tie := clampf((LINE_UP_M - bot_y) / maxf(top_y - bot_y, 0.01), 0.0, 1.0)
+	var tie_on_pole := base_pos.lerp(top_pos, t_tie)
+
+	var poles := SurfaceTool.new()
+	poles.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_taper_rod(poles, base_pos, top_pos, 0.28, 0.17, 6)
+	# Short outward brace spar leaning into the pole for rigging stability.
+	var brace_foot := Vector3(tie.x + side * 1.9, maxf(bot_y, wall_local_y - 0.8), 0.45 * signf(lean_z if absf(lean_z) > 0.01 else 1.0))
+	var brace_top := tie_on_pole.lerp(base_pos, 0.34)
+	_add_taper_rod(poles, brace_foot, brace_top, 0.16, 0.13, 6)
+	poles.generate_normals()
+	var pole_view := MeshInstance3D.new()
+	pole_view.name = "AshPole"
+	pole_view.mesh = poles.commit()
+	pole_view.material_override = _screen_wood_mat()
+	pole_view.visibility_range_end = SEEN_M
+	holder.add_child(pole_view)
+
+	# Tarred rope lashing wrapping the pole at the rope tie and linking cleanly to the rope end.
+	var lash := SurfaceTool.new()
+	lash.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_taper_rod(lash, tie_on_pole + Vector3(0.0, -0.26, 0.0), tie_on_pole + Vector3(0.0, 0.26, 0.0), 0.27, 0.27, 6)
+	_add_taper_rod(lash, brace_top + Vector3(0.0, -0.16, 0.0), brace_top + Vector3(0.0, 0.16, 0.0), 0.23, 0.23, 6)
+	_add_taper_rod(lash, tie_on_pole, tie, 0.075, 0.075, 5)
+	lash.generate_normals()
+	var lash_view := MeshInstance3D.new()
+	lash_view.name = "Lashing"
+	lash_view.mesh = lash.commit()
+	lash_view.material_override = _screen_rope_mat()
+	lash_view.visibility_range_end = SEEN_M
+	holder.add_child(lash_view)
+	return holder
+
+
+func _cloth_line(index: int, world_at: Vector3 = Vector3.INF) -> Node3D:
 	var sag_scale: float = LINE_SAG_SCALE[index % LINE_SAG_SCALE.size()]
 	var line_rope := _rope_half(sag_scale)
 	var root := Node3D.new()
 	for side: float in [-1.0, 1.0]:
+		root.add_child(_line_pole(side, index, world_at))
 		var rope := MeshInstance3D.new()
 		rope.name = "RopeW" if side < 0.0 else "RopeE"
 		rope.mesh = line_rope
@@ -443,16 +493,18 @@ func _cloth_line(index: int) -> Node3D:
 	var active_slots: Array = LINE_SLOTS[index % LINE_SLOTS.size()]
 	for i in places.size():
 		var seed_v := float(index * 7 + i * 3) + 1.3
-		var x := float(places[i]) * CLOTH_GAP_M + 2.1 * sin(seed_v * 1.4)
-		var width := 2.6 + 3.4 * absf(sin(seed_v * 0.91))
-		var length := 13.0 + 11.5 * absf(cos(seed_v * 1.17))
+		var x := float(places[i]) * CLOTH_GAP_M + 1.8 * sin(seed_v * 1.4)
+		var rope_y := _sag(x, sag_scale)
+		var width := 2.6 + 3.0 * absf(sin(seed_v * 0.91))
+		var max_len := clampf(rope_y - CLOTH_FLOOR_Y - CLOTH_FRAY_MAX_M, 7.0, 12.0)
+		var length := clampf(7.0 + 5.0 * absf(cos(seed_v * 1.17)), 7.0, max_len)
 		var twist := (0.35 + 0.55 * absf(sin(seed_v * 0.7))) * (1.0 if (i + index) % 2 == 0 else -1.0)
-		var drift_z := 1.4 + 2.2 * absf(sin(seed_v * 1.5))
+		var drift_z := 0.8 + 1.4 * absf(sin(seed_v * 1.5))
 		var cloth := MeshInstance3D.new()
 		cloth.name = "Cloth%d" % i
-		cloth.mesh = _hung_strip(Vector2(width, length), Vector2i(5, 8), 1.15, twist, drift_z, seed_v)
+		cloth.mesh = _hung_strip(Vector2(width, length), Vector2i(5, 8), 1.0, twist, drift_z, seed_v)
 		cloth.material_override = _cloth_mat(i + index * 3)
-		cloth.position = Vector3(x, _sag(x, sag_scale), 0.0)
+		cloth.position = Vector3(x, rope_y, 0.0)
 		cloth.visible = i in active_slots
 		cloth.extra_cull_margin = 4.0
 		root.add_child(cloth)
