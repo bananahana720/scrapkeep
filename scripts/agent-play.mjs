@@ -167,6 +167,7 @@ async function main() {
       response.pitch,
       response.state,
     );
+  if (values.debug && response.near) console.log("near", JSON.stringify(response.near));
 }
 main().catch((err) => {
   console.error(err.message);

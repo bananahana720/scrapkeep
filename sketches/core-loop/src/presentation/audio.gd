@@ -287,6 +287,8 @@ const SET_CHIME_DONE_VOICE := "beep"
 const SET_CHIME_LEAD_S := 0.12
 const SET_CHIME_DUCK := 0.6
 const PILOT_QUOTE_BARS := 8
+# Above this a line is said short: the ear belongs to the ball.
+const CALL_ROLL_MPS := 6.0
 const CALL_LEAD_S := 0.3
 const CALL_DUCK := 0.6
 var _calling := ""
@@ -3089,6 +3091,13 @@ func distance_db(at: Vector3) -> float:
 	return HEARD_FAR_DB * clampf(far, 0.0, 1.0)
 
 
+# A mast of iron comes down flat: its body, and the ground under it.
+func _on_rail_fell(rail: Dictionary) -> void:
+	var middle: Vector3 = (rail["from"] + rail["to"]) * 0.5
+	play_at("rail_fell", middle, 3.0, 0.62, "SFX", "destructible_steel")
+	play_at("rail_fell", middle, 2.0, 0.7, "SFX", "drop_thud")
+
+
 const WARDEN_FIGHT := "warden"
 
 const STORY_KIND := "story_sting"
@@ -3216,10 +3225,11 @@ func call_in(kind: String, speaker: String, text: String) -> float:
 	var at := engine.clock + int(CALL_LEAD_S * Harmony.RATE)
 	if SfxBank.caller_on_grid(speaker):
 		at = next_grid(4, at)
-	var id := SfxBank.say_id(speaker, text)
+	var rolling: bool = ctx != null and ctx.player != null and not ctx.player.frozen() and ctx.player.state.velocity.length() > CALL_ROLL_MPS
+	var id := SfxBank.say_id(speaker, text, rolling)
 	SfxBank.keep_said(id)
 	engine.schedule_stinger_at(id, at, 0.0, false, step)
-	var seconds := float(at - engine.clock) / Harmony.RATE + SfxBank.say_seconds(speaker, text, step)
+	var seconds := float(at - engine.clock) / Harmony.RATE + SfxBank.say_seconds(speaker, text, step, rolling)
 	_gates["call_in"] = clock + seconds
 	_calling = id
 	_duck(CALL_DUCK, seconds)
@@ -3550,13 +3560,17 @@ func _connect_all(events) -> void:
 	events.cogs_collected.connect(_on_cogs)
 	events.achievement_earned.connect(func(_id: String): play("achievement_earned"))
 	events.rescue_completed.connect(func(quest: String):
-		if SpillwayStory.rescue_has_sting(quest):
+		var world = ctx.root.get("world") if ctx.get("root") != null else null
+		var rescue = world.get("rescue") if world != null else null
+		var guest: bool = rescue != null and rescue.has_method("guest_in") and rescue.guest_in(quest) != ""
+		if not guest and SpillwayStory.rescue_has_sting(quest):
 			_story_until_ms = SimClock.display_msec() + STORY_HOLD_MS
 		play("rescue_completed")
 		_play_site_flip("cage:" + quest))
 	events.part_gained.connect(func(_part: String, _source: String): play("part_gained"))
 	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
+	events.blow_glanced.connect(_on_blow_glanced)
 	events.player_died.connect(_on_died)
 	events.enemy_killed.connect(_on_kill)
 	events.milestone_won.connect(func(_event_id: String): _flow_queue.append(["milestone"]))
@@ -3637,6 +3651,7 @@ func wire_optional() -> void:
 			_warden_charging = false
 		play("vent_erupted")
 		engine.set_reactor_pedal(false))
+	_listen_optional(events, "rail_fell", _on_rail_fell)
 	_listen_optional(events, "world_fact", func(kind: String, at: Vector3):
 		var row := EventKinds.world_row(kind)
 		if kind in ["lightning_mark_landed", "crust_crack_landed"]:
@@ -4585,10 +4600,53 @@ func _on_beacon(fraction: float) -> void:
 	play("beacon_charge_changed", 2.0 if rung == 10 else 0.0, Harmony.ratio(Harmony.pentatonic_step(rung)))
 
 
+const BESIDE_M := 5.0
+var _blow_from := Vector3.INF
+
+
 # A marked blow cracks on top of whatever the hit sounds like.
 func _on_player_blow(blow: Dictionary) -> void:
+	# One the armour took whole has no side to show, but it is still heard from somewhere.
+	_blow_from = blow["side"] if blow["side"].is_finite() else blow["from"]
 	if blow["marked"]:
-		play("slammed", 0.0, Harmony.ratio(-5.0), "SFX", "smash_crack")
+		_side_play("slammed", 0.0, Harmony.ratio(-5.0), "SFX", "smash_crack")
+
+
+# Where to put a sound so that it comes from the side of `from`, close by and whole: beside the
+# ear, not out at the dealer. INF when the blow has no side.
+func beside(from: Vector3) -> Vector3:
+	var ball = ctx.get("player") if ctx != null else null
+	var ear := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if not from.is_finite() or ball == null or ear == null:
+		return Vector3.INF
+	var side: Vector3 = (from - ball.shown_position()) * Vector3(1, 0, 1)
+	return ear.global_position + side.normalized() * BESIDE_M if side.length() > 0.01 else Vector3.INF
+
+
+# From the side of whoever dealt the last blow.
+func _side_play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound := "") -> void:
+	var at := beside(_blow_from)
+	if at.is_finite():
+		play_at(kind, at, db, pitch, bus, sound)
+	else:
+		play(kind, db, pitch, bus, sound)
+
+
+const WRONG_WAY_FROM_MPS := 12.0
+const WRONG_WAY_FULL_MPS := 30.0
+
+
+# The ball rams what will not give: faster is louder and lower, never brighter. False below 12 m/s.
+func wrong_way(at: Vector3, speed_mps: float) -> bool:
+	if speed_mps < WRONG_WAY_FROM_MPS:
+		return false
+	var force := minf(1.0, inverse_lerp(WRONG_WAY_FROM_MPS, WRONG_WAY_FULL_MPS, speed_mps))
+	return play_at("warden_wrong_way", at, lerpf(-8.0, 1.0, force), lerpf(1.08, 0.92, force), "SFX", "warden_wrong_way")
+
+
+func _on_blow_glanced(from: Vector3) -> void:
+	_blow_from = from
+	_side_play("armor_deflect", 0.0, 1.0, "SFX", "armor_deflect")
 
 
 func _on_player_hit(amount: float, _source: String) -> void:
@@ -4601,10 +4659,10 @@ func _on_player_hit(amount: float, _source: String) -> void:
 		_shed_heard = false
 		if took <= 0.0001:
 			if not shed:
-				play("armor_deflect")
+				_side_play("armor_deflect", 0.0, 1.0, "SFX", "armor_deflect")
 			return
 		amount = took
-	play("player_hit", clampf(amount / 10.0, 0.0, 1.0) * 4.0 - 4.0)
+	_side_play("player_hit", clampf(amount / 10.0, 0.0, 1.0) * 4.0 - 4.0)
 
 
 func _armor_on() -> bool:
@@ -5337,6 +5395,27 @@ func next_beat(lead_s: float) -> Dictionary:
 	return {"in_s": float(at - heard) / Harmony.RATE, "at": at}
 
 
+# Plays a sound exactly at a place next_beat() gave, or at once when there was none.
+func book(kind: String, sound: String, at: int, db := 0.0) -> void:
+	if at < 0:
+		play(kind, db, 1.0, "SFX", sound)
+		return
+	engine.schedule_stinger_at(sound, at, PRIORITY_DB[Rows.priority(kind)] + db, true)
+	_log_cue([kind, sound, "grid", at, 1.0])
+
+
+func unbook(sound: String) -> void:
+	engine.cancel_stinger(sound)
+
+
+func dip(amount: float, hold_s: float) -> void:
+	_duck(amount, hold_s)
+
+
+func warm(sounds: Array[String]) -> void:
+	engine.warm_samples(sounds)
+
+
 func _bar_len() -> int:
 	return ace.grid_bar if _on_ace_grid() else engine.bar_len()
 
@@ -5484,15 +5563,20 @@ func _on_died() -> void:
 	_flow_queue.append(["dead"])
 
 
+# The harder the ball hits, the further it stands above everything else.
+const HARD_HIT_DB := 4.0
+
+
 func _on_slammed(_at: Vector3, strength: float, flatness: float) -> void:
 	if strength < 0.05:
 		return
 	var clamped_strength := clampf(strength, 0.0, 1.0)
-	play("slammed", lerpf(-8.0, 0.0, clamped_strength), lerpf(1.1, 0.9, clampf(strength - 0.5, 0.0, 1.0)))
+	var above := HARD_HIT_DB * clamped_strength
+	play("slammed", lerpf(-8.0, 0.0, clamped_strength) + above, lerpf(1.1, 0.9, clampf(strength - 0.5, 0.0, 1.0)))
 	var weight := clamped_strength * lerpf(0.5, 1.0, clampf(flatness, 0.0, 1.0))
-	play("slammed", lerpf(-12.0, 0.0, weight), Harmony.ratio(lerpf(0.0, -5.0, weight)), "SFX", "womp")
+	play("slammed", lerpf(-12.0, 0.0, weight) + above, Harmony.ratio(lerpf(0.0, -5.0, weight)), "SFX", "womp")
 	if strength >= 0.75 and flatness >= 0.5:
-		play("slammed", lerpf(-6.0, -1.5, clamped_strength), lerpf(1.06, 0.94, clamped_strength), "SFX", "smash_crack")
+		play("slammed", lerpf(-6.0, -1.5, clamped_strength) + above, lerpf(1.06, 0.94, clamped_strength), "SFX", "smash_crack")
 
 
 func _on_launched(_velocity: Vector3) -> void:
@@ -5754,7 +5838,18 @@ func _on_dismounted(velocity: Vector3) -> void:
 	play("dismounted", 0.0, Harmony.ratio(clampf(velocity.length() / 5.0, 0.0, 7.0)))
 
 
+# Dull: the armour does not give. A bright crack: it gives way.
+const ARMOUR_ANSWERS := {"resisted": "armor_holds", "weak": "armor_gives"}
+
+
+func _answer_armour(enemy: Node3D) -> void:
+	var answer: String = ARMOUR_ANSWERS.get(String(enemy.get_meta("armour_read", "")), "") if is_instance_valid(enemy) else ""
+	if answer != "":
+		play_at("enemy_struck", enemy.global_position, 0.0, 1.0, "SFX", answer)
+
+
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
+	_answer_armour(enemy)
 	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
 			var syn_step := Harmony.pentatonic_step(_pitch_rng.randi() % 4) - 12.0
@@ -6095,7 +6190,6 @@ func _connect_redline() -> void:
 	var redline = ctx.player.get("redline") if ctx != null and ctx.get("player") != null else null
 	if redline == null:
 		return
-	_hits_hot_heard = redline.hits_hot
 	redline.changed.connect(func(value: float, band: int):
 		if band > _redline_band:
 			play("slammed", -6.0, Harmony.ratio(REDLINE_RUNGS[band]), "SFX", "smash_whistle")
@@ -6113,7 +6207,6 @@ func _connect_redline() -> void:
 
 const HOT_BAND := 2
 var _cool_due := false
-var _hits_hot_heard := 0
 
 
 func _tend_heat() -> void:
@@ -6123,10 +6216,6 @@ func _tend_heat() -> void:
 	if _cool_due:
 		_cool_due = false
 		play("slammed", 0.0, 1.0, "SFX", "heat_cool")
-	var hits: int = redline.hits_hot
-	if hits > _hits_hot_heard:
-		play("slammed", 0.0, 1.0, "SFX", "heat_hot_hit")
-	_hits_hot_heard = hits
 
 
 var _kettle_on := false

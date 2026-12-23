@@ -164,7 +164,7 @@ func _stand(row: Dictionary) -> void:
 			"on_break": func(id: String, at: Vector3) -> void: _broke(id, at, group, i),
 		}
 		if _show != null:
-			piece.merge(_show.dress(kind, size.y * 0.5, piece["id"], i))
+			piece.merge(_show.dress(kind, size.y * 0.5, piece["id"], i, piece["at"]))
 		_pieces.add_piece(piece)
 	if _show != null and row.has("yarn_to"):
 		_show.string_yarn(String(row["id"]), group.spots, Vector3(float(row["yarn_to"][0]), 0.0, float(row["yarn_to"][1])))

@@ -164,6 +164,8 @@ static func _poll_glbs() -> void:
 			var loaded := BackgroundLoads.take(path) as PackedScene
 			if loaded != null:
 				_store_loaded_glb(path, loaded)
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(path)
 		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_loading_glbs.erase(path)
 
@@ -563,7 +565,7 @@ func _build_spec(spec: Dictionary, incremental := false) -> Dictionary:
 			item = {"spec": spec, "wall": CatchWall.new()}
 			add_child(item["wall"])
 			item["wall"].build(spec, ground)
-	if spec.has("finish"):
+	if spec.has("finish") and not spec.has("model"):
 		_machine_frame(spec, item)
 	return item
 
@@ -2028,7 +2030,9 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var bite_r := maxf(CABLE_BITE_MIN_R, minf(float(spec["radius"]) * 0.55, clearance))
 	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", from, bite_r, self)
 	var collar := _attach_bite_collar(bite_body, clampf(bite_r * 0.9, 1.1, 2.4))
-	_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
+	# A `hung` ring is held by what is built above it.
+	if not spec.get("hung", false):
+		_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
 	_build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to, true)
 	if not roped and guide_marks != null and is_instance_valid(guide_marks):
 		guide_marks.cable(String(spec["id"]), from, to, spec)
@@ -2040,6 +2044,10 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		add_child(car)
 	return {"spec": spec, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
 		"bite_was_hooked": false, "car": car}
+
+
+func valve_open(id: String) -> bool:
+	return valves.any(func(v): return v["spec"]["id"] == id and v["open"])
 
 
 func _build_valve(spec: Dictionary) -> Dictionary:

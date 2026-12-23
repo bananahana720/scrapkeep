@@ -320,14 +320,23 @@ func _check_speed_armour() -> void:
 	var mini = _spawn("miniboss")
 	var row := {"name": "pack", "push": true, "fire": func(dir: Vector3): mini.hit_player.emit(10.0, dir * 8.0)}
 	var cruise: float = _game.ctx.tuning.f("cruise")
+	var glances := []
+	var hear := func(from: Vector3): glances.append(from - _game.player.ball_position())
+	_game.events.blow_glanced.connect(hear)
 	for speed in [8.0, cruise - 1.0, cruise + 0.1, 19.97, 24.0]:
+		glances.clear()
 		var moved: Array = await _strike(row, Vector3.RIGHT * speed, Vector3.LEFT)
 		var cost: float = 100000.0 - _game.run.hp
 		if speed < cruise:
-			_t.check("a pack hit costs a ball at %.1f m/s" % speed, cost > 0.0, "cost %.2f" % cost)
+			_t.check("a pack hit costs a ball at %.1f m/s" % speed, cost > 0.0 and glances.is_empty(), "cost %.2f, glances %s" % [cost, glances])
 		else:
 			_t.check("a pack hit costs a ball at %.1f m/s nothing and takes no speed" % speed,
 				cost == 0.0 and _flat(moved[1]).length() >= KEPT * speed, "cost %.2f, %.1f m/s" % [cost, _flat(moved[1]).length()])
+			# The pack stands diagonally ahead and pushes straight back: the place it stands counts, not the push.
+			var stands: Vector3 = (mini.global_position - _game.player.ball_position()).normalized()
+			_t.check("and it says once from which side it slid off", glances.size() == 1 and glances[0].normalized().dot(stands) > 0.99
+				and stands.dot(Vector3.RIGHT) < 0.9, "%s, stands %s" % [glances, stands])
+	_game.events.blow_glanced.disconnect(hear)
 
 
 # Nothing counts in a grace time or on the ride out.

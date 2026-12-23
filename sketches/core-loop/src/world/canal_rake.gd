@@ -23,6 +23,8 @@ const SWAY := 0.055
 const LOAD_HP := 24.0
 const REFILL_S := 9.0
 const PAID_LOADS := 2
+# How many loads have paid, in the list of what the park has given.
+const GIVEN := "load/"
 const GRAVITY := 22.0
 const HIT_M := 6.0
 const HIT_DAMAGE := 70.0
@@ -37,11 +39,14 @@ const CALM_MPS := 2.5
 const PARK_M := 190.0
 const PARK_EASE := 3.0
 const LOOSEN_S := 0.25
-# The dark cloth that hangs from the scrap behind the machine: against the pale channel the machine alone is lost at 50 m.
+# The tarpaulin that hangs from the scrap behind the machine: against the pale channel the machine alone is lost at 50 m.
+# It is ochre and hangs in slanted strips, because a whole dark or red sheet behind the hook's round mark looks like a flag.
 const RAG_M := Vector2(6.4, 6.0)
 const RAG_BEHIND_M := 1.5
 const RAG_CELLS := Vector2i(8, 6)
-const RAG_COLOUR := Color("17130f")
+const RAG_COLOUR := Color("8f6f35")
+const RAG_WHOLE_ROWS := 2
+const RAG_SLITS: Array[int] = [2, 5]
 
 var phase := CARRYING
 
@@ -85,6 +90,8 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 	_period = float(row.period_s)
 	_scrap = int(row.scrap)
 	_pieces = _ctx.destructibles
+	if _ctx.get("given") != null:
+		_loads = int(_ctx.given.left_of(GIVEN + _id, 0))
 	_yaw = Basis(Vector3.UP, deg_to_rad(float(row.yaw_deg)))
 	_top = Vector3(row.at[0], _ctx.terrain.height(row.at[0], row.at[1]) + float(row.rise), row.at[1])
 	if draw:
@@ -96,6 +103,8 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 		phase = HOLDING
 		if draw:
 			_build_chain()
+		if _machine.gone():
+			_on_machine_ended("let_go", machine_point())
 	else:
 		_hang_load()
 
@@ -222,6 +231,8 @@ func _land(at: Vector3) -> void:
 	if _loads <= PAID_LOADS and _ctx.build != null and _ctx.build.scrap != null:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(load_id())
+		if _ctx.get("given") != null:
+			_ctx.given.take(GIVEN + _id, _loads)
 		_ctx.build.scrap.drop(at, _scrap, rng)
 
 
@@ -292,7 +303,7 @@ func _build_rag() -> void:
 	var points := []
 	for x in RAG_CELLS.x + 1:
 		var column := []
-		var torn := rng.randf_range(0.68, 1.0)
+		var torn := rng.randf_range(0.7, 1.0) * lerpf(0.5, 1.0, float(x) / RAG_CELLS.x)
 		for y in RAG_CELLS.y + 1:
 			var down := float(y) / RAG_CELLS.y
 			var across := float(x) / RAG_CELLS.x - 0.5
@@ -303,6 +314,8 @@ func _build_rag() -> void:
 	cloth.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for x in RAG_CELLS.x:
 		for y in RAG_CELLS.y:
+			if y >= RAG_WHOLE_ROWS and x in RAG_SLITS:
+				continue
 			var corners := [points[x][y], points[x + 1][y], points[x + 1][y + 1], points[x][y + 1]]
 			for i: int in [0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0]:
 				cloth.add_vertex(corners[i])
