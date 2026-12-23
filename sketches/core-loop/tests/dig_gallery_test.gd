@@ -96,6 +96,10 @@ func _check_park(id: String, stage: int) -> void:
 		_check_space(id, room, ground, map, scenery, fx.vault)
 		_check_tram(id, room, fx, ground, 0)
 		_check_tram(id + " under the arch", whole, bare_fx, ground, 2)
+		var cut := TriangleMesh.new()
+		var rail := room.find_child("GantryRail", true, false) as MeshInstance3D
+		cut.create_from_faces(rail.global_transform * rail.mesh.get_faces())
+		t.check(id + " planted: carts on the whole loop hang loose where the cave's rail is cut", _loose_carts(whole, bare_fx, cut) > 0)
 		_check_winder(id + " under the arch", whole, bare_fx, ground)
 		_check_spurs(id + " under the arch", whole, bare_fx, ground)
 	holder.free()
@@ -366,7 +370,6 @@ func _check_carts(id: String, room: Node3D, fx: Node, track: TriangleMesh, gaps:
 	var all: int = ParkDefs.BASALT_GALLERY.cars
 	var fewest := all
 	var most := 0
-	var loose := 0
 	var torn := 0
 	for s in 60:
 		fx.drive_advanced.emit(s * 2.9)
@@ -375,13 +378,25 @@ func _check_carts(id: String, room: Node3D, fx: Node, track: TriangleMesh, gaps:
 		most = maxi(most, drawn)
 		torn += int(room.get_node("Wheelsets").multimesh.visible_instance_count != bins.visible_instance_count
 				or pools.multimesh.visible_instance_count != bins.visible_instance_count)
-		for i in mini(drawn, all):
-			var base: Vector3 = pools.volumes[i].origin
-			loose += int(track.intersect_segment(base + Vector3.UP * 5.8, base + Vector3.UP * 9.0).is_empty())
+	var loose := _loose_carts(room, fx, track)
 	t.check(id + " no cart hangs where the rail has a gap", loose == 0, str(loose))
 	t.check(id + " wheels, bins and lamps come and go together", torn == 0, str(torn))
 	t.check(id + (" carts are always in sight, never all of them" if gaps else " every cart is on the line"),
 			(fewest > 0 and most < all) if gaps else fewest == all, "%d to %d of %d" % [fewest, most, all])
+
+
+# How often in one round of the loop a drawn cart has no rail over it.
+static func _loose_carts(room: Node3D, fx: Node, track: TriangleMesh) -> int:
+	var bins: MultiMesh = room.get_node("Carriers").multimesh
+	var pools = room.get_node("BucketLight")
+	var loose := 0
+	for s in 60:
+		fx.drive_advanced.emit(s * 2.9)
+		var drawn := bins.visible_instance_count if bins.visible_instance_count >= 0 else bins.instance_count
+		for i in mini(drawn, ParkDefs.BASALT_GALLERY.cars):
+			var base: Vector3 = pools.volumes[i].origin
+			loose += int(track.intersect_segment(base + Vector3.UP * 5.8, base + Vector3.UP * 9.0).is_empty())
+	return loose
 
 
 func _check_spurs(id: String, room: Node3D, fx: Node, ground: Callable) -> void:
