@@ -1248,6 +1248,7 @@ func _seat_boss_plate() -> void:
 	if is_instance_valid(body) and _plate_claim != "wait":
 		if boss_plate == null:
 			boss_plate = BossPlate.new()
+		boss_plate.leaves = game.flow.bar_rule() if posture else {}
 		boss_plate.bind(body, _arena_phases() if posture and not _engaged and not claimed else null)
 		mount_plate(boss_plate)
 	elif boss_plate != null:
@@ -2039,10 +2040,11 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 	var cam: Camera3D = game.camera.cam
 	var ball: Vector3 = game.player.shown_position()
 	var near: Array = []
+	var fight := boss_bar_up()
 	for prompt in get_tree().get_nodes_in_group(ScreenRegions.PROMPT_GROUP):
 		if prompt.owner_placed or (_engaged and prompt is WorldPrompt and prompt.route_preview):
 			continue
-		if not playing or prompt.is_empty():
+		if not playing or prompt.is_empty() or fight and prompt is WorldPrompt and prompt.sells():
 			continue
 		var at: Vector3 = prompt.anchor_point()
 		if at == Vector3.INF or cam.is_position_behind(at):
@@ -2314,7 +2316,9 @@ func _process(delta: float) -> void:
 		chain_counter.step(mid_delta, game.player.chain.combo)
 		var machine: Node3D = boss_plate.body() if boss_plate != null else null
 		if machine != null:
-			boss_plate.watch(edge_markers.in_picture(machine, size, boss_plate.rogue()), mid_delta)
+			var home = machine.get("home")
+			boss_plate.watch(edge_markers.in_picture(machine, size, boss_plate.rogue()), mid_delta,
+				game.player.shown_position().distance_to(home if home is Vector3 else machine.global_position))
 	var run = game.run
 	if hud_slow:
 		# Read at rest. A rolling ball has no use for a row of tubes.

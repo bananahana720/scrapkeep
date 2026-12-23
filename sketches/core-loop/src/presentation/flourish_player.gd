@@ -22,6 +22,9 @@ const MAX_QUEUED := 3
 const QUEUE_WAIT := 6.0
 const PLAY_ACTIONS := ["cl_forward", "cl_back", "cl_left", "cl_right", "cl_jump", "cl_boost", "cl_haul", "cl_fire", "cl_harpoon"]
 const AVOID_GROUP := "flourish_avoid"
+const SPEECH_KEEP_CLEAR_GROUP := "speech_keep_clear"
+# A caption that waits for the gates comes back only when they are this far from it.
+const GATE_BACK := 24.0
 const AVOID_GAP := 12.0
 const FACT_KINDS := ["card", "caption", "stamp", "inset"]
 const WRITTEN := ["card", "caption"]
@@ -299,9 +302,22 @@ func _covers_play() -> bool:
 	return in_the_way.call(plates, _card_waiting)
 
 
+# The player chooses by the gates' own words: a crew line over them waits.
+func _covers_gates() -> bool:
+	if not is_inside_tree():
+		return false
+	var grow := GATE_BACK if _card_waiting else 0.0
+	for node in get_tree().get_nodes_in_group(SPEECH_KEEP_CLEAR_GROUP):
+		for kept: Rect2 in node.keep_clear_rects():
+			for entry in _live:
+				if is_instance_valid(entry.node) and entry.node is Control and String(entry.piece.kind) != "sfx_word" and entry.node.get_global_rect().grow(grow).intersects(kept):
+					return true
+	return false
+
+
 func _sync_layer() -> bool:
 	var paused := (is_inside_tree() and get_tree().paused) or (id == "cold_open" and hold_intro.is_valid() and bool(hold_intro.call()))
-	_card_waiting = not paused and (not _has_card() or _covers_play())
+	_card_waiting = not paused and (not _has_card() or _covers_play() or _covers_gates())
 	paused = paused or _card_waiting
 	if _layer.visible == paused:
 		_layer.visible = not paused
@@ -627,9 +643,8 @@ func _ticket_tab(text: String, size: int, fill: Color, ink := INK) -> PanelConta
 	return tab
 
 
-# The same dark steel plate the boss wears at the top of the screen, larger, with its name on it.
-func _card(card: Array, slot: String) -> Control:
-	var s := _scale()
+# The same dark steel plate the boss wears at the top of the screen.
+func _steel() -> PanelContainer:
 	var panel := _panel(Palette.STEEL_PLATE, 1)
 	var plate := panel.get_theme_stylebox("panel") as StyleBoxFlat
 	plate.border_color = Palette.STEEL_RIM
@@ -637,6 +652,12 @@ func _card(card: Array, slot: String) -> Control:
 	plate.set_corner_radius_all(4)
 	plate.shadow_offset = Vector2.ZERO
 	plate.shadow_size = 2
+	return panel
+
+
+func _card(card: Array, slot: String) -> Control:
+	var s := _scale()
+	var panel := _steel()
 	panel.name = "FlourishCard"
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", int(2 * s))
@@ -652,13 +673,13 @@ func _card(card: Array, slot: String) -> Control:
 
 func _caption(text: String, slot: String) -> Control:
 	var line := _wrapped(text, maxi(WordBudget.CAPTION_MIN_PX, int(24 * _scale())))
-	line.name = "FlourishCaption"
 	line.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
-	line.add_theme_color_override("font_outline_color", INK)
-	line.add_theme_constant_override("outline_size", int(6 * _scale()))
-	_overlay.add_child(line)
-	_seat(line, _column_at(slot))
-	return line
+	var plate := _steel()
+	plate.name = "FlourishCaption"
+	plate.add_child(line)
+	_overlay.add_child(plate)
+	_seat(plate, _column_at(slot))
+	return plate
 
 
 func _anchor(name: String) -> Node3D:

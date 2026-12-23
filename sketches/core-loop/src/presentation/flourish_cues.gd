@@ -472,24 +472,6 @@ func _world_beat(id: String, beat: Dictionary, anchors: Dictionary) -> void:
 				else:
 					fall.stage(anchors.get("scooter"), ctx.player.shown_position(), beat.seconds, ctx.root.audio())
 					anchors["wreck"] = fall.frame_rout(ctx.player.shown_position)
-		"glance":
-			_glance(String(beat.get("anchor", "ship")), float(beat.get("seconds", 0.9)), float(beat.get("at", 0.0)), id)
-
-
-func _glance(anchor: String, seconds: float, at := 0.0, id := "") -> void:
-	if ctx.camera == null or not ctx.camera.has_method("glance_at"):
-		return
-	if not _hands_on():
-		return
-	var subject = _anchors().get(anchor)
-	if not subject is Node3D:
-		return
-	if at <= 0.0:
-		ctx.camera.glance_at(subject, seconds)
-		return
-	get_tree().create_timer(at, false).timeout.connect(func():
-		if _playing.has(id) and not _reduced_motion() and is_instance_valid(subject) and subject.is_inside_tree() and ctx.camera != null:
-			ctx.camera.glance_at(subject, seconds))
 
 
 func _hands_on() -> bool:

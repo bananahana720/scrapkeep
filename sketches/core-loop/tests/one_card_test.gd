@@ -683,6 +683,7 @@ func _run() -> void:
 
 	_game.hud.clear_toasts()
 	# Whatever the world raised last goes, so the card the player asks for has an empty screen.
+	_game.presentation.banner.dismiss()
 	ClearScreen.cards(_game)
 	_game.radio_deck.turn(1)
 	_look("the player turns the radio dial")

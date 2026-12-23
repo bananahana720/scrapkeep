@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
@@ -58,6 +59,7 @@ func _process(_delta: float) -> bool:
 			_game.player.source = Intent.Scripted.new()
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
+			ClearScreen.hold_ball(_game)
 			_hud = _game.get_node("Hud")
 			_phase = "static"
 			_wait = 0

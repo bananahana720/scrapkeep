@@ -53,8 +53,7 @@ const ROWS := {
 			{"kind": "stamp", "at": 0.0, "for": 1.2, "text": "SHIFT COMPLETE", "colour": "AMBER"},
 		]},
 	"brindle_arrival": {"priority": 3, "on": "arrival", "boss": "brindle",
-		"world": {"full": [{"kind": "rise", "at": 0.0, "seconds": 1.4}, {"kind": "glance", "anchor": "ship", "seconds": 0.9}],
-			"short": [{"kind": "glance", "anchor": "ship", "seconds": 0.7}]},
+		"world": {"full": [{"kind": "rise", "at": 0.0, "seconds": 1.4}], "short": []},
 		"full": [
 			{"kind": "speed_lines", "at": 0.0, "for": 0.9},
 			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Badger · Furnace Fleet"]},
@@ -62,27 +61,8 @@ const ROWS := {
 		"short": [
 			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["ADMIRAL BRINDLE", "Back. On schedule."]},
 		]},
-	"brindle_phase_2": {"priority": 3, "on": "phase", "boss": "brindle", "phases": [2],
-		"world": {"full": [{"kind": "glance", "anchor": "ship", "seconds": 0.7}], "short": [{"kind": "glance", "anchor": "ship", "seconds": 0.6}]},
-		"full": [
-			{"kind": "caption", "at": 0.0, "for": 1.5, "slot": "left_low",
-				"text": ["Brindle revises the arithmetic.", "Brindle carries the one.", "The figures were optimistic."]},
-		],
-		"short": [
-			{"kind": "caption", "at": 0.0, "for": 1.2, "slot": "left_low", "text": ["Brindle revises the arithmetic.", "Brindle carries the one.", "The figures were optimistic."]},
-		]},
-	"brindle_phase_3": {"priority": 3, "on": "phase", "boss": "brindle", "phases": [3],
-		"world": {"full": [{"kind": "glance", "anchor": "ship", "seconds": 0.7}], "short": [{"kind": "glance", "anchor": "ship", "seconds": 0.6}]},
-		"full": [
-			{"kind": "caption", "at": 0.0, "for": 1.5, "slot": "left_low",
-				"text": ["Dignity: optional.", "Brindle rounds down. Once.", "Plan C. There was no plan B."]},
-		],
-		"short": [
-			{"kind": "caption", "at": 0.0, "for": 1.2, "slot": "left_low", "text": ["Dignity: optional.", "Brindle rounds down. Once.", "Plan C. There was no plan B."]},
-		]},
+	# A boss's change of phase writes nothing: the boss and the floor show it.
 	"brindle_chase": {"priority": 3, "on": "phase", "boss": "brindle", "phases": [4],
-		"world": {"full": [{"kind": "glance", "anchor": "scooter", "at": 0.6, "seconds": 1.6}],
-			"short": [{"kind": "glance", "anchor": "scooter", "at": 0.6, "seconds": 1.2}]},
 		"full": [{"kind": "speed_lines", "at": 0.0, "for": 1.0}],
 		"short": [{"kind": "speed_lines", "at": 0.0, "for": 0.8}]},
 	"brindle_rout": {"priority": 3, "on": "rout", "boss": "brindle", "settle": 0.56, "quiet": 0.48, "hold_cap": 4.2, "play_out": true,
@@ -146,34 +126,12 @@ const ROWS := {
 			{"kind": "stamp", "at": 0.0, "for": 1.2, "text": "SHIFT COMPLETE", "colour": "AMBER"},
 		]},
 	"waking_arrival": {"priority": 3, "on": "arrival", "boss": "waking",
-		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 0.9}],
-			"short": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}]},
 		"full": [
 			{"kind": "speed_lines", "at": 0.0, "for": 0.9, "colour": "ANCIENT"},
 			{"kind": "card", "at": 0.2, "for": 1.8, "slot": "left_low", "card": ["THE WAKING", "Buried excavator · Dig shift"]},
 		],
 		"short": [
 			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["THE WAKING", "Woken. Again."]},
-		]},
-	"waking_phase_2": {"priority": 3, "on": "phase", "boss": "waking", "phases": [2],
-		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}], "short": [{"kind": "glance", "anchor": "warden", "seconds": 0.6}]},
-		"full": [
-			{"kind": "caption", "at": 0.0, "for": 1.6, "slot": "left_low",
-				"text": ["One floor gone. It rolls over in its sleep.", "Seam floor next. The fitters brought spare bolts.", "The shaft drops a rung. Still knocking."]},
-		],
-		"short": [
-			{"kind": "caption", "at": 0.0, "for": 1.2, "slot": "left_low",
-				"text": ["One floor gone. It rolls over in its sleep.", "Seam floor next. The fitters brought spare bolts.", "The shaft drops a rung. Still knocking."]},
-		]},
-	"waking_phase_3": {"priority": 3, "on": "phase", "boss": "waking", "phases": [3],
-		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}], "short": [{"kind": "glance", "anchor": "warden", "seconds": 0.6}]},
-		"full": [
-			{"kind": "caption", "at": 0.0, "for": 1.6, "slot": "left_low",
-				"text": ["Bedrock. Nowhere left to drop.", "Bottom of the shaft. Wide awake now.", "Last floor down. The drill remembers its job."]},
-		],
-		"short": [
-			{"kind": "caption", "at": 0.0, "for": 1.2, "slot": "left_low",
-				"text": ["Bedrock. Nowhere left to drop.", "Bottom of the shaft. Wide awake now.", "Last floor down. The drill remembers its job."]},
 		]},
 	"waking_rout": {"priority": 3, "on": "rout", "boss": "waking", "settle": 0.64, "quiet": 0.48,
 		"world": COLLAPSE, "fall": {"twist": 2.8, "tilt": 0.48, "travel": 1.5, "lift": 2.1, "sink": 1.35},

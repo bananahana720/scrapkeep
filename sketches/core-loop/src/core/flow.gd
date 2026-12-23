@@ -1264,6 +1264,11 @@ func hit_scale() -> float:
 	return float(row.get("big_hit", 1.0))
 
 
+func bar_rule() -> Dictionary:
+	var row: Dictionary = boss_row(ctx.stages.world_of(ctx.run.stage)) if state == BOSS else ctx.stages.of(ctx.run.stage)
+	return Worlds.FIGHT_BAR.merged(row.get("bar", {}), true)
+
+
 # The machine the ball is fighting, null while there is none: a blow with no body of its own comes
 # from there.
 func fight_body() -> Node3D:
