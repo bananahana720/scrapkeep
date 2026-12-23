@@ -1,13 +1,15 @@
 extends Node3D
 
 # A pair's wave: the ground swells up round a hit and the swell runs out in a closed ring, highest as it
-# leaves and flat where it ends. Its lip is pale over a dark front, so it holds against bright ground, red
-# danger marks and shade alike. It touches nothing: whoever starts it deals the hits.
+# leaves and flat where it ends. It is broken earth with a thin pale lip over a dark front, so it holds
+# against bright ground, red danger marks and shade alike. It touches nothing: whoever starts it deals the hits.
 
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
-const PIECES := 48
+const PIECES := 64
+# How much lower than the highest a piece may stand.
+const RAGGED := 0.3
 const POOL := 4
 const START_M := 0.9
 const RUN_M_PER_S := 17.0
@@ -15,10 +17,10 @@ const SINK_S := 0.12
 const RISE_SHARE := 0.15
 # Of the height it leaves with, what is left at its edge.
 const EDGE_SHARE := 0.4
-const HEIGHT_M := 0.6
+const HEIGHT_M := 0.65
 const HEIGHT_PER_M := 0.09
 const FULL_M := 6.0
-const DEPTH := 1.3
+const DEPTH := 1.7
 const STILL_HEIGHT := 0.5
 # How far the ground under the ring may lie from the height of the hit, for each metre outwards.
 const SLOPE := 0.8
@@ -127,8 +129,12 @@ func _lay(wave: Dictionary) -> void:
 	for i in PIECES:
 		var to := _on_ground(at, reach, i + 1, slack)
 		var out := Vector3.RIGHT.rotated(Vector3.UP, -TAU * (i + 0.5) / PIECES)
-		pieces.set_instance_transform(i, Transform3D(Basis(from - to, Vector3.UP * height, out * DEPTH), (from + to) * 0.5))
+		pieces.set_instance_transform(i, Transform3D(Basis(from - to, Vector3.UP * height * _share(i), out * DEPTH), (from + to) * 0.5))
 		from = to
+
+
+static func _share(i: int) -> float:
+	return 1.0 - RAGGED * fposmod(sin(i * 12.9898) * 43758.5453, 1.0)
 
 
 func _on_ground(at: Vector3, reach: float, i: int, slack: float) -> Vector3:
@@ -141,7 +147,7 @@ func _on_ground(at: Vector3, reach: float, i: int, slack: float) -> Vector3:
 static func _view() -> MultiMeshInstance3D:
 	if _mesh == null:
 		_mesh = _swell()
-		_materials = [Palette.solid(Palette.LEDGER_CREAM, 0.8), Palette.solid(Palette.SAND, 0.15), Palette.solid(Palette.CHARCOAL)]
+		_materials = [Palette.solid(Palette.LEDGER_CREAM, 0.8), Palette.solid(Palette.SANDSTONE), Palette.solid(Palette.RUST.darkened(0.6))]
 		for i in _materials.size():
 			_mesh.surface_set_material(i, _materials[i])
 	var pieces := MultiMesh.new()
@@ -157,15 +163,15 @@ static func _view() -> MultiMeshInstance3D:
 # One piece, a unit wide, high and deep, leaning outwards (+z): the lip, the back behind it, the dark front.
 static func _swell() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
-	_prism(mesh, PackedVector2Array([Vector2(-0.22, 0.7), Vector2(0.02, 0.92), Vector2(0.24, 1.0), Vector2(0.4, 0.88), Vector2(0.2, 0.62)]))
-	_prism(mesh, PackedVector2Array([Vector2(-1.0, -0.3), Vector2(-0.62, 0.3), Vector2(-0.22, 0.72), Vector2(0.2, 0.7), Vector2(0.16, -0.3)]))
-	_prism(mesh, PackedVector2Array([Vector2(0.1, -0.3), Vector2(0.16, 0.66), Vector2(0.3, 0.74), Vector2(0.3, 0.3), Vector2(0.44, -0.3)]))
+	_prism(mesh, PackedVector2Array([Vector2(-0.06, 0.84), Vector2(0.12, 1.0), Vector2(0.28, 0.98), Vector2(0.35, 0.84), Vector2(0.16, 0.76)]))
+	_prism(mesh, PackedVector2Array([Vector2(-1.0, -0.3), Vector2(-0.94, 0.0), Vector2(-0.5, 0.5), Vector2(-0.04, 0.88), Vector2(0.24, 0.84), Vector2(0.2, -0.3)]))
+	_prism(mesh, PackedVector2Array([Vector2(0.18, -0.3), Vector2(0.2, 0.8), Vector2(0.32, 0.86), Vector2(0.52, 0.3), Vector2(0.66, -0.3)]))
 	return mesh
 
 
 # A convex profile of (z, y) points drawn out along x.
 static func _prism(mesh: ArrayMesh, profile: PackedVector2Array) -> void:
-	var half_width := 0.51
+	var half_width := 0.55
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)
