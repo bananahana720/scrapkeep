@@ -18,6 +18,7 @@ func _initialize() -> void:
 		AceStub.install()
 	_dam()
 	_every_park()
+	_bass_in_the_drop()
 	_back_in_fight()
 	_fall()
 	_guests()
@@ -156,9 +157,37 @@ func _every_park() -> void:
 		var tune := _loud(band, "other", true)
 		band.drop_now()
 		_to(band, 0.7)
-		var tunes: Array = band.voices.filter(func(v): return not v.guest.is_empty() and v.stem != "drums")
+		var tunes: Array = band.voices.filter(func(v): return not v.guest.is_empty() and v.stem != "drums" and v.guest["pack"] != park)
 		t.check(park + " starts quiet, breathes and drops", start > -40.0 and start < fight and alone == 0.0 and tune > 1.0 and band.section == "drop" and _all(band) - fight >= 4.0 and tunes.is_empty() == (park != "spillway") and band.misses == 0,
 			"start %.1f fight %.1f band in the breath %.2f tune %.2f %s %.1f other tunes %d" % [start, fight, alone, tune, band.section, _all(band), tunes.size()])
+
+
+# The rendered bass of World 1's drops, against the same fight's. A pack's own drop can be written without one.
+func _bass_in_the_drop() -> void:
+	WardenMusic.reset_for_tests()
+	for park in ["spillway", "cable_reach"]:
+		var band := Ace.new("res://assets/music_ace/%s/manifest.json" % park)
+		var bar := int(band.clips["build"]["bar"])
+		band.solo = ["bass"]
+		band.start_level(0, true)
+		band.render(bar * 6)
+		var fight := _heard(band, bar * 2)
+		band.set_warden_state("open")
+		band.render(bar * 2)
+		band.drop_now()
+		while band.section != "drop" and band.clock < bar * 14:
+			band.render(bar / 16)
+		var drop := _heard(band, bar)
+		t.check("%s has a bigger bass in its drop than in its fight" % park, band.section == "drop" and drop - fight >= 3.0, "%s fight %.1f drop %.1f" % [band.section, fight, drop])
+
+
+func _heard(band: Ace, frames: int) -> float:
+	var sum := 0.0
+	for part in 16:
+		var slice: PackedVector2Array = band.render(frames / 16)
+		for i in slice.size():
+			sum += slice[i].length_squared()
+	return 10.0 * log(sum / frames + 1e-9) / log(10.0)
 
 
 func _guests() -> void:
