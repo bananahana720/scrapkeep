@@ -23,6 +23,7 @@ const LoopTally := preload("res://src/core/loop_tally.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SluiceWheel := preload("res://src/world/sluice_wheel.gd")
+const StaySail := preload("res://src/world/stay_sail.gd")
 
 const MODEL_PATH := "res://assets/models/%s.glb"
 const HIT_UP_M := 5.0
@@ -41,6 +42,9 @@ const RAISE_TURN := 7.0
 # So often the wheel looks whether a hit would count.
 const LOOK_S := 0.2
 const FURLED := 0.07
+const FURLED_BELLY := 0.3
+# A cloth hangs this far in front of its stand, on the side of the thing you hit.
+const SAIL_OUT_M := 1.1
 const DISC_TOP := 0.55
 # The plate that closes the wheel, in the model's own metres: over the spokes, inside the rim, in front of the hub.
 const PLATE_AT := Vector3(0.0, 0.0, 0.3)
@@ -355,9 +359,21 @@ func _build() -> void:
 		if not _row.steps[index].has("piece"):
 			continue
 		var piece: Dictionary = _row.steps[index].piece
-		var body := _box(piece.size, String(piece.look))
-		body.rotation.y = deg_to_rad(float(piece.yaw_deg))
-		_pieces.append({"row": piece, "node": body, "foot": _ground(piece.at), "t": 0.0})
+		var body: Node3D
+		var piece_foot := _ground(piece.at)
+		var yaw := deg_to_rad(float(piece.yaw_deg))
+		if piece.look == "cloth":
+			body = StaySail.build(Vector2(piece.size[0], piece.size[1]), index + 1)
+			add_child(body)
+			var front := Vector3.BACK.rotated(Vector3.UP, yaw)
+			if front.dot(foot - piece_foot) < 0.0:
+				yaw += PI
+				front = -front
+			piece_foot += front * SAIL_OUT_M
+		else:
+			body = _box(piece.size, String(piece.look))
+		body.rotation.y = yaw
+		_pieces.append({"row": piece, "node": body, "foot": piece_foot, "t": 0.0})
 		_pose(_pieces[-1])
 
 
@@ -399,8 +415,6 @@ func _box(size: Array, look: String) -> MeshInstance3D:
 	box.size = Vector3(size[0], size[1], size[2])
 	view.mesh = box
 	match look:
-		"cloth":
-			view.material_override = CraftMeshes.weathered_material(Palette.SAND, 0.92, 0.0, 0.0, "stay_cloth", false)
 		"disc":
 			view.mesh = _disc(size)
 			view.material_override = CraftMeshes.weathered_material(Palette.SAND, 0.35, 0.0, 0.0, "stay_disc", false)
@@ -453,7 +467,11 @@ func _pose(piece: Dictionary) -> void:
 	piece.node.visible = row.look != "disc" or t > 0.0
 	if row.move == "unfurl":
 		var open := lerpf(FURLED, 1.0, smoothstep(0.5, 1.0, t))
-		piece.node.scale.y = open
-		piece.node.position = piece.foot + Vector3.UP * (lerpf(float(row.low), float(row.high), smoothstep(0.0, 0.5, t)) - half * open)
+		piece.node.position = piece.foot + Vector3.UP * lerpf(float(row.low), float(row.high), smoothstep(0.0, 0.5, t))
+		if piece.node.has_node("Cloth"):
+			piece.node.get_node("Cloth").scale = Vector3(1.0, open, lerpf(FURLED_BELLY, 1.0, open))
+		else:
+			piece.node.scale.y = open
+			piece.node.position.y -= half * open
 	else:
 		piece.node.position = piece.foot + Vector3.UP * (lerpf(float(row.low), float(row.high), smoothstep(0.0, 1.0, t)) + half)
