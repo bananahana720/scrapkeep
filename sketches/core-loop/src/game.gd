@@ -1298,6 +1298,7 @@ func _menu_step_once() -> void:
 			camp_morning = _take_script(CAMP_MORNING_PATH).new()
 			add_child(camp_morning)
 			camp_morning.setup(hub, self)
+			camp_morning.darkened.connect(_raise_first_park)
 		3:
 			script.watch(self)
 	_boot("menu_modules step %d: script %d ms, main-thread build %d ms" % [step, loaded - started, Time.get_ticks_msec() - loaded])
@@ -2207,6 +2208,13 @@ func _step_morning() -> void:
 	screens.sync_play_waiting(false, 1.0)
 	if not up or not camp_morning.play(camp_morning.days() + 1, flow.classes[index], _take_off.bind(index)):
 		_take_off(index)
+
+
+# The scene leaves the threads idle, and the first park's pipe works are the slowest thing behind the cover.
+func _raise_first_park() -> void:
+	var first = ctx.terrain.map_for(1)
+	if presentation != null and "park" in first:
+		presentation.raise_pipe_works(first.park.get("pipe_rows", []), ctx.terrain.still_height(1))
 
 
 func _take_off(index: int) -> void:

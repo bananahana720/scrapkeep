@@ -88,6 +88,9 @@ const SOUNDS: Array[String] = ["camp_cup", "camp_clock", "camp_tin"]
 # What of the lent lamp goes back to how it was.
 const LENT: Array[StringName] = [&"position", &"light_color", &"light_energy", &"omni_range", &"shadow_enabled"]
 
+# The picture is black and still for a few frames: the moment for work that would jerk it.
+signal darkened
+
 var _hub
 var _game
 var _t := 0.0
@@ -303,6 +306,8 @@ func _set_up() -> void:
 
 
 func _warm_up() -> void:
+	if _warm == 0:
+		darkened.emit()
 	var shots: Array = SHOTS.keys()
 	if _warm < shots.size() * WARM_FRAMES:
 		_look(shots[_warm / WARM_FRAMES])
