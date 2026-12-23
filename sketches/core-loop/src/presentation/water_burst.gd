@@ -24,6 +24,7 @@ const REACH_M := 16.0
 class Burst:
 	extends Node3D
 	var age := INF
+	var sprayed := true
 	var looks: Array[ShaderMaterial] = []
 
 
@@ -79,8 +80,8 @@ func burst(at: Vector3, radius := 5.0) -> void:
 	for look in next.looks.slice(0, 2):
 		look.set_shader_parameter("runs", 0.0 if MotionPrefs.reduced_motion else 1.0)
 		look.set_shader_parameter("pale", FlashGuard.spike(0.45, 1.0))
+	next.sprayed = false
 	_show(next)
-	WorldFx.fire("water_burst", at)
 
 
 # Two rings of eight, see water_burst_ground.gdshaderinc.
@@ -111,6 +112,10 @@ func standing() -> int:
 func _process(delta: float) -> void:
 	for each in _bursts:
 		if each.visible:
+			# Its drops and its sound come one picture later, so no single frame pays for all of it.
+			if not each.sprayed and each.age > FIRST_S:
+				each.sprayed = true
+				WorldFx.fire("water_burst", each.global_position)
 			each.age += delta
 			_show(each)
 

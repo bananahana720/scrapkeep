@@ -28,9 +28,10 @@ const float STANDS_S = 0.22;
 const float GRAVITY = 22.0;
 const float JET_MPS = 16.0;
 // Water full of red mud: dark and wet in its depth, tan where air is beaten into it.
-const vec3 MUD_DEEP = vec3(0.080, 0.043, 0.022);
-const vec3 MUD_LIT = vec3(0.240, 0.140, 0.078);
-const vec3 MUD_FOAM = vec3(0.480, 0.330, 0.215);
+// Both are far from the dry sand it stands on, or it would look like something that grows there.
+const vec3 MUD_DEEP = vec3(0.042, 0.022, 0.012);
+const vec3 MUD_LIT = vec3(0.125, 0.070, 0.038);
+const vec3 MUD_FOAM = vec3(0.600, 0.490, 0.375);
 
 varying vec3 side;
 varying float along_m;
@@ -66,7 +67,7 @@ void fragment() {
 	bool column = part == 0;
 	float clock = age * runs;
 	// Foam in long soft strings that fly with the water.
-	vec2 at = vec2((along_m - clock * JET_MPS) / 7.0 + luck, UV.x * 3.0);
+	vec2 at = vec2((along_m - clock * JET_MPS) / 9.0 + luck, UV.x * 2.0);
 	if (!column) {
 		// Laid out flat, so the skirt tears into rags and not into spokes.
 		at = vec2(cos(UV.x * TAU), sin(UV.x * TAU)) * (along_m - clock * 5.0) / 4.0 + luck;
@@ -85,15 +86,15 @@ void fragment() {
 	// Its rim is all shreds, never the straight edge of the mesh.
 	holds -= smoothstep(0.70, 0.98, UV.y) * 0.75;
 	float sheet = water_white(web, clamp(holds, 0.0, 1.0), 0.42);
-	float white = water_white(web, mix(0.16, 0.46, thin), 0.7) * pale;
+	float white = water_white(web, mix(0.10, 0.50, thin), 0.62) * pale;
 
 	NORMAL = normalize(NORMAL + (side * fold.y + VIEW_MATRIX[1].xyz * fold.x) * 0.5);
 	vec3 mud = mix(MUD_DEEP, MUD_LIT, clamp(0.30 + 0.25 * web + 0.55 * thin, 0.0, 1.0));
 	ALBEDO = mix(mud, MUD_FOAM, white);
 	// Thrown water lets the light in.
-	BACKLIGHT = ALBEDO * 0.45;
+	BACKLIGHT = ALBEDO * 0.25;
 	// It is broken up too finely to mirror a whole blue sky, which would turn the brown grey.
-	ROUGHNESS = mix(0.34, 0.9, white);
-	SPECULAR = column ? 0.22 : 0.08;
+	ROUGHNESS = mix(0.26, 0.9, white);
+	SPECULAR = mix(column ? 0.45 : 0.20, 0.05, white);
 	ALPHA = sheet * mix(0.72, 0.96, round_off) * chase_coverage(VERTEX, VIEW_MATRIX) * water_near(VERTEX);
 }

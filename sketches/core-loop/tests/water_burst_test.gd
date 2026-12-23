@@ -58,8 +58,11 @@ func _run() -> void:
 	var ready_water := WaterBurst.new()
 	stage.add_child(ready_water)
 	var before := stage.find_children("*", "", true, false).size()
+	ready_water.set_process(false)
 	for i in 3:
 		ready_water.burst(Vector3(i, 0, 0))
+	ready_water._process(0.01)
+	ready_water._process(0.01)
 	t.eq("(h) a burst in a fight builds nothing", stage.find_children("*", "", true, false).size(), before)
 	t.check("(h) and throws its drops", stage.find_children("WorldFx_spill_burst_*", "GPUParticles3D", true, false).any(func(p): return p.emitting))
 	stage.free()
