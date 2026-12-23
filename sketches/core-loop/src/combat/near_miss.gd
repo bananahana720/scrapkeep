@@ -7,6 +7,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 # How fast a body is taken to come down its lane until its run has been seen.
 const BODY_MPS := 24.0
+# The least speed a ball is taken to leave at, so it is never thought to come out too late.
+const LEAVES_MPS := 12.0
 
 
 class Watch:
@@ -155,23 +157,27 @@ func step(delta: float) -> void:
 
 func _advise(w: Watch, d: Dictionary, at: Vector3) -> Dictionary:
 	var rolling: Vector3 = velocity.call() if velocity.is_valid() else Vector3.ZERO
-	return w.way.pick(d, at, rolling, _seconds_left(w, at, d), _clock, _is_open.bind(w.node, at)).duplicate()
+	var left := _seconds_left(w, at, d)
+	return w.way.pick(d, at, rolling, left, _clock, _is_open.bind(w.node, at, maxf(rolling.length(), LEAVES_MPS), left)).duplicate()
 
 
-# The way ends on ground the ball can roll to, outside every other warning.
-func _is_open(spot: Vector3, own: Node, at: Vector3) -> bool:
+# The way ends on ground the ball can roll to, outside every warning that is still there when it comes.
+func _is_open(spot: Vector3, own: Node, at: Vector3, pace: float, left: float) -> bool:
+	var arrives := minf(Vector2(spot.x - at.x, spot.z - at.z).length() / pace, left)
 	if floor_to.is_valid():
 		var floor_y: float = floor_to.call(at, spot)
 		if floor_y == INF:
 			return false
 		spot.y = floor_y + Tuning.RADIUS
 	for node in get_tree().get_nodes_in_group(Threat.GROUP):
-		if node != own and is_instance_valid(node) and node.has_method("contains") and node.has_method("descriptor") and _threatens(node, spot):
+		if node != own and is_instance_valid(node) and node.has_method("contains") and node.has_method("descriptor") and _threatens(node, spot, arrives):
 			return false
 	return true
 
 
-static func _threatens(node: Node, spot: Vector3) -> bool:
+static func _threatens(node: Node, spot: Vector3, arrives: float) -> bool:
+	if node.has_method("seconds_until_over") and node.seconds_until_over() < arrives:
+		return false
 	if not node.contains(spot):
 		return node.get("type") == Threat.Type.WAVE and _ahead_of_front(node, spot)
 	var d: Dictionary = node.descriptor()

@@ -149,6 +149,8 @@ func _ground() -> void:
 	second.commit_annulus("slam", Threat.Type.INSTANT, Vector3(HALF + 3.0, 0.0, -20.0), Vector2(0.0, 4.0), 4.0, WARN, 1.0)
 	root.add_child(second)
 	_t.eq("another warning past the nearer side: the other side", await _side_at(1.0), "left")
+	second.age = WARN + 0.95
+	_t.eq("a warning that is over before the ball gets there closes nothing", await _side_at(1.0), "right")
 	second.free()
 	floor_box.free()
 

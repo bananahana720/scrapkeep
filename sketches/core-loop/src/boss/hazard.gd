@@ -235,6 +235,10 @@ func seconds_until_live() -> float:
 	return maxf(0.0, warn_seconds - age)
 
 
+func seconds_until_over() -> float:
+	return maxf(0.0, warn_seconds + live_seconds - age)
+
+
 func warn_fraction() -> float:
 	return clampf(age / warn_seconds, 0.0, 1.0)
 
