@@ -1,6 +1,7 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
@@ -88,10 +89,36 @@ func _all_vc_enabled(root_node: Node) -> bool:
 		for s in am.get_surface_count():
 			if (am.surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) != 0:
 				saw_vc = true
-				var mat := mi.get_active_material(s) as StandardMaterial3D
-				if mat == null or not mat.vertex_color_use_as_albedo:
+				if not _shows_vertex_colour(mi.get_active_material(s)):
 					return false
 	return saw_vc
+
+
+# The see-through paint of props near the ball carries the same switch. Any other material does not show the colours.
+func _shows_vertex_colour(mat: Material) -> bool:
+	if mat is StandardMaterial3D:
+		return mat.vertex_color_use_as_albedo
+	return mat is ShaderMaterial and mat.shader == ClearViewProps.PAINT and mat.get_shader_parameter("vertex_paint") == true
+
+
+# The same model with one coloured surface in a paint that hides its colours: the check has to see each of them.
+func _finds_hidden_colour(root_node: Node) -> bool:
+	for mi: MeshInstance3D in root_node.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count() if mi.mesh is ArrayMesh else 0:
+			if ((mi.mesh as ArrayMesh).surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) == 0:
+				continue
+			var kept := mi.get_surface_override_material(s)
+			var over := mi.material_override
+			mi.material_override = null
+			var found := true
+			var see_through := ClearViewProps.material(StandardMaterial3D.new())
+			for hiding: Material in [see_through, StandardMaterial3D.new(), ShaderMaterial.new()]:
+				mi.set_surface_override_material(s, hiding)
+				found = found and not _all_vc_enabled(root_node)
+			mi.set_surface_override_material(s, kept)
+			mi.material_override = over
+			return found
+	return false
 
 
 func _run() -> void:
@@ -260,6 +287,8 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 		mast_from != null and mast_to != null and arrival_fitting != null)
 	_t.check("zip_shackle_ring GLB loads with vertex_color_use_as_albedo on color surfaces",
 		shackle_ring != null and _all_vc_enabled(shackle_ring) and _all_vc_enabled(mast_from))
+	_t.check("planted: a ring or a mast whose paint hides its vertex colours is found",
+		shackle_ring != null and _finds_hidden_colour(shackle_ring) and _finds_hidden_colour(mast_from))
 	_t.check("launcher has ground-conformed mouth & landing marks",
 		mouth_mark != null and landing != null)
 	var bad_prims: Array = arc.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool:
