@@ -24,6 +24,8 @@ const DECKS := {
 const MOST_HIGH_DRAWS := 110
 # The lowest the calm cloud lies under a park (far_cloud.gdshaderinc).
 const CALM_FLOOR := -55.0
+# A ball that falls off a deck is back up from here at the latest.
+const CAUGHT_Y := -6.0
 const LAYERS := {"shape": 4, "clear": 1}
 
 var t := T.new("far_land_test")
@@ -123,6 +125,7 @@ func _park(park: String) -> void:
 		_looking_round(park, land, views)
 	t.eq(park + " far land throws no shadow into the park", shadows, 0)
 	t.check(park + " far land has nothing to bump into", land.find_children("*", "CollisionObject3D", true, false).is_empty())
+	_inside(park, land, row)
 	_taken_apart(park, land, views)
 	stage.free()
 
@@ -245,6 +248,19 @@ func _signs(park: String, land: Node3D) -> void:
 
 
 # A park the ball has left is freed piece by piece over many frames, and its land is still in the tree meanwhile.
+# The haze a lens sees once it is in the cloud. It lies over the whole picture, so above the cloud it must be off.
+func _inside(park: String, land: Node3D, row: Dictionary) -> void:
+	var haze := land.get_node_or_null("CloudInside") as MeshInstance3D
+	t.eq(park + " has a haze inside its cloud, or neither", haze != null, row.has("sea"))
+	if haze == null:
+		return
+	land.show_inside(Vector3(0.0, CAUGHT_Y, 0.0))
+	t.check(park + " haze is off wherever a ball gets", not haze.visible)
+	land.show_inside(Vector3(0.0, row.sea - 40.0, 0.0))
+	t.check(park + " haze is on for a lens in the cloud", haze.visible)
+	land.show_inside(Vector3(0.0, CAUGHT_Y, 0.0))
+
+
 func _taken_apart(park: String, land: Node3D, views: Array) -> void:
 	var slices := views.filter(func(view: MeshInstance3D) -> bool:
 		return view.material_override is ShaderMaterial and view.material_override.get_shader_parameter("half_m") != null)
