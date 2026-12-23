@@ -103,6 +103,9 @@ func _loud_stays_loud() -> void:
 				level[[strength, id]] = float(rows[0][5])
 	var plain: float = SfxBank.trim_db("core_slam") + audio.PRIORITY_DB[Rows.priority("slammed")]
 	_check("the hardest slam stands 4 dB above its row", absf(level.get([1.0, "core_slam"], 0.0) - plain - 4.0) < 0.01, "%s over %.1f" % [level, plain])
+	for sounding: bool in [true, false]:
+		_check("the armour's answer steps back for the slam, already sounding %s" % sounding, audio.room_offset_of("armor_gives", sounding) == -4.0 and audio.room_offset_of("armor_holds", sounding) == -4.0)
+	_check("nothing else steps back for a slam", audio.room_offset_of("hit_thwack") == 0.0 and audio.room_offset_of("threat_hum") == 0.0)
 	audio.reset_room_for_tests()
 	_check("a harder slam is louder in each of its sounds", ["core_slam", "womp", "smash_crack"].all(func(id): return level.get([1.0, id], -99.0) > level.get([0.8, id], 99.0)), str(level))
 

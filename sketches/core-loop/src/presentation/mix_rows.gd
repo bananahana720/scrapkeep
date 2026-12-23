@@ -44,6 +44,7 @@ const DROP_ROOM_LEAD_S := 0.1
 const MAKE_ROOM := {
 	"hurt": {"db": -10.0, "hold_s": 0.35},
 	"near_whoosh": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
+	"core_slam": {"db": -4.0, "hold_s": 0.15, "only": ["armor_holds", "armor_gives"], "late": true},
 	"threat_window": {"db": -6.0, "hold_s": 0.38},
 	"boss_telegraph": {"db": -7.5, "hold_s": 0.45},
 	"ratchet_cue": {"db": -6.0, "hold_s": 0.38},
@@ -68,11 +69,12 @@ const MAKE_ROOM := {
 }
 
 
+# `only` names who steps back. One that starts during the hold keeps its level, unless the row says `late`.
 static func room_db(room_for: String, sound: String, warning: bool, sounding := true) -> float:
 	if sound == room_for or not MAKE_ROOM.has(room_for):
 		return 0.0
 	if MAKE_ROOM[room_for].has("only"):
-		return float(MAKE_ROOM[room_for]["db"]) if sounding and sound in MAKE_ROOM[room_for]["only"] else 0.0
+		return float(MAKE_ROOM[room_for]["db"]) if (sounding or MAKE_ROOM[room_for].get("late", false)) and sound in MAKE_ROOM[room_for]["only"] else 0.0
 	if warning:
 		return 0.0
 	return float(MAKE_ROOM[room_for]["db"])
@@ -100,7 +102,7 @@ const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwa
 	"rail_rise": 1, "rail_sink": 1}
 const MIN_GAP_MS := {"weapon_zap": 120, "scrap_tick": 115, "cog_tick": 135, "enemy_arrive": 200, "hit_thwack": 75, "land_thud": 80, "kill_pop": 45,
 	"synergy_hit": 380, "breach_crack": 160, "shell_spring": 220, "rebound_spring_snap": 220, "boss_weak_hit": 140,
-	"hurt": 90, "armor_deflect": 150, "hop": 40, "womp": 45, "warden_wrong_way": 150, "mind_sable": 600, "mind_rivet": 600, "mind_kest": 600, "mind_tarn": 600, "mind_tally": 600, "mind_cannon": 600, "mind_patch": 600,
+	"hurt": 90, "armor_deflect": 150, "hop": 40, "womp": 45, "warden_wrong_way": 150, "armor_holds": 150, "armor_gives": 150, "mind_sable": 600, "mind_rivet": 600, "mind_kest": 600, "mind_tarn": 600, "mind_tally": 600, "mind_cannon": 600, "mind_patch": 600,
 	"grapple_clink": 60, "ride_cable_clink": 60, "ride_rolling_metal": 250, "ride_hop_lift": 60, "ride_ledge_scuff": 60, "line_bite": 60, "slam_boom": 60, "core_slam": 60,
 	"grown_sub": 60, "grown_crack": 60, "grown_tail": 120, "grown_rattle": 120,
 	"achievement_chime": 400, "rescue_fanfare": 400, "clank": 140, "bat_return_clang": 70, "rarity_tick": 45,

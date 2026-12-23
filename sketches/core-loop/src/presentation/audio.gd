@@ -5818,7 +5818,18 @@ func _on_dismounted(velocity: Vector3) -> void:
 	play("dismounted", 0.0, Harmony.ratio(clampf(velocity.length() / 5.0, 0.0, 7.0)))
 
 
+# Dull: the armour does not give. A bright crack: it gives way.
+const ARMOUR_ANSWERS := {"resisted": "armor_holds", "weak": "armor_gives"}
+
+
+func _answer_armour(enemy: Node3D) -> void:
+	var answer: String = ARMOUR_ANSWERS.get(String(enemy.get_meta("armour_read", "")), "") if is_instance_valid(enemy) else ""
+	if answer != "":
+		play_at("enemy_struck", enemy.global_position, 0.0, 1.0, "SFX", answer)
+
+
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
+	_answer_armour(enemy)
 	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
 			var syn_step := Harmony.pentatonic_step(_pitch_rng.randi() % 4) - 12.0
