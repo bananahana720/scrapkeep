@@ -9,6 +9,8 @@ const TIMBER_TIME := 1.2
 const TIMBER_SCRAP := 12
 # How many timbers have paid, in the list of what the park has given.
 const TIMBER_PAID := "warden_timber"
+# Blows in quick succession get one answer.
+const SHRUG := 0.9
 # The yard before the gates, and how low a ball has to be to have rolled into it.
 const YARD_WIDE := 48.0
 const YARD_LOW := 4.0
@@ -22,6 +24,8 @@ const CLEAR_SECONDS := 4.0
 class GatePosture extends "res://src/combat/boss_posture.gd":
 	var mounted_warden: WeakRef
 	var contact := false
+	# A blow landed that the machine does not feel.
+	var bounced := false
 
 	func judge(hit: Dictionary) -> Dictionary:
 		var result := super.judge(hit)
@@ -39,6 +43,8 @@ class GatePosture extends "res://src/combat/boss_posture.gd":
 			chunks -= 1
 			shatter_frame = frame
 			contact = false
+		else:
+			bounced = true
 
 
 var count := Count.new()
@@ -51,6 +57,8 @@ var _struck := false
 var _entry_speed := 0.0
 var _recoil := 0.0
 var _reach := 0.0
+var _shrugged := SHRUG
+var _touching := false
 var _returning := false
 var _clock := 0.0
 var _view
@@ -160,6 +168,7 @@ func step(w, delta: float) -> void:
 		count.rest()
 	if asleep and w.hp > 0.0 and ball.distance_to(w.family_point_at()) <= CORE_RADIUS + Tuning.RADIUS:
 		w.fleet.combat.strike(w, "ram", v.length() * player.heft(), w.family_point())
+	_answer(w, delta, ball)
 	if asleep or w.hp <= 0.0:
 		if _view != null:
 			_view.pose(w, self)
@@ -256,6 +265,23 @@ func _pay_timber(ctx, at: Vector3) -> void:
 		return
 	ctx.given.take(TIMBER_PAID, _broken_timbers)
 	ctx.run.add_scrap(TIMBER_SCRAP, at)
+
+
+# The drum shrugs off a blow or a touch that the water did not carry.
+func _answer(w, delta: float, ball: Vector3) -> void:
+	_shrugged += delta
+	var posture: GatePosture = w.posture_model()
+	var touching: bool = not riding and ball.distance_to(w.family_point_at()) <= CORE_RADIUS + Tuning.RADIUS
+	var asked := posture.bounced or (touching and not _touching)
+	posture.bounced = false
+	_touching = touching
+	# While it still swings from a blow that did count, nothing else is answered.
+	if not asked or w.hp <= 0.0 or _recoil > 0.0 or _shrugged < SHRUG:
+		return
+	_shrugged = 0.0
+	if _view != null:
+		_view.shrug()
+	_log(w, "shrug")
 
 
 func in_backwash() -> bool:

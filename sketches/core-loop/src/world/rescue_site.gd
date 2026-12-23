@@ -108,13 +108,14 @@ class Cage extends "res://src/world/device.gd":
 		if spec.has("hang"):
 			_hang_out(ring_node)
 
-	# The cage hangs from a gallows, out over the edge its ring stands at. Freed or fallen, it ends up on the ring.
+	# The cage hangs from a gallows, out over the edge its ring stands at. Freed or fallen, it ends up on the ring. Its seal
+	# stands on the deck beside the gallows.
 	func _hang_out(ring_node: Node) -> void:
 		_hang = Vector3(float(spec["hang"][0]), float(spec["hang"][1]), float(spec["hang"][2]))
 		_sling = Node3D.new()
 		_sling.name = "Sling"
 		for child in get_children():
-			if child != ring_node and child != _prompt_anchor:
+			if child not in [ring_node, _prompt_anchor, _seal]:
 				remove_child(child)
 				_sling.add_child(child)
 		add_child(_sling)
@@ -127,6 +128,8 @@ class Cage extends "res://src/world/device.gd":
 			_add_part(self, PropMeshes.bevel_prop_box(Vector3(0.7, top + 1.0, 0.7)), out * 0.3 + side * s + Vector3.UP * (top - 1.0) * 0.5, wood)
 			var arm := _add_part(self, PropMeshes.bevel_prop_box(Vector3(0.55, 0.7, out.length() * 1.25)), out * 0.55 + side * s * 0.6 + Vector3.UP * top, wood)
 			arm.rotation.y = yaw + s * -0.12
+		if _seal != null:
+			_seal.position += out * 0.3 + side * 1.6
 		var beam := _add_part(self, PropMeshes.bevel_prop_box(Vector3(GALLOWS_WIDE_M * 1.6, 0.6, 0.6)), out + Vector3.UP * (top + 0.4), wood)
 		beam.rotation.y = yaw
 		if not spent:
