@@ -499,6 +499,9 @@ func _raise(delta: float) -> void:
 
 func _road_is_clear() -> bool:
 	var p: Vector3 = _pilot.shown_position()
+	# Nor does the rock close round a ball that is flying where it stands.
+	if (p - tip_point()).slide(Vector3.UP).length() < (p.y - tip_point().y) * 0.45 + 4.0:
+		return false
 	var from := rest.origin.z + _crest - ROAD_RUN_M - 2.0
 	return absf(p.x - rest.origin.x) >= ASIDE_M + HEAP_REACH.y + 2.0 or p.z <= from or p.z >= rest.origin.z + GATES_AT + 2.0
 
