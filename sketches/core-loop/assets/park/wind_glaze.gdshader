@@ -1,88 +1,104 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-// World 3 Highdraft (`wind`) speed strip: doped sailcloth canvas runner pegged with rope.
-// UV.x = 0 (inner edge) .. 1 (outer edge)
-// UV.y = distance along strip in metres (symmetric patterns only — boost works both ways!)
-// UV2.x = distance in metres to nearest strip edge (for soft ground fade)
-// UV2.y = half-length of strip in metres
+// World 3's speed cloth: weathered sailcloth sewn from lengths that run the way it pushes, tarred marks for "faster",
+// roped and pegged along its edge. Everything is measured in metres, so a strip may be 8 or 80 m wide.
+// UV.y  = metres along the strip. The push works both ways, so every mark reads the same from both ends.
+// UV2.x = metres to the nearest edge.
+// UV2.y = metres across, from the middle line.
+uniform sampler2D weave : source_color, repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
 
-float _hash2(vec2 p) {
+const float LENGTH_M = 4.0;
+// It lies under the runners of highdraft_cloth.gd, which share its lift over the ground.
+const float UNDER_M = 0.05;
+const vec3 CANVAS = vec3(0.60, 0.525, 0.415);
+const vec3 OCHRE = vec3(0.60, 0.31, 0.085);
+const vec3 TAR = vec3(0.105, 0.068, 0.042);
+const vec3 THREAD = vec3(0.17, 0.115, 0.07);
+const vec3 ROPE = vec3(0.36, 0.27, 0.16);
+
+float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
-float _noise(vec2 p) {
+float soft(vec2 p) {
 	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(
-		mix(_hash2(i), _hash2(i + vec2(1.0, 0.0)), f.x),
-		mix(_hash2(i + vec2(0.0, 1.0)), _hash2(i + vec2(1.0, 1.0)), f.x),
-		f.y
-	);
+	vec2 f = smoothstep(0.0, 1.0, p - i);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// A line of the given half width, faded where it gets thinner than a pixel.
+float line(float d, float half_w, float px) {
+	return (1.0 - smoothstep(half_w, half_w + px, abs(d))) * clamp(half_w * 2.0 / px, 0.0, 1.0);
 }
 
 void vertex() {
-	// Gentle slow wind ripple running along the canvas runner (pinned flat at edges!)
-	float edge_pin = smoothstep(0.0, 0.45, UV2.x);
-	float ripple = sin(UV.y * 0.85 + TIME * 2.4) * 0.045 * edge_pin;
-	VERTEX.y += ripple;
+	VERTEX.y -= UNDER_M;
 }
 
 void fragment() {
-	float across = clamp(UV.x, 0.0, 1.0);
-	float along = UV.y;
-	float edge_m = UV2.x;
+	vec2 at = vec2(UV2.y, UV.y);
+	vec2 px = max(fwidth(at), vec2(0.0001));
+	float edge = UV2.x;
+	// One length lies on the middle line.
+	float strip = floor(at.x / LENGTH_M + 0.5);
+	float in_strip = at.x - strip * LENGTH_M;
+	float to_seam = LENGTH_M * 0.5 - abs(in_strip);
 
-	float fade = smoothstep(0.02, 0.28, edge_m);
-	if (fade < 0.02) {
-		discard;
+	vec3 cloth = CANVAS * mix(0.80, 1.10, hash(vec2(strip, 9.0)));
+	cloth = mix(cloth, OCHRE, step(0.70, hash(vec2(strip, 3.0))) * 0.55);
+	// Mended places, sewn on.
+	vec2 cell = vec2(strip, floor(at.y / 7.0));
+	vec2 size = vec2(mix(0.7, 1.4, hash(cell + 4.0)), mix(0.9, 2.2, hash(cell + 7.0)));
+	vec2 inside = size - abs(vec2(in_strip, at.y - (cell.y + 0.5) * 7.0) - vec2(0.5, 1.6) * (hash(cell + 11.0) - 0.5));
+	float hem = min(inside.x, inside.y);
+	float patched = step(0.80, hash(cell + 1.0)) * smoothstep(0.0, max(px.x, px.y), hem);
+	cloth = mix(cloth, CANVAS * (hash(cell + 2.0) < 0.5 ? vec3(1.16, 1.12, 1.04) : vec3(0.92, 0.72, 0.48)), patched);
+	cloth = mix(cloth, THREAD, 0.75 * patched * line(hem - 0.12, 0.03, max(px.x, px.y)));
+
+	float grime = soft(at * 0.11) * 0.6 + soft(at * 0.43) * 0.4;
+	cloth *= mix(0.80, 1.10, grime);
+	float near = 1.0 - smoothstep(0.25, 1.2, max(px.x, px.y));
+	cloth *= mix(vec3(1.0), texture(weave, at.yx * 0.25 + strip * 0.37).rgb * 1.22, 0.7 * near);
+	// Balls have rolled it smooth along its length.
+	cloth *= 1.0 - 0.16 * smoothstep(0.55, 0.9, soft(vec2(at.x * 1.3, at.y * 0.06)));
+
+	// Two arrows back to back on every third length: faster, whichever way.
+	if (abs(mod(strip + 1.0, 3.0) - 1.0) < 0.5) {
+		float along = abs(mod(at.y, 9.0) - 4.5);
+		float arrow = line((along - 2.1 + abs(in_strip)) * 0.7071, 0.24, max(px.x, px.y));
+		arrow *= step(0.55, along) * smoothstep(0.0, px.x, 1.5 - abs(in_strip));
+		cloth = mix(cloth, TAR, arrow * mix(0.72, 0.94, grime));
 	}
 
-	// Fine woven sailcloth warp & weft texture
-	float warp = 0.5 + 0.5 * sin(across * 160.0);
-	float weft = 0.5 + 0.5 * sin(along * 46.0);
-	float weave = (warp * 0.5 + weft * 0.5) * 0.06;
-	float cloth_var = _noise(vec2(across * 4.0, along * 0.35));
+	// The seams: a folded edge that throws a little shade, and a row of thread on both sides.
+	cloth *= 1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.55, to_seam));
+	cloth = mix(cloth, cloth * 0.42, line(to_seam, 0.07, px.x));
+	cloth = mix(cloth, THREAD, 0.7 * line(to_seam - 0.22, 0.03, px.x));
 
-	// Lengthwise stitched seams dividing the runner into 3 sail panels
-	float seam_d = min(abs(across - 0.333), abs(across - 0.667));
-	float seam = 1.0 - smoothstep(0.008, 0.022, seam_d);
-	float stitch = step(0.45, fract(along * 3.0)) * seam;
+	// The edge is turned over a rope and pegged down.
+	cloth *= mix(0.62, 1.0, smoothstep(0.55, 0.55 + px.x, edge));
+	float rope = line(edge - 0.16, 0.14, px.x);
+	cloth = mix(cloth, ROPE * (0.72 + 0.5 * abs(sin(at.y * 9.0 + edge * 14.0))), rope);
+	vec2 peg = vec2(edge - 0.8, mod(at.y + 2.0, 4.0) - 2.0);
+	cloth = mix(cloth, TAR, (1.0 - smoothstep(0.17, 0.17 + max(px.x, px.y), length(peg))));
 
-	// Rope edging running down BOTH edges (UV.x near 0.04 and 0.96) with braided twist
-	float rope_d = min(abs(across - 0.045), abs(across - 0.955));
-	float rope = 1.0 - smoothstep(0.018, 0.042, rope_d);
-	float twist = 0.5 + 0.5 * sin(along * 18.0 + across * 32.0);
+	// It sags between its seams, creases aslant where it is pulled, and gathers at every peg.
+	vec2 fold_at = vec2(at.x * 0.9 + at.y * 0.32, at.y * 0.20 - at.x * 0.10);
+	float crease = soft(fold_at) - soft(fold_at + vec2(0.35, 0.0)) + 0.6 * (soft(fold_at * 2.3) - soft(fold_at * 2.3 + vec2(0.3, 0.0)));
+	float gather = sin(at.y * 6.0) * exp(-edge * 0.8) * exp(-peg.y * peg.y * 0.6);
+	vec2 slope = vec2(0.20 * sin(6.28318 * in_strip / LENGTH_M) + crease * 0.28 * near, gather * 0.25 * near);
+	cloth *= 1.0 - 0.22 * crease * near;
+	vec3 to_x = dFdx(VERTEX);
+	vec3 to_y = dFdy(VERTEX);
+	vec2 at_x = dFdx(at);
+	vec2 at_y = dFdy(at);
+	float turn = sign(at_x.x * at_y.y - at_x.y * at_y.x);
+	vec3 across = normalize(to_x * at_y.y - to_y * at_x.y) * turn;
+	vec3 along = normalize(to_y * at_x.x - to_x * at_y.x) * turn;
+	NORMAL = normalize(NORMAL + across * slope.x + along * slope.y);
 
-	// Pegged grommet tie-downs every 4.0 m along BOTH edges (symmetric!)
-	float peg_y = abs(fract(along / 4.0 + 0.5) - 0.5) * 4.0;
-	float peg_x = min(abs(across - 0.065), abs(across - 0.935));
-	float peg = 1.0 - smoothstep(0.18, 0.32, length(vec2(peg_x * 6.5, peg_y)));
-
-	// Subtle slow wind sheen wave passing along the cloth
-	float wave = 0.5 + 0.5 * sin(along * 0.85 + TIME * 2.4);
-
-	// Symmetric bidirectional sail-stripe chevron (mirrored along both sides of centerline!)
-	float chev_u = abs(fract(along / 5.5 + 0.5) - 0.5);
-	float chev = (1.0 - smoothstep(0.05, 0.14, abs(chev_u - abs(across - 0.5) * 0.42))) * (1.0 - smoothstep(0.24, 0.38, abs(across - 0.5)));
-
-	// Weathered unbleached doped sailcloth tuned for full golden sun (never blows out to white!)
-	vec3 canvas = vec3(0.46, 0.41, 0.33) * (0.90 + 0.16 * cloth_var + weave);
-	canvas *= (0.92 + 0.12 * wave);
-	vec3 stripe_col = vec3(0.17, 0.12, 0.07);
-	vec3 seam_col = vec3(0.24, 0.20, 0.15);
-	vec3 rope_col = vec3(0.36, 0.27, 0.16) * (0.76 + 0.38 * twist);
-	vec3 peg_col = vec3(0.11, 0.10, 0.10);
-
-	vec3 col = mix(canvas, stripe_col, chev * 0.90);
-	col = mix(col, seam_col, seam * 0.72);
-	col = mix(col, vec3(0.62, 0.56, 0.46), stitch * 0.45);
-	col = mix(col, rope_col, rope);
-	col = mix(col, peg_col, peg);
-
-	ALBEDO = col;
-	ROUGHNESS = clamp(mix(0.78, 0.94, rope) - wave * 0.08, 0.62, 0.98);
-	SPECULAR = 0.22;
-	ALPHA = fade;
+	ALBEDO = cloth;
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.16;
 }

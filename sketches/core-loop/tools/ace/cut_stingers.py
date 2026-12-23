@@ -206,8 +206,10 @@ def cut_stage(zone, pack, park, packs_dir, out_dir):
     if zone.split("-")[0] == highdraft_stingers.WORLD:
         skip = set(highdraft_stingers.DESIGNED) | set(highdraft_stingers.UNCUT)
         drops, risers = drops - skip, risers - skip
+    import highdraft_events
     import spillway_stingers
-    designed = set(spillway_stingers.BY_ZONE.get(zone.replace("-", "_"), ()))
+    key = zone.replace("-", "_")
+    designed = set(spillway_stingers.BY_ZONE.get(key, ())) | set(highdraft_events.BY_ZONE.get(key, ()))
     drops, risers = drops - designed, risers - designed
     pack_dir = packs_dir / pack
     manifest = json.loads((pack_dir / "manifest.json").read_text())
@@ -275,6 +277,9 @@ def main():
         summary[zone.replace("-", "_")] = cut_stage(zone, pack, park, args.packs, args.out)
     import highdraft_stingers
     for zone, rows in highdraft_stingers.design(args.out).items():
+        summary[zone]["cues"].update(rows)
+    import highdraft_events
+    for zone, rows in highdraft_events.design(args.out).items():
         summary[zone]["cues"].update(rows)
     import spillway_stingers
     for zone, rows in spillway_stingers.design(args.out).items():

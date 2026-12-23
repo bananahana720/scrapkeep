@@ -5,6 +5,7 @@ const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const T := preload("res://tests/support/t.gd")
+const Harmony := preload("res://src/presentation/harmony.gd")
 
 # Each park stage plays stingers cut from its own ACE pack (tools/ace/cut_stingers.py). The
 # synth row is the fallback when a stage has no file for a cue.
@@ -51,6 +52,7 @@ func _initialize() -> void:
 	_unfinished_warm_checks()
 	_late_cell_checks()
 	_riser_warm_checks()
+	_row_level_checks()
 	quit(_t.verdict())
 
 
@@ -221,3 +223,22 @@ func _riser_warm_checks() -> void:
 	_t.check("the warm is listed for teardown", MusicEngine._stinger_tasks.size() == 1)
 	MusicEngine.settle_stingers()
 	_t.check("the warm decodes it into the bank", SfxBank._cache_has(SfxBank._samples, id) and SfxBank.samples(id).size() > 4000)
+
+
+# A row's stinger_db raises its recorded file over the trim; the synth notes leading into it stay at the trim.
+func _row_level_checks() -> void:
+	var options := {"stage": "3-1", "theme": 2, "ancient": "mind", "motif": "sable"}
+	for cue: String in ["riser_cargo_winch", "drop_cargo_crash"]:
+		var row := MusicRows.cue(cue, options)
+		var e = MusicEngine.new()
+		e.band_muted = true
+		var lead := roundi(10.0 * Harmony.RATE) if row.rise else 0
+		e.park_cue(cue, lead, 0, options, 0.0, "ev")
+		while e.clock <= lead:
+			e.render(4096)
+		var trim := SfxBank.trim_db(row.trim_sound)
+		var up := {"riser_cargo_winch": 3.0, "drop_cargo_crash": 2.0}[cue] as float
+		var files: Array = e.park_cue_log.filter(func(entry): return entry.cell == 0 and entry.voice == row.voice and absf(entry.db - trim - up) < 0.01)
+		var plain: Array = e.park_cue_log.filter(func(entry): return absf(entry.db - trim) < 0.01)
+		_t.eq("%s: its file plays %.0f dB over the trim" % [cue, up], files.size(), 1)
+		_t.eq("%s: every synth note stays at the trim" % cue, plain.size(), e.park_cue_log.size() - 1)

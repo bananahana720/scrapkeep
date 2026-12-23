@@ -17,6 +17,8 @@ uniform vec2 mesh_high = vec2(64.0, 47.0);
 uniform vec2 mesh_far = vec2(150.0, 80.0);
 // Metres from the lens where the heavy ropes begin to go and are gone.
 uniform vec2 ropes_far = vec2(170.0, 290.0);
+// Metres from the lens where a rope is gone and where it is whole. A thrown ball takes the camera through the net.
+uniform vec2 lens_near = vec2(1.5, 5.0);
 // World X/Z, how far the net is pushed down there, and how wide the dent is.
 uniform vec4 dent = vec4(0.0, 0.0, 0.0, 46.0);
 // A net that hangs on a hinge takes its ropes along when it turns. One that lies still counts them in the world.
@@ -142,5 +144,5 @@ void fragment() {
 	ALBEDO = mix(cloth.rgb, flash.rgb, pull * 0.45);
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.1;
-	ALPHA = clamp(cloth.a, 0.0, 1.0);
+	ALPHA = clamp(cloth.a, 0.0, 1.0) * smoothstep(lens_near.x, lens_near.y, metres);
 }

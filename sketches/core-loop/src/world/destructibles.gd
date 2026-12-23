@@ -795,6 +795,18 @@ func nearest_at_work(from: Vector3, reach_m: float) -> Vector3:
 	return best
 
 
+# The arms of all machines at work whose middle lies between those distances from there.
+func arms_at_work(from: Vector3, near_m: float, far_m: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for p in _moving:
+		var gap := p.centre.distance_to(from)
+		if gap >= near_m and gap <= far_m:
+			for s in p.strokes:
+				if s.move == WorkStrokes.Move.SWAY:
+					out.append(WorkStrokes.blade_of(s))
+	return out
+
+
 func parts_at_work(id: String) -> Array:
 	return (_pieces[id] as Piece).strokes.map(func(s: WorkStrokes.Stroke) -> Node3D: return s.node) if _pieces.has(id) else []
 

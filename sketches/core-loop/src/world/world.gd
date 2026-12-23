@@ -628,6 +628,9 @@ func _settle_landmark() -> void:
 	for rig in rows.landmark.get_children() if is_instance_valid(rows.landmark) else []:
 		if rig.has_method("bring_to"):
 			rig.bring_to(rig.LANDED, terrain, ctx.player)
+	var field = strike_field()
+	if field != null:
+		field.stand_won(rows)
 
 
 # Arena entry tears down the stage before the boss can read the meters.
@@ -1385,6 +1388,8 @@ func _physics_process(delta: float) -> void:
 	if contraptions.has(ctx.flow.stage()) and contraptions[ctx.flow.stage()].live:
 		var steering: bool = player.intent.move.length() > 0.1 or player.intent.jump_pressed
 		_on_cinder = false
+		if player.state.grounded:
+			contraptions[ctx.flow.stage()].rest_air()
 		for fact in contraptions[ctx.flow.stage()].step(delta, ball, velocity, player.kit, ride != null or launch.flying(), steering, player.held_heading()):
 			_contraption_fact(fact)
 		_step_cinder(delta, ball)
@@ -1438,6 +1443,8 @@ func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
 		if fact == CatchNet.THROW and not ctx.player.kit.gliding:
 			ctx.player.refresh_air()
 		elif fact == CatchNet.CATCH:
+			if contraptions.has(ctx.flow.stage()):
+				contraptions[ctx.flow.stage()].rest_air()
 			# The net has just explained itself, so its page is filled in without a card.
 			for page in codex_world.note("net", {"at": ball}):
 				ctx.codex.mark_known(page["id"])
@@ -1935,6 +1942,8 @@ func _contraption_fact(fact: Dictionary) -> void:
 			ride = fact["ride"]
 			ctx.player.set_velocity_now(ride.velocity_at(0.0))
 		"fact":
+			if fact.has("loud") and ctx.root.get("presentation") != null:
+				ctx.root.presentation.audio.rising_air(fact["loud"])
 			ctx.events.world_fact.emit(fact["fact"], fact["at"])
 		"codex":
 			_mark(fact["id"], fact["at"])

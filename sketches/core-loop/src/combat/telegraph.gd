@@ -115,8 +115,9 @@ static func wave(parent: Node, terrain_ref, at: Vector3, wave_radius: float, wav
 
 
 static func lane(parent: Node, terrain_ref, threat_type: int, from: Vector3, heading: Vector3, lane_length: float,
-		lane_width: float, reach := 3.5, rush_warn := 0.0) -> Node3D:
+		lane_width: float, reach := 3.5, rush_warn := 0.0, from_above := false) -> Node3D:
 	var node: Node3D = load("res://src/combat/telegraph.gd").new()
+	node.tall = from_above
 	node.type = threat_type
 	node.shape = Shape.LANE
 	node.terrain = terrain_ref

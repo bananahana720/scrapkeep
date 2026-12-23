@@ -26,7 +26,11 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const RigidBall := preload("res://src/movement/rigid_ball.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const AugmentKit := preload("res://src/movement/augment_kit.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const DeepBeat := preload("res://src/core/deep_beat.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
+const WorkTick := preload("res://src/core/work_tick.gd")
 const World := preload("res://src/world/world.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 
@@ -463,7 +467,8 @@ func _has_static(method: String) -> bool:
 	return false
 
 
-# What World.setup reads from a context, with no game behind it (world.gd setup; game.gd fills the real one).
+# What World.setup reads from a context, with no game behind it (world.gd setup; game.gd fills the real one). A field
+# missing here ends the setup halfway with only a printed error.
 class StandInCtx:
 	var events
 	var stages
@@ -477,6 +482,9 @@ class StandInCtx:
 	var rng := RandomNumberGenerator.new()
 	var calm := true
 	var dev := false
+	var deep_beat := DeepBeat.new()
+	var work_tick := WorkTick.new()
+	var given := ParkGiven.new()
 
 
 class StandInTable:
@@ -503,6 +511,7 @@ class StandInTable:
 
 class StandInPlayer extends Node3D:
 	var interact_claim := Callable()
+	var kit := AugmentKit.new()
 
 	func ball_position() -> Vector3:
 		return global_position

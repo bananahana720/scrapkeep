@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" load_steps=6 format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/highdraft/ash_hoop.gdshader" id="1_hoop"]
+[ext_resource type="Texture2D" path="res://assets/textures/pbr/w3_ash_beam_albedo.png" id="2_ash"]
+[ext_resource type="Texture2D" path="res://assets/textures/pbr/w3_ash_beam_normal.png" id="3_bumps"]
+[ext_resource type="Texture2D" path="res://assets/textures/pbr/w3_ash_beam_roughness.png" id="4_rough"]
+[ext_resource type="Texture2D" path="res://assets/textures/pbr/w3_cast_bronze_albedo.png" id="5_bronze"]
+
+[resource]
+shader = ExtResource("1_hoop")
+shader_parameter/ash = ExtResource("2_ash")
+shader_parameter/ash_bumps = ExtResource("3_bumps")
+shader_parameter/ash_rough = ExtResource("4_rough")
+shader_parameter/bronze = ExtResource("5_bronze")

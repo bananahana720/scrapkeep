@@ -102,7 +102,15 @@ func _shows(kind: String, rows: Array) -> void:
 			low = minf(low, (_in(visual, arm) * Vector3(WorkStrokes.BLADE_M.x * side, WorkStrokes.ARM_M.y - WorkStrokes.BLADE_M.y, 0.0)).y)
 	t.check(kind + " swings an arm that a passing ball can see", tips[0].distance_to(tips[1]) > 5.0 and tips[0].is_equal_approx(tips[2]), str(tips))
 	t.check(kind + " keeps the blade above a jump", low + over_ground.y > ABOVE_JUMP_M, "%.1f m" % (low + over_ground.y))
+	_strip(visual)
 	visual.free()
+
+
+# A lit lamp wears its own paint under the light. Freed together, that paint goes first and the engine asks for it once more.
+func _strip(visual: Node3D) -> void:
+	for part: MeshInstance3D in visual.find_children("*", "MeshInstance3D", true, false):
+		for i in part.get_surface_override_material_count():
+			part.set_surface_override_material(i, null)
 
 
 # Where a part stands in the machine. The scene tree has no world positions yet while a test script starts.
