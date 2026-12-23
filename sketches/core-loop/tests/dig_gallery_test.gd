@@ -175,7 +175,7 @@ func _check_air(id: String, room: Node3D, vault: CaveVault, whole: Node3D) -> vo
 
 static func _shut_openings(id: String, vault: CaveVault, rock: TriangleMesh) -> Array:
 	var shut := []
-	var sun: Vector3 = -WorldLook.sun_way(WorldLook.MAP_LIGHT[id])
+	var sun: Vector3 = -WorldLook.sun_way(ParkDefs.LIGHT[id])
 	for hole: Dictionary in CaveVault.PARKS[id]["holes"]:
 		var at: Vector2 = hole["at"]
 		var middle := Vector3(at.x, vault.ceiling(at.x, at.y), at.y)
