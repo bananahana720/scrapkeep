@@ -71,6 +71,8 @@ const CLEAR_M := 9.0
 const FLIGHT_M := 18.0
 const EDGE_GIRDER_M := 1.1
 const ROD_M := 0.09
+const RAIL_BAR_M := 0.09
+const RAIL_POST := 3
 ## The skirt of a channel stands under its rim, outside the plates.
 const PROUD_M := 0.36
 const LITTER := 70
@@ -518,7 +520,7 @@ func _course(skin: Iron, iron: Iron, path: Array[PipeSweep.Frame], lanes: Array[
 		var wide := _across(mid, cuts[k + 1]) - _across(mid, cuts[k])
 		var side := signf(cuts[k] + cuts[k + 1])
 		var tone := iron.tone(Iron.Rivets.EDGE, Iron.Paint.TEAL)
-		var under := iron.tone(Iron.Rivets.EDGE, Iron.Paint.IRON, 0.6)
+		var under := Iron.shell(iron.tone(Iron.Rivets.EDGE, Iron.Paint.IRON, 0.6))
 		var edge := k == 0 or k == cuts.size() - 2
 		if edge and PipeSweep.foot(mid, side) > 1.2:
 			tone.a = (_stripe if (c / 2) % 2 == 0 else Iron.Paint.TEAL) / 8.0
@@ -586,12 +588,12 @@ static func _across(f: PipeSweep.Frame, share: float) -> float:
 ## A rolled angle along the lip: a flat top that a crew could stand on, and a deep face outside.
 func _rim(iron: Iron, path: Array[PipeSweep.Frame], first: int, last: int, side: float, c: int, open := Callable()) -> void:
 	var tone := iron.tone(Iron.Rivets.ROWS, _stripe if (c / 2) % 2 == 0 else Iron.Paint.TEAL)
-	var face := iron.tone(Iron.Rivets.EDGE, Iron.Paint.TEAL, 0.9)
+	var face := Iron.shell(iron.tone(Iron.Rivets.EDGE, Iron.Paint.TEAL, 0.9))
 	var length := path[last].run - path[first].run
 	# Corners of the profile, metres out from the lip and up along it.
 	var outline := [Vector2(0.0, 0.0), Vector2(0.0, 0.10), Vector2(0.42, 0.10), Vector2(0.42, -0.62), Vector2(0.36, -0.62),
 		Vector2(0.36, -0.02), Vector2(0.05, -0.02)]
-	var inside := iron.tone(Iron.Rivets.NONE, Iron.Paint.TEAL, 0.6)
+	var inside := Iron.shell(iron.tone(Iron.Rivets.NONE, Iron.Paint.TEAL, 0.6))
 	for k in outline.size() - 1:
 		var wide: float = (outline[k + 1] - outline[k]).length()
 		var turn: Vector2 = (outline[k + 1] - outline[k]).normalized()
@@ -720,9 +722,28 @@ func ramp(row: Dictionary) -> void:
 				_rim(iron, path, from, mini(from + COURSE, last), side, from / COURSE)
 			_side_wall(walls, path[first], path[last], side, floor_y)
 	_end_wall(walls, path[-1], floor_y)
+	_rail(iron, PipeSweep.rail(row, path))
 	deck.show(self, 0.0, Iron.concrete())
 	walls.show(self, 0.0, Iron.concrete())
 	iron.show(self, IRON_RANGE_M)
+
+
+## Posts with a bar along their heads, one at half height and a kick plate at the foot.
+func _rail(iron: Iron, feet: PackedVector3Array) -> void:
+	if feet.size() < 2:
+		return
+	for part: Array in [[PipeSweep.RAIL_M, RAIL_BAR_M, Iron.Paint.CREAM], [PipeSweep.RAIL_M * 0.55, RAIL_BAR_M * 0.7, Iron.Paint.IRON]]:
+		var line := PackedVector3Array()
+		var radii := PackedFloat32Array()
+		for foot in feet:
+			line.append(foot + Vector3.UP * (float(part[0]) - RAIL_BAR_M))
+			radii.append(part[1])
+		iron.round_bar(line, radii, 8, part[2])
+	for i in feet.size():
+		if i % RAIL_POST == 0 or i == feet.size() - 1:
+			iron.bar(feet[i] - Vector3.UP * 0.4, feet[i] + Vector3.UP * (PipeSweep.RAIL_M - RAIL_BAR_M), Vector3.BACK, 0.2, 0.2)
+		if i > 0:
+			iron.bar(feet[i - 1] + Vector3.UP * 0.18, feet[i] + Vector3.UP * 0.18, Vector3.UP, 0.08, 0.32, Iron.Paint.TEAL)
 
 
 ## The high end of a ramp stands as a wall of its own, in bays like the building's.

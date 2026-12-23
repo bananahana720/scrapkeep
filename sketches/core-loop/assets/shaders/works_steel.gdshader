@@ -8,7 +8,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 //
 // UV      place on the plate, along and across
 // UV2     size of the plate
-// COLOR   r a number of its own, g which rivets (see rivets()), b how open to the sky, a which paint
+// COLOR   r a number of its own, g which rivets (see rivets()) plus SHELL on the outside of a channel, b how open to the
+//         sky, a which paint
 // CUSTOM0 along the channel, across it from the middle (signed), 1 on a surface that is ridden, 1 under a sheet of water
 // CUSTOM1 where the rubbed lane lies across, its half width, the same two for the water
 
@@ -36,6 +37,7 @@ const float TILE = 4.0;
 const float RIVET = 0.025;
 const float INSET = 0.065;
 const float PITCH = 0.16;
+const int SHELL = 4;
 // A sheet of water over a whole plate has a wave every so many metres.
 const float WAVE_M = 5.0;
 
@@ -112,15 +114,27 @@ bool stood_aside(vec3 at, vec2 pixel) {
 	return gone > fract(52.982 * fract(dot(pixel, vec2(0.06711, 0.00584))));
 }
 
+// The outside of a channel is seen only by a lens that a bend carried out over the wall. With the ball inside, all of it
+// that is nearer than the ball opens up. The top of the lip is no part of it and stays, so the wall's line is still read.
+bool shell_cut(vec3 eye, vec3 normal, mat4 view, vec2 pixel) {
+	vec3 ball = (view * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	if (horde_sight_ball.w <= 0.0 || ball.z >= -0.1 || dot(ball - eye, normal) > -0.4 * horde_sight_ball.w) {
+		return false;
+	}
+	return smoothstep(0.88, 1.15, eye.z / ball.z) <= fract(52.982 * fract(dot(pixel, vec2(0.06711, 0.00584))));
+}
+
 void fragment() {
-	if (!IN_SHADOW_PASS && (chase_cut_ridden(VERTEX, NORMAL, VIEW_MATRIX, FRAGCOORD.xy)
+	int mode = int(round(plate.g * 8.0));
+	bool shell = mode >= SHELL;
+	mode -= shell ? SHELL : 0;
+	if (!IN_SHADOW_PASS && (shell && shell_cut(VERTEX, NORMAL, VIEW_MATRIX, FRAGCOORD.xy) || chase_cut_ridden(VERTEX, NORMAL, VIEW_MATRIX, FRAGCOORD.xy)
 			|| stood_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy))) {
 		discard;
 	}
 	float pixel = max(length(dFdx(UV)), length(dFdy(UV)));
 	bool ridden = way.z > 0.5;
 	float seed = plate.r;
-	int mode = int(round(plate.g * 8.0));
 	int paint = int(round(plate.a * 8.0));
 	vec2 p = UV;
 

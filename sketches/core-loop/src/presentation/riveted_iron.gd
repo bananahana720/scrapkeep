@@ -13,6 +13,8 @@ const DENTS := preload("res://assets/textures/pbr/works_steel_dents.webp")
 
 enum Paint { TEAL, CREAM, ORANGE, IRON, PRIMER, YELLOW }
 enum Rivets { NONE, EDGE, ROWS, GRID }
+## What the steel's shader calls SHELL.
+const SHELL := 4
 enum Scan { STAINED, LAYERS, BOARDS, CRACKED }
 
 const PAINTS := [Color(0.24, 0.52, 0.50), Color(0.86, 0.82, 0.72), Color(0.94, 0.56, 0.26),
@@ -96,6 +98,11 @@ func pane(lit: bool, number := _dice.randf()) -> Color:
 ## A new plate's colour: its own number, its rivets, how open it lies and its paint.
 func tone(rivets: Rivets, paint: Paint, open := 1.0) -> Color:
 	return Color(_dice.randf(), rivets / 8.0, open * daylight, paint / 8.0)
+
+
+## The same plate on the outside of a channel, which opens up once the lens is out there and the ball is not.
+static func shell(look: Color) -> Color:
+	return Color(look.r, look.g + SHELL / 8.0, look.b, look.a)
 
 
 func point(p: Vector3, n: Vector3, along: Vector3, across: Vector3, uv: Vector2, of: Vector2, look: Color) -> int:
