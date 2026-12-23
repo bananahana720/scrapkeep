@@ -8,9 +8,9 @@ extends "res://src/combat/rival.gd"
 const Rope := preload("res://src/combat/rival_rope.gd")
 
 const FISH := {
-	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "ahead": 12.0, "leap_max": 62.0,
-	"cast_beats": 4.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "snag": 2.8,
-	"rope": 12.0, "tow_seconds": 7.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
+	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "ahead": 12.0, "leap_max": 62.0, "clears": 3.0, "leap_longest": 3.6,
+	"cast_beats": 4.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "snag": 3.4,
+	"rope": 12.0, "tow_seconds": 7.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
 	"wall_speed": 7.0, "wall_damage": 7.0, "snap_speed": 15.0, "friend_damage": 2.6, "own_share": 18.0,
 	"lift_beats": 4.0, "throw_beats": 1.5, "lift_reach": 70.0, "throw_radius": 6.0, "thrown_damage": 45.0,
 	"open_beats": 7.0, "off_balance_beats": 7.0,
@@ -57,6 +57,8 @@ var _mark := Vector3.ZERO
 var _hook_at := Vector3.INF
 var _hook_from := Vector3.ZERO
 var _drag := Vector3.ZERO
+var _ride := Vector3.ZERO
+var _leap_s := 0.0
 var _slack := 0.0
 var _struck := {}
 var _load: Node3D
@@ -130,9 +132,10 @@ func _step_leap(delta: float) -> void:
 	if not _airborne:
 		_move(delta, Vector3.ZERO)
 		if is_on_floor() or _clock > beat():
-			_leap(_spot_beside(), FISH.leap_beats * beat())
+			var spot := _spot_beside()
+			_leap(spot, seconds_over(spot))
 		return
-	if not _fly_body(delta, FISH.leap_beats * beat()):
+	if not _fly_body(delta, _leap_s):
 		return
 	if not ball_in_reach():
 		_begin(Act.LEAP)
@@ -183,11 +186,25 @@ func _on_ground(spot: Vector3) -> Vector3:
 	return terrain.drop_point(x, z, half_height + 0.1)
 
 
+# How long the leap takes, in whole beats: longer and higher where the land between is in the way.
+func seconds_over(to: Vector3) -> float:
+	var seconds: float = FISH.leap_beats * beat()
+	for k in range(1, 12):
+		var t := k / 12.0
+		var at := global_position.lerp(to, t)
+		var over: float = terrain.height(at.x, at.z) + half_height + float(FISH.clears) - at.y
+		# Near its ends an arc is low whatever its height.
+		if over > 0.0 and t > 0.1 and t < 0.9:
+			seconds = maxf(seconds, sqrt(2.0 * over / (GRAVITY * t * (1.0 - t))))
+	return minf(ceilf(seconds / beat() - 0.01) * beat(), float(FISH.leap_longest))
+
+
 func _leap(to: Vector3, seconds: float) -> void:
 	var way := to - global_position
 	velocity = Vector3(way.x / seconds, way.y / seconds + GRAVITY * seconds * 0.5, way.z / seconds)
 	_hook_at = to + Vector3.UP * 1.0
 	_airborne = true
+	_leap_s = seconds
 	_clock = 0.0
 	_pass_through(true)
 
@@ -301,19 +318,21 @@ func _step_tow(delta: float) -> void:
 	_drag = Vector3(flat.x, _drag.y, flat.z)
 	var line := ball - global_position
 	var over := line.length() - float(FISH.rope)
+	_ride = _drag
 	if over > 0.0:
 		var way := line.normalized()
 		var lag: float = (target.state.velocity as Vector3).dot(way) - _drag.dot(way)
-		_drag += way * (maxf(lag, 0.0) + minf(over * 4.0, 14.0))
-	velocity = _drag
-	var before := _drag
+		_drag += way * maxf(lag, 0.0)
+		# The winch takes the rope in on top of that, and leaves no speed behind.
+		_ride = _drag + way * minf(over * float(FISH.reel), float(FISH.reel_max))
+	velocity = _ride
 	move_and_slide()
-	_drag = velocity
+	_drag += velocity - _ride
 	_tilt_way = line.normalized() if line.length() > 0.1 else _tilt_way
 	_hit_friends()
 	if act != Act.TOW:
 		return
-	if _hit_wall(before):
+	if _hit_wall(_ride):
 		return
 	_slack = _slack + delta if target.planar_velocity().length() < float(FISH.slack_speed) else 0.0
 	if _clock >= float(FISH.tow_seconds) or _slack >= float(FISH.slack_seconds):
@@ -342,7 +361,7 @@ func _hit_wall(before: Vector3) -> bool:
 
 
 func _hit_friends() -> void:
-	var speed := _drag.length()
+	var speed := _ride.length()
 	if speed < float(FISH.wall_speed):
 		return
 	for other in get_tree().get_nodes_in_group("enemy"):
@@ -351,7 +370,7 @@ func _hit_friends() -> void:
 		_struck[other.get_instance_id()] = true
 		friends_hit += 1
 		if other.has_method("knock"):
-			other.knock(_drag + Vector3.UP * speed * 0.3, speed)
+			other.knock(_ride + Vector3.UP * speed * 0.3, speed)
 		_strike_body(other, speed * float(FISH.friend_damage))
 		_hurt_itself(float(FISH.own_share))
 		if act != Act.TOW:
@@ -521,7 +540,7 @@ func _start_leaving() -> void:
 
 func _step_leave(delta: float) -> void:
 	if _airborne:
-		if _fly_body(delta, FISH.leave_seconds):
+		if _fly_body(delta, _leap_s):
 			_leaps += 1
 			_clock = _beat_of(FISH.leave_beats) - beat()
 			if _leaps >= int(FISH.leave_leaps) or _flat_to_ball().length() > float(FISH.gone_metres):
@@ -532,7 +551,8 @@ func _step_leave(delta: float) -> void:
 	if _clock >= _beat_of(FISH.leave_beats):
 		var out := -_flat_to_ball()
 		out = out.normalized() if out.length() > 0.5 else global_basis.z
-		_leap(_on_ground(global_position + out * float(FISH.leave_metres)), FISH.leave_seconds)
+		var spot := _on_ground(global_position + out * float(FISH.leave_metres))
+		_leap(spot, maxf(FISH.leave_seconds, seconds_over(spot)))
 
 
 func _die() -> void:
@@ -541,6 +561,8 @@ func _die() -> void:
 
 
 func _exit_tree() -> void:
+	# Its own boiler goes with it, only a body it holds is set down.
+	_boiler = null
 	_drop_load(false)
 	super._exit_tree()
 

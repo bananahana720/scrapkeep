@@ -23,6 +23,7 @@ const HOOK_FROM := 38.0
 const HOOK_HELD_S := 0.2
 const AFTER_S := 4.0
 const JUMP := 40.0
+const PLACE_EVERY_S := 4.0
 
 var _args := {"stage": "1", "site": "0", "style": "ram", "seconds": "75", "dir": "", "log": "", "at": "", "alone": "0", "seed": "7", "meeting": "1", "radius": "", "way": "", "via": ""}
 var _game
@@ -135,6 +136,8 @@ func _ride(way: Vector2, seconds: float) -> void:
 	var fastest_body := 0.0
 	var last_body := Vector3.INF
 	var ended := -1.0
+	var jumping := false
+	var next_place := PLACE_EVERY_S
 	while _clock < seconds:
 		await physics_frame
 		var dt := 1.0 / Engine.physics_ticks_per_second
@@ -168,9 +171,14 @@ func _ride(way: Vector2, seconds: float) -> void:
 		if last_body.is_finite():
 			var step := rogue.global_position - last_body
 			fastest_body = maxf(fastest_body, step.length() / dt)
-			if step.length() / dt > JUMP and not (rogue.has_method("in_flight") and rogue.in_flight()):
+			var jumps: bool = step.length() / dt > JUMP and not (rogue.has_method("in_flight") and rogue.in_flight())
+			if jumps and not jumping:
 				_note("JUMP %.0f m/s: step %s, velocity %s, state %s, lod %d, gap %.0f" % [step.length() / dt, step, rogue.velocity,
 					rogue.state_name(), rogue.lod_tier, gap])
+			jumping = jumps
+		if _clock >= next_place:
+			next_place += PLACE_EVERY_S
+			_note("at %s, ball at %s" % [rogue.global_position.round(), ball.round()])
 		last_body = rogue.global_position
 		var now: String = rogue.state_name() + ("" if rogue.attack == "" else ":" + rogue.attack)
 		if rogue.get("act") != null:
@@ -210,7 +218,10 @@ func _fight(rogue: Node3D, ball: Vector3, dt: float) -> void:
 
 
 func _along(way: Vector2, ball: Vector3) -> Vector3:
-	while not _via.is_empty() and Vector2(ball.x, ball.z).distance_to(_via[0]) < 12.0:
+	# A point it has passed, near or wide, is behind it: no turning back for it.
+	var here := Vector2(ball.x, ball.z)
+	while not _via.is_empty() and (here.distance_to(_via[0]) < 12.0 \
+			or (_via.size() > 1 and here.distance_to(_via[1]) < _via[0].distance_to(_via[1]))):
 		_via.pop_front()
 	var to := _via[0] - Vector2(ball.x, ball.z) if not _via.is_empty() else way
 	return Vector3(to.x, 0.0, to.y)

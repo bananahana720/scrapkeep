@@ -9,6 +9,8 @@ extends "res://src/combat/rogue.gd"
 const Scrap := preload("res://src/combat/rival_scrap.gd")
 
 const LEAVE_AT := 0.5
+const SLIDE_TOP_MPS := 25.0
+const TURN_TOP_RAD := 3.0
 const MEETING_S := 120.0
 const SLAMMED := "slammed"
 const HOOKED := "hooked"
@@ -86,6 +88,22 @@ func _watch(delta: float) -> void:
 	_hold_the_rest(delta)
 	if (meeting == 1 and _met_for >= MEETING_S) or (place.has("ends_past_z") and _ball().z > float(place.ends_past_z)):
 		break_off()
+
+
+# --- its hull stays slow enough to be rolled against ---
+
+# It can land half inside a slope or beside the ball. It climbs out and turns at these speeds
+# at most: together, at the end of its arm, they stay under SolidWatch.LIMIT_MPS.
+func _slide_body() -> void:
+	var before := global_position
+	super._slide_body()
+	global_position = before + (global_position - before).limit_length(SLIDE_TOP_MPS * get_physics_process_delta_time())
+
+
+func _pose(delta: float) -> void:
+	var before := rotation.y
+	super._pose(delta)
+	rotation.y = before + clampf(angle_difference(before, rotation.y), -TURN_TOP_RAD * delta, TURN_TOP_RAD * delta)
 
 
 # --- it is there when it opens ---

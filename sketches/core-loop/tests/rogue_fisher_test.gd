@@ -9,7 +9,9 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 # at 60, 90 and 120 Hz: it waits for its place's line, warns at least 1.2 s, opens only for a
 # ball in reach and for one run-up of 3 s, loses a piece to every good ram and nothing to a
 # soft one, is dragged by a ball that rolls over its rope without costing that ball anything,
-# keeps the others from attacking, and leaves at half health.
+# keeps the others from attacking, and leaves at half health. A catch far off is wound in without
+# the pull adding up, its hull turns and climbs slowly enough for SolidWatch, and it leaps over
+# what stands between.
 
 const LEAST_WARNING := 1.2
 
@@ -45,6 +47,9 @@ func _run() -> void:
 		_opens_in_reach(hz)
 		_rams(hz)
 		_drags(hz)
+		_drags_from_afar(hz)
+		_hull_stays_slow(hz)
+		_leaps_over(hz)
 		_holds_the_rest(hz)
 		_leaves(hz)
 	print("rogue_fisher_test: %s" % ("PASS" if failures == 0 else "FAIL"))
@@ -165,6 +170,65 @@ func _drags(hz: int) -> void:
 	_check(game.player.state.velocity == before, "%d Hz: the rope leaves the ball's speed alone" % hz)
 	_check(rogue.global_position.distance_to(start) > 3.0, "%d Hz: and drags the crane %.1f m in a second" % [hz, rogue.global_position.distance_to(start)])
 	_check(game.player.exceptions.holding(rogue), "%d Hz: the ball passes through what it drags" % hz)
+	rogue.free()
+
+
+func _drags_from_afar(hz: int) -> void:
+	var rogue := _crane()
+	rogue.started = true
+	_ball_at(rogue, 100.0, Vector3(22.0, 0.0, 0.0))
+	rogue.lay_hook(game.player.ball_position())
+	rogue.begin_act(rogue.Act.STUCK)
+	rogue.step_sim(1.0 / hz)
+	var peak := 0.0
+	for _i in hz * 2:
+		if rogue.act != rogue.Act.TOW:
+			break
+		rogue.step_sim(1.0 / hz)
+		peak = maxf(peak, rogue.velocity.length())
+	_check(rogue.catches == 1 and peak > 22.0 and peak <= 22.0 + float(rogue.FISH.reel_max) + 3.0, "%d Hz: a catch 100 m off is wound in at %.0f m/s at most" % [hz, peak])
+	rogue.free()
+
+
+func _hull_stays_slow(hz: int) -> void:
+	var rogue := _crane()
+	rogue.started = true
+	_ball_at(rogue, -20.0)
+	rogue.global_position.y -= 2.0
+	rogue.begin_act(rogue.Act.CAST)
+	var turned := 0.0
+	var moved := 0.0
+	for _i in hz:
+		var yaw: float = rogue.rotation.y
+		var was: Vector3 = rogue.global_position
+		rogue.step_sim(1.0 / hz)
+		turned = maxf(turned, absf(angle_difference(yaw, rogue.rotation.y)) * hz)
+		moved = maxf(moved, rogue.global_position.distance_to(was) * Engine.physics_ticks_per_second)
+	_check(turned > 0.5 and turned <= Rival.TURN_TOP_RAD + 0.01, "%d Hz: it turns at %.1f rad/s at most" % [hz, turned])
+	_check(moved <= Rival.SLIDE_TOP_MPS + 0.1, "%d Hz: it climbs out of the ground at %.0f m/s at most" % [hz, moved])
+	rogue.free()
+
+
+class Ridge:
+	var top := 0.0
+
+	func height(x: float, _z: float) -> float:
+		return top if absf(x - 30.0) < 6.0 else 0.0
+
+
+func _leaps_over(hz: int) -> void:
+	var rogue := _crane()
+	var real = rogue.terrain
+	var ridge := Ridge.new()
+	rogue.terrain = ridge
+	rogue.global_position = Vector3(0.0, rogue.half_height, 0.0)
+	var to := Vector3(60.0, rogue.half_height, 0.0)
+	var low: float = rogue.seconds_over(to)
+	ridge.top = 18.0
+	var high: float = rogue.seconds_over(to)
+	var apex: float = rogue.half_height + rogue.GRAVITY * high * high / 8.0
+	_check(high > low and apex > 18.0 + rogue.half_height, "%d Hz: a leap takes %.2f s on the flat and %.2f s over a ridge of 18 m" % [hz, low, high])
+	rogue.terrain = real
 	rogue.free()
 
 
