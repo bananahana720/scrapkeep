@@ -1572,11 +1572,12 @@ class RidgeHoist extends RefCounted:
 
 
 static func moab_arch_specs() -> Array:
-	# Old timbered underground workings uncovered by the open pit bench cut at (-315, -455) and (115, -250).
+	# Old timbered underground workings uncovered by the open pit bench cut at (-315, -455) and (115, -270).
+	# The second lies along the foot of the wall, clear of the haul road that crosses the bench at z -236.
 	# The former third sandstone arch at (265, -245) is dropped (nothing lands there).
 	return [
 		{"at": Vector2(-315.0, -455.0), "yaw": deg_to_rad(45.0), "scale": 1.0},
-		{"at": Vector2(115.0, -250.0), "yaw": deg_to_rad(-22.0), "scale": 1.0},
+		{"at": Vector2(115.0, -270.0), "yaw": deg_to_rad(4.0), "scale": 1.0},
 	]
 
 
