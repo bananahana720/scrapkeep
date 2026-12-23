@@ -166,6 +166,8 @@ func _plated(look: String) -> void:
 			continue
 		if CraftBall.worn(look, pilot):
 			_crafted(painter, shell, own, pilot)
+			# A ball freed in the frame it was built makes the headless renderer print errors about its materials.
+			RenderingServer.force_draw(false)
 			ball.free()
 			continue
 		var core: Node3D = shell.core

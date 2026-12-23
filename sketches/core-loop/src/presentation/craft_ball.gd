@@ -6,6 +6,7 @@ extends Node3D
 
 const Surface := preload("res://src/presentation/character_surface.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
+const Mood := preload("res://src/presentation/craft_mood.gd")
 const Crests := preload("res://src/presentation/pilot_crests.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
@@ -23,7 +24,7 @@ const KITS := {
 # Values for character_eye.gdshader, by the same short name. What a row leaves out stays as the shader has it.
 const EYES := {
 	"sable": {"iris_pale": Color(1.0, 0.64, 0.14), "iris_deep": Color(0.50, 0.21, 0.04), "pupil_size": Vector2(0.35, 0.41), "iris_size": 0.76, "gaze": Vector2(0.0, 0.07)},
-	"cannon": {"iris_pale": Color(0.74, 1.0, 0.90), "iris_deep": Color(0.03, 0.34, 0.33), "eye_white": Color(0.05, 0.09, 0.10), "iris_size": 0.70, "pupil_size": Vector2(0.27, 0.27)},
+	"cannon": {"iris_pale": Color(0.74, 1.0, 0.90), "iris_deep": Color(0.03, 0.34, 0.33), "eye_white": Color(0.05, 0.09, 0.10), "iris_size": 0.70, "pupil_size": Vector2(0.27, 0.27), "painted": 1.0, "glint": Vector3(-0.15, 0.20, 0.13)},
 }
 # The far wall behind a pale pilot, by the same short name: colours for actor_ball_cutaway.gdshader, and how much of the
 # rolling paint still crosses it at speed (roll_glass.gdshader). The rim keeps all its colours. No row, no change.
@@ -57,6 +58,8 @@ const RING_Y := -0.165
 
 # Set while the line holds something; the arm then points at it.
 var held_at := Vector3.INF
+# Knows the enemies; the pilot's head turns to the nearest one.
+var lookout: Object = null
 # What the pilot's hands hold on to.
 var grips := Node3D.new()
 
@@ -111,7 +114,8 @@ static func seat_pilot(pilot: String) -> Node3D:
 	for kind in ["fur_c", "fur_f", "gear_c", "gear_n", "gear_m"]:
 		art[kind] = load(ART % [stem, kind])
 	model.set_meta(Crests.HAND_BUILT_META, true)
-	Surface.dress(model, art, {"fur": lamps(), "gear": lamps(), "eye": lamps().merged(EYES.get(stem, {}))})
+	var worn_by := Surface.dress(model, art, {"fur": lamps(), "gear": lamps(), "eye": lamps().merged(EYES.get(stem, {}))})
+	Mood.seat(model, worn_by.get("glow"))
 	seat_in_shell(model)
 	for view in model.find_children("*", "MeshInstance3D", true, false):
 		view.set_meta("no_ink", true)
@@ -229,6 +233,8 @@ func _find_pilot() -> void:
 	var seated := _pod.get_node_or_null(BallLooks.PILOT_NODE)
 	if seated == null:
 		return
+	for mood: Mood in seated.find_children(Mood.NODE_NAME, "SkeletonModifier3D", true, false):
+		mood.lookout = lookout
 	for view: MeshInstance3D in seated.find_children("*", "MeshInstance3D", true, false):
 		for i in view.get_surface_override_material_count():
 			var mat := view.get_surface_override_material(i) as ShaderMaterial

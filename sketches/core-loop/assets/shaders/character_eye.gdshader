@@ -7,6 +7,8 @@ uniform vec3 iris_deep : source_color = vec3(0.50, 0.21, 0.04);
 uniform vec3 eye_white : source_color = vec3(0.97, 0.88, 0.73);
 uniform float iris_size = 0.80;
 uniform vec2 pupil_size = vec2(0.29, 0.34);
+// 0: an iris with fibres, 1: one painted in three flat tones.
+uniform float painted = 0.0;
 // Where the eye looks, radians right and up.
 uniform vec2 gaze = vec2(0.0);
 // The lamp behind the camera, seen once in each eye: where on the eyeball, and how large.
@@ -33,7 +35,7 @@ void fragment() {
 	vec3 t = normalize((dx * uy.y - dy * ux.y) * sign(det) + vec3(1e-6));
 	vec3 b = normalize((dy * ux.x - dx * uy.x) * sign(det) + vec3(1e-6));
 	float facing = max(dot(NORMAL, VIEW), 0.25);
-	ChrEye e = chr_eye(p, vec2(dot(VIEW, t), dot(VIEW, b)) / facing, iris_pale, iris_deep, eye_white, iris_size, pupil_size);
+	ChrEye e = chr_eye(p, vec2(dot(VIEW, t), dot(VIEW, b)) / facing, iris_pale, iris_deep, eye_white, iris_size, pupil_size, painted);
 	ALBEDO = e.colour;
 	EMISSION = e.colour * lamplight;
 	float spark = 1.0 - smoothstep(glint.z * 0.7, glint.z, length(NORMAL.xy - glint.xy));
