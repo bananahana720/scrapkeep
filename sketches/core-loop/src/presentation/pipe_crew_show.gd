@@ -17,6 +17,16 @@ const SEAT_APART_M := 1.75
 # How much of them is below the top of the pipe when they sit astride it.
 const ASTRIDE := 0.26
 const STRICT := 2
+const PEOPLE := 3
+# The plates turn after the ball, but only so far that the pipe does not get in front of them.
+const TURN := 0.8
+const TURN_DIZZY := 1.3
+const TURN_RATE := 8.0
+const BEHIND := 2.4
+# For somebody who creeps up they do not get off the pipe, and hold small plates over their heads.
+const IDLE_SIZE := 0.75
+const IDLE_APART_M := 1.6
+const BORED := 0
 
 const STEEL := Color(0.4, 0.45, 0.47)
 const STEEL_IN := Color(0.07, 0.08, 0.09)
@@ -49,6 +59,7 @@ var _drum := Node3D.new()
 var _hands: Array[Hand] = []
 var _numbers: Array[ArrayMesh] = []
 var _clock := 0.0
+var _facing := 0.0
 
 
 # bodies: three people with their clips, [Node3D, AnimationPlayer or null].
@@ -101,6 +112,7 @@ func step(dt: float, ball: Vector3, velocity: Vector3, calm := true, other := Ve
 	crew.step(dt, ball, velocity, calm, other)
 	happened.append_array(crew.happened)
 	crew.happened.clear()
+	_turn_plates(dt, ball)
 	_draw(ball)
 
 
@@ -113,6 +125,17 @@ func people() -> Array:
 	return _hands.map(func(hand: Hand) -> Node3D: return hand.body)
 
 
+func _turn_plates(dt: float, ball: Vector3) -> void:
+	var to_ball := Basis(Vector3.UP, crew.yaw).inverse() * (ball - crew.pos) - Vector3(0.0, 0.0, crew.end * PipeCrew.HALF_M)
+	var straight := 0.0 if crew.end < 0.0 else PI
+	var off := angle_difference(straight, atan2(to_ball.x, to_ball.z) + PI)
+	var most := TURN_DIZZY if crew.trick == "ram" else PI if crew.trick == "slow" else TURN
+	if absf(off) > BEHIND and crew.trick != "slow":
+		off = 0.0
+	var to := straight + clampf(off, -most, most)
+	_facing = to if crew.out <= 0.0 else lerp_angle(_facing, to, 1.0 - exp(-TURN_RATE * dt))
+
+
 func _draw(ball: Vector3) -> void:
 	_pipe.position = crew.pos + Vector3.UP * PipeCrew.RADIUS_M
 	_pipe.basis = Basis(Vector3.UP, crew.yaw)
@@ -121,7 +144,7 @@ func _draw(ball: Vector3) -> void:
 	var to_guest := _pipe.basis.inverse() * (crew.guest - _pipe.position) if crew.guest.is_finite() else to_ball
 	for i in _hands.size():
 		_pose(_hands[i], i, to_ball, to_guest)
-		_hold(_hands[i], i, to_ball)
+		_hold(_hands[i], i)
 
 
 # All in the pipe's own frame: +Z along it, its middle in the middle.
@@ -155,7 +178,7 @@ func _pose(hand: Hand, i: int, to_ball: Vector3, to_guest: Vector3) -> void:
 			var low := smoothstep(6.5, 3.5, level)
 			up = lerpf(clampf(atan2(look.y, level), 0.0, 1.1), PI * 0.5, low)
 			at.y += hand.tall * ASTRIDE * low
-		elif crew.state == PipeCrew.TELL and i != 0:
+		elif crew.state == PipeCrew.TELL and i != BORED:
 			yaw += 2.2
 		else:
 			yaw += sin(_clock * 1.3 + i * 2.0) * 0.15
@@ -164,23 +187,31 @@ func _pose(hand: Hand, i: int, to_ball: Vector3, to_guest: Vector3) -> void:
 
 
 # The plate, and the arms that hold it or do something else.
-func _hold(hand: Hand, i: int, to_ball: Vector3) -> void:
+func _hold(hand: Hand, i: int) -> void:
 	var outside := crew.inside < 0.5
 	var mouth := Vector3(0.0, 0.0, crew.end * PipeCrew.HALF_M)
-	var facing := 0.0 if crew.end < 0.0 else PI
-	if outside:
-		facing = atan2(to_ball.x - mouth.x, to_ball.z - mouth.z) + PI
-	var frame := Basis(Vector3.UP, facing)
+	var frame := Basis(Vector3.UP, _facing)
 	var shown := smoothstep(0.0, 1.0, clampf(crew.out * 1.4 - (0.4 if i == STRICT else i * 0.2), 0.0, 1.0))
 	hand.plate.visible = shown > 0.0
 	var from := mouth + frame * Vector3((1 - i) * 0.55, -0.2, 0.7)
 	var shoulder := hand.body.position + Vector3.UP * hand.tall * 0.35
 	if outside:
 		from = shoulder
+	var side_way := hand.body.basis.x.normalized()
 	if hand.plate.visible:
 		if hand.mark != crew.marks[i]:
 			hand.mark = crew.marks[i]
 			hand.paint.mesh = _numbers[hand.mark - 1]
+		if crew.trick == "slow":
+			# Seen along the pipe they would hide each other.
+			var over := Vector3.UP * (hand.tall * 1.05 + PLATE.y * IDLE_SIZE * 0.5) + frame.x * (1 - i) * IDLE_APART_M * absf(frame.z.z)
+			hand.plate.transform = Transform3D((frame * Basis(Vector3.BACK, (i - 1) * 0.1)).scaled_local(Vector3.ONE * IDLE_SIZE * shown), hand.body.position + over)
+			var grip := hand.plate.position - Vector3.UP * PLATE.y * IDLE_SIZE * 0.45
+			_reach(hand.arms[0], shoulder, grip)
+			if i == BORED:
+				grip = shoulder + side_way * (0.75 + sin(_clock * 3.0) * 0.2) + Vector3.UP * 0.45
+			_reach(hand.arms[1], shoulder, grip)
+			return
 		var spot: Vector3 = FAN[i]
 		var tilt := sin(_clock * 6.0 + i * 1.9) * 0.05 * (0.0 if i == STRICT else 1.0) + (i - 1) * 0.12
 		var sway := Vector3.ZERO
@@ -195,7 +226,6 @@ func _hold(hand: Hand, i: int, to_ball: Vector3) -> void:
 			_reach(hand.arms[side], from, hand.plate.position + hand.plate.basis * Vector3((side - 0.5) * 1.3, -PLATE.y * 0.42 * (-1.0 if crew.trick == "ram" else 1.0), 0.12))
 		return
 	var free := outside and hand.body.visible and crew.inside <= 0.0
-	var side_way := hand.body.basis.x.normalized()
 	for side in 2:
 		var arm := hand.arms[side]
 		arm.visible = free and crew.state == PipeCrew.TELL

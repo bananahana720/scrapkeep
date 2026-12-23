@@ -102,11 +102,22 @@ func _rams(hz: int, pace: float, lane: float) -> void:
 # With the ball's own jump: before they lose their nerve, or so late that they are in the pipe already.
 func _jumps(hz: int, before_m: float, dives: bool) -> void:
 	var crew := _crew()
+	var seen := _jump(crew, hz, before_m)
+	var told: Array = seen[0]
+	var most_in: float = seen[1]
+	var what := "jumped over from %.1f m, %d Hz" % [before_m, hz]
+	_t.check(what + ": they judge that and the pipe stays", crew.trick == "jump" and not told.has("rammed"), "%s %s" % [crew.trick, told])
+	_t.eq(what + ": in the pipe or not", most_in > 0.0, dives)
+	_t.check(what + ": a high score", crew.marks[0] >= PipeCrew.HIGH, str(crew.marks))
+
+
+# What they told, and how far they were in the pipe at most.
+func _jump(crew: PipeCrew, hz: int, before_m: float) -> Array:
 	var ball := Vector3(14.0, 1.0, -40.0)
 	var v := Vector3(0.0, 0.0, 22.0)
 	var told := []
 	var most_in := 0.0
-	while ball.z < 12.0:
+	while ball.z < 40.0:
 		if ball.z > -before_m and ball.z < 0.0 and ball.y <= 1.0:
 			v.y = JUMP_MPS
 		v.y -= PipeCrew.GRAVITY / hz if ball.y > 1.0 or v.y > 0.0 else 0.0
@@ -118,10 +129,7 @@ func _jumps(hz: int, before_m: float, dives: bool) -> void:
 		most_in = maxf(most_in, crew.inside)
 		told += crew.happened.map(func(one: Array) -> String: return one[0])
 		crew.happened.clear()
-	var what := "jumped over from %.1f m, %d Hz" % [before_m, hz]
-	_t.check(what + ": they judge that and the pipe stays", crew.trick == "jump" and not told.has("rammed"), "%s %s" % [crew.trick, told])
-	_t.eq(what + ": in the pipe or not", most_in > 0.0, dives)
-	_t.check(what + ": a high score", crew.marks[0] >= PipeCrew.HIGH, str(crew.marks))
+	return [told, most_in]
 
 
 func _creeps(hz: int) -> void:
@@ -174,6 +182,13 @@ func _again() -> void:
 	gifts += _roll(crew, 60, 24.0, 10.8).count("gift")
 	_t.eq("but the first trick is new once more", crew.marks[0], PipeCrew.TOP)
 	_t.eq("the gift comes once", gifts, 1)
+	crew = _crew()
+	var got_so_far := []
+	_roll(crew, 60, 24.0, 7.5)
+	got_so_far.append([crew.marks[0], snappedf(crew.given, 0.01)])
+	_jump(crew, 60, 12.8)
+	got_so_far.append([crew.marks[0], snappedf(crew.given, 0.01)])
+	_t.eq("a middling number gets a third of it, and a better one later only the rest", got_so_far, [[3, 0.33], [5, 1.0]])
 
 
 func _comes_back_from_the_other_side() -> void:

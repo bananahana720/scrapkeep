@@ -1,13 +1,14 @@
 extends Node3D
 
-# Everybody who never attacks and answers the ball: the tank floats (float_flock.gd) and the wheelbarrow that races it
-# (barrow_show.gd). Here they get to know the ball, the ground and what is dangerous, and are drawn and heard.
+# Everybody who never attacks and answers the ball: the tank floats (float_flock.gd), the wheelbarrow that races it
+# (barrow_show.gd) and the workers who score it (pipe_crew_show.gd). Here they get to know the ball, the ground and what is dangerous, and are drawn and heard.
 
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
 const BarrowShow := preload("res://src/presentation/barrow_show.gd")
 const FloatFlock := preload("res://src/presentation/float_flock.gd")
 const FreedShow := preload("res://src/presentation/freed_show.gd")
+const PipeCrewShow := preload("res://src/presentation/pipe_crew_show.gd")
 const PlainShapes := preload("res://src/presentation/plain_shapes.gd")
 
 const LOOK_EVERY_S := 0.15
@@ -24,14 +25,30 @@ const SOUNDS := {
 	"barrow_start": ["res://assets/audio/ambient/weir_keeper_react.wav", -7.0, 0.7],
 	"barrow_jumps": ["res://assets/audio/ambient/weir_keeper_react.wav", -12.0, 0.85],
 	"barrow_knock": ["res://assets/audio/ambient/weir_keeper_react.wav", -7.0, 0.95],
+	"crew_dive": ["res://assets/audio/ambient/prospector_react.wav", -7.0, 1.2],
+	"crew_numbers": ["res://assets/audio/ambient/weir_keeper_react.wav", -9.0, 1.7],
+	"crew_rammed": ["res://assets/audio/ambient/weir_keeper_react.wav", -4.0, 0.55],
+	"crew_dizzy": ["res://assets/audio/ambient/prospector_react.wav", -10.0, 0.8],
+	"crew_gift": ["res://assets/audio/ambient/prospector_call.wav", -8.0, 1.3],
 	"barrow_splash": ["res://assets/audio/ambient/puddle_toad_react.wav", -7.0, 0.6],
 }
 const FACTS := {"join": "floats_joined", "scatter": "floats_scattered", "lost": "float_lost", "knock": "float_knocked", "first_swim": "floats_swim",
-	"barrow_start": "barrow_starts", "barrow_beaten": "barrow_beaten", "barrow_wins": "barrow_wins"}
+	"barrow_start": "barrow_starts", "barrow_beaten": "barrow_beaten", "barrow_wins": "barrow_wins",
+	"crew_numbers": "crew_scores", "crew_rammed": "crew_rammed", "crew_gift": "crew_pays"}
 # What somebody may talk about later.
-const MOMENTS := {"join": "floats_joined", "back": "floats_back", "left": "floats_left", "barrow_beaten": "barrow_beaten", "barrow_wins": "barrow_wins"}
+const MOMENTS := {"join": "floats_joined", "back": "floats_back", "left": "floats_left", "barrow_beaten": "barrow_beaten", "barrow_wins": "barrow_wins",
+	"crew_numbers": "crew_scored", "crew_rammed": "crew_rammed"}
 # Further off nobody can tell it from the rest of the canal.
 const BARROW_FAR_M := 150.0
+const CREW_FAR_M := 150.0
+const CREW_KIND := "prospector"
+# With a machine this near they stay in their pipe, and with the rival this near they only have eyes for it.
+const CREW_FIGHT_M := 45.0
+const CREW_GUEST_M := 60.0
+# Their gift is what one light machine leaves behind. It lands this long ahead of the ball, towards the pipe.
+const CREW_GIFT := 3.0
+const CREW_GIFT_S := 0.9
+const CREW_GIFT_ASIDE_M := 3.0
 
 const ROD_M := 0.62
 const ROD_DOWN := 1.45
@@ -51,11 +68,15 @@ var _marks: Array[Node] = []
 var _freed: FreedShow
 var _thanked := false
 var _barrow: BarrowShow
+var _crew: PipeCrewShow
+# How much of their gift the workers of a park have given in this run.
+var _crew_gave := {}
 
 
 func setup(context) -> void:
 	ctx = context
 	name = "Neighbours"
+	ctx.events.run_started.connect(func(_who: String) -> void: _crew_gave.clear())
 	ctx.events.stage_entered.connect(func(stage: int, _retry: bool) -> void: _people(stage))
 	ctx.events.world_fact.connect(func(kind: String, at: Vector3) -> void:
 		if kind == "piece_shattered":
@@ -156,6 +177,7 @@ func _people(stage: int) -> void:
 		_barrow.name = "Barrow"
 		add_child(_barrow)
 		_barrow.setup(barrow, ctx.run.run_seed + stage, _ground(stage), water)
+	_place_crew(map_id, stage)
 	flock.setup(AmbientKinds.floats_in(map_id), ctx.run.run_seed + stage,
 		_ground(stage), water,
 		AmbientKinds.floats_behind(map_id), AmbientKinds.floats_end(map_id), AmbientKinds.floats_ahead(map_id))
@@ -172,6 +194,7 @@ func _process(delta: float) -> void:
 		return
 	_sound_wait -= delta
 	_step_freed(delta)
+	_step_crew(delta)
 	_step_barrow(delta)
 	if _views.is_empty():
 		return
@@ -201,6 +224,53 @@ func _step_barrow(delta: float) -> void:
 	_barrow.happened.clear()
 
 
+func _place_crew(map_id: String, stage: int) -> void:
+	if _crew != null:
+		_crew.queue_free()
+		_crew = null
+	var row := AmbientKinds.pipe_crew(map_id)
+	var bodies := []
+	for i in 0 if row.is_empty() else PipeCrewShow.PEOPLE:
+		var body := somebody(CREW_KIND)
+		if body == null:
+			return
+		bodies.append([body, body.find_child("AnimationPlayer", true, false)])
+	if bodies.is_empty():
+		return
+	_crew = PipeCrewShow.new()
+	_crew.name = "PipeCrew"
+	add_child(_crew)
+	_crew.setup(bodies, row, ctx.run.run_seed + stage, _ground(stage))
+	_crew.crew.given = _crew_gave.get(map_id, 0.0)
+
+
+func _step_crew(delta: float) -> void:
+	if _crew == null:
+		return
+	var ball: Vector3 = ctx.player.shown_position()
+	var at: Vector3 = _crew.crew.pos
+	_crew.visible = at.distance_to(ball) < CREW_FAR_M
+	if not _crew.visible:
+		return
+	_look_wait -= delta if _views.is_empty() else 0.0
+	if _views.is_empty() and _look_wait <= 0.0:
+		_look_wait = LOOK_EVERY_S
+		_look_out()
+	var fight := false
+	for enemy in _enemies:
+		fight = fight or enemy.distance_to(at) < CREW_FIGHT_M
+	var rival := _rival()
+	var velocity: Vector3 = ctx.player.state.velocity
+	_crew.step(minf(delta, 0.1), ball, velocity, not fight, rival if rival.is_finite() and rival.distance_to(at) < CREW_GUEST_M else Vector3.INF)
+	for thing in _crew.happened:
+		_tell("crew_" + thing[0], thing[1], 1.0)
+		if thing[0] == "gift":
+			_crew_gave[String(ctx.stages.of(ctx.terrain.stage).map)] = _crew.crew.given
+			var aside := (at - ball).slide(velocity.normalized()) * Vector3(1.0, 0.0, 1.0)
+			ctx.build.give_cogs(ball + velocity * CREW_GIFT_S + aside.limit_length(CREW_GIFT_ASIDE_M), CREW_GIFT * _crew.crew.gift)
+	_crew.happened.clear()
+
+
 func _rival() -> Vector3:
 	var world = ctx.root.get("world") if ctx.root != null else null
 	var rogue = world.get("rogue") if world != null else null
@@ -223,7 +293,7 @@ func _tell(what: String, at: Vector3, force: float) -> void:
 	if FACTS.has(what):
 		ctx.events.world_fact.emit(FACTS[what], at)
 	if MOMENTS.has(what):
-		ctx.events.moment_seen.emit(MOMENTS[what], {"by": "barrow"} if what.begins_with("barrow_") else {"by": "float", "count": flock.following()})
+		ctx.events.moment_seen.emit(MOMENTS[what], {"by": "barrow"} if what.begins_with("barrow_") else {"by": "pipe_crew", "best": _crew.crew.marks[0]} if what.begins_with("crew_") else {"by": "float", "count": flock.following()})
 	if not SOUNDS.has(what) or _sound_wait > 0.0:
 		return
 	for voice in _voices:

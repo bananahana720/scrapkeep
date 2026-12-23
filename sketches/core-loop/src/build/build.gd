@@ -1473,6 +1473,15 @@ func queue_stats() -> Dictionary:
 	}
 
 
+# Cogs from somebody who is no machine, at most as many as one worth that much would have dropped here.
+func give_cogs(at: Vector3, worth: float) -> int:
+	if scrapless() or not ctx.flow.in_stage():
+		return 0
+	var amount := int(round(worth * float(ctx.flow.stage_def().get("kill_scrap", 1.0))))
+	scrap.drop_cogs(ctx.terrain.loot_point(at, ctx.player.ball_position()), amount)
+	return amount
+
+
 func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 	if has_transformer("shrapnel_bloom") and not ctx.run.last_kill_triggerless:
 		_kills.append(at)

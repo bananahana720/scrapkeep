@@ -18,6 +18,11 @@ const SLOW_M := 10.0
 # They dive this long before it is beside them, and the numbers are out this long before, so that they can be read.
 const DIVE_S := 1.75
 const SHOW_S := 1.3
+# Whoever rolls by far off loses them at the edge of the picture before they are beside each other, so all of it comes that
+# much sooner: the plates reach this far out, the picture is this wide for its depth, and the camera this far behind.
+const PLATES_M := 3.3
+const WIDE := 1.4
+const CAMERA_M := 7.7
 # A ball that comes straight at them may still jump: they hold out this long before it is there.
 const NERVE_S := 0.37
 # Further off than this, from skin to skin, it does not concern them.
@@ -37,6 +42,8 @@ const HOLD_S := 3.2
 const TOP := 5
 const STRICT_TOP := 3
 const HIGH := 4
+const MIDDLE := 3
+const MIDDLE_WORTH := 1.0 / 3.0
 
 # Rolling off: how far it keeps from the ball's skin, how fast it leaves the line, and how it comes to rest.
 const CLEAR_M := 1.4
@@ -68,6 +75,9 @@ var peek := 0.0
 var guest := Vector3.INF
 var marks: Array[int] = [1, 1, 1]
 var trick := ""
+# How much of their gift the ball has had so far, 0 to 1, and how much of it came with the last "gift".
+var given := 0.0
+var gift := 0.0
 # What happened since the last read: [what, where].
 var happened: Array = []
 
@@ -82,9 +92,8 @@ var _armed := true
 var _last := ""
 var _again := 0
 var _seed := 0
-var _given := false
 # A gift is theirs to give once the ball is past and has not hit them.
-var _owed := false
+var _owed := 0.0
 var _leave := 1.0
 var _way := Vector3.BACK
 var _off := 0.0
@@ -121,6 +130,11 @@ static func verdict(points: int, seed_number: int) -> Array[int]:
 	return [kind, other, clampi(kind - 2, 1, STRICT_TOP)]
 
 
+# What part of their gift a number is worth. A low one gets applause.
+static func worth(mark: int) -> float:
+	return 1.0 if mark >= HIGH else MIDDLE_WORTH if mark == MIDDLE else 0.0
+
+
 # The closer and the faster, the better: 1 to 4. The fifth is for something new.
 static func points_for_passing(gap: float, speed: float, near := NEAR_M) -> int:
 	var close := clampf(1.0 - (gap - CLOSE_M) / (near - CLOSE_M), 0.0, 1.0)
@@ -144,9 +158,10 @@ func step(dt: float, ball: Vector3, velocity: Vector3, calm := true, other := Ve
 	_armed = _armed or far > AGAIN_M
 	if state != ROLL and _touches(ball):
 		_hit(ball, level)
-	if _owed and not BallSense.sense(ball, velocity, 0.0, pos, RADIUS_M).coming():
-		_owed = false
-		_given = true
+	if _owed > 0.0 and not BallSense.sense(ball, velocity, 0.0, pos, RADIUS_M).coming():
+		gift = _owed
+		given += _owed
+		_owed = 0.0
 		happened.append(["gift", _end_at()])
 	match state:
 		SIT:
@@ -190,7 +205,8 @@ func _watch(ball: Vector3, velocity: Vector3, far: float) -> void:
 			_turn_to(TELL)
 		return
 	var passing := BallSense.sense(ball, velocity, 0.0, pos, RADIUS_M)
-	if not passing.coming() or passing.seconds > DIVE_S or passing.gap > _near:
+	# Beyond the horizon it is not known yet how near it will come.
+	if not passing.coming() or passing.seconds >= BallSense.HORIZON_S or passing.seconds > DIVE_S + _sooner(passing.gap, level.length()) or passing.gap > _near:
 		return
 	end = -1.0 if level.dot(along()) >= 0.0 else 1.0
 	if passing.hits():
@@ -213,9 +229,10 @@ func _dive(dt: float, ball: Vector3, velocity: Vector3) -> void:
 		_turn_to(OUT)
 		return
 	var passing := BallSense.sense(ball, velocity, 0.0, pos, RADIUS_M)
-	if inside < 1.0 or passing.hits() or (passing.coming() and passing.seconds > SHOW_S and t < DIVE_S):
+	var pace := _flat(velocity).length()
+	if inside < 1.0 or passing.hits() or (passing.coming() and passing.seconds > SHOW_S + _sooner(passing.gap, maxf(pace, SLOW_MPS)) and t < DIVE_S):
 		return
-	_judge("pass", points_for_passing(maxf(passing.gap, 0.0), _flat(velocity).length(), _near))
+	_judge("pass", points_for_passing(maxf(passing.gap, 0.0), pace, _near))
 	_turn_to(OUT)
 
 
@@ -233,7 +250,11 @@ func _judge(what: String, points: int) -> void:
 	marks = verdict(points, _seed)
 	out = 0.0
 	happened.append(["numbers", _end_at()])
-	_owed = marks[0] >= HIGH and not _given
+	_owed = maxf(worth(marks[0]) - given, 0.0)
+
+
+static func _sooner(gap: float, speed: float) -> float:
+	return maxf((gap + RADIUS_M + BALL_M + PLATES_M) / WIDE - CAMERA_M, 0.0) / speed
 
 
 func _will_clear(ball: Vector3, velocity: Vector3, seconds: float) -> bool:
@@ -264,7 +285,7 @@ func _hit(ball: Vector3, level: Vector3) -> void:
 	inside = 1.0
 	out = 0.0
 	trick = "ram"
-	_owed = false
+	_owed = 0.0
 	_last = "ram"
 	_again = 0
 	_armed = false

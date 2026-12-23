@@ -39,6 +39,8 @@ const ROWS := {
 	"floats_joined": {"rank": 36, "wait": 3.0, "every": 60.0},
 	"barrow_beaten": {"rank": 33, "wait": 3.0},
 	"barrow_wins": {"rank": 33, "wait": 3.0},
+	"crew_scored": {"rank": 32, "wait": 3.0, "every": 20.0},
+	"crew_rammed": {"rank": 33, "wait": 3.0},
 	"floats_left": {"rank": 34, "wait": 4.0, "every": 60.0},
 	"flight_stupid": {"rank": 35, "wait": 2.0},
 	"flight_long": {"rank": 30, "wait": 2.0},
