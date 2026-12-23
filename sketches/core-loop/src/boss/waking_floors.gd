@@ -58,10 +58,10 @@ const HELP_FIRST := 10.0
 const SEATS := 12
 const ENTRY_RADIUS := 42.0
 const SEAT_AWAY := 35.0
-const ROLLING := 3.0
 const RISE_SECONDS := 1.2
 const SEAT_DROP := 26.0
 const FIRST_AFTER := 5.5
+const FIRST_LATEST := 9.0
 # Coming in is no blow. Until then a ball rolling over a bolt of the first floor cracks nothing.
 const COMING_IN := 3.0
 const FIRST_LATEST := 9.0
@@ -348,9 +348,9 @@ func strike(at: Vector3, slam: bool, speed: float) -> bool:
 	var i := sector(at)
 	var old: int = leaves[i]
 	var ram := speed >= (8.0 if old == PATCH and not patch_holds else RAM_SPEED) and at.distance_to(target(i)) < 4.0
-	if not slam and (not ram or last_struck == i or lockout > 0.0):
 	ram = ram and (current_floor() != 1 or age >= COMING_IN)
 		return false
+	if not slam and (not ram or last_struck == i or lockout > 0.0):
 	if ready(i) and (slam or (current_floor() != 1 and speed >= OPEN_SPEED)) and (current_floor() != 1 or hump.distance_to(at) <= 10.0):
 		leaves[i] = OPEN
 		opening = i
@@ -497,16 +497,17 @@ func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
 	return "loose"
 
 
-# It comes up ahead of the ball's own way, or ahead of the view if the ball hardly rolls. The seat
-# is taken once, the moment the ball comes in, and nothing about the ball or the view changes.
+# It comes up ahead of the view: a ball let in from a kept run may fly one way and look another.
+# The seat is taken once, the moment the ball comes in, and nothing about the ball or the view changes.
+# It keeps its distance from where the ball rolls while it comes up, too.
 func arrive(ball: Vector3, travel: Vector3, gaze: Vector3) -> void:
-	var way := travel if Vector2(travel.x, travel.z).length() >= ROLLING else gaze
-	way = (way * Vector3(1, 0, 1)).normalized()
+	var way := (gaze * Vector3(1, 0, 1)).normalized()
+	var there := ball + travel * Vector3(1, 0, 1) * RISE_SECONDS * 1.15
 	var least := INF
 	for i in SEATS:
 		var place := seat_at(i)
 		var to := (place - ball) * Vector3(1, 0, 1)
-		if to.length() < SEAT_AWAY:
+		if place.distance_to(Geometry3D.get_closest_point_to_segment(place, ball, there)) < SEAT_AWAY:
 			continue
 		var off := absf(to.signed_angle_to(way, Vector3.UP))
 		if off < least:
