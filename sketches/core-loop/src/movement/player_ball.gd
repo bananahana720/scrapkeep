@@ -1217,7 +1217,7 @@ func verb_ready(verb: String) -> bool:
 
 func mount_ready() -> bool:
 	return not _frozen and not kit.mounted and kit.on(Augments.PYLON) and kit.mount_block <= 0.0 and face_in_reach() \
-			and (mobility_started() or not (interact_claim.is_valid() and interact_claim.call(true)))
+			and (mobility_started() and not _free_use() or not thing_in_front())
 
 
 func _harpoon_refusal() -> String:
@@ -1446,7 +1446,31 @@ func _rolls_on() -> bool:
 	return tree.knob("throw_poles") and state.velocity.length() > Tuning.POLE_ROLL
 
 
+# With these turns the key makes a move on the rope too, so there as well the thing in front has it first.
+func _free_use() -> bool:
+	return tree.knob("throw_poles") or tree.knob("mount_pass")
+
+
+func pole_ready() -> bool:
+	return not _frozen and tree.knob("throw_poles") and kit.on(Augments.PYLON) and not kit.mounted and kit.line_state != Augments.LINE_SMASH \
+		and (_rolls_on() or not face_in_reach()) and (kit.hooked or not mobility_started())
+
+
+# Something to open or buy stands right here.
+func thing_in_front() -> bool:
+	return interact_claim.is_valid() and interact_claim.call(true)
+
+
+# Whether the use key goes to something in the park now, and to no move of the ball.
+func use_taken() -> bool:
+	return interact_claim.is_valid() and interact_claim.call(kit.hooked or kit.on(Augments.PYLON) and not _rolls_on() and face_in_reach())
+
+
 func _route_interact() -> void:
+	if intent.mount_pressed and kit.hooked and not kit.mounted and _free_use() and use_taken():
+		intent.mount_pressed = false
+		intent.interact_pressed = true
+		return
 	if intent.mount_pressed and kit.hooked and not kit.mounted and (_rolls_on() or not face_in_reach()) and _throw_pole():
 		intent.mount_pressed = false
 		return

@@ -1,0 +1,101 @@
+extends RefCounted
+
+const AbilityState := preload("res://src/core/ability_state.gd")
+const CraftTurns := preload("res://src/core/craft_turns.gd")
+const Weapons := preload("res://src/combat/weapons.gd")
+
+# The craft turns whose move is a press nobody would guess: which of its keys (craft_turns.gd "press") make it
+# happen right now, and whether it has been done. No keys: at this moment the press would do nothing.
+const REACH := 26.0
+const HELPED := {
+	"turn_s_standing": "_pole", "turn_s_pass": "_pass", "turn_t_carry": "_carry", "turn_k_wait": "_call",
+	"turn_l_tag": "_tag", "turn_l_circuit": "_beacon", "turn_p_crash": "_tie", "turn_p_pin": "_tie",
+}
+
+var ctx
+var combat
+
+
+func _init(ctx_ref, combat_ref) -> void:
+	ctx = ctx_ref
+	combat = combat_ref
+
+
+# {"id", "press", "at"} of the newest of these turns whose move would do something now. "at" is INF for a
+# move of the ball, else the place it goes to.
+func offer(turns: Array) -> Dictionary:
+	for i in range(turns.size() - 1, -1, -1):
+		var id := String(turns[i])
+		var press: Array = call(HELPED[id]) if HELPED.has(id) else []
+		if not press.is_empty():
+			return {"id": id, "press": press, "at": ctx.player.kit.aim["point"] if HELPED[id] == "_tie" else Vector3.INF}
+	return {}
+
+
+# Asked many times a second, so something that lasts a moment is enough.
+func done(id: String) -> bool:
+	match id:
+		"turn_s_standing":
+			return combat.poles.thrown > 0
+		"turn_s_pass":
+			return ctx.player.kit.mounted
+		"turn_t_carry":
+			return combat.get_node("TarnClaw").thrown > 0
+		"turn_k_wait":
+			return combat.sticky.charges.any(func(c): return c.has("called"))
+		"turn_l_tag":
+			return combat.tally.tagged() != null
+		"turn_l_circuit":
+			return not combat.tally.track().is_empty()
+		"turn_p_crash", "turn_p_pin":
+			return combat.patch.throwing()
+	return false
+
+
+func _pole() -> Array:
+	var player = ctx.player
+	if player.use_taken() or not player.pole_ready() or _near(REACH).is_empty():
+		return []
+	return ["interact"] if combat.poles.can_throw(player.ball_position(), -player.drive_basis.z, player.planar_velocity().length()) else []
+
+
+func _pass() -> Array:
+	return ["interact"] if not ctx.player.use_taken() and ctx.player.mount_ready() else []
+
+
+func _carry() -> Array:
+	var claw = combat.get_node("TarnClaw")
+	if claw.carrying():
+		return ["fire"]
+	return _tool("turn_t_carry") if claw.can_seize(_near(Weapons.CLAMP_RADIUS_MAX + 4.0)) else []
+
+
+func _call() -> Array:
+	var ripe: bool = combat.sticky.charges.any(func(c):
+		return not c.has("called") and not combat.nearest_enemies(c["pos"], float(c["radius"]), 1).is_empty())
+	return _tool("turn_k_wait") if ripe else []
+
+
+func _tag() -> Array:
+	return _tool("turn_l_tag") if combat.tally.tag_offered() != null else []
+
+
+func _beacon() -> Array:
+	return _tool("turn_l_circuit") if not _near(REACH).is_empty() and bool(combat.tally.card_aim()["valid"]) else []
+
+
+func _tie() -> Array:
+	return ["harpoon"] if ctx.player.verb_ready("harpoon") and combat.patch.hook_ties() else []
+
+
+func _near(reach: float) -> Array:
+	return combat.nearest_enemies(ctx.player.ball_position(), reach, 8)
+
+
+# First the tool, then the trigger. With the tool in hand only the trigger is left.
+func _tool(id: String) -> Array:
+	var abilities = ctx.player.abilities
+	if not abilities.ready(AbilityState.SPECIAL):
+		return []
+	var press: Array = CraftTurns.press(id)
+	return press.slice(1) if abilities.selected == AbilityState.SPECIAL else press

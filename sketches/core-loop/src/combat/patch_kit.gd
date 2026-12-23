@@ -50,6 +50,21 @@ func pinned() -> Array:
 	return _pins.map(func(p): return p["body"])
 
 
+# Whether a machine or a bale is on its way now.
+func throwing() -> bool:
+	return not _flights.is_empty()
+
+
+# Whether a hook on what is marked now is the next step: first any machine that can be moved, then what the turn
+# sends it into, another machine or a wall.
+func hook_ties() -> bool:
+	var aimed: Node3D = ctx.player.hook_marks()
+	var crash: bool = ctx.player.tree.knob("tie_crash")
+	if not _hooked_at.is_finite() or _idle >= Weapons.TIE_FRESH_S or (not crash and not _alive(_hooked)):
+		return _movable(aimed)
+	return _machine(aimed) and aimed != _hooked if crash else not _machine(aimed)
+
+
 func _alive(body) -> bool:
 	return is_instance_valid(body) and not DamageDoor.dead(body)
 

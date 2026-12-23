@@ -208,6 +208,8 @@ func emblem() -> Dictionary:
 func drawn_words() -> PackedStringArray:
 	var words := Keycap.words(KitArt.pick_key(key, has_focus() or _taken))
 	if not _art.is_empty():
+		for pressed_key in KitArt.press_keys(node_id()):
+			words.append_array(Keycap.words(pressed_key))
 		words.append(accessibility_name)
 		for row in _comparisons:
 			words.append_array(PackedStringArray(row))

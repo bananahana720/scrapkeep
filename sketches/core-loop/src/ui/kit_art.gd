@@ -9,6 +9,7 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Art := preload("res://src/ui/choice_pictures.gd")
 const KitChoices := preload("res://src/ui/kit_choices.gd")
+const CraftTurns := preload("res://src/core/craft_turns.gd")
 
 
 const SIZE := Vector2(448.0, 524.0)
@@ -16,6 +17,9 @@ const PICTURE := Rect2(14.0, 14.0, 420.0, 274.0)
 const SOCKET := Rect2(30.0, 265.0, 76.0, 76.0)
 const GLOW := preload("res://assets/ui/kit_glow.svg")
 const GLINT_PERIOD := 2.1
+const PRESS_AT := Vector2(128.0, 256.0)
+const PRESS_H := 32.0
+const PRESS_GAP := 6.0
 const FLUTTER := {
 	"picture": preload("res://assets/ui/kit_flutter.svg"),
 	"mark": preload("res://assets/ui/kit_flutter_mark.svg"),
@@ -143,6 +147,7 @@ static func draw_face(canvas: Control, art: Dictionary, node: Dictionary, rows: 
 	canvas.draw_texture_rect(GLOW, SOCKET.grow(20.0 if lit else 12.0), false, Color(art.ink, 0.55 if lit else 0.28))
 	UiDraw.pill(canvas, SOCKET, Palette.CHARCOAL, Palette.LEDGER_CREAM if lit else edge)
 	canvas.draw_texture_rect(art.mark, SOCKET.grow(-2.0), false)
+	draw_press(canvas, press_keys(String(node.get("id", ""))))
 	var font := UiFonts.face(UiTokens.Hand.KEEPER)
 	var title_size := fit(font, node.name, 300.0, UiTokens.HEADING)
 	canvas.draw_string(font, Vector2(121, 329), node.name, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, Palette.LEDGER_CREAM)
@@ -150,6 +155,27 @@ static func draw_face(canvas: Control, art: Dictionary, node: Dictionary, rows: 
 		_draw_comparison(canvas, rows[i], art.ink, 374.0 + i * 54.0, i, node)
 	draw_pick_key(canvas, Vector2(SIZE.x * 0.5, SIZE.y - 41.0), 184.0, pick_key(key, lit), lit, lift)
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# The keys that make a craft turn's move happen, beside its mark. None for any other upgrade.
+static func press_keys(id: String) -> Array[String]:
+	return Glyphs.of_press(CraftTurns.press(id))
+
+
+static func draw_press(canvas: Control, keys: Array[String]) -> void:
+	if keys.is_empty():
+		return
+	var width := -PRESS_GAP
+	for key in keys:
+		width += Keycap.size_of(key, PRESS_H).x + PRESS_GAP
+	var at := PRESS_AT
+	UiDraw.steel_plate(canvas, Rect2(at.x - 10.0, at.y - PRESS_H * 0.5 - 6.0, width + 20.0, PRESS_H + 12.0))
+	for key in keys:
+		var room := Keycap.size_of(key, PRESS_H).x
+		var drawn := Keycap.is_mouse(key)
+		Keycap.draw(canvas, at + Vector2(room * 0.5, 0.0), key, Palette.LEDGER_CREAM if drawn else UiTokens.INK, PRESS_H,
+			Palette.LEDGER_CREAM, Palette.LEDGER_CREAM.darkened(0.35))
+		at.x += room + PRESS_GAP
 
 
 static func fit(font: Font, text: String, width: float, preferred: int) -> int:

@@ -8,9 +8,18 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const TurnMoves := preload("res://src/combat/turn_moves.gd")
 
 
 const RETIRE_AFTER := {"roll": 3, "slam": 3, "plate": 1}
+# The keys of a craft turn stand by the ball while its move would do something, until it has been done once.
+# They come after a moment, stay over a short gap, and leave after TURN_SHOW until the next good moment.
+const TURN_SETTLE := 0.2
+const TURN_GAP := 0.3
+const TURN_SHOW := 6.0
+const TURN_REST := 5.0
+const TURN_PAUSE := 1.0
+const TARGET_OFFSET := Vector2(0.0, -64.0)
 const DRIVE_LEARNED := 0.3
 const DRIVE_LEAD := 2.5
 const STEER_DEADZONE := 0.3
@@ -50,6 +59,9 @@ var _contact := {}
 var _plate_shown := false
 var _plate_at := Vector3.INF
 var _plate_retired := false
+var _moves: TurnMoves
+var _turn := {}
+var _turn_rest := 0.0
 
 
 func setup(game_ref, profile_ref) -> void:
@@ -75,12 +87,14 @@ func new_run() -> void:
 	shown = []
 	_was_drawn = {}
 	_glance = {}
+	_turn = {}
+	_turn_rest = 0.0
 	_plate_retired = false
 	_plate_at = Vector3.INF
 
 
 func retired(id: String) -> bool:
-	return profile.uses(id) >= RETIRE_AFTER[id]
+	return profile.uses(id) >= RETIRE_AFTER.get(id, 1)
 
 
 func drive_leads() -> bool:
@@ -136,6 +150,7 @@ func step(delta: float, stage_card := false) -> void:
 			_glance = {}
 		else:
 			_add("plate", player.shown_position(), Vector2.ZERO, "streak", [])
+	_teach_turn(delta)
 	var drawn_now := {}
 	for lesson in shown:
 		drawn_now[lesson["id"]] = true
@@ -177,6 +192,52 @@ func _teach_slam(player) -> void:
 	var hub: Vector3 = game.flow.warden.global_position if is_instance_valid(game.flow.warden) else ball
 	if _slam_spots().any(func(spot): return ball.distance_to(spot) <= SKIP_LESSON_REACH and hub.distance_to(ball) > hub.distance_to(spot)):
 		_add("slam", ball, BALL_OFFSET, "end", parts)
+
+
+func _teach_turn(delta: float) -> void:
+	var combat = game.get("combat")
+	var tree = game.player.get("tree")
+	if combat == null or tree == null or tree.turns.is_empty():
+		return
+	if _moves == null:
+		_moves = TurnMoves.new(game.ctx, combat)
+	var open: Array = tree.turns.filter(func(id): return not retired(id))
+	for id: String in open:
+		if _moves.done(id):
+			profile.add_use(id)
+			_turn = {}
+			return
+	_turn_rest = maxf(0.0, _turn_rest - delta)
+	var hushed := _turn_hushed()
+	var offer: Dictionary = {} if hushed or open.is_empty() else _moves.offer(open)
+	if not offer.is_empty() and _turn.is_empty() and _turn_rest <= 0.0:
+		_turn = {"age": -TURN_SETTLE}
+	if _turn.is_empty():
+		return
+	_turn["gap"] = float(_turn.get("gap", 0.0)) + delta if offer.is_empty() else 0.0
+	if hushed or float(_turn["gap"]) > TURN_GAP:
+		# The rest runs from when the keys left, not from the end of the moment.
+		var age := float(_turn["age"])
+		_turn_rest = 0.0 if age < 0.0 else TURN_PAUSE if age < TURN_SHOW else maxf(TURN_PAUSE, TURN_REST + TURN_SHOW - age)
+		_turn = {}
+		return
+	_turn.merge(offer, true)
+	_turn["age"] = float(_turn["age"]) + delta
+	if float(_turn["age"]) < 0.0 or float(_turn["age"]) >= TURN_SHOW:
+		return
+	var parts := Glyphs.of_press(_turn["press"]).map(func(key): return {"key": key})
+	if _turn["at"].is_finite():
+		_add(_turn["id"], _turn["at"], TARGET_OFFSET, "centre", parts)
+	else:
+		_add(_turn["id"], game.player.shown_position(), BALL_OFFSET, "end", parts)
+
+
+# A Warden, another card or voice line, another lesson, and whatever can be opened right here come first.
+func _turn_hushed() -> bool:
+	var busy = game.ctx.get("screen_busy")
+	return not shown.is_empty() or game.flow.engaged() or game.player.thing_in_front() or game.build.economy.station != "" \
+		or game.hud.launch_card.showing() or game.hud.holding_dialogue() \
+		or busy != null and (busy.showing() != "" or busy.held_back())
 
 
 func _on_glanced(enemy: Node3D, _kind: String, punch: float, plating: float) -> void:
