@@ -983,7 +983,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		if what == "fired":
 			var top: Vector3 = l["home"]
 			facts.append({"kind": "fact", "fact": "lift_fired", "at": top})
-			puff(top + Vector3.UP * 0.5, 4.0)
+			_puff(top + Vector3.UP * 0.5, 4.0)
 		_needle(l["needle"], l["cycle"].gauge() if not l["spec"].get("waits", false) or not l["aim"].is_empty() else 0.0)
 		if riding or l["aim"].is_empty() or not _at_mouth(ball, l["home"] + Vector3.UP * LIFT_REST_SINK, float(l["spec"]["radius"]), LIFT_CATCH_M):
 			continue
@@ -992,7 +992,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 				{"release_heading": l["aim"]["heading"]})
 			facts.append({"kind": "ride", "ride": ride})
 			facts.append({"kind": "fact", "fact": "lift_fired", "at": l["home"]})
-			puff(l["home"] + Vector3.UP * 1.5, 6.0)
+			_puff(l["home"] + Vector3.UP * 1.5, 6.0)
 			riding = true
 	var planar := Vector2(velocity.x, velocity.z).length()
 	for l in launchers:
@@ -1030,7 +1030,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			facts.append({"kind": "fact", "fact": String(spec["style"]) + "_fired", "at": l["mouth"]})
 			if hooked_launcher:
 				facts.append({"kind": "fact", "fact": "launcher_grapple_chained", "at": l["mouth"]})
-			puff(l["mouth"] + Vector3.UP * 1.5, 6.0)
+			_puff(l["mouth"] + Vector3.UP * 1.5, 6.0)
 			riding = true
 	for c in cables:
 		c["rest"] = maxf(0.0, c["rest"] - delta)
@@ -1136,7 +1136,7 @@ func set_cinder_glow(glow: float) -> void:
 
 
 func steam(at: Vector3) -> void:
-	puff(at + Vector3.UP * 0.5, 2.5)
+	_puff(at + Vector3.UP * 0.5, 2.5)
 
 
 func _build_cinder(spec: Dictionary) -> Dictionary:
@@ -1855,6 +1855,11 @@ func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
 	return Vector3.INF
 
 
+# A cloud of the machines' own steam, for a neighbour of theirs that blows.
+func steam_cloud(at: Vector3, size: float) -> void:
+	_puff(at, size)
+
+
 func lift_top(index: int) -> float:
 	return lifts[index]["body"].global_position.y + 0.5
 
@@ -2152,7 +2157,7 @@ func _step_valve(v: Dictionary, delta: float, ball: Vector3, planar: float, kit,
 	facts.append({"kind": "fact", "fact": "valve_smashed", "at": at})
 	facts.append({"kind": "fact", "fact": "route_opened", "at": v["door_home"]})
 	_open_cache(v, at, facts)
-	puff(at, 5.0)
+	_puff(at, 5.0)
 	var vent = v["spec"].get("vent")
 	if vent != null:
 		v["plume"].visible = true
@@ -2345,7 +2350,7 @@ func _arm_sluice(s: Dictionary, facts: Array, paid: bool) -> bool:
 	if s["pay_ring"] != null:
 		(s["pay_ring"] as MeshInstance3D).visible = false
 	facts.append({"kind": "fact", "fact": "sluice_warning", "at": s["at"]})
-	puff(s["at"], 4.5)
+	_puff(s["at"], 4.5)
 	return true
 
 
@@ -2396,8 +2401,8 @@ func _step_sluice_valve(s: Dictionary, delta: float, motion: Dictionary, facts: 
 			var lane_from: Vector3 = s["lane_from"]
 			var lane_dir: Vector3 = s["dir"]
 			var lane_len: float = float(s["length"])
-			puff(lane_from + Vector3.UP * 1.2, 5.0)
-			puff(lane_from + lane_dir * (lane_len * 0.5) + Vector3.UP * 1.2, 4.0)
+			_puff(lane_from + Vector3.UP * 1.2, 5.0)
+			_puff(lane_from + lane_dir * (lane_len * 0.5) + Vector3.UP * 1.2, 4.0)
 			if is_inside_tree():
 				for frac in [0.1, 0.38, 0.68, 0.94]:
 					var spot := lane_from + lane_dir * (lane_len * float(frac)) + Vector3.UP * 0.9
@@ -2729,7 +2734,7 @@ func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Arr
 	else:
 		facts.append({"kind": "codex", "id": "sprint_through", "at": centre})
 	for k in 5:
-		puff(centre + Vector3(_puff_rng.randf_range(-3.0, 3.0), _puff_rng.randf_range(-1.5, 2.0), _puff_rng.randf_range(-1.0, 1.0)), 2.5)
+		_puff(centre + Vector3(_puff_rng.randf_range(-3.0, 3.0), _puff_rng.randf_range(-1.5, 2.0), _puff_rng.randf_range(-1.0, 1.0)), 2.5)
 
 
 func _build_thermal(spec: Dictionary) -> Dictionary:
@@ -2828,7 +2833,7 @@ static func _needle(needle: MeshInstance3D, g: float) -> void:
 			bmat.albedo_color = Palette.RUST.darkened(0.25)
 
 
-func puff(at: Vector3, size: float) -> void:
+func _puff(at: Vector3, size: float) -> void:
 	var node := MeshInstance3D.new()
 	node.mesh = PropMeshes.steam_puff_cloud()
 	var puff_mat: StandardMaterial3D = (_steam_mat as StandardMaterial3D).duplicate() as StandardMaterial3D if _steam_mat is StandardMaterial3D else null

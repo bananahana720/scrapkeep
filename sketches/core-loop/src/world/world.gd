@@ -1287,7 +1287,7 @@ func _step_draft(delta: float, ball: Vector3, velocity: Vector3) -> void:
 	var machines = contraptions.get(ctx.flow.stage())
 	if machines != null:
 		for at in draft.puffs:
-			machines.puff(at, ShaftDraft.PUFF_SIZE)
+			machines.steam_cloud(at, ShaftDraft.PUFF_SIZE)
 
 
 func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
