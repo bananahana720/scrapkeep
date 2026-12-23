@@ -31,10 +31,8 @@ const RIDES := {
 	"kite": [Vector3(284, 68, 18), Vector3(200, 113, 130), 34.0],
 	"roost": [Vector3(-285, 67, 115), Vector3(-165, 98, 330), 28.0],
 	"east_wheel": [Vector3(227, 84, 580.8), Vector3(183.5, 92, 569.2), 30.0],
-	"west_wheel": [Vector3(-61.25, 84, 298), Vector3(-49, 92, 342), 30.0],
-	# The same wheel if its last cable ended nearer to the first rope.
+	# The west wheel forks: one branch to the first rope, one to the third.
 	"west_to_1": [Vector3(-61.25, 84, 298), Vector3(-44, 92, 325), 30.0],
-	# A branch where the second cable of that wheel ends, on the line of the third rope.
 	"west_to_3": [Vector3(-155, 74, 345), Vector3(-134, 86, 384), 30.0]}
 const LATE_MOST := 0.6
 const SIDE_MOST := 3.0
