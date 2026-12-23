@@ -44,6 +44,8 @@ func _run() -> void:
 	game.flow.choose_class(0)
 	game.test_mode = false
 	game.bot_driven = false
+	# Where a rack stands the gift hangs on it and no card comes. The card is for a map without one.
+	game.build.racks.clear()
 	game.flow.show_start_card()
 	await _frames(2)
 	await _card_under_loading()
