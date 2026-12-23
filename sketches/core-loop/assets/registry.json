@@ -11319,6 +11319,42 @@
    }
   },
   {
+   "id": "machine_burrower.glb",
+   "path": "res://assets/models/machines/burrower.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in burrower.json"
+   }
+  },
+  {
+   "id": "machine_burrower_far.glb",
+   "path": "res://assets/models/machines/burrower_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_burrower_parts.glb",
+   "path": "res://assets/models/machines/burrower_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_chaser.glb",
    "path": "res://assets/models/machines/chaser.glb",
    "class": "enemy",
@@ -11381,6 +11417,42 @@
   {
    "id": "machine_dispatcher_parts.glb",
    "path": "res://assets/models/machines/dispatcher_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_drill_crew.glb",
+   "path": "res://assets/models/machines/drill_crew.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in drill_crew.json"
+   }
+  },
+  {
+   "id": "machine_drill_crew_far.glb",
+   "path": "res://assets/models/machines/drill_crew_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_drill_crew_parts.glb",
+   "path": "res://assets/models/machines/drill_crew_parts.glb",
    "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
@@ -11463,6 +11535,42 @@
    }
   },
   {
+   "id": "machine_lamp_swarm.glb",
+   "path": "res://assets/models/machines/lamp_swarm.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in lamp_swarm.json"
+   }
+  },
+  {
+   "id": "machine_lamp_swarm_far.glb",
+   "path": "res://assets/models/machines/lamp_swarm_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_lamp_swarm_parts.glb",
+   "path": "res://assets/models/machines/lamp_swarm_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_lobber.glb",
    "path": "res://assets/models/machines/lobber.glb",
    "class": "enemy",
@@ -11535,6 +11643,42 @@
    }
   },
   {
+   "id": "machine_pit_jaw.glb",
+   "path": "res://assets/models/machines/pit_jaw.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in pit_jaw.json"
+   }
+  },
+  {
+   "id": "machine_pit_jaw_far.glb",
+   "path": "res://assets/models/machines/pit_jaw_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_pit_jaw_parts.glb",
+   "path": "res://assets/models/machines/pit_jaw_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_plated_brute.glb",
    "path": "res://assets/models/machines/plated_brute.glb",
    "class": "enemy",
@@ -11561,6 +11705,42 @@
   {
    "id": "machine_plated_brute_parts.glb",
    "path": "res://assets/models/machines/plated_brute_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_prop_crew.glb",
+   "path": "res://assets/models/machines/prop_crew.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in prop_crew.json"
+   }
+  },
+  {
+   "id": "machine_prop_crew_far.glb",
+   "path": "res://assets/models/machines/prop_crew_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_prop_crew_parts.glb",
+   "path": "res://assets/models/machines/prop_crew_parts.glb",
    "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
@@ -68940,27 +69120,42 @@
   "machine_boom_tender.glb",
   "machine_boom_tender_far.glb",
   "machine_boom_tender_parts.glb",
+  "machine_burrower.glb",
+  "machine_burrower_far.glb",
+  "machine_burrower_parts.glb",
   "machine_chaser.glb",
   "machine_chaser_far.glb",
   "machine_chaser_parts.glb",
   "machine_dispatcher.glb",
   "machine_dispatcher_far.glb",
   "machine_dispatcher_parts.glb",
+  "machine_drill_crew.glb",
+  "machine_drill_crew_far.glb",
+  "machine_drill_crew_parts.glb",
   "machine_foreman.glb",
   "machine_foreman_far.glb",
   "machine_foreman_parts.glb",
   "machine_hooker.glb",
   "machine_hooker_far.glb",
   "machine_hooker_parts.glb",
+  "machine_lamp_swarm.glb",
+  "machine_lamp_swarm_far.glb",
+  "machine_lamp_swarm_parts.glb",
   "machine_lobber.glb",
   "machine_lobber_far.glb",
   "machine_lobber_parts.glb",
   "machine_mag_trapper.glb",
   "machine_mag_trapper_far.glb",
   "machine_mag_trapper_parts.glb",
+  "machine_pit_jaw.glb",
+  "machine_pit_jaw_far.glb",
+  "machine_pit_jaw_parts.glb",
   "machine_plated_brute.glb",
   "machine_plated_brute_far.glb",
   "machine_plated_brute_parts.glb",
+  "machine_prop_crew.glb",
+  "machine_prop_crew_far.glb",
+  "machine_prop_crew_parts.glb",
   "machine_ramp_flipper.glb",
   "machine_ramp_flipper_far.glb",
   "machine_ramp_flipper_parts.glb",
