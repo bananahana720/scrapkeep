@@ -7,7 +7,8 @@ extends RefCounted
 # slice. A disc aimed at a ball up a wall therefore lies up there with it. A street or a slice
 # walks its floor out from where it starts, and a wall it runs into does not lift that floor.
 # Above the floor, a wall is reached no higher than CLIMB_M. Ground gentle enough to roll up as
-# floor is never cut.
+# floor is never cut, but a ledge is: flat ground more than CLIMB_M above both the floor and the
+# mark's own ground, and higher than a bank beside the middle line could have rolled up to.
 
 const CLIMB_M := 2.0
 # Up a wall the mark is filled only this high; above it, to CLIMB_M, only its outline runs.
@@ -72,19 +73,33 @@ func forget() -> void:
 
 
 func floor_at(point: Vector3) -> float:
-	var line := Vector2(to.x - from.x, to.z - from.z)
-	var share := 0.0
-	if line.length_squared() > 0.0001:
-		share = clampf(Vector2(point.x - from.x, point.z - from.z).dot(line) / line.length_squared(), 0.0, 1.0)
-	var at := share * (POSTS - 1)
+	var at := _share(point) * (POSTS - 1)
 	var i := mini(int(at), POSTS - 2)
 	return lerpf(posts[i], posts[i + 1], at - i)
 
 
+# How far to the side of the middle line a point lies, seen from above.
+func aside(point: Vector3) -> float:
+	return Vector2(point.x - from.x, point.z - from.z).distance_to(Vector2(to.x - from.x, to.z - from.z) * _share(point))
+
+
+func _share(point: Vector3) -> float:
+	var line := Vector2(to.x - from.x, to.z - from.z)
+	if line.length_squared() <= 0.0001:
+		return 0.0
+	return clampf(Vector2(point.x - from.x, point.z - from.z).dot(line) / line.length_squared(), 0.0, 1.0)
+
+
 # Whether the blow reaches the ground under `point`.
 func reaches(point: Vector3, ground: Callable) -> bool:
-	if not ground.is_valid() or float(ground.call(point)) - floor_at(point) <= CLIMB_M:
+	if not ground.is_valid():
 		return true
+	var height := float(ground.call(point))
+	var under := floor_at(point)
+	if height - under <= CLIMB_M:
+		return true
+	if height - maxf(under, from.y) > CLIMB_M + WALL_GRADE * aside(point):
+		return false
 	var east := Vector3(SLOPE_STEP_M, 0.0, 0.0)
 	var south := Vector3(0.0, 0.0, SLOPE_STEP_M)
 	var rise := Vector2(float(ground.call(point + east)) - float(ground.call(point - east)),

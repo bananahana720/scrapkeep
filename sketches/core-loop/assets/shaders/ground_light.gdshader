@@ -36,14 +36,15 @@ instance uniform vec4 middle;
 instance uniform vec4 floor_near;
 instance uniform vec4 floor_far;
 
-float floor_under(vec2 p) {
+// The walked floor under p, and how far to the side of the middle line p lies.
+vec2 floor_under(vec2 p) {
 	vec2 line = middle.zw - middle.xy;
 	float share = clamp(dot(p - middle.xy, line) / max(dot(line, line), 0.0001), 0.0, 1.0);
 	float along = share * 7.0;
 	int i = min(int(along), 6);
 	float a = i < 4 ? floor_near[i] : floor_far[i - 4];
 	float b = i + 1 < 4 ? floor_near[i + 1] : floor_far[i - 3];
-	return mix(a, b, along - float(i));
+	return vec2(mix(a, b, along - float(i)), length(p - middle.xy - line * share));
 }
 
 float wrap_angle(float a) {
@@ -107,8 +108,14 @@ void fragment() {
 		face = -face;
 	}
 	// A wall takes the light only as high as the blow reaches up it.
-	float over = at.y - floor_under(p);
+	vec2 under = floor_under(p);
+	float over = at.y - under.x;
 	if (face.y < climb.y && over > climb.x) {
+		discard;
+	}
+	// Nor does it take a ledge higher than any bank beside the middle line rolls up to (reach.gd).
+	float grade = sqrt(1.0 - climb.y * climb.y) / climb.y;
+	if (at.y - max(under.x, origin.y) > climb.x + grade * under.y) {
 		discard;
 	}
 	// Surfaces that face up, to about 83 degrees from level: floors, banks and ridable walls,

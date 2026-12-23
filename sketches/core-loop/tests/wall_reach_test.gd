@@ -15,6 +15,15 @@ const FOOT := 4.0
 # Metres of rise per metre out past the foot of the wall: about 72 degrees.
 const RISE := 3.0
 
+# A level floor with a flat ledge 8 m up past x = FOOT, and a second floor at the first one's
+# height beyond a 9 m pit that lies from z = 10 to z = 20.
+class Shelf extends RefCounted:
+	func height(x: float, z: float) -> float:
+		if x > FOOT:
+			return 8.0
+		return -9.0 if z > 10.0 and z < 20.0 else 0.0
+
+
 var t := T.new("wall_reach_test")
 var world: Node3D
 
@@ -67,6 +76,15 @@ func _run() -> void:
 	_up_the_slope("ring at the foot of a slope", at_foot, canyon, 60.0)
 	var up_it: Node3D = Telegraph.lane(world, canyon, Threat.Type.LANE, Vector3(2.0, 0.0, 90.0), Vector3.LEFT, 18.0, 8.0)
 	_up_the_slope("street up a slope", up_it, canyon, 90.0)
+
+	var shelf := Shelf.new()
+	var under: Node3D = Telegraph.lane(world, shelf, Threat.Type.LANE, Vector3(1.0, 0.0, -5.0), Vector3.BACK, 40.0, 8.0)
+	under.set_progress(0.5)
+	for case: Array in [["on the ledge above the street", Vector3(4.5, 8.0, 2.0), false],
+			["on the far side of the pit", Vector3(1.0, 0.0, 30.0), true]]:
+		var at: Vector3 = case[1] + Vector3.UP * Tuning.RADIUS
+		t.eq("a ball %s: the hit" % case[0], under.contains(at), case[2])
+		t.eq("a ball %s: the mark" % case[0], _lit(under.light(), shelf, at), case[2])
 	quit(t.verdict())
 
 
@@ -112,8 +130,8 @@ func _up_the_wall(name: String, mark: Node3D, canyon: Canyon, z: float, hit: Arr
 
 # Whether the light takes the surface under the ball: the height window and the wall cut of
 # assets/shaders/ground_light.gdshader, read from the numbers the light holds.
-func _lit(light: GeometryInstance3D, canyon: Canyon, ball: Vector3) -> bool:
-	var surface := canyon.height(ball.x, ball.z)
+func _lit(light: GeometryInstance3D, canyon: RefCounted, ball: Vector3) -> bool:
+	var surface: float = canyon.height(ball.x, ball.z)
 	var origin: Vector4 = light.get_instance_shader_parameter("origin")
 	var p := Vector2(ball.x - origin.x, ball.z - origin.z)
 	var band: Vector4 = light.get_instance_shader_parameter("band")
@@ -129,7 +147,9 @@ func _lit(light: GeometryInstance3D, canyon: Canyon, ball: Vector3) -> bool:
 	var posts := [near.x, near.y, near.z, near.w, far.x, far.y, far.z, far.w]
 	var i := mini(int(along), 6)
 	var floor_y := lerpf(posts[i], posts[i + 1], along - i)
-	var rise := (canyon.height(ball.x + 0.5, ball.z) - canyon.height(ball.x - 0.5, ball.z))
+	var rise: float = (canyon.height(ball.x + 0.5, ball.z) - canyon.height(ball.x - 0.5, ball.z))
 	var upright := 1.0 / sqrt(1.0 + rise * rise)
 	var climb: Vector3 = GroundLight.shared_material().get_shader_parameter("climb")
-	return not (upright < climb.y and surface - floor_y > climb.x)
+	var aside := p.distance_to(from + line * along / 7.0)
+	var ledge := surface - maxf(floor_y, origin.y) > climb.x + sqrt(1.0 - climb.y * climb.y) / climb.y * aside
+	return not (ledge or upright < climb.y and surface - floor_y > climb.x)
