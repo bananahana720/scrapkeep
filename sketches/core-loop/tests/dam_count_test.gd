@@ -98,9 +98,11 @@ func _stuck(hz: int) -> void:
 		t.check(label + "the drum runs there and never jumps", most < 60.0 * dt, "%.2f m in a tick" % most)
 	var moved := Count.new()
 	moved.dry = Count.STUCK
-	while not moved.live():
+	for i in 20 * hz:
+		if moved.live():
+			break
 		moved.advance(dt, 0.0 if moved.time < 0.5 else -22.0)
-	t.check("%d Hz: the count goes on where its first lamp lit" % hz, moved.lane == 0 and moved.duration == Count.HELP_OPEN, str(moved.lane))
+	t.check("%d Hz: the count goes on where its first lamp lit" % hz, moved.live() and moved.lane == 0 and moved.duration == Count.HELP_OPEN, str(moved.lane))
 	while moved.live():
 		moved.advance(dt, 0.0)
 	var dark := 0.0
