@@ -41,6 +41,7 @@ const SIDE_MOST := 3.0
 const TURN_MOST := 5.0
 const FLIGHT_S := 14.0
 const NET_S := 22.0
+const WAYS_OUT := {"S": Vector2(0, -1), "W and left": Vector2(-1, 1), "W and right": Vector2(1, 1)}
 
 class Park:
 	var DEFS := [{"map": "park_islands", "stage": 1, "world": 3}]
@@ -228,9 +229,32 @@ func _edges(world: Node3D) -> void:
 				print("EDGE crest=%.0f tip=%+.0f %s aim=%+.0f turn=%+.0f speed=%.0f slowest=%.1f at=%s stood=%.2fs nearest to the tip=%.1f end=%s v=%.1f" % [
 					crest.z, foot.x, line.what, line.aim, line.turn, line.speed, line.slowest, line.slow_at.snappedf(0.1), float(line.longest) / HZ,
 					line.nearest, line.player.shown_position().snappedf(0.1), line.player.state.velocity.length()])
+			await _free_them(lines, foot)
 			road.free()
 			tip.free()
 			await physics_frame
+
+
+# Every ball that still stands after its run tries each way out from there: back, left and right. It is free 4 m on.
+func _free_them(lines: Array[Dictionary], foot: Vector3) -> void:
+	var stuck := lines.filter(func(line: Dictionary) -> bool: return line.still > 0)
+	for line in stuck:
+		line.place = line.player.shown_position()
+		line.freed = {}
+	for way: String in WAYS_OUT:
+		for line in stuck:
+			line.player.reset_to(line.place, Vector3.ZERO)
+			line.player.source.hold = {"move": WAYS_OUT[way]}
+		for tick in HZ * 3:
+			await physics_frame
+			for line in stuck:
+				if not line.freed.has(way) and line.player.shown_position().distance_to(line.place) > 4.0:
+					line.freed[way] = snappedf(float(tick) / HZ, 0.1)
+	for line in stuck:
+		print("STANDS tip=%+.0f crest=%.0f %s aim=%+.0f turn=%+.0f speed=%.0f at=%s free after seconds %s%s" % [foot.x, foot.z, line.what, line.aim,
+			line.turn, line.speed, line.place.snappedf(0.1), line.freed, "" if line.freed.size() == WAYS_OUT.size() else " NOT BY EVERY KEY"])
+		line.player.source.hold = {"move": Vector2(0, 1)}
+	print("STANDING %d of %d" % [stuck.size(), lines.size()])
 
 
 # The cone of the tip's collision model.

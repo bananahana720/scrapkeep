@@ -91,6 +91,7 @@ const HEAP_REACH := Vector2(4.0, 13.0)
 # The hill comes up in the dust of the blow.
 const RISE_S := Vector2(0.2, 0.65)
 const RISE_FROM_M := 6.0
+const RESEAT_S := 0.28
 const STONE_DUST := Color(0.5, 0.485, 0.455)
 
 
@@ -405,12 +406,14 @@ func _raise(delta: float) -> void:
 		# Beside the mountain and not under it: it is ground, and the story plate that lay here is lifted onto it.
 		landmark.get_parent().add_child(_road)
 		_road.global_transform = Transform3D.IDENTITY
-		_ground.surface_moved()
 		_blow(crest, Vector3(ROAD_EDGE_M, 1, ROAD_RUN_M * 0.7), 9.0)
 		if tip != null:
 			if is_instance_valid(_passer):
 				_passer.remove_collision_exception_with(tip)
 			tip.collision_layer = Augments.WORLD_MASK
+	# The plate takes its new seat once, where the dust is thickest and the rock is still under the ground.
+	if _rising < RESEAT_S and _rising + delta >= RESEAT_S:
+		_ground.surface_moved()
 	_rising += delta
 	(_road.get_node("Rock") as Node3D).position.y = -RISE_FROM_M * (1.0 - smoothstep(RISE_S.x, RISE_S.y, _rising))
 	if _rising >= RISE_S.y:
