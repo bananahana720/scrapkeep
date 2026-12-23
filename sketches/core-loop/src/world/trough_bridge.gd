@@ -344,6 +344,19 @@ func holds(span: int) -> bool:
 	return span == _trough.break_span or span == _trough.break_span - 1
 
 
+func mark_wrecks(layer: int) -> void:
+	for piece in _pieces:
+		piece.wreck.collision_layer |= layer
+
+
+# The half that lies on the ground as this body, or null.
+func piece_of(wreck: StaticBody3D) -> Piece:
+	for piece in _pieces:
+		if piece.wreck == wreck:
+			return piece
+	return null
+
+
 # This half of the bridge comes down now.
 func fall(span: int) -> void:
 	var piece := _pieces[span - _trough.break_span + 1]
@@ -428,7 +441,6 @@ func _step_piece(piece: Piece, delta: float) -> void:
 	var lands := HINGE_S + piece.lands_s
 	if piece.node.visible and before < lands and bursts.call(piece.reach, piece.stands, piece.node.transform, piece.falling >= lands):
 		piece.node.visible = false
-		_say.call("trestle_wrecked", piece.node.transform * piece.middle + Vector3.UP * 2.0)
 	elif piece.node.visible and before < lands and piece.falling >= lands:
 		(piece.wreck.get_child(0) as CollisionShape3D).disabled = false
 		_say.call("trestle_wrecked", piece.rests.origin + Vector3.UP * 2.0)

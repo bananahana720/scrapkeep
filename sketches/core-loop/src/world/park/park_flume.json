@@ -373,8 +373,7 @@
   {"id": "forecourt_drum_entry", "points": [[72.0, 322.0], [104.0, 360.0], [138.0, 404.0], [166.0, 444.0], [202.0, 466.0], [238.0, 494.0], [264.0, 520.0]], "width_m": 7.2}
  ],
  "ring_rows": [
-  {"id": "ring_line", "kind": "line", "at": [-75, 47], "heading_deg": 32.2},
-  {"id": "ring_repair", "kind": "repair", "at": [95, 440], "heading_deg": 90}
+  {"id": "ring_line", "kind": "line", "at": [-226, -294], "heading_deg": -6, "side": -1}
  ],
  "survival_rows": [
   {"id": "fields_muster", "form": "muster", "at": [-145, 55]},

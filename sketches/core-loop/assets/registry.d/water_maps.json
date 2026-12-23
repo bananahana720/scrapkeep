@@ -1,0 +1,24 @@
+{
+ "assets": [
+  {
+   "id": "water_foam",
+   "path": "res://assets/textures/water/water_foam.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "project.godot (shader global water_foam)",
+   "provenance": {
+    "recipe": "tools/water_maps.py"
+   }
+  },
+  {
+   "id": "water_waves",
+   "path": "res://assets/textures/water/water_waves.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "project.godot (shader global water_waves)",
+   "provenance": {
+    "recipe": "tools/water_maps.py"
+   }
+  }
+ ]
+}
