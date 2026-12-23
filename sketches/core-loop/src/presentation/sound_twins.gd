@@ -35,7 +35,7 @@ const ACT := [
 	{"facts": ["tele@boss.gd:_step_vents:mark"], "traced": true, "what": "the bank's flood mark, aimed and added before the call that publishes it",
 		"script": "res://src/boss/boss.gd", "fn": "_step_vents", "token": "_add_hazard(mark)"},
 	{"facts": ["WORLD_ROWS:hoist_creak"], "traced": true, "what": "two rings on the ground, one where the ball is and one beside its way, under the rocks that begin to fall",
-		"script": "res://src/combat/pit_ore_fall.gd", "fn": "_mark", "token": "Telegraph.ring(_rig.get_parent(), _rig.ground"},
+		"script": "res://src/combat/pit_ore_fall.gd", "fn": "_mark", "token": "Telegraph.secondary_ring(_rig.get_parent(), _rig.ground"},
 	{"facts": ["WORLD_ROWS:hoist_nudge"], "traced": true, "what": "nobody has struck a skip for a while: the cage lifts a little and settles again, by itself",
 		"script": "res://src/combat/pit_hoist_rig.gd", "fn": "pose", "token": "cage.position.y = _hoist.height"},
 	{"facts": ["WORLD_ROWS:hoist_through"], "traced": true, "what": "the deck breaks up under the cage and the Warden's guard opens, before the same call reports it",
