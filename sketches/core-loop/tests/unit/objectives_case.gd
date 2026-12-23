@@ -94,6 +94,7 @@ class FakeWarden extends RefCounted:
 	var global_position := Vector3(10.0, 16.0, -20.0)
 	var terrain = null
 	var open := false
+	var harpoon_anchor := true
 
 	func staggered() -> bool:
 		return open
@@ -135,10 +136,14 @@ func _mount_reading(t) -> void:
 	warden.target.kit.anchor_body = FakeWarden.new()
 	t.eq("a line on another body is not a latch", driver.plate_targets(warden)[0]["what"], "latch")
 	warden.target.kit.anchor_body = warden
-	t.eq("the line bitten into the flume Warden: shoot", driver.plate_targets(warden)[0]["what"], "shoot")
+	t.eq("the line bitten into the flume Warden: nothing left to mark", driver.plate_targets(warden), [])
 	warden.open = true
 	t.eq("staggered: the core, line on or off", driver.plate_targets(warden)[0]["what"], "core")
 	warden.open = false
+	warden.target.kit.hooked = false
+	warden.harpoon_anchor = false
+	t.eq("no wheel to hook: no mark", driver.plate_targets(warden), [])
+	warden.harpoon_anchor = true
 	warden.spec = {}
 	t.eq("a reactor off the park landmark keeps the guard row", [driver.plate_reading(warden), driver.plate_targets(warden)], [{}, []])
 	warden.spec = {"park_landmark": true}
