@@ -2,7 +2,7 @@ extends SceneTree
 
 # Rule: the park file loads only when every PARK.md 2.10 check holds. Each check has one
 # planted bad row in a copy of the fixture, and the validator must name that row id under
-# that rule; the clean fixture and the six stage pages' park file and pilot line drafts load
+# that rule; the clean fixture, every park of the game and the six stage pages' park file and pilot line drafts load
 # with zero errors (design-v3/PARK.md section 2, K-UNITS KB2).
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Activities := preload("res://src/world/activities.gd")
@@ -10,6 +10,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
 
 const FIXTURE := "res://src/world/park/park_test.json"
+const PARKS := "res://src/world/park"
 const PAGES := "res://design-v3/park/stages"
 const PAGE_COUNT := 6
 
@@ -30,6 +31,7 @@ func _initialize() -> void:
 	if not _fixture.is_empty():
 		_planted_rows()
 		_planted_lines()
+	_every_park()
 	_stage_pages()
 	_stage_table_injection()
 	print("park_schema_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
@@ -40,6 +42,15 @@ func _report(label: String, ok: bool, detail: String) -> void:
 	if not ok:
 		_failures += 1
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
+
+
+# As the game loads them: a park with an error here does not open at all.
+func _every_park() -> void:
+	var files := Array(DirAccess.get_files_at(PARKS)).filter(func(file): return file.ends_with(".json"))
+	_report("park files present", not files.is_empty(), str(files))
+	for file in files:
+		var errors: Array = ParkSchema.load_park(PARKS.path_join(file)).errors
+		_report(file + " passes the schema", errors.is_empty(), ParkSchema.describe(errors))
 
 
 func _fixture_full() -> bool:
