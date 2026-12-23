@@ -104,8 +104,7 @@ func _run() -> void:
 	if _asked("past"):
 		for x in PAST_X:
 			await _entry(line, 0.0, 0.0, "forward", 0, Vector2(x, 100.0), 0.0, 29.0)
-	print("%s: %d checks, %d failures" % ["PASS" if _t.failures == 0 else "FAIL", _t.checks, _t.failures])
-	quit(1 if _t.failures > 0 else 0)
+	quit(_t.verdict())
 
 
 func _asked(share: String) -> bool:
