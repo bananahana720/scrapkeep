@@ -39,6 +39,11 @@ func hanging() -> bool:
 	return phase == HANGING
 
 
+# True while `enemy` hangs in such a grip, whoever holds it. One torn off or let go does not.
+static func holds(enemy: Node) -> bool:
+	return is_instance_valid(enemy) and enemy.get("hangs") == true
+
+
 func body() -> Node3D:
 	return _body if is_instance_valid(_body) else null
 

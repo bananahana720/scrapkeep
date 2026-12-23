@@ -14,6 +14,9 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 var _t := T.new("stage_locks_test")
 var _facts: Array = []
+# The parts that reached their last line. A script error ends a part in the middle and the run goes
+# on, so every part has to sign off here or the run is not a pass.
+var _finished: Array[String] = []
 
 
 func _initialize() -> void:
@@ -25,11 +28,14 @@ func _run() -> void:
 	_rows()
 	_clocks()
 	await _lock()
+	await _relay_first()
 	await _sentry()
 	await _breakaway()
 	await _skipped_when_engaged()
 	await _vent_card()
 	await _off()
+	_t.eq("every part ran to its end", _finished,
+		["rows", "clocks", "stops", "lock", "relay_first", "sentry", "breakaway", "engaged", "vent", "off"] as Array[String])
 	quit(_t.verdict())
 
 
@@ -85,6 +91,7 @@ func _rows() -> void:
 		var next := String(entry.get("sound_next", ""))
 		_t.check("%s plays its own baked sound" % kind, SfxBank.has_recipe(next) and Rows.heard(entry) == next, next)
 		_t.check("%s bakes audio" % kind, SfxBank.samples(next).size() > 1000)
+	_finished.append("rows")
 
 
 func _clocks() -> void:
@@ -99,6 +106,7 @@ func _clocks() -> void:
 			for tick in ticks - 1:
 				early = clock.advance(1.0 / hz, true, seconds) or early
 			_t.check("%d Hz needs %.1f consecutive seconds" % [hz, seconds], not early and clock.advance(1.0 / hz, true, seconds))
+	_finished.append("clocks")
 
 
 func _stops(game) -> void:
@@ -121,11 +129,34 @@ func _stops(game) -> void:
 	game.world.ride = RefCounted.new()
 	_t.check("a stalled ride never counts", not locks.crew_stop(apron))
 	game.world.ride = null
+	if T.plant_active("--plant-break"):
+		var nothing = null
+		nothing.started = true
+	_finished.append("stops")
+
+
+# The Dam has no relay, so the Pit shows that a live relay outranks the crew.
+func _relay_first() -> void:
+	var game = await _game()
+	game.flow.enter_stage(3, Vector3.ZERO, false)
+	for i in 8:
+		await physics_frame
+	var locks = game.flow.gate
+	var apron: Vector3 = game.flow.beacon.global_position + Vector3.FORWARD * 150.0
+	var player = game.player
+	player.reset_to(apron)
+	player.state.grounded = true
+	player.state.velocity = Vector3.RIGHT * player.tuning.tier_cruise() * 0.32
+	_t.check("the Pit's crew may land on its apron", locks.crew_stop(apron))
 	var relay = game.world.activities.site("hold_the_relay")
-	relay.started = true
-	_t.check("a live relay takes priority", not locks.crew_stop(apron))
-	relay.started = false
-	_t.check("back on the apron the crew may land", locks.crew_stop(apron))
+	if _t.check("the Pit has a relay", relay != null):
+		relay.started = true
+		_t.check("a live relay takes priority", not locks.crew_stop(apron))
+		relay.started = false
+		_t.check("back on the apron the crew may land", locks.crew_stop(apron))
+	game.free()
+	await process_frame
+	_finished.append("relay_first")
 
 
 func _lock() -> void:
@@ -214,6 +245,7 @@ func _lock() -> void:
 	_t.eq("its panel lies in the field", game.build.scrap.panel_count() + game.run.panels.size(), panels + 1)
 	game.free()
 	await process_frame
+	_finished.append("lock")
 
 
 func _lobbers(game) -> Array:
@@ -264,6 +296,7 @@ func _sentry() -> void:
 	_t.eq("the crew is the first wave alone", locks.crew_alive().size(), (row["waves"][0] as Array).size())
 	game.free()
 	await process_frame
+	_finished.append("sentry")
 
 
 func _enter_yard(game, row: Dictionary) -> void:
@@ -326,6 +359,7 @@ func _breakaway() -> void:
 	game.free()
 	paused = false
 	await process_frame
+	_finished.append("breakaway")
 
 
 func _skipped_when_engaged() -> void:
@@ -368,6 +402,7 @@ func _skipped_when_engaged() -> void:
 	_t.check("a rung-holder's start pick (and tier) comes at the drop", game.flow.gate.yard_ahead() and not game.flow.start_pick_waits() and not game.flow.start_pick_at_yard())
 	game.free()
 	await process_frame
+	_finished.append("engaged")
 
 
 # The vent's card never opens over a Warden, and once per visit rather than on every pass at speed.
@@ -432,6 +467,7 @@ func _vent_card() -> void:
 		rode == 0 and held == 0 and shut == 0, "of %d ticks: riding %d, held back %d, card down %d" % [2 * hz, rode, held, shut])
 	game.free()
 	paused = false
+	_finished.append("vent")
 
 
 func _off() -> void:
@@ -444,3 +480,4 @@ func _off() -> void:
 	StageLocks.active = true
 	game.free()
 	await process_frame
+	_finished.append("off")
