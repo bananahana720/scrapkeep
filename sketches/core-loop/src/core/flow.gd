@@ -74,6 +74,8 @@ var _sighted := false
 const SIGHT_SHARE := 3.5
 # A way round is for a Warden behind rock. Whoever has a near one before their eyes for this long rolls straight at it.
 const SEEN_S := 0.5
+# From farther off the Warden can be in sight across a drop or over a bank that no ball rolls straight through.
+const SEEN_NEAR_M := 150.0
 # What stands this close to the Warden is part of its place and hides nothing.
 const SEEN_SLACK_M := 6.0
 const WORLD_LAYER := 1
@@ -1857,10 +1859,13 @@ func _warden_in_view() -> bool:
 	return not is_instance_valid(warden) or not warden.has_method("in_plain_view") or warden.in_plain_view()
 
 
-# Is a way round needed no more? The Warden is announced, in the picture, and nothing is in between.
+# Is a way round needed no more? The Warden is announced, near, in the picture, and nothing is in between.
 func _warden_before_the_eyes() -> bool:
 	var cam: Camera3D = ctx.camera.get("cam") if ctx.camera != null else null
 	if not _sighted or not is_instance_valid(warden) or cam == null or not cam.is_inside_tree():
+		return false
+	var ball: Vector3 = ctx.player.ball_position()
+	if Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length() > SEEN_NEAR_M:
 		return false
 	var at: Vector3 = warden.family_point_at() if warden.has_method("family_point_at") else warden.global_position
 	if not cam.is_position_in_frustum(at):

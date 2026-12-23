@@ -11,7 +11,8 @@ const T := preload("res://tests/support/t.gd")
 # It comes once for a stage, and a fight that begins unseen begins without it.
 #
 # PLANT --plant-stops-stay -> [half a second later it shows the Warden], [also when the ball rolls back]
-# PLANT --plant-stops-gone -> [on the powerhouse road the lamp shows the first stop], [through the arch too, until the Warden is announced], [and a moment after that], [a retry begins with the stops again]
+# PLANT --plant-stops-gone -> [on the powerhouse road the lamp shows the first stop], [through the arch too, until the Warden is announced], [and a moment after that], [a retry begins with the stops again], [a fast ball is told from farther off, and the lamp waits for the last 150 m]
+# PLANT --plant-lamp-near -> [a fast ball is told from farther off, and the lamp waits for the last 150 m]
 # PLANT --plant-slow -> [a ball at 22 m/s is told at 180 m], [a ball at 30 m/s is told at 198 m]
 # PLANT --plant-eager -> [a ball at 22 m/s is not told at 184 m], [a ball at 30 m/s is not told at 203 m]
 # PLANT --plant-look -> [a camera turned away is told nothing], [nor one that looks under it], [nor one that looks over it]
@@ -162,6 +163,9 @@ func _lamp() -> void:
 	game.flow.enter_stage(1, Vector3.ZERO, true)
 	await _hold(160.0, 0.0)
 	t.eq("a retry begins with the stops again", _goal(), first)
+	await _again()
+	await _hold(145.0 if T.plant_active("--plant-lamp-near") else 170.0, 22.0, Vector3.BACK, LEVEL, half * 2)
+	t.eq("a fast ball is told from farther off, and the lamp waits for the last 150 m", [told, _goal()], [1, first])
 	game.ctx.terrain.map_for(1).goal_stops = stops
 
 
