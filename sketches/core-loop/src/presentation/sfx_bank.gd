@@ -123,7 +123,7 @@ const TRIM_DB := {
 	"womp": -8.0, "valve_womp_hiss": -8.0, "build_riser": -4.0, "stage_fade": -12.0,
 	"vault_rise": -6.0, "vault_drop": -2.0, "synergy_hit": -10.0,
 	"slow_dip": -9.0, "slow_rise": -9.0,
-	"threat_tick": -9.0, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -5.0, "threat_tear": -8.5, "stop_rev": -5.0,
+	"threat_tick": -7.0, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -5.0, "threat_tear": -8.5, "stop_rev": -5.0,
 	"warn_burrow": -7.0, "warn_bore": -7.0, "warn_lure": -7.0,
 	"warn_cut": -7.0, "warn_winch": -7.0, "warn_dive": -7.0,
 	"warn_tether": -7.0, "warn_flap": -7.0, "warn_reel": -7.0,
@@ -2320,12 +2320,13 @@ static func _threat_tick() -> PackedFloat32Array:
 	var at := 0.0
 	var gap := 0.1
 	for i in 7:
-		parts.append([_noise(0.025, 4200.0, 2800.0, 150.0), Synth.seconds(at), 0.55 + 0.05 * i])
-		parts.append([_tone(0.03, _hz(63), _hz(63), "square_dark", 90.0), Synth.seconds(at), 0.35])
+		parts.append([_noise(0.035, 2300.0, 1700.0, 90.0), Synth.seconds(at), 0.6 + 0.06 * i])
+		parts.append([_tone(0.04, _hz(87), _hz(87), "sine", 60.0), Synth.seconds(at), 0.6 + 0.06 * i])
+		parts.append([_tone(0.03, _hz(63), _hz(63), "square_dark", 90.0), Synth.seconds(at), 0.3])
 		at += gap
 		gap *= 0.88
-	parts.append([_noise(0.26, 2600.0, 1400.0, 16.0), Synth.seconds(at), 0.8])
-	return _mix(parts)
+	parts.append([_noise(0.2, 2300.0, 1400.0, 20.0), Synth.seconds(at), 0.7])
+	return _mix(parts, true)
 
 
 static func _threat_whoosh() -> PackedFloat32Array:
