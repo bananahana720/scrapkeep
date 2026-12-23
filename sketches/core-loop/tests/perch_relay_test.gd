@@ -6,6 +6,8 @@ const Strike := preload("res://src/world/events/carried_strike.gd")
 const Schema := preload("res://src/world/park/park_schema.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const Habits := preload("res://src/combat/habits.gd")
 
 var t := T.new("perch_relay_test")
 
@@ -40,6 +42,11 @@ class Rows extends Node3D:
 # Notes the tricks a fight reports.
 class Fleet:
 	var found := []
+	var habits := Habits.new()
+	var _events := GameEvents.new()
+
+	func events():
+		return _events
 
 	func discover(id: String, _at: Vector3) -> void:
 		found.append(id)
@@ -242,6 +249,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 	hand.fleet = fleet
 	relay.step(dt, b + Vector3.LEFT * 14.0)
 	hand.fleet = null
+	fleet.events().free()
 	t.check("the trick is found once, with the delivery %d" % hz, fleet.found == ["bolt_home"], str(fleet.found))
 	t.check("the delivery tears the hand off its post", mind.phase == "knocked" and carry.seconds_left() == 0)
 	var pulled: Vector3 = hand.home + mind.mount_offset(hand, 43.0)
