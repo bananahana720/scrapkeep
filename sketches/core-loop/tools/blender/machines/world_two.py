@@ -219,22 +219,27 @@ def burrower():
     m = Machine("burrower")
     mk = m.part("BurrowMarker", (0, 0, 0.16))
     segs = 12 if kit.COARSE else 20
-    # Wide sloped thrown-up earth/rubble mound (r=2.26 m at ground, 0.46 m tall rim) hiding the collar's lower edge even on slopes.
+    # Wide sloped thrown-up earth mound (kind=STONE -> takes park ground dust_color, matte 0.95 roughness!)
     mk.lathe([(0.0, 1.06), (0.0, 2.26), (0.14, 2.12), (0.34, 1.78), (0.48, 1.46), (0.48, 1.24), (0.38, 1.06)],
-             (0, 0, -0.02), None, segs, "cast")
+             (0, 0, -0.02), None, segs, "stone")
+    # Every rubble rock sits firmly half-buried inside the sloped mound cone (zero hovering blocks!).
     for i in range(9):
-        a = math.tau * i / 9 + 0.22 * (i % 3)
-        r = 1.62 + 0.16 * (i % 2)
+        a = math.tau * i / 9 + 0.18 * (i % 3)
+        r = 1.66 + 0.08 * (i % 2)
         rx, ry = math.cos(a), math.sin(a)
-        mk.box((0.52 + 0.14 * (i % 2), 0.44 + 0.10 * ((i + 1) % 3), 0.28 + 0.10 * (i % 3)),
-               (rx * r, ry * r, 0.26 + 0.04 * (i % 3)), (10 * (i % 3), 14 - 8 * (i % 2), math.degrees(a) + 18 * i), "cast", ch=0.06)
-    # Hinged collar teeth ring (left/right jaws pinch visibly inward on windup!)
+        mk.box((0.50 + 0.12 * (i % 2), 0.42 + 0.08 * ((i + 1) % 3), 0.34 + 0.08 * (i % 3)),
+               (rx * r, ry * r, 0.18 + 0.02 * (i % 2)), (4 * (i % 2), 6 - 4 * (i % 2), math.degrees(a) + 18 * i), "stone", ch=0.06)
+    # Visible cast hinge brackets welded onto the iron collar + hinged steel clamp jaws pivoted EXACTLY at the hinge pin!
     for side, s in (("L", -1), ("R", 1)):
-        jt = m.part(f"BurrowTeeth{side}", (s * 1.15, 0, 0.28), "BurrowMarker")
-        for i in range(4):
-            a = math.radians(22.5 + 45 * i) * s + (0 if s > 0 else math.pi)
-            rx, ry = math.cos(a), math.sin(a)
-            jt.beam((rx * 1.24, ry * 1.24, 0.26), (rx * 1.62, ry * 1.62, 0.80), 0.22, 0.16, "steel", ch=0.0)
+        hx = s * 1.24
+        for hy in (-0.40, 0.40):
+            mk.box((0.28, 0.28, 0.24), (hx, hy, 0.38), mat="cast", ch=0.02)
+            mk.rod((hx, hy - 0.18, 0.42), (hx, hy + 0.18, 0.42), 0.055, 8, "steel")
+        jt = m.part(f"BurrowTeeth{side}", (hx, 0.0, 0.42), "BurrowMarker")
+        for hy in (-0.40, 0.40):
+            jt.disc((hx, hy, 0.42), (0, 1, 0), 0.11, 0.18, 10, "cast")
+            jt.beam((hx, hy, 0.42), (s * 1.56, hy, 0.94), 0.22, 0.14, "steel", ch=0.0)
+            jt.box((0.26, 0.18, 0.14), (s * 1.56, hy, 0.94), (0, s * 28, 0), "cast", ch=0.02)
     mk.disc((0, 0, 0.38), (0, 0, 1), 1.32, 0.08, segs, "painted", "slate", bore=1.06)
     mk.number((0, -1.56, 0.36), (0, -1, 0), 0.24)
     mk.grease((0, 0, 0.44), 0.9)
@@ -274,8 +279,8 @@ def burrower():
     m.pose("windup",
            BurrowShaft=((0, 0, -0.35), (0, 0, 0)),
            BurrowHull=((0, 0, -0.78), (0, 0, -90)),
-           BurrowTeethL=((0.02, 0, 0.0), (0, -18, 0)),
-           BurrowTeethR=((-0.02, 0, 0.0), (0, 18, 0)))
+           BurrowTeethL=((0, 0, 0), (0, 26, 0)),
+           BurrowTeethR=((0, 0, 0), (0, -26, 0)))
     # Strike: erupts way UP on its telescoping steel shaft (zero air gap above collar!)
     m.pose("strike",
            BurrowShaft=((0, 0, 0.28), (0, 0, 0)),
