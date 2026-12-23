@@ -183,7 +183,7 @@ func setup(ctx_ref, staged := false) -> void:
 	status_marks.setup(ctx, vfx)
 	armour_marks = ArmourMarks.new()
 	add_child(armour_marks)
-	armour_marks.setup(ctx, player_fx)
+	armour_marks.setup(ctx)
 	warning_lamps = WarningLamps.new()
 	add_child(warning_lamps)
 	warning_lamps.setup(ctx)
