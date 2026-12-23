@@ -15,6 +15,7 @@ const BallastHeavy := preload("res://src/combat/ballast_heavy.gd")
 const DIG_WORLD := 2
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
+const BeaconCrowdRows := preload("res://src/world/beacon_crowd_rows.gd")
 
 const KIND_NAMES := ["chaser", "lobber", "mag_trapper", "bola_thrower", "hooker", "plated_brute", "netcaster",
 	"deflector", "winch_drone", "gyro_jammer", "swatter", "ramp_flipper", "catch_trap", "reactor_relic",
@@ -63,6 +64,11 @@ const HOLD_M := 150.0
 const CROWD_M := 300.0
 const LEAVE_M := 260.0
 const NEVER_HOLDS := ["warden"]
+# How far a beacon's yard reaches. If nobody within STRIKE_M of the ball has struck for LULL_S while it charges, one more
+# group may come than the row allows, so that a charge never goes quiet.
+const YARD_M := 110.0
+const STRIKE_M := 60.0
+const LULL_S := 6.0
 const HORDE_TOTAL_BASE := Cards.HORDE_TOTAL_BASE
 const RISK_BEACON_MAX := 5
 const ARRIVAL := 1.0
@@ -120,6 +126,12 @@ var arrivals: Array[Dictionary] = []
 var crowd := {}
 # Big machines near the ball now, counted by the world.
 var large_near := 0
+# The park's row in beacon_crowd_rows.gd. Empty: no limit.
+var beacon_crowd := {}
+# Told by the world: the beacon charges, the packs (by number) that stand in its yard, somebody near the ball strikes.
+var charging := false
+var yard_packs: Array[int] = []
+var strike_near := false
 var stage := 0
 var _row := {}
 var pressure_row := {}
@@ -161,6 +173,8 @@ var _stopped_kinds := {}
 var _kept_out := {}
 var _home_timers := {}
 var _home_doors := {}
+var _pack_ids := {}
+var _lull := 0.0
 
 
 func author(def: Dictionary, stages) -> void:
@@ -498,6 +512,11 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 			_accrue(delta)
 		return due
 	_timer -= delta
+	_lull = 0.0 if strike_near or not charging else _lull + delta
+	if not quiet and yard_full():
+		# The next group waits at the door. It comes as soon as there is room, the one after it a whole gap later.
+		_timer = maxf(_timer, 0.0)
+		return due
 	var ticks := 0
 	while _timer <= 0.0:
 		_timer += interval()
@@ -803,8 +822,46 @@ func rim_spot(spot: Vector2, ball: Vector2) -> Vector2:
 	return spot
 
 
+# Whether the row's limit keeps the next group waiting.
+func yard_full() -> bool:
+	if not _yard_limited() or _lull >= LULL_S:
+		return false
+	var there := yard_packs.duplicate()
+	for a in arrivals:
+		if not there.has(a.get("pack", -1)):
+			there.append(a.get("pack", -1))
+	return there.size() >= int(beacon_crowd["groups"]) or (not authored.is_empty() and _yard_pool(authored).is_empty())
+
+
+func in_yard(spot: Vector2) -> bool:
+	return _park_map != null and spot.distance_to(_park_map.beacon) <= YARD_M
+
+
+func _yard_limited() -> bool:
+	return charging and beacon_crowd.has("groups")
+
+
+# The groups of whose kind none stands in the yard or is on its way. All of them where no limit counts.
+func _yard_pool(pool: Array) -> Array:
+	if not _yard_limited():
+		return pool
+	var there := {}
+	for seq in yard_packs + arrivals.map(func(a: Dictionary) -> int: return int(a.get("pack", -1))):
+		there[_pack_ids.get(seq, "")] = true
+	return pool.filter(func(p: Dictionary) -> bool: return not p.is_empty() and not there.has(p["id"]))
+
+
+# On the side of the beacon that the row keeps free.
+func on_free_side(spot: Vector2) -> bool:
+	if not beacon_crowd.has("free") or not in_yard(spot):
+		return false
+	var free: Dictionary = beacon_crowd["free"]
+	var way: Vector2 = free["dir"] if free.has("dir") else free["toward"] - _park_map.beacon
+	return absf(way.angle_to(spot - _park_map.beacon)) <= deg_to_rad(float(free["open_deg"])) * 0.5
+
+
 func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vector2) -> bool:
-	if _next_pack.is_empty():
+	if _next_pack.is_empty() or _yard_pool([_next_pack]).is_empty():
 		_next_pack = _draw_authored()
 	var kinds: Array = _next_pack["kinds"]
 	if room < kinds.size():
@@ -816,6 +873,8 @@ func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vec
 	if _park_map != null and queued == 0:
 		return true
 	packs.append({"id": _next_pack["id"], "kinds": kinds.duplicate(), "tests": ""})
+	_pack_ids[_pack_seq - 1] = _next_pack["id"]
+	_lull = 0.0
 	_last_was_elite = _next_pack == elite
 	if not _last_was_elite:
 		_last_pack_id = _next_pack["id"]
@@ -825,12 +884,15 @@ func _authored_arrival(room: int, ball: Vector2, velocity: Vector2, forward: Vec
 
 
 func _draw_authored() -> Dictionary:
-	if not elite.is_empty() and elite_arrival > 0 and _arrivals_made + 1 == elite_arrival:
+	var elite_free := not elite.is_empty() and not _yard_pool([elite]).is_empty()
+	if elite_free and elite_arrival > 0 and _arrivals_made + 1 == elite_arrival:
 		return elite
-	if not elite.is_empty() and elite_arrival > 0 and _arrivals_made + 1 > elite_arrival \
+	if elite_free and elite_arrival > 0 and _arrivals_made + 1 > elite_arrival \
 			and not _last_was_elite and _rng.randf() < ELITE_REPEAT * scale("elite_rate") * ChallengeDials.stage_mult("mobs.elite_rate", dial_stage):
 		return elite
-	var pool := authored.filter(func(p: Dictionary) -> bool: return p["id"] != _last_pack_id)
+	var pool := _yard_pool(authored.filter(func(p: Dictionary) -> bool: return p["id"] != _last_pack_id))
+	if pool.is_empty():
+		pool = _yard_pool(authored)
 	if pool.is_empty():
 		pool = authored
 	var lean := _nemesis_weights(pool)
@@ -871,6 +933,7 @@ func use_row(row: Dictionary, breath_option := "", tier_reader := Callable()) ->
 		_row = {"unlock_base": int(row["unlock_base"]), "ancient": String(row["ancient"])}
 	pressure_row = row.get("pressure", {})
 	crowd = {}
+	beacon_crowd = BeaconCrowdRows.row(String(row.get("map", "")))
 	breath = breath_option
 	_read_homes(String(row.get("map", "")))
 
@@ -1493,7 +1556,7 @@ func _over_sky(spot: Vector2) -> bool:
 
 
 func _park_safe(spot: Vector2) -> bool:
-	if in_breather(spot) or _over_sky(spot):
+	if in_breather(spot) or _over_sky(spot) or on_free_side(spot):
 		return false
 	for line in _corridors.pilot_lines():
 		for i in range(1, line.size()):
@@ -1628,7 +1691,10 @@ func spawn_spot(ball: Vector2, velocity: Vector2, forward: Vector2) -> Vector2:
 		var by_line := _line_spot(ball, heading)
 		if by_line != Vector2.INF:
 			return by_line
-	for i in TRIES:
+	# A ball that looks at the free side has nowhere ahead for a group: it comes from another side then.
+	for i in TRIES * (2 if ahead and beacon_crowd.has("free") else 1):
+		if i == TRIES:
+			ahead = false
 		var angle: float
 		var dist: float
 		if ahead:
