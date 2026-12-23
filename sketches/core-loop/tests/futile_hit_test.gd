@@ -48,10 +48,7 @@ func _run() -> void:
 		_t.check("%s while it turns: no health lost, announced as deflected" % kind, boss.hp == health
 			and boss.state == Miniboss.State.TURN and dull.deflected == 1, str(dull))
 		_t.eq("%s while it turns: no spray, stop or shake" % kind, dull.loud, [])
-<<<<<<< HEAD
-=======
 		_t.check("%s: metal flies only when it counts" % kind, good[kind].scraps > 0 and dull.scraps == 0, str([good[kind].scraps, dull.scraps]))
->>>>>>> wip/dam-eleven
 		_t.check("%s while it turns: grey dust only where something heavy met it" % kind, (dull.dust > 0) == (kind != "cannon"), str(dull.dust))
 		if kind != "cannon":
 			_t.check("%s while it turns: a bump, at most a third" % kind, dull.kick > 0.01 and dull.kick <= good[kind].kick / 3.0,
@@ -66,13 +63,10 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-<<<<<<< HEAD
-=======
 func _scraps() -> int:
 	return _game.presentation.machine_fx.spawned.values().reduce(func(sum, more): return sum + more, 0)
 
 
->>>>>>> wip/dam-eleven
 func _spawn(kind: String):
 	var ball: Vector3 = _game.player.shown_position()
 	var enemy = _game.ctx.spawner.spawn_enemy(kind, ball + Vector3.FORWARD * 6.0)
@@ -98,10 +92,7 @@ func _answers(enemy, kind: String) -> Dictionary:
 	var dust: int = vfx.spawned.get("burst_dust", 0)
 	var rest: Vector3 = camera.kick_offset()
 	var speed: Vector3 = _game.player.body().linear_velocity
-<<<<<<< HEAD
-=======
 	var scraps := _scraps()
->>>>>>> wip/dam-eleven
 	_game.ctx.spawner.strike(enemy, kind, 40.0)
 	juice.flush()
 	var loud := []
@@ -111,9 +102,5 @@ func _answers(enemy, kind: String) -> Dictionary:
 		loud.append("stop")
 	if camera.shake_amplitude() > shake:
 		loud.append("shake")
-<<<<<<< HEAD
-	return {"loud": loud, "dust": int(vfx.spawned.get("burst_dust", 0)) - dust, "deflected": _deflected,
-=======
 	return {"scraps": _scraps() - scraps, "loud": loud, "dust": int(vfx.spawned.get("burst_dust", 0)) - dust, "deflected": _deflected,
->>>>>>> wip/dam-eleven
 		"kick": (camera.kick_offset() - rest).length(), "pushed": (_game.player.body().linear_velocity - speed).length()}
