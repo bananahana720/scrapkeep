@@ -44799,10 +44799,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -44812,10 +44812,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break_lod1.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -44825,10 +44825,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break_lod2.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -44838,10 +44838,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_gauge_board.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -44851,10 +44851,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_gauge_board_lod1.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -44864,12 +44864,45 @@
    "path": "res://assets/models/park/scenes/dam/dam_gauge_board_lod2.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "dam_scene_atlas_albedo",
+   "path": "res://assets/models/park/scenes/dam/dam_scene_atlas_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "park_scenes.gd ATLAS",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Composed from assets/textures/pbr tiles: timber beam, hot steel and cast bronze (Poly Haven CC0, materials.LICENSE.txt) and sailcloth (original, tools/material_surfaces.py)."
+   }
+  },
+  {
+   "id": "dam_scene_atlas_normal",
+   "path": "res://assets/models/park/scenes/dam/dam_scene_atlas_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "park_scenes.gd ATLAS",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Composed from assets/textures/pbr tiles: timber beam, hot steel and cast bronze (Poly Haven CC0, materials.LICENSE.txt) and sailcloth (original, tools/material_surfaces.py)."
+   }
+  },
+  {
+   "id": "dam_scene_atlas_orm",
+   "path": "res://assets/models/park/scenes/dam/dam_scene_atlas_orm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "park_scenes.gd ATLAS",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Composed from assets/textures/pbr tiles: timber beam, hot steel and cast bronze (Poly Haven CC0, materials.LICENSE.txt) and sailcloth (original, tools/material_surfaces.py)."
    }
   },
   {
@@ -44877,10 +44910,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -44890,10 +44923,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack_lod1.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -44903,10 +44936,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack_lod2.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -44916,10 +44949,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_wash_line.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -44929,10 +44962,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_wash_line_lod1.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -44942,10 +44975,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_wash_line_lod2.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -49494,7 +49527,7 @@
    "path": "res://assets/models/world_one/canal_intake_board.glb",
    "pivot": "floor, middle; painted face towards -z (upstream)",
    "provenance": {
-    "note": "Five upright planks on three rails; a red triangle warning and a band of slashes, worn; nail heads with rust under them",
+    "note": "Five upright planks on three rails; a cream triangle warning and a band of slashes, worn; nail heads with rust under them",
     "recipe": "tools/blender/world_one/canal_intake_board.py"
    },
    "ships": true,
@@ -61170,6 +61203,28 @@
    }
   },
   {
+   "id": "works_steel_dents.webp",
+   "path": "res://assets/textures/pbr/works_steel_dents.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/riveted_iron.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/works_steel_masks.py",
+    "note": "normal map of rolled plate: waves, dents and pits, made from noise"
+   }
+  },
+  {
+   "id": "works_steel_wear.webp",
+   "path": "res://assets/textures/pbr/works_steel_wear.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/riveted_iron.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/works_steel_masks.py",
+    "note": "rust blooms, paint flakes, scratches and runs, one per channel, made from noise"
+   }
+  },
+  {
    "id": "pilot-illustrated-fabric.webp",
    "path": "res://assets/textures/pilot-illustrated-fabric.webp",
    "class": "texture",
@@ -62074,6 +62129,9 @@
   "dam_powerhouse",
   "dam_powerhouse_detail1",
   "dam_powerhouse_detail2",
+  "dam_scene_atlas_albedo",
+  "dam_scene_atlas_normal",
+  "dam_scene_atlas_orm",
   "dam_service_ledge",
   "dam_service_ledge_detail1",
   "dam_service_ledge_detail2",
@@ -64894,6 +64952,8 @@
   "works_derrick",
   "works_nr.webp",
   "works_sluice",
+  "works_steel_dents.webp",
+  "works_steel_wear.webp",
   "workshop-enamel-painted.webp",
   "world_one_ah.webp",
   "world_one_nr.webp",

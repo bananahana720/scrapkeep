@@ -12,6 +12,10 @@ Fixes from World 1 lead review:
   5. Lived-in micro-details: open book face-down, tipped cup with dried ring, coat on nail,
      lunch pail on stoplog ledge, leaning broom, washboard, tipped bucket, open logbook, oil can.
 
+Each prop's still mesh and its Hit_ mesh export as one surface each, so a prop costs two draws. The kinds of
+surface above are how the parts are modelled; at export their tiles go into one shared atlas (one band per kind,
+repeating along U) and their tints into vertex colours. park_scenes.gd builds the one material that reads both.
+
 Run:
   nice -n 10 blender -b --threads 2 --python-exit-code 1 \
       -P sketches/core-loop/tools/blender/scenes/build_dam_scenes.py
@@ -22,6 +26,7 @@ import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Euler, Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -43,6 +48,156 @@ MAT_DEFS = {
     "scene_canvas_blue": (0.44, 0.56, 0.70, 1.0, 0.94, 0.0),
     "scene_brass": (0.76, 0.58, 0.28, 1.0, 0.40, 0.86),
 }
+
+
+TILE_PX = 512  # one repeat of a source tile; the atlas is one tile wide and repeats along U
+GUTTER_PX = 4
+ATLAS_H = 2048
+ALBEDO_SCALE = 1.5  # park_scenes.gd's albedo_color; a vertex colour holds its part's tint as a share of it
+
+# band: (albedo tile or None for plain white, normal and roughness tile, roughness, metallic, height in tiles)
+BANDS = {
+    "timber": ("w1_timber_beam", "w1_timber_beam", 0.89, 0.0, 0.5),
+    "steel": ("nb3_w1_hot_steel", "nb3_w1_hot_steel", 0.62, 0.78, 0.75),
+    "red_lead": ("nb3_w1_hot_steel", "nb3_w1_hot_steel", 0.82, 0.24, 0.5),
+    "paint": (None, "nb3_w1_hot_steel", 0.68, 0.14, 0.5),
+    "cloth": (None, "nb3_w3_sailcloth_canopy", 0.94, 0.0, 0.9),
+    "brass": ("w3_cast_bronze", "w3_cast_bronze", 0.40, 0.86, 0.75),
+}
+
+# modelling slot: (band, UV repeats per unit, tint)
+ATLAS_SLOTS = {
+    "scene_timber_long": ("timber", 0.75, (0.95, 0.88, 0.78)),
+    "scene_wood_sawn": ("timber", 1.1, (1.48, 1.34, 1.06)),
+    "scene_steel_pipe": ("steel", 0.9, (0.46, 0.43, 0.41)),
+    "scene_red_lead": ("red_lead", 1.1, (0.62, 0.36, 0.28)),
+    "scene_paint_teal": ("paint", 0.8, (0.24, 0.41, 0.40)),
+    "scene_canvas_cream": ("cloth", 0.65, (0.95, 0.92, 0.84)),
+    "scene_canvas_blue": ("cloth", 0.65, (0.44, 0.56, 0.70)),
+    "scene_brass": ("brass", 1.4, (1.15, 0.96, 0.62)),
+}
+
+
+def _band_rows():
+    """Band name -> (first row of its content, rows of content), counted from the top of the atlas."""
+    out, y = {}, 0
+    for name, band in BANDS.items():
+        h = int(band[4] * TILE_PX)
+        out[name] = (y + GUTTER_PX, h)
+        y += h + 2 * GUTTER_PX
+    assert y <= ATLAS_H, y
+    return out
+
+
+def _tile(stem, kind):
+    """A source tile at TILE_PX, rows from the top, values as stored in the file."""
+    img = bpy.data.images.load(os.path.join(SKETCH_ROOT, "assets", "textures", "pbr", f"{stem}_{kind}.png"))
+    img.colorspace_settings.name = "Non-Color"
+    img.scale(TILE_PX, TILE_PX)
+    px = np.empty(TILE_PX * TILE_PX * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    bpy.data.images.remove(img)
+    return px.reshape(TILE_PX, TILE_PX, 4)[::-1, :, :3].copy()
+
+
+def _save_png(name, rgb):
+    h, w = rgb.shape[:2]
+    img = bpy.data.images.new(name, w, h, alpha=False)
+    img.colorspace_settings.name = "Non-Color"
+    rgba = np.ones((h, w, 4), dtype=np.float32)
+    rgba[:, :, :3] = rgb[::-1]
+    img.pixels.foreach_set(rgba.ravel())
+    img.filepath_raw = os.path.join(OUT_DIR, name + ".png")
+    img.file_format = "PNG"
+    img.save()
+    bpy.data.images.remove(img)
+
+
+def build_atlas():
+    reset_scene()
+    os.makedirs(OUT_DIR, exist_ok=True)
+    albedo = np.ones((ATLAS_H, TILE_PX, 3), dtype=np.float32)
+    normal = np.empty_like(albedo)
+    normal[:] = (0.5, 0.5, 1.0)
+    orm = np.ones_like(albedo)
+    for name, (top, h) in _band_rows().items():
+        alb, nr, rough, metal, _ = BANDS[name]
+        rows = np.arange(-GUTTER_PX, h + GUTTER_PX)
+        span = slice(top - GUTTER_PX, top + h + GUTTER_PX)
+        if alb is not None:
+            albedo[span] = _tile(alb, "albedo")[rows % TILE_PX]
+        normal[span] = _tile(nr, "normal")[rows % TILE_PX]
+        orm[span, :, 1] = _tile(nr, "roughness")[rows % TILE_PX, :, 0] * rough
+        orm[span, :, 2] = metal
+    _save_png("dam_scene_atlas_albedo", albedo)
+    _save_png("dam_scene_atlas_normal", normal)
+    _save_png("dam_scene_atlas_orm", orm)
+
+
+def _linear(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _srgb(c):
+    return c * 12.92 if c <= 0.0031308 else 1.055 * c ** (1.0 / 2.4) - 0.055
+
+
+def _islands(me, uv):
+    """Polygons grouped by shared (vertex, UV) corners, so a whole piece of the grain moves together."""
+    parent = list(range(len(me.polygons)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    seen = {}
+    for p in me.polygons:
+        for li in p.loop_indices:
+            u, v = uv.data[li].uv
+            key = (p.material_index, me.loops[li].vertex_index, round(u, 4), round(v, 4))
+            if key in seen:
+                parent[find(p.index)] = find(seen[key])
+            else:
+                seen[key] = p.index
+    groups = {}
+    for p in me.polygons:
+        groups.setdefault(find(p.index), []).append(p)
+    return groups.values()
+
+
+def to_atlas(obj):
+    """Moves every island's UVs into its kind's band, writes its tint into the vertex colours, one material."""
+    me = obj.data
+    uv = me.uv_layers[0]
+    rows = _band_rows()
+    colours = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+    uv = me.uv_layers[0]  # adding an attribute moves the layers
+    scale_back = _linear(ALBEDO_SCALE)
+    for island in _islands(me, uv):
+        band, repeats, tint = ATLAS_SLOTS[me.materials[island[0].material_index].name]
+        top, h = rows[band]
+        room = h / TILE_PX
+        loops = [li for p in island for li in p.loop_indices]
+        # As the file will hold them: V down from the top, times the repeats the old material used.
+        down = [(1.0 - uv.data[li].uv[1]) * repeats for li in loops]
+        low, span = min(down), max(down) - min(down)
+        squeeze = min(1.0, room / span) if span > 0.0 else 1.0
+        margin = min(0.1, (room - span * squeeze) * 0.5)
+        start = min(max(low % 1.0, margin), room - span * squeeze - margin)
+        colour = [_srgb(_linear(c) / scale_back) for c in tint] + [1.0]
+        for li, v in zip(loops, down):
+            at = (top + (start + (v - low) * squeeze) * TILE_PX) / ATLAS_H
+            uv.data[li].uv = (uv.data[li].uv[0] * repeats, 1.0 - at)
+            colours.data[li].color = colour
+    me.color_attributes.active_color_index = 0
+    me.color_attributes.render_color_index = 0
+    atlas = bpy.data.materials.get("scene_atlas") or bpy.data.materials.new("scene_atlas")
+    me.materials.clear()
+    me.materials.append(atlas)
+    for p in me.polygons:
+        p.material_index = 0
 
 
 def reset_scene():
@@ -261,6 +416,19 @@ def export_scene_lods(stem, static_obj, hit_obj):
         return sum(max(0, len(p.vertices) - 2) for p in o.data.polygons)
 
     def _export_one(s_obj, h_obj, suffix):
+        # On copies: the next LOD is decimated from the parts' own surfaces.
+        given = (s_obj, h_obj)
+        names = (s_obj.name, h_obj.name)
+        meshes = (s_obj.data.name, h_obj.data.name)
+        s_obj = s_obj.copy(); s_obj.data = s_obj.data.copy()
+        h_obj = h_obj.copy(); h_obj.data = h_obj.data.copy()
+        given[0].name, given[1].name = "kept_static", "kept_hit"
+        given[0].data.name, given[1].data.name = "kept_static_mesh", "kept_hit_mesh"
+        s_obj.name, h_obj.name = names
+        s_obj.data.name, h_obj.data.name = meshes
+        for o in (s_obj, h_obj):
+            bpy.context.collection.objects.link(o)
+            to_atlas(o)
         root = bpy.data.objects.new(stem, None)
         bpy.context.collection.objects.link(root)
         s_obj.parent = root
@@ -273,13 +441,19 @@ def export_scene_lods(stem, static_obj, hit_obj):
         bpy.ops.export_scene.gltf(
             filepath=path, export_format="GLB", use_selection=True,
             export_yup=True, export_apply=True, export_materials="EXPORT",
-            export_normals=True, export_texcoords=True, export_extras=False,
+            export_normals=True, export_texcoords=True, export_extras=False, export_vertex_color="ACTIVE",
             export_animations=False, export_cameras=False, export_lights=False,
         )
         total = tris_of(s_obj) + tris_of(h_obj)
         slots = sorted({m.name for m in list(s_obj.data.materials) + list(h_obj.data.materials) if m})
         print(f"SCENE_EXPORT {stem}{suffix}: {total} tris (static={tris_of(s_obj)}, hit={tris_of(h_obj)}), slots={len(slots)} {slots}, {os.path.getsize(path)} B")
-        bpy.data.objects.remove(root, do_unlink=True)
+        copies = (s_obj.data, h_obj.data)
+        for o in (s_obj, h_obj, root):
+            bpy.data.objects.remove(o, do_unlink=True)
+        for me in copies:
+            bpy.data.meshes.remove(me)
+        given[0].name, given[1].name = names
+        given[0].data.name, given[1].data.name = meshes
 
     _export_one(static_obj, hit_obj, "")
     base_s, base_h = tris_of(static_obj), tris_of(hit_obj)
@@ -634,6 +808,7 @@ def build_wash_line():
 
 
 def main():
+    build_atlas()
     build_gate_crew_break()
     build_stoplog_rack()
     build_gauge_board()
