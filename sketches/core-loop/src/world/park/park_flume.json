@@ -3,7 +3,7 @@
  "map": "park_flume",
  "size_m": 1600,
  "time_of_day": "morning",
- "spawn": {"at": [-457, -646], "heading_deg": 38.7},
+ "spawn": {"at": [187.6, 420.1], "heading_deg": 35.3},
  "atlas": {"origin": [460, 1600], "heading_deg": 0},
  "exit": {"kind": "launch", "speed_cruise": 1.0, "opens": "warden_broken", "river": {"foot": [270, 0, 480], "axis": "x", "profile": "channel", "width_m": 38, "run_m": 180, "fall_m": 14, "spill_mps": 24, "pickup_s": 20, "objective": "Ride the river out"}},
  "approach": {"to": "slag_bowl", "smoke": [900, 480]},
