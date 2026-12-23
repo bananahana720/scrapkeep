@@ -34,6 +34,7 @@ var places := {}
 var bulbs: Array[Vector3] = []
 var arms: Array[Node3D] = []
 var needles: Array[Node3D] = []
+var gate_lamps: Array[Node3D] = []
 var cups: Array[Node3D] = []
 var trophies: Array[Node3D] = []
 var boots: Array[Node3D] = []
@@ -43,10 +44,11 @@ var boots: Array[Node3D] = []
 func pieces(under: Node3D, land) -> Array[Callable]:
 	root = under
 	ground = land
-	var out: Array[Callable] = [_gate, _table, _fire, _wagon, _lockers, _moss, _generator, _music, _radio, _trophies, _book, _board, _pen, _lane, _slab, _flatcar, _stools, _bulb_string,
-		_leaves, _dust]
+	var out: Array[Callable] = []
 	for key: String in Kit.MATERIALS:
-		out.push_front(Kit.material.bind(key))
+		out.append(Kit.material.bind(key))
+	out.append_array([_cradle, _table, _fire, _bulb_string, _wagon, _gate, _lockers, _moss, _generator, _music, _radio, _trophies,
+		_book, _board, _pen, _lane, _slab, _flatcar, _stools, _leaves, _dust])
 	out.append_array(Scrap.pieces(root, ground))
 	var stands := {}
 	for stand: Array in Layout.TREES + JSON.parse_string(FileAccess.get_file_as_string(BRUSH)):
@@ -234,6 +236,7 @@ func _gate() -> void:
 		"steam_b": Vector3(-4.15, 1.1, 3.2), "steam_c": Vector3(10.6, 3.4, -2.8), "lamp_l": Vector3(-4.5, 7.35, 1.9), "lamp_r": Vector3(4.5, 7.35, 1.9)})
 	for side: float in [-1.0, 1.0]:
 		arms.append(_arm(holder, side))
+		gate_lamps.append(_gate_lamp(holder, side))
 	for row: Array in [[2.9, 0.0, 0.52], [2.0, 0.85, 0.36], [2.0, -0.75, 0.36]]:
 		_gauge(holder, Vector3(-PYLON_X + 1.35 + 0.02 * row[0], row[0], 1.75 + row[1] * 0.02), row[1], row[2])
 
@@ -266,10 +269,20 @@ func _pylon(kit: Kit, side: float) -> void:
 		if turn == side or side > 0.0:
 			for k in 5:
 				kit.rod(out - Vector3.UP * (0.25 + k * 0.19), out - Vector3.UP * (0.33 + k * 0.19), 0.19, "concrete", 10, 0.1)
-	# The work lamp on its bracket.
-	kit.bar(Vector3(x - side * 0.8, 7.5, 0.7), Vector3(x - side * 1.75, 7.75, 1.8), 0.09, 0.09, "iron")
-	var lamp := Transform3D(Basis.looking_at(Vector3(-side * 0.35, -0.72, 0.75)), Vector3(x - side * 1.8, 7.5, 1.9))
-	# A deep dish: iron outside, bright tin inside, the bulb far back behind a wire guard.
+	kit.bar(Vector3(x - side * 0.8, 7.5, 0.7), _lamp_hook(side), 0.09, 0.09, "iron")
+
+
+# Where the bracket of a pylon's work lamp ends.
+func _lamp_hook(side: float) -> Vector3:
+	return Vector3(side * (PYLON_X - 1.75), 7.95, 1.8)
+
+
+# A deep dish: iron outside, bright tin inside, the bulb far back behind a wire guard. It hangs free.
+func _gate_lamp(holder: Node3D, side: float) -> Node3D:
+	var kit := Kit.new()
+	var lamp := Transform3D(Basis.looking_at(Vector3(-side * 0.35, -0.72, 0.75)), Vector3(-side * 0.05, -0.62, 0.1))
+	kit.rod(Vector3.ZERO, lamp * Vector3(0.0, 0.0, 0.55), 0.035, "iron", 8)
+	kit.rod(Vector3(-0.09, 0.0, 0.0), Vector3(0.09, 0.0, 0.0), 0.075, "worn", 10)
 	kit.rod(lamp * Vector3(0.0, 0.0, 0.62), lamp * Vector3(0.0, 0.0, 0.3), 0.15, "iron", 14)
 	kit.rod(lamp * Vector3(0.0, 0.0, 0.32), lamp * Vector3(0.0, 0.0, -0.3), 0.2, "iron", 18, 0.62, false, false)
 	kit.cup(lamp * Vector3(0.0, 0.0, 0.26), lamp * Vector3(0.0, 0.0, -0.3), 0.14, 0.59, "dish", 18)
@@ -277,6 +290,7 @@ func _pylon(kit: Kit, side: float) -> void:
 	for k in 3:
 		var across := Vector3(cos(k * PI / 3.0), sin(k * PI / 3.0), 0.0) * 0.6
 		kit.rod(lamp * (across + Vector3(0.0, 0.0, -0.3)), lamp * (-across + Vector3(0.0, 0.0, -0.3)), 0.014, "iron", 5)
+	return kit.finish(holder, "LampLeft" if side < 0.0 else "LampRight", Transform3D(Basis.IDENTITY, _lamp_hook(side)), false)
 
 
 func _arm(holder: Node3D, side: float) -> Node3D:
@@ -328,6 +342,32 @@ func _gauge(holder: Node3D, at: Vector3, across: float, radius: float) -> void:
 	kit.bar(Vector3(-radius * 0.16, 0, 0.08), Vector3(radius * 0.7, 0, 0.08), 0.04, 0.02, "iron")
 	var needle := kit.finish(face, "Needle", Transform3D.IDENTITY, false)
 	needles.append(needle)
+
+
+# Where the ball stands overnight: two worn rails with a saddle bent into them, low enough to roll out of,
+# under a lamp on a bracket.
+func _cradle() -> void:
+	var kit := Kit.new()
+	for z: float in [-1.25, 0.0, 1.25]:
+		kit.box(Vector3(2.9, 0.16, 0.3), Transform3D(Basis(Vector3.UP, 0.05 * z), Vector3(0.04 * z, 0.02, z)), "timber")
+	for side: float in [-1.0, 1.0]:
+		kit.bar(Vector3(side * 1.12, 0.10, -1.5), Vector3(side * 1.12, 0.10, 1.5), 0.17, 0.03, "iron")
+		kit.bar(Vector3(side * 1.12, 0.16, -1.5), Vector3(side * 1.12, 0.16, 1.5), 0.04, 0.12, "iron")
+		kit.bar(Vector3(side * 1.12, 0.235, -1.5), Vector3(side * 1.12, 0.235, 1.5), 0.085, 0.045, "iron")
+		for z: float in [-0.62, 0.62]:
+			kit.arc(Vector3(0.0, 1.12, z), Vector3.RIGHT, Vector3.UP, 1.18, 270.0 + side * 24.0 - 18.0, 270.0 + side * 24.0 + 18.0, 0.2, 0.05, "iron", false, 9)
+			kit.bar(Vector3(side * 0.82, 0.08, z), Vector3(side * 0.98, 0.5, z), 0.13, 0.13, "iron")
+		kit.box(Vector3(0.34, 0.3, 0.3), Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(side * 0.5, 0.12, -1.02)), "timber")
+	# The lamp's arm comes from the pole of the bulbs beside it, stayed with a wire.
+	var pole := Vector3(1.75, 0.0, 0.77)
+	var tip := Vector3(0.0, 4.2, 0.0)
+	kit.rod(pole + Vector3.UP * 3.95, tip, 0.04, "iron", 8)
+	kit.rod(pole + Vector3.UP * 4.55, tip, 0.012, "iron", 5)
+	kit.rod(tip, tip + Vector3.DOWN * 0.28, 0.016, "iron", 5)
+	kit.rod(Vector3(0.0, 3.92, 0.0), Vector3(0.0, 3.80, 0.0), 0.07, "iron", 14, 0.12)
+	kit.cup(Vector3(0.0, 3.82, 0.0), Vector3(0.0, 3.62, 0.0), 0.12, 0.42, "plate", 20)
+	kit.rod(Vector3(0.0, 3.80, 0.0), Vector3(0.0, 3.62, 0.0), 0.05, "bulb", 12, 0.075)
+	_hold(kit, "cradle", {"ball": Vector3.ZERO, "lamp": Vector3(0.0, 3.55, 0.0)})
 
 
 func _table() -> void:
