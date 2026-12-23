@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -115,6 +117,23 @@ test("a film holds the perf lock shared, with a bounded wait, on Linux and macOS
   assert.deepEqual(macSlot.args.slice(6), ["/tmp/l", "60", "node", "a"]);
 });
 
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function holdLock(file, { mode = "--exclusive", body = "cat >/dev/null" } = {}) {
+  const child = spawn("flock", [mode, file, "sh", "-c", `echo held; ${body}`], {
+    stdio: ["pipe", "pipe", "inherit"],
+  });
+  const exited = once(child, "exit");
+  await once(child.stdout, "data");
+  return {
+    exited,
+    release() {
+      child.stdin.end();
+      return exited;
+    },
+  };
+}
+
 const slotPlatforms = [
   ...(process.platform === "linux" && spawnSync("flock", ["--version"]).status === 0
     ? ["linux"]
@@ -131,41 +150,36 @@ test(
     const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-film-slots-"));
     const lock = path.join(dir, "perf.lock");
     const slotLock = (i) => path.join(dir, `slot-${i}.lock`);
-    const occupy = (i, seconds) => spawn("flock", ["--exclusive", slotLock(i), "sleep", seconds]);
-    const exited = (child) => new Promise((resolve) => child.on("exit", resolve));
-    const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    const film = (platform) =>
+    const film = (platform, command) =>
       runFilm(
         "sh",
-        ["-c", "echo filmed"],
+        ["-c", command],
         { encoding: "utf8" },
         {
           lock,
           slots: 2,
           slotLock,
           pauseMs: 50,
+          waitS: 10,
           platform,
         },
       );
+    let first;
     try {
       for (const platform of slotPlatforms) {
-        const first = occupy(0, "2");
-        await pause(200);
-        let started = Date.now();
-        let res = film(platform);
-        assert.equal(res.stdout.trim(), "filmed", platform);
-        assert.ok(Date.now() - started < 1000, `${platform}: the film queued on a busy slot`);
+        first = await holdLock(slotLock(0));
+        let res = film(platform, "echo filmed");
+        assert.equal(res.stdout.trim(), "filmed", `${platform}: the film queued on a busy slot`);
 
-        const second = occupy(1, "1");
-        await pause(200);
-        started = Date.now();
-        res = film(platform);
-        assert.equal(res.status, 0, platform);
+        const freed = path.join(dir, `freed-${platform}`);
+        const second = await holdLock(slotLock(1), { body: `sleep 1; touch ${freed}` });
+        res = film(platform, `test -e ${freed} && echo filmed`);
+        assert.equal(res.status, 0, `${platform}: a film ran while every slot was busy`);
         assert.equal(res.stdout.trim(), "filmed", platform);
-        assert.ok(Date.now() - started >= 500, `${platform}: a film ran while every slot was busy`);
-        await Promise.all([exited(first), exited(second)]);
+        await Promise.all([first.release(), second.exited]);
       }
     } finally {
+      await first?.release();
       rmSync(dir, { recursive: true, force: true });
     }
   },
@@ -178,21 +192,18 @@ test(
     const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-film-slots-full-"));
     const lock = path.join(dir, "perf.lock");
     const slotLock = (i) => path.join(dir, `slot-${i}.lock`);
-    const busy = spawn("flock", ["--exclusive", slotLock(0), "sleep", "3"]);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    const busy = await holdLock(slotLock(0));
     try {
-      let started = Date.now();
+      const started = Date.now();
       assert.throws(
         () => runFilm("true", [], {}, { lock, slots: 1, slotLock, waitS: 1, pauseMs: 50 }),
         /film slots stayed busy/,
       );
       assert.ok(Date.now() - started < 2500, "the film waited past its limit");
-      started = Date.now();
       const inside = runFilm("true", [], {}, { lock: null, slots: 1, slotLock, waitS: 1 });
-      assert.equal(inside.status, 0);
-      assert.ok(Date.now() - started < 500, "a film inside a reading waited for a slot");
+      assert.equal(inside.status, 0, "a film inside a reading waited for a slot");
     } finally {
-      await new Promise((resolve) => busy.on("exit", resolve));
+      await busy.release();
       rmSync(dir, { recursive: true, force: true });
     }
   },
@@ -204,23 +215,23 @@ test(
   async () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-perf-lock-"));
     const lock = path.join(dir, "perf.lock");
+    const read = path.join(dir, "read");
     const holdFor = async (seconds, body) => {
-      const reading = spawn("flock", ["--exclusive", lock, "sleep", String(seconds)]);
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      rmSync(read, { force: true });
+      const reading = await holdLock(lock, { body: `sleep ${seconds}; touch ${read}` });
       try {
         return body();
       } finally {
-        await new Promise((resolve) => reading.on("exit", resolve));
+        await reading.exited;
       }
     };
     try {
       for (const platform of ["linux", "darwin"]) {
         await holdFor(1, () => {
-          const film = sharedLockCommand(process.execPath, ["-e", "0"], { lock, platform });
-          const started = Date.now();
-          assert.equal(spawnSync(film.command, film.args).status, 0, platform);
-          assert.ok(
-            Date.now() - started >= 500,
+          const film = sharedLockCommand("test", ["-e", read], { lock, platform });
+          assert.equal(
+            spawnSync(film.command, film.args).status,
+            0,
             `${platform}: the film started during the reading`,
           );
         });
@@ -305,8 +316,7 @@ test(
       const slot0 = path.join(dir, "slot-0.lock");
       writeFileSync(lock, "");
       const key = lockTableKey(statSync(lock));
-      const busy = spawn("flock", ["--exclusive", slot0, "sleep", "0.4"]);
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      const busy = await holdLock(slot0, { body: "sleep 0.4" });
       let calls = 0;
       const table = () => {
         calls += 1;
@@ -319,7 +329,7 @@ test(
         {},
         { lock, slots: 1, slotLock: () => slot0, waitS: 2, pauseMs: 50, table },
       );
-      await new Promise((resolve) => busy.on("exit", resolve));
+      await busy.exited;
       assert.equal(res.status, 0);
       assert.ok(Date.now() - started < 1500, "newly arrived writer starved slot-retry film");
     } finally {
@@ -360,38 +370,61 @@ test(
   async () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "eyes-perf-queue-"));
     const lock = path.join(dir, "perf.lock");
-    const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    const exited = (child) => new Promise((resolve) => child.on("exit", resolve));
-    const stamp = (name) => `date +%s%3N > ${path.join(dir, name)}`;
-    const read = (name) => Number(readFileSync(path.join(dir, name), "utf8"));
+    const filmed = path.join(dir, "filmed");
+    const read = path.join(dir, "read");
+    const locks = () => readFileSync("/proc/locks", "utf8");
+    const isQueued = (table) => queuedReadings(table, statSync(lock)).size > 0;
+    const queueReading = async (body) => {
+      const reading = spawn("flock", ["--exclusive", lock, "sh", "-c", body]);
+      const exited = once(reading, "exit");
+      while (!isQueued(locks())) {
+        assert.equal(reading.exitCode, null, "the reading never queued");
+        await pause(10);
+      }
+      return { exited };
+    };
     try {
-      const film = spawn("flock", ["--shared", lock, "sleep", "1.5"]);
-      await pause(200);
-      const reading = spawn("flock", [
-        "--exclusive",
-        lock,
-        "sh",
-        "-c",
-        `${stamp("reading-start")}; sleep 0.5; ${stamp("reading-end")}`,
-      ]);
-      await pause(200);
-      const waitS = waitForQueuedReadings(lock, { pauseMs: 50 });
-      const next = sharedLockCommand("sh", ["-c", stamp("next-film")], { lock, waitS });
-      assert.equal(spawnSync(next.command, next.args).status, 0);
-      await Promise.all([exited(film), exited(reading)]);
-      assert.ok(
-        read("next-film") >= read("reading-end"),
-        "the next film started before the queued reading finished",
-      );
+      const film = await holdLock(lock, {
+        mode: "--shared",
+        body: `until [ -e ${filmed} ]; do sleep 0.02; done`,
+      });
+      let reading;
+      try {
+        reading = await queueReading(`sleep 0.5; touch ${read}`);
+        const table = () => {
+          const seen = locks();
+          if (isQueued(seen)) writeFileSync(filmed, "");
+          return seen;
+        };
+        const waitS = waitForQueuedReadings(lock, { pauseMs: 50, table });
+        const next = sharedLockCommand("test", ["-e", read], { lock, waitS });
+        assert.equal(
+          spawnSync(next.command, next.args).status,
+          0,
+          "the next film started before the queued reading finished",
+        );
+      } finally {
+        writeFileSync(filmed, "");
+        await Promise.all([film.exited, reading?.exited]);
+      }
 
-      const longFilm = spawn("flock", ["--shared", lock, "sleep", "3"]);
-      await pause(200);
-      const stuck = spawn("flock", ["--exclusive", lock, "true"]);
-      await pause(200);
-      const started = Date.now();
-      assert.throws(() => waitForQueuedReadings(lock, { waitS: 1, pauseMs: 50 }), /stayed queued/);
-      assert.ok(Date.now() - started < 2500, "the film waited past its limit");
-      await Promise.all([exited(longFilm), exited(stuck)]);
+      const longFilm = await holdLock(lock, { mode: "--shared" });
+      let stuck;
+      try {
+        stuck = await queueReading("true");
+        let clock = 0;
+        const table = () => {
+          clock += 250;
+          return locks();
+        };
+        assert.throws(
+          () => waitForQueuedReadings(lock, { waitS: 1, pauseMs: 1, table, now: () => clock }),
+          /stayed queued/,
+        );
+        assert.equal(clock, 1000, "the film waited past its limit");
+      } finally {
+        await Promise.all([longFilm.release(), stuck?.exited]);
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -653,36 +686,43 @@ test(
       const slot0 = path.join(dir, "slot-0.lock");
       const q = path.join(dir, "q");
       const log = path.join(dir, "order.txt");
-      const blocker = spawn("flock", ["--exclusive", slot0, "sleep", "0.7"]);
-      const blockerDone = new Promise((r) => blocker.on("exit", r));
-      await new Promise((r) => setTimeout(r, 150));
-      const worker = (label, delayMs) =>
-        new Promise((resolve, reject) => {
-          setTimeout(() => {
-            const child = spawn(
-              process.execPath,
-              [
-                "--input-type=module",
-                "-e",
-                `import { runFilm } from ${JSON.stringify(path.resolve("scripts/gauntlet/eyes.mjs"))};
-                 const res = runFilm("sh", ["-c", ${JSON.stringify(`echo ${label} >> ${log}; sleep 0.15`)}], {}, {
-                   lock: ${JSON.stringify(lock)},
-                   slots: 1,
-                   slotLock: () => ${JSON.stringify(slot0)},
-                   queueDir: ${JSON.stringify(q)},
-                   pauseMs: 30,
-                   waitS: 10,
-                 });
-                 process.exit(res.status ?? 1);`,
-              ],
-              { stdio: "inherit" },
-            );
-            child.on("exit", (code) =>
-              code === 0 ? resolve() : reject(new Error(`${label}:${code}`)),
-            );
-          }, delayMs);
-        });
-      await Promise.all([worker("A", 0), worker("B", 120), worker("C", 240), blockerDone]);
+      const blocker = await holdLock(slot0);
+      const tickets = () =>
+        (existsSync(q) ? readdirSync(q) : []).filter((f) => f.endsWith(".ticket"));
+      const films = [];
+      try {
+        for (const label of ["A", "B", "C"]) {
+          const film = spawn(
+            process.execPath,
+            [
+              "--input-type=module",
+              "-e",
+              `import { runFilm } from ${JSON.stringify(path.resolve("scripts/gauntlet/eyes.mjs"))};
+               const res = runFilm("sh", ["-c", ${JSON.stringify(`echo ${label} >> ${log}; sleep 0.15`)}], {}, {
+                 lock: ${JSON.stringify(lock)},
+                 slots: 1,
+                 slotLock: () => ${JSON.stringify(slot0)},
+                 queueDir: ${JSON.stringify(q)},
+                 pauseMs: 30,
+                 waitS: 10,
+               });
+               process.exit(res.status ?? 1);`,
+            ],
+            { stdio: "inherit" },
+          );
+          films.push(once(film, "exit"));
+          while (tickets().length < films.length) {
+            assert.equal(film.exitCode, null, `${label} never queued`);
+            await pause(10);
+          }
+        }
+      } finally {
+        await blocker.release();
+      }
+      assert.deepEqual(
+        (await Promise.all(films)).map(([code]) => code),
+        [0, 0, 0],
+      );
       const order = readFileSync(log, "utf8").trim().split("\n");
       assert.deepEqual(order, ["A", "B", "C"], `expected strict FIFO order, got ${order}`);
     } finally {

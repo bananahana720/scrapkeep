@@ -209,9 +209,10 @@ test("an acknowledged act survives a partial picture and the next act catches up
       }
     });
     const inbox = path.join(dir, "in");
-    for (let i = 0; i < 200 && !readdirSync(inbox).some((file) => file.endsWith(".req.json")); i++)
-      await sleep(10);
-    const [file] = readdirSync(inbox);
+    const request = () => readdirSync(inbox).find((name) => name.endsWith(".req.json"));
+    while (!request() && child.exitCode === null && child.signalCode === null) await sleep(10);
+    const file = request();
+    assert.ok(file, "the command ended without a request: " + errors);
     const { id } = JSON.parse(readFileSync(path.join(inbox, file)));
     rmSync(path.join(inbox, file));
     writeFileSync(path.join(dir, "out", id + ".res.json"), "{}");
