@@ -13,7 +13,7 @@ const FISH := {
 	"cast_beats": 3.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "swerve": 8.0, "grab": 6.0, "rope_height": 5.0, "snag": 5.0, "low_half": 0.45,
 	"rope": 12.0, "tow_seconds": 3.5, "tow_longest": 7.0, "close": 4.0, "sling_beats": 3.0, "sling_ahead": 1.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
 	"wall_speed": 7.0, "wall_damage": 4.5, "wall_hardest": 20.0, "snap_speed": 15.0, "friend_damage": 2.6, "own_share": 14.0,
-	"lift_beats": 4.0, "throw_beats": 1.5, "lift_reach": 70.0, "throw_radius": 6.0, "steady_turn": 0.6, "steady_speed": 8.0, "steady_s": 0.3, "aim_longest": 1.4, "thrown_damage": 45.0,
+	"lift_beats": 4.0, "throw_beats": 1.5, "lift_reach": 70.0, "throw_radius": 6.0, "steady_turn": 0.6, "steady_speed": 8.0, "steady_s": 0.3, "aim_longest": 1.4, "throw_reach": 105.0, "thrown_damage": 45.0,
 	"open_beats": 7.0, "off_balance_beats": 7.0,
 	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4,
 }
@@ -146,7 +146,8 @@ func _step_leap(delta: float) -> void:
 	if not _fly_body(delta, _leap_s):
 		return
 	if not ball_in_reach():
-		_begin(Act.LEAP)
+		# A ball that keeps rolling away gets the next throw from behind, ahead of where it rolls.
+		_begin(Act.AIM if can_throw_after() else Act.LEAP)
 	elif _owed:
 		_owed = false
 		_beats_open = FISH.off_balance_beats
@@ -163,9 +164,16 @@ func _step_leap(delta: float) -> void:
 
 # A ball that comes for it gets the hook after every throw. One that only rolls on gets two throws first.
 func wants_to_throw() -> bool:
+	return _throws < (1 if _comes() else 2)
+
+
+func can_throw_after() -> bool:
+	return _flat_to_ball().length() <= float(FISH.throw_reach) and wants_to_throw() and not _comes()
+
+
+func _comes() -> bool:
 	var v: Vector3 = target.planar_velocity()
-	var comes := v.length() > 4.0 and v.normalized().dot(-_flat_to_ball().normalized()) > 0.6
-	return _throws < (1 if comes else 2)
+	return v.length() > 4.0 and v.normalized().dot(-_flat_to_ball().normalized()) > 0.6
 
 
 # It swings its hook and waits for the ball to roll straight, so that the mark lies where the
@@ -173,7 +181,7 @@ func wants_to_throw() -> bool:
 func _step_aim(delta: float) -> void:
 	_move(delta, Vector3.ZERO)
 	_whirl()
-	if not ball_in_reach():
+	if not ball_in_reach() and not can_throw_after():
 		_hook_at = Vector3.INF
 		_begin(Act.LEAP)
 	elif _steady >= float(FISH.steady_s) or _clock >= float(FISH.aim_longest):

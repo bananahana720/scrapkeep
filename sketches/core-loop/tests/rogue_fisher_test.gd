@@ -53,6 +53,7 @@ func _run() -> void:
 		_drags(hz)
 		_drags_from_afar(hz)
 		_near_is_enough(hz)
+		_throws_after(hz)
 		_throw_hits(hz)
 		_slings(hz)
 		_walls_have_a_limit(hz)
@@ -77,7 +78,7 @@ func _crane(place := {}) -> Node3D:
 
 func _ball_at(rogue: Node3D, metres: float, velocity := Vector3.ZERO) -> void:
 	var spot := rogue.global_position + Vector3(metres, 0.0, 0.0)
-	game.player.reset_to(Vector3(spot.x, rogue.global_position.y - rogue.half_height + 1.05, spot.z), velocity)
+	game.player.reset_to(game.ctx.terrain.drop_point(spot.x, spot.z, 1.05), velocity)
 
 
 func _waits(hz: int) -> void:
@@ -240,6 +241,17 @@ func _throw_hits(hz: int) -> void:
 		rogue.free()
 
 
+# Out of its reach it opens for nobody, but a ball that rolls away still gets a throw. One that
+# comes back does not, and neither does one too far off to be hit.
+func _throws_after(hz: int) -> void:
+	var rogue := _crane()
+	rogue.started = true
+	for row in [[80.0, 20.0, true], [80.0, -20.0, false], [130.0, 20.0, false]]:
+		_ball_at(rogue, row[0], Vector3(row[1], 0.0, 0.0))
+		_check(rogue.can_throw_after() == row[2], "%d Hz: %.0f m off at %.0f m/s it %s" % [hz, row[0], row[1], "throws after it" if row[2] else "follows first"])
+	rogue.free()
+
+
 func _near_is_enough(hz: int) -> void:
 	_check(_cast_beside(hz, 12.0), "%d Hz: a hook aimed 12 m beside the ball takes" % hz)
 	_check(not _cast_beside(hz, 18.0), "%d Hz: one aimed 18 m beside it does not" % hz)
@@ -249,6 +261,8 @@ func _near_is_enough(hz: int) -> void:
 func _walls_have_a_limit(hz: int) -> void:
 	var rogue := _crane()
 	var worst: float = float(rogue.FISH.wall_hardest) * float(rogue.FISH.wall_damage)
+	rogue.started = true
+	rogue.begin_act(rogue.Act.OPEN)
 	var before: float = rogue.hp
 	rogue.hurt_on_wall(300.0)
 	_check(before - rogue.hp > 20.0 and before - rogue.hp <= worst + 0.1 and worst < rogue.max_hp * 0.2, "%d Hz: the hardest wall takes %.0f" % [hz, before - rogue.hp])
