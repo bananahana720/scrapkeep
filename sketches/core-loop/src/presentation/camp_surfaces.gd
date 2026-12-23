@@ -6,12 +6,15 @@ const Palette := preload("res://src/core/palette.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 # Loaded on first use, so the title and World 1 never pull in the second world's scenery.
 const DIG_SCENERY := "res://src/presentation/dig_scenery.gd"
+# Asks dress_rock for the park's rock on a basalt model that is painted and has no mask for the scans.
+const PLAIN_ROCK := "plain_rock"
 
 static var _w1_extra_cache := {}
 static var _w2_cache := {}
 static var _w3_cache := {}
 static var _errors: Array[String] = []
 static var _prewarmed_worlds := {}
+static var _plain_rock: ShaderMaterial = null
 
 
 static func reset_for_tests() -> void:
@@ -20,6 +23,7 @@ static func reset_for_tests() -> void:
 	_w3_cache.clear()
 	_errors.clear()
 	_prewarmed_worlds.clear()
+	_plain_rock = null
 
 
 static func last_errors() -> Array[String]:
@@ -313,6 +317,9 @@ static func apply_to_node(visual_root: Node3D, world_num: int, unique_materials 
 
 # The surface pass only knows world one's rock; a park's scanned rock goes on by slot name.
 static func dress_rock(visual_root: Node3D, slot: String) -> void:
+	if slot == PLAIN_ROCK:
+		_dress_plain_rock(visual_root)
+		return
 	var named := StandardMaterial3D.new()
 	named.resource_name = slot
 	for node in visual_root.find_children("*", "MeshInstance3D", true, false):
@@ -321,6 +328,15 @@ static func dress_rock(visual_root: Node3D, slot: String) -> void:
 			if mi.mesh.surface_get_material(s).resource_name == "rock":
 				mi.set_surface_override_material(s, named)
 	WorldSurface.dress(visual_root)
+
+
+static func _dress_plain_rock(visual_root: Node3D) -> void:
+	if _plain_rock == null:
+		_plain_rock = WorldSurface.unpainted_rock()
+	for view: MeshInstance3D in visual_root.find_children("*", "MeshInstance3D", true, false):
+		for s in view.mesh.get_surface_count():
+			if view.mesh.surface_get_material(s).resource_name in ["basalt_columns", "basalt_hex"]:
+				view.set_surface_override_material(s, _plain_rock)
 
 
 static func darken_node(visual_root: Node3D, hp_ratio: float) -> void:

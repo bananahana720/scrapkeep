@@ -22,5 +22,7 @@ void fragment() {
 	if (spray > 0.0) {
 		ALBEDO = mix(vec3(0.16, 0.26, 0.22), vec3(0.68, 0.75, 0.66), fract(stripe * 0.23 + edge * 3.0 - spray));
 	}
-	ALPHA = (0.59 + charge * 0.28) * (1.0 - smoothstep(0.985, 1.0, edge)) * chase_coverage(VERTEX, VIEW_MATRIX);
+	// The warning lies on the ground and never fades; only the spray that stands up may.
+	ALPHA = (0.59 + charge * 0.28) * (1.0 - smoothstep(0.985, 1.0, edge))
+			* (spray > 0.0 ? chase_coverage(VERTEX, VIEW_MATRIX) : 1.0);
 }

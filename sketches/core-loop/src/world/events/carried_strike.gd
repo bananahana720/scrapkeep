@@ -25,6 +25,8 @@ var _needle := Vector3.INF
 var _rate := 1.0
 var _age := 0.0
 var _left := 0.0
+# How often the fuse ran out on the ball. A spent or delivered bolt does not count.
+var burnt_out := 0
 var _dry := 0.0
 var _latched := {}
 var _rescue := ""
@@ -116,6 +118,7 @@ func tick_fuse(delta: float) -> bool:
 		return false
 	_left = 0.0
 	_retry = true
+	burnt_out += 1
 	turned.emit("expired", _left)
 	return true
 

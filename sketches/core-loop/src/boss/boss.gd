@@ -743,6 +743,7 @@ func _aim_crane(h, i: int) -> void:
 	var sweep := 1.0 if i == 0 else -1.0
 	h.commit_sector("crane_%d" % i, Hazard.Threat.Type.WAVE, centre, Works.sweep_band(to_ball.length()), bearing - sweep * Rules.CRANE_SPAN * 0.5,
 		bearing + sweep * Rules.CRANE_SPAN * 0.5, Rules.CRANE_REACH, ChallengeDials.tell("brindle", Rules.CRANE_WARN, Hazard.MIN_WARN), Rules.CRANE_SWEEP)
+	h.tall = true  # The boom swings overhead and is not stopped by the lie of the ground.
 
 
 # Load the end nearest the first strike after the ship has travelled through the wind-up.
@@ -1254,6 +1255,7 @@ func _commit_slag(turn: int, cued: bool, live_override := -1.0) -> float:
 		h.cued = true
 	h.commit_annulus(id, Hazard.Threat.Type.INSTANT, arena.global_position, band, Rules.SLAG_REACH, slag_warn, live)
 	h.excluded = works.cooled
+	h.gathers = true
 	# His deck already showed him the first ring of the phase, and the ones he cues.
 	if not cued and _slag_turn > 0:
 		h.take_aim(Rules.aim_of(h.warn_seconds), _slide_ring.bind(band))
@@ -2149,8 +2151,8 @@ func _step_hazards(delta: float, ball: Vector3) -> void:
 		elif h.shape == Hazard.Shape.ANNULUS and h.attack_id.begins_with("slag_ring_") and not h.is_done() and is_instance_valid(_wave) and is_instance_valid(ship):
 			_wave.pulse_at(h, ship.global_position, calm)
 			pulsed = true
-			if h.is_live() and not calm and not h.has_meta("slag_wall_sparks"):
-				h.set_meta("slag_wall_sparks", true)
+			if h.is_live() and not calm and not h.has_meta("slag_sparks"):
+				h.set_meta("slag_sparks", true)
 				for k in 8:
 					var ang := TAU * float(k) / 8.0
 					var rim_pt: Vector3 = h.centre + Vector3(cos(ang), 0.0, sin(ang)) * h.r_out

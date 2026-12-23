@@ -17,6 +17,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const WardenSwarm := preload("res://src/combat/warden_swarm.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
+const Caisson := preload("res://src/combat/caisson_fight.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 
 
@@ -113,9 +114,11 @@ func _check_pf42_and_pf43_runtime() -> void:
 	var center_h: float = terrain.height(0.0, 350.0)
 	var ramp_max_h := maxf(terrain.height(-9.9, 331.5), terrain.height(9.9, 331.5))
 	var rim_max_h := maxf(terrain.height(-16.0, 319.0), terrain.height(16.0, 319.0))
-	t.check("PF-43: caisson center stays -120 and exit ramps stay flush <= -100",
-		absf(center_h - (-120.0)) < 0.5 and ramp_max_h < -100.0 and rim_max_h <= -99.8,
-		"center=%.2f ramp=%.2f rim=%.2f" % [center_h, ramp_max_h, rim_max_h])
+	var bowl := Caisson.dish(terrain, Vector3(0.0, -99.0, 350.0))
+	var floor_want: float = game.flow.warden.home.y - bowl.y - 1.0
+	t.check("PF-43: caisson center sits on the layout's bowl floor and exit ramps stay flush <= -100",
+		bowl.y > 0.0 and absf(center_h - floor_want) < 0.5 and ramp_max_h < -100.0 and rim_max_h <= -99.8,
+		"center=%.2f want=%.2f ramp=%.2f rim=%.2f" % [center_h, floor_want, ramp_max_h, rim_max_h])
 
 	# Verify reward gates at [0, 305] seat flush at y -100 with climb <= CLIMB_TOLERANCE.
 	var gates := RewardGates.new()
@@ -152,7 +155,7 @@ func _check_pf42_and_pf43_runtime() -> void:
 		s4_warden.queue_free()
 		await _frames(5)
 		t.check("PF-43: SwarmPoolFloor stays alive after Warden break", is_instance_valid(slab))
-		# Step until swell (2 s) + rise (4*5 m at 5/3 m/s = 12 s) completes -> 15 s max.
+		# Step until swell (2 s) + rise (12 s for the deepest bowl drawn) completes -> 15 s max.
 		var tick := 1.0 / Engine.physics_ticks_per_second
 		var flood_node := slab.get_node_or_null("PostBreakPoolFlood") if is_instance_valid(slab) else null
 		t.check("PF-43: PostBreakPoolFlood stepper attached on break", is_instance_valid(flood_node))

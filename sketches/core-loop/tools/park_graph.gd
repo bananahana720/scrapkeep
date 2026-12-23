@@ -1247,6 +1247,15 @@ static func _beacon_pool(graph, park: Dictionary) -> Dictionary:
 	if w.get("pool_centre") is Array:
 		c = Vector3(float(w["pool_centre"][0]), 0.0, float(w["pool_centre"][2]))
 	var floor_y := float(w.get("pool_floor", anchor.y - WardenSwarm.POOL_BELOW_NEST))
+	# Three tubes that run back make a caisson, and its pool is as deep as the drawn bowl.
+	var tubes := (park["contraption_rows"] as Array).filter(func(row: Dictionary) -> bool:
+		return row.get("kind") == "water_tube" and row.has("return_m"))
+	if tubes.size() == 3:
+		for row: Dictionary in park["park_rows"]:
+			var size: Array = row["size"]
+			if row["stamp"] == "bowl" and Vector2(c.x - row["at"][0], c.z - row["at"][1]).length() < float(size[0]) * 0.5:
+				floor_y = WardenSwarm.caisson_floor(anchor.y, Vector2(float(size[0]) * 0.5, float(size[1])))
+				break
 	if graph.py[ParkGraph.lattice_index(c.x, c.z)] > floor_y + 0.5:
 		return {}
 	return {"centre": Vector2(c.x, c.z), "floor_y": floor_y, "radius_m": WardenSwarm.POOL_RADIUS}

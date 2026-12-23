@@ -293,9 +293,19 @@ export const LIGHT_OWNERS = {
     owner:
       "the racks module under build, session-lived; its one lamp is moved and hidden, never freed",
   },
+  "src/presentation/great_show.gd": {
+    sites: 2,
+    owner:
+      "the glow of the great ball and of the small one beside it, and the daylight over it, freed with the fight",
+  },
   "src/presentation/graphics_preset.gd": {
     sites: 2,
     owner: "SkyFill beside the world sun and GroundBounce under it, both session-lived",
+  },
+  "src/presentation/heat_view.gd": {
+    sites: 1,
+    owner:
+      "six lights that go to the nearest fires and one on the glowing ball, under presentation, session-lived",
   },
   "src/presentation/world_look.gd": {
     sites: 3,
@@ -427,6 +437,10 @@ export function lintL6Owners(counts, relative, owners = LIGHT_OWNERS) {
 }
 
 export const SIM_READS = {
+  "src/presentation/great_fight.gd": {
+    sites: 1,
+    why: "the air of the hole and the floor that lifts a pressed ball are rules of the fight, asked at the tick",
+  },
   "src/presentation/audio.gd": {
     sites: 1,
     why: "the landing-sound guard repeats the director's own clearance check, so it asks about the same ball the director does",
@@ -1545,8 +1559,6 @@ export const L15_HZ_BASELINE = {
   "tests/enemy_counters_test.gd": 1,
   "tests/enemy_gait_test.gd": 2,
   "tests/enemy_linker_test.gd": 1,
-  "tests/enemy_mag_trapper_repulse_test.gd": 5,
-  "tests/enemy_pit_jaw_test.gd": 1,
   "tests/enemy_tenacity_test.gd": 1,
   "tests/entrance_closeup_test.gd": 1,
   "tests/exp04_grapple_sling_test.gd": 1,
@@ -2452,6 +2464,10 @@ const velocitySites = new Map(
     "src/combat/ultimate.gd:_land": ["Ultimate releases into a roll"],
     "src/dev/dev_fight.gd:_cmd_vel": ["Developer velocity command"],
     "src/dev/dev_fight.gd:_cmd_speed": ["Developer speed command"],
+    "src/presentation/great_fight.gd:_throw": [
+      "The great ball, its steam and the air of the hole throw the ball",
+    ],
+    "src/dev/heat_yard.gd:_throw": ["Steam or a heavy ball throws you on a grey yard"],
     "src/game.gd:_fire_gate": ["Gate launches the next stage"],
     "src/movement/player_ball.gd:set_velocity_now": ["Player API forwards to Jolt"],
     "src/movement/player_ball.gd:_bank_release": ["Player releases stored speed"],
@@ -2469,7 +2485,9 @@ const velocitySites = new Map(
     "src/movement/player_ball.gd:_step_kest_wall_kick": ["Player wall kick"],
     "src/presentation/reward_ceremony.gd:_hold": ["Ceremony restores the held roll"],
     "src/world/victory_lap.gd:_vent": ["Victory vent launch"],
+    "src/world/world.gd:_lay_heat": ["Steam throws a glowing ball"],
     "src/world/world.gd:_on_stage_entered": ["Stage entry launch"],
+    "src/world/world.gd:_roll_great_ball": ["The great ball throws whoever is in its way"],
     "src/world/world.gd:_physics_process": ["Launch rail follows its path"],
     "src/world/world.gd:_on_reward_chosen": ["Reward gate starts a ride"],
     "src/world/world.gd:_hold_ride": ["Ride follows its path", "Ride restores exit velocity"],

@@ -1367,10 +1367,12 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_speed_tier = ctx.player.speed_tier()
 	scrap.lay_out(ctx.terrain, ctx.terrain.scrap_lines(stage), ctx.flow.stage_def()["scrap_density"], ctx.rng)
 	scrap.lay_trail(ctx.terrain, ctx.terrain.scrap_trail(stage))
+	racks.lay_out(ctx.terrain, stage)
+	for at in racks.on_the_road():
+		scrap.keep_clear(at, racks.CLEAR_M)
 	scrap.note_laid(_kept(LAID, []))
 	scrap.lay_again(_kept(LYING, []))
 	scrap.set_deferred_sync(true)
-	racks.lay_out(ctx.terrain, stage)
 	racks.stand_as_left(_kept(RACKS))
 	_loot_as_left(_kept(LOOT))
 	recompute(true)
@@ -1466,6 +1468,15 @@ func queue_stats() -> Dictionary:
 		"synergy_strikes": _pending_synergy_strikes.size(),
 		"bus_pending": bus.pending.size() if bus != null else 0,
 	}
+
+
+# Cogs from somebody who is no machine, at most as many as one worth that much would have dropped here.
+func give_cogs(at: Vector3, worth: float) -> int:
+	if scrapless() or not ctx.flow.in_stage():
+		return 0
+	var amount := int(round(worth * float(ctx.flow.stage_def().get("kill_scrap", 1.0))))
+	scrap.drop_cogs(ctx.terrain.loot_point(at, ctx.player.ball_position()), amount)
+	return amount
 
 
 func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:

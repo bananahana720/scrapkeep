@@ -89,6 +89,8 @@ signal boss_defeated
 signal enemy_rebounded(enemy: Node3D, speed: float)
 signal enemy_pinned(enemy: Node3D, damage: float)
 signal enemy_ringed_out(kind: String, at: Vector3)
+# A beaten heavy machine has just gone off shift.
+signal pack_offshift(kind: String, at: Vector3)
 signal enemy_walled(enemy: Node3D, at: Vector3, normal: Vector3, speed: float)
 signal vault_kicked(at: Vector3, speed: float)
 signal gauge_charging(ability_id: String)
@@ -107,6 +109,8 @@ signal demo_slammed(at: Vector3)
 signal tree_offered(class_id: String, depth: int, choices: Array)
 signal tree_picked(class_id: String, node_id: String, depth: int)
 
+signal caisson_knock(at: Vector3, speed: float)
+signal caisson_roof(at: Vector3)
 # It lies now. `clear` turns true once the ball is off it: only then is it solid and can be ridden.
 signal rail_fell(rail: Dictionary)
 signal world_fact(kind: String, at: Vector3)
@@ -163,6 +167,12 @@ signal relay_stake_paid(stakes: int)
 signal trade_taken(kind: String, at: Vector3)
 signal maker_set_completed(maker: String, bonus: String)
 signal overflow_cashed(active_id: String, pieces: int)
+# The fires, water and wax of a stage stand. `works` is a HeatWorks and goes with the stage.
+signal heat_laid(works: Node3D)
+# The great ball rolls through this stage. `ball` is a GreatRound and goes with the stage.
+signal great_ball_rolls(ball: Node3D)
+# Prizes hang in the open of a stage. `prizes` is a HungPrizes and goes with the stage.
+signal prizes_hung(prizes: Node3D)
 
 var consumable_used: Signal
 var environment_baited_kill: Signal
