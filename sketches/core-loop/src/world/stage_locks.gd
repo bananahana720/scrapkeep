@@ -12,6 +12,7 @@ const WaveCross := preload("res://src/world/wave_cross.gd")
 
 static var active := true
 
+const GIVEN := "yard_lock"
 const LOCK_SEQ := 900000
 const STOP_S := 1.5
 const LEAVE_M := 40.0
@@ -57,6 +58,8 @@ func setup(ctx_ref) -> void:
 	ctx.events.warden_engaged.connect(_on_warden_engaged)
 	ctx.events.activity_done.connect(_on_activity_done)
 	ctx.events.flow_changed.connect(_on_flow_changed)
+	if ctx.get("given") != null:
+		ctx.given.keep(GIVEN, _as_left)
 	overtime = Overtime.new()
 	add_child(overtime)
 	overtime.setup(ctx)
@@ -165,6 +168,23 @@ func _on_stage_entered(_stage: int, _retry: bool) -> void:
 			if site.element == "tunnel":
 				_tunnels.append(site)
 	lock_state = "armed" if not lock_row().is_empty() else ""
+	_stand_as_left()
+
+
+func _as_left() -> Dictionary:
+	return {"needs": _job_left.duplicate(), "first": _first_stop, "spent": lock_state in ["spent", "fighting"], "won": lock_won}
+
+
+# A run that is continued finds the yard as it was. A crew in the middle of its fight has gone, as when the ball rolls away.
+func _stand_as_left() -> void:
+	var left: Variant = ctx.given.kept(GIVEN) if ctx.get("given") != null else null
+	if not left is Dictionary or not left.get("needs") is Array:
+		return
+	_job_left = _job_left.filter(func(id): return id in left.needs)
+	_first_stop = String(left.get("first", ""))
+	lock_won = bool(left.get("won", false))
+	if bool(left.get("spent", false)) and lock_state == "armed":
+		lock_state = "spent"
 
 
 func _clear() -> void:

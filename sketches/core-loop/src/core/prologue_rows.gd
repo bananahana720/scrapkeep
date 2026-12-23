@@ -19,7 +19,7 @@ const ACT_NOTES := {
 	3: [
 		{"speaker": "Moss", "text": "Shift note: the Dig is quiet. Last climb is the Highdraft."},
 		{"speaker": "Roost crew", "text": "Every bearing on the chart ends at the Crown Spire, including north."},
-		{"speaker": "Moss", "text": "Roll on the off-beat up there. Supper waits at camp."},
+		{"speaker": "Moss", "text": "Supper's at the usual time. Bring them with you."},
 	],
 }
 

@@ -29,12 +29,12 @@ const RETRY_COOLDOWN := 12.0
 # What a banner calls a park event, by the sign its telegraph draws. A sign with no entry has
 # nothing on the ground to point at, so it arrives with its sound and marks and no words.
 const CALLS := {
-	"flood_rising": "Flood", "sluice_siren": "Flood", "drain_gurgle": "Water draining",
+	"flood_rising": "Flood", "sluice_siren": "Flood", "drain_gurgle": "Low water",
 	"lightning_charge": "Lightning", "lightning_mark": "Lightning", "impact_incoming": "Strike",
 	"fleet_inbound": "Dropship", "zipline_inbound": "Raiders",
 	"boiler_pressure": "Boiler blast", "reactor_overload": "Reactor blast",
-	"cave_in_crumble": "Cave-in", "trestle_groan": "Collapse", "ground_slump": "Landslip",
-	"crust_crack": "Floor cracking", "cage_rising": "Cage",
+	"cave_in_crumble": "Rim collapse", "trestle_groan": "Collapse", "ground_slump": "Landslip",
+	"crust_crack": "Cave-in", "cage_rising": "Cage",
 }
 const SQUALL_LEAD := 6.0
 const SQUALL_SECONDS := 16.0

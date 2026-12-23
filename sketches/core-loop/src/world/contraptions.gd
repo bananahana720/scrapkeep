@@ -4,6 +4,7 @@ const StrikeRig := preload("res://src/world/strike_rig.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
+const SmashKits := preload("res://src/world/smash_kits.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SteamCycle := preload("res://src/world/steam_cycle.gd")
@@ -12,6 +13,8 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const RisingAirShader := preload("res://src/world/rising_air.gdshader")
 const Tuning := preload("res://src/movement/tuning.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
+const TramCar := preload("res://src/world/tram_car.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const WaterTube := preload("res://src/world/water_tube.gd")
 const CatchWall := preload("res://src/world/catch_wall.gd")
 const Activities := preload("res://src/world/activities.gd")
@@ -30,6 +33,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const SteelRope := preload("res://src/world/steel_rope.gd")
 
 
 class ContraptionBiteBody extends StaticBody3D:
@@ -116,11 +120,13 @@ static var _landmark_mats := {}
 static var _skin_scenes := {}
 static var _loading_glbs: Array[String] = []
 static var _grapple_mats := {}
+static var _clear_paints := {}
 static var _zip_mast_scene: PackedScene
 static var _zip_ring_scene: PackedScene
 
 
 static func reset_for_tests() -> void:
+	_clear_paints.clear()
 	settle_loads()
 	_loading_glbs.clear()
 	_landmark_scenes.clear()
@@ -158,6 +164,8 @@ static func _poll_glbs() -> void:
 			var loaded := BackgroundLoads.take(path) as PackedScene
 			if loaded != null:
 				_store_loaded_glb(path, loaded)
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			BackgroundLoads.drop(path)
 		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_loading_glbs.erase(path)
 
@@ -573,6 +581,10 @@ func _machine_frame(spec: Dictionary, item: Dictionary) -> void:
 	match spec.kind:
 		"cable":
 			at = ground.call(spec.from.x, spec.from.z, 0)
+			if map.has_method("sky_below") and at.y < map.sky_below():
+				# A rope that hangs over the cloud has no ground for its machine.
+				RecipeProps.place_effect(self, map.title, "contraption", spec.id, spec.from)
+				return
 			width = 1.45
 			height = 1.8
 		"thermal":
@@ -786,6 +798,8 @@ func reset() -> void:
 	for c in cables:
 		c["rest"] = 0.0
 		c["bite_was_hooked"] = false
+		if c.get("car") != null:
+			c["car"].reset()
 		_set_bite_enabled(c.get("bite_body"), true)
 	for v in valves:
 		v["open"] = false
@@ -806,6 +820,9 @@ func reset() -> void:
 	_register_sluice_devices()
 	for w in walls:
 		w["broken"] = false
+		var rubble := get_node_or_null(NodePath(String(w["body"].name) + SmashKits.RUBBLE))
+		if rubble != null:
+			rubble.free()
 		if w.has("wreck"):
 			(w["wreck"] as Node3D).visible = false
 		w["body"].position = w["home"]
@@ -1025,6 +1042,10 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var grapple_auto := hooked_cable and dist_from <= maxf(base_r * CABLE_SNAP_SCALE, 8.5)
 		var grapple_release := was_hooked and not hooked_cable and dist_from <= maxf(base_r * CABLE_RELEASE_SNAP_SCALE, 12.0)
 		var touch_ride := dist_from <= base_r
+		var car: TramCar = c.get("car")
+		if car != null:
+			car.listen(_ctx_field("deep_beat"))
+			car.step(delta, ball, velocity, hooked_cable or (touch_ride and not riding))
 		if riding or c["rest"] > 0.0 or not (touch_ride or grapple_auto or grapple_release):
 			continue
 		if hooked_cable and kit.has_method("drop_line"):
@@ -1034,7 +1055,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var end: Vector3 = c["to"]
 		var hang := cable_hang(end.y, (ground.call(end.x, end.z, 0.0) as Vector3).y)
 		var zip_in := planar * (CABLE_GRAPPLE_BOOST if (grapple_auto or grapple_release) else 1.0)
-		var ride = RideRail.line("grapple_line", ball, end - Vector3.UP * hang, zip_in, c["spec"]["floor"])
+		var ride = RideRail.line("grapple_line", ball, end - Vector3.UP * hang, zip_in, maxf(c["spec"]["floor"], car.pull() if car != null else 0.0))
 		ride.cable_from = c["from"]
 		ride.cable_to = c["to"]
 		facts.append({"kind": "ride", "ride": ride})
@@ -1963,12 +1984,16 @@ func _launcher_pose(l: Dictionary) -> void:
 func _build_cable(spec: Dictionary) -> Dictionary:
 	var from: Vector3 = spec["from"]
 	var to: Vector3 = spec["to"]
-	var cable := MeshInstance3D.new()
-	cable.mesh = PropMeshes.grapple_cable_span(from.distance_to(to))
-	cable.material_override = _needle_mat
-	cable.position = (from + to) * 0.5
-	cable.basis = Basis.looking_at((to - from).normalized(), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
-	add_child(cable)
+	var roped: bool = spec.has("sag_m")
+	if roped:
+		add_child(SteelRope.build(from, to, float(spec["sag_m"])))
+	else:
+		var cable := MeshInstance3D.new()
+		cable.mesh = PropMeshes.grapple_cable_span(from.distance_to(to))
+		cable.material_override = ClearViewProps.material(_needle_mat)
+		cable.position = (from + to) * 0.5
+		cable.basis = Basis.looking_at((to - from).normalized(), Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
+		add_child(cable)
 	var from_dir := to - from
 	var flat_from_dir := Vector3(from_dir.x, 0.0, from_dir.z)
 	if _zip_ring_scene == null and ResourceLoader.exists(ZIP_RING_MODEL):
@@ -1977,6 +2002,7 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		var ring_node := _zip_ring_scene.instantiate() as Node3D
 		ring_node.name = String(spec["id"]) + "_ShackleRing"
 		_dress_grapple_glb(ring_node)
+		ClearViewProps.mark(ring_node, _clear_paints)
 		var ring_scale := float(spec["radius"]) / ZIP_RING_OUTER_REF_R
 		ring_node.position = from
 		if flat_from_dir.length_squared() > 0.001:
@@ -2004,12 +2030,20 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var bite_r := maxf(CABLE_BITE_MIN_R, minf(float(spec["radius"]) * 0.55, clearance))
 	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", from, bite_r, self)
 	var collar := _attach_bite_collar(bite_body, clampf(bite_r * 0.9, 1.1, 2.4))
-	_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
+	# A `hung` ring is held by what is built above it.
+	if not spec.get("hung", false):
+		_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
 	_build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to, true)
-	if guide_marks != null and is_instance_valid(guide_marks):
+	if not roped and guide_marks != null and is_instance_valid(guide_marks):
 		guide_marks.cable(String(spec["id"]), from, to, spec)
+	var car: TramCar = null
+	if spec.has("car"):
+		car = TramCar.new()
+		car.name = String(spec["id"]) + "_Car"
+		car.setup(from, to, spec["car"])
+		add_child(car)
 	return {"spec": spec, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
-		"bite_was_hooked": false}
+		"bite_was_hooked": false, "car": car}
 
 
 func valve_open(id: String) -> bool:
@@ -2576,6 +2610,8 @@ func _build_wall(spec: Dictionary) -> Dictionary:
 	box.size = size
 	shape.shape = box
 	body.add_child(shape)
+	if spec.has("kit"):
+		return _dress_kit_wall(spec, body, foot)
 	if spec.has("model"):
 		return _build_model_wall(spec, body, foot)
 	var panel := CrackedCache.model_part("CacheWall", body) if spec.get("finish", "sluice") == "sluice" else null
@@ -2612,6 +2648,20 @@ func _build_wall(spec: Dictionary) -> Dictionary:
 	var wb_fb := _make_bite_body(String(spec["id"]) + "_bite", body.position + Vector3.UP * 0.8, WALL_BITE_R, self)
 	var wc_fb := _attach_bite_collar(wb_fb, 1.25)
 	return {"spec": spec, "body": body, "home": body.position, "broken": false, "bite_body": wb_fb, "bite_collar": wc_fb}
+
+
+## A cracked wall whose look is a smash kit's: whole until broken, then a ring of rock and thrown plates.
+func _dress_kit_wall(spec: Dictionary, body: StaticBody3D, foot: Vector3) -> Dictionary:
+	var size: Vector3 = spec["size"]
+	var shatter := SmashKits.dress_wall(self, body, spec["kit"], size)
+	body.position = foot + Vector3.UP * (size.y * 0.5 - 0.6)
+	body.rotation.y = spec["turn"]
+	_range_tree(body)
+	add_child(body)
+	var bite := _make_bite_body(String(spec["id"]) + "_bite", body.position + Vector3.UP * 0.8, WALL_BITE_R, self)
+	var collar := _attach_bite_collar(bite, 1.25)
+	return {"spec": spec, "body": body, "home": body.position, "broken": false, "bite_body": bite,
+		"bite_collar": collar, "shatter": shatter}
 
 
 # A wall with a model of its own. Broken, the parts of its wreck named in stays are left standing.
@@ -2659,6 +2709,8 @@ func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Arr
 		if flat < WALL_SPEED or ahead > WALL_REACH + flat / 30.0 or side > float(w["spec"]["size"].x) * 0.5 + 1.0 or absf(rel.y) > 4.0:
 			return
 	w["broken"] = true
+	if w.has("shatter"):
+		w["shatter"].call(body.global_transform, Vector3(velocity.x, 0.0, velocity.z).normalized())
 	if w.has("wreck"):
 		(w["wreck"] as Node3D).visible = true
 	body.position = (w["home"] as Vector3) + Vector3.DOWN * 400.0
@@ -2927,6 +2979,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 		var mast_node := _zip_mast_scene.instantiate() as Node3D
 		mast_node.name = mast_name
 		_dress_grapple_glb(mast_node)
+		ClearViewProps.mark(mast_node, _clear_paints)
 		HordeCover.register_hull(mast_node)
 		var sy := total_h / ZIP_MAST_SOCKET_Y
 		var sxz := clampf(maxf(sy, ring_r * 0.30), 1.0, 2.05)

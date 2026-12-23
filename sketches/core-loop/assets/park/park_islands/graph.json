@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "c6331f3599f62b24f64f1e7061d798a61bd787e3417215f3d68694309fede1fb",
+  "bake_sha256": "4c8417e4af7f211f4edee0a557ff45495c22a7867edb78a344f4946caedb27b4",
   "beacon_ok": true,
   "breaches": [
     {
@@ -15,29 +15,29 @@
       "rule": "sight"
     }
   ],
-  "bytes": 169759,
-  "edges": 37766,
+  "bytes": 170915,
+  "edges": 37947,
   "files": {
-    "deposits.bin": "267caceeb784af66c0f1004cb76e67418676a03bb649fec23a3d6bb2d17bad2c"
+    "deposits.bin": "fa49c200a9c6febaccab3db427c18f3de378c6eec12a3f030f0b95b458946304"
   },
   "first_failed": "",
   "flags": {
     "deck": 0,
-    "door_ok": 4185,
+    "door_ok": 4215,
     "line": 185,
-    "open": 5048,
-    "sight_ok": 5736,
-    "under": 35353
+    "open": 5078,
+    "sight_ok": 5715,
+    "under": 35323
   },
   "full_visit_m": -1,
   "full_visit_ratio": "unreachable",
-  "graph_sha256": "81878e550121ae0db3cc9b37c0344f358427cad3d4ec5bf93b0ed9df6a792c86",
+  "graph_sha256": "a0773407101d69f17df8d6a4c96a19921913a95e4fbddcef261108d023646327",
   "line_errors": [],
   "line_path_nodes": 75,
   "longest_est_m": 1733,
   "map": "park_islands",
   "nodes": 40401,
-  "park_sha256": "79cdf4881ea46d940b79f50e01b5d8657e8072cc9daf2f4ea92f41c0b23400e0",
+  "park_sha256": "ca806fff3c0a5f2e59c26caf26e044b83aa3de55cfe41a87c4c02bd7f0487e71",
   "pockets": [
     {
       "clear_ring": [],
@@ -201,7 +201,7 @@
     }
   ],
   "reward_ratio": "0.786",
-  "ride_edges": 24,
+  "ride_edges": 27,
   "routes": {
     "east": [],
     "long": [],
@@ -233,22 +233,6 @@
   "zones": {
     "anchors": [
       {
-        "cost": 1225.7,
-        "d_landmark": 85.3,
-        "name": "keel_rib_w",
-        "on_route": true,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1225.7,
-        "d_landmark": 85.3,
-        "name": "keel_rib_e",
-        "on_route": true,
-        "rank": 0,
-        "viable": false
-      },
-      {
         "cost": 1208.3,
         "d_landmark": 75.9,
         "name": "rope_field",
@@ -265,11 +249,19 @@
         "viable": false
       },
       {
+        "cost": 976.9,
+        "d_landmark": 607.8,
+        "name": "stray_rock",
+        "on_route": false,
+        "rank": 1,
+        "viable": true
+      },
+      {
         "cost": 875.5,
         "d_landmark": 540.6,
         "name": "loom_net_pad",
         "on_route": false,
-        "rank": 1,
+        "rank": 2,
         "viable": true
       },
       {
@@ -293,7 +285,7 @@
         "d_landmark": 504.0,
         "name": "loom_yard",
         "on_route": false,
-        "rank": 2,
+        "rank": 3,
         "viable": true
       },
       {
@@ -324,7 +316,7 @@
     "count": 49,
     "crossings": {
       "drop": 11,
-      "ride": 21,
+      "ride": 24,
       "walk": 52
     },
     "hidden": [

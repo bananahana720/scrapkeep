@@ -390,7 +390,10 @@ func on_the_way(tag: String) -> int:
 	return arrivals.filter(func(a: Dictionary) -> bool: return a.get("tag", "") == tag).size()
 
 
+# Machines without a tag are the park's own, and nobody calls those off.
 func call_off(tag: String) -> void:
+	if tag == "":
+		return
 	arrivals.assign(arrivals.filter(func(a: Dictionary) -> bool: return a.get("tag", "") != tag))
 
 

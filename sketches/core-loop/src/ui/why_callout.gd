@@ -282,13 +282,16 @@ class Piece extends Control:
 		return PackedStringArray([label]) if label != "" else PackedStringArray()
 
 	func word_colors() -> Array[Color]:
-		return [color.lightened(0.35)] if label != "" else []
+		var out: Array[Color] = []
+		if label != "":
+			out.append(UiTokens.STEEL_HAND.ink)
+		return out
 
 	func _draw() -> void:
-		var fill := UiTokens.hand_fill(UiTokens.Hand.KEEPER)
-		var ink := UiTokens.lift_contrast(color, fill)
-		var text := UiTokens.lift_contrast(color.lightened(0.35), fill)
-		UiDraw.pill(self, Rect2(Vector2.ZERO, SIZE).grow(-1.5), fill, ink)
+		# The mark wears the colour of what just happened in the world, everything else is cream.
+		var ink := UiTokens.lift_contrast(color, UiTokens.STEEL_FILL)
+		var text: Color = UiTokens.STEEL_HAND.ink
+		UiDraw.steel_plate(self, Rect2(Vector2.ZERO, SIZE).grow(-1.5))
 		var pop := 0.0 if UiTokens.reduced_motion else sin(minf(age / SNAP_S, 1.0) * PI)
 		if result != null and marks.size() == 2 and not marks.has(null):
 			EquipmentMarks.draw_pair(self, Vector2(13, 22), marks, result, ink, pop)

@@ -20,6 +20,7 @@ var jitter := 0
 var travel := 0
 var rays := {}
 var hud := false
+var pilot := ""
 var stay := 0.0
 var take := 1
 var views := 0
@@ -44,6 +45,7 @@ func _initialize() -> void:
 			"--jitter": jitter = value.to_int()
 			"--travel": travel = value.to_int()
 			"--hud": hud = true
+			"--pilot": pilot = value
 			"--stay": stay = value.to_float()
 			"--size": size = Vector2i(value.get_slice("x", 0).to_int(), value.get_slice("x", 1).to_int())
 			"--at":
@@ -70,7 +72,7 @@ func _run() -> void:
 	game.ctx.rng.seed = 1
 	game.run.run_seed_override = 1
 	game.flow.press_start()
-	game.flow.choose_class(0)
+	game.flow.choose_class(maxi(0, game.flow.classes.find_custom(func(row): return row.id == pilot)))
 	if stage != 1:
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 	game.flow.take_start_pick(0)
@@ -191,12 +193,14 @@ func _serve(terrain) -> void:
 
 
 # reload <res path>...            read shaders and includes from disk again
+# dress <script path>...          read these scripts again and build the park's pipes anew
 # global <name> <value>           set a global shader value, written as in GDScript without spaces
 # image <name> <absolute path>    set a global shader texture from a picture on disk
 # at <x> <z> [heading]            a new stop
 # snap [stop]...                  draw these stops again, or all of them
 # view <x> <y> <z> <heading> <pitch> [fov] [frames]   stills from a free camera, y above the ground there;
 #                              frames > 1 saves that many in a row, for what moves
+# break <id> <speed x y z> <view ...>   breaks a door or a kicker as a ball at that speed would, eight stills of it
 # what <x> <y> [id] [step]        names hits at the last stop or stored probe pose
 # hide <node name>...             takes these nodes out of the picture until "show"
 # lens                            where the lens is, how deep in the solid, what cuts the rock, which sky
@@ -219,6 +223,20 @@ func _obey(order: PackedStringArray, terrain) -> String:
 					return "failed: reload %s" % path
 			await _frames(3)
 			return "reloaded %d" % (order.size() - 1)
+		"dress":
+			for path in order.slice(1):
+				var script: GDScript = load(path)
+				script.source_code = FileAccess.get_file_as_string(path)
+				if script.reload(true) != OK:
+					return "failed: dress %s" % path
+				if script.has_method("reset"):
+					script.reset()
+			var began := Time.get_ticks_msec()
+			game.world.rebuild_pipe_works()
+			game.world.rebuild_destructibles()
+			began = Time.get_ticks_msec() - began
+			await _frames(3)
+			return "dressed in %d ms" % began
 		"global":
 			RenderingServer.global_shader_parameter_set(order[1], str_to_var(order[2]))
 			return "set %s" % order[1]
@@ -239,6 +257,8 @@ func _obey(order: PackedStringArray, terrain) -> String:
 			return "take %d" % take
 		"view":
 			return await _view(order.slice(1), terrain)
+		"break":
+			return await _break(order[1], order.slice(2), terrain)
 		"run":
 			# Compiled from the file as it is now: load() would hand back the first copy it read.
 			var script := GDScript.new()
@@ -315,6 +335,52 @@ func _cost(names: PackedStringArray) -> String:
 
 
 func _view(row: PackedStringArray, terrain) -> String:
+	var free := _free_camera(row, terrain)
+	await _frames(SETTLE)
+	var id := "view%02d" % views
+	rays[id] = [free.global_transform, free.fov]
+	var names := PackedStringArray()
+	var frames := int(row[6]) if row.size() > 6 else 1
+	for i in frames:
+		names.append(await _still() + ".jpg")
+	_put_away(free)
+	return " ".join(names)
+
+
+func _break(id: String, row: PackedStringArray, terrain) -> String:
+	var speed := Vector3(row[0].to_float(), row[1].to_float(), row[2].to_float())
+	var free := _free_camera(row.slice(3), terrain)
+	await _frames(SETTLE)
+	var made := [await _still()]
+	var pieces = game.ctx.destructibles
+	if pieces.has_piece(id):
+		var middle: Vector3 = pieces.bounds_of(id).get_center()
+		pieces.on_ball(middle - speed.normalized() * 2.6, speed, 5)
+	else:
+		for works in root.get_tree().get_nodes_in_group("pipe_works"):
+			works.kicker_broke.emit(id, speed)
+			works.get_node(id).get_child(1).visible = false
+	for shot in 7:
+		await _frames([2, 4, 6, 8, 12, 20, 90][shot])
+		made.append(await _still())
+	_put_away(free)
+	return "%s to %s, %s" % [made[0], made[-1], pieces.state_of(id)]
+
+
+func _put_away(free: Camera3D) -> void:
+	game.camera.cam.current = true
+	free.queue_free()
+
+
+func _still() -> String:
+	await RenderingServer.frame_post_draw
+	var id := "view%02d" % views
+	views += 1
+	root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
+	return id
+
+
+func _free_camera(row: PackedStringArray, terrain) -> Camera3D:
 	var number := Array(row).map(func(text): return float(text))
 	var lens: Camera3D = game.camera.cam
 	var free := Camera3D.new()
@@ -328,22 +394,7 @@ func _view(row: PackedStringArray, terrain) -> String:
 	free.position = Vector3(number[0], terrain.height(number[0], number[2]) + number[1], number[2])
 	free.rotation_degrees = Vector3(number[4], number[3] + 180.0, 0.0)
 	free.current = true
-	await _frames(SETTLE)
-	await RenderingServer.frame_post_draw
-	var id := "view%02d" % views
-	views += 1
-	rays[id] = [free.global_transform, free.fov]
-	var names := PackedStringArray()
-	var frames := int(number[6]) if number.size() > 6 else 1
-	for i in frames:
-		if i > 0:
-			await RenderingServer.frame_post_draw
-		var file := "%s.jpg" % id if frames == 1 else "%s-%d.jpg" % [id, i]
-		root.get_texture().get_image().save_jpg(out.path_join(file), 0.96)
-		names.append(file)
-	lens.current = true
-	free.queue_free()
-	return " ".join(names)
+	return free
 
 
 # Rolls along the foot of a wall with the lens pressed into it, one picture for every 60th of a second.

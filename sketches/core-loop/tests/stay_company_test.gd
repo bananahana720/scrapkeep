@@ -1,14 +1,10 @@
 # smoke: fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
-extends "res://tests/support/stay_rig.gd"
+extends "res://tests/support/stay_company_rig.gd"
 
 # The machines are the price of a stay (src/world/stay_place.gd), so they have to come: in every park with a place, at
 # every step, in a park that is already full, and again when the ball stood where they wanted to land. A step nobody can
-# come for is not raised.
+# come for is not raised. When the next wave comes: stay_waves_test.
 
-# The Crown sends nobody in the first 10 s of a stage (src/world/crown_crews.gd).
-const OPENING_S := 10.5
-const COME_S := 6.0
-const EVERY_S := 8.0
 const RING_M := 45.0
 const FAST_MPS := 30.0
 
@@ -29,43 +25,16 @@ func _run() -> void:
 		await _missed(stage)
 		await _rolling(stage)
 		await _nobody(stage)
+		await _crowded(stage)
 	t.eq("two parks have a place to stay", parks, 2)
-	await _waves()
 	g.free()
 	quit(t.verdict())
 
 
-func _hz() -> int:
-	return Engine.physics_ticks_per_second
-
-
-# A fresh stage with its opening over and the ball at rest beside the place.
-func _beside(stage: int) -> Vector3:
-	await _enter(stage, true)
-	var hit: Vector3 = _place().hit_at()
-	var at := _on_ground([hit.x, hit.z + 12.0]) + Vector3.UP * 1.2
-	await _hold(at, _hz(), OPENING_S, func(): return false)
-	return at
-
-
-func _groups() -> Array:
-	return g.ctx.terrain.map().park.stay_rows[0].company
-
-
-# The machines of a step that stand in the park.
-func _came(step: int) -> Array:
-	var index := _groups().find_custom(func(group): return int(group.from_step) == step)
-	return get_nodes_in_group("enemy").filter(func(enemy): return String(enemy.get_meta("called_by", "")).begins_with("stay_%d#" % index))
-
-
-func _of(step: int) -> Dictionary:
-	return _groups().filter(func(group): return int(group.from_step) == step)[0]
-
-
-# Ordinary machines round the ball until the director sends no more of them.
-func _fill(ball: Vector3) -> void:
-	for i in 60:
-		if g.world.director_held() >= g.world.director.cap():
+# Ordinary machines round the ball until the director sends no more of them, or up to a number.
+func _fill(ball: Vector3, most: int = g.world.director.cap()) -> void:
+	for i in most * 2:
+		if g.world.director_held() >= most:
 			return
 		var way := Vector2.from_angle(i * 2.4) * RING_M
 		var spot := _on_ground([ball.x + way.x, ball.z + way.y])
@@ -142,29 +111,15 @@ func _nobody(stage: int) -> void:
 		and _place().step == 1)
 
 
-# The next wave after the row's time, the same at every rate, and only for the machines that are gone.
-func _waves() -> void:
-	await _enter(5, false)
-	var every: float = _of(1).every_s
-	_of(1).every_s = EVERY_S
-	var hz := _hz()
-	var waits := []
-	for rate in [60, 90, 120]:
-		Engine.physics_ticks_per_second = rate
-		var at := await _beside(5)
-		var count := int(_of(1).count)
-		_place().raise()
-		await _hold(at, rate, COME_S, func(): return _came(1).size() >= count)
-		await _hold(at, rate, 2.0 * EVERY_S, func(): return false)
-		t.eq("a wave that still stands is not sent twice at %d Hz" % rate, _came(1).size(), count)
-		at = await _beside(5)
-		_place().raise()
-		await _hold(at, rate, COME_S, func(): return _came(1).size() >= count)
-		await _hold(at, rate, 1.0, func(): return false)
-		for enemy in _came(1):
-			enemy.queue_free()
-		waits.append(await _hold(at, rate, 2.0 * EVERY_S, func(): return not g.world.director.arrivals.is_empty()))
-	Engine.physics_ticks_per_second = hz
-	_of(1).every_s = every
-	t.check("the next wave comes after the row's time", waits.all(func(wait): return absf(wait - EVERY_S + 1.0) < 0.5), str(waits))
-	t.check("the wait is the same at every rate", waits.max() - waits.min() <= 2.5 / 60.0, str(waits))
+# So many machines that nobody more may come: the hit raises nothing, and the ordinary ones on their way still come.
+func _crowded(stage: int) -> void:
+	var at := await _beside(stage)
+	var director = g.world.director
+	director.arrivals.clear()
+	var asked: int = director.request_arrivals("chaser", 3, Vector2(at.x, at.z), Vector2.RIGHT)
+	_fill(at, director.total_cap())
+	t.check("stage %d: the park holds all it can" % stage, asked > 0 and g.world.director_held() >= director.total_cap(),
+		"%d of %d, %d on their way" % [g.world.director_held(), director.total_cap(), asked])
+	t.check("stage %d: and the place still asks for its machines" % stage, _place().can_raise())
+	t.check("stage %d: a hit in a park that holds all it can raises nothing" % stage, not _place().raise() and _place().step == 0)
+	t.eq("stage %d: and the ordinary machines on their way still come" % stage, director.arrivals.size(), asked)

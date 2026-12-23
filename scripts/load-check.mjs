@@ -11,6 +11,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { unknownConstants } from "./asked-names.mjs";
+import { lastPushed } from "./commit-identity.mjs";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { gitLines, gitOptional } from "./lib/git.mjs";
 import { godotStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
@@ -25,11 +27,13 @@ compile. It needs no import cache and takes under 30 seconds. Run it after a mer
 --base ORIG_HEAD. The push check runs it on the scripts you push.
 
   --base <ref>   check what differs from this commit (default: where your branch left its base)
-  --all          load every script; this takes a queue slot and a few minutes
+  --all          load every script, and look for constants no script declares any more; this
+                 takes a queue slot and a few minutes
   file.gd ...    check these files (paths from the repository root)`;
 
 const BUDGET_S = 20;
 const ALL_BUDGET_S = 900;
+const BASE_BUDGET_S = 10;
 const STARTUP_S = 9;
 const LOADER = "tools/load_check.gd";
 const GROUPS = ["src", "tools", "tests"];
@@ -148,101 +152,206 @@ export function readErrors(log) {
   return causes.length ? causes : errors;
 }
 
+const DECLARED =
+  /^[ \t]*(?:@\w+(?:\([^)\n]*\))?\s+)*(?:static\s+)?(?:const|var|func|signal|class_name)\s+(\w+).*$/gm;
+const declarations = (text) =>
+  new Map([...text.matchAll(DECLARED)].map((match) => [match[1], match[0].trim()]));
+
+// quirk: time can run out before the last user, so the users that can break are loaded first: those
+// quirk: that ask for a name this change took out or declares differently.
+export function atRiskFirst(users, texts, earlier) {
+  const names = earlier.flatMap(([rel, text]) => {
+    const now = declarations(texts.get(rel) ?? "");
+    const gone = texts.has(rel) ? [] : [path.posix.basename(rel, ".gd")];
+    return [...declarations(text)]
+      .filter(([name, line]) => now.get(name) !== line)
+      .map(([name]) => name)
+      .concat(gone);
+  });
+  if (!names.length) return users;
+  const asks = new RegExp(`\\b(?:${[...new Set(names)].join("|")})\\b`);
+  const risky = new Set(users.filter((rel) => asks.test(texts.get(rel))));
+  return [...risky, ...users.filter((rel) => !risky.has(rel))];
+}
+
+// quirk: Godot may print what it left behind at exit after the loader's last line.
+export function readLoaded(out) {
+  return Number([...out.matchAll(/^LOADED (\d+)\s*$/gm)].at(-1)?.[1] ?? 0);
+}
+
+function loadScripts({ work, name, sketchDir, texts, earlier, plan, godot, seconds }) {
+  const shadow = path.join(work, name);
+  buildShadow(sketchDir, shadow, texts);
+  for (const [rel, text] of earlier ?? []) {
+    rmSync(path.join(shadow, rel), { force: true });
+    mkdirSync(path.dirname(path.join(shadow, rel)), { recursive: true });
+    writeFileSync(path.join(shadow, rel), text);
+  }
+  const list = path.join(work, `${name}.txt`);
+  const steps = plan((scripts, group) => {
+    writeFileSync(
+      path.join(shadow, "_stand_in", `${group}.gd`),
+      scripts.map((rel, i) => `const S${i} = preload("res://${rel}")\n`).join(""),
+    );
+    return `res://_stand_in/${group}.gd`;
+  });
+  writeFileSync(list, steps.map((step) => step.load).join("\n"));
+  const ran = spawnSync(
+    godot,
+    ["--headless", "--audio-driver", "Dummy", "--path", shadow, "-s", `res://${LOADER}`].concat([
+      "--",
+      list,
+      String(seconds),
+    ]),
+    {
+      encoding: "utf8",
+      env: godotStateEnv(path.join(work, "state"), { baseEnv: process.env }),
+      timeout: (seconds + STARTUP_S) * 1000,
+      maxBuffer: 256 * 1024 * 1024,
+    },
+  );
+  const done = readLoaded(ran.stdout ?? "");
+  const stopped = ran.error?.code === "ETIMEDOUT";
+  if (ran.error && !stopped) throw new Error(`Godot did not start: ${ran.error.message}`);
+  if (!stopped && ran.status !== 0) {
+    const tail = String(ran.stderr).trim().split("\n").slice(-5).join("\n");
+    throw new Error(`Godot ended with ${ran.status ?? ran.signal} while loading:\n${tail}`);
+  }
+  return {
+    errors: readErrors(ran.stderr ?? ""),
+    loaded: steps.slice(0, done).reduce((sum, step) => sum + step.scripts, 0),
+  };
+}
+
+export function textsAt(root, base, files, sketch = DEFAULT_SKETCH) {
+  return files.flatMap((rel) => {
+    const text = gitOptional(["show", `${base}:${sketch}/${rel}`], { cwd: root, trim: false });
+    return text === null ? [] : [[rel, text]];
+  });
+}
+
+// quirk: a script nobody here touched may have been broken already; it is loaded once more with
+// quirk: the touched files as they were at the base, and only what is new stops the run.
+function sortOut(errors, touched, reload) {
+  const others = [...new Set(errors.map(({ file }) => file))].filter((file) => !touched.has(file));
+  if (!others.length) return { errors, already: [] };
+  const key = ({ file, line, message }) => `${file}:${line}:${message}`;
+  const before = new Set(reload(others).map(key));
+  const old = (error) => !touched.has(error.file) && before.has(key(error));
+  return { errors: errors.filter((error) => !old(error)), already: errors.filter(old) };
+}
+
 export function loadCheck(
   root,
-  { changed, all = false, sketch = DEFAULT_SKETCH, godot = resolveGodotBinary(), budget },
+  { changed, all = false, base, sketch = DEFAULT_SKETCH, godot = resolveGodotBinary(), budget },
 ) {
   const sketchDir = path.join(root, sketch);
-  const plan = scriptsToLoad(sketchDir, changed);
+  const { first, users, all: every, texts } = scriptsToLoad(sketchDir, changed);
+  const earlier = base && !all ? textsAt(root, base, changed, sketch) : [];
   const list = all
-    ? [...plan.first, ...plan.all.filter((rel) => !plan.first.includes(rel) && rel !== LOADER)]
-    : [...plan.first, ...plan.users];
-  if (!list.length) return { errors: [], planned: 0, loaded: 0, changed: 0 };
+    ? [...first, ...every.filter((rel) => !first.includes(rel) && rel !== LOADER)]
+    : [...first, ...atRiskFirst(users, texts, earlier)];
+  if (!list.length) return { errors: [], already: [], planned: 0, loaded: 0, changed: 0 };
   const scratch = path.join(root, "artifacts", "local", "load-check");
   mkdirSync(scratch, { recursive: true });
   const work = mkdtempSync(path.join(scratch, "run-"));
   try {
-    const shadow = path.join(work, "project");
-    buildShadow(sketchDir, shadow, plan.texts);
-    const listFile = path.join(work, "list.txt");
-    const bundle = (scripts, name) => {
-      writeFileSync(
-        path.join(shadow, "_stand_in", `${name}.gd`),
-        scripts.map((rel, i) => `const S${i} = preload("res://${rel}")\n`).join(""),
-      );
-      return `res://_stand_in/${name}.gd`;
-    };
-    const { first } = plan;
     const rest = list.slice(first.length);
     const size = all ? 100 : 25;
     // quirk: each separate load re-reads the tree behind it, so scripts are loaded in groups.
     // quirk: a script that fails as a preload prints no error of its own; loading it again does.
-    const steps = first.length
-      ? [
-          { load: bundle(first, "changed"), scripts: 0 },
-          ...first.map((rel) => ({ load: `res://${rel}`, scripts: 1 })),
-        ]
-      : [];
-    for (let at = 0; at < rest.length; at += size) {
-      const group = rest.slice(at, at + size);
-      steps.push({ load: bundle(group, `users_${at}`), scripts: group.length });
-    }
-    writeFileSync(listFile, steps.map((step) => step.load).join("\n"));
+    const each = (rel) => ({ load: `res://${rel}`, scripts: 1 });
+    const grouped = (bundle) => {
+      const steps = first.length
+        ? [{ load: bundle(first, "changed"), scripts: 0 }, ...first.map(each)]
+        : [];
+      for (let at = 0; at < rest.length; at += size) {
+        const group = rest.slice(at, at + size);
+        steps.push({ load: bundle(group, `users_${at}`), scripts: group.length });
+      }
+      return steps;
+    };
     const seconds = budget ?? (all ? ALL_BUDGET_S : BUDGET_S + Math.ceil(first.length / 4));
-    const ran = spawnSync(
-      godot,
-      ["--headless", "--audio-driver", "Dummy", "--path", shadow, "-s", `res://${LOADER}`].concat([
-        "--",
-        listFile,
-        String(seconds),
-      ]),
-      {
-        encoding: "utf8",
-        env: godotStateEnv(path.join(work, "state"), { baseEnv: process.env }),
-        timeout: (seconds + STARTUP_S) * 1000,
-        maxBuffer: 256 * 1024 * 1024,
-      },
-    );
-    const done = Number(/LOADED (\d+)\s*$/.exec(ran.stdout ?? "")?.[1] ?? 0);
-    const loaded = steps.slice(0, done).reduce((sum, step) => sum + step.scripts, 0);
-    const stopped = ran.error?.code === "ETIMEDOUT";
-    if (ran.error && !stopped) throw new Error(`Godot did not start: ${ran.error.message}`);
-    if (!stopped && ran.status !== 0) {
-      const tail = String(ran.stderr).trim().split("\n").slice(-5).join("\n");
-      throw new Error(`Godot ended with ${ran.status ?? ran.signal} while loading:\n${tail}`);
-    }
+    const run = (name, more) =>
+      loadScripts({ work, sketchDir, texts, godot, seconds, name, ...more });
+    const now = run("project", { plan: grouped });
+    const sorted =
+      base && !all
+        ? sortOut(
+            now.errors,
+            new Set(changed),
+            // quirk: a file this second look does not reach counts as newly broken.
+            (others) =>
+              run("base", { earlier, plan: () => others.map(each), seconds: BASE_BUDGET_S }).errors,
+          )
+        : { errors: now.errors, already: [] };
     return {
-      errors: readErrors(ran.stderr ?? ""),
+      errors: [...sorted.errors, ...(all ? unknownConstants(texts) : [])],
+      already: sorted.already,
       planned: list.length,
-      loaded,
-      changed: plan.first.length,
+      loaded: now.loaded,
+      changed: first.length,
+      all,
     };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
 }
 
-export function render({ errors, planned, loaded, changed }, seconds, sketch = DEFAULT_SKETCH) {
-  const lines = errors
-    .slice(0, 12)
-    .map(({ file, line, message }) => `  ${sketch}/${file}:${line}  ${message}`);
-  if (errors.length > 12) lines.push(`  and ${errors.length - 12} more`);
+const at = ({ file, line, message }, sketch) => `${sketch}/${file}:${line}  ${message}`;
+
+export function writeErrors(root, errors, sketch = DEFAULT_SKETCH) {
+  const file = path.join(root, "artifacts", "local", "load-check", "errors.txt");
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, `${errors.map((error) => at(error, sketch)).join("\n")}\n`);
+  return file;
+}
+
+function perFile(errors, sketch) {
+  return [...Map.groupBy(errors, ({ file }) => file).values()].map(
+    ([first, ...rest]) => `  ${at(first, sketch)}${rest.length ? `  (+${rest.length} more)` : ""}`,
+  );
+}
+
+export const notReached = (count) =>
+  `load check: ${count} scripts NOT reached in the time there is; npm run sketch:load -- --all reads them all`;
+
+export function render(
+  { errors, already = [], planned, loaded, changed, all },
+  seconds,
+  { sketch = DEFAULT_SKETCH, list } = {},
+) {
+  const lines = perFile(errors, sketch);
   const took = `(${seconds.toFixed(1)} s)`;
+  const unread = all && loaded < planned ? planned - loaded : 0;
   if (errors.length) {
     lines.unshift("load check: a game with these scripts does not start or breaks on the way:");
+    if (list) lines.push(`Every error: ${list}`);
+    if (unread) lines.push(`Time ran out, so ${unread} scripts were not read.`);
     lines.push(`Repair them, then run npm run sketch:load ${took}`);
   } else if (loaded < changed) {
     lines.push(
       `load check: time ran out after ${loaded} of ${changed} changed scripts; run npm run sketch:load -- --all ${took}`,
     );
+  } else if (unread) {
+    lines.push(`load check: time ran out with ${unread} scripts not read ${took}`);
   } else {
-    const rest = loaded < planned ? `; ${planned - loaded} users of them not reached` : "";
     lines.push(
-      `load check: ${changed} changed and ${Math.max(loaded - changed, 0)} using them load${rest} ${took}`,
+      `load check: ${changed} changed and ${Math.max(loaded - changed, 0)} using them load ${took}`,
     );
   }
+  if (already.length) {
+    const files = new Set(already.map(({ file }) => file));
+    lines.push(
+      `load check: ${files.size} other scripts were broken before this change and do not stop it, first ${sketch}/${already[0].file}:${already[0].line}`,
+    );
+  }
+  if (!all && planned > loaded) lines.push(notReached(planned - loaded));
   return lines.join("\n");
 }
+
+export const passed = ({ errors, planned, loaded, changed, all }) =>
+  !errors.length && loaded >= (all ? planned : changed);
 
 export function changedSince(root, base, sketch = DEFAULT_SKETCH) {
   return [
@@ -262,9 +371,13 @@ async function main() {
   const started = performance.now();
   const root = gitOptional(["rev-parse", "--show-toplevel"], { cwd: process.cwd() }) ?? REPO_ROOT;
   let files = positionals;
+  // quirk: the push hook names files and no base, so what was there before is the last pushed commit.
+  const base =
+    values.base ??
+    (files.length
+      ? lastPushed("HEAD", { cwd: root })
+      : gitOptional(["merge-base", defaultBase(root), "HEAD"], { cwd: root }));
   if (!files.length) {
-    const base =
-      values.base ?? gitOptional(["merge-base", defaultBase(root), "HEAD"], { cwd: root });
     if (!base) throw new Error("no common commit with a base; name one with --base <ref>");
     files = changedSince(root, base);
   }
@@ -277,9 +390,10 @@ async function main() {
   if (path.isAbsolute(godot) && !existsSync(godot)) {
     return console.log("load check: NOT RUN, there is no Godot here (set GODOT_BIN)");
   }
-  const result = loadCheck(root, { changed, all: values.all, godot });
-  console.log(render(result, (performance.now() - started) / 1000));
-  process.exitCode = result.errors.length || result.loaded < result.changed ? 1 : 0;
+  const result = loadCheck(root, { changed, all: values.all, base, godot });
+  const list = result.errors.length ? writeErrors(root, result.errors) : undefined;
+  console.log(render(result, (performance.now() - started) / 1000, { list }));
+  process.exitCode = passed(result) ? 0 : 1;
 }
 
 if (isMain(import.meta.url)) await main();
