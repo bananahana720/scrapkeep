@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Wishes := preload("res://src/core/camp_wishes.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Layout := preload("res://src/world/camp_layout.gd")
@@ -34,6 +35,8 @@ var _said: Array = []
 
 
 func _initialize() -> void:
+	# A pilot who misses something says that before their own lines; camp_wish_test has those words.
+	Wishes.use({})
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -296,4 +299,5 @@ func _run() -> void:
 	_check_figures(standing)
 	await _check_busy(standing)
 	await _check_turns(standing)
+	Wishes.use()
 	quit(_t.verdict())
