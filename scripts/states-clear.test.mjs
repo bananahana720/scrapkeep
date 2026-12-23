@@ -294,7 +294,7 @@ describe("states:clear", () => {
         await Promise.all(holders.map((child) => once(child.stdout, "data")));
         const found = surveyStates(dir);
         const used = found.used.map((row) => path.basename(path.dirname(row.dir))).sort();
-        assert.deepEqual(used, process.platform === "linux" ? ["old", "serve", "state"] : used);
+        assert.deepEqual(used, ["old", "serve", "state"]);
         statesClear(dir, { yes: true });
         assert.ok(existsSync(at("old/state")));
         assert.ok(existsSync(at("power/state/pylon-d1")));

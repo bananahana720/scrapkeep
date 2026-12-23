@@ -84,7 +84,7 @@ function read(get) {
   }
 }
 
-function procUsers(local) {
+function procUsers() {
   const pids = readdirSync("/proc").filter((name) => /^\d+$/.test(name) && +name !== process.pid);
   return pids.map((pid) => {
     const at = `/proc/${pid}`;
@@ -98,28 +98,40 @@ function procUsers(local) {
       ...words("cmdline"),
       ...words("environ").filter((pair) => !/^(PWD|OLDPWD)=/.test(pair)),
     ].map((word) => path.resolve(cwd ?? "/", word.slice(word.indexOf("=") + 1)));
-    return (dir) =>
-      [cwd, ...open, ...named].some((ref) => ref && within(ref, dir)) ||
-      named.some((ref) => ref !== local && within(ref, local) && within(dir, ref));
+    return { inside: [cwd, ...open].filter(Boolean), named };
   });
 }
 
-function psUsers() {
-  const ran = spawnSync("ps", ["-axwwE", "-o", "pid=,command="], {
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-  });
-  if (ran.status !== 0) throw new Error("Cannot list processes, so nothing is known to be unused");
-  return ran.stdout
-    .split("\n")
+function listed(command, args) {
+  const ran = spawnSync(command, args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  if (!ran.stdout)
+    throw new Error(`${command} listed no process, so nothing is known to be unused`);
+  return ran.stdout.split("\n");
+}
+
+// quirk: macOS has no /proc, so lsof gives working folders and open files and ps -E the words and environment.
+function macUsers() {
+  let pid = "";
+  const inside = [];
+  for (const line of listed("lsof", ["-nP", "-u", String(process.getuid()), "-Fpn"])) {
+    if (line.startsWith("p")) pid = line.slice(1);
+    else if (line.startsWith("n/") && +pid !== process.pid) inside.push(line.slice(1));
+  }
+  const commands = listed("ps", ["-axwwE", "-o", "pid=,command="])
     .filter((line) => Number.parseInt(line, 10) !== process.pid)
-    .map((line) => (dir) => {
-      const run = path.dirname(dir);
-      return [`${dir}/`, `${dir} `, `${run} `].some((part) => `${line} `.includes(part));
-    });
+    .map((line) => ({
+      line: `${line} `,
+      inside: [],
+      named: line.split(/[\s=]+/).filter((word) => word.startsWith("/")),
+    }));
+  return [{ inside, named: [] }, ...commands];
 }
 
 export function inUse(local, platform = process.platform) {
-  const users = platform === "linux" ? procUsers(local) : psUsers();
-  return (dir) => users.some((holds) => holds(dir));
+  const users = platform === "linux" ? procUsers() : macUsers();
+  const holds = (dir, { inside, named, line }) =>
+    Boolean(line?.includes(`${dir}/`)) ||
+    [...inside, ...named].some((ref) => within(ref, dir)) ||
+    named.some((ref) => ref !== local && within(ref, local) && within(dir, ref));
+  return (dir) => users.some((user) => holds(dir, user));
 }
