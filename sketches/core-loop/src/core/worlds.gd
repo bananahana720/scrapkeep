@@ -25,17 +25,17 @@ const ROWS := [
 
 const BOSSES := {
 	"brindle": {"name": "Admiral Brindle", "title": "SPILLWAY RECLAIMED", "script": "res://src/boss/boss.gd", "big_hit": 1.5, "kind": "brindle", "music": "brindle",
-		"built": true, "card_icon": "fac_fleet", "card_event_tint": true, "help_lines": 4, "help_beside_fire": true,
-		"victory": "Back on the crew's books, kettle and all.", "epitaph": "Brindle, crane parked over the Slag Bowl. Anchors accounted for."},
+		"built": true, "bar": {"closed": true}, "card_icon": "fac_fleet", "card_event_tint": true, "help_lines": 4, "help_beside_fire": true,
+		"victory": "Back on the crew's books, kettle and all.", "epitaph": "The crane's stopped and we've hung the ham on it."},
 	"waking": {"name": "The Waking", "title": "THE WAKING STILLED", "script": "res://src/boss/waking.gd", "big_hit": 1.6, "kind": "waking", "music": "waking",
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,
-		"obj_closed": "Break the Waking's plates", "obj_open": "Smash the Waking's core",
-		"victory": "The Waking is stilled.", "epitaph": "The Waking, stilled in the Dig. Fallen floors await pit inspection."},
+		"bar": {"closed": true}, "obj_closed": "Slam a leaf", "obj_open": "Slam a leaf",
+		"victory": "The Waking is stilled.", "epitaph": "Don't slam anything, the big one's only just nodded off."},
 	"mind": {"name": "The Mind", "title": "THE MIND QUIETED", "script": "res://src/boss/mind.gd", "big_hit": 1.6, "kind": "mind", "music": "mind",
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,
-		"obj_closed": "Break the Mind's guard", "obj_open": "Smash the Mind's core",
+		"bar": {"closed": true}, "obj_closed": "Break the Mind's guard", "obj_open": "Smash the Mind's core",
 		"victory": "The Mind is quiet.", "stamp": "HIRED", "quiet_hits": true, "finale_lift_semitones": 2, "quiet_phase": 4,
-		"epitaph": "The Mind, quieted in the Highdraft. Glove set by the empty place."},
+		"epitaph": "Quarter past nothing by the big clock, second pot on."},
 }
 
 # Worlds no run reaches yet, and their fights. Whoever lists the worlds does not see them; whoever asks for one by number does.
@@ -45,8 +45,13 @@ const HELD_ROWS := [
 # Its script comes with the table that has the stages (game.gd). Nothing is written over its end and no band plays it off. "pack": the band that plays, instead of the one of "music".
 const HELD_BOSSES := {
 	"great": {"name": "The Great Ball", "title": "", "big_hit": 1.6, "kind": "great",
-		"music": "mind", "pack": "2-2", "built": false, "quiet_end": true, "victory": "", "epitaph": "The great ball, up on the edge and at rest."},
+		"music": "mind", "pack": "2-2", "built": false, "bar": {"closed": true}, "quiet_end": true, "victory": "", "epitaph": "The great ball, up on the edge and at rest."},
 }
+
+# How the bar of a begun fight leaves the screen: the ball farther than `leave_m` from the machine's home
+# for `leave_s`; within `back_m` it counts as back. In a closed arena only the end of the fight takes it.
+# A boss's or a stage's own row says otherwise under "bar".
+const FIGHT_BAR := {"closed": false, "leave_m": 160.0, "back_m": 145.0, "leave_s": 10.0}
 
 const DEFAULT_LOOK_KEY := "spillway"
 
@@ -112,24 +117,22 @@ const ENDING := {
 	"free_roll": {"skippable": true, "blocking": false},
 }
 
-# What the line in that place of ending_close(home) is about, as a node of the supper.
+# ENDING.close_to for line `slot` of ending_close(home). With `home` empty, the slot after the last line
+# gives ENDING.empty_to. Any other slot gives "".
 static func ending_close_to(home: Array, slot: int) -> String:
 	var lines := ending_close(home)
-	if slot < 0 or slot >= lines.size():
-		return ""
-	var at: int = ENDING.close.find(lines[slot])
-	return String(ENDING.close_to[at]) if at >= 0 else String(ENDING.empty_to)
+	if slot >= 0 and slot < lines.size():
+		return String(ENDING.close_to[ENDING.close.find(lines[slot])])
+	return String(ENDING.empty_to) if home.is_empty() and slot == lines.size() else ""
 
 
-# The closing lines that match the table. A run that brought nobody home has an empty place to show.
+# The closing lines that match the table.
 static func ending_close(home: Array) -> Array[String]:
 	var lines: Array[String] = []
 	for i in ENDING.close.size():
 		var about := String(ENDING.close_about[i])
 		if about == "" or about in home:
 			lines.append(String(ENDING.close[i]))
-	if home.is_empty():
-		lines.append(String(BOSSES["mind"]["epitaph"]))
 	return lines
 
 

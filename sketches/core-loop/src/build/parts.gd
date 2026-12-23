@@ -3,6 +3,7 @@ extends RefCounted
 const PartDef := preload("res://src/build/part_def.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const Synergies := preload("res://src/build/synergies.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const Items := preload("res://src/build/items.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const Nemesis := preload("res://src/combat/nemesis.gd")
@@ -1160,6 +1161,33 @@ static func active_tier() -> int:
 	return run.selected_run_tier() if run != null else 0
 
 
+# The missing half of an open hunt, while its guard is still ahead: no offer names it.
+static func withheld() -> Array:
+	var run = _run_ref.get_ref() if _run_ref != null else null
+	return Hunts.withheld(run.parts, run.stage, run.hunts_met) if run != null else []
+
+
+static func promised() -> Array:
+	var run = _run_ref.get_ref() if _run_ref != null else null
+	return Hunts.promised(run.parts, run.stage, run.hunts_met) if run != null else []
+
+
+# Stock chosen before a hunt opened: a withheld part gives way to another of its rarity, and stays
+# where there is none, so nobody is paid nothing.
+static func without_withheld(ids: Array, class_id: String, held: Array, luck: int) -> Array:
+	var kept := withheld()
+	var out := ids.duplicate()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = luck
+	for i in out.size():
+		if not out[i] in kept:
+			continue
+		var pool: Array = offer_pool(class_id, [rarity_of(out[i])]).filter(func(key): return not key in out and not stacked_out(key, held))
+		pool.sort()
+		out[i] = pool[rng.randi_range(0, pool.size() - 1)] if not pool.is_empty() else out[i]
+	return out
+
+
 static func _pick_rarity(rng: RandomNumberGenerator, allowed: Array) -> String:
 	return _pick_rarity_scaled(rng, allowed, 1.0)
 
@@ -1571,7 +1599,7 @@ static func maker_counts(held: Array) -> Dictionary:
 static func completed_by(part_id: String, held: Array) -> String:
 	if part_id in held:
 		return ""
-	return Synergies.completed_by(maker_counts(held), maker_of(part_id))
+	return Synergies.completed_by(maker_counts(held), held, part_id, maker_of(part_id))
 
 
 static func started_by(part_id: String, held: Array) -> String:
@@ -1585,7 +1613,9 @@ static func completing_part(held: Array, pool: Array) -> String:
 	var wanted := {}
 	for trick_id in Synergies.ROWS:
 		var call := Synergies.callout(trick_id)
-		if call.is_empty() or not Synergies.in_play(trick_id) or int(counted.get(Synergies.ROWS[trick_id]["maker"], 0)) != Synergies.AT - 1:
+		if call.is_empty() or not Synergies.in_play(trick_id):
+			continue
+		if not Synergies.pair_only(trick_id) and int(counted.get(Synergies.ROWS[trick_id]["maker"], 0)) != Synergies.AT - 1:
 			continue
 		if call["a"] in held and not call["b"] in held:
 			wanted[call["b"]] = true
@@ -1689,7 +1719,10 @@ static func offer_pool(class_id: String, rarities: Array) -> Array:
 	var pool: Array = []
 	var all := all_rows()
 	var listed := listed_only()
+	var kept := withheld()
 	for key in all:
+		if key in kept:
+			continue
 		var r: Dictionary = all[key]
 		if listed and not Synergies.table.part_in_play(key) and not opened_items.has(key):
 			continue

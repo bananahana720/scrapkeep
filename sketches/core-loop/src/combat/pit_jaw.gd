@@ -126,8 +126,6 @@ func _build_tool() -> void:
 		_jaw.name = "PitJawPivot"
 		_visual_parent().add_child(_jaw)
 		for part in parts:
-			if part.mesh != null and part.mesh.has_meta("bake_safe"):
-				part.mesh.remove_meta("bake_safe")
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
 			mi.mesh = part.mesh

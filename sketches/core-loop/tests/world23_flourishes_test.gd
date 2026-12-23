@@ -17,8 +17,6 @@ const SEED := 37
 const WORLD_TWO_THREE := [
 	"dig_clear",
 	"waking_arrival",
-	"waking_phase_2",
-	"waking_phase_3",
 	"waking_rout",
 	"highdraft_clear",
 	"mind_hired",
@@ -103,14 +101,7 @@ func _row_contracts() -> void:
 			var insets: Array = Rows.pieces(id, form).filter(func(p): return p.kind == "inset")
 			_t.check("07 %s (%s) slows nothing and adds no second picture" % [id, "short" if form else "full"],
 				slow.is_empty() and insets.is_empty(), "slow=%s insets=%d" % [slow, insets.size()])
-	for id in ["waking_phase_2", "waking_phase_3"]:
-		var full_len := Rows.length(id, false)
-		_t.check("08 %s fits inside transition beat" % id, full_len > 0.0 and full_len < 2.0, "%.2f s" % full_len)
-		for form in ["full", "short"]:
-			var kinds := Rows.pieces(id, form == "short").map(func(p): return String(p.kind))
-			_t.check("09 %s %s uses caption only over combat" % [id, form],
-				kinds.has("caption") and not kinds.has("stamp") and not kinds.has("sfx_word"), str(kinds))
-	_t.eq("06b nothing is written at the Mind's door or at its phase changes", Cues.matching("arrival", "mind") + Cues.matching("phase", "mind"), [])
+	_t.eq("06b nothing is written at the Mind's door or at a change of phase of the Mind or the Waking", Cues.matching("arrival", "mind") + Cues.matching("phase", "mind") + Cues.matching("phase", "waking"), [])
 	for id in ["waking_rout"]:
 		_t.check("10 %s full fits inside victory window with zero hold" % id,
 			Rows.length(id, false) <= Flow.VICTORY_SECONDS, "%.2f s" % Rows.length(id, false))
@@ -125,7 +116,7 @@ func _row_contracts() -> void:
 	var hired_kinds := [false, true].map(func(form): return Rows.pieces("mind_hired", form).map(func(p): return p.kind))
 	_t.eq("13 the Mind's end shows one line of speech and no stamp or card", hired_kinds, [["caption"], ["caption"]])
 	var hired_lines := [false, true].map(func(form): return Rows.pieces("mind_hired", form).filter(func(p): return p.kind == "caption").map(func(p): return p.text))
-	_t.eq("14 the beaten Foreman says one plain sentence, in every run", hired_lines, [["Foreman: \"That was never me. I was following.\""], ["Foreman: \"That was never me. I was following.\""]])
+	_t.eq("14 the beaten Foreman says one plain sentence, in every run", hired_lines, [["That was never me. I was following."], ["That was never me. I was following."]])
 	var waking_stamps := Rows.pieces("waking_rout", false).filter(func(p): return p.kind == "stamp").map(func(p): return p.text)
 	_t.eq("15 waking_rout stamps STILLED", waking_stamps, ["STILLED"])
 	for id in ["spillway_clear", "dig_clear", "highdraft_clear"]:
@@ -176,7 +167,10 @@ func _defeat(mod, trophy: String) -> void:
 	body.died.emit(body.global_position, 0)
 	body.queue_free()
 	var kit: Node3D = mod.fallen_kit()
-	_t.check("%s keeps the fallen shell on the arena floor" % trophy, kit != null and mod.pad.is_ancestor_of(kit))
+	if trophy == "drill_crown":
+		_t.check("the Waking falls nowhere: the sorter stands where it stopped", kit == null and Cues.world_beats("waking_rout", false).is_empty())
+	else:
+		_t.check("%s keeps the fallen shell on the arena floor" % trophy, kit != null and mod.pad.is_ancestor_of(kit))
 	_t.check("%s earns the matching ceremony without granting a part" % trophy, before == _game.run.parts
 		and _game.presentation.ceremony.presented.any(func(item): return item[0] == trophy and item[2] == "boss"))
 	_t.check("%s is never stored or armed as loot" % trophy, not _game.presentation.ceremony.seen(trophy)
@@ -210,10 +204,9 @@ func _waking_live(player) -> void:
 	_t.check("32 waking_arrival marks profile seen after full play",
 		_game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "waking_arrival"), "")
 	_game.events.boss_phase_changed.emit(2, "Seam")
-	_t.eq("33 Waking phase 2 plays waking_phase_2", player.id, "waking_phase_2")
-	player.advance(Rows.length("waking_phase_2", false) + 0.01)
+	_t.check("33 nothing is written as Waking phase 2 begins", not player.playing, player.id)
 	_game.events.boss_phase_changed.emit(3, "Bedrock")
-	_t.eq("34 Waking phase 3 plays waking_phase_3", player.id, "waking_phase_3")
+	_t.check("34 nor as phase 3 does", not player.playing, player.id)
 	_defeat(mod, "drill_crown")
 	_t.check("35 Waking defeat plays waking_rout with zero extra victory hold",
 		player.playing and player.id == "waking_rout" and is_equal_approx(_game.flow._victory_hold, 0.0)

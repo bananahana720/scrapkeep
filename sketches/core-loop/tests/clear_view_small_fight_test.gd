@@ -3,6 +3,7 @@ extends SceneTree
 # A machine between lens and ball is cut open round the ball in a fight of any size, through the running game.
 # Plant: -- --plant=crowd (only the crowd list is handed over, which is empty in a small fight)
 # or --plant=lens (a part gets the coat only on the line to the ball, not at the lens)
+# or --plant=apart (a part it lays down wears a plain paint)
 # or --plant=paint (the coat loses the glow mask and the layers over the paint).
 
 const T := preload("res://tests/support/t.gd")
@@ -10,6 +11,7 @@ const Game := preload("res://src/game.gd")
 const Cover := preload("res://src/combat/horde_cover.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const LaidPart := preload("res://src/combat/laid_part.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
@@ -21,8 +23,9 @@ var _others: Array[Enemy] = []
 
 # Gets no machines while the fight is small.
 class CrowdOnly extends Cover:
-	func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: Array = []) -> void:
-		super.present(bodies if bodies.size() > 8 else [], eye, ball, radius, hulls)
+	func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: Array = [],
+			near: Cover.NearLens = null) -> void:
+		super.present(bodies if bodies.size() > 8 else [], eye, ball, radius, hulls, near)
 
 
 # Knows only the line to the ball.
@@ -123,6 +126,8 @@ func _run() -> void:
 	await _wait(6, false)
 	_t.check("The open machine may leave the fight", _count() == 8, str(_count()))
 	_before = null
+	for kind: String in ["ramp_flipper", "pit_jaw"]:
+		_apart(kind)
 	_past_the_lens()
 	quit(_t.verdict())
 
@@ -178,6 +183,28 @@ func _kept(part: MeshInstance3D, eye: Vector3) -> PackedFloat32Array:
 		var at := box.position + box.size * Vector3((i % 8) / 7.0, floorf(i / 8.0) / 7.0, 1.0)
 		out.append(smoothstep(ModelKit.LENS_FADE.x, ModelKit.LENS_FADE.y, at.distance_to(eye)))
 	return out
+
+
+# What a machine lays down away from itself opens by its own paint, wherever the machine stands. How far it thins is
+# measured in laid_part_test.
+func _apart(kind: String) -> void:
+	var body := _spawn(kind, Vector3(26, 2, 0))
+	var part := body.find_child("RampPlate" if kind == "ramp_flipper" else "PitJawA", true, false) as MeshInstance3D
+	if not _t.check("%s has its part" % kind, part != null):
+		return
+	var laid: Node3D = part if kind == "ramp_flipper" else part.get_parent()
+	laid.top_level = true
+	_t.check("%s reports what it has laid down" % kind, body.part_apart() == laid)
+	if T.plant_active("--plant=apart"):
+		part.material_override = StandardMaterial3D.new()
+	var pieces: Array = [laid] + laid.find_children("*", "MeshInstance3D", true, false)
+	var solid: Array = pieces.filter(func(piece) -> bool:
+		if not piece is MeshInstance3D or piece.mesh == null or not piece.is_visible_in_tree():
+			return false
+		var paint := piece.get_active_material(0) as ShaderMaterial
+		return paint == null or not (paint.shader == LaidPart.SHADER or ModelKit.uses_sightline(paint.shader)))
+	_t.check("%s: all of it opens round the ball by itself" % kind, solid.is_empty(), str(solid.map(func(piece): return piece.name)))
+	body.queue_free()
 
 
 func _passes(from: Material) -> int:

@@ -26,6 +26,7 @@ const MODELS := "res://assets/models/"
 const TEXTURES := "res://assets/textures/pbr/"
 const SHADOW_DARK := 0.62
 const SEAT_HIGH := 0.62
+const EVENING_STONE := Color(0.55, 0.46, 0.50)
 
 # Each picture is keyed by the world whose line it shows; "supper" is the one the credits roll over.
 # pieces: model, position, yaw, scale, and for an old machine at rest the enamel it wears.
@@ -65,7 +66,7 @@ const ROWS := {
 		"camera": [Vector3(-0.8, 3.0, -8.0), Vector3(0.6, 2.8, -6.6), Vector3(0.0, 1.5, 14.0), 40.0],
 		"light": {"top": Color("1f3d78"), "horizon": Color("f2a272"), "sun": Color("ffbd86"), "sun_energy": 1.35,
 			"sun_rotation": Vector3(-24.0, -134.0, 0.0), "ambient": Color("8a9ad8"), "ambient_energy": 0.66,
-			"fog": Color("d39a8e"), "haze": 0.0018},
+			"fog": Color("d39a8e"), "haze": 0.0045},
 		"paint": {"lightning": "iron", "ancient_enamel": "bell"},
 		"pieces": [["world_three/hd_mast", Vector3(-13.0, 0.0, 26.0), 0.0, 0.62],
 			["world_three/hd_mast", Vector3(14.5, 0.0, 31.0), 1.6, 0.8],
@@ -99,9 +100,8 @@ const ROWS := {
 			["camp/camp_barrel", Vector3(-8.8, 0.0, 14.2), 1.0, 1.3],
 			["camp/camp_fence", Vector3(14.0, 0.0, 22.0), 3.0, 1.5],
 			["camp/camp_fence", Vector3(-19.0, 0.0, 24.0), 3.3, 1.5],
-			["park/landmark_dam", Vector3(-80.0, -8.0, 220.0), 3.14159, 0.4],
 			["park/landmark_headframe", Vector3(96.0, -4.0, 230.0), 0.0, 0.5]],
-		"builders": ["camp_ground", "table", "lantern_string", "supper_guests", "cook_fire"]},
+		"builders": ["camp_ground", "evening_dam", "table", "lantern_string", "supper_guests", "cook_fire"]},
 }
 
 var row: Dictionary
@@ -182,6 +182,11 @@ func advance(t: float, p: float) -> void:
 # Everyone turns to what the words are about, by its node's name; "" lets them look ahead.
 func heed(subject: String) -> void:
 	_heeded = find_child(subject, true, false) as Node3D if subject != "" else null
+
+
+# The thing the table is looking at, or "" when nobody has been told of any.
+func heeding() -> String:
+	return String(_heeded.name) if _heeded != null else ""
 
 
 func _sit(delta: float) -> void:
@@ -566,8 +571,8 @@ func _build_lamp_rack(_freed: Array[String], _runner: String) -> void:
 	_slab(Vector3(6.3, 0.3, 0.34), Vector3(0.0, 3.55, 0.0), timber, rack)
 	var issued := _surface("quarry")
 	var old := _textured("nb3_riveted_gyro_metal", Color(0.76, 0.52, 0.20), 1.2, 0.8, 0.7)
-	var light := _paint(Color(0.96, 0.60, 0.20), 0.25, 0.0, 0.75)
-	var odd_light := _paint(Color(0.36, 0.86, 0.74), 0.25, 0.0, 0.75)
+	var light := _paint(Color(0.86, 0.50, 0.16), 0.25, 0.0, 0.3)
+	var odd_light := _paint(Color(0.30, 0.76, 0.66), 0.25, 0.0, 0.3)
 	var lamps: Array[Node3D] = []
 	for k in 7:
 		var hang := Node3D.new()
@@ -581,9 +586,9 @@ func _build_lamp_rack(_freed: Array[String], _runner: String) -> void:
 			lamps[k].rotation.z = 0.05 * sin(t * 1.3 + k * 0.9))
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(1.0, 0.68, 0.32)
-	glow.light_energy = 2.6
+	glow.light_energy = 0.9
 	glow.omni_range = 12.0
-	glow.position = Vector3(0.0, 2.5, -0.8)
+	glow.position = Vector3(0.0, 2.5, -1.4)
 	rack.add_child(glow)
 
 
@@ -813,6 +818,23 @@ func _build_camp_ground(_freed: Array[String], _runner: String) -> void:
 	_ridge(300.0, 34.0, 80.0, 0.9, _textured("nb3_w1_canyon_curb", Color(0.42, 0.42, 0.68), 50.0))
 
 
+# The dam down the yard, standing on its ground this side of the near ridge.
+func _build_evening_dam(_freed: Array[String], _runner: String) -> void:
+	# Set low behind the stall, so its painted claim stays under the roof: no words stand in this picture.
+	var dam := _piece("park/landmark_dam", Vector3(-26.0, -5.0, 68.0), 3.14159, 0.125)
+	if dam == null:
+		return
+	for view: MeshInstance3D in dam.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null or not view.visible:
+			continue
+		for i in view.mesh.get_surface_count():
+			var day := view.get_active_material(i) as BaseMaterial3D
+			if day != null:
+				var dusk := day.duplicate() as BaseMaterial3D
+				dusk.albedo_color = day.albedo_color * EVENING_STONE
+				view.set_surface_override_material(i, dusk)
+
+
 func _build_table(_freed: Array[String], _runner: String) -> void:
 	var wood := _surface("timber")
 	var dark := _textured("w1_timber", Color(0.6, 0.5, 0.45), 2.0)
@@ -954,24 +976,42 @@ func _empty_place(x: float) -> void:
 	var left := Node3D.new()
 	left.name = "EmptyPlace"
 	add_child(left)
-	var enamel := _textured("nb3_workshop_enamel_painted", Color(0.60, 0.13, 0.09), 1.0, 0.6, 0.4)
-	var bare := _textured("nb3_riveted_gyro_metal", Color(0.70, 0.68, 0.62), 0.8, 0.5, 0.8)
-	_slab(Vector3(1.0, 0.44, 0.62), Vector3(x, TABLE_TOP + 0.22, TABLE_Z - 0.3), enamel, left)
-	_slab(Vector3(1.04, 0.07, 0.66), Vector3(x, TABLE_TOP + 0.47, TABLE_Z - 0.3), bare, left)
-	_rod(0.035, Vector3(x - 0.2, TABLE_TOP + 0.58, TABLE_Z - 0.3), Vector3(x + 0.2, TABLE_TOP + 0.58, TABLE_Z - 0.3), bare, left)
+	var enamel := _textured("nb3_workshop_enamel_painted", Color(0.55, 0.12, 0.09), 1.0, 0.7, 0.35)
+	var rubbed := _textured("nb3_workshop_enamel_painted", Color(0.40, 0.11, 0.08), 0.6, 0.85, 0.35)
+	var bare := _textured("nb3_riveted_gyro_metal", Color(0.56, 0.54, 0.50), 0.8, 0.6, 0.8)
+	var back := TABLE_Z - 0.3
+	_mesh(_chamfered(Vector3(1.0, 0.40, 0.62), 0.06), Vector3(x, TABLE_TOP + 0.20, back), enamel, left)
+	# A darker slab sits under the lid's lip.
+	_slab(Vector3(1.02, 0.02, 0.64), Vector3(x, TABLE_TOP + 0.405, back), rubbed, left)
+	_mesh(_chamfered(Vector3(1.07, 0.13, 0.69), 0.05), Vector3(x, TABLE_TOP + 0.48, back), enamel, left)
+	for side in [-0.3, 0.3]:
+		_rod(0.04, Vector3(x + side - 0.09, TABLE_TOP + 0.41, back + 0.34), Vector3(x + side + 0.09, TABLE_TOP + 0.41, back + 0.34), bare, left)
+	_mesh(_chamfered(Vector3(0.12, 0.17, 0.05), 0.015), Vector3(x - 0.3, TABLE_TOP + 0.41, back - 0.35), bare, left)
+	# Bare metal blocks and slivers on the paint.
+	for corner in [-0.47, 0.47]:
+		_mesh(_chamfered(Vector3(0.1, 0.09, 0.1), 0.03), Vector3(x + corner, TABLE_TOP + 0.05, back - 0.28), bare, left)
+	for mark in [[0.22, 0.17, 0.2, 0.025], [0.3, 0.13, 0.09, 0.018], [-0.08, 0.28, 0.13, 0.015]]:
+		_slab(Vector3(mark[2], mark[3], 0.006), Vector3(x + mark[0], TABLE_TOP + mark[1], back - 0.312), bare, left)
 	for end in [-0.2, 0.2]:
-		_rod(0.03, Vector3(x + end, TABLE_TOP + 0.48, TABLE_Z - 0.3), Vector3(x + end, TABLE_TOP + 0.58, TABLE_Z - 0.3), bare, left)
-	# The glove leans against the front of the tin, upright, where its five fingers read.
-	var leather := _textured("nb3_pilot_illustrated_fabric", Color(0.86, 0.62, 0.30), 0.8)
+		_limb(0.03, Vector3(x + end, TABLE_TOP + 0.55, back), Vector3(x + end, TABLE_TOP + 0.62, back), bare, left)
+	_limb(0.035, Vector3(x - 0.2, TABLE_TOP + 0.62, back), Vector3(x + 0.2, TABLE_TOP + 0.62, back), bare, left)
+	# The glove stands upright against the front of the tin.
+	var leather := _textured("nb3_pilot_illustrated_fabric", Color(0.66, 0.44, 0.22), 0.8)
+	var worn := _textured("nb3_pilot_illustrated_fabric", Color(0.50, 0.32, 0.17), 0.5)
 	var cuff := _textured("nb3_pilot_illustrated_fabric", Color(0.14, 0.30, 0.34), 0.8)
 	var at := Vector3(x + 0.12, TABLE_TOP, TABLE_Z - 0.72)
-	_slab(Vector3(0.4, 0.16, 0.14), at + Vector3(0.0, 0.08, 0.0), cuff, left)
-	_slab(Vector3(0.36, 0.3, 0.1), at + Vector3(0.0, 0.31, 0.02), leather, left)
+	_mesh(_chamfered(Vector3(0.40, 0.17, 0.18), 0.06), at + Vector3(0.0, 0.085, 0.0), cuff, left)
+	_mesh(_chamfered(Vector3(0.43, 0.05, 0.21), 0.02), at + Vector3(0.0, 0.17, 0.0), cuff, left)
+	_mesh(_chamfered(Vector3(0.36, 0.31, 0.15), 0.07), at + Vector3(0.0, 0.33, 0.02), leather, left)
+	_mesh(_chamfered(Vector3(0.22, 0.13, 0.03), 0.012), at + Vector3(-0.02, 0.31, -0.06), worn, left)
 	for k in 4:
-		var root := at + Vector3(-0.132 + k * 0.088, 0.44, 0.03)
-		var tip := root + Vector3((k - 1.5) * 0.025, 0.24 if k == 1 or k == 2 else 0.19, 0.04)
-		_rod(0.04, root, tip, leather, left)
-	_rod(0.052, at + Vector3(0.15, 0.24, 0.0), at + Vector3(0.34, 0.45, 0.0), leather, left)
+		var root := at + Vector3(-0.123 + k * 0.082, 0.46, 0.02)
+		var knuckle := root + Vector3((k - 1.5) * 0.014, 0.13 if k == 1 or k == 2 else 0.10, 0.0)
+		var tip := knuckle + Vector3((k - 1.5) * 0.016, 0.09 if k == 1 or k == 2 else 0.07, 0.05)
+		_limb(0.042, root, knuckle, leather, left)
+		_limb(0.040, knuckle, tip, leather, left)
+	_limb(0.055, at + Vector3(0.14, 0.27, 0.0), at + Vector3(0.26, 0.34, -0.01), leather, left)
+	_limb(0.047, at + Vector3(0.26, 0.34, -0.01), at + Vector3(0.31, 0.45, 0.0), leather, left)
 
 
 func _build_lantern_string(_freed: Array[String], _runner: String) -> void:
