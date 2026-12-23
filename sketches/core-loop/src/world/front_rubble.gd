@@ -24,22 +24,63 @@ var _pieces: Array[Dictionary] = []
 var _age := 0.0
 
 
+func _lie_basis(size: Vector3) -> Basis:
+	if size.x < size.y and size.x <= size.z:
+		return Basis(Vector3.BACK, PI * 0.5)
+	if size.z < size.y:
+		return Basis(Vector3.RIGHT, PI * 0.5)
+	return Basis.IDENTITY
+
+
 # A piece that leaves from `from` (its centre). `draw` is called with its transform and its size, 1 to 0.
 func add(size: Vector3, from: Vector3, velocity: Vector3, delay: float, yaw: float, turns: int, fades: bool,
 		draw: Callable) -> void:
-	var lie := Basis.IDENTITY
-	if size.x < size.y and size.x <= size.z:
-		lie = Basis(Vector3.BACK, PI * 0.5)
-	elif size.z < size.y:
-		lie = Basis(Vector3.RIGHT, PI * 0.5)
 	var half := minf(size.x, minf(size.y, size.z)) * 0.5
 	var rest_y := half + LAYER_M * float(_pieces.size() % LAYERS)
 	var fall := maxf(from.y - rest_y, 0.0)
 	var land := (velocity.y + sqrt(velocity.y * velocity.y + 2.0 * GRAVITY * fall)) / GRAVITY
 	var piece := {"size": size, "from": from, "velocity": velocity, "delay": delay, "land": maxf(land, 0.001),
-		"rest_y": rest_y, "lie": lie, "yaw": yaw, "turns": turns, "fades": fades, "draw": draw, "standing": false}
+		"rest_y": rest_y, "lie": _lie_basis(size), "yaw": yaw, "turns": turns, "fades": fades, "draw": draw,
+		"standing": false, "loose": false, "hidden": false}
 	_pieces.append(piece)
 	_draw(piece)
+
+
+# Stores a piece during loading so the break tick only picks its velocity and starts it moving.
+func prepare(size: Vector3, from: Vector3, yaw: float, turns: int, fades: bool, draw: Callable,
+		is_loose := false) -> void:
+	var half := minf(size.x, minf(size.y, size.z)) * 0.5
+	var rest_y := half + LAYER_M * float(_pieces.size() % LAYERS)
+	var piece := {"size": size, "from": from, "velocity": Vector3.ZERO, "delay": 0.0, "land": 0.001,
+		"rest_y": rest_y, "lie": _lie_basis(size), "yaw": yaw, "turns": turns, "fades": fades, "draw": draw,
+		"standing": false, "loose": is_loose, "hidden": false, "done": false}
+	_pieces.append(piece)
+
+
+# Starts every prepared piece from `hit` with `velocity`, or settles at once when `quiet`.
+func launch(hit: Vector3, velocity: Vector3, rng: RandomNumberGenerator, quiet := false) -> void:
+	_age = 1000.0 if quiet else 0.0
+	for piece in _pieces:
+		if piece["standing"]:
+			_draw(piece)
+			continue
+		if quiet and bool(piece.get("loose", false)):
+			piece["hidden"] = true
+			piece["done"] = true
+			_draw(piece)
+			continue
+		var push := throw(piece["from"], hit, velocity, rng)
+		var vel: Vector3 = push["velocity"]
+		var fall := maxf((piece["from"] as Vector3).y - float(piece["rest_y"]), 0.0)
+		var land := (vel.y + sqrt(vel.y * vel.y + 2.0 * GRAVITY * fall)) / GRAVITY
+		piece["velocity"] = vel
+		piece["delay"] = float(push["delay"])
+		piece["land"] = maxf(land, 0.001)
+		piece["hidden"] = false
+		piece["done"] = quiet
+		_draw(piece)
+	visible = true
+	set_process(not quiet)
 
 
 # A piece that stays where it was built.
@@ -83,6 +124,8 @@ func _process(delta: float) -> void:
 
 
 func _left(piece: Dictionary) -> float:
+	if bool(piece.get("hidden", false)):
+		return 0.0
 	if piece["standing"] or not piece["fades"]:
 		return 1.0
 	return 1.0 - clampf((_age - piece["delay"] - piece["land"] - FADE_AFTER_S) / FADE_S, 0.0, 1.0)

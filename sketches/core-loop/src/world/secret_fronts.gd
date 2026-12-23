@@ -493,6 +493,21 @@ static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictio
 			if not row.is_empty():
 				whole_root.scale = Vector3.ONE * _fit(row, h_id)
 			wall.add_child(whole_root)
+	var broken_node: Node3D = null
+	if id != OWN and String(row.get("break_mode", "swap")) != "swing":
+		var broken_path := String(row.get("broken", ""))
+		if broken_path != "" and ResourceLoader.exists(broken_path):
+			broken_node = _place_natural(broken_path, repeat_x, yaw_deg)
+			broken_node.name = "FrontBroken"
+			broken_node.position = Vector3(0.0, -sink, 0.0)
+			broken_node.visible = false
+			_dress_rock(broken_node)
+			site.add_child(broken_node)
+	var rubble: Node3D = null
+	if id != OWN:
+		rubble = _prepare_rubble(site, id, sz, sink, wall, whole_root, bricks,
+			String(row.get("loose", "")), maxi(1, int(row.get("loose_count", 6))))
+	if id != OWN:
 		_attach_clue(wall, sz, String(row.get("clue", "")))
 		var ring_path := String(row.get("ring", ""))
 		if not has_housing and ring_path != "" and ResourceLoader.exists(ring_path):
@@ -531,6 +546,8 @@ static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictio
 		"broken_path": String(row.get("broken", "")),
 		"loose_path": String(row.get("loose", "")),
 		"loose_count": int(row.get("loose_count", 6)),
+		"broken_node": broken_node,
+		"rubble": rubble,
 		"break_mode": String(row.get("break_mode", "swap")),
 		"falls": bricks,
 		"repeat_x": repeat_x,
@@ -583,13 +600,9 @@ static func break_open(
 			sw.target_rad = deg_to_rad(SWING_OPEN_DEG)
 			hinge.add_child(sw)
 	else:
-		var broken_path := String(state.get("broken_path", ""))
-		if broken_path != "" and ResourceLoader.exists(broken_path):
-			var broken := _place_natural(broken_path, repeat_x, yaw_deg)
-			broken.name = "FrontBroken"
-			broken.position = Vector3(0.0, -sink, 0.0)
-			_dress_rock(broken)
-			site.add_child(broken)
+		var broken_node: Node3D = state.get("broken_node")
+		if broken_node != null and is_instance_valid(broken_node):
+			broken_node.visible = true
 
 	_let_fall(site, state, ball_velocity, ball_at)
 
@@ -615,12 +628,30 @@ static func break_open(
 			p.finished.connect(p.queue_free)
 
 
-# The pieces of the broken front: the wall's own bricks, and what its file of loose parts holds.
-static func _let_fall(site: Node3D, state: Dictionary, ball_velocity: Vector3, ball_at: Vector3) -> void:
-	var bricks := bool(state.get("falls", false))
-	var loose_path := String(state.get("loose_path", ""))
+# Prebuilds the broken front's pieces hidden during loading so breaking only starts them moving.
+static func _prepare_rubble(site: Node3D, id: String, sz: Vector3, sink: float, wall: Node3D,
+		whole: Node3D, bricks: bool, loose_path: String, loose_count: int) -> Node3D:
 	var loose := loose_path != "" and ResourceLoader.exists(loose_path)
-	if not bricks and not loose:
+	if not (bricks and whole != null) and not loose:
+		return null
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([id, int(sz.x * 10.0), int(sz.y * 10.0)])
+	var rubble := FrontRubble.new()
+	rubble.name = "FrontLoose"
+	rubble.visible = false
+	rubble.set_process(false)
+	site.add_child(rubble)
+	if bricks and whole != null:
+		_prepare_bricks(rubble, sz, sink, wall, whole, rng)
+	if loose:
+		_prepare_parts(rubble, loose_path, loose_count, sz, sink, rng)
+	return rubble
+
+
+# Starts the prebuilt pieces from where the ball struck.
+static func _let_fall(site: Node3D, state: Dictionary, ball_velocity: Vector3, ball_at: Vector3) -> void:
+	var rubble = state.get("rubble")
+	if rubble == null or not is_instance_valid(rubble):
 		return
 	var sz: Vector3 = state.get("size", Vector3(6.0, 5.0, 1.0))
 	var sink := float(state.get("sink", DEFAULT_SINK))
@@ -632,25 +663,13 @@ static func _let_fall(site: Node3D, state: Dictionary, ball_velocity: Vector3, b
 		hit = Vector3(clampf(local.x, -sz.x * 0.5, sz.x * 0.5), clampf(local.y, 0.5, sz.y - sink), 0.0)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([site.name, int(sz.x * 10.0), int(sz.y * 10.0)])
-	var rubble := FrontRubble.new()
-	rubble.name = "FrontLoose"
-	site.add_child(rubble)
-	if bricks and state.get("whole") != null:
-		_fall_bricks(rubble, state, hit, velocity, rng)
-	if loose:
-		_fall_parts(rubble, loose_path, maxi(1, int(state.get("loose_count", 6))), sz, sink, hit, velocity, rng)
-	if bool(state.get("quiet", false)):
-		rubble.settle()
+	rubble.launch(hit, velocity, rng, bool(state.get("quiet", false)))
 
 
 # Every brick of the whole wall as its own piece, all of them drawn in one batch in the wall's paint.
-static func _fall_bricks(rubble: Node, state: Dictionary, hit: Vector3, velocity: Vector3,
+static func _prepare_bricks(rubble: Node, sz: Vector3, sink: float, wall: Node3D, whole: Node3D,
 		rng: RandomNumberGenerator) -> void:
-	var sz: Vector3 = state["size"]
-	var wall: Node3D = state["wall"]
-	# Where the wall was built: whoever breaks it has already taken it out of the way.
-	var stood := Transform3D(Basis.IDENTITY, Vector3(0.0, sz.y * 0.5 - float(state["sink"]), 0.0))
-	var whole: Node3D = state["whole"]
+	var stood := Transform3D(Basis.IDENTITY, Vector3(0.0, sz.y * 0.5 - sink, 0.0))
 	var boxes: Array[AABB] = []
 	var paint: Material = null
 	for view: MeshInstance3D in whole.find_children("*", "MeshInstance3D", true, false):
@@ -682,17 +701,16 @@ static func _fall_bricks(rubble: Node, state: Dictionary, hit: Vector3, velocity
 		if stays[i]:
 			rubble.keep(box, draw)
 			continue
-		var push := FrontRubble.throw(box.get_center(), hit, velocity, rng)
-		rubble.add(box.size, box.get_center(), push["velocity"], push["delay"], rng.randf_range(-1.6, 1.6),
-			rng.randi_range(-1, 1), i % 3 != 0, draw)
+		rubble.prepare(box.size, box.get_center(), rng.randf_range(-1.6, 1.6), rng.randi_range(-1, 1),
+			i % 3 != 0, draw, false)
 
 
 static func _draw_brick(pose: Transform3D, left: float, mesh: MultiMesh, index: int, size: Vector3) -> void:
 	mesh.set_instance_transform(index, Transform3D(pose.basis * Basis.from_scale(size * left), pose.origin))
 
 
-static func _fall_parts(rubble: Node, loose_path: String, count: int, sz: Vector3, sink: float, hit: Vector3,
-		velocity: Vector3, rng: RandomNumberGenerator) -> void:
+static func _prepare_parts(rubble: Node, loose_path: String, count: int, sz: Vector3, sink: float,
+		rng: RandomNumberGenerator) -> void:
 	var parts := _parts_of(loose_path)
 	if parts.is_empty():
 		return
@@ -705,9 +723,8 @@ static func _fall_parts(rubble: Node, loose_path: String, count: int, sz: Vector
 		rubble.add_child(piece)
 		var from := Vector3(rng.randf_range(-sz.x * 0.35, sz.x * 0.35),
 			maxf(rng.randf_range(0.6, minf(sz.y * 0.55, 3.8)), size.y * 0.5) - sink, rng.randf_range(-0.2, 0.2))
-		var push := FrontRubble.throw(from, hit, velocity, rng)
-		rubble.add(size, from, push["velocity"], push["delay"], rng.randf_range(-1.6, 1.6), rng.randi_range(-1, 1),
-			false, _draw_part.bind(piece))
+		rubble.prepare(size, from, rng.randf_range(-1.6, 1.6), rng.randi_range(-1, 1), false,
+			_draw_part.bind(piece), true)
 	for part: Dictionary in parts:
 		for view: MeshInstance3D in part["views"]:
 			view.free()
