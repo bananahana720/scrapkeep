@@ -18,6 +18,7 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const ParkMachines := preload("res://src/world/park_machines.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const FloodWater := preload("res://src/world/flood_water.gd")
 
 # The dam's and the flume's own packs and elite on a bare table: stage 3 is the flume, entered
 # after the dam, so only the kinds the dam cannot send are new to it.
@@ -256,7 +257,7 @@ func _check_covered_draw() -> void:
 	var water: WeakRef
 	for plane in planes:
 		var mat = plane.material_override
-		if mat is StandardMaterial3D and mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
+		if mat is ShaderMaterial and mat.shader == FloodWater.WATER:
 			water = weakref(mat)
 	t.check("the first flood draws water, crest, boundary and both foam emitters",
 		planes.size() == 3 and foam.size() == 2 and foam.all(func(p): return p.emitting))

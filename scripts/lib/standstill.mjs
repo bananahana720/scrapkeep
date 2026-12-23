@@ -72,8 +72,6 @@ export function explain({ from, to }, { looks, samples, lines, mainTid, hz }) {
   };
 }
 
-// A stop belongs to the place where most of it happens: it can begin a moment before the line
-// that names the place it stands in.
 function placeOf({ from, to }, phases) {
   const inside = phases.map(
     ({ at }, i) => Math.min(to, phases[i + 1]?.at ?? Infinity) - Math.max(from, at),
@@ -99,7 +97,6 @@ export function firstStartVerdict({ changes, phases, goal, errors, machines, thr
   return { verdict: full ? "NOT MEASURABLE NOW" : "FAIL", reasons };
 }
 
-// The game logs every frame over 50 ms by its own clock, before play and in it.
 export function longFrames(log) {
   return [
     ...log.matchAll(
@@ -111,8 +108,7 @@ export function longFrames(log) {
   });
 }
 
-// The recording sometimes dies while the game goes on. The rest of the run then counts by the
-// game's own frames, or a dead recording would read as one long standstill.
+// quirk: The picture recording can die while the game goes on, so the rest counts by the game's frames.
 export function mendRecording(changes, frames) {
   const end = changes.at(-1);
   const lost = changes.at(-2);
@@ -133,8 +129,6 @@ export function mendRecording(changes, frames) {
   return { changes: [...mended, end], lostAt: lost };
 }
 
-// One row for each place on the way: how long it lasts, how long the picture stands there in all
-// (every stop over 0.3 s), its longest stop, and how many last over a second.
 export function standstillTable(changes, phases, end) {
   const rows = phases.filter(({ at }) => at < end);
   const stops = standstills(changes, 300).filter(({ from }) => from < end);
