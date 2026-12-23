@@ -104,7 +104,7 @@ func _run() -> void:
 			warden._posture.posture = 50.0
 			warden._posture.step(BossPosture.DRAIN_DELAY + 1.0)
 			var drain := float(numbers.get("drain_rate", BossPosture.DRAIN_RATE))
-			t.check("stage %d records reduced regeneration" % stage, drain < BossPosture.DRAIN_RATE and drain > 0.0)
+			t.check("stage %d drains no faster than the common rule" % stage, drain <= BossPosture.DRAIN_RATE and drain > 0.0)
 			t.near("stage %d regeneration follows record" % stage, warden.posture(), 50.0 - drain)
 		var weapon_rule := BossPosture.new(numbers)
 		var weapon_hit := {"kind": "arc", "punch": 0.75 * warden.plating, "plating": warden.plating}

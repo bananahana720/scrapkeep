@@ -182,7 +182,7 @@ const DEFS := [
 		"unlock_base": 2, "ancient": "mind_hand",
 		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 5.0, "beacon_seconds": 25.0, "beacon_radius": 30.0,
 		"warden_plating": 170.0, "warden_hp": 1250.0, "warden_lesson": "",
-		"posture": {"curve": POSTURE_CURVE * PRESSURE[4]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "full_contact_ratio": 0.75, "drain_rate": 10.5, "ranged_heft_scale": 1.95, "ranged_speed_floor": 0.15, "drain_engaged_pause": true}, "pressure": PRESSURE[4], "warden_hint": "Break its guard, then smash the core.",
+		"posture": {"curve": POSTURE_CURVE * PRESSURE[4]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "full_contact_ratio": 0.75, "ranged_heft_scale": 1.95, "ranged_speed_floor": 0.15, "drain_engaged_pause": true}, "pressure": PRESSURE[4], "warden_hint": "Break its guard, then smash the core.",
 		"packs": [
 			PACKS_DRAFT_BASE[0], PACKS_DRAFT_BASE[1], PACKS_DRAFT_BASE[2],
 			{"id": "draft_linked", "kinds": ["ballast_heavy", "kite_drone", "line_cutter"]},
@@ -192,7 +192,7 @@ const DEFS := [
 		"unlock_base": 4, "ancient": "mind_hand",
 		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 5.0, "beacon_seconds": 25.0, "beacon_radius": 30.0,
 		"warden_plating": 190.0, "warden_hp": 1400.0, "warden_lesson": "",
-		"posture": {"curve": POSTURE_CURVE * PRESSURE[5]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "drain_rate": 10.5, "ranged_heft_scale": 2.5, "ranged_speed_floor": 0.15, "drain_engaged_pause": true}, "pressure": PRESSURE[5], "warden_hint": "Break its guard, then smash the core.",
+		"posture": {"curve": POSTURE_CURVE * PRESSURE[5]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "ranged_heft_scale": 2.5, "ranged_speed_floor": 0.15, "drain_engaged_pause": true}, "pressure": PRESSURE[5], "warden_hint": "Break its guard, then smash the core.",
 		"packs": [
 			PACKS_CROWN_BASE[0], PACKS_CROWN_BASE[1], PACKS_CROWN_BASE[2],
 			{"id": "crown_linked", "kinds": ["ballast_heavy", "line_cutter", "line_cutter", "kite_drone"]},

@@ -3,6 +3,9 @@ extends RefCounted
 const Posture := preload("res://src/combat/boss_posture.gd")
 const Sweep := preload("res://tools/posture_sweep.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
+const AlphaDefs := preload("res://src/core/alpha_defs.gd")
+const BossRules := preload("res://src/boss/boss_rules.gd")
+const Contact := preload("res://src/movement/contact.gd")
 
 # The Warden's posture rule on the bare rule object (LEGIBILITY section 4): gain, one gain
 # per frame from contacts, the glance floor, the stagger, the open core, one chunk per
@@ -35,6 +38,7 @@ func run(t) -> void:
 	_mounted_hits(t)
 	_frame_max(t)
 	_drain(t)
+	_same_ram(t)
 	_outside_a_stagger(t)
 	_core(t)
 	_pure(t)
@@ -142,10 +146,10 @@ func _frame_max(t) -> void:
 func _drain(t) -> void:
 	var rule := Posture.new()
 	_hit("ram", PLATING, rule)
-	rule.step(3.0)
-	t.near("3 s idle drains nothing", rule.posture, 30.0)
+	rule.step(8.0)
+	t.near("8 s idle drains nothing", rule.posture, 30.0)
 	rule.step(1.0)
-	t.near("then 1 s of drain leaves 12 less", rule.posture, 18.0)
+	t.near("then 1 s of drain leaves 5 less", rule.posture, 25.0)
 	rule.step(10.0)
 	t.near("posture floors at 0", rule.posture, 0.0)
 	var hold := Posture.new()
@@ -154,6 +158,33 @@ func _drain(t) -> void:
 		hold.step(2.0)
 		_hit("runner", PLATING, hold)
 	t.check("a gain resets the idle clock", hold.posture > 30.0, "posture %s" % hold.posture)
+
+
+# A pilot who comes round for the same full-speed ram again and again opens every ring in a few hits,
+# also with a slow turn in between and on every clock. The hefts are what pilots bring to those fights.
+func _same_ram(t) -> void:
+	var fights := [["brindle", BossRules.POSTURE, BossRules.HULL_PLATING, "", 2.5, 24.0]]
+	for stage in [3, 4, 5, 6]:
+		var row: Dictionary = AlphaDefs.DEFS[stage - 1]
+		fights.append(["stage %d" % stage, row["posture"], row["warden_plating"], row["warden_family"], 2.8, 14.0])
+	for fight in fights:
+		for pause: float in [2.0, 6.0, 10.0]:
+			for hz: int in [60, 90, 120]:
+				var hits := _rams_to_open(fight, pause, hz)
+				t.check("%s opens to the same ram every %.0f s at %d Hz" % [fight[0], pause, hz], hits <= 5, "%d rams" % hits)
+
+
+func _rams_to_open(fight: Array, pause: float, hz: int) -> int:
+	var rule := Posture.new(fight[1])
+	var force: Array = Contact.STRIKE_DAMAGE["ram"]
+	for hits in range(1, 41):
+		_hit("ram", (force[0] + fight[5] * force[1]) * fight[4], rule,
+			{"plating": fight[2], "mount": fight[3], "heft": fight[4], "speed_ratio": fight[5] / 14.0})
+		if rule.staggered:
+			return hits
+		for i in roundi(pause * hz):
+			rule.step(1.0 / hz)
+	return 99
 
 
 func _outside_a_stagger(t) -> void:

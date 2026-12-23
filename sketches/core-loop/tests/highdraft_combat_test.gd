@@ -566,17 +566,17 @@ func _check_mind_ruling_cu_and_posture() -> void:
 		"period=%.3f rest_cfg=%.2f rest=%.2f lens_gain=%.2f" % [mind_boss.effective_attack_period(), hand_rest_cfg, rest_after, lens_gain])
 	var w = mind_boss.warden
 	w._posture.posture = 50.0
-	w._posture.idle = 5.0
+	w._posture.idle = w.posture_model().drain_delay
 	_set_player(ball_pos, Vector3.ZERO, true, false, SpeedTier.WALK)
 	w._step_posture(0.25)
 	var drained_slow := 50.0 - float(w.posture())
 	w._posture.posture = 50.0
-	w._posture.idle = 5.0
+	w._posture.idle = w.posture_model().drain_delay
 	_set_player(ball_pos, Vector3.FORWARD * cruise, true, false, SpeedTier.CRUISE)
 	w._step_posture(0.25)
 	var drained_cruise := 50.0 - float(w.posture())
 	_t.check("Mind Warden drains at honest rate when slow/disengaged and pauses >= cruise",
-		drained_slow > 2.5 and is_zero_approx(drained_cruise),
+		is_equal_approx(drained_slow, w.posture_model().drain_rate * 0.25) and is_zero_approx(drained_cruise),
 		"drained_slow=%.3f drained_cruise=%.3f" % [drained_slow, drained_cruise])
 	var s5: Dictionary = _game.ctx.stages.of(5)
 	var s6: Dictionary = _game.ctx.stages.of(6)

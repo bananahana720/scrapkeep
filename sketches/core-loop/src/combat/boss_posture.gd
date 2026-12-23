@@ -10,8 +10,9 @@ const OTHER_BASE_CHARGING := 3.0
 const MULT_MIN := 0.2
 const MULT_MAX := 3.0
 const ORDINARY_RATIO := 1.5
-const DRAIN_DELAY := 3.0
-const DRAIN_RATE := 12.0
+# A pilot needs up to 8 s to turn round for the next ram. Until then the ring keeps what the last one gave.
+const DRAIN_DELAY := 8.0
+const DRAIN_RATE := 5.0
 const STAGGER_SECONDS := 4.0
 const CHUNKS := 4
 const HEAVY_CHUNKS := 2
