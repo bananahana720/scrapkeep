@@ -203,6 +203,9 @@ func _teach_turn(delta: float) -> void:
 	if _moves == null:
 		_moves = TurnMoves.new(game.ctx, combat)
 	var open: Array = tree.turns.filter(func(id): return not retired(id))
+	if open.is_empty():
+		_turn = {}
+		return
 	for id: String in open:
 		if _moves.done(id):
 			profile.add_use(id)
@@ -210,7 +213,7 @@ func _teach_turn(delta: float) -> void:
 			return
 	_turn_rest = maxf(0.0, _turn_rest - delta)
 	var hushed := _turn_hushed()
-	var offer: Dictionary = {} if hushed or open.is_empty() else _moves.offer(open)
+	var offer: Dictionary = {} if hushed else _moves.offer(open)
 	if not offer.is_empty() and _turn.is_empty() and _turn_rest <= 0.0:
 		_turn = {"age": -TURN_SETTLE}
 	if _turn.is_empty():

@@ -9,9 +9,12 @@ const Weapons := preload("res://src/combat/weapons.gd")
 const REACH := 26.0
 # How far to the side a machine may stand and still count as ahead.
 const AHEAD := 0.35
+# Each with the function that names its keys now, and the one that knows it has just been done.
 const HELPED := {
-	"turn_s_standing": "_pole", "turn_s_pass": "_pass", "turn_t_carry": "_carry", "turn_k_wait": "_call",
-	"turn_l_tag": "_tag", "turn_l_circuit": "_beacon", "turn_p_crash": "_tie", "turn_p_pin": "_tie",
+	"turn_s_standing": ["_pole", "_pole_thrown"], "turn_s_pass": ["_pass", "_mounted"],
+	"turn_t_carry": ["_carry", "_claw_thrown"], "turn_k_wait": ["_call", "_called"],
+	"turn_l_tag": ["_tag", "_tagged"], "turn_l_circuit": ["_beacon", "_track_laid"],
+	"turn_p_crash": ["_tie", "_tie_thrown"], "turn_p_pin": ["_tie", "_tie_thrown"],
 }
 
 var ctx
@@ -28,30 +31,43 @@ func _init(ctx_ref, combat_ref) -> void:
 func offer(turns: Array) -> Dictionary:
 	for i in range(turns.size() - 1, -1, -1):
 		var id := String(turns[i])
-		var press: Array = call(HELPED[id]) if HELPED.has(id) else []
+		var press: Array = call(HELPED[id][0]) if HELPED.has(id) else []
 		if not press.is_empty():
-			return {"id": id, "press": press, "at": ctx.player.kit.aim["point"] if HELPED[id] == "_tie" else Vector3.INF}
+			return {"id": id, "press": press, "at": ctx.player.kit.aim["point"] if HELPED[id][0] == "_tie" else Vector3.INF}
 	return {}
 
 
 # Asked many times a second, so something that lasts a moment is enough.
 func done(id: String) -> bool:
-	match id:
-		"turn_s_standing":
-			return combat.poles.thrown > 0
-		"turn_s_pass":
-			return ctx.player.kit.mounted
-		"turn_t_carry":
-			return combat.get_node("TarnClaw").thrown > 0
-		"turn_k_wait":
-			return combat.sticky.charges.any(func(c): return c.has("called"))
-		"turn_l_tag":
-			return combat.tally.tagged() != null
-		"turn_l_circuit":
-			return not combat.tally.track().is_empty()
-		"turn_p_crash", "turn_p_pin":
-			return combat.patch.throwing()
-	return false
+	return HELPED.has(id) and bool(call(HELPED[id][1]))
+
+
+func _pole_thrown() -> bool:
+	return combat.poles.thrown > 0
+
+
+func _mounted() -> bool:
+	return ctx.player.kit.mounted
+
+
+func _claw_thrown() -> bool:
+	return combat.get_node("TarnClaw").thrown > 0
+
+
+func _called() -> bool:
+	return combat.sticky.charges.any(func(c): return c.has("called"))
+
+
+func _tagged() -> bool:
+	return combat.tally.tagged() != null
+
+
+func _track_laid() -> bool:
+	return not combat.tally.track().is_empty()
+
+
+func _tie_thrown() -> bool:
+	return combat.patch.throwing()
 
 
 func _pole() -> Array:
