@@ -101,9 +101,11 @@ func _process(delta: float) -> void:
 	if not _built:
 		if not ctx.flow.in_stage() or not ctx.terrain.is_ready(ctx.terrain.stage):
 			return
-		# Two frames, so neither one pays for both the placing and the drawing.
+		# Three frames, so none pays for two of placing, reading the models and drawing.
 		if _placed.is_empty():
 			_placed = _place()
+		elif not _placed.has("meshes"):
+			_placed["meshes"] = _meshes(_placed["props"].keys())
 		else:
 			_draw(_placed)
 		return
@@ -160,17 +162,25 @@ func _place() -> Dictionary:
 	return {"tins": tins, "hats": hats, "racks": racks, "props": props}
 
 
+func _meshes(models: Array) -> Dictionary:
+	var rack := _mesh(RACK)
+	var out := {"rack": rack, "tin": _mesh(TIN), "hat": _hat_mesh(rack.surface_get_material(0))}
+	for model: String in models:
+		out[model] = _mesh(PROPS[model][0])
+	return out
+
+
 func _draw(placed: Dictionary) -> void:
 	_built = true
 	var tins: Array = placed["tins"]
 	var hats: Array = placed["hats"]
 	var props: Dictionary = placed["props"]
-	var rack_mesh := _mesh(RACK)
-	_batch("Racks", rack_mesh, placed["racks"])
-	var views := [_batch("Tins", _mesh(TIN), tins), _batch("Hats", _hat_mesh(rack_mesh.surface_get_material(0)), hats)]
+	var meshes: Dictionary = placed["meshes"]
+	_batch("Racks", meshes["rack"], placed["racks"])
+	var views := [_batch("Tins", meshes["tin"], tins), _batch("Hats", meshes["hat"], hats)]
 	loose.assign(tins + hats)
 	for model: String in props:
-		views.append(_batch(model.capitalize(), _mesh(PROPS[model][0]), props[model]))
+		views.append(_batch(model.capitalize(), meshes[model], props[model]))
 		loose.append_array(props[model])
 	kicks.reduced_motion = MotionPrefs.reduced_motion
 	kicks.index(loose, func(_thing: Dictionary) -> bool: return true, views.filter(func(view): return view != null))
