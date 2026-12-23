@@ -39,7 +39,7 @@ const WEARS := [
 ]
 const BOILER := {"radius": 1.1, "length": 2.8}
 # While it waits: how far below its jib the boiler swings, how wide and how fast, and how much bigger.
-const SWING := {"down": 13.0, "out": 8.0, "angle": 0.95, "seconds": 3.4, "size": 1.7}
+const SWING := {"down": 18.5, "out": 10.0, "angle": 0.95, "seconds": 3.4, "size": 1.7}
 
 enum Act { WAIT, LEAP, CAST, FLY, STUCK, TOW, LIFT, THROW, OPEN, LEAVE, AIM }
 
