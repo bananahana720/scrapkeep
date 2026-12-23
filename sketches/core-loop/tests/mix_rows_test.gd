@@ -277,6 +277,7 @@ func _fight_mix() -> void:
 	_check("what is no warning and no blow plays there", MixRows.lane_bus(MixRows.lane_of("scrap_tick", false)) == MixRows.REST_BUS
 		and MixRows.lane_bus(MixRows.lane_of("core_slam", false)) == "SfxHits" and MixRows.lane_bus(MixRows.lane_of("hurt", true)) == "SfxWarn")
 	_check("the hook's bite and its rope are the player's own", MixRows.lane_of("line_bite", false) == "hits" and MixRows.lane_of("line_hum", false) == "hits")
+	_causes(audio, fresh)
 	fresh.call("old")
 	audio.play("boss_attack_telegraphed", 0.0, 1.0, "SFX", "boss_telegraph", 3)
 	_check("the old row ducks for every such sound", engine.duck_targets()[0] < 1.0 and is_equal_approx(engine.duck_targets()[1], 0.3))
@@ -287,6 +288,47 @@ func _fight_mix() -> void:
 		and AudioServer.get_bus_volume_db(rest) == 0.0 and master.threshold == -14.0 and master.ratio == 2.5)
 	fresh.call("room")
 	_check("and the new one is back", on.call() and is_equal_approx(master.ratio, MixRows.MASTER_COMP["ratio"]))
+
+
+# The same sound, struck by the ball and by a shot, takes two lanes; what breaks or dies stays with the ball's hits.
+func _causes(audio, fresh: Callable) -> void:
+	var enemy := Node3D.new()
+	_game.add_child(enemy)
+	var events = _game.ctx.events
+	var lane_after := func(kind: String, sound: String, send: Callable) -> String:
+		audio.clear_sound_gap()
+		audio.cue_log.clear()
+		send.call()
+		var rows: Array = audio.cue_log.filter(func(c): return c[0] == kind and c[1] == sound and c[2] == "now")
+		return audio.cue_lane(kind, sound) if rows.size() == 1 else "%d times" % rows.size()
+	for mix: Array in [["room", "shots"], ["old", "hits"]]:
+		fresh.call(mix[0])
+		for cause: Array in [["ram", "hits"], ["rocket", mix[1]], ["slam", "hits"], ["arc", mix[1]], ["pin", "hits"], ["debris", "hits"]]:
+			var got: String = lane_after.call("enemy_struck", "hit_thwack", func(): events.enemy_struck.emit(enemy, cause[0], 30.0))
+			_check("%s: a %s sounds in the lane %s" % [mix[0], cause[0], cause[1]], got == cause[1], got)
+			got = lane_after.call("strike_deflected", "clank", func(): events.strike_deflected.emit(enemy, cause[0], 1.0, 4.0))
+			_check("%s: a %s off armour sounds in the lane %s" % [mix[0], cause[0], cause[1]], got == cause[1], got)
+			events.enemy_struck.emit(enemy, cause[0], 30.0)
+			got = lane_after.call("boss_weak_point_hit", "boss_weak_hit", func(): events.boss_weak_point_hit.emit("magnet_1"))
+			_check("%s: a %s on a weak point sounds in the lane %s" % [mix[0], cause[0], cause[1]], got == cause[1], got)
+			got = lane_after.call("boss_weak_point_hit", "boss_weak_hit", func(): events.boss_weak_point_hit.emit("cockpit"))
+			_check("%s: a %s that breaks the cockpit's armour stays a hit" % [mix[0], cause[0]], got == "hits", got)
+		var pierced: String = lane_after.call("shot_pierce", "breach_crack", func(): audio.play("shot_pierce", 0.0, 1.0, "SFX", "breach_crack"))
+		_check("%s: a shot that goes through sounds in the lane %s" % mix, pierced == mix[1], pierced)
+		events.enemy_struck.emit(enemy, "rocket", 30.0)
+		for payoff: Array in [["enemy_killed", "kill_pop"], ["posture_changed", "shatter"], ["destructible_shatter", "destructible_wood"], ["armor_cracked", "breach_crack"]]:
+			audio.clear_sound_gap()
+			audio.play(payoff[0], 0.0, 1.0, "SFX", payoff[1])
+			_check("%s: %s after a shot stays a hit" % [mix[0], payoff[1]], audio.cue_lane(payoff[0], payoff[1]) == "hits", audio.cue_lane(payoff[0], payoff[1]))
+	fresh.call("room")
+	var shelf := AudioServer.get_bus_effect(AudioServer.get_bus_index("SfxShots"), 0) as AudioEffectLowShelfFilter
+	var row: Dictionary = MixRows.FIGHT_MIXES["room"]["shots"]
+	audio.tend_fight_room("roam", 10.0)
+	_check("outside a fight a shot's hit is whole", is_equal_approx(shelf.gain, 1.0))
+	audio.tend_fight_room("miniboss", 10.0)
+	_check("in a fight it gives up its lows alone", is_equal_approx(linear_to_db(shelf.gain) * 2.0, float(row["db"])) and shelf.cutoff_hz <= 300.0
+		and AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SfxShots")) == 0.0)
+	enemy.queue_free()
 
 
 const AceBounce := preload("res://tools/ace_bounce.gd")

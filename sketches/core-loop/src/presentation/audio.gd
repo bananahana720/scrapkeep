@@ -201,6 +201,9 @@ var sound_ready := false
 var _pitch_rng := RandomNumberGenerator.new()
 var cue_log: Array = []
 var _sound_priority := {}
+# Whether a shot caused the sound when it was last started, and whether one made the last strike.
+var _sound_by_shot := {}
+var _struck_by_shot := false
 var cue_log_total: int = 0
 var cue_log_cap: int = LOG_CAP
 var last_play_frame := -1
@@ -427,7 +430,7 @@ func reset_cue_log() -> void:
 	cue_log_total = 0
 
 
-## The lane of a cue: "warn", "hits" or "rest" (mix_rows.gd LANES).
+## The lane of a cue: "warn", "hits", "shots" or "rest" (mix_rows.gd LANES), by the cause the sound was last started with.
 func cue_lane(kind: String, sound: String) -> String:
 	var lane := _lane_of(kind, sound)
 	return "rest" if lane == "" else lane
@@ -439,7 +442,8 @@ func cue_priority(kind: String, sound: String) -> int:
 
 
 func _lane_of(kind: String, sound: String) -> String:
-	return MixRows.lane_of(sound, _is_telegraph(kind, sound) or sound.ends_with("_tell"))
+	var shot: bool = (kind.begins_with("shot_") or _sound_by_shot.get(sound, false)) and fight_mix().has("shots")
+	return MixRows.lane_of(sound, _is_telegraph(kind, sound) or sound.ends_with("_tell"), shot)
 
 
 func _voices_of(id: int) -> AudioStreamPlaybackPolyphonic:
@@ -951,6 +955,10 @@ func _start_rings() -> void:
 		push_warning("Music: the first block (%d frames) did not fit the %d-frame ring" % [out_music.size(), _ring_capacity])
 
 
+# Lanes that leave the lows to others in a fight.
+const LOWS_GIVEN_UP := ["warn", "shots"]
+
+
 func _make_buses() -> void:
 	for bus in BUSES:
 		if AudioServer.get_bus_index(bus) >= 0:
@@ -971,7 +979,7 @@ func _make_buses() -> void:
 		var index := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(index, lane_name)
 		AudioServer.set_bus_send(index, "SFX")
-		if lane == "warn":
+		if lane in LOWS_GIVEN_UP:
 			AudioServer.add_bus_effect(index, AudioEffectLowShelfFilter.new())
 	if AudioServer.get_bus_index(MixRows.REST_BUS) < 0:
 		AudioServer.add_bus()
@@ -1034,7 +1042,7 @@ func tend_fight_mix() -> void:
 	_open_fight_room()
 
 
-# 0 while small effects and warnings play as they are, 1 in the middle of a fight.
+# 0 while small effects, warnings and shots play as they are, 1 in the middle of a fight.
 var _fight_room := 0.0
 
 
@@ -1051,10 +1059,11 @@ func tend_fight_room(state: String, delta: float) -> void:
 
 
 func _open_fight_room() -> void:
-	var warn: Dictionary = fight_mix().get("warn", {"hz": 300.0, "db": 0.0})
-	var lows := AudioServer.get_bus_effect(AudioServer.get_bus_index(MixRows.LANES["warn"]["bus"]), 0) as AudioEffectFilter
-	lows.cutoff_hz = float(warn["hz"])
-	lows.gain = MusicDsp.shelf_gain(float(warn["db"]) * _fight_room)
+	for lane in LOWS_GIVEN_UP:
+		var row: Dictionary = fight_mix().get(lane, {"hz": 300.0, "db": 0.0})
+		var lows := AudioServer.get_bus_effect(AudioServer.get_bus_index(MixRows.LANES[lane]["bus"]), 0) as AudioEffectFilter
+		lows.cutoff_hz = float(row["hz"])
+		lows.gain = MusicDsp.shelf_gain(float(row["db"]) * _fight_room)
 	var rest: Dictionary = fight_mix().get("rest", {})
 	var bus := AudioServer.get_bus_index(MixRows.REST_BUS)
 	AudioServer.set_bus_volume_db(bus, float(rest.get("db", 0.0)) * _fight_room)
@@ -3041,7 +3050,8 @@ func _tend_room() -> void:
 				_voice_db.erase(id)
 
 
-func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override := "", priority_override := -1) -> bool:
+# `shot`: the sound is of what a shot hit, not the ball; it takes the shots' lane.
+func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override := "", priority_override := -1, shot := false) -> bool:
 	var sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
 	if kind.ends_with("_refused"):
 		_menu_sounds.refused()
@@ -3051,6 +3061,7 @@ func play(kind: String, db := 0.0, pitch := 1.0, bus := "SFX", sound_override :=
 	db += story_duck_db(kind)
 	var priority := Rows.priority(kind) if priority_override < 0 else priority_override
 	_sound_priority[sound] = priority
+	_sound_by_shot[sound] = shot
 	var telegraph := _is_telegraph(kind, sound)
 	if not telegraph and priority < 2 and bus == "SFX" and sound in MixRows.CROWD_SOUNDS:
 		db += MixRows.crowd_db(_live_sfx_voices(), priority)
@@ -3153,7 +3164,7 @@ func _sync_spatial_slots() -> void:
 		slot["playing"] = is_instance_valid(p) and p.playing
 
 
-func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: float, priority_override := -1) -> bool:
+func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: float, priority_override := -1, shot := false) -> bool:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() and get_viewport() != null else null
 	if cam == null or (not live_output and not allow_spatial_without_live_output):
 		return false
@@ -3163,6 +3174,7 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 	_sync_spatial_slots()
 	var priority := _effective_priority(kind, priority_override)
 	_sound_priority[sound] = priority
+	_sound_by_shot[sound] = shot
 	var telegraph := _is_telegraph(kind, sound)
 	var is_danger: bool = telegraph or sound in DANGER_SOUNDS
 	var limit := int(VOICE_LIMIT.get(sound, MixRows.VOICE_DEFAULT))
@@ -3237,19 +3249,19 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 	return true
 
 
-func play_at(kind: String, at: Vector3, db := 0.0, pitch := 1.0, bus := "SFX", sound_override := "", priority_override := -1) -> bool:
+func play_at(kind: String, at: Vector3, db := 0.0, pitch := 1.0, bus := "SFX", sound_override := "", priority_override := -1, shot := false) -> bool:
 	_last_spatial_handle = {}
 	if bus == "SFX" and sound_ready and (live_output or allow_spatial_without_live_output) and is_inside_tree() and get_viewport() != null and get_viewport().get_camera_3d() != null:
 		var sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
 		if sound != "" and _admit(kind, sound, pitch):
-			if _play_spatial(kind, at, sound, db, pitch, priority_override):
+			if _play_spatial(kind, at, sound, db, pitch, priority_override, shot):
 				return true
 			return false
 	var extra_db := distance_db(at)
 	var eff_sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
 	if eff_sound in DANGER_SOUNDS or _is_telegraph(kind, eff_sound):
 		extra_db = danger_distance_db(extra_db, true)
-	return play(kind, db + extra_db, pitch, bus, sound_override, priority_override)
+	return play(kind, db + extra_db, pitch, bus, sound_override, priority_override, shot)
 
 
 func distance_db(at: Vector3) -> float:
@@ -6038,10 +6050,10 @@ func _on_dismounted(velocity: Vector3) -> void:
 const ARMOUR_ANSWERS := {"resisted": "armor_holds", "weak": "armor_gives"}
 
 
-func _answer_armour(enemy: Node3D) -> void:
+func _answer_armour(enemy: Node3D, shot: bool) -> void:
 	var answer: String = ARMOUR_ANSWERS.get(String(enemy.get_meta("armour_read", "")), "") if is_instance_valid(enemy) else ""
 	if answer != "":
-		play_at("enemy_struck", enemy.global_position, 0.0, 1.0, "SFX", answer)
+		play_at("enemy_struck", enemy.global_position, 0.0, 1.0, "SFX", answer, -1, shot)
 
 
 # The hit changes nothing. Its only sound is the dull answer when it is told as deflected.
@@ -6051,13 +6063,15 @@ func _is_futile(enemy: Node3D) -> bool:
 
 
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
+	var shot := not kind in MixRows.BALL_STRIKES
+	_struck_by_shot = shot
 	if _is_futile(enemy):
 		return
-	_answer_armour(enemy)
+	_answer_armour(enemy, shot)
 	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
 			var syn_step := Harmony.pentatonic_step(_pitch_rng.randi() % 4) - 12.0
-			play("enemy_struck", -11.0, Harmony.ratio(syn_step), "SFX", "synergy_hit")
+			play("enemy_struck", -11.0, Harmony.ratio(syn_step), "SFX", "synergy_hit", -1, shot)
 		return
 	if is_instance_valid(enemy) and enemy.get("kind") == "vault":
 		play("enemy_struck", -2.0, Harmony.ratio(lerpf(0.0, 9.0, 1.0 - _integrity(enemy))), "SFX", "vault_rise")
@@ -6069,9 +6083,9 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var contact := kind in ["stomp", "ram", "slam"]
 	var db := lerpf(-6.0, 1.0, clampf(force / 30.0, 0.0, 1.0)) if contact else -5.0
 	if _on_posture_fight(enemy):
-		play("enemy_struck", db, _posture_note_ratio(enemy))
+		play("enemy_struck", db, _posture_note_ratio(enemy), "SFX", "", -1, shot)
 	else:
-		play("enemy_struck", db, (1.0 if contact else 1.15) * _warden_ladder(enemy))
+		play("enemy_struck", db, (1.0 if contact else 1.15) * _warden_ladder(enemy), "SFX", "", -1, shot)
 	if contact:
 		_kick_music(force, "force_from")
 	if contact and _live_sfx_voices() < 6:
@@ -6562,21 +6576,24 @@ func _on_attack_cued(_fight_id: String, attack_id: String, seconds_until: float)
 		play("attack_cued", 0.0, pitch)
 
 
-func _on_weak_point(_point_id: String) -> void:
+# A weak point is hit inside the strike that hits it; the cockpit and the scooter sound only when something gives way.
+func _on_weak_point(point_id: String) -> void:
 	var now := SimClock.display_msec()
 	_weak_combo = mini(_weak_combo + 1, 7) if now - _weak_last < KILL_COMBO_WINDOW_MS else 0
 	_weak_last = now
-	play("boss_weak_point_hit", 0.0, Harmony.ratio(Harmony.pentatonic_step(_weak_combo)))
+	var shot := _struck_by_shot and not point_id in ["cockpit", "scooter"]
+	play("boss_weak_point_hit", 0.0, Harmony.ratio(Harmony.pentatonic_step(_weak_combo)), "SFX", "", -1, shot)
 
 
-func _on_deflected(enemy: Node3D, _kind: String, punch: float, plating: float) -> void:
+func _on_deflected(enemy: Node3D, kind: String, punch: float, plating: float) -> void:
+	var shot := not kind in MixRows.BALL_STRIKES
 	if not _admit_horde_event("strike_deflected", 1):
 		return
 	if _is_futile(enemy):
-		play_at("strike_deflected", enemy.global_position, 0.0, 1.0, "SFX", ARMOUR_ANSWERS["resisted"])
+		play_at("strike_deflected", enemy.global_position, 0.0, 1.0, "SFX", ARMOUR_ANSWERS["resisted"], -1, shot)
 		return
 	var closeness := clampf(punch / maxf(plating, 1.0), 0.0, 1.0)
-	play("strike_deflected", 0.0, Harmony.ratio(lerpf(-7.0, 0.0, closeness)) * _warden_ladder(enemy))
+	play("strike_deflected", 0.0, Harmony.ratio(lerpf(-7.0, 0.0, closeness)) * _warden_ladder(enemy), "SFX", "", -1, shot)
 
 
 func _on_core(_source: String, _at: Vector3, count: int) -> void:
