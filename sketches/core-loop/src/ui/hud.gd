@@ -1283,14 +1283,24 @@ func begin_kit_confirmation(mark: Texture2D) -> void:
 
 func confirm_kit(text: String, mark: Texture2D, ink: Color, slot := "") -> void:
 	_kit_arriving = null
-	if ability_bar != null and ability_bar.confirm_fit(slot, ink):
-		ability_bar.update_slots(_slots.slots(game), ability_bar.tint, ability_bar.motif)
-		_sync_objective()
-		return
+	if ability_bar != null:
+		# A tool the player never had joins the row now, before its place there can light up.
+		ability_bar.update_slots(_tools(), ability_bar.tint, ability_bar.motif)
+		if ability_bar.confirm_fit(slot, ink):
+			_sync_objective()
+			return
 	# One tool the player just chose needs no receipt. A pair or a deal does.
 	if slot != "":
 		return
 	_offer_toast(text, ink, "diamond", 3, 0.72, mark)
+
+
+# The tools the row shows: the ones this player has met, and the big one last.
+func _tools() -> Array:
+	var slots: Array = _slots.slots(game, _kit_arriving)
+	if not slots.is_empty():
+		slots.append(AbilitySlots.ultimate_slot(game))
+	return _met.known(slots)
 
 
 func tool_sign(slot: String) -> Texture2D:
@@ -2292,11 +2302,7 @@ func _process(delta: float) -> void:
 	var shape: String = run.class_def.shape if run.class_def != null else "ring"
 	if hud_mid:
 		_step_rest(mid_delta)
-		var slots: Array = _slots.slots(game, _kit_arriving)
-		if not slots.is_empty():
-			slots.append(AbilitySlots.ultimate_slot(game))
-		slots = _met.known(slots)
-		ability_bar.update_slots(slots, tint, shape)
+		ability_bar.update_slots(_tools(), tint, shape)
 		ability_bar.key_elsewhere = key_sign_up() or not key_glyphs.shown_glyphs().is_empty()
 		if hud_slow:
 			ability_bar.hide_keys(key_glyphs.shown_glyphs())
