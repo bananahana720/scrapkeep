@@ -19,6 +19,8 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 #
 # PLANT --plant-cards-stay -> [Warden line shows at the sighting], [Reach exchange is playing], [the Warden's line is written when the card has gone]
 # PLANT --plant-line-read -> [a Warden line the fight cut off is written on the retry]
+# PLANT --plant-fall-read -> [a line the retry itself cut off is written once more]
+# PLANT --plant-late-fight -> [a fight that starts under the card drops the waiting line]
 # PLANT --plant-card-cut -> [nothing is written under the boss's name card], [nothing is written under the Warden's name card]
 # PLANT --plant-no-warning -> [nor while an attack is announced]
 # PLANT --plant-warning-stays -> [boss line shows after the exchange and the card]
@@ -199,6 +201,16 @@ func _physics_process(_delta: float) -> bool:
 			_bubble.dismiss_exchange()
 			_without_card(_game.events.warden_sighted, _sight)
 			_t.check("a Warden line the fight cut off is written on the retry", _showing(spillway_warden), _bubble.text)
+			if T.plant_active("--plant-fall-read"):
+				_press("cl_interact")
+			_game.flow.enter_stage(1, Vector3.ZERO, true)
+			_next("after a fall")
+		"after a fall":
+			_cards_read()
+			_bubble._process(0.016)
+			_bubble.dismiss_exchange()
+			_without_card(_game.events.warden_sighted, _sight)
+			_t.check("a line the retry itself cut off is written once more", _showing(spillway_warden), _bubble.text)
 			_press("cl_interact")
 			_sight_again()
 			_t.check("once read, another sighting in the same run shows nothing", _silent(), _bubble.text)
@@ -304,6 +316,13 @@ func _physics_process(_delta: float) -> bool:
 			_cards_read()
 			_bubble._process(0.016)
 			_bubble.dismiss_exchange()
+			_sight()
+			named = _game.presentation.introducing(true)
+			if not T.plant_active("--plant-late-fight"):
+				_fight_starts()
+			_cards_read()
+			_bubble._process(0.016)
+			_t.check("a fight that starts under the card drops the waiting line", named and _silent(), "card %s, bubble '%s'" % [named, _bubble.text])
 			paused = true
 			if not T.plant_active("--plant-no-retry"):
 				_without_card(_game.events.boss_arena_entered, _arrive)

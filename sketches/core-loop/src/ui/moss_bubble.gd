@@ -242,11 +242,8 @@ func _on_warden_sighted(stage: int) -> void:
 	_queue_intro(_zone_of(stage), true)
 
 
-# A line the fight cuts off has not been read, and the retry writes it again.
 func _on_warden_engaged(_stage: int) -> void:
 	_end_exchange(false)
-	if _intro_showing:
-		_intros_played.erase(String(_intro_row["intro_key"]))
 	_end_intro()
 
 
@@ -401,8 +398,11 @@ func _yields(row: Dictionary) -> bool:
 	return row.get("subject", "") == "warden"
 
 
-func _end_intro() -> void:
+# A line cut off by anything but the player has not been read, and the retry writes it again.
+func _end_intro(read := false) -> void:
 	_intro_queue.clear()
+	if _intro_showing and not read:
+		_intros_played.erase(String(_intro_row["intro_key"]))
 	_intro_row = {}
 	if _intro_showing:
 		_intro_showing = false
@@ -453,7 +453,7 @@ func _exchange_input(event: InputEvent) -> void:
 		if event.is_action_pressed("cl_interact") or event.is_action_pressed("cl_fire") or event.is_action_pressed("cl_harpoon"):
 			if event.is_action_pressed("cl_interact"):
 				_took_interact = Engine.get_physics_frames()
-			_end_intro()
+			_end_intro(true)
 		return
 	if _exchange.is_empty():
 		return

@@ -158,7 +158,7 @@ func _physics_process(_delta: float) -> bool:
 		"retry_after_fight":
 			_bubble.dismiss_exchange()
 			_game.flow._read_sighting(_game.flow._warden_at)
-			_report("a Warden intro already shown stays silent on a retry", not _bubble.visible, _bubble.text)
+			_report("a Warden intro the fight cut off is written on the retry", _bubble.visible and _bubble.text == String(_lines("1-2", "intro")[0]["text"]), _bubble.text)
 			print("ui_lore_wiring_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 			quit(0 if _failures == 0 else 1)
 			return true
