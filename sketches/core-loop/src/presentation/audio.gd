@@ -165,7 +165,7 @@ var _ace_from := ""
 var _render_from := -1
 var ace_missing := ""
 var _ace_failed := false
-var _ace_verified_key := ""
+var _ace_verified_for := []
 var _ace_verified_ok := false
 var _ace_task := -1
 var _ace_slot: Array = []
@@ -2001,14 +2001,13 @@ func ace_wanted() -> bool:
 func ace_verified() -> bool:
 	if ctx == null or _ace_failed or not ace_wanted():
 		return false
-	var active_manifest := ace_manifest
-	var stage_manifest := String(_music_row(1)["ace_manifest"])
-	if active_manifest == "" or stage_manifest == "":
-		return false
-	var cache_key := "%s|%s|%s" % [active_manifest, stage_manifest, MusicRows.stem_dir]
-	if cache_key != _ace_verified_key:
-		_ace_verified_key = cache_key
-		_ace_verified_ok = MusicRows.pack_on_disk(active_manifest) and MusicRows.pack_on_disk(stage_manifest)
+	var asked := [ace_manifest, _music_stages(), MusicRows.stem_dir, MusicRows.stand_in_dir]
+	if asked != _ace_verified_for:
+		var stage_manifest := String(_music_row(1)["ace_manifest"])
+		if ace_manifest == "" or stage_manifest == "":
+			return false
+		_ace_verified_for = asked
+		_ace_verified_ok = MusicRows.pack_on_disk(ace_manifest) and MusicRows.pack_on_disk(stage_manifest)
 	return _ace_verified_ok
 
 
