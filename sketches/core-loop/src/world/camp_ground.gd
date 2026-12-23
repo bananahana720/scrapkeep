@@ -75,6 +75,15 @@ func _strew_stones() -> void:
 			view.material_override = stone
 
 
+# Another time of day: what of the sun still falls on the land.
+func shine(last_sun: Dictionary) -> void:
+	for view: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		var paint := view.material_override as ShaderMaterial
+		if paint != null:
+			for key: String in last_sun:
+				paint.set_shader_parameter(key, last_sun[key])
+
+
 # The height of the solid ground, a flat step to nothing outside it.
 func height(x: float, z: float) -> float:
 	var u := clampf(x + SOLID_M, 0.0, SIDE - 1.001)

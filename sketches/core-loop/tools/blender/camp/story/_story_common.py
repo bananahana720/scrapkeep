@@ -42,7 +42,9 @@ MAT_DEF = {
     "enamel_rim":     ((0.14, 0.15, 0.17), 0.34, 0.55),
     "tea_liquid":     ((0.24, 0.10, 0.04), 0.08, 0.00),
     "butcher_paper":  ((0.68, 0.56, 0.40), 0.90, 0.00),
-    "twine_string":   ((0.58, 0.48, 0.32), 0.94, 0.00),
+    "note_paper":     ((0.80, 0.75, 0.62), 0.92, 0.00),
+    "twine_string":   ((0.50, 0.38, 0.22), 0.94, 0.00),
+    "grip_wood":      ((0.22, 0.14, 0.09), 0.68, 0.00),
     "bread_crust":    ((0.54, 0.34, 0.17), 0.88, 0.00),
     "bread_crumb":    ((0.82, 0.71, 0.50), 0.92, 0.00),
     "flower_gold":    ((0.92, 0.72, 0.12), 0.72, 0.00),
@@ -321,6 +323,37 @@ class Builder:
         if not closed:
             faces.append(self.bm.faces.new(list(reversed(rings[0]))))
             faces.append(self.bm.faces.new(rings[-1]))
+        self._paint(faces, slot, wear)
+        return faces
+
+    def slab(self, slot, outline_g, depth_g, wear=(0.12, 0.0, 0.14)):
+        """A flat piece with this outline, as thick as `depth_g` is long."""
+        near = [self.bm.verts.new(g(*(Vector(p) - self.origin))) for p in outline_g]
+        far = [self.bm.verts.new(g(*(Vector(p) - self.origin + Vector(depth_g)))) for p in outline_g]
+        faces = [self.bm.faces.new(near), self.bm.faces.new(far[::-1])]
+        for a, c in zip(range(len(near)), [*range(1, len(near)), 0]):
+            faces.append(self.bm.faces.new((near[c], near[a], far[a], far[c])))
+        self._paint(faces, slot, wear)
+        return faces
+
+    def sheet(self, slot, rows_g, thick, wear=(0.06, 0.0, 0.05), back=True):
+        """A thin sheet through rows of points, its back `thick` behind them along -Z. Without `back` only its edge is as thick."""
+        fronts, backs = ([[self.bm.verts.new(g(*(Vector(p) - self.origin - Vector((0.0, 0.0, off))))) for p in row] for row in rows_g]
+                         for off in (0.0, thick))
+        nj, ni = len(rows_g) - 1, len(rows_g[0]) - 1
+        faces = []
+        for j in range(nj):
+            for i in range(ni):
+                faces.append(self.bm.faces.new((fronts[j][i], fronts[j][i + 1], fronts[j + 1][i + 1], fronts[j + 1][i])))
+                if back:
+                    faces.append(self.bm.faces.new((backs[j + 1][i], backs[j + 1][i + 1], backs[j][i + 1], backs[j][i])))
+        for f in faces:
+            f.smooth = True
+        rim = [(0, i) for i in range(ni)] + [(j, ni) for j in range(nj)] + [(nj, i) for i in range(ni, 0, -1)] + [(j, 0) for j in range(nj, 0, -1)]
+        for a, c in zip(rim, rim[1:] + rim[:1]):
+            faces.append(self.bm.faces.new((backs[a[0]][a[1]], backs[c[0]][c[1]], fronts[c[0]][c[1]], fronts[a[0]][a[1]])))
+        if not back:
+            bmesh.ops.delete(self.bm, geom=[v for row in backs for v in row if not v.link_faces], context="VERTS")
         self._paint(faces, slot, wear)
         return faces
 
@@ -617,7 +650,7 @@ def tri_count(root):
     return total
 
 
-def export_glb(root, path, moving=()):
+def export_glb(root, path, moving=(), on_sheet=True):
     """`moving` names the nodes the game turns or shifts by themselves; all others become one."""
     bpy.ops.object.select_all(action="DESELECT")
     for o in bpy.context.scene.objects:
@@ -642,7 +675,8 @@ def export_glb(root, path, moving=()):
         export_lights=False,
         export_cameras=False,
     )
-    story_sheet.fold(path, moving)
+    if on_sheet:
+        story_sheet.fold(path, moving)
 
 
 def export_with_lods(name, root, lod1_ratio=0.45, lod2_ratio=0.22):
