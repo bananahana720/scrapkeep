@@ -17,7 +17,7 @@ const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const BrindleFigure := preload("res://src/presentation/brindle_figure.gd")
 
 const FACE_LAYER := 1 << 10
-const FACE_LIGHT := {"color": Color("ffdcb4"), "energy": 3.0, "rotation": Vector3(-30.0, 32.0, 0.0)}
+const FACE_LIGHT := {"color": Color("ffdcb4"), "energy": 2.0, "rotation": Vector3(-30.0, 32.0, 0.0)}
 const SET_AT := Vector3(600.0, 0.0, 0.0)
 const LAYER := 6
 const INK := Color("17141a")
@@ -691,8 +691,8 @@ func _frame_shot(kind: String, t: float) -> void:
 			look = Vector3(0.4, 1.8, 0.0) * s
 			roll = -14.0
 			if _row.kind == "boss" and _row.boss == "brindle":
-				at = Vector3(5.2, 2.0, 11.0)
-				look = Vector3(0.0, 2.7, 0.0)
+				at = Vector3(4.2, 1.6, 9.0)
+				look = Vector3(0.0, 2.9, 0.0)
 				roll = -8.0
 			if _subject != null and _row.kind != "boss":
 				_subject.position.y = 1.04 + sin(t * PI) * 3.2
