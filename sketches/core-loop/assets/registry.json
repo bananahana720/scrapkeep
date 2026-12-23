@@ -11319,6 +11319,42 @@
    }
   },
   {
+   "id": "machine_burrower.glb",
+   "path": "res://assets/models/machines/burrower.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in burrower.json"
+   }
+  },
+  {
+   "id": "machine_burrower_far.glb",
+   "path": "res://assets/models/machines/burrower_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_burrower_parts.glb",
+   "path": "res://assets/models/machines/burrower_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_chaser.glb",
    "path": "res://assets/models/machines/chaser.glb",
    "class": "enemy",
@@ -11381,6 +11417,42 @@
   {
    "id": "machine_dispatcher_parts.glb",
    "path": "res://assets/models/machines/dispatcher_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_drill_crew.glb",
+   "path": "res://assets/models/machines/drill_crew.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in drill_crew.json"
+   }
+  },
+  {
+   "id": "machine_drill_crew_far.glb",
+   "path": "res://assets/models/machines/drill_crew_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_drill_crew_parts.glb",
+   "path": "res://assets/models/machines/drill_crew_parts.glb",
    "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
@@ -11463,6 +11535,42 @@
    }
   },
   {
+   "id": "machine_lamp_swarm.glb",
+   "path": "res://assets/models/machines/lamp_swarm.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in lamp_swarm.json"
+   }
+  },
+  {
+   "id": "machine_lamp_swarm_far.glb",
+   "path": "res://assets/models/machines/lamp_swarm_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_lamp_swarm_parts.glb",
+   "path": "res://assets/models/machines/lamp_swarm_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_lobber.glb",
    "path": "res://assets/models/machines/lobber.glb",
    "class": "enemy",
@@ -11535,6 +11643,42 @@
    }
   },
   {
+   "id": "machine_pit_jaw.glb",
+   "path": "res://assets/models/machines/pit_jaw.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in pit_jaw.json"
+   }
+  },
+  {
+   "id": "machine_pit_jaw_far.glb",
+   "path": "res://assets/models/machines/pit_jaw_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_pit_jaw_parts.glb",
+   "path": "res://assets/models/machines/pit_jaw_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_plated_brute.glb",
    "path": "res://assets/models/machines/plated_brute.glb",
    "class": "enemy",
@@ -11561,6 +11705,42 @@
   {
    "id": "machine_plated_brute_parts.glb",
    "path": "res://assets/models/machines/plated_brute_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_prop_crew.glb",
+   "path": "res://assets/models/machines/prop_crew.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in prop_crew.json"
+   }
+  },
+  {
+   "id": "machine_prop_crew_far.glb",
+   "path": "res://assets/models/machines/prop_crew_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_prop_crew_parts.glb",
+   "path": "res://assets/models/machines/prop_crew_parts.glb",
    "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
@@ -47318,10 +47498,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47331,10 +47511,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break_lod1.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47344,10 +47524,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break_lod2.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47357,10 +47537,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_gauge_board.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47370,10 +47550,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_gauge_board_lod1.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47383,12 +47563,45 @@
    "path": "res://assets/models/park/scenes/dam/dam_gauge_board_lod2.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "dam_scene_atlas_albedo",
+   "path": "res://assets/models/park/scenes/dam/dam_scene_atlas_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "park_scenes.gd ATLAS",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Composed from assets/textures/pbr tiles: timber beam, hot steel and cast bronze (Poly Haven CC0, materials.LICENSE.txt) and sailcloth (original, tools/material_surfaces.py)."
+   }
+  },
+  {
+   "id": "dam_scene_atlas_normal",
+   "path": "res://assets/models/park/scenes/dam/dam_scene_atlas_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "park_scenes.gd ATLAS",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Composed from assets/textures/pbr tiles: timber beam, hot steel and cast bronze (Poly Haven CC0, materials.LICENSE.txt) and sailcloth (original, tools/material_surfaces.py)."
+   }
+  },
+  {
+   "id": "dam_scene_atlas_orm",
+   "path": "res://assets/models/park/scenes/dam/dam_scene_atlas_orm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "park_scenes.gd ATLAS",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Composed from assets/textures/pbr tiles: timber beam, hot steel and cast bronze (Poly Haven CC0, materials.LICENSE.txt) and sailcloth (original, tools/material_surfaces.py)."
    }
   },
   {
@@ -47396,10 +47609,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47409,10 +47622,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack_lod1.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47422,10 +47635,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack_lod2.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47435,10 +47648,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_wash_line.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47448,10 +47661,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_wash_line_lod1.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47461,10 +47674,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_wash_line_lod2.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -67075,6 +67288,9 @@
   "dam_powerhouse",
   "dam_powerhouse_detail1",
   "dam_powerhouse_detail2",
+  "dam_scene_atlas_albedo",
+  "dam_scene_atlas_normal",
+  "dam_scene_atlas_orm",
   "dam_service_ledge",
   "dam_service_ledge_detail1",
   "dam_service_ledge_detail2",
@@ -68940,27 +69156,42 @@
   "machine_boom_tender.glb",
   "machine_boom_tender_far.glb",
   "machine_boom_tender_parts.glb",
+  "machine_burrower.glb",
+  "machine_burrower_far.glb",
+  "machine_burrower_parts.glb",
   "machine_chaser.glb",
   "machine_chaser_far.glb",
   "machine_chaser_parts.glb",
   "machine_dispatcher.glb",
   "machine_dispatcher_far.glb",
   "machine_dispatcher_parts.glb",
+  "machine_drill_crew.glb",
+  "machine_drill_crew_far.glb",
+  "machine_drill_crew_parts.glb",
   "machine_foreman.glb",
   "machine_foreman_far.glb",
   "machine_foreman_parts.glb",
   "machine_hooker.glb",
   "machine_hooker_far.glb",
   "machine_hooker_parts.glb",
+  "machine_lamp_swarm.glb",
+  "machine_lamp_swarm_far.glb",
+  "machine_lamp_swarm_parts.glb",
   "machine_lobber.glb",
   "machine_lobber_far.glb",
   "machine_lobber_parts.glb",
   "machine_mag_trapper.glb",
   "machine_mag_trapper_far.glb",
   "machine_mag_trapper_parts.glb",
+  "machine_pit_jaw.glb",
+  "machine_pit_jaw_far.glb",
+  "machine_pit_jaw_parts.glb",
   "machine_plated_brute.glb",
   "machine_plated_brute_far.glb",
   "machine_plated_brute_parts.glb",
+  "machine_prop_crew.glb",
+  "machine_prop_crew_far.glb",
+  "machine_prop_crew_parts.glb",
   "machine_ramp_flipper.glb",
   "machine_ramp_flipper_far.glb",
   "machine_ramp_flipper_parts.glb",

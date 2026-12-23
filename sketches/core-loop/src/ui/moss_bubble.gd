@@ -595,7 +595,7 @@ func _call_for(event: String, args: Array, trail: bool) -> Dictionary:
 		var story_row := PilotStory.pick_run_call(
 			event, args, world, _game.run.class_id(), _game.run.run_seed,
 			unlocked, _game.ctx.profile, _game.codex, _calls_played, _pair_call_used,
-			_game.ctx.stages.of(_game.run.stage).get("map", "") if trail else ""
+			_game.ctx.stages.of(_game.run.stage).get("map", "") if trail else "", _game.run
 		)
 		if not story_row.is_empty():
 			return story_row

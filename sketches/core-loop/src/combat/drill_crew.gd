@@ -64,6 +64,11 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		return
 	var parts := _parts()
 	if not parts.is_empty():
 		_crew.free()
@@ -338,6 +343,8 @@ func on_struck(kind_hit: String, _part: String, result: Dictionary) -> void:
 		_absorb = true
 		if _plate != null:
 			_plate.visible = false
+		elif machine != null:
+			machine.take_off("Part_Shield")
 	if kind_hit == "slam" and phase == Phase.WARN:
 		stopped += 1
 		if fleet != null:
