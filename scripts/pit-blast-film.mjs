@@ -47,7 +47,14 @@ function cut(out, take, stills) {
     ffmpeg("-ss", at.toFixed(2), "-i", movie, "-frames:v", "1", "-q:v", "2", file);
   }
   const sheet = path.join(out, `${take}-sheet.jpg`);
-  const tiled = ["-vf", `scale=800:-1,tile=${COLUMNS[take]}x${Math.ceil(stills.length / COLUMNS[take])}:padding=6`, "-frames:v", "1", "-q:v", "3"];
+  const tiled = [
+    "-vf",
+    `scale=800:-1,tile=${COLUMNS[take]}x${Math.ceil(stills.length / COLUMNS[take])}:padding=6`,
+    "-frames:v",
+    "1",
+    "-q:v",
+    "3",
+  ];
   ffmpeg("-i", path.join(out, `${take}-%02d.jpg`), ...tiled, sheet);
   return { mp4, sheet, from };
 }
