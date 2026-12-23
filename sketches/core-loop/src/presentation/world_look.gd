@@ -132,13 +132,13 @@ const STAGE_TIME := {1: "dawn", 2: "morning", 3: "noon", 4: "afternoon", 5: "gol
 # In the Spillway, ambient carries the cool sky. The light opposite the
 # sun stands in for warm sandstone across the cut, strongest on steep faces.
 const TIME_ROWS := {
-	"dawn": {"sun_rotation": Vector3(-8.0, -100.0, 0.0), "sun_color": Color("ffb878"), "sun_energy": 1.45,
-		"fill_color": Color("c7ad92"), "fill": 0.51, "horizon_fill": 0.10, "contact_radius": 1.15,
-		"ambient": Color("9191a5"), "energy": 0.25, "ground_fill": 0.265, "fog_tint": Color("d8ccb8"),
+	"dawn": {"sun_rotation": Vector3(-8.0, -100.0, 0.0), "sun_color": Color("ffb878"), "sun_energy": 1.45, "saturation": 1.15,
+		"ground_color": Color("f0e2cc"), "fill_color": Color("c4b8ac"), "fill": 0.51, "horizon_fill": 0.10, "contact_radius": 1.15,
+		"ambient": Color("9aa2b8"), "energy": 0.32, "ground_fill": 0.265, "fog_tint": Color("d8ccb8"),
 		"grade": {"top": Color("587ec4"), "horizon": Color("ffd09c"), "recolor": 0.44, "highlight": 1.6,
 			"glow": Color("c87638"), "energy": 0.84}},
-	"morning": {"sun_rotation": Vector3(-28.0, -70.0, 0.0), "sun_color": Color("ffd292"), "sun_energy": 2.05,
-		"fill_color": Color("c7ad92"), "fill": 0.51, "horizon_fill": 0.10, "contact_radius": 1.15,
+	"morning": {"sun_rotation": Vector3(-28.0, -70.0, 0.0), "sun_color": Color("ffdfb4"), "sun_energy": 2.05, "saturation": 1.15,
+		"ground_color": Color("f0e4d2"), "fill_color": Color("c4bab0"), "fill": 0.51, "horizon_fill": 0.10, "contact_radius": 1.15,
 		"ambient": Color("b8cbc8"), "energy": 0.26, "ground_fill": 0.265, "fog_tint": Color("c6e6e2"),
 		"grade": {"top": Color("bfeaf0"), "horizon": Color("f6d4b4"), "recolor": 0.24, "highlight": 6.5,
 			"glow": Color("5a3818"), "energy": 1.0}},
@@ -155,7 +155,7 @@ const TIME_ROWS := {
 		"grade": {"top": Color("c9c2c8"), "horizon": Color("ffb47a"), "recolor": 0.45, "highlight": 2.0,
 			"glow": Color("c8652a"), "energy": 1.25, "away_lift": 0.5}},
 	"dusk": {"sun_rotation": Vector3(-6.0, 60.0, 0.0), "sun_color": Color("f0946c"), "sun_energy": 1.7, "ground_add": 0.285, "horizon_fill": 0.27, "saturation": 1.12,
-		"ambient": Color("6e747e"), "energy": 0.27, "fog_tint": Color("8a7a9e"),
+		"ambient": Color("9a9ea4"), "energy": 0.42, "fill": 0.50, "fog_tint": Color("8a7a9e"),
 		"grade": {"top": Color("4c5290"), "horizon": Color("e88a6a"), "recolor": 0.6, "highlight": 1.0,
 			"glow": Color("b04a26"), "energy": 0.6}},
 }
@@ -179,6 +179,7 @@ const WEATHER_SKY := {
 }
 const LOOK_ROWS := {
 	"dam_night": {"sun_rotation": Vector3(-40.0, 150.0, 0.0), "sun_color": Color("8fa8dc"), "sun_energy": 1.18, "ground_fill": 0.22,
+		"ground_color": SAND_BOUNCE, "saturation": 1.30,
 		"ambient": Color("4e6394"), "energy": 0.65, "fog_tint": Color("1f3152"), "fog_color": Color("24344f"),
 		"fill": 0.78, "fill_pitch": -15.0, "fill_color": Color("5a72a8"),
 		"grade": {"top": Color("0c1630"), "horizon": Color("24405e"), "recolor": 0.8, "highlight": 1.0,
@@ -193,13 +194,13 @@ const LOOK_ROWS := {
 		"seams": {"energy": 6.0}},
 }
 const DISTRICT_GRADES := {
-	"dam_intake": {"time": "dawn", "ambient": Color("9898b0"), "fog_tint": Color("c8d4e0"),
+	"dam_intake": {"time": "dawn", "ambient": Color("9aa2b8"), "fog_tint": Color("c8d4e0"),
 		"grade": {"top": Color("4e74c4"), "horizon": Color("ffd8ae"), "glow": Color("b4703c")},
 		"exposure_add": -0.04, "saturation_add": -0.04},
-	"dam_apron": {"time": "dawn", "ambient": Color("9c9cab"), "fog_tint": Color("e4cca8"),
+	"dam_apron": {"time": "dawn", "ambient": Color("9ea2b2"), "fog_tint": Color("e4cca8"),
 		"grade": {"top": Color("6c88bc"), "horizon": Color("ffc084"), "glow": Color("d27c34")},
 		"exposure_add": -0.02, "saturation_add": -0.02},
-	"dam_pump": {"time": "dawn", "ambient": Color("818194"), "fog_tint": Color("b4c2ce"),
+	"dam_pump": {"time": "dawn", "ambient": Color("949cb0"), "fog_tint": Color("b4c2ce"),
 		"grade": {"top": Color("48629c"), "horizon": Color("e8b688"), "glow": Color("965a34")},
 		"exposure_add": -0.08, "saturation_add": -0.06},
 	"flume_weir": {"time": "morning", "ambient": Color("aabcc3"), "fog_tint": Color("b6d8e8"),
@@ -238,13 +239,13 @@ const DISTRICT_GRADES := {
 	"islands_net": {"time": "golden", "ground_add": 0.23, "ambient": Color("949ca6"), "fog_tint": Color("a8b4c0"),
 		"grade": {"top": Color("2c4a7c"), "horizon": Color("d4a67c"), "glow": Color("584638")},
 		"exposure_add": -0.05, "saturation_add": -0.04},
-	"crown_bajada": {"time": "dusk", "ambient": Color("868e98"), "fog_tint": Color("b0bac8"),
+	"crown_bajada": {"time": "dusk", "ambient": Color("9a9ea4"), "fog_tint": Color("b0bac8"),
 		"grade": {"top": Color("344880"), "horizon": Color("dc9c7c"), "glow": Color("9a5234")},
 		"exposure_add": 0.0, "saturation_add": -0.02},
-	"crown_hoodoos": {"time": "dusk", "ambient": Color("8c8782"), "fog_tint": Color("a89c94"),
+	"crown_hoodoos": {"time": "dusk", "ambient": Color("9a9ea4"), "fog_tint": Color("a89c94"),
 		"grade": {"top": Color("424886"), "horizon": Color("e89872"), "glow": Color("b25c36")},
 		"exposure_add": -0.03, "saturation_add": 0.02},
-	"crown_spire": {"time": "dusk", "ambient": Color("6c747e"), "fog_tint": Color("7a8492"),
+	"crown_spire": {"time": "dusk", "ambient": Color("9a9ea4"), "fog_tint": Color("7a8492"),
 		"grade": {"top": Color("223062"), "horizon": Color("b4849a"), "glow": Color("7a424c")},
 		"exposure_add": -0.06, "saturation_add": -0.04},
 }
