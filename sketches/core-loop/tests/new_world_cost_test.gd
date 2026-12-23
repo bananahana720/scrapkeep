@@ -63,7 +63,6 @@ const PINS := {
 	"res://src/presentation/world_look.gd": 1,
 	"res://src/ui/comic_page.gd": 1,
 	"res://src/ui/ending_sequence.gd": 9,
-	"res://src/world/beacon_crowd_rows.gd": 1,
 	"res://src/world/breather_rows.gd": 4,
 	"res://src/world/director.gd": 1,
 	"res://src/world/events/natural.gd": 2,
