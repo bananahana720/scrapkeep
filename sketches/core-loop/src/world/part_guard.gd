@@ -18,6 +18,11 @@ const DROP_M := 3.0
 # Upright on the shoulders, so its outline stands clear of the body from both sides.
 const WORN_AT := Vector3(0.0, 1.9, -0.5)
 const WORN_SIZE := 3.2
+# Beyond TRUE_M the part is drawn larger the farther it is, so that its outline can be told from the far
+# end of a straight. The hook reaches nowhere near that far.
+const TRUE_M := 60.0
+const FAR_SIZE := 2.2
+const FAR_RISE := 0.5
 const LOOSE_SIZE := 1.8
 const BEHIND := -0.25
 const NEAR_M := 60.0
@@ -74,6 +79,7 @@ func _physics_process(delta: float) -> void:
 			if not is_instance_valid(guard) or guard.is_dead():
 				_come_off()
 			else:
+				_wear_at(ball)
 				_last_at = _view.global_position
 				_show_its_trick()
 		FALLEN:
@@ -115,10 +121,15 @@ func _dress() -> void:
 	guard.bounty_return_speed = POST_RETURN
 	_view.name = "WornPart"
 	_view.visible = _draw
-	_view.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * WORN_SIZE, WORN_AT)
+	_wear_at(_ctx.player.shown_position())
 	_view.add_to_group(Augments.WORN_GROUP)
 	guard.set_meta(Augments.WORN, [_view])
 	_last_at = _view.global_position
+
+
+func _wear_at(ball: Vector3) -> void:
+	var larger := clampf(ball.distance_to(guard.global_position) / TRUE_M, 1.0, FAR_SIZE)
+	_view.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * WORN_SIZE * larger, WORN_AT + Vector3.UP * FAR_RISE * (larger - 1.0))
 
 
 func _part_to_wear() -> String:

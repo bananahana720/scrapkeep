@@ -33,6 +33,8 @@ const LINE_BACK := 0.5
 const LINE_OVER := 0.02
 const PAIR_MIDDLE := 0.19
 const GLOW := 0.35
+# Off the ball it is seen from far and often from its shaded side.
+const LOOSE_GLOW := 0.75
 const CHARGED_GLOW := 0.9
 
 static var _metals := {}
@@ -79,7 +81,7 @@ static func loose_view(part_id: String) -> MeshInstance3D:
 	else:
 		var d: Resource = Parts.def(part_id)
 		view.mesh = CraftedGear.part_mesh(part_id, d.family if d != null else "stat")
-	view.material_override = _metal(str(maxi(side, 0)))
+	view.material_override = _metal("loose%d" % maxi(side, 0))
 	return view
 
 
@@ -234,12 +236,12 @@ func _lock(delta: float) -> void:
 		closed.emit(_pair)
 
 
-# "0" and "1" for the halves, the same with "charged" before it, "line" for the closing outline.
+# "0" and "1" for the halves, the same with "charged" or "loose" before it, "line" for the closing outline.
 static func _metal(kind: String) -> StandardMaterial3D:
 	if not _metals.has(kind):
-		# A faint glow of its own colour keeps the outline readable on a guard that stands in shade.
+		# A faint glow of its own colour keeps the outline readable in shade.
 		var color := Palette.LEDGER_CREAM if kind == "line" else (Palette.COPPER if kind.ends_with("0") else Palette.BRASS)
-		var mat := Palette.solid(color, CHARGED_GLOW if kind.length() > 1 else GLOW, false)
+		var mat := Palette.solid(color, GLOW if kind.length() == 1 else (LOOSE_GLOW if kind.begins_with("loose") else CHARGED_GLOW), false)
 		mat.metallic = 0.35
 		mat.roughness = 0.4
 		_metals[kind] = mat

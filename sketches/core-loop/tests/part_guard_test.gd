@@ -193,6 +193,10 @@ func _wears() -> void:
 	made[1].run.parts.append(_first)
 	made[1].events.hunt_opened.emit(PAIR)
 	t.eq("(a) a hole opens in sight of it", made[0].part_id, _second)
+	var sizes: Array = [150.0, 90.0, 60.0, 30.0].map(func(away: float):
+		_roll(made, away, 24.0, HZ[0])
+		return snappedf(made[1].spawner.made[0].get_meta(Augments.WORN)[0].scale.x / PartGuard.WORN_SIZE, 0.1))
+	t.eq("(a) drawn larger from afar, at its true size wherever a hook reaches", sizes, [2.2, 1.5, 1.0, 1.0])
 	_drop(made)
 
 
