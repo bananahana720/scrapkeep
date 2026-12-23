@@ -3,6 +3,7 @@
 #define SCRAPKEEP_WORLD_SURFACE
 
 #include "res://assets/shaders/water_marks.gdshaderinc"
+#include "res://assets/shaders/painted.gdshaderinc"
 
 global uniform sampler2DArray world_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform sampler2DArray world_nr : filter_linear_mipmap_anisotropic, repeat_enable;

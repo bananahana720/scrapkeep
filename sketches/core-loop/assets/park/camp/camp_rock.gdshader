@@ -23,14 +23,15 @@ void fragment() {
 	face *= sign(dot(face, VIEW));
 	vec3 lie = normalize(mix(face, NORMAL, smoothstep(0.80, 0.94, dot(face, NORMAL))));
 	float drift = world_patch(place.xz * 0.7) + 0.5 * world_patch(place.xz * 2.3) - 0.75;
-	float cover = 0.85 * smoothstep(0.02, 0.38, 1.0 - COLOR.r + 0.45 * drift);
+	vec4 paint = paint_in_range(COLOR);
+	float cover = 0.85 * smoothstep(0.02, 0.38, 1.0 - paint.r + 0.45 * drift);
 	Surface rock = world_rock(place, normalize((INV_VIEW_MATRIX * vec4(lie, 0.0)).xyz), cover, 0.0);
 	rock.albedo *= rock_tint;
 	NORMAL = normalize((VIEW_MATRIX * vec4(rock.normal, 0.0)).xyz);
-	ALBEDO = rock.albedo * mix(0.5, 1.0, COLOR.r);
-	AO = rock.occlusion * COLOR.r;
+	ALBEDO = rock.albedo * mix(0.5, 1.0, paint.r);
+	AO = rock.occlusion * paint.r;
 	ROUGHNESS = rock.roughness;
 	SPECULAR = 0.3;
 	// Straight evening light washes the red out of the stone a little.
-	EMISSION = mix(vec3(dot(rock.albedo, vec3(0.30, 0.59, 0.11))), rock.albedo, 0.80) * last_sun(place, rock.normal, COLOR.r * COLOR.r);
+	EMISSION = mix(vec3(dot(rock.albedo, vec3(0.30, 0.59, 0.11))), rock.albedo, 0.80) * last_sun(place, rock.normal, paint.r * paint.r);
 }
