@@ -692,20 +692,19 @@ func _test_horde_60fps_ran_phys_no_starvation(ball: Vector3) -> void:
 func _test_pool_resets() -> void:
 	var wd := WinchDrone.new()
 	root.add_child(wd)
-	wd.setup(_game.player, _game.ctx.terrain, _game, Callable(), 1.0, {})
-	wd.winched = 3
+	wd.setup(_game.player, _game.ctx.terrain, _game, Callable(), 1.0, {"kind": "winch_drone"})
 	wd.phase = WinchDrone.Phase.LIVE
 	wd.reset_for_pool()
-	wd.setup(_game.player, _game.ctx.terrain, _game, Callable(), 1.0, {})
+	wd.setup(_game.player, _game.ctx.terrain, _game, Callable(), 1.0, {"kind": "winch_drone"})
 	var speed_count := 0
 	for b in (wd.row.get("breaks", []) as Array):
 		if String(b) == "speed":
 			speed_count += 1
 	var winch_body := wd.find_child("WinchBody", true, false) as Node3D
 	_t.check("winch_drone: reset_for_pool clears state and setup does not duplicate 'speed' in breaks",
-		wd.winched == 0 and wd.phase == WinchDrone.Phase.ROAM and speed_count == 1
+		wd.phase == WinchDrone.Phase.ROAM and speed_count == 1
 			and (winch_body == null or winch_body.transform == Transform3D.IDENTITY),
-		"winched=%d phase=%d speed_count=%d" % [wd.winched, wd.phase, speed_count])
+		"phase=%d speed_count=%d" % [wd.phase, speed_count])
 	wd.free()
 
 	var ct := CatchTrap.new()
