@@ -5,6 +5,9 @@ extends SceneTree
 #   --plant-lunch-twice    the run forgets the tin was eaten
 #   --plant-lunch-brakes   eating slows the ball
 #   --plant-lunch-waits    the item waits for the release with no tin to eat
+#   --plant-lunch-unspent  a press that used the item can still eat
+#   --plant-lunch-clock    the item gives up by its own press time, not by what was eaten
+#   --plant-lunch-both     the press that ate also uses the item
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -16,6 +19,7 @@ const Context := preload("res://src/core/context.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Consumables := preload("res://src/build/consumables.gd")
+const Runtime := preload("res://src/combat/consumables_runtime.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("second_lunch_test")
@@ -26,6 +30,24 @@ var _source := Intent.Scripted.new()
 class AlwaysReady extends SecondLunch:
 	func lunch_ready() -> bool:
 		return true
+
+
+class Unspent extends SecondLunch:
+	func reset() -> void:
+		pass
+
+
+class OwnClock extends Runtime:
+	func _item_tapped(delta: float, down: bool, edge: bool, ready: bool) -> bool:
+		var late := not down and _item_press_s >= SecondLunch.HOLD_S
+		return super(delta, down, edge, ready) and not late
+
+
+class Both extends Runtime:
+	func _item_tapped(delta: float, down: bool, edge: bool, ready: bool) -> bool:
+		if not down:
+			_item_ate = false
+		return super(delta, down, edge, ready)
 
 
 func _initialize() -> void:
@@ -254,5 +276,73 @@ func _run() -> void:
 		eaten[0] == 2 and player.state.velocity == velocity and ctx.camera.global_rotation.y == yaw and velocity.length() > 5.0,
 		"%s -> %s" % [velocity, player.state.velocity])
 
+	await _one_press(ctx, combat)
+
 	_game.free()
 	quit(_t.verdict())
+
+
+func _key_down(pad: bool, down: bool) -> void:
+	if pad:
+		var event := InputEventJoypadButton.new()
+		event.device = 0
+		event.button_index = Bindings.CONSUMABLE_PAD
+		event.pressed = down
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+	elif down:
+		Input.action_press(Bindings.CONSUMABLE_ACTION)
+	else:
+		Input.action_release(Bindings.CONSUMABLE_ACTION)
+
+
+# Steps the pocket key on its own clock, one step a frame so a press is seen once.
+func _tick(pocket, hz: int, seconds: float) -> void:
+	for _i in roundi(seconds * hz):
+		pocket.step(1.0 / hz, [])
+		await physics_frame
+
+
+# One press does one thing, whatever health does while the key is down.
+func _one_press(ctx, combat) -> void:
+	var run = ctx.run
+	combat.process_mode = Node.PROCESS_MODE_DISABLED
+	var pocket = Runtime.new()
+	if T.plant_active("--plant-lunch-clock"):
+		pocket = OwnClock.new()
+	elif T.plant_active("--plant-lunch-both"):
+		pocket = Both.new()
+	if T.plant_active("--plant-lunch-unspent"):
+		pocket.lunch = Unspent.new()
+	pocket.setup(ctx, combat)
+	# [name, health at the press, health 0.3 s in, held after that]
+	var rows := [
+		["hit while held", 1.0, 0.5, 1.0],
+		["hit, let go before the lunch", 1.0, 0.5, 0.5],
+		["health fills while held", 0.5, 1.0, 0.5],
+	]
+	for hz in [60, 90, 120]:
+		for pad in [false, true]:
+			for row in rows:
+				_key_down(pad, false)
+				await _tick(pocket, hz, 0.1)
+				run.extra.erase(SecondLunch.KEY)
+				run.clear_consumables()
+				run.add_consumable(Consumables.CAP_CHARGE)
+				run.hp = run.max_hp * float(row[1])
+				run.since_damage = 0.0
+				_key_down(pad, true)
+				await _tick(pocket, hz, 0.3)
+				run.hp = run.max_hp * float(row[2])
+				run.since_damage = 0.0
+				await _tick(pocket, hz, row[3])
+				_key_down(pad, false)
+				await _tick(pocket, hz, 0.1)
+				var used: bool = not run.has_consumable()
+				var ate := SecondLunch.eaten(run)
+				# The keys use the item on a press at full health. Anything still waiting
+				# eats if the hold got there, and otherwise uses the item on letting go.
+				var eats: bool = row[0] == "hit while held" and pad
+				_t.check("%s, %s, %d Hz: the press does one thing" % [row[0], "pad" if pad else "keys", hz],
+					used == (not eats) and ate == eats, "used %s, ate %s" % [used, ate])
+	combat.process_mode = Node.PROCESS_MODE_INHERIT
