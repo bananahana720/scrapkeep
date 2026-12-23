@@ -7294,6 +7294,17 @@
    "exception_why": "Multi-material CampKit slots (iron, plate, worn, timber, plank, new_plank, concrete, brass, bulb)."
   },
   {
+   "id": "tractor_seat",
+   "path": "res://assets/models/camp/tractor_seat.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/wish_thing.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/tractor_seat.py",
+    "note": "Built from plain geometry by the script: an iron tractor seat with slots side by side, a high back and hollows for the legs."
+   }
+  },
+  {
    "id": "cannon_launcher_body",
    "path": "res://assets/models/cannon_launcher_body.glb",
    "class": "landmark",
@@ -70545,6 +70556,7 @@
   "trace_wall_knock_c_normal.png",
   "trace_wall_knock_c_surface.png",
   "trace_washer",
+  "tractor_seat",
   "trail_any_downbeat",
   "trail_atlas.png",
   "trail_cannon_recital",
