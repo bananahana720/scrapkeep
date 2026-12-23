@@ -37,6 +37,8 @@ const CHAIN_GRACE_S := 0.8
 const DEFAULT_SWING_GRAVITY := 26.0
 const CHAIN_SNAP_RADIUS_M := 6.5
 const HANDLE_CONE_DEG := 24.0
+# A handle high on a machine is caught this far above the aim while the aim is on the machine.
+const HANDLE_UP_DEG := 35.0
 const CABLE_EYES := {
 	"intake_headworks": {"centre": Vector3(0.0, 19.33, 0.0), "radius": 1.89, "barrel": 2.52, "hub": 2.98},
 }
@@ -49,31 +51,38 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 	var reach: float = tuning.f("rope_range")
 	var cone := deg_to_rad(tuning.f("harpoon_lock_deg"))
 	forward = forward.normalized()
-	var handle := _handle(enemies, space, from, forward, ball, reach)
+	var tall := _tall_ones(enemies)
+	var handle := _handle(tall, space, from, forward, ball, reach)
 	if not handle.is_empty():
 		kit.lock_body = null
 		return handle
 	var last: Dictionary = kit.aim if kit.aim is Dictionary else {}
 	var locked := is_instance_valid(kit.lock_body)
 	var held = kit.lock_body if locked else last.get("beyond", {}).get("body")
-	var found := _in_lock(_this_look(kit, enemies, forward), held if is_instance_valid(held) else null, locked, cone, from,
-		forward, ball, reach)
+	held = held if is_instance_valid(held) else null
+	var high := _on_tall(tall, held, locked, space, cone, from, forward, ball, reach)
+	for one: Node3D in tall:
+		if one.has_meta(Augments.BODY_FROM):
+			enemies = enemies.duplicate()
+			enemies.erase(one)
+			held = null if held == one else held
+	var found := _in_lock(_this_look(kit, enemies, forward), held, locked, cone, from, forward, ball, reach)
 	kit.lock_best = found.near + found.far
-	var pick := _first_free(space, found.near, from, ball)
+	var pick := _nearer(high.near, _first_free(space, found.near, from, ball), from)
 	var points := _hook_points(space, from, forward, ball, reach, last.get("point") if last.has("hook_point") else null,
 		INF if pick.is_empty() else rad_to_deg(pick.off) - _tie_deg(pick, false))
 	var swing: Dictionary = points.near
 	if not pick.is_empty() and (swing.is_empty() or not _swing_wins(swing, pick, from)):
 		kit.lock_body = pick.body
 		var aim := _on_enemy(pick.body, ball)
-		aim["state"] = Augments.AIM_BODY
+		aim["state"] = Augments.AIM_BODY if Augments.hookable_body(pick.body) else Augments.AIM_ASSIST
 		return aim
 	kit.lock_body = null
 	if not swing.is_empty():
 		return swing.aim
 	var world := _world(tuning, space, from, forward, ball, reach)
 	if int(world.state) == Augments.AIM_NONE:
-		var far := _first_free(space, found.far, from, ball)
+		var far := _nearer(high.far, _first_free(space, found.far, from, ball), from)
 		var beyond := {}
 		if not far.is_empty():
 			beyond = _on_enemy(far.body, ball)
@@ -224,8 +233,8 @@ static func _centre_on_eye(world: Dictionary, hit: Dictionary, space: PhysicsDir
 		world["socket"] = socket
 
 
-# Enemies near the aim, best first: "near" the rope reaches, "far" lie just past it. One that covers
-# the aim comes before every other. This runs over every enemy on every tick, so it does the least first.
+# Enemies near the aim, best first: "near" the rope reaches, "far" lie just past it. Those that cover the
+# aim come before every other, the first along the aim first, for that is the one the player sees there. This runs over every enemy on every tick, so it does the least first.
 static func _in_lock(enemies: Array, held, locked: bool, cone: float, from: Vector3, forward: Vector3, ball: Vector3,
 		reach: float) -> Dictionary:
 	var near: Array[Dictionary] = []
@@ -247,10 +256,11 @@ static func _in_lock(enemies: Array, held, locked: bool, cone: float, from: Vect
 			continue
 		var from_eye := at - from
 		var radius = enemy.get(&"radius")
-		var off := forward.angle_to(from_eye) - atan((maxf(radius, 0.8) if radius != null else 0.8) / maxf(from_eye.length(), 0.1))
+		var deep := maxf(from_eye.length(), 0.1)
+		var off := forward.angle_to(from_eye) - atan((maxf(radius, 0.8) if radius != null else 0.8) / deep)
 		if off > cone:
 			continue
-		var score := (0.0 if off <= 0.0 else 10.0 + off / cone) + gap / reach * NEAR_WEIGHT
+		var score := deep / reach if off <= 0.0 else 10.0 + off / cone + gap / reach * NEAR_WEIGHT
 		if gap <= reach:
 			if near.size() < LINE_CHECKS or score < near[-1].score:
 				_keep(near, LINE_CHECKS, enemy, off, off <= 0.0, false, score)
@@ -259,8 +269,8 @@ static func _in_lock(enemies: Array, held, locked: bool, cone: float, from: Vect
 	return {"near": near, "far": far}
 
 
-# The target of the last look gets a wider cone and a head start, and a longer rope if it was in reach. An
-# enemy right under the aim still comes before it.
+# The target of the last look gets a wider cone and a head start, and a longer rope if it was in reach. It
+# covers the aim a little past its edge, so another one behind that edge does not flicker with it.
 static func _weigh_held(held: Node3D, locked: bool, near: Array[Dictionary], far: Array[Dictionary], cone: float, from: Vector3,
 		forward: Vector3, ball: Vector3, reach: float) -> void:
 	var from_ball := held.global_position - ball
@@ -272,7 +282,8 @@ static func _weigh_held(held: Node3D, locked: bool, near: Array[Dictionary], far
 			or (gap > 0.05 and forward.angle_to(from_ball) > ball_cone):
 		return
 	var under := off <= deg_to_rad(HOLD_DEG)
-	var score := (0.0 if off <= 0.0 else 10.0 + off / cone) + gap / reach * NEAR_WEIGHT - 2.0 * deg_to_rad(ENEMY_HOLD_DEG) / cone
+	var score := from_eye.length() / reach if off <= deg_to_rad(ENEMY_HOLD_DEG) \
+		else 10.0 + off / cone + gap / reach * NEAR_WEIGHT - 2.0 * deg_to_rad(ENEMY_HOLD_DEG) / cone
 	if gap <= reach * (HELD_REACH if locked else 1.0):
 		_keep(near, LINE_CHECKS, held, off, under, true, score)
 	else:
@@ -313,13 +324,88 @@ static func _line_free(space: PhysicsDirectSpaceState3D, enemy: Node3D, from: Ve
 
 # The ball's line must be free. The camera may look past what stands level with the ball or touches the enemy.
 static func _sees(space: PhysicsDirectSpaceState3D, at: Vector3, radius: float, from: Vector3, ball: Vector3) -> bool:
-	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, at, Augments.WORLD_MASK)).is_empty():
-		return false
+	return space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, at, Augments.WORLD_MASK)).is_empty() \
+		and _in_view(space, at, radius, from, ball)
+
+
+static func _in_view(space: PhysicsDirectSpaceState3D, at: Vector3, radius: float, from: Vector3, ball: Vector3) -> bool:
 	var seen := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, at, Augments.WORLD_MASK))
 	if seen.is_empty():
 		return true
 	var hit := from.distance_to(seen.position)
 	return hit <= from.distance_to(ball) + 0.5 or hit >= from.distance_to(at) - radius
+
+
+# Machines that are hooked at a handle, or that say where the body below their own hook place begins.
+static func _tall_ones(enemies: Array) -> Array:
+	var out := []
+	for enemy: Node3D in enemies:
+		if enemy.has_meta(Augments.HANDLES) or enemy.has_meta(Augments.BODY_FROM):
+			out.append(enemy)
+	return out
+
+
+# Whoever looks at a tall machine means its handle, however high it sits: the angle from the ball never
+# refuses it. The machine is as near to the aim as the nearest place of its body that the player sees.
+static func _on_tall(tall: Array, held, locked: bool, space: PhysicsDirectSpaceState3D, cone: float, from: Vector3,
+		forward: Vector3, ball: Vector3, reach: float) -> Dictionary:
+	var out := {"near": {}, "far": {}}
+	var right := forward.cross(Vector3.UP).normalized()
+	var up := right.cross(forward)
+	for enemy: Node3D in tall:
+		var whole := Augments.hookable_body(enemy)
+		var foot: Vector3 = enemy.get_meta(Augments.BODY_FROM, enemy.global_position)
+		for hook: Node3D in ([enemy] if whole else Augments.handles_of(enemy)):
+			if not is_instance_valid(hook) or (not whole and (hook.collision_layer & Augments.GRAPPLE_HANDLE_MASK) == 0):
+				continue
+			var kept: bool = hook == held
+			var slack := deg_to_rad(HOLD_DEG) if kept else 0.0
+			var to := hook.global_position - from
+			var rise := atan2(to.dot(up), to.dot(forward))
+			var above := up != Vector3.ZERO and rise >= 0.0 and rise <= deg_to_rad(HANDLE_UP_DEG) + slack \
+				and absf(asin(clampf(to.normalized().dot(right), -1.0, 1.0))) <= deg_to_rad(HANDLE_CONE_DEG) + slack
+			if not above and forward.angle_to(to) > deg_to_rad(HANDLE_CONE_DEG) + slack:
+				continue
+			var gap := ball.distance_to(hook.global_position)
+			if gap > reach * (1.0 + BEYOND) or (hook.global_position - ball).slide(Vector3.UP).dot(forward) <= 0.0:
+				continue
+			var seen := _seen_at(space, foot, hook.global_position, _radius(enemy), from, forward, ball)
+			if seen.x > cone * (STICKY if kept else 1.0) or not _line_free(space, hook, from, ball):
+				continue
+			var list := "near" if gap <= reach * (HELD_REACH if kept and locked else 1.0) else "far"
+			out[list] = _nearer(out[list], {"body": hook, "off": seen.x, "deep": seen.y, "under": seen.x <= slack, "held": kept}, from)
+	return out
+
+
+# How far beside the aim (x) and how far away (y) the visible place between foot and top is that lies nearest to the aim.
+static func _seen_at(space: PhysicsDirectSpaceState3D, foot: Vector3, top: Vector3, radius: float, from: Vector3,
+		forward: Vector3, ball: Vector3) -> Vector2:
+	var ahead := from + forward * maxf(from.distance_to(foot), from.distance_to(top))
+	var best := Vector2(INF, INF)
+	for at: Vector3 in [Geometry3D.get_closest_points_between_segments(from, ahead, foot, top)[1], foot,
+			foot.lerp(top, 0.25), foot.lerp(top, 0.5), foot.lerp(top, 0.75), top]:
+		var off := maxf(0.0, forward.angle_to(at - from) - atan(radius / maxf(from.distance_to(at), 0.1)))
+		if off < best.x and _in_view(space, at, radius, from, ball):
+			best = Vector2(off, from.distance_to(at))
+	return best
+
+
+# The one nearer to the aim. With the aim on both, the one the player sees there: the first along the aim.
+static func _nearer(a: Dictionary, b: Dictionary, from: Vector3) -> Dictionary:
+	if a.is_empty() or b.is_empty():
+		return b if a.is_empty() else a
+	var hold := deg_to_rad(ENEMY_HOLD_DEG)
+	var on_a: bool = a.off <= (hold if a.held else 0.0)
+	var on_b: bool = b.off <= (hold if b.held else 0.0)
+	if on_a and on_b:
+		return a if _deep(a, from) <= _deep(b, from) else b
+	if on_a != on_b:
+		return a if on_a else b
+	return a if a.off - (2.0 * hold if a.held else 0.0) <= b.off - (2.0 * hold if b.held else 0.0) else b
+
+
+static func _deep(pick: Dictionary, from: Vector3) -> float:
+	return pick.get("deep", from.distance_to(pick.body.global_position))
 
 
 static func _radius(enemy: Node3D) -> float:
@@ -333,8 +419,6 @@ static func _handle(enemies: Array, space: PhysicsDirectSpaceState3D, from: Vect
 	var best := {}
 	var limit := deg_to_rad(HANDLE_CONE_DEG)
 	for enemy in enemies:
-		if not enemy.has_meta(Augments.HANDLES):
-			continue
 		for handle in Augments.handles_of(enemy):
 			if not is_instance_valid(handle) or (handle.collision_layer & Augments.GRAPPLE_HANDLE_MASK) == 0:
 				continue
