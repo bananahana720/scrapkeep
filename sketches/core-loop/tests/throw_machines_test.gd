@@ -7,6 +7,7 @@ extends SceneTree
 # `--part=goal|60|90|120|weight|nohelp|mash|ramp` runs one share, `--part=rampmore` prints the ramp at other rates,
 #     weights and lanes, `--part=rampmiss` the way of a ball that passes the first machine, `--rows=<file>` another layout.
 # PLANT --plant-help -> (a) every hit gets the full help, the fourth throw too
+# PLANT --plant-moved -> (ramp) the second machine stands 10 m beside its place: W alone misses it, steering does not pay
 # Evidence limit: flat floor, no park, no feel. The stand-ins say what the rules allow, not what is fun.
 
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -26,7 +27,7 @@ const RAMP := Vector2(130.0, 100.0)
 const RAMP_MPS := [25.0, 29.0, 34.0]
 const RAMP_BESIDE := [-5.0, -3.0, 0.0, 3.0, 5.0]
 const RAMP_FAR := 8.4
-const RAMP_GOAL := {"two": 12, "none": 1, "steer": 10, "timed": 14}
+const RAMP_GOAL := {"two": 12, "none": 1, "forward": 0, "steer": 10, "timed": 14}
 # The bench wall beside the line, and lanes that pass the first machine: at its ends, and up to 8 m beyond them.
 const WALL_X := 151.0
 # Known and open: at x 142 to 143 the narrow end of the first machine throws a ball into the wall, which all but
@@ -85,6 +86,8 @@ func _run() -> void:
 	_world.add_child(_player)
 	_player.setup(Tuning.new(), events, Vector3(0.0, 1.0, -300.0))
 	_player.source = _source
+	if T.plant_active("--plant-moved"):
+		_rows[1]["at"][1] -= 10.0
 	_machines = Machines.new()
 	_world.add_child(_machines)
 	_machines.setup(_rows, func(_x: float, _z: float) -> float: return 0.0, 26.0)
@@ -121,6 +124,7 @@ func _run() -> void:
 			got[who] = await _ramp(90, "game", who, RAMP_BESIDE)
 		var of := RAMP_BESIDE.size() * RAMP_MPS.size()
 		_t.check("down the ramp W alone hits twice", got["forward"][2] >= RAMP_GOAL["two"], "%d of %d" % [got["forward"][2], of])
+		_t.check("down the ramp W alone never finishes", got["forward"][4] <= RAMP_GOAL["forward"], "%d of %d" % [got["forward"][4], of])
 		_t.check("down the ramp no keys, no line", got["none"][4] <= RAMP_GOAL["none"], "%d of %d" % [got["none"][4], of])
 		_t.check("down the ramp steering pays", got["steer"][4] >= RAMP_GOAL["steer"], "%d of %d" % [got["steer"][4], of])
 		_t.check("down the ramp timing pays more", got["timed"][4] >= RAMP_GOAL["timed"] and got["timed"][4] > got["steer"][4], "%d of %d" % [got["timed"][4], of])
