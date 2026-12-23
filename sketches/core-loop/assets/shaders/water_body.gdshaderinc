@@ -4,8 +4,13 @@
 // What every water in the game is made of: its waves, its foam, what it swallows and what it mirrors. A water brings
 // its own numbers and says where it is white. tools/water_maps.py bakes the two maps and explains their channels.
 // Positions are metres in the water's own frame: x with the current, y across it.
+#ifdef WATER_PLAIN
+global uniform sampler2D water_waves : filter_linear_mipmap, repeat_enable;
+global uniform sampler2D water_foam : filter_linear_mipmap, repeat_enable;
+#else
 global uniform sampler2D water_waves : filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform sampler2D water_foam : filter_linear_mipmap_anisotropic, repeat_enable;
+#endif
 
 const float WAVES_M = 8.0;
 const float FOAM_M = 4.0;

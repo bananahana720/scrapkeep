@@ -1,10 +1,10 @@
 extends RefCounted
 
 # The water out of the first Warden's gate, and what runs on from it through the yard. It is the way up to the drum, so it
-# is the clear river and never looks like a flood. river.gdshader draws both. Its front reaches the foot of the sheet with
+# is the clear river and never looks like a flood. river_shade.gdshader draws both. Its front reaches the foot of the sheet with
 # the moment the sheet carries a ball. Where that moment hurts, the front is brown until it no longer does.
 
-const RIVER := preload("res://src/world/park/river.gdshader")
+const RIVER := preload("res://src/world/park/river_shade.gdshader")
 const Count := preload("res://src/combat/dam_count.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -27,8 +27,8 @@ const BREAKS_M := 9.0
 # What stands on a surface counts as this deep for its waves.
 const SHEET_DEEP_M := 0.65
 const YARD_DEEP_M := 0.35
-# Ground this much higher than the middle of the yard stays dry.
-const MOUND_M := 1.6
+# Ground this much higher than the lanes the gates pour on stays dry.
+const MOUND_M := 0.6
 const ROW_M := 1.5
 
 
@@ -43,6 +43,8 @@ static func yard_material() -> ShaderMaterial:
 	var out := _material(YARD_LIP_M)
 	out.set_shader_parameter("froths", 0.3)
 	out.set_shader_parameter("rough_m", 0.3)
+	# Before everything else one sees through: the thin edges of the wave, the danger marks and the ball's glass lie over it.
+	out.render_priority = -1
 	return out
 
 
@@ -86,9 +88,10 @@ static func yard(area: Rect2, drape: Callable) -> ArrayMesh:
 		var at := Vector3(area.position.x + x * area.size.x, 0.0, z)
 		var here: Vector3 = drape.call(at)
 		var next: Vector3 = drape.call(at + Vector3.FORWARD)
-		var low: Vector3 = drape.call(Vector3(0.0, 0.0, z))
+		# The lanes of the side gates lie higher than the middle one.
+		var level := maxf(drape.call(Vector3(0.0, 0.0, z)).y, drape.call(Vector3(-Count.PITCH, 0.0, z)).y)
 		return [here, (next - here).normalized(), Vector2(down * area.size.y, at.x),
-			Vector2(YARD_DEEP_M - 0.4 * maxf(0.0, here.y - low.y - MOUND_M), (0.5 - absf(x - 0.5)) * area.size.x)])
+			Vector2(YARD_DEEP_M - maxf(0.0, here.y - level - MOUND_M), (0.5 - absf(x - 0.5)) * area.size.x)])
 
 
 static func _grid(columns: int, rows: int, spot: Callable) -> ArrayMesh:
