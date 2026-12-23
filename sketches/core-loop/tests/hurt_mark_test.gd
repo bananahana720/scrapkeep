@@ -113,8 +113,10 @@ func _clear_of_the_ball(world: World, mark) -> void:
 	var stood := cam.global_transform
 	var ball := world.player.shown_position()
 	mark.in_sight = func(_cam, _place) -> bool: return false
-	for eye: Vector3 in [Vector3(0.0, 5.0, 9.5), Vector3(0.0, 3.6, 7.0)]:
-		cam.look_at_from_position(eye, Vector3(0.0, 1.5, -2.0))
+	# The last one looks uphill: the ball stands so low that under it there is no room for the picture.
+	for pose: Array in [[Vector3(0.0, 5.0, 9.5), 1.5], [Vector3(0.0, 3.6, 7.0), 1.5], [Vector3(0.0, 3.6, 7.0), 4.0]]:
+		var eye: Vector3 = pose[0]
+		cam.look_at_from_position(eye, Vector3(0.0, pose[1], -2.0))
 		for reach: float in [1.0, 1.4, 1.6]:
 			world.build.reach = reach
 			for heavy: bool in [false, true]:
@@ -135,16 +137,20 @@ func _clear_of_the_ball(world: World, mark) -> void:
 						off_screen.append(degrees)
 					springs += int(last.is_finite() and middle.distance_to(last) > 40.0)
 					last = middle
-				var what := "%.1f m away, armour to %.1f m, %s" % [eye.distance_to(ball), reach, "heavy" if heavy else "light"]
+				var what := "%.1f m away%s, armour to %.1f m, %s" % [eye.distance_to(ball), " uphill" if pose[1] > 2.0 else "", reach, "heavy" if heavy else "light"]
 				_t.eq("the picture stands clear of the ball: %s" % what, on_ball, [])
 				_t.eq("and is whole on the screen: %s" % what, off_screen, [])
 				_t.check("and springs once at most: %s" % what, springs <= 1, "%d times" % springs)
 	# Straight from behind, a little to either side in turn.
 	var ways := {}
+	var least := INF
 	for i in 20:
 		_hit(world, "chaser", ball + Vector3(0.4 if i % 2 == 0 else -0.4, 0.0, 9.0), 5.0, true)
 		ways[mark.rect().get_center().x > VIEW.x * 0.5] = true
-	_t.eq("from straight behind it keeps to one side", ways.size(), 1)
+		var at: Dictionary = mark.shape()
+		least = minf(least, absf(at.way.angle_to(at.seat)))
+	_t.check("from straight behind, with no room under the ball, the picture goes round it", least > 0.1, "%.2f" % least)
+	_t.eq("and keeps to one side", ways.size(), 1)
 	cam.global_transform = stood
 	mark.in_sight = Callable()
 	mark.clear()

@@ -193,6 +193,8 @@ func record_use(use: String) -> void:
 		_stood = 0.0
 	if verb == "boost":
 		_boost_rest = BOOST_REST
+	if _lessons.has(use):
+		_take_down(use)
 
 
 # Shows the key of a new move beside the ball: the player's own key for `action`, with the picture
@@ -210,7 +212,11 @@ func set_aside(id: String, seconds := LESSON_REST) -> void:
 	if _lessons.has(id):
 		_lessons[id].left = LESSON_SHOWN
 		_lessons[id].rest = seconds
-		shown = shown.filter(func(prompt: Dictionary) -> bool: return prompt["verb"] != id)
+		_take_down(id)
+
+
+func _take_down(id: String) -> void:
+	shown = shown.filter(func(prompt: Dictionary) -> bool: return prompt["verb"] != id)
 
 
 func _lesson_now(delta: float, view: Dictionary, alone: bool) -> String:
@@ -376,8 +382,8 @@ func step(delta: float, view: Dictionary) -> void:
 	if _face.is_finite():
 		_points["interact"] = _face
 	_line = line
-	var teach_pull: bool = line == "world" and ready["winch"] and (
-		(_winch_held and not _release_cued) or (profile.uses("winch") == 0 and _stood < LINE_STAND))
+	var teach_pull: bool = line == "world" and ready["winch"] and not _release_cued and (
+		_winch_held or (profile.uses("winch") == 0 and _stood < LINE_STAND))
 	var candidates: Array = []
 	for verb in PROMPT_VERBS:
 		if not ready[verb] or (verb == "winch" and line != "body" and _stood < LINE_STAND and not teach_pull):
@@ -573,7 +579,8 @@ func drawn_words() -> PackedStringArray:
 		if not _seen(prompt):
 			continue
 		out.append_array(Keycap.words(_glyph(prompt["verb"])))
-		out.append_array(Keycap.words(_then(prompt["verb"])))
+		if _then(prompt["verb"]) != "":
+			out.append_array(Keycap.words(_then(prompt["verb"])))
 		if prompt["word"] != "" and prompt["verb"] in WORDED:
 			out.append(prompt["word"])
 	return out
