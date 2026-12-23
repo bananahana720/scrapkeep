@@ -428,6 +428,8 @@ func _sync_station() -> void:
 		station_prompt.sync(terminal, ACTIONS, screen_size())
 		station_prompt.ball = game.hud.ball_rect
 		station_prompt.clear_of(game.hud.ball_rect(), screen_size())
+	if game.build != null:
+		game.build.gates.panels = station_prompt.card_rects()
 
 
 func station_key(event: InputEvent) -> bool:

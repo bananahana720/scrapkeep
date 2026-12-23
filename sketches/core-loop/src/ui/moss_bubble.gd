@@ -284,6 +284,9 @@ func _queue_intro(zone: String, warden: bool) -> void:
 func _waits(urgent := false) -> bool:
 	if get_tree().paused or _close_up():
 		return true
+	# The player chooses by the gates' own words: a line begins when those are gone.
+	if not urgent and not _kept_clear().is_empty():
+		return true
 	var busy = _busy()
 	# A line starts over a message or a note, never over a find's card already up: it waits.
 	if busy != null and _game.flow.in_play() and not busy.open_to(SLOT, busy.Rank.BOSS if urgent else busy.Rank.FIND):
@@ -929,14 +932,23 @@ func _seat(delta: float) -> void:
 		return
 	if not is_equal_approx(position.y, _seated_y):
 		_seat_base = position.y
-	var rects: Array[Rect2] = []
-	for node in get_tree().get_nodes_in_group(KEEP_CLEAR_GROUP):
-		if node.has_method("keep_clear_rects"):
-			rects.append_array(node.keep_clear_rects())
+	var rects := _kept_clear()
 	var limit := ScreenRegions.rect("prompts", get_viewport().get_visible_rect().size).position.y
 	var want := seat_y(_seat_base, Rect2(position.x, _seat_base, size.x, size.y), rects, limit)
 	position.y = move_toward(position.y, want, SEAT_SPEED * delta)
 	_seated_y = position.y
+	# No free place left beside the gates' words: those stay, the line goes. Only a danger call stays too.
+	var seat := Rect2(position.x, want, size.x, size.y)
+	if not (_call_up() and _is_urgent_call(_on_air)) and rects.any(func(kept: Rect2): return kept.intersects(seat)):
+		_drop_line()
+
+
+func _kept_clear() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	for node in get_tree().get_nodes_in_group(KEEP_CLEAR_GROUP):
+		if node.has_method("keep_clear_rects"):
+			rects.append_array(node.keep_clear_rects())
+	return rects
 
 
 static func seat_y(base_y: float, box: Rect2, rects: Array[Rect2], limit_y: float) -> float:

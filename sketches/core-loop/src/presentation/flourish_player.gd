@@ -22,6 +22,9 @@ const MAX_QUEUED := 3
 const QUEUE_WAIT := 6.0
 const PLAY_ACTIONS := ["cl_forward", "cl_back", "cl_left", "cl_right", "cl_jump", "cl_boost", "cl_haul", "cl_fire", "cl_harpoon"]
 const AVOID_GROUP := "flourish_avoid"
+const SPEECH_KEEP_CLEAR_GROUP := "speech_keep_clear"
+# A caption that waits for the gates comes back only when they are this far from it.
+const GATE_BACK := 24.0
 const AVOID_GAP := 12.0
 const FACT_KINDS := ["card", "caption", "panels", "stamp", "inset"]
 const WRITTEN := ["card", "caption", "panels"]
@@ -288,9 +291,22 @@ func _covers_play() -> bool:
 	return in_the_way.call(plates, _card_waiting)
 
 
+# The player chooses by the gates' own words: a crew line over them waits.
+func _covers_gates() -> bool:
+	if not is_inside_tree():
+		return false
+	var grow := GATE_BACK if _card_waiting else 0.0
+	for node in get_tree().get_nodes_in_group(SPEECH_KEEP_CLEAR_GROUP):
+		for kept: Rect2 in node.keep_clear_rects():
+			for entry in _live:
+				if is_instance_valid(entry.node) and entry.node is Control and String(entry.piece.kind) != "sfx_word" and entry.node.get_global_rect().grow(grow).intersects(kept):
+					return true
+	return false
+
+
 func _sync_layer() -> bool:
 	var paused := (is_inside_tree() and get_tree().paused) or (id == "cold_open" and hold_intro.is_valid() and bool(hold_intro.call()))
-	_card_waiting = not paused and (not _has_card() or _covers_play())
+	_card_waiting = not paused and (not _has_card() or _covers_play() or _covers_gates())
 	paused = paused or _card_waiting
 	if _layer.visible == paused:
 		_layer.visible = not paused

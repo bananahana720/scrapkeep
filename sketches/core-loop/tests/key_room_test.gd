@@ -81,7 +81,20 @@ class Crowd:
 		return count
 
 
+# The words of the finds at the gates.
+class Gates:
+	var words: Array[Rect2] = []
+
+	func keep_clear_rects() -> Array[Rect2]:
+		return words
+
+
+class Build:
+	var gates := Gates.new()
+
+
 class Play:
+	var build := Build.new()
 	var combat = null
 	var camera := Controls.new()
 	var hud := Display.new()
@@ -137,6 +150,7 @@ func _run() -> void:
 		_new_move(size)
 		_steer_keys(size)
 	_view_port.size = Vector2i(1600, 900)
+	_finds()
 	for hz in [60, 90, 120]:
 		_edge(hz)
 		for start in 4:
@@ -284,6 +298,46 @@ func _steer_keys(size: Vector2i) -> void:
 	var moved := _steps.word_rects()
 	_t.check("%s and right of it with a machine there" % size, _clear(moved) and moved[0].position.x > ball.x, "%s, machine %s" % [moved, _covers()])
 	_steps.shown.clear()
+
+
+# The player chooses by a find's own words: a key goes to the ball's other side, or waits until they are
+# gone. The key against a closing hit is there all the same.
+func _finds() -> void:
+	var words := _game.build.gates.words
+	_keys.new_run()
+	_game.camera.used.clear()
+	_place([])
+	_keys.teach("new_move", "cl_boost", "cat_mobility")
+	_keys.step(0.016, _view())
+	var ball := _game.camera.cam.unproject_position(_game.player.ball)
+	var usual := _keys.word_rects()[0]
+	words.append(usual.grow(6.0))
+	var moved := _keys.word_rects()
+	_t.check("a find's words on the right of the ball: the key stands on the left", moved.size() == 1 and moved[0].end.x < ball.x, "%s, words %s" % [moved, words])
+	words.append(Rect2(0.0, 0.0, 1600.0, 900.0))
+	_t.eq("words on every side: the key waits", _keys.word_rects().size(), 0)
+	words.clear()
+	_t.check("and is back when they are gone", _keys.word_rects().size() == 1 and _keys.word_rects()[0].position.x > ball.x)
+	# These have one place only: on the thing, or in the middle.
+	_keys.new_run()
+	var aimed := _view({"harpoon": true})
+	aimed.points["harpoon"] = _game.player.ball
+	_keys.step(0.016, aimed)
+	var hook := _keys.word_rects()
+	_t.eq("the hook's key stands on what it is aimed at", hook.size(), 1)
+	words.append(hook[0])
+	_t.eq("with a find's words there it waits", _keys.word_rects().size(), 0)
+	words[0] = Rect2(hook[0].end + Vector2(4.0, 0.0), hook[0].size)
+	_t.eq("it does not come back while they are close by", _keys.word_rects().size(), 0)
+	words.clear()
+	_t.eq("and does once they are gone", _keys.word_rects().size(), 1)
+	words.append(Rect2(0.0, 0.0, 1600.0, 900.0))
+	_game.hud.stop_warning.urgent = "boost"
+	_keys.new_run()
+	_keys.step(0.016, _view({"boost": true}))
+	_t.eq("the key against a closing hit never waits for them", _keys.word_rects().size(), 1)
+	_game.hud.stop_warning.urgent = ""
+	words.clear()
 
 
 # A machine that trembles at the edge of a key's place moves it once, not every time.

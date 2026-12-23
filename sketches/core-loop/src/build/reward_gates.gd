@@ -55,6 +55,9 @@ var _shown := {}
 var _detail := {}
 var _rows := {}
 var _above := {}
+var _beside := {}
+# What else stands on the screen at the gates, such as the open draft: a name keeps off it.
+var panels: Array[Rect2] = []
 var playing := Callable()
 var _ids: Array = []
 var _held: Array = []
@@ -95,6 +98,7 @@ func close() -> void:
 	_detail.clear()
 	_rows.clear()
 	_above.clear()
+	_beside.clear()
 	for gate in _gates:
 		gate.queue_free()
 	_gates.clear()
@@ -219,6 +223,7 @@ func reroll_offers(rng: RandomNumberGenerator, class_id: String, held: Array) ->
 	_detail.clear()
 	_rows.clear()
 	_above.clear()
+	_beside.clear()
 	for i in _ids.size():
 		var rec := _build_offer_record(String(_ids[i]), spots[i], facings[i])
 		offers.append(rec)
@@ -236,6 +241,7 @@ func _place(ball: Vector3, heading: Vector3) -> void:
 	_detail.clear()
 	_rows.clear()
 	_above.clear()
+	_beside.clear()
 	var plan := choose_placement(ball, heading)
 	_fixed = plan.get("fixed", false)
 	_one_way = plan.get("one_way", false)
@@ -871,10 +877,11 @@ func _place_names() -> void:
 			continue
 		var fit: Dictionary = prompt.get_meta("fit")
 		entries.append(fit.merged({"index": i, "col": col, "dist": from.distance_to(gate.global_position),
-			"was_shown": _shown.get(i, false), "was_detail": _detail.get(i, false), "was_rows": _rows.get(i, 1), "was_above": _above.get(i, false)}))
+			"was_shown": _shown.get(i, false), "was_detail": _detail.get(i, false), "was_rows": _rows.get(i, 1), "was_above": _above.get(i, false),
+			"was_beside": _beside.get(i, "")}))
 		live.append(prompt)
 	var band_end := ScreenRegions.rect("top", view.size).end.y
-	var out := fit_names(entries, Rect2(0.0, band_end, view.size.x, ScreenRegions.rect("bottom", view.size).position.y - band_end))
+	var out := fit_names(entries, Rect2(0.0, band_end, view.size.x, ScreenRegions.rect("bottom", view.size).position.y - band_end), panels)
 	for k in live.size():
 		var prompt: Label = live[k]
 		var i: int = entries[k]["index"]
@@ -884,6 +891,7 @@ func _place_names() -> void:
 		if got["shown"]:
 			_rows[i] = got["rows"]
 			_above[i] = got["above"]
+			_beside[i] = got["beside"]
 		prompt.visible = got["shown"]
 		if not got["shown"]:
 			continue
@@ -895,7 +903,7 @@ func _place_names() -> void:
 		_name_rects.append(got["rect"])
 
 
-static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF)) -> Array:
+static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF), others: Array[Rect2] = []) -> Array:
 	var bottom := space.end.y
 	var order: Array = range(entries.size())
 	order.sort_custom(func(a, b):
@@ -927,7 +935,7 @@ static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF))
 		else:
 			forms.append({"rows": 2, "detail": false})
 		var reach := 0.0 if e["was_shown"] else -NAME_HOLD
-		var result := {"shown": false, "rows": 1, "detail": false, "above": false, "rect": Rect2()}
+		var result := {"shown": false, "rows": 1, "detail": false, "above": false, "beside": "", "rect": Rect2()}
 		for form in forms:
 			var width: float = e["w1"] if form["rows"] == 1 else e["w2"]
 			var height: float = e["h1"] if form["rows"] == 1 else e["h2"]
@@ -943,13 +951,49 @@ static func fit_names(entries: Array, space := Rect2(Vector2.ZERO, Vector2.INF))
 			if above:
 				y = clampf(column.y - NAME_DROP - height, space.position.y, bottom - height)
 			var rect := Rect2(Vector2(x, y), Vector2(width, height))
+			var beside := ""
+			for other in others:
+				if other.grow(NAME_GAP).intersects(rect):
+					beside = _side_of(other.grow(NAME_GAP), rect, column.x, space, String(e.get("was_beside", "")))
+					if beside == "":
+						break
+					rect.position = _spot(other.grow(NAME_GAP), rect, beside)
+			if others.any(func(other: Rect2): return other.intersects(rect)):
+				continue
 			if placed.all(func(r): return _overlap(rect, r) <= reach):
-				result = {"shown": true, "rows": form["rows"], "detail": form["detail"], "above": above, "rect": rect}
+				result = {"shown": true, "rows": form["rows"], "detail": form["detail"], "above": above, "beside": beside, "rect": rect}
 				break
 		if result["shown"]:
 			placed.append(result["rect"])
 		out[k] = result
 	return out
+
+
+# Which way a name leaves a panel: to a side as long as it still hangs over its own gate, else above or
+# below it. It keeps the way it took. Empty: there is no room for it.
+static func _side_of(panel: Rect2, rect: Rect2, gate_x: float, space: Rect2, kept: String) -> String:
+	var best := ""
+	var least_px := INF
+	for side: String in ["left", "right", "up", "down"]:
+		var there := Rect2(_spot(panel, rect, side), rect.size)
+		var held := NAME_HOLD if side == kept else 0.0
+		if side in ["left", "right"] and (gate_x < there.position.x + NAME_HOLD - held or gate_x > there.end.x - NAME_HOLD + held):
+			continue
+		if not space.encloses(there):
+			continue
+		var px := there.position.distance_to(rect.position) - held
+		if px < least_px:
+			least_px = px
+			best = side
+	return best
+
+
+static func _spot(panel: Rect2, rect: Rect2, side: String) -> Vector2:
+	match side:
+		"left": return Vector2(panel.position.x - rect.size.x, rect.position.y)
+		"right": return Vector2(panel.end.x, rect.position.y)
+		"up": return Vector2(rect.position.x, panel.position.y - rect.size.y)
+	return Vector2(rect.position.x, panel.end.y)
 
 
 static func _overlap(a: Rect2, b: Rect2) -> float:

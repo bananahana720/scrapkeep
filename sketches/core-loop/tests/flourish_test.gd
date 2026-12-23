@@ -33,6 +33,16 @@ const WORLD_ONE := ["cold_open", "rivet_freed", "flume_warden_reveal", "bowl_han
 # One place to roll to before the Warden, as the park's layout file writes it.
 const STOP := {"at": [40, -300], "until": [35, -305, 45, -295]}
 
+
+# The words of the finds at the gates.
+class GateWords:
+	extends Node
+	var words := Rect2()
+
+	func keep_clear_rects() -> Array[Rect2]:
+		return [words]
+
+
 var _t := T.new("flourish_test")
 var _game
 
@@ -236,6 +246,28 @@ func _caption_arrow(player, size: Vector2, stop: bool) -> void:
 		"note %s, home %s, drawn %s" % [caption, home_box, actual])
 
 
+# The player chooses by the gates' own words: a crew line over them waits, and stays away until they are clear of it.
+func _at_the_gates(player, line: Control) -> void:
+	var gates := GateWords.new()
+	gates.add_to_group(FlourishPlayer.SPEECH_KEEP_CLEAR_GROUP)
+	gates.words = Rect2(line.get_global_rect().end + Vector2(6.0, 0.0), Vector2(200.0, 60.0))
+	root.add_child(gates)
+	await _frames(2)
+	_t.check("44c a crew line beside a gate's words stays", line.is_visible_in_tree())
+	var beside := gates.words
+	gates.words = line.get_global_rect()
+	await _frames(2)
+	var held: float = player.clock
+	await _frames(2)
+	_t.check("44d over a gate's words it waits, and its clock with it", not line.is_visible_in_tree() and player.clock == held)
+	gates.words = beside
+	await _frames(2)
+	_t.check("44e it does not come back while they are close by", not line.is_visible_in_tree())
+	gates.free()
+	await _frames(2)
+	_t.check("44f it is back when they are gone", line.is_visible_in_tree())
+
+
 func _live(player) -> void:
 	_game.ctx.terrain.map_for(1).goal_stops = [STOP]
 	_game.flow.press_start()
@@ -307,6 +339,7 @@ func _live(player) -> void:
 	_t.check("44b after a pause only the crew helmet returns", resumed.is_visible_in_tree()
 		and resumed.size.x == resumed.badge_rect().size.x and resumed.size.x < ticket.size.x
 		and not resumed.find_children("*", "Label", true, false).any(func(label): return label.is_visible_in_tree()))
+	await _at_the_gates(player, resumed)
 	player.stop_all()
 	_t.check("42b a full row cut before SEEN_SHARE stays unseen", not _game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "cold_open"), "")
 	_game.run.set_meta("flourishes", [])

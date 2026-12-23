@@ -165,6 +165,41 @@ func _fit_part() -> void:
 	_t.eq("B. a name at the flip boundary flips above once and a one pixel change does not flip it back", hung, [false, false, true, true, true, true])
 	hang["col"] = Vector2(400.0, edge_y - RewardGates.NAME_HOLD - 1.0)
 	_t.check("B. it comes back below with NAME_HOLD px to spare", not RewardGates.fit_names([hang], space)[0]["above"])
+	_panel_part()
+
+
+# B. An open panel at the right edge: a name that would run under it stays whole and keeps clear of it.
+func _panel_part() -> void:
+	var space := Rect2(0.0, 126.0, 1600.0, 600.0)
+	var panel: Array[Rect2] = [Rect2(1200.0, 200.0, 384.0, 420.0)]
+	var free: Dictionary = RewardGates.fit_names([_entry(0, 700.0, 50.0)], space, panel)[0]
+	_t.check("B. a name clear of the panel hangs under its own gate as before", free["shown"] and free["beside"] == "" and is_equal_approx((free["rect"] as Rect2).get_center().x, 700.0), str(free))
+	var near: Dictionary = RewardGates.fit_names([_entry(0, 1120.0, 50.0, 140.0, false, 80.0, 248.0)], space, panel)[0]
+	_t.check("B. one half under it moves aside, whole and still over its gate", near["shown"] and near["detail"] and near["beside"] == "left" and is_equal_approx((near["rect"] as Rect2).size.x, 248.0)
+		and not (near["rect"] as Rect2).intersects(panel[0]) and (near["rect"] as Rect2).end.x > 1120.0, str(near))
+	var under: Dictionary = RewardGates.fit_names([_entry(0, 1400.0, 50.0)], space, panel)[0]
+	_t.check("B. one behind its middle goes above or below it", under["shown"] and under["beside"] in ["up", "down"] and space.encloses(under["rect"]) and not (under["rect"] as Rect2).intersects(panel[0])
+		and is_equal_approx((under["rect"] as Rect2).get_center().x, 1400.0), str(under))
+	var walled: Array[Rect2] = [space]
+	_t.check("B. with no room anywhere it is not drawn, never cut", not RewardGates.fit_names([_entry(0, 700.0, 50.0)], space, walled)[0]["shown"])
+	# The gate drifts a pixel to and fro where two ways are equally near.
+	var grown := panel[0].grow(RewardGates.NAME_GAP)
+	var middle := (grown.position.y - 30.0 + grown.end.y) * 0.5 - RewardGates.NAME_DROP
+	for x in [grown.position.x - RewardGates.NAME_HOLD, grown.position.x, 1400.0]:
+		for y in [300.0, middle]:
+			var drift := _entry(0, x, 50.0)
+			var ways := {}
+			var turns := 0
+			var last := ""
+			for i in 40:
+				drift["col"] = Vector2(x + (1.0 if i % 2 == 0 else -1.0), y + (1.0 if i % 4 < 2 else -1.0))
+				var got: Dictionary = RewardGates.fit_names([drift], space, panel)[0]
+				turns += int(i > 0 and got["beside"] != last and got["beside"] != "" and last != "")
+				last = got["beside"]
+				ways[last] = true
+				drift["was_beside"] = last
+				drift["was_shown"] = got["shown"]
+			_t.check("B. a pixel to and fro at %d, %d changes its way once at most" % [x, y], turns <= 1, "%d turns, ways %s" % [turns, ways.keys()])
 
 
 func _focal() -> float:
@@ -598,17 +633,29 @@ func _game_part() -> void:
 	var box := Rect2(bubble.position, bubble.size)
 	_t.check("G. the real gates are open and show names", gates.is_open() and not names.is_empty(), "%d names" % names.size())
 	_t.check("G. the bubble is clear of the shown names while gates are open", not names.any(func(r): return r.intersects(box)), "bubble %s names %s" % [box, names])
-	# A rect so low the bubble cannot clear it before the prompts band: it moved, then stopped at the band.
+	# A rect so low the bubble cannot clear it before the prompts band: the gates' words stay, the line goes.
 	var low := FakeKeepClear.new()
 	low.rect = Rect2(0.0, base_y, 500.0, view.y)
 	low.add_to_group("speech_keep_clear")
 	root.add_child(low)
 	for _i in 60:
 		await process_frame
-	var band_top := ScreenRegions.rect("prompts", view).position.y
-	var bottom: float = bubble.position.y + bubble.size.y
-	_t.check("G. under a rect that reaches below the band the bubble moved down, then stopped at the prompts band", bubble.position.y > base_y + 1.0 and bottom <= band_top + 0.5, "y %.1f from %.1f, bottom %.1f, band top %.1f" % [bubble.position.y, base_y, bottom, band_top])
+	_t.check("G. with no free place left beside the words the crew's line goes", not bubble.visible, "bubble %s" % Rect2(bubble.position, bubble.size))
 	low.queue_free()
+	await process_frame
+	# A line that is not about danger does not begin while the names are there to be read.
+	game.events.warden_sighted.emit(game.run.stage)
+	for _i in 60:
+		await process_frame
+	_t.check("G. a new line waits while the gates' names are in view", not gates.keep_clear_rects().is_empty() and not bubble.visible)
+	gates.hide()
+	var waited := 0
+	while not bubble.visible and waited < 60:
+		await process_frame
+		waited += 1
+	_t.check("G. and begins once they are gone", bubble.visible, "after %d frames" % waited)
+	bubble.stand_down()
+	gates.show()
 	await process_frame
 
 	# Names hide when the game is not in play: the run ends under the standing gates, or a menu pauses the game.

@@ -20,6 +20,8 @@ const BOOST_REST := 20.0
 const PROMPT_VERBS := ["winch", "interact", "jump", "harpoon", "boost", "ultimate"]
 const BALL_VERBS := ["boost", "interact", "jump", LUNCH]
 const RETICLE_VERBS := ["ultimate", "recall", "bail"]
+# These have one place only, and wait while a find is to be read there. A way out never waits.
+const LEAVES_FINDS := ["ultimate", "harpoon", "winch", SHOOT]
 const ULTIMATE_EXITS := {
 	"windup": {"verb": "recall", "word": "CANCEL"},
 	"flight": {"verb": "bail", "word": "BAIL OUT"},
@@ -605,8 +607,11 @@ func _on_machine(verb: String) -> bool:
 # seen now.
 func _off_machines(item: Dictionary, cam: Camera3D, ball: Vector3, area: Rect2, sight: Rect2, left_side: bool, left: float, right: float, taken: Array[Rect2]) -> bool:
 	var verb: String = item.verb
-	_covered.erase(verb)
+	var waited := _covered.erase(verb)
 	if _on_machine(verb) or verb in RETICLE_VERBS:
+		if verb in LEAVES_FINDS and KeyRoom.blocked(item.rect.grow(KeyRoom.ROOM if waited else 0.0), _find_words()):
+			_covered[verb] = true
+			return false
 		return true
 	var rect: Rect2 = item.rect
 	var places: Array[Rect2] = [rect]
@@ -660,7 +665,14 @@ func _machines(cam: Camera3D, ball: Vector3) -> Array[Rect2]:
 	var out := KeyRoom.machines(cam, ball, get_tree().get_nodes_in_group("enemy"))
 	out.append_array(game.hud.first_steps.last_rects())
 	out.append_array(_red_marks())
+	out.append_array(_find_words())
 	return out
+
+
+# The player chooses by a find's own words: no key lies on them.
+func _find_words() -> Array[Rect2]:
+	var none: Array[Rect2] = []
+	return game.build.gates.keep_clear_rects() if is_inside_tree() else none
 
 
 func _red_marks() -> Array[Rect2]:
