@@ -36,9 +36,9 @@ void apply_wake(float x, vec4 pulse, out float wx, out float wz, out float wy) {
 	float dx = x - pulse.x;
 	float width_k = mix(4.2, 10.5, clamp(sp, 0.0, 1.0));
 	float lat = exp(-(dx * dx) / width_k);
-	// Slow balls settle quickly (~0.9 s); fast balls keep swinging for ~2 s.
-	float damp = mix(3.4, 1.30, clamp(sp, 0.0, 1.0));
-	float freq = mix(5.2, 7.6, clamp(sp, 0.0, 1.0));
+	// Slow balls settle quickly (~0.9 s); fast balls keep swinging for ~2 s (peak clearly visible at 1.0 s).
+	float damp = mix(3.4, 1.20, clamp(sp, 0.0, 1.0));
+	float freq = mix(5.2, 6.283185, clamp(sp, 0.0, 1.0));
 	float env = exp(-damp * pulse.y);
 	float osc = cos(freq * pulse.y);
 	float side = tanh(dx * 2.0);

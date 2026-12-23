@@ -219,16 +219,31 @@ func _capture_in_real_park(out_dir: String) -> void:
 	cam.make_current()
 
 	var ball_node: Node3D = game.player
-	# Helper to step a crossing up to a target z or elapsed time after crossing.
+	# Capture one frame with intact loom_frames at z=-34..29 to document real approach occlusion.
+	cam.position = origin + Vector3(0.0, 4.6, -25.0)
+	cam.look_at(origin + Vector3(0.0, 2.4, 0.0), Vector3.UP)
+	ball_node.call("reset_to", origin + Vector3(0.0, BALL_R, -14.0))
+	curtain.step(1.0 / 60.0, origin + Vector3(0.0, BALL_R, -14.0), Vector3(0.0, 0.0, 10.0), cam.position)
+	for f in 5:
+		await process_frame
+	root.get_texture().get_image().save_jpg(out_dir.path_join("curtain_25m_with_frames.jpg"), 0.9)
+
+	# Hide intact loom_frames north of (0, 36) to simulate approaching after smashing through them.
+	for n: Node in root.find_children("*", "Node3D", true, false):
+		var nm := String(n.name)
+		if nm.contains("loom_frames") or nm == "HdWarpFrames":
+			(n as Node3D).visible = false
+
+	# Also verify with a real clear 3/4 side angle so forward whip (+Z) and lift (+Y) show cleanly.
 	var shots: Array = [
 		["curtain_60m.jpg", "idle", 0.0, Vector3(0.0, BALL_R, -49.0), Vector3(0.0, 4.6, -60.0), Vector3(0.0, 2.4, 0.0)],
 		["curtain_25m.jpg", "idle", 0.0, Vector3(0.0, BALL_R, -14.0), Vector3(0.0, 4.6, -25.0), Vector3(0.0, 2.4, 0.0)],
-		["curtain_pass_10.jpg", "pass", 10.0, Vector3(0.0, BALL_R, 0.8), Vector3(0.0, 4.4, -10.8), Vector3(0.0, 2.4, 4.0)],
-		["curtain_pass_20.jpg", "pass", 20.0, Vector3(0.0, BALL_R, 0.8), Vector3(0.0, 4.4, -10.8), Vector3(0.0, 2.4, 4.0)],
-		["curtain_pass_30.jpg", "pass", 30.0, Vector3(0.0, BALL_R, 0.8), Vector3(0.0, 4.4, -10.8), Vector3(0.0, 2.4, 4.0)],
-		["curtain_30m_after_1s.jpg", "after_1s", 30.0, Vector3(0.0, BALL_R, 8.0), Vector3(0.0, 4.4, -10.8), Vector3(0.0, 2.4, 4.0)],
+		["curtain_pass_10.jpg", "pass", 10.0, Vector3(0.0, BALL_R, 0.8), Vector3(-5.2, 3.8, -10.2), Vector3(0.4, 2.5, 1.8)],
+		["curtain_pass_20.jpg", "pass", 20.0, Vector3(0.0, BALL_R, 0.8), Vector3(-5.2, 3.8, -10.2), Vector3(0.4, 2.5, 1.8)],
+		["curtain_pass_30.jpg", "pass", 30.0, Vector3(0.0, BALL_R, 0.8), Vector3(-5.2, 3.8, -10.2), Vector3(0.4, 2.5, 1.8)],
+		["curtain_30m_after_1s.jpg", "after_1s", 30.0, Vector3(0.0, BALL_R, 12.0), Vector3(-5.2, 3.8, -10.2), Vector3(0.4, 2.5, 1.8)],
 		["curtain_swing_05s.jpg", "close", 25.0, Vector3(0.0, BALL_R, 9.0), Vector3(0.0, 4.1, -1.6), Vector3(0.0, 2.2, 12.0)],
-		["curtain_settled_10s.jpg", "settled", 20.0, Vector3(0.0, BALL_R, 20.0), Vector3(0.0, 4.4, 9.0), Vector3(0.0, 2.2, 22.0)],
+		["curtain_settled_10s.jpg", "settled", 20.0, Vector3(0.0, BALL_R, 20.0), Vector3(-2.8, 4.2, -10.5), Vector3(0.0, 2.4, 0.0)],
 	]
 
 	for sh: Array in shots:
@@ -272,8 +287,8 @@ func _capture_in_real_park(out_dir: String) -> void:
 	# 9. Broken post (1.0 s later: fallen post & bar lie completely outside x = -6..6).
 	curtain.reset()
 	curtain.break_post(-1, Vector3.BACK)
-	cam.position = origin + Vector3(-2.0, 6.0, -14.0)
-	cam.look_at(origin + Vector3(-5.0, 0.8, 3.5), Vector3.UP)
+	cam.position = origin + Vector3(-2.5, 6.5, -13.0)
+	cam.look_at(origin + Vector3(-5.2, 0.6, 3.5), Vector3.UP)
 	ball_node.call("reset_to", origin + Vector3(0.0, BALL_R, 2.0))
 	for k in 60:
 		curtain.step(1.0 / 60.0, origin + Vector3(0.0, BALL_R, 2.0), Vector3(0.0, 0.0, 20.0), cam.position)
