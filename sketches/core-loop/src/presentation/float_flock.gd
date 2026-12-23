@@ -69,7 +69,7 @@ const END_SOON_AHEAD_S := 3.2
 const END_DRAG := 90.0
 # On the way to the end they run this far ahead of the ball, turned back to it and waving: further off they are too small
 # to be told, and behind the camera nobody sees them.
-const BYE_AHEAD_M := 9.0
+const BYE_AHEAD_M := 3.0
 const BYE_REACH := 4.0
 const BYE_LEAPS := Vector2(4.2, 6.6)
 const END_MPS := 42.0
