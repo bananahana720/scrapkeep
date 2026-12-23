@@ -87,11 +87,13 @@ func _roll(way: String, speed: float, side: float) -> void:
 	while _yard.pack.is_empty():
 		await physics_frame
 	_game.run.set_max_hp(9999.0)
-	# Everybody rests a moment after arriving.
-	for i in roundi(1.6 * Engine.physics_ticks_per_second):
-		await physics_frame
+	# Everybody rests a moment after arriving. The ball waits out of reach until then: a stage starts it rolling.
 	var mid: Vector2 = YardMap.MIDDLE
-	player.reset_to(_game.ctx.terrain.drop_point(mid.x + side, mid.y - RUN_UP, 1.0), Vector3.BACK * speed)
+	player.reset_to(_game.ctx.terrain.drop_point(mid.x + side, mid.y - RUN_UP, 1.0))
+	for i in roundi(1.6 * Engine.physics_ticks_per_second):
+		player.set_velocity_now(Vector3(0.0, player.state.velocity.y, 0.0))
+		await physics_frame
+	player.set_velocity_now(Vector3.BACK * speed)
 	_hurt = 0.0
 	_caught = 0
 	_by.clear()

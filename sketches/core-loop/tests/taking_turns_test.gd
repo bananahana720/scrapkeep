@@ -88,8 +88,10 @@ func _again(retries: int) -> Array:
 	while _yard.pack.is_empty():
 		await physics_frame
 	_game.run.set_max_hp(9999.0)
-	# Everybody rests a moment after arriving.
+	# Everybody rests a moment after arriving. The ball waits out of reach until then: a stage starts it rolling.
+	_game.player.reset_to(_game.ctx.terrain.drop_point(YardMap.MIDDLE.x, YardMap.MIDDLE.y - RUN_UP, 1.0))
 	for i in roundi(1.6 * Engine.physics_ticks_per_second):
+		_game.player.set_velocity_now(Vector3(0.0, _game.player.state.velocity.y, 0.0))
 		await physics_frame
 	PackMind.begin_stage(7, 1, retries)
 	SideStep.begin_stage(7, 1, retries)
