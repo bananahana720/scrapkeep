@@ -21,18 +21,21 @@ const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 # at the screen on every frame:
 #   - at most one card is up besides the job line;
 #   - no card is cut off by the screen's edge, and no line of one is clipped by its own plate;
-#   - no card covers the job line, the radio chip, another card or the ball;
+#   - no card covers the job line, the radio chip, another card, the ball, the health gauge, the tools
+#     or the count of cogs, which shows in every moment;
 #   - the game is never stopped without a choice open;
 #   - a box without words is never drawn.
 #
 # PLANT --plant-two-cards -> [one card at a time]
 # PLANT --plant-cut-off -> [nothing is cut off]
 # PLANT --plant-on-ball -> [nothing covers the ball or other words]
+# PLANT --plant-on-count -> [nothing covers the ball or other words]
 # PLANT --plant-stop -> [no stop without a choice]
 # PLANT --plant-empty-box -> [a box without words is never drawn]
 
 const WATCH_S := 8.0
 const SEEN_ALPHA := 0.05
+const GAUGES := ["health", "count", "tools", "friend"]
 
 
 class Faller extends Node:
@@ -193,6 +196,11 @@ func _standing_words() -> Array:
 	var chip = hud.card_nodes()["radio chip"]
 	if chip != null and not chip.swollen() and _alpha(chip) > SEEN_ALPHA:
 		out.append({"name": "radio chip", "rect": _screen_rect(chip)})
+	for name in GAUGES:
+		var gauge: Control = hud.card_nodes()[name]
+		if _alpha(gauge) > SEEN_ALPHA:
+			_seen[name] = true
+			out.append({"name": name, "rect": _screen_rect(gauge)})
 	return out
 
 
@@ -220,6 +228,8 @@ func _plant() -> void:
 	if T.plant_active("--plant-on-ball") and hud.toast_on_screen() != "":
 		var ball := _ball_rect()
 		column.position += ball.get_center() - _screen_rect(plate).get_center()
+	if T.plant_active("--plant-on-count") and hud.toast_on_screen() != "":
+		column.position += _screen_rect(hud.card_nodes()["count"]).get_center() - _screen_rect(plate).get_center()
 
 
 func _look(moment: String) -> void:
@@ -591,6 +601,8 @@ func _watch(moment: String, seconds := WATCH_S) -> void:
 		await _last.ran
 		left -= maxf(_game.get_process_delta_time(), 1.0 / 240.0)
 		frame += 1
+		if frame % 60 == 1:
+			_game.run.add_cogs(1)
 		if T.plant_active("--plant-stop") and frame == 20:
 			paused = true
 		_look(moment)
@@ -719,7 +731,7 @@ func _run() -> void:
 	await _check_job_line_waits()
 	await _check_introductions()
 
-	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "forge panel", "trophy words"]:
+	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "forge panel", "trophy words", "health", "count", "tools"]:
 		_t.check("the moments raised a %s" % name, _seen.has(name), "seen %s" % [_seen.keys()])
 	_t.check("one card at a time", _faults["two"] == "", _faults["two"])
 	_t.check("nothing is cut off", _faults["cut"] == "", _faults["cut"])

@@ -963,7 +963,8 @@ func _drop_tune_cards() -> void:
 # The boxes a card of the HUD's is drawn in, by name, whether or not it is up this frame.
 func card_nodes() -> Dictionary:
 	return {"message": _toast_plate, "unlock note": _ach_panel, "note pill": _lore_panel, "radio chip": _corner_chip,
-		"job line": _heading, "key prompts": key_glyphs}
+		"job line": _heading, "key prompts": key_glyphs,
+		"health": _health, "count": _cogs, "tools": ability_bar, "friend": _companion}
 
 
 func corner_rects() -> Array[Dictionary]:
