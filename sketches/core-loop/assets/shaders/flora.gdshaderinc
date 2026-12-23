@@ -2,6 +2,7 @@
 // dithered hand-over between steps of detail. Vertex data comes from
 // tools/blender/plants/models.py.
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/wall_carries.gdshaderinc"
 
 uniform vec4 ball = vec4(0.0);		// centre, radius; 0 radius = no ball
 uniform vec2 near_fade = vec2(-2.0, -1.0);	// this step appears across these metres
@@ -16,7 +17,7 @@ void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	float far = distance(origin.xz, MAIN_CAM_INV_VIEW_MATRIX[3].xz);
 	fade = vec2(smoothstep(near_fade.x, near_fade.y, far), smoothstep(far_fade.x, far_fade.y, far));
-	if (fade.x <= 0.0 || fade.y >= 1.0) {
+	if (fade.x <= 0.0 || fade.y >= 1.0 || wall_carries(origin)) {
 		VERTEX = vec3(0.0);
 	} else {
 		vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
