@@ -16,6 +16,10 @@ const FOOT_M := 0.05 # a brick whose top is lower than this lies in the ground a
 
 static var _boxes := {}
 
+
+static func reset_for_tests() -> void:
+	_boxes.clear()
+
 var _pieces: Array[Dictionary] = []
 var _age := 0.0
 
