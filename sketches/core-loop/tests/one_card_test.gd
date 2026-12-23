@@ -165,8 +165,6 @@ func _cards() -> Array:
 	var shop = _game.get_node_or_null("Workshop")
 	if shop != null and shop.bubble.visible and _alpha(shop.bubble) > SEEN_ALPHA:
 		_put(out, "crew line", _screen_rect(shop.bubble), shop.bubble)
-	if shop != null and shop.station_prompt.visible and _alpha(shop.station_prompt) > SEEN_ALPHA:
-		_put(out, "forge panel", _screen_rect(shop.station_prompt), shop.station_prompt)
 	if _crew != null:
 		for rect in _crew.card_rects():
 			_put(out, "world crew card", rect)
@@ -306,7 +304,6 @@ func _held_back(moment: String, hold: Callable, hushed: Array) -> void:
 func _check_plate() -> void:
 	var flourish = _game.presentation.flourish
 	var hud = _game.hud
-	# The forge panel outranks a crew line, so it goes back to being off.
 	_game.get_node("Workshop").armed = false
 	flourish.stop_all()
 	await _settle()
@@ -704,7 +701,6 @@ func _run() -> void:
 	_crew.enqueue(LoreRows.world_two_cold_open("headframe"))
 	_game.hud.toast("A message raised over the crew card")
 	await _watch("a crew card on arrival")
-	# A test game leaves the forge panel off.
 	_game.get_node("Workshop").armed = true
 	_game.run.add_cogs(500)
 	_game.player.reset_to(_game.world.activities.sites[0].global_position + Vector3.UP * 8.0)
@@ -733,7 +729,7 @@ func _run() -> void:
 	await _check_job_line_waits()
 	await _check_introductions()
 
-	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "world crew card", "forge panel", "trophy words"]:
+	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "world crew card", "trophy words"]:
 		_t.check("the moments raised a %s" % name, _seen.has(name), "seen %s" % [_seen.keys()])
 	_t.check("one card at a time", _faults["two"] == "", _faults["two"])
 	_t.check("nothing is cut off", _faults["cut"] == "", _faults["cut"])

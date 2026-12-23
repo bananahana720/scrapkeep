@@ -8,6 +8,7 @@ const Interactables := preload("res://src/world/interactables.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Counterweight := preload("res://src/world/counterweight_rescue.gd")
+const HungMachine := preload("res://src/world/hung_machine.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -99,7 +100,7 @@ class Cage extends "res://src/world/device.gd":
 		guest = owner_site.guest_in(quest) if owner_site != null else ""
 		_quiet = String(spec.get("quiet_until", "")) != ""
 		if _quiet:
-			_asleep = true
+			_asleep = not HungMachine.beaten(ctx, String(spec["quiet_until"]))
 			ctx.events.hung_machine_ended.connect(_on_hung_machine_ended)
 		var ring_node: Node = null if _quiet else _build_ring()
 		var kit := RescueSite.parts()
@@ -203,6 +204,9 @@ class Cage extends "res://src/world/device.gd":
 				child.mesh = dash_mesh
 				child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		return ring_node
+
+	func asleep() -> bool:
+		return _asleep
 
 	func _on_hung_machine_ended(holder_id: String, _how: String, _at: Vector3) -> void:
 		if holder_id == String(spec["quiet_until"]):

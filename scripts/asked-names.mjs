@@ -99,7 +99,31 @@ function filesNaming(root, sketch, names) {
   return [...new Set([...(found ?? "").split("\n").filter(Boolean), ...unstaged])];
 }
 
-export function stillAsked(root, { sketch = DEFAULT_SKETCH, old = "HEAD" } = {}) {
+// quirk: where the other parent of a merge lacks the name too, only a script that differs from that parent can
+// quirk: still be the merge's own break. A merge of a long round differs in thousands of files from one parent.
+function stillOpen(root, sketch, other, taken) {
+  const differing = gitLines(
+    ["diff", "--cached", "--no-renames", "--name-only", other, "--", `${sketch}/*.gd`],
+    { cwd: root },
+  );
+  const theirs = blobs(root, [...new Set(taken.map(({ file }) => `${other}:${file}`))]);
+  const kept = new Map([...theirs].map(([spec, text]) => [spec, members(text)]));
+  const words = new Set(
+    [
+      ...blobs(
+        root,
+        differing.map((file) => `:${file}`),
+      ).values(),
+    ].flatMap((text) => text.match(/\w+/g) ?? []),
+  );
+  return taken
+    .map((row) =>
+      kept.get(`${other}:${row.file}`)?.has(row.name) ? row : { ...row, only: differing },
+    )
+    .filter(({ name, only }) => !only || words.has(name));
+}
+
+export function stillAsked(root, { sketch = DEFAULT_SKETCH, old = "HEAD", other = null } = {}) {
   const changed = gitLines(
     [
       ...["diff", "--cached", "--no-renames", "--name-only", "--diff-filter=MD", old],
@@ -111,7 +135,7 @@ export function stillAsked(root, { sketch = DEFAULT_SKETCH, old = "HEAD" } = {})
     root,
     changed.flatMap((file) => [`${old}:${file}`, `:${file}`]),
   );
-  const taken = changed.flatMap((file) => {
+  let taken = changed.flatMap((file) => {
     const before = both.get(`${old}:${file}`) ?? "";
     const after = both.get(`:${file}`) ?? "";
     const kept = members(after);
@@ -119,6 +143,7 @@ export function stillAsked(root, { sketch = DEFAULT_SKETCH, old = "HEAD" } = {})
       .filter((name) => !kept.has(name))
       .map((name) => ({ name, file, after, klass: className(before) }));
   });
+  if (other) taken = stillOpen(root, sketch, other, taken);
   if (!taken.length) return [];
 
   const named = filesNaming(root, sketch, [...new Set(taken.map(({ name }) => name))]);
@@ -141,11 +166,16 @@ export function stillAsked(root, { sketch = DEFAULT_SKETCH, old = "HEAD" } = {})
     ref.startsWith("res://")
       ? `${sketch}/${ref.slice(6)}`
       : path.posix.join(path.posix.dirname(from), ref);
+  const parents = new Map();
+  const textOf = (file) => {
+    if (!parents.has(file)) parents.set(file, blobs(root, [`:${file}`]).get(`:${file}`) ?? "");
+    return parents.get(file);
+  };
   const inherited = (file, text, name, seen = new Set()) => {
     const found = /^(?:class_name\s+\w+\s+)?extends\s+(?:["']([^"']+)["']|(\w+))/m.exec(text);
     const parent = found?.[1] ? resolve(found[1], file) : found?.[2] && classFile(found[2]);
     if (!parent || seen.has(parent)) return false;
-    const above = blobs(root, [`:${parent}`]).get(`:${parent}`) ?? "";
+    const above = textOf(parent);
     return members(above).has(name) || inherited(parent, above, name, seen.add(parent));
   };
   const aliases = (file, target) =>
@@ -153,21 +183,31 @@ export function stillAsked(root, { sketch = DEFAULT_SKETCH, old = "HEAD" } = {})
       .filter(([, , ref]) => resolve(ref, file) === target)
       .map((match) => match[1]);
 
+  const inGame = new Set(
+    [...declaring]
+      .filter(([file]) => !file.startsWith(`${sketch}/${TESTS}`))
+      .flatMap(([, set]) => [...set]),
+  );
   const found = [];
-  for (const { name, file, after, klass } of taken) {
+  for (const { name, file, after, klass, only } of taken) {
     if (inherited(file, after, name)) continue;
-    const elsewhere = [...declaring].some(
-      ([other, set]) => !other.startsWith(`${sketch}/${TESTS}`) && set.has(name),
-    );
+    const elsewhere = inGame.has(name);
     const moved = Boolean(klass) && (classFile(klass) ?? file) !== file;
     const ask = new RegExp(`\\.${name}\\b|\\b(?:call|call_deferred)\\(\\s*&?["']${name}["']`);
-    for (const [asker, text] of texts) {
+    // quirk: a test's names reach only a script that loads that test, so the same word anywhere else is a different thing.
+    const fromTest = file.startsWith(`${sketch}/${TESTS}`);
+    const loadedBy = fromTest ? path.posix.basename(file) : name;
+    for (const asker of only ?? texts.keys()) {
+      const text = texts.get(asker);
+      // quirk: the plain searches come first; a removal of many names asks this hundreds of thousands of times.
+      if (!text?.includes(loadedBy) || !text.includes(name)) continue;
       if (asker === file || declaring.get(asker).has(name) || !ask.test(text)) continue;
       const receivers = [...aliases(asker, file), ...(klass && !moved ? [klass] : [])];
       text.split("\n").forEach((line, index) => {
         if (!ask.test(line)) return;
         const code = bare(line);
-        const loose = !elsewhere && (ask.test(code) || /\bcall(?:_deferred)?\(/.test(code));
+        const loose =
+          !fromTest && !elsewhere && (ask.test(code) || /\bcall(?:_deferred)?\(/.test(code));
         // quirk: a name the game still declares somewhere is only surely lost when asked of this script.
         const direct = receivers.some((who) => new RegExp(`\\b${who}\\.${name}\\b`).test(code));
         if (direct || loose) found.push({ name, from: file, file: asker, line: index + 1 });
@@ -175,6 +215,41 @@ export function stillAsked(root, { sketch = DEFAULT_SKETCH, old = "HEAD" } = {})
     }
   }
   return found;
+}
+
+// quirk: a merge only answers for what neither parent already had: an asking line that one side holds without the name
+// quirk: came in with that side. A removal on one side and a new use on the other is the merge's own break.
+export function askedByMerge(
+  root,
+  { sketch = DEFAULT_SKETCH, ours = "HEAD", theirs = "MERGE_HEAD" } = {},
+) {
+  const parents = [ours, theirs];
+  const hits = [
+    ...new Map(
+      parents
+        .flatMap((old, at) => stillAsked(root, { sketch, old, other: parents[1 - at] }))
+        .map((hit) => [`${hit.name} ${hit.from} ${hit.file} ${hit.line}`, hit]),
+    ).values(),
+  ];
+  const texts = blobs(root, [
+    ...new Set(
+      hits.flatMap(({ from, file }) => [
+        `:${file}`,
+        ...parents.flatMap((parent) => [`${parent}:${from}`, `${parent}:${file}`]),
+      ]),
+    ),
+  ]);
+  return hits.filter(({ name, from, file, line }) => {
+    const asking = texts.get(`:${file}`).split("\n")[line - 1].trim();
+    return !parents.some(
+      (parent) =>
+        texts
+          .get(`${parent}:${file}`)
+          ?.split("\n")
+          .some((other) => other.trim() === asking) &&
+        !members(texts.get(`${parent}:${from}`) ?? "").has(name),
+    );
+  });
 }
 
 export function renderAsked(found) {
@@ -192,7 +267,7 @@ export function renderAsked(found) {
 if (isMain(import.meta.url)) {
   const root = gitOptional(["rev-parse", "--show-toplevel"], { cwd: process.cwd() });
   const merging = gitOptional(["rev-parse", "-q", "--verify", "MERGE_HEAD"], { cwd: root });
-  const found = stillAsked(path.resolve(root));
+  const found = (merging ? askedByMerge : stillAsked)(path.resolve(root));
   if (found.length) {
     console.error(renderAsked(found));
     // quirk: a merge brings in other people's breaks, so it is told and not stopped.

@@ -440,7 +440,7 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_islands.note.lookout", "kind": "field_note", "zone": "3-1", "fragment": "dam_era_lookout_log",
-		"text": "Fire lookout log: isle's waterfall seen from the tower. Mist never reaches the net. Net is wet anyway.",
+		"text": "Lookout log: isle's waterfall. Mist never reaches the net. Net is wet anyway.",
 	},
 	{
 		"id": "lore.park_islands.note.balloon", "kind": "field_note", "zone": "3-1", "fragment": "fleet_cage_manifest",

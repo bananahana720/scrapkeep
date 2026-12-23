@@ -227,6 +227,8 @@ func _live(player) -> void:
 	# The first time a player meets the cold open it draws no ticket (first_minute_test). These checks
 	# are about the ticket, so that time is behind them.
 	_game.ctx.profile.mark_seen(Rows.SEEN_PREFIX + "cold_open" + FlourishPlayer.NO_TICKET)
+	# Without stops on the way the goal is the Warden itself, which _caption_arrow puts where it needs it.
+	_game.ctx.terrain.map_for(1).goal_stops = []
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	# A run opens with the ball falling in, and nothing new comes up in flight: these checks are about
