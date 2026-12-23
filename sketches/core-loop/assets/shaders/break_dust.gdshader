@@ -11,7 +11,6 @@ instance uniform float seed = 0.0;
 instance uniform float alpha_scale = 0.85;
 
 varying vec3 puff_view;
-varying vec3 puff_center_view;
 
 float _hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -39,7 +38,6 @@ void vertex() {
 		MODEL_MATRIX[3]
 	);
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
-	puff_center_view = (VIEW_MATRIX * MODEL_MATRIX[3]).xyz;
 	puff_view = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -64,7 +62,7 @@ void fragment() {
 	// Fast puff-in, long rolling fade-out.
 	float env = smoothstep(0.0, 0.09, t) * pow(1.0 - clamp(t, 0.0, 1.0), 1.45);
 	// Respect clear view around the ball and pilot.
-	float clear_k = horde_coverage(puff_view, puff_center_view);
+	float clear_k = horde_coverage(puff_view, horde_ball_view);
 	// Also gently fade puffs that sit directly between camera and ball.
 	float front_fade = smoothstep(1.2, 3.0, -puff_view.z);
 	ALPHA = clamp(body * env * alpha_scale * clear_k * front_fade, 0.0, 0.88);
