@@ -6304,17 +6304,6 @@
    }
   },
   {
-   "id": "dig_timber_rock_strut",
-   "path": "res://assets/models/dig_mechanical/timber_rock_strut.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "src/presentation/dig_scenery.gd",
-   "provenance": {
-    "recipe": "tools/blender/dig_w2_kit.py",
-    "source": "authored Moab unstable timber-framed rock support strut per g14 (W48-MAPS)"
-   }
-  },
-  {
    "id": "dig_basalt_column_rib",
    "path": "res://assets/models/dig_stone/basalt_column_rib.glb",
    "class": "landform",
@@ -62979,7 +62968,6 @@
   "dig_copper_vein_face",
   "dig_lamp_stilt",
   "dig_moab_arch",
-  "dig_timber_rock_strut",
   "dispatcher_clips",
   "domino_num_1",
   "domino_num_2",
