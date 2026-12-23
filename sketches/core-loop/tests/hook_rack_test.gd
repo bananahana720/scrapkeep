@@ -281,6 +281,8 @@ func _judge_tags() -> void:
 	_report("a harpoon coil and an arc coil are one shape from the road", _racks.alike("grapple_coil", "arc_coil") and not _racks.alike("grapple_coil", "ram_plow"), "")
 	run.hp = run.max_hp
 	var cells := 0
+	var twice: Array = []
+	var bare := 0
 	for seed_step in 60:
 		_game.run.run_seed += 1
 		_game.run.run_seed_override = _game.run.run_seed
@@ -295,6 +297,12 @@ func _judge_tags() -> void:
 		stocks[pieces] = true
 		if looks.size() < pieces.size():
 			twins.append(pieces)
+		var second: Array = _racks.hang_shop(_game.ctx.terrain.drop_point(AT.x + 60.0, AT.y, 0.0), Vector3(0.0, 0.0, 1.0), 1 + seed_step % 6).hooks
+		var others := second.map(func(hook) -> String: return hook.row["id"])
+		if others.slice(0, 2).any(func(id: String) -> bool: return id in pieces):
+			twice.append([pieces, others])
+		bare += int(others.has(""))
+	_report("a second rack in the park sells other parts, and its third hook is not empty either", twice.is_empty() and bare == 0, "%d of 60 share a part, %d bare: %s" % [twice.size(), bare, str(twice.slice(0, 2))])
 	_report("two parts of one shape never hang side by side", stocks.size() > 30 and cells == 60 and twins.is_empty(), "%d racks, %d different, %d with a cell, alike: %s" % [pairs, stocks.size(), cells, str(twins)])
 	_game.run.run_seed_override = null
 	_report("nothing worse hangs for a full place", not hung.is_empty() and hung.all(func(row: Array) -> bool: return row[1]), "%d swaps in 60 racks: %s" % [hung.size(), str(hung.slice(0, 4))])
