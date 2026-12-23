@@ -1,0 +1,103 @@
+extends SceneTree
+
+# A rolling ball is never stopped by a light machine. One that survives the ram is thrown out of
+# the way, to the side and ahead, and lies for a moment; the ball keeps four fifths of its speed
+# or more. A heavy machine stays hard.
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const LevelGround := preload("res://tests/support/level_ground.gd")
+const T := preload("res://tests/support/t.gd")
+
+const KEPT := 0.8
+# Far enough off the ball's line that the ball has rolled clear.
+const ASIDE_M := 1.5
+const RUN_UP_M := 6.0
+
+var _t := T.new("ram_survivor_test")
+var _game
+var _spot := Vector3.ZERO
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	await _boot()
+	for speed in [8.5, 11.0, 15.0, 20.0]:
+		await _case("chaser", speed, true)
+	await _case("lobber", 11.0, true)
+	await _case("plated_brute", 11.0, false)
+	quit(_t.verdict())
+
+
+func _boot() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "slice"
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	_game.ctx.calm = true
+	_game.ctx.rng.seed = 11
+	_game.player.source = Intent.Scripted.new()
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	_game.run.set_max_hp(99999.0)
+	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
+	for i in 3:
+		await physics_frame
+	_spot = LevelGround.near_spawn(_game.ctx.terrain)
+
+
+# The machine stands without thinking, with more health than any ram takes, and the ball rolls
+# into it a little off its middle.
+func _case(kind: String, speed: float, gives_way: bool) -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	var player = _game.player
+	player.reset_to(_spot)
+	for i in 90:
+		await physics_frame
+	var at: Vector3 = player.shown_position()
+	var enemy = _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(at.x, at.z + 8.0, 3.5))
+	enemy.live = func(): return false
+	enemy.hp = 100000.0
+	for i in 90:
+		player.reset_to(at)
+		await physics_frame
+	var toward: Vector3 = enemy.global_position - at
+	var line := Vector3(toward.x, 0.0, toward.z).normalized()
+	var side := line.cross(Vector3.UP)
+	var from: Vector3 = enemy.global_position - line * RUN_UP_M + side * 0.3
+	from.y = _game.ctx.terrain.drop_point(from.x, from.z, 1.05).y
+	player.reset_to(from, line * speed)
+	var rams: Array[float] = []
+	var note := func(_body, how: String, force: float):
+		if how == "ram":
+			rams.append(force)
+	player.struck.connect(note)
+	var began: Vector3 = enemy.global_position
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+		if not rams.is_empty():
+			break
+	var name := "%s at %.1f m/s" % [kind, speed]
+	_t.check("%s: one ram" % name, rams.size() == 1, "rams %s" % [rams])
+	var down := false
+	for i in Engine.physics_ticks_per_second / 2:
+		down = down or enemy.is_knocked_down()
+		await physics_frame
+	player.struck.disconnect(note)
+	var kept: float = player.planar_velocity().dot(line) / speed
+	var moved: Vector3 = enemy.global_position - began
+	var aside := absf(moved.dot(side))
+	if gives_way:
+		_t.check("%s: the ball keeps four fifths of its speed" % name, kept >= KEPT, "kept %.2f half a second on" % kept)
+		_t.check("%s: the machine is thrown out of the way" % name, down and aside >= ASIDE_M,
+			"down %s, %.1f m aside, %.1f m ahead" % [down, aside, moved.dot(line)])
+	else:
+		_t.check("%s: a heavy machine stays hard" % name, kept < KEPT and aside < ASIDE_M,
+			"kept %.2f, %.1f m aside" % [kept, aside])
+	enemy.free()

@@ -861,6 +861,14 @@ func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
 	react("stagger", push, false, true)
 
 
+## Rammed and still standing: thrown `way` across the ground, where it lies for `seconds`.
+func give_way(way: Vector3, speed: float, seconds: float) -> void:
+	if _dead:
+		return
+	knockdown(seconds, Vector3.UP, 0.0)
+	_knock = Vector3(way.x * speed, maxf(_knock.y, speed * 0.25), way.z * speed)
+
+
 func is_knocked_down() -> bool:
 	return _knockdown_left > 0.0
 
