@@ -13,6 +13,7 @@ const MOVING := ["entry_position", "entry_velocity", "camera_yaw", "run_time", "
 
 var tree: SceneTree
 var path := ""
+var table: String = Game.LAUNCH_TABLE
 var game
 
 
@@ -29,7 +30,7 @@ func boot():
 	game = Game.new()
 	game.test_mode = true
 	game.run_store_path = path
-	game.table = Game.LAUNCH_TABLE
+	game.table = table
 	tree.root.add_child(game)
 	game.player.source = Intent.Scripted.new()
 	return game
