@@ -495,7 +495,9 @@ func _spawn_cage(spec: Dictionary) -> void:
 		rig.setup(ctx, self, spec)
 		cages.append(rig)
 		return
-	_seat(spec)
+	if not _seat(spec):
+		ctx.run.bring_home(String(spec["quest"]))
+		return
 	var cage := Cage.new()
 	cage.owner_site = self
 	add_child(cage)
@@ -597,14 +599,20 @@ func thanking() -> bool:
 	return _thanks_left > 0.0
 
 
-func _seat(spec: Dictionary) -> void:
+# Who sits in this cage for the run. False where nobody does: its pilot was let out of it in an earlier run, and the
+# park has no neighbour for it. Then no cage stands there.
+func _seat(spec: Dictionary) -> bool:
 	var quest := String(spec.get("quest", ""))
 	var def := ClassDef.by_id(String(spec.get("pilot", PILOT_QUESTS.get(quest, ""))))
 	if _sat.has(quest) or def == null or ctx.run == null:
-		return
+		return true
 	var free: bool = ctx.run.class_id() == def.id or (ctx.root != null and ctx.root.has_method("pilot_unlocked") and ctx.root.pilot_unlocked(def))
 	var map = ctx.terrain.map()
-	_sat[quest] = guests.call(String(map.park.get("map", ""))) if free and "park" in map and map.park is Dictionary else {}
+	var guest: Dictionary = guests.call(String(map.park.get("map", ""))) if free and "park" in map and map.park is Dictionary else {}
+	if free and guest.is_empty() and ctx.profile != null and ctx.profile.earned(ClassDef.unlock_row("rescue:" + quest)):
+		return false
+	_sat[quest] = guest
+	return true
 
 
 # A new run has rescued nobody yet.

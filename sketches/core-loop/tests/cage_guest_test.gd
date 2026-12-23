@@ -2,12 +2,15 @@ extends SceneTree
 
 # Nobody is in two places at once (rescue_site.gd): a caged pilot sits in the cage until they have been freed once or
 # are driving. After that one of the park's own neighbours sits there. Opening the cage pays the same either way.
+# A park that has no neighbour for it stands no cage once it has been opened, and its pilot counts as home.
 # The Pit's cage hangs on its counterweight and is tested there.
 
 const ClassDef := preload("res://src/core/class_def.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
 const Game := preload("res://src/game.gd")
+const Ending := preload("res://src/ui/ending_sequence.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
 const CAGES := [
@@ -45,6 +48,9 @@ func _run() -> void:
 	_game.world.rescue.guests = func(map: String) -> Dictionary: return GUESTS.get(map, {})
 	for row: Dictionary in CAGES:
 		await _one(row)
+	_game.world.rescue.guests = func(_map: String) -> Dictionary: return {}
+	for row: Dictionary in CAGES:
+		await _without_a_neighbour(row)
 	_game.free()
 	quit(_t.verdict())
 
@@ -61,6 +67,13 @@ func _one(row: Dictionary) -> void:
 	_expect_guest(quest, "driving")
 
 	_game.ctx.profile.unlock_pilot(def.id)
+	var neighbours: Callable = rescue.guests
+	rescue.guests = func(_map: String) -> Dictionary: return {}
+	await _enter(row["stage"], ClassDef.by_id("pylon_engineer"))
+	_t.check("%s, free by another way, no neighbour: the cage still stands to be opened" % quest, rescue.cage(quest) != null)
+	_t.check("%s: and its pilot is not home before that" % quest, not Ending.home_pilots(_game).has(def.id), str(Ending.home_pilots(_game)))
+	rescue.guests = neighbours
+
 	await _enter(row["stage"], ClassDef.by_id("pylon_engineer"))
 	_expect_guest(quest, "freed earlier")
 
@@ -85,6 +98,16 @@ func _one(row: Dictionary) -> void:
 	_t.check("%s: and the right one says thank you once, seen by the ball" % quest, _moments == [["cage_thanks", {"by": row["who"]}]], str(_moments))
 
 
+# Its pilot was let out of it in an earlier run (_one saw to that), and the park has nobody else to sit there.
+func _without_a_neighbour(row: Dictionary) -> void:
+	var quest: String = row["quest"]
+	var opened := ClassDef.unlock_row("rescue:" + quest)
+	_t.check("%s: _one opened this cage" % quest, _game.ctx.profile.earned(opened), opened)
+	await _enter(row["stage"], ClassDef.by_id("pylon_engineer"))
+	_t.check("%s, opened in an earlier run, no neighbour: no cage and no call to it" % quest, _game.world.rescue.cage(quest) == null and _game.world.rescue.waiting().is_empty())
+	_t.check("%s: and its pilot is home for the supper" % quest, Ending.home_pilots(_game).has(row["pilot"]), str(Ending.home_pilots(_game)))
+
+
 # How many places beside the way call the player.
 func _calls() -> int:
 	return _game.hud.edge_markers.targets().filter(func(target: Dictionary) -> bool: return target.has("activity") or target.has("job_step") or target["kind"] == "rescue_completed").size()
@@ -104,6 +127,7 @@ func _expect_guest(quest: String, why: String) -> void:
 # A new run with this pilot, on this stage.
 func _enter(stage: int, def) -> void:
 	_game.ctx.run.class_def = def
+	_game.ctx.run.extra[RunState.FREED_KEY] = []
 	_game.events.run_started.emit(def.id)
 	_game.flow.enter_stage(stage, Vector3.ZERO, false)
 	for i in 30:
