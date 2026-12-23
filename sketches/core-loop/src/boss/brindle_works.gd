@@ -35,6 +35,9 @@ const LOOSE_REACH := 7.25
 const LOOSE_SCALE := 1.2
 const VENT_NEAR := 9.5
 const SMASH_HOP := 4.0
+# The machine itself reminds an idle player at 20 s. Only when that did not help is the player stuck.
+# The clock stands still while a mark warns, and the later phases warn far more often, so their waits are shorter.
+const STUCK_S := [30.0, 30.0, 15.0, 15.0, 30.0]
 const QUOTAS := [0, 4, 4, 4]
 const WALL_NEAR := 5.0
 const LAMP_BOW := Vector3(0.0, 5.1, -6.2)
@@ -72,6 +75,8 @@ var hits := 0
 var reminders := 0
 var _burst: Callable
 var _idle := 0.0
+var _since_gain := 0.0
+var _patience := INF
 var _audio
 var _mouth: Node3D
 var _river
@@ -159,6 +164,8 @@ func enter(phase: int) -> void:
 		_river.stoke(phase == 3)
 	if phase == 3 and _lighting != null:
 		_lighting.fit_crash_plates(QUOTAS[phase])
+	_since_gain = 0.0
+	_patience = STUCK_S[phase]
 	if _mouth != null:
 		_mouth.basis = Basis(Vector3.RIGHT, -PI * 0.5)
 	if phase <= 2:
@@ -176,6 +183,7 @@ func score(phase: int, at: Vector3, part := "cockpit") -> void:
 	if hits >= QUOTAS[phase]:
 		return
 	hits += 1
+	_since_gain = 0.0
 	if phase in [1, 3] and _lighting != null:
 		_lighting.fracture(hits)
 	if phase == 3:
@@ -356,6 +364,15 @@ static func impatience(elapsed: float) -> float:
 # extra distance when painting the lane, never once the hull is moving.
 static func run_on(elapsed: float) -> float:
 	return Rules.CHARGE_OVERSHOOT + Rules.CHARGE_SPEED * 0.5 * impatience(elapsed)
+
+
+# No load in the furnace, no valve, no crash and no hit on the scooter for a long while.
+func stuck() -> bool:
+	return _since_gain >= _patience
+
+
+func no_gain(dt: float) -> void:
+	_since_gain += dt
 
 
 func nudge(dt: float, target: Node3D, elapsed := 0.0) -> void:

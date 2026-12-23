@@ -145,6 +145,8 @@ var _exposed_core_mat: StandardMaterial3D
 var _shutter_deg := 8.0
 var _cadence_scale := 1.0
 const IGNITION_LIFE := 1.45
+const RADIATOR_SECONDS := 0.54
+const TURN_CLIPS := ["idle_roll", "enter_furnace", "enter_scuttle"]
 
 var _ignition_root: Node3D
 var _ignition_col: MeshInstance3D
@@ -154,6 +156,9 @@ var _ignition_ring_mat: ShaderMaterial
 var _ignition_sparks: MeshInstance3D
 var _ignition_sparks_mat: ShaderMaterial
 var _ignition_t := -1.0
+# What is left of his change into the next phase: the clip, in its own seconds, and the fire or the chimneys.
+var _turn_clip := 0.0
+var _turn_fire := 0.0
 var _cutaway_warmed := false
 var _geometry_step := 0
 
@@ -1012,8 +1017,27 @@ func cue_phase(phase: int) -> void:
 	elif _phase == 1:
 		_ignition_t = -1.0
 	_pressure.follow(null, false)
-	_cue(["idle_roll", "enter_furnace", "enter_scuttle"][_phase - 1], phase)
+	var clip: String = TURN_CLIPS[_phase - 1]
+	_turn_clip = _anim.get_animation(clip).length / BossModel.pace_for(clip) if _phase > 1 and _anim != null and _anim.has_animation(clip) else 0.0
+	_turn_fire = 0.0
+	if not _reduced_motion():
+		if _phase == 2 and prev == 1 and _ignition_root != null:
+			_turn_fire = IGNITION_LIFE
+		elif _phase == 3:
+			_turn_fire = _radiator_travel * RADIATOR_SECONDS
+	_cue(clip, phase)
 	_apply_phase_visuals(0.0)
+
+
+# On the fight's clock, so the change ends on the same tick at every frame rate.
+func step_turn(delta: float) -> void:
+	_turn_clip = maxf(_turn_clip - delta * _cadence_scale, 0.0)
+	_turn_fire = maxf(_turn_fire - delta, 0.0)
+
+
+# His body is still changing, or the fire of it still burns on him.
+func turning() -> bool:
+	return maxf(_turn_clip, _turn_fire) > 0.0
 
 
 func flash_warm_materials() -> Array:
@@ -1478,7 +1502,7 @@ func step_radiators(delta: float) -> void:
 		return
 	_stack_pitch = pitch
 	_radiator_lift = lift
-	_radiator_travel = target if _reduced_motion() else move_toward(_radiator_travel, target, delta / 0.54)
+	_radiator_travel = target if _reduced_motion() else move_toward(_radiator_travel, target, delta / RADIATOR_SECONDS)
 	var spread := smoothstep(0.0, 1.0, _radiator_travel)
 	if _drive != null:
 		_drive.stow(spread)
