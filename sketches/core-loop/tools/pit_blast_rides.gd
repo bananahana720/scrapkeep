@@ -19,6 +19,8 @@ const OUT_M := 12.0
 const WAIT_AT := Vector3(-290, -58.9, 108)
 ## Ahead of the ramp that leads up to the rail.
 const RAIL_FROM_Z := -90.0
+const RAIL_X := -262.5
+const BESIDE_X := -274.0
 # name, where on the block at the first shot (x across, z forward from the back edge), speed, holds forward
 const RIDES := [
 	["top crest", 0.0, 3.0, 0.0, true], ["top middle", 0.0, 28.0, 0.0, true], ["top middle, no input", 0.0, 28.0, 0.0, false],
@@ -79,6 +81,14 @@ func _run() -> void:
 		for speed: float in [14.0, 26.0]:
 			for steer: bool in [false, true]:
 				await _rail(speed, steer)
+		_row("")
+		_row("z       on the rail at 14              beside it at 14              on the rail at 26              beside it at 26")
+		var lines: Array = []
+		for speed: float in [14.0, 26.0]:
+			for x: float in [RAIL_X, BESIDE_X]:
+				lines.append(await _along(speed, x))
+		for k in 16:
+			_row("%4d    %s     %s     %s     %s" % [int(RAIL_FROM_Z) + k * 10, lines[0][k], lines[1][k], lines[2][k], lines[3][k]])
 		game.free()
 		quit()
 		return
@@ -192,7 +202,7 @@ func _stay(stay: Array, heft: float) -> void:
 		at.x, at.z, player.body().linear_velocity.length(), at.y - game.ctx.terrain.height(at.x, at.z)])
 
 
-# Down the conveyor rail to its end at z 60 and on: hands off the stick but forward, or steering at the crank.
+# Down the conveyor rail to its end at z 60 and on: forward only, or steering at the crank. Hands off once it is cranked.
 func _rail(speed: float, steer: bool) -> void:
 	if post_at.size() == 2:
 		game.ctx.terrain.map_for(STAGE).park.blast_rows[0].post = [post_at[0], post_at[1]]
@@ -203,7 +213,7 @@ func _rail(speed: float, steer: bool) -> void:
 	player.heft_of = func() -> float: return LIGHT
 	var crank := blasts.post_of(FACE)
 	var after := INF
-	player.reset_to(Vector3(-262.5, game.ctx.terrain.height(-262.5, RAIL_FROM_Z) + 1.05, RAIL_FROM_Z), Vector3(0, 0, speed))
+	player.reset_to(Vector3(RAIL_X, game.ctx.terrain.height(RAIL_X, RAIL_FROM_Z) + 1.05, RAIL_FROM_Z), Vector3(0, 0, speed))
 	game.camera.snap(Vector3(0, 0, 1))
 	var hz := float(Engine.physics_ticks_per_second)
 	var end_speed := -1.0
@@ -213,6 +223,7 @@ func _rail(speed: float, steer: bool) -> void:
 	var near_s := 0.0
 	var near_mps := 0.0
 	var left := 0.0
+	var cranked := false
 	for i in roundi(30.0 * hz):
 		var ball: Vector3 = player.shown_position()
 		var v: Vector3 = player.body().linear_velocity
@@ -232,6 +243,9 @@ func _rail(speed: float, steer: bool) -> void:
 				near_mps = v.length()
 			elif left < near_s + 2.0:
 				after = minf(after, v.length())
+		cranked = cranked or blasts.phase_of(FACE) != PitBlast.Phase.WHOLE
+		if cranked:
+			way = Vector3.ZERO
 		var basis: Basis = player.drive_basis
 		player.source.hold = {"move": Vector2(way.dot(basis.x), -way.dot(basis.z)).limit_length(1.0)}
 		await physics_frame
@@ -241,4 +255,32 @@ func _rail(speed: float, steer: bool) -> void:
 		if left > 6.0:
 			break
 	_row("%4.0f m/s          %-14s %8.1f %22.2f %22.1f %18.1f %11.1f     %-4s %14.1f" % [speed, "steers at it" if steer else "forward only", end_speed, up, near, near_s, near_mps,
-		"yes" if blasts.phase_of(FACE) != PitBlast.Phase.WHOLE else "no", after])
+		"yes" if cranked else "no", after])
+
+
+# The speed every ten metres north to south, forward held: on the rail, and beside it on the open bench.
+func _along(speed: float, x: float) -> Array[String]:
+	game.flow.enter_stage(STAGE, Vector3.ZERO, false)
+	for i in 30:
+		await physics_frame
+	player.heft_of = func() -> float: return LIGHT
+	player.reset_to(Vector3(x, game.ctx.terrain.height(x, RAIL_FROM_Z) + 1.05, RAIL_FROM_Z), Vector3(0, 0, speed))
+	game.camera.snap(Vector3(0, 0, 1))
+	var marks: Array[String] = []
+	var next := RAIL_FROM_Z
+	var air := 0
+	for i in roundi(20.0 * Engine.physics_ticks_per_second):
+		var ball: Vector3 = player.shown_position()
+		air += 0 if player.state.grounded else 1
+		if ball.z >= next:
+			marks.append("%5.1f m/s %4.1f up %2d air" % [player.body().linear_velocity.length(), ball.y - game.ctx.terrain.height(ball.x, ball.z), air])
+			air = 0
+			next += 10.0
+		if next > 60.0:
+			break
+		var basis: Basis = player.drive_basis
+		player.source.hold = {"move": Vector2(Vector3.BACK.dot(basis.x), -Vector3.BACK.dot(basis.z)).limit_length(1.0)}
+		await physics_frame
+	while marks.size() < 16:
+		marks.append("never got here")
+	return marks

@@ -30,7 +30,7 @@ const TIME_LIMIT_MS = 60 * 60 * 1000;
 export const PARTS = [
   { id: "crank", title: "Crank, siren and lamp rows, on a made-up slope", test: true, args: [] },
   { id: "rides", title: "Rides", args: [], rows: 26 },
-  { id: "rail", title: "Off the end of the rail to the crank", args: ["--rail"], rows: 4 },
+  { id: "rail", title: "Off the end of the rail to the crank", args: ["--rail"], rows: 21 },
   { id: "stay", title: "Whoever stays", args: ["--stay"], rows: 14 },
 ];
 
