@@ -58,6 +58,15 @@ func _run() -> void:
 		for kind in rows:
 			var fitting: Dictionary = rows[kind]
 			var unit = game.combat.spawn_enemy(kind, at)
+			# A kind with a machine body of its own wears no fitting over it. A burrower starts out of sight.
+			if unit.machine != null:
+				var skin: MeshInstance3D = unit.machine.skin
+				if plant:
+					skin.mesh = null
+				checks.check(kind + " stands in its machine body", skin.visible != (unit.get("hidden") == true) and skin.mesh != null and skin.mesh.get_aabb().has_volume()
+					and unit.find_child(fitting.get("style", "HatchScutes"), true, false) == null)
+				unit.free()
+				continue
 			var parts := unit.find_children(fitting.get("style", "HatchScutes"), "MultiMeshInstance3D", true, false) as Array
 			if plant and not parts.is_empty():
 				parts[0].multimesh.instance_count = 0
@@ -68,7 +77,11 @@ func _run() -> void:
 		_landing(hz)
 		for fitting in [Highdraft.FITTINGS.kite_drone, Dig.FITTINGS.lamp_swarm, Specials.FITTINGS.winch_drone]:
 			_flight(hz, fitting)
+	# The turning bit and the crew that rises out of the floor belong to the bodies behind the "machines off" switch.
+	MachineBody.enabled = false
 	await _bore()
+	await _burst()
+	MachineBody.enabled = true
 	await _bite()
 	await _burst()
 	await _split()
@@ -241,7 +254,8 @@ func _burst() -> void:
 			break
 	if plant:
 		body.position.y = 0.0
-	checks.check("burrower emerges from below", body.visible and body.position.y < -0.5)
+		body.visible = false
+	checks.check("burrower emerges from below", body.visible and (unit.machine != null or body.position.y < -0.5))
 	for tick in ceili(0.4 * Engine.physics_ticks_per_second):
 		await physics_frame
 	if plant:

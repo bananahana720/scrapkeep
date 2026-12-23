@@ -153,9 +153,6 @@
       "title": "Boss Phase 4 Spectacle, Warden Glow & Porcelain Identity, Cockpit Cleanup, Accretion & Jackpot VFX",
       "owned_files": [
         "sketches/core-loop/src/boss/waking.gd",
-        "sketches/core-loop/src/boss/waking_dress.gd",
-        "sketches/core-loop/src/boss/waking_mantle.gd",
-        "sketches/core-loop/src/boss/waking_mantle.gdshader",
         "sketches/core-loop/src/boss/mind_dress.gd",
         "sketches/core-loop/src/boss/mind_dial.gd",
         "sketches/core-loop/src/boss/mind_dial.gdshader",

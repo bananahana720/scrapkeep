@@ -48,6 +48,12 @@ var ground_many := Callable()
 var excluded := Callable()
 var color := Palette.HAZARD
 var fine_lines := false
+# A sweep that must read by shape alone: broad dark and lit bars over the ground it has yet to cross.
+var hatched := false
+# Where its warning sounds from. Not given, that is its centre.
+var heard_at := Vector3.INF
+# What the mark is painted on where that is not the ground it is measured from, such as raised bars.
+var drawn_on := Callable()
 # Its light fills from the outer edge inwards and grows brighter until it strikes (ground_light.gd).
 var gathers := false
 var warning_only := false
@@ -153,7 +159,7 @@ func _ready() -> void:
 		_open = _open_segments()
 	var d0 := descriptor()
 	_reach.lay(d0, ground_at)
-	_painter.hold(_reach, ground_at, _ground_many_cached if ground_many.is_valid() else Callable())
+	_painter.hold(_reach, shown_at(), _ground_many_cached if ground_many.is_valid() and not drawn_on.is_valid() else Callable())
 	_driven = Threat.can_drive(d0)
 	_painter.driven = _driven
 	_painter.centre = centre
@@ -162,6 +168,7 @@ func _ready() -> void:
 	_painter.area_class = "reach" if type == Threat.Type.PROJECTILE else "area"
 	add_child(_painter)
 	_light = GroundLight.new()
+	_light.share_floor(_reach)
 	add_child(_light)
 	_paint(true)
 	_cut_bound()
@@ -273,9 +280,9 @@ func finish() -> void:
 func invalidate_ground() -> void:
 	_ground_cache.clear()
 	_reach.forget()
-	_reach.lay(descriptor(), ground_at)
 	if _light != null:
 		_light.forget()
+	_reach.lay(descriptor(), ground_at)
 	if _painter != null:
 		_painter.invalidate_ground()
 	_built = false
@@ -284,6 +291,11 @@ func invalidate_ground() -> void:
 	_last_paint_progress = -1.0
 	_last_paint_front = -2.0
 	_last_paint_lane_front = -2.0
+
+
+# The height its picture lies on. Who is hit is always measured from the ground itself.
+func shown_at() -> Callable:
+	return drawn_on if drawn_on.is_valid() else ground_at
 
 
 func ground_at(point: Vector3) -> float:
@@ -357,7 +369,7 @@ func contains(point: Vector3) -> bool:
 	if not in_shape:
 		return false
 	if not tall and ground.is_valid():
-		_reach.lay(descriptor(), ground_at)
+		_reach.lay_for([shape, centre, heading, r_out, a_from, a_to, back, length, half_width], descriptor, ground_at)
 		if not _reach.reaches(point, ground_at):
 			return false
 	var above := point.y - ground_at(point)
@@ -398,6 +410,8 @@ func descriptor() -> Dictionary:
 		d["gathers"] = true
 	if fine_lines:
 		d["fine_lines"] = true
+		if hatched:
+			d["hatched"] = true
 		if state == WARN and is_instance_valid(_preceding_sweep) and not _preceding_sweep.is_done():
 			d["outline_only"] = true
 	if state == LIVE:
@@ -428,7 +442,7 @@ func is_hostile() -> bool:
 
 
 func threat_at() -> Vector3:
-	return centre
+	return heard_at if heard_at.is_finite() else centre
 
 
 func painter():
@@ -443,7 +457,7 @@ func light():
 func hollow_floor() -> void:
 	if _light != null:
 		_light.hollow = true
-		_light.show_zone(descriptor(), ground_at)
+		_light.show_zone(descriptor(), shown_at())
 
 
 func screen_bound_box() -> AABB:
@@ -475,7 +489,7 @@ func _paint(reshaped: bool) -> void:
 	if not _painter.visible:
 		return
 	var d := descriptor()
-	_light.show_zone(d, ground_at)
+	_light.show_zone(d, shown_at())
 	# While it aims the light shows the empty edge, and the painter has nothing standing to add.
 	if d.has("aiming"):
 		_built = false

@@ -145,7 +145,9 @@ func _wire_rooms() -> void:
 			if spot.is_empty() or checked.has(spot.site):
 				continue
 			checked[spot.site] = true
+			# Every seed is a run of its own: it does not know where a rogue fell in the one before.
 			_game.run.run_seed = seed_n
+			_game.run.extra.erase(PilotStory.PATCH_BEATEN)
 			await _breach_wire(stage, world, wire, spot, rogues[world - 1])
 			if checked.size() == 2:
 				break

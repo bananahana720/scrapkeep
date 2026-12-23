@@ -178,6 +178,9 @@ func _stands(kind: String) -> void:
 	for part: MeshInstance3D in enemy.visual_root().find_children("*", "MeshInstance3D", true, false):
 		if part.get_parent().name == "PlateCrack":
 			continue
+		# What it lays down in an attack is hidden while it carries its own. Its skin counts even while it is buried.
+		if part != enemy.machine.skin and not part.is_visible_in_tree():
+			continue
 		draws += part.mesh.get_surface_count()
 		triangles += part.mesh.get_faces().size() / 3
 	_t.check("%s is one skinned mesh" % kind, draws <= DRAWS + int(LIT_APART.get(kind, 0)) and triangles > 1000 and triangles <= NEAR_TRIANGLES,
