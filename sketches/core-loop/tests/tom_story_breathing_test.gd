@@ -6,6 +6,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
+const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const CALL := "call.spillway.trestle"
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const Profile := preload("res://src/core/profile.gd")
@@ -356,14 +357,25 @@ func _check_stage6_foreman_crown_line() -> void:
 
 	# A retry at the arena plays no name card, so the line is written.
 	_game.presentation.flourish.stop_all()
-	_bubble.stand_down()
-	_bubble.hide()
-	_bubble._intros_played.clear()
-	_game.events.boss_arena_entered.emit()
-	_game.hud.launch_card.hide()
-	_bubble._process(0.1)
-	_t.eq("MossBubble 3-2 Crown pre-boss intro surfaces Foreman crown line",
-		_bubble.text, "The Foreman: %s" % expected_crown)
-	_t.eq("MossBubble 3-2 Crown intro caller is mind", _bubble.caller(), "mind")
+	# Runs that only the scrapbook remembers count too.
+	var store := ScrapbookStore.new(_game.storage_dir)
+	for i in 3:
+		store.save({"run_id": "crown-page-%d" % i, "ended_unix": 100.0 + i})
+	var p_pages := _fresh_profile()
+	p_pages.set_stat("habit.trade_risk", 6.0)
+	var remembered := PilotStory.foreman_crown_line(nominal_seed, p_pages, store.summaries(), _game.run)
+	_t.check("three scrapbook pages alone make a veteran", remembered != ""
+		and PilotStory.foreman_crown_line(nominal_seed, p_pages, [], _game.run) == "", "crown '%s'" % remembered)
+	for case: Array in [["by its counts", p_vet, expected_crown], ["by its scrapbook", p_pages, remembered]]:
+		_game.ctx.profile = case[1]
+		_bubble.stand_down()
+		_bubble.hide()
+		_bubble._intros_played.clear()
+		_game.events.boss_arena_entered.emit()
+		_game.hud.launch_card.hide()
+		_bubble._process(0.1)
+		_t.eq("MossBubble 3-2 Crown pre-boss intro surfaces Foreman crown line, a veteran %s" % case[0],
+			_bubble.text, "The Foreman: %s" % case[2])
+		_t.eq("MossBubble 3-2 Crown intro caller is mind, %s" % case[0], _bubble.caller(), "mind")
 	_bubble._end_intro()
 	_game.ctx.profile = prev_profile

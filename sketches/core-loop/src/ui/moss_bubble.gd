@@ -1,5 +1,6 @@
 extends Control
 
+const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -267,7 +268,8 @@ func _queue_intro(zone: String, warden: bool) -> void:
 	var pilot: String = _game.run.class_id()
 	var chosen := {}
 	if zone == "3-2" and not warden and _game.ctx != null and _game.ctx.profile != null:
-		var pages: Array = _game.ctx.get("pages") if _game.ctx.get("pages") is Array else []
+		var where = _game.get("storage_dir")
+		var pages: Array = ScrapbookStore.new(where).summaries() if where != null else []
 		var crown := PilotStory.foreman_crown_line(int(_game.run.run_seed), _game.ctx.profile, pages, _game.run)
 		if crown != "":
 			var foreman_name := String(LoreRows.SPEAKERS.get("mind", "The Foreman"))
