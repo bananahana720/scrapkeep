@@ -38,7 +38,7 @@ func _run() -> void:
 	game.player.reset_to(place + UP)
 	game.flow.unseal()
 	if T.plant_active("--plant-never"):
-		game.world._door_choice_waits = false
+		game.events.flow_changed.emit("stage") # the world takes the way out for shut again
 	if T.plant_active("--plant-in-the-air"):
 		game.world.offer_last_turn()
 	await _ticks(3)
