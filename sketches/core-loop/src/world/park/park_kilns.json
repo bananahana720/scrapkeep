@@ -187,8 +187,7 @@
   {"id": "saggar_stacks", "piece": "saggar_stack", "after": 2, "gust": true, "at": [[-137.92, -29.32, 262], [-141.33, -32.49, 251], [-142.33, -27.8, 261], [-144.75, -35.67, 267], [-145.74, -30.98, 254], [-146.74, -26.28, 264], [-148.16, -38.85, 255], [-151.15, -24.77, 266], [-149.66, -31.81, 260]], "tips": {"at": [-158.46, -33.68], "size": [9, 33], "yaw_deg": 258, "rise_deg": 23, "stands": true}}
  ],
  "ring_rows": [
-  {"id": "ring_line", "kind": "line", "at": [38, 20], "heading_deg": 0},
-  {"id": "ring_repair", "kind": "repair", "at": [-202, 74], "heading_deg": 20}
+  {"id": "ring_line", "kind": "line", "at": [38, 20], "heading_deg": 0}
  ],
  "survival_rows": [
   {"id": "floor_yard", "form": "yard", "at": [-40, 40]},
