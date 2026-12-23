@@ -41,6 +41,8 @@ var rides := 0
 var double_snaps := 0
 var turbo_launches := 0
 var _plate: MeshInstance3D
+# Where the plate lies in this strike. A machine with a body of its own has no loose plate to ask.
+var _plate_at := Vector3.ZERO
 var _laid: LaidPart
 var _side := Vector3.RIGHT
 var _kicker_dir := Vector3.FORWARD
@@ -82,6 +84,11 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, 0.0)
+		return
 	var parts := _parts()
 	if not parts.is_empty():
 		_crew.free()
@@ -153,11 +160,13 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(PLATE_RADIUS), 2.0, Palette.HAZARD, true))
 	ring.warn_seconds = warn_seconds
 	_fold_t = 0.0
-	_plate.top_level = true
-	_plate.scale = Vector3.ONE * mark_size
-	_plate.global_position = ring.center + Vector3.UP * 0.1
+	_plate_at = ring.center + Vector3.UP * 0.1
+	if _plate != null:
+		_plate.top_level = true
+		_plate.scale = Vector3.ONE * mark_size
+		_plate.global_position = _plate_at
 	if world_root != null and is_inside_tree():
-		FxLibrary.burst(world_root, "slam_dust", _plate.global_position, 10)
+		FxLibrary.burst(world_root, "slam_dust", ring.center + Vector3.UP * 0.1, 10)
 	return ring
 
 
@@ -214,7 +223,7 @@ func _ride_up() -> bool:
 	var player = _player()
 	if _rode or player == null or player.speed_tier() < RIDE_TIER or not player.state.on_floor():
 		return false
-	var off: Vector3 = _real_ball() - _plate.global_position
+	var off: Vector3 = _real_ball() - _plate_at
 	if absf(off.y) > PLATE_HIGH or Vector2(off.x, off.z).length() > grown(PLATE_RADIUS):
 		return false
 	var way: Vector3 = player.planar_velocity().normalized()

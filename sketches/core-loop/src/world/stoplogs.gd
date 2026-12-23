@@ -48,6 +48,13 @@ const GRAVITY := 16.0
 const LOG_REST_M := 0.5
 const LOG_LIFE_S := 7.0
 const LOG_SINK_S := 2.0
+# A timber lies on ground that rises less than this per metre (45 degrees) and climbs at most a small step at once.
+const LOG_STEEP := 1.0
+const LOG_STEP_M := 0.3
+const LOG_BOUNCE := 0.25
+const SLOPE_SAMPLE_M := 0.1
+# How close a timber out of the bank comes to the line the ball takes: half a log and the ball.
+const LOG_CLEAR_M := 6.0
 
 var flood: Flood
 var bays := 1
@@ -67,6 +74,9 @@ var _tick := 0
 var _wholes: Array[MultiMeshInstance3D] = []
 var _halves: Array[MultiMeshInstance3D] = []
 var _flying: Array[Flying] = []
+# The line the ball took through the wall: a point on it, and the way across it.
+var _line_at := Vector3.ZERO
+var _line_across := Vector3.RIGHT
 var _pond_view: MeshInstance3D
 var _sheet: MeshInstance3D
 var _water: ShaderMaterial
@@ -85,6 +95,9 @@ class Flying:
 	var spin := Vector3.ZERO
 	var wait := 0.0
 	var age := 0.0
+	var in_bank := false
+	# Which side of the ball's line a timber out of the bank came from, 0 for every other.
+	var line_side := 0.0
 
 
 static func reset_for_tests() -> void:
@@ -346,6 +359,10 @@ static func sheet_mesh(of: Flood) -> ArrayMesh:
 
 
 func _on_bay_broken(_id: String, _at: Vector3, bay: int) -> void:
+	if flood.phase == Flood.HELD:
+		var way: Vector3 = _ctx.player.state.velocity * Vector3(1.0, 0.0, 1.0)
+		_line_at = _ctx.player.ball_position()
+		_line_across = (way.normalized() if way.length() > 1.0 else _yaw * Vector3.BACK).cross(Vector3.UP)
 	_let_go(bay)
 	if flood.phase != Flood.HELD:
 		return
@@ -389,10 +406,22 @@ func _let_go(bay: int) -> void:
 				var out := signf((h - 0.5) + (bay - (bays - 1) * 0.5) * 2.0)
 				piece.velocity = _yaw * Vector3(out * (5.0 + 6.0 * luck.x), 2.0 + 5.0 * luck.y, pace * (0.75 + 0.5 * luck.z))
 				piece.spin = _yaw * Vector3(4.0 + 5.0 * luck.y, out * 3.0 * luck.x, out * 2.5 * luck.z)
+				_start_in_bank(piece)
 				piece.wait = 0.03 * i
 				view.multimesh.set_instance_transform(slot, Transform3D(piece.turn, piece.at))
 				_flying.append(piece)
 		from = LOGS[kind].until
+
+
+# A half that lay under the face of the bank is hidden by it, and is thrown inward instead of further in.
+func _start_in_bank(piece: Flying) -> void:
+	if piece.at.y >= _ctx.terrain.height(piece.at.x, piece.at.z) + LOG_REST_M - LOG_STEP_M:
+		return
+	var side := signf((piece.at - _foot).dot(_yaw.x))
+	var across := piece.velocity.dot(_yaw.x)
+	piece.velocity -= _yaw.x * (across + side * absf(across))
+	piece.in_bank = true
+	piece.line_side = signf((piece.at - _line_at).dot(_line_across))
 
 
 static func _luck(n: int) -> Vector3:
@@ -447,6 +476,20 @@ func _process(delta: float) -> void:
 		Vector3(middle.x, _ctx.terrain.height(middle.x, middle.y) + Flood.CREST_M, middle.y))
 
 
+# A read-only snapshot of every half timber's world position in fixed view/slot order.
+# Halves not currently in flight or resting on the floor report Vector3.INF.
+func half_places() -> PackedVector3Array:
+	var live := {}
+	for piece: Flying in _flying:
+		live[[piece.view, piece.slot]] = piece.at
+	var out := PackedVector3Array()
+	for view: MultiMeshInstance3D in _halves:
+		var many: MultiMesh = view.multimesh
+		for slot in many.instance_count:
+			out.append(live.get([many, slot], Vector3.INF))
+	return out
+
+
 func _step_logs(delta: float) -> void:
 	for piece: Flying in _flying.duplicate():
 		if piece.wait > 0.0:
@@ -454,16 +497,27 @@ func _step_logs(delta: float) -> void:
 			continue
 		piece.age += delta
 		piece.velocity.y -= GRAVITY * delta
+		if piece.line_side != 0.0:
+			_keep_line_free(piece)
+		var was_y := piece.at.y
 		piece.at += piece.velocity * delta
-		var floor_y: float = _ctx.terrain.height(piece.at.x, piece.at.z) + LOG_REST_M
+		var ground: float = _ctx.terrain.height(piece.at.x, piece.at.z)
+		var floor_y := ground + LOG_REST_M
 		if piece.age > LOG_LIFE_S:
 			floor_y -= (piece.age - LOG_LIFE_S) * LOG_M / LOG_SINK_S * 1.5
-		if piece.at.y < floor_y:
-			piece.at.y = floor_y
-			var carried := flood.drift(piece.at)
-			piece.velocity = piece.velocity.lerp(Vector3(carried.x, 0.0, carried.z), 1.0 - exp(-1.6 * delta))
-			piece.velocity.y = 0.0
-			piece.spin *= exp(-2.5 * delta)
+		if piece.in_bank:
+			_come_out(piece, floor_y)
+		elif piece.at.y < floor_y:
+			var uphill := _uphill(piece.at, ground)
+			var rise := uphill.length()
+			if rise > LOG_STEEP or (floor_y - was_y > LOG_STEP_M and rise > 0.05):
+				_keep_off(piece, uphill, floor_y - piece.at.y)
+			else:
+				piece.at.y = floor_y
+				var carried := flood.drift(piece.at)
+				piece.velocity = piece.velocity.lerp(Vector3(carried.x, 0.0, carried.z), 1.0 - exp(-1.6 * delta))
+				piece.velocity.y = 0.0
+				piece.spin *= exp(-2.5 * delta)
 		var rate := piece.spin.length()
 		if rate > 0.05:
 			piece.turn = Basis(piece.spin / rate, rate * delta) * piece.turn
@@ -474,3 +528,43 @@ func _step_logs(delta: float) -> void:
 	if _flying.is_empty():
 		for view in _halves:
 			view.visible = false
+
+
+# A timber that lay in the bank flies out towards the middle. The ground does not touch it until it is out, and
+# inside it never drops under the bed of the channel.
+func _come_out(piece: Flying, floor_y: float) -> void:
+	if floor_y - piece.at.y <= LOG_STEP_M:
+		piece.in_bank = false
+		return
+	if piece.velocity.y >= 0.0:
+		return
+	var middle := piece.at - _yaw.x * (piece.at - _foot).dot(_yaw.x)
+	var bed: float = _ctx.terrain.height(middle.x, middle.z) + LOG_REST_M
+	if piece.at.y < bed:
+		piece.at.y = bed
+		piece.velocity.y = 0.0
+
+
+# Short of the ball's line, a timber out of the bank loses what carries it further across.
+func _keep_line_free(piece: Flying) -> void:
+	var off := (piece.at - _line_at).dot(_line_across) * piece.line_side
+	var toward := -piece.velocity.dot(_line_across) * piece.line_side
+	if off < LOG_CLEAR_M and toward > 0.0:
+		piece.velocity += _line_across * (piece.line_side * toward)
+
+
+# How much the ground rises per metre along x and along z.
+func _uphill(at: Vector3, ground: float) -> Vector2:
+	return Vector2(_ctx.terrain.height(at.x + SLOPE_SAMPLE_M, at.z) - ground,
+		_ctx.terrain.height(at.x, at.z + SLOPE_SAMPLE_M) - ground) / SLOPE_SAMPLE_M
+
+
+# A bank too steep or too high to lie on does not lift a timber: it is put out from the face, loses its speed
+# into it and falls on. `under` is how far below the face it came.
+func _keep_off(piece: Flying, uphill: Vector2, under: float) -> void:
+	var away := -uphill.normalized()
+	var out := away * (under / maxf(uphill.length(), 1.0))
+	piece.at += Vector3(out.x, 0.0, out.y)
+	var into := away.dot(Vector2(piece.velocity.x, piece.velocity.z))
+	if into < 0.0:
+		piece.velocity -= Vector3(away.x, 0.0, away.y) * into * (1.0 + LOG_BOUNCE)

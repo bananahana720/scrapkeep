@@ -128,7 +128,7 @@ func refresh(run, overflow := 0, class_id := "", effective := {}) -> void:
 				var info: Dictionary = MakerSets.SETS.get(mid, {})
 				var mline := "Maker %s (%d pieces)" % [String(info.get("name", mid)), int(counts_m.get(mid, 0))]
 				_entry("maker:" + mid, info.name, mline, "", int(counts_m.get(mid, 0)))
-			for tid in Synergies.active(counts_m):
+			for tid in Synergies.active(counts_m, run_parts):
 				var sname := String(Synergies.row(String(tid)).get("name", tid))
 				var sline := "Trick %s" % sname
 				_entry(tid, sname, sline)

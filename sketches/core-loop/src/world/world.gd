@@ -44,6 +44,7 @@ const Breach := preload("res://src/world/breach.gd")
 const EventFamilies := preload("res://src/world/events/families.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
+const RunFacts := preload("res://src/core/run_facts.gd")
 const CrownWorks := preload("res://src/world/crown_works.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
@@ -55,6 +56,8 @@ const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const PitBlast := preload("res://src/world/pit_blast.gd")
+const PitHoistRig := preload("res://src/combat/pit_hoist_rig.gd")
+const ShaftDraft := preload("res://src/world/shaft_draft.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
 const SmashKits := preload("res://src/world/smash_kits.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -67,6 +70,7 @@ const KitDressing := preload("res://src/world/kit_dressing.gd")
 const StayPlace := preload("res://src/world/stay_place.gd")
 const WardenRelease := preload("res://src/world/warden_release.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
+const PartGuard := preload("res://src/world/part_guard.gd")
 const HungLine := preload("res://src/world/hung_line.gd")
 const WorkCrew := preload("res://src/world/work_crew.gd")
 const CanalRake := preload("res://src/world/canal_rake.gd")
@@ -141,6 +145,8 @@ var domino_runs: Array[DominoRun] = []
 var fender_run: FenderRun
 var _set_pieces: Array[Node3D] = []
 var blasts: PitBlast
+## The air in the stage's open shafts.
+var draft: ShaftDraft
 var _blasted := {}
 var falls: PitProps
 var _fallen := {}
@@ -560,7 +566,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	event_families = EventFamilies.build(self, events)
 	director = Director.new(_stage_seed ^ 0x5eed)
 	var map_id := String(map.park.get("map", "")) if "park" in map else ""
-	rogue_plan = RogueDirector.plan(_stage_seed ^ 0x706e, ctx.stages.world_of(stage), RogueDirector.read_sites(map_id))
+	rogue_plan = RogueDirector.plan(_stage_seed ^ 0x706e, ctx.stages.world_of(stage), RogueDirector.read_sites(map_id), ctx.stages.local(stage))
 	rogue = null
 	if ctx.given.taken(ROGUE):
 		rogue_plan = {}
@@ -582,6 +588,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	if clocks is Dictionary:
 		director.stage_time = maxf(0.0, float(clocks.get("director", 0.0)))
 	_host_blasts(map)
+	draft = ShaftDraft.new(map.park.get("park_rows", []) if "park" in map else [], Callable(terrain, "height"),
+		func() -> bool: return get_tree().has_group(PitHoistRig.COVERS))
 	flood.cycle = events.flood
 	var basin: Dictionary = map.basin
 	if not basin.is_empty():
@@ -638,6 +646,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 	_release_park_works()
 	_release_set_pieces()
 	_release_blasts()
+	draft = null
 	_release_falls()
 	_release_destructibles()
 	_release_pipe_works()
@@ -766,7 +775,7 @@ func _host_park_works(map) -> void:
 	_release_park_works()
 	if not "park" in map:
 		return
-	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease]:
+	for kind in [Stoplogs, CanalRake, PigRun, HungLine, WorkCrew, SurgeTank, KitDressing, StayPlace, WardenRelease, PartGuard]:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
 			var work: Node3D = kind.new()
@@ -893,6 +902,12 @@ func spill_slick(strip: Array, push: float, cap: float) -> void:
 	var machines = contraptions.get(ctx.flow.stage())
 	if machines != null:
 		machines.add_slick(strip, push, cap)
+
+
+func shut_launcher(id: String, shut: bool) -> void:
+	var machines = contraptions.get(ctx.flow.stage())
+	if machines != null:
+		machines.shut_launcher(id, shut)
 
 
 func home_alive_count(home_id: String) -> int:
@@ -1353,6 +1368,8 @@ func _physics_process(delta: float) -> void:
 	var riding: bool = ride != null or launch.flying()
 	if blasts != null:
 		blasts.step(delta)
+	if draft != null and not riding:
+		_step_draft(delta, player.shown_position(), player.body().linear_velocity)
 	var screen = ctx.get("screen_busy")
 	if screen != null:
 		screen.ride("world", riding)
@@ -1378,6 +1395,8 @@ func _physics_process(delta: float) -> void:
 	_step_net(delta, player.shown_position(), velocity)
 	if not riding:
 		_watch_rogue(ball)
+	if rogue != null and ctx.flow != null and ctx.flow.big_fight_on():
+		rogue.break_off()
 	_watch_layer(delta, ball)
 	if flood.visible:
 		flood.render()
@@ -1385,6 +1404,18 @@ func _physics_process(delta: float) -> void:
 		player.add_external_accel(flood.external_accel(ball, velocity) + events.push(ball, velocity))
 	_step_director(delta)
 	_step_cut_governor(delta, ball, velocity)
+
+
+func _step_draft(delta: float, ball: Vector3, velocity: Vector3) -> void:
+	var push := draft.step(delta, ball, velocity, ctx.tuning.f("gravity"))
+	if push != Vector3.ZERO:
+		ctx.player.add_external_accel(push)
+	if draft.threw:
+		ctx.events.world_fact.emit("thermal_ride", ball)
+	var machines = contraptions.get(ctx.flow.stage())
+	if machines != null:
+		for at in draft.puffs:
+			machines.steam_cloud(at, ShaftDraft.PUFF_SIZE)
 
 
 func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
@@ -1559,11 +1590,24 @@ func _watch_rogue(ball: Vector3) -> void:
 	if ctx.calm or not ctx.can_spawn():
 		return
 	var rect: Rect2 = terrain.map().play_rect
-	var x := clampf(float(plan.at.x), rect.position.x, rect.end.x)
-	var z := clampf(float(plan.at.y), rect.position.y, rect.end.y)
+	var stand := RogueDirector.stand(plan, ball)
+	var x := clampf(stand.x, rect.position.x, rect.end.x)
+	var z := clampf(stand.y, rect.position.y, rect.end.y)
 	rogue = ctx.spawner.spawn_enemy(String(plan.kind), terrain.drop_point(x, z, ROGUE_CLEARANCE))
 	if rogue != null and rogue.has_method("fit_site"):
+		rogue.meet(int(plan.get("meeting", 1)))
+		rogue.take_place(plan.get("place", {}))
 		rogue.fit_site(float(plan.radius_m))
+		rogue.left.connect(_on_rogue_left.bind(rogue), CONNECT_ONE_SHOT)
+		rogue.arrived.connect(rogue_changed.emit, CONNECT_ONE_SHOT)
+		rogue.clanked.connect(func(at: Vector3): _park_sfx("clank", at, -4.0, 1.25))
+		RunFacts.note(ctx.run, String(rogue.row.fact) + "_met")
+
+
+func _on_rogue_left(_at: Vector3, wound: String, body: Node3D) -> void:
+	RunFacts.note(ctx.run, String(body.row.fact) + "_mark", wound)
+	if rogue == body:
+		rogue = null
 
 
 func _on_rogue_died(_at: Vector3, _scrap: int, body: Node3D) -> void:
@@ -1680,6 +1724,15 @@ func _hold_crowd() -> void:
 	if spec is Dictionary:
 		var off: Vector3 = warden.global_position - ctx.player.shown_position()
 		director.near_warden(spec, Vector2(off.x, off.z).length())
+
+
+# The machines free to fight near the ball: none that somebody holds, none that guards a site.
+func attackers() -> int:
+	var at: Vector3 = ctx.player.shown_position()
+	return get_tree().get_nodes_in_group("enemy").filter(func(enemy: Node) -> bool:
+		return enemy is Node3D and enemy.get("hangs") != true and not (enemy.has_method("is_dead") and enemy.is_dead()) \
+			and Director.holds(str(enemy.get("kind")), Vector2(enemy.global_position.x, enemy.global_position.z), Vector2(at.x, at.z)) \
+			and not activities.keeps(enemy)).size()
 
 
 func director_held(dismiss_left := false) -> int:
@@ -1821,6 +1874,7 @@ func _step_director(delta: float) -> void:
 			enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
 			if spawn.has("tag"):
 				enemy.set_meta("called_by", spawn["tag"])
+				director.note_landed(spawn["tag"])
 			if spawn.has("home"):
 				var hid := String(spawn["home"])
 				track_home_enemy(enemy, hid)

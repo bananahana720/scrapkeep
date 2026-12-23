@@ -681,7 +681,7 @@ func _find_boss_nodes() -> Array[Node]:
 	var warden = b.get("warden")
 	if is_instance_valid(warden) and warden is Node3D:
 		out.append(warden)
-	for dress_name in ["WakingDress", "MindDress"]:
+	for dress_name in ["MindDress"]:
 		var dress: Node = b.get_node_or_null(dress_name)
 		if is_instance_valid(dress) and dress is Node3D:
 			out.append(dress)

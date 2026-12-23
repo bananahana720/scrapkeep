@@ -149,8 +149,10 @@ func _live_wiring() -> void:
 		var b: Dictionary = d.breathers[0]
 		t.check("%s: the director refuses a pack spot inside it" % row.map, not d._park_safe(b["at"]))
 		var points := Breath.line_points(ParkGraph.read("res://assets/park/%s/graph.bin" % row.map))
+		var in_view := func(at_director: Director, p: Vector2, heading: Vector2) -> bool:
+			return not at_director._window_homes(p, heading).is_empty()
 		var free := func(c: Vector2, r: float) -> int:
-			return points.filter(func(p: Vector2) -> bool: return p.distance_to(c) <= r and d._window_homes(p).is_empty()).size()
+			return points.filter(func(p: Vector2) -> bool: return p.distance_to(c) <= r and not in_view.call(d, p, Vector2.ZERO)).size()
 		var n: int = free.call(b["at"], float(b["radius_m"]))
 		print("[breather] %s %s: %d line nodes inside with no crew home in the window" % [row.map, b["id"], n])
 		t.check("%s: it covers line nodes where the director's own packs land" % row.map, n >= FREE_MIN, "%d" % n)
@@ -160,13 +162,21 @@ func _live_wiring() -> void:
 		open.breathers = []
 		t.check("planted: %s with no breather places packs from the same spot" % row.map, _run(open, Director.BREATH_S - 0.5, b["at"]) > 0)
 		if i == 0:
-			# Planted: the apron below the dam face is quiet but a crew home is always in its window, so it would bank nothing.
-			var apron: int = free.call(Vector2(-8.0, 240.0), 60.0)
-			t.check("planted: a quiet circle with a crew home always ahead covers no free line node", apron < FREE_MIN, "%d" % apron)
+			# A circle on the line where a crew home is in view keeps that home's fight, so it banks nothing.
+			var heading := Vector2(0.0, 1.0)
 			var d2 := _staged(row)
-			d2.breathers = [{"id": "apron", "at": Vector2(-8.0, 240.0), "radius_m": 60.0}]
-			_run(d2, Director.BREATH_S - 0.5, Vector2(-8.0, 240.0))
+			var held: Array = Array(points).filter(func(p: Vector2) -> bool: return in_view.call(d2, p, heading))
+			t.check("some line node has a crew home in view", not held.is_empty())
+			if held.is_empty():
+				continue
+			d2.breathers = [{"id": "held", "at": held[0], "radius_m": 60.0}]
+			_run(d2, Director.BREATH_S - 0.5, held[0])
 			t.eq("and a ball there banks nothing: the crew home keeps its fight", d2.banked, 0)
+			var d3 := _staged(row)
+			d3.breathers = d2.breathers
+			d3.homes.clear()
+			_run(d3, Director.BREATH_S - 0.5, held[0])
+			t.check("planted: the same circle with no crew home banks its beats", d3.banked > 0, "%d" % d3.banked)
 
 
 func _banks_and_pays_back() -> void:
