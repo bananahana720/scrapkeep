@@ -618,6 +618,10 @@ func _sound(w, sound: String, point: Vector3, pitch: float, kind := "slammed") -
 			root.presentation.audio.play_at(kind, point, 0.0, pitch, "SFX", sound)
 
 
+func view() -> Node3D:
+	return _view
+
+
 func threats() -> int:
 	return _hazards.size()
 

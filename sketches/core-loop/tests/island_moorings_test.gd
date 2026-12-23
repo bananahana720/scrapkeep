@@ -322,6 +322,7 @@ func _rhythm(player: Player, driver, hz: int, pause: float) -> void:
 	if not t.check("the rhythm is heard", roll.starts.size() >= 3 and roll.ends.size() >= 3 and roll.down > 0.0, str(roll)):
 		return
 	t.check("the first blow waits until the ball has been down for 1.5 s", roll.starts[0] - roll.down >= 1.48, str(roll))
+	t.check("dust and chips fly from where the blow falls", roll.bursts > 0 and roll.astray == 0, "%d of %d thrown before they were there" % [roll.astray, roll.bursts])
 	t.check("rope and stone take turns", not roll.kinds.contains("RR") and not roll.kinds.contains("SS"), roll.kinds)
 	var least := INF
 	var three := INF
@@ -347,11 +348,14 @@ func _rhythm(player: Player, driver, hz: int, pause: float) -> void:
 # When each blow was announced and fell, "R" or "S" for each, when the ball came down, and since when it has rolled for
 # a second. It rolls in a ring of about 40 m round the middle of the bowl, or it brakes.
 func _listen(player: Player, driver, hz: int, seconds: float, rolling: bool) -> Dictionary:
-	var out := {"starts": [], "ends": [], "kinds": "", "down": -1.0, "rolls": INF}
+	var out := {"starts": [], "ends": [], "kinds": "", "down": -1.0, "rolls": INF, "bursts": 0, "astray": 0}
 	var ropes: int = driver.plucks
 	var stones: int = driver.stones
 	var busy: bool = driver.threats() > 0
 	var fast := 0
+	var dust: Array = driver.view().find_children("*", "CPUParticles3D", true, false)
+	var stood: Array = dust.map(func(part: Node3D) -> Vector3: return part.global_position)
+	var threw: Array = dust.map(func(part: CPUParticles3D) -> bool: return part.emitting)
 	player.source.hold = {"move": Vector2(0, 1)} if rolling else {"brake_held": true}
 	for tick in ceili(seconds * hz):
 		if T.plant_active("--plant-ropes"):
@@ -372,6 +376,15 @@ func _listen(player: Player, driver, hz: int, seconds: float, rolling: bool) -> 
 		elif busy and driver.threats() == 0 and not out.starts.is_empty():
 			out.ends.append(now)
 		busy = driver.threats() > 0
+		for i in dust.size():
+			var part: CPUParticles3D = dust[i]
+			if T.plant_active("--plant-dust") and part.global_position != stood[i]:
+				part.emitting = true
+			if part.emitting and not threw[i]:
+				out.bursts += 1
+				out.astray += int(part.global_position != stood[i])
+			stood[i] = part.global_position
+			threw[i] = part.emitting
 	player.source.hold = {}
 	return out
 

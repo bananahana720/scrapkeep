@@ -9,8 +9,8 @@ const Scan := preload("res://assets/shaders/island_scan.gdshader")
 const SKIN := "res://assets/textures/pbr/%s_%s.png"
 const RADIUS := 2.4
 const DROP_M := 26.0
-const SHADE_M := Vector2(2.4, 6.4)
-const SHADE_ALPHA := Vector2(0.5, 0.95)
+const SHADE_M := Vector2(3.6, 6.4)
+const SHADE_ALPHA := Vector2(0.8, 0.95)
 const WEIGHT := 24.0
 # Each piece: its size, which way it goes from the ball's own way, how fast, and how hard it is thrown up. They fly on
 # ahead of a fast ball, or nobody would see them lie there. None goes straight on, where the ball rolls.
@@ -31,8 +31,7 @@ var _broken := -1.0
 
 func _init() -> void:
 	name = "Ballast"
-	var rock := ShaderMaterial.new()
-	rock.shader = Rock
+	var rock := granite()
 	var planes := _planes(3, 22)
 	_part(_whole, _boulder(planes, RADIUS), rock)
 	_part(_whole, _net(planes), scanned("w1_mooring_rope", 0.0))
@@ -45,6 +44,9 @@ func _init() -> void:
 	eye.position = Vector3.UP * (RADIUS + 0.5)
 	eye.rotation.x = PI * 0.5
 	add_child(_whole)
+	# While it falls it has one shadow, the one that lies where it lands. The sun's would lie far off to the side.
+	for part: GeometryInstance3D in _whole.get_children():
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in PIECES.size():
 		var piece := Node3D.new()
 		_part(piece, _boulder(_planes(20 + i, 14), PIECES[i][0]), rock)
@@ -73,6 +75,8 @@ func fall(spot: Vector3, way: Vector3, warn: float) -> void:
 	_shade.visible = true
 	_whole.rotation = Vector3.ZERO
 	advance(0.0)
+	_whole.reset_physics_interpolation()
+	_shade.reset_physics_interpolation()
 
 
 # The blow it falls for does not come.
@@ -98,6 +102,8 @@ func shatter(terrain) -> void:
 		_pieces[i].visible = true
 		_pieces[i].rotation = Vector3(i, 2.0 * i, 0.0)
 	advance(0.0)
+	for piece in _pieces:
+		piece.reset_physics_interpolation()
 
 
 func advance(delta: float) -> void:
@@ -145,6 +151,12 @@ static func _part(parent: Node3D, shape: Mesh, look: Material) -> MeshInstance3D
 	view.material_override = look
 	parent.add_child(view)
 	return view
+
+
+static func granite() -> ShaderMaterial:
+	var look := ShaderMaterial.new()
+	look.shader = Rock
+	return look
 
 
 static func scanned(skin: String, metal: float) -> ShaderMaterial:

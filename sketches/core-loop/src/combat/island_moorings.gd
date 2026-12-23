@@ -9,9 +9,12 @@ const Braid := preload("res://assets/shaders/island_braid.gdshader")
 const JERK_M := 13.0
 # What flies where a blow meets the ground: how many pieces, how large a patch, how fast, and their surface.
 const DEBRIS := {
-	"pluck": {"bits": 34, "puffs": 52, "piece": Vector3(0.09, 0.8, 0.09), "patch": Vector3(1.2, 0.1, 22), "speed": 11.0, "skin": "w1_mooring_rope"},
-	"ballast": {"bits": 30, "puffs": 26, "piece": Vector3(0.55, 0.45, 0.5), "patch": Vector3(2.2, 0.2, 2.2), "speed": 15.0, "skin": "nb3_w3_cloud_stone"},
+	"pluck": {"bits": 34, "puffs": 52, "piece": Vector3(0.09, 0.8, 0.09), "patch": Vector3(1.2, 0.1, 22), "skin": "w1_mooring_rope"},
+	"ballast": {"bits": 30, "puffs": 26, "piece": Vector3(0.55, 0.45, 0.5), "patch": Vector3(2.2, 0.2, 2.2), "skin": ""},
 }
+# It all flies on the way the ball rolls and faster than most balls, so that it never comes between ball and lens.
+const BITS_MPS := Vector2(22, 34)
+const PUFFS_MPS := Vector2(16, 28)
 # None of it is drawn this close to the lens, and it is whole from here on. The ball is seen from 7 to 9 m away.
 const CLEAR_M := Vector2(4, 7)
 const MODEL := "res://assets/models/world_three/iw_%s.glb"
@@ -27,6 +30,8 @@ var _tail: Array[MeshInstance3D] = []
 var _winches: Array[Node3D] = []
 var _runs := PackedFloat32Array()
 var _debris := {}
+# Particles that stand where they are needed and are thrown in so many ticks.
+var _placed := {}
 # Two, because one may still be drawn in when the next is thrown.
 var _lashes: Array[Lash] = [Lash.new(), Lash.new()]
 var _ballast := Ballast.new()
@@ -133,6 +138,7 @@ func pose(point: Vector3, ball: Vector3, gone: Array[bool], hits: int, opened: b
 
 
 func advance(delta: float) -> void:
+	_throw_placed()
 	for lash in _lashes:
 		lash.advance(delta)
 	_ballast.advance(delta)
@@ -228,19 +234,31 @@ func burst(kind: String, at: Vector3, along: Vector3, way: Vector3, terrain) -> 
 	var from := at + way * 5.0 + level * patch.z * level.dot(way) + Vector3.UP * 0.3
 	for part: CPUParticles3D in _debris[kind]:
 		part.global_transform = Transform3D(turned, from)
-		part.direction = turned.inverse() * (Vector3.UP + way * 0.7)
-		part.restart()
-		part.emitting = true
+		part.direction = turned.inverse() * (Vector3.UP * 0.4 + way)
+		part.reset_physics_interpolation()
+		_placed[part] = 2
+
+
+# Particles start where their node was a tick ago. So they are placed first and thrown in the next tick.
+func _throw_placed() -> void:
+	for part: CPUParticles3D in _placed.keys():
+		_placed[part] -= 1
+		if _placed[part] == 0:
+			_placed.erase(part)
+			part.restart()
+			part.emitting = true
 
 
 static func _bits(row: Dictionary) -> CPUParticles3D:
 	var piece := PrismMesh.new()
 	piece.size = row.piece
-	piece.material = Ballast.scanned(row.skin, 0.0)
+	piece.material = Ballast.scanned(row.skin, 0.0) if row.skin != "" else Ballast.granite()
 	var bits := _thrown(row, piece, "Bits")
 	bits.amount = row.bits
 	bits.lifetime = 1.1
-	bits.spread = 48.0
+	bits.spread = 32.0
+	bits.initial_velocity_min = BITS_MPS.x
+	bits.initial_velocity_max = BITS_MPS.y
 	bits.gravity = Vector3.DOWN * 24.0
 	bits.angle_max = 360.0
 	bits.scale_amount_min = 0.6
@@ -274,12 +292,12 @@ static func _puffs(row: Dictionary) -> CPUParticles3D:
 	var puffs := _thrown(row, card, "Puffs")
 	puffs.amount = row.puffs
 	puffs.lifetime = 0.9
-	puffs.spread = 80.0
+	puffs.spread = 34.0
 	puffs.gravity = Vector3.ZERO
-	puffs.initial_velocity_min = 1.0
-	puffs.initial_velocity_max = 5.0
-	puffs.damping_min = 3.0
-	puffs.damping_max = 5.0
+	puffs.initial_velocity_min = PUFFS_MPS.x
+	puffs.initial_velocity_max = PUFFS_MPS.y
+	puffs.damping_min = 8.0
+	puffs.damping_max = 14.0
 	puffs.scale_amount_min = 1.8
 	puffs.scale_amount_max = 4.0
 	puffs.color = Palette.SAND
@@ -299,9 +317,6 @@ static func _thrown(row: Dictionary, piece: Mesh, label: String) -> CPUParticles
 	part.local_coords = false
 	part.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	part.emission_box_extents = row.patch
-	part.direction = Vector3.UP
-	part.initial_velocity_min = row.speed * 0.4
-	part.initial_velocity_max = row.speed
 	return part
 
 
