@@ -147,7 +147,7 @@ func _start() -> void:
 	eye.low = T.plant_active("--plant-low-lens")
 	root.add_child(eye)
 	if T.plant_active("--plant-plain-wall"):
-		for view: MeshInstance3D in root.find_child("return_wall", true, false).find_children("*", "MeshInstance3D", true, false):
+		for view: MeshInstance3D in get_first_node_in_group("pipe_works").get_node("PipeLook/return_wall").find_children("*", "MeshInstance3D", true, false):
 			view.material_override = StandardMaterial3D.new()
 	await _fight()
 

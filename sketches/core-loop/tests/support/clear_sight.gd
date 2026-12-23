@@ -85,6 +85,17 @@ static func hides(lens: Camera3D, ball: Vector3, but: Array[RID]) -> Dictionary:
 	return {"collider": lens, "position": ray.from}
 
 
+# A paint with `chase_cut_ridden` opens here as well: that rule spares only a face with the ball in front of it.
 static func _open(body: Node) -> bool:
-	var drawn := body.find_children("*", "MeshInstance3D", true, false).filter(func(part): return part.is_visible_in_tree() and part.mesh != null)
+	var drawn := _drawn(body)
 	return not drawn.is_empty() and drawn.all(func(part): return opens(part, part.mesh))
+
+
+# A park's channels and mains are drawn by the part of the same name in their dress (pipe_look.gd), which hides what
+# the solid body brought along.
+static func _drawn(body: Node) -> Array[Node]:
+	var out: Array[Node] = []
+	for from in [body, body.get_parent().get_node_or_null("PipeLook/%s" % body.name)]:
+		if from != null:
+			out.append_array(from.find_children("*", "MeshInstance3D", true, false).filter(func(part): return part.is_visible_in_tree() and part.mesh != null))
+	return out
