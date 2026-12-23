@@ -41,6 +41,7 @@ var _turn_at := INF
 var _turn_side := 0.0
 var _turned := 0.0
 var _turns := 0
+var _most_turned := 0.0
 var _seen := {}
 
 
@@ -100,6 +101,7 @@ func _roll(way: String, speed: float, side: float) -> void:
 	_turn_at = INF
 	_turned = 0.0
 	_turns = 0
+	_most_turned = 0.0
 	_seen.clear()
 	_open.clear()
 	_done.clear()
@@ -113,7 +115,7 @@ func _roll(way: String, speed: float, side: float) -> void:
 		if way == "brake" and at.z > mid.y - 14.0:
 			player.set_velocity_now(player.state.velocity.move_toward(Vector3(0.0, player.state.velocity.y, 0.0), 24.0 / hz))
 		elif i / float(hz) >= _turn_at:
-			heading = _turn(player, heading, speed)
+			heading = _turn(player, heading)
 		elif player.kit != null and _caught == 0:
 			# Holding the stick straight on, nothing else: the pace is the ball's own.
 			var v: Vector3 = heading * speed
@@ -129,26 +131,26 @@ func _roll(way: String, speed: float, side: float) -> void:
 	if not "short" in OS.get_cmdline_user_args():
 		for line in _done:
 			print("turn | " + line)
-	print("roll | %s | hurt %.0f | caught %d | warnings %d | most at once %d | marks at once %d | turns %d | rams on a lunge %d | hurt by %s | order %s" % [
-		label, _hurt, _caught, _done.size(), _most, _most_marks, _turns, _met, _by, _order()])
+	print("roll | %s | hurt %.0f | caught %d | warnings %d | most at once %d | marks at once %d | turns %d | turned %.0f deg | rams on a lunge %d | hurt by %s | order %s" % [
+		label, _hurt, _caught, _done.size(), _most, _most_marks, _turns, _most_turned, _met, _by, _order()])
 	_yard.pack.clear()
 	_game.flow.retry_stage()
 
 
-# The stick held to one side until the ball itself runs far enough round. Only its pace is kept.
-func _turn(player, heading: Vector3, speed: float) -> Vector3:
+# The stick held to one side until the ball itself runs far enough round. Setting its velocity on the way
+# would take the turn back each tick, so it rolls freely until then.
+func _turn(player, heading: Vector3) -> Vector3:
 	player.source.hold = {"move": Vector2(_turn_side, 1.0).normalized()}
 	var v: Vector3 = player.planar_velocity()
 	if v.length() < 1.0:
 		return heading
 	_turned = rad_to_deg(heading.angle_to(v))
-	var now := v.normalized()
+	_most_turned = maxf(_most_turned, _turned)
 	if _turned < TURN_DEG:
-		player.set_velocity_now(Vector3(now.x * speed, player.state.velocity.y, now.z * speed))
 		return heading
 	_turn_at = INF
 	player.source.hold = {}
-	return now
+	return v.normalized()
 
 
 # A new mark: turn to the side that leaves it, or away from whoever made it when both do.
