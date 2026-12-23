@@ -16,6 +16,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
+const WardenSolid := preload("res://src/combat/warden_solid.gd")
 
 signal counter_hit(amount: float, shove: Vector3)
 
@@ -94,6 +95,8 @@ var home := Vector3.ZERO
 var mount_velocity := Vector3.ZERO
 var shrugs := 0
 var harpoon_anchor := false
+# The attack row of the blow that lands, when a fight has blows of its own.
+var landed_attack := ""
 
 var _pulse_clock := 0.0
 var _lost_peak := 0
@@ -345,6 +348,8 @@ func _physics_process(delta: float) -> void:
 	_pose(delta)
 	if _frozen_tick != Engine.get_physics_frames():
 		_step_encounter(delta)
+	if _solid != null:
+		_solid.follow()
 
 
 # The open core and park machinery keep stage time even while a hit holds the pose.
@@ -364,7 +369,7 @@ func _step_encounter(delta: float) -> void:
 	_step_posture(delta)
 	if family == Roster.SWARM and not _machine_runs():
 		_step_guard(delta)
-	if not (_is_mounted_dam() or _is_mounted_flume()):
+	if not (_is_mounted_dam() or _is_mounted_flume() or _is_moored_isle()):
 		_step_pulse(delta, inside)
 	_step_shrug(delta)
 	_step_slag(delta)
@@ -402,6 +407,15 @@ func _is_mounted_dam() -> bool:
 
 func _is_mounted_flume() -> bool:
 	return spec.get("park_landmark", false) and variant == "meltdown"
+
+
+# A fight whose blows are none of the called ones offers no call.
+func takes_calls() -> bool:
+	return not _is_moored_isle()
+
+
+func _is_moored_isle() -> bool:
+	return spec.get("park_landmark", false) and mounting == "under_island"
 
 
 func in_slag(point: Vector3) -> bool:
@@ -590,6 +604,8 @@ func _kind_driver():
 		return preload("res://src/combat/warden_flume.gd").new()
 	if _is_mounted_dam():
 		return preload("res://src/combat/warden_dam.gd").new()
+	if _is_moored_isle():
+		return preload("res://src/combat/warden_islands.gd").new()
 	var path := _driver_path(family)
 	if not ResourceLoader.exists(path):
 		return null
@@ -705,6 +721,12 @@ func _step_mounting(delta: float) -> void:
 	if flat.length_squared() > 0.0:
 		_carry_ring(telegraph(), flat)
 		_carry_ring(_core_ring, flat)
+
+
+# Where its mount puts it right now, for whoever brings it there.
+func stand_point() -> Vector3:
+	var offset = mount_driver.mount_offset(self, _mount_clock) if mount_driver != null else Vector3.ZERO
+	return home + offset if offset is Vector3 else home
 
 
 func _carry_ring(ring: Node3D, flat: Vector3) -> void:
@@ -863,7 +885,7 @@ static func pulse_cycle(at_stage := 0) -> float:
 
 
 func chunk_count() -> int:
-	return 3 if _is_mounted_dam() or _is_mounted_flume() else BossPosture.CHUNKS
+	return 3 if _is_mounted_dam() or _is_mounted_flume() or _is_moored_isle() else BossPosture.CHUNKS
 
 
 func chunks_lost() -> int:
@@ -952,8 +974,24 @@ func _exit_tree() -> void:
 			lane["node"].queue_free()
 
 
+var _drum: CollisionShape3D
+var _solid: WardenSolid
+
+
+# The picture brings its bones, and the solid body takes their shape. Without a picture it is the plain drum again.
+func wear_solid(skeleton: Skeleton3D) -> void:
+	if _solid != null:
+		_solid.release()
+		_solid = null
+		_drum.disabled = false
+	if WardenSolid.fits(mounting, skeleton):
+		_solid = WardenSolid.new(self, mounting, skeleton)
+		_drum.disabled = true
+
+
 func _build_body() -> void:
 	var shape := CollisionShape3D.new()
+	_drum = shape
 	var cylinder := CylinderShape3D.new()
 	cylinder.radius = RADIUS
 	cylinder.height = HALF_HEIGHT * 2.0
@@ -1115,6 +1153,10 @@ func posture() -> float:
 
 func staggered() -> bool:
 	return _posture.staggered
+
+
+func laid_open() -> bool:
+	return staggered() or (mount_driver != null and mount_driver.has_method("laid_open") and mount_driver.laid_open())
 
 
 func stagger_left() -> float:

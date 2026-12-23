@@ -111,7 +111,7 @@ func _on_engaged(_stage: int) -> void:
 	if not enabled() or state != "":
 		return
 	_warden = ctx.flow.warden
-	if not is_instance_valid(_warden):
+	if not is_instance_valid(_warden) or (_warden.has_method("takes_calls") and not _warden.takes_calls()):
 		return
 	state = "window"
 	set_physics_process(true)

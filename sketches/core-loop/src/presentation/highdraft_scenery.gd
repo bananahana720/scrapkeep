@@ -119,6 +119,9 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 		var rig := dressed.get_node_or_null("Presence") as Updater
 		if rig != null:
 			rig.reset_fronts(ctx.events)
+		var sails := dressed.get_node_or_null("HighdraftCloth/DeckSails")
+		if sails != null:
+			sails.watch(ctx.events, ctx.run)
 	if dressed != null and live_contraptions != null:
 		var presence := dressed.get_node_or_null("Presence")
 		if presence != null:
@@ -1067,12 +1070,7 @@ const VALLEY := {
 			],
 			"flight_line": Vector4(0, 100, -606, -0.053),
 		},
-		"keel_banks": [
-			[Vector3(-21, 35, -20), 48, 13, 0.66], [Vector3(26, 43, 6), 43, 9, 0.72],
-			[Vector3(34, 84, -24), 73, 15, 0.82], [Vector3(-45, 109, 26), 81, 18, 0.73],
-			[Vector3(-39, 123, -41), 76, 17, 0.78], [Vector3(54, 186, 39), 99, 23, 0.86],
-			[Vector3(60, 209, -53), 87, 14, 0.76], [Vector3(-67, 262, -48), 117, 22, 0.84],
-		],
+		"isle_crown": true,
 		"tram_ends": [["tramway", 0], ["long_tram", 0], ["roost_line", 0], ["kite_string", 0]],
 		"haul_line": [[625.0, -720.0], [625.0, -480.0], [625.0, -240.0], [625.0, 0.0], [625.0, 240.0], [625.0, 470.0]],
 	},
@@ -1203,11 +1201,10 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 		var sky_light: Dictionary = dress.skyline.duplicate()
 		sky_light["deck_rects"] = _playable_deck_rects(map)
 		_airspace(root, state, sky_light, _park_gusts(map, ground), false)
-	if dress.has("keel_banks"):
+	if dress.get("isle_crown", false):
 		var stage_root: Node = parent.get_parent()
 		var spawn := Vector3(map.spawn.x, _height(ground, map, map.spawn.x, map.spawn.y), map.spawn.y)
 		var on_the_isle := func(rig: Node) -> void:
-			rig.carry_at_tip(Skyline.keel_mist(state.banks, dress.keel_banks))
 			IsleCrown.dress(rig.landmark, spawn)
 		var rig := stage_root.find_child("IsleRig", true, false)
 		if rig != null:
@@ -1552,7 +1549,7 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 
 
 # One strip per leg, with UV.y in metres. Burn away the margins and
-# whole spans of the strip. Only fractures in the ash still glow.
+# whole spans of the strip. Cold black soot and grey ash, no glow.
 static func _runner_ash() -> ShaderMaterial:
 	var shader := Shader.new()
 	shader.code = """shader_type spatial;
@@ -1577,11 +1574,8 @@ void fragment() {
 	float edge = abs(p.x + 0.25 * (grain(vec2(5.0, p.y * 0.9)) - 0.5));
 	if (edge > min(1.23, width) || sweep + 0.22 * scar < 0.32) { discard; }
 	float ash = smoothstep(0.05, 0.72, edge) * 0.54 + dust * 0.32;
-	ALBEDO = mix(vec3(0.009, 0.006, 0.008), vec3(0.118, 0.084, 0.07), ash);
+	ALBEDO = mix(vec3(0.014, 0.015, 0.018), vec3(0.145, 0.148, 0.155), ash);
 	ROUGHNESS = 1.0;
-	float vein = abs(grain(p * vec2(3.8, 1.5)) + 0.13 * dust - 0.57);
-	float hot = (1.0 - smoothstep(0.012, 0.062, vein)) * smoothstep(0.47, 0.76, scar);
-	EMISSION = vec3(1.0, 0.18, 0.018) * hot;
 }
 """
 	var mat := ShaderMaterial.new()
@@ -1866,12 +1860,29 @@ static func _place_world3_built_examples(parent: Node3D, map, ground: Callable) 
 	var holder := Node3D.new()
 	holder.name = "World3BuiltExamples"
 	parent.add_child(holder)
+	# Colliders sit beside HighdraftScenery under stage_root (matching DigScenery._build_pit_swing_frames)
+	# so decorative scenery stays collision-free and re-entry never doubles bodies.
+	var scenery: Node = parent
+	while scenery != null and scenery.name != "HighdraftScenery":
+		scenery = scenery.get_parent()
+	var stage_root := scenery.get_parent() as Node3D if scenery != null else null
+	var col_holder: Node3D = null
+	if stage_root != null:
+		col_holder = stage_root.get_node_or_null("HighdraftBuiltColliders") as Node3D
+		if col_holder == null:
+			col_holder = Node3D.new()
+			col_holder.name = "HighdraftBuiltColliders"
+			stage_root.add_child(col_holder)
+		else:
+			for old_col in col_holder.get_children():
+				col_holder.remove_child(old_col)
+				old_col.queue_free()
 	# Piece #1: 40 m timber sheerlegs mast on lookout_mesa east shoulder (all 4 stays grounded, clear of bullwheel & 30 m flight line).
 	# Round static colliders on the two splayed legs & rear stiffback so the ball glances off (feet: x 31.2..43.4, z -664.4..-655.0, clear of road & screens).
 	var sy: float = _height(ground, map, 34.0, -660.0)
 	var legs_node := _place_hd_one(holder, "SheerlegsExample", "hd_sheerlegs_40", Vector3(34.0, sy - 0.55, -660.0), deg_to_rad(-118.0), true)
-	if legs_node != null:
-		_add_sheerlegs_colliders(legs_node)
+	if legs_node != null and col_holder != null:
+		_add_sheerlegs_colliders(col_holder, legs_node.transform)
 	# Piece #2 (capstan, bitts, windlass) live in park_islands.json smash_rows so they break without stopping the ball.
 	# Piece #4: Modular cliff plank walk hanging 1.6-3.0 m BELOW the east cliff rim of lookout_mesa.
 	# Stairs descend DOWN from the upper rim deck onto the hanging cliff walk (every brace goes down-and-in into rock).
@@ -1887,8 +1898,8 @@ static func _place_world3_built_examples(parent: Node3D, map, ground: Callable) 
 		["hd_walk_corner", 61.2, y_low, -669.0, 0.0],
 	]:
 		var w_node := _place_hd_one(holder, String(row[0]), String(row[0]), Vector3(float(row[1]), float(row[2]), float(row[3])), float(row[4]))
-		if w_node != null and String(row[0]) == "hd_walk_deck":
-			_add_box_collider(w_node, Vector3(3.6, 0.28, 8.0), Vector3(-2.2, -0.14, 0.0))
+		if w_node != null and String(row[0]) == "hd_walk_deck" and col_holder != null:
+			_add_box_collider(col_holder, w_node.transform, Vector3(3.6, 0.28, 8.0), Vector3(-2.2, -0.14, 0.0))
 	# Piece #5: Three hanging weavers' houses tucked on raked rock braces off the west cliff rim of lookout_mesa,
 	# each suspended by two taut hemp ropes reaching up to a mooring bitt on the deck rim.
 	for row: Array in [
@@ -1948,9 +1959,10 @@ static func _playable_deck_rects(map) -> Array[Rect2]:
 	return rects
 
 
-static func _add_sheerlegs_colliders(parent: Node3D) -> void:
+static func _add_sheerlegs_colliders(parent: Node3D, xf: Transform3D) -> void:
 	var body := StaticBody3D.new()
 	body.name = "SheerlegsCol"
+	body.transform = xf
 	parent.add_child(body)
 	var poles := [
 		[Vector3(-5.2, 1.15, -0.45), Vector3(0.55, 36.8, 0.32), 0.50],
@@ -1973,9 +1985,10 @@ static func _add_sheerlegs_colliders(parent: Node3D) -> void:
 		body.add_child(cs)
 
 
-static func _add_box_collider(parent: Node3D, sz: Vector3, offset: Vector3) -> void:
+static func _add_box_collider(parent: Node3D, xf: Transform3D, sz: Vector3, offset: Vector3) -> void:
 	var body := StaticBody3D.new()
 	body.name = "DeckCol"
+	body.transform = xf
 	parent.add_child(body)
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -2191,14 +2204,22 @@ static func _launch_beacons(root: Node3D, map, ground: Callable) -> void:
 				var pwp := at + fwd * (origin_z + pad_lz)
 				pads.append(Transform3D(pbasis, Vector3(pwp.x, base_y + pc + 0.12, pwp.y)))
 			continue
-		var half_w := minf(w * 0.5 + 2.6, 16.0) if is_lip else clampf(w * 0.30, 8.5, 13.0)
+		var half_w := minf(w * 0.5 + 2.6, 16.0) if is_lip else clampf(w * 0.30, 8.5, maxf(8.5, d * 0.5 - 4.4))
 		var lead := d * (0.28 if is_isle else 0.15)
 		var deck_y := _height(ground, map, at.x, at.y)
 		for side in [-1.0, 1.0]:
 			var pos: Vector2 = at + fwd * lead + right * (half_w * float(side))
 			var y := _height(ground, map, pos.x, pos.y)
-			# Skip flanks that drop off a sheer cliff edge rather than seating on the island deck.
+			# Require the beacon and a 3 m collar all round to sit solidly on stone.
 			if absf(y - deck_y) > 7.5:
+				continue
+			var on_rim := false
+			for off: Vector2 in [Vector2(3.0, 0), Vector2(-3.0, 0), Vector2(0, 3.0), Vector2(0, -3.0)]:
+				var near_y := _height(ground, map, pos.x + off.x, pos.y + off.y)
+				if absf(near_y - y) > 1.2:
+					on_rim = true
+					break
+			if on_rim:
 				continue
 			var scale := 1.25 if is_isle else 1.05
 			var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale)

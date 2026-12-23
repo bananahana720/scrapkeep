@@ -7,6 +7,9 @@ const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Works := preload("res://src/boss/brindle_works.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const Flood := preload("res://src/boss/bank_flood.gd")
+const HotFloor := preload("res://src/combat/hot_floor.gd")
+const Poured := preload("res://tests/support/poured.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
@@ -35,6 +38,7 @@ const PRESS := 25.0
 # PLANT --plant-unscaled-hit -> [90 Hz crane lands on a stopped bare ball]
 # PLANT --plant-late-paint -> [90 Hz crane clears the entire strip at 14 m/s]
 # PLANT --plant-early-bank -> [90 Hz overlapping bank burns wait for landing and share one hit]
+# PLANT --plant-eager-bank -> [90 Hz the bank burns when the drawn front reaches the ball, not before]
 var _t := T.new("brindle_rim_throw_test")
 var _game
 var _boss
@@ -351,6 +355,9 @@ func _check_lift_hitstop_end() -> void:
 
 
 func _run() -> void:
+	# The clock is switched once a drawn frame. A busy machine puts several steps into one frame, and the blow
+	# would land before the switch counts.
+	Engine.max_physics_steps_per_frame = 1
 	while _game.flow == null:
 		await physics_frame
 	await physics_frame
@@ -453,9 +460,13 @@ func _check_marks(hz: int, phase: int, cruise: bool, armored := false) -> void:
 	# A spill pickup on contact can grant a hull upgrade, raising both
 	# current and maximum health. Compare missing health across the hit.
 	var missing := 0.0
+	var fed := [0]
+	var feed := func(amount: int, _at: Vector3, _total: int) -> void: fed[0] += amount
+	_game.events.scrap_collected.connect(feed)
 	for tick in 13 * hz:
 		_game.run.mass = 400.0 if armored else 0.0
 		missing = _game.run.max_hp - _game.run.hp
+		fed[0] = 0 if _hits.is_empty() else fed[0]
 		Harness.put_ball(_game, at, drive)
 		_boss.advance(1.0 / hz)
 		if mark == null:
@@ -482,12 +493,20 @@ func _check_marks(hz: int, phase: int, cruise: bool, armored := false) -> void:
 	var valid: bool = mark != null and mark.warn_seconds >= 0.9
 	var share := 1.0 - DamageRule.ARMOUR_SHARE if armored else 1.0
 	var expected: float = DamageRule.marked(Worlds.BOSSES.brindle.big_hit) * share * (1.0 - _game.run.mitigation if _game.run.armor_mode else 1.0)
-	valid = valid and landed and is_equal_approx(cost, expected)
+	# Scrap picked up in the very step of the hit is armour already and takes its share. Then the hit itself is read.
+	_game.events.scrap_collected.disconnect(feed)
+	valid = valid and landed and (is_equal_approx(cost, expected) or (not armored and fed[0] > 0 and cost < expected and is_equal_approx(_hits[0].amount, expected)))
 	if cruise and mark != null and phase != 2:
 		_cross(hz, mark, source)
 	var verdict := "halves damage through armour" if armored else "lands on a stopped bare ball"
 	_t.check("%d Hz %s %s" % [hz, source, "lands at cruise in the mark" if cruise else verdict],
 		valid, "at %s, hits %s, lost %.1f of %.1f" % [at, _hits, cost, _game.run.max_hp])
+
+
+# A burn that does not wait for its slag to be drawn.
+class EagerFlood extends Flood:
+	func _shows(_point: Vector3) -> bool:
+		return true
 
 
 # Put a second burn under the ball one tick later. Leaving a stopped
@@ -498,11 +517,15 @@ func _check_bank(hz: int) -> void:
 	var tick_seconds := 1.0 / hz
 	var doubled := false
 	var first := -1.0
+	var drawn := -1.0
+	var pour: Hazard
 	for tick in 6 * hz:
 		Harness.put_ball(_game, at)
 		_boss.advance(tick_seconds)
 		if not doubled and not _boss.active_hazards().is_empty():
-			var twin := preload("res://src/boss/bank_flood.gd").new()
+			pour = _boss.active_hazards()[0]
+			var eager := hz == 90 and T.plant_active("--plant-eager-bank")
+			var twin: Flood = EagerFlood.new() if eager else Flood.new()
 			twin.ground = _boss.arena.ground
 			Works.heat_bank(twin, _boss.arena, at, Vector3.ZERO)
 			if hz == 90 and T.plant_active("--plant-early-bank"):
@@ -512,9 +535,18 @@ func _check_bank(hz: int) -> void:
 			doubled = true
 		if first < 0.0 and not _hits.is_empty():
 			first = (tick + 1) * tick_seconds
+		if drawn < 0.0 and is_instance_valid(pour) and Poured.over(pour, at):
+			drawn = (tick + 1) * tick_seconds
+	# The warning keeps its whole length; the pour's run down the bank can only add to it.
+	var landed_at := Rules.EJECT_FLIGHT + Rules.SLAG_WARN
 	_t.check("%d Hz overlapping bank burns wait for landing and share one hit" % hz,
-		doubled and absf(first - Rules.EJECT_FLIGHT - Rules.SLAG_WARN - 0.5) <= 3 * tick_seconds and _hits.size() == 1
+		doubled and first >= landed_at + HotFloor.FIRST_S - 3 * tick_seconds and _hits.size() == 1
 			and _hits[0].source == "brindle_slag", "first %.3f, hits %s" % [first, _hits])
+	# A hot floor hits after FIRST_S in contact, and contact starts when the slag is seen there.
+	var due := drawn + HotFloor.FIRST_S
+	_t.check("%d Hz the bank burns when the drawn front reaches the ball, not before" % hz,
+		drawn > 0.0 and first >= due - 2 * tick_seconds and first <= due + 3 * tick_seconds,
+		"drawn over the ball at %.3f, first burn %.3f" % [drawn, first])
 
 
 # Cross straight through the entire width, from either far edge as well

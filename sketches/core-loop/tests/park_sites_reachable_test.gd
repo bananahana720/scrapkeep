@@ -41,7 +41,7 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const PipeSweep := preload("res://src/world/park/pipe_sweep.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 
-const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
+const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown", "park_kilns", "park_track"]
 const REACH_RADIUS_M := 28.0
 const STEP := 2.0
 const CELLS := 800
@@ -66,8 +66,8 @@ const UNMET := {}
 # "park/stand": who puts it right. A stand a cable's rider meets today, held to the same rule as UNMET.
 const ON_A_CABLE := {"park_pit/survival:copper_bench_yard": "the Pit"}
 
-const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3}
-const ZONE_OF := {"park_dam": "1-1", "park_flume": "1-2", "park_pit": "2-1", "park_sinkhole": "2-2", "park_islands": "3-1", "park_crown": "3-2"}
+const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3, "park_kilns": 4, "park_track": 4}
+const ZONE_OF := {"park_dam": "1-1", "park_flume": "1-2", "park_pit": "2-1", "park_sinkhole": "2-2", "park_islands": "3-1", "park_crown": "3-2", "park_kilns": "4-1", "park_track": "4-2"}
 # Reachable land cap in km2 (nodes with finite d_land, 8 m x 8 m = 64 m2 each).
 const MAX_LAND_KM2 := {
 	"park_dam": 0.42,
