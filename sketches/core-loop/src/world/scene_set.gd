@@ -8,7 +8,9 @@ extends Node3D
 #   post_* roof_*    a roof comes down when two of the posts under it are gone
 #   chain_04 rail_*  a chain end tied to a rail; when it goes, what hangs on the same chain comes down
 #   cloth_04 hook_04 hang from their own origin and sway
+#   pole_20          carries the cloth of the same number down with it
 #   boot_*           falls when the plank under it goes
+#   crib_* board_* thing_*   walls of heavy timber and stone, a board on a wall, loose gear on the ground
 #   bit_wall_3_5     one piece of wall_3, which is drawn as one mesh until it is hit
 # Where a flying piece is follows from the time since it was struck, so it lands in the same spot at any frame rate.
 
@@ -42,6 +44,10 @@ const KINDS := {
 	"boot": {"sway": 0.0, "share": 0.70, "up": 7.0, "turns": 2.0, "flat": 1.0, "sound": "", "dust": ""},
 	"wall": {"sway": 0.0, "share": 0.55, "up": 4.0, "turns": 1.0, "flat": 1.0, "sound": "destructible_timber", "dust": "timber"},
 	"bench": {"sway": 0.0, "share": 0.55, "up": 4.0, "turns": 0.5, "flat": 1.0, "sound": "destructible_timber", "dust": "timber"},
+	"crib": {"sway": 0.0, "share": 0.35, "up": 2.5, "turns": 0.5, "flat": 1.0, "sound": "destructible_timber", "dust": "timber"},
+	"board": {"sway": 0.0, "share": 0.60, "up": 4.0, "turns": 0.5, "flat": 1.0, "sound": "destructible_timber", "dust": "timber"},
+	"thing": {"sway": 0.0, "share": 0.60, "up": 4.0, "turns": 1.0, "flat": 1.0, "sound": "destructible_timber", "dust": ""},
+	"pole": {"sway": 0.0, "share": 0.40, "up": 2.0, "turns": 0.0, "flat": 1.0, "sound": "destructible_timber", "dust": ""},
 	"rail": {"sway": 0.0, "share": 0.50, "up": 3.0, "turns": 0.5, "flat": 1.0, "sound": "destructible_timber", "dust": "timber"},
 	"post": {"sway": 0.0, "share": 0.35, "up": 1.5, "turns": 0.0, "flat": 1.0, "sound": "destructible_timber", "dust": "timber"},
 	"roof": {"sway": 0.0, "share": 0.0, "up": 0.0, "turns": 0.0, "flat": 1.0, "sound": "prop_crew_collapse", "dust": "iron"},
@@ -229,7 +235,7 @@ func _let_go(p: Piece, way: Vector3, at: Vector3) -> void:
 	if dust != "" and _dust.is_valid() and _quiet <= 0.0:
 		_dust.call(there, Vector3(0.6, 0.6, 0.6), dust, (global_basis * way).normalized(), way.length())
 	_sound(p, there)
-	if p.kind == "chain":
+	if p.kind in ["chain", "pole"]:
 		for q in _hanging:
 			if q.number == p.number and not q.loose:
 				_drop(q, LET_GO_WAIT_S)

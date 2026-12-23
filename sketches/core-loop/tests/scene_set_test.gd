@@ -8,14 +8,17 @@ extends SceneTree
 # (d) a chain knocked off its rail lets down what hangs on it; the clothes over the ball fly on with it, past the wall;
 #     and no boot is left where its plank was; the breaking raises dust and is heard;
 # (e) two posts gone bring down the roof over them with its clothes, and no other roof;
-# (f) what flew lies on the ground, in the same place at 60, 90 and 120 Hz.
+# (f) a second scene, a shelter against flying rock: its flag comes down with its pole, a ball through the open side takes
+#     bench and board and stops at nothing, and the roof stays up as long as three of its posts do;
+# (g) what flew lies on the ground, in the same place at 60, 90 and 120 Hz.
 # PLANT --plant-solid -> (b) a solid stands in it
-# PLANT --plant-rate  -> (f) one run is thrown a little harder
+# PLANT --plant-rate  -> (g) one run is thrown a little harder
 
 const T := preload("res://tests/support/t.gd")
 const SceneSet := preload("res://src/world/scene_set.gd")
 const PROPS := "res://src/world/park/props"
 const ROW := {"id": "shed", "model": "world_two/pit_change_house", "at": [30, -362], "yaw_deg": -136.3}
+const SHELTER := {"id": "face_shelter", "model": "world_two/pit_face_shelter", "at": [-250, 52], "yaw_deg": 180}
 const GROUND_Y := 3.0
 const WALL_Z := -2.2
 const GRAVITY := 20.0
@@ -86,6 +89,7 @@ func _run() -> void:
 		for id in places[0]:
 			most = maxf(most, places[0][id].distance_to(places[k].get(id, Vector3.INF)))
 		t.check("and lie in the same places", most < 0.35, "%.3f m apart" % most)
+	_shelter()
 	quit(t.verdict())
 
 
@@ -100,10 +104,33 @@ func _rows() -> void:
 			t.check("%s has its model" % row["id"], ResourceLoader.exists(SceneSet.MODEL % row["model"]))
 
 
-func _stand() -> SceneSet:
+func _shelter() -> void:
+	var flagged := _stand(SHELTER)
+	_roll(flagged, Vector3(-3.3, 1, 8), Vector3(-3.3, 1, -2), 20.0)
+	t.check("the flag comes down with its pole", _gone(flagged, "pole").size() == 1 and _gone(flagged, "cloth").size() == 1, str(_gone(flagged, "")))
+	_on_the_ground(flagged)
+	flagged.free()
+	for speed: float in [14.0, 30.0]:
+		var through := _stand(SHELTER)
+		_roll(through, Vector3(0, 1, 9), Vector3(0, 1, -9), speed)
+		var what := "a ball at %d m/s into the open side" % int(speed)
+		t.check(what + " takes the bench", not _gone(through, "bit_bench").is_empty())
+		t.check(what + " takes the board", not _gone(through, "bit_board").is_empty())
+		t.check(what + " goes through the stones behind it", _gone(through, "bit_crib").size() >= 6, str(_gone(through, "bit_crib").size()))
+		t.eq(what + " leaves the roof", _gone(through, "roof").size(), 0)
+		_on_the_ground(through)
+		through.free()
+	var struck := _stand(SHELTER)
+	_roll(struck, Vector3(2.4, 1, 9), Vector3(2.4, 1, -9), 24.0)
+	t.eq("two of its posts bring the roof down", _gone(struck, "roof"), ["roof_0"])
+	_on_the_ground(struck)
+	struck.free()
+
+
+func _stand(row := ROW) -> SceneSet:
 	var place := SceneSet.new()
 	root.add_child(place)
-	place.setup(ROW, {"ground": func(_x: float, _z: float) -> float: return GROUND_Y, "gravity": GRAVITY,
+	place.setup(row, {"ground": func(_x: float, _z: float) -> float: return GROUND_Y, "gravity": GRAVITY,
 		"dust": func(_at: Vector3, _half: Vector3, _kind: String, _way: Vector3, _speed: float) -> void: _dusts += 1,
 		"sfx": func(_id: String, _at: Vector3, _db: float, _pitch: float) -> void: _sounds += 1})
 	place.set_process(false)
