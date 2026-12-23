@@ -173,7 +173,12 @@ func _bowls_over() -> void:
 	unit.take_in_tow()
 	var before: float = other.hp
 	await _frames(hz * 2)
+	unit.take_damage(unit.hp * 2.0)
+	t.check("whatever strikes it, it stays on the line", unit.towing() and not unit.is_dead(), "")
 	t.check("a machine in tow bowls over what it meets", unit.bowled > 0 and other.hp < before, "%d hits, %.0f damage" % [unit.bowled, before - other.hp])
+	var gone: WeakRef = weakref(unit)
+	await _frames(hz * 3)
+	t.check("and falls apart when the line breaks", gone.get_ref() == null or gone.get_ref().is_dead(), "")
 
 
 func _run() -> void:

@@ -40,6 +40,7 @@ var towed := 0
 var bowled := 0
 
 var _tow_left := 0.0
+var _worn_out := false
 var _down_left := 0.0
 var _length := 0.0
 var _tow_v := Vector3.ZERO
@@ -204,6 +205,16 @@ func _break_line() -> void:
 	_tow_left = 0.0
 	recover_left = _down_left
 	_line.snap()
+	if _worn_out:
+		take_damage(hp)
+
+
+# On the line it holds together, whatever strikes it. It falls apart when the line breaks.
+func take_damage(amount: float) -> float:
+	if towing() and amount >= hp:
+		_worn_out = true
+		amount = maxf(hp - 1.0, 0.0)
+	return super(amount)
 
 
 func _fall(delta: float) -> void:
@@ -243,6 +254,7 @@ func _pose_torn_off() -> void:
 
 func _stand_up() -> void:
 	_down_left = 0.0
+	_worn_out = false
 	_tow_clock = 0.0
 	rotation = Vector3(0.0, rotation.y, 0.0)
 	_tow_v = Vector3.ZERO
@@ -264,8 +276,6 @@ func _bowl_over(player) -> void:
 		combat.flail_hit(other, Flail.BASE_DAMAGE * scale, global_position, Flail.KNOCK * scale)
 		last_damage_source = "flail"
 		take_damage(max_hp * HIT_COST)
-		if is_dead():
-			return
 
 
 func _die() -> void:
@@ -277,6 +287,7 @@ func _die() -> void:
 func _reset_tow() -> void:
 	_tow_left = 0.0
 	_down_left = 0.0
+	_worn_out = false
 	_tow_clock = 0.0
 	_bitten = false
 	_hit_at.clear()
