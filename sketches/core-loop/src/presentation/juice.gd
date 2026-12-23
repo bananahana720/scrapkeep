@@ -247,7 +247,7 @@ func _on_carved(_at: Vector3, seconds: float, speed: float) -> void:
 	var share := clampf(seconds / 1.2, 0.4, 1.0)
 	var preset := punch_preset()
 	var couple := _speed_boost_mult()
-	if audio != null:
+	if audio != null and not _win_plays_out():
 		audio.play("carved", lerpf(-4.0, 0.0, share), clampf(speed / CARVE_PITCH_SPEED, 0.85, 1.25))
 	var travel: Vector3 = player.planar_velocity() if player != null else Vector3.FORWARD
 	var dir := travel.normalized() if travel.length() > 0.2 else Vector3.FORWARD
@@ -261,6 +261,11 @@ func _on_carved(_at: Vector3, seconds: float, speed: float) -> void:
 	if not _reduced_motion:
 		squash(-0.12 * share * float(preset["move_squash"]), dir)
 	rumble("carved", share)
+
+
+func _win_plays_out() -> bool:
+	var flow = ctx.get("flow") if ctx != null else null
+	return flow != null and flow.has_method("plays_out") and flow.plays_out()
 
 
 static func collision_share(row: Dictionary, speed: float) -> float:

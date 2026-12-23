@@ -1,8 +1,8 @@
 extends SceneTree
 
 # Rule: Camp is one place you can roll all over. Where a ball can roll the solid ground lies within 0.3 m of the drawn ground,
-# nothing worth rolling to is over 60 m from the next, a launched ball is thrown by the gate only when it rolls
-# in at speed, and the fence gives way without taking a ball's speed and stands mended, dent and all, next time.
+# nothing worth rolling to is over 60 m from the next, the gate takes a ball that rolls into it, slow or fast,
+# its lamps swing in a passing ball's wind, further for a fast one, and the fence gives way without taking a ball's speed and stands mended, dent and all, next time.
 const T := preload("res://tests/support/t.gd")
 const Grounds := preload("res://tests/support/camp_grounds.gd")
 const Layout := preload("res://src/world/camp_layout.gd")
@@ -36,6 +36,7 @@ func _run() -> void:
 	_drawn_and_solid(grounds.land)
 	_near_enough()
 	_gate(grounds)
+	_lamps(grounds)
 	await _askew(grounds)
 	await _lens(grounds)
 	await _fence(grounds)
@@ -93,15 +94,41 @@ func _gate(grounds) -> void:
 	var mid := frame * Vector3(0.0, 1.0, 0.5)
 	var way := -frame.basis.z
 	_t.check("a ball that only sits in the gate stays", not gate.step(0.011, mid, Vector3.ZERO, true, true))
-	_t.check("a ball that creeps in stays", not gate.step(0.011, mid, way * 4.0, true, true))
 	_t.check("a ball that rolls out of it stays", not gate.step(0.011, mid, way * -20.0, true, true))
 	_t.check("a ball past the side of it stays", not gate.step(0.011, frame * Vector3(5.0, 1.0, 0.5), way * 20.0, true, true))
 	_t.check("a gate that is not ready lets it through", not gate.step(0.011, mid, way * 20.0, false, true))
-	_t.check("a ball that rolls in at speed is taken", gate.step(0.011, mid, way * 12.0, true, true))
+	_t.check("a ball that slides in while its player pulls it back stays", not gate.step(0.011, mid, way * 2.5, true, true, way * -1.0))
+	_t.check("and so does one that is pulled away to the side", not gate.step(0.011, mid, way * 2.5, true, true, frame.basis.x))
+	_t.check("a ball that rolls in slowly is taken", gate.step(0.011, mid, way * 1.5, true, true))
+	gate.open()
+	_t.check("and so is a fast one its player drives in", gate.step(0.011, mid, way * 12.0, true, true, (way + frame.basis.x * 0.5).normalized()))
 	_t.check("once", not gate.step(0.011, mid, way * 12.0, true, true))
 	for i in 30:
 		gate.step(0.011, mid, way * 12.0, true, true)
 	_t.check("and the arms close behind it", gate.closed == 1.0 and gate.pressure > 0.9, "%.2f %.2f" % [gate.closed, gate.pressure])
+
+
+# Two seconds after a ball went by at that speed, 6 m beside the gate.
+func _sway(grounds, speed: float, motion: bool, hz: int) -> float:
+	var gate := Gate.new()
+	grounds.root.add_child(gate)
+	gate.setup(grounds.yard)
+	var frame: Transform3D = grounds.yard.places["gate"].transform
+	var most := 0.0
+	for i in int((40.0 / speed + 2.0) * hz):
+		gate.step(1.0 / hz, frame * Vector3(12.0, 1.0, 20.0 - speed * i / hz), frame.basis * Vector3(0.0, 0.0, -speed), false, motion)
+		most = maxf(most, gate.sway())
+	gate.queue_free()
+	return most
+
+
+func _lamps(grounds) -> void:
+	var slow := _sway(grounds, 6.0, true, 60)
+	var fast := _sway(grounds, 30.0, true, 60)
+	_t.check("a ball that rolls by swings the lamps", slow > deg_to_rad(4.0), "%.1f degrees" % rad_to_deg(slow))
+	_t.check("a fast one swings them further", fast > slow * 1.8, "%.1f and %.1f degrees" % [rad_to_deg(slow), rad_to_deg(fast)])
+	_t.check("the same at every tick rate", absf(_sway(grounds, 14.0, true, 120) / _sway(grounds, 14.0, true, 60) - 1.0) < 0.1)
+	_t.eq("whoever wants less motion sees them hang still", _sway(grounds, 30.0, false, 60), 0.0)
 
 
 func _ball(parent: Node3D) -> RigidBody3D:

@@ -229,8 +229,8 @@ const ROWS := {
 	# The ball is the player's until the row ends. The line comes after the second beat from below, as mind_rest.gd has it,
 	# and the rest of the row is the last glove being held out, with nothing written.
 	"mind_hired": {"priority": 3, "on": "rout", "boss": "mind", "settle": 2.8, "hold_cap": 13.0, "play_out": true,
-		"full": [{"kind": "caption", "at": 10.1, "for": 2.5, "slot": "left_low", "text": "Foreman: \"That was never me. I was following.\""}],
-		"short": [{"kind": "caption", "at": 10.1, "for": 2.5, "slot": "left_low", "text": "Foreman: \"That was never me. I was following.\""}]},
+		"full": [{"kind": "caption", "at": 10.1, "for": 2.5, "slot": "left_low", "text": "That was never me. I was following."}],
+		"short": [{"kind": "caption", "at": 10.1, "for": 2.5, "slot": "left_low", "text": "That was never me. I was following."}]},
 }
 
 

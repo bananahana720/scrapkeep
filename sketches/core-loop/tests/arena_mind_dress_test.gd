@@ -52,8 +52,8 @@ func _run() -> void:
 	if dress == null:
 		_finish()
 		return
-	_t.check("the crown remains over the summit", mod._dress != null and mod._dress.base.find_child("CrownFrame", true, false) != null
-		and mod._dress.global_position.is_equal_approx(dress.global_position))
+	_t.check("the crown remains over the summit", mod.find_child("MindDress", true, false).base.find_child("CrownFrame", true, false) != null
+		and mod.find_child("MindDress", true, false).global_position.is_equal_approx(dress.global_position))
 	_t.check("greybox floor mesh alone is hidden", not _floor(mod).visible and mod.pad.visible and not pad_shape.disabled)
 	_t.eq("dressing adds no physics body", dress.find_children("*", "CollisionObject3D", true, false).size(), 0)
 	_t.eq("dressing adds no collision shape", dress.find_children("*", "CollisionShape3D", true, false).size(), 0)
@@ -66,6 +66,7 @@ func _run() -> void:
 		and fight_sky != null and fight_sky.get_shader_parameter("panorama") != null
 		and fight_sky.get_shader_parameter("horizon_tint") == WorldLook.ARENAS.mind.grade.horizon)
 	_t.eq("fight ambient is the dusk blue", _game.ctx.terrain.environment.ambient_light_color, Color("9097bd"))
+	var sky_light: float = _game.ctx.terrain.environment.background_energy_multiplier
 	_t.check("fight sun has the dusk bearing", _sun().rotation_degrees.is_equal_approx(Vector3(-14.0, 60.0, 0.0)))
 	var seen = Harness.counter(_game)
 	mod.jump_to_phase(4)
@@ -78,7 +79,8 @@ func _run() -> void:
 		await physics_frame
 	await physics_frame
 	_t.check("the light goes down before the sky's own comes back", darkest < 0.5 * WorldLook.ARENAS.mind.sun_energy, "%.2f" % darkest)
-	_t.check("and comes back whole and paler, over the same arena", is_equal_approx(_sun().light_energy, WorldLook.ARENAS.mind.sun_energy)
+	_t.check("the day is back in the sky", is_equal_approx(_game.ctx.terrain.environment.background_energy_multiplier, sky_light))
+	_t.check("the arena stays darker than in the fight, and paler", is_equal_approx(_sun().light_energy, Dress.DAY_SHARE * WorldLook.ARENAS.mind.sun_energy)
 		and _sun().light_color.s < 0.5 * dusk.s and _game.ctx.terrain.environment.sky.sky_material == fight_sky,
 		"%.2f %s" % [_sun().light_energy, _sun().light_color])
 	var towers := dress.find_child("Towers", true, false) as MeshInstance3D

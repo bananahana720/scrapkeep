@@ -281,7 +281,9 @@ static func _weigh_held(held: Node3D, locked: bool, near: Array[Dictionary], far
 
 # Only the few whose line will be looked at are kept, so a crowd is never sorted.
 static func _keep(best: Array[Dictionary], most: int, enemy: Node3D, off: float, under: bool, held: bool, score: float) -> void:
-	if not enemy is CollisionObject3D or (enemy.collision_layer & Augments.ENEMY_MASK) == 0 or not Augments.hookable_body(enemy):
+	# A Warden without a guard gives the line nothing to pull on.
+	if not enemy is CollisionObject3D or (enemy.collision_layer & Augments.ENEMY_MASK) == 0 or not Augments.hookable_body(enemy) \
+			or enemy.get_meta("guardless", false):
 		return
 	var place := best.size()
 	while place > 0 and score < best[place - 1].score:
@@ -361,8 +363,9 @@ static func marks_surface(aim: Dictionary) -> bool:
 
 static func warden_guarded(aim: Dictionary) -> bool:
 	var body = aim.get("body")
-	return is_instance_valid(body) and body.get("kind") == "warden" \
-		and body.has_method("staggered") and not body.staggered()
+	return is_instance_valid(body) and body.get("kind") == "warden" and not body.get_meta("guardless", false) \
+		and body.has_method("staggered") and not body.staggered() \
+		and not (body.has_method("just_struck") and body.just_struck())
 
 
 static func line_snapshot(player) -> Dictionary:

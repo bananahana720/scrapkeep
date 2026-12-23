@@ -29,6 +29,36 @@ func run(t) -> void:
 	_fair(t)
 	_ahead(t)
 	_ahead_on_a_circle(t)
+	_wide(t)
+
+
+# After a hit the next strike is a clear miss for a ball that stands, brakes or rolls on, wherever it is and whichever way
+# it goes. The machine stops a ball that comes at it.
+func _wide(t) -> void:
+	var nearest := INF
+	var where := ""
+	for half: float in [MindAttacks.HAND_HALF, MindAttacks.SLAP_HALF]:
+		for warn: float in [0.7, 1.0, 1.6]:
+			for r: float in [3.5, 5.0, 8.0, 14.0, 22.0, 33.0]:
+				for speed: float in [0.0, 6.0, 14.0, 24.0]:
+					for k in 16:
+						var ball := Vector3.RIGHT * r
+						var going := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 16.0) * speed
+						var lands := warn + MindAttacks.HAND_LIVE
+						var way := Mind.way_wide(Vector3.ZERO, Mind.path_ahead(ball, going, lands, Vector3.ZERO), half)
+						var near := r
+						for tick in int(lands * 30.0) + 1:
+							var at := (ball + going * tick / 30.0).limit_length(MindRoom.rim_r())
+							if at.length() < near and at.length() < Mind.BLOCKED_R:
+								break
+							near = at.length()
+							var beside := absf(way.cross(at).y) - half
+							var behind := -at.dot(way)
+							var gap := maxf(beside, behind)
+							if gap < nearest:
+								nearest = gap
+								where = "%.0f m out, %.0f m/s, turn %d of 16, %.1f s ahead, after %.1f s" % [r, speed, k, warn, tick / 30.0]
+	t.check("a strike that spares the ball passes it by at least 1.5 m", nearest >= 1.5, "%.2f m: %s" % [nearest, where])
 
 
 # {count: [seconds it was passed]} over some seconds, with the music `heard` as a Callable(clock) -> bar row.
@@ -143,9 +173,10 @@ func _help(t) -> void:
 	t.eq("until a blow lands", guard.open_counts(3), 3)
 
 
-# Every line of a script that reaches the ball by anything but a plain read, or the camera at all.
+# Every line of a script that reaches the ball or the camera by anything but a plain read.
 func _touches(code: String) -> Array:
-	var reads := RegEx.create_from_string("ctx\\.player\\.(ball_position\\(\\)|shown_position\\(\\)|planar_velocity\\(\\)|speed_tier\\(\\)|state\\.velocity(?!\\s*[-+*/]?=[^=])|kit$)|ctx\\.player [!=]= null")
+	var unwritten := "(?!(\\.\\w+)?\\s*[-+*/]?=[^=])"
+	var reads := RegEx.create_from_string("ctx\\.player\\.(ball_position\\(\\)|shown_position\\(\\)|planar_velocity\\(\\)|speed_tier\\(\\)|state\\.(velocity|grounded)\\b" + unwritten + "|kit$)|ctx\\.player [!=]= null|\\bcamera\\.global_position\\b" + unwritten)
 	var bad := RegEx.create_from_string("ctx\\.player\\b|linear_velocity|angular_velocity|apply_(central_)?(impulse|force)|reset_to|camera\\.|\\.yaw\\b|kit\\.(hooked|anchor_body)\\s*=[^=]|kit\\.\\w*(hook|winch|release|grapple|brake|boost)\\w*\\(")
 	var out := []
 	for line in code.split("\n"):
@@ -163,9 +194,11 @@ func _hands_off(t) -> void:
 			found.append("%s: %s" % [file, line])
 	t.check("no script of the fight writes the ball or the camera", found.is_empty() and scripts.size() >= 8, "%s" % [found])
 	var planted := ["ctx.player.state.velocity = Vector3.ZERO", "ctx.player.state.velocity *= 0.5", "ctx.player.body().linear_velocity = push",
-		"ctx.player.reset_to(at)", "ctx.player.body().apply_central_impulse(push)", "kit.hooked = false", "kit.release_hook()", "ctx.camera.yaw = 0.0"]
+		"ctx.player.reset_to(at)", "ctx.player.body().apply_central_impulse(push)", "kit.hooked = false", "kit.release_hook()", "ctx.camera.yaw = 0.0",
+		"ctx.player.state.velocity.x = 0.0", "ctx.player.state.grounded = true", "camera.global_position = eye", "camera.global_position.y += 1.0"]
 	t.eq("a write planted in it is caught", _touches("\n".join(planted)), planted)
-	t.eq("a plain read is not", _touches("var gap := ctx.player.state.velocity == Vector3.ZERO\nvar ball: Vector3 = ctx.player.ball_position()"), [])
+	t.eq("a plain read is not", _touches("var gap := ctx.player.state.velocity == Vector3.ZERO\nvar ball: Vector3 = ctx.player.ball_position()"
+		+ "\nif not ctx.player.state.grounded:\nvar eye := camera.global_position if camera != null else ball"), [])
 
 
 # A ball that rolls straight on at 14 m/s from the middle of a mark is out before it strikes. The hand is as long as the
