@@ -12,6 +12,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const SmashGroups := preload("res://src/world/smash_groups.gd")
+const SmashShow := preload("res://src/world/smash_show.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -156,6 +157,7 @@ func _rides_the_lid() -> void:
 func _decks() -> void:
 	var groups = _g.world.smash_groups
 	_t.check("nothing was refused its place", _g.ctx.destructibles.refusals().is_empty(), str(_g.ctx.destructibles.refusals()))
+	_cloth_bounds()
 	var screens := await _roll(Vector2(0, -694), Vector2(0, 1), 30.0, 44.0)
 	_t.check("the wind takes all the screens once two are gone", groups.left_in(SCREENS) == 0, "%d left" % groups.left_in(SCREENS))
 	_t.check("and the ball goes on", screens["reached"] and screens["kept"] > 0.8, str(screens))
@@ -266,6 +268,49 @@ func _enter(retry: bool) -> void:
 	for i in 240:
 		await physics_frame
 	_g.run.set_max_hp(99999.0)
+
+
+# Every visible cloth on every fin_cloths line must stay within 1.5 m below its break box and intersect it.
+func _cloth_bounds() -> void:
+	var size: Vector3 = SmashGroups.PIECES["cloth_line"]["size"]
+	var half := size * 0.5
+	var box := AABB(-half, size)
+	var floor_y := -half.y - 1.5
+	var show := SmashShow.new()
+	show.setup(Color.WHITE, Callable(_g.ctx.terrain, "height"))
+	var row_count := 0
+	for row: Dictionary in _g.ctx.terrain.map().park["smash_rows"]:
+		if row["id"] == CLOTHS:
+			row_count = (row["at"] as Array).size()
+	var worst_y := INF
+	var outside := []
+	var too_low := []
+	var checked := 0
+	for i in row_count:
+		var dressed := show.dress("cloth_line", half.y, "%s_check_%d" % [CLOTHS, i], i)
+		var visual: Node3D = dressed["visual"]
+		for child in visual.get_children():
+			if not (child is MeshInstance3D) or not String(child.name).begins_with("Cloth") or not child.visible:
+				continue
+			checked += 1
+			var verts: PackedVector3Array = (child.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var cloth_box := AABB()
+			for k in verts.size():
+				var p: Vector3 = child.transform * verts[k]
+				cloth_box = AABB(p, Vector3.ZERO) if k == 0 else cloth_box.expand(p)
+			worst_y = minf(worst_y, cloth_box.position.y)
+			if cloth_box.position.y < floor_y:
+				too_low.append("line%d/%s=%.2f" % [i, child.name, cloth_box.position.y])
+			if not box.intersects(cloth_box):
+				outside.append("line%d/%s=%s" % [i, child.name, cloth_box])
+		(dressed["visual"] as Node).free()
+		if dressed.has("remains"):
+			(dressed["remains"] as Node).free()
+	show.free()
+	_t.check("every visible cloth stays within 1.5 m below the break box (%d checked)" % checked,
+		checked > 0 and too_low.is_empty(), "worst=%.2f floor=%.2f bad=%s" % [worst_y, floor_y, str(too_low)])
+	_t.check("no visible cloth lies wholly outside the break box",
+		checked > 0 and outside.is_empty(), "outside=%s" % str(outside))
 
 
 # Out where the lid ends it lies under the deck, and two metres out from the hole it is level with it.

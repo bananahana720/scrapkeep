@@ -395,7 +395,7 @@ func map_rails() -> Array:
 			_cached_rails = RideRail.extract_map_rails(ctx.terrain.map())
 	if _extra_rails.is_empty():
 		return _cached_rails
-	return _cached_rails + _extra_rails
+	return _cached_rails + _extra_rails.filter(func(rail: Dictionary) -> bool: return rail.get("clear", true))
 
 
 func set_extra_rails(rails: Array) -> void:
