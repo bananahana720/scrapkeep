@@ -1,6 +1,6 @@
 """The Pit's old timber barricade across a haul road, 4.0 x 2.6 x 1.4 m: a wall the ball smashes through.
 
-pit_barricade         eight upright slabs of grey mine timber with daylight between them, on two rails and
+pit_barricade         eight upright slabs of weathered mine timber with daylight between them, on two rails and
                       four raking struts. One slab is snapped and hangs, one is split from the top.
 pit_barricade_broken  the same barricade in the pieces it flies apart into, in place, and the stumps that stay
 
@@ -34,7 +34,7 @@ STUMPS = (1, 4, 6)
 STRUTS = [(-2, 1), (-2, -1), (2, 1), (2, -1)]
 
 
-def grey(*key):
+def weathered(*key):
     base = mix(c.TIMBER, c.TIMBER_DARK, 0.25 + 0.75 * noise("tone", *key))
     return shade(base, 0.8 + 0.25 * noise("shade", *key))
 
@@ -49,7 +49,7 @@ def top_of(i):
 
 def stave(b, i, y0, y1, x0=-WIDE / 2, x1=WIDE / 2, torn0=False, torn1=False, place=None):
     """One upright slab from y0 to y1. A torn end is ragged and shows fresh wood."""
-    colour = grey("stave", i)
+    colour = weathered("stave", i)
     lean = (noise("lean", i) - 0.5) * 0.05
     steps = [y0, y0 + (y1 - y0) * 0.45, y1]
 
@@ -78,7 +78,7 @@ def stave(b, i, y0, y1, x0=-WIDE / 2, x1=WIDE / 2, torn0=False, torn1=False, pla
 def bolts(b, i):
     for y in RAILS:
         if y < top_of(i) and not (i == SNAPPED and y > 1.0):
-            b.bolt("sluice_iron", (middle(i), y, -THICK - 0.006), (0, 0, -1), 0.045, c.RUST_DARK, h=0.03)
+            b.bolt("sluice_iron", (middle(i), y, -THICK - 0.006), (0, 0, -1), 0.045, c.IRON_DARK, h=0.03)
 
 
 def hanging(i):
@@ -114,7 +114,7 @@ def rail(b, y, x0, x1, torn=False):
         return [V(x, y + sag - 0.085, THICK), V(x, y + sag + 0.085, THICK),
                 V(x, y + sag + 0.085, RAIL_Z + 0.07), V(x, y + sag - 0.085, RAIL_Z + 0.07)]
     c.loft(b, "canal_timber", [ring(x0 + (x1 - x0) * k / 4.0) for k in range(5)],
-           lambda seg, side: (c.TIMBER_FRESH if torn else c.TIMBER_END) if seg in (-1, 4) else grey("rail", y, side))
+           lambda seg, side: (c.TIMBER_FRESH if torn else c.TIMBER_END) if seg in (-1, 4) else weathered("rail", y, side))
 
 
 def strut(b, x, side):
@@ -123,7 +123,7 @@ def strut(b, x, side):
     ring = lambda q: [q + V(-0.075, 0, -0.07), q + V(0.075, 0, -0.07), q + V(0.075, 0, 0.07), q + V(-0.075, 0, 0.07)]  # noqa: E731
     foot.z -= side * 0.07
     c.loft(b, "canal_timber", [ring(foot), ring(head)],
-           lambda seg, k: c.TIMBER_END if seg != 0 else grey("strut", x, side, k))
+           lambda seg, k: c.TIMBER_END if seg != 0 else weathered("strut", x, side, k))
 
 
 def whole():
