@@ -168,6 +168,13 @@ func fire() -> bool:
 	return true
 
 
+func stand_spent() -> void:
+	super()
+	_signal.finish(false)
+	_hopper.settle(false)
+	_sync_state_visuals()
+
+
 func alive() -> int:
 	var n := 0
 	for enemy in pack:
