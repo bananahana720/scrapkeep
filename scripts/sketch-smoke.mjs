@@ -66,6 +66,9 @@ const TIMEOUT_MARKER = /^#\s*smoke:.*\btimeout=(\d+)s\b/;
 const MAX_TIMEOUT_MS = 360_000;
 const MAX_BOT_TIMEOUT_MS = 2_400_000;
 const BOT_TIMEOUT_MS = 1_200_000;
+const LONG_MIN_MS = 600_000;
+const LONG_UNTIMED_MS = 1_200_000;
+const LIMIT_FACTOR = 4;
 
 export function isBot(source) {
   return source.split("\n", MARKER_LINES).some((line) => BOT_MARKER.test(line.replace(/\r$/, "")));
@@ -94,7 +97,8 @@ export function timeScale(env = process.env) {
   return scale;
 }
 
-export function testTimeoutMs(source, scale = 1) {
+// quirk: macrun sets SMOKE_LONG_LIMITS, because a healthy test on a busy Mac outlasts the limits below and then has no verdict.
+export function testTimeoutMs(source, scale = 1, timedMs, env = process.env) {
   const bots = isBot(source);
   let limit = bots ? BOT_TIMEOUT_MS : TIMEOUT_MS;
   for (const line of source.split("\n", MARKER_LINES)) {
@@ -107,7 +111,23 @@ export function testTimeoutMs(source, scale = 1) {
       break;
     }
   }
-  return Math.round(limit * scale);
+  const own = Math.round(limit * scale);
+  if (env.SMOKE_LONG_LIMITS !== "1") return own;
+  const long = Number.isFinite(timedMs)
+    ? Math.max(LONG_MIN_MS, timedMs * LIMIT_FACTOR)
+    : LONG_UNTIMED_MS;
+  return Math.max(own, long);
+}
+
+// quirk: one engine runs a whole batch, so the sum of the single limits lets one hung test hold it for over an hour.
+export function batchTimeoutMs(rows) {
+  const sum = rows.reduce((total, row) => total + row.timeoutMs, 0);
+  const longest = Math.max(...rows.map((row) => row.timeoutMs));
+  const measured = rows.reduce(
+    (total, row) => total + (Number.isFinite(row.timedMs) ? row.timedMs : SMOKE_BATCH_FALLBACK_MS),
+    0,
+  );
+  return Math.min(sum, Math.max(longest, measured * LIMIT_FACTOR));
 }
 
 export function isSolo(source) {
@@ -1157,7 +1177,7 @@ async function runBatchJobs(batchJobs) {
   const fixedFps = batchJobs[0].fixedFps ?? null;
   const fixedFpsArgs = fixedFps ? ["--fixed-fps", String(fixedFps)] : [];
   const rels = batchJobs.map((job) => job.rel);
-  const timeoutMs = batchJobs.reduce((sum, job) => sum + (job.timeoutMs || TIMEOUT_MS), 0);
+  const timeoutMs = batchTimeoutMs(batchJobs);
   const dataHome = mkdtempSync(path.join(os.tmpdir(), "sketch-smoke-"));
   const started = Date.now();
   const result = await new Promise((resolve) => {
@@ -1395,8 +1415,8 @@ async function main() {
       const isSoloJob = isSolo(source);
       const fixedFps = testFixedFps(source);
       const fixedFpsArgs = fixedFps ? ["--fixed-fps", String(fixedFps)] : [];
-      const timeoutMs = testTimeoutMs(source, scale);
       const timedMs = timings[rel];
+      const timeoutMs = testTimeoutMs(source, scale, timedMs);
       const canBatch =
         options.batch &&
         batchSize > 1 &&
@@ -1416,6 +1436,7 @@ async function main() {
         canBatch,
         solo: isSoloJob,
         timeoutMs,
+        timedMs,
         quarantined: quarantine.has(path.posix.basename(script, ".gd")),
         quarantine: quarantineRows.find((row) => row.test === path.posix.basename(script, ".gd")),
       };

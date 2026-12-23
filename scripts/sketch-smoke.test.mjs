@@ -2149,3 +2149,21 @@ test("a test stopped at its time limit is neither a pass nor a fail", async () =
   assert.deepEqual(verdict.stopped, ["hung_test"]);
   assert.equal(verdict.failed.length, 1);
 });
+
+test("a long-limit run gives a test four times its measured time, never under ten minutes", () => {
+  const long = { SMOKE_LONG_LIMITS: "1" };
+  assert.equal(testTimeoutMs("extends SceneTree\n", 1, 5_000, long), 600_000);
+  assert.equal(testTimeoutMs("extends SceneTree\n", 1, 359_000, long), 1_436_000);
+  assert.equal(testTimeoutMs("extends SceneTree\n", 1, undefined, long), 1_200_000);
+  assert.equal(testTimeoutMs("# smoke: bots timeout=2400s\n", 1, 5_000, long), 2_400_000);
+  assert.equal(testTimeoutMs("extends SceneTree\n", 1, 359_000, {}), 180_000);
+});
+
+test("a batch limit is four times its measured time, not the sum of its single limits", () => {
+  const rows = (count, timeoutMs, timedMs) =>
+    Array.from({ length: count }, () => ({ timeoutMs, timedMs }));
+  assert.equal(smoke.batchTimeoutMs(rows(24, 600_000, 2_000)), 600_000);
+  assert.equal(smoke.batchTimeoutMs(rows(24, 180_000, 20_000)), 1_920_000);
+  assert.equal(smoke.batchTimeoutMs(rows(2, 180_000, 100_000)), 360_000);
+  assert.equal(smoke.batchTimeoutMs(rows(24, 180_000, undefined)), 960_000);
+});

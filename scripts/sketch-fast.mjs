@@ -39,6 +39,7 @@ import {
   takeBatchPacked,
   testFixedFps,
   testTimeoutMs,
+  batchTimeoutMs,
 } from "./sketch-smoke.mjs";
 import { noVerdictLine } from "./lib/no-verdict.mjs";
 import { readLedger } from "./known-failing.mjs";
@@ -2076,6 +2077,7 @@ async function main() {
       receipt.failed_runs.push(kept);
       return run;
     };
+  const limitFor = (test) => testTimeoutMs(sourceOf(sketchDir, test), 1, timings[test]);
   const godot = (dir, test, timeoutMs, onChild, skip = () => false) =>
     inLane(() =>
       shouldStop() || skip()
@@ -2148,7 +2150,7 @@ async function main() {
 
   async function confirm(first) {
     const source = sourceOf(sketchDir, first.test);
-    const timeoutMs = testTimeoutMs(source);
+    const timeoutMs = limitFor(first.test);
     let rerun;
     let baseRun = null;
     if (isSolo(source)) {
@@ -2271,9 +2273,8 @@ async function main() {
     batchable(sourceOf(sketchDir, row.test));
   async function runBatched(rows, fixedFps = null) {
     const tests = rows.map((row) => row.test);
-    const timeoutMs = rows.reduce(
-      (sum, row) => sum + testTimeoutMs(sourceOf(sketchDir, row.test)),
-      0,
+    const timeoutMs = batchTimeoutMs(
+      rows.map((row) => ({ timeoutMs: limitFor(row.test), timedMs: timings[row.test] })),
     );
     const batch = await inLane(() =>
       shouldStop()
@@ -2291,7 +2292,7 @@ async function main() {
       }
       keepRed("batch")(run);
       log(`  ${run.test} red in a warm batch (${run.reason}); rerunning it alone`);
-      const alone = await godot(sketchDir, run.test, testTimeoutMs(sourceOf(sketchDir, run.test)));
+      const alone = await godot(sketchDir, run.test, limitFor(run.test));
       receipt.batch.reruns.push({ test: run.test, batch_reason: run.reason, alone_ok: alone.ok });
       await handle(alone);
     }
@@ -2311,7 +2312,7 @@ async function main() {
         continue;
       }
       const row = rows[0] ?? queue.shift();
-      const result = await godot(sketchDir, row.test, testTimeoutMs(sourceOf(sketchDir, row.test)));
+      const result = await godot(sketchDir, row.test, limitFor(row.test));
       await handle(result);
     }
   }
@@ -2335,11 +2336,7 @@ async function main() {
   if (bootFailed) finish();
   for (const row of lanePlan.solo) {
     if (shouldStop()) break;
-    await handle(
-      await runGodot(sketchDir, row.test, testTimeoutMs(sourceOf(sketchDir, row.test))).then(
-        keepRed("head"),
-      ),
-    );
+    await handle(await runGodot(sketchDir, row.test, limitFor(row.test)).then(keepRed("head")));
   }
   receipt.results = results;
   receipt.quarantined = results
@@ -2408,14 +2405,9 @@ async function main() {
       const plantResults = await Promise.all(
         plantJobs.map((job) =>
           inLane(async () => {
-            const run = await runGodot(
-              sketchDir,
-              job.test,
-              testTimeoutMs(sourceOf(sketchDir, job.test)),
-              () => {},
-              null,
-              [job.flag],
-            );
+            const run = await runGodot(sketchDir, job.test, limitFor(job.test), () => {}, null, [
+              job.flag,
+            ]);
             const judged = judgePlantRun(run, job.check);
             const head = noVerdictRun(run)
               ? noVerdictLine(`plant ${job.test} ${job.flag}`, run.ms)
