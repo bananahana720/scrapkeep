@@ -39,6 +39,11 @@ const RUN_SPEED := Vector2(12.0, 46.0)
 const RUN_AHEAD_M := 9.0
 const RUN_PUSH := 24.0
 const LEAP_UP := 1.6
+const RACE_PAYS := 2
+const RACE_KEG_UP := 7.0
+const TUMBLE_S := 0.95
+const TUMBLE_M := 9.0
+const TUMBLE_UP := 1.8
 const KEG_RADIUS := 0.62
 const DROP_OUT := 2.2
 const KICK_NEAR_M := 0.7
@@ -156,9 +161,13 @@ func _race(ball: Vector3, delta: float) -> void:
 	_travel += _run_speed * delta
 	global_position = _run.from + _run.way * _travel
 	if _travel >= float(_run.length):
-		for hand in _pack.duplicate():
-			if is_instance_valid(hand.enemy) and hand.woken < 0.0:
-				hand.enemy.notice("seen")
+		var still := _pack.filter(func(hand: Dictionary) -> bool: return is_instance_valid(hand.enemy) and hand.woken < 0.0)
+		# Whoever is behind when it ends does not get off, but falls off.
+		still.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return a.enemy.global_position.dot(_run.way) < b.enemy.global_position.dot(_run.way))
+		for i in still.size():
+			still[i].tumbles = i == 0
+			still[i].enemy.notice("seen")
 
 
 func _go() -> void:
@@ -242,7 +251,7 @@ func _add_sound(trade: String) -> void:
 
 func _join(enemy, stage: Dictionary, track, stands: bool, offset: Vector3, alert: float) -> void:
 	_pack.append({"enemy": enemy, "stage": stage, "track": track, "stands": stands, "offset": offset, "alert": alert,
-		"cause": "", "tell": INF, "woken": -1.0, "yaw": 0.0, "seat": _pack.size(), "from": enemy.global_position})
+		"cause": "", "tell": INF, "woken": -1.0, "yaw": 0.0, "tumbles": false, "seat": _pack.size(), "from": enemy.global_position})
 	enemy.start_work(self)
 
 
@@ -271,6 +280,8 @@ func wake(enemy, cause: String) -> void:
 			hand.yaw = enemy.rotation.y
 			if racing():
 				_let_roll(hand)
+				if cause == "hit":
+					_off_the_barrel(hand)
 			_drop(hand.stage)
 			enemy.noticed.emit(cause)
 			if cause != "told":
@@ -297,6 +308,14 @@ func _let_roll(hand: Dictionary) -> void:
 	if keg < _props.size() and not _props[keg].loose:
 		_props[keg].loose = true
 		_props[keg].flying = _run.way * _run_speed + Vector3.UP * 2.0
+
+
+# One blow is enough up there, it pays double, and the barrel goes with the ball.
+func _off_the_barrel(hand: Dictionary) -> void:
+	hand.enemy.hp = minf(hand.enemy.hp, 1.0)
+	hand.enemy.scrap_value *= RACE_PAYS
+	if hand.seat < _props.size():
+		_props[hand.seat].flying = _player.planar_velocity() * 1.15 + Vector3.UP * RACE_KEG_UP
 
 
 func _tell_from(enemy) -> void:
@@ -433,6 +452,9 @@ func _busy(stage: Dictionary) -> bool:
 
 # A start, a turn towards the ball, and then it belongs to itself again.
 func _startle(hand: Dictionary, ball: Vector3, delta: float) -> void:
+	if hand.tumbles:
+		_tumble(hand, delta)
+		return
 	hand.woken += delta
 	var enemy = hand.enemy
 	var to: Vector3 = ball - enemy.global_position
@@ -441,6 +463,22 @@ func _startle(hand: Dictionary, ball: Vector3, delta: float) -> void:
 	var last := sin(PI * clampf((hand.woken - delta) / START_S, 0.0, 1.0)) * START_UP
 	enemy.global_position.y += hop - last
 	enemy.global_basis = Basis(Vector3.UP, lerp_angle(hand.yaw, atan2(-to.x, -to.z), smoothstep(0.3, 1.0, t)))
+	if t >= 1.0:
+		_pack.erase(hand)
+		enemy.end_work()
+
+
+# Head over heels off its barrel and on along the slope, and up again.
+func _tumble(hand: Dictionary, delta: float) -> void:
+	var enemy = hand.enemy
+	if hand.woken == 0.0:
+		hand.from = enemy.global_position
+	hand.woken += delta
+	var t := clampf(hand.woken / TUMBLE_S, 0.0, 1.0)
+	var spot: Vector3 = hand.from + _run.way * TUMBLE_M * (1.0 - (1.0 - t) * (1.0 - t))
+	var ground: float = _terrain.height(spot.x, spot.z) + enemy.half_height
+	spot.y = maxf(ground, lerpf(hand.from.y, ground, t * t) + sin(PI * t) * TUMBLE_UP)
+	enemy.global_transform = Transform3D(Basis(Vector3.UP, hand.yaw) * Basis(Vector3.RIGHT, -TAU * smoothstep(0.0, 1.0, t)), spot)
 	if t >= 1.0:
 		_pack.erase(hand)
 		enemy.end_work()

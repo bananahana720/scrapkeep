@@ -15,6 +15,7 @@ const SAMPLES := 50.0
 const TOP := Vector3(0.0, 2.0, 0.0)
 const ROD_TIP := Vector3(0.0, 3.1, -2.9)
 const TICK_RATES := [60, 90, 120]
+const RACE_BALL := Vector2(124.0, 170.0)
 
 var game
 var ball: Vector3
@@ -259,33 +260,68 @@ func _too_near() -> void:
 	t.check("nobody pretends right in front of the ball", made[1].all(func(enemy) -> bool: return not is_instance_valid(enemy) or not enemy.is_at_work()))
 
 
-# They wait at the line, go when the ball comes, stay beside it and get off at the end.
+# On the Dam's own track, the ball coming down beside it as a player does. They
+# wait at the line, go when the ball comes, stay beside it, and at the end one
+# gets off and one falls off.
 func _barrel_race() -> void:
-	var row := {"from": Vector2(ball.x + 60.0, ball.z + 14.0), "to": Vector2(ball.x + 175.0, ball.z + 14.0), "waits": "line_up", "act": "derby",
-		"sound": "field_pump_relay_active", "starts_m": 48.0}
+	var row: Dictionary = Acts.RACES.park_dam
+	var above: Vector3 = game.ctx.terrain.drop_point(RACE_BALL.x, RACE_BALL.y, 1.05)
 	for hz in TICK_RATES:
 		var usual := Engine.physics_ticks_per_second
 		Engine.physics_ticks_per_second = hz
 		await _start_over()
-		var pack := []
-		for i in 2:
-			pack.append(game.combat.spawn_enemy("chaser", game.ctx.terrain.drop_point(row.from.x, row.from.y + 4.0 * i, 1.5)))
-		var race := CampWork.line_up(row, pack, game.ctx.root, game.ctx.player, game.ctx.terrain, game.events)
-		await _frames(2.0)
+		var pack := await _racers(row, above)
+		var race: Node3D = pack.pop_back()
 		t.check("nobody starts before the ball comes, %d Hz" % hz, not race.racing() and pack.all(func(enemy) -> bool: return enemy.is_at_work()))
 		var beside := 0.0
-		for i in ceili(8.0 * hz):
-			game.player.set_velocity_now(Vector3(30.0, game.player.state.velocity.y, 0.0))
+		var rolled := 0.0
+		game.player.set_frozen(false)
+		for i in ceili(9.0 * hz):
+			game.player.set_velocity_now(Vector3(0.0, game.player.state.velocity.y, 30.0))
 			await physics_frame
-			var by: float = game.player.shown_position().x
-			if race.racing() and pack.any(func(enemy) -> bool: return is_instance_valid(enemy) and enemy.is_at_work() and absf(enemy.global_position.x - by) < 30.0):
+			var by: float = game.player.shown_position().z
+			var on: bool = is_instance_valid(race) and race.racing()
+			if on and pack.any(func(enemy) -> bool: return is_instance_valid(enemy) and enemy.is_at_work() and absf(enemy.global_position.z - by) < 30.0):
 				beside += 1.0 / hz
-			if pack.all(func(enemy) -> bool: return not is_instance_valid(enemy) or not enemy.is_at_work()):
+			for enemy in pack:
+				if is_instance_valid(enemy) and not enemy.is_at_work():
+					rolled = maxf(rolled, enemy.global_basis.y.angle_to(Vector3.UP))
+			if by > row.to.y + 60.0:
 				break
-		t.check("they race beside the ball, %d Hz" % hz, beside > 3.0, "%.1f s, started %s, the ball came %.0f m" % [beside, is_instance_valid(race) and race.racing(), game.player.shown_position().x - ball.x])
+		t.check("they race beside the ball, %d Hz" % hz, beside > 3.0, "%.1f s, the ball came from %.0f to %.0f" % [beside, above.z, game.player.shown_position().z])
 		t.check("and are enemies again at the end, %d Hz" % hz, pack.all(func(enemy) -> bool: return not is_instance_valid(enemy) or not enemy.is_at_work()))
+		t.check("the last one falls off head over heels, %d Hz" % hz, rolled > 2.0, "%.1f rad" % rolled)
 		Engine.physics_ticks_per_second = usual
+	# One blow knocks a racer off its barrel, and it pays double.
+	await _start_over()
+	var pack := await _racers(row, above)
+	var race: Node3D = pack.pop_back()
+	game.player.set_frozen(false)
+	for i in ceili(3.0 * Engine.physics_ticks_per_second):
+		game.player.set_velocity_now(Vector3(0.0, game.player.state.velocity.y, 30.0))
+		await physics_frame
+		if race.racing() and i % 10 == 0 and pack[0].global_position.z > row.from.y + 10.0:
+			break
+	var pays: int = pack[0].scrap_value
+	var paid := [0]
+	pack[0].died.connect(func(_at: Vector3, scrap: int): paid[0] = scrap)
+	t.check("the race is on", race.racing())
+	pack[0].take_damage(1.0)
+	t.eq("one blow is enough on a barrel, and pays double", paid[0], pays * 2)
 	game.player.reset_to(ball)
+
+
+# The racers and, last, their race. The ball waits up the slope until the ground is there.
+func _racers(row: Dictionary, above: Vector3) -> Array:
+	game.player.reset_to(above)
+	game.player.set_frozen(true)
+	await _frames(0.5)
+	var out := []
+	for i in 2:
+		out.append(game.combat.spawn_enemy("chaser", game.ctx.terrain.drop_point(row.from.x + 4.0 * i - 2.0, row.from.y, 1.5)))
+	out.append(CampWork.line_up(row, out.duplicate(), game.ctx.root, game.ctx.player, game.ctx.terrain, game.events))
+	await _frames(2.0)
+	return out
 
 
 func _next_place() -> void:

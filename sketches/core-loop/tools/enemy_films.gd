@@ -11,6 +11,8 @@ const Intent := preload("res://src/movement/intent.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const SIZE := Vector2i(1600, 900)
+# Where the search finds no open ground: start and way of the roll.
+const SPOTS := {5: [Vector2(-40.0, 420.0), Vector2(0.0, 1.0)]}
 var _stage := 1
 var _kinds: Array = ["chaser"]
 var _lead := false
@@ -206,6 +208,7 @@ func _ground(p: Vector2) -> Vector3:
 	return Vector3(p.x, _game.ctx.terrain.height(p.x, p.y), p.y)
 
 func _open_spot() -> Array:
+	if SPOTS.has(_stage): return SPOTS[_stage]
 	var terrain = _game.ctx.terrain
 	var map = terrain.map()
 	var best := []
