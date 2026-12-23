@@ -35,6 +35,10 @@ const CRUSH_PASS := 0.3
 # A light machine that survives a ram is thrown aside and lies this long.
 const GIVE_WAY_SPEED := 12.0
 const GIVE_WAY_SECONDS := 1.0
+# From this speed a straight ram breaks a light machine in one blow. Straight: the machine's middle
+# lies no further than this off the ball's line.
+const BREAK_SPEED := 22.0
+const BREAK_ASIDE := 1.2
 const SWARM_BOWL_WEIGHT := 0.6
 const STOMP_SPEED := 3.0
 const CC_IGNORED_GAP_MS := 250
@@ -146,6 +150,8 @@ var _crush_left := {}
 # Bodies a solid contact has just rammed. The bow, which looks again a moment later, leaves each
 # be for the seconds left and for as long as it is still in the bow: one contact is one ram.
 var _rammed := {}
+# The velocity the ball brought to the contact being worked out, where one is.
+var _meeting := Vector3.INF
 var exceptions
 var _destructibles: Node = null
 var _destructibles_class := Callable()
@@ -2171,6 +2177,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		smash_landing = enemy
 	var to_enemy := enemy.global_position - ball_position()
 	var before := pre_contact_velocity()
+	_meeting = before
 	var planar := Vector2(before.x, before.z).length()
 	var away := Vector3(to_enemy.x, 0.0, to_enemy.z)
 	away = away.normalized() if away.length() > 0.01 else Vector3.FORWARD
@@ -2214,11 +2221,24 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 	if landing:
 		_finish_landing(enemy, closing)
 	smash_landing = null
+	_meeting = Vector3.INF
 
 
 # A rolling ball is never stopped by a light machine, one that survives included.
 func _gives_way(enemy: Node3D, speed: float) -> bool:
-	return _at_ram_speed(speed) and enemy.has_method("give_way") and Grip.heft_of(enemy) < Grip.CHASSIS_HEFT["heavy"]
+	return _at_ram_speed(speed) and enemy.has_method("give_way") and Grip.light(enemy)
+
+
+# True where the ball meets `enemy` fast and straight, by the velocity it came to the meeting with.
+func fast_straight_ram(enemy: Node3D) -> bool:
+	var velocity := _meeting if _meeting.is_finite() else state.velocity
+	var way := Vector3(velocity.x, 0.0, velocity.z)
+	# A ball on the ground keeps the speed a slope gives it; in the air only its way across counts.
+	if (velocity.length() if state.grounded else way.length()) < BREAK_SPEED or way.is_zero_approx():
+		return false
+	var to := enemy.global_position - ball_position()
+	to.y = 0.0
+	return to.dot(way) > 0.0 and absf(way.normalized().cross(to).y) <= BREAK_ASIDE
 
 
 # Out of the ball's way: to its own side of the ball's path, and ahead.

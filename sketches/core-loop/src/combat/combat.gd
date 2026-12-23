@@ -1095,6 +1095,11 @@ func _door_caps(hit: Dictionary) -> void:
 		_drop_exposed(enemy.get_instance_id())
 	if hit["kind"] == ARC_MARK_KIND:
 		_arc_mark(enemy)
+	# After everything that takes from a blow or adds to it: a ram that breaks its machine takes all
+	# the health it has left.
+	if hit["kind"] == "ram" and bool(result.get("full", false)) and not bool(result.get("absorbed", false)) \
+			and breaks_outright(enemy):
+		result["dealt"] = maxf(float(result["dealt"]), _hp_of(enemy))
 
 
 func _dunk_bonus(enemy: Node3D, kind: String) -> float:
@@ -1828,7 +1833,18 @@ func would_crush(enemy: Node3D, kind: String, force: float) -> bool:
 	var dealt: float = float(result["dealt"]) * _strike_mult(enemy, kind, cls)
 	if bool(result.get("full", false)):
 		dealt *= DamageFamilies.mult(DamageFamilies.armour_of(enemy), kind, cls)
+	if kind == "ram" and bool(result.get("full", false)) and breaks_outright(enemy):
+		dealt = maxf(dealt, float(enemy.hp))
 	return result["plating"] <= 0.0 and dealt >= enemy.hp
+
+
+# A straight ram from high speed breaks a light machine at any health. A roster row keeps its
+# machine standing through one with "outlasts_fast_ram".
+func breaks_outright(enemy: Node3D) -> bool:
+	if ctx == null or ctx.player == null or not ctx.player.has_method("fast_straight_ram") or not Grip.light(enemy):
+		return false
+	return not bool(Roster.ROWS[String(enemy.get("kind"))].get("outlasts_fast_ram", false)) \
+			and ctx.player.fast_straight_ram(enemy)
 
 
 func register_part(part_id: String, transformer_ids: Array) -> void:

@@ -2,7 +2,7 @@ extends SceneTree
 
 # A rolling ball is never stopped by a light machine. One that survives the ram is thrown out of
 # the way, to the side and ahead, and lies for a moment; the ball keeps four fifths of its speed
-# or more. A heavy machine stays hard.
+# or more. A heavy machine stays hard. A straight ram from 22 m/s on breaks a light machine outright.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -29,6 +29,13 @@ func _run() -> void:
 		await _case("chaser", speed, true)
 	await _case("lobber", 11.0, true)
 	await _case("plated_brute", 11.0, false)
+	await _breaking("chaser", 21.0, 0.0, false)
+	await _breaking("chaser", 23.0, 0.0, true)
+	await _breaking("chaser", 23.0, 1.0, true)
+	await _breaking("chaser", 23.0, 1.8, false)
+	await _breaking("deflector", 23.0, 0.0, false)
+	await _breaking("splitter", 23.0, 0.0, true)
+	await _breaking("plated_brute", 30.0, 0.0, false)
 	quit(_t.verdict())
 
 
@@ -112,3 +119,32 @@ func _case(kind: String, speed: float, gives_way: bool) -> void:
 		_t.check("%s: a heavy machine stays hard" % name, kept < KEPT and aside < ASIDE_M,
 			"kept %.2f, %.1f m aside" % [kept, aside])
 	enemy.free()
+
+
+# A machine at full health, and one ram from `speed` that passes its middle `aside` metres off.
+func _breaking(kind: String, speed: float, aside: float, breaks: bool) -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
+	var player = _game.player
+	player.reset_to(_spot)
+	for i in 90:
+		await physics_frame
+	var at: Vector3 = player.shown_position()
+	var enemy = _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(at.x, at.z + 8.0, 3.5))
+	enemy.live = func(): return false
+	for i in 90:
+		player.reset_to(at)
+		await physics_frame
+	var toward: Vector3 = enemy.global_position - at
+	var line := Vector3(toward.x, 0.0, toward.z).normalized()
+	var from: Vector3 = enemy.global_position - line * RUN_UP_M + line.cross(Vector3.UP) * aside
+	from.y = _game.ctx.terrain.drop_point(from.x, from.z, 1.05).y
+	var full: float = enemy.hp
+	player.reset_to(from, line * speed)
+	for i in Engine.physics_ticks_per_second / 2:
+		await physics_frame
+	var dead: bool = not is_instance_valid(enemy) or enemy.is_dead()
+	_t.check("%s at %.0f m/s, %.1f m off its middle: %s" % [kind, speed, aside, "breaks" if breaks else "stands"],
+		dead == breaks, "dead %s, health %s of %.0f" % [dead, "0" if dead else "%.0f" % enemy.hp, full])
+	if is_instance_valid(enemy):
+		enemy.free()
