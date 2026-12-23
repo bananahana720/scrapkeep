@@ -14,6 +14,12 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# One shader that is gone, and the export ships none of them.
+	var file := load(Collector.OUT)
+	t.check("the shipped file loads, so every shader it names is there", file != null)
+	if file == null:
+		quit(t.verdict())
+		return
 	var collector := Collector.new()
 	root.add_child(collector)
 	t.check("the boot card's poster is shipped with the text it has today", load(Collector.OUT).materials.any(func(mat: Material) -> bool:
