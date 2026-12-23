@@ -126,6 +126,8 @@ func _ramp() -> void:
 		var ahead := (f.ramp_at(from + 0.02) - f.ramp_at(from)).normalized()
 		var outward := f.ramp_line.rotated(Vector3.UP, from)
 		game.player.reset_to(boss.arena_center() + f.ramp_at(from) + outward * 3.5 + Vector3.UP * 1.6, ahead * 24.0 + outward * 6.0)
+		# Without this the lens is still forty metres away and flies in through the rock.
+		game.ctx.camera.snap(ahead)
 		var least := INF
 		var in_slab := INF
 		var worst: Image
