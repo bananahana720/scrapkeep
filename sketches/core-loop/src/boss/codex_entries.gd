@@ -11,9 +11,9 @@ const SCOOTER_STOMP := "brindle_scooter_stomp"
 const ENTRIES := [
 	{
 		"id": CRANE_DROP, "name": "Requisition Denied",
-		"hint": "What the magnet takes, the magnet can drop.",
-		"clue": "a crane holding your scrap + a shot",
-		"text": "Shoot a crane magnet while it still holds your scrap. It drops the lot in one pile and the ship takes the hit.",
+		"hint": "What he takes from you, he can have back.",
+		"clue": "a crane holding your scrap + a hook or a ram",
+		"text": "The crane lifts your scrap in a bundle. Hook it and let go, or ram it, and the bundle flies into the ship's furnace.",
 	},
 	{
 		"id": WALL_BAIT, "name": "Rim Shot",
@@ -82,7 +82,7 @@ const WAKING := [
 		"id": WAKING_WALL_HOME, "name": "The Wall Is Home",
 		"hint": "The floor fights back. The bank doesn't.",
 		"clue": "a burrow lane, a cave-in and a bore breach + carving through each",
-		"text": "Carve through a live burrow lane, cave-in and bore breach on the rim bank, untouched.",
+		"text": "Carve through a live burrow lane, cave-in and bore breach on the rim bank.",
 	},
 ]
 
@@ -113,6 +113,8 @@ const MIND := [
 	},
 ]
 
+# Tricks no fight reports yet. The logbook lists one only for a player who already has it.
+const DETECTOR_PENDING := ["brindle_crane_drop"]
 
 const FLAVOUR := {
 	CRANE_DROP: {"speaker": "tally", "text": "Logged under unsolicited scrap returns. Brindle still invoiced the drop."},
@@ -156,4 +158,9 @@ static func for_boss(id: String) -> Array:
 
 
 static func all() -> Array:
-	return ENTRIES + WAKING + MIND
+	var out := []
+	for row in ENTRIES + WAKING + MIND:
+		var entry: Dictionary = row.duplicate()
+		entry["unlisted"] = row["id"] in DETECTOR_PENDING
+		out.append(entry)
+	return out

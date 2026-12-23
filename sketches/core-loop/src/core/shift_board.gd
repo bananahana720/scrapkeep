@@ -63,7 +63,7 @@ const SEEDS := {
 }
 
 const WORLD_RUNGS := {
-	"dig_warden": {"name": "Swarm Breaker", "text": "Break a Hive Warden in the Dig.", "act": 2, "gate_rung": "brindle_routed",
+	"dig_warden": {"name": "Hoist Stopped", "text": "Break the Hoist Warden in the Pit.", "act": 2, "gate_rung": "brindle_routed",
 		"when": {"earned": "dig_warden_broken"}, "stamp": "LOGGED", "pays": {"mark": "dig_warden"}},
 	"kest_freed": {"name": "Kest Freed", "text": "Dig out Kest in the upper bench.", "act": 2, "gate_rung": "brindle_routed",
 		"when": {"earned": "dig_rescued"}, "stamp": "HIRED", "pays": {"pilot": "demolitions_caster"}},
@@ -85,7 +85,7 @@ const WORLD_RUNGS := {
 		"when": {"earned": "dig_mark_patch"}, "stamp": "LOGGED", "pays": {"mark": "dig_mark_patch"}},
 	"highdraft_reached": {"name": "Highdraft Reached", "text": "Climb into the Highdraft cableways.", "act": 3, "gate_rung": "waking_stilled",
 		"when": {"earned": "highdraft_reached"}, "stamp": "LOGGED", "pays": {"cosmetic": "paint_any_sky"}},
-	"highdraft_warden": {"name": "Crown Breaker", "text": "Break a Mind Warden in the Highdraft.", "act": 3, "gate_rung": "waking_stilled",
+	"highdraft_warden": {"name": "Ballast Dropped", "text": "Break the Ballast Warden at the Hanging Isles.", "act": 3, "gate_rung": "waking_stilled",
 		"when": {"earned": "highdraft_warden_broken"}, "stamp": "LOGGED", "pays": {"mark": "highdraft_warden"}},
 	"tally_hired": {"name": "Ledger Balanced", "text": "Return three ledger leaves at scrap stations.", "act": 3, "gate_rung": "waking_stilled",
 		"when": {"earned": "ledger_balanced"}, "stamp": "HIRED", "pays": {"pilot": "tally"}},

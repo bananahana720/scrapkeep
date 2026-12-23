@@ -1,5 +1,6 @@
 # smoke: timeout=360s (pure unit cases; no wall-clock checks)
 # PLANT --plant-legacy-save -> [legacy save compat: RunState accepts sparse legacy entrance doc]
+# PLANT --plant-listed-trick -> [a player without them is not shown the unlisted tricks]
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")

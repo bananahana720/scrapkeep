@@ -217,26 +217,38 @@ const ENTRIES := [
 	{
 		"id": "warden_shatter", "name": "Crack the Clamp",
 		"hint": "Every guard has a breaking point.",
-		"clue": "a Warden's full posture bar + a hit on the open core",
-		"text": "Hit a Warden until its guard bar fills and it staggers open, then smash the core before it seals.",
+		"clue": "a Warden's open core + a hit before it seals",
+		"text": "Every Warden opens its own way. Find it, then hit the core before it seals.",
 	},
 	{
 		"id": "slag_hop", "name": "Over the Slag",
 		"hint": "Slag only burns what rolls in it.",
-		"clue": "a meltdown Warden's slag lane + a jump across it",
-		"text": "A meltdown Warden's pulse leaves a slag lane that burns a rolling ball; jump the lane instead of rolling through.",
+		"clue": "a burning slag lane + a jump across it",
+		"text": "The Flume's Warden used to pour slag that burned a rolling ball. You jumped it.",
+	},
+	{
+		"id": "flood_ride", "name": "High Water",
+		"hint": "Be on the wall when the wave comes.",
+		"clue": "the Pump Warden's wave + a ride up the wall",
+		"text": "The Pump Warden sends a wave around the drum. Meet it up on the wall and it lifts you in toward the core.",
 	},
 	{
 		"id": "brood_dark", "name": "Lights Out",
-		"hint": "A brood keeps its lamps close. Put them out.",
-		"clue": "a brood Warden's lamp guard + every lamp down",
-		"text": "A brood Warden hides behind a lamp swarm; put the lamps out and its guard stays dark for ten seconds.",
+		"hint": "It keeps its lamps close. Put them out.",
+		"clue": "the Lamp Warden's guard + every lamp down",
+		"text": "The Lamp Warden hides behind a lamp swarm; put the lamps out and its guard stays dark for ten seconds.",
 	},
 	{
 		"id": "choir_switch", "name": "Change the Tune",
-		"hint": "The choir learns your favourite song. Play another.",
-		"clue": "a choir Warden's open lens + a move it has not braced",
-		"text": "A staggered choir Warden braces against your most-used move; hit it with a different one while its lens is open.",
+		"hint": "It learns your favourite song. Play another.",
+		"clue": "the Crown Warden's open lens + a move it has not braced",
+		"text": "The Crown Warden used to brace against your favourite move. You hit it with another.",
+	},
+	{
+		"id": "bolt_home", "name": "Bolt Delivery",
+		"hint": "Lightning wants somewhere to go.",
+		"clue": "the Crown Warden's bolt + the post that rings for it",
+		"text": "The Crown Warden leaves a bolt behind when it jumps. Roll through it, then carry it to the post that rings before it burns out.",
 	},
 	{
 		"id": "loaded_line", "name": "Loaded Line",
@@ -254,7 +266,7 @@ const ENTRIES := [
 		"id": "set_piece_core", "name": "Curtain Call",
 		"hint": "An open core is an open door.",
 		"clue": "a Warden's open core + an ultimate landing",
-		"text": "Stagger a Warden until its core opens, then land an ultimate on it. The core shatters.",
+		"text": "Stagger a Warden until its core opens, then land an ultimate on it.",
 	},
 	{
 		"id": "set_piece_cash_in", "name": "Cash In",
@@ -331,7 +343,7 @@ const ENTRIES := [
 	{"id": "cannon_recital", "name": "Recital", "hint": "The gun hums four notes when it is happy.", "clue": "lane, split, rush, plate", "text": "Land the four families in the order the Cannon hums them and the tune plays whole."},
 	{"id": "cannon_time_on_target", "name": "Time on Target", "hint": "Everything at once.", "clue": "Fire Mission + a crowd", "text": "Every shell you called landed on the same beat, on eight machines."},
 	{"id": "cannon_old_tune", "name": "Old Tune", "hint": "It got your tune wrong all fight.", "clue": "the Mind + its own gun", "text": "The Mind played your tune back wrong. Its own gun played it right."},
-	{"id": "mind_quiet_gun", "name": "The Quiet Gun", "hint": "One of its guns never fired.", "clue": "the Mind's rim, listening", "text": "A gun on the rim never fired. It learned one note each time the Mind showed a new attack."},
+	{"id": "mind_quiet_gun", "name": "The Quiet Gun", "hint": "One of its guns never fired.", "clue": "the Mind's rim, listening", "text": "A gun on the rim never fired. It learned one note each time the Mind changed its fight."},
 	# --- end Cannon ---
 ]
 
@@ -390,8 +402,10 @@ const DETECTORS := {
 	"cable_snap": {"kind": "winch_drone", "script": "res://src/combat/winch_drone.gd"},
 	"warden_shatter": {"kind": "warden", "script": "res://src/combat/warden.gd"},
 	"slag_hop": {"kind": "warden", "variant": "meltdown", "script": "res://src/combat/warden.gd"},
+	"flood_ride": {"kind": "warden", "variant": "meltdown", "script": "res://src/combat/warden_flume.gd"},
 	"brood_dark": {"kind": "warden", "variant": "brood", "script": "res://src/combat/warden.gd"},
 	"choir_switch": {"kind": "warden", "variant": "choir", "script": "res://src/combat/warden.gd"},
+	"bolt_home": {"kind": "warden", "variant": "choir", "script": "res://src/world/events/perch_relay.gd"},
 	"loaded_line": {"kind": "", "script": "res://src/combat/combat.gd"},
 	"set_piece": {"kind": "", "script": "res://src/combat/ultimate.gd"},
 	"set_piece_core": {"kind": "", "script": "res://src/combat/combat.gd"},
@@ -415,7 +429,10 @@ const DETECTORS := {
 }
 
 
-const DETECTOR_PENDING := []
+# Tricks no fight reports yet, and tricks no fight allows any more. The logbook lists either only for a
+# player who already has it.
+const DETECTOR_PENDING := ["flood_ride", "bolt_home"]
+const RETIRED := ["slag_hop", "choir_switch"]
 
 const FLAVOUR := {
 	"shell_return": {"speaker": "pump_crew", "text": "Stamped return to sender at forty metres per second."},
@@ -471,6 +488,7 @@ static func all() -> Array:
 		entry["category"] = CATEGORY
 		entry["owner"] = OWNER
 		entry["participants"] = ["player"]
+		entry["unlisted"] = row["id"] in DETECTOR_PENDING or row["id"] in RETIRED
 		out.append(entry)
 	return out
 

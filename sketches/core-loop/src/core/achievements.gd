@@ -184,9 +184,9 @@ const ROWS := {
 }
 
 const MASTERY_ROWS := {
-	"dig_warden_broken": {"name": "Swarm Breaker", "text": "Break a Hive Warden in the Dig.", "on": "beacon_unsealed",
+	"dig_warden_broken": {"name": "Hoist Stopped", "text": "Break the Hoist Warden in the Pit.", "on": "beacon_unsealed",
 		"count": 1, "need": "world", "min": 2, "max": 2, "reward": {}},
-	"highdraft_warden_broken": {"name": "Crown Breaker", "text": "Break a Mind Warden in the Highdraft.", "on": "beacon_unsealed",
+	"highdraft_warden_broken": {"name": "Ballast Dropped", "text": "Break the Ballast Warden at the Hanging Isles.", "on": "beacon_unsealed",
 		"count": 1, "need": "world", "min": 3, "max": 3, "reward": {}},
 	"dig_mark_sable": {"name": "Sable's Dig Mark", "text": "Still the Waking flying Sable.", "on": "boss_defeated",
 		"pilot": "pylon_engineer", "count": 1, "need": "world", "min": 2, "max": 2, "reward": {}},

@@ -79,6 +79,7 @@ func declare(entry: Dictionary) -> void:
 		"hint": String(entry.get("hint", "")),
 		"clue": String(entry.get("clue", "")),
 		"text": String(entry.get("text", "")),
+		"unlisted": bool(entry.get("unlisted", false)),
 	}
 
 
@@ -147,6 +148,8 @@ func entries(category := "", profile = null) -> Array:
 	for id in _order:
 		var entry: Dictionary = _entries[id]
 		if category != "" and entry["category"] != category:
+			continue
+		if entry["unlisted"] and not known(id):
 			continue
 		if _visibility_fn.is_valid() and not bool(_visibility_fn.call(id, known_cb)):
 			continue
