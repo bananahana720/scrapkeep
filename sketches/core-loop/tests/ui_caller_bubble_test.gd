@@ -8,6 +8,7 @@ const CallerTile := preload("res://src/ui/caller_tile.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const PrologueRows := preload("res://src/core/prologue_rows.gd")
+const PilotStory := preload("res://src/core/pilot_story.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 
 # The speech bubble with a caller on the line (moss_bubble.gd, caller_tile.gd): the caller's
@@ -51,7 +52,18 @@ func _lines() -> Array:
 			continue
 		var line := String(row["text"])
 		out.append([LoreRows.world_voice_of(row), "%s: %s" % [row["speaker"], line] if row.has("speaker") else line])
-	for row in LoreRows.CALLS:
+	var calls: Array = LoreRows.CALLS + LoreRows.WORLD_CALLS + LoreRows.YARD_HANDOFFS
+	for axis in PilotStory.FOREMAN_AXES.values():
+		calls.append({"speaker": "mind", "text": axis["crown_lines"]})
+	for clue in PilotStory.PATCH_TRAIL.values():
+		calls.append({"speaker": "patch", "text": clue.get("call", [])})
+		for spots in clue.get("spots", {}).values():
+			calls.append({"speaker": "patch", "text": spots.map(func(spot): return spot["call"])})
+	# In a pair's line the one who is not flying speaks. Only its words matter here.
+	for pair in PilotStory.PAIRS.values():
+		for words in pair["field"]["variants"].values():
+			calls.append({"speaker": "patch", "text": words})
+	for row in calls:
 		for words in (row["text"] if row["text"] is Array else [row["text"]]):
 			out.append([row["speaker"], "%s: %s" % [LoreRows.SPEAKERS[row["speaker"]], words]])
 	if T.plant_active("--plant-other-name"):
@@ -63,15 +75,13 @@ func _names_once() -> void:
 	var names: Array = LoreRows.SPEAKERS.values() + LoreRows.WORLD_SPEAKER_ALIASES.keys() + Worlds.BOSSES.values().map(func(boss): return boss["name"])
 	names += names.map(func(known): return String(known).trim_prefix("The "))
 	var named := func(words: String) -> bool: return names.any(func(known): return words.begins_with("%s:" % known))
-	var plates := 0
 	var wrong := []
-	for line in _lines():
+	var lines := _lines()
+	for line in lines:
 		var shown: String = _bubble._seat_caller(line[0], line[1], 0.0)
-		if _bubble.get_node("Caller").visible:
-			plates += 1
-			if named.call(shown) or named.call(LoreRows.spoken({"text": line[1]})):
-				wrong.append("%s: '%s'" % [LoreRows.SPEAKERS[line[0]], shown])
-	_t.check("B11 no line names its speaker beside the plate", plates > 100 and wrong.is_empty(), "%d plates, wrong %s" % [plates, wrong])
+		if not _bubble.get_node("Caller").visible or named.call(shown) or named.call(LoreRows.spoken({"text": line[1]})):
+			wrong.append("%s: '%s'" % [LoreRows.SPEAKERS.get(line[0], "no plate"), shown])
+	_t.check("B11 no line names its speaker beside the plate", not lines.is_empty() and wrong.is_empty(), "%d lines, wrong %s" % [lines.size(), wrong])
 
 
 func _run() -> void:
