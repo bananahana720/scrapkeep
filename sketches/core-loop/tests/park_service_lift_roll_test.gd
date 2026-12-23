@@ -95,14 +95,17 @@ func _cross(dir: Vector3, speed: float, steer := {}) -> Dictionary:
 	return out
 
 
-# The floor the lift stands in. Looking down from the sky finds the rock over a cave.
+# Looking down from the sky finds the rock over a cave, so a hit far over the lift is looked for again from under it.
 func _ground(at: Vector3) -> float:
-	var y: float = lift.global_position.y if box.is_empty() else (box["home"] as Vector3).y
+	var y := super(at)
+	if box.is_empty() or y <= (box["home"] as Vector3).y + 12.0:
+		return y
+	var floor_y: float = (box["home"] as Vector3).y
 	var space := game.player.body().get_world_3d().direct_space_state as PhysicsDirectSpaceState3D
-	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, y + 6.0, at.z), Vector3(at.x, y - 30.0, at.z))
+	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, floor_y + 12.0, at.z), Vector3(at.x, floor_y - 30.0, at.z))
 	q.exclude = exclude
 	var hit := space.intersect_ray(q)
-	return at.y if hit.is_empty() else float(hit.position.y)
+	return y if hit.is_empty() else float(hit.position.y)
 
 
 # A fresh lift. The cycle is a new object after a reset.
@@ -285,6 +288,11 @@ func _rider_zips(lift_id: String, rise: float, floor_y: float) -> void:
 	t.check("%s: carries the ball to the top, where a zip takes it" % lift_id, peak - floor_y >= rise - 1.5
 		and game.world.ride != null and _planar(game.player.ball_position()) > radius + LOSS_MPS,
 		"up %.1f of %.0f, ride %s, %.1f m out" % [peak - floor_y, rise, game.world.ride != null, _planar(game.player.ball_position())])
+	for i in 30 * Engine.physics_ticks_per_second:
+		if game.world.ride == null:
+			break
+		game.player.grant_immunity(1.0)
+		await physics_frame
 
 
 func _ride_up(lift_id: String) -> void:
@@ -297,7 +305,9 @@ func _ride_up(lift_id: String) -> void:
 	else:
 		await _rider_stays(lift_id, rise, floor_y)
 	# Sent up again, with the ball put down beside the foot the moment it starts.
-	await _send_up()
+	t.check("%s: a resting ball fires it again" % lift_id, await _send_up() > 0.0, "phase %d" % cycle.phase)
+	# The second ball holds its brake, so it stays beside the foot on any slope.
+	source.hold = {"brake_held": true}
 	var beside := _flat() + Vector3.BACK * (radius + Tuning.RADIUS + 0.3)
 	var by_foot := Vector3(beside.x, _ground(beside) + Tuning.RADIUS + 0.05, beside.z)
 	game.player.reset_to(by_foot)
@@ -314,7 +324,7 @@ func _ride_up(lift_id: String) -> void:
 	var clear := _flat() + Vector3.BACK * OUT_M
 	var away := Vector3(clear.x, _ground(clear) + Tuning.RADIUS + 0.05, clear.z)
 	game.player.reset_to(away)
-	await _wait(1.2 + cycle.sink * 0.5)
+	await _wait(cycle.hold + cycle.sink * 0.5)
 	var half := _raised()
 	game.player.reset_to(by_foot)
 	await _wait(1.5)
@@ -322,5 +332,6 @@ func _ride_up(lift_id: String) -> void:
 		and absf(_raised() - half) < 1.0 and not _touch(game.player.ball_position(), null).has("under"), "%.1f then %.1f m" % [half, _raised()])
 	game.player.reset_to(away)
 	await _wait(cycle.hold + cycle.sink + 0.5)
+	source.hold = {}
 	t.check("%s: comes down empty and ends level" % lift_id, absf(_raised()) < LEVEL_M and cycle.phase == SteamCycle.READY,
 		"up %.2f m, phase %d" % [_raised(), cycle.phase])
