@@ -4,6 +4,7 @@ extends Node3D
 # stay_rows entry). Each step sends more machines, from a place you can see, and makes every job done after it leave a
 # find in the pot. The pot is paid at once when the Warden falls. The step shows as a big piece that moves into place,
 # so it can be counted from anywhere without a word. Leaving it alone is always fine.
+# The wheel you hit turns while a hit counts. When none will count any more it lies down in front of its stand.
 # The machines are the price of a step. They come before the ordinary ones, which wait while the park is full; a wave
 # that finds no room to land is sent again; and a step nobody can come for is not raised.
 # It takes hits until the Warden fight begins: a step has to stand through the park, not just the last blow.
@@ -36,6 +37,11 @@ const IDLE_TURN := 0.5
 const RAISE_TURN := 7.0
 const FURLED := 0.07
 const DISC_TOP := 0.55
+# The model's wheel turns round this axle, in front of the stand it is on. All in the model's own metres.
+const AXLE := Vector3(0.0, 2.95, 0.58)
+const WHEEL_FROM_Z := 0.45
+const LIE_AT := Vector3(0.0, 0.14, 2.2)
+const LIE_S := 0.7
 
 signal raised(step: int)
 signal paid(step: int, finds: Array)
@@ -52,6 +58,9 @@ var _company: Array[Dictionary] = []
 var _calls: Array[Dictionary] = []
 var _pieces: Array[Dictionary] = []
 var _wheel: Node3D
+var _spent := false
+var _lie := 0.0
+var _turn := 0.0
 var _still := -1.0
 var _over := false
 
@@ -97,6 +106,11 @@ func is_over() -> bool:
 	return _over
 
 
+# How far the wheel has come down, 0 on its stand and 1 flat on the ground: no hit counts here any more.
+func wheel_down() -> float:
+	return _lie
+
+
 func can_raise() -> bool:
 	if _over or step >= steps():
 		return false
@@ -118,6 +132,7 @@ func raise() -> bool:
 			_world().director.call_off(group.tag)
 		return false
 	step += 1
+	_spent = step >= steps()
 	if _row.steps[step - 1].find != "none":
 		_world().director.trigger_risk_beacon()
 		if _row.has("event"):
@@ -249,6 +264,7 @@ func _on_job_done(_id: String, _at: Vector3) -> void:
 
 
 func _on_warden_down(_stage: int) -> void:
+	_spent = true
 	# A fight near by holds an event of its own back. If it has not begun by now, the stay is paid here and is over; the
 	# event still comes. One that has begun is paid when it lies still.
 	if step > 0 and not _over:
@@ -259,6 +275,7 @@ func _on_warden_down(_stage: int) -> void:
 func _on_event_started(id: String) -> void:
 	if _row.has("event") and id == String(_row.event.id) and step > 0 and not _over:
 		_over = true
+		_spent = true
 		_still = float(_row.event.still_s)
 
 
@@ -289,7 +306,9 @@ func _build() -> void:
 	thing.position = foot
 	thing.rotation.y = deg_to_rad(float(_hit.yaw_deg))
 	add_child(thing)
-	_wheel = thing.find_child("Wheel", true, false)
+	var model := thing.find_child("Wheel", true, false) as MeshInstance3D
+	if model != null:
+		_wheel = _take_wheel_off(model)
 	for stand in _row.get("stands", []):
 		_box(stand.size, "steel").position = _ground(stand.at) + Vector3.UP * float(stand.size[1]) * 0.5
 	for index in steps():
@@ -300,6 +319,38 @@ func _build() -> void:
 		body.rotation.y = deg_to_rad(float(piece.yaw_deg))
 		_pieces.append({"row": piece, "node": body, "foot": _ground(piece.at), "t": 0.0})
 		_pose(_pieces[-1])
+
+
+# The model is one mesh with its foot at zero, so turned as it is it would swing through the ground. The wheel is what
+# lies in front of the stand: it becomes a piece of its own that turns round the axle.
+func _take_wheel_off(body: MeshInstance3D) -> Node3D:
+	var axle := Node3D.new()
+	axle.name = "Axle"
+	axle.position = AXLE
+	var stand := ArrayMesh.new()
+	var wheel := ArrayMesh.new()
+	for surface in body.mesh.get_surface_count():
+		var arrays := body.mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var parts := [PackedInt32Array(), PackedInt32Array()]
+		for i in range(0, corners.size(), 3):
+			var front := points[corners[i]].z > WHEEL_FROM_Z and points[corners[i + 1]].z > WHEEL_FROM_Z and points[corners[i + 2]].z > WHEEL_FROM_Z
+			parts[int(front)].append_array(corners.slice(i, i + 3))
+		for part in 2:
+			if parts[part].is_empty():
+				continue
+			arrays[Mesh.ARRAY_INDEX] = parts[part]
+			var into: ArrayMesh = [stand, wheel][part]
+			into.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			into.surface_set_material(into.get_surface_count() - 1, body.get_active_material(surface))
+	body.mesh = stand
+	var view := MeshInstance3D.new()
+	view.mesh = wheel
+	view.position = -AXLE
+	axle.add_child(view)
+	body.add_child(axle)
+	return axle
 
 
 func _box(size: Array, look: String) -> MeshInstance3D:
@@ -339,9 +390,15 @@ func _move_pieces(delta: float) -> void:
 			piece.t = minf(1.0, piece.t + delta / RAISE_S)
 			moving = true
 			_pose(piece)
-	if _wheel != null and not MotionPrefs.reduced_motion:
+	if _spent and not moving and _lie < 1.0:
+		_lie = 1.0 if MotionPrefs.reduced_motion else minf(1.0, _lie + delta / LIE_S)
+	if _wheel == null:
+		return
+	if _lie == 0.0 and not MotionPrefs.reduced_motion:
 		# It turns slowly while it still takes a hit, and stands still when it does not.
-		_wheel.rotate_z(delta * (RAISE_TURN if moving else IDLE_TURN if can_raise() else 0.0))
+		_turn = fposmod(_turn + delta * (RAISE_TURN if moving else IDLE_TURN if can_raise() else 0.0), TAU)
+	var fallen := _lie * _lie
+	_wheel.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5 * fallen) * Basis(Vector3.BACK, _turn), AXLE.lerp(LIE_AT, fallen))
 
 
 # "rise" lifts a piece until its foot is at "high". "unfurl" lifts a rolled cloth by its upper edge, then lets it fall open.
