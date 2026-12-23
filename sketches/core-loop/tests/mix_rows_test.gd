@@ -75,6 +75,16 @@ func _buses() -> void:
 	_check("master ends on its ceiling", last is AudioEffectHardLimiter and is_equal_approx(last.ceiling_db, MixRows.MASTER_CEILING_DB), "effects %d" % count)
 	_check("master compresses first", count >= 2 and AudioServer.get_bus_effect(master, 0) is AudioEffectCompressor)
 	var sfx := AudioServer.get_bus_index("SFX")
+	for lane in MixRows.LANES:
+		var bus := AudioServer.get_bus_index(MixRows.LANES[lane]["bus"])
+		_check("lane %s passes into SFX untouched" % lane, bus > sfx and AudioServer.get_bus_send(bus) == &"SFX"
+			and AudioServer.get_bus_volume_db(bus) == 0.0 and AudioServer.get_bus_effect_count(bus) == 0)
+	var audio = _game.presentation.audio
+	_check("a warning, a blow and a chime each take their lane", audio.cue_lane("threat", "threat_hum") == "warn"
+		and audio.cue_lane("enemy_struck", "hit_thwack") == "hits" and audio.cue_lane("destructible_shatter", "destructible_wood") == "hits"
+		and audio.cue_lane("scrap_collected", "scrap_tick") == "rest")
+	_check("every listed hit is a sound of the bank", MixRows.LANES["hits"]["sounds"].all(func(id): return SfxBank.TRIM_DB.has(id) or ResourceLoader.exists(SfxBank.BAKED_DIR + id + ".wav")),
+		str(MixRows.LANES["hits"]["sounds"].filter(func(id): return not SfxBank.TRIM_DB.has(id) and not ResourceLoader.exists(SfxBank.BAKED_DIR + id + ".wav"))))
 	_check("effects bus glues then limits", AudioServer.get_bus_effect_count(sfx) == 2 and AudioServer.get_bus_effect(sfx, 0) is AudioEffectCompressor)
 
 

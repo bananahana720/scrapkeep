@@ -8,6 +8,37 @@ const SFX_CEILING_DB := -2.0
 const MASTER_COMP := {"threshold_db": -14.0, "ratio": 2.5, "attack_us": 8000.0, "release_ms": 200.0, "gain_db": 0.0}
 const MASTER_CEILING_DB := -1.5
 
+# Lanes of the effects mix, each a bus into "SFX" at 0 dB with nothing on it, so a mix can treat
+# them apart. A warning (audio.gd says which sound is one) is in "warn", a sound listed here or
+# beginning with a prefix here in "hits" (what the ball strikes, lands on and breaks), and every
+# other effect goes straight to "SFX".
+const LANES := {
+	"warn": {"bus": "SfxWarn"},
+	"hits": {"bus": "SfxHits", "prefixes": ["destructible_"], "sounds": [
+		"hit_thwack", "clank", "crit_ping", "kill_pop", "shatter", "boss_weak_hit", "pin_double_thwack",
+		"rebound_spring_snap", "shell_spring", "bat_return_clang", "synergy_hit", "zap_hum", "slag_sizzle",
+		"slam_boom", "core_slam", "smash_crack", "womp", "land_thud", "hop", "ride_ledge_scuff",
+		"armor_crack", "armor_deflect", "armor_holds", "armor_gives", "breach_crack", "cracked_wall_crumble",
+		"chunk_low", "kest_kick_thump", "kest_snare_crack",
+		"grown_crack", "grown_sub", "grown_tail", "grown_rattle"]},
+}
+
+
+static func lane_of(sound: String, warning: bool) -> String:
+	if warning:
+		return "warn"
+	var row: Dictionary = LANES["hits"]
+	if sound in row["sounds"] or row["prefixes"].any(func(prefix): return sound.begins_with(prefix)):
+		return "hits"
+	return ""
+
+
+# The bus a lane's player sends to, "SFX" where the audio director has made none.
+static func lane_bus(lane: String) -> String:
+	var bus: String = LANES.get(lane, {}).get("bus", "SFX")
+	return bus if AudioServer.get_bus_index(bus) >= 0 else "SFX"
+
+
 const STATES := {
 	"menu": {"Music": -6.0, "Ambient": -14.0},
 	"camp": {"Music": -8.0, "Ambient": -6.0},
