@@ -30,7 +30,7 @@ const PARKS := {
 		"stack": "world_three", "beds": Vector4(14, 0, 1, 2), "floor": HIGHDRAFT,
 		"rock_shader": "res://assets/park/highdraft_wall.gdshader", "tops": GRANITE_TOPS,
 		# Yards where people worked, laid with dry stone.
-		"paved": ["loom_yard", "loom_net_pad", "loom_bench", "mooring_pad", "quay_winch_pad", "kite_winch_pad", "lookout_shoulder", "rope_field"],
+		"paved": ["loom_yard", "loom_net_pad", "loom_bench", "mooring_pad", "quay_winch_pad", "kite_winch_pad", "lookout_shoulder"],
 	},
 	"park_crown": {
 		"stack": "world_three", "beds": Vector4(10, 0, 1, 2), "floor": HIGHDRAFT,
