@@ -216,7 +216,7 @@ func _after_run() -> void:
 	var profile = game.ctx.profile
 	var frames := 0
 	while flow.state_name() == "summary" and frames < STATE_FRAMES:
-		game.screen_key(KEY_SPACE)
+		game.screen_key(KEY_C)
 		frames += 1
 		await physics_frame
 	if not await _settle_select("after the run"):
