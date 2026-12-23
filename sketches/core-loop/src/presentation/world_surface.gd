@@ -60,9 +60,13 @@ static func dress_secret(root: Node) -> void:
 
 
 static func model_rock(source: Material) -> ShaderMaterial:
-	if source == null or source.resource_name not in ["world_rock", "world_rock_loose"]:
+	return rock(source.resource_name) if source != null else null
+
+
+# The one shared stone by the name of its surface, or null for a name that is no stone.
+static func rock(slot: String) -> ShaderMaterial:
+	if slot not in ["world_rock", "world_rock_loose"]:
 		return null
-	var slot := source.resource_name
 	if not _model_materials.has(slot):
 		var material := ShaderMaterial.new()
 		material.shader = load("res://assets/shaders/world_rock.gdshader")

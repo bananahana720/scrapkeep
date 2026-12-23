@@ -39,8 +39,8 @@ var _idle: StandardMaterial3D
 var _works_iron: StandardMaterial3D
 var _works_signal: StandardMaterial3D
 var _vane: ArrayMesh
-var _pending: Array[Node3D] = []
-# Post batches by instance id: a dropped stage is freed piece by piece, so one can go first.
+# Mounts and post batches by instance id: a dropped stage is freed piece by piece, so one can go first.
+var _pending: Array[int] = []
 var _batches: Dictionary[int, AABB] = {}
 var _crowns: Dictionary[Vector3, bool] = {}
 var _signals: MultiMeshInstance3D
@@ -134,7 +134,7 @@ func _add_mount(mount: Node) -> void:
 		return
 	var eye: Dictionary = Harpoon.CABLE_EYES.get(mount.get_meta("park_recipe", ""), {})
 	if eye.is_empty():
-		_pending.append(mount)
+		_pending.append(mount.get_instance_id())
 		return
 	for side in [-1.0, 1.0]:
 		var face := _make_face()
@@ -168,7 +168,7 @@ func _make_face() -> Socket:
 
 
 func _remove_mount(mount: Node) -> void:
-	_pending.erase(mount)
+	_pending.erase(mount.get_instance_id())
 	if mount.has_meta("anchor_posts"):
 		for view in mount.get_children():
 			if view is MultiMeshInstance3D:
@@ -209,8 +209,9 @@ func step(delta: float, state: Dictionary, reach: float, seated_tip: Vector3, fi
 
 func _step_signals(delta: float, ball: Vector3, still: bool) -> void:
 	if not _pending.is_empty():
-		for mount in _pending:
-			if not mount.has_meta("anchor_posts"):
+		for id in _pending:
+			var mount := instance_from_id(id) as Node3D
+			if mount == null or not mount.has_meta("anchor_posts"):
 				continue
 			for child in mount.get_children():
 				var view := child as MultiMeshInstance3D

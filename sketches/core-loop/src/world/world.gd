@@ -4,6 +4,7 @@ signal rogue_changed
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
@@ -620,6 +621,8 @@ func warden_chunk_loose() -> bool:
 
 
 func _on_stage_content_cleared(reason: String) -> void:
+	if is_inside_tree():
+		OffShift.clear(get_tree())
 	if reason == "arena":
 		_loose_chunk = warden_chunk_loose()
 	cinder_heat.unbind_field()
@@ -714,7 +717,18 @@ func _host_destructibles(map) -> void:
 func _wake_false_lamp(kind: String, at: Vector3) -> Node3D:
 	if ctx.spawner == null or ctx.calm:
 		return null
-	return ctx.spawner.spawn_enemy(kind, at + Vector3.UP)
+	var stage := int(ctx.run.stage)
+	var world_num: int = director.world if director != null else int(ctx.stages.world_of(stage))
+	if not PackMuster.lives(kind, world_num, stage):
+		return null
+	var ranks := PackMuster.form([kind], world_num, stage)
+	if ranks.is_empty():
+		return null
+	var rank: Dictionary = ranks[0].duplicate()
+	rank["lead"] = false
+	rank["size"] = 1.0
+	rank["nth"] = 0
+	return PackMuster.send(ctx.spawner, rank, at + Vector3.UP)
 
 
 func _on_enemy_dressed(enemy: Node3D, _kind: String) -> void:

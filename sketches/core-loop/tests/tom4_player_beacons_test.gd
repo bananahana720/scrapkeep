@@ -100,12 +100,67 @@ func _check_player_augments() -> void:
 		and _tri_count(mast) >= 40 and _tri_count(coils) >= 120 and _tri_count(plate) >= 40,
 		"mast=%d coils=%d plate=%d tris" % [_tri_count(mast), _tri_count(coils), _tri_count(plate)])
 
+	_check_pole_sides([mast, coils, plate, PlayerBall.pylon_rim_mesh()])
+
 	var raw_fin := BoxMesh.new()
 	raw_fin.size = Vector3(2.6, 0.12, 1.5)
 	_t.check("planted trap: raw BoxMesh glide fin rejected by craft predicate",
 		_is_raw_primitive(raw_fin) and not _is_raw_primitive(cloth_r.mesh),
 		"raw=%s crafted=%s" % [raw_fin.get_class(), cloth_r.mesh.get_class()])
 	sail.free()
+
+
+# The pole stands on a wall at y 0. The lens may be in front of that wall, or behind it while the wall is cut away.
+func _check_pole_sides(meshes: Array) -> void:
+	var tris: Array = []
+	for mesh: Mesh in meshes:
+		var faces := mesh.get_faces()
+		for i in range(0, faces.size(), 3):
+			tris.append([faces[i], faces[i + 1], faces[i + 2]])
+	var seen := 0
+	var outside := 0
+	for way in 24:
+		var tilt := deg_to_rad([15.0, 40.0, 75.0][way % 3])
+		var from := Vector3.UP * sin(tilt) + Vector3.RIGHT.rotated(Vector3.UP, TAU * way / 24.0) * cos(tilt)
+		var side := from.cross(Vector3.UP).normalized()
+		for step in 20:
+			for across: float in [-0.5, -0.2, -0.05, 0.1, 0.3]:
+				var hit := _first_hit(tris, Vector3.UP * (0.02 + 0.11 * step) + side * across + from * 5.0, -from)
+				if not hit.is_empty():
+					seen += 1
+					outside += int(hit["front"])
+	_t.check("from in front of the wall the pole shows its outside", seen > 500 and outside >= seen * 0.98,
+		"%d of %d looks" % [outside, seen])
+	var looks := 0
+	var foot := 0
+	var hidden := 0
+	for x in range(-14, 15):
+		for z in range(-14, 15):
+			var at := Vector3(x * 0.05 + 0.003, -2.0, z * 0.05 + 0.007)
+			if Vector2(at.x, at.z).length() > 0.72:
+				continue
+			looks += 1
+			var hit := _first_hit(tris, at, Vector3.UP, true)
+			if not hit.is_empty():
+				hidden += 1
+				foot += int(hit["at"].y < 0.2)
+	_t.check("from behind the wall the pole's foot hides nothing of the ball", foot == 0 and hidden < looks * 0.3,
+		"foot %d, pole %d of %d looks" % [foot, hidden, looks])
+
+
+# The first triangle a look meets; `drawn` skips those turned away, as the renderer does (front faces run clockwise).
+func _first_hit(tris: Array, from: Vector3, dir: Vector3, drawn := false) -> Dictionary:
+	var best := {}
+	var near := INF
+	for tri: Array in tris:
+		var front: bool = (tri[2] - tri[0]).cross(tri[1] - tri[0]).dot(dir) < 0.0
+		if drawn and not front:
+			continue
+		var at: Variant = Geometry3D.ray_intersects_triangle(from, dir, tri[0], tri[1], tri[2])
+		if at != null and from.distance_squared_to(at) < near:
+			near = from.distance_squared_to(at)
+			best = {"at": at, "front": front}
+	return best
 
 
 func _check_beacon_craft() -> void:

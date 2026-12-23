@@ -1,5 +1,6 @@
 extends Node3D
 
+const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
@@ -899,6 +900,9 @@ static func keepouts(map, stage: int) -> Array:
 			var ramp := Stamps.frame(row)
 			var half_run: Vector2 = ramp.along * ramp.length * 0.5
 			rows.append(_row("talus ramp", [ramp.at - half_run, ramp.at + half_run], ParkMap.LANE_REACH_M))
+		var crew := AmbientKinds.pipe_crew(String(map.park.get("map", "")))
+		if not crew.is_empty():
+			rows.append(_row("workers on their pipe", [Vector2(crew["at"][0], crew["at"][1])], float(crew["keep_m"])))
 		for group in map.park.get("smash_rows", []):
 			for spot in group["at"]:
 				rows.append(_row("thing to smash", [Vector2(float(spot[0]), float(spot[1]))], 6.0))

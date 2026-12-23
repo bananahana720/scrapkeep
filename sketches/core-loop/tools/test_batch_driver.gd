@@ -2,6 +2,7 @@ extends RefCounted
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const FrameArrivals := preload("res://src/dev/frame_arrivals.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
@@ -52,6 +53,8 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -60,6 +63,7 @@ const StakeDevices := preload("res://src/world/stake_devices.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const WaveCross := preload("res://src/world/wave_cross.gd")
 const DeathLeavings := preload("res://src/world/death_leavings.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
 const WorldFxWord := preload("res://src/presentation/world_fx/world_fx_word.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 const Footings := preload("res://src/world/park/footings.gd")
@@ -266,6 +270,7 @@ func _reset() -> void:
 	Engine.physics_ticks_per_second = physics_ticks
 	Engine.max_physics_steps_per_frame = max_steps
 	Engine.max_fps = max_fps
+	FrameArrivals.reset_for_tests()
 	ParkDefs.reset()
 	ChallengeDials.reset()
 	BuffLedger.reset_for_tests()
@@ -376,6 +381,7 @@ func _reset() -> void:
 	ParkRecipes._reset()
 	World23ChunkCraft._reset()
 	DeathLeavings._reset()
+	OffShift._reset()
 	CraftShowcaseAssembly.reset_for_tests()
 	Enemy.reset_for_tests()
 	ImpactLook.reset_for_tests()
@@ -390,6 +396,8 @@ func _reset() -> void:
 	StageLocks.active = true
 	EnemyMotion.headless_idle = false
 	EnemyClips.reset_for_tests()
+	MachineBody.reset_for_tests()
+	WornPaint.reset_for_tests()
 	WeakPart.reset_for_tests()
 	CuttingTorch.reset_for_tests()
 	GlassLance.reset_for_tests()

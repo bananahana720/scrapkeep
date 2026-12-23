@@ -237,6 +237,18 @@ static func _painted_unshaded(color: Color, tile_m := 1.6) -> StandardMaterial3D
 	return mat
 
 
+static func _steam_material() -> StandardMaterial3D:
+	return _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
+
+
+static func steam_view(mat: Material = null) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = PropMeshes.steam_puff_cloud()
+	view.material_override = mat if mat != null else _steam_material()
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return view
+
+
 static func instantiate_landmark(landmark_id: String) -> Node3D:
 	var path := String(LANDMARK_MODELS.get(landmark_id, ""))
 	if path.is_empty() or not ResourceLoader.exists(path):
@@ -439,7 +451,7 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_copper_mat = GuideMarks.make_world_pbr_material(world_num, Palette.COPPER, 0.62, 0.50, 2.4)
 	_ring_mat = GuideMarks.make_mouth_ring_material(world_num, 3.5)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
-	_steam_mat = _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
+	_steam_mat = _steam_material()
 	_bite_ring_mat = GuideMarks.make_shackle_material()
 	_mast_mat = PropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.25), 0.58, 0.52, 0.0, "zip_mast")
 	_mast_mat.vertex_color_use_as_albedo = true
@@ -2828,11 +2840,8 @@ static func _needle(needle: MeshInstance3D, g: float) -> void:
 
 
 func _puff(at: Vector3, size: float) -> void:
-	var node := MeshInstance3D.new()
-	node.mesh = PropMeshes.steam_puff_cloud()
 	var puff_mat: StandardMaterial3D = (_steam_mat as StandardMaterial3D).duplicate() as StandardMaterial3D if _steam_mat is StandardMaterial3D else null
-	node.material_override = puff_mat if puff_mat != null else _steam_mat
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var node := steam_view(puff_mat if puff_mat != null else _steam_mat)
 	node.position = to_local(at) if is_inside_tree() else at
 	add_child(node)
 	_puffs.append({"node": node, "mat": puff_mat, "alpha": puff_mat.albedo_color.a if puff_mat != null else 0.55, "left": PUFF_SECONDS, "size": size})

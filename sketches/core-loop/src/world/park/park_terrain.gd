@@ -383,6 +383,10 @@ const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 const PATCH_NOISE_PX := 256
 const WORLD_PAINT := "res://assets/shaders/world_surface.gdshaderinc"
+const SUN_FLOOR := "res://assets/shaders/sun_floor.gdshaderinc"
+# The line of Terrain3D's own vertex() after which the floor stands where it is drawn.
+const FLOOR_PLACED := "VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz;"
+const SUN_FLOOR_LINE := "\n\tif (IN_SHADOW_PASS) VERTEX.z -= sun_floor_drop(PROJECTION_MATRIX, INV_VIEW_MATRIX);"
 static var _patch_noise: Texture2D
 static var _generated_shader_code := ""
 static var _override_shaders: Dictionary = {}
@@ -500,6 +504,10 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	# A park with a stone of its own brings its functions in a second include, named on the first line.
 	var paint := WORLD_PAINT if not banks.code.begins_with("// Paint: ") else banks.code.get_slice("\n", 0).trim_prefix("// Paint: ")
 	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % paint)
+	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % SUN_FLOOR)
+	var placed := code.find(FLOOR_PLACED)
+	assert(placed >= 0, "Terrain3D no longer places its floor with that line")
+	code = code.insert(placed + FLOOR_PLACED.length(), SUN_FLOOR_LINE)
 	shader.code = code.insert(code.rfind("}"), banks.code)
 	shader.set_meta(&"generated", _generated_shader_code)
 	shader.set_meta(&"banks", banks)

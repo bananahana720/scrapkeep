@@ -10,6 +10,9 @@ const VIEW := Vector2(1600.0, 900.0)
 # What the display covers: the skill row, health with armour, and the goal at the top.
 const COVERED := [Rect2(620.0, 735.0, 380.0, 165.0), Rect2(0.0, 785.0, 510.0, 115.0), Rect2(630.0, 0.0, 340.0, 105.0)]
 const TALL := 1.1
+# Half as wide as the ball with its arms, and as somebody small.
+const BALL_WIDE_M := 1.4
+const BODY_WIDE_M := 0.4
 
 var _t := T.new("freed_run_test")
 
@@ -21,6 +24,10 @@ func _initialize() -> void:
 				_is_seen(hz, pace, cage_x, 0.0)
 	for turn: float in [-0.9, 0.9]:
 		_is_seen(60, 15.0, 1.5, turn)
+	for slant: float in [-1.0, -0.65, 0.65, 1.0]:
+		for pace: float in [8.0, 15.0]:
+			for cage_x: float in [-1.5, 1.5]:
+				_is_not_hidden_by_the_ball(slant, pace, cage_x)
 	_takes_the_side_with_room()
 	_stays_on_firm_ground()
 	_goes_home()
@@ -74,6 +81,27 @@ func _is_seen(hz: int, pace: float, cage_x: float, turn: float) -> void:
 	_t.check(what + ": they look at the ball before they do it", off >= 0.0 and off < 0.35, "%.2f rad" % off)
 	if pace > 0.0:
 		_t.check(what + ": never on the ball's line", nearest > 1.7, "%.2f m" % nearest)
+
+
+# After a cage the ball often rolls across the picture. Ahead of it and beside it can then be right behind it.
+func _is_not_hidden_by_the_ball(slant: float, pace: float, cage_x: float) -> void:
+	var v := Basis(Vector3.UP, slant) * Vector3(0.0, 0.0, pace)
+	var ball := Vector3(0.0, 1.0, 0.0)
+	var run := FreedRun.new()
+	run.setup(Vector3(cage_x, 0.0, 1.5), ball, v, _flat, Vector3.BACK)
+	var clear := 0.0
+	var nearest := INF
+	for i in roundi(FreedRun.SHOW_S * 60.0):
+		ball += v / 60.0
+		run.step(1.0 / 60.0, ball, v)
+		var eye := ball + Vector3(0.0, 4.0, -7.7)
+		var to := run.pos - eye
+		clear += 1.0 / 60.0 if _seen(run.pos, ball, 0.0) and absf(to.x / to.z) > BALL_WIDE_M / 7.7 + BODY_WIDE_M / to.z else 0.0
+		if run.state == FreedRun.RUN:
+			nearest = minf(nearest, absf((run.pos - ball).cross(v.normalized()).y))
+	var what := "rolling %.2f rad across the picture at %d m/s, cage at %.1f" % [slant, pace, cage_x]
+	_t.check(what + ": the ball does not hide them", clear > 2.2, "%.2f s" % clear)
+	_t.check(what + ": nor are they on its line", nearest > 1.7, "%.2f m" % nearest)
 
 
 func _takes_the_side_with_room() -> void:
