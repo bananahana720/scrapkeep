@@ -3,11 +3,14 @@ extends SceneTree
 # ball is rolling. Runs headless too and then only prints what happens.
 #   node scripts/pit-blast-film.mjs
 # --take=ride: down the rail, crank, wait on the bench behind, over the edge as the rock goes, look back.
+# --take=look: nobody rides. The clock stops at each of LOOKS and five cameras take a picture of the same moment.
 # --take=front: crank, straight on over the block, off its front edge, and stand below the face until it comes.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const PitBlast := preload("res://src/world/pit_blast.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 
 const STAGE := 3
 const FACE := "west_face"
@@ -29,6 +32,16 @@ const AFTER_S := 8.0
 ## Seconds of the pictures on the sheet, from the crank and from the moment the rock starts to move.
 const FROM_CRANK := [-1.5, -0.3, 0.6, 2.0, 4.0, 6.0, 8.0]
 const FROM_SLIDE := [-0.4, 0.2, 0.6, 1.0, 1.5, 2.0, 3.0, 4.5, 7.0]
+## Seconds from the first shot at which everything stands still for the five cameras.
+const LOOKS := [-8.0, -1.0, 0.6, 1.2, 1.5, 1.9, 2.4, 3.0, 4.0, 6.5]
+const EYES := [
+	[Vector3(-128.0, -70.0, 108.0), Vector3(-205.0, -70.0, 108.0)],
+	[Vector3(-178.0, -77.0, 84.0), Vector3(-205.0, -70.0, 112.0)],
+	[Vector3(-170.0, -58.0, 172.0), Vector3(-222.0, -68.0, 110.0)],
+	[Vector3(-276.0, -51.0, 122.0), Vector3(-222.0, -63.0, 104.0)],
+	[Vector3(-269.0, -56.0, 63.0), Vector3(-260.0, -57.2, 75.0)],
+]
+const EYE_FRAMES := 4
 
 var game
 var player
@@ -65,6 +78,11 @@ func _run() -> void:
 	blasts = game.world.blasts
 	blasts.moment.connect(_on_moment)
 	game.events.player_hit.connect(func(amount: float, source: String) -> void: _say("* hurt for %.1f by %s" % [amount, source]))
+	if take == "look":
+		await _look_round()
+		game.free()
+		quit()
+		return
 	var from := START
 	from.y = game.ctx.terrain.height(from.x, from.z) + 1.05
 	player.reset_to(from, Vector3(0.0, 0.0, START_MPS))
@@ -92,6 +110,37 @@ func _run() -> void:
 		print("STILLS " + " ".join(stills))
 	game.free()
 	quit()
+
+
+func _look_round() -> void:
+	var ground: Vector3 = blasts.world_of(FACE, Vector3(0.0, 0.0, 58.0))
+	var began := Time.get_ticks_usec()
+	var mark := Telegraph.secondary_lane(blasts, game.ctx.terrain, Threat.Type.INSTANT, ground, Vector3.RIGHT, PitBlast.RUN_M, 62.0, 2.5)
+	print("| laying the red lane took %.2f ms" % ((Time.get_ticks_usec() - began) / 1000.0))
+	mark.free()
+	game.presentation.hide_ui()
+	var eye := Camera3D.new()
+	eye.fov = 70.0
+	eye.far = 2000.0
+	root.add_child(eye)
+	eye.make_current()
+	blasts.crank(FACE)
+	var stills := PackedStringArray()
+	for at: float in LOOKS:
+		while blasts.fuse_left(FACE) > -at and blasts.phase_of(FACE) != PitBlast.Phase.DOWN:
+			await physics_frame
+		if blasts.phase_of(FACE) == PitBlast.Phase.DOWN:
+			while _now() < slid_at + at - PitBlast.SLIDE_AT_S:
+				await physics_frame
+		paused = true
+		for look: Array in EYES:
+			eye.look_at_from_position(look[0], look[1])
+			for i in EYE_FRAMES:
+				await process_frame
+			stills.append("%.3f" % (_now() - 0.03))
+		slid_at += EYES.size() * EYE_FRAMES / 60.0 if slid_at >= 0.0 else 0.0
+		paused = false
+	print("STILLS " + " ".join(stills))
 
 
 func _on_moment(_id: String, what: String, _at: Vector3) -> void:

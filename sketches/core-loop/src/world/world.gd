@@ -920,6 +920,7 @@ func _host_blasts(map) -> void:
 	blasts.build(rows, {
 		"height": Callable(terrain, "height"),
 		"lid": Callable(terrain, "set_lid"),
+		"terrain": terrain,
 		"player": ctx.player,
 		"events": ctx.events,
 		"seed": _stage_seed,

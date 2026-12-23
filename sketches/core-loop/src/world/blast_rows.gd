@@ -5,8 +5,9 @@ extends RefCounted
 
 const PATH := "res://src/world/park/blasts/%s.json"
 const SCHEMA := "scrapkeep-blasts/1"
-## Each field and how many numbers it holds, 0 for a word.
-const FIELDS := {"id": 0, "at": 2, "yaw_deg": 1, "size": 3, "post": 2, "siren_s": 1}
+## Each field and how many numbers it holds, 0 for a word. "ground" is what the top is painted with, a finish
+## of park_terrain.gd.
+const FIELDS := {"id": 0, "at": 2, "yaw_deg": 1, "size": 3, "post": 2, "siren_s": 1, "ground": 0}
 
 
 static func of(map_id: String) -> Array:
