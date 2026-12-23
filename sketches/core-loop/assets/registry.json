@@ -5043,6 +5043,17 @@
    }
   },
   {
+   "id": "tractor_seat",
+   "path": "res://assets/models/camp/tractor_seat.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/wish_thing.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/tractor_seat.py",
+    "note": "Built from plain geometry by the script: an iron tractor seat with slots, a high back and two hollows for the legs."
+   }
+  },
+  {
    "id": "cannon_launcher_body",
    "path": "res://assets/models/cannon_launcher_body.glb",
    "class": "landmark",
@@ -65532,6 +65543,7 @@
   "timber_portal",
   "timber_portal_detail1",
   "timber_portal_detail2",
+  "tractor_seat",
   "trail_any_downbeat",
   "trail_atlas.png",
   "trail_cannon_recital",

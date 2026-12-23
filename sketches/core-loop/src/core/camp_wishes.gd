@@ -14,7 +14,8 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 #            thing so much larger there, "pole" is how high a bare pole is before that, in metres
 #   stands   true when it sits on top of a bare pole instead of hanging from an arm
 #   glints   true when its metal catches the light while it hangs, in the park and in Camp
-#   does     what it does in Camp every morning from then on, a name in camp_wish.gd
+#   does     what it does in Camp every morning from then on, a name in camp_wish.gd; "sit" puts it on a sprung arm there
+#            and the pilot on top, looking away from the arm's foot
 #   wish, thanks   what the pilot says while it is missing, and on the first morning it is there; "" says nothing
 #
 # A row without a model, or one with a part missing, waits until it is whole: nobody wishes for it yet. Nothing in the game needs a wish, and
