@@ -42,6 +42,8 @@ const PATTERNS := {
 # SG-02, SG-04, SG-07, SG-08 (M4.2): moved world/stage/park/fx tables out of parts.gd, ambient_kinds.gd,
 # flow.gd, game.gd, world_fx_specs.gd, screens.gd, and park_schema.gd (99 sites in 32 files).
 const PINS := {
+	# Each row of the wish table names the park its thing waits in, as its data.
+	"res://src/core/camp_wishes.gd": 3,
 	"res://src/combat/kest_kit.gd": 1,
 	"res://src/core/pilot_story.gd": 6,
 	"res://src/core/prologue_rows.gd": 1,

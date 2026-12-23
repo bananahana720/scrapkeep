@@ -9,11 +9,18 @@ const ModelVariants := preload("res://src/presentation/model_variants.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 
+signal stood_on_ring(piece: Node3D)
+
+# Degrees from the back on either side, the best seen first. The gaps are where the wheels and the arms' feet are.
+const RING_PLACES := [59.0, 110.0, 81.0, 132.0, 48.0, 99.0, 70.0, 121.0, 17.0, 163.0, 6.0, 174.0]
 
 const MAX_CHUNKS := 36
 const CRAFTED_NODE := "CraftedHardware"
 const MAX_PIECES := 24
 const CHUNK_PER_ROOT_SCRAP := 2.2
+const CHUNK_SEAT := 1.02
+# On a hand-built ball the scrap lies on the rolling paint. Seated lower, the paint cuts it into dark splinters.
+const CHUNK_SEAT_PROUD := 1.085
 const POP_SCALE := 1.9
 const POP_RATE := 12.0
 const SHELL_PER_CLASS := 0.07
@@ -51,6 +58,10 @@ var _shell_class := 1
 var _shown_scale_class := -1
 var _shown_scale_lattice := false
 var lattice := false
+# Radius and height of a level ring the parts stand on; zero while they ride the rolling shell.
+var _ring := Vector2.ZERO
+# How far the ring is turned against this node, which rolls.
+var _level := Basis.IDENTITY
 static var _layout := {}
 static var _part_meshes := {}
 static var _piece_materials := {}
@@ -133,7 +144,7 @@ static func shell_scale(heft_class: int, on_lattice := false) -> float:
 
 func set_lattice(on: bool) -> void:
 	lattice = on
-	scale = Vector3.ONE * shell_scale(_shell_class, lattice)
+	_fit_scale(_shell_class)
 	for i in _chunks.size():
 		var pt := chunk_point(i)
 		_chunks[i].position = pt
@@ -150,7 +161,7 @@ func chunk_point(index: int) -> Vector3:
 			var sz := 1.0 if dir.z >= 0.0 else -1.0
 			dir = Vector3(dir.x * 0.42, maxf(dir.y, 0.62), sz * 0.74).normalized()
 		return lattice_snap(dir) * LATTICE_SEAT
-	return dir * 1.02
+	return dir * (CHUNK_SEAT if _ring == Vector2.ZERO else CHUNK_SEAT_PROUD)
 
 
 static func lattice_layout() -> Dictionary:
@@ -216,6 +227,42 @@ func piece_count() -> int:
 	return _pieces.size()
 
 
+func pieces() -> Array[Node3D]:
+	return _pieces
+
+
+# For a ball with a level ring: its parts stand on the ring, left and right in turn. The scrap still rolls with the paint.
+# Whoever asks for this calls hold_level() every frame.
+func stand_on_ring(radius: float, height: float) -> void:
+	_ring = Vector2(radius, height)
+	_fit_scale(_shell_class)
+	for i in _pieces.size():
+		_stand(_pieces[i], i)
+		stood_on_ring.emit(_pieces[i])
+	for i in _chunks.size():
+		_chunks[i].position = chunk_point(i)
+	_sync_chunk_materials(_is_horde_active())
+
+
+# This node rolls with the shell. The parts turn back by the same amount.
+func hold_level(level: Basis) -> void:
+	_level = global_basis.orthonormalized().inverse() * level.orthonormalized()
+	for i in _pieces.size():
+		_stand(_pieces[i], i)
+
+
+func _stand(piece: Node3D, index: int) -> void:
+	var turn := deg_to_rad(RING_PLACES[index / 2 % RING_PLACES.size()]) * (1.0 if index % 2 == 0 else -1.0)
+	var out := Vector3(sin(turn), 0.0, cos(turn))
+	piece.position = _level * (out * _ring.x + Vector3.UP * _ring.y)
+	piece.basis = (_level * _facing(out)).scaled(piece.scale)
+
+
+# A hand-built ball keeps its size, so nothing on it moves out with the weight.
+func _fit_scale(heft_class: int) -> void:
+	scale = Vector3.ONE * (shell_scale(heft_class, lattice) if _ring == Vector2.ZERO else 1.0)
+
+
 func halo_visible(synergy_id: String) -> bool:
 	return _halos.has(synergy_id) and (_halos[synergy_id] as Node3D).visible
 
@@ -238,17 +285,28 @@ func _is_horde_active() -> bool:
 	return _horde_cached
 
 
+# True while the parts stand on the level ring of a hand-built ball.
+func on_ring() -> bool:
+	return _ring != Vector2.ZERO
+
+
+# A hand-built ball has no ink anywhere, so its scrap has none either.
+func _inked() -> bool:
+	return InkOutline.enabled and not on_ring() and not _is_horde_active()
+
+
 func _sync_chunk_materials(horde: bool) -> void:
 	if InkOutline.enabled and _chunk_lined_material != null:
-		var finish: Material = _chunk_material if horde else _chunk_lined_material
+		var plain := not _inked()
+		var finish: Material = _chunk_material if plain else _chunk_lined_material
 		for i in _chunks.size():
 			var chunk := _chunks[i]
 			if not is_instance_valid(chunk) or chunk.layers == 0:
 				continue
-			var want_mat := InkOutline.rider_material(chunk, finish, not horde)
+			var want_mat := InkOutline.rider_material(chunk, finish, not plain)
 			if chunk.material_override != want_mat:
 				var base_mesh := CraftedGear.chunk_mesh(i)
-				if horde:
+				if plain:
 					chunk.mesh = base_mesh
 				else:
 					var hulled := InkOutline.hull(base_mesh)
@@ -289,7 +347,7 @@ func show_build(mass: float, parts: Array, synergies: Array, heft_class := 1) ->
 	if heft_class != _shown_scale_class or lattice != _shown_scale_lattice:
 		_shown_scale_class = heft_class
 		_shown_scale_lattice = lattice
-		scale = Vector3.ONE * shell_scale(heft_class, lattice)
+		_fit_scale(heft_class)
 	var want := mini(chunks_for(mass), 6) if horde else chunks_for(mass)
 	while _chunks.size() > want:
 		_chunks.pop_back().queue_free()
@@ -315,7 +373,7 @@ func show_build(mass: float, parts: Array, synergies: Array, heft_class := 1) ->
 
 
 func fling(count: int, at: Vector3, fx_parent: Node3D) -> void:
-	var lined := InkOutline.enabled and _chunk_lined_material != null and not _is_horde_active()
+	var lined := _inked() and _chunk_lined_material != null
 	for i in mini(count, _chunks.size()):
 		var chunk: MeshInstance3D = _chunks.pop_back()
 		var from := chunk.global_position
@@ -342,14 +400,14 @@ static func _slot(index: int, count: int, phase := 0.0) -> Vector3:
 func _add_chunk(index: int) -> void:
 	var chunk := MeshInstance3D.new()
 	var base_mesh := CraftedGear.chunk_mesh(index)
-	if InkOutline.enabled and _chunk_lined_material != null and not _is_horde_active():
+	if _inked() and _chunk_lined_material != null:
 		var hulled := InkOutline.hull(base_mesh)
 		chunk.mesh = hulled if hulled != null else base_mesh
 		chunk.material_override = _chunk_lined_material
 	else:
 		chunk.mesh = base_mesh
 		chunk.material_override = _chunk_material
-		if InkOutline.enabled and not _is_horde_active():
+		if _inked():
 			InkOutline.apply(chunk, "pilot")
 	chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pt := chunk_point(index)
@@ -410,6 +468,9 @@ func _append_piece(index: int, part_id: String, chunk_dirs: Array[Vector3], piec
 	piece.basis = _facing(dir)
 	if index == shown - 1:
 		piece.scale = Vector3.ONE * POP_SCALE
+	if _ring != Vector2.ZERO:
+		_stand(piece, index)
+		stood_on_ring.emit(piece)
 	add_child(piece)
 	_pieces.append(piece)
 

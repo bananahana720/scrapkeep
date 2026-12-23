@@ -93,6 +93,10 @@ const COYOTE_TIME := 0.10
 const JUMP_BUFFER := 0.14
 const BOOST_BUFFER := JUMP_BUFFER
 const ACTION_BUFFER_S := 0.12
+# A hook thrown at nothing is out and home again in this time. While its key stays down it takes what comes into
+# reach on its way. Let go sooner than a tap lasts, it was meant as an empty throw.
+const EMPTY_THROW_S := 0.6
+const HOOK_TAP_S := 0.1
 const SLAM_BUFFER_S := 0.10
 const MAX_SLOPE_DOT := 0.45
 const STICK_ACCEL := 22.0

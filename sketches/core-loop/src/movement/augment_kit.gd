@@ -36,6 +36,7 @@ var lock_best: Array[Dictionary] = []
 var lock_half := false
 # Where the view last looked for a target and what it found, what the last picture showed of that, and the tick it was drawn after.
 var look := Vector3.ZERO
+var look_from := Vector3.ZERO
 var view_aim := {}
 var shown_aim := {}
 var shown_tick := 0
@@ -107,7 +108,13 @@ var sprinting := false
 var sprint_left := 0.0
 var movement_buffer := 0.0
 var harpoon_buffer := 0.0
-var harpoon_buffer_reason := ""
+# A hook thrown at nothing: how long it has been out (below 0 none is), which way from the ball and how far it flies,
+# the one target it was thrown at if one was marked, and whether its key is still down.
+var empty_age := -1.0
+var empty_way := Vector3.ZERO
+var empty_reach := 0.0
+var empty_mark := {}
+var empty_held := false
 var slam_buffer := 0.0
 
 var facts: Array = []
@@ -233,10 +240,16 @@ func clear_runtime() -> void:
 	shown_aim = {}
 	rewind_left = 0.0
 	movement_buffer = 0.0
-	harpoon_buffer = 0.0
-	harpoon_buffer_reason = ""
+	forget_press()
 	slam_buffer = 0.0
 	facts.clear()
+
+
+# Neither a press that waits nor an empty throw is left.
+func forget_press() -> void:
+	harpoon_buffer = 0.0
+	empty_age = -1.0
+	empty_mark = {}
 
 
 func _stop(key: String) -> void:
@@ -244,8 +257,7 @@ func _stop(key: String) -> void:
 		Augments.GRAPPLE:
 			drop_line("reset")
 			aim = Augments.no_aim()
-			harpoon_buffer = 0.0
-			harpoon_buffer_reason = ""
+			forget_press()
 		Augments.GLIDE:
 			gliding = false
 		Augments.SLAM:

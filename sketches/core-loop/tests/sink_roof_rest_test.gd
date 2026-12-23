@@ -1,7 +1,8 @@
 extends SceneTree
 
 # The Sinkhole's roof, what it leaves behind: a still ball at twelve places under each slab is never
-# inside the pieces and can roll away, and the falls end the same at 60, 90 and 120 Hz.
+# inside the pieces and can roll away, and the falls end the same at 60, 90 and 120 Hz. A shoring set
+# comes down whole whichever of its posts is knocked out, without a script error.
 
 const Game := preload("res://src/game.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
@@ -9,10 +10,22 @@ const Destructibles := preload("res://src/world/destructibles.gd")
 const T := preload("res://tests/support/t.gd")
 
 const STAGE := 4
+const SET := "sink_set_mouth_door"
 const SLABS := ["great_roof_crew", "great_roof_east"]
 
 var _t := T.new("sink_roof_rest_test")
 var _game
+var _errors := ScriptErrors.new()
+
+
+class ScriptErrors:
+	extends Logger
+	var lines: Array[String] = []
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool,
+			error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == Logger.ERROR_TYPE_SCRIPT:
+			lines.append("%s:%d %s %s" % [file, line, code, rationale])
 
 
 class StubState:
@@ -48,6 +61,7 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	await _ticks(20)
 
+	await _check_sets()
 	for i in SLABS.size():
 		await _check_resting(i)
 	await _check_rates()
@@ -95,6 +109,21 @@ func _timbers() -> Array:
 
 func _strike(id: String) -> void:
 	_dest().hit_piece(id, "ram", 1000.0, _dest().bounds_of(id).get_center(), Vector3.FORWARD, 14.0)
+
+
+func _check_sets() -> void:
+	for post in 2:
+		await _fresh()
+		var at: Vector3 = _falls().rest_of(SET)
+		_game.player.reset_to(_on_ground(at.x + 30.0, at.z), Vector3.ZERO)
+		await _ticks(2)
+		_errors.lines.clear()
+		OS.add_logger(_errors)
+		_strike(_falls().parts_of(SET)[post])
+		var down: bool = await _until(func() -> bool: return _falls().state_of(SET) == "down")
+		OS.remove_logger(_errors)
+		_t.check("post %d of the shoring set at the mouth door brings it down, with no script error" % post,
+			down and _errors.lines.is_empty(), "%s %s" % [_falls().state_of(SET), _errors.lines])
 
 
 func _rolls_away() -> bool:
