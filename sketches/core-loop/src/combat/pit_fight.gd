@@ -204,7 +204,7 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 # A crew that was waiting for the Warden to wake stands down.
 func _wake(warden) -> void:
 	if warden.fleet != null and warden.fleet.ctx.flow != null:
-		warden.fleet.ctx.flow.wake_warden()
+		warden.fleet.ctx.flow.engage_warden()
 
 
 # The Warden stays open while the ball climbs out of its own slam.

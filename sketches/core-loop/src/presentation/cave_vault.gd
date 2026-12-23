@@ -11,6 +11,7 @@ extends RefCounted
 ## A slab of roof that can fall brings its own low piece of roof and its own opening, see SLAB_*.
 
 const VaultSkin := preload("res://src/presentation/cave_vault.gdshader")
+const ShaftSkin := preload("res://src/presentation/cave_shaft.gdshader")
 
 const PARKS := {
 	# A hole stands where the sun through it lands on the start, the lamp road, the tube's mouth, the
@@ -55,6 +56,8 @@ const SLAB_THICK_M := 1.8
 ## Dust in the light under a hole. The one marked `bright` stands over the corkscrew's mouth and says: there.
 const SHAFT_ALPHA := 0.08
 const BRIGHT_ALPHA := 0.16
+const SHAFT_SIDES := 12
+const SHAFT_SPREAD := 0.25
 ## Share of the hole's radius and metres above its edge, up the throat to the land above.
 const THROAT := [Vector2(1.05, 0.8), Vector2(0.99, 4.0), Vector2(1.10, 6.5), Vector2(1.03, 10.0), Vector2(1.17, 13.0)]
 const ROADS := ["tunnel", "half_pipe", "kicker"]
@@ -116,7 +119,7 @@ func build_next(parent: Node3D) -> bool:
 	if part.has("shaft"):
 		var hole: Dictionary = part["shaft"]
 		view.position = hole["from"]
-		view.material_override = load("res://src/presentation/dig_scenery.gd").shaft_material(Color(1.0, 0.93, 0.80), part["alpha"])
+		view.material_override = _shaft_skin(hole["radius"], part["alpha"])
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		view.set_meta("tall", hole["tall"])
 		_shafts.append(view)
@@ -137,6 +140,16 @@ func stop() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+
+
+static func _shaft_skin(radius_m: float, alpha: float) -> ShaderMaterial:
+	var skin := ShaderMaterial.new()
+	skin.shader = ShaftSkin
+	skin.set_shader_parameter("beam_color", Color(1.0, 0.93, 0.80))
+	skin.set_shader_parameter("alpha_scale", alpha)
+	skin.set_shader_parameter("radius_m", radius_m)
+	skin.set_shader_parameter("spread", SHAFT_SPREAD)
+	return skin
 
 
 ## Leans every shaft along the light, `way` pointing down from the sun.
@@ -424,29 +437,23 @@ func _throat(index: int) -> void:
 	_made.append({"name": "Throat%d" % index, "arrays": arrays, "casts": false})
 
 
-# The lit air under a hole, one metre tall and leaning along the light once it is placed.
+# The room for the lit air under a hole, one metre tall and leaning along the light once it is placed.
+# It only holds the light, which ShaftSkin draws round its middle.
 func _shaft(index: int) -> void:
 	var hole: Dictionary = _holes[index]
 	var top: float = ceiling(hole["at"].x, hole["at"].y)
 	var from := Vector3(hole["at"].x, top + 3.0, hole["at"].y)
+	var wide: float = float(hole["r"]) * (1.0 + SHAFT_SPREAD) / cos(PI / SHAFT_SIDES)
 	var verts := PackedVector3Array()
-	var norms := PackedVector3Array()
-	var marks := PackedVector2Array()
-	for i in RIM_SIDES:
-		var pair := []
-		for n in [i, i + 1]:
-			var a: float = TAU * n / RIM_SIDES
-			var out := Vector2.from_angle(a)
-			pair.append([out * rim(hole, a) * 0.94, out, float(n) / RIM_SIDES])
-		for corner in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
-			var p: Array = pair[corner[0]]
-			verts.append(Vector3(p[0].x, -float(corner[1]), p[0].y))
-			norms.append(Vector3(p[1].x, 0.0, p[1].y))
-			marks.append(Vector2(p[2], corner[1]))
+	for i in SHAFT_SIDES:
+		var here := Vector2.from_angle(TAU * i / SHAFT_SIDES) * wide
+		var next := Vector2.from_angle(TAU * (i + 1) / SHAFT_SIDES) * wide
+		var high := [Vector3(here.x, 0.0, here.y), Vector3(next.x, 0.0, next.y)]
+		var low := [high[0] + Vector3.DOWN, high[1] + Vector3.DOWN]
+		for p: Vector3 in [high[0], low[1], high[1], high[0], low[0], low[1], Vector3.ZERO, high[0], high[1], Vector3.DOWN, low[1], low[0]]:
+			verts.append(p)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = norms
-	arrays[Mesh.ARRAY_TEX_UV] = marks
 	_made.append({"name": "SkylightShaft_%d" % index, "arrays": arrays, "alpha": BRIGHT_ALPHA if hole.has("bright") else SHAFT_ALPHA,
-		"shaft": {"from": from, "tall": from.y - float(_height.call(hole["at"])) + 1.0}})
+		"shaft": {"from": from, "radius": float(hole["r"]), "tall": from.y - float(_height.call(hole["at"])) + 1.0}})
