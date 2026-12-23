@@ -21,8 +21,6 @@ const EDGE := preload("res://src/presentation/still_lake_edge.gdshader")
 const MIRROR_BIT := 1 << 19
 const MIRROR_SHARE := 0.5
 const NEAR_M := 90.0
-# It goes this much farther out than it comes, so it never flickers at the edge.
-const AWAY_M := 8.0
 # How far past the lake its mirror still shows the cave. Farther rock only stands in the haze.
 const CAVE_M := 140.0
 # What of the cave stands in the water: its lit air as it is, its rock in a plain dress.
@@ -90,7 +88,6 @@ var _least_px := STANDING_PX
 var _told_quiet := false
 var _skins: Array[ShaderMaterial] = []
 var _sheet: MeshInstance3D
-var _there := true
 var _shore_task := -1
 var _shore_strip := {}
 var _roof_twins := Node3D.new()
@@ -182,21 +179,11 @@ func bind(player) -> void:
 	_player = player
 
 
-func _near(lens: Camera3D) -> bool:
+func _near() -> bool:
 	if _player == null or not is_visible_in_tree():
 		return false
-	var at: Vector3 = lens.global_position if lens != null else _player.shown_position()
-	return _box.grow(NEAR_M + (AWAY_M if _there else 0.0)).has_point(Vector2(at.x, at.z))
-
-
-# Rock hides the lake from everywhere farther off, so there it is not drawn at all.
-func _come_or_go(near: bool) -> void:
-	if near == _there:
-		return
-	_there = near
-	for part: Node in get_children():
-		if part is GeometryInstance3D:
-			part.visible = near
+	var at: Vector3 = _player.shown_position()
+	return _box.grow(NEAR_M).has_point(Vector2(at.x, at.z))
 
 
 func _exit_tree() -> void:
@@ -214,9 +201,8 @@ func _process(delta: float) -> void:
 		_shore_task = -1
 		_lay_shore()
 	_copy_cave()
+	var near := _near()
 	var lens := get_viewport().get_camera_3d()
-	var near := _near(lens)
-	_come_or_go(near)
 	var seen := near and lens != null and _in_picture(lens)
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if seen else SubViewport.UPDATE_DISABLED
 	_roof_twins.visible = seen
@@ -605,7 +591,6 @@ func _lay_shore() -> void:
 	view.mesh = strip
 	view.material_override = skin
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	view.visible = _there
 	add_child(view)
 	_shore_strip = {}
 
