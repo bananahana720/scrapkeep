@@ -83,6 +83,12 @@ func _cloths_in_metres() -> void:
 		for band: MeshInstance3D in bands:
 			off = minf(off, _worst_metres(band.mesh.surface_get_arrays(0), middle, along, strip[3] * 0.5, strip[5]))
 		_check(off < 0.01, "%s: seams, arrows and rope are measured in metres (off by %.3f m)" % [spec["id"], off])
+	var planted: Array = bands[0].mesh.surface_get_arrays(0)
+	for i in planted[Mesh.ARRAY_TEX_UV2].size():
+		planted[Mesh.ARRAY_TEX_UV2][i].y = planted[Mesh.ARRAY_TEX_UV][i].x
+	var first: Array = map.contraptions[0]["strips"][0]
+	_check(_worst_metres(planted, Vector2(first[0], first[1]), Vector2(sin(deg_to_rad(first[2])), cos(deg_to_rad(first[2]))), first[3] * 0.5, first[5]) > 1.0,
+		"planted fault: a cloth measured in shares of its width is caught")
 	works.queue_free()
 
 

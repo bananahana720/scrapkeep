@@ -154,7 +154,7 @@
     {"id": "runner_lip", "kind": "dent", "at": [9, -637], "yaw_deg": 0},
     {"id": "runner_loom", "kind": "dent", "at": [17, 113], "yaw_deg": -6},
     {"id": "runner_bowl", "kind": "dent", "at": [-22, 392], "yaw_deg": 10},
-    {"id": "new_square", "kind": "patch", "at": [-31, 661], "yaw_deg": 7},
+    {"id": "new_square", "kind": "patch", "at": [-37, 659], "yaw_deg": 7},
     {"id": "roost_split_sail", "kind": "split_sail", "at": [318, -5], "yaw_deg": -90},
     {"id": "loom_track", "kind": "track", "points": [[-13.5, 18], [-12, 60], [-10, 118]]},
     {"id": "quay_stop", "kind": "stop", "at": [-282, 2], "yaw_deg": 0}

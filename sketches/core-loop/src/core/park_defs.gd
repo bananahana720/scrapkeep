@@ -246,7 +246,7 @@ const WORLD_FINDS := {
 	},
 	"islands_truss_seep": {
 		"world": 3, "map": "park_islands", "kind": "crack", "front": "iron_hatch", "housing": "w3_hollow_stone",
-		"spots": [{"site": "net_bowl_deck", "at": [-46, 676], "face": [1, -1]}],
+		"spots": [{"site": "net_bowl_deck", "at": [-52, 674], "face": [1, -1]}],
 		"name": "Cloud Condensation Pocket",
 		"log": "Lookout note: net mist pools under the south lip of the bowl. Warm grease tin left beside the valve.",
 		"codex": {"id": "highdraft_truss_seep", "category": "world", "name": "Mist Pocket",
