@@ -6,6 +6,7 @@ extends Node3D
 # says it, not the light.
 # One machine wears the full ring: while it lives only a harder hit takes it over. In a crowd up to two
 # more machines wear a thin one each, the hardest hits first, so a flurry never piles up past three.
+# A thin one beside the full ring is always cream: amber there is the goal lamp's and the hook's.
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -175,7 +176,7 @@ func show_on(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.
 	var offset := at - target.global_position if beat.get("at_contact", false) and at.is_finite() else Vector3.ZERO
 	var wears: bool = live() and _follow.get_ref() == target
 	if live() and rank <= _rank:
-		return not wears and _put_aside(target, rank, outer, Color(tint, 1.0), FlashGuard.info(governed_alpha), offset)
+		return not wears and _put_aside(target, rank, outer, FlashGuard.info(governed_alpha), offset)
 	if live() and not wears:
 		_demote()
 	for side in _sides:
@@ -203,11 +204,11 @@ func show_on(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.
 func _demote() -> void:
 	var target: Node3D = _follow.get_ref()
 	if target != null and target.is_inside_tree():
-		_put_aside(target, _rank, _outer_m, colour(), _peak, _offset, _age)
+		_put_aside(target, _rank, _outer_m, _peak, _offset, _age)
 
 
 ## A thin ring on `target`, in a free place or the lightest hit's.
-func _put_aside(target: Node3D, rank: int, outer: float, tint: Color, peak: float, offset: Vector3, age := 0.0) -> bool:
+func _put_aside(target: Node3D, rank: int, outer: float, peak: float, offset: Vector3, age := 0.0) -> bool:
 	var place: Beside = null
 	for side in _sides:
 		if side.follow != null and side.follow.get_ref() == target:
@@ -223,7 +224,7 @@ func _put_aside(target: Node3D, rank: int, outer: float, tint: Color, peak: floa
 	place.peak = peak
 	place.follow = weakref(target)
 	place.offset = offset
-	place.mat.set_shader_parameter("tint", tint)
+	place.mat.set_shader_parameter("tint", Color(Palette.LEDGER_CREAM, 1.0))
 	place.mat.set_shader_parameter("pull", half_width(target) * 1.4)
 	place.node.global_position = target.global_position + offset
 	place.node.visible = true
@@ -300,6 +301,14 @@ func beside_m(target: Node3D) -> float:
 		if side.rank >= 0 and side.follow.get_ref() == target:
 			return side.outer_m
 	return 0.0
+
+
+## The colour of the thin ring `target` wears beside the full one.
+func beside_colour(target: Node3D) -> Color:
+	for side in _sides:
+		if side.rank >= 0 and side.follow.get_ref() == target:
+			return side.mat.get_shader_parameter("tint")
+	return Color(0.0, 0.0, 0.0, 0.0)
 
 
 func outer_m() -> float:

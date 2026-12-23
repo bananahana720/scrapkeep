@@ -166,6 +166,19 @@ func _who_gets_two_rings(audio, fx) -> void:
 	t.check("and leaves the next hit on the beat its two rings", vfx.hit_ring.runner_m() > 0.0)
 	next.queue_free()
 
+	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+	vfx.hit_ring.clear()
+	var stomped: Array = [_target(), _target()]
+	for enemy: Node3D in stomped:
+		_game.combat.strike(enemy, "stomp", 20.0)
+	await _frames(1)
+	var cream := Color(Palette.LEDGER_CREAM, 1.0)
+	t.check("after a stomp the second machine's thin ring is cream, not the stomp's colour",
+		vfx.hit_ring.beside_colour(stomped[1]).is_equal_approx(cream) and not vfx.hit_ring.colour().is_equal_approx(cream),
+		"%s beside %s" % [vfx.hit_ring.beside_colour(stomped[1]), vfx.hit_ring.colour()])
+	for enemy: Node3D in stomped:
+		enemy.queue_free()
+
 	# Ten rammed in one frame in a horde, then ten more every tenth of a second.
 	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
 	_game.ctx.root.set_meta("horde_active", true)

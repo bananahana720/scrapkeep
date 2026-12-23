@@ -148,14 +148,17 @@ func _run() -> void:
 		one.global_position = Vector3(i * 8.0, 0.0, 20.0)
 		crowd.append(one)
 	ring.clear()
-	ring.show_on(crowd[0], ImpactLook.CONTACT.hit, cream)
-	ring.show_on(crowd[1], ImpactLook.CONTACT.heavy, cream)
-	ring.show_on(crowd[2], ImpactLook.CONTACT.hit, cream)
+	ring.show_on(crowd[0], ImpactLook.CONTACT.hit, Palette.AMBER)
+	ring.show_on(crowd[1], ImpactLook.CONTACT.heavy, Palette.AMBER)
+	ring.show_on(crowd[2], ImpactLook.CONTACT.hit, Palette.AMBER)
 	var fourth := ring.show_on(crowd[3], ImpactLook.CONTACT.hit, cream)
 	t.check("in a crowd at most three machines wear a ring, the hardest hit the full one", ring.count() == 3 and not fourth
 		and ring.centre().is_equal_approx(crowd[1].global_position) and is_equal_approx(ring.band(), float(ImpactLook.CONTACT.heavy.band))
 		and ring.beside_m(crowd[0]) > 0.0 and ring.beside_m(crowd[2]) > 0.0 and is_zero_approx(ring.beside_m(crowd[1])),
 		"%d rings" % ring.count())
+	t.check("the thin ones are cream whatever colour the blow has",
+		[crowd[0], crowd[2]].all(func(m): return ring.beside_colour(m).is_equal_approx(Color(cream, 1.0)))
+		and ring.colour().is_equal_approx(Color(Palette.AMBER, 1.0)))
 	t.check("a harder hit takes a thin ring's place from a lighter one", ring.show_on(crowd[3], ImpactLook.CONTACT.heavy, cream)
 		and ring.count() == 3 and ring.beside_m(crowd[3]) > 0.0)
 	ring.release(crowd[3].global_position, 2.0)
