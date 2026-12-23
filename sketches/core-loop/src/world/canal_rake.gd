@@ -96,6 +96,8 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 		phase = HOLDING
 		if draw:
 			_build_chain()
+		if _machine.gone():
+			_on_machine_ended("let_go", machine_point())
 	else:
 		_hang_load()
 
