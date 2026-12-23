@@ -175,6 +175,12 @@ func _check_lamps(ground: Callable, scenery: Node3D, map: ParkMap) -> void:
 		var lip_z := float(row.at[1]) - float(row.size[0]) * 0.5
 		if not fx.lamp_centres.any(func(p: Vector3) -> bool: return absf(p.z - lip_z) < 3.0):
 			lamps_ok = false
+	var dark := []
+	for row: Dictionary in map.park.get("park_rows", []).filter(func(r): return r.has("end_lamp")):
+		var end := float(row.at[0]) + sin(deg_to_rad(float(row.yaw_deg))) * float(row.size[0]) * 0.5 * float(row.end_lamp)
+		if fx == null or not fx.lamp_centres.any(func(p: Vector3) -> bool: return Vector2(p.x - end, p.z - float(row.at[1])).length() < 3.0):
+			dark.append(row.id)
+	t.check("a gap between two banks has a lamp at each side", dark.is_empty(), str(dark))
 	t.check("no two lips carry the same lamps", kinds.size() == lips.size(), str(kinds.keys()))
 	t.check("a broken post and a signal stand where their lips name them",
 		scenery.has_node("PitLipStump") and scenery.has_node("PitLipSignal"))

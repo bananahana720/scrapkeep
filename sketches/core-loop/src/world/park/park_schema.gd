@@ -863,6 +863,8 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 		_add(out, id, "type", "roped %s is no bool" % str(row["roped"]))
 	if row.has("lip_lamps") and not row["lip_lamps"] in LIP_LAMPS:
 		_add(out, id, "enum", "lip_lamps %s is not in its list" % str(row["lip_lamps"]))
+	if row.has("end_lamp") and not (row["end_lamp"] is float and absf(row["end_lamp"]) == 1.0 and row["stamp"] == "ridge"):
+		_add(out, id, "end_lamp", "end_lamp names the end of a ridge, 1 or -1, not %s" % str(row["end_lamp"]))
 	if row.has("clear_view"):
 		if _fields(out, id, row["clear_view"], CLEAR_VIEW_FIELDS) \
 				and (float(row["clear_view"]["depth_m"]) <= 0.0 or float(row["clear_view"]["half_width_m"]) <= 0.0):

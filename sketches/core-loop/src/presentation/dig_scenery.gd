@@ -1054,6 +1054,15 @@ static func _lip_lamp_places(kind: String, lip: Vector2, sites: ParkSites) -> Ar
 	return out
 
 
+# A lamp at the end of a bank that `end_lamp` names (1 the far end, -1 the near one), its arm out over the gap beside it.
+static func _bank_end_lamp_place(row: Dictionary, sites: ParkSites) -> Transform3D:
+	var yaw := deg_to_rad(float(row.yaw_deg))
+	var out := Vector2(sin(yaw), cos(yaw)) * float(row.end_lamp)
+	var at := Vector2(float(row.at[0]), float(row.at[1])) + out * float(row.size[0]) * 0.5
+	var basis := Basis(Vector3.UP, atan2(out.x, out.y)).scaled(Vector3.ONE * 1.5)
+	return Transform3D(basis, Vector3(at.x, sites.height(at) - 0.15, at.y))
+
+
 static func _in_own_colours(source: Mesh) -> Mesh:
 	var mesh := source.duplicate() as Mesh
 	for i in mesh.get_surface_count():
@@ -1093,10 +1102,13 @@ static func _add_lip_signal(scenery: Node3D, at: Vector2, sites: ParkSites) -> v
 	kit.mount(scenery, "PitLipSignal", "wind", Vector3(at.x, sites.height(at), at.y))
 
 
-# Every lip flagged with `lip_lamps` has mine lamps of the kind it names, so no two drops look alike from above.
+# Every lip flagged with `lip_lamps` has mine lamps of the kind it names, so no two drops look alike from above. A gap
+# between two banks has a lamp at each bank's end.
 func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 	var places: Array[Transform3D] = []
 	for row: Dictionary in sites.map.park.get("park_rows", []):
+		if row.has("end_lamp"):
+			places.append(_bank_end_lamp_place(row, sites))
 		if not row.has("lip_lamps"):
 			continue
 		var lip := Vector2(float(row.at[0]), float(row.at[1]) - float(row.size[0]) * 0.5)
