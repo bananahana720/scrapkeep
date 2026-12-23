@@ -56,7 +56,7 @@ const ROWS := {
 		"where": {"kind": "brindle"}, "pilot": "remembered_cannon", "count": 1, "reward": {"item": "scrap_geyser"}},
 	"mind_quieted": {"name": "Mind Quieted", "text": "Quiet the Mind. An old cannon in the Highdraft remembers.",
 		"on": "boss_defeated", "count": 1, "need": "world", "min": 3, "max": 3, "beat": "The Mind's guns went quiet. One turned up at the gate, cleaned.", "reward": {"pilot": "remembered_cannon"}},
-	"ledger_balanced": {"name": "Ledger Balanced", "text": "Return a leaf from each world at scrap stations.", "on": "world_fact",
+	"ledger_balanced": {"name": "Ledger Balanced", "text": "Bring a leaf from each world to a parts rack.", "on": "world_fact",
 		"where": {"kind": "ledger_returned"}, "count": 3, "beat": "Three ledger leaves balanced. Tally walked in holding the pen that wrote them.", "reward": {"pilot": "tally"}},
 	"full_rack": {"name": "Full Rack", "text": "Finish a run holding 10 parts.", "on": "run_ended",
 		"count": 1, "need": "parts", "min": 10, "reward": {"cosmetic": "paint_any_brine"}},
@@ -104,7 +104,7 @@ const ROWS := {
 		"where": {"synergy_id": "mat_slip"}, "count": 1, "reward": {"cosmetic": "paint_any_jolt"}},
 	"ach_w19_flap_ride": {"name": "Ride the Flap", "text": "Ride a sluice flap instead of tumbling.", "on": "synergy_discovered",
 		"where": {"synergy_id": "flap_ride"}, "count": 1, "reward": {"cosmetic": "paint_any_sluice"}},
-	"ach_w19_hook_out": {"name": "Hook Out", "text": "Snap a hooker's tether by hooking another post.", "on": "synergy_discovered",
+	"ach_w19_hook_out": {"name": "Hook Out", "text": "Swing a harpoon rig on its own line by hooking a post.", "on": "synergy_discovered",
 		"where": {"synergy_id": "hook_out"}, "count": 1, "reward": {"cosmetic": "paint_any_tether"}},
 	"ach_w19_soaked": {"name": "Soaked", "text": "Hit a soaked Spillway crew with arc.", "on": "synergy_discovered",
 		"where": {"synergy_id": "armour_wet"}, "count": 1, "reward": {"cosmetic": "paint_any_soaked"}},
@@ -184,9 +184,9 @@ const ROWS := {
 }
 
 const MASTERY_ROWS := {
-	"dig_warden_broken": {"name": "Swarm Breaker", "text": "Break a Hive Warden in the Dig.", "on": "beacon_unsealed",
+	"dig_warden_broken": {"name": "Hoist Stopped", "text": "Break the Hoist Warden in the Pit.", "on": "beacon_unsealed",
 		"count": 1, "need": "world", "min": 2, "max": 2, "reward": {}},
-	"highdraft_warden_broken": {"name": "Crown Breaker", "text": "Break a Mind Warden in the Highdraft.", "on": "beacon_unsealed",
+	"highdraft_warden_broken": {"name": "Ballast Dropped", "text": "Break the Ballast Warden at the Hanging Isles.", "on": "beacon_unsealed",
 		"count": 1, "need": "world", "min": 3, "max": 3, "reward": {}},
 	"dig_mark_sable": {"name": "Sable's Dig Mark", "text": "Still the Waking flying Sable.", "on": "boss_defeated",
 		"pilot": "pylon_engineer", "count": 1, "need": "world", "min": 2, "max": 2, "reward": {}},

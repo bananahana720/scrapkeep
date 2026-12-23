@@ -51,6 +51,7 @@ func _physics_process(_delta: float) -> bool:
 	audio.sound_ready = true
 	audio.allow_spatial_without_live_output = true
 	_test_real_lunge_vs_twenty_crates(audio)
+	_test_caisson_answer(audio)
 	_test_hum_stops_on_live_and_death(audio)
 	_test_room_ducking_on_spatial(audio)
 	_test_five_chasers_keep_all_main_warnings(audio)
@@ -58,6 +59,7 @@ func _physics_process(_delta: float) -> bool:
 	_test_blow_from_its_side(audio)
 	_test_wrong_way(audio)
 	_test_rail_fell(audio)
+	_test_hung_machine(audio)
 	_test_weather_beds_and_variants()
 	audio.allow_spatial_without_live_output = false
 	_finish()
@@ -99,6 +101,21 @@ func _test_real_lunge_vs_twenty_crates(audio) -> void:
 		audio.play_at("destructible_shatter", Vector3(-15.0, 0.0, float(i)), 0.0, 1.0, "SFX", mats[i % mats.size()])
 	var kept: bool = warn_idx >= 0 and String(audio.spatial_slots()[warn_idx]["kind"]) == "threat_lane" and int(audio.spatial_slots()[warn_idx]["seq"]) == warn_seq
 	_check("real lunge warning survives 20 real destructible_shatter calls", kept)
+
+
+func _test_caisson_answer(audio) -> void:
+	_reset_pool(audio)
+	var mouth := Vector3(-65, 0, 8)
+	_game.events.caisson_knock.emit(mouth, 35.0)
+	for i in 20:
+		audio.clear_sound_gap()
+		audio.play_at("destructible_shatter", Vector3.RIGHT * i, 0.0, 1.0, "SFX", "destructible_rock")
+	var heard := false
+	for slot in audio.spatial_slots():
+		if slot.sound == "fleet_anvil" and slot.playing:
+			heard = slot.player.global_position.is_equal_approx(mouth)
+			_check("the knock uses warning range", slot.player.attenuation_model == AudioStreamPlayer3D.ATTENUATION_DISABLED)
+	_check("the answering knock stays at the mouth through breaking rock", heard)
 
 
 func _test_hum_stops_on_live_and_death(audio) -> void:
@@ -284,6 +301,20 @@ func _test_rail_fell(audio) -> void:
 	var placed: Array = audio.spatial_slots().filter(func(s): return s["playing"] and s["sound"] in ["destructible_steel", "drop_thud"])
 	_check("a fallen mast is heard as iron and ground, where it lies", placed.size() == 2
 		and placed.all(func(s): return s["player"].global_position.is_equal_approx(at) and s["player"].pitch_scale < 0.8), str(placed))
+	_reset_pool(audio)
+
+
+# A machine that comes off what held it is heard there, and the two ways sound different. One that dies there is
+# heard as a kill and not a second time.
+func _test_hung_machine(audio) -> void:
+	_cam.make_current()
+	var at: Vector3 = _cam.global_position + Vector3(0, 0, -8)
+	var heard := {}
+	for how in ["torn", "let_go", "killed"]:
+		_reset_pool(audio)
+		_game.ctx.events.hung_machine_ended.emit("test", how, at)
+		heard[how] = audio.spatial_slots().filter(func(s): return s["playing"] and s["player"].global_position.is_equal_approx(at)).map(func(s): return s["sound"])
+	_check("a machine torn off or let go is heard where it was, each in its own way", heard == {"torn": ["zipline_snap"], "let_go": ["anchor_clunk"], "killed": []}, str(heard))
 	_reset_pool(audio)
 
 

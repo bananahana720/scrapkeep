@@ -1,0 +1,296 @@
+{
+ "parts": {
+  "BruteBody": [
+   "",
+   0.0,
+   0.6,
+   -0.0
+  ],
+  "Look": [
+   "BruteBody",
+   0.0,
+   3.98,
+   -0.62
+  ],
+  "SlamPadLeft": [
+   "BruteBody",
+   -1.62,
+   1.4,
+   -0.0
+  ],
+  "SlamPadRight": [
+   "BruteBody",
+   1.62,
+   1.4,
+   -0.0
+  ],
+  "BrutePlate1": [
+   "BruteBody",
+   0.0,
+   0.95,
+   -0.72
+  ],
+  "BrutePlate2": [
+   "BruteBody",
+   0.0,
+   1.51,
+   -0.72
+  ],
+  "BrutePlate3": [
+   "BruteBody",
+   0.0,
+   2.07,
+   -0.72
+  ]
+ },
+ "poses": {
+  "rest": {},
+  "notice": {
+   "BruteBody": [
+    0,
+    0,
+    0,
+    0.02618,
+    0.0,
+    -0.0,
+    0.99966
+   ],
+   "SlamPadLeft": [
+    0,
+    0.35,
+    0,
+    0.0,
+    0.0,
+    -0.0,
+    1.0
+   ]
+  },
+  "windup": {
+   "BruteBody": [
+    0,
+    0,
+    0.1,
+    0.09585,
+    0.0,
+    -0.0,
+    0.9954
+   ],
+   "SlamPadLeft": [
+    0,
+    1.95,
+    0,
+    0.0,
+    0.0,
+    -0.0,
+    1.0
+   ],
+   "SlamPadRight": [
+    0,
+    1.95,
+    0,
+    0.0,
+    0.0,
+    -0.0,
+    1.0
+   ]
+  },
+  "strike": {
+   "BruteBody": [
+    0,
+    -0.08,
+    -0.1,
+    -0.07846,
+    0.0,
+    -0.0,
+    0.99692
+   ],
+   "SlamPadLeft": [
+    0,
+    -0.45,
+    0,
+    0.0,
+    0.0,
+    -0.0,
+    1.0
+   ],
+   "SlamPadRight": [
+    0,
+    -0.45,
+    0,
+    0.0,
+    0.0,
+    -0.0,
+    1.0
+   ]
+  },
+  "spent": {
+   "BruteBody": [
+    0,
+    -0.1,
+    -0.04,
+    -0.05234,
+    0.0,
+    -0.0,
+    0.99863
+   ],
+   "SlamPadLeft": [
+    0,
+    -0.45,
+    0,
+    0.0,
+    0.0,
+    -0.0,
+    1.0
+   ],
+   "SlamPadRight": [
+    0,
+    -0.45,
+    0,
+    0.0,
+    0.0,
+    -0.0,
+    1.0
+   ]
+  },
+  "work": {
+   "SlamPadLeft": [
+    0,
+    0.6,
+    0,
+    0.0,
+    0.0,
+    -0.0,
+    1.0
+   ]
+  },
+  "off": {
+   "BruteBody": [
+    0,
+    -0.1,
+    0,
+    -0.02617,
+    0.01745,
+    0.00046,
+    0.99951
+   ],
+   "SlamPadLeft": [
+    0,
+    -0.45,
+    0,
+    0.0,
+    0.0,
+    -0.0,
+    1.0
+   ],
+   "SlamPadRight": [
+    0,
+    -0.45,
+    0,
+    0.0,
+    0.0,
+    -0.0,
+    1.0
+   ]
+  }
+ },
+ "rolls": {},
+ "load": "",
+ "sprung": "",
+ "breaks": [
+  {
+   "name": "Part_WeightL",
+   "bone": "SlamPadLeft",
+   "weight": 1.4,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.675,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_WeightR",
+   "bone": "SlamPadRight",
+   "weight": 1.4,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.675,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_Gantry",
+   "bone": "BruteBody",
+   "weight": 1.6,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    1.615,
+    0.1
+   ]
+  },
+  {
+   "name": "Part_LogA",
+   "bone": "BrutePlate1",
+   "weight": 0.5,
+   "rolls": false,
+   "tool": true,
+   "heart": [
+    0.0,
+    0.0,
+    -0.055
+   ]
+  },
+  {
+   "name": "Part_LogB",
+   "bone": "BrutePlate2",
+   "weight": 0.5,
+   "rolls": false,
+   "tool": true,
+   "heart": [
+    0.0,
+    0.0,
+    -0.055
+   ]
+  },
+  {
+   "name": "Part_LogC",
+   "bone": "BrutePlate3",
+   "weight": 0.5,
+   "rolls": false,
+   "tool": true,
+   "heart": [
+    0.0,
+    0.0,
+    -0.055
+   ]
+  },
+  {
+   "name": "look",
+   "bone": "Look",
+   "weight": 0.3,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.1394,
+    0.157
+   ]
+  }
+ ],
+ "sockets": {
+  "WarningLamp": [
+   "Look",
+   0.0,
+   -0.0604,
+   -0.1207,
+   0.0,
+   -0.4472,
+   -0.8944
+  ]
+ }
+}

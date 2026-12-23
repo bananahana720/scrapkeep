@@ -40,6 +40,19 @@ static func of(verb: String) -> String:
 	return of_action(actions.keys()[0], table)
 
 
+# The keys of a move in the order they are pressed: verbs, or single actions (craft_turns.gd "press").
+static func of_press(press: Array) -> Array[String]:
+	var out: Array[String] = []
+	for name: String in press:
+		out.append(of_step(name))
+	return out
+
+
+static func of_step(name: String) -> String:
+	var number := name.get_slice("_", 2)
+	return of(name) if Bindings.VERBS.has(name) else of_action(name, "key_" + number if number != "" else "key_bind")
+
+
 static func of_action(action: String, fallback: String) -> String:
 	if not InputMap.has_action(action):
 		return fallback

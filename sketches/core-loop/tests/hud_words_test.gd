@@ -4,11 +4,14 @@ extends SceneTree
 # marks the HUD draws in a run:
 #   - the four cards that arrive by the radio and jukebox (record, B-side, take, legend) differ by
 #     icon or tint with their words hidden, and a live card draws the mark the table names;
-#   - the core toast is true at 0, 1, 2 and 3 cores against parts.gd's own gate rarities and
-#     run_state.gd's cap, read at run time and never copied;
+#   - a gained core raises no toast: a mark where it was won and a tone that climbs with every core
+#     say it. What its row says of the gates is true against parts.gd's own gate rarities, read at
+#     run time and never copied;
 #   - no string the HUD owns holds a label colon, a typed key letter or a capitals sentence;
 #   - the stat labels carry the player's word for a knocked machine, not "pin".
 # Every check runs first on a planted broken copy and must flag it, or its zero means nothing.
+# PLANT --plant-toast -> [says nothing in words]
+# PLANT --plant-unmarked -> [is marked where it was won]
 # An active's text types no key: the bar slot draws the cap once the active is racked.
 # Kept on purpose, so not checked here: "KSSHT!" (radio_dial.gd, a drawn stamp) and the settings
 # Breath row (mirrors pause_menu.gd).
@@ -41,7 +44,7 @@ var _game
 func _initialize() -> void:
 	_planted()
 	_cards_static()
-	_core_toast()
+	_core_line()
 	_strings()
 	_game = Game.new()
 	_game.test_mode = true
@@ -166,24 +169,17 @@ func _cards_static() -> void:
 	_t.check("a take with an unknown tier reads as a take", Hud.card_mark(true, "nonsense") == Hud.card_mark(true, "take"), "")
 
 
-func _core_toast() -> void:
-	var cap: int = RunState.CORE_TIER_CAP
-	_t.check("the cap is two cores, as the line at 2 assumes", cap == 2, str(cap))
-	for count in [0, 1, 2, 3, 4, 7]:
-		var line := Hud.core_words(count)
-		_t.check("the core toast is true at %d cores held" % count, _core_true(count, line), "\"%s\"" % line)
-		if line != "":
-			_t.check("the core toast at %d cores fits the toast's word limit" % count, WordBudget.words_in(line) <= Hud.TOAST_WORDS, line)
-	_t.check("past the cap the toast stops promising a better gate", Hud.core_words(cap + 1) != Hud.core_words(cap) and not Hud.core_words(cap + 1).contains("offer"), Hud.core_words(cap + 1))
-	_t.eq("the row's own wording is the one-core line", EventKinds.hud("core_gained"), Hud.core_words(1))
+func _core_line() -> void:
+	var line := EventKinds.hud("core_gained")
+	_t.check("what the core's row says is true at one core held", _core_true(1, line), "\"%s\"" % line)
+	_t.check("and is within the word limit", WordBudget.words_in(line) <= Hud.TOAST_WORDS, line)
 
 
 func _strings() -> void:
 	var owned := {}
 	for kind in Hud.toast_kinds():
 		owned["toast %s" % kind] = EventKinds.hud(kind)
-	for count in 4:
-		owned["core toast %d" % count] = Hud.core_words(count)
+	owned["core"] = EventKinds.hud("core_gained")
 	owned["callout notes"] = EventKinds.UI_ROWS["callout_notes"]["hud"]
 	owned["synergy"] = EventKinds.hud("synergy_discovered")
 	owned["launched"] = EventKinds.hud("launched")
@@ -262,10 +258,42 @@ func _live() -> void:
 		if not drawn[kind].is_empty():
 			textures[kind] = drawn[kind]["texture"]
 	_t.check("a live take's knob is not the record's wave", textures.has("take") and textures.has("record") and textures["take"] != textures["record"], "")
-	# The core toast through the bus: three cores held says the best-gates line.
-	for count in [1, 2, 3]:
-		_game.events.core_gained.emit("event", Vector3.ZERO, count)
-		await _frames(2)
-		var shown: Array[String] = hud.toast_texts()
-		_t.check("the live core toast at %d cores reads the true line" % count, shown.has(Hud.core_words(count)), str(shown))
+	await _core_seen_and_heard()
 	quit(_t.verdict())
+
+
+# A core through the bus: no words, but a mark where it was won and a tone a step higher each time.
+func _core_seen_and_heard() -> void:
+	var hud = _game.hud
+	var vfx = _game.presentation.vfx
+	var audio = _game.presentation.audio
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	await _frames(240)
+	if T.plant_active("--plant-toast"):
+		_game.events.core_gained.connect(func(_source: String, _at: Vector3, _count: int) -> void: hud.toast("Gates may offer rares"))
+	if T.plant_active("--plant-unmarked"):
+		for wire in _game.events.core_gained.get_connections():
+			if wire["callable"].get_object() in [vfx, audio]:
+				_game.events.core_gained.disconnect(wire["callable"])
+	var pitch := 0.0
+	for count in [1, 2, 3]:
+		await _frames(60)
+		for guard in 600:
+			if vfx.last_glyph_state().is_empty():
+				break
+			await _frames(1)
+		var before: Array[String] = hud.toast_texts()
+		var fresh: Dictionary = vfx.last_glyph_state()
+		var heard: int = audio.cue_log_total
+		_game.events.core_gained.emit("event", _game.player.shown_position(), count)
+		var mark: Dictionary = vfx.last_glyph_state()
+		_t.check("core %d is marked where it was won" % count, fresh.is_empty() and not mark.is_empty() and mark["alpha"] > 0.2 and mark["to"] > 0.5, "before %s, after %s" % [fresh, mark])
+		var tones: Array = audio.cues_since(heard).filter(func(cue: Array) -> bool: return cue[0] == "core_gained" and cue[2] != "skip")
+		_t.check("core %d is heard, higher than the one before" % count, tones.size() == 1 and tones[0][4] > pitch, str(audio.cues_since(heard)))
+		pitch = tones[0][4] if not tones.is_empty() else pitch
+		var said: Array = []
+		for frame in 30:
+			await _frames(1)
+			said.append_array(hud.toast_texts().filter(func(text: String) -> bool: return not text in before and not text in said))
+		_t.eq("core %d says nothing in words" % count, said, [])

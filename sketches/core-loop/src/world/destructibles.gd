@@ -305,6 +305,17 @@ static func validate_row(row: Dictionary, taken: Dictionary = {}) -> String:
 	return ""
 
 
+# A row with `ground_offset` stands that far above the ground under its middle, whatever height its `at` carries.
+# `height` is the ground's height at (x, z).
+static func on_ground(row: Dictionary, height: Callable) -> Dictionary:
+	if not row.has("ground_offset") or not (row.get("at") is Array):
+		return row
+	var out := row.duplicate(true)
+	var p: Array = row["at"]
+	out["at"] = [float(p[0]), float(height.call(float(p[0]), float(p[2]))) + float(row["ground_offset"]), float(p[2])]
+	return out
+
+
 func build(map_or_rows: Variant, ctx: Variant) -> void:
 	teardown()
 	_exiting = false
@@ -559,11 +570,12 @@ func settle_broken(id: String) -> void:
 	_unfile(p)
 
 
-func raise_dust(at: Vector3, half: Vector3, dust_kind: String, dir := Vector3.FORWARD, speed := 10.0) -> void:
-	if _no_visuals:
+## `most`: how many of the shared clouds this call may take.
+func raise_dust(at: Vector3, half: Vector3, dust_kind: String, dir := Vector3.FORWARD, speed := 10.0, most := 10) -> void:
+	if _no_visuals or most <= 0:
 		return
 	_ensure_camp_fx_pools()
-	_spawn_camp_dust(at.y - half.y, half, dust_kind, at, dir, speed)
+	_spawn_camp_dust(at.y - half.y, half, dust_kind, at, dir, speed, most)
 
 
 func on_damage(at: Vector3, radius: float, amount: float, source := "damage", dir := Vector3.FORWARD) -> String:
@@ -1868,11 +1880,11 @@ func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> vo
 		_camp_debris.append(cd)
 
 
-func _spawn_camp_dust(ground_y: float, half: Vector3, dust_kind: String, at: Vector3, dir: Vector3, speed: float) -> void:
+func _spawn_camp_dust(ground_y: float, half: Vector3, dust_kind: String, at: Vector3, dir: Vector3, speed: float, most := 10) -> void:
 	if _dust_clouds.is_empty():
 		return
 	var calm := MotionPrefs.reduced_motion
-	var count := 4 if calm else 10
+	var count := mini(4 if calm else 10, most)
 	var flat_dir := Vector3(dir.x, 0.0, dir.z)
 	var fwd := flat_dir.normalized() if flat_dir.length_squared() > 0.0001 else Vector3.FORWARD
 	var right := fwd.cross(Vector3.UP).normalized()

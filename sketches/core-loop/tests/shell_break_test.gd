@@ -1,12 +1,15 @@
 extends SceneTree
 
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const ShellBurst := preload("res://src/presentation/shell_burst.gd")
+const ShellBreak := preload("res://src/presentation/shell_break.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
+const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("shell_break_test")
@@ -21,8 +24,11 @@ func _run() -> void:
 	var motion := EnemyMotion.motion_scale
 	EnemyMotion.headless_idle = true
 	EnemyMotion.motion_scale = 1.0
+	# The pack rat and the owl still stand behind the "machines off" switch. This is their test.
+	MachineBody.enabled = false
 	var target := Chaser.new()
 	target.setup(null, null, null, Callable(), 1.0)
+	MachineBody.enabled = true
 	root.add_child(target)
 	target.set_physics_process(false)
 	target.position = Vector3(2, 1.5, 0)
@@ -53,12 +59,33 @@ func _run() -> void:
 		_scaled_roll(hz)
 		for kind in ["chaser", "plated_brute"]:
 			_landing(kind, hz)
+	_own_part_clears_ball()
 	EnemyMotion.motion_scale = 0.0
 	_t.check("reduced motion keeps the quiet end of the clip", is_inf(EnemyMotion.split_time("chaser")))
 	EnemyMotion.motion_scale = motion
 	EnemyMotion.headless_idle = active
 	target.free()
 	quit(_t.verdict())
+
+
+# A machine's own barrel, in plain paint, flies with the kit's pieces or alone.
+func _own_part_clears_ball() -> void:
+	var scene := Node3D.new()
+	root.add_child(scene)
+	var body := Node3D.new()
+	scene.add_child(body)
+	var barrel := MeshInstance3D.new()
+	barrel.mesh = BoxMesh.new()
+	barrel.material_override = Palette.solid(Palette.RUST)
+	body.add_child(barrel)
+	for how in ["with the wreck", "alone"]:
+		var wreck: Node3D = EnemyMotion.fling(barrel, scene, Vector3.RIGHT) if how == "alone" \
+			else EnemyMotion.scatter(body, "mag_trapper", Vector3.RIGHT, Callable(), 0.0, {"loose": [barrel]})
+		var own := wreck.find_children("*", "MeshInstance3D", true, false).filter(func(view) -> bool: return view.mesh == barrel.mesh)
+		var paint: ShaderMaterial = own[0].get_active_material(0) as ShaderMaterial if own.size() == 1 else null
+		_t.check("a machine's own part clears the ball when it flies " + how, paint != null and EnemyModelKit.uses_sightline(paint.shader)
+			and paint.get_shader_parameter("base_albedo") == Palette.RUST, "%d parts, %s" % [own.size(), paint])
+	scene.free()
 
 
 func _scaled_roll(hz: int) -> void:
@@ -68,15 +95,17 @@ func _scaled_roll(hz: int) -> void:
 	scene.add_child(shell)
 	shell.scale = Vector3.ONE * 1.2
 	var wreck = EnemyMotion.scatter(shell, "plated_brute", Vector3.RIGHT, Callable(), 14.0)
-	var motor := wreck.get_node("Motor") as MeshInstance3D
-	var initial := motor.global_basis.get_scale()
-	for tick in roundi(0.2 * hz):
+	var sizes := wreck.get_children().map(func(piece: Node3D) -> Vector3: return piece.global_basis.get_scale())
+	for tick in roundi(0.3 * hz):
 		shell.rotate_z(0.1)
 		shell.position.x += 14.0 / hz
 		wreck._physics_process(1.0 / hz)
-	_t.check("the rolling motor keeps the size of its mount at %d Hz" % hz,
-		motor.global_basis.get_scale().is_equal_approx(initial)
-		and motor.global_position.is_equal_approx(shell.global_transform * EnemyMotion.HULK_PIVOT))
+	var line: float = shell.global_position.z
+	var pieces: Array = wreck.get_children()
+	_t.check("every piece lets go at once and keeps its size at %d Hz" % hz,
+		range(pieces.size()).all(func(i: int) -> bool: return pieces[i].global_basis.get_scale().is_equal_approx(sizes[i])))
+	_t.check("and leaves the line of the hit to one side at %d Hz" % hz,
+		pieces.all(func(piece: Node3D) -> bool: return absf(piece.global_position.z - line) > 1.5), str(pieces.map(func(p): return snappedf(p.global_position.z - line, 0.1))))
 	scene.free()
 
 
@@ -110,7 +139,7 @@ func _landing(kind: String, hz: int) -> void:
 	for view: MeshInstance3D in wreck.get_children():
 		var turn := (view.basis * (rest[view] as Basis).inverse()).get_rotation_quaternion()
 		spins[roundi(turn.get_angle() * hz * 10.0)] = true
-	_t.check("separate parts with different spins on " + label, wreck.get_child_count() == EnemyMotion.part_count(death)
+	_t.check("separate parts with different spins on " + label, wreck.get_child_count() == EnemyMotion.part_count(death) + ShellBreak.rolls(death.shell).size()
 		and meshes.size() >= 4 and spins.size() == wreck.get_child_count())
 	var first_contact := {}
 	var min_clearance := INF

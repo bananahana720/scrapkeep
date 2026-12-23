@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "7f0637c00c086a191ad025d4a30b486cc0d282d60864ad1ef2c5f6fbb0ea5e37",
+  "bake_sha256": "de3de5c8c036d0f601e0029f8407f818e7b993d65db82bff071cadd77708632b",
   "beacon_ok": true,
   "breaches": [
     {
@@ -7,9 +7,15 @@
       "detail": "no clear ray from the door to a line node within 240 m",
       "pocket": "rim_cache",
       "rule": "sight"
+    },
+    {
+      "action": "log",
+      "detail": "no clear ray from the door to a line node within 240 m",
+      "pocket": "incline_cache",
+      "rule": "sight"
     }
   ],
-  "bytes": 1137314,
+  "bytes": 1137432,
   "edges": 307080,
   "files": {
     "deposits.bin": "8c41823e8e4c45a5e58d2c7dde86d87026bc10f745b85f934ce0f89c17fbebb6"
@@ -23,15 +29,15 @@
     "sight_ok": 4102,
     "under": 0
   },
-  "full_visit_m": 1653,
-  "full_visit_ratio": "1.520",
-  "graph_sha256": "4b885a9fb602a2d827116a993217a63848d099cd74f49e445c9eee6a033b0e24",
+  "full_visit_m": 1726,
+  "full_visit_ratio": "1.588",
+  "graph_sha256": "9d876fb4b7abb5fd863b7b8116b01956e567d00363bdc7c48af4ddd34a0084d9",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 2430,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "e1bb516eb14591734ff11febc3acf144beed13554169c8f0c28e4348e5bbfce6",
+  "park_sha256": "c8c7381e638ad5db079253bdfbab726a937d3ee52b38c9111bc78d6c9b503e46",
   "pockets": [
     {
       "clear_ring": [],
@@ -116,18 +122,17 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 352,
-      "d_spawn": 788,
-      "detour_m": 144,
+      "d_landmark": 140,
+      "d_spawn": 961,
+      "detour_m": 87,
       "door_at": [
-        -40,
-        256
+        8,
+        440
       ],
-      "door_m": 144,
+      "door_m": 87,
       "flags": [
         "open",
-        "door_ok",
-        "sight_ok"
+        "door_ok"
       ],
       "id": "incline_cache",
       "kind": "cracked_cache",
@@ -138,7 +143,7 @@
         "rare"
       ],
       "role": "skill",
-      "sight_ok": true,
+      "sight_ok": false,
       "site": "construction_incline"
     },
     {
@@ -205,10 +210,10 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.52
+      "value": 1.588
     }
   ],
-  "tool_sha256": "6ce594c7ffcde41f9e282d8f7a5d0abbbeef16310680a604f3c6aca2df810909",
+  "tool_sha256": "dafb5ecb1785fe25f40e98cdc3fe50db767e227d9533d16114603088bdebcabb",
   "zones": {
     "anchors": [
       {
@@ -220,20 +225,20 @@
         "viable": false
       },
       {
-        "cost": 1243.2,
-        "d_landmark": 65.0,
-        "name": "pool_pillar",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
         "cost": 1226.5,
         "d_landmark": 156.1,
         "name": "crest_rail",
         "on_route": false,
         "rank": 1,
         "viable": true
+      },
+      {
+        "cost": 1207.7,
+        "d_landmark": 65.0,
+        "name": "pool_pillar",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
       },
       {
         "cost": 1202.5,

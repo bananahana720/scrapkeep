@@ -274,11 +274,8 @@ func _queue_extras(stage: int, map_id: String, m) -> void:
 			var fspec_entry := {"id": fid, "device": "cracked_cache", "at": fat, "face": fspec["face"]}
 			Secrets.copy_front(fspec_entry, fspec)
 			queued.append({"d2": fat.distance_squared_to(spawn_at), "spec": fspec_entry, "relic_only": false, "world_find": fspec})
-		var contract_anchor := Interactables.relic_spot_for(map_id)
-		if contract_anchor != Vector2.INF:
-			var contract_at := contract_anchor + Vector2(-48.0, 0.0)
-			if m != null and "play_rect" in m and not m.play_rect.grow(-24.0).has_point(contract_at):
-				contract_at = contract_anchor + Vector2(48.0, 0.0)
+		var contract_at := Interactables.contract_spot_for(map_id, m.play_rect if m != null and "play_rect" in m else Rect2())
+		if contract_at != Vector2.INF:
 			for cspec in TradePockets.stage_contract_devices(stage, ctx.run.run_seed, contract_at):
 				var cid := "contract_" + String(cspec["id"])
 				var cdict: Dictionary = cspec.merged({"id": cid, "face": Vector2(0.0, -1.0)}, true)
@@ -459,11 +456,8 @@ func _place_park_extras(stage: int) -> void:
 			var fdata := Secrets.find_entry(String(fspec["find"]))
 			if ctx.get("codex") != null and fdata.get("codex") is Dictionary:
 				ctx.codex.declare(fdata["codex"])
-		var contract_anchor := Interactables.relic_spot_for(map_id)
-		if contract_anchor != Vector2.INF:
-			var contract_at := contract_anchor + Vector2(-48.0, 0.0)
-			if m != null and "play_rect" in m and not m.play_rect.grow(-24.0).has_point(contract_at):
-				contract_at = contract_anchor + Vector2(48.0, 0.0)
+		var contract_at := Interactables.contract_spot_for(map_id, m.play_rect if m != null and "play_rect" in m else Rect2())
+		if contract_at != Vector2.INF:
 			for cspec in TradePockets.stage_contract_devices(stage, ctx.run.run_seed, contract_at):
 				var cid := "contract_" + String(cspec["id"])
 				if _owned.any(func(d): return is_instance_valid(d) and d.id == cid):
@@ -545,7 +539,7 @@ static func live(device) -> bool:
 
 
 func _forward() -> Vector3:
-	return -ctx.player.drive_basis.z
+	return -ctx.player.view_basis().z
 
 
 # The device E would reach now. While a hold runs it is the held device, as long as its

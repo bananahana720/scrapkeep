@@ -69,10 +69,13 @@ const END_SOON_AHEAD_S := 3.2
 const END_DRAG := 90.0
 # On the way to the end they run this far ahead of the ball, turned back to it and waving: further off they are too small
 # to be told, and behind the camera nobody sees them.
-const BYE_AHEAD_M := 9.0
+const BYE_AHEAD_M := 3.0
 const BYE_REACH := 4.0
 const BYE_LEAPS := Vector2(4.2, 6.6)
 const END_MPS := 42.0
+# Over what stands in the way: how long before it they leave the ground, and how high their middle is above it there.
+const HURDLE_S := 0.45
+const HURDLE_M := 2.7
 # Closer to the ball's line than this nobody overtakes it.
 const PASS_M := 3.2
 const PASS_ASIDE_MPS := 9.0
@@ -160,6 +163,8 @@ class Tin:
 
 
 var tins: Array[Tin] = []
+# What they jump over on the way ahead to a goodbye.
+var hurdles: Array[Rect2] = []
 # What happened since the last read: [what, where, how hard].
 var happened: Array = []
 
@@ -792,6 +797,8 @@ func _wave(tin: Tin, dt: float, ball: Vector3, velocity: Vector3, far: float) ->
 	tin.vel = Vector3(run.x, tin.vel.y, run.z)
 	var look := ball - tin.pos
 	tin.yaw = lerp_angle(tin.yaw, atan2(look.x, look.z), 1.0 - exp(-10.0 * dt))
+	if ahead > 0.0 and _hurdle(tin):
+		return
 	if not tin.landed:
 		return
 	var leap := _rng.randf_range(2.2, 3.4)
@@ -805,6 +812,26 @@ func _wave(tin: Tin, dt: float, ball: Vector3, velocity: Vector3, far: float) ->
 	tin.landed = false
 	tin.squash_v += leap
 	happened.append(["hop", tin.pos, clampf(leap / 7.0, 0.2, 1.0)])
+
+
+# Whether something stands so close before it that it has to jump now. In the air already it jumps higher.
+func _hurdle(tin: Tin) -> bool:
+	var seconds := 0.0
+	while seconds < HURDLE_S:
+		seconds += 0.03
+		var there := tin.pos + _flat(tin.vel) * seconds
+		if not hurdles.any(func(place: Rect2) -> bool: return place.grow(RADIUS).has_point(Vector2(there.x, there.z))):
+			continue
+		var rise := float(_floor.call(there.x, there.z)) + HURDLE_M - tin.pos.y
+		var leap := rise / seconds + GRAVITY * 0.5 * seconds
+		if tin.vel.y > leap - 0.8:
+			return false
+		tin.vel.y = leap
+		tin.landed = false
+		tin.squash_v += leap * 0.5
+		happened.append(["hop", tin.pos, 1.0])
+		return true
+	return false
 
 
 # Which way out on this side of the ball the ground begins where they may run ahead, 0 for nowhere near.
