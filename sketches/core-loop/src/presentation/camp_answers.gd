@@ -120,6 +120,11 @@ class Swing:
 		var shown := x * (CALM_SHARE if MotionPrefs.reduced_motion else 1.0)
 		node.transform = base.translated(Vector3.UP * shown) if spec.has("hop") else base * Transform3D(Basis(axis, shown), Vector3.ZERO)
 
+	func rest() -> void:
+		x = 0.0
+		v = 0.0
+		node.transform = base
+
 	func still() -> bool:
 		return x == 0.0 and v == 0.0
 
@@ -164,6 +169,11 @@ func frame_of(id: String) -> Transform3D:
 # The layers its bodies are on. 0 while it makes way.
 func solids_of(id: String) -> Array:
 	return _things[id].bodies.map(func(body: StaticBody3D) -> int: return body.collision_layer)
+
+
+# What of it moves as one.
+func shell_of(id: String) -> Node3D:
+	return _things[id].shell
 
 
 func makes_way(id: String) -> bool:
@@ -234,10 +244,31 @@ func _ready_for_hits() -> void:
 	if presentation != null and presentation.juice != null:
 		presentation.juice.bump_answered = answered
 	hub.game.events.bumped.connect(_on_bumped)
+	hub.walk_left.connect(_rest)
 	# What a ram throws off is made now, and not in the frame of the first hit.
 	for row: Dictionary in ROWS.values():
 		for off: Array in row["off"]:
 			FxLibrary.burst(hub.root, off[0], hub.root.position + PREWARM_AT, 1)
+
+
+# The menu and the opening show the same Camp. So everything stands as it was built in the frame the walk ends.
+func _rest() -> void:
+	for thing: Thing in _things.values():
+		for swing in thing.swings:
+			swing.rest()
+		if thing.heaves != null:
+			thing.heaves.settle()
+		thing.touching = false
+		_set_solid(thing, true)
+	_flare = 0.0
+	_dip = 0.0
+	_burn()
+	hub.lamps.flicker(0.0, false)
+	for id: String in _crew:
+		var figure: Node3D = hub.crew_figure(id)
+		if figure != null:
+			figure.position = _crew[id]["home"]
+	_crew.clear()
 
 
 # Whether one of the things here speaks for itself where the ball hit. The plain thud then stays low.
@@ -257,6 +288,11 @@ func _physics_process(delta: float) -> void:
 	_mind_the_crew(delta, ball - hub.root.position, velocity)
 	_flare *= exp(-FLARE_REST * delta)
 	_dip *= exp(-DIP_REST * delta)
+	_burn()
+
+
+# The flames as high as they burn now.
+func _burn() -> void:
 	if _flames != null:
 		_flames.scale = _flames_size * Vector3(1.0 + 0.25 * _flare, 1.0 + _flare, 1.0 + 0.25 * _flare)
 		_flames.position.y = 0.62 + _flames.scale.y * 0.5
@@ -315,9 +351,13 @@ func _give_way(thing: Thing, going: Vector3, away: Vector3) -> void:
 	var gone := comes or (thing.gone and far < room)
 	if gone == thing.gone:
 		return
-	thing.gone = gone
+	_set_solid(thing, not gone)
+
+
+func _set_solid(thing: Thing, solid: bool) -> void:
+	thing.gone = not solid
 	for k in thing.bodies.size():
-		(thing.bodies[k] as StaticBody3D).collision_layer = 0 if gone else thing.layers[k]
+		(thing.bodies[k] as StaticBody3D).collision_layer = thing.layers[k] if solid else 0
 
 
 func _answer(thing: Thing, id: String, at: Vector3, push: Vector3, share: float) -> void:

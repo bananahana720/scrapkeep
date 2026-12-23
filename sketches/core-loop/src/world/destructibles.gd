@@ -601,6 +601,17 @@ func on_damage(at: Vector3, radius: float, amount: float, source := "damage", di
 
 # What the whole piece standing closest within reach is made of, for what flies off it: wood, rock or metal.
 func stuff_near(at: Vector3, reach: float) -> String:
+	var best := _closest_piece(at, reach)
+	return _stuff(best) if best != null else ""
+
+
+# And the colour of its crumbs.
+func colour_near(at: Vector3, reach: float) -> Color:
+	var best := _closest_piece(at, reach)
+	return _stuff_colour(best) if best != null else SPARK_COLOUR
+
+
+func _closest_piece(at: Vector3, reach: float) -> Piece:
 	var best: Piece = null
 	var closest := reach
 	for p in _near(at, at, reach):
@@ -608,7 +619,7 @@ func stuff_near(at: Vector3, reach: float) -> String:
 		if away <= closest:
 			closest = away
 			best = p
-	return _stuff(best) if best != null else ""
+	return best
 
 
 static func _stuff(piece: Piece) -> String:

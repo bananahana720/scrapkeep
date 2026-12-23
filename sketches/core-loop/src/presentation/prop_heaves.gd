@@ -124,6 +124,14 @@ func step(delta: float, ball: Vector3, velocity: Vector3, radius: float) -> Arra
 	return out
 
 
+# Whatever is in the air comes down now, where it went up. For when nobody will be there to step it.
+func settle() -> void:
+	for id: int in _live:
+		_place(_props[id], _props[id]["base"])
+	_live.clear()
+	_inside.clear()
+
+
 static func _holds(base: Transform3D, box: AABB, ball: Vector3, radius: float) -> bool:
 	var local := base.affine_inverse() * ball
 	var reach := radius * (1.0 - BITE) / maxf(base.basis.get_scale().x, 0.01)

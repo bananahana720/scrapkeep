@@ -2,6 +2,7 @@ extends SceneTree
 
 # PLANT --plant-weak-bottle -> [steam lifts a ball over the neck]
 # PLANT --plant-old-lift -> [90 Hz: a ball that is hot but not white gets over the neck too]
+# PLANT --plant-draught-holds -> [90 Hz: a ball rolling down through the draught keeps its speed]
 
 # The heat works that hold more than one rule (world/heat_works.gd): a bottle kiln, driven tick by tick with a ball
 # that only has a place and a speed, and a fuse that opens its gate.
@@ -33,9 +34,12 @@ func _initialize() -> void:
 		_bottle(t, rate)
 		_not_white(t, rate)
 		_flue(t, rate)
+		_ridden(t, rate)
+		_falls_short(t, rate)
 		_firing(t, rate)
 		_ajar(t, rate)
 	_door(t)
+	_shut_in(t)
 	_fuse(t)
 	for rate in [60, 90, 120]:
 		_bubble(t, rate)
@@ -135,6 +139,65 @@ func _flue(t, rate: int) -> void:
 		works.free()
 
 
+# A draught on a slope carries a ball that stands or climbs, up to a top speed whatever it pulls, and lets one that comes
+# down go its way.
+func _ridden(t, rate: int) -> void:
+	const SLOPE_DEG := 17.0
+	const LONG := 296.0
+	var row := {"kind": "draught", "id": "d", "at": [0, 0], "y": 0, "size": [20, 50, LONG], "yaw_deg": 0, "pitch_deg": SLOPE_DEG, "push": 14, "speed": null}
+	var holds := "--plant-draught-holds" in OS.get_cmdline_user_args()
+	for case: Array in [["down", -30.0, 1.0], ["stands", 0.0, 1.0], ["climbs", 12.0, 1.0], ["climbs, fired", 12.0, 3.0]]:
+		var ball := Ball.new()
+		var works := Works.new()
+		works.setup(ball, [Works.on_ground(row, func(_x, _z): return 0.0)])
+		works.strengthen("d", case[2])
+		var draught: Dictionary = works.rows[0]
+		var way: Vector3 = draught.frame.basis.z
+		ball.at = way * (LONG * 0.9 if case[1] < 0.0 else 4.0)
+		var speed: float = case[1]
+		var fast := 0.0
+		for i in 12 * rate:
+			ball.state.velocity = way * speed
+			works.step(1.0 / rate)
+			if holds:
+				ball.pushed = way * 14.0 * float(Works.within(draught, ball.at))
+			speed += (ball.pushed.dot(way) - GRAVITY * sin(deg_to_rad(SLOPE_DEG))) / rate
+			ball.pushed = Vector3.ZERO
+			ball.at += way * speed / rate
+			fast = maxf(fast, absf(speed))
+			if not Works.within(draught, ball.at):
+				break
+		if case[0] == "down":
+			t.check("%d Hz: a ball rolling down through the draught keeps its speed" % rate, speed <= -30.0, "%.1f m/s" % speed)
+		else:
+			t.check("%d Hz: one that %s is carried up" % [rate, case[0]], speed > 30.0, "%.1f m/s" % speed)
+			t.check("%d Hz: one that %s stays under the top speed" % [rate, case[0]], fast <= Works.DRAUGHT_FADES.y, "%.1f m/s" % fast)
+		works.free()
+
+
+# A ball too cool for the neck comes back down with the speed it came in with, not dead in the pool.
+func _falls_short(t, rate: int) -> void:
+	var ball := Ball.new()
+	var works := Works.new()
+	works.setup(ball, [{"kind": "bottle", "id": "b", "at": [0, 13, 0], "size": SIZE, "shots": 3},
+		{"kind": "pool", "id": "p", "at": [0, 0, 0], "size": [14, 1, 14]}])
+	works.thrown.connect(func(_at, _heat, velocity: Vector3) -> void: ball.state.velocity = velocity)
+	ball.at = Vector3(0, 1, -6)
+	ball.state.velocity = Vector3(0, 0, 21)
+	works.glow.value = 0.3
+	var high := 0.0
+	for i in 4 * rate:
+		works.step(1.0 / rate)
+		ball.state.velocity.y -= GRAVITY / rate
+		ball.at += ball.state.velocity / rate
+		high = maxf(high, ball.at.y)
+		if ball.state.velocity.y < 0.0 and ball.at.y < 3.0:
+			break
+	t.check("%d Hz: a cool ball does not reach the neck" % rate, high < SIZE[1], "%.1f m" % high)
+	t.check("%d Hz: and has its speed again when it drops" % rate, ball.state.velocity.z >= 21.0, "%.1f m/s" % ball.state.velocity.z)
+	works.free()
+
+
 # Kilns are fired in turn: lit part by part, then pulling twice as hard, then out. A fired bottle takes a cold ball.
 func _firing(t, rate: int) -> void:
 	var ball := Ball.new()
@@ -228,6 +291,25 @@ func _door(t) -> void:
 		if not stopped.call(Vector3.UP * (low + 2.0), Vector3.UP * (low + 2.0) + way * 20.0):
 			t.check("the wall is whole at %d degrees" % deg, false)
 	t.check("the neck is open", not stopped.call(Vector3.ZERO, Vector3.UP * 30.0))
+
+
+# The door of a kiln holds a ball outside and lets out one that is shut in. A gate that stands alone gives way to nobody.
+func _shut_in(t) -> void:
+	var ball := Ball.new()
+	var works := Works.new()
+	works.setup(ball, [{"kind": "bottle", "id": "b", "at": [0, 13, 0], "size": SIZE, "shots": 3},
+		{"kind": "gate", "id": "door", "at": [0, 3.7, 10.7], "size": [7.4, 7.4, 1.2]},
+		{"kind": "gate", "id": "alone", "at": [60, 3.7, 0], "size": [7.4, 7.4, 1.2]}])
+	var names := []
+	works.opened.connect(func(id: String) -> void: names.append(id))
+	for place: Vector3 in [Vector3(0, 1, 12.5), Vector3(60, 1, 1.4), Vector3(60, 1, -1.4), Vector3.UP]:
+		ball.at = place
+		works.step(1.0 / 60.0)
+	t.eq("a shut door stays shut from outside", names, [])
+	ball.at = Vector3(1, 1, 9.0)
+	works.step(1.0 / 60.0)
+	t.eq("a ball shut in pushes its door open", names, ["door"])
+	works.free()
 
 
 func _fuse(t) -> void:

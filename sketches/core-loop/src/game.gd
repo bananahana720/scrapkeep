@@ -1747,8 +1747,6 @@ func camp_sandbox() -> Node:
 	var hub = camp_hub
 	if hub == null:
 		return null
-	if hub.has_method("sandbox"):
-		return hub.sandbox() as Node
 	return hub.get("sandbox") as Node
 
 
@@ -1757,10 +1755,6 @@ func sync_wave3_hooks() -> void:
 		run.sync_curses()
 	if build != null and build.has_method("sync_curses"):
 		build.sync_curses()
-	if world != null and world.has_method("sync_overtime"):
-		world.sync_overtime()
-	if _menu_step > RUN_MENU_STEPS and camp_hub != null and camp_hub.has_method("sync_sandbox"):
-		camp_hub.sync_sandbox()
 
 
 func pilot_unlocked(def) -> bool:

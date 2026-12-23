@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { createInterface } from "node:readline";
-import { mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { configuredXdgDataHome } from "./lib/godot-runtime.mjs";
 import {
   guardLoad,
+  markdown,
+  viewOutcome,
   launch,
   writeBaseline,
   measure,
@@ -420,4 +422,73 @@ test("the longest measured stage drives limiter estimates", async () => {
     );
     assert.equal(result.summary.camp.limiter, expected);
   }
+});
+
+test("one failed view does not throw the measured ones away", () =>
+  temporary(async (dir) => {
+    const spec = { id: "park_dam" };
+    const kept = { id: "park_dam", frames: [] };
+    writeFileSync(path.join(dir, "frames.json"), JSON.stringify(kept));
+    assert.deepEqual(viewOutcome(dir, spec, { code: 0, log: "", timedOut: false }), kept);
+    const late = "ERROR: indexing did not unpair geometries from light";
+    for (const [result, said] of [
+      [{ code: 0, log: `ok\n${late}\n`, timedOut: false }, /unpair geometries/],
+      [{ code: 139, log: "", timedOut: false }, /exit 139/],
+      [{ code: null, log: "", timedOut: true }, /time limit/],
+    ])
+      assert.throws(
+        () => viewOutcome(dir, spec, result),
+        (error) => error.view && said.test(error.message) && error.sample.id === "park_dam",
+      );
+    rmSync(path.join(dir, "frames.json"));
+    assert.throws(
+      () => viewOutcome(dir, spec, { code: 0, log: "", timedOut: false }),
+      /no frames were written/,
+    );
+  }));
+
+test("measure keeps what it measured, names the failed views and stops for anything else", async () => {
+  const config = options([
+    "--only",
+    "camp,park_dam,park_pit,mind_arena",
+    "--passes",
+    "2",
+    "--sample-s",
+    "0.5",
+  ]);
+  const late = (spec) =>
+    Object.assign(new Error("ERROR at shutdown"), { view: true, sample: sample(spec) });
+  const run = (spec, pass) => {
+    if (spec.id === "park_dam") throw late(spec);
+    if (spec.id === "park_pit") throw Object.assign(new Error("time limit"), { view: true });
+    if (spec.id === "mind_arena" && pass === 2) return { ...sample(spec), adapter: "llvmpipe" };
+    return sample(spec);
+  };
+  const result = await measure(config, run, () => ({ loadavg: [1] }));
+  assert.deepEqual(Object.keys(result.summary).sort(), ["camp", "mind_arena", "park_dam"]);
+  assert.deepEqual(
+    result.failures.map((f) => [f.id, f.pass, f.kept]),
+    [
+      ["park_dam", 1, true],
+      ["park_pit", 1, false],
+      ["park_dam", 2, true],
+      ["park_pit", 2, false],
+      ["mind_arena", 2, false],
+    ],
+  );
+  const page = markdown({ ...result, wallpaper_paused: true });
+  assert.match(page, /## Failed views/);
+  assert.match(page, /- park_pit, pass 1: nothing measured\. time limit/);
+  assert.match(page, /- park_dam, pass 1: numbers kept\. ERROR at shutdown/);
+  assert.match(page, /\| camp \|/);
+  await assert.rejects(
+    measure(
+      config,
+      () => {
+        throw new Error("Benchmark interrupted");
+      },
+      () => ({ loadavg: [1] }),
+    ),
+    /interrupted/,
+  );
 });

@@ -201,7 +201,7 @@ fs.appendFileSync(__filename + ".seen", must + " " + seconds + "\\n");
 console.log("LOADED " + Math.min(Number(must), fs.readFileSync(list, "utf8").split("\\n").length));
 `;
 
-test("every changed script is read before the time limit counts, however many there are", () => {
+test("every changed script is read before the time limit counts, however many there are", async () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "load-check-"));
   const put = (rel, text) => {
     mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
@@ -213,7 +213,7 @@ test("every changed script is read before the time limit counts, however many th
     const changed = Array.from({ length: 130 }, (_, i) => `src/a${i}.gd`);
     for (const rel of changed) put(`sketches/core-loop/${rel}`, "var x\n");
     put("sketches/core-loop/tests/uses.gd", 'const A = preload("res://src/a0.gd")\n');
-    const result = loadCheck(root, {
+    const result = await loadCheck(root, {
       changed,
       push: true,
       godot: path.join(root, "godot"),
@@ -256,7 +256,7 @@ const lines = fs.readFileSync(process.argv.at(-2), "utf8").split("\\n");
 console.log("LOADED " + Math.min(must || 1, lines.length));
 `;
 
-test("the time limit does not cut a script that asks for what changed, nor any user after a merge", () => {
+test("the time limit does not cut a script that asks for what changed, nor any user after a merge", async () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "load-check-"));
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
@@ -288,18 +288,18 @@ test("the time limit does not cut a script that asks for what changed, nor any u
         push,
         godot: path.join(root, "godot"),
       });
-    const pushed = run(true);
+    const pushed = await run(true);
     assert.equal(pushed.planned, 42);
     assert.equal(pushed.loaded, 26, "the group that holds the caller is read, the rest is not");
     assert.equal(exitCode(pushed), NOT_COMPLETE);
     let told = 0;
-    loadCheck(root, {
+    await loadCheck(root, {
       changed: ["src/core.gd"],
       godot: path.join(root, "godot"),
       planned: (count) => (told = count),
     });
     assert.equal(told, 42);
-    const merged = run(false);
+    const merged = await run(false);
     assert.equal(merged.loaded, 42);
     assert.equal(exitCode(merged), 0);
   } finally {
@@ -356,7 +356,7 @@ if (lines.join() === "res://tests/momentum_test.gd")
 console.log("LOADED " + lines.length);
 `;
 
-test("a test that no longer compiles is found although only its base changed", () => {
+test("a test that no longer compiles is found although only its base changed", async () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "load-check-"));
   const put = (rel, text) => {
     mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
@@ -370,7 +370,7 @@ test("a test that no longer compiles is found although only its base changed", (
       "sketches/core-loop/tests/momentum_test.gd",
       'extends SceneTree\nconst Natural = preload("res://src/natural.gd")\n\nclass Probe extends Natural:\n\tpass\n',
     );
-    const result = loadCheck(root, {
+    const result = await loadCheck(root, {
       changed: ["src/natural.gd"],
       godot: path.join(root, "godot"),
     });
@@ -379,6 +379,42 @@ test("a test that no longer compiles is found although only its base changed", (
       ["tests/momentum_test.gd:126"],
     );
     assert.equal(passed(result), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// quirk: the later a script stands in the order, the sooner its start ends.
+const UNEVEN_GODOT = `#!/usr/bin/env node
+const fs = require("node:fs");
+const lines = fs.readFileSync(process.argv.at(-2), "utf8").split("\\n");
+const [, at] = /^res:\\/\\/tests\\/t(\\d)\\.gd$/.exec(lines.join()) ?? [];
+setTimeout(() => {
+  if (at && at !== "3") process.stderr.write("SCRIPT ERROR: Parse Error: gone\\n   at: f (res://tests/t" + at + ".gd:3)\\n");
+  if (at !== "3") console.log("LOADED " + lines.length);
+}, at ? 400 - 60 * at : 0);
+`;
+
+test("starts side by side lose no error, keep the order, and count the one that read nothing", async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "load-check-"));
+  const put = (rel, text) => {
+    mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    writeFileSync(path.join(root, rel), text);
+  };
+  try {
+    put("godot", UNEVEN_GODOT);
+    chmodSync(path.join(root, "godot"), 0o755);
+    const changed = [0, 1, 2, 3, 4, 5].map((i) => `src/b${i}.gd`);
+    changed.forEach((rel, i) => {
+      put(`sketches/core-loop/${rel}`, "var x\n");
+      put(`sketches/core-loop/tests/t${i}.gd`, `extends "res://${rel}"\n`);
+    });
+    const result = await loadCheck(root, { changed, godot: path.join(root, "godot") });
+    assert.deepEqual(
+      result.errors.map(({ file }) => file),
+      [0, 1, 2, 4, 5].map((i) => `tests/t${i}.gd`),
+    );
+    assert.equal(result.notAlone, 1);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -401,7 +437,7 @@ if (broken) say("tests/new_test.gd");
 console.log("LOADED " + fs.readFileSync(list, "utf8").split("\\n").length);
 `;
 
-test("a push is stopped for what it breaks and not for what was broken before", () => {
+test("a push is stopped for what it breaks and not for what was broken before", async () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "load-check-"));
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
@@ -424,7 +460,7 @@ test("a push is stopped for what it breaks and not for what was broken before", 
     put("sketches/core-loop/src/core.gd", "var BROKEN\n");
     const run = (base) =>
       loadCheck(root, { changed: ["src/core.gd"], base, godot: path.join(root, "godot") });
-    const result = run("HEAD");
+    const result = await run("HEAD");
     assert.deepEqual(
       result.errors.map(({ file }) => file),
       ["tests/new_test.gd"],
@@ -435,7 +471,7 @@ test("a push is stopped for what it breaks and not for what was broken before", 
     );
     assert.match(render(result, 1), /1 other scripts were broken before/);
     assert.equal(passed(result), false);
-    assert.equal(run(undefined).errors.length, 2);
+    assert.equal((await run(undefined)).errors.length, 2);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
