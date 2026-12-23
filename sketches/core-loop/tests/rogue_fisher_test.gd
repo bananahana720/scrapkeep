@@ -71,6 +71,7 @@ func _run() -> void:
 		_throws_after(hz)
 		_throw_hits(hz)
 		_throws_the_ball_off(hz)
+		_never_stops_the_ball(hz)
 		_throws_nothing_solid(hz)
 		_slings(hz)
 		_walls_have_a_limit(hz)
@@ -316,6 +317,30 @@ func _throws_the_ball_off(hz: int) -> void:
 		_check(absf(push.length() - 9.0) < 0.01 and push.normalized().dot(way) > 0.99,
 			"%d Hz: %.1f m from the middle it gives %d push of %.1f m/s, %s" % [hz, off.length(), pushes.size(), push.length(), "out of the mark" if off.length() > 1.5 else "away from the crane"])
 		rogue.free()
+
+
+# A slow ball that comes straight at it is knocked off its line, never stopped, wherever the blow lands.
+func _never_stops_the_ball(hz: int) -> void:
+	for off in [Vector3.ZERO, Vector3(0.5, 0.0, 0.0), Vector3(2.0, 0.0, 0.0), Vector3(2.0, 0.0, 2.0)]:
+		for speed in [5.0, 2.0]:
+			var rogue := _crane()
+			rogue.started = true
+			_ball_at(rogue, 30.0, Vector3(-speed, 0.0, 0.0))
+			var pushes := []
+			rogue.hit_player.connect(func(_amount: float, shove: Vector3): pushes.append(shove))
+			rogue.begin_act(rogue.Act.LIFT)
+			var middle: Vector3 = rogue.telegraph().center
+			var rolls := Vector3(-speed, 0.0, 0.0)
+			game.player.reset_to(game.ctx.terrain.drop_point(middle.x + off.x, middle.z + off.z, 1.05), rolls)
+			var seconds := 0.0
+			while rogue.act in [rogue.Act.LIFT, rogue.Act.THROW] and seconds < 6.0:
+				rogue.step_sim(1.0 / hz)
+				seconds += 1.0 / hz
+			var after := rolls + DamageRule.shove(rolls, pushes[0] if pushes.size() == 1 else -rolls)
+			var fast := Vector2(after.x, after.z).length()
+			_check(pushes.size() == 1 and fast >= speed - 0.01 and after.x <= -speed + 0.01,
+				"%d Hz: a ball at %.0f m/s straight at it, hit %.1f m from the middle, rolls on at %.1f m/s" % [hz, speed, off.length(), fast])
+			rogue.free()
 
 
 # A machine it throws never stands in the ball's way: it breaks when it hits, and only then.

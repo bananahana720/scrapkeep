@@ -1,5 +1,6 @@
 extends "res://src/combat/enemy.gd"
 
+const Hitscan := preload("res://src/combat/hitscan.gd")
 const Footprint := preload("res://src/combat/enemy_footprint.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
@@ -57,6 +58,10 @@ const TURN_SECONDS := 2.0
 const CUE_LEAD := 0.5
 const CUED_TOTAL := CUE_LEAD + ChallengeDials.TELL_FLOOR
 const RIGHT_UNDER := 1.5
+# Slower than this a ball counts as standing.
+const STANDS := 0.5
+const HEAD_ON := 0.1
+const ROOM_M := 15.0
 const ATTACK_IDS := {"sweep": "E34", "drop": "E35", "haul": "E36", "dump": "E37", "harpoon": "E38", "whip": "E39"}
 const CARVE_COLLAPSE_REACH := 12.0
 
@@ -493,7 +498,27 @@ func way_off(middle: Vector3) -> Vector3:
 	return out.normalized() if out.length() > 0.1 else -global_basis.z
 
 
+# No blow of theirs stops a rolling ball: what would point against its way goes to the side instead,
+# to the side it already points to. Straight against it, that is the side with more room.
+func past_the_ball(direction: Vector3) -> Vector3:
+	var way: Vector3 = target.planar_velocity()
+	if direction == Vector3.ZERO or way.length() < STANDS or direction.dot(way) >= 0.0:
+		return direction
+	way = way.normalized()
+	var side := direction - way * direction.dot(way)
+	if side.length() < HEAD_ON:
+		var right := way.cross(Vector3.UP)
+		side = right if _room(right) >= _room(-right) else -right
+	return side.normalized()
+
+
+func _room(way: Vector3) -> float:
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(_ball(), _ball() + way * ROOM_M, Hitscan.WORLD))
+	return ROOM_M if hit.is_empty() else _ball().distance_to(hit.position)
+
+
 func _land(direction: Vector3) -> void:
+	direction = past_the_ball(direction)
 	if not attack in ["drop", "dump", "whip"]:
 		_hits_this_strike += 1
 	hits_landed += 1
