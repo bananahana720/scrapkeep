@@ -299,20 +299,41 @@ func _watch(warden, picture: Picture, seconds: float) -> Dictionary:
 	return got
 
 
-# At speed the ball rams him and rolls on through: one ram, its way and its speed kept.
+# At speed the ball rams him and rolls on through, its way and its speed kept. One ram lasts 0.3 s, so a ball that needs
+# longer to pass him counts again. The old drum sets how often: the body that is drawn must not count more.
 func _ram(case: Dictionary) -> void:
+	var plain := await _rams(case, true)
+	var drawn := await _rams(case, _drum)
+	var wrong := []
+	for i in drawn.size():
+		var run: Dictionary = drawn[i]
+		var most: int = plain[i].hits.size()
+		var rams: bool = run.hits.all(func(kind): return kind == "ram") and run.hits.size() in range(1, most + 1)
+		if not rams or run.slowest < run.speed * 0.9 or run.past < 5.0:
+			wrong.append("%d m/s from %d deg: hits %s, the drum counts %d, slowest %.1f, came %.1f m past him" % [run.speed, run.deg,
+				run.hits, most, run.slowest, run.past])
+	var count := func(runs: Array) -> Array: return runs.map(func(run): return run.hits.size())
+	print("%s at %d Hz: %d rams at speed, %d went wrong; counted %s, on the drum %s" % [case.mounting, Engine.physics_ticks_per_second,
+		drawn.size(), wrong.size(), count.call(drawn), count.call(plain)])
+	_t.check(case.mounting + ": a ball at speed rams him no more often than the drum and rolls on through",
+		wrong.is_empty() and drawn.size() == RAMS.size() * 8, "\n  ".join(wrong))
+	_ended += 1
+
+
+func _rams(case: Dictionary, drum: bool) -> Array:
 	var warden := _spawn(case, case.stands)
 	await _ticks(0.2)
-	if _drum:
+	if drum:
 		warden.wear_solid(null)
-	await _check_spark(case, warden)
+	else:
+		await _check_spark(case, warden)
 	warden.weight = LIGHT
 	var hits := []
 	var count := func(enemy: Node3D, kind: String, _force: float) -> void:
 		if enemy == warden:
 			hits.append(kind)
 	_player.struck.connect(count)
-	var wrong := []
+	var runs := []
 	for speed: float in RAMS:
 		for k in 8:
 			var out := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8.0)
@@ -326,16 +347,13 @@ func _ram(case: Dictionary) -> void:
 			for i in roundi(18.0 / speed * Engine.physics_ticks_per_second):
 				await physics_frame
 				slowest = minf(slowest, -out.dot(_player.body().linear_velocity))
-			var past: float = -out.dot(_player.shown_position() - warden.global_position)
-			if hits != ["ram"] or slowest < speed * 0.9 or past < 5.0:
-				wrong.append("%d m/s from %d deg: hits %s, slowest %.1f, came %.1f m past him" % [speed, k * 45, hits, slowest, past])
+			runs.append({"speed": speed, "deg": k * 45, "hits": hits.duplicate(), "slowest": slowest,
+				"past": -out.dot(_player.shown_position() - warden.global_position)})
 	_player.struck.disconnect(count)
 	_player.source.hold = {}
-	print("%s at %d Hz: %d rams at speed, %d went wrong" % [case.mounting, Engine.physics_ticks_per_second, RAMS.size() * 8, wrong.size()])
-	_t.check(case.mounting + ": a ball at speed rams him once and rolls on through", wrong.is_empty(), "\n  ".join(wrong))
-	_ended += int(is_instance_valid(warden))
 	warden.queue_free()
 	await _ticks(0.1)
+	return runs
 
 
 # A blow lights up on his picture, on the side it came from.
