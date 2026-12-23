@@ -221,7 +221,7 @@ func _ground(at: Array) -> Vector3:
 
 func _physics_process(delta: float) -> void:
 	_move_pieces(delta)
-	if _still >= 0.0:
+	if _still >= 0.0 and _ctx.flow.in_stage():
 		_still -= delta
 		if _still < 0.0:
 			_pay()

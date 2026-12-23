@@ -20,6 +20,7 @@ const FAULTS = [
   ["counted-twice", "stay_room", STAY, '\t\tgroup.tag = ""\n\t\tif group.due == 0:', "\t\tif group.due == 0:", "and it is not forgotten: it comes when there is room"],
   ["turns-when-full", "stay_room", STAY, '_kind_for({}) != "" and _finds_room()', '_kind_for({}) != ""', "it stands still while the park is full"],
   ["closed-too-soon", "stay_event", STAY, '_warden_fell and not (_row.has("event") and step == 0)', "_warden_fell", "the Warden has fallen first: no plate closes the wheel, for a hit still opens the way"],
+  ["pays-the-dead", "stay_event", STAY, "if _still >= 0.0 and _ctx.flow.in_stage():", "if _still >= 0.0:", "whoever dies while the rock still moves is not paid"],
   ["over-the-limit", "stay_room", STAY, "mini(group.due, room)", "group.due", "and asks for that one only"],
   ["solid-mast", "stay_mast", "src/world/stay_mast.gd", '"passable": true', '"passable": false', "a ball at 6 m/s goes through mast 1 as if it were not there"],
   ["lands-on-the-ball", "warden_release", DOWN, "var room := _room(warden, ball, stand)", "var room := 1.0", "it does not come down on a ball at 60 Hz"],

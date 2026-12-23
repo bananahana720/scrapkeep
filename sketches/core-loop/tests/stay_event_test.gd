@@ -66,4 +66,10 @@ func _event() -> void:
 	t.check("and it does", place.raise() and place.step == 1)
 	await _hold(beside, hz, 1.5, func(): return false)
 	t.eq("then no hit counts any more, and the plate closes it", [place.can_raise(), place.closed()], [false, 1.0])
+	await _siren(hz, 3)
+	gained.clear()
+	g.events.player_died.emit()
+	for i in 4 * hz:
+		await physics_frame
+	t.eq("whoever dies while the rock still moves is not paid", [g.flow.in_stage(), _finds()], [false, 0])
 	park.erase("stay_rows")
