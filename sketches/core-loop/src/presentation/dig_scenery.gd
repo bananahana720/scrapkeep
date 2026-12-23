@@ -11,6 +11,8 @@ const MineGallery := preload("res://src/presentation/mine_gallery.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
 const CaveVault := preload("res://src/presentation/cave_vault.gd")
+const StillLake := preload("res://src/presentation/still_lake.gd")
+const LakeRows := preload("res://src/core/lake_rows.gd")
 const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
 const BASALT_COLUMN_SHADER := preload("res://assets/park/basalt_columns.gdshader")
 const LAMP_STRINGS := [
@@ -140,6 +142,9 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 					build(root, map, row["map"])
 			var fx := root.get_node("DigScenery/DigFx")
 			fx.bind_context(ctx, stage)
+			var lake := root.get_node_or_null("DigScenery/StillLake") as StillLake
+			if lake != null:
+				lake.bind(ctx.player)
 			# The rescue sites stand on the same signal: dress theirs once they are all in.
 			CounterweightDress.dress.call_deferred(ctx)
 		return
@@ -265,9 +270,20 @@ func _park_step() -> bool:
 		6:
 			if _vault == null or not _vault.build_next(_scenery):
 				if _vault != null:
-					_vault.sun(WorldLook.sun_way(WorldLook.MAP_LIGHT[_sites.map.title]))
+					_vault.sun(WorldLook.sun_way(ParkDefs.LIGHT[_sites.map.title]))
 				_phase = 7
-	return _phase < 7
+		7:
+			var lake: Dictionary = LakeRows.of(_sites.map.title)
+			if not lake.is_empty():
+				var view := StillLake.new()
+				_scenery.add_child(view)
+				# The lake asks for its ground as long as it lives, and `_sites` goes with this builder.
+				var ground := _sites.ground
+				view.setup(lake, func(at: Vector2) -> float: return (ground.call(at.x, at.y, 0.0) as Vector3).y, _vault.ceiling)
+				view.mirror_cave(_scenery)
+				_fx.lamp_centres.append_array(view.shore_lamps)
+			_phase = 8
+	return _phase < 8
 
 
 const PARK_RIM_ROWS := {"bank": ["open_pit", "tailings_bench"], "terrace": ["open_pit", "tailings_bench"],
@@ -513,7 +529,6 @@ const NB3_W2_PBR := {
 	"basalt_columns": {"prefix": "w2_basalt_columns", "tile": 2.4, "normal": 1.05, "rough": 0.90, "metal": 0.02, "tint": Color(0.92, 0.96, 1.04), "world": false},
 	"basalt_hex": {"prefix": "w2_basalt_hex", "tile": 2.6, "normal": 0.96, "rough": 0.88, "metal": 0.02, "tint": Color(0.92, 0.96, 1.04), "world": false},
 	"timber_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.86, "metal": 0.16, "tint": Color(1.12, 1.08, 1.04), "world": false, "grain": "plank"},
-	"timber_rock_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.82, "metal": 0.12, "tint": Color(1.08, 0.96, 0.84), "world": false, "vcol": false, "grain": "plank"},
 	"timber_post": {"prefix": "w2_timber_post", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.08, 1.04, 1.00), "world": false, "grain": "vertical"},
 	"timber_beam": {"prefix": "w2_timber_beam", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.08, 1.04, 1.00), "world": false, "grain": "horizontal"},
 	"quarry_iron": {"prefix": "nb3_w2_quarry_iron", "tile": 2.2, "normal": 0.90, "rough": 0.84, "metal": 0.42, "tint": Color(1.06, 1.05, 1.04), "world": false},
@@ -623,9 +638,7 @@ func _parts(path: String) -> Array:
 					WorldSurface.dress(scene)
 					mat = view.get_surface_override_material(0)
 				else:
-					if path.ends_with("timber_rock_strut.glb"):
-						slot = "timber_rock_strut"
-					elif (path.ends_with("strut_tall.glb") or path.ends_with("strut_bent.glb")
+					if (path.ends_with("strut_tall.glb") or path.ends_with("strut_bent.glb")
 							or path.ends_with("shell_crescent.glb") or path.ends_with("shell_saddle.glb")) and slot in ["steel", "enamel"]:
 						slot = "quarry_iron"
 					mat = _slot_material(slot)
@@ -996,7 +1009,6 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 	if landmark_kind == "headframe":
 		_place_moab_arches(batches, sites)
 		_place_copper_benches(batches, sites)
-		_place_moab_struts(batches, sites)
 		_lay_command_cables(_scenery, sites, [
 			[Vector2(-235.0, -320.0), Vector2(-180.0, -240.0), Vector2(-130.0, -140.0), Vector2(-95.0, -30.0),
 				Vector2(-75.0, 90.0), Vector2(-42.0, 195.0), Vector2(-12.0, 248.0)],
@@ -1576,11 +1588,12 @@ class RidgeHoist extends RefCounted:
 
 
 static func moab_arch_specs() -> Array:
-	# Old timbered underground workings uncovered by the open pit bench cut at (-315, -455) and (115, -250).
+	# Old timbered underground workings uncovered by the open pit bench cut at (-315, -455) and (115, -270).
+	# The second lies along the foot of the wall, clear of the haul road that crosses the bench at z -236.
 	# The former third sandstone arch at (265, -245) is dropped (nothing lands there).
 	return [
 		{"at": Vector2(-315.0, -455.0), "yaw": deg_to_rad(45.0), "scale": 1.0},
-		{"at": Vector2(115.0, -250.0), "yaw": deg_to_rad(-22.0), "scale": 1.0},
+		{"at": Vector2(115.0, -270.0), "yaw": deg_to_rad(4.0), "scale": 1.0},
 	]
 
 
@@ -1634,28 +1647,6 @@ func _place_copper_benches(batches: Dictionary, sites: ParkSites) -> void:
 			at -= dir * float(b.get("inset", 0.0))
 			var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), Vector3(at.x, y, at.y))
 			_put(batches, face_path, xf)
-
-
-func _place_moab_struts(batches: Dictionary, sites: ParkSites) -> void:
-	var strut_path := _mech("timber_rock_strut.glb")
-	var specs := [
-		{"at": Vector2(-360.0, -345.0), "yaw": deg_to_rad(32.0), "scale": 1.3},
-		{"at": Vector2(-35.0, -295.0), "yaw": deg_to_rad(8.0), "scale": 1.25},
-		{"at": Vector2(265.0, -205.0), "yaw": deg_to_rad(-38.0), "scale": 1.25},
-		{"at": Vector2(355.0, -10.0), "yaw": deg_to_rad(-72.0), "scale": 1.25},
-		{"at": Vector2(-345.0, 145.0), "yaw": deg_to_rad(78.0), "scale": 1.25},
-		{"at": Vector2(265.0, 240.0), "yaw": deg_to_rad(-118.0), "scale": 1.2},
-		{"at": Vector2(-165.0, 315.0), "yaw": deg_to_rad(142.0), "scale": 1.2},
-		{"at": Vector2(135.0, 315.0), "yaw": deg_to_rad(-148.0), "scale": 1.2},
-	]
-	for spec in specs:
-		var at: Vector2 = spec["at"]
-		if not sites.clear(at, 0.0):
-			continue
-		var s: float = spec["scale"]
-		var y: float = sites.height(at) - 0.15 * s
-		var xf := Transform3D(Basis(Vector3.UP, float(spec["yaw"])).scaled(Vector3.ONE * s), Vector3(at.x, y, at.y))
-		_put(batches, strut_path, xf)
 
 
 const BASALT_COLUMN_DIR := "res://assets/models/park/"
@@ -2107,6 +2098,10 @@ func _build_command_cables(scenery: Node3D, sites: ParkSites, paths: Array) -> v
 				var t1 := float(s + 1) / float(steps)
 				var p0_2 := a2.lerp(b2, t0)
 				var p1_2 := a2.lerp(b2, t1)
+				# Through a lake the cable runs out of sight.
+				var mid_2 := (p0_2 + p1_2) * 0.5
+				if LakeRows.wet(sites.map.title, mid_2, sites.height(mid_2)):
+					continue
 				var p0 := Vector3(p0_2.x, sites.height(p0_2) + 0.22, p0_2.y)
 				var p1 := Vector3(p1_2.x, sites.height(p1_2) + 0.22, p1_2.y)
 				var seg := p1 - p0

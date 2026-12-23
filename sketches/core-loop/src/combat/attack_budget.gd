@@ -18,6 +18,7 @@ const LAST_META := "attack_budget_last"
 const VOLLEY_META := "attack_budget_volley"
 const PACK_META := "pack_seq"
 const CLOCKED_OUT_META := "clocked_out_until"
+const HOLD_MOST_S := 3.0
 const ALLY_ATTACKING := "ally_attack_budget"
 const ALLY_WAITING := "ally_attack_budget_wait"
 const ALLY_LAST_META := "ally_attack_budget_last"
@@ -30,18 +31,21 @@ const ALLY_HEAD_META := "_attack_budget_ally_head"
 static var _spatial_query := Callable()
 static var _head_cache := {}
 static var _volley_count := 0
+static var _hold_until := -INF
 
 
 static func _reset() -> void:
 	_spatial_query = Callable()
 	_head_cache.clear()
 	_volley_count = 0
+	_hold_until = -INF
 	LandingBook._reset()
 
 
 static func reset_tree(tree: SceneTree) -> void:
 	_head_cache.clear()
 	_volley_count = 0
+	_hold_until = -INF
 	LandingBook._reset()
 	if tree == null:
 		return
@@ -113,7 +117,7 @@ static func attackers(tree: SceneTree) -> int:
 static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 	if unit.is_in_group(ATTACKING):
 		return true
-	if clocked_out(unit) or OnTheHook.holds(unit):
+	if clocked_out(unit) or OnTheHook.holds(unit) or _held(unit):
 		withdraw(unit)
 		return false
 	if not unit.is_inside_tree() or _off(unit):
@@ -182,6 +186,9 @@ static func ask_if_slow(unit: Node, lead: float) -> bool:
 		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true
+	if _held(unit) and not unit.is_in_group(ATTACKING):
+		withdraw(unit)
+		return false
 	if LandingBook.slow():
 		return _ask_slow(unit, unit.get_tree(), lead)
 	if not unit.is_in_group(ATTACKING):
@@ -217,6 +224,8 @@ static func ask_elite(unit: Node, lead: float) -> bool:
 		return false
 	if not unit.is_inside_tree() or _off(unit):
 		return true
+	if _held(unit) and LandingBook.entry_of(unit, LandingBook.ELITE).is_empty():
+		return false
 	if not LandingBook.slow():
 		LandingBook.claim(unit as Node3D, lead, LandingBook.ELITE)
 		return true
@@ -311,6 +320,18 @@ static func withdraw(unit: Node) -> void:
 static func _drop_reservation(unit: Node) -> void:
 	if not unit.is_in_group(ATTACKING):
 		LandingBook.cancel(unit)
+
+
+# For a moment that deserves a look: nobody starts anything new. What is under way goes on. It ends by
+# itself, and asking again while it holds does not make it longer. Wardens, the Drop Hammer, Rogues and bosses never
+# ask, so it does not hold them. None of them stands close enough to a cage to matter there.
+static func hold_new(seconds: float) -> void:
+	if LandingBook.now() >= _hold_until:
+		_hold_until = LandingBook.now() + LandingBook.ticks(minf(seconds, HOLD_MOST_S))
+
+
+static func _held(unit: Node) -> bool:
+	return LandingBook.now() < _hold_until and not _off(unit)
 
 
 static func clock_out(unit: Node, seconds: float) -> void:

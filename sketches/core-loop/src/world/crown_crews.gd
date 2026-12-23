@@ -4,6 +4,7 @@ extends RefCounted
 # outside the throw corridor. A released worker never returns to the post.
 const Bodies := preload("res://src/world/enemy_camp_bodies.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
+const WorkStrokes := preload("res://src/world/work_strokes.gd")
 const WAKE_M := 108.0
 const NOTICE_M := 17.0
 
@@ -119,7 +120,7 @@ func _dress(s: Station, parent: Node3D) -> void:
 
 
 func _animate(s: Station) -> void:
-	var stroke := sin(_time * 2.8)
+	var stroke := WorkStrokes.to_and_fro(_world.ctx.work_tick.work()) * 2.0 - 1.0
 	if s.home.enemy in ["ballast_heavy", "gap_net"]:
 		s.moving.position.y = stroke * 0.84
 	else:

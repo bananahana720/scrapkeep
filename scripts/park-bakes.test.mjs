@@ -96,6 +96,39 @@ test("editing a file two tools share makes every park stale", () =>
     assert.equal(staleMaps(dir).length, 10);
   }));
 
+test("a stamp's own file counts only for the parks that use that stamp", () =>
+  withProject((dir, write) => {
+    const reasons = () =>
+      staleMaps(dir)
+        .filter(({ tool }) => tool === "park_bake")
+        .map((map) => [map.id, map.reasons]);
+    const tool = `const TOOL_FILES := ["res://src/shared.gd"]\nconst STAMP_FILES := {\n\t"lay": "res://src/lay.gd",\n}\n`;
+    write("tools/park_bake.gd", tool);
+    write("src/lay.gd", "lay");
+    const layout = (id, stamp) => {
+      const text = JSON.stringify({ id, park_rows: [{ stamp }] });
+      write(`src/world/park/${id}.json`, text);
+      return sha(text);
+    };
+    const baked = (id, stamp, sum) =>
+      write(
+        `assets/park/${id}/bake.json`,
+        JSON.stringify({ park_sha256: layout(id, stamp), tool_sha256: sum }),
+      );
+    baked("park_a", "lay", sha("sharedlay"));
+    baked("park_b", "dune", sha("shared"));
+    baked("park_pit", "dune", sha("shared"));
+    assert.deepEqual(reasons(), []);
+
+    write("src/lay.gd", "lay, edited");
+    const toolChanged = "tools/park_bake.gd or a file it uses changed";
+    assert.deepEqual(reasons(), [["park_a", [toolChanged]]]);
+
+    write("src/lay.gd", "lay");
+    layout("park_b", "lay");
+    assert.deepEqual(reasons(), [["park_b", ["park_b.json changed", toolChanged]]]);
+  }));
+
 test("editing one tool leaves the maps it does not make alone", () =>
   withProject((dir, write) => {
     const tool = readFileSync(path.join(dir, "tools/park_region_bake.gd"), "utf8");

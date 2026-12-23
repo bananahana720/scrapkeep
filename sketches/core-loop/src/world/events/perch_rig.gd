@@ -249,6 +249,12 @@ static func _part(scene: PackedScene, parent: Node3D) -> Node3D:
 				mat.emission_enabled = true
 				mat.emission = ION
 				mat.emission_energy_multiplier = 1.0
+			elif source.resource_name == "cast_bronze":
+				mat.vertex_color_use_as_albedo = true
+				mat.albedo_color = Color.WHITE
+				mat.metallic = 0.24
+				mat.roughness = 0.86
+				mat.metallic_specular = 0.24
 			_fade(mat)
 			part.set_surface_override_material(i, mat)
 	return piece

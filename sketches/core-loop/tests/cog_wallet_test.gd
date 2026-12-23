@@ -7,7 +7,7 @@ const Fabricators := preload("res://src/build/fabricators.gd")
 # The cog wallet (CG1): scrap is mass and cogs are money, and neither moves the other.
 #   - a scrap piece the magnet takes raises mass and no cogs; a gear raises cogs and no mass;
 #   - spend_cogs short of the price fails and leaves the wallet as it was;
-#   - a shop buy and a drive-through fabricator spend cogs and never mass;
+#   - a shop buy and a hit on a rack spend cogs and never mass;
 #   - a sale (the shop's refund path) pays cogs and keeps mass;
 #   - recover_mass and a theft never touch cogs; a retry rewinds them with the checkpoint;
 #   - the wallet round-trips through the entrance document.
@@ -178,10 +178,14 @@ func _check_doc() -> void:
 
 func _start_fabricator() -> void:
 	_build.scrap.clear()
-	_build.fabricators.clear()
+	_build.racks.clear()
 	var at: Vector3 = _game.ctx.terrain.drop_point(LANE_X, HOOP_Z, 0.0)
-	_fab = _build.fabricators.add_at(at, Vector3(0.0, 0.0, 1.0), PART)
-	_game.run.cogs = Fabricators.hoop_price(PART, int(_game.run.stage)) + 60
+	var rack = _build.racks.hang_shop(at, Vector3(0.0, 0.0, 1.0), int(_game.run.stage))
+	rack.hooks[0].row = {"kind": "part", "id": PART, "tier": Fabricators.tier_of(PART), "fits": ""}
+	var off: Vector3 = rack.to_global(Vector3(rack.hooks[0].position.x, 0.0, 0.0)) - at
+	rack.global_position = at - Vector3(off.x, 0.0, off.z)
+	_fab = {"at": at, "facing": Vector3(0.0, 0.0, 1.0)}
+	_game.run.cogs = Fabricators.price(PART, int(_game.run.stage)) + 60
 	_gained.clear()
 	var start: Vector3 = at - Vector3(0.0, 0.0, 1.0) * APPROACH
 	_game.player.reset_to(_game.ctx.terrain.drop_point(start.x, start.z, 1.05), Vector3(0.0, 0.0, 1.0) * APPROACH_SPEED)
@@ -193,8 +197,8 @@ func _start_fabricator() -> void:
 
 func _check_fabricator() -> void:
 	var r = _game.run
-	var price := Fabricators.hoop_price(PART, int(r.stage))
-	_report("fabricator spends cogs", _gained == [[PART, "fabricator"]] and r.cogs == _before["cogs"] - price
+	var price := Fabricators.price(PART, int(r.stage))
+	_report("the rack spends cogs", _gained == [[PART, "fabricator"]] and r.cogs == _before["cogs"] - price
 			and is_equal_approx(r.mass, _before["mass"]),
 		"price %d: part_gained %s, cogs %d -> %d, mass %.1f -> %.1f"
 			% [price, _gained, _before["cogs"], r.cogs, _before["mass"], r.mass])

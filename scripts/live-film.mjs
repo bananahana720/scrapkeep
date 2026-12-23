@@ -15,7 +15,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { copySave, savePath, userDir, launch } from "./lib/play-runtime.mjs";
 import { checkRenderLog } from "./lib/render-errors.mjs";
 import { privateSink } from "./lib/film-sink.mjs";
-import { STALL_SECONDS, stallWatch } from "./lib/film-stall.mjs";
+import { botFinished, STALL_SECONDS, stallWatch } from "./lib/film-stall.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
 function gamescopeNode(pid, env) {
@@ -217,11 +217,7 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
         reason = "recorder stalled";
         break;
       }
-      if (
-        !ending &&
-        game.includes("--self-play") &&
-        /self-play: (run won|run ended|stalled|menus stalled)/.test(text)
-      )
+      if (!ending && game.includes("--self-play") && botFinished(text, game))
         ending = Date.now() + 75000;
       if (ending && Date.now() >= ending) {
         reason = "self-play complete";

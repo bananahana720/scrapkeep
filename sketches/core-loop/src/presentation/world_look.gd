@@ -4,6 +4,7 @@ const StrikeGlow := preload("res://src/presentation/strike_glow.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 
 const ROWS := {
@@ -32,6 +33,11 @@ const ROWS := {
 		"air": {"volumetric_fog_density": 0.0022, "volumetric_fog_albedo": Color("ffebd0"),
 			"volumetric_fog_emission": Color("000000"), "volumetric_fog_anisotropy": 0.68,
 			"volumetric_fog_length": 300.0, "volumetric_fog_ambient_inject": 0.26, "volumetric_fog_sky_affect": 0.0}},
+	4: {"name": "kilns", "sky": "hdri", "background": Color("0c1424"),
+		"ambient": Color("5b6c96"), "energy": 0.42, "ground_fill": 0.24, "exposure": 1.10, "saturation": 1.26,
+		"fog": {"color": Color("2c3a54"), "density": 0.0004, "aerial_perspective": 0.45},
+		"sun_color": Color("9db2dc"), "sun_energy": 1.45, "sun_rotation": Vector3(-52.0, 140.0, 0.0),
+		"sun_visible": true, "fill": 0.80, "fill_pitch": -15.0, "fill_color": Color("6a80ae"), "air": {}},
 }
 const PARK_ROWS := {
 	2: {"bounce": {"ambient_light_energy": 0.46, "adjustment_contrast": 1.02},
@@ -45,28 +51,6 @@ const PARK_ROWS := {
 			"specular": 0.03, "colour": Color("ffe3bf")}},
 	3: {"sky": "hdri", "fill": 0.42, "fill_pitch": -42.0, "fill_color": Color("b4bbc4"), "ground_color": Color("e4e8ec"),
 		"exposure": 1.06, "saturation": 1.24, "fog_sky_affect": 0.18, "cloud": Color("efe9dc"), "air": {}},
-}
-# The open cut keeps the park's standing dust. Aim across the benches from
-# behind the player's left shoulder on the +Z approach.
-const MAP_LIGHT := {
-	"park_pit": {"sky": "hdri", "ambient": Color("c2c7d0"), "energy": 0.28, "exposure": 1.08,
-		"sun_rotation": Vector3(-48.0, 135.0, 0.0), "sun_color": Color("ffeac6"), "sun_energy": 2.0,
-		"fill_color": Color("b5c8dd"), "horizon_fill": 0.06, "ground_fill": 0.25,
-		"fog_tint": Color("dfd3bc"), "fog_sky_affect": 0.18, "bounce": {"adjustment_contrast": 1.02},
-		"grade": {"top": Color("80b6e4"), "horizon": Color("f8dfbd"), "recolor": 0.2, "highlight": 4.0,
-			"glow": Color("50361a"), "energy": 1.0},
-		"lamps": {"count": 6, "energy": 0.18, "range": 4.0, "attenuation": 1.4, "every": 0.25}},
-	# Under a rock roof the sun only comes in by the holes, so its shadow has to reach across the cave.
-	# What fills the rest is daylight thrown back by brown rock, never blue: the ground does not mirror the sky it cannot see.
-	"park_sinkhole": {"sky": "hdri", "ambient": Color("9a7c5e"), "energy": 1.30, "exposure": 1.12, "saturation": 1.08,
-		"sun_rotation": Vector3(-58.0, -15.0, 0.0), "sun_color": Color("ffedd0"), "sun_energy": 3.4, "shadow_reach": 420.0,
-		"fill": 0.19, "fill_color": Color("c8a880"), "horizon_fill": 0.19, "ground_fill": 0.16,
-		"fog_tint": Color("6b5d4e"), "fog_sky_affect": 0.10,
-		"bounce": {"adjustment_contrast": 1.02, "reflected_light_source": Environment.REFLECTION_SOURCE_DISABLED},
-		"lamps": {"count": 6, "energy": 8.0, "range": 38.0, "attenuation": 0.90, "every": 0.25,
-			"specular": 0.03, "colour": Color("ffe3bf")},
-		"grade": {"top": Color("8fb4d8"), "horizon": Color("e8d8c0"), "recolor": 0.2, "highlight": 4.0,
-			"glow": Color("50361a"), "energy": 1.1}},
 }
 const PARK_DIR := "res://src/world/park/"
 static var _park_fog := {}
@@ -91,11 +75,17 @@ const ARENAS := {
 		"seam_accent": Palette.ANCIENT, "air": {},
 		"grade": {"top": Color("4654a8"), "horizon": Color("ffaa62"), "recolor": 0.54, "highlight": 2.2,
 			"glow": Color("c8682c"), "energy": 0.96}},
+	# The last of the evening, low and warm: the fires, the ring and the glowing stone are the brightest things in it.
+	"great": {"name": "great", "sky": "dome", "background": Color("3a4468"),
+		"ambient": Color("8289b0"), "energy": 0.42, "ground_fill": 0.08, "exposure": 1.10, "saturation": 1.20,
+		"fog": {"color": Color("2a2c42"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0},
+		"sun_color": Color("ffb27a"), "sun_energy": 0.95, "sun_rotation": Vector3(-20.0, 62.0, 0.0),
+		"sun_visible": true, "fill": 0.20, "fill_pitch": -40.0, "fill_color": Color("6b7cc0"), "air": {}},
 }
 const BOWL_SCRIPT := "res://src/boss/arena.gd"
 const DAYLIT_ARENAS := {"brindle": {"world": 1, "time": "noon", "over": {
-	"ground_fill": 0.0, "sun_rotation": Vector3(-28.0, -32.0, 0.0), "sun_color": Color("f6e8d4"), "sun_energy": 2.30,
-	"ambient": Color("96aec6"), "energy": 0.28, "fog_tint": Color("b8b8b8"),
+	"ground_fill": 0.10, "sun_rotation": Vector3(-28.0, -32.0, 0.0), "sun_color": Color("f6e8d4"), "sun_energy": 2.30,
+	"ambient": Color("96aec6"), "energy": 1.0, "fog_tint": Color("b8b8b8"),
 	"exposure": 1.06, "saturation": 1.12,
 	"grade": {"top": Color("9cb2c8"), "horizon": Color("e6dfd2"), "recolor": 0.24, "highlight": 6.0,
 		"glow": Color("48443e"), "energy": 1.02},
@@ -158,6 +148,19 @@ const TIME_ROWS := {
 		"ambient": Color("6e747e"), "energy": 0.27, "fog_tint": Color("8a7a9e"),
 		"grade": {"top": Color("4c5290"), "horizon": Color("e88a6a"), "recolor": 0.6, "highlight": 1.0,
 			"glow": Color("b04a26"), "energy": 0.6}},
+}
+# Hours no stage of the run is set in. A park names its own in "time_of_day".
+const NIGHT_ROWS := {
+	"night": {"sun_rotation": Vector3(-52.0, 140.0, 0.0), "sun_color": Color("7894d8"), "sun_energy": 1.65,
+		"ambient": Color("4e6394"), "energy": 0.55, "exposure": 1.02, "saturation": 1.1, "fog_tint": Color("1f3152"),
+		"fog": {"color": Color("2c3c5c"), "density": 0.0005, "aerial_perspective": 0.45}, "fill": 0.86, "fill_color": Color("5a72a8"),
+		"grade": {"top": Color("0c1630"), "horizon": Color("34446a"), "recolor": 0.85, "highlight": 1.0,
+			"glow": Color("2a2c40"), "energy": 0.26}},
+	"before_dawn": {"sun_rotation": Vector3(-46.0, 125.0, 0.0), "sun_color": Color("8ea6dc"), "sun_energy": 1.3,
+		"ambient": Color("5a6e9c"), "energy": 0.46, "exposure": 1.02, "saturation": 0.95, "fog_tint": Color("465678"),
+		"fog": {"color": Color("465678"), "density": 0.0009, "aerial_perspective": 0.45}, "fill": 0.75, "fill_color": Color("5c74a8"),
+		"grade": {"top": Color("101b38"), "horizon": Color("6c7690"), "recolor": 0.85, "highlight": 1.0,
+			"glow": Color("5a3e48"), "energy": 0.32}},
 }
 const WEATHER_SKY := {
 	"clear": {"cloud": 0.0, "tint": Color("ffffff")},
@@ -342,12 +345,13 @@ static func row(world: int) -> Dictionary:
 	return ROWS.get(world, {})
 
 
-static func time_id(stage: int) -> String:
-	return STAGE_TIME.get(stage, "")
+static func time_id(stage: int, park_file := {}) -> String:
+	return STAGE_TIME.get(stage, park_file.get("time_of_day", ""))
 
 
-static func time_row(stage: int) -> Dictionary:
-	return TIME_ROWS.get(time_id(stage), {})
+static func time_row(stage: int, park_file := {}) -> Dictionary:
+	var id := time_id(stage, park_file)
+	return TIME_ROWS.get(id, NIGHT_ROWS.get(id, {}))
 
 
 static func arena_look(id: String) -> Dictionary:
@@ -396,9 +400,9 @@ static func stage_look_proto(stage: int, world: int, map := "", park_file := {},
 		look.merge(park, true)
 		look["fog"] = park_fog(map, park_file)
 		base = look.duplicate()
-	look.merge(time_row(stage), true)
-	if not time_id(stage).is_empty():
-		look["time"] = time_id(stage)
+	look.merge(time_row(stage, park_file), true)
+	if not time_id(stage, park_file).is_empty():
+		look["time"] = time_id(stage, park_file)
 	if not park.is_empty():
 		for key in Worlds.park_keep_time_keys(world):
 			if park.has(key):
@@ -413,7 +417,7 @@ static func stage_look_proto(stage: int, world: int, map := "", park_file := {},
 		look.merge(W2_PROTO_VARIANTS[proto_id], true)
 		look["w2_proto"] = proto_id
 	elif not park.is_empty():
-		look.merge(MAP_LIGHT.get(map, {}), true)
+		look.merge(ParkDefs.LIGHT.get(map, {}), true)
 	var variant: Dictionary = LOOK_ROWS.get(look_id, {})
 	if not variant.is_empty():
 		look.merge(variant, true)
