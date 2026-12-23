@@ -40,8 +40,9 @@ const READY_S := 1.0
 const SLOW_MS := 3.0
 const SLOW_S := 1.0
 const SLOW_GAP_S := 0.25
-# How long a lifting bar takes to rise out of the arch.
+# How long a lifting bar takes to rise out of the arch, and where it rests while the gate is shut.
 const BAR_LIFT_S := 0.4
+const BAR_REST := Vector3(0.0, HEIGHT * 0.48, 0.0)
 # How long a gate stands on whose card was taken for a ball behind it.
 const TAKEN_S := 2.0
 # Gates placed during play stand off the ball's straight line, this far from each gate's middle, and stay where
@@ -93,7 +94,8 @@ var _beside_name: Label
 var _beside_of := {}
 var _ids: Array = []
 var _held: Array = []
-var _last_side := {}
+# Where the ball stood from each gate at the last step.
+var _last_rel := {}
 var _gates: Array[Node3D] = []
 var _spin := 0.0
 var _warned_blocked := false
@@ -111,6 +113,8 @@ var _slow_s: Array[float] = []
 var _both_ways: Array[bool] = []
 var _step_at := Vector3.INF
 var _step_tick := -1
+# Physics ticks in which the game ran: a pause is no time.
+var _run_ticks := 0
 var _mesh_cache := {}
 var _curtain_shader := Shader.new()
 
@@ -162,8 +166,8 @@ func step(ball: Vector3) -> void:
 	if offers.is_empty():
 		return
 	_ball = ball
-	# The ball's speed since the last step, counted in physics ticks; several steps in one tick count no time.
-	var tick := Engine.get_physics_frames()
+	# The ball's speed since the last step, counted in physics ticks the game ran; several steps in one tick count no time.
+	var tick := _run_ticks
 	var dt := float(tick - _step_tick) / Engine.physics_ticks_per_second if _step_tick >= 0 else 0.0
 	var speed := ball.distance_to(_step_at) / dt if dt > 0.0 else INF
 	if dt > 0.0 or _step_tick < 0:
@@ -173,8 +177,9 @@ func step(ball: Vector3) -> void:
 		var offer: Dictionary = offers[i]
 		var rel: Vector3 = ball - offer["at"]
 		var along: float = rel.dot(offer["facing"])
-		var was: float = _last_side.get(i, along)
-		_last_side[i] = along
+		var before: Vector3 = _last_rel.get(i, rel)
+		var was: float = before.dot(offer["facing"])
+		_last_rel[i] = rel
 		var mouth := in_mouth(rel, offer["facing"])
 		if dt > 0.0:
 			_slow_s[i] = _slow_s[i] + dt if mouth and speed <= SLOW_MS and dt <= SLOW_GAP_S else 0.0
@@ -187,7 +192,8 @@ func step(ball: Vector3) -> void:
 		var through := was < 0.0 and along >= 0.0
 		if (_both_ways[i] or (_fixed and not _one_way)) and was > 0.0 and along <= 0.0:
 			through = true
-		if through and _armed[i] and inside_arch(rel, offer["facing"]):
+		# Judged where the ball crossed the gate's line: with a crowd alive the steps lie six ticks apart.
+		if through and _armed[i] and inside_arch(before.lerp(rel, was / (was - along)), offer["facing"]):
 			_choose(i)
 			return
 	_give_late(ball, dt)
@@ -254,7 +260,10 @@ func armed(index: int) -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	if offers.is_empty() or not visible or not is_inside_tree() or get_tree().paused or (playing.is_valid() and not playing.call()):
+	if not is_inside_tree() or get_tree().paused:
+		return
+	_run_ticks += 1
+	if offers.is_empty() or not visible or (playing.is_valid() and not playing.call()):
 		return
 	for i in _seen_s.size():
 		_seen_s[i] += delta
@@ -384,7 +393,7 @@ func _place(ball: Vector3, heading: Vector3) -> void:
 		gate.queue_free()
 	_gates.clear()
 	offers = []
-	_last_side = {}
+	_last_rel = {}
 	_shown.clear()
 	_detail.clear()
 	_rows.clear()
@@ -753,7 +762,7 @@ func _build_gate(at: Vector3, facing: Vector3, offer: Dictionary) -> Node3D:
 	lock_bar.name = "LockBar"
 	lock_bar.mesh = _gate_lock_bar_mesh()
 	lock_bar.material_override = CraftMeshes.weathered_material(Palette.RUST.lerp(Palette.CHARCOAL, 0.45), 0.72, 0.35, 0.0, "gate_lock", true)
-	lock_bar.position = Vector3(0.0, HEIGHT * 0.48, 0.0)
+	lock_bar.position = BAR_REST
 	lock_bar.visible = false
 	frame.add_child(lock_bar)
 
@@ -807,6 +816,8 @@ func set_gate_state(index: int, state: String) -> void:
 	var normalized := state if state in ["ready", "locked", "taken"] else "ready"
 	var was := String(gate.get_meta("state", "ready"))
 	gate.set_meta("state", normalized)
+	if normalized != was:
+		_end_lift(gate)
 	_apply_gate_state_look(gate)
 	if was == "locked" and normalized == "ready":
 		_lift_bar(gate)
@@ -817,13 +828,25 @@ func _lift_bar(gate: Node3D) -> void:
 	var bar := gate.get_node_or_null("ArchFrame/LockBar") as Node3D
 	if bar == null or MotionPrefs.reduced_motion or not gate.is_inside_tree():
 		return
-	var rest := bar.position
 	bar.visible = true
 	var lift := gate.create_tween()
 	lift.tween_property(bar, "position:y", HEIGHT * 0.95, BAR_LIFT_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	lift.tween_callback(func() -> void:
 		bar.visible = String(gate.get_meta("state", "ready")) == "locked"
-		bar.position = rest)
+		bar.position = BAR_REST)
+	gate.set_meta("lift", lift)
+
+
+# A lift still under way stops the moment the gate changes again, with the bar back where it rests.
+func _end_lift(gate: Node3D) -> void:
+	var lift := gate.get_meta("lift", null) as Tween
+	if lift == null:
+		return
+	gate.remove_meta("lift")
+	lift.kill()
+	var bar := gate.get_node_or_null("ArchFrame/LockBar") as Node3D
+	if bar != null:
+		bar.position = BAR_REST
 
 
 func gate_state(index: int) -> String:
