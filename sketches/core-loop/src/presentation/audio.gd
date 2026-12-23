@@ -11,6 +11,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
+const BossBreath := preload("res://src/presentation/boss_breath.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 const Worlds := preload("res://src/core/worlds.gd")
@@ -966,6 +967,7 @@ static func _limiter(ceiling_db: float) -> AudioEffectHardLimiter:
 
 var mix_db := {}
 var _focus_until := -1.0
+var _boss_breath := BossBreath.new()
 var _live_sfx := 0
 var _live_frame := -1
 
@@ -975,9 +977,11 @@ func _tend_mix(delta: float) -> void:
 	var focus := clock < _focus_until or _slowed
 	var room := _drop_room_now()
 	var arrival := ace.arrival if ace_playing() else 0.0
+	var boss := _active_boss_track() if _flow_state == "boss" else ""
 	var moved := false
 	for bus in BUSES:
-		var want := MixRows.state_db(state, bus) + MixRows.arrival_db(state, bus, arrival) + (float(MixRows.FOCUS.get(bus, 0.0)) if focus else 0.0) + float(room.get(bus, 0.0))
+		var dip := minf(float(MixRows.FOCUS.get(bus, 0.0)) if focus else 0.0, _boss_breath.db(bus, clock))
+		var want := MixRows.state_db(state, bus, boss) + MixRows.arrival_db(state, bus, arrival) + dip + float(room.get(bus, 0.0))
 		var now := float(mix_db.get(bus, want))
 		var next := MixRows.glide(now, want, delta, room.has(bus)) if mix_db.has(bus) else want
 		if not mix_db.has(bus) or absf(next - now) > 0.001:
@@ -6075,6 +6079,8 @@ func _on_posture_changed(enemy: Node3D, posture: float, staggered: bool) -> void
 	if staggered and not seen[0]:
 		_stagger_chord()
 		_cut_charge()
+		if _flow_state == "boss":
+			_boss_breath.opened(_active_boss_track(), _boss_phase, clock)
 	var shattered := chunks < int(seen[1])
 	_guard_warning(enemy, posture, staggered)
 	if shattered:
@@ -6358,6 +6364,7 @@ const BRINDLE_TELEGRAPHS := {
 
 
 func _on_boss_telegraph(attack_id: String, seconds_until: float) -> void:
+	_boss_breath.warned()
 	if engine.track == "warden":
 		engine.parameter_danger("boss_attack_telegraphed")
 	var urgency := Harmony.ratio(lerpf(3.0, 0.0, clampf(seconds_until / 1.5, 0.0, 1.0)))
