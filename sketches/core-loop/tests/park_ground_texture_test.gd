@@ -185,14 +185,14 @@ func _check_window(terrain, space: PhysicsDirectSpaceState3D) -> void:
 # (cliff_skin.gd), with fallen stones at their foot (rubble.gd). A model there would be the same wall twice.
 func _check_drawn_rock(terrain) -> void:
 	var ground: Node = terrain.park_ground(1)
-	var points := PackedVector3Array()
+	var faces := PackedVector3Array()
 	var painted := true
 	for tile: MeshInstance3D in ground.get_node("Cliffs").find_children("*", "MeshInstance3D", true, false):
 		var paint := tile.material_override as ShaderMaterial
 		painted = painted and paint != null and paint.shader != null and paint.shader.resource_path == CliffSkin.ROCK
 		if tile.position.distance_to(Vector3(0, tile.position.y, 392)) < 200.0:
 			for corner in tile.mesh.get_faces():
-				points.append(tile.position + corner)
+				faces.append(tile.position + corner)
 	t.check("all drawn rock wears the sandstone paint", painted)
 	var ridges: Array = terrain.map().park.park_rows.filter(ParkRecipes.rock_over_ground)
 	var twice := ridges.filter(func(row: Dictionary) -> bool:
@@ -202,17 +202,35 @@ func _check_drawn_rock(terrain) -> void:
 	for name: String in ["west_lane_fin", "east_lane_fin"]:
 		var row: Dictionary = terrain.map().park.park_rows.filter(func(r: Dictionary) -> bool: return r.id == name)[0]
 		var bare := []
+		var from := roundi(row.at[1] - row.size[0] * 0.5) + 10
+		var to := roundi(row.at[1] + row.size[0] * 0.5) - 10
+		# Lowest and highest drawn point on each flank, in a cut across the fin every 5 m.
+		var cuts := {}
+		for i in range(0, 0 if T.plant_active("--plant-bare-fin") else faces.size(), 3):
+			var corners := [faces[i], faces[i + 1], faces[i + 2]]
+			if corners.all(func(at: Vector3) -> bool: return absf(at.x - row.at[0]) > row.size[2]):
+				continue
+			var near: float = minf(corners[0].z, minf(corners[1].z, corners[2].z))
+			var far: float = maxf(corners[0].z, maxf(corners[1].z, corners[2].z))
+			var z := from + maxi(ceili((near - from) / 5.0), 0) * 5
+			while z <= mini(floori(far), to):
+				for k in 3:
+					var a: Vector3 = corners[k]
+					var b: Vector3 = corners[(k + 1) % 3]
+					if (a.z - z) * (b.z - z) > 0.0 or is_equal_approx(a.z, b.z):
+						continue
+					var at := a.lerp(b, (z - a.z) / (b.z - a.z))
+					if absf(at.x - row.at[0]) < row.size[2]:
+						var key := Vector2i(signi(roundi((at.x - row.at[0]) * 100.0)), z)
+						var span: Vector2 = cuts.get(key, Vector2(INF, -INF))
+						cuts[key] = Vector2(minf(span.x, at.y), maxf(span.y, at.y))
+				z += 5
 		for side: int in [-1, 1]:
-			for z in range(roundi(row.at[1] - row.size[0] * 0.5) + 10, roundi(row.at[1] + row.size[0] * 0.5) - 9, 5):
-				var low := INF
-				var high := -INF
-				for at in points:
-					if absf(at.z - z) < 2.5 and side * (at.x - row.at[0]) > 0.0 and absf(at.x - row.at[0]) < row.size[2] and not T.plant_active("--plant-bare-fin"):
-						low = minf(low, at.y)
-						high = maxf(high, at.y)
+			for z in range(from, to + 1, 5):
+				var span: Vector2 = cuts.get(Vector2i(side, z), Vector2.ZERO)
 				var rise: float = terrain.height(row.at[0], z) - terrain.height(row.at[0] + side * row.size[2], z)
-				if high - low < rise * 0.8:
-					bare.append([side, z, snappedf(high - low, 0.1), snappedf(rise, 0.1)])
+				if span.y - span.x < rise * 0.8:
+					bare.append([side, z, snappedf(span.y - span.x, 0.1), snappedf(rise, 0.1)])
 		t.check(name + " carries drawn rock from foot to back on both flanks", bare.is_empty(), str(bare))
 	t.check("the terraces' foot has no shingle model under the drawn rock",
 			Scenery.relief_rows("park_dam", "landmark_dam").all(func(relief: Dictionary) -> bool: return not relief.path.ends_with("spillway_shingle.glb")))

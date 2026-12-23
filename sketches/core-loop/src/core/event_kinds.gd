@@ -141,10 +141,13 @@ const ROWS := {
 	"maker_set_completed": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"overflow_cashed": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"trade_taken": {"group": "event", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
+	"hung_machine_ended": {"group": "event", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
+	"hung_machine_passed": {"group": "event", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 }
 
 const GRAMMAR_SIGNALS := ["prompt_shown", "escape_window", "slot_selected", "slot_cast", "line_skill_expired",
-	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "overflow_cashed", "trade_taken"]
+	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "overflow_cashed", "trade_taken",
+	"hung_machine_ended", "hung_machine_passed"]
 
 const JUICE := {
 	"enemy_struck": {"stop_ms": 10.0, "stop_per_damage": 0.4, "stop_min_ms": 12.0, "stop_cap_ms": 40.0,
@@ -311,6 +314,8 @@ const WEIGHT_EXEMPT := {
 	"heft_class_dropped": "Reward and economy ladders own the cue; rewards never stop time.",
 	"hold_ended": "Threat, windup and floor cues keep their committed geometry and sound; impact must not restyle them.",
 	"hold_started": "Threat, windup and floor cues keep their committed geometry and sound; impact must not restyle them.",
+	"hung_machine_ended": "The kill is enemy_killed; one that falls lives on as any other of its kind.",
+	"hung_machine_passed": "Nothing has struck anything: it tells the machine's holder.",
 	"interact_armed": "World, interaction and activity rows own their contextual glyph and sound.",
 	"field_tool": "Hardware has its own sound. An actual strike is carried by enemy_struck.",
 	"interact_fired": "World, interaction and activity rows own their contextual glyph and sound.",
