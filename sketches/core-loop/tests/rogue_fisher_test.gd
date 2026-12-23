@@ -714,6 +714,8 @@ func _holds_the_rest(hz: int) -> void:
 		one.remove_meta(AttackBudget.CLOCKED_OUT_META)
 	rogue.step_sim(1.0 / hz)
 	_check(AttackBudget.clocked_out(near) and not AttackBudget.clocked_out(far), "%d Hz: whoever is near may not attack, whoever is far may" % hz)
+	_check(not AttackBudget.ask_elite(near, 1.2) and AttackBudget.ask_elite(far, 1.2), "%d Hz: and an elite near it keeps its second strike too" % hz)
+	AttackBudget.forget(far)
 	for one in [near, far, rogue]:
 		one.free()
 
