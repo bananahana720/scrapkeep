@@ -102,11 +102,9 @@ func _win_until(moment: String) -> void:
 	await WonRun.frames(_game, 30)
 
 
-# A killed game writes nothing more, so the disk goes back to how it stood at that moment.
+# A killed game writes nothing more, so the disk goes back to how it stood before the quit.
 func _quit(way: String) -> void:
-	var disk := {}
-	for file in _saves():
-		disk[file] = FileAccess.get_file_as_bytes(file)
+	var before := _disk() if way == "by the game being killed" else {}
 	match way:
 		"by the menu":
 			var menu = _game.get_node("PauseMenu")
@@ -114,22 +112,37 @@ func _quit(way: String) -> void:
 			menu.confirm("quit")
 		"by closing the window":
 			_game.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	_shut(before)
+
+
+# In test mode a game that leaves the tree takes its save folder with it, which no quit of a player's does,
+# so the disk is read first and put back.
+func _shut(disk := {}) -> void:
+	var kept := disk if not disk.is_empty() else _disk()
 	_game.free()
 	_game = null
-	if way == "by the game being killed":
-		_wipe()
-		for file in disk:
-			var out := FileAccess.open(file, FileAccess.WRITE)
-			out.store_buffer(disk[file])
-			out.close()
+	_wipe()
+	DirAccess.make_dir_recursive_absolute(_storage())
+	for file in kept:
+		var out := FileAccess.open(file, FileAccess.WRITE)
+		out.store_buffer(kept[file])
+		out.close()
+
+
+func _disk() -> Dictionary:
+	var disk := {}
+	for file in _saves():
+		disk[file] = FileAccess.get_file_as_bytes(file)
+	return disk
 
 
 # The run's save and the profile, wherever this process keeps them.
 func _saves() -> Array[String]:
 	var found: Array[String] = []
 	for dir in [DIR, _storage()]:
-		for file in DirAccess.get_files_at(dir):
-			found.append(dir.path_join(file))
+		if DirAccess.dir_exists_absolute(dir):
+			for file in DirAccess.get_files_at(dir):
+				found.append(dir.path_join(file))
 	return found
 
 
@@ -149,7 +162,7 @@ func _finish_supper(where: String) -> void:
 	await WonRun.skip_pictures(_game)
 	_t.eq("supper ends at the title (%s)" % where, _game.flow.state_name(), "title")
 	_t.check("with no Continue after it (%s)" % where, not _game.flow.continue_ready)
-	_game.free()
+	_shut()
 
 
 func _boot():
@@ -164,6 +177,5 @@ func _boot():
 
 
 func _wipe() -> void:
-	for dir in [DIR, _storage()]:
-		for file in DirAccess.get_files_at(dir):
-			DirAccess.remove_absolute(dir.path_join(file))
+	for file in _saves():
+		DirAccess.remove_absolute(file)
