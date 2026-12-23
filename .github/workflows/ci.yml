@@ -480,7 +480,7 @@ jobs:
         run: node --test scripts/alpha-completeness-gate.live.test.mjs
 
   completeness-parity:
-    name: Scratch: whole probe against its four parts
+    name: Scratch comparison of the whole probe with its four parts
     needs: changes
     if: needs.changes.outputs.node == 'true'
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
