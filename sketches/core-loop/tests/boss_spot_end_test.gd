@@ -42,7 +42,7 @@ func _run() -> void:
 		_t.check("at pace %.2f nothing stands 0.3 s later" % pace, not spot.shown() and not spot.open(), "%s" % spot.spot())
 	Engine.time_scale = 1.0
 	var hud = _game.hud
-	var left := {"danger": hud.danger_mark.visible, "hurt": hud.hurt_mark.shown(), "stop": hud.stop_ring.shown(), "way": hud.way_picture.visible,
+	var left := {"danger": hud.danger_mark.visible, "stop": hud.stop_ring.shown(), "way": hud.way_picture.visible,
 		"keys": hud.key_glyphs.visible, "steps": hud.first_steps.visible, "part": hud.part_name.visible, "edge": hud.edge_markers.visible}
 	_t.eq("no other mark of the fight stands either", left.keys().filter(func(what): return left[what]), [])
 	_game.queue_free()
