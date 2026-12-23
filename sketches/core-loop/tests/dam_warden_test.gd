@@ -307,8 +307,11 @@ func _behind(w) -> void:
 		if not d.riding:
 			break
 		heads.append(at_edge.call())
-		# High on the water the ball passes the drum, and a lens that looks out then has it in the picture.
-		var needs_none: bool = marks.in_picture(w, root.get_viewport().get_visible_rect().size, false)
+		# High on the water the ball passes the drum, and a lens that looks out then has the part to strike in the picture.
+		var cam := root.get_viewport().get_camera_3d()
+		var strike: Vector3 = w.family_point_at()
+		var picture := root.get_viewport().get_visible_rect().grow(marks.EDGE_HIDE_INSET)
+		var needs_none := not cam.is_position_behind(strike) and picture.has_point(cam.unproject_position(strike))
 		right = right and (i < 2 or heads[-1] == ["dam"] or (needs_none and heads[-1].is_empty()))
 	t.check("once the ball is on the water the pin leads to the drum", heads.count(["dam"]) > 10 and right, str(heads))
 
