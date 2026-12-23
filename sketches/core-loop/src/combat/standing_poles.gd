@@ -112,10 +112,18 @@ func step(delta: float) -> void:
 
 # Throws a pole along the aim. It stands in the first wall within reach, else on the floor ahead,
 # as tall as the ball is high. Returns the pole, or null when there is nothing to stand in.
-func throw(from: Vector3, aim: Vector3, speed := 0.0) -> Pole:
+func can_throw(from: Vector3, aim: Vector3, speed := 0.0) -> bool:
+	return not _spot(from, aim, speed).is_empty()
+
+
+func _spot(from: Vector3, aim: Vector3, speed: float) -> Dictionary:
 	if _rest > 0.0 or aim.length_squared() < 0.0001:
-		return null
-	var spot := landing(from, aim.normalized(), clampf(speed * AHEAD_S, AHEAD_MIN, AHEAD_MAX))
+		return {}
+	return landing(from, aim.normalized(), clampf(speed * AHEAD_S, AHEAD_MIN, AHEAD_MAX))
+
+
+func throw(from: Vector3, aim: Vector3, speed := 0.0) -> Pole:
+	var spot := _spot(from, aim, speed)
 	if spot.is_empty():
 		return null
 	_rest = REST

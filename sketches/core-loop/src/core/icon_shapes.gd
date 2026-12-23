@@ -91,9 +91,12 @@ static func distance(glyph: String, p: Vector2) -> float:
 			var hands := minf(_seg(p, Vector2.ZERO, Vector2(0.0, 0.45), 0.08), _seg(p, Vector2.ZERO, Vector2(0.32, 0.0), 0.08))
 			return minf(_ring(p, Vector2.ZERO, 0.72, 0.1), hands)
 		"hook":
-			var shaft := _seg(p, Vector2(0.3, 0.8), Vector2(0.3, -0.2), 0.12)
-			var cup := maxf(_ring(p, Vector2(0.0, -0.2), 0.3, 0.12), p.y + 0.2)
-			return minf(shaft, cup)
+			# An eye, a shank and two barbed claws: one bent stroke alone reads as the letter J, so as a key.
+			var side := Vector2(absf(p.x), p.y)
+			var shank := minf(_ring(p, Vector2(0.0, 0.62), 0.19, 0.09), _seg(p, Vector2(0.0, 0.4), Vector2(0.0, -0.6), 0.1))
+			var claws := maxf(_ring(p, Vector2(0.0, -0.12), 0.54, 0.1), p.y + 0.12)
+			var barbs := minf(_seg(side, Vector2(0.54, 0.06), Vector2(0.34, -0.2), 0.08), _seg(side, Vector2(0.54, 0.06), Vector2(0.76, -0.2), 0.08))
+			return minf(minf(shank, claws), barbs)
 		"triangle":
 			var q := Vector2(absf(p.x), p.y + 0.3)
 			return maxf(q.x * 0.87 + q.y * 0.5 - 0.55, -q.y - 0.15)
