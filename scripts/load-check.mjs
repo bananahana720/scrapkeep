@@ -16,7 +16,7 @@ import { unknownConstants } from "./asked-names.mjs";
 import { lastPushed } from "./commit-identity.mjs";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { gitLines, gitOptional } from "./lib/git.mjs";
-import { godotStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
+import { godotStateEnv, resolveGodotBinary, testGodot } from "./lib/godot-runtime.mjs";
 import { CORES, enterQueue, queueTicket } from "./lib/queue.mjs";
 import { DEFAULT_SKETCH } from "./import-stamp.mjs";
 import { defaultBase } from "./preflight.mjs";
@@ -305,8 +305,9 @@ function loadScripts({
   let held = 0;
   let needed = 0;
   for (; needed < must && held < steps.length; held += 1) needed += steps[held].scripts;
+  const engine = testGodot(godot);
   const ran = spawnSync(
-    godot,
+    engine.binary,
     ["--headless", "--audio-driver", "Dummy", "--path", shadow, "-s", `res://${LOADER}`].concat([
       "--",
       String(held),
@@ -315,7 +316,9 @@ function loadScripts({
     ]),
     {
       encoding: "utf8",
-      env: godotStateEnv(path.join(work, "state"), { baseEnv: process.env }),
+      env: godotStateEnv(path.join(work, "state"), {
+        baseEnv: { ...process.env, ...engine.env },
+      }),
       timeout: Math.ceil(hangGuard(seconds, needed, slower) * 1000),
       maxBuffer: 256 * 1024 * 1024,
     },
