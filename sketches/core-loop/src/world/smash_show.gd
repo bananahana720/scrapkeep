@@ -6,7 +6,7 @@ extends Node3D
 
 const Bodies := preload("res://src/world/enemy_camp_bodies.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const NET := preload("res://assets/materials/highdraft/sky_net.gdshader")
+const NET := preload("res://assets/materials/highdraft/rope_net.gdshader")
 const DYE := preload("res://assets/materials/highdraft/dye_run.gdshader")
 const SAILCLOTH := preload("res://assets/materials/highdraft/sailcloth.gdshader")
 const WEAVE := preload("res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png")
@@ -56,6 +56,16 @@ const DYE_CELL_M := 2.0
 const DYE_RUN_S := 1.5
 const LID_FALL_S := 0.9
 const LID_HANG_RAD := 1.48
+# The lid is the net under the park again, tied closer, and all of it shows from the deck: you roll on it.
+const LID_NET := {
+	"swings": true, "cord_step": 1.5, "cord_width": 0.15, "rope_step": 6.0, "rope_width": 0.4,
+	"mesh_high": Vector2(-2000.0, -1000.0), "mesh_far": Vector2(340.0, 240.0), "ropes_far": Vector2(300.0, 360.0),
+	"hemp": Color("f2e6cb"), "hemp_far": Color("cfc3a8"),
+}
+# Seen from its hinge the net reaches this much further than its faces, and it lies this much lower, so its ropes end
+# under the first planks.
+const LID_OVER := 1.03
+const LID_UNDER_M := 0.08
 const THREAD_COLOUR := Color("f7e9c8")
 const YARN_COLOURS := [Color("e8dcc2"), Color("c8b08a"), Color("a8987e"), Color("d4ba88")]
 const CLOTH_COLOURS := [Color("e6dac0"), Color("c4ab80"), Color("9c8b70"), Color("b8a88c")]
@@ -601,16 +611,12 @@ func lay_lid(floor_id: String, faces: PackedVector3Array, hinge: Vector3) -> voi
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for p in faces:
-		tool.add_vertex(p - hinge + Vector3.UP * 0.05)
+		tool.add_vertex((p - hinge) * LID_OVER + Vector3.DOWN * LID_UNDER_M)
 	tool.generate_normals()
 	var net := ShaderMaterial.new()
 	net.shader = NET
-	net.set_shader_parameter("cord", Color("f6e6bd"))
-	net.set_shader_parameter("carrier", Color("c8553a"))
-	net.set_shader_parameter("cord_step", 1.5)
-	net.set_shader_parameter("cord_width", 0.2)
-	net.set_shader_parameter("carrier_step", 6.0)
-	net.set_shader_parameter("carrier_width", 0.42)
+	for what: String in LID_NET:
+		net.set_shader_parameter(what, LID_NET[what])
 	var view := MeshInstance3D.new()
 	view.name = "Lid_" + floor_id
 	view.mesh = tool.commit()

@@ -19,12 +19,15 @@ uniform vec2 mesh_far = vec2(150.0, 80.0);
 uniform vec2 ropes_far = vec2(170.0, 290.0);
 // World X/Z, how far the net is pushed down there, and how wide the dent is.
 uniform vec4 dent = vec4(0.0, 0.0, 0.0, 46.0);
+// A net that hangs on a hinge takes its ropes along when it turns. One that lies still counts them in the world.
+uniform bool swings = false;
 
 // The two ways the ropes run, 64 degrees apart, so the cells are diamonds. Neither is a way you roll.
 const vec2 ONE_WAY = vec2(0.6691, 0.7431);
 const vec2 OTHER_WAY = vec2(-0.3746, 0.9272);
 
 varying vec3 at;
+varying vec2 lies;
 varying float pull;
 
 float chance(float a, float b) {
@@ -90,6 +93,7 @@ vec3 knots(vec2 p, vec2 pixel, float step_m, float wide, float loose, vec2 seed)
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	lies = swings ? VERTEX.xz : at.xz;
 	float reach = clamp(1.0 - length(at.xz - dent.xy) / dent.w, 0.0, 1.0);
 	pull = reach * reach * step(0.05, abs(dent.z));
 	VERTEX.y -= dent.z * reach * reach;
@@ -115,7 +119,7 @@ void tie(inout vec4 cloth, vec3 knot, vec3 colour) {
 
 void fragment() {
 	float metres = length(VERTEX);
-	vec2 p = vec2(dot(at.xz, vec2(ONE_WAY.y, -ONE_WAY.x)), dot(at.xz, vec2(OTHER_WAY.y, -OTHER_WAY.x)));
+	vec2 p = vec2(dot(lies, vec2(ONE_WAY.y, -ONE_WAY.x)), dot(lies, vec2(OTHER_WAY.y, -OTHER_WAY.x)));
 	vec2 pixel = max(fwidth(p), vec2(0.0005));
 	float fine = smoothstep(mesh_high.x, mesh_high.y, CAMERA_POSITION_WORLD.y - at.y) * smoothstep(mesh_far.x, mesh_far.y, metres);
 	float heavy = 1.0 - smoothstep(ropes_far.x, ropes_far.y, metres);
