@@ -41,6 +41,10 @@ const CHUNK := 40
 const SMOOTH_CELLS := 2
 const WALL_RISE_M := 24.0
 const INTO_ROCK_M := 22.0
+## From here to here inside the rock the roof bends down under the rock's own top, so it never ends in the open over a low wall.
+const TUCK_FROM_M := 6.0
+const TUCK_TO_M := 15.0
+const TUCK_UNDER_M := 2.0
 const FOOT_AIR_M := 17.0
 ## The last metres before the wall the roof hangs down like a curtain, steeper than the sun stands,
 ## so neither the seam nor a line of sun along the top of the wall is ever seen.
@@ -191,6 +195,12 @@ func ceiling(x: float, z: float) -> float:
 			var held: float = float(slab["foot"]) + float(slab["high"]) + SLAB_THICK_M
 			var share := (off - 11.0) / (SLAB_REACH_M - 11.0) + 0.10 * _small.get_noise_2d(x, z)
 			y = lerpf(held, y, smoothstep(0.0, 1.0, share))
+	var into := _read(_out, x, z)
+	if into > TUCK_FROM_M:
+		var top := INF
+		for step: Vector2 in [Vector2.ZERO, Vector2(CELL_M, 0) * 0.5, Vector2(-CELL_M, 0) * 0.5, Vector2(0, CELL_M) * 0.5, Vector2(0, -CELL_M) * 0.5]:
+			top = minf(top, float(_height.call(Vector2(x, z) + step)))
+		y = lerpf(y, minf(y, top - TUCK_UNDER_M), smoothstep(TUCK_FROM_M, TUCK_TO_M, into))
 	return y
 
 

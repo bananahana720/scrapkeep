@@ -3,9 +3,10 @@ extends SceneTree
 
 # A ball that rides up a wall of the Sinkhole stays under the drawn roof: above it the lens looks at the back of the rock.
 # In every place the roof's row names as a climb, balls start 30 m before a wall with nobody at the stick, straight at it and
-# at a slant. At 30 m/s none gets above the roof, at 48 m/s none for longer than a fifth of a second. And the roof there
+# at a slant. At 30 m/s none gets above the roof, at 48 m/s none for longer than a fifth of a second. And the drawn roof there
 # ends inside the rock and not over it, so no gap opens between the two.
-# Planted: the same rides under a roof without climbs, and a roof higher than the rock.
+# What hangs from the roof starts just inside it, neither in the open air nor buried in the rock.
+# Planted: the same rides and the same plants under a roof without climbs, and the roof's edge raised by 40 m.
 
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -14,6 +15,7 @@ const Parks := preload("res://src/core/park_defs.gd")
 const Player := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const FloraRows := preload("res://src/world/flora_rows.gd")
 const Events := preload("res://src/core/game_events.gd")
 const CaveVault := preload("res://src/presentation/cave_vault.gd")
 
@@ -27,10 +29,13 @@ const LONGEST_S := {30.0: 0.0, 48.0: 0.2}
 # Floor that is no wall yet, and rock that is one.
 const FLAT_M := 3.0
 const WALL_M := 24.0
+# How deep in the roof a hanging plant may begin.
+const HANG_IN_M := 2.0
 
 var _t := T.new("cave_vault_rides_test")
 var _world: Node3D
 var _terrain
+var _edges := {}
 
 
 func _initialize() -> void:
@@ -49,14 +54,12 @@ func _run() -> void:
 	var row: Dictionary = CaveVault.PARKS[PARK]
 	var low: Dictionary = row.duplicate()
 	low.erase("climbs")
-	var high: Dictionary = row.duplicate()
-	high["climbs"] = (row["climbs"] as Array).map(func(place: Dictionary) -> Dictionary: return {"box": place["box"], "high": 80.0})
 	var roof := _roof(row)
 	var roofs := {"now": roof, "planted": _roof(low)}
 	for index in (row["climbs"] as Array).size():
 		var box: Rect2 = row["climbs"][index]["box"]
-		var gaps := _gaps(roof, box)
-		_t.check("climb %d: the roof ends inside the rock" % index, gaps[0].is_empty(), "%d of %d places: %s" % [gaps[0].size(), gaps[1], gaps[0].slice(0, 8)])
+		var gaps := _gaps(roof, box.grow(CaveVault.CLIMB_EDGE_M))
+		_t.check("climb %d: the roof ends inside the rock" % index, gaps[0].is_empty() and gaps[1] >= 40, "%d of %d places: %s" % [gaps[0].size(), gaps[1], gaps[0].slice(0, 8)])
 		var lines := _lines(box)
 		_t.check("climb %d has walls to ride at" % index, lines.size() >= 8, "%d" % lines.size())
 		for speed: float in LONGEST_S:
@@ -67,7 +70,12 @@ func _run() -> void:
 			print("MEASURE climb %d at %d m/s: %d of %d balls above the roof too long, without climbs %d; highest %.0f m over the floor" % [index, speed, over.size(), seen["now"].size(), planted.size(), seen["top"]])
 			if speed == 48.0:
 				_t.check("planted, climb %d without its height: balls are above the roof" % index, planted.size() >= 2, "%d" % planted.size())
-	var gone := _gaps(_roof(high), row["climbs"][0]["box"])
+	var loose := _loose(roof)
+	_t.check("what hangs starts just inside the roof", loose[0].is_empty() and loose[1] > 0, "%d of %d: %s" % [loose[0].size(), loose[1], loose[0]])
+	_t.check("planted, a roof without climbs: plants do not start in it", not _loose(roofs["planted"])[0].is_empty())
+	var raised: Array = (_edges[roof] as Array).map(func(at: Vector3) -> Vector3: return at + Vector3.UP * 40.0)
+	_edges["raised"] = raised
+	var gone := _gaps("raised", row["climbs"][0]["box"])
 	_t.check("planted, a roof higher than the rock leaves a gap", not gone[0].is_empty(), "%d of %d" % [gone[0].size(), gone[1]])
 	quit(_t.verdict())
 
@@ -78,37 +86,59 @@ func _roof(row: Dictionary) -> CaveVault:
 	var parent := Node3D.new()
 	while vault.build_next(parent):
 		pass
+	_edges[vault] = _edge(parent)
 	parent.free()
 	return vault
 
 
-# Places where the roof has gone as far into a wall as it goes and the ground is still under it, and how many were looked at.
-# The roof counts from where the rock stands WALL_M high, on cells of COARSE_M, so it may stop that much short of INTO_ROCK_M.
-func _gaps(vault: CaveVault, box: Rect2) -> Array:
+# Places along the drawn roof's own edge where no rock stands over it, and how many were looked at. The rims of the holes do not count.
+func _gaps(which: Variant, box: Rect2) -> Array:
 	var open := []
 	var looked := 0
-	for z in range(int(box.position.y) + 8, int(box.end.y), 16):
-		for x in range(int(box.position.x) + 24, int(box.end.x), 16):
-			var from := Vector2(x, z)
-			if absf(_up(vault, from)) > FLAT_M:
-				continue
-			for turn in 8:
-				var way := Vector2.from_angle(turn * TAU / 8.0)
-				if _up(vault, from + way * 16.0) < WALL_M:
-					continue
-				looked += 1
-				var foot := 0
-				while _up(vault, from + way * foot) < WALL_M:
-					foot += 1
-				var met := false
-				for m in range(foot, foot + int(CaveVault.INTO_ROCK_M - CaveVault.COARSE_M) + 1, 2):
-					var at := from + way * m
-					if not box.has_point(at) or _terrain.height(at.x, at.y) > vault.ceiling(at.x, at.y):
-						met = true
-						break
-				if not met:
-					open.append([from, way.round()])
+	for at: Vector3 in _edges[which]:
+		if not box.has_point(Vector2(at.x, at.z)):
+			continue
+		looked += 1
+		if _terrain.height(at.x, at.z) < at.y:
+			open.append([at.round(), roundf(_terrain.height(at.x, at.z))])
 	return [open, looked]
+
+
+# Hanging plants that start in the open under the roof or too deep in it, with how far over the roof, and how many hang.
+func _loose(vault: CaveVault) -> Array:
+	var loose := []
+	var hanging := 0
+	for stand: Array in JSON.parse_string(FileAccess.get_file_as_string(FloraRows.STANDS_FILE % PARK)):
+		if stand.size() < 6:
+			continue
+		hanging += 1
+		var over: float = _terrain.height(stand[1], stand[2]) + float(stand[5]) - vault.ceiling(stand[1], stand[2])
+		if over < 0.0 or over > HANG_IN_M:
+			loose.append([stand[1], stand[2], snappedf(over, 0.1)])
+	return [loose, hanging]
+
+
+# The middle of every side in the drawn roof that belongs to one triangle only.
+func _edge(parent: Node3D) -> Array[Vector3]:
+	var sides := {}
+	for view: Node in parent.get_children():
+		if not String(view.name).begins_with("Vault"):
+			continue
+		var arrays: Array = (view as MeshInstance3D).mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for k in order.size():
+			var a := verts[order[k]]
+			var b := verts[order[k + 1 if k % 3 < 2 else k - 2]]
+			var side := [a, b] if a < b else [b, a]
+			sides[side] = sides.get(side, 0) + 1
+	var edge: Array[Vector3] = []
+	for side: Array in sides:
+		var at: Vector3 = (side[0] + side[1]) * 0.5
+		var in_hole := func(hole: Dictionary) -> bool: return Vector2(at.x, at.z).distance_to(hole["at"]) < float(hole["r"]) * 1.4
+		if sides[side] == 1 and not (CaveVault.PARKS[PARK]["holes"] as Array).any(in_hole):
+			edge.append(at)
+	return edge
 
 
 func _up(vault: CaveVault, at: Vector2) -> float:
