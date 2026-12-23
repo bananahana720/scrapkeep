@@ -3,6 +3,7 @@ extends "res://tools/capture_rig.gd"
 # Films shots landing in the Dam and writes down what each one moved.
 #   godot --path sketches/core-loop --fixed-fps 60 --resolution 1280x720 --write-movie <dir>/x.avi \
 #     --script res://tools/shot_force_film.gd -- --out=<absolute dir> --weapon=bolt|held|bomb --target=light|heavy|wall
+# `--view=20` turns the picture that many degrees round the ball, so what is hit does not stand behind it.
 # `--hits=10` how many, `--hz=90` physics rate, `--class=N` another pilot. Without a display it only measures.
 # HIT lines give the movie frame of each trigger press and of each contact. <weapon>_<target>.json holds the paths.
 
@@ -25,6 +26,8 @@ var target := "light"
 var hits := 10
 var hz := 90
 var pilot := -1
+var view_deg := 20.0
+var _side: Camera3D
 var drawn := false
 var _log: Array = []
 var _struck: Array = []
@@ -41,6 +44,8 @@ func _initialize() -> void:
 			hits = int(arg.trim_prefix("--hits="))
 		elif arg.begins_with("--hz="):
 			hz = int(arg.trim_prefix("--hz="))
+		elif arg.begins_with("--view="):
+			view_deg = float(arg.trim_prefix("--view="))
 		elif arg.begins_with("--class="):
 			pilot = int(arg.trim_prefix("--class="))
 	drawn = DisplayServer.get_name() != "headless"
@@ -75,10 +80,27 @@ func _run() -> void:
 	game.ctx.events.enemy_struck.connect(func(enemy, kind, force):
 		_struck.append({"tick": Engine.get_physics_frames(), "frame": Engine.get_process_frames(), "id": enemy.get_instance_id(),
 			"kind": kind, "force": force}))
+	if view_deg != 0.0:
+		_side = Camera3D.new()
+		game.camera.cam.add_child(_side)
+		_side.current = true
+		process_frame.connect(_turn_view)
 	for shot in hits:
 		await _one(shot)
 	_write_json(out.path_join("%s_%s_%d.json" % [weapon, target, hz]), {"weapon": weapon, "target": target, "hz": hz, "hits": _log})
 	quit(0)
+
+
+# The player's own picture, turned about the ball. The aim stays the player's.
+func _turn_view() -> void:
+	var eye: Camera3D = game.camera.cam
+	var ball: Vector3 = game.player.shown_position()
+	var round_ball := Transform3D(Basis(Vector3.UP, deg_to_rad(view_deg)), Vector3.ZERO)
+	_side.transform = eye.global_transform.affine_inverse() * Transform3D(Basis.IDENTITY, ball) * round_ball \
+		* Transform3D(Basis.IDENTITY, -ball) * eye.global_transform
+	_side.fov = eye.fov
+	_side.near = eye.near
+	_side.far = eye.far
 
 
 func _settle(what: String) -> void:
