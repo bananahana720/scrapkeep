@@ -134,6 +134,7 @@ func new_run() -> void:
 	_escape = ""
 	_escaped.clear()
 	_placed.clear()
+	_laid.clear()
 	for label in _labels:
 		label.hide()
 	for verb in PROMPT_VERBS:
@@ -560,7 +561,7 @@ func word_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	if not visible or shown.is_empty():
 		return out
-	var placed := _placed if not _placed.is_empty() else _placements()
+	var placed := _placed if not _placed.is_empty() or _as_laid() else _placements()
 	for item in placed:
 		out.append(item["rect"])
 	return out
@@ -804,6 +805,17 @@ func _placements() -> Array:
 
 var _kg_last_pframe := -1
 var _kg_skip_streak := 0
+# What the last layout was made for, the keys it left out as well.
+var _laid: Array[String] = []
+
+
+func _as_laid() -> bool:
+	if _laid.is_empty() or shown.size() != _laid.size():
+		return false
+	for i in shown.size():
+		if shown[i]["verb"] != _laid[i]:
+			return false
+	return true
 
 
 func _process(_delta: float) -> void:
@@ -815,12 +827,13 @@ func _process(_delta: float) -> void:
 	_kg_last_pframe = pf
 	var horde_on: bool = game != null and game.get("combat") != null and game.combat.spatial_hash.size() > 24
 	var skip_cap := 2 if phys_ticks >= 2 else 1
-	if horde_on and ran_phys and _kg_skip_streak < skip_cap and not _placed.is_empty() and shown.size() == _placed.size() and shown[0]["verb"] == _placed[0]["verb"]:
+	if horde_on and ran_phys and _kg_skip_streak < skip_cap and _as_laid():
 		_kg_skip_streak += 1
 		return
 	_kg_skip_streak = 0
 	var previous := _placed
 	_placed = _placements()
+	_laid.assign(shown.map(func(prompt: Dictionary) -> String: return prompt["verb"]))
 	for i in _labels.size():
 		var label := _labels[i]
 		label.visible = i < _placed.size()

@@ -1,4 +1,5 @@
 # PLANT --plant-fickle -> [the key changes its place once at most]: every frame is a new attack
+# PLANT --plant-restless -> [in a crowd a hidden key]: every frame asks for another key
 # PLANT --plant-unseen -> [the escape key is off the machine] and more: the machines are in no group
 extends SceneTree
 
@@ -23,6 +24,8 @@ class Controls:
 	var cam: Camera3D
 	var ball := Vector3.ZERO
 	var used := {}
+	# The keys ask once where the ball is each time they are laid out.
+	var asked := 0
 	var intent := {"move": Vector2.ZERO}
 	var kit := {"hooked": false}
 	var warden = null
@@ -47,6 +50,7 @@ class Controls:
 		return true
 
 	func shown_position() -> Vector3:
+		asked += 1
 		return ball
 
 
@@ -69,7 +73,16 @@ class Display:
 	var key_glyphs
 
 
+class Crowd:
+	var spatial_hash := self
+	var count := 0
+
+	func size() -> int:
+		return count
+
+
 class Play:
+	var combat = null
 	var camera := Controls.new()
 	var hud := Display.new()
 	var flow := camera
@@ -85,11 +98,13 @@ var _steps: FirstSteps
 var _machines: Array[Machine] = []
 var _blind := false
 var _fickle := false
+var _restless := false
 
 
 func _initialize() -> void:
 	_blind = "--plant-unseen" in OS.get_cmdline_user_args()
 	_fickle = "--plant-fickle" in OS.get_cmdline_user_args()
+	_restless = "--plant-restless" in OS.get_cmdline_user_args()
 	_run.call_deferred()
 
 
@@ -111,9 +126,10 @@ func _run() -> void:
 	for piece in [_keys, _steps]:
 		piece.game = _game
 		piece.profile = _game.camera
+		_view_port.add_child(piece)
+		# After it is in the tree: entering it switches both on.
 		piece.set_process(false)
 		piece.set_physics_process(false)
-		_view_port.add_child(piece)
 	for size in [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(2560, 1440)]:
 		_view_port.size = size
 		_game.player.ball = cam.project_position(Vector2(size) * Vector2(0.5, 0.58), 9.0)
@@ -126,6 +142,7 @@ func _run() -> void:
 		for start in 4:
 			_one_attack(hz, TAU * start / 4.0)
 	_hours()
+	await _crowd()
 	_view_port.free()
 	quit(_t.verdict())
 
@@ -297,10 +314,35 @@ func _edge(hz: int) -> void:
 
 func _stands(seconds: float, view: Dictionary) -> float:
 	var stood := 0.0
-	for i in int(seconds * 90.0):
-		_keys.step(1.0 / 90.0, view)
-		stood += float(not _keys.word_rects().is_empty()) / 90.0
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	for i in roundi(seconds / tick):
+		_keys.step(tick, view)
+		stood += tick * float(not _keys.word_rects().is_empty())
 	return stood
+
+
+# With more than 24 machines about, the keys are laid out every second frame at most, a hidden key's as well.
+func _crowd() -> void:
+	var round := [Vector2(1.3, -0.2), Vector2(-1.3, -0.2), Vector2(0.0, 1.0), Vector2(0.0, 1.6)]
+	for row: Array in [["a key in sight", [], 60, 31], ["a hidden key", round, 60, 31], ["both, with few machines,", [], 20, 60]]:
+		_keys.new_run()
+		_game.camera.used.clear()
+		_place(row[1])
+		_keys.teach("new_move", "cl_boost", "cat_mobility")
+		_keys.step(0.016, _view())
+		_game.combat = Crowd.new()
+		_game.combat.count = row[2]
+		_game.camera.asked = 0
+		for i in 60:
+			await physics_frame
+			if _restless:
+				_keys.shown = [{"verb": "interact" if i % 2 == 0 else "boost", "state": "", "word": ""}]
+			_keys.notification(Node.NOTIFICATION_PROCESS)
+			_keys.word_rects()
+		_game.combat = null
+		var asked: int = _game.camera.asked
+		_t.check("in a crowd %s costs at most every second frame" % row[0] if row[2] > 24 else "%s follow every frame" % row[0],
+			asked <= row[3] and asked >= 20 if row[2] > 24 else asked == row[3], "%d layouts in 60 frames" % asked)
 
 
 func _hours() -> void:
