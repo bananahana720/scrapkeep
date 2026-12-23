@@ -8,6 +8,8 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const STICKY := 1.2
 # The rope reaches the held target a little further, so the mark does not flip at its end.
 const HELD_REACH := 1.05
+# How old the last picture may be for the press to take the target it showed.
+const SHOWN_S := 0.1
 # A near enemy beats a far one that is a little closer to the aim.
 const NEAR_WEIGHT := 0.5
 # A choice between a hook point and an enemy stays until the aim is this far off it, one between two
@@ -55,6 +57,7 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 	var reach: float = tuning.f("rope_range")
 	var cone := deg_to_rad(tuning.f("harpoon_lock_deg"))
 	forward = forward.normalized()
+	kit.look = forward
 	var tall := _tall_ones(enemies)
 	var handle := _handle(tall, space, from, forward, ball, reach)
 	if not handle.is_empty():
@@ -101,6 +104,43 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 			beyond["far"] = clampf((ball.distance_to(beyond.point) - reach) / (reach * BEYOND), 0.0, 1.0)
 			world["beyond"] = beyond
 	return world
+
+
+# The target the last picture showed, if a press would take another one now and the shown one can still be hooked.
+# Otherwise nothing. Of two places on plain ground the newer one is right.
+static func shown(kit, tuning, space: PhysicsDirectSpaceState3D, ball: Vector3) -> Dictionary:
+	var aim: Dictionary = kit.shown_aim
+	if int(aim.get("state", Augments.AIM_NONE)) == Augments.AIM_NONE \
+			or Engine.get_physics_frames() - kit.shown_tick > SHOWN_S * Engine.physics_ticks_per_second:
+		return {}
+	if int(kit.aim.get("state", Augments.AIM_NONE)) != Augments.AIM_NONE and kit.aim.get("body") == aim.get("body") \
+			and kit.aim.has("hook_point") == aim.has("hook_point"):
+		return {}
+	aim = aim.duplicate()
+	var reach: float = tuning.f("rope_range")
+	if aim.has("body"):
+		var body = aim.body
+		if not is_instance_valid(body) or not body is CollisionObject3D or body.collision_layer == 0:
+			return {}
+		if body.is_in_group("enemy"):
+			if not _takes_hook(body):
+				return {}
+			aim.merge(_on_enemy(body, ball), true)
+		elif (body.collision_layer & Augments.GRAPPLE_HANDLE_MASK) != 0:
+			aim.point = body.global_position
+		if not (_line_free(space, body, ball, ball) if body.is_in_group("enemy") else _reaches(space, ball, aim.point)):
+			return {}
+		reach *= HELD_REACH
+	elif not _reaches(space, ball, aim.point):
+		return {}
+	if ball.distance_to(aim.point) > reach or (aim.point - ball).slide(Vector3.UP).dot(kit.look) <= 0.0:
+		return {}
+	return aim
+
+
+static func _reaches(space: PhysicsDirectSpaceState3D, ball: Vector3, at: Vector3) -> bool:
+	var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, at, Augments.WORLD_MASK))
+	return wall.is_empty() or wall.position.distance_to(at) <= 0.65
 
 
 static func _warden_first(pick: Dictionary, warden: Dictionary) -> Dictionary:
@@ -325,11 +365,15 @@ static func _weigh_held(held: Node3D, locked: bool, near: Array[Dictionary], far
 		_keep(far, BEYOND_CHECKS, held, off, under, true, score)
 
 
+# A Warden without a guard gives the line nothing to pull on.
+static func _takes_hook(enemy: Node3D) -> bool:
+	return enemy is CollisionObject3D and (enemy.collision_layer & Augments.ENEMY_MASK) != 0 and Augments.hookable_body(enemy) \
+		and not enemy.get_meta("guardless", false) and not (enemy.has_method(&"draws_hook") and not enemy.draws_hook())
+
+
 # Only the few whose line will be looked at are kept, so a crowd is never sorted.
 static func _keep(best: Array[Dictionary], most: int, enemy: Node3D, off: float, under: bool, held: bool, score: float) -> void:
-	# A Warden without a guard gives the line nothing to pull on.
-	if not enemy is CollisionObject3D or (enemy.collision_layer & Augments.ENEMY_MASK) == 0 or not Augments.hookable_body(enemy) \
-			or enemy.get_meta("guardless", false) or (enemy.has_method(&"draws_hook") and not enemy.draws_hook()):
+	if not _takes_hook(enemy):
 		return
 	var place := best.size()
 	while place > 0 and score < best[place - 1].score:
