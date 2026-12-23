@@ -43,10 +43,13 @@ func _moments(fx, name: String) -> Array:
 
 # The words standing within reach of a machine: every label in the game that is drawn and has letters.
 func _words_over(at: Vector3) -> Array:
-	return root.find_children("*", "Label3D", true, false).filter(func(c: Label3D):
-		return c.is_visible_in_tree() and c.modulate.a > 0.0 and c.text.to_lower() != c.text.to_upper()
-			and Vector2(c.global_position.x - at.x, c.global_position.z - at.z).length() < WORD_REACH) \
-		.map(func(c: Label3D): return c.text)
+	var found: Array = []
+	for label: Label3D in root.find_children("*", "Label3D", true, false):
+		var off := label.global_position - at
+		if label.is_visible_in_tree() and label.modulate.a > 0.0 and label.text.to_lower() != label.text.to_upper() \
+				and Vector2(off.x, off.z).length() < WORD_REACH:
+			found.append(label.text)
+	return found
 
 
 func _cues(audio) -> Array:
@@ -110,7 +113,7 @@ func _run() -> void:
 	var foreman := FakeSpecial.new()
 	game.ctx.root.add_child(foreman)
 	foreman.global_position = ball + Vector3(-12, 0, 6)
-	game.ctx.events.enemy_spawned.emit(foreman, "lobber")
+	game.ctx.events.enemy_spawned.emit(foreman, "foreman")
 	t.check("the Foreman's spawn moment fires", _moments(fx, "foreman_spawn").size() == 1)
 	t.check("its presence follows the body", fx._follows.any(func(f: Dictionary): return f["node"] == foreman))
 	t.eq("its tell plays foreman_tell", fx.special_moment("foreman", "tell", foreman), "foreman_tell")
