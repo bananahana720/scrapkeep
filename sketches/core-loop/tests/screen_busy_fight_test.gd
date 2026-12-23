@@ -70,6 +70,8 @@ func _run() -> void:
 		if _card_up():
 			shown_at = _clock - over_at
 	_t.check("the waiting card shows within the quiet hold plus 60 frames of the death", shown_at >= 0.0, "shown after %.2f s" % shown_at)
+	# Run while the ball is on the ground: a ball in the air holds every new card by itself.
+	await _a_crowd_score_needs_a_machine_near()
 	# A field machine freed without a kill (the arena opens) takes its named fight with it; a
 	# retry inside the arena keeps the Warden's.
 	var busy = _game.ctx.screen_busy
@@ -91,7 +93,6 @@ func _run() -> void:
 		var live: bool = busy.fighting()
 		_game.events.boss_defeated.emit()
 		_t.check("beating %s ends its fight" % boss, live and not busy.fighting(), "before %s, after %s" % [live, busy.fighting()])
-	await _a_crowd_score_needs_a_machine_near()
 	await _flying_into_the_arena_ends_the_ride()
 	quit(_t.verdict())
 
