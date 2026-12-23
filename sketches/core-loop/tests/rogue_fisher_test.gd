@@ -51,7 +51,15 @@ func _run() -> void:
 	await physics_frame
 	at = game.ctx.terrain.drop_point(0.0, 0.0, 4.8)
 	_is_pointed_at()
+	var usual := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
+		# A body moves by the engine's own tick, whatever step the test hands it.
+		Engine.physics_ticks_per_second = hz
+		for _i in 600:
+			await physics_frame
+			if is_equal_approx(root.get_physics_process_delta_time(), 1.0 / hz):
+				break
+		_check(is_equal_approx(root.get_physics_process_delta_time(), 1.0 / hz), "%d Hz: bodies move at the rate the test steps" % hz)
 		_waits(hz)
 		_warns(hz)
 		_opens_in_reach(hz)
@@ -61,15 +69,18 @@ func _run() -> void:
 		_near_is_enough(hz)
 		_throws_after(hz)
 		_throw_hits(hz)
+		_throws_nothing_solid(hz)
 		_slings(hz)
 		_walls_have_a_limit(hz)
 		_hull_stays_slow(hz)
 		_leaps_over(hz)
 		_lands_in_view(hz)
+		_lands_ahead_of_a_roller(hz)
 		_makes_room(hz)
 		_always_in_full(hz)
 		_holds_the_rest(hz)
 		_leaves(hz)
+	Engine.physics_ticks_per_second = usual
 	print("rogue_fisher_test: %s" % ("PASS" if failures == 0 else "FAIL"))
 	game.free()
 	quit(0 if failures == 0 else 1)
@@ -249,6 +260,27 @@ func _throw_hits(hz: int) -> void:
 		rogue.free()
 
 
+# A machine it throws lands on the ball: the ball rolls through it until the two are clear.
+func _throws_nothing_solid(hz: int) -> void:
+	var rogue := _crane()
+	rogue.started = true
+	_ball_at(rogue, 24.0)
+	var thrown = game.ctx.spawner.spawn_enemy("chaser", at + Vector3(0.0, 0.0, -14.0))
+	thrown.set_physics_process(false)
+	var layer: int = thrown.collision_layer
+	rogue.begin_act(rogue.Act.LIFT)
+	var held: bool = thrown.collision_layer == 0
+	var seconds := 0.0
+	while rogue.act in [rogue.Act.LIFT, rogue.Act.THROW] and seconds < 6.0:
+		rogue.step_sim(1.0 / hz)
+		seconds += 1.0 / hz
+	var off: float = thrown.global_position.distance_to(game.player.ball_position())
+	_check(held and off < 4.0 and game.player.exceptions.holding(thrown), "%d Hz: a machine thrown at the ball lands %.1f m from its middle and does not block it" % [hz, off])
+	_check(thrown.is_dead() or thrown.collision_layer == layer, "%d Hz: and is solid again for everything else" % hz)
+	thrown.free()
+	rogue.free()
+
+
 # Out of its reach it opens for nobody, but a ball that rolls away still gets a throw. One that
 # comes back does not, and neither does one too far off to be hit.
 func _throws_after(hz: int) -> void:
@@ -343,7 +375,8 @@ func _always_in_full(hz: int) -> void:
 	rogue.free()
 
 
-func _lands(hz: int, look: Vector3, stands: Vector3) -> Vector3:
+# Where it lands, from the ball as it is by then. The ball rolls on at `rolls` all the while.
+func _lands(hz: int, look: Vector3, stands: Vector3, rolls := Vector3.ZERO) -> Vector3:
 	var rogue := _crane()
 	rogue.started = true
 	game.player.reset_to(game.ctx.terrain.drop_point(at.x, at.z, 1.05), Vector3.ZERO)
@@ -353,6 +386,10 @@ func _lands(hz: int, look: Vector3, stands: Vector3) -> Vector3:
 	var flew := false
 	var seconds := 0.0
 	while seconds < 12.0 and not (flew and not rogue.in_flight()):
+		if rolls != Vector3.ZERO:
+			var next: Vector3 = game.player.ball_position() + rolls / hz
+			game.player.reset_to(game.ctx.terrain.drop_point(next.x, next.z, 1.05), rolls)
+			game.camera.snap(look)
 		rogue.step_sim(1.0 / hz)
 		flew = flew or rogue.in_flight()
 		seconds += 1.0 / hz
@@ -375,6 +412,13 @@ func _lands_in_view(hz: int) -> void:
 	var blind := _lands(hz, Vector3.FORWARD, Vector3.BACK * 30.0)
 	View.plant = ""
 	_check(blind.is_finite() and blind.dot(Vector3.FORWARD) < 0.0, "%d Hz: without the rule it would land %.0f m behind the ball" % [hz, blind.dot(Vector3.BACK)])
+
+
+func _lands_ahead_of_a_roller(hz: int) -> void:
+	for look in [Vector3.FORWARD, Vector3.BACK]:
+		var landed := _lands(hz, look, -look * 30.0, look * 15.0)
+		_check(landed.is_finite() and landed.dot(look) >= View.PAST_BALL - 1.0,
+			"%d Hz: rolling %s at 15 m/s, it lands %.1f m ahead of where the ball is by then" % [hz, look, landed.dot(look)])
 
 
 func _makes_room(hz: int) -> void:

@@ -10,7 +10,7 @@ const Rope := preload("res://src/combat/rival_rope.gd")
 const View := preload("res://src/combat/rival_view.gd")
 
 const FISH := {
-	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 62.0, "clears": 3.0, "leap_longest": 3.6,
+	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 78.0, "clears": 3.0, "leap_longest": 3.6,
 	"view_metres": [18.0, 26.0, 36.0], "view_degrees": [35.0, 48.0, 24.0], "stays_off": 32.0, "shortest": 8.0,
 	"cast_beats": 3.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "swerve": 8.0, "grab": 6.0, "rope_height": 5.0, "snag": 5.0, "low_half": 0.45,
 	"rope": 12.0, "tow_seconds": 3.5, "tow_longest": 7.0, "close": 4.0, "sling_beats": 3.0, "sling_ahead": 1.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
@@ -629,6 +629,8 @@ func _take_up() -> void:
 	_load.set_physics_process(false)
 	_load_layer = _load.collision_layer
 	_load.collision_layer = 0
+	if target.get("exceptions") != null:
+		target.exceptions.hold(_load)
 
 
 func _hang_boiler(size: float) -> void:
@@ -688,7 +690,12 @@ func _drop_load(landed: bool) -> void:
 		_boiler = null
 	var body := _load
 	_load = null
-	if not is_instance_valid(body) or body.is_dead():
+	if not is_instance_valid(body):
+		return
+	# It comes down where the ball is. Until the two are clear of each other the ball rolls through.
+	if target.get("exceptions") != null:
+		target.exceptions.release(body)
+	if body.is_dead():
 		return
 	body.set_physics_process(true)
 	body.collision_layer = _load_layer
