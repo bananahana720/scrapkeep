@@ -16,6 +16,9 @@ const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const SPAWNS := 50
 const TICK := 1.0 / 90.0
 const EDGE_STEP := 0.05
+# Hits on a standing ball are booked one after another, so the third machine
+# of a trio strikes about three seconds after it arrives.
+const TRIO_WAIT := 360
 const EXPECTED_GEOMETRY := {
 	"stamp": {"shape": Telegraph.Shape.RING, "radius": 2.8, "reach": 2.2},
 	"rail": {"shape": Telegraph.Shape.LANE, "length": 14.0, "width": 2.4, "reach": 2.2},
@@ -266,8 +269,10 @@ func _non_brute_attacks() -> void:
 			var enemy: Node3D = game.combat.spawn_enemy(kind, at)
 			Affixes.apply_to_enemy(enemy, id, Affixes.ROWS[id].biome)
 			actors.append(enemy)
-		for tick in 150:
+		for tick in TRIO_WAIT:
 			await physics_frame
+			if actors.all(func(enemy): return enemy.affix_attacks > 0):
+				break
 		for enemy in actors:
 			t.check("%s resolves %s before recycling" % [enemy.kind, id], enemy.affix_attacks > 0)
 		_clear()
