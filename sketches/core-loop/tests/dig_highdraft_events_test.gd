@@ -6,7 +6,8 @@ extends SceneTree
 #   ball only while it is on the floor (a bank, a wall or the air is safe), never touches its
 #   velocity, and crushes every enemy inside;
 # - cave_ins.gd: a burrower breaking the floor starts one cave-in over its hole; none within
-#   GAP_S of the last; a park with no burrower home has none;
+#   GAP_S of the last; a park with no burrower home has none; the cave of the park says
+#   whether there is rock over it (plant: --plant-no-cave);
 # - fleet.gd lift_cage (park_pit.json's row): the cage climbs the shaft through the warning,
 #   tops out at land and wakes its home; a slam inside sends it down and breaks the home;
 # - fleet.gd zipline_drop (park_islands.json's row): the cable spans anchor to landing; a ball
@@ -24,6 +25,7 @@ const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const Fleet := preload("res://src/world/events/fleet.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const DigFx := preload("res://src/presentation/dig_fx.gd")
 
 const SEED := 4417
 const BAR := 240.0 / 172.0
@@ -68,6 +70,12 @@ class Ctx extends RefCounted:
 	var events = null
 
 
+# Rock 20 m over the floor west of x 0, a hole in the roof east of it.
+class Vault extends RefCounted:
+	func roof_at(x: float, _z: float) -> float:
+		return 32.0 if x < 0.0 else INF
+
+
 class StageWorld extends RefCounted:
 	var terrain := Terrain.new()
 	var director
@@ -104,6 +112,7 @@ func _frames(count: int) -> void:
 func _run() -> void:
 	await _rubble()
 	await _cave_ins()
+	_cave_ins_ask_the_cave()
 	await _lift_cage()
 	await _zipline()
 	_parks()
@@ -186,6 +195,28 @@ func _rubble() -> void:
 
 
 # --- cave_ins.gd -------------------------------------------------------------------------
+
+func _cave_ins_ask_the_cave() -> void:
+	var fx := DigFx.new()
+	fx.vault = Vault.new()
+	root.add_child(fx)
+	fx.set_process(false)
+	fx.prepare(root.get_child(0) as Node3D, Map.new())
+	if "--plant-no-cave" in OS.get_cmdline_user_args():
+		fx.remove_from_group(DigFx.ROOF_GROUP)
+	for row: Array in [[Vector3(-30.0, 0.0, 10.0), true, "under rock"], [Vector3(30.0, 0.0, 10.0), false, "under a hole in the roof"]]:
+		var world := StageWorld.new()
+		world.terrain.park = {"home_rows": [{"id": "h", "enemy": "burrower", "site": "s"}]}
+		var caves = CaveIns.new()
+		root.add_child(caves)
+		caves.setup(world)
+		caves.surface_at(_ground(row[0]))
+		var views: Array = caves.get_children().filter(func(node): return node.has_method("under_rock") and node.busy())
+		t.eq("%s the cave-in knows it" % row[2], views.map(func(view): return view.under_rock()), [row[1]])
+		caves.release()
+		caves.free()
+	fx.free()
+
 
 func _cave_ins() -> void:
 	root.remove_meta(WarningGap.LAST_META)
