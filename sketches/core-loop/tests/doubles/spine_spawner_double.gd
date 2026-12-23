@@ -21,6 +21,7 @@ var strikes: Array[Dictionary] = []
 # the gates early if one does not.
 var delay_deaths := false
 var _pending: Array[Node3D] = []
+var _strike := {}
 
 
 class DoubleEnemy:
@@ -85,11 +86,13 @@ func strike(enemy: Node3D, kind: String, force: float) -> void:
 	var punch := punch_of(kind, force)
 	var plating := plating_of(enemy)
 	strikes.append({"kind": kind, "force": force, "punch": punch, "plating": plating})
+	var full := punch >= plating
+	var amount := punch if full else 0.2 * punch
+	_strike = {"enemy": enemy, "result": {"punch": punch, "plating": plating, "full": full, "dealt": amount, "part": ""}}
 	ctx.events.enemy_struck.emit(enemy, kind, force)
-	var amount := punch
-	if punch < plating:
-		amount = 0.2 * punch
+	if not full:
 		ctx.events.strike_deflected.emit(enemy, kind, punch, plating)
+	_strike = {}
 	enemy.hp -= amount
 	if enemy.hp <= 0.0:
 		enemy.dead = true
@@ -97,6 +100,10 @@ func strike(enemy: Node3D, kind: String, force: float) -> void:
 			_pending.append(enemy)
 		else:
 			_die(enemy)
+
+
+func pending_strike_result(enemy: Node3D) -> Dictionary:
+	return _strike.result if _strike.get("enemy") == enemy else {}
 
 
 func finish_pending() -> void:
