@@ -476,6 +476,20 @@ func _process(delta: float) -> void:
 		Vector3(middle.x, _ctx.terrain.height(middle.x, middle.y) + Flood.CREST_M, middle.y))
 
 
+# A read-only snapshot of every half timber's world position in fixed view/slot order.
+# Halves not currently in flight or resting on the floor report Vector3.INF.
+func half_places() -> PackedVector3Array:
+	var live := {}
+	for piece: Flying in _flying:
+		live[[piece.view, piece.slot]] = piece.at
+	var out := PackedVector3Array()
+	for view: MultiMeshInstance3D in _halves:
+		var many: MultiMesh = view.multimesh
+		for slot in many.instance_count:
+			out.append(live.get([many, slot], Vector3.INF))
+	return out
+
+
 func _step_logs(delta: float) -> void:
 	for piece: Flying in _flying.duplicate():
 		if piece.wait > 0.0:

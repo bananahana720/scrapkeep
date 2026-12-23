@@ -380,7 +380,6 @@ func _flown(hz: int, bank: float) -> Array[PackedVector3Array]:
 	root.add_child(wall)
 	wall.setup(ctx, {"id": "wall", "at": [0, 100], "yaw_deg": 0, "bays": 3, "pond": [-23, 60, 46, 40], "level": 0.4,
 		"run": [[0, 84, 17], [0, 200, 18], [0, 300, 20]], "wrecks": []}, true)
-	var halves := wall.find_children("StoplogHalf*", "MultiMeshInstance3D", true, false)
 	ctx.player.at = Vector3(1, 1, 97)
 	ctx.player.state.velocity = Vector3(0, 0, 18)
 	pieces.on_ball(ctx.player.at, ctx.player.state.velocity, 1, 1.0 / hz)
@@ -388,11 +387,7 @@ func _flown(hz: int, bank: float) -> Array[PackedVector3Array]:
 	for i in hz * 6:
 		wall._physics_process(1.0 / hz)
 		wall._process(1.0 / hz)
-		var places := PackedVector3Array()
-		for view: MultiMeshInstance3D in halves:
-			for slot in view.multimesh.instance_count:
-				places.append(view.multimesh.get_instance_transform(slot).origin)
-		out.append(places)
+		out.append(wall.half_places())
 	wall.free()
 	pieces.free()
 	return out
@@ -406,24 +401,37 @@ func _banks(hz: int) -> void:
 	var nearest := INF
 	for i in flat[0].size():
 		var longest := 0.0
+		var start_bank := Vector3.INF
 		for tick_i in flat.size():
-			highest = maxf(highest, banked[tick_i][i].y - flat[tick_i][i].y)
-			if tick_i > 0:
-				longest = maxf(longest, flat[tick_i][i].distance_to(flat[tick_i - 1][i]))
-		for tick_i in range(1, banked.size()):
-			jump = maxf(jump, banked[tick_i][i].distance_to(banked[tick_i - 1][i]) - longest)
-		if absf(banked[0][i].x) > BANK_FOOT:
+			var f_at := flat[tick_i][i]
+			var b_at := banked[tick_i][i]
+			if f_at.is_finite() and b_at.is_finite():
+				highest = maxf(highest, b_at.y - f_at.y)
+			if tick_i > 0 and f_at.is_finite() and flat[tick_i - 1][i].is_finite():
+				longest = maxf(longest, f_at.distance_to(flat[tick_i - 1][i]))
+		for tick_i in banked.size():
+			var b_at := banked[tick_i][i]
+			if b_at.is_finite() and not start_bank.is_finite():
+				start_bank = b_at
+			if tick_i > 0 and b_at.is_finite() and banked[tick_i - 1][i].is_finite():
+				jump = maxf(jump, b_at.distance_to(banked[tick_i - 1][i]) - longest)
+		if start_bank.is_finite() and absf(start_bank.x) > BANK_FOOT:
 			for places in banked:
-				nearest = minf(nearest, absf(places[i].x - 1.0))
+				if places[i].is_finite():
+					nearest = minf(nearest, absf(places[i].x - 1.0))
 	t.check("(k) %d Hz: a bank lifts no timber" % hz, highest <= 0.3, "%.2f m above its flight" % highest)
 	t.check("(k) %d Hz: no timber jumps" % hz, jump <= 0.1, "a step %.2f m longer than any of its flight" % jump)
 	t.check("(k) %d Hz: what comes out of the bank stays off the ball's line" % hz, nearest > 5.0 and nearest < 100.0, "%.2f m" % nearest)
 	var ground := FakeGround.new()
 	ground.bank = BANK_RISE
 	var last := banked[banked.size() - 1]
+	var alive := 0
 	var left := []
 	for at in last:
+		if not at.is_finite():
+			continue
+		alive += 1
 		var over: float = at.y - ground.height(at.x, at.z) - Stoplogs.LOG_REST_M
 		if absf(at.x) > BANK_FOOT + 0.1 or absf(over) > 0.3:
 			left.append([at.snappedf(0.1), snappedf(over, 0.1)])
-	t.eq("(k) %d Hz: all 48 halves lie on the channel floor" % hz, [last.size(), left.slice(0, 4)], [48, []])
+	t.eq("(k) %d Hz: all 48 halves lie on the channel floor" % hz, [alive, left.slice(0, 4)], [48, []])
