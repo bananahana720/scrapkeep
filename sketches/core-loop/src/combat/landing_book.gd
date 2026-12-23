@@ -99,6 +99,11 @@ static func slow() -> bool:
 	return _slow
 
 
+# Slow without a break for at least this long.
+static func slow_for(seconds_long: float) -> bool:
+	return _slow and _clock - _slow_since >= ticks(seconds_long)
+
+
 static func stopped() -> bool:
 	return _stopped
 

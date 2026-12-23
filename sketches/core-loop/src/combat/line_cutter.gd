@@ -28,6 +28,8 @@ const RIM_SEARCH := 28.0
 const RIM_DROP := 4.0
 # A ring that has landed out there is lost. The crew bolts on the next one this much later.
 const NEW_RING_S := 1.2
+# A ball without a line that has been slow for this long gets the boomerang.
+const IDLE_BALL_S := 2.0
 
 var throws := 0
 var cuts := 0
@@ -218,7 +220,13 @@ func _wants_attack(to_ball: Vector3) -> bool:
 		return false
 	if next_attack == "boomerang":
 		return true
-	return player.kit.hooked or not player.state.on_floor() or (throws > boomerangs and player.speed_tier() < SpeedTier.CRUISE)
+	return player.kit.hooked or not player.state.on_floor() or _ball_idles() \
+		or (throws > boomerangs and player.speed_tier() < SpeedTier.CRUISE)
+
+
+func _ball_idles() -> bool:
+	var player = _player()
+	return player != null and not player.kit.hooked and player.state.on_floor() and LandingBook.slow_for(IDLE_BALL_S)
 
 
 func _use_boomerang() -> bool:
@@ -226,7 +234,7 @@ func _use_boomerang() -> bool:
 		return true
 	if next_attack == "line":
 		return false
-	return throws > boomerangs and not RosterHighdraft.grown(self)
+	return (throws > boomerangs or _ball_idles()) and not RosterHighdraft.grown(self)
 
 
 func attack_lead(_to_ball: Vector3) -> float:
