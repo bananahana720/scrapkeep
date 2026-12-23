@@ -1,16 +1,24 @@
 extends RefCounted
 
 const Props := preload("res://src/core/craft_prop_meshes.gd")
-const FINISHES := {"sluice": Color("4d8982"), "bore": Color("c47a39"), "wind": Color("9c907b"), "brass": Color("d39a50")}
+const FINISHES := {"sluice": Color("4d8982"), "bore": Color("c47a39"), "wind": Color("9c907b"), "brass": Color("d39a50"),
+		"galvanised": Color("8d877c")}
 # Finishes whose pier footings use weathered concrete with a dirty ground edge instead of paint.
 const FOOTING_COLORS := {"sluice": Color("5e554a")}
 const LINES := {
 	"sluice_trestle": ["flume_bent_32", 0.14],
-	"sluice_conduit": ["flume_pour_spout", 0.28],
+	# A third field: the line runs along a concrete road, so its rail is bare galvanised steel.
+	"sluice_conduit": ["flume_pour_spout", 0.28, "road"],
 	"bore_rail": ["ore_bin", 0.26],
 	"bore_portal": ["timber_portal", 0.65],
 	"wind_mooring": ["hd_sheerlegs_40", 0.2],
 }
+
+const ROAD_MATERIAL := "res://assets/park/road_concrete.tres"
+const ROAD_LIFT_M := 0.07
+const SLAB_M := 6.0
+const JOINT_M := 0.05
+const DIRT := Color(0.39, 0.215, 0.11)
 
 var steel := SurfaceTool.new()
 var paint := SurfaceTool.new()
@@ -70,6 +78,9 @@ func line(parent: Node3D, row: Dictionary, ground: Callable) -> Transform3D:
 		height = 3.8
 	elif recipe == "bore_portal":
 		height = 2.8
+	var paved: bool = (LINES[recipe] as Array).has("road")
+	if paved:
+		road(parent, row, ground)
 	var terminal := Transform3D.IDENTITY
 	var last := Vector3.ZERO
 	for i in bays + 1:
@@ -95,8 +106,88 @@ func line(parent: Node3D, row: Dictionary, ground: Callable) -> Transform3D:
 				else:
 					beam(steel, last - Vector3.UP * 0.6, head - Vector3.UP * 0.6, 0.16)
 		last = head
-	mount(parent, recipe, recipe.get_slice("_", 0))
+	mount(parent, recipe, "galvanised" if paved else recipe.get_slice("_", 0))
 	return terminal
+
+
+## Cast slabs laid on the ground the row covers: joints every SLAB_M, two darker wheel tracks and
+## edges broken short of the line. Drawn only; the ball rolls on the ground itself, ROAD_LIFT_M below.
+static func road(parent: Node3D, row: Dictionary, ground: Callable) -> void:
+	var half_l := float(row.size[0]) * 0.5
+	var half_w := float(row.size[2]) * 0.5
+	var along: Array[float] = []
+	var z := -half_l
+	while z < half_l:
+		along.append(z)
+		z += 1.0
+	along.append(half_l)
+	var joint := -half_l + SLAB_M
+	while joint < half_l - 1.0:
+		along.append_array([joint - JOINT_M, joint + JOINT_M])
+		joint += SLAB_M
+	along.sort()
+	var cols := ceili(half_w * 2.0)
+	var at := func(i: int, k: int) -> Vector3:
+		var x := -half_w + half_w * 2.0 * k / cols
+		# The outer edges have broken back unevenly, in long bites with small chips in them.
+		if k == 0 or k == cols:
+			x -= signf(x) * (0.8 * _drift(along[i] / 4.7, k) + 0.15 * _scatter(i, k))
+		var w := parent.transform * Vector3(x, 0.0, along[i])
+		var y := float(ground.call(w.x, w.z)) - parent.position.y if ground.is_valid() else 0.0
+		return Vector3(x, y + ROAD_LIFT_M, along[i])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in along.size() - 1:
+		var middle := (along[i] + along[i + 1]) * 0.5
+		var slab := floori((middle + half_l) / SLAB_M)
+		var seam := along[i + 1] - along[i] < JOINT_M * 2.5
+		for k in cols:
+			var x := -half_w + half_w * 2.0 * (k + 0.5) / cols
+			var tone := 0.47 + 0.12 * _scatter(slab, 91)
+			if absf(absf(x) - half_w * 0.36) < 0.8:
+				tone -= 0.09
+			if seam:
+				tone = 0.22
+			var a: Vector3 = at.call(i, k)
+			var b: Vector3 = at.call(i, k + 1)
+			var c: Vector3 = at.call(i + 1, k + 1)
+			var d: Vector3 = at.call(i + 1, k)
+			var near := _dusted(tone, along[i], k, cols)
+			var near_next := _dusted(tone, along[i], k + 1, cols)
+			var far_next := _dusted(tone, along[i + 1], k + 1, cols)
+			var far := _dusted(tone, along[i + 1], k, cols)
+			for tri: Array in [[[a, near], [b, near_next], [c, far_next]], [[a, near], [c, far_next], [d, far]]]:
+				st.set_normal((tri[2][0] - tri[0][0]).cross(tri[1][0] - tri[0][0]).normalized())
+				for corner: Array in tri:
+					st.set_color(corner[1])
+					st.add_vertex(corner[0])
+	st.set_material(load(ROAD_MATERIAL) as Material)
+	var view := MeshInstance3D.new()
+	view.mesh = st.commit()
+	view.name = "Road"
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.visibility_range_end = 420.0
+	view.visibility_range_end_margin = 22.0
+	parent.add_child(view, true)
+
+
+## The slab's grey at one corner, under the dirt that has blown onto it: banked along both
+## edges and lying in thin patches across the middle.
+static func _dusted(tone: float, along: float, k: int, cols: int) -> Color:
+	var from_edge := float(mini(k, cols - k))
+	var banked := clampf(1.0 - from_edge / 2.6 + 0.9 * (_drift(along / 3.1, k + 17) - 0.5), 0.0, 1.0)
+	var patch := 0.3 * clampf(_drift(along / 7.3, k / 3 + 40) * 2.0 - 0.9, 0.0, 1.0)
+	return Color(tone, tone, tone).lerp(DIRT, maxf(banked, patch))
+
+
+## Uneven ground noise along one line: scattered values a step apart, eased between.
+static func _drift(t: float, k: int) -> float:
+	var i := floori(t)
+	return lerpf(_scatter(i, k), _scatter(i + 1, k), smoothstep(0.0, 1.0, t - i))
+
+
+static func _scatter(i: int, k: int) -> float:
+	return fposmod(sin(float(i) * 12.989 + float(k) * 78.233) * 43758.5453, 1.0)
 
 
 func pier(top: Vector3, bottom: float, width: float) -> void:

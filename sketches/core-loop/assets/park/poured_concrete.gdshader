@@ -12,6 +12,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // Camp pieces copy this material and darken or light their copy through it.
 uniform vec4 tint_color : source_color = vec4(1.0);
 instance uniform float foot_y = -100000.0;
+// Off for a piece whose slabs are cast with joints of their own, at their own angle.
+uniform float slab_joints = 1.0;
 
 varying vec3 world;
 varying vec3 world_normal;
@@ -45,7 +47,7 @@ void fragment() {
 	vec2 bay = fract(world.xz / 6.0) * 6.0;
 	vec2 to_joint = min(bay, 6.0 - bay);
 	float joint = concrete_line(min(to_joint.x, to_joint.y), 0.09, s.pixel) * smoothstep(0.85, 0.93, abs(n.y));
-	albedo *= 1.0 - 0.45 * joint * plain;
+	albedo *= 1.0 - 0.45 * slab_joints * joint * plain;
 	float silt = smoothstep(0.93, 0.99, n.y) * smoothstep(0.5, 0.75, world_patch(world.xz / 5.0) + 0.2 * (world_patch(world.xz * 1.3) - 0.5));
 	albedo = mix(albedo, vec3(0.33, 0.25, 0.16), silt * plain * 0.5);
 	// Rain splash has stained the foot, and the wind has banked sand against it.

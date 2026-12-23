@@ -545,7 +545,9 @@ static func place(row: Dictionary, parent: Node3D, ground := Callable(), publish
 		var line := _node(row, parent, ground)
 		var terminal := IndustrialKit.new().line(line, row, ground)
 		var term_dir := "res://assets/models/world_three/" if recipe.begins_with("hd_") else GLB_DIR
-		for scene: Node in _load(term_dir + recipe + ".glb"):
+		# A road ends where it ends: no shrunken copy of the recipe stands at the head of its rail.
+		var head: Array = [] if line.has_node("Road") else _load(term_dir + recipe + ".glb")
+		for scene: Node in head:
 			for view in _views(scene, line, null, terminal):
 				_range(view, 0, 260, 22)
 			scene.free()
