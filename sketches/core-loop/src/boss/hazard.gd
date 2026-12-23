@@ -48,6 +48,8 @@ var ground_many := Callable()
 var excluded := Callable()
 var color := Palette.HAZARD
 var fine_lines := false
+# Its light fills from the outer edge inwards and grows brighter until it strikes (ground_light.gd).
+var gathers := false
 var warning_only := false
 var owner_voice := ""
 var mechanic_tag := ""
@@ -393,6 +395,8 @@ func descriptor() -> Dictionary:
 		d["tall"] = true
 	if aiming():
 		d["aiming"] = true
+	if gathers:
+		d["gathers"] = true
 	if fine_lines:
 		d["fine_lines"] = true
 		if state == WARN and is_instance_valid(_preceding_sweep) and not _preceding_sweep.is_done():

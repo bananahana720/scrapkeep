@@ -13,9 +13,12 @@ extends Node3D
 #   lip [wide, tall, long]    the same at the way out, where the player picks a line
 #   lead_m, turns, turn_m, tail_m   straight, turning (1 or -1 is once round, plus EASE_M), straight
 #   rise_deg, yaw_deg, bend_r       one bend at the end, up and to the side
+#   return_m           repeat the upward elbow to a half turn, then run back above the mouth
 #   water              metres a second
 #   grip               how hard the water pulls, as friction
 #   roof               half width of the rock back laid over it, 0 for none (needs the ground)
+#   bank_y             set the return mouth floor flush to the bank, easing up to the bore
+#   open_m             hold the full width this far into the mouth before narrowing in the lead
 #   apron_m            length of the shaped ground that lifts a ball over the rim, 0 for none
 #   windows            up to two barred openings to look out of, solid to the ball. Each is seen from
 #                      `from` [x, y] off the middle line `at` metres down, runs outward along `out` and
@@ -38,6 +41,8 @@ const RIM_M := 4.0
 const SLEEVE_M := 10.0
 const ROOF_M := 1.2
 const ROOF_SPAN := 14
+# Steps across a gable of the pitched roof over a hood.
+const ROOF_ARC := 12
 # Steps of the rock's end face per step of the roof, so it follows the round rim.
 const FACE_FINE := 4
 const ROOF_BLEND_M := 20.0
@@ -50,10 +55,17 @@ const APRON_FLANK_M := 11.0
 const APRON_CATCH_M := 6.0
 const APRON_CATCH_RISE := 0.8
 const APRON_SINK := 0.3
+# At a return mouth only the lowest eight strips carry water. The bank
+# continues across both sides of the opening, without a standing collar.
+const TROUGH_SIDE := 4
 # Running water starts a resting ball moving. Friction alone only spins it on the spot.
 const PUSH := 16.0
 const PUSH_UNTIL := 0.5
 const PUSH_REACH := 1.6
+# How hard a return tube's current takes hold for each metre a second a ball is behind it, and
+# the most it gives. Full back pressure on a climb is 60 m/s², met at over 10 m/s.
+const CURRENT_DRAG := 9.0
+const CURRENT_MAX := 90.0
 const STEER := 44.0
 const STEER_UNTIL := 22.0
 const CRUISE := 14.0
@@ -96,9 +108,12 @@ class Course extends RefCounted:
 	var bend_axis := Vector3.UP
 	var bend_angle := 0.0
 	var bend_at: Vector3
+	var return_m: float
 	var total: float
 	var water: float
 	var apron_m: float
+	var bank_rise: float
+	var open_m: float
 	var _tops := PackedFloat32Array()
 
 	func _init(spec: Dictionary) -> void:
@@ -111,6 +126,8 @@ class Course extends RefCounted:
 		lip_m = float(spec["lip"][2])
 		lead = float(spec["lead_m"])
 		apron_m = float(spec.get("apron_m", 0.0))
+		open_m = float(spec.get("open_m", 0.0))
+		bank_rise = start.y - bore.y - float(spec.get("bank_y", start.y - bore.y))
 		turn = float(spec["turn_m"]) + EASE_M
 		turn_rate = TAU * float(spec["turns"]) / float(spec["turn_m"])
 		straight = lead + turn + float(spec["tail_m"])
@@ -121,8 +138,11 @@ class Course extends RefCounted:
 		bend_angle = first.z.angle_to(last)
 		if bend_angle > 0.001:
 			bend_axis = first.z.cross(last).normalized()
+		return_m = float(spec.get("return_m", 0.0))
+		if return_m > 0.0:
+			bend_angle *= roundf(PI / bend_angle)
 		bend_at = _straight_at(straight) + bend_axis.cross(first.z) * bend_r
-		total = straight + bend_r * bend_angle
+		total = straight + bend_r * bend_angle + return_m
 
 	func _straight_at(s: float) -> Vector3:
 		return start + first.z * s
@@ -142,17 +162,36 @@ class Course extends RefCounted:
 			return Transform3D(first, _straight_at(s))
 		var angle := minf((s - straight) / bend_r, bend_angle)
 		var bent := Basis(bend_axis, angle) * first
-		var past := maxf(0.0, s - total)
+		var past := maxf(0.0, s - (total - return_m))
 		return Transform3D(bent, bend_at - bend_axis.cross(bent.z) * bend_r + bent.z * past)
 
 	func half(s: float) -> Vector2:
+		var size := _taper(s)
+		# The shorter flares need space to finish a turn before the wall closes.
+		if return_m > 0.0 and open_m <= 0.0 and s > -mouth_m and s < lead:
+			var meet := smoothstep(-mouth_m + 3.0, throat(), s) * smoothstep(lead, throat(), s)
+			size.x = lerpf(size.x, 15.0, meet)
+		return size
+
+	func _taper(s: float) -> Vector2:
+		# Leave the whole open run wide enough to catch a jump across the
+		# bank. Narrow inside the closed tube, finishing before the twist.
+		if open_m > 0.0 and s < lead:
+			return mouth.lerp(bore, smoothstep(throat(), lead, s))
 		if s < 0.0:
 			return bore.lerp(mouth, smoothstep(0.0, 1.0, minf(-s / maxf(mouth_m, 0.01), 1.0)))
 		return bore.lerp(lip, smoothstep(0.0, 1.0, clampf((s - total + lip_m) / maxf(lip_m, 0.01), 0.0, 1.0)))
 
-	# Both flares keep their floor level, so the middle rises with the height.
+	# On a raised tube the floor climbs gently out of the open bank.
 	func lift(s: float) -> float:
-		return half(s).y - bore.y
+		var rise := bank_rise * smoothstep(0.0, mouth_m, -s) if s < 0.0 else 0.0
+		return half(s).y - bore.y - rise
+
+	func throat() -> float:
+		return open_m - mouth_m if open_m > 0.0 else -mouth_m * 0.5
+
+	func bank_end() -> float:
+		return lead * 0.5 if open_m > 0.0 else throat()
 
 	func ring(s: float, grow := 0.0) -> PackedVector3Array:
 		var out := PackedVector3Array()
@@ -163,6 +202,41 @@ class Course extends RefCounted:
 			var q := TAU * i / SIDES
 			out.append(f * (turned * Vector3(sin(q) * size.x, -cos(q) * size.y, 0.0) + Vector3(0.0, lift(s), 0.0)))
 		return out
+
+	# A pitched roof `steep` degrees from level over the closed hood of the way in: two planes that
+	# touch the hood where its own slope reaches theirs and meet over its middle, from where the
+	# bore closes to where it has narrowed, with both gables shut. Nothing of it is inside the bore.
+	func hood_roof(steep: float) -> SweptRock:
+		var rock := SweptRock.new()
+		var lean := tan(deg_to_rad(steep))
+		var from := throat()
+		var steps := ceili((lead - from) / STEP_M)
+		var last := PackedVector3Array()
+		var last_s := from
+		for j in steps + 1:
+			var s := lerpf(from, lead, float(j) / steps)
+			var f := frame(s)
+			var size := half(s)
+			var up := Vector3(0.0, lift(s), 0.0)
+			# Round from the top to where the hood is as steep as the roof.
+			var turned := atan(lean * size.x / size.y)
+			var ridge := size.y / cos(turned)
+			var row := PackedVector3Array([f * (up + Vector3(-sin(turned) * size.x, cos(turned) * size.y, 0.0)),
+				f * (up + Vector3(0.0, ridge, 0.0)), f * (up + Vector3(sin(turned) * size.x, cos(turned) * size.y, 0.0))])
+			if j > 0:
+				rock.join(last, row, Vector2(last_s, s), true, false)
+			if j == 0 or j == steps:
+				var hood := PackedVector3Array()
+				var eave := PackedVector3Array()
+				for i in ROOF_ARC + 1:
+					var q := lerpf(-turned, turned, float(i) / ROOF_ARC)
+					var x := sin(q) * size.x
+					hood.append(f * (up + Vector3(x, cos(q) * size.y, 0.0)))
+					eave.append(f * (up + Vector3(x, ridge - absf(x) * lean + 0.02, 0.0)))
+				rock.join(hood, eave, Vector2(s, s), j == 0, false)
+			last = row
+			last_s = s
+		return rock
 
 	# How far round the bore is, near enough.
 	func round_m(s: float) -> float:
@@ -312,18 +386,23 @@ class Course extends RefCounted:
 	# Metres down the tube, then across and up in the oval's own turned axes.
 	func locate(point: Vector3) -> Vector3:
 		var s := (point - start).dot(first.z)
-		if s > straight and bend_angle > 0.001:
+		if return_m > 0.0 and s <= straight and point.y > bend_at.y:
+			s = total - return_m + (straight - s)
+		elif s > straight and bend_angle > 0.001:
 			var out := point - bend_at
 			var from := -bend_axis.cross(first.z)
 			var angle := atan2(out.dot(first.z), out.dot(from))
 			s = straight + bend_r * clampf(angle, 0.0, bend_angle)
-			if angle > bend_angle or angle < -PI * 0.5:
+			if return_m == 0.0 and (angle > bend_angle or angle < -PI * 0.5):
 				var end := frame(total)
 				s = total + maxf(0.0, (point - end.origin).dot(end.basis.z))
 		var f := frame(s)
 		var across := f.basis.inverse() * (point - f.origin) - Vector3(0.0, lift(s), 0.0)
 		across = Basis(Vector3.BACK, -twist(s)) * across
 		return Vector3(s, across.x, across.y)
+
+	func leaves(from: Vector3, to: Vector3) -> bool:
+		return contains(from, 1.0) and locate(to).x >= total
 
 	func contains(point: Vector3, slack := 0.0) -> bool:
 		var at := locate(point)
@@ -429,6 +508,8 @@ func _apron_bed(ground: Callable) -> Array[PackedVector3Array]:
 	var out: Array[PackedVector3Array] = []
 	if course.apron_m <= 0.0:
 		return out
+	if course.return_m > 0.0:
+		return _bank(ground)
 	var reach := course.mouth.x + APRON_FLANK_M
 	for s in Course.stations(-course.mouth_m - course.apron_m, -course.mouth_m):
 		var f := course.frame(s)
@@ -436,6 +517,58 @@ func _apron_bed(ground: Callable) -> Array[PackedVector3Array]:
 		for i in APRON_SPAN + 1:
 			var at := f.origin + f.basis.x * lerpf(-reach, reach, float(i) / APRON_SPAN)
 			row.append(Vector3(at.x, (ground.call(at.x, at.z, 0.0) as Vector3).y - APRON_SINK, at.z))
+		out.append(row)
+	return out
+
+
+# Continue the apron beside the water. Sample the ground underneath
+# each shoulder so its outer edge is buried even on a sloping bank.
+func _bank(ground: Callable) -> Array[PackedVector3Array]:
+	var out: Array[PackedVector3Array] = []
+	var stations := Course.stations(-course.mouth_m - course.apron_m, -course.mouth_m)
+	var lip := stations.size() - 1
+	stations.append_array(Course.stations(-course.mouth_m, course.throat()).slice(1))
+	# Roll the back of each shoulder down to the ground too. A ball
+	# coming from behind must not be able to squeeze under the water.
+	var seam := course.bank_end()
+	var foot := seam - course.throat()
+	stations.append_array(Course.stations(course.throat(), foot).slice(1))
+	var flank := APRON_SPAN / 2 - TROUGH_SIDE
+	for j in stations.size():
+		var s := stations[j]
+		var ring := course.ring(minf(s, seam))
+		var back := maxf(s - seam, 0.0)
+		var row := PackedVector3Array()
+		for i in range(-APRON_SPAN / 2, APRON_SPAN / 2 + 1):
+			var edge := clampi(i, -TROUGH_SIDE, TROUGH_SIDE)
+			var point := ring[posmod(edge, SIDES)] + course.first.z * back
+			var distance := float(absi(i - edge)) / flank
+			point += course.first.x * signi(i) * APRON_FLANK_M * distance
+			var y := (ground.call(point.x, point.z, 0.0) as Vector3).y - APRON_SINK
+			var rise := smoothstep(0.0, float(lip), j) * (1.0 - smoothstep(0.0, 1.0, distance))
+			var wet := point.y
+			point.y = lerpf(y, wet, rise * smoothstep(foot, seam, s))
+			# A banked turn across the dry approach carries a sideways
+			# roll into the water instead of down the steep bowl.
+			if s < -course.mouth_m and course.open_m <= 0.0:
+				var depth := -course.mouth_m - s
+				# Ease the climb into the lip. Following the bowl here makes
+				# a second steep step right where a short jump lands.
+				var lane := absf((point - course.start).dot(course.first.x))
+				var rail := smoothstep(2.0, 8.0, lane) * smoothstep(14.0, 9.0, lane)
+				var ramp := wet - depth * 0.69 + 1.5 * rail * smoothstep(0.0, 6.0, depth)
+				var join := smoothstep(course.apron_m, course.apron_m - 4.0, depth)
+				point.y = lerpf(point.y, maxf(point.y, ramp), join * smoothstep(16.0, 10.0, lane))
+				var cross_slope := smoothstep(6.0, 10.0, lane)
+				var crown := smoothstep(0.0, 4.2, depth) * smoothstep(5.6, 4.2, depth)
+				point.y += 1.4 * crown * cross_slope * smoothstep(1.0, 0.4, distance)
+			# Round the outside of the bank back towards the water.
+			if course.open_m > 0.0 and distance > 0.0:
+				var shoulder := smoothstep(0.16, 0.5, distance) * smoothstep(1.0, 0.5, distance)
+				var rim := smoothstep(-course.mouth_m - course.apron_m, -course.mouth_m, s)
+				var bank := 4.4 * shoulder * rim * smoothstep(seam, course.throat(), s)
+				point.y = minf(course.start.y - course.bore.y * 0.55, point.y + bank)
+			row.append(point)
 		out.append(row)
 	return out
 
@@ -462,17 +595,22 @@ func build_next() -> bool:
 			add_child(made.body(Vector3.ZERO, run, Vector3.ZERO, grip))
 		"turn":
 			add_child(made.body(course.start, run, course.first.z * course.turn_rate * course.water, grip))
+		"return":
+			add_child(made.body(Vector3.ZERO, course.frame(course.total).basis.z * course.water, Vector3.ZERO, grip))
 		"bend":
 			add_child(made.body(course.bend_at, Vector3.ZERO, course.bend_axis * course.water / course.bend_r, grip))
 		"rock":
 			add_child(made.body())
 		"bore_mesh":
 			_bore = _iron()
+			_bore.set_shader_parameter("cut_bore", cuts_foreground())
 			add_child(SweptRock.view("Bore", made, _bore))
 		"rock_mesh":
 			var stone := SweptRock.stone()
 			_cut(stone)
 			add_child(SweptRock.view("Rock", [made], stone))
+		"flare_mesh":
+			add_child(SweptRock.view("Flare", [made]))
 		"apron_mesh":
 			var wash := SweptRock.stone()
 			wash.set_shader_parameter("inflow_m", course.apron_m)
@@ -587,26 +725,42 @@ func contains(point: Vector3) -> bool:
 	return course.contains(point)
 
 
+# In a half turn the player can be looking straight into the outer wall.
+# Only these tubes need a cutaway when the lens runs out of room.
+func cuts_foreground() -> bool:
+	return course.return_m > 0.0
+
+
 # True while the lens needs the tube: from where the lens, which trails the ball, is through the
 # mouth until it is out over the lip.
 func has_lens(ball: Vector3) -> bool:
 	var at := course.locate(ball)
 	if at.x > course.total:
 		return at.x < course.total + LENS_BEHIND_M and Vector2(at.y, at.z).length() < LENS_BESIDE_M
-	return at.x > LENS_IN_M - course.mouth_m and course.contains(ball, 0.5)
+	var enter := 0.0 if cuts_foreground() else LENS_IN_M
+	return at.x > enter - course.mouth_m and course.contains(ball, 0.5)
 
 
 # True for the step in which the ball rolls or flies out over the lip.
 func leaves(from: Vector3, to: Vector3) -> bool:
-	return course.contains(from, 1.0) and course.locate(to).x >= course.total
+	return course.leaves(from, to)
 
 
 # What the water adds to a ball that rests or creeps on it. It never slows a ball, and a ball
-# that climbs against the water only feels the wall.
+# that climbs against the water only feels the wall. Only the upright leg of a return tube also
+# lifts a ball that has fallen away from the wall.
 func push(ball: Vector3, velocity: Vector3) -> Vector3:
+	if not course.contains(ball):
+		return Vector3.ZERO
+	var s := course.locate(ball).x
+	var way := course.frame(s).basis.z
+	# Past the flare of a return tube the water is a current that holds its own pace: up the bend,
+	# over the top and back, a ball that stops pushing or pushes against it still goes through.
+	if course.return_m > 0.0 and s >= 0.0:
+		var lack := course.water * PUSH_UNTIL - velocity.dot(way)
+		return way * clampf(lack * CURRENT_DRAG, 0.0, CURRENT_MAX)
 	if not _at_wall(ball):
 		return Vector3.ZERO
-	var way := course.frame(course.locate(ball).x).basis.z
 	var along := velocity.dot(way)
 	var want := course.water * PUSH_UNTIL
 	return way * PUSH * (1.0 - maxf(along, 0.0) / want) if along > -1.0 and along < want else Vector3.ZERO
@@ -686,7 +840,8 @@ func hold_lens(point: Vector3, calm := 0.0) -> Vector3:
 static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: float,
 		apron: Array[PackedVector3Array], windows: Array, find: Dictionary, out: Dictionary) -> void:
 	var cuts := {"lead": Vector2(-way.mouth_m, way.lead), "turn": Vector2(way.lead, way.lead + way.turn),
-		"tail": Vector2(way.lead + way.turn, way.straight), "bend": Vector2(way.straight, way.total)}
+		"tail": Vector2(way.lead + way.turn, way.straight), "bend": Vector2(way.straight, way.total - way.return_m),
+		"return": Vector2(way.total - way.return_m, way.total)}
 	out["bore_mesh"] = []
 	for part: String in cuts:
 		var cut: Vector2 = cuts[part]
@@ -695,6 +850,13 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 		var wall := SweptRock.new()
 		var last := PackedVector3Array()
 		var last_s := 0.0
+		if part == "lead" and way.return_m > 0.0:
+			# The open mouth of a return tube is a trough in the park's stone, not iron.
+			var flare := SweptRock.new()
+			cut.x = way.throat()
+			_open_flare(way, flare, cut.x)
+			wall.add(flare)
+			out["flare_mesh"] = flare.arrays()
 		for s in Course.stations(cut.x, cut.y):
 			var ring := way.ring(s)
 			if not last.is_empty():
@@ -708,6 +870,8 @@ static func _shape(way: Course, beds: PackedVector2Array, roof: float, foot: flo
 	var collars := SweptRock.new()
 	for end in [[-way.mouth_m, 1.0], [way.total, -1.0]]:
 		var s: float = end[0]
+		if s < 0.0 and way.return_m > 0.0:
+			continue
 		var outer := way.ring(s, RIM_M)
 		var collar := SweptRock.new()
 		collar.join(outer, way.ring(s), Vector2(0.0, RIM_M), end[1] < 0.0)
@@ -858,14 +1022,37 @@ static func _face(way: Course, s: float, row: PackedVector3Array, rock: SweptRoc
 	rock.join(outer, inner, Vector2(0.0, RIM_M), flip, false)
 
 
+# Keep the same vertices as the complete oval where the trough runs
+# into the closed bore. The dry shoulders meet the ends of this arc.
+static func _open_flare(way: Course, wall: SweptRock, throat: float) -> void:
+	var last := PackedVector3Array()
+	var last_s := 0.0
+	for s in Course.stations(-way.mouth_m, throat):
+		var ring := way.ring(s)
+		var row := ring.slice(SIDES - TROUGH_SIDE)
+		row.append_array(ring.slice(0, TROUGH_SIDE + 1))
+		if not last.is_empty():
+			wall.join(last, row, Vector2(last_s, s), true, false)
+		last = row
+		last_s = s
+
+
 # Rises from the ground to the rim's own curve, so the oval's low sides are never a step.
 static func _lay_apron(way: Course, bed: Array[PackedVector3Array], rock: SweptRock) -> void:
 	var last := PackedVector3Array()
+	var seam := way.bank_end()
 	for j in bed.size():
 		var row := bed[j].duplicate()
-		for i in row.size():
-			row[i].y = way.apron(absf((row[i] - way.start).dot(way.first.x)), row[i].y, float(j) / (bed.size() - 1))
-		if not last.is_empty():
+		if way.return_m <= 0.0:
+			for i in row.size():
+				row[i].y = way.apron(absf((row[i] - way.start).dot(way.first.x)), row[i].y, float(j) / (bed.size() - 1))
+		var s := (row[0] - way.start).dot(way.first.z)
+		if way.return_m > 0.0 and s > -way.mouth_m + 0.01 and s <= seam + 0.01:
+			var side := APRON_SPAN / 2 - TROUGH_SIDE + 1
+			var along := Vector2(j - 1, j) * STEP_M
+			rock.join(last.slice(0, side), row.slice(0, side), along, true, false)
+			rock.join(last.slice(-side), row.slice(-side), along, true, false)
+		elif not last.is_empty():
 			rock.join(last, row, Vector2(j - 1, j) * STEP_M, true, false)
 		last = row
 

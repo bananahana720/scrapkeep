@@ -5,6 +5,7 @@ extends SceneTree
 #  - a key held against the bend takes that sideways force away in the same step, and the push along the channel stays;
 #  - once the key is let go the swing comes back evenly within TAKES_BACK_S, at 60, 90 and 120 steps a second;
 #  - a `wet_only` channel pushes where its water is drawn and nowhere on the dry plate beside it;
+#  - a `sheet` pushes across the whole plate and up its wall, and leaves the dry rim alone.
 #  - the box round a channel never changes where a ball is in it: every channel of every park, asked with its box and
 #    without, on a grid finer than the ball and at the places a ball at 80 m/s passes.
 # Planted: water that does not look at the driver's hand fights it; a channel without `wet_only` pushes on dry plate; a
@@ -73,6 +74,7 @@ func _run() -> void:
 	_rider.free()
 	await _dry_plate(path)
 	_boxes()
+	await _whole_plate()
 	quit(_t.verdict())
 
 
@@ -134,6 +136,27 @@ func _dry_plate(path: Array[PipeSweep.Frame]) -> void:
 		_rider.free()
 
 
+## Far from where running water settles, and at the wall's lip.
+func _whole_plate() -> void:
+	var low := -_spot.half + 1.5
+	for sheet: bool in [true, false]:
+		var row := ROW.duplicate()
+		row.merge({"wet_only": true, "sheet": sheet, "walls": "right"})
+		_spot = PipeSweep.frames(row)[SPOT]
+		var water := _channel(PipeWorks.new(), row)
+		_ride(low)
+		await _step()
+		if sheet:
+			_t.check("a sheet pushes on the plate's low side too", _rider.felt.length() > 20.0, "%.1f m/s2" % _rider.felt.length())
+			_ride(_spot.half - 0.05)
+			await _step()
+			_t.eq("its dry rim leaves a ball alone", _rider.felt, Vector3.ZERO)
+		else:
+			_t.eq("planted: without a sheet the low side is dry", _rider.felt, Vector3.ZERO)
+		water.free()
+		_rider.free()
+
+
 func _channel(water: PipeWorks, row: Dictionary) -> PipeWorks:
 	_rider = Rider.new()
 	root.add_child(water)
@@ -145,7 +168,7 @@ func _channel(water: PipeWorks, row: Dictionary) -> PipeWorks:
 ## At the spot, `aside` metres right of the middle, travelling off the channel's heading toward the outside of the bend.
 func _ride(aside: float) -> void:
 	var out := -_spot.right if _spot.right.x < 0.0 else _spot.right
-	_rider.position = _spot.at + _spot.right * aside + _spot.up * 1.0
+	_rider.position = _spot.at + _spot.right * aside + _spot.up * (1.0 + PipeSweep.rise(_spot, aside))
 	_rider.state.velocity = (_spot.forward + out * 0.3).normalized() * 30.0
 	_rider.drive_basis = Basis.looking_at(_spot.forward)
 

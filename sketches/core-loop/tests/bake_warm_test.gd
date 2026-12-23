@@ -306,7 +306,7 @@ func _check_stage_extras(warmer: BakeWarm) -> void:
 		and tags.has("wave_mats") and tags.has("wave_fx")
 		and tags.any(func(tag): return tag.begins_with("w50_prop:")))
 	t.check("the dam prepares shared combat views and the reactor without Brindle or swarm",
-		tags.has("combat_group:enemy_status") and tags.has("combat_group:fx_horde")
+		tags.has("combat_group:enemy_status") and tags.has("combat_group:fx_horde") and tags.has("combat_group:fx_steam")
 		and tags.has("combat_group:misc_reactor_sheet") and not tags.has("combat_group:brindle_status")
 		and not tags.has("combat_group:misc_swarm_pool") and warmer.is_processing() and not warmer.is_warmed())
 	warmer.queue_stage_extras(1, "reactor", "brindle")

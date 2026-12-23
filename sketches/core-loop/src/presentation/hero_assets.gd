@@ -3220,6 +3220,7 @@ func _dress_warden_body(warden) -> void:
 	warden.tree_exiting.connect(_forget_warden.bind(id), CONNECT_ONE_SHOT)
 	_play_body(rec, ["idle"])
 	_update_warden(rec)
+	warden.wear_solid(rec.skeleton)
 	if warden.fight() == "posture" and warden.fleet != null:
 		var bus = warden.fleet.events()
 		if not bus.posture_changed.is_connected(_warden_posture_changed):

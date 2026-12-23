@@ -254,7 +254,10 @@ void fragment() {
 			// away the sky. So a ring stays thin and whole, and is gone where the water is flat again.
 			float age = clamp(v_life, 0.0, 1.0);
 			float wide = max(mix(0.075, 0.035, age), fwidth(r) * 1.2);
-			float off = (r - 0.80 - 0.02 * sin(atan(p.y, p.x) * 2.0 + v_seed * 6.283185)) / wide;
+			// No two drops are the same size, and none is quite round.
+			float turn = atan(p.y, p.x);
+			float ring = 0.58 + 0.16 * fract(v_seed * 7.31) + 0.040 * sin(turn * 2.0 + v_seed * 6.283185) + 0.022 * sin(turn * 3.0 - v_seed * 17.0);
+			float off = (r - ring) / wide;
 			float lean = sin(off * 2.4) * exp(-off * off * 0.55);
 			vec2 out_way = normalize(v_world.xz - centre.xz + vec2(1e-5));
 			vec2 eye_way = normalize(CAMERA_POSITION_WORLD.xz - centre.xz + vec2(1e-5));
@@ -352,7 +355,7 @@ static func style_of(id: String) -> int:
 		return 0
 	if id in ["spill_falls_mist", "lm_dam_foot_mist"]:
 		return 7
-	if id in ["weather_dust_streaks", "lm_sinkhole_vortex"]:
+	if id == "weather_dust_streaks":
 		return 6
 	if id in ["dig_rockfall_dust", "dig_vent_steam", "dig_drill_grit"]:
 		return 5

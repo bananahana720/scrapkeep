@@ -1,5 +1,6 @@
 extends SceneTree
 
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -14,6 +15,8 @@ var _t := T.new("enemy_chaser_windup_test")
 
 
 func _initialize() -> void:
+	# The pack rat and the owl still stand behind the "machines off" switch. This is their test.
+	MachineBody.enabled = false
 	_run.call_deferred()
 
 

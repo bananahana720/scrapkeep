@@ -1590,7 +1590,7 @@ func start_ending_prelude() -> void:
 	if is_instance_valid(ending_sequence):
 		return
 	var script := _ending_sequence_script()
-	if script == null:
+	if script == null or Worlds.ends_untold(game.ctx.stages.world_of(game.run.stage)):
 		game.flow.start_lap()
 		return
 	# A win still being told holds the victory banner back, and these screens stay hidden with it.
@@ -2483,7 +2483,7 @@ func _present(card: Control) -> void:
 	if is_instance_valid(_presenting) and _presenting != card:
 		_presenting.retire_preview()
 	_presenting = card
-	card.prepare_preview(_preview_script)
+	card.prepare_preview(_preview_script, game.get("first_draws"))
 
 
 func _prepare_chosen() -> void:

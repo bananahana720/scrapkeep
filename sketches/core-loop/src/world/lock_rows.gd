@@ -13,7 +13,8 @@ const STORM := {"needs": ["hold_the_relay", "hauler_bounty"], "memo": "Relay + h
 
 const ROWS := {
 	"park_dam": {
-		"jobs": [CAMP, {}],
+		# One job on purpose: the Dam's first minutes belong to the ride.
+		"jobs": [CAMP, {}], "single_job": true,
 		"conduits": 5,
 		"lock": {"id": "apron_crew", "within_m": 200.0, "sentry": {"kind": "lobber", "within_m": 330.0, "ahead_m": 60.0, "side_m": 20.0}, "radius_m": 26.0, "wave_gap_s": 3.5,
 			"waves": [["chaser", "chaser", "lobber"], ["lobber", "lobber", "chaser"], ["chaser", "chaser", "chaser", "lobber"], ["lobber", "lobber", "chaser", "chaser"], ["chaser", "chaser", "lobber", "lobber", "ramp_flipper"]],
@@ -27,7 +28,7 @@ const ROWS := {
 	},
 	"park_pit": {
 		"jobs": [RELAY, AMBUSH, {}], "breach_bit": 4,
-		"lock": {"id": "bench_crew", "within_m": 190.0, "sentry": {"kind": "burrower", "within_m": 310.0, "ahead_m": 55.0, "side_m": 18.0}, "radius_m": 26.0, "wave_gap_s": 3.5,
+		"lock": {"id": "bench_crew", "walks_off": true, "within_m": 190.0, "sentry": {"kind": "burrower", "within_m": 310.0, "ahead_m": 55.0, "side_m": 18.0}, "radius_m": 26.0, "wave_gap_s": 3.5,
 			"waves": [["burrower", "burrower", "lamp_swarm"], ["pit_jaw", "burrower", "lamp_swarm"], ["burrower", "lamp_swarm", "lamp_swarm"], ["prop_crew", "burrower", "burrower"], ["burrower", "burrower", "lamp_swarm", "prop_crew"]],
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "pit_jaw"}},
 	},
@@ -57,7 +58,10 @@ static func row(map_id: String) -> Dictionary:
 
 
 static func job(map_id: String, run_seed: int) -> Dictionary:
-	var park := row(map_id)
+	return job_in(row(map_id), run_seed)
+
+
+static func job_in(park: Dictionary, run_seed: int) -> Dictionary:
 	if park.is_empty():
 		return {}
 	# Adjacent parks lead with different work on each beat. Separate bits

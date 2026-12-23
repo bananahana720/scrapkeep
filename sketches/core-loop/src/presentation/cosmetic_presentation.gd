@@ -5,6 +5,7 @@ const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PilotSignature := preload("res://src/presentation/pilot_signature.gd")
 const TurnRig := preload("res://src/presentation/turn_rig.gd")
+const CarriedThing := preload("res://src/presentation/carried_thing.gd")
 const TRAIL_LIMIT := 24
 const TRAIL_DISTANCE := 1.8
 const TRAIL_INTERVAL := 0.03
@@ -95,6 +96,7 @@ func _process(delta: float) -> void:
 		_fitted_pilot = rec.pilot
 		PilotSignature.fit(rec, ctx)
 		TurnRig.fit(rec, ctx)
+		CarriedThing.fit(rec, ctx)
 	var decal_row := effective(pilot, "decal")
 	if not decal_row.is_empty() or not _decal.is_empty():
 		_apply_decal(rec, decal_row)

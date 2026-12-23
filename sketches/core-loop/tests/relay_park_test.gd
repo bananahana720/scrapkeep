@@ -5,13 +5,13 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Activities := preload("res://src/world/activities.gd")
 
-# SR10 in the parks: Hold the Relay stands in the Spillway dam (stage 1) and the Highdraft
-# islands (stage 5) as an opt-in activity with a stake post at its mast.
+# SR10 in the parks: Hold the Relay stands in the Pit (stage 3) and the Highdraft islands
+# (stage 5) as an opt-in activity with a stake post at its mast.
 # (a) each park builds one relay site with a registered stake post, and the word shows the
 #     stake before commit;
 # (b) the post stands outside the ring: a ball at the post is E's target and starts nothing;
 #     holds walk the stake up and the prompt names what the next hold does;
-# (c) on the dam at k = 3, killing what arrives: rolling into the ring starts the event, the
+# (c) on the Pit at k = 3, killing what arrives: rolling into the ring starts the event, the
 #     charge completes, the relay buys exactly waves x (1 + k) packs, sends 1 + k minibosses,
 #     never stands more than its attacker budget and keeps every two arrivals pack_gap_s apart;
 # (d) both wins leave one pickup on the solid riding surface. Rolling across it adds 1 + k parts;
@@ -67,7 +67,9 @@ func _site():
 func _run() -> void:
 	await _boot()
 	await _frames(4)
-	await _dam()
+	_game.flow.enter_stage(3, Vector3.ZERO, false)
+	await _frames(4)
+	await _pit()
 	_game.flow.enter_stage(5, Vector3.ZERO, false)
 	await _frames(4)
 	await _islands()
@@ -80,10 +82,10 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _dam() -> void:
+func _pit() -> void:
 	var s = _site()
 	var interact = _game.ctx.root.get_node("Interact")
-	_t.check("the dam builds a relay site", s != null and s.relay != null, "no site")
+	_t.check("the Pit builds a relay site", s != null and s.relay != null, "no site")
 	if s == null:
 		return
 	_t.check("its stake post is registered with interact", s.stake_post in interact.devices, "")
@@ -135,7 +137,7 @@ func _dam() -> void:
 	var budget: int = _game.world.activities.relay_budget(s)
 	_t.check("never past the attacker budget, arrivals pack_gap_s apart", peak <= budget and gap_ok,
 		"peak %d budget %d arrivals %s" % [peak, budget, arrivals])
-	await _collect(s, "dam relay", 1 + s.relay.stakes)
+	await _collect(s, "Pit relay", 1 + s.relay.stakes)
 	for enemy in s.minibosses:
 		if is_instance_valid(enemy):
 			enemy.queue_free()
@@ -147,6 +149,9 @@ func _islands() -> void:
 		and s.stake_post != null, str(s.rule["pack"]) if s != null else "no site")
 	if s == null:
 		return
+	# The islands count their own starts and endings, whatever ran before them.
+	var starts_at_entry := _started
+	var ends_at_entry := _ended.size()
 	s.relay.set_stakes(Cards.RELAY_STAKE_MAX)
 	var at: Vector3 = _game.ctx.terrain.drop_point(s.global_position.x, s.global_position.z, 1.05)
 	var peak := 0
@@ -173,7 +178,8 @@ func _islands() -> void:
 	s.relay.held = float(s.relay.rule["T"]) - 0.001
 	_game.ctx.terrain.surface_moved()
 	await _frames(4)
-	_t.check("the islands charge wins once while the deck settles", s.done and _ended == ["won", "lost", "won"], str(_ended))
+	_t.check("the islands charge wins once while the deck settles", s.done and _ended.slice(ends_at_entry) == ["lost", "won"] and _started > starts_at_entry,
+		"ended %s started %d" % [_ended.slice(ends_at_entry), _started - starts_at_entry])
 	await _collect(s, "islands relay", 1 + s.relay.stakes)
 	for enemy in s.pack + s.minibosses:
 		if is_instance_valid(enemy):

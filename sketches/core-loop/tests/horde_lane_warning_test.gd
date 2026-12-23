@@ -1,5 +1,6 @@
 extends SceneTree
 
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const T := preload("res://tests/support/t.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -260,8 +261,11 @@ func _ledge_read() -> void:
 
 
 func _chaser_read() -> void:
+	# The pack rat and the owl still stand behind the "machines off" switch. This is their test.
+	MachineBody.enabled = false
 	var unit := Chaser.new()
 	unit.setup(null, null, null, Callable(), 1.0)
+	MachineBody.enabled = true
 	_stage.add_child(unit)
 	unit.rotation.y = PI
 	var body := unit.visual_root().get_node("ChaserBody/ChaserBody") as MeshInstance3D

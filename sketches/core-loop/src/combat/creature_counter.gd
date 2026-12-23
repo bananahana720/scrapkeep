@@ -16,6 +16,8 @@ var _fittings: CreatureRig
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	super(target_ref, terrain_ref, root_ref, live_ref, threat, spec_ref)
+	if machine != null:
+		return
 	if _fittings == null:
 		for catalog in FITTINGS:
 			if catalog.has(kind):

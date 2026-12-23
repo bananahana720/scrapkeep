@@ -143,9 +143,10 @@ func _spots(game) -> Array:
 
 
 # A piece the ball has drawn flies after it until it is taken, so the field is compared once nothing flies any more.
+# The ball is set back to the start from up to 450 m away, and a piece drawn at the last moment needs 20 s for that.
 func _at_rest(game) -> bool:
 	var was := []
-	for i in 60:
+	for i in 120:
 		await _c.ticks(30)
 		var now := _spots(game)
 		if now == was:

@@ -25,9 +25,9 @@ func setup(piece: PackedScene, at: Vector3) -> void:
 	var model := piece.instantiate() as Node3D
 	add_child(model)
 	EnemyCampBodies.apply_surfaces(model, 3, piece == CRADLE)
+	model.tree_exiting.connect(_retire.bind(model), CONNECT_ONE_SHOT)
 	if piece == NEEDLE and not AppShell.headless():
 		ClearViewProps.mark(model)
-		model.tree_exiting.connect(_retire.bind(model), CONNECT_ONE_SHOT)
 	_lamp = model.find_child("Lamp", true, false)
 	_pivot = model.find_child("Arm" if piece == CRADLE else "Bend", true, false)
 	if piece == CRADLE:
@@ -95,7 +95,7 @@ func fall(delta: float) -> bool:
 
 
 func _retire(model: Node3D) -> void:
-	# Release per-surface paints while the shaft mesh is still live.
+	# Release per-surface paints while their mesh is still live.
 	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for i in part.get_surface_override_material_count():
 			part.set_surface_override_material(i, null)
