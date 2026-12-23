@@ -90,6 +90,19 @@ func _held_draws(entry: Dictionary, classes: Dictionary, measured: int) -> int:
 	return maxi(measured, int(entry.get("exception", {}).get("draws", 0)))
 
 
+# The longest side a picture may have: the common cap, or its row's own exception when the row also says why.
+func _side_cap(entry: Dictionary, max_side: int) -> int:
+	if String(entry.get("exception_why", "")).strip_edges() == "":
+		return max_side
+	return int(entry.get("exception", {}).get("max_side", max_side))
+
+
+func _self_check_sides() -> void:
+	_check(_side_cap({"id": "planted"}, 2048) == 2048, "side self-check: a picture without an exception is held to the common cap")
+	_check(_side_cap({"id": "planted", "exception": {"max_side": 4096}}, 2048) == 2048, "side self-check: an exception that does not say why counts for nothing")
+	_check(_side_cap({"id": "planted", "exception": {"max_side": 3440}, "exception_why": "fills a screen"}, 2048) == 3440, "side self-check: a decided exception holds at its own number")
+
+
 func _self_check_ceiling() -> void:
 	_check(_over_ceiling("planted_unnamed_shell", "shell", 17), "ceiling self-check: an unnamed shell at 17 draws is over")
 	_check(not _over_ceiling("shell_tarn", "shell", 17), "ceiling self-check: named shell_tarn at 17 draws is not over")
@@ -174,6 +187,7 @@ func _run() -> void:
 		return
 	var classes: Dictionary = budgets["classes"]
 	_self_check_ceiling()
+	_self_check_sides()
 	var entries := {}
 	for e in registry["assets"]:
 		_check(not entries.has(e["path"]), "%s is listed once" % e["path"])
@@ -207,8 +221,9 @@ func _run() -> void:
 			var img := Image.load_from_file(ProjectSettings.globalize_path(path))
 			var grid := _layers(path)
 			var side := maxi(img.get_width() / grid.x, img.get_height() / grid.y) if img != null else -1
-			print("%-48s %-12s %-5s longest side %d, cap %d" % [path.trim_prefix(ROOT + "/"), "texture", str(e["ships"]), side, max_side])
-			_check(side > 0 and side <= max_side, "%s longest side %d within %d" % [path, side, max_side])
+			var held := _side_cap(e, max_side)
+			print("%-48s %-12s %-5s longest side %d, cap %d" % [path.trim_prefix(ROOT + "/"), "texture", str(e["ships"]), side, held])
+			_check(side > 0 and side <= held, "%s longest side %d within %d" % [path, side, held])
 			continue
 		if not classes.has(e["class"]):
 			continue

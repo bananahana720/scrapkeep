@@ -1,0 +1,189 @@
+{
+  "bake_sha256": "7fdeb1387126682682e117a99feb187b1b9745218a1bce0cff68531ad63257a4",
+  "beacon_ok": false,
+  "breaches": [
+    {
+      "action": "fix",
+      "detail": "0 online pockets, want 1",
+      "pocket": "park",
+      "rule": "count"
+    },
+    {
+      "action": "fix",
+      "detail": "0 hidden pockets, want 1",
+      "pocket": "park",
+      "rule": "count"
+    },
+    {
+      "action": "fix",
+      "detail": "0 reward pockets, want 1 to 2",
+      "pocket": "park",
+      "rule": "count"
+    },
+    {
+      "action": "fix",
+      "detail": "0 risk pockets, want 1 to 2",
+      "pocket": "park",
+      "rule": "count"
+    }
+  ],
+  "bytes": 1717618,
+  "edges": 299574,
+  "files": {
+    "deposits.bin": "9b9f6c687deda3404e0743b025544ffdffa408ec0a1f73a01b4382c21c28acea"
+  },
+  "first_failed": "beacon_ok",
+  "flags": {
+    "deck": 0,
+    "door_ok": 40041,
+    "line": 204,
+    "open": 40401,
+    "sight_ok": 8442,
+    "under": 0
+  },
+  "full_visit_m": -1,
+  "full_visit_ratio": "unreachable",
+  "graph_sha256": "fde5985da54fc8911113c2986f5cc13eb5e55f39e05ef8c417f1167ee77ae626",
+  "line_errors": [],
+  "line_path_nodes": 139,
+  "longest_est_m": 3137,
+  "map": "park_track",
+  "nodes": 40401,
+  "park_sha256": "2351ff1bb4bec8036ae5f3f73d073fa5b3f1a24de60309b325a6a07e3abf3125",
+  "pockets": [],
+  "reward_ratio": "unreachable",
+  "ride_edges": 0,
+  "routes": {
+    "main": [],
+    "side_bell": [],
+    "side_cast": []
+  },
+  "schema": "scrapkeep-park-graph/1",
+  "spawn": {
+    "d_landmark": -1,
+    "farther_share": "0.000",
+    "ok": false,
+    "run": false
+  },
+  "spawn_beacon_m": 1136,
+  "spawn_beacon_share": "0.362",
+  "stage_checked": [
+    "beacon_ok"
+  ],
+  "targets": [
+    {
+      "name": "full_visit_ratio",
+      "ok": false,
+      "target": "at most 3.0",
+      "value": -1.0
+    }
+  ],
+  "tool_sha256": "dafb5ecb1785fe25f40e98cdc3fe50db767e227d9533d16114603088bdebcabb",
+  "zones": {
+    "anchors": [
+      {
+        "cost": 1197.7,
+        "d_landmark": 300.4,
+        "name": "mouth_wind",
+        "on_route": false,
+        "rank": 1,
+        "viable": true
+      },
+      {
+        "cost": 1104.1,
+        "d_landmark": 0.0,
+        "name": "top_yard",
+        "on_route": true,
+        "rank": 0,
+        "viable": true
+      },
+      {
+        "cost": 958.2,
+        "d_landmark": 269.4,
+        "name": "runner_corner",
+        "on_route": false,
+        "rank": 2,
+        "viable": true
+      },
+      {
+        "cost": 740.3,
+        "d_landmark": 633.3,
+        "name": "mouth_water",
+        "on_route": false,
+        "rank": 3,
+        "viable": true
+      },
+      {
+        "cost": 730.8,
+        "d_landmark": 341.3,
+        "name": "star_hill",
+        "on_route": true,
+        "rank": 0,
+        "viable": true
+      },
+      {
+        "cost": 713.3,
+        "d_landmark": 454.8,
+        "name": "bell_stair",
+        "on_route": false,
+        "rank": 4,
+        "viable": true
+      },
+      {
+        "cost": 662.5,
+        "d_landmark": 708.0,
+        "name": "mouth_hoist",
+        "on_route": false,
+        "rank": 5,
+        "viable": true
+      },
+      {
+        "cost": 657.0,
+        "d_landmark": 439.3,
+        "name": "casting_floor",
+        "on_route": false,
+        "rank": 6,
+        "viable": true
+      },
+      {
+        "cost": 528.9,
+        "d_landmark": 590.9,
+        "name": "hill_road",
+        "on_route": true,
+        "rank": 0,
+        "viable": true
+      },
+      {
+        "cost": 405.4,
+        "d_landmark": 684.4,
+        "name": "seesaw_yard",
+        "on_route": false,
+        "rank": 7,
+        "viable": true
+      },
+      {
+        "cost": 299.7,
+        "d_landmark": 780.3,
+        "name": "crossing",
+        "on_route": true,
+        "rank": 0,
+        "viable": true
+      },
+      {
+        "cost": 59.4,
+        "d_landmark": 1023.4,
+        "name": "fall",
+        "on_route": true,
+        "rank": 0,
+        "viable": true
+      }
+    ],
+    "count": 15,
+    "crossings": {
+      "drop": 0,
+      "ride": 0,
+      "walk": 15
+    },
+    "hidden": []
+  }
+}

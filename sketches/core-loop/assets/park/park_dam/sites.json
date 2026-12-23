@@ -3,5 +3,5 @@
   {"id": "dam_mb_early", "at": [28, -292], "radius_m": 42, "near": "headrace_step_1", "third": "early", "miniboss": "miniboss"},
   {"id": "dam_mb_mid", "at": [0, 180], "radius_m": 34, "near": "the_eye", "third": "mid", "miniboss": "miniboss"}],
  "risk_rows": [
-  {"id": "dam_roof_ramp", "route": "roof_ramp_line", "hazards": ["powerhouse_boiler"], "reward": "powerhouse_roof_ramp",
+  {"id": "dam_roof_ramp", "route": "roof_ramp_line", "hazards": ["powerhouse_trappers"], "reward": "powerhouse_roof_ramp",
    "payload": {"kind": "cursed_altar", "tier": 2, "cores": 1, "at": [32, 475], "tool_scale": 2.8}}]}

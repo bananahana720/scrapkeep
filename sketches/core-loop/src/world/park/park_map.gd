@@ -234,9 +234,10 @@ func _fill() -> void:
 	scatter = scatter.duplicate(true)
 	var keep_out := []
 	for row in park["park_rows"]:
-		if open_to_scatter(row, play_rect) != "":
-			continue
-		keep_out.append(_footprint(row))
+		if row.has("stones_off_m"):
+			keep_out.append(_footprint(row, float(row["stones_off_m"])))
+		elif open_to_scatter(row, play_rect) == "":
+			keep_out.append(_footprint(row))
 	keep_out.append(_footprint(mark))
 	scatter["keep_out"] = keep_out
 
@@ -490,8 +491,8 @@ static func footprint_contains(row: Dictionary, world_xz: Vector2, margin := 0.0
 	return true
 
 
-static func _footprint(row: Dictionary) -> Dictionary:
-	return {"id": row["id"], "at": _v2(row["at"]), "size": Vector2(float(row["size"][0]), float(row["size"][2])),
+static func _footprint(row: Dictionary, margin := 0.0) -> Dictionary:
+	return {"id": row["id"], "at": _v2(row["at"]), "size": Vector2(float(row["size"][0]), float(row["size"][2])) + Vector2.ONE * 2.0 * margin,
 		"yaw": deg_to_rad(float(row["yaw_deg"]))}
 
 
