@@ -503,6 +503,12 @@ func anchor_velocity() -> Vector3:
 	return mount_velocity
 
 
+# The hook means this Warden before the small machines around it. One whose fight says when it lies open is no target
+# for the hook until then.
+func draws_hook() -> bool:
+	return mount_driver == null or not mount_driver.has_method("laid_open") or mount_driver.laid_open()
+
+
 var _hook_staggered := false
 var _hook_chunks := -1
 
