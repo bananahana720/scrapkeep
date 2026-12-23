@@ -76,12 +76,16 @@ func late_seeds() -> Array:
 	return range(SEEDS / 2)
 
 
-func _run() -> void:
+func _read_rows() -> void:
 	_rows_say = Roster.ROWS.keys().filter(func(kind): return Roster.row(kind).get("volley", false))
 	for plant in [["--plant-no-volley", false], ["--plant-all-volley", true]]:
 		if T.plant_active(plant[0]):
 			for kind in Roster.ROWS:
 				Roster.ROWS[kind].volley = plant[1]
+
+
+func _run() -> void:
+	_read_rows()
 	_structure()
 	_curve()
 	if not await _boot():
