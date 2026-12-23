@@ -183,7 +183,7 @@ const JUICE := {
 	"timbers_gone": {"fx": {"crack_debris": 28, "slam_dust": 14}},
 	"wall_crumbled": {"fx": {"crack_debris": 28, "slam_dust": 14}},
 	"tank_burst": {"fx": {"crack_debris": 16, "slam_dust": 12}},
-	"trestle_wrecked": {"fx": {"crack_debris": 28, "slam_dust": 14}},
+	"trestle_wrecked": {"fx": {"timber_dust": 8}},
 	"trestle_cracked": {"fx": {"crack_debris": 14, "slam_dust": 18}},
 	"prop_kicked": {"fly": {"sound": "land_thud", "metal": "clank", "pitch": [1.5, 1.15], "db": -9.0, "dust": 8},
 		"shove": {"sound": "land_thud", "metal": "clank", "pitch": [0.95, 0.75], "db": -7.0, "dust": 10},
