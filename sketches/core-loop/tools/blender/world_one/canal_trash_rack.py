@@ -105,14 +105,18 @@ def rivets(b, path_fn, ys, key):
 
 
 def foot_plate(b):
-    """A bolted steel foot plate with a low rust collar seating the bar onto the concrete floor."""
-    c.slab(b, "sluice_iron", (-0.42, 0.0, -0.32), (0.42, 0.09, 0.36), mix(c.IRON, c.RUST, 0.35),
-           chamfer=0.015, edge=c.IRON_EDGE)
-    c.slab(b, "sluice_iron", (-0.36, 0.08, -0.22), (0.36, 0.16, 0.24), mix(c.IRON, c.RUST, 0.72),
-           chamfer=0.02, edge=c.RUST)
-    for x in (-0.33, 0.33):
-        for z in (-0.23, 0.27):
-            b.bolt("sluice_iron", (x, 0.09, z), (0, 1, 0), 0.048, c.IRON_EDGE, h=0.038)
+    """A bolted steel foot plate with a low rust collar seated at the real canal slab (~0.24 m above bar pivot).
+    headrace_bar_1..6 are sunk ~0.20 m into ground.bin plus the ~0.04 m canal drape, so the buried anchor runs 0.0..0.25 m
+    while the bolted plate (0.22..0.34 m) and rust collar (0.33..0.44 m) sit cleanly visible on the concrete slab."""
+    c.slab(b, "sluice_iron", (-0.36, 0.0, -0.24), (0.36, 0.24, 0.28), mix(c.IRON, c.RUST, 0.65),
+           chamfer=0.015, edge=c.RUST)
+    c.slab(b, "sluice_iron", (-0.46, 0.22, -0.36), (0.46, 0.34, 0.40), mix(c.IRON, c.RUST, 0.35),
+           chamfer=0.018, edge=c.IRON_EDGE)
+    c.slab(b, "sluice_iron", (-0.38, 0.33, -0.25), (0.38, 0.44, 0.28), mix(c.IRON, c.RUST, 0.72),
+           chamfer=0.022, edge=c.RUST)
+    for x in (-0.36, 0.36):
+        for z in (-0.26, 0.30):
+            b.bolt("sluice_iron", (x, 0.34, z), (0, 1, 0), 0.052, c.IRON_EDGE, h=0.045)
 
 
 def standing():
