@@ -1743,7 +1743,8 @@ func _spawn_camp_dust(ground_y: float, half: Vector3, dust_kind: String, at: Vec
 	var fwd := flat_dir.normalized() if flat_dir.length_squared() > 0.0001 else Vector3.FORWARD
 	var right := fwd.cross(Vector3.UP).normalized()
 	var tint := DUST_TINTS.get(dust_kind, DUST_TINTS["iron"]) as Color
-	var alpha_scale := 0.52 if calm else 0.78
+	# Ten of these lie over one another: any stronger and the machine behind a burst is lost.
+	var alpha_scale := 0.24 if calm else 0.36
 	for pick: Shard in _dust_clouds:
 		if pick.live:
 			continue
