@@ -7,6 +7,7 @@ extends SkeletonModifier3D
 const Liveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const Motion := preload("res://src/presentation/pilot_motion.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Wind := preload("res://src/presentation/craft_wind.gd")
 
 const NODE_NAME := "CraftMood"
 const HURT := "wince_squint"
@@ -39,6 +40,7 @@ var _shown := {}
 var _lamp: ShaderMaterial
 var _level := -1.0
 var _fast := 0.0
+var _wind := 0.0
 var _turn := 0.0
 var _look := 0.0
 var _rest_s := 0.0
@@ -89,6 +91,7 @@ func step(delta: float, speed: float, turn_rate: float, danger := Vector2.ZERO) 
 	var calm := MotionPrefs.reduced_motion
 	_clock = fmod(_clock + delta, 1000.0)
 	_fast = lerpf(_fast, smoothstep(SLOW, FAST, speed), 1.0 - exp(-5.0 * delta))
+	_wind = lerpf(_wind, Wind.strength(speed), 1.0 - exp(-Wind.RATE * delta))
 	_turn = lerpf(_turn, clampf(turn_rate * 0.5, -1.0, 1.0), 1.0 - exp(-6.0 * delta))
 	_rest_s = _rest_s + delta if speed < 1.0 else 0.0
 	var live := _live()
@@ -101,12 +104,12 @@ func step(delta: float, speed: float, turn_rate: float, danger := Vector2.ZERO) 
 		var t := _rest_s - TILT_AFTER
 		beat = Motion.beat(fmod(t, TILT_EVERY), 0.0, 0.35, 1.7, 2.3)
 		side = int(t / TILT_EVERY) % 2
-	var flutter := 0.0 if calm else _fast
+	var flutter := 0.0 if calm else _wind
 	_show("ears_flat", _fast * (1.0 - hurt))
 	_show("ear_tilt_l", beat if side == 0 else 0.0)
 	_show("ear_tilt_r", beat if side == 1 else 0.0)
-	_show("tails_fly", _fast * 0.86 + flutter * 0.14 * sin(_clock * 13.0))
-	_show("tails_swing", 0.0 if calm else clampf(_turn * (0.45 + 0.55 * _fast) + 0.22 * _fast * sin(_clock * 8.3), -1.0, 1.0))
+	_show("tails_fly", _wind * 0.86 + flutter * 0.14 * sin(_clock * 13.0))
+	_show("tails_swing", 0.0 if calm else clampf(_turn * (0.45 + 0.55 * _fast) + 0.22 * _wind * sin(_clock * 8.3), -1.0, 1.0))
 	var want := lerpf(_turn * TURN_LOOK, danger.x, danger.y)
 	_look = lerpf(_look, 0.0 if calm else clampf(want, -LOOK_MAX, LOOK_MAX), 1.0 - exp(-6.0 * delta))
 	var level := (lerpf(LAMP_REST, LAMP_FAST, _fast) + 0.5 * _face(GLAD)) * (1.0 - 0.9 * hurt)

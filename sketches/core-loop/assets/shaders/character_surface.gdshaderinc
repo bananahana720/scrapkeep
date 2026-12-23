@@ -81,6 +81,7 @@ ChrHair chr_hair(vec4 flow, float h, vec3 n, vec3 t, vec3 b, vec3 drift) {
 	vec3 along = t * comb.x + b * comb.y;
 	float rise = sqrt(1.0 - lean * lean);
 	float len = flow.b * CHR_FUR_MAX;
+	drift -= n * min(dot(drift, n), 0.0);  // wind lays hair along the skin, never into it
 	ChrHair hair;
 	hair.offset = (n * h * mix(0.55, rise, h) + along * h * h * 0.9 + drift * h * h) * len;
 	hair.strand = normalize(n * mix(0.9, rise * 0.6, h) + along * (0.25 + h) + drift * h);
