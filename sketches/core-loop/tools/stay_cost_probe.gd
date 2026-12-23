@@ -19,6 +19,9 @@ const STAY_S := 20.0
 const LEAD_S := 6.0
 const NEAR_M := 40.0
 const RING_M := 14.0
+const CIRCLE_MPS := 12.0
+# The Crown sends nobody in the first 10 s of a stage (world/crown_crews.gd).
+const OPENING_S := 10.5
 
 var g
 var stage := 6
@@ -26,6 +29,9 @@ var seeds := 4
 var part := "held"
 var lost := {}
 var hits := 0
+# How long the ball circled, and how long it was beside the place: a figure from a ball that rolled away says nothing.
+var circled := 0
+var beside := 0
 
 
 func _initialize() -> void:
@@ -94,13 +100,16 @@ func _steer(wish: Vector3) -> void:
 	g.player.source.hold["move"] = Vector2(wish.dot(flat.cross(Vector3.UP)), wish.dot(flat)).limit_length(1.0)
 
 
-# Hold a circle round the place: along it, and back to it when the ball drifts.
+# Hold a circle round the place at a steady speed, on a slope too: push towards the speed the ball should have here.
 func _circle() -> void:
 	var ball: Vector3 = g.player.shown_position()
 	var out: Vector3 = ball - _place().hit_at()
 	out.y = 0.0
 	var way: Vector3 = out.normalized() if out.length() > 0.1 else Vector3.RIGHT
-	_steer((way.cross(Vector3.UP) + way * clampf((RING_M - out.length()) / 6.0, -1.0, 1.0)).normalized())
+	var want := way.cross(Vector3.UP) * CIRCLE_MPS + way * clampf(RING_M - out.length() - 2.0, -8.0, 8.0)
+	_steer((want - g.player.planar_velocity()) / 3.0)
+	circled += 1
+	beside += int(out.length() < NEAR_M * 0.5)
 
 
 # One step raised, and the kites cut free or not: free kites make the storm run faster (events/carried_strike.gd).
@@ -121,6 +130,8 @@ func _lightning(moving: bool, free: bool) -> void:
 	g.world.strike_field().carry.reset()
 	await _to_place()
 	lost.clear()
+	circled = 0
+	beside = 0
 	var carry = g.world.strike_field().carry
 	var began := 0
 	var taken := 0
@@ -146,6 +157,8 @@ func _lightning(moving: bool, free: bool) -> void:
 		held = holds
 	print("LIGHTNING step=1 kites=%s ball=%s seconds=%d began=%d bolts picked up=%d warnings=%s shortest=%s health lost=%s" % [
 		"free" if free else "held", "circling" if moving else "still", int(LONE_S), began, taken, warnings, warnings.min(), lost])
+	if moving:
+		print("BESIDE the ball was beside the place for %d%% of that time" % roundi(100.0 * beside / maxi(1, circled)))
 
 
 # From rest and from cruise, eight ways: full stick away from the rod as soon as the warning begins.
@@ -182,9 +195,17 @@ func _stays(step: int) -> void:
 	var by := {}
 	var near := 0
 	var bolts := 0
+	var came := {}
+	var most := 0
+	var limit := 0
+	circled = 0
+	beside = 0
 	for number in range(1, seeds + 1):
 		await _enter(number)
 		await _to_place(Vector3(RING_M, 0, 0))
+		for i in int(OPENING_S * HZ):
+			_circle()
+			await _tick()
 		for i in step:
 			_place().raise()
 		g.ctx.calm = false
@@ -200,9 +221,14 @@ func _stays(step: int) -> void:
 			var holds: bool = field != null and field.carry.seconds_left() > 0.0
 			bolts += int(holds and not held)
 			held = holds
+			most = maxi(most, get_nodes_in_group("enemy").size())
+			limit = maxi(limit, g.world.director.cap())
 			if i % HZ == 0:
 				near = maxi(near, g.world.get_tree().get_nodes_in_group("enemy").filter(func(e):
 					return e.global_position.distance_to(g.player.shown_position()) < NEAR_M).size())
+		for enemy in get_nodes_in_group("enemy"):
+			if enemy.has_meta("called_by"):
+				came[enemy.kind] = int(came.get(enemy.kind, 0)) + 1
 		g.ctx.calm = true
 		var total := 0.0
 		for source in lost:
@@ -211,5 +237,5 @@ func _stays(step: int) -> void:
 			by[source] = snappedf(float(by.get(source, 0.0)) + lost[source], 0.1)
 		costs.append(snappedf(total, 0.1))
 	var mean: float = costs.reduce(func(a, b): return a + b, 0.0) / costs.size()
-	print("STAY step=%d seconds=%d health lost to machines mean=%.1f of %.0f each=%s most near=%d bolts picked up=%d by=%s" % [
-		step, int(STAY_S), mean, g.run.max_hp, costs, near, bolts, by])
+	print("STAY step=%d seconds=%d health lost to machines mean=%.1f of %.0f each=%s most near=%d most alive at once=%d with a limit of %d for the ordinary ones, bolts picked up=%d by=%s beside the place %d%% of the time, its own machines standing at the end, all seeds %s" % [
+		step, int(STAY_S), mean, g.run.max_hp, costs, near, most, limit, bolts, by, roundi(100.0 * beside / maxi(1, circled)), came])

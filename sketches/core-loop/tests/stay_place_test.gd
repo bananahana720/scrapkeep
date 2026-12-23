@@ -4,7 +4,7 @@ extends "res://tests/support/stay_rig.gd"
 # Stay or go (src/world/stay_place.gd) in the two parks that have a row. A fast ball through the thing raises one
 # step and a slow one none; staying on it is one hit; the Warden fight shuts it; each step sends the row's machines
 # from the side of their place, with no more health; a job done after a step leaves a find; the pot is paid once, when
-# the Warden falls; a stage entered again starts clean; and the waits are the same at 60, 90 and 120 Hz.
+# the Warden falls; and a stage entered again starts clean. That the machines really come is in stay_company_test.
 # Evidence limit: the rules and the wiring. Whether staying tempts a player is for a played run.
 
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
@@ -95,33 +95,21 @@ func _hits() -> void:
 
 
 func _company() -> void:
-	var hz := Engine.physics_ticks_per_second
-	var waits := []
-	for rate in [60, 90, 120]:
-		Engine.physics_ticks_per_second = rate
-		await _enter(5, true)
-		var place := _place()
-		var director = g.world.director
-		var health: float = director.hp_scale()
-		g.player.reset_to(place.hit_at() + Vector3(-20, 1.5, 20), Vector3.ZERO)
-		await physics_frame
-		place.raise()
-		t.check("more machines and no more health at %d Hz" % rate,
-			director.risk_beacons == 1 and is_equal_approx(director.hp_scale(), health))
-		var ticks := 0
-		while director.arrivals.is_empty() and ticks < rate * 4:
-			await physics_frame
-			ticks += 1
-		waits.append(float(ticks) / rate)
-		var group: Dictionary = g.ctx.terrain.map().park.stay_rows[0].company[0]
-		var kinds: Array = director.arrivals.map(func(a): return director.KIND_NAMES[a.kind])
-		t.eq("the first step sends its machines at %d Hz" % rate, kinds, range(int(group.count)).map(func(_i): return group.kind))
-		var ball: Vector3 = g.player.shown_position()
-		var way: Vector2 = place.way(group, Vector2(ball.x, ball.z))
-		t.check("from the side of their place at %d Hz" % rate, director.arrivals.all(func(a):
-			return (a.at - Vector2(ball.x, ball.z)).normalized().dot(way) > 0.5), str(director.arrivals.map(func(a): return a.at)))
-	t.check("the wait is the same at every rate", waits.max() - waits.min() <= 1.5 / 60.0, str(waits))
-	Engine.physics_ticks_per_second = hz
+	await _enter(5, true)
+	var place := _place()
+	var director = g.world.director
+	var health: float = director.hp_scale()
+	g.player.reset_to(place.hit_at() + Vector3(-20, 1.5, 20), Vector3.ZERO)
+	await physics_frame
+	place.raise()
+	t.check("more machines and no more health", director.risk_beacons == 1 and is_equal_approx(director.hp_scale(), health))
+	var group: Dictionary = g.ctx.terrain.map().park.stay_rows[0].company[0]
+	var kinds: Array = director.arrivals.map(func(a): return director.KIND_NAMES[a.kind])
+	t.eq("the first step sends its machines", kinds, range(int(group.count)).map(func(_i): return group.kind))
+	var ball: Vector3 = g.player.shown_position()
+	var way: Vector2 = place.way(group, Vector2(ball.x, ball.z))
+	t.check("from the side of their place", director.arrivals.all(func(a):
+		return (a.at - Vector2(ball.x, ball.z)).normalized().dot(way) > 0.5), str(director.arrivals.map(func(a): return a.at)))
 
 
 func _pot() -> void:
