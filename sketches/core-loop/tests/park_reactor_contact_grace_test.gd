@@ -4,6 +4,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Posture := preload("res://src/combat/boss_posture.gd")
 const Warden := preload("res://src/combat/warden.gd")
+const Pump := preload("res://src/combat/warden_flume.gd")
 const Dam := preload("res://src/combat/warden_dam.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -60,13 +61,14 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# The Dam's own rules stay on the Dam: every other Warden keeps its body and a guard that drains.
+# The Dam's own rules stay on the Dam: the swarm and the mind keep a body and a guard that drains, the Flume its pump.
 func _other_families() -> void:
 	for family in ["swarm", "mind", "reactor"]:
 		var other := Warden.new()
 		game.add_child(other)
 		other.setup(game.player, game.ctx.terrain, game, Callable(game.flow, "in_play"), 1.0, {"family": family,
-			"mounting": "flume" if family == "reactor" else "under_island", "park_landmark": true, "anchor": [0, 22, 590],
+			"mounting": "flume" if family == "reactor" else "under_island", "variant": "meltdown" if family == "reactor" else "",
+			"fleet": game.ctx.spawner.fleet if family == "reactor" else null, "park_landmark": true, "anchor": [0, 22, 590],
 			"harpoon_anchor": true})
 		if family != "reactor":
 			for child in other.get_children():
@@ -75,5 +77,8 @@ func _other_families() -> void:
 			other.posture_model().apply({"contact": true, "gain": 40.0}, 1)
 			other.posture_model().step(Posture.DRAIN_DELAY + 0.5)
 			t.eq(family + " outside the Dam keeps its guard's drain", other.posture(), 40.0 - Posture.DRAIN_RATE * 0.5)
+		else:
+			t.check("the Flume's Warden is a pump", other.mount_driver is Pump)
 		t.check(family + " outside the Dam has another driver", not other.mount_driver is Dam)
+		t.check(family + " outside the Dam has another guard", not other.posture_model() is Dam.GatePosture)
 		other.queue_free()
