@@ -41,7 +41,7 @@ float chr_edge(vec3 n, vec3 v, float upward) {
 
 // ---- the opening in a round shell -----------------------------------------
 // It always faces the eye. 1 in its middle, 0 at the outline of the shell, below 0 behind the middle of the ball.
-const float CHR_OPENING = 0.64;
+const float CHR_OPENING = 0.725;
 
 float chr_facing(vec3 from_middle, vec3 eye_way, float radius) {
 	float along = dot(from_middle, eye_way);

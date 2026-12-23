@@ -5,7 +5,6 @@ render_mode cull_disabled;
 // The opening has a rolled steel rim; behind the pilot one looks at the lit inside of the far half.
 // It takes the place of actor_ball_cutaway on the same surfaces and reads the same parameters.
 #include "res://assets/shaders/character_surface.gdshaderinc"
-#include "res://assets/shaders/roll_seam.gdshaderinc"
 
 uniform vec4 tint : source_color = vec4(1.0);
 uniform vec4 lift : source_color = vec4(1.0);
@@ -31,27 +30,23 @@ uniform vec3 lamp = vec3(0.0);
 // A hard landing: the way out of the ground and how hard. A boost: how fresh. The dynamo feeds the lamps, so both show in the light.
 uniform vec4 landing = vec4(0.0, 1.0, 0.0, 0.0);
 uniform float boost = 0.0;
-// The bands a pilot paints on, so that everybody sees the ball roll: a light half against the coat, dark stripes, a belt.
-uniform vec3 band_light : source_color = vec3(0.90, 0.80, 0.58);
-uniform vec3 band_dark : source_color = vec3(0.07, 0.13, 0.15);
-uniform vec3 band_belt : source_color = vec3(0.74, 0.40, 0.12);
+// The steel round the opening glows with the game's heat, 0 cold to 1.
+uniform float heat = 0.0;
+uniform vec3 heat_colour : source_color = vec3(0.0);
+// What a pilot paints on, so that everybody sees the ball roll. The stripe is darker than the wall and paler than the pilot's own coat.
+uniform vec3 ground : source_color = vec3(0.90, 0.82, 0.64);
+uniform vec3 stripe : source_color = vec3(0.36, 0.55, 0.54);
 
 const float SHELL_OUT = 0.965;
 const float RIM_WIDE = 0.085;
 const vec3 BARE = vec3(0.43, 0.385, 0.33);
 
-// x: the light half, y: the dark stripes across both halves, z: the belt on the light half.
-vec3 bands(vec3 way) {
-	vec3 axis = vec3(-0.3205, 0.9213, -0.2203);
-	vec3 side_a = normalize(cross(axis, vec3(0.0, 0.0, 1.0)));
-	float seam = roll_seam(way);
-	float round_it = sin(2.0 * atan(dot(way, cross(axis, side_a)), dot(way, side_a)));
-	float soft = max(fwidth(seam) * 0.8, 0.012);
-	// The angle jumps once behind the axle, and its sine does not: take the softness from the sine.
-	float soft_round = max(fwidth(round_it) * 0.8, 0.03);
-	return vec3(smoothstep(-soft, soft, seam),
-			1.0 - smoothstep(0.24 - soft_round, 0.24 + soft_round, abs(round_it)),
-			1.0 - smoothstep(0.11 - soft, 0.11 + soft, abs(seam - 0.44)));
+// Two painted stripes run round the shell, x the broad one and y the narrow one. They differ in width and lie across each other,
+// so that no turn of the ball looks like another, and at least one of them crosses the way it rolls.
+vec2 bands(vec3 way) {
+	float broad = abs(dot(way, vec3(-0.3205, 0.9213, -0.2203)));
+	float narrow = abs(dot(way, vec3(0.8729, 0.3786, 0.3076)) - 0.26);
+	return 1.0 - vec2(smoothstep(0.0, max(fwidth(broad) * 1.4, 0.012), broad - 0.200), smoothstep(0.0, max(fwidth(narrow) * 1.4, 0.012), narrow - 0.065));
 }
 
 varying vec3 at;
@@ -65,8 +60,8 @@ void vertex() {
 	at = VERTEX - centre_local;
 	facing = NORMAL;
 	vec3 middle = (MODEL_MATRIX * vec4(centre_local, 1.0)).xyz;
-	float size = length(MODEL_MATRIX[0].xyz);
-	from_middle = ((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - middle) / size;
+	// The length comes from the shell itself: whatever bends or swells the node, the opening keeps its share of the ball.
+	from_middle = normalize((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - middle) * length(at);
 	world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	eye_way = normalize(CAMERA_POSITION_WORLD - middle);
 	light_way = INV_VIEW_MATRIX[2].xyz;
@@ -96,7 +91,8 @@ void fragment() {
 		SPECULAR = 0.5;
 		// The back of a hatch that lies over a hole in the shell looks inward, like the lining round it.
 		bool wall_side = !FRONT_FACING || dot(normalize(facing), normalize(at)) < -0.3;
-		vec3 band = bands(normalize(at));
+		vec2 band = bands(normalize(at));
+		float painted = max(band.x, band.y);
 		if (!wall_side) {
 			vec3 coat = tint.rgb;
 			if (vertex_tint) {
@@ -105,9 +101,7 @@ void fragment() {
 			}
 			if (roll_panel.a > 0.0) {
 				vec3 own = mix(enamel * lift.rgb, paint_tint.rgb, paint_take);
-				coat = mix(mix(coat, own, 0.56), band_light, band.x);
-				coat = mix(coat, band_belt, band.z * band.x);
-				coat = mix(coat, band_dark, band.y * (1.0 - band.z * band.x));
+				coat = mix(mix(mix(coat, own, 0.56), ground, 0.80), stripe, painted);
 			}
 			float bright = clamp(metal * 1.4, 0.0, 1.0);
 			float rubbed = smoothstep(0.70, 0.86, d.g * 0.75 + d.b * 0.35);
@@ -116,7 +110,7 @@ void fragment() {
 			float shine = max(bright * 0.9, rubbed * 0.5);
 			float dull = mix(mix(0.34 + 0.26 * d.b, 0.80, step(0.75, rough) * (1.0 - bright) * (1.0 - step(0.001, enamel_take))), 0.30, bright);
 			float pressed = smoothstep(0.20, 0.80, -dot(world_normal, landing.xyz)) * landing.w;
-			float worked = max(pressed, boost * band.z * band.x) * 0.85;
+			float worked = max(pressed, boost * band.y) * 0.85;
 			c = mix(c, vec3(0.86, 0.64, 0.32), worked);
 			shine = mix(shine, 0.8, worked);
 			dull = mix(dull, 0.25, worked);
@@ -134,9 +128,11 @@ void fragment() {
 				dull = 0.28 + 0.22 * d.b;
 				AO = smoothstep(0.0, 0.16, across);
 				AO_LIGHT_AFFECT = 0.7;
+				EMISSION = heat_colour * heat * (0.8 + 2.6 * sin(clamp(across, 0.0, 1.0) * PI));
 			} else {
 				c *= mix(0.55, 1.0, smoothstep(0.0, -0.05, open - (CHR_OPENING - RIM_WIDE)));
 				NORMAL = normalize(NORMAL + (side * bump.x + up * bump.y) * 0.30);
+				EMISSION = c * heat_colour * heat * 1.4 * smoothstep(-0.16, 0.0, open - (CHR_OPENING - RIM_WIDE));
 			}
 			ALBEDO = c;
 			METALLIC = shine * (1.0 - settled);
@@ -150,9 +146,8 @@ void fragment() {
 			float rib = 1.0 - smoothstep(0.70, 1.0, min(along / 0.048, across / 0.029));
 			float shoulder = 1.0 - smoothstep(0.28, 0.80, -open);
 			vec3 wall = mix(lining, lining_rib, rib * mix(0.12, 1.0, shoulder));
-			// The same bands from the inside, pale, so that the fur in front of them stays the strongest colour.
-			wall = mix(wall, mix(lining, band_light, 0.75), band.x);
-			wall = mix(wall, lining_rib * 0.72, band.y * 0.85);
+			// The same two stripes from the inside, a little quieter right behind the pilot's head.
+			wall = mix(wall, stripe, painted * mix(0.72, 0.96, 1.0 - smoothstep(0.86, 0.98, -open)));
 			wall *= 0.90 + 0.20 * d.g;
 			NORMAL = normalize(NORMAL + (side * bump.x + up * bump.y) * 0.18);
 			ALBEDO = wall;

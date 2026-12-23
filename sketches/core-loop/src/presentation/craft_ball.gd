@@ -64,6 +64,7 @@ var _hook: Node3D
 var _arm: Node3D
 var _claw: Node3D
 var _gun: Node3D
+var _glow: MeshInstance3D
 var _parts: Node3D
 
 
@@ -213,7 +214,13 @@ func _process(delta: float) -> void:
 		_parts.global_transform = global_transform
 	_follow_ball()
 	_show_loads()
+	_show_heat()
 	_run_carriages(delta)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_glow):
+		_glow.layers = 1
 
 
 func _follow_ball() -> void:
@@ -243,6 +250,28 @@ func _show_loads() -> void:
 	for mat in _shell:
 		mat.set_shader_parameter("landing", landing)
 		mat.set_shader_parameter("boost", boost)
+
+
+# The game draws heat as a glowing ball round the shell. Here the steel round the opening glows instead, in the same colour,
+# so the paint that shows the rolling stays in sight. Only the ball that is rolled carries it, not the one on a card.
+func _show_heat() -> void:
+	if not is_instance_valid(_glow):
+		var rolled := is_instance_valid(_rolling) and _rolling.get_parent().has_node("RollGlass")
+		_glow = get_tree().get_first_node_in_group("ball_heat") as MeshInstance3D if rolled else null
+		if _glow == null:
+			return
+	_glow.layers = 0
+	var coat := _glow.material_override as ShaderMaterial
+	var heat := 0.0
+	var colour := Color.BLACK
+	if _glow.visible and coat != null:
+		heat = float(coat.get_shader_parameter("heat"))
+		colour = coat.get_shader_parameter("rim")
+		# Hot steel is amber to white here. Red belongs to what warns the player.
+		colour.g = maxf(colour.g, colour.r * 0.70)
+	for mat in _shell:
+		mat.set_shader_parameter("heat", heat)
+		mat.set_shader_parameter("heat_colour", colour)
 
 
 func _find_shell() -> void:

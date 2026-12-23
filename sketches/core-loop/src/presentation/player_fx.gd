@@ -1754,6 +1754,7 @@ func _build_rim() -> void:
 	mesh.rings = 12
 	_rim = MeshInstance3D.new()
 	_rim.name = "OverdriveRim"
+	_rim.add_to_group("ball_heat")
 	_rim.mesh = mesh
 	_rim.material_override = _rim_mat
 	_rim.top_level = true
