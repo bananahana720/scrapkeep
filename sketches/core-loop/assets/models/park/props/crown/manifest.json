@@ -484,7 +484,7 @@
   "dish_stones": {
    "class": "dress_prop",
    "tags": [],
-   "story": "Three smooth palm dishes where someone sets a morning drink: one still steaming, one cold.",
+   "story": "Three smooth palm dishes worn into half-buried river stones, one cup left on the first.",
    "variants": {
     "a": {
      "lod": [
@@ -493,12 +493,12 @@
       "res://assets/models/park/props/crown/dish_stones_a_lod2.glb"
      ],
      "tris": [
-      2580,
-      1290,
-      386
+      2008,
+      1004,
+      300
      ],
-     "radius": 1.352,
-     "height": 0.342
+     "radius": 1.161,
+     "height": 0.317
     },
     "b": {
      "lod": [
@@ -507,12 +507,12 @@
       "res://assets/models/park/props/crown/dish_stones_b_lod2.glb"
      ],
      "tris": [
-      2880,
-      1440,
-      432
+      2380,
+      1190,
+      356
      ],
-     "radius": 1.52,
-     "height": 0.239
+     "radius": 1.229,
+     "height": 0.294
     },
     "c": {
      "lod": [
@@ -521,12 +521,12 @@
       "res://assets/models/park/props/crown/dish_stones_c_lod2.glb"
      ],
      "tris": [
-      2532,
-      1266,
-      370
+      2240,
+      1120,
+      325
      ],
-     "radius": 1.35,
-     "height": 0.312
+     "radius": 1.248,
+     "height": 0.399
     }
    }
   },
