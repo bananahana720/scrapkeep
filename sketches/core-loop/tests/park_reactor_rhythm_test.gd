@@ -77,6 +77,16 @@ func _called() -> void:
 		await physics_frame
 		runs += 1
 	t.check("a blow on the drum opens the gate after two seconds, for twelve", absf(waits - Count.COUNT / Count.ASKED_PACE * hz) <= 2 and absi(runs - 12 * hz) <= 1, str([waits, runs]))
+	var lit: int = d.count.lamps()
+	var again := []
+	for tick in 12 * hz:
+		if d.sheet_live():
+			break
+		await physics_frame
+		if lit in [1, 2] and d.count.lamps() > lit:
+			again.append(tick)
+		lit = d.count.lamps()
+	t.check("and if nobody uses it, the lamps count once until the next water", again.is_empty() and d.sheet_live(), str(again))
 
 
 # Two whole turns with a ball that does nothing.

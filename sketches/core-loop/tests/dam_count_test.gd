@@ -10,6 +10,7 @@ func _initialize() -> void:
 		_cycle(hz)
 		_stuck(hz)
 		_asked(hz)
+		_keeps_its_word(hz)
 		for speed in [16.01, 24.0, 35.0]:
 			for lane in [-1, 0, 1]:
 				_rise(hz, lane, speed)
@@ -70,6 +71,31 @@ func _asked(hz: int) -> void:
 	last.lose_chunk()
 	last.advance(dt, 0.0)
 	t.check("%d Hz: at the last piece all gates open together" % hz, last.ask(30.0) and last.jammed and last.lane == 0)
+
+
+# The lamps are a promise: once one has gone out the water comes, whoever lands no blow and wherever they wait.
+func _keeps_its_word(hz: int) -> void:
+	var dt := 1.0 / hz
+	for phase in [1, 2, 3]:
+		for across in [-30.0, 0.0, 30.0]:
+			for asks in [false, true]:
+				var c := Count.new()
+				for i in phase - 1:
+					c.lose_chunk()
+				if asks:
+					c.ask(across)
+				var broken := []
+				var help := 0.0
+				for i in 90 * hz:
+					var lamps := c.lamps()
+					c.advance(dt, across)
+					if lamps in [1, 2] and c.lamps() > lamps:
+						broken.append(snappedf(i * dt, 0.01))
+					if help == 0.0 and c.live() and c.lane == (0 if phase == 3 else signi(int(across))) and c.duration >= Count.HELP_OPEN and i * dt > Count.HELP:
+						help = i * dt
+				var label := "%d Hz, piece %d, from %.0f m, %s: " % [hz, phase, across, "asked" if asks else "not asked"]
+				t.eq(label + "no lamp that went out is lit again before the water", broken, [])
+				t.check(label + "and the long opening still comes to a ball without luck", help > 0.0 and help < Count.HELP + 12.0, str(help))
 
 
 func _cycle(hz: int) -> void:

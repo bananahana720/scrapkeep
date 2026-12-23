@@ -146,12 +146,13 @@ func advance(dt: float, across: float) -> void:
 			if absf(across - PITCH * lane) > 0.6 * PITCH and nearest(across) != lane:
 				_begin(nearest(across), 1.0)
 			_followed = true
-	elif idle >= HELP - 0.000001 and not helped and not live():
-		_begin(nearest(across), 0.0)
+	# Lamps that count keep their word: before the ball the help is a longer opening, elsewhere it waits for the dark.
+	elif idle >= HELP - 0.000001 and not helped and (time < 0.0 or time < COUNT and lane == (0 if jammed else nearest(across))):
+		if time < 0.0:
+			_begin(nearest(across), 0.0)
 		helped = true
 		duration = maxf(HELP_OPEN, duration)
 		idle = 0.0
-		return
 	if time >= COUNT + duration - 0.000001:
 		_begin(nearest(across) if stuck() else (-lane if lane != 0 else 1) if phase == 2 else 0, RESET)
 
