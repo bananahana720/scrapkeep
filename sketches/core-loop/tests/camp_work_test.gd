@@ -15,6 +15,12 @@ const SAMPLES := 50.0
 const TOP := Vector3(0.0, 2.0, 0.0)
 const TICK_RATES := [60, 90, 120]
 const RACE_BALL := Vector2(124.0, 170.0)
+# The barrel act where the canal passes it: how far off the ball starts, and how
+# fast it comes. The first machines of the game must be easy to see when they stop.
+const CANAL_FROM_M := 75.0
+const CANAL_SPEEDS := [15.0, 26.0]
+const PICTURE_PX := 900.0
+const SEEN_PX := 60.0
 
 var game
 var ball: Vector3
@@ -49,6 +55,11 @@ func _run() -> void:
 	game.player.reset_to(game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05))
 	await _frames(1.0)
 	ball = game.player.shown_position()
+	# A quick look at one scene alone.
+	if "--only=canal" in OS.get_cmdline_user_args():
+		await _the_canal_crew()
+		quit(t.verdict())
+		return
 	await _at_work()
 	await _they_face_their_work()
 	await _the_tower_comes_down()
@@ -61,6 +72,7 @@ func _run() -> void:
 	await _dead_hands_leave()
 	await _too_near()
 	await _barrel_race()
+	await _the_canal_crew()
 	await _next_place()
 	quit(t.verdict())
 
@@ -132,22 +144,16 @@ func _beside(park: String, lane: Dictionary, things: Array) -> void:
 # Whoever works at something looks at it, whichever way its body is built, and
 # what it lifts goes round with it.
 func _they_face_their_work() -> void:
-	for kind in ["hooker", "mag_trapper"]:
+	for kind in ["hooker"]:
 		var made: Array = await _pack([kind, kind])
 		var lead = made[1][0]
-		var mesh := "Fishline" if kind == "hooker" else "Junk"
-		var load_of: Node3D = made[0].get_node(mesh)
+		var load_of: Node3D = made[0].get_node("Fishline")
 		var worst := 1.0
-		var sides := [INF, -INF]
 		for i in ceili(5.0 * Engine.physics_ticks_per_second):
 			await physics_frame
 			var out: Vector3 = (load_of.global_position - lead.global_position).slide(Vector3.UP)
 			worst = minf(worst, -lead.machine.global_basis.z.slide(Vector3.UP).normalized().dot(out.normalized()))
-			var side: float = made[0].to_local(load_of.global_position).x - made[0].to_local(lead.global_position).x
-			sides = [minf(sides[0], side), maxf(sides[1], side)]
 		t.check("%s looks at its work" % kind, worst > 0.8, "%.2f" % worst)
-		if kind == "mag_trapper":
-			t.check("the scrap swings from one side to the other", sides[0] < -1.5 and sides[1] > 1.5, str(sides))
 		lead.notice("seen")
 		# As long as the scene still has it. After that it turns by its own rules.
 		var best := -1.0
@@ -192,7 +198,7 @@ func _pack(kinds: Array, away := FAR, patience := INF, way := Vector3.RIGHT) -> 
 
 func _at_work() -> void:
 	for kinds in [["chaser", "chaser"], ["prop_crew", "prop_crew"], ["lamp_swarm", "lamp_swarm", "lamp_swarm"], ["kite_drone", "kite_drone"], ["chaser"], ["chaser", "lobber"],
-			["lobber", "lobber"], ["hooker", "hooker"], ["plated_brute"], ["mag_trapper", "mag_trapper"]]:
+			["lobber", "lobber"], ["hooker", "hooker"], ["plated_brute"]]:
 		var told := []
 		var made: Array = await _pack(kinds)
 		var label := " and ".join(kinds)
@@ -423,6 +429,108 @@ func _racers(row: Dictionary, above: Vector3) -> Array:
 	out.append(CampWork.line_up(row, out.duplicate(), game.ctx.root, game.ctx.player, game.ctx.terrain, game.events))
 	await _frames(2.0)
 	return out
+
+
+# The first machines of the game, reached down the canal. They go on until the ball
+# is close, however fast it is. Then the one on the barrel falls off, the barrel
+# comes to meet the ball, and both are full enemies.
+func _the_canal_crew() -> void:
+	var row: Dictionary = Acts.POSTS.park_dam[0]
+	var way := Vector3(row.way.x, 0.0, row.way.y)
+	for hz in TICK_RATES:
+		for speed in CANAL_SPEEDS:
+			var usual := Engine.physics_ticks_per_second
+			Engine.physics_ticks_per_second = hz
+			var label := "canal at %.0f m/s, %d Hz" % [speed, hz]
+			var made := await _canal_pack(row, speed)
+			var rider = made[1][0]
+			var mate = made[1][1]
+			var keg: MeshInstance3D = made[0].get_node("Keg")
+			var heard := []
+			for enemy in made[1]:
+				enemy.noticed.connect(func(cause: String): heard.append([enemy, cause, enemy.global_position.distance_to(game.player.shown_position()), _tall(enemy)]))
+			var leant := 0.0
+			var over := 0.0
+			var jumped := 0.0
+			var gap := INF
+			var before := INF
+			var last: Vector3 = rider.global_position
+			var left := 2.0
+			for i in ceili(9.0 * hz):
+				# After the first look nobody pushes: the ball meets the barrel by itself.
+				if heard.is_empty():
+					_roll(Vector3((row.at.x - game.player.shown_position().x) * 0.06, 0.0, 1.0).normalized(), speed)
+				await physics_frame
+				if not is_instance_valid(rider):
+					break
+				var step: float = rider.global_position.distance_to(last)
+				last = rider.global_position
+				if rider.is_at_work() or made[0].works_on(rider):
+					jumped = maxf(jumped, step * hz)
+				if heard.is_empty():
+					continue
+				left -= 1.0 / hz
+				if made[0].works_on(rider):
+					var lean: float = rider.global_basis.y.angle_to(Vector3.UP)
+					if keg.top_level:
+						over = maxf(over, lean)
+					else:
+						leant = maxf(leant, lean)
+				if before == INF:
+					before = keg.global_position.dot(way)
+				gap = minf(gap, keg.global_position.dot(way) - before)
+				if left <= 0.0:
+					break
+			t.eq("%s: the one on the barrel sees it, the other is told" % label, heard.map(func(one: Array) -> Array: return [one[0], one[1]]), [[rider, "seen"], [mate, "told"]])
+			if not heard.is_empty():
+				t.check("%s: not before it is 25 m away" % label, heard[0][2] < 25.1 and heard[0][2] > 20.0, "%.1f m" % heard[0][2])
+				t.check("%s: tall enough to see what they do" % label, heard[0][3] > SEEN_PX, "%.0f of %.0f px" % [heard[0][3], PICTURE_PX])
+			t.check("%s: it wobbles" % label, leant > 0.2, "%.2f rad" % leant)
+			t.check("%s: and goes over" % label, over > 2.5, "%.2f rad" % over)
+			t.check("%s: without a jump" % label, jumped < 22.0, "%.1f m/s" % jumped)
+			t.check("%s: the barrel comes towards the ball" % label, gap < -2.0, "%.1f m" % gap)
+			t.check("%s: then they are enemies again" % label, made[1].all(func(enemy) -> bool: return not is_instance_valid(enemy) or not enemy.is_at_work()))
+			Engine.physics_ticks_per_second = usual
+	await _what_is_left_has_a_shadow(row)
+	game.player.reset_to(ball)
+
+
+# As the world does it, with the ball coming down the canal.
+func _canal_pack(row: Dictionary, speed: float) -> Array:
+	await _start_over()
+	game.player.reset_to(game.ctx.terrain.drop_point(row.at.x, row.at.y - CANAL_FROM_M, 1.05))
+	game.player.set_frozen(true)
+	await _frames(0.5)
+	var out := []
+	for i in row.kinds.size():
+		out.append(game.combat.spawn_enemy(row.kinds[i], game.ctx.terrain.drop_point(row.at.x + 4.0 * i - 2.0, row.at.y, 1.5)))
+	var scene := CampWork.gather(out, game.ctx.root, game.ctx.player, game.ctx.terrain, game.events, Vector3(row.way.x, 0.0, row.way.y), INF, Vector2.INF, row)
+	await _frames(1.0)
+	game.player.set_frozen(false)
+	game.player.set_velocity_now(Vector3(row.way.x, 0.0, row.way.y) * speed)
+	return [scene, out]
+
+
+# How tall it is in the picture, in pixels.
+func _tall(enemy) -> float:
+	var camera := root.get_camera_3d()
+	var away := camera.global_position.distance_to(enemy.global_position)
+	return enemy.half_height * 2.0 / (2.0 * away * tan(deg_to_rad(camera.fov) * 0.5)) * PICTURE_PX
+
+
+# Barrel and keg stand in the shade there and seemed to hang.
+func _what_is_left_has_a_shadow(row: Dictionary) -> void:
+	var made := await _canal_pack(row, 0.0)
+	made[1][0].notice("seen")
+	await _frames(1.6)
+	for name in ["Keg", "Barrel"]:
+		var thing: MeshInstance3D = made[0].get_node(name)
+		var blot: MeshInstance3D = thing.get_node("GroundBlot")
+		var at := thing.global_position
+		var off := Vector2(blot.global_position.x - at.x, blot.global_position.z - at.z).length()
+		var low: float = (thing.global_transform * thing.get_aabb()).position.y - game.ctx.terrain.height(at.x, at.z)
+		t.check("the %s has a shadow on the ground under it" % name, blot.visible and off < 0.3 and blot.global_basis.x.length() > 1.0, "%.2f m off, %.1f m wide" % [off, blot.global_basis.x.length()])
+		t.check("and the %s lies on that ground" % name, absf(low) < 0.35, "%.2f m" % low)
 
 
 func _next_place() -> void:

@@ -1634,7 +1634,7 @@ func _step_camp_posts(ball: Vector3) -> void:
 			var enemy: Node3D = ctx.spawner.spawn_enemy(row.kinds[i], terrain.drop_point(row.at.x + 4.0 * i - 2.0, row.at.y, 1.5))
 			if enemy != null:
 				pack.append(enemy)
-		CampWork.gather(pack, ctx.root, ctx.player, terrain, ctx.events, Vector3(row.way.x, 0.0, row.way.y))
+		CampWork.gather(pack, ctx.root, ctx.player, terrain, ctx.events, Vector3(row.way.x, 0.0, row.way.y), INF, Vector2.INF, row)
 
 
 func _step_director(delta: float) -> void:

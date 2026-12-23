@@ -86,7 +86,7 @@ const TABLES := {
 const GOLDEN_HASHES := {
 	"achievements.ROWS": "d6df50ed4e5a2aad22f210996235fea6f660b85588631ecaa5101ccd7717e420",
 	"cosmetics.ROWS": "c9891d6c630fa0127927ee3d725b9864e825d4d446d529f23663ae8a4f920390",
-	"event_kinds.ROWS": "24ab4608a81842b14729dfd9e9d5b86a1ab48dab96ddcb614c4fa1101a856453",
+	"event_kinds.ROWS": "356fdfcacc245badc0c0480055f324dc7cb643e71ba880546d620a2f06ef3926",
 	"event_kinds.LINE_ROWS": "e12a4f23c3424e0652113f27beea0fbb9b1cc6e18729c1d8a7983dd9f94eeee6",
 	"event_kinds.STATE_ROWS": "3593d9d4f1a83b2869b23f84f4075ebb33a27a4e57cce85846153c1ef54acb85",
 	"event_kinds.CAUSE_ROWS": "0fe73f39536de2cfd33f1abd6ba55e3bd83f164e690d782e03623ff347b280cf",
@@ -116,7 +116,7 @@ const GOLDEN_HASHES := {
 	"alpha_defs.DEFS": "e2edcb2e95a806d26ea962b1baac3cafc2fd43d346928c09846a5e70c4d4298f",
 	"park_defs.DEFS": "7507da21bbd80a604f707096a686c01f2dcceeeb31b977bf564ed9a2a3412bff",
 	"slice_defs.DEFS": "b989f790856077878ed3920909c48714f921fd9c5faab0331e2aa998c9977c35",
-	"roster.ROWS": "03489b330b98495aa5386f4433bb5c210412356d3a8a59bd16e1dd156c230948",
+	"roster.ROWS": "22f27ecb7eb69da6e9de31890244ef6c0cb26e81b313d7c67eece7a573d52c60",
 	"pockets.ROWS": "2fc34b7178ddf70aec2e9853133accb38aeba7e5f3deba47191a5027b29dc843",
 }
 

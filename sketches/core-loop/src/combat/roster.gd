@@ -58,7 +58,6 @@ const BASE_ROWS := {
 
 	"mag_trapper": {"faction": FLEET, "role": "controller", "mechanic": "mag_pit", "telegraph": T_INSTANT, "world": 1, "holds": true,
 		"breaks": ["jump", "smash", "hook"], "tag": "hold_pit", "tag_next": "tag_mag_pit", "hold": "hold_pit", "tests": "heft",
-		"work": {"act": "hoist", "front_is_z": true, "sound": "field_splice", "alert": 30.0},
 		"job": "Was the rack magnet that lifted scrap off the intake.",
 		"line": "Throws a magnetic pit disc that drags a ball lighter than its rating; heft rolls through it."},
 	"hooker": {"faction": FLEET, "role": "controller", "mechanic": "anchor_tether", "telegraph": T_LANE, "holds": true,

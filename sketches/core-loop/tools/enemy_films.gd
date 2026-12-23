@@ -4,6 +4,7 @@ extends SceneTree
 #   --film=smash  one ram for each of --kinds, then --brake seconds later the brakes
 #   --film=scene  the --kinds at work, reached once at each of --speed
 #   --film=race   the barrel race in the Dam, with --ram=1 the ball steers into one
+#   --film=canal  the first machines of the Dam, reached once at each of --speed
 #   --film=lane   the --kinds come down in the Dam's channel, the ball rolls at them
 # Numbered pictures (60 for each second) and notes.txt go to --out.
 const Game := preload("res://src/game.gd")
@@ -89,6 +90,8 @@ func _main() -> void:
 		if terrain.rows_ready(_stage) and terrain.is_ready(_stage) and _game.flow.in_play() and i > 120: break
 	if _film == "race":
 		await _race()
+	elif _film == "canal":
+		await _canal()
 	elif _film == "lane":
 		await _lane()
 	else:
@@ -240,6 +243,40 @@ func _roll(way: Vector3) -> void:
 	var ground: float = _ground(Vector2(at.x, at.z)).y
 	var next: float = _ground(Vector2(at.x + way.x, at.z + way.z)).y
 	_game.player.set_velocity_now(way * _speed + Vector3.UP * (_game.player.state.velocity.y - 0.4 if at.y > ground + 1.6 else (next - ground) * _speed))
+
+
+func _canal() -> void:
+	var row: Dictionary = CampWork.Acts.POSTS.park_dam[0]
+	for speed in _speeds:
+		_speed = speed
+		CampWork.clear(self)
+		for old in get_nodes_in_group("enemy"): old.queue_free()
+		await process_frame
+		_game.player.set_frozen(true)
+		_game.player.reset_to(_ground(row.at - row.way * 75.0) + Vector3.UP * 1.02, Vector3.ZERO)
+		_game.ctx.camera.snap(Vector3(row.way.x, 0, row.way.y))
+		var pack := []
+		for i in row.kinds.size():
+			pack.append(_game.combat.spawn_enemy(row.kinds[i], _ground(row.at + Vector2(4.0 * i - 2.0, 0.0)) + Vector3.UP * 1.5))
+		CampWork.gather(pack, _game.ctx.root, _game.ctx.player, _game.ctx.terrain, _game.events, Vector3(row.way.x, 0.0, row.way.y), INF, Vector2.INF, row)
+		var seen := [false]
+		for e in pack:
+			e.noticed.connect(func(cause: String):
+				seen[0] = true
+				note("%s %s at %.0f m" % [e.kind, cause, e.global_position.distance_to(_game.player.shown_position())]))
+		for i in 150: await process_frame
+		_rec = true
+		_game.player.set_frozen(false)
+		note("roll at %.0f m/s" % speed)
+		_src.hold = {"move": Vector2(0.0, 1.0)}
+		var left := 150
+		for i in 900:
+			await process_frame
+			if not seen[0]: _roll(Vector3((row.at.x - _game.player.shown_position().x) * 0.06, 0.0, 1.0).normalized())
+			else: left -= 1
+			if left <= 0: break
+		_src.hold = {}
+		_rec = false
 
 
 func _lane() -> void:

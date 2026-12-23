@@ -11,6 +11,7 @@ extends RefCounted
 # `props` are things on the stage with the same keys. `kick` ones can be knocked
 # away by the ball, `falls` ones drop when the work stops, `wide` is how near the
 # ball has to come and `rest` how high its middle lies on the ground. `beat` is the second of the loop where the joke lands.
+# `blot` is the soft dark patch under it, in metres before `size`.
 # A prop with `held` hangs from the first of the cast during `when`: `at` in the
 # worker's own frame from its middle, and `below` that point.
 # `built_for` is the half height of the worker the numbers fit: a bigger one gets
@@ -27,9 +28,9 @@ const ACTS := {
 			[5.4, 8.8, 0, 0, 90, 0, 0], [6.4, 11.4, 0, 0, 90, 12, 0], [6.8, 11.8, 0, 0, 90, 16, 0], [7.1, 8.0, 0, 0, 90, -20, 0], [7.6, 8.6, 0, 0, 90, -4, 0], [8.4, 8.8, 0, 0, 90, 0, 0], [8.6, 8.8, 0, 0.9, 90, 0, 0], [8.8, 8.8, 0, 0, 90, 0, 0],
 			[9.0, 8.8, 0, 0.9, 90, 0, 0], [9.2, 8.8, 0, 0, 90, 0, 0], [12.0, 8.8, 0, 0, 90, 0, 0]]],
 		"props": [
-			{"mesh": "keg", "size": 1.9, "kick": true, "keys": [[0.0, -6.0, 0, 1.18, 90, 0, 0], [2.3, 5.5, 0, 1.18, 90, 558, 0], [2.4, 5.5, 0, 1.18, 90, 558, 0], [4.7, -6.0, 0, 1.18, 90, 0, 0], [4.8, -6.0, 0, 1.18, 90, 0, 0],
+			{"mesh": "keg", "size": 1.9, "kick": true, "rest": 1.18, "blot": Vector2(1.9, 1.5), "keys": [[0.0, -6.0, 0, 1.18, 90, 0, 0], [2.3, 5.5, 0, 1.18, 90, 558, 0], [2.4, 5.5, 0, 1.18, 90, 558, 0], [4.7, -6.0, 0, 1.18, 90, 0, 0], [4.8, -6.0, 0, 1.18, 90, 0, 0],
 				[6.9, 5.5, 0, 1.18, 90, 558, 0], [7.05, 5.5, 0, 1.18, 90, 558, 0], [8.4, -6.0, 0, 1.18, 90, 0, 0], [12.0, -6.0, 0, 1.18, 90, 0, 0]]},
-			{"mesh": "barrel", "kick": true, "keys": [[0.0, -9.0, 0.0, 0.0, 40, 0, 0]]}]},
+			{"mesh": "barrel", "kick": true, "blot": Vector2(1.9, 1.9), "keys": [[0.0, -9.0, 0.0, 0.0, 40, 0, 0]]}]},
 	# The prop is straight; a plumb line hangs beside it to prove it. They push
 	# it out of true and back again, agree, and then one of them has a doubt.
 	"argue": {"loop": 11.0, "beat": 8.0,
@@ -131,6 +132,8 @@ const ACTS := {
 			[8.6, 0, -3.2, 0, -180, 6, 0], [9.2, 0, -3.2, 0, -180, 6, 0], [9.9, 0, -3.2, 0, -360, 0, 0], [11.0, 0, 0, 0, -360, 0, 0], [11.25, 0, 0, 0.22, -360, 0, 0], [11.5, 0, 0, 0, -360, 0, 0], [12.0, 0, 0, 0, -360, 0, 0]]],
 		"props": [
 			{"mesh": "doorway", "kick": true, "wide": 1.6, "keys": [[0.0, 0, 0, 0, 0, 0, 0], [11.1, 0, 0, 0, 0, 0, 0], [11.25, 0, 0, 0, 0, 0, 2], [11.4, 0, 0, 0, 0, 0, -2], [11.55, 0, 0, 0, 0, 0, 1], [11.7, 0, 0, 0, 0, 0, 0], [12.0, 0, 0, 0, 0, 0, 0]]}]},
+	# Nobody plays this one: from the ball it did not read, the scrap is lost against
+	# the ground. A row in roster.gd with this act brings it back.
 	# It lifts the scrap, swings it round to the other side and is proud of that.
 	# Then it lifts the same scrap, swings it back and lets go a little early.
 	"hoist": {"loop": 11.0, "beat": 8.0, "built_for": 1.3,
@@ -172,8 +175,13 @@ const RACES := {
 }
 # Packs that are at work at a fixed place of a park when the ball gets there.
 # `way` is the way the ball comes, so that it sees the scene from the side.
+# `alert`: this close they see it, however fast it comes and wherever they look.
+# `until`: the second of the act it starts over from while the ball is coming, so
+# that the one on the barrel is up there when it arrives. `ends`: "spill", it sees
+# the ball, wobbles and falls off, and the barrel rolls on towards the ball.
 const POSTS := {
-	"park_dam": [{"id": "canal", "at": Vector2(128.0, 8.0), "way": Vector2(0.0, 1.0), "kinds": ["chaser", "chaser"], "sets_up_m": 150.0}],
+	"park_dam": [{"id": "canal", "at": Vector2(128.0, 8.0), "way": Vector2(0.0, 1.0), "kinds": ["chaser", "chaser"], "sets_up_m": 150.0,
+		"alert": 25.0, "until": 4.7, "ends": "spill"}],
 }
 # Where the ball rolls straight down a channel. A pack that comes down less than
 # `wide` from its middle works `aside` of it. `taken`: metres from `from` where

@@ -8,6 +8,7 @@ const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const GroundBlot := preload("res://src/combat/ground_blot.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const SOUND := "res://assets/audio/foley/%s.wav"
@@ -46,7 +47,21 @@ const RACE_KEG_UP := 7.0
 const TUMBLE_S := 0.95
 const TUMBLE_M := 9.0
 const TUMBLE_UP := 1.8
+# Falling off a barrel: it wobbles, goes over backwards, and is up again.
+const WOBBLE_S := 0.42
+const WOBBLE := 0.42
+const WOBBLES := 2.0
+const SPILL_S := 1.05
+const SPILL_M := 2.6
+const SPILL_UP := 0.9
+# The barrel leaves from under it at this speed, slower and slower.
+const KEG_ROLLS := 9.0
+const KEG_SLOWS := 1.6
+const KEG_TURNS_S := 0.3
 const KEG_RADIUS := 0.62
+const BLOT_GONE_M := 4.0
+# The act can only be taken back in this short while, or somebody would jump.
+const UNTIL_S := 0.2
 const DROP_OUT := 2.2
 const KICK_NEAR_M := 0.7
 const REST_M := 0.4
@@ -66,6 +81,8 @@ var _look := 0.0
 var _overheard := false
 # A pack sent after the ball only stops for a moment. One that lives here waits.
 var _patience := INF
+# A row of POSTS: how near the ball may come, and how the scene ends.
+var _post := {}
 var _left := -1.0
 var _sound: AudioStreamPlayer3D
 var _run := {}
@@ -93,7 +110,7 @@ static func clear(tree: SceneTree) -> void:
 
 # Puts a freshly delivered pack to work. Null when none of them has a trade, or
 # the ball is so near that it would see them arrive.
-static func gather(pack: Array, parent: Node3D, player, terrain, events: Node, facing: Vector3, patience := INF, at := Vector2.INF) -> Node3D:
+static func gather(pack: Array, parent: Node3D, player, terrain, events: Node, facing: Vector3, patience := INF, at := Vector2.INF, post := {}) -> Node3D:
 	var able := pack.filter(func(enemy) -> bool: return is_instance_valid(enemy) and enemy.can_work())
 	if able.is_empty() or not able.any(func(enemy) -> bool: return Roster.row(enemy.kind).has("work")):
 		return null
@@ -103,6 +120,7 @@ static func gather(pack: Array, parent: Node3D, player, terrain, events: Node, f
 	node._terrain = terrain
 	node._events = events
 	node._patience = patience
+	node._post = post
 	parent.add_child(node)
 	node.add_to_group(GROUP)
 	if is_instance_valid(events) and events.has_signal("slammed"):
@@ -295,7 +313,7 @@ func _add_sound(trade: String) -> void:
 
 func _join(enemy, stage: Dictionary, track, stands: bool, offset: Vector3, alert: float) -> void:
 	_pack.append({"enemy": enemy, "stage": stage, "track": track, "stands": stands, "offset": offset, "alert": alert,
-		"cause": "", "tell": INF, "woken": -1.0, "yaw": 0.0, "tumbles": false, "seat": _pack.size(), "from": enemy.global_position,
+		"cause": "", "tell": INF, "woken": -1.0, "yaw": 0.0, "tumbles": false, "spills": false, "seat": _pack.size(), "from": enemy.global_position,
 		"front": PI if Roster.row(enemy.kind).get("work", {}).get("front_is_z", false) else 0.0})
 	if not stands and not stage.has("lead"):
 		stage.lead = _pack[-1]
@@ -311,11 +329,16 @@ func _place(prop: Dictionary, stage: Dictionary) -> void:
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.visibility_range_end = DRAWN_M
 	add_child(view)
-	_props.append({"view": view, "row": prop, "keys": prop.keys, "stage": stage, "size": float(prop.get("size", 1.0)) * float(stage.size), "flying": Vector3.ZERO, "loose": false})
+	_props.append({"view": view, "blot": GroundBlot.under(view) if prop.has("blot") else null, "rolls": Vector3.ZERO, "row": prop, "keys": prop.keys, "stage": stage, "size": float(prop.get("size", 1.0)) * float(stage.size), "flying": Vector3.ZERO, "loose": false})
 
 
 func working(enemy) -> bool:
 	return _pack.any(func(hand: Dictionary) -> bool: return hand.enemy == enemy and hand.woken < 0.0)
+
+
+# Still moved by the scene: at work, or on its way out of it.
+func works_on(enemy) -> bool:
+	return _pack.any(func(hand: Dictionary) -> bool: return hand.enemy == enemy)
 
 
 # This one noticed. The others hear it from their neighbour, nearest first.
@@ -329,11 +352,26 @@ func wake(enemy, cause: String) -> void:
 				_let_roll(hand)
 				if cause == "hit":
 					_off_the_barrel(hand)
+			elif cause in ["seen", "heard"] and _post.get("ends", "") == "spill" and _on_the_barrel(hand):
+				_spill(hand)
 			_drop(hand.stage)
 			enemy.noticed.emit(cause)
 			if cause != "told":
 				_tell_from(enemy)
 			return
+
+
+# The first of the cast, while it stands up there.
+func _on_the_barrel(hand: Dictionary) -> bool:
+	return hand.seat == 0 and not _props.is_empty() and not _props[0].loose \
+		and hand.enemy.global_position.y - hand.enemy.half_height > _props[0].view.global_position.y
+
+
+# It sees the ball, and that is where the balance goes. The barrel comes to meet the ball.
+func _spill(hand: Dictionary) -> void:
+	hand.spills = true
+	hand.from = hand.enemy.global_position
+	hand.away = (hand.from - _player.shown_position()).slide(Vector3.UP).normalized()
 
 
 # What only the work held up comes down once nobody is working.
@@ -421,10 +459,25 @@ func _physics_process(delta: float) -> void:
 		elif _clock >= hand.tell:
 			hand.enemy.notice("told")
 	if away < DRAWN_M:
+		_keep_up()
 		_play(delta)
 	_kick(ball, delta)
+	if away < DRAWN_M:
+		_lay_blots()
 	if _pack.is_empty():
 		_pack_up(delta, away)
+
+
+# While the ball is on its way here the act starts over before it is told to the end.
+func _keep_up() -> void:
+	if not _post.has("until") or not _busy(_acts[0]) or _player.planar_velocity().length() < QUIET_SPEED:
+		return
+	var stage: Dictionary = _acts[0]
+	var loop: float = stage.act.loop
+	var t := fposmod(_clock, loop)
+	if t >= float(_post.until) and t < float(_post.until) + UNTIL_S:
+		_clock += loop - t
+		stage.beat = floori((_clock - float(stage.act.beat)) / loop)
 
 
 # One look a tenth of a second is plenty for somebody who is busy.
@@ -437,6 +490,11 @@ func _watch(ball: Vector3) -> void:
 		var to: Vector3 = ball - hand.enemy.global_position
 		var far := to.length()
 		near = minf(near, far)
+		if _post.has("alert"):
+			if far < float(_post.alert):
+				_first_awake("seen")
+				return
+			continue
 		var reach: float = hand.alert
 		var ahead: float = _front(hand).dot(to / maxf(0.01, far))
 		var loud := speed > LOUD_SPEED
@@ -529,6 +587,9 @@ func _startle(hand: Dictionary, ball: Vector3, delta: float) -> void:
 	if hand.tumbles:
 		_tumble(hand, delta)
 		return
+	if hand.spills:
+		_fall_off(hand, delta)
+		return
 	hand.woken += delta
 	var enemy = hand.enemy
 	var to: Vector3 = ball - enemy.global_position
@@ -540,6 +601,71 @@ func _startle(hand: Dictionary, ball: Vector3, delta: float) -> void:
 	if t >= 1.0:
 		_pack.erase(hand)
 		enemy.end_work()
+
+
+func _fall_off(hand: Dictionary, delta: float) -> void:
+	var enemy = hand.enemy
+	hand.woken += delta
+	var away: Vector3 = hand.away
+	# It turns round to look, and leans further each time it wobbles.
+	var looks := lerp_angle(hand.yaw, atan2(away.x, away.z) + hand.front, smoothstep(0.0, 0.2, hand.woken))
+	var shaky := clampf(hand.woken / WOBBLE_S, 0.0, 1.0)
+	var t := clampf((hand.woken - WOBBLE_S) / (SPILL_S - WOBBLE_S), 0.0, 1.0)
+	var keg: Dictionary = _props[0]
+	if t > 0.0 and not keg.loose:
+		_set_loose(keg, Vector3.ZERO)
+		keg.rolls = -away * KEG_ROLLS
+		keg.turned = 0.0
+		keg.lay = keg.view.global_basis.orthonormalized()
+	var spot: Vector3 = hand.from + away * SPILL_M * (1.0 - (1.0 - t) * (1.0 - t))
+	var ground: float = _terrain.height(spot.x, spot.z) + enemy.half_height
+	spot.y = maxf(ground, lerpf(hand.from.y, ground, t * t) + sin(PI * t) * SPILL_UP)
+	var tips := sin(TAU * WOBBLES * shaky) * WOBBLE * shaky * (1.0 - t)
+	enemy.global_transform = Transform3D(Basis(away, tips) * Basis(Vector3.UP.cross(away), TAU * smoothstep(0.0, 1.0, t)) * Basis(Vector3.UP, looks), spot)
+	if t >= 1.0:
+		_pack.erase(hand)
+		enemy.end_work()
+
+
+# On along the ground by itself until it has no way left. Whatever is hit by the ball flies.
+func _roll_on(prop: Dictionary, ball: Vector3, delta: float) -> void:
+	var view: MeshInstance3D = prop.view
+	var way: Vector3 = prop.rolls.normalized()
+	var push: Vector3 = _player.planar_velocity()
+	var gap := view.global_position - ball
+	if gap.slide(Vector3.UP).length() < Tuning.RADIUS + KEG_RADIUS * float(prop.size) and absf(gap.y) < 3.0 and push.length() > 3.0:
+		prop.rolls = Vector3.ZERO
+		prop.erase("lay")
+		prop.flying = push * 0.9 + Vector3.UP * (3.0 + push.length() * 0.18)
+		return
+	var speed := maxf(0.0, prop.rolls.length() - KEG_SLOWS * delta)
+	prop.rolls = way * speed
+	prop.turned += speed * delta / (KEG_RADIUS * float(prop.size))
+	prop.rolled = prop.get("rolled", 0.0) + delta
+	var at: Vector3 = view.global_position + prop.rolls * delta
+	at.y = _terrain.height(at.x, at.z) + KEG_RADIUS * float(prop.size)
+	var across := Basis(Vector3.UP.cross(way), Vector3.UP, way)
+	var lie: Basis = (prop.lay as Basis).slerp(across, smoothstep(0.0, KEG_TURNS_S, prop.rolled))
+	view.global_transform = Transform3D(Basis(Vector3.UP.cross(way), prop.turned) * lie * Basis.from_scale(Vector3.ONE * prop.size), at)
+
+
+# Whatever has a dark patch under it keeps it, wherever it goes.
+func _lay_blots() -> void:
+	for prop in _props:
+		if prop.blot == null or not is_instance_valid(prop.view):
+			continue
+		var view: MeshInstance3D = prop.view
+		var at := view.global_position
+		var ground: float = _terrain.height(at.x, at.z)
+		var low := view.global_transform * view.get_aabb()
+		var long: Vector3 = view.global_basis.x.slide(Vector3.UP)
+		GroundBlot.lay(prop.blot, Vector3(at.x, ground, at.z), _slope(at), (prop.row.blot as Vector2) * float(prop.size),
+			atan2(-long.z, long.x) if long.length() > 0.2 else 0.0, (low.position.y - ground) / BLOT_GONE_M)
+
+
+func _slope(at: Vector3) -> Vector3:
+	return Vector3(_terrain.height(at.x - 0.5, at.z) - _terrain.height(at.x + 0.5, at.z), 1.0,
+		_terrain.height(at.x, at.z - 0.5) - _terrain.height(at.x, at.z + 0.5)).normalized()
 
 
 # Head over heels off its barrel and on along the slope, and up again.
@@ -563,12 +689,17 @@ func _kick(ball: Vector3, delta: float) -> void:
 		if not is_instance_valid(prop.view) or not prop.row.get("kick", false):
 			continue
 		var view: MeshInstance3D = prop.view
-		if not prop.loose:
+		if prop.rolls != Vector3.ZERO:
+			_roll_on(prop, ball, delta)
+			continue
+		# A barrel that has rolled out still stands in the way of the next ball.
+		if not prop.loose or prop.has("lay"):
 			var gap := view.global_position - ball
 			var push: Vector3 = _player.planar_velocity()
 			if Vector2(gap.x, gap.z).length() > Tuning.RADIUS + float(prop.row.get("wide", KICK_NEAR_M)) * float(prop.stage.size) or absf(gap.y) > 3.0 or push.length() < 3.0:
 				continue
 			_set_loose(prop, push * 0.9 + Vector3.UP * (3.0 + push.length() * 0.18))
+			prop.erase("lay")
 			_drop(prop.stage)
 		if prop.flying == Vector3.ZERO:
 			continue
