@@ -140,9 +140,23 @@ func _far_away() -> void:
 	await process_frame
 	lake._process(0.02)
 	t.check("it is drawn again as soon as the water is", mirror.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
-	ball.shown = Vector3(0, level + 0.9, -200)
+	# The hall looks this way too, but rock stands between it and the lake.
+	var drawn := func() -> int: return lake.find_children("*", "GeometryInstance3D", true, false).filter(func(view: GeometryInstance3D) -> bool: return view.is_visible_in_tree()).size()
+	t.check("the lake and its lamps are drawn", drawn.call() > 2)
+	eye.position.z = 10.0
+	eye.rotation.y = PI
+	ball.shown = Vector3(0, level + 0.9, 10)
 	lake._process(0.02)
-	t.check("it costs nothing far from it", mirror.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+	t.check("nothing of it is drawn from the hall, in the picture or in the mirror", drawn.call() == 0 and mirror.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+	eye.position.z = (row["box"] as Rect2).position.y - StillLake.NEAR_M - StillLake.AWAY_M * 0.5
+	lake._process(0.02)
+	t.check("it stays away until the eye is well inside", drawn.call() == 0)
+	eye.position.z += StillLake.AWAY_M
+	lake._process(0.02)
+	t.check("then it is there", drawn.call() > 2)
+	eye.position.z -= StillLake.AWAY_M
+	lake._process(0.02)
+	t.check("and it does not flicker at the edge", drawn.call() > 2)
 	t.check("nothing in the lake can touch the ball", lake.find_children("*", "CollisionObject3D", true, false).is_empty())
 	t.check("no light dies with the stage", lake.find_children("*", "Light3D", true, false).is_empty())
 	eye.free()
