@@ -111,6 +111,8 @@ const DROP_PACE := 7.0
 # How high over the ball's foot the ground has to be to hold a lens that looks level, and so much less keeps it.
 const DROP_LENS_M := 3.4
 const DROP_KEEPS_M := 0.4
+# So long the lens stays in the ground or over it once it has changed, while the ball is in the picture from there.
+const DROP_HOLDS_S := 0.5
 # A built floor is at least so high over the ground.
 const SLAB_OVER_M := 0.1
 # A ball whose middle is higher over the ground than this flies, and its lens with it.
@@ -275,6 +277,7 @@ var _rib_turn := 0
 var _rib_seen: Array[bool] = [false, false, false, false, false, false]
 var _humped := false  # The ground between ball and lens is higher than under the lens.
 var _drop := false  # The bank or the edge of a drop behind the ball counts as a wall.
+var _drop_age := INF  # Seconds since that changed.
 var _room_seam := Vector3.ZERO
 var _room_settle := 0.0
 var _query := PhysicsShapeQueryParameters3D.new()
@@ -433,6 +436,7 @@ func forget_lens() -> void:
 	_in_rock = false
 	_lens_low = false
 	_drop = false
+	_drop_age = INF
 	_passes = 0.0
 	_rib = 0.0
 	_rib_rests = 0.0
@@ -1035,6 +1039,11 @@ func passes_ground() -> float:
 	return _passes
 
 
+# Whether the lens is meant to stand in the ground of a bank or behind the edge of a drop, and not over it.
+func wants_bank() -> bool:
+	return _drop
+
+
 # At the end of a wall its last rib stands between the lens and the ball, and nothing the lens can do in time leads round
 # it. That rock opens round the crosshair and the ball, down to the ball's foot: 0 it is whole, 1 it is open.
 func passes_rib() -> float:
@@ -1078,6 +1087,15 @@ func _pass_share(ball: Vector3, floor_at: Callable) -> float:
 		least = minf(least, _over(ball.lerp(eye, share), floor_at))
 	# A lens deep in the rock has nothing before it that is drawn.
 	return (1.0 - smoothstep(PASS_FULL_M, PASS_FROM_M, least)) * smoothstep(-0.6, -0.2, _over(eye, floor_at))
+
+
+# Whether the last picture's lens has the whole ball in the picture, with no ground before it but what is open.
+func _ball_shown(ball: Vector3) -> bool:
+	if not _land_eye.is_finite():
+		return false
+	var eye := ball + yaw_basis() * _land_eye
+	var local := cam.global_basis.inverse() * (ball - eye)
+	return absf(local.y) + ROOM_BALL_R < -local.z * tan(deg_to_rad(cam.fov) * 0.5) and (_passes > 0.5 or _sees(eye, ball))
 
 
 func _sees(at: Vector3, ball: Vector3) -> bool:
@@ -1544,7 +1562,10 @@ func _frame_ball(ball: Vector3, floor_at: Callable, previous: Vector3) -> LensWa
 		shift.x = clampf(shift.x, -frame * 0.85, frame * 0.85)
 		desired = ball + cam.global_basis * shift
 		cam.global_position = desired
-	_drop = _short_drop(ball, desired, floor_at)
+	_drop_age += _picture_step()
+	if _short_drop(ball, desired, floor_at) != _drop and (_drop_age >= DROP_HOLDS_S or not _ball_shown(ball)):
+		_drop = not _drop
+		_drop_age = 0.0
 	var land := _land(ball, desired, floor_at)
 	var gives := Vector3.INF
 	var lifted := false

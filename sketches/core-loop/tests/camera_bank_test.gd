@@ -38,6 +38,8 @@ const PAINTED := 0.03
 const FADES := ["res://assets/park/cliff_lens.gdshaderinc", "res://src/world/park/park_terrain.gd"]
 # The parks change, so a bank is looked for: degrees steep, from 3 m before the ball to 12 behind it.
 const BANKS := {"park_dam": {"the Dam's 30 degree bank": 30.0}}
+# On the foot of a bank the lens is wanted in the ground and out of it by turns.
+const FEET := {"park_dam": {"the foot of the Dam's north bank": Vector2(-162, 242)}}
 # Few parks have one as steep and even as this, so it is made up.
 const MADE_UP := "a 45 degree bank"
 const DROPS := {"park_pit": {"the Pit's first drop": Vector2(0, -272), "the Pit's third drop": Vector2(0, -101)}}
@@ -87,7 +89,7 @@ class Look extends "res://tools/support/camera_walk.gd":
 	# The ball rests or rolls while `turn` turns the view. Answers how often the lens goes through the ground, how often it
 	# is back within RETURN_S, and how high it stands at the end.
 	func hold(at: Vector3, way: Vector3, speed: float, lasts: float, look: Vector3, degrees: float, hz: int, turn := Callable()) -> Dictionary:
-		var out := {"through": 0, "back": 0, "bare": 0}
+		var out := {"through": 0, "back": 0, "bare": 0, "fickle": 0}
 		var step := 1.0 / hz
 		_ball.at = rest_on(at)
 		_ball.state.velocity = way * speed
@@ -97,6 +99,8 @@ class Look extends "res://tools/support/camera_walk.gd":
 		var shown := Vector3.INF
 		var within := false
 		var since := INF
+		var wants := false
+		var decided := INF
 		for tick in int((0.5 + lasts) * hz):
 			var now := maxf(tick * step - 0.5, 0.0)
 			var spot := at + way * speed * now
@@ -116,6 +120,11 @@ class Look extends "res://tools/support/camera_walk.gd":
 			var eye := rig.cam.global_position
 			shown = eye - _ball.at
 			since += step
+			decided += step
+			if rig.wants_bank() != wants and now > 0.0:
+				out.fickle += int(decided < RETURN_S - step)
+				decided = 0.0
+			wants = rig.wants_bank()
 			var over := eye.y - float(floor_at.call(eye.x, eye.z))
 			# In when it is well in and out when it is well out: a lens along the surface is neither.
 			var now_in := over < -0.3 if not within else over < 0.2
@@ -218,6 +227,9 @@ func _run() -> void:
 				_through(label, ball, up, height)
 				_still(label, ball, up, height)
 				_within(label, ball, up, height)
+		for label: String in FEET.get(row.map, {}):
+			var at: Vector2 = FEET[row.map][label]
+			_holds(label, Vector3(at.x, float(height.call(at.x, at.y)) + 1.0, at.y), height)
 		for label: String in DROPS.get(row.map, {}):
 			var at: Vector2 = DROPS[row.map][label]
 			var ball := Vector3(at.x, float(height.call(at.x, at.y)) + 1.0, at.y)
@@ -344,6 +356,22 @@ func _low_rise() -> void:
 
 # A view once round goes in and out once. A view that shivers where the lens goes in, and a ball that rolls across the bank
 # or down it, do not make it go to and fro.
+func _holds(label: String, ball: Vector3, height: Callable) -> void:
+	var up := _uphill(ball, height)
+	var fickle := 0
+	var note := ""
+	for hz: int in RATES:
+		for degrees: float in [20.0, 30.0]:
+			for way: Vector3 in [up.cross(Vector3.UP), -up]:
+				var walk := _look(height)
+				var got := walk.hold(ball, way, 14.0, 3.0, -up, degrees, hz)
+				if got.fickle > fickle:
+					fickle = got.fickle
+					note = "%s, %d up, %d Hz" % ["down" if way == -up else "across", degrees, hz]
+				walk.rig.free()
+	t.check("%s: the lens keeps its side for half a second" % label, fickle == 0, "%d changes too soon, %s" % [fickle, note])
+
+
 func _still(label: String, ball: Vector3, up: Vector3, height: Callable) -> void:
 	var round := 0
 	var shivers := 0
