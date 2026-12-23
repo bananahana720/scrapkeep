@@ -119,6 +119,10 @@ func _gathers_and_throws() -> void:
 	var far := []
 	for other in set_up["small"]:
 		far.append(snappedf(_off(other.global_position, set_up["at"]), 0.1))
+	var near := INF
+	for other in set_up["small"]:
+		near = minf(near, _off(other.global_position, ball))
+	t.check("round the ball, not into it", near > 2.2, "nearest %.1f m" % near)
 	t.check("the small machines are in the pile", far.all(func(d: float) -> bool: return d < Pile.PILED), str(far))
 	var ring = unit.telegraph()
 	t.check("the reversal has its own red ring", ring != null and ring.color.is_equal_approx(Palette.HAZARD) and is_equal_approx(ring.radius, MagTrapper.REPULSE_RADIUS), "")

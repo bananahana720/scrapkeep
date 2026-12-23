@@ -400,7 +400,7 @@ func _live(delta: float) -> bool:
 	if player != null and _rolled_in(player, pit.center):
 		_lose_pile(player)
 		return false
-	_pile.draw_in(delta)
+	_pile.draw_in(delta, ball)
 	if _polarity_flip:
 		if player != null and player.kit.slamming and player.state.on_floor():
 			var flat := Vector2(ball.x - _flip_center.x, ball.z - _flip_center.z).length()

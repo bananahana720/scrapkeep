@@ -15,6 +15,8 @@ const SMALL := 1.0
 const MOST := 5
 const DRAG := 7.5
 const DRAG_EVERY := 0.1
+# Between a drawn machine's middle and the ball's: they pile up round a ball that stands there.
+const CLEAR := 3.4
 const SCRAP_EVERY := 3
 # How near the middle a machine counts as part of the pile.
 const PILED := 5.0
@@ -79,14 +81,15 @@ func piled() -> Array:
 	return crew().filter(func(other): return _flat(_middle - other.global_position).length() <= PILED)
 
 
-func draw_in(delta: float) -> void:
+func draw_in(delta: float, ball: Vector3) -> void:
 	_drag_left -= delta
 	if _drag_left <= 0.0:
 		_drag_left = DRAG_EVERY
 		for other in crew():
 			var way := _flat(_middle - other.global_position)
-			if way.length() > 1.0:
-				other.knock(way, minf(DRAG, way.length() * 3.0) * float(other.weight))
+			var room := minf(way.length(), other.global_position.distance_to(ball) - CLEAR)
+			if way.length() > 1.0 and room > 0.1:
+				other.knock(way, minf(DRAG, room * 3.0) * float(other.weight))
 	_carry_scrap(delta, 1.0)
 
 
