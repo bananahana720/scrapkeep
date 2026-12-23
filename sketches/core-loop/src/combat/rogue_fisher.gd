@@ -10,7 +10,7 @@ const Rope := preload("res://src/combat/rival_rope.gd")
 const View := preload("res://src/combat/rival_view.gd")
 
 const FISH := {
-	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "tries": 8, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 78.0, "clears": 3.0, "leap_longest": 3.6,
+	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "tries": 8, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 62.0, "leap_long": 78.0, "leap_speed": 37.0, "clears": 3.0, "leap_longest": 3.6,
 	"view_metres": [18.0, 26.0, 36.0], "view_degrees": [35.0, 48.0, 24.0], "stays_off": 32.0, "shortest": 8.0,
 	"cast_beats": 3.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "swerve": 8.0, "grab": 6.0, "rope_height": 5.0, "snag": 5.0, "low_half": 0.45,
 	"rope": 12.0, "tow_seconds": 3.5, "tow_longest": 7.0, "close": 4.0, "sling_beats": 3.0, "sling_ahead": 1.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
@@ -241,14 +241,20 @@ func _watch_turns(delta: float) -> void:
 # the player sees and never between the camera and the ball. INF when no such place is near.
 # Places a ball can roll to come first. From any other it may throw, but it does not open there.
 func landing_spot() -> Vector3:
+	var near := _spot_in(FISH.leap_beats, FISH.leap_max)
+	# A ball that rolls away from it is further on by the time a long leap ends.
+	return near if near.is_finite() else _spot_in(FISH.leap_beats + 1.0, FISH.leap_long)
+
+
+func _spot_in(beats: float, reach: float) -> Vector3:
 	var cam := get_viewport().get_camera_3d()
-	var ball := PackPressure.predict(target, FISH.leap_beats * beat())
+	var ball := PackPressure.predict(target, beats * beat())
 	var from := View.eye(cam, _ball(), ball) if cam != null else ball
 	var best := Vector3.INF
 	var least := INF
 	var tried := 0
 	for want in _places_around(ball, cam):
-		var spot := _within(want)
+		var spot := _within(want, reach)
 		if not View.shows(cam, from, ball, spot) or not View.unhidden(cam, from, spot + Vector3.UP * half_height):
 			continue
 		var faults := 0.0
@@ -320,10 +326,10 @@ func _goes_in_front() -> bool:
 	return true
 
 
-func _within(spot: Vector3) -> Vector3:
+func _within(spot: Vector3, reach: float = FISH.leap_max) -> Vector3:
 	var step := spot - global_position
 	step.y = 0.0
-	return _on_ground(global_position + step.limit_length(float(FISH.leap_max)))
+	return _on_ground(global_position + step.limit_length(reach))
 
 
 func _on_ground(spot: Vector3) -> Vector3:
@@ -335,7 +341,9 @@ func _on_ground(spot: Vector3) -> Vector3:
 
 # How long the leap takes, in whole beats: longer and higher where the land between is in the way.
 func seconds_over(to: Vector3, least := 0.0) -> float:
-	var seconds: float = least if least > 0.0 else FISH.leap_beats * beat()
+	var flat := Vector2(to.x - global_position.x, to.z - global_position.z).length()
+	# However far it goes, it flies no faster: the player follows it with the eye.
+	var seconds: float = maxf(least if least > 0.0 else FISH.leap_beats * beat(), flat / float(FISH.leap_speed))
 	for k in range(1, 12):
 		var t := k / 12.0
 		var at := global_position.lerp(to, t)

@@ -401,6 +401,9 @@ func _leaps_over(hz: int) -> void:
 	var low: float = rogue.seconds_over(to)
 	ridge.top = 18.0
 	var high: float = rogue.seconds_over(to)
+	ridge.top = 0.0
+	var far: float = rogue.seconds_over(Vector3(78.0, rogue.half_height, 0.0))
+	_check(far > low and 78.0 / far <= 37.0, "%d Hz: a leap of 78 m takes %.2f s, no faster through the air" % [hz, far])
 	var apex: float = rogue.half_height + rogue.GRAVITY * high * high / 8.0
 	_check(high > low and apex > 18.0 + rogue.half_height, "%d Hz: a leap takes %.2f s on the flat and %.2f s over a ridge of 18 m" % [hz, low, high])
 	rogue.terrain = real
