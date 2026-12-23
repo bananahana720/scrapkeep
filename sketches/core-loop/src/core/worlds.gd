@@ -102,8 +102,8 @@ const ENDING := {
 	"free_roll": {"skippable": true, "blocking": false},
 }
 
-# What the table looks at as that line of ending_close(home) comes up, as a node of the supper. A run that
-# brought nobody home looks at the empty place last, without words.
+# ENDING.close_to for line `slot` of ending_close(home). With `home` empty, the slot after the last line
+# gives ENDING.empty_to. Any other slot gives "".
 static func ending_close_to(home: Array, slot: int) -> String:
 	var lines := ending_close(home)
 	if slot >= 0 and slot < lines.size():

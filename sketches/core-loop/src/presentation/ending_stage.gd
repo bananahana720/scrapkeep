@@ -981,13 +981,13 @@ func _empty_place(x: float) -> void:
 	var bare := _textured("nb3_riveted_gyro_metal", Color(0.56, 0.54, 0.50), 0.8, 0.6, 0.8)
 	var back := TABLE_Z - 0.3
 	_mesh(_chamfered(Vector3(1.0, 0.40, 0.62), 0.06), Vector3(x, TABLE_TOP + 0.20, back), enamel, left)
-	# The lid laps over the tin, with the seam shadowed under it.
+	# A darker slab sits under the lid's lip.
 	_slab(Vector3(1.02, 0.02, 0.64), Vector3(x, TABLE_TOP + 0.405, back), rubbed, left)
 	_mesh(_chamfered(Vector3(1.07, 0.13, 0.69), 0.05), Vector3(x, TABLE_TOP + 0.48, back), enamel, left)
 	for side in [-0.3, 0.3]:
 		_rod(0.04, Vector3(x + side - 0.09, TABLE_TOP + 0.41, back + 0.34), Vector3(x + side + 0.09, TABLE_TOP + 0.41, back + 0.34), bare, left)
 	_mesh(_chamfered(Vector3(0.12, 0.17, 0.05), 0.015), Vector3(x - 0.3, TABLE_TOP + 0.41, back - 0.35), bare, left)
-	# Paint worn to the metal where hands and table have had it.
+	# Bare metal blocks and slivers on the paint.
 	for corner in [-0.47, 0.47]:
 		_mesh(_chamfered(Vector3(0.1, 0.09, 0.1), 0.03), Vector3(x + corner, TABLE_TOP + 0.05, back - 0.28), bare, left)
 	for mark in [[0.22, 0.17, 0.2, 0.025], [0.3, 0.13, 0.09, 0.018], [-0.08, 0.28, 0.13, 0.015]]:
@@ -995,7 +995,7 @@ func _empty_place(x: float) -> void:
 	for end in [-0.2, 0.2]:
 		_limb(0.03, Vector3(x + end, TABLE_TOP + 0.55, back), Vector3(x + end, TABLE_TOP + 0.62, back), bare, left)
 	_limb(0.035, Vector3(x - 0.2, TABLE_TOP + 0.62, back), Vector3(x + 0.2, TABLE_TOP + 0.62, back), bare, left)
-	# The glove leans against the front of the tin, upright, where its five fingers read.
+	# The glove stands upright against the front of the tin.
 	var leather := _textured("nb3_pilot_illustrated_fabric", Color(0.66, 0.44, 0.22), 0.8)
 	var worn := _textured("nb3_pilot_illustrated_fabric", Color(0.50, 0.32, 0.17), 0.5)
 	var cuff := _textured("nb3_pilot_illustrated_fabric", Color(0.14, 0.30, 0.34), 0.8)

@@ -2,8 +2,8 @@
 extends SceneTree
 
 # Rule (src/ui/ending_sequence.gd, unit ST3): world k's picture shows world k's two ENDING lines
-# in order; no words stand under the supper, but the table still turns to what each closing line is
-# about, and to the empty place when nobody was brought home. Every ENDING line is at most 14 words.
+# in order; no words stand under the supper, but its table still turns to each closing line's node, and
+# to ENDING.empty_to when the home list is empty. Every ENDING line is at most 14 words.
 # ending_pictures_test owns what each picture shows.
 
 const Game := preload("res://src/game.gd")
@@ -26,7 +26,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_copy_table()
-	# Every closing line has someone to be about only for a run that brought Tally home.
+	# With "isles" home the list holds every closing line; with nobody home it ends on empty_to.
 	await _ending_of(["isles"], Worlds.ENDING.close_to)
 	await _ending_of([], [Worlds.ENDING.close_to[0], Worlds.ENDING.empty_to])
 	quit(_t.verdict())
