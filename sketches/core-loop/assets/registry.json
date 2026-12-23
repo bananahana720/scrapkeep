@@ -3067,6 +3067,17 @@
    }
   },
   {
+   "id": "ball_cannon",
+   "path": "res://assets/models/ball_cannon.glb",
+   "class": "shell",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd BALL (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/ball.py",
+    "note": "34316 triangles, 28786 vertices and 8 draws against the shell class at 11000, 11600 and 10: it needs lower levels of detail or a decided exception before it can ship"
+   }
+  },
+  {
    "id": "barge",
    "path": "res://assets/models/barge.glb",
    "class": "landmark",
@@ -46014,6 +46025,17 @@
    }
   },
   {
+   "id": "pilot_cannon_craft",
+   "path": "res://assets/models/pilot_cannon_craft.glb",
+   "class": "pilot",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd PILOT (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/cannon.py",
+    "note": "32200 triangles, 28051 vertices and 3 draws against the pilot class at 12000, 8100 and 5: it needs lower levels of detail or a decided exception before it can ship"
+   }
+  },
+  {
    "id": "pilot_tally_anim",
    "path": "res://assets/models/pilot_tally_anim.glb",
    "class": "pilot",
@@ -59544,6 +59566,59 @@
    }
   },
   {
+   "id": "cannon_fur_c.webp",
+   "path": "res://assets/textures/characters/cannon_fur_c.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/cannon.py"
+   }
+  },
+  {
+   "id": "cannon_fur_f.webp",
+   "path": "res://assets/textures/characters/cannon_fur_f.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/cannon.py"
+   }
+  },
+  {
+   "id": "cannon_gear_c.webp",
+   "path": "res://assets/textures/characters/cannon_gear_c.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/cannon.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "cannon_gear_m.webp",
+   "path": "res://assets/textures/characters/cannon_gear_m.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/cannon.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "cannon_gear_n.webp",
+   "path": "res://assets/textures/characters/cannon_gear_n.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/cannon.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
    "id": "combat_floor_apron_detail.png",
    "path": "res://assets/textures/craft/combat_floor_apron_detail.png",
    "class": "texture",
@@ -61336,6 +61411,7 @@
   "ball_look_cutaway_cockpit",
   "ball_look_gyro",
   "ball_sable",
+  "ball_cannon",
   "ballast_heavy_clips",
   "barge",
   "barge_detail1",
@@ -63785,6 +63861,7 @@
   "pilot_rivet_anim_tripo",
   "pilot_sable_anim_tripo",
   "pilot_sable_craft",
+  "pilot_cannon_craft",
   "pilot_semaphore_flag",
   "pilot_spool_drum",
   "pilot_tally_anim",
@@ -63977,10 +64054,15 @@
   "rogue_haul_skip",
   "rubble_cluster",
   "sable_fur_c.webp",
+  "cannon_fur_c.webp",
   "sable_fur_f.webp",
+  "cannon_fur_f.webp",
   "sable_gear_c.webp",
+  "cannon_gear_c.webp",
   "sable_gear_m.webp",
+  "cannon_gear_m.webp",
   "sable_gear_n.webp",
+  "cannon_gear_n.webp",
   "sable_stake",
   "salvage_corrosive_brine_mask.png",
   "salvage_heroes_sheet.jpg",

@@ -7,6 +7,8 @@ uniform vec4 enamel : source_color = vec4(0.22, 0.98, 0.83, 1.0);
 uniform vec4 pilot_ink : source_color = vec4(1.0);
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform int stamp = -1;
+// How much of the rolling paint also covers the far wall behind the pilot. The rim always has all of it.
+uniform float far_paint : hint_range(0.0, 1.0) = 1.0;
 instance uniform float strength;
 instance uniform vec4 airflow; // Slipstream, travel phase, compression, drift.
 instance uniform vec3 pressure_axis = vec3(0.0, 1.0, 0.0);
@@ -127,6 +129,6 @@ void fragment() {
 	ALBEDO = mix(paint, sky, 0.70 * smoothstep(0.96, 1.0, sun));
 	float glaze = mix(0.96, 0.94, panel) + max(meridian, crown_belt) * 0.04;
 	float rim = shoulder * min(0.99, glaze + fresnel * 0.08 + rail * 0.12);
-	float pane = lining * (0.82 + rail * 0.16);
+	float pane = far_paint * lining * (0.82 + rail * 0.16);
 	ALPHA = strength * max(rim, pane);
 }
