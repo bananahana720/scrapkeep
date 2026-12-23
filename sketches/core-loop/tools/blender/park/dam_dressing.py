@@ -1315,7 +1315,7 @@ EXTRA_ROWS = {"eye_mouth": {"id": "eye_mouth", "element": "elevated_line", "land
                             "size": [20, 0, 30], "yaw_deg": 180, "verb": "roll", "ride_fact": "layer_mind_quote_spillway", "home": "",
                             "recipe": "dam_eye_mouth", "fit": "drape", "stamp": "plateau", "hole": False, "budget": "landform", "routes": [], "fragment": ""}}
 # Metres a skin runs on past its row's far end, to meet the next row's skin where the two rows leave a gap.
-REACH = {"intake_deck": 1.0}
+REACH = {"intake_deck": 1.0, "outlet_bucket": -2.0}
 # The start deck's back corner: where its haunch is measured from, the turns from north it spans, and how high it stands.
 CORNER_EYE = (140.0, -474.0)
 CORNER_TURNS = (-5.0, 95.0)
@@ -1908,6 +1908,12 @@ def add_perimeter_skirt(d, out, depth=1.2, tone="concrete_dk"):
         ln = math.hypot(dx, dz)
         if ln < 1e-4:
             continue
+        # Skip edges sitting on the cut-back south face of outlet_bucket, where dam_outlet_bucket_wall closes the deck.
+        if d.id == "outlet_bucket":
+            lax, laz = d.fr.local(a[0], a[1])
+            lbx, lbz = d.fr.local(b[0], b[1])
+            if laz >= 5.95 and lbz >= 5.95:
+                continue
         # Outward normal in XZ: pick sign pointing away from the adjacent facet's centroid.
         mx, mz = 0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])
         nx, nz = -dz, dx
@@ -1926,6 +1932,64 @@ def add_perimeter_skirt(d, out, depth=1.2, tone="concrete_dk"):
         out.add("enamel", [p0, p3, p2, p1], col, up=False)
 
 
+def add_outlet_bucket_wall(d, wall, col, lz_start=6.0, lz_crest=7.6, lz_wall=10.3, foot_y=-1.25):
+    """Straight concrete south abutment wall + seamless level deck extension replacing the zigzag drape past lz=6.0.
+    Follows the ramp slope (0.25 m/m) from 3.50+OFF_BASE at lz=6.0 up to 3.90+OFF_BASE at lz=7.6 (clearing the 3.88 m
+    ground peak at lz=7.5), runs level to the straight face at lz=10.3 (0.2 m past the 10.1 m terrain toe), and drops
+    vertically to foot_y (-1.25 m) with closed cheek walls on both sides. Identical vertices go into `wall` and `col`."""
+    hw = d.wid / 2.0
+    y0 = d.fr.y0
+    y_start = 3.50 + OFF_BASE
+    y_top = 3.90 + OFF_BASE
+    y_band = 0.65
+    y_bot = foot_y
+
+    def pt(lx, wy, lz):
+        return (lx, wy - y0, lz)
+
+    def emit_quad(a, b, c, dd, color):
+        wall.add("enamel", [a, b, c, dd], color, up=False)
+        col.add("col", [a, b, c, dd], color, up=False)
+
+    # 6 poured-concrete bays (4 m wide across [-12, 12]), outward winding verified for Godot (+Y up, +Z south).
+    xs = [-hw + k * (2.0 * hw / 6.0) for k in range(7)]
+    for k in range(6):
+        x0, x1 = xs[k], xs[k + 1]
+        tone_k = tint(C("concrete" if k % 2 == 0 else "concrete2"), 0.94 + 0.08 * hn(d.id, "bwall", k))
+        deck_k = tint(C("concrete_lt" if k % 2 == 0 else "concrete"), 0.93 + 0.07 * hn(d.id, "bdeck", k))
+        foot_k = tint(mixc(C("concrete_dk"), C("wet"), 0.14), 0.95 + 0.06 * hn(d.id, "bfoot", k))
+        # Deck slope continuity strip (lz 6.0 -> 7.6): normal up-and-north.
+        emit_quad(pt(x0, y_start, lz_start), pt(x0, y_top, lz_crest), pt(x1, y_top, lz_crest), pt(x1, y_start, lz_start), deck_k)
+        # Level deck strip (lz 7.6 -> 10.3): normal +Y.
+        emit_quad(pt(x0, y_top, lz_crest), pt(x0, y_top, lz_wall), pt(x1, y_top, lz_wall), pt(x1, y_top, lz_crest), deck_k)
+        # Straight vertical south face (lz = 10.3): upper weathered course + darker damp lower band, normal +Z.
+        emit_quad(pt(x0, y_top, lz_wall), pt(x0, y_band, lz_wall), pt(x1, y_band, lz_wall), pt(x1, y_top, lz_wall), tone_k)
+        emit_quad(pt(x0, y_band, lz_wall), pt(x0, y_bot, lz_wall), pt(x1, y_bot, lz_wall), pt(x1, y_band, lz_wall), foot_k)
+        # Closed north back face (lz = 6.0): normal -Z (keeps volume watertight and manifold).
+        emit_quad(pt(x1, y_start, lz_start), pt(x1, y_band, lz_start), pt(x0, y_band, lz_start), pt(x0, y_start, lz_start), tone_k)
+        emit_quad(pt(x1, y_band, lz_start), pt(x1, y_bot, lz_start), pt(x0, y_bot, lz_start), pt(x0, y_band, lz_start), foot_k)
+        # Underside closure at y_bot: normal -Y.
+        emit_quad(pt(x0, y_bot, lz_wall), pt(x0, y_bot, lz_start), pt(x1, y_bot, lz_start), pt(x1, y_bot, lz_wall), foot_k)
+
+    # Closed west (-hw) and east (+hw) cheek walls split cleanly into slope + flat sections, bottom at y_bot.
+    for side in (-1.0, 1.0):
+        x = side * hw
+        w_col = tint(C("concrete"), 0.92 + 0.06 * hn(d.id, "bcheek", int(side)))
+        wf_col = tint(mixc(C("concrete_dk"), C("wet"), 0.14), 0.96)
+        if side < 0:
+            # Normal -X.
+            emit_quad(pt(x, y_start, lz_start), pt(x, y_band, lz_start), pt(x, y_band, lz_crest), pt(x, y_top, lz_crest), w_col)
+            emit_quad(pt(x, y_top, lz_crest), pt(x, y_band, lz_crest), pt(x, y_band, lz_wall), pt(x, y_top, lz_wall), w_col)
+            emit_quad(pt(x, y_band, lz_start), pt(x, y_bot, lz_start), pt(x, y_bot, lz_crest), pt(x, y_band, lz_crest), wf_col)
+            emit_quad(pt(x, y_band, lz_crest), pt(x, y_bot, lz_crest), pt(x, y_bot, lz_wall), pt(x, y_band, lz_wall), wf_col)
+        else:
+            # Normal +X.
+            emit_quad(pt(x, y_top, lz_crest), pt(x, y_band, lz_crest), pt(x, y_band, lz_start), pt(x, y_start, lz_start), w_col)
+            emit_quad(pt(x, y_top, lz_wall), pt(x, y_band, lz_wall), pt(x, y_band, lz_crest), pt(x, y_top, lz_crest), w_col)
+            emit_quad(pt(x, y_band, lz_crest), pt(x, y_bot, lz_crest), pt(x, y_bot, lz_start), pt(x, y_band, lz_start), wf_col)
+            emit_quad(pt(x, y_band, lz_wall), pt(x, y_bot, lz_wall), pt(x, y_bot, lz_crest), pt(x, y_band, lz_crest), wf_col)
+
+
 def build_row(rid, rows, ground):
     """Everything one `dam_<rid>` recipe holds: the dresser, the exception parts and the notes."""
     row = rows[rid]
@@ -1933,6 +1997,7 @@ def build_row(rid, rows, ground):
     cls = "park_large" if large else "landform"
     cap = BUDGETS[cls]["tris"]
     extra, lens, col = Out(cap), Out(cap), Out(cap)
+    wall = Out(cap)
     order = [r for r in rows if r in STYLES]
     d = Dress(row, ground, cap, covered=covered_by(rid, rows, order))
     notes = {}
@@ -1946,10 +2011,13 @@ def build_row(rid, rows, ground):
     elif rid == "intake_deck":
         notes.update(build_corner(d, extra))
         d.base.cap = cap - extra.tris()
+    elif rid == "outlet_bucket":
+        add_outlet_bucket_wall(d, wall, col)
+        d.base.cap = cap - wall.tris() - col.tris()
     STYLES[rid](d)
     if rid in SKIRTED:
         add_perimeter_skirt(d, extra)
-    return d, extra, lens, col, cls, notes
+    return d, extra, lens, col, wall, cls, notes
 
 
 def check_flush(d, rid):
@@ -1987,15 +2055,17 @@ def build(rid, out_dir, rows, ground, count_only=False):
         has_col = False
         notes = {}
     else:
-        d, extra, lens, col, cls, notes = build_row(rid, rows, ground)
+        d, extra, lens, col, wall, cls, notes = build_row(rid, rows, ground)
         flush = check_flush(d, rid)
-        base_total = d.base.tris() + extra.tris() + lens.tris() + col.tris()
+        base_total = d.base.tris() + extra.tris() + lens.tris() + wall.tris() + col.tris()
         assert base_total <= BUDGETS[cls]["tris"], (rid, "base over class", base_total, cls)
-        info = {"counts": {"base": d.base.tris() + extra.tris() + lens.tris(), "col": col.tris(), "detail1": d.d1.tris(), "detail2": d.d2.tris()},
+        info = {"counts": {"base": d.base.tris() + extra.tris() + lens.tris() + wall.tris(), "col": col.tris(), "detail1": d.d1.tris(), "detail2": d.d2.tris()},
                 "cls": cls, "flush": flush}
         has_col = rid in HAS_COL
         if has_col:
             base_nodes = [(name, [d.base], True), (name + "_arch", [extra, lens], True), (name + "-col", [col], False)]
+        elif rid == "outlet_bucket":
+            base_nodes = [(name, [d.base], True), (name + "_skirt", [extra], True), (name + "_wall", [wall], True), (name + "_wall-col", [col], False)]
         elif rid in SKIRTED:
             base_nodes = [(name, [d.base], True), (name + "_skirt", [extra], True)]
         else:
@@ -2045,7 +2115,10 @@ def registry_rows(results):
             if fname == name and name == "dam_intake_deck":
                 row["exception"] = {"draws": 2}
                 row["exception_why"] = "The deck's drape and the haunch in its back corner are two primitives, so the drape's flush contract reads without the haunch; the landform class allows one draw."
-            if fname == name and name[4:] in SKIRTED:
+            if fname == name and name == "dam_outlet_bucket":
+                row["exception"] = {"draws": 4}
+                row["exception_why"] = "The drape, its perimeter skirt on the north/side edges, the straight concrete south abutment wall with its deck extension, and the wall's -col trimesh are four primitives; the landform class allows one draw."
+            elif fname == name and name[4:] in SKIRTED:
                 row["exception"] = {"draws": 2}
                 row["exception_why"] = "The drape and its perimeter concrete skirt diving below ground are two primitives, so the drape's flush contract reads without the skirt; the landform class allows one draw."
             if fname == name and name == "dam_spillway_tunnel":
