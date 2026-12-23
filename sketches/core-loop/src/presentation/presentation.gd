@@ -5,6 +5,7 @@ const Juice := preload("res://src/presentation/juice.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
@@ -29,6 +30,7 @@ const PipeLook := preload("res://src/presentation/pipe_look.gd")
 const WindowLamps := preload("res://src/presentation/window_lamps.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
+const Neighbours := preload("res://src/presentation/neighbours.gd")
 const BrindleAtWork := preload("res://src/presentation/brindle_at_work.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
@@ -53,6 +55,7 @@ const TroughFlood := preload("res://src/presentation/trough_flood.gd")
 const TroughTimber := preload("res://src/presentation/trough_timber.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
+const BeatShake := preload("res://src/presentation/beat_shake.gd")
 
 
 var _cliff_cut := Vector4.ZERO
@@ -83,6 +86,7 @@ var flourish_cues
 var set_dressing: Node3D
 var park_props: Node3D
 var ambient_life: Node3D
+var neighbours: Node3D
 var brindle_at_work: Node3D
 var work_machines: Node3D
 var site_markers: Node3D
@@ -175,6 +179,9 @@ func setup(ctx_ref, staged := false) -> void:
 		line_view.setup(ctx.player, ctx.camera.cam, ctx.events, ctx.spawner.relic_swaps.active_vfx_snapshot().chords)
 	juice.audio = audio
 	juice.vfx = vfx
+	var dull_hit := DullHit.new()
+	add_child(dull_hit)
+	dull_hit.setup(ctx, juice, vfx)
 	if staged:
 		await get_tree().process_frame
 	status_marks = StatusMarks.new()
@@ -228,7 +235,7 @@ func setup(ctx_ref, staged := false) -> void:
 	ceremony.carded.connect(func(part_id: String): banner.mark_seen(RewardCeremony.FIND_CARD + part_id))
 	panel_fx = PanelFx.new()
 	add_child(panel_fx)
-	panel_fx.setup(ctx, audio)
+	panel_fx.setup(ctx, audio, vfx)
 	flourish = FlourishPlayer.new()
 	add_child(flourish)
 	flourish.setup(ctx)
@@ -250,6 +257,9 @@ func setup(ctx_ref, staged := false) -> void:
 	w50_assets = W50AssetHooks.new()
 	add_child(w50_assets)
 	w50_assets.setup(ctx)
+	var beat_shake := BeatShake.new()
+	add_child(beat_shake)
+	beat_shake.setup(ctx, audio, vfx, func(): return park_props if is_instance_valid(park_props) else null)
 	wire_optional()
 	GraphicsPreset.register_dressing_host(self)
 	if not get_tree().node_added.is_connected(_on_node_added):
@@ -605,6 +615,12 @@ func w1_material(kind: String) -> Material:
 	return SpillwayScenery.w1_pbr_material(kind)
 
 
+# The same finish with its maps fixed to the piece, for what world code swings, drops or throws. Null for a name
+# World 1 has no set for: the model's own finish stays.
+func w1_riding(kind: String) -> Material:
+	return SpillwayScenery.w1_riding_material(kind)
+
+
 # Gives every `world_rock` slot under `root` the one shared stone, for world code that draws its own rock.
 func dress_world_rock(root: Node) -> void:
 	WorldSurface.dress(root)
@@ -637,6 +653,10 @@ func _sync_dressing() -> void:
 		work_machines = WorkMachines.new()
 		add_child(work_machines)
 		work_machines.setup(ctx)
+	if not is_instance_valid(neighbours):
+		neighbours = Neighbours.new()
+		add_child(neighbours)
+		neighbours.setup(ctx)
 	if not is_instance_valid(brindle_at_work):
 		brindle_at_work = BrindleAtWork.new()
 		add_child(brindle_at_work)

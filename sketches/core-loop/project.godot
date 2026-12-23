@@ -69,6 +69,11 @@ cliff_bank={
 "value": Vector3(0, 0, 0)
 }
 
+tick_crack={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+
 horde_clear_effects={
 "type": "bool",
 "value": false
@@ -148,6 +153,14 @@ threat_fill_scale={
 water_flow_scale={
 "type": "float",
 "value": 1.0
+}
+water_waves={
+"type": "sampler2D",
+"value": "res://assets/textures/water/water_waves.png"
+}
+water_foam={
+"type": "sampler2D",
+"value": "res://assets/textures/water/water_foam.png"
 }
 water_basin={
 "type": "vec4",

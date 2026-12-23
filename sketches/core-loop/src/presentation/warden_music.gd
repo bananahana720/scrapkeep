@@ -1,0 +1,138 @@
+extends RefCounted
+
+# How a Warden's fight music rises and falls, per band (a pack's theme). The packs' files stay as
+# they are: a row turns the band's own stems up or down in a section and brings in guests, stems of
+# other packs that play only while that section does. The sequencer opens a guest with its section
+# and lets it go with it, so the music follows the fight and never holds it up. A band without a
+# row plays as its pack is written.
+#
+# own: dB on the band's stems by section.
+# swells: how a stem moves as its section opens: swell [from dB, to dB, bars it waits, bars it takes];
+# open_hz, the voice starts with nothing above this pitch and is whole after open_bars.
+# guests: the stems of other packs by section, with the same swell and open_hz.
+# fill: a guest that plays from a landed hit up to the drop's beat, ending at its end_bar.
+# ring: the bars the band takes to fade when a breath cuts in, by stem.
+# Bars are the section's own; a guest's start_bar counts the bars of its own clip,
+# and an on_entry guest starts there wherever in the bar its section begins.
+
+const SILENT_DB := -80.0
+const HELD := {"drums": -4.5, "bass": -4.5, "other": -4.5}
+# The entrance: a far drum over the bass, the tune last, so the Warden's first warning is heard.
+const FAR := {"drums": -12.5, "bass": 0.0, "other": SILENT_DB}
+const WAKE := {
+	"drums": {"swell": [-8.0, 0.0, 0.0, 4.0], "open_hz": 2500.0, "open_bars": 4.0},
+	"bass": {"swell": [4.5, 0.0, 2.5, 1.5]},
+	"other": {"swell": [SILENT_DB, 0.0, 3.5, 0.5]},
+}
+# World 3's bands carry their bass inside the tune, so there the tune starts dark in its place.
+const FAR_TUNE := {"drums": -12.5, "bass": SILENT_DB, "other": -4.5}
+const WAKE_TUNE := {
+	"drums": {"swell": [-8.0, 0.0, 0.0, 4.0], "open_hz": 2500.0, "open_bars": 4.0},
+	"other": {"swell": [-3.0, 0.0, 0.0, 4.0], "open_hz": 300.0, "open_bars": 4.0},
+}
+const DARK := {"other": {"open_hz": 300.0, "open_bars": 1000.0}}
+# The band's last notes under the breath, in bars.
+const RING := {"drums": 0.75, "bass": 0.5, "other": 1.0}
+# The park's tune is back at once, its bass under it and its drums after a bar and a half.
+const HOME := {
+	"drums": {"swell": [SILENT_DB, 0.0, 1.5, 1.5]},
+	"bass": {"swell": [-6.0, 0.0, 0.0, 2.0]},
+}
+const HIT := {"pack": "mind", "clip": "pivot", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "on_entry": true, "swell": [0.0, SILENT_DB, 0.25, 0.5]}
+const HOME_HIT := {"pack": "mind", "clip": "pivot", "stem": "drums", "volume_db": 1.0, "lowpass_hz": null, "on_entry": true, "swell": [0.0, SILENT_DB, 0.25, 0.75]}
+# One world's guests: the drums of its older boss climb in as the guard gives, and the tune the
+# player rolled to there is what is left when it breaks.
+const W1_DRUMS := {"pack": "boss_brindle", "clip": "build", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "late_ms": 8.0, "swell": [-14.0, 0.0, 0.0, 4.0]}
+const W1_TUNE := {"pack": "roam_spillway", "clip": "calm", "stem": "other", "volume_db": 6.0, "lowpass_hz": null, "swell": [-12.0, 0.0, 0.0, 1.5], "open_hz": 900.0, "open_bars": 2.0}
+const W2_DRUMS := {"pack": "boss_waking", "clip": "build", "stem": "drums", "volume_db": 0.0, "lowpass_hz": null, "late_ms": -8.0, "swell": [-14.0, 0.0, 0.0, 4.0]}
+const W2_TUNE := {"pack": "roam_dig", "clip": "calm", "stem": "other", "volume_db": 8.0, "lowpass_hz": null, "swell": [-12.0, 0.0, 0.0, 1.5], "open_hz": 900.0, "open_bars": 2.0}
+const W3_DRUMS := {"pack": "boss_mind", "clip": "build", "stem": "drums", "volume_db": -2.0, "lowpass_hz": null, "swell": [-14.0, 0.0, 0.0, 4.0]}
+const W3_TUNE := {"pack": "roam_highdraft", "clip": "calm", "stem": "other", "volume_db": 6.0, "lowpass_hz": null, "swell": [-12.0, 0.0, 0.0, 1.5], "open_hz": 900.0, "open_bars": 2.0}
+const DROP_HIT := {"pack": "mind", "clip": "pivot", "stem": "drums", "volume_db": 6.0, "lowpass_hz": null, "on_entry": true, "swell": [0.0, SILENT_DB, 0.25, 0.5]}
+# Outside the dam a drop brings drums only: no tune from another key.
+const W1 := {
+	"own": {"pivot": FAR, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": -1.5, "bass": 4.0, "other": 1.0}},
+	"swells": {"build": WAKE, "home": HOME},
+	"ring": RING,
+	"guests": {"telegraph": [W1_DRUMS], "open": [W1_TUNE, HIT], "break": [W1_TUNE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT]},
+}
+const W2 := {
+	"own": {"pivot": FAR, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": -1.5, "bass": 4.0, "other": 1.0}},
+	"swells": {"build": WAKE, "home": HOME},
+	"ring": RING,
+	"guests": {"telegraph": [W2_DRUMS], "open": [W2_TUNE, HIT], "break": [W2_TUNE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT]},
+}
+const W3 := {
+	"own": {"pivot": FAR_TUNE, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": 0.0, "other": 2.0}},
+	"swells": {"pivot": DARK, "build": WAKE_TUNE, "home": HOME},
+	"ring": RING,
+	"guests": {"telegraph": [W3_DRUMS], "open": [W3_TUNE, HIT], "break": [W3_TUNE, HIT], "home": [HOME_HIT], "drop": [DROP_HIT]},
+}
+const ROWS := {
+	"cable_reach": W1,
+	"dig_upper": W2,
+	"dig_deep": W2,
+	"highdraft": W3,
+	"highdraft_crown": W3,
+	"spillway": {
+		"own": {"pivot": FAR, "build": HELD, "telegraph": HELD, "open": HELD, "break": HELD, "drop": {"drums": -1.5, "bass": 4.0, "other": 1.0}},
+		"swells": {"build": WAKE, "home": HOME},
+		"ring": RING,
+		"guests": {
+			"telegraph": [W1_DRUMS],
+			"open": [W1_TUNE, HIT],
+			"break": [W1_TUNE, HIT],
+			"home": [HOME_HIT],
+			"drop": [
+				DROP_HIT,
+				# The first beat belongs to the hit; the second drummer follows it.
+				{"pack": "boss_brindle", "clip": "drop", "stem": "drums", "volume_db": 2.0, "lowpass_hz": null, "late_ms": 8.0, "swell": [SILENT_DB, 0.0, 0.2, 0.04]},
+				{"pack": "waking", "clip": "build", "stem": "other", "volume_db": -3.0, "lowpass_hz": null, "start_bar": 12.0},
+			],
+		},
+		"fill": {"pack": "boss_brindle", "clip": "pivot", "stem": "drums", "volume_db": -1.0, "lowpass_hz": null, "end_bar": 0.5},
+	},
+}
+
+# A test's rows, in place of ROWS.
+static var stand_in := {}
+
+
+static func reset_for_tests() -> void:
+	stand_in = {}
+
+
+static func row(theme: String) -> Dictionary:
+	return (stand_in if not stand_in.is_empty() else ROWS).get(theme, {})
+
+
+# resumed: the band comes back into a running fight, so its pivot is as loud as the fight itself.
+static func own_db(form: Dictionary, section: String, stem: String, resumed := false) -> float:
+	var level_of := "build" if resumed and section == "pivot" else section
+	return float((form.get("own", {}) as Dictionary).get(level_of, {}).get(stem, 0.0))
+
+
+# The band's own swells as a section opens. The build has them only as the fight's entrance, never
+# when it comes back after a drop, a breath or an ultimate.
+static func swells(form: Dictionary, section: String, after: String, resumed := false) -> Dictionary:
+	if (section == "build" and after != "pivot") or (resumed and section in ["pivot", "build"]):
+		return {}
+	return (form.get("swells", {}) as Dictionary).get(section, {})
+
+
+static func level(db: float) -> float:
+	return 0.0 if db <= SILENT_DB else db_to_linear(db)
+
+
+static func guests(form: Dictionary, section: String) -> Array:
+	return (form.get("guests", {}) as Dictionary).get(section, [])
+
+
+# Every guest a band can bring in, so all of them are read with the band and none in a fight.
+static func cast(form: Dictionary) -> Array:
+	var all: Array = []
+	for section in form.get("guests", {}):
+		all.append_array(form["guests"][section])
+	if form.has("fill"):
+		all.append(form["fill"])
+	return all
