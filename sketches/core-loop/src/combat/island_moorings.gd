@@ -2,16 +2,18 @@ extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
 const Rope := preload("res://src/combat/island_rope.gd")
+const Lash := preload("res://src/combat/island_lash.gd")
+const Ballast := preload("res://src/combat/island_ballast.gd")
 const Braid := preload("res://assets/shaders/island_braid.gdshader")
 
 const JERK_M := 13.0
 # What flies where a blow meets the ground: how many pieces, how large a patch, how fast, and their surface.
 const DEBRIS := {
-	"pluck": {"bits": 34, "piece": Vector3(0.09, 0.8, 0.09), "patch": Vector3(1.2, 0.1, 22), "speed": 11.0, "skin": "w1_mooring_rope"},
-	"ballast": {"bits": 30, "piece": Vector3(0.55, 0.45, 0.5), "patch": Vector3(2.2, 0.2, 2.2), "speed": 15.0, "skin": "nb3_w3_cloud_stone"},
+	"pluck": {"bits": 34, "puffs": 52, "piece": Vector3(0.09, 0.8, 0.09), "patch": Vector3(1.2, 0.1, 22), "speed": 11.0, "skin": "w1_mooring_rope"},
+	"ballast": {"bits": 30, "puffs": 26, "piece": Vector3(0.55, 0.45, 0.5), "patch": Vector3(2.2, 0.2, 2.2), "speed": 15.0, "skin": "nb3_w3_cloud_stone"},
 }
-# None of it is drawn this close to the lens, and it is whole from here on.
-const CLEAR_M := Vector2(10, 15)
+# None of it is drawn this close to the lens, and it is whole from here on. The ball is seen from 7 to 9 m away.
+const CLEAR_M := Vector2(4, 7)
 const SKIN := "res://assets/textures/pbr/%s_%s.png"
 const MODEL := "res://assets/models/world_three/iw_%s.glb"
 
@@ -26,6 +28,9 @@ var _tail: Array[MeshInstance3D] = []
 var _winches: Array[Node3D] = []
 var _runs := PackedFloat32Array()
 var _debris := {}
+# Two, because one may still be drawn in when the next is thrown.
+var _lashes: Array[Lash] = [Lash.new(), Lash.new()]
+var _ballast := Ballast.new()
 var _tops: Array = []
 var _wind: Node3D
 var _dark := _dye(Palette.CHARCOAL)
@@ -40,8 +45,8 @@ static func _dye(color: Color) -> ShaderMaterial:
 	return mat
 
 
-# Single-mesh pieces share their geometry. The jointed winch and ballast
-# keep their authored hierarchy, including the two separate teeth.
+# Single-mesh pieces share their geometry. The jointed winch
+# keeps its authored hierarchy, including the two separate teeth.
 func _shape(key: String) -> Mesh:
 	if not _shapes.has(key):
 		var scene := load(MODEL % key) as PackedScene
@@ -89,6 +94,9 @@ func build(terrain, feet: Array, tops: Array) -> void:
 		drum.visible = on_deck
 		_winches.append(drum)
 		_runs.append(0.0)
+	for lash in _lashes:
+		add_child(lash)
+	add_child(_ballast)
 	for kind: String in DEBRIS:
 		_debris[kind] = [_bits(DEBRIS[kind]), _puffs(DEBRIS[kind])]
 		for part: CPUParticles3D in _debris[kind]:
@@ -126,6 +134,9 @@ func pose(point: Vector3, ball: Vector3, gone: Array[bool], hits: int, opened: b
 
 
 func advance(delta: float) -> void:
+	for lash in _lashes:
+		lash.advance(delta)
+	_ballast.advance(delta)
 	for i in _strands.size():
 		_strands[i].advance(delta)
 		# A drum whose rope is gone runs free and slows down.
@@ -192,11 +203,33 @@ func tumble(point: Vector3, t: float) -> void:
 		anchor += axis * 4.0
 
 
-# Splinters or chips and low dust, thrown up where a blow met the ground.
-func burst(kind: String, at: Vector3, along: Vector3) -> void:
-	var flat := along.slide(Vector3.UP)
+func throw_lash(foot: Vector3, along: Vector3, terrain, warn: float) -> void:
+	var free := _lashes[0] if _lashes[0].age() >= _lashes[1].age() else _lashes[1]
+	free.throw(foot, along, terrain, warn)
+
+
+func drop_ballast(spot: Vector3, way: Vector3, warn: float) -> void:
+	_ballast.fall(spot, way, warn)
+
+
+func call_back() -> void:
+	for lash in _lashes:
+		lash.call_back()
+	_ballast.call_back()
+
+
+# Splinters or chips and low dust, thrown up where a blow met the ground: to both sides and on ahead of the ball, so
+# that none of it flies between the ball and the lens behind it.
+func burst(kind: String, at: Vector3, along: Vector3, way: Vector3, terrain) -> void:
+	if kind == "ballast":
+		_ballast.shatter(terrain)
+	var level := along.slide(Vector3.UP).normalized()
+	var turned := Basis.looking_at(level)
+	var patch: Vector3 = DEBRIS[kind].patch
+	var from := at + way * 2.5 + level * patch.z * level.dot(way) + Vector3.UP * 0.3
 	for part: CPUParticles3D in _debris[kind]:
-		part.global_transform = Transform3D(Basis.looking_at(flat) if flat.length() > 0.1 else Basis.IDENTITY, at + Vector3.UP * 0.3)
+		part.global_transform = Transform3D(turned, from)
+		part.direction = turned.inverse() * (Vector3.UP + way * 0.7)
 		part.restart()
 		part.emitting = true
 
@@ -241,7 +274,7 @@ static func _puffs(row: Dictionary) -> CPUParticles3D:
 	look.proximity_fade_distance = 1.5
 	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	var puffs := _thrown(row, QuadMesh.new(), look, "Puffs")
-	puffs.amount = 26
+	puffs.amount = row.puffs
 	puffs.lifetime = 0.9
 	puffs.spread = 80.0
 	puffs.gravity = Vector3.ZERO
@@ -275,12 +308,6 @@ static func _thrown(row: Dictionary, piece: PrimitiveMesh, look: StandardMateria
 	part.initial_velocity_min = row.speed * 0.4
 	part.initial_velocity_max = row.speed
 	return part
-
-
-func weight() -> Node3D:
-	var stone := _hardware("ballast")
-	add_child(stone)
-	return stone
 
 
 static func _span(part: MeshInstance3D, a: Vector3, b: Vector3, length: float) -> void:

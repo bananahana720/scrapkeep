@@ -17,6 +17,7 @@ const RING_DIES := 0.8
 const SWAY_M := 9.0
 
 var parted := false
+var _step := STEP
 var _paint := ShaderMaterial.new()
 var _length := 0.0
 var _foot := Vector3.ZERO
@@ -41,14 +42,14 @@ func build(foot: Vector3, head: Vector3) -> void:
 	_paint.set_shader_parameter("hemp", load(HEMP % "albedo"))
 	_paint.set_shader_parameter("relief", load(HEMP % "normal"))
 	_paint.set_shader_parameter("grain", load(HEMP % "roughness"))
-	mesh = _strands(_length)
+	mesh = _strands(_length, _step)
 	material_override = _paint
 	# Both loose ends stay inside this, wherever they whip.
 	custom_aabb = AABB(foot, Vector3.ZERO).expand(head).grow(_length * 0.9)
 
 
-static func _strands(length: float) -> ArrayMesh:
-	var rows := ceili(length / STEP) + 1
+static func _strands(length: float, step: float) -> ArrayMesh:
+	var rows := ceili(length / step) + 1
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var round_uv := PackedVector2Array()
@@ -58,7 +59,7 @@ static func _strands(length: float) -> ArrayMesh:
 		var first := points.size()
 		for r in rows:
 			for i in SIDES + 1:
-				points.append(Vector3(0.0, minf(r * STEP, length), 0.0))
+				points.append(Vector3(0.0, minf(r * step, length), 0.0))
 				normals.append(Vector3.UP)
 				round_uv.append(Vector2(float(i) / SIDES, 0.0))
 				lay.append(Vector2(TAU * k / STRANDS, 0.0))

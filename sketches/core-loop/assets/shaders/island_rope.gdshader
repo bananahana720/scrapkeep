@@ -12,6 +12,17 @@ uniform float open : hint_range(0.0, 1.0);
 uniform float fall : hint_range(0.0, 1.0);
 uniform vec3 aside;
 uniform vec3 sway;
+// The loose end that lies along the ground: how thick, the ground under it, how long it is, how far it is out, how high it
+// flies and how it trembles. Without a length it is one of the great ropes.
+uniform float girth = 1.0;
+uniform float deck[33];
+uniform float whole_m = 0.0;
+uniform float run_out : hint_range(0.0, 1.0);
+uniform float lift;
+uniform float tremble;
+uniform float clock;
+// Nearer than the first to the lens it is not drawn, and from the second on whole.
+uniform vec2 lens = vec2(10.0, 16.0);
 uniform sampler2D hemp : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -26,7 +37,19 @@ const float TILE = 16.4;
 varying float along;
 varying float near_end;
 
+vec3 loose(float s) {
+	vec3 level = normalize(vec3(head.x - foot.x, 0.0, head.z - foot.z));
+	float link = clamp(s / distance(foot, head), 0.0, 1.0) * 32.0;
+	int below = min(int(link), 31);
+	float ground = mix(deck[below], deck[below + 1], link - float(below));
+	vec3 at = foot + level * s;
+	at.y = ground + (ORBIT + STRAND) * girth + lift * (1.0 - exp(-max(s, 0.0) / 30.0));
+	float shiver = tremble * sin(s * 0.16 - clock * 46.0) * smoothstep(0.0, 30.0, s);
+	return at + cross(level, vec3(0.0, 1.0, 0.0)) * shiver + vec3(0.0, abs(shiver) * 0.5, 0.0);
+}
+
 vec3 middle(float s, bool upper) {
+	if (whole_m > 0.0) { return loose(s); }
 	float whole = distance(foot, head);
 	vec3 way = (head - foot) / whole;
 	float h = clamp(s / whole, 0.0, 1.0);
@@ -47,30 +70,32 @@ vec3 middle(float s, bool upper) {
 
 void vertex() {
 	float s = VERTEX.y;
+	if (whole_m > 0.0) { s *= max(run_out, 0.02) * whole_m / distance(foot, head); }
 	bool upper = s > cut_m;
 	vec3 at = middle(s, upper);
 	vec3 way = normalize(middle(s + 0.5, upper) - middle(s - 0.5, upper));
 	vec3 level = normalize(vec3(head.x - foot.x, 0.0, head.z - foot.z));
-	vec3 across = normalize(cross(way, level));
+	vec3 across = normalize(whole_m > 0.0 ? cross(level, vec3(0.0, 1.0, 0.0)) : cross(way, level));
 	vec3 over = cross(across, way);
 	near_end = open > 0.0 ? 1.0 - smoothstep(0.0, 9.0, abs(s - cut_m)) : 0.0;
-	float lay = UV2.x + TAU * s / LAY;
+	float lay = UV2.x + TAU * s / (LAY * girth);
 	vec3 out_from = across * cos(lay) + over * sin(lay);
 	float turn = UV.x * TAU;
 	vec3 round_strand = across * cos(turn) + over * sin(turn);
-	VERTEX = at + out_from * ORBIT * (1.0 + 0.55 * near_end) + round_strand * STRAND * (1.0 - 0.6 * near_end * near_end);
+	VERTEX = at + (out_from * ORBIT * (1.0 + 0.55 * near_end) + round_strand * STRAND * (1.0 - 0.6 * near_end * near_end)) * girth;
 	NORMAL = round_strand;
 	TANGENT = -across * sin(turn) + over * cos(turn);
 	BINORMAL = way;
 	along = s;
-	UV = vec2(UV.x * 2.0, s / TILE);
+	along /= girth;
+	UV = vec2(UV.x * 2.0, along / TILE);
 }
 
 void fragment() {
 	// The ring of faces that would join the two ends.
 	if (open > 0.0 && abs(along - cut_m) < 1.05) { discard; }
 	if (!IN_SHADOW_PASS) {
-		float coverage = smoothstep(10.0, 16.0, length(VERTEX));
+		float coverage = smoothstep(lens.x, lens.y, length(VERTEX));
 		if (coverage <= fract(dot(FRAGCOORD.xy, vec2(0.75487767, 0.5698403))) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
 			discard;
 		}

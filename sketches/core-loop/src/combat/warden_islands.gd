@@ -36,6 +36,8 @@ const BEATS := [1.6, 1.1]
 # The floor stays quiet from a cut until the Warden was hit or missed, and so long after that.
 const QUIET_S := 1.2
 const BALLAST_WARN := 1.15
+# The stone comes down so far ahead of the middle of its ring, where the ball sees it land.
+const STONE_AHEAD := 4.0
 
 # The ways up out of the bowl: where the first cable takes the ball, and the ropes its last one can point at. Where the
 # west wheel forks, one branch runs and the other stands still.
@@ -177,7 +179,7 @@ func step(w, delta: float) -> void:
 	_swing_core(w, at, v, delta)
 	if at.distance_to(w.home) < 300.0 and (cuts() > 0 or open()):
 		_attack(w, at, v, delta)
-	_step_marks(w, at, delta)
+	_step_marks(w, at, v, delta)
 	_find_way(w, at, v, delta)
 	_view.advance(delta)
 	_view.pose(w.global_position, at, gone, hits, open(), _rig)
@@ -461,6 +463,7 @@ func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 		var lane := whip_mark(_view, w.terrain, string, at, v)
 		lane.name = "Pluck%d" % (string + 1)
 		_mark(lane, "pluck", PLUCK_WARN, string)
+		_view.throw_lash(lane.center, lane.dir, w.terrain, PLUCK_WARN)
 		plucks += 1
 		# The far drum can be beyond the audio pool's range. Let the string
 		# ring beside the pilot, still in the direction of the plucked foot.
@@ -476,15 +479,18 @@ func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 	stones += 1
 	var ring := ballast_mark(_view, w.terrain, at, v)
 	_mark(ring, "ballast", BALLAST_WARN)
+	var way := _way_of(v)
+	var spot: Vector3 = ring.center + way * STONE_AHEAD
+	spot.y = w.terrain.height(spot.x, spot.z)
+	_view.drop_ballast(spot, way, BALLAST_WARN)
 	_sound(w, "warn_tether", ring.center, 1.3)
 
 
 func _mark(mark: Node3D, kind: String, seconds: float, string_index := -1) -> void:
-	_hazards.append({"mark": mark, "kind": kind, "seconds": seconds, "age": 0.0, "index": string_index,
-			"stone": _view.weight() if kind == "ballast" else null})
+	_hazards.append({"mark": mark, "kind": kind, "seconds": seconds, "age": 0.0, "index": string_index})
 
 
-func _step_marks(w, at: Vector3, delta: float) -> void:
+func _step_marks(w, at: Vector3, v: Vector3, delta: float) -> void:
 	for i in range(_hazards.size() - 1, -1, -1):
 		var row := _hazards[i]
 		var mark = row.mark
@@ -493,11 +499,9 @@ func _step_marks(w, at: Vector3, delta: float) -> void:
 		mark.set_progress(t)
 		if row.kind == "pluck":
 			_view.pluck(row.index, mark.dir, t)
-		elif row.kind == "ballast":
-			row.stone.global_position = mark.center + Vector3.UP * (2.5 + 55.0 * (1.0 - t * t))
 		if t < 1.0:
 			continue
-		_break_on(w, row, at)
+		_break_on(w, row, at, v)
 		if mark.contains(at):
 			struck[row.kind] += 1
 		# A blow takes health and nothing else: even a small hop would cost a ball in a hard turn its line.
@@ -507,13 +511,19 @@ func _step_marks(w, at: Vector3, delta: float) -> void:
 
 
 # The stone bursts where it falls. The rope lashes the ground along its whole length, and dust flies where the ball is.
-func _break_on(w, row: Dictionary, at: Vector3) -> void:
-	var spot: Vector3 = row.mark.center
+func _break_on(w, row: Dictionary, at: Vector3, v: Vector3) -> void:
+	var way := _way_of(v)
+	var spot: Vector3 = row.mark.center + way * STONE_AHEAD
 	if row.kind == "pluck":
 		var along: Vector3 = row.mark.dir
-		spot += along * clampf((at - spot).dot(along), 0.0, row.mark.length)
+		spot = row.mark.center + along * clampf((at - row.mark.center).dot(along), 0.0, row.mark.length)
 	spot.y = w.terrain.height(spot.x, spot.z)
-	_view.burst(row.kind, spot, row.mark.dir)
+	_view.burst(row.kind, spot, row.mark.dir, way, w.terrain)
+
+
+static func _way_of(v: Vector3) -> Vector3:
+	var flat := v.slide(Vector3.UP)
+	return flat.normalized() if flat.length() > 1.0 else Vector3.BACK
 
 
 # What lies on the ground just now and will fall.
@@ -525,13 +535,13 @@ func _erase(i: int) -> void:
 	var row := _hazards[i]
 	if row.kind == "pluck":
 		_view.pluck(row.index, Vector3.ZERO, 1.0)
-	for node in [row.mark, row.stone]:
-		if is_instance_valid(node):
-			node.queue_free()
+	if is_instance_valid(row.mark):
+		row.mark.queue_free()
 	_hazards.remove_at(i)
 
 
 func _clear_marks() -> void:
+	_view.call_back()
 	while not _hazards.is_empty():
 		_erase(_hazards.size() - 1)
 
