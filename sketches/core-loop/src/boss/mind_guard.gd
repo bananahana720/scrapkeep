@@ -13,13 +13,16 @@ const STUCK_CYCLES := 3
 const SLOW_CYCLES := 5
 
 var blows := 0
+var _given := 0
 var cover := ""
 var gloves := GLOVES
 var idle_cycles := 0
 
 
-func start_piece() -> void:
-	blows = 0
+# The last piece wants only `wants` blows.
+func start_piece(wants := BLOWS) -> void:
+	_given = BLOWS - wants
+	blows = _given
 	idle_cycles = 0
 
 
@@ -51,8 +54,15 @@ func strike(way: String, heavy: bool) -> String:
 	return "broken" if blows >= BLOWS else "blow"
 
 
+# How many blows this piece wants, and how many have landed.
+func fields() -> Dictionary:
+	var of := BLOWS - _given
+	return {"of": of, "done": clampi(blows - _given, 0, of)}
+
+
 func share() -> float:
-	return clampf(float(blows) / BLOWS, 0.0, 1.0)
+	var now := fields()
+	return float(now["done"]) / now["of"]
 
 
 # A player who cannot find the way in gets a longer open spell, never a free blow.

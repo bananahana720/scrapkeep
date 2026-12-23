@@ -207,12 +207,23 @@ func engaged() -> bool:
 	return _engaged
 
 
+# A fight whose first stroke does not touch the Warden begins with it all the same.
+func begin_fight() -> void:
+	if sealed and is_instance_valid(warden):
+		_engage()
+
+
 func in_play() -> bool:
 	return state == STAGE or state == BEACON or state == GATES or state == LAUNCH or state == BOSS or state == LAP
 
 
 func hands_on() -> bool:
-	return in_play() or (state == VICTORY and play_out > 0.0)
+	return in_play() or plays_out()
+
+
+# A win that is played through as a scene of its own: the ball stays the player's, and no card and no chime comes into it.
+func plays_out() -> bool:
+	return state == VICTORY and play_out > 0.0
 
 
 func calm() -> bool:
