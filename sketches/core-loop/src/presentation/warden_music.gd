@@ -48,12 +48,11 @@ const W2_DRUMS := {"pack": "boss_waking", "clip": "build", "stem": "drums", "vol
 const W2_TUNE := {"pack": "roam_dig", "clip": "calm", "stem": "other", "volume_db": 5.0, "lowpass_hz": null, "start_bar": 8.0, "swell": [-12.0, 0.0, 0.0, 1.5], "open_hz": 900.0, "open_bars": 2.0}
 const W3_DRUMS := {"pack": "boss_mind", "clip": "build", "stem": "drums", "volume_db": -2.0, "lowpass_hz": null, "swell": [-14.0, 0.0, 0.0, 4.0]}
 const W3_TUNE := {"pack": "roam_highdraft", "clip": "calm", "stem": "other", "volume_db": 6.0, "lowpass_hz": null, "swell": [-12.0, 0.0, 0.0, 1.5], "open_hz": 900.0, "open_bars": 2.0}
-# After the fall the same tune lies under the relief: it takes over from the hit near the level the park is rolled
-# at and comes to rest a little under it, over four even bars without a rest in them. World 2's bars fall by
-# themselves, so there the bed holds against it.
-const W1_BED := {"pack": "roam_spillway", "clip": "travel", "stem": "other", "volume_db": -12.5, "lowpass_hz": null, "start_bar": 4.0, "swell": [4.5, 0.0, 0.5, 3.0], "open_hz": 1800.0, "open_bars": 1.0}
-const W2_BED := {"pack": "roam_dig", "clip": "travel", "stem": "other", "volume_db": -11.0, "lowpass_hz": null, "start_bar": 0.0, "swell": [0.0, 1.5, 0.5, 3.0], "open_hz": 1800.0, "open_bars": 1.0}
-const W3_BED := {"pack": "roam_highdraft", "clip": "travel", "stem": "other", "volume_db": -15.0, "lowpass_hz": null, "start_bar": 12.0, "swell": [4.5, 0.0, 0.5, 3.0], "open_hz": 1800.0, "open_bars": 1.0}
+# After the fall the same tune lies under the relief, 4 to 5 dB under the level the park is rolled at, over four even
+# bars. Each lifts its quiet end, World 2's most, so the bed never sinks into a hole before the tune is back.
+const W1_BED := {"pack": "roam_spillway", "clip": "travel", "stem": "other", "volume_db": -7.7, "lowpass_hz": null, "start_bar": 4.0, "swell": [0.0, 1.0, 1.5, 0.5], "open_hz": 1800.0, "open_bars": 1.0}
+const W2_BED := {"pack": "roam_dig", "clip": "travel", "stem": "other", "volume_db": -9.5, "lowpass_hz": null, "start_bar": 0.0, "swell": [0.0, 4.0, 2.0, 1.0], "open_hz": 1800.0, "open_bars": 1.0}
+const W3_BED := {"pack": "roam_highdraft", "clip": "travel", "stem": "other", "volume_db": -10.4, "lowpass_hz": null, "start_bar": 12.0, "swell": [0.0, 1.0, 3.0, 1.0], "open_hz": 1800.0, "open_bars": 1.0}
 const DROP_HIT := {"pack": "mind", "clip": "pivot", "stem": "drums", "volume_db": 6.0, "lowpass_hz": null, "on_entry": true, "swell": [0.0, SILENT_DB, 0.25, 0.5]}
 # The flume's own drop is written without a bass, so the bass of its bars before the drop plays on through it.
 const FLUME_BASS := {"pack": "cable_reach", "clip": "open", "stem": "bass", "volume_db": 4.0, "lowpass_hz": null}

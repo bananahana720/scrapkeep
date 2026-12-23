@@ -648,9 +648,17 @@ func parameter_gain(stem: String, at := "") -> float:
 	return lerpf(LEAD_FLOOR, 1.0, lift) if mode == "level" else lift
 
 
-# A card may open while the bed after a fall plays: that is low already and stays where it is.
+# A card may open or a call come in while the bed after a fall plays: that is low already and stays where it is.
 func _pause_want() -> float:
-	return 1.0 if section == "break" and not WardenMusic.guests(form, section).is_empty() else pause_gain
+	return 1.0 if _in_bed() else pause_gain
+
+
+func _duck_want() -> float:
+	return 1.0 if _in_bed() else duck_target
+
+
+func _in_bed() -> bool:
+	return section == "break" and not WardenMusic.guests(form, section).is_empty()
 
 
 func roll_gain(stem: String) -> float:
@@ -1023,7 +1031,8 @@ func step_native(n: int) -> void:
 func _step_mix_native(span: int) -> void:
 	if clock >= duck_until:
 		duck_target = 1.0
-	duck_level = move_toward(duck_level, duck_target, span / (float(grid_beat) if duck_target > duck_level else DUCK_DOWN))
+	var duck_want := _duck_want()
+	duck_level = move_toward(duck_level, duck_want, span / (float(grid_beat) if duck_want > duck_level else DUCK_DOWN))
 	pause_level = move_toward(pause_level, _pause_want(), span / PAUSE_RAMP)
 	var l1 := level * duck_level * pause_level
 	_step_roll(span)
@@ -1089,7 +1098,8 @@ func _mix(at: int, span: int) -> void:
 	if clock >= duck_until:
 		duck_target = 1.0
 	var d0 := duck_level
-	duck_level = move_toward(duck_level, duck_target, span / (float(grid_beat) if duck_target > duck_level else DUCK_DOWN))
+	var duck_want := _duck_want()
+	duck_level = move_toward(duck_level, duck_want, span / (float(grid_beat) if duck_want > duck_level else DUCK_DOWN))
 	var p0 := pause_level
 	pause_level = move_toward(pause_level, _pause_want(), span / PAUSE_RAMP)
 	var l0 := level * d0 * p0

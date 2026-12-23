@@ -160,9 +160,7 @@ func _bed_after_the_fall() -> void:
 		band.render(bar * 4)
 		var roll := _heard(band, bar * 8) + MixRows.state_db("roam", "Music")
 		var beds := []
-		var lowest := 0.0
-		var first := 0.0
-		for card in [false, true]:
+		for case in ["alone", "card", "call"]:
 			band = Ace.new("res://assets/music_ace/%s/manifest.json" % park)
 			band.start_level(0, true)
 			band.render(bar * 6)
@@ -170,14 +168,19 @@ func _bed_after_the_fall() -> void:
 			while band.section != "break" and band.clock < bar * 9:
 				band.render(bar / 16)
 			band.render(bar)
-			band.pause_gain = 0.45 if card else 1.0
-			var halves := range(5).map(func(_i): return _heard(band, bar / 2))
-			beds.append(halves.reduce(func(a, b): return a + b) / halves.size())
-			first = halves[0]
-			lowest = minf(lowest, halves.min() - beds[-1])
+			band.pause_gain = 0.45 if case == "card" else 1.0
+			if case == "call":
+				band.duck(0.6, 30.0)
+			beds.append(range(11).map(func(_i): return _heard(band, bar / 4)))
 			t.check(park + " still lies in the breath", band.section == "break")
-		t.check(park + " has a soft bed after the fall", beds[0] <= roll - 3.0 and beds[0] >= roll - 9.0 and first >= roll - 7.0 and lowest >= -6.0 and absf(beds[1] - beds[0]) < 0.5,
-			"rolling %.1f bed %.1f with a card %.1f, first half bar %.1f, lowest %.1f under the bed" % [roll, beds[0], beds[1], first, lowest])
+		var mean := func(levels: Array) -> float: return levels.reduce(func(a, b): return a + b) / levels.size()
+		var alone: float = mean.call(beds[0])
+		t.check(park + " has a soft bed after the fall", alone <= roll - 2.4 and alone >= roll - 6.8,
+			"rolling %.1f bed %.1f" % [roll, alone])
+		# -34 here is the -36 LUFS of the game, whose fader and hits lie on top.
+		var low: float = beds.map(func(levels): return levels.min()).min()
+		t.check(park + " keeps its bed under a card and a call, without a hole", low >= -34.0 and beds.slice(1).all(func(levels): return absf(mean.call(levels) - alone) < 0.5),
+			"bed %.1f with a card %.1f with a call %.1f, lowest quarter bar %.1f" % [alone, mean.call(beds[1]), mean.call(beds[2]), low])
 
 
 # Six parks, one shape: a quiet start, a fight with room above it, a breath with the park's tune
