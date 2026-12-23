@@ -6,6 +6,7 @@ const FX_LIBRARY_PATH := "res://src/presentation/fx_library.gd"
 const RUN_STATE_PATH := "res://src/core/run_state.gd"
 const CONTEXT_PATH := "res://src/core/context.gd"
 const SCREEN_BUSY_PATH := "res://src/ui/screen_busy.gd"
+const ClassDef := preload("res://src/core/class_def.gd")
 const Flow := preload("res://src/core/flow.gd")
 const SITTING_NOTES_PATH := "res://src/core/sitting_notes.gd"
 const FRAME_LOG_PATH := "res://src/core/frame_log.gd"
@@ -1688,6 +1689,11 @@ func sync_wave3_hooks() -> void:
 
 func pilot_unlocked(def) -> bool:
 	return def.starter or (tuning != null and tuning.sitting()) or ctx.profile.has_pilot(def.id)
+
+
+# Whether this quest's pilot was ever let out of their cage, in this run or an earlier one.
+func rescue_earned(quest: String) -> bool:
+	return ctx.profile != null and ctx.profile.earned(ClassDef.unlock_row("rescue:" + quest))
 
 
 func _exit_tree() -> void:

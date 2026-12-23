@@ -622,7 +622,7 @@ func _seat(spec: Dictionary) -> bool:
 	var free: bool = ctx.run.class_id() == def.id or (ctx.root != null and ctx.root.has_method("pilot_unlocked") and ctx.root.pilot_unlocked(def))
 	var map = ctx.terrain.map()
 	var guest: Dictionary = guests.call(String(map.park.get("map", ""))) if free and "park" in map and map.park is Dictionary else {}
-	if free and guest.is_empty() and ctx.profile != null and ctx.profile.earned(ClassDef.unlock_row("rescue:" + quest)):
+	if free and guest.is_empty() and ctx.root != null and ctx.root.has_method("rescue_earned") and ctx.root.rescue_earned(quest):
 		return false
 	_sat[quest] = guest
 	return true
