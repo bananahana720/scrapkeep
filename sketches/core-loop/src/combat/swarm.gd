@@ -186,6 +186,12 @@ func scatter(at: Vector3) -> void:
 		fleet.on_swarm_scattered(self, at, live.size())
 
 
+# Its lead cannot go on, so neither can the formation.
+func break_off() -> void:
+	if state == State.LOCKED or state == State.DIVING:
+		_reform()
+
+
 func end_dive() -> void:
 	if state == State.DIVING:
 		_reform()

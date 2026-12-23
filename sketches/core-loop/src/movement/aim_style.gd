@@ -10,10 +10,9 @@ const STYLES := {
 	Augments.AIM_ASSIST: {"row": "locked", "shape": "diamond", "word": "magnet assist"},
 	Augments.AIM_BODY: {"row": "locked", "shape": "brackets", "word": ""},
 }
-const FAR_STYLE := {"shape": "hollow_ring", "word": "out of range"}
 
 
-static func of(aim: Dictionary, far := false, chain_grace := 0.0) -> Dictionary:
+static func of(aim: Dictionary, chain_grace := 0.0) -> Dictionary:
 	var state: int = aim.get("state", Augments.AIM_NONE)
 	var grip := String(aim.get("grip", ""))
 	var warden_guarded := Harpoon.warden_guarded(aim)
@@ -28,14 +27,6 @@ static func of(aim: Dictionary, far := false, chain_grace := 0.0) -> Dictionary:
 		carrier = "reel_chevrons"
 	elif state == Augments.AIM_REACH or state == Augments.AIM_ASSIST:
 		carrier = "swing_arc"
-	if far and state == Augments.AIM_NONE:
-		var style := FAR_STYLE.duplicate()
-		style["color"] = EventKinds.role_color("slate")
-		style["carrier_shape"] = ""
-		style["grip"] = ""
-		style["warden_guarded"] = false
-		style["chain_grace"] = chain_grace
-		return style
 	var style: Dictionary = STYLES[state].duplicate()
 	style["color"] = EventKinds.line_color(style["row"])
 	style["carrier_shape"] = carrier

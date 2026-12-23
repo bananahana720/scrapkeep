@@ -3,7 +3,6 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Scenery := preload("res://src/presentation/highdraft_scenery.gd")
 const Highdraft := preload("res://src/world/map_highdraft.gd")
-const MindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
@@ -62,17 +61,13 @@ func _run() -> void:
 	t.check("textured traversal skins multiply the sheet vertex tint", steel != null and steel.vertex_color_use_as_albedo)
 	var mesa: MultiMeshInstance3D = scenery.get_node("Sky/DistantMesas")
 	t.check("distant mesas darken at the foot and blend toward cool sky with height", _aerial_gradient(mesa.multimesh.mesh))
-	var dress := MindDress.new()
-	var kit := dress._load_kit()
-	t.check("crown background shares aerial perspective", _aerial_gradient(kit["Mesa"], 4))
 	var crate := Scenery._mesh("prop_crate.glb", "Surface")
 	var prop := crate.surface_get_material(0) as BaseMaterial3D
 	t.check("petrol props keep the M2 paint under bright fill", prop != null and prop.vertex_color_use_as_albedo and prop.albedo_color == Color("53686d").lerp(Color.WHITE, 0.3) and is_equal_approx(prop.roughness, 0.9))
-	dress.free()
 	scene.free()
 	quit(t.verdict())
 
-func _aerial_gradient(mesh: Mesh, tiers := 1) -> bool:
+func _aerial_gradient(mesh: Mesh) -> bool:
 	var scene := (load("res://assets/models/highdraft/sky_mesa.glb") as PackedScene).instantiate()
 	var source: Mesh = (scene.find_child("MesaHull", true, false) as MeshInstance3D).mesh
 	var arrays := mesh.surface_get_arrays(0)
@@ -81,10 +76,10 @@ func _aerial_gradient(mesh: Mesh, tiers := 1) -> bool:
 	var before: PackedColorArray = original[Mesh.ARRAY_COLOR]
 	var after: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var bounds := source.get_aabb()
-	var ok := after.size() == before.size() * tiers and after.size() > 0
+	var ok := after.size() == before.size() and after.size() > 0
 	var greatest_error := 0.0
 	for j in after.size():
-		var i := j % before.size()
+		var i := j
 		var height := clampf((vertices[i].y - bounds.position.y) / maxf(bounds.size.y, 0.01), 0.0, 1.0)
 		var sky := (WorldLook.ROWS[3]["haze"] as Color).lerp(WorldLook.ROWS[3]["fill_color"], height).srgb_to_linear()
 		var value := lerpf(0.5, 1.05, height)

@@ -12,7 +12,7 @@ func _init() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var material := ShaderMaterial.new()
 	material.shader = FieldShader
-	material.set_shader_parameter("danger", Palette.HAZARD)
+	material.set_shader_parameter("danger", Palette.AMBER)
 	material.render_priority = Threat.LINE_PRIORITY + 1
 	material_override = material
 	mesh = _ribbons()

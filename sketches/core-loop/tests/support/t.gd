@@ -11,7 +11,8 @@ var known_failures := 0
 var newly_passing := 0
 
 
-func _init(suite_name: String = "") -> void:
+# The runner looks for the name in front of the verdict: without one a green test counts as ended early.
+func _init(suite_name: String) -> void:
 	suite = suite_name
 	var wanted := unmet_fixed_fps(command_line())
 	if wanted > 0:

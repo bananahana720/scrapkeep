@@ -5,6 +5,8 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const ROCK := preload("res://assets/shaders/world_rock.gdshader")
+const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
+const Recipes := preload("res://src/world/park/park_recipes.gd")
 
 var t := T.new("world_surface_test")
 
@@ -53,6 +55,28 @@ func _initialize() -> void:
 		loose = rock.get_active_material(2) as ShaderMaterial
 	t.check("tilted beds follow a loose block",
 		loose != null and loose.shader == ROCK and loose.get_shader_parameter("loose") == true)
+	for id: String in WorldSurface.PARKS:
+		t.check("%s: granite belongs to World 3 alone" % id, WorldSurface.is_granite(id) == (id in ["park_islands", "park_crown"]))
+	var hung := Finishes.park_surface("landmark_sky_island_mid", StandardMaterial3D.new()) as ShaderMaterial
+	t.check("the hanging isle wears the rock of its world and its paint is no mask", hung != null and hung.shader == ROCK
+		and hung.get_shader_parameter("loose") == true and hung.get_shader_parameter("painted") == false)
+	var spire := Finishes.park_surface("landmark_spire", StandardMaterial3D.new()) as ShaderMaterial
+	t.check("the spire wears its own granite", spire != null and spire.shader.resource_path.ends_with("highdraft_spire.gdshader"))
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_crown.json"))
+	var posts := 0
+	for row: Dictionary in park.park_rows:
+		if row.recipe != "anchor_hoodoo" or posts == 3:
+			continue
+		posts += 1
+		var stand := Node3D.new()
+		root.add_child(stand)
+		var field := Recipes.place_anchor_field(row, stand)
+		var bare := field.find_children("*", "MultiMeshInstance3D", true, false).filter(func(view: MultiMeshInstance3D) -> bool:
+			var post := view.material_override as ShaderMaterial
+			return post == null or post.shader != ROCK or not post.get_shader_parameter("foot_m") > 0.0)
+		t.eq("%s wears the rock of its world and a dark foot" % row.id, bare, [])
+		stand.free()
+	t.eq("the Crown has rock posts", posts, 3)
 	housing.free()
 	WorldSurface.reset()
 	quit(t.verdict())
