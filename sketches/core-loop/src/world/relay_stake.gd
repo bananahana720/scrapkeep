@@ -25,6 +25,23 @@ var _beacon_mat: StandardMaterial3D
 var _style: Dictionary = {}
 var _clock := 0.0
 
+static func _linen_wrap_texture() -> ImageTexture:
+	var size := 128
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y in size:
+		# Horizontal overlapping cloth-wrap bands with dark tucked seams.
+		var band_pos := fmod(float(y) / 32.0, 1.0)
+		var seam := smoothstep(0.0, 0.09, band_pos) * smoothstep(1.0, 0.90, band_pos)
+		var fold := 0.72 + 0.28 * sin(float(y) * TAU / 32.0)
+		for x in size:
+			# Crisp cross-weave warp/weft plus gentle vertical crease folds.
+			var warp := 0.88 + 0.12 * sin(float(x) * TAU / 4.0)
+			var weft := 0.90 + 0.10 * sin(float(y) * TAU / 4.0 + (1.57 if (x / 2) % 2 == 0 else 0.0))
+			var crease := 0.80 + 0.20 * sin(float(x) * TAU / 21.3 + float(y) * 0.06)
+			var v := clampf(seam * fold * warp * weft * crease, 0.18, 1.0)
+			img.set_pixel(x, y, Color(v, v, v, 1.0))
+	return ImageTexture.create_from_image(img)
+
 
 static func _painted_solid(color: Color, emit := 0.0, tile_m := 1.4) -> StandardMaterial3D:
 	var mat := Palette.solid(color, emit)
@@ -251,7 +268,12 @@ func _build_timber_post() -> void:
 	var coil := MeshInstance3D.new()
 	coil.name = "LinenCap"
 	coil.mesh = PropMeshes.beacon_cap_dome(COIL_RADIUS * 0.80, 1.48, 2.25)
+	var wrap_tex := _linen_wrap_texture()
 	_coil_mat = _painted_solid(linen_col, 0.0)
+	_coil_mat.albedo_texture = wrap_tex
+	_coil_mat.uv1_scale = Vector3(1.0 / 1.8, 1.0 / 1.8, 1.0 / 1.8)
+	_coil_mat.emission_texture = wrap_tex
+	_coil_mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	_coil_mat.roughness = 0.94
 	_coil_mat.metallic = 0.0
 	_coil_mat.emission_enabled = false
@@ -361,8 +383,9 @@ func tick(delta: float) -> void:
 		var linen_col: Color = _style["linen"]
 		var cap_lit := not spent and (stakes > 0 or charging)
 		_coil_mat.emission_enabled = cap_lit
-		_coil_mat.emission = Palette.ARC
-		_coil_mat.albedo_color = linen_col.lerp(Palette.ARC, clampf(0.28 + 0.14 * float(stakes), 0.0, 0.72)) if cap_lit else linen_col
+		# Dim ~25% and let the woven linen folds & wrap seams filter the inner glow.
+		_coil_mat.emission = Palette.ARC.darkened(0.25)
+		_coil_mat.albedo_color = linen_col.lerp(Palette.ARC, clampf(0.18 + 0.10 * float(stakes), 0.0, 0.50)) if cap_lit else linen_col
 	_coil_mat.emission_energy_multiplier = FlashGuard.spike(0.3 + 0.5 * float(relay.stakes), glow)
 	var calm := MotionPrefs.reduced_motion
 	var prog := float(relay.progress())
