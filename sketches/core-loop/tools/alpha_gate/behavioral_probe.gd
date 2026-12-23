@@ -11,6 +11,8 @@ const BehavioralEncounters := preload("res://tools/alpha_gate/behavioral_encount
 
 const ABILITY_SLOTS := ["weapon", "movement", "special", "smash", "line", "ultimate"]
 
+const PARTS := ["abilities", "mutations", "enemies", "bosses"]
+
 const EPS_HP := 0.1
 const EPS_POSTURE := 0.1
 const EPS_SHIELD := 0.1
@@ -20,42 +22,39 @@ const EPS_VEL := 1.0
 const EPS_CD := 0.05
 
 
-static func run(tree: SceneTree, plant := "") -> Dictionary:
+static func run(tree: SceneTree, plant := "", part := "") -> Dictionary:
 	var game := await Util.boot_default_game(tree)
 	game.bot_driven = false
 	await Util.enter_play(tree, game, 0)
 	game.flow.enter_stage(1, Vector3.ZERO, false)
 	await Util.wait_stage_ready(tree, game, 1, 120, false)
-	var defaults := await default_systems(tree, game, plant)
+	var out := {}
+	if _wants(part, "abilities"):
+		out["default_systems"] = await default_systems(tree, game, plant)
 	_pause_visual_dressing(game)
 	game.ctx.calm = true
 	clear_all_enemies(tree)
 
-	var no_input_baseline := await _probe_no_input_baseline(tree, game)
-	var pilot_abilities := await _probe_pilot_abilities(tree, game)
-	var actives := await _probe_actives(tree, game)
-	var mutations_res := await BehavioralMutations.run(tree, game, plant)
-	var encounters_res := await BehavioralEncounters.run(tree, game, plant)
+	if _wants(part, "abilities"):
+		out["no_input_baseline"] = await _probe_no_input_baseline(tree, game)
+		out["pilot_abilities"] = await _probe_pilot_abilities(tree, game)
+		out["actives"] = await _probe_actives(tree, game)
+	if _wants(part, "mutations"):
+		out.merge(await BehavioralMutations.run(tree, game, plant))
+	if _wants(part, "enemies"):
+		out.merge(await BehavioralEncounters.run_enemies(tree, game))
+	if _wants(part, "bosses"):
+		out.merge(await BehavioralEncounters.run_bosses(tree, game, plant))
 
 	game.free()
 	await tree.process_frame
 
-	return {
-		"default_systems": defaults,
-		"no_input_baseline": no_input_baseline,
-		"pilot_abilities": pilot_abilities,
-		"actives": actives,
-		"micro_mutations": mutations_res["micro_mutations"],
-		"grapple_mutations": mutations_res["grapple_mutations"],
-		"pair_bonds": mutations_res["pair_bonds"],
-		"contracts": encounters_res["contracts"],
-		"meta_options": encounters_res["meta_options"],
-		"elite_affixes": encounters_res["elite_affixes"],
-		"elite_affixes_director_default_tier": encounters_res["elite_affixes_director_default_tier"],
-		"wardens": encounters_res["wardens"],
-		"bosses": encounters_res["bosses"],
-		"plant": plant,
-	}
+	out["plant"] = plant
+	return out
+
+
+static func _wants(part: String, name: String) -> bool:
+	return part == "" or part == name
 
 
 static func reset_trial_arena(

@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -9,9 +17,11 @@ import {
   assertCleanGodotOutput,
   DEFAULT_PROJECT,
   ensureProjectImported,
+  mergeSectionParts,
   parseArgs,
   renderMarkdown,
   scanMossReferences,
+  SECTION_PARTS,
   summarizeReport,
   validateProbeSections,
 } from "./alpha-completeness-gate.mjs";
@@ -284,6 +294,44 @@ test("summarizeReport and renderMarkdown aggregate failures accurately across al
   assert.match(md, /hud_flash_placebo=1/);
   assert.match(md, /inherits_stub_boss/);
   assert.match(md, /Preservation checks: \*\*ALL PASS\*\*/);
+});
+
+test("behavioral parts merge into one section, and the probe offers exactly those parts", () => {
+  const part = (name, data, elapsed_ms) => ({
+    section: "behavioral",
+    part: name,
+    data: { ...data, plant: "p" },
+    elapsed_ms,
+    stderr_lines: [`ERROR: ${name}`],
+  });
+  const merged = mergeSectionParts([
+    part("abilities", { actives: [1] }, 30),
+    part("bosses", { bosses: [2] }, 50),
+    { section: "moss", part: "", data: { ok: true }, elapsed_ms: 5, stderr_lines: [] },
+  ]);
+  assert.deepEqual(merged.get("behavioral"), {
+    data: { actives: [1], plant: "p", bosses: [2] },
+    meta: {
+      elapsed_ms: 50,
+      stderr_errors: ["ERROR: abilities", "ERROR: bosses"],
+      part_elapsed_ms: { abilities: 30, bosses: 50 },
+    },
+  });
+  assert.deepEqual(merged.get("moss"), {
+    data: { ok: true },
+    meta: { elapsed_ms: 5, stderr_errors: [] },
+  });
+  assert.throws(
+    () => mergeSectionParts([part("abilities", { x: 1 }, 1), part("bosses", { x: 2 }, 1)]),
+    /'bosses' reports 'x' a second time/,
+  );
+
+  const probe = readFileSync(
+    path.join(DEFAULT_PROJECT, "tools/alpha_gate/behavioral_probe.gd"),
+    "utf8",
+  );
+  const offered = JSON.parse(probe.match(/^const PARTS := (\[.*\])$/m)[1]);
+  assert.deepEqual(SECTION_PARTS.behavioral, offered);
 });
 
 test("scanMossReferences enumerates live Moss references and throws on non-ENOENT read errors", () => {
