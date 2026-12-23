@@ -139,7 +139,10 @@ func _crowd_lock(target: Node3D) -> void:
 	_check("a crowd preserves the same lock and rope length", _combat.spatial_hash.size() > _combat.HORDE_NEAR_CAP and aimed.get("body") == target, str(aimed))
 	target.global_position = ball + Vector3.FORWARD * (reach + 1.0)
 	aimed = _game.aim_along(eye, off_centre)
-	_check("the extra metre is out of reach", aimed.get("body") != target, str(aimed))
+	_check("the held target keeps one more metre", aimed.get("body") == target, str(aimed))
+	_game.aim_along(eye, Vector3.BACK)
+	aimed = _game.aim_along(eye, off_centre)
+	_check("a fresh aim does not get the extra metre", aimed.get("body") != target, str(aimed))
 
 	var hull := Target.new()
 	hull.setup(FakeBoss.new(), "hull", "bow", Vector3.ONE, Vector2(0.5, 0.5))

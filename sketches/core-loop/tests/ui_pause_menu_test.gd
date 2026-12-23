@@ -22,7 +22,8 @@ const Push := preload("res://tests/workshop/push.gd")
 #   - Field notes pins the notes until the next click; Resume by click unpauses;
 #   - Esc opens and closes it, N asks and N again restarts the run at stage 1 (the ask's own
 #     cases are death_summary_loop_test's);
-#   - a pick that opens under the menu keeps the tree paused after Resume.
+#   - a pick that opens under the menu keeps the tree paused after Resume;
+#   - every key a row shows does something, and X asks before a second X quits.
 
 const CALM_BUDGET := 40
 # The title's Help page is the key reference: 43 words since the skill bar (re-pinned 40 -> 43 on
@@ -38,6 +39,13 @@ var _menu
 var _failures := 0
 var _phase := "boot"
 var _clock := 0.0
+
+
+class Lap extends Node3D:
+	var left := 0
+
+	func leave() -> void:
+		left += 1
 
 
 func _initialize() -> void:
@@ -243,10 +251,64 @@ func _process(delta: float) -> bool:
 				"menu and pick both open %s; after Resume the menu is open %s, the pick %s, tree paused %s"
 					% [both, _menu.is_open(), _ws.pick.is_open(), paused])
 			Push.key(root, KEY_ESCAPE)
+			_next("rows")
+		"rows":
+			_check_row_keys()
+			_check_quit_key()
 			print("ui_pause_menu_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 			quit(0 if _failures == 0 else 1)
 			return true
 	return false
+
+
+func _menu_marks(lap: Lap) -> Array:
+	return [_menu.is_open(), _menu.armed(), _menu.settings_open(), _game.notes_held(), _menu.focused_id(), lap.left,
+		_game.tuning.option(Tuning.BREATH_KEY)]
+
+
+# Read from ROWS, so a new row cannot go unwired. Head home shows only on the ride after the
+# win, Music dynamics only to a developer on the composed score.
+func _check_row_keys() -> void:
+	var flow = _game.flow
+	var state = flow.state
+	var was_lap = flow.lap
+	var dev: bool = _game.dev
+	var music = _game.tuning.option(Tuning.MUSIC_KEY)
+	var lap := Lap.new()
+	_game.dev = true
+	_game.tuning.set_option(Tuning.MUSIC_KEY, "ace")
+	var dead: Array[String] = []
+	for row in _menu.ROWS:
+		flow.lap = lap
+		flow.state = flow.LAP if row["id"] == "head_home" else state
+		Push.key(root, KEY_P)
+		var shown: bool = _menu.is_open() and _menu.row(row["id"]).visible
+		var before := _menu_marks(lap)
+		Push.key(root, OS.find_keycode_from_string(String(row["key"]).trim_prefix("key_")))
+		if not shown or _menu_marks(lap) == before:
+			dead.append("%s %s%s" % [row["id"], row["key"], "" if shown else " (row not shown)"])
+		_game.hold_notes(false)
+		if _menu.settings_open():
+			Push.key(root, KEY_ESCAPE)
+		_menu.close()
+	flow.state = state
+	flow.lap = was_lap
+	lap.free()
+	_game.dev = dev
+	_game.tuning.set_option(Tuning.MUSIC_KEY, music)
+	_report("every row's key does something", dead.is_empty(), "%d rows, dead: %s" % [_menu.ROWS.size(), dead])
+
+
+func _check_quit_key() -> void:
+	var quits := [0]
+	_menu.quit_chosen.connect(func(): quits[0] += 1)
+	Push.key(root, KEY_P)
+	Push.key(root, KEY_X)
+	var asked: bool = _menu.armed() == "quit" and _menu.row("quit").text == _menu.ARM_WORDS["quit"] and quits[0] == 0
+	_menu.step_arm(_menu.ARM_GUARD)
+	Push.key(root, KEY_X)
+	_report("X asks, X again quits", asked and quits[0] == 1, "the first X asked %s, quits %d" % [asked, quits[0]])
+	_menu.close()
 
 
 func _click_at(at: Vector2) -> void:

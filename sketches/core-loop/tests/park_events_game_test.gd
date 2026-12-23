@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Sample := preload("res://tests/support/park_sample.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -113,6 +114,8 @@ func _run() -> void:
 	game.events.event_started.connect(func(id): started.append(id))
 	game.events.event_ended.connect(func(id, _outcome): ended.append(id))
 	game.events.world_fact.connect(func(kind, _at): forms.append(kind))
+	# The shipped row is off; this run's copy is switched on as the sample.
+	Sample.switch_on(game.ctx.terrain.map_for(1).park, ["plunge_pool_flood", "slot_flash_flood", "powerhouse_boiler"])
 	game.flow.press_start()
 	game.flow.choose_class(1)
 	await _frames(4)

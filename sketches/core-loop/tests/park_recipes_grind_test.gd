@@ -11,6 +11,8 @@ extends SceneTree
 # end to end, never under the speed floor, and the ride fact ride_grapple_line is a WORLD_ROWS row.
 # (f) A headless roll: a ball set rolling along each piece's rideable top publishes ride_grapple_line through the row's
 # sensor, advances down the line, and never holds under 2 m/s for more than 0.5 s (PARK.md section 8, the dead-stop rule).
+# (g) A seated rail with a ramp of loose rock against its end stands where it stands on flat ground, so the ball rolls off the
+# ramp onto its top; the bare ground under the end alone (planted) would lift it by the ramp's height.
 # Evidence limit: headless physics on the baked collider and the rail maths; no render, no player input, no feel claim.
 
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
@@ -58,6 +60,7 @@ func _run() -> void:
 	for id in ids:
 		rails[id] = _check_rail(id)
 	_check_fact_row()
+	_check_ramp_end()
 	var parent := Node3D.new()
 	root.add_child(parent)
 	var placed := {}
@@ -74,6 +77,18 @@ func _run() -> void:
 	await _check_roll(ids, rails, placed)
 	parent.free()
 	quit(_t.verdict())
+
+
+# (g) the near end of a seated rail behind a ramp.
+func _check_ramp_end() -> void:
+	var row := {"recipe": "pipeline_rail", "element": "rail", "fit": "seat", "at": [0.0, 0.0], "y": null, "size": [120.0, 0.4, 6.0], "yaw_deg": 0.0}
+	var ends := ParkRecipes.recipe_ends("pipeline_rail")
+	var ramp := func(_x: float, z: float) -> float: return 3.0 if z <= -60.0 else 0.0
+	var flat := func(_x: float, _z: float) -> float: return 0.0
+	_t.check("(g) a ramp leaves the rail where flat ground has it",
+		ParkRecipes.seat_fit(row, ends, ramp)["transform"].is_equal_approx(ParkRecipes.seat_fit(row, ends, flat)["transform"]))
+	row["element"] = "grind_line"
+	_t.near("(g) planted: a piece seated on the ground under its end alone is lifted", ParkRecipes.seat_fit(row, ends, ramp)["lip_y"], 3.0)
 
 
 func _path(id: String, part: String) -> String:

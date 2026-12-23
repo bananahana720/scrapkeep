@@ -194,7 +194,7 @@ func _process(_delta: float) -> void:
 	refresh()
 
 
-static func cable_mesh(line: PackedVector2Array, ground: Callable, break_at := -1.0) -> ArrayMesh:
+static func cable_mesh(line: PackedVector2Array, ground: Callable, break_at := -1.0, castings := true) -> ArrayMesh:
 	var path := lay(line, ground)
 	var total := 0.0
 	for i in range(1, path.size()):
@@ -211,8 +211,9 @@ static func cable_mesh(line: PackedVector2Array, ground: Callable, break_at := -
 		_tube(st, path, total, 0.0, jacket)
 	var a := line[0]
 	var b := line[line.size() - 1]
-	_casting(st, Vector3(a.x, float(ground.call(a.x, a.y)), a.y), SOCKET, _toward(line, true))
-	_casting(st, Vector3(b.x, float(ground.call(b.x, b.y)), b.y), CASTING, _toward(line, false))
+	if castings:
+		_casting(st, Vector3(a.x, float(ground.call(a.x, a.y)), a.y), SOCKET, _toward(line, true))
+		_casting(st, Vector3(b.x, float(ground.call(b.x, b.y)), b.y), CASTING, _toward(line, false))
 	st.generate_normals()
 	return st.commit()
 

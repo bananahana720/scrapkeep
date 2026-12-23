@@ -452,6 +452,8 @@ func setup(ctx_ref) -> void:
 	_make_overlay()
 	_configure_voice_from_args()
 	_connect_all(ctx.events)
+	if ctx.get("deep_beat") != null:
+		ctx.deep_beat.next_beat = next_beat
 	_wire_rail()
 	ace_manifest = MusicRows.resolve(title_now())["ace_manifest"]
 	_ace_row_manifest = ace_manifest
@@ -5323,6 +5325,19 @@ func next_grid(per_beat: int, from := -1) -> int:
 	return at - phase + division * beat / per_beat
 
 
+# The next beat of the music at least lead_s away: in how many seconds it is heard, and its place
+# in the stinger lane (-1 while there is no sound). In silence nobody hears a beat to wait for, so
+# it is lead_s itself, always the same.
+func next_beat(lead_s: float) -> Dictionary:
+	if not sound_ready or engine == null:
+		return {"in_s": lead_s, "at": -1}
+	var heard := _heard_sample(engine.clock)
+	var at := heard + ceili(lead_s * Harmony.RATE)
+	if _playing_beat() != 0 and music_heard():
+		at = next_grid(1, at)
+	return {"in_s": float(at - heard) / Harmony.RATE, "at": at}
+
+
 func _bar_len() -> int:
 	return ace.grid_bar if _on_ace_grid() else engine.bar_len()
 
@@ -5818,6 +5833,11 @@ func bar_since_s() -> float:
 func heard_bar() -> Dictionary:
 	var at := bar_since_s()
 	return {} if at == INF else {"bar": float(_bar_len()) / Harmony.RATE, "at": at}
+
+
+# A band that has walked out or played its boss off still counts its bars, but nobody hears it.
+func music_heard() -> bool:
+	return bar_since_s() != INF and (not _on_ace_grid() or ace.is_heard())
 
 
 # Books an unpitched sound `ahead` seconds from now, on the nearest beat of whatever music is heard.
