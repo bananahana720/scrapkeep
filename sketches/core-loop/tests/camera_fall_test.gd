@@ -7,7 +7,7 @@ extends SceneTree
 # that edge. The view stays the player's.
 # A slow machine that draws 11 pictures a second shows the same: one picture alone never sends the lens into the ground.
 # PLANT --plant-early -> [view 0 degrees up: no band of dark stone]
-# PLANT --plant-one-picture -> [a slow machine: the lens stays over the ground]
+# PLANT --plant-one-picture -> [a lost ball sends the lens into the ground after the same short time at 30, 60, 90 and 120 pictures a second]
 
 const T := preload("res://tests/support/t.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -49,11 +49,14 @@ class Lost extends "res://src/movement/chase_camera.gd":
 	const FROM_Z := -180.0
 	var waits := 0.0
 	var went := -1.0
+	var one_picture := false
 
 	func _fits_over(ball: Vector3, _desired: Vector3, _floor_at: Callable) -> bool:
 		return ball.z < FROM_Z
 
 	func _short_drop(ball: Vector3, desired: Vector3, floor_at: Callable) -> bool:
+		if one_picture:
+			_drop_low = INF
 		var out := super(ball, desired, floor_at)
 		if ball.z >= FROM_Z and went < 0.0:
 			if out:
@@ -213,6 +216,7 @@ func _sure(ground: Callable) -> void:
 	for hz: int in [30, 60, 90, 120]:
 		var walk := Fall.new(world, ground)
 		walk.plant(world, Lost)
+		walk.rig.one_picture = T.plant_active("--plant-one-picture")
 		walk.down(8.0, 0.0, hz)
 		took.append(snappedf(walk.rig.went, 0.001))
 		walk.rig.free()
