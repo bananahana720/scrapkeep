@@ -2028,9 +2028,18 @@ func _connect_shell_events() -> void:
 	_connect_optional(bus, "ultimate_cancelled", set_ready_glow.bind(false))
 	_connect_optional(bus, "shot_fired", _on_weapon_shot_fired)
 	_connect_optional(bus, "part_gained", _on_weapon_part_gained)
+	_connect_optional(bus, "hunt_closed", _pilots_look_back)
 	_connect_optional(bus, "run_started", sync_players)
 	_connect_optional(bus, "stage_entered", _schedule_rig_warm)
 	_connect_optional(bus, "boss_arena_entered", _schedule_rig_warm)
+
+
+# At what has just locked onto the back of the ball.
+func _pilots_look_back() -> void:
+	for rec in _players.values():
+		var glance = rec.get("glance")
+		if is_instance_valid(glance):
+			glance.look_back()
 
 
 func sync_players() -> void:

@@ -9,6 +9,7 @@ const Consumables := preload("res://src/build/consumables.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
+const SecondLunch := preload("res://src/core/second_lunch.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 
@@ -25,11 +26,22 @@ var _consumable_rng := RandomNumberGenerator.new()
 var consumable_uses := 0
 var overclock_skilled_shots := 0
 var last_consumable := {}
+var lunch := SecondLunch.new()
+var _item_press_s := 0.0
+var _item_on_pad := false
+# This press could be the start of eating the lunch, so the item waits for it to end.
+var _item_waits := false
+# The lunch was eaten during this press, so letting go does nothing more.
+var _item_ate := false
+# A key already down when an attempt starts was pressed for something else.
+var _item_stale := false
 
 
 func setup(context, owner_combat) -> void:
 	ctx = context
 	combat = owner_combat
+	lunch.setup(ctx)
+	ctx.lunch = lunch
 	if ctx != null and ctx.get("given") != null:
 		ctx.given.keep(LYING, lying)
 
@@ -131,8 +143,7 @@ func step(delta: float, enemies: Array) -> void:
 	_consumable_drops = kept_drops
 	Consumables.step_w50(ctx, delta)
 
-	if ctx.run.has_consumable() and Bindings.consumable_just_pressed():
-		use()
+	_step_pocket_key(delta)
 
 	if nitro_left > 0.0:
 		nitro_left = maxf(0.0, nitro_left - delta)
@@ -170,6 +181,55 @@ func step(delta: float, enemies: Array) -> void:
 		_balloons = kept_balloons
 		if _balloons.is_empty():
 			combat.clear_buff("consumable_anchor_flare")
+
+
+# A press uses the carried item and a hold eats the lunch. Only while the lunch could be
+# eaten does the item wait to see which it is, and one press does one of the two. Each
+# reads the key for itself, so either can move to another key.
+func _step_pocket_key(delta: float) -> void:
+	var edge := Bindings.consumable_just_pressed()
+	var down := Bindings.consumable_down()
+	var ready: bool = lunch.lunch_ready()
+	var had := SecondLunch.eaten(ctx.run)
+	lunch.step(delta, down)
+	if not had and SecondLunch.eaten(ctx.run):
+		_item_ate = true
+	if _item_tapped(delta, down, edge, ready) and ctx.run.has_consumable():
+		use()
+		# The press has done its one thing: held on, it eats nothing.
+		if down:
+			lunch.reset()
+
+
+# Whether the item fires this tick. `edge` is a press on the keys and a release on the pad,
+# where letting go after a chord gives none. A press that waits fires as it ends, however
+# long it was, unless it ate the lunch.
+func _item_tapped(delta: float, down: bool, edge: bool, ready: bool) -> bool:
+	if down:
+		var first := _item_press_s == 0.0
+		_item_press_s += delta
+		_item_on_pad = not Input.is_action_pressed(Bindings.CONSUMABLE_ACTION)
+		# The pad has not fired yet, so it starts waiting if the lunch becomes edible mid-press.
+		if first:
+			_item_waits = ready
+		elif ready and _item_on_pad:
+			_item_waits = true
+		return edge and not _item_waits
+	var held := _item_press_s
+	_item_press_s = 0.0
+	var ate := _item_ate
+	_item_ate = false
+	if _item_stale:
+		_item_stale = false
+		return false
+	if ate:
+		return false
+	if not (_item_waits if held > 0.0 else ready):
+		# Keys fired on the press. The pad, and a press between two ticks, have only this edge.
+		return edge and (_item_on_pad or held == 0.0)
+	# A pad chord ends the press with no edge; a key pressed and lifted between ticks has only the edge.
+	var lifted := held > 0.0 and (edge or not _item_on_pad)
+	return lifted or (edge and held == 0.0)
 
 
 func use(override_id := "") -> Dictionary:
@@ -243,6 +303,10 @@ func post_buff(buff_id: String, icon: String, tone: Color, duration_s: float) ->
 
 
 func clear() -> void:
+	lunch.reset()
+	_item_press_s = 0.0
+	_item_ate = false
+	_item_stale = true
 	nitro_left = 0.0
 	overclock_left = 0.0
 	memo_left = 0.0

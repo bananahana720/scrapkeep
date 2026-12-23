@@ -92,6 +92,7 @@ var _handle := Node3D.new()
 var _arm := Node3D.new()
 var _extension: Node3D
 var _hanger: Node3D
+var _column: Node3D
 var _heat_ring: MeshInstance3D
 var _lamps: Array[Node3D] = []
 var _lenses: Array[MeshInstance3D] = []
@@ -189,8 +190,8 @@ func _detail(distance: float) -> void:
 
 
 func _tower() -> void:
-	var column := _mount(_rig, COLUMN)
-	_heat_ring = column.find_child("HeatRing", true, false)
+	_column = _mount(_rig, COLUMN)
+	_heat_ring = _column.find_child("HeatRing", true, false)
 	_heat_ring.material_override = _hot
 	_mount(_lid, BELL)
 	# Dark and spent under the bell. It shows only once the bell has flown off: a camera close to the bell hides it, and a
@@ -303,6 +304,11 @@ func build(w) -> void:
 	_low_meshes.clear()
 	_ball = w.fleet.ctx.player
 	pose(w, w.mount_driver)
+
+
+# The Warden itself, without its pool, steam and water.
+func figure() -> Array:
+	return [_column, _lid, _frame, _arm]
 
 
 func pose(w, driver) -> void:

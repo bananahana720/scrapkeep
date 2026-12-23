@@ -624,9 +624,9 @@ static func _scene_source(packed: PackedScene) -> Dictionary:
 	return found
 
 
-static func _found(mesh: Mesh, local: Transform3D) -> Dictionary:
-	var arrays := mesh.surface_get_arrays(0)
-	return {"mesh": mesh, "local": local, "aabb": local * mesh.get_aabb(), "verts": (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()}
+# Asks for the count alone: reading the arrays would copy the mesh back from the graphics card and wait for it.
+static func _found(mesh: ArrayMesh, local: Transform3D) -> Dictionary:
+	return {"mesh": mesh, "local": local, "aabb": local * mesh.get_aabb(), "verts": mesh.surface_get_array_len(0)}
 
 
 static func coil_mesh() -> ArrayMesh:

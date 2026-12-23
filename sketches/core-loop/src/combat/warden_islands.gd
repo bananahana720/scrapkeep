@@ -185,7 +185,7 @@ func install(w) -> void:
 	# A lit mast in the middle of the bowl looks like the switch. The mountain and its ropes are the sign.
 	w.set_meta("hides_beacon", true)
 	w.set_meta("hides_goal_mast", true)
-	w.target.body().add_collision_exception_with(w)
+	w.target.exceptions.hold(w)
 	_view = Moorings.new()
 	w.add_child(_view)
 	_view.build(w.terrain, FEET, TOPS)

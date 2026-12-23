@@ -173,6 +173,10 @@ func bind_pump(view) -> void:
 	_view = view
 
 
+func figure() -> Array:
+	return _view.figure() if is_instance_valid(_view) else []
+
+
 func line_fuse() -> Swing:
 	return swing
 
@@ -480,6 +484,8 @@ func _water(w, dt: float, ball: Vector3, v: Vector3) -> void:
 		Pressure.Wash.HIGH:
 			swing.catch_crest()
 			_cue(w, "ride")
+			if w.fleet != null:
+				w.fleet.discover("flood_ride", ball)
 
 
 # Whether the player sees the ball: nothing solid between, and no leaf of the gate on the move in the picture.

@@ -34,6 +34,8 @@ const SHUT_S := 0.2
 const STUCK_S := 2.0
 const STUCK_TILT := 0.2
 const DUST_EVERY := 0.6
+# While the thrown ball is up the jaw digs itself off the place it comes down on.
+const LEAVE_S := 0.75
 # A fast ball is forty metres on before the jaw is free: loud enough to be heard there.
 const RATTLE_DB := 5.0
 # The machine is solid again once the ball is this far from its middle over the ground: a ball it threw up
@@ -65,6 +67,9 @@ var _shut := false
 var _missed := false
 var _flush := false
 var _dug_from := Vector3.ZERO
+var _threw := false
+var _leave_to := Vector3.ZERO
+var _leave_t := INF
 var _depth := 0.0
 var _spoil: Spoil
 var _spring_spit := false
@@ -272,9 +277,47 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	if phase == Phase.WARN and not _spring_spit and telegraph() != null:
 		_dig(telegraph().center, windup_run())
 		return
+	if _leave_t < LEAVE_S:
+		_leave_t = minf(_leave_t + delta, LEAVE_S)
+		_dig(_leave_to, _leave_t / LEAVE_S)
+		if _leave_t >= LEAVE_S:
+			_surface()
+		return
 	if _flush:
 		return
 	super(delta, desired)
+
+
+# Back the way it came, or behind a ball that rolls on; sideways where the ground there does not serve.
+func _leave() -> void:
+	var here := _floor_point(global_position)
+	var motion: Vector3 = target.planar_velocity()
+	var way := -motion if motion.length() > 1.0 else _dug_from - here
+	way.y = 0.0
+	way = way.normalized() if way.length() > 0.1 else Vector3.BACK
+	for turn in [0.0, 0.5, -0.5, 1.0]:
+		var to := _floor_point(here + way.rotated(Vector3.UP, turn * PI) * (CLEAR + 1.0) * mark_size)
+		if absf(to.y - here.y) <= STEP and not _kept_off(to):
+			_leave_to = to
+			_leave_t = 0.0
+			_dug_from = here
+			_jaw.top_level = true
+			_seat_jaw()
+			return
+
+
+func _die() -> void:
+	if _leave_t < LEAVE_S:
+		_surface()
+	super()
+
+
+func _surface() -> void:
+	_leave_t = INF
+	global_position.y += _depth
+	_depth = 0.0
+	_spoil.hide()
+	_rest_jaw()
 
 
 func _dig(to: Vector3, progress: float) -> void:
@@ -305,7 +348,7 @@ func set_lod_tier(next_tier: int) -> void:
 func _step_counter(delta: float, tick_dt: float) -> void:
 	super(delta, tick_dt)
 	var off := _real_ball() - global_position
-	if _flush and phase == Phase.ROAM and Vector2(off.x, off.z).length() > CLEAR * mark_size:
+	if _flush and _leave_t >= LEAVE_S and phase == Phase.ROAM and Vector2(off.x, off.z).length() > CLEAR * mark_size:
 		_set_flush(false)
 	if _shut and not recovering():
 		_shut = false
@@ -350,6 +393,7 @@ func _snap() -> void:
 	if _missed:
 		return
 	bitten += 1
+	_threw = true
 	hit_player.emit(BITE_DAMAGE, Vector3.ZERO)
 	_take_turn(ALONE_S)
 	var lift: float = sqrt(2.0 * player.tuning.f("gravity") * THROW_UP_M) - player.state.velocity.y
@@ -426,7 +470,11 @@ func _on_end() -> void:
 		_spoil.hide()
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
+	_leave_t = INF
 	_rest_jaw()
+	if _threw and not is_dead():
+		_leave()
+	_threw = false
 
 
 func _rest_jaw() -> void:

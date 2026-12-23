@@ -79,9 +79,6 @@ func _process(delta: float) -> bool:
 				"the title has no Breath button; with music ace the settings page shows %s; B made it %s" % [before, after])
 			_game.screens.toggle_settings()
 			Push.click(root, _game.screens.button_for("start"))
-			_next("class")
-		"class":
-			Push.click(root, _game.screens.class_cards()[0])
 			_next("fallback")
 		"fallback":
 			if not _audio.sound_ready or not _audio._flow_queue.is_empty():

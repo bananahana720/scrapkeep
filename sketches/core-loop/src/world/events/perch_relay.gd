@@ -284,6 +284,8 @@ func _deliver(ball: Vector3, at: Vector3) -> void:
 		return
 	_carry.spend("delivered")
 	bolt.emit(ball, at)
+	if _hand.fleet != null:
+		_hand.fleet.discover("bolt_home", at)
 	if at != top:
 		bolt.emit(at, top)
 	_crashing = is_instance_valid(_hand) and _hand.mount_driver.phase == "knocked"
