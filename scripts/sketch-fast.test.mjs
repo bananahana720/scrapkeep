@@ -2087,3 +2087,16 @@ test("PATH_RULES run the pack mark and pack track tests when any pack's manifest
   const other = selectTests(index, ["assets/music_ace/STEMS.sha256"]).picked;
   for (const file of tests) assert.equal(other.has(file), false);
 });
+
+test("--help prints how to call it and starts nothing", () => {
+  const script = path.join(import.meta.dirname, "sketch-fast.mjs");
+  for (const args of [["--help"], ["--list", "-h"]]) {
+    const ran = spawnSync(process.execPath, [script, ...args], {
+      encoding: "utf8",
+      timeout: 30_000,
+    });
+    assert.equal(ran.status, 0, ran.stderr);
+    assert.match(ran.stdout, /^Usage: npm run sketch:fast/);
+    assert.equal(ran.stderr, "");
+  }
+});
