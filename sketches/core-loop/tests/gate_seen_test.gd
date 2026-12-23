@@ -108,7 +108,7 @@ func _park_break(stage: int, before_m: float, speed: float, wants: bool) -> void
 	for i in roundi((WANT_S if wants else ROLL_S) * hz):
 		var gates = _build.gates
 		if wants and gates.is_open():
-			_want(gates.offers)
+			_want(gates)
 		await physics_frame
 		gates = _build.gates
 		if not is_instance_valid(gates):
@@ -221,7 +221,7 @@ func _bowl_case(label: String, arena, at: Vector3, heading: Vector3, wants: bool
 	gates.chosen.connect(func(id: String) -> void: chose[0] = id)
 	for i in roundi((WANT_S if wants else ROLL_S) * hz):
 		if wants and gates.is_open():
-			_want(gates.offers)
+			_want(gates)
 		await physics_frame
 		if not is_instance_valid(gates):
 			break
@@ -263,23 +263,35 @@ func _placed_clear(label: String, offers: Array, ball: Vector3, heading: Vector3
 		"widest %.0f deg, %.1f m apart" % [widest, apart])
 
 
-# Steer as a player who wants a part does: at the nearest gate.
-func _want(offers: Array) -> void:
+# Steer as a player who wants a part does: at the nearest gate that stands open, else the nearest. A gate the
+# ball stood in when it rose stays shut until the ball rolls out of its mouth, so out to the front first.
+func _want(gates) -> void:
+	var offers: Array = gates.offers
 	var ball: Vector3 = _game.player.shown_position()
 	var best := 0
+	var best_cost := INF
 	for i in offers.size():
-		if ball.distance_to(offers[i]["at"]) < ball.distance_to(offers[best]["at"]):
+		var cost: float = ball.distance_to(offers[i]["at"]) + (0.0 if _open(gates, i) else 1000.0)
+		if cost < best_cost:
+			best_cost = cost
 			best = i
 	var at: Vector3 = offers[best]["at"]
 	var facing: Vector3 = offers[best]["facing"]
 	# Through the front when in front of it, else back round to the front first.
 	var aim := at + facing * 4.0 if (ball - at).dot(facing) < 0.0 else at - facing * 16.0
+	if not _open(gates, best) and gates.in_mouth(ball - at, facing):
+		aim = at - facing * 16.0
 	var to := aim - ball
 	to.y = 0.0
 	var velocity: Vector3 = _game.player.planar_velocity()
 	var push: Vector3 = to.normalized() * maxf(BOWL_SPEED, velocity.length()) - velocity
 	_game.camera.snap((push if push.length() > 1.0 else to).normalized())
 	_source.hold = {"move": Vector2(0.0, 1.0)}
+
+
+# Older gates take on any crossing and have no arming.
+func _open(gates, index: int) -> bool:
+	return not gates.has_method("armed") or gates.armed(index)
 
 
 func _place_ball(at: Vector3, dir: Vector3, speed: float, ground = null) -> void:
