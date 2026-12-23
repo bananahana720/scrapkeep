@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Greeting := preload("res://tests/support/greeting.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -80,6 +81,7 @@ func _physics_process(_delta: float) -> bool:
 			_game.player.source = Intent.Scripted.new()
 			_bubble = _game.get_node("Workshop").bubble
 			_beat = _game.presentation.flourish
+			Greeting.returning(_game.ctx.profile)
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
 			_phase = "flume"
@@ -212,7 +214,9 @@ func _boss_line() -> void:
 	_game.ctx.screen_busy.drop_all()
 	_bubble._process(DT)
 	_t.check("B1b nor after it", not _showing(line), "bubble '%s'" % _bubble.text)
-	# A written line, with a hello waiting for the card.
+	# A written line, with a hello waiting for the card. The arena's fight is over by now: a Warden's
+	# line waits for that.
+	_game.ctx.screen_busy.fight_over()
 	var written := _intro("1-2", "warden")
 	_beat.play(BEAT)
 	_hello()

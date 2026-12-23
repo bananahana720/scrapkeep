@@ -1,6 +1,7 @@
 extends SceneTree
 # smoke: fixed-fps=60 (it counts physics frames until the hello, which follows the clock; on a busy computer the two drift apart)
 
+const Greeting := preload("res://tests/support/greeting.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
@@ -65,6 +66,8 @@ func _physics_process(_delta: float) -> bool:
 		return false
 	if _phase in SPOKEN and not _bubble.visible and not _game.presentation.reading() and _frames < CARDS_AHEAD:
 		_game.player.set_velocity_now(Vector3.ZERO)
+		if _frames == SETTLE_FRAMES:
+			Greeting.due(_bubble)
 		return false
 	var spillway := _lines("1-1", "exchange")
 	match _phase:
@@ -72,6 +75,7 @@ func _physics_process(_delta: float) -> bool:
 			_game.ctx.calm = true
 			_game.player.source = Intent.Scripted.new()
 			_bubble = _game.get_node("Workshop").bubble
+			Greeting.returning(_game.ctx.profile)
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
 			_next("entry")

@@ -216,8 +216,10 @@ func _begin_exchange(stage: int, retry := false) -> void:
 	if stage != _game.run.stage or not _game.flow.in_stage() or _game.flow.engaged():
 		return
 	if _waits() or _reading() or _call_up():
+		# Its time has come: it goes up as soon as the screen is free.
 		_hello_due = stage
 		_hello_retry = retry
+		_hello_age = maxf(_hello_age, HELLO_AFTER_S)
 		return
 	var world: int = _game.ctx.stages.world_of(stage)
 	var local: int = _game.ctx.stages.local(stage)
@@ -385,7 +387,9 @@ func _flush_intro() -> void:
 		_intros_played[String(carded["intro_key"])] = true
 		_voice(LoreRows.world_voice_of(carded), LoreRows.spoken(carded))
 		return
-	if not _exchange.is_empty() or _hello_due > 0 or _waits() or _intro_held():
+	# A greeting whose time has not come holds nobody up.
+	var greeting_next := _hello_due > 0 and _hello_age >= HELLO_AFTER_S
+	if not _exchange.is_empty() or greeting_next or _waits() or _intro_held():
 		return
 	if _yields(_intro_queue[0]) and _reading():
 		return
@@ -403,7 +407,8 @@ func _flush_intro() -> void:
 func _intro_held() -> bool:
 	if _intro_queue.is_empty() or not _yields(_intro_queue[0]):
 		return false
-	if _screen_fighting():
+	# The Warden's own fight is no reason to wait: the line belongs to its start.
+	if _screen_fighting() and not _game.flow.engaged():
 		return true
 	var warden = _game.flow.warden
 	if not is_instance_valid(warden) or not warden.has_meta("intro_within_m"):
