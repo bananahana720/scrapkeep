@@ -106,8 +106,8 @@ var _pod_mount: Node3D
 var _juice: Node3D
 var _mesh: MeshInstance3D
 var _roll_mount: Node3D
-var _wings: Node3D
-var _wings_material: StandardMaterial3D
+const GlideSail := preload("res://src/movement/glide_sail.gd")
+var _wings: GlideSail
 var _pylon: Node3D
 var _plate: MeshInstance3D
 var _roll := Basis.IDENTITY
@@ -538,7 +538,7 @@ func refit() -> void:
 
 func _paint_effects() -> void:
 	var color := class_color()
-	_wings_material.albedo_color = Color(color, 0.75)
+	_wings.set_cloth_color(color)
 	_plate.material_override = Palette.solid(color, 1.2)
 
 
@@ -1695,61 +1695,7 @@ func _end_crush(id: int) -> void:
 
 
 func _build_augment_visuals() -> void:
-	_wings = Node3D.new()
-	_wings.name = "GlideWings"
-	var wing_material := StandardMaterial3D.new()
-	wing_material.albedo_color = Color(class_color(), 0.75)
-	wing_material.roughness = 0.34
-	wing_material.metallic = 0.38
-	wing_material.rim_enabled = true
-	wing_material.rim = 0.48
-	wing_material.rim_tint = 0.3
-	wing_material.emission_enabled = true
-	wing_material.emission = class_color()
-	wing_material.emission_energy_multiplier = 0.55
-	wing_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wing_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_wings_material = wing_material
-
-	var spar_material := Palette.solid(Palette.CHARCOAL)
-	spar_material.roughness = 0.52
-	spar_material.metallic = 0.48
-
-	var tip_color := class_color().lightened(0.28)
-	var tip_material := Palette.unshaded(Color(tip_color, 0.92))
-	tip_material.emission_enabled = true
-	tip_material.emission = tip_color
-	tip_material.emission_energy_multiplier = FlashGuard.emit(1.6)
-
-	for side in [-1.0, 1.0]:
-		var wing_root := Node3D.new()
-		wing_root.name = "AeroVaneL" if side < 0.0 else "AeroVaneR"
-		wing_root.position = Vector3(side * 0.52, 0.16, 0.08)
-		wing_root.rotation = Vector3(0.0, 0.0, side * -0.18)
-
-		var fin := MeshInstance3D.new()
-		fin.name = "VaneFoil"
-		fin.mesh = _build_aero_vane_mesh(side)
-		fin.material_override = wing_material
-		fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		wing_root.add_child(fin)
-
-		var spar := MeshInstance3D.new()
-		spar.name = "VaneSpar"
-		spar.mesh = _build_aero_spar_mesh(side)
-		spar.material_override = spar_material
-		spar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		wing_root.add_child(spar)
-
-		var tip := MeshInstance3D.new()
-		tip.name = "VaneTipGlow"
-		tip.mesh = _build_aero_tip_mesh(side)
-		tip.material_override = tip_material
-		tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		wing_root.add_child(tip)
-
-		_wings.add_child(wing_root)
-	_wings.visible = false
+	_wings = GlideSail.new()
 	add_child(_wings)
 
 	_pylon = Node3D.new()
@@ -1798,108 +1744,6 @@ static func _add_aug_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) ->
 static func _add_aug_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
 	_add_aug_tri(st, a, b, c)
 	_add_aug_tri(st, a, c, d)
-
-
-static func _build_aero_vane_mesh(side: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stations := [
-		[0.0, 0.0, -0.78, 0.74, 0.10, -0.06],
-		[0.92, 0.06, -0.58, 0.68, 0.075, -0.045],
-		[1.82, 0.14, -0.32, 0.62, 0.05, -0.03],
-		[2.48, 0.22, -0.06, 0.56, 0.028, -0.016],
-	]
-	var rings: Array = []
-	for s in stations:
-		var sx: float = side * float(s[0])
-		var sy: float = float(s[1])
-		var z_le: float = float(s[2])
-		var z_te: float = float(s[3])
-		var z_mid := lerpf(z_le, z_te, 0.34)
-		var y_top: float = sy + float(s[4])
-		var y_bot: float = sy + float(s[5])
-		rings.append([
-			Vector3(sx, sy, z_le),
-			Vector3(sx, y_top, z_mid),
-			Vector3(sx, sy, z_te),
-			Vector3(sx, y_bot, z_mid),
-		])
-	for i in rings.size() - 1:
-		var r0: Array = rings[i]
-		var r1: Array = rings[i + 1]
-		for k in 4:
-			var kn := (k + 1) % 4
-			if side > 0.0:
-				_add_aug_quad(st, r0[k], r1[k], r1[kn], r0[kn])
-			else:
-				_add_aug_quad(st, r0[k], r0[kn], r1[kn], r1[k])
-	var r_root: Array = rings[0]
-	var r_tip: Array = rings[-1]
-	if side > 0.0:
-		_add_aug_quad(st, r_root[0], r_root[1], r_root[2], r_root[3])
-		_add_aug_quad(st, r_tip[0], r_tip[3], r_tip[2], r_tip[1])
-	else:
-		_add_aug_quad(st, r_root[0], r_root[3], r_root[2], r_root[1])
-		_add_aug_quad(st, r_tip[0], r_tip[1], r_tip[2], r_tip[3])
-	return st.commit()
-
-
-static func _build_aero_spar_mesh(side: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var x0 := side * -0.06
-	var x1 := side * 0.62
-	var pts0 := [
-		Vector3(x0, 0.13, -0.80),
-		Vector3(x0, 0.13, 0.36),
-		Vector3(x0, -0.09, 0.36),
-		Vector3(x0, -0.09, -0.80),
-	]
-	var pts1 := [
-		Vector3(x1, 0.11, -0.66),
-		Vector3(x1, 0.11, 0.12),
-		Vector3(x1, -0.06, 0.12),
-		Vector3(x1, -0.06, -0.66),
-	]
-	for k in 4:
-		var kn := (k + 1) % 4
-		if side > 0.0:
-			_add_aug_quad(st, pts0[k], pts1[k], pts1[kn], pts0[kn])
-		else:
-			_add_aug_quad(st, pts0[k], pts0[kn], pts1[kn], pts1[k])
-	_add_aug_quad(st, pts0[0], pts0[1], pts0[2], pts0[3])
-	_add_aug_quad(st, pts1[0], pts1[3], pts1[2], pts1[1])
-	return st.commit()
-
-
-static func _build_aero_tip_mesh(side: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var x0 := side * 2.38
-	var x1 := side * 2.60
-	var y0 := 0.20
-	var y1 := 0.25
-	var p0 := [
-		Vector3(x0, y0 + 0.04, -0.10),
-		Vector3(x0, y0 + 0.04, 0.58),
-		Vector3(x0, y0 - 0.03, 0.58),
-		Vector3(x0, y0 - 0.03, -0.10),
-	]
-	var p1 := [
-		Vector3(x1, y1 + 0.025, 0.02),
-		Vector3(x1, y1 + 0.025, 0.54),
-		Vector3(x1, y1 - 0.02, 0.54),
-		Vector3(x1, y1 - 0.02, 0.02),
-	]
-	for k in 4:
-		var kn := (k + 1) % 4
-		if side > 0.0:
-			_add_aug_quad(st, p0[k], p1[k], p1[kn], p0[kn])
-		else:
-			_add_aug_quad(st, p0[k], p0[kn], p1[kn], p1[k])
-	_add_aug_quad(st, p0[0], p0[1], p0[2], p0[3])
-	_add_aug_quad(st, p1[0], p1[3], p1[2], p1[1])
-	return st.commit()
 
 
 static func _add_oct_band(st: SurfaceTool, y0: float, y1: float, r0: float, r1: float, segs := 8) -> void:
@@ -1986,7 +1830,7 @@ func _update_augment_visuals(at: Vector3) -> void:
 	if kit.mounted:
 		_pylon.global_transform = Transform3D(_align_up(kit.mount_normal), kit.mount_face)
 
-	_wings.visible = kit.gliding or air_draw_active
+	_wings.update_sail(kit.gliding or air_draw_active, state.velocity.length(), get_physics_process_delta_time())
 	if _wings.visible:
 		_wings.global_position = at
 		var heading := Vector3(state.velocity.x, 0.0, state.velocity.z)

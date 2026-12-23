@@ -1101,6 +1101,10 @@ func _door_caps(hit: Dictionary) -> void:
 	if eb != null:
 		if eb.absorbs_hit(result):
 			result["absorbed"] = true
+		# A hit that changes nothing is announced like one that glances off.
+		if eb.hit_is_futile(result):
+			result["futile"] = true
+			result["full"] = false
 	elif enemy.has_method("absorbs_hit") and enemy.absorbs_hit(result):
 		result["absorbed"] = true
 	if hit["dunk"] > 0.0:
@@ -5995,10 +5999,13 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 		if big > 0.0 and is_instance_valid(body):
 			body.blow_landed = false
 		return
+	var glanced := false
+	var dealer: Vector3 = from if from != Vector3.INF and shove.is_zero_approx() else ctx.player.ball_position() - shove
 	if big == 0.0:
 		# Speed is armour against a pack's ordinary strikes: from cruise up they
 		# glance off, pushing without costing or taking speed.
 		if ctx.player.planar_velocity().length() >= ctx.tuning.f("cruise"):
+			glanced = amount > 0.0
 			amount = 0.0
 			shove = DamageRule.shove(ctx.player.state.velocity, shove)
 		# One booking for the whole field: a second strike inside the stage's gap
@@ -6030,6 +6037,8 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	var riding: bool = ultimate != null and ultimate.active()
 	if amount > 0.0:
 		LandingBook.landed()
+	elif glanced:
+		ctx.events.blow_glanced.emit(side if is_instance_valid(body) else dealer)
 	ctx.run.damage(amount, source, {"from": from, "attack": attack, "marked": big > 0.0, "shove": shove,
 		"by": body if is_instance_valid(body) else shooter, "side": side})
 	if not riding:

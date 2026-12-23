@@ -5,6 +5,7 @@ const Juice := preload("res://src/presentation/juice.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
@@ -53,6 +54,7 @@ const TroughFlood := preload("res://src/presentation/trough_flood.gd")
 const TroughTimber := preload("res://src/presentation/trough_timber.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
+const BeatShake := preload("res://src/presentation/beat_shake.gd")
 
 
 var _cliff_cut := Vector4.ZERO
@@ -171,6 +173,9 @@ func setup(ctx_ref, staged := false) -> void:
 		line_view.setup(ctx.player, ctx.camera.cam, ctx.events, ctx.spawner.relic_swaps.active_vfx_snapshot().chords)
 	juice.audio = audio
 	juice.vfx = vfx
+	var dull_hit := DullHit.new()
+	add_child(dull_hit)
+	dull_hit.setup(ctx, juice, vfx)
 	if staged:
 		await get_tree().process_frame
 	status_marks = StatusMarks.new()
@@ -246,6 +251,9 @@ func setup(ctx_ref, staged := false) -> void:
 	w50_assets = W50AssetHooks.new()
 	add_child(w50_assets)
 	w50_assets.setup(ctx)
+	var beat_shake := BeatShake.new()
+	add_child(beat_shake)
+	beat_shake.setup(ctx, audio, vfx, func(): return park_props if is_instance_valid(park_props) else null)
 	wire_optional()
 	GraphicsPreset.register_dressing_host(self)
 	if not get_tree().node_added.is_connected(_on_node_added):

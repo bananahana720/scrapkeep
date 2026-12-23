@@ -2060,6 +2060,18 @@ test("PATH_RULES run the radio take grid test when a take's manifest changes", (
   assert.equal(other.has("tests/radio_take_grid_test.gd"), false);
 });
 
+test("a change to a park's layout, bake tool or baked files runs both cage tests", () => {
+  const tests = ["tests/park_rescue_test.gd", "tests/counterweight_rescue_test.gd"];
+  const changes = [
+    "src/world/park/park_dam.json",
+    "tools/blender/park/bowls.py",
+    "assets/park/dam/tiles/a.glb",
+  ];
+  const index = files(Object.fromEntries([...changes, ...tests].map((file) => [file, ""])));
+  for (const changed of changes)
+    for (const file of tests) assert.equal(selectTests(index, [changed]).picked.get(file)?.tier, 0);
+});
+
 test("PATH_RULES run the pack mark and pack track tests when any pack's manifest changes", () => {
   const tests = ["tests/ace_pack_mark_test.gd", "tests/ace_tracks_test.gd"];
   const index = files({
@@ -2081,4 +2093,17 @@ test("a run stopped at its time limit has no verdict unless a script error came 
   assert.equal(noVerdictRun({ timedOut: true, scriptErrors: 0, ok: false }), true);
   assert.equal(noVerdictRun({ timedOut: true, scriptErrors: 2, ok: false }), false);
   assert.equal(noVerdictRun({ timedOut: false, scriptErrors: 0, ok: false }), false);
+});
+
+test("--help prints how to call it and starts nothing", () => {
+  const script = path.join(import.meta.dirname, "sketch-fast.mjs");
+  for (const args of [["--help"], ["--list", "-h"]]) {
+    const ran = spawnSync(process.execPath, [script, ...args], {
+      encoding: "utf8",
+      timeout: 30_000,
+    });
+    assert.equal(ran.status, 0, ran.stderr);
+    assert.match(ran.stdout, /^Usage: npm run sketch:fast/);
+    assert.equal(ran.stderr, "");
+  }
 });
