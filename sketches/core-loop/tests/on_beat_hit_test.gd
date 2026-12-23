@@ -41,6 +41,13 @@ func _wait(seconds: float) -> void:
 		left -= _game.get_process_delta_time()
 
 
+# Past the gap between two bursts. A frame's time is counted here before the effects add it to their own clock, so
+# one more frame has to pass, or a single slow one leaves the effects short of the gap.
+func _next_beat() -> void:
+	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+	await process_frame
+
+
 func _run() -> void:
 	await _frames(2)
 	_game.ctx.calm = true
@@ -77,18 +84,18 @@ func _run() -> void:
 	enemy.queue_free()
 
 	# Every hit on the beat bursts, but never more than three times a second.
-	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+	await _next_beat()
 	var struck := _target()
 	var bursts: int = fx.spawned.get("beat_burst", 0)
 	for i in 5:
 		fx.on_beat_hit(struck, "ram")
 	await _frames(1)
 	t.eq("five at once are one burst", fx.spawned.get("beat_burst", 0) - bursts, 1)
-	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+	await _next_beat()
 	fx.on_beat_hit(struck, "ram")
 	await _frames(1)
 	t.eq("the next one a third of a second later bursts again", fx.spawned.get("beat_burst", 0) - bursts, 2)
-	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+	await _next_beat()
 	fx.on_beat_hit(struck, "turret")
 	await _frames(1)
 	t.eq("a gun round on the beat draws no burst over its machine", fx.spawned.get("beat_burst", 0) - bursts, 2)
@@ -96,7 +103,7 @@ func _run() -> void:
 	await _who_gets_two_rings(audio, fx)
 	t.check("and that is three a second at most", 1.0 / PlayerFx.BEAT_GAP_S <= 3.0)
 	struck.queue_free()
-	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+	await _next_beat()
 
 	# A foe freed on the tick of its on-beat hit: the deferred burst still runs and finds no one,
 	# where a typed parameter had Godot refuse the call with an ERROR line.
@@ -120,7 +127,7 @@ func _run() -> void:
 func _who_gets_two_rings(audio, fx) -> void:
 	var vfx = _game.presentation.vfx
 	for row in [["ram", true], ["stomp", true], ["slam", true], ["sticky", false], ["cannon", false], ["turret", false]]:
-		await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+		await _next_beat()
 		vfx.hit_ring.clear()
 		var enemy := _target()
 		var counted: int = fx.spawned.get("beat_burst", 0)
@@ -131,7 +138,7 @@ func _who_gets_two_rings(audio, fx) -> void:
 			doubled == row[1] and fx.spawned.get("beat_burst", 0) - counted == int(row[1]), "rings %s" % doubled)
 		enemy.queue_free()
 
-	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+	await _next_beat()
 	vfx.hit_ring.clear()
 	var pinned: Array = [_target(), _target(), _target()]
 	# Held still: a falling machine moves on between the ring's last frame and the read below.
@@ -151,7 +158,7 @@ func _who_gets_two_rings(audio, fx) -> void:
 	for enemy in pinned:
 		enemy.queue_free()
 
-	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+	await _next_beat()
 	vfx.hit_ring.clear()
 	var doomed := _target(1.0)
 	_game.combat.strike(doomed, "ram", 500.0)
@@ -166,11 +173,14 @@ func _who_gets_two_rings(audio, fx) -> void:
 	t.check("and leaves the next hit on the beat its two rings", vfx.hit_ring.runner_m() > 0.0)
 	next.queue_free()
 
-	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+	await _next_beat()
 	vfx.hit_ring.clear()
 	var stomped: Array = [_target(), _target()]
+	# A ball that has rolled long runs hot, and its blow's ring takes the heat's amber.
+	vfx.heat = 1.0
 	for enemy: Node3D in stomped:
 		_game.combat.strike(enemy, "stomp", 20.0)
+	vfx.heat = 0.0
 	await _frames(1)
 	var cream := Color(Palette.LEDGER_CREAM, 1.0)
 	t.check("after a stomp the second machine's thin ring is cream, not the stomp's colour",
@@ -180,7 +190,7 @@ func _who_gets_two_rings(audio, fx) -> void:
 		enemy.queue_free()
 
 	# Ten rammed in one frame in a horde, then ten more every tenth of a second.
-	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+	await _next_beat()
 	_game.ctx.root.set_meta("horde_active", true)
 	var crowd: Array = []
 	for i in 10:
