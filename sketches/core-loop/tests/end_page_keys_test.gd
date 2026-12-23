@@ -133,9 +133,9 @@ func _run() -> void:
 		if _morning.phase == NextMorning.LIFT:
 			break
 	_t.check("K4 keys on the card only hurry the morning", _where() == "run" and spent < 1.0 and not _paused_by_menu(), "%s after %.2f s" % [_where(), spent])
+	while _morning.busy():
+		_morning.step(0.05)
 	_open_gate()
-	_game.screens.stop_walk_for_launch()
-	_game.flow.new_run()
 	_game.flow.end_run_summary(true)
 	_game.summary_latched = false
 	_t.check("K1 a won run has its page and no morning card", _game.flow.state_name() == "summary" and _game.flow.run_won and not _morning.busy())

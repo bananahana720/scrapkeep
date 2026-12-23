@@ -27,9 +27,13 @@ func _frames(count: int) -> void:
 
 
 # A sitting of the game on the one save folder of this test run.
-func _open_game():
+func _open_game(runs := ""):
 	var game := Game.new()
 	game.test_mode = true
+	# A game that keeps its runs ends a lost one for good, as a player's does.
+	if runs != "":
+		game.table = "park"
+		game.run_store_path = runs
 	root.add_child(game)
 	await _frames(3)
 	game.screens.prologue_enabled = false
@@ -75,7 +79,8 @@ func _watch(game, count: int) -> Dictionary:
 
 # Nobody touches the controls, so the morning card stands until a key comes: far longer than an unlock card needs.
 func _lost_run() -> void:
-	var game = await _open_game()
+	var runs := "user://unlock_card_wait_test_run.json"
+	var game = await _open_game(runs)
 	game.bot_driven = false
 	var morning = game.next_morning
 	morning.enabled = true
@@ -97,6 +102,7 @@ func _lost_run() -> void:
 	_t.eq("at the camp the unlock card comes once", seen.came.count(Achievements.toast_text("isles_rescued")), 1)
 	_t.eq("and nothing is owed after the lost runs", game.ctx.profile.owed_cards(), [] as Array[String])
 	await _close_game(game)
+	DirAccess.remove_absolute(runs)
 
 
 func _to_morning_card(game) -> void:
