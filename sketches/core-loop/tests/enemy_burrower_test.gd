@@ -40,7 +40,7 @@ func _boot() -> void:
 	root.add_child(game)
 	while game.flow == null or game.camera == null or game.presentation == null:
 		await physics_frame
-	var yard = Yard.hook(game, "one_jaw", 11)
+	var yard = Yard.hook(game, "one_chaser", 11)
 	while yard.pack.is_empty():
 		await physics_frame
 	yard.set_physics_process(false)
