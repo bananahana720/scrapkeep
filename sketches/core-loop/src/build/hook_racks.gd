@@ -399,7 +399,7 @@ func _change_last(rack: Rack) -> void:
 	var hook: Hook = rack.hooks[-1]
 	if hook.spent or hook.part == null or not hook.row.get("last", false):
 		return
-	var row := _last_row()
+	var row := _last_row(rack)
 	if row["kind"] == hook.row["kind"]:
 		return
 	hook.part.queue_free()
@@ -449,8 +449,10 @@ func _stock(stage: int) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([ctx.flow.run_key(), stage, "hook_rack"])
 	var rarities := Parts.source_rarities("fabricator", stage)
+	# A park with a second selling rack never shows the same piece twice.
+	var elsewhere := _on_sale_beside(null)
 	var pool: Array = Parts.offer_pool(run.class_id(), rarities).filter(func(id: String) -> bool:
-		return id not in run.parts and not Parts.stacked_out(id, run.parts))
+		return id not in run.parts and id not in elsewhere and not Parts.stacked_out(id, run.parts))
 	pool.sort()
 	var poor := pool.filter(func(id: String) -> bool: return _poorer(id, _in_its_place(id)))
 	pool = pool.filter(func(id: String) -> bool: return id not in poor)
@@ -467,7 +469,7 @@ func _stock(stage: int) -> Array:
 			ids.append(left[rng.randi_range(0, left.size() - 1)])
 	var twins := []
 	while ids.size() < 2:
-		var next := Parts.roll_for_stage(rng, rarities, run.class_id(), run.parts, 1, stage, ids + poor + twins)
+		var next := Parts.roll_for_stage(rng, rarities, run.class_id(), run.parts, 1, stage, ids + poor + twins + elsewhere)
 		if next.is_empty():
 			ids.append_array(twins.slice(0, 2 - ids.size()))
 			break
@@ -477,8 +479,17 @@ func _stock(stage: int) -> Array:
 		ids.append(next[0])
 	var rows := ids.map(func(id: String) -> Dictionary:
 		return _ware(id))
-	rows.append(_last_row())
+	rows.append(_last_row(null))
 	return rows
+
+
+# The pieces the park's other selling racks hold.
+func _on_sale_beside(own: Rack) -> Array:
+	var ids := []
+	for rack in racks:
+		if rack != own and rack.kind == PART:
+			ids.append_array(rack.hooks.map(func(hook: Hook) -> String: return hook.row["id"]))
+	return ids
 
 
 # Two pieces of one shape cannot be told apart from the road, so they never hang side by side. Bare metal leaves too
@@ -503,11 +514,13 @@ func _ware(id: String) -> Dictionary:
 	return {"kind": PART, "id": id, "tier": Fabricators.tier_of(id), "fits": _fit_of(id)}
 
 
-func _last_row() -> Dictionary:
+func _last_row(own: Rack) -> Dictionary:
 	if ctx.run.hp >= ctx.run.max_hp - 0.01:
-		for offer: Dictionary in ctx.build.shop.charge_offers():
-			if offer["can"]:
-				return _ware(offer["part_id"]).merged({"last": true})
+		var beside := _on_sale_beside(own)
+		var cells: Array = ctx.build.shop.charge_offers().filter(func(offer: Dictionary) -> bool: return offer["can"])
+		var other := cells.filter(func(offer: Dictionary) -> bool: return offer["part_id"] not in beside)
+		if not cells.is_empty():
+			return _ware((cells if other.is_empty() else other)[0]["part_id"]).merged({"last": true})
 	return {"kind": REPAIR, "id": "", "tier": 1, "fits": "", "last": true}
 
 
