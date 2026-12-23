@@ -10,6 +10,7 @@ const Gorge := preload("res://src/world/map_gorge.gd")
 const WATER_CELL_M := 4.0
 const WATER_EVEN := 3
 const WATER_FILLS_FROM := 0.1
+const RIM_UNDER_M := 0.03
 
 
 class Surface:
@@ -420,7 +421,7 @@ static func water_ground(world, point: Vector2) -> float:
 	return ground
 
 
-static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site: Dictionary, owner: Node) -> Dictionary:
+static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site: Dictionary, owner: Node, look: Material) -> Dictionary:
 	var surface := Surface.new()
 	var retained := {}
 	var normals := PackedVector3Array()
@@ -441,17 +442,18 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 			surface.cells[Vector2i(floori(at.x / ParkTerrain.STEP), floori(at.y / ParkTerrain.STEP))] = [surface.vertices.size(), surface.vertices.size() + 3]
 			for face in [[a, b, c], [b, d, c]]:
 				surface.vertices.append_array(PackedVector3Array(face))
-				var normal: Vector3 = (face[2] - face[0]).cross(face[1] - face[0]).normalized()
-				normals.append_array([normal, normal, normal])
+				for corner: Vector3 in face:
+					normals.append(_grid_normal(heights, corner))
 			for delta in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i(-1, -1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(1, 1)]:
 				var cell: Vector2i = Vector2i(i, j) + delta
 				if cell.x < 0 or cell.y < 0 or cell.x >= ParkTerrain.CELLS or cell.y >= ParkTerrain.CELLS:
 					continue
 				if holes[cell.y * ParkTerrain.CELLS + cell.x] == 0:
 					retained[cell] = true
-	var roof := roof_body(owner, mesh_surface(surface, normals), false)
+	var roof := roof_body(owner, mesh_surface(surface, normals), look, false)
 	for k in range(0, surface.vertices.size(), 6):
 		roof.body.add_child(_roof_cell_collider(surface.vertices.slice(k, k + 6)))
+	var rim := PackedVector3Array()
 	for cell: Vector2i in retained:
 		var at := Vector2(cell) * ParkTerrain.STEP - Vector2.ONE * ParkTerrain.HALF
 		var k := cell.y * ParkTerrain.SIDE + cell.x
@@ -462,7 +464,41 @@ static func cave_roof(heights: PackedFloat32Array, holes: PackedByteArray, site:
 		var collider := _roof_cell_collider(PackedVector3Array([a, b, c, b, d, c]))
 		collider.set_meta("retained", true)
 		roof.body.add_child(collider)
+		rim.append_array([a, b, c, b, d, c])
+	roof.body.add_child(_roof_rim(heights, rim, look))
 	return roof
+
+
+# The drawn ground ends up to two metres short of a hole, wherever one corner of its mesh lies in it. The ring round the
+# lid closes that gap. It stays when the lid goes down, and lies a hair low so that it never fights the ground over it.
+static func _roof_rim(heights: PackedFloat32Array, corners: PackedVector3Array, look: Material) -> MeshInstance3D:
+	var normals := PackedVector3Array()
+	for corner in corners:
+		normals.append(_grid_normal(heights, corner))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = corners
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	var view := MeshInstance3D.new()
+	view.name = "Rim"
+	view.mesh = ArrayMesh.new()
+	view.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	view.material_override = look
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.position = Vector3.DOWN * RIM_UNDER_M
+	return view
+
+
+# As the ground round it is lit: by its slope at this corner, not by each triangle.
+static func _grid_normal(heights: PackedFloat32Array, at: Vector3) -> Vector3:
+	var last := ParkTerrain.SIDE - 1
+	var i := roundi((at.x + ParkTerrain.HALF) / ParkTerrain.STEP)
+	var j := roundi((at.z + ParkTerrain.HALF) / ParkTerrain.STEP)
+	var west := heights[j * ParkTerrain.SIDE + maxi(i - 1, 0)]
+	var east := heights[j * ParkTerrain.SIDE + mini(i + 1, last)]
+	var north := heights[maxi(j - 1, 0) * ParkTerrain.SIDE + i]
+	var south := heights[mini(j + 1, last) * ParkTerrain.SIDE + i]
+	return Vector3(west - east, 2.0 * ParkTerrain.STEP, north - south).normalized()
 
 
 static func _roof_cell_collider(faces: PackedVector3Array) -> CollisionShape3D:
@@ -480,11 +516,11 @@ static func _roof_cell_collider(faces: PackedVector3Array) -> CollisionShape3D:
 	return collider
 
 
-static func roof_body(owner: Node, surface: Surface, single_collider := true) -> Dictionary:
+static func roof_body(owner: Node, surface: Surface, look: Material, single_collider := true) -> Dictionary:
 	var body := StaticBody3D.new()
 	var view := MeshInstance3D.new()
 	view.mesh = surface.mesh
-	view.material_override = Palette.ground_material()
+	view.material_override = look
 	body.add_child(view)
 	if single_collider:
 		var collider := CollisionShape3D.new()
@@ -589,7 +625,8 @@ static func prepare_overlay(world, owner: Node, row: Dictionary, record: Diction
 	if row.kind == "cave_in":
 		var roof: Dictionary = world.terrain.cave_roof(row.id) if world.terrain.has_method("cave_roof") else {}
 		if roof.is_empty():
-			roof = roof_body(owner, project_surface(world, record.geometry, [_rectangle(-record.geometry.half, record.geometry.half)]))
+			roof = roof_body(owner, project_surface(world, record.geometry, [_rectangle(-record.geometry.half, record.geometry.half)]),
+					ParkTerrain.loose_ground_material(String(current.park.map)))
 		roof.body.name = "Natural_" + row.id
 		roof["moved"] = overlay_map.moved
 		overlay_map.swaps[id] = {"body": roof.body, "roof": roof, "cave": true, "owners": {}, "progress": 0.0}
