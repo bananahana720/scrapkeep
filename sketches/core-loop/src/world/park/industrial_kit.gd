@@ -87,6 +87,9 @@ func line(parent: Node3D, row: Dictionary, ground: Callable) -> Transform3D:
 		body.name = recipe + "_solid"
 		body.collision_layer = 1
 		body.collision_mask = 0
+		var slide := PhysicsMaterial.new()
+		slide.friction = 0.0
+		body.physics_material_override = slide
 		parent.add_child(body)
 	if paved:
 		road(parent, row, ground)
