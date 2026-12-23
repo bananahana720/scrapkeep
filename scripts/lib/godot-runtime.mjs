@@ -63,10 +63,10 @@ export function testGodot(
   { env = process.env, exists = existsSync, home = os.homedir() } = {},
 ) {
   const installs = ["/usr/bin/godot", RECORDED_LINUX_GODOT, CLOUD_LINUX_GODOT, macAppGodot(home)];
-  const fast =
-    env.SCRAPKEEP_TEST_GODOT ??
-    (installs.includes(stock) && path.join(home, ".cache/scrapkeep-engine/godot-tests"));
-  return fast && exists(fast)
+  const named = env.SCRAPKEEP_TEST_GODOT;
+  const installed = path.join(home, ".cache/scrapkeep-engine/godot-tests");
+  const fast = named ?? (installs.includes(stock) && exists(installed) && installed);
+  return fast && fast !== "stock"
     ? { binary: fast, env: { SCRAPKEEP_KEEP_PARSERS: "2" } }
     : { binary: stock, env: {} };
 }

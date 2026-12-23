@@ -171,8 +171,13 @@ test("tests take the fast engine where it is installed, and a stand-in or a wish
   );
   assert.deepEqual(engine("/tmp/stand-in", {}), plain("/tmp/stand-in"));
   assert.deepEqual(
-    engine("/usr/bin/godot", { SCRAPKEEP_TEST_GODOT: "stock" }, (file) => file !== "stock"),
+    engine("/usr/bin/godot", { SCRAPKEEP_TEST_GODOT: "stock" }),
     plain("/usr/bin/godot"),
+  );
+  assert.deepEqual(
+    engine("/usr/bin/godot", { SCRAPKEEP_TEST_GODOT: "/gone" }, () => false),
+    fast("/gone"),
+    "a named engine that is missing fails at the start and does not turn into the stock one",
   );
 });
 
