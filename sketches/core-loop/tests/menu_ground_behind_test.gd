@@ -119,5 +119,6 @@ func _wanted(plan: Dictionary) -> Dictionary:
 		var entry: Dictionary = plan.world_litter[cell]
 		for lod in (3 if LitterKits.has_lods(String(entry["id"])) else 1):
 			if not entry["buf"].is_empty():
-				want["Litter_" + cell + LitterKits.lod_suffix(lod)] = entry["buf"]
+				# A cell key holds an "@", which no node name can.
+				want[("Litter_" + cell + LitterKits.lod_suffix(lod)).validate_node_name()] = entry["buf"]
 	return want
