@@ -6,15 +6,26 @@ extends RefCounted
 
 
 static func now(game) -> void:
+	cards(game)
+	var crew = game.get_node_or_null("Workshop")
+	if crew != null:
+		crew.bubble.stand_down()
+
+
+# The cards and the lesson only: the crew's hello stays due, and has the screen next.
+static func cards(game) -> void:
+	arrived(game)
+	game.presentation.flourish.stop_all()
+	# drop_all forgets who holds the card without telling them, so a find card comes down here.
+	game.presentation.ceremony.view.card = {}
+	game.ctx.screen_busy.drop_all()
+
+
+# The place has shown its name and driving is learned: what the crew's lines wait for, for a test in
+# which too few frames pass for either to run out. The lines themselves stay as they are.
+static func arrived(game) -> void:
 	var lessons = game.hud.first_steps
 	while not lessons.retired("roll"):
 		lessons.profile.add_use("roll")
 	lessons.new_run()
-	game.presentation.flourish.stop_all()
-	var crew = game.get_node_or_null("Workshop")
-	if crew != null:
-		crew.bubble.stand_down()
 	game.hud.launch_card.hide()
-	# drop_all forgets who holds the card without telling them, so a find card comes down here.
-	game.presentation.ceremony.view.card = {}
-	game.ctx.screen_busy.drop_all()

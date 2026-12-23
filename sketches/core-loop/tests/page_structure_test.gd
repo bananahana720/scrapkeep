@@ -177,16 +177,16 @@ func _run() -> void:
 	_clean("Radio", radio_page)
 	_t.check("Radio count is n/N", radio_page._count.text.contains("/") and not radio_page._count.text.contains(" of "), radio_page._count.text)
 
-	# Camp: Back wears Esc; the walk strip keeps its keys on the first walk and only leave camp after it.
+	# Camp: Back wears Esc; the walk strip keeps its keys on the first walk and only the way back to the menu after it.
 	var camp = CampMenu.new()
 	root.add_child(camp)
 	_back_is_esc("Camp", camp.back)
 	_clean("Camp", camp)
 	camp.set_walk(true)
-	_t.check("the first walk shows the roll keys", camp.walk_words().contains("roll") and camp.walk_words().contains("leave camp"), camp.walk_words())
+	_t.check("the first walk shows the roll keys", camp.walk_words().contains("roll") and camp.walk_words().contains("back to the menu"), camp.walk_words())
 	camp.set_walk(false)
 	camp.set_walk(true)
-	_t.eq("a later walk shows only the leave-camp key", camp.walk_words(), "K leave camp")
+	_t.eq("a later walk shows only the way back to the menu", camp.walk_words(), "K back to the menu")
 	_t.eq("the companion toast", CampMenu.NO_PIECES, "No SPIL-9 pieces yet. They turn up in runs.")
 	camp.free()
 
