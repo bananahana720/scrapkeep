@@ -407,6 +407,7 @@ func advance(delta: float) -> void:
 				_step_furnace(delta)
 			3:
 				_step_charges(delta, ball)
+				_stoke(delta)
 		_was_reeling = reeling()
 		_maybe_turn_phase()
 	elif state == EJECT:
@@ -1511,6 +1512,21 @@ func _clear_arc(from: Vector3, launch: Vector3) -> bool:
 			return true
 		at = next
 	return true
+
+
+# What the furnace gives away: slow breaths at rest, quick ones before he goes, a trail on the run.
+func _stoke(delta: float) -> void:
+	var tail := Vector3.INF
+	var effort := 0.0
+	match _charge.get("state", CHARGE_REST):
+		CHARGE_RUN:
+			tail = ship.global_position - (ship.heading as Vector3) * Requisition.HULL.z * 0.5
+		CHARGE_BRACE:
+			var h = _charge.get("hazard")
+			effort = clampf(0.3 + 0.7 * h.age / h.warn_seconds, 0.0, 1.0) if is_instance_valid(h) else 0.0
+		CHARGE_REST:
+			effort = 0.35 if ship.revving() else 0.0
+	works.stoke(delta, effort, tail)
 
 
 func _step_charges(delta: float, ball: Vector3) -> void:

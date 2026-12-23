@@ -167,7 +167,6 @@ func enter(phase: int) -> void:
 	_brushed = null
 	if _river != null:
 		_river.chair.occupied(phase < 4)
-		_river.stoke(phase == 3)
 	if phase == 3 and _lighting != null:
 		_lighting.fit_crash_plates(QUOTAS[phase])
 	_since_gain = 0.0
@@ -539,12 +538,6 @@ func cooling(dt: float, phase: int, ball: Vector3) -> void:
 			var local := _mouth.get_parent_node_3d().global_basis.inverse() * face
 			var turn := Basis.looking_at(local) * Basis(Vector3.RIGHT, -PI * 0.5)
 			_mouth.basis = _mouth.basis.slerp(turn, minf(1.0, dt * 5.0))
-	if phase == 3:
-		_mist -= dt
-		if _mist <= 0.0:
-			_mist = 0.34
-			_burst.call(self, "steam_puff", mouth() + Vector3.UP * 2.6, 12)
-			_burst.call(self, "steam_puff", mouth() + Vector3.UP * 6.0, 6)
 	if phase != 2 or opened == 0:
 		return
 	_mist -= dt
@@ -557,6 +550,16 @@ func cooling(dt: float, phase: int, ball: Vector3) -> void:
 			var angle := (i + (0.15 if _jet % 2 == 0 else 0.85)) * PI / 2.0
 			var at := Vector3.RIGHT.rotated(Vector3.UP, -angle) * (18.0 if _jet % 3 == 0 else 33.0)
 			_burst.call(self, "steam_puff", to_global(at + Vector3.UP * 0.28), 5)
+
+
+# His furnace while he charges: its breath quickens with `effort` and hangs along the way of a run.
+func stoke(dt: float, effort: float, tail := Vector3.INF) -> void:
+	if _river != null:
+		_river.stoke(dt, effort, tail)
+
+
+func smoke() -> Node3D:
+	return _river.smoke if _river != null else null
 
 
 func shutdown() -> void:
