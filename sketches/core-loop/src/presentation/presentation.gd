@@ -1,6 +1,7 @@
 extends Node
 
 const Audio := preload("res://src/presentation/audio.gd")
+const HeatView := preload("res://src/presentation/heat_view.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
@@ -25,12 +26,14 @@ const WorldLook := preload("res://src/presentation/world_look.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
+const BrindleAtWork := preload("res://src/presentation/brindle_at_work.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const Parts := preload("res://src/build/parts.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Daylight := preload("res://src/presentation/daylight.gd")
 const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const TubeSound := preload("res://src/presentation/tube_sound.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
@@ -72,6 +75,7 @@ var flourish_cues
 var set_dressing: Node3D
 var park_props: Node3D
 var ambient_life: Node3D
+var brindle_at_work: Node3D
 var work_machines: Node3D
 var site_markers: Node3D
 var conduit_cable: Node3D
@@ -145,6 +149,9 @@ func setup(ctx_ref, staged := false) -> void:
 		ctx.events.stage_entered.connect(func(stage: int, _retry: bool) -> void:
 			var w := int(ctx.stages.world_of(stage)) if ctx.stages != null and ctx.stages.has_method("world_of") else 1
 			CampSurfaces.prewarm(w))
+		var heat_view := HeatView.new()
+		add_child(heat_view)
+		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works))
 	machine_fx = MachineFx.new()
 	add_child(machine_fx)
 	machine_fx.setup(ctx)
@@ -534,6 +541,17 @@ func _codex_entry(id: String) -> Dictionary:
 	return {}
 
 
+## Daylight through a hole just knocked in a cave roof: a shaft under `parent` and lamp `index`,
+## which this node owns so that no stage ever frees a light.
+func open_sky(parent: Node3D, index: int, foot: Vector3, hole_h: float) -> void:
+	Daylight.shaft(parent, foot, hole_h)
+	Daylight.lamp(self, index, foot, hole_h)
+
+
+func close_sky() -> void:
+	Daylight.dark(self)
+
+
 # The World 1 surfaces, for world code that dresses its own pieces.
 func w1_material(kind: String) -> Material:
 	return SpillwayScenery.w1_pbr_material(kind)
@@ -571,6 +589,10 @@ func _sync_dressing() -> void:
 		work_machines = WorkMachines.new()
 		add_child(work_machines)
 		work_machines.setup(ctx)
+	if not is_instance_valid(brindle_at_work):
+		brindle_at_work = BrindleAtWork.new()
+		add_child(brindle_at_work)
+		brindle_at_work.setup(ctx)
 	if is_instance_valid(ambient_life):
 		ambient_life.free()
 	ambient_life = null

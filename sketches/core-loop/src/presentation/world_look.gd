@@ -32,6 +32,11 @@ const ROWS := {
 		"air": {"volumetric_fog_density": 0.0022, "volumetric_fog_albedo": Color("ffebd0"),
 			"volumetric_fog_emission": Color("000000"), "volumetric_fog_anisotropy": 0.68,
 			"volumetric_fog_length": 300.0, "volumetric_fog_ambient_inject": 0.26, "volumetric_fog_sky_affect": 0.0}},
+	4: {"name": "kilns", "sky": "hdri", "background": Color("0c1424"),
+		"ambient": Color("5b6c96"), "energy": 0.42, "ground_fill": 0.24, "exposure": 1.10, "saturation": 1.26,
+		"fog": {"color": Color("2c3a54"), "density": 0.0004, "aerial_perspective": 0.45},
+		"sun_color": Color("9db2dc"), "sun_energy": 1.45, "sun_rotation": Vector3(-52.0, 140.0, 0.0),
+		"sun_visible": true, "fill": 0.80, "fill_pitch": -15.0, "fill_color": Color("6a80ae"), "air": {}},
 }
 const PARK_ROWS := {
 	2: {"bounce": {"ambient_light_energy": 0.46, "adjustment_contrast": 1.02},
@@ -56,6 +61,17 @@ const MAP_LIGHT := {
 		"grade": {"top": Color("80b6e4"), "horizon": Color("f8dfbd"), "recolor": 0.2, "highlight": 4.0,
 			"glow": Color("50361a"), "energy": 1.0},
 		"lamps": {"count": 6, "energy": 0.18, "range": 4.0, "attenuation": 1.4, "every": 0.25}},
+	# Under a rock roof the sun only comes in by the holes, so its shadow has to reach across the cave.
+	# What fills the rest is daylight thrown back by brown rock, never blue: the ground does not mirror the sky it cannot see.
+	"park_sinkhole": {"sky": "hdri", "ambient": Color("9a7c5e"), "energy": 1.30, "exposure": 1.12, "saturation": 1.08,
+		"sun_rotation": Vector3(-58.0, -15.0, 0.0), "sun_color": Color("ffedd0"), "sun_energy": 3.4, "shadow_reach": 420.0,
+		"fill": 0.19, "fill_color": Color("c8a880"), "horizon_fill": 0.19, "ground_fill": 0.16,
+		"fog_tint": Color("6b5d4e"), "fog_sky_affect": 0.10,
+		"bounce": {"adjustment_contrast": 1.02, "reflected_light_source": Environment.REFLECTION_SOURCE_DISABLED},
+		"lamps": {"count": 6, "energy": 8.0, "range": 38.0, "attenuation": 0.90, "every": 0.25,
+			"specular": 0.03, "colour": Color("ffe3bf")},
+		"grade": {"top": Color("8fb4d8"), "horizon": Color("e8d8c0"), "recolor": 0.2, "highlight": 4.0,
+			"glow": Color("50361a"), "energy": 1.1}},
 }
 const PARK_DIR := "res://src/world/park/"
 static var _park_fog := {}
@@ -148,6 +164,19 @@ const TIME_ROWS := {
 		"grade": {"top": Color("4c5290"), "horizon": Color("e88a6a"), "recolor": 0.6, "highlight": 1.0,
 			"glow": Color("b04a26"), "energy": 0.6}},
 }
+# Hours no stage of the run is set in. A park names its own in "time_of_day".
+const NIGHT_ROWS := {
+	"night": {"sun_rotation": Vector3(-52.0, 140.0, 0.0), "sun_color": Color("7894d8"), "sun_energy": 1.65,
+		"ambient": Color("4e6394"), "energy": 0.55, "exposure": 1.02, "saturation": 1.1, "fog_tint": Color("1f3152"),
+		"fog": {"color": Color("2c3c5c"), "density": 0.0005, "aerial_perspective": 0.45}, "fill": 0.86, "fill_color": Color("5a72a8"),
+		"grade": {"top": Color("0c1630"), "horizon": Color("34446a"), "recolor": 0.85, "highlight": 1.0,
+			"glow": Color("2a2c40"), "energy": 0.26}},
+	"before_dawn": {"sun_rotation": Vector3(-46.0, 125.0, 0.0), "sun_color": Color("8ea6dc"), "sun_energy": 1.3,
+		"ambient": Color("5a6e9c"), "energy": 0.46, "exposure": 1.02, "saturation": 0.95, "fog_tint": Color("465678"),
+		"fog": {"color": Color("465678"), "density": 0.0009, "aerial_perspective": 0.45}, "fill": 0.75, "fill_color": Color("5c74a8"),
+		"grade": {"top": Color("101b38"), "horizon": Color("6c7690"), "recolor": 0.85, "highlight": 1.0,
+			"glow": Color("5a3e48"), "energy": 0.32}},
+}
 const WEATHER_SKY := {
 	"clear": {"cloud": 0.0, "tint": Color("ffffff")},
 	"dust": {"cloud": 0.1, "tint": Color("c9a36b")},
@@ -196,15 +225,15 @@ const DISTRICT_GRADES := {
 	"pit_headframe_collar": {"time": "noon", "ground_add": 0.035, "ambient": Color("a8b9ce"), "fog_tint": Color("bcc1c2"),
 		"grade": {"top": Color("608dc0"), "horizon": Color("e1c9aa"), "glow": Color("413028")},
 		"exposure_add": -0.06, "saturation_add": -0.04},
-	"sinkhole_malpais_tube": {"time": "afternoon", "ambient": Color("3e5472"), "fog_tint": Color("2d4056"),
-		"grade": {"top": Color("1c2e48"), "horizon": Color("b87442"), "glow": Color("8e4822")},
-		"exposure_add": -0.08, "saturation_add": -0.04},
-	"sinkhole_cenote_room": {"time": "afternoon", "ambient": Color("42708c"), "fog_tint": Color("346074"),
-		"grade": {"top": Color("183e58"), "horizon": Color("8eb2be"), "glow": Color("487686")},
-		"exposure_add": -0.10, "saturation_add": -0.06},
-	"sinkhole_caisson_gallery": {"time": "afternoon", "ambient": Color("526682"), "fog_tint": Color("425268"),
-		"grade": {"top": Color("243854"), "horizon": Color("d48c4e"), "glow": Color("a85e2a")},
-		"exposure_add": -0.05, "saturation_add": -0.02},
+	"sinkhole_malpais_tube": {"time": "afternoon", "ambient": Color("9a7c5e"), "fog_tint": Color("6b5d4e"),
+		"grade": {"top": Color("8fb4d8"), "horizon": Color("e8d8c0"), "glow": Color("50361a")},
+		"exposure_add": 0.0, "saturation_add": 0.0},
+	"sinkhole_cenote_room": {"time": "afternoon", "ambient": Color("917e6d"), "fog_tint": Color("625f5c"),
+		"grade": {"top": Color("7ab6e7"), "horizon": Color("dcdacf"), "glow": Color("4a3827")},
+		"exposure_add": 0.0, "saturation_add": 0.0},
+	"sinkhole_caisson_gallery": {"time": "afternoon", "ambient": Color("a27a50"), "fog_tint": Color("725b40"),
+		"grade": {"top": Color("a0b2c9"), "horizon": Color("f2d6b1"), "glow": Color("55340b")},
+		"exposure_add": 0.0, "saturation_add": 0.0},
 	"islands_mesas": {"time": "golden", "ambient": Color("bcc2ca"), "fog_tint": Color("9db4cc"),
 		"grade": {"top": Color("4a74a8"), "horizon": Color("d8cdb8"), "glow": Color("6a5a44")},
 		"exposure_add": 0.02, "saturation_add": 0.02},
@@ -331,12 +360,13 @@ static func row(world: int) -> Dictionary:
 	return ROWS.get(world, {})
 
 
-static func time_id(stage: int) -> String:
-	return STAGE_TIME.get(stage, "")
+static func time_id(stage: int, park_file := {}) -> String:
+	return STAGE_TIME.get(stage, park_file.get("time_of_day", ""))
 
 
-static func time_row(stage: int) -> Dictionary:
-	return TIME_ROWS.get(time_id(stage), {})
+static func time_row(stage: int, park_file := {}) -> Dictionary:
+	var id := time_id(stage, park_file)
+	return TIME_ROWS.get(id, NIGHT_ROWS.get(id, {}))
 
 
 static func arena_look(id: String) -> Dictionary:
@@ -385,9 +415,9 @@ static func stage_look_proto(stage: int, world: int, map := "", park_file := {},
 		look.merge(park, true)
 		look["fog"] = park_fog(map, park_file)
 		base = look.duplicate()
-	look.merge(time_row(stage), true)
-	if not time_id(stage).is_empty():
-		look["time"] = time_id(stage)
+	look.merge(time_row(stage, park_file), true)
+	if not time_id(stage, park_file).is_empty():
+		look["time"] = time_id(stage, park_file)
 	if not park.is_empty():
 		for key in Worlds.park_keep_time_keys(world):
 			if park.has(key):
@@ -485,6 +515,7 @@ static func environment(look: Dictionary, air: bool) -> Dictionary:
 		values["reflected_light_source"] = Environment.REFLECTION_SOURCE_DISABLED
 	elif look.sky == "workshop" or look.sky == "hdri":
 		values["background_mode"] = Environment.BG_SKY
+		values["reflected_light_source"] = Environment.REFLECTION_SOURCE_BG
 		values["fog_sky_affect"] = look.get("fog_sky_affect", 0.72)
 		if look.sky == "hdri":
 			values["sky"] = Palette.hdri_sky()
@@ -515,6 +546,12 @@ static func sky_rows(look: Dictionary) -> Array:
 	return [{"object": Palette.hdri_sky().sky_material, "values": values}]
 
 
+# Where the light of a look falls, as a direction.
+static func sun_way(look: Dictionary) -> Vector3:
+	var r: Vector3 = look.sun_rotation
+	return -Basis.from_euler(Vector3(deg_to_rad(r.x), deg_to_rad(r.y), 0.0)).z
+
+
 # Bounce follows the key azimuth. Cancel the key pitch locally so light
 # always comes from below, even at noon. It cannot light an upward flat.
 static func ground_light(look: Dictionary) -> Dictionary:
@@ -531,6 +568,8 @@ static func lights(look: Dictionary, sun: DirectionalLight3D) -> Array:
 	var r: Vector3 = look.sun_rotation
 	result.append({"object": sun, "values": {"shadow_normal_bias": 0.30, "light_color": look.sun_color, "light_energy": look.sun_energy,
 		"visible": look.sun_visible, "rotation": Vector3(deg_to_rad(r.x), deg_to_rad(r.y), 0.0)}})
+	if look.has("shadow_reach"):
+		result[-1]["values"]["directional_shadow_max_distance"] = look.shadow_reach
 	var ground := sun.get_node_or_null("GroundBounce") as DirectionalLight3D
 	if ground != null:
 		result.append({"object": ground, "values": ground_light(look)})

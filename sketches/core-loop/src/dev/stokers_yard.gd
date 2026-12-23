@@ -1,5 +1,5 @@
 extends "res://src/dev/ground_yard.gd"
-# The cart crew in grey cubes on a flat corner and on a slope of the round: `agent-play.mjs start --yard stokers`. Key 0
+# The cart crew in grey cubes on a flat corner and on a slope of the round: `agent-play.mjs start --ground stokers`. Key 0
 # starts the lane again, 9 is the next lane, 7 the next seed. The cubes are dressed here, what they do is world/stokers.gd.
 
 const CrewDefs := preload("res://src/world/crew_defs.gd")

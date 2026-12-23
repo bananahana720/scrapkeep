@@ -135,8 +135,13 @@ func build(stage: int, reserved: Array) -> void:
 		var down := []
 		down.resize(POSTS)
 		down.fill(false)
-		standing.append({"posts": nodes, "down": down, "hit": 0, "clock": 0.0, "paid": false, "heading": row["heading"]})
+		var id := row_id(row["posts"][0])
+		standing.append({"id": id, "posts": nodes, "down": down, "hit": 0, "clock": 0.0, "paid": ctx.given.taken(id), "heading": row["heading"]})
 	set_physics_process(not standing.is_empty())
+
+
+static func row_id(first: Vector3) -> String:
+	return "posts/%d_%d" % [roundi(first.x), roundi(first.z)]
 
 
 static func keep_clear(map) -> Array:
@@ -209,6 +214,7 @@ func _physics_process(delta: float) -> void:
 				_knock(row, i, velocity)
 		if row["hit"] == POSTS:
 			row["paid"] = true
+			ctx.given.take(row["id"])
 			if row["clock"] <= SET_S:
 				sets_paid += 1
 				_throw(ball, velocity.normalized())

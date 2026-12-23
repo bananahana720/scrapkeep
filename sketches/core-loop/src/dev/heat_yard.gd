@@ -1,10 +1,11 @@
 extends Node3D
-# A grey yard high above the first park to try heat in the real game: `agent-play.mjs start --yard heat`.
+# A grey yard high above the first park to try heat in the real game: `agent-play.mjs start --ground heat`.
 # Key 0 puts the ball back at the start of the lane it is in, 9 changes the lane, 8 the ground where a yard has several.
 # Nothing here ships in a park.
 
+const GRAIN := preload("res://assets/textures/pbr/nb3_w1_dam_concrete_normal.png")
+const BallLamp := preload("res://src/presentation/ball_lamp.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
-const GRAIN := preload("res://assets/textures/pbr/w1_concrete_normal.png")
 
 const UP_M := 420.0
 const GREY := Color(0.42, 0.42, 0.44)
@@ -70,7 +71,7 @@ var lane := 0
 var starts: Array = STARTS
 var facts: Array[String] = []
 var _views := {}
-var _lamp: OmniLight3D
+var _lamp: BallLamp
 var _shell: MeshInstance3D
 var _shell_look: ShaderMaterial
 var _sparks: GPUParticles3D
@@ -126,6 +127,12 @@ func _open() -> void:
 	top_level = true
 	global_position = game.player.shown_position() + Vector3.UP * UP_M
 	game.ctx.calm = true
+	# The park underneath sleeps: no goals, no events, no calls over the picture.
+	game.world.set_physics_process(false)
+	# Its crews would still aim at the ball from down there, and warn it of hits.
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		enemy.queue_free()
+	game.hud.quiet(true)
 	_build()
 	_dress_ball()
 	_night()
@@ -320,11 +327,10 @@ static func _paint(color: Color, glow: float) -> StandardMaterial3D:
 	var look := StandardMaterial3D.new()
 	look.albedo_color = color
 	look.roughness = 0.5
-	# Scanned plaster grain, laid on from three sides, so that a cube is a thing and not a hole in the picture.
 	look.normal_enabled = true
 	look.normal_texture = GRAIN
 	look.uv1_triplanar = true
-	look.uv1_scale = Vector3.ONE * 0.5
+	look.uv1_scale = Vector3.ONE * 0.25
 	if color.a < 1.0:
 		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if glow > 0.0:
@@ -403,11 +409,8 @@ func _puff(at: Vector3, heat: float) -> void:
 
 
 func _dress_ball() -> void:
-	_lamp = OmniLight3D.new()
-	_lamp.omni_range = 30.0
-	_lamp.shadow_enabled = true
+	_lamp = BallLamp.new()
 	add_child(_lamp)
-	_lamp.top_level = true
 	_shell = MeshInstance3D.new()
 	var ball := SphereMesh.new()
 	ball.radius = 1.07
@@ -487,9 +490,7 @@ func _process(_delta: float) -> void:
 	_sky.global_position = game.camera.cam.global_position
 	var heat := works.glow.value
 	var colour := heat_colour(heat)
-	_lamp.global_position = at + Vector3.UP * 1.5
-	_lamp.light_color = Color(1.0, 0.9, 0.75).lerp(colour, clampf(heat * 4.0, 0.0, 1.0))
-	_lamp.light_energy = maxf(1.2, heat * 7.0)
+	_lamp.show_at(at, heat, colour)
 	_shell.global_position = at
 	_shell_look.set_shader_parameter("hot", Color(colour, minf(1.0, heat)))
 	_sparks.global_position = at

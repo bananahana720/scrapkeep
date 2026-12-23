@@ -9,7 +9,9 @@ assets/music_ace/.gdignore
 !assets/textures/surfaces/*.webp.import
 !assets/textures/fx/*.png.import
 !assets/textures/ui/*.png.import
+!assets/textures/characters/*.webp.import
 !assets/textures/camp/*.png.import
+!assets/textures/camp/story/*.png.import
 !assets/models/camp/*_face.png.import
 !assets/models/camp/story/*_enamel.png.import
 !assets/models/rubble/*_albedo.jpg.import
@@ -25,6 +27,8 @@ assets/music_ace/.gdignore
 !assets/models/park/props/*/*.glb.import
 # Plants: leaf sheets need mipmaps and BPTC, and their GLBs carry their own detail steps (automatic mesh LOD off).
 !assets/plants/*.import
+# The title's view of Camp: light close to the original, and distances that must never be compressed.
+!assets/ui/title/*.import
 # Local evidence (tools write here; the repo-root artifacts/local/ rule does not reach this folder).
 artifacts/local/
 .mcp/

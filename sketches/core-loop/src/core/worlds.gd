@@ -23,6 +23,11 @@ const ROWS := [
 	{"id": 3, "name": "The Highdraft", "boss": "mind", "final": true, "scenery": "highdraft_scenery", "world_one_rules": false, "sign": "pennant", "wind": Vector3(110, 0, -30), "ending_log": ENDING_LOG_3, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}, "park_dusk_sun_color": Color("f0b478")},
 ]
 
+# Worlds in the making: a held stage can name one, nothing that lists the worlds sees it.
+const HELD_ROWS := [
+	{"id": 4, "name": "The Kilns", "boss": "", "final": false, "scenery": "", "world_one_rules": false, "ending_log": [], "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}},
+]
+
 const BOSSES := {
 	"brindle": {"name": "Admiral Brindle", "title": "SPILLWAY RECLAIMED", "script": "res://src/boss/boss.gd", "big_hit": 1.5, "kind": "brindle", "music": "brindle",
 		"built": true, "card_icon": "fac_fleet", "card_event_tint": true,
@@ -124,7 +129,7 @@ static func ending_close(home: Array) -> Array[String]:
 
 
 static func row(world: int) -> Dictionary:
-	for r in ROWS:
+	for r in ROWS + HELD_ROWS:
 		if int(r["id"]) == world:
 			return r
 	return {}

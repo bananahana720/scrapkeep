@@ -19,6 +19,7 @@ const PLUMES := {
 	},
 	2: {"wind": Vector3(110, 0, -30), "shade": Color("171b2d"), "light_side": Color("877e80"), "foot": Color("ff651b"), "storm": 0.0},
 	3: {"wind": Vector3(110, 0, -30), "shade": Color("323752"), "light_side": Color("b1c4dd"), "foot": Color("739ebb"), "storm": 1.0},
+	4: {"wind": Vector3(60, 0, 40), "width": 0.6, "shade": Color("1a1c2c"), "light_side": Color("6c7488"), "foot": Color("ff8a3c"), "heat": 0.6, "storm": 0.0},
 }
 const BILLOWS := 18
 const CLEAR_S := 6.0
@@ -78,24 +79,39 @@ static func enter_stage(ctx, stage: int) -> void:
 	var map = ctx.terrain.map_for(stage)
 	if map == null or not "park" in map or map.park.is_empty():
 		return
+	var world: int = ctx.stages.world_of(stage)
+	if not PLUMES.has(world):
+		return
 	var root: Node3D = ctx.terrain.geometry_root(stage)
 	var column = root.get_node_or_null("WardenSmoke")
 	if column == null:
 		# The approach points to the next destination. The fight is at the landmark.
 		var top: Array = map.park.landmark.sight_top
+		var stack: Dictionary = map.park.landmark.get("smoke", {})
 		column = new()
 		column.name = "WardenSmoke"
-		column.home = Vector3(top[0], top[1] - 16.0, top[2])
+		column.home = Vector3(top[0], top[1] - 16.0, top[2]) if stack.is_empty() else _vec(stack.at)
 		column._build()
 		root.add_child(column)
-	var world: int = ctx.stages.world_of(stage)
 	var look := WorldLook.stage_look(stage, world, map.park.map, map.park, ctx.flow.stage_look_id())
 	var angles: Vector3 = look.sun_rotation
 	var sun := Basis.from_euler(angles * (PI / 180.0)).z
-	column.start(ctx.events, stage, PLUMES[world], sun)
+	column.start(ctx.events, stage, _plume_of(PLUMES[world], map.park.landmark.get("smoke", {})), sun)
 	var approach = root.get_node_or_null("SpillwayScenery/SmokeColumn")
 	if approach != null:
 		approach.start(ctx.events, stage, APPROACH, sun)
+
+
+# A landmark whose row names a chimney smokes from there, as high and as wide as that chimney draws.
+static func _plume_of(plume: Dictionary, stack: Dictionary) -> Dictionary:
+	if stack.is_empty():
+		return plume
+	return plume.merged({"rise": Vector3.UP * float(stack.rise_m), "wind": _vec(stack.wind),
+		"width": float(stack.width), "foot": Color(String(stack.foot))}, true)
+
+
+static func _vec(from: Array) -> Vector3:
+	return Vector3(from[0], from[1], from[2])
 
 
 func start(events, stage: int, plume: Dictionary, sun: Vector3) -> void:

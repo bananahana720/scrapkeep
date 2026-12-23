@@ -1,5 +1,5 @@
 extends "res://src/dev/ground_yard.gd"
-# The round with the brush crew in grey cubes: `agent-play.mjs start --yard sweepers`. Key 0 starts the lane again, 9 is the next
+# The round with the brush crew in grey cubes: `agent-play.mjs start --ground sweepers`. Key 0 starts the lane again, 9 is the next
 # lane, 7 the next seed. The cubes are dressed here, what they do is world/sweepers.gd.
 
 const CrewDefs := preload("res://src/world/crew_defs.gd")

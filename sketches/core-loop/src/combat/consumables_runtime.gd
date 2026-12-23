@@ -4,6 +4,7 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -17,6 +18,7 @@ var nitro_left := 0.0
 var overclock_left := 0.0
 var memo_left := 0.0
 var _memo_frozen := {}
+const LYING := "lying_tools"
 var _balloons: Array = []
 var _consumable_drops: Array = []
 var _consumable_rng := RandomNumberGenerator.new()
@@ -28,6 +30,8 @@ var last_consumable := {}
 func setup(context, owner_combat) -> void:
 	ctx = context
 	combat = owner_combat
+	if ctx != null and ctx.get("given") != null:
+		ctx.given.keep(LYING, lying)
 
 
 func seed_rng(run_seed: int, stage: int) -> void:
@@ -87,10 +91,27 @@ func drop(consumable_id: String, at: Vector3) -> Node3D:
 		pos = combat.ground.loot_point(at, ctx.player.ball_position())
 	if combat.ground != null and combat.ground.has_method("height"):
 		pos.y = maxf(pos.y, float(combat.ground.height(pos.x, pos.z)))
+	return _lay(consumable_id, pos)
+
+
+func _lay(consumable_id: String, pos: Vector3) -> Node3D:
 	var cradle := Consumables.spawn_cradle(consumable_id, pos)
 	ctx.root.add_child(cradle)
 	_consumable_drops.append(cradle)
 	return cradle
+
+
+# What lies there to be picked up, and the same laid again in a run that is continued.
+func lying() -> Array:
+	return live_drops().map(func(d): return {"id": d.consumable_id, "at": ParkGiven.spot(d.global_position)})
+
+
+func lay_again() -> void:
+	if ctx == null or ctx.get("given") == null:
+		return
+	for left in ctx.given.kept(LYING, []):
+		if Consumables.is_valid(left.id):
+			_lay(left.id, ParkGiven.at_spot(left.at))
 
 
 func step(delta: float, enemies: Array) -> void:
