@@ -39,7 +39,7 @@ const ROWS := [
 		"sfx": ["HONK", "CHUNK", "KA-CHING"]},
 	{"id": "rivet", "kind": "pilot", "pilot": "runner_gunner", "world": 1, "theme": "A",
 		"portrait": {"yaw": -0.28, "cant": 0.09},
-		"card": ["RIVET", "Mole · runner-gunner", "Eyesight", "theoretical", "Misses", "none on record", "Stops", "no"],
+		"card": ["RIVET", "Mole · rolling gunner", "Eyesight", "theoretical", "Misses", "none on record", "Stops", "no"],
 		"lines": ["Spillway Works. The cage, opened from inside.", "He measured the sadness twice.", "Moss packed spare lenses."],
 		"sfx": ["BZZT", "VRAAAM", "KLANG!"]},
 	{"id": "dig", "kind": "world", "world": 2, "theme": "A",
