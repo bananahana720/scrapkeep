@@ -118,6 +118,7 @@ const HUM_NEAR := 3.0
 const HUM_DB := 0.0
 const THREAT_RELEASE := {"threat_lane": "threat_tear"}
 const REV_SOUND := "stop_rev"
+const LET_GO_SOUND := "anchor_clunk"
 const REV_SECONDS := SfxBank.REV_SECONDS
 const DANGER_SOUNDS := SfxBank.DANGER_SOUNDS
 const LANDING_FALLBACK_MS := 2000
@@ -3094,9 +3095,6 @@ func _on_rail_fell(rail: Dictionary) -> void:
 	var middle: Vector3 = (rail["from"] + rail["to"]) * 0.5
 	play_at("rail_fell", middle, 3.0, 0.62, "SFX", "destructible_steel")
 	play_at("rail_fell", middle, 2.0, 0.7, "SFX", "drop_thud")
-
-
-const LET_GO_SOUND := "anchor_clunk"
 
 
 # A machine comes off what held it: torn away by the ball's line, or let go once the ball is past. One that is
