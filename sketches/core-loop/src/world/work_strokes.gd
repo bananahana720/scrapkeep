@@ -22,6 +22,8 @@ const SHUTTLE_M := Vector3(1.5, 0.5, 0.5)
 const LINE_TOP_M := 0.02
 const ARM_M := Vector3(0.32, 5.6, 0.32)
 const BLADE_M := Vector3(1.8, 1.9, 0.14)
+# The blade's own light, so its side in the shade stays pale before a grey cloud. Too weak to glow.
+const BLADE_SHADE := 0.75
 const ARM_LEAN := 0.6
 const ARM_BLOW := 0.65
 const IRON := "nb3_w1_sluice_iron"
@@ -158,19 +160,21 @@ static func _arm(visual: Node3D, row: Dictionary) -> Node3D:
 	arm.name = "Arm"
 	var mesh := ArrayMesh.new()
 	var blade := Vector3.UP * (ARM_M.y - BLADE_M.y * 0.5)
-	_paint_boxes(mesh, ARM_M, [Transform3D(Basis.IDENTITY, Vector3.UP * ARM_M.y * 0.5)], Palette.CABLE, IRON)
-	_paint_boxes(mesh, BLADE_M, [Transform3D(Basis.IDENTITY, blade), Transform3D(Basis(Vector3.UP, PI * 0.5), blade)], Palette.LEDGER_CREAM, LINEN)
+	_paint_boxes(mesh, ARM_M, [Transform3D(Basis.IDENTITY, Vector3.UP * ARM_M.y * 0.5)], Palette.CABLE, IRON, 0.0)
+	_paint_boxes(mesh, BLADE_M, [Transform3D(Basis.IDENTITY, blade), Transform3D(Basis(Vector3.UP, PI * 0.5), blade)], Palette.LEDGER_CREAM, LINEN, BLADE_SHADE)
 	arm.mesh = mesh
 	arm.position = row["at"]
 	beside.get_parent().add_child(arm)
 	return arm
 
 
-static func _paint_boxes(mesh: ArrayMesh, size: Vector3, places: Array[Transform3D], paint: Color, scan: String) -> void:
+static func _paint_boxes(mesh: ArrayMesh, size: Vector3, places: Array[Transform3D], paint: Color, scan: String, own_light: float) -> void:
 	var box := BoxMesh.new()
 	box.size = size
 	var coat := StandardMaterial3D.new()
 	coat.albedo_color = paint
+	coat.emission_enabled = own_light > 0.0
+	coat.emission = paint * own_light
 	coat.normal_enabled = true
 	coat.normal_texture = load(SCAN % [scan, "normal"])
 	coat.roughness_texture = load(SCAN % [scan, "roughness"])
