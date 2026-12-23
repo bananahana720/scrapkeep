@@ -5,6 +5,8 @@ extends SceneTree
 # open palm out against the ball. A ball aimed up to 4 m beside his middle meets it; one that passes 2 m clear of the
 # hand, one that turns away and one that drives off does not. The ball's own path is the same with him and without.
 # The last blow empties the bar at once and carries him off along the ball's line.
+# He folds a finger for every part he has lost. A ball that flies where a finger stood before does not touch him.
+# PLANT --plant-wide-palm -> [with folded fingers only a touch of the drawn hand is a ram]
 # PLANT --plant-air -> [the blow falls when the ball touches the drawn hand] [a ball that passes clear of the hand is no ram]
 # PLANT --plant-fetch -> [a ball that passes clear of the hand is no ram]
 # PLANT --plant-any-way -> [a ball that drives away from him is no ram]
@@ -26,6 +28,13 @@ const AIMED := [-4.0, -3.1, -2.2, -1.3, -0.4, 0.4, 1.3, 2.2, 3.1, 4.0]
 const CLEAR := [-9.5, -8.6, -7.8, -7.2, -6.7, 6.7, 7.2, 7.8, 8.6, 9.5]
 # So long before it would reach him the ball is put on its line.
 const LEAD_S := 1.0
+# Balls in the air reach the fingers, which point up: so high over the ground, and so far beside his middle.
+const HIGH := [4.0, 6.5, 9.0]
+const HIGH_BESIDE := [-3.0, -1.0, 1.0, 3.0]
+const HIGH_RUN_M := 9.0
+const FOLDS := {"chunk_lost": "Finger3", "chunk_lost_ring": "Finger2", "chunk_lost_middle": "Finger1", "chunk_lost_index": "Finger0"}
+# How tall the palm's box was before each first joint had one of its own, seen from the box's middle.
+const WIDE_PALM := Vector3(6.8, 10.24, 0.7)
 # Half a metre into the picture at most, and never more than this much air before it.
 const AIR := 0.5
 
@@ -55,6 +64,7 @@ var _player: Player
 var _hand: Warden
 var _driver
 var _drawn: Picture
+var _picture: Node3D
 var _struck: Array[int] = []
 var _hz := 0
 
@@ -70,6 +80,7 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		_hz = hz
 		await _yardstick(AIMED if hz == rate else [-4.0, 0.0, 4.0], CLEAR if hz == rate else [-6.7, 6.7])
+		await _folded(HIGH_BESIDE if hz == rate else [-1.0])
 		await _turns_away()
 		await _same_path()
 		await _last_blow()
@@ -105,6 +116,7 @@ func _build(with_him: bool) -> void:
 	picture.position.y = -Warden.HALF_HEIGHT
 	_hand.add_child(picture)
 	_hand.wear_solid(picture.find_child("Skeleton3D", true, false) as Skeleton3D)
+	_picture = picture
 	_drawn = Picture.new(picture, _world)
 	_hand.fleet = Fleet.new()
 	_world.add_child(_hand.fleet.heard)
@@ -186,6 +198,63 @@ func _yardstick(aimed: Array, clear: Array) -> void:
 				wrong.append(beside)
 			_world.free()
 		t.check("%d Hz, %.0f m/s: a ball that passes clear of the hand is no ram" % [_hz, speed], wrong.is_empty(), "counted at %s, nearest %.1f m" % [wrong, nearest])
+
+
+# Every finger as its own clip leaves it.
+func _fold() -> void:
+	var player := _picture.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var skeleton := _picture.find_child("Skeleton3D", true, false) as Skeleton3D
+	var poses := {}
+	for clip: String in FOLDS:
+		player.play(clip)
+		player.seek(player.current_animation_length, true)
+		for joint in 3:
+			var bone := skeleton.find_bone("%s_%d" % [FOLDS[clip], joint])
+			poses[bone] = skeleton.get_bone_pose(bone)
+	player.stop(true)
+	var before := {}
+	skeleton.reset_bone_poses()
+	for bone: int in poses:
+		before[bone] = skeleton.get_bone_global_pose(bone).origin
+	for bone: int in poses:
+		skeleton.set_bone_pose(bone, poses[bone])
+	var moved := 0.0
+	for bone: int in poses:
+		moved = maxf(moved, before[bone].distance_to(skeleton.get_bone_global_pose(bone).origin))
+	t.check("%d Hz: the fingers are folded" % _hz, moved > 1.0, "%.1f m" % moved)
+	if T.plant_active("--plant-wide-palm"):
+		for owner_id in _hand.get_shape_owners():
+			for k in _hand.shape_owner_get_shape_count(owner_id):
+				var box := _hand.shape_owner_get_shape(owner_id, k) as BoxShape3D
+				if box != null and box.size.is_equal_approx(Vector3(6.8, 5.0, 0.7)):
+					box.size = WIDE_PALM
+
+
+func _folded(besides: Array) -> void:
+	var met := 0
+	var passed := 0
+	var worst := 0.0
+	var at := []
+	for high: float in HIGH:
+		for beside: float in besides:
+			_build(true)
+			_fold()
+			var wait := await _start(0, 28.0, beside)
+			var from: Vector3 = _hand.global_position - wait.way * HIGH_RUN_M + wait.way.cross(Vector3.UP) * beside
+			from.y = GROUND + high
+			_player.reset_to(from, wait.way * 28.0)
+			var end := await _rolls_past(HIGH_RUN_M / 28.0 * 2.0)
+			if end.hit:
+				met += 1
+				worst = maxf(worst, end.air)
+				if end.air > AIR:
+					at.append([high, beside, end.air])
+			else:
+				passed += 1
+			_world.free()
+	t.check("%d Hz: with folded fingers only a touch of the drawn hand is a ram" % _hz, at.is_empty(), "%d met, %d passed, %.2f m of air at most, too far off at %s" % [met, passed, worst, at])
+	if besides.size() > 1:
+		t.check("%d Hz: some of them meet him and some pass him" % _hz, met > 0 and passed > 0, "%d met, %d passed" % [met, passed])
 
 
 func _turns_away() -> void:
