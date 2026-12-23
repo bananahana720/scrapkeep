@@ -3,7 +3,6 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
-const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
@@ -29,12 +28,6 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
-func _reset_words(fx) -> void:
-	fx.clear()
-	fx._last_word = -1.0e9
-	fx._word_seen.clear()
-
-
 func _run() -> void:
 	await _frames(2)
 	_game.ctx.calm = true
@@ -45,104 +38,13 @@ func _run() -> void:
 	_game.player.state.velocity = Vector3.ZERO
 	await _frames(2)
 
-	var fx = _game.presentation.player_fx
-	var cam: Camera3D = _game.camera.cam
-	var ball: Vector3 = _game.player.shown_position()
-
-	_check_word_classification()
-	_check_proto_ca_dark_cockpit(fx, ball)
-	_check_proto_cb_micro_and_clutter_trap(fx, cam, ball)
 	_check_reticle_hit_and_deflect()
 	_check_kill_mark_crisp_and_reduced_motion()
 	_check_pilot_and_weapon_rig_liveliness()
 	_check_static_resets()
 
-	PlayerFx.reset_for_tests()
 	AimReticle.reset_for_tests()
 	quit(_t.verdict())
-
-
-func _check_word_classification() -> void:
-	var overlap := []
-	var uncovered := []
-	for id in PlayerFx.WORDS.keys():
-		var hi := PlayerFx.is_high_signal_word(id)
-		var lo := PlayerFx.is_fodder_word(id)
-		if hi and lo:
-			overlap.append(id)
-		if not hi and not lo:
-			uncovered.append(id)
-	_t.check("HIGH_SIGNAL_WORDS and FODDER_WORDS partition PlayerFx.WORDS cleanly",
-		overlap.is_empty() and uncovered.is_empty()
-		and PlayerFx.HIGH_SIGNAL_WORDS.size() == 9 and PlayerFx.FODDER_WORDS.size() == 6,
-		"overlap=%s uncovered=%s" % [overlap, uncovered])
-	_t.eq("shipped winner default is Proto C-B (PROTO_MICRO_STAMP)",
-		PlayerFx.proto_mode, PlayerFx.PROTO_MICRO_STAMP)
-
-
-func _check_proto_ca_dark_cockpit(fx, ball: Vector3) -> void:
-	PlayerFx.proto_mode = PlayerFx.PROTO_DARK_COCKPIT
-	_reset_words(fx)
-	var suppressed_before: int = int(fx.spawned.get("word_suppressed", 0))
-	var fodder_ok := true
-	for id in PlayerFx.FODDER_WORDS.keys():
-		_reset_words(fx)
-		if fx.word(id, ball + Vector3(3.0, 2.0, 0.0)):
-			fodder_ok = false
-	var suppressed_after: int = int(fx.spawned.get("word_suppressed", 0))
-	_t.check("Proto C-A suppresses all 6 routine fodder words when _keep_rects() is non-empty",
-		fodder_ok and suppressed_after - suppressed_before == PlayerFx.FODDER_WORDS.size(),
-		"suppressed +%d" % (suppressed_after - suppressed_before))
-
-	_reset_words(fx)
-	var hi_stamped: bool = fx.word("wham", ball + Vector3(3.0, 2.0, 0.0))
-	_t.check("Proto C-A keeps HIGH_SIGNAL_WORDS (wham) stamping cleanly", hi_stamped)
-
-
-func _check_proto_cb_micro_and_clutter_trap(fx, cam: Camera3D, ball: Vector3) -> void:
-	PlayerFx.proto_mode = PlayerFx.PROTO_MICRO_STAMP
-	_reset_words(fx)
-	var fodder_stamped: bool = fx.word("smash", ball + Vector3(-3.0, 2.0, 0.0))
-	var fodder_slot: Dictionary = fx._words_by_id("smash")
-	var full_fodder: float = float(PlayerFx.WORDS["smash"]["size"]) * (1.0 + 0.8 * fx.might)
-	var expected_fodder := full_fodder * 0.55
-	var fodder_size: float = float(fodder_slot.get("size", 0.0))
-	var fodder_alpha: float = float(fodder_slot.get("alpha_mult", 1.0))
-
-	fx._last_word = -1.0e9
-	var high_stamped: bool = fx.word("slam", ball + Vector3(-3.0, 2.0, 0.0))
-	var high_slot: Dictionary = fx._words_by_id("slam")
-	var expected_high: float = float(PlayerFx.WORDS["slam"]["size"]) * (1.0 + 0.8 * fx.might)
-	var high_size: float = float(high_slot.get("size", 0.0))
-
-	_t.check("Proto C-B scales routine fodder word to 0.55x with softened alpha while high-signal stays 1.0x",
-		fodder_stamped and high_stamped
-		and is_equal_approx(fodder_size, expected_fodder)
-		and is_equal_approx(fodder_alpha, PlayerFx.MICRO_WORD_ALPHA)
-		and is_equal_approx(high_size, expected_high)
-		and is_equal_approx(float(high_slot.get("alpha_mult", 0.0)), 1.0)
-		and fodder_alpha < 1.0 and fodder_size < high_size
-		# WHUMP and KLANG have different base sizes. Compare the scaling each received.
-		and fodder_size / full_fodder < 0.65 * high_size / expected_high,
-		"fodder=%.3f(want %.3f) high=%.3f(want %.3f) alpha=%.2f" % [fodder_size, expected_fodder, high_size, expected_high, fodder_alpha])
-
-	var r1 := PlayerFx._word_rect(cam, fodder_slot["at"], float(fodder_slot["away"]) > 0.0,
-		float(fodder_slot["width_px"]), fodder_size, fodder_slot["node"].pixel_size)
-	var r2 := PlayerFx._word_rect(cam, high_slot["at"], float(high_slot["away"]) > 0.0,
-		float(high_slot["width_px"]), high_size, high_slot["node"].pixel_size)
-	_t.check("planted clutter trap: two concurrent words aimed at one spot never overlap on screen",
-		r1.has_area() and r2.has_area() and not r1.intersects(r2),
-		"r1=%s r2=%s" % [r1, r2])
-
-	PlayerFx.proto_mode = PlayerFx.PROTO_COMBO_KICK
-	_reset_words(fx)
-	fx._combo_word_times = [fx._clock - 0.3, fx._clock - 0.1]
-	var combo_stamped: bool = fx.word("smash", ball + Vector3(3.0, 2.0, 0.0))
-	var combo_size: float = float(fx._words_by_id("smash").get("size", 0.0))
-	_t.check("planted clutter trap: Proto C-C combo word exceeds Proto C-B micro word by >2x",
-		combo_stamped and combo_size > fodder_size * 2.0,
-		"combo=%.3f micro=%.3f" % [combo_size, fodder_size])
-	PlayerFx.reset_for_tests()
 
 
 func _check_reticle_hit_and_deflect() -> void:
@@ -264,15 +166,12 @@ func _check_pilot_and_weapon_rig_liveliness() -> void:
 
 
 func _check_static_resets() -> void:
-	PlayerFx.proto_mode = PlayerFx.PROTO_COMBO_KICK
 	AimReticle.reduced_motion = true
 
-	PlayerFx.reset_for_tests()
 	AimReticle.reset_for_tests()
 
 	_t.check("all static proto vars reset cleanly in reset_for_tests()",
-		PlayerFx.proto_mode == PlayerFx.PROTO_MICRO_STAMP
-		and is_equal_approx(KillMark.STAMP_CRISP, 1.35)
+		is_equal_approx(KillMark.STAMP_CRISP, 1.35)
 		and is_equal_approx(PilotLiveliness.GFORCE_MULT, 1.22)
 		and is_equal_approx(WeaponRigFx.RECOIL_MULT, 1.0)
 		and not AimReticle.reduced_motion)

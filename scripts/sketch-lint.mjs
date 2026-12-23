@@ -345,6 +345,11 @@ export const LIGHT_OWNERS = {
     owner:
       "WakingLightPool under ctx.root, session-lived; lent to the arena and floors, darkened and returned before exit or drop",
   },
+  "src/presentation/park_scenes.gd": {
+    sites: 1,
+    owner:
+      "session-lived SceneLampPool under park_props; darkened and hidden on reset, never freed with a stage-freed scene node",
+  },
 };
 
 const lightNew = /\b(?:Omni|Spot|Directional)Light3D\.new\(/;
@@ -665,7 +670,6 @@ export const ID_COMPARE_LEGACY = {
     sites: 1,
     why: "pre-MG-16 park prefix check",
   },
-  "src/presentation/player_fx.gd": { sites: 1, why: "pre-MG-16 pilot check" },
   "src/presentation/quiet_gun.gd": { sites: 1, why: "pre-MG-16 pilot check" },
   "src/presentation/sfx_bank.gd": {
     sites: 3,
@@ -1517,7 +1521,6 @@ export const L15_HZ_BASELINE = {
   "tests/entrance_closeup_test.gd": 1,
   "tests/exp04_grapple_sling_test.gd": 1,
   "tests/experimental_live_game_test.gd": 1,
-  "tests/field_tips_test.gd": 3,
   "tests/fight_phases_test.gd": 1,
   "tests/flume_side_spots_test.gd": 3,
   "tests/grapple_muts_test.gd": 1,
@@ -1573,7 +1576,6 @@ export const L15_HZ_BASELINE = {
   "tests/tree_bot_test.gd": 2,
   "tests/ui_edge_marker_pocket_test.gd": 1,
   "tests/ui_objective_board_test.gd": 1,
-  "tests/ui_objective_detour_hold_test.gd": 1,
   "tests/ultimate_set_piece_test.gd": 1,
   "tests/w1_stall_replay_test.gd": 1,
   "tests/w2_w3_kishotenketsu_test.gd": 2,
@@ -2376,6 +2378,9 @@ const velocitySites = new Map(
     "src/movement/player_ball.gd:_on_enemy_touched": [
       "Stomp rebounds from contact",
       "Bowl restores pre-contact momentum",
+    ],
+    "src/movement/player_ball.gd:roll_through": [
+      "A body that gives way restores pre-contact momentum",
     ],
     "src/movement/player_ball.gd:_rebound": ["Heavy contact rebounds"],
     "src/movement/player_ball.gd:_step_kest_wall_kick": ["Player wall kick"],
