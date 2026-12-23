@@ -2204,7 +2204,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		# A body that would have sent the ball back still pays what a rebound pays.
 		if sprung:
 			refresh_air()
-			events.enemy_rebounded.emit(enemy, before.length())
+			events.emit_unfelt_rebound(enemy, before.length())
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
 	if landing:
 		_finish_landing(enemy, closing)

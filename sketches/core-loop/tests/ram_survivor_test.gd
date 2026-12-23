@@ -78,6 +78,11 @@ func _case(kind: String, speed: float, gives_way: bool) -> void:
 		if how == "ram":
 			rams.append(force)
 	player.struck.connect(note)
+	var events = _game.run.events
+	var paid: Array[bool] = []
+	var heard := func(_enemy, _speed: float): paid.append(events.rebound_unfelt)
+	events.enemy_rebounded.connect(heard)
+	var cues: int = _game.presentation.juice.hook_log.size()
 	var began: Vector3 = enemy.global_position
 	for i in Engine.physics_ticks_per_second:
 		await physics_frame
@@ -90,6 +95,8 @@ func _case(kind: String, speed: float, gives_way: bool) -> void:
 		down = down or enemy.is_knocked_down()
 		await physics_frame
 	player.struck.disconnect(note)
+	events.enemy_rebounded.disconnect(heard)
+	var bounced: bool = _game.presentation.juice.hook_log.slice(cues).has(["kick", "enemy_rebounded"])
 	var kept: float = player.planar_velocity().dot(line) / speed
 	var moved: Vector3 = enemy.global_position - began
 	var aside := absf(moved.dot(side))
@@ -97,6 +104,10 @@ func _case(kind: String, speed: float, gives_way: bool) -> void:
 		_t.check("%s: the ball keeps four fifths of its speed" % name, kept >= KEPT, "kept %.2f half a second on" % kept)
 		_t.check("%s: the machine is thrown out of the way" % name, down and aside >= ASIDE_M,
 			"down %s, %.1f m aside, %.1f m ahead" % [down, aside, moved.dot(line)])
+		_t.check("%s: nothing sounds or shakes like a bounce" % name, not bounced and not paid.has(false),
+			"bounce cue %s, rebounds unfelt %s" % [bounced, paid])
+		if kind == "lobber":
+			_t.check("%s: what hangs on a rebound is still paid, once" % name, paid.size() == 1, "%d" % paid.size())
 	else:
 		_t.check("%s: a heavy machine stays hard" % name, kept < KEPT and aside < ASIDE_M,
 			"kept %.2f, %.1f m aside" % [kept, aside])

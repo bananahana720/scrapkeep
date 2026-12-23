@@ -81,6 +81,8 @@ signal boss_reeled(at: Vector3, scrap: int)
 signal boss_defeated
 
 signal enemy_rebounded(enemy: Node3D, speed: float)
+# True while that goes out for a ball that rolled straight on, so nothing sounds or shakes like a bounce.
+var rebound_unfelt := false
 signal enemy_pinned(enemy: Node3D, damage: float)
 signal enemy_ringed_out(kind: String, at: Vector3)
 signal enemy_walled(enemy: Node3D, at: Vector3, normal: Vector3, speed: float)
@@ -177,6 +179,13 @@ func _init() -> void:
 		{"name": "cause", "type": TYPE_STRING},
 	])
 	environment_baited_kill = Signal(self, &"environment_baited_kill")
+
+
+# A rebound the ball did not feel, because the body gave way: whatever hangs on a rebound is still paid.
+func emit_unfelt_rebound(enemy: Node3D, speed: float) -> void:
+	rebound_unfelt = true
+	enemy_rebounded.emit(enemy, speed)
+	rebound_unfelt = false
 
 
 static func signal_names() -> PackedStringArray:
