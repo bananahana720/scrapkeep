@@ -5,6 +5,7 @@ extends SceneTree
 #   godot --headless --audio-driver Dummy --fixed-fps 90 --path sketches/core-loop --script res://tools/isle_attack_dodges.gd
 # DODGE lines: hit / tried for each blow, speed and answer, and how far the ball was from where the blow was aimed. BLOW lines (alone with -- --blows): what a
 # blow does to a rolling ball. With -- --from=<log> the ropes a bot met (its ROPE_AT lines), each once with nothing done and once with a jump.
+# With -- --standing the same for twelve balls that stand still.
 const Tuning := preload("res://src/movement/tuning.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -83,8 +84,16 @@ func _run() -> void:
 				trials.remove_at(i)
 			else:
 				trials[i] = _start(player)
+	var sums := {}
 	for key: String in tally:
+		var answer := key.get_slice(", ", 1)
+		var sum: Array = sums.get_or_add(answer, [0, 0])
+		sum[0] += tally[key][0]
+		sum[1] += tally[key][1]
 		print("DODGE %s: %d / %d, %.1f m from the spot, %d boosts" % [key, tally[key][0], tally[key][1], tally[key][2] / tally[key][1], tally[key][3]])
+	if thrown != "":
+		for answer: String in sums:
+			print("THROWN %s: %d of %d ropes hit" % [answer, sums[answer][0], sums[answer][1]])
 	quit()
 
 
@@ -164,15 +173,21 @@ func _key(job: Dictionary) -> String:
 	return "%s, %s" % [job.from, job.answer] if job.has("from") else "%s at %d, %s" % [job.blow, job.speed, job.answer]
 
 
-# The ropes a bot met, from its log. Returns the log's path, "" without one.
+# The ropes a bot met, from its log, or twelve standing balls. Returns where they are from, "" if neither is asked for.
 func _thrown() -> String:
 	var path := ""
+	var lines := PackedStringArray()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--from="):
 			path = arg.trim_prefix("--from=")
-	if path == "":
-		return ""
-	for line in FileAccess.get_file_as_string(path).split("\n"):
+	if "--standing" in OS.get_cmdline_user_args():
+		path = "standing"
+		for k in PLACES:
+			var at := CENTRE + Vector3.BACK.rotated(Vector3.UP, TAU * k / PLACES) * RING_M
+			lines.append("ROPE_AT standing %d 0.0 %d %.2f 0.00 %.2f 0.00 0.00 0.05" % [k, k % 3 + 1, at.x, at.z])
+	elif path != "":
+		lines = FileAccess.get_file_as_string(path).split("\n")
+	for line in lines:
 		if not line.begins_with("ROPE_AT "):
 			continue
 		var word := line.split(" ", false)
