@@ -5,6 +5,7 @@ const BotDriver := preload("res://tools/bot_driver.gd")
 const QaWatch := preload("res://tools/qa_watch.gd")
 const ArcLog := preload("res://tools/arc_log.gd")
 const WeavingInput := preload("res://tools/weaving_input.gd")
+const Carry := preload("res://tools/carry.gd")
 const EyeFilm := preload("res://tools/eye_film.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const RunState := preload("res://src/core/run_state.gd")
@@ -78,6 +79,7 @@ var _trace_s := 0.0
 var _trace_due := 0.0
 var _arc_plant := false
 var _weave := false
+var _carry := false
 var _read_gap := 0.0
 var _stages: Array[int] = []
 var _watch_told := false
@@ -160,6 +162,8 @@ func _ready() -> void:
 			_arc_plant = true
 		elif arg == "--self-play-weave":
 			_weave = true
+		elif arg == "--self-play-carry":
+			_carry = true
 		elif arg.begins_with("--self-play-film="):
 			_film_dir = arg.trim_prefix("--self-play-film=")
 		elif arg.begins_with("--self-play-film-every="):
@@ -594,6 +598,12 @@ func _start() -> void:
 		_driver.start(_continue)
 		if _from > 1:
 			game.flow.enter_stage(_from, Vector3.ZERO, false)
+		if _carry:
+			var key := "boss%d" % game.ctx.stages.world_of(game.run.stage) if _boss else str(game.run.stage)
+			var carried := Carry.apply(game, key)
+			print("self-play: carried %s" % JSON.stringify(carried))
+			if _arc != null:
+				_arc.note(carried)
 		if _boss:
 			if _from == 2:
 				for _i in 64:

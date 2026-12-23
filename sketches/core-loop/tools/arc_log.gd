@@ -8,6 +8,7 @@ extends RefCounted
 
 const DangerLog := preload("res://tools/danger_log.gd")
 const NEAR_M := 45.0
+const CROWD_M := 60.0
 const SAY_EVERY_S := 1.0
 const LATER := ["stage_entered", "stage_cleared", "world_entered", "warden_sighted", "warden_engaged", "boss_arena_entered",
 	"boss_phase_changed", "fight_phase_changed", "boss_defeated", "player_died", "part_gained", "panel_gained", "evolution_fired",
@@ -81,6 +82,10 @@ func close(outcome := "", code := -1) -> void:
 	_file.close()
 
 
+func note(row: Dictionary) -> void:
+	_store(row)
+
+
 func _store(row: Dictionary) -> void:
 	_file.store_line(JSON.stringify(row))
 	_file.flush()
@@ -118,8 +123,21 @@ func _write_second(ball: Vector3, speed: float) -> void:
 		row["punch"] = snappedf(flow.punch_now(), 0.1)
 		if is_instance_valid(flow.warden):
 			row["left"] = snappedf(flow.warden_integrity(), 0.01)
+	if flow.big_fight_on():
+		row["crowd"] = _crowd(ball, flow.warden)
 	_words(row)
 	_store(row)
+
+
+# One entry for each machine within CROWD_M of the ball in a big fight: how far it stands from the Warden.
+func _crowd(ball: Vector3, warden) -> Array:
+	var heart: Vector3 = warden.global_position if is_instance_valid(warden) else ball
+	var out := []
+	for enemy in _game.get_tree().get_nodes_in_group("enemy"):
+		if enemy != warden and enemy is Node3D and enemy.is_inside_tree() and enemy.global_position.distance_to(ball) < CROWD_M:
+			var off: Vector3 = enemy.global_position - heart
+			out.append(roundi(Vector2(off.x, off.z).length()))
+	return out
 
 
 # Words the player could read this second: lines not seen in the second before.
