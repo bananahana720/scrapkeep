@@ -164,15 +164,20 @@ def build_old_workings():
     wood.face([wood.v(p) for p in ((-w, h0, dark_z), (w, h0, dark_z), (w, h1, dark_z), (-w, h1, dark_z))], col("dark"))
 
     # Rubble: against the feet of both sides outside, on the roof back to the wall, and a little that has run in.
+    # Every stone rests: on the ground, where a bed of broken rock lies just under it, or on the boards overhead.
     for side in (-1, 1):
-        for _ in range(16):
+        rock.box((6.6, 0.5, 6.4), (side * 6.5, -0.37, 2.3), (0, 0, 0), (0.35, 0.0, 0.25))
+        for _ in range(18):
             out = rng.random()
-            rock.stone((side * (6.7 + 2.6 * out), 0.75 * (1.0 - out) * rng.random() * 1.6, rng.uniform(-0.5, front + 0.6)), rng.uniform(0.6, 1.7) * (1.15 - 0.5 * out), rng)
+            size = rng.uniform(0.6, 1.7) * (1.45 - 0.8 * out)
+            rock.stone((side * (6.7 + 2.6 * out), size * 0.16, rng.uniform(-0.5, front + 0.6)), size, rng)
         for _ in range(7):
-            rock.stone((side * rng.uniform(3.7, 5.3), 0.12, rng.uniform(dark_z + 0.2, front + 0.2)), rng.uniform(0.4, 0.95), rng)
+            size = rng.uniform(0.45, 0.95)
+            rock.stone((side * rng.uniform(3.7, 5.3), size * 0.12, rng.uniform(dark_z + 0.2, front + 0.2)), size, rng)
     for _ in range(30):
         back = rng.random()
-        rock.stone((rng.uniform(-5.6, 5.6), cap_y + 0.85 + 1.5 * back * rng.random(), front - 0.6 - 5.4 * back), rng.uniform(0.6, 1.8), rng)
+        size = rng.uniform(0.6, 1.3) + 1.3 * back
+        rock.stone((rng.uniform(-5.6, 5.6), cap_y + 0.71 + size * 0.14, front - 0.6 - 5.4 * back), size, rng)
 
     # The rails come out of the dark. Four metres out on the bench one of them ends bent.
     z = dark_z + 0.3
