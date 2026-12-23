@@ -2,6 +2,10 @@
  "schema": "scrapkeep-park-props/1",
  "map": "park_pit",
  "kit": "res://assets/models/park/props/pit/manifest.json",
+ "set_rows": [
+  {"id": "shed", "model": "world_two/pit_change_house", "at": [30, -362], "yaw_deg": -136.3},
+  {"id": "face_shelter", "model": "world_two/pit_face_shelter", "at": [-250, 52], "yaw_deg": 180}
+ ],
  "templates": {
   "parked_truck": {
    "story": "A haul truck left standing where its driver heard the whistle, so a step has something of known size on it.",

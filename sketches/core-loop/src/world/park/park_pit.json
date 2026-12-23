@@ -802,8 +802,7 @@
   {"id": "collar_ring_ruts", "points": [[0, 185], [65, 200], [95, 255], [60, 305], [0, 320], [-65, 295], [-85, 240], [-50, 195], [0, 185]], "width_m": 5.5}
  ],
  "ring_rows": [
-  {"id": "ring_line", "kind": "line", "at": [0, -232.5], "heading_deg": 0},
-  {"id": "ring_repair", "kind": "repair", "at": [0, 102.5], "heading_deg": 0}
+  {"id": "ring_line", "kind": "line", "at": [0, -232.5], "heading_deg": 0}
  ],
  "survival_rows": [
   {"id": "copper_bench_yard", "form": "yard", "at": [216, -44]},

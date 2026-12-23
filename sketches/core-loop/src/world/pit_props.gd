@@ -66,6 +66,10 @@ const RAIL_ORE_EVERY_S := 0.12
 const RAIL_START_M := -8.0
 # From the middle of the track to the lever of its switch.
 const LEVER_ASIDE_M := 3.3
+# Every load and every broken thing shares one small pool of dust clouds. A cart too far off to be watched takes none, and
+# the carts together leave half of the pool to what the ball hits.
+const RAIL_DUST_REACH_M := 150.0
+const RAIL_DUST_MOST := 7
 const LOG_R := 0.275
 const LOG_LEN := 3.6
 const LOG_SEATS := [Vector2(-0.58, 0.575), Vector2(0.0, 0.575), Vector2(0.58, 0.575), Vector2(-0.29, 1.05), Vector2(0.29, 1.05)]
@@ -623,6 +627,13 @@ func _dust(at: Vector3, half: Vector3, kind: String, dir: Vector3, speed := 10.0
 		_ctx.pieces.raise_dust(at, half, kind, dir, speed)
 
 
+func _cart_dust(at: Vector3, half: Vector3, kind: String, dir: Vector3, speed: float, most := RAIL_DUST_MOST) -> void:
+	if not (_ctx.has("pieces") and is_instance_valid(_ctx.pieces)) or _ball().distance_to(at) >= RAIL_DUST_REACH_M:
+		return
+	var free := RAIL_DUST_MOST - int(_ctx.pieces.live_dust_clouds())
+	_ctx.pieces.raise_dust(at, half, kind, dir, speed, mini(most, free))
+
+
 # --- knocked out, warned, falling ---
 
 # Nobody has to touch it: the mine is still working, and the cart goes when its time comes.
@@ -687,7 +698,11 @@ func _trigger(l: Load) -> void:
 	match l.kind:
 		"ore_cart", "rail_cart":
 			_sound("chain_crash", l.origin, 6.0, 1.2)
-			_dust(l.world(Vector3(0.0, 0.6, 2.0)), Vector3(1.5, 0.4, 1.0), "timber", l.fwd(), 6.0)
+			var chocks := l.world(Vector3(0.0, 0.6, 2.0))
+			if l.kind == "rail_cart":
+				_cart_dust(chocks, Vector3(1.5, 0.4, 1.0), "timber", l.fwd(), 6.0)
+			else:
+				_dust(chocks, Vector3(1.5, 0.4, 1.0), "timber", l.fwd(), 6.0)
 			_release(l)
 		"drop_deck":
 			_dust(l.world(Vector3(0.0, 0.0, 12.0)), Vector3(7.0, 0.5, 10.0), "timber", Vector3.DOWN, 2.0)
@@ -887,6 +902,7 @@ func _plan_rail(l: Load) -> void:
 	var v: Vector3 = l.data.get("ball_velocity", Vector3.ZERO)
 	l.data.from_mps = clampf(v.dot(l.fwd()) + 3.0, RAIL_FROM_MPS, RAIL_TOP_MPS)
 	l.data.hit = {}
+	l.data.puff = 0
 	l.data.rest = _on_track(l, float(l.row.roll_m))
 	l.data.chock_from = [l.data["chock-1"].position, l.data["chock1"].position]
 
@@ -900,8 +916,10 @@ func _run_cart(l: Load) -> void:
 	var at := _on_track(l, along)
 	l.whole.transform = Transform3D(_track_facing(l, along), at)
 	_kick_chocks(l, l.t)
-	if int(l.t / RAIL_ORE_EVERY_S) != int((l.t - 1.0 / 60.0) / RAIL_ORE_EVERY_S):
-		_dust(at + Vector3.UP * 2.0, Vector3(1.0, 0.4, 1.4), "rock", -l.fwd(), 7.0)
+	var puff := int(l.t / RAIL_ORE_EVERY_S)
+	if puff != l.data.puff:
+		l.data.puff = puff
+		_cart_dust(at + Vector3.UP * 2.0, Vector3(1.0, 0.4, 1.4), "rock", -l.fwd(), 7.0, 1)
 	for enemy: Node3D in _living():
 		var away := _feet(enemy) - at
 		if not l.data.hit.has(enemy.get_instance_id()) and Vector2(away.x, away.z).length() < RAIL_REACH_M and absf(away.y) < 3.0:
@@ -921,7 +939,10 @@ func _land(l: Load) -> void:
 	if l.kind != "log_rick":
 		_crush(l)
 		_flatten(l, false)
-		_dust(at + Vector3.UP * 0.5, _landing_half(l), DUST[l.kind], l.fwd(), 14.0)
+		if l.kind == "rail_cart":
+			_cart_dust(at + Vector3.UP * 0.5, _landing_half(l), DUST[l.kind], l.fwd(), 14.0)
+		else:
+			_dust(at + Vector3.UP * 0.5, _landing_half(l), DUST[l.kind], l.fwd(), 14.0)
 		if l.kind == "roof_slab":
 			_push_clear(l)
 		elif l.kind != "shoring_set":
