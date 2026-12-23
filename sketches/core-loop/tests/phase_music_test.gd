@@ -29,7 +29,7 @@ class Rig:
 		named.append([id, at])
 		starts.append(start)
 		return {}
-	func _ace_stage(stage: int, at: int, _fight := false, _start := 0) -> Dictionary:
+	func _ace_stage(stage: int, at: int, _fight := false, _start := 0, _back_in_fight := false) -> Dictionary:
 		staged.append([stage, at])
 		return {}
 

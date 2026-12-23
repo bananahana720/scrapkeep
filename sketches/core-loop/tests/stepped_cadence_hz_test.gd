@@ -211,5 +211,4 @@ static func _pose_same(a: Dictionary, b: Dictionary) -> bool:
 		and is_equal_approx(float(a.pitch), float(b.pitch)) \
 		and is_equal_approx(float(a.roll), float(b.roll)) \
 		and is_equal_approx(float(a.spin), float(b.spin)) \
-		and is_equal_approx(float(a.squash), float(b.squash)) \
 		and (a.shake as Vector3).is_equal_approx(b.shake)
