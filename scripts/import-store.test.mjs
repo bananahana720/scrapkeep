@@ -12,7 +12,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { give, settingsOf, sweep, take } from "./import-store.mjs";
+import { give, heal, pictures, settingsOf, sweep, take, unpacks } from "./import-store.mjs";
 
 const md5 = (data) => createHash("md5").update(data).digest("hex");
 const REL = "assets/a.png";
@@ -49,7 +49,7 @@ test("a fresh checkout gets the result, its mark and its settings", () =>
   world(({ checkout, shelf }) => {
     assert.equal(give(checkout("one", { result: "packed" }), shelf), 1);
     const two = checkout("two");
-    assert.deepEqual(take(two, shelf), { taken: 1, unknown: 0 });
+    assert.deepEqual(take(two, shelf), { here: 0, taken: 1, unknown: 0 });
     assert.equal(read(two, `${BASE}.ctex`), "packed");
     assert.equal(read(two, `${REL}.import`), sidecar());
     assert.match(read(two, `${BASE}.md5`), new RegExp(md5("png")));
@@ -60,10 +60,10 @@ test("another source or other settings take nothing", () =>
   world(({ checkout, shelf }) => {
     give(checkout("one", { result: "packed" }), shelf);
     const changed = checkout("changed", { source: "other png" });
-    assert.deepEqual(take(changed, shelf), { taken: 0, unknown: 1 });
+    assert.deepEqual(take(changed, shelf), { here: 0, taken: 0, unknown: 1 });
     assert.ok(!existsSync(path.join(changed, `${REL}.import`)));
     const settings = checkout("settings", { settings: true, quality: "0.9" });
-    assert.deepEqual(take(settings, shelf), { taken: 0, unknown: 1 });
+    assert.deepEqual(take(settings, shelf), { here: 0, taken: 0, unknown: 1 });
     assert.equal(read(settings, `${REL}.import`), sidecar("0.9"));
   }));
 
@@ -99,4 +99,94 @@ test("only results nobody used for a long time are removed", () =>
     assert.equal(sweep(shelf), 0);
     assert.equal(sweep(shelf, Date.now() + 15 * 86400e3), 1);
     assert.equal(take(checkout("two"), shelf).taken, 0);
+  }));
+
+const GLB = "assets/m.glb";
+const GLB_BASE = `.godot/imported/m.glb-${md5(`res://${GLB}`)}`;
+const OAK = "picture of oak";
+const glbSettings = (handling = 1) =>
+  `[remap]\n\nimporter="scene"\nimporter_version=1\npath="res://${GLB_BASE}.scn"\n\n[deps]\n\nsource_file="res://${GLB}"\ndest_files=["res://${GLB_BASE}.scn"]\n\n[params]\n\ngltf/embedded_image_handling=${handling}\n`;
+
+function glb(picture) {
+  const json = JSON.stringify({
+    images: [{ name: "oak", mimeType: "image/png", bufferView: 0 }],
+    bufferViews: [{ buffer: 0, byteOffset: 4, byteLength: picture.length }],
+  });
+  const head = Buffer.alloc(20);
+  head.write("glTF", "latin1");
+  head.writeUInt32LE(json.length, 12);
+  return Buffer.concat([head, Buffer.from(json), Buffer.alloc(8), Buffer.from(`geom${picture}`)]);
+}
+
+function addModel(at, { imported = false, picture = imported } = {}) {
+  writeFileSync(path.join(at, GLB), glb(OAK));
+  if (picture) writeFileSync(path.join(at, "assets/m_oak.png"), OAK);
+  if (!imported) return at;
+  writeFileSync(path.join(at, `${GLB}.import`), glbSettings());
+  writeFileSync(path.join(at, `${GLB_BASE}.scn`), "scene");
+  writeFileSync(
+    path.join(at, `${GLB_BASE}.md5`),
+    `source_md5="${md5(glb(OAK))}"\ndest_md5="${md5("scene")}"\n`,
+  );
+  return at;
+}
+
+test("a model brings the pictures its import unpacked", () =>
+  world(({ checkout, shelf }) => {
+    assert.equal(give(addModel(checkout("one"), { imported: true }), shelf), 1);
+    const two = addModel(checkout("two"));
+    assert.equal(take(two, shelf).taken, 1);
+    assert.equal(read(two, "assets/m_oak.png"), OAK);
+    assert.equal(read(two, `${GLB_BASE}.scn`), "scene");
+  }));
+
+test("a model whose pictures were deleted gets them back, one without is not shared", () =>
+  world(({ checkout, shelf }) => {
+    const bare = addModel(checkout("bare"), { imported: true, picture: false });
+    assert.equal(give(bare, shelf), 0);
+    give(addModel(checkout("whole"), { imported: true }), shelf);
+    assert.equal(take(bare, shelf).taken, 1);
+    assert.equal(read(bare, "assets/m_oak.png"), OAK);
+    assert.equal(take(bare, shelf).taken, 0);
+  }));
+
+test("a picture with other bytes leaves the model to Godot", () =>
+  world(({ checkout, shelf }) => {
+    give(addModel(checkout("one"), { imported: true }), shelf);
+    const two = addModel(checkout("two"));
+    writeFileSync(path.join(two, "assets/m_oak.png"), "an older picture");
+    assert.equal(take(two, shelf).unknown, 1);
+    assert.equal(read(two, "assets/m_oak.png"), "an older picture");
+    assert.ok(!existsSync(path.join(two, `${GLB}.import`)));
+  }));
+
+test("only pictures inside a model, with the setting that unpacks them, count", () => {
+  const inside = { json: { images: [{ bufferView: 0 }] } };
+  assert.ok(unpacks(inside, null));
+  assert.ok(unpacks(inside, glbSettings(1)));
+  assert.ok(!unpacks(inside, glbSettings(3)));
+  assert.ok(!unpacks({ json: { images: [{ uri: "a.png" }] } }, null));
+});
+
+test("a model without its pictures loses its result and keeps its settings", () =>
+  world(({ checkout }) => {
+    const whole = addModel(checkout("whole"), { imported: true });
+    assert.deepEqual(heal(whole), []);
+    assert.deepEqual(pictures(whole), ["assets/m_oak.png"]);
+    rmSync(path.join(whole, "assets/m_oak.png"));
+    writeFileSync(path.join(whole, "assets/m_oak.png.import"), "left behind");
+    writeFileSync(path.join(whole, "assets/m_ash.png"), "a picture that is there");
+    writeFileSync(path.join(whole, "assets/m_ash.png.import"), "its settings");
+    assert.deepEqual(heal(whole), [GLB]);
+    assert.ok(!existsSync(path.join(whole, "assets/m_oak.png.import")));
+    assert.equal(read(whole, "assets/m_ash.png.import"), "its settings");
+    assert.ok(!existsSync(path.join(whole, `${GLB_BASE}.scn`)));
+    assert.equal(read(whole, `${GLB}.import`), glbSettings());
+  }));
+
+test("a picture that was packed smaller by hand is not missing", () =>
+  world(({ checkout }) => {
+    const at = addModel(checkout("one"), { imported: true });
+    writeFileSync(path.join(at, "assets/m_oak.png"), "smaller");
+    assert.deepEqual(heal(at), []);
   }));

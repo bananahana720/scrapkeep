@@ -16,7 +16,7 @@ import { isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { gitOptional } from "./lib/git.mjs";
 import { requireGodotBinary, resolveGodotBinary, scratchHomeEnv } from "./lib/godot-runtime.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
-import { give, shelfFor, sweep, take } from "./import-store.mjs";
+import { give, heal, shelfFor, sweep, take } from "./import-store.mjs";
 
 export const DEFAULT_SKETCH = "sketches/core-loop";
 const STAMP = "scrapkeep-import.json";
@@ -432,6 +432,7 @@ function main(argv) {
     const store = (move) => shareImports(move, path.join(root, sketch));
     const taken = store(take)?.taken ?? 0;
     if (taken) console.log(`import store: took ${taken} finished imports from other checkouts`);
+    store(heal);
     const { passes } = importSketch(root, sketch, { doublePass });
     const state = writeImportStamp(root, sketch);
     store(give);

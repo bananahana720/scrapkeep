@@ -9,10 +9,14 @@ import { createHash } from "node:crypto";
 import {
   constants,
   copyFileSync,
+  closeSync,
   existsSync,
   mkdirSync,
+  openSync,
   readFileSync,
+  readSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
@@ -24,6 +28,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const KEEP_DAYS = 7;
+const PICTURED = "-pictures";
 const md5 = (data) => createHash("md5").update(data).digest("hex");
 const text = (file) => {
   try {
@@ -70,6 +75,52 @@ function sources(sketch, dir = "") {
   });
 }
 
+function glbHead(file) {
+  const handle = openSync(file, "r");
+  try {
+    const start = Buffer.alloc(20);
+    readSync(handle, start, 0, 20, 0);
+    if (start.toString("latin1", 0, 4) !== "glTF") return null;
+    const body = Buffer.alloc(start.readUInt32LE(12));
+    readSync(handle, body, 0, body.length, 20);
+    return { json: JSON.parse(body.toString("utf8")), data: 28 + body.length };
+  } finally {
+    closeSync(handle);
+  }
+}
+
+// quirk: an import with this setting writes the pictures inside a model next to it, as files of their own that
+// quirk: neither git nor the model's list of results names. Without them the finished model does not load.
+export const unpacks = (head, sidecar) =>
+  Boolean(head?.json.images?.some((image) => image.bufferView !== undefined)) &&
+  !(sidecar && /^gltf\/embedded_image_handling=[^1]/m.test(sidecar));
+
+const PICTURE = /\.(png|jpe?g|webp)$/i;
+const picturesBeside = (full, ending = "") =>
+  readdirSync(path.dirname(full))
+    .filter((name) => name.startsWith(`${path.basename(full, ".glb")}_`) && name.endsWith(ending))
+    .filter((name) => PICTURE.test(name.slice(0, name.length - ending.length)));
+
+// quirk: found by their bytes, so Godot's rule for the names is not repeated here. Null when one is missing.
+export function picturesOf(full, head) {
+  const model = readFileSync(full);
+  const beside = picturesBeside(full);
+  const bytes = new Map(
+    beside.map((name) => [name, readFileSync(path.join(path.dirname(full), name))]),
+  );
+  const found = new Set();
+  for (const { bufferView } of head.json.images) {
+    if (bufferView === undefined) continue;
+    const { byteOffset = 0, byteLength } = head.json.bufferViews[bufferView];
+    const at = head.data + byteOffset;
+    const inside = model.subarray(at, at + byteLength);
+    const names = beside.filter((name) => bytes.get(name).equals(inside));
+    if (!names.length) return null;
+    for (const name of names) found.add(name);
+  }
+  return [...found];
+}
+
 // quirk: Whole or not at all: another process may read the same file now.
 function put(from, to) {
   const part = `${to}.part-${process.pid}`;
@@ -86,19 +137,31 @@ export function give(sketch, shelf) {
     const mark = path.join(sketch, markOf(rel));
     const { source, dest } = sums(mark);
     if (!results.length || !source || !dest) continue;
-    const entry = path.join(shelf, md5(rel), source, settingsOf(sidecar));
+    const full = path.join(sketch, rel);
+    const head = rel.endsWith(".glb") ? glbHead(full) : null;
+    const pictured = unpacks(head, sidecar);
+    const settings = settingsOf(sidecar) + (pictured ? PICTURED : "");
+    const entry = path.join(shelf, md5(rel), source, settings);
     if (existsSync(entry)) continue;
     const part = `${entry}.part-${process.pid}`;
     try {
       const whole = createHash("md5");
       for (const file of results) whole.update(readFileSync(path.join(sketch, file)));
-      if (whole.digest("hex") !== dest || md5(readFileSync(path.join(sketch, rel))) !== source)
-        continue;
+      if (whole.digest("hex") !== dest || md5(readFileSync(full)) !== source) continue;
+      const pictures = pictured ? picturesOf(full, head) : [];
+      if (!pictures) continue;
       mkdirSync(part, { recursive: true });
       for (const file of [...results, markOf(rel)])
         copyFileSync(
           path.join(sketch, file),
           path.join(part, path.basename(file)),
+          constants.COPYFILE_FICLONE,
+        );
+      if (pictured) mkdirSync(path.join(part, "pictures"));
+      for (const name of pictures)
+        copyFileSync(
+          path.join(path.dirname(full), name),
+          path.join(part, "pictures", name),
           constants.COPYFILE_FICLONE,
         );
       writeFileSync(path.join(part, "sidecar"), sidecar);
@@ -113,50 +176,111 @@ export function give(sketch, shelf) {
 }
 
 // quirk: The newest result for this source; with settings given, only one made with the same.
-function known(shelf, rel, source, settings) {
+function known(shelf, rel, source, settings, pictured) {
   const at = path.join(shelf, md5(rel), source);
   if (settings) return existsSync(path.join(at, settings)) ? path.join(at, settings) : null;
   if (!existsSync(at)) return null;
   const all = readdirSync(at)
-    .filter((name) => !name.includes(".part-"))
+    .filter((name) => !name.includes(".part-") && name.endsWith(PICTURED) === pictured)
     .map((name) => path.join(at, name));
   return all.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0] ?? null;
 }
 
+// quirk: puts back what is missing. A picture that is there with other bytes is Godot's to decide.
+function restorePictures(entry, full) {
+  const names = readdirSync(path.join(entry, "pictures"));
+  const pairs = names.map((name) => [
+    path.join(entry, "pictures", name),
+    path.join(path.dirname(full), name),
+  ]);
+  const missing = pairs.filter(([, to]) => !existsSync(to));
+  const same = ([from, to]) => readFileSync(from).equals(readFileSync(to));
+  if (!pairs.filter((pair) => !missing.includes(pair)).every(same)) return null;
+  for (const [from, to] of missing) put(from, to);
+  return missing.length;
+}
+
+function takeOne(sketch, shelf, rel, now) {
+  const full = path.join(sketch, rel);
+  const mark = path.join(sketch, markOf(rel));
+  const sidecar = text(`${full}.import`);
+  const results = sidecar ? resultsOf(sidecar) : [];
+  const pictured = rel.endsWith(".glb") && unpacks(glbHead(full), sidecar);
+  const here = results.length > 0 && results.every((file) => existsSync(path.join(sketch, file)));
+  const newer = here && existsSync(mark) && statSync(full).mtimeMs < statSync(mark).mtimeMs;
+  if (newer && !pictured) return "here";
+  const source = md5(readFileSync(full));
+  const settings = sidecar && settingsOf(sidecar) + (pictured ? PICTURED : "");
+  const current = here && sums(mark).source === source;
+  if (current && !pictured) return "here";
+  const entry = known(shelf, rel, source, settings, pictured);
+  if (!entry) return current ? "here" : "unknown";
+  const files = resultsOf(text(path.join(entry, "sidecar")));
+  if (sidecar && files.join() !== results.join()) return current ? "here" : "unknown";
+  const restored = pictured ? restorePictures(entry, full) : 0;
+  utimesSync(entry, now, now);
+  if (current) return restored ? "taken" : "here";
+  if (restored === null) return "unknown";
+  for (const file of files) put(path.join(entry, path.basename(file)), path.join(sketch, file));
+  put(path.join(entry, path.basename(mark)), mark);
+  if (!sidecar) put(path.join(entry, "sidecar"), `${full}.import`);
+  return "taken";
+}
+
 export function take(sketch, shelf, now = new Date()) {
-  const counts = { taken: 0, unknown: 0 };
+  const counts = { here: 0, taken: 0, unknown: 0 };
   if (!existsSync(shelf)) return counts;
   const shelves = new Set(readdirSync(shelf));
   mkdirSync(path.join(sketch, ".godot", "imported"), { recursive: true });
-  for (const rel of sources(sketch)) {
-    if (!shelves.has(md5(rel))) continue;
-    const full = path.join(sketch, rel);
-    const mark = path.join(sketch, markOf(rel));
-    const sidecar = text(`${full}.import`);
-    const results = sidecar ? resultsOf(sidecar) : [];
-    const here = results.length > 0 && results.every((file) => existsSync(path.join(sketch, file)));
-    const marked = existsSync(mark);
-    if (here && marked && statSync(full).mtimeMs < statSync(mark).mtimeMs) continue;
-    const source = md5(readFileSync(full));
-    if (here && marked && sums(mark).source === source) continue;
-    const entry = known(shelf, rel, source, sidecar && settingsOf(sidecar));
-    if (!entry) {
-      counts.unknown += 1;
-      continue;
-    }
-    const stored = text(path.join(entry, "sidecar"));
-    const files = resultsOf(stored);
-    if (sidecar && files.join() !== results.join()) {
-      counts.unknown += 1;
-      continue;
-    }
-    for (const file of files) put(path.join(entry, path.basename(file)), path.join(sketch, file));
-    put(path.join(entry, path.basename(mark)), mark);
-    if (!sidecar) put(path.join(entry, "sidecar"), `${full}.import`);
-    utimesSync(entry, now, now);
-    counts.taken += 1;
-  }
+  // quirk: models first, because the pictures they bring back have finished imports of their own.
+  for (const models of [true, false])
+    for (const rel of sources(sketch))
+      if (rel.endsWith(".glb") === models && shelves.has(md5(rel)))
+        counts[takeOne(sketch, shelf, rel, now)] += 1;
   return counts;
+}
+
+const besides = (sketch) =>
+  sources(sketch).flatMap((rel) => {
+    if (!rel.endsWith(".glb")) return [];
+    const full = path.join(sketch, rel);
+    const sidecar = text(`${full}.import`);
+    if (!sidecar) return [];
+    const head = glbHead(full);
+    return unpacks(head, sidecar) ? [{ rel, full, head, sidecar }] : [];
+  });
+
+// quirk: git calls the unpacked pictures untracked, so a clean of the checkout has to be told to leave them.
+export const pictures = (sketch) =>
+  besides(sketch).flatMap(({ rel, full }) =>
+    picturesBeside(full).map((name) => path.posix.join(path.posix.dirname(rel), name)),
+  );
+
+// quirk: a picture somebody packed smaller and committed has other bytes, and Godot leaves it as it is.
+function namedPictures(full, head) {
+  const beside = picturesBeside(full).map((name) => path.parse(name).name);
+  const stem = path.basename(full, ".glb");
+  return head.json.images.every(
+    ({ bufferView, name }, at) =>
+      bufferView === undefined || beside.includes(`${stem}_${name ?? at}`),
+  );
+}
+
+// quirk: Godot does not notice that an unpacked picture is gone. Without its result it imports the model again, with
+// quirk: the settings it has. It writes a picture only when no settings of an earlier one lie there, so those go too.
+export function heal(sketch) {
+  const broken = besides(sketch).filter(
+    ({ full, head }) => !picturesOf(full, head) && !namedPictures(full, head),
+  );
+  for (const { rel, full, sidecar } of broken) {
+    for (const file of [...resultsOf(sidecar), markOf(rel)])
+      rmSync(path.join(sketch, file), { force: true });
+    const dir = path.dirname(full);
+    for (const name of picturesBeside(full, ".import"))
+      if (!existsSync(path.join(dir, name.slice(0, -".import".length))))
+        rmSync(path.join(dir, name));
+  }
+  return broken.map(({ rel }) => rel);
 }
 
 export function sweep(shelf, now = Date.now(), days = KEEP_DAYS) {
@@ -177,23 +301,34 @@ export function shelfFor(godot, root = storeRoot()) {
   return path.join(root, `${path.basename(godot)}-${statSync(godot).size}`);
 }
 
+const USAGE =
+  "usage: node scripts/import-store.mjs take|give|sweep|heal|pictures [sketch folder] [godot]";
+
 function main([verb, sketch = "sketches/core-loop", godot = "/usr/bin/godot"]) {
-  if (!["take", "give", "sweep"].includes(verb)) {
-    console.error("usage: node scripts/import-store.mjs take|give|sweep [sketch folder] [godot]");
+  const verbs = {
+    take: () => {
+      const { taken, unknown } = take(sketch, shelfFor(godot));
+      return `import store: took ${taken} finished imports, ${unknown} not known yet`;
+    },
+    give: () => {
+      const added = give(sketch, shelfFor(godot));
+      const removed = sweep(shelfFor(godot));
+      return `import store: added ${added}, removed ${removed} not used for ${KEEP_DAYS} days`;
+    },
+    sweep: () => `import store: removed ${sweep(shelfFor(godot))}`,
+    heal: () => {
+      const healed = heal(sketch);
+      return `import store: ${healed.length} models lack an unpacked picture and import again ${healed.join(" ")}`;
+    },
+    pictures: () => pictures(sketch).join("\n"),
+  };
+  if (!verbs[verb]) {
+    console.error(USAGE);
     return 2;
   }
-  const shelf = shelfFor(godot);
-  if (verb === "take") {
-    const { taken, unknown } = take(sketch, shelf);
-    console.log(`import store: took ${taken} finished imports, ${unknown} not known yet`);
-  } else {
-    const added = verb === "give" ? give(sketch, shelf) : 0;
-    console.log(
-      `import store: added ${added}, removed ${sweep(shelf)} not used for ${KEEP_DAYS} days`,
-    );
-  }
+  console.log(verbs[verb]());
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href)
   process.exitCode = main(process.argv.slice(2));
