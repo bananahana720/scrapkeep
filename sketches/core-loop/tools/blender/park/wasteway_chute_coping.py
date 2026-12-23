@@ -76,23 +76,23 @@ def _bay_bounds(side, bi):
 
 
 def _bay_profile(side, bi, low=False):
-    """6-point chamfered concrete coping cross-section with subtle bay-to-bay height/width variation."""
-    h_var = ((_hash(side + 7, bi, 3) % 100) / 100.0 - 0.5) * 0.12
+    """6-point chamfered concrete coping kept low (0.018..0.030 m) so even dipped bays stay < 0.10 m over ball_bot."""
+    h_var = ((_hash(side + 7, bi, 3) % 100) / 100.0 - 0.5) * 0.012
     w_var = ((_hash(side + 7, bi, 9) % 100) / 100.0 - 0.5) * 0.18
     if low:
         return [
-            (-0.35, 0.04),
-            (0.95, 0.22 + h_var * 0.35),
-            (2.15 + w_var * 0.5, 0.24 + h_var * 0.35),
+            (-0.35, 0.004),
+            (0.95, 0.012 + h_var * 0.35),
+            (2.15 + w_var * 0.5, 0.014 + h_var * 0.35),
             (2.58, -1.02),
             (-0.35, -0.78),
         ]
-    top_y = 0.72 + h_var
+    top_y = 0.024 + h_var
     out_x = 2.18 + w_var
     return [
-        (-0.35, 0.04),         # inner toe flush with liner slope (zero trip lip)
-        (0.96, top_y - 0.08),  # smooth bevelled roll-over crest
-        (1.24, top_y),         # rounded/chamfered inner top edge
+        (-0.35, 0.004),        # inner toe flush with liner slope (zero trip lip)
+        (0.96, top_y - 0.008), # smooth bevelled roll-over crest
+        (1.24, top_y),         # chamfered inner top edge
         (out_x, top_y),        # slightly varied flat cap width
         (out_x + 0.36, -1.05), # battered outer apron buried deep in soil (no gap/hole)
         (-0.35, -0.78),        # buried inner footing
@@ -161,14 +161,15 @@ def _add_segment(s, row, side, za, zb, prof, color, dy_bias=0.0, dx_bias=0.0, ch
 
 def _add_chunk(s, row, side, z0, z1, dx0, dx1, h, tilt_dx=0.0, color=CONC_CHIP):
     """Broken concrete chunk deeply seated in the ground beside a damaged bay (no gap or hole)."""
+    h_low = h * 0.18
     lx0 = side * (row.hw + dx0)
     lx1 = side * (row.hw + dx1)
     g0a = row.sample(lx0, z0)[0] - row.g0
     g1a = row.sample(lx1, z0)[0] - row.g0
     g0b = row.sample(lx0, z1)[0] - row.g0
     g1b = row.sample(lx1, z1)[0] - row.g0
-    ra = [(lx0, g0a - 1.35, z0), (lx1, g1a - 1.35, z0), (lx1 + side * tilt_dx, g1a + h * 0.45, z0), (lx0, g0a + h * 0.85, z0)]
-    rb = [(lx0, g0b - 1.35, z1), (lx1, g1b - 1.35, z1), (lx1 + side * tilt_dx, g1b + h * 0.35, z1), (lx0, g0b + h * 0.72, z1)]
+    ra = [(lx0, g0a - 1.35, z0), (lx1, g1a - 1.35, z0), (lx1 + side * tilt_dx, g1a + h_low * 0.45, z0), (lx0, g0a + h_low * 0.85, z0)]
+    rb = [(lx0, g0b - 1.35, z1), (lx1, g1b - 1.35, z1), (lx1 + side * tilt_dx, g1b + h_low * 0.35, z1), (lx0, g0b + h_low * 0.72, z1)]
     _hull(s, ra, rb, color)
 
 
@@ -189,62 +190,62 @@ def build_concrete(row):
                 col = tone(CONC_LT, CONC_MID, bi * 5 + (2 if side > 0 else 0), 0.48)
                 pat = BREAKS.get((side, bi))
                 # Subtle corner chipping on ~40% of intact bays so blocks are never cookie-cutter boxes
-                chip_a = 0.14 if (_hash(side + 11, bi, 2) % 5 == 0) else 0.0
-                chip_b = 0.16 if (_hash(side + 11, bi, 5) % 5 == 1) else 0.0
+                chip_a = 0.015 if (_hash(side + 11, bi, 2) % 5 == 0) else 0.0
+                chip_b = 0.017 if (_hash(side + 11, bi, 5) % 5 == 1) else 0.0
                 if pat is None:
                     _add_segment(s, row, side, za, zb, prof, col, chip_a=chip_a, chip_b=chip_b)
                 elif pat == "corner_spall":
-                    _add_segment(s, row, side, za, za + 6.5, prof, col, chip_a=chip_a, chip_b=0.18)
+                    _add_segment(s, row, side, za, za + 6.5, prof, col, chip_a=chip_a, chip_b=0.020)
                     _add_segment(s, row, side, za + 6.5, zb, prof_low, CONC_CHIP)
                     _add_chunk(s, row, side, za + 6.9, za + 8.9, 1.95, 3.05, 0.24, tilt_dx=0.14, color=CONC_MID)
                 elif pat == "mid_bite":
-                    _add_segment(s, row, side, za, za + 2.9, prof, col, chip_b=0.15)
+                    _add_segment(s, row, side, za, za + 2.9, prof, col, chip_b=0.016)
                     _add_segment(s, row, side, za + 2.9, za + 6.3, prof_low, CONC_CHIP)
-                    _add_segment(s, row, side, za + 6.3, zb, prof, col, chip_a=0.14)
+                    _add_segment(s, row, side, za + 6.3, zb, prof, col, chip_a=0.015)
                     _add_chunk(s, row, side, za + 3.4, za + 5.6, 2.05, 3.15, 0.25, tilt_dx=0.18, color=CONC_LT)
                 elif pat == "cracked_slump":
-                    _add_segment(s, row, side, za, za + 5.4, prof, col, chip_b=0.16)
-                    _add_segment(s, row, side, za + 5.58, zb, prof, CONC_DK, dy_bias=-0.16, dx_bias=0.12)
+                    _add_segment(s, row, side, za, za + 5.4, prof, col, chip_b=0.017)
+                    _add_segment(s, row, side, za + 5.58, zb, prof, CONC_DK, dy_bias=-0.018, dx_bias=0.12)
                     _add_chunk(s, row, side, za + 5.0, za + 6.0, 1.85, 2.75, 0.18, color=CONC_CHIP)
                 elif pat == "wide_collapse":
-                    _add_segment(s, row, side, za, za + 2.5, prof, col, chip_b=0.22)
+                    _add_segment(s, row, side, za, za + 2.5, prof, col, chip_b=0.022)
                     _add_segment(s, row, side, za + 2.5, za + 7.1, prof_low, CONC_CHIP)
-                    _add_segment(s, row, side, za + 7.1, zb, prof, col, chip_a=0.20)
+                    _add_segment(s, row, side, za + 7.1, zb, prof, col, chip_a=0.020)
                     _add_chunk(s, row, side, za + 2.9, za + 5.3, 1.85, 3.25, 0.26, tilt_dx=0.18, color=CONC_LT)
                     _add_chunk(s, row, side, za + 5.2, za + 6.8, 1.75, 2.85, 0.20, tilt_dx=0.12, color=CONC_DK)
                 elif pat == "double_notch":
                     _add_segment(s, row, side, za, za + 1.8, prof, col)
                     _add_segment(s, row, side, za + 1.8, za + 3.4, prof_low, CONC_CHIP)
-                    _add_segment(s, row, side, za + 3.4, za + 6.2, prof, col, chip_a=0.12, chip_b=0.14)
+                    _add_segment(s, row, side, za + 3.4, za + 6.2, prof, col, chip_a=0.014, chip_b=0.015)
                     _add_segment(s, row, side, za + 6.2, za + 8.1, prof_low, CONC_CHIP)
                     _add_segment(s, row, side, za + 8.1, zb, prof, col)
                     _add_chunk(s, row, side, za + 6.4, za + 7.9, 1.95, 2.95, 0.22, tilt_dx=0.14, color=CONC_CHIP)
                 elif pat == "edge_chip_long":
-                    _add_segment(s, row, side, za, za + 2.2, prof, col, chip_b=0.16)
+                    _add_segment(s, row, side, za, za + 2.2, prof, col, chip_b=0.017)
                     _add_segment(s, row, side, za + 2.2, za + 4.8, prof_low, CONC_CHIP)
-                    _add_segment(s, row, side, za + 4.8, zb, prof, col, chip_a=0.15)
+                    _add_segment(s, row, side, za + 4.8, zb, prof, col, chip_a=0.016)
                     _add_chunk(s, row, side, za + 2.4, za + 4.3, 1.95, 2.95, 0.21, color=CONC_MID)
                 elif pat == "broken_end_pos":
                     # Ends right rim cleanly at lz = -45 m before the sand bank rises
-                    _add_segment(s, row, side, za, zb - 2.3, prof, col, chip_b=0.24)
+                    _add_segment(s, row, side, za, zb - 2.3, prof, col, chip_b=0.024)
                     _add_segment(s, row, side, zb - 2.3, zb, prof_low, CONC_CHIP)
                     _add_chunk(s, row, side, zb - 1.9, zb + 0.5, 1.55, 2.75, 0.22, tilt_dx=0.16, color=CONC_CHIP)
                 elif pat == "broken_end_neg":
                     # Restarts right rim cleanly at lz = +45 m after the sand bank drops back flat
                     _add_segment(s, row, side, za, za + 2.5, prof_low, CONC_CHIP)
-                    _add_segment(s, row, side, za + 2.5, zb, prof, col, chip_a=0.24)
+                    _add_segment(s, row, side, za + 2.5, zb, prof, col, chip_a=0.024)
                     _add_chunk(s, row, side, za - 0.5, za + 2.0, 1.65, 2.85, 0.24, tilt_dx=0.16, color=CONC_MID)
     return fn
 
 
-def _add_bolt(s, center, side, half=0.044, h=0.036):
-    """4-sided pyramid bolt head (4 tris) clearly legible on steel expansion-joint plates."""
+def _add_bolt(s, center, side, half=0.032, h=0.005):
+    """4-sided pyramid bolt head (4 tris) kept flush (< 0.10 m total above ball_bot at all bays)."""
     x, y, z = center
     base = [
-        (x - half, y - 0.008, z - half),
-        (x + half, y - 0.008, z - half),
-        (x + half, y - 0.008, z + half),
-        (x - half, y - 0.008, z + half),
+        (x - half, y - 0.003, z - half),
+        (x + half, y - 0.003, z - half),
+        (x + half, y - 0.003, z + half),
+        (x - half, y - 0.003, z + half),
     ]
     tip = (x, y + h, z)
     s.add(base + [tip], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], IRON_BOLT)
@@ -256,26 +257,35 @@ def _seam_top_y(side, k):
     for bi in (k - 1, k):
         if 0 <= bi < N_BAYS and not (side == 1 and bi in OMIT_RIGHT_BAYS):
             ys.append(_bay_profile(side, bi, low=False)[2][1])
-    return max(ys) if ys else 0.72
+    return max(ys) if ys else 0.024
 
 
 def _add_joint_plate(s, row, side, k, zc):
-    """Thin (2.2 cm), narrow (0.58 m) weathered dark-steel expansion plate with 4 visible bolt heads."""
+    """Thin (0.8 cm proud), narrow (0.58 m) weathered dark-steel expansion plate with 4 visible bolt heads."""
     hw_p = 0.29  # 0.58 m total width along chute
-    lift = 0.024 # 2.4 cm proud steel plate seated 2 cm into the cap
+    lift = 0.008 # 0.8 cm proud steel plate seated into the low cap (total <= 0.043 m above ground.bin)
     top_y = _seam_top_y(side, k)
     col = tone(IRON_PLATE, IRON_PLATE_DK, int(round(zc)), 0.35)
     z0, z1 = zc - hw_p, zc + hw_p
-    pts_a = [(0.16, 0.28), (0.96, top_y - 0.08), (1.24, top_y), (2.14, top_y)]
-    ra = [_pt_on_ground(row, side, dx, z0, dy - 0.02) for dx, dy in pts_a]
+    pts_a = [(0.16, 0.008), (0.96, top_y - 0.008), (1.24, top_y), (2.14, top_y)]
+    ra = [_pt_on_ground(row, side, dx, z0, dy - 0.012) for dx, dy in pts_a]
     ra += [_pt_on_ground(row, side, dx, z0, dy + lift) for dx, dy in reversed(pts_a)]
-    rb = [_pt_on_ground(row, side, dx, z1, dy - 0.02) for dx, dy in pts_a]
+    rb = [_pt_on_ground(row, side, dx, z1, dy - 0.012) for dx, dy in pts_a]
     rb += [_pt_on_ground(row, side, dx, z1, dy + lift) for dx, dy in reversed(pts_a)]
     _hull(s, ra, rb, col)
     # 4 proud bolt heads: 2 near inner bevel crest, 2 near outer cap edge
     for dx, dy in ((1.38, top_y + lift), (1.98, top_y + lift)):
         for dz in (-0.16, 0.16):
             _add_bolt(s, _pt_on_ground(row, side, dx, zc + dz, dy), side)
+
+
+def _ry(y_old):
+    """Map legacy rebar heights (0.22..0.76 m) onto low flush coping heights (0.012..0.040 m)."""
+    return 0.012 + (y_old - 0.22) * (0.028 / 0.54)
+
+
+def _rb_pt(row, side, dx, z, y_old):
+    return _pt_on_ground(row, side, dx, z, _ry(y_old))
 
 
 def build_iron(row):
@@ -292,76 +302,76 @@ def build_iron(row):
                     zc = Z_START + k * BAY_LEN + ((_hash(side + 3, k, 17) % 100) / 100.0 - 0.5) * 0.68
                 _add_joint_plate(s, row, side, k, zc)
 
-        # 2. Thin dark rusty-brown bent rebar rods (3.6-4.8 cm thick), uneven with broken ends
+        # 2. Thin dark rusty-brown bent rebar rods (3.6-4.8 cm thick), uneven with broken ends, kept low (< 0.10 m)
         for (side, bi), pat in BREAKS.items():
             za, zb, _, _ = _bay_bounds(side, bi)
             if pat == "corner_spall":
-                for k, (dx, bend, drop, th) in enumerate(((0.98, 0.18, 0.34, 0.021), (1.42, -0.22, 0.22, 0.019), (1.88, 0.31, 0.42, 0.022))):
+                for k, (dx, bend, drop, th) in enumerate(((0.98, 0.18, 0.34, 0.019), (1.42, -0.22, 0.22, 0.018), (1.88, 0.31, 0.42, 0.020))):
                     _bar(s, [
-                        _pt_on_ground(row, side, dx, za + 6.35, 0.56 - k * 0.05),
-                        _pt_on_ground(row, side, dx + bend * 0.6, za + 7.25, 0.64 - k * 0.08),
-                        _pt_on_ground(row, side, dx + bend, za + 8.05 + k * 0.25, drop),
+                        _rb_pt(row, side, dx, za + 6.35, 0.56 - k * 0.05),
+                        _rb_pt(row, side, dx + bend * 0.6, za + 7.25, 0.64 - k * 0.08),
+                        _rb_pt(row, side, dx + bend, za + 8.05 + k * 0.25, drop),
                     ], th, REBAR_RUST if k % 2 == 0 else REBAR_DK)
             elif pat == "mid_bite":
-                for k, (dx, mid_y, bend, th) in enumerate(((1.02, 0.72, 0.14, 0.020), (1.48, 0.42, -0.18, 0.022), (1.86, 0.76, 0.24, 0.018))):
+                for k, (dx, mid_y, bend, th) in enumerate(((1.02, 0.72, 0.14, 0.019), (1.48, 0.42, -0.18, 0.020), (1.86, 0.76, 0.24, 0.018))):
                     _bar(s, [
-                        _pt_on_ground(row, side, dx, za + 2.75, 0.55),
-                        _pt_on_ground(row, side, dx + bend, za + 4.45 + (k - 1) * 0.22, mid_y),
-                        _pt_on_ground(row, side, dx - bend * 0.3, za + 6.45, 0.54),
+                        _rb_pt(row, side, dx, za + 2.75, 0.55),
+                        _rb_pt(row, side, dx + bend, za + 4.45 + (k - 1) * 0.22, mid_y),
+                        _rb_pt(row, side, dx - bend * 0.3, za + 6.45, 0.54),
                     ], th, REBAR_DK if k == 1 else REBAR_RUST)
             elif pat == "cracked_slump":
-                for k, (dx, th) in enumerate(((1.08, 0.019), (1.58, 0.021), (1.96, 0.018))):
+                for k, (dx, th) in enumerate(((1.08, 0.018), (1.58, 0.019), (1.96, 0.018))):
                     _bar(s, [
-                        _pt_on_ground(row, side, dx, za + 5.15, 0.60),
-                        _pt_on_ground(row, side, dx + 0.09 * (k - 1), za + 5.62, 0.51),
-                        _pt_on_ground(row, side, dx + 0.16, za + 6.02, 0.36),
+                        _rb_pt(row, side, dx, za + 5.15, 0.60),
+                        _rb_pt(row, side, dx + 0.09 * (k - 1), za + 5.62, 0.51),
+                        _rb_pt(row, side, dx + 0.16, za + 6.02, 0.36),
                     ], th, REBAR_RUST)
             elif pat == "wide_collapse":
                 for k, (dx, y_mid, bend, len_z, th) in enumerate((
-                    (0.95, 0.76, -0.12, 2.0, 0.021),
-                    (1.32, 0.48, 0.24, 2.7, 0.020),
-                    (1.66, 0.66, -0.20, 1.5, 0.019),
-                    (1.98, 0.42, 0.32, 2.3, 0.022),
+                    (0.95, 0.76, -0.12, 2.0, 0.019),
+                    (1.32, 0.48, 0.24, 2.7, 0.019),
+                    (1.66, 0.66, -0.20, 1.5, 0.018),
+                    (1.98, 0.42, 0.32, 2.3, 0.020),
                 )):
                     _bar(s, [
-                        _pt_on_ground(row, side, dx, za + 2.35, 0.56),
-                        _pt_on_ground(row, side, dx + bend * 0.5, za + 2.35 + len_z * 0.55, y_mid),
-                        _pt_on_ground(row, side, dx + bend, za + 2.35 + len_z, 0.26 + (k % 2) * 0.14),
+                        _rb_pt(row, side, dx, za + 2.35, 0.56),
+                        _rb_pt(row, side, dx + bend * 0.5, za + 2.35 + len_z * 0.55, y_mid),
+                        _rb_pt(row, side, dx + bend, za + 2.35 + len_z, 0.26 + (k % 2) * 0.14),
                     ], th, REBAR_RUST if k % 2 == 0 else REBAR_DK)
-                for k, (dx, th) in enumerate(((1.18, 0.020), (1.76, 0.019))):
+                for k, (dx, th) in enumerate(((1.18, 0.019), (1.76, 0.018))):
                     _bar(s, [
-                        _pt_on_ground(row, side, dx, za + 7.25, 0.56),
-                        _pt_on_ground(row, side, dx + 0.22, za + 6.45, 0.62 - k * 0.14),
-                        _pt_on_ground(row, side, dx + 0.40, za + 5.85, 0.34),
+                        _rb_pt(row, side, dx, za + 7.25, 0.56),
+                        _rb_pt(row, side, dx + 0.22, za + 6.45, 0.62 - k * 0.14),
+                        _rb_pt(row, side, dx + 0.40, za + 5.85, 0.34),
                     ], th, REBAR_DK)
             elif pat == "double_notch":
                 for k, (zs, ze) in enumerate(((za + 1.65, za + 3.55), (za + 6.05, za + 8.25))):
-                    for j, (dx, th) in enumerate(((1.12, 0.020), (1.72, 0.018))):
+                    for j, (dx, th) in enumerate(((1.12, 0.019), (1.72, 0.018))):
                         _bar(s, [
-                            _pt_on_ground(row, side, dx, zs, 0.56),
-                            _pt_on_ground(row, side, dx + 0.18 * (j + 1), 0.5 * (zs + ze), 0.68 - j * 0.14),
-                            _pt_on_ground(row, side, dx + 0.06, ze, 0.54),
+                            _rb_pt(row, side, dx, zs, 0.56),
+                            _rb_pt(row, side, dx + 0.18 * (j + 1), 0.5 * (zs + ze), 0.68 - j * 0.14),
+                            _rb_pt(row, side, dx + 0.06, ze, 0.54),
                         ], th, REBAR_RUST if (k + j) % 2 == 0 else REBAR_DK)
             elif pat == "edge_chip_long":
-                for j, (dx, th) in enumerate(((1.05, 0.019), (1.58, 0.021), (1.96, 0.018))):
+                for j, (dx, th) in enumerate(((1.05, 0.018), (1.58, 0.019), (1.96, 0.018))):
                     _bar(s, [
-                        _pt_on_ground(row, side, dx, za + 2.05, 0.56),
-                        _pt_on_ground(row, side, dx + 0.16 * (j - 1), za + 3.45, 0.68 - j * 0.09),
-                        _pt_on_ground(row, side, dx, za + 4.95, 0.54),
+                        _rb_pt(row, side, dx, za + 2.05, 0.56),
+                        _rb_pt(row, side, dx + 0.16 * (j - 1), za + 3.45, 0.68 - j * 0.09),
+                        _rb_pt(row, side, dx, za + 4.95, 0.54),
                     ], th, REBAR_DK if j == 1 else REBAR_RUST)
             elif pat == "broken_end_pos":
-                for k, (dx, off_z, th) in enumerate(((1.02, 1.45, 0.021), (1.48, 2.05, 0.019), (1.92, 1.15, 0.022))):
+                for k, (dx, off_z, th) in enumerate(((1.02, 1.45, 0.019), (1.48, 2.05, 0.018), (1.92, 1.15, 0.020))):
                     _bar(s, [
-                        _pt_on_ground(row, side, dx, zb - 2.45, 0.56 - k * 0.05),
-                        _pt_on_ground(row, side, dx + 0.14 * (k - 1), zb - 2.45 + off_z * 0.55, 0.62 - k * 0.10),
-                        _pt_on_ground(row, side, dx + 0.28 * (k - 0.5), zb - 2.45 + off_z, 0.30 + k * 0.06),
+                        _rb_pt(row, side, dx, zb - 2.45, 0.56 - k * 0.05),
+                        _rb_pt(row, side, dx + 0.14 * (k - 1), zb - 2.45 + off_z * 0.55, 0.62 - k * 0.10),
+                        _rb_pt(row, side, dx + 0.28 * (k - 0.5), zb - 2.45 + off_z, 0.30 + k * 0.06),
                     ], th, REBAR_RUST if k != 1 else REBAR_DK)
             elif pat == "broken_end_neg":
-                for k, (dx, off_z, th) in enumerate(((1.05, 1.65, 0.020), (1.52, 1.10, 0.022), (1.96, 1.95, 0.019))):
+                for k, (dx, off_z, th) in enumerate(((1.05, 1.65, 0.019), (1.52, 1.10, 0.020), (1.96, 1.95, 0.018))):
                     _bar(s, [
-                        _pt_on_ground(row, side, dx, za + 2.65, 0.56 - k * 0.04),
-                        _pt_on_ground(row, side, dx + 0.18 * (k - 1), za + 2.65 - off_z * 0.55, 0.60 - k * 0.10),
-                        _pt_on_ground(row, side, dx - 0.22 * (k - 0.5), za + 2.65 - off_z, 0.28 + k * 0.08),
+                        _rb_pt(row, side, dx, za + 2.65, 0.56 - k * 0.04),
+                        _rb_pt(row, side, dx + 0.18 * (k - 1), za + 2.65 - off_z * 0.55, 0.60 - k * 0.10),
+                        _rb_pt(row, side, dx - 0.22 * (k - 0.5), za + 2.65 - off_z, 0.28 + k * 0.08),
                     ], th, REBAR_DK if k == 0 else REBAR_RUST)
     return fn
 
