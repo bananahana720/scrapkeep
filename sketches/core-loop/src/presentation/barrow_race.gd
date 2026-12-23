@@ -26,10 +26,10 @@ const HONEST_FROM := 0.7
 const HONEST_MPS := 18.0
 const LAG_M := 1.2
 # Its load flies this long and comes down this far ahead of the ball, so that whoever won sees it land.
-const ARC_S := 0.75
-const SPILL_AHEAD_M := 13.0
+const ARC_S := 1.0
+const SPILL_AHEAD_M := 14.0
 # Its lap of honour goes on ahead of the ball, but no further past the gate than there is room.
-const RUN_OUT_M := 30.0
+const RUN_OUT_M := 46.0
 const TEASE_M := Vector2(-1.0, 4.0)
 const TEASE_S := 2.6
 
@@ -51,6 +51,8 @@ const EDGE_AHEAD_M := 3.0
 const JUMP_MPS := 7.0
 const NOSE_UP := -0.4
 const NOSE_DOWN := 0.3
+# How deep it sits in water: the fat wheel carries it like a boat.
+const DRAUGHT_M := 0.35
 
 const ROUNDINGS := 3
 
@@ -71,6 +73,7 @@ var loaded := true
 var spilt_at := Vector3.ZERO
 var knock := ""
 var knocks := 0
+var wet := false
 var t := 0.0
 # What happened since the last read: [what, where].
 var happened: Array = []
@@ -95,13 +98,22 @@ var _carry := 0.0
 var _out := 0.0
 var _run_out := RUN_OUT_M
 var _clock := 0.0
+var _water: Callable
+# Where it and what it carried may come to rest, no size for anywhere, and how it gets there from where the race ended.
+var _rest_in := Rect2()
+var _shift := Vector3.ZERO
+var _drift := Vector3.ZERO
 
 
 # row: "way" the points from start to gate, "wide_m" how far to either side of it there is room, "run_out_m" how much
-# clear ground there is past the gate.
-func setup(row: Dictionary, seed_number: int, floor_at: Callable) -> void:
+# clear ground there is past the gate, "rest_in" [x, z, width, depth] the ground where all of it comes to rest.
+# water_at: how high the water stands at a point, -INF where it is dry.
+func setup(row: Dictionary, seed_number: int, floor_at: Callable, water_at := Callable()) -> void:
 	_rng.seed = hash([seed_number, "barrow"])
 	_floor = floor_at
+	_water = water_at
+	var rest: Array = row.get("rest_in", [0.0, 0.0, 0.0, 0.0])
+	_rest_in = Rect2(rest[0], rest[1], rest[2], rest[3])
 	_half = float(row.get("wide_m", 6.0))
 	_run_out = float(row.get("run_out_m", RUN_OUT_M))
 	_way.clear()
@@ -131,8 +143,22 @@ static func _rounded(points: Array) -> PackedVector2Array:
 	return line
 
 
+# What carries it here: the ground, or the water over it.
 func ground(at: Vector3) -> float:
-	return float(_floor.call(at.x, at.z))
+	var dry := float(_floor.call(at.x, at.z))
+	return maxf(dry, _surface(at, dry) - DRAUGHT_M)
+
+
+func _surface(at: Vector3, dry: float) -> float:
+	return float(_water.call(Vector3(at.x, dry + 0.1, at.z))) if _water.is_valid() else -INF
+
+
+# The nearest ground to rest on, this far inside the edge of what there is.
+func rest_near(at: Vector3, edge: Vector2) -> Vector3:
+	if not _rest_in.has_area():
+		return at
+	var inside := _rest_in.grow_individual(-edge.x, -edge.y, -edge.x, -edge.y)
+	return Vector3(clampf(at.x, inside.position.x, inside.end.x), at.y, clampf(at.z, inside.position.y, inside.end.y))
 
 
 func length() -> float:
@@ -179,6 +205,7 @@ func step(dt: float, ball: Vector3, velocity: Vector3) -> void:
 			_wait(dt, along)
 		BEATEN:
 			_beaten(dt)
+			_jump_at_an_edge()
 		LAP:
 			_lap(dt)
 		FALLEN:
@@ -189,10 +216,21 @@ func step(dt: float, ball: Vector3, velocity: Vector3) -> void:
 			_run(dt, 9.0, _aside)
 			if _s <= 0.0:
 				_turn_to(REST)
+	if state in [REST, WAITS, FALLEN]:
+		pos.y = ground(pos)
+	_float()
 	_fly(dt)
 	_look(dt, before)
 	if state in [RACE, WAITS] and _touched <= 0.0 and pos.distance_to(ball - Vector3.UP * BALL_M) < BALL_M + WIDE_M:
 		_hit()
+
+
+func _float() -> void:
+	var dry := float(_floor.call(pos.x, pos.z))
+	var was := wet
+	wet = _surface(pos, dry) - DRAUGHT_M > dry
+	if wet and not was:
+		happened.append(["splash", pos])
 
 
 func _turn_to(next: int) -> void:
@@ -267,6 +305,11 @@ func _finish(ball_first: bool, along: float) -> void:
 	_raced = true
 	_carry = maxf(along, 0.0)
 	_out = 0.0
+	_shift = Vector3.ZERO
+	_drift = Vector3.ZERO
+	if not ball_first:
+		var end := pos + _forward(_s) * minf(_carry * LAP_S, _run_out)
+		_drift = (rest_near(end, Vector2.ONE) - end) / LAP_S
 	_turn_to(BEATEN if ball_first else LAP)
 	happened.append(["beaten" if ball_first else "wins", pos])
 
@@ -276,12 +319,16 @@ func _beaten(dt: float) -> void:
 	_pace = move_toward(_pace, 0.0, 40.0 * dt)
 	_s += _pace * dt
 	_place()
+	var off := rest_near(pos, Vector2.ONE) - pos
+	_shift = _shift.move_toward(Vector3(off.x, 0.0, off.z), ASIDE_MPS * dt)
+	pos += _shift
+	pos.y = ground(pos)
 	tipped = minf(tipped + dt / TIP_S, 1.0)
 	pitch = smoothstep(0.0, 1.0, tipped) * 0.75
 	if loaded:
 		loaded = false
 		var to := pos + _forward(_s) * minf(_carry * ARC_S + SPILL_AHEAD_M, _run_out)
-		to.y = float(_floor.call(to.x, to.z))
+		to.y = ground(to)
 		spilt_at = to
 		happened.append(["tips", to])
 
@@ -297,7 +344,7 @@ func _lap(dt: float) -> void:
 	yaw += _side * -TAU / LAP_S * dt
 	var on := minf(_carry * dt, _run_out - _out)
 	_out += on
-	pos += Vector3(sin(yaw), 0.0, cos(yaw)) * _pace * dt + _forward(_s) * on
+	pos += Vector3(sin(yaw), 0.0, cos(yaw)) * _pace * dt + _forward(_s) * on + _drift * dt
 	pos.y = ground(pos) + LAP_JUMP_M * absf(sin(PI * LAP_JUMPS * turn))
 	wheel += _pace * dt * 2.0
 	# Prouder and prouder, until it is too much.
@@ -385,7 +432,8 @@ func _room(ball_aside: float) -> float:
 
 func _place() -> void:
 	var at := _point(_s) + _right(_flat_way(_s)) * _aside
-	pos = Vector3(at.x, float(_floor.call(at.x, at.y)), at.y)
+	pos = Vector3(at.x, 0.0, at.y)
+	pos.y = ground(pos)
 
 
 func _leg(s: float) -> int:

@@ -237,6 +237,11 @@ static func _places(map_id: String, key: String) -> Array[Rect2]:
 	return out
 
 
+# The wheelbarrow that races the ball, {} for none: "way" from start to gate, and what barrow_race.gd takes besides.
+static func barrow(map_id: String) -> Dictionary:
+	return _read(map_id).get("barrow", {})
+
+
 # Who sits in this park's cage once its pilot has been freed: {"kind": one above, "who": the person the lines know}.
 static func cage_guest(map_id: String) -> Dictionary:
 	return _read(map_id).get("cage_guest", {})

@@ -1,10 +1,11 @@
 extends Node3D
 
-# Everybody who never attacks and answers the ball: today the tank floats. Who they are and what they do is in
-# float_flock.gd. Here they get to know the ball, the ground and what is dangerous, and are drawn and heard.
+# Everybody who never attacks and answers the ball: the tank floats (float_flock.gd) and the wheelbarrow that races it
+# (barrow_show.gd). Here they get to know the ball, the ground and what is dangerous, and are drawn and heard.
 
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
+const BarrowShow := preload("res://src/presentation/barrow_show.gd")
 const FloatFlock := preload("res://src/presentation/float_flock.gd")
 const FreedShow := preload("res://src/presentation/freed_show.gd")
 const PlainShapes := preload("res://src/presentation/plain_shapes.gd")
@@ -20,10 +21,17 @@ const SOUNDS := {
 	"first_swim": ["res://assets/audio/ambient/puddle_toad_react.wav", -9.0, 1.2],
 	"climb": ["res://assets/audio/ambient/weir_keeper_react.wav", -19.0, 1.9],
 	"shout": ["res://assets/audio/ambient/net_weaver_react.wav", -14.0, 1.5],
+	"barrow_start": ["res://assets/audio/ambient/weir_keeper_react.wav", -7.0, 0.7],
+	"barrow_jumps": ["res://assets/audio/ambient/weir_keeper_react.wav", -12.0, 0.85],
+	"barrow_knock": ["res://assets/audio/ambient/weir_keeper_react.wav", -7.0, 0.95],
+	"barrow_splash": ["res://assets/audio/ambient/puddle_toad_react.wav", -7.0, 0.6],
 }
-const FACTS := {"join": "floats_joined", "scatter": "floats_scattered", "lost": "float_lost", "knock": "float_knocked", "first_swim": "floats_swim"}
+const FACTS := {"join": "floats_joined", "scatter": "floats_scattered", "lost": "float_lost", "knock": "float_knocked", "first_swim": "floats_swim",
+	"barrow_start": "barrow_starts", "barrow_beaten": "barrow_beaten", "barrow_wins": "barrow_wins"}
 # What somebody may talk about later.
-const MOMENTS := {"join": "floats_joined", "back": "floats_back", "left": "floats_left"}
+const MOMENTS := {"join": "floats_joined", "back": "floats_back", "left": "floats_left", "barrow_beaten": "barrow_beaten", "barrow_wins": "barrow_wins"}
+# Further off nobody can tell it from the rest of the canal.
+const BARROW_FAR_M := 150.0
 
 const ROD_M := 0.62
 const ROD_DOWN := 1.45
@@ -42,6 +50,7 @@ var _enemies := PackedVector3Array()
 var _marks: Array[Node] = []
 var _freed: FreedShow
 var _thanked := false
+var _barrow: BarrowShow
 
 
 func setup(context) -> void:
@@ -134,12 +143,21 @@ func _people(stage: int) -> void:
 		view.queue_free()
 	_views.clear()
 	_drop_freed()
+	if _barrow != null:
+		_barrow.queue_free()
+		_barrow = null
 	var map_id := String(ctx.stages.of(stage).map)
+	var water := func(at: Vector3) -> float:
+		var under: Dictionary = ctx.terrain.material_at(at)
+		return float(under["surface_y"]) if under.get("material", "") == "water" else -INF
+	var barrow := AmbientKinds.barrow(map_id)
+	if not barrow.is_empty():
+		_barrow = BarrowShow.new()
+		_barrow.name = "Barrow"
+		add_child(_barrow)
+		_barrow.setup(barrow, ctx.run.run_seed + stage, _ground(stage), water)
 	flock.setup(AmbientKinds.floats_in(map_id), ctx.run.run_seed + stage,
-		_ground(stage),
-		func(at: Vector3) -> float:
-			var under: Dictionary = ctx.terrain.material_at(at)
-			return float(under["surface_y"]) if under.get("material", "") == "water" else -INF,
+		_ground(stage), water,
 		AmbientKinds.floats_behind(map_id), AmbientKinds.floats_end(map_id), AmbientKinds.floats_ahead(map_id))
 	flock.hurdles = AmbientKinds.floats_hurdles(map_id)
 	for tin in flock.tins:
@@ -152,7 +170,9 @@ func _process(delta: float) -> void:
 	visible = ctx.flow.in_play() and not ctx.flow.boss_active
 	if not visible:
 		return
+	_sound_wait -= delta
 	_step_freed(delta)
+	_step_barrow(delta)
 	if _views.is_empty():
 		return
 	_look_wait -= delta
@@ -161,12 +181,24 @@ func _process(delta: float) -> void:
 		_look_out()
 	var state = ctx.player.state
 	flock.step(minf(delta, 0.1), ctx.player.shown_position(), state.velocity, state.grounded, _enemies, _marked, -ctx.camera.yaw_basis().z, _rival())
-	_sound_wait -= delta
 	for thing in flock.happened:
 		_tell(thing[0], thing[1], thing[2])
 	flock.happened.clear()
 	for i in _views.size():
 		_draw(_views[i], flock.tins[i])
+
+
+func _step_barrow(delta: float) -> void:
+	if _barrow == null:
+		return
+	var ball: Vector3 = ctx.player.shown_position()
+	_barrow.visible = _barrow.race.pos.distance_to(ball) < BARROW_FAR_M
+	if not _barrow.visible:
+		return
+	_barrow.step(minf(delta, 0.1), ball, ctx.player.state.velocity)
+	for thing in _barrow.happened:
+		_tell("barrow_" + thing[0], thing[1], thing[2])
+	_barrow.happened.clear()
 
 
 func _rival() -> Vector3:
@@ -191,7 +223,7 @@ func _tell(what: String, at: Vector3, force: float) -> void:
 	if FACTS.has(what):
 		ctx.events.world_fact.emit(FACTS[what], at)
 	if MOMENTS.has(what):
-		ctx.events.moment_seen.emit(MOMENTS[what], {"by": "float", "count": flock.following()})
+		ctx.events.moment_seen.emit(MOMENTS[what], {"by": "barrow"} if what.begins_with("barrow_") else {"by": "float", "count": flock.following()})
 	if not SOUNDS.has(what) or _sound_wait > 0.0:
 		return
 	for voice in _voices:
