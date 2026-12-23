@@ -564,7 +564,7 @@ func _travel(delta: float) -> void:
 func _write() -> void:
 	var root: int = _row.root
 	var sway := EnemyMotion.motion_scale
-	var shuffling: bool = (_row.table.rolls as Dictionary).is_empty() and absf(_speed) > 0.25 and _pose != "windup" and _pose != "strike"
+	var shuffling: bool = SHUFFLE_SWAY.has(kind) and absf(_speed) > 0.25 and _pose != "windup" and _pose != "strike"
 	var gait := clampf(absf(_speed) / 3.8, 0.0, 1.35) * sway if shuffling else 0.0
 	var beat := fposmod(_clock * SHUFFLE_RATE, TAU)
 	var step_side := tanh(sin(beat) * 3.5)
