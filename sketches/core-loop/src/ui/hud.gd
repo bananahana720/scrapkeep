@@ -38,6 +38,7 @@ const Radio := preload("res://src/core/radio.gd")
 const StrikeRing := preload("res://src/ui/strike_ring.gd")
 const DangerMark := preload("res://src/ui/danger_mark.gd")
 const HurtMark := preload("res://src/ui/hurt_mark.gd")
+const WayPicture := preload("res://src/ui/way_picture.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
@@ -215,6 +216,7 @@ var edge_markers
 var part_name
 var danger_mark
 var hurt_mark
+var way_picture
 var _strike_ring := StrikeRing.new()
 var launch_card
 var _title_stage := 0
@@ -631,6 +633,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	add_child(hurt_mark)
 	hurt_mark.setup(game)
 	hurt_mark.in_sight = edge_markers.in_sight
+	way_picture = WayPicture.new()
+	add_child(way_picture)
 	_play_pieces.assign([_heading, _toasts, ability_bar, _health, _cogs, reticle, edge_markers, why_callout, damage_numbers, pickup_lines])
 	add_child(_strike_ring)
 	_quiet_pieces.assign([_heading, _toasts, why_callout, damage_numbers, part_name])
@@ -1790,7 +1794,25 @@ func keep_clear_rects() -> Array[Rect2]:
 	out.append(part_name.rect())
 	out.append(danger_mark.rect())
 	out.append(hurt_mark.rect())
+	out.append(way_picture.rect())
 	out.append(open_core_rect())
+	return out
+
+
+func _step_way_picture(delta: float) -> void:
+	way_picture.size = _screen_size()
+	var warden = game.flow.warden if _engaged and is_instance_valid(game.flow.warden) else null
+	way_picture.step(delta, warden, game.camera.cam, ball_rect(), _beside_the_fight)
+	# The sign of its drum has to be there with it, or the picture says nothing about this machine.
+	edge_markers.point_out = way_picture.shown()
+
+
+func _beside_the_fight() -> Array[Rect2]:
+	var out: Array[Rect2] = card_rects()
+	out.append_array(edge_markers.drawn_rects())
+	out.append_array(_ball_readouts())
+	if boss_plate != null and boss_plate.is_visible_in_tree():
+		out.append(boss_plate.get_global_rect())
 	return out
 
 
@@ -2169,12 +2191,14 @@ func _process(delta: float) -> void:
 				piece.visible = false
 	elif not _quiet:
 		_hud_last_quiet = false
+	way_picture.visible = playing
 	if playing:
 		_health.follow(game.camera.cam, game.player.shown_position(), Tuning.RADIUS)
 		if boss_plate != null:
 			boss_spot.step(delta, boss_plate.body(), game.camera.cam, boss_plate.guard(), boss_plate.open_left(), ball_rect(), game.player.shown_position())
 		else:
 			boss_spot.step(delta, null, null, 0.0, 0.0)
+		_step_way_picture(delta)
 	if hud_mid or not playing:
 		danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
 		if playing:
@@ -2242,6 +2266,8 @@ func _process(delta: float) -> void:
 		var flourish = game.presentation.flourish if game.presentation != null else null
 		if flourish != null and flourish.playing:
 			signs.append_array(flourish.keep_clear_rects())
+		if way_picture.shown():
+			signs.append(way_picture.rect())
 		edge_markers.sign_rects = signs
 		var tbl = game.ctx.stages
 		var world: int = tbl.world_of(run.stage)
@@ -2480,7 +2506,7 @@ func _drive_prompts(playing: bool, confirming: bool, lead: bool) -> void:
 func quiet(on: bool) -> void:
 	_quiet = on
 	# Leave the socket geometry available for a transfer on the very first frame.
-	for piece in [_instruments, edge_markers, boss_spot, danger_mark, hurt_mark, pickup_lines, _corner_chip]:
+	for piece in [_instruments, edge_markers, boss_spot, danger_mark, hurt_mark, way_picture, pickup_lines, _corner_chip]:
 		if piece != null:
 			piece.modulate.a = 0.0 if on else 1.0
 	if on:
