@@ -82,6 +82,10 @@ const HIDDEN_DRAPE_MESHES := {
 # Draped concrete decks lifted slightly (<= 0.3 m) to clear Terrain3D's finer grid, with ragged sand over edges.
 const SANDED_DRAPE_LIFT_M := 0.16
 const SANDED_DRAPE_RECIPES := ["dam_spillway_tunnel"]
+# Poured slabs whose flush front edge meets flat sand: Vector4(local_z_edge, inward_sign, reach_m, 1.0).
+const FRONT_SAND_EDGES := {
+	"dam_east_abutment": Vector4(30.0, -1.0, 2.0, 1.0),
+}
 # Detail shells that keep their authored vertex colours (e.g. timber ties and concrete rail bed on a sandstone ridge).
 const KEEP_DETAIL_PAINT := ["dam_incline_spine_detail1"]
 # The general enamel slot covers everything from canyon fins to ceramic flumes.
@@ -122,6 +126,7 @@ const EXPOSED_FACES := {
 	"half_pipe_concrete": LINER,
 	"weir_apron": preload("res://assets/park/weir_apron.tres"),
 	"dam_spillway_tunnel": preload("res://assets/park/weir_apron.tres"),
+	"dam_east_abutment": preload("res://assets/park/weir_apron.tres"),
 	"dam_cliff_rooms_west": SANDSTONE,
 	"flume_intake_16": CONDUIT,
 	"flume_reach_120": CONDUIT,
@@ -768,6 +773,8 @@ static func _dress_park_row_node(row_node: Node) -> void:
 				if row_face == SANDSTONE and slot == "enamel":
 					# Leave room for the terrain's finer triangles between baked samples.
 					view.set_instance_shader_parameter(&"skin_lift", 0.065)
+				if FRONT_SAND_EDGES.has(recipe):
+					view.set_instance_shader_parameter(&"front_sand_edge", FRONT_SAND_EDGES[recipe])
 				if recipe in SANDED_DRAPE_RECIPES and String(view.name) in [recipe, recipe + "_detail1", recipe + "_detail2"]:
 					var ext := view.mesh.get_aabb().size * 0.5
 					view.set_instance_shader_parameter(&"skin_lift", SANDED_DRAPE_LIFT_M)
