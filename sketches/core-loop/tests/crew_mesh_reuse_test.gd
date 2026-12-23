@@ -24,6 +24,8 @@ var t := T.new("crew_mesh_reuse_test")
 const BESIDE_BALL := 4.0
 const WIND_UP_FRAMES := 720
 const SETTLE_FRAMES := 180
+# The start slopes: long enough to land there, too short to roll out of a crew's reach.
+const LAND_FRAMES := 45
 
 var plant := T.plant_active("--plant-fresh-mesh")
 var plant_colour := T.plant_active("--plant-shared-colour")
@@ -69,7 +71,7 @@ func _kind(kind: String) -> void:
 	var second: Node3D = await _spawn(kind)
 	var third: Node3D = await _spawn(kind)
 	var shared := _shared(kind, first)
-	t.check(kind + " wears the kit's readied meshes", not shared.is_empty(), str(shared.size()))
+	t.check(kind + " wears meshes its kind shares", not shared.is_empty(), str(shared.size()))
 	t.check(kind + " draws the same meshes on every machine",
 		_shared(kind, second) == shared and _shared(kind, third) == shared)
 	t.check(kind + " looks the same with meshes used before", _look(second) == fresh and _look(third) == fresh)
@@ -85,7 +87,7 @@ func _beaten_beside(kind: String, fresh: Array) -> void:
 	neighbour.process_mode = Node.PROCESS_MODE_DISABLED
 	# The one before may have pushed the ball away as it fell.
 	game.player.reset_to(game.ctx.terrain.spawn_point(1))
-	for frame in SETTLE_FRAMES:
+	for frame in LAND_FRAMES:
 		await physics_frame
 	var victim: Node3D = await _spawn_at(kind, game.player.shown_position() + Vector3(BESIDE_BALL, 0.0, 0.0))
 	await _wind_up(victim)
@@ -166,12 +168,13 @@ func _spawn_at(kind: String, at: Vector3) -> Node3D:
 	return unit
 
 
-# The readied copies of the kit's meshes that this machine draws, in the order of its parts.
+# The meshes this machine draws that its kind shares, in the order of its parts: readied copies of the kit's own, and
+# those of a finished model.
 func _shared(kind: String, unit: Node3D) -> Array:
 	var readied := []
 	for mesh in BakeWarm.kit_meshes(KITS[kind]):
 		readied.append(mesh.get_meta("bake_safe") if mesh.has_meta("bake_safe") else mesh)
-	return _views(unit).map(func(view): return _mesh_of(view)).filter(func(mesh): return mesh in readied)
+	return _views(unit).map(func(view): return _mesh_of(view)).filter(func(mesh): return mesh in readied or mesh.resource_path.begins_with("res://assets/models/"))
 
 
 func _views(unit: Node3D) -> Array:
