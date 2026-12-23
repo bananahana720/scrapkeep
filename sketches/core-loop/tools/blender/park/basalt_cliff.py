@@ -509,7 +509,7 @@ class Piece:
             f = self.front(x) - FOOT_IN_M
             out_m, full = self.row["foot_m"], self.row["foot_high"]
             # A stand has low stumps at both ends, a cliff piece only where it runs out into the hill.
-            high = min(full, 1.5 + 1.2 * (half - abs(x)) if "twin" in self.row else 1.25 + 0.9 * (half + x))
+            high = min(full, 1.1 + 0.5 * (half - abs(x)) if "twin" in self.row else 1.25 + 0.9 * (half + x))
             for y, z in ((-0.6, f + out_m + 0.2), (0.5, f + out_m), (high, f + 0.3 + (out_m - 0.3) * (1.0 - high / full)), (high, -4.0), (-0.6, -4.0)):
                 out.append(self.bend(Vector((x, y, z))))
         if "twin" in self.row:
@@ -523,11 +523,26 @@ class Piece:
         tree = BVHTree.FromPolygons(soup.points, [f[0] for f in soup.faces])
 
         half, high = self.row["half"] - 0.3, self.row["foot_high"]
+        # A cliff's solids run back into the hill and up to its rim. A stand's end at its middle, no higher than its columns.
+        stand = "twin" in self.row
+        back = -self.row["twin"] if stand else -4.0
         marks = []
         for k in range(bays + 1):
             x = 1.6 - half + (2 * half - 1.6) * k / bays
             top = self.rim(x) + 0.2
-            rows = [Vector((x, high - 0.4, -4.0)), Vector((x, top - 0.3, -4.0))]
+            if stand:
+                ridge = ball_stop(tree, (x, 22.0, back), Vector((0, -1, 0)))
+                top = min(top, ridge.y) if ridge else 0.0
+                if top < high + 0.6:
+                    # The low ends: a little solid that comes down with them.
+                    rows = [Vector((x, 0.0, back)), Vector((x, max(0.4, top - 0.2), back))]
+                    for y in (1.0, 1.8, 2.6, 3.4):
+                        p = ball_stop(tree, (x, y, 9.0), Vector((0, 0, -1)))
+                        if p and y < top - 0.4:
+                            rows.append(Vector((x, y, p.z - 0.15)))
+                    marks.append(rows)
+                    continue
+            rows = [Vector((x, high - 0.4, back)), Vector((x, top - 0.3, back))]
             levels = [high - 0.4] + [y for y in (5.4, 7.0, 9.0, 11.0, 13.0) if y < top - 1.2]
             for y in levels:
                 got = [p.z for p in (ball_stop(tree, (x + dx, max(y, 5.4), 9.0), Vector((0, 0, -1))) for dx in (-0.8, 0.0, 0.8)) if p]
@@ -538,7 +553,7 @@ class Piece:
                 if p and p.y > high:
                     rows.append(p)
             marks.append(rows)
-        return [marks[k] + marks[k + 1] for k in range(bays)]
+        return [a + b for a, b in zip(marks, marks[1:])]
 
 
 def turned(p, low):
