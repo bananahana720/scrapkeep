@@ -2,11 +2,13 @@ extends SceneTree
 # A machine's paint changes its switches while the machine is built, dressed, hit and at rest again, and
 # the renderer stops the game to write a shader for every set of switches nothing else wears. Whatever
 # paint a machine of any world wears at those moments has to be one that is kept, and a second machine
-# of the same kind may bring no new one. The hook's mark is held to the same.
+# of the same kind may bring no new one. The hook's mark, a steam puff and a falling slab's burst are held
+# to the same.
 
 const Game := preload("res://src/game.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const PaintKeep := preload("res://src/core/paint_keep.gd")
+const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
 const GrappleMark := preload("res://src/presentation/grapple_mark.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -23,6 +25,9 @@ func _run() -> void:
 	PaintKeep.reset_for_tests()
 	_changes()
 	_mark()
+	var burst: Shader = await _slab_burst("first")
+	t.check("a slab bursts on landing", burst != null)
+	t.check("the next slab bursts with the same shader", await _slab_burst("second") == burst)
 	game = Game.new()
 	game.test_mode = true
 	game.table = "slice"
@@ -37,6 +42,7 @@ func _run() -> void:
 		await physics_frame
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
+	_puffs()
 	var kinds := {}
 	for world: int in BakeWarm.WORLD_KITS:
 		for kit: Script in BakeWarm.WORLD_KITS[world]:
@@ -84,6 +90,32 @@ func _mark() -> void:
 	t.eq("the hook's mark wears only kept paint", loose.keys(), [])
 	mark.free()
 	camera.free()
+
+
+func _slab_burst(id: String) -> Shader:
+	var slab := RubbleFall.new()
+	slab.configure(id, Vector3.ZERO, 4.0, 1.0, null, null, Callable())
+	root.add_child(slab)
+	var shader: Shader = null
+	for frame in 600:
+		await physics_frame
+		if not is_instance_valid(slab):
+			break
+		var burst := slab.get_node_or_null("RubbleImpactBurst") as MeshInstance3D
+		if burst != null:
+			shader = burst.material_override.shader
+	return shader
+
+
+func _puffs() -> void:
+	var works: Array = game.world.contraptions.values().filter(func(one) -> bool: return one != null)
+	t.check("a park with steam stands", not works.is_empty())
+	for one in works:
+		var before: Array = one.find_children("*", "MeshInstance3D", false, false)
+		one.steam(one.global_position)
+		for view: MeshInstance3D in one.find_children("*", "MeshInstance3D", false, false):
+			if view not in before:
+				t.check("a steam puff wears only kept paint", PaintKeep.holds(view.material_override))
 
 
 func _machine(kind: String) -> void:
