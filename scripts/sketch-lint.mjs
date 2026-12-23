@@ -17,6 +17,7 @@ import {
 export { lintL25File, stripGdLineComment };
 import { CONTEXT_FILE, contextNames, contextReads } from "./sketch-lint-context.mjs";
 import { NO_ROW, trackedAssets, unlisted } from "./asset-rows.mjs";
+import { solidShapeFindings } from "./solid-shapes.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 import { lintNames, sketchSources } from "./source-names.mjs";
 import { lintShaderText } from "./shader-text.mjs";
@@ -2771,6 +2772,8 @@ export function lintSketch(sketch) {
     const read = (rel) => readFileSync(path.join(directory, rel), "utf8");
     for (const file of unlisted(trackedAssets(root), read("assets/registry.json")))
       findings.push(finding("L54", file, 1, `this picture or model ${NO_ROW}`));
+    for (const { file, line, message } of solidShapeFindings(directory))
+      findings.push(finding("L56", `${relative}/${file}`, line, message, { unconditional: true }));
     const godotFiles = sketchSources(directory);
     for (const { rule, rel, line, message, unconditional } of [
       ...lintNames(godotFiles, read),
