@@ -35,10 +35,11 @@ def _apply_xf(pt, cx, cy, cz, scale, hand, yaw):
 
 
 def add_sculpted_glove(b, cx=0.0, cy=0.0, cz=0.0, scale=1.0, hand=1.0, yaw=0.0, seed=1,
-                       segs=22, segs_f=10, sub_f=2, post_pose=False):
+                       segs=22, segs_f=10, sub_f=2, post_pose=False, from_afar=False):
     """Add one continuous collapsed worn leather work glove (hand=+1 left, hand=-1 right).
 
     Fingers point along -Z, open flared cuff faces +Z, real small left hand length ~0.23 m at scale=1.0.
+    from_afar=True leaves out the cord round the cuff and what lies between the slices that give the outline.
     If post_pose=True, widens palm/cuff slightly for pulling over a stave top and bends the index finger.
     """
     si_back = b._slot("glove_back")
@@ -82,7 +83,8 @@ def add_sculpted_glove(b, cx=0.0, cy=0.0, cz=0.0, scale=1.0, hand=1.0, yaw=0.0, 
             (-0.018, 0.048, 0.014, 0.013, 0.0012, 0.18, -0.001),  # knuckle ridge
             (-0.030, 0.044, 0.009, 0.009, 0.0005, 0.10, -0.001),  # web base into fingers
         ]
-    segs = 22
+    if from_afar:
+        slices = [slices[k] for k in (0, 3, 5, 6, 7)]
     rings = []
     body_all = []
     for sz, rx, ry, my, ga, _, xs in slices:
@@ -135,6 +137,8 @@ def add_sculpted_glove(b, cx=0.0, cy=0.0, cz=0.0, scale=1.0, hand=1.0, yaw=0.0, 
         (+0.092, 0.046, 0.017, 0.020, 0.001),
         (+0.058, 0.036, 0.011, 0.014, 0.000),
     ]
+    if from_afar:
+        inner_depth_slices = inner_depth_slices[::2]
     in_rings = []
     for sz, rx, ry, my, xs in inner_depth_slices:
         ring = []
@@ -186,7 +190,8 @@ def add_sculpted_glove(b, cx=0.0, cy=0.0, cz=0.0, scale=1.0, hand=1.0, yaw=0.0, 
         y_off = sa * cuff_ry * (0.55 if sa < 0 else 0.96)
         p = _apply_xf((ca * 0.055, max(0.002, cuff_my + y_off), +0.116), cx, cy, cz, scale, hand, yaw)
         cuff_pts.append((p.x, p.y, p.z))
-    b.swept_tube("glove_seam", cuff_pts, radius=0.0022 * scale, segs=6, closed=True)
+    if not from_afar:
+        b.swept_tube("glove_seam", cuff_pts, radius=0.0022 * scale, segs=6, closed=True)
 
     # --- 4. Four organically curved, flattened, tapered fingers (NO straight pegs!) ---
     def add_finger(ctrl_pts, radii_xy, uv_v0=0.68):

@@ -176,7 +176,8 @@ def build():
     pb.to_object(parent=root)
 
     print(f"BUDGET time_clock near={sc.tri_count(root)} (<= 4000)")
-    sc.export_glb(root, os.path.join(sc.OUT_DIR, "time_clock.glb"))
+    # The game finds its oak_wood and oak_dark by name and paints them (camp_yard.gd).
+    sc.export_glb(root, os.path.join(sc.OUT_DIR, "time_clock.glb"), on_sheet=False)
 
 
 if __name__ == "__main__":

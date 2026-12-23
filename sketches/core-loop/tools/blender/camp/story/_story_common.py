@@ -10,6 +10,7 @@ Conventions:
 """
 import math
 import os
+import sys
 
 import bmesh
 import bpy
@@ -19,6 +20,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SKETCH = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 OUT_DIR = os.path.join(SKETCH, "assets", "models", "camp", "story")
 TEX_DIR = os.path.join(SKETCH, "assets", "textures", "camp", "story")
+sys.path.insert(0, os.path.join(SKETCH, "tools"))
+
+import story_sheet  # noqa: E402
 
 WOOD_SLOTS = ("oak_wood", "oak_dark", "wood_board")
 DEFAULT_TEX = {
@@ -40,6 +44,7 @@ MAT_DEF = {
     "butcher_paper":  ((0.68, 0.56, 0.40), 0.90, 0.00),
     "note_paper":     ((0.80, 0.75, 0.62), 0.92, 0.00),
     "twine_string":   ((0.50, 0.38, 0.22), 0.94, 0.00),
+    "grip_wood":      ((0.22, 0.14, 0.09), 0.68, 0.00),
     "bread_crust":    ((0.54, 0.34, 0.17), 0.88, 0.00),
     "bread_crumb":    ((0.82, 0.71, 0.50), 0.92, 0.00),
     "flower_gold":    ((0.92, 0.72, 0.12), 0.72, 0.00),
@@ -153,7 +158,8 @@ class Builder:
             (0.0, 0.0, 0.0, 1.0),
         )), ln
 
-    def box(self, slot, size_g, center_g, rot_g=(0.0, 0.0, 0.0), ch=0.0, wear=(0.12, 0.0, 0.14)):
+    def box(self, slot, size_g, center_g, rot_g=(0.0, 0.0, 0.0), ch=0.0, wear=(0.12, 0.0, 0.14), without=(), tint=None):
+        """`without` leaves out sides nobody sees, `tint` gives sides another slot. Sides: "+x", "-x" to "-z", as the box lies unturned."""
         before = set(self.bm.faces)
         mtx_unit = self._mtx(center_g, rot_g, (1.0, 1.0, 1.0))
         mtx_full = self._mtx(center_g, rot_g, size_g)
@@ -166,6 +172,16 @@ class Builder:
         self._paint(faces, slot, wear)
         if slot in WOOD_SLOTS:
             self._uv_wood_box(faces, mtx_unit, size_g)
+        if without or tint:
+            self.bm.normal_update()
+            back = mtx_unit.inverted().to_3x3()
+            sides = {side: [f for f in faces if (back @ f.normal)["xyz".index(side[1])] * (1.0 if side[0] == "+" else -1.0) > 0.99]
+                     for side in (*without, *(tint or {}))}
+            for side, other in (tint or {}).items():
+                self._paint(sides[side], other, wear)
+            gone = [f for side in without for f in sides[side]]
+            faces = [f for f in faces if f not in gone]
+            bmesh.ops.delete(self.bm, geom=gone, context="FACES")
         return faces
 
     def _uv_wood_box(self, faces, mtx_unit, size_g):
@@ -201,14 +217,14 @@ class Builder:
                     lp[self.uv].uv = (lp_loc[long_ax] * uv_scale + uo,
                                       lp_loc[v_ax] * (uv_scale * 1.15) + vo)
 
-    def cyl(self, slot, a_g, b_g, r1, r2=None, segs=16, smooth=True, wear=(0.10, 0.0, 0.12)):
+    def cyl(self, slot, a_g, b_g, r1, r2=None, segs=16, smooth=True, wear=(0.10, 0.0, 0.12), caps=True):
         if r2 is None:
             r2 = r1
         m, ln = self._basis(a_g, b_g)
         if m is None:
             return []
         before = set(self.bm.faces)
-        bmesh.ops.create_cone(self.bm, cap_ends=True, cap_tris=False, segments=segs, radius1=r1, radius2=r2, depth=ln, matrix=m)
+        bmesh.ops.create_cone(self.bm, cap_ends=caps, cap_tris=False, segments=segs, radius1=r1, radius2=r2, depth=ln, matrix=m)
         faces = [f for f in self.bm.faces if f not in before]
         self._paint(faces, slot, wear)
         axis_b = (m.to_3x3() @ Vector((0, 0, 1))).normalized()
@@ -320,8 +336,8 @@ class Builder:
         self._paint(faces, slot, wear)
         return faces
 
-    def sheet(self, slot, rows_g, thick, wear=(0.06, 0.0, 0.05)):
-        """A thin sheet through rows of points, its back `thick` behind them along -Z."""
+    def sheet(self, slot, rows_g, thick, wear=(0.06, 0.0, 0.05), back=True):
+        """A thin sheet through rows of points, its back `thick` behind them along -Z. Without `back` only its edge is as thick."""
         fronts, backs = ([[self.bm.verts.new(g(*(Vector(p) - self.origin - Vector((0.0, 0.0, off))))) for p in row] for row in rows_g]
                          for off in (0.0, thick))
         nj, ni = len(rows_g) - 1, len(rows_g[0]) - 1
@@ -329,12 +345,15 @@ class Builder:
         for j in range(nj):
             for i in range(ni):
                 faces.append(self.bm.faces.new((fronts[j][i], fronts[j][i + 1], fronts[j + 1][i + 1], fronts[j + 1][i])))
-                faces.append(self.bm.faces.new((backs[j + 1][i], backs[j + 1][i + 1], backs[j][i + 1], backs[j][i])))
+                if back:
+                    faces.append(self.bm.faces.new((backs[j + 1][i], backs[j + 1][i + 1], backs[j][i + 1], backs[j][i])))
         for f in faces:
             f.smooth = True
         rim = [(0, i) for i in range(ni)] + [(j, ni) for j in range(nj)] + [(nj, i) for i in range(ni, 0, -1)] + [(j, 0) for j in range(nj, 0, -1)]
         for a, c in zip(rim, rim[1:] + rim[:1]):
             faces.append(self.bm.faces.new((backs[a[0]][a[1]], backs[c[0]][c[1]], fronts[c[0]][c[1]], fronts[a[0]][a[1]])))
+        if not back:
+            bmesh.ops.delete(self.bm, geom=[v for row in backs for v in row if not v.link_faces], context="VERTS")
         self._paint(faces, slot, wear)
         return faces
 
@@ -631,7 +650,8 @@ def tri_count(root):
     return total
 
 
-def export_glb(root, path):
+def export_glb(root, path, moving=(), on_sheet=True):
+    """`moving` names the nodes the game turns or shifts by themselves; all others become one."""
     bpy.ops.object.select_all(action="DESELECT")
     for o in bpy.context.scene.objects:
         p = o
@@ -655,7 +675,8 @@ def export_glb(root, path):
         export_lights=False,
         export_cameras=False,
     )
-    print(f"EXPORT {os.path.basename(path)} ({os.path.getsize(path)} B, {tri_count(root)} tris)")
+    if on_sheet:
+        story_sheet.fold(path, moving)
 
 
 def export_with_lods(name, root, lod1_ratio=0.45, lod2_ratio=0.22):

@@ -101,12 +101,12 @@ def build_sailcloth(out_dir=None):
             y = -3.95 + k * (7.90 / 12.0)
             if math.hypot(sx - hx, y - hy) < hr + 0.08:
                 if len(pts_seg) >= 2:
-                    b.swept_tube("twine_string", pts_seg, radius=0.018, segs=5)
+                    b.swept_tube("twine_string", pts_seg, radius=0.018, segs=3)
                 pts_seg = []
             else:
                 pts_seg.append((sx, y, billow(sx, y) + 0.025))
         if len(pts_seg) >= 2:
-            b.swept_tube("twine_string", pts_seg, radius=0.018, segs=5)
+            b.swept_tube("twine_string", pts_seg, radius=0.018, segs=3)
 
     # Stitched bolt-rope outer hem around the 12 x 8 m perimeter
     rope_pts = []
@@ -122,7 +122,7 @@ def build_sailcloth(out_dir=None):
     for t in range(1, 6):
         y = -4.0 + t * (8.0 / 6.0)
         rope_pts.append((-6.0, y, billow(-6.0, y)))
-    b.swept_tube("twine_string", rope_pts, radius=0.055, segs=8, closed=True)
+    b.swept_tube("twine_string", rope_pts, radius=0.055, segs=6, closed=True)
 
     # Neatly turned double-canvas hem collar around the 1.20 m round hole
     segs = 36
@@ -131,13 +131,13 @@ def build_sailcloth(out_dir=None):
                 billow(hx + math.cos(k * math.tau / segs) * (hr + 0.018),
                        hy + math.sin(k * math.tau / segs) * (hr + 0.018)))
                for k in range(segs)]
-    b.swept_tube("twine_string", hem_pts, radius=0.052, segs=8, closed=True)
+    b.swept_tube("twine_string", hem_pts, radius=0.052, segs=6, closed=True)
 
     # Four corner brass cringle rings
     for sx in (-5.65, 5.65):
         for sy in (-3.65, 3.65):
             bz = billow(sx, sy)
-            b.cyl("brass_aged", (sx, sy, bz - 0.06), (sx, sy, bz + 0.06), 0.16, 0.16, segs=14)
+            b.cyl("brass_aged", (sx, sy, bz - 0.06), (sx, sy, bz + 0.06), 0.16, 0.16, segs=10)
 
     b.to_object(parent=root, image_map={"canvas_cloth": TEX_CANVAS}, uv_scale=0.55)
     print(f"BUDGET hole_sailcloth near={sc.tri_count(root)}")
@@ -146,82 +146,53 @@ def build_sailcloth(out_dir=None):
     return root
 
 
-def _add_clipped_card(b, cb, slot, x0, x1, y0, y1, z, thick, hx, hy, hr):
-    """Add a card clipped cleanly outside the circle (hx, hy, hr) so light pours clean through!"""
-    # Sample a compact 2D polygon by keeping rectangle corners outside the circle and arc pts where edges cross!
-    def inside(x, y):
-        return (x - hx) ** 2 + (y - hy) ** 2 < (hr - 1e-4) ** 2
-
+def _add_clipped_card(b, slot, x0, x1, y0, y1, z, thick, hx, hy, hr):
+    """One card without its hidden back, cut where the hole (hx, hy, hr) bites it."""
+    face = "card_face" if slot == "card_stock" else slot
+    zf, zb = z + thick * 0.5, z - thick * 0.5
     corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-    n_in = sum(1 for cx, cy in corners if inside(cx, cy))
-    if n_in == 4:
-        return  # completely removed by hole!
-    if n_in == 0:
-        # Check if circle center falls inside card edges; if not, full untouched card
-        cx_c, cy_c = (x0 + x1) * 0.5, (y0 + y1) * 0.5
-        if (abs(hx - cx_c) > (x1 - x0) * 0.5 + hr) or (abs(hy - cy_c) > (y1 - y0) * 0.5 + hr):
-            b.box(slot, (x1 - x0, y1 - y0, thick), (cx_c, cy_c, z))
-            if slot == "card_stock":
-                cb.uv_quad("card_face", (x1 - x0) - 0.004, (y1 - y0) - 0.004, (cx_c, cy_c, z + thick * 0.5 + 0.0008))
-            return
-
-    # Clipped card: subdivide into 6x6 mini-grid of quads, keeping cells outside hr and snapping boundary verts onto circle!
-    nx, ny = 6, 6
-    dx, dy = (x1 - x0) / nx, (y1 - y0) / ny
-    ht = thick * 0.5
-    verts = {}
-    kept = []
-    for i in range(nx):
-        for j in range(ny):
-            mx = x0 + (i + 0.5) * dx
-            my = y0 + (j + 0.5) * dy
-            if math.hypot(mx - hx, my - hy) >= hr * 0.99:
-                kept.append((i, j))
-    if not kept:
+    inside = [math.hypot(cx - hx, cy - hy) < hr for cx, cy in corners]
+    if all(inside):
         return
-    kept_set = set(kept)
+    if any(inside):
+        assert sum(inside) == 2, "the hole bites two corners of a card or none"
+        # From the last corner it left standing, along its arc, to the first.
+        first = next(k for k in range(4) if not inside[k] and inside[k - 1])
+        c0, c1 = corners[first], corners[(first + 1) % 4]
 
-    def get_v(i, j):
-        if (i, j) in verts:
-            return verts[(i, j)]
-        px, py = x0 + i * dx, y0 + j * dy
-        if math.hypot(px - hx, py - hy) < hr * 1.01:
-            vx, vy = px - hx, py - hy
-            vl = max(1e-6, math.hypot(vx, vy))
-            px, py = hx + vx / vl * hr, hy + vy / vl * hr
-        vf = b.bm.verts.new(sc.g(px, py, z + ht))
-        vb = b.bm.verts.new(sc.g(px, py, z - ht))
-        verts[(i, j)] = (vf, vb)
-        return (vf, vb)
+        def crossing(corner, other):
+            if abs(corner[0] - other[0]) < 1e-9:
+                dy = math.sqrt(hr * hr - (corner[0] - hx) ** 2)
+                return corner[0], hy + math.copysign(dy, corner[1] - hy)
+            dx = math.sqrt(hr * hr - (corner[1] - hy) ** 2)
+            return hx + math.copysign(dx, corner[0] - hx), corner[1]
 
-    f_main = []
-    edges = {}
-    for i, j in kept:
-        vf00, vb00 = get_v(i, j)
-        vf10, vb10 = get_v(i + 1, j)
-        vf11, vb11 = get_v(i + 1, j + 1)
-        vf01, vb01 = get_v(i, j + 1)
-        f_main.append(b.bm.faces.new((vf00, vf10, vf11, vf01)))
-        f_main.append(b.bm.faces.new((vb01, vb11, vb10, vb00)))
-        for ea, eb in (((i, j), (i + 1, j)), ((i + 1, j), (i + 1, j + 1)),
-                       ((i + 1, j + 1), (i, j + 1)), ((i, j + 1), (i, j))):
-            key = (min(ea, eb), max(ea, eb))
-            edges[key] = edges.get(key, []) + [(ea, eb)]
-    for key, uses in edges.items():
-        if len(uses) != 1:
-            continue
-        ea, eb = uses[0]
-        fa, ba = verts[ea]
-        fb, bb = verts[eb]
-        f_main.append(b.bm.faces.new((fb, fa, ba, bb)))
-    b._paint(f_main, slot, (0.10, 0.0, 0.12))
+        p1, p0 = crossing(c1, corners[(first + 2) % 4]), crossing(c0, corners[first - 1])
+        a1, a0 = (math.atan2(p[1] - hy, p[0] - hx) for p in (p1, p0))
+        turn = (a0 - a1 + math.pi) % math.tau - math.pi
+        outline = [c0, c1] + [(hx + math.cos(a1 + turn * k / 7) * hr, hy + math.sin(a1 + turn * k / 7) * hr) for k in range(8)]
+        edges = range(len(outline))
+    else:
+        outline = corners
+        # Rolling past, only the standing edges show.
+        edges = (1, 3)
+    front = [b.bm.verts.new(sc.g(x, y, zf)) for x, y in outline]
+    f = b.bm.faces.new(front)
+    b._paint([f], face, (0.10, 0.0, 0.12))
+    for lp, (x, y) in zip(f.loops, outline):
+        lp[b.uv].uv = ((x - x0) / (x1 - x0), (y - y0) / (y1 - y0))
+    sides = []
+    for k in edges:
+        (ax, ay), (bx, by) = outline[k], outline[(k + 1) % len(outline)]
+        far = [b.bm.verts.new(sc.g(bx, by, zb)), b.bm.verts.new(sc.g(ax, ay, zb))]
+        sides.append(b.bm.faces.new((front[(k + 1) % len(outline)], front[k], far[1], far[0])))
+    b._paint(sides, slot, (0.10, 0.0, 0.12))
 
 
 def build_card_wall(out_dir=None):
     sc.reset()
     root = sc.make_root("hole_card_wall")
     b = sc.Builder("hole_card_wall_body", (0.0, 0.0, 0.0))
-    cb = sc.Builder("hole_card_faces", (0.0, 0.0, 0.0))
 
     W, H = 4.0, 2.5
     cols, rows = 20, 10
@@ -230,7 +201,7 @@ def build_card_wall(out_dir=None):
     hy = -1.13 + (5 + 0.5) * rh
     hr = 0.175  # EXACT 0.35 m wide round through-hole visible from a rolling ball!
     b.plate_with_round_hole("oak_dark", W, H, 0.06, hole_r=hr, hole_xy=(hx, hy),
-                            segs=36, rim_slot="brass_aged", rings=2, uv_scale=0.55)
+                            segs=36, rim_slot="brass_aged", flat_wave_normals=True, uv_scale=0.55)
     # Heavy outer timber frame (non-overlapping corners — zero Z-fighting!)
     for sy in (-H * 0.5, H * 0.5):
         b.box("oak_wood", (W + 0.14, 0.10, 0.16), (0.0, sy, 0.03), ch=0.01)
@@ -244,11 +215,10 @@ def build_card_wall(out_dir=None):
             px = -1.88 + (c + 0.5) * cw
             w_c, h_c = cw * 0.80, rh * 0.76
             slot = "card_stock" if (sc.hn(31 + r, c) > 0.12) else "butcher_paper"
-            _add_clipped_card(b, cb, slot, px - w_c * 0.5, px + w_c * 0.5,
+            _add_clipped_card(b, slot, px - w_c * 0.5, px + w_c * 0.5,
                               py - h_c * 0.5, py + h_c * 0.5, 0.042, 0.009, hx, hy, hr)
 
-    b.to_object(parent=root, image_map={"oak_wood": TEX_OAK, "oak_dark": TEX_OAK}, uv_scale=0.55)
-    cb.to_object(parent=root, image_map={"card_face": TEX_CARD})
+    b.to_object(parent=root, image_map={"oak_wood": TEX_OAK, "oak_dark": TEX_OAK, "card_face": TEX_CARD}, uv_scale=0.55)
     print(f"BUDGET hole_card_wall near={sc.tri_count(root)}")
     if out_dir:
         sc.export_glb(root, os.path.join(out_dir, "hole_card_wall.glb"))

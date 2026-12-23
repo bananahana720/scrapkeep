@@ -36,6 +36,15 @@ sc.MAT_DEF.setdefault("torch_cut",     ((0.78, 0.74, 0.66), 0.28, 0.92))
 # ---------------------------------------------------------------------------
 # #2: mine_lift_dismantled.glb (8 x 5 m)
 # ---------------------------------------------------------------------------
+def _add_i_beam(b, cx, cy, cz, length):
+    """A rail along X, open at its ends, where the cut caps sit."""
+    outline = [(0.065, 0.070), (0.065, 0.042), (0.016, 0.042), (0.016, -0.042), (0.065, -0.042), (0.065, -0.070)]
+    outline += [(-z, y) for z, y in reversed(outline)]
+    near, far = ([b.bm.verts.new(sc.g(cx + sx * length * 0.5, cy + y, cz + z)) for z, y in outline] for sx in (-1.0, 1.0))
+    faces = [b.bm.faces.new((near[k], far[k], far[k - 1], near[k - 1])) for k in range(len(outline))]
+    b._paint(faces, "cast_iron")
+
+
 def build_mine_lift_dismantled():
     sc.reset()
     root = sc.make_root("mine_lift_dismantled")
@@ -52,22 +61,21 @@ def build_mine_lift_dismantled():
     for cx, cz, lx, cnt, sp in sleeper_rows:
         for k in range(cnt):
             sz = cz + (k - (cnt - 1) * 0.5) * sp
-            b.box("oak_dark", (lx, 0.14, 0.20), (cx, 0.07, sz), ch=0.015)
+            b.box("oak_dark", (lx, 0.14, 0.20), (cx, 0.07, sz), without=("-y",))
 
     # 1. Cut mine cage frame (left rear, resting on sleepers y = 0.14..1.98)
     c_x, c_z, c_y0 = -2.35, -0.75, 0.14
     cw, cd, ch = 2.05, 1.95, 1.72
     # Plank floor deck
     for pi in range(-3, 4):
-        b.box("oak_wood", (cw - 0.10, 0.08, 0.24), (c_x, c_y0 + 0.04, c_z + pi * 0.26), ch=0.008)
+        b.box("oak_wood", (cw - 0.10, 0.08, 0.24), (c_x, c_y0 + 0.04, c_z + pi * 0.26), without=("-y",))
     # 4 corner steel angle posts — cleanly torch-cut at top with bright steel cut caps!
     for sx in (-1.0, 1.0):
         for sz in (-1.0, 1.0):
             px, pz = c_x + sx * (cw * 0.5 - 0.06), c_z + sz * (cd * 0.5 - 0.06)
             post_h = ch if sx < 0 else ch * 0.72  # cut shorter on right side so torch-cut reads instantly!
-            b.box("cast_iron", (0.11, post_h, 0.11), (px, c_y0 + post_h * 0.5, pz), ch=0.008)
-            b.box("torch_cut", (0.105, 0.025, 0.105), (px, c_y0 + post_h + 0.012, pz))
-            b.box("tin_rust", (0.116, 0.07, 0.116), (px, c_y0 + post_h - 0.04, pz))
+            b.box("cast_iron", (0.11, post_h, 0.11), (px, c_y0 + post_h * 0.5, pz), without=("+y", "-y"))
+            b.box("tin_rust", (0.116, 0.10, 0.116), (px, c_y0 + post_h - 0.026, pz), without=("-y",), tint={"+y": "torch_cut"})
     # Horizontal perimeter beams (base + mid rail)
     for ry in (c_y0 + 0.06, c_y0 + 0.92):
         for sz in (-1.0, 1.0):
@@ -77,9 +85,9 @@ def build_mine_lift_dismantled():
     # Leaning side steel grating bars (one cut crosshead bar lying across front sleepers)
     for bi in range(-2, 3):
         bx = c_x + bi * 0.34
-        b.cyl("cast_iron", (bx, c_y0 + 0.08, c_z - cd * 0.46), (bx, c_y0 + 0.92, c_z - cd * 0.46), 0.018, 0.018, segs=6)
+        b.cyl("cast_iron", (bx, c_y0 + 0.08, c_z - cd * 0.46), (bx, c_y0 + 0.92, c_z - cd * 0.46), 0.018, 0.018, segs=6, caps=False)
     # 1. Cut mine cage frame — leaning crosshead bar resting solidly flat on front sleepers (y=0.14)
-    b.box("cast_iron", (2.15, 0.14, 0.12), (c_x + 0.15, c_y0 + 0.07, c_z + 1.25), rot_g=(0.0, 0.12, 0.0), ch=0.008)
+    b.box("cast_iron", (2.15, 0.14, 0.12), (c_x + 0.15, c_y0 + 0.07, c_z + 1.25), rot_g=(0.0, 0.12, 0.0))
     b.box("torch_cut", (0.025, 0.135, 0.115), (c_x + 1.23, c_y0 + 0.07, c_z + 1.12), rot_g=(0.0, 0.12, 0.0))
 
     # 2. Stacked guide rails (front center-left, 3 bottom + 2 top I-beams, bright torch-cut ends!)
@@ -88,14 +96,9 @@ def build_mine_lift_dismantled():
         for k in range(count):
             rz = rz0 + (k - (count - 1) * 0.5) * 0.28
             rlen = 4.10 if layer == 0 else 3.65
-            # I-beam web + top/bottom flanges
-            b.box("cast_iron", (rlen, 0.09, 0.032), (rx, ly, rz))
-            b.box("cast_iron", (rlen, 0.028, 0.13), (rx, ly + 0.056, rz))
-            b.box("cast_iron", (rlen, 0.028, 0.13), (rx, ly - 0.056, rz))
-            for sx in (-1.0, 1.0):
-                ex = rx + sx * (rlen * 0.5)
-                b.box("torch_cut", (0.022, 0.14, 0.135), (ex, ly, rz))
-                b.box("tin_rust", (0.08, 0.145, 0.138), (ex - sx * 0.05, ly, rz))
+            _add_i_beam(b, rx, ly, rz, rlen)
+            for sx, cut, hidden in ((-1.0, "-x", "+x"), (1.0, "+x", "-x")):
+                b.box("tin_rust", (0.10, 0.145, 0.138), (rx + sx * (rlen * 0.5 - 0.039), ly, rz), without=(hidden,), tint={cut: "torch_cut"})
 
     # 3. Sheave head-wheel cleanly torch-cut into TWO matching semicircular halves seated FLUSH on sleepers!
     wx, wz = 2.25, -0.95
@@ -105,34 +108,33 @@ def build_mine_lift_dismantled():
         (0.18, +0.26, math.pi + 0.18),
     )):
         cx_w, cy_w, cz_w = wx + ox, 0.225, wz + oz
-        segs = 14
+        segs = 12
         rim_pts = []
-        for s in range(segs + 1):
-            a = a_start + (s / segs) * math.pi
+        # A short piece at each end shows the bright cut.
+        for t in (0.0, 0.008, *(s / segs for s in range(1, segs)), 0.992, 1.0):
+            a = a_start + t * math.pi
             px = cx_w + math.cos(a) * wr
             pz = cz_w + math.sin(a) * wr * 0.96
             rim_pts.append((px, cy_w, pz))
-        b.swept_tube("cast_iron", rim_pts, radius=0.085, segs=8)
-        # Bright torch-cut rim ends
-        for end_pt in (rim_pts[0], rim_pts[-1]):
-            b.cyl("torch_cut", (end_pt[0], end_pt[1] - 0.02, end_pt[2]), (end_pt[0], end_pt[1] + 0.02, end_pt[2]), 0.082, 0.082, segs=8)
+        rim = b.swept_tube("cast_iron", rim_pts, radius=0.085, segs=6)
+        b._paint(rim[:6] + rim[-8:], "torch_cut")
         # Spokes radiating from cut half-hub
         for si in range(4):
             a = a_start + (si + 0.5) * (math.pi / 4.0)
             b.cyl("cast_iron", (cx_w, cy_w, cz_w),
                   (cx_w + math.cos(a) * wr * 0.94, cy_w, cz_w + math.sin(a) * wr * 0.90),
-                  0.042, 0.036, segs=6)
+                  0.042, 0.036, segs=5, caps=False)
         b.cyl("cast_iron", (cx_w, 0.14, cz_w), (cx_w, cy_w + 0.10, cz_w), 0.20, 0.20, segs=12)
         b.box("torch_cut", (0.42, 0.19, 0.024), (cx_w, cy_w, cz_w), rot_g=(0.0, a_start, 0.0))
 
     # 4. Coiled hoist rope seated FLUSH on timber sleepers (y = 0.14 + 0.048 = 0.188!)
     ropx, ropz = 2.55, 1.35
-    for turn, (rr, ry) in enumerate(((0.46, 0.188), (0.58, 0.188), (0.70, 0.188), (0.52, 0.276), (0.64, 0.276))):
-        pts = [(ropx + math.cos(k * math.tau / 20.0) * rr, ry, ropz + math.sin(k * math.tau / 20.0) * rr) for k in range(20)]
-        b.swept_tube("tin_bare" if turn % 2 == 0 else "cast_iron", pts, radius=0.048, segs=6, closed=True)
+    for turn, (rr, ry, n) in enumerate(((0.46, 0.188, 12), (0.58, 0.188, 14), (0.70, 0.188, 20), (0.52, 0.276, 14), (0.64, 0.276, 18))):
+        pts = [(ropx + math.cos(k * math.tau / n) * rr, ry, ropz + math.sin(k * math.tau / n) * rr) for k in range(n)]
+        b.swept_tube("tin_bare" if turn % 2 == 0 else "cast_iron", pts, radius=0.048, segs=5, closed=True)
     # Clean torch-cut rope end resting solidly on sleeper
-    b.swept_tube("tin_bare", [(ropx - 0.62, 0.22, ropz + 0.18), (ropx - 0.88, 0.188, ropz + 0.42)], radius=0.048, segs=6)
-    b.cyl("torch_cut", (ropx - 0.88, 0.188, ropz + 0.42), (ropx - 0.90, 0.188, ropz + 0.44), 0.048, 0.048, segs=8)
+    end = b.swept_tube("tin_bare", [(ropx - 0.62, 0.22, ropz + 0.18), (ropx - 0.90, 0.188, ropz + 0.44)], radius=0.048, segs=6)
+    b._paint(end[-1:], "torch_cut")
 
     b.to_object(parent=root, image_map={"oak_wood": TEX_OAK, "oak_dark": TEX_OAK}, uv_scale=0.55)
     print(f"BUDGET mine_lift_dismantled near={sc.tri_count(root)}")
@@ -208,8 +210,8 @@ def build_glove_bench():
         if is_missing:
             _add_dust_outline(b, sx, SEAT_Y + 0.001, 0.0, scale)
         else:
-            gm.add_sculpted_glove(b, sx - 0.088 * scale, SEAT_Y + 0.002, 0.0, scale=0.82 * scale, hand=1.0, yaw=0.05, seed=idx * 2 + 1, segs=12, segs_f=6, sub_f=1)
-            gm.add_sculpted_glove(b, sx + 0.088 * scale, SEAT_Y + 0.002, 0.0, scale=0.82 * scale, hand=-1.0, yaw=-0.04, seed=idx * 2 + 2, segs=12, segs_f=6, sub_f=1)
+            gm.add_sculpted_glove(b, sx - 0.088 * scale, SEAT_Y + 0.002, 0.0, scale=0.82 * scale, hand=1.0, yaw=0.05, seed=idx * 2 + 1, segs=10, segs_f=5, sub_f=1, from_afar=True)
+            gm.add_sculpted_glove(b, sx + 0.088 * scale, SEAT_Y + 0.002, 0.0, scale=0.82 * scale, hand=-1.0, yaw=-0.04, seed=idx * 2 + 2, segs=10, segs_f=5, sub_f=1, from_afar=True)
 
     b.to_object(parent=root, image_map={"oak_wood": TEX_OAK, "oak_dark": TEX_OAK,
                                         "glove_back": gm.TEX_GLOVE, "glove_palm": gm.TEX_PALM}, uv_scale=1.6)

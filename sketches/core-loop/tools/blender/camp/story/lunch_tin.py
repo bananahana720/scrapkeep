@@ -116,7 +116,7 @@ def _add_lid(b, open_deg=0.0):
         xform(0.048, BASE_H + LID_H + 0.002, 0.0),
     ]
     b.swept_tube("tin_bare", h_pts, radius=0.0028, segs=6)
-    b.cyl("oak_dark", xform(-0.028, BASE_H + LID_H + 0.030, 0.0), xform(0.028, BASE_H + LID_H + 0.030, 0.0), 0.0072, 0.0072, segs=10, smooth=True)
+    b.cyl("grip_wood", xform(-0.028, BASE_H + LID_H + 0.030, 0.0), xform(0.028, BASE_H + LID_H + 0.030, 0.0), 0.0072, 0.0072, segs=10, smooth=True)
 
 
 def _rounded(pts, cut):
@@ -163,8 +163,8 @@ def _add_paper_and_string(b):
             z += 0.012 * max(0.0, (u - 0.62) / 0.38) ** 2 * max(0.0, 1.0 - v / 0.42) ** 2
             rows[-1].append(turned((u - 0.5) * pw, y0 + (y1 - y0) * v, z))
     # Two pieces that share the crease, so that the light breaks along it.
-    b.sheet("note_paper", rows[:ny // 2 + 1], 0.0004)
-    b.sheet("note_paper", rows[ny // 2:], 0.0004)
+    b.sheet("note_paper", rows[:ny // 2 + 1], 0.0004, back=False)
+    b.sheet("note_paper", rows[ny // 2:], 0.0004, back=False)
     b.sheet("note_paper", [[turned(x + 0.0035, y, front + 0.0008) for x in (-pw * 0.5, pw * 0.5)] for y in (y0 + 0.003, y1 + 0.003)], 0.0004)
     # Round the length of the tin: up the end, over the rim, along the lid.
     over = _lid_y(CROSS_Z, r)
