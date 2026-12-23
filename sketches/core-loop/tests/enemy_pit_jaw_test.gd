@@ -6,11 +6,22 @@ const T := preload("res://tests/support/t.gd")
 const Motion := preload("res://src/presentation/enemy_motion.gd")
 const PitJaw := preload("res://src/combat/pit_jaw.gd")
 const Grip := preload("res://src/movement/grip.gd")
+const Yard := preload("res://src/dev/yard.gd")
+const YardTable := preload("res://src/dev/yard_table.gd")
+
+# Flat, empty ground, wherever the parks begin.
+const MIDDLE := Vector2(0.0, -40.0)
 
 # The pit jaw digs its way under a ball on the floor. It hurts a standing ball once and throws it
 # up and on, leaves it alone for four seconds after that, shuts on nothing behind a rolling one and is stuck, comes out of the floor on a hook
-# and dies to a slam on its open jaw. The ball it bites has to lie still: on a slope it rolls out of the mark
-# before the snap and the jaw rightly bites nothing.
+# and dies to a slam on its open jaw. It plays on the yard's flat ground: on a
+# slope a resting ball rolls out of the mark before the snap.
+
+
+class YardGame extends Game:
+	func _chosen_table():
+		return YardTable
+
 
 var game
 var t := T.new("enemy_pit_jaw_test")
@@ -29,24 +40,21 @@ func _frames(count: int) -> void:
 
 
 func _boot() -> void:
-	game = Game.new()
+	game = YardGame.new()
 	game.test_mode = true
-	game.table = "slice"
 	root.add_child(game)
-	while game.flow == null:
+	while game.flow == null or game.camera == null or game.presentation == null:
 		await physics_frame
-	game.ctx.calm = true
-	game.ctx.rng.seed = 11
+	var yard = Yard.hook(game, "one_jaw", 11)
+	while yard.pack.is_empty():
+		await physics_frame
+	yard.set_physics_process(false)
 	game.player.source = Intent.Scripted.new()
-	game.flow.press_start()
-	game.flow.choose_class(0)
 	game.run.set_max_hp(99999.0)
 	game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
-	await _frames(3)
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
-	var spawn: Vector3 = game.ctx.terrain.spawn_point(1)
-	ball = game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05)
+	ball = game.ctx.terrain.drop_point(MIDDLE.x, MIDDLE.y, 1.05)
 	game.player.reset_to(ball)
 	await _frames(30)
 	ball = game.player.ball_position()
