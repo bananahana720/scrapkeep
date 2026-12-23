@@ -1977,8 +1977,9 @@ def sink_beds():
 # Without such a row the wall is whole. Course in src/world/water_tube.gd is the same sum.
 SINK_TUBE_EASE = 24.0
 SINK_TUBE_MESH = (40, 1.5)  # SIDES and STEP_M of its picture
-SINK_TUBE_FREE = 0.15  # rock and body stay this far off the bore
-SINK_TUBE_TIGHT = 0.02  # and the dark face behind the rock, which closes the last slit
+SINK_TUBE_FREE = 0.15  # the body stays this far off the bore
+SINK_TUBE_ROCK = 0.42  # the drawn rock: its broken ends run straight from front to back while the tube bends
+SINK_TUBE_TIGHT = 0.05  # and the dark face behind the rock, which closes the last slit
 SINK_NICHE_END = -56.0  # from here on the solid ground stands behind the east wall
 SINK_BODY = 0.15  # the walls' solid body stands this far before the plane, in the middle of the foot's rock
 
@@ -2161,8 +2162,7 @@ def sink_open(name, depths, u0, u1, y0, y1):
     keys = [k / 10.0 for k in range(math.floor(min(depths) * 10.0), math.ceil(max(depths) * 10.0) + 1, 2)]
     for at in keys + [SINK_DEEP]:
         if (name, at) not in SINK_OPENINGS:
-            # The broken ends run straight from front to back while the tube bends: they keep further off at the back.
-            SINK_OPENINGS[name, at] = sink_section(name, at, 48, SINK_TUBE_FREE + (0.12 if at == SINK_DEEP else 0.0))
+            SINK_OPENINGS[name, at] = sink_section(name, at, 48, SINK_TUBE_ROCK)
     # A tube that only turns inside the rock opens its front but not its back.
     for front in SINK_OPENINGS[name, keys[-1]]:
         middle = [sum(c) / len(front) for c in zip(*front)]
@@ -2222,7 +2222,8 @@ def sink_split(s, place, edges, y, d, limits, rings, deep, colour, facing, seed)
         middle = (l0 + r0) / 2
         sink_face(s, [place(*q) for q in c], colour, facing(middle), [(0.0, h0), (0.0, h1), (h1, 0.0), (h0, 0.0)])
         b0, b1 = (l0, back[0]) if side < 0 else (back[0], r0)
-        sink_face(s, [place(b0, c[0][1], SINK_DEEP), place(b1, c[1][1], SINK_DEEP), place(*c[1]), place(*c[0])], colour, (0.0, -1.0, 0.0))
+        if max(c[0][1], c[1][1]) > SINK_FLOOR + 0.3:  # the underside of a block on the floor is never seen
+            sink_face(s, [place(b0, c[0][1], SINK_DEEP), place(b1, c[1][1], SINK_DEEP), place(*c[1]), place(*c[0])], colour, (0.0, -1.0, 0.0))
         e0, e1 = (c[1], c[2]) if side < 0 else (c[0], c[3])
         along = vscale(vsub(place(middle + 0.5, low, 0.0), place(middle - 0.5, low, 0.0)), -side)
         sink_face(s, [place(*e0), place(back[0], e0[1], SINK_DEEP), place(back[1], e1[1], SINK_DEEP), place(*e1)], colour, along)
@@ -2242,8 +2243,10 @@ SINK_WHOLE = (10.0, 10.0)  # a face with no edge to tear
 def sink_face(s, points, colour, up, edge=None):
     """One face of the wall's rock. edge holds, for each point, its distance in metres to the two edges the
     paint tears ragged; it goes into the mesh's UVs."""
-    start = len(s.v)
+    start, first = len(s.v), len(s.t)
     s.poly(points, colour, up=up)
+    # A corner cut down to nothing leaves triangles without area: they cost budget and show nothing.
+    s.t[first:] = [t for t in s.t[first:] if math.hypot(*sky.cross(vsub(s.v[t[1]], s.v[t[0]]), vsub(s.v[t[2]], s.v[t[0]]))) > 1e-4]
     for k in range(start, len(s.v)):
         j = next(j for j, p in enumerate(points) if tuple(p) == s.v[k])
         s.uv[k] = SINK_WHOLE if edge is None else edge[j]
@@ -2301,14 +2304,10 @@ def sink_rock(s):
                     if opening:
                         for side in (-1, 1):
                             j0, j1 = sink_joint(opening[0], min(ya, yb), max(ta, tb), side)
-                            c0, c1 = j0, j1
-                            for _ in range(3):
-                                f0, f1 = (min(max((c - ua) / (ub - ua), 0.0), 1.0) for c in (c0, c1))
-                                y0, y1 = ya + (yb - ya) * f0, ta + (tb - ta) * f1
-                                c0, c1 = (j0 + (j1 - j0) * (y - min(ya, yb)) / (max(ta, tb) - min(ya, yb)) for y in (y0, y1))
-                            c0, c1 = min(max(c0, ua), ub), min(max(c1, ua), ub)
-                            strip = [(ua, ya), (c0, y0), (c1, y1), (ua, ta)] if side < 0 else [(c0, y0), (ub, yb), (ub, tb), (c1, y1)]
-                            if max(abs(strip[1][0] - strip[0][0]), abs(strip[2][0] - strip[3][0])) > 0.3:
+                            slope = (j1 - j0) / (max(ta, tb) - min(ya, yb))
+                            strip = clip([(ua, ya), (ub, yb), (ub, tb), (ua, ta)], (-side, side * slope),
+                                         -side * (j0 - slope * min(ya, yb)))
+                            if len(strip) > 2 and max(a for a, _ in strip) - min(a for a, _ in strip) > 0.3:
                                 sink_face(s, [place(a, y, depth) for a, y in strip], colour, facing((ua + ub) / 2))
                         continue
                     sink_face(s, [place(ua, level(ua, False) - 1.1, depth), place(ub, level(ub, False) - 1.1, depth),
