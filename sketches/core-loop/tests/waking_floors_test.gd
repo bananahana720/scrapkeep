@@ -281,7 +281,7 @@ func _marks(hz: int) -> void:
 			var cue := g.tick(dt, at, Vector3.RIGHT * speed)
 			if cue == "rattle":
 				# From the middle of the mark a cruising ball still gets out.
-				_t.check("a mark can be left at 14 m/s", Floors.BITE_REACH / 14.0 < Floors.WARN * 0.5)
+				_t.check("a mark can be left at 14 m/s", Floors.BITE_REACH / 14.0 < Floors.BITE_WARN * 0.5)
 			if cue == "bite":
 				least = at.distance_to(g.hump)
 				break
@@ -346,7 +346,7 @@ func _far_drum(hz: int) -> void:
 		if tick > 2 * hz:
 			least = minf(least, f.hump.distance_to(ball) - Floors.DRUM_SIZE)
 		if cue == "rattle":
-			var aim := (ball + travel * Floors.WARN).limit_length(28.0)
+			var aim := (ball + travel * Floors.TEETH_WARN).limit_length(28.0)
 			var off := absf((aim - f.lane_from).cross(f.lane_dir).y)
 			crossed = crossed and off < 0.1 and (aim - f.lane_from).dot(f.lane_dir) < f.lane_length
 			crossed = crossed and (f.lane_from + f.lane_dir * f.lane_length).length() < 31.0
@@ -545,7 +545,7 @@ func _dials() -> void:
 	quick.pace = 0.8
 	_t.check("a quicker shift bites sooner", _bitten(quick)[1] < plain[1] - 0.8)
 	var short := Floors.new()
-	short.warn = 0.9
+	short.warns.bite -= 0.1
 	_t.near("a shorter warning", _bitten(short)[0], plain[0] - 0.1, 0.03)
 	var twice := Floors.new()
 	twice.chain = 1

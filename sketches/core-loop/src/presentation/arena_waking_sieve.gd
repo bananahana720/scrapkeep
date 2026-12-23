@@ -293,7 +293,7 @@ func _working(f: Floors, k: int) -> void:
 		var jump := sin(t * (28.0 if warn else 6.0) + i)
 		_bolts[i].position.y = 2.0 + absf(jump) * (1.85 if warn else 0.55)
 		_bolts[i].rotation.x = jump * 0.55
-		_teeth[i].position.y = 1.2 + (1.0 - f.bite_left if warn else 0.05 * jump)
+		_teeth[i].position.y = 1.2 + (maxf(0.0, 1.0 - f.bite_left) if warn else 0.05 * jump)
 		_teeth[i].rotation.x = -0.38 if warn else 0.25
 		var lift := fposmod(t * 1.6 + i * 0.37, 1.0)
 		_dust[i].position.y = 1.7 + 15.5 * lift * (1 - lift)

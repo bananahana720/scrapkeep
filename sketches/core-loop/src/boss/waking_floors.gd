@@ -17,7 +17,15 @@ const ARC := TAU / LEAVES
 # work a leaf. Opening the floor asks for more, or for a slam.
 const RAM_SPEED := 12.0
 const OPEN_SPEED := 14.0
-const WARN := 1.0
+# How long each mark stands. A player who sees it, needs 0.45 s and then only steers is out of it in
+# time, from rest and from any roll, with a tenth of a second to spare. The slowest is a ball that
+# just rolls: one at rest starts with a burst. waking_way_out_test measures it.
+const SPARE := 0.1
+const BITE_WARN := 1.28
+const TEETH_WARN := 1.1
+const SLAB_WARN := 1.28
+const CLIMB_WARN := 1.15
+const WARNS := {"bite": BITE_WARN, "teeth": TEETH_WARN, "slab": SLAB_WARN, "climb": CLIMB_WARN}
 const BROOM_RATE := 14.0 / RING
 const BROOM_IN := 5.0
 const BROOM_OUT := 27.0
@@ -47,7 +55,8 @@ const LANE_FROM := 30.0
 const LANE_PAST := 9.0
 const LANE_HALF := 3.0
 # One slab for each third of the climb, over the side the ball rides on.
-const CLIMB_SLABS := [0.14, 0.42, 0.68]
+# The last one still lands on the planks for a ball at 30 m/s.
+const CLIMB_SLABS := [0.14, 0.38, 0.6]
 const CLIMB_REACH := 3.4
 # Two big blows never land closer together than this.
 const BLOW_GAP := 0.8
@@ -158,7 +167,9 @@ var slab_due := false
 var climb_slabs := 0
 # The difficulty's hand on this fight. The boss sets them on entry and on each floor.
 var pace := 1.0
-var warn := WARN
+var warns := WARNS.duplicate()
+# How long the mark that was made last stands.
+var warn := BITE_WARN
 var chain := 0
 var patch_time := PATCH_SECONDS
 var patch_holds := false
@@ -511,17 +522,21 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 	# A cue of this tick is still on its way out. Strike on the next one.
 	if cue != "":
 		return cue
-	var ahead := ball + travel.limit_length(LEAD_SPEED) * warn
+	var strike_time: float = warns["teeth" if k == 2 else "bite"]
+	var going := travel.limit_length(LEAD_SPEED)
+	var ahead := ball + going * strike_time
 	if k == 1:
 		_stalk(dt, ahead.limit_length(26.0))
-	if age + warn < landed + LANDING_GAP:
+	if age + minf(strike_time, warns.slab) < landed + LANDING_GAP:
 		return cue
-	if slab_due and age + warn + BLOW_GAP < next_attack:
+	if slab_due and age + warns.slab + BLOW_GAP < next_attack:
 		slab_due = false
-		debris = ahead.limit_length(28.0)
+		warn = warns.slab
+		debris = (ball + going * warn).limit_length(28.0)
 		debris_left = warn
 		return "loose"
 	if age + 0.00001 >= next_attack:
+		warn = strike_time
 		if _chained < chain:
 			_chained += 1
 			next_attack = age + warn + BLOW_GAP + 0.4
@@ -546,8 +561,9 @@ func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
 			landed = age
 			return "fall"
 		return ""
-	if not riding or climb_slabs >= CLIMB_SLABS.size() or ride_angle < CLIMB_SLABS[climb_slabs] * RAMP_ARC or age + warn < landed + LANDING_GAP:
+	if not riding or climb_slabs >= CLIMB_SLABS.size() or ride_angle < CLIMB_SLABS[climb_slabs] * RAMP_ARC or age + warns.climb < landed + LANDING_GAP:
 		return ""
+	warn = warns.climb
 	climb_slabs += 1
 	var speed := Vector2(travel.x, travel.z).length()
 	var there := minf(ride_angle + minf(speed, LEAD_SPEED) * warn / radius_at(ride_angle), RAMP_ARC - 0.5)

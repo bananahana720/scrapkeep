@@ -589,7 +589,10 @@ func _hurt(kind: String, push: Vector3) -> void:
 # how many blows in a row, how fast the crew repairs and how well a patch holds.
 func _set_difficulty() -> void:
 	floors.pace = ChallengeDials.period(BOSS_ID, 1.0, phase)
-	floors.warn = ChallengeDials.tell(BOSS_ID, WakingFloors.WARN, FAIR_WARN)
+	# No shift takes more from a mark than the tenth of a second it has to spare.
+	for kind: String in WakingFloors.WARNS:
+		var full: float = WakingFloors.WARNS[kind]
+		floors.warns[kind] = ChallengeDials.tell(BOSS_ID, full, full - WakingFloors.SPARE)
 	floors.chain = ChallengeDials.combo(BOSS_ID)
 	floors.patch_time = ChallengeDials.punish(BOSS_ID, WakingFloors.PATCH_SECONDS)
 	floors.patch_holds = not _weak_dial_on()
@@ -754,7 +757,7 @@ func dropping_floor() -> int:
 
 
 func floor_warning_fraction() -> float:
-	return maxf(floors.bite_left, floors.debris_left)
+	return minf(1.0, maxf(floors.bite_left, floors.debris_left))
 
 
 func seconds_since_floor_drop() -> float:

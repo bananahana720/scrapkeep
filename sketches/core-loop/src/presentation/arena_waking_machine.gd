@@ -407,7 +407,7 @@ func work(f: Floors, floor_y: float, gaze := Vector3.FORWARD) -> void:
 		_glow.visible = k < 3 and k > 0
 		_glow.position = f.hump + Vector3.UP * 3.4
 		_glow.light_energy = Guard.spike(3.0, 4.0 + 3.2 * f.bite_rise)
-	var press := maxf(f.bite_rise, f.bite_left)
+	var press := maxf(f.bite_rise, minf(1.0, f.bite_left))
 	var look := f.ball_at
 	_hand.visible = k == 0
 	_ram.visible = k == 0

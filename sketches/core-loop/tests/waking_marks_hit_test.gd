@@ -251,12 +251,13 @@ func _far_apart() -> void:
 	var least := INF
 	var falls := 0
 	var tick := 1.0 / Engine.physics_ticks_per_second
-	for warn in [0.9, 1.0]:
+	for less in [0.0, Floors.SPARE]:
 		for deck in [1, 2, 4]:
 			var g := Floors.new()
 			if deck > 1:
 				g.descend(deck - 1)
-			g.warn = warn
+			for kind in g.warns:
+				g.warns[kind] -= less
 			g.chain = 2
 			var last := -INF
 			for i in 40 * Engine.physics_ticks_per_second:

@@ -306,7 +306,7 @@ func _waking_dials() -> void:
 		_t.near("the Waking's pace x%.0f" % mult, f.pace, 1.0 / mult)
 		_t.eq("the Waking's follow-ups x%.0f" % mult, f.chain, int(mult) - 1)
 		_t.near("the crew's time x%.0f" % mult, f.patch_time, Waking.WakingFloors.PATCH_SECONDS / mult)
-		_t.near("the Waking's warning x%.0f never drops under what a person needs" % mult, f.warn, 1.0 if mult == 1.0 else Waking.FAIR_WARN)
+		_t.near("the Waking's warning x%.0f never drops under what a person needs" % mult, f.warns.bite, Waking.WakingFloors.BITE_WARN - (0.0 if mult == 1.0 else Waking.WakingFloors.SPARE))
 		_hits.clear()
 		var parked: Vector3 = mod.arena_center() + Vector3.BACK * 18.0
 		parked.y = mod.ground_height_at(parked) + 1.0

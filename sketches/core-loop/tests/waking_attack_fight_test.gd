@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const T := preload("res://tests/support/t.gd")
+const Floors := preload("res://src/boss/waking_floors.gd")
 
 # A big hit is a fifth of the 160 health a player usually has by this fight.
 const BIG_HIT := 32.0
@@ -58,7 +59,7 @@ func _run() -> void:
 		if not t.check("a parked ball takes a %s" % kind, not struck.is_empty(), str(hits)):
 			continue
 		var told := tells.filter(func(tell): return tell[0] == kind and tell[2] < struck[0][2])
-		t.near("one second marks", struck[0][2] - told[-1][2], 1.0, 0.02)
+		t.near("the mark of a %s stands for its full time" % kind, struck[0][2] - told[-1][2], Floors.TEETH_WARN if kind == "waking_bite" else Floors.SLAB_WARN, 0.02)
 		t.near("one fifth of the usual full health", struck[0][1], BIG_HIT, 0.01)
 	var close := INF
 	for i in range(1, hits.size()):
