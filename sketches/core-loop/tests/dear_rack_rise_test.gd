@@ -1,4 +1,4 @@
-# smoke: fixed-fps=60 timeout=340s (the parks with a dear piece; roll-on seconds are counted in physics ticks)
+# smoke: fixed-fps=60 timeout=1200s (the parks with a dear piece, about 350 s each; --park=N runs one; roll-on seconds are counted in physics ticks)
 extends SceneTree
 
 # The dear piece hangs with the free gates while the ball still flies on from the win. In each park with one, the
@@ -38,6 +38,7 @@ var _build
 var _source := Intent.Scripted.new()
 var _rows: Array[String] = []
 var _open_state := ""
+var _stages: Array = STAGES
 
 
 func _initialize() -> void:
@@ -46,6 +47,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--park="):
+			_stages = [int(arg.substr(7))]
 	_game = Game.new()
 	_game.test_mode = true
 	_game.table = Game.LAUNCH_TABLE
@@ -58,7 +62,7 @@ func _run() -> void:
 	_build = _game.ctx.build
 	await _frames(3)
 	_open_state = _game.flow.state_name()
-	for stage in STAGES:
+	for stage in _stages:
 		await _park(stage)
 	for row in _rows:
 		print(row)
