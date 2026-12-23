@@ -604,6 +604,8 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var horde_on: bool = root != null and is_instance_valid(root) and bool(root.get_meta("horde_active", false))
 	if horde_on and (kind == "arc" or kind == "pin" or kind == "fusion" or kind == "item_proc"):
 		return
+	if ctx.spawner.pending_strike_result(enemy).get("futile", false):
+		return
 	var id := enemy.get_instance_id()
 	if _clock - float(_last_hit.get(id, -INF)) < HIT_GAP:
 		return
