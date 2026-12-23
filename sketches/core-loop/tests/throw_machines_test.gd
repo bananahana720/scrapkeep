@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: fixed-fps=120 timeout=360s (every wait is counted in physics ticks; the shares run at 60, 90 and 120 Hz)
 # The real PlayerBall against the Pit's throwing machines on a flat floor, played by the stand-ins of throw_player.gd.
 # (a) from the foot of the road over 15 entry angles: everybody gets two hits, and the whole line goes to the one who plays:
 #     forward < look, forward < steer < timed, with the bounds in GOAL, and no machine turns the fourth throw;
@@ -147,8 +148,7 @@ func _run() -> void:
 			await _table(90, "game", who, [GOAL_MPS], wide)
 	for id in _least:
 		_t.check("%s never costs speed" % id, _least[id] > 0.0, "least gain %.2f m/s" % _least[id])
-	print("%s: %d checks, %d failures" % ["PASS" if _t.failures == 0 else "FAIL", _t.checks, _t.failures])
-	quit(1 if _t.failures > 0 else 0)
+	quit(_t.verdict())
 
 
 func _asked(part: String) -> bool:

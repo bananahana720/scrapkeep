@@ -594,6 +594,9 @@ func _model(model: String, at: Vector3, facing: Basis, parent: Node) -> Node3D:
 		# as flat black slabs beside the face in daylight, so it takes the mine's rock instead.
 		if model.begins_with("pit_shored_brow"):
 			EnemyCampBodies.dress_rock(node, "world_rock" if model == "pit_shored_brow" else "world_rock_loose")
+		# A piece of cave roof is the stone of that roof. The models' own basalt is a blue grey, which nothing else there has.
+		elif model.begins_with("sink_roof"):
+			EnemyCampBodies.dress_rock(node, "plain_rock")
 	parent.add_child(node)
 	node.transform = Transform3D(facing, at)
 	NearLens.stand(node)

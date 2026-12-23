@@ -74,8 +74,7 @@ func _run() -> void:
 	_lens(row)
 	_solids(row)
 	_moves(row)
-	print("%s: %d checks, %d failures" % ["PASS" if _t.failures == 0 else "FAIL", _t.checks, _t.failures])
-	quit(1 if _t.failures > 0 else 0)
+	quit(_t.verdict())
 
 
 func _line(row: Dictionary) -> ThrowLine:
