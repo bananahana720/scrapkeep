@@ -214,9 +214,9 @@ func _a_fight_with_a_place_to_go() -> void:
 	m.game = run
 	m.engaged = true
 	_t.eq("(premise) the Warden stands where it was put", warden.global_position, Vector3(9.0, 30.0, 9.0))
-	_t.eq("a plain Warden is marked where it is", m.targets().map(func(target): return target["at"]), [warden.global_position])
+	_t.eq("a plain Warden is no place to go, its head at the edge points at it", m.targets(), [])
 	warden.to = Vector3(39.0, 0.0, 447.0)
-	_t.eq("a fight with a place to go is marked there", m.targets().map(func(target): return target["at"]), [warden.to])
+	_t.eq("a fight with a place to go is marked over it", m.targets().map(func(target): return target["at"]), [warden.to + Vector3.UP * EdgeMarkers.WHERE_LIFT_M])
 	warden.to = Vector3.INF
 	_t.eq("and nowhere while it has none", m.targets(), [])
 	warden.free()
