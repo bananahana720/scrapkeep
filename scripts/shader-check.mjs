@@ -21,11 +21,7 @@ const SKETCH = path.join(REPO_ROOT, "sketches/core-loop");
 
 export function waterShaders(rels, read) {
   return rels
-    .filter(
-      (rel) =>
-        rel.endsWith(".gdshader") &&
-        /#include\s+"[^"]*water[^"]*"/.test(read(rel)),
-    )
+    .filter((rel) => rel.endsWith(".gdshader") && /#include\s+"[^"]*water[^"]*"/.test(read(rel)))
     .map((rel) => `res://${rel}`);
 }
 
@@ -45,9 +41,7 @@ export function judge(log, paths, stoppedAt) {
     }
     const { errors, first } = renderErrors(parts[at - 1]);
     if (errors)
-      refused.push(
-        `${shader}: ${parts[at - 1].match(/^ERROR: \d+:\d+: .*$/m)?.[0] ?? first}`,
-      );
+      refused.push(`${shader}: ${parts[at - 1].match(/^ERROR: \d+:\d+: .*$/m)?.[0] ?? first}`);
   }
   return [...refused, ...unreached];
 }
@@ -63,9 +57,7 @@ async function main(argv) {
   }
   const paths = positionals.length
     ? positionals
-    : waterShaders(sketchSources(SKETCH), (rel) =>
-        readFileSync(path.join(SKETCH, rel), "utf8"),
-      );
+    : waterShaders(sketchSources(SKETCH), (rel) => readFileSync(path.join(SKETCH, rel), "utf8"));
   const missing = paths.filter(
     (file) => !existsSync(path.join(SKETCH, file.replace("res://", ""))),
   );
@@ -85,11 +77,7 @@ async function main(argv) {
   const [code] = await once(child, "exit");
   clearTimeout(stop);
   const file = path.join(out, "play.log");
-  const lines = judge(
-    readFileSync(file, "utf8"),
-    paths,
-    stopped ? limit : null,
-  );
+  const lines = judge(readFileSync(file, "utf8"), paths, stopped ? limit : null);
   const bad = lines.length;
   for (const line of lines) console.log(line);
   console.log(

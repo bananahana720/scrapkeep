@@ -26,10 +26,7 @@ test("a shader the engine never drew on its own is still reported so", () => {
 test("a refused shader keeps the card's line, also when the limit stops a later one", () => {
   const log = `ERROR: 7:12: 'x' : undeclared identifier\n   at: compile (servers/rendering/shader_rd.cpp:1)\n${drawn(PATHS[0])}`;
   const lines = judge(log, PATHS.slice(0, 2), 132);
-  assert.equal(
-    lines[0],
-    "res://a.gdshader: ERROR: 7:12: 'x' : undeclared identifier",
-  );
+  assert.equal(lines[0], "res://a.gdshader: ERROR: 7:12: 'x' : undeclared identifier");
   assert.match(lines[1], /b\.gdshader: not reached, stopped by the time limit/);
 });
 
