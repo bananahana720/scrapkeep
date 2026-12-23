@@ -9,6 +9,8 @@ func _initialize() -> void:
 	for hz in [60, 90, 120]:
 		_cycle(hz)
 		_stuck(hz)
+		_asked(hz)
+		_keeps_its_word(hz)
 		for speed in [16.01, 24.0, 35.0]:
 			for lane in [-1, 0, 1]:
 				_rise(hz, lane, speed)
@@ -21,6 +23,79 @@ func _initialize() -> void:
 	t.check("just under the water's speed cannot lift", not Count.skims(Count.SKIM - 0.01))
 	t.check("just over it skims", Count.skims(Count.SKIM + 0.01))
 	quit(t.verdict())
+
+
+# Going for the drum brings the water to the player once, and pays nothing to do again and again.
+func _asked(hz: int) -> void:
+	var dt := 1.0 / hz
+	for phase in [1, 2]:
+		for across in [-30.0, 0.0, 30.0]:
+			var c := Count.new()
+			if phase == 2:
+				c.lose_chunk()
+			for i in hz:
+				c.advance(dt, 0.0)
+			var label := "%d Hz, piece %d, from %.0f m: " % [hz, phase, across]
+			t.check(label + "the drum is asked once", c.ask(across) and not c.ask(across))
+			# Lamps that already count for this gate go on, at every other gate they start from the first.
+			var left := 2 if phase == 1 and across == 0.0 else 3
+			var lit := {}
+			var wait := 0.0
+			while not c.live() and wait < 5.0:
+				c.advance(dt, across)
+				lit[c.lamps()] = true
+				wait += dt
+			t.check(label + "every lamp counts, and the water stands within two seconds", wait < 2.05 and lit.size() == left + 1 and lit.has(left), str([wait, lit]))
+			t.eq(label + "at the gate nearest to the player", c.lane, signi(int(across)))
+			var open := 0.0
+			var again := false
+			while c.live():
+				again = again or c.ask(across)
+				c.advance(dt, across)
+				open += dt
+			t.check(label + "for twelve seconds", absf(open - Count.ASKED_OPEN) < 0.05 and not again, str(open))
+			var quiet := 0.0
+			while not c.ask(across) and quiet < 40.0:
+				c.advance(dt, across)
+				quiet += dt
+			t.check(label + "and not again while it rests", quiet >= Count.ASKED_PAUSE - 0.05, str(quiet))
+	var steady := Count.new()
+	var plain := Count.new()
+	for i in 2 * hz:
+		steady.advance(dt, 0.0)
+		plain.advance(dt, 0.0)
+	steady.ask(0.0)
+	t.check("%d Hz: lamps that already count for that gate do not start over" % hz, steady.time == plain.time and steady.turns == plain.turns)
+	var last := Count.new()
+	last.lose_chunk()
+	last.lose_chunk()
+	last.advance(dt, 0.0)
+	t.check("%d Hz: at the last piece all gates open together" % hz, last.ask(30.0) and last.jammed and last.lane == 0)
+
+
+# The lamps are a promise: once one has gone out the water comes, whoever lands no blow and wherever they wait.
+func _keeps_its_word(hz: int) -> void:
+	var dt := 1.0 / hz
+	for phase in [1, 2, 3]:
+		for across in [-30.0, 0.0, 30.0]:
+			for asks in [false, true]:
+				var c := Count.new()
+				for i in phase - 1:
+					c.lose_chunk()
+				if asks:
+					c.ask(across)
+				var broken := []
+				var help := 0.0
+				for i in 90 * hz:
+					var lamps := c.lamps()
+					c.advance(dt, across)
+					if lamps in [1, 2] and c.lamps() > lamps:
+						broken.append(snappedf(i * dt, 0.01))
+					if help == 0.0 and c.live() and c.lane == (0 if phase == 3 else signi(int(across))) and c.duration >= Count.HELP_OPEN and i * dt > Count.HELP:
+						help = i * dt
+				var label := "%d Hz, piece %d, from %.0f m, %s: " % [hz, phase, across, "asked" if asks else "not asked"]
+				t.eq(label + "no lamp that went out is lit again before the water", broken, [])
+				t.check(label + "and the long opening still comes to a ball without luck", help > 0.0 and help < Count.HELP + 12.0, str(help))
 
 
 func _cycle(hz: int) -> void:

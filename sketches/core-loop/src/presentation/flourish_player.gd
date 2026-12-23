@@ -30,6 +30,7 @@ const FACT_KINDS := ["card", "caption", "stamp", "inset"]
 const WRITTEN := ["card", "caption"]
 const HOLDS_VOICES := ["card", "caption", "stamp"]
 const SLOT := "flourish"
+const NO_TICKET := ".no_ticket"
 # A win's beats move on at any key, driving keys included.
 const WIN_BEATS := ["rout", "sign_on"]
 const INK := Color("17141a")
@@ -71,6 +72,8 @@ var _anchors := {}
 var _queue: Array = []
 var _seen_key := ""
 var _wait := 0.0
+# This playing draws no ticket: see `no_ticket_first_time` in flourish_rows.gd.
+var _ticketless := false
 var _layer: CanvasLayer
 var _overlay: Control
 var _lines: Control
@@ -192,7 +195,12 @@ func _start(row_id: String, seed_value: int, anchors: Dictionary, form: String) 
 	var profile = _profile() if form == "" else null
 	var key: String = Rows.SEEN_PREFIX + row_id
 	short = form == "short" or (profile != null and profile.is_seen(key))
-	_seen_key = key if profile != null and not short else ""
+	_ticketless = profile != null and not short and Rows.row(row_id).get("no_ticket_first_time", false) \
+		and not profile.is_seen(key + NO_TICKET)
+	# A ticket nobody was shown is not seen: it comes in full the next time.
+	_seen_key = key if profile != null and not short and not _ticketless else ""
+	if _ticketless:
+		_mark_seen(key + NO_TICKET)
 	for entry in _live.duplicate():
 		_drop(entry)
 	_clear_lines()
@@ -379,7 +387,7 @@ func _advance(delta: float) -> void:
 				continue
 			if not _started[i] and clock >= float(piece.at):
 				_started[i] = true
-				var node := _build(piece)
+				var node := _build(piece) if not (_ticketless and piece.get("slot", "") == "ticket") else null
 				if node != null:
 					node.set_meta("flourish_kind", String(piece.kind))
 					_live.append({"piece": piece, "node": node, "end": float(piece.at) + float(piece["for"])})

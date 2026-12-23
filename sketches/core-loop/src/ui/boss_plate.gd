@@ -420,12 +420,22 @@ func health() -> float:
 	return clampf(float(_warden.chunks_left()) / _parts(), 0.0, 1.0)
 
 
+# A machine that counts blows says how many this piece wants and has had: {"of", "done"}. Empty for any other.
+func guard_fields() -> Dictionary:
+	return _warden.guard_fields() if active() and _warden.has_method("guard_fields") else {}
+
+
 # How far the piece now being worked on is broken.
 func wear() -> float:
 	if not active() or rogue() or _warden.chunks_left() <= 0:
 		return 0.0
+	var fields := guard_fields()
+	if not fields.is_empty():
+		return clampf(float(fields["done"]) / fields["of"], 0.0, 1.0)
 	var asks := _asks()
 	var done := 1.0 - float(asks.left) / maxf(asks.of, 1.0) if not asks.is_empty() else 0.0
+	if _warden.has_method("work"):
+		done = maxf(done, _warden.work())
 	return maxf(done, 0.01 if _warden.chunk_cracked() else 0.0)
 
 
@@ -434,8 +444,9 @@ func _parts() -> int:
 
 
 # How far its guard is broken, 0 while it is open. And the share of its open time still to run.
+# Where blows are counted they wear the piece, and the guard opens by itself: there is nothing to say about it.
 func guard() -> float:
-	return bar_fraction() if active() and not rogue() and shows_guard() and not _open() else 0.0
+	return bar_fraction() if active() and not rogue() and shows_guard() and not _open() and guard_fields().is_empty() else 0.0
 
 
 func open_left() -> float:
@@ -449,6 +460,11 @@ func open_left() -> float:
 
 func body() -> Node3D:
 	return _warden if active() else null
+
+
+# What the edge of the picture points at: a rogue only while it fights.
+func foe() -> Node3D:
+	return null if rogue() and _warden.has_method("in_the_fight") and not _warden.in_the_fight() else body()
 
 
 static func phase_color() -> Color:

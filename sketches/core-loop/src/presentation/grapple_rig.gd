@@ -104,6 +104,11 @@ const AIM_RING_SEGMENTS := 24
 const AIM_RING_RADIUS := 0.72
 const AIM_LINE_HALF := 0.045
 const LOCK_RING_RADIUS := 0.85
+# How much a flying head grows at least, and how wide it is at the rope's end on a screen 1080 high: a third of the
+# pilot's head.
+const HEAD_SWELL := 1.65
+const HEAD_PX := 30.0
+const HEAD_MIN_M := 0.1
 
 const KEST_FLUKE_PHIS := [PI * 0.5, PI * 0.5 + TAU / 3.0, PI * 0.5 + 2.0 * TAU / 3.0]
 const TARN_TALON_PHIS := [deg_to_rad(48.0), deg_to_rad(132.0), deg_to_rad(270.0)]
@@ -124,6 +129,7 @@ var mount_node: Node3D
 var drive_node: Node3D
 var line_node: Node3D
 var head_node: Node3D
+var _head_width := HEAD_MIN_M
 var socket_drive: Node3D
 var socket_line: Node3D
 var socket_head: Node3D
@@ -621,6 +627,7 @@ func _bind_skeletons() -> void:
 	_capture_rest(mount_skeleton, _mount_rest)
 	_capture_rest(drive_skeleton, _drive_rest)
 	_capture_rest(head_skeleton, _head_rest)
+	_head_width = width_of(head_node)
 
 
 static func _find_skeleton(root: Node, preferred: String) -> Skeleton3D:
@@ -867,14 +874,13 @@ func step(delta: float) -> void:
 		head_pos = _shown_tip(state.anchor)
 		line_active = true
 		_pose_head_world(head_pos, fairlead, state.get("anchor_normal", Vector3.ZERO) as Vector3)
-		if casting and head_node != null:
-			head_node.scale = Vector3.ONE * (1.0 + 1.65 * sin(PI * line_view.cast_progress))
+		if casting:
+			_swell_head(sin(PI * line_view.cast_progress))
 	elif _empty_way() >= 0.0:
 		head_pos = _shown_tip(fairlead)
 		line_active = true
 		_pose_head_world(head_pos, fairlead, Vector3.ZERO)
-		if head_node != null:
-			head_node.scale = Vector3.ONE * (1.0 + 1.65 * sin(PI * 0.5 * _empty_way()))
+		_swell_head(sin(PI * 0.5 * _empty_way()))
 	elif _dry_age >= 0.0:
 		var reach := DRY_DART_M * clampf(_dry_age / DRY_REACH_S, 0.0, 1.0)
 		var back := clampf((_dry_age - DRY_REACH_S) / maxf(0.01, DRY_TIME_S - DRY_REACH_S), 0.0, 1.0)
@@ -1014,6 +1020,29 @@ func _pose_head_world(head_pos: Vector3, fairlead: Vector3, normal: Vector3) -> 
 		forward = forward.normalized()
 	var up := Vector3.UP if absf(forward.dot(Vector3.UP)) < 0.98 else Vector3.RIGHT
 	head_node.global_transform = Transform3D(Basis.looking_at(forward, up), head_pos)
+
+
+# In flight the head grows, and far out as much as it takes to be seen at the rope's end. `share` is 0 at the ball.
+func _swell_head(share: float) -> void:
+	if head_node == null or not head_node.is_inside_tree():
+		return
+	var seen: float = HEAD_PX * line_view.metres_per_px(head_node.global_position) / _head_width
+	head_node.scale = Vector3.ONE * (1.0 + maxf(HEAD_SWELL, seen - 1.0) * share)
+
+
+# How wide the head is from behind, in metres.
+static func width_of(head: Node3D) -> float:
+	var box := AABB()
+	for mesh: MeshInstance3D in head.find_children("*", "MeshInstance3D", true, false):
+		var pose := Transform3D.IDENTITY
+		var node: Node = mesh
+		while node != head:
+			if node is Node3D:
+				pose = node.transform * pose
+			node = node.get_parent()
+		var part := pose * mesh.get_aabb()
+		box = part if box.size == Vector3.ZERO else box.merge(part)
+	return maxf(HEAD_MIN_M, maxf(box.size.x, box.size.y))
 
 
 func _pose_line(from: Vector3, to: Vector3, show_line: bool, span_len: float) -> void:

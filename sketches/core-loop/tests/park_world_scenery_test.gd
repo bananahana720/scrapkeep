@@ -20,6 +20,8 @@ const NODES := {1: "SpillwayScenery", 2: "DigScenery", 3: "HighdraftScenery"}
 
 # A tree this close outside a clear view shows the strip is cut from a planted bank, not an empty one.
 const NEAR_STRIP_M := 25.0
+# The packed basalt wall sections that still stand in the Sinkhole. A piece of single columns takes the place of one or more.
+const BASALT_WALLS := 0
 
 var _t := T.new("park_world_scenery_test")
 
@@ -152,7 +154,7 @@ func _check_basalt(scenery: Node3D, sites: ParkSites) -> int:
 	var bodies := scenery.get_node_or_null("BasaltColumnColliders")
 	var specs := DigScenery.malpais_basalt_specs()
 	var count := specs.size()
-	if not _t.check("each Sinkhole basalt wall has one body", count >= 8 and walls != null
+	if not _t.check("each Sinkhole basalt wall has one body", count == BASALT_WALLS and walls != null
 			and walls.get_child_count() == count and bodies != null and bodies.get_child_count() == count):
 		return 0
 	var collision_nodes := 0
@@ -170,7 +172,37 @@ func _check_basalt(scenery: Node3D, sites: ParkSites) -> int:
 		_t.check("basalt wall %d has matching closed box collider(s)" % i,
 			has_box and body.transform.is_equal_approx(drawn.orthonormalized()))
 		collision_nodes += 1 + shapes
-	return collision_nodes
+	return collision_nodes + _check_basalt_cliffs(scenery, sites)
+
+
+# A cliff piece or a free stand is on its floor and has closed solids, as wide as the drawn rock.
+func _check_basalt_cliffs(scenery: Node3D, sites: ParkSites) -> int:
+	var holder := scenery.get_node_or_null("BasaltCliffs")
+	var rows: Array = DigScenery.BASALT_CLIFFS
+	if not _t.check("each basalt cliff of the list is built", holder != null and holder.get_child_count() == rows.size()):
+		return 0
+	var nodes := 0
+	for i in rows.size():
+		var piece := holder.get_child(i) as Node3D
+		var solids := piece.find_children("*", "CollisionShape3D", true, false)
+		var views := piece.find_children("*", "MeshInstance3D", true, false)
+		_t.check("basalt cliff %d stands on the floor before it" % i, absf(piece.position.y - sites.height(rows[i].floor)) < 0.01)
+		var far := views.filter(func(view: Node) -> bool: return String(view.name).ends_with("_far")).size()
+		var fits: bool = solids.size() >= 1 and far >= 1 and views.size() == 2 * far
+		if fits:
+			var solid := AABB()
+			for hull: CollisionShape3D in solids:
+				fits = fits and hull.shape is ConvexPolygonShape3D and not hull.disabled
+				for point: Vector3 in (hull.shape as ConvexPolygonShape3D).points:
+					solid = solid.expand(point)
+			var drawn := AABB()
+			for view: MeshInstance3D in views:
+				if not String(view.name).ends_with("_far"):
+					drawn = drawn.merge(piece.global_transform.affine_inverse() * view.global_transform * view.mesh.get_aabb())
+			fits = fits and absf(solid.size.x - drawn.size.x) < 1.6 and absf(solid.end.z - drawn.end.z) < 1.2
+		_t.check("basalt cliff %d has closed solids the size of its rock" % i, fits)
+		nodes += 1 + solids.size()
+	return nodes
 
 
 # A park that lays marked stone or net decks draws them, each with its own finish. Returns how many it draws.

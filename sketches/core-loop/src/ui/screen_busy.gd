@@ -136,7 +136,7 @@ func _hush() -> void:
 
 
 func busy() -> bool:
-	if fighting() or held_back():
+	if fighting() or held_back() or _flow != null and _flow.has_method("plays_out") and _flow.plays_out():
 		return true
 	for source in _sources:
 		if source.is_valid() and source.call():
@@ -212,6 +212,11 @@ func open_to(key: String, rank: Rank) -> bool:
 
 func holds(key: String) -> bool:
 	return _holder == key
+
+
+# Something asked for the screen lately and has not had it.
+func card_waiting() -> bool:
+	return _waiting.any(func(key): return _clock - float(_asked.get(key, -1000.0)) <= ASK_WINDOW)
 
 
 func may_show(key: String, hold := SETTLE, rank := Rank.FIND) -> bool:

@@ -44,23 +44,16 @@ func _run() -> void:
 	await physics_frame
 	Harness.enter_world(game, 2)
 	await physics_frame
-	var dress = game.find_child("WakingDress", true, false)
-	var waking = dress.get_parent()
-	var bell = dress.find_child("BellHousing", true, false)
-	checks.check("the seated drill has a bell", bell.is_visible_in_tree())
-	waking.set_physics_process(false)
-	waking.phase = 4
-	waking.warden.global_position = waking.arena_center() + Vector3.RIGHT * 13.0
-	await physics_frame
-	await physics_frame
-	checks.eq("the roaming drill uses its fourth pose", dress.phase_visual_state().phase, 4)
-	for part in ["BellHousing", "CeilingCollar", "SpineInner", "SpineOuter", "VaneCasting0", "SeatTether"]:
-		checks.check("%s collapses with the empty shaft" % part, not dress.find_child(part, true, false).is_visible_in_tree())
-	var collar = waking.warden.find_child("PhaseReactorCollar", true, false)
-	var heat = collar.material_override
-	checks.check("the moving collar glows orange within the comfort limit",
-		heat.emission.r > heat.emission.b and heat.emission_energy_multiplier > 0.1
-		and heat.emission_energy_multiplier <= Guard.emit(4.0))
+	var waking = Harness.module(game, 2)
+	for phase in [1, 4]:
+		waking.jump_to_phase(phase)
+		await physics_frame
+		await physics_frame
+		checks.check("floor %d: the sorter is the only body, the old drill is nowhere" % phase,
+			game.find_child("WakingKit", true, false) == null and game.find_child("WakingBase", true, false) == null
+			and waking.find_child("HelpArrow", true, false) != null)
+		checks.check("floor %d: nothing of the stand-in enemy shows" % phase,
+			waking.warden.find_children("*", "MeshInstance3D", true, false).all(func(view): return not view.is_visible_in_tree()))
 	waking.exit_arena()
 	await physics_frame
 	Harness.enter_world(game, 3)

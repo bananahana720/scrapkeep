@@ -72,6 +72,8 @@ class LastInFrame extends Node:
 		ran.emit()
 
 
+# The name over a ball that has just hit a piece off a rack waits for no card (part_name.gd). It must still cover none.
+const BOUGHT := "bought name"
 const STORY_KINDS := ["card", "caption", "panels", "stamp"]
 
 var _t := T.new("one_card_test")
@@ -158,7 +160,7 @@ func _cards() -> Array:
 	if hud.pickup_lines.showing() and _alpha(hud.pickup_lines) > SEEN_ALPHA:
 		_put(out, "pickup names", hud.pickup_lines.rect())
 	if hud.part_name.visible and hud.part_name.left > 0.0 and _alpha(hud.part_name) > SEEN_ALPHA:
-		_put(out, "part name", hud.part_name.rect())
+		_put(out, BOUGHT if hud.part_name.bought else "part name", hud.part_name.rect())
 	var dial = _game.radio_deck.dial if _game.radio_deck != null else null
 	if dial != null and dial.swollen() and _alpha(dial) > SEEN_ALPHA:
 		_put(out, "radio card", _screen_rect(dial), dial)
@@ -235,8 +237,9 @@ func _look(moment: String) -> void:
 	_frames += 1
 	var cards := _cards()
 	var screen := Rect2(Vector2.ZERO, root.get_visible_rect().size).grow(1.0)
-	if cards.size() > 1:
-		_note("two", moment, str(cards.map(func(c): return c["name"])))
+	var single := cards.filter(func(c): return c["name"] != BOUGHT)
+	if single.size() > 1:
+		_note("two", moment, str(single.map(func(c): return c["name"])))
 	var ball := _ball_rect()
 	for i in cards.size():
 		var card: Dictionary = cards[i]
@@ -471,7 +474,7 @@ func _check_empty_boxes() -> void:
 
 	# The opening crew ticket folds: its plate leaves with its words.
 	var line := Label.new()
-	line.text = "His boots are here."
+	line.text = "Boots are here. They aren’t."
 	var ticket := CrewTicket.new(line, 424.0, 64.0)
 	var blank := CrewTicket.new(Label.new(), 424.0, 64.0)
 	root.add_child(ticket)
@@ -683,6 +686,7 @@ func _run() -> void:
 
 	_game.hud.clear_toasts()
 	# Whatever the world raised last goes, so the card the player asks for has an empty screen.
+	_game.presentation.banner.dismiss()
 	ClearScreen.cards(_game)
 	_game.radio_deck.turn(1)
 	_look("the player turns the radio dial")

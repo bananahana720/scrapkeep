@@ -48,6 +48,7 @@ var progress: Node
 var boss: Node
 # Everybody peaceful who answers the ball (neighbours.gd). showing() while they hold up something it should read.
 var neighbours: Node
+var lunch: RefCounted
 var stages = StageDefs
 var root: Node3D
 var destructibles: Node
