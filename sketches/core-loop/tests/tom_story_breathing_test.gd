@@ -1,5 +1,6 @@
 extends SceneTree
 
+# PLANT --plant-mind-named -> [MossBubble 3-2 no name card introduces the boss], [MossBubble 3-2 Crown pre-boss intro surfaces Foreman crown line]
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -9,7 +10,11 @@ const PrologueRows := preload("res://src/core/prologue_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const Profile := preload("res://src/core/profile.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
+
+# Longer than a beat of any track (moss_bubble.gd _beat_release_ready).
+const A_BEAT_S := 0.5
 
 var _t := T.new("tom_story_breathing_test")
 var _game
@@ -61,6 +66,13 @@ func _quiet() -> void:
 	_bubble._process(LoreRows.CALL_GAP_S + 2.0)
 
 
+# A held call comes up on the music's next beat, and stepping the bubble by hand does not move the
+# music. The first step starts the wait for that beat, the second one outlasts it.
+func _step_past_beat(seconds: float) -> void:
+	_bubble._process(seconds)
+	_bubble._process(A_BEAT_S)
+
+
 func _row(id: String) -> Dictionary:
 	for r in LoreRows.CALLS:
 		if r["id"] == id:
@@ -92,10 +104,6 @@ func _run() -> void:
 	for i in 4:
 		await physics_frame
 	# The stage card and the driving lesson hold the screen at a run's start, and lines wait for them.
-	var lessons = _game.hud.first_steps
-	while not lessons.retired("roll"):
-		lessons.profile.add_use("roll")
-	lessons.new_run()
 	_stage_card_gone()
 	_bubble._process(0.1)
 
@@ -113,9 +121,7 @@ func _run() -> void:
 
 
 func _stage_card_gone() -> void:
-	_game.presentation.flourish.stop_all()
-	_game.hud.launch_card.hide()
-	_game.ctx.screen_busy.drop_all()
+	ClearScreen.cards(_game)
 
 
 # Nothing new comes up for a ball that is thrown or just hit, and these checks are about lines: the
@@ -152,7 +158,7 @@ func _check_yard_pack_fight_breathing_beat() -> void:
 	_bubble._process(0.6)
 	_t.check("held during 1.2s post-fight breathing beat (at 0.6s)", not _bubble.visible and not _bubble._deferred_call.is_empty(),
 		"visible %s, quiet %.2f" % [_bubble.visible, _bubble._breathe_quiet])
-	_bubble._process(0.7)
+	_step_past_beat(0.7)
 	_t.check("deferred call releases after 1.2s breathing beat", _said_call("call.spillway.kindness"),
 		"bubble '%s'" % _bubble.text)
 	events.pressure_changed.emit(0.85)
@@ -225,14 +231,14 @@ func _check_wire_hint() -> void:
 	_t.check("The wire clue stays out of combat", not _bubble.visible)
 	events.activity_done.emit("hold_the_relay", Vector3.ZERO)
 	_game.ctx.screen_busy.fight_over()
-	_bubble._process(MossBubble.CALL_BREATHE_S + 0.1)
+	_step_past_beat(MossBubble.CALL_BREATHE_S + 0.1)
 	var spot := PilotStory.patch_spot("patch.wire.w1", _game.run.run_seed, "park_dam")
 	_t.check("The first quiet beat names this run's wall", _bubble.visible and spot["call"] in _bubble.text, _bubble.text)
 	events.world_fact.emit("patch.wire.w1", Vector3.ZERO)
 	for frame in ceili((MossBubble.FADE + 0.15) * Engine.physics_ticks_per_second):
 		await physics_frame
 	_settle_ball()
-	_bubble._process(MossBubble.CALL_BREATHE_S + 0.1)
+	_step_past_beat(MossBubble.CALL_BREATHE_S + 0.1)
 	_t.check("Opening the wall replaces the directions with the voice inside",
 		_bubble.visible and _bubble.caller() == "patch"
 		and PilotStory.PATCH_TRAIL["patch.wire.w1"]["call"].has(_bubble.text.trim_prefix("Patch: ")), _bubble.text)
@@ -249,8 +255,7 @@ func _check_wire_hint() -> void:
 	events.pressure_changed.emit(0.85)
 	events.enemy_killed.emit("rogue_crane", Vector3.ZERO, 0)
 	_game.ctx.screen_busy.fight_over()
-	_bubble._process(MossBubble.CALL_BREATHE_S + 0.1)
-	_bubble._process(0.5)
+	_step_past_beat(MossBubble.CALL_BREATHE_S + 0.1)
 	var flume := PilotStory.patch_spot("patch.wire.w1", _game.run.run_seed, "park_flume")
 	_t.check("A route clue takes the next quiet beat without a key press", _bubble.visible and flume.call in _bubble.text, _bubble.text)
 	_quiet()
@@ -341,19 +346,15 @@ func _check_stage6_foreman_crown_line() -> void:
 	_game.flow.enter_stage(6, Vector3.ZERO, false)
 	await physics_frame
 	_stage_card_gone()
+	_bubble._process(0.1)
 	_bubble.dismiss_exchange()
+	# The Mind has no name card, so its line is written the first time (world23_flourishes_test).
+	if T.plant_active("--plant-mind-named"):
+		_game.presentation.flourish.play("brindle_arrival")
 	_game.events.boss_arena_entered.emit()
 	_bubble._process(0.1)
-	_t.check("MossBubble 3-2 a name card is introducing the boss, so the line is not written as well",
-		_game.presentation.introducing(false) and not _bubble.visible, "bubble '%s'" % _bubble.text)
-
-	# A retry at the arena plays no name card, so the line is written.
-	_game.presentation.flourish.stop_all()
-	_bubble.stand_down()
-	_bubble.hide()
-	_bubble._intros_played.clear()
-	_game.events.boss_arena_entered.emit()
-	_bubble._process(0.1)
+	_t.check("MossBubble 3-2 no name card introduces the boss", not _game.presentation.introducing(false),
+		"beat '%s'" % _game.presentation.flourish.id)
 	_t.eq("MossBubble 3-2 Crown pre-boss intro surfaces Foreman crown line",
 		_bubble.text, "The Foreman: %s" % expected_crown)
 	_t.eq("MossBubble 3-2 Crown intro caller is mind", _bubble.caller(), "mind")

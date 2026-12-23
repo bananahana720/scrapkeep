@@ -8,8 +8,8 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 # One thing to read at a time (moss_bubble.gd _tick_turn): the stage's hello and the Warden's
 # line give the screen to a comic beat's words and take their turn again when the beat has been
-# read. A Warden or boss whose name card introduces them gets no written line as well: it is
-# only spoken.
+# read. A Warden whose name card introduces them gets no written line as well: it is only
+# spoken. A boss's own line comes when the card has gone.
 #
 #   W0     the story hears a sighting before the bubble does, so the reveal card is already
 #          reading when the bubble asks
@@ -17,13 +17,18 @@ const ClearScreen := preload("res://tests/support/clear_screen.gd")
 #          hello; the hello goes down and takes its turn when the card has gone, and the
 #          Warden's line is never written under or after it
 #   W4-W5  a written Warden's line that is up when a beat starts goes down and comes back whole
+#   W6-W7  it waits behind any card that takes the screen, and a shot ends it there
 #   H1-H2  a hello never starts under a beat
 #   H3-H6  a hello that is up when a beat starts goes down, keeps its line, leaves the talk key
 #          to the world, and comes back at the same line
 #   H7     cruise speed leaves a held hello behind, as it leaves one that is up
 #   H8-H9  the Warden's engagement and a shot end a held hello
-#   B1     a boss's name card introduces them: no written line beside it
+#   H10-11 a hello waits behind any card that takes the screen, and comes back when it has gone
+#   B1     a boss's name card introduces them: no written line beside it, and the line after it
 #   B2     an intro waits behind a hello that is waiting its own turn
+
+# PLANT --plant-no-shot -> [W7 a shot under the title ends it]
+# PLANT --plant-hello-dropped -> [H11 and comes back when the title has gone]
 
 const SETTLE_FRAMES := 12
 const DT := 0.1
@@ -138,6 +143,21 @@ func _wardens_line() -> void:
 	_bubble._process(DT)
 	_t.check("W5 and comes back with its whole time", _showing(line) and _bubble._hold >= _bubble.INTRO_HOLD - DT,
 		"bubble '%s', hold %.2f s" % [_bubble.text, _bubble._hold])
+	var busy = _game.ctx.screen_busy
+	var taken: bool = busy.claim("title", busy.Rank.STAGE)
+	_bubble._process(DT)
+	var down: bool = taken and not _bubble.visible
+	busy.done("title")
+	_bubble._process(DT)
+	_t.check("W6 a Warden's line that loses the screen to a title comes back when it has gone", down and _showing(line),
+		"taken %s, down %s, bubble '%s'" % [taken, down, _bubble.text])
+	taken = busy.claim("title", busy.Rank.STAGE)
+	_bubble._process(DT)
+	if not T.plant_active("--plant-no-shot"):
+		_game.events.shot_fired.emit("test", Vector3.ZERO, Vector3.ZERO)
+	busy.done("title")
+	_bubble._process(DT)
+	_t.check("W7 a shot under the title ends it", taken and not _bubble.visible, "taken %s, bubble '%s'" % [taken, _bubble.text])
 	_bubble._end_intro()
 
 
@@ -200,6 +220,20 @@ func _hellos() -> void:
 	_beat.stop_all()
 	_bubble._process(DT)
 	_t.check("H9 a shot ends a held hello", held and _bubble._exchange.is_empty() and not _bubble.visible, "held %s, bubble '%s'" % [held, _bubble.text])
+	_hello()
+	_bubble._process(DT)
+	line = _bubble.text
+	var busy = _game.ctx.screen_busy
+	var taken: bool = _bubble.visible and busy.claim("title", busy.Rank.STAGE)
+	if T.plant_active("--plant-hello-dropped"):
+		_bubble.dismiss_exchange()
+	_bubble._process(DT)
+	_t.check("H10 a hello goes down for a title that takes the screen", taken and not _bubble.visible,
+		"taken %s, bubble '%s'" % [taken, _bubble.text])
+	busy.done("title")
+	_bubble._process(DT)
+	_t.check("H11 and comes back when the title has gone", line != "" and _bubble.visible and _bubble.text == line, "bubble '%s'" % _bubble.text)
+	_bubble.dismiss_exchange()
 
 
 func _boss_line() -> void:
@@ -208,10 +242,10 @@ func _boss_line() -> void:
 	_t.check("B1 the boss's name card introduces them: no written line beside it", not line.is_empty()
 			and _game.presentation.introducing(false) and not _showing(line), "bubble '%s'" % _bubble.text)
 	_beat.stop_all()
-	_bubble.stand_down()
 	_game.ctx.screen_busy.drop_all()
 	_bubble._process(DT)
-	_t.check("B1b nor after it", not _showing(line), "bubble '%s'" % _bubble.text)
+	_t.check("B1b the card gone, the boss's line is written", _showing(line), "bubble '%s'" % _bubble.text)
+	_press("cl_interact")
 	# A written line, with a hello waiting for the card.
 	var written := _intro("1-2", "warden")
 	_beat.play(BEAT)
