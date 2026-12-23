@@ -97,6 +97,7 @@ func _run() -> void:
 		_t.check("the cup shook (%d Hz)" % hz, most[0] > 0.01, "%.4f rad" % most[0])
 		_t.check("the card has six holes and then seven (%d Hz)" % hz, holes.slice(-2) == [6, 7], str(holes))
 		_t.check("whoever begins the run is asked once (%d Hz)" % hz, _calls == 1)
+		_t.check("the lent lamp burns as the last shot wants it (%d Hz)" % hz, is_equal_approx(lamp.light_energy, _day.SHOTS["ball"].energy), "%.2f" % lamp.light_energy)
 		_day.leave()
 		await process_frame
 	_t.check("never more than six lamps burn", lamps[0] <= 6 and lamps[0] > 0, "%d" % lamps[0])

@@ -59,8 +59,8 @@ const DOOR_S := 0.55
 # The ball's own shade on the ground: how wide and how dark.
 const SHADE_M := 3.2
 const SHADE := 0.88
-# How much of its day the lining of the ball keeps before the first light: the fire is the warmest thing there.
-const LINING := 0.5
+# How much of its day's colours the lining of the ball keeps before the first light: the fire is the brightest thing there.
+const LINING := Vector3(0.34, 0.26, 0.19)
 # The two tins behind the seat, in the ball's metres, and when each lands.
 const TINS := [[Vector3(-0.24, -0.44, 0.56), 84.0, 0.55], [Vector3(0.25, -0.44, 0.54), 97.0, 1.15]]
 const SHORT_LANDS := [0.14, 0.34]
@@ -85,8 +85,8 @@ const CARD_IN := 0.015
 const CARD_HOLES := 20
 # Read in under the dark, so that none is waited for when it is due.
 const SOUNDS: Array[String] = ["camp_cup", "camp_clock", "camp_tin"]
-# What of the lent lamp goes back to how it was.
-const LENT: Array[StringName] = [&"position", &"light_color", &"light_energy", &"omni_range", &"shadow_enabled"]
+# What of the lent lamp goes back to how it was. Camp sets every lamp to its nominal energy in each frame, so that is lent too.
+const LENT: Array[StringName] = [&"position", &"light_color", &"light_energy", &"metadata/energy", &"omni_range", &"shadow_enabled"]
 
 # The picture is black and still for a few frames: the moment for work that would jerk it.
 signal darkened
@@ -334,6 +334,7 @@ func _look(shot: String) -> void:
 	_lamp.global_position = from * (row.lamp as Vector3)
 	_lamp.light_color = row.color
 	_lamp.light_energy = row.energy
+	_lamp.set_meta("energy", row.energy)
 	_lamp.omni_range = row.range
 
 
