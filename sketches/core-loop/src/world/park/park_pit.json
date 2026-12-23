@@ -805,7 +805,7 @@
   {"id": "collar_sump_ring", "form": "muster", "at": [-65, 155]}
  ],
  "blast_rows": [
-  {"id": "west_face", "at": [-257, 108], "yaw_deg": 90, "size": [57, 20, 62], "post": [-262, 74], "siren_s": 9}
+  {"id": "west_face", "at": [-257, 108], "yaw_deg": 90, "size": [57, 20, 62], "post": [-246, 70], "siren_s": 9}
  ],
  "destructible_rows": [
   {"id": "moab_rim_strut_w", "tier": 2, "at": [-120, -20, -255], "size": [3.4, 2.8, 1.4], "yaw_deg": 12},
