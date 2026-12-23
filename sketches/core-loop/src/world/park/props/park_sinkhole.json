@@ -1666,11 +1666,21 @@
    "id": "s118_low_stones",
    "template": "low_stones",
    "at": [
-    73.8,
-    56.9
+    98.0,
+    34.0
    ],
    "yaw_deg": -29.6,
-   "near": "east_haulage_2: rimstone and lichen"
+   "near": "east of the sealed crosscut: rimstone and lichen"
+  },
+  {
+   "id": "s114_mid_shift_board",
+   "template": "mid_shift_board",
+   "at": [
+    97.0,
+    50.0
+   ],
+   "yaw_deg": -29.6,
+   "near": "beside the sealed crosscut: lunch spot, tally strokes"
   },
   {
    "id": "s120_low_gear",
