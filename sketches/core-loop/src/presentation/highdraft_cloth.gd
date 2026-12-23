@@ -18,6 +18,14 @@ const WORLD := 3
 const TILE_M := 20.0
 const CELL_M := 2.0
 const STRIP_M := 5.0
+# How high the planks of an edge lie over the deck. Round a hole the rock comes up between them, so they lie higher.
+const EDGE_UP_M := 0.06
+const HOLE_EDGE_UP_M := 0.11
+const EDGE_WIDE_M := 3.0
+# The deck cuts the corners of a hole at a slant. Boards lie there, just under the planks beside them, on the deck as it
+# is measured this far out from the corner.
+const CORNER_OUT_M := Vector2(5.0, 1.0)
+const CORNER_UNDER_M := 0.02
 const LIFT_M := 0.14
 # The sheet runs on past its foot to the spar, and the ground falls away inside one cell there.
 const OVER_SPAR_M := 2.0
@@ -67,7 +75,9 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 		elif row.has("catch"):
 			_apron(root, row, ground, _landing(row, map.park.get("wear_rows", [])), kit, ropes)
 		if row.get("roped", false):
-			_rim(row, ground, kit)
+			var edge := edge_pieces(row, ground)
+			for piece: String in edge:
+				kit[piece] = (kit.get(piece, [] as Array[Transform3D]) as Array[Transform3D]) + edge[piece]
 	for row: Dictionary in map.park.get("wear_rows", []):
 		if row.has("runner"):
 			_runner(root, row, ground, kit)
@@ -375,10 +385,13 @@ static func _trace(root: Node3D, row: Dictionary, ground: Callable, kit: Diction
 	_show(root, "Trace_" + String(row["id"]), mat, material)
 
 
-static func _rim(row: Dictionary, ground: Callable, kit: Dictionary) -> void:
+# The planks along the edge of a deck or round a hole in it: where each piece of the kit lies.
+static func edge_pieces(row: Dictionary, ground: Callable) -> Dictionary:
+	var kit := {}
 	var f := ParkStamps.frame(row)
 	# The rim of a hole looks inward.
 	var turn := signf(float(f["height"]))
+	var up := EDGE_UP_M if turn > 0.0 else HOLE_EDGE_UP_M
 	for side in [[f["along"], f["length"], f["width"]], [-f["along"], f["length"], f["width"]], [f["across"], f["width"], f["length"]], [-f["across"], f["width"], f["length"]]]:
 		var out: Vector2 = side[0]
 		var tangent := Vector2(out.y, -out.x)
@@ -386,7 +399,35 @@ static func _rim(row: Dictionary, ground: Callable, kit: Dictionary) -> void:
 			var p: Vector2 = f["at"] + out * (float(side[1]) * 0.5 - 0.6 * turn + (1.6 if turn < 0.0 else 0.0)) + tangent * u
 			var a := _y(ground, p - tangent * 8.0)
 			var b := _y(ground, p + tangent * 8.0)
-			_add(kit, "hd_deck_edge", _seat(Vector3(p.x, (a + b) * 0.5 + 0.06, p.y), tangent, out * turn, 0.0, (b - a) / 16.0))
+			# Round a hole they follow the deck across their width too, or the net's rings would sink into them.
+			var climb := (_y(ground, p) - _y(ground, p + out * EDGE_WIDE_M)) / EDGE_WIDE_M if turn < 0.0 else 0.0
+			var seat := _seat(Vector3(p.x, (a + b) * 0.5 + up, p.y), tangent, out * turn, climb, (b - a) / 16.0)
+			_add(kit, "hd_deck_edge", seat)
+			# The ground beside a hole is cut away in squares of two metres. More boards reach over that.
+			if turn < 0.0:
+				_add(kit, "hd_deck_back", seat)
+	if turn < 0.0:
+		_corners(f, ground, kit)
+	return kit
+
+
+# Boards over the four corners of a hole. They end at the lip of the deck, so a ball that lies on them is carried.
+static func _corners(f: Dictionary, ground: Callable, kit: Dictionary) -> void:
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var across: Vector2 = f["across"] * sx
+			var along: Vector2 = f["along"] * sz
+			var corner: Vector2 = f["at"] + across * f["width"] * 0.5 + along * f["length"] * 0.5
+			# The deck there, as a plane through three places beside the hole.
+			var far := _y(ground, corner + (across + along) * CORNER_OUT_M.x)
+			var one := _y(ground, corner + across * CORNER_OUT_M.x + along * CORNER_OUT_M.y)
+			var other := _y(ground, corner + across * CORNER_OUT_M.y + along * CORNER_OUT_M.x)
+			var step_m := CORNER_OUT_M.x - CORNER_OUT_M.y
+			var slope: Vector2 = across * (far - other) / step_m + along * (far - one) / step_m
+			var y := far - slope.dot((across + along) * CORNER_OUT_M.x)
+			var inward := -(across + along).normalized()
+			var tangent := Vector2(inward.y, -inward.x)
+			_add(kit, "hd_deck_corner", _seat(Vector3(corner.x, y + HOLE_EDGE_UP_M - CORNER_UNDER_M, corner.y), tangent, inward, slope.dot(inward), slope.dot(tangent)))
 
 
 static func _tiles(width: float) -> Array[float]:

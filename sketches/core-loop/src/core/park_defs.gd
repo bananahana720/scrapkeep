@@ -92,7 +92,6 @@ const LOOKOUT_DECK := [
 	{"points": [[0, -728], [0, -612]], "width_m": 16.0, "plated": true},
 ]
 # highdraft_scenery reads this per-map park dressing outside the stage rows so park and alpha keep the same keys.
-const LOOKOUT_LAMP := {"post": "lookout_cairn_2", "mount": Vector3(-0.85, 4.5, -2.1), "scale": 4.0}
 const FLOOR_PATCHES := {
 	"park_dam": {"slickrock": true, "scour": Color(0.72, 0.64, 0.57), "stain": Color(0.88, 0.76, 0.64), "scour_scale": 0.05, "stain_scale": 0.11},
 	"park_flume": {"slickrock": true, "banks": preload("res://assets/park/flume_canyon.gdshaderinc"), "scour": Color(0.74, 0.66, 0.58), "stain": Color(0.89, 0.78, 0.66), "scour_scale": 0.05, "stain_scale": 0.10},
@@ -100,7 +99,7 @@ const FLOOR_PATCHES := {
 		"scour": Color(0.52, 0.60, 0.69), "stain": Color(0.71, 0.76, 0.83), "scour_scale": 0.045, "stain_scale": 0.095},
 	"park_sinkhole": {"ground": SINKHOLE_GROUND, "gallery": BASALT_GALLERY, "cartway": SINKHOLE_CARTWAY,
 		"banks": preload("res://assets/park/sinkhole_strata.gdshaderinc"), "scour": Color(0.61, 0.62, 0.66), "stain": Color(0.82, 0.80, 0.76), "scour_scale": 0.048, "stain_scale": 0.10},
-	"park_islands": {"ground": DECK_GROUND, "aprons": LOOKOUT_DECK, "lookout_lamp": LOOKOUT_LAMP,
+	"park_islands": {"ground": DECK_GROUND, "aprons": LOOKOUT_DECK,
 		"banks": preload("res://assets/park/highdraft_ground.gdshaderinc"), "scour": Color(0.84, 0.70, 0.58), "stain": Color(0.98, 0.88, 0.76), "scour_scale": 0.05, "stain_scale": 0.11},
 	"park_crown": {"ground": CROWN_GROUND, "banks": preload("res://assets/park/highdraft_ground.gdshaderinc"),
 		"scour": Color(0.68, 0.65, 0.72), "stain": Color(0.86, 0.82, 0.78), "scour_scale": 0.048, "stain_scale": 0.11},
@@ -247,7 +246,7 @@ const WORLD_FINDS := {
 	},
 	"islands_truss_seep": {
 		"world": 3, "map": "park_islands", "kind": "crack", "front": "iron_hatch", "housing": "w3_hollow_stone",
-		"spots": [{"site": "net_bowl_deck", "at": [0, 684], "face": [0, -1]}],
+		"spots": [{"site": "net_bowl_deck", "at": [0, 684], "face": [1, -0.2]}],
 		"name": "Cloud Condensation Pocket",
 		"log": "Lookout note: net mist pools under the south lip of the bowl. Warm grease tin left beside the valve.",
 		"codex": {"id": "highdraft_truss_seep", "category": "world", "name": "Mist Pocket",
@@ -257,7 +256,7 @@ const WORLD_FINDS := {
 	},
 	"islands_lookout_radio": {
 		"world": 3, "map": "park_islands", "kind": "radio",
-		"spots": [{"site": "kite_roost", "at": [310, -5], "face": [-1, 0]}],
+		"spots": [{"site": "kite_roost", "at": [310, 1], "face": [-1, 0]}],
 		"name": "Roost Signal Box",
 		"log": "Tower diary: anemometer radio keeps ticking winds long after the vane snapped off.",
 		"codex": {"id": "highdraft_roost_radio", "category": "world", "name": "Lost Anemometer",

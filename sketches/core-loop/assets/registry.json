@@ -1549,6 +1549,30 @@
    }
   },
   {
+   "id": "far_park_islands_signs_0",
+   "path": "res://assets/far/park_islands/signs_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original mine headframe and falling water made in tools/far_signs.py",
+    "recipe": "python tools/far_signs.py, then tools/far_bundle.py."
+   }
+  },
+  {
+   "id": "far_park_islands_signs_1",
+   "path": "res://assets/far/park_islands/signs_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original mine headframe and falling water made in tools/far_signs.py",
+    "recipe": "python tools/far_signs.py, then tools/far_bundle.py."
+   }
+  },
+  {
    "id": "far_park_pit_collar_0",
    "path": "res://assets/far/park_pit/collar_0.glb",
    "class": "landform",
@@ -57926,6 +57950,28 @@
    "exception_why": "Separate Base (6 mats: ash_spar/ash_beam/ash_planks/canvas/cast_bronze/tarred_rope), moving Arm (1 mat cast_bronze), and Lamp (1 mat lamp) = 8 draws."
   },
   {
+   "id": "hd_deck_back",
+   "path": "res://assets/models/world_three/hd_deck_back.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_cloth.gd (World 3 boards behind the planks along a hole in a deck)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_deck_back.py",
+    "note": "Two rows of ash boards behind an hd_deck_edge, in line with the backs of two hd_deck_corner pieces."
+   }
+  },
+  {
+   "id": "hd_deck_corner",
+   "path": "res://assets/models/world_three/hd_deck_corner.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_cloth.gd (World 3 boards over the corners of a hole in a deck)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_deck_corner.py",
+    "note": "Mitred ash boards along the slant of a hole's corner, held by two iron straps. Fits between two hd_deck_edge pieces."
+   }
+  },
+  {
    "id": "hd_deck_edge",
    "path": "res://assets/models/world_three/hd_deck_edge.glb",
    "class": "park_large",
@@ -58179,6 +58225,17 @@
     "draws": 5
    },
    "exception_why": "Separate Base (ash_beam+cast_bronze), hinged Bend (cast_bronze), soot-switchable upper Collar (cast_bronze), and switchable Lamp (lightning) = 5 draws."
+  },
+  {
+   "id": "hd_net_ring",
+   "path": "res://assets/models/world_three/hd_net_ring.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/lid_net.gd (World 3 rings a net over a hole is tied to)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_net_ring.py",
+    "note": "Forged eye on a small bolted plate."
+   }
   },
   {
    "id": "hd_ropeway_bale",
@@ -66419,6 +66476,8 @@
   "far_park_islands_collar_4",
   "far_park_islands_own_0.webp",
   "far_park_islands_own_1.webp",
+  "far_park_islands_signs_0",
+  "far_park_islands_signs_1",
   "far_park_pit_collar_0",
   "far_park_pit_collar_1",
   "far_park_pit_collar_2",
@@ -66725,6 +66784,8 @@
   "hd_canvas_end_lod1",
   "hd_cradle",
   "hd_cradle_lod1",
+  "hd_deck_back",
+  "hd_deck_corner",
   "hd_deck_edge",
   "hd_deck_edge_lod1",
   "hd_mast",
@@ -66740,6 +66801,7 @@
   "hd_mooring_windlass_lod2",
   "hd_needle",
   "hd_needle_lod1",
+  "hd_net_ring",
   "hd_ropeway_bale",
   "hd_ropeway_bale_lod1",
   "hd_ropeway_bale_lod2",

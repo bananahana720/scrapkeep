@@ -88,6 +88,10 @@ func _planted_rows() -> void:
 	# A landing curve round a butte may name how far it reaches in, up to the middle.
 	_plant("landing curve longer than its butte", "deck", "catch", func(p): _row(p, "park_rows", "deck").merge(
 		{"stamp": "butte", "catch": {"side_m": 4000, "drop": 7, "foot_slope": 0.3, "edge_slope": 0.05}}, true))
+	# Only a ground row can keep loose stones off, and by a distance.
+	_plant("stones_off_m on a deck", "deck", "stones_off_m", func(p): _row(p, "park_rows", "deck")["stones_off_m"] = 4.5)
+	_plant("stones_off_m below zero", "bench", "stones_off_m", func(p): _row(p, "park_rows", "bench")["stones_off_m"] = -1)
+	_plant("stones_off_m as a word", "bench", "stones_off_m", func(p): _row(p, "park_rows", "bench")["stones_off_m"] = "wide")
 	_plant("water_falls not a flag", "deck", "type", func(p): _row(p, "park_rows", "deck")["water_falls"] = "yes")
 	# A machine on a magnet hangs out of a rolling ball's reach and clear of the beam. A quiet cage waits for one that exists.
 	var rake := {"id": "rake", "at": [0, 0], "yaw_deg": 0, "span": 50, "rise": 19, "travel": 14, "period_s": 7.5, "scrap": 1, "crew": "c"}
