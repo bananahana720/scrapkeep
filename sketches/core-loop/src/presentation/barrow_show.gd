@@ -27,6 +27,16 @@ const LOAD := [
 	["pipe", Vector3(-0.45, 1.75, -1.0), Vector3(-0.15, 0.1, 0.0), 0.26],
 	["nut", Vector3(0.5, 1.75, -0.55), Vector3(0.4, 0.2, 0.3), 0.2],
 ]
+# Each comes down with its own sound: which file, how loud, and at what pitch, lower than life because they are so big.
+const SOUNDS := {
+	"cog": ["res://assets/audio/baked_sfx/reveal_clank.wav", -5.0, 0.85],
+	"crate": ["res://assets/audio/baked_sfx/destructible_wood.wav", -6.0, 0.62],
+	"pipe": ["res://assets/audio/baked_sfx/clank.wav", -5.0, 0.55],
+	"nut": ["res://assets/audio/baked_sfx/bench_clank.wav", -10.0, 1.25],
+}
+# As the barrow lands from a jump, its load only stirs.
+const STIR := 0.3
+const HEAR_M := 9.0
 const GRAVITY := 22.0
 const BOUNCE := 0.48
 const SLIDE := 0.6
@@ -39,8 +49,11 @@ var _body := Node3D.new()
 var _wheel := Node3D.new()
 var _load: Array[Loose] = []
 var _spilt := -1.0
+var _stirs := 0
 # What happened since the last read, the race and the load: [what, where, how hard].
 var happened: Array = []
+# Where a sound comes from: path in, stream out.
+var open := func(path: String) -> AudioStream: return load(path)
 
 
 class Loose:
@@ -49,7 +62,18 @@ class Loose:
 	var vel := Vector3.ZERO
 	var turn := Vector3.ZERO
 	var low := 0.0
+	var voice := AudioStreamPlayer3D.new()
+	var loud := 0.0
+	var pitch := 1.0
 	var still := false
+
+	# Harder is louder, and each bounce sounds a little higher than the hit before it.
+	func sound(force: float) -> void:
+		if voice.stream == null or not voice.is_inside_tree():
+			return
+		voice.volume_db = loud + linear_to_db(force)
+		voice.pitch_scale = pitch * lerpf(1.2, 1.0, force)
+		voice.play()
 
 
 func setup(row: Dictionary, seed_number: int, floor_at: Callable) -> void:
@@ -78,6 +102,14 @@ func setup(row: Dictionary, seed_number: int, floor_at: Callable) -> void:
 		loose.view.rotation = thing[2]
 		loose.view.scale = Vector3.ONE / SIZE
 		loose.low = thing[3]
+		var sound: Array = SOUNDS[thing[0]]
+		loose.voice.stream = open.call(sound[0])
+		loose.loud = sound[1]
+		loose.pitch = sound[2]
+		loose.voice.unit_size = HEAR_M
+		loose.voice.max_distance = 80.0
+		loose.voice.bus = &"SFX" if AudioServer.get_bus_index("SFX") != -1 else &"Master"
+		loose.view.add_child(loose.voice)
 		_body.add_child(loose.view)
 		_load.append(loose)
 	_draw()
@@ -89,6 +121,9 @@ func step(dt: float, ball: Vector3, velocity: Vector3) -> void:
 		happened.append([thing[0], thing[1], 1.0])
 		if thing[0] == "tips":
 			_spill(thing[1])
+		elif thing[0] == "lands":
+			_load[_stirs % _load.size()].sound(STIR)
+			_stirs += 1
 	race.happened.clear()
 	_draw()
 	_fly(dt)
@@ -137,7 +172,9 @@ func _fly(dt: float) -> void:
 		if loose.view.position.y > floor_y or loose.vel.y > 0.0:
 			continue
 		loose.view.position.y = floor_y
-		happened.append(["clatter", loose.view.position, clampf(-loose.vel.y / 12.0, 0.15, 1.0)])
+		var force := clampf(-loose.vel.y / 12.0, 0.15, 1.0)
+		loose.sound(force)
+		happened.append(["clatter", loose.view.position, force])
 		loose.still = -loose.vel.y < REST_MPS
 		loose.vel = Vector3(loose.vel.x * SLIDE, -loose.vel.y * BOUNCE, loose.vel.z * SLIDE)
 		loose.turn *= SLIDE
