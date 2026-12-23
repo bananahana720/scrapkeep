@@ -164,7 +164,9 @@ func _run() -> void:
 	var given_id: String = through_site.given_id
 	_game.ctx.given.take(given_id, {"won": true, "at": ParkGiven.spot(through_site.pedestal), "parts": [],
 		"paid": true, "double": false, "ground": ParkGiven.spot(through_site.global_position)})
-	await _reset_stage()
+	_game.events.stage_entered.emit(1, false)
+	await physics_frame
+	await physics_frame
 	through_site = _find_site("incline_cache")
 	_t.check("restored through cache stands open at both ends (solid and drawn)",
 		through_site.done and not through_site.wall.visible and not through_site.back_wall.visible
