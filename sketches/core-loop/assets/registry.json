@@ -63033,23 +63033,27 @@
    }
   },
   {
-   "id": "water_foam",
+   "id": "water_foam.png",
    "path": "res://assets/textures/water/water_foam.png",
    "class": "texture",
    "ships": true,
-   "loader": "project.godot (shader global water_foam)",
+   "loader": "project.godot, global shader value water_foam",
    "provenance": {
-    "recipe": "tools/water_maps.py"
+    "recipe": "tools/water_maps.py",
+    "source": "authored procedural",
+    "note": "Tiles every 4 m. Each channel holds the order in which foam goes: torn pieces, froth, drawn-out strings."
    }
   },
   {
-   "id": "water_waves",
+   "id": "water_waves.png",
    "path": "res://assets/textures/water/water_waves.png",
    "class": "texture",
    "ships": true,
-   "loader": "project.godot (shader global water_waves)",
+   "loader": "project.godot, global shader value water_waves",
    "provenance": {
-    "recipe": "tools/water_maps.py"
+    "recipe": "tools/water_maps.py",
+    "source": "authored procedural",
+    "note": "Tiles every 8 m. Red and green the slope of short, sharp-crested waves, blue their height."
    }
   },
   {
@@ -67421,8 +67425,8 @@
   "wash_dropin_lip_detail1",
   "wash_dropin_lip_detail2",
   "wasteway_log",
-  "water_foam",
-  "water_waves",
+  "water_foam.png",
+  "water_waves.png",
   "weigh_hut",
   "weigh_hut_c",
   "weigh_hut_m",
