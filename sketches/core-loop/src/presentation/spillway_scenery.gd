@@ -45,6 +45,9 @@ const W1_PBR_SETS := {
 	"canal_timber": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(2.06, 2.02, 1.86)},
 	# The same planks for timbers that lie, the grain along them.
 	"canal_beam": {"tex": "timber_beam", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(2.06, 2.02, 1.86), "grain": "horizontal"},
+	# Painted boards. The wood itself is dark brown and would turn any paint brown, so the tint lifts its average to a warm white.
+	"whitewash": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.92, "metallic": 0.0, "tint": Color(2.33, 2.80, 3.12)},
+	"whitewash_beam": {"tex": "timber_beam", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.92, "metallic": 0.0, "tint": Color(2.33, 2.80, 3.12), "grain": "horizontal"},
 }
 # The sets whose pieces are masonry or curb: they take the poured concrete, whose vertex colour keeps their paint.
 const W1_POURED_KINDS := ["dam_concrete", "dam_landmark", "concrete", "canyon_curb"]
