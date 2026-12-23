@@ -19,6 +19,8 @@ const FRONT_M := 70.0
 const LANE_M := 22.0
 const LEAN := 0.21
 const LEAN_S := 2.0
+# A ball this near a leg of the broken spire has not left the room the leg stands in.
+const LEG_ROOM_M := 2.0
 # The beaten hand comes down this far beyond the spire's middle, beside the lane. A ball at full speed covers half of it
 # before he is down, and he still has to be in its picture after that.
 const CRASH_M := 66.0
@@ -91,6 +93,8 @@ var _tipping: Array[Dictionary] = []
 var _shapes: Array[CollisionShape3D] = []
 var _solids: Array[Dictionary] = []
 var _halves: Array[StaticBody3D] = []
+# Legs that lean already and still let the ball through.
+var _hollow: Array[StaticBody3D] = []
 var _shells: Array[Node3D] = []
 # The meshes the spire's halves had before their rods were cut.
 var _whole := {}
@@ -226,6 +230,7 @@ func _call(delta: float) -> void:
 func step(delta: float, ball: Vector3) -> void:
 	_rig.step(delta)
 	_tip(delta)
+	_harden(ball)
 	if _rise > 0.0:
 		_raise(delta)
 	if not active or not is_instance_valid(_hand):
@@ -504,6 +509,7 @@ func _break_spire(top: Vector3) -> void:
 	for i in _halves.size():
 		var side := -1 if i == 0 else 1
 		_halves[i].collision_layer = 0
+		_hollow.append(_halves[i])
 		var edge := _center + Vector3(side * GAP, -1, 0)
 		_tip_over(_halves[i], edge, Vector3.BACK, -side * LEAN, LEAN_S)
 		_tip_over(_spire_piece("left" if side < 0 else "right"), edge, Vector3.BACK, -side * LEAN, LEAN_S)
@@ -534,6 +540,18 @@ func _tip(delta: float) -> void:
 		var share: float = row.age / row.seconds
 		var turn := Transform3D(Basis(row.axis, row.angle * (1.0 - pow(1.0 - share, 2.0))), Vector3.ZERO)
 		row.piece.global_transform = Transform3D(Basis.IDENTITY, row.edge) * turn * Transform3D(Basis.IDENTITY, -row.edge) * row.stood
+
+
+# A leg stops a ball again once it has come to rest and none is in the room it stands in, so that none is ever shut in.
+func _harden(ball: Vector3) -> void:
+	for leg: StaticBody3D in _hollow.duplicate():
+		if _tipping.any(func(row): return row.piece == leg and row.age < row.seconds):
+			continue
+		var stone := leg.get_child(0) as CollisionShape3D
+		var off := (stone.global_transform.affine_inverse() * ball).abs() - (stone.shape as BoxShape3D).size * 0.5
+		if maxf(off.x, maxf(off.y, off.z)) > LEG_ROOM_M:
+			leg.collision_layer = 1
+			_hollow.erase(leg)
 
 
 func won() -> void:
@@ -582,6 +600,7 @@ func restore() -> void:
 		if is_instance_valid(row.piece):
 			row.piece.global_transform = row.stood
 	_tipping.clear()
+	_hollow.clear()
 	for piece in _hidden:
 		if is_instance_valid(piece):
 			piece.show()
