@@ -6,10 +6,13 @@ extends SceneTree
 # solid body on him. Each hit is taken at 14 and at 30 m/s with him turned another way, and the ball then rolls straight
 # on. Until he is back on a post, every solid part of him stays a metre clear of the ball's whole line ahead.
 # The ball is put on its line each tick, so a part that does lie there is counted and not bounced off.
+# After the last hit his finished body is what lies there. The legs of the broken spire stop a ball again, but never one
+# that stands in them.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Relay := preload("res://src/world/events/perch_relay.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const T := preload("res://tests/support/t.gd")
 
 const CROWN := 6
@@ -26,6 +29,11 @@ const PICTURE_DEG := 40.0
 # Five of eight pictures over three seconds.
 const LAST_SEEN_S := 4.0 * 3.0 / 7.0
 const CAMERA_BACK_M := 12.0
+const SPIRE := Vector3(0, 0, 470)
+const LEG_X := 12.0
+# A ball before a leg, and one that has come out behind it.
+const LEG_FROM_Z := 448.0
+const LEG_PAST_Z := 480.0
 
 var _t := T.new("warden_fall_clear_test")
 var _game
@@ -64,6 +72,7 @@ func _run() -> void:
 		"nearest %.2f m\n  %s" % [_nearest, "\n  ".join(_near.slice(0, 12))])
 	_t.check("he comes down in the picture", _aside.is_empty(), "\n  ".join(_aside))
 	print("nearest solid part to the skin of a ball on its line: %.2f m" % _nearest)
+	EnemyClips.headless = false
 	_game.free()
 	quit(_t.verdict())
 
@@ -107,13 +116,61 @@ func _fight(speed: float, turn: int) -> bool:
 	_t.check("he wears the solid body of his picture", warden.get_shape_owners().size() > 10, str(warden.get_shape_owners().size()))
 	if T.plant_active("--plant-near-landing"):
 		field.relay.pull_beside_m = NEAR_BESIDE_M
+	var body := warden.get_node_or_null("HeroWarden") as Node3D
+	var plain: Array = _game.presentation.hero_assets.warden_of(warden).get("hidden", []).map(func(item): return item.mesh)
+	var meshes: Array = plain.map(func(part): return part.mesh)
+	EnemyClips.headless = true
 	for hit in 4:
 		var way := Vector3.BACK.rotated(Vector3.UP, (turn * 4 + hit) * 2.399963)
 		# He never turns by himself, so his worst side is brought round to the ball.
 		warden.rotation.y = (turn * 4 + hit) * TAU / 8.0
 		if not await _hit(warden, field, way, speed, "turn %d, hit %d, %d m/s" % [turn, hit + 1, speed]):
 			return false
+	await _left_over("turn %d" % turn, body, plain, meshes)
+	await _legs("turn %d" % turn, -LEG_X if turn % 2 == 0 else LEG_X)
 	return true
+
+
+# A ball stands in one leg while the spire comes to rest. It rolls out as if nothing stood there, and then both legs stop it.
+func _legs(label: String, x: float) -> void:
+	var inside := _on_ground(SPIRE + Vector3.RIGHT * x)
+	for i in 90 * 3:
+		_game.player.reset_to(inside)
+		await physics_frame
+	var out := await _roll(inside, 14.0, 90)
+	_t.check("a ball that stood in a leg rolls out of it, " + label, out > LEG_PAST_Z, "reached z %.1f" % out)
+	for side: float in [-x, x]:
+		var far := await _roll(_on_ground(Vector3(side, 0, LEG_FROM_Z)), 26.0, 90 * 3)
+		_t.check("the leg at x %d stops a ball, %s" % [side, label], far < LEG_PAST_Z, "reached z %.1f" % far)
+
+
+# How far a ball comes that rolls at the gates from here.
+func _roll(from: Vector3, speed: float, ticks: int) -> float:
+	_game.player.reset_to(from, Vector3.BACK * speed)
+	var far := -INF
+	for i in ticks:
+		await physics_frame
+		far = maxf(far, _game.player.shown_position().z)
+	return far
+
+
+# His finished body is what is left of him. No plain part shows, not on him and not among the pieces.
+func _left_over(label: String, body: Node3D, plain: Array, meshes: Array) -> void:
+	var bare := {}
+	var there := true
+	for i in 135:
+		await physics_frame
+		there = there and is_instance_valid(body) and body.is_visible_in_tree()
+		for part in plain:
+			if is_instance_valid(part) and part.is_inside_tree() and part.layers != 0 and part.is_visible_in_tree():
+				bare[part.name] = true
+		if i % 3 != 0:
+			continue
+		for piece in _game.ctx.root.find_children("*", "MeshInstance3D", true, false):
+			if meshes.has(piece.mesh) and piece.layers != 0 and piece.is_visible_in_tree():
+				bare[piece.name] = true
+	_t.check("after the last hit his finished body lies there, " + label, there)
+	_t.check("and no plain part shows, " + label, not plain.is_empty() and bare.is_empty(), str(bare.keys()))
 
 
 func _hit(warden, field, way: Vector3, speed: float, label: String) -> bool:
