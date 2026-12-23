@@ -4,7 +4,7 @@ const Continued := preload("res://tests/support/continued_run.gd")
 const Panels := preload("res://src/build/panels.gd")
 const T := preload("res://tests/support/t.gd")
 
-# What lies about in a park, stands to be smashed or is sold in a ring: after Continue none of it pays twice, and the
+# What lies about in a park, stands to be smashed or hangs on a rack: after Continue none of it pays twice, and the
 # luck of the next drop is the one that was coming.
 
 var _t := T.new("run_continue_loot_test")
@@ -27,6 +27,18 @@ func _lying(game) -> Array:
 		out.append("%s %d %d" % [drop.consumable_id, roundi(drop.global_position.x), roundi(drop.global_position.z)])
 	out.sort()
 	return out
+
+
+func _scribble(value: Variant) -> void:
+	if value is Dictionary:
+		for key in value:
+			_scribble(value[key])
+		value["scribble"] = true
+	elif value is Array and not value.is_read_only():
+		for one in value:
+			_scribble(one)
+		if not value.is_typed():
+			value.append("scribble")
 
 
 func _run() -> void:
@@ -64,16 +76,14 @@ func _run() -> void:
 	_t.check("something smashed paid", smashed != "", smashed)
 	var paid: Dictionary = pieces.loot()
 
-	# One ring sells.
-	var ring: Dictionary = {}
-	for fab in game.build.fabricators.records():
-		if fab.kind == "line":
-			ring = fab
-			break
-	if not ring.is_empty():
-		game.build.fabricators.sold(ring)
-	var price: int = game.build.fabricators.price_of(ring, game.run.parts) if not ring.is_empty() else 0
-	var ring_at: Vector3 = ring.get("at", Vector3.ZERO)
+	# The rack sells one part.
+	var rack = await _c.selling()
+	var first: int = rack.price(rack.hooks[1].row)
+	await _c.ram(rack.hooks[0])
+	_t.check("the next piece is dearer", rack.price(rack.hooks[1].row) > first, "%d, was %d" % [rack.price(rack.hooks[1].row), first])
+	var shelves: Dictionary = _c.shelves()
+	game.player.reset_to(game.ctx.terrain.spawn_point(1) + Vector3.UP * 2.0)
+	await _c.ticks(20)
 
 	game.world.activities.pay_find("a_find", Vector3.ZERO, ["common"])
 	game.world.rogue_plan = {}
@@ -90,6 +100,10 @@ func _run() -> void:
 	var before: Dictionary = _c.held()
 	_t.check("Continue goes on", await _c.again_at_once())
 	game = _c.game
+	# A worker reads the document while the game goes on, so no list in it may be one the game still holds.
+	var given := JSON.stringify(game.ctx.given.to_doc())
+	_scribble(game.ctx.given.to_doc())
+	_t.check("the document is a copy to the last list", JSON.stringify(game.ctx.given.to_doc()) == given)
 	_t.eq("the run is as it was", _c.difference(before, _c.held()), "")
 	_t.eq("the streams of luck go on", _streams(game.build), streams)
 	_t.eq("the dry spell goes on", game.build.dropper.dry, 9)
@@ -99,10 +113,7 @@ func _run() -> void:
 	now.sort()
 	gone.sort()
 	_t.eq("the scrap that was picked up is gone", now, gone)
-	if not ring.is_empty():
-		for fab in game.build.fabricators.records():
-			if fab.at.is_equal_approx(ring_at):
-				_t.eq("the ring asks its new price", game.build.fabricators.price_of(fab, game.run.parts), price)
+	_t.eq("the rack asks its new price for the same pieces", _c.shelves(), shelves)
 	_t.eq("what lay about lies there", _lying(game), lying)
 	await _c.built()
 	pieces = game.ctx.destructibles
@@ -118,5 +129,67 @@ func _run() -> void:
 	_t.eq("the same find pays nothing", game.run.parts.size(), parts)
 	if active != "":
 		_t.eq("the tool is in its slot", game.combat.actives.active_id, active)
+	for stage in [1, 2, 3, 5]:
+		await _laid_once(stage)
 	_c.close()
 	quit(_t.verdict())
+
+
+# The spots of all pieces on the field, to the tenth of a metre.
+func _spots(game) -> Array:
+	var out: Array = game.build.scrap.resting_places().map(func(at): return Vector2i(roundi(at.x * 10.0), roundi(at.z * 10.0)))
+	out.sort()
+	return out
+
+
+# A piece the ball has drawn flies after it until it is taken, so the field is compared once nothing flies any more.
+# The ball is set back to the start from up to 450 m away, and a piece drawn at the last moment needs 20 s for that.
+func _at_rest(game) -> bool:
+	var was := []
+	for i in 120:
+		await _c.ticks(30)
+		var now := _spots(game)
+		if now == was:
+			return true
+		was = now
+	return false
+
+
+# What a park lays out pays once, in both parks with a trail of scrap and one park of each later world: Continue twice in
+# a row, and what was picked up and what still lies there stay the same.
+func _laid_once(stage: int) -> void:
+	var game = _c.game
+	game.flow.enter_stage(stage, Vector3(0.0, 0.0, 14.0), false)
+	await _c.built()
+	var trail: Array = game.build.scrap.trail_points()
+	_t.eq("%d: only the first world lays a trail, and nothing is laid by luck" % stage, [not trail.is_empty(), game.ctx.terrain.scrap_lines(stage)], [stage <= 2, []])
+	await _c.ticks(90)
+	var caches: Array = game.build.scrap.caches()
+	_t.check("%d: caches lie at the ribs" % stage, not caches.is_empty(), "%d" % caches.size())
+	var scrap: int = game.run.scrap
+	for i in mini(5, trail.size()):
+		await _c.roll_to(trail[i * (trail.size() / 5)], 12)
+	var panels: int = game.run.panels.size()
+	await _c.roll_to(caches[0].at, 30)
+	game.player.reset_to(game.ctx.terrain.spawn_point(stage) + Vector3.UP * 2.0)
+	_t.check("%d: every piece the ball drew has reached it" % stage, await _at_rest(game))
+	var gone: Array = game.build.scrap.laid_gone()
+	_t.check("%d: pieces of the trail were picked up" % stage, trail.is_empty() or (game.run.scrap > scrap and gone.size() >= 5), "%d of %d" % [gone.size(), trail.size()])
+	_t.eq("%d: a cache was picked up" % stage, [game.run.panels.size(), game.build.scrap.caches().size()], [panels + 1, caches.size() - 1])
+	gone.sort()
+	var lie := _spots(game)
+	game.flow.keep_now()
+	var before: Dictionary = _c.held()
+	for time in ["once", "twice"]:
+		if T.plant_active("--plant-moved-spots"):
+			_c.change_progress(func(doc): doc.given.kept.laid_scrap = doc.given.kept.laid_scrap.map(func(spot): return "%d_0" % int(spot)))
+		_t.check("%d, %s: Continue goes on" % [stage, time], await _c.again())
+		game = _c.game
+		await _c.built()
+		await _c.ticks(90)
+		_t.eq("%d, %s: the total stays" % [stage, time], _c.difference(before, _c.held()), "")
+		var now: Array = game.build.scrap.laid_gone()
+		now.sort()
+		_t.eq("%d, %s: what was picked up is gone" % [stage, time], now, gone)
+		_t.eq("%d, %s: no piece more and none less lies there" % [stage, time], _spots(game), lie)
+		game.flow.keep_now()

@@ -523,6 +523,11 @@ func in_sight_of(ball: Vector3) -> bool:
 	return mount_driver == null or not mount_driver.has_method("in_sight_of") or mount_driver.in_sight_of(self, ball)
 
 
+# The same for its announcement: one that must be seen for it says whether it is.
+func in_plain_view() -> bool:
+	return mount_driver == null or not mount_driver.has_method("in_plain_view") or mount_driver.in_plain_view(self)
+
+
 func _charge_allowed() -> bool:
 	var gate = spec.get("charge_allowed")
 	if gate is Callable and gate.is_valid() and not gate.call():
@@ -703,6 +708,12 @@ func _step_mounting(delta: float) -> void:
 	if flat.length_squared() > 0.0:
 		_carry_ring(telegraph(), flat)
 		_carry_ring(_core_ring, flat)
+
+
+# Where its mount puts it right now, for whoever brings it there.
+func stand_point() -> Vector3:
+	var offset = mount_driver.mount_offset(self, _mount_clock) if mount_driver != null else Vector3.ZERO
+	return home + offset if offset is Vector3 else home
 
 
 func _carry_ring(ring: Node3D, flat: Vector3) -> void:

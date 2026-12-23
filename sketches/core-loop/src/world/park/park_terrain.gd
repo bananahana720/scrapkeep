@@ -383,6 +383,10 @@ const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 const PATCH_NOISE_PX := 256
 const WORLD_PAINT := "res://assets/shaders/world_surface.gdshaderinc"
+const SUN_FLOOR := "res://assets/shaders/sun_floor.gdshaderinc"
+# The line of Terrain3D's own vertex() after which the floor stands where it is drawn.
+const FLOOR_PLACED := "VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz;"
+const SUN_FLOOR_LINE := "\n\tif (IN_SHADOW_PASS) VERTEX.z -= sun_floor_drop(PROJECTION_MATRIX, INV_VIEW_MATRIX);"
 static var _patch_noise: Texture2D
 static var _generated_shader_code := ""
 static var _override_shaders: Dictionary = {}
@@ -480,11 +484,13 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	# A concave bank can rise between a legal lens position and the pod,
 	# especially when looking up from below. Cut only rays through the
 	# sphere, only before the closest approach. Keep its floor and shadow.
-	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\nuniform sampler2D cliff_mask : filter_linear, repeat_disable, hint_default_black;\n")
+	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\nuniform sampler2D cliff_mask : filter_linear_mipmap, repeat_disable, hint_default_black;\n")
 	var fragment := code.find("{", code.find("void fragment()"))
 	code = code.insert(fragment + 1, """
 	// Steep rock is drawn by cliff_skin.gd, see CliffShape.Ground.mask().
-	if (texture(cliff_mask, (v_vertex.xz + 801.0) / 1602.0).r * 255.0 > 220.0) { discard; }
+	vec2 on_mask = (v_vertex.xz + 801.0) / 1602.0;
+	if (textureLod(cliff_mask, on_mask, 0.0).r * 255.0 > 220.0) { discard; }
+
 	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
 		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
 		vec3 ray_to_ball = horde_sight_ball.xyz - CAMERA_POSITION_WORLD;
@@ -498,6 +504,10 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	# A park with a stone of its own brings its functions in a second include, named on the first line.
 	var paint := WORLD_PAINT if not banks.code.begins_with("// Paint: ") else banks.code.get_slice("\n", 0).trim_prefix("// Paint: ")
 	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % paint)
+	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % SUN_FLOOR)
+	var placed := code.find(FLOOR_PLACED)
+	assert(placed >= 0, "Terrain3D no longer places its floor with that line")
+	code = code.insert(placed + FLOOR_PLACED.length(), SUN_FLOOR_LINE)
 	shader.code = code.insert(code.rfind("}"), banks.code)
 	shader.set_meta(&"generated", _generated_shader_code)
 	shader.set_meta(&"banks", banks)

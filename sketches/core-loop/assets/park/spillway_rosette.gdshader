@@ -4,6 +4,8 @@ render_mode cull_disabled;
 // The reeds and vines the Spillway's banks are modelled with, as they stand in December:
 // dry straw, no light of their own. The same models carry succulent pads and ground mats,
 // which nothing here grows; they are not drawn.
+#include "res://assets/shaders/plant_lens.gdshaderinc"
+
 global uniform float water_flow_scale;
 uniform sampler2D erosion : source_color, repeat_enable, filter_linear_mipmap;
 varying vec3 point;
@@ -19,6 +21,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (plant_in_the_way(VERTEX, VIEW_MATRIX, FRAGCOORD.xy, IN_SHADOW_PASS)) {
+		discard;
+	}
 	vec3 speckle = texture(erosion, vec2(point.x + 0.8 * point.z, point.y + 0.23 * point.z) * 0.65).rgb;
 	float tone = dot(COLOR.rgb, vec3(0.3, 0.59, 0.11));
 	// Dead brown at the root, bleached toward the tip.

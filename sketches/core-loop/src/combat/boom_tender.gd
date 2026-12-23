@@ -80,6 +80,7 @@ var _floats: MultiMeshInstance3D
 var _reel: Node3D
 var _lamps: MultiMeshInstance3D
 var _buoy_rest_xform := Transform3D.IDENTITY
+var _thrown_buoy: MeshInstance3D
 var _buoy_throw := false
 var _buoy_returned := false
 var _buoy_hit_player := false
@@ -110,6 +111,11 @@ func _build_crew() -> void:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height)
+		return
 	var parts := _parts()
 	var dress := Node3D.new()
 	dress.name = "BoomTenderBody"
@@ -223,6 +229,11 @@ func _multimesh(node_name: String, mesh: Mesh, count: int, colours: bool) -> Mul
 
 
 func _pop_float(i: int) -> void:
+	if machine != null:
+		var loose: Node3D = machine.take_off("Part_Float%d" % (i + 1))
+		if loose != null:
+			loose.queue_free()
+		return
 	for node in [_floats, _lamps]:
 		if node != null:
 			var mm: MultiMesh = (node as MultiMeshInstance3D).multimesh
@@ -432,11 +443,25 @@ func _live_buoy(delta: float) -> bool:
 
 
 func _place_buoy_visual(world_at: Vector3, spin: float) -> void:
+	if machine != null:
+		_roll_machine_buoy(world_at, spin)
+		return
 	if _floats == null or _boom == null or not _boom.is_inside_tree():
 		return
 	var local_at := _boom.to_local(world_at)
 	var rot := Basis(Vector3.RIGHT, spin * EnemyMotion.motion_scale) * Basis.from_scale(Vector3.ONE * (BUOY_SCALE * BUOY_THROW_SCALE))
 	_floats.multimesh.set_instance_transform(FLOAT_OUT.size(), Transform3D(rot, local_at))
+
+
+func _roll_machine_buoy(world_at: Vector3, spin: float) -> void:
+	if world_root == null or not world_root.is_inside_tree():
+		return
+	if not is_instance_valid(_thrown_buoy):
+		_thrown_buoy = machine.shot()
+		world_root.add_child(_thrown_buoy)
+		machine.show_load(0.0)
+	var across := Basis(Vector3.UP, atan2(-_heading.x, -_heading.z))
+	_thrown_buoy.global_transform = Transform3D(across * Basis(Vector3.RIGHT, -spin * EnemyMotion.motion_scale), world_at)
 
 
 func _bowl_through(ball: Vector3) -> void:
@@ -516,8 +541,26 @@ func _on_end() -> void:
 	_buoy_return_t = 0.0
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
+	if is_instance_valid(_thrown_buoy):
+		_thrown_buoy.queue_free()
+		_thrown_buoy = null
+		machine.show_load(1.0)
 	if _floats != null:
 		_floats.multimesh.set_instance_transform(FLOAT_OUT.size(), _buoy_rest_xform)
+
+
+func _reset_tool_for_pool() -> void:
+	if machine == null:
+		return
+	for i in popped.size():
+		if popped[i]:
+			_pop_float(i)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_thrown_buoy):
+		_thrown_buoy.queue_free()
+	super()
 
 
 func _pose() -> void:

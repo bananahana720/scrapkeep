@@ -63,12 +63,14 @@ func _loose() -> void:
 	_side = -_side
 	_mark(ball)
 	_mark(ball + run * WARN + ahead.cross(Vector3.UP) * BESIDE * _side)
-	_fact(CREAK, ball)
+	if _warden.fleet != null:
+		_warden.fleet.events().world_fact.emit(CREAK, ball)
 
 
 func _mark(at: Vector3) -> void:
 	var up: float = _rig.ground.height(at.x, at.z)
 	var ring: Node3D = Telegraph.ring(_rig.get_parent(), _rig.ground, Threat.Type.INSTANT, Vector3(at.x, up, at.z), RADIUS)
+	ring.tall = true  # The rock falls from above.
 	var rock: Node3D = _rig.make_rock(ROCK)
 	rock.global_position = Vector3(at.x, up + DROP, at.z)
 	falls.append({"at": Vector3(at.x, up, at.z), "age": 0.0, "ring": ring, "rock": rock, "down": false})
@@ -103,15 +105,11 @@ func _land(fall: Dictionary) -> void:
 			_warden.deal_big_hit(rock_push(target.planar_velocity().normalized()))
 		fall["ring"].queue_free()
 	_rig.shatter_rock(fall["rock"])
-	_fact(FACT, fall["at"])
+	if _warden.fleet != null:
+		_warden.fleet.events().world_fact.emit(FACT, fall["at"])
 
 
 func _drop_nodes(fall: Dictionary) -> void:
 	for key in ["ring", "rock"]:
 		if is_instance_valid(fall[key]):
 			fall[key].queue_free()
-
-
-func _fact(kind: String, at: Vector3) -> void:
-	if _warden.fleet != null:
-		_warden.fleet.events().world_fact.emit(kind, at)

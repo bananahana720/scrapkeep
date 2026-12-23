@@ -3,6 +3,7 @@
 extends SceneTree
 
 const Palette := preload("res://src/core/palette.gd")
+const LaidPart := preload("res://src/combat/laid_part.gd")
 const GLB := "res://assets/models/world_one/enemy_ramp_flipper.glb"
 const BASE_CONSTS := {"PLATE_RADIUS": 3.6, "LEAD": .9, "TILT": .35, "FLING_UP": 12.0,
 	"FLING_SIDE": 11.0, "RIDE_UP": 9.0, "HP": 45.0}
@@ -72,8 +73,13 @@ func _measure(node: Node) -> Dictionary:
 			result.tris += int((idx.size() if idx != null else vs.size()) / 3)
 			result.vertices += vs.size()
 			result.draws += 1
-			var mat := _mat(mi, s) as BaseMaterial3D
-			result.opaque = result.opaque and mat != null and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and mat.albedo_color.a == 1.0
+			var own := _mat(mi, s)
+			# The moving plate has a shader of its own, which leaves dots out instead of blending.
+			if own is ShaderMaterial and own.shader == LaidPart.SHADER:
+				result.opaque = result.opaque and not own.shader.code.contains("ALPHA") and own.get_shader_parameter("base_albedo").a == 1.0
+			else:
+				var mat := own as BaseMaterial3D
+				result.opaque = result.opaque and mat != null and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and mat.albedo_color.a == 1.0
 			var colors = a[Mesh.ARRAY_COLOR]
 			if colors != null:
 				for c: Color in colors:
@@ -148,6 +154,10 @@ func _paint(enemy: Node3D, body: MeshInstance3D, plate: MeshInstance3D, raw: Nod
 	for mi in [body, plate]:
 		for s in mi.mesh.get_surface_count():
 			if mi == body and s == slot:
+				continue
+			if mi == plate:
+				var own := _mat(mi, s) as ShaderMaterial
+				painted = painted and own != null and own.shader == LaidPart.SHADER and own.get_shader_parameter("use_vertex_color") and is_equal_approx(own.get_shader_parameter("roughness"), .8)
 				continue
 			var mat := _mat(mi, s) as StandardMaterial3D
 			painted = painted and mat != null and mat.vertex_color_use_as_albedo and is_equal_approx(mat.roughness, .8)

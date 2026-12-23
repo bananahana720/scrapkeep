@@ -22,6 +22,7 @@ const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const PerchPoints := preload("res://src/world/perch_points.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const BackPlaces := preload("res://src/world/back_places.gd")
 const SafeGround := preload("res://src/world/safe_ground.gd")
 
 const FREE_RUN_STEPS := 4
@@ -558,12 +559,17 @@ func geometry_root(index: int) -> Node3D:
 	return _roots[_ensure(index)]
 
 
-# The plants of a stage give way to a rolling ball; returns where shrubs broke.
+# The plants of a stage give way to a rolling ball; returns where something broke.
 func roll_through_plants(index: int, centre: Vector3, radius: float, velocity: Vector3) -> Array[Vector3]:
-	var plants = _plants.get(index - 1)
-	if is_instance_valid(plants):
-		return plants.roll_through(centre, radius, velocity)
-	return [] as Array[Vector3]
+	var broken: Array[Vector3] = []
+	var root := _roots[index - 1] if index >= 1 and index <= _roots.size() else null
+	if not is_instance_valid(root):
+		return broken
+	# The park's own holder, and any a recipe has perched under this stage.
+	for plants: Node3D in root.get_tree().get_nodes_in_group(Flora.GROUP):
+		if root.is_ancestor_of(plants):
+			broken.append_array(plants.roll_through(centre, radius, velocity))
+	return broken
 
 
 func height(x: float, z: float) -> float:
@@ -998,7 +1004,7 @@ func _safe_ground():
 		var m = map()
 		var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/%s/graph.bin" % m.park["map"])
 		if graph != null:
-			_safe = SafeGround.new(graph, m.play_rect, m.spawn, entry_heading(stage), free_run)
+			_safe = SafeGround.new(graph, m.play_rect, m.spawn, entry_heading(stage), free_run, BackPlaces.of(m.park["map"]))
 	return _safe
 
 

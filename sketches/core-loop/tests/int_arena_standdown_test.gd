@@ -188,6 +188,8 @@ func _step() -> void:
 				if _cycle != null:
 					_cycle.phase = FloodCycle.HIGH
 					_cycle.elapsed = 0.0
+				# These maps have no place for a rack, so one is hung by hand for the arena to clear away.
+				_build().racks.hang_shop(_game.player.shown_position() + Vector3.RIGHT * 40.0, Vector3.FORWARD, 3)
 				_phase = "live"
 				_wait = 0
 		"gate":
@@ -259,12 +261,12 @@ func _live_content(report: bool) -> bool:
 	var floor_y: float = world.terrain.height(basin["centre"].x, basin["centre"].y)
 	var water: float = world.flood.surface_y() - floor_y
 	var scrap: int = _build().scrap.count()
-	var fabs: int = _build().fabricators.records().size()
+	var fabs: int = _build().racks.wares().size()
 	var live: bool = director_enemies >= 2 and water > 3.0 and scrap > 0 and _pickup_nodes(_build().scrap) > 0 and fabs > 0 and is_instance_valid(_game.flow.warden)
 	if report:
 		_live = {"director": director_enemies, "water": water, "scrap": scrap, "fabs": fabs}
 		_report("stage 3 live", live,
-			"after %.1f s of stage 3: %d director enemies alive (%d enemies in all), flood %.1f m deep, %d scrap pickups, %d fabricators, Warden standing"
+			"after %.1f s of stage 3: %d director enemies alive (%d enemies in all), flood %.1f m deep, %d scrap pickups, %d wares, Warden standing"
 				% [_wait / 90.0, director_enemies, get_nodes_in_group("enemy").size(), water, scrap, fabs])
 	return live
 
@@ -343,15 +345,16 @@ func _step_window() -> void:
 	_report("%s no pushes" % which, _probe.ticks >= WINDOW - 2 and _probe.worst == 0.0,
 		"largest push handed to the ball over %d arena ticks was %.3f m/s^2, with the ball held in the old flood basin %d ticks of every %d and the stage flood clock forced high"
 			% [_probe.ticks, _probe.worst, DUNK_TICKS, DUNK_EVERY])
-	var fab_nodes: int = build.fabricators.get_child_count()
+	# The one dark lamp all racks share stays: freed with its stage it crashes the renderer. Whatever shows counts.
+	var fab_nodes: int = build.racks.get_children().filter(func(node: Node3D) -> bool: return node.visible).size()
 	var scrap_nodes := _pickup_nodes(build.scrap)
 	var pickups: int = build.scrap.count() + build.scrap.panel_count() + build.scrap.cog_count()
 	var gate_nodes: int = build.gates.get_child_count()
-	_report("%s no stage scrap or fabricators" % which,
-		pickups == 0 and scrap_nodes == 0 and build.fabricators.records().is_empty() and fab_nodes == 0
+	_report("%s no stage scrap or racks" % which,
+		pickups == 0 and scrap_nodes == 0 and build.racks.wares().is_empty() and fab_nodes == 0
 			and gate_nodes == 0 and not build.gates.is_open() and _scrap_events - w["scrap"] == _discoveries - w["discoveries"],
-		"%d pickups (%d active nodes), %d fabricators (%d nodes), %d gate nodes, %d scrap_collected over 5 s against %d discovery bursts"
-			% [pickups, scrap_nodes, build.fabricators.records().size(), fab_nodes, gate_nodes, _scrap_events - w["scrap"],
+		"%d pickups (%d active nodes), %d wares (%d racks or lamps showing), %d gate nodes, %d scrap_collected over 5 s against %d discovery bursts"
+			% [pickups, scrap_nodes, build.racks.wares().size(), fab_nodes, gate_nodes, _scrap_events - w["scrap"],
 				_discoveries - w["discoveries"]])
 	_report("%s stage maps parked" % which, w["maps_seen"] == 0 and w["maps_solid"] == 0 and w["ray_hits"] == 0,
 		"at 5 ticks and at 4.9 s: %d stage maps visible, %d stage colliders in the physics space, %d world-layer hits under the arena"
@@ -414,9 +417,9 @@ func _check_replay() -> void:
 	var holder: Node3D = terrain.geometry_root(3)
 	var build = _build()
 	_report("replay restores stage 3", _game.flow.in_stage() and holder.is_visible_in_tree() and _in_space(holder) > 0
-			and build.scrap.count() > 0 and not build.fabricators.records().is_empty(),
-		"T replay: flow in %s, stage 3 map shown %s with %d colliders in space, %d scrap pickups, %d fabricators"
-			% [_game.flow.state_name(), holder.is_visible_in_tree(), _in_space(holder), build.scrap.count(), build.fabricators.records().size()])
+			and build.scrap.count() > 0,
+		"T replay: flow in %s, stage 3 map shown %s with %d colliders in space, %d scrap pickups"
+			% [_game.flow.state_name(), holder.is_visible_in_tree(), _in_space(holder), build.scrap.count()])
 
 
 func _finish() -> bool:

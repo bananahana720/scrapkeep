@@ -84,6 +84,12 @@ func set_equipment(id: String) -> void:
 	queue_redraw()
 
 
+# For a thing that is no part and has only an icon.
+func set_mark(mark: Texture2D) -> void:
+	_equipment = mark
+	queue_redraw()
+
+
 func sign_margin() -> float:
 	return SIGN_MARK + ICON_GAP if _equipment != null else 0.0
 

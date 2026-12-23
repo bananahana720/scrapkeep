@@ -48,6 +48,9 @@ func _check(doc: Dictionary) -> void:
 	game.run_store_path = PATH
 	root.add_child(game)
 	var offered: bool = game.flow.continue_ready
+	# --plant-first-park-stays: the arena is told its park is loaded already, so the first one is not given up.
+	if doc.get("cleared", false) and "--plant-first-park-stays" in OS.get_cmdline_user_args():
+		game.ctx.terrain.stage = int(doc.stage)
 	game.request_play("resume")
 	var arena: bool = doc.get("cleared", false)
 	var state: String = game.flow.state_name()
@@ -58,5 +61,18 @@ func _check(doc: Dictionary) -> void:
 		"boss" if arena else "park", doc.stage, offered, state, game.run.stage, fighting, "PASS" if ok else "FAIL"])
 	if not ok:
 		_failures += 1
+	if arena and int(doc.stage) < game.ctx.stages.COUNT:
+		_check_next_ground(game, int(doc.stage) + 1)
 	game.free()
 	DirAccess.remove_absolute(PATH)
+
+
+# The park after the boss is drawn: its ground has one of the two pictures.
+func _check_next_ground(game: Node3D, next: int) -> void:
+	var terrain = game.ctx.terrain
+	terrain.prepare(next)
+	var drawn: bool = terrain.park_ground(next) != null and terrain.park_ground(next).terrain3d != null
+	print("[after the boss, park %d] behind the arena park %d, ground drawn %s -> %s" % [
+		next, terrain.stage, drawn, "PASS" if drawn else "FAIL"])
+	if not drawn:
+		_failures += 1

@@ -1,0 +1,15 @@
+{
+ "assets": [
+  {
+   "id": "needle_cap",
+   "path": "res://assets/models/camp/needle_cap.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/wish_thing.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/needle_cap.py",
+    "note": "Built from plain geometry by the script: a turning copper chimney cowl of eight blades on an iron sleeve."
+   }
+  }
+ ]
+}

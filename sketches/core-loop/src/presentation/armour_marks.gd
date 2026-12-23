@@ -11,6 +11,7 @@ const ICON_SIZE := 0.52
 const READ_STATES := {"resisted": "dented", "weak": "zzapped"}
 const CODEX_OF := {"plated": "armour_plated", "wet": "armour_wet"}
 const BADGE_SHADER := preload("res://assets/shaders/actor_armour_badge.gdshader")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 
 var ctx
 var fx
@@ -71,15 +72,16 @@ func _on_spawned(enemy: Node3D, _kind: String) -> void:
 	_badge(enemy)
 
 
-func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
-	if not is_instance_valid(enemy) or not enemy.has_meta("armour_read"):
+func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
+	if not is_instance_valid(enemy) or not enemy.has_meta("armour_read") or DullHit.futile(ctx, enemy):
 		return
 	var read := String(enemy.get_meta("armour_read"))
 	var armour := DamageFamilies.armour_of(enemy)
 	if read == "" or armour == "":
 		return
 	var key := armour + ":" + read
-	if not _shown.has(key) and _stamp(enemy, String(READ_STATES.get(read, ""))):
+	# No word over a machine a gun is shooting; a heavier blow says it.
+	if not _shown.has(key) and not EventKinds.is_light_hit(kind) and _stamp(enemy, String(READ_STATES.get(read, ""))):
 		_shown[key] = true
 	if known(armour) and not _badged_armours.has(armour):
 		_badged_armours[armour] = true
