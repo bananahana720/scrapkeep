@@ -1209,6 +1209,71 @@
      "tilt_deg": 0
     }
    ]
+  },
+  "gear_drop": {
+   "story": "What two hands let fall at once: a hose, a coat and the steels.",
+   "props": [
+    {
+     "kind": "hose_reel",
+     "v": "b",
+     "at": [
+      0,
+      0
+     ],
+     "yaw_deg": 40,
+     "scale": 0.9,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "coat_hooks",
+     "v": "b",
+     "at": [
+      -3.4,
+      -1.2
+     ],
+     "yaw_deg": 65,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "drill_steels",
+     "v": "b",
+     "at": [
+      2.4,
+      -2.2
+     ],
+     "yaw_deg": 115,
+     "scale": 1.0,
+     "tilt_deg": 0
+    }
+   ]
+  },
+  "cart_left": {
+   "story": "A tin cart left where its wheels stopped, the pusher's coat beside the way back.",
+   "props": [
+    {
+     "kind": "tin_cart",
+     "v": "b",
+     "at": [
+      0,
+      0
+     ],
+     "yaw_deg": 20,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "coat_hooks",
+     "v": "b",
+     "at": [
+      -6,
+      -3
+     ],
+     "yaw_deg": 65,
+     "scale": 1.0,
+     "tilt_deg": 0
+    }
+   ]
   }
  },
  "spots": [
@@ -1821,6 +1886,26 @@
    ],
    "yaw_deg": -144.2,
    "near": "great_room: gear dropped at the rim"
+  },
+  {
+   "id": "sc1_gear_drop",
+   "template": "gear_drop",
+   "at": [
+    63.0,
+    121.0
+   ],
+   "yaw_deg": -120.0,
+   "near": "crosscut_drift: gear dropped beside the short cut"
+  },
+  {
+   "id": "ed1_cart_left",
+   "template": "cart_left",
+   "at": [
+    78.0,
+    -332.0
+   ],
+   "yaw_deg": 0.0,
+   "near": "east_drift_1: a cart left at the rim"
   }
  ],
  "litter": {
