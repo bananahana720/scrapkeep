@@ -75,9 +75,9 @@ func _spawn(kind: String, x: float, z: float):
 	at.y = game.ctx.terrain.height(x, z) + 1.2
 	var unit = game.combat.spawn_enemy(kind, at)
 	unit.hit_player.connect(func(_amount: float, _shove: Vector3): hits += 1)
-	await _frames(2)
 	unit.hp = 100000.0
 	unit.max_hp = 100000.0
+	await _frames(2)
 	return unit
 
 
@@ -190,11 +190,15 @@ func _bowls_over() -> void:
 	var unit = await _spawn("hooker", START.x - 6.0, START.y)
 	game.player.reset_to(_ground(START.x, START.y), Vector3(SPEED, 0.0, 0.0))
 	unit.take_in_tow()
-	await _frames(hz)
-	# Behind the ball and in front of the machine on its line, so only that one can strike it.
-	var way: Vector3 = game.player.ball_position() - unit.global_position
-	way.y = 0.0
-	var at: Vector3 = unit.global_position + way.normalized() * 3.6
+	var way := Vector3.ZERO
+	for tick in hz * 2:
+		await physics_frame
+		way = game.player.ball_position() - unit.global_position
+		way.y = 0.0
+		if tick > hz / 2 and way.length() > Crew.TOW_LENGTH - 0.3:
+			break
+	# On the taut line, nearer to the ball: that one is gone already, and the machine comes along behind it.
+	var at: Vector3 = game.player.ball_position() - way.normalized() * 2.8
 	var other = await _spawn("chaser", at.x, at.z)
 	other.set_physics_process(false)
 	var before: float = other.hp
@@ -204,7 +208,7 @@ func _bowls_over() -> void:
 		apart = minf(apart, unit.global_position.distance_to(other.global_position))
 	unit.take_damage(unit.hp * 2.0)
 	t.check("whatever strikes it, it stays on the line", unit.towing() and not unit.is_dead(), "")
-	t.check("a machine in tow bowls over what it meets", unit.bowled > 0 and other.hp < before, "%d hits, %.0f damage, %.1f m apart at the nearest" % [unit.bowled, before - other.hp, apart])
+	t.check("a machine in tow bowls over what it meets", unit.bowled > 0 and other.hp < before, "%d hits, %.0f damage, %.1f m apart at the nearest, %.1f m of line" % [unit.bowled, before - other.hp, apart, way.length()])
 	var gone: WeakRef = weakref(unit)
 	await _frames(hz * 3)
 	t.check("and falls apart when the line breaks", gone.get_ref() == null or gone.get_ref().is_dead(), "")
