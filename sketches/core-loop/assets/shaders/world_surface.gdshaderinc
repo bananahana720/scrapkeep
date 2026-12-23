@@ -9,6 +9,8 @@ global uniform sampler2DArray world_nr : filter_linear_mipmap_anisotropic, repea
 global uniform sampler2D world_deposits : filter_linear_mipmap, repeat_disable;
 global uniform sampler2D world_lava : filter_linear, repeat_disable;
 global uniform sampler2D world_bedding : filter_linear, repeat_enable;
+global uniform sampler2DArray world_works : filter_linear_mipmap, repeat_disable;
+global uniform vec4 world_works_rect;
 global uniform vec2 world_dip;
 global uniform vec3 world_excavation;
 global uniform float world_column_m;
@@ -118,15 +120,15 @@ WorldScan world_stone(float layer, vec3 p, vec3 dx, vec3 dy, vec3 w, float metre
 }
 
 Surface world_finish(WorldScan s, vec3 p, vec3 n, float pixel, float moisture) {
-	vec2 marks = water_marks(p);
-	float wet = max(moisture, marks.x);
-	s.ah.rgb = mix(s.ah.rgb, s.ah.rgb * 1.3 + vec3(0.18, 0.16, 0.135), 0.67 * marks.y);
+	vec2 traces = water_marks(p);
+	float wet = max(moisture, traces.x);
+	s.ah.rgb = mix(s.ah.rgb, s.ah.rgb * 1.3 + vec3(0.18, 0.16, 0.135), 0.67 * traces.y);
 	vec3 slope = s.slope - n * dot(n, s.slope);
 	float fine = 1.0 - smoothstep(0.025, 0.24, pixel);
 	vec3 normal = normalize(n + slope * mix(0.22, 0.84, fine));
-	float roughness = mix(max(s.roughness, 0.82), s.roughness, fine);
+	float gloss = mix(max(s.roughness, 0.82), s.roughness, fine);
 	float cavity = 1.0 - 0.28 * (1.0 - smoothstep(0.05, 0.45, s.ah.a));
-	return Surface(s.ah.rgb * (1.0 - 0.52 * wet), normal, mix(roughness, 0.32, wet), cavity);
+	return Surface(s.ah.rgb * (1.0 - 0.52 * wet), normal, mix(gloss, 0.32, wet), cavity);
 }
 
 // Each texel is centred on a two-metre ground sample. Distances saturate
@@ -248,9 +250,9 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	// through dozens of offsets across a single filtered texel.
 	int index = int(fract(phase) * float(textureSize(world_bedding, 0).x));
 	float key = floor(phase) + round(texelFetch(world_bedding, ivec2(index, 1), 0).r * 255.0);
-	float extent = 0.7 * pixel / world_beds.x;
-	vec3 lower = textureLod(world_bedding, vec2(phase - extent, 0.25), 0.0).rgb;
-	vec3 upper = textureLod(world_bedding, vec2(phase + extent, 0.25), 0.0).rgb;
+	float blur = 0.7 * pixel / world_beds.x;
+	vec3 lower = textureLod(world_bedding, vec2(phase - blur, 0.25), 0.0).rgb;
+	vec3 upper = textureLod(world_bedding, vec2(phase + blur, 0.25), 0.0).rgb;
 	strata.rgb = (lower + 2.0 * strata.rgb + upper) * 0.25;
 	vec2 span = vec2(4.0) + 7.0 * vec2(world_grain(vec2(key, 3.5)), world_grain(vec2(4.3, key)));
 	vec2 grid = (q.xz + vec2(0.23, 0.17) * (fault.ah.a - 0.5)) / span + vec2(0.27, 0.61) * key;
@@ -275,8 +277,8 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	// Ledge runoff gathers in narrow tongues, then tapers with the fall.
 	float along_wall = p.x + p.z;
 	vec2 flow = vec2(along_wall, bed / 12.0);
-	float stain = 0.69 * world_patch(flow) + 0.31 * world_patch(flow * 2.54 + 8.27);
-	float tongue = stain * (1.0 - 0.42 * below) * (1.12 - 0.34 * s.ah.a);
+	float blot = 0.69 * world_patch(flow) + 0.31 * world_patch(flow * 2.54 + 8.27);
+	float tongue = blot * (1.0 - 0.42 * below) * (1.12 - 0.34 * s.ah.a);
 	float varnish = smoothstep(0.57, 0.66, tongue) * (1.0 - smoothstep(0.84, 1.0, below));
 	varnish *= 1.0 - smoothstep(0.28, 0.65, facet.y);
 	if (varnish > 0.0) {
@@ -327,10 +329,10 @@ Surface world_ground(vec3 p, vec3 n, vec4 masks, float wet) {
 		s = world_blend(s, world_flat(world_floor_layers.w, p.xz, dx, dy, 2.0), masks.a);
 	}
 	if (masks.g > 0.0) {
-		WorldScan loose = world_gravel(p.xz, dx, dy, field.g < 8.0 ? 1.0 : 0.0);
-		loose.ah.rgb *= vec3(1.89, 1.36, 1.12);
-		float pebbles = masks.g * (0.38 + 1.16 * loose.ah.a);
-		s = world_blend(s, loose, pebbles);
+		WorldScan shingle = world_gravel(p.xz, dx, dy, field.g < 8.0 ? 1.0 : 0.0);
+		shingle.ah.rgb *= vec3(1.89, 1.36, 1.12);
+		float pebbles = masks.g * (0.38 + 1.16 * shingle.ah.a);
+		s = world_blend(s, shingle, pebbles);
 	}
 	if (masks.r > 0.0) {
 		WorldScan packed = world_scatter(world_floor_layers.y, p.xz, dx, dy, 2.53);
@@ -344,5 +346,7 @@ Surface world_ground(vec3 p, vec3 n, vec4 masks, float wet) {
 	s.ah.rgb *= 0.84 + 0.36 * wash;
 	return world_finish(s, p, n, max(length(dx), length(dy)), wet);
 }
+
+#include "res://assets/shaders/mine_ground.gdshaderinc"
 
 #endif

@@ -1,4 +1,4 @@
-# smoke: solo timeout=180s
+# smoke: solo timeout=300s
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -6,7 +6,9 @@ const Winch := preload("res://src/presentation/dam_winch.gd")
 const Dam := preload("res://src/combat/warden_dam.gd")
 const Flume := preload("res://src/combat/warden_flume.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const DamRide := preload("res://src/world/park/dam_ride.gd")
 const T := preload("res://tests/support/t.gd")
+const Count := preload("res://src/combat/dam_count.gd")
 var t := T.new("dam_warden_test")
 var game
 var writes := 0
@@ -52,27 +54,7 @@ func _run() -> void:
 			break
 		await physics_frame
 	t.check("door is open", d.sheet_live())
-	p.reset_to(game.ctx.terrain.drop_point(0, 578, 1.1), Vector3.BACK * 34.0)
-	var entered := false
-	var returned := false
-	for tick in 3 * Engine.physics_ticks_per_second:
-		await physics_frame
-		entered = entered or p.shown_position().z > 580.0
-		if entered and p.shown_position().z < 578.0 and p.planar_velocity().z < -20.0:
-			returned = true
-			break
-	t.check("undertow returns a miss inside three seconds", returned, str([p.shown_position(), p.planar_velocity()]))
-	var quick := 0
-	var back := false
-	for tick in 7 * Engine.physics_ticks_per_second:
-		await physics_frame
-		if p.planar_velocity().length() >= 15.0:
-			quick += 1
-		if p.planar_velocity().z >= 20.0 and p.shown_position().z < 520.0:
-			back = true
-			t.check("bank carries speed", quick >= (tick + 1) * 0.8)
-			break
-	t.check("lower bank returns the ball uphill without input", back, str([p.shown_position(), p.planar_velocity()]))
+	await _roll_out(w, d)
 	game.run.damage(1000000.0, "warden")
 	await physics_frame
 	game.flow.retry_stage()
@@ -100,35 +82,199 @@ func _run() -> void:
 	w = game.flow.warden
 	d = w.mount_driver
 	t.check("new stage resets the count", d != next and d.count.lane == 0 and not d.count.broken and d.count.phase == 1)
+	await _wakes(w)
+	w = await _again()
+	await _late(w)
+	w = await _again()
+	d = w.mount_driver
 	p.body().velocity_setting.connect(func(): writes += 1)
 	game.events.fight_phase_changed.connect(func(_fight, phase, total): phases.append([phase, total]))
 	game.ctx.spawner.strike(w, "ram", 400.0)
-	for i in 3:
+	for i in 2:
 		await _roll(w, d, i)
+	var helper = game.ctx.spawner.spawn_enemy("plated_brute", game.ctx.terrain.drop_point(9, 556, 1.2))
+	await _roll(w, d, 2)
+	t.check("the last blow throws the helpers down", is_instance_valid(helper) and helper.knockdown_left() > DamRide.STILL)
 	t.eq("boiler after second chunk", phases, [[1, 3], [2, 3], [3, 3]])
 	t.check("no draft on the last impact", not game.build.gates.visible and not game.flow.presenting_gates())
-	for i in int(0.72 * Engine.physics_ticks_per_second):
+	var dry := true
+	var asked := ""
+	for i in int((DamRide.STILL - 0.1) * Engine.physics_ticks_per_second):
 		await physics_frame
-	t.check("eye falls and opening stays empty", not game.build.gates.visible and game.build.gates.keep_clear_rects().is_empty())
-	for i in int(0.14 * Engine.physics_ticks_per_second):
+		dry = dry and not game.flow.ride_carrying()
+		asked += game.flow.objective_text()
+	t.check("the Warden falls and the opening stays empty", not game.build.gates.visible and game.build.gates.keep_clear_rects().is_empty())
+	t.check("no water takes the ball while the wreck lies there", dry)
+	t.eq("and nothing is asked of the player", asked, "")
+	for i in int(0.2 * Engine.physics_ticks_per_second):
 		await physics_frame
 	t.check("choice returns after the quiet", game.flow.presenting_gates() and game.build.gates.visible)
+	await _wreck(game.ctx.terrain.drop_point(4, 604, 1.05), Vector3.ZERO, "ball at the wall")
+	await _wreck(game.ctx.terrain.drop_point(0, 572, 1.05), Vector3.BACK * 25.0, "ball at 25 m/s")
+	await _wreck(game.ctx.terrain.drop_point(0, 580, 1.05), Vector3(18, 0, -18), "ball turning away at 25 m/s")
 	game.free()
 	quit(t.verdict())
 
 
-func _roll(w, d, i: int) -> void:
+# The bar and the fight begin with a ball that has rolled into the yard and has the Warden before it,
+# or with any blow that lands on it.
+func _wakes(w) -> void:
 	var p = game.player
-	var base: Vector3 = d.foot(w)
-	var top: float = d.crest(w).y
 	var hz := Engine.physics_ticks_per_second
-	var line := Vector3(base.x, 0, base.z - d.count.LAMP_RUN)
-	if i == 2:
-		line.x += -20.0 if "--left" in OS.get_cmdline_user_args() else 20.0
+	t.check("the beacon does not stand before the Warden's face", not game.beacon.visible)
+	_place(24.0, Vector3.BACK)
+	for i in 6:
+		await physics_frame
+	t.check("a ball in the air above the yard does not start the fight", not game.flow.engaged())
+	_place(1.05, Vector3.FORWARD)
+	var d = w.mount_driver
+	var health: float = game.run.hp
+	var quiet := true
+	for i in 60 * hz:
+		if i % (5 * hz) == 0:
+			_place(1.05, Vector3.FORWARD, Vector3.BACK * 9.0)
+		await physics_frame
+		quiet = quiet and not game.flow.engaged() and d.count.time == 0.0 and not d.sheet_live() and d.vent.remaining <= 0.0
+	t.check("a minute in the yard without a look at it leaves it asleep, dark and dry", quiet, str([game.flow.engaged(), d.count.time]))
+	t.check("and it takes no health", game.run.hp >= health)
+	game.ctx.spawner.strike(w, "bolt", 5.0)
+	await physics_frame
+	t.check("a shot from behind the camera starts the fight", game.flow.engaged())
+	w = await _again()
+	_place(1.05, Vector3.FORWARD)
+	# The drum pays out to the height of a ball that comes under it.
+	p.reset_to(w.mount_driver.crest(w) + Vector3.FORWARD * 4.0, Vector3.BACK * 12.0)
+	for i in hz / 10:
+		await physics_frame
+	t.check("a ball that touches it unseen starts the fight", game.flow.engaged())
+	w = await _again()
+	game.world.locks.lock_state = "armed"
+	_place(1.05, Vector3.BACK)
+	for i in 6:
+		await physics_frame
+	t.check("a ball in the yard that sees it starts the fight, crew job or not", game.flow.engaged(), str(w.family_point_at()))
+
+
+func _place(above: float, look: Vector3, speed := Vector3.ZERO) -> void:
+	game.player.reset_to(game.ctx.terrain.drop_point(0, 530, above), speed)
+	game.camera.snap(look)
+
+
+func _again():
+	game.flow.enter_stage(1, Vector3.ZERO, false)
+	await physics_frame
+	await physics_frame
+	return game.flow.warden
+
+
+# The torn-off drum may not come down on the ball or fill the picture.
+func _wreck(at: Vector3, speed: Vector3, label: String) -> void:
+	var w = await _again()
+	var view = w.get_node("GateWinch") if w.has_node("GateWinch") else Winch.new()
+	if view.get_parent() == null:
+		w.add_child(view)
+		w.mount_driver.bind_winch(view)
+		view.build(w)
+	var p = game.player
+	p.reset_to(at, speed)
+	game.camera.snap(speed if speed != Vector3.ZERO else Vector3.BACK)
+	await physics_frame
+	view.release(w.world_root, p, game.events)
+	var nearest := INF
+	var most := 0.0
+	for i in int(DamRide.STILL * Engine.physics_ticks_per_second):
+		await physics_frame
+		if not is_instance_valid(view):
+			break
+		var drum: Vector3 = view.wreck_at()
+		if i > 0.2 * Engine.physics_ticks_per_second:
+			nearest = minf(nearest, drum.distance_to(p.shown_position()))
+		var lens := root.get_viewport().get_camera_3d()
+		var gap := lens.global_position.distance_to(drum)
+		if gap >= Winch.WRECK_NEAR and lens.is_position_in_frustum(drum):
+			var tall := Dam.CORE_RADIUS / (gap * tan(deg_to_rad(lens.fov * 0.5)))
+			most = maxf(most, PI * 0.25 * tall * tall * 9.0 / 16.0)
+	t.check(label + ": the wreck never comes down on the ball", nearest > Dam.CORE_RADIUS + 1.0, "%.1f m" % nearest)
+	t.check(label + ": the wreck covers less than a third of the picture", most < 1.0 / 3.0, "%.2f" % most)
+	t.check(label + ": the wreck has nothing to stop a ball with",
+		view.find_children("*", "CollisionObject3D", true, false).is_empty() if is_instance_valid(view) else true)
+
+
+# The yard's ground may turn a ball, the fight may not. Roll it out from the doors at 25 m/s with no key
+# held, once with the fight's driver taken off and then with it on, in the dry and in the flooded yard.
+func _roll_out(w, d) -> void:
+	w.set_mount_driver(null)
+	var ground: Dictionary = await _south(null)
+	w.set_mount_driver(d)
+	t.check("the open ground lets a ball roll out south", ground.at.z < 495.0 and ground.v.z < -15.0, str(ground))
+	for phase in [1, 2]:
+		d.count.phase = phase
+		var fight: Dictionary = await _south(d)
+		var label := "phase %d " % phase
+		t.check(label + "leaves a ball that rolls south alone", fight.at.distance_to(ground.at) < 1.5
+			and fight.v.distance_to(ground.v) < 1.5, str([fight, ground]))
+		t.check(label + "counts the way back from the doors and its end", fight.back and not d.in_backwash())
+	d.count.phase = 1
+
+
+func _south(d) -> Dictionary:
+	var p = game.player
+	p.reset_to(game.ctx.terrain.drop_point(13, 584, 1.05), Vector3.FORWARD * 25.0)
+	var back := false
+	for tick in 5 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if d != null:
+			d.vent.cooldown = 1.0
+			back = back or d.in_backwash()
+		if p.shown_position().z < 490.0:
+			break
+	return {"at": p.shown_position(), "v": p.planar_velocity(), "back": back}
+
+
+# Whoever sets off from rest a second after the gate has opened still gets up: the water stays for a ball on it.
+func _late(w) -> void:
+	var p = game.player
+	var d = w.mount_driver
+	var hz := Engine.physics_ticks_per_second
+	game.ctx.spawner.strike(w, "bolt", 1.0)
 	for tick in hz * 10:
-		if d.count.lit_steps() > 0:
+		if d.count.time >= Count.COUNT + 1.0:
 			break
 		await physics_frame
+	p.reset_to(game.ctx.terrain.drop_point(d.foot(w).x, d.foot(w).z - Count.LAMP_RUN, 1.05))
+	game.camera.yaw = PI
+	p.source.hold = {"move": Vector2.UP * -1.0}
+	for tick in hz * 6:
+		await physics_frame
+		if w.chunks_left() < 3:
+			break
+	p.source.hold.clear()
+	t.check("a late start from rest still reaches the drum", w.chunks_left() == 2, str([p.shown_position(), d.count.time]))
+
+
+func _roll(w, d, i: int) -> void:
+	var p = game.player
+	var hz := Engine.physics_ticks_per_second
+	# Drive out from the doors like a player: back down the yard, then the brake.
+	for tick in hz * 20:
+		var out: bool = p.shown_position().z < d.foot(w).z
+		if out and not d.in_backwash():
+			break
+		game.camera.yaw = PI
+		p.source.hold = {"brake_held": true} if out else {"move": Vector2.UP}
+		await physics_frame
+	t.check("ride %d starts once the way back from the doors has ended" % (i + 1),
+		p.shown_position().z < d.foot(w).z and not d.in_backwash(), str(p.shown_position()))
+	# The gate moves on after every opening, so the lane counts once its lamps are lit.
+	for tick in hz * 20:
+		if d.count.lit_steps() > 0 and d.count.time < maxf(Count.COUNT, Count.COUNT + d.count.duration - 5.0):
+			break
+		await physics_frame
+	var base: Vector3 = d.foot(w)
+	var top: float = d.crest(w).y
+	var line := Vector3(base.x, 0, base.z - Count.LAMP_RUN)
+	if i == 2:
+		line.x += -20.0 if "--left" in OS.get_cmdline_user_args() else 20.0
 	p.reset_to(game.ctx.terrain.drop_point(line.x, line.z, 1.05))
 	game.camera.yaw = PI
 	p.source.hold = {"move": Vector2.UP * -1.0}
@@ -136,7 +282,7 @@ func _roll(w, d, i: int) -> void:
 	var peak := 0.0
 	var arrival := 0.0
 	var start: int = w.chunks_left()
-	for tick in hz * 4:
+	for tick in hz * 6:
 		await physics_frame
 		var at: Vector3 = p.shown_position()
 		if at.z >= base.z and arrival == 0.0:
@@ -146,7 +292,7 @@ func _roll(w, d, i: int) -> void:
 			break
 	p.source.hold.clear()
 	var label := "ride %d" % (i + 1)
-	t.check(label + " reaches water from rest", arrival >= 16.0, str(arrival))
+	t.check(label + " reaches the water fast enough from rest without boost", arrival >= Count.SKIM, str(arrival))
 	t.check(label + " lift without velocity writes", peak > top * 0.6 and writes == 0, str([peak, writes]))
 	t.check(label + " costs one chunk", (not game.flow.sealed if i == 2 else w.chunks_left() == start - 1), str(p.shown_position()))
 

@@ -44,21 +44,21 @@ class MissingAssets:
 class MissingPreview:
 	extends ClassPreview
 
-	func _build_shell() -> void:
+	func _build_shell(seat := true) -> void:
 		_painter = MissingAssets.new()
 		_painter.replace_path = HeroAssets.SHELLS[def.id]
 		_painter.missing_path = MISSING_PREVIEW
-		super._build_shell()
+		super._build_shell(seat)
 
 
 class MissingPilotPreview:
 	extends ClassPreview
 
-	func _build_shell() -> void:
+	func _build_shell(seat := true) -> void:
 		_painter = MissingAssets.new()
 		_painter.replace_path = HeroAssets.PILOTS[def.id]
 		_painter.missing_path = MISSING_PREVIEW_PILOT
-		super._build_shell()
+		super._build_shell(seat)
 
 
 class StubPlayer:

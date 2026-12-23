@@ -23,7 +23,7 @@ var _reach := 0.0
 var _time := 0.0
 var _warn := 0.0
 var _arena
-var _lamp := Palette.unshaded(Palette.AMBER)
+var _lamp := Palette.unshaded(Palette.BRASS)
 
 
 func build(arena, ship: Node3D, iron: Material) -> void:
@@ -40,6 +40,14 @@ func build(arena, ship: Node3D, iron: Material) -> void:
 	Cover.register_hull(self)
 	add_child(_crane)
 	_crane.build(arena.global_position, iron)
+
+
+# An arena without a ship never builds its chair, so the rider and the crane are still loose.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for part: Node in [_man, _crane]:
+			if is_instance_valid(part) and part.get_parent() == null:
+				part.free()
 
 
 func warn(seconds: float) -> void:
@@ -91,4 +99,3 @@ func travel(ball: Vector3, camera: Camera3D, delta: float) -> void:
 	_started = true
 	_crane.rig(self)
 	_man.signal_order(_warn, _side)
-	_lamp.albedo_color = Palette.HAZARD if _warn > 0.0 else Palette.BRASS

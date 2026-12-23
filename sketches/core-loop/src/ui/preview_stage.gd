@@ -11,6 +11,9 @@ const Chaser := preload("res://src/combat/chaser.gd")
 
 const TIME := "golden"
 const AMBIENT := 0.5
+# The card keeps an amber evening of its own, warmer than the parks that share its sky.
+const AMBIENT_COLOR := Color("e0b58a")
+const SUN_COLOR := Color("ffa35c")
 const EXPOSURE := 1.25
 const SUN_ENERGY := 1.7
 const SUN_ANGLE := Vector3(-30.0, 34.0, 0.0)
@@ -55,7 +58,7 @@ func dress(env: Environment) -> void:
 		_sky.radiance_size = Sky.RADIANCE_SIZE_32
 	env.background_mode = Environment.BG_SKY
 	env.sky = _sky
-	env.ambient_light_color = row.ambient
+	env.ambient_light_color = AMBIENT_COLOR
 	env.ambient_light_energy = AMBIENT
 	env.fog_enabled = true
 	env.fog_light_color = row.fog_tint
@@ -67,7 +70,7 @@ func dress(env: Environment) -> void:
 # Turns the card's key light into the park's evening sun, low over the viewer's shoulder.
 func light(sun: DirectionalLight3D) -> void:
 	sun.rotation_degrees = SUN_ANGLE
-	sun.light_color = WorldLook.TIME_ROWS[TIME].sun_color
+	sun.light_color = SUN_COLOR
 	sun.light_energy = SUN_ENERGY
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 24.0
