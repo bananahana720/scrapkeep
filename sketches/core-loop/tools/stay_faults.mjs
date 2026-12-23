@@ -21,6 +21,7 @@ const FAULTS = [
   ["turns-when-full", "stay_room", STAY, '_kind_for({}) != "" and _finds_room()', '_kind_for({}) != ""', "it stands still while the park is full"],
   ["closed-too-soon", "stay_event", STAY, '_warden_fell and not (_row.has("event") and step == 0)', "_warden_fell", "the Warden has fallen first: no plate closes the wheel, for a hit still opens the way"],
   ["over-the-limit", "stay_room", STAY, "mini(group.due, room)", "group.due", "and asks for that one only"],
+  ["solid-mast", "stay_mast", "src/world/stay_mast.gd", '"passable": true', '"passable": false', "a ball at 6 m/s goes through mast 1 as if it were not there"],
   ["lands-on-the-ball", "warden_release", DOWN, "var room := _room(warden, ball, stand)", "var room := 1.0", "it does not come down on a ball at 60 Hz"],
   ["never-gives-way", "warden_release", DOWN, "const GIVE_RATE := 8.0", "const GIVE_RATE := 0.0", "and it has made room before the ball is there at 60 Hz"],
   ["no-mark-while-it-waits", "warden_release", DOWN, "(1.0 if _waits else MARK_COMING) if coming else 0.0", "0.0", "the ground shows its place while it waits at 60 Hz"],

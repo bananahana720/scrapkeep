@@ -14,6 +14,8 @@ extends Node3D
 # still waits, gives it its whole warning again; and the pot is paid when what came down lies still, or when the Warden
 # falls before it began. Whoever leaves the park while it still comes down is paid on leaving. Whoever stops hitting
 # gets the event. The event shows the steps itself, so its row needs no pieces.
+# The low masts of its cloths have no body either: a ball goes through and they fly apart. Their cloth then lies on the
+# ground, and one that is raised later opens there. A step stands without its mast.
 # It has no body and never touches the ball. Nothing here is saved: a stage entered again starts at step 0.
 
 const Activities := preload("res://src/world/activities.gd")
@@ -23,6 +25,7 @@ const LoopTally := preload("res://src/core/loop_tally.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SluiceWheel := preload("res://src/world/sluice_wheel.gd")
+const StayMast := preload("res://src/world/stay_mast.gd")
 const StaySail := preload("res://src/world/stay_sail.gd")
 
 const MODEL_PATH := "res://assets/models/%s.glb"
@@ -45,6 +48,11 @@ const FURLED := 0.07
 const FURLED_BELLY := 0.3
 # A cloth hangs this far in front of its stand, on the side of the thing you hit.
 const SAIL_OUT_M := 1.1
+# A mast up to this height that carries a cloth breaks when a ball goes through it, and its cloth comes down.
+const BREAKS_M := 20.0
+const DROP_S := 0.9
+const LIE_M := 0.3
+const LIE_BELLY := 0.4
 const DISC_TOP := 0.55
 # The plate that closes the wheel, in the model's own metres: over the spokes, inside the rim, in front of the hub.
 const PLATE_AT := Vector3(0.0, 0.0, 0.3)
@@ -98,6 +106,9 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 	_ctx.events.event_started.connect(_on_event_started)
 	# The way out is taken: that is before the cleared stage is saved or left.
 	_ctx.events.flow_changed.connect(func(state: String): if state == "launch": _on_leaving())
+	for i in row.get("stands", []).size():
+		if _breaks(row.stands[i]):
+			_stand_mast(row.stands[i], "%s_mast_%d" % [row.id, i + 1], draw)
 	if draw:
 		_build()
 
@@ -113,6 +124,11 @@ func steps() -> int:
 # How far the piece of a step has come, 0 at rest and 1 in place.
 func shown(index: int) -> float:
 	return float(_pieces[index].t) if index < _pieces.size() else 0.0
+
+
+# How far the piece of a step has come down with its mast, 0 in place and 1 on the ground.
+func fallen(index: int) -> float:
+	return float(_pieces[index].down) if index < _pieces.size() else 0.0
 
 
 func is_over() -> bool:
@@ -354,7 +370,8 @@ func _build() -> void:
 	if _wheel != null:
 		_plate = _build_plate(model)
 	for stand in _row.get("stands", []):
-		_box(stand.size, "steel").position = _ground(stand.at) + Vector3.UP * float(stand.size[1]) * 0.5
+		if not _breaks(stand):
+			_box(stand.size, "steel").position = _ground(stand.at) + Vector3.UP * float(stand.size[1]) * 0.5
 	for index in steps():
 		if not _row.steps[index].has("piece"):
 			continue
@@ -373,8 +390,22 @@ func _build() -> void:
 		else:
 			body = _box(piece.size, String(piece.look))
 		body.rotation.y = yaw
-		_pieces.append({"row": piece, "node": body, "foot": piece_foot, "t": 0.0})
+		_pieces.append({"row": piece, "node": body, "foot": piece_foot, "yaw": yaw, "t": 0.0, "falls": false, "down": 0.0})
 		_pose(_pieces[-1])
+
+
+func _breaks(stand: Dictionary) -> bool:
+	return float(stand.size[1]) <= BREAKS_M and _row.steps.any(func(other): return other.has("piece") and other.piece.look == "cloth" and other.piece.at == stand.at)
+
+
+func _stand_mast(stand: Dictionary, id: String, draw: bool) -> void:
+	var mast := StayMast.new()
+	mast.name = id
+	add_child(mast)
+	mast.setup(_ctx, id, _ground(stand.at), Vector3(stand.size[0], stand.size[1], stand.size[2]), draw)
+	mast.broke.connect(func():
+		for piece in _pieces:
+			piece.falls = piece.falls or piece.row.at == stand.at)
 
 
 # It sits on the stand and not on the wheel, so the tick is upright however the wheel has stopped.
@@ -444,6 +475,9 @@ func _move_pieces(delta: float) -> void:
 			piece.t = minf(1.0, piece.t + delta / RAISE_S)
 			moving = true
 			_pose(piece)
+		if piece.falls and piece.down < 1.0:
+			piece.down = minf(1.0, piece.down + delta / DROP_S)
+			_pose(piece)
 	if not moving and _closed < 1.0 and _finished():
 		_closed = 1.0 if MotionPrefs.reduced_motion else minf(1.0, _closed + delta / CLOSE_S)
 		if _plate != null:
@@ -469,7 +503,10 @@ func _pose(piece: Dictionary) -> void:
 		var open := lerpf(FURLED, 1.0, smoothstep(0.5, 1.0, t))
 		piece.node.position = piece.foot + Vector3.UP * lerpf(float(row.low), float(row.high), smoothstep(0.0, 0.5, t))
 		if piece.node.has_node("Cloth"):
-			piece.node.get_node("Cloth").scale = Vector3(1.0, open, lerpf(FURLED_BELLY, 1.0, open))
+			var fell: float = piece.down * piece.down
+			piece.node.get_node("Cloth").scale = Vector3(1.0, open, lerpf(FURLED_BELLY, 1.0, open) * lerpf(1.0, LIE_BELLY, fell))
+			piece.node.position.y = lerpf(piece.node.position.y, piece.foot.y + LIE_M, fell)
+			piece.node.rotation = Vector3(-PI * 0.5 * fell, piece.yaw, 0.0)
 		else:
 			piece.node.scale.y = open
 			piece.node.position.y -= half * open
