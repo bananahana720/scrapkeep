@@ -567,7 +567,7 @@ func _build_spec(spec: Dictionary, incremental := false) -> Dictionary:
 			item = {"spec": spec, "wall": CatchWall.new()}
 			add_child(item["wall"])
 			item["wall"].build(spec, ground)
-	if spec.has("finish"):
+	if spec.has("finish") and not spec.has("model"):
 		_machine_frame(spec, item)
 	return item
 
@@ -2051,6 +2051,10 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		add_child(car)
 	return {"spec": spec, "still": false, "lamps": lamps, "ring": ring, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
 		"bite_was_hooked": false, "car": car}
+
+
+func valve_open(id: String) -> bool:
+	return valves.any(func(v): return v["spec"]["id"] == id and v["open"])
 
 
 func _build_valve(spec: Dictionary) -> Dictionary:

@@ -8,7 +8,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Traps := preload("res://tests/support/ground_traps.gd")
 
-const PARKS := ["park_dam", "park_flume", "park_sinkhole"]
+const PARKS := ["park_dam", "park_flume", "park_sinkhole", "park_kilns"]
 
 var t := T.new("park_ground_traps_test")
 

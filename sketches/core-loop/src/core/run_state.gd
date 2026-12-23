@@ -104,7 +104,6 @@ var ride_out_hook := Callable()
 var won_hook := Callable()
 var fight_scale_hook := Callable()
 var fight_body_hook := Callable()
-var taken_hook := Callable()
 var _wear_accum := 0.0
 var metrics := {}
 
@@ -142,6 +141,7 @@ var extra := {}
 var tree_picks: Array[String] = []
 var tree_allowed := 0
 var tree_late_skipped := false
+var craft_turns: Array[String] = []
 # The Warden under the island fell: the sails on the decks are open for the rest of the run.
 var sails_out := false
 var _loaded_class_id := ""
@@ -169,10 +169,10 @@ func _init(events_ref = null, session_seed = null) -> void:
 		events.enemy_killed.connect(func(_kind: String, _at: Vector3, _scrap: int): _tallies["kills"] += 1)
 		events.player_died.connect(func(): _tallies["deaths"] += 1)
 		events.warden_engaged.connect(_on_warden_engaged)
-		events.rescue_completed.connect(_on_rescue_completed)
+		events.rescue_completed.connect(bring_home)
 
 
-# Who this run got out of a cage, by quest, in the order they got out. It rides in the run save.
+# Who is home from a cage in this run, by quest, in the order they got there. It rides in the run save.
 func freed() -> Array:
 	return Array(extra.get(FREED_KEY, []))
 
@@ -182,7 +182,8 @@ func records_freed() -> bool:
 	return extra.has(FREED_KEY)
 
 
-func _on_rescue_completed(quest: String) -> void:
+# Out of the cage, now or in an earlier run after which no cage stands for them any more.
+func bring_home(quest: String) -> void:
 	var held := freed()
 	if not quest in held:
 		held.append(quest)
@@ -265,6 +266,7 @@ func begin(chosen_class: Resource) -> void:
 	tree_picks.clear()
 	tree_allowed = 0
 	tree_late_skipped = false
+	craft_turns.clear()
 	sails_out = false
 	parts.clear()
 	relics = {}
@@ -688,6 +690,14 @@ func start_pick_options() -> Array:
 	return (start_pick.get("options", []) as Array).duplicate()
 
 
+# One of the three is always this part. It takes the last place, unless the draw already holds it.
+func hold_in_start_pick(part_id: String) -> void:
+	var options := start_pick_options()
+	if start_pick_pending() and not options.is_empty() and not part_id in options and StartPicks.Parts.has(part_id):
+		options[-1] = part_id
+		start_pick["options"] = options
+
+
 func defer_start_pick() -> void:
 	if start_pick_pending():
 		start_pick["deferred"] = true
@@ -782,8 +792,6 @@ func damage(amount: float, source: String, blow := {}) -> void:
 		return
 	if shielded() and amount < SCRIPTED_KILL and source != "foreman_memo":
 		return
-	if taken_hook.is_valid():
-		amount *= float(taken_hook.call(source))
 	if defend_hook.is_valid():
 		amount = float(defend_hook.call(amount, hp))
 	if armor_mode:
@@ -792,7 +800,7 @@ func damage(amount: float, source: String, blow := {}) -> void:
 	hp = _after_hit(amount)
 	_try_death_save()
 	since_damage = 0.0
-	_tell(amount, source, blow)
+	_tell(amount, source, blow, amount)
 	_try_escape_window()
 	events.player_hit.emit(amount, source)
 	if hp <= 0.0:
@@ -800,8 +808,8 @@ func damage(amount: float, source: String, blow := {}) -> void:
 
 
 # Sent before anything answers the hit, so what answers it knows where it came from.
-func _tell(amount: float, source: String, blow: Dictionary) -> void:
-	events.player_blow.emit({"amount": amount, "source": source, "from": blow.get("from", Vector3.INF), "attack": blow.get("attack", ""),
+func _tell(amount: float, source: String, blow: Dictionary, lost: float) -> void:
+	events.player_blow.emit({"amount": amount, "lost": lost, "source": source, "from": blow.get("from", Vector3.INF), "attack": blow.get("attack", ""),
 		"by": blow.get("by"), "side": blow.get("side", blow.get("from", Vector3.INF)),
 		"marked": blow.get("marked", false), "shove": blow.get("shove", Vector3.ZERO), "frame": Engine.get_physics_frames()})
 
@@ -822,7 +830,7 @@ func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 	var left := 0.0 if deflected else amount * (1.0 - share)
 	since_damage = 0.0
 	if left <= 0.0:
-		_tell(amount, source, blow.merged({"side": Vector3.INF}, true))
+		_tell(amount, source, blow.merged({"side": Vector3.INF}, true), 0.0)
 		_try_escape_window()
 		events.player_hit.emit(amount, source)
 		return
@@ -847,7 +855,7 @@ func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 		metrics["hull_damage"] += hp - after
 		hp = after
 	_try_death_save()
-	_tell(amount, source, blow)
+	_tell(amount, source, blow, left)
 	_try_escape_window()
 	events.player_hit.emit(amount, source)
 	if hp <= 0.0:
@@ -1369,13 +1377,15 @@ const ENTRANCE_KEYS := {
 	"entry_position": "vec3", "entry_velocity": "vec3", "camera_yaw": "num",
 	"tree_picks": "strs", "tree_allowed": "int", "retries_spent": "dict",
 }
-const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries", "lamps": "num", "sails_out": "bool"}
+const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "craft_turns": "strs", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries", "lamps": "num", "sails_out": "bool"}
 
 
 func to_entrance_doc(tree = null) -> Dictionary:
 	if tree != null:
 		tree_picks.assign(tree.picks)
 		tree_allowed = int(tree.allowed)
+		if "turns" in tree:
+			craft_turns.assign(tree.turns)
 		tree_late_skipped = tree.has_method("late_skipped") and tree.late_skipped()
 	var pos := Vector3.ZERO
 	var vel := Vector3.ZERO
@@ -1417,6 +1427,7 @@ func to_entrance_doc(tree = null) -> Dictionary:
 		"tree_picks": Array(tree_picks),
 		"tree_allowed": tree_allowed,
 		"tree_late_skipped": tree_late_skipped,
+		"craft_turns": Array(craft_turns),
 		"death_save_spent": death_save_spent,
 		"retries_spent": spent,
 		"earned_cogs": earned_cogs,
@@ -1751,6 +1762,7 @@ func from_entrance_doc(doc) -> bool:
 	tree_picks.assign(doc["tree_picks"])
 	tree_allowed = int(doc["tree_allowed"])
 	tree_late_skipped = bool(doc.get("tree_late_skipped", false))
+	craft_turns.assign(doc.get("craft_turns", []))
 	death_save_spent = bool(doc.get("death_save_spent", false))
 	sails_out = bool(doc.get("sails_out", false))
 	retries_spent = {}

@@ -137,6 +137,7 @@ func _production() -> void:
 	t.eq("a new run starts at the base tier", ChallengeDials.rung(), {})
 	await _unlock(game)
 	_late_choice(game)
+	_shift_only(game)
 	paused = false
 	game.free()
 	ChallengeDials.reset()
@@ -148,6 +149,8 @@ func _locked(game) -> void:
 	var was: bool = game.bot_driven
 	game.bot_driven = false
 	game.flow._begin_run(ClassDef.all()[0])
+	# Where a rack stands the gift hangs on it and this card never comes. It is for a map without one.
+	game.build.racks.clear()
 	game.flow.show_start_card()
 	var card = game.flow.start_card
 	for closed in [false, true]:
@@ -170,6 +173,7 @@ func _locked(game) -> void:
 # for each rung the profile has opened and the selected rung's four gauges.
 func _unlock(game) -> void:
 	var profile = game.ctx.profile
+	game.build.racks.clear()
 	# The card draws its buttons only for a player (flow.show_start_card).
 	game.bot_driven = false
 	t.eq("first_win opens rung 1 only", RunTier.top_unlocked(profile), 1)
@@ -203,7 +207,7 @@ func _unlock(game) -> void:
 	t.eq("and opens rung 2", RunTier.top_unlocked(profile), 2)
 	t.check("a lower win never lowers the best", not RunTier.note_win(profile, 1) and RunTier.best_rung(profile) == 1)
 	t.check("a base-tier win records nothing", not RunTier.note_win(profile, 0))
-	game.flow._begin_run(ClassDef.all()[0])
+	_begin_carded(game)
 	t.check("a player picks rung 2 once opened", game.flow.choose_run_tier(2))
 	t.check("but not rung 3", not game.flow.choose_run_tier(3) and game.run.selected_run_tier() == 2)
 	game.flow.choose_run_tier(0)
@@ -267,12 +271,12 @@ func _unlock(game) -> void:
 	profile.set_stat(RunTier.BEST_STAT, 2.0)
 	game.flow._record_end(true)
 	t.eq("_record_end records the won rung", RunTier.best_rung(profile), 3)
-	game.flow._begin_run(ClassDef.all()[0])
+	_begin_carded(game)
 	game.flow.choose_run_tier(1)
 	game.flow._record_end(false)
 	t.eq("a loss records nothing", RunTier.best_rung(profile), 3)
 	# The lab's tier on a resumed stage survives a retry (bot_run --run-tier with --from-stage).
-	game.flow._begin_run(ClassDef.all()[0])
+	_begin_carded(game)
 	game.run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
 	game.run.lab_run_tier(4)
 	t.eq("lab tier set", game.run.run_tier, 4)
@@ -280,16 +284,44 @@ func _unlock(game) -> void:
 	t.eq("a retry keeps the lab tier", game.run.run_tier, 4)
 	game.run.lab_run_tier(0)
 	t.eq("a top-rung win caps at the top", [RunTier.note_win(profile, RunTier.TOP + 2), RunTier.best_rung(profile)], [true, RunTier.TOP])
-	game.flow._begin_run(ClassDef.all()[0])
+	_begin_carded(game)
 	game.flow.show_start_card()
 	t.check("a new run's card has the whole ladder", card.ladder_shown() and card.tier_button(RunTier.TOP) != null)
+
+
+# The whole card, gift and ladder, is for a map without a rack.
+func _begin_carded(game) -> void:
+	game.flow._begin_run(ClassDef.all()[0])
+	game.build.racks.clear()
+
+
+# With a rack in the park the gift hangs there, so the card asks only for the shift and one answer closes it.
+func _shift_only(game) -> void:
+	var card = game.flow.start_card
+	game.flow._begin_run(ClassDef.all()[0])
+	game.flow.show_start_card()
+	t.check("beside a rack the card asks only for the shift", game.build.racks.gift_waits() and card.showing() and card.ladder_shown()
+		and card.tiles().is_empty() and card.reroll_button == null)
+	t.check("the shift this run has is under the focus", card.tier_button(0) != null and card.tier_button(0).has_focus())
+	t.check("the ladder sits inside the smaller card", Rect2(Vector2.ZERO, card.size).encloses(card.tier_button(0).get_rect())
+		and Rect2(Vector2.ZERO, card.size).encloses(card.tier_button(RunTier.TOP).get_rect()), "card %s" % card.size)
+	card.tier_button(2).pressed.emit()
+	t.check("one answer picks the shift and closes the card", game.run.selected_run_tier() == 2 and not card.showing())
+	game.flow.show_start_card()
+	t.check("and the card does not come back, the gift still hangs", not card.showing() and game.build.racks.gift_waits()
+		and String(game.run.start_pick.get("taken", "")) == "")
+	game.flow._begin_run(ClassDef.all()[0])
+	game.flow.show_start_card()
+	game.flow._engage()
+	t.check("the Warden's fight closes it unanswered", not card.showing() and game.run.selected_run_tier() == 0)
+	game.flow._begin_run(ClassDef.all()[0])
 
 
 # The rung is chosen before stage 1's Warden fight (red team w21 speedrunner edge): engaging that Warden
 # closes the choice, GATES and LAUNCH never take one, and a retry reopens it with the Warden replayed.
 func _late_choice(game) -> void:
 	var card = game.flow.start_card
-	game.flow._begin_run(ClassDef.all()[0])
+	_begin_carded(game)
 	game.flow.show_start_card()
 	t.check("the choice is open before the Warden", game.run.run_tier_open() and game.flow.choose_run_tier(2))
 	t.check("the open choice takes the cursor", card.wants_pointer())
@@ -308,7 +340,7 @@ func _late_choice(game) -> void:
 	game.flow.retry_stage()
 	t.check("a retry reopens it, the Warden replayed", game.run.run_tier_open() and not game.flow._engaged and game.flow.choose_run_tier(3))
 	t.eq("the retry rewinds the pick", String(game.run.start_pick.get("taken", "")), "")
-	game.flow._begin_run(ClassDef.all()[0])
+	_begin_carded(game)
 	# A vanished Warden opens the gates with no engage (flow._warden_vanished).
 	game.flow._unseal()
 	t.check("no choice in gates", not game.flow.choose_run_tier(2) and game.run.selected_run_tier() == 0)
