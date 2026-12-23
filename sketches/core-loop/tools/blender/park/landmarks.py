@@ -2320,7 +2320,20 @@ def isle_stay(s, hull, side, elbow, toe, color, collar):
     step = 27.0 if collar is None else 5.4
     n = round((ISLE_STAY_ON - toe[1]) / step)
     ys = [ISLE_STAY_ON + (toe[1] - ISLE_STAY_ON) * i / n for i in range(n + 1)]
-    rings = [ring(y, 2.1 - 0.5 * i / n, ISLE_STAY_PROUD * (1.0 - 0.5 * i / n)) for i, y in enumerate(ys)]
+    widths = [2.1 - 0.5 * i / n for i in range(n + 1)]
+    proud = [ISLE_STAY_PROUD * (1.0 - 0.5 * i / n) for i in range(n + 1)]
+    rings = [ring(y, w, out) for y, w, out in zip(ys, widths, proud)]
+    if collar is not None:
+        # Where the rock bulges through the strap between two rings, both stand out as much more.
+        lift = [0.0] * (n + 1)
+        for i in range(n):
+            for t, e in [(t / 8, e / 2) for t in range(1, 8) for e in (-2, -1, 0, 1, 2)]:
+                edge = [vlerp(q[3], q[2], 0.5 + 0.48 * e) for q in rings[i:i + 2]]
+                x, y, z = vlerp(edge[0], edge[1], t)
+                over = isle_rock_r(hull, math.atan2(x, z), y) - math.hypot(x, z)
+                if over > 0.0:
+                    lift[i], lift[i + 1] = max(lift[i], over + 0.04), max(lift[i + 1], over + 0.04)
+        rings = [ring(y, w, out + more) for y, w, out, more in zip(ys, widths, proud, lift)]
     a = way(ys[0])
     on = vadd(vscale(vadd(rings[0][2], rings[0][3]), 0.5), (math.sin(a), 0.0, math.cos(a)), -0.6)
     if collar is None:
