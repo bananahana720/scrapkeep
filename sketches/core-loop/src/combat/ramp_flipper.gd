@@ -84,13 +84,12 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
+	var parts := _parts()
 	if EnemyClips.has_machine(kind):
 		_crew.free()
 		_crew = null
 		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, 0.0)
-		return
-	var parts := _parts()
-	if not parts.is_empty():
+	elif not parts.is_empty():
 		_crew.free()
 		_crew = null
 		var body := MeshInstance3D.new()
@@ -109,6 +108,16 @@ func _build_tool() -> void:
 	_plate.scale = Vector3.ONE * 0.4
 	_visual_parent().add_child(_plate)
 	_laid = LaidPart.new([_plate], Vector2.ONE * PLATE_RADIUS * 0.8, 0.22)
+	_show_plate()
+
+
+# A machine with a flap of its own carries that one. The plate is seen from when it is laid down until it is folded.
+func _show_plate() -> void:
+	if machine == null:
+		return
+	var out := _plate.top_level or _fold_t > 0.0
+	_plate.visible = out
+	machine.lend("Part_Flap", out)
 
 
 static func _parts() -> Dictionary:
@@ -165,6 +174,7 @@ func _commit(_to_ball: Vector3) -> Node3D:
 		_plate.top_level = true
 		_plate.scale = Vector3.ONE * mark_size
 		_plate.global_position = _plate_at
+		_show_plate()
 	if world_root != null and is_inside_tree():
 		FxLibrary.burst(world_root, "slam_dust", ring.center + Vector3.UP * 0.1, 10)
 	return ring
@@ -302,7 +312,8 @@ func _fold_plate() -> void:
 		_plate.position = Vector3(0.0, CREW_HALF + 0.4, -0.4)
 		_plate.rotation = Vector3.ZERO
 		_plate.scale = Vector3.ONE * 0.4
-		_fold_t = FOLD_S if EnemyMotion.motion_scale > 0.0 else 0.0
+		_fold_t = FOLD_S if EnemyMotion.motion_scale > 0.0 and _plate.visible else 0.0
+		_show_plate()
 
 
 func part_apart() -> Node3D:
@@ -327,6 +338,7 @@ func _pose() -> void:
 			_plate.position = Vector3(0.0, CREW_HALF + 0.4 + 0.35 * eased, -0.4 - 0.55 * eased)
 			_plate.rotation = Vector3(-0.45 * eased, 0.0, 0.0)
 			_plate.scale = Vector3.ONE * lerpf(0.4, 0.72, eased)
+			_show_plate()
 		return
 	var tilt := 0.0
 	if _stands:

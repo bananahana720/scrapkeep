@@ -136,7 +136,7 @@ func _hush() -> void:
 
 
 func busy() -> bool:
-	if fighting() or held_back():
+	if fighting() or held_back() or _flow != null and _flow.has_method("plays_out") and _flow.plays_out():
 		return true
 	for source in _sources:
 		if source.is_valid() and source.call():
