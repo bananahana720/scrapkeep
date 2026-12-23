@@ -135,6 +135,9 @@ func _check_look() -> void:
 		rim.position = lid.position
 	var look := ParkTerrain.loose_ground_material("park_sinkhole")
 	t.check("the lid and its ring wear the ground of their park", look != Palette.ground_material() and lid.material_override == look and rim.material_override == look)
+	var code: String = look.shader.code
+	t.check("in the shadow of a low sun the lid stands back as far as the ground does",
+			code.contains("if (IN_SHADOW_PASS)") and code.count("sun_floor_drop(PROJECTION_MATRIX, INV_VIEW_MATRIX)") == 1)
 	var open := 0
 	for cell: Vector2i in roof_cells:
 		for z in range(-1, 2):

@@ -412,16 +412,24 @@ const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 const PATCH_NOISE_PX := 256
 const WORLD_PAINT := "res://assets/shaders/world_surface.gdshaderinc"
+const SUN_FLOOR := "res://assets/shaders/sun_floor.gdshaderinc"
+# The line of Terrain3D's own vertex() after which the floor stands where it is drawn.
+const FLOOR_PLACED := "VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz;"
+const SUN_FLOOR_LINE := "\n\tif (IN_SHADOW_PASS) VERTEX.z -= sun_floor_drop(PROJECTION_MATRIX, INV_VIEW_MATRIX);"
 const FAR_WALLS := '#include "res://assets/park/far_walls.gdshaderinc"'
 # The names are those of the ground's own shader, which the paint is written for.
 const LOOSE_GROUND := """shader_type spatial;
 #include "%s"
+#include "res://assets/shaders/sun_floor.gdshaderinc"
 varying vec3 v_vertex;
 varying vec3 w_normal;
 
 void vertex() {
 	v_vertex = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	w_normal = MODEL_NORMAL_MATRIX * NORMAL;
+	if (IN_SHADOW_PASS) {
+		VERTEX -= inverse(mat3(MODEL_MATRIX)) * INV_VIEW_MATRIX[2].xyz * sun_floor_drop(PROJECTION_MATRIX, INV_VIEW_MATRIX);
+	}
 }
 
 void fragment() {
@@ -543,6 +551,10 @@ static func _override_shader(material: Object, banks: ShaderInclude, keep_enable
 	}
 """)
 	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % _paint_of(banks))
+	code = code.insert(code.find("void vertex()"), '#include "%s"\n' % SUN_FLOOR)
+	var placed := code.find(FLOOR_PLACED)
+	assert(placed >= 0, "Terrain3D no longer places its floor with that line")
+	code = code.insert(placed + FLOOR_PLACED.length(), SUN_FLOOR_LINE)
 	shader.code = code.insert(code.rfind("}"), banks.code)
 	shader.set_meta(&"generated", _generated_shader_code)
 	shader.set_meta(&"banks", banks)
