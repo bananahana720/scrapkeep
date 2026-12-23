@@ -16,6 +16,12 @@ const EventView := preload("res://src/world/event_view.gd")
 const Launch := preload("res://src/world/launch.gd")
 const CodexWorld := preload("res://src/world/codex_world.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
+const GreatRows := preload("res://src/world/great_rows.gd")
+const BallPrize := preload("res://src/world/ball_prize.gd")
+const GreatRound := preload("res://src/world/great_round.gd")
+const BottlePrizes := preload("res://src/world/bottle_prizes.gd")
+const HeatWorks := preload("res://src/world/heat_works.gd")
+const KeepOut := preload("res://src/world/keep_out.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
 const TerrainEventView := preload("res://src/world/terrain_event_view.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -104,6 +110,8 @@ var codex_world := CodexWorld.new()
 var discoveries: Array = []
 
 var contraptions := {}
+var great_ball: GreatRound
+var heat_works: HeatWorks
 var _building := {}
 var _entry_skip_frame := -1
 var terrain_view
@@ -398,6 +406,72 @@ func _add_contraptions(_active_stage := -1) -> void:
 		contraptions[stage_num] = c
 
 
+func _lay_heat(stage: int, m) -> void:
+	if is_instance_valid(heat_works):
+		heat_works.queue_free()
+	heat_works = null
+	var rows: Array = m.park.get("heat_rows", _great_rows(m).get("heat", [])) if "park" in m else []
+	if rows.is_empty() or ctx.player == null:
+		return
+	heat_works = HeatWorks.new()
+	heat_works.chance.seed = hash("firing:%d:%d" % [ctx.run.run_seed, stage])
+	terrain.geometry_root(stage).add_child(heat_works)
+	var ground := Callable(terrain, "height")
+	heat_works.setup(ctx.player, rows.map(func(row: Dictionary) -> Dictionary: return HeatWorks.on_ground(row, ground)))
+	heat_works.thrown.connect(func(_at: Vector3, _heat: float, velocity: Vector3) -> void: ctx.player.set_velocity_now(velocity, "steam"))
+	ctx.deep_beat.struck.connect(heat_works.beat_struck)
+	heat_works.loosened.connect(ctx.deep_beat.let_go)
+	ctx.events.heat_laid.emit(heat_works)
+	_hang_prizes(m)
+	var places: Array = _great_rows(m).get("keep_out", [])
+	if not places.is_empty():
+		var keeper := KeepOut.new()
+		keeper.setup(places)
+		heat_works.add_child(keeper)
+
+
+func _hang_prizes(m) -> void:
+	var row: Dictionary = _great_rows(m).get("prizes", {})
+	if row.is_empty():
+		return
+	var prizes := BottlePrizes.new()
+	heat_works.add_child(prizes)
+	prizes.hang(ctx.player, heat_works, row, _had_find, _pay_find.bind(row.rarities))
+	ctx.events.prizes_hung.emit(prizes)
+
+
+func _had_find(id: String) -> bool:
+	return ctx.given.taken("find/" + id)
+
+
+func _pay_find(id: String, at: Vector3, rarities: Array) -> void:
+	activities.pay_find(id, at, rarities)
+
+
+static func _great_rows(m) -> Dictionary:
+	return GreatRows.of(String(m.park.get("map", ""))) if "park" in m else {}
+
+
+func _roll_great_ball(stage: int, m) -> void:
+	if is_instance_valid(great_ball):
+		great_ball.queue_free()
+	great_ball = null
+	var row: Dictionary = _great_rows(m).get("ball", {})
+	if row.is_empty() or ctx.player == null:
+		return
+	great_ball = GreatRound.new()
+	terrain.geometry_root(stage).add_child(great_ball)
+	great_ball.roll(ctx.player, ctx.run, m.park, row)
+	var throw := func(velocity: Vector3) -> void: ctx.player.set_velocity_now(velocity, "great_ball")
+	great_ball.struck.connect(throw)
+	great_ball.body().let_go.connect(throw)
+	ctx.events.great_ball_rolls.emit(great_ball)
+	var prize := BallPrize.new()
+	great_ball.add_child(prize)
+	prize.ride(ctx.player, great_ball, row.prize, _had_find, _pay_find.bind(row.prize.rarities))
+	ctx.events.prizes_hung.emit(prize)
+
+
 func strike_field():
 	var natural = event_families.get("natural")
 	return natural.field if natural != null else null
@@ -451,6 +525,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	breach = Breach.new(m.breach_plates) if "breach_plates" in m else null
 	if contraptions.has(stage):
 		contraptions[stage].reset()
+	_lay_heat(stage, m)
+	_roll_great_ball(stage, m)
 	catch_net = CatchNet.made_for(m, ctx.tuning.f("gravity"), Callable(terrain, "heights"), ctx.tuning.f("cruise"))
 	_open_the_sky()
 	layer = ""

@@ -6,6 +6,8 @@ extends Node3D
 
 const Bodies := preload("res://src/world/enemy_camp_bodies.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const FiredClay := preload("res://src/world/fired_clay.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const NET := preload("res://assets/materials/highdraft/sky_net.gdshader")
 const DYE := preload("res://assets/materials/highdraft/dye_run.gdshader")
 const SAILCLOTH := preload("res://assets/materials/highdraft/sailcloth.gdshader")
@@ -30,8 +32,13 @@ const LOOKS := {
 	"capstan": {"model": "hd_mooring_capstan", "blows": "Capstan"},
 	"bitts": {"model": "hd_mooring_bitts", "blows": "Bitts"},
 	"windlass": {"model": "hd_mooring_windlass", "blows": "WindlassPost"},
+	"saggar_stack": {"boxes": 8},
 }
 const FRAME_SCALE := 1.4
+# Clay boxes, one on the other.
+const BOX_M := Vector3(2.4, 0.94, 2.4)
+const CLAY := Color(0.95, 0.68, 0.52)
+const BOXES_FALL_S := 1.1
 const WHEEL := "hd_bullwheel"
 const WHEEL_TURN := 0.7
 # Where the middle of each of the wheel's four covers is, seen from the foot of the wheel.
@@ -140,6 +147,10 @@ func dress(kind: String, half_height: float, id: String, index: int, world_at: V
 		var torn := _cloth_line(index, world_at)
 		_models[id] = {"kind": kind, "rest": torn}
 		return {"visual": line, "remains": torn}
+	if look.has("boxes"):
+		var fallen := _boxes(BOX_M, look["boxes"], half_height)
+		_models[id] = {"kind": kind, "rest": fallen}
+		return {"visual": _boxes(BOX_M, look["boxes"], half_height), "remains": fallen}
 	if kind == "wind_screen":
 		var whole_s := _wind_screen(index, half_height)
 		var rest_s := _wind_screen(index, half_height)
@@ -172,6 +183,8 @@ func broke(id: String, group_id: String, index: int, ball: Vector3, going: Vecto
 	var rest: Node3D = _models[id]["rest"]
 	if look.has("cloths"):
 		_tear(rest, ball, going)
+	elif look.has("boxes"):
+		_run(_scatter.bind(rest, going, index), BOXES_FALL_S)
 	elif look.has("lies"):
 		var side := signf(going.dot(rest.global_basis.z))
 		side = side if side != 0.0 else 1.0
@@ -183,6 +196,37 @@ func broke(id: String, group_id: String, index: int, ball: Vector3, going: Vecto
 		_blow_off(rest.find_child(_named(look["blows"], index), true, false), going, 0.0, index)
 	if _yarn.has(group_id):
 		_run(_wind_in.bind(_yarn[group_id], index), YARN_BACK_S)
+
+
+static func _boxes(size: Vector3, count: int, half_height: float) -> Node3D:
+	var out := Node3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	for i in count:
+		var view := MeshInstance3D.new()
+		view.mesh = box
+		view.material_override = FiredClay.surface(CLAY * (0.8 + 0.3 * fposmod(sin(i * 12.9) * 437.5, 1.0)), true)
+		view.position = Vector3(0.0, (i + 0.5) * size.y * 1.05 - half_height, 0.0)
+		view.visibility_range_end = SEEN_M
+		out.add_child(view)
+	return out
+
+
+# A stack goes over the way the ball goes. The higher a box stood, the further off it comes down, and there it stays.
+func _scatter(t: float, rest: Node3D, going: Vector3, index: int) -> void:
+	var way := Vector3(going.x, 0.0, going.z).normalized()
+	for i in rest.get_child_count():
+		var box: Node3D = rest.get_child(i)
+		if t <= 0.0 or not box.has_meta("from"):
+			box.set_meta("from", box.global_transform)
+		var from: Transform3D = box.get_meta("from")
+		var odd := fposmod(sin(index * 7.1 + i * 12.9) * 437.5, 1.0) - 0.5
+		var to := from.origin + way * (2.0 + i * 1.5) + way.cross(Vector3.UP) * odd * 5.0
+		to.y = float(_height.call(to.x, to.z)) + BOX_M.y * 0.25
+		var at := from.origin.lerp(to, t)
+		at.y = lerpf(from.origin.y, to.y, t * t)
+		# It comes down in pieces: what stays is half a box.
+		box.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * (1.0 - 0.45 * t)) * Basis(Vector3.UP.cross(way).normalized(), t * PI * (1.0 + 0.5 * (i % 2)) + odd * 0.3 * t) * from.basis, at)
 
 
 func _run(play: Callable, seconds: float) -> void:
@@ -634,6 +678,27 @@ func drop_veil(group_id: String, going: Vector3) -> void:
 # ---- the deck that tips ----
 
 func plank(deck: Node3D) -> void:
+	if deck.stands:
+		var tall := _boxes(Vector3(deck.width, 1.9, deck.THICK_M), int(deck.length / 2.0), 0.0)
+		# Its boxes lie along the deck, and their upper side is the deck.
+		tall.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, deck.THICK_M * -0.5, 0.0))
+		deck.add_child(tall)
+		# Broken boxes fill the space under it once it lies.
+		var under := Node3D.new()
+		under.name = "Heap"
+		under.visible = false
+		var row := int(deck.length / 3.0)
+		for i in row:
+			var z: float = (i + 0.5) * deck.length / row
+			var deep: float = z * tan(deck.rise)
+			if deep > deck.THICK_M:
+				var pile := _boxes(Vector3(deck.width - 0.8 * (i % 2), deep - deck.THICK_M + 1.0, 2.9), 1, 0.0)
+				pile.position = Vector3(0.0, -deep - 1.0, z)
+				under.add_child(pile)
+		deck.add_child(under)
+		# It comes down over a ball that drives on. Whatever of it is before the ball opens up.
+		ClearViewProps.mark(deck)
+		return
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_colors = true

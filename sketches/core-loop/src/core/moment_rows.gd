@@ -26,6 +26,7 @@ const ROWS := {
 	"odd_win": {"rank": 60, "wait": 4.0},
 	"gave_away": {"rank": 55, "wait": 20.0},
 	"cage_thanks": {"rank": 75, "wait": 3.0, "set_piece": true},
+	"radio_back": {"rank": 76, "wait": 4.0, "set_piece": true},
 	"present_used": {"rank": 56, "wait": 4.0, "set_piece": true},
 	"stepped_aside": {"rank": 42, "wait": 2.0, "set_piece": true},
 	"pack_offshift": {"rank": 58, "wait": 4.0, "set_piece": true},
