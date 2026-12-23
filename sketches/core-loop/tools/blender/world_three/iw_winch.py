@@ -141,8 +141,9 @@ def _build_skirt(part):
     """Timbering under the raft, from its underside down into the ground, which falls away on the outer side.
 
     It stays inside the solid of src/combat/island_winch.gd, which goes 2.2 m deep there too, and out of sight on a flat floor."""
-    top, foot = -1.9, -4.15
-    def post(x0, x1, z0, z1, color):
+    foot = -4.15
+    # The cross timbers lie higher than the long ones: the boards under them go up into them.
+    def post(x0, x1, z0, z1, color, top=-1.9):
         part.box("ash_beam", (x1 - x0, z1 - z0, top - foot), loc=g((x0 + x1) * 0.5, (top + foot) * 0.5, (z0 + z1) * 0.5), color=color)
     boards = 7
     for side in (-1.0, 1.0):
@@ -154,7 +155,7 @@ def _build_skirt(part):
             x0, x1 = sorted((side * (11.0 - back), side * (11.45 - back)))
             post(x0, x1, lo, hi - 0.06, color)
             z0, z1 = sorted((side * (10.8 - back), side * (11.2 - back)))
-            post(lo, hi - 0.06, z0, z1, color)
+            post(lo, hi - 0.06, z0, z1, color, top=-1.6)
         # Under the ends of the four long timbers, which stand out over the wall.
         for x in (-10.8, -5.2, 5.2, 10.8):
             post(x - 0.6, x + 0.6, *sorted((side * 11.2, side * 12.0)), C_TIMBER)
