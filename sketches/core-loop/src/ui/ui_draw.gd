@@ -101,13 +101,12 @@ static func hand_plate(canvas: CanvasItem, rect: Rect2, which: int = UiTokens.Ha
 
 
 # A single mesh for the repeated HUD plates, including the rim and shadow.
-static func instrument_plate(fill := TRACK, edge := Palette.COPPER) -> StyleBoxFlat:
+static func instrument_plate(fill := TRACK, edge := UiTokens.STEEL_EDGE) -> StyleBoxFlat:
 	var plate := StyleBoxFlat.new()
 	plate.bg_color = Color(fill, 0.99)
 	plate.border_color = edge
-	plate.set_border_width_all(2)
-	plate.set_corner_radius_all(int(CHAMFER) + 1)
-	plate.corner_detail = 1
+	plate.set_border_width_all(1)
+	plate.set_corner_radius_all(UiTokens.RADIUS)
 	plate.shadow_size = 2
 	plate.shadow_color = OUTLINE
 	return plate
@@ -119,11 +118,8 @@ static func pill(canvas: CanvasItem, rect: Rect2, fill: Color, border: Color, al
 	var inner := chamfer_poly(rect, c)
 	canvas.draw_colored_polygon(outer, Color(OUTLINE, OUTLINE.a * alpha))
 	canvas.draw_colored_polygon(inner, Color(fill, fill.a * alpha))
-	var closed := inner.duplicate()
-	closed.append(inner[0])
-	canvas.draw_polyline(closed, Color(border, border.a * alpha), 1.6, false)
-	canvas.draw_line(rect.position + Vector2(c + 2.0, 2.0), Vector2(rect.end.x - c - 2.0, rect.position.y + 2.0),
-		Color(border.lightened(0.35), 0.35 * alpha), 1.0)
+	canvas.draw_line(rect.position + Vector2(c, 1.0), Vector2(rect.end.x - c, rect.position.y + 1.0),
+		Color(border, 0.5 * alpha), 1.0)
 
 
 static func badge_circle(canvas: CanvasItem, center: Vector2, radius: float, fill: Color, border: Color, alpha := 1.0) -> void:
@@ -150,3 +146,27 @@ static func panel(canvas: CanvasItem, rect: Rect2, which: int = UiTokens.Hand.FL
 	var closed := outline.duplicate()
 	closed.append(outline[0])
 	canvas.draw_polyline(closed, Color(UiTokens.hand_edge(which), alpha), 2.0, false)
+
+
+# The one ground a mark may stand on: a small dark plate with a worn upper edge.
+static func steel_plate(canvas: CanvasItem, rect: Rect2, alpha := 1.0) -> void:
+	canvas.draw_style_box(_steel(alpha), rect)
+	canvas.draw_line(rect.position + Vector2(5.0, 1.0), Vector2(rect.end.x - 5.0, rect.position.y + 1.0), Color(UiTokens.STEEL_EDGE.lightened(0.3), 0.7 * alpha), 1.0)
+
+
+static var _steel_box: StyleBoxFlat
+
+
+static func reset_for_tests() -> void:
+	_steel_box = null
+
+
+static func _steel(alpha: float) -> StyleBoxFlat:
+	if _steel_box == null:
+		_steel_box = instrument_plate(UiTokens.STEEL_FILL)
+		_steel_box.shadow_size = 4
+		_steel_box.shadow_offset = Vector2(0.0, 2.0)
+	_steel_box.bg_color = Color(UiTokens.STEEL_FILL, 0.96 * alpha)
+	_steel_box.border_color = Color(UiTokens.STEEL_EDGE, alpha)
+	_steel_box.shadow_color = Color(0.0, 0.0, 0.0, 0.32 * alpha)
+	return _steel_box

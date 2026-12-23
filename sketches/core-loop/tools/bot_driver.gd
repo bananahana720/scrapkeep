@@ -2768,6 +2768,8 @@ func _ride_gate(target, ball: Vector3, delta: float) -> void:
 		_goal = "roll to spillway sheet"
 		_act(core if not game.flow.engaged() else mark, target, delta, target)
 		return
+	# Held keys stay down until something lets them go. The brake of the last stop must not ride along.
+	source.hold = {}
 	_goal = "ride spillway sheet" if launch else "line up with gate"
 	_look(ball, core, true, delta)
 	var offset := Vector3(mark.x - ball.x, 0.0, mark.z - ball.z)

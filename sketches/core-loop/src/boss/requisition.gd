@@ -186,6 +186,7 @@ func _build_hull(boss) -> void:
 	_deck.name = "Suspension"
 	add_child(_deck)
 	hull = Target.new()
+	hull.set_meta("head", "brindle")
 	hull.setup(boss, "hull", "hull", HULL, Vector2(6.0, 3.0))
 	hull.position = Vector3.UP * HULL.y * 0.5
 	add_child(hull)
@@ -623,9 +624,6 @@ func brace_cranes(port, starboard, delta: float) -> void:
 	var reduced := _reduced_motion()
 	_scorches[0].trace(port, delta, reduced)
 	_scorches[1].trace(starboard, delta, reduced)
-	var ring: Node = hull.get_node_or_null("WardenRing")
-	if ring != null:
-		ring.yield_to_sweep(maxf(CraneBoom.sweep_weight(port), CraneBoom.sweep_weight(starboard)))
 	var calm := reduced or _staggered
 	var bowed := _breach.spread if _breach != null and not reduced and _phase == 1 and delta > 0.0 else 0.0
 	_buckle = _breach.recoil() if _breach != null and not reduced and delta > 0.0 else 0.0
@@ -955,6 +953,11 @@ func trigger_strike_flash(color := FIRE, duration := 0.22) -> void:
 	_strike_flash_duration = maxf(0.05, duration * (0.75 if FlashGuard.on else 1.0))
 	_strike_flash_left = _strike_flash_duration
 	_apply_strike_flash(1.0)
+
+
+# Its blow cost the ball something: the red light stays, so the eye finds who it was.
+func hold_strike_light(seconds: float) -> void:
+	trigger_strike_flash(Palette.HAZARD, seconds)
 
 
 func strike_flashing() -> bool:

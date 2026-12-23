@@ -24,7 +24,6 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Ship := preload("res://src/boss/requisition.gd")
-const WardenRing := preload("res://src/presentation/warden_ring.gd")
 const T := preload("res://tests/support/t.gd")
 
 const OpeningBeat := preload("res://src/boss/opening_beat.gd")
@@ -213,10 +212,6 @@ func _physics_process(_delta: float) -> bool:
 	Harness.start_run(_game)
 	Harness.enter(_game, Vector3(18.0, 0.0, 0.0))
 	_boss = _game.boss
-	# The spawner double skips the presentation listener that binds the hull's ring.
-	var ring := WardenRing.new()
-	_boss.ship.hull.add_child(ring)
-	ring.bind(_boss.ship.hull)
 	Harness.put_ball(_game, _boss.arena.global_position + Vector3.UP * 30.0)
 	var motion := MotionPrefs.reduced_motion
 	var guard := FlashGuard.on
@@ -243,8 +238,6 @@ func _check_sweeps(hz: int) -> void:
 	var struck := [false, false]
 	var passed := [false, false]
 	var ended := [false, false]
-	var ring = _boss.ship.hull.get_node("WardenRing")
-	var quiet_ring := true
 	var aligned := true
 	var timed := true
 	var peak_error := 0.0
@@ -326,7 +319,6 @@ func _check_sweeps(hz: int) -> void:
 				var targets: Array = markers.targets()
 				clear_tags = clear_tags and targets.size() <= 1 and targets.all(func(m): return m.at != _boss.ship.magnets[i].global_position and m.tag == "")
 			struck[i] = true
-			quiet_ring = quiet_ring and ring.arc_color(0).a < 0.3
 			if not passed[i] and h.live_fraction() >= 0.5:
 				passed[i] = true
 				_check_floor(h.descriptor(), hz, i)
@@ -394,7 +386,6 @@ func _check_sweeps(hz: int) -> void:
 	for tick in hz:
 		_boss.ship.step_cockpit(false, false, 0.0, 1.0 / hz)
 	_boss.jump_to_phase(2)
-	_t.check("%d Hz the base ring recedes under the sweep and returns for the vents" % hz, quiet_ring and ring.arc_color(0).a > 0.7)
 	_t.check("%d Hz changing phase cancels an in-flight charge" % hz, lit and not fields.any(func(f): return f.visible)
 		and not strokes.any(func(s): return s.track.visible)
 		and _boss.ship.model.global_basis.is_equal_approx(_boss.ship.global_basis) and not _boss.ship.get_node("Boom0").visible

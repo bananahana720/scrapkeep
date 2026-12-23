@@ -1306,9 +1306,14 @@ func mobility_started() -> bool:
 
 
 func face_in_reach() -> bool:
+	return mount_spot().is_finite()
+
+
+# The place on the wall that a mount would grip now. INF: none.
+func mount_spot() -> Vector3:
 	if not is_inside_tree():
-		return false
-	return not Augments.mount_face(kit, get_world_3d().direct_space_state, ball_position()).is_empty()
+		return Vector3.INF
+	return Augments.mount_face(kit, get_world_3d().direct_space_state, ball_position()).get("point", Vector3.INF)
 
 
 func _read_mass() -> void:

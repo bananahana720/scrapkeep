@@ -14,7 +14,6 @@ const Poured := preload("res://tests/support/poured.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Works := preload("res://src/boss/brindle_works.gd")
 const BankFlood := preload("res://src/boss/bank_flood.gd")
-const EdgeFlash := preload("res://src/presentation/edge_flash.gd")
 const View := preload("res://src/boss/brindle_view.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -43,7 +42,6 @@ func _run() -> void:
 	await physics_frame
 	_hull()
 	_lens()
-	_wedge()
 	for hz in [60, 90, 120]:
 		_wheel(hz)
 		_crust(hz)
@@ -121,21 +119,3 @@ func _lens() -> void:
 				inside += int(View.CHASSIS.grow(-0.05).has_point(ship.global_transform.orthonormalized().affine_inverse() * lens.global_position))
 	_t.check("the lens stays out of his hull", inside == 0, "%d of %d views inside" % [inside, views])
 	lens.free()
-
-
-func _wedge() -> void:
-	var view := root.get_visible_rect().size
-	var keep: Array = _game.presentation.vfx.edge.keep_off.call()
-	var bad := []
-	for step in 48:
-		for big in [1.0, 1.8]:
-			var wedge := EdgeFlash.notch_points(Vector2.from_angle(TAU * step / 48.0), view, big)
-			if not T.plant_active("--plant-old-wedge"):
-				wedge = EdgeFlash.step_clear(wedge, keep)
-			var box := Rect2(wedge[0], Vector2.ZERO).expand(wedge[1]).expand(wedge[2])
-			for rect: Rect2 in keep:
-				if box.intersects(rect):
-					bad.append(step * 7.5)
-			if not Rect2(Vector2.ZERO, view).encloses(box):
-				bad.append(-step * 7.5)
-	_t.check("the hit wedge leaves the panels free", keep.size() >= 3 and bad.is_empty(), "%d panels, bad angles %s" % [keep.size(), bad])

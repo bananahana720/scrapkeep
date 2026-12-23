@@ -115,7 +115,12 @@ const AIR_LIVE_ALPHA := 0.61
 const LIVE_PULSE_SECONDS := 1.6
 const LIVE_PULSE_MIX := 0.35
 const TELEGRAPH_FLAG := "telegraph"
-const LOOKS := ["classic", "haze", "clear", "edges", "tape"]
+const LOOKS := ["classic", "haze", "clear", "edges", "tape", "lamp"]
+# Red light thrown on the floor: one hard line, bars that fill up to the hit, nothing standing up from it.
+# Handed to the shader in place of an inner lane edge: draw the bars as arrowheads.
+const ARROW_BARS := -2.0
+const LAMP_RAIL := 0.11
+const LAMP_STRIPE_PITCH := 0.72
 const TAPE_SHADE := 0.70
 const TAPE_SHARE := 0.24
 const CLEAR_RAIL_HALF := 0.04
@@ -195,6 +200,16 @@ static func hostile_edge_alpha() -> float:
 
 static func striped() -> bool:
 	return Painter.striped_on()
+
+
+static func lamp() -> bool:
+	return Painter.lamp_on()
+
+
+static func lane_rail(d: Dictionary) -> float:
+	if lamp() and stance(d["tone"]) == "hostile":
+		return LAMP_RAIL
+	return FINE_EDGE * 0.5 if d.has("fine_lines") else RAIL
 
 
 static func soft() -> bool:
@@ -322,7 +337,7 @@ static func fill_share(d: Dictionary) -> float:
 
 static func fill_room(d: Dictionary) -> Vector2:
 	if d["form"] == "lane":
-		return Vector2(0.0, maxf(0.0, float(d["half_width"]) - RAIL))
+		return Vector2(0.0, maxf(0.0, float(d["half_width"]) - lane_rail(d)))
 	var r_in: float = d["r_in"]
 	var r_out: float = d["r_out"]
 	var w := outline_width(d)
@@ -344,7 +359,20 @@ static func outline_width(d: Dictionary) -> float:
 
 
 static func fill_end(d: Dictionary) -> float:
-	return maxf(-float(d["back"]), float(d["length"]) - CAP)
+	var back := -float(d["back"])
+	var end := maxf(back, float(d["length"]) - CAP)
+	return lerpf(back, end, fill_share(d)) if travels(d) else end
+
+
+# The bars fill the way the blow travels. A body that comes down its lane fills it lengthwise,
+# with arrowheads; a jet or a beam hits its whole length at once and fills from the middle line;
+# a shell fills from the rim to the point it lands on; a burst fills outward.
+static func travels(d: Dictionary) -> bool:
+	return lamp() and d["form"] == "lane" and (d.has("body_m") or d.has("front_m")) and stance(d["tone"]) == "hostile"
+
+
+static func _closes_in(d: Dictionary) -> bool:
+	return lamp() and int(d["type"]) == Type.PROJECTILE and d["form"] == "radial"
 
 
 static func _live_lane(d: Dictionary) -> bool:
@@ -360,6 +388,10 @@ static func fill_span(d: Dictionary) -> Vector2:
 		return Vector2(0.0, float(d["half_width"]) * LIVE_LANE) if d["form"] == "lane" else Vector2(d["r_in"], d["r_out"])
 	var p := fill_share(d)
 	var room := fill_room(d)
+	if travels(d):
+		return Vector2(0.0, room.y)
+	if _closes_in(d):
+		return Vector2(lerpf(room.y, room.x, p), room.y)
 	if d["form"] == "lane" or room.x <= 0.0:
 		return Vector2(0.0, room.y * p)
 	var mid := (room.x + room.y) * 0.5
@@ -404,7 +436,7 @@ static func marks(d: Dictionary, motion: bool, include_fill := true) -> Array:
 		return out
 	if not motion and d.has("owner"):
 		_lined(d, out, "owner", false, Color(d["owner"], 1.0), func(grow: float): return _owner_ticks(d, grow), {"owner": d["owner"]})
-	if not motion and int(d["type"]) != Type.WAVE:
+	if not motion and int(d["type"]) != Type.WAVE and not (lamp() and stance(d["tone"]) == "hostile"):
 		_fence(out, d)
 	match int(d["type"]):
 		Type.INSTANT:
@@ -571,7 +603,7 @@ static func _span_clip(d: Dictionary, alpha: float) -> Dictionary:
 	var span := fill_span(d)
 	var clip := Vector4(span.x, span.y, 0.0, 0.0)
 	if d["form"] == "lane":
-		clip = Vector4(-FAR, float(d["length"]) if _live_lane(d) else fill_end(d), -1.0, span.y)
+		clip = Vector4(-FAR, float(d["length"]) if _live_lane(d) else fill_end(d), ARROW_BARS if travels(d) else -1.0, span.y)
 	return {"clip": clip, "alpha": alpha, "span": span, "share": fill_share(d)}
 
 
@@ -1131,7 +1163,7 @@ static func _edge_tris(d: Dictionary, grow: float) -> PackedVector3Array:
 		var length: float = d["length"]
 		var half: float = d["half_width"]
 		var end_grow := minf(grow, UNDERLAY)
-		var rail := FINE_EDGE * 0.5 if d.has("fine_lines") else RAIL
+		var rail := lane_rail(d)
 		for side in [-1.0, 1.0]:
 			tris.append_array(_lane_strip(d, -back - end_grow, length + end_grow, side * half - rail - grow, side * half + rail + grow))
 		tris.append_array(_lane_strip(d, length - 2.0 * rail - end_grow, length + end_grow, -half, half))
@@ -1152,7 +1184,7 @@ static func _edge_tris(d: Dictionary, grow: float) -> PackedVector3Array:
 
 
 static func _emit_hostile_ornament(out: Array, d: Dictionary, tone: Color) -> void:
-	if visual_proto == "before" or visual_proto == "washed_control":
+	if lamp() or visual_proto == "before" or visual_proto == "washed_control":
 		return
 	var base_tris := _hostile_ornament_tris(d, 0.0)
 	if base_tris.is_empty():
@@ -1577,10 +1609,13 @@ class Painter:
 		return look_now() != "classic"
 
 	static func soft_on() -> bool:
-		return look_now() in ["clear", "edges", "tape"]
+		return look_now() in ["clear", "edges", "tape", "lamp"]
+
+	static func lamp_on() -> bool:
+		return look_now() == "lamp"
 
 	static func striped_on() -> bool:
-		return look_now() in ["classic", "tape"]
+		return look_now() in ["classic", "tape", "lamp"]
 
 	static var _materials := {}
 	static var materials_built := 0
@@ -1590,7 +1625,7 @@ class Painter:
 		# Crowd warnings share one material. The instance selects a density-scaled fill or an exempt rim.
 		if fill_class == "crowd":
 			governed = false
-		return "%s/%s/%d/%s/%s" % [fill_class, stripes, priority, governed, soft_on()]
+		return "%s/%s/%d/%s/%s" % [fill_class, stripes, priority, governed, look_now() if lamp_on() else str(soft_on())]
 
 	static func mark_material(fill_class: String, stripes: bool, priority: int, governed: bool) -> ShaderMaterial:
 		var depth := soft_on()
@@ -1621,6 +1656,7 @@ class Painter:
 		if fill_class == "crowd":
 			mat.set_shader_parameter("hazard_col", Palette.HAZARD)
 			mat.set_shader_parameter("floor_dot", Tuning.MAX_SLOPE_DOT)
+			mat.set_shader_parameter("stripe_lamp", 1.0 if lamp_on() else 0.0)
 		else:
 			mat.set_shader_parameter("governed", 1.0 if governed else 0.0)
 			mat.set_shader_parameter("is_fill", 1.0 if fill_class in ["fill", "run", "swept"] else 0.0)
@@ -1628,7 +1664,8 @@ class Painter:
 		if stripes and fill_class != "crowd":
 			mat.set_shader_parameter("texture_albedo", stripe_texture())
 			mat.set_shader_parameter("uv1_scale", Vector3.ONE / (STRIPE_PITCH * sqrt(2.0)))
-			mat.set_shader_parameter("stripe_pitch", STRIPE_PITCH)
+			mat.set_shader_parameter("stripe_pitch", LAMP_STRIPE_PITCH if lamp_on() else STRIPE_PITCH)
+			mat.set_shader_parameter("stripe_lamp", 1.0 if lamp_on() else 0.0)
 			mat.set_shader_parameter("stripe_tape", 1.0 if soft_on() else 0.0)
 			mat.set_shader_parameter("tape_dark", Color(TAPE_SHADE, TAPE_SHADE, TAPE_SHADE))
 			mat.set_shader_parameter("tape_share", TAPE_SHARE)
@@ -1808,7 +1845,8 @@ class Painter:
 			"lens": Vector2(FENCE_CLEAR, FENCE_FULL) if layer == "fence" else Vector2(LENS_CLEAR, LENS_FULL),
 			"ink_col": Palette.CHARCOAL,
 			"depth_pull": DEPTH_PULL,
-			"stripe_pitch": STRIPE_PITCH,
+			"stripe_pitch": LAMP_STRIPE_PITCH if lamp_on() else STRIPE_PITCH,
+			"stripe_lamp": 1.0 if lamp_on() else 0.0,
 			"tape_dark": Color(TAPE_SHADE, TAPE_SHADE, TAPE_SHADE),
 			"tape_share": TAPE_SHARE,
 			"hazard_col": Palette.HAZARD,
