@@ -5,6 +5,7 @@ const Director := preload("res://src/world/director.gd")
 const Cards := preload("res://src/world/director_cards.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const RosterHighdraft := preload("res://src/combat/roster_highdraft.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -206,8 +207,12 @@ func _check_roster_highdraft_and_park_packs() -> void:
 
 	for stage in [3, 4, 5, 6]:
 		var packs: Array = ParkDefs.of(stage)["packs"]
-		_t.check("stage %d restores linker pack" % stage,
-			packs.any(func(p): return "linker" in p["kinds"]))
+		var world := ParkDefs.world_of(stage)
+		var local := func(p: Dictionary) -> bool:
+			return p["kinds"].all(func(kind): return PackMuster.lives(kind, world, stage))
+		_t.check("stage %d packs hold only the park's own machines" % stage, not packs.is_empty() and packs.all(local))
+		_t.check("planted: stage %d refuses a pack with a machine from no park" % stage,
+			PackMuster.homeless("linker") and not local.call({"kinds": ["linker"]}))
 		_t.check("stage %d prunes W1 mob bloat" % stage,
 			packs.all(func(p): return not ("chaser" in p["kinds"] or "lobber" in p["kinds"] or "plated_brute" in p["kinds"] or "swatter" in p["kinds"])))
 	for stage in [5, 6]:

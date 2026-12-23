@@ -2,7 +2,7 @@ extends SceneTree
 # smoke: fixed-fps=60
 # A machine between lens and ball is cut open round the ball in a fight of any size, through the running game.
 # Plant: -- --plant=crowd (only the crowd list is handed over, which is empty in a small fight)
-# or --plant=apart (a part laid down far from its machine is not reported)
+# or --plant=apart (a part it lays down wears a plain paint)
 # or --plant=paint (the coat loses the glow mask and the layers over the paint).
 
 const T := preload("res://tests/support/t.gd")
@@ -10,6 +10,7 @@ const Game := preload("res://src/game.gd")
 const Cover := preload("res://src/combat/horde_cover.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const LaidPart := preload("res://src/combat/laid_part.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
@@ -21,8 +22,9 @@ var _others: Array[Enemy] = []
 
 # Gets no machines while the fight is small.
 class CrowdOnly extends Cover:
-	func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: Array = []) -> void:
-		super.present(bodies if bodies.size() > 8 else [], eye, ball, radius, hulls)
+	func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: Array = [],
+			near: Cover.NearLens = null) -> void:
+		super.present(bodies if bodies.size() > 8 else [], eye, ball, radius, hulls, near)
 
 
 func _initialize() -> void:
@@ -119,35 +121,25 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# The lens 6 m behind the ball, the part halfway, its machine 26 m off.
+# What a machine lays down away from itself opens by its own paint, wherever the machine stands. How far it thins is
+# measured in laid_part_test.
 func _apart(kind: String) -> void:
 	var body := _spawn(kind, Vector3(26, 2, 0))
 	var part := body.find_child("RampPlate" if kind == "ramp_flipper" else "PitJawA", true, false) as MeshInstance3D
 	if not _t.check("%s has its part" % kind, part != null):
 		return
 	var laid: Node3D = part if kind == "ramp_flipper" else part.get_parent()
-	var ball: Vector3 = _game.player.shown_position()
-	var eye := ball + Vector3(0, 0, 6)
-	var cover := Cover.new()
-	cover.present([body], eye, ball, 1.05)
-	var folded := cover.covers(part)
 	laid.top_level = true
-	laid.global_transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), ball.lerp(eye, 0.5))
+	_t.check("%s reports what it has laid down" % kind, body.part_apart() == laid)
 	if T.plant_active("--plant=apart"):
-		# In the same place, but nobody says that it lies apart.
-		var at := laid.global_transform
-		laid.top_level = false
-		laid.global_transform = at
-	cover.present([body], eye, ball, 1.05)
-	_t.check("%s: the part opens where it lies, its machine far away" % kind, cover.covers(part) and not folded)
-	laid.global_position = ball + Vector3(20, 0, -20)
-	cover.present([body], eye, ball, 1.05)
-	_t.check("%s: out of the way it is whole again" % kind, not cover.covers(part))
-	# At the lens, but beside the line to the ball: it fills the picture all the same.
-	laid.global_position = eye + Vector3(0, 0, 1.5 + laid.global_basis.y.length())
-	cover.present([body], eye, ball, 1.05)
-	_t.check("%s: it opens at the lens too" % kind, cover.covers(part))
-	cover.clear()
+		part.material_override = StandardMaterial3D.new()
+	var pieces: Array = [laid] + laid.find_children("*", "MeshInstance3D", true, false)
+	var solid: Array = pieces.filter(func(piece) -> bool:
+		if not piece is MeshInstance3D or piece.mesh == null or not piece.is_visible_in_tree():
+			return false
+		var paint := piece.get_active_material(0) as ShaderMaterial
+		return paint == null or not (paint.shader == LaidPart.SHADER or ModelKit.uses_sightline(paint.shader)))
+	_t.check("%s: all of it opens round the ball by itself" % kind, solid.is_empty(), str(solid.map(func(piece): return piece.name)))
 	body.queue_free()
 
 
