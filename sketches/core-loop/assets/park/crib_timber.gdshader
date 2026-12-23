@@ -76,9 +76,9 @@ void fragment() {
 		rough = mix(0.55 + 0.3 * rust, 0.72, kept);
 		metal = 0.35 * (1.0 - rust) * (1.0 - kept);
 	} else if (sat < 0.58) {
-		// Broken rock packed between the timbers: lumps of uneven outline, each its own tone, deep
-		// black where they do not meet. The fill sits back in the dark; stone spilled into the open
-		// (a lighter vertex colour) catches the light.
+		// The canyon's own sandstone packed between the timbers: lumps of uneven outline, each its own
+		// tone, darker where they do not meet. Stone spilled into the open (a lighter vertex colour)
+		// is a little paler.
 		// Bent smoothly: the wear texture's sharp cracks would tear the stones apart.
 		vec2 bend = q * 4.3 + piece * 9.0;
 		vec2 warp = 0.13 * vec2(sin(bend.y) + sin(bend.y * 0.47 + 2.0), sin(bend.x * 0.83) + sin(bend.x * 0.39 + 4.0));
@@ -88,13 +88,13 @@ void fragment() {
 			vec4 small = rubble(q / vec2(0.36, 0.28) + 2.0 * warp + piece * 17.0);
 			stone = vec4(small.xy, max(stone.z, small.z), small.w);
 		}
-		vec3 tone = mix(vec3(0.022, 0.020, 0.019), vec3(0.092, 0.072, 0.056), fract(stone.w * 3.7));
-		float lift = clamp(high / 0.27, 0.75, 1.55);
+		vec3 tone = mix(vec3(0.27, 0.12, 0.058), vec3(0.47, 0.245, 0.125), fract(stone.w * 3.7));
+		float lift = clamp(high / 0.27, 0.9, 1.15);
 		float near = 1.0 - smoothstep(45.0, 130.0, length(VERTEX));
 		// Rough broken faces, pitted and grainy.
 		float grit = wear(q * 1.3 + stone.w * 9.0).r;
-		albedo = tone * (0.75 + 0.5 * stone.w) * (0.92 + 0.16 * broad.r) * (1.0 + 0.7 * (grit - 0.5) * near) * (1.0 - 0.72 * stone.z) * lift * lift;
-		shade = 0.6 - 0.3 * stone.z;
+		albedo = tone * (0.85 + 0.3 * stone.w) * (0.92 + 0.16 * broad.r) * (1.0 + 0.6 * (grit - 0.5) * near) * (1.0 - 0.55 * stone.z) * lift;
+		shade = 0.92 - 0.35 * stone.z;
 		// Broken rock shows flat faces at odd angles, not domes: each stone leans its own way, so the
 		// sun picks out one and misses the next.
 		vec2 lean = vec2(fract(stone.w * 7.31), fract(stone.w * 13.17)) - 0.5;
@@ -105,12 +105,12 @@ void fragment() {
 		float grain = wear(vec2(q.x * 0.045 + piece, q.y * 1.1 + 0.35 * broad.r)).g;
 		float line = wear(vec2(q.x * 0.11 + 0.4 * piece, q.y * 2.6 + 0.2 * fine.r)).r;
 		float check = smoothstep(0.66, 0.82, line) * smoothstep(0.42, 0.66, broad.g);
-		// Dark brown where it has stayed sound, silver grey where sun and rain have had it.
+		// Dry timber, bleached: tan where it has stayed sound, silver where sun and rain have had it.
 		bool crosswise = c.g > 0.7 * c.r;
 		float own = clamp((high - 0.05) / 0.065, 0.0, 1.0);
-		albedo = mix(vec3(0.030, 0.022, 0.016), vec3(0.070, 0.052, 0.036), own);
+		albedo = mix(vec3(0.125, 0.078, 0.044), vec3(0.25, 0.175, 0.108), own);
 		float bleach = smoothstep(0.36, 0.72, broad.r + 0.25 * f.y);
-		albedo = mix(albedo, vec3(0.096, 0.088, 0.077), 0.75 * bleach);
+		albedo = mix(albedo, vec3(0.36, 0.30, 0.225), 0.75 * bleach);
 		albedo *= 1.0 + 0.6 * (grain - 0.5) + 0.4 * (fine.g - 0.5);
 		// A sawn end drinks the weather: darker than the long faces, speckled and split.
 		if ((crosswise ? f.x : f.z) > 0.9) {

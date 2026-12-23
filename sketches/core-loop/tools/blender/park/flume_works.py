@@ -1262,10 +1262,11 @@ def crib(L, H, W):
     return box(None, [float(L), float(H), float(W)], lambda s: crib_body(s, L, H, W), lambda s: crib_d1(s, L, H, W), lambda s: crib_d2(s, L, H, W))
 
 
-# Timber cribbing: dark weathered timbers laid crosswise with rock fill between them. The hit box
-# stays the plain box; drawn timber faces lie from RECESS inside it to HOP outside it. The stone
-# spilled at the foot follows the ground, so the game lays it (crib_spill.gd). The game paints by
-# hue (crib_timber.gdshader): these four families must stay apart.
+# Timber cribbing: weathered timbers laid crosswise with rock fill between them. The three hook
+# piers have one top corner broken off in steps, and their hit body follows the steps; drawn timber
+# faces lie from RECESS inside it to HOP outside it. The stone and timbers fallen at the foot follow
+# the ground, so the game lays them (crib_spill.gd). The game paints by hue (crib_timber.gdshader):
+# these four families must stay apart.
 CRIB_TIMBER = ("4d3b2a", "5e4a36", "43321f")
 # The crosswise timbers carry a greener code, so the game can tell their end grain from the long ones'.
 CRIB_HEADER = ("4d441f", "5e5429", "43391b")
@@ -1317,6 +1318,58 @@ def crib_ring_spots(L, W, face):
     return [-span / 2 + span * (i + 0.5) / n for i in range(n)]
 
 
+# The end of each pier whose top corner has broken off. The pier's foot spill reads the same from its hit body.
+CRIB_BROKEN_END = {(28, 28): 1, (24, 18): -1, (20, 28): 1}
+
+
+def crib_profile(L, H):
+    """The pier's top along its length, as z breakpoints and the height between each pair. One
+    corner has broken off: over a third of the length, 3, then 5, then 6 courses are gone."""
+    n, ch = crib_courses(H)
+    hz, third = L / 2, L / 3
+    zs = [-hz, hz - third, hz - third * 2 / 3, hz - third / 3, hz]
+    tops = [H, H - 3 * ch, H - 5 * ch, H - 6 * ch]
+    if CRIB_BROKEN_END[(L, H)] < 0:
+        zs, tops = [-z for z in reversed(zs)], list(reversed(tops))
+    return zs, tops
+
+
+def crib_top(L, H, z0, z1):
+    """The lowest top anywhere over z0..z1."""
+    zs, tops = crib_profile(L, H)
+    return min(top for a, b, top in zip(zs, zs[1:], tops) if z0 < b - 1e-6 and z1 > a + 1e-6)
+
+
+def crib_stepped(s, hx, zs, tops, color):
+    """One closed solid under a stepped top: no inner faces or seams for a ball to catch on."""
+    verts, index = [], {}
+
+    def at(x, y, z):
+        key = (round(x, 5), round(y, 5), round(z, 5))
+        if key not in index:
+            index[key] = len(verts)
+            verts.append((x, y, z))
+        return index[key]
+
+    faces = []
+    last = len(tops) - 1
+    for i, (a, b, top) in enumerate(zip(zs, zs[1:], tops)):
+        left = [tops[i - 1]] if i > 0 and tops[i - 1] < top else []
+        right = [tops[i + 1]] if i < last and tops[i + 1] < top else []
+        outline = [(a, 0.0), (b, 0.0)] + [(b, y) for y in right] + [(b, top), (a, top)] + [(a, y) for y in left]
+        for x in (-hx, hx):
+            faces.append(tuple(at(x, y, z) for z, y in outline))
+        for y in (0.0, top):
+            faces.append((at(-hx, y, a), at(hx, y, a), at(hx, y, b), at(-hx, y, b)))
+    for j, z in enumerate(zs):
+        before = tops[j - 1] if j > 0 else 0.0
+        after = tops[j] if j <= last else 0.0
+        low, high = min(before, after), max(before, after)
+        if high - low > 1e-6:
+            faces.append((at(-hx, low, z), at(hx, low, z), at(hx, high, z), at(-hx, high, z)))
+    s.add(verts, faces, color)
+
+
 def crib_bays(L, H, W):
     """Where a long face has washed out: (side, z0, width, first course). Three courses of long
     timbers are gone there and the fill shows, clear of the straps and above the ball's reach."""
@@ -1360,7 +1413,7 @@ def crib_proud(L, H, W):
     for side, z0, z1, bottom, top in crib_cells(L, H, W):
         run = []
         for k in range(n):
-            clear = k < n - 1 and bottom <= k * ch and (k + 1) * ch <= top and not any(
+            clear = k < n - 1 and bottom <= k * ch and (k + 1) * ch <= min(top, crib_top(L, H, z0, z1)) and not any(
                 y - 1.1 < (k + 1) * ch and k * ch < y + 0.4 for y in straps)
             if clear:
                 run.append(k)
@@ -1385,7 +1438,8 @@ def crib_bodies(L, H, W):
 
 
 def timber_col(s, L, H, W):
-    box_col(s, W, L, H)
+    zs, tops = crib_profile(L, H)
+    crib_stepped(s, W / 2, zs, tops, DARK)
     for ring_a, ring_b in crib_bodies(L, H, W):
         hull(s, ring_a, ring_b, DARK)
 
@@ -1394,7 +1448,10 @@ def timber_body(s, L, H, W):
     rng = crib_rng(L, H, W, 0)
     hx, hz = W / 2, L / 2
     n, ch = crib_courses(H)
-    block(s, -hx + 0.22, hx - 0.22, 0.0, H - 0.34, -hz + 0.22, hz - 0.22, CRIB_ROCK[1])
+    zs, tops = crib_profile(L, H)
+    broke = CRIB_BROKEN_END[(L, H)]
+    for a, b, top in zip(zs, zs[1:], tops):
+        block(s, -hx + 0.22, hx - 0.22, 0.0, top - 0.34, max(a, -hz + 0.22), min(b, hz - 0.22), CRIB_ROCK[1])
     m = max(2, round(L / 3.0) + 1)
     bays = crib_bays(L, H, W)
     cells = crib_proud(L, H, W)
@@ -1408,6 +1465,12 @@ def timber_body(s, L, H, W):
                     end = hz + rng.uniform(0.18, RAGGED_OUT - 0.02)
                 if y0 > RAGGED_FROM and rng.random() < 0.16:
                     z = -hz - rng.uniform(0.18, RAGGED_OUT - 0.02)
+                # Courses above a step stop short at it, each broken at its own place.
+                kept = [(a, b) for a, b, top in zip(zs, zs[1:], tops) if y1 <= top + 0.03]
+                if kept[-1][1] < hz - 0.01:
+                    end = kept[-1][1] + rng.uniform(-0.25, 0.25)
+                if kept[0][0] > -hz + 0.01:
+                    z = kept[0][0] + rng.uniform(-0.25, 0.25)
                 piece = 0
                 while z < end - 0.3:
                     z1 = min(end, z + rng.uniform(5.0, 9.0))
@@ -1452,6 +1515,8 @@ def timber_body(s, L, H, W):
                 zc = -hz + 0.27 + (L - 0.54) * i / (m - 1) + (0.0 if edge else rng.uniform(-0.12, 0.12))
                 if edge:
                     zc += (-1 if i == 0 else 1) * rng.uniform(-0.1, 0.09)
+                if y1 > crib_top(L, H, zc - 0.25, zc + 0.25) + 0.03:
+                    continue
                 ends = [hx + rng.uniform(-0.25, 0.15), hx + rng.uniform(-0.25, 0.15)]
                 if y0 > RAGGED_FROM:
                     ends = [hx + rng.uniform(0.18, RAGGED_OUT - 0.02) if rng.random() < 0.12 else e for e in ends]
@@ -1466,19 +1531,33 @@ def timber_body(s, L, H, W):
                     i = rng.randrange(m - 1)
                     zc = -hz + 0.27 + (L - 0.54) * (i + rng.uniform(0.3, 0.7)) / (m - 1)
                     reach = rng.uniform(-0.05, 0.13)
+                    if y1 > crib_top(L, H, zc - 0.6, zc + 0.6):
+                        continue
                     lump(s, (sx * (hx + reach - 0.3), y0 + ch * 0.45, zc), (0.3, ch * 0.52, rng.uniform(0.3, 0.6)),
                          CRIB_ROCK[rng.randrange(3)], rng, sides=5)
     # The top course: cross timbers of uneven height, one of them at the full height, loose fill between.
-    full = rng.randrange(m)
-    for i in range(m):
-        zc = -hz + 0.27 + (L - 0.54) * i / (m - 1)
+    spots = [-hz + 0.27 + (L - 0.54) * i / (m - 1) for i in range(m)]
+    whole = [i for i, zc in enumerate(spots) if crib_top(L, H, zc - 0.25, zc + 0.25) > H - 0.01]
+    full = whole[rng.randrange(len(whole))]
+    for i in whole:
+        zc = spots[i]
         top = H if i == full else H - rng.uniform(0.02, 0.24)
         block(s, -hx - rng.uniform(-0.2, 0.15), hx + rng.uniform(-0.2, 0.15), (n - 1) * ch + 0.02, top, zc - 0.25, zc + 0.25,
               CRIB_HEADER[i % 3])
-        if i < m - 1:
+        if i + 1 in whole:
             for sx in (-0.55, 0.45):
                 lump(s, (sx * hx + rng.uniform(-0.3, 0.3), H - 0.36, zc + (L - 0.54) / (m - 1) / 2),
                      (hx * 0.36, rng.uniform(0.1, 0.24), (L - 0.54) / (m - 1) * 0.4), CRIB_ROCK[rng.randrange(3)], rng)
+    # Rock fill slumped over the break, heaped against the step above it and no more than 0.2 m proud.
+    for a, b, top in zip(zs, zs[1:], tops):
+        if top > H - 0.01:
+            continue
+        inner = a if broke > 0 else b
+        short = min(1.0, (b - a) / 3.1)
+        for sx in (-1.7, -0.3, 1.2):
+            for reach, size in ((0.5, 1.0), (1.6, 0.6)):
+                lump(s, (sx + rng.uniform(-0.35, 0.35), top - 0.15, inner + broke * (reach * short + rng.uniform(-0.2, 0.3))),
+                     (0.95 * size, 0.35 * size + 0.02, 0.7 * size), CRIB_ROCK[rng.randrange(3)], rng)
     # Iron straps round the pier, worn cream where the hook takes hold.
     for y in crib_straps(H):
         for face in FACES:
@@ -1507,6 +1586,7 @@ def timber_d2(s, L, H, W):
     m = max(2, round(L / 3.0) + 1)
     pins = [(face, -L / 2 + 0.27 + (L - 0.54) * i / (m - 1), (k + 0.5) * ch) for k in range(1, n - 1, 2) for i in range(m) for face in ("px", "nx")]
     straps = crib_straps(H)
+    pins = [p for p in pins if p[2] < crib_top(L, H, p[1] - 0.6, p[1] + 0.6) - 0.3]
     for face, u, v in thin([p for p in pins if min(abs(p[2] - y) for y in straps) > 1.1], 110):
         fstud(s, W, L, face, u + rng.uniform(-0.08, 0.08), v, 0.08, 0.06, CRIB_IRON, d=0.09, sides=4)
 
@@ -3309,6 +3389,13 @@ def corners_of(rid):
     spec = RECIPES[rid]
     L, H, W = spec["size"]
     hx, hz = W / 2, L / 2
+    if RECIPES[rid].get("ragged"):
+        # A crib's hit body is stepped where its corner has broken off.
+        zs, tops = crib_profile(L, H)
+        out = set()
+        for a, b, top in zip(zs, zs[1:], tops):
+            out |= {(x, y, z) for x in (-hx, hx) for y in (0.0, top) for z in (a, b)}
+        return out
     if spec["kind"] == "box":
         return {(x, y, z) for x in (-hx, hx) for y in (0.0, H) for z in (-hz, hz)}
     if rid == "weir_apron":
@@ -3522,6 +3609,7 @@ def registry_doc(pit=False, isles=False):
                 "provenance": {"recipe": "tools/blender/park/flume_works.py",
                                "note": ("Procedural, authored in this repository from Blender bmesh solids; no external mesh. " + note + (
                                             ". Collider the grey-box wedge with its sides and high end bevelled 1 in 6, so a rolling ball climbs the rim; drawn and collided from the same planes." if rid == "weir_apron"
+                                            else ". Collider is the pier's box with one top corner broken off in steps, plus one body behind each built-out cell of its long faces." if spec.get("ragged")
                                             else ". Collider identical to the grey box it replaces.") if base and spec["kind"] not in ("flume", "intake")
                                         else "Procedural, authored in this repository from Blender bmesh solids; no external mesh. " + note + "." if base
                                         else "Detail shell %s of %s, drawn by range (the detail class), additive to the base." % (suffix[1], rid))},
