@@ -627,7 +627,7 @@
   {"id": "window_yard_box_4", "tier": 1, "at": [8.0, -0.40, 501.0], "size": [4.0, 3.0, 3.0], "yaw_deg": 15, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
   {"id": "window_yard_box_5", "tier": 1, "at": [14.0, -0.40, 509.0], "size": [4.0, 3.0, 3.0], "yaw_deg": -6, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
   {"id": "hall_door_west", "tier": 1, "at": [114.0, 6.0, 484.4], "size": [11.0, 12.0, 0.8], "yaw_deg": 0, "tint": "#ff7a2f", "scrap_reward": 0, "torn": true},
-  {"id": "hall_door_out", "tier": 1, "at": [99.4, 5.5, 541.25], "size": [0.8, 11.0, 30.5], "yaw_deg": 0, "tint": "#ff7a2f", "scrap_reward": 0},
+  {"id": "hall_door_out", "tier": 1, "at": [99.4, 5.5, 541.25], "size": [0.8, 11.0, 30.5], "yaw_deg": 0, "tint": "#ff7a2f", "scrap_reward": 0, "torn": true},
   {"id": "powerhouse_grate", "tier": 1, "at": [125.0, 19.83, 513.0], "size": [10.8, 0.3, 14.8], "yaw_deg": 0, "tint": "#ff7a2f", "scrap_reward": 0, "drop_mps": 10}
  ]
 }
