@@ -29,6 +29,8 @@ var last_consumable := {}
 var lunch := SecondLunch.new()
 var _item_press_s := 0.0
 var _item_on_pad := false
+# This press could be the start of eating the lunch, so the item waits for it to end.
+var _item_waits := false
 # A key already down when an attempt starts was pressed for something else.
 var _item_stale := false
 
@@ -179,28 +181,40 @@ func step(delta: float, enemies: Array) -> void:
 			combat.clear_buff("consumable_anchor_flare")
 
 
-# A tap uses the carried item as the key comes up; a hold eats the lunch. Each reads the
-# key for itself, so either can move to another key.
+# A press uses the carried item and a hold eats the lunch. Only while the lunch could be
+# eaten does the item wait to see which it is. Each reads the key for itself, so either
+# can move to another key.
 func _step_pocket_key(delta: float) -> void:
 	var edge := Bindings.consumable_just_pressed()
 	var down := Bindings.consumable_down()
+	var ready: bool = lunch.lunch_ready()
 	lunch.step(delta, down)
-	if _item_tapped(delta, down, edge) and ctx.run.has_consumable():
+	if _item_tapped(delta, down, edge, ready) and ctx.run.has_consumable():
 		use()
 
 
-# Down and up again in less than the lunch's hold. `edge` is a press on the keys and a
-# release on the pad, where letting go after a chord gives none.
-func _item_tapped(delta: float, down: bool, edge: bool) -> bool:
+# Whether the item fires this tick. `edge` is a press on the keys and a release on the pad,
+# where letting go after a chord gives none. A press that waits fires only if it ends before
+# the lunch's hold.
+func _item_tapped(delta: float, down: bool, edge: bool, ready: bool) -> bool:
 	if down:
+		var first := _item_press_s == 0.0
 		_item_press_s += delta
 		_item_on_pad = not Input.is_action_pressed(Bindings.CONSUMABLE_ACTION)
-		return false
+		# The pad has not fired yet, so it starts waiting if the lunch becomes edible mid-press.
+		if first:
+			_item_waits = ready
+		elif ready and _item_on_pad:
+			_item_waits = true
+		return edge and not _item_waits
 	var held := _item_press_s
 	_item_press_s = 0.0
 	if _item_stale:
 		_item_stale = false
 		return false
+	if not (_item_waits if held > 0.0 else ready):
+		# Keys fired on the press. The pad, and a press between two ticks, have only this edge.
+		return edge and (_item_on_pad or held == 0.0)
 	# A pad chord ends the press with no edge; a key pressed and lifted between ticks has only the edge.
 	var lifted := held > 0.0 and (edge or not _item_on_pad)
 	return (lifted or (edge and held == 0.0)) and held < SecondLunch.HOLD_S - 0.0001

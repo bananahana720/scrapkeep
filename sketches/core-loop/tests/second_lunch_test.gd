@@ -4,6 +4,7 @@ extends SceneTree
 #
 #   --plant-lunch-twice    the run forgets the tin was eaten
 #   --plant-lunch-brakes   eating slows the ball
+#   --plant-lunch-waits    the item waits for the release with no tin to eat
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -20,6 +21,11 @@ const T := preload("res://tests/support/t.gd")
 var _t := T.new("second_lunch_test")
 var _game
 var _source := Intent.Scripted.new()
+
+
+class AlwaysReady extends SecondLunch:
+	func lunch_ready() -> bool:
+		return true
 
 
 func _initialize() -> void:
@@ -182,15 +188,26 @@ func _run() -> void:
 		if T.plant_active("--plant-lunch-brakes"):
 			player.set_velocity_now(player.state.velocity * 0.5, "test"))
 
+	if T.plant_active("--plant-lunch-waits"):
+		var waits := AlwaysReady.new()
+		waits.setup(ctx)
+		combat.consumables.lunch = waits
+		ctx.lunch = waits
 	run.add_consumable(Consumables.CAP_CHARGE)
-	await _key(1.0)
-	_t.check("full health: a hold keeps both", run.has_consumable() and ctx.lunch.tin() != SecondLunch.Tin.GONE)
+	Input.action_press(Bindings.CONSUMABLE_ACTION)
+	await _sim(5)
+	_t.check("full health: the item is used on the press", not run.has_consumable())
+	await _sim(Engine.physics_ticks_per_second)
+	Input.action_release(Bindings.CONSUMABLE_ACTION)
+	await _sim(3)
+	_t.check("full health: a hold keeps the tin", ctx.lunch.tin() != SecondLunch.Tin.GONE and eaten[0] == 0)
+	run.add_consumable(Consumables.CAP_CHARGE)
 
 	run.hp = run.max_hp * 0.5
 	run.since_damage = 0.0
 	Input.action_press(Bindings.CONSUMABLE_ACTION)
 	await _sim(5)
-	_t.check("nothing is used on the press", run.has_consumable())
+	_t.check("tin ready: nothing is used on the press", run.has_consumable())
 	Input.action_release(Bindings.CONSUMABLE_ACTION)
 	await _sim(3)
 	_t.check("a tap uses the item on letting go", not run.has_consumable() and eaten[0] == 0,
@@ -217,6 +234,12 @@ func _run() -> void:
 	_t.check("and the item stays", run.has_consumable())
 	await process_frame
 	_t.check("the tin is gone from the ball", not tin.tin_showing())
+	run.hp = run.max_hp * 0.5
+	Input.action_press(Bindings.CONSUMABLE_ACTION)
+	await _sim(5)
+	_t.check("tin gone: the item is used on the press", not run.has_consumable())
+	Input.action_release(Bindings.CONSUMABLE_ACTION)
+	await _sim(3)
 
 	# The same tick before and after: eat on a fresh run state and compare the ball.
 	run.extra.erase(SecondLunch.KEY)
