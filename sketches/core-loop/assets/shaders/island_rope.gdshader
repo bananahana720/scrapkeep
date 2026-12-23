@@ -15,7 +15,7 @@ uniform vec3 sway;
 // The loose end that lies along the ground: how thick, the ground under it, how long it is, how far it is out, how high it
 // flies and how it trembles. Without a length it is one of the great ropes.
 uniform float girth = 1.0;
-uniform float deck[33];
+uniform float deck[49];
 uniform float whole_m = 0.0;
 uniform float run_out : hint_range(0.0, 1.0);
 uniform float lift;
@@ -39,8 +39,8 @@ varying float near_end;
 
 vec3 loose(float s) {
 	vec3 level = normalize(vec3(head.x - foot.x, 0.0, head.z - foot.z));
-	float link = clamp(s / distance(foot, head), 0.0, 1.0) * 32.0;
-	int below = min(int(link), 31);
+	float link = clamp(s / distance(foot, head), 0.0, 1.0) * 48.0;
+	int below = min(int(link), 47);
 	float ground = mix(deck[below], deck[below + 1], link - float(below));
 	vec3 at = foot + level * s;
 	at.y = ground + (ORBIT + STRAND) * girth + lift * (1.0 - exp(-max(s, 0.0) / 30.0));

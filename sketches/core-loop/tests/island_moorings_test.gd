@@ -12,6 +12,7 @@ const Context := preload("res://src/core/context.gd")
 const Beacon := preload("res://src/core/beacon.gd")
 const Events := preload("res://src/core/game_events.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
+const Lash := preload("res://src/combat/island_lash.gd")
 const IsleRig := preload("res://src/world/park/isle_rig.gd")
 
 class Bowl:
@@ -164,6 +165,7 @@ func _pass(hz: int) -> void:
 		moorings.get_node("Braid3").hide()
 	var seen := moorings.find_children("Braid*", "Node3D", false, false).filter(func(rope): return rope.visible)
 	t.eq("three ropes are visible", seen.size(), 3)
+	_ropes_reach(world, bowl)
 	await _marks(player, hand, driver)
 	await _aboard(player, hand, driver, game.world)
 	_rides_reach_a_rope(driver, machines)
@@ -209,6 +211,25 @@ func _pass(hz: int) -> void:
 	fleet.heard.free()
 	world.free()
 	await physics_frame
+
+
+# Nowhere in the bowl is a ball out of a rope's reach, and where the lane is red one also sees a rope.
+func _ropes_reach(world: Node3D, bowl: Bowl) -> void:
+	var missed := []
+	var unseen := []
+	for string in 3:
+		for k in 16:
+			var at := Vector3(0, 47, 520) + Vector3.BACK.rotated(Vector3.UP, TAU * k / 16) * Islands.MEET_WITHIN
+			var mark := Islands.whip_mark(world, bowl, string, at, Vector3.ZERO)
+			if T.plant_active("--plant-short"):
+				mark.length = 365.0
+			if not mark.contains(at):
+				missed.append([string + 1, at])
+			if (at - Islands.FEET[string]).slide(Vector3.UP).length() > Lash.LONG_M:
+				unseen.append([string + 1, at])
+			mark.free()
+	t.eq("each rope reaches a ball that stands anywhere in the bowl", missed, [])
+	t.eq("and is drawn as far as that", unseen, [])
 
 
 # One thing is asked for at a time, and there is always one: a rope from the air, a wheel from the bowl.

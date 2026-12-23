@@ -32,6 +32,8 @@ const MISSED_S := 2.2
 const FLUNG_S := 1.9
 const FALL := 2.2
 const PLUCK_WARN := 0.9
+const LANE_M := 365.0
+const LANE_PAST_M := 15.0
 # The floor stays quiet from a cut until the Warden was hit or missed, and so long after that.
 const QUIET_S := 1.2
 # A blow is only aimed at a ball that has been down so long. After a cut its pilot sees the mountain lean first, and
@@ -483,7 +485,9 @@ func _pay(w) -> void:
 
 # Both blows are aimed at where a ball that does nothing will be when they fall.
 static func whip_mark(parent: Node, terrain, string: int, at: Vector3, v: Vector3) -> Node3D:
-	return Telegraph.lane(parent, terrain, Threat.Type.LANE, FEET[string], (at - FEET[string] + v * PLUCK_WARN).slide(Vector3.UP), 365.0, 13.0, 3.5, PLUCK_WARN)
+	var aim := (at - FEET[string] + v * PLUCK_WARN).slide(Vector3.UP)
+	# Past the ball wherever it is: from the first rope the far side of the bowl is 464 m away.
+	return Telegraph.lane(parent, terrain, Threat.Type.LANE, FEET[string], aim, maxf(LANE_M, aim.length() + LANE_PAST_M), 13.0, 3.5, PLUCK_WARN)
 
 
 static func ballast_mark(parent: Node, terrain, at: Vector3, v: Vector3) -> Node3D:

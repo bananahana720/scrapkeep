@@ -4,9 +4,10 @@ extends "res://src/combat/island_rope.gd"
 # through the air while the lane warns, slaps down flat along it with the blow, whips up once more and is drawn back in.
 # It is only drawn. No ball ever touches it.
 
-const LONG_M := 300.0
+# From the farthest drum to the other side of the bowl and past it.
+const LONG_M := 480.0
 const GIRTH := 0.13
-const LINKS := 32
+const LINKS := 48
 # How high it hangs over the lane before it falls, and how far from the drum it has reached half of that.
 const AIR_M := 13.0
 const FALL_S := 0.2
