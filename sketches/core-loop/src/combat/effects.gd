@@ -45,6 +45,8 @@ var _beams: Array = []
 var _bolts: Array = []
 var _flair: Array = []
 var _mesh: ImmediateMesh
+# The thick lines' surface is opened by the first piece drawn: one with no point in it cannot be closed.
+var _thick_open := false
 var _thin: StandardMaterial3D
 var _thick: StandardMaterial3D
 var _weight: BlastWeight
@@ -285,11 +287,11 @@ func _process(delta: float) -> void:
 	else:
 		_mesh_accum = 0.0
 	_mesh.clear_surfaces()
-	if not _bolts.is_empty():
-		_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _thick)
-		for entry in _bolts:
-			_draw_bolt(entry)
+	for entry in _bolts:
+		_draw_bolt(entry)
+	if _thick_open:
 		_mesh.surface_end()
+		_thick_open = false
 	if total == _bolts.size():
 		return
 	_mesh.surface_begin(Mesh.PRIMITIVE_LINES, _thin)
@@ -418,6 +420,9 @@ func _draw_bolt(entry: Dictionary) -> void:
 				b = b.lerp(a, (LENS_CUT_M - deep_b) / (deep_a - deep_b))
 			half_a = minf(half, maxf(deep_a, LENS_CUT_M) * per_metre)
 			half_b = minf(half, maxf(deep_b, LENS_CUT_M) * per_metre)
+		if not _thick_open:
+			_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _thick)
+			_thick_open = true
 		for side in [across, along.cross(across)]:
 			var from: Vector3 = side * half_a
 			var to: Vector3 = side * half_b

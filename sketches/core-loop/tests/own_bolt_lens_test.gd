@@ -49,4 +49,18 @@ func _run() -> void:
 	_t.check("nowhere wider than a thirtieth of the picture", widest <= 1.0 / 30.0 + 0.0005, "%.4f" % widest)
 	_t.check("cut off before it reaches the lens", nearest >= 1.4, "%.2f m" % nearest)
 	_t.check("its full width far off", is_equal_approx(far, WIDTH), "%.3f m" % far)
+	# The ball strikes something behind the camera: nothing of the thick line is left to draw, and the thin lines of
+	# the same frame still are.
+	var behind := Effects.new()
+	root.add_child(behind)
+	behind.setup()
+	await process_frame
+	behind.ribbon(PackedVector3Array([Vector3(0.0, 0.0, 2.0), Vector3(0.5, 0.0, 5.0), Vector3(0.0, 0.5, 9.0)]), Color.WHITE, WIDTH)
+	behind.arc(Vector3(-1.0, 0.0, -8.0), Vector3(1.0, 0.0, -8.0), Color.WHITE)
+	await process_frame
+	var drawn: ImmediateMesh = behind.get_child(0).mesh
+	# A surface left open would take the arc's points into the thick line's, which fades near the lens.
+	var thin: StandardMaterial3D = drawn.surface_get_material(0) if drawn.get_surface_count() == 1 else null
+	_t.check("a line wholly behind the lens leaves the arc drawn", thin != null
+		and thin.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED, "%d surfaces" % drawn.get_surface_count())
 	quit(_t.verdict())
