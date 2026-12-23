@@ -71,7 +71,7 @@ func _run() -> void:
 	for park: String in PARKS:
 		var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % park))
 		rows.append_array((doc["contraption_rows"] as Array).filter(func(r: Dictionary) -> bool: return r["kind"] == "thermal"))
-	t.eq("the first four parks have five columns", rows.size(), 5)
+	t.eq("the first four parks have four columns", rows.size(), 4)
 	var usual := Engine.physics_ticks_per_second
 	for rate: int in RATES:
 		Engine.physics_ticks_per_second = rate

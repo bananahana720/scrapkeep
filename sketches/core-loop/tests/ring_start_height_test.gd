@@ -12,7 +12,7 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := {1: 60, 2: 90, 3: 120, 4: 60, 5: 90, 6: 120}
-const OVERHEAD_M := 30.0
+const OVERHEAD_M := 5.0
 const ACROSS_MPS := 70.0
 const OUTSIDE_M := 60.0
 
@@ -67,21 +67,24 @@ func _over(what: String, stage: int) -> void:
 	await _enter(stage)
 	var ring = g.flow.beacon
 	t.check("%s: the Warden stands and the park sets a height" % what, g.flow.sealed and is_finite(high_m) and high_m > 0.0, str(high_m))
-	var from: Vector3 = ring.global_position + Vector3(0, high_m + OVERHEAD_M, -ring.radius - 10.0)
-	g.player.reset_to(from, Vector3(0, 4, ACROSS_MPS))
+	# Carried straight across, so that it passes a wide ring as high as a narrow one: a little too high over the highest
+	# ground on its way.
+	var from: Vector3 = ring.global_position + Vector3(0, 0, -ring.radius - 10.0)
+	for i in int(ring.radius * 2.0):
+		from.y = maxf(from.y, g.world.terrain.height(from.x, ring.global_position.z - ring.radius + i))
+	from.y += high_m + OVERHEAD_M
 	_look_at_warden(from)
 	var crossed := false
 	var lowest := INF
-	var i := 0
-	while i < Engine.physics_ticks_per_second * 4:
+	var at := from
+	while at.z < ring.global_position.z + ring.radius + 10.0:
+		g.player.reset_to(at, Vector3(0, 0, ACROSS_MPS))
 		await physics_frame
-		i += 1
-		var at: Vector3 = g.player.ball_position()
-		if ring.in_ring(at):
+		var ball: Vector3 = g.player.ball_position()
+		if ring.in_ring(ball):
 			crossed = true
-			lowest = minf(lowest, at.y - ring.global_position.y)
-		elif crossed:
-			break
+			lowest = minf(lowest, ball.y - maxf(ring.global_position.y, g.world.terrain.height(ball.x, ball.z)))
+		at.z += ACROSS_MPS / Engine.physics_ticks_per_second
 	t.check("%s: a ball far overhead passes the ring by" % what, crossed and lowest > high_m and _idle(), "%.0f m at its lowest" % lowest)
 	var out: Vector3 = ring.global_position - Vector3(0, 0, ring.radius + OUTSIDE_M)
 	g.player.reset_to(g.world.terrain.drop_point(out.x, out.z, 1.0))
