@@ -663,6 +663,12 @@ func _runs_through(body: Node3D) -> bool:
 	return (gun_silent() or storming() or leaping_at(body)) and body.has_method("lets_through") and body.lets_through()
 
 
+# The body the hook's mark is on; null on bare ground or nothing.
+func hook_marks() -> Node3D:
+	var body = kit.aim.get("body")
+	return body if is_instance_valid(body) else null
+
+
 # Which machine a claw leap would go for; null when none is in reach.
 func offer_leap(body: Node3D) -> void:
 	kit.leap_aim = body
@@ -672,10 +678,11 @@ func leap_offered() -> Node3D:
 	return kit.leap_aim if is_instance_valid(kit.leap_aim) else null
 
 
-# Whether a leap gets to this machine without giving up speed for the climb.
+# Whether a leap gets to this machine without giving up speed for the climb. The one already marked may be a
+# little steeper, so its ring does not flicker at the limit.
 func leap_carries(body: Node3D) -> bool:
 	var leap := Augments.leap_velocity(body.global_position - ball_position(), state.velocity, tuning.f("gravity"))
-	return absf(leap.y) <= Augments.LEAP_RISE
+	return absf(leap.y) <= (Augments.LEAP_KEEP_RISE if body == leap_offered() else Augments.LEAP_RISE)
 
 
 func leaping_at(body: Node3D) -> bool:

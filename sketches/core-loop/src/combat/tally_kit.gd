@@ -262,8 +262,8 @@ func _run_tag(point: Vector3) -> bool:
 
 # An aim just past a machine tags the one the hook marks, so the press does what the screen shows.
 func _tag_marked() -> bool:
-	var marked = ctx.player.kit.aim.get("body")
-	return ctx.player.tree.knob("plate_ride") and is_instance_valid(marked) and marked.is_in_group("enemy") and _taggable(marked) \
+	var marked: Node3D = ctx.player.hook_marks()
+	return ctx.player.tree.knob("plate_ride") and marked != null and marked.is_in_group("enemy") and _taggable(marked) \
 		and ctx.player.ball_position().distance_to(marked.global_position) <= Weapons.CARD_REACH and _put_tag(marked)
 
 

@@ -131,6 +131,7 @@ const LEAP_KEEP_ANGLE := deg_to_rad(42.0)
 const LEAP_SPEED := 30.0
 # The steepest a leap climbs or dives. A machine that needs more is not offered: the ball would have to brake for it.
 const LEAP_RISE := 30.0
+const LEAP_KEEP_RISE := LEAP_RISE * 1.15
 const LEAP_S := 1.4
 const LEAP_HOP := 9.0
 # A leap comes down on top of the machine, not beside its feet, where the floor would end the chain.

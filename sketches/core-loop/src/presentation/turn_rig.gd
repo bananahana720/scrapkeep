@@ -37,7 +37,7 @@ var _horns: Array[Node3D] = []
 var _horns_out := 0.0
 var _jet: Node3D
 var _jet_left := 0.0
-var _jet_way := Vector3.ZERO
+var _jet_way := Vector3.BACK
 
 
 static func fit(record: Dictionary, context) -> void:

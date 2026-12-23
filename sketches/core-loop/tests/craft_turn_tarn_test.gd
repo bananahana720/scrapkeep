@@ -71,6 +71,7 @@ func _run() -> void:
 		await _leap(hz)
 		await _leap_up(hz)
 		await _ring_holds(hz)
+		await _ring_holds_high(hz)
 	Engine.physics_ticks_per_second = rate
 	_game.free()
 	quit(_t.verdict())
@@ -279,3 +280,32 @@ func _ring_holds(hz: int) -> void:
 	target.global_position.z = _player.ball_position().z - Augments.LEAP_KEEP_REACH - 1.5
 	await _wait(0.1)
 	_t.check("well past it is let go at %d Hz" % hz, _player.leap_offered() == null)
+
+
+# The same at the steepest climb a leap makes. Each look starts from the same speed and place.
+func _ring_holds_high(hz: int) -> void:
+	await _take(LEAP)
+	var gravity: float = _game.tuning.f("gravity")
+	var limit := 0.0
+	while absf(Augments.leap_velocity(Vector3(0.0, limit, -12.0), Vector3.ZERO, gravity).y) <= Augments.LEAP_RISE:
+		limit += 0.05
+	_player.reset_to(START)
+	_game.camera.snap(Vector3.FORWARD, 0.0)
+	await _wait(0.1)
+	var target := _machine("chaser", _player.ball_position() + Vector3(0.0, limit + 1.0, -12.0))
+	target.set_physics_process(false)
+	await _wait(0.1)
+	_t.check("too steep a climb is not marked at %d Hz" % hz, _player.leap_offered() == null)
+	target.global_position.y = _player.ball_position().y + limit - 0.4
+	await _wait(0.1)
+	_t.eq("one it can make is at %d Hz" % hz, _player.leap_offered(), target)
+	var lost := 0
+	for i in 12:
+		target.global_position.y = _player.ball_position().y + limit + (-0.4 if i % 2 == 0 else 0.4)
+		await physics_frame
+		await physics_frame
+		lost += int(_player.leap_offered() != target)
+	_t.eq("across that limit and back the ring stays at %d Hz" % hz, lost, 0)
+	target.global_position.y = _player.ball_position().y + limit * 1.4
+	await _wait(0.1)
+	_t.check("well past it is let go at %d Hz too" % hz, _player.leap_offered() == null)

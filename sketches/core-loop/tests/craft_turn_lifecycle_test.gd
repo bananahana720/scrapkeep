@@ -13,7 +13,7 @@ const T := preload("res://tests/support/t.gd")
 #   Cannon's load.
 # - A retry with a turn on offer brings the card back.
 # - Continue with a turn on offer and not chosen offers it again, also the last one at its door.
-# - The number that picks a card picks no tool as well.
+# - The press that picks a card picks no tool, and neither jumps nor boosts, also when it is over in no time.
 # Plants: --plant-deaf cuts the kits off from the three facts, --plant-no-offer never asks again,
 # --plant-press-twice lets the press that chose the card count again.
 
@@ -86,6 +86,7 @@ func _run() -> void:
 			await _leave(row, way)
 	await _continue()
 	await _continue_at_the_door()
+	await _quick_taps()
 	_game.free()
 	_clean()
 	DirAccess.remove_absolute(DIR)
@@ -258,6 +259,50 @@ func _continue() -> void:
 	_game.keyboard = null
 	shop.close_all()
 	shop.armed = false
+
+
+# A tap can be over before the ball reads its keys: pressed and let go between two physics ticks, with the card
+# closing in between. It counts nowhere, and the next tap does.
+func _quick_taps() -> void:
+	var usual := Engine.physics_ticks_per_second
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		for action: String in ["cl_bay_1", "cl_bay_2", "cl_bay_3", "cl_jump", "cl_boost"]:
+			for pad in [false, true]:
+				var events: Array = InputMap.action_get_events(action).filter(func(event): return event is InputEventJoypadButton if pad else event is InputEventKey)
+				if not _t.check("%s has a %s" % [action, "button" if pad else "key"], not events.is_empty()):
+					continue
+				var keys := Intent.Keyboard.new()
+				keys.enabled = false
+				for closing in [true, false]:
+					await physics_frame
+					await process_frame
+					_send(events[0], true)
+					if closing:
+						keys.enabled = true
+					if closing and T.plant_active("--plant-press-twice"):
+						keys = Intent.Keyboard.new()
+					_send(events[0], false)
+					var got := false
+					for i in 3:
+						await physics_frame
+						var out := Intent.new()
+						keys.poll(out)
+						got = got or out.jump_pressed or out.shift_pressed or out.slot_pick >= 0
+					_t.eq("%s by %s at %d Hz: a tap that %s" % [action, "pad" if pad else "key", hz,
+						"closed the card does nothing more" if closing else "comes after it counts"], got, not closing)
+	Engine.physics_ticks_per_second = usual
+	_t.check("the pad's B closes a card and boosts", InputMap.action_get_events("cl_boost").any(func(event):
+		return event is InputEventJoypadButton and InputMap.event_is_action(event, "ui_cancel")))
+
+
+func _send(like: InputEvent, down: bool) -> void:
+	var event: InputEvent = like.duplicate()
+	event.set("pressed", down)
+	if event is InputEventJoypadButton:
+		event.pressure = 1.0 if down else 0.0
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 
 func _press(key: Key) -> void:
