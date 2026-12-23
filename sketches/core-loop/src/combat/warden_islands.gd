@@ -274,12 +274,14 @@ func step(w, delta: float) -> void:
 		_hold(w, i, at, v)
 
 
-# Does this ball ram him? It must touch his picture, and drive at him: at the part it touches, or against his palm.
+# Does this ball ram him? It must touch his picture, and drive at him: at the part it touches, or from before him against
+# his palm.
 func rams(w, at: Vector3, v: Vector3) -> bool:
 	var to: Vector3 = w.nearest_point(at) - at
 	if to.length() > Tuning.RADIUS + skin:
 		return false
-	return maxf(v.dot(to.normalized()), v.dot(_meet_way) * _held) >= ram_mps
+	var before: bool = _meet_way.dot(w.global_position - at) > 0.0
+	return maxf(v.dot(to.normalized()), v.dot(_meet_way) * _held if before else 0.0) >= ram_mps
 
 
 # The uncut rope a ball at this place can part, or -1.

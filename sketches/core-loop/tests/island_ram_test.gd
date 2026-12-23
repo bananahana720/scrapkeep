@@ -28,7 +28,8 @@ const AIMED := [-4.0, -3.1, -2.2, -1.3, -0.4, 0.4, 1.3, 2.2, 3.1, 4.0]
 const CLEAR := [-9.5, -8.6, -7.8, -7.2, -6.7, 6.7, 7.2, 7.8, 8.6, 9.5]
 # So long before it would reach him the ball is put on its line.
 const LEAD_S := 1.0
-# So near he is down and keeps his place, and the ball that brought him has not reached him.
+# So near he is down and keeps his place, and the ball that brought him has not reached him. It is put back on its line, and
+# he stands still before it gets there again.
 const SHORT_OF_HIM_M := 12.0
 # Balls in the air reach the fingers, which point up: so high over the ground, and so far beside his middle.
 const HIGH := [4.0, 6.5, 9.0]
@@ -69,7 +70,7 @@ var _drawn: Picture
 var _picture: Node3D
 var _struck: Array[int] = []
 var _hz := 0
-# The way the ball came to its last start: from where, how fast, for how many ticks, and that start.
+# The way the ball came to its last start: from where, how fast, and for how many ticks each time.
 var _run_up := []
 
 
@@ -143,13 +144,21 @@ func _start(rope: int, speed: float, beside: float) -> Dictionary:
 	var way := Vector3.BACK.rotated(Vector3.UP, 0.7 * rope)
 	var far := Vector3(0, GROUND + 1.0, 520) - way * 88.0
 	_player.reset_to(far, way * 28.0)
-	_run_up = [far, way * 28.0, 0]
+	_run_up = [[far, way * 28.0, 0]]
 	_driver.gone[rope] = true
 	var hits: int = _driver.hits
 	for i in _hz * 5:
 		await physics_frame
-		_run_up[2] += 1
+		_run_up[-1][2] += 1
 		if (_driver.meets().at - _player.shown_position()).slide(Vector3.UP).length() < SHORT_OF_HIM_M:
+			break
+	far = _player.shown_position() - _driver.meets().way * 60.0
+	_player.reset_to(far, _driver.meets().way * 28.0)
+	_run_up.append([far, _driver.meets().way * 28.0, 0])
+	for i in _hz * 2:
+		await physics_frame
+		_run_up[-1][2] += 1
+		if _driver.stands_ready():
 			break
 	var wait: Dictionary = _driver.meets()
 	if _driver.hits > hits:
@@ -158,7 +167,7 @@ func _start(rope: int, speed: float, beside: float) -> Dictionary:
 	var at: Vector3 = wait.at - way * speed * LEAD_S + way.cross(Vector3.UP) * beside
 	at.y = GROUND + 1.0
 	_player.reset_to(at, way * speed)
-	_run_up.append_array([at, way * speed])
+	_run_up.append([at, way * speed, 0])
 	return wait
 
 
@@ -312,10 +321,10 @@ func _same_path() -> void:
 	t.eq("%d Hz: one ram, one blow, told once" % _hz, [hits, _struck.size()], [1, 1])
 	_world.free()
 	_build(false)
-	_player.reset_to(_run_up[0], _run_up[1])
-	for i in _run_up[2]:
-		await physics_frame
-	_player.reset_to(_run_up[3], _run_up[4])
+	for leg in _run_up:
+		_player.reset_to(leg[0], leg[1])
+		for i in leg[2]:
+			await physics_frame
 	var alone := await _path(false)
 	t.check("%d Hz: the ball's path is the same without him" % _hz, with_him == alone,
 			"%.4f m apart at the end" % with_him[-2].distance_to(alone[-2]))
