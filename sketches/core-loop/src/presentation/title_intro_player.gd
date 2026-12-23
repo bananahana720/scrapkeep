@@ -677,8 +677,8 @@ func _frame_shot(kind: String, t: float) -> void:
 				roll = -4.0
 				if _row.boss == "brindle":
 					# His face, left of the name card.
-					at = Vector3(0.9, 4.25, 6.8)
-					look = Vector3(0.75, 4.1, 3.6)
+					at = Vector3(0.52, 4.12, 5.5)
+					look = Vector3(0.38, 4.2, 3.6)
 		"antics":
 			at = Vector3(0.9, 1.5, 6.4) * s
 			look = Vector3(0.0, 0.9, 0.0) * s
