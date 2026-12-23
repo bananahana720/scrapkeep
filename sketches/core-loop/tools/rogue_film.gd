@@ -2,8 +2,9 @@ extends SceneTree
 
 # One rogue fight, met the way the world's own director wakes it, ridden by a simple
 # scripted player. Drawn it saves frames, headless it only writes the log.
-#   -- --stage=1 --site=1 --style=ram|hook|pass|watch|take --seconds=75 --dir=<frames> --log=<file>
+#   -- --stage=1 --site=1 --style=ram|hook|pass|watch|take|stand|stroll --seconds=75 --dir=<frames> --log=<file>
 #   pass rolls on along the road, watch does the same but steers out of every mark that hurts;
+#   stand stops once it fights and does nothing, stroll rolls on at walking pace;
 #   take rolls into the first attack's mark, then drags what caught it into its own crew;
 #   --meeting=2 asks for the second meeting;
 #   --site=own takes the park's own rogue place, --way=x,z the direction to come from;
@@ -25,6 +26,7 @@ const HOOK_HELD_S := 0.2
 const AFTER_S := 4.0
 const JUMP := 40.0
 const PLACE_EVERY_S := 4.0
+const WALK := 4.0
 
 var _args := {"stage": "1", "site": "0", "style": "ram", "seconds": "75", "dir": "", "log": "", "at": "", "alone": "0", "seed": "7", "meeting": "1", "radius": "", "way": "", "via": ""}
 var _game
@@ -141,6 +143,12 @@ func _ride(way: Vector2, seconds: float) -> void:
 	var jumping := false
 	var next_place := PLACE_EVERY_S
 	var casting := false
+	var throws := 0
+	var hits := 0
+	var warned := 0.0
+	var mark_off := 0.0
+	var was_lifting := false
+	var was_throwing := false
 	var caught := 0
 	while _clock < seconds:
 		await physics_frame
@@ -166,6 +174,8 @@ func _ride(way: Vector2, seconds: float) -> void:
 			continue
 		if rogue == null or String(_args.style) in ["pass", "watch"] or rogue.get("started") == false:
 			_drive(_clear_of(rogue, _along(way, ball), ball), dt)
+		elif String(_args.style) in ["stand", "stroll"]:
+			_idle(_along(way, ball), dt)
 		else:
 			_fight(rogue, ball, dt)
 		if rogue == null:
@@ -192,6 +202,18 @@ func _ride(way: Vector2, seconds: float) -> void:
 		if rogue.get("act") != null:
 			now = "%s c%d w%d f%d" % [String(rogue.Act.keys()[rogue.act]).to_lower(), rogue.catches, rogue.walls_hit, rogue.friends_hit]
 			now += " r%d" % rogue.good_rams
+		if rogue.get("act") != null:
+			var throwing: bool = rogue.act == rogue.Act.THROW
+			if was_throwing and not throwing:
+				throws += 1
+				_note("throw %d %s, warned %.2f s, ball %.1f m from the middle" % [throws, "hit" if rogue.hits_landed > hits else "missed", warned, mark_off])
+				hits = rogue.hits_landed
+			if rogue.act == rogue.Act.LIFT or throwing:
+				var mark: Node3D = rogue.telegraph()
+				warned = (warned if was_lifting else 0.0) + (dt if mark != null and mark.is_visible_in_tree() else 0.0)
+				mark_off = Vector2(mark.center.x - ball.x, mark.center.z - ball.z).length() if mark != null else mark_off
+			was_lifting = rogue.act == rogue.Act.LIFT or throwing
+			was_throwing = throwing
 		if rogue.get("off_by") != null:
 			var roped: bool = rogue.act in [rogue.Act.FLY, rogue.Act.STUCK]
 			if casting and not roped:
@@ -201,6 +223,7 @@ func _ride(way: Vector2, seconds: float) -> void:
 		if now != was:
 			was = now
 			_note("%-14s hp %4.0f  gap %3.0f m  ball %2.0f m/s" % [now, rogue.hp, gap, _speed()])
+	_note("throws %d, hits %d" % [throws, hits])
 	if ended < 0.0:
 		_note("end: hp %.0f, %.1f s within 30 m, its fastest step %.0f m/s, ball's slowest %.0f" % [
 			rogue.hp if is_instance_valid(rogue) else -1.0, near_s, fastest_body, slowest])
@@ -229,6 +252,15 @@ func _fight(rogue: Node3D, ball: Vector3, dt: float) -> void:
 		_src.hold["harpoon_held"] = true
 		_hook_age = 0.0
 		_hooks += 1
+
+
+func _idle(heading: Vector3, dt: float) -> void:
+	var stands := String(_args.style) == "stand"
+	if not stands:
+		_game.camera.yaw = rotate_toward(_game.camera.yaw, atan2(-heading.x, -heading.z), TURN_RATE * dt)
+	var off: Vector3 = (Vector3.ZERO if stands else heading.normalized() * WALK) - _game.player.planar_velocity()
+	off = off.rotated(Vector3.UP, -_game.camera.yaw)
+	_src.hold["move"] = Vector2(off.x, -off.z).limit_length(1.0)
 
 
 func _along(way: Vector2, ball: Vector3) -> Vector3:

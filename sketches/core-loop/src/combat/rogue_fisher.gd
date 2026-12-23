@@ -15,7 +15,7 @@ const FISH := {
 	"cast_beats": 3.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "swerve": 8.0, "grab": 6.0, "rope_height": 5.0, "snag": 5.0, "low_half": 0.45,
 	"rope": 12.0, "tow_seconds": 3.5, "tow_longest": 7.0, "close": 4.0, "sling_beats": 3.0, "sling_ahead": 1.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
 	"wall_speed": 7.0, "wall_damage": 4.5, "wall_hardest": 20.0, "snap_speed": 15.0, "friend_damage": 2.6, "own_share": 14.0,
-	"lift_beats": 4.0, "throw_beats": 1.5, "lift_reach": 70.0, "throw_radius": 6.0, "steady_turn": 0.6, "steady_speed": 8.0, "steady_s": 0.3, "aim_longest": 1.4, "throw_reach": 105.0, "thrown_damage": 45.0,
+	"lift_beats": 4.0, "throw_beats": 1.5, "lift_reach": 70.0, "throw_radius": 6.0, "steady_turn": 0.6, "steady_speed": 3.0, "steady_s": 0.3, "aim_longest": 1.4, "throw_reach": 105.0, "thrown_damage": 45.0,
 	"open_beats": 7.0, "off_balance_beats": 7.0,
 	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4,
 }
@@ -232,7 +232,8 @@ func _watch_turns(delta: float) -> void:
 	var v: Vector3 = target.planar_velocity()
 	var turned: float = absf(_heading.signed_angle_to(v, Vector3.UP)) if v.length() > 1.0 and _heading.length() > 1.0 else PI
 	_heading = v
-	var straight: bool = v.length() >= float(FISH.steady_speed) and target.state.grounded and turned <= float(FISH.steady_turn) * delta
+	# A ball that hardly moves is as easy to aim at as one that rolls straight.
+	var straight: bool = v.length() < float(FISH.steady_speed) or (target.state.grounded and turned <= float(FISH.steady_turn) * delta)
 	_steady = _steady + delta if straight else 0.0
 
 
