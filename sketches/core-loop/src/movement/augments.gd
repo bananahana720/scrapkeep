@@ -505,6 +505,14 @@ static func _glide(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 	body_state.linear_velocity = v
 
 
+## A slam that went through a floor is over there, so it does not anchor the ball on what is below. A key
+## held on, or pressed as the floor gave way, is spent with it and slams again only once let go.
+static func spend_slam(kit) -> void:
+	kit.slamming = false
+	kit.slam_buffer = 0.0
+	kit.brake_from_ground = true
+
+
 static func _slam(kit, state, tuning, intent, body_state, step: float) -> void:
 	var v: Vector3 = body_state.linear_velocity
 	if kit.slamming:

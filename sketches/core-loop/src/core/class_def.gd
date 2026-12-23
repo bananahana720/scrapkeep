@@ -91,7 +91,7 @@ static func all() -> Array[Resource]:
 			"bible_home": "Sable, displacement and traversal",
 			"unlock": {"by": "start", "label": "On the roster since the first shift."},
 			"synergy_hooks": PackedStringArray(["on_vault_kick", "on_pylon_discharge", "on_mount_planted"])}),
-		make({"id": "runner_gunner", "display_name": "Rivet", "role": "Runner-gunner", "species": "mole machinist",
+		make({"id": "runner_gunner", "display_name": "Rivet", "role": "Rolling gunner", "species": "mole machinist",
 			"pitch": "An unstoppable laser sprinter. Shrug off crowd control, punch force down the cable, then drive a measured cut.",
 			"weapon_id": "rapid_laser", "movement_id": "overdrive_sprint", "special_id": "overdrive_blast", "smash_id": "shockwave_skid", "line_id": "line_drive", "ultimate_id": "foundry_cutter",
 			"base_hp": 115.0, "hp_growth": 12.0,
