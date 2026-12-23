@@ -518,15 +518,18 @@ func seconds_over(to: Vector3, least := 0.0) -> float:
 	return minf(ceilf(seconds / beat() - 0.01) * beat(), float(FISH.leap_longest))
 
 
-# Where a flight to this place really ends: what stands or rises there can meet it a few metres before.
-# The ground's own height knows nothing of slabs and decks, so this asks the world.
+# Where a flight to this place really ends: a slab, a deck or a slope can meet its body a few metres before.
+# The ground's own height does not know them, and a line down its middle passes beside an edge its body lands on.
 func touches_down(to: Vector3, seconds: float) -> Vector3:
 	var t := 0.9
-	var feet := Vector3.DOWN * half_height
 	var high := global_position.lerp(to, t) + Vector3.UP * GRAVITY * seconds * seconds * 0.5 * t * (1.0 - t)
-	var hit := get_world_3d().direct_space_state.intersect_ray(
-		PhysicsRayQueryParameters3D.create(high + feet, to + feet + Vector3.UP * 0.3, Hitscan.WORLD))
-	return to if hit.is_empty() else (hit.position as Vector3) - feet
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _shape.shape
+	query.transform = Transform3D(_shape.global_basis, high + _shape.global_position - global_position)
+	query.motion = to + Vector3.UP * 0.3 - high
+	query.collision_mask = Hitscan.WORLD
+	var share := get_world_3d().direct_space_state.cast_motion(query)[0]
+	return to if share >= 1.0 else high + query.motion * share
 
 
 func _leap(to: Vector3, seconds: float) -> void:
