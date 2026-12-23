@@ -21,7 +21,7 @@ const CLEAR_SECONDS := 4.0
 class GatePosture extends "res://src/combat/boss_posture.gd":
 	var mounted_warden: WeakRef
 	var contact := false
-	# A blow landed that the machine does not feel.
+	# A blow landed that the machine does not feel. Shots are no blows.
 	var bounced := false
 
 	func judge(hit: Dictionary) -> Dictionary:
@@ -33,6 +33,10 @@ class GatePosture extends "res://src/combat/boss_posture.gd":
 			result["glance"] = false
 			result["shatter"] = true
 			result["dealt"] = float(hit.hp) / chunks
+		else:
+			# No number, no light and no kick for what costs it nothing.
+			result["absorbed"] = true
+			result["futile"] = true
 		return result
 
 	func apply(result: Dictionary, frame: int) -> void:
@@ -41,7 +45,7 @@ class GatePosture extends "res://src/combat/boss_posture.gd":
 			shatter_frame = frame
 			contact = false
 		else:
-			bounced = true
+			bounced = bounced or result.get("contact", false)
 
 
 var count := Count.new()
@@ -267,7 +271,7 @@ func _answer(w, delta: float, ball: Vector3) -> void:
 		return
 	_shrugged = 0.0
 	if _view != null:
-		_view.shrug()
+		_view.shrug(ball)
 	_log(w, "shrug")
 
 

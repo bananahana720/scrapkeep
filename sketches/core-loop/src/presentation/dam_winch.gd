@@ -5,6 +5,8 @@ const Count := preload("res://src/combat/dam_count.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Water := preload("res://src/world/park/dam_water.gd")
 const Ground := preload("res://src/presentation/dam_ground.gd")
+const Glance := preload("res://src/presentation/dam_glance.gd")
+const Shutter := preload("res://src/presentation/dam_shutter.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Fx := preload("res://src/presentation/fx_library.gd")
 
@@ -23,11 +25,13 @@ const Broken := preload(MODELS + "dw_timber_broken.glb")
 # The Warden is the one bright thing against the grey face. Everything else in its yard stays iron.
 const COAT := "f2b52c"
 const FACE := "ffe6a6"
-# The open part is its eye: a dark slot while a blow would only bounce off, wide and lit while one counts.
-const EYE_SHUT := 0.6
+# The open part is its eye: behind steel while a blow would only bounce off, wide and lit while one counts.
 const EYE_WIDE := 1.75
-# How long the drum swings away and back from a blow that does not count.
-const SHRUG := 0.8
+# From a blow that does not count the drum swings away and back, wider than anything a robot does when it breaks.
+const SHRUG := 1.5
+const SWING := Vector3(0.0, 2.6, 8.0)
+const NOSE_UP := 0.9
+const GREY := Color("9a9d9e")
 # Two headlamps on its shoulders, dark until the fight begins.
 const SHOULDER := Vector3(3.9, 4.6, 0.0)
 const LAMP_WIDE := 1.25
@@ -62,6 +66,8 @@ var _hoist := Node3D.new()
 var _rack := Node3D.new()
 var _bar := Node3D.new()
 var _ground := Ground.new()
+var _glance := Glance.new()
+var _shutter := Shutter.new()
 var _drums: Array[Node3D] = []
 var _cables: Array[MeshInstance3D] = []
 var _slats: Array[Node3D] = []
@@ -132,6 +138,8 @@ func build(w) -> void:
 		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		glass.render_priority = 10
 	_ground.build(w, _lamp, _warm)
+	add_child(_glance)
+	_glance.build(w, _core, _play)
 	add_child(_heads)
 	_frame.add_child(_hoist)
 	_frame.add_child(_bar)
@@ -174,6 +182,7 @@ func build(w) -> void:
 			piece.material_override = _iron
 	for face in ["Lens_Front", "Lens_Back"]:
 		_eyes.append(clock.find_child(face, true, false))
+	_core.add_child(_shutter)
 	_headlamps()
 	var signals := _mount(_bar, SignalBox)
 	for i in 3:
@@ -273,12 +282,13 @@ func pose(w, driver) -> void:
 		_core.global_position = framed_eye(camera, ball, _core.global_position)
 	_shrugged = minf(SHRUG, _shrugged + get_physics_process_delta_time())
 	# A rider meets the drum where it really is.
-	var sway := 0.0 if driver.riding else sin(PI * _shrugged / SHRUG)
-	_core.position += Vector3(0.0, 1.2, 3.6) * sway
+	var sway := 0.0 if driver.riding else _swing(_shrugged / SHRUG)
+	_core.position += SWING * sway
 	_look_for(w, get_physics_process_delta_time())
 	_hoist.position = Vector3(point.x, 0, 11)
 	_bar.position = Vector3(c.travel(), 27, -13)
 	_ground.pose(w, driver, base)
+	_glance.pose(get_physics_process_delta_time())
 	var spin := 15.0 if c.jammed else (6.0 if open else 0.7)
 	for drum in _drums:
 		if not MotionPrefs.reduced_motion:
@@ -304,7 +314,7 @@ func pose(w, driver) -> void:
 	# Turn before the carriage finishes travelling, then face the approach.
 	var lead := clampf((base.x - point.x) / Count.PITCH, -1.0, 1.0)
 	_core.rotation.y = -0.72 * lead
-	_core.rotation.x = (-0.25 * smoothstep(0.0, 2.8, c.time) if counting else 0.0) - 0.4 * sway
+	_core.rotation.x = (-0.25 * smoothstep(0.0, 2.8, c.time) if counting else 0.0) - NOSE_UP * sway
 	if beat > 0 and beat != _beat:
 		var source := global_position + Vector3(base.x, 11, 20)
 		# Keep the bearing of the door, even past the mixer's 140 m cutoff.
@@ -314,9 +324,11 @@ func pose(w, driver) -> void:
 	_beat = beat
 	_clock += get_physics_process_delta_time()
 	var breath := 0.0 if MotionPrefs.reduced_motion else 0.07 * sin(_clock * 9.0)
+	_shutter.pose(open, get_physics_process_delta_time())
 	for eye in _eyes:
-		eye.material_override = _lens if open else (_warm if counting else _iron)
-		eye.scale = Vector3.ONE * (EYE_WIDE * (1.0 + breath) if open else lerpf(EYE_SHUT, 1.0, smoothstep(0.0, 3.0, c.time)))
+		eye.material_override = _lens
+		eye.scale = Vector3.ONE * EYE_WIDE * (1.0 + breath) * (1.0 - _shutter.shut())
+		eye.visible = _shutter.shut() < 1.0
 	for i in 3:
 		var active: bool = c.jammed or i == c.lane + 1
 		_stripes[i].material_override = _lamp if active and counting else null
@@ -398,13 +410,19 @@ func break_timber(at: Vector3) -> void:
 	Fx.burst(self, "brass_spark", at, 12, Color("ffc078"), Vector3.UP, true)
 
 
+# Away at once, back past its place, and to rest.
+static func _swing(u: float) -> float:
+	return exp(-2.4 * u) * sin(TAU * u) * 1.7 if u < 1.0 else 0.0
+
+
 # A blow that does not count: dull iron and dust, no light and no sparks.
-func shrug() -> void:
+func shrug(ball: Vector3) -> void:
 	_shrugged = 0.0
 	var at := _core.global_position
 	_play("clank", at, 0.42)
 	_play("land_thud", at, 0.7)
-	Fx.burst(self, "slam_dust", at + Vector3(0.0, -2.0, -4.0), 16, Color("b9a68c"), Vector3.FORWARD, true)
+	var out := at.direction_to(ball)
+	Fx.burst(self, "slam_dust", at + out * 4.6, 24, GREY, out, true)
 
 
 func whistle(at: Vector3) -> void:
