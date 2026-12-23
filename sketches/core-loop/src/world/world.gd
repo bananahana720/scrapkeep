@@ -1780,7 +1780,8 @@ func _tell_yard(enemy: Node3D, spot: Vector2, ball: Vector2) -> void:
 		return
 	if seq >= 0 and not director.close_packs.has(seq):
 		director.close_packs.append(seq)
-	if enemy.is_in_group(AttackBudget.ATTACKING):
+	# A dive or a shell at a rolling ball takes no turn, but it winds up like the rest.
+	if enemy.is_in_group(AttackBudget.ATTACKING) or (enemy.has_method("winding_up") and enemy.winding_up()):
 		director.strike_near = true
 
 
