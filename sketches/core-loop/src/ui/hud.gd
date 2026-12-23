@@ -544,6 +544,10 @@ func setup(game_ref, menu_profile = null) -> void:
 	_heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	instruments.add_child(_heading)
 	_objective = ObjectiveView.new()
+	# Its place beside a boss's plate is found when it is shown.
+	_objective.visibility_changed.connect(func() -> void:
+		if _plate != null and _objective.visible:
+			layout(_screen_size()))
 	_heading.add_child(_objective)
 	launch_card = LaunchCard.new()
 	_heading.add_child(launch_card)
