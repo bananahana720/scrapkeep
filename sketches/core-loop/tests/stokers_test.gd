@@ -49,17 +49,18 @@ func _initialize() -> void:
 		_t.check("it tips at the same moment at 60 and 120 Hz, %d" % i, absf(tips[i] - tips[6 + i]) < 0.12, "%.2f and %.2f s" % [tips[i], tips[6 + i]])
 	_t.check("the same seed does the same", str(_run(90, 25.0, 9, 6.0)) == str(_run(90, 25.0, 9, 6.0)))
 	_check_pots()
+	_check_place()
 	quit(_t.verdict())
 
 
-func _crew(ball: Ball, seed_value: int) -> Stokers:
+func _crew(ball: Ball, seed_value: int, from := Vector3(0, 0, -30), to := Vector3(0, 0, 30)) -> Stokers:
 	var works := HeatWorks.new()
 	root.add_child(works)
 	works.setup(ball, [])
 	works.set_physics_process(false)
 	var crew := Stokers.new()
 	root.add_child(crew)
-	crew.setup(ball, works, CrewDefs.STOKERS, func(_x, _z): return 0.0, Vector3(0, 0, -30), Vector3(0, 0, 30), seed_value)
+	crew.setup(ball, works, CrewDefs.STOKERS, func(_x, _z): return 0.0, from, to, seed_value)
 	return crew
 
 
@@ -136,3 +137,48 @@ func _check_pace() -> void:
 	_t.check("one pot every %.1f s while the ball stays near" % CrewDefs.STOKERS.pots.every_s, at.size() >= 4 and least > CrewDefs.STOKERS.pots.every_s - 0.05, str(at))
 	crew.works.free()
 	crew.free()
+
+
+# In the top yard, with a ball that comes at the cart again and again from every side for two minutes: the cart keeps to its
+# line however often it is drawn away from it and out of the gate's place, and nothing burns near the climb or the road's mouth.
+func _check_place() -> void:
+	var yard: Dictionary = CrewDefs.PLACES.top_yard
+	var from := Vector3(yard.from.x, 0, yard.from.y)
+	var to := Vector3(yard.to.x, 0, yard.to.y)
+	var strayed := 0.0
+	var gate := INF
+	var climb := INF
+	var mouth := INF
+	var gifts := 0
+	for seed_value in 3:
+		var ball := Ball.new()
+		var crew := _crew(ball, seed_value + 1, from, to)
+		var burns := []
+		var rounds := 0
+		for i in 120 * 60:
+			if i % 150 == 0:
+				# It comes at them for a second and a half and is gone before it is there.
+				var side := Vector3.FORWARD.rotated(Vector3.UP, rounds * 0.7 + seed_value)
+				ball.at = crew.cart_at + side * 42.0 + Vector3.UP
+				ball.state.velocity = -side * 22.0
+				rounds += 1
+			ball.pull = Vector3.ZERO
+			crew.step(1.0 / 60)
+			ball.at += ball.state.velocity / 60.0 if i % 150 < 95 else Vector3.ZERO
+			strayed = maxf(strayed, crew.cart_at.distance_to(Geometry3D.get_closest_point_to_segment(crew.cart_at, from, to)))
+			gate = minf(gate, Vector2(crew.cart_at.x + 20.0, crew.cart_at.z - 507.0).abs().max(Vector2(6, 9)).distance_to(Vector2(6, 9)))
+			for fire in crew.fires:
+				if not burns.has(fire.at):
+					burns.append(fire.at)
+		for at in burns:
+			climb = minf(climb, Vector2(maxf(0.0, absf(at.x) - 9.0), maxf(0.0, at.z - 400.0)).length())
+			mouth = minf(mouth, Vector2(at.x, at.z).distance_to(Vector2(-72, 375)))
+			if at.x > yard.hearth.x and at.x < 0.0 and at.z > 440.0 and at.z < 500.0:
+				gifts += 1
+		crew.works.free()
+		crew.free()
+	_t.check("the cart keeps to its line", strayed < 12.0, "%.1f m" % strayed)
+	_t.check("the cart stays out of the gate's place", gate > 1.8, "%.1f m" % gate)
+	_t.check("nothing burns on the climb", climb > 20.0, "%.0f m" % climb)
+	_t.check("nothing burns at the road's mouth", mouth > 40.0, "%.0f m" % mouth)
+	_t.check("some of it burns between the hearth and the middle", gifts > 0, str(gifts))

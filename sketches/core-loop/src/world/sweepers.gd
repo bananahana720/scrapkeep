@@ -1,8 +1,8 @@
 extends Node3D
 # Three who push a round brush along the groove of the great ball and sweep everything off it, the player's ball too. They
-# never look round. From the front the brush throws the ball off sideways, from behind it goes up over their heads and
-# comes down on the brush, and its speed takes the brush and the three along until it drives off. Nothing here is solid and nothing takes speed: every push stands at right
-# angles to the way the ball rolls, or along it. Rows: crew_defs.gd. When they step off: groove_walk.gd.
+# never look round. From the front the brush throws the ball off sideways, from behind it goes up over their heads, they
+# hurry to get the brush under it, and its speed takes the brush and the three along until it drives off. Nothing here is
+# solid and nothing takes speed: every push stands at right angles to the way the ball rolls, or along it. Rows: crew_defs.gd. When they step off: groove_walk.gd.
 
 const CrewDefs := preload("res://src/world/crew_defs.gd")
 const GrooveWalk := preload("res://src/world/groove_walk.gd")
@@ -18,6 +18,8 @@ signal bounced(who: int, closing: float)
 signal broke(who: int, velocity: Vector3)
 signal tossed
 signal hushed
+# Down on the brush, so many metres from its middle.
+signal landed(off: float)
 
 var walk := GrooveWalk.new()
 var row := {}
@@ -32,6 +34,8 @@ var spin := 1
 var warning := 0.0
 var warning_side := 0
 var riding := false
+# The ball is in the air over their heads and they run to get the brush under it.
+var catching := false
 # Seconds left in which a tossed ball is turned along the rim.
 var carried := 0.0
 var manner := ""
@@ -63,6 +67,7 @@ func reset() -> void:
 	_skirt_rest = 0.0
 	carried = 0.0
 	riding = false
+	catching = false
 	warning = 0.0
 
 
@@ -213,10 +218,11 @@ func _hop(here: Vector3, velocity: Vector3, off: Vector3, closing: float) -> voi
 	var roll := _flat(velocity)
 	var way := roll.normalized() if roll.length() > 1.0 else -off.normalized()
 	riding = way.dot(look) > 0.3 and walk.on_the_groove()
+	catching = riding
 	var on := maxf(0.0, row.skirt.on - closing)
 	var to_brush := _flat(brush_at() - here)
 	var takes := maxf(to_brush.dot(look) - row.skirt.short_m, 1.0) / maxf(closing + on, 1.0)
-	var up := clampf(ball.tuning.f("gravity") * 0.5 * takes, row.skirt.least_up, row.skirt.up)
+	var up := clampf(ball.tuning.f("gravity") * 0.5 * takes + row.brush.tall / takes, row.skirt.least_up, row.skirt.up)
 	var change := way * on
 	if riding:
 		var right := look.cross(Vector3.UP)
@@ -243,10 +249,18 @@ func _ride(here: Vector3, velocity: Vector3) -> void:
 	if carried > 0.0:
 		_guide(here, velocity, walk.path.along(walk.gone).at + walk.aside() * walk.row.step_m, row.toss.side_most, row.toss.turn_most, true)
 	if not riding:
+		catching = false
 		return
 	var look := walk.heading()
 	var brush := brush_at()
 	var off := _flat(here - brush)
+	if catching and walk.on_the_groove():
+		if not _pushes.is_empty() or velocity.y > 0.0 or not _low(here, row.brush.tall):
+			_catch(here, velocity)
+			return
+		catching = false
+		if off.length() < row.brush.radius + 0.4:
+			landed.emit(off.length())
 	# Off its front edge, or too far to one side: from here on it is a ball on the groove again.
 	if off.dot(look) > row.brush.radius + 0.5 or off.length() > row.brush.ahead + row.wide + 6.0 or not walk.on_the_groove():
 		riding = false
@@ -264,6 +278,24 @@ func _ride(here: Vector3, velocity: Vector3) -> void:
 	var on := clampf((row.walk.speed - velocity.dot(look)) * row.ride.on, 0.0, row.ride.on_most)
 	ball.add_external_accel(global_basis * (Vector3.UP * up + look * on))
 	_guide(here, velocity, brush, row.ride.side, row.ride.turn_most)
+
+
+# Where it comes down, asked anew on every tick, and there they hurry.
+func _catch(here: Vector3, velocity: Vector3) -> void:
+	for push in _pushes:
+		velocity += push.change * (push.left / push.over)
+	var falls: float = ball.tuning.f("gravity")
+	var at := here
+	var left := 0.0
+	for i in 3:
+		var foot: float = here.y - Tuning.RADIUS - float(ground.call(at.x, at.z))
+		# Too low to come down on top of the brush, it comes down in front of it.
+		var above: float = foot - row.brush.tall
+		if velocity.y * velocity.y + 2.0 * falls * above < 0.0:
+			above = maxf(foot, 0.0)
+		left = maxf(0.0, (velocity.y + sqrt(velocity.y * velocity.y + 2.0 * falls * above)) / falls)
+		at = here + _flat(velocity) * left
+	walk.get_under(at, row.brush.ahead, left)
 
 
 # Turns the roll of a ball that nobody drives to a side towards the line along the groove through `to`. A turn, at right angles to

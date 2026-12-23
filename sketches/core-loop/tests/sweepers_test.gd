@@ -1,6 +1,7 @@
 extends SceneTree
 
 # PLANT --plant-head-wind -> [no push takes speed from the ball, 60 Hz]
+# PLANT --plant-swing-on -> [the brush is under the ball when it comes down, swinging, 60 Hz]
 
 const T := preload("res://tests/support/t.gd")
 const GreatPath := preload("res://src/world/great_path.gd")
@@ -10,7 +11,8 @@ const CrewDefs := preload("res://src/world/crew_defs.gd")
 
 # The brush crew (world/sweepers.gd) against a ball that is really moved, on flat ground: from the front it goes off
 # sideways and past the brush, from behind over the heads and onto it. There it
-# stays while nobody drives it, and goes along to the rim. A hard one breaks somebody, and no push ever slows the ball.
+# stays while nobody drives it, and goes along to the rim. Whichever way they work, they get the brush under it in time. A
+# hard one breaks somebody, and no push ever slows the ball.
 
 const ROUND := [[0, 0, 0, 40], [0, 0, 600, 40], [300, 0, 600, 40], [0, 0, 0, 40]]
 const GRAVITY := 26.0
@@ -18,6 +20,19 @@ const GRAVITY := 26.0
 const STONE_COMES_S := 2.2
 # The great ball has passed the crew by then and is far off for the whole run.
 const STONE_GONE_S := 8.0
+# Where a crew is met, in metres of the lap, so that a swing is caught on every side of the groove.
+const MET_AT := [200.0, 212.0, 229.0]
+# Down on the brush so near its middle, and so long on it.
+const NEAR_M := 1.2
+const RIDES_S := 2.0
+
+
+# Goes on working in its own way while the ball is in the air.
+class Stubborn:
+	extends Sweepers
+
+	func _catch(_here: Vector3, _velocity: Vector3) -> void:
+		pass
 
 
 class Rows:
@@ -73,6 +88,7 @@ func _initialize() -> void:
 		lost = minf(lost, hard.lost)
 		_t.check("a hard one breaks and the ball rolls on, %d Hz" % rate, _heard.has("broke") and hard.speed >= 45.0 - 0.01, str(_heard))
 		_t.check("no push takes speed from the ball, %d Hz" % rate, lost > -0.001, str(lost))
+		_check_catch(rate)
 	for speed in [15, 25, 40]:
 		var a: float = ends["%d at 60" % speed]
 		var b: float = ends["%d at 120" % speed]
@@ -80,23 +96,40 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
+# Hands off, from behind, at the speeds of the yard's lanes, on the flat and down a slope: the four ways of working, each
+# met at three places.
+func _check_catch(rate: int) -> void:
+	for way: Dictionary in CrewDefs.SWEEPERS.manners:
+		var off := 0.0
+		var least := INF
+		for met: float in MET_AT:
+			for from: Array in [[-13.0, 16.0, 0.0], [-20.0, 15.0, 0.0], [-20.0, 25.0, 0.0], [-13.0, 16.0, 0.15]]:
+				var told := _run(rate, from[0], from[1], 0.0, Vector3.ZERO, STONE_GONE_S, way, met, from[2])
+				off = maxf(off, told.off)
+				least = minf(least, told.ridden)
+		_t.check("the brush is under the ball when it comes down, %s, %d Hz" % [way.manner, rate], off < NEAR_M, "%.2f m off its middle at worst" % off)
+		_t.check("and carries it for %.0f s, %s, %d Hz" % [RIDES_S, way.manner, rate], least >= RIDES_S, "%.2f s at least" % least)
+
+
 # The ball starts so many metres ahead of the crew, `beside` its middle, and rolls along +z for six seconds.
-func _run(rate: int, ahead: float, speed: float, beside: float, drive := Vector3.ZERO, clock := STONE_GONE_S) -> Dictionary:
+func _run(rate: int, ahead: float, speed: float, beside: float, drive := Vector3.ZERO, clock := STONE_GONE_S, way := {}, met := 200.0, falls := 0.0) -> Dictionary:
 	_heard = {}
 	var path := GreatPath.new()
 	path.setup(ROUND)
 	var ball := Ball.new()
-	var crew := Sweepers.new()
+	var crew: Sweepers = Stubborn.new() if T.plant_active("--plant-swing-on") else Sweepers.new()
+	var ground := func(_x, z): return -falls * z
 	root.add_child(crew)
-	crew.setup(ball, path, CrewDefs.SWEEPERS, func(_x, _z): return 0.0, 100.0, 500.0, 3)
-	crew.walk.setup(path, CrewDefs.SWEEPERS.walk, 100.0, 500.0, 200.0, 1, 1)
+	crew.setup(ball, path, CrewDefs.SWEEPERS, ground, 100.0, 500.0, 3)
+	crew.walk.setup(path, CrewDefs.SWEEPERS.walk.merged(way), 100.0, 500.0, met, 1, 1)
 	for heard: String in ["swept", "bounced", "broke"]:
 		crew.connect(heard, func(_a, _b): _heard[heard] = true)
-	ball.at = Vector3(beside, 1.0, 200.0 + ahead)
-	ball.state.velocity = Vector3(0, 0, speed)
+	ball.at = Vector3(beside, 1.0 - falls * (met + ahead), met + ahead)
+	ball.state.velocity = Vector3(0, -falls * speed, speed)
 	ball.drive = drive
 	crew.tossed.connect(func(): _heard["tossed"] = true)
-	var told := {"lost": 0.0, "beside": 0.0, "ridden": 0.0, "speed": 0.0, "ahead": 0.0, "rim": 0.0}
+	var told := {"lost": 0.0, "beside": 0.0, "ridden": 0.0, "speed": 0.0, "ahead": 0.0, "rim": 0.0, "off": INF}
+	crew.landed.connect(func(off): told.off = off if told.off == INF else maxf(told.off, off))
 	var dt := 1.0 / rate
 	for i in 6 * rate:
 		ball.pull = Vector3.ZERO
@@ -108,9 +141,10 @@ func _run(rate: int, ahead: float, speed: float, beside: float, drive := Vector3
 		told.lost = minf(told.lost, Vector3(ball.pull.x, 0, ball.pull.z).dot(flat.normalized()))
 		v += (ball.pull + Vector3.DOWN * GRAVITY) * dt
 		ball.at += v * dt
-		if ball.at.y < 1.0:
-			ball.at.y = 1.0
-			v.y = maxf(0.0, v.y)
+		var foot: float = 1.0 + ground.call(0.0, ball.at.z)
+		if ball.at.y < foot:
+			ball.at.y = foot
+			v.y = maxf(-falls * v.z, v.y)
 		ball.state.velocity = v
 		told.ridden += dt if crew.riding and crew.on_brush(ball.at) else 0.0
 		told.ahead = maxf(told.ahead, ball.at.z - crew.body_at(1).z)

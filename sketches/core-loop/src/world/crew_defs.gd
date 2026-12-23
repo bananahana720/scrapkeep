@@ -15,6 +15,12 @@ const SWEEPERS := {
 		# With a ball on the brush they are taken along at its speed, up to this.
 		"rushed": 26.0,
 		"gets_going": 70.0,
+		# To the side, metres a second: at work, with a ball on the brush, and to get the brush under one that falls, no
+		# farther than "reach_m" off the middle of the groove.
+		"sidles": 7.0,
+		"sidles_ridden": 2.5,
+		"sidles_under": 16.0,
+		"reach_m": 5.0,
 		"turn_s": 1.3,
 		# Off the groove two beats before the ball is there, standing on its rim after the first. Back one beat after it.
 		"lead_s": BEAT_S * 2.0,
@@ -81,4 +87,10 @@ const STOKERS := {
 	"shove": {"side": 9.0, "up": 2.5, "over_s": 0.12, "rest_s": 0.5},
 	"down_s": 1.7,
 	"up_s": 0.6,
+}
+
+# Where a crew works, in map metres (x, z): one row per place, and nothing about the place anywhere else. The cart goes to
+# and fro between "from" and "to". "hearth" is the standing fire it starts from, eight metres clear of it.
+const PLACES := {
+	"top_yard": {"crew": STOKERS, "from": Vector2(-43.7, 482.9), "to": Vector2(-40.0, 505.0), "hearth": Vector2(-45.0, 475.0)},
 }

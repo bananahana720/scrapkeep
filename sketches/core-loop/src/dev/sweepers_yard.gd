@@ -28,6 +28,22 @@ const CLOUD := Color(0.92, 0.84, 0.70, 0.42)
 const SWISH_EVERY_S := 0.7
 const PIECES := 4
 const PIECES_S := 9.0
+# What tells of the great ball to somebody who looks ahead: its shadow runs on before it along the groove, so many seconds,
+# one patch behind the other, the farther the narrower and the fainter; and grit in the groove hops.
+const SHADOW_S := 2.8
+const SHADOW_PATCHES := 9
+const SHADOW_WIDE := Vector2(9.0, 21.0)
+const SHADOW_DARK := Vector2(0.35, 0.92)
+# Ground and cubes take the shadow, the player's ball does not.
+const SHADED := 1 << 11
+const GRIT := 150
+const GRIT_EVERY_M := 0.55
+const GRIT_FROM_S := 3.0
+const GRIT_HOPS_M := 0.75
+const RUMBLE_FROM_S := 3.2
+const RUMBLE_EVERY_S := 0.4
+# Heard from this near, on the side it comes from.
+const RUMBLE_AT_M := 24.0
 # How they take it when the brush has thrown somebody off: one of these, by seed.
 enum { PAT, NOD, SHAKE, HOP }
 
@@ -43,6 +59,9 @@ var _swish_in := 0.0
 var _takes_it := PAT
 var _since_swept := INF
 var _gap := Vector3.INF
+var _shadow: Array[Decal] = []
+var _grit: MultiMeshInstance3D
+var _rumble_in := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -64,6 +83,10 @@ func _lay() -> Array:
 	crew.bounced.connect(_on_bounced)
 	crew.broke.connect(_on_broke)
 	crew.tossed.connect(func(): _tell("tossed off with the brush"))
+	crew.landed.connect(func(off):
+		_tell("down on the brush, %.1f m from its middle" % off)
+		_hear(crew.to_global(crew.brush_at()), 3.0, 0.9, "clank"))
+	_lay_signs()
 	_new_crew()
 	return rows
 
@@ -145,7 +168,95 @@ func _box(size: Vector3, at: Vector3, colour: Color, glow := 0.0) -> MeshInstanc
 	out.mesh = mesh
 	out.position = at
 	out.material_override = _paint(colour, glow)
+	out.layers |= SHADED
 	return out
+
+
+# --- the great ball, seen from ahead of it ---
+
+func _lay_signs() -> void:
+	for view in get_children():
+		if view is MeshInstance3D:
+			view.layers |= SHADED
+	var dark := ImageTexture.create_from_image(_shadow_picture(false))
+	var fringe := ImageTexture.create_from_image(_shadow_picture(true))
+	for i in SHADOW_PATCHES:
+		var patch := Decal.new()
+		patch.texture_albedo = dark
+		patch.texture_emission = fringe
+		patch.cull_mask = SHADED
+		patch.upper_fade = 0.01
+		patch.lower_fade = 0.01
+		add_child(patch)
+		_shadow.append(patch)
+	_grit = MultiMeshInstance3D.new()
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	var stone_mesh := BoxMesh.new()
+	stone_mesh.size = Vector3(0.34, 0.26, 0.3)
+	many.mesh = stone_mesh
+	many.instance_count = GRIT
+	_grit.multimesh = many
+	_grit.material_override = _paint(CLOUD.lerp(CLAY, 0.25), 0.35)
+	_grit.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	# It goes along with the player, so it has no box of its own.
+	_grit.custom_aabb = AABB(Vector3.ONE * -HALF, Vector3.ONE * HALF * 2.0)
+	add_child(_grit)
+
+
+# Soft at both ends, so that patches that lie half over each other make one shadow. The fringe is the light of the fire
+# behind the great ball, left and right of it.
+static func _shadow_picture(fringe: bool) -> Image:
+	var out := Image.create(64, 32, false, Image.FORMAT_RGBA8)
+	for y in 32:
+		var along := pow(sin(PI * (y + 0.5) / 32.0), 2.0)
+		for x in 64:
+			var beside := absf((x + 0.5) / 32.0 - 1.0)
+			if fringe:
+				var glow := along * smoothstep(0.62, 0.78, beside) * (1.0 - smoothstep(0.78, 1.0, beside))
+				out.set_pixel(x, y, Color(FIRE.r * glow, FIRE.g * glow, FIRE.b * glow, 1.0))
+			else:
+				out.set_pixel(x, y, Color(0.004, 0.005, 0.012, along * (1.0 - smoothstep(0.55, 0.78, beside))))
+	return out
+
+
+func _show_signs(delta: float) -> void:
+	for i in SHADOW_PATCHES:
+		var far := (i + 1.0) / SHADOW_PATCHES
+		var there: Dictionary = stone.path.where(stone.clock + SHADOW_S * far)
+		var way := Vector3(there.way.x, 0.0, there.way.z).normalized()
+		var patch := _shadow[i]
+		patch.size = Vector3(lerpf(SHADOW_WIDE.y, SHADOW_WIDE.x, far), 16.0, maxf(there.speed * SHADOW_S / SHADOW_PATCHES * 2.0, 4.0))
+		patch.transform = Transform3D(Basis(way.cross(Vector3.UP), Vector3.UP, -way), there.at)
+		patch.modulate = Color(1, 1, 1, lerpf(SHADOW_DARK.y, SHADOW_DARK.x, far))
+		patch.emission_energy = lerpf(0.5, 0.12, far)
+	var here := to_local(game.player.shown_position())
+	var wait: float = stone.path.wait_for(here, stone.clock)
+	var lap: float = stone.path.lap_m()
+	var mark := fposmod(stone.path.where(stone.clock + wait).gone, lap)
+	var speed: float = maxf(stone.path.where(stone.clock + wait).speed, 1.0)
+	if wait > stone.path.lap_s() * 0.5:
+		wait -= stone.path.lap_s()
+	var span := GRIT * GRIT_EVERY_M
+	for k in GRIT:
+		# Each has its own place on the round and stays there while the player goes by.
+		var own := k * GRIT_EVERY_M
+		var at := own + span * roundf((mark + span * 0.25 - own) / span)
+		var spot: Vector3 = stone.path.along(at).at
+		var way: Vector3 = stone.path.along(at).way
+		var beside := sin(at * 91.7) * 7.0
+		spot += way.cross(Vector3.UP).normalized() * beside
+		var left := wait + (at - mark) / speed
+		var stirred := smoothstep(GRIT_FROM_S, 0.4, left) if left > 0.0 else exp(left * 2.5)
+		var hop := absf(sin(stone.clock * (15.0 + 6.0 * sin(at * 37.0)) + at * 13.0)) * stirred * GRIT_HOPS_M
+		spot.y = height(spot.x, spot.z) + 0.1 + hop
+		_grit.multimesh.set_instance_transform(k, Transform3D(Basis.from_euler(Vector3(hop * 5.0, at * 7.0, hop * 3.0)), spot))
+	_rumble_in -= delta
+	if _rumble_in <= 0.0 and wait > 0.0 and wait < RUMBLE_FROM_S:
+		_rumble_in = RUMBLE_EVERY_S
+		var near := 1.0 - wait / RUMBLE_FROM_S
+		var from: Vector3 = game.player.shown_position()
+		_hear(from + (stone.centre() - from).limit_length(RUMBLE_AT_M), lerpf(-8.0, 6.0, near), lerpf(0.45, 0.6, near), "rockfall_boom")
 
 
 func _dress() -> void:
@@ -228,7 +339,8 @@ func _process(delta: float) -> void:
 	var face := Basis(look.cross(Vector3.UP), Vector3.UP, -look)
 	var t: float = stone.clock
 	# Taken along by a ball on the brush, their feet hardly keep up.
-	var stride := sin(t * TAU / CrewDefs.BEAT_S * (0.5 if walk.rush <= 0.0 else 1.5))
+	var hurry := crew.catching or walk.rush > 0.0
+	var stride := sin(t * TAU / CrewDefs.BEAT_S * (2.5 if crew.catching else (1.5 if hurry else 0.5)))
 	_since_swept += delta
 	var looks := walk.stands(t)
 	for i in _folk.size():
@@ -239,7 +351,7 @@ func _process(delta: float) -> void:
 		one.swing += (-one.tilt * 120.0 - one.swing * 5.0) * delta
 		one.tilt += one.swing * delta
 		one.squash = move_toward(one.squash, 0.0, delta * 2.5)
-		var lean := (0.16 if walk.rush <= 0.0 else 0.5) if walk.working() else 0.0
+		var lean := (0.5 if hurry else 0.16) if walk.working() else 0.0
 		var rock := stride * 0.10 if walk.working() else 0.0
 		one.body.rotation = Vector3(-lean + one.tilt.x, 0.0, rock + one.tilt.y)
 		one.body.position.y = absf(stride) * 0.12 if walk.working() else 0.0
@@ -255,6 +367,7 @@ func _process(delta: float) -> void:
 	_brush.transform = Transform3D(face * tip, crew.brush_at() + Vector3.UP * CrewDefs.SWEEPERS.brush.radius * sin(up * PI * 0.5) * 0.95)
 	_disc.rotation.y += crew.spin * delta * (2.5 + 12.0 * crew.warning) * (1.0 - up)
 	_step_fan(delta)
+	_show_signs(delta)
 
 
 # What each of them does now and then while working. Nobody ever looks at the great ball or at you.

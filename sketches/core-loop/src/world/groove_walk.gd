@@ -30,6 +30,11 @@ var rush := 0.0
 var hushed := false
 # 1 or -1: which side a manner starts on.
 var hand := 1
+# Metres off the middle of the groove, along the side they step to.
+var beside := 0.0
+# Hurrying to get the brush under something that falls: how fast and how far to the side. Asked for anew on every tick.
+var _under_pace := NAN
+var _under_beside := 0.0
 var _stands_until := -INF
 var _from := 0.0
 var _to := 0.0
@@ -54,6 +59,8 @@ func setup(way: GreatPath, walk: Dictionary, from: float, to: float, start: floa
 	pace = row.speed
 	rush = 0.0
 	hushed = false
+	beside = _wanted_beside()
+	_under_pace = NAN
 	_stands_until = -INF
 
 
@@ -81,6 +88,8 @@ func step(delta: float, clock: float) -> void:
 	match state:
 		WORK:
 			pace = move_toward(pace, _wanted(clock), row.gets_going * delta)
+			beside = move_toward(beside, _wanted_beside(), _sidles() * delta)
+			_under_pace = NAN
 			gone = clampf(gone + pace * facing * delta, _from, _to)
 			if gone == (_to if facing > 0 else _from):
 				state = TURN
@@ -105,12 +114,30 @@ func step(delta: float, clock: float) -> void:
 
 # Some push in even strokes, some in heaves with a rest between.
 func _wanted(clock: float) -> float:
+	if not is_nan(_under_pace):
+		return _under_pace
 	if clock < _stands_until:
 		return 0.0
 	if rush > 0.0:
 		return clampf(rush, row.speed, row.rushed)
 	var heave := pow(sin(PI * clock / row.heave_s), 4.0) if row.has("heave_s") else 0.0
 	return row.speed * (1.0 - heave)
+
+
+# Something comes down at `place` in so many seconds: they hurry there, so that what they push `ahead` of them is under it.
+# Their own way of working rests until nobody asks for this any more.
+func get_under(place: Vector3, ahead: float, seconds: float) -> void:
+	var look := heading()
+	var left := maxf(seconds, 0.03)
+	_under_pace = clampf(((place - path.along(gone).at).dot(look) - ahead) / left, 0.0, row.rushed)
+	var then: Vector3 = path.along(clampf(gone + _under_pace * facing * left, _from, _to)).at + look * ahead
+	_under_beside = clampf((place - then).dot(aside()), -row.reach_m, row.reach_m)
+
+
+func _sidles() -> float:
+	if not is_nan(_under_pace):
+		return row.sidles_under
+	return row.sidles_ridden if rush > 0.0 else row.sidles
 
 
 # They stop work for so long where they are. The beat still counts.
@@ -169,11 +196,13 @@ func aside() -> Vector3:
 func spot(right: float, ahead: float) -> Vector3:
 	var look := heading()
 	var here: Vector3 = path.along(gone).at
-	return here + look * ahead + look.cross(Vector3.UP) * right + aside() * lerpf(_beside(), row.step_m, out)
+	return here + look * ahead + look.cross(Vector3.UP) * right + aside() * lerpf(beside, row.step_m, out)
 
 
 # How far off the middle of the groove they work: some keep to one side, some swing from side to side.
-func _beside() -> float:
+func _wanted_beside() -> float:
+	if not is_nan(_under_pace):
+		return _under_beside
 	var off: float = row.get("beside_m", 0.0)
 	if row.has("swing_m"):
 		off += row.swing_m * sin(TAU * gone / row.swing_every_m)

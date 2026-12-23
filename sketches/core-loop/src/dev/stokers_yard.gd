@@ -8,7 +8,7 @@ const Stokers := preload("res://src/world/stokers.gd")
 const FLAT := Vector2(660, -660)
 const SLOPE := Vector2(-200, 240)
 # Where the crew works, which way the cart's line runs, and where the ball comes from: metres off, degrees round from the
-# cart's line, speed. On the slope the line runs straight down.
+# cart's line, speed. On the flat corner the line is as long as the top yard's, on the slope it runs straight down.
 const LANES := [
 	{"say": "flat, in front, 15", "at": FLAT, "far": 60.0, "round_deg": 0.0, "speed": 15.0},
 	{"say": "flat, from the side, 25", "at": FLAT, "far": 80.0, "round_deg": 90.0, "speed": 25.0},
@@ -16,7 +16,7 @@ const LANES := [
 	{"say": "slope, the cart comes down at you, 15", "at": SLOPE, "far": 70.0, "round_deg": 0.0, "speed": 15.0},
 	{"say": "slope, down onto them, 25", "at": SLOPE, "far": 70.0, "round_deg": 180.0, "speed": 25.0},
 ]
-const LINE_M := 34.0
+const SLOPE_LINE_M := 68.0
 const BRONZE := Color(0.62, 0.42, 0.18)
 const COAL := Color(1.0, 0.36, 0.08)
 const RED := Color("#ff3420")
@@ -60,7 +60,9 @@ func _new_crew() -> void:
 	var mid := Vector3(row.at.x, 0, row.at.y)
 	crew = Stokers.new()
 	add_child(crew)
-	crew.setup(game.player, works, CrewDefs.STOKERS, height, _grounded(mid - way * LINE_M), _grounded(mid + way * LINE_M), seed_value)
+	var yard: Dictionary = CrewDefs.PLACES.top_yard
+	var half: float = 0.5 * (SLOPE_LINE_M if row.at == SLOPE else yard.from.distance_to(yard.to))
+	crew.setup(game.player, works, yard.crew, height, _grounded(mid - way * half), _grounded(mid + way * half), seed_value)
 	_rng.seed = seed_value
 	crew.braced.connect(func():
 		_tell("BEHIND THE CART")
