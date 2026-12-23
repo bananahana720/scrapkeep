@@ -1226,7 +1226,7 @@ func _pay_for_pieces() -> void:
 			continue
 		var id: int = body.get_instance_id()
 		for i in int(_pieces.get(id, left)) - left:
-			ctx.run.mend_piece()
+			ctx.run.mend_piece(body.family_point_at() if body.has_method("family_point_at") else body.global_position)
 		_pieces[id] = left
 
 

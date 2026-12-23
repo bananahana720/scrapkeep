@@ -712,6 +712,7 @@ func setup(game_ref, menu_profile = null) -> void:
 		_hud_last_armor_share = -1.0
 		part_name.clear()
 		_health.clear())
+	game.run.mended.connect(_on_mended)
 	_hud_setup = true
 	layout(_screen_size())
 
@@ -1567,6 +1568,11 @@ func _label(font_size: int) -> Label:
 
 func _screen_size() -> Vector2:
 	return get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1600.0, 900.0)
+
+
+func _on_mended(at: Vector3) -> void:
+	var from = _project_to_screen(at) if at.is_finite() else null
+	_health.gift(Vector2.INF if from == null else (from as Vector2).clamp(Vector2.ZERO, _screen_size()))
 
 
 func _project_to_screen(at: Vector3) -> Variant:

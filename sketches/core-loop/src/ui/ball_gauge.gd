@@ -4,6 +4,8 @@ extends Control
 # bolted on outside it are armour, there or gone. With little left the arc turns brick red, the
 # heart breaks and beats, steam blows from the seams, and the same arc is laid round the ball. Lit
 # red is never used here: that light means a blow is coming.
+# The arc also says why it changes: a gift swells where it was filled, mending by itself breathes at
+# the arc's end, and what a blow took stays a moment, cut off from the rest.
 
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -22,11 +24,23 @@ const PLATES := 6
 const PLATE_IN := 70.0
 const PLATE_OUT := 88.0
 const PLATE_GAP := 0.07
-# What a hit took stays a moment, dim, then runs down after the rest.
-const FOLLOW := 14.0
-const STILL := 0.002
-const TRAIL_HOLD := 0.45
-const TRAIL_SPEED := 1.6
+const LOST_S := 0.5
+const LOST_SPEED := 1.6
+# A scratch takes less than one can see, so the lost piece is never drawn shorter than this.
+const LOST_LEAST := 0.035
+const CUT := 0.05
+const GIFT_S := 0.4
+const SWELL := 13.0
+# From a piece knocked off a Warden to here.
+const SPARK_S := 0.35
+const SPARK_R := 8.0
+const SPARK_TAIL := 6
+const SPARK_BOW := 0.22
+const BREATH_S := 1.1
+const BREATH_FADE := 5.0
+# Mending comes in a trickle: this long without a drop and it has stopped.
+const MEND_REST := 0.25
+const KNOB := Vector2(10.0, 14.0)
 # Two thumps and a rest.
 const BEAT_S := 1.0
 const GROW := 0.08
@@ -46,9 +60,16 @@ var _halves := _broken(_whole)
 var fraction := -1.0
 var cap := 1.0
 var armour := -1.0
-var _shown := 0.0
-var _trail := 0.0
-var _trail_wait := 0.0
+var _hp := 0.0
+var _lost := 0.0
+var _lost_wait := 0.0
+var _gift_due := false
+var _gift_from := 0.0
+# Below zero while its spark is still on the way.
+var _gift_age := GIFT_S
+var _spark_from := Vector2.INF
+var _mend_wait := 0.0
+var _breath := 0.0
 var _clock := 0.0
 var _had_armour := false
 # Where the ball is in the picture, and how wide it looks: only wanted while health is low.
@@ -67,17 +88,62 @@ func set_health(current: float, available: float, held: float) -> void:
 	var full := maxf(1.0, available + held)
 	var share := clampf(current / full, 0.0, 1.0)
 	var top := clampf(available / full, 0.0, 1.0)
+	var gift := _gift_due
+	_gift_due = false
 	if share == fraction and top == cap:
 		return
+	# A bigger hull moves the arc too, and is neither a gift nor a loss.
 	if fraction < 0.0:
-		_shown = share
-		_trail = share
-	elif share < fraction:
-		_trail = maxf(_trail, _shown)
-		_trail_wait = TRAIL_HOLD
+		_lost = share
+	elif current < _hp:
+		_lost = maxf(_lost, fraction)
+		_lost_wait = LOST_S
+		_gift_age = GIFT_S
+	elif current > _hp and gift:
+		_gift_from = minf(fraction, _gift_from) if _gift_age < GIFT_S else fraction
+		_gift_age = -SPARK_S if _spark_from.is_finite() and not UiTokens.reduced_motion else 0.0
+	elif current > _hp:
+		_mend_wait = MEND_REST
+	if _lost_wait <= 0.0:
+		_lost = share
+	_hp = current
 	fraction = share
 	cap = top
 	queue_redraw()
+
+
+# The next rise is a gift and not the slow mending. `from` is where on the screen it comes from,
+# such as the piece just knocked off a Warden; without a place it lights up at once.
+func gift(from := Vector2.INF) -> void:
+	_gift_due = true
+	_spark_from = from
+
+
+# 1 as a gift arrives, 0 when it has settled or is still on the way.
+func gift_glow() -> float:
+	return clampf(1.0 - _gift_age / GIFT_S, 0.0, 1.0) if _gift_age >= 0.0 else 0.0
+
+
+# Where the spark is between the broken piece, 0, and the arc, 1. Below zero there is none.
+func spark() -> float:
+	return 1.0 + _gift_age / SPARK_S if _gift_age < 0.0 else -1.0
+
+
+# How far the end of the arc breathes out, 0 to 1. Below zero it does not mend by itself.
+func breath() -> float:
+	if _breath <= 0.0:
+		return -1.0
+	return 0.5 if UiTokens.reduced_motion else 0.5 - 0.5 * cos(TAU * _clock / BREATH_S)
+
+
+# The part of the arc a blow just took, as its lower and upper end. Zero when there is none.
+func lost() -> Vector2:
+	return Vector2(minf(fraction, _lost - LOST_LEAST), _lost) if _lost > fraction + 0.0001 else Vector2.ZERO
+
+
+# What the arc shows as full: a gift still on the way is not there yet.
+func filled() -> float:
+	return minf(fraction, _gift_from) if _gift_age < 0.0 else fraction
 
 
 # Below zero: this run knows no armour.
@@ -93,7 +159,11 @@ func clear() -> void:
 	fraction = -1.0
 	armour = -1.0
 	cap = 1.0
-	_trail_wait = 0.0
+	_lost_wait = 0.0
+	_gift_due = false
+	_gift_age = GIFT_S
+	_mend_wait = 0.0
+	_breath = 0.0
 	_had_armour = false
 	queue_redraw()
 
@@ -133,16 +203,16 @@ func _process(delta: float) -> void:
 	if fraction < 0.0:
 		return
 	_clock += delta
-	var moving := _shown != fraction or _trail > _shown
+	var moving := _lost > fraction or _gift_age < GIFT_S or _mend_wait > 0.0 or _breath > 0.0
 	if not moving and not (low() and not UiTokens.reduced_motion):
 		return
-	_shown = lerpf(fraction, _shown, exp(-FOLLOW * delta))
-	if absf(_shown - fraction) < STILL:
-		_shown = fraction
-	_trail_wait = maxf(0.0, _trail_wait - delta)
-	if _trail_wait <= 0.0:
-		_trail = move_toward(_trail, _shown, delta * TRAIL_SPEED)
-	_trail = maxf(_trail, _shown)
+	_lost_wait = maxf(0.0, _lost_wait - delta)
+	if _lost_wait <= 0.0:
+		_lost = move_toward(_lost, fraction, delta * LOST_SPEED)
+	_lost = maxf(_lost, fraction)
+	_gift_age = minf(GIFT_S, _gift_age + delta)
+	_breath = move_toward(_breath, 1.0 if _mend_wait > 0.0 else 0.0, delta * BREATH_FADE)
+	_mend_wait = maxf(0.0, _mend_wait - delta)
 	queue_redraw()
 
 
@@ -185,18 +255,64 @@ func _draw() -> void:
 	_draw_plates()
 	draw_texture_rect(FACE, Rect2(-FACE_SIZE * 0.5, FACE_SIZE), false)
 	draw_arc(Vector2.ZERO, ARC_R, 0.0, TAU, 96, Palette.CABLE, ARC_W, true)
-	if _trail > _shown + 0.01:
-		_draw_share(_trail, Color(Palette.LEDGER_CREAM, 0.34))
 	if fraction > 0.0:
-		_draw_share(maxf(_shown, LEAST), arc_color())
+		_draw_part(0.0, maxf(filled(), LEAST), arc_color(), ARC_W)
+	_draw_lost()
+	_draw_gift()
+	_draw_breath()
 	if cap < 1.0:
 		_draw_held()
 	_draw_heart()
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+	_draw_spark()
 
 
-func _draw_share(share: float, color: Color) -> void:
-	draw_arc(Vector2.ZERO, ARC_R, TOP, TOP + TAU * minf(share, 1.0), 96, color, ARC_W, true)
+func _draw_part(from: float, to: float, color: Color, width: float) -> void:
+	draw_arc(Vector2.ZERO, ARC_R, TOP + TAU * from, TOP + TAU * minf(to, 1.0), 96, color, width, true)
+
+
+# Cut off from what is left, so that it reads without its colour. While the arc itself is brick red
+# the lost piece is pale.
+func _draw_lost() -> void:
+	var part := lost()
+	if part.y <= 0.0:
+		return
+	_draw_part(maxf(0.0, part.x), part.y, Palette.CABLE, ARC_W + 1.0)
+	_draw_part(maxf(0.0, part.x) + minf(CUT / TAU, (part.y - part.x) * 0.4), part.y, Color(Palette.LEDGER_CREAM, 0.5) if low() else Palette.BRICK, ARC_W)
+
+
+func _draw_gift() -> void:
+	var glow := gift_glow()
+	if glow <= 0.0 or fraction <= _gift_from:
+		return
+	var swell := 0.0 if UiTokens.reduced_motion else SWELL * glow
+	_draw_part(_gift_from, fraction, UiTokens.INK, ARC_W + swell + 4.0 * glow)
+	_draw_part(_gift_from, fraction, arc_color().lerp(Palette.LEDGER_CREAM, glow), ARC_W + swell)
+
+
+func _draw_breath() -> void:
+	var out := breath()
+	if out < 0.0:
+		return
+	var at := Vector2.from_angle(TOP + TAU * fraction) * ARC_R
+	var r := lerpf(KNOB.x, KNOB.y, out) * _breath
+	draw_circle(at, r + 2.5, UiTokens.INK, true, -1.0, true)
+	draw_circle(at, r, Palette.LEDGER_CREAM, true, -1.0, true)
+
+
+func _draw_spark() -> void:
+	var gone := spark()
+	if gone < 0.0:
+		return
+	var from := get_global_transform_with_canvas().affine_inverse() * _spark_from
+	var to := size * 0.5 + Vector2.from_angle(TOP + TAU * _gift_from) * ARC_R
+	var bend := from.lerp(to, 0.5) + Vector2.UP * from.distance_to(to) * SPARK_BOW
+	for pass_i in 2:
+		for k in range(SPARK_TAIL, -1, -1):
+			var t := pow(maxf(0.0, gone - k * 0.05), 1.5)
+			var r := SPARK_R * (1.0 - k / float(SPARK_TAIL + 1))
+			var at := from.lerp(bend, t).lerp(bend.lerp(to, t), t)
+			draw_circle(at, r + (2.5 if pass_i == 0 else 0.0), UiTokens.INK if pass_i == 0 else Palette.LEDGER_CREAM, true, -1.0, true)
 
 
 func _draw_heart() -> void:
@@ -215,7 +331,7 @@ func _draw_round_ball() -> void:
 	var at := get_global_transform_with_canvas().affine_inverse() * _ball
 	var r := maxf(_ball_px * RING_REACH, RING_MIN)
 	draw_arc(at, r, 0.0, TAU, 64, Color(UiTokens.INK, 0.6), 11.0, true)
-	draw_arc(at, r, TOP, TOP + TAU * maxf(_shown, LEAST), 32, arc_color(), 7.0, true)
+	draw_arc(at, r, TOP, TOP + TAU * maxf(filled(), LEAST), 32, arc_color(), 7.0, true)
 
 
 # The part a held hull cannot reach: blanked off, with the pin that stops the arc.
