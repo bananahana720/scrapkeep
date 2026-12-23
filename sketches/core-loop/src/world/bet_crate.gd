@@ -35,6 +35,10 @@ func _init() -> void:
 	family = "bet"
 
 
+func knock_boxes() -> Array:
+	return [{"at": Vector3.UP * 0.95, "half": Vector3(1.3, 0.95, 1.3)}]
+
+
 func build() -> void:
 	var kit := parts()
 	if not kit.is_empty():

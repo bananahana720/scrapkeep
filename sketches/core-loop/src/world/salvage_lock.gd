@@ -1,7 +1,6 @@
 extends "res://src/world/device.gd"
 
 const Works := preload("res://src/world/salvage_works.gd")
-const Struck := preload("res://src/world/struck.gd")
 const SCRAP := 4
 const COGS := 2
 const SPILL_M := 21.0

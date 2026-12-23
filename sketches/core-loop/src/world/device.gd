@@ -14,6 +14,12 @@ const Glyphs := preload("res://src/ui/glyphs.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const Palette := preload("res://src/core/palette.gd")
 const DevicePropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const Struck := preload("res://src/world/struck.gd")
+# A thing a hit does not open answers it: a dull knock, a short shake and one swell of its sign.
+const KNOCK_S := 0.3
+const KNOCK_M := 0.12
+const KNOCK_HZ := 13.0
+const KNOCK_SOUND := "clank"
 
 
 static func reset_for_tests() -> void:
@@ -46,6 +52,13 @@ var _prompt_live := false
 var _display: Node3D
 var _tool_id := ""
 var _heard := false
+# How often this thing has answered a ball that ran into it.
+var knocks := 0
+var _knocker := Struck.new()
+var _knocked := -1.0
+var _knock_way := Vector3.ZERO
+var _shaken: Array = []
+var _shake := Vector3.ZERO
 
 
 func setup(ctx_ref, system_ref, spec_ref: Dictionary) -> void:
@@ -139,6 +152,54 @@ func fire() -> bool:
 
 func tick(_delta: float) -> void:
 	pass
+
+
+# {"at", "half"} boxes in the thing's own frame, for a thing that wants E and costs or gives by choice.
+# None for everything else.
+func knock_boxes() -> Array:
+	return []
+
+
+func answer_knock(delta: float) -> void:
+	if _knocked >= 0.0:
+		_step_knock(delta)
+	var here := knock_boxes()
+	if here.is_empty() or ctx == null or ctx.get("player") == null:
+		return
+	var boxes: Array = here.map(func(box): return {"frame": global_transform.translated_local(box["at"]), "half": box["half"]})
+	var blow := _knocker.ask(boxes, ctx.player.ball_position(), ctx.player.state.velocity, delta,
+		float(spec.get("hard", Struck.HARD_SPEED)))
+	if blow.is_empty() or not blow["hard"]:
+		return
+	knocks += 1
+	play_at(KNOCK_SOUND, blow["at"], -4.0, 0.55)
+	if MotionSettings.reduced_motion:
+		return
+	if _knocked < 0.0:
+		_shaken = find_children("*", "MeshInstance3D", true, false).filter(func(view): return not view.get_parent() is MeshInstance3D)
+	_knocked = 0.0
+	_knock_way = -(blow["face"] as Vector3)
+	if not spent and prompt != null:
+		prompt.swell()
+
+
+# Only what is drawn moves: a solid that shook could push the ball.
+func _step_knock(delta: float) -> void:
+	_knocked += delta
+	var next := Vector3.ZERO
+	if _knocked < KNOCK_S:
+		next = _knock_way * KNOCK_M * sin(TAU * KNOCK_HZ * _knocked) * (1.0 - _knocked / KNOCK_S)
+	for view in _shaken:
+		if is_instance_valid(view):
+			view.global_position += next - _shake
+	_shake = next
+	if _knocked >= KNOCK_S:
+		_knocked = -1.0
+
+
+func play_at(sound: String, at: Vector3, db: float, pitch: float) -> void:
+	if ctx.get("root") != null and ctx.root.get("presentation") != null:
+		ctx.root.presentation.audio.play_at("world_fact", at, db, pitch, "SFX", sound)
 
 
 # E can lock it: within LOCK_REACH and inside FACING_DEG of where the camera looks. A

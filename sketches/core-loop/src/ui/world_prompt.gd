@@ -11,6 +11,8 @@ const Keycap := preload("res://src/ui/keycap.gd")
 
 
 const DETAIL_RANGE := 12.0
+const SWELL_S := 0.2
+const SWELL := 1.35
 const TITLE_WORDS := 3
 const TITLE_SIZE := UiTokens.BODY
 const DETAIL_SIZE := UiTokens.CAPTION
@@ -67,6 +69,16 @@ func attach(anchor_node: Node3D, anchor_offset: Vector3, show_within: float) -> 
 	anchor = anchor_node
 	offset = anchor_offset
 	reach = show_within
+
+
+# The sign swells once: the thing under it wants E.
+func swell() -> void:
+	if not is_inside_tree():
+		return
+	pivot_offset = shown_extent() * 0.5
+	var pulse := create_tween()
+	pulse.tween_property(self, "scale", Vector2.ONE * SWELL, SWELL_S * 0.5)
+	pulse.tween_property(self, "scale", Vector2.ONE, SWELL_S * 0.5)
 
 
 func anchor_point() -> Vector3:

@@ -631,6 +631,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		if device.roll != null and device.roll.step(_last_ball, ball):
 			fire(device)
+		device.answer_knock(delta)
 		device.tick(delta)
 		device.refresh_prompt(shown, device == target)
 	_last_ball = ball

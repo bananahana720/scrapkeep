@@ -16,7 +16,6 @@ const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const Altar := preload("res://src/world/ambush_altar.gd")
 const SecretFronts := preload("res://src/world/secret_fronts.gd")
-const Struck := preload("res://src/world/struck.gd")
 const Broken := preload("res://src/world/broken.gd")
 # The chest as a rolling ball meets it, and the speed the cards wait under: what a hit opened offers
 # its parts to a ball slower than this and near it, and gives one only to a ball that slow.
@@ -25,7 +24,6 @@ const OFFER_STOP_MPS := 6.0
 const OFFER_NEAR_M := 10.0
 const LID_LIFT_MPS := 9.0
 const BURST_SOUND := "destructible_steel"
-const KNOCK_SOUND := "clank"
 const BREAK_SPEED := 18.0
 const SPRINT_SPEED := 8.0
 const WALL_REACH := 3.0
@@ -313,18 +311,13 @@ func _watch_chest(delta: float) -> void:
 	if blow.is_empty():
 		return
 	if not blow["hard"]:
-		_play_at(KNOCK_SOUND, blow["at"], -6.0, 0.72)
+		play_at(KNOCK_SOUND, blow["at"], -6.0, 0.72)
 		return
 	_rammed = true
-	_play_at(BURST_SOUND, blow["at"], 0.0, 0.85)
-	_play_at(KNOCK_SOUND, blow["at"], 0.0, 0.55)
+	play_at(BURST_SOUND, blow["at"], 0.0, 0.85)
+	play_at(KNOCK_SOUND, blow["at"], 0.0, 0.55)
 	_throw_lid(blow["dir"])
 	system.fire(self)
-
-
-func _play_at(sound: String, at: Vector3, db: float, pitch: float) -> void:
-	if ctx.get("root") != null and ctx.root.get("presentation") != null:
-		ctx.root.presentation.audio.play_at("world_fact", at, db, pitch, "SFX", sound)
 
 
 # The lid leaves the chest the way the ball was going, in the solids it is made of.

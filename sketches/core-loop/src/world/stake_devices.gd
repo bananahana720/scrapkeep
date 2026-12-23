@@ -392,6 +392,16 @@ func cycle_bid() -> void:
 	select_bid(Trade.BIDS[(Trade.BIDS.find(offer.cost) + 1) % Trade.BIDS.size()])
 
 
+# Half the size of what stands: a ward's post is slim and tall, a counter is a low chest.
+const KNOCK_HALF := {"healing_ward": Vector3(0.6, 1.5, 0.6)}
+const KNOCK_HALF_KIOSK := Vector3(1.15, 0.8, 0.8)
+
+
+func knock_boxes() -> Array:
+	var half: Vector3 = KNOCK_HALF.get(kind, KNOCK_HALF_KIOSK)
+	return [{"at": Vector3.UP * half.y, "half": half}]
+
+
 func ready_now() -> bool:
 	if spec.has("contract"):
 		return not spent and ctx.run.alive()
