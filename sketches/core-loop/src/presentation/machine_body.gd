@@ -60,6 +60,8 @@ const SPRUNG := 2.3
 const SPRUNG_DAMP := 4.0
 const THROW_KICK := 2.6
 const HIT_KICK := Vector2(2.4, 1.7)
+# When the drawn machine has caught up with its body after being held where it was struck.
+const CATCH_UP := 0.125
 # The head turns like a lamp on a joint: quick, with a short stop at each end.
 const HEAD := "Look"
 # The piece that is what it throws.
@@ -122,6 +124,10 @@ var _yaw := 0.0
 # The ground's normal as it stands on it now, and what of the enemy touches the ground.
 var _up := Vector3.UP
 var _hull: Shape3D
+# Seconds since a blow pinned what is drawn to `_struck_at`, or -1.
+var _held_age := -1.0
+var _hold := 0.0
+var _struck_at := Vector3.ZERO
 
 
 static func reset_for_tests() -> void:
@@ -423,6 +429,7 @@ func _physics_process(delta: float) -> void:
 	_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
 	_write()
+	_hold_still(delta)
 
 
 func _upright() -> Transform3D:
@@ -702,8 +709,21 @@ func hit() -> void:
 	_lean_speed += Vector2(HIT_KICK.x, HIT_KICK.y * side) * EnemyMotion.motion_scale
 
 
-func hold_contact(_seconds: float) -> void:
-	pass
+# Only what is drawn waits where it was struck. The body is already on its way, and a wind-up is never held.
+func hold_contact(seconds: float) -> void:
+	if seconds <= 0.0 or _pose in ["windup", "strike"] or EnemyMotion.motion_scale <= 0.0:
+		return
+	_hold = seconds
+	_held_age = 0.0
+	_struck_at = (enemy.reaction_pivot as Node3D).global_position
+
+
+func _hold_still(delta: float) -> void:
+	if _held_age < 0.0:
+		return
+	var caught_up := 1.0 if _pose in ["windup", "strike"] else smoothstep(_hold, CATCH_UP, _held_age)
+	(enemy.reaction_pivot as Node3D).global_position = _struck_at.lerp(enemy.global_position, caught_up)
+	_held_age = -1.0 if caught_up >= 1.0 else _held_age + delta
 
 
 # What it leaves behind is not its own business.

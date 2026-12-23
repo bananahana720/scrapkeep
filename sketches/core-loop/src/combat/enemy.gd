@@ -1,6 +1,7 @@
 extends CharacterBody3D
 
 const CampWork := preload("res://src/combat/camp_work.gd")
+const OffShift := preload("res://src/combat/off_shift.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const Palette := preload("res://src/core/palette.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
@@ -142,6 +143,9 @@ var scrap_value := 3
 var last_damage_source := ""
 var _impact_look := {}
 var ringed_out := false
+# at, velocity, radius: what a shoved wreck of this machine does to a pack.
+var shove_body := Callable()
+var _shed_parts: Array[Node3D] = []
 var _ring_from := INF
 var weight := 1.0
 var accepts_crowd_steering := true
@@ -240,6 +244,9 @@ var reaction_pivot: Node3D
 var _reaction_bus: Node
 var _react_row := {}
 var _react_time := 0.0
+var _react_twist := 0.0
+var _reeling := false
+var _reel_left := 0.0
 var _react_duration := 0.0
 var _react_start := Quaternion.IDENTITY
 var _react_pose := Quaternion.IDENTITY
@@ -400,6 +407,16 @@ static func is_ordinary_kind(enemy_kind: String) -> bool:
 	return not _NON_ORDINARY.has(enemy_kind) and not _Roster.is_boss_piece(enemy_kind)
 
 
+# Ends a throw that is still in the machine, for a claw that holds it.
+func end_throw() -> void:
+	_knock = Vector3.ZERO
+
+
+# Whether a pilot who runs through machines runs through this one.
+func lets_through() -> bool:
+	return is_ordinary_kind(kind)
+
+
 func is_fleet_husk_eligible() -> bool:
 	if ringed_out or is_in_group("spectator"):
 		return false
@@ -431,6 +448,8 @@ func react(reaction: String, direction: Vector3, handed := false, struck := true
 	_react_direction = Vector3(direction.x, 0.0, direction.z).normalized()
 	_react_speed = _knocked_speed()
 	_react_time = 0.0
+	_react_twist = 0.0
+	_reeling = reaction == "reel"
 	if struck and is_instance_valid(_clips):
 		_clips.hit()
 	_react_duration = float(_react_row["rise"]) + float(_react_row["hold"]) + float(_react_row["recover"])
@@ -503,16 +522,17 @@ func _update_reaction(delta: float) -> void:
 		_line_lean_goal = 0.0
 		_line_lean_from = 0.0
 	if not _react_row.is_empty():
-		_react_time += delta
+		_react_time += delta * (EventKinds.REEL_CATCH if _reeling and _braced() else 1.0)
 		var rise := float(_react_row["rise"])
 		var scale_angle := 1.0 / sqrt(maxf(weight, 1.0))
 		var axis := _reaction_axis(_react_direction)
 		var peak := deg_to_rad(float(_react_row["angle"])) * scale_angle
+		var twist := deg_to_rad(_react_twist)
 		if _react_time >= _react_duration:
 			_react_pose = Quaternion.IDENTITY
 			_react_row = {}
 		elif _react_time < rise:
-			_react_pose = _react_start.slerp(Quaternion(axis, peak), smoothstep(0.0, rise, _react_time))
+			_react_pose = _react_start.slerp(Quaternion(axis, peak) * Quaternion(Vector3.UP, twist), smoothstep(0.0, rise, _react_time))
 		else:
 			var recovery := rise + float(_react_row["hold"])
 			var progress := clampf((_react_time - recovery) / (_react_duration - recovery), 0.0, 1.0)
@@ -524,7 +544,7 @@ func _update_reaction(delta: float) -> void:
 			elif float(_react_row["overshoot"]) > 0.0:
 				var overshoot := -peak * float(_react_row["overshoot"])
 				angle = lerpf(peak, overshoot, smoothstep(0.0, 0.72, progress)) if progress < 0.72 else lerpf(overshoot, 0.0, smoothstep(0.72, 1.0, progress))
-			_react_pose = Quaternion(axis, angle)
+			_react_pose = Quaternion(axis, angle) * Quaternion(Vector3.UP, twist * clampf(angle / peak, -1.0, 1.0))
 	_line_lean_time = minf(LINE_EASE, _line_lean_time + delta)
 	_line_lean = _line_lean_goal if _line_lean_time >= LINE_EASE else lerpf(_line_lean_from, _line_lean_goal, smoothstep(0.0, LINE_EASE, _line_lean_time))
 	if reaction_pivot == null and (_line_lean != 0.0 or not _react_row.is_empty()):
@@ -908,7 +928,35 @@ func _apply_knock(direction: Vector3, force: float) -> void:
 	_track_knocked()
 
 
+# A charge's hit beyond its shove (EventKinds.SHOT_FORCE): a heavy machine reels on its feet, and every body is turned
+# by it. None of it counts as knock speed, so it never breaks an attack or bowls a body.
+func take_shot(hit: String, direction: Vector3) -> void:
+	var row: Dictionary = EventKinds.SHOT_FORCE.get(hit, {})
+	# A machine on the hook answers to the rope alone.
+	if row.is_empty() or _dead or not _ordinary_reaction() or _line_lean_goal != 0.0:
+		return
+	var body: Dictionary = EventKinds.force_class(weight)
+	_knock.y *= float(body["hop"])
+	if bool(body["reels"]):
+		_reel_left = maxf(_reel_left, float(row["reel_s"]))
+		react("reel", Vector3(direction.x, 0.0, direction.z).normalized(), true, false)
+	_react_twist = float(body["blast_twist"]) * (0.4 if knocks % 2 == 0 else -0.4)
+
+
+# A charge has just taken its step from it.
+func is_reeling() -> bool:
+	return _reel_left > 0.0
+
+
+# An attack in progress plants its feet: its warning on the ground stays true.
+func _braced() -> bool:
+	return is_telegraphing() or winding_up()
+
+
+# What feels nothing does not light up either, whoever asks for it: the ball does at the contact, before the hit is judged.
 func flash() -> void:
+	if hit_is_futile({}):
+		return
 	_flush_soa_clocks()
 	var profile: Vector3 = CROWD_HITS[_unit_serial % CROWD_HITS.size()] if _lod_horde_active else SOLO_HIT
 	if _lod_horde_active and _flash == 1.0 and _hit_profile == profile and not _shader_sync_dirty:
@@ -1026,6 +1074,12 @@ func fight() -> String:
 
 func absorbs_hit(_result: Dictionary) -> bool:
 	return false
+
+
+# An absorbed hit may still take a plate or throw a machine off its hold. This one changes nothing at all.
+# Asked without a result: whether the machine feels nothing at all just now.
+func hit_is_futile(result: Dictionary) -> bool:
+	return result.get("futile", false)
 
 
 func apply_elite_cue(affix_id: String, tier := 1) -> void:
@@ -1184,6 +1238,60 @@ func telegraph() -> Node3D:
 	return _telegraph if is_instance_valid(_telegraph) else null
 
 
+# What a body that stays needs to know once this node is gone.
+func off_shift_facts() -> Dictionary:
+	var player = target.player if is_instance_valid(target) and "player" in target else target
+	if ringed_out or OffShift.manner_of(kind) == "" or not is_instance_valid(player) or not player.has_method("shown_position"):
+		return {}
+	var bus := _reaction_bus
+	var shove := shove_body
+	return {"kind": kind, "radius": radius, "half_height": half_height, "player": player,
+		"number": int(machine.number) if is_instance_valid(machine) else -1,
+		"arrived": func(machine_kind: String, at: Vector3) -> void:
+			if is_instance_valid(bus) and bus.has_signal("pack_offshift"):
+				bus.pack_offshift.emit(machine_kind, at),
+		"report": func(at: Vector3, velocity: Vector3, size: float) -> void:
+			if shove.is_valid():
+				shove.call(at, velocity, size)
+			if is_instance_valid(bus) and bus.has_signal("world_fact"):
+				bus.world_fact.emit("off_shift_bumped", at)}
+
+
+# Throws one named part off this machine, alive or not. A crew machine lists its
+# own (Part_Disc). An older body takes a row of its clip parts ("claws",
+# "harpoon") or any node of the model.
+func shed_part(part_name: String, direction := Vector3.ZERO) -> bool:
+	if is_instance_valid(machine):
+		return _shed_machine_part(part_name, direction)
+	if not is_instance_valid(_clips) or not _clips.has_method("part_named"):
+		return false
+	var part: Node3D = _clips.part_named(part_name)
+	if part == null or not part.is_visible_in_tree():
+		return false
+	if EnemyMotion.fling(part, get_parent(), _shed_way(direction), _shed_floor()) == null:
+		return false
+	part.visible = false
+	_shed_parts.append(part)
+	return true
+
+
+func _shed_machine_part(part_name: String, direction: Vector3) -> bool:
+	for row in machine.parts():
+		if row.name == part_name:
+			var loose: Node3D = machine.take_off(part_name)
+			return loose != null and EnemyMotion.fling_parts([{"node": loose, "weight": row.weight, "rolls": row.rolls}],
+				get_parent(), _shed_way(direction), _shed_floor()) != null
+	return false
+
+
+func _shed_way(direction: Vector3) -> Vector3:
+	return direction if direction.length_squared() > 0.0001 else global_position - _reaction_ball()
+
+
+func _shed_floor() -> Callable:
+	return _terrain_height_cb if terrain != null else Callable()
+
+
 func _die() -> void:
 	_leave_work()
 	_clear_elite_warning()
@@ -1203,7 +1311,7 @@ func _die() -> void:
 		remove_from_group("windup_subject")
 	var horde := world_root != null and bool(world_root.get_meta("horde_active", false))
 	var pool := HordePool.for_root(world_root) as HordePool if horde else null
-	if pool != null:
+	if pool != null and (ringed_out or OffShift.manner_of(kind) == ""):
 		visible = false
 		set_physics_process(false)
 		var dir := _death_direction()
@@ -1243,6 +1351,8 @@ func shed_shell() -> void:
 	var dir := _death_direction()
 	var land := _terrain_height_cb if not ringed_out and terrain != null else Callable()
 	var wreck := _wreck()
+	if is_instance_valid(machine) and not ringed_out:
+		_clips = EnemyClips.last_second(self)
 	if ringed_out or not (is_instance_valid(_clips) and _clips.die(dir, land, wreck)):
 		EnemyMotion.scatter(self, kind, dir, land, 0.0, wreck)
 	if not ringed_out and is_ordinary_kind(kind):
@@ -1283,6 +1393,10 @@ const LIFE_TAGS: Array[StringName] = [
 
 func reset_for_pool() -> void:
 	_leave_work()
+	for part in _shed_parts:
+		if is_instance_valid(part):
+			part.visible = true
+	_shed_parts.clear()
 	_dead = true
 	# A new life starts with the same pose as a freshly built hull.
 	basis = Basis.IDENTITY
@@ -1333,6 +1447,7 @@ func reset_for_pool() -> void:
 	soa_dirty = true
 	_hitstop_frozen = false
 	_knock = Vector3.ZERO
+	_reel_left = 0.0
 	velocity = Vector3.ZERO
 	_rally_left = 0.0
 	_flash = 0.0
@@ -1431,6 +1546,8 @@ func shoved_off(from: Vector3) -> void:
 func drop_everything() -> void:
 	if _dead:
 		return
+	if at_work():
+		_work.alert()
 	break_attack()
 	_clear_elite_warning()
 	_AttackBudget.forget(self)
@@ -1567,7 +1684,7 @@ func _move(delta: float, desired: Vector3) -> void:
 
 
 func _move_body(delta: float, desired: Vector3) -> void:
-	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0:
+	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0 and _reel_left <= 0.0:
 		_move_distant(delta, desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO)
 		return
 	if _knocked_speed() >= RALLY_INTERRUPT_KNOCK:
@@ -1576,10 +1693,13 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	if horizontal.length() < 1.0:
 		if accepts_crowd_steering or lod_tier == LodTier.NEAR:
 			horizontal = _rally_velocity(delta, desired) + _lod_separation
+			if _reel_left > 0.0 and not _braced():
+				horizontal = Vector3.ZERO
 		else:
 			horizontal = Vector3.ZERO
 	elif _rally_left > 0.0:
 		_rally_left = maxf(0.0, _rally_left - delta)
+	_reel_left = maxf(0.0, _reel_left - delta)
 	if _knock.y > 0.0:
 		velocity.y = _knock.y
 		_knock.y = 0.0
@@ -2300,7 +2420,7 @@ func _dress_bake() -> void:
 func _refresh_priority() -> void:
 	# Vaults and site rogues use their fitted distance models. Only crew
 	# signals, active boss rigs and elite emblems need full-time animation.
-	_is_priority = _work != null or hangs or kind in ["warden", "miniboss", "crew_fitter"] \
+	_is_priority = hangs or _work != null or kind in ["warden", "miniboss", "crew_fitter"] \
 		or leads_pack or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
 
@@ -2606,7 +2726,7 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 	if _clips_tried:
 		f |= SOA_FLAG_CLIPS_READY
 	if not _dead and not _hitstop_frozen and not _is_priority and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
-			and _clips_tried and _knock == Vector3.ZERO and _knockdown_left <= 0.0 and _rally_left <= 0.0 and (_standard_far_move or is_swarm):
+			and _clips_tried and _knock == Vector3.ZERO and _reel_left <= 0.0 and _knockdown_left <= 0.0 and _rally_left <= 0.0 and (_standard_far_move or is_swarm):
 		f |= SOA_FLAG_CAN_FAST
 	if is_instance_valid(_proxy) and proxy_slot >= 0:
 		f |= SOA_FLAG_PROXIED
@@ -2911,6 +3031,7 @@ func hang(at: Vector3, lean: Basis, delta: float) -> void:
 	if _dead:
 		return
 	if not hangs:
+		_leave_work()
 		hangs = true
 		_refresh_priority()
 		set_lod_tier(LodTier.NEAR)

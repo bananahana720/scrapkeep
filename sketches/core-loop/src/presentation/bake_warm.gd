@@ -10,13 +10,13 @@ const BakeLook := preload("res://src/presentation/bake_look.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Scatter := preload("res://src/world/scatter.gd")
 const Terrain := preload("res://src/world/terrain.gd")
-const Director := preload("res://src/world/director.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const GlideSail := preload("res://src/movement/glide_sail.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
@@ -59,8 +59,11 @@ const Effects := preload("res://src/combat/effects.gd")
 const ElementField := preload("res://src/build/element_field.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
+const Rogue := preload("res://src/combat/rogue.gd")
+const ParkMachines := preload("res://src/world/park_machines.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
+const HitRing := preload("res://src/presentation/hit_ring.gd")
 const WOG_SIGNAL_SHADER := preload("res://assets/materials/wog_signal.gdshader")
 const CINDER_SHADER := preload("res://assets/materials/dig_stone/cinder.gdshader")
 const CATCH_FLOOR_SHADER := preload("res://assets/materials/highdraft/catch_floor.gdshader")
@@ -206,7 +209,7 @@ const WORLD_LANDMARKS := {
 	2: ["dig_bore_thumper"],
 	3: ["highdraft_wind_pylon"],
 }
-const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "machine_words", "hero_chunks"]
+const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "machine_words", "hero_chunks", "glide_sail"]
 const GLYPHS_A_FRAME := 4
 const EXTRA_FX_PER_FRAME := 2
 const EXTRA_MATS_PER_FRAME := 4
@@ -331,14 +334,14 @@ func _queue_stage(stage: int) -> void:
 			var live_pacing: bool = not AppShell.headless() and not SimClock.ticks
 			# The horde pool drops its distant models between fights.
 			var pool := HordePool.for_root(ctx.root) as HordePool if live_pacing else null
-			var kinds := _stage_kinds(row)
-			_to_stand = kinds.filter(func(kind) -> bool:
-				return kind not in _standing and (not _stood.has(kind) or (pool != null and not pool.has_dressing(kind))))
 			var boss := ""
 			if live_pacing and ctx != null and ctx.flow != null and ctx.stages.BOSS != "" and ctx.stages.is_world_last(stage):
 				var boss_row: Dictionary = ctx.flow.boss_row(world)
 				if boss_row.get("built", false):
 					boss = String(boss_row.kind)
+			var kinds := _stage_kinds(row, boss)
+			_to_stand = kinds.filter(func(kind) -> bool:
+				return kind not in _standing and (not _stood.has(kind) or (pool != null and not pool.has_dressing(kind))))
 			var draws: Array = BOSS_DRAWS.get(boss, [])
 			for item in WORLD_KITS.get(world, []) + (WORLD_RIGS.get(world, []) if EnemyMotion.active() else []):
 				if live_pacing and item is Script and kind_of(item) not in kinds:
@@ -348,7 +351,7 @@ func _queue_stage(stage: int) -> void:
 						continue
 					if item in MIND_RIGS and "mind_shaders" not in draws:
 						continue
-				var owed: bool = not _warm.has(item) or (item is Script and kind_of(item) in _to_stand)
+				var owed: bool = not _warm.has(item) or (item is Script and _owed_kind(item) != "")
 				if owed and not _queue.has(item):
 					_queue.append(item)
 			if not _firsts_done and _first_queue.is_empty():
@@ -359,11 +362,9 @@ func _queue_stage(stage: int) -> void:
 				if not _first_queue.has(world_shader) and not _warm.has(world_shader):
 					_first_queue.push_front(world_shader)
 			for kind_name in _to_stand:
-				var sp := "res://src/combat/%s.gd" % String(kind_name)
-				if ResourceLoader.exists(sp):
-					var kit = load(sp)
-					if kit is Script and not _queue.has(kit):
-						_queue.append(kit)
+				var kit := kit_of(String(kind_name))
+				if kit != null and not _queue.has(kit):
+					_queue.append(kit)
 			if live_pacing:
 				_queue_stage_extras(world, String(row.get("warden_family", "")), boss, String(row.get("map", "")))
 			if not is_warmed():
@@ -371,8 +372,16 @@ func _queue_stage(stage: int) -> void:
 			return
 
 
-func _stage_kinds(row: Dictionary) -> Array:
-	var kinds := Director.kinds_sent(row, ctx.stages)
+# The kind this script still has to stand for, or nothing.
+func _owed_kind(kit: Script) -> String:
+	for kind: String in _to_stand:
+		if kit_of(kind) == kit:
+			return kind
+	return ""
+
+
+func _stage_kinds(row: Dictionary, boss := "") -> Array:
+	var kinds := ParkMachines.kinds(row, ctx.stages, boss)
 	if not ctx.terrain is Terrain:
 		return kinds
 	var park = ctx.terrain.map_for(row.stage).get("park")
@@ -606,8 +615,8 @@ func _step_extra(step: Dictionary) -> Node3D:
 			Natural.EventGround.mesh_surface(surface, PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP]))
 			var water := MeshInstance3D.new()
 			water.mesh = surface.mesh
-			water.material_override = Palette.water(Palette.water_tone())
-			# Keep the StandardMaterial shader alive between this draw and
+			water.material_override = Natural.FloodWater.material(Vector2.ZERO, Vector2.ONE, 0.0, 1.0)
+			# Keep the water's shader alive between this draw and
 			# the first flood, just as for the other temporary combat views.
 			_add_warm_views(holder, [water])
 			var ink := ShaderMaterial.new()
@@ -840,7 +849,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 		"fx_horde":
 			_add_warm_views(holder, HordePool.warm_views())
 		"fx_line":
-			_add_warm_views(holder, LineView.warm_views() + KillMark.warm_views())
+			_add_warm_views(holder, LineView.warm_views() + KillMark.warm_views() + HitRing.warm_views())
 		"fx_armour":
 			_add_warm_views(holder, ArmourMarks.warm_views())
 		"fx_consumables":
@@ -1136,12 +1145,13 @@ func _process(_delta: float) -> void:
 				break
 			var item = _queue.pop_front()
 			warm(item)
-			if item is Script and kind_of(item) in _to_stand:
-				_standing.append(kind_of(item))
-				_to_stand.erase(kind_of(item))
-				holder = spawn_view(item, self, ctx.player, ctx.spawner.get("ground") if ctx.spawner != null else null)
+			var owed := _owed_kind(item) if item is Script else ""
+			if owed != "":
+				_standing.append(owed)
+				_to_stand.erase(owed)
+				holder = spawn_view(item, self, ctx.player, ctx.spawner.get("ground") if ctx.spawner != null else null, owed)
 				if live and ctx.spawner is Combat:
-					ctx.spawner.cache_enemy_dressing(kind_of(item), holder.get_child(0))
+					ctx.spawner.cache_enemy_dressing(owed, holder.get_child(0))
 		elif not _first_queue.is_empty():
 			if _first_queue[0] == "hero_chunks" and _loading.has(HeroAssets.CHUNKS_PATH):
 				break
@@ -1186,7 +1196,7 @@ func _advance_shown(live: bool, frame: int) -> void:
 	var debris: Array[Node3D] = []
 	for holder in _shown:
 		if holder.has_meta("spawn_warm"):
-			var kind := kind_of(holder.get_child(0).get_script())
+			var kind := String(holder.get_meta("kind", kind_of(holder.get_child(0).get_script())))
 			if not holder.has_meta("debris_warm") and not _stood.has(kind):
 				holder.set_meta("debris_warm", true)
 				glow_warm(holder)
@@ -1255,6 +1265,8 @@ static func first_view(first: String, parent: Node) -> Node3D:
 			views = [Combat.arc_mark_view()]
 		"scrap_pickup":
 			views = ScrapField.warm_views()
+		"glide_sail":
+			views = GlideSail.warm_views()
 		"mind_shaders":
 			_warm["mind_shaders"] = true
 			warm_mind_shaders()
@@ -1313,8 +1325,9 @@ static func _uncull(root: Node) -> void:
 		(geo as GeometryInstance3D).extra_cull_margin = 16384.0
 
 
-static func spawn_view(kit: Script, parent: Node, target, ground) -> Node3D:
+static func spawn_view(kit: Script, parent: Node, target, ground, kind := "") -> Node3D:
 	var holder := spawn_holder(parent)
+	holder.set_meta("kind", kind if kind != "" else kind_of(kit))
 	spawn_into(kit, holder, target, ground)
 	return holder
 
@@ -1332,7 +1345,7 @@ static func spawn_holder(parent: Node) -> Node3D:
 static func spawn_into(kit: Script, holder: Node3D, target, ground) -> void:
 	var enemy: Node3D = kit.new()
 	holder.add_child(enemy)
-	enemy.setup(target, ground, holder, func() -> bool: return false, 1.0, {"kind": kind_of(kit)})
+	enemy.setup(target, ground, holder, func() -> bool: return false, 1.0, {"kind": holder.get_meta("kind", kind_of(kit))})
 	enemy.position = Vector3.ZERO
 	enemy.remove_from_group("enemy")
 	var bodies: Array = enemy.find_children("*", "CollisionObject3D", true, false)
@@ -1347,7 +1360,7 @@ static func spawn_into(kit: Script, holder: Node3D, target, ground) -> void:
 static func death_warm(holder: Node3D) -> void:
 	var body := holder.get_child(0) as Node3D if holder.get_child_count() > 0 else null
 	if body != null and body.get("kind") is String:
-		EnemyMotion.scatter(body, body.kind, Vector3.FORWARD)
+		EnemyMotion.scatter_alone(body, body.kind, Vector3.FORWARD)
 	_uncull(holder)
 
 
@@ -1397,6 +1410,14 @@ static func glow_warm(holder: Node3D) -> int:
 		copies += 1
 	_uncull(holder)
 	return copies
+
+
+# The big site machines share one script.
+static func kit_of(kind: String) -> Script:
+	var path := "res://src/combat/%s.gd" % kind
+	if ResourceLoader.exists(path):
+		return load(path)
+	return Rogue if Rogue.ROWS.has(kind) else null
 
 
 static func kind_of(kit: Script) -> String:

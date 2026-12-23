@@ -26,7 +26,7 @@ const FACTIONS := {
 }
 
 const WARDEN_FAMILIES := [REACTOR, SWARM, MIND]
-const WARDEN_NAMES := {REACTOR: {"": "Reactor Warden", "meltdown": "Meltdown Warden"}, SWARM: {"": "Hive Warden", "brood": "Brood Warden"}, MIND: {"": "Mind Warden", "choir": "Crown Warden"}}
+const WARDEN_NAMES := {REACTOR: {"": "Gate Warden", "meltdown": "Pump Warden"}, SWARM: {"": "Hoist Warden", "brood": "Lamp Warden"}, MIND: {"": "Ballast Warden", "choir": "Crown Warden"}}
 # Which head stands for a family at the edge of the picture. A body may name another in its "head" meta.
 const WARDEN_HEADS := {REACTOR: "reactor", SWARM: "hive", MIND: "hand"}
 
@@ -72,7 +72,7 @@ const BASE_ROWS := {
 	"bola_thrower": {"faction": FLEET, "world": 0, "role": "punisher", "mechanic": "bola_wrap", "telegraph": T_PROJECTILE, "holds": true,
 		"breaks": ["jump", "boost", "smash", "hook"], "tag": "hold_bola", "tag_next": "tag_bola_whoop", "hold": "hold_bola", "tests": "air",
 		"line": "Throws a slow arcing bola at where you will be; it wraps you, stings, and drags you down out of the air."},
-	"plated_brute": {"faction": FLEET, "role": "punisher", "mechanic": "extra_plate", "telegraph": T_INSTANT, "world": 1, "holds": false,
+	"plated_brute": {"stays": true, "faction": FLEET, "role": "punisher", "mechanic": "extra_plate", "telegraph": T_INSTANT, "world": 1, "holds": false,
 		"breaks": ["smash"], "tag": "womp", "tag_next": "tag_plate_clang", "tests": "contact",
 		"job": "Was a stoplog setter that shut bays with steel.",
 		"line": "A mini-Warden: its plate takes one extra breaking hit before the body does, and it slams the ground."},
@@ -97,7 +97,7 @@ const BASE_ROWS := {
 		"breaks": ["jump"], "tag": "vault_rise", "tag_next": "tag_ramp_creak", "hold": "", "tests": "steer", "world": 1,
 		"job": "Was a flap tender that tipped the overflow.",
 		"line": "A sluice flap that tilts to fling a slow ball off course; hit it fast, or jump the tilt, and it launches you instead."},
-	"boom_tender": {"faction": FLEET, "role": "controller", "mechanic": "boom_pin", "telegraph": T_LANE, "holds": true,
+	"boom_tender": {"stays": true, "faction": FLEET, "role": "controller", "mechanic": "boom_pin", "telegraph": T_LANE, "holds": true,
 		"breaks": ["boost", "jump", "hook"], "tag": "", "hold": "", "tests": "speed", "script": "res://src/combat/boom_tender.gd", "world": 1,
 		"job": "Was a boom tender that strung floats to catch drift.",
 		"line": "Swings a debris boom of five floats across your lane and pins a slow ball to its hull; bowl through fast and the floats pop like pins."},

@@ -363,6 +363,10 @@ func knock_prop(collapse_mult := 1.0) -> Node3D:
 			canopy_mesh.position = Vector3.ZERO
 			slab.add_child(canopy_mesh)
 		machine.show_load(0.0)
+	else:
+		# It comes down right behind the ball that broke the prop, in front of the camera.
+		for view in slab.find_children("*", "MeshInstance3D", true, false):
+			EnemyModelKit.wear(view)
 	if _prop != null:
 		if _prop_from_glb:
 			_prop.rotation.x = PI * 0.4

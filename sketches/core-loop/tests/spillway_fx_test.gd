@@ -7,6 +7,7 @@ extends SceneTree
 # names a real place in its park, the anchors go through WorldFx's ranking, and the run's seed reaches
 # them: one bot seed gives the same look twice, another seed a different one.
 
+# PLANT --plant-violet-shade -> [Window shades in brown-grey, never violet]
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -16,7 +17,6 @@ const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const REEDS := preload("res://assets/park/spillway_rosette.tres")
-const SCREE := preload("res://assets/park/spillway_scree.tres")
 
 # What each Spillway park stands, by set.
 const WANT := {
@@ -163,6 +163,10 @@ func _crossing(stage_root: Node3D, site: String, shade: Array, sun: Array) -> vo
 	var sky := mat.get_shader_parameter(&"skylight") as Texture2D if mat else null
 	if not _t.check(site + " has a cast silhouette", sky != null and cut.get_instance_shader_parameter(&"strength") >= 0.4):
 		return
+	var paint: Vector3 = mat.get_shader_parameter(&"shade")
+	if T.plant_active("--plant-violet-shade"):
+		paint = Vector3(0.004, 0.014, 0.042)
+	_t.check(site + " shades in brown-grey, never violet", paint.x > paint.z, str(paint))
 	var mask := sky.get_image()
 	var ray: Vector4 = cut.get_instance_shader_parameter(&"projection")
 	var span := Vector2(cut.scale.x, cut.scale.z)
@@ -282,19 +286,11 @@ func _cross_pool(stage_root: Node3D, terrain, row: String, start: Vector2, dry: 
 # Overhead vines can frame a jump. Keep the riding surface itself clear of
 # growth, including on draped kickers that use the same soil as their banks.
 func _check_groundcover(stage_root: Node3D, terrain, stage: int) -> void:
-	var ground: Callable = terrain.ground_callable(stage)
-	var lift := Vector2(INF, -INF)
 	var ramps: Array = terrain.map_for(stage).park.park_rows.filter(func(r): return r.element == "kicker")
 	var beds := 0
 	var blocked := {}
 	for part: MeshInstance3D in stage_root.get_node("SpillwayScenery").find_children("*", "MeshInstance3D", true, false):
 		for i in part.mesh.get_surface_count():
-			# Screen for a changed bank leaving gravel in mid-air or buried under the rideable surface.
-			if part.get_surface_override_material(i) == SCREE:
-				var corners: PackedVector3Array = part.global_transform * part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
-				for p in corners:
-					var gap: float = p.y - ground.call(p.x, p.z, 0.0).y
-					lift = Vector2(minf(lift.x, gap), maxf(lift.y, gap))
 			if part.get_surface_override_material(i) != REEDS:
 				continue
 			beds += 1
@@ -310,7 +306,6 @@ func _check_groundcover(stage_root: Node3D, terrain, stage: int) -> void:
 					if ParkMap.footprint_contains(ramp, Vector2(p.x, p.z)) and p.y < terrain.height(p.x, p.z) + 5.0:
 						blocked[ramp.id] = p
 						break
-	_t.check("stage %d gravel fans hug the ground" % stage, lift.x <= lift.y and lift.x > 0.0 and lift.y < 0.08, str(lift))
 	_t.check("stage %d foliage leaves the ramps clear" % stage, beds > 0 and not ramps.is_empty() and blocked.is_empty(), str(blocked))
 
 

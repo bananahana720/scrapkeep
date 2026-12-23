@@ -10,6 +10,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const MachineBody := preload("res://src/presentation/machine_body.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
 const T := preload("res://tests/support/t.gd")
 
 const NEAR_TRIANGLES := 10000
@@ -104,6 +105,8 @@ func _until_windup(enemy, ticks: int) -> bool:
 func _run() -> void:
 	# Without this nothing plays headless, and every machine would stand at rest.
 	EnemyClips.headless = true
+	_lamp_and_paint_apart()
+	_a_part_is_one_draw()
 	await _boot()
 	for kind: String in MachineBody.BUILT:
 		await _stands(kind)
@@ -112,6 +115,7 @@ func _run() -> void:
 	for kind in ["chaser", "lobber"]:
 		await _faces_alike(kind)
 		await _stands_on_a_slope(kind)
+		await _held_where_struck(kind)
 	await _held_in_the_air()
 	await _all_move()
 	await _throw()
@@ -122,6 +126,35 @@ func _run() -> void:
 	for kind: String in MachineBody.BUILT:
 		await _same_fight(kind)
 	quit(_t.verdict())
+
+
+# Paint and lamp are two materials of one mesh, and the engine hands both the same row of values. If two of
+# them share a place, a hit writes into the lamp and it burns red with nobody about to strike.
+func _lamp_and_paint_apart() -> void:
+	var places := {}
+	var shared := []
+	var numbered := RegEx.create_from_string("instance uniform \\w+ (\\w+)([^;]*);")
+	for shader: Shader in [WornPaint.SHADER, WornPaint.LAMP]:
+		for found in numbered.search_all(shader.code):
+			var place := found.get_string(2).get_slice("instance_index(", 1).to_int() if found.get_string(2).contains("instance_index(") else -1
+			if place < 0 or places.has(place):
+				shared.append(found.get_string(1))
+			places[place] = true
+	_t.check("the lamp and the paint of a machine keep their values apart", places.size() >= 4 and shared.is_empty(), str(shared))
+
+
+# The parts of a kind lie in one file that is never drawn whole, so its budget (class machine_parts) says
+# nothing about what one of them costs in flight.
+func _a_part_is_one_draw() -> void:
+	var files := Array(ResourceLoader.list_directory(MachineBody.DIR)).filter(func(file: String) -> bool: return file.ends_with("_parts.glb"))
+	var dear := []
+	for file: String in files:
+		var box := (load(MachineBody.DIR + file) as PackedScene).instantiate()
+		for part: MeshInstance3D in box.find_children("*", "MeshInstance3D", true, false):
+			if part.mesh.get_surface_count() > (2 if part.name == "look" else 1):
+				dear.append("%s in %s" % [part.name, file])
+		box.free()
+	_t.check("a loose part is one draw, the head with its lamp two", files.size() >= MachineBody.BUILT.size() and dear.is_empty(), "%d files, too dear: %s" % [files.size(), dear])
 
 
 func _stands(kind: String) -> void:
@@ -189,6 +222,33 @@ func _answers(kind: String) -> void:
 	_t.check("%s has every pose it is asked for" % kind, missing.is_empty(), str(missing))
 	_t.check("%s says so when it has no such pose" % kind, not machine.answer("no such pose"))
 	machine.answer("")
+	enemy.free()
+
+
+# A blow holds the drawn machine for a moment while its body flies on, then the two are one again.
+func _held_where_struck(kind: String) -> void:
+	# Too far off to wind up: a wind-up is never held.
+	var enemy := await _spawn(kind, 60.0)
+	var pivot: Node3D = enemy.reaction_pivot
+	var seat: Transform3D = pivot.global_transform.affine_inverse() * enemy.machine.get_parent().global_transform
+	enemy.set_physics_process(false)
+	enemy.machine.set_physics_process(false)
+	# At rest it bobs, so it is drawn a little off its body's middle. A blow must not pull it there.
+	pivot.position = Vector3.UP * 0.03
+	var from := enemy.global_position
+	var drawn := pivot.global_position
+	enemy.machine.hold_contact(0.08)
+	enemy.global_position = from + Vector3.RIGHT
+	enemy.machine._physics_process(0.07)
+	enemy.machine._physics_process(0.07)
+	var held := pivot.global_position.distance_to(drawn)
+	_t.check("%s is drawn where it was struck while its body flies on" % kind,
+		held < 0.001 and is_equal_approx(enemy.global_position.x, from.x + 1.0), "%.3f m off" % held)
+	enemy.machine._physics_process(0.01)
+	var seat_now: Transform3D = pivot.global_transform.affine_inverse() * enemy.machine.get_parent().global_transform
+	_t.check("%s has caught up with its body and sits in it as before" % kind,
+		pivot.position.length() < 0.001 and seat_now.origin.distance_to(seat.origin) < 0.001,
+		"%.3f m behind, seat moved %.3f m" % [pivot.position.length(), seat_now.origin.distance_to(seat.origin)])
 	enemy.free()
 
 
