@@ -72,10 +72,18 @@ var _victory_hold := 0.0
 var _engaged := false
 var _sighted := false
 const SIGHT_SHARE := 3.5
+# A way round is for a Warden behind rock. Whoever has a near one before their eyes for this long rolls straight at it.
+const SEEN_S := 0.5
+# From farther off the Warden can be in sight across a drop or over a bank that no ball rolls straight through.
+const SEEN_NEAR_M := 150.0
+# What stands this close to the Warden is part of its place and hides nothing.
+const SEEN_SLACK_M := 6.0
+const WORLD_LAYER := 1
 var _warden_at := Vector3.ZERO
 var _held := false
 var _stops := GoalStops.new()
 var _stop_at := Vector3.INF
+var _seen_s := 0.0
 const SEALED_CAP := 0.99
 const WARDEN_MATCH := 6.0
 var _warned := {}
@@ -1361,6 +1369,7 @@ func _place_beacon() -> void:
 	if warden == null:
 		sealed = false
 	_stops = GoalStops.new(stops)
+	_seen_s = 0.0
 	_show_stop()
 
 
@@ -1456,8 +1465,12 @@ func physics_step(delta: float) -> void:
 			_finish_stage(crest)
 			return
 	var ball: Vector3 = ctx.player.ball_position()
-	if state == STAGE and _stops.pass_by(Vector2(ball.x, ball.z)):
-		_show_stop()
+	if state == STAGE and _stop_at.is_finite():
+		_seen_s = _seen_s + delta if _warden_before_the_eyes() else 0.0
+		if _seen_s >= SEEN_S:
+			_stops.finish()
+		if _stops.pass_by(Vector2(ball.x, ball.z)) or _seen_s >= SEEN_S:
+			_show_stop()
 	match state:
 		STAGE, BEACON:
 			if sealed and not is_instance_valid(warden):
@@ -1847,8 +1860,24 @@ func _read_sighting(ball: Vector3) -> void:
 		ctx.events.warden_sighted.emit(ctx.run.stage)
 
 
+# May the Warden be announced? A kind that must be seen for it says so itself.
 func _warden_in_view() -> bool:
 	return not is_instance_valid(warden) or not warden.has_method("in_plain_view") or warden.in_plain_view()
+
+
+# Is a way round needed no more? The Warden is announced, near, in the picture, and nothing is in between.
+func _warden_before_the_eyes() -> bool:
+	var cam: Camera3D = ctx.camera.get("cam") if ctx.camera != null else null
+	if not _sighted or not is_instance_valid(warden) or cam == null or not cam.is_inside_tree():
+		return false
+	var ball: Vector3 = ctx.player.ball_position()
+	if Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length() > SEEN_NEAR_M:
+		return false
+	var at: Vector3 = warden.family_point_at() if warden.has_method("family_point_at") else warden.global_position
+	if not cam.is_position_in_frustum(at):
+		return false
+	var hit := cam.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, at, WORLD_LAYER))
+	return hit.is_empty() or hit["position"].distance_to(at) <= SEEN_SLACK_M
 
 
 func _sight_reach(ball: Vector3) -> float:
