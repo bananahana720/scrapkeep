@@ -5,8 +5,6 @@
 #include "res://assets/shaders/world_surface.gdshaderinc"
 
 global uniform sampler2D world_tops : filter_linear_mipmap_anisotropic, repeat_enable;
-// What people laid on the rock: dry-stone paving in red, canvas in blue.
-global uniform sampler2D world_cover : filter_linear, repeat_disable;
 
 const float HIGH_TOPS_M = 128.0;
 const float HIGH_TOPS_SLOPE = 0.6;
@@ -101,6 +99,7 @@ Surface high_ground(vec3 p, vec3 n) {
 		WorldScan road = high_flat(HIGH_ROAD, p.xz, dx, dy, 3.0, mid);
 		road.ah.rgb = mix(road.ah.rgb, vec3(dot(road.ah.rgb, vec3(0.33, 0.45, 0.22))), 0.35) * vec3(1.42, 1.44, 1.52);
 		float rut = 1.0 - smoothstep(0.10, 0.50, abs(field.r - 1.15 + 0.35 * (mid - 0.5)));
+		rut *= 1.0 - cover.g;
 		road.ah.rgb *= 1.0 - 0.16 * rut + 0.10 * (fine - 0.5);
 		road.slope *= 1.0 - 0.5 * rut;
 		float sheet = lane * (1.0 - 0.75 * smoothstep(0.62, 0.92, tops.b) * smoothstep(0.55, 0.42, soil));

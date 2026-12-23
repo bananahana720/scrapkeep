@@ -105,7 +105,7 @@ Surface quarry_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 	if (road > 0.0) {
 		WorldScan tyre = world_scatter(world_floor_layers.y, p.xz, dx, dy, 2.0);
 		float rut = abs(field.r - 3.1 + 0.23 * (fan - 0.5));
-		float tread = 1.0 - smoothstep(0.41, 0.79 + pixel, rut);
+		float tread = (1.0 - smoothstep(0.41, 0.79 + pixel, rut)) * world_ruts_at(p);
 		float rail = 1.0 - smoothstep(0.064, 0.171 + 0.46 * pixel, abs(field.r - 0.82));
 		rail *= (1.0 - smoothstep(0.10, 0.29, pixel)) * waste;
 		tyre.ah.rgb *= mix(vec3(0.448, 0.445, 0.437), tone, 0.19) / vec3(0.243, 0.184, 0.125);

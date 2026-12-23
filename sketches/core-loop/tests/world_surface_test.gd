@@ -79,4 +79,10 @@ func _initialize() -> void:
 	t.eq("the Crown has rock posts", posts, 3)
 	housing.free()
 	WorldSurface.reset()
+	var cover := WorldSurface.cover_map([], {}, [[[0, -40], [0, 0], [30, 40]]]).get_image()
+	var ruts_gone := func(x: int, z: int) -> float: return cover.get_pixel((x >> 1) + 400, (z >> 1) + 400).g
+	t.near("beside a ball's track the road has no ruts", ruts_gone.call(6, -20), 1.0, 0.01)
+	t.near("round its bend neither", ruts_gone.call(16, 16), 1.0, 0.01)
+	t.check("they come back bit by bit", ruts_gone.call(12, -20) > 0.2 and ruts_gone.call(12, -20) < 0.8)
+	t.eq("and further off they are all there", ruts_gone.call(-18, -20), 0.0)
 	quit(t.verdict())
