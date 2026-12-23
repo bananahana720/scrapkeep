@@ -126,6 +126,9 @@ class Look extends "res://tools/support/camera_walk.gd":
 		super(eye, at, depth)
 		_painted = depth > -0.05 and not deaf
 
+	func ball_share(half: float) -> float:
+		return _share(rig.cam.global_position, half)
+
 	func cut_share() -> float:
 		var over: float = rig.cam.global_position.y - float(floor_at.call(rig.cam.global_position.x, rig.cam.global_position.z))
 		return smoothstep(-0.3, -0.05, -over) if _opened else 0.0
@@ -322,7 +325,7 @@ func _within(label: String, ball: Vector3, up: Vector3, height: Callable) -> voi
 		var cam := walk.rig.cam
 		var half := tan(deg_to_rad(cam.fov) * 0.5)
 		var at := walk.rest_on(ball)
-		least = minf(least, walk._share(cam.global_position, half))
+		least = minf(least, walk.ball_share(half))
 		for spot: Vector3 in [side * 3.0, side * -3.0]:
 			var machine := at + spot
 			machine.y = float(height.call(machine.x, machine.z)) + 1.0

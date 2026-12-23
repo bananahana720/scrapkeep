@@ -116,10 +116,10 @@ func _run() -> void:
 
 func _look(indoors: Indoors, eye: Vector3, ball: Vector3) -> void:
 	if not T.plant_active("--plant-always-drawn"):
-		indoors.update(space, eye, ball, 1.0 / 60.0)
+		indoors.update(space, eye, ball, 1.0 / RATES[0])
 		if indoors.building() == null:
 			for tick in 12:
-				indoors.update(space, eye, ball, 1.0 / 60.0)
+				indoors.update(space, eye, ball, 1.0 / RATES[0])
 
 
 func _solid(parent: Node3D, size: Vector3, at: Vector3) -> StaticBody3D:
