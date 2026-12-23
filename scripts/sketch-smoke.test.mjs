@@ -104,7 +104,12 @@ test("parseArgs selects the bot tier with its own receipt label", () => {
 
 function copySmokeScripts(dir) {
   mkdirSync(path.join(dir, "scripts"), { recursive: true });
-  for (const module of ["sketch-smoke.mjs", "import-stamp.mjs", "godot-home.mjs"]) {
+  for (const module of [
+    "sketch-smoke.mjs",
+    "import-stamp.mjs",
+    "import-store.mjs",
+    "godot-home.mjs",
+  ]) {
     writeFileSync(
       path.join(dir, "scripts", module),
       readFileSync(new URL(`./${module}`, import.meta.url)),
