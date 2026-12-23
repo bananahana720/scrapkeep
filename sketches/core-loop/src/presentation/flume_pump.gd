@@ -22,6 +22,9 @@ const NEAR_LENS_LEFT := 4.0
 # The wheel holds the line, so it stays in the picture until the lens is as good as in it.
 const NEAR_WHEEL := 1.0
 const NEAR_WHEEL_LEFT := 1.5
+# This near, a part beside the way to the ball goes too.
+const TOUCHES := 1.0
+const TOUCHES_LEFT := 1.5
 const HORN_ROOM := AABB(Vector3(-2.3, -3.6, -3.6), Vector3(7.0, 8.7, 7.2))
 # While a horn is as good as gone, thin lines still say where it hangs: rings along the bell, X how far in and Y how wide,
 # and four ribs from one to the next.
@@ -61,6 +64,7 @@ const KICK := deg_to_rad(56.0)
 const KICK_TIME := 0.62
 const WHISTLES := 2
 const DROOP := SEATED + ARM_ABOVE_LIP - HANG * HANDLE_SIZE - Driver.REST_HEIGHT / SIZE
+const NearLens := preload("res://src/combat/near_lens.gd")
 const GateView := preload("res://src/presentation/flume_gate_view.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const PUMP := "res://assets/models/world_one/flume_pump_"
@@ -213,9 +217,6 @@ func _tower() -> void:
 		for part in _veils:
 			if _horns[i].is_ancestor_of(part):
 				_horn_of[part] = i
-		# A horn is what the player aims at. It thins out and leaves its outline by itself when the lens is near.
-		for part: MeshInstance3D in _horns[i].find_children("*", "MeshInstance3D", true, false):
-			part.set_meta("own_lens_rule", true)
 	var arm := _mount(_arm, ARM)
 	_extension = arm.find_child("ArmExt", true, false)
 	_hanger = arm.find_child("Hanger", true, false)
@@ -284,6 +285,7 @@ func _outline(horn: Node3D) -> MeshInstance3D:
 	lines.mesh = tool.commit()
 	lines.material_override = _iron
 	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lines.set_meta(NearLens.OWN_RULE, true)
 	lines.hide()
 	horn.add_child(lines)
 	return lines
@@ -425,9 +427,14 @@ func _look_through(camera: Camera3D, dt: float) -> void:
 	for horn in _horns:
 		round_lens.append(HORN_ROOM.has_point(horn.to_local(lens)))
 		wholes.append(THIN if round_lens[-1] else 0.0)
+	var before: Array[Vector3] = [-camera.global_basis.z]
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
+		before.append((camera.global_basis * Vector3(corner.x, corner.y, -1.0)).normalized())
 	for part in _veils:
 		var index: int = _horn_of.get(part, -1)
 		wanted[part] = _wanted_glass(part, lens, points if index < 0 else with_shadow)
+		if index < 0 and wanted[part] < THIN and _touches(part, lens, before):
+			wanted[part] = THIN
 		if index >= 0 and wanted[part] > 0.0:
 			wholes[index] = THIN
 	for part in _veils:
@@ -450,7 +457,9 @@ func glass(part: MeshInstance3D) -> float:
 	return _glass.get(part, 0.0)
 
 
+# What turns to glass here is left alone by the rule for whole machines near the lens.
 func _veil(piece: MeshInstance3D) -> void:
+	piece.set_meta(NearLens.OWN_RULE, true)
 	var paints := []
 	for i in piece.mesh.get_surface_count():
 		var paint := piece.get_active_material(i).duplicate() as BaseMaterial3D
@@ -495,6 +504,20 @@ func _wanted_glass(part: MeshInstance3D, lens: Vector3, points: Array[Vector3]) 
 	if _handle.is_ancestor_of(part):
 		return THIN if nearest < (NEAR_WHEEL_LEFT if thin else NEAR_WHEEL) else GLASS
 	return THIN if nearest < (NEAR_LENS_LEFT if thin else NEAR_LENS) else GLASS
+
+
+# Whether a part is right before the lens, also beside the way to the ball: there it would fill the picture.
+func _touches(part: MeshInstance3D, lens: Vector3, before: Array[Vector3]) -> bool:
+	if not part.is_visible_in_tree():
+		return false
+	var into := part.global_transform.affine_inverse()
+	var from := into * lens
+	var reach := TOUCHES_LEFT if _glass[part] > GLASS else TOUCHES
+	for way in before:
+		var to := into * (lens + way * reach)
+		if part.get_aabb().intersects_segment(from, to) and not _shape(part).intersect_segment(from, to).is_empty():
+			return true
+	return false
 
 
 func _shape(part: MeshInstance3D) -> TriangleMesh:

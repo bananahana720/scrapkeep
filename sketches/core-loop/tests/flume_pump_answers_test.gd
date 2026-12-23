@@ -5,6 +5,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const View := preload("res://src/presentation/flume_pump.gd")
 const Pump := preload("res://src/combat/warden_flume.gd")
+const NearLens := preload("res://src/combat/near_lens.gd")
 const T := preload("res://tests/support/t.gd")
 # So long a part that swings between lens and ball may stay solid.
 const BLINK := 0.2
@@ -68,6 +69,7 @@ func _run() -> void:
 	await _marks()
 	await _alone()
 	await _glass()
+	await _one_rule_at_the_lens()
 	await _under_the_horns()
 	game.free()
 	await physics_frame
@@ -512,6 +514,49 @@ func _glass() -> void:
 			rising = not rising
 		was = now
 	t.eq("glass does not flicker", turns, 0)
+
+
+# Near the lens each part follows one rule: what turns to glass by itself is never hidden as well, and right before the
+# lens it does not stay solid, wherever the ball is.
+func _one_rule_at_the_lens() -> void:
+	await _shut()
+	if T.plant_active("--plant=marks"):
+		for part: MeshInstance3D in view.find_children("*", "MeshInstance3D", true, false):
+			part.remove_meta(NearLens.OWN_RULE)
+	var cam: Camera3D = game.camera.cam
+	for spot: Array in [["skirt", "Bell"], ["boom", "Boom"], ["wheel", "Handle"], ["horn", "Horn"]]:
+		var part := view.find_child(spot[1], true, false) as MeshInstance3D
+		var box: AABB = part.global_transform * part.get_aabb()
+		# The ball beyond the part, then the ball behind the lens.
+		for beyond: bool in [true, false]:
+			var out := (box.get_center() - driver.pressure.origin).slide(Vector3.UP).normalized() if spot[1] != "Bell" else Vector3.RIGHT
+			var side := out.cross(Vector3.UP)
+			var face := _face(part, box.get_center() + side * 20.0, box.get_center())
+			t.check("%s: a side to look at" % spot[0], face.is_finite())
+			if not face.is_finite():
+				continue
+			var ball := face - side * 12.0 if beyond else face + side * 12.0
+			game.player.reset_to(ball)
+			await _frames(1)
+			cam.global_position = face + side * 0.6
+			cam.look_at(face)
+			for i in 2:
+				driver.clock += 1.0
+				view.pose(w, driver)
+			var rule := NearLens.new()
+			for i in 3:
+				rule.step([w], cam, game.player.shown_position(), 0.1)
+			var case := "%s right before the lens, ball %s" % [spot[0], "beyond it" if beyond else "behind the lens"]
+			t.check(case + ": not hidden as well", not rule.hides(part))
+			t.check(case + ": does not stay solid", view.glass(part) > 0.9, "%.2f" % view.glass(part))
+			rule.clear()
+
+
+# Where the way from one point to the other first meets the part. Infinite: nowhere.
+func _face(part: MeshInstance3D, from: Vector3, to: Vector3) -> Vector3:
+	var into := part.global_transform.affine_inverse()
+	var hit := part.mesh.generate_triangle_mesh().intersect_segment(into * from, into * to)
+	return part.global_transform * (hit.position as Vector3) if not hit.is_empty() else Vector3.INF
 
 
 # The horns hang in the way of a ball that goes round where they stand. They may cross it, but only for a blink does more
