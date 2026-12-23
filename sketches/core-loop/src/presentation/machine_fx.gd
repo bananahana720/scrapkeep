@@ -14,6 +14,7 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const DullHit := preload("res://src/presentation/dull_hit.gd")
 
 
 const FAMILY := {Roster.FLEET: "fleet", Roster.REACTOR: "ancient", Roster.SWARM: "ancient", Roster.MIND: "ancient"}
@@ -347,10 +348,8 @@ func word(text: String, at: Vector3, tint: Color, force := false, life := WORD_L
 		return false
 	if not force and _clock - _last_word < WORD_GAP:
 		return false
-	var font: Font = ThemeDB.fallback_font
 	var probe: Label3D = _words[0]["node"]
-	if probe.font != null:
-		font = probe.font
+	var font: Font = probe.font if probe.font != null else ThemeDB.get_project_theme().default_font
 	var width_px := font.get_string_size(text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, probe.font_size).x + probe.outline_size
 	if not is_instance_valid(_room):
 		_room = get_tree().get_first_node_in_group(PlayerFx.ROOM_GROUP)
@@ -602,7 +601,7 @@ func _on_phase(facts: Dictionary, enemy: Node3D, family: String) -> void:
 
 
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
-	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or kind == "synergy":
+	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or kind == "synergy" or DullHit.futile(ctx, enemy):
 		return
 	var horde_on: bool = root != null and is_instance_valid(root) and bool(root.get_meta("horde_active", false))
 	if horde_on and (kind == "arc" or kind == "pin" or kind == "fusion" or kind == "item_proc"):

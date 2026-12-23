@@ -6,6 +6,7 @@ const Enemy := preload("res://src/combat/enemy.gd")
 const Palette := preload("res://src/core/palette.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const GroundLight := preload("res://src/combat/ground_light.gd")
 const T := preload("res://tests/support/t.gd")
 
 # FX-05 (effects critique E5): a hostile mark lands. When a hostile ground mark goes live it
@@ -13,8 +14,9 @@ const T := preload("res://tests/support/t.gd")
 # and the attacker's body goes HAZARD for STRIKE_FRAMES physics frames on its strike.
 # - INSTANT ring, LANE and PROJECTILE landings each leave one Flash with crack ink; the cracks
 #   start on the committed edge (the radius contains() flips at, or a lane's rails and cap).
+# - A blow that lands is also struck with light over its whole footprint (ground_light.gd).
 # - A wave, a harmless field, the player's own mark and an air-only net leave no crack (the
-#   net keeps its solid fill flash, as before).
+#   net keeps its solid fill flash).
 # - The same descriptor draws the same cracks; an open gap in a ring gets none.
 # - Dust leaves the edge and is thrown DUST_KICK out; Reduced motion keeps it at the edge.
 # - The Flash frees itself once its longest part is done.
@@ -60,6 +62,15 @@ func _land(node: Node3D) -> Node:
 	return _world.get_child(_world.get_child_count() - 1) if _world.get_child_count() == before + 1 else null
 
 
+# The light over the whole footprint on the landing, hung under the cracks.
+func _struck(flash: Node) -> bool:
+	for child in flash.get_children() if flash != null else []:
+		if child.get_script() == GroundLight:
+			var fill: Vector4 = child.get_instance_shader_parameter("fill")
+			return fill.x >= 1.0 and fill.w > 0.0
+	return false
+
+
 func _crack_verts(flash: Node) -> int:
 	return flash.vertex_count("crack") if flash != null else 0
 
@@ -67,8 +78,8 @@ func _crack_verts(flash: Node) -> int:
 func _check_kinds() -> void:
 	var ring: Node3D = Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3(0.0, 0.0, 0.0), 6.0)
 	var ring_flash := _land(ring)
-	t.check("instant landing", ring_flash != null and _crack_verts(ring_flash) > 0 and ring_flash.vertex_count("fill") > 0,
-		"one Flash with %d crack and %d fill vertices" % [_crack_verts(ring_flash), ring_flash.vertex_count("fill") if ring_flash else 0])
+	t.check("instant landing", ring_flash != null and _crack_verts(ring_flash) > 0 and _struck(ring_flash),
+		"one Flash with %d crack vertices, its whole footprint struck by light: %s" % [_crack_verts(ring_flash), _struck(ring_flash)])
 	var lane: Node3D = Telegraph.lane(_world, _ground, Threat.Type.LANE, Vector3(40.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0), 12.0, 3.0)
 	var lane_flash := _land(lane)
 	t.check("lane landing", lane_flash != null and _crack_verts(lane_flash) > 0 and lane_flash.vertex_count("fill") == 0,

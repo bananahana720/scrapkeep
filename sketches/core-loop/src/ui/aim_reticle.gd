@@ -144,8 +144,10 @@ func setup(player_ref, camera_ref: Camera3D) -> void:
 		player.events.ultimate_started.connect(func(_id: String, _path: String, _from: Vector3, _to: Vector3, _seconds: float):
 			pulse(1.15, EventKinds.role_color("live")))
 		if player.events.has_signal("enemy_struck"):
-			player.events.enemy_struck.connect(func(_enemy: Node3D, _kind: String, force: float):
-				trigger_hit_tick(false, clampf(0.85 + force * 0.015, 0.85, 1.3)))
+			player.events.enemy_struck.connect(func(enemy: Node3D, _kind: String, force: float):
+				# No tick for a hit that changes nothing: the deflect pip below is its mark.
+				if not (enemy.has_method("hit_is_futile") and enemy.hit_is_futile({})):
+					trigger_hit_tick(false, clampf(0.85 + force * 0.015, 0.85, 1.3)))
 		if player.events.has_signal("enemy_killed"):
 			player.events.enemy_killed.connect(func(_kind: String, _at: Vector3, _scrap: int):
 				trigger_hit_tick(true, 1.25))

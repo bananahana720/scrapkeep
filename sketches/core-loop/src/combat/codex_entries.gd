@@ -38,8 +38,8 @@ const ENTRIES := [
 	{
 		"id": "tether_snap", "name": "Slingshot Snap",
 		"hint": "A line is only as strong as what it holds.",
-		"clue": "a harpoon rig's tether + more speed than it can take",
-		"text": "Outrun or boost against a harpoon rig's tether and it snaps, slinging you forward.",
+		"clue": "a harpoon rig's line + a ball at cruising speed",
+		"text": "Take a harpoon rig's line at speed and the whole rig comes off its feet. Drag it through its own crew until the line breaks.",
 	},
 	{
 		"id": "shield_vault", "name": "Off the Dish",
@@ -56,8 +56,8 @@ const ENTRIES := [
 	{
 		"id": "plate_drop", "name": "Maintenance Crew",
 		"hint": "Someone is patching the machine behind your back.",
-		"clue": "a fitter at a hatch + a reel impact",
-		"text": "Those drones are the Waking's maintenance crew, still patching the Mind's excavator. Knock one off its plate and the seam stays open.",
+		"clue": "a cracked leaf + the broom coming past",
+		"text": "The Waking's crew patches every leaf you crack. On its third floor, crack one and let the machine's own broom throw the fitter out.",
 	},
 	{
 		"id": "what_it_learned", "name": "What It Learned",
@@ -87,7 +87,7 @@ const ENTRIES := [
 		"id": "jaw_slam", "name": "Shut Its Mouth",
 		"hint": "A jaw in the floor can't bite what lands on it.",
 		"clue": "a pit jaw's open ring + a slam from above",
-		"text": "A jaw in the floor that bites a ball rolling over it; carve round it on the wall, or slam it shut from above.",
+		"text": "A jaw that digs its way under you and spits a slow ball into the air. Slam it while it is open, or roll on and hook it out while it sticks.",
 	},
 	{
 		"id": "mat_slip", "name": "Slip the Mat",
@@ -97,27 +97,27 @@ const ENTRIES := [
 	},
 	{
 		"id": "flap_ride", "name": "Ride the Flap",
-		"hint": "A sluice flap tips over what is slow. What is fast, it launches.",
-		"clue": "a ramp flipper's tilting flap + top speed, or a jump on the tilt",
-		"text": "Reach a sluice flap fast, or jump as it tilts, and it throws you up and forward along your own line instead of off it.",
+		"hint": "A sluice flap throws what stands. What rolls, it lifts.",
+		"clue": "a ramp flipper's raised flap + a ball at cruising speed, or a jump on the tilt",
+		"text": "A raised sluice flap is a ramp for a rolling ball. Come in fast and jump as it snaps, and it launches you.",
 	},
 	{
 		"id": "hook_out", "name": "Hook Out",
-		"hint": "A tether holds you to one post. Any other post will do.",
-		"clue": "a harpoon rig's tether + a harpoon hook on a post or a wall",
-		"text": "Hook another post while a harpoon rig holds you and its line snaps, kicking you along your own.",
+		"hint": "What hangs on your line swings when you do.",
+		"clue": "a harpoon rig dragged behind you + your own hook on a post or a wall",
+		"text": "Hook a post while a harpoon rig drags behind you and it swings round with you.",
 	},
 	{
 		"id": "boom_pop", "name": "Bowl Through",
-		"hint": "A boom pins what is slow. What is fast goes through it.",
-		"clue": "a boom tender's sweep + top speed through its floats",
-		"text": "Cross a boom tender's sweep at top speed and every float you touch bursts and pays scrap; slower, and the boom pins you to its hull.",
+		"hint": "A boom that has come down lies there for the taking.",
+		"clue": "a boom tender's fallen boom + a roll through its floats",
+		"text": "Keep rolling and the boom misses and sticks in the ground. Every float you roll through then bursts and pays scrap.",
 	},
 	{
 		"id": "boom_strike", "name": "Strike",
 		"hint": "Five floats in a row, like pins.",
 		"clue": "a boom tender's fresh boom + all five floats in one pass",
-		"text": "Burst all five of a boom tender's floats in one sweep. The tug never refloats them.",
+		"text": "Roll up a stuck boom from its tip and burst all five floats on the way. The tug never refloats them.",
 	},
 	{
 		"id": "line_cut", "name": "Under the Cutter",
@@ -126,10 +126,10 @@ const ENTRIES := [
 		"text": "Throws a spinning cutter that severs your line over a gap. Hook a fresh line within half a second and the swing keeps a kick.",
 	},
 	{
-		"id": "deck_winch", "name": "Slip the Hook",
-		"hint": "A deck crew needs you on its cable before it can reel.",
-		"clue": "an anchor crew's cable lane + a jump before the cinch",
-		"text": "Hooks you down a cable lane and winches you onto its deck; jump to slip the hook before it cinches.",
+		"id": "deck_winch", "name": "Off the Deck",
+		"hint": "A winch is only as heavy as its deck is sticky.",
+		"clue": "an anchor crew's cable lane + a ball at cruising speed",
+		"text": "Take an anchor crew's cable at speed and winch and crew come along, over the rim too.",
 	},
 	{
 		"id": "thermal_dive", "name": "Leave the Mark",
@@ -198,10 +198,10 @@ const ENTRIES := [
 		"text": "The paddle never hurts. It bats you along its sweep. Boost inside the knock and the knock becomes your speed, or jump the low paddle.",
 	},
 	{
-		"id": "heavy_roll", "name": "Too Heavy to Hold",
-		"hint": "A pit sized for a pebble cannot hold a boulder.",
-		"clue": "a mag trapper's pit + heft past its rating, or a jump",
-		"text": "Grow past the disc's rating and roll straight through its pit; a jump or a smash shatters the disc.",
+		"id": "heavy_roll", "name": "Take the Pile",
+		"hint": "Somebody has stacked your targets for you.",
+		"clue": "a mag trapper's pile + a ball rolling into it",
+		"text": "The magnet drags scrap and small machines under its disc and then throws them outwards. Roll in first and they fly the way you roll.",
 	},
 	{
 		"id": "plate_peel", "name": "Second Coat",
@@ -210,10 +210,10 @@ const ENTRIES := [
 		"text": "Its outer plate takes the first breaking hit whole and pops off; hit it hard again and the body cracks.",
 	},
 	{
-		"id": "cable_snap", "name": "Snap the Cable",
-		"hint": "A winch can only reel what stays on its cable.",
-		"clue": "a winch drone's cable + a jump, boost or smash",
-		"text": "Hovers out of ramming reach and winches you toward its pack; jump, boost or smash to snap the cable.",
+		"id": "cable_snap", "name": "Fly the Kite",
+		"hint": "A hovering winch goes where its cable goes.",
+		"clue": "a winch drone's cable + a ball at cruising speed",
+		"text": "Take a winch drone's cable at speed and it flies behind you like a kite. Carve and it swings wide.",
 	},
 	{
 		"id": "warden_shatter", "name": "Crack the Clamp",
@@ -432,7 +432,7 @@ const DETECTORS := {
 
 # Tricks no fight reports yet, and tricks no fight allows any more. The logbook lists either only for a
 # player who already has it.
-const DETECTOR_PENDING := ["flood_ride", "bolt_home"]
+const DETECTOR_PENDING := []
 const RETIRED := ["slag_hop", "choir_switch"]
 
 const FLAVOUR := {

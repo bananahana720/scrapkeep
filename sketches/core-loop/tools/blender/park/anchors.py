@@ -1,9 +1,6 @@
 """Park recipe family "anchors": the harpoon anchor posts a `greybox:anchor_field` park row stands up in a lattice.
 
-  anchor_hoodoo_a/_b/_c    sandstone hoodoo: a talus skirt, a column of banded red and cream strata narrowing to a waist,
-                           and a darker caprock on top. a: upright, six bands, broad cap; b: leaning, eight thin bands,
-                           tilted cap; c: squat waist high up, five thick bands, a two-slab cap.
-                           (hoodoo_field, slickrock, butte, spire, mesa_rim)
+  anchor_hoodoo_a/_b/_c    not built here: hoodoo_from_spires.py brings the spires of the rubble kit into this frame.
   anchor_basalt_a/_b/_c    dark basalt lava pillars: hexagonal columns, each with a cooled crust lip at its top and drips
                            hanging down its faces, and a faint warm glow band (vertex colour only) just above the ground.
                            a: a cluster of five; b: one leaning pillar with two stubs; c: six columns stepping up.
@@ -13,7 +10,7 @@
                            a: four timbers, three straps; b: one solid timber, two straps, knee braces under a wide cap;
                            c: two timbers, four straps, a tall cap turned along z.
                            (adit, flume, penstock, dam_face, cliff_dwelling)
-  anchor_saguaro_a/_b/_c   saguaro cactus, ribbed, on a sand mound, with an iron collar and anchor ring under its crown.
+  anchor_saguaro_a/_b/_c   saguaro cactus, ribbed, with a woody foot and arms that turn up (the planted saguaro's skeleton).
                            a: two arms opposite; b: one arm and a slight lean; c: two arms, one low and one high.
                            (saguaro_stand)
   anchor_cairn_a/_b/_c     stacked flat-stone cairn with an iron pin and cable ring on the top stone.
@@ -23,14 +20,14 @@
 Soft toy (Andrew, 18 Oct): polish.enable below opts the kit into tools/blender/POLISH.md. Each convex piece is bevelled on its
 hard edges (a few cm to 0.2 m, never more than a quarter of the piece's thinnest side) and smooth shaded; edges past a
 per-piece crease angle stay hard (hex basalt corners, timber and strap corners keep a crisp bevelled edge). Round profiles
-carry 8 to 24 sides (hoodoo 12 to 14, cairn 12 to 16, saguaro 24 sides with 12 ribs, the small rings 12 segments of 4), and the AO and edge-wear bake
+carry 8 to 24 sides (cairn 12 to 16, saguaro 22 sides with 11 ribs, the small rings 12 segments of 4), and the AO and edge-wear bake
 multiplies the `enamel` vertex colour. The bake runs on the render mesh before the `-col` box is attached, so the box
 casts no occlusion and gets no UV. The render mesh carries a zeroed TEXCOORD_0 and the `Bake` UV map (TEXCOORD_1); the
 loader ignores UVs. Whether normals stay right under the loader's Y stretch is NOT verified here: it depends on how the
 MultiMesh path of Godot's scene shader builds the normal matrix (no engine shader source was available to read), so check
 the shading of a strongly stretched post on screen before trusting it.
 
-Open joints: the strata bands (hoodoo) and the cairn stones sit on the piece below with their bottom ring overhanging its
+Open joints: the cairn stones sit on the piece below with their bottom ring overhanging its
 bevelled top, so each band or stone after the first gets a flat, unbevelled bottom cap (`Surface.floor`, one n-gon facing
 down, its own piece so the bevel never rounds that hidden rim). No player sees through a joint from under a ledge, and
 check_recipe asserts every joint is either floored or inside its support.
@@ -55,7 +52,7 @@ Files per recipe id (assets/asset_budgets.json class detail: 4,000 triangles, 8,
 
 Colour: Southwest palette as vertex colour: sandstone c6a274, cream e6d9b8, iron-oxide red 9b513a, desert varnish 3a3027,
 sage 7d8b6a, juniper 3f5a3e, basalt charcoal 242a28. The timber post is industrial, so iron, copper b77843 and brass
-d9b44a appear there (and iron on the saguaro collar and the cairn ring). The basalt glow is a warm vertex colour, not an
+d9b44a appear there (and iron on the cairn ring). The basalt glow is a warm vertex colour, not an
 emission. No texture, no light.
 
   prlimit -v12884901888 blender --background --threads 2 --python-exit-code 1 --python \\
@@ -72,11 +69,14 @@ import sys
 
 import bmesh
 import bpy
+from mathutils import Vector
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE.parent / "plants"))
 import common
 import polish
+import saguaro_form
 
 polish.enable(bevel=0.06, bevel_angle=50.0, sharp_angle=50.0, ao_rays=24, ao_reach=0.18, ao_strength=0.5, edge=0.12,
               bake_slots=("enamel",))
@@ -91,12 +91,8 @@ DETAIL_VERTS = 8000
 IDENTITY_Y = TOP - 2.0
 
 RED = ("a65f43", "9b513a", "6a3626")
-REDS = [RED, ("b3694a", "a85b3e", "78432d"), ("86513c", "7a4733", "52301f")]
 CREAM = ("e6d9b8", "d2c5a5", "a39373")
-CREAMS = [CREAM, ("ead8b4", "dac9a6", "a99a78")]
 SANDTOP = ("d0b88c", "c6a274", "8a6c48")
-CAPROCK = ("6e5c48", "5a4a3a", "3a3027")
-CAPROCK2 = ("5e5040", "4a3e32", "2b241d")
 VARNISH = ("3a3027", "3a3027", "2b241d")
 BASALT = ("3b3f3c", "2c302e", "1f2321")
 BASALT2 = ("464340", "363432", "242220")
@@ -109,8 +105,11 @@ FOOTING = ("b2a68e", "9c907a", "6e6454")
 IRON = ("5a5853", "4a4844", "33312e")
 COPPER = ("c48a52", "b77843", "7a4e2a")
 BRASS = ("e0c060", "d9b44a", "9a7e30")
-SAGUARO = ("7d8b6a", "5f7552", "3f5a3e")
-SAGUARO_RIB = ("8a9876", "6b7f5c", "4c6a4b")
+SAGUARO = ("66744c", "56663f", "3c4a2e")
+SAGUARO_RIB = ("7c8a5e", "6c7a50", "4c5a3a")
+WOOD = ("80705c", "6e604e", "463c30")
+WOOD_DARK = ("685a4a", "58493b", "382f26")
+BONE = ("b4a48a", "a2927a", "6e624f")
 SAND = ("d8c39a", "c9ad80", "8a7050")
 STONES = [SANDTOP, CREAM, RED, ("c8b494", "b3a07e", "7a6a50"), ("b78a62", "a8794f", "6e4e34")]
 WARM_STONES = [RED, ("b78a62", "a8794f", "6e4e34")]
@@ -443,77 +442,6 @@ def inside_by(ring, poly, margin):
     return True
 
 
-def lerp_profile(profile, y):
-    """Piecewise-linear radius along y from a [(y, r)] list."""
-    if y <= profile[0][0]:
-        return profile[0][1]
-    for (ya, ra), (yb, rb) in zip(profile, profile[1:]):
-        if y <= yb:
-            return ra + (rb - ra) * (y - ya) / (yb - ya)
-    return profile[-1][1]
-
-
-HOODOO = {
-    "a": {"sides": 14, "bands": 6, "profile": [(.3, 3.05), (2.4, 2.55), (5.2, 1.4), (6.6, 1.7), (7.4, 2.05)], "lean": (0.0, 0.0), "cap_y": 7.4,
-          "cap": [(2.95, 3.25, 1.0), (2.75, 2.3, .6)], "tilt": (0.0, 0.0)},
-    "b": {"sides": 12, "bands": 8, "profile": [(.3, 2.7), (3.0, 2.1), (5.6, 1.2), (7.1, 1.5), (7.7, 1.8)], "lean": (.11, .04), "cap_y": 7.7,
-          "cap": [(2.35, 2.6, .8), (2.4, 1.9, .5)], "tilt": (.35, -.15)},
-    "c": {"sides": 14, "bands": 5, "profile": [(.3, 3.3), (2.6, 3.0), (4.6, 2.1), (6.4, 1.3), (7.0, 1.6)], "lean": (-.04, .05), "cap_y": 7.0,
-          "cap": [(2.6, 2.75, .9), (1.9, 2.05, .55), (1.25, .9, .55)], "tilt": (-.2, .3)},
-}
-
-
-def hoodoo(base, variant):
-    p = HOODOO[variant]
-    r = base.rng
-    lean = p["lean"]
-
-    def centre(y):
-        return (lean[0] * (y + SINK), lean[1] * (y + SINK))
-
-    sides = p["sides"]
-    base.look = {"bevel": .1, "sharp": 80.0}
-    base.frustum(-SINK, .4, 3.75, 3.2, 12, SANDTOP, centre(-SINK), centre(.4), phase=r.uniform(0, 1), radii=jitter(r, 12, .05), caps=(False, True))
-    base.look = ROCK_LOOK
-    for k in range(3):
-        a = r.uniform(0, 2 * math.pi)
-        base.rock((math.cos(a) * 3.1, .15, math.sin(a) * 3.1), (r.uniform(.7, 1.1), r.uniform(.5, .8), r.uniform(.7, 1.1)), SANDTOP)
-    y0, y1 = .3, p["cap_y"] + .05
-    n = p["bands"]
-    base.look = {"bevel": .08, "sharp": 80.0}
-    edges = [y0] + sorted(y0 + (y1 - y0) * (k + r.uniform(-.25, .25)) / n for k in range(1, n)) + [y1]
-    for k in range(n):
-        ya, yb = edges[k], edges[k + 1]
-        step = 1.0 + r.uniform(-.06, .07)
-        tone = REDS[k % 3] if k % 2 == 0 else CREAMS[(k // 2) % 2]
-        lo_ring, top_ring = base.frustum(ya, yb, lerp_profile(p["profile"], ya) * step, lerp_profile(p["profile"], yb) * step, sides, tone,
-                                         centre(ya), centre(yb), phase=r.uniform(0, 1), radii=jitter(r, sides, .07), caps=(k == 0, True))
-        if k:
-            base.floor(lo_ring, tone)
-            base.joints.append(("band %d" % k, lo_ring, below_top, .08))
-        below_top = top_ring
-    y = p["cap_y"]
-    total = sum(h for _, _, h in p["cap"])
-    scale = (TOP - y) / total
-    tilt = p["tilt"]
-    base.look = {"bevel": .15, "sharp": 80.0, "segments": 2}
-    cap_top = None
-    for k, (ra, rb, h) in enumerate(p["cap"]):
-        h *= scale
-        ca, cb = centre(y), centre(y + h)
-        off = (tilt[0] * k, tilt[1] * k)
-        tone = CAPROCK if k % 2 == 0 else CAPROCK2
-        lo_ring, top_ring = base.frustum(y, y + h, ra, rb, sides, tone, (ca[0] + off[0], ca[1] + off[1]),
-                                         (cb[0] + off[0] + tilt[0] * .5, cb[1] + off[1] + tilt[1] * .5), phase=r.uniform(0, 1),
-                                         radii=jitter(r, sides, .05), caps=(k == 0, True))
-        if k:
-            if not inside_by(lo_ring, cap_top, .15):
-                base.floor(lo_ring, tone)
-            base.joints.append(("cap slab %d" % k, lo_ring, cap_top, .15))
-        cap_top = top_ring
-        y += h
-
-
 BASALT_COLS = {
     "a": [(0.0, 0.0, 1.75, TOP, 0.0, 0.0, 3), (2.15, .6, 1.25, 7.6, .25, .05, 2), (-1.6, 1.55, 1.2, 6.8, -.2, .2, 2),
           (-.9, -2.05, 1.3, 8.2, -.1, -.25, 2), (1.35, -1.85, 1.0, 5.6, .2, -.15, 2)],
@@ -616,57 +544,72 @@ def timber(base, variant):
         base.ring((face + .78, ey, 0.0), .42, .09, BRASS, segments=12, sides=4)
 
 
-SAGUARO_V = {
-    "a": {"r": 1.45, "lean": (0.0, 0.0), "arms": [(0.15, 3.9, 2.75, 6.6, .72), (math.pi + .1, 4.7, 2.6, 7.1, .68)]},
-    "b": {"r": 1.55, "lean": (.45, -.3), "arms": [(2.3, 4.4, 2.7, 7.0, .78)]},
-    "c": {"r": 1.35, "lean": (-.2, .25), "arms": [(-.5, 3.0, 2.7, 5.4, .66), (2.2, 5.3, 2.5, 7.4, .62)]},
-}
-
-
 def saguaro(base, variant):
-    p = SAGUARO_V[variant]
-    r = base.rng
-    rad = p["r"]
-    lean = p["lean"]
-    ribs = 24
-    rib = [1.0 if k % 2 == 0 else .88 for k in range(ribs)]
+    """The planted saguaro's skeleton (../plants/saguaro_form.py), cut to a post's triangle cap."""
+    form = saguaro_form.FORMS[variant]
+    base.look = {"bevel": 0.0, "sharp": 60.0}
+    foot, skin_to = 1.2, form.get("skin_to", TOP)
 
-    def at(y):
-        f = max(0.0, y) / TOP
-        return (lean[0] * f * f, lean[1] * f * f)
+    def column(pts, radii, ribs, tone, edge):
+        """Rings square to the path, every second corner sunk into a furrow. The two
+        flanks of a rib take different greens, so it reads at a distance."""
+        sides = ribs * 2
+        rings, side = [], None
+        for i, p in enumerate(pts):
+            ahead = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+            if side is None:
+                side = ahead.cross(Vector((0, 0, 1)) if abs(ahead.z) < 0.9 else Vector((1, 0, 0))).normalized()
+            else:
+                side = (side - ahead * side.dot(ahead)).normalized()
+            other = ahead.cross(side)
+            ring = []
+            for k in range(sides):
+                a = math.tau * k / sides
+                out = side * math.cos(a) + other * math.sin(a)
+                q = p + out * (radii[i] * (1.0 if k % 2 == 0 else 1.0 - edge))
+                # A ring square to a leaning path dips at one side: the post ends stay level.
+                y = p.y if p.y <= -SINK + 1e-4 or p.y >= TOP - 1e-4 else min(TOP, max(-SINK, q.y))
+                ring.append((q.x, y, q.z))
+            rings.append(ring)
+        for i, (lo, hi) in enumerate(zip(rings, rings[1:])):
+            centre = tuple((pts[i] + pts[i + 1]) / 2)
+            for odd in (0, 1):
+                faces = [(k, (k + 1) % sides, sides + (k + 1) % sides, sides + k) for k in range(odd, sides, 2)]
+                base.add(lo + hi, faces, tone[odd], 0.05, centre=centre)
 
-    base.look = {"bevel": .1, "sharp": 75.0}
-    base.frustum(-SINK, .35, 2.9, 2.0, 12, SAND, phase=r.uniform(0, 1), radii=jitter(r, 12, .08), caps=(False, True))
-    base.look = {"bevel": 0.0, "sharp": 75.0}
-    collar0, collar1 = 7.25, 7.75
-    ys = [.2, 2.6, 5.0, collar0, 8.35, 8.8]
-    rs = [rad * 1.02, rad, rad * .98, rad * .95, rad * .86, rad * .55]
-    for k in range(len(ys) - 1):
-        tone = SAGUARO if k % 2 == 0 else SAGUARO_RIB
-        base.frustum(ys[k], ys[k + 1], rs[k], rs[k + 1], ribs, tone, at(ys[k]), at(ys[k + 1]), radii=rib, caps=(False, False), mottle=.06)
-    base.frustum(ys[-1], TOP, rs[-1], 0.0, ribs, SAGUARO_RIB, at(ys[-1]), at(TOP), radii=rib, caps=(False, False), mottle=.04)
-    for ang, ye, reach, tip, ar in p["arms"]:
-        c = at(ye)
-        d = (math.cos(ang), math.sin(ang))
-        start = (c[0] + d[0] * rad * .5, ye - .35, c[1] + d[1] * rad * .5)
-        elbow = (c[0] + d[0] * reach, ye + .35, c[1] + d[1] * reach)
-        arm = [1.0 if k % 2 == 0 else .88 for k in range(16)]
-        base.rod(start, elbow, ar, SAGUARO, sides=16, caps=(False, False))
-        base.frustum(ye - ar * .6, tip - .45, ar * 1.02, ar * .95, 16, SAGUARO_RIB, (elbow[0], elbow[2]), (elbow[0], elbow[2]),
-                     radii=arm, caps=(True, False), mottle=.06)
-        base.frustum(tip - .45, tip, ar * .95, 0.0, 16, SAGUARO, (elbow[0], elbow[2]), (elbow[0], elbow[2]),
-                     radii=arm, caps=(False, False), mottle=.04)
-    cc = at((collar0 + collar1) / 2)
-    base.look = {"bevel": .06}
-    base.frustum(collar0, collar1, rad * 1.06, rad * 1.05, 24, IRON, at(collar0), at(collar1), mottle=.05)
-    base.look = {"bevel": 0.0}
-    ang = p["arms"][0][0] + math.pi / 2
-    d = (math.cos(ang), math.sin(ang))
-    lug0 = rad * 1.0
-    lug1 = rad * 1.05 + .55
-    ym = (collar0 + collar1) / 2
-    base.rod((cc[0] + d[0] * lug0, ym, cc[1] + d[1] * lug0), (cc[0] + d[0] * lug1, ym, cc[1] + d[1] * lug1), .13, IRON, sides=4)
-    base.ring((cc[0] + d[0] * (lug1 + .3), ym, cc[1] + d[1] * (lug1 + .3)), .38, .08, IRON, segments=12, sides=4)
+    def between(lo, hi, every):
+        count = max(1, round((hi - lo) / every))
+        return [lo + (hi - lo) * i / count for i in range(count + 1)]
+
+    def stem(ys, k=1.0):
+        return ([saguaro_form.axis(form, y) for y in ys],
+                [form["girth"] * k * (0.84 if y < 0.5 else 1.0 - 0.14 * max(0.0, y / TOP - 0.6)) for y in ys])
+
+    column(*stem([-SINK, 0.0, 0.45], 1.12), 11, (WOOD, WOOD_DARK), 0.08)
+    column(*stem([0.45, foot]), 11, (WOOD, WOOD_DARK), 0.08)
+    live = (SAGUARO, SAGUARO_RIB)
+    if "skin_to" in form:
+        column(*stem(between(foot, skin_to, 1.8)), 11, live, 0.17)
+        for k in range(7):
+            a = math.tau * k / 7
+            out = Vector((math.cos(a), 0.0, math.sin(a)))
+            high = TOP if k == 2 else skin_to + 1.0 + (k * 5 % 7) * 0.22
+            low = saguaro_form.axis(form, skin_to - 0.5) + out * (form["girth"] * 0.82)
+            tip = saguaro_form.axis(form, high) + out * (form["girth"] * (0.72 + 0.03 * k))
+            base.frustum(low.y, tip.y, 0.06, 0.03, 4, BONE, (low.x, low.z), (tip.x, tip.z), caps=(False, True), mottle=.08)
+    else:
+        neck = TOP - form["girth"] * 0.9
+        pts, radii = stem(between(foot, neck, 1.7))
+        saguaro_form.domed(pts, radii, (0.6, 1.0))
+        pts[-1].y = TOP
+        radii[-1] = 0.02
+        column(pts, radii, 11, live, 0.17)
+
+    for specs, path, tone in ((form["arms"], saguaro_form.arm, live), (form.get("dead", []), saguaro_form.dead_arm, (WOOD_DARK, WOOD))):
+        for spec in specs:
+            pts, radii = path(form, spec, 0.85)
+            saguaro_form.domed(pts, radii, (0.6, 1.0))
+            column(pts, radii, 5, tone, 0.17)
 
 
 # World 3 pale granite cairn palette (encoded cleanly for anchor_cairn.gdshader:
@@ -918,7 +861,7 @@ def cairn(base, variant):
     _hanging_ribbon(base, anchor, (tdx, tdz), tail_len, w_top, w_end, thick, LINEN_CREAM, twist=twist)
 
 
-FAMILIES = {"hoodoo": (hoodoo, 1301), "basalt": (basalt, 1311), "timber": (timber, 1321), "saguaro": (saguaro, 1331), "cairn": (cairn, 1341)}
+FAMILIES = {"basalt": (basalt, 1311), "timber": (timber, 1321), "saguaro": (saguaro, 1331), "cairn": (cairn, 1341)}
 RECIPES = {"anchor_%s_%s" % (fam, v): (fn, seed + k, v) for fam, (fn, seed) in FAMILIES.items() for k, v in enumerate("abc")}
 
 

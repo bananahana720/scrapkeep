@@ -8,6 +8,7 @@ const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MindDial := preload("res://src/boss/mind_dial.gd")
+const MindPlateOff := preload("res://src/boss/mind_plate_off.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -47,6 +48,16 @@ const HIRED_NODE := "HiredStamp"
 # The two gold hands, turns a second: a clock that has lost its time.
 const RACE_RATE := 7.0
 const RACE_SLOW := 0.083
+# A blow that counts throws the whole machine back and it swings out: metres, radians, seconds, swings a second.
+const JERK_BACK := 1.1
+const JERK_LEAN := 0.13
+const JERK_SECONDS := 0.7
+const JERK_SWINGS := 2.6
+# Where a broken plate leaves the machine, beside its middle and over the ball, and how fast, in metres a second.
+const PLATE_FROM_UP := 5.0
+const PLATE_FROM_SIDE := 2.5
+const PLATE_ACROSS := 7.0
+const PLATE_NEARER := 1.0
 const REST_SINK := 0.7
 const REST_LEAN := 0.09
 const REST_DIAL_SINK := 0.6
@@ -91,6 +102,8 @@ var _pulse_ring: MeshInstance3D
 var _gears: Array[Node3D] = []
 var _wheel_angle := 0.0
 var _break_age := 1.0
+var _jerk_way := Vector3.ZERO
+var _jerk_age := INF
 var _crown_halo: Node3D
 var _crown_vanes: Array[Node3D] = []
 var _crown_conduit_mat: StandardMaterial3D
@@ -213,13 +226,15 @@ func _physics_process(delta: float) -> void:
 		return
 	_step_cards(delta)
 	var warden = module.warden
-	_attack_motion.sample(warden, module.attacks)
+	_attack_motion.sample(warden, module.attacks, true)
 	if is_instance_valid(warden):
 		BossModel.hide_warden_body(warden)
+		_step_jerk(delta)
 		_step_lens(warden, delta)
 		var open: bool = warden.staggered()
 		# The three sockets orbit the mast. The clock turns on its own fixed axle.
 		var axle: Vector3 = warden.global_position
+		axle += _jerk_way * JERK_BACK * jerked()
 		axle.y = _lens.global_position.y
 		if module.phase == PHASE_SPIN.size() and not MotionPrefs.reduced_motion:
 			_race += RACE_RATE * delta
@@ -249,8 +264,48 @@ func _physics_process(delta: float) -> void:
 			show_hired()
 
 
+# One of its plates flies off, seen from where the player stands: beside the ball and past it, `side` 1 to the right.
+func throw_plate(broken: int, ball: Vector3, looking: Vector3, side: float) -> Node3D:
+	var plate := base.find_child("Mantle%d" % (broken - 1), true, false) as MeshInstance3D
+	if plate == null:
+		return null
+	var across := looking.cross(Vector3.UP).normalized() * side
+	var off := MindPlateOff.new()
+	module.ctx.root.add_child(off)
+	var from: Vector3 = module.warden.global_position
+	from.y = ball.y + PLATE_FROM_UP
+	off.throw(plate, from + across * PLATE_FROM_SIDE, across * PLATE_ACROSS - looking * PLATE_NEARER)
+	return off
+
+
+# Thrown back the way the ball was going.
+func jerk(away: Vector3) -> void:
+	_jerk_way = Vector3(away.x, 0.0, away.z).normalized()
+	_jerk_age = 0.0
+
+
+# How far it is thrown back right now, 1 at the blow.
+func jerked() -> float:
+	if _jerk_age >= JERK_SECONDS:
+		return 0.0
+	var fades := pow(1.0 - _jerk_age / JERK_SECONDS, 2.0)
+	return fades if MotionPrefs.reduced_motion else fades * cos(_jerk_age * JERK_SWINGS * TAU)
+
+
+func _step_jerk(delta: float) -> void:
+	if _jerk_age >= JERK_SECONDS:
+		return
+	_jerk_age += delta
+	var way: Vector3 = module.warden.global_basis.inverse() * _jerk_way
+	var out := jerked()
+	kit.position = Vector3.DOWN * Warden.HALF_HEIGHT + way * JERK_BACK * out
+	kit.basis = Basis(Vector3.UP.cross(way).normalized(), JERK_LEAN * out) if way.length() > 0.1 else Basis.IDENTITY
+
+
 # The machine stops where it stands: its shell stays on the floor when the Warden is gone.
 func lay_down() -> void:
+	_jerk_age = INF
+	kit.transform = Transform3D(Basis.IDENTITY, Vector3.DOWN * Warden.HALF_HEIGHT)
 	kit.reparent(module.pad, true)
 	_stood = kit.position
 	_axle = _dial.global_position
@@ -533,7 +588,7 @@ func _step_phase_visuals(delta: float) -> void:
 	if _crown_halo != null and is_instance_valid(_crown_halo) and not calm:
 		var spin := 0.08 if _open else float(PHASE_SPIN[idx])
 		_crown_halo.rotation.y -= spin * _life * delta
-		_crown_halo.position.y = -0.35 if _open else 0.25 * float(idx) + 1.25 * focus - 0.65 * recoil
+		_crown_halo.position.y = -0.35 - 0.3 * recoil if _open else 0.25 * float(idx) + 1.25 * focus - 0.65 * recoil
 	var iris_rad := deg_to_rad(_iris_deg - 14.0 * focus + 25.0 * recoil + 3.0 * wave)
 	for blade in _iris_blades:
 		if is_instance_valid(blade):

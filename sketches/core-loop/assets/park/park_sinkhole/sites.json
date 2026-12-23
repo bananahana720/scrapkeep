@@ -1,8 +1,10 @@
 {"schema": "scrapkeep-sites/1", "map": "park_sinkhole",
  "miniboss_sites": [
-  {"id": "sinkhole_mb_early", "at": [-130, -540], "radius_m": 40, "near": "lava_channel_14", "third": "early", "miniboss": "rogue_skip"},
-  {"id": "sinkhole_mb_mid", "at": [-250, -430], "radius_m": 40, "near": "lava_channel_16", "third": "mid", "miniboss": "rogue_skip"},
+  {"id": "sinkhole_mb_mid", "at": [-158, -438], "radius_m": 28, "near": "lava_channel_17", "third": "mid", "miniboss": "rogue_skip"},
   {"id": "sinkhole_mb_late", "at": [40, -344], "radius_m": 38, "near": "tube_mouth", "third": "late", "miniboss": "rogue_skip"}],
+ "rogue_places": [
+  {"id": "sinkhole_rogue", "at": [-79, -404], "radius_m": 40, "wakes_m": 90,
+   "why": "level ground 3 m above the channel just after the chute, 25 m beside the line; the channel is 28 m wide, so its moves run along it"}],
  "risk_rows": [
-  {"id": "sinkhole_west_gallery", "route": "west_gallery", "hazards": ["cenote_drain"], "reward": "west_gallery_kicker",
+  {"id": "sinkhole_west_gallery", "route": "west_gallery", "hazards": ["gallery_lamps"], "reward": "west_gallery_kicker",
    "payload": {"kind": "double_core_cache", "cores": 2, "at": [-224, -208]}}]}

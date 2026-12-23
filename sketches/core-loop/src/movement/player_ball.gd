@@ -50,6 +50,8 @@ const AIM_CONE_HALF := 0.3
 const AIM_CONE_CLEAR := 1.3
 const DRY_FIRE_HOLD := 0.25
 const LET_GO_HOLD := 0.15
+# How long after a worn part tears off a press of Ctrl still belongs to the line that let go.
+const TORN_S := 0.35
 const BROKE_HOLD := 0.3
 const LANDS_HOLD := 0.1
 const REFUSE_REST := 0.5
@@ -73,6 +75,9 @@ var indicator: Node3D
 var intent := Intent.new()
 var source = Intent.Source.new()
 var drive_basis := Basis.IDENTITY
+# Where the player looks, for aim and facing. Null while the held keys are read in the view's own
+# frame, which they are unless something reads them another way, as the Lamp Warden's tubes do.
+var seen_basis: Variant = null
 var spawn_point := Vector3.ZERO
 var crush_check := Callable()
 var heft_of := Callable()
@@ -109,7 +114,7 @@ var _roll_mount: Node3D
 const GlideSail := preload("res://src/movement/glide_sail.gd")
 var _wings: GlideSail
 var _pylon: Node3D
-var _plate: MeshInstance3D
+var _plate_rim: MeshInstance3D
 var _roll := Basis.IDENTITY
 const SPIN_AIR_DAMP := 0.25
 const SPIN_HELD_DAMP := 2.5
@@ -126,6 +131,7 @@ var _was_hooked := false
 var _brake_was_held := false
 var _winch_was_held := false
 var _ctrl_claimed := false
+var _torn_left := 0.0
 var _line_state := ""
 var _line_target = null
 var _line_anchor := Vector3.ZERO
@@ -294,6 +300,10 @@ func planar_velocity() -> Vector3:
 	return Vector3(state.velocity.x, 0.0, state.velocity.z)
 
 
+func view_basis() -> Basis:
+	return drive_basis if seen_basis == null else seen_basis
+
+
 func drive_heading() -> Vector3:
 	return Rules.wish_direction(intent, drive_basis, state)
 
@@ -351,6 +361,7 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	_brake_was_held = false
 	_winch_was_held = false
 	_ctrl_claimed = false
+	_torn_left = 0.0
 	_line_state = ""
 	_line_target = null
 	_line_hold = 0.0
@@ -449,7 +460,7 @@ var _bank_logging_deferred := false
 
 func bank_geometry() -> Dictionary:
 	var at := ball_position()
-	var launch := Augments.bank_exit(state.velocity.length(), at - kit.anchor, drive_basis, kit)
+	var launch := Augments.bank_exit(state.velocity.length(), at - kit.anchor, view_basis(), kit)
 	return _aim_cone(at, launch.normalized(), AIM_CONE_LENGTH * (1.0 + launch.length() / Augments.LAUNCH_CEILING), {"speed": launch.length()})
 
 
@@ -469,7 +480,7 @@ func bank_shot() -> void:
 func _bank_release(anchor: Vector3) -> void:
 	var incoming := state.velocity.length()
 	var base := maxf(incoming, minf(Augments.LAUNCH_CEILING, maxf(incoming, 13.0) * 1.25 + 4.0))
-	var launch := Augments.bank_exit(incoming, ball_position() - anchor, drive_basis, kit)
+	var launch := Augments.bank_exit(incoming, ball_position() - anchor, view_basis(), kit)
 	Augments.mass_spend(kit, base)
 	bank_last = {"entry": incoming, "exit": launch.length(), "dir": launch.normalized(), "pending_log": _bank_logging_deferred}
 	kit.mounted = false
@@ -539,7 +550,7 @@ func refit() -> void:
 func _paint_effects() -> void:
 	var color := class_color()
 	_wings.set_cloth_color(color)
-	_plate.material_override = Palette.solid(color, 1.2)
+	_plate_rim.material_override = Palette.solid(color, 1.2)
 
 
 func class_color() -> Color:
@@ -764,10 +775,18 @@ func grapple_to(point: Vector3, normal := Vector3.ZERO, body: Node3D = null) -> 
 	if not kit.on(Augments.GRAPPLE):
 		return
 	_clear_speed_bank()
+	if Augments.is_worn(body):
+		_tear_off(body, point)
+		return
+	# A worn part that came loose since the aim was taken: nothing is left there to hold a line.
+	if body != null and not body is CollisionObject3D:
+		return
 	var join: bool = class_def != null and class_def.splices_hooks and chain.active() \
 		and (kit.hooked or kit.line_end == "let_go" or chain.grace_left > 0.0)
 	var previous: Vector3 = kit.anchor
 	Augments.attach(kit, ball_position(), point, normal, body)
+	if Augments.swings(kit, ball_position(), false):
+		state.swing_from_catch()
 	var hook: Vector3 = kit.anchor
 	kit.grip = Grip.of(body, heft(), tuning.pole_flail())
 	events.grapple_fired.emit(point)
@@ -785,6 +804,31 @@ func grapple_to(point: Vector3, normal := Vector3.ZERO, body: Node3D = null) -> 
 		line_tied.emit(body, hook)
 	elif join and previous.distance_squared_to(hook) >= Augments.MIN_ROPE * Augments.MIN_ROPE:
 		line_spliced.emit(previous, hook)
+
+
+# A hit like any other: it links the chain and says so, but the part comes loose in the hook's jaws,
+# so there is no line to ride and the ball rolls on as it was.
+func _tear_off(part: Node3D, point: Vector3) -> void:
+	kit.drop_line()
+	events.grapple_fired.emit(point)
+	events.harpoon_bit.emit(part, point)
+	_publish_chain(chain.link(true, state.grounded), part, point)
+	chain.let_go()
+	_emit_line("latched_body", part, point)
+	_emit_line("let_go", part, point, "", LET_GO_HOLD)
+	_torn_left = TORN_S
+	if _spare_the_brake():
+		intent.brake_held = false
+
+
+# Ctrl meant for the line that just let go must not brake the ball. The next press is a new one.
+func _spare_the_brake() -> bool:
+	if _torn_left <= 0.0 or not (intent.brake_held or intent.winch_held):
+		return false
+	_torn_left = 0.0
+	_ctrl_claimed = true
+	kit.slam_buffer = 0.0
+	return true
 
 
 func link_chain(body: Node3D) -> void:
@@ -860,6 +904,7 @@ func _physics_process(delta: float) -> void:
 	_step_kest_wall_kick(delta)
 	_step_kest_air_draw(delta)
 	_rigid.drive_basis = drive_basis
+	_rigid.seen_basis = seen_basis
 	state.refresh_tier(tuning.f("cruise"))
 	if _was_hooked and not kit.hooked:
 		events.grapple_released.emit()
@@ -1276,7 +1321,15 @@ func _step_harpoon_buffer(delta: float) -> void:
 			_emit_harpoon_refusal()
 
 
+# A quick turn can pass another target between the last picture and the press. The player meant the one they saw.
+func _aim_as_shown() -> void:
+	var shown := Harpoon.shown(kit, tuning, get_world_3d().direct_space_state, ball_position())
+	if not shown.is_empty():
+		kit.aim = shown
+
+
 func _press_harpoon() -> void:
+	_aim_as_shown()
 	if chain.miss_left <= 0.0 and _harpoon_refusal() == "":
 		kit.harpoon_buffer = 0.0
 		kit.harpoon_buffer_reason = ""
@@ -1305,6 +1358,14 @@ func line_stands() -> bool:
 	return kit.hooked
 
 
+# How hot the line has run, 0 cold to 1 parting. Whoever holds the other end says so on every tick the ball hangs there.
+var line_heat := 0.0
+
+
+func set_line_heat(heat: float) -> void:
+	line_heat = clampf(heat, 0.0, 1.0)
+
+
 func harpoon_landing() -> bool:
 	return _harpoon_landing
 
@@ -1327,6 +1388,10 @@ func _read_ctrl(delta := 0.0) -> void:
 	_brake_was_held = intent.brake_held
 	var winch_edge: bool = intent.winch_held and not _winch_was_held
 	_winch_was_held = intent.winch_held
+	if _spare_the_brake():
+		brake_edge = false
+		winch_edge = false
+	_torn_left = maxf(0.0, _torn_left - delta)
 	var on_body: bool = kit.hooked and kit.on_body
 	kit.winching = kit.hooked and not on_body and not kit.mounted and intent.winch_held
 	if winch_edge and not _frozen:
@@ -1543,7 +1608,7 @@ func _fling() -> void:
 	if not kit.hooked or fling <= 0.0:
 		return
 	var v: Vector3 = state.velocity
-	var dir := v.normalized() if v.length() > 0.5 else -drive_basis.z
+	var dir := v.normalized() if v.length() > 0.5 else -view_basis().z
 	var flung := v + dir * fling
 	if kit.mass_on:
 		flung += dir * Augments.mass_spend(kit, flung.length())
@@ -1555,6 +1620,8 @@ var _pb_vis_accum := 0.0
 
 
 func _process(delta: float) -> void:
+	kit.shown_aim = {} if kit.hooked else kit.view_aim
+	kit.shown_tick = Engine.get_physics_frames()
 	var shown := shown_transform()
 	_visual_root.global_position = shown.origin
 	_visual_root.global_basis = Basis.IDENTITY
@@ -1747,16 +1814,22 @@ func _build_augment_visuals() -> void:
 	var plate := MeshInstance3D.new()
 	plate.name = "AnchorPlate"
 	plate.mesh = _build_pylon_plate_mesh()
-	plate.material_override = Palette.solid(class_color(), 1.2)
+	plate.material_override = coil_mat
 	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_plate = plate
 	_pylon.add_child(plate)
+
+	_plate_rim = MeshInstance3D.new()
+	_plate_rim.name = "AnchorRim"
+	_plate_rim.mesh = pylon_rim_mesh()
+	_plate_rim.material_override = Palette.solid(class_color(), 1.2)
+	_plate_rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pylon.add_child(_plate_rim)
 	_pylon.visible = false
 	add_child(_pylon)
 
 
 static func _add_aug_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
-	var n := (b - a).cross(c - a)
+	var n := (c - a).cross(b - a)
 	if n.length_squared() < 1e-10:
 		return
 	n = n.normalized()
@@ -1778,20 +1851,17 @@ static func _add_oct_band(st: SurfaceTool, y0: float, y1: float, r0: float, r1: 
 		var p10 := Vector3(cos(a1) * r0, y0, sin(a1) * r0)
 		var p11 := Vector3(cos(a1) * r1, y1, sin(a1) * r1)
 		var p01 := Vector3(cos(a0) * r1, y1, sin(a0) * r1)
-		_add_aug_quad(st, p00, p01, p11, p10)
+		_add_aug_quad(st, p00, p10, p11, p01)
 
 
-static func _add_oct_cap(st: SurfaceTool, y: float, r: float, up: bool, segs := 8) -> void:
+static func _add_oct_cap(st: SurfaceTool, y: float, r: float, segs := 8) -> void:
 	var center := Vector3(0.0, y, 0.0)
 	for i in segs:
 		var a0 := TAU * float(i) / float(segs)
 		var a1 := TAU * float(i + 1) / float(segs)
 		var p0 := Vector3(cos(a0) * r, y, sin(a0) * r)
 		var p1 := Vector3(cos(a1) * r, y, sin(a1) * r)
-		if up:
-			_add_aug_tri(st, center, p1, p0)
-		else:
-			_add_aug_tri(st, center, p0, p1)
+		_add_aug_tri(st, center, p0, p1)
 
 
 static func _build_coiled_mast_mesh(height: float) -> ArrayMesh:
@@ -1799,8 +1869,7 @@ static func _build_coiled_mast_mesh(height: float) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_add_oct_band(st, 0.04, height - 0.06, 0.25, 0.15, 8)
 	_add_oct_band(st, height - 0.06, height, 0.15, 0.21, 8)
-	_add_oct_cap(st, height, 0.21, true, 8)
-	_add_oct_cap(st, 0.04, 0.25, false, 8)
+	_add_oct_cap(st, height, 0.21, 8)
 	for k in 3:
 		var a := TAU * float(k) / 3.0
 		var dir := Vector3(cos(a), 0.0, sin(a))
@@ -1811,7 +1880,7 @@ static func _build_coiled_mast_mesh(height: float) -> ArrayMesh:
 		var t1 := dir * 0.20
 		var y_lo := 0.08
 		var y_hi := height - 0.10
-		_add_aug_quad(st, b1 - tan_v + Vector3.UP * y_lo, t1 - tan_v + Vector3.UP * y_hi, t1 + tan_v + Vector3.UP * y_hi, b1 + tan_v + Vector3.UP * y_lo)
+		_add_aug_quad(st, b1 - tan_v + Vector3.UP * y_lo, b1 + tan_v + Vector3.UP * y_lo, t1 + tan_v + Vector3.UP * y_hi, t1 - tan_v + Vector3.UP * y_hi)
 		_add_aug_quad(st, b0 + tan_v + Vector3.UP * y_lo, t0 + tan_v + Vector3.UP * y_hi, t1 + tan_v + Vector3.UP * y_hi, b1 + tan_v + Vector3.UP * y_lo)
 		_add_aug_quad(st, b1 - tan_v + Vector3.UP * y_lo, t1 - tan_v + Vector3.UP * y_hi, t0 - tan_v + Vector3.UP * y_hi, b0 - tan_v + Vector3.UP * y_lo)
 	return st.commit()
@@ -1835,13 +1904,18 @@ static func _build_insulator_coils_mesh(height: float) -> ArrayMesh:
 static func _build_pylon_plate_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_oct_band(st, -0.06, -0.02, 0.66, 0.72, 8)
-	_add_oct_band(st, -0.02, 0.04, 0.72, 0.72, 8)
-	_add_oct_band(st, 0.04, 0.08, 0.72, 0.62, 8)
-	_add_oct_cap(st, 0.08, 0.62, true, 8)
-	_add_oct_cap(st, -0.06, 0.66, false, 8)
+	_add_oct_band(st, 0.05, 0.08, 0.66, 0.60, 8)
+	_add_oct_cap(st, 0.08, 0.60, 8)
 	_add_oct_band(st, 0.08, 0.14, 0.36, 0.30, 8)
-	_add_oct_cap(st, 0.14, 0.30, true, 8)
+	_add_oct_cap(st, 0.14, 0.30, 8)
+	return st.commit()
+
+
+static func pylon_rim_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_oct_band(st, -0.02, 0.03, 0.72, 0.72, 8)
+	_add_oct_band(st, 0.03, 0.05, 0.72, 0.66, 8)
 	return st.commit()
 
 
@@ -1861,7 +1935,7 @@ func _update_augment_visuals(at: Vector3) -> void:
 		if heading.length() > 0.5:
 			_wings.global_basis = Basis.looking_at(heading.normalized(), Vector3.UP)
 		else:
-			var flat_aim := Vector3(-drive_basis.z.x, 0.0, -drive_basis.z.z)
+			var flat_aim := Vector3(-view_basis().z.x, 0.0, -view_basis().z.z)
 			if flat_aim.length() > 0.01:
 				_wings.global_basis = Basis.looking_at(flat_aim.normalized(), Vector3.UP)
 
@@ -2124,12 +2198,15 @@ func touches(other: Node3D) -> bool:
 	return _rigid.touching(other) or (is_instance_valid(other) and _strike_target == other)
 
 
-# A body that gives way costs the ball nothing: it rolls on through at the speed it came in with.
-func roll_through(body: PhysicsBody3D) -> void:
+# A body that gives way costs the ball nothing: it rolls on through at the speed it came in with. A `way`
+# bends the line it leaves on, and that speed stays.
+func roll_through(body: PhysicsBody3D, way := Vector3.ZERO) -> void:
 	var before := pre_contact_velocity()
 	exceptions.hold(body)
 	exceptions.release(body)
-	if before.slide(Vector3.UP).length() > planar_velocity().length() + 0.5:
+	if way != Vector3.ZERO:
+		before = way.normalized() * before.length()
+	if way != Vector3.ZERO or before.slide(Vector3.UP).length() > planar_velocity().length() + 0.5:
 		set_velocity_now(before)
 
 
@@ -2320,7 +2397,7 @@ func _step_kest_wall_kick(delta: float) -> void:
 	if float(_kest_wall_kick_faces.get(key, 0.0)) > 0.0:
 		return
 	var n: Vector3 = (face["normal"] as Vector3).normalized()
-	var look: Vector3 = -drive_basis.z
+	var look: Vector3 = -view_basis().z
 	var along := look - n * look.dot(n)
 	var dir := (Vector3.UP * 0.78 + n * 0.48 + (along.normalized() * 0.35 if along.length_squared() > 0.01 else Vector3.ZERO)).normalized()
 	var jump_spd: float = tuning.f("jump_speed")

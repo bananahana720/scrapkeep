@@ -23,8 +23,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 #      ball rolling at cruise or faster (ruling cu).
 #   5. ParkFlood.tla compliance: even with a ball parked dead-still inside the lane, full water
 #      is NEVER held indefinitely; the cycle always drains back to 0.0 and recharges cleanly.
-#   6. Dam (apron_sluice, pump_yard_sluice) and Flume (wasteway_sluice, forecourt_sluice) specs
-#      load cleanly via sync_stage and reset cleanly.
+#   6. No park has one: its water read as a mat of foam on dry ground.
 
 const CRUISE := 14.0
 var _dt := 1.0 / float(Engine.physics_ticks_per_second)
@@ -100,7 +99,7 @@ func _run() -> void:
 	_check_tadr008_warn_floor_and_double_edged_wash()
 	_check_park_flood_tla_never_holds_under_parked_ball()
 	await _check_clear_valves_frees_sheets_and_hazards()
-	_check_dam_and_flume_specs_and_reset()
+	_check_no_park_has_one()
 	quit(t.verdict())
 
 
@@ -313,24 +312,18 @@ func _check_clear_valves_frees_sheets_and_hazards() -> void:
 	sv.free()
 
 
-func _check_dam_and_flume_specs_and_reset() -> void:
-	for entry in [
-		["res://src/world/park/park_dam.json", ["apron_sluice", "pump_yard_sluice"]],
-		["res://src/world/park/park_flume.json", ["wasteway_sluice", "forecourt_sluice"]],
-	]:
-		var raw := FileAccess.get_file_as_string(String(entry[0]))
-		var data: Dictionary = JSON.parse_string(raw)
-		var specs: Array = []
-		for row in data.get("contraption_rows", []):
+func _check_no_park_has_one() -> void:
+	var dir := "res://src/world/park"
+	var parks := 0
+	var found: Array[String] = []
+	for file in DirAccess.get_files_at(dir):
+		if not file.begins_with("park_") or not file.ends_with(".json"):
+			continue
+		var data = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(file)))
+		if not data is Dictionary or not data.has("contraption_rows"):
+			continue
+		parks += 1
+		for row in data["contraption_rows"]:
 			if String(row.get("kind", "")) == "sluice_valve":
-				specs.append(row)
-		var sv := SluiceValves.new()
-		root.add_child(sv)
-		sv.build_from_specs(specs, Callable(self, "_flat_ground"), CRUISE, null)
-		var ids := sv.valve_ids()
-		for want_id: String in entry[1]:
-			t.check("%s loads %s" % [String(entry[0]).get_file(), want_id], ids.has(want_id), str(ids))
-		sv.yank(ids[0])
-		sv.reset()
-		t.eq("%s reset returns valve to ready" % String(entry[0]).get_file(), String(sv.valve_of(ids[0])["state"]), "ready")
-		sv.free()
+				found.append("%s in %s" % [row["id"], file])
+	t.check("no park has a sluice valve", parks >= 2 and found.is_empty(), "%d parks read, %s" % [parks, found])

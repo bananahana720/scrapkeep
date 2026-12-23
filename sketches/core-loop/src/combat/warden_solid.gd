@@ -1,0 +1,113 @@
+extends RefCounted
+
+# What a ball meets on a dressed Warden: simple shapes on the bones of his picture, so a finger that folds or a lens
+# that drops takes its shape along. A mounting without a row keeps the plain drum.
+# Row: bone, centre in the bone's space, size, turn in degrees about the bone's Y.
+# Size: a number is a ball's radius and swells with the bone, a Vector2 a drum (radius, height) along the bone's Z, a Vector3 a box.
+# Keep a drum upright and tilted parts boxes: ExceptionHold.clear_of reads a drum as standing.
+const Footprint := preload("res://src/combat/enemy_footprint.gd")
+
+const HAND := [
+	["Lens", Vector3(0.0, 0.0, 0.12), 1.5, 0.0],
+	["LensMount", Vector3(0.0, 0.0, 3.27), Vector2(0.29, 3.5), 0.0],
+	["Stalk2", Vector3(0.0, 0.0, 1.34), Vector2(0.88, 5.32), 0.0],
+	["Stalk1", Vector3(0.0, 0.0, 1.2), Vector2(0.86, 5.6), 0.0],
+	["Hand", Vector3(0.0, 0.0, -0.2), Vector2(1.75, 2.2), 0.0],
+	["Palm", Vector3(0.0, 1.28, 0.2), Vector3(6.8, 5.0, 0.7), 14.7],
+	["Palm", Vector3(0.0, -2.0, 0.2), Vector3(4.8, 1.7, 0.7), 14.7],
+	["Finger0_0", Vector3(0.0, 1.45, 0.0), Vector3(0.9, 3.4, 0.4), 0.0],
+	["Finger0_1", Vector3(0.0, 1.3, 0.0), Vector3(0.84, 2.8, 0.36), 0.0],
+	["Finger0_2", Vector3(0.0, 1.15, 0.0), Vector3(0.78, 2.6, 0.34), 0.0],
+	["Finger1_0", Vector3(0.0, 1.6, 0.0), Vector3(0.9, 3.7, 0.4), 0.0],
+	["Finger1_1", Vector3(0.0, 1.4, 0.0), Vector3(0.84, 3.0, 0.36), 0.0],
+	["Finger1_2", Vector3(0.0, 1.25, 0.0), Vector3(0.78, 2.8, 0.34), 0.0],
+	["Finger2_0", Vector3(0.0, 1.45, 0.0), Vector3(0.9, 3.4, 0.4), 0.0],
+	["Finger2_1", Vector3(0.0, 1.3, 0.0), Vector3(0.84, 2.8, 0.36), 0.0],
+	["Finger2_2", Vector3(0.0, 1.15, 0.0), Vector3(0.78, 2.6, 0.34), 0.0],
+	["Finger3_0", Vector3(0.0, 1.2, 0.0), Vector3(0.9, 2.9, 0.4), 0.0],
+	["Finger3_1", Vector3(0.0, 1.1, 0.0), Vector3(0.84, 2.3, 0.36), 0.0],
+	["Finger3_2", Vector3(0.0, 1.0, 0.0), Vector3(0.78, 2.2, 0.34), 0.0],
+	["Thumb_1", Vector3(0.18, -0.4, 0.12), Vector3(0.7, 1.25, 0.6), 0.0],
+	["Thumb_2", Vector3(0.09, -0.45, 0.07), Vector3(0.6, 1.3, 0.5), 0.0],
+]
+const ROWS := {"under_island": HAND, "spires": HAND}
+
+var _body: CharacterBody3D
+var _skeleton: Skeleton3D
+var _parts: Array[Dictionary] = []
+
+
+static func fits(mounting: String, skeleton: Skeleton3D) -> bool:
+	return skeleton != null and ROWS.has(mounting) and ROWS[mounting].all(func(row): return skeleton.find_bone(row[0]) >= 0)
+
+
+func _init(body: CharacterBody3D, mounting: String, skeleton: Skeleton3D) -> void:
+	_body = body
+	_skeleton = skeleton
+	for row in ROWS[mounting]:
+		var bone := skeleton.find_bone(row[0])
+		var size = row[2]
+		var turn := Basis(Vector3.UP, deg_to_rad(row[3]))
+		if size is Vector2:
+			turn = Basis(Vector3.RIGHT, PI * 0.5)
+		var shape := _shape(size)
+		_parts.append({"bone": bone, "at": Transform3D(turn, row[1]), "shape": shape, "radius": size if size is float else 0.0,
+			"owner": Footprint.mount(body, Vector3.ZERO, shape)})
+	follow()
+
+
+func release() -> void:
+	for part in _parts:
+		_body.remove_shape_owner(part.owner)
+	_parts.clear()
+
+
+func follow() -> void:
+	if not is_instance_valid(_skeleton) or not _skeleton.is_inside_tree():
+		return
+	var to_body := _body.global_transform.affine_inverse() * _skeleton.global_transform
+	for part in _parts:
+		var pose: Transform3D = to_body * _skeleton.get_bone_global_pose(part.bone)
+		if part.shape is SphereShape3D:
+			var swell: float = part.radius * pose.basis.get_scale().x
+			if absf(part.shape.radius - swell) > 0.02:
+				part.shape.radius = swell
+		pose = Transform3D(pose.basis.orthonormalized(), pose.origin) * (part.at as Transform3D)
+		if not _body.shape_owner_get_transform(part.owner).is_equal_approx(pose):
+			_body.shape_owner_set_transform(part.owner, pose)
+
+
+# The point of the picture nearest to this one, or INF without a part. A point inside a part is its own nearest.
+func nearest(point: Vector3) -> Vector3:
+	var best := Vector3.INF
+	for part in _parts:
+		var place: Transform3D = _body.global_transform * _body.shape_owner_get_transform(part.owner)
+		var local := place.affine_inverse() * point
+		var shape: Shape3D = part.shape
+		var on := local
+		if shape is BoxShape3D:
+			on = local.clamp(-shape.size * 0.5, shape.size * 0.5)
+		elif shape is CylinderShape3D:
+			var flat := Vector2(local.x, local.z).limit_length(shape.radius)
+			on = Vector3(flat.x, clampf(local.y, -shape.height * 0.5, shape.height * 0.5), flat.y)
+		elif shape is SphereShape3D:
+			on = local.limit_length(shape.radius)
+		var spot := place * on
+		if spot.distance_squared_to(point) < best.distance_squared_to(point):
+			best = spot
+	return best
+
+
+static func _shape(size) -> Shape3D:
+	if size is Vector3:
+		var box := BoxShape3D.new()
+		box.size = size
+		return box
+	if size is Vector2:
+		var drum := CylinderShape3D.new()
+		drum.radius = size.x
+		drum.height = size.y
+		return drum
+	var ball := SphereShape3D.new()
+	ball.radius = size
+	return ball

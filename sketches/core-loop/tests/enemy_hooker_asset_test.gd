@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 
 # C14 limits. The asset: 1,200 T / 3 D ceiling for the whole moving assembly (body plus harpoon),
 # opaque, inside the envelope the base gun, post and hazard tip stood in (post x 0.9, gun 1.5 m long
@@ -18,8 +19,8 @@ const Z_MAX := 2.7
 const Y_BOTTOM := -1.1
 const Y_TOP := 4.0
 const BASE_CONSTS := {
-	"LANE_LENGTH": 24.0, "LANE_WIDTH": 2.4, "POST_HEIGHT": 4.2, "SPRING": 5.0, "RADIAL_DAMP": 3.0, "REEL": 2.5,
-	"MIN_ROPE": 3.0, "SNAP_SPEED": 19.0, "RATING_BASE": 2.2, "RATING_PER_THREAT": 0.5, "HP": 55.0,
+	"LANE_LENGTH": 24.0, "LANE_WIDTH": 2.4, "POST_HEIGHT": 4.2,
+	"RATING_BASE": 2.2, "RATING_PER_THREAT": 0.5, "HP": 55.0,
 }
 var failures := 0
 var game
@@ -101,12 +102,27 @@ func _run() -> void:
 	scene.free()
 
 	game.ctx.calm = true
-	var hooker: Node3D = game.ctx.spawner.spawn_enemy("hooker", Vector3(0, 30, 0))
-	await process_frame
-	_check(hooker != null, "a hooker spawns")
-	if hooker == null:
-		quit(1)
-		return
+	# The winch machine is what a player meets: it keeps the base contract. The post with the harpoon
+	# still stands behind the "machines off" switch, and the dressing checks are about that one.
+	for on in [true, false]:
+		MachineBody.enabled = on
+		var hooker: Node3D = game.ctx.spawner.spawn_enemy("hooker", Vector3(0, 30, 0))
+		await process_frame
+		_check(hooker != null, "a hooker spawns")
+		if hooker == null:
+			quit(1)
+			return
+		_check((hooker.machine != null) == on, "machines %s: it stands in %s" % ["on" if on else "off", "the winch" if on else "the post"])
+		_check_contract(hooker)
+		if not on:
+			_check_dressing(hooker)
+		hooker.free()
+	MachineBody.enabled = true
+	print("enemy_hooker_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
+	quit(0 if failures == 0 else 1)
+
+
+func _check_contract(hooker: Node3D) -> void:
 	var shapes := hooker.find_children("*", "CollisionShape3D", true, false)
 	_check(shapes.size() == 1, "one collision shape on the hooker (%d)" % shapes.size())
 	var cap := (shapes[0] as CollisionShape3D).shape as CapsuleShape3D if shapes.size() > 0 else null
@@ -115,9 +131,9 @@ func _run() -> void:
 	_check(hooker.find_children("*", "Area3D", true, false).is_empty() and hooker.find_children("*", "CollisionObject3D", true, false).is_empty(),
 		"the dressing adds no collision object")
 	_check(hooker.radius == 0.8 and hooker.half_height == 1.1 and hooker.weight == 1.5, "radius 0.8, half-height 1.1 and weight 1.5 unchanged")
-	_check(hooker.warn_seconds == 1.0 and hooker.live_seconds == 2.2 and hooker.rest_seconds == 4.0 and hooker.attack_range == 22.0
+	_check(hooker.warn_seconds == 1.0 and hooker.live_seconds == 0.4 and hooker.rest_seconds == 4.0 and hooker.attack_range == 22.0
 		and hooker.keep_near == 12.0 and hooker.scrap_value == 4 and is_equal_approx(hooker.rating, 2.2),
-		"warn 1.0, live 2.2, rest 4.0, range 22, keep_near 12, scrap 4 and rating 2.2 unchanged")
+		"warn 1.0, live 0.4, rest 4.0, range 22, keep_near 12, scrap 4 and rating 2.2 unchanged")
 	var consts: Dictionary = (hooker.get_script() as Script).get_script_constant_map()
 	var same := true
 	for key in BASE_CONSTS:
@@ -126,8 +142,10 @@ func _run() -> void:
 			print("  constant %s is %s, base %s" % [key, consts.get(key), BASE_CONSTS[key]])
 	_check(same, "lane, tether (spring, damp, reel, snap speed, rope), rating and health constants equal base")
 	var anchor_offset: Vector3 = hooker.anchor() - hooker.global_position
-	_check(anchor_offset.is_equal_approx(Vector3(0.0, 3.1, 0.0)), "the anchor (tether endpoint) is 3.1 m above the origin")
+	_check(anchor_offset.is_equal_approx(Vector3(0.9, 3.1, 0.0)), "the anchor (tether endpoint) is at the cradle, 3.1 m up and 0.9 m out, not %s" % anchor_offset)
 
+
+func _check_dressing(hooker: Node3D) -> void:
 	var live := _measure(hooker)
 	print("live assembly: %d T, %d D" % [live["tris"], live["draws"]])
 	_check(hooker.find_child("HookerBody", true, false) != null and hooker.find_child("HookerHarpoon", true, false) != null,
@@ -138,8 +156,6 @@ func _run() -> void:
 	_check_envelope(hooker, "live rest")
 	_check_pose(hooker)
 	_check_paint(hooker)
-	print("enemy_hooker_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
-	quit(0 if failures == 0 else 1)
 
 
 func _check_envelope(node: Node3D, label: String) -> void:

@@ -3,6 +3,9 @@
   {"id": "islands_mb_early", "at": [-34, -440], "radius_m": 20, "near": "tram_halt", "third": "early", "miniboss": "rogue_tender"},
   {"id": "islands_mb_mid", "at": [-110, 40], "radius_m": 24, "near": "loom_deck", "third": "mid", "miniboss": "rogue_tender"},
   {"id": "islands_mb_late", "at": [130, 482], "radius_m": 30, "near": "net_bowl", "third": "late", "miniboss": "rogue_tender"}],
+ "rogue_places": [
+  {"id": "islands_rogue", "at": [0, -60], "radius_m": 40, "wakes_m": 85, "starts_after_ground_s": 1.0,
+   "why": "level and on every way; the ball lands from its glide at z -110 to -95 and rolls for a moment first"}],
  "risk_rows": [
   {"id": "islands_west_mooring", "route": "west", "hazards": ["mooring_dropship"], "reward": "mooring_mesa",
    "payload": {"kind": "relic_vault", "cores": 1, "at": [-300, 100]}}]}

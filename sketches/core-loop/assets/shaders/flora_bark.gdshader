@@ -14,12 +14,13 @@ void fragment() {
 	// Bark seen from far off is one dark grey: its furrows are thinner than a pixel there, and would sparkle.
 	vec2 grain = fwidth(UV * vec2(textureSize(albedo_tex, 0)));
 	float fine = 1.0 - smoothstep(1.5, 6.0, max(grain.x, grain.y));
-	vec3 colour = texture(albedo_tex, UV, 1.5 - fine).rgb * COLOR.rgb * 1.25 * shade;
-	ALBEDO = colour * mix(0.5, 1.0, COLOR.a);
+	vec4 paint = paint_in_range(COLOR);
+	vec3 colour = texture(albedo_tex, UV, 1.5 - fine).rgb * paint.rgb * 1.25 * shade;
+	ALBEDO = colour * mix(0.5, 1.0, paint.a);
 	NORMAL_MAP = texture(normal_tex, UV, 1.5 - fine).rgb;
 	NORMAL_MAP_DEPTH = 1.3 * fine;
 	ROUGHNESS = 0.93;
 	SPECULAR = 0.15;
-	AO = COLOR.a;
+	AO = paint.a;
 	AO_LIGHT_AFFECT = 0.5;
 }

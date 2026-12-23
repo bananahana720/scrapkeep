@@ -407,6 +407,7 @@ var ultimate
 var actives
 var ally_husks
 var last_player_hit := {}
+var _peace: Array[Callable] = []
 var _hit_attack := ""
 var _hit_big := 0.0
 var _hit_from := Vector3.INF
@@ -431,7 +432,8 @@ var churn
 var boils
 var spatial_hash := SpatialHash.new()
 var horde_pool := HordePool.new()
-var _cover := HordeCover.new()
+var view_cover := HordeCover.new()
+var near_lens := HordeCover.NearLens.new()
 var lod_preset := DEFAULT_LOD_PRESET
 var horde_lod_enabled := true
 var horde_lod_threshold := HORDE_NEAR_CAP
@@ -767,7 +769,8 @@ func setup(ctx_ref) -> void:
 
 
 func _exit_tree() -> void:
-	_cover.clear()
+	view_cover.clear()
+	near_lens.clear()
 	EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
 	AttackBudget.clear_spatial_query()
 	AttackBudget.reset_tree(get_tree())
@@ -824,7 +827,21 @@ func cache_enemy_dressing(kind: String, enemy: Node3D) -> void:
 		horde_pool.cache_dressing(kind, enemy.crowd_model_root())
 
 
+# Where this park keeps `kind` away from its landmark: `centre`, `radius` and who stands `instead`.
+func clear_ground(kind: String) -> Dictionary:
+	var radii: Dictionary = Roster.row(kind).get("clear_of_landmark", {})
+	if radii.is_empty() or ctx.terrain == null:
+		return {}
+	var map = ctx.terrain.map()
+	if map == null or not map.has_method("warden_spec") or not map.ok or not radii.has(map.title):
+		return {}
+	return {"centre": map.landmark, "radius": radii[map.title], "instead": Roster.row(kind)["stand_in"]}
+
+
 func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF, health_scale: float = 1.0, director_world := 0, rank := {}) -> Node3D:
+	var clear := clear_ground(kind)
+	if not clear.is_empty() and Vector2(at.x - clear["centre"].x, at.z - clear["centre"].z).length() < clear["radius"]:
+		kind = clear["instead"]
 	var enemy: Node3D
 	var reused_from_pool := false
 	var pooled := horde_pool.acquire_enemy(kind)
@@ -844,7 +861,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			"chaser":
 				enemy = Chaser.new()
 			_ when Rogue.ROWS.has(kind):
-				enemy = Rogue.new()
+				enemy = Rogue.make(kind)
 			_ when fleet.makes(kind):
 				enemy = fleet.make(kind)
 			_:
@@ -900,7 +917,9 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			enemy_spec["pressure"] = pressure
 		if kind == "chaser" and ctx.flow.in_stage():
 			enemy_spec["run_speed"] = Chaser.stage_speed(int(ctx.run.stage))
-	enemy.setup(target, ground, ctx.root, Callable(ctx.flow, "in_play"), health * health_scale, enemy_spec)
+	# The pilot's peace holds the crews. The Warden whose fight asked for it goes on falling.
+	var plays := Callable(ctx.flow, "in_play") if kind == "warden" else blows_live
+	enemy.setup(target, ground, ctx.root, plays, health * health_scale, enemy_spec)
 	if not rank.is_empty() and enemy is EnemyBase:
 		(enemy as EnemyBase).take_rank(rank)
 		at = enemy.global_position
@@ -984,7 +1003,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			var far_p := float(preset["far_promote"])
 			var dist_sq := at.distance_squared_to(ctx.player.ball_position())
 			var flow_ref = ctx.get("flow")
-			var flow_cb := Callable(flow_ref, "in_play") if flow_ref != null else Callable()
+			var flow_cb := blows_live if flow_ref != null else Callable()
 			if dist_sq >= far_p * far_p:
 				eb.set_lod_horde_context(HORDE_NEAR_CAP + HORDE_MID_CAP, true)
 				eb.set_lod_tier(EnemyBase.LodTier.FAR)
@@ -1326,7 +1345,7 @@ func _call_assist(at: Vector3, dealt: float) -> void:
 		effects.arc(ball, ball + dir * radius * 2.0, Palette.VERDIGRIS)
 	else:
 		effects.ring(at, radius, Palette.VERDIGRIS)
-	last_assist = {"id": row["id"], "name": row["name"], "word": row["word"], "cue": row["cue"], "at": at,
+	last_assist = {"id": row["id"], "name": row["name"], "cue": row["cue"], "at": at,
 		"radius": radius, "knock": power["knock"], "area": power["area"], "layers": power["layers"],
 		"hits": struck.size(), "mark": int(Companion.mark_of(heft)["mark"])}
 	companion_assisted.emit(last_assist)
@@ -1933,7 +1952,7 @@ func tick_kill_count() -> int:
 	return _tick_kills
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var count := spatial_hash.size()
 	horde_pool.present_proxies(count >= HORDE_NEAR_CAP * 2)
 	if ctx != null and ctx.player is Node3D and ctx.player.has_method("shown_position"):
@@ -1941,12 +1960,20 @@ func _process(_delta: float) -> void:
 		EnemyModelKit.set_ball_silhouette(ball, BallTuning.RADIUS, true)
 		var camera := get_viewport().get_camera_3d()
 		if camera != null:
-			_cover.present(_lod_candidates, camera.global_position, ball, BallTuning.RADIUS,
-				get_tree().get_nodes_in_group(HordeCover.HULL_GROUP))
+			# The crowd list is empty while a fight is small, and its machines hide the ball and come up to the lens too.
+			var bodies: Array = spatial_hash.all() if _lod_candidates.is_empty() else _lod_candidates
+			# A picture of its own, such as an ending, shows its machines whole.
+			if ctx.camera != null and camera == ctx.camera.cam:
+				near_lens.step(bodies, camera, ball, delta, get_tree().get_nodes_in_group(HordeCover.NearLens.STANDS))
+			else:
+				near_lens.clear()
+			view_cover.present(bodies, camera.global_position, ball, BallTuning.RADIUS,
+				get_tree().get_nodes_in_group(HordeCover.HULL_GROUP), near_lens)
 			return
 	else:
 		EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
-	_cover.clear()
+	view_cover.clear()
+	near_lens.clear()
 
 
 func _physics_process(delta: float) -> void:
@@ -2225,8 +2252,8 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 	var player_ref = ctx.get("player") if ctx != null else null
 	var ball: Vector3 = player_ref.ball_position() if player_ref != null else Vector3.ZERO
 	var flow_ref = ctx.get("flow") if ctx != null else null
-	var flow_cb := Callable(flow_ref, "in_play") if flow_ref != null else Callable()
-	var flow_live: bool = flow_ref == null or bool(flow_ref.in_play())
+	var flow_cb := blows_live if flow_ref != null else Callable()
+	var flow_live: bool = flow_ref == null or blows_live()
 	var uncloaked: bool = cloak_left <= 0.0
 	var preset: Dictionary = LOD_PRESETS.get(lod_preset, LOD_PRESETS[DEFAULT_LOD_PRESET])
 	_horde_soa.step_combat(self, delta, enemies, preset, HORDE_NEAR_CAP, HORDE_MID_CAP,
@@ -5963,7 +5990,7 @@ func _warn_no_director() -> void:
 func _watch_ball() -> void:
 	var player = ctx.player
 	var mounted: bool = player.kit.mounted
-	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage)
+	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage, ctx.flow != null and ctx.flow.big_fight_on())
 	player.set_hemmed_in(mounted and LandingBook.under_attack())
 	if not LandingBook.stopped() or (LandingBook.exit_open() and not mounted):
 		return
@@ -5997,6 +6024,27 @@ func _on_launched_off(velocity: Vector3) -> void:
 			enemy.shoved_off(at)
 
 
+# While this says yes nobody starts a blow, running ones are called off and none lands. A fight asks for it when a moment
+# belongs to the pilot. It ends by itself, also when whoever is asked has gone.
+func hold_blows_while(asked: Callable) -> void:
+	_peace.append(asked)
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if enemy is EnemyBase and enemy.kind != "warden":
+			enemy.drop_everything()
+	for shot in get_tree().get_nodes_in_group("enemy_shot"):
+		if shot.has_method("call_off"):
+			shot.call_off()
+
+
+func blows_live() -> bool:
+	if not ctx.flow.in_play():
+		return false
+	for i in range(_peace.size() - 1, -1, -1):
+		if not _peace[i].is_valid() or not _peace[i].call():
+			_peace.remove_at(i)
+	return _peace.is_empty()
+
+
 func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	var attack := _hit_attack
 	var big := _hit_big
@@ -6008,7 +6056,7 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	_hit_body = null
 	var shooter := _hit_shooter
 	_hit_shooter = null
-	if not ctx.flow.in_play() or (ctx.run != null and (ctx.run.shielded() or (big > 0.0 and not ctx.run.claim_big_hit()))):
+	if not blows_live() or (ctx.run != null and (ctx.run.shielded() or (big > 0.0 and not ctx.run.claim_big_hit()))):
 		# Refused whole: nothing that goes with the blow happens either.
 		if big > 0.0 and is_instance_valid(body):
 			body.blow_landed = false
@@ -6062,6 +6110,11 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	if amount > 0.0:
 		shove = DamageRule.shove(ctx.player.state.velocity, shove)
 	ctx.player.crowd_control("knock", shove / get_physics_process_delta_time())
+
+
+# The marked ground a blow of `source` came out of: {at, reach}, or an empty one.
+func ground_mark(source: String) -> Dictionary:
+	return boils.mark() if source == "silt_boil" else {}
 
 
 # The blow the ball just took, however it was dealt.
@@ -6135,12 +6188,16 @@ func warden_spec(stage: int) -> Dictionary:
 		family = Roster.warden_family(stage)
 		if stage > Roster.WARDEN_FAMILIES.size():
 			_warn_warden_once(stage, "stage %d row has no warden_family; Roster clamps it to %s" % [stage, family])
-	return {
+	var spec := {
 		"family": family,
 		"plating": float(def.get("warden_plating", fallback["warden_plating"])),
 		"hp": float(def.get("warden_hp", fallback["warden_hp"])),
+		"hit_scale": float(def.get("warden_hit", 1.0)),
 		"posture": def.get("posture", {}),
 	}
+	if def.has("warden_lies_s"):
+		spec["lies_s"] = float(def["warden_lies_s"])
+	return spec
 
 
 func _spec_for(kind: String) -> Dictionary:
@@ -6629,8 +6686,7 @@ func _air_steer_wish() -> Vector3:
 	var intent = ctx.player.intent
 	if intent == null or intent.move.length_squared() < 0.02:
 		return Vector3.ZERO
-	var drive_basis: Basis = ctx.camera.drive_basis() if ctx.camera != null and ctx.camera.has_method("drive_basis") else Basis.IDENTITY
-	return BallRules.wish_direction(intent, drive_basis, ctx.player.state)
+	return BallRules.wish_direction(intent, ctx.player.drive_basis, ctx.player.state)
 
 
 func _on_grapple_released_w47() -> void:
