@@ -107,6 +107,28 @@
     "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
     "note": "LOD2 (240 tris) plain-color far copy of drum_flap_sill (zero texture bindings)."
    }
+  },
+  {
+   "id": "flap_concrete_map.webp",
+   "path": "res://assets/textures/scenes/drum_flap/flap_concrete_map.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/materials/park/flap_concrete.tres",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "Shared colour map of the sill of the drum's outlet gate."
+   }
+  },
+  {
+   "id": "flap_steel_map.webp",
+   "path": "res://assets/textures/scenes/drum_flap/flap_steel_map.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/materials/park/flap_steel.tres",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_flume_drum_flap.py",
+    "note": "Shared colour map of the leaves, the torn leaf and the arm of the drum's outlet gate."
+   }
   }
  ]
 }
