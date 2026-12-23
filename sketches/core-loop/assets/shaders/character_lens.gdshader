@@ -1,0 +1,14 @@
+shader_type spatial;
+
+#include "res://assets/shaders/character_surface.gdshaderinc"
+
+uniform vec3 tint : source_color = vec3(0.10, 0.075, 0.045);
+
+void fragment() {
+	float smear = chr_noise(UV * 9.0) * 0.6 + chr_noise(UV * 31.0) * 0.4;
+	ALBEDO = tint * (0.6 + 0.6 * smear);
+	ROUGHNESS = mix(0.04, 0.22, smoothstep(0.45, 0.85, smear));
+	SPECULAR = 0.9;
+	CLEARCOAT = 0.8;
+	CLEARCOAT_ROUGHNESS = 0.04;
+}

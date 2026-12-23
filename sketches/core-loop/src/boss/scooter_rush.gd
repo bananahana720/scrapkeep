@@ -103,6 +103,12 @@ func aim(hazard, from: Vector3, lane: Dictionary) -> void:
 	_state = AIM
 
 
+func redraw(lane: Dictionary) -> void:
+	heading = lane.heading
+	_length = lane.length
+	_returns = lane.returns
+
+
 # Where he is after this step. The lane goes with him: only ground still ahead is hot.
 func advance(delta: float) -> Vector3:
 	if _state == AIM and (not is_instance_valid(mark) or mark.is_live()):

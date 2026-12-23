@@ -3,6 +3,7 @@ extends SceneTree
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const FieldNotes := preload("res://src/ui/field_notes.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -261,9 +262,11 @@ func _fonts() -> void:
 	_t.eq("a changing figure stands still: every digit is as wide as the next", widths.size(), 1)
 	for hand in HANDS:
 		_t.check("%s's words and numbers are the shared faces" % NAMES[hand], UiFonts.face(hand) == words and UiFonts.face(hand, true) == figures)
-	UiFonts._faces[UiFonts.SPARE_PATH] = ThemeDB.fallback_font
-	_t.check("planted: one face falling back fails vendored()", not UiFonts.vendored())
-	UiFonts.reset_for_tests()
+	_t.check("planted: without the marks face a pip is missing", "○" in _missing_glyphs(load(UiFonts.SPARE_PATH)))
+	for path in [UiFonts.SPARE_PATH, UiFonts.MARKS_PATH]:
+		UiFonts._faces[path] = ThemeDB.fallback_font
+		_t.check("planted: %s falling back fails vendored()" % path.get_file(), not UiFonts.vendored())
+		UiFonts.reset_for_tests()
 	_t.check("reset_for_tests empties the cache", UiFonts._faces.is_empty())
 	_t.check("after a reset every face loads from its file again", UiFonts.vendored() and UiFonts.bold() != words)
 
@@ -273,12 +276,15 @@ func _spare_width() -> float:
 
 
 # The glyphs a display face lacks among printable ASCII and the marks card copy uses (curly quotes,
-# en and em dash, ellipsis, times, middle dot, degree), as one string; empty when it has them all.
+# en and em dash, ellipsis, times, middle dot, degree) and the pips and shapes the logbook and the
+# board set in type, as one string; empty when it has them all.
 func _missing_glyphs(font: Font) -> String:
 	var wanted := []
 	for code in range(0x20, 0x7f):
 		wanted.append(code)
 	wanted.append_array([0x2018, 0x2019, 0x201c, 0x201d, 0x2013, 0x2014, 0x2026, 0xd7, 0xb7, 0xb0])
+	for mark in "●○◆◇" + "".join(FieldNotes.SHAPE_GLYPHS.values()):
+		wanted.append(mark.unicode_at(0))
 	var missing := ""
 	for code in wanted:
 		if not font.has_char(code):
