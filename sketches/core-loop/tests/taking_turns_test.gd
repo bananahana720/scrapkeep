@@ -214,8 +214,9 @@ func _answer(row: String) -> void:
 			if i == turns_at:
 				answered += 1
 				way = turned
-			if turns_at >= 0 and i >= turns_at and T.plant_active("--plant-forgets-the-answer"):
-				PackMind.forget_all()
+				# Once: a pack that forgets every step never gets as far as a bid.
+				if T.plant_active("--plant-forgets-the-answer"):
+					PackMind.forget_all()
 			_game.player.set_velocity_now(way * PACE + Vector3.UP * _game.player.state.velocity.y)
 			await physics_frame
 			for enemy in living:
