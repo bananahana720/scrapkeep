@@ -26,6 +26,8 @@ const LOOSE_S := 1.0
 
 # (lead_s) -> {"in_s", "at"}: the next beat of the music at least lead_s away. The sound service sets it.
 var next_beat := Callable()
+# A scene outside the stages holds this while it runs. Without it no beat falls there.
+var in_scene := false
 
 var _beat := {}
 var _blow := 0
