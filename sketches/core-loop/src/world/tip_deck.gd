@@ -5,7 +5,7 @@ extends AnimatableBody3D
 # One that stands is a tall stack on the same hinge: it falls over instead, and lies as that ramp.
 
 const RISE_S := 0.9
-const FALL_S := 1.7
+const FALL_S := 1.3
 const UPRIGHT := deg_to_rad(88.0)
 const THICK_M := 3.0
 # While it is down it lies this far under the ground, and nothing touches it.
