@@ -8,6 +8,7 @@ const Kit := preload("res://src/build/shape_kit.gd")
 const FUSE := "fuse"
 const PAIR := "pair"
 const CROWN := "crown"
+const Things := preload("res://src/build/relic_things.gd")
 const SHAPES := {"quick_fuse": FUSE, "spare_cell": PAIR, "crown_cell": CROWN}
 
 const CORD := [Vector3(0.0, -0.95, 0.0), Vector3(-0.8, -0.5, 0.1), Vector3(-0.45, 0.2, 0.0), Vector3(0.25, 0.1, -0.1), Vector3(0.7, 0.6, 0.0)]
@@ -20,12 +21,17 @@ const SPIKE_M := 1.1
 const POINTS := 6
 
 
+static func ids() -> Array:
+	return SHAPES.keys() + Things.IDS
+
+
 # Null for a relic that has no shape of its own yet.
 static func build(relic_id: String, brass: Material, cream: Material, dark: Material) -> Node3D:
-	if not SHAPES.has(relic_id):
+	if not relic_id in ids():
 		return null
 	var piece := Node3D.new()
-	match SHAPES[relic_id]:
+	Things.add(piece, relic_id, brass, cream, dark)
+	match SHAPES.get(relic_id):
 		FUSE:
 			_fuse(piece, brass, cream, dark)
 		PAIR:

@@ -6,27 +6,36 @@ extends RefCounted
 const Kit := preload("res://src/build/shape_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ShopShapes := preload("res://src/build/shop_shapes.gd")
+const KindShapes := preload("res://src/build/kind_shapes.gd")
+const Parts := preload("res://src/build/parts.gd")
 
 # The piece's own colour. The shape alone must do without it.
 const OWN := {
-	"chain_arc": Palette.ARC, "hot_rivets": Palette.COPPER, "long_barrel": Palette.SLATE, "rivet_plating": Palette.OLD_VERDIGRIS,
-	"loose_trigger": Palette.SAND, "double_feed": Palette.SANDSTONE, "focus_lens": Palette.ICE, "slag_rounds": Palette.COPPER,
-	"cross_split": Palette.APRICOT, "magnet_spool": Palette.COBALT, "spiral_wave": Palette.DAWN_VIOLET,
+	"chain_arc": Palette.ARC, "hot_rivets": Kit.OLD_COPPER, "long_barrel": Palette.SLATE, "rivet_plating": Palette.OLD_VERDIGRIS,
+	"loose_trigger": Palette.SAND, "double_feed": Palette.SANDSTONE, "focus_lens": Palette.ICE, "slag_rounds": Kit.OLD_COPPER,
+	"cross_split": Palette.LEDGER_CREAM, "magnet_spool": Palette.COBALT, "spiral_wave": Palette.DAWN_VIOLET,
 	"cogs": Palette.BRASS, "core": Palette.LEDGER_CREAM,
 }
 const TEETH := 8
 
 
-static func has(id: String) -> bool:
-	return OWN.has(id) or ShopShapes.OWN.has(id)
+# Which shape a piece hangs as: its own, or that of its kind.
+static func look_of(id: String) -> String:
+	if OWN.has(id) or ShopShapes.OWN.has(id):
+		return id
+	var kind := Parts.icon_of(id)
+	return kind if KindShapes.OWN.has(kind) else "cat_utility"
 
 
-static func ids() -> Array:
-	return OWN.keys() + ShopShapes.OWN.keys()
+static func looks() -> Array:
+	return OWN.keys() + ShopShapes.OWN.keys() + KindShapes.OWN.keys()
 
 
-static func colour(id: String) -> Color:
-	return OWN[id] if OWN.has(id) else ShopShapes.OWN[id]
+static func colour(look: String) -> Color:
+	for list: Dictionary in [OWN, ShopShapes.OWN, KindShapes.OWN]:
+		if list.has(look):
+			return list[look]
+	return Palette.STEEL
 
 
 static func build(id: String, own: Material, brass: Material, cream: Material, dark: Material) -> MeshInstance3D:
@@ -120,6 +129,6 @@ static func build(id: String, own: Material, brass: Material, cream: Material, d
 			for side: float in [-1.0, 1.0]:
 				Kit.rod(piece, Vector3.ZERO, Vector3(0.0, side * 2.0, 0.0), 1.6, 0.02, own, 4)
 			Kit.tin(piece, 1.68, 1.68, 0.3, Vector3.ZERO, brass, 4)
-	if ShopShapes.OWN.has(id):
-		ShopShapes.add(piece, id, own, brass, cream, dark)
+	ShopShapes.add(piece, id, own, brass, cream, dark)
+	KindShapes.add(piece, id, own, brass, cream, dark)
 	return Kit.weld(piece)

@@ -3,6 +3,8 @@ extends RefCounted
 # The few solid bits a hung piece is put together from. All bits of one material end up as one surface.
 
 const SIDES := 20
+# Copper that has hung outdoors for years. Bright copper turns orange red in the low sun, and that is danger's colour.
+const OLD_COPPER := Color("7d6350")
 
 
 static func tin(piece: Node3D, top: float, bottom: float, tall: float, at: Vector3, mat: Material, sides := SIDES) -> MeshInstance3D:
@@ -74,6 +76,8 @@ static func slab(piece: Node3D, outline: PackedVector2Array, deep: float, at: Ve
 		var edge := Vector3(-out.x, -out.y, 0.0)
 		for dot: Array in [[from, 1.0], [from, -1.0], [to, 1.0], [to, 1.0], [from, -1.0], [to, -1.0]]:
 			_dot(skin, Vector3(dot[0].x, dot[0].y, dot[1] * deep * 0.5), edge, dot[0] + Vector2.ONE * dot[1] * deep * 0.5)
+	# Without an index a plate is lost when it is welded to bits that have one.
+	skin.index()
 	skin.generate_tangents()
 	var bit := _add(piece, skin.commit(), at, mat)
 	bit.rotation.z = roll
@@ -96,6 +100,21 @@ static func ring(piece: Node3D, radius: float, thick: float, at: Vector3, mat: M
 	var bit := _add(piece, mesh, at, mat)
 	bit.rotation.x = PI * 0.5
 	return bit
+
+
+# A coil spring that stands upright.
+static func coil(piece: Node3D, wide: float, low: float, high: float, turns: float, thick: float, mat: Material) -> void:
+	cord(piece, func(share: float) -> Vector3:
+		return Vector3(cos(share * TAU * turns) * wide, lerpf(low, high, share), sin(share * TAU * turns) * wide), roundi(turns * 14.0), thick, mat)
+
+
+# The outline of a heart, to cut a slab to.
+static func heart(size: float) -> PackedVector2Array:
+	var line := PackedVector2Array()
+	for i in 28:
+		var turn := TAU * i / 28.0
+		line.append(Vector2(16.0 * pow(sin(turn), 3.0), 13.0 * cos(turn) - 5.0 * cos(2.0 * turn) - 2.0 * cos(3.0 * turn) - cos(4.0 * turn) + 2.5) * size)
+	return line
 
 
 # A thick cord along `way`, which gives a place for every share from 0 to 1.

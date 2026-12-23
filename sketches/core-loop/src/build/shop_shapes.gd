@@ -7,11 +7,11 @@ const Kit := preload("res://src/build/shape_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 const OWN := {
-	"pylon_capacitor": Palette.COBALT, "runner_overclock": Palette.OLD_VERDIGRIS, "overpressure": Palette.COPPER, "fast_hands": Palette.LEDGER_CREAM,
+	"pylon_capacitor": Palette.COBALT, "runner_overclock": Palette.OLD_VERDIGRIS, "overpressure": Kit.OLD_COPPER, "fast_hands": Palette.LEDGER_CREAM,
 	"rivet_seam": Palette.OLD_VERDIGRIS, "brace_frame": Palette.SLATE_INK, "frost_barb": Palette.ICE, "hairline_fracture": Palette.SLATE,
-	"pin_setter": Palette.COPPER, "static_burr": Palette.ARC, "halo_rig": Palette.APRICOT, "patch_tether": Palette.COBALT,
-	"brass_drum": Palette.BRASS, "barrage_spring": Palette.APRICOT, "glide_vane": Palette.DAWN_VIOLET, "echo_locator": Palette.OLD_VERDIGRIS,
-	"flywheel": Palette.SLATE_INK, "beacon_lamp": Palette.COPPER, "domino_wire": Palette.LEDGER_CREAM, "spring_shims": Palette.COPPER,
+	"pin_setter": Kit.OLD_COPPER, "static_burr": Palette.ARC, "halo_rig": Palette.LEDGER_CREAM, "patch_tether": Palette.COBALT,
+	"brass_drum": Palette.BRASS, "barrage_spring": Kit.OLD_COPPER, "glide_vane": Palette.DAWN_VIOLET, "echo_locator": Palette.OLD_VERDIGRIS,
+	"flywheel": Palette.SLATE_INK, "beacon_lamp": Kit.OLD_COPPER, "domino_wire": Palette.LEDGER_CREAM, "spring_shims": Kit.OLD_COPPER,
 }
 const BURR_SPIKES := 20
 const ROUNDS := 6
@@ -60,11 +60,7 @@ static func add(piece: Node3D, id: String, own: Material, brass: Material, cream
 			Kit.rod(piece, Vector3(0.0, -0.55, -0.5), Vector3(0.0, -0.55, 0.5), 0.55, 0.55, brass)
 		"rivet_seam":
 			# A heart of plate, riveted down the middle.
-			var heart := PackedVector2Array()
-			for i in 28:
-				var turn := TAU * i / 28.0
-				heart.append(Vector2(16.0 * pow(sin(turn), 3.0), 13.0 * cos(turn) - 5.0 * cos(2.0 * turn) - 2.0 * cos(3.0 * turn) - cos(4.0 * turn) + 2.5) * 0.125)
-			Kit.slab(piece, heart, 0.7, Vector3.ZERO, own)
+			Kit.slab(piece, Kit.heart(0.125), 0.7, Vector3.ZERO, own)
 			Kit.box(piece, Vector3(0.75, 2.5, 0.9), Vector3(0.0, -0.1, 0.0), brass)
 			for i in 3:
 				Kit.ball(piece, 0.27, Vector3(0.0, 0.8 * (i - 1) - 0.1, 0.0), cream, Vector3(1.0, 1.0, 2.2))
@@ -115,7 +111,7 @@ static func add(piece: Node3D, id: String, own: Material, brass: Material, cream
 			Kit.ring(piece, 1.85, 0.2, Vector3.ZERO, own).basis = tilt
 			for i in 8:
 				var turn := TAU * i / 8.0
-				Kit.ball(piece, 0.36, tilt * Vector3(cos(turn), 0.0, sin(turn)) * 1.85, cream)
+				Kit.ball(piece, 0.36, tilt * Vector3(cos(turn), 0.0, sin(turn)) * 1.85, dark)
 		"patch_tether":
 			# A spanner on a cord.
 			var slant := Vector3(0.707, 0.707, 0.0)
@@ -141,7 +137,7 @@ static func add(piece: Node3D, id: String, own: Material, brass: Material, cream
 				Kit.tin(piece, 0.46, 0.46, 1.3, at, brass)
 				Kit.tin(piece, 0.03, 0.46, 1.1, at + Vector3(0.0, 1.2, 0.0), own)
 			Kit.box(piece, Vector3(3.6, 0.35, 1.2), Vector3(0.0, -0.7, 0.0), cream)
-			_coil(piece, 0.8, -2.1, -0.85, 3.0, 0.17, dark)
+			Kit.coil(piece, 0.8, -2.1, -0.85, 3.0, 0.17, dark)
 		"glide_vane":
 			# A bird of tin with its wings out.
 			Kit.rod(piece, Vector3(0.0, -1.5, 0.0), Vector3(0.0, 1.0, 0.0), 0.2, 0.42, brass)
@@ -187,9 +183,4 @@ static func add(piece: Node3D, id: String, own: Material, brass: Material, cream
 			# A spring between two plates.
 			for side: float in [-1.0, 1.0]:
 				Kit.box(piece, Vector3(3.0, 0.4, 1.7), Vector3(0.0, side * 1.85, 0.0), brass)
-			_coil(piece, 1.05, -1.7, 1.7, 3.5, 0.26, own)
-
-
-static func _coil(piece: Node3D, wide: float, low: float, high: float, turns: float, thick: float, mat: Material) -> void:
-	Kit.cord(piece, func(share: float) -> Vector3:
-		return Vector3(cos(share * TAU * turns) * wide, lerpf(low, high, share), sin(share * TAU * turns) * wide), roundi(turns * 14.0), thick, mat)
+			Kit.coil(piece, 1.05, -1.7, 1.7, 3.5, 0.26, own)
