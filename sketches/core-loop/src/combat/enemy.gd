@@ -311,6 +311,9 @@ var is_swarm := false
 var hangs := false
 # True while it carries something the player must tell from afar: the crowd's stand-in never takes its place.
 var stands_out := false
+# Let go in the air and not down yet, and how hard it came down until that is told.
+var _falls := false
+var _fell_mps := 0.0
 var _is_priority := false
 var _movement_index: RefCounted
 var _spatial_cx := SPATIAL_UNSET
@@ -731,6 +734,8 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	spec = spec_ref
 	hangs = false
 	stands_out = false
+	_falls = false
+	_fell_mps = 0.0
 	_clear_rank()
 	_spec_armour = String(spec_ref.get("armour", ""))
 	_refresh_priority()
@@ -1743,6 +1748,7 @@ func _move(delta: float, desired: Vector3) -> void:
 
 
 func _move_body(delta: float, desired: Vector3) -> void:
+	_tell_fall()
 	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0 and _reel_left <= 0.0:
 		_move_distant(delta, desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO)
 		return
@@ -1774,7 +1780,10 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		return
 	velocity.y -= GRAVITY * delta
 	var grounded := is_on_floor()
+	var falling := -velocity.y
 	_slide_body()
+	if _falls and is_on_floor():
+		_come_down(falling)
 	if is_on_floor() and velocity.y < 0.0:
 		velocity.y = 0.0
 	_wall_slam()
@@ -1800,9 +1809,12 @@ func _move_distant(delta: float, horizontal: Vector3) -> void:
 		next_velocity.y -= GRAVITY * delta
 		pos.y += next_velocity.y * delta
 		if pos.y <= floor_y:
+			if _falls:
+				_come_down(-next_velocity.y)
 			pos.y = floor_y
 			next_velocity.y = 0.0
 	else:
+		_falls = false
 		pos.y = floor_y
 		next_velocity.y = 0.0
 	velocity = next_velocity
@@ -3165,9 +3177,24 @@ func unhang(thrown: Vector3) -> void:
 	if not hangs:
 		return
 	hangs = false
+	_falls = true
 	global_basis = Basis.IDENTITY
 	velocity = thrown
 	_refresh_priority()
+
+
+func _come_down(speed: float) -> void:
+	_falls = false
+	_fell_mps = speed
+
+
+# Told one step after the touch: a machine that dies on it takes no more steps, and only its end is heard.
+func _tell_fall() -> void:
+	if _fell_mps <= 0.0:
+		return
+	if _reaction_bus != null and _reaction_bus.has_signal("enemy_fell"):
+		_reaction_bus.enemy_fell.emit(global_position - Vector3.UP * half_height, _fell_mps)
+	_fell_mps = 0.0
 
 
 func _dangle(_delta: float) -> void:

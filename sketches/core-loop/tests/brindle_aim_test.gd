@@ -11,6 +11,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const Toss := preload("res://src/boss/crate_toss.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 const CRUISE := 14.0
@@ -63,7 +64,8 @@ func _phase(next: int, hz: int) -> void:
 	if next > 1:
 		_boss.jump_to_phase(next)
 	var dt := 1.0 / hz
-	for line in LINES + LINES:
+	# In the furnace phase most lines run over iron, where no crate is meant to fall. So that phase takes longer.
+	for line in LINES + LINES + (LINES + LINES if next == 2 else []):
 		_line += 1
 		var at: Vector3 = _boss.arena.point_at(line[0], line[1], 1.05)
 		var way: Vector3 = (_boss.arena.global_position - at).slide(Vector3.UP).normalized().rotated(Vector3.UP, line[2])
@@ -95,7 +97,7 @@ func _follow(h, ball: Vector3, dt: float) -> void:
 			m.full = h.fill_fraction()
 			m.caught = h.contains(ball)
 			# The ball has been set down on another line since the throw.
-			m.broken = m.line != _line
+			m.broken = m.line != _line or _on_iron(ball)
 		return
 	if T.plant_active("--plant-creeping-edge"):
 		h.centre += Vector3.RIGHT * 0.02
@@ -112,6 +114,15 @@ func _follow(h, ball: Vector3, dt: float) -> void:
 			m.early = maxf(m.early, h.fill_fraction())
 	m.last = now
 	m.room = _way_out(h)
+
+
+# No crate is thrown where the iron burns, so a ball that rolls there is not aimed at.
+func _on_iron(ball: Vector3) -> bool:
+	var r: float = _boss.arena.radius_of(ball)
+	for o in _boss.active_hazards() + [_boss.reprise_preview()]:
+		if o != null and "slag" in o.attack_id and not o.aiming() and r + Toss.RADIUS > o.r_in and r - Toss.RADIUS < o.r_out:
+			return true
+	return false
 
 
 static func _shape(h) -> Array:

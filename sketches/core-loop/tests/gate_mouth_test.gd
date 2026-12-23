@@ -5,7 +5,8 @@ extends SceneTree
 # middle gate's mouth, in front of its middle or past it: the bar lifts about a second after the gates stand
 # (RewardGates.SLOW_S of standing slow, once READY_S is up), nothing is taken while the ball stands there, and rolling
 # on through the gate's middle, forward or back, takes that gate's part once. A ball that rolls through the middle at
-# 10 m/s as the gates rise takes nothing.
+# 10 m/s as the gates rise takes nothing, and neither does one that rolls slower and is still in front of the middle
+# when READY_S is up.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -21,8 +22,8 @@ const LIFT_BY_S := 1.5
 # Held still with the bar up: nothing is taken.
 const STAND_S := 1.0
 const ROLL_S := 4.0
-const THROUGH_M := 6.0
-const THROUGH_SPEED := 10.0
+# Metres in front of the middle, speed, and whether the player pushes on: through before READY_S is up, and after it.
+const THROUGHS := [[6.0, 10.0, true], [7.5, 5.5, false]]
 const THROUGH_WATCH_S := 3.0
 const LIFT := 1.05
 
@@ -55,7 +56,8 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = rate
 		for stand in STANDS:
 			await _stand_in_mouth(rate, stand)
-		await _roll_through(rate)
+		for through in THROUGHS:
+			await _roll_through(rate, through[0], through[1], through[2])
 	Engine.physics_ticks_per_second = RATES[0]
 	quit(_t.verdict())
 
@@ -106,20 +108,28 @@ func _stand_in_mouth(hz: int, stand: float) -> void:
 		float(took_tick + 1) / hz if took_tick >= 0 else -1.0])
 
 
-func _roll_through(hz: int) -> void:
+func _roll_through(hz: int, before_m: float, speed: float, pushed: bool) -> void:
 	var slot := await _enter()
 	var facing: Vector3 = slot["facing"]
-	var label := "%dHz rolling through the middle gate at %.0f m/s as it rises" % [hz, THROUGH_SPEED]
-	_place_ball(slot["line"] - facing * THROUGH_M, facing, THROUGH_SPEED)
+	var label := "%dHz rolling through the middle gate at %.0f m/s as it rises" % [hz, speed]
+	_place_ball(slot["line"] - facing * before_m, facing, speed)
+	if not pushed:
+		_source.hold = {}
 	await _ticks(1)
 	_taken.clear()
 	_game.flow.unseal()
-	var crossed := false
+	var gates = _build.gates
+	var stood := 0.0
+	var crossed_s := -1.0
 	for i in roundi(THROUGH_WATCH_S * hz):
 		await physics_frame
-		crossed = crossed or (_game.player.shown_position() - slot["line"]).dot(facing) >= 0.0
+		stood += 1.0 / hz if gates.is_open() and gates.visible else 0.0
+		if crossed_s < 0.0 and (_game.player.shown_position() - slot["line"]).dot(facing) >= 0.0:
+			crossed_s = stood
 	_source.hold = {}
-	_t.check("%s: it crosses and takes nothing" % label, crossed and _taken.is_empty(), "crossed %s, took %s" % [crossed, _taken])
+	_t.check("%s: it crosses and takes nothing" % label, crossed_s >= 0.0 and _taken.is_empty(), "crossed when they had stood %.2f s, took %s" % [crossed_s, _taken])
+	_t.check("%s: the gates had stood %s than %.0f s" % [label, "less" if pushed else "longer", RewardGates.READY_S],
+		crossed_s >= 0.0 and (crossed_s < RewardGates.READY_S) == pushed, "%.2f s" % crossed_s)
 
 
 func _enter() -> Dictionary:

@@ -86,6 +86,8 @@ signal attack_cued(fight_id: String, attack_id: String, seconds_until: float)
 signal boss_weak_point_hit(point_id: String)
 signal boss_reeled(at: Vector3, scrap: int)
 signal boss_defeated
+signal boss_spoke(line_id: String)
+signal quiet_scene(on: bool)
 
 signal enemy_rebounded(enemy: Node3D, speed: float)
 signal enemy_pinned(enemy: Node3D, damage: float)
@@ -93,6 +95,8 @@ signal enemy_ringed_out(kind: String, at: Vector3)
 # A beaten heavy machine has just gone off shift.
 signal pack_offshift(kind: String, at: Vector3)
 signal enemy_walled(enemy: Node3D, at: Vector3, normal: Vector3, speed: float)
+# The first touch of the ground after it hung in the air, at its feet.
+signal enemy_fell(at: Vector3, speed: float)
 signal vault_kicked(at: Vector3, speed: float)
 signal gauge_charging(ability_id: String)
 signal gauge_released(ability_id: String, fraction: float)
@@ -137,6 +141,8 @@ signal interact_fired(family: String, device_id: String, at: Vector3)
 signal ambush_ended(device_id: String, won: bool, at: Vector3)
 # `how` is "killed", "torn" or "let_go": see hung_machine.gd.
 signal hung_machine_ended(holder_id: String, how: String, at: Vector3)
+# The ball has gone by it, once. It may stay at its work for a while yet.
+signal hung_machine_passed(holder_id: String)
 signal bet_resolved(device_id: String, won: bool, stake: int, at: Vector3)
 
 signal line_state_changed(state: String, target: Node3D, at: Vector3, cause: String)

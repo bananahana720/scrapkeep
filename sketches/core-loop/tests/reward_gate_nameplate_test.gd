@@ -625,7 +625,7 @@ func _game_part() -> void:
 	for _i in 20:
 		await process_frame
 	_t.check("G. the dear piece's name is one more to keep clear of", gates.keep_clear_rects().size() == without + 1, "%d names, %d without it, the piece at %s on screen" % [gates.keep_clear_rects().size(), without, root.get_camera_3d().unproject_position(gates.beside["top"]) if gates.beside.has("top") else "none"])
-	_t.check("G. the bubble makes way for the dear piece's name", bubble.position.y > base_y, "y %.1f seat %.1f" % [bubble.position.y, base_y])
+	_t.check("G. the bubble makes way for the dear piece's name", bubble.position.y > base_y, "y %.1f seat %.1f, bubble %s '%s', names %s" % [bubble.position.y, base_y, bubble.size, bubble.text if bubble.visible else "", gates.keep_clear_rects()])
 	# Gates open: once the bubble has settled it is clear of the shown names.
 	for _i in 40:
 		await process_frame

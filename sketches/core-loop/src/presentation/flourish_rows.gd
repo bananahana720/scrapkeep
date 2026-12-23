@@ -134,7 +134,6 @@ const ROWS := {
 			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "card": ["THE WAKING", "Woken. Again."]},
 		]},
 	"waking_rout": {"priority": 3, "on": "rout", "boss": "waking", "settle": 0.64, "quiet": 0.48,
-		"world": COLLAPSE, "fall": {"twist": 2.8, "tilt": 0.48, "travel": 1.5, "lift": 2.1, "sink": 1.35},
 		"full": [{"kind": "stamp", "at": LAND, "for": 0.92, "text": "STILLED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}],
 		"short": [{"kind": "stamp", "at": LAND_SHORT, "for": 0.68, "text": "STILLED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
 	"highdraft_cold_open": {"priority": 1, "on": "cold_open", "world_id": 3,

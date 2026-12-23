@@ -806,9 +806,17 @@ static func head_of(body: Node) -> String:
 	return String(row.crew) if row is Dictionary and row.has("crew") else FoeShapes.head_of(body)
 
 
+# Where a machine shows itself. A boss that moves about says so, and INF while it wants no mark.
+func _face_of(body: Node3D) -> Vector3:
+	var boss = game.ctx.boss if game.flow.state_name() == "boss" else null
+	if is_instance_valid(boss) and boss.has_method("whereabouts"):
+		return boss.whereabouts()
+	return body.global_position + Vector3.UP * HEAD_LIFT_M
+
+
 # What the machine's head points at: the part that has to be struck, if it names one.
 func _head_aim() -> Vector3:
-	return foe.family_point_at() if foe.has_method("family_point_at") else foe.global_position + Vector3.UP * HEAD_LIFT_M
+	return foe.family_point_at() if foe.has_method("family_point_at") else _face_of(foe)
 
 
 # Where to go in the fight, once that has left the picture and until it is well back in it: the water the fight
@@ -825,6 +833,9 @@ func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 		_to_water = to_water
 		_foe_away = false
 	var at: Vector3 = place + Vector3.UP * WHERE_LIFT_M if to_water else _head_aim()
+	if not at.is_finite():
+		_foe_away = false
+		return {}
 	var hands_over := point_out and not to_water
 	var back := screen if hands_over else inner
 	var out := screen.grow(EDGE_HIDE_INSET) if hands_over else screen
@@ -851,7 +862,7 @@ func _head_beside(cam: Camera3D, view: Rect2, taken: Array[Rect2], ball: Vector3
 	var at := _head_aim()
 	var held: Vector2 = _beside_side
 	_beside_side = Vector2.ZERO
-	if cam.is_position_behind(at):
+	if not at.is_finite() or cam.is_position_behind(at):
 		return {}
 	var middle := cam.unproject_position(at)
 	var off := maxf(middle.distance_to(cam.unproject_position(at + cam.global_basis.x * BESIDE_M)), BESIDE_PX)
@@ -888,8 +899,8 @@ func _way_behind(cam: Camera3D, at: Vector3, seen: Vector2) -> Vector2:
 # Whether the machine can be seen now. A big one stands behind nothing for long.
 func in_picture(body: Node3D, size: Vector2, behind_rock: bool) -> bool:
 	var cam := _projection_camera()
-	var at := body.global_position + Vector3.UP * HEAD_LIFT_M
-	return not cam.is_position_behind(at) and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(at)) \
+	var at := _face_of(body)
+	return at.is_finite() and not cam.is_position_behind(at) and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(at)) \
 		and (not behind_rock or in_sight(cam, at))
 
 

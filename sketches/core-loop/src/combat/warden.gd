@@ -931,6 +931,12 @@ func chunk_count() -> int:
 	return 3 if _is_mounted_dam() or _is_mounted_flume() or _is_moored_isle() else BossPosture.CHUNKS
 
 
+# How far the piece in work is broken, 0..1, where the fight counts that itself.
+func work() -> float:
+	var done = spec.get("work")
+	return done.call() if done is Callable and done.is_valid() else 0.0
+
+
 func chunks_lost() -> int:
 	_lost_peak = maxi(_lost_peak, chunk_count() - phase_chunks_left())
 	return _lost_peak

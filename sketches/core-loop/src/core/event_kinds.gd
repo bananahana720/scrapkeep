@@ -75,6 +75,8 @@ const ROWS := {
 	"attack_cued": {"group": "combat", "color": Palette.BRASS, "shape": "chevron", "sound": "ratchet_cue", "hud": "", "objective": "", "priority": 2},
 	"boss_weak_point_hit": {"group": "combat", "color": Palette.BRASS, "shape": "burst", "sound": "boss_weak_hit", "hud": "", "objective": "", "priority": 1},
 	"boss_reeled": {"group": "economy", "color": Palette.AMBER, "shape": "square", "sound": "scrap_tick", "hud": "", "objective": "", "priority": 1},
+	"quiet_scene": {"group": "flow", "color": Palette.BRASS, "shape": "none", "sound": "", "hud": "", "objective": "", "priority": 0},
+	"boss_spoke": {"group": "flow", "color": Palette.BRASS, "shape": "none", "sound": "", "hud": "", "objective": "", "priority": 0},
 	"boss_defeated": {"group": "flow", "color": Palette.BRASS, "shape": "star", "sound": "stinger_boss_defeated", "hud": "", "objective": "", "priority": 3},
 	"threat_rose": {"group": "event", "color": Palette.RUST, "shape": "chevron", "sound": "threat_up", "hud": "Threat rising", "objective": "", "priority": 2},
 	"enemy_rebounded": {"group": "combat", "color": Palette.SAND, "shape": "chevron", "sound": "shell_spring", "sound_next": "rebound_spring_snap", "hud": "", "objective": "", "priority": 1},
@@ -87,6 +89,7 @@ const ROWS := {
 	"heat_laid": {"group": "flow", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"great_ball_rolls": {"group": "flow", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"prizes_hung": {"group": "flow", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
+	"enemy_fell": {"group": "combat", "color": Palette.SANDSTONE, "shape": "burst", "sound": "land_thud", "hud": "", "objective": "", "priority": 1},
 	"enemy_ringed_out": {"group": "combat", "color": Palette.COPPER, "shape": "arrow", "sound": "near_whoosh", "sound_next": "ring_out_fall", "hud": "", "objective": "", "priority": 1},
 	"vault_kicked": {"group": "movement", "color": ClassDef.SABLE_COLOR, "shape": "ring", "sound": "pylon_eject", "sound_next": "sable_octave_leap", "hud": "", "objective": "", "priority": 1},
 	"gauge_charging": {"group": "combat", "color": Palette.SAND, "shape": "ring", "sound": "beacon_hum", "sound_next": "motif_accumulate", "hud": "", "objective": "", "priority": 1},
@@ -154,11 +157,12 @@ const ROWS := {
 	"trade_taken": {"group": "event", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"hunt_opened": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"hunt_locked": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
+	"hung_machine_passed": {"group": "event", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 }
 
 const GRAMMAR_SIGNALS := ["prompt_shown", "escape_window", "slot_selected", "slot_cast", "line_skill_expired",
 	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "overflow_cashed", "trade_taken", "moment_seen",
-	"hunt_opened", "hunt_locked"]
+	"hunt_opened", "hunt_locked", "hung_machine_passed"]
 
 const JUICE := {
 	"enemy_struck": {"stop_ms": 10.0, "stop_per_damage": 0.4, "stop_min_ms": 12.0, "stop_cap_ms": 40.0,
@@ -207,6 +211,7 @@ const JUICE := {
 		"db": [-10.0, 1.0], "pitch": [1.2, 0.8], "fx": {"slam_dust": 18, "crack_debris": 12}},
 	"enemy_walled": {"min_speed": 8.0, "full_speed": 30.0, "shake": 0.14, "near_m": 14.0,
 		"db": [-12.0, -2.0], "pitch": [1.05, 0.75], "fx": {"slam_dust": 12, "crack_debris": 8}},
+	"enemy_fell": {"min_speed": 6.0, "full_speed": 24.0, "db": [-10.0, 2.0], "pitch": [1.05, 0.7], "fx": {"slam_dust": 12, "crack_debris": 6}},
 	"sticky_stuck": {"fx": {"spark_core": 8, "spark_halo": 8}},
 	"breach_opened": {"fx": {"dig_debris": 10, "dig_dust": 12}, "low": {"dig_debris": 4, "dig_dust": 5}},
 	"cache_spent": {"fx": {"cache_ember": 24, "cache_wisp": 6}},
@@ -321,6 +326,8 @@ const WEIGHT_EXEMPT := {
 	"boss_attack_telegraphed": "Threat, windup and floor cues keep their committed geometry and sound; impact must not restyle them.",
 	"boss_phase_changed": "Run and stage lifecycle owns music and cleanup, not an impact.",
 	"boss_reeled": "Reward and economy ladders own the cue; rewards never stop time. Its strike is enemy_struck.",
+	"quiet_scene": "Clears display, music and room tone for a scene; nothing lands.",
+	"boss_spoke": "The caller bubble speaks the line in its own voice; nothing lands.",
 	"caisson_knock": "Threat, windup and floor cues keep their committed geometry and sound; impact must not restyle them.",
 	"caisson_roof": "Threat, windup and floor cues keep their committed geometry and sound; impact must not restyle them.",
 	"cause_armed": "The verb or ability grammar owns this cue; its landed strike is enemy_struck.",
@@ -346,6 +353,7 @@ const WEIGHT_EXEMPT := {
 	"heft_class_dropped": "Reward and economy ladders own the cue; rewards never stop time.",
 	"hold_ended": "Threat, windup and floor cues keep their committed geometry and sound; impact must not restyle them.",
 	"hold_started": "Threat, windup and floor cues keep their committed geometry and sound; impact must not restyle them.",
+	"hung_machine_passed": "Nothing has struck anything: it tells the machine's holder.",
 	"interact_armed": "World, interaction and activity rows own their contextual glyph and sound.",
 	"field_tool": "Hardware has its own sound. An actual strike is carried by enemy_struck.",
 	"interact_fired": "World, interaction and activity rows own their contextual glyph and sound.",
@@ -356,6 +364,7 @@ const WEIGHT_EXEMPT := {
 	"jumped": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
 	"landed": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
 	"bumped": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
+	"enemy_fell": "Its own fall deals no damage; the thud and the dust are juice.gd's.",
 	"enemy_walled": "A thrown body stopped by a wall deals no damage; its thud, dust and stagger are juice.gd's and enemy.gd's.",
 	"launched": "Ball motion preserves momentum; its existing camera and cue profile owns it.",
 	"line_skill_loaded": "The verb or ability grammar owns this cue; its landed strike is enemy_struck.",

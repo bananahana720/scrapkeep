@@ -2198,12 +2198,15 @@ func touches(other: Node3D) -> bool:
 	return _rigid.touching(other) or (is_instance_valid(other) and _strike_target == other)
 
 
-# A body that gives way costs the ball nothing: it rolls on through at the speed it came in with.
-func roll_through(body: PhysicsBody3D) -> void:
+# A body that gives way costs the ball nothing: it rolls on through at the speed it came in with. A `way`
+# bends the line it leaves on, and that speed stays.
+func roll_through(body: PhysicsBody3D, way := Vector3.ZERO) -> void:
 	var before := pre_contact_velocity()
 	exceptions.hold(body)
 	exceptions.release(body)
-	if before.slide(Vector3.UP).length() > planar_velocity().length() + 0.5:
+	if way != Vector3.ZERO:
+		before = way.normalized() * before.length()
+	if way != Vector3.ZERO or before.slide(Vector3.UP).length() > planar_velocity().length() + 0.5:
 		set_velocity_now(before)
 
 

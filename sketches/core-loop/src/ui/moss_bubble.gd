@@ -160,6 +160,7 @@ func _ready() -> void:
 	_game.events.warden_sighted.connect(_on_warden_sighted)
 	_game.events.warden_engaged.connect(_on_warden_engaged)
 	_game.events.boss_arena_entered.connect(_on_boss_arena_entered)
+	_game.events.boss_spoke.connect(_on_boss_spoke)
 	_game.events.boss_attack_telegraphed.connect(func(_id: String, seconds: float): _attack_s = maxf(_attack_s, seconds))
 	_connect_calls()
 	_game.events.shot_fired.connect(func(_w: String, _from: Vector3, _to: Vector3): _moved_on())
@@ -284,6 +285,20 @@ func _on_boss_arena_entered() -> void:
 	_attack_s = 0.0
 	_talk.clear()
 	_queue_intro(_zone_of(_game.run.stage), false)
+
+
+func _on_boss_spoke(line_id: String) -> void:
+	var row: Dictionary = LoreRows.BOSS_LINES.get(line_id, {})
+	if row.is_empty():
+		return
+	_end_exchange(false)
+	_end_intro()
+	_end_call()
+	var who := String(row["speaker"])
+	var words := String(row["text"])
+	var voice_s := _voice(who, words)
+	_say("%s: %s" % [LoreRows.SPEAKERS[who], words], "moss_beat", "boss", 0.0, false, "", who, voice_s)
+	_hold = maxf(_hold, voice_s)
 
 
 func _queue_intro(zone: String, warden: bool) -> void:
