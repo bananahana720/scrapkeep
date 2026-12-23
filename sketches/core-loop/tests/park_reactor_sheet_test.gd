@@ -32,8 +32,13 @@ class Yard extends Node:
 		get: return self
 	var terrain: Yard:
 		get: return self
+	var root: Yard:
+		get: return self
+	var world: Yard:
+		get: return self
 
 	func engaged() -> bool: return true
+	func shut_launcher(_id: String, _shut: bool) -> void: pass
 	func shown_position() -> Vector3: return at
 	func planar_velocity() -> Vector3: return linear_velocity
 	func body() -> Yard: return self

@@ -325,6 +325,7 @@ const BALL_CLEARANCE := 2.0 * Tuning.RADIUS + 0.1
 const LAUNCHER_BITE_R := 1.5
 const LAUNCHER_BITE_LIFT := 2.4
 const LAUNCHER_SNAP_SCALE := 2.0
+const LID_M := 0.5
 const VALVE_BITE_R := 1.35
 const VALVE_YANK_MIN_SPEED := 7.0
 const WALL_BITE_R := 1.4
@@ -794,6 +795,7 @@ func reset() -> void:
 		if l.cradle != null:
 			l.cradle.reset()
 		l["cycle"] = SteamCycle.new(SteamCycle.ON_DEMAND, l["spec"]["charge"], 0.0)
+		shut_launcher(l.spec.id, false)
 		_set_bite_enabled(l.get("bite_body"), true)
 	for c in cables:
 		c["rest"] = 0.0
@@ -1000,6 +1002,9 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			facts.append({"kind": "fact", "fact": "launcher_charging", "at": l["mouth"]})
 		var wants := String(l.spec.get("wants", ""))
 		var powered: bool = wants.is_empty() or (_strike != null and _strike.powered(l.spec.id))
+		if _is_shut(l):
+			_needle(l["needle"], 0.0)
+			continue
 		_needle(l["needle"], l["cycle"].gauge() if powered else 0.0)
 		if not wants.is_empty():
 			l.ring.visible = powered
@@ -1960,10 +1965,46 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", mouth + Vector3.UP * LAUNCHER_BITE_LIFT, LAUNCHER_BITE_R, self)
 	var collar := _attach_bite_collar(bite_body, 1.35)
 	var ride = RideRail.arc(String(spec["style"]), mouth, target, float(spec["floor"]), float(spec["floor"]), float(spec["min_flight"]), gravity)
+	var guide: Node3D
 	if guide_marks != null and is_instance_valid(guide_marks):
-		guide_marks.flight(String(spec["id"]), mouth, ride, target, float(spec["radius"]), spec)
-	return {"spec": spec, "root": root, "mouth": mouth, "aim": aim, "cradle": cradle, "ring": ring, "needle": needle, "arm": arm, "cycle": null,
+		guide = guide_marks.flight(String(spec["id"]), mouth, ride, target, float(spec["radius"]), spec)
+	return {"spec": spec, "guide": guide, "lid": null, "root": root, "mouth": mouth, "aim": aim, "cradle": cradle, "ring": ring, "needle": needle, "arm": arm, "cycle": null,
 		"bite_body": bite_body, "bite_collar": collar}
+
+
+# A shut launcher wears a lid and throws nobody. Its steam, its ring and its painted landing are gone meanwhile.
+func shut_launcher(id: String, shut: bool) -> void:
+	for l in launchers:
+		if l.spec.id != id or _is_shut(l) == shut:
+			continue
+		if l.lid == null:
+			l.lid = _build_lid(l)
+		l.lid.visible = shut
+		l.ring.visible = not shut
+		if l.arm != null:
+			l.arm.visible = not shut
+		if is_instance_valid(l.guide):
+			l.guide.visible = not shut
+		_set_bite_enabled(l.get("bite_body"), not shut)
+
+
+func _is_shut(l: Dictionary) -> bool:
+	return l.lid != null and l.lid.visible
+
+
+# Only a launcher that is shut at some time has a lid.
+func _build_lid(l: Dictionary) -> MeshInstance3D:
+	var radius := float(l.spec.radius)
+	var plate := CylinderMesh.new()
+	plate.top_radius = radius * 0.8
+	plate.bottom_radius = radius
+	plate.height = LID_M
+	var lid := MeshInstance3D.new()
+	lid.mesh = plate
+	lid.material_override = _rust_mat
+	lid.position = l.mouth + Vector3.DOWN * (1.0 - LID_M * 0.5)
+	l.root.add_child(lid)
+	return lid
 
 
 func _launcher_pose(l: Dictionary) -> void:

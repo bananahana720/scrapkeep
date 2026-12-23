@@ -27,6 +27,8 @@ const LEAP := 3.0
 # So fast and so straight a leap heads for the drum.
 const LEAP_SPEED := 6.0
 const LEAP_AIM := 0.5
+# It would throw the ball out of the yard, onto the ledge above.
+const YARD_VENT := "apron_overlook_geyser"
 
 # The winch yields to the rider. Use the combat door for the hit, but
 # don't leave a solid kinematic body across the takeoff or the runout.
@@ -169,12 +171,18 @@ func plate_targets(w) -> Array[Dictionary]:
 	return out
 
 
+# Where the player should be: at the foot of the water that comes next, or null while it runs and the drum itself is the mark.
+func where_now(w):
+	return null if sheet_live() else foot(w)
+
+
 func step(w, delta: float) -> void:
 	var ctx = w.fleet.ctx
 	var player = ctx.player
 	var ball: Vector3 = player.shown_position()
 	var v: Vector3 = player.body().linear_velocity
 	var pouring := sheet_live()
+	ctx.root.world.shut_launcher(YARD_VENT, w.hp > 0.0)
 	var before := count.lamps()
 	var asleep: bool = not ctx.flow.engaged()
 	if asleep and not _in_picture(w):

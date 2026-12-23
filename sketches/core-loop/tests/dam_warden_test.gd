@@ -95,6 +95,7 @@ func _run() -> void:
 	await _dial(w)
 	w = await _again()
 	await _glances(w)
+	await _way(await _again())
 	w = await _again()
 	d = w.mount_driver
 	p.body().velocity_setting.connect(func(): writes += 1)
@@ -184,6 +185,40 @@ func _aim_from(w, at: Vector3) -> Dictionary:
 	game.camera.snap((w.global_position - at) * Vector3(1, 0, 1))
 	var eye: Vector3 = at + (at - w.global_position).normalized() * 6.0 + Vector3.UP
 	return game.aim_along(eye, eye.direction_to(w.global_position)).duplicate()
+
+
+# While the Warden stands, the vent at the edge of the yard throws nobody out of it, and from anywhere in the yard
+# the foot of the next water is the place to go.
+func _way(w) -> void:
+	var hz := Engine.physics_ticks_per_second
+	var p = game.player
+	var d = w.mount_driver
+	var vent = game.world.contraptions[1].launchers.filter(func(l): return l.spec.id == Dam.YARD_VENT)[0]
+	_place(1.05, Vector3.BACK)
+	for i in 6:
+		await physics_frame
+	t.check("the vent is shut while the Warden stands", vent.lid.visible and not vent.ring.visible and not vent.arm.visible)
+	var highest := func(seconds: float) -> float:
+		var most := -INF
+		p.reset_to(vent.mouth + Vector3.UP * 0.5)
+		for i in int(seconds * hz):
+			await physics_frame
+			most = maxf(most, p.shown_position().y - vent.mouth.y)
+		return most
+	var rose: float = await highest.call(5.0)
+	t.check("and a ball on it stays down", rose < 3.0, "%.1f m" % rose)
+	t.check("the fight goes on from there", game.flow.engaged())
+	d.count.time = -1.0
+	var go: Array = game.hud.edge_markers.targets().filter(func(mark): return mark.has("go"))
+	t.check("from the vent the foot of the next water is marked", go.size() == 1 and (go[0].at - d.foot(w)).slide(Vector3.UP).length() < 0.1, str(go))
+	t.check("with a sign on the mark", go.size() == 1 and go[0].icon != "")
+	d.count.time = Count.COUNT + 0.1
+	t.check("while the water runs the drum is the mark", w.where_now() == null and d.plate_targets(w).size() == 1)
+	w.hp = 0.0
+	await physics_frame
+	t.check("once it has fallen the vent has its ring, its steam and its landing back", not vent.lid.visible and vent.ring.visible and vent.arm.visible and vent.guide.visible)
+	rose = await highest.call(5.0)
+	t.check("and throws a ball again", rose > 10.0, "%.1f m" % rose)
 
 
 # Its drum has no guard to break, so it wears no cross and the hook neither offers nor bites it.

@@ -265,6 +265,11 @@ func family_point_at() -> Vector3:
 	return at
 
 
+# The place this fight sends the player to, or null when its machine is the mark.
+func where_now():
+	return mount_driver.where_now(self) if mount_driver != null and mount_driver.has_method("where_now") else null
+
+
 func family_open() -> bool:
 	return _posture.staggered
 
