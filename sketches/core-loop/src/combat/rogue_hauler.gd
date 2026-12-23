@@ -145,7 +145,7 @@ func _physics_process(delta: float) -> void:
 # before the ball comes too near, loses a piece as it brakes, and is found loading it.
 func _step_wait(delta: float) -> void:
 	var to := _floor_to_reach()
-	_bolts = _bolts or (to != Vector3.ZERO and _flat_to_ball().length() <= float(HAUL.bolts_at))
+	_bolts = _bolts or (not gives_way and to != Vector3.ZERO and _flat_to_ball().length() <= float(HAUL.bolts_at))
 	if _bolts and not _there and to.length() <= float(HAUL.bolts_near):
 		_there = true
 		_wants = _let_fall(_heads * 4.0 + Vector3.UP * 4.0)

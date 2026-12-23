@@ -47,6 +47,9 @@ const ROLLING := 6.0
 const LEFT_AT := 16.0
 const BACK_AT := 8.0
 const ROLLS_ON := 4.0
+# A Warden that would call into its fight waits this long at most, and only while the ball is still in that fight.
+const HOLDS_WARDEN_S := 60.0
+const APART_S := 5.0
 
 var meeting := 1
 var leaving := false
@@ -57,6 +60,13 @@ var has_arrived := false
 # Where it comes down next while it is in the air.
 var goes_to := Vector3.INF
 
+# Something bigger has its fight: until that is over it does not begin its own.
+var gives_way := false
+var held_s := 0.0
+
+var _holds := false
+var _time_up := false
+var _apart_for := 0.0
 var _hurt := {}
 var _hurt_by := RAMMED
 var _rush := 0.0
@@ -84,6 +94,8 @@ func take_place(row_of_place: Dictionary) -> void:
 
 # Whether the ball has come far enough, and rolled for long enough, for it to begin.
 func _may_start() -> bool:
+	if gives_way or (_waits_for_warden() and place.has("ends_past_z") and _ball().z > float(place.ends_past_z)):
+		return false
 	return (not place.has("starts_past_z") or _ball().z > float(place.starts_past_z)) \
 		and _on_ground_for >= float(place.get("starts_after_ground_s", 0.0)) \
 		and _rolled_for >= float(place.get("starts_after_rolling_s", 0.0))
@@ -91,6 +103,34 @@ func _may_start() -> bool:
 
 func in_the_fight() -> bool:
 	return has_arrived and not leaving and not is_dead()
+
+
+func _waits_for_warden() -> bool:
+	return bool(place.get("waits_for_warden", false))
+
+
+func give_way(to_it: bool) -> void:
+	gives_way = to_it
+	if to_it and (has_arrived or not _waits_for_warden()):
+		break_off()
+
+
+# From the first time this is asked its time runs. Sent away by that, it holds the Warden until it is gone.
+func holds_warden() -> bool:
+	if leaving:
+		return _time_up
+	if not in_the_fight() or _apart_for >= APART_S:
+		return false
+	_holds = true
+	return true
+
+
+func _watch_its_time(delta: float) -> void:
+	_apart_for = 0.0 if ball_in_reach() else _apart_for + delta
+	held_s += delta if _holds else 0.0
+	if held_s >= HOLDS_WARDEN_S:
+		_time_up = true
+		break_off()
 
 
 # It has come down where it can be fought: now it gets its plate and its mark.
@@ -115,6 +155,7 @@ func _watch(delta: float) -> void:
 		return
 	_met_for += delta
 	_hold_the_rest(delta)
+	_watch_its_time(delta)
 	if (meeting == 1 and _met_for >= MEETING_S) or (place.has("ends_past_z") and _ball().z > float(place.ends_past_z)):
 		break_off()
 
@@ -212,7 +253,8 @@ func on_struck(hit_kind: String, part: String, result: Dictionary) -> void:
 	_lean_way = way.normalized() if way.length() > 0.1 else Vector3.FORWARD
 	_lean = 1.0
 	_tear_off(_lean_way * _rush * 0.6 + Vector3.UP * 9.0)
-	_rammed_well()
+	if not gives_way:
+		_rammed_well()
 
 
 func _rammed_well() -> void:

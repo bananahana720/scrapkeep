@@ -1378,8 +1378,8 @@ func _physics_process(delta: float) -> void:
 	_step_net(delta, player.shown_position(), velocity)
 	if not riding:
 		_watch_rogue(ball)
-	if rogue != null and ctx.flow != null and ctx.flow.big_fight_on():
-		rogue.break_off()
+	if rogue != null and ctx.flow != null:
+		rogue.give_way(ctx.flow.big_fight_on())
 	_watch_layer(delta, ball)
 	if flood.visible:
 		flood.render()
@@ -1553,8 +1553,15 @@ func _spawn_miniboss(at: Vector2) -> void:
 		ctx.spawner.spawn_enemy(MINIBOSS_FALLBACK, terrain.drop_point(x, z, 2.4))
 
 
+# Asked by a Warden before it calls: a rogue has its fight with this ball, or is just leaving it because its time is up.
+func rogue_holds_warden() -> bool:
+	return is_instance_valid(rogue) and rogue.holds_warden()
+
+
 func _watch_rogue(ball: Vector3) -> void:
 	if not RogueDirector.wakes(rogue_plan, ball):
+		return
+	if ctx.flow != null and ctx.flow.big_fight_on() and bool(rogue_plan.get("place", {}).get("waits_for_warden", false)):
 		return
 	var plan: Dictionary = rogue_plan
 	rogue_plan = {}

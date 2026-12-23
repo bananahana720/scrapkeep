@@ -91,11 +91,11 @@ func step(warden, delta: float) -> void:
 	_show_height(warden)
 	var target = warden.target
 	var away := Vector2(target.ball_position().x - rig.global_position.x, target.ball_position().z - rig.global_position.z).length()
-	_called = _called or away <= CALL_REACH
+	_called = _called or (away <= CALL_REACH and not _rogue_holds(warden))
 	# The fight is on from the moment the job is first said, so no other job arrives in the middle of it.
 	if _called:
 		_wake(warden)
-	ore.step(delta, away <= ENGAGE_REACH, hoist.phase)
+	ore.step(delta, _called and away <= ENGAGE_REACH, hoist.phase)
 
 
 func on_chunk_lost(warden, left: int) -> void:
@@ -206,6 +206,11 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 	hoist.strike(i, 0.0, warden.target.heft(), false, hoist.slam_speed())
 	slams += 1
 	ore.shake()
+
+
+# One after the other: the hoist does not call into a fight that a rogue has on this floor.
+func _rogue_holds(warden) -> bool:
+	return warden.fleet != null and warden.fleet.ctx.root.world.rogue_holds_warden()
 
 
 # A crew that was waiting for the Warden to wake stands down.

@@ -139,6 +139,16 @@ func break_off() -> void:
 	pass
 
 
+# Told every tick whether something bigger has its fight.
+func give_way(to_it: bool) -> void:
+	if to_it:
+		break_off()
+
+
+func holds_warden() -> bool:
+	return false
+
+
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	_setup_common(target_ref, terrain_ref, root_ref, live_ref, spec_ref)
 	kind = String(spec.get("kind", "rogue_crane"))

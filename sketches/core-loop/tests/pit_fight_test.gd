@@ -6,7 +6,7 @@ extends SceneTree
 # Mistimed rolls (slam too early, too late, not at all, off the lane) are thrown too: a miss may cost the lift, never
 # the ball's speed. Then one whole fight, from the first slam to the open gate.
 # A person comes in at an angle and from the side, so those rolls are thrown as well.
-# `-- skip0`, `-- skip1`, `-- slants`, `-- sides`, `-- misses`, `-- ore`, `-- retry` or `-- fight` runs one part.
+# `-- rogue`, `-- skip0`, `-- skip1`, `-- slants`, `-- sides`, `-- misses`, `-- ore`, `-- retry` or `-- fight` runs one part.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -17,6 +17,7 @@ const Rig := preload("res://src/combat/pit_hoist_rig.gd")
 const Ore := preload("res://src/combat/pit_ore_fall.gd")
 const Fight := preload("res://src/combat/pit_fight.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
+const Rival := preload("res://src/combat/rival.gd")
 
 const SPEEDS := [14.0, 24.0, 34.0]
 const LANES := [-5.0, 0.0, 5.0]
@@ -107,6 +108,8 @@ func _initialize() -> void:
 			_ore_damage()
 		if parts.is_empty() or "retry" in parts:
 			await _retry_fall()
+		if parts.is_empty() or "rogue" in parts:
+			await _one_after_the_other()
 		if parts.is_empty() or "fight" in parts:
 			await _whole_fight()
 	quit(t.verdict())
@@ -557,6 +560,115 @@ func _take_ore(velocity: Vector3) -> int:
 
 
 # A retry between the prop breaking and the cage landing must not leave a second deck over the new shaft.
+# A rogue has its fight on the floor before the hoist: one fights, the other waits.
+func _one_after_the_other() -> void:
+	await _again()
+	var usual := await _ticks_to_call()
+	t.check("without a rogue the hoist calls as soon as the ball is in its circle", usual <= 3, "%d ticks" % usual)
+	await _again()
+	_rogue(35.0)
+	t.check("a rogue that only stands there holds nothing back", await _ticks_to_call() == usual)
+	await _again()
+	var away := _rogue(35.0)
+	away.take_place({})
+	away.begin_act(away.Act.RUN)
+	away.set_physics_process(false)
+	var apart := 0
+	while not game.flow.engaged() and apart < 10 * Engine.physics_ticks_per_second:
+		away.step_sim(1.0 / Engine.physics_ticks_per_second)
+		away.global_position = _floor_at(95.0)
+		apart += 1
+		await _stay()
+	t.check("nor one the ball has left", absf(float(apart) / Engine.physics_ticks_per_second - Rival.APART_S) < 0.5, "%.1f s" % (float(apart) / Engine.physics_ticks_per_second))
+	await _again()
+	var beaten := _rogue(35.0)
+	beaten.meet(2)
+	beaten.take_place({})
+	beaten.begin_act(beaten.Act.RUN)
+	for i in 30:
+		await _stay()
+	t.check("the hoist waits while the rogue fights the ball", beaten.in_the_fight() and beaten.held_s > 0.2 and not game.flow.engaged() and pit.job(warden) == "", "%.2f s" % beaten.held_s)
+	game.ctx.spawner.strike(beaten, "runner", 99999.0)
+	t.check("and calls at once when it is beaten", await _ticks_to_call() <= usual + 1)
+	await _again()
+	var late := _rogue(35.0)
+	late.take_place({})
+	late.begin_act(late.Act.RUN)
+	await _stay()
+	late.held_s = Rival.HOLDS_WARDEN_S - 0.2
+	for i in 6:
+		await _stay()
+	var stays: bool = late.in_the_fight() and is_equal_approx(Rival.HOLDS_WARDEN_S, 60.0)
+	var together := false
+	var gone := 0
+	while is_instance_valid(late) and gone < 10 * Engine.physics_ticks_per_second:
+		together = together or game.flow.engaged()
+		gone += 1
+		await _stay()
+	t.check("after 60 s the rogue leaves, and no call comes before it is gone", stays and not together and not is_instance_valid(late), "gone after %d ticks more" % gone)
+	t.check("then the hoist calls", await _ticks_to_call() <= usual + 1)
+	# The Warden has its fight now.
+	var waits := _rogue(35.0)
+	waits.take_place({"waits_for_warden": true, "starts_past_z": -100000.0})
+	var plan := {"kind": "rogue_skip", "at": Vector2(_floor_at(35.0).x, _floor_at(35.0).z), "radius_m": 20.0, "trigger_m": 200.0, "place": {"waits_for_warden": true}}
+	game.world.rogue_plan = plan
+	for i in Engine.physics_ticks_per_second:
+		await _stay()
+	t.check("once the hoist has called no rogue starts, and none wakes", game.flow.engaged() and is_instance_valid(waits) and not waits.started and not waits.leaving and game.world.rogue == waits and not game.world.rogue_plan.is_empty())
+	game.world.rogue_plan = {}
+	warden.queue_free()
+	for i in 6:
+		await _stay()
+	t.check("with the Warden gone it starts", is_instance_valid(waits) and waits.started)
+	await _again()
+
+
+func _again() -> void:
+	game.flow.retry_stage()
+	for i in 400:
+		await physics_frame
+		if i > 4 and game.ctx.terrain.is_ready(3) and is_instance_valid(game.flow.warden):
+			break
+	warden = game.flow.warden
+	pit = warden.mount_driver.pit
+	game.run.set_max_hp(99999.0)
+	player.source.hold = {}
+	player.reset_to(_floor_at(35.0))
+	await physics_frame
+
+
+func _out() -> Vector3:
+	return pit.rig.bearings[0]
+
+
+# So far out from where the ball waits, which is just inside the hoist's circle.
+func _floor_at(further: float) -> Vector3:
+	var at: Vector3 = pit.rig.global_position + _out() * (Fight.CALL_REACH - 5.0 + further)
+	return Vector3(at.x, game.ctx.terrain.height(at.x, at.z) + 1.05, at.z)
+
+
+func _rogue(further: float) -> Node3D:
+	var rogue = game.ctx.spawner.spawn_enemy("rogue_skip", _floor_at(further) + Vector3.UP * 1.6)
+	rogue.live = func(): return true
+	rogue.take_place({"starts_past_z": 100000.0})
+	rogue.left.connect(func(_at: Vector3, _wound: String): game.world.rogue = null, CONNECT_ONE_SHOT)
+	game.world.rogue = rogue
+	return rogue
+
+
+func _stay() -> void:
+	player.reset_to(_floor_at(0.0))
+	await physics_frame
+
+
+func _ticks_to_call() -> int:
+	var ticks := 0
+	while not game.flow.engaged() and ticks < 60:
+		ticks += 1
+		await _stay()
+	return ticks
+
+
 func _retry_fall() -> void:
 	var old = pit.rig
 	var paint: BaseMaterial3D = old.props[0].material_override
