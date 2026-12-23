@@ -45,6 +45,7 @@ var physics_start := 0
 var physics_usec := 0
 var physics_ticks := 0
 var vp: RID
+var waited := 0.0
 
 
 func _initialize() -> void:
@@ -375,12 +376,23 @@ func _stage_ready(now: int, calls: int, ticks: int) -> bool:
 	return warm_ticks >= Engine.physics_ticks_per_second * 6 and settled_draws >= SETTLE_DRAWS
 
 
+# How long the game's main thread has stood ready while other work had its core, in ms. -1 where the
+# system does not say.
+static func _core_wait() -> float:
+	var file := FileAccess.open("/proc/self/schedstat", FileAccess.READ)
+	var said := file.get_line().split(" ", false) if file != null else PackedStringArray()
+	return float(said[1]) / 1000000.0 if said.size() > 1 else -1.0
+
+
 func _sample() -> void:
 	var now := Time.get_ticks_usec()
 	var elapsed := physics_usec
 	var ticks := physics_ticks
 	physics_ticks = 0
 	physics_usec = 0
+	var wait := _core_wait()
+	var core_wait := wait - waited if wait >= 0.0 else -1.0
+	waited = wait
 	var calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	if first == 0:
 		if now > warm_until + WARMUP_GRACE_US:
@@ -411,7 +423,7 @@ func _sample() -> void:
 		"primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		"gpu_ms": RenderingServer.viewport_get_measured_render_time_gpu(vp),
 		"render_cpu_ms": RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
-		"physics_ms": elapsed / 1000.0, "physics_ticks": ticks})
+		"physics_ms": elapsed / 1000.0, "physics_ticks": ticks, "core_wait_ms": core_wait})
 	last = now
 	if now - first < spec.sample_s * 1000000.0:
 		return
