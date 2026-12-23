@@ -301,10 +301,14 @@ func _capture_in_real_park(out_dir: String) -> void:
 		root.get_texture().get_image().save_jpg(out_dir.path_join(String(sh[0])), 0.9)
 
 	# 9. Broken post (1.0 s later: fallen post & bar lie completely outside x = -6..6).
+	var gy0: float = (ground.call(SPOT_XZ.x, SPOT_XZ.y, 0.0) as Vector3).y
+	var gy_bar: float = (ground.call(-7.35, SPOT_XZ.y + 5.6, 0.0) as Vector3).y
+	var gy_tip: float = (ground.call(-9.5, SPOT_XZ.y + 5.6, 0.0) as Vector3).y
+	print("CURTAIN break_ground_dy origin=%.3f bar=%.3f tip=%.3f" % [0.0, gy_bar - gy0, gy_tip - gy0])
 	curtain.reset()
 	curtain.break_post(-1, Vector3.BACK)
-	cam.position = origin + Vector3(-2.5, 6.5, -13.0)
-	cam.look_at(origin + Vector3(-5.2, 0.6, 3.5), Vector3.UP)
+	cam.position = origin + Vector3(-2.2, 6.2, -10.5)
+	cam.look_at(origin + Vector3(-6.2, 0.4, 4.5), Vector3.UP)
 	ball_node.call("reset_to", origin + Vector3(0.0, BALL_R, 2.0))
 	for k in 60:
 		curtain.step(1.0 / 60.0, origin + Vector3(0.0, BALL_R, 2.0), Vector3(0.0, 0.0, 20.0), cam.position)

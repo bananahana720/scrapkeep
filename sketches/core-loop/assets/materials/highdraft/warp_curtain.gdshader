@@ -126,18 +126,24 @@ void vertex() {
 	if (u_fall > 0.001) {
 		float f = u_fall * u_fall * (3.0 - 2.0 * u_fall);
 		float u_bar = clamp((sx + 4.4) / 8.8, 0.0, 1.0);
-		float fall_x = u_fall_bar_x + sin(phase * 2.3) * 0.08;
+		// Subtract instance translation sx so Godot's model transform roots cords along u_fall_bar_x.
+		float fall_x = (u_fall_bar_x - sx) + sin(phase * 2.3) * 0.04;
 		float fall_z = u_fall_bar_z + (u_bar - 0.5) * 8.8 * u_fall_dir;
-		float drape_out = u_fall_side * (0.18 + frac * slen * 0.45);
-		// Emerge cleanly over the top of the 0.34 m fallen crossbar, then spill limp onto the deck.
-		float drape_h = mix(0.36, 0.11, smoothstep(0.0, 0.22, frac)) + 0.015 * sin(phase);
+		float loose = smoothstep(0.08, 0.35, frac);
+		float drape_out = u_fall_side * (-0.08 + frac * slen * 0.44);
+		// Emerge cleanly across the top of the 0.34 m fallen crossbar, then spill limp onto the deck.
+		float over_bar = smoothstep(0.08, 0.24, frac);
+		float drape_h = mix(0.38, 0.11, over_bar) + 0.015 * sin(phase);
 		float drape_y = -(6.0 - 0.34 * 0.45) + drape_h;
 		vec3 fall_pos = vec3(
-			fall_x + drape_out + sin(phase * 3.1 + frac * 4.0) * 0.10,
-			drape_y + VERTEX.x * 1.1,
-			fall_z + cos(phase * 2.7 + frac * 3.0) * 0.12 + VERTEX.z * 1.1
+			fall_x + drape_out + sin(phase * 3.1 + frac * 4.0) * 0.10 * loose,
+			drape_y + VERTEX.x * 1.15,
+			fall_z + cos(phase * 2.7 + frac * 3.0) * 0.12 * loose + VERTEX.z * 1.15
 		);
 		p = mix(p, fall_pos, f);
+		// Rotate cylinder normal horizontally so sunlight lights the top of the draped hemp cords.
+		vec3 fall_n = normalize(vec3(0.0, VERTEX.x, VERTEX.z) + vec3(0.0, 0.0001, 0.0));
+		NORMAL = normalize(mix(NORMAL, fall_n, f));
 	}
 
 	VERTEX = p;

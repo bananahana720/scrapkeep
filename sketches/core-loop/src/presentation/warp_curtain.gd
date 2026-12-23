@@ -435,7 +435,7 @@ func _build() -> void:
 	_threads.material_override = _mat
 	_threads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_threads.visibility_range_end = SEEN_M
-	_threads.extra_cull_margin = 10.0
+	_threads.extra_cull_margin = 12.0
 	_threads.position = Vector3(0.0, BAR_HEIGHT_M - BAR_SIZE_M.y * 0.45, 0.0)
 	add_child(_threads)
 
