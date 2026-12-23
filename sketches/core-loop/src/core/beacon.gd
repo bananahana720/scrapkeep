@@ -435,12 +435,6 @@ func retire_ring() -> void:
 	_ring.hide()
 
 
-# A Warden that stands on this very spot is the mark itself. The capture volume keeps working.
-func stand_aside() -> void:
-	retire_ring()
-	hide()
-
-
 func show_progress(value: float) -> void:
 	progress = clampf(value, 0.0, duration)
 	_refresh()

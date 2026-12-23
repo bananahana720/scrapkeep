@@ -101,6 +101,7 @@ func install(w) -> void:
 	w.replace_posture(PumpPosture.new())
 	w.posture_model().chunks = w.chunk_count()
 	w.set_meta("warden_hint", "")
+	w.set_meta("hides_beacon", true)
 	w.hide_placeholder_body()
 	for child in w.get_children():
 		if child is CollisionShape3D:
@@ -109,7 +110,7 @@ func install(w) -> void:
 	if w.fleet != null and is_instance_valid(w.fleet.ctx.camera):
 		w.fleet.ctx.camera.frame_above_ball(w)
 	if w.fleet != null:
-		w.fleet.ctx.flow.beacon.stand_aside()
+		w.fleet.ctx.flow.beacon.retire_ring()
 	_stand(w)
 	_offer(w, true)
 

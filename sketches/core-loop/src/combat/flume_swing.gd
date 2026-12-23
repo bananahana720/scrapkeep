@@ -9,7 +9,8 @@ const LAST_STRAND := 0.5
 const BANK := 15.0
 const TROUGH := 23.0
 const RIM := 40.0
-const RAM := 0.34
+# Four blows open a cap. The line does it in one swing.
+const RAM := 0.25
 const WAITS := 0.99
 const HELP := 20.0
 const REVERSE := 2.8

@@ -70,7 +70,8 @@ func _run() -> void:
 	t.check("death opens the outlet", not is_instance_valid(prior.gate))
 	t.check("death resets the line", w.mount_driver != prior and w.mount_driver.swing.lift == 0.0 and not w.mount_driver.swing.hooked)
 	w.mount_driver.swing.lift = 0.6
-	game.flow.enter_stage(1, Vector3.ZERO, false)
+	# The Dam's Warden hides the beacon too.
+	game.flow.enter_stage(3, Vector3.ZERO, false)
 	await _frames(3)
 	t.check("the next park has its beacon and readiness ring", readiness.visible and game.flow.beacon.visible)
 	t.check("no pump on the Dam", not game.flow.warden.mount_driver is Pump)
@@ -322,7 +323,7 @@ func _bank(id: String) -> void:
 	var course = game.world.activities.site("surge_run").course
 	t.eq("reserved trestles", course.model.held_standing(), 3)
 	for phase in 3:
-		for pass_index in 3:
+		for pass_index in 4:
 			var booms = w.mount_driver.booms
 			var out: Vector3 = (booms.mouth() * Vector3(1, 0, 1)).normalized()
 			var from: Vector3 = centre + out * 35.0

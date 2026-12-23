@@ -157,7 +157,8 @@ func _wrong_way_stays_down() -> void:
 	t.check("the wrong way the wheel stays down", top < 0.3, "%.2f m" % top)
 
 
-# Whoever lets go and never smashes flies past, off the drum's wall and back toward the middle without ever standing still,
+# Whoever lets go and never smashes flies past, off the drum's wall and back toward the middle. Straight into the wall the
+# ball is slow for the moment of the bounce, no longer,
 # and finds the mouth down on the floor again. On the line some part of the pump is always in the picture.
 func _miss(speed: float, far: float, looks_back: bool) -> void:
 	var case := "%.0f m/s from %.0f m, no smash%s" % [speed, far, ", looking back" if looks_back else ""]
@@ -168,20 +169,27 @@ func _miss(speed: float, far: float, looks_back: bool) -> void:
 	t.check(case + ": on the line the pump stays in the picture", _longest["any"] < 0.1, str(_longest))
 	_begin_watch()
 	var least := INF
+	var slow := 0
+	var slowest := 0
 	var furthest := 0.0
 	var out := 0.0
 	for tick in roundi(hz * 2.8):
 		var back: Vector3 = driver.pressure.origin - game.player.shown_position()
 		if looks_back and tick > hz * 0.4:
 			game.camera.yaw = rotate_toward(game.camera.yaw, atan2(-back.x, -back.z), deg_to_rad(200.0) / hz)
+		var was: Vector3 = game.player.shown_position()
 		await _frames(1)
 		out = Vector2(back.x, back.z).length()
 		furthest = maxf(furthest, out)
-		least = minf(least, game.player.planar_velocity().length())
+		# Falling down the wall is moving too.
+		var speed_now: float = game.player.shown_position().distance_to(was) * hz
+		least = minf(least, speed_now)
+		slow = slow + 1 if speed_now < 5.0 else 0
+		slowest = maxi(slowest, slow)
 	if looks_back:
 		t.check(case + ": one look back shows the pump again", _longest["any"] < 0.7, str(_longest))
 		t.check(case + ": the ball is on its way back", out < furthest - 3.0, "%.1f m out, now %.1f m" % [furthest, out])
 	_blind = {}
 	t.eq(case + ": no hit", w.posture_model().chunks, chunks)
-	t.check(case + ": the ball keeps rolling", least > 5.0, "%.1f m/s" % least)
+	t.check(case + ": the ball keeps rolling", slowest < hz * 0.4, "%.2f s under 5 m/s, least %.1f m/s" % [float(slowest) / hz, least])
 	t.check(case + ": the mouths come down again", driver.booms.tip < 0.2, "%.2f" % driver.booms.tip)
