@@ -32,6 +32,8 @@ const RAM := "ram"
 const SLAM := "slam"
 const BOW_REACH := 1.0
 const CRUSH_PASS := 0.3
+# How long the speed a blow gave is not turned on whoever dealt it.
+const SHOVED_GRACE := 0.4
 # A light machine that survives a ram is thrown aside and lies this long.
 const GIVE_WAY_SPEED := 12.0
 const GIVE_WAY_SECONDS := 1.0
@@ -97,6 +99,9 @@ var dunk := Dunk.new()
 var redline := Redline.new()
 var _landing_mult := 1.0
 var _strike_target: Node3D
+# Untyped: the dealer may be freed while the grace runs.
+var _shoved_by = null
+var _shoved_left := 0.0
 var _strike_kind := ""
 var _approach_speed := 0.0
 var set_piece_phase := Callable()
@@ -346,6 +351,7 @@ func visual_root() -> Node3D:
 
 
 func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
+	_shoved_left = 0.0
 	_bank_pending = {}
 	_drags.clear()
 	_clear_speed_bank()
@@ -741,6 +747,7 @@ func _physics_process(delta: float) -> void:
 	_was_hooked = kit.hooked
 	_publish_line(delta)
 	dunk.tick(delta)
+	_shoved_left = maxf(0.0, _shoved_left - delta)
 	if redline.mode != Redline.OFF:
 		redline.tick(delta, state.tier, ball_position(), state.velocity.length())
 	_tick_chain(delta)
@@ -1517,6 +1524,19 @@ func _step_crush_timers(delta: float) -> void:
 		_end_crush(int(id))
 
 
+# A blow from `dealer` is about to push the ball. A ball already fast enough to ram was coming at
+# them by itself; otherwise the speed the blow gives does not ram them for a moment.
+func shoved_by(dealer: Node3D) -> void:
+	if _at_ram_speed(state.planar_speed()):
+		return
+	_shoved_by = dealer
+	_shoved_left = SHOVED_GRACE
+
+
+func _spares(body: Node3D) -> bool:
+	return _shoved_left > 0.0 and is_instance_valid(_shoved_by) and body == _shoved_by
+
+
 func _try_crush(body: Node3D) -> void:
 	if _frozen or not body.is_in_group("enemy"):
 		return
@@ -1524,6 +1544,12 @@ func _try_crush(body: Node3D) -> void:
 	# A smash the line brings home lands even on a body just rammed.
 	if _crushing.has(id) or (_rammed.has(id) and Augments.landing_body(kit) != body):
 		return
+	# The bow reaches all round, and a ball only crushes what it is moving into.
+	if Augments.landing_body(kit) != body:
+		var to: Vector3 = body.global_position - ball_position()
+		to.y = 0.0
+		if _spares(body) or planar_velocity().dot(to) <= 0.0:
+			return
 	var speed := planar_velocity().length()
 	var bowl := should_bowl_swarm(body, speed)
 	if not bowl and (state.tier < SpeedTier.CRUISE or not crush_check.is_valid() or not crush_check.call(body, RAM, speed)):
@@ -2198,7 +2224,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 	elif not gives and _rebounding(enemy, before, normal):
 		_rebound(enemy, normal, before, planar, away)
 	# A ball moving off from a machine that ran into it is not ramming it.
-	elif _at_ram_speed(planar) and before.dot(away) > 0.0:
+	elif _at_ram_speed(planar) and before.dot(away) > 0.0 and not _spares(enemy):
 		if gives or _can_bowl(enemy):
 			var eid := enemy.get_instance_id()
 			_crushing[eid] = true
@@ -2323,7 +2349,7 @@ func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, aw
 	enemy.knock(away + Vector3.UP * 0.2, 6.0 * _landing_mult)
 	enemy.flash()
 	shockwave.emit(enemy.global_position, 0.8)
-	if _at_ram_speed(planar):
+	if _at_ram_speed(planar) and not _spares(enemy):
 		_strike_body(enemy, RAM, planar, -before.dot(normal))
 		_bowl_if_killed(enemy, away, Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult))
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
