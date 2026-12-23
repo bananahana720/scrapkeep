@@ -1857,6 +1857,7 @@ def sink_band(y):
 def sink_walls(s, cols, rows, inset, color_fn, y_top=-3.0, y_bot=-97.0):
     """Covers the three wall planes with a grid of cards; color_fn(wall, i, j, y_mid) paints them."""
     walls = []
+    rings = {name: sink_section(name, inset, 16, SINK_TUBE_FREE) for name in "EW"}
     for sx in (-1, 1):
         z0, z1 = -100.0, sink_wall_z(y_bot) - 0.4
         walls.append((("E" if sx > 0 else "W"), lambda a, y, sx=sx: (sx * (sink_wall_x(y) - inset), y, a), z0, z1, (-sx, 0.0, 0.0)))
@@ -1867,7 +1868,8 @@ def sink_walls(s, cols, rows, inset, color_fn, y_top=-3.0, y_bot=-97.0):
                 aa, ab = a0 + (a1 - a0) * i / n_cols, a0 + (a1 - a0) * (i + 1) / n_cols
                 ya, yb = y_bot + (y_top - y_bot) * j / rows, y_bot + (y_top - y_bot) * (j + 1) / rows
                 c = color_fn(name, i, j, (ya + yb) / 2)
-                card(s, [at(aa, ya), at(ab, ya), at(ab, yb), at(aa, yb)], c, normal)
+                for piece in sink_around([(aa, ya), (ab, ya), (ab, yb), (aa, yb)], rings[name]):
+                    s.poly([at(a, y) for a, y in piece], c, up=normal)
     xs = sink_south_xs(2.0 * sink_wall_x(y_bot) / cols)
     at = lambda a, y: (a, y, sink_wall_z(y, a) - inset)
     for i, (aa, ab) in enumerate(zip(xs, xs[1:])):
@@ -1942,8 +1944,9 @@ def sink_near(name, ua, ub):
 
 def sink_cap(name, ua, ub, y0, y1):
     """The furthest before the plane that rock may stand there for the park's timber on the wall."""
-    return min([cap for wall, a, b, lo, hi, cap in SINK_KEEP if wall == name and ub > a and ua < b and y1 > lo and y0 < hi],
-               default=99.0)
+    cap = min([cap for wall, a, b, lo, hi, cap in SINK_KEEP if wall == name and ub > a and ua < b and y1 > lo and y0 < hi],
+              default=99.0)
+    return cap
 
 
 def sink_cuts(a0, a1, lo, hi, seed):
@@ -1967,6 +1970,263 @@ def sink_beds():
         out.append((y, top, flow, k))
         y, k = top, k + 1
     return out
+
+
+# A return tube of the map (its row in park_sinkhole.json has return_m) runs out through the west wall near the floor
+# and comes back higher up. The wall is open just there: rock, backing and solid body end at the tube's own outline.
+# Without such a row the wall is whole. Course in src/world/water_tube.gd is the same sum.
+SINK_TUBE_EASE = 24.0
+SINK_TUBE_MESH = (40, 1.5)  # SIDES and STEP_M of its picture
+SINK_TUBE_FREE = 0.15  # rock and body stay this far off the bore
+SINK_TUBE_TIGHT = 0.02  # and the dark face behind the rock, which closes the last slit
+SINK_NICHE_END = -56.0  # from here on the solid ground stands behind the east wall
+SINK_BODY = 0.15  # the walls' solid body stands this far before the plane, in the middle of the foot's rock
+
+
+def sink_tubes():
+    """The return tubes of the map as functions of s: (length, middle, along, side, up, half width, half height) in the landmark's frame."""
+    rows = json.loads((SKETCH / "src/world/park/park_sinkhole.json").read_text())["contraption_rows"]
+    out = []
+    for row in rows:
+        if row["kind"] != "water_tube" or not row.get("return_m"):
+            continue
+        turn = row["turn_m"] + SINK_TUBE_EASE
+        rate = TAU * row["turns"] / row["turn_m"]
+        straight = row["lead_m"] + turn + row["tail_m"]
+        r, back = row["bend_r"], row["return_m"]
+        assert row["yaw_deg"] == 0 and (180.0 / row["rise_deg"]) % 1 == 0, (row["id"], "only an elbow straight up")
+        total = straight + r * math.pi + back
+        h = math.radians(row["heading_deg"])
+        fwd, side = (math.sin(h), 0.0, math.cos(h)), (math.cos(h), 0.0, -math.sin(h))
+        start = FRAMES["landmark_sinkhole"].local(*row["from"])
+
+        def at(s, row=row, turn=turn, rate=rate, straight=straight, r=r, back=back, total=total, fwd=fwd, side=side, start=start):
+            q = min(max(s - row["lead_m"], 0.0), turn)
+            left = turn - q
+            ease = SINK_TUBE_EASE
+            twist = (rate * q * q / (2 * ease) if q < ease else rate * (q - ease / 2) if left > ease else
+                     rate * (turn - ease) - rate * left * left / (2 * ease))
+            a = min(max(s - straight, 0.0) / r, math.pi)
+            run, rise = min(s, straight) + r * math.sin(a), r * (1.0 - math.cos(a))
+            run -= max(0.0, s - (total - back))
+            middle = vadd(vadd(start, fwd, run), UP, rise)
+            up = vadd(vscale(fwd, -math.sin(a)), UP, math.cos(a))
+            across = vadd(vscale(side, math.cos(twist)), up, math.sin(twist))
+            tall = vadd(vscale(side, -math.sin(twist)), up, math.cos(twist))
+            k = min(max((s - total + row["lip"][2]) / row["lip"][2], 0.0), 1.0)
+            k = k * k * (3.0 - 2.0 * k)
+            return middle, across, tall, row["bore"][0] + (row["lip"][0] - row["bore"][0]) * k, row["bore"][1] + (row["lip"][1] - row["bore"][1]) * k
+
+        out.append((total, at))
+    return out
+
+
+def sink_section(name, depth, count, grow):
+    """The convex outlines [(run, height)] of the tubes where they cut the east or west wall `depth` before its plane,
+    from the floor up. Their sides touch the tube, their corners stand off it."""
+    sx = 1.0 if name == "E" else -1.0
+    out = []
+    for total, at in sink_tubes():
+        sides_n, step = SINK_TUBE_MESH
+        steps = math.ceil(total / step)
+        parts, last, before = [], None, None
+        for i in range(steps + 1):
+            m, across, tall, hw, hh = at(total * i / steps)
+            ring = [vadd(vadd(m, across, math.sin(TAU * j / sides_n) * (hw + grow)), tall, -math.cos(TAU * j / sides_n) * (hh + grow)) for j in range(sides_n)]
+            past = [sx * p[0] - (sink_wall_x(p[1]) - depth) for p in ring]
+            found = []
+            # Every edge of the tube's picture: round it, along it and across each face.
+            pairs = [(past[j - 1], ring[j - 1], past[j], ring[j]) for j in range(sides_n)]
+            if before:
+                pairs += [(before[0][k], before[1][k], past[j], ring[j]) for j in range(sides_n) for k in (j, j - 1)]
+            before = (past, ring)
+            for a, p, b, q in pairs:
+                if (a > 0) != (b > 0):
+                    hit = vlerp(p, q, a / (a - b))
+                    if -101.0 < hit[2] < 48.0:  # north of the walls another tube grazes their plane
+                        found.append((hit[2], hit[1]))
+            if found:
+                if last is None or i > last + 1:
+                    parts.append([])
+                parts[-1] += found
+                last = i
+        for points in parts:
+            sides = []
+            for j in range(count):
+                n = (math.sin(TAU * j / count), -math.cos(TAU * j / count))
+                sides.append((n, max(n[0] * z + n[1] * y for z, y in points)))
+            ring = []
+            for (n, k), (m, l) in zip(sides, sides[1:] + sides[:1]):
+                turn = n[0] * m[1] - n[1] * m[0]
+                ring.append(((k * m[1] - l * n[1]) / turn, (l * n[0] - k * m[0]) / turn))
+            if max(z for z, _ in ring) - min(z for z, _ in ring) < 0.2:
+                continue
+            assert min(z for z, _ in ring) > -98.0 and max(z for z, _ in ring) < 46.0, (name, ring, "a tube cuts the wall's end")
+            out.append(ring)
+    return sorted(out, key=lambda ring: min(y for _, y in ring))
+
+
+def sink_beside(ring, y):
+    """The run from where to where the outline is open at height y. Over or under it: the point of its tip."""
+    runs = []
+    for (za, ya), (zb, yb) in zip(ring, ring[1:] + ring[:1]):
+        if (ya <= y) != (yb <= y):
+            runs.append(za + (zb - za) * (y - ya) / (yb - ya))
+    if runs:
+        return min(runs), max(runs)
+    tip = min(ring, key=lambda p: abs(p[1] - y))[0]
+    return tip, tip
+
+
+def sink_joint(rings, y0, y1, side):
+    """A straight joint from height y0 to y1 beside the opening: side -1 before it, 1 past it. Its run at both ends."""
+    a, b = (side * max(side * sink_beside(ring, y)[0 if side < 0 else 1] for ring in rings) for y in (y0, y1))
+    off = 0.0
+    for z, y in (p for ring in rings for p in ring):
+        if y0 < y < y1:
+            off = max(off, side * (z - (a + (b - a) * (y - y0) / (y1 - y0))))
+    return a + side * off, b + side * off
+
+
+def sink_round(ring):
+    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:] + ring[:1]))
+    return ring if area > 0 else ring[::-1]
+
+
+def sink_around(poly, rings):
+    """The convex pieces of a convex outline [(run, height)] that lie outside the openings."""
+    pieces = [poly]
+    for ring in rings:
+        ring = sink_round(ring)
+        rest = []
+        for piece in pieces:
+            inner = piece
+            cut = []
+            for (za, ya), (zb, yb) in zip(ring, ring[1:] + ring[:1]):
+                n = (yb - ya, za - zb)
+                k = n[0] * za + n[1] * ya
+                outer = clip(inner, (-n[0], -n[1]), -k)
+                inner = clip(inner, n, k)
+                if len(outer) > 2:
+                    cut.append(outer)
+                if len(inner) < 3:
+                    break
+            rest += cut if len(inner) > 2 else [piece]
+        pieces = rest
+    return pieces
+
+
+def sink_plate(s_poly, a0, a1, y0, y1, rings):
+    """One flat rectangle of the west wall with its openings: each opening in a frame of its own, few long triangles."""
+    level = y0
+    for ring in map(sink_round, rings):
+        za, zb = min(z for z, _ in ring), max(z for z, _ in ring)
+        ya, yb = min(y for _, y in ring), max(y for _, y in ring)
+        lo, hi = max(y0, ya - 0.05), min(y1, yb + 0.05)
+        if ya < y0 + 0.05:  # it reaches down to the plate's edge
+            for piece in sink_around([(a0, y0), (a1, y0), (a1, hi), (a0, hi)], [ring]):
+                s_poly(piece)
+            level = hi
+            continue
+        if lo > level:
+            s_poly([(a0, level), (a1, level), (a1, lo), (a0, lo)])
+        corners = [(a0, lo), (a1, lo), (a1, hi), (a0, hi)]
+        middle = ((za + zb) / 2, (ya + yb) / 2)
+
+        def quarter(p):
+            return (0 if p[0] < middle[0] else 1) if p[1] < middle[1] else (2 if p[0] >= middle[0] else 3)
+
+        for p, q in zip(ring, ring[1:] + ring[:1]):
+            cp, cq = quarter(p), quarter(q)
+            s_poly([corners[cp], q, p])
+            if cp != cq:
+                s_poly([corners[cp], corners[cq], q])
+        level = hi
+    s_poly([(a0, level), (a1, level), (a1, y1), (a0, y1)])
+
+
+# The park's rock stands over the foot of the west wall's north end: run up to there and height up to there are inside it.
+SINK_BURIED = (-71.0, -46.0)
+
+
+def sink_buried(name, u1, y1):
+    return name == "W" and u1 <= SINK_BURIED[0] and y1 <= SINK_BURIED[1]
+
+
+def sink_open(name, depths, u0, u1, y0, y1):
+    """The opening a piece of the wall runs into, or None: (outlines over the piece's depths, outline at the wall's
+    back). The tube turns about its line, so the outline is another one at every depth."""
+    if name == "S":
+        return None
+    keys = [k / 10.0 for k in range(math.floor(min(depths) * 10.0), math.ceil(max(depths) * 10.0) + 1, 2)]
+    for at in keys + [SINK_DEEP]:
+        if (name, at) not in SINK_OPENINGS:
+            # The broken ends run straight from front to back while the tube bends: they keep further off at the back.
+            SINK_OPENINGS[name, at] = sink_section(name, at, 48, SINK_TUBE_FREE + (0.12 if at == SINK_DEEP else 0.0))
+    # A tube that only turns inside the rock opens its front but not its back.
+    for front in SINK_OPENINGS[name, keys[-1]]:
+        middle = [sum(c) / len(front) for c in zip(*front)]
+        rings = [ring for at in keys for ring in SINK_OPENINGS[name, at] if sink_within(ring, middle, 8.0)]
+        deep = [ring for ring in SINK_OPENINGS[name, SINK_DEEP] if sink_within(ring, middle, 8.0)]
+        runs = [z for ring in rings for z, y in ring if y0 - 0.5 < y < y1 + 0.5]
+        if runs and min(runs) < u1 and max(runs) > u0:
+            return rings, deep[0] if deep else rings[0]
+    return None
+
+
+def sink_within(ring, point, slack):
+    return all(min(q[k] for q in ring) - slack < point[k] < max(q[k] for q in ring) + slack for k in (0, 1))
+
+
+SINK_OPENINGS = {}
+
+
+def sink_split(s, place, edges, y, d, limits, rings, deep, colour, facing, seed):
+    """A block of the wall that a tube runs through: what is left of it before and past the opening, each with a broken
+    end down to the wall's back. edges (ua, va, ub, vb) and y (y00, y10, y11, y01) as in sink_rock. Says whether the
+    block's own two ends are still there."""
+    ua, va, ub, vb = edges
+    y00, y10, y11, y01 = y
+    low, high = min(y00, y10), max(y01, y11)
+    far, near = limits
+    kept = []
+    for side in (-1, 1):
+        cut, back = [], []
+        for outlines, at in ((rings, cut), ([deep], back)):
+            j0, j1 = sink_joint(outlines, low, high, side)
+            for lo, hi, y0, y1, u in ((ua, ub, y00, y10, j0), (va, vb, y01, y11, j1)):
+                # The joint runs from low to high, the block's own slanted edge meets it a little further in.
+                for _ in range(3):
+                    there = y0 + (y1 - y0) * min(max((u - lo) / max(0.01, hi - lo), 0.0), 1.0)
+                    u = j0 + (j1 - j0) * (there - low) / max(0.01, high - low)
+                at.append(min(max(u, lo), hi) if at is cut else u)
+        ends = ((ua, va), cut) if side < 0 else (cut, (ub, vb))
+        if max(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1]) < 0.3:
+            kept.append(False)
+            continue
+        kept.append(True)
+
+        def corner(u, top, k):
+            a, b = (va, vb) if top else (ua, ub)
+            t = (u - a) / max(0.01, b - a)
+            ya, yb = (y01, y11) if top else (y00, y10)
+            da, db = (d[3], d[2]) if top else (d[0], d[1])
+            depth = da + (db - da) * t
+            if k:
+                depth = min(near, max(far, depth + 0.5 * (rnd(*seed, side, top, 120) - 0.5)))
+            return u, ya + (yb - ya) * t, depth
+
+        (l0, l1), (r0, r1) = ends
+        c = [corner(l0, 0, side > 0), corner(r0, 0, side < 0), corner(r1, 1, side < 0), corner(l1, 1, side > 0)]
+        h0, h1 = max(0.3, c[3][1] - c[0][1]), max(0.3, c[2][1] - c[1][1])
+        middle = (l0 + r0) / 2
+        sink_face(s, [place(*q) for q in c], colour, facing(middle), [(0.0, h0), (0.0, h1), (h1, 0.0), (h0, 0.0)])
+        b0, b1 = (l0, back[0]) if side < 0 else (back[0], r0)
+        sink_face(s, [place(b0, c[0][1], SINK_DEEP), place(b1, c[1][1], SINK_DEEP), place(*c[1]), place(*c[0])], colour, (0.0, -1.0, 0.0))
+        e0, e1 = (c[1], c[2]) if side < 0 else (c[0], c[3])
+        along = vscale(vsub(place(middle + 0.5, low, 0.0), place(middle - 0.5, low, 0.0)), -side)
+        sink_face(s, [place(*e0), place(back[0], e0[1], SINK_DEEP), place(back[1], e1[1], SINK_DEEP), place(*e1)], colour, along)
+    return kept
 
 
 def sink_heave(a, k):
@@ -1997,6 +2257,10 @@ def sink_backing(s):
         if name == "S":
             runs += [sx * x for x, _z in SINK_ALCOVE for sx in (-1, 1)]
         runs = sorted(set(runs))
+        if name != "S":
+            sink_plate(lambda points: sink_face(s, [place(a, y, SINK_DEEP) for a, y in points], colour, facing(0.0)),
+                       runs[0], runs[-1], SINK_FLOOR - 0.5, SINK_RIM_Y - 0.5, sink_section(name, SINK_DEEP, 22, SINK_TUBE_TIGHT))
+            continue
         for ua, ub in zip(runs, runs[1:]):
             y0, y1 = SINK_FLOOR - 0.5, SINK_RIM_Y - 0.5
             sink_face(s, [place(ua, y0, SINK_DEEP), place(ub, y0, SINK_DEEP), place(ub, y1, SINK_DEEP), place(ua, y1, SINK_DEEP)],
@@ -2030,6 +2294,23 @@ def sink_rock(s):
                     depth = min(depth, sink_cap(name, ua, ub, level(ua, False) - 1.1, level(ub, True) + 1.1) - 0.02)
                     # Runs in under the flows above and below, so no gap opens between them.
                     ta, tb = min(SINK_RIM_Y, level(ua, True) + 1.1), min(SINK_RIM_Y, level(ub, True) + 1.1)
+                    ya, yb = level(ua, False) - 1.1, level(ub, False) - 1.1
+                    if sink_buried(name, ub, max(ta, tb)):
+                        continue
+                    opening = sink_open(name, (depth, depth), ua, ub, min(ya, yb), max(ta, tb))
+                    if opening:
+                        for side in (-1, 1):
+                            j0, j1 = sink_joint(opening[0], min(ya, yb), max(ta, tb), side)
+                            c0, c1 = j0, j1
+                            for _ in range(3):
+                                f0, f1 = (min(max((c - ua) / (ub - ua), 0.0), 1.0) for c in (c0, c1))
+                                y0, y1 = ya + (yb - ya) * f0, ta + (tb - ta) * f1
+                                c0, c1 = (j0 + (j1 - j0) * (y - min(ya, yb)) / (max(ta, tb) - min(ya, yb)) for y in (y0, y1))
+                            c0, c1 = min(max(c0, ua), ub), min(max(c1, ua), ub)
+                            strip = [(ua, ya), (c0, y0), (c1, y1), (ua, ta)] if side < 0 else [(c0, y0), (ub, yb), (ub, tb), (c1, y1)]
+                            if max(abs(strip[1][0] - strip[0][0]), abs(strip[2][0] - strip[3][0])) > 0.3:
+                                sink_face(s, [place(a, y, depth) for a, y in strip], colour, facing((ua + ub) / 2))
+                        continue
                     sink_face(s, [place(ua, level(ua, False) - 1.1, depth), place(ub, level(ub, False) - 1.1, depth),
                                   place(ub, tb, depth), place(ua, ta, depth)], colour, facing((ua + ub) / 2))
                 continue
@@ -2082,6 +2363,21 @@ def sink_rock(s):
                 e00, e10, e11, e01 = ((0.0, h0), (0.0, h1), (h1, 0.0), (h0, 0.0)) if torn else (SINK_WHOLE,) * 4
                 lip0, lip1 = ((0.0, 10.0), (0.0, 10.0)) if torn else (SINK_WHOLE,) * 2
                 back0, back1 = ((d[0] - SINK_DEEP, 10.0), (d[1] - SINK_DEEP, 10.0)) if torn else (SINK_WHOLE,) * 2
+                if sink_buried(name, max(ub, vb), max(y01, y11)):
+                    before = (SINK_DEEP, SINK_DEEP)
+                    continue
+                opening = sink_open(name, (max(far, min(d) - 0.25), min(near, max(d) + 0.25)), min(ua, va), max(ub, vb), min(y00, y10), max(y01, y11))
+                if opening:
+                    first, last = sink_split(s, place, (ua, va, ub, vb), (y00, y10, y11, y01), d, (far, near), *opening, colour, facing, (w, k, i))
+                    along = vsub(place(ua + 0.5, y00, 0.0), place(ua - 0.5, y00, 0.0))
+                    if last and foot:
+                        sink_face(s, [p10, place(ub, y10, SINK_DEEP), place(vb, y11, SINK_DEEP), p11], colour, along)
+                    if first:
+                        behind = (SINK_DEEP, SINK_DEEP) if foot else before
+                        turn = -1.0 if d[0] + d[3] >= behind[0] + behind[1] else 1.0
+                        sink_face(s, [place(ua, y00, behind[0]), p00, p01, place(va, y01, behind[1])], colour, vscale(along, turn))
+                    before = (d[1], d[2]) if last and not foot else (SINK_DEEP, SINK_DEEP)
+                    continue
                 under = [place(ua, y00, SINK_DEEP), place(ub, y10, SINK_DEEP)]
                 if columns:
                     sink_face(s, [p00, p10, p11, p01], colour, out, [e00, e10, e11, e01])
@@ -2148,6 +2444,8 @@ def sink_rim_rocks(s):
     """Broken blocks over the rim: they hide the height map's lip and leave no ruled edge against the sky."""
     for w, (name, widths, rubble_m, a0, a1, place, facing) in enumerate(sink_sides()):
         cuts = sink_cuts(a0, a1, 6.0, 12.0, 500 + w)
+        faces = [(0.8 + 1.4 * rnd(w, i, 110), 0.8 + 1.4 * rnd(w, i, 111), SINK_RIM_Y - 0.3 - 1.3 * rnd(w, i, 113),
+                  SINK_RIM_Y - 0.3 - 1.3 * rnd(w, i, 114)) for i in range(len(cuts) - 1)]
         for i, (ua, ub) in enumerate(zip(cuts, cuts[1:])):
             d0, d1 = 0.8 + 1.4 * rnd(w, i, 110), 0.8 + 1.4 * rnd(w, i, 111)
             back = -1.6 - 1.4 * rnd(w, i, 112)
@@ -2160,6 +2458,9 @@ def sink_rim_rocks(s):
             sink_face(s, [place(a, y0, 0.05), place(b, y1, 0.05), place(b, y1, d1 - 0.45), place(a, y0, d0 - 0.45)], colour, (0.0, -1.0, 0.0))
             sink_face(s, [place(a, top, d0), place(b, top, d1), place(b, top, back), place(a, top, back)], colour, UP)
             for end, y, d, turn in ((a, y0, d0, -1.0), (b, y1, d1, 1.0)):
+                j = i + int(turn)
+                if 0 <= j < len(faces) and faces[j][turn < 0] >= d and faces[j][2 + (turn < 0)] <= y:
+                    continue  # this end lies inside the next block
                 along = vscale(vsub(place(end + 0.5, 0.0, 0.0), place(end - 0.5, 0.0, 0.0)), turn)
                 sink_face(s, [place(end, y, 0.05), place(end, y, d - 0.45), place(end, top, d), place(end, top, 0.05)], colour, along)
 
@@ -2230,6 +2531,11 @@ def build_sinkhole():
     sink_rock(rough["hole_rock"])
     sink_rim_rocks(rough["hole_rock"])
     sink_agree(rough["hole_rock"])
+    # Behind the west wall and the north end of the east wall the park's ground runs on level, so there the wall has a
+    # body of its own. It faces the hole only: what ever gets behind it can come back.
+    for name, sx, run in (("W", -1.0, sink_wall_z(SINK_FLOOR) + 2.0), ("E", 1.0, SINK_NICHE_END)):
+        sink_plate(lambda points: colm.poly([(sx * (sink_wall_x(y) - SINK_BODY), y, a) for a, y in points], col("basalt"), up=(-sx, 0.0, 0.0)),
+                   -102.0, run, SINK_FLOOR - 1.0, SINK_RIM_Y, sink_section(name, SINK_BODY, 12, SINK_TUBE_FREE))
     fe = exempt["enamel"]
     deck_arc = (SINK_WASH[1], SINK_WASH[0] + TAU)
     annulus(fe, (0.0, 0.0), SINK_RING[0], SINK_RING[1], SINK_FLOOR, SINK_FLOOR + 0.1, 106, arc=deck_arc, color_fn=
@@ -2332,6 +2638,8 @@ def build_sinkhole():
         else:
             sx = 1 if wall == 0 else -1
             p = (sx * (sink_wall_x(SINK_FLOOR) - 0.8 - 2.0 * rnd(k, 73)), SINK_FLOOR, -40.0 + 85.0 * rnd(k, 72))
+        if wall < 2 and any(min(z for z, _ in ring) - 1.5 < p[2] < max(z for z, _ in ring) + 1.5 for ring in sink_section("EW"[wall], 2.0, 16, 0.0) if ring[0][1] < SINK_FLOOR + 3.0):
+            continue  # it would lie in the tube
         s1.chunk(p, (sz * 1.6, sz, sz * 1.3), rnd(k, 74) * TAU, k, shade("basalt", 1.0, (k, 75), 0.1), jitter=0.2, top=0.7)
     for k in range(16):
         a = TAU * (k + 0.5) / 16
@@ -3059,7 +3367,7 @@ def check_card(rid, spec):
         assert not inside, (rid, "geometry in the pool cylinder", inside[:3])
         deck = max(v[1] for s, _ in spec["exempt"].surfs() for v in s.v)
         assert deck <= SINK_FLOOR + FLUSH, (rid, "ring deck not flush", deck)
-        assert all(v[0] > 88.0 for v in spec["col"].v), (rid, "the sinkhole collides only at the headgear (no pilot line within 20 m)")
+        assert all(v[0] > 88.0 or v[0] < -123.0 for v in spec["col"].v), (rid, "the sinkhole collides only at the headgear and its side walls")
         lane = [v for v in every if SINK_RING[0] < math.hypot(v[0], v[2]) < SINK_RING[1] and SINK_FLOOR + 0.2 < v[1] < SINK_LANE_TOP]
         assert not lane, (rid, "geometry in the ring lane under its clear height", lane[:3])
         out["ring_deck_proud_m"] = round(deck - SINK_FLOOR, 3)
