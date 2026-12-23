@@ -56,6 +56,7 @@ func _run() -> void:
 		_never_starts_under(hz)
 		_pushes_aside(hz)
 		_tips(hz)
+		_tips_nothing_after_it(hz)
 		_comes_to_a_slow_ball(hz)
 		_things_hop(hz)
 		_leaves(hz)
@@ -242,6 +243,29 @@ func _tips(hz: int) -> void:
 		if seconds > 15.0:
 			break
 	_check(rogue.carries() == had - 1 and rogue.lying() == 1 and warned >= 1.2, "%d Hz: chased, it tips one thing off after %.1f s with %.2f s of warning" % [hz, seconds, warned])
+	_forget(rogue)
+
+
+# The ball is past it and drives away: it tips nothing after it, and what it was tipping just slides off.
+func _tips_nothing_after_it(hz: int) -> void:
+	var rogue := _hauler()
+	rogue.begin_act(Hauler.Act.RUN)
+	var hits := []
+	rogue.hit_player.connect(func(_amount: float, _shove: Vector3): hits.append(true))
+	var began := false
+	for _i in hz * 6:
+		_ball_to(rogue.global_position + Vector3(0.0, 0.0, 24.0), Vector3(0.0, 0.0, 26.0))
+		_step(rogue, hz)
+		began = began or rogue.act == Hauler.Act.TIP
+	_check(not began, "%d Hz: it tips nothing after a ball that drives away" % hz)
+	_ball_to(rogue.global_position + Vector3(0.0, 0.0, 12.0))
+	_step(rogue, hz)
+	rogue.begin_act(Hauler.Act.TIP)
+	_step(rogue, hz)
+	_ball_to(rogue.global_position + Vector3(0.0, 0.0, 24.0), Vector3(0.0, 0.0, 26.0))
+	_step(rogue, hz)
+	_check(rogue.act == Hauler.Act.RUN and rogue.telegraph() == null and hits.is_empty() and rogue.lying() == 1,
+		"%d Hz: and what it was tipping slides off where it is" % hz)
 	_forget(rogue)
 
 

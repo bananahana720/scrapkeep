@@ -181,7 +181,7 @@ func _step_run(delta: float) -> void:
 	elif _wants == null and _slow_for >= float(HAUL.slow_for):
 		_round = 1.0 if attacks % 2 == 0 else -1.0
 		_begin(Act.SHOW)
-	elif _chased >= float(HAUL.tip_after) and carries() > 1 and gap > float(HAUL.tip_near) and gap < float(HAUL.tip_far):
+	elif not is_left_behind() and _chased >= float(HAUL.tip_after) and carries() > 1 and gap > float(HAUL.tip_near) and gap < float(HAUL.tip_far):
 		begin_act(Act.TIP)
 
 
@@ -378,6 +378,14 @@ func _step_tip(delta: float) -> void:
 	var winds := float(HAUL.tip_beats) * beat()
 	_fill(_clock / (winds + float(HAUL.fall_beats) * beat()))
 	_tip = minf(1.0, _clock / winds) * 0.7
+	if is_left_behind():
+		# The ball is past and away: the piece just slides off its back.
+		_done()
+		_chased = 0.0
+		_let_fall(Vector3.ZERO)
+		clanked.emit(global_position)
+		_begin(Act.RUN)
+		return
 	if _clock < winds:
 		return
 	_tipped = _let_fall(Vector3.ZERO)
