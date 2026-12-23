@@ -25,6 +25,7 @@ const WorldLook := preload("res://src/presentation/world_look.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const PipeLook := preload("res://src/presentation/pipe_look.gd")
+const DeathCones := preload("res://src/presentation/death_cones.gd")
 const WindowLamps := preload("res://src/presentation/window_lamps.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
@@ -76,6 +77,7 @@ var spillway_story
 var flourish_cues
 var set_dressing: Node3D
 var park_props: Node3D
+var death_cones: DeathCones
 var ambient_life: Node3D
 var brindle_at_work: Node3D
 var work_machines: Node3D
@@ -589,6 +591,11 @@ func _sync_dressing() -> void:
 	add_child(park_props)
 	park_props.setup(ctx)
 	park_props.prop_kicked.connect(juice.on_prop_kicked)
+	if not is_instance_valid(death_cones):
+		death_cones = DeathCones.new()
+		add_child(death_cones)
+		death_cones.setup(ctx)
+		death_cones.prop_kicked.connect(juice.on_prop_kicked)
 	if not is_instance_valid(work_machines):
 		work_machines = WorkMachines.new()
 		add_child(work_machines)
