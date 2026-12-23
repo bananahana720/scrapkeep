@@ -4,6 +4,8 @@ extends Node3D
 # stay_rows entry). Each step sends more machines, from a place you can see, and makes every job done after it leave a
 # find in the pot. The pot is paid at once when the Warden falls. The step shows as a big piece that moves into place,
 # so it can be counted from anywhere without a word. Leaving it alone is always fine.
+# The machines are the price of a step. They come before the ordinary ones, which wait while the park is full; a wave
+# that finds no room to land is sent again; and a step nobody can come for is not raised.
 # It takes hits until the Warden fight begins: a step has to stand through the park, not just the last blow.
 # A row can own an event instead. Then the first step starts that event and always may; each later one, while the event
 # still waits, gives it its whole warning again; and the pot is paid when what came down lies still, or when the Warden
@@ -12,6 +14,7 @@ extends Node3D
 # It has no body and never touches the ball. Nothing here is saved: a stage entered again starts at step 0.
 
 const Activities := preload("res://src/world/activities.gd")
+const Director := preload("res://src/world/director.gd")
 const CraftMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const LoopTally := preload("res://src/core/loop_tally.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -23,13 +26,16 @@ const HIT_DOWN_M := 2.0
 # The ball has to leave by this much before it can hit again, so rolling on the spot is one hit.
 const LEAVE_M := 3.0
 const RAISE_S := 2.4
-const FIRST_COMPANY_S := 1.5
+const FIRST_CALL_S := 1.5
 const FULL_RETRY_S := 4.0
+# A wave is looked for again this long after it was called: it lands after Director.ARRIVAL.
+const LANDED_S := Director.ARRIVAL + 0.2
 # Closer to the machines' place than this, the way they come from is the way from the thing you hit.
 const FROM_NEAR_M := 12.0
 const IDLE_TURN := 0.5
 const RAISE_TURN := 7.0
 const FURLED := 0.07
+const DISC_TOP := 0.55
 
 signal raised(step: int)
 signal paid(step: int, finds: Array)
@@ -62,7 +68,7 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 	_hit = row["hit"]
 	_hit_at = _ground(_hit.at)
 	for group in row.company:
-		_company.append({"row": group, "left": 0.0})
+		_company.append({"row": group, "left": 0.0, "due": 0, "calls": 0, "name": "stay_%d#" % _company.size(), "tag": ""})
 	for call_row in row.calls:
 		_calls.append({"row": call_row, "left": 0.0, "done": false})
 	_ctx.events.activity_done.connect(_on_job_done)
@@ -94,22 +100,29 @@ func can_raise() -> bool:
 		return false
 	if _row.has("event") and step == 0:
 		return _ctx.flow.in_stage()
-	return _standing() and not _ctx.flow.engaged() and not _ctx.flow.warden_held() and _ctx.player.tuning.option("overtime") == "on"
+	return _standing() and not _ctx.flow.engaged() and not _ctx.flow.warden_held() and _ctx.player.tuning.option("overtime") == "on" \
+		and _kind_for({}) != ""
 
 
 func raise() -> bool:
 	if not can_raise():
 		return false
-	if _row.has("event") and not _world().reach_event_step(String(_row.event.id), step + 1):
+	var coming := _company.filter(func(group): return int(group.row.from_step) == step + 1)
+	for group in coming:
+		group.due = int(group.row.count)
+	if not coming.all(func(group): return _call_wave(group)) \
+			or _row.has("event") and not _world().reach_event_step(String(_row.event.id), step + 1):
+		for group in coming:
+			_world().director.call_off(group.tag)
 		return false
 	step += 1
 	if _row.steps[step - 1].find != "none":
 		_world().director.trigger_risk_beacon()
 		if _row.has("event"):
 			pot.append(String(_row.steps[step - 1].find))
-	for group in _company + _calls:
-		if int(group.row.from_step) == step:
-			group.left = FIRST_COMPANY_S
+	for call_row in _calls:
+		if int(call_row.row.from_step) == step:
+			call_row.left = FIRST_CALL_S
 	for strike in _row.get("strikes", []):
 		if int(strike.from_step) == step and _world().strike_field() != null:
 			_world().strike_field().add_point(_ground(strike.at))
@@ -162,7 +175,7 @@ func _send(delta: float) -> void:
 			continue
 		group.left -= delta
 		if group.left <= 0.0:
-			group.left += float(group.row.every_s) if _land(group.row) else FULL_RETRY_S
+			_see_wave(group)
 	for call_row in _calls:
 		if call_row.done or int(call_row.row.from_step) > step:
 			continue
@@ -175,14 +188,50 @@ func _send(delta: float) -> void:
 			call_row.left += every if started else FULL_RETRY_S
 
 
-# The director warns, finds safe ground and lands them, on the side of the ball that faces their place.
-func _land(group: Dictionary) -> bool:
+# A wave is due until every machine of it has stood on the ground: one that finds the ball too close to its landing
+# place is gone without a word, and is called again. The next wave sends only what no longer stands.
+func _see_wave(group: Dictionary) -> void:
+	if _world().director.on_the_way(group.tag) > 0:
+		group.left = LANDED_S
+		return
+	if group.due > 0:
+		group.due = maxi(0, group.due - _standing_of(group.tag))
+		if group.due == 0:
+			group.left = float(group.row.every_s)
+			return
+	else:
+		group.due = maxi(0, int(group.row.count) - _standing_of(group.name))
+	if group.due == 0 or not _call_wave(group):
+		group.left = FULL_RETRY_S
+
+
+# The director warns, finds safe ground and lands them, on the side of the ball that faces their place. It looks from
+# where a rolling ball will be when they land, then from where it is now, and for a ball in the open air from this place.
+func _call_wave(group: Dictionary) -> bool:
 	var director = _world().director
-	if _world().director_held() >= director.cap():
+	var kind := _kind_for(group.row)
+	if kind == "" or _world().director_held() >= director.total_cap():
 		return false
+	group.calls += 1
+	group.tag = "%s%d." % [group.name, group.calls]
 	var at: Vector3 = _ctx.player.shown_position()
-	var ball := Vector2(at.x, at.z)
-	return director.request_arrivals(String(group.kind), int(group.count), ball, way(group, ball)) > 0
+	var going: Vector3 = _ctx.player.planar_velocity() * Director.ARRIVAL
+	for ball: Vector2 in [Vector2(at.x + going.x, at.z + going.z), Vector2(at.x, at.z), Vector2(_hit_at.x, _hit_at.z)]:
+		if director.request_arrivals(kind, group.due, ball, way(group.row, ball), "", group.tag) > 0:
+			group.left = LANDED_S
+			return true
+	return false
+
+
+# A camp that is broken stops its kind, so another of this place's kinds comes instead, or one the park still sends.
+func _kind_for(group: Dictionary) -> String:
+	var kinds: Array = (_row.company as Array).map(func(other): return other.kind)
+	return _world().director.kind_that_comes([group.kind] + kinds if group.has("kind") else kinds)
+
+
+# How many machines of a wave, or of all waves of a group, stand in the park.
+func _standing_of(tag: String) -> int:
+	return get_tree().get_nodes_in_group("enemy").filter(func(enemy): return String(enemy.get_meta("called_by", "")).begins_with(tag)).size()
 
 
 func way(group: Dictionary, ball: Vector2) -> Vector2:
@@ -249,10 +298,28 @@ func _box(size: Array, look: String) -> MeshInstance3D:
 	var box := BoxMesh.new()
 	box.size = Vector3(size[0], size[1], size[2])
 	view.mesh = box
-	view.material_override = CraftMeshes.weathered_material(Palette.SAND, 0.92, 0.0, 0.0, "stay_cloth", false) if look == "cloth" \
-		else CraftMeshes.weathered_material(Palette.STEEL, 0.6, 0.5, 0.0, "stay_steel", true)
+	match look:
+		"cloth":
+			view.material_override = CraftMeshes.weathered_material(Palette.SAND, 0.92, 0.0, 0.0, "stay_cloth", false)
+		"disc":
+			view.mesh = _disc(size)
+			view.material_override = CraftMeshes.weathered_material(Palette.SAND, 0.35, 0.0, 0.0, "stay_disc", false)
+		_:
+			view.material_override = CraftMeshes.weathered_material(Palette.STEEL, 0.6, 0.5, 0.0, "stay_steel", true)
 	add_child(view)
 	return view
+
+
+# The glazed saucer of a lightning rod: wide and pale on a dark post, with a gap to the next one, so the raised ones are
+# counted by their shape from below as from far off.
+func _disc(size: Array) -> CylinderMesh:
+	var disc := CylinderMesh.new()
+	disc.bottom_radius = float(size[0]) * 0.5
+	disc.top_radius = disc.bottom_radius * DISC_TOP
+	disc.height = size[1]
+	disc.radial_segments = 24
+	disc.rings = 1
+	return disc
 
 
 func _move_pieces(delta: float) -> void:
@@ -273,6 +340,8 @@ func _pose(piece: Dictionary) -> void:
 	var row: Dictionary = piece.row
 	var half := float(row.size[1]) * 0.5
 	var t: float = piece.t
+	# A disc is there or it is not: one at rest would be counted.
+	piece.node.visible = row.look != "disc" or t > 0.0
 	if row.move == "unfurl":
 		var open := lerpf(FURLED, 1.0, smoothstep(0.5, 1.0, t))
 		piece.node.scale.y = open
