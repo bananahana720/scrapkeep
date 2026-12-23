@@ -20,9 +20,9 @@ const ROOMS := {
 		"log": "Survey tag: sealed adit by the barge apron, on no plan. Inside, a chalk tally of every shift that came back. Someone added yours.",
 	},
 	"highdraft_lookout": {
-		"world": 3, "map": "park_islands", "site": "fin_west_slot", "at": [-48, -240], "skill": "grapple",
+		"world": 3, "map": "park_islands", "site": "stray_rock", "at": [-128, 184], "skill": "grapple",
 		"name": "Uncharted Lookout",
-		"log": "Rigging note: a hut on the west fin, never charted. One chair, facing where the Mind sits. Cushion worn. Visitor log signed: later.",
+		"log": "Rigging note: a hut on a stray rock under the big deck's edge, never charted. One chair, facing where the Mind sits. Cushion worn. Visitor log signed: later.",
 	},
 }
 
