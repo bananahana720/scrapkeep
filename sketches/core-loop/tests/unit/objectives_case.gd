@@ -41,6 +41,10 @@ const CASES := {
 	"clear_skip": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "job": "clear_skip"},
 	"ram_warden": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "staggered": true, "job": "ram_warden"},
 	"knock_prop": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "job": "knock_prop"},
+	"cut_rope": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "under_island", "job": "cut_rope"},
+	"knock_caisson": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "job": "knock_caisson"},
+	"hear_tube": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "job": "hear_tube"},
+	"ride_tube": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "job": "ride_tube"},
 	"mind_dodge": {"state": "boss", "job": "mind_dodge"},
 	"mind_strike": {"state": "boss", "job": "mind_strike"},
 	"mind_run_up": {"state": "boss", "job": "mind_run_up"},
@@ -58,7 +62,8 @@ const CASES := {
 const MOUNTS := [{}, {"mount": "dam_face", "open": true}, {"mount": "flume"}, {"mount": "plain"}]
 const PHASES := [{}, {"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 1, "open": true}, {"phase": 3, "open": true}, {"phase": 4}, {"phase": 9}, {"open": true}]
 const MOUNT_ROWS := ["ride_sheet", "line_fight"]
-const JOBS := [{"job": "slam_skip"}, {"job": "clear_skip"}, {"job": "ram_warden"}, {"job": "knock_prop"},
+const JOBS := [{"job": "slam_skip"}, {"job": "clear_skip"}, {"job": "ram_warden"}, {"job": "knock_prop"}, {"job": "cut_rope"},
+	{"job": "knock_caisson"}, {"job": "hear_tube"}, {"job": "ride_tube"},
 	{"job": "mind_dodge"}, {"job": "mind_strike"}, {"job": "mind_run_up"}, {"job": "mind_over"}, {"job": "mind_side"},
 	{"job": "mind_weight"}, {"job": "mind_behind"}]
 const PHASE_ROWS := ["shoot_magnets", "slam_caps", "bait_charge", "ram_scooter"]
@@ -89,6 +94,7 @@ class FakeWarden extends RefCounted:
 	var global_position := Vector3(10.0, 16.0, -20.0)
 	var terrain = null
 	var open := false
+	var harpoon_anchor := true
 
 	func staggered() -> bool:
 		return open
@@ -130,10 +136,14 @@ func _mount_reading(t) -> void:
 	warden.target.kit.anchor_body = FakeWarden.new()
 	t.eq("a line on another body is not a latch", driver.plate_targets(warden)[0]["what"], "latch")
 	warden.target.kit.anchor_body = warden
-	t.eq("the line bitten into the flume Warden: shoot", driver.plate_targets(warden)[0]["what"], "shoot")
+	t.eq("the line bitten into the flume Warden: nothing left to mark", driver.plate_targets(warden), [])
 	warden.open = true
 	t.eq("staggered: the core, line on or off", driver.plate_targets(warden)[0]["what"], "core")
 	warden.open = false
+	warden.target.kit.hooked = false
+	warden.harpoon_anchor = false
+	t.eq("no wheel to hook: no mark", driver.plate_targets(warden), [])
+	warden.harpoon_anchor = true
 	warden.spec = {}
 	t.eq("a reactor off the park landmark keeps the guard row", [driver.plate_reading(warden), driver.plate_targets(warden)], [{}, []])
 	warden.spec = {"park_landmark": true}
@@ -330,6 +340,7 @@ func _mounts(t) -> void:
 	t.eq("the Dam still points to the water with staggered", Objectives.choose(CASES["ride_sheet"].merged({"staggered": true}, true)), "ride_sheet")
 	t.eq("a machine's job shows before its Warden wakes", Objectives.choose(CASES["slam_skip"].merged({"engaged": false}, true)), "slam_skip")
 	t.eq("a machine's job holds through a struggle", Objectives.choose(CASES["slam_skip"].merged({"struggling": true}, true)), "slam_skip")
+	t.eq("the Warden under the island never asks for its guard", Objectives.choose(CASES["break_guard"].merged({"mount": "under_island"}, true)), "")
 	t.eq("a job nobody wrote a row for keeps the guard row", Objectives.choose(CASES["break_guard"].merged({"job": "dance"}, true)), "break_guard")
 	t.eq("the flume's stagger keeps the line fight's row", Objectives.choose(CASES["line_fight"].merged({"staggered": true}, true)), "line_fight")
 	t.eq("the flume's struggle still says to grow", Objectives.choose(CASES["line_fight"].merged({"struggling": true}, true)), "grow_return")

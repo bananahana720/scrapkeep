@@ -226,7 +226,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_step_cards(delta)
 	var warden = module.warden
-	_attack_motion.sample(warden, module.attacks)
+	_attack_motion.sample(warden, module.attacks, true)
 	if is_instance_valid(warden):
 		BossModel.hide_warden_body(warden)
 		_step_jerk(delta)
@@ -588,7 +588,7 @@ func _step_phase_visuals(delta: float) -> void:
 	if _crown_halo != null and is_instance_valid(_crown_halo) and not calm:
 		var spin := 0.08 if _open else float(PHASE_SPIN[idx])
 		_crown_halo.rotation.y -= spin * _life * delta
-		_crown_halo.position.y = -0.35 if _open else 0.25 * float(idx) + 1.25 * focus - 0.65 * recoil
+		_crown_halo.position.y = -0.35 - 0.3 * recoil if _open else 0.25 * float(idx) + 1.25 * focus - 0.65 * recoil
 	var iris_rad := deg_to_rad(_iris_deg - 14.0 * focus + 25.0 * recoil + 3.0 * wave)
 	for blade in _iris_blades:
 		if is_instance_valid(blade):

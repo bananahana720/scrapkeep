@@ -17,6 +17,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
+const Roster := preload("res://src/combat/roster.gd")
 const HitScrape := preload("res://src/presentation/hit_scrape.gd")
 
 
@@ -913,7 +914,9 @@ func _on_unsealed(_stage: int) -> void:
 	request_hit_stop(0.0, "beacon_unsealed")
 
 
-func _on_killed(_kind: String, at: Vector3, _value: int) -> void:
+func _on_killed(kind: String, at: Vector3, _value: int) -> void:
+	if Roster.is_warden_or_boss(kind):
+		return
 	var run = ctx.get("run") if ctx != null else null
 	var tags = run.get("kill_tags") if run != null else null
 	_kills.append(tags.get("contact", at) if tags is Dictionary else at)

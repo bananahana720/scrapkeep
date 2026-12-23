@@ -347,6 +347,9 @@ func knock_prop(collapse_mult := 1.0) -> Node3D:
 	slab.get_parent().remove_child(slab)
 	slab.position = at
 	slab.basis = turn
+	# It comes down right behind the ball that broke the prop, in front of the camera.
+	for view in slab.find_children("*", "MeshInstance3D", true, false):
+		EnemyModelKit.wear(view)
 	if _prop != null:
 		if _prop_from_glb:
 			_prop.rotation.x = PI * 0.4

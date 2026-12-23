@@ -8,8 +8,8 @@ const Interactables := preload("res://src/world/interactables.gd")
 const RiskSites := preload("res://src/world/park/risk_sites.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 
-# Validates every ring_rows entry of the parks against the baked ground. Every park has one line spot, its selling rack.
-# A park may also have one gift spot, where the first gift hangs.
+# Validates every ring_rows entry of the parks against the baked ground. Every park has one line spot, its selling rack;
+# a long park has two. A park may also have one gift spot, where the first gift hangs.
 #   - stands on ground (raycast hits static terrain with normal.y >= 0.5);
 #   - 8 m wide corridor is free of props and rock for 30 m either side;
 #   - faces along the route within 20 degrees, or, further than FAR_FROM_ROAD_M from it, toward the nearest way out;
@@ -68,7 +68,7 @@ func _run() -> void:
 		var siblings: Array = park.ring_spots
 		var kinds := siblings.map(func(spot: Dictionary) -> String: return spot.kind)
 		kinds.sort()
-		_report("%s rings" % mid, kinds == ["line"] or kinds == ["gift", "line"], str(kinds))
+		_report("%s rings" % mid, kinds.count("line") in [1, 2] and kinds.count("gift") <= 1 and kinds.size() == kinds.count("line") + kinds.count("gift"), str(kinds))
 		var exclude := _ground_rids(terrain, stage)
 		var segs := _floor_segments(mid, park.park)
 		var space := root.get_world_3d().direct_space_state

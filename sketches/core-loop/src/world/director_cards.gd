@@ -1,6 +1,8 @@
 extends RefCounted
 
-const I0 := 1.20
+# The credit mode's income at the first tier. Set so that it sends about as many machines a minute as the timed
+# mode does: a change to the price of the usual packs moves that pace, and director_credit_test says so.
+const I0 := 1.10
 const K := 0.08
 const ELITE_MULTIPLIER := 2.0
 const RELAY_STAKE_MAX := 4

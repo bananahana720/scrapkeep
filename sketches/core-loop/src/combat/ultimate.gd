@@ -989,7 +989,7 @@ func _sable_release(at: Vector3, release: Vector3) -> Vector3:
 	var blazing: float = player.tuning.f("cruise") * 1.9 + 0.5
 	var exit := clampf((speed * 0.85 + 6.0) * 1.3, blazing, 45.0)
 	exit += Augments.mass_spend(player.kit, exit)
-	var launch := Augments.mount_exit_direction(normal, player.drive_basis) * exit
+	var launch := Augments.mount_exit_direction(normal, player.view_basis()) * exit
 	ctx.events.dismounted.emit(launch)
 	return launch
 

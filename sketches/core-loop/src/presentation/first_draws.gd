@@ -69,6 +69,11 @@ func _ask_some() -> void:
 		_meshes.append(RenderingServer.mesh_create_from_surfaces([surface]))
 
 
+# For a view the player meets later. It is never drawn. Whoever built it has to keep its materials.
+func stand(view: Node3D) -> void:
+	_view.add_child(view)
+
+
 # Everything standing now counts for the next settled().
 func mark() -> void:
 	_marked = true
