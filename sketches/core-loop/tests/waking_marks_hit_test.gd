@@ -4,11 +4,12 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Floors := preload("res://src/boss/waking_floors.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Red means danger. For every attack of the Waking: whoever stands in the mark when it falls loses
 # health on that very tick, whoever rolls in while it is still lit does too, whoever stands beside
-# it does not, and each mark hits once. No mark outlives the blow it stands for.
+# it does not, and each mark hits once. The broom reaches no further than its strip, out and in. No mark outlives the blow it stands for.
 # --plant-close-blows lets the machine forget when its last blow fell.
 # --plant-deaf lets every strip of the broom sound from the middle of the hall.
 # --plant-solid gives the broom and the carts paint that never opens before the ball.
@@ -40,10 +41,11 @@ func _run() -> void:
 		await _roll_in_late(attack)
 		await _stand_beside(attack)
 	await _broom()
+	await _broom_ends()
 	await _broom_heard_and_seen_past()
 	await _floor_goes_first()
 	_far_apart()
-	t.check("every check was reached", t.checks == 30, "%d of 30" % t.checks)
+	t.check("every check was reached", t.checks == 34, "%d of 34" % t.checks)
 	game.free()
 	quit(t.verdict())
 
@@ -103,8 +105,9 @@ func _middle(mark) -> Vector3:
 	return mark.centre + (mark.heading * mark.length * 0.5 if mark.shape == mark.Shape.LANE else Vector3.ZERO)
 
 
+# As close as a ball can lie without touching the red: 0.2 m between them.
 func _beside(mark) -> Vector3:
-	var far: float = (mark.half_width if mark.shape == mark.Shape.LANE else mark.r_out) + 2.0
+	var far: float = (mark.half_width if mark.shape == mark.Shape.LANE else mark.r_out) + Tuning.RADIUS + 0.2
 	return _middle(mark) + (mark.side() if mark.shape == mark.Shape.LANE else Vector3(mark.centre - boss.arena_center()).slide(Vector3.UP).normalized() * -1.0) * far
 
 
@@ -167,6 +170,20 @@ func _broom() -> void:
 		t.check("the broom hits whoever stands %.2f into its strip, while a strip there is lit" % turn,
 			hits.size() == 1 and hits[0][0] == "waking_broom" and lit, "%s, lit %s" % [hits, lit])
 		t.check("and that place was marked for 0.9 s or more", marked > 0 and ticks - marked >= 0.9 * Engine.physics_ticks_per_second, "%d ticks" % (ticks - marked))
+
+
+# A ball held still for a whole pass of the arm, its own edge 0.2 m inside of the red and 0.2 m outside.
+func _broom_ends() -> void:
+	for inside in [0.2, -0.2]:
+		for out in [Floors.BROOM_OUT + Tuning.RADIUS - inside, Floors.BROOM_IN - Tuning.RADIUS + inside]:
+			await _fresh(3)
+			var at: Vector3 = boss.arena_center() + Floors.spoke(1).rotated(Vector3.UP, 0.5 * Floors.ARC) * out
+			for i in roundi((Floors.BROOM_START + TAU / Floors.BROOM_RATE) * Engine.physics_ticks_per_second):
+				await _hold(at)
+				if not hits.is_empty():
+					break
+			t.check("a ball with its edge 0.2 m %s the strip, %.1f m out, is %s" % ["inside of" if inside > 0.0 else "beside", out, "hit" if inside > 0.0 else "not hit"],
+				hits.is_empty() == (inside < 0.0), str(hits))
 
 
 # Whoever looks elsewhere hears the side the broom comes from. It may stop right before the eye,

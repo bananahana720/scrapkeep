@@ -2,6 +2,7 @@ extends RefCounted
 
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Posture := preload("res://src/combat/boss_posture.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const ID_PREFIX := "waking_floor_"
 const SPACING := 9.0
@@ -21,6 +22,8 @@ const BROOM_RATE := 14.0 / RING
 const BROOM_IN := 5.0
 const BROOM_OUT := 27.0
 const BROOM_HALF := 1.65
+# Its blow ends where its strip ends: a ball that only touches the edge from outside is safe.
+const BROOM_ROUND := BROOM_HALF - Tuning.RADIUS
 # Its first strip is marked BROOM_LEAD earlier: after the floor has opened, not while it does.
 const BROOM_START := 3.25
 # The floor ahead of the arm is marked one leaf's width at a time, this long before it comes.
@@ -631,7 +634,7 @@ func brush_hits(flat: Vector3, travel: Vector3, clearance: float) -> bool:
 		return false
 	var to := _by_arm(flat, broom)
 	var from := _by_arm(flat - _moved, _broom_was) if _moved.length() < 2.0 else to
-	var near := Geometry2D.get_closest_points_between_segments(from, to, Vector2(0, BROOM_IN), Vector2(0, BROOM_OUT))
+	var near := Geometry2D.get_closest_points_between_segments(from, to, Vector2(0, BROOM_IN + BROOM_ROUND), Vector2(0, BROOM_OUT - BROOM_ROUND))
 	return near[0].distance_to(near[1]) < BROOM_HALF
 
 
