@@ -1689,6 +1689,8 @@ func director_held(dismiss_left := false) -> int:
 	var large := 0
 	var total := 0
 	director.yard_packs.clear()
+	director.close_packs.clear()
+	var limited: bool = director.limits_at(ball)
 	director.strike_near = false
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if not enemy is Node3D:
@@ -1704,7 +1706,7 @@ func director_held(dismiss_left := false) -> int:
 		if activities.keeps(enemy):
 			continue
 		total += 1
-		if director.charging:
+		if limited:
 			_tell_yard(enemy, spot, ball)
 		var kind = enemy.get("kind")
 		if Director.holds(String(kind) if kind != null else "", spot, ball):
@@ -1719,9 +1721,13 @@ func _tell_yard(enemy: Node3D, spot: Vector2, ball: Vector2) -> void:
 	if enemy.has_method("is_dead") and enemy.is_dead():
 		return
 	var seq := int(enemy.get_meta("pack_seq", -1))
-	if seq >= 0 and not director.yard_packs.has(seq) and director.in_yard(spot):
+	if seq >= 0 and not director.yard_packs.has(seq) and director.counts_at(String(enemy.get("kind")), spot, ball):
 		director.yard_packs.append(seq)
-	if enemy.is_in_group(AttackBudget.ATTACKING) and spot.distance_to(ball) <= Director.STRIKE_M:
+	if spot.distance_to(ball) > Director.STRIKE_M:
+		return
+	if seq >= 0 and not director.close_packs.has(seq):
+		director.close_packs.append(seq)
+	if enemy.is_in_group(AttackBudget.ATTACKING):
 		director.strike_near = true
 
 

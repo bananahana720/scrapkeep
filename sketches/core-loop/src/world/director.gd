@@ -69,6 +69,8 @@ const NEVER_HOLDS := ["warden"]
 const YARD_M := 110.0
 const STRIKE_M := 60.0
 const LULL_S := 6.0
+# A machine that cannot walk counts for the limit only as far as the longest shot of its kind reaches, a lobber's.
+const FIXED_REACH_M := 75.0
 const HORDE_TOTAL_BASE := Cards.HORDE_TOTAL_BASE
 const RISK_BEACON_MAX := 5
 const ARRIVAL := 1.0
@@ -128,9 +130,11 @@ var crowd := {}
 var large_near := 0
 # The park's row in beacon_crowd_rows.gd. Empty: no limit.
 var beacon_crowd := {}
-# Told by the world: the beacon charges, the packs (by number) that stand in its yard, somebody near the ball strikes.
+# Told by the world: the beacon charges, the packs (by number) that count for the limit, those of them within STRIKE_M
+# of the ball, somebody there strikes.
 var charging := false
 var yard_packs: Array[int] = []
+var close_packs: Array[int] = []
 var strike_near := false
 var stage := 0
 var _row := {}
@@ -175,6 +179,7 @@ var _home_timers := {}
 var _home_doors := {}
 var _pack_ids := {}
 var _lull := 0.0
+var _limited := false
 
 
 func author(def: Dictionary, stages) -> void:
@@ -512,7 +517,8 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 			_accrue(delta)
 		return due
 	_timer -= delta
-	_lull = 0.0 if strike_near or not charging else _lull + delta
+	_limited = limits_at(ball)
+	_lull = 0.0 if strike_near or not charging or close_packs.size() >= int(beacon_crowd.get("groups", 0)) else _lull + delta
 	if not quiet and yard_full():
 		# The next group waits at the door. It comes as soon as there is room, the one after it a whole gap later.
 		_timer = maxf(_timer, 0.0)
@@ -824,7 +830,7 @@ func rim_spot(spot: Vector2, ball: Vector2) -> Vector2:
 
 # Whether the row's limit keeps the next group waiting.
 func yard_full() -> bool:
-	if not _yard_limited() or _lull >= LULL_S:
+	if not _limited or _lull >= LULL_S:
 		return false
 	var there := yard_packs.duplicate()
 	for a in arrivals:
@@ -833,17 +839,26 @@ func yard_full() -> bool:
 	return there.size() >= int(beacon_crowd["groups"]) or (not authored.is_empty() and _yard_pool(authored).is_empty())
 
 
+# Whether the limit counts for a ball at this place.
+func limits_at(ball: Vector2) -> bool:
+	return beacon_crowd.has("groups") and (charging or (_park_map != null
+		and ball.distance_to(_park_map.beacon) <= float(beacon_crowd.get("from_m", 0.0))))
+
+
+# Whether a machine at `spot` counts for it: those the ball has brought along do too, those it has left standing do not.
+func counts_at(kind: String, spot: Vector2, ball: Vector2) -> bool:
+	if String(Roster.CHASSIS.get(kind, {}).get("move_class", "")) == "fixed":
+		return spot.distance_to(ball) <= FIXED_REACH_M
+	return in_yard(spot) or spot.distance_to(ball) <= HOLD_M
+
+
 func in_yard(spot: Vector2) -> bool:
 	return _park_map != null and spot.distance_to(_park_map.beacon) <= YARD_M
 
 
-func _yard_limited() -> bool:
-	return charging and beacon_crowd.has("groups")
-
-
 # The groups of whose kind none stands in the yard or is on its way. All of them where no limit counts.
 func _yard_pool(pool: Array) -> Array:
-	if not _yard_limited():
+	if not _limited:
 		return pool
 	var there := {}
 	for seq in yard_packs + arrivals.map(func(a: Dictionary) -> int: return int(a.get("pack", -1))):

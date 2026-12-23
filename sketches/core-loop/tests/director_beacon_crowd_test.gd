@@ -3,6 +3,7 @@ extends SceneTree
 # PLANT --plant-no-limit -> [while the beacon charges no more groups stand there than the row says]
 # PLANT --plant-no-side -> [no machine is placed on the free side]
 # PLANT --plant-drop -> [the group that had to wait comes as soon as there is room]
+# PLANT --plant-late -> [on the way up it holds already]
 # PLANT --plant-everywhere -> [park_dam: without the field the arrivals are the same, charge or not]
 # A park's own limit on the crowd round its beacon (world/beacon_crowd_rows.gd): so many groups at once,
 # each of another kind, and a side where none is placed. A row without it plays as if the limit did not exist.
@@ -55,6 +56,7 @@ func _initialize() -> void:
 	for row: Dictionary in with:
 		_limit(row)
 		_waits(row)
+		_on_the_way(row)
 		_never_quiet(row)
 		_free_side(row)
 	quit(_t.verdict())
@@ -139,6 +141,31 @@ func _waits(row: Dictionary) -> void:
 	_t.check("the next one comes a whole gap later, not in a burst", gap >= Director.MIN_INTERVAL - 0.05, "%.2f s" % gap)
 
 
+func _on_the_way(row: Dictionary) -> void:
+	var from: float = Rows.row(row.map).from_m
+	var most := 0
+	var beyond := 0
+	for seed_value in SEEDS:
+		for off: float in [from - 20.0, from + 20.0]:
+			var y := _yard(row, seed_value, false)
+			y.ball = y.beacon + Vector2(0.0, -off)
+			if _planted("late"):
+				y.d.beacon_crowd = {"groups": GROUPS}
+			y.run(25.0)
+			if off < from:
+				most = maxi(most, y.most)
+			else:
+				beyond = maxi(beyond, y.most)
+	_t.check("on the way up it holds already", most > 0 and most <= int(Rows.row(row.map).groups), "%d" % most)
+	_t.check("further off it does not", beyond > int(Rows.row(row.map).groups), "%d" % beyond)
+	var d = _yard(row, 1, false).d
+	var ball := Vector2(200.0, 0.0)
+	_t.check("whoever walks near the ball counts, wherever that is", d.counts_at("chaser", Vector2(300.0, 0.0), ball)
+		and not d.counts_at("chaser", Vector2(400.0, 0.0), ball))
+	_t.check("one that cannot walk counts only within its reach", d.counts_at("lobber", Vector2(250.0, 0.0), ball)
+		and not d.counts_at("lobber", Vector2(300.0, 0.0), ball) and not d.counts_at("lobber", Director.read_park(row.map).map.beacon, ball))
+
+
 func _never_quiet(row: Dictionary) -> void:
 	var y := _yard(row, 1)
 	y.d.strike_near = true
@@ -151,6 +178,10 @@ func _never_quiet(row: Dictionary) -> void:
 	_t.check("a long one brings one group more", y.packs.size() == full + 1, "%d" % y.packs.size())
 	y.run(2.0)
 	_t.check("and only one", y.packs.size() == full + 1, "%d" % y.packs.size())
+	var pressed := _yard(row, 1)
+	pressed.d.close_packs.assign(range(int(Rows.row(row.map).groups)))
+	pressed.run(40.0)
+	_t.check("none while that many are close to the ball", pressed.packs.size() <= int(Rows.row(row.map).groups), "%d" % pressed.packs.size())
 
 
 func _free_side(row: Dictionary) -> void:
