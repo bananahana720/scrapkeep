@@ -3,7 +3,7 @@ extends RefCounted
 # The seconds after a cage breaks open. Whoever sat in it is flung out in a high arc ahead of the ball, runs half
 # ahead of it on the side with more room, does the one thing people remember, then turns off and goes home. A fast ball
 # overtakes them, so the arc is longer then. They are never on the ball's line and have no body: the ball is not touched.
-# From a cage that hangs over a drop they are flung back instead, to the ground it hangs from, and wait there.
+# From a cage that hangs over a drop they are flung back instead, to the ground it hangs from, and wait there until the ball is far off.
 
 const GRAVITY := 18.0
 const AHEAD_M := 4.5
@@ -168,7 +168,8 @@ func _wait(dt: float, ball: Vector3) -> void:
 		_act_t = minf(_act_t + dt, 0.0)
 	_walk(dt, (_flat(_spot - pos) * 3.0).limit_length(RUN_MPS), 70.0)
 	_face(ball - pos, 14.0, dt)
-	if t > SHOW_S + GONE_S:
+	# They do not walk off a mesa: they are only taken away once the ball cannot make them out.
+	if t > SHOW_S + GONE_S and _flat(pos - ball).length() > GONE_M:
 		state = GONE
 
 

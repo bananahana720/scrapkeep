@@ -165,3 +165,8 @@ func _comes_back_from_a_hanging_cage() -> void:
 			"at %s, moving %.1f m after 2 s" % [run.pos, moved])
 		_t.check(what + ": and keep their one thing for when the ball is up again", act_from > 2.0 and act_from < 4.0, "from %.2f s" % act_from)
 		_t.check(what + ": and are still there", run.state == FreedRun.RUN, "state %d" % run.state)
+		for i in 20 * hz:
+			run.step(dt, Vector3(0.0, 1.0, -6.0), Vector3.ZERO)
+		_t.check(what + ": they do not vanish while the ball is by them", run.state == FreedRun.RUN, "state %d" % run.state)
+		run.step(dt, Vector3(0.0, 1.0, -60.0), Vector3.ZERO)
+		_t.check(what + ": and are gone once it is far off", run.state == FreedRun.GONE, "state %d" % run.state)
