@@ -1,0 +1,196 @@
+extends Node3D
+
+# A tram car that stands wedged on a cable. The first blow of the double beat shakes its wedge half out, the
+# second one frees it: the car shoots up the cable, and a ball that rides behind it is pulled along faster. A ball that
+# comes to the cable first knocks the wedge out itself and loses no speed by it. The car never stands in anybody's way.
+const Palette := preload("res://src/core/palette.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
+
+const MODEL := "res://assets/models/highdraft/w3_ore_bucket.glb"
+const TIMBER := "res://assets/textures/pbr/w3_ash_beam_%s.png"
+# Over the model's own colours this turns its red box into tarred timber and its hanger, rims and wheels into iron,
+# dark like the masts, so the car stands out before pale granite.
+const TAR := Color(0.51, 0.85, 1.2)
+const GRAIN_PER_M := 0.4
+const SPEED := 46.0
+# As much faster than the ball that knocks it loose.
+const AHEAD_OF_BALL := 1.3
+const START_S := 0.15
+const TOUCH_M := 5.0
+# So long the cable pulls after the beat freed the car.
+const PULL_S := 3.0
+# Out of the player's sight it stands in its place again.
+const BACK_M := 150.0
+const GONE_S := 3.5
+const FALL := 26.0
+const FALLS_ASIDE := 7.0
+const WEDGE_SIZE := Vector3(1.1, 1.7, 2.8)
+const WEDGE_AHEAD_M := 2.0
+const WEDGE_FLIES := Vector3(6.0, 11.0, -7.0)
+const WEDGE_SPIN := Vector3(9.0, 4.0, 6.0)
+const SHAKE_S := 0.5
+const SHAKE_RAD := 0.22
+const SLIPS_M := 0.7
+
+var _from := Vector3.ZERO
+var _way := Vector3.ZERO
+var _length := 0.0
+var _at_m := 0.0
+var _size := 1.0
+var _place := ""
+var _pulls := 0.0
+var _beat
+var _car: Node3D
+var _wedge: Node3D
+var _shaken := false
+var _loose := false
+var _by_beat := false
+var _speed := SPEED
+# Seconds since the last blow or since it came loose.
+var _since := 0.0
+
+
+func setup(from: Vector3, to: Vector3, car_row: Dictionary) -> void:
+	_from = from
+	_way = (to - from).normalized()
+	_length = from.distance_to(to)
+	_at_m = float(car_row["at_m"])
+	_size = float(car_row["size"])
+	_place = String(car_row["beat"])
+	_pulls = float(car_row["pulls"])
+	_car = Node3D.new()
+	if ResourceLoader.exists(MODEL):
+		var model := (load(MODEL) as PackedScene).instantiate() as Node3D
+		for view: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
+			view.material_override = _tarred()
+		ClearViewProps.mark(model)
+		_car.add_child(model)
+	add_child(_car)
+	_wedge = _make_wedge()
+	add_child(_wedge)
+	reset()
+
+
+func listen(beat) -> void:
+	if _beat == beat or beat == null:
+		return
+	_beat = beat
+	beat.struck.connect(_on_struck)
+	beat.dropped.connect(_on_dropped)
+
+
+func reset() -> void:
+	_shaken = false
+	_loose = false
+	_by_beat = false
+	_since = 0.0
+	_show(0.0)
+
+
+func step(delta: float, ball: Vector3, velocity: Vector3, taken: bool) -> void:
+	_since += delta
+	if _loose:
+		if ball.distance_to(_from) > BACK_M:
+			reset()
+	elif taken or ball.distance_to(_rest()) < TOUCH_M * _size:
+		_let_loose(maxf(SPEED, velocity.length() * AHEAD_OF_BALL))
+
+
+func loose() -> bool:
+	return _loose
+
+
+# Where the car hangs on the cable, or falls after it.
+func where() -> Vector3:
+	return _car.position
+
+
+# The least speed of a ride on this cable, or 0 while nothing pulls.
+func pull() -> float:
+	return _pulls if _loose and _by_beat and _since <= PULL_S else 0.0
+
+
+func _on_struck(blow: int, beat: Dictionary) -> void:
+	if _loose or beat["place"] != _place:
+		return
+	if blow == 1:
+		_shaken = true
+		_since = 0.0
+	else:
+		_by_beat = true
+		_let_loose(SPEED)
+		_beat.let_go(_place, _rest())
+
+
+func _on_dropped(_beat_row: Dictionary) -> void:
+	if not _loose:
+		_shaken = false
+
+
+func _let_loose(speed: float) -> void:
+	_loose = true
+	_speed = speed
+	_since = 0.0
+
+
+func _rest() -> Vector3:
+	return _from + _way * _at_m
+
+
+func _process(_delta: float) -> void:
+	_show(_since + Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second)
+
+
+func _show(since: float) -> void:
+	var facing := Basis(Vector3.UP, atan2(_way.x, _way.z))
+	var along := _at_m
+	var swing := 0.0
+	var slip := 0.0
+	if _loose:
+		# It reaches its speed gently enough to be seen leaving.
+		along += _speed * (since - START_S * (1.0 - exp(-since / START_S)))
+		swing = -0.5 * exp(-since * 1.5) * minf(since * 8.0, 1.0)
+	elif _shaken:
+		swing = SHAKE_RAD * sin(since * 26.0) * exp(-since / SHAKE_S)
+		slip = SLIPS_M * _size * minf(since * 12.0, 1.0)
+	var at := _from + _way * minf(along, _length)
+	if along > _length:
+		var over := (along - _length) / _speed
+		at += (_way * _speed + facing.x * FALLS_ASIDE) * over + Vector3.DOWN * FALL * 0.5 * over * over
+		swing -= over * 2.0
+	_car.visible = not _loose or since < GONE_S
+	_car.transform = Transform3D((facing * Basis(Vector3.RIGHT, swing)).scaled(Vector3.ONE * _size), at)
+	var chock := _rest() + _way * WEDGE_AHEAD_M * _size + Vector3.UP * slip
+	var turn := Basis.looking_at(-_way, Vector3.UP) * Basis(Vector3.RIGHT, slip * 0.5 / _size)
+	if _loose:
+		chock += facing * WEDGE_FLIES * since + Vector3.DOWN * FALL * 0.5 * since * since
+		turn = turn * Basis.from_euler(WEDGE_SPIN * since)
+	_wedge.visible = _car.visible
+	_wedge.transform = Transform3D(turn.scaled(Vector3.ONE * _size), chock)
+
+
+static func _tarred() -> StandardMaterial3D:
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.albedo_color = TAR
+	paint.albedo_texture = load(TIMBER % "albedo")
+	paint.normal_enabled = true
+	paint.normal_texture = load(TIMBER % "normal")
+	paint.roughness_texture = load(TIMBER % "roughness")
+	paint.uv1_triplanar = true
+	paint.uv1_scale = Vector3.ONE * GRAIN_PER_M
+	return paint
+
+
+# A wooden wedge as tall as a pilot, painted like a warning, so it is the first thing seen on the cable.
+static func _make_wedge() -> Node3D:
+	var view := MeshInstance3D.new()
+	var body := PrismMesh.new()
+	body.left_to_right = 0.0
+	body.size = Vector3(WEDGE_SIZE.z, WEDGE_SIZE.y, WEDGE_SIZE.x)
+	view.mesh = body
+	view.rotation.y = PI * 0.5
+	view.material_override = ClearViewProps.material(Palette.solid(Palette.AMBER, 0.6))
+	var holder := Node3D.new()
+	holder.add_child(view)
+	return holder

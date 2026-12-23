@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Sample := preload("res://tests/support/park_sample.gd")
 const Game := preload("res://src/game.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
@@ -31,6 +32,8 @@ func _two_events(band: String) -> void:
 	root.add_child(game)
 	game.ctx.calm = true
 	game.ctx.tuning.set_option("music", band)
+	# The shipped row is off; this run's copy is switched on as the sample.
+	Sample.switch_on(game.ctx.terrain.map_for(1).park, ["plunge_pool_flood", "east_bench_dropship"])
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	game.player.set_frozen(true)

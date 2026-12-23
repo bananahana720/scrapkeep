@@ -12,7 +12,8 @@ extends RefCounted
 #   is_loose()  true for the free second after the second blow
 #   freed   something let go in that second and says where; whoever lets go calls let_go()
 # Anyone may let it fall with fall(). It takes the next beat of the music by itself, and it says no
-# while another one falls or its free second runs.
+# while another one falls or its free second runs. `beat.strength` is how loud both blows are, 1 for a
+# whole one. A weaker beat frees as much as a whole one.
 signal falls(beat: Dictionary)
 signal struck(blow: int, beat: Dictionary)
 signal dropped(beat: Dictionary)
@@ -33,13 +34,13 @@ var _loose_s := 0.0
 var _held := {}
 
 
-func fall(place := "", at := Vector3.INF) -> bool:
+func fall(place := "", at := Vector3.INF, strength := 1.0) -> bool:
 	if falling() or is_loose():
 		return false
 	var grid := upcoming()
 	_blow = 1
 	_left_s = float(grid["in_s"])
-	_beat = {"place": place, "from": at, "first_s": _left_s, "second_s": _left_s + GAP_S, "at": int(grid["at"])}
+	_beat = {"place": place, "from": at, "first_s": _left_s, "second_s": _left_s + GAP_S, "at": int(grid["at"]), "strength": strength}
 	falls.emit(_beat)
 	return true
 
@@ -97,7 +98,7 @@ func go_on() -> void:
 		return
 	var held := _held
 	_held = {}
-	fall(held["place"], held["from"])
+	fall(held["place"], held["from"], held["strength"])
 
 
 func _end_early() -> void:

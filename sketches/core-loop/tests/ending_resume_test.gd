@@ -64,6 +64,16 @@ func _run() -> void:
 	var in_beat: bool = _game.flow.state_name() == "victory"
 	var marked: bool = RunStore.new(PATH).load().has("boss_won")
 	_game.free()
+	var saved := {}
+	for name in DirAccess.get_files_at(DIR):
+		saved[name] = FileAccess.get_file_as_bytes(DIR + name)
+	await _quick_continue_counts_the_win()
+	for name in DirAccess.get_files_at(DIR):
+		DirAccess.remove_absolute(DIR + name)
+	for name in saved:
+		var file := FileAccess.open(DIR + name, FileAccess.WRITE)
+		file.store_buffer(saved[name])
+		file.close()
 
 	_game = _boot()
 	await _frames(2)
@@ -87,8 +97,83 @@ func _run() -> void:
 	for name in DirAccess.get_files_at(DIR):
 		DirAccess.remove_absolute(DIR + name)
 	_game.free()
+	await _late_trophy_leaves_the_pictures_seen()
+	await _no_find_card_lies_over_the_pictures()
 	_cleared_props_stay_cleared()
 	quit(_t.verdict())
+
+
+# A Continue pressed while the park loads runs before the first physics tick.
+func _quick_continue_counts_the_win() -> void:
+	_game = _boot()
+	_game.request_play("resume")
+	await _frames(2)
+	_t.check("a quick Continue into the ending still counts the won run",
+		_game.flow.state_name() == "victory" and _game.ctx.profile.earned("first_win"),
+		"flow %s, run won %s" % [_game.flow.state_name(), _game.ctx.profile.earned("first_win")])
+	_game.free()
+
+
+# The win waits for the trophy only so long, and the ending may start with it still to come.
+func _late_trophy_leaves_the_pictures_seen() -> void:
+	_game = _boot()
+	await _frames(2)
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	await _frames(5)
+	_game.flow.enter_stage(StageDefs.COUNT, Vector3(0.0, 0.0, 14.0), false)
+	_game.flow.enter_boss(Vector3(15.0, 0.0, 0.0))
+	await _frames(60)
+	var hidden_in_the_fight: bool = not _game.screens.visible
+	_game.flow.victory_waits = func(): return true
+	_game.events.boss_defeated.emit()
+	var most := 40 * Engine.physics_ticks_per_second
+	var frames := 0
+	while not is_instance_valid(_game.screens.ending_sequence) and frames < most:
+		await physics_frame
+		frames += 1
+	await _frames(5)
+	var seq = _game.screens.ending_sequence
+	_t.check("the pictures are seen when the trophy is still to come",
+		hidden_in_the_fight and is_instance_valid(seq) and seq.is_visible_in_tree(),
+		"hidden in the fight %s, flow %s, pictures %s after %d of %d frames, seen %s" % [hidden_in_the_fight, _game.flow.state_name(), is_instance_valid(seq), frames, most, is_instance_valid(seq) and seq.is_visible_in_tree()])
+	_game.free()
+
+
+# A find made in the last fight waits for quiet. The run is over by then, and the quiet belongs to the pictures.
+func _no_find_card_lies_over_the_pictures() -> void:
+	_game = _boot()
+	await _frames(2)
+	# A bot's pictures close after a second. This part plays the human.
+	_game.bot_driven = false
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	await _frames(5)
+	_game.flow.enter_stage(StageDefs.COUNT, Vector3(0.0, 0.0, 14.0), false)
+	_game.flow.enter_boss(Vector3(15.0, 0.0, 0.0))
+	await _frames(60)
+	var ceremony = _game.presentation.ceremony
+	_game.events.part_gained.emit("echo_charge", "drop")
+	_game.flow.victory_waits = func(): return false
+	_game.events.boss_defeated.emit()
+	await _frames(2)
+	var waiting: bool = ceremony.has_card("echo_charge")
+	var second := Engine.physics_ticks_per_second
+	var frames := 0
+	while not is_instance_valid(_game.screens.ending_sequence) and frames < 40 * second:
+		if not ceremony.has_card("echo_charge"):
+			ceremony.present(ceremony.find_of("echo_charge", "drop"))
+		await physics_frame
+		frames += 1
+	var over := ""
+	for i in 8 * second:
+		await physics_frame
+		if not ceremony.view.card.is_empty():
+			over = String(ceremony.view.card["name"])
+			break
+	_t.check("no find's card lies over the ending's pictures", waiting and is_instance_valid(_game.screens.ending_sequence) and over == "",
+		"waiting at the win %s, pictures %s, card '%s'" % [waiting, is_instance_valid(_game.screens.ending_sequence), over])
+	_game.free()
 
 
 # On a Continue the park under the ending is cleared while its props still wait for the ground.
