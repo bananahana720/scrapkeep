@@ -7,6 +7,7 @@ const WardenScript := preload("res://src/combat/warden.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const T := preload("res://tests/support/t.gd")
 
 # KF8a (wave 13): a park Warden of each kind (spec "harpoon_anchor": true) wears its recipe body
@@ -107,7 +108,7 @@ func _run() -> void:
 		if case.mounting == "spires":
 			await _death(case, true)
 		if case.family == "swarm" and case.get("fight", false):
-			await _death(case, true, 4.0)
+			await _death(case, true, float(ParkDefs.of(4)["warden_lies_s"]))
 			await _death(case, true, 8.0, false)
 			await _leaves_nothing(case)
 	await _clamp_stays()
@@ -471,7 +472,7 @@ func _check_unlost(label: String, rec: Dictionary, lost: int) -> void:
 # show, not on him, not in the death clip and not as flying pieces. Nothing of him is solid. He goes unseen when nobody
 # looks, and after eight seconds behind dust when somebody does. His own row can ask for another time.
 func _death(case: Dictionary, watched: bool, lies_s := 8.0, clips := true) -> void:
-	var label := "%s dead, %s" % [_label(case), "watched for %d s" % lies_s if watched else "not watched"]
+	var label := "%s dead, %s" % [_label(case), "watched for %.1f s" % lies_s if watched else "not watched"]
 	if not clips:
 		label += ", without a death clip"
 	EnemyClips.headless = clips
@@ -560,6 +561,7 @@ func _death(case: Dictionary, watched: bool, lies_s := 8.0, clips := true) -> vo
 	if watched:
 		_t.check(label + ": he lies as long as he should", absf(seconds - lies_s) < 0.2, "%.2f s" % seconds)
 		_t.check(label + ": he goes behind dust", dust)
+		_t.check(label + ": his last clip is over before he goes", rec.get("over", false))
 	else:
 		_t.check(label + ": he goes after his last clip, before the eight seconds", seconds >= clip_s and seconds < 7.0, "%.2f s" % seconds)
 		_t.check(label + ": no dust without a watcher", not dust)

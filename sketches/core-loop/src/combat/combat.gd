@@ -6151,13 +6151,16 @@ func warden_spec(stage: int) -> Dictionary:
 		family = Roster.warden_family(stage)
 		if stage > Roster.WARDEN_FAMILIES.size():
 			_warn_warden_once(stage, "stage %d row has no warden_family; Roster clamps it to %s" % [stage, family])
-	return {
+	var spec := {
 		"family": family,
 		"plating": float(def.get("warden_plating", fallback["warden_plating"])),
 		"hp": float(def.get("warden_hp", fallback["warden_hp"])),
 		"hit_scale": float(def.get("warden_hit", 1.0)),
 		"posture": def.get("posture", {}),
 	}
+	if def.has("warden_lies_s"):
+		spec["lies_s"] = float(def["warden_lies_s"])
+	return spec
 
 
 func _spec_for(kind: String) -> Dictionary:
