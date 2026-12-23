@@ -8,6 +8,10 @@ const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const FloatFlock := preload("res://src/presentation/float_flock.gd")
 const LAYOUT := "res://src/world/park/park_dam.json"
 const CANAL := [112.0, 144.0]
+const MIDDLE_X := 128.0
+# In the last quiet stretch they may run ahead along the walls, from here on and this far off the middle.
+const AHEAD_FROM_Z := 0.0
+const AHEAD_OFF_M := 7.0
 const QUIET := [[-438.0, -364.0], [-335.0, -100.0], [-45.0, 34.0]]
 
 
@@ -32,11 +36,18 @@ func _initialize() -> void:
 		t.check("%s: they still come up to it" % row["id"], not _in(ends, row["at"][0], pond[1] - 1.0))
 	var yard: Array = layout["landmark"]["warden"]["anchor"]
 	t.check("nor is the first Warden's yard", _in(ends, yard[0], yard[2]) and _in(ends, yard[0], yard[2] - 120.0))
+	var ahead := AmbientKinds.floats_ahead("park_dam")
+	for place in ahead:
+		t.check("ahead only along the wall: %s" % place, place.position.y >= AHEAD_FROM_Z
+			and (place.end.x <= MIDDLE_X - AHEAD_OFF_M or place.position.x >= MIDDLE_X + AHEAD_OFF_M), str(place))
 	for row: Dictionary in AmbientKinds.floats_in("park_dam"):
 		t.check("%s: does not wait on forbidden ground" % row["id"], not _in(ends, row["at"][0], row["at"][1]))
 	for hz: int in [60, 90, 120]:
 		for pace: float in [10.0, 18.0, 28.0]:
 			_past_the_first_crew(t, hz, pace, behind, ends)
+		for lane: float in [122.0, 128.0, 134.0]:
+			for pace: float in [14.0, 22.0]:
+				_goodbye_at_the_pond(t, hz, lane, pace, behind, ends, ahead)
 	quit(t.verdict())
 
 
@@ -68,6 +79,30 @@ func _past_the_first_crew(t: T, hz: int, pace: float, behind: Array[Rect2], ends
 	t.eq(what + ": nobody runs before the ball", before, 0)
 	t.eq(what + ": nobody hops over it", over, 0)
 	t.check(what + ": and they come along", along >= 3, str(along))
+
+
+# With everybody along, on three lanes of the canal: they wave ahead of the ball for a second, and until the stretch
+# ends nobody does so in the middle.
+func _goodbye_at_the_pond(t: T, hz: int, lane: float, pace: float, behind: Array[Rect2], ends: Array[Rect2], ahead: Array[Rect2]) -> void:
+	var flock := FloatFlock.new()
+	flock.setup(AmbientKinds.floats_in("park_dam"), 3, func(_x: float, _z: float) -> float: return 0.0, Callable(), behind, ends, ahead)
+	var ball := Vector3(lane, 1.0, -372.0)
+	var waved := 0.0
+	var middle := 0
+	var wet := 0
+	while ball.z < 66.0:
+		ball.z += pace / hz
+		flock.step(1.0 / hz, ball, Vector3.BACK * pace, true, PackedVector3Array(), Callable(), Vector3.BACK)
+		var waving := flock.tins.filter(func(tin) -> bool: return tin.state == FloatFlock.BYE)
+		var before := waving.filter(func(tin) -> bool: return tin.pos.z > ball.z + 2.0 and tin.pos.z < ball.z + 16.0)
+		waved += 1.0 / hz if before.size() >= 2 else 0.0
+		wet += waving.filter(func(tin) -> bool: return _in(ends, tin.pos.x, tin.pos.z)).size()
+		if ball.z < 34.0:
+			middle += waving.filter(func(tin) -> bool: return tin.pos.z > ball.z + 1.0 and absf(tin.pos.x - MIDDLE_X) < AHEAD_OFF_M - 0.1).size()
+	var what := "goodbye at the pond, ball at x %d, %d m/s, %d Hz" % [lane, pace, hz]
+	t.check(what + ": they wave ahead of it for a second", waved >= 1.0, "%.2f s" % waved)
+	t.eq(what + ": nobody ahead in the middle before the stretch ends", middle, 0)
+	t.eq(what + ": nobody goes in", wet, 0)
 
 
 func _in(places: Array[Rect2], x: float, z: float) -> bool:

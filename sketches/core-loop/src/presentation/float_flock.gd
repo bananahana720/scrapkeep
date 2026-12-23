@@ -63,14 +63,22 @@ const LEVEL_M := 1.0
 # Quiet stretches and ends count from this long before the ball is there.
 const QUIET_SOON_S := 1.5
 const END_SOON_S := 2.0
+# Where they may run ahead beside a quiet stretch, they say goodbye earlier.
+const END_SOON_AHEAD_S := 3.2
 # At an end they brake so that they stand this far before it, wave, and hang their rods once the ball is gone.
 const END_DRAG := 90.0
-# They are there this long before the ball, so that it comes past them while they wave: behind the camera nobody sees it.
-const END_EARLY_S := 0.9
+# On the way to the end they run this far ahead of the ball, turned back to it and waving: further off they are too small
+# to be told, and behind the camera nobody sees them.
+const BYE_AHEAD_M := 9.0
+const BYE_REACH := 4.0
+const BYE_LEAPS := Vector2(4.2, 6.6)
 const END_MPS := 42.0
 # Closer to the ball's line than this nobody overtakes it.
 const PASS_M := 3.2
 const PASS_ASIDE_MPS := 9.0
+# How far aside they look for such ground beside a quiet stretch, and how fast they go there.
+const AHEAD_LOOK_M := 12
+const AHEAD_ASIDE_MPS := 14.0
 const END_KEEP_M := 1.2
 const BYE_LEAP := 8.5
 const BYE_GONE_M := 45.0
@@ -177,19 +185,22 @@ var _water: Callable
 var _behind: Array[Rect2] = []
 var _hold_back := false
 var _ends: Array[Rect2] = []
+var _ahead: Array[Rect2] = []
 var _ending := false
 var _rival := Vector3.INF
 
 
 # rows: where groups wait, {"at": [x, z], "count": [least, most]}. The seed decides how many stand where in the group.
 # water_at: how high the water stands at a point, -INF where it is dry. behind: quiet stretches, where nobody gets ahead of the ball or
-# over it. ends: where none of them ever goes; before one they wave the ball goodbye.
-func setup(rows: Array, seed_number: int, floor_at: Callable, water_at := Callable(), behind: Array[Rect2] = [], ends: Array[Rect2] = []) -> void:
+# over it. ends: where none of them ever goes; before one they wave the ball goodbye. ahead: beside a quiet stretch, where
+# they may run ahead to do so.
+func setup(rows: Array, seed_number: int, floor_at: Callable, water_at := Callable(), behind: Array[Rect2] = [], ends: Array[Rect2] = [], ahead: Array[Rect2] = []) -> void:
 	_rng.seed = hash([seed_number, "floats"])
 	_floor = floor_at
 	_water = water_at
 	_behind = behind
 	_ends = ends
+	_ahead = ahead
 	tins.clear()
 	happened.clear()
 	_placed = false
@@ -233,7 +244,7 @@ func step(dt: float, ball: Vector3, velocity: Vector3, grounded: bool, enemies :
 	_vault_wait -= dt
 	_marked = marked
 	_hold_back = _soon_in(_behind, ball, velocity, QUIET_SOON_S)
-	_ending = _soon_in(_ends, ball, velocity, END_SOON_S)
+	_ending = _soon_in(_ends, ball, velocity, END_SOON_AHEAD_S if _hold_back and not _ahead.is_empty() else END_SOON_S)
 	_rival = rival if rival.is_finite() and rival.distance_to(ball) < RIVAL_M else Vector3.INF
 	_follow_ball(dt, ball, velocity, grounded, _flat(look))
 	_enemies.clear()
@@ -750,7 +761,7 @@ func _say_goodbye(tin: Tin) -> void:
 	happened.append(["bye", tin.pos, 1.0])
 
 
-# They run up to the end, stop there side by side, jump up one after the other and wave with their rods.
+# They run ahead to the end, waving back at the ball with their rods, and stop there side by side.
 func _wave(tin: Tin, dt: float, ball: Vector3, velocity: Vector3, far: float) -> void:
 	var level := _flat(velocity)
 	if not _ending and not _rival.is_finite() and tin.t > 1.0 and far < NOTICE_M.y and level.length() > JOIN_MPS:
@@ -768,11 +779,13 @@ func _wave(tin: Tin, dt: float, ball: Vector3, velocity: Vector3, far: float) ->
 	var along := maxf(level.dot(_way), 6.0)
 	var from := tin.pos - _foot
 	var out := from.dot(_across())
-	var want := minf(clampf(room / maxf(_room(_foot, _way) / along - END_EARLY_S, 0.25), along, END_MPS), sqrt(2.0 * END_DRAG * room))
+	var ahead := from.dot(_way)
+	var want := minf(clampf(along + (BYE_AHEAD_M - ahead) * BYE_REACH, 0.0, END_MPS), sqrt(2.0 * END_DRAG * room))
 	var aside := Vector3.ZERO
-	if _hold_back:
-		want = minf(want, along if from.dot(_way) < -0.5 else maxf(0.0, along - 2.0))
-	elif absf(out) < PASS_M and from.dot(_way) < PASS_M and room > 0.0:
+	if _hold_back and not _within(_ahead, tin.pos):
+		want = minf(want, along if ahead < -0.5 else maxf(0.0, along - 2.0))
+		aside = _across() * _aside_to_ahead(tin.pos, 1.0 if out >= 0.0 else -1.0) * AHEAD_ASIDE_MPS
+	elif absf(out) < PASS_M and ahead < PASS_M and room > 0.0:
 		want = minf(want, along - 1.0)
 		aside = _across() * (signf(out) if out != 0.0 else 1.0) * PASS_ASIDE_MPS
 	var run := _flat(tin.vel).move_toward(_way * want + aside, 160.0 * dt)
@@ -785,13 +798,21 @@ func _wave(tin: Tin, dt: float, ball: Vector3, velocity: Vector3, far: float) ->
 	if tin.wait > 0.0 and tin.t > tin.wait:
 		tin.wait = 0.0
 		leap = BYE_LEAP
-	elif pace < 2.0:
-		leap = _rng.randf_range(2.6, 5.4)
+	elif pace < 2.0 or ahead > PASS_M:
+		leap = _rng.randf_range(BYE_LEAPS.x, BYE_LEAPS.y)
 	tin.limp = -tin.limp
 	tin.vel.y += leap
 	tin.landed = false
 	tin.squash_v += leap
 	happened.append(["hop", tin.pos, clampf(leap / 7.0, 0.2, 1.0)])
+
+
+# Which way out on this side of the ball the ground begins where they may run ahead, 0 for nowhere near.
+func _aside_to_ahead(at: Vector3, side: float) -> float:
+	for metres in range(1, AHEAD_LOOK_M + 1):
+		if _within(_ahead, at + _across() * side * metres):
+			return side
+	return 0.0
 
 
 # Away from the rival and the ball, back rather than on, and then they watch from there.

@@ -46,7 +46,7 @@ func _initialize() -> void:
 		_a_hit_never_carries_over_the_end(hz)
 		_makes_room_for_the_rival(hz)
 	for hz: int in [60, 90, 120]:
-		for row: Array in [[10.0, 1.0], [14.0, 0.8], [18.0, 0.6], [22.0, 0.4]]:
+		for row: Array in [[10.0, 1.5], [14.0, 1.5], [18.0, 1.5], [22.0, 1.5]]:
 			_the_goodbye_is_seen(hz, row[0], row[1])
 	_goes_on_after_a_goodbye()
 	_swims_when_the_water_comes()
@@ -635,23 +635,27 @@ func _says_goodbye_at_the_end(hz: int, pace: float) -> void:
 		_t.eq(what + ": nobody is sad", flock.happened.filter(func(thing: Array) -> bool: return thing[0] in ["lost", "left"]).size(), 0)
 
 
-# As in the Dam: the last quiet stretch ends 26 m before the end of their way, and only from there may they get ahead.
+# As in the Dam: the last quiet stretch ends 26 m before the end of their way. Only from there may they get ahead, or
+# along both sides from 60 m before the end.
 # The ball comes past while they stand and wave. Behind the camera a goodbye is for nobody.
 func _the_goodbye_is_seen(hz: int, pace: float, least_s: float) -> void:
 	var flock := FloatFlock.new()
 	var behind: Array[Rect2] = [Rect2(-60.0, -45.0, 120.0, 79.0)]
 	var ends: Array[Rect2] = [Rect2(-60.0, 60.0, 120.0, 300.0)]
-	flock.setup([{"id": "puddle", "at": [6.0, -60.0], "count": [5, 5]}], 7, _flat, Callable(), behind, ends)
+	var ahead: Array[Rect2] = [Rect2(-21.0, 0.0, 14.0, 60.0), Rect2(7.0, 0.0, 14.0, 60.0)]
+	flock.setup([{"id": "puddle", "at": [6.0, -60.0], "count": [5, 5]}], 7, _flat, Callable(), behind, ends, ahead)
 	_ball = Vector3(0.0, 1.0, -140.0)
 	_fall = 0.0
-	var told := {"seen": 0.0, "near": INF, "astray": false}
+	var told := {"seen": 0.0, "near": INF, "astray": false, "before": 0}
 	_roll(flock, 210.0 / pace, hz, pace, func(_at: float) -> void:
 		# One of them is just crossing over behind the ball.
 		if not told["astray"] and _ball.z > 34.0:
 			told["astray"] = true
 			flock.tins[0].pos = _ball + Vector3(0.3, -0.7, -5.0)
-		var waving := flock.tins.filter(func(tin) -> bool: return tin.state == FloatFlock.BYE and _flat_speed(tin) < 2.0)
+		var waving := flock.tins.filter(func(tin) -> bool: return tin.state == FloatFlock.BYE and tin.pos.z > _ball.z + 2.0)
 		for tin in flock.tins:
+			if _ball.z > -45.0 and _ball.z < 34.0 and tin.state == FloatFlock.BYE and tin.pos.z > _ball.z + 1.0 and absf(tin.pos.x) < 6.9:
+				told["before"] += 1
 			if tin.state == FloatFlock.BYE:
 				told["near"] = minf(told["near"], tin.pos.distance_to(_ball - Vector3.UP))
 		var all := flock.tins
@@ -659,12 +663,9 @@ func _the_goodbye_is_seen(hz: int, pace: float, least_s: float) -> void:
 		told["seen"] += 1.0 / hz if _seen(flock, TOLD_PX) >= 2 else 0.0
 		flock.tins = all)
 	var what := "a goodbye at %d m/s, %d Hz" % [pace, hz]
-	_t.check(what + ": two or more are seen standing and waving", told["seen"] >= least_s, "%.2f s" % told["seen"])
+	_t.check(what + ": two or more are seen ahead, waving", told["seen"] >= least_s, "%.2f s" % told["seen"])
+	_t.eq(what + ": nobody runs ahead for it in the middle of the quiet stretch", told["before"], 0)
 	_t.check(what + ": and nobody runs through the ball for it", told["near"] > 1.6, "%.1f m" % told["near"])
-
-
-func _flat_speed(tin) -> float:
-	return Vector2(tin.vel.x, tin.vel.z).length()
 
 
 func _goes_on_after_a_goodbye() -> void:

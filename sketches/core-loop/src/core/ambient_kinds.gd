@@ -220,6 +220,11 @@ static func floats_end(map_id: String) -> Array[Rect2]:
 	return _places(map_id, "floats_end")
 
 
+# Ground along the side of a quiet stretch where they may run ahead of the ball all the same, to say goodbye.
+static func floats_ahead(map_id: String) -> Array[Rect2]:
+	return _places(map_id, "floats_ahead")
+
+
 static func _places(map_id: String, key: String) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for r in _read(map_id).get(key, []):
