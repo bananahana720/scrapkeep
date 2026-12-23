@@ -39,6 +39,8 @@ func _waits_for_the_driver() -> void:
 	root.add_child(draws)
 	var view := draws.get_child(0) as SubViewport
 	t.check("nothing is asked for while the yard is still being built", view.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+	var stone := RigidBody3D.new()
+	root.add_child(stone)
 	var driver := Semaphore.new()
 	var compile := WorkerThreadPool.add_task(driver.wait, true)
 	draws.mark()
@@ -46,8 +48,10 @@ func _waits_for_the_driver() -> void:
 	t.check("nothing is settled before the marked frame is drawn", not draws.settled())
 	RenderingServer.frame_post_draw.emit()
 	t.check("the cover stays while one compile still runs", not await _settles(draws, 120))
+	t.check("physics rests meanwhile", not await _falls(stone))
 	driver.post()
 	t.check("it lifts once that compile is done", await _settles(draws, 600))
+	t.check("physics runs again then", await _falls(stone))
 	WorkerThreadPool.wait_for_task_completion(compile)
 	draws.mark()
 	t.check("a new mark starts the wait again", not draws.settled())
@@ -57,6 +61,15 @@ func _waits_for_the_driver() -> void:
 		if not is_instance_valid(draws):
 			break
 	t.check("it leaves by itself", not is_instance_valid(draws))
+	t.check("physics runs after a wait that was cut short", await _falls(stone))
+	stone.queue_free()
+
+
+func _falls(stone: RigidBody3D) -> bool:
+	var from := stone.global_position.y
+	for i in 5:
+		await physics_frame
+	return stone.global_position.y < from
 
 
 func _settles(draws: FirstDraws, frames: int) -> bool:

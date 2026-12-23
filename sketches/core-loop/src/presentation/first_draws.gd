@@ -6,6 +6,8 @@ extends Node
 # standing in any world, so they compile together on all worker threads while nothing waits.
 # It renders only from the first mark on: loads and building use the same threads, and asked for
 # piece by piece the compiles would stand in front of every one of them.
+# Physics uses those threads too: its jobs pile up behind the compiles until none is left, and
+# then the whole game waits. Nothing has to move under the cover, so physics rests meanwhile.
 
 const PROBE_US := 2000
 
@@ -42,6 +44,7 @@ func mark() -> void:
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_asked = false
 	_freed = {}
+	PhysicsServer3D.set_active(false)
 
 
 # The engine does not say when a pipeline is done. Its queue is first in, first out, so once
@@ -54,6 +57,7 @@ func settled() -> bool:
 	_lock.unlock()
 	if freed >= OS.get_processor_count():
 		_collect()
+		PhysicsServer3D.set_active(true)
 		return true
 	if _probes.all(WorkerThreadPool.is_task_completed):
 		_collect()
@@ -77,6 +81,7 @@ func _collect() -> void:
 
 # A probe can still stand behind a long compile. Leave once it has answered.
 func finish() -> void:
+	PhysicsServer3D.set_active(true)
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	set_process(true)
 
@@ -88,4 +93,5 @@ func _process(_delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	PhysicsServer3D.set_active(true)
 	_collect()
