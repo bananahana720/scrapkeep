@@ -283,7 +283,6 @@ func setup(ctx_ref) -> void:
 		ctx.given.keep(RACKS, racks.as_it_stands)
 	ctx.events.part_gained.connect(_on_part_gained)
 	ctx.events.part_gained.connect(_on_relic_gained)
-	ctx.events.hunt_met.connect(func(_pair_id: String): racks.follow_hunts())
 	ctx.events.panel_gained.connect(func(_id: String, _count: int, _at: Vector3, _jackpot: bool):
 		if not _collecting_panels:
 			recompute())
@@ -2218,13 +2217,11 @@ func _follow_hunt(part_id: String) -> void:
 		return
 	if Hunts.closes(part_id, ctx.run.parts):
 		var seen: bool = pair_seat.take_in(part_id, ctx.run.parts)
-		racks.follow_hunts()
 		ctx.events.hunt_locked.emit(pair_id)
 		if not seen:
 			ctx.events.hunt_closed.emit(pair_id)
 		return
 	pair_seat.show_parts(ctx.run.parts)
-	racks.follow_hunts()
 	ctx.events.hunt_opened.emit(pair_id)
 
 

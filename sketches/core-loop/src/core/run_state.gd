@@ -686,10 +686,7 @@ func add_relic(relic_id: String, source: String) -> bool:
 
 
 func meet_guard(pair_id: String) -> void:
-	if hunts_met.has(pair_id):
-		return
 	hunts_met[pair_id] = true
-	events.hunt_met.emit(pair_id)
 
 
 func part_count(part_id: String) -> int:
@@ -706,6 +703,16 @@ func hold_in_start_pick(part_id: String) -> void:
 	if start_pick_pending() and not options.is_empty() and not part_id in options and StartPicks.Parts.has(part_id):
 		options[-1] = part_id
 		start_pick["options"] = options
+
+
+# The pick offers something else from the pilot's own list instead.
+func keep_out_of_start_pick(part_id: String) -> void:
+	var options := start_pick_options()
+	var at := options.find(part_id)
+	if at < 0 or not start_pick_pending():
+		return
+	options[at] = StartPicks.ids_for(class_id()).filter(func(id: String) -> bool: return id != part_id and not id in options)[0]
+	start_pick["options"] = options
 
 
 func defer_start_pick() -> void:

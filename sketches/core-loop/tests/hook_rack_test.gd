@@ -4,6 +4,10 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RingRows := preload("res://src/core/ring_rows.gd")
 const HookRacks := preload("res://src/build/hook_racks.gd")
+const Relics := preload("res://src/build/relics.gd")
+const RelicShapes := preload("res://src/build/relic_shapes.gd")
+const PartShapes := preload("res://src/build/part_shapes.gd")
+const Parts := preload("res://src/build/parts.gd")
 const Util := preload("res://tools/alpha_gate/probe_util.gd")
 
 # Rolls the ball through one hook at 60, 90 and 120 Hz and prints one measured row per case: the speed in the last
@@ -117,6 +121,7 @@ func _physics_process(_delta: float) -> bool:
 			if _wait == Engine.physics_ticks_per_second * 2:
 				_judge_turn()
 				_judge_tags()
+				_judge_shapes()
 				_judge_trade()
 				return _finish()
 	return false
@@ -213,7 +218,7 @@ func _start_turn() -> void:
 
 func _longest(part: Node3D) -> float:
 	var box := AABB()
-	for mesh: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false):
+	for mesh: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false) + ([part] if part is MeshInstance3D else []):
 		var own: AABB = part.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
 		box = own if box.size == Vector3.ZERO else box.merge(own)
 	return box.get_longest_axis_size()
@@ -281,6 +286,8 @@ func _judge_tags() -> void:
 	_report("a harpoon coil and an arc coil are one shape from the road", _racks.alike("grapple_coil", "arc_coil") and not _racks.alike("grapple_coil", "ram_plow"), "")
 	run.hp = run.max_hp
 	var cells := 0
+	var twice: Array = []
+	var bare := 0
 	for seed_step in 60:
 		_game.run.run_seed += 1
 		_game.run.run_seed_override = _game.run.run_seed
@@ -295,9 +302,52 @@ func _judge_tags() -> void:
 		stocks[pieces] = true
 		if looks.size() < pieces.size():
 			twins.append(pieces)
+		var second: Array = _racks.hang_shop(_game.ctx.terrain.drop_point(AT.x + 60.0, AT.y, 0.0), Vector3(0.0, 0.0, 1.0), 1 + seed_step % 6).hooks
+		var others := second.map(func(hook) -> String: return hook.row["id"])
+		if others.slice(0, 2).any(func(id: String) -> bool: return id in pieces):
+			twice.append([pieces, others])
+		bare += int(others.has(""))
+	_report("a second rack in the park sells other parts, and its third hook is not empty either", twice.is_empty() and bare == 0, "%d of 60 share a part, %d bare: %s" % [twice.size(), bare, str(twice.slice(0, 2))])
 	_report("two parts of one shape never hang side by side", stocks.size() > 30 and cells == 60 and twins.is_empty(), "%d racks, %d different, %d with a cell, alike: %s" % [pairs, stocks.size(), cells, str(twins)])
 	_game.run.run_seed_override = null
 	_report("nothing worse hangs for a full place", not hung.is_empty() and hung.all(func(row: Array) -> bool: return row[1]), "%d swaps in 60 racks: %s" % [hung.size(), str(hung.slice(0, 4))])
+
+
+# A dear piece with a shape of its own hangs as that shape, does not glow, and stays between the posts to the end of its swing.
+func _judge_shapes() -> void:
+	var stray: Array = RelicShapes.SHAPES.keys().filter(func(id: String) -> bool: return not Relics.has(id))
+	_report("every shape belongs to a relic", stray.is_empty(), str(stray))
+	var gifts := {}
+	for pilot: String in HookRacks.StartPicks.LISTS:
+		for id: String in HookRacks.StartPicks.ids_for(pilot):
+			gifts[id] = true
+	var plain: Array = gifts.keys().filter(func(id: String) -> bool: return not PartShapes.has(id))
+	_report("every piece a gift rack can hold has a shape of its own", gifts.size() > 10 and plain.is_empty(), "%d pieces, without: %s" % [gifts.size(), plain])
+	var lost: Array = PartShapes.ShopShapes.OWN.keys().filter(func(id: String) -> bool: return not Parts.has(id) or PartShapes.OWN.has(id))
+	_report("every shop shape belongs to a part, and to one list only", lost.is_empty(), str(lost))
+	var dull: Array = PartShapes.ids().filter(func(id: String) -> bool: return _glows(_racks.hung_mesh(id)) or _racks.hung_mesh(id).get_surface_count() > 4)
+	_report("none of them glows, and each is drawn in four strokes at most", dull.is_empty(), str(dull))
+	for id: String in RelicShapes.SHAPES:
+		_racks.clear()
+		var rack = _racks.hang_dear(_game.ctx.terrain.drop_point(AT.x, AT.y, 0.0), Vector3(0.0, 0.0, 1.0), Relics.part_of(id), 1)
+		var part := rack.hooks[0].part as MeshInstance3D
+		var skins := part.mesh.get_surface_count() if part != null else 0
+		var glows := 0
+		var wide := 0.0
+		var low := 0.0
+		var high := 0.0
+		for i in skins:
+			glows += int((part.mesh.surface_get_material(i) as StandardMaterial3D).emission_enabled)
+		for at: Vector3 in part.mesh.get_faces() if skins > 0 else PackedVector3Array():
+			low = minf(low, at.y)
+			high = maxf(high, at.y)
+			wide = maxf(wide, Vector2(at.x, at.z).length())
+		_report("%s hangs as itself, without a glow, clear of posts, tag and ground" % id, skins == 3 and glows == 0 and wide > 1.0 and wide < HookRacks.POST_ROOM - 0.3
+			and high < HookRacks.ROPE + HookRacks.TAG_Y - HookRacks.TAG.y * 0.5 and HookRacks.BEAM_Y - HookRacks.ROPE + low > 0.0, "%d materials, %d glow, %.2f m to the side, %.2f to %.2f m" % [skins, glows, wide, low, high])
+
+
+func _glows(mesh: Mesh) -> bool:
+	return range(mesh.get_surface_count()).any(func(i: int) -> bool: return (mesh.surface_get_material(i) as StandardMaterial3D).emission_enabled)
 
 
 # The outline a piece shows on its hook.

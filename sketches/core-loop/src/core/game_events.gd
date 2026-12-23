@@ -22,7 +22,6 @@ signal panel_gained(panel_id: String, count: int, at: Vector3, jackpot: bool)
 signal evolution_fired(part_id: String)
 # A hunted pair (build/hunts.gd): one half is held, its guard is behind, both halves are held.
 signal hunt_opened(pair_id: String)
-signal hunt_met(pair_id: String)
 signal hunt_locked(pair_id: String)
 # The locked halves have turned home on the ball: the moment to see and hear.
 signal hunt_closed(pair_id: String)

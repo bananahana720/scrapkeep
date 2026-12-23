@@ -18,9 +18,11 @@ const T := preload("res://tests/support/t.gd")
 # starting card, picks up the first half, then takes everything the first park can deal: a rack hung
 # before the pickup, one hung after it and every kind of roll. The run must reach the second park with
 # the hole open and the pair asleep. No half hangs on a rack by chance. Once the guard is met the
-# missing half takes the first part hook that still sells, or the place of a part of the same shape;
-# a rack sold out stays so, the last hook keeps its repair or cell, Continue hangs it again, and when
-# the pair closes the part it stood in for comes back. The other trick of the pair's maker still
+# missing half takes the first part hook that still sells, or the place of a part of the same shape,
+# on one rack of the park; a rack sold out stays so, the last hook keeps its repair or cell, Continue
+# hangs it again, and when the pair closes the part it stood in for comes back. A rack changes only
+# while the ball is far off, and never a piece that still swings. The gift may offer a first half and
+# never the missing one, and what hangs there stays. The other trick of the pair's maker still
 # wakes on any two of its parts, but not on just the pair.
 # Planted: with the guard already met the same rolls do deal the missing half.
 # smoke: timeout=240s
@@ -72,6 +74,8 @@ func _physics_process(_delta: float) -> bool:
 	_rack_follows()
 	_twin_makes_room()
 	_rack_continues()
+	_two_racks()
+	_gift()
 	_next_park()
 	_game.free()
 	quit(_t.verdict())
@@ -126,6 +130,16 @@ func _begin(def: Resource, run_seed: int) -> void:
 func _hang(stage: int):
 	_build.racks.clear()
 	return _build.racks.hang_shop(_game.ctx.terrain.drop_point(RACK_AT.x, RACK_AT.y, 0.0), Vector3.BACK, stage)
+
+
+# One tick of the racks with the ball `away` from this one. A whole ball keeps the cell on the last hook.
+func _tick(rack, away: float) -> void:
+	_run.hp = _run.max_hp
+	_build.racks.step(rack.global_position + Vector3(0.0, 1.05, away), Vector3.ZERO, 0.0)
+
+
+func _far(rack) -> void:
+	_tick(rack, HookRacks.CHANGE_M + 5.0)
 
 
 func _ids(rack) -> Array:
@@ -233,25 +247,39 @@ func _rack_with_a_hole(run_seed: int):
 func _rack_follows() -> void:
 	var rack = _rack_with_a_hole(13)
 	var before := _rows(rack)
+	_far(rack)
+	_t.eq("a hole alone changes nothing", _rows(rack), before)
 	_run.meet_guard(PAIR)
-	_run.meet_guard(PAIR)
-	_t.check("the missing half takes the first hook, from out of reach", _ids(rack) == [_second, before[1]["id"], before[2]["id"]]
-		and rack.hooks[0].hoist == 1.0 and rack.hooks[1].hoist == 0.0, "%s, was %s" % [_ids(rack), before])
+	_tick(rack, HookRacks.CHANGE_M - 5.0)
+	_t.eq("nor does the guard, while the ball is near the rack", _rows(rack), before)
+	rack.hooks[0].spin = Vector2(1.0, 0.0)
+	_far(rack)
+	_t.eq("nor while the piece still swings", _rows(rack), before)
+	rack.hooks[0].spin = Vector2.ZERO
+	_far(rack)
+	_t.eq("then the missing half takes the first hook", _ids(rack), [_second, before[1]["id"], before[2]["id"]])
 	_t.eq("it costs what its tier costs", rack.price(rack.hooks[0].row), rack.price({"kind": HookRacks.PART, "tier": HookRacks.Fabricators.tier_of(_second)}))
 	_run.add_part(_second, "guard")
-	_t.eq("the pair closes, and the rack is as before", _rows(rack), before)
+	_tick(rack, HookRacks.CHANGE_M - 5.0)
+	_t.eq("the pair closes, and near the ball it still hangs", _ids(rack)[0], _second)
+	_far(rack)
+	_t.eq("from afar the rack is as before", _rows(rack), before)
 
 	rack = _rack_with_a_hole(13)
 	_t.check("the first piece is bought", _buy(rack.hooks[0]), "%s" % [_run.parts])
 	_run.meet_guard(PAIR)
+	_far(rack)
 	_t.check("a sold hook stays sold, and the next one takes the half", _ids(rack) == [before[0]["id"], _second, before[2]["id"]]
 		and (rack.hooks[0].part == null or rack.hooks[0].spent), "%s" % [_ids(rack)])
 	_t.check("bought from the rack, it closes the pair and its hook is sold", _buy(rack.hooks[1]) and Hunts.missing(PAIR, _run.parts) == ""
 		and rack.hooks[1].part == null and _locked == [PAIR], "%s %s" % [_run.parts, _locked])
+	_far(rack)
+	_t.check("and stays sold", rack.hooks[1].part == null and _ids(rack)[1] == _second, "%s" % [_ids(rack)])
 
 	rack = _rack_with_a_hole(13)
 	_t.check("both pieces are bought", _buy(rack.hooks[0]) and _buy(rack.hooks[1]), "%s" % [_run.parts])
 	_run.meet_guard(PAIR)
+	_far(rack)
 	_t.eq("a rack sold out stays sold out, and its last hook as it was", _rows(rack), before)
 
 
@@ -265,25 +293,64 @@ func _twin_makes_room() -> void:
 	rack.hooks[1].row["id"] = twins[0]
 	var first: String = rack.hooks[0].row["id"]
 	_run.meet_guard(PAIR)
+	_far(rack)
 	_t.eq("the half hangs in its twin's place", _ids(rack).slice(0, 2), [first, _second])
 
 
 func _rack_continues() -> void:
-	var rack = _rack_with_a_hole(13)
-	var before := _ids(rack)
+	_rack_with_a_hole(13)
 	_build.racks.lay_out(null, 2)
-	rack = _hang(2)
+	var rack = _hang(2)
+	var before := _ids(rack)
 	_run.meet_guard(PAIR)
+	_far(rack)
 	var kept = JSON.parse_string(JSON.stringify(_build.racks.as_it_stands()))
 	_build.racks.lay_out(null, 2)
 	_build.racks.stand_as_left(kept)
 	_t.eq("Continue hangs the half again", _ids(_build.racks.racks[0]), [_second] + before.slice(1))
 	_run.add_part(_second, "guard")
+	_far(_build.racks.racks[0])
 	_t.eq("and the part it stood in for still comes back", _ids(_build.racks.racks[0]), before)
 	kept["racks"][0]["hooks"][0]["row"]["instead_of"] = {"id": "nothing"}
 	_build.racks.lay_out(null, 2)
 	_build.racks.stand_as_left(kept)
 	_t.eq("a rack kept with a broken row is not hung", _build.racks.racks.size(), 0)
+
+
+# A park may have a second selling rack. The two never show the same piece.
+func _two_racks() -> void:
+	var one = _rack_with_a_hole(13)
+	var two = _build.racks.hang_shop(one.global_position + Vector3(40.0, 0.0, 0.0), Vector3.BACK, 2)
+	_run.meet_guard(PAIR)
+	_far(one)
+	_far(two)
+	_t.eq("the half hangs on one of two racks", (_ids(one) + _ids(two)).count(_second), 1)
+	var kept_out: String = one.hooks[0].row["instead_of"]["id"] if one.hooks[0].row.has("instead_of") else ""
+	var three = _build.racks.hang_shop(one.global_position + Vector3(80.0, 0.0, 0.0), Vector3.BACK, 2)
+	_t.check("and nobody sells the part it stands in for", kept_out != "" and not kept_out in _ids(two) + _ids(three), "%s of %s" % [kept_out, _ids(three)])
+
+
+func _gift() -> void:
+	var def: Resource = ClassDef.all()[0]
+	for held: String in ["", _second, _first]:
+		_begin(def, 17)
+		var offered := [_first, "cogs", _second]
+		_run.start_pick = {"options": offered.duplicate(), "rerolls_left": 0, "taken": ""}
+		if held != "":
+			_run.add_part(held, "test")
+		var missing := Hunts.missing(PAIR, _run.parts)
+		var rack = _build.racks.hang_gift(_game.ctx.terrain.drop_point(RACK_AT.x, RACK_AT.y, 0.0), Vector3.BACK, 1)
+		var hung := _ids(rack)
+		_t.check("the gift with %s held: three different things, never the missing half, the rest as drawn" % (held if held != "" else "neither"),
+			hung.size() == 3 and hung.all(func(id): return hung.count(id) == 1 and not StartPicks.row(def.id, id).is_empty())
+			and (missing == "" or not missing in hung) and hung == _run.start_pick_options()
+			and offered.all(func(id): return id == missing or id in hung), "%s" % [hung])
+	_begin(def, 17)
+	_run.start_pick = {"options": [_first, "cogs", "core"], "rerolls_left": 0, "taken": ""}
+	var standing = _build.racks.hang_gift(_game.ctx.terrain.drop_point(RACK_AT.x, RACK_AT.y, 0.0), Vector3.BACK, 1)
+	_run.add_part(_second, "test")
+	_far(standing)
+	_t.eq("a gift that hangs already stays as it is", _ids(standing), [_first, "cogs", "core"])
 
 
 func _next_park() -> void:

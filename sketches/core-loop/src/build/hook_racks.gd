@@ -13,6 +13,9 @@ const Synergies := preload("res://src/build/synergies.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const RingRows := preload("res://src/core/ring_rows.gd")
 const Accretion := preload("res://src/build/accretion.gd")
+const Relics := preload("res://src/build/relics.gd")
+const RelicShapes := preload("res://src/build/relic_shapes.gd")
+const PartShapes := preload("res://src/build/part_shapes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -51,11 +54,14 @@ const BOLT := [Vector2(0.18, 0.8), Vector2(-0.5, -0.1), Vector2(-0.06, -0.1), Ve
 const HEART_SHAPE := [Vector2(0.0, -0.5), Vector2(0.5, 0.08), Vector2(0.5, 0.3), Vector2(0.38, 0.45), Vector2(0.2, 0.45), Vector2(0.0, 0.25),
 	Vector2(-0.2, 0.45), Vector2(-0.38, 0.45), Vector2(-0.5, 0.3), Vector2(-0.5, 0.08)]
 const HIT_SPEED := 7.0
+const DEAR_TURN := 0.5
+const DEAR_TURN_RATE := 0.7
 const SWEEP_MAX_M := 8.0
 const SWING_G := 22.0
 const SWING_DAMP := 0.9
 const SWING_KICK := 0.4
 const SWING_MAX := 1.35
+const STILL := 0.05
 const SIDE_KICK := 9.0
 # The spring gives every real hit a little more than the roll loses, bought or not, along the ball's own way.
 const SPRING_PUSH := 1.0
@@ -89,10 +95,19 @@ const LINE := "line"
 const MINT := Color("59e3b8")
 # The last hook holds the repair for a hurt ball and a charge cell for a whole one. It changes only this far off.
 const CHANGE_M := 45.0
+# The piece the ball is heading for is named from this near, and keeps its name a little farther out and a little off the line.
+const NAME_M := 25.0
+const NAME_KEEP_M := 29.0
+const NAME_KEEP_OFF_M := 1.5
+# Slower than this the ball has no way of its own, and the player looks where they mean to go.
+const NAME_SLOW := 3.0
 const TAKEN := "hook_taken"
 const HELD := "hook_held"
 # The run goes on from the last rack that sold something.
 const SALE := "forge_sold"
+
+
+signal bought(row: Dictionary)
 
 
 class Hook extends Node3D:
@@ -102,6 +117,7 @@ class Hook extends Node3D:
 	var holes: Array[MeshInstance3D] = []
 	var lit := -1
 	var nag := 0.0
+	var age := 0.0
 	var tilt := Vector2.ZERO
 	var spin := Vector2.ZERO
 	var hoist := 0.0
@@ -155,18 +171,21 @@ class Rack extends Node3D:
 var ctx
 var _lamp: SpotLight3D
 var racks: Array[Rack] = []
+var _ahead: Hook
 var _spots: Array = []
 var _stage := 1
 var _last := Vector3.INF
 var _gold: StandardMaterial3D
 var _dark: StandardMaterial3D
 var _cream: StandardMaterial3D
+var _worn: StandardMaterial3D
 var _dull: StandardMaterial3D
 var _frame: StandardMaterial3D
 var _mint: StandardMaterial3D
 var _red: StandardMaterial3D
 var _metals := {}
 var _shapes := {}
+var _hung := {}
 var sold := 0
 var _known := false
 var _laid := false
@@ -178,6 +197,7 @@ func setup(ctx_ref) -> void:
 	_dark = Palette.solid(Palette.CHARCOAL, 0.0, false)
 	_dull = Palette.solid(Palette.SLATE, 0.0, false)
 	_cream = Palette.solid(Palette.LEDGER_CREAM, 0.35, false)
+	_worn = Palette.solid(Palette.LEDGER_CREAM.lerp(Palette.CHARCOAL, METAL["dirt"]))
 	_frame = Palette.solid(Palette.VERDIGRIS)
 	_mint = Palette.solid(MINT, 0.6, false)
 	_red = Palette.solid(HEART, 0.5, false)
@@ -201,6 +221,7 @@ func clear() -> void:
 	for rack in racks:
 		rack.queue_free()
 	racks.clear()
+	_ahead = null
 	_lamp.visible = false
 	_spots.clear()
 	_laid = false
@@ -303,8 +324,45 @@ func _leave_empty(hook: Hook, old: String) -> void:
 func dear_on_sale() -> Dictionary:
 	for rack in racks:
 		if rack.kind == DEAR and rack.hooks[0].open:
-			return {"id": rack.hooks[0].row["id"], "price": rack.price(rack.hooks[0].row), "top": rack.to_global(Vector3.UP * (BEAM_Y + BEAM_HALF_M))}
+			return {"id": rack.hooks[0].row["id"], "price": rack.price(rack.hooks[0].row)}.merged(_name_points(rack, rack.hooks[0]))
 	return {}
+
+
+# The piece the ball is heading for and where its name may stand. A dear piece is named beside the gates, as they are.
+func ahead() -> Dictionary:
+	if not is_instance_valid(_ahead) or not _ahead.open or not _ahead.visible:
+		return {}
+	return {"row": _ahead.row}.merged(_name_points(_ahead.get_parent().get_parent(), _ahead))
+
+
+# On the beam, and right under the price lights.
+func _name_points(rack: Rack, hook: Hook) -> Dictionary:
+	var low := TAG_Y - TAG.y * 0.5 if hook.leaf.visible else TAG_Y + TAG.y * 0.5 - HOLE_ROW_M - 0.15
+	return {"top": rack.to_global(Vector3(hook.position.x, BEAM_Y + BEAM_HALF_M, 0.0)), "low": rack.to_global(Vector3(hook.position.x, BEAM_Y + low, 0.0))}
+
+
+func _look_ahead(ball: Vector3, velocity: Vector3, eye: Camera3D) -> void:
+	var before := _ahead if is_instance_valid(_ahead) else null
+	_ahead = null
+	var way := Vector3(velocity.x, 0.0, velocity.z)
+	if way.length() < NAME_SLOW and eye != null:
+		way = Vector3(-eye.global_basis.z.x, 0.0, -eye.global_basis.z.z)
+	if way.length_squared() < 0.01:
+		return
+	way = way.normalized()
+	var least := INF
+	for rack in racks:
+		if rack.kind == DEAR:
+			continue
+		for hook in rack.hooks:
+			var keeps := hook == before
+			var off := hook.at() - ball
+			off.y = 0.0
+			var along := off.dot(way)
+			var aside := absf(off.cross(way).y) - (NAME_KEEP_OFF_M if keeps else 0.0)
+			if hook.open and off.length() <= (NAME_KEEP_M if keeps else NAME_M) and along > 0.0 and aside < along and aside < least:
+				least = aside
+				_ahead = hook
 
 
 func has_dear() -> bool:
@@ -323,6 +381,8 @@ func gift_waits() -> bool:
 
 # The first gift of a run: three hooks without a price. Take one and the other two wind up out of reach.
 func hang_gift(at: Vector3, facing: Vector3, stage: int) -> Rack:
+	for missing: String in Parts.withheld() + Parts.promised():
+		ctx.run.keep_out_of_start_pick(missing)
 	var rows: Array = ctx.run.start_pick_options().map(func(id: String) -> Dictionary:
 		return {"kind": GIFT, "id": id, "tier": 1, "fits": ""})
 	return _raise(at, facing, rows, GIFT, stage)
@@ -339,45 +399,48 @@ func hang_shop(at: Vector3, facing: Vector3, stage: int) -> Rack:
 	return rack
 
 
-# A half of a hunted pair never hangs by chance. Once its guard is behind, the missing one takes the first part hook
-# that still sells. When the pair closes, the part it stood in for comes back.
-func follow_hunts() -> void:
-	for rack in racks:
-		if rack.kind == PART:
-			_follow_hunts(rack)
-
-
+# Once its guard is behind, the missing half of a hunted pair takes the first part hook that still sells. When the
+# pair closes, the part it stood in for comes back.
 func _follow_hunts(rack: Rack) -> void:
 	var due := Parts.promised()
 	var selling := rack.hooks.filter(func(hook: Hook) -> bool:
 		return hook.part != null and not hook.spent and not hook.row.get("last", false))
 	for hook: Hook in selling:
-		if hook.row.has("instead_of") and hook.row["id"] not in due:
+		if hook.row.has("instead_of") and hook.row["id"] not in due and _hangs_still(hook):
 			_redress(hook, hook.row["instead_of"])
 	for id: String in due:
 		var free := selling.filter(func(hook: Hook) -> bool: return not hook.row.has("instead_of"))
-		if free.is_empty() or selling.any(func(hook: Hook) -> bool: return hook.row["id"] == id):
+		if free.is_empty() or _sells(id):
 			continue
 		# In a twin's place rather than beside it.
 		var twins := free.filter(func(hook: Hook) -> bool: return alike(hook.row["id"], id))
 		var place: Hook = free[0] if twins.is_empty() else twins[0]
-		_redress(place, _ware(id).merged({"instead_of": place.row}))
+		if _hangs_still(place):
+			_redress(place, _ware(id).merged({"instead_of": place.row}))
 
 
-# Another piece comes down on this hook, from out of reach.
-func _redress(hook: Hook, row: Dictionary, hoist := 1.0) -> void:
+func _sells(id: String) -> bool:
+	return racks.any(func(rack: Rack) -> bool: return rack.kind == PART and rack.hooks.any(func(hook: Hook) -> bool:
+		return hook.row["id"] == id and hook.part != null and not hook.spent))
+
+
+# A piece that is being hit or still swings is never exchanged.
+func _hangs_still(hook: Hook) -> bool:
+	return not hook.touching and hook.nag <= 0.0 and hook.tilt.length() < STILL and hook.spin.length() < STILL
+
+
+func _redress(hook: Hook, row: Dictionary) -> void:
 	hook.part.queue_free()
 	hook.tag.queue_free()
 	_dress(hook, row)
 	hook.signs_for = 0
 	hook.lit = -1
-	hook.hoist = hoist
-	hook.touching = false
 
 
 func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 	if not ctx.flow.in_stage() or not ctx.run.alive():
 		_last = Vector3.INF
+		_ahead = null
 		return
 	_raise_near(ball)
 	var lens := get_viewport().get_camera_3d()
@@ -392,6 +455,7 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 			continue
 		if rack.kind == PART and rack.global_position.distance_to(ball) > CHANGE_M:
 			_change_last(rack)
+			_follow_hunts(rack)
 		_sync(rack)
 		for hook in rack.hooks:
 			_swing(hook, delta)
@@ -399,6 +463,7 @@ func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
 			if hook.open:
 				_touch(rack, hook, from, ball, velocity)
 		_sway(rack, delta)
+	_look_ahead(ball, velocity, lens)
 
 
 func _raise_near(ball: Vector3) -> void:
@@ -431,12 +496,12 @@ func _raise_spot(at: Vector2, spot: Dictionary) -> void:
 
 func _change_last(rack: Rack) -> void:
 	var hook: Hook = rack.hooks[-1]
-	if hook.spent or hook.part == null or not hook.row.get("last", false):
+	if hook.spent or hook.part == null or not hook.row.get("last", false) or not _hangs_still(hook):
 		return
-	var row := _last_row()
+	var row := _last_row(rack)
 	if row["kind"] == hook.row["kind"]:
 		return
-	_redress(hook, row, hook.hoist)
+	_redress(hook, row)
 
 
 # The gift is gone from this selling rack: its hooks are wound up, and the paid ones come down in their place.
@@ -479,9 +544,10 @@ func _stock(stage: int) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([ctx.flow.run_key(), stage, "hook_rack"])
 	var rarities := Parts.source_rarities("fabricator", stage)
-	var hunted := Hunts.parts()
+	# A park with a second selling rack never shows the same piece twice, and no half of a hunted pair hangs by chance.
+	var kept_out := _on_sale_beside(null) + Hunts.parts()
 	var pool: Array = Parts.offer_pool(run.class_id(), rarities).filter(func(id: String) -> bool:
-		return id not in run.parts and id not in hunted and not Parts.stacked_out(id, run.parts))
+		return id not in run.parts and id not in kept_out and not Parts.stacked_out(id, run.parts))
 	pool.sort()
 	var poor := pool.filter(func(id: String) -> bool: return _poorer(id, _in_its_place(id)))
 	pool = pool.filter(func(id: String) -> bool: return id not in poor)
@@ -498,7 +564,7 @@ func _stock(stage: int) -> Array:
 			ids.append(left[rng.randi_range(0, left.size() - 1)])
 	var twins := []
 	while ids.size() < 2:
-		var next := Parts.roll_for_stage(rng, rarities, run.class_id(), run.parts, 1, stage, ids + poor + twins + hunted)
+		var next := Parts.roll_for_stage(rng, rarities, run.class_id(), run.parts, 1, stage, ids + poor + twins + kept_out)
 		if next.is_empty():
 			ids.append_array(twins.slice(0, 2 - ids.size()))
 			break
@@ -508,8 +574,20 @@ func _stock(stage: int) -> Array:
 		ids.append(next[0])
 	var rows := ids.map(func(id: String) -> Dictionary:
 		return _ware(id))
-	rows.append(_last_row())
+	rows.append(_last_row(null))
 	return rows
+
+
+# The pieces the park's other selling racks hold.
+func _on_sale_beside(own: Rack) -> Array:
+	var ids := []
+	for rack in racks:
+		if rack != own and rack.kind == PART:
+			for hook in rack.hooks:
+				ids.append(hook.row["id"])
+				if hook.row.has("instead_of"):
+					ids.append(hook.row["instead_of"]["id"])
+	return ids
 
 
 # Two pieces of one shape cannot be told apart from the road, so they never hang side by side. Bare metal leaves too
@@ -523,6 +601,8 @@ func _twin_among(id: String, hung: Array) -> bool:
 
 
 func _shape_of(id: String) -> Mesh:
+	if PartShapes.has(id):
+		return hung_mesh(id)
 	if not _shapes.has(id):
 		var piece := Accretion.piece(id)
 		_shapes[id] = (piece.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
@@ -530,15 +610,25 @@ func _shape_of(id: String) -> Mesh:
 	return _shapes[id]
 
 
+func hung_mesh(id: String) -> Mesh:
+	if not _hung.has(id):
+		var piece := PartShapes.build(id, Palette.solid(PartShapes.colour(id)), _metal(_gold, 1.0, 0.0), _worn, _metal(_dull, 1.0, 0.0))
+		_hung[id] = piece.mesh
+		piece.free()
+	return _hung[id]
+
+
 func _ware(id: String) -> Dictionary:
 	return {"kind": PART, "id": id, "tier": Fabricators.tier_of(id), "fits": _fit_of(id)}
 
 
-func _last_row() -> Dictionary:
+func _last_row(own: Rack) -> Dictionary:
 	if ctx.run.hp >= ctx.run.max_hp - 0.01:
-		for offer: Dictionary in ctx.build.shop.charge_offers():
-			if offer["can"]:
-				return _ware(offer["part_id"]).merged({"last": true})
+		var beside := _on_sale_beside(own)
+		var cells: Array = ctx.build.shop.charge_offers().filter(func(offer: Dictionary) -> bool: return offer["can"] and offer["part_id"] not in Hunts.parts())
+		var other := cells.filter(func(offer: Dictionary) -> bool: return offer["part_id"] not in beside)
+		if not cells.is_empty():
+			return _ware((cells if other.is_empty() else other)[0]["part_id"]).merged({"last": true})
 	return {"kind": REPAIR, "id": "", "tier": 1, "fits": "", "last": true}
 
 
@@ -623,6 +713,15 @@ func _dress(hook: Hook, row: Dictionary) -> void:
 # On the ball a part points outward. On a hook it hangs three quarters on, so its outline tells it from the next one.
 # Its tier plate stays behind it and smaller than the part.
 func _show_piece(id: String, size: float) -> Node3D:
+	if PartShapes.has(id):
+		var whole := Node3D.new()
+		var own := MeshInstance3D.new()
+		own.mesh = hung_mesh(id)
+		var room := own.mesh.get_aabb()
+		own.scale = Vector3.ONE * size / room.get_longest_axis_size()
+		own.position = -room.get_center() * own.scale.x
+		whole.add_child(own)
+		return whole
 	var piece := Accretion.piece(id)
 	piece.basis = Basis(Vector3.UP, SHOW_YAW) * Basis(Vector3.RIGHT, PI * 0.5)
 	for plate: Node3D in piece.get_children():
@@ -663,23 +762,25 @@ func _battery() -> Node3D:
 		ring.position.y = tin[2]
 		ring.material_override = _metal(tin[3], 1.0, 0.0)
 		cell.add_child(ring)
-	var bolt := _cut(BOLT, _cream)
-	bolt.position.z = 1.2
-	cell.add_child(bolt)
+	# On both sides: a hook swings round, and a rack is seen from behind too.
+	for side: float in [1.0, -1.0]:
+		var bolt := _cut(BOLT, _cream)
+		bolt.position.z = 1.2 * side
+		bolt.rotation.y = 0.0 if side > 0.0 else PI
+		cell.add_child(bolt)
 	return cell
 
 
 func _shape(row: Dictionary) -> Node3D:
 	if row["id"] in Items.CELLS:
 		return _battery()
-	if Parts.has(row["id"]):
+	if row["kind"] == DEAR:
+		var own := RelicShapes.build(Relics.relic_of(row["id"]), _metal(_gold, 1.0, 0.0), _worn, _metal(_dull, 1.0, 0.0))
+		if own != null:
+			return own
+	if row["kind"] != REPAIR:
 		return _show_piece(row["id"], PART_M)
 	var patch := Node3D.new()
-	if row["kind"] != REPAIR:
-		var coin := _disc(1.55, 0.6, 8 if row["id"] == "cogs" else 24)
-		coin.material_override = _metal(_gold, 1.0, 0.0)
-		patch.add_child(coin)
-		return patch
 	var enamel := _metal(_mint, 1.0, 1.0)
 	_box(patch, Vector3(3.2, 1.1, 0.7), Vector3.ZERO, enamel)
 	_box(patch, Vector3(1.1, 3.2, 0.7), Vector3.ZERO, enamel)
@@ -827,7 +928,8 @@ func _sync(rack: Rack) -> void:
 		elif hook.row["kind"] == GIFT:
 			hook.open = hook.open and ctx.run.start_pick_pending()
 		var cost := rack.price(hook.row)
-		var lit := HOLES if cost <= 0 else clampi(floori(float(HOLES) * ctx.run.cogs / cost), 0, HOLES)
+		# Nothing shines on what cannot be had.
+		var lit := 0 if not hook.open else HOLES if cost <= 0 else clampi(floori(float(HOLES) * ctx.run.cogs / cost), 0, HOLES)
 		if lit != hook.lit:
 			hook.lit = lit
 			for i in hook.holes.size():
@@ -878,6 +980,7 @@ func _touch(rack: Rack, hook: Hook, from: Vector3, ball: Vector3, velocity: Vect
 		ctx.run.add_part(hook.row["id"], "dear_ring" if hook.row["kind"] == DEAR else "fabricator")
 	if hook.row["kind"] != GIFT:
 		ctx.events.world_fact.emit(SALE, at)
+	bought.emit(hook.row)
 
 
 # Whoever trades at a rack hands in the ledger leaves they carry, and from then on every leaf a boss gives up.
@@ -928,6 +1031,10 @@ func _swing(hook: Hook, delta: float) -> void:
 	hook.rotation = Vector3(-hook.tilt.y, 0.0, hook.tilt.x)
 	hook.hoist = move_toward(hook.hoist, 0.0 if hook.open or hook.keeps else 1.0, delta / HOIST_S)
 	hook.position.y = HOIST_M * smoothstep(0.0, 1.0, hook.hoist)
+	if hook.row["kind"] == DEAR and hook.part != null and not MotionPrefs.reduced_motion:
+		# To and fro, never all the way round: seen from the side a pair would be one.
+		hook.age += delta
+		hook.part.rotation.y = sin(hook.age * DEAR_TURN_RATE) * DEAR_TURN
 	if hook.nag > 0.0:
 		hook.nag = maxf(0.0, hook.nag - delta)
 		var wide := smoothstep(0.0, 0.3, hook.nag) * (1.0 + 0.15 * sin(hook.nag * 40.0) * (0.0 if MotionPrefs.reduced_motion else 1.0))

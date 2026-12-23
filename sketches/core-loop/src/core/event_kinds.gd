@@ -144,13 +144,12 @@ const ROWS := {
 	"overflow_cashed": {"group": "combat", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"trade_taken": {"group": "event", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"hunt_opened": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
-	"hunt_met": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 	"hunt_locked": {"group": "economy", "color": Palette.SAND, "shape": "none", "sound": "ui_tick", "hud": "", "objective": "", "priority": 0},
 }
 
 const GRAMMAR_SIGNALS := ["prompt_shown", "escape_window", "slot_selected", "slot_cast", "line_skill_expired",
 	"special_broken", "radio_take_found", "relay_stake_paid", "maker_set_completed", "overflow_cashed", "trade_taken", "moment_seen",
-	"hunt_opened", "hunt_met", "hunt_locked"]
+	"hunt_opened", "hunt_locked"]
 
 const JUICE := {
 	"enemy_struck": {"stop_ms": 10.0, "stop_per_damage": 0.4, "stop_min_ms": 12.0, "stop_cap_ms": 40.0,
@@ -388,7 +387,6 @@ const WEIGHT_EXEMPT := {
 	"overflow_cashed": "Achievement facts own no impact; the earned toast is the cue.",
 	"trade_taken": "World, interaction and activity rows own their contextual glyph and sound.",
 	"hunt_opened": "A rule of the hunt; what the player sees and hears of it is hunt_closed.",
-	"hunt_met": "A rule of the hunt; what the player sees and hears of it is hunt_closed.",
 	"hunt_locked": "A rule of the hunt; what the player sees and hears of it is hunt_closed.",
 	"ultimate_peak": "The verb or ability grammar owns this cue; its landed strike is enemy_struck.",
 	"ultimate_ready": "The verb or ability grammar owns this cue; its landed strike is enemy_struck.",

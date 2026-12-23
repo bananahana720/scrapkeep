@@ -33,6 +33,8 @@ const MetTools := preload("res://src/ui/met_tools.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const PartName := preload("res://src/ui/part_name.gd")
+const RackName := preload("res://src/ui/rack_name.gd")
+const RackWords := preload("res://src/ui/rack_words.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
 const Radio := preload("res://src/core/radio.gd")
 const StrikeRing := preload("res://src/ui/strike_ring.gd")
@@ -215,6 +217,7 @@ var stop_warning
 var first_steps
 var edge_markers
 var part_name
+var rack_name: RackName
 var danger_mark
 var hurt_mark
 var way_picture
@@ -624,6 +627,14 @@ func setup(game_ref, menu_profile = null) -> void:
 	add_child(why_callout)
 	why_callout.setup(game, profile)
 	why_callout.ball_box = ball_rect
+	rack_name = RackName.new()
+	rack_name.playing = func() -> bool: return game.flow.in_play() and not _quiet and not (_busy != null and _busy.signs_wait())
+	add_child(rack_name)
+	if game.build != null:
+		rack_name.racks = game.build.racks
+		game.build.racks.bought.connect(func(row: Dictionary) -> void:
+			part_name.show_bought(RackWords.of(row))
+			_seat_part_name())
 	part_name = PartName.new()
 	add_child(part_name)
 	boss_spot = BossSpot.new()
@@ -1466,7 +1477,9 @@ func _step_cards() -> void:
 	_sync_objective()
 	if _corner_chip is RadioDial and not (_corner_chip.visible and _corner_chip.swollen()):
 		_busy.done(RADIO_KEY)
-	if part_name.visible and not _busy.holds(PART_KEY):
+	if part_name.visible and part_name.bought:
+		_busy.done(PART_KEY)
+	elif part_name.visible and not _busy.holds(PART_KEY):
 		part_name.clear()
 	elif not part_name.visible:
 		_busy.done(PART_KEY)
@@ -1818,7 +1831,7 @@ func _ball_readouts() -> Array[Rect2]:
 	if not ball.has_area():
 		return out
 	out.append(ball)
-	for rect in [part_name.rect(), danger_mark.rect(), hurt_mark.rect()]:
+	for rect in [part_name.rect(), rack_name.rect(), danger_mark.rect(), hurt_mark.rect()]:
 		if rect.has_area():
 			out.append(rect)
 	return out
@@ -1830,6 +1843,7 @@ func keep_clear_rects() -> Array[Rect2]:
 	for rect in prompt_rects.values():
 		out.append(rect)
 	out.append(part_name.rect())
+	out.append(rack_name.rect())
 	out.append(danger_mark.rect())
 	out.append(hurt_mark.rect())
 	out.append(way_picture.rect())
@@ -2220,7 +2234,7 @@ func _process(delta: float) -> void:
 				piece.visible = playing
 		if _plate != null and _plate.visible != playing:
 			_plate.visible = playing
-	var want_part_vis: bool = playing and not confirming and part_name.left > 0.0
+	var want_part_vis: bool = playing and (part_name.bought or not confirming) and part_name.left > 0.0
 	if part_name.visible != want_part_vis:
 		part_name.visible = want_part_vis
 	if _quiet and not _hud_last_quiet:
@@ -2349,20 +2363,25 @@ func _process(delta: float) -> void:
 		nixie_rail.set_piece = ability_bar.set_piece
 		consumable_slot.set_piece = ability_bar.set_piece
 	if (hud_mid or not playing) and part_name.visible:
-		var cam := get_viewport().get_camera_3d()
-		if cam == null:
-			cam = game.camera.cam
-		var top: Vector3 = game.player.shown_position() + cam.global_basis.y * Tuning.RADIUS
-		if not cam.is_position_behind(top):
-			var over: Vector2 = cam.unproject_position(top)
-			if part_name.beside_tool and part_name.visible:
-				# The hardware settles on top of the cage. Keep the other prize beside it.
-				var edge := cam.unproject_position(top + cam.global_basis.x * Tuning.RADIUS * 2.25)
-				var width: float = part_name.rect().size.x
-				over.x = clampf(edge.x + width * 0.5, MARGIN + width * 0.5, size.x - MARGIN - width * 0.5)
-			part_name.follow(over)
+		_seat_part_name()
 	if (hud_mid or not playing) and not _piece_sizes_match():
 		layout(size)
+
+
+func _seat_part_name() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		cam = game.camera.cam
+	var top: Vector3 = game.player.shown_position() + cam.global_basis.y * Tuning.RADIUS
+	if cam.is_position_behind(top):
+		return
+	var over: Vector2 = cam.unproject_position(top)
+	if part_name.beside_tool and part_name.visible:
+		# The hardware settles on top of the cage. Keep the other prize beside it.
+		var edge := cam.unproject_position(top + cam.global_basis.x * Tuning.RADIUS * 2.25)
+		var width: float = part_name.rect().size.x
+		over.x = clampf(edge.x + width * 0.5, MARGIN + width * 0.5, _screen_size().x - MARGIN - width * 0.5)
+	part_name.follow(over)
 
 
 static func verb_slot(verb: String, slots: Array) -> String:
