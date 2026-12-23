@@ -7,6 +7,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Water := preload("res://src/world/park/dam_water.gd")
 const Ground := preload("res://src/presentation/dam_ground.gd")
 const Glance := preload("res://src/presentation/dam_glance.gd")
+const Lesson := preload("res://src/presentation/dam_barrel.gd")
 const Shutter := preload("res://src/presentation/dam_shutter.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Fx := preload("res://src/presentation/fx_library.gd")
@@ -72,6 +73,7 @@ var _rack := Node3D.new()
 var _bar := Node3D.new()
 var _ground := Ground.new()
 var _glance := Glance.new()
+var _lesson := Lesson.new()
 var _shutter := Shutter.new()
 var _drums: Array[Node3D] = []
 var _cables: Array[MeshInstance3D] = []
@@ -141,7 +143,7 @@ func build(w) -> void:
 	_terrain = w.terrain
 	top_level = true
 	global_position = Vector3(w.home.x, 0, w.home.z)
-	for node in [_core, _frame, _rack, _ground]:
+	for node in [_core, _frame, _rack, _ground, _lesson]:
 		add_child(node)
 	# Draw lit glass after transparent steam, still depth-tested against iron.
 	for glass in [_lamp, _lens]:
@@ -150,6 +152,10 @@ func build(w) -> void:
 	_ground.build(w, _lamp, _warm)
 	add_child(_glance)
 	_glance.build(w, _core, _play)
+	_lesson.wear(_coat)
+	_lesson.struck.connect(func(at: Vector3):
+		_play("bay_bell_ring", at, 0.62)
+		_play("destructible_timber", at, 0.8))
 	add_child(_heads)
 	_frame.add_child(_hoist)
 	_frame.add_child(_bar)
@@ -290,6 +296,7 @@ func pose(w, driver) -> void:
 	if camera != null and w.fleet != null:
 		var ball: Vector3 = w.fleet.ctx.player.shown_position()
 		_core.global_position = framed_eye(camera, ball, _core.global_position)
+		_core.global_position = _lesson.meets(_core.global_position, driver.crest(w), ball)
 	_shrugged = minf(SHRUG, _shrugged + get_physics_process_delta_time())
 	# A rider meets the drum where it really is.
 	var sway := 0.0 if driver.riding else _swing(_shrugged / SHRUG)
@@ -304,6 +311,7 @@ func pose(w, driver) -> void:
 	_bar.position = Vector3(c.travel(), 27, -13)
 	_ground.pose(w, driver, base)
 	_glance.pose(get_physics_process_delta_time())
+	_lesson.pose(w, driver, get_physics_process_delta_time())
 	var spin := 15.0 if c.jammed else (6.0 if open else 0.7)
 	for drum in _drums:
 		if not MotionPrefs.reduced_motion:
@@ -329,7 +337,7 @@ func pose(w, driver) -> void:
 	# Turn before the carriage finishes travelling, then face the approach.
 	var lead := clampf((base.x - point.x) / Count.PITCH, -1.0, 1.0)
 	_core.rotation.y = -0.72 * lead
-	_core.rotation.x = (-0.25 * smoothstep(0.0, 2.8, c.time) if counting else 0.0) - NOSE_UP * sway
+	_core.rotation.x = (-0.25 * smoothstep(0.0, 2.8, c.time) if counting else 0.0) - 0.45 * _lesson.swing() - NOSE_UP * sway
 	if beat > 0 and beat != _beat:
 		var source := global_position + Vector3(base.x, 11, 20)
 		# Keep the bearing of the door, even past the mixer's 140 m cutoff.
@@ -339,7 +347,7 @@ func pose(w, driver) -> void:
 	_beat = beat
 	_clock += get_physics_process_delta_time()
 	var breath := 0.0 if MotionPrefs.reduced_motion else 0.07 * sin(_clock * 9.0)
-	_shutter.pose(open, get_physics_process_delta_time())
+	_shutter.pose(open and not _lesson.blinks(), get_physics_process_delta_time())
 	for eye in _eyes:
 		eye.material_override = _lens
 		eye.scale = Vector3.ONE * EYE_WIDE * (1.0 + breath) * (1.0 - _shutter.shut())
@@ -501,7 +509,7 @@ func release(root: Node3D, player, events) -> void:
 	events.run_ended.connect(queue_free.unbind(1))
 	events.flow_changed.connect(_on_flow_changed)
 	reparent(root, true)
-	for gone: Node3D in _chutes + _cables + [_ground, _rack]:
+	for gone: Node3D in _chutes + _cables + [_ground, _rack, _lesson]:
 		gone.visible = false
 	# Whoever rolls up to the wreck looks through it.
 	for piece: MeshInstance3D in _core.find_children("*", "MeshInstance3D", true, false):

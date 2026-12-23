@@ -112,11 +112,11 @@ func bind_winch(view) -> void:
 func in_sight_of(w, ball: Vector3) -> bool:
 	if absf(ball.x - w.home.x) > YARD_WIDE or ball.y - w.terrain.height(ball.x, ball.z) > YARD_LOW:
 		return false
-	return _in_picture(w)
+	return in_picture(w)
 
 
 # Only the direction counts: the drum drawn at the gates sinks or rises until the picture holds it.
-static func _in_picture(w) -> bool:
+static func in_picture(w) -> bool:
 	var camera: Camera3D = w.get_viewport().get_camera_3d()
 	if camera == null:
 		return true
@@ -185,7 +185,7 @@ func step(w, delta: float) -> void:
 	ctx.root.world.shut_launcher(YARD_VENT, w.hp > 0.0)
 	var before := count.lamps()
 	var asleep: bool = not ctx.flow.engaged()
-	if asleep and not _in_picture(w):
+	if asleep and not in_picture(w):
 		count.rest()
 	elif ball.y - w.terrain.height(ball.x, ball.z) <= YARD_LOW:
 		# A ball in the air goes for the drum, not for the ramp.
