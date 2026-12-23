@@ -41,10 +41,28 @@ const TOPPLE := 0.6
 const TOPPLED := 1.25
 const HEAR_M := 9.0
 const GRAVITY := 22.0
+const UP_MPS := 7.0
 const BOUNCE := 0.48
 const SLIDE := 0.6
+# They are heavy: the first time they come down most of their way ends there.
+const BITE := 0.25
 # Slower than this they stay down.
 const REST_MPS := 2.2
+# How far to either side of their middle the four lie, along the way and across it, with what they measure themselves.
+const SPREAD_M := Vector2(1.7, 3.8)
+const LIE_ASIDE_M := 0.8
+const LIE_ALONG_M := Vector2(-2.6, 1.7)
+# With room, they come down where the ball will be and end up this much further on.
+# How hard it hops when it has to make way.
+const HOP_MPS := 4.0
+const MAKE_WAY_MPS := 20.0
+# This far above the ball it flies over it.
+const OVER_M := 2.6
+const SLIDE_ON_M := 6.0
+# The water it runs into and through.
+const DROPS := 18
+const DROP_S := 0.8
+const WATER := Color(0.78, 0.9, 0.93)
 
 var race := BarrowRace.new()
 
@@ -54,6 +72,13 @@ var _load: Array[Loose] = []
 var _spilt := -1.0
 var _stirs := 0
 var _toppling := false
+var _drops := MultiMeshInstance3D.new()
+# How long each drop has been out, where it is and where it goes.
+var _drop_t := PackedFloat32Array()
+var _drop_at := PackedVector3Array()
+var _drop_v := PackedVector3Array()
+var _next_drop := 0
+var _drop_wait := 0.0
 # What happened since the last read, the race and the load: [what, where, how hard].
 var happened: Array = []
 # Where a sound comes from: path in, stream out.
@@ -70,6 +95,7 @@ class Loose:
 	var loud := 0.0
 	var pitch := 1.0
 	var still := false
+	var bounced := false
 
 	# Harder is louder, and each bounce sounds a little higher than the hit before it.
 	func sound(force: float) -> void:
@@ -80,8 +106,8 @@ class Loose:
 		voice.play()
 
 
-func setup(row: Dictionary, seed_number: int, floor_at: Callable) -> void:
-	race.setup(row, seed_number, floor_at)
+func setup(row: Dictionary, seed_number: int, floor_at: Callable, water_at := Callable()) -> void:
+	race.setup(row, seed_number, floor_at, water_at)
 	add_child(_body)
 	_body.scale = Vector3.ONE * SIZE
 	_wheel.position = AXLE
@@ -116,6 +142,7 @@ func setup(row: Dictionary, seed_number: int, floor_at: Callable) -> void:
 		loose.view.add_child(loose.voice)
 		_body.add_child(loose.view)
 		_load.append(loose)
+	_make_drops()
 	_draw()
 
 
@@ -130,13 +157,17 @@ func step(dt: float, ball: Vector3, velocity: Vector3) -> void:
 			_stirs += 1
 		elif thing[0] == "falls":
 			_toppling = true
+		elif thing[0] == "splash":
+			_splash(DROPS)
 	race.happened.clear()
 	if _toppling and absf(race.roll) >= TOPPLED:
 		_toppling = false
 		for loose in _load:
 			loose.sound(TOPPLE)
 	_draw()
+	_make_way(dt, ball, velocity)
 	_fly(dt)
+	_wade(dt)
 
 
 func _draw() -> void:
@@ -153,14 +184,100 @@ func _draw() -> void:
 func _spill(at: Vector3) -> void:
 	_spilt = 0.0
 	var way := Vector3(sin(race.yaw), 0.0, cos(race.yaw))
+	var middle := race.rest_near(at + way * SLIDE_ON_M, SPREAD_M)
 	for i in _load.size():
 		var loose := _load[i]
 		loose.view.reparent(self)
 		loose.view.scale = Vector3.ONE
-		var to := at + way * (i * 1.7 - 3.0) + way.cross(Vector3.UP) * (1.5 if i % 2 == 0 else -1.5) + Vector3.UP * loose.low
-		var seconds := BarrowRace.ARC_S + i * 0.06
-		loose.vel = (to - loose.view.position) / seconds + Vector3.UP * GRAVITY * 0.5 * seconds
+		var to := middle + way * lerpf(LIE_ALONG_M.x, LIE_ALONG_M.y, i / 3.0) + way.cross(Vector3.UP) * LIE_ASIDE_M * (1.0 if i % 2 == 0 else -1.0)
+		to.y = race.ground(to) + loose.low
+		var from := loose.view.position
+		# High enough to clear a step in the ground on the way, one after the other.
+		var up := UP_MPS + i * 0.7
+		var seconds := (up + sqrt(maxf(up * up + 2.0 * GRAVITY * (from.y - to.y), 0.0))) / GRAVITY
+		loose.vel = Vector3((to.x - from.x) / seconds, up, (to.z - from.z) / seconds)
+		# It slides on as it bounces, so it comes down that much short of where it is to lie.
+		var short := seconds / (seconds + _slides_s(GRAVITY * seconds - loose.vel.y))
+		loose.vel = Vector3(loose.vel.x * short, loose.vel.y, loose.vel.z * short)
 		loose.turn = way.cross(Vector3.UP) * (-7.0 - i) + Vector3.UP * (3.0 - i * 1.5)
+
+
+# How long it would go on at its first speed to get as far as it slides in all its bounces.
+static func _slides_s(down: float) -> float:
+	var sum := 0.0
+	var pace := BITE
+	while down >= REST_MPS:
+		down *= BOUNCE
+		sum += pace * 2.0 * down / GRAVITY
+		pace *= SLIDE
+	return sum
+
+
+func _make_drops() -> void:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	var ball := SphereMesh.new()
+	ball.radius = 0.16
+	ball.height = 0.32
+	ball.radial_segments = 8
+	ball.rings = 4
+	many.mesh = ball
+	many.instance_count = DROPS
+	_drops.name = "Drops"
+	_drops.multimesh = many
+	_drops.material_override = PlainShapes.coat(WATER)
+	_drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_drops.visible = false
+	add_child(_drops)
+	_drop_t.resize(DROPS)
+	_drop_t.fill(DROP_S)
+	_drop_at.resize(DROPS)
+	_drop_v.resize(DROPS)
+
+
+# Up and out to both sides of the wheel.
+func _splash(count: int) -> void:
+	var way := Vector3(sin(race.yaw), 0.0, cos(race.yaw))
+	for i in count:
+		var k := _next_drop
+		_next_drop = (_next_drop + 1) % DROPS
+		var side := 1.0 if k % 2 == 0 else -1.0
+		var luck := fposmod(k * 0.618, 1.0)
+		_drop_t[k] = 0.0
+		_drop_at[k] = race.pos + Vector3.UP * BarrowRace.DRAUGHT_M + way.cross(Vector3.UP) * side * 0.5
+		_drop_v[k] = way.cross(Vector3.UP) * side * (2.0 + 3.5 * luck) + Vector3.UP * (5.0 + 4.0 * fposmod(luck * 7.0, 1.0)) + way * 3.0
+
+
+# While it runs through water its wheel keeps throwing some up.
+func _wade(dt: float) -> void:
+	_drop_wait -= dt
+	if race.wet and _drop_wait <= 0.0 and race.state in [BarrowRace.RACE, BarrowRace.LAP]:
+		_drop_wait = DROP_S * 2.0 / DROPS
+		_splash(2)
+	_drops.visible = false
+	for k in DROPS:
+		_drop_t[k] += dt
+		var left := 1.0 - _drop_t[k] / DROP_S
+		if left > 0.0:
+			_drops.visible = true
+			_drop_v[k] += Vector3.DOWN * GRAVITY * dt
+			_drop_at[k] += _drop_v[k] * dt
+		_drops.multimesh.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * maxf(left, 0.001)), _drop_at[k]))
+
+
+# What it has thrown out gets out of the ball's line, so that whoever won rolls on through: with a hop from where it lies.
+func _make_way(dt: float, ball: Vector3, velocity: Vector3) -> void:
+	if _spilt < 0.0:
+		return
+	for loose in _load:
+		var at := loose.view.position
+		var move := race.out_of_the_way(at, ball, velocity)
+		if move == Vector3.ZERO or at.y - ball.y > OVER_M:
+			continue
+		loose.view.position += move.limit_length(MAKE_WAY_MPS * dt)
+		if loose.still:
+			loose.still = false
+			loose.vel = Vector3.UP * HOP_MPS
 
 
 func _fly(dt: float) -> void:
@@ -173,6 +290,7 @@ func _fly(dt: float) -> void:
 			# Flat on the ground, the way it came to lie.
 			var flat := Quaternion(Vector3.UP, loose.view.rotation.y)
 			loose.view.quaternion = loose.view.quaternion.slerp(flat, 1.0 - exp(-12.0 * dt))
+			loose.view.position.y = race.ground(loose.view.position) + loose.low
 			continue
 		loose.vel.y -= GRAVITY * dt
 		loose.view.position += loose.vel * dt
@@ -186,7 +304,9 @@ func _fly(dt: float) -> void:
 		loose.sound(force)
 		happened.append(["clatter", loose.view.position, force])
 		loose.still = -loose.vel.y < REST_MPS
-		loose.vel = Vector3(loose.vel.x * SLIDE, -loose.vel.y * BOUNCE, loose.vel.z * SLIDE)
+		var keeps := SLIDE if loose.bounced else BITE
+		loose.bounced = true
+		loose.vel = Vector3(loose.vel.x * keeps, -loose.vel.y * BOUNCE, loose.vel.z * keeps)
 		loose.turn *= SLIDE
 
 

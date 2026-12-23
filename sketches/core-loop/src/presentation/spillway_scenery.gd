@@ -45,6 +45,9 @@ const W1_PBR_SETS := {
 	"canal_timber": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(2.06, 2.02, 1.86)},
 	# The same planks for timbers that lie, the grain along them.
 	"canal_beam": {"tex": "timber_beam", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(2.06, 2.02, 1.86), "grain": "horizontal"},
+	# Painted boards. The wood itself is dark brown and would turn any paint brown, so the tint lifts its average to a warm white.
+	"whitewash": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.92, "metallic": 0.0, "tint": Color(2.33, 2.80, 3.12)},
+	"whitewash_beam": {"tex": "timber_beam", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.92, "metallic": 0.0, "tint": Color(2.33, 2.80, 3.12), "grain": "horizontal"},
 }
 # The sets whose pieces are masonry or curb: they take the poured concrete, whose vertex colour keeps their paint.
 const W1_POURED_KINDS := ["dam_concrete", "dam_landmark", "concrete", "canyon_curb"]
@@ -56,6 +59,7 @@ const SANDSTONE := preload("res://assets/park/spillway_wall.tres")
 const CHANNEL := preload("res://assets/park/spillway_channel.tres")
 const LINER := preload("res://assets/park/spillway_chute_liner.tres")
 const CONDUIT := preload("res://assets/park/spillway_conduit.tres")
+const CRIB := preload("res://assets/park/crib_timber.tres")
 const GALLERY := preload("res://assets/park/spillway_gallery.tres")
 const FOUNDRY := preload("res://assets/park/spillway_foundry.tres")
 const PAINTED_DECK := preload("res://assets/park/spillway_painted_deck.tres")
@@ -148,9 +152,9 @@ const EXPOSED_FACES := {
 	"gap_work_deck": CONDUIT,
 	"surge_pylon_28": POURED,
 	"surge_pylon_48": POURED,
-	"crib_pier_28x28x6": CONDUIT,
-	"crib_pier_24x18x6": CONDUIT,
-	"crib_pier_20x28x6": CONDUIT,
+	"crib_pier_28x28x6": CRIB,
+	"crib_pier_24x18x6": CRIB,
+	"crib_pier_20x28x6": CRIB,
 	"crib_pier_12x28x6": CONDUIT,
 	"crib_pier_24x28x20": CONDUIT,
 	"crib_wall_60x24x6": CONDUIT,
@@ -1208,7 +1212,6 @@ const PARK_WET := ["river_canyon", "canal", "slot_canyon", "dry_wash", "arroyo",
 const PARK_TREES_MAX := 24
 const COTTONWOOD := "cottonwood"
 const COTTONWOOD_SIZE := 0.8		# the model stands 16.7 m; a full-size tree here, 13 m
-const COTTONWOOD_RADIUS := 7.4		# crown of a full-size tree
 const COTTONWOOD_CROWN_M := 12.0
 const PARK_MIST_ROWS_MAX := 10
 const PARK_SPRAY_OUT_M := 4.0
@@ -1517,17 +1520,11 @@ static func _plan_trees_and_mist(scenery: Node3D, sites, map) -> Array:
 			trees = trees.filter(func(tree):
 				var foot: Vector3 = tree["foot"]
 				return not ParkSites.in_clear_view(frame, view, Vector2(foot.x, foot.z)))
-	# Keep the whole crown out of each wash, even while the valve is closed.
-	for works in map.park.get("contraption_rows", []):
-		if works.kind != "sluice_valve":
-			continue
-		var lane: Dictionary = works.lane
-		var a := Vector2(lane.from[0], lane.from[1])
-		var b := Vector2(lane.to[0], lane.to[1])
+	# The ball rolls through a channel. A long one is not among the footprints that ParkSites.clear() keeps free.
+	for row in sites.rows(["half_pipe"]):
 		trees = trees.filter(func(tree):
-			var root := Vector2(tree.foot.x, tree.foot.z)
-			var bank := Geometry2D.get_closest_point_to_segment(root, a, b)
-			return root.distance_to(bank) > lane.half_width + COTTONWOOD_RADIUS * tree["size"])
+			var foot: Vector3 = tree["foot"]
+			return not ParkSites.ParkMap.footprint_contains(row, Vector2(foot.x, foot.z), ParkSites.MARGIN))
 	return trees
 
 

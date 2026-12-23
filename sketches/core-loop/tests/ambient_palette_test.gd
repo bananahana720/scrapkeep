@@ -3,6 +3,7 @@ extends SceneTree
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
+const WornPaint := preload("res://src/core/worn_paint.gd")
 
 # Ambient life colour law (ambient_kinds.gd): Tier-1 desaturated earth/sandstone/taupe/ochre/sage-olive + weathered
 # cliff-slate means "harmless and alive". (a) every record colour is in the Tier-1 life band or a declared accent that
@@ -15,7 +16,12 @@ const T := preload("res://tests/support/t.gd")
 const MIN_V := 0.12
 const MIN_GAP := 25.0
 const CONSUMED := Color("d24bc0")
-const ENEMY_CLASSES := ["enemy", "warden_base", "warden_kit"]
+# The crew machines carry wear, daylight and oil in their vertex colour. What they are painted with stands in
+# WornPaint.PAINTS, and UV2 says which face wears which.
+const WORN_DIR := "res://assets/models/machines/"
+const WORN_ROWS := 16.0
+const WORN_PAINTED := [0, 10, 11]
+const ENEMY_CLASSES := ["enemy", "machine_parts", "warden_base", "warden_kit"]
 const SKIP := ["/companion/", "camp_pet"]
 const REGISTRY := "res://assets/registry.json"
 const BOSS_DIR := "res://assets/models/bosses/"
@@ -177,8 +183,14 @@ func _sample(path: String) -> Dictionary:
 			var arrays := mi.mesh.surface_get_arrays(s)
 			var colours = arrays[Mesh.ARRAY_COLOR]
 			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var worn := path.begins_with(WORN_DIR)
 			for i in verts.size():
 				var base := (colours[i] as Color).linear_to_srgb() if colours != null else Color.WHITE
+				if worn:
+					var face: Vector2 = arrays[Mesh.ARRAY_TEX_UV2][i] * WORN_ROWS
+					if not int(face.x) in WORN_PAINTED:
+						continue
+					base = WornPaint.PAINTS[int(face.y)]
 				var c := Color(base.r * albedo.r, base.g * albedo.g, base.b * albedo.b)
 				if c.v < MIN_V:
 					continue

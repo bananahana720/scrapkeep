@@ -12,11 +12,11 @@ const Worlds := preload("res://src/core/worlds.gd")
 const T := preload("res://tests/support/t.gd")
 
 const SEED := 41
-const W2_NEW := ["dig_cold_open", "swarm_warden_reveal", "kest_freed", "waking_handoff"]
-const W3_NEW := ["highdraft_cold_open", "hand_warden_reveal", "tally_freed", "crown_handoff"]
+const W2_NEW := ["dig_cold_open", "swarm_warden_reveal", "lamp_warden_reveal", "kest_freed", "waking_handoff"]
+const W3_NEW := ["highdraft_cold_open", "hand_warden_reveal", "crown_warden_reveal", "tally_freed", "crown_handoff"]
 const ALL_NEW := [
-	"dig_cold_open", "swarm_warden_reveal", "kest_freed", "waking_handoff",
-	"highdraft_cold_open", "hand_warden_reveal", "tally_freed", "crown_handoff",
+	"dig_cold_open", "swarm_warden_reveal", "lamp_warden_reveal", "kest_freed", "waking_handoff",
+	"highdraft_cold_open", "hand_warden_reveal", "crown_warden_reveal", "tally_freed", "crown_handoff",
 ]
 const W1_STINGS_EXPECTED := {
 	"cold_open": "sting_cold_open",
@@ -109,7 +109,7 @@ func _validate_row_data(id: String, row: Dictionary) -> Array[String]:
 
 
 func _check_row_contracts() -> void:
-	_t.eq("10 all 8 World 2 & 3 rows exist", ALL_NEW.filter(func(id): return Rows.has(id)), ALL_NEW)
+	_t.eq("10 all 10 World 2 & 3 rows exist", ALL_NEW.filter(func(id): return Rows.has(id)), ALL_NEW)
 	for id in ALL_NEW:
 		_t.eq("11 %s passes row validator" % id, _validate_row_data(id, Rows.row(id)), [])
 	var w2_short := Rows.length("dig_clear", true)
@@ -215,7 +215,7 @@ func _check_layout_at_resolution(player, res: Vector2i, tag: String) -> void:
 							if rect.intersects(other.get_global_rect()):
 								clashes.append("%s %s %s on %s" % [id, form, node.name, other.name])
 						column.append(node)
-	_t.eq("30 %s all 8 new rows keep HUD bands clear, unclipped, and non-overlapping" % tag, clashes, [])
+	_t.eq("30 %s all 10 new rows keep HUD bands clear, unclipped, and non-overlapping" % tag, clashes, [])
 	player.stop_all()
 
 
@@ -237,7 +237,8 @@ func _check_live_hooks_and_retirement(player) -> void:
 	_t.check("43 repeat dig_cold_open retires to short form", player.short, "")
 	player.stop_all()
 
-	var w2_stub := Node3D.new()
+	var w2_stub := WardenStub.new()
+	w2_stub.family = "swarm"
 	root.add_child(w2_stub)
 	_game.flow.warden = w2_stub
 	events.warden_sighted.emit(3)
@@ -247,8 +248,12 @@ func _check_live_hooks_and_retirement(player) -> void:
 	_t.check("45 World 2 Warden engagement stops reveal cleanly",
 		not player.playing and player.played.back().id == "swarm_warden_reveal" and player.played.back().cut == "stopped",
 		str(player.played.back()))
-	events.warden_sighted.emit(4)
+	events.warden_sighted.emit(3)
 	_t.check("46 swarm_warden_reveal plays once per run", not player.playing, player.id)
+	w2_stub.variant = "brood"
+	events.warden_sighted.emit(4)
+	_t.eq("46b the second Warden of World 2 gets its own card", player.id, "lamp_warden_reveal")
+	player.stop_all()
 	w2_stub.free()
 	_game.flow.warden = null
 
@@ -280,7 +285,8 @@ func _check_live_hooks_and_retirement(player) -> void:
 	_t.check("53 repeat highdraft_cold_open retires to short form", player.short, "")
 	player.stop_all()
 
-	var w3_stub := Node3D.new()
+	var w3_stub := WardenStub.new()
+	w3_stub.family = "mind"
 	root.add_child(w3_stub)
 	_game.flow.warden = w3_stub
 	events.warden_sighted.emit(5)
@@ -290,8 +296,12 @@ func _check_live_hooks_and_retirement(player) -> void:
 	_t.check("55 World 3 Warden engagement stops reveal cleanly",
 		not player.playing and player.played.back().id == "hand_warden_reveal" and player.played.back().cut == "stopped",
 		str(player.played.back()))
-	events.warden_sighted.emit(6)
+	events.warden_sighted.emit(5)
 	_t.check("56 hand_warden_reveal plays once per run", not player.playing, player.id)
+	w3_stub.variant = "choir"
+	events.warden_sighted.emit(6)
+	_t.eq("56b the second Warden of World 3 gets its own card", player.id, "crown_warden_reveal")
+	player.stop_all()
 	w3_stub.free()
 	_game.flow.warden = null
 
@@ -325,3 +335,8 @@ func _check_live_hooks_and_retirement(player) -> void:
 	player.play("dig_cold_open")
 	events.stage_entered.emit(3, true)
 	_t.check("64 stage retry stops active World 2/3 flourish", not player.playing, player.id)
+
+
+class WardenStub extends Node3D:
+	var family := ""
+	var variant := ""

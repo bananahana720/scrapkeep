@@ -34,6 +34,7 @@ var tow: Array = []
 var hurls: Array = []
 var rake_shapes: Array = []
 var seized := {}
+var thrown := 0
 var clamp_hurls: Array = []
 var last_clamp_hurl := {}
 var beat3_lunge := {}
@@ -577,6 +578,7 @@ func throw_carried() -> Dictionary:
 	var held = seized.get("enemy")
 	var own: float = maxf(0.0, ctx.player.planar_velocity().dot(combat.flat_aim()))
 	var rec := _launch_seized(own)
+	thrown += 1
 	ctx.player.put_down(held)
 	ctx.player.keep_chain()
 	return rec

@@ -3,18 +3,23 @@ extends RefCounted
 # How far the hook chain counts with no turn taken, with one, and so on.
 const CHAIN_CAPS := [6, 9, 12, 16, 24]
 
+# Which tool a press belongs to. The key to open and use things belongs to none.
+const TOOL_OF := {"fire": "weapon", "boost": "movement", "cl_bay_2": "special", "haul": "smash", "harpoon": "line"}
+
 # A pilot's craft turns once when a world falls. A turn is a pair, both sides change what the
 # buttons do, and both sides cost something. A pilot without rows here keeps the plain upgrades.
 # "dead" names the upgrades a side makes useless; the tree stops offering those.
+# "press" is what makes the move happen, in order: a verb of bindings.gd or one of its actions. A side
+# without it works by rolling.
 const ROWS := {
 	"pylon_engineer": [
 		{"after_world": 1, "pair": [
 			{"id": "turn_s_standing", "name": "Leave Them Standing", "effect": "Throw poles and hook them. Three stay standing.",
 				"key": "movement", "icon": "ab_sable_mount", "tags": ["mobility", "traps"],
-				"rig": "pole_rack", "knob": {"throw_poles": true}, "dead": ["s_siege_plate"]},
+				"press": ["interact"], "rig": "pole_rack", "knob": {"throw_poles": true}, "dead": ["s_siege_plate"]},
 			{"id": "turn_s_pass", "name": "Never Let Go", "effect": "Touch a wall and fly on, faster.",
 				"key": "movement", "icon": "ab_sable_vault", "tags": ["mobility", "air"],
-				"rig": "coil", "knob": {"mount_pass": true},
+				"press": ["interact"], "rig": "coil", "knob": {"mount_pass": true},
 				"dead": ["s_arc_nest", "s_bulwark", "s_overwatch", "s_auto_gauge", "s_turret_fan", "s_fortress"]},
 		]},
 		{"after_world": 2, "pair": [
@@ -31,12 +36,12 @@ const ROWS := {
 				"rig": "trolley", "knob": {"ride_wire": true}, "dead": []},
 			{"id": "turn_s_home", "name": "Call Them Home", "effect": "Your slam pulls lightning from all your places.",
 				"key": "smash", "icon": "ab_sable_smash", "tags": ["burst", "air"],
-				"rig": "crown_rod", "knob": {"call_home": true}, "dead": []},
+				"press": ["haul"], "rig": "crown_rod", "knob": {"call_home": true}, "dead": []},
 		]},
 		{"after_world": 4, "at_door": true, "pair": [
 			{"id": "turn_s_yard", "name": "The Whole Yard", "effect": "Every hook into the park leaves a pole.",
 				"key": "line", "icon": "ab_sable_special", "tags": ["traps", "mobility"],
-				"rig": "yard_claws", "knob": {"yard_poles": true}, "dead": []},
+				"press": ["harpoon"], "rig": "yard_claws", "knob": {"yard_poles": true}, "dead": []},
 			{"id": "turn_s_storm", "name": "Be the Storm", "effect": "At top speed you go through machines.",
 				"key": "movement", "icon": "ab_sable_move", "tags": ["mobility", "burst"],
 				"rig": "storm_fins", "knob": {"be_storm": true}, "dead": []},
@@ -46,20 +51,20 @@ const ROWS := {
 		{"after_world": 1, "pair": [
 			{"id": "turn_r_through", "name": "Straight Through", "effect": "Sprint through machines. Each one refills it.",
 				"key": "movement", "icon": "ab_rivet_move", "tags": ["close", "mobility"],
-				"rig": "ram_horn", "knob": {"sprint_through": true, "sprint_punch": 1.5}, "dead": ["r_run_gun", "r_ram_fins"]},
+				"press": ["boost"], "rig": "ram_horn", "knob": {"sprint_through": true, "sprint_punch": 1.5}, "dead": ["r_run_gun", "r_ram_fins"]},
 			{"id": "turn_r_trigger", "name": "Hold the Trigger", "effect": "Laser hits keep you sprinting.",
 				"key": "movement", "icon": "ab_rivet_weapon", "tags": ["ranged", "mobility"],
-				"rig": "barrels", "knob": {"sprint_feed": true}, "dead": ["r_shrug", "r_iron_will", "r_push_back"]},
+				"press": ["boost", "fire"], "rig": "barrels", "knob": {"sprint_feed": true}, "dead": ["r_shrug", "r_iron_will", "r_push_back"]},
 		]},
 	],
 	"demolitions_caster": [
 		{"after_world": 1, "pair": [
 			{"id": "turn_k_ride", "name": "Ride the Blast", "effect": "Tap: your own blast throws you onward.",
 				"key": "weapon", "icon": "ab_kest_glide", "tags": ["air", "mobility"],
-				"rig": "nozzle", "knob": {"blast_ride": true, "rocket_auto": true}, "dead": ["k_blast_jumper"]},
+				"press": ["fire"], "rig": "nozzle", "knob": {"blast_ride": true, "rocket_auto": true}, "dead": ["k_blast_jumper"]},
 			{"id": "turn_k_wait", "name": "Wait for It", "effect": "Charges wait. Your line sets off all.",
 				"key": "weapon", "icon": "ab_kest_weapon", "tags": ["traps", "burst"],
-				"rig": "charge_stack", "knob": {"sticky_wait": true},
+				"press": ["cl_bay_2", "fire"], "rig": "charge_stack", "knob": {"sticky_wait": true},
 				"dead": ["k_tripwire", "k_trapper", "k_heavy_charge", "k_hitchhiker", "k_scorched", "k_daisy_chain"]},
 		]},
 	],
@@ -67,30 +72,30 @@ const ROWS := {
 		{"after_world": 1, "pair": [
 			{"id": "turn_t_carry", "name": "Keep Hold", "effect": "Your clamp holds on. Fire throws the machine.",
 				"key": "special", "icon": "ab_tarn_special", "tags": ["close", "burst"],
-				"rig": "jaw", "knob": {"clamp_carry": true}, "dead": ["t_clamp_fever"]},
+				"press": ["cl_bay_2", "fire"], "rig": "jaw", "knob": {"clamp_carry": true}, "dead": ["t_clamp_fever"]},
 			{"id": "turn_t_leap", "name": "Claw to Claw", "effect": "Claw onto a machine, then onto the next.",
 				"key": "movement", "icon": "ab_tarn_move", "tags": ["close", "mobility"],
-				"rig": "grapnel", "knob": {"claw_leap": true}, "dead": ["t_stalker", "t_vice_grip", "t_aftershock", "t_unbroken"]},
+				"press": ["boost"], "rig": "grapnel", "knob": {"claw_leap": true}, "dead": ["t_stalker", "t_vice_grip", "t_aftershock", "t_unbroken"]},
 		]},
 	],
 	"tally": [
 		{"after_world": 1, "pair": [
 			{"id": "turn_l_tag", "name": "Tag One", "effect": "Tag a machine. The others gather on it.",
 				"key": "special", "icon": "ab_tally_gather", "tags": ["traps", "burst"],
-				"rig": "tag_plate", "knob": {"plate_ride": true}, "dead": ["tl_plate_rack", "tl_plate_stack"]},
+				"press": ["cl_bay_2", "fire"], "rig": "tag_plate", "knob": {"plate_ride": true}, "dead": ["tl_plate_rack", "tl_plate_stack"]},
 			{"id": "turn_l_circuit", "name": "Own Circuit", "effect": "Beacons stay. Each one throws you onward.",
 				"key": "special", "icon": "ab_tally_move", "tags": ["mobility", "traps"],
-				"rig": "circuit_ring", "knob": {"plate_track": true}, "charges": {"special": 1}, "cooldown": {"special": 0.5}, "dead": []},
+				"press": ["cl_bay_2", "fire"], "rig": "circuit_ring", "knob": {"plate_track": true}, "charges": {"special": 1}, "cooldown": {"special": 0.5}, "dead": []},
 		]},
 	],
 	"remembered_cannon": [
 		{"after_world": 1, "pair": [
 			{"id": "turn_c_kick", "name": "Shoot to Go", "effect": "Every shot throws you onward. Shorter lanes.",
 				"key": "weapon", "icon": "ab_cannon_move", "tags": ["mobility", "close"],
-				"rig": "stub_gun", "knob": {"lane_kick": true}, "dead": []},
+				"press": ["fire"], "rig": "stub_gun", "knob": {"lane_kick": true}, "dead": []},
 			{"id": "turn_c_load", "name": "One Big Shot", "effect": "Rolling loads the gun. Fire it once.",
 				"key": "weapon", "icon": "ab_cannon_weapon", "tags": ["ranged", "burst"],
-				"rig": "shell_rack", "knob": {"lane_load": true},
+				"press": ["fire"], "rig": "shell_rack", "knob": {"lane_load": true},
 				"dead": ["c_quick_lane", "c_lane_fever", "c_plate_fever", "c_lane_tempo", "c_rush_fever"]},
 		]},
 	],
@@ -98,10 +103,10 @@ const ROWS := {
 		{"after_world": 1, "pair": [
 			{"id": "turn_p_crash", "name": "Into Each Other", "effect": "Hook another machine. The last one hits it.",
 				"key": "line", "icon": "ab_patch_line", "tags": ["burst", "air"],
-				"rig": "two_weights", "knob": {"tie_crash": true}, "dead": []},
+				"press": ["harpoon"], "rig": "two_weights", "knob": {"tie_crash": true}, "dead": []},
 			{"id": "turn_p_pin", "name": "Hang Them Up", "effect": "Hook a machine, then a wall. It hangs.",
 				"key": "line", "icon": "ab_patch_line", "tags": ["traps", "burst"],
-				"rig": "wall_spike", "knob": {"tie_pin": true}, "dead": []},
+				"press": ["harpoon"], "rig": "wall_spike", "knob": {"tie_pin": true}, "dead": []},
 		]},
 	],
 }
@@ -133,6 +138,23 @@ static func node(class_id: String, id: String, table: Dictionary = ROWS) -> Dict
 			if side["id"] == id:
 				return side
 	return {}
+
+
+static func press(id: String, table: Dictionary = ROWS) -> Array:
+	for class_id in table:
+		var side := node(class_id, id, table)
+		if not side.is_empty():
+			return side.get("press", [])
+	return []
+
+
+# The tool in the display whose key starts the move, else the one the turn is fitted to. "" is no turn.
+static func tool(id: String, table: Dictionary = ROWS) -> String:
+	for class_id in table:
+		var side := node(class_id, id, table)
+		if not side.is_empty():
+			return TOOL_OF.get(side.get("press", [""])[0], side["key"])
+	return ""
 
 
 static func dead(class_id: String, taken: Array, table: Dictionary = ROWS) -> Array:

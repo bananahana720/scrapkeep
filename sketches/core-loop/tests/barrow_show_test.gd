@@ -20,6 +20,7 @@ func _run() -> void:
 		for slope: float in [0.0, -0.08]:
 			_throws_its_load(hz, slope)
 		_is_heard_to_topple(hz)
+	_leaves_nothing_behind()
 	quit(_t.verdict())
 
 
@@ -107,3 +108,14 @@ func _bounds(thing: Node3D) -> Vector3:
 	for view: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
 		box = box.merge(view.transform * view.mesh.get_aabb())
 	return box.size
+
+
+# It is set up again on every entry to its park, so whatever it left behind would pile up over a run.
+func _leaves_nothing_behind() -> void:
+	var before := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
+	var show := BarrowShow.new()
+	show.open = func(_path: String) -> AudioStream: return AudioStreamGenerator.new()
+	root.add_child(show)
+	show.setup({"way": [[0.0, 0.0], [0.0, 60.0]], "wide_m": 8.0}, 3, func(_x: float, _z: float) -> float: return 0.0)
+	show.free()
+	_t.eq("set up and freed, it leaves nothing behind", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), before)

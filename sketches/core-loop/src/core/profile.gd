@@ -304,9 +304,21 @@ static func _merge_camp(mine: Dictionary, other: Dictionary) -> Dictionary:
 			if _whole(theirs_ring[pilot]) and int(theirs_ring[pilot]) > int(ours_ring.get(pilot, 0)):
 				ours_ring[pilot] = theirs_ring[pilot]
 		out["ring"] = ours_ring
+	if other.get("wishes") is Dictionary:
+		out["wishes"] = _merge_wishes(out.get("wishes"), other["wishes"])
 	for key in other:
 		if not out.has(key):
 			out[key] = other[key]
+	return out
+
+
+# What is home in either copy is home (camp_wishes.gd).
+static func _merge_wishes(mine: Variant, other: Dictionary) -> Dictionary:
+	var out: Dictionary = (mine as Dictionary).duplicate(true) if mine is Dictionary else {}
+	for id in other:
+		var theirs: Variant = other[id]
+		if theirs is Dictionary and (not out.get(id) is Dictionary or (str(theirs.get("state")) == "home" and str(out[id].get("state")) != "home")):
+			out[id] = theirs.duplicate(true)
 	return out
 
 
@@ -316,6 +328,11 @@ func generation() -> int:
 
 func has_pilot(id: String) -> bool:
 	return _doc["pilots"].has(id)
+
+
+# In the order they came.
+func pilot_ids() -> Array:
+	return _doc["pilots"].duplicate()
 
 
 func unlock_pilot(id: String) -> void:

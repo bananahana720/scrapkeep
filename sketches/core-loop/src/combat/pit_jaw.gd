@@ -1,25 +1,50 @@
 extends "res://src/combat/creature_counter.gd"
 
+# It digs its way under the ball and snaps shut on the second. A standing or slow ball is hurt and thrown
+# up: the jaw adds lift and leaves the way the ball is going alone. A rolling ball is
+# already past, the jaw shuts on nothing right behind it and is stuck, and a hook pulls it out like a tooth.
+# All jaws share one turn at the ball: one warns at a time, and after a throw none does for a while.
+
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const PitJawRig := preload("res://src/combat/pit_jaw_rig.gd")
+const Spoil := preload("res://src/combat/burrower_spoil.gd")
+const MachineDin := preload("res://src/combat/machine_din.gd")
 const LaidPart := preload("res://src/combat/laid_part.gd")
 
 const JAW_RADIUS := 2.4
 const LEAD := 0.7
-const HOLD := 1.2
-const STOP := 14.0
-const CENTRE := 10.0
 const BITE_DAMAGE := 6.0
+const THROW_UP_M := 5.8
+const TURN := &"jaw_turn"
+const ALONE_S := 4.0
+# How far behind a rolling ball the middle of the mark lies, on top of the jaw's own radius.
+const BEHIND := 1.2
+# The mark has to lie about as high as the ball, or the jaw would bite over an edge.
+const STEP := 1.5
+# Shares of the warning: under the floor, on the way, up again.
+const DIVE := Vector2(0.0, 0.12)
+const TRAVEL := Vector2(0.06, 0.56)
+const RISE := Vector2(0.52, 0.68)
+const SINK := 1.35
+const SHUT_S := 0.2
+const STUCK_S := 2.0
+const STUCK_TILT := 0.2
+const DUST_EVERY := 0.6
+# A fast ball is forty metres on before the jaw is free: loud enough to be heard there.
+const RATTLE_DB := 5.0
+# The machine is solid again once the ball is this far from its middle over the ground: a ball it threw up
+# comes down on the floor, not on a lid.
+const CLEAR := 4.4
 const HP := 40.0
 const PRIMARY_WARN := 1.0
-const PRIMARY_LIVE := 2.0
+const PRIMARY_LIVE := 0.5
 const JAW_SPREAD := 0.06
 const JAW_GAPE := 0.6
-const SPIT_WARN := 0.9
+const SPIT_WARN := 1.0
 const SPIT_LIVE := 0.70
 const SPIT_RADIUS := 3.2
 const SPIT_DAMAGE := 9.0
@@ -35,6 +60,13 @@ var cannon_launches := 0
 var clenched := false
 var next_attack := ""
 var last_cannon_launch := {}
+var stuck := 0
+var _shut := false
+var _missed := false
+var _flush := false
+var _dug_from := Vector3.ZERO
+var _depth := 0.0
+var _spoil: Spoil
 var _spring_spit := false
 var _spit_hit := false
 var _jaw: Node3D
@@ -45,20 +77,27 @@ var _jaw_set := Vector3.ZERO
 var _jaw_rig: PropMotionRig
 var _pose_clock := 0.0
 var _hardware: PitJawRig
-var _release_at := 0.0
+var _din := MachineDin.new(self)
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	super(target_ref, terrain_ref, root_ref, live_ref, threat, spec_ref)
 	if _reaction_bus != null:
 		_reaction_bus.slammed.connect(_on_slammed)
+	if _spoil == null:
+		_spoil = Spoil.new(self)
+	_shut = false
+	_missed = false
+	_depth = 0.0
+	_set_flush(false)
 
 
 func _configure(threat: float) -> void:
 	_set_health(HP * threat)
 	scrap_value = 4
-	weight = 1.2
+	# Light enough that a rolling ball goes on over it (player_ball.gd _can_bowl).
+	weight = 0.6
 	warn_seconds = 1.0
-	live_seconds = 2.0
+	live_seconds = PRIMARY_LIVE
 	rest_seconds = 4.0
 	attack_range = 20.0
 
@@ -130,7 +169,48 @@ func _wants_attack(to_ball: Vector3) -> bool:
 	var player = _player()
 	if player == null or not FloorRule.on_floor(player.state):
 		return false
-	return to_ball.length() <= attack_range
+	if to_ball.length() > attack_range or not _has_turn():
+		return false
+	var mark := _mark()
+	if [_ball(), mark, _ball() + target.planar_velocity() * LEAD].any(_kept_off):
+		return false
+	var way := mark - global_position
+	way.y = 0.0
+	return way.length() <= attack_range and (terrain == null
+		or absf(Telegraph.ground_under(terrain, mark) - Telegraph.ground_under(terrain, _ball())) <= STEP)
+
+
+# The ground this park keeps clear of jaws (combat.gd clear_ground).
+func _kept_off(at: Vector3) -> bool:
+	var clear: Dictionary = spec.get("clear_ground", {})
+	return not clear.is_empty() and Vector2(at.x - clear["centre"].x, at.z - clear["centre"].z).length() < clear["radius"]
+
+
+func _has_turn() -> bool:
+	var turn: Dictionary = _player().get_meta(TURN, {})
+	if turn.is_empty():
+		return true
+	if Engine.get_physics_frames() < int(turn["free_at"]):
+		return false
+	var other = instance_from_id(int(turn["by"]))
+	return other == null or other == self or other.is_dead() or other.phase == Phase.ROAM
+
+
+func _take_turn(alone_s := 0.0) -> void:
+	_player().set_meta(TURN, {"by": get_instance_id(), "free_at": Engine.get_physics_frames() + roundi(alone_s * Engine.physics_ticks_per_second)})
+
+
+# Under a slow ball where it will be at the snap, right behind a rolling one.
+func _mark() -> Vector3:
+	var motion: Vector3 = target.planar_velocity()
+	var at := _ball() + motion * PRIMARY_WARN
+	if _rolls():
+		at -= motion.normalized() * (grown(JAW_RADIUS) + BEHIND)
+	return at
+
+
+func _rolls() -> bool:
+	return _player().speed_tier() >= SpeedTier.CRUISE
 
 
 func _use_spring_spit() -> bool:
@@ -141,7 +221,12 @@ func _use_spring_spit() -> bool:
 	return bitten > spits
 
 
-func _commit(_to_ball: Vector3) -> Node3D:
+func part_apart() -> Node3D:
+	return _jaw if is_instance_valid(_jaw) and _jaw.top_level else null
+
+
+func _commit(to_ball: Vector3) -> Node3D:
+	_take_turn()
 	var is_spit := _use_spring_spit()
 	_spring_spit = is_spit
 	next_attack = ""
@@ -160,17 +245,90 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
 	clenched = false
-	var aim: Vector3 = _ball() + target.planar_velocity() * LEAD
+	_missed = false
+	_dug_from = global_position
+	_set_flush(true)
+	var aim := _mark()
+	# The motor housing sticks out at the back: out of a rolling ball's way.
+	var motion: Vector3 = target.planar_velocity()
+	_facing(motion.cross(Vector3.UP) * _strafe if _rolls() else to_ball)
 	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(JAW_RADIUS), 2.0, Palette.HAZARD, true))
 	_jaw.top_level = true
-	_jaw.global_position = Vector3(ring.center.x, Telegraph.ground_under(terrain, ring.center) + 0.06, ring.center.z)
-	_jaw_set = _jaw.global_position
+	_seat_jaw()
 	return ring
 
 
+func _seat_jaw() -> void:
+	_jaw_set = _floor_point(global_position) + Vector3.UP * (0.06 - _depth)
+	_jaw.global_position = _jaw_set
+
+
+func _floor_point(point: Vector3) -> Vector3:
+	point.y = Telegraph.ground_under(terrain, point) if terrain != null else point.y - half_height
+	return point
+
+
+func _move_body(delta: float, desired: Vector3) -> void:
+	if phase == Phase.WARN and not _spring_spit and telegraph() != null:
+		_dig(telegraph().center, windup_run())
+		return
+	if _flush:
+		return
+	super(delta, desired)
+
+
+func _dig(to: Vector3, progress: float) -> void:
+	var way := Vector3(to.x - _dug_from.x, 0.0, to.z - _dug_from.z)
+	var under := smoothstep(DIVE.x, DIVE.y, progress) * (1.0 - smoothstep(RISE.x, RISE.y, progress))
+	_depth = SINK * mark_size * under * clampf(way.length() / JAW_RADIUS, 0.0, 1.0)
+	var at := _floor_point(_dug_from.lerp(to, smoothstep(TRAVEL.x, TRAVEL.y, progress)))
+	global_position = at + Vector3.UP * (half_height - _depth)
+	_seat_jaw()
+	if _depth > 0.05 and not is_proxy_rendered():
+		_spoil.pose(at, _pose_clock, progress, -1.0, -1.0, _creature_motion())
+	else:
+		_spoil.hide()
+
+
+# Level with the floor nothing rolls against it.
+func _set_flush(value: bool) -> void:
+	_flush = value
+	set_collision_layer_value(3, not value and not is_dead())
+
+
+func set_lod_tier(next_tier: int) -> void:
+	super(next_tier)
+	if _flush:
+		_set_flush(true)
+
+
+func _step_counter(delta: float, tick_dt: float) -> void:
+	super(delta, tick_dt)
+	var off := _real_ball() - global_position
+	if _flush and phase == Phase.ROAM and Vector2(off.x, off.z).length() > CLEAR * mark_size:
+		_set_flush(false)
+	if _shut and not recovering():
+		_shut = false
+		_spoil.hide()
+		_rest_jaw()
+	if _shut:
+		_din.rattle("jaw_rattle", delta, RATTLE_DB)
+
+
+func is_stuck() -> bool:
+	return _shut
+
+
+# A hook that bites it now pulls it out of the floor and swings it (movement/grip.gd).
+func comes_loose() -> bool:
+	return _shut
+
+
 func _go_live() -> void:
-	_release_at = 0.18
 	if not _spring_spit:
+		_dig(telegraph().center, 1.0)
+		_din.clank("jaw_snap")
+		_snap()
 		return
 	spits += 1
 	var ring := telegraph()
@@ -186,23 +344,22 @@ func _go_live() -> void:
 		hit_player.emit(SPIT_DAMAGE, dir * SPIT_SHOVE + Vector3.UP * 4.0)
 
 
-func _live(_delta: float) -> bool:
-	var ring := telegraph()
-	if ring == null:
-		return false
-	if _spring_spit:
-		return true
+func _snap() -> void:
 	var player = _player()
-	var ball := _real_ball()
-	if not _holding():
-		if player != null and caught_live == 0 and ring.contains(ball) and FloorRule.on_floor(player.state) and _catch(HOLD):
-			bitten += 1
-			hit_player.emit(BITE_DAMAGE, Vector3.ZERO)
-		return true
-	var to_centre: Vector3 = ring.center - ball
-	to_centre.y = 0.0
-	_pull(-player.planar_velocity() * STOP + to_centre * CENTRE)
-	return true
+	_missed = player == null or not telegraph().contains(_real_ball()) or not FloorRule.on_floor(player.state) or _rolls()
+	if _missed:
+		return
+	bitten += 1
+	hit_player.emit(BITE_DAMAGE, Vector3.ZERO)
+	_take_turn(ALONE_S)
+	var lift: float = sqrt(2.0 * player.tuning.f("gravity") * THROW_UP_M) - player.state.velocity.y
+	player.crowd_control("jaw_throw", Vector3.UP * maxf(0.0, lift) / maxf(get_physics_process_delta_time(), 0.001), false)
+
+
+func _live(_delta: float) -> bool:
+	if telegraph() == null:
+		return false
+	return _spring_spit or not _missed or _t < SHUT_S
 
 
 func _fire_bench_skip_cannon(at: Vector3) -> void:
@@ -211,11 +368,10 @@ func _fire_bench_skip_cannon(at: Vector3) -> void:
 	last_cannon_launch = {"at": launch_pos, "slam_at": at, "lift": BENCH_SKIP_LIFT, "frame": Engine.get_physics_frames()}
 	var player = _player()
 	if player != null:
-		if player.has_method("body") and player.body() != null and player.has_method("set_velocity_now"):
-			var v: Vector3 = player.body().linear_velocity
-			var launch := Vector3(v.x, maxf(v.y, BENCH_SKIP_LIFT), v.z)
-			player.set_velocity_now(launch, "bench_skip_cannon")
-			player.body().set_live_velocity(launch)
+		if player.has_method("body") and player.body() != null and player.has_method("add_velocity"):
+			# The jaw throws the ball up. It adds lift and takes nothing from the way the ball is going.
+			var rising: float = player.body().linear_velocity.y
+			player.add_velocity(Vector3.UP * maxf(0.0, BENCH_SKIP_LIFT - rising))
 		elif player.has_method("crowd_control"):
 			player.crowd_control("bench_skip_cannon", Vector3.UP * BENCH_SKIP_LIFT / maxf(get_physics_process_delta_time(), 0.001))
 	if fleet != null:
@@ -232,14 +388,14 @@ func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
 
 
 func _on_slammed(at: Vector3, _strength: float, _flatness: float) -> void:
-	if is_dead() or _holding() or (phase != Phase.WARN and phase != Phase.LIVE):
+	if is_dead() or (phase != Phase.WARN and phase != Phase.LIVE):
 		return
 	if clenched and _spring_spit:
 		var jaw_pos := _jaw.global_position if _jaw != null and _jaw.is_inside_tree() else global_position
 		if Vector2(at.x - jaw_pos.x, at.z - jaw_pos.z).length() <= grown(CANNON_RADIUS):
 			_fire_bench_skip_cannon(at)
 		return
-	if phase == Phase.LIVE and caught_live > 0:
+	if phase == Phase.LIVE:
 		return
 	var ring := telegraph()
 	if ring == null:
@@ -248,14 +404,32 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float) -> void:
 		slam_kills += 1
 		if fleet != null:
 			fleet.discover("jaw_slam", at)
+		_dig(ring.center, 1.0)
 		take_damage(hp)
 
 
 func _on_end() -> void:
+	_shut = _missed and phase == Phase.LIVE and not _spring_spit and not is_dead()
+	if _shut:
+		stuck += 1
+		recover_left = STUCK_S
+		_take_turn(STUCK_S)
+	_missed = false
 	clenched = false
 	_spring_spit = false
+	if _shut:
+		_spoil.dive(_floor_point(global_position))
+	if _depth > 0.0:
+		global_position.y += _depth
+		_depth = 0.0
+	if _spoil != null:
+		_spoil.hide()
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
+	_rest_jaw()
+
+
+func _rest_jaw() -> void:
 	if _jaw != null:
 		_hardware.set_load(0.0)
 		_close_lips(0.0)
@@ -278,6 +452,9 @@ func _pose() -> void:
 	_laid.step(_jaw.top_level, _real_ball(), dt)
 	var motion := _creature_motion()
 	_pose_clock += dt
+	if _shut:
+		_pose_stuck(motion)
+		return
 	if not _jaw.top_level:
 		var breath := 0.5 + 0.5 * sin(_pose_clock * 4.4)
 		_close_lips((0.032 + 0.045 * breath) * motion)
@@ -310,9 +487,7 @@ func _pose() -> void:
 	if phase == Phase.LIVE:
 		part = 1.0 - smoothstep(0.0, PitJawRig.SNAP, _t)
 		heat = 1.0 - smoothstep(PitJawRig.SNAP, 0.22, _t)
-		if _holding():
-			_release_at = maxf(_release_at, _t)
-		var spring := _t - _release_at
+		var spring := 0.0 if _missed else _t - 0.18
 		closed = lerpf(0.94, 0.19, part)
 		var open := smoothstep(0.0, 0.21, spring)
 		trailing = closed * (open - smoothstep(0.06, 0.29, spring)) * motion
@@ -323,7 +498,22 @@ func _pose() -> void:
 	var snap_squash := 0.15 * motion * sin(PI * smoothstep(0.0, 0.17, _t)) if phase == Phase.LIVE else 0.0
 	var tremor := deg_to_rad(7.0 * part * sin(_pose_clock * 28.0)) * motion if phase == Phase.WARN and part > 0.5 else 0.0
 	_jaw.global_position = _jaw_set
-	_jaw.rotation.y = tremor
+	_jaw.rotation.y = global_rotation.y + tremor
 	_jaw.scale = Vector3(1.0 + JAW_SPREAD * part + snap_squash * 0.5, maxf(0.55, 1.0 + JAW_GAPE * part - snap_squash),
 		1.0 + JAW_SPREAD * part + snap_squash * 0.5) * mark_size
 	_hardware.plant(_t if phase == Phase.LIVE and motion > 0.0 else -1.0)
+
+
+# Shut with its lips crossed, shaking to get free in a cloud of dust.
+func _pose_stuck(motion: float) -> void:
+	var tug := absf(sin(_pose_clock * 2.6)) * motion
+	var shake := sin(_pose_clock * 34.0) * (0.35 + 0.65 * tug) * motion
+	for lip in _lips:
+		lip.rotation.x = (-0.98 if lip.name == &"PitJawA" else 0.78) * PI * 0.5 + 0.05 * shake
+	_jaw.position = _jaw_rest + Vector3.UP * 0.1 * tug
+	_jaw.rotation = Vector3(0.05 * shake, 0.035 * shake, STUCK_TILT + 0.045 * shake)
+	_jaw.scale = Vector3.ONE
+	if motion > 0.0 and lod_tier == LodTier.NEAR:
+		_spoil.pose(_floor_point(global_position), _pose_clock, 0.0, -1.0, fmod(STUCK_S - recover_left, DUST_EVERY), motion)
+	else:
+		_spoil.hide()

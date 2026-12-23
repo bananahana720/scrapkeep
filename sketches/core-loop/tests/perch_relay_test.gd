@@ -37,6 +37,14 @@ class Rows extends Node3D:
 		return landmark.get_node("landmark_spire_" + id)
 
 
+# Notes the tricks a fight reports.
+class Fleet:
+	var found := []
+
+	func discover(id: String, _at: Vector3) -> void:
+		found.append(id)
+
+
 # Combat receives a height sampler. Only the relay has the stage map.
 class Ground:
 	func height(_x, _z) -> float:
@@ -230,7 +238,11 @@ func _fight(row: Dictionary, hz: int) -> void:
 	relay.step(dt, b + Vector3.UP * 24)
 	relay.step(dt, b + Vector3.LEFT * 14.1)
 	t.check("no delivery above or beyond ring", hand.chunks_left() == 4)
+	var fleet := Fleet.new()
+	hand.fleet = fleet
 	relay.step(dt, b + Vector3.LEFT * 14.0)
+	hand.fleet = null
+	t.check("the trick is found once, with the delivery %d" % hz, fleet.found == ["bolt_home"], str(fleet.found))
 	t.check("the delivery tears the hand off its post", mind.phase == "knocked" and carry.seconds_left() == 0)
 	var pulled: Vector3 = hand.home + mind.mount_offset(hand, 43.0)
 	var ahead := pulled - (b + Vector3.LEFT * 14.0)

@@ -17,6 +17,8 @@ class Floor extends RefCounted:
 class Winch extends RefCounted:
 	var terrain := Floor.new()
 	var home := Vector3(40.0, 0.0, -30.0)
+	# No fight around it, so no ball stands between the camera and a mark.
+	var fleet = null
 
 
 class Driver extends RefCounted:

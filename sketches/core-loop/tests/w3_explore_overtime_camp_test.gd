@@ -14,7 +14,7 @@ const Overtime := preload("res://src/world/overtime.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
-const Practice := preload("res://tests/support/camp_practice.gd")
+const Practice := preload("res://tools/support/camp_practice.gd")
 const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
 const Profile := preload("res://src/core/profile.gd")
@@ -323,7 +323,7 @@ func _live_game_stage_and_camp() -> void:
 			var right := storm.get_node("Action") as Label
 			_t.check("Locked and available actions line up", left.text == "Sign" and right.text == "Locked"
 				and is_equal_approx(left.get_global_rect().end.x, right.get_global_rect().end.x))
-			_t.check("The loan has to be earned", "Recover the Pump Relay" in rush.text)
+			_t.check("The loan has to be earned", "Recover the Pump Striker" in rush.text)
 			Push.click(root, storm)
 			_t.eq("clicking locked work cannot sign it", ShiftBoard.next_contract(game.ctx.profile), {})
 			rush.grab_focus()

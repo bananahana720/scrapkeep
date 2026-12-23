@@ -8,6 +8,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Billows := preload("res://src/presentation/smoke_column.gdshader")
+const CaveVault := preload("res://src/presentation/cave_vault.gd")
 
 enum Phase { SLEEPING, AWAKE, CLEARING }
 
@@ -88,7 +89,8 @@ static func enter_stage(ctx, stage: int) -> void:
 		return
 	var root: Node3D = ctx.terrain.geometry_root(stage)
 	var column = root.get_node_or_null("WardenSmoke")
-	if column == null:
+	# Under a roof the smoke only shows through the hole right above, end on, as a ball in the sky.
+	if column == null and not CaveVault.PARKS.has(map.park.map):
 		# The approach points to the next destination. The fight is at the landmark.
 		var top: Array = map.park.landmark.sight_top
 		var stack: Dictionary = map.park.landmark.get("smoke", {})
@@ -100,8 +102,9 @@ static func enter_stage(ctx, stage: int) -> void:
 	var look := WorldLook.stage_look(stage, world, map.park.map, map.park, ctx.flow.stage_look_id())
 	var angles: Vector3 = look.sun_rotation
 	var sun := Basis.from_euler(angles * (PI / 180.0)).z
-	var plume: Dictionary = PLUMES[world].merged(TIPS.get(map.park.landmark.kind, {}), true)
-	column.start(ctx.events, stage, _plume_of(plume, map.park.landmark.get("smoke", {})), sun)
+	if column != null:
+		var plume: Dictionary = PLUMES[world].merged(TIPS.get(map.park.landmark.kind, {}), true)
+		column.start(ctx.events, stage, _plume_of(plume, map.park.landmark.get("smoke", {})), sun)
 	var approach = root.get_node_or_null("SpillwayScenery/SmokeColumn")
 	if approach != null:
 		approach.start(ctx.events, stage, APPROACH, sun)

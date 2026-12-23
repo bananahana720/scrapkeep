@@ -16,6 +16,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
+const PitFight := preload("res://src/combat/pit_fight.gd")
 const WardenSolid := preload("res://src/combat/warden_solid.gd")
 
 signal counter_hit(amount: float, shove: Vector3)
@@ -136,7 +137,7 @@ var _bitten := -1
 
 
 func _harder(dial: String) -> float:
-	return ChallengeDials.stage_mult(dial if dial != "" else "warden.pulse_damage", stage)
+	return ChallengeDials.stage_mult(dial if dial != "" else "warden.pulse_damage", stage) * float(spec.get("hit_scale", 1.0))
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float, spec_ref := {}) -> void:
@@ -181,6 +182,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float
 	_build_body()
 	if mount_driver != null and mount_driver.has_method("install"):
 		mount_driver.install(self)
+	PitFight.mark(self)
 
 
 func state_name() -> String:
@@ -378,7 +380,7 @@ func _step_encounter(delta: float) -> void:
 	_step_shrug(delta)
 	_step_slag(delta)
 	_step_choir(delta)
-	_discharge.step(delta, charge_fraction(), staggered())
+	_discharge.step(delta, charge_fraction(), staggered(), open_share())
 	if _discharge.visible:
 		_discharge.global_position = family_point_at()
 
@@ -526,7 +528,20 @@ func anchor_point(point: Vector3, from = null) -> Vector3:
 
 
 func anchor_velocity() -> Vector3:
+	if mount_driver != null and mount_driver.has_method("grip_velocity"):
+		return mount_driver.grip_velocity().limit_length(MOUNT_SPEED_MAX)
 	return mount_velocity
+
+
+# The hook means this Warden before the small machines around it. One whose fight says when it lies open is no target
+# for the hook until then.
+func draws_hook() -> bool:
+	return mount_driver == null or not mount_driver.has_method("laid_open") or mount_driver.laid_open()
+
+
+# In such a fight the ball rolls right through the Warden, so a hook on it never turns the ball.
+func hook_keeps_line() -> bool:
+	return mount_driver != null and mount_driver.has_method("laid_open")
 
 
 var _hook_staggered := false
@@ -541,6 +556,11 @@ func _hook(method: String, args: Array) -> void:
 # A Warden whose fight waits until the player has it before them says so here. Every other one is always ready.
 func in_sight_of(ball: Vector3) -> bool:
 	return mount_driver == null or not mount_driver.has_method("in_sight_of") or mount_driver.in_sight_of(self, ball)
+
+
+# The same for its announcement: one that must be seen for it says whether it is.
+func in_plain_view() -> bool:
+	return mount_driver == null or not mount_driver.has_method("in_plain_view") or mount_driver.in_plain_view(self)
 
 
 func _charge_allowed() -> bool:
@@ -1172,6 +1192,29 @@ func stagger_left() -> float:
 
 func chunks_left() -> int:
 	return _posture.chunks
+
+
+# A Warden whose fight takes the ball round a bend turns the held keys with it: by how much, or null.
+func keys_turn(ball: Vector3) -> Variant:
+	if mount_driver != null and mount_driver.has_method("keys_turn"):
+		return mount_driver.keys_turn(ball)
+	return null
+
+
+# How much of a timed opening is left, 1 to 0; below zero where no machine times it.
+func open_share() -> float:
+	return float(mount_driver.open_share()) if mount_driver != null and mount_driver.has_method("open_share") else -1.0
+
+
+# "" leaves the boss bar to the game's own rule; "wait" shows none; "warden" shows this one's.
+func plate_claim() -> String:
+	if mount_driver != null and mount_driver.has_method("plate_claim"):
+		return mount_driver.plate_claim()
+	return ""
+
+
+func tip_row() -> String:
+	return mount_driver.tip_row() if mount_driver != null and mount_driver.has_method("tip_row") else ""
 
 
 func phase_chunks_left() -> int:
