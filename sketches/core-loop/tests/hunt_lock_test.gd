@@ -51,7 +51,7 @@ func _sim(seconds: float) -> void:
 
 # Until both halves have turned home; the seat turns with drawn frames, not with physics.
 func _turn_home() -> void:
-	for i in 600:
+	for i in 6000:
 		if not _build.pair_seat.locking():
 			return
 		await process_frame
@@ -136,11 +136,16 @@ func _ram(at: Vector3) -> Array:
 	_struck.clear()
 	_build.waves.clear()
 	_game.events.enemy_struck.emit(_target, "ram", 9.0)
+	await physics_frame
+	await physics_frame
 	var most := 0.0
-	for i in 60:
+	# Until the wave has ended, however fast this machine draws.
+	for i in 6000:
+		var reaches: Array = _build.waves.reaches()
+		if reaches.is_empty():
+			break
+		most = maxf(most, reaches.max())
 		await process_frame
-		for reach: float in _build.waves.reaches():
-			most = maxf(most, reach)
 	return [snappedf(most, 0.1), _struck.duplicate(), at]
 
 
@@ -203,14 +208,14 @@ func _runs() -> void:
 	waves.start(at, SMALL_M)
 	var seen: Array = []
 	var frames := 0
-	while not waves.reaches().is_empty() and frames < 600:
+	while not waves.reaches().is_empty() and frames < 6000:
 		seen.append(waves.reaches()[0])
 		frames += 1
 		await process_frame
 	var outward := true
 	for i in range(1, seen.size()):
 		outward = outward and seen[i] >= seen[i - 1]
-	t.check("(c) it runs outwards and ends", outward and seen.size() > 2 and frames < 600, "%d frames" % frames)
+	t.check("(c) it runs outwards and ends", outward and seen.size() > 2 and frames < 6000, "%d frames" % frames)
 	MotionPrefs.reduced_motion = true
 	waves.start(at, SMALL_M)
 	t.eq("(c) with reduced motion it stands at its edge", waves.reaches(), [SMALL_M])
