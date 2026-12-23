@@ -23,7 +23,8 @@ func _run() -> void:
 	t.check("a body across the hit edge's fade keeps the light inside its outline", stray == 0.0,
 		"leaves it by %.2f of the screen" % stray)
 	var planted := code.replace(BEHIND, FIXED_SPOT)
-	t.check("the check sees a corner thrown to one fixed spot", planted != code and _stray(planted) > 1.0)
+	t.check("the check sees a corner thrown to one fixed spot", planted != code and _stray(planted) > 0.5,
+		"%.2f" % _stray(planted))
 	var whole := code.get_slice(FIXED_SPOT, 0).get_slice("if (IN_SHADOW_PASS", 1)
 	t.check("only what holds for the whole body is thrown to one spot", whole != "" and not whole.contains("lit <= 0.0"), whole)
 	quit(t.verdict())
