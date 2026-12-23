@@ -187,7 +187,7 @@ const JUICE := {
 	"timbers_gone": {"fx": {"crack_debris": 28, "slam_dust": 14}},
 	"wall_crumbled": {"fx": {"crack_debris": 28, "slam_dust": 14}},
 	"tank_burst": {"fx": {"crack_debris": 16, "slam_dust": 12}},
-	"trestle_wrecked": {"fx": {"crack_debris": 28, "slam_dust": 14}},
+	"trestle_wrecked": {"fx": {"timber_dust": 8}},
 	"trestle_cracked": {"fx": {"crack_debris": 14, "slam_dust": 18}},
 	"prop_kicked": {"fly": {"sound": "land_thud", "metal": "clank", "pitch": [1.5, 1.15], "db": -9.0, "dust": 8},
 		"shove": {"sound": "land_thud", "metal": "clank", "pitch": [0.95, 0.75], "db": -7.0, "dust": 10},
@@ -454,6 +454,12 @@ static func juice(kind: String) -> Dictionary:
 
 static func impact(kind: String) -> Dictionary:
 	return IMPACT.get(kind, IMPACT_FALLBACK)
+
+
+## A gun round or thrown scrap: no stop, and nothing large drawn over the machine it lands on.
+static func is_light_hit(kind: String) -> bool:
+	return impact(kind).stop == "none"
+
 
 static func force_class(weight: float) -> Dictionary:
 	for row in FORCE_CLASS:
@@ -932,6 +938,8 @@ static func reward_row(tier: String) -> Dictionary:
 
 const ANCIENT_LIGHT := Palette.ANCIENT
 const WORLD_ROWS := {
+	"hook_taken": {"group": "economy", "color": Palette.AMBER, "shape": "diamond", "sound": "smash_crack", "db": 11.0, "hud": "", "objective": "", "priority": 2},
+	"hook_held": {"group": "economy", "color": Palette.SAND, "shape": "ring", "sound": "clank", "sound_next": "bench_clank", "db": 11.0, "hud": "", "objective": "", "priority": 2},
 	"ground_slump": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "pattern": "dust_crack", "dust_height_m": 3.0, "crack_width_m": 0.3, "sound": "threat_tick", "sound_next": "rock_grind_dust_hiss", "hud": "", "objective": "", "priority": 2},
 	"ground_slump_landed": {"group": "event", "color": Palette.HAZARD, "shape": "bar", "pattern": "dust_crack", "dust_height_m": 3.0, "crack_width_m": 0.3, "sound": "slam_boom", "sound_next": "rockfall_boom", "hud": "", "objective": "", "priority": 2},
 	"flood_rising": {"group": "event", "color": Palette.HAZARD, "shape": "wave", "sound": "threat_whistle", "sound_next": "flood_falling_pure", "hud": "", "objective": "", "priority": 2},
