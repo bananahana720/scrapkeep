@@ -71,6 +71,8 @@ enum State { CHASE, WINDUP, LUNGE, RECOVER, CALL, ASIDE, GATHER }
 var pressure := {}
 signal pressure_cue(cue: String, at: Vector3, seconds_until: float)
 const LUNGE_SPEED := LUNGE_LENGTH / LUNGE_TIME
+# It plans to be this near to the place where it meets the ball.
+const CORNER_REACH := LUNGE_RANGE * 0.8
 const FLANK_AHEAD_S := 1.6
 const FLANK_SIDE := 5.0
 const FLANK_CALL_S := 1.1
@@ -393,10 +395,13 @@ func _physics_process(delta: float) -> void:
 			# Flanking and cutting ahead are for a ball that is going somewhere.
 			var slow := LandingBook.slow()
 			var lead := 0.0 if slow else PackPressure.lead_now(pressure, target)
+			var cuts := lead <= 0.0 and lod_tier == LodTier.NEAR and cuts_corners()
+			if cuts:
+				lead = 1.0
 			if pressure.get("flanker", false) and not slow:
 				_flank(step_dt, to_ball)
 			elif lead > 0.0:
-				_lead_chase(step_dt, to_ball, lead)
+				_lead_chase(step_dt, to_ball, lead, CORNER_REACH / LUNGE_SPEED + aside.gather + WINDUP if cuts else 0.0)
 			else:
 				var desired := Vector3.ZERO
 				var reach := radius + 1.4
@@ -554,8 +559,9 @@ func _pack_approach(desired: Vector3) -> Vector3:
 	return (approach + spread.limit_length(3.5)).limit_length(desired.length())
 
 
-func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
-	_move(delta, _pack_approach(_toward(_intercept(lead))))
+# `strikes_after` is what it needs between standing in its place and landing the blow.
+func _lead_chase(delta: float, to_ball: Vector3, lead: float, strikes_after := 0.0) -> void:
+	_move(delta, _pack_approach(_toward(_intercept(lead, strikes_after))))
 	if lod_tier != LodTier.NEAR:
 		AttackBudget.withdraw(self)
 		return
@@ -680,6 +686,11 @@ func _in_pack() -> bool:
 	return int(get_meta(AttackBudget.PACK_META, -1)) >= 0
 
 
+# Whether it runs to where the ball is going instead of after it.
+func cuts_corners() -> bool:
+	return PackMind.cuts_corner(self, int(get_meta(AttackBudget.PACK_META, -1)), target)
+
+
 func strikes_in() -> float:
 	if state == State.GATHER:
 		return aside.gather - _clock + WINDUP
@@ -700,14 +711,14 @@ func _led_aim(lead: float, before := 0.0) -> Vector3:
 	return _flat(now.lerp(at, lead) - global_position)
 
 
-func _intercept(lead: float) -> Vector3:
+func _intercept(lead: float, strikes_after := 0.0) -> Vector3:
 	var steps := 5 if (_lod_horde_active and _lod_horde_rank >= 4) else 10
 	var max_t := clampf(PackPressure.MAX_LEAD_S * lead, 0.0, PackPressure.MAX_LEAD_S)
 	var ball_at := _ball()
 	var ball_v: Vector3 = target.planar_velocity()
 	var pace := _pace()
 	var my_pos := global_position
-	var reach := LUNGE_RANGE * 0.8
+	var reach := CORNER_REACH
 	var w := PackPressure.turn_rate()
 	var straight := absf(w) < 0.05
 	var best: Vector3 = ball_at + ball_v * max_t if straight else PackPressure.predict_from(ball_at, ball_v, max_t)
@@ -717,7 +728,9 @@ func _intercept(lead: float) -> Vector3:
 		var at: Vector3 = ball_at + ball_v * t if straight else PackPressure.predict_from(ball_at, ball_v, t)
 		var dx := at.x - my_pos.x
 		var dz := at.z - my_pos.z
-		var limit := reach + pace * t
+		var limit := reach + pace * (t - strikes_after)
+		if limit < 0.0:
+			continue
 		if dx * dx + dz * dz <= limit * limit:
 			best = at
 			break

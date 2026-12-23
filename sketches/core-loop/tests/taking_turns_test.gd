@@ -5,7 +5,8 @@ extends SceneTree
 # and the others wait until the ball has answered it. So a pack never has more than two marks on the ground.
 # Whoever rams the one that is about to strike stops its blow, the others jolt, and nobody starts another until
 # that has been felt. A ball that turns out of a mark rolls by before anybody starts again. The order comes from the run's seed and differs from one try to the next.
-# --only=60, 90, 120, ram, answer or order runs one part, --row=run_down, shield_wall or trio one pack.
+# A ball that rolls round the pack is not left alone: one of them cuts the corner.
+# --only=60, 90, 120, ram, round, answer or order runs one part, --row=run_down, shield_wall or trio one pack.
 # Whoever means to jump out of a fast ball's way never opens, so a pack does not wait for a blow that will not come.
 # PLANT --plant-nobody-waits -> [60 Hz, trio: never more than two marks at once]
 # PLANT --plant-moving-mark -> [60 Hz, run_down: a mark stays where it appeared]
@@ -13,6 +14,7 @@ extends SceneTree
 # PLANT --plant-no-pause -> [a stopped blow buys 0.4 s without another]
 # PLANT --plant-forgets-the-answer -> [trio: whoever turns out of a mark gets by without another]
 # PLANT --plant-by-heart -> [another try gets another order]
+# PLANT --plant-nobody-cuts -> [a ball that rolls round the pack is run at within 6 s]
 # PLANT --plant-dodger-opens -> [run_down: somebody runs at a ball that rolls through its middle]
 
 const Game := preload("res://src/game.gd")
@@ -36,6 +38,11 @@ const NOTICES_S := 0.1
 const WARNS := ["windup", "warn"]
 # Of five balls through the middle, this many meet more than a shell.
 const MET := 4
+# A ball that rolls round the pack: how far from its middle, how fast, for how long, and when somebody has to be there.
+const ROUND_M := 16.0
+const ROUND_MPS := 14.0
+const ROUND_S := 20.0
+const ROUND_GAP_S := 6.0
 
 
 # Jumps aside as ever, but does not tell the pack beforehand.
@@ -84,6 +91,9 @@ func _run() -> void:
 		if row == "run_down" and _asked("ram"):
 			_begun += 1
 			await _ram()
+		if row == "run_down" and _asked("round"):
+			_begun += 1
+			await _round()
 		_game.free()
 		await process_frame
 	_t.eq("every part ran to its end", _begun, 0)
@@ -264,6 +274,39 @@ func _answer(row: String) -> void:
 	print("taking_turns %s, answered %d: %s" % [row, answered, more])
 	_t.eq(row + ": every roll had a mark to answer", answered, 6)
 	_t.check(row + ": whoever turns out of a mark gets by without another", more.is_empty(), str(more))
+	_begun -= 1
+
+
+func _round() -> void:
+	PackMind.sends_one = not T.plant_active("--plant-nobody-cuts")
+	var hz := Engine.physics_ticks_per_second
+	var longest := 0.0
+	for turn in 2:
+		var pack := await _again(turn)
+		_game.player.reset_to(_game.ctx.terrain.drop_point(YardMap.MIDDLE.x, YardMap.MIDDLE.y - ROUND_M, 1.0))
+		var runs := []
+		var was := {}
+		var last := 0.0
+		for i in roundi(ROUND_S * hz):
+			var ball: Vector3 = _game.player.ball_position()
+			var out := Vector3(ball.x - YardMap.MIDDLE.x, 0.0, ball.z - YardMap.MIDDLE.y)
+			# Back to the ring when something has pushed it off.
+			var way := out.normalized().cross(Vector3.UP) + out.normalized() * clampf((ROUND_M - out.length()) * 0.3, -1.0, 1.0)
+			_game.player.set_velocity_now(way.normalized() * ROUND_MPS + Vector3.UP * _game.player.state.velocity.y)
+			await physics_frame
+			for enemy in pack:
+				if not is_instance_valid(enemy) or enemy.is_dead():
+					continue
+				var starts: bool = _state(enemy) in WARNS
+				if starts and not was.get(enemy.get_instance_id(), false):
+					longest = maxf(longest, i / float(hz) - last)
+					last = i / float(hz)
+					runs.append("%.1f %s" % [last, enemy.kind])
+				was[enemy.get_instance_id()] = starts
+		longest = maxf(longest, ROUND_S - last)
+		print("taking_turns round the pack, try %d: %s" % [turn, runs])
+	PackMind.sends_one = true
+	_t.check("a ball that rolls round the pack is run at within 6 s", longest <= ROUND_GAP_S, "longest wait %.1f s" % longest)
 	_begun -= 1
 
 
