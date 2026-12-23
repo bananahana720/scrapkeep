@@ -14,6 +14,11 @@ const Palette := preload("res://src/core/palette.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Yard := preload("res://src/presentation/arena_bowl_yard.gd")
+# Some parts carry one calm colour of their own in place of vertex paint: the cold slag, the crane
+# rails, and the bank courses. The courses must stay plain: painted, they are orange lines on the bank
+# beside the slag and would say something there is dangerous.
+# PLANT --plant-loud-steel -> [own colour stays muted and unlit: CraneRails]
+const PLAIN_SLOTS := ["foundry_steel", "cooled_slag"]
 
 var t := T.new("dress_arb_test")
 var game
@@ -141,7 +146,21 @@ func _check_dress(arena: Node3D, dressing: Node3D) -> void:
 			var painted: bool = material is StandardMaterial3D and material.vertex_color_use_as_albedo and not material.emission_enabled
 			if material is ShaderMaterial and material.shader == ClearViewProps.PAINT:
 				painted = material.get_shader_parameter("vertex_paint") and material.get_shader_parameter("energy") == 0.0
-			t.check("rebuilt vertex-colour material: " + String(view.name), painted and Dress.SLOTS.has(material.resource_name))
+			var plain := {}
+			if material.resource_name in PLAIN_SLOTS:
+				if material is StandardMaterial3D and not material.vertex_color_use_as_albedo:
+					plain = {"colour": material.albedo_color, "lit": material.emission_enabled}
+				elif material is ShaderMaterial and material.shader == ClearViewProps.PAINT \
+						and not material.get_shader_parameter("vertex_paint"):
+					plain = {"colour": material.get_shader_parameter("paint"),
+						"lit": material.get_shader_parameter("energy") != 0.0}
+			if not plain.is_empty():
+				if T.plant_active("--plant-loud-steel"):
+					plain = {"colour": Color("ff3420"), "lit": true}
+				t.check("own colour stays muted and unlit: " + String(view.name),
+					not plain.lit and plain.colour.v <= 0.83 and plain.colour.s <= 0.65)
+			t.check("rebuilt material from a palette slot: " + String(view.name),
+				(painted or not plain.is_empty()) and Dress.SLOTS.has(material.resource_name))
 			var colors = view.mesh.surface_get_arrays(surface)[Mesh.ARRAY_COLOR]
 			t.check("authored colour data: " + String(view.name), colors != null and not colors.is_empty())
 			if colors != null:

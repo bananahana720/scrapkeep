@@ -419,6 +419,21 @@ func _calm_steel(color: Color, roughness := 0.50, metallic := 0.68) -> StandardM
 	return mat
 
 
+# Slag that has cooled where it ran: cracked grey crust, clearly paler than a hole in the floor.
+func _cold_crust() -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "cooled_slag"
+	mat.albedo_texture = load("res://assets/textures/pbr/nb3_w2_cinder_slag_albedo.png")
+	mat.albedo_color = Color("53575e")
+	mat.normal_enabled = true
+	mat.normal_texture = load("res://assets/textures/pbr/nb3_w2_cinder_slag_normal.png")
+	mat.roughness = 0.9
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / 5.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return mat
+
+
 func _vent_water_shader() -> ShaderMaterial:
 	var sh := Shader.new()
 	sh.code = """shader_type spatial;
@@ -585,18 +600,21 @@ func _surfaces(arena: Node3D) -> void:
 	var bank_mat := _bowl_material("bowl_sandstone_bank", 0, ah, nr)
 	var wall_mat := _bowl_material("bowl_rusted_rim", 2, ah, nr)
 	var ramp_mat := _bowl_material("bowl_cast_ramps", 3, ah, nr)
-	var mast_mat := _calm_steel(Palette.MAST_STEEL, 0.48, 0.72)
+	var mast_mat := _slot_material("foundry_steel")
+	mast_mat.albedo_color = Palette.MAST_STEEL
 	mast_mat.resource_name = "bowl_crane_masts"
-	mast_mat.vertex_color_use_as_albedo = true
-	# Darken the flat copper bank bands, pale rim repair ribs, and crane rail columns to calm painted soot-iron steel.
+	# Darken the flat copper bank bands and crane rail columns to calm painted soot-iron steel.
 	var dress := arena.get_node_or_null("ArenaBowlDress")
 	if dress != null:
-		for dark_name in ["BankCopperCourses", "RimRepairs", "CraneRails"]:
+		for dark_name in ["BankCopperCourses", "CraneRails"]:
 			var part := dress.get_node_or_null(dark_name) as MeshInstance3D
 			if part != null:
 				var band_mat := _calm_steel(Color("34363a"), 0.52, 0.66)
 				band_mat.resource_name = "foundry_steel"
 				part.material_override = band_mat
+		var pools := dress.get_node_or_null("CooledSlagPools") as MeshInstance3D
+		if pools != null:
+			pools.material_override = _cold_crust()
 	# Crisp 64-segment round rim + parallax 0.4 m deep rippling water shaft lit by a turquoise lamp underneath.
 	var water_mat := _vent_water_shader()
 	var rim_mat := _calm_steel(Color("b8bec2"), 0.44, 0.56)
@@ -720,7 +738,7 @@ func _rim_structure(wall: MeshInstance3D, radius: float, base_y: float) -> void:
 		if i % 3 == 1:
 			var lp := dir * (r_in - 0.45) + Vector3.UP * (base_y + 5.2)
 			Props.bevel_box(lamp, lp, Vector3(0.28, 0.42, 0.28))
-	var iron_mat := _calm_steel(Color("2a2928"), 0.50, 0.66)
+	var iron_mat := _calm_steel(Color("8c857c"), 0.50, 0.66)
 	iron.set_material(ClearViewProps.material(iron_mat))
 	var mesh := iron.commit()
 	var lamp_mat := StandardMaterial3D.new()
