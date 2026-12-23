@@ -31,7 +31,7 @@ func _run() -> void:
 	await _slow_rolls()
 	await _help()
 	await _found()
-	t.check("every check was reached", t.checks == 25, "%d of 25" % t.checks)
+	t.check("every check was reached", t.checks == 27, "%d of 27" % t.checks)
 	game.free()
 	quit(t.verdict())
 

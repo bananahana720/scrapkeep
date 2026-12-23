@@ -119,7 +119,7 @@ func _first_mend(hz: int) -> void:
 				nearest = minf(nearest, cart.distance_to(crew.target(2)))
 				arrived += int(cart.distance_to(crew.target(2)) < Floors.CREW_FAR)
 	t.near("a crew driven off still has its short time before it, at %d Hz" % hz, time, FIRST, 0.05)
-	t.check("the carts are round the leaf and not on it while one right blow still fits, at %d Hz" % hz, nearest > 5.0 and arrived >= 4,
+	t.check("the carts are round the leaf and not on it while one right blow still fits, at %d Hz" % hz, nearest > 5.0 and arrived == crew.brood.size(),
 		"nearest %.1f m, %d of %d near" % [nearest, arrived, crew.brood.size()])
 	crew.descend(1)
 	for n in 2:
