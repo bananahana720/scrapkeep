@@ -6,7 +6,7 @@ extends Node3D
 
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
-const ClearViewProps := preload("res://src/world/clear_view_props.gd")
+const ClearViewProps := preload("res://src/movement/clear_view_props.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
 const HALF_WIDTH := 8.0
