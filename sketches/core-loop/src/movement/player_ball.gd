@@ -771,6 +771,9 @@ func grapple_to(point: Vector3, normal := Vector3.ZERO, body: Node3D = null) -> 
 	if Augments.is_worn(body):
 		_tear_off(body, point)
 		return
+	# A worn part that came loose since the aim was taken: nothing is left there to hold a line.
+	if body != null and not body is CollisionObject3D:
+		return
 	var join: bool = class_def != null and class_def.splices_hooks and chain.active() \
 		and (kit.hooked or kit.line_end == "let_go" or chain.grace_left > 0.0)
 	var previous: Vector3 = kit.anchor

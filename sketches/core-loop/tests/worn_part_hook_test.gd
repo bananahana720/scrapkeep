@@ -11,7 +11,7 @@ const Harpoon := preload("res://src/movement/harpoon.gd")
 #     part's own cone; planted: aimed at the part itself, the same guard gives the part;
 # (b) a part behind its wearer, or behind another body, is not bitten;
 # (c) the part tears off, no line stands, the chain goes on without a miss, the ball keeps its speed, and
-#     the body can be hooked at once;
+#     the body can be hooked at once; a part that fell off between the aim and the press is no hold;
 # (d) Ctrl held or pressed as the part comes loose does not brake, the next press does. Planted: the same
 #     press without a torn part brakes.
 # smoke: timeout=180s
@@ -172,6 +172,14 @@ func _tears_off() -> void:
 	t.check("(c) and holds a line", _player.kit.hooked and _player.kit.anchor_body == _guard)
 	t.check("(c) which carries the chain on", _player.chain.links == links + 2 and _player.chain.misses == misses)
 	_player.release_grapple()
+	await _stand(Vector3(0, 180, 0), Vector3(PACE, 0.0, 0.0))
+	aim = _aim(_part.global_position)
+	_part.remove_from_group(Augments.WORN_GROUP)
+	before = _player.body().linear_velocity
+	_player.grapple_to(aim["point"], aim["normal"], aim["body"])
+	t.eq("(c) aimed at the part, which then fell off: nothing is hooked or bitten", [aim["body"], _player.kit.hooked, _bitten, _states], [_part, false, [], []])
+	t.eq("(c) and the ball rolls on", _player.body().linear_velocity, before)
+	_part.add_to_group(Augments.WORN_GROUP)
 
 
 # Speed left after a short roll on the flat shelf, with Ctrl as `keys` says for the seconds since the part
