@@ -7,6 +7,7 @@ extends RefCounted
 # TIGHT_M where a ball can be, up to the rock's own reach_m higher up.
 
 const RockBeds := preload("res://src/core/rock_beds.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const HALF := 800.0
 const STEP := 2.0
 const SIDE := 801
@@ -57,24 +58,18 @@ const ROCKS := {
 		"break_m": 0.5, "ledge": 0.0, "column_m": 9.0, "round_out_m": 0.35, "plane": 0.8,
 		"reach_m": 3.0, "round_m": 0.12, "missing": 0.30, "missing_m": 2.2, "slot": 0.05, "swell_m": 1.6, "chip_m": 0.05,
 	},
-	# Fins: tall smooth slabs, few beds to see, deep upright cracks.
-	"fin": {
-		"stand_m": [-0.45, 0.3], "joints_m": [7.5, 7.5], "through": 1.0, "step_m": 5.0,
-		"break_m": 1.4, "ledge": 0.0, "column_m": 30.0, "round_out_m": 1.4, "plane": 0.6, "shift_m": 1.5,
-		"reach_m": 3.0, "round_m": 0.7, "missing": 0.14, "missing_m": 1.6, "slot": 0.45, "swell_m": 1.8, "chip_m": 0.12,
-	},
-	# Hoodoo walls: rounded pillars, hard caps over soft necks that run on from one to the next.
-	"hoodoo": {
-		"stand_m": [-1.2, 0.9], "joints_m": [5.2, 5.2], "through": 1.0, "step_m": 5.0,
-		"break_m": 0.9, "ledge": 0.12, "column_m": 22.0, "round_out_m": 2.2, "plane": 0.3, "shift_m": 3.5,
-		"reach_m": 3.0, "round_m": 0.8, "missing": 0.12, "missing_m": 1.2, "slot": 0.35, "swell_m": 1.2, "chip_m": 0.12,
+	# Granite: tall columns between upright joints, hardly a level ledge. Only for the steps on top of a deck, the
+	# decks themselves are carved by tools/park_crags.py.
+	"granite": {
+		"stand_m": [-0.45, 0.3], "joints_m": [4.4, 4.4], "through": 1.0, "step_m": 3.0,
+		"break_m": 1.2, "ledge": 0.0, "column_m": 15.0, "round_out_m": 0.7, "plane": 0.7, "shift_m": 1.5,
+		"reach_m": 3.0, "round_m": 0.55, "missing": 0.2, "missing_m": 1.6, "slot": 0.4, "swell_m": 1.1, "chip_m": 0.14,
 	},
 }
-const OF_PARK := {"park_pit": "bench", "park_sinkhole": "basalt", "park_islands": "fin", "park_crown": "hoodoo"}
 
 
 static func rock_of(map_id: String) -> String:
-	return OF_PARK.get(map_id, "sandstone")
+	return ParkDefs.ROCK_OF.get(map_id, "sandstone")
 
 
 # The same rock for a mesh with points this far apart. Columns thinner than that come out as
@@ -130,8 +125,8 @@ class Ground extends RefCounted:
 					steep[k + SIDE] = 1
 					steep[k + SIDE + 1] = 1
 		for turn in 2:
-			g.gx = _soften(g.gx)
-			g.gz = _soften(g.gz)
+			g.gx = soften(g.gx)
+			g.gz = soften(g.gz)
 		g._find_foot(steep)
 		g._drop_banks(steep)
 		var left_out := func(i: int, j: int) -> bool:
@@ -190,7 +185,7 @@ class Ground extends RefCounted:
 			out[k] = 250 if hem[k] == ON_WALL else 245 if hem[k] == ON_WALL - 1 else 0
 		return out
 
-	static func _soften(from: PackedFloat32Array) -> PackedFloat32Array:
+	static func soften(from: PackedFloat32Array) -> PackedFloat32Array:
 		var out := from.duplicate()
 		for j in range(1, SIDE - 1):
 			for i in range(1, SIDE - 1):
@@ -437,6 +432,11 @@ func stand_at(at_x: float, at_z: float) -> void:
 	hem = lerpf(lerpf(_hem[k], _hem[k + 1], u), lerpf(_hem[k + SIDE], _hem[k + SIDE + 1], u), v)
 	swell = (_wave.get_noise_2d(x * 0.022, z * 0.022) + 0.5 * _wave.get_noise_2d(x * 0.06 + 40.0, z * 0.06)) * _swell_m
 	dip = -RockBeds.dip(x, z)
+
+
+# Whether anyone can look between two tiles that meet at this point.
+func is_seam_open(_at: Vector3) -> bool:
+	return true
 
 
 # Whether a wall or its hem is in this cell of the ground, or in one of the cells around it for 2 rings.
