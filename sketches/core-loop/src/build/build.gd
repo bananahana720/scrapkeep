@@ -1741,7 +1741,7 @@ func _on_flow_changed(state: String) -> void:
 	if active != "":
 		picks.append(active)
 	var offers: Array = gates.open(picks, ctx.player.ball_position(), _heading(), ctx.run.parts)
-	# Arm the crossings immediately, even for a very fast last hit.
+	# Shown at once unless the exit ride still hides them; each gate takes only once it has been seen.
 	gates.visible = ctx.flow.presenting_gates()
 	if gates.visible:
 		_hang_dear_piece(offers, stage)

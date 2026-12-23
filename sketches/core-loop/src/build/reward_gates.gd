@@ -25,7 +25,14 @@ const HEIGHT := 7.0
 const MISSED_BEYOND := 20.0
 const SLOPE_BELOW := 4.0
 const LOST_BEYOND := 110.0
-const TURN_STEPS := [0.0, 20.0, -20.0, 40.0, -40.0, 60.0, -60.0, 90.0, -90.0, 120.0, -120.0, 150.0, -150.0, 180.0]
+# A gate takes nothing until it has stood drawn this long, and then only from a ball that comes in from outside:
+# a ball already in its arch, or less than a gate's width in front of it, at that moment passes freely.
+const READY_S := 1.0
+# Gates placed during play stand off the ball's straight line, this far from each gate's middle, and are placed
+# again after the ball passed them all at most this often.
+const COURSE_M := 8.0
+const REPLACE_S := 3.0
+const TURN_STEPS := [30.0, -30.0, 40.0, -40.0, 50.0, -50.0, 60.0, -60.0, 90.0, -90.0, 120.0, -120.0, 150.0, -150.0, 180.0]
 const DISTANCES := [AHEAD, 30.0, 24.0, 18.0]
 const SPREADS := [SPREAD, 6.0]
 const CLIMB_TOLERANCE := 0.75
@@ -69,6 +76,9 @@ var _spin := 0.0
 var _warned_blocked := false
 var _fixed := false
 var _one_way := false
+var _seen_s: Array[float] = []
+var _armed: Array[bool] = []
+var _since_place := 0.0
 var _mesh_cache := {}
 var _curtain_shader := Shader.new()
 
@@ -105,6 +115,8 @@ func close() -> void:
 	_gates.clear()
 	beside = {}
 	_name_beside()
+	_seen_s.clear()
+	_armed.clear()
 
 
 func is_open() -> bool:
@@ -122,20 +134,46 @@ func step(ball: Vector3, heading: Vector3) -> bool:
 		var along: float = rel.dot(offer["facing"])
 		var was: float = _last_side.get(i, along)
 		_last_side[i] = along
+		if not _armed[i] and _seen_s[i] >= READY_S and not (inside_arch(rel, offer["facing"]) and absf(along) < WIDTH):
+			_armed[i] = true
+			set_gate_state(i, "ready")
 		var through := was < 0.0 and along >= 0.0
 		if _fixed and not _one_way and was > 0.0 and along <= 0.0:
 			through = true
-		if through and inside_arch(rel, offer["facing"]):
+		if through and _armed[i] and inside_arch(rel, offer["facing"]):
 			var id: String = offer["part_id"]
 			close()
 			chosen.emit(id)
 			return false
 		if along < MISSED_BEYOND and rel.length() < LOST_BEYOND:
 			passed_all = false
-	if passed_all and not _fixed:
+	if passed_all and not _fixed and _since_place >= REPLACE_S:
 		_place(ball, heading)
 		return true
 	return false
+
+
+# Whether gate `index` would take a ball that comes in through it now.
+func armed(index: int) -> bool:
+	return index >= 0 and index < _armed.size() and _armed[index]
+
+
+func _physics_process(delta: float) -> void:
+	if offers.is_empty() or not visible or not is_inside_tree() or get_tree().paused or (playing.is_valid() and not playing.call()):
+		return
+	_since_place += delta
+	for i in _seen_s.size():
+		_seen_s[i] += delta
+
+
+# Every gate stands up shut and opens once it has been seen; see READY_S.
+func _stand_shut() -> void:
+	_seen_s.clear()
+	_armed.clear()
+	for i in _gates.size():
+		_seen_s.append(0.0)
+		_armed.append(false)
+		set_gate_state(i, "locked")
 
 
 static func sideways(rel: Vector3, facing: Vector3) -> float:
@@ -230,6 +268,7 @@ func reroll_offers(rng: RandomNumberGenerator, class_id: String, held: Array) ->
 		var rec := _build_offer_record(String(_ids[i]), spots[i], facings[i])
 		offers.append(rec)
 		_gates.append(_build_gate(spots[i], facings[i], rec))
+	_stand_shut()
 	return changed
 
 
@@ -252,6 +291,8 @@ func _place(ball: Vector3, heading: Vector3) -> void:
 		var rec := _build_offer_record(String(_ids[i]), at, facing)
 		offers.append(rec)
 		_gates.append(_build_gate(at, facing, rec))
+	_since_place = 0.0
+	_stand_shut()
 
 
 func choose_placement(ball: Vector3, heading: Vector3) -> Dictionary:
@@ -270,7 +311,9 @@ func choose_placement(ball: Vector3, heading: Vector3) -> Dictionary:
 		for distance in DISTANCES:
 			for spread in SPREADS:
 				var plan := _candidate(ball, ground, facing, distance, spread, count, exclude)
-				if plan["climb"] <= CLIMB_TOLERANCE and not plan["blocked"]:
+				if (plan["spots"] as Array).any(func(at: Vector3): return on_course(at, ball, base)):
+					plan["climb"] += BLOCK_PENALTY
+				elif plan["climb"] <= CLIMB_TOLERANCE and not plan["blocked"]:
 					return plan
 				if best.is_empty() or plan["climb"] < best["climb"]:
 					best = plan
@@ -330,6 +373,12 @@ func _candidate(ball: Vector3, ground: float, facing: Vector3, distance: float, 
 	if blocked:
 		result["climb"] += BLOCK_PENALTY
 	return result
+
+
+# Whether a ball at `ball` going `heading` would run into a gate standing at `at` without turning.
+static func on_course(at: Vector3, ball: Vector3, heading: Vector3) -> bool:
+	var rel := Vector3(at.x - ball.x, 0.0, at.z - ball.z)
+	return rel.dot(heading) > 0.0 and absf(rel.dot(heading.cross(Vector3.UP).normalized())) < COURSE_M
 
 
 func _prop_probe_exclude() -> Array:
