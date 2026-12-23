@@ -5843,7 +5843,15 @@ func _answer_armour(enemy: Node3D) -> void:
 		play_at("enemy_struck", enemy.global_position, 0.0, 1.0, "SFX", answer)
 
 
+# The hit changes nothing. Its only sound is the dull answer when it is told as deflected.
+func _is_futile(enemy: Node3D) -> bool:
+	var spawner = ctx.get("spawner") if ctx != null else null
+	return spawner != null and spawner.has_method("pending_strike_result") and spawner.pending_strike_result(enemy).get("futile", false)
+
+
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
+	if _is_futile(enemy):
+		return
 	_answer_armour(enemy)
 	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
 		if _admit_horde_event("synergy_hit", 1):
@@ -6340,11 +6348,14 @@ func _on_weak_point(_point_id: String) -> void:
 	play("boss_weak_point_hit", 0.0, Harmony.ratio(Harmony.pentatonic_step(_weak_combo)))
 
 
-func _on_deflected(_enemy: Node3D, _kind: String, punch: float, plating: float) -> void:
+func _on_deflected(enemy: Node3D, _kind: String, punch: float, plating: float) -> void:
 	if not _admit_horde_event("strike_deflected", 1):
 		return
+	if _is_futile(enemy):
+		play_at("strike_deflected", enemy.global_position, 0.0, 1.0, "SFX", ARMOUR_ANSWERS["resisted"])
+		return
 	var closeness := clampf(punch / maxf(plating, 1.0), 0.0, 1.0)
-	play("strike_deflected", 0.0, Harmony.ratio(lerpf(-7.0, 0.0, closeness)) * _warden_ladder(_enemy))
+	play("strike_deflected", 0.0, Harmony.ratio(lerpf(-7.0, 0.0, closeness)) * _warden_ladder(enemy))
 
 
 func _on_core(_source: String, _at: Vector3, count: int) -> void:
