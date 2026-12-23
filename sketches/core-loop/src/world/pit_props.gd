@@ -167,6 +167,9 @@ func build(fall_rows: Array, ctx: Dictionary, broken: Dictionary) -> void:
 		_marks.setup(ctx.ground, SURFACE_WORLD)
 	for row: Dictionary in fall_rows:
 		_loads.append(_make(row))
+		if row.get("down", false):
+			for part_id in _loads[-1].parts:
+				_broken[part_id] = true
 	for l in _loads:
 		_restore(l)
 	# A load can land between the camera and the pilot: it opens a window there instead of hiding them.

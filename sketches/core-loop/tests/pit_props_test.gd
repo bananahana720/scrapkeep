@@ -8,7 +8,8 @@ extends SceneTree
 # 3. What broke stays broken over a retry and is whole again when the stage is entered afresh.
 # 4. Each load dropped on a resting ball, twelve places each: the ball is not inside it and can roll away.
 # 5. The same end at 60, 90 and 120 Hz.
-# 6. The rail cart leaves by itself or when its chocks go, and takes no speed from a ball it passes or lies in front of.
+# 6. A load whose row says it is down lies there from the start, and its row is the only one that does.
+# 7. The rail cart leaves by itself or when its chocks go, and takes no speed from a ball it passes or lies in front of.
 
 const Game := preload("res://src/game.gd")
 const Ground := preload("res://tests/support/pit_falls_map.gd")
@@ -71,6 +72,7 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	await _ticks(20)
 	await _check_cover()
+	_check_down()
 
 	for load_id in LOADS:
 		for speed: float in SPEEDS:
@@ -424,3 +426,26 @@ func _check_rates() -> void:
 		pieces.queue_free()
 	_t.eq("same end at 90 Hz as at 60", ends[90.0], ends[60.0])
 	_t.eq("same end at 120 Hz as at 60", ends[120.0], ends[60.0])
+
+
+# The module alone: one rick stands and one lies burst before anyone came, its logs at rest just in front of it.
+func _check_down() -> void:
+	var fallen: Dictionary = (_rows["rick"] as Dictionary).duplicate()
+	fallen.merge({"id": "burst", "roll_m": 2, "down": true}, true)
+	var pieces := Destructibles.new()
+	root.add_child(pieces)
+	pieces.build({"destructible_rows": []}, {"no_visuals": true})
+	var falls := PitProps.new()
+	root.add_child(falls)
+	falls.build([_rows["rick"], fallen], {"height": Callable(_game.ctx.terrain, "height"), "pieces": pieces,
+		"player": StubPlayer.new(), "gravity": _game.ctx.tuning.f("gravity"), "draw": false}, {})
+	_t.eq("a rick stands unless its row says otherwise", falls.state_of("rick"), "held")
+	_t.eq("a rick whose row says so is down from the start", falls.state_of("burst"), "down")
+	var logs: Array[Vector3] = falls.logs_of("burst")
+	var foot: Vector3 = falls.rest_of("burst")
+	var far := logs.map(func(at: Vector3) -> float: return Vector2(at.x - foot.x, at.z - foot.z).length())
+	_t.check("its five logs lie within 12 m of it", logs.size() == 5 and float(far.max()) < 12.0, str(far))
+	falls.step(1.0)
+	_t.eq("they lie still", falls.logs_of("burst"), logs)
+	falls.queue_free()
+	pieces.queue_free()
