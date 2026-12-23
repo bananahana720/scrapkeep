@@ -30,7 +30,7 @@ const HAUL := {
 	# A piece this near to it, and this far from the ball, it takes along before it comes in, if that takes no longer.
 	"handy": 14.0, "off_the_ball": 6.0, "handy_for": 1.5, "scoops": 5.0,
 	# So far back over the edge of its floor it goes for a ball that hardly rolls there.
-	"strays": 20.0,
+	"strays": 20.0, "edge_near": 2.5,
 	"lane_clear": 9.0, "hop_near": 1.9, "hop_apart": 0.5,
 	"leave_mps": 24.0, "leave_seconds": 5.0, "gone_metres": 120.0,
 }
@@ -256,13 +256,13 @@ func _kept(spot: Vector3) -> Vector3:
 
 
 # Drives that way, or as near to it as the ground lets a wheel go. It gathers speed and loses it, it never jumps.
-func _drive(delta: float, way: Vector3, speed: float) -> void:
+func _drive(delta: float, way: Vector3, speed: float, looks := float(HAUL.looks_m)) -> void:
 	_look_in -= delta
 	if way == Vector3.ZERO:
 		_way = Vector3.ZERO
 	elif _look_in <= 0.0:
 		_look_in = float(HAUL.looks_every)
-		_way = _open_way(way)
+		_way = _open_way(way, looks)
 	# It slides on the way it was going and comes round late. The sharper the bend, the more speed it costs.
 	if _heads == Vector3.ZERO:
 		_heads = -global_basis.z
@@ -289,10 +289,10 @@ func _way_round(way: Vector3) -> Vector3:
 	return _flat_to_ball().normalized()
 
 
-func _open_way(way: Vector3) -> Vector3:
+func _open_way(way: Vector3, looks: float) -> Vector3:
 	for degrees in HAUL.turns:
 		var turned := way.rotated(Vector3.UP, deg_to_rad(float(degrees)))
-		var spot := global_position + turned * float(HAUL.looks_m)
+		var spot := global_position + turned * looks
 		if _may_go(spot) and ball_can_come(spot, global_position):
 			# At the end of its floor it comes round for good, or it would only shake there.
 			_look_in = float(HAUL.back_for) if absf(float(degrees)) > 90.0 else _look_in
@@ -307,7 +307,7 @@ func _nearest_lying() -> Node3D:
 	var least := float(HAUL.wants_within)
 	for thing in _lying:
 		var gap := global_position.distance_to(thing.global_position)
-		if gap < least and thing.lies() and _may_fetch(thing):
+		if gap < least and thing.lies() and _on_floor(thing.global_position):
 			least = gap
 			best = thing
 	return best
@@ -325,7 +325,8 @@ func _commit_rush() -> void:
 	to.y = 0.0
 	var heading := to.normalized() if to.length() > 0.5 else -global_basis.z
 	AttackBudget.claim(self, float(HAUL.rush_beats) * beat() + float(HAUL.rush_longest))
-	_commit_lane(Threat.Type.LANE, global_position, heading, to.length() + 2.0, float(HAUL.rush_width), 5.0)
+	var end := global_position + heading * (to.length() + 2.0)
+	_commit_lane(Threat.Type.LANE, global_position, heading, global_position.distance_to(_kept(end)), float(HAUL.rush_width), 5.0)
 	_book()
 	_hits_this_strike = 0
 
@@ -433,14 +434,19 @@ func _lying_by_the_ball() -> Node3D:
 	var least := float(HAUL.by_the_ball)
 	for thing in _lying:
 		var gap := thing.global_position.distance_to(_ball())
-		if gap < least and thing.lies() and _may_fetch(thing):
+		if gap < least and thing.lies() and _on_floor(thing.global_position):
 			least = gap
 			best = thing
 	return best
 
 
-func _may_fetch(thing: Node3D) -> bool:
-	return _kept(thing.global_position).is_equal_approx(thing.global_position)
+# A ball off its floor has left it, however near it is.
+func _ball_is_with_it() -> bool:
+	return super._ball_is_with_it() and _on_floor(_ball())
+
+
+func _on_floor(spot: Vector3) -> bool:
+	return _kept(spot).is_equal_approx(spot)
 
 
 # While one still rolls or lies near, it lets go of no other.
@@ -460,13 +466,19 @@ func _circle(delta: float) -> void:
 
 
 func _step_show(delta: float) -> void:
+	var in_reach := _on_floor(_ball())
 	if _halts:
 		_skid(delta)
+	elif not in_reach:
+		_wait_at_the_edge(delta)
 	elif not _takes_along(delta):
 		_circle(delta)
 	# A ball that is only knocked about has not rolled off yet.
 	if target.planar_velocity().length() > float(HAUL.rolls_again):
 		_begin(Act.RUN)
+		return
+	if not in_reach:
+		_halts = false
 		return
 	if _halts:
 		if _speed <= float(HAUL.stood):
@@ -489,7 +501,7 @@ func _step_show(delta: float) -> void:
 # A piece it can have without coming near the ball.
 func _handy() -> Node3D:
 	for thing in _lying:
-		if thing.lies() and _flat_to(thing).length() <= float(HAUL.handy) and thing.global_position.distance_to(_ball()) >= float(HAUL.off_the_ball) and carries() < int(HAUL.holds) and _may_fetch(thing) and ball_can_come(thing.global_position, global_position):
+		if thing.lies() and _flat_to(thing).length() <= float(HAUL.handy) and thing.global_position.distance_to(_ball()) >= float(HAUL.off_the_ball) and carries() < int(HAUL.holds) and _on_floor(thing.global_position) and ball_can_come(thing.global_position, global_position):
 			return thing
 	return null
 
@@ -505,6 +517,17 @@ func _takes_along(delta: float) -> bool:
 	return true
 
 
+# A ball that stands off its floor: it comes as near as it may, stands there and looks at it.
+func _wait_at_the_edge(delta: float) -> void:
+	var to := _kept(_ball()) - global_position
+	to.y = 0.0
+	var far := to.length()
+	if far <= float(HAUL.edge_near):
+		_skid(delta)
+	else:
+		_drive(delta, to / far, minf(float(HAUL.show_mps), sqrt(2.0 * float(HAUL.gather_way) * far)), minf(far, float(HAUL.looks_m)))
+
+
 # It stands: from here its lane goes through the ball. If that is no way any more, it drives on and looks again.
 func _come_in() -> void:
 	_halts = false
@@ -518,7 +541,7 @@ func _come_in() -> void:
 
 # Through the ball and on to what lies behind it, or as far as the ground lets it. INF where it cannot get at the ball.
 func _way_through() -> Vector3:
-	if not ball_can_come(_ball(), global_position):
+	if not _on_floor(_ball()) or not ball_can_come(_ball(), global_position):
 		return Vector3.INF
 	var way := -_bearing()
 	var past := float(HAUL.goes_past)
@@ -527,7 +550,7 @@ func _way_through() -> Vector3:
 		past = maxf(past, (thing.global_position - _ball()).dot(way))
 	for share in [1.0, 0.6, 0.3, 0.0]:
 		var spot := _ball() + way * past * float(share)
-		if _may_go(spot) and ball_can_come(spot, _ball()):
+		if _on_floor(spot) and ball_can_come(spot, _ball()):
 			return spot
 	return Vector3.INF
 
@@ -551,9 +574,12 @@ func _warns_for_a_tip() -> float:
 	return (float(HAUL.tip_beats) + float(HAUL.fall_beats)) * beat()
 
 
-# As for every rogue: its mark lies where the ball sees it, or it does not tip.
+# As for every rogue: its mark lies where the ball sees it, or it does not tip. And only on its own floor:
+# what lies elsewhere it could not have back.
 func _finds_a_spot() -> bool:
 	_aimed = Aim.find(get_viewport().get_camera_3d(), get_world_3d().direct_space_state, terrain, target, _warns_for_a_tip(), float(HAUL.tip_radius))
+	if not _aimed.is_empty() and not _on_floor(_aimed.at):
+		_aimed = {}
 	return not _aimed.is_empty()
 
 

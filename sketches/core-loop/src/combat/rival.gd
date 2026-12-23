@@ -96,6 +96,8 @@ func take_place(row_of_place: Dictionary) -> void:
 func _may_start() -> bool:
 	if gives_way or (_waits_for_warden() and place.has("ends_past_z") and _ball().z > float(place.ends_past_z)):
 		return false
+	if place.has("starts_within_x") and (_ball().x < float(place.starts_within_x[0]) or _ball().x > float(place.starts_within_x[1])):
+		return false
 	return (not place.has("starts_past_z") or _ball().z > float(place.starts_past_z)) \
 		and _on_ground_for >= float(place.get("starts_after_ground_s", 0.0)) \
 		and _rolled_for >= float(place.get("starts_after_rolling_s", 0.0))
@@ -125,8 +127,13 @@ func holds_warden() -> bool:
 	return true
 
 
+# Whether the ball is where the two can fight.
+func _ball_is_with_it() -> bool:
+	return ball_in_reach()
+
+
 func _watch_its_time(delta: float) -> void:
-	_apart_for = 0.0 if ball_in_reach() else _apart_for + delta
+	_apart_for = 0.0 if _ball_is_with_it() else _apart_for + delta
 	held_s += delta if _holds else 0.0
 	if held_s >= HOLDS_WARDEN_S:
 		_time_up = true
