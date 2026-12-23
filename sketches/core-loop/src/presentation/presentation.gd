@@ -55,7 +55,11 @@ const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 
+# Higher than any ground: no bank stands before this lens.
+const NO_GROUND_M := 1.0e5
+
 var _cliff_cut := Vector4.ZERO
+var _cliff_ground: Texture2D
 var _ground_pass := 0.0
 var _rib_pass := 0.0
 var _indoors := LensIndoors.new()
@@ -334,6 +338,12 @@ func _cut_rock(eye: Vector3, ball: Vector3, depth: float) -> void:
 	# is still clear. Fade in across the probe radius on blocked arcs.
 	if depth > -0.3:
 		_cliff_cut = Vector4(eye.x, maxf(eye.y - ball.y + Tuning.RADIUS, 0.5), eye.z, smoothstep(-0.3, -0.05, depth))
+		var park = ctx.terrain.park_ground(ctx.terrain.stage)
+		var ground: Texture2D = park.heights_picture if park != null else null
+		if ground != _cliff_ground:
+			_cliff_ground = ground
+			RenderingServer.global_shader_parameter_set(&"cliff_heights", ground)
+		RenderingServer.global_shader_parameter_set(&"cliff_lens_y", eye.y if ground != null else NO_GROUND_M)
 
 
 func _exit_tree() -> void:
@@ -344,6 +354,8 @@ func _exit_tree() -> void:
 		RenderingServer.global_shader_parameter_set(&"rib_pass", 0.0)
 	if _cliff_cut.w > 0.0:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", Vector4.ZERO)
+	if _cliff_ground != null:
+		RenderingServer.global_shader_parameter_set(&"cliff_heights", null)
 	if get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
 

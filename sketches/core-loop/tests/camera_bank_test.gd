@@ -10,6 +10,8 @@ extends SceneTree
 # PLANT --plant-drawn-within -> [a 45 degree bank: a machine beside the ball is in sight from within]
 # PLANT --plant-open-sky -> [a sheer wall: no sky under the horizon]
 # PLANT --plant-bare -> [a 45 degree bank: what shows through open ground is painted as stone]
+# PLANT --plant-seen-through -> [the foot of the Dam's north bank: the land outside the park is never seen through the ground for longer than 0.2 s]
+# PLANT --plant-open-country -> [all that lies outside the park is stone behind a bank]
 # PLANT --plant-told-higher -> [a rise lower than the lens stays whole under a level view]
 # PLANT --plant-built-floor -> [off a kicker with the view 45 degrees up the ball is not lost]
 # PLANT --plant-all-fade -> [only ground and rock go for a lens on its way through]
@@ -28,6 +30,8 @@ const HALF_BALL := 0.5
 const RETURN_S := 0.5
 # Less than half of the ball in sight, in one piece.
 const LOST_S := 0.2
+# So little of the picture nobody sees.
+const ABROAD := 0.005
 const GRAVITY := 26.0
 # Rays far longer than any park is wide.
 const REACH := 900.0
@@ -36,6 +40,9 @@ const OPEN := 3.0
 # From here on down, as the ray's y, the sky is painted as stone while the lens is in the rock: time_sky.gdshader.
 const PAINTED := 0.03
 const FADES := ["res://assets/park/cliff_lens.gdshaderinc", "res://src/world/park/park_terrain.gd"]
+# What stands outside the park, and the sky. Behind a bank all of it is stone.
+const WITHIN := "res://assets/shaders/bank_within.gdshaderinc"
+const COUNTRY := {"res://assets/shaders": "far_", "res://src/presentation": "time_sky"}
 # The parks change, so a bank is looked for: degrees steep, from 3 m before the ball to 12 behind it.
 const BANKS := {"park_dam": {"the Dam's 30 degree bank": 30.0}}
 # On the foot of a bank the lens is wanted in the ground and out of it by turns.
@@ -53,7 +60,12 @@ class Look extends "res://tools/support/camera_walk.gd":
 	var blind := false
 	# A planted fault: nobody hears of the cut.
 	var deaf := false
+	# How often a second it is counted what lies outside the park and shows through the ground. 0 is never.
+	var looks_out := 0
+	# How far a line runs in the ground before what is behind it is stone.
+	var within_m := INF
 	var _painted := false
+	var _cut := 0.0
 	var _look := PhysicsRayQueryParameters3D.new()
 
 	func _over(eye: Vector3) -> float:
@@ -75,6 +87,41 @@ class Look extends "res://tools/support/camera_walk.gd":
 		rows.append([rad_to_deg(rig.pitch), near / 240.0 * (1.0 - gone), 0.0 if blind and gone > 0.0 else lerpf(_share(eye, half), _framed(eye, half), gone)])
 		return super(eye)
 
+	# The share of the picture where a lens on top of the ground would see ground, and this one sees out of the park.
+	func _abroad(eye: Vector3) -> float:
+		var lies := float(floor_at.call(eye.x, eye.z))
+		if eye.y >= lies + rig.CAM_FLOOR_CLEARANCE:
+			return 0.0
+		var top := Vector3(eye.x, lies + rig.CAM_FLOOR_CLEARANCE, eye.z)
+		var half := tan(deg_to_rad(rig.cam.fov) * 0.5)
+		var open := 0.0
+		_look.hit_back_faces = false
+		for j in 12:
+			for i in 20:
+				var way := (rig.cam.global_basis * Vector3(((i + 0.5) / 10.0 - 1.0) * half * ASPECT, (1.0 - (j + 0.5) / 6.0) * half, -1.0)).normalized()
+				_look.from = eye
+				_look.to = eye + way * REACH
+				if not space.intersect_ray(_look).is_empty():
+					continue
+				_look.from = top
+				_look.to = top + way * REACH
+				if space.intersect_ray(_look).is_empty():
+					continue
+				var stone := _cut * smoothstep(0.0, PAINTED, -way.y)
+				if stone < 1.0 and _stays_in(eye, way):
+					stone = _cut
+				open += 1.0 - stone
+		return open / 240.0
+
+	func _stays_in(eye: Vector3, way: Vector3) -> bool:
+		if within_m == INF:
+			return false
+		for k in range(1, 7):
+			var on := eye + way * within_m * k / 6.0
+			if float(floor_at.call(on.x, on.z)) <= on.y:
+				return false
+		return true
+
 	# As _share, where nothing stands before the ball.
 	func _framed(eye: Vector3, half: float) -> float:
 		var axes := rig.cam.global_basis
@@ -89,7 +136,8 @@ class Look extends "res://tools/support/camera_walk.gd":
 	# The ball rests or rolls while `turn` turns the view. Answers how often the lens goes through the ground, how often it
 	# is back within RETURN_S, and how high it stands at the end.
 	func hold(at: Vector3, way: Vector3, speed: float, lasts: float, look: Vector3, degrees: float, hz: int, turn := Callable()) -> Dictionary:
-		var out := {"through": 0, "back": 0, "bare": 0, "fickle": 0}
+		var out := {"through": 0, "back": 0, "bare": 0, "fickle": 0, "abroad": 0.0}
+		var abroad := 0.0
 		var step := 1.0 / hz
 		_ball.at = rest_on(at)
 		_ball.state.velocity = way * speed
@@ -115,6 +163,7 @@ class Look extends "res://tools/support/camera_walk.gd":
 				rig.forget_lens()
 			rig._process(step)
 			_painted = false
+			_cut = 0.0
 			rig.frame_pod(_told, _on_cut, shown)
 			out.bare += int(rig.passes_ground() > 0.0 and not _painted)
 			var eye := rig.cam.global_position
@@ -133,6 +182,9 @@ class Look extends "res://tools/support/camera_walk.gd":
 				out.back += int(since < RETURN_S)
 				since = 0.0
 			within = now_in
+			if looks_out > 0 and now > 0.0 and tick % (hz / looks_out) == 0:
+				abroad = abroad + 1.0 / looks_out if _abroad(eye) > ABROAD else 0.0
+				out.abroad = maxf(out.abroad, abroad)
 		return out
 
 	# The ball rolls from x -6 over the edge at 0 and falls. Answers how long less than half of it is in sight.
@@ -171,6 +223,7 @@ class Look extends "res://tools/support/camera_walk.gd":
 	func _on_cut(eye: Vector3, at: Vector3, depth: float) -> void:
 		super(eye, at, depth)
 		_painted = depth > -0.05 and not deaf
+		_cut = smoothstep(-0.3, -0.05, depth)
 
 	func ball_share(half: float) -> float:
 		return _share(rig.cam.global_position, half)
@@ -191,6 +244,7 @@ func _initialize() -> void:
 func _run() -> void:
 	root.add_child(world)
 	_only_ground_goes()
+	_country_is_stone()
 	var rock := Walk.valley(world, 30.0, 45.0, 2.0)
 	await physics_frame
 	await physics_frame
@@ -230,6 +284,7 @@ func _run() -> void:
 		for label: String in FEET.get(row.map, {}):
 			var at: Vector2 = FEET[row.map][label]
 			_holds(label, Vector3(at.x, float(height.call(at.x, at.y)) + 1.0, at.y), height)
+			_looks_home(label, Vector3(at.x, float(height.call(at.x, at.y)) + 1.0, at.y), height)
 		for label: String in DROPS.get(row.map, {}):
 			var at: Vector2 = DROPS[row.map][label]
 			var ball := Vector3(at.x, float(height.call(at.x, at.y)) + 1.0, at.y)
@@ -370,6 +425,48 @@ func _holds(label: String, ball: Vector3, height: Callable) -> void:
 					note = "%s, %d up, %d Hz" % ["down" if way == -up else "across", degrees, hz]
 				walk.rig.free()
 	t.check("%s: the lens keeps its side for half a second" % label, fickle == 0, "%d changes too soon, %s" % [fickle, note])
+
+
+# Ground is not drawn from below. Looking along its bank the lens would see the land outside the park through it.
+func _looks_home(label: String, ball: Vector3, height: Callable) -> void:
+	var up := _uphill(ball, height)
+	var within_m := INF if T.plant_active("--plant-seen-through") else _number(WITHIN, "WITHIN_M")
+	var longest := 0.0
+	var note := ""
+	for case: Array in [[60, 8.0], [60, 14.0], [90, 14.0], [120, 14.0], [60, 22.0]]:
+		for turn: float in [-45.0, 45.0]:
+			for k in 8:
+				var walk := _look(height)
+				walk.looks_out = 30
+				walk.within_m = within_m
+				var got := walk.hold(ball, Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 8), case[1], 1.5, (-up).rotated(Vector3.UP, deg_to_rad(turn)), 30.0, case[0])
+				if got.abroad > longest:
+					longest = got.abroad
+					note = "%d m/s at %d degrees, view %d, %d Hz" % [case[1], k * 45, turn, case[0]]
+				walk.rig.free()
+	t.check("%s: the land outside the park is never seen through the ground for longer than 0.2 s" % label, longest <= LOST_S + 0.01, "%.2f s, %s" % [longest, note])
+
+
+# A number the shader has too.
+func _number(path: String, called: String) -> float:
+	var code := FileAccess.get_file_as_string(path)
+	var at := code.find(called + " = ")
+	return code.substr(at + called.length() + 3).to_float() if at >= 0 else INF
+
+
+# Whatever stands outside the park must know the bank, or it shows through.
+func _country_is_stone() -> void:
+	var bare := PackedStringArray()
+	var knows := "bank_within(" if not T.plant_active("--plant-open-country") else "nobody_within("
+	for folder: String in COUNTRY:
+		for file: String in DirAccess.get_files_at(folder):
+			# far_inside is the mist on a lens that is itself in the sea of cloud.
+			if not file.begins_with(COUNTRY[folder]) or file.get_extension() != "gdshader" or file == "far_inside.gdshader":
+				continue
+			var code := FileAccess.get_file_as_string(folder.path_join(file))
+			if not code.contains(WITHIN) or not (code.contains(knows) or code.contains(knows.replace("bank_within", "behind_bank"))):
+				bare.append(file)
+	t.check("all that lies outside the park is stone behind a bank", bare.is_empty(), ", ".join(bare))
 
 
 func _still(label: String, ball: Vector3, up: Vector3, height: Callable) -> void:

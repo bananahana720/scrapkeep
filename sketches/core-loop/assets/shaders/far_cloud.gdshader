@@ -10,6 +10,7 @@ uniform vec3 sun_colour : source_color = vec3(1.0);
 uniform float sun_energy = 1.5;
 uniform vec3 sky_colour : source_color = vec3(0.6, 0.7, 0.85);
 uniform float sky_energy = 0.4;
+#include "res://assets/shaders/bank_within.gdshaderinc"
 #include "res://assets/shaders/far_air.gdshaderinc"
 #include "res://assets/shaders/far_depth.gdshaderinc"
 #include "res://assets/shaders/far_cloud.gdshaderinc"
@@ -46,4 +47,5 @@ void fragment() {
 	ALBEDO = under_park_fog(c * through + air_light(toward) * (1.0 - through), toward, distance(CAMERA_POSITION_WORLD, place));
 	float through_m = far_behind(textureLod(scene_depth, SCREEN_UV, 0.0).r, SCREEN_UV, (VIEW_MATRIX * vec4(place, 1.0)).xyz, PROJECTION_MATRIX, INV_PROJECTION_MATRIX) - distance(CAMERA_POSITION_WORLD, place);
 	ALPHA = 1.0 - exp(-max(through_m, 0.0) / CLOUD_THICK_M);
+	ALBEDO = behind_bank(ALBEDO, VERTEX, INV_VIEW_MATRIX);
 }

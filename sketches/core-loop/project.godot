@@ -60,6 +60,14 @@ cliff_cut={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+cliff_heights={
+"type": "sampler2D",
+"value": ""
+}
+cliff_lens_y={
+"type": "float",
+"value": 0.0
+}
 
 horde_clear_effects={
 "type": "bool",

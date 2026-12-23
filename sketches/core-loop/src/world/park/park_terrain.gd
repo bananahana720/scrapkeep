@@ -81,6 +81,8 @@ enum Phase { IDLE, LOADING, BUILDING, ATTACHING, READY }
 
 var map_id := ""
 var baked := false
+# The heights for the shaders.
+var heights_picture: Texture2D
 var heights := PackedFloat32Array()
 var berm_rows: Dictionary = PylonBite.BERM_ROWS
 var bite_masked := 0
@@ -617,8 +619,9 @@ func _adopt_load(state: BuildState) -> void:
 		terrain3d.visibility_changed.connect(_show_surface)
 		_show_surface()
 	heights = state.heights
+	heights_picture = ImageTexture.create_from_image(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, heights.to_byte_array()))
 	if _skin != null:
-		_skin.set_solid(heights)
+		_skin.set_solid(heights_picture)
 	holes = state.holes
 	under = state.under
 	bite_masked = state.bite_masked
