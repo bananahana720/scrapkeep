@@ -24,6 +24,13 @@ const WINDOW := 4.5
 const STEP_SPEED := 28.0
 # How long before the way out the Warden is asked for: the first moment it can be in the picture.
 const EXIT_CUE := 0.3
+# How level the bore must run again before the held keys turn with it, so they do not swing about
+# on the upright leg.
+const KEYS_TURN_LEVEL := 0.35
+# Turned keys go back to the camera's over this long, never in one step.
+const KEYS_BLEND_S := 0.3
+# A view the player turns further than this after the throw is aiming, and the keys follow it.
+const KEYS_AIM := PI / 4.0
 
 var ways := []
 var bowl := Vector2.ZERO
@@ -48,6 +55,12 @@ var _called := false
 var _inside := false
 var _meet := Vector3.ZERO
 var _last := Vector3.INF
+# False is the keys as they were before the tubes turned them: the ride proof's planted fault.
+var turns_keys := true
+var _keys_way := -1
+var _keys_turn := 0.0
+var _keys_thrown := Vector3.ZERO
+var _keys_back := -1.0
 
 
 static func rows(warden) -> Array:
@@ -93,6 +106,42 @@ func open(warden, base: Node3D, floor_at: Vector3, tubes: Array) -> void:
 
 func warning() -> bool:
 	return not rig.falls.is_empty()
+
+
+# The held keys keep their meaning round a bore. From the mouth on they turn with the way of
+# travel: onwards stays onwards, a brake a brake, left and right across. They stay turned in the
+# air after the way out. Letting go gives the camera's frame back at once; landing with a key
+# still held, or turning the view to aim, gives it back over a moment. `view` is the camera's
+# frame, which is not turned, and the ball is not steered.
+func keys_basis(view: Basis, ball: Vector3, held: bool, grounded: bool, delta: float) -> Basis:
+	if _keys_way >= 0 and not ways[_keys_way].contains(ball, 2.0):
+		_keys_way = -1
+	if _keys_way < 0:
+		for i in ways.size():
+			# Only a ball that came in by the mouth: one that drops in further on is not turned.
+			if ways[i].contains(ball) and ways[i].locate(ball).x < 1.0:
+				_keys_way = i
+				break
+	if _keys_way >= 0:
+		var way = ways[_keys_way]
+		var along: Vector3 = way.frame(way.locate(ball).x).basis.z * Vector3(1, 0, 1)
+		if along.length() >= KEYS_TURN_LEVEL:
+			_keys_turn = (way.first.z * Vector3(1, 0, 1)).signed_angle_to(along, Vector3.UP)
+		_keys_thrown = Vector3.ZERO
+		_keys_back = -1.0
+	elif _keys_turn != 0.0:
+		if _keys_thrown == Vector3.ZERO:
+			_keys_thrown = view.z
+		if _keys_back < 0.0 and (grounded or _keys_thrown.angle_to(view.z) > KEYS_AIM):
+			_keys_back = 0.0
+		if _keys_back >= 0.0:
+			_keys_back += delta
+		if not held or _keys_back >= KEYS_BLEND_S:
+			_keys_turn = 0.0
+	if _keys_turn == 0.0 or not turns_keys:
+		return view
+	var share := 1.0 if _keys_back < 0.0 else 1.0 - _keys_back / KEYS_BLEND_S
+	return Basis(Vector3.UP, _keys_turn * share) * view
 
 
 func job() -> String:

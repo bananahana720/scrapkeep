@@ -1087,6 +1087,13 @@ func chunks_left() -> int:
 	return _posture.chunks
 
 
+# The frame the held keys are read in. A Warden whose fight takes the ball round a bend turns it.
+func keys_basis(view: Basis, ball: Vector3, held: bool, grounded: bool, delta: float) -> Basis:
+	if mount_driver != null and mount_driver.has_method("keys_basis"):
+		return mount_driver.keys_basis(view, ball, held, grounded, delta)
+	return view
+
+
 func phase_chunks_left() -> int:
 	if mount_driver != null and mount_driver.has_method("phase_chunks_left"):
 		return mount_driver.phase_chunks_left(self)
