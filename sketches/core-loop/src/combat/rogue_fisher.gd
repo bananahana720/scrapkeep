@@ -10,7 +10,7 @@ const Rope := preload("res://src/combat/rival_rope.gd")
 const View := preload("res://src/combat/rival_view.gd")
 
 const FISH := {
-	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 78.0, "clears": 3.0, "leap_longest": 3.6,
+	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "tries": 8, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 78.0, "clears": 3.0, "leap_longest": 3.6,
 	"view_metres": [18.0, 26.0, 36.0], "view_degrees": [35.0, 48.0, 24.0], "stays_off": 32.0, "shortest": 8.0,
 	"cast_beats": 3.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "swerve": 8.0, "grab": 6.0, "rope_height": 5.0, "snag": 5.0, "low_half": 0.45,
 	"rope": 12.0, "tow_seconds": 3.5, "tow_longest": 7.0, "close": 4.0, "sling_beats": 3.0, "sling_ahead": 1.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
@@ -183,7 +183,7 @@ func _step_leap(delta: float) -> void:
 			_begin(Act.LEAP)
 	elif _goes_in_front():
 		return
-	elif _owed:
+	elif _owed and ball_can_come(global_position, _ball()):
 		_arrive()
 		_owed = false
 		_beats_open = FISH.off_balance_beats
@@ -239,20 +239,30 @@ func _watch_turns(delta: float) -> void:
 
 # Where it comes down: beside and ahead of where the ball will be, always in the front of what
 # the player sees and never between the camera and the ball. INF when no such place is near.
+# Places a ball can roll to come first. From any other it may throw, but it does not open there.
 func landing_spot() -> Vector3:
 	var cam := get_viewport().get_camera_3d()
 	var ball := PackPressure.predict(target, FISH.leap_beats * beat())
 	var from := View.eye(cam, _ball(), ball) if cam != null else ball
-	var second := Vector3.INF
+	var best := Vector3.INF
+	var least := INF
+	var tried := 0
 	for want in _places_around(ball, cam):
 		var spot := _within(want)
 		if not View.shows(cam, from, ball, spot) or not View.unhidden(cam, from, spot + Vector3.UP * half_height):
 			continue
-		if absf(spot.y - half_height - ball.y) <= float(FISH.level):
-			return spot
-		if not second.is_finite():
-			second = spot
-	return second
+		var faults := 0.0
+		if tried >= int(FISH.tries) or not ball_can_come(spot, ball):
+			faults += 4.0
+		tried += 1
+		if absf(spot.y - half_height - ball.y) > float(FISH.level):
+			faults += 2.0
+		if faults < least:
+			least = faults
+			best = spot
+		if faults == 0.0:
+			break
+	return best
 
 
 # The places it would like, best first.
@@ -490,7 +500,7 @@ func _sling() -> void:
 	var to := _within(PackPressure.predict(target, seconds + float(FISH.sling_ahead)))
 	var cam := get_viewport().get_camera_3d()
 	# Straight ahead of a rolling ball is no place that hides the way it came. For a slow one it is.
-	if cam != null and (to - ball).dot(View.ahead(cam)) < View.OFF_LINE:
+	if cam != null and (to - ball).dot(View.ahead(cam)) < View.OFF_LINE or not ball_can_come(to, ball):
 		to = landing_spot()
 	if not to.is_finite():
 		_let_go(FISH.off_balance_beats)
@@ -564,9 +574,9 @@ func _step_open(delta: float, beats: float) -> void:
 		_begin(Act.LEAP)
 
 
-# It never opens behind the ball's back: out of reach, it catches up first.
+# It never opens behind the ball's back or where no ball gets to: it leaps to a better place first.
 func open_or_follow(next: int) -> void:
-	if ball_in_reach():
+	if ball_in_reach() and ball_can_come(global_position, _ball()):
 		weak_windows += 1
 		_begin(next)
 		return

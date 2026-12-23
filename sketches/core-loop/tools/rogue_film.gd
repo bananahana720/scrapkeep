@@ -234,6 +234,9 @@ func _ride(way: Vector2, seconds: float) -> void:
 			casting = roped
 		if now != was:
 			was = now
+			if rogue.get("act") != null and rogue.act == rogue.Act.OPEN:
+				_note("opens %.1f m above the ball, %s" % [rogue.global_position.y - rogue.half_height - ball.y + 1.0,
+					"a ball gets there" if rogue.ball_can_come(rogue.global_position, ball) else "NO BALL GETS THERE"])
 			_note("%-14s hp %4.0f  gap %3.0f m  ball %2.0f m/s" % [now, rogue.hp, gap, _speed()])
 	_note("throws %d, hits %d" % [throws, hits])
 	if ended < 0.0:

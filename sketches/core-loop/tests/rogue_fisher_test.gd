@@ -63,6 +63,7 @@ func _run() -> void:
 		_waits(hz)
 		_warns(hz)
 		_opens_in_reach(hz)
+		_opens_where_a_ball_gets_to(hz)
 		_rams(hz)
 		_drags(hz)
 		_drags_from_afar(hz)
@@ -148,6 +149,36 @@ func _opens_in_reach(hz: int) -> void:
 		alone += 1.0 / hz
 	_check(absf(alone - Rival.LOST_S) < 0.1, "%d Hz: it shuts %.2f s after the ball has gone" % [hz, alone])
 	rogue.free()
+
+
+# A block 6 m high on level ground, with a ramp up to it on one side if there is one.
+class Block:
+	var top := 6.0
+	var ramp := false
+
+	func height(x: float, _z: float) -> float:
+		if absf(x) < 8.0:
+			return 2000.0 + top
+		return 2000.0 + (maxf(0.0, top - (x - 8.0) * 0.5) if ramp and x > 0.0 else 0.0)
+
+	func drop_point(x: float, z: float, clearance := 1.8) -> Vector3:
+		return Vector3(x, height(x, z) + clearance, z)
+
+
+# On top of a block it throws, but it stands open only where a ball can roll to it.
+func _opens_where_a_ball_gets_to(hz: int) -> void:
+	for row in [[6.0, false, false], [0.0, false, true], [6.0, true, true]]:
+		var rogue := _crane()
+		var ground := Block.new()
+		ground.top = row[0]
+		ground.ramp = row[1]
+		rogue.terrain = ground
+		rogue.started = true
+		rogue.global_position = ground.drop_point(0.0, 0.0, rogue.half_height + 0.1)
+		game.player.reset_to(ground.drop_point(30.0, 0.0, 1.05), Vector3.ZERO)
+		rogue.open_or_follow(rogue.Act.OPEN)
+		_check(rogue.is_weak() == row[2], "%d Hz: %.0f m up%s it %s" % [hz, row[0], " a ramp" if row[1] else "", "opens" if row[2] else "does not open"])
+		rogue.free()
 
 
 # Hits as the ball deals them: at this speed, through the one door for damage.

@@ -6,6 +6,7 @@ extends "res://src/combat/rogue.gd"
 # What all of them share: it opens only for a ball in reach and stays open for one run-up,
 # every good ram staggers it and tears a piece off, and while it fights the rest look on.
 
+const Ground := preload("res://src/combat/rival_ground.gd")
 const Scrap := preload("res://src/combat/rival_scrap.gd")
 
 const LEAVE_AT := 0.5
@@ -134,6 +135,11 @@ func _pose(delta: float) -> void:
 
 func ball_in_reach() -> bool:
 	return _flat_to_ball().length() <= REACH
+
+
+# A place the ball can roll to from where it is, or will be. It opens nowhere else.
+func ball_can_come(spot: Vector3, ball: Vector3) -> bool:
+	return Ground.can_roll(terrain, get_world_3d().direct_space_state, ball, spot)
 
 
 func _open_up() -> void:
