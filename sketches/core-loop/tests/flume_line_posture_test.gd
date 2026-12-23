@@ -1,14 +1,17 @@
 # smoke: solo timeout=300s
 # PLANT --plant-stiff-flap -> [the flap at -30 lies down under a ball at 30 m/s]
+# PLANT --plant-hiding-stays -> [straight after the pump, a park whose Warden hides nothing shows its beacon]
 extends SceneTree
 
 # The pump's line, horns and outlet, played by every pilot. The outlet turns a slow ball back, and a fast one knocks the
 # flap flat and rolls on over it with nearly all its speed. `--plant-stiff-flap` puts in leaves that stay up.
+# `--plant-hiding-stays` leaves the pump's hiding of the beacon on for the Warden of a later park.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Pump := preload("res://src/combat/warden_flume.gd")
+const Warden := preload("res://src/combat/warden.gd")
 const LOD_DISTANCE_M := 60.0
 const View := preload("res://src/presentation/flume_pump.gd")
 const T := preload("res://tests/support/t.gd")
@@ -79,11 +82,19 @@ func _run() -> void:
 	t.check("death opens the outlet", not is_instance_valid(prior.gate))
 	t.check("death resets the line", w.mount_driver != prior and w.mount_driver.swing.lift == 0.0 and not w.mount_driver.swing.hooked)
 	w.mount_driver.swing.lift = 0.6
-	# The Dam's Warden hides the beacon too.
 	game.flow.enter_stage(3, Vector3.ZERO, false)
 	await _frames(3)
-	t.check("the next park has its beacon and readiness ring", readiness.visible and game.flow.beacon.visible)
+	t.check("the next park has its readiness ring", readiness.visible)
+	t.eq("its beacon shows exactly when its own Warden does not hide it", game.flow.beacon.visible, not game.flow.warden.has_meta("hides_beacon"))
 	t.check("no pump on the Dam", not game.flow.warden.mount_driver is Pump)
+	await _enter()
+	t.check("back at the pump the beacon is hidden again", not game.flow.beacon.visible)
+	if T.plant_active("--plant-hiding-stays"):
+		node_added.connect(_keep_hiding)
+	game.flow.enter_stage(6, Vector3.ZERO, false)
+	await _frames(3)
+	t.check("straight after the pump, a park whose Warden hides nothing shows its beacon", is_instance_valid(game.flow.warden) and game.flow.beacon.visible)
+	t.check("and its readiness ring", readiness.visible)
 	var all := ClassDef.all()
 	t.eq("pilot roster", all.size(), 7)
 	for i in all.size():
@@ -100,6 +111,12 @@ func _run() -> void:
 	game.free()
 	await _frames(4)
 	quit(t.verdict())
+
+
+func _keep_hiding(node: Node) -> void:
+	if node is Warden:
+		node.set_meta("hides_beacon", true)
+		node_added.disconnect(_keep_hiding)
 
 
 func _framing(w) -> void:
