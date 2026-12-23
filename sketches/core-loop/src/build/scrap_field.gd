@@ -440,11 +440,11 @@ func lay_out(terrain, lines: Array, density: float, rng: RandomNumberGenerator) 
 			var t := (i + 0.5) / float(n)
 			var spot := from.lerp(to, t)
 			spot += Vector2(rng.randf_range(-3.0, 3.0), rng.randf_range(-3.0, 3.0))
-			_add(terrain.drop_point(spot.x, spot.y, 1.4))
+			_add(terrain.drop_point(spot.x, spot.y, 1.4)).born = PULLED
 			if i % COG_LINE_EVERY == COG_LINE_EVERY - 1:
 				var across := (to - from).orthogonal().normalized() * COG_LINE_SIDE
 				var gear := spot + across
-				_add_cog(terrain.drop_point(gear.x, gear.y, 1.4), COG_LINE_VALUE)
+				_add_cog(terrain.drop_point(gear.x, gear.y, 1.4), COG_LINE_VALUE).born = PULLED
 	_batch_depth -= 1
 	_sync_multimeshes()
 
@@ -457,7 +457,9 @@ func lay_out(terrain, lines: Array, density: float, rng: RandomNumberGenerator) 
 func lay_trail(terrain, trail: Dictionary) -> void:
 	_batch_depth += 1
 	for spot in trail_spots(trail, func(x: float, z: float) -> float: return terrain.height(x, z)):
-		_trail[_add(spot + Vector3.UP * TRAIL_OVER_GROUND)] = true
+		var piece := _add(spot + Vector3.UP * TRAIL_OVER_GROUND)
+		piece.born = PULLED
+		_trail[piece] = true
 	_batch_depth -= 1
 	_sync_multimeshes()
 
@@ -492,6 +494,11 @@ func laid_gone() -> Array:
 # What fell and was not picked up: scrap and cogs with their amount, plates with their name. A spill that fades by itself
 # is not among it, nor what the stage lays out again.
 func lying() -> Array:
+	# A piece saved before its ground is looked up would come back in the air.
+	var budget := ground_looks_per_step
+	ground_looks_per_step = _looks.size()
+	_look_down()
+	ground_looks_per_step = budget
 	var out := []
 	for item in _items:
 		if not is_instance_valid(item) or _value.has(item) or _caches.has(item):
@@ -517,9 +524,10 @@ func lay_again(left: Array) -> void:
 				if Panels.ROWS.has(row[4]):
 					drop_panel(at + Vector3.DOWN * 1.2, row[4], bool(row[5]))
 			"cogs":
-				_add_cog(at, int(row[4]))
+				_add_cog(at, int(row[4])).lies = true
 			"scrap":
 				var piece := _add(at)
+				piece.lies = true
 				if int(row[4]) > 1:
 					_units[piece] = int(row[4]) - 1
 	_finish_drop()

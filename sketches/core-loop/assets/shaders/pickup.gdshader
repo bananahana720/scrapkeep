@@ -16,6 +16,11 @@ uniform float flash_scale = 1.0;
 uniform float fall_clock = 0.0;
 // Bare metal while a piece lies about, the glow only on its way to the ball. No alpha, no change.
 uniform vec4 worn_color : source_color = vec4(0.0);
+// The metal on the darkest and the palest paint, and how much of the dark outline stays on it: a
+// piece lying flat is seen nearly edge on, and without the glow the outline turns it black.
+uniform float worn_dark = 0.6;
+uniform float worn_pale = 1.7;
+uniform float worn_ink = 0.2;
 varying float worn;
 
 void vertex() {
@@ -37,7 +42,7 @@ void vertex() {
 void fragment() {
 	ALBEDO = COLOR.rgb;
 	// The pale paint takes the metal; the dark joints stay dark.
-	ALBEDO = mix(ALBEDO, worn_color.rgb * min(dot(COLOR.rgb, vec3(0.3, 0.6, 0.1)) * 1.5, 1.0), worn);
+	ALBEDO = mix(ALBEDO, worn_color.rgb * mix(worn_dark, worn_pale, min(dot(COLOR.rgb, vec3(0.3, 0.6, 0.1)) * 1.5, 1.0)), worn);
 	vec3 n = normalize(NORMAL);
 	vec3 v = normalize(VIEW);
 	float facing = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
@@ -46,17 +51,18 @@ void fragment() {
 	// Bold charcoal silhouette ink, cool machined-steel body depth, and underside grounding
 	// separate steel cogs and mint scrap decisively against sunlit sandstone.
 	float edge_ink = 1.0 - smoothstep(0.24, 0.56, facing);
-	float direct_ink = clamp(edge_ink * ink_strength * 0.94, 0.0, 0.94);
+	float inked = mix(1.0, worn_ink, worn);
+	float direct_ink = clamp(edge_ink * ink_strength * 0.94, 0.0, 0.94) * inked;
 	vec3 cool_tint = mix(vec3(1.0), vec3(0.84, 0.90, 0.96), clamp(metal_boost, 0.0, 1.0));
 	vec3 base_col = ALBEDO * body_tone * cool_tint * mix(0.40, 1.04, hemi);
 	ALBEDO = mix(base_col, vec3(0.045, 0.055, 0.052), direct_ink);
-	AO = mix(0.10, 1.0, hemi) * (1.0 - edge_ink * ink_strength);
+	AO = mix(mix(0.10, 0.6, worn), 1.0, hemi) * (1.0 - edge_ink * ink_strength * inked);
 	AO_LIGHT_AFFECT = 0.96;
 	vec3 glint_dir = normalize(vec3(0.36, 0.82, 0.44));
 	vec3 half_vec = normalize(v + glint_dir);
 	float spec_glint = pow(max(0.0, dot(n, half_vec)), 12.0) * glint_strength;
 	ROUGHNESS = mix(0.36, 0.14, clamp(spec_glint * 3.0, 0.0, 1.0));
-	METALLIC = clamp(0.32 + metal_boost * (1.0 - facing * 0.30), 0.0, 0.86);
+	METALLIC = mix(clamp(0.32 + metal_boost * (1.0 - facing * 0.30), 0.0, 0.86), 0.3, worn);
 	SPECULAR = 0.82;
 	float rim = pow(1.0 - facing, 1.55) + smoothstep(0.36, 0.84, 1.0 - facing) * 0.72;
 	float pulse = 0.9 + 0.1 * sin(TIME * 2.0);

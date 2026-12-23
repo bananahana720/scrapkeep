@@ -11,6 +11,20 @@ const COGS := 4
 const SLOPE := 0.3
 const SLOPE_X := 60.0
 const PIT := Vector3(200.0, 1.0, 0.0)
+const FULL_SPEED := 40.0
+const MACHINES := 20
+const APART := 8.0
+const RIDE_Z := 80.0
+# Scrap and gears the field on the trunk gets from the same ride.
+const TRUNK_PICKED := 240
+
+
+class LevelGround:
+	func height(_x: float, _z: float) -> float:
+		return 0.0
+
+	func drop_point(x: float, z: float, clearance := 1.8) -> Vector3:
+		return Vector3(x, clearance, z)
 
 var t := T.new("scrap_fall_test")
 
@@ -101,6 +115,7 @@ func _lands(name: String, at: Vector3, ball: Vector3, hz: int) -> Array:
 func _run() -> void:
 	_slab(Vector3.ZERO, Vector3(90.0, 2.0, 90.0))
 	_slab(Vector3(SLOPE_X, 0.0, 0.0), Vector3(28.0, 2.0, 40.0), SLOPE)
+	_slab(Vector3(110.0, 0.0, RIDE_Z), Vector3(280.0, 2.0, 12.0))
 	for i in 3:
 		await physics_frame
 	var flat := {}
@@ -116,7 +131,75 @@ func _run() -> void:
 		for speed in [15.0, 40.0]:
 			_rammed(speed, hz)
 		_round_ends(hz)
+	_laid_shine()
+	_continued()
+	_ride()
 	quit(t.verdict())
+
+
+# Lines and trails are laid for the player to follow, so they keep the shine.
+func _laid_shine() -> void:
+	var field := _field()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	field.lay_out(LevelGround.new(), [[Vector2(-20.0, 40.0), Vector2(20.0, 40.0)]], 1.0, rng)
+	var lines := field.loose().size()
+	field.lay_trail(LevelGround.new(), {"points": PackedVector2Array([Vector2(-20.0, -40.0), Vector2(20.0, -40.0)]),
+		"spacing_m": 3.0, "phrase": 4, "rest": 1})
+	var all := field.loose()
+	t.check("laid lines and trails shine", lines > 0 and all.size() > lines and all.all(func(piece): return piece.shines),
+		"%d of %d shine" % [all.filter(func(piece): return piece.shines).size(), all.size()])
+	field.free()
+
+
+# What was not picked up when the game was closed lies there after Continue, and does not burst again.
+func _continued() -> void:
+	var before := _field()
+	var ball := Vector3(-20.0, 1.0, 0.0)
+	_smash(before, Vector3(0.0, 1.0, 0.0), ball)
+	var left: Array = before.lying()
+	t.check("a game closed at once saves no piece in the air", left.all(func(row): return row[2] < 0.5),
+		"highest %.2f m" % left.map(func(row): return row[2]).max())
+	_run_for(before, ball, 0.6, 90)
+	left = before.lying()
+	var spots := _spots(before)
+	spots.sort()
+	before.free()
+	var field := _field()
+	field.lay_again(left)
+	t.eq("after Continue nothing is in the air", field.airborne(), 0)
+	var again := _spots(field)
+	again.sort()
+	t.check("every piece lies where it lay", again == spots)
+	var near := Vector3(-12.0, 1.0, 0.0)
+	_run_for(field, near, 0.1, 90)
+	var held := field.loose().map(func(piece): return piece.at)
+	_run_for(field, near, 0.7, 90)
+	t.check("and lies still", field.loose().map(func(piece): return piece.at) == held)
+	t.check("as bare metal", field.loose().all(func(piece): return not piece.shines))
+	_pays("after Continue", field)
+
+
+# Twenty machines rammed one after another at full speed, and the ball never turns round.
+func _ride() -> void:
+	var field := _field()
+	var rate := Engine.physics_ticks_per_second
+	var ball := Vector3(-10.0, 1.0, RIDE_Z)
+	var step := Vector3(FULL_SPEED / rate, 0.0, 0.0)
+	var next := 0
+	var taken := 0
+	var cogs := 0
+	while ball.x < MACHINES * APART + 80.0:
+		ball += step
+		if next < MACHINES and ball.x >= next * APART - 1.5:
+			_kill(field, Vector3(next * APART, 1.0, RIDE_Z + [0.0, 0.8, -0.8][next % 3]))
+			next += 1
+		taken += field.step(ball, FULL_SPEED, 1.0 / rate).size()
+		for value in field.cog_values:
+			cogs += int(value)
+	t.check("one ride through %d machines at %d m/s picks up no less than on the trunk" % [MACHINES, int(FULL_SPEED)],
+		taken + cogs >= TRUNK_PICKED, "%d of %d, the trunk gets %d" % [taken + cogs, MACHINES * (SCRAP + COGS), TRUNK_PICKED])
+	field.free()
 
 
 func _stays(name: String, at: Vector3) -> void:
