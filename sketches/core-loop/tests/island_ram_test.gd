@@ -28,6 +28,8 @@ const AIMED := [-4.0, -3.1, -2.2, -1.3, -0.4, 0.4, 1.3, 2.2, 3.1, 4.0]
 const CLEAR := [-9.5, -8.6, -7.8, -7.2, -6.7, 6.7, 7.2, 7.8, 8.6, 9.5]
 # So long before it would reach him the ball is put on its line.
 const LEAD_S := 1.0
+# So near he has come down, and the ball that brought him has not reached him.
+const SHORT_OF_HIM_M := 16.0
 # Balls in the air reach the fingers, which point up: so high over the ground, and so far beside his middle.
 const HIGH := [4.0, 6.5, 9.0]
 const HIGH_BESIDE := [-3.0, -1.0, 1.0, 3.0]
@@ -133,16 +135,20 @@ func _build(with_him: bool) -> void:
 		_driver.palm_height = 9.0
 
 
-# He comes down for a ball that rolls this way, and waits. Then the ball starts again on a line so far beside his middle.
+# He comes down for a ball that rolls this way, and it is taken off its line before it reaches him. When he is down it
+# starts again on a line so far beside his middle.
 func _start(rope: int, speed: float, beside: float) -> Dictionary:
 	var way := Vector3.BACK.rotated(Vector3.UP, 0.7 * rope)
 	_player.reset_to(Vector3(0, GROUND + 1.0, 520) - way * 88.0, way * 28.0)
 	_driver.gone[rope] = true
+	var hits: int = _driver.hits
 	for i in _hz * 5:
 		await physics_frame
-		if _driver.stands_ready():
+		if (_driver.meets().at - _player.shown_position()).slide(Vector3.UP).length() < SHORT_OF_HIM_M:
 			break
 	var wait: Dictionary = _driver.meets()
+	if _driver.hits > hits:
+		t.check("%d Hz: he is down before a ball has touched him" % _hz, false)
 	way = wait.way
 	var at: Vector3 = wait.at - way * speed * LEAD_S + way.cross(Vector3.UP) * beside
 	at.y = GROUND + 1.0

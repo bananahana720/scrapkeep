@@ -899,7 +899,9 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			enemy_spec["pressure"] = pressure
 		if kind == "chaser" and ctx.flow.in_stage():
 			enemy_spec["run_speed"] = Chaser.stage_speed(int(ctx.run.stage))
-	enemy.setup(target, ground, ctx.root, blows_live, health * health_scale, enemy_spec)
+	# The pilot's peace holds the crews. The Warden whose fight asked for it goes on falling.
+	var plays := Callable(ctx.flow, "in_play") if kind == "warden" else blows_live
+	enemy.setup(target, ground, ctx.root, plays, health * health_scale, enemy_spec)
 	if not rank.is_empty() and enemy is EnemyBase:
 		(enemy as EnemyBase).take_rank(rank)
 		at = enemy.global_position
@@ -5991,6 +5993,9 @@ func _on_launched_off(velocity: Vector3) -> void:
 # belongs to the pilot. It ends by itself, also when whoever is asked has gone.
 func hold_blows_while(asked: Callable) -> void:
 	_peace.append(asked)
+	for shot in get_tree().get_nodes_in_group("enemy_shot"):
+		if shot.has_method("call_off"):
+			shot.call_off()
 
 
 func blows_live() -> bool:
@@ -6093,7 +6098,7 @@ func _on_lobber_fired(origin: Vector3, landing: Vector3, flight: float, lobber: 
 	var shell := Projectile.new()
 	ctx.root.add_child(shell)
 	var cover: bool = ctx.flow.in_stage() and ChallengeDials.by_stage_or("hazard.shell_cover_by_stage", ctx.flow.stage(), 0.0) > 0.5
-	shell.setup(ctx.player, ground, ctx.root, blows_live, origin, landing, flight, lobber, cover)
+	shell.setup(ctx.player, ground, ctx.root, Callable(ctx.flow, "in_play"), origin, landing, flight, lobber, cover)
 	shell.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_shooter = lobber if is_instance_valid(lobber) else null)
 	shell.hit_player.connect(_on_player_hit.bind("lobber"))
 	shell.returned_landed.connect(_on_shell_returned)
