@@ -59,6 +59,7 @@ export function testScripts(directory) {
 const SOLO_MARKER = /^#\s*smoke:\s*solo\b/;
 const BOT_MARKER = /^#\s*smoke:\s*bots\b/;
 const FIXED_FPS_MARKER = /^#\s*smoke:.*\bfixed-fps=(\d+)\b/;
+const SCRIPT_ERRORS_MARKER = /^#\s*smoke:.*\bscript-errors=(\d+)\b/;
 const MAX_FIXED_FPS = 1000;
 const MARKER_LINES = 5;
 
@@ -83,6 +84,22 @@ export function testFixedFps(source) {
     }
   }
   return null;
+}
+
+export function plantedScriptErrors(source) {
+  for (const line of source.split("\n", MARKER_LINES)) {
+    const match = SCRIPT_ERRORS_MARKER.exec(line.replace(/\r$/, ""));
+    if (match) return Number(match[1]);
+  }
+  return 0;
+}
+
+export function settleScriptErrors(output, planted, timedOut = false) {
+  if (!planted) return output;
+  const seen = scriptErrorCount(output);
+  if (seen === planted || (timedOut && seen < planted))
+    return output.replace(/^SCRIPT ERROR\b/gm, "PLANTED SCRIPT ERROR");
+  return `${output}\nFAIL: says it plants ${planted} script errors and ${seen} came\n`;
 }
 
 const MAX_TIME_SCALE = 4;
@@ -191,7 +208,12 @@ export function batchable(source) {
       .split("\n")
       .map((line) => line.replace(/\r$/, "").trim())
       .find((line) => line !== "" && !line.startsWith("#")) ?? "";
-  return /^extends SceneTree$/.test(firstCode) && !isSolo(source) && !BATCH_SOLO.test(source);
+  return (
+    /^extends SceneTree$/.test(firstCode) &&
+    !isSolo(source) &&
+    !BATCH_SOLO.test(source) &&
+    !plantedScriptErrors(source)
+  );
 }
 
 export function takeBatch(queue, canBatch, maxTests = BATCH_MAX_TESTS, maxMs = BATCH_MAX_MS) {
@@ -1128,11 +1150,12 @@ export async function importWithRetry(name, base, run = runImport, log = console
 }
 
 // quirk: A GDScript exception can unwind the only coroutine that would quit the tree.
-export function stopOnScriptError(child) {
+export function stopOnScriptError(child, planted = 0) {
   let failed = false;
+  let seen = 0;
   for (const input of [child.stdout, child.stderr]) {
     createInterface({ input }).on("line", (line) => {
-      if (!failed && /^SCRIPT ERROR:/.test(line)) {
+      if (!failed && /^SCRIPT ERROR:/.test(line) && ++seen > planted) {
         failed = true;
         child.kill("SIGKILL");
       }
@@ -1146,7 +1169,7 @@ function runAsync(job) {
     const started = Date.now();
     const dataHome = mkdtempSync(path.join(os.tmpdir(), "sketch-smoke-"));
     const child = spawn(binary, job.args, { env: { ...process.env, ...userDataEnv(dataHome) } });
-    const scriptFailed = stopOnScriptError(child);
+    const scriptFailed = stopOnScriptError(child, job.planted);
     let output = "";
     child.stdout.on("data", (chunk) => (output += chunk));
     child.stderr.on("data", (chunk) => (output += chunk));
@@ -1159,7 +1182,8 @@ function runAsync(job) {
       clearTimeout(timer);
       rmSync(dataHome, { recursive: true, force: true });
       const exit = scriptFailed() ? 1 : code;
-      resolve(report(job, exit, output, Date.now() - started, signal, timedOut));
+      const settled = settleScriptErrors(output, job.planted, timedOut);
+      resolve(report(job, exit, settled, Date.now() - started, signal, timedOut));
     });
   });
 }
@@ -1434,6 +1458,7 @@ async function main() {
         fixedFps,
         ms: Number.isFinite(timedMs) ? timedMs : SMOKE_BATCH_FALLBACK_MS,
         canBatch,
+        planted: plantedScriptErrors(source),
         solo: isSoloJob,
         timeoutMs,
         timedMs,

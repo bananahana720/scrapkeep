@@ -23,6 +23,8 @@ import {
   spawnCollect,
   scriptErrorCount,
   stopOnScriptError,
+  plantedScriptErrors,
+  settleScriptErrors,
   finishBatch,
   isBot,
   isSolo,
@@ -964,6 +966,14 @@ export function signalReason(signal) {
 
 const running = new Set();
 
+function plantedFor(sketchDir, test) {
+  try {
+    return plantedScriptErrors(sourceOf(sketchDir, test));
+  } catch {
+    return 0;
+  }
+}
+
 function fixedFpsFor(sketchDir, test) {
   try {
     return testFixedFps(sourceOf(sketchDir, test));
@@ -1184,7 +1194,8 @@ function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = nul
     );
     running.add(child);
     onChild(child);
-    const scriptFailed = stopOnScriptError(child);
+    const planted = plantedFor(sketchDir, test);
+    const scriptFailed = stopOnScriptError(child, planted);
     const collector = createOutputCollector();
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
@@ -1199,7 +1210,7 @@ function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = nul
       clearTimeout(timer);
       running.delete(child);
       rmSync(dataHome, { recursive: true, force: true });
-      const output = collector.finish();
+      const output = settleScriptErrors(collector.finish(), planted, timedOut);
       const exit = scriptFailed() ? 1 : code;
       const verdict = judge({ test: "res://" + test, status: exit, output });
       const reason =

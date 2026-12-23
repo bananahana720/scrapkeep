@@ -2167,3 +2167,71 @@ test("a batch limit is four times its measured time, not the sum of its single l
   assert.equal(smoke.batchTimeoutMs(rows(2, 180_000, 100_000)), 360_000);
   assert.equal(smoke.batchTimeoutMs(rows(24, 180_000, undefined)), 960_000);
 });
+
+test("a test that says it plants N script errors is green only when exactly N come", () => {
+  assert.equal(smoke.plantedScriptErrors("extends SceneTree\n# smoke: script-errors=2 boom\n"), 2);
+  assert.equal(smoke.plantedScriptErrors("a\nb\nc\nd\ne\n# smoke: script-errors=2\n"), 0);
+  assert.equal(smoke.batchable("# smoke: script-errors=1\nextends SceneTree\n"), false);
+  const one = "SCRIPT ERROR: boom\n";
+  assert.equal(smoke.scriptErrorCount(smoke.settleScriptErrors(one, 1)), 0);
+  assert.equal(smoke.scriptErrorCount(smoke.settleScriptErrors(one, 2, true)), 0);
+  assert.match(
+    smoke.settleScriptErrors(one, 2),
+    /^FAIL: says it plants 2 script errors and 1 came/m,
+  );
+
+  const dir = mkdtempSync(path.join(os.tmpdir(), "smoke-planted-"));
+  try {
+    copySmokeScripts(dir);
+    const sketch = path.join(dir, "sketches/core-loop");
+    mkdirSync(path.join(sketch, "tests"), { recursive: true });
+    writeFileSync(path.join(sketch, "project.godot"), "config_version=5\n");
+    const tests = { kept: [1, 1], missing: [1, 0], extra: [1, 2], unsaid: [0, 1] };
+    for (const [name, [said]] of Object.entries(tests)) {
+      const marker = said ? `# smoke: script-errors=${said} planted\n` : "";
+      writeFileSync(path.join(sketch, "tests", `${name}_test.gd`), `${marker}extends SceneTree\n`);
+    }
+    const fake = path.join(dir, "godot");
+    writeFileSync(
+      fake,
+      `#!${process.execPath}
+const args = process.argv.slice(2);
+if (args.includes("--version")) { console.log("fake"); process.exit(0); }
+if (args.includes("--import")) process.exit(0);
+const stem = args[args.indexOf("--script") + 1].split("/").pop().replace(/\\.gd$/, "");
+const come = ${JSON.stringify(tests)}[stem.replace(/_test$/, "")][1];
+for (let i = 0; i < come; i++) console.log("SCRIPT ERROR: planted " + i);
+setTimeout(() => console.log(stem + ": PASS (1 checks)"), 300);
+`,
+      { mode: 0o755 },
+    );
+    for (const name of Object.keys(tests)) {
+      const ran = spawnSync(
+        process.execPath,
+        [
+          path.join(dir, "scripts/sketch-smoke.mjs"),
+          "--sketch",
+          "core-loop",
+          "--test",
+          `${name}_test`,
+        ],
+        {
+          encoding: "utf8",
+          timeout: 20_000,
+          env: {
+            ...process.env,
+            GODOT_BIN: fake,
+            SMOKE_JOBS: "1",
+            SMOKE_SLOTS: "6",
+            SCRAPKEEP_LOCK_DIR: dir,
+            SMOKE_LOG_DIR: path.join(dir, "logs"),
+            SMOKE_FLAGS: "",
+          },
+        },
+      );
+      assert.equal(ran.status, name === "kept" ? 0 : 1, `${name}\n${ran.stdout}${ran.stderr}`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
