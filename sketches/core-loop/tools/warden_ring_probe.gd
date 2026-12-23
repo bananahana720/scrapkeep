@@ -1,15 +1,14 @@
 extends SceneTree
 
-# Measures Wardens and bosses. `-- rule` prints the armour ring's gain rule alone, `-- table=4,5` compares the picture
-# with the solid body of those stages' Wardens in the real parks, `-- bosses` does it for the bosses.
+# Measures Wardens. `-- rule` prints the armour ring's gain rule alone, `-- table=4,5` compares the picture
+# with the solid body of those stages' Wardens in the real parks. `-- tick=5` times
+# whole physics ticks there with the plain drum and with the shapes by turns (start it at --fixed-fps 30).
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
-const Worlds := preload("res://src/core/worlds.gd")
-const Harness := preload("res://tests/doubles/module_harness.gd")
 const Contact := preload("res://src/movement/contact.gd")
 
 const CRUISE := 14.0
@@ -25,8 +24,8 @@ func _initialize() -> void:
 	for arg in args:
 		if arg.begins_with("table="):
 			await _wardens(Array(arg.trim_prefix("table=").split(",")).map(func(n): return int(n)))
-		if arg == "bosses":
-			await _bosses()
+		if arg.begins_with("tick="):
+			await _tick(int(arg.trim_prefix("tick=")))
 	quit(0)
 
 
@@ -151,18 +150,41 @@ func _wardens(stages: Array) -> void:
 		_table_row("stage %d %s" % [stage, game.flow.warden.mounting], game.flow.warden)
 
 
-func _bosses() -> void:
-	await _start("")
+# Two physics ticks in one drawn frame follow each other without anything between, so their distance is one whole tick.
+func _tick(stage: int) -> void:
+	Engine.physics_ticks_per_second = 90
+	await _start("park")
+	game.flow.enter_stage(stage, Vector3.ZERO, false)
+	for i in 2000:
+		await physics_frame
+		if i > 40 and game.ctx.terrain.is_ready(stage):
+			break
 	game.run.set_max_hp(99999.0)
-	for row in Worlds.ROWS:
-		var boss = Harness.module(game, row.id)
-		game.ctx.boss = boss
-		game.flow.in_arena = true
-		boss.enter_arena(Vector3.ZERO)
-		for i in 60:
-			if boss.has_method("advance"):
-				boss.advance(1.0 / Engine.physics_ticks_per_second)
+	var warden = game.flow.warden
+	var skeleton: Skeleton3D = game.presentation.hero_assets.warden_of(warden).skeleton
+	var home: Vector3 = warden.global_position
+	var took := {"drum": [], "shapes": []}
+	var worst := {"drum": [], "shapes": []}
+	for block in 16:
+		var kind := "drum" if block % 2 == 0 else "shapes"
+		warden.wear_solid(null if kind == "drum" else skeleton)
+		game.player.source.hold = {"move": Vector2(0, 1)}
+		var out := Vector3.FORWARD.rotated(Vector3.UP, (block >> 1) * TAU / 8.0)
+		game.player.reset_to(game.ctx.terrain.drop_point(home.x + out.x * 30.0, home.z + out.z * 30.0, 1.05), -out * 20.0)
+		var frame := -1
+		var since := 0
+		var most := 0
+		for i in 5 * Engine.physics_ticks_per_second:
 			await physics_frame
-		_table_row("boss %s" % row.boss, boss.ship if "ship" in boss else Harness.target(boss))
-		boss.exit_arena()
-		game.flow.in_arena = false
+			var now := Time.get_ticks_usec()
+			if frame == Engine.get_process_frames() and i > 30:
+				took[kind].append(now - since)
+				most = maxi(most, now - since)
+			frame = Engine.get_process_frames()
+			since = now
+		worst[kind].append(most)
+	for kind in took:
+		var all: Array = took[kind]
+		all.sort()
+		print("TICK stage %d %s: %d ticks, median %.3f ms, 99th of 100 %.3f ms, worst %.3f ms, worst of each block %s us" % [stage, kind, all.size(),
+			all[all.size() / 2] / 1000.0, all[all.size() * 99 / 100] / 1000.0, all[-1] / 1000.0, worst[kind]])
