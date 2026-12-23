@@ -25,6 +25,10 @@ assets/music_ace/.gdignore
 !assets/models/park/props/*/*.glb.import
 # Plants: leaf sheets need mipmaps and BPTC, and their GLBs carry their own detail steps (automatic mesh LOD off).
 !assets/plants/*.import
+# Signs drawn small and large need their smaller steps (mipmaps).
+!assets/ui/signs/heads/*.import
+!assets/ui/signs/foes/*.import
+!assets/ui/signs/foes/small/*.import
 # Local evidence (tools write here; the repo-root artifacts/local/ rule does not reach this folder).
 artifacts/local/
 .mcp/
