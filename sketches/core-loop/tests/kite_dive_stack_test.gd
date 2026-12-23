@@ -7,9 +7,9 @@ const T := preload("res://tests/support/t.gd")
 
 # Kite drones that dive onto one forecast must not be placed inside the ball. The solver's depenetration
 # of a drone teleported into the ball launched it from 44 to 97 m/s in a tick (16.5 m/s one-tick change
-# with one drone, 18.3 with two, on a stationary ball). The test runs with ctx.calm, so the dive's own
-# knock (hit_player's shove, 6.7 m/s at most) never reaches the ball: combat.gd _on_player_hit returns
-# before crowd_control when calm. Any one-tick change above BOUND is the dive pushing the ball physically.
+# with one drone, 18.3 with two, on a stationary ball). The ball is immune to knocks for the stacked
+# dives, so the dive's own knock (hit_player's shove, 6.7 m/s at most) never reaches it, and any
+# one-tick change above BOUND is the dive pushing the ball physically.
 # Only a stationary ball is driven: a rolling ball was tried and cannot discriminate (at cruise or faster
 # it bats the unfixed drones away before they land).
 # The bound allows 3 m/s for friction, gravity and the ball's own ground contact over the landing window;
@@ -76,6 +76,7 @@ func _speed() -> float:
 func _stack(count: int, roll: float) -> Dictionary:
 	game.combat.last_player_hit = {}
 	game.player.reset_to(ball, Vector3(roll, 0.0, 0.0))
+	game.player.grant_immunity(30.0)
 	var drones := []
 	for i in count:
 		drones.append(_spawn(Vector3(9.0 + 0.2 * i, 0.0, 3.0), 6.0))

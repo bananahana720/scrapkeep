@@ -22,6 +22,8 @@ const CLIP_SPECIAL_WINDOWS := {
 }
 const CLIP_TIMING_OVERRIDES := {
 	"lobber": {"windup": 1.3, "attack": 0.45},
+	"line_cutter": {"windup": 0.75},
+	"kite_drone": {"windup": 0.8},
 	"plated_brute": {"attack": 0.35},
 	"ballast_heavy": {"attack": 0.35},
 	"prop_crew": {"attack": 0.3},

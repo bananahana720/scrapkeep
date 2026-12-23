@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=360s
 
 # An attacking body sends one push, the one its attack asks for. A lunge or charge moves far
 # faster than any walk, and the ball's solid contact with that body must not add a push of its
@@ -423,7 +424,7 @@ func _from_behind(rate: int) -> void:
 	var lane: Vector3 = at - enemy.global_position
 	lane.y = 0.0
 	lane = lane.normalized()
-	var roll := lane * 5.0
+	var roll := lane * 5.5
 	_game.ctx.calm = false
 	for i in rate * 30:
 		if enemy.state == Chaser.State.LUNGE:

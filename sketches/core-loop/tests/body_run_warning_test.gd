@@ -293,6 +293,7 @@ func _live(kind: String, begin: Callable, ahead: float, run_state: String) -> vo
 	var want_reach: float = enemy.hit_reach() if kind == "chaser" else enemy.HIT_REACH
 	var up_samples := 0
 	var near: Node = _game.combat.near_miss
+	var was: Vector3 = enemy.global_position
 	for i in 240:
 		# Placed at rest, or a ball left rolling is led by the charge and stands outside its lane.
 		_game.player.reset_to(ball_at)
@@ -306,7 +307,10 @@ func _live(kind: String, begin: Callable, ahead: float, run_state: String) -> vo
 				and near.standing_in() >= 0.0 and not near.escape().is_empty()
 		# The ball is pinned each frame, so a hit cannot shove it out: the mark must follow the body
 		# alone. The watch reads the body one tick apart from this sample, so a 0.6 m band either side
-		# of the reach (about one tick of the body's 33 m/s) is left out.
+		# of the reach (about one tick of the body's 33 m/s) is left out, except where the body has
+		# halted short of the ball: a lunge never runs far enough into it to clear that band.
+		var halted: bool = enemy.global_position.distance_to(was) < 0.05
+		was = enemy.global_position
 		if lane != null and enemy.state == in_run and lane.descriptor().has("body_m"):
 			reach_samples += 1
 			reach_ok = reach_ok and is_equal_approx(float(lane.descriptor()["body_reach"]), want_reach)
@@ -315,7 +319,7 @@ func _live(kind: String, begin: Callable, ahead: float, run_state: String) -> vo
 			if gap > reach + 0.6:
 				up_samples += 1
 				up_ok = up_ok and near.standing_in() >= 0.0
-			elif gap < reach - 0.6:
+			elif gap < reach - 0.6 or (halted and gap < reach - 0.05):
 				down_samples += 1
 				down_ok = down_ok and near.standing_in() < 0.0
 		if checked and lane == null and _game.combat.near_miss.standing_in() < 0.0:

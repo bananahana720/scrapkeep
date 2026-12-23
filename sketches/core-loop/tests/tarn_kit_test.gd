@@ -262,6 +262,8 @@ func _clamp_start() -> void:
 	_note_ids()
 	_record["near"].hp = 1000.0
 	_record["near_hp"] = 1000.0
+	# Beyond the clamp it stays beyond it: a walking machine would close the gap while the clamp is held.
+	_record["far"].live = func(): return false
 	_record["far_hp"] = float(_record["far"].hp)
 	_record["special_before"] = float(_combat._ledger["by_source"].get("special", 0.0))
 	_struck.clear()
@@ -287,7 +289,7 @@ func _check_clamp() -> void:
 	_t.check("clamp drags inward", _knock_toward(near, _player.ball_position()) > 0.5,
 		"knock dot toward the ball %.2f" % _knock_toward(near, _player.ball_position()))
 	_t.check("clamp leaves the far chaser", _struck_by(_record["far_id"], "claw").is_empty() and is_equal_approx(float(far.hp), _record["far_hp"]),
-		"far strikes %d, hp %.1f" % [_struck_by(_record["far_id"], "claw").size(), float(far.hp)])
+		"far strikes %d, hp %.1f, %.1f m off" % [_struck_by(_record["far_id"], "claw").size(), float(far.hp), far.global_position.distance_to(_player.ball_position())])
 	_t.check("clamp state holds the near chaser", _combat._clamped.has(near.get_instance_id()), str(_combat._clamped.keys()))
 
 

@@ -139,7 +139,7 @@ const ACT := [
 		"script": "res://src/combat/rogue.gd", "fn": "_finish_strike", "token": "_show_core()"},
 	{"facts": ["site:audio.gd:top:stop_rev"], "traced": true, "what": "the wedge closing on the ring round a slow ball from the engine's side, touching as the hit lands",
 		"script": "res://src/ui/stop_ring.gd", "fn": "_draw", "token": "draw_colored_polygon(PackedVector2Array([tip, base + side, base - side])"},
-	{"facts": ["site:audio.gd:_on_player_blow:smash_crack"], "traced": true, "what": "armour flying off the side a big hit came from, on the same hit",
+	{"facts": ["ROWS:player_blow", "site:audio.gd:_on_player_blow:smash_crack"], "traced": true, "what": "armour flying off the side a big hit came from, on the same hit",
 		"script": "res://src/presentation/juice.gd", "fn": "_on_player_hit", "token": "int(row[\"big_shards\"])"},
 	{"facts": ["site:audio.gd:_tend_kettle:heat_kettle"], "traced": true, "what": "the shell's rim beats to full heat in the hazard colour over the same last Redline.KETTLE_S as the whistle",
 		"script": "res://src/presentation/player_fx.gd", "fn": "_draw_overdrive", "token": "red.kettle_pulse()"},

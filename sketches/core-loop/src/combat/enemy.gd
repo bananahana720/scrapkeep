@@ -770,7 +770,8 @@ func _step_arrival(dt: float) -> void:
 func _arrival_key() -> String:
 	var sw = get("swarm")
 	if sw == null:
-		return "unit:%d" % get_instance_id()
+		var key := "unit:%d" % get_instance_id()
+		return key
 	if not sw.has_meta("swarm_serial"):
 		sw.set_meta("swarm_serial", _claim_slot(world_root))
 	return "swarm:%d" % int(sw.get_meta("swarm_serial"))
