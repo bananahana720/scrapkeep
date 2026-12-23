@@ -9191,6 +9191,330 @@
    }
   },
   {
+   "id": "machine_boom_tender.glb",
+   "path": "res://assets/models/machines/boom_tender.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in boom_tender.json"
+   }
+  },
+  {
+   "id": "machine_boom_tender_far.glb",
+   "path": "res://assets/models/machines/boom_tender_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_boom_tender_parts.glb",
+   "path": "res://assets/models/machines/boom_tender_parts.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_chaser.glb",
+   "path": "res://assets/models/machines/chaser.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in chaser.json"
+   }
+  },
+  {
+   "id": "machine_chaser_far.glb",
+   "path": "res://assets/models/machines/chaser_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_chaser_parts.glb",
+   "path": "res://assets/models/machines/chaser_parts.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_dispatcher.glb",
+   "path": "res://assets/models/machines/dispatcher.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in dispatcher.json"
+   }
+  },
+  {
+   "id": "machine_dispatcher_far.glb",
+   "path": "res://assets/models/machines/dispatcher_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_dispatcher_parts.glb",
+   "path": "res://assets/models/machines/dispatcher_parts.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_foreman.glb",
+   "path": "res://assets/models/machines/foreman.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in foreman.json"
+   }
+  },
+  {
+   "id": "machine_foreman_far.glb",
+   "path": "res://assets/models/machines/foreman_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_foreman_parts.glb",
+   "path": "res://assets/models/machines/foreman_parts.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_hooker.glb",
+   "path": "res://assets/models/machines/hooker.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in hooker.json"
+   }
+  },
+  {
+   "id": "machine_hooker_far.glb",
+   "path": "res://assets/models/machines/hooker_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_hooker_parts.glb",
+   "path": "res://assets/models/machines/hooker_parts.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_lobber.glb",
+   "path": "res://assets/models/machines/lobber.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in lobber.json"
+   }
+  },
+  {
+   "id": "machine_lobber_far.glb",
+   "path": "res://assets/models/machines/lobber_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_lobber_parts.glb",
+   "path": "res://assets/models/machines/lobber_parts.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_mag_trapper.glb",
+   "path": "res://assets/models/machines/mag_trapper.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in mag_trapper.json"
+   }
+  },
+  {
+   "id": "machine_mag_trapper_far.glb",
+   "path": "res://assets/models/machines/mag_trapper_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_mag_trapper_parts.glb",
+   "path": "res://assets/models/machines/mag_trapper_parts.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_plated_brute.glb",
+   "path": "res://assets/models/machines/plated_brute.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in plated_brute.json"
+   }
+  },
+  {
+   "id": "machine_plated_brute_far.glb",
+   "path": "res://assets/models/machines/plated_brute_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_plated_brute_parts.glb",
+   "path": "res://assets/models/machines/plated_brute_parts.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_ramp_flipper.glb",
+   "path": "res://assets/models/machines/ramp_flipper.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in ramp_flipper.json"
+   }
+  },
+  {
+   "id": "machine_ramp_flipper_far.glb",
+   "path": "res://assets/models/machines/ramp_flipper_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_ramp_flipper_parts.glb",
+   "path": "res://assets/models/machines/ramp_flipper_parts.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "moss_hover_barge",
    "path": "res://assets/models/moss_hover_barge.glb",
    "class": "landmark",
@@ -57712,6 +58036,50 @@
    "exception_why": "Base shoes (cast_bronze) + hinged Foot (ash_spar, ash_beam, canvas, cast_bronze, tarred_rope) = 6 draws."
   },
   {
+   "id": "secret_storm_shelter",
+   "path": "res://assets/models/world_three/secret_storm_shelter.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown storm shelter)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/secret_storm_shelter.py",
+    "note": "Leaning ash-and-iron hut on a granite sill, 5.3 x 6.7 x 3.9 m, with the lamp's light baked into its lining."
+   }
+  },
+  {
+   "id": "secret_storm_shelter_door",
+   "path": "res://assets/models/world_three/secret_storm_shelter_door.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown storm shelter)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/secret_storm_shelter.py",
+    "note": "The hut's planked door, a file of its own because it swings on its hinge."
+   }
+  },
+  {
+   "id": "secret_under_edge_ledge",
+   "path": "res://assets/models/world_three/secret_under_edge_ledge.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown ledge under the rim)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/secret_under_edge_ledge.py",
+    "note": "Ash-plank listening post that hangs below the Yard's rim, 9.1 x 9.7 x 6.5 m, with radio, aerial mast and rope."
+   }
+  },
+  {
+   "id": "secret_under_edge_rim_eye",
+   "path": "res://assets/models/world_three/secret_under_edge_rim_eye.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown ledge under the rim)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/secret_under_edge_ledge.py",
+    "note": "Iron eyebolt in the rim that one of the ledge's cables hangs from."
+   }
+  },
+  {
    "id": "w3_glove_bench",
    "path": "res://assets/models/world_three/w3_glove_bench.glb",
    "class": "park_large",
@@ -61623,6 +61991,42 @@
    }
   },
   {
+   "id": "worn_ah.webp",
+   "path": "res://assets/textures/surfaces/worn_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/core/worn_paint.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/worn.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, colour and height of the scans under everything the crews wore out"
+   }
+  },
+  {
+   "id": "worn_digits.webp",
+   "path": "res://assets/textures/surfaces/worn_digits.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/core/worn_paint.gd",
+   "provenance": {
+    "recipe": "tools/pack_digits.py",
+    "source": "assets/fonts/ArchivoBlack-Regular.ttf (SIL OFL)",
+    "note": "stencil of the crew numbers"
+   }
+  },
+  {
+   "id": "worn_nr.webp",
+   "path": "res://assets/textures/surfaces/worn_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/core/worn_paint.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/worn.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, normal and roughness of the scans under everything the crews wore out"
+   }
+  },
+  {
    "id": "nb3_plate_fleet.png",
    "path": "res://assets/textures/ui/nb3_plate_fleet.png",
    "class": "texture",
@@ -64779,6 +65183,33 @@
   "lockers_turntable",
   "lockers_turntable_lod1",
   "lockers_turntable_lod2",
+  "machine_boom_tender.glb",
+  "machine_boom_tender_far.glb",
+  "machine_boom_tender_parts.glb",
+  "machine_chaser.glb",
+  "machine_chaser_far.glb",
+  "machine_chaser_parts.glb",
+  "machine_dispatcher.glb",
+  "machine_dispatcher_far.glb",
+  "machine_dispatcher_parts.glb",
+  "machine_foreman.glb",
+  "machine_foreman_far.glb",
+  "machine_foreman_parts.glb",
+  "machine_hooker.glb",
+  "machine_hooker_far.glb",
+  "machine_hooker_parts.glb",
+  "machine_lobber.glb",
+  "machine_lobber_far.glb",
+  "machine_lobber_parts.glb",
+  "machine_mag_trapper.glb",
+  "machine_mag_trapper_far.glb",
+  "machine_mag_trapper_parts.glb",
+  "machine_plated_brute.glb",
+  "machine_plated_brute_far.glb",
+  "machine_plated_brute_parts.glb",
+  "machine_ramp_flipper.glb",
+  "machine_ramp_flipper_far.glb",
+  "machine_ramp_flipper_parts.glb",
   "mag_trapper_clips",
   "mend_ward_post",
   "mesa_lip_kicker",
@@ -65314,6 +65745,10 @@
   "scrap_crate",
   "scrap_pickups",
   "scrapkeep_splash.png",
+  "secret_storm_shelter",
+  "secret_storm_shelter_door",
+  "secret_under_edge_ledge",
+  "secret_under_edge_rim_eye",
   "shaft_drop",
   "shaft_drop_detail1",
   "shaft_drop_detail2",
@@ -65913,6 +66348,9 @@
   "world_three_nr.webp",
   "world_two_ah.webp",
   "world_two_nr.webp",
+  "worn_ah.webp",
+  "worn_digits.webp",
+  "worn_nr.webp",
   "yard_bank_rib",
   "yard_bank_rib_detail1",
   "yard_barge_lit",
