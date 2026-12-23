@@ -51,6 +51,8 @@ const ROLLS_S := 1.0
 const BALLAST_WARN := 1.15
 # The stone comes down so far ahead of the middle of its ring, where the ball sees it land.
 const STONE_AHEAD := 5.0
+# A sound farther off than this is brought so near, in its own direction.
+const HEARD_M := 24.0
 
 # The ways up out of the bowl: where the first cable takes the ball, and the ropes its last one can point at. Where the
 # west wheel forks, one branch runs and the other stands still.
@@ -536,7 +538,7 @@ func _throw_rope(w, string: int, at: Vector3, v: Vector3) -> void:
 	plucks += 1
 	# The far drum can be beyond the audio pool's range. Let the string
 	# ring beside the pilot, still in the direction of the plucked foot.
-	_sound(w, "line_twang", at.move_toward(lane.center, 24.0), 0.85 if cuts() == 1 else 1.28, "threat_lane")
+	_sound(w, "line_twang", at.move_toward(lane.center, HEARD_M), 0.85 if cuts() == 1 else 1.28, "threat_lane")
 	_next_string = _next_rope(string)
 
 
@@ -548,6 +550,8 @@ func _drop_stone(w, at: Vector3, v: Vector3) -> void:
 	var spot: Vector3 = ring.center + way * STONE_AHEAD
 	spot.y = w.terrain.height(spot.x, spot.z)
 	_view.drop_ballast(spot, way, BALLAST_WARN)
+	# The line it hung on parts high up, over the place where it will land. Then the ground is marked.
+	_sound(w, "zipline_snap", at.move_toward(spot + Vector3.UP * Moorings.Ballast.DROP_M, HEARD_M), 0.8, "threat_instant")
 	_sound(w, "warn_tether", ring.center, 1.3)
 
 

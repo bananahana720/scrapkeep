@@ -163,7 +163,8 @@ func _start(player) -> Dictionary:
 		from = Vector3(job.at.x, maxf(job.at.y, terrain.height(job.at.x, job.at.z) + Tuning.RADIUS * 1.05), job.at.z)
 		way = job.v.slide(Vector3.UP).normalized() if float(job.speed) > 0.1 else way
 		waited = ceili(RUN_UP_S * HZ) - 1
-	player.source.hold = {"move": Vector2(0, 1)}
+	# A ball that stands has no key held.
+	player.source.hold = {"move": Vector2(0, 1)} if float(job.speed) > 1.0 else {}
 	player.drive_basis = Basis.looking_at(way)
 	player.reset_to(from, way * float(job.speed))
 	return {"player": player, "job": job, "way": way, "tick": waited, "mark": null, "aimed": 0, "warn": 0.0}
@@ -240,7 +241,7 @@ func _step(trial: Dictionary) -> bool:
 				player.source.hold = {"brake_held": true}
 			"jump":
 				player.source.press = {"jump_pressed": true}
-				player.source.hold = {"move": Vector2(0, 1), "jump_held": true}
+				player.source.hold = player.source.hold.merged({"jump_held": true})
 			"boost":
 				player.source.press = {"boost_pressed": true}
 			"turn":

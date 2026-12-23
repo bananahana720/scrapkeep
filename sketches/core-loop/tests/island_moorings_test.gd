@@ -40,9 +40,20 @@ class World:
 	var ride = null
 	var contraptions := {}
 
+# Writes down each sound and how far above the ground it came from.
+class Ear:
+	var heard: Array[Array] = []
+
+	func play_at(_kind: String, at: Vector3, _db: float, _pitch: float, _bus: String, sound: String) -> bool:
+		heard.append([sound, at.y - 46.0])
+		return true
+
+class Stage:
+	var audio := Ear.new()
+
 class Game extends Node3D:
 	var world := World.new()
-	var presentation = null
+	var presentation = Stage.new()
 
 class Fleet:
 	var ctx = Context.new()
@@ -176,7 +187,7 @@ func _pass(hz: int) -> void:
 		_rides_reach_a_rope(driver, machines)
 		if cut < 3:
 			await _floor_wakes(player, hand, driver, hz)
-			await _rhythm(player, driver, hz, 2.5 if cut == 2 else 3.5)
+			await _rhythm(player, driver, hz, 2.5 if cut == 2 else 3.5, game.presentation.audio)
 	t.eq("nothing is marked once the Warden falls", driver.plate_targets(hand), [])
 	await _comes_down(player, hand, rig, hz)
 	t.check("the Warden is gone", not is_instance_valid(hand))
@@ -308,7 +319,7 @@ func _floor_wakes(player: Player, hand: Warden, driver, hz: int) -> void:
 
 # Nothing falls while the ball flies, nor in its first second and a half on the ground. Then rope and stone take turns with
 # a pause between them. A ball that stands gets rope after rope until it rolls again.
-func _rhythm(player: Player, driver, hz: int, pause: float) -> void:
+func _rhythm(player: Player, driver, hz: int, pause: float, ear: Ear) -> void:
 	while driver.threats() > 0:
 		await physics_frame
 	if T.plant_active("--plant-hurry"):
@@ -318,7 +329,12 @@ func _rhythm(player: Player, driver, hz: int, pause: float) -> void:
 	if T.plant_active("--plant-shelter"):
 		driver.press_s = INF
 	player.reset_to(Vector3(-40, 100, 480), Vector3.BACK * SPEED)
+	ear.heard.clear()
 	var roll := await _listen(player, driver, hz, 18.0, true)
+	if T.plant_active("--plant-mute"):
+		ear.heard.assign(ear.heard.filter(func(row: Array) -> bool: return row[0] != "zipline_snap"))
+	var snaps := ear.heard.filter(func(row: Array) -> bool: return row[0] == "zipline_snap" and row[1] > 10.0)
+	t.eq("each stone is heard as it lets go, from high up", snaps.size(), roll.kinds.count("S"))
 	if not t.check("the rhythm is heard", roll.starts.size() >= 3 and roll.ends.size() >= 3 and roll.down > 0.0, str(roll)):
 		return
 	t.check("the first blow waits until the ball has been down for 1.5 s", roll.starts[0] - roll.down >= 1.48, str(roll))
@@ -337,6 +353,7 @@ func _rhythm(player: Player, driver, hz: int, pause: float) -> void:
 	player.reset_to(Vector3(-40, 47, 480), Vector3.ZERO)
 	var stand := await _listen(player, driver, hz, 15.0, false)
 	t.check("standing still is no shelter", stand.kinds.length() >= 4, str(stand))
+	t.check("each rope meets a ball that stands", stand.met >= stand.ends.size() and stand.met > 0, str(stand))
 	t.check("no stone falls on a ball that stands", not stand.kinds.contains("S"), stand.kinds)
 	var again := await _listen(player, driver, hz, 10.0, true)
 	var after: Array = range(again.starts.size()).filter(func(k: int) -> bool: return again.starts[k] >= again.rolls)
@@ -348,9 +365,10 @@ func _rhythm(player: Player, driver, hz: int, pause: float) -> void:
 # When each blow was announced and fell, "R" or "S" for each, when the ball came down, and since when it has rolled for
 # a second. It rolls in a ring of about 40 m round the middle of the bowl, or it brakes.
 func _listen(player: Player, driver, hz: int, seconds: float, rolling: bool) -> Dictionary:
-	var out := {"starts": [], "ends": [], "kinds": "", "down": -1.0, "rolls": INF, "bursts": 0, "astray": 0}
+	var out := {"starts": [], "ends": [], "kinds": "", "down": -1.0, "rolls": INF, "bursts": 0, "astray": 0, "met": 0}
 	var ropes: int = driver.plucks
 	var stones: int = driver.stones
+	var met: int = driver.struck.pluck
 	var busy: bool = driver.threats() > 0
 	var fast := 0
 	var dust: Array = driver.view().find_children("*", "CPUParticles3D", true, false)
@@ -386,6 +404,7 @@ func _listen(player: Player, driver, hz: int, seconds: float, rolling: bool) -> 
 			stood[i] = part.global_position
 			threw[i] = part.emitting
 	player.source.hold = {}
+	out.met = driver.struck.pluck - met
 	return out
 
 
