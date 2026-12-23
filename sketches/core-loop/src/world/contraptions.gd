@@ -12,6 +12,7 @@ const GuideMarks := preload("res://src/world/guide_marks.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const RisingAirShader := preload("res://src/world/rising_air.gdshader")
 const DustDevil := preload("res://src/world/dust_devil.gd")
+const SteamPuff := preload("res://src/world/steam_puff.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Lean := preload("res://src/core/lean.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
@@ -239,16 +240,8 @@ static func _painted_unshaded(color: Color, tile_m := 1.6) -> StandardMaterial3D
 	return mat
 
 
-static func _steam_material() -> StandardMaterial3D:
-	return _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
-
-
-static func steam_view(mat: Material = null) -> MeshInstance3D:
-	var view := MeshInstance3D.new()
-	view.mesh = PropMeshes.steam_puff_cloud()
-	view.material_override = mat if mat != null else _steam_material()
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return view
+static func steam_view() -> MeshInstance3D:
+	return SteamPuff.new()
 
 
 static func instantiate_landmark(landmark_id: String) -> Node3D:
@@ -288,7 +281,6 @@ static func instantiate_landmark(landmark_id: String) -> Node3D:
 			mi.set_surface_override_material(s, _landmark_mats[key])
 	return inst
 const CABLE_REST := 1.0
-const PUFF_SECONDS := 0.7
 const KEEP_STATION := 4.0
 const CINDER_REACH := 1.4
 const GLAZE_FROM := 4.0
@@ -372,7 +364,7 @@ var _cinder_mat: ShaderMaterial = null
 var _cinder_glow := 0.0
 var live := true
 
-var _puffs: Array[Dictionary] = []
+var _puffs: Array[SteamPuff] = []
 var _slams: Array[Vector3] = []
 var _pending_facts: Array[Dictionary] = []
 var _ctx: Variant = null
@@ -384,7 +376,6 @@ var _rust_mat: Material
 var _copper_mat: Material
 var _ring_mat: Material
 var _hook_mat: Material
-var _steam_mat: Material
 var _bite_ring_mat: ShaderMaterial
 var _mast_mat: StandardMaterial3D
 var _bite_collar_mesh: ArrayMesh
@@ -456,7 +447,6 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_copper_mat = GuideMarks.make_world_pbr_material(world_num, Palette.COPPER, 0.62, 0.50, 2.4)
 	_ring_mat = GuideMarks.make_mouth_ring_material(world_num, 3.5)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
-	_steam_mat = _steam_material()
 	_bite_ring_mat = GuideMarks.make_shackle_material()
 	_mast_mat = PropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.25), 0.58, 0.52, 0.0, "zip_mast")
 	_mast_mat.vertex_color_use_as_albedo = true
@@ -861,8 +851,7 @@ func reset() -> void:
 	_tube_ball = Vector3.INF
 	_pending_facts.clear()
 	for p in _puffs:
-		if is_instance_valid(p.get("node")):
-			(p["node"] as Node).free()
+		p.free()
 	_puffs.clear()
 	for child in get_children():
 		if child is GPUParticles3D:
@@ -1493,19 +1482,8 @@ func _process(delta: float) -> void:
 	else:
 		_contr_accum = 0.0
 	for p in _puffs.duplicate():
-		p["left"] -= delta
-		var node = p.get("node")
-		if node == null or not is_instance_valid(node):
-			_puffs.erase(p)
-			continue
-		var f: float = clampf(1.0 - p["left"] / PUFF_SECONDS, 0.0, 1.0)
-		node.scale = Vector3.ONE * lerpf(0.4, 1.15, f) * p["size"]
-		node.position.y += delta * 3.0
-		var pmat := p.get("mat") as StandardMaterial3D
-		if pmat != null:
-			pmat.albedo_color.a = float(p.get("alpha", 0.55)) * (1.0 - clampf(f * f, 0.0, 1.0))
-		if p["left"] <= 0.0:
-			node.queue_free()
+		if not p.step(delta):
+			p.queue_free()
 			_puffs.erase(p)
 	for v in valves:
 		var plume = v.get("plume")
@@ -2872,11 +2850,10 @@ static func _needle(needle: MeshInstance3D, g: float) -> void:
 
 
 func _puff(at: Vector3, size: float) -> void:
-	var puff_mat: StandardMaterial3D = (_steam_mat as StandardMaterial3D).duplicate() as StandardMaterial3D if _steam_mat is StandardMaterial3D else null
-	var node := steam_view(puff_mat if puff_mat != null else _steam_mat)
-	node.position = to_local(at) if is_inside_tree() else at
-	add_child(node)
-	_puffs.append({"node": node, "mat": puff_mat, "alpha": puff_mat.albedo_color.a if puff_mat != null else 0.55, "left": PUFF_SECONDS, "size": size})
+	var puff := SteamPuff.new(size, (ground.call(at.x, at.z, 0.0) as Vector3).y)
+	puff.position = to_local(at) if is_inside_tree() else at
+	add_child(puff)
+	_puffs.append(puff)
 	if is_inside_tree():
 		FxLibrary.burst(self, "steam_puff", at, 8)
 
