@@ -818,9 +818,9 @@
   {"id": "moab_east_floor_strut", "tier": 2, "at": [135, -100, 120], "size": [3.4, 2.8, 1.4], "yaw_deg": -44},
   {"id": "moab_collar_crates", "tier": 1, "at": [75, -100, 220], "size": [2, 1.4, 2], "yaw_deg": -18},
   {"id": "moab_collar_strut_w", "tier": 3, "at": [-52.0, -100.0, 292.0], "size": [3.8, 3.0, 1.5], "yaw_deg": 25},
-  {"id": "pit_canal_breach_wall", "tier": 2, "at": [-145, -18.7, -235], "size": [4.2, 2.6, 1.4], "yaw_deg": 45, "shortcut": true},
+  {"id": "pit_canal_breach_wall", "tier": 2, "at": [-145, -18.7, -235], "size": [4.2, 2.6, 1.4], "yaw_deg": 45, "shortcut": true, "model": "world_two/pit_barricade", "parts": "world_two/pit_barricade_broken", "stays": ["Stumps"]},
   {"id": "pit_leach_pad_crib", "tier": 1, "at": [165, -18.7, -235], "size": [2.4, 1.6, 2], "yaw_deg": 20},
-  {"id": "pit_west_haul_barricade", "tier": 2, "at": [-245, -58.7, -70], "size": [3.8, 2.6, 1.4], "yaw_deg": 12, "shortcut": true},
+  {"id": "pit_west_haul_barricade", "tier": 2, "at": [-245, -58.7, -70], "size": [3.8, 2.6, 1.4], "yaw_deg": 12, "shortcut": true, "model": "world_two/pit_barricade", "parts": "world_two/pit_barricade_broken", "stays": ["Stumps"]},
   {"id": "pit_adit_east_bulkhead", "tier": 3, "at": [235, -58.5, -20], "size": [4, 3, 1.5], "yaw_deg": -72, "shortcut": true},
   {"id": "pit_barge_apron_wall", "tier": 3, "at": [-255, -68.5, 225], "size": [4, 3, 1.5], "yaw_deg": 75, "shortcut": true},
   {"id": "pit_deep_adit_housing", "tier": 4, "at": [195, -58.4, 40], "size": [3.4, 3.2, 3], "yaw_deg": -25}
