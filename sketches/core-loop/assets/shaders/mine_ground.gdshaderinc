@@ -141,7 +141,7 @@ Surface mine_ground(Surface base, vec3 p, vec3 n, float grade, float road, float
 	// A graded road: a packed bed, a windrow of stones the grader pushed aside, and the ruts of loaded wheels.
 	float lane = laid.r * 2.0;
 	float single = laid.g * 8.0;
-	if ((lane < 1.6 || single < 5.4) && flat_ground > 0.0) {
+	if ((lane < 1.95 || single < 5.4) && flat_ground > 0.0) {
 		vec2 step_m = vec2(1.0) / world_works_rect.zw;
 		vec2 lean = vec2(textureLod(world_works, vec3(at + vec2(step_m.x, 0.0), 0.0), 0.0).r - textureLod(world_works, vec3(at - vec2(step_m.x, 0.0), 0.0), 0.0).r,
 				textureLod(world_works, vec3(at + vec2(0.0, step_m.y), 0.0), 0.0).r - textureLod(world_works, vec3(at - vec2(0.0, step_m.y), 0.0), 0.0).r);
@@ -151,12 +151,12 @@ Surface mine_ground(Surface base, vec3 p, vec3 n, float grade, float road, float
 		vec2 out_track = veer / max(length(veer), 1e-4);
 		float d = lane * 5.5;
 		// Everything the road leaves beside it has faded out where this part of the ground ends.
-		float within = 1.0 - smoothstep(7.5, 8.7, d);
+		float within = 1.0 - smoothstep(9.4, 10.6, d);
 		// The edge is no line: broad bays and short tongues, then the gravel thins over two metres into
 		// clumps and single stones. The noise lattices are turned so no wave repeats along the road.
 		mat2 turn = mat2(vec2(0.79, 0.61), vec2(-0.61, 0.79));
 		vec2 turned = turn * p.xz;
-		float bay = d + 2.2 * (world_patch(turned / 4.3) - 0.5);
+		float bay = d + 2.2 * (world_patch(turned / 4.3) - 0.5) + world_road_wander(p.xz);
 		float edge = bay + 1.7 * (world_patch(turned.yx / 1.15 + 31.0) - 0.5);
 		float held = (1.0 - smoothstep(4.3, 6.5, edge)) * flat_ground * within;
 		// A grader leaves its ridge in heaps, with long gaps between. It follows the bays, not the tongues.
@@ -204,11 +204,11 @@ Surface mine_ground(Surface base, vec3 p, vec3 n, float grade, float road, float
 			base.occlusion *= 1.0 - 0.3 * ridge * (1.0 - stones.ah.a);
 		}
 		// The water cart runs down one side and stops. What it wets dries from the edges.
-		float damp = smoothstep(0.49, 0.56, worn.r + 0.11 * clod + 0.05 * grit) * held * (1.0 - brow);
+		float damp = smoothstep(0.49, 0.56, worn.r + 0.11 * clod + 0.05 * grit + 0.45 * (world_patch(p.xz / 6.5 + 37.0) - 0.5)) * held * (1.0 - brow);
 		base.albedo *= 1.0 - 0.46 * damp;
 		base.roughness -= 0.17 * damp;
 
-		float wander = 0.34 * (world_patch(p.xz * 0.061 + 2.0) - 0.5) + 0.10 * clod;
+		float wander = 0.34 * (world_patch(p.xz * 0.061 + 2.0) - 0.5) + 0.10 * clod + 0.3 * world_road_wander(p.xz);
 		// On the incline the wheels keep to 0.82 and 3.1 metres (quarry_ground()). The ruts here run into those.
 		float join = smoothstep(0.05, 0.60, brow);
 		float axle = mix(d, road, join);
