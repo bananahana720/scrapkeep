@@ -22,9 +22,11 @@ signal panel_gained(panel_id: String, count: int, at: Vector3, jackpot: bool)
 signal evolution_fired(part_id: String)
 signal player_hit(amount: float, source: String)
 # Everything shown about one accepted blow, sent once by run_state just before
-# player_hit: amount, source, from (Vector3.INF when it has no side), attack,
-# marked, shove and the physics frame.
+# player_hit: amount, lost (what armour and health paid of it), source, from (Vector3.INF when it
+# has no side), attack, marked, shove and the physics frame.
 signal player_blow(blow: Dictionary)
+# A strike slid off a ball at speed: it cost nothing. `from` is where the attacker stands, like `side` in player_blow.
+signal blow_glanced(from: Vector3)
 signal escape_window(seconds: float)
 signal player_died
 signal enemy_killed(kind: String, at: Vector3, scrap_value: int)
@@ -103,6 +105,7 @@ signal tree_picked(class_id: String, node_id: String, depth: int)
 
 signal caisson_knock(at: Vector3, speed: float)
 signal caisson_roof(at: Vector3)
+# It lies now. `clear` turns true once the ball is off it: only then is it solid and can be ridden.
 signal rail_fell(rail: Dictionary)
 signal world_fact(kind: String, at: Vector3)
 

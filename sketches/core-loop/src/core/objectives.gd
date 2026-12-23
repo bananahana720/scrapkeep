@@ -95,7 +95,7 @@ const TAGS := {
 
 const EMPTY_READING := {"state": "", "sealed": false, "engaged": false, "fight": "plating", "staggered": false,
 	"struggling": false, "distance": INF, "card": false, "site_at_hand": false, "yard_locked": false,
-	"mount": "", "job": "", "phase": 0, "open": false, "quiet": false, "stuck": false}
+	"mount": "", "job": "", "phase": 0, "open": false, "quiet": false, "stuck": false, "asleep": false}
 
 
 static func glyph(id: String) -> String:
@@ -178,6 +178,8 @@ static func choose(reading: Dictionary) -> String:
 				return "charge_beacon"
 			if not r["engaged"] and r["site_at_hand"]:
 				return "find_activity"
+			if r["asleep"]:
+				return ""
 			if r["fight"] == "posture":
 				if r["job"] == IN_TUBE:
 					return IN_TUBE

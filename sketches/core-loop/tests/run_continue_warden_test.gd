@@ -2,6 +2,7 @@ extends SceneTree
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const T := preload("res://tests/support/t.gd")
+const Count := preload("res://src/combat/dam_count.gd")
 const SHELL := "riveted_shell"
 
 # The Warden is beaten and the way out is open, with its cards unchosen. It stays so, with the same cards.
@@ -21,8 +22,10 @@ func _cards(game) -> Array:
 
 func _run() -> void:
 	await _c.start(1)
+	await _timber()
 	var game = _c.game
 	game.run.add_cogs(300)
+	_t.check("this Warden hides the beacon", not game.flow.beacon.visible)
 	game.flow.unseal()
 	await _c.ticks(4)
 	var cards := _cards(game)
@@ -36,6 +39,7 @@ func _run() -> void:
 	_t.eq("the run after the Warden is as it was", _c.difference(before, _c.held()), "")
 	_t.check("the Warden stays beaten", not game.flow.sealed and not is_instance_valid(game.flow.warden) and game.flow.state_name() == "gates", game.flow.state_name())
 	_t.eq("the same cards hang there", _cards(game), cards)
+	_t.check("the beacon stays hidden", not game.flow.beacon.visible)
 	await _c.ticks(200)
 	_t.check("nothing wakes a Warden again", game.flow.state_name() == "gates" and not is_instance_valid(game.flow.warden))
 
@@ -85,6 +89,37 @@ func _run() -> void:
 	await _over_the_launch()
 	_c.close()
 	quit(_t.verdict())
+
+
+# The Dam's Warden sends timber down its sheet, and a rider who breaks it is paid. The fight starts over after Continue;
+# what it has paid stays paid.
+func _timber() -> void:
+	_t.eq("the first timber pays", await _smash_timber(), 12)
+	_t.eq("the second pays too", await _smash_timber(), 12)
+	_c.game.flow.keep_now()
+	for time in ["once", "twice"]:
+		_t.check("Continue in the middle of the fight, %s" % time, await _c.again())
+		_t.eq("the first timber pays nothing more, %s" % time, await _smash_timber(), 0)
+		_c.game.flow.keep_now()
+	_t.eq("the second pays nothing more", await _smash_timber(), 0)
+	_t.eq("a third one pays", await _smash_timber(), 12)
+
+
+# Puts a fast ball in the way of a falling timber; what the run gets for it.
+func _smash_timber() -> int:
+	var game = _c.game
+	var w = game.flow.warden
+	var d = w.mount_driver
+	if not game.flow.engaged():
+		game.combat.strike(w, "ram", 1.0)
+	d.count.phase = 2
+	d.count.time = Count.COUNT + 0.9 * d.TIMBER_TIME
+	d.timber = true
+	game.player.reset_to(d.log_position(w), Vector3(0.0, 0.0, Count.SKIM + 4.0))
+	var scrap: int = game.run.scrap
+	d.step(w, 0.0)
+	_t.check("the timber breaks", game.flow.engaged() and not d.timber)
+	return game.run.scrap - scrap
 
 
 # The ball is in the air to the next park: everything comes along, the held tool and its charges too.

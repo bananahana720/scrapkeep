@@ -1,4 +1,0 @@
-{"assets": [
-  {"id": "ticket_desk", "path": "res://assets/models/camp/story/ticket_desk.glb", "class": "prop", "ships": true, "loader": "Islands ticket desk prop", "desk_height_m": 0.7, "seat_height_m": 0.36, "provenance": {"recipe": "tools/blender/camp/story/trace_props.py", "note": "Folding ticket desk (desk height 0.70 m, leg room to 0.62 m, stool seat height 0.36 m, free leg/stool room behind desk). Separate nodes: Stool, Stamp, TicketPile (0.08x0.12x0.04 m), CashTin (child CashTinLid on -Z hinge), PriceBoard (child price_board_face)."}},
-  {"id": "ticket_price_board", "path": "res://assets/textures/camp/story/ticket_price_board.png", "class": "texture", "ships": true, "loader": "ticket_desk.glb price board face", "provenance": {"recipe": "tools/blender/camp/story/trace_props.py", "note": "Hand-painted fare board graphic (no text)."}}
-]}
