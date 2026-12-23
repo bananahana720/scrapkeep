@@ -6,6 +6,7 @@ extends SceneTree
 # PLANT --plant-braking-wind -> [the world never brakes a rolling ball]
 # PLANT --plant-line-cut -> [the line stays]
 # PLANT --plant-standing-throw -> [a ball that hardly moves is not thrown]
+# PLANT --plant-push-on-read -> [a place that only reads the ball leaves it alone]
 
 # Nothing takes the wheel from a rolling ball. Every place the world or an enemy
 # pushes the ball is found in the source and driven for real, against a ball at
@@ -30,6 +31,8 @@ const Industrial := preload("res://src/world/events/industrial.gd")
 const Natural := preload("res://src/world/events/natural.gd")
 const NeutralWorks := preload("res://src/world/neutral_works.gd")
 const HungMachine := preload("res://src/world/hung_machine.gd")
+const BallSense := preload("res://src/combat/ball_sense.gd")
+const WishThing := preload("res://src/world/wish_thing.gd")
 const World := preload("res://src/world/world.gd")
 const FenderRun := preload("res://src/world/fender_run.gd")
 const T := preload("res://tests/support/t.gd")
@@ -74,10 +77,14 @@ const PLACES := {
 	"world/world.gd:_on_neutral_player_hit": {"drive": "neutral"},
 	"world/hung_machine.gd:_on_died": {"drive": "hung"},
 	"world/fender_run.gd:_strike": {"drive": "drum"},
+	# Found by name only: each calls something else `carry`. `untouched` runs them and asks that the ball stays as it was.
+	"combat/ball_sense.gd:sense": {"drive": "sense", "force": true, "untouched": true},
+	"world/wish_thing.gd:_take": {"drive": "wish", "untouched": true},
 }
 
 
 class Run extends RefCounted:
+	var extra := {}
 	func damage(_amount: float, _source := "") -> void:
 		pass
 	func lose_scrap(_amount: int, _at: Vector3, _cause: String) -> int:
@@ -134,6 +141,24 @@ class NaturalProbe extends Natural:
 		_strike_ball(row, ball)
 
 
+class WishProbe extends WishThing:
+	# The post stands where the ball is, so this step takes the thing off it.
+	func touch(context) -> void:
+		ctx = context
+		context.run.extra = {}
+		if _stand == null:
+			_stand = Node3D.new()
+			add_child(_stand)
+		_stand.global_position = context.player.shown_position()
+		_id = "probe"
+		_physics_process(0.0)
+
+
+class Flow extends RefCounted:
+	func in_stage() -> bool:
+		return true
+
+
 class NeutralProbe extends World:
 	func hit(push: Vector3) -> void:
 		_on_neutral_player_hit(0.0, push, "works_surge")
@@ -172,6 +197,8 @@ var _table := false
 var _world: Node3D
 var _player: PlayerBall
 var _made: Array = []
+# Whether an `untouched` place was really run.
+var _reached := false
 
 
 func _initialize() -> void:
@@ -356,6 +383,15 @@ func _driver(kind: String, push: Vector3, delta: float) -> Callable:
 			probe.ctx = context
 			_made.append(probe)
 			return func(): probe.hit(push * NeutralWorks.SURGE_BALL_TOSS + Vector3.UP * NeutralWorks.SURGE_BALL_LIFT)
+		"sense":
+			return func(): _reached = BallSense.of(_player, ball + Vector3(3.0, 0.0, 1.0), 1.0).gap < INF
+		"wish":
+			var probe := WishProbe.new()
+			_world.add_child(probe)
+			context.merge({"flow": Flow.new(), "root": null})
+			return func():
+				probe.touch(context)
+				_reached = WishThing.Wishes.carried(context.run) == "probe"
 		"hung":
 			return func(): _smash_hung(true, delta)
 		"drum":
@@ -431,6 +467,11 @@ func _case(kind: String, row: Dictionary, speed: float, heading: String, hz: int
 	var apply := _driver(kind, push, delta) if kind != "" else Callable()
 	if T.plant_active("--plant-flip-hit") and kind == "cave_in":
 		apply = func(): _player.set_velocity_now(-_player.state.velocity)
+	if T.plant_active("--plant-push-on-read") and row.get("untouched", false) and kind != "":
+		var read := apply
+		apply = func():
+			read.call()
+			_player.shove(Vector3.BACK * 8.0)
 	if T.plant_active("--plant-braking-wind") and kind == "wash":
 		apply = func(): _player.add_external_accel(-_flat(_player.state.velocity).normalized() * 40.0)
 	var before: Vector3 = _player.state.velocity
@@ -484,6 +525,7 @@ func _measure(place: String, row: Dictionary, hz: int) -> void:
 	var worst := {"lost": 0.0, "turned": 0.0, "against": 0.0}
 	var moved := 0.0
 	var lifted := 0.0
+	_reached = false
 	for speed in SPEEDS:
 		for heading in HEADINGS:
 			if speed == 0.0 and heading != "with":
@@ -507,7 +549,10 @@ func _measure(place: String, row: Dictionary, hz: int) -> void:
 		"%s: %.0f%%" % [at, worst.lost * 100.0])
 	t.check("a hit never turns a rolling ball", worst.turned <= MOST_TURN_DEG, "%s: %.1f deg in one step" % [at, worst.turned])
 	t.check("the world never brakes a rolling ball", worst.against <= 0.01, "%s: %.2f m/s against the roll" % [at, worst.against])
-	if row.get("lifts", false):
+	if row.get("untouched", false):
+		t.check("a place that only reads the ball leaves it alone", _reached and moved <= 0.01,
+			"%s: ran %s, %.2f m/s away from a ball left alone" % [at, _reached, moved])
+	elif row.get("lifts", false):
 		t.check("a hit that lifts still lifts a standing ball", lifted >= 3.0, "%s: %.1f m/s up" % [at, lifted])
 	else:
 		t.check("the ball still feels it", moved >= 3.0, "%s: %.1f m/s" % [at, moved])
