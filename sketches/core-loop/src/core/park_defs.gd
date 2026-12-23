@@ -131,7 +131,7 @@ const SURFACES := {
 		"stack": "world_three", "beds": Vector4(14, 0, 1, 2), "floor": HIGHDRAFT,
 		"rock_shader": "res://assets/park/highdraft_wall.gdshader", "tops": GRANITE_TOPS,
 		# Yards where people worked, laid with dry stone.
-		"paved": ["loom_yard", "loom_net_pad", "loom_bench", "mooring_pad", "quay_winch_pad", "kite_winch_pad", "lookout_shoulder", "rope_field"],
+		"paved": ["loom_yard", "loom_net_pad", "loom_bench", "mooring_pad", "quay_winch_pad", "kite_winch_pad", "lookout_shoulder"],
 	},
 	"park_crown": {
 		"stack": "world_three", "beds": Vector4(10, 0, 1, 2), "floor": HIGHDRAFT,
@@ -155,6 +155,17 @@ const LIGHT := {
 		"grade": {"top": Color("80b6e4"), "horizon": Color("f8dfbd"), "recolor": 0.2, "highlight": 4.0,
 			"glow": Color("50361a"), "energy": 1.0},
 		"lamps": {"count": 6, "energy": 0.18, "range": 4.0, "attenuation": 1.4, "every": 0.25}},
+	# Under a rock roof the sun only comes in by the holes, so its shadow has to reach across the cave.
+	# What fills the rest is daylight thrown back by brown rock, never blue: the ground does not mirror the sky it cannot see.
+	"park_sinkhole": {"sky": "hdri", "ambient": Color("9a7c5e"), "energy": 1.30, "exposure": 1.12, "saturation": 1.08,
+		"sun_rotation": Vector3(-58.0, -15.0, 0.0), "sun_color": Color("ffedd0"), "sun_energy": 3.4, "shadow_reach": 420.0,
+		"fill": 0.19, "fill_color": Color("c8a880"), "horizon_fill": 0.19, "ground_fill": 0.16,
+		"fog_tint": Color("6b5d4e"), "fog_sky_affect": 0.10,
+		"bounce": {"adjustment_contrast": 1.02, "reflected_light_source": Environment.REFLECTION_SOURCE_DISABLED},
+		"lamps": {"count": 6, "energy": 8.0, "range": 38.0, "attenuation": 0.90, "every": 0.25,
+			"specular": 0.03, "colour": Color("ffe3bf")},
+		"grade": {"top": Color("8fb4d8"), "horizon": Color("e8d8c0"), "recolor": 0.2, "highlight": 4.0,
+			"glow": Color("50361a"), "energy": 1.1}},
 }
 
 const PARK_PLACEMENTS := {

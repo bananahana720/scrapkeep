@@ -7,7 +7,7 @@ const Profile := preload("res://src/core/profile.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Codex review w18 (tech #1): a companion piece earned mid-stage was lost to a restart (pause
-# menu Restart, or held R), because only a stage entry or a run end wrote it to the profile and
+# menu Restart), because only a stage entry or a run end wrote it to the profile and
 # new_run reseeds from the profile. On a saving profile, the piece an activity pays reaches the
 # profile on disk at once; a stage retry keeps it; a quit and Continue (whose zone entrance
 # predates the piece) keeps it and does not write the older companion back over the profile; and
@@ -90,7 +90,7 @@ func _run() -> void:
 	disk = Profile.new(profile.path)
 	disk.load_profile()
 	_t.eq("the resumed stage entry's save kept the piece on disk", disk.companion().get("owned", []), earned.get("owned", []))
-	# Restart from the pause menu: the same call held R makes with a run store.
+	# Restart from the pause menu.
 	var menu = _game.get_node_or_null("PauseMenu")
 	while menu == null:
 		await process_frame

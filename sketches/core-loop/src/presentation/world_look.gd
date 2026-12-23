@@ -73,8 +73,8 @@ const ARENAS := {
 }
 const BOWL_SCRIPT := "res://src/boss/arena.gd"
 const DAYLIT_ARENAS := {"brindle": {"world": 1, "time": "noon", "over": {
-	"ground_fill": 0.0, "sun_rotation": Vector3(-28.0, -32.0, 0.0), "sun_color": Color("f6e8d4"), "sun_energy": 2.30,
-	"ambient": Color("96aec6"), "energy": 0.28, "fog_tint": Color("b8b8b8"),
+	"ground_fill": 0.10, "sun_rotation": Vector3(-28.0, -32.0, 0.0), "sun_color": Color("f6e8d4"), "sun_energy": 2.30,
+	"ambient": Color("96aec6"), "energy": 1.0, "fog_tint": Color("b8b8b8"),
 	"exposure": 1.06, "saturation": 1.12,
 	"grade": {"top": Color("9cb2c8"), "horizon": Color("e6dfd2"), "recolor": 0.24, "highlight": 6.0,
 		"glow": Color("48443e"), "energy": 1.02},
@@ -186,15 +186,15 @@ const DISTRICT_GRADES := {
 	"pit_headframe_collar": {"time": "noon", "ground_add": 0.035, "ambient": Color("a8b9ce"), "fog_tint": Color("bcc1c2"),
 		"grade": {"top": Color("608dc0"), "horizon": Color("e1c9aa"), "glow": Color("413028")},
 		"exposure_add": -0.06, "saturation_add": -0.04},
-	"sinkhole_malpais_tube": {"time": "afternoon", "ambient": Color("3e5472"), "fog_tint": Color("2d4056"),
-		"grade": {"top": Color("1c2e48"), "horizon": Color("b87442"), "glow": Color("8e4822")},
-		"exposure_add": -0.08, "saturation_add": -0.04},
-	"sinkhole_cenote_room": {"time": "afternoon", "ambient": Color("42708c"), "fog_tint": Color("346074"),
-		"grade": {"top": Color("183e58"), "horizon": Color("8eb2be"), "glow": Color("487686")},
-		"exposure_add": -0.10, "saturation_add": -0.06},
-	"sinkhole_caisson_gallery": {"time": "afternoon", "ambient": Color("526682"), "fog_tint": Color("425268"),
-		"grade": {"top": Color("243854"), "horizon": Color("d48c4e"), "glow": Color("a85e2a")},
-		"exposure_add": -0.05, "saturation_add": -0.02},
+	"sinkhole_malpais_tube": {"time": "afternoon", "ambient": Color("9a7c5e"), "fog_tint": Color("6b5d4e"),
+		"grade": {"top": Color("8fb4d8"), "horizon": Color("e8d8c0"), "glow": Color("50361a")},
+		"exposure_add": 0.0, "saturation_add": 0.0},
+	"sinkhole_cenote_room": {"time": "afternoon", "ambient": Color("917e6d"), "fog_tint": Color("625f5c"),
+		"grade": {"top": Color("7ab6e7"), "horizon": Color("dcdacf"), "glow": Color("4a3827")},
+		"exposure_add": 0.0, "saturation_add": 0.0},
+	"sinkhole_caisson_gallery": {"time": "afternoon", "ambient": Color("a27a50"), "fog_tint": Color("725b40"),
+		"grade": {"top": Color("a0b2c9"), "horizon": Color("f2d6b1"), "glow": Color("55340b")},
+		"exposure_add": 0.0, "saturation_add": 0.0},
 	"islands_mesas": {"time": "golden", "ambient": Color("bcc2ca"), "fog_tint": Color("9db4cc"),
 		"grade": {"top": Color("4a74a8"), "horizon": Color("d8cdb8"), "glow": Color("6a5a44")},
 		"exposure_add": 0.02, "saturation_add": 0.02},
@@ -475,6 +475,7 @@ static func environment(look: Dictionary, air: bool) -> Dictionary:
 		values["reflected_light_source"] = Environment.REFLECTION_SOURCE_DISABLED
 	elif look.sky == "workshop" or look.sky == "hdri":
 		values["background_mode"] = Environment.BG_SKY
+		values["reflected_light_source"] = Environment.REFLECTION_SOURCE_BG
 		values["fog_sky_affect"] = look.get("fog_sky_affect", 0.72)
 		if look.sky == "hdri":
 			values["sky"] = Palette.hdri_sky()
@@ -505,6 +506,12 @@ static func sky_rows(look: Dictionary) -> Array:
 	return [{"object": Palette.hdri_sky().sky_material, "values": values}]
 
 
+# Where the light of a look falls, as a direction.
+static func sun_way(look: Dictionary) -> Vector3:
+	var r: Vector3 = look.sun_rotation
+	return -Basis.from_euler(Vector3(deg_to_rad(r.x), deg_to_rad(r.y), 0.0)).z
+
+
 # Bounce follows the key azimuth. Cancel the key pitch locally so light
 # always comes from below, even at noon. It cannot light an upward flat.
 static func ground_light(look: Dictionary) -> Dictionary:
@@ -521,6 +528,8 @@ static func lights(look: Dictionary, sun: DirectionalLight3D) -> Array:
 	var r: Vector3 = look.sun_rotation
 	result.append({"object": sun, "values": {"shadow_normal_bias": 0.30, "light_color": look.sun_color, "light_energy": look.sun_energy,
 		"visible": look.sun_visible, "rotation": Vector3(deg_to_rad(r.x), deg_to_rad(r.y), 0.0)}})
+	if look.has("shadow_reach"):
+		result[-1]["values"]["directional_shadow_max_distance"] = look.shadow_reach
 	var ground := sun.get_node_or_null("GroundBounce") as DirectionalLight3D
 	if ground != null:
 		result.append({"object": ground, "values": ground_light(look)})

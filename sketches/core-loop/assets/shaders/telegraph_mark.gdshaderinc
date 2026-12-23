@@ -31,6 +31,8 @@ uniform vec3 uv1_scale = vec3(1.0);
 uniform vec3 uv1_offset = vec3(0.0);
 uniform float stripe_pitch = 0.5;
 uniform float stripe_tape = 0.0;
+// 1: red light. Bars only where the fill has reached, a faint wash everywhere else.
+uniform float stripe_lamp = 0.0;
 uniform vec3 tape_dark : source_color = vec3(0.55);
 uniform float tape_share = 0.35;
 uniform vec3 hazard_col : source_color = vec3(1.0, 0.353, 0.235);
@@ -152,6 +154,12 @@ void fragment() {
 	// Analytical world-locked diagonal hazard stripes foreshortening-compensated for ~20-35 deg
 	// gameplay camera pitch so stripes project as bold, crisp ~45-degree warning bars at speed.
 	float diag = (world_xz.x * 0.90 - world_xz.y * 0.44) / (stripe_pitch * 1.65);
+	if (stripe_lamp > 0.5 && drive == 2 && clip.z < -1.5) {
+		// A body comes down this lane: the bars are arrowheads along its way.
+		float along_lane = dot(offset, heading);
+		float off_mid = abs(dot(offset, vec2(heading.y, -heading.x)));
+		diag = (along_lane + off_mid * 0.9) / (stripe_pitch * 1.65);
+	}
 	float saw = abs(fract(diag) - 0.5) * 2.0;
 	float dark_w = stripe_tape > 0.5 ? clamp(tape_share + 0.12, 0.25, 0.62) : 0.48;
 	float fw = clamp(fwidth(diag) * 2.0, 0.004, 0.28);
@@ -162,6 +170,12 @@ void fragment() {
 			? mix(tape_dark * 0.56, vec3(1.18), is_light)
 			: mix(ink_col, hazard_col, is_light);
 	vec4 albedo_tex = vec4(stripe_rgb, 1.0);
+	if (stripe_lamp > 0.5) {
+		float bar = smoothstep(0.42 - fw, 0.42 + fw, saw);
+		bar = mix(bar, 0.58, impact_stripe_blend(world_xz) * is_fill);
+		albedo_tex = vec4(vec3(1.0), mix(1.0, mix(0.16, 1.9, bar), is_fill));
+		back_ink = 0.0;
+	}
 #else
 	vec4 albedo_tex = vec4(1.0);
 #endif
