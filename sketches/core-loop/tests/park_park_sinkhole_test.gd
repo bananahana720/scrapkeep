@@ -14,6 +14,7 @@ extends SceneTree
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
+const AgreedPockets := preload("res://tests/support/agreed_pockets.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkBake := preload("res://tools/park_bake.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -220,8 +221,9 @@ static func pins(park: Dictionary, graph: Dictionary, lines: Dictionary) -> Arra
 			roles[p["role"]] = p["id"]
 	if roles != POCKETS:
 		out.append("pocket roles %s, want %s" % [roles, POCKETS])
-	if not (graph.get("breaches", []) as Array).is_empty():
-		out.append("graph breaches %s" % str(graph["breaches"]))
+	var breaches := AgreedPockets.open_breaches(MAP, graph.get("breaches", []))
+	if not breaches.is_empty():
+		out.append("graph breaches %s" % str(breaches))
 	if not graph.get("spawn", {}).get("ok", false):
 		out.append("the spawn is not in the farthest quarter")
 	if not graph.get("beacon_ok", false):

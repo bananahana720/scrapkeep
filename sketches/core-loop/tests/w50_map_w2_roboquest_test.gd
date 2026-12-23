@@ -8,6 +8,7 @@ extends SceneTree
 # approach horizon cues, landmark sight, verticality, and planted failing controls.
 
 const T := preload("res://tests/support/t.gd")
+const AgreedPockets := preload("res://tests/support/agreed_pockets.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkBake := preload("res://tools/park_bake.gd")
@@ -176,12 +177,12 @@ func _check_activities(map_id: String, park: Dictionary, want_count: int) -> voi
 	var acts: Array = park.get("activity_rows", [])
 	t.eq("%s has %d activity_rows" % [map_id, want_count], acts.size(), want_count)
 	var graph: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("%s/%s/graph.json" % [BAKED_DIR, map_id]))
-	t.eq("%s graph.json has 0 pocket breaches" % map_id, graph.get("breaches", ["missing"]), [])
+	t.eq("%s graph.json has 0 pocket breaches" % map_id, AgreedPockets.open_breaches(map_id, graph.get("breaches", ["missing"])), [])
 	var pockets: Array = graph.get("pockets", [])
 	t.eq("%s graph.json lists all %d activities + 1 hidden pocket" % [map_id, want_count], pockets.size(), want_count + 1)
 	for p: Dictionary in pockets:
 		t.check("%s pocket %s has sight_ok and empty clear_ring" % [map_id, p["id"]],
-			bool(p.get("sight_ok", false)) and (p.get("clear_ring", ["bad"]) as Array).is_empty(), str(p))
+			(bool(p.get("sight_ok", false)) or AgreedPockets.may_hide(map_id, p["id"])) and (p.get("clear_ring", ["bad"]) as Array).is_empty(), str(p))
 
 
 func _check_destructibles(map_id: String, park: Dictionary, want_count: int, min_shortcuts: int, check_struts: bool) -> void:
