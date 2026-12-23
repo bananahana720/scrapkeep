@@ -91,6 +91,8 @@ func _run() -> void:
 	w = await _again()
 	await _no_hook(w)
 	w = await _again()
+	await _shrugs(w)
+	w = await _again()
 	d = w.mount_driver
 	p.body().velocity_setting.connect(func(): writes += 1)
 	game.events.fight_phase_changed.connect(func(_fight, phase, total): phases.append([phase, total]))
@@ -207,6 +209,54 @@ func _no_hook(w) -> void:
 		kept = kept and p.kit.hooked and p.kit.anchor.is_equal_approx(bite)
 	t.check("a hook that holds something else keeps it while the aim crosses the drum", kept)
 	p.source.hold = {}
+
+
+# What the water did not carry is answered, and never like a hit that counted.
+func _shrugs(w) -> void:
+	var view = _winch(w)
+	var d = w.mount_driver
+	var hz := Engine.physics_ticks_per_second
+	_place(1.05, Vector3.BACK)
+	game.ctx.spawner.strike(w, "bolt", 1.0)
+	for i in 2 * hz:
+		await physics_frame
+	for blow in ["ram", "slam", "bolt"]:
+		_place(1.05, Vector3.BACK)
+		d.count.time = -2.0
+		game.ctx.spawner.strike(w, blow, 300.0)
+		var away := 0.0
+		var swings := 0
+		var was := 0.0
+		for i in int(1.2 * hz):
+			if i == int(0.3 * hz):
+				game.ctx.spawner.strike(w, blow, 300.0)
+			await physics_frame
+			var now: float = view.wreck_at().z - w.family_point_at().z
+			away = maxf(away, now)
+			swings += int(now > 1.0 and was <= 1.0)
+			was = now
+		t.check("a %s on the dry drum: it swings away once and hangs still again" % blow, away > 3.0 and swings == 1 and absf(was) < 0.1, str([away, swings, was]))
+		t.eq("a %s on the dry drum breaks nothing" % blow, w.chunks_left(), 3)
+	d.count.time = -2.0
+	game.player.reset_to(d.crest(w) + Vector3.FORWARD * 4.0, Vector3.BACK * 6.0)
+	var touched := 0.0
+	for i in hz / 2:
+		await physics_frame
+		touched = maxf(touched, view.wreck_at().z - w.family_point_at().z)
+	t.check("a ball that jumps into the dry drum is answered too", touched > 3.0 and w.chunks_left() == 3, "%.1f m" % touched)
+	for i in hz:
+		await physics_frame
+	d.count.time = Count.COUNT
+	game.player.reset_to(game.ctx.terrain.drop_point(d.foot(w).x, d.foot(w).z + 1.0, 1.05), Vector3.BACK * 24.0)
+	for i in 2 * hz:
+		if w.chunks_left() < 3:
+			break
+		await physics_frame
+	var shrug := 0.0
+	for i in hz / 2:
+		await physics_frame
+		shrug = maxf(shrug, view.wreck_at().z - w.family_point_at().z)
+	t.check("a blow that counts is not shrugged off", w.chunks_left() == 2 and shrug < 0.5, "%.1f m" % shrug)
 
 
 func _winch(w):
