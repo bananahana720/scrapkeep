@@ -855,7 +855,7 @@ func _setup_gameplay_controls() -> void:
 		launch_take.prepare_swipe()
 		launch_take.first_start = _first_start
 	launch_take.finished.connect(_on_take_finished)
-	launch_take.settling_changed.connect(sync_holds)
+	launch_take.settling_changed.connect(_on_settling_changed)
 	notes = _take_script(FIELD_NOTES_PATH).new()
 	notes.name = "FieldNotes"
 	add_child(notes)
@@ -1122,7 +1122,7 @@ func _prepare_controls() -> void:
 	launch_take = (load(LAUNCH_TAKE_PATH) as Script).new()
 	add_child(launch_take)
 	launch_take.finished.connect(_on_take_finished)
-	launch_take.settling_changed.connect(sync_holds)
+	launch_take.settling_changed.connect(_on_settling_changed)
 	notes = (load(FIELD_NOTES_PATH) as Script).new()
 	notes.name = "FieldNotes"
 	add_child(notes)
@@ -1965,6 +1965,14 @@ func _shop_pausing() -> bool:
 
 func pause_wanted() -> bool:
 	return _pause_toggled or _notes_held or _shop_pausing() or (launch_take != null and launch_take.settling)
+
+
+# Anything that changes the state while the loading screen has time stopped frees the mouse,
+# so when the screen lets time go, the mouse goes back to whoever should have it.
+func _on_settling_changed() -> void:
+	sync_holds()
+	if not launch_take.settling:
+		recapture_mouse()
 
 
 # A counter takes controls without stopping time. A start card can take just the pointer.
