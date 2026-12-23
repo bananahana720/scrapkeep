@@ -41,6 +41,13 @@ const DOWN_M := 8.0
 # Rope and stone take turns. Between the end of one warning and the start of the next the floor is quiet: longer
 # after the first cut than after the second.
 const BETWEEN_S: Array[float] = [3.5, 2.5]
+# Standing still is no shelter. A ball that creeps for so long gets one rope after another, and from the third on they
+# come faster. It can jump a rope but hardly leave the stone's ring, so no stone falls on it. Rolling is the way out.
+const CREEPS_MPS := 4.0
+const STANDS_S := 2.0
+const PRESS_S := 1.5
+const ROLLS_MPS := 8.0
+const ROLLS_S := 1.0
 const BALLAST_WARN := 1.15
 # The stone comes down so far ahead of the middle of its ring, where the ball sees it land.
 const STONE_AHEAD := 5.0
@@ -90,6 +97,7 @@ var tilt_away := Vector3.FORWARD
 var lean_deg := LEAN_DEG.duplicate()
 var between_s := BETWEEN_S.duplicate()
 var down_s := DOWN_S
+var press_s := PRESS_S
 # Ropes thrown since the last stone.
 var ropes_running := 0
 
@@ -121,6 +129,8 @@ var _launch := Vector3.ZERO
 var _hazards: Array[Dictionary] = []
 var _reload := 2.0
 var _still := 0.0
+var _stands := false
+var _rolls := 0.0
 var _down := 0.0
 var _next_string := 0
 var _near := false
@@ -470,11 +480,11 @@ static func ballast_mark(parent: Node, terrain, at: Vector3, v: Vector3) -> Node
 
 
 func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
-	_still = _still + delta if v.length() < 5.0 else 0.0
 	if w.target.state.grounded:
 		_down += delta
 	elif at.y > w.terrain.height(at.x, at.z) + DOWN_M:
 		_down = 0.0
+	_watch_pace(v.slide(Vector3.UP).length(), delta)
 	if open() and not _missed:
 		_reload = maxf(_reload, QUIET_S)
 		return
@@ -483,18 +493,30 @@ func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 		return
 	var string := _next_string if _next_string >= 0 and not gone[_next_string] else _next_rope(0)
 	var warn := PLUCK_WARN
-	# A ball that stands can jump a rope but hardly leave the stone's ring, so it gets a second rope, never a third.
-	var stands := _still > 0.65
-	if string >= 0 and ropes_running < (2 if stands else 1):
+	var pause: float = between_s[clampi(cuts() - 1, 0, 1)]
+	if string >= 0 and (_stands or ropes_running == 0):
 		_throw_rope(w, string, at, v)
 		ropes_running += 1
-	elif not stands:
+		if _stands and ropes_running >= 2:
+			pause = press_s
+	elif _still <= 0.65:
 		_drop_stone(w, at, v)
 		ropes_running = 0
 		warn = BALLAST_WARN
 	else:
 		return
-	_reload = warn + between_s[clampi(cuts() - 1, 0, 1)]
+	_reload = warn + pause
+
+
+# Does the ball stand? Only one that has been down for a while can, and only rolling on for a while ends it.
+func _watch_pace(pace: float, delta: float) -> void:
+	_still = _still + delta if pace < CREEPS_MPS and _down >= down_s else 0.0
+	_rolls = _rolls + delta if pace > ROLLS_MPS else 0.0
+	if not _stands:
+		_stands = _still >= STANDS_S
+	elif _rolls >= ROLLS_S or _down < down_s:
+		_stands = false
+		_reload = maxf(_reload, between_s[clampi(cuts() - 1, 0, 1)] + (0.0 if _hazards.is_empty() else PLUCK_WARN))
 
 
 func _throw_rope(w, string: int, at: Vector3, v: Vector3) -> void:

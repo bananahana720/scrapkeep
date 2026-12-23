@@ -278,7 +278,7 @@ func _floor_wakes(player: Player, hand: Warden, driver, hz: int) -> void:
 
 
 # Nothing falls while the ball flies, nor in its first second and a half on the ground. Then rope and stone take turns with
-# a pause between them, for a ball that rolls in a ring and at last stands still.
+# a pause between them. A ball that stands gets rope after rope until it rolls again.
 func _rhythm(player: Player, driver, hz: int, pause: float) -> void:
 	while driver.threats() > 0:
 		await physics_frame
@@ -286,52 +286,65 @@ func _rhythm(player: Player, driver, hz: int, pause: float) -> void:
 		driver.between_s.assign([1.0, 1.0])
 	if T.plant_active("--plant-early"):
 		driver.down_s = 0.0
-	var thrown: int = driver.plucks + driver.stones
+	if T.plant_active("--plant-shelter"):
+		driver.press_s = INF
 	player.reset_to(Vector3(-40, 100, 480), Vector3.BACK * SPEED)
-	player.source.hold = {"move": Vector2(0, 1)}
-	var down := -1
-	var starts: Array[float] = []
-	var ends: Array[float] = []
-	var kinds := ""
-	var stood := ""
-	var was: int = driver.plucks
-	var busy := false
-	for tick in hz * 32:
-		if tick == hz * 20:
-			player.source.hold = {"brake_held": true}
-		if T.plant_active("--plant-ropes"):
-			driver.ropes_running = 0
-		# A ring of about 40 m round the middle of the bowl.
-		player.drive_basis = Basis.looking_at((player.shown_position() - Vector3(0, 0, 520)).slide(Vector3.UP).normalized().rotated(Vector3.UP, 1.75))
-		await physics_frame
-		if down < 0 and player.state.grounded:
-			down = tick
-		if driver.plucks + driver.stones > thrown:
-			thrown = driver.plucks + driver.stones
-			starts.append(float(tick) / hz)
-			var kind := "R" if driver.plucks > was else "S"
-			was = driver.plucks
-			kinds += kind
-			if tick > hz * 22:
-				stood += kind
-		elif busy and driver.threats() == 0:
-			ends.append(float(tick) / hz)
-		busy = driver.threats() > 0
-	player.source.hold = {}
-	if not t.check("the rhythm is heard", starts.size() >= 5 and ends.size() >= 4 and down > 0, "%s from %s" % [kinds, down]):
+	var roll := await _listen(player, driver, hz, 18.0, true)
+	if not t.check("the rhythm is heard", roll.starts.size() >= 3 and roll.ends.size() >= 3 and roll.down > 0.0, str(roll)):
 		return
-	t.check("the first blow waits until the ball has been down for 1.5 s", starts[0] - float(down) / hz >= 1.48,
-			"down at %.2f s, blow at %.2f s" % [float(down) / hz, starts[0]])
-	t.check("never three ropes in a row", not kinds.contains("RRR") and kinds.contains("S"), kinds)
+	t.check("the first blow waits until the ball has been down for 1.5 s", roll.starts[0] - roll.down >= 1.48, str(roll))
+	t.check("rope and stone take turns", not roll.kinds.contains("RR") and not roll.kinds.contains("SS"), roll.kinds)
 	var least := INF
 	var three := INF
-	for k in range(1, starts.size()):
-		least = minf(least, starts[k] - ends[k - 1])
-	for k in range(2, ends.size()):
-		three = minf(three, ends[k] - ends[k - 2])
-	t.check("the floor is quiet between two blows", least >= pause - 0.03, "%.2f s, %s" % [least, kinds])
+	for k in range(1, roll.starts.size()):
+		least = minf(least, roll.starts[k] - roll.ends[k - 1])
+	for k in range(2, roll.ends.size()):
+		three = minf(three, roll.ends[k] - roll.ends[k - 2])
+	t.check("the floor is quiet between two blows", least >= pause - 0.03, "%.2f s, %s" % [least, roll.kinds])
 	t.check("at most two blows fall within 6 s", three > 6.0, "three in %.2f s" % three)
-	t.check("a ball that stands still meets two ropes at most, and no stone", stood.length() <= 2 and not stood.contains("S"), stood)
+	while driver.threats() > 0:
+		await physics_frame
+	player.reset_to(Vector3(-40, 47, 480), Vector3.ZERO)
+	var stand := await _listen(player, driver, hz, 15.0, false)
+	t.check("standing still is no shelter", stand.kinds.length() >= 4, str(stand))
+	t.check("no stone falls on a ball that stands", not stand.kinds.contains("S"), stand.kinds)
+	var again := await _listen(player, driver, hz, 10.0, true)
+	var after: Array = range(again.starts.size()).filter(func(k: int) -> bool: return again.starts[k] >= again.rolls)
+	if t.check("a ball that rolls again is still fought", not after.is_empty(), str(again)):
+		t.check("rolling brings the pause back, and then a stone", again.starts[after[0]] - again.rolls >= pause - 0.03
+				and again.kinds[after[0]] == "S", str(again))
+
+
+# When each blow was announced and fell, "R" or "S" for each, when the ball came down, and since when it has rolled for
+# a second. It rolls in a ring of about 40 m round the middle of the bowl, or it brakes.
+func _listen(player: Player, driver, hz: int, seconds: float, rolling: bool) -> Dictionary:
+	var out := {"starts": [], "ends": [], "kinds": "", "down": -1.0, "rolls": INF}
+	var ropes: int = driver.plucks
+	var stones: int = driver.stones
+	var busy: bool = driver.threats() > 0
+	var fast := 0
+	player.source.hold = {"move": Vector2(0, 1)} if rolling else {"brake_held": true}
+	for tick in ceili(seconds * hz):
+		if T.plant_active("--plant-ropes"):
+			driver.ropes_running = 0
+		player.drive_basis = Basis.looking_at((player.shown_position() - Vector3(0, 0, 520)).slide(Vector3.UP).normalized().rotated(Vector3.UP, 1.75))
+		await physics_frame
+		var now := float(tick) / hz
+		if out.down < 0.0 and player.state.grounded:
+			out.down = now
+		fast = fast + 1 if player.state.velocity.slide(Vector3.UP).length() > 8.0 else 0
+		if fast >= hz and out.rolls == INF:
+			out.rolls = now
+		if driver.plucks > ropes or driver.stones > stones:
+			out.starts.append(now)
+			out.kinds += "R" if driver.plucks > ropes else "S"
+			ropes = driver.plucks
+			stones = driver.stones
+		elif busy and driver.threats() == 0 and not out.starts.is_empty():
+			out.ends.append(now)
+		busy = driver.threats() > 0
+	player.source.hold = {}
+	return out
 
 
 # A pilot on a wheel's ride is already told which rope it leads to.
