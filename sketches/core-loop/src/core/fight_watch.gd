@@ -74,7 +74,7 @@ func last_move(move: String) -> void:
 # The detail of a fight that has been over for AFTER_S, once; otherwise empty.
 func step(delta: float, ball: Vector3) -> Dictionary:
 	_lull += delta
-	_in = _in.filter(func(enemy): return is_instance_valid(enemy) and not (enemy.has_method("is_dead") and enemy.is_dead()) \
+	_in = _in.filter(func(enemy): return is_instance_valid(enemy) and enemy.is_inside_tree() and not (enemy.has_method("is_dead") and enemy.is_dead()) \
 		and enemy.global_position.distance_to(ball) <= NEAR_M)
 	if _felled and _in.is_empty() and (_big or _fell >= MANY):
 		_over = {"count": _fell, "hit": _hurt, "untouched": not _hurt, "hit_hard": _hard}

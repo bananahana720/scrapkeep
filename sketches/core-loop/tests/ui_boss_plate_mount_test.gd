@@ -12,7 +12,7 @@ const T := preload("res://tests/support/t.gd")
 
 # The HUD seats the boss plate itself (LEGIBILITY section 4):
 # - on the slice, striking the posture Warden engages it and the plate goes up top-centre,
-#   bound to that Warden, with the objective plate under it;
+#   bound to that Warden, with the objective plate beside it;
 # - a retry takes it down, and engaging again puts it back;
 # - breaking the Warden takes it down;
 # - while a Warden's bar is up no sign that names a price or a stake is seated, and any other sign is;
@@ -117,7 +117,8 @@ func _slice() -> void:
 			await physics_frame
 		await process_frame
 		var objective: Rect2 = _game.hud.objective_rect()
-		_t.check("the objective plate sits under it", objective.has_area() and objective.position.y >= mounted.end.y,
+		_t.check("the objective plate sits beside it", objective.has_area() and objective.end.x < mounted.position.x
+			and objective.position.y >= mounted.position.y and objective.end.y <= mounted.end.y,
 			"objective %s, plate %s" % [objective, mounted])
 		plate.watch(true, 0.0)
 		_t.check("the begun fight has its bar", _game.hud.boss_bar_up())
