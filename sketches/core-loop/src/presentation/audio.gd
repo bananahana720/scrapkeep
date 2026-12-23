@@ -6089,7 +6089,6 @@ func _connect_redline() -> void:
 	var redline = ctx.player.get("redline") if ctx != null and ctx.get("player") != null else null
 	if redline == null:
 		return
-	_hits_hot_heard = redline.hits_hot
 	redline.changed.connect(func(value: float, band: int):
 		if band > _redline_band:
 			play("slammed", -6.0, Harmony.ratio(REDLINE_RUNGS[band]), "SFX", "smash_whistle")
@@ -6107,7 +6106,6 @@ func _connect_redline() -> void:
 
 const HOT_BAND := 2
 var _cool_due := false
-var _hits_hot_heard := 0
 
 
 func _tend_heat() -> void:
@@ -6117,10 +6115,6 @@ func _tend_heat() -> void:
 	if _cool_due:
 		_cool_due = false
 		play("slammed", 0.0, 1.0, "SFX", "heat_cool")
-	var hits: int = redline.hits_hot
-	if hits > _hits_hot_heard:
-		play("slammed", 0.0, 1.0, "SFX", "heat_hot_hit")
-	_hits_hot_heard = hits
 
 
 var _kettle_on := false
