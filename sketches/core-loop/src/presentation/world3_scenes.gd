@@ -118,10 +118,10 @@ const HALT_WIND_DIR := Vector2(-1.0, -0.12)
 
 # Non-solid raw-linen wind pennants at Tram Halt (places kept in one table for easy edits).
 const HALT_PENNANTS := [
-	{"at": Vector2(-22.0, -492.0), "height_m": 7.8, "lean_m": 0.56, "strip_len_m": 3.8, "strip_h_m": 0.44, "torn": false},
-	{"at": Vector2( 16.0, -490.0), "height_m": 5.4, "lean_m": 0.36, "strip_len_m": 3.2, "strip_h_m": 0.38, "torn": false},
-	{"at": Vector2(-32.0, -466.0), "height_m": 6.6, "lean_m": 0.48, "strip_len_m": 1.55, "strip_h_m": 0.42, "torn": true},
-	{"at": Vector2( 16.0, -466.0), "height_m": 7.1, "lean_m": 0.52, "strip_len_m": 3.6, "strip_h_m": 0.40, "torn": false},
+	{"at": Vector2(-22.0, -492.0), "height_m": 7.8, "lean_m": 0.56, "strip_len_m": 5.0, "strip_h_m": 0.62, "torn": false},
+	{"at": Vector2( 16.0, -490.0), "height_m": 5.6, "lean_m": 0.38, "strip_len_m": 4.8, "strip_h_m": 0.56, "torn": false},
+	{"at": Vector2(-32.0, -466.0), "height_m": 6.6, "lean_m": 0.48, "strip_len_m": 1.85, "strip_h_m": 0.48, "torn": true},
+	{"at": Vector2( 16.0, -466.0), "height_m": 7.1, "lean_m": 0.52, "strip_len_m": 3.8, "strip_h_m": 0.46, "torn": false},
 ]
 
 static func place(parent: Node3D, map, ground: Callable) -> Node3D:
@@ -478,6 +478,8 @@ static func _scene_material(kind: String, mat_cache: Dictionary) -> StandardMate
 		mat.emission_enabled = false
 	elif kind == "ash_spar_tex":
 		mat = _pbr_tex_mat("w3_scene_ash_spar", Color(0.86, 0.82, 0.74), 0.86, 0.02, ASH_SPAR_ALBEDO, ASH_SPAR_NORMAL, ASH_SPAR_ROUGH)
+	elif kind == "ash_pole_warm":
+		mat = _pbr_tex_mat("w3_scene_ash_pole_warm", Color(0.76, 0.60, 0.42), 0.90, 0.0, ASH_SPAR_ALBEDO, ASH_SPAR_NORMAL, ASH_SPAR_ROUGH)
 	elif kind == "ash_beam_tex":
 		mat = _pbr_tex_mat("w3_scene_ash_beam", Color(0.82, 0.77, 0.69), 0.86, 0.02, ASH_BEAM_ALBEDO, ASH_BEAM_NORMAL, ASH_BEAM_ROUGH)
 	elif kind == "hemp_tex":
@@ -537,7 +539,7 @@ static func _build_halt_pennants(map, ground: Callable) -> Node3D:
 	var wind := HALT_WIND_DIR.normalized()
 	var wind3 := Vector3(wind.x, 0.0, wind.y)
 	var mat_cache := {}
-	var pole_mat := _scene_material("ash_spar_tex", mat_cache)
+	var pole_mat := _scene_material("ash_pole_warm", mat_cache)
 	var rope_mat := _scene_material("hemp_tex", mat_cache)
 	var cloth_mat := _make_pennant_linen_material(wind3)
 
@@ -689,11 +691,11 @@ void vertex() {
 }
 
 void fragment() {
-	// Plain raw matte linen, straw-cream with gentle woven texture and edge dust.
+	// Plain raw matte linen, slightly warmer straw-cream with gentle woven texture and edge dust.
 	float weave = sin(UV.x * 180.0) * 0.025 + sin(UV.y * 42.0) * 0.025;
 	float edge = smoothstep(0.0, 0.14, UV.y) * smoothstep(0.0, 0.14, 1.0 - UV.y);
 	float wear = 1.0 - 0.10 * v_u - 0.08 * v_torn * smoothstep(0.55, 1.0, v_u);
-	vec3 linen = vec3(0.84, 0.80, 0.70) * (0.94 + weave + 0.06 * edge) * wear;
+	vec3 linen = vec3(0.88, 0.79, 0.62) * (0.94 + weave + 0.06 * edge) * wear;
 	ALBEDO = linen;
 	ROUGHNESS = 0.94;
 	METALLIC = 0.0;
