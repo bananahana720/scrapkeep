@@ -3,7 +3,8 @@ extends SceneTree
 # The openings in the Sinkhole's roof as the eye finds them from below. A look that leaves an opening just over the
 # roof's edge ends on the opening's wall: nothing shows between the two, neither the sky nor the back of the roof.
 # And beside the opening the wall stays over the roof: where it came through, the sun drew white splinters on the rock.
-# Planted: the walls lifted off the roof's edge, and the walls sunk through the roof.
+# The land over the cave shows its upper side only: a piece that lies upside down hangs in an opening as a pale splinter.
+# Planted: the walls lifted off the roof's edge, the walls sunk through the roof, and one piece of land turned over.
 
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -29,6 +30,7 @@ const SINK_M := 3.0
 var _t := T.new("cave_vault_openings_test")
 var _roof := PackedVector3Array()
 var _walls := PackedVector3Array()
+var _land := PackedVector3Array()
 
 
 func _initialize() -> void:
@@ -55,6 +57,8 @@ func _run() -> void:
 			_roof.append_array(view.mesh.get_faces())
 		elif String(view.name).begins_with("Throat"):
 			_walls.append_array(view.mesh.get_faces())
+		elif String(view.name).begins_with("Land"):
+			_land.append_array(view.mesh.get_faces())
 	parent.free()
 	_t.check("the roof and the openings' walls are drawn", _roof.size() > 3000 and _walls.size() > 3000, "%d and %d" % [_roof.size() / 3, _walls.size() / 3])
 	var slits := _slits(row, vault, ground, _walls)
@@ -67,7 +71,20 @@ func _run() -> void:
 	_t.check("planted, walls %.1f m over the roof's edge: every opening has a slit" % LIFT_M, lifted.values().all(func(found: Array) -> bool: return not found.is_empty()))
 	var sunk := _through(row, _moved(-SINK_M))
 	_t.check("planted, walls sunk by %.0f m: they come through the roof at every opening" % SINK_M, sunk.values().all(func(found: Array) -> bool: return not found[0].is_empty()))
+	var turned := _turned(_land)
+	_t.check("no piece of the land hangs upside down", _land.size() > 3000 and turned.is_empty(), "%d of %d, first %s" % [turned.size(), _land.size() / 3, turned.slice(0, 6)])
+	_t.check("planted, one piece of land turned over: it is found", _turned(PackedVector3Array([_land[0], _land[2], _land[1]])).size() == 1)
 	quit(_t.verdict())
+
+
+# The middles of all pieces that show their front to the cave below.
+func _turned(faces: PackedVector3Array) -> Array:
+	var found := []
+	for k in range(0, faces.size(), 3):
+		if (faces[k + 2] - faces[k]).cross(faces[k + 1] - faces[k]).y <= 0.0:
+			var middle := (faces[k] + faces[k + 1] + faces[k + 2]) / 3.0
+			found.append(Vector2(middle.x, middle.z).round())
+	return found
 
 
 func _moved(up: float) -> PackedVector3Array:

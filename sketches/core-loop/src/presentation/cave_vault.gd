@@ -79,6 +79,8 @@ const SHAFT_SPREAD := 0.25
 const THROAT := [Vector2(0.99, 4.0), Vector2(1.10, 6.5), Vector2(1.03, 10.0), Vector2(1.17, 13.0)]
 const THROAT_TOP := 1.24
 const THROAT_CLEAR_M := 1.5
+## Where along its first step the wall is held over the roof.
+const THROAT_SHARES: Array[float] = [0.25, 0.5, 0.75]
 const ROADS := ["tunnel", "half_pipe", "kicker"]
 
 var _row: Dictionary
@@ -408,7 +410,7 @@ func _sheet(land: bool) -> void:
 					var quad := [j * wide + i, j * wide + i + 1, (j + 1) * wide + i + 1, (j + 1) * wide + i]
 					if not _drawn(kind, wide, i, j):
 						continue
-					for corner: int in ([0, 1, 2, 0, 2, 3] if land else [0, 2, 1, 0, 3, 2]):
+					for corner: int in (_lying(points, quad) if land else [0, 2, 1, 0, 3, 2]):
 						var k: int = quad[corner]
 						if not seen.has(k):
 							seen[k] = verts.size()
@@ -436,6 +438,17 @@ func _sheet(land: bool) -> void:
 
 func _land(x: float, z: float) -> float:
 	return floor_at(z) + float(_row["top"]) + _big.get_noise_2d(x * 0.8 + 300.0, z * 0.8) * 5.0
+
+
+# The halves of a cell of the land that lie the right way up. Where its points moved out to a ragged rim, a half can
+# turn over: from the cave it was seen as a pale splinter hanging free in the opening.
+func _lying(points: PackedVector3Array, quad: Array) -> Array:
+	var out := []
+	for half: Array in [[0, 1, 2], [0, 2, 3]]:
+		var from := points[quad[half[0]]]
+		if (points[quad[half[2]]] - from).cross(points[quad[half[1]]] - from).y > 0.0:
+			out.append_array(half)
+	return out
 
 
 # Whether a cell of the sheet keeps a piece of rock: none in a hole and none too deep in the wall.
@@ -499,7 +512,13 @@ func _throat_line(hole: Dictionary, foot: Vector3) -> PackedVector3Array:
 		var y := minf(foot.y + step.y, high - 1.0)
 		var broken := _small.get_noise_3d(foot.x * 2.0, y * 2.0, foot.z * 2.0) * 1.4
 		var at: Vector2 = hole["at"] + off * step.x + off.normalized() * broken
-		line.append(Vector3(at.x, maxf(y, ceiling(at.x, at.y) + THROAT_CLEAR_M), at.y))
+		y = maxf(y, ceiling(at.x, at.y) + THROAT_CLEAR_M)
+		if line.size() == 1:
+			# On its first step the wall climbs over the roof next to it, also where the roof climbs faster than it runs.
+			for share: float in THROAT_SHARES:
+				var between := Vector2(foot.x, foot.z).lerp(at, share)
+				y = maxf(y, foot.y + (ceiling(between.x, between.y) - foot.y) / share + THROAT_CLEAR_M)
+		line.append(Vector3(at.x, y, at.y))
 	var top: Vector2 = hole["at"] + off * THROAT_TOP
 	line.append(Vector3(top.x, maxf(high, line[-1].y + 1.0), top.y))
 	return line
