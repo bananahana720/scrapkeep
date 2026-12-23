@@ -839,11 +839,10 @@ func _lift_bar(gate: Node3D) -> void:
 
 # A lift still under way stops the moment the gate changes again, with the bar back where it rests.
 func _end_lift(gate: Node3D) -> void:
-	var lift := gate.get_meta("lift", null) as Tween
-	if lift == null:
+	if not gate.has_meta("lift"):
 		return
+	(gate.get_meta("lift") as Tween).kill()
 	gate.remove_meta("lift")
-	lift.kill()
 	var bar := gate.get_node_or_null("ArchFrame/LockBar") as Node3D
 	if bar != null:
 		bar.position = BAR_REST
