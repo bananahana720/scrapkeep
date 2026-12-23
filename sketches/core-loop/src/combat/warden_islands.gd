@@ -334,6 +334,8 @@ func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 	_swing = -1.0
 	_meet = Vector3.INF
 	var way := v.slide(Vector3.UP).normalized()
+	# He comes down this way when the ball has hardly any speed left to say it.
+	_meet_way = way
 	var across := way.cross(Vector3.UP)
 	var rope := slice_at(i, at.y).slide(Vector3.UP) - CENTRE
 	_lean_side = across * (-1.0 if rope.dot(across) > 0.0 else 1.0)

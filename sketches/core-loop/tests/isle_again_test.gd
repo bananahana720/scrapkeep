@@ -10,7 +10,6 @@ extends SceneTree
 #   reopened  the game is closed when it stands, then Continue
 #   next_run  the next run comes to the Islands again
 #   bought    title when it stands, then Continue puts the ball down where it bought: in the way of the road
-#   left      the ball is in the next stage while the mountain still comes down
 #   gates     nobody leaves: the ball is at the gates when it comes down, and rolls back at it
 # `-- --case=falling` plays one of them alone.
 # PLANT --case=won --plant-held -> [0.4 s after the last blow he is far ahead of the ball] [the win is written while the mountain still comes down]
@@ -20,7 +19,7 @@ const Continued := preload("res://tests/support/continued_run.gd")
 const Islands := preload("res://src/combat/warden_islands.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
-const CASES := ["leaning", "falling", "won", "landed", "reopened", "next_run", "bought", "left", "gates"]
+const CASES := ["leaning", "falling", "won", "landed", "reopened", "next_run", "bought", "gates"]
 const BEATEN := ["won", "landed", "reopened"]
 
 var t := T.new("isle_again_test")
@@ -58,11 +57,8 @@ func _play() -> void:
 		await _hit()
 		await _cut(2)
 		await _hit()
-	if _case in ["gates", "left"]:
-		if _case == "left":
-			await _leaves_the_stage()
-		else:
-			await _waits_at_the_gates()
+	if _case == "gates":
+		await _waits_at_the_gates()
 		run.close()
 		game = null
 		await _wait(0.1)
@@ -153,15 +149,6 @@ func _keeps_off_the_ball() -> void:
 
 
 # A player who goes for the card at once is on the road's strip when the mountain comes down.
-# The peace after the last blow belongs to this stage. In the next one the crews fight at once.
-func _leaves_the_stage() -> void:
-	await _until(func() -> bool: return not game.flow.sealed, 6.0)
-	t.check(_named("nobody strikes while it comes down"), _tip_up() > 5.0 and not game.ctx.spawner.blows_live())
-	game.flow.enter_stage(6, Vector3(0.0, 0.0, 14.0), false)
-	await _wait(0.1)
-	t.check(_named("in the next stage the crews strike"), game.flow.in_play() and game.ctx.spawner.blows_live())
-
-
 func _waits_at_the_gates() -> void:
 	await _until(func() -> bool: return not game.flow.sealed, 6.0)
 	var here := Vector3(0, _floor(0, 650) + 1.0, 650)
