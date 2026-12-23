@@ -4,7 +4,8 @@ extends Node3D
 # round's ring is a small one at the point of impact. A thin ring running out ahead of the blow's own
 # means the ball's blow landed on the beat (in brass: the third machine of a pin streak): the shape
 # says it, not the light.
-# There is one ring. While it lives only a harder hit takes it over, so a flurry never piles up.
+# One machine wears the full ring: while it lives only a harder hit takes it over. In a crowd up to two
+# more machines wear a thin one each, the hardest hits first, so a flurry never piles up past three.
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -23,6 +24,8 @@ const RUNNER_FROM := 1.15
 const RUNNER_TO := 1.5
 const RUNNER_GONE_S := 0.25
 const RUNNER_BAND := 0.07
+## The other machines of a crowd that wear a ring at the same time, a thin one.
+const SIDE_COUNT := 2
 
 const _SHADER := """
 shader_type spatial;
@@ -60,6 +63,17 @@ void fragment() {
 }
 """
 
+class Beside:
+	var node: MeshInstance3D
+	var mat: ShaderMaterial
+	var age := GONE_S
+	var rank := -1
+	var outer_m := 0.0
+	var peak := 1.0
+	var follow: WeakRef
+	var offset := Vector3.ZERO
+
+
 var reduced_motion := false
 
 var _node: MeshInstance3D
@@ -73,6 +87,7 @@ var _outer_m := 0.0
 var _peak := 1.0
 var _follow: WeakRef
 var _offset := Vector3.ZERO
+var _sides: Array[Beside] = []
 
 
 static var _shader_cache: Shader
@@ -130,6 +145,12 @@ func _init() -> void:
 	_runner_mat = _make_material()
 	_runner_mat.set_shader_parameter("band", RUNNER_BAND)
 	_runner = _make_ring(_runner_mat)
+	for i in SIDE_COUNT:
+		var side := Beside.new()
+		side.mat = _make_material()
+		side.mat.set_shader_parameter("band", RUNNER_BAND)
+		side.node = _make_ring(side.mat)
+		_sides.append(side)
 
 
 func _make_ring(mat: ShaderMaterial) -> MeshInstance3D:
@@ -145,27 +166,69 @@ func _ready() -> void:
 	set_process(false)
 
 
-## `beat` is an ImpactLook.CONTACT row, `at` the point struck. Returns false while a ring at least as
-## hard is still up.
+## `beat` is an ImpactLook.CONTACT row, `at` the point struck. Returns false where no ring went up:
+## `target` already wears one at least as hard, or three harder hits are up.
 func show_on(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.0, at := Vector3.INF) -> bool:
 	var rank := int(beat.rank)
+	var half := half_width(target)
+	var outer := half * 2.0 * float(beat.width)
+	var offset := at - target.global_position if beat.get("at_contact", false) and at.is_finite() else Vector3.ZERO
+	var wears: bool = live() and _follow.get_ref() == target
 	if live() and rank <= _rank:
-		return false
+		return not wears and _put_aside(target, rank, outer, Color(tint, 1.0), FlashGuard.info(governed_alpha), offset)
+	if live() and not wears:
+		_demote()
+	for side in _sides:
+		if side.follow != null and side.follow.get_ref() == target:
+			_drop(side)
 	_rank = rank
 	_age = 0.0
 	_doubled = false
+	_runner.visible = false
 	_follow = weakref(target)
-	var half := half_width(target)
-	_outer_m = half * 2.0 * float(beat.width)
+	_outer_m = outer
 	_peak = FlashGuard.info(governed_alpha)
 	_mat.set_shader_parameter("tint", Color(tint, 1.0))
 	_mat.set_shader_parameter("band", float(beat.band))
 	_mat.set_shader_parameter("pull", half * 1.4)
-	_offset = at - target.global_position if beat.get("at_contact", false) and at.is_finite() else Vector3.ZERO
+	_offset = offset
 	_node.global_position = target.global_position + _offset
 	_node.visible = true
 	set_process(true)
 	_draw()
+	return true
+
+
+## The full ring's machine keeps a thin one, for the rest of its time, when a harder hit takes the ring.
+func _demote() -> void:
+	var target: Node3D = _follow.get_ref()
+	if target != null and target.is_inside_tree():
+		_put_aside(target, _rank, _outer_m, colour(), _peak, _offset, _age)
+
+
+## A thin ring on `target`, in a free place or the lightest hit's.
+func _put_aside(target: Node3D, rank: int, outer: float, tint: Color, peak: float, offset: Vector3, age := 0.0) -> bool:
+	var place: Beside = null
+	for side in _sides:
+		if side.follow != null and side.follow.get_ref() == target:
+			place = side
+			break
+		if place == null or side.rank < place.rank:
+			place = side
+	if rank <= place.rank:
+		return false
+	place.rank = rank
+	place.age = age
+	place.outer_m = outer
+	place.peak = peak
+	place.follow = weakref(target)
+	place.offset = offset
+	place.mat.set_shader_parameter("tint", tint)
+	place.mat.set_shader_parameter("pull", half_width(target) * 1.4)
+	place.node.global_position = target.global_position + offset
+	place.node.visible = true
+	set_process(true)
+	_draw_beside(place)
 	return true
 
 
@@ -177,7 +240,9 @@ func double(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.0
 	if not its_own:
 		if live() and _rank > int(beat.rank):
 			return false
-		clear()
+		if live() and _follow.get_ref() != target:
+			_demote()
+		_drop_full()
 		show_on(target, beat, tint, governed_alpha)
 	_rank = maxi(_rank, int(beat.rank))
 	_doubled = true
@@ -192,20 +257,49 @@ func double(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.0
 ## A stronger mark (the kill stamp) is about to be drawn within `reach` of the ring: it takes the spot.
 func release(at: Vector3, reach: float) -> void:
 	if live() and _node.global_position.distance_to(at) <= reach:
-		clear()
+		_drop_full()
+	for side in _sides:
+		if side.rank >= 0 and side.node.global_position.distance_to(at) <= reach:
+			_drop(side)
 
 
 func clear() -> void:
+	_drop_full()
+	for side in _sides:
+		_drop(side)
+	set_process(false)
+
+
+func _drop(side: Beside) -> void:
+	side.age = GONE_S
+	side.rank = -1
+	side.follow = null
+	side.node.visible = false
+
+
+func _drop_full() -> void:
 	_age = GONE_S
 	_rank = -1
 	_doubled = false
 	_node.visible = false
 	_runner.visible = false
-	set_process(false)
 
 
 func live() -> bool:
 	return _age < GONE_S
+
+
+## How many machines wear a ring.
+func count() -> int:
+	return int(live()) + _sides.reduce(func(n: int, side: Beside): return n + int(side.rank >= 0), 0)
+
+
+## The width of the thin ring `target` wears beside the full one.
+func beside_m(target: Node3D) -> float:
+	for side in _sides:
+		if side.rank >= 0 and side.follow.get_ref() == target:
+			return side.outer_m
+	return 0.0
 
 
 func outer_m() -> float:
@@ -243,20 +337,37 @@ func _process(delta: float) -> void:
 
 
 func step(delta: float) -> void:
-	if not live():
-		return
-	_age += delta
-	if not live():
-		clear()
-		return
-	var target: Node3D = _follow.get_ref() if _follow != null else null
-	if target != null and target.is_inside_tree() and target.visible:
-		_node.global_position = target.global_position + _offset
-	_draw()
+	if live():
+		_age += delta
+		if not live():
+			_drop_full()
+		else:
+			var target: Node3D = _follow.get_ref() if _follow != null else null
+			if target != null and target.is_inside_tree() and target.visible:
+				_node.global_position = target.global_position + _offset
+			_draw()
+	for side in _sides:
+		if side.rank < 0:
+			continue
+		side.age += delta
+		if side.age >= GONE_S:
+			_drop(side)
+			continue
+		var target: Node3D = side.follow.get_ref()
+		if target != null and target.is_inside_tree() and target.visible:
+			side.node.global_position = target.global_position + side.offset
+		_draw_beside(side)
+	if count() == 0:
+		set_process(false)
+
+
+func _draw_beside(side: Beside) -> void:
+	_size(side.node, side.outer_m, side.age)
+	side.mat.set_shader_parameter("alpha", _fading(side.age, side.peak, GONE_S))
 
 
 func _draw() -> void:
-	var alpha_now := _fading(GONE_S)
+	var alpha_now := _fading(_age, _peak, GONE_S)
 	_size(_node, _outer_m, _age)
 	_mat.set_shader_parameter("alpha", alpha_now)
 	_mat.set_shader_parameter("heat", FlashGuard.whiten(0.7) if _age < BRIGHT_S * 0.5 else 0.0)
@@ -266,11 +377,11 @@ func _draw() -> void:
 		var left := 1.0 - _age / RUNNER_GONE_S
 		var share := RUNNER_FROM if reduced_motion else lerpf(RUNNER_FROM, RUNNER_TO, 1.0 - left * left)
 		_runner.basis = Basis.IDENTITY.scaled(Vector3.ONE * _outer_m * share)
-		_runner_mat.set_shader_parameter("alpha", _fading(RUNNER_GONE_S))
+		_runner_mat.set_shader_parameter("alpha", _fading(_age, _peak, RUNNER_GONE_S))
 
 
-func _fading(gone_s: float) -> float:
-	return _peak * (1.0 - clampf((_age - BRIGHT_S) / (gone_s - BRIGHT_S), 0.0, 1.0))
+static func _fading(age: float, peak: float, gone_s: float) -> float:
+	return peak * (1.0 - clampf((age - BRIGHT_S) / (gone_s - BRIGHT_S), 0.0, 1.0))
 
 
 func _size(node: MeshInstance3D, metres: float, since: float) -> void:

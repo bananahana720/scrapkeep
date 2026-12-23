@@ -122,9 +122,9 @@ func _run() -> void:
 	ring.show_on(machine, ImpactLook.CONTACT.heavy, Palette.ARC)
 	ring.step(0.02)
 	t.check("the next ram off the beat has no thin ring", is_zero_approx(ring.runner_m()) and is_equal_approx(ring.band(), thick))
-	t.check("two rings take over from an equal ring on another machine",
+	t.check("two rings take over from an equal ring on another machine, which keeps a thin one",
 		ring.double(other, ImpactLook.CONTACT.heavy, Palette.BRASS) and ring.centre().is_equal_approx(other.global_position)
-		and ring.colour().is_equal_approx(Color(Palette.BRASS, 1.0)))
+		and ring.colour().is_equal_approx(Color(Palette.BRASS, 1.0)) and ring.beside_m(machine) > 0.0)
 	ring.clear()
 	ring.show_on(machine, ImpactLook.CONTACT.wreck, cream)
 	t.check("but not from a harder one", not ring.double(other, ImpactLook.CONTACT.heavy, cream) and ring.centre().is_equal_approx(machine.global_position))
@@ -140,4 +140,27 @@ func _run() -> void:
 	t.check("a kill elsewhere leaves it", ring.live())
 	ring.release(ring.centre() + Vector3(1.0, 0.0, 0.0), 3.0)
 	t.check("a kill stamp on the same spot takes it", not ring.live())
+
+	var crowd: Array[Machine] = []
+	for i in 4:
+		var one := Machine.new()
+		root.add_child(one)
+		one.global_position = Vector3(i * 8.0, 0.0, 20.0)
+		crowd.append(one)
+	ring.clear()
+	ring.show_on(crowd[0], ImpactLook.CONTACT.hit, cream)
+	ring.show_on(crowd[1], ImpactLook.CONTACT.heavy, cream)
+	ring.show_on(crowd[2], ImpactLook.CONTACT.hit, cream)
+	var fourth := ring.show_on(crowd[3], ImpactLook.CONTACT.hit, cream)
+	t.check("in a crowd at most three machines wear a ring, the hardest hit the full one", ring.count() == 3 and not fourth
+		and ring.centre().is_equal_approx(crowd[1].global_position) and is_equal_approx(ring.band(), float(ImpactLook.CONTACT.heavy.band))
+		and ring.beside_m(crowd[0]) > 0.0 and ring.beside_m(crowd[2]) > 0.0 and is_zero_approx(ring.beside_m(crowd[1])),
+		"%d rings" % ring.count())
+	t.check("a harder hit takes a thin ring's place from a lighter one", ring.show_on(crowd[3], ImpactLook.CONTACT.heavy, cream)
+		and ring.count() == 3 and ring.beside_m(crowd[3]) > 0.0)
+	ring.release(crowd[3].global_position, 2.0)
+	t.check("a kill stamp takes only the ring on its spot", ring.count() == 2 and ring.live())
+	for i in 31:
+		ring.step(0.01)
+	t.check("and all are gone by 0.3 s", ring.count() == 0)
 	quit(t.verdict())
