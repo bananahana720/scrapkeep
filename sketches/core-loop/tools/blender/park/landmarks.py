@@ -2087,7 +2087,12 @@ ISLE_PIVOT = 118.0
 ISLE_HAND_Y = 66.0 - 200.0
 ISLE_HAND_CLEAR = 16.0
 ISLE_TIP = (0.0, -ISLE_PIVOT, 0.0)
-ISLE_COL_RING = 23
+ISLE_COL_RING = 20
+ISLE_NEAR = (72, 44)      # sides and rings of the rock in the near view
+ISLE_TIP_RING = 33        # of those rings the first one of the tip's collider, a little above the end of the base's
+ISLE_TIP_SKIN = 0.1       # the tip's collider lies this far outside the rock, half way out to the stays on it
+ISLE_TIP_SWELL = 0.2      # and this much more under the clamps of the stays, fading out to either side
+ISLE_WINCHES = ((-1, 12.0, 34.0), (1, -24.0, 49.0))     # side, z and height of the two winches on the rim
 
 
 def isle_shift(surf, name):
@@ -2119,15 +2124,64 @@ def isle_hull_r(depth):
 
 
 def isle_tip_col():
-    """The tip collider: the hull from ring ISLE_COL_RING to the point, 16 sides, in the isle's local frame."""
+    """The tip collider: the rock of the near view itself, ring by ring, down to the point, with the six rails on it.
+
+    A plain cone let the ball up to 1.8 m into the drawn rock. The stays stand out so little that they need no edge.
+    The rails are filled down to the rock, so that nothing gets in behind them."""
     s = sky.Surf("isle_tip-col-col")
-    depth0 = sky.I_DROP * (ISLE_COL_RING / 26.0) ** 1.35
-    y0 = 200.0 - depth0
-    ring = circle((0.0, 0.0), isle_hull_r(depth0), y0, 16)
-    for i in range(16):
-        s.poly([ring[i], ring[(i + 1) % 16], ISLE_TIP], col("sandstone"), inside=(0.0, y0 - 5.0, 0.0))
-    s.poly(list(ring), col("sandstone"), inside=(0.0, y0 - 5.0, 0.0))
+    with IsleDetail(*ISLE_NEAR):
+        # Twice the sides of the picture: the same outline, with half the bend at each edge for a ball that grazes it.
+        sides, rings = sky.I_SIDES * 2, []
+        for k in range(ISLE_TIP_RING, sky.I_RINGS):
+            y, ring = 200.0 - sky.i_depth(k), []
+            for n in range(sides):
+                a = TAU * n / sides
+                r = sky.i_radius(k, a)
+                for side, z, _ in ISLE_WINCHES:
+                    # The hull counts its angles from +x, the stays from +z.
+                    off = math.remainder(TAU / 4 - a - isle_stay_way(side, *isle_stay_ends(side, z), y), TAU)
+                    r += ISLE_TIP_SWELL * (1.0 - smooth01(1.6, 3.4, abs(off) * r)) * smooth01(-98.0, -88.0, y)
+                ring.append(((r + ISLE_TIP_SKIN) * math.cos(a), y, (r + ISLE_TIP_SKIN) * math.sin(a)))
+            rings.append(ring)
+    for r0, r1 in zip(rings, rings[1:]):
+        for n in range(sides):
+            m = (n + 1) % sides
+            s.poly([r0[n], r0[m], r1[m], r1[n]], col("sandstone"), inside=(0.0, (r0[n][1] + r1[n][1]) / 2, 0.0))
+    # A little off the axis: a ray straight up it, as a hook is thrown, would slip through where all faces meet.
+    point = vadd(ISLE_TIP, (0.031, 0.0, 0.027))
+    for n in range(sides):
+        s.poly([rings[-1][n], rings[-1][(n + 1) % sides], point], col("sandstone"), inside=(0.0, rings[-1][0][1] + 1.0, 0.0))
+    s.poly(list(rings[0]), col("sandstone"), inside=(0.0, rings[0][0][1] - 5.0, 0.0))
+
+    def filling(p, q, half):
+        """From the middle of a bar between p and q back into the rock."""
+        ends = []
+        for x, y, z in (p, q):
+            r = math.hypot(x, z)
+            out, across = (x / r, 0.0, z / r), (z / r, 0.0, -x / r)
+            ends.append([vadd(vadd((0.0, y, 0.0), out, d), across, e * half) for e, d in ((-1, r * 0.75), (1, r * 0.75), (1, r), (-1, r))])
+        s.ring_solid(ends[0], ends[1], col("rust"))
+
+    for k in range(6):
+        for a, b, w, h, _ in isle_rail_bars(k):
+            beam(s, a, b, w, h, col("rust"))
+        pts = isle_rail(k)
+        for p, q in zip(pts, pts[1:]):
+            filling(p, q, 0.7)
+        for p in pts[1:-1:2]:
+            filling(vadd(p, UP, 0.3), vadd(p, UP, -0.3), 1.6)
     return s
+
+
+def isle_rail(k):
+    """The course of one of the six rails down the keel."""
+    a = TAU * (k + 0.5) / 6
+    pts = []
+    for m in range(9):
+        depth = 236.0 + 62.0 * m / 8
+        r = isle_hull_r(depth) * 0.97 + 1.4
+        pts.append((r * math.sin(a), 200.0 - depth, r * math.cos(a)))
+    return pts
 
 
 ISLE_STAY_ON = -30.0      # below this height the stay lies on the rock
@@ -2163,6 +2217,35 @@ def isle_rock_r(hull, a, y):
     return out
 
 
+def isle_rail_bars(k):
+    """The bars of a rail as (from, to, width, height, is it the last length; None for a crosspiece)."""
+    pts, bars = isle_rail(k), []
+    for p, q in zip(pts, pts[1:]):
+        # Each length runs a little into the next one, whose own end closes the joint.
+        last = q is pts[-1]
+        bars.append((p, q if last else vadd(q, sky.norm(vsub(q, p)), 0.15), 1.6, 1.1, last))
+    a = TAU * (k + 0.5) / 6
+    t = (math.cos(a), 0.0, -math.sin(a))
+    return bars + [(vadd(p, t, -1.6), vadd(p, t, 1.6), 0.6, 0.6, None) for p in pts[1:-1:2]]
+
+
+def isle_stay_ends(side, z):
+    """Where a stay leaves the elbow of its winch, and its toe on the collar."""
+    return (99.0 * side, 158.0, z), (4.2 * side, -111.0, 0.0)
+
+
+def isle_stay_way(side, elbow, toe, y):
+    """The angle at which a stay lies on the keel at height y."""
+    k = (elbow[1] - y) / (elbow[1] - toe[1])
+    x, z = elbow[0] + (toe[0] - elbow[0]) * k, elbow[2] + (toe[2] - elbow[2]) * k
+    a, r = math.atan2(x, z), math.hypot(x, z)
+    rail = side * TAU / 4
+    # Beside the rail as long as that runs, then in to the toe.
+    clear = 2.3 / r * smooth01(toe[1], ISLE_STAY_RAIL_END, y)
+    off = (a - rail) * side
+    return rail + side * max(off, clear)
+
+
 def isle_stay(s, hull, side, elbow, toe, color, collar):
     """A lifting stay from the elbow of its winch to the keel's collar: free in the air, then a strap on the rock.
 
@@ -2170,14 +2253,7 @@ def isle_stay(s, hull, side, elbow, toe, color, collar):
     is clamped down at the heights of their crosspieces and ends in a shoe that holds the collar, which reaches in to
     the radius `collar` (None far away: no clamps and no shoe)."""
     def way(y):
-        k = (elbow[1] - y) / (elbow[1] - toe[1])
-        x, z = elbow[0] + (toe[0] - elbow[0]) * k, elbow[2] + (toe[2] - elbow[2]) * k
-        a, r = math.atan2(x, z), math.hypot(x, z)
-        rail = side * TAU / 4
-        # Beside the rail as long as that runs, then in to the toe.
-        clear = 2.3 / r * smooth01(toe[1], ISLE_STAY_RAIL_END, y)
-        off = (a - rail) * side
-        return rail + side * max(off, clear)
+        return isle_stay_way(side, elbow, toe, y)
 
     def ring(y, w, proud, deep=1.2):
         a = way(y)
@@ -2221,7 +2297,7 @@ def isle_stay(s, hull, side, elbow, toe, color, collar):
 def isle_hoists(s, hull, collar):
     """Paired winches carry the lifting stays down the outside of the island."""
     far = collar is None
-    for side, z, height in [(-1, 12.0, 34.0), (1, -24.0, 49.0)]:
+    for side, z, height in ISLE_WINCHES:
         iron = lerp(col("rust"), col("copper"), 0.3 * rnd(side + 1, 7))
         def p(r, y, depth=0.0):
             return (r * side, 200.0 + y, z + depth)
@@ -2235,8 +2311,7 @@ def isle_hoists(s, hull, collar):
             beam(s, p(56, height * 0.52), p(84, height * 0.52), 3.0, 2.2, col("copper"))
             beam(s, p(40, height + 3), p(40, height - 7), 7.0, 8.0, col("charcoal"))
             tube(s, p(110, height - 4, -4), p(110, height - 4, 4), 2.5, 8, col("iron"))
-        elbow = p(99, -42)
-        toe = (4.2 * side, -111.0, 0.0)
+        elbow, toe = isle_stay_ends(side, z)
         beam(s, tip, elbow, 2.1, 2.1, iron, caps=False)
         isle_stay(s, hull, side, elbow, toe, iron, collar)
         beam(s, elbow, p(69, -42), 3.0, 3.0, col("rust"))
@@ -2253,22 +2328,15 @@ def isle_skin(view, level, sides, rings):
 
 def build_sky_island():
     base, exempt, mid, far = View("landmark_sky_island"), View("tether"), View("landmark_sky_island_mid"), View("landmark_sky_island_far")
-    isle_skin(base, "base", 72, 44)
+    isle_skin(base, "base", *ISLE_NEAR)
     st, ln = base["steel"], base["ancient_lens"]
     for k in range(6):
-        a = TAU * (k + 0.5) / 6
-        pts = []
-        for m in range(9):
-            depth = 236.0 + 62.0 * m / 8
-            r = isle_hull_r(depth) * 0.97 + 1.4
-            pts.append((r * math.sin(a), 200.0 - depth, r * math.cos(a)))
-        for p, q in zip(pts, pts[1:]):
-            # Each length runs a little into the next one, whose own end closes the joint.
-            q_in = q if q is pts[-1] else vadd(q, sky.norm(vsub(q, p)), 0.15)
-            beam(st, p, q_in, 1.6, 1.1, lerp(col("rust"), col("copper"), 0.3 * rnd(k, 7)), caps=(True, q is pts[-1]))
-        for p in pts[1:-1:2]:
-            t = (math.cos(a), 0.0, -math.sin(a))
-            beam(st, vadd(p, t, -1.6), vadd(p, t, 1.6), 0.6, 0.6, col("copper_dk"))
+        rust = lerp(col("rust"), col("copper"), 0.3 * rnd(k, 7))
+        for a, b, w, h, last in isle_rail_bars(k):
+            if last is None:
+                beam(st, a, b, w, h, col("copper_dk"))
+            else:
+                beam(st, a, b, w, h, rust, caps=(True, last))
     collar_d = 312.0
     r = isle_hull_r(collar_d) + 0.6
     for k in range(12):
@@ -2303,7 +2371,7 @@ def build_sky_island():
             p = lambda rr, a: (rr * math.cos(a), 200.0 + sky.i_crown(rr), rr * math.sin(a))
             pts = [p(r0, a0), p(r1, a0), p(r1, a1), p(r0, a1)] if j > 0 else [p(r0, a0), p(r1, a0), p(r1, a1)]
             colm.poly(pts, col("sandstone"), up=UP)
-    ks = [0, 2, 5, 8, 11, 14, 17, 20, ISLE_COL_RING]
+    ks = [0, 2, 5, 8, 11, 14, 17, ISLE_COL_RING]
     for a_, b_ in zip(ks, ks[1:]):
         r0 = [vadd(p, ISLE_SHIFT) for p in sky.i_hull_ring(a_)]
         r1 = [vadd(p, ISLE_SHIFT) for p in sky.i_hull_ring(b_)]
