@@ -291,6 +291,9 @@
    "path": "res://assets/models/park/landmark_spire.glb",
    "class": "hero_landmark",
    "ships": true,
+   "exception": {
+    "draws": 7
+   },
    "loader": "src/world/park/park_recipes.gd (a stage's landmark row places it: base mesh, -col trimesh collider, two detail shells, mid and far views; LANDMARK-CARDS.md)",
    "provenance": {
     "recipe": "tools/blender/park/landmarks.py",
@@ -339,6 +342,19 @@
    "provenance": {
     "recipe": "tools/blender/park/landmarks.py",
     "notes": "landmark_spire card of design-v3/park/LANDMARK-CARDS.md; built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "crown_spire_marks.webp",
+   "path": "res://assets/park/crown_spire_marks.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/highdraft_finishes.gd",
+   "provenance": {
+    "recipe": "tools/far_spire.py",
+    "source": "written by the recipe",
+    "licence": "CC0 1.0 Universal",
+    "note": "slices of a volume round landmark_spire: red how fresh the break, green water under ledges, blue hollows"
    }
   }
  ]

@@ -11,6 +11,9 @@ const Weapons := preload("res://src/combat/weapons.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
+## The vanes' leap reached a machine.
+signal landed(target: Node3D)
+
 const TINTS := {"arc": Color("28f6db"), "frost": Color("57afff"), "heat": Color("ff5434"), "kinetic": Color("ffae38")}
 const HINGES := {"arc": 0.38, "frost": -0.16, "heat": -0.32, "kinetic": 0.20}
 const CASTS := {
@@ -272,6 +275,7 @@ func _contact(kind: String, form: String, target: Node3D, at: Vector3) -> void:
 		_relay_ready = _clock + RELAY_REST
 		if _relay == null:
 			_relay = Relay.new()
+			_relay.landed.connect(func(reached: Node3D): landed.emit(reached))
 			add_child(_relay)
 		if form != _form or _age >= WINDUP:
 			_arm(form, at)

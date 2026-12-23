@@ -8,14 +8,15 @@ extends "res://src/combat/rival.gd"
 
 const Rope := preload("res://src/combat/rival_rope.gd")
 const View := preload("res://src/combat/rival_view.gd")
+const Aim := preload("res://src/combat/rival_aim.gd")
 
 const FISH := {
-	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "tries": 8, "looks": 3, "gave_up_beats": 1.5, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 62.0, "leap_long": 78.0, "leap_speed": 37.0, "clears": 3.0, "leap_longest": 3.6,
+	"leap_beats": 4.0, "beside": 15.0, "level": 5.0, "tries": 8, "looks": 3, "gave_up_beats": 1.5, "ahead": 12.0, "ahead_s": 1.2, "ahead_max": 34.0, "leap_max": 62.0, "leap_long": 78.0, "leap_speed": 37.0, "clears": 3.0, "comes_in_low": 0.6, "leap_longest": 3.6,
 	"view_metres": [18.0, 26.0, 36.0], "view_degrees": [35.0, 48.0, 24.0], "stays_off": 32.0, "shortest": 8.0,
 	"cast_beats": 3.0, "fly_beats": 1.0, "cast_radius": 5.5, "stuck_beats": 7.0, "swerve": 8.0, "grab": 6.0, "rope_height": 5.0, "snag": 5.0, "low_half": 0.45,
 	"rope": 12.0, "tow_seconds": 3.5, "tow_longest": 7.0, "close": 4.0, "sling_beats": 3.0, "sling_ahead": 1.0, "reel": 2.0, "reel_max": 40.0, "skid": 5.0, "slack_speed": 3.0, "slack_seconds": 1.4,
 	"wall_speed": 7.0, "wall_damage": 4.5, "wall_hardest": 20.0, "snap_speed": 15.0, "friend_damage": 2.6, "own_share": 14.0,
-	"lift_beats": 4.0, "throw_beats": 1.5, "lift_reach": 70.0, "throw_radius": 6.0, "steady_turn": 0.6, "steady_speed": 3.0, "steady_s": 0.3, "aim_longest": 1.4, "throw_reach": 105.0, "thrown_damage": 45.0, "thrown_clear": 14.0,
+	"lift_beats": 4.0, "throw_beats": 1.5, "lift_reach": 70.0, "throw_radius": 6.0, "steady_turn": 0.6, "steady_speed": 3.0, "steady_s": 0.3, "aim_longest": 1.4, "looks_again": 0.15, "tires": 3.0, "throw_reach": 105.0, "thrown_damage": 45.0, "thrown_clear": 14.0,
 	# A stand further down the way: it leaves for it early enough to be there this long before the ball, and
 	# no later than that it gives the stand up for the next. From the ball's edge a stand is clear_of off its line.
 	"there_before": 2.2, "too_late": 1.2, "off_line": 45.0, "clear_of": 8.0,
@@ -28,6 +29,11 @@ const HOOK_REST := Vector3(0.0, 0.6, -6.9)
 const JIB_TIP := Vector3(0.0, 3.1, -6.9)
 const TILT := 1.15
 const REEL := 0.5
+# Its lamp sits in its back between two plates, where the ball mostly does not see it. While it warns
+# the lamp stands up here on the mast, over everything else, and is seen from every side.
+const LAMP_UP := Vector3(0.0, 4.95, 0.4)
+const LAMP_SIZE := Vector3(1.25, 1.25, 3.8)
+const LAMP_RISES := 7.0
 
 # What it wears and loses, one piece to a good ram: size and place on its own body. None reaches
 # past its solid base, or the ball would roll into it.
@@ -91,12 +97,19 @@ var _is_ahead := false
 var _steady := 0.0
 var _heading := Vector3.ZERO
 var _rope: Node3D
+# The spot it has found for its next throw or cast, and how long that winds up.
+var _aimed := {}
+var _winds := 0.0
+var _lamp_rest := Vector3.ZERO
+var _lamp_up := 0.0
 var _tilt := 0.0
 var _tilt_way := Vector3.FORWARD
 
 
 func _begin(next: int) -> void:
 	act = next as Act
+	if next in [Act.CAST, Act.LIFT, Act.OPEN, Act.SLUMP]:
+		_went = false
 	_enter(int(READS[next]))
 	weight = WEIGHT_OPEN if is_weak() else WEIGHT
 	if is_weak():
@@ -246,8 +259,10 @@ func _step_leap(delta: float) -> void:
 			_throws = 0
 			if is_left_behind():
 				_slump()
-			else:
+			elif _finds_a_spot(Act.CAST):
 				begin_act(Act.CAST)
+			else:
+				_begin(Act.AIM)
 
 
 # On its stand ahead before the fight may begin: it swings its hook until it may.
@@ -326,8 +341,20 @@ func _step_aim(delta: float) -> void:
 	elif _steady >= float(FISH.steady_s) or _clock >= float(FISH.aim_longest):
 		if _goes_in_front():
 			return
-		_throws += 1
-		begin_act(Act.LIFT)
+		_look_in -= delta
+		if _look_in > 0.0:
+			return
+		# With a gate or a wall before every spot it does not throw yet, and in the end goes where it can.
+		_look_in = float(FISH.looks_again)
+		if _finds_a_spot(Act.LIFT):
+			_look_in = 0.0
+			_throws += 1
+			begin_act(Act.LIFT)
+		elif _clock >= float(FISH.tires):
+			_look_in = 0.0
+			_went = false
+			_hook_at = Vector3.INF
+			_begin(Act.LEAP)
 
 
 # --- the ball has driven off and left it behind ---
@@ -393,6 +420,8 @@ func _spot_in(seconds: float, reach: float) -> Vector3:
 			continue
 		if not View.shows(cam, from, ball, spot) or not View.unhidden(cam, from, spot + Vector3.UP * half_height):
 			continue
+		if not View.shows(cam, from, ball, touches_down(spot, seconds)):
+			continue
 		var faults := 0.0
 		if tried >= int(FISH.tries) or not ball_can_come(spot, ball):
 			faults += 4.0
@@ -454,7 +483,6 @@ func _unseen() -> bool:
 # Once before each act it goes where it is seen.
 func _goes_in_front() -> bool:
 	if _went or not _unseen():
-		_went = false
 		return false
 	_went = true
 	_hook_at = Vector3.INF
@@ -488,6 +516,21 @@ func seconds_over(to: Vector3, least := 0.0) -> float:
 		if over > 0.0 and t > 0.1 and t < 0.9:
 			seconds = maxf(seconds, sqrt(2.0 * over / (GRAVITY * t * (1.0 - t))))
 	return minf(ceilf(seconds / beat() - 0.01) * beat(), float(FISH.leap_longest))
+
+
+# Where a flight to this place really ends: a slab, a deck or a slope can meet its body a few metres before.
+# The ground's own height does not know them, and a line down its middle passes beside an edge its body lands on.
+# Flown tick by tick it comes in lower than on paper, so an edge it would only just clear counts as met.
+func touches_down(to: Vector3, seconds: float) -> Vector3:
+	var t := 0.9
+	var high := global_position.lerp(to, t) + Vector3.UP * (GRAVITY * seconds * seconds * 0.5 * t * (1.0 - t) - float(FISH.comes_in_low))
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _shape.shape
+	query.transform = Transform3D(_shape.global_basis, high + _shape.global_position - global_position)
+	query.motion = to - high
+	query.collision_mask = Hitscan.WORLD
+	var share := get_world_3d().direct_space_state.cast_motion(query)[0]
+	return to if share >= 1.0 else high + query.motion * share
 
 
 func _leap(to: Vector3, seconds: float) -> void:
@@ -534,9 +577,13 @@ func _pass_through(on: bool) -> void:
 func _commit() -> void:
 	var casting := act == Act.CAST
 	attack = String(row.attacks[0 if casting else 1])
-	var seconds := _wind_time(FISH.cast_beats if casting else FISH.lift_beats) + _beat_of(FISH.fly_beats if casting else FISH.throw_beats)
+	if _aimed.is_empty() and not _finds_a_spot(act):
+		_aimed = {"at": PackPressure.predict(target, _warns_for(act)), "seconds": _warns_for(act)}
+	var seconds := float(_aimed.seconds)
+	var at: Vector3 = _aimed.at
+	_aimed = {}
+	_winds = seconds - _beat_of(FISH.fly_beats if casting else FISH.throw_beats)
 	AttackBudget.claim(self, seconds)
-	var at := PackPressure.predict(target, seconds)
 	var ring := _commit_ring(Threat.Type.PROJECTILE, at, FISH.cast_radius if casting else FISH.throw_radius, 5.0,
 		Palette.BRASS if casting else Palette.HAZARD)
 	_mark = ring.center
@@ -545,6 +592,17 @@ func _commit() -> void:
 		_atk["row"] = String(ATTACK_IDS.get(attack, _atk.get("row", "")))
 	if not casting:
 		_take_up()
+
+
+# From the first of the mark to the blow.
+func _warns_for(next: int) -> float:
+	return _wind_time(FISH.cast_beats) + _beat_of(FISH.fly_beats) if next == Act.CAST else _wind_time(FISH.lift_beats) + _beat_of(FISH.throw_beats)
+
+
+func _finds_a_spot(next: int) -> bool:
+	_aimed = Aim.find(get_viewport().get_camera_3d(), get_world_3d().direct_space_state, terrain, target, _warns_for(next),
+		FISH.cast_radius if next == Act.CAST else FISH.throw_radius)
+	return not _aimed.is_empty()
 
 
 func _beat_of(beats: float) -> float:
@@ -557,7 +615,7 @@ func _wind_time(beats: float) -> float:
 
 func _step_cast(delta: float) -> void:
 	_move(delta, Vector3.ZERO)
-	_fill(_clock / (_wind_time(FISH.cast_beats) + _beat_of(FISH.fly_beats)))
+	_fill(_clock / (_winds + _beat_of(FISH.fly_beats)))
 	_whirl()
 	if _clock >= _wind_time(FISH.cast_beats):
 		_hook_from = _hook_at
@@ -576,7 +634,7 @@ func _whirl() -> void:
 func _step_fly(delta: float) -> void:
 	_move(delta, Vector3.ZERO)
 	var t := clampf(_clock / _beat_of(FISH.fly_beats), 0.0, 1.0)
-	_fill((_wind_time(FISH.cast_beats) + _clock) / (_wind_time(FISH.cast_beats) + _beat_of(FISH.fly_beats)))
+	_fill((_winds + _clock) / (_winds + _beat_of(FISH.fly_beats)))
 	# In the air it swerves after a ball that turned off a little. It costs the ball nothing.
 	var off := _ball() - _mark
 	off.y = 0.0
@@ -808,10 +866,10 @@ func _step_lift(delta: float) -> void:
 	if is_left_behind():
 		_slump()
 		return
-	_fill(_clock / (_wind_time(FISH.lift_beats) + _beat_of(FISH.throw_beats)))
+	_fill(_clock / (_winds + _beat_of(FISH.throw_beats)))
 	_whirl()
 	_carry()
-	if _clock >= _wind_time(FISH.lift_beats):
+	if _clock >= _winds:
 		_hook_from = _hook_at
 		_begin(Act.THROW)
 		_facts_phase(PHASE_STRIKE)
@@ -820,7 +878,7 @@ func _step_lift(delta: float) -> void:
 func _step_throw(delta: float) -> void:
 	_move(delta, Vector3.ZERO)
 	var t := clampf(_clock / _beat_of(FISH.throw_beats), 0.0, 1.0)
-	_fill((_wind_time(FISH.lift_beats) + _clock) / (_wind_time(FISH.lift_beats) + _beat_of(FISH.throw_beats)))
+	_fill((_winds + _clock) / (_winds + _beat_of(FISH.throw_beats)))
 	_hook_at = _hook_from.lerp(_mark, t) + Vector3.UP * sin(PI * t) * 7.0
 	_carry()
 	if t < 1.0:
@@ -942,12 +1000,27 @@ func _tell(moment: String) -> void:
 
 func _build_body() -> void:
 	super._build_body()
+	_lamp_rest = _core.position
 	for wear in WEARS:
 		_loose.append(_box(wear.size, wear.at, _dress_painted(Palette.solid(wear.tint), 1.6)))
 
 
+# It burns from the first of the mark until what it threw is down.
+func lamp_burns() -> bool:
+	return telegraph() != null and act in [Act.CAST, Act.FLY, Act.LIFT, Act.THROW]
+
+
+func _show_core() -> void:
+	super._show_core()
+	_core.position = _lamp_rest.lerp(LAMP_UP, _lamp_up)
+	if lamp_burns():
+		_core.scale = LAMP_SIZE
+		_core.material_override = _wind_material(1.0)
+
+
 func _pose_model(delta: float, blend: float) -> void:
 	super._pose_model(delta, blend)
+	_lamp_up = move_toward(_lamp_up, 1.0 if lamp_burns() else 0.0, LAMP_RISES * delta)
 	if _hook_at.is_finite():
 		_bone("Hook", _rig.global_transform.affine_inverse() * _hook_at - HOOK_REST)
 	_tilt = lerpf(_tilt, TILT if act == Act.TOW else (float(FISH.slump_tilt) if act == Act.SLUMP else 0.0), blend)
