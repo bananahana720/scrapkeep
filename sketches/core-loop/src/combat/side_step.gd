@@ -95,14 +95,22 @@ func rest(delta: float) -> void:
 	_rest = maxf(0.0, _rest - delta)
 
 
+# Whether it will jump out of this ball's way sooner or later. Asking changes nothing.
+func means_to(unit: Node3D, target, radius: float) -> bool:
+	if _rest > 0.0 or target.planar_velocity().length() < FAST_MPS or not _pack_ready(unit):
+		return false
+	var ball := BallSense.of(target, unit.global_position, radius)
+	return ball.coming() and ball.gap <= GRAZE_M and ball.above <= OVERHEAD_M
+
+
 # True while a fast ball comes straight at it and it means to jump. It stands and
 # watches then, and `phase` turns to LEAN in the tick it makes up its mind. Ask
 # only while nothing else keeps the machine busy.
 func watches(unit: Node3D, target, radius: float) -> bool:
-	if _rest > 0.0 or target.planar_velocity().length() < FAST_MPS or not _pack_ready(unit):
+	if not means_to(unit, target, radius):
 		return false
 	var ball := BallSense.of(target, unit.global_position, radius)
-	if not ball.coming() or ball.gap > GRAZE_M or ball.above > OVERHEAD_M or ball.seconds > WATCH_S:
+	if ball.seconds > WATCH_S:
 		return false
 	if _next < 0:
 		plan(next_way(), 1.0 if _rng.randf() < 0.5 else -1.0)

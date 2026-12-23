@@ -5,13 +5,15 @@ extends SceneTree
 # and the others wait until the ball has answered it. So a pack never has more than two marks on the ground.
 # Whoever rams the one that is about to strike stops its blow, the others jolt, and nobody starts another until
 # that has been felt. A ball that turns out of a mark rolls by before anybody starts again. The order comes from the run's seed and differs from one try to the next.
-# --only=60, 90, 120, ram, answer or order runs one part.
+# --only=60, 90, 120, ram, answer or order runs one part, --row=run_down, shield_wall or trio one pack.
+# Whoever means to jump out of a fast ball's way never opens, so a pack does not wait for a blow that will not come.
 # PLANT --plant-nobody-waits -> [60 Hz, trio: never more than two marks at once]
 # PLANT --plant-moving-mark -> [60 Hz, run_down: a mark stays where it appeared]
 # PLANT --plant-no-crouch -> [60 Hz, run_down: a chaser is down for 0.3 s before its mark]
 # PLANT --plant-no-pause -> [a stopped blow buys 0.4 s without another]
 # PLANT --plant-forgets-the-answer -> [trio: whoever turns out of a mark gets by without another]
 # PLANT --plant-by-heart -> [another try gets another order]
+# PLANT --plant-dodger-opens -> [run_down: somebody runs at a ball that rolls through its middle]
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
@@ -32,6 +34,23 @@ const TURN_DEG := 25.0
 # Until then the turn has not carried the ball far enough to tell.
 const NOTICES_S := 0.1
 const WARNS := ["windup", "warn"]
+# Of five balls through the middle, this many meet more than a shell.
+const MET := 4
+
+
+# Jumps aside as ever, but does not tell the pack beforehand.
+class NeverSays extends SideStep:
+	var _watching := false
+
+	func means_to(unit: Node3D, target, radius: float) -> bool:
+		return _watching and super(unit, target, radius)
+
+	func watches(unit: Node3D, target, radius: float) -> bool:
+		_watching = true
+		var does := super(unit, target, radius)
+		_watching = false
+		return does
+
 
 var _t := T.new("taking_turns_test")
 var _game
@@ -47,6 +66,8 @@ func _initialize() -> void:
 func _run() -> void:
 	var hz_before := Engine.physics_ticks_per_second
 	for row in ["run_down", "shield_wall", "trio"]:
+		if not _asked(row, "--row="):
+			continue
 		await _open(row)
 		for hz in [60, 90, 120]:
 			if _asked(str(hz)):
@@ -74,10 +95,10 @@ static func _state(enemy: Node3D) -> String:
 	return enemy.state_name() if enemy.has_method("state_name") else ""
 
 
-func _asked(part: String) -> bool:
+func _asked(part: String, flag := "--only=") -> bool:
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--only="):
-			return arg.trim_prefix("--only=") == part
+		if arg.begins_with(flag):
+			return arg.trim_prefix(flag) == part
 	return true
 
 
@@ -114,6 +135,9 @@ func _roll(retries: int, side := 0.0) -> Dictionary:
 	if T.plant_active("--plant-nobody-waits"):
 		for i in pack.size():
 			pack[i].set_meta(AttackBudget.PACK_META, 100 + i)
+	if T.plant_active("--plant-dodger-opens"):
+		for enemy in pack.filter(func(who): return "aside" in who):
+			enemy.aside = NeverSays.new()
 	var out := {"most": 0, "moved": 0.0, "low": INF, "order": []}
 	var hz := Engine.physics_ticks_per_second
 	_game.player.reset_to(_game.ctx.terrain.drop_point(YardMap.MIDDLE.x + side, YardMap.MIDDLE.y - RUN_UP, 1.0), Vector3.BACK * PACE)
@@ -184,6 +208,8 @@ func _order(row: String) -> void:
 	for retries in [0, 0, 1, 2, 3]:
 		orders.append((await _roll(0 if T.plant_active("--plant-by-heart") else retries)).order)
 	print("taking_turns %s orders: %s" % [row, orders])
+	var met := orders.filter(func(order): return order.any(func(who): return not who.begins_with("lobber"))).size()
+	_t.check(row + ": somebody runs at a ball that rolls through its middle", met >= MET, "in %d of %d rolls" % [met, orders.size()])
 	_t.eq(row + ": the same try gets the same order", orders[0], orders[1])
 	_t.check(row + ": another try gets another order", orders.slice(2).any(func(order): return order != orders[0]), str(orders))
 	_begun -= 1

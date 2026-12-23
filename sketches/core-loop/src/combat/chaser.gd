@@ -686,8 +686,9 @@ func strikes_in() -> float:
 	return maxf(0.0, WINDUP - _clock) if state == State.WINDUP else 0.0
 
 
+# Whoever means to jump out of the ball's way will not strike at it.
 func ready_to_strike(soon := 0.0) -> bool:
-	return state == State.CHASE and _rest <= soon and _knocked_speed() < 1.0 and is_on_floor()
+	return state == State.CHASE and _rest <= soon and _knocked_speed() < 1.0 and is_on_floor() and not aside.means_to(self, target, radius)
 
 
 func _led_aim(lead: float, before := 0.0) -> Vector3:
