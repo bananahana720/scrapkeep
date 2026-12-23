@@ -1,0 +1,221 @@
+extends SceneTree
+
+const Ace := preload("res://src/presentation/ace_sequencer.gd")
+const WardenMusic := preload("res://src/presentation/warden_music.gd")
+const T := preload("res://tests/support/t.gd")
+const AceStub := preload("res://tests/support/ace_stub.gd")
+
+# The rise and fall of a Warden's fight music (warden_music.gd), read from the sequencer's voices.
+# The stub tone tree stands in where the recordings are not on disk.
+
+const HARD := {"volume_db": 0.0, "lowpass_hz": null}
+
+var t := T.new("warden_music_test")
+
+
+func _initialize() -> void:
+	if not Array(DirAccess.get_files_at("res://assets/music_ace/spillway")).any(func(name): return name.ends_with(".ogg")):
+		AceStub.install()
+	_dam()
+	_every_park()
+	_back_in_fight()
+	_fall()
+	_guests()
+	_breath()
+	WardenMusic.reset_for_tests()
+	quit(t.verdict())
+
+
+func _fight(park := "spillway") -> Ace:
+	var band := Ace.new("res://assets/music_ace/%s/manifest.json" % park)
+	band.native_mode = true
+	band.start_level(0, true)
+	return band
+
+
+func _to(band: Ace, bars: float) -> void:
+	band.step_native(int(bars * int(band.clips["build"]["bar"])))
+
+
+func _loud(band: Ace, stem: String, guest := false) -> float:
+	var sum := 0.0
+	for v: Ace.Voice in band.voices + band.fading:
+		if v.stem == stem and v.guest.is_empty() != guest:
+			sum += v.effective_gain
+	return sum
+
+
+func _guest(more: Dictionary) -> Dictionary:
+	var row := {"pack": "boss_brindle", "clip": "build", "stem": "drums"}
+	row.merge(HARD)
+	row.merge(more, true)
+	return row
+
+
+# Everything that sounds, as the level of independent voices.
+func _all(band: Ace) -> float:
+	var sum := 0.0
+	for v: Ace.Voice in band.voices + band.fading:
+		sum += v.effective_gain * v.effective_gain
+	return linear_to_db(sqrt(sum) + 1e-6)
+
+
+# The dam's fight from the entrance to the way home.
+func _dam() -> void:
+	WardenMusic.reset_for_tests()
+	var band := _fight()
+	_to(band, 0.5)
+	t.check("the entrance has no tune and only a far drum", band.section == "pivot" and _loud(band, "other") == 0.0 and _loud(band, "drums") < 0.3 and _loud(band, "bass") > 0.9,
+		"%s other %.2f drums %.2f bass %.2f" % [band.section, _loud(band, "other"), _loud(band, "drums"), _loud(band, "bass")])
+	_to(band, 1.0)
+	t.check("the tune waits while the drums come nearer", band.section == "build" and _loud(band, "other") == 0.0 and _loud(band, "drums") < 0.45, "%s %.2f %.2f" % [band.section, _loud(band, "other"), _loud(band, "drums")])
+	_to(band, 4.5)
+	var fight := _all(band)
+	t.check("then the whole band plays, held back", _loud(band, "other") > 0.5 and _loud(band, "other") < 0.65 and is_equal_approx(_loud(band, "drums"), _loud(band, "bass")), "other %.2f" % _loud(band, "other"))
+	band.set_warden_state("telegraph")
+	_to(band, 1.0)
+	var second := _loud(band, "drums", true)
+	_to(band, 4.0)
+	t.check("a second drummer climbs in as the guard gives", second > 0.1 and second < 0.6 and _loud(band, "drums", true) > 0.95, "%.2f then %.2f" % [second, _loud(band, "drums", true)])
+	band.set_warden_state("open")
+	_to(band, 2.0)
+	t.check("the guard breaks: the park's tune alone", band.section == "open" and _loud(band, "drums") + _loud(band, "bass") + _loud(band, "other") + _loud(band, "drums", true) == 0.0 and _loud(band, "other", true) > 1.0,
+		"%s tune %.2f" % [band.section, _loud(band, "other", true)])
+	# The hit lands a tenth of a beat into one, so nearly a whole beat is left for the fill.
+	band.step_native(band.next_beat() - band.clock + band.grid_beat / 10)
+	var wait: int = band.follow_guard(0.0, false, true) - band.clock
+	band.step_native(wait / 2)
+	t.check("a drum fill leads into the drop", _loud(band, "drums", true) > 0.5, "%.2f" % _loud(band, "drums", true))
+	band.step_native(wait - wait / 2 + 2)
+	t.eq("the drop falls on its beat", band.section, "drop")
+	t.eq("the first beat belongs to the deep hit", band.voices.filter(func(v): return not v.guest.is_empty() and v.effective_gain > 0.0 and v.stem == "drums").size(), 1)
+	_to(band, 1.0)
+	t.check("the drop stands at least 5 dB above the fight", _all(band) - fight >= 5.0, "%.1f dB" % (_all(band) - fight))
+	_to(band, 4.0)
+	t.check("the fight goes on held back, with its tune", band.section == "build" and is_equal_approx(_loud(band, "other"), _loud(band, "drums")) and absf(_all(band) - fight) < 0.1, "%s %.1f dB" % [band.section, _all(band) - fight])
+	band.warden_broken()
+	_to(band, 1.5)
+	t.eq("the Warden falls into the breath", band.section, "break")
+	while band.section != "home" and band.clock < 60 * Ace.RATE:
+		band.step_native(1024)
+	_to(band, 0.5)
+	t.check("the way home opens on the park's tune", band.section == "home" and _loud(band, "other") > 0.9 and _loud(band, "drums") == 0.0 and _loud(band, "bass") > 0.4, "%s %.2f %.2f" % [band.section, _loud(band, "other"), _loud(band, "drums")])
+	_to(band, 3.0)
+	t.check("and its drums come after", is_equal_approx(_loud(band, "drums"), 1.0), "%.2f" % _loud(band, "drums"))
+	t.eq("no voice ran out", band.misses, 0)
+
+
+# An ultimate takes the music in the middle of a fight. The band comes back at the fight's level.
+func _back_in_fight() -> void:
+	WardenMusic.reset_for_tests()
+	for park in ["spillway", "highdraft"]:
+		var band := Ace.new("res://assets/music_ace/%s/manifest.json" % park)
+		band.native_mode = true
+		band.start_level(0, true, false, true)
+		for part in ["pivot", "build"]:
+			_to(band, 0.6)
+			t.check("%s comes back into a running fight without an entrance: %s" % [park, part], band.section == part and _loud(band, "other") > 0.5 and _loud(band, "other") < 0.65 and _loud(band, "drums") > 0.5, "%s other %.2f drums %.2f" % [band.section, _loud(band, "other"), _loud(band, "drums")])
+			_to(band, 0.6)
+		band.start_level(band.clock, true)
+		_to(band, 0.6)
+		t.check(park + " has its entrance again in the next fight", _loud(band, "drums") < 0.3, "%.2f" % _loud(band, "drums"))
+
+
+# As the game plays it: the Warden's fall takes the band's own tune away until the closing chord,
+# and thin armour takes it away in the fight. The park's tune is all there is then, so it stays.
+func _fall() -> void:
+	WardenMusic.reset_for_tests()
+	for park: String in WardenMusic.ROWS:
+		for armour in [1.0, 0.1]:
+			var band := _fight(park)
+			var now := {"threat": 0.2, "chain": 0.0, "approach": 0.0, "armour": armour}
+			band.commit_parameters(0, now, false, false, "beat")
+			_to(band, 8.0)
+			band.set_warden_state("open")
+			_to(band, 2.0)
+			var open := _loud(band, "other", true)
+			band.commit_parameters(band.clock, now, true, false, "warden_broken")
+			band.warden_broken()
+			_to(band, 2.0)
+			t.check("%s keeps its tune through the Warden's fall, armour %.1f" % [park, armour], band.section == "break" and open > 1.0 and _loud(band, "other", true) > 1.0, "%s open %.2f fall %.2f" % [band.section, open, _loud(band, "other", true)])
+
+
+# Six parks, one shape: a quiet start, a fight with room above it, a breath with the park's tune
+# and a drop above the fight. Only the dam brings a tune from another pack into its drop.
+func _every_park() -> void:
+	WardenMusic.reset_for_tests()
+	for park: String in WardenMusic.ROWS:
+		var band := _fight(park)
+		_to(band, 0.5)
+		var start := _all(band)
+		_to(band, 7.0)
+		var fight := _all(band)
+		band.set_warden_state("open")
+		_to(band, 2.0)
+		var alone := _loud(band, "drums") + _loud(band, "bass") + _loud(band, "other") + _loud(band, "drums", true)
+		var tune := _loud(band, "other", true)
+		band.drop_now()
+		_to(band, 0.7)
+		var tunes: Array = band.voices.filter(func(v): return not v.guest.is_empty() and v.stem != "drums")
+		t.check(park + " starts quiet, breathes and drops", start > -40.0 and start < fight and alone == 0.0 and tune > 1.0 and band.section == "drop" and _all(band) - fight >= 4.0 and tunes.is_empty() == (park != "spillway") and band.misses == 0,
+			"start %.1f fight %.1f band in the breath %.2f tune %.2f %s %.1f other tunes %d" % [start, fight, alone, tune, band.section, _all(band), tunes.size()])
+
+
+func _guests() -> void:
+	WardenMusic.stand_in = {"spillway": {"guests": {"telegraph": [_guest({"swell": [-20.0, 0.0, 0.0, 2.0]})]}}}
+	var band := _fight()
+	_to(band, 5)
+	t.eq("no guest before its section", _loud(band, "drums", true), 0.0)
+	var origin := band.origin
+	band.set_warden_state("telegraph")
+	_to(band, 0.5)
+	var early := _loud(band, "drums", true)
+	_to(band, 3)
+	t.check("a guest climbs in with its section", early > 0.0 and early < 0.5 and is_equal_approx(_loud(band, "drums", true), 1.0), "early %.2f late %.2f" % [early, _loud(band, "drums", true)])
+	var own: Ace.Voice = band.voices.filter(func(v): return v.stem == "drums" and v.guest.is_empty())[0]
+	var guest: Ace.Voice = band.voices.filter(func(v): return not v.guest.is_empty())[0]
+	var bar := int(band.clips["build"]["bar"])
+	t.eq("on the same place of the bar as the band", posmod(guest.pos - own.pos, bar), 0)
+	_to(band, 40)
+	t.eq("a guest's loop never moves the band's bars", posmod(band.origin - origin, bar), 0)
+	band.stop()
+	_to(band, 0.1)
+	t.eq("a guest stops with the band", _loud(band, "drums", true), 0.0)
+	t.eq("and no voice ran out", band.misses, 0)
+	WardenMusic.stand_in = {"spillway": {"guests": {"telegraph": [_guest({"pack": "no_such_pack"})]}}}
+	band = _fight()
+	band.set_warden_state("telegraph")
+	_to(band, 4)
+	t.check("a missing guest leaves the band whole", band.ready() and band.section == "telegraph" and band.voices.size() == 3, band.missing)
+
+
+func _breath() -> void:
+	var tune := _guest({"pack": "roam_spillway", "clip": "calm", "stem": "other"})
+	WardenMusic.stand_in = {"spillway": {"ring": {"drums": 1.0, "bass": 1.0, "other": 1.0}, "guests": {"open": [tune], "break": [tune]}}}
+	var band := _fight()
+	_to(band, 9)
+	band.set_warden_state("open")
+	_to(band, 0.75)
+	t.check("the band rings out under the breath", band.section == "open" and _loud(band, "drums") > 0.05 and _loud(band, "other", true) > 0.9, "%s drums %.2f" % [band.section, _loud(band, "drums")])
+	_to(band, 1.0)
+	t.eq("then only the park's tune is left", [_loud(band, "drums"), _loud(band, "bass"), _loud(band, "other")], [0.0, 0.0, 0.0])
+	# Broken twice within ten seconds, the second time while the first still rings.
+	band.drop_now()
+	_to(band, 1.5)
+	t.eq("a hit into the breath drops", band.section, "drop")
+	band.set_warden_state("open")
+	_to(band, 0.6)
+	band.drop_now()
+	_to(band, 0.05)
+	t.check("the next hit ends what still rings", _loud(band, "bass") < 0.01, "%.3f" % _loud(band, "bass"))
+	_to(band, 1.0)
+	t.check("and the second drop is whole", band.section == "drop" and is_equal_approx(_loud(band, "bass"), 1.0), "%s %.2f" % [band.section, _loud(band, "bass")])
+	band.set_warden_state("open")
+	_to(band, 1.5)
+	var place: int = band.voices[0].pos
+	band.warden_broken()
+	_to(band, 1.0)
+	t.check("the tune goes on into the Warden's fall", band.section == "break" and absi(band.voices[0].pos - place - int(band.clips["build"]["bar"])) <= 1, "%s %d" % [band.section, band.voices[0].pos - place])
+	band.stop()
+	_to(band, 0.05)
+	t.eq("a death stops everything", _loud(band, "other", true) + _loud(band, "drums") + _loud(band, "bass"), 0.0)
