@@ -1713,7 +1713,7 @@ func _physics_process(delta: float) -> void:
 		if _stop_ticks_left == 0:
 			_end_hit_stop()
 	_step_frozen_targets(delta)
-	player.drive_basis = camera.yaw_basis()
+	player.drive_basis = keys_frame(flow.warden, delta)
 	flow.physics_step(delta)
 	if _hands_on != flow.hands_on():
 		_on_flow_changed(flow.state_name())
@@ -1723,6 +1723,16 @@ func _physics_process(delta: float) -> void:
 		aim_along(camera.aim_origin(), camera.aim_forward())
 	if experimental_bridge != null and not get_tree().paused:
 		experimental_bridge.live_step(delta)
+
+
+# The frame the held keys are read in: the camera's, unless this Warden reads them another way.
+# A stick inside its dead zone reads as nothing held.
+func keys_frame(boss: Variant, delta: float) -> Basis:
+	var view: Basis = camera.yaw_basis()
+	if not is_instance_valid(boss) or not boss.has_method("keys_basis"):
+		return view
+	return boss.keys_basis(view, player.shown_position(), player.intent.move.length_squared() >= 0.02,
+		player.state.grounded, delta)
 
 
 func _process(delta: float) -> void:
