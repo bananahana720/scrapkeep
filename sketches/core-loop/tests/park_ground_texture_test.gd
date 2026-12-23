@@ -2,11 +2,15 @@ extends SceneTree
 
 # The park keeps two terrain slots. Loading a different world must change the
 # live slot's artwork even when the old slot is reused.
+# PLANT --plant-bare-fin -> [carries drawn rock from foot to back]
+# PLANT --plant-no-stones -> [fallen stones lie at the terraces]
 
 const Terrain := preload("res://src/world/terrain.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Scenery := preload("res://src/presentation/spillway_scenery.gd")
+const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
+const Rubble := preload("res://src/world/park/rubble.gd")
 const T := preload("res://tests/support/t.gd")
 
 const Table := preload("res://src/core/park_defs.gd")
@@ -113,11 +117,12 @@ func _check_window(terrain, space: PhysicsDirectSpaceState3D) -> void:
 	if not t.check("the tailwater crossing has a rock span", arch != null):
 		return
 	Scenery.dress_park_architecture(terrain.geometry_root(1))
-	for name in ["tailwater_window", "training_wall_west", "training_wall_east", "west_lane_fin", "east_lane_fin"]:
+	for name in ["tailwater_window", "training_wall_west", "training_wall_east"]:
 		var rock: Node = terrain.park_rows(1).get_node("Park_" + name)
 		var meshes := rock.find_children("*", "MeshInstance3D", true, false)
 		t.check(name + " carries the exposed sandstone beds",
 				meshes.any(func(view): return view.get_active_material(0) == Scenery.SANDSTONE))
+	_check_drawn_rock(terrain)
 	var bar: Node = terrain.park_rows(1).get_node("Park_tailwater_bar")
 	var sheet: MeshInstance3D = bar.find_child("dam_tailwater_bar", true, false)
 	var extent := sheet.get_aabb().size
@@ -126,7 +131,7 @@ func _check_window(terrain, space: PhysicsDirectSpaceState3D) -> void:
 		t.check("the shoreline follows one footprint across %s" % shell.name,
 				water != null and water.get_shader_parameter("half_span") == Vector2(extent.x, extent.z) * 0.5)
 	for foot in [Vector2(-54, 422), Vector2(-56, 444), Vector2(22, 436), Vector2(28, 452),
-			Vector2(-29, 458), Vector2(36, 508), Vector2(50, 540), Vector2(52, 580),
+			Vector2(-29, 458), Vector2(36, 508), Vector2(50, 540), Vector2(72, 534), Vector2(52, 580),
 			Vector2(80, 586), Vector2(-54, 538), Vector2(-50, 580)]:
 		var point := Vector3(foot.x, terrain.height(foot.x, foot.y), foot.y)
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(point + Vector3.UP, point + Vector3.DOWN, 1))
@@ -134,9 +139,11 @@ func _check_window(terrain, space: PhysicsDirectSpaceState3D) -> void:
 				not hit.is_empty() and hit.position.distance_to(point) < 0.05, str(hit))
 	t.check("the high shelf and lower approach are distinct",
 			terrain.height(22, 452) > 6.0 and terrain.height(22, 436) > 0.75)
-	t.check("the pump sits above two steps with a low cable saddle between them",
-			terrain.height(52, 580) > 20.0 and terrain.height(50, 540) > 5.0
-			and terrain.height(36, 508) > 1.0 and terrain.height(48, 552) < 0.0)
+	t.check("the sluice terrace stands above two steps with a low saddle between them",
+			terrain.height(72, 534) > 9.0 and terrain.height(50, 540) > 5.0
+			and terrain.height(36, 508) > 1.0 and terrain.height(48, 552) < 0.0 and terrain.height(58, 546) < 0.0)
+	t.check("the way along the dam's foot is level and open behind them",
+			range(40, 101, 4).all(func(x: int) -> bool: return absf(terrain.height(x, 580)) < 0.5))
 	var clear := true
 	for z in range(488, 596, 2):
 		for x in range(-18, 19, 2):
@@ -161,7 +168,7 @@ func _check_window(terrain, space: PhysicsDirectSpaceState3D) -> void:
 			t.check(name + " is the Dam's concrete at every distance", poured)
 			t.check(name + " is solid concrete with no painted view in it",
 					not wall_material.shader.get_shader_uniform_list().any(func(row): return row.name == "canyon"))
-	for label in ["spillway_outfall", "spillway_shingle", "spillway_seep"]:
+	for label in ["spillway_outfall", "spillway_seep"]:
 		var part := scenery.find_child(label, true, false) as MeshInstance3D
 		if t.check(label + " is present on the dam", part != null):
 			for i in part.mesh.get_surface_count():
@@ -171,6 +178,43 @@ func _check_window(terrain, space: PhysicsDirectSpaceState3D) -> void:
 			if label == "spillway_seep":
 				t.check("the plume and its leaves cast no solid shadows",
 						part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
+
+# The natural ridges and the terraces' foot have no model of their own: the park's walls are drawn as rock from its height map
+# (cliff_skin.gd), with fallen stones at their foot (rubble.gd). A model there would be the same wall twice.
+func _check_drawn_rock(terrain) -> void:
+	var ground: Node = terrain.park_ground(1)
+	var points := PackedVector3Array()
+	var painted := true
+	for tile: MeshInstance3D in ground.get_node("Cliffs").find_children("*", "MeshInstance3D", true, false):
+		var paint := tile.material_override as ShaderMaterial
+		painted = painted and paint != null and paint.shader != null and paint.shader.resource_path == CliffSkin.ROCK
+		if tile.position.distance_to(Vector3(0, tile.position.y, 392)) < 200.0:
+			for corner in tile.mesh.get_faces():
+				points.append(tile.position + corner)
+	t.check("all drawn rock wears the sandstone paint", painted)
+	for name: String in ["west_lane_fin", "east_lane_fin"]:
+		var row: Dictionary = terrain.map().park.park_rows.filter(func(r: Dictionary) -> bool: return r.id == name)[0]
+		t.check(name + " is not drawn a second time by a model",
+				terrain.park_rows(1).get_node("Park_" + name).find_children("*", "GeometryInstance3D", true, false).is_empty())
+		var bare := []
+		for side: int in [-1, 1]:
+			for z in range(roundi(row.at[1] - row.size[0] * 0.5) + 10, roundi(row.at[1] + row.size[0] * 0.5) - 9, 5):
+				var low := INF
+				var high := -INF
+				for at in points:
+					if absf(at.z - z) < 2.5 and side * (at.x - row.at[0]) > 0.0 and absf(at.x - row.at[0]) < row.size[2] and not T.plant_active("--plant-bare-fin"):
+						low = minf(low, at.y)
+						high = maxf(high, at.y)
+				var rise: float = terrain.height(row.at[0], z) - terrain.height(row.at[0] + side * row.size[2], z)
+				if high - low < rise * 0.8:
+					bare.append([side, z, snappedf(high - low, 0.1), snappedf(rise, 0.1)])
+		t.check(name + " carries drawn rock from foot to back on both flanks", bare.is_empty(), str(bare))
+	t.check("the terraces' foot has no shingle model under the drawn rock",
+			Scenery.relief_rows("park_dam", "landmark_dam").all(func(relief: Dictionary) -> bool: return not relief.path.ends_with("spillway_shingle.glb")))
+	var stones := Rubble.read_stones("res://assets/park/park_dam/rubble.bin").filter(func(stone: Dictionary) -> bool:
+		return Rect2(-62, 394, 90, 94).has_point(Vector2(stone.x, stone.z)) and not T.plant_active("--plant-no-stones"))
+	t.check("fallen stones lie at the terraces' foot in its place", stones.size() > 100 and ground.get_node("Rubble").get_child_count() > 0, "%d stones" % stones.size())
 
 
 # Terrain3D's tile is 1 / (uv_scale * 0.5) at control 0 (see park_terrain.gd ground_assets).
