@@ -65,14 +65,6 @@ ground_tile={
 "type": "sampler2D",
 "value": "res://assets/textures/ground_tile.png"
 }
-ground_trail={
-"type": "sampler2DArray",
-"value": ""
-}
-ground_trail_now={
-"type": "float",
-"value": -1.0
-}
 world_ah={
 "type": "sampler2DArray",
 "value": ""
