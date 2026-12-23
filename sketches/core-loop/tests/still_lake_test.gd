@@ -29,6 +29,7 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		_wake(hz)
 		_landing(hz)
+		_rings_sent(hz)
 	await _far_away()
 	_shore()
 	await _edge()
@@ -41,8 +42,7 @@ func _ground(at: Vector2) -> float:
 	return level - 0.1 if SHORE.has_point(at) else level + 3.0
 
 
-func _lake(ball: Ball) -> StillLake:
-	var lake := StillLake.new()
+func _lake(ball: Ball, lake := StillLake.new()) -> StillLake:
 	root.add_child(ball)
 	root.add_child(lake)
 	lake.setup(row, _ground, func(_x, _z): return level + 17.0)
@@ -159,6 +159,46 @@ func _far_away() -> void:
 	t.check("no light dies with the stage", lake.find_children("*", "Light3D", true, false).is_empty())
 	eye.free()
 	_drop(lake, ball)
+
+
+# The fault the next test must catch: a lake that sends its rings on every frame.
+class Chatty extends StillLake:
+	func _tell() -> void:
+		_rings_changed = true
+		super._tell()
+
+
+# A ring is sent when it begins and when it is gone, not in the frames between: a mark put in its place stays.
+func _rings_sent(hz: int) -> void:
+	var right := _sends(StillLake.new(), hz)
+	t.check("a ring is told to the water and to the lamps at %d Hz" % hz, right["told"])
+	t.check("one ring, many frames, one send at %d Hz" % hz, right["again"] == 0, "%d more" % right["again"])
+	t.check("and one when it is gone at %d Hz" % hz, right["gone"])
+	t.check("a lake that sends it on every frame is caught at %d Hz" % hz, _sends(Chatty.new(), hz)["again"] > hz)
+
+
+func _sends(lake: StillLake, hz: int) -> Dictionary:
+	const MARK := 77
+	var ball := Ball.new()
+	ball.shown = Vector3(0, level + 0.9 + 14.0, 165)
+	_lake(ball, lake)
+	var skins: Array[ShaderMaterial] = [lake.get_node("Water").material_override, lake.get_node("Lamps").material_override]
+	var all := func(count: int) -> bool: return skins.all(func(skin: ShaderMaterial) -> bool: return skin.get_shader_parameter("ring_count") == count)
+	_roll(lake, ball, Vector3(0, -14.0, 0), 1.0, hz)
+	var told: bool = all.call(1)
+	var again := 0
+	for i in hz + 1:
+		for skin in skins:
+			again += int(i > 0 and skin.get_shader_parameter("ring_count") != MARK)
+			skin.set_shader_parameter("ring_count", MARK)
+		lake._process(1.0 / hz)
+	for i in 40 * hz:
+		if skins[0].get_shader_parameter("ring_count") != MARK:
+			break
+		lake._process(1.0 / hz)
+	var gone: bool = all.call(0)
+	_drop(lake, ball)
+	return {"told": told, "again": again, "gone": gone}
 
 
 # The rough check may draw the mirror for nothing, but it must never rest while any water is in sight.

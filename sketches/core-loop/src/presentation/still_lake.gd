@@ -42,6 +42,7 @@ const STANDING_PX := 6.0
 const STANDING_STAYS := 1.33
 const STANDING_ROOM := 12
 const STANDING_A_FRAME := 1
+const STANDING_ASKED_S := 0.25
 const MAP_PER_M := 2.0
 const BALL_R := 1.0
 const WAY_ROOM := 48
@@ -89,7 +90,8 @@ var _rise := {}
 var _least_px := STANDING_PX
 var _told_quiet := false
 var _skins: Array[ShaderMaterial] = []
-var _told_rings := false
+var _rings_changed := false
+var _standing_wait := 0.0
 var _sheet: MeshInstance3D
 var _shore_task := -1
 var _shore_strip := {}
@@ -216,7 +218,7 @@ func _process(delta: float) -> void:
 		_ball.visible = _box.grow(BALL_FAR_M).has_point(Vector2(_last.x, _last.z))
 		if _ball.visible:
 			_ball.follow()
-		_show_standing()
+		_show_standing(delta)
 		_standing.follow()
 	_tell()
 
@@ -284,6 +286,7 @@ func _stir(wet: bool, speed: float, delta: float) -> void:
 
 func _ring(at: Vector2, strength: float, kind: Vector4) -> void:
 	_rings.append({"at": Vector4(at.x, at.y, _clock, strength), "kind": kind})
+	_rings_changed = true
 	while _rings.size() > RING_ROOM:
 		var small := _rings.find_custom(func(ring: Dictionary) -> bool: return ring["kind"] == RING_STEP)
 		_rings.remove_at(maxi(small, 0))
@@ -291,7 +294,9 @@ func _ring(at: Vector2, strength: float, kind: Vector4) -> void:
 
 func _tell() -> void:
 	if not _rings.is_empty():
+		var before := _rings.size()
 		_rings = _rings.filter(func(ring: Dictionary) -> bool: return _clock - ring["at"].z < ring["kind"].z * 4.0)
+		_rings_changed = _rings_changed or _rings.size() != before
 	for skin in _skins:
 		skin.set_shader_parameter("clock", _clock)
 	var quiet := _way.is_empty() and _rings.is_empty() and _stirred == 0.0
@@ -304,9 +309,10 @@ func _tell() -> void:
 	water.set_shader_parameter("way", way)
 	water.set_shader_parameter("way_count", _way.size())
 	water.set_shader_parameter("stirred", Vector4(_stir_at.x, _stir_at.y, _stirred, _calm_m))
-	if _rings.is_empty() and not _told_rings:
+	# A ring keeps its line from the first to the last, the shader ages it by the clock.
+	if not _rings_changed:
 		return
-	_told_rings = not _rings.is_empty()
+	_rings_changed = false
 	var rings := PackedVector4Array(_rings.map(func(ring: Dictionary) -> Vector4: return ring["at"]))
 	rings.resize(RING_ROOM)
 	var kinds := PackedVector4Array(_rings.map(func(ring: Dictionary) -> Vector4: return ring["kind"]))
@@ -375,8 +381,10 @@ func _follow_eye(lens: Camera3D) -> void:
 
 # Whatever stands in the water, a wading machine too, stands in the mirror as well, the largest first. A few parts are
 # asked each frame, so no frame pays for all of them.
-func _show_standing() -> void:
-	if _asked.is_empty():
+func _show_standing(delta: float) -> void:
+	_standing_wait -= delta
+	if _asked.is_empty() and _standing_wait <= 0.0:
+		_standing_wait = STANDING_ASKED_S
 		_ask_for(RenderingServer.instances_cull_aabb(_wading_room(), get_world_3d().scenario))
 	for i in mini(STANDING_A_FRAME, _asked.size()):
 		_ask(_asked.pop_back())
