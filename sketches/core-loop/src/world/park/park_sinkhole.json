@@ -197,8 +197,6 @@
   {"id": "barge_bore_crew", "enemy": "drill_crew", "site": "east_drift_kicker", "landform": "adit", "advantage": "The bore crew has set up in the drift bend, behind a shoring set that is all that holds the roof over its door.", "counter": "Clip the set over the door and it comes down on the rig, or take the drift wall past its ring.", "reinforce": {"from_tier": 2, "every_s": 30.0, "max_alive": 2, "pack": "deep_crew"}, "break": {"by": "damage", "hp": 150, "scrap": 20}, "stops_kind": true, "dormant": false, "post": {"at": [238, -172], "yaw_deg": -91.2}}
  ],
  "contraption_rows": [
-  {"id": "main_tube_lower_rope_1", "kind": "cable", "site": "main_tube_lower_4", "recipe": "gauge", "finish": "bore", "from": [-75.1, -96.2, 125.0], "to": [-53.5, -95.7, 144.0], "radius": 3.4, "floor": 26.0},
-  {"id": "main_tube_lower_rope_2", "kind": "cable", "site": "main_tube_lower_4", "recipe": "gauge", "finish": "bore", "from": [-61.2, -96.2, 109.2], "to": [-39.6, -95.2, 128.3], "radius": 3.4, "floor": 26.0},
   {"id": "east_drift_vent", "kind": "launcher", "site": "east_drift_9", "recipe": "geyser_vent", "style": "geyser", "at": [189.5, -108.8], "radius": 5.0, "target": [152.8, -92.7, -75.1], "floor": 16.0, "min_flight": 2.2, "charge": 4.0},
   {"id": "west_gallery_vent", "kind": "launcher", "site": "west_gallery_9", "recipe": "geyser_vent", "style": "geyser", "at": [-143.6, -102.2], "radius": 5.0, "target": [-110.2, -93.0, -63.9], "floor": 16.0, "min_flight": 2.2, "charge": 2.5},
   {"id": "main_tube_lower_vent", "kind": "launcher", "site": "main_tube_lower_2", "recipe": "geyser_vent", "style": "geyser", "at": [-34.1, 33.2], "radius": 5.0, "target": [-73.1, -96.4, 62.7], "floor": 16.0, "min_flight": 2.2, "charge": 3.0},
