@@ -73,6 +73,7 @@ func _run() -> void:
 		_drags_from_afar(hz)
 		_near_is_enough(hz)
 		_throws_after(hz)
+		_lets_a_ball_go(hz)
 		_throw_hits(hz)
 		_throws_the_ball_off(hz)
 		_never_stops_the_ball(hz)
@@ -428,13 +429,14 @@ func _throws_nothing_solid(hz: int) -> void:
 		rogue.free()
 
 
-# Out of its reach it opens for nobody, but a ball that rolls away still gets a throw. One that
-# comes back does not, and neither does one too far off to be hit.
+# Nothing is thrown after a ball that drives away. One that hardly rolls gets a throw from as far as
+# it reaches, one that comes back does not, and neither does one too far off to be hit.
 func _throws_after(hz: int) -> void:
 	var rogue := _crane()
 	rogue.started = true
-	for row in [[80.0, 20.0, true], [80.0, -20.0, false], [130.0, 20.0, false]]:
+	for row in [[80.0, 20.0, false], [80.0, 3.0, true], [80.0, -20.0, false], [130.0, 3.0, false]]:
 		_ball_at(rogue, row[0], Vector3(row[1], 0.0, 0.0))
+		rogue.look_who_leads()
 		_check(rogue.can_throw_after() == row[2], "%d Hz: %.0f m off at %.0f m/s it %s" % [hz, row[0], row[1], "throws after it" if row[2] else "follows first"])
 	rogue.free()
 
@@ -562,6 +564,57 @@ func _lands_in_view(hz: int) -> void:
 	var blind := _lands(hz, Vector3.FORWARD, Vector3.BACK * 30.0)
 	View.plant = ""
 	_check(blind.is_finite() and blind.dot(Vector3.FORWARD) < 0.0, "%d Hz: without the rule it would land %.0f m behind the ball" % [hz, blind.dot(Vector3.BACK)])
+
+
+# The ball drives off while it holds something up: that drops with one clang, it hangs there and begins
+# nothing more, until the ball turns round. Then it warns as long as ever. What already flies flies on.
+func _lets_a_ball_go(hz: int) -> void:
+	var rogue := _crane()
+	rogue.started = true
+	_ball_at(rogue, 20.0)
+	var clangs := []
+	var hits := []
+	rogue.clanked.connect(func(spot: Vector3): clangs.append(spot))
+	rogue.hit_player.connect(func(_amount: float, _shove: Vector3): hits.append(true))
+	rogue.begin_act(rogue.Act.LIFT)
+	rogue.step_sim(1.0 / hz)
+	_ball_at(rogue, 12.0, Vector3(34.0, 0.0, 0.0))
+	rogue.step_sim(1.0 / hz)
+	_check(rogue.act == rogue.Act.LIFT, "%d Hz: a ball 12 m past it has not left it behind yet" % hz)
+	_ball_at(rogue, 18.0, Vector3(34.0, 0.0, 0.0))
+	rogue.step_sim(1.0 / hz)
+	_check(rogue.act == rogue.Act.SLUMP and rogue.telegraph() == null and rogue.carries() == null and clangs.size() == 1,
+		"%d Hz: 18 m past it, what it lifted drops with %d clang and its mark is gone" % [hz, clangs.size()])
+	_ball_at(rogue, 12.0, Vector3(34.0, 0.0, 0.0))
+	rogue.step_sim(1.0 / hz)
+	_check(rogue.is_left_behind(), "%d Hz: back at 12 m that has not ended, so nothing flickers" % hz)
+	var began := false
+	for i in hz * 5:
+		_ball_at(rogue, 60.0, Vector3(34.0, 0.0, 0.0))
+		rogue.step_sim(1.0 / hz)
+		began = began or rogue.act in [rogue.Act.LIFT, rogue.Act.THROW, rogue.Act.CAST, rogue.Act.FLY]
+	_check(not began and hits.is_empty(), "%d Hz: for 5 s it begins nothing against a ball that drives away" % hz)
+	var seconds := 0.0
+	var warned := 0.0
+	while not rogue.act in [rogue.Act.THROW, rogue.Act.FLY] and seconds < 12.0:
+		_ball_at(rogue, 30.0, Vector3(-8.0, 0.0, 0.0))
+		rogue.step_sim(1.0 / hz)
+		seconds += 1.0 / hz
+		warned += 1.0 / hz if rogue.act in [rogue.Act.LIFT, rogue.Act.CAST] else 0.0
+	_check(seconds < 9.0 and warned >= LEAST_WARNING - 0.001, "%d Hz: the ball turns round and %.1f s later something flies, %.2f s of that shown" % [hz, seconds, warned])
+	rogue.free()
+	var other := _crane()
+	other.started = true
+	_ball_at(other, 20.0)
+	other.begin_act(other.Act.LIFT)
+	for i in hz * 4:
+		if other.act != other.Act.LIFT:
+			break
+		other.step_sim(1.0 / hz)
+	_ball_at(other, 40.0, Vector3(30.0, 0.0, 0.0))
+	other.step_sim(1.0 / hz)
+	_check(other.act == other.Act.THROW, "%d Hz: what is in the air when the ball drives off flies on" % hz)
+	other.free()
 
 
 # With no place in sight it does not whirl its hook for ever.

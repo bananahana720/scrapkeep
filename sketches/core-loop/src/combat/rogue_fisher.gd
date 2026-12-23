@@ -19,6 +19,8 @@ const FISH := {
 	# A stand further down the way: it leaves for it early enough to be there this long before the ball, and
 	# no later than that it gives the stand up for the next. From the ball's edge a stand is clear_of off its line.
 	"there_before": 2.2, "too_late": 1.2, "off_line": 45.0, "clear_of": 8.0,
+	# Left behind: it hangs on its crane this long, bent this far, and only goes after a ball it can still catch up with.
+	"slump_beats": 5.0, "slump_tilt": 0.5, "chases_to": 29.0,
 	"open_beats": 7.0, "off_balance_beats": 7.0,
 	"leave_beats": 3.0, "leave_metres": 70.0, "leave_seconds": 2.2, "gone_metres": 120.0, "leave_leaps": 4,
 }
@@ -45,12 +47,13 @@ const BOILER := {"radius": 1.1, "length": 2.8}
 # While it waits: how far below its jib the boiler swings, how wide and how fast, and how much bigger.
 const SWING := {"down": 18.5, "out": 10.0, "angle": 0.95, "seconds": 3.4, "size": 1.7}
 
-enum Act { WAIT, LEAP, CAST, FLY, STUCK, TOW, LIFT, THROW, OPEN, LEAVE, AIM, STAND }
+enum Act { WAIT, LEAP, CAST, FLY, STUCK, TOW, LIFT, THROW, OPEN, LEAVE, AIM, STAND, SLUMP }
 
 # What the rest of the game reads of each act: the same words every rogue answers with.
 const READS := {
 	Act.WAIT: State.STALK, Act.LEAP: State.STALK, Act.AIM: State.STALK, Act.CAST: State.WIND, Act.FLY: State.STRIKE, Act.STUCK: State.WEAK, Act.TOW: State.WEAK,
 	Act.LIFT: State.WIND, Act.THROW: State.STRIKE, Act.OPEN: State.WEAK, Act.LEAVE: State.TURN, Act.STAND: State.STALK,
+	Act.SLUMP: State.STALK,
 }
 
 var act := Act.WAIT
@@ -143,6 +146,7 @@ func _physics_process(delta: float) -> void:
 		Act.THROW: _step_throw(delta)
 		Act.OPEN: _step_open(delta, _beats_open)
 		Act.LEAVE: _step_leave(delta)
+		Act.SLUMP: _step_slump(delta)
 	_draw_rope()
 
 
@@ -190,6 +194,9 @@ func _step_leap(delta: float) -> void:
 				spot = stand_ahead()
 				_is_ahead = spot.is_finite()
 				_flight_s = 0.0 if _is_ahead else _flight_s
+			if not spot.is_finite() and is_left_behind() and not _can_catch_up():
+				_slump()
+				return
 			if not spot.is_finite() and not ball_in_reach():
 				_flight_s = 0.0
 				spot = _spot_behind()
@@ -237,7 +244,10 @@ func _step_leap(delta: float) -> void:
 			_begin(Act.AIM)
 		else:
 			_throws = 0
-			begin_act(Act.CAST)
+			if is_left_behind():
+				_slump()
+			else:
+				begin_act(Act.CAST)
 
 
 # On its stand ahead before the fight may begin: it swings its hook until it may.
@@ -289,7 +299,7 @@ func wants_to_throw() -> bool:
 
 
 func can_throw_after() -> bool:
-	return _flat_to_ball().length() <= float(FISH.throw_reach) and wants_to_throw() and (_is_ahead or not _comes())
+	return not is_left_behind() and _flat_to_ball().length() <= float(FISH.throw_reach) and wants_to_throw() and (_is_ahead or not _comes())
 
 
 func _comes() -> bool:
@@ -301,6 +311,9 @@ func _comes() -> bool:
 # ball is going. A ball that keeps turning gets its throw all the same, only less true.
 func _step_aim(delta: float) -> void:
 	_move(delta, Vector3.ZERO)
+	if is_left_behind():
+		_slump()
+		return
 	if _gave_up > 0.0:
 		_gave_up -= delta
 		_hook_at = Vector3.INF
@@ -315,6 +328,33 @@ func _step_aim(delta: float) -> void:
 			return
 		_throws += 1
 		begin_act(Act.LIFT)
+
+
+# --- the ball has driven off and left it behind ---
+
+# What it had lifted drops with a clang and it hangs on its crane, for whoever looks back.
+func _slump() -> void:
+	_drop_load(false)
+	_clear_telegraph()
+	_facts_end(true)
+	_hook_at = Vector3.INF
+	_gave_up = 0.0
+	_begin(Act.SLUMP)
+	clanked.emit(global_position)
+
+
+# A ball that turns round or stops finds it at work again at once.
+func _step_slump(delta: float) -> void:
+	_move(delta, Vector3.ZERO)
+	_tilt_way = -_flat_to_ball().normalized()
+	if not is_left_behind():
+		_begin(Act.AIM if ball_in_reach() and not _unseen() else Act.LEAP)
+	elif _clock >= _beat_of(FISH.slump_beats) and (_can_catch_up() or stand_ahead().is_finite()):
+		_begin(Act.LEAP)
+
+
+func _can_catch_up() -> bool:
+	return target.planar_velocity().length() <= float(FISH.chases_to)
 
 
 func _watch_turns(delta: float) -> void:
@@ -765,6 +805,9 @@ func _hang_boiler(size: float) -> void:
 
 func _step_lift(delta: float) -> void:
 	_move(delta, Vector3.ZERO)
+	if is_left_behind():
+		_slump()
+		return
 	_fill(_clock / (_wind_time(FISH.lift_beats) + _beat_of(FISH.throw_beats)))
 	_whirl()
 	_carry()
@@ -907,7 +950,7 @@ func _pose_model(delta: float, blend: float) -> void:
 	super._pose_model(delta, blend)
 	if _hook_at.is_finite():
 		_bone("Hook", _rig.global_transform.affine_inverse() * _hook_at - HOOK_REST)
-	_tilt = lerpf(_tilt, TILT if act == Act.TOW else 0.0, blend)
+	_tilt = lerpf(_tilt, TILT if act == Act.TOW else (float(FISH.slump_tilt) if act == Act.SLUMP else 0.0), blend)
 	var reel := REEL * sin(PI * _lean) if act != Act.TOW else 0.0
 	_body.basis = (_leaning(_tilt_way, -_tilt) * _leaning(_lean_way, reel)).scaled(Vector3.ONE * site_scale)
 

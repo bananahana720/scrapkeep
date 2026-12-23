@@ -1361,6 +1361,7 @@ func _watch_rogue(ball: Vector3) -> void:
 		rogue.fit_site(float(plan.radius_m))
 		rogue.left.connect(_on_rogue_left.bind(rogue), CONNECT_ONE_SHOT)
 		rogue.arrived.connect(rogue_changed.emit, CONNECT_ONE_SHOT)
+		rogue.clanked.connect(func(at: Vector3): _park_sfx("clank", at, -4.0, 1.25))
 		RunFacts.note(ctx.run, String(rogue.row.fact) + "_met")
 
 

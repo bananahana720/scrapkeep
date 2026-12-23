@@ -42,6 +42,11 @@ const GOES_TO := 32.0
 const GOES_AT := 9.0
 const GOES_STEP := 4.0
 const ROLLING := 6.0
+# This far behind a ball that drives away it is out of the picture: the camera rides 12 m behind the
+# ball. It has to come much nearer again before that ends, or the ball has to turn or slow down.
+const LEFT_AT := 16.0
+const BACK_AT := 8.0
+const ROLLS_ON := 4.0
 
 var meeting := 1
 var leaving := false
@@ -64,6 +69,7 @@ var _met_for := 0.0
 var _on_ground_for := 0.0
 var _rolled_for := 0.0
 var _hold_left := 0.0
+var _left_behind := false
 var _held := {}
 var _loose: Array[MeshInstance3D] = []
 
@@ -103,6 +109,7 @@ func _watch(delta: float) -> void:
 	_lean = maxf(0.0, _lean - delta / LEAN_S)
 	_on_ground_for = _on_ground_for + delta if target.state.grounded else 0.0
 	_rolled_for += delta if target.planar_velocity().length() >= ROLLING else 0.0
+	look_who_leads()
 	started = started or _may_start()
 	if leaving or not started:
 		return
@@ -110,6 +117,17 @@ func _watch(delta: float) -> void:
 	_hold_the_rest(delta)
 	if (meeting == 1 and _met_for >= MEETING_S) or (place.has("ends_past_z") and _ball().z > float(place.ends_past_z)):
 		break_off()
+
+
+# The ball drives away from it and it is no longer seen: from there no rogue begins a throw or a blow.
+func is_left_behind() -> bool:
+	return _left_behind
+
+
+func look_who_leads() -> void:
+	var v: Vector3 = target.planar_velocity()
+	var behind := _flat_to_ball().dot(v.normalized())
+	_left_behind = v.length() >= (ROLLS_ON if _left_behind else ROLLING) and behind > (BACK_AT if _left_behind else LEFT_AT)
 
 
 # The simpler motion far from the ball would undo a leap halfway, so it always moves in full.
