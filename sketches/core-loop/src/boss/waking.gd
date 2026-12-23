@@ -18,6 +18,9 @@ const BLOW_HEIGHT := 2.2
 const BLOW_SECONDS := 0.14
 # A slam that did nothing answers too, but not the tail of one that did.
 const DULL_AFTER := 0.3
+# A roll slower than this is no try. The same leaf says "faster" no more often than this.
+const SLOW_FROM := 4.0
+const SLOW_AGAIN := 1.5
 # How often the machine is heard, and where the look has left it: past the first angle, back inside the second.
 const BREATH := 1.8
 const LOST_AT := 0.96
@@ -41,7 +44,10 @@ var _motion := AttackRupture.Motion.new()
 var _phases: FightPhases
 var _slam := Vector3.INF
 var _last_broom := -INF
-var _slow_on := -1
+var _rolls_on := -1
+var _rolls_best := 0.0
+var _rolls_asked := 0.0
+var _told_slow := {}
 var _open_said := false
 var _last_chip := -INF
 var _finale := Finale.new()
@@ -158,6 +164,7 @@ func exit_arena() -> void:
 	_drop_height = 0.0
 	_last_broom = -INF
 	_last_chip = -INF
+	_told_slow.clear()
 	_swing_pass = -1
 	_struck_at = -INF
 	_breath = 0.0
@@ -229,8 +236,7 @@ func _physics_process(delta: float) -> void:
 						_slammed(_deck() + at)
 				elif slam and clock - _struck_at > DULL_AFTER:
 					_dull(at)
-				elif not slam:
-					_too_slow(flat)
+	_watch_rolls(flat, clearance)
 	_last_speed = ctx.player.planar_velocity().length()
 	if ctx.player.state.grounded:
 		_from_bank = flat.length() > BANK_IN + 1.0
@@ -254,14 +260,24 @@ func _gaze() -> Vector3:
 
 # A slam that hit nothing that counts. A dull knock, dust where it fell, and the leaf that
 # would have counted lights up. On a leaf cracked too early the machine itself comes over.
-# A roll over an open leaf that is no blow. It knocks once and the leaf shows itself.
-func _too_slow(flat: Vector3) -> void:
-	var leaf := floors.too_slow(flat, ctx.player.planar_velocity().length())
-	if leaf >= 0 and leaf != _slow_on and clock - _struck_at > DULL_AFTER + 0.3:
-		_sound("clank", _deck() + flat, 0.5, 2.0)
-		_sieve.answer_shot(_deck() + flat, leaf)
-		_trace("slow")
-	_slow_on = leaf
+# A roll over a leaf that was no blow because it was too slow. Said when the ball leaves the leaf,
+# so whoever still gathers speed on it hears nothing. It knocks low and hollow, dust comes off and
+# the ring of the leaf lights up. Nothing cracks.
+func _watch_rolls(flat: Vector3, clearance: float) -> void:
+	var on := floors.over(flat) if clearance < 2.0 and ctx.player.state.grounded and not _falling else -1
+	if on != _rolls_on:
+		var leaf := _rolls_on
+		if leaf >= 0 and _rolls_asked > 0.0 and _rolls_best > SLOW_FROM and _rolls_best < _rolls_asked \
+				and floors.opening < 0 and clock - _struck_at > DULL_AFTER and clock - float(_told_slow.get(leaf, -INF)) > SLOW_AGAIN:
+			_told_slow[leaf] = clock
+			_sound("clank", _deck() + floors.target(leaf), 0.5, 2.0)
+			_sieve.answer_shot(_deck() + floors.target(leaf), leaf)
+			_trace("slow")
+		_rolls_on = on
+		_rolls_best = 0.0
+		_rolls_asked = floors.asks_speed(on) if on >= 0 else 0.0
+	if on >= 0:
+		_rolls_best = maxf(_rolls_best, ctx.player.planar_velocity().length())
 
 
 # The floor says over its whole width that it can go now. One low bell, once for each time.
@@ -335,6 +351,9 @@ func _struck(at: Vector3) -> void:
 	_trace("break" if broken else "crack")
 	_sound("breach_crack" if broken else "armor_crack", _deck() + at, 0.8 if broken else 1.1)
 	_sieve.scatter(at, _top() - _center.y, broken)
+	if phase == 2 and not broken and not floors.repairs.is_empty():
+		_sound("swarm_scatter", _deck() + floors.work_at(), 1.25, -1.0)
+		_trace("shaken")
 	if phase == 2 and floors.repairs.has(floors.last_struck):
 		# One more lamp. Its click climbs, so the ear counts along.
 		_sound("seal_ratchet", _deck() + at, 0.85 + 0.09 * floors.lamps())

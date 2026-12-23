@@ -73,6 +73,8 @@ var _clutch: Node3D
 var _pressed := 0.0
 var _ember := 1.0
 # How far the whole floor shows that it can go, how hard it is shaken by that, and how long it still holds on.
+var _cart_was: Array[Vector3] = []
+var _cart_look: Array[float] = []
 var _open := 0.0
 var _beat := 0.0
 var _open_left := 0.0
@@ -453,6 +455,8 @@ func _build_brood() -> void:
 			if cap != null:
 				cap.visible = c_idx == (i % 3)
 		_brood.append(bug)
+		_cart_was.append(Vector3.ZERO)
+		_cart_look.append(0.0)
 
 
 func light_machine(eye: OmniLight3D, furnace: OmniLight3D) -> void:
@@ -892,6 +896,15 @@ func _show_open(f: Floors, k: int) -> void:
 		skin.set_shader_parameter("shake", shake)
 
 
+# A cart looks where it drives. The one that stands keeps its look.
+func _cart_heading(i: int, at: Vector3) -> float:
+	var way := at - _cart_was[i]
+	_cart_was[i] = at
+	if way.length_squared() > 0.0001:
+		_cart_look[i] = lerp_angle(_cart_look[i], atan2(way.x, way.z), 0.2)
+	return _cart_look[i]
+
+
 func says_open() -> bool:
 	return _open > 0.0
 
@@ -998,4 +1011,7 @@ func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
 			bug.position = start.lerp(Vector3.BACK * 34, travel) + Vector3.UP * (0.7 + 20 * travel * (1.0 - travel))
 			bug.rotation.z = TAU * travel
 		elif bug.visible:
-			bug.position = f.brood[i] + Vector3.UP * (0.6 + sin(f.age * 9.0 + i) * 0.14)
+			# A blow makes them jump, one a little after the other, and turn about in the air.
+			var hop := sin(PI * clampf((Floors.SHAKEN - f.shaken - i * 0.03) / 0.45, 0.0, 1.0)) if f.shaken > 0.0 else 0.0
+			bug.position = f.brood[i] + Vector3.UP * (0.6 + sin(f.age * 9.0 + i) * 0.14 + 2.6 * hop)
+			bug.rotation.y = _cart_heading(i, f.brood[i])

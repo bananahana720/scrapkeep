@@ -87,6 +87,11 @@ const RIDE_HEADROOM := 9.0
 const FOOT_ARC := 1.2
 const PROW_ARC := 0.7
 const PATCH_SECONDS := 12.0
+# The crew's carts stand round the leaf they mend and close in on it as the time runs.
+const CREW_FAR := 10.0
+const CREW_NEAR := 2.4
+# A right blow shakes them off for this long.
+const SHAKEN := 0.7
 # The outer side curls up into a wall and a little over. A slow ball never meets it.
 # A fast one lies in it and is carried round the bend. At the foot it already has its full
 # height but stands outside of the way in, and closes on it over the first planks: whoever comes
@@ -107,6 +112,7 @@ var hump := Vector3.FORWARD * 22.0
 var brood: Array[Vector3] = []
 var repairs: Array[int] = []
 var fitted := 0.0
+var shaken := 0.0
 var broom := 0.0
 var swept := 0
 var strip_from := 0.0
@@ -261,6 +267,7 @@ func descend(k: int) -> void:
 	repairs.clear()
 	brood.clear()
 	fitted = 0.0
+	shaken = 0.0
 	bite_left = 0.0
 	debris_left = 0.0
 	next_attack = 5.0
@@ -352,11 +359,20 @@ func open_now() -> bool:
 	return opening < 0 and range(LEAVES).any(ready)
 
 
-# A ram over a leaf that could go, too slow to open it. The leaf, or -1.
-func too_slow(at: Vector3, speed: float) -> int:
-	var i := sector(at)
-	var near: bool = current_floor() in [2, 3] and at.distance_to(target(i)) < 4.0
-	return i if near and ready(i) and speed < OPEN_SPEED else -1
+# The leaf whose middle the ball is on, or -1.
+func over(at: Vector3) -> int:
+	return sector(at) if current_floor() > 0 and at.length() > 2.0 and at.distance_to(target(sector(at))) < 4.0 else -1
+
+
+# How fast a roll has to be there to count, 0 where no roll can.
+func asks_speed(i: int) -> float:
+	if opening >= 0 or not _wanted(i) or last_struck == i:
+		return 0.0
+	if ready(i):
+		return OPEN_SPEED if current_floor() > 1 else 0.0
+	if current_floor() == 1 and leaves[i] != WHOLE:
+		return 0.0
+	return 8.0 if leaves[i] == PATCH and not patch_holds else RAM_SPEED
 
 
 # A ram crosses a rivet. A slam can land anywhere on a leaf.
@@ -384,6 +400,10 @@ func strike(at: Vector3, slam: bool, speed: float) -> bool:
 		repairs.append(i)
 	last_struck = i
 	lockout = 0.6
+	if current_floor() == 2:
+		# The crew drops everything and starts over. Whoever keeps striking loses no leaf.
+		fitted = 0.0
+		shaken = SHAKEN
 	_progress()
 	return true
 
@@ -401,6 +421,7 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 	bite_rise = maxf(0.0, bite_rise - dt)
 	age += dt
 	idle += dt
+	shaken = maxf(0.0, shaken - dt)
 	lockout -= dt
 	if last_struck >= 0 and ball.distance_to(target(last_struck)) > 6.0:
 		last_struck = -1
@@ -418,8 +439,9 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 	if k == 2 and not repairs.is_empty():
 		fitted += dt
 		for j in brood.size():
-			var goal := target(repairs.front()) + Vector3.RIGHT * (j * 2.3)
-			brood[j] = brood[j].move_toward(goal, dt * 8.0)
+			var out := Vector3.BACK.rotated(Vector3.UP, (j + 0.5) * TAU / brood.size())
+			var goal := target(repairs.front()) + out * lerpf(CREW_FAR, CREW_NEAR, fitted / patch_time)
+			brood[j] = brood[j].move_toward(goal.limit_length(BROOM_OUT), dt * (16.0 if shaken > 0.0 else 8.0))
 		if fitted + 0.00001 >= patch_time:
 			leaves[repairs.pop_front()] = PATCH
 			fitted = 0.0

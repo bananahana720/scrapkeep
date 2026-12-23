@@ -27,9 +27,11 @@ func _run() -> void:
 	await _boot()
 	await _slams()
 	await _says_open()
+	await _crew()
+	await _slow_rolls()
 	await _help()
 	await _found()
-	t.check("every check was reached", t.checks == 19, "%d of 19" % t.checks)
+	t.check("every check was reached", t.checks == 24, "%d of 24" % t.checks)
 	game.free()
 	quit(t.verdict())
 
@@ -138,6 +140,57 @@ func _says_open() -> void:
 	await _ticks(60)
 	await _roll_over(Floors.spoke(3) * Floors.RING, Vector3.UP.cross(Floors.spoke(3)) * 20.0)
 	t.check("a fast one opens the floor", f.opening == 3 or boss.phase == 3, "opening %d" % f.opening)
+
+
+# Every right blow shakes the crew off its leaf, seen and heard, and its time starts over. Whoever
+# strikes once in twelve seconds loses no leaf, whoever stops does.
+# --plant-stubborn-crew gives it back the time it had.
+func _crew() -> void:
+	await _fresh(2)
+	await _ticks(20)
+	for i in 2:
+		f.strike(Floors.spoke(0) * Floors.RING, true, 0.0)
+	var second := Engine.physics_ticks_per_second
+	var kept := 0.0
+	var audio = game.presentation.audio
+	for round_number in 3:
+		await _ticks(9 * second)
+		kept = f.fitted
+		var near: float = f.brood[0].distance_to(f.target(0))
+		var mark: int = audio.cue_log_total
+		await _slam(Floors.spoke(2 + round_number) * Floors.RING)
+		if T.plant_active("--plant-stubborn-crew"):
+			f.fitted = kept
+		if round_number == 0:
+			await _ticks(second / 2)
+			var ran: bool = audio.cues_since(mark).any(func(cue): return cue[1] == "swarm_scatter")
+			t.check("a right blow drives the carts off, and they are heard", ran and f.brood[0].distance_to(f.target(0)) > near + 3.0,
+				"heard %s, from %.1f to %.1f m" % [ran, near, f.brood[0].distance_to(f.target(0))])
+	t.check("one blow in nine seconds is enough to lose no leaf", f.repaired == 0 and f.leaves[0] == Floors.TORN, "%d mended" % f.repaired)
+	await _ticks(roundi(12.5 * second))
+	t.check("and whoever stops striking loses one", f.repaired == 1, "%d mended" % f.repaired)
+
+
+# A roll that is too slow says so, low and hollow. Not twice within a second and a half on one leaf,
+# and a roll that is fast enough cracks instead.
+func _slow_rolls() -> void:
+	var audio = game.presentation.audio
+	var heard := []
+	for speed: float in [9.0, 9.0, 16.0]:
+		if speed != 9.0 or heard.is_empty():
+			await _fresh(3)
+			await _ticks(140)
+		var mark: int = audio.cue_log_total
+		var leaf := Floors.spoke(1) * Floors.RING
+		var way := Vector3.UP.cross(leaf.normalized()) * speed
+		var from: Vector3 = boss.arena_center() + leaf - way.normalized() * 4.5
+		from.y = boss.ground_height_at(from) + 1.0
+		ball.reset_to(from, way)
+		await _ticks(roundi(10.0 / speed * Engine.physics_ticks_per_second))
+		var cues: Array = audio.cues_since(mark).map(func(cue): return String(cue[1]))
+		heard.append([cues.count("clank"), cues.count("armor_crack")])
+	t.check("a roll too slow for a blow is answered, once in a while, and is no blow", heard[0] == [1, 0] and heard[1] == [0, 0], str(heard))
+	t.check("a fast one cracks and does not knock", heard[2] == [0, 1], str(heard))
 
 
 func _roll_over(leaf: Vector3, travel: Vector3) -> void:
