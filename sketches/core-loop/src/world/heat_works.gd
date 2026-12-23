@@ -108,6 +108,16 @@ static func rows_of(plan: Dictionary, at := Vector3.ZERO) -> Array:
 	return out
 
 
+# The same rows with the ground under their fires and pools, for how they are drawn. What burns stays as it is.
+static func laid(from: Array, ground: Callable) -> Array:
+	return from.map(func(row: Dictionary) -> Dictionary:
+		if not SUNK_M.has(row.kind):
+			return row
+		var foot: float = row.at[1] - row.size[1] * 0.5 + SUNK_M[row.kind]
+		var flat := {"kind": row.kind, "at": [row.at[0], row.at[2]], "size": row.size, "yaw_deg": row.get("yaw_deg", 0.0)}
+		return row.merged({"sheet": _sheet(flat, foot, ground)}))
+
+
 # A row of a park's "heat_rows" in world metres. Its "y" is a foot. Without one it lies on the ground, at its slope.
 static func on_ground(row: Dictionary, ground: Callable) -> Dictionary:
 	var out := row.duplicate()
@@ -148,11 +158,13 @@ static func on_ground(row: Dictionary, ground: Callable) -> Dictionary:
 	return out
 
 
-# The drawn top of a fire or a pool: rows of points across it, in world metres.
+# The drawn top of a fire or a pool: rows of points across it, in world metres, and how far each is over the ground. Below 0 the
+# bank stands out of the water there.
 static func _sheet(row: Dictionary, foot: float, ground: Callable) -> Dictionary:
 	var turn := Basis(Vector3.UP, deg_to_rad(row.yaw_deg))
 	var bits := Vector2i(maxi(1, ceili(row.size[0] / SHEET_BIT_M)), maxi(1, ceili(row.size[2] / SHEET_BIT_M)))
 	var points := PackedVector3Array()
+	var over := PackedFloat32Array()
 	for j in bits.y + 1:
 		for i in bits.x + 1:
 			var p := turn * Vector3((float(i) / bits.x - 0.5) * row.size[0], 0.0, (float(j) / bits.y - 0.5) * row.size[2]) + Vector3(row.at[0], 0.0, row.at[1])
@@ -160,7 +172,8 @@ static func _sheet(row: Dictionary, foot: float, ground: Callable) -> Dictionary
 			if row.kind == "pool":
 				p.y = minf(p.y, foot)
 			points.append(p + Vector3.UP * SHEET_UP_M)
-	return {"bits": bits, "points": points}
+			over.append(p.y + SHEET_UP_M - ground.call(p.x, p.z))
+	return {"bits": bits, "points": points, "over": over}
 
 
 static func _v3(a: Array) -> Vector3:

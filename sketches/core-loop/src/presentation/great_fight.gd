@@ -61,7 +61,9 @@ func setup(player_ref, camera, audio, ground: GreatGround, plan: Dictionary) -> 
 	_ground = ground
 	_plan = plan
 	add_child(works)
-	works.setup(player, HeatWorks.rows_of(plan, global_position))
+	var at := global_position
+	var land := func(x: float, z: float) -> float: return at.y + _ground.height(x - at.x, z - at.z)
+	works.setup(player, HeatWorks.laid(HeatWorks.rows_of(plan, at), land))
 	works.thrown.connect(func(_at: Vector3, _heat: float, v: Vector3) -> void: _throw(v))
 	add_child(show)
 	show.setup(player, camera, audio)
