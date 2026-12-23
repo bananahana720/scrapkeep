@@ -45,7 +45,7 @@ const HAUL_ROADS := ["haul_road_west_1", "haul_road_west_2", "haul_road_west_3",
 const ALLOWED_CROSSINGS := [
 	["haul_road_west_5", "Landmark_headframe", "road ends inside collar dish under the headframe"],
 ]
-const CLIMB_WAY := [[-90.0, 190.0], [-140.0, 173.0], [-188.0, 173.0], [-188.0, 318.0], [-234.0, 318.0],
+const CLIMB_WAY := [[-90.0, 190.0], [-140.0, 173.0], [-188.0, 173.0], [-188.0, 312.0], [-234.0, 312.0],
 	[-262.0, 308.0], [-262.0, 163.0], [-309.0, 150.0], [-338.0, 148.0], [-338.0, 2.0],
 	[-384.0, -11.0], [-412.0, -12.0], [-412.0, -165.0]]
 const HAUL_CLEAR_M := 2.0

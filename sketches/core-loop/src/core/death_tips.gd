@@ -21,6 +21,7 @@ const ROWS := {
 	"E40": "Cross a boom at top speed and its floats pop. Slower, and it pins you.",
 	"B02": "Jump the slag ring, or cross it on a rim water vent.",
 	"B03": "Leave the charge lane sideways. A lane that ends in the rim wall stuns him open.",
+	"brindle_crate": "Crates drop where your line is going. Change it once the ring stops moving.",
 	"plated_brute": "The brute marks its slam on the floor and its hurl in the air. Leave the mark.",
 	"warden": "Back off the Warden as its ring fills. Jump any slag it leaves.",
 	"warden_counter": "A staggered Warden charges one counter-pulse. Hit the core, then clear its ring.",
