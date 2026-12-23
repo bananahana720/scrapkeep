@@ -45,7 +45,7 @@ void canyon_floor(inout WorldScan s, vec3 p, vec4 field, vec4 masks, vec2 dx, ve
 	float off_road = smoothstep(4.0, 5.6, field.r + 1.3 * wander + 0.35 * ragged);
 	float open_ground = flat_ground * off_road * (1.0 - max(masks.a, masks.b));
 	// A wash: pale silt down the middle, a dark cut edge, stony bars beside it.
-	float to_water = field.a + 3.0 * wander + 0.5 * ragged;
+	float to_water = field.a + 1.5 * wander + 0.5 * ragged;
 	float shore = min(max(lx, ly), 1.5);
 	silt = (1.0 - smoothstep(1.3 - shore, 1.55 + shore, to_water)) * flat_ground;
 	float cut_edge = smoothstep(1.3 - shore, 1.55 + shore, to_water) * (1.0 - smoothstep(1.6, 2.2 + shore, to_water))

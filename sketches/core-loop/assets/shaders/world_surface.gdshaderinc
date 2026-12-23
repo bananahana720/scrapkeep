@@ -187,25 +187,22 @@ WorldScan world_gravel(vec2 p, vec2 dx, vec2 dy, float foot) {
 	return s;
 }
 
-// Wind sorts a desert flat. Sand settles in long tongues, small stones stay
-// behind where it was blown off, and worn bedrock shows through between them.
-// Returns the sand, the stones and the bedrock.
-vec3 world_wind(vec2 p, float grade) {
+// Wind sorts a desert flat: small stones stay behind where it scoured, and worn bedrock
+// shows through between them. Returns the stones and the bedrock. The sand itself is the
+// floor's to lay: cut from this lattice it showed as straight-sided bars.
+vec2 world_wind(vec2 p, float grade) {
 	vec2 along = mat2(vec2(0.91, -0.41), vec2(0.41, 0.91)) * p;
 	float sheet = 0.58 * world_patch(along / vec2(43.0, 13.0)) + 0.42 * world_patch(along / vec2(9.7, 3.4) + 5.3);
 	float level = 1.0 - smoothstep(0.09, 0.3, grade);
 	// The finest term breaks the rim of a rock shelf, which is otherwise a clean oval.
 	float shelf = 0.68 * world_patch(p / 7.3 + 2.1) + 0.32 * world_patch(p / 1.7 + 9.4) + 0.09 * (world_patch(p * 1.9 + 2.7) - 0.5);
-	return level * vec3(smoothstep(0.47, 0.66, sheet), 1.0 - smoothstep(0.27, 0.47, sheet),
+	return level * vec2(1.0 - smoothstep(0.27, 0.47, sheet),
 			smoothstep(0.66, 0.79, shelf) * (1.0 - smoothstep(0.5, 0.62, sheet)));
 }
 
-WorldScan world_soil(vec2 p, vec2 dx, vec2 dy, float sand) {
+WorldScan world_soil(vec2 p, vec2 dx, vec2 dy) {
 	WorldScan s = world_scatter(world_floor_layers.x, p, dx, dy, 1.5);
 	s.ah.rgb *= WORLD_DUST;
-	s.ah.rgb = mix(s.ah.rgb, vec3(0.5, 0.29, 0.168) * (0.86 + 0.28 * s.ah.a), 0.66 * sand);
-	s.slope *= 1.0 - 0.68 * sand;
-	s.ah.a = mix(s.ah.a, 0.36 + 0.2 * s.ah.a, sand);
 	return s;
 }
 
@@ -318,10 +315,10 @@ Surface world_ground(vec3 p, vec3 n, vec4 masks, float wet) {
 	}
 	vec2 dx = dFdx(p.xz);
 	vec2 dy = dFdy(p.xz);
-	vec3 wind = world_wind(p.xz, field.b) * (1.0 - max(masks.r, masks.a));
-	masks.g = max(masks.g, 0.42 * wind.y * smoothstep(8.0, 11.0, field.g));
-	masks.b = max(masks.b, 0.78 * wind.z);
-	WorldScan s = world_soil(p.xz, dx, dy, wind.x);
+	vec2 wind = world_wind(p.xz, field.b) * (1.0 - max(masks.r, masks.a));
+	masks.g = max(masks.g, 0.42 * wind.x * smoothstep(8.0, 11.0, field.g));
+	masks.b = max(masks.b, 0.78 * wind.y);
+	WorldScan s = world_soil(p.xz, dx, dy);
 	if (masks.b > 0.0) {
 		WorldScan slab = world_flat(3.0, p.xz, dx, dy, 4.3);
 		slab.ah.rgb *= vec3(0.8, 0.95, 1.22);
