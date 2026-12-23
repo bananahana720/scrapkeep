@@ -36,6 +36,9 @@ const LONGEST_FROM := {3: 45.0, 4: 45.0}
 
 # Frames in which a line that may begin has begun: the Warden's own card is read first.
 const LINE_WAITS := 400
+# Where on the screen the dear piece's beam is brought, and how far one pixel off turns the view a frame.
+const DEAR_SEEN_AT := Vector2(200.0, 400.0)
+const LOOK_PER_PX := 0.0004
 
 var _t := T.new("reward_gate_nameplate_test")
 var _cam: Camera3D
@@ -622,6 +625,13 @@ func _game_part() -> void:
 	await process_frame
 	var without: int = gates.keep_clear_rects().size()
 	racks.hang_dear(dear_at, dear_facing, dear_id, 1)
+	# The player looks so that the piece hangs in the bubble's column, whatever the camera settled on.
+	for _i in 90:
+		await process_frame
+		if gates.beside.has("top"):
+			var off: Vector2 = root.get_camera_3d().unproject_position(gates.beside["top"]) - DEAR_SEEN_AT
+			game.camera.yaw -= off.x * LOOK_PER_PX
+			game.camera.pitch -= off.y * LOOK_PER_PX
 	for _i in 20:
 		await process_frame
 	_t.check("G. the dear piece's name is one more to keep clear of", gates.keep_clear_rects().size() == without + 1, "%d names, %d without it, the piece at %s on screen" % [gates.keep_clear_rects().size(), without, root.get_camera_3d().unproject_position(gates.beside["top"]) if gates.beside.has("top") else "none"])

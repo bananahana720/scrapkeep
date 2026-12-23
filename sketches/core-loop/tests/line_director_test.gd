@@ -177,11 +177,6 @@ class DropsTheBeat extends Director:
 			super(moment, detail)
 
 
-# The signal a scene reports itself through, where the game has it.
-class Scened extends GameEvents:
-	signal quiet_scene(on: bool)
-
-
 func _initialize() -> void:
 	_one_moment_one_line()
 	_late_is_gone()
@@ -569,7 +564,7 @@ func _farewell() -> void:
 func _scenes() -> void:
 	for hz in HZ:
 		var delta: float = 1.0 / hz
-		var events := Scened.new()
+		var events := GameEvents.new()
 		var quiet: Hush = NeverEnds.new() if T.plant_active("--plant-never-ends") else Hush.new()
 		quiet.setup(events)
 		var director := _director([_row("a", "flight_long"), _row("b", "near_miss"), _row("cue", "boss_cue", "waking")])
@@ -619,7 +614,7 @@ func _after_a_scene() -> void:
 	for hz in HZ:
 		var delta: float = 1.0 / hz
 		for late in [false, true]:
-			var events := Scened.new()
+			var events := GameEvents.new()
 			var quiet := Hush.new()
 			quiet.setup(events)
 			var director := _director(rows)
