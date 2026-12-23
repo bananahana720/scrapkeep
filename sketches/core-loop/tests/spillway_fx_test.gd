@@ -74,7 +74,7 @@ func _run() -> void:
 		else:
 			_crossing(stage_root, "Siphon", [Vector3(55, 0, 235), Vector3(80, 0, 265)], [Vector3(55, 0, 268)])
 			_crossing(stage_root, "Penstock", [Vector3(205, 0, 416), Vector3(325, 0, 542)], [Vector3(205, 0, 469)])
-			_lit_bank(stage_root.get_node("SpillwayScenery").find_child("spillway_weir_marsh*", false, false), Vector4(-650, -690, 83, 73), 108.58)
+			_lit_bank(stage_root.get_node("SpillwayScenery").find_child("spillway_weir_bank*", false, false), Vector4(-650, -690, 83, 73), 108.58)
 			_cross_pool(stage_root, terrain, "weir_pond", Vector2(-650, -759), Vector2(-650, -766))
 		await _runoff(game, stage, stage_root)
 		var fx: Node3D = stage_root.get_node_or_null("SpillwayScenery/SpillwayFx")
