@@ -493,6 +493,60 @@
    }
   },
   {
+   "id": "crust_wall",
+   "path": "res://assets/models/world_two/crust_wall.glb",
+   "class": "landform",
+   "origin": "foot_centre",
+   "ships": true,
+   "loader": "src/world/smash_kits.gd (KITS)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/crust_wall.py",
+    "notes": "The breaking wall of the short cut and of the crust alcoves, 10 m x 8 m x 1 m: thick basalt columns at the sides, one row of thin broken ones in the middle with cracks light comes through. Both faces finished, columns reach 1 m below the foot. Procedural, no texture of its own."
+   }
+  },
+  {
+   "id": "crust_wall_plates",
+   "path": "res://assets/models/world_two/crust_wall_plates.glb",
+   "class": "landform",
+   "origin": "foot_centre",
+   "ships": true,
+   "loader": "src/world/smash_kits.gd (KITS)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/crust_wall.py",
+    "notes": "The same columns in 22 pieces that fly, Plate_1 to Plate_22, each with its node in its own middle. Both faces finished, columns reach 1 m below the foot. Procedural, no texture of its own."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3600,
+    "draws": 22
+   },
+   "exception_why": "22 separate nodes, because each piece flies on its own; they show for about two seconds."
+  },
+  {
+   "id": "crust_wall_ring",
+   "path": "res://assets/models/world_two/crust_wall_ring.glb",
+   "class": "landform",
+   "origin": "foot_centre",
+   "ships": true,
+   "loader": "src/world/smash_kits.gd (KITS)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/crust_wall.py",
+    "notes": "What stays of the wall: the columns at both ends and low stubs, the way between is 8 m wide. Both faces finished, columns reach 1 m below the foot. Procedural, no texture of its own."
+   }
+  },
+  {
+   "id": "crust_jamb",
+   "path": "res://assets/models/world_two/crust_jamb.glb",
+   "class": "landform",
+   "origin": "foot_centre",
+   "ships": true,
+   "loader": "src/world/smash_kits.gd (KITS)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/crust_wall.py",
+    "notes": "The closed rock beside a breaking wall: thick basalt columns only. Both faces finished, columns reach 1 m below the foot. Procedural, no texture of its own."
+   }
+  },
+  {
    "id": "sk_columns_wall_a",
    "path": "res://assets/models/park/sk_columns_wall_a.glb",
    "class": "landform",

@@ -35,11 +35,13 @@ MODELS = HERE.parents[2] / "assets/models/world_two"
 # The solid box of all of them, width, height and depth.
 WIDE, HIGH, DEEP = 10.0, 8.0, 1.0
 FOOT_M = 1.0
-STEP = 0.5
+# The columns of the closed rock are thick, those of the thin place about a third of that: thick says rock, thin says here.
+STEP = 0.86
 # Half the width of the thin place: a ball is 2 m wide.
 THIN = 1.6
-# So far the wall runs on into the rock beside it.
-ENDS = 0.8
+# So far the breaking wall runs on into the closed rock beside it, and the closed rock beyond its box. More of that would
+# narrow the way.
+ENDS, JAMB_ENDS = 0.8, 0.4
 # So far the rock may stand out of the row's box.
 PROUD = 0.28
 # How far two columns of the thin place reach into each other where no crack is.
@@ -60,6 +62,7 @@ class Wall:
         self.half, self.high, self.deep, self.seed, self.breaks = WIDE / 2, HIGH, DEEP, seed, breaks
         # From here outwards the wall is of full depth.
         self.full = THIN if breaks else -1.0
+        self.ends = self.half + (ENDS if breaks else JAMB_ENDS)
         rng = random.Random(seed)
         self.columns = self.sides(rng) + (self.thin(rng) if breaks else [])
         top = max(col.high for col, *_ in self.columns)
@@ -75,23 +78,22 @@ class Wall:
 
     def sides(self, rng):
         """The columns on both sides of the thin place: [column, what its neighbours cover, piece]"""
-        # The outermost rows are never drawn: they give the row before them its corners.
-        rows = (-3, -2, -1, 0, 1, 2, 3)
-        gap = (self.deep / 2 + PROUD) / 2.62
-        sites, real, outside = [], {}, []
-        count = int(2 * (self.half + ENDS) / STEP) + 4
+        # The outermost rows and the places beyond the ends are never drawn: they give the columns beside them their corners.
+        rows = (-2, -1, 0, 1, 2)
+        gap = (self.deep / 2 + PROUD) / 1.5
+        sites, real = [], {}
         for row in rows:
-            for k in range(count):
-                x = (k - count / 2 + (0.5 if row % 2 else 0.0)) * STEP + rng.uniform(-0.12, 0.12)
-                z = row * gap + (rng.uniform(-0.07, 0.07))
+            shift = 0.5 * (row % 2)
+            if self.breaks:
+                # Counted from the thin place outwards, so that the first column always closes up to it.
+                spots = [side * (self.full + (k - 0.45 + 0.6 * shift) * STEP) for side in (-1, 1) for k in range(int((self.ends - self.full) / STEP) + 3)]
+            else:
+                spots = [(k + shift) * STEP for k in range(-int(self.ends / STEP) - 2, int(self.ends / STEP) + 3)]
+            for spot in spots:
+                x, z = spot + rng.uniform(-0.17, 0.17), row * gap + rng.uniform(-0.08, 0.08)
                 site = (x, z)
-                # Where a place stays empty its neighbours grow into it: so a few wide columns stand among the slim ones.
-                if row and rng.random() < 0.14:
-                    if abs(row) == 3:
-                        outside.append(site)
-                    continue
                 sites.append(site)
-                if self.full + 0.12 < abs(x) < self.half + ENDS - 0.1:
+                if self.full + 0.05 < abs(x) < self.ends - 0.2 or not self.breaks and abs(x) < self.ends - 0.2:
                     crest = self.crest(x)
                     # The outer rows are a broken stair: high at the rock, low beside the thin place.
                     stair = ((abs(x) - THIN) / (self.half - THIN) if self.breaks else 0.6) + 0.9 * wave(x, row + self.seed, 4, 1.1)
@@ -99,14 +101,12 @@ class Wall:
                         real[site] = crest + rng.uniform(-0.45, 0.45)
                     elif abs(row) == 1:
                         real[site] = crest * max(0.1, min(1.0, 0.26 + 0.72 * stair + rng.uniform(-0.14, 0.14)))
-                    elif abs(row) == 2 and rng.random() < 0.75:
-                        real[site] = max(0.2, min(3.2, 0.35 + 1.5 * stair + rng.uniform(-0.3, 0.5)))
         limit = self.deep / 2 + PROUD - 0.05
         out, self.at = [], {}
-        for site, poly in voronoi_columns(sites, gap=0.012, clip_r=STEP * 1.3):
+        for site, poly in voronoi_columns(sites, gap=0.012, clip_r=STEP * 0.95):
             if site not in real:
                 continue
-            poly = [(x, max(-limit, min(limit, z))) for x, z in poly]
+            poly = [(max(-self.ends, min(self.ends, x)), max(-limit, min(limit, z))) for x, z in poly]
             poly = [p for k, p in enumerate(poly) if math.dist(p, poly[k - 1]) > 0.02]
             if len(poly) < 3:
                 continue
@@ -120,7 +120,7 @@ class Wall:
                 if way.dot(mid - heart) < 0.0:
                     way = -way
                 spot = mid + way.normalized() * 0.12
-                other = min((s for s in sites + outside if s != site), key=lambda s: (s[0] - spot.x) ** 2 + (s[1] - spot.y) ** 2)
+                other = min((s for s in sites if s != site), key=lambda s: (s[0] - spot.x) ** 2 + (s[1] - spot.y) ** 2)
                 beside.append(other if other in real else None)
             out.append([col, beside])
             self.at[site] = col
@@ -179,9 +179,9 @@ class Wall:
 
     def curtain(self, soup):
         """Closes the seams of the sides from within: the middle row of columns has a sheet inside."""
-        middle = sorted([(s[0], h) for s, h in self.tall.items() if abs(s[1]) < 0.12]
+        middle = sorted([(s[0], h) for s, h in self.tall.items() if abs(s[1]) < 0.15]
                         + [(x, self.crest(x) - 0.5) for x in (-THIN - 0.1, THIN + 0.1) if self.breaks]
-                        + [(x, self.crest(x) - 0.6) for x in (-self.half - ENDS + 0.05, self.half + ENDS - 0.05)])
+                        + [(x, self.crest(x) - 0.6) for x in (0.05 - self.ends, self.ends - 0.05)])
         for (xa, ha), (xb, hb) in zip(middle, middle[1:]):
             if self.breaks and xa < 0.0 < xb:
                 continue

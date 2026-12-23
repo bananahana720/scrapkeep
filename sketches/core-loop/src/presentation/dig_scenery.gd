@@ -39,6 +39,7 @@ static var cart_dir := CART_DIR
 
 
 static func reset_for_tests() -> void:
+	_basalt_cliff = null
 	stone_dir = STONE_DIR
 	mech_dir = MECH_DIR
 	cart_dir = CART_DIR
@@ -1734,6 +1735,7 @@ static func malpais_basalt_specs() -> Array:
 
 const BASALT_CLIFF_SHADER := preload("res://assets/park/basalt_cliff.gdshader")
 const BASALT_CLIFF_NEAR_M := 100.0
+static var _basalt_cliff: ShaderMaterial = null
 # Pieces of tools/blender/park/basalt_cliff.py, set into a bare cliff. `at` is the cliff's face, `floor` a place on
 # the ground before it: on the face itself the height map is halfway up. `scale` is the size of the whole piece.
 const BASALT_CLIFFS := [
@@ -1751,8 +1753,7 @@ func _place_basalt_cliffs(sites: ParkSites) -> void:
 	var holder := Node3D.new()
 	holder.name = "BasaltCliffs"
 	_scenery.add_child(holder)
-	var rock := ShaderMaterial.new()
-	rock.shader = BASALT_CLIFF_SHADER
+	var rock := basalt_cliff_material()
 	for row: Dictionary in BASALT_CLIFFS:
 		var kind := String(row.kind)
 		var piece := basalt_cliff_piece(kind, float(row.scale))
@@ -1769,6 +1770,13 @@ func _place_basalt_cliffs(sites: ParkSites) -> void:
 			else:
 				view.visibility_range_end = BASALT_CLIFF_NEAR_M
 				view.visibility_range_end_margin = 6.0
+
+
+static func basalt_cliff_material() -> ShaderMaterial:
+	if _basalt_cliff == null:
+		_basalt_cliff = ShaderMaterial.new()
+		_basalt_cliff.shader = BASALT_CLIFF_SHADER
+	return _basalt_cliff
 
 
 ## A cliff piece or a stand at the given size, with its solids as one body. The body itself stays unscaled:
