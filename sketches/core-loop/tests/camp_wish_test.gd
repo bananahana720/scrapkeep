@@ -538,6 +538,9 @@ func _closed_and_continued() -> void:
 		_game = kept.game
 		_game.ctx.calm = true
 		_game.ctx.profile.unlock_pilot(WHO)
+		# The profile lives on from one round to the next, and the first round has brought the thing home.
+		_game.ctx.profile.camp_set(Wishes.KEY, {})
+		_game.ctx.profile.save()
 		var from: Vector3 = _game.ctx.terrain.spawn_point(1) + _game.ctx.terrain.entry_heading(1) * AHEAD_M
 		Wishes.use({WHO: ROW.merged({"map": String(_game.ctx.terrain.map().park["map"]), "at": Vector2(from.x, from.z)}, true)})
 		_game.flow.enter_stage(1, Vector3.ZERO, false)
