@@ -51,6 +51,9 @@ PIECES = {
         "front": 2.7, "bow": 0.006, "ends": ((-7.0, 0.8), (7.6, 1.0)), "foot_m": 2.5, "foot_high": 4.2,
     },
 }
+# A stand that is free on all sides: the same columns twice, back to back, with their backs drawn.
+# twin: how far each half stands out from the middle. The file holds one half and shows it twice.
+PIECES["basalt_stand_a"] = {**PIECES["basalt_cliff_a"], "twin": 1.2}
 
 
 def wave(x, y, salt, size):
@@ -201,6 +204,8 @@ class Piece:
         self.row = row
         # How far settle() has moved single stumps out of the rock, by the column's place.
         self.moved = {}
+        # Behind this no column stands: the cliff's own rock, or a stand's other half.
+        self.back = -row["twin"] - 0.35 if "twin" in row else -3.0
 
     def rim(self, x):
         return self.row["rim"][0] + self.row["rim"][1] * x
@@ -249,7 +254,7 @@ class Piece:
         """From where to where a column stands at this place, or None. `lip` is its outermost corner."""
         x, z = site
         row = self.row
-        if z < -3.0 or abs(x) > row["half"]:
+        if z < self.back or abs(x) > row["half"]:
             return None
         crest = self.crest(x)
         swell = self.swell(x) + 0.25 * wave(x, 2.0, 8, 1.4)
@@ -274,7 +279,7 @@ class Piece:
             if roll < 0.36:
                 high = max(min(slope, 4.0), crest * rng.uniform(0.42, 0.95))
             elif roll < 0.42 and crest > 8.0 and east > 4.5:
-                low = rng.uniform(3.6, 6.4)
+                low = -0.6 if "twin" in row else rng.uniform(3.6, 6.4)
         elif depth < 1.9 and rng.random() < 0.2:
             high = crest * rng.uniform(0.7, 0.97)
         if east < 1.1 and rng.random() < 0.6:
@@ -283,44 +288,11 @@ class Piece:
             high = min(high, max(0.4, crest * (0.22 + 0.3 * west) * rng.uniform(0.7, 1.1)))
         return low, high
 
-    def cap(self, soup, fine):
-        """Lumps of rock over the columns. Its front edge dives behind their tops, so no line shows."""
-        step = 0.8 if fine else 3.1
-        half, back = self.row["half"], -4.2
-        nx = int(2 * half / step)
-        nz = int((self.row["front"] - 0.4 - back) / step)
-
-        def at(i, j):
-            x = -half + 2 * half * i / nx + 0.45 * step * wave(i, j, 11, 1.3)
-            t = j / nz
-            z = back + (self.front(x) - 2.1 + self.swell(x) - back) * t + 0.45 * step * wave(i, j, 12, 1.3)
-            lump = 1.1 * wave(x, z, 13, 2.1) + 0.8 * abs(wave(x, z, 14, 1.1))
-            top = self.rim(x) + 0.45 + (lump if j else -0.9)
-            # Never a long sheet: where the columns are low the cliff itself stands behind them.
-            edge = max(self.crest(x) - 1.7, top - 2.4)
-            y = top + (edge - top) * max(0.0, (t - 0.45) / 0.55) ** 1.3
-            side = min(half - abs(x), 1.6) / 1.6
-            # Beyond the cap's end the sheet dives into the cliff.
-            y -= 2.0 * max(0.0, self.rim(x) - 2.6 - self.crest(x))
-            return Vector((x, max(-0.6, y - 1.2 * (1.0 - side) ** 2), z - (3.0 * (1.0 - side) if x < 0.0 else 0.0) * t))
-
-        grid = [[at(i, j) for j in range(nz + 1)] for i in range(nx + 1)]
-        for i in range(nx):
-            for j in range(nz):
-                a, b, c, d = grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]
-                tone = 0.35 + 0.3 * wave(i, j, 15, 1.7)
-                uv, size, dust = ((0.0, 1.0),) * 4, (4.0, 4.0), 0.2
-                if (i + j) % 2:
-                    a, b, c, d = b, c, d, a
-                soup.tri(a, b, c, uv[:3], size, tone, dust)
-                soup.tri(a, c, d, uv[:3], size, tone + 0.06, dust)
-        return grid
-
     def rubble(self, soup, cols, near):
         """What is left of the next drum on the high columns, and chips on the steps of the stair."""
         for k, col in enumerate(cols):
             rng = random.Random("slab %.3f %.3f" % col.place)
-            if col.high > 4.0 and col.high > self.crest(col.site[0]) - 1.6 and rng.random() < 0.55 and (near or k % 3 == 0):
+            if col.high > 4.0 and col.high > self.crest(col.site[0]) - 1.6 and rng.random() < 0.55 and (near or k % 5 == 0):
                 self.slab(soup, rng, col)
         if not near:
             return
@@ -391,17 +363,17 @@ class Piece:
                 spot = mid + way.normalized() * 0.12
                 other = min((s for s in sites if s != col.place), key=lambda s: (s[0] - spot.x) ** 2 + (s[1] - spot.y) ** 2)
                 others.append(other)
-                # Sides that look into the rock are never seen.
-                buried = way.normalized().y < -0.35 and col.site[1] < self.front(col.site[0]) + 0.6
+                # Of a side that looks into the hill only what rises above it is seen.
+                buried = "twin" not in self.row and way.normalized().y < -0.35 and col.site[1] < self.front(col.site[0]) + 0.6
                 # Beside a stump that settle() moved nothing fits any more, so there every side is drawn.
                 apart = col.place in self.moved or other in self.moved
-                beside.append((-9.0, 99.0) if buried else None if apart else spans.get(other))
+                beside.append((-9.0, self.rim(col.site[0]) - 1.6) if buried else None if apart else spans.get(other))
             draw_column(soup, col, beside, 0.3 if near else 0.6)
             if near:
                 self.close_clefts(soup, col, beside, others, spans)
-        if near:
+        # A stand has its other half behind it in place of the cave's wall.
+        if near and "twin" not in self.row:
             self.curtain(soup, cols)
-        self.cap(soup, near)
         self.rubble(soup, cols, near)
         soup.points = [self.bend(p) for p in soup.points]
         return soup, spans
@@ -478,7 +450,8 @@ class Piece:
             return x, z, tops[len(tops) > 2] - 0.35 if tops else 0.0
 
         half = self.row["half"]
-        posts = [post(-half + step * k) for k in range(int(2 * half / step) + 1)]
+        # Towards the ends the columns are low and it would look out beside them.
+        posts = [post(2.4 - half + step * k) for k in range(int((2 * half - 4.4) / step) + 1)]
         for (xa, za, ha), (xb, zb, hb) in zip(posts, posts[1:]):
             high = min(ha, hb)
             levels = [-0.6] + [high * 0.5, high]
@@ -494,9 +467,14 @@ class Piece:
             x = -half + 2 * half * k / 16
             f = self.front(x) - FOOT_IN_M
             out_m, full = self.row["foot_m"], self.row["foot_high"]
-            high = min(full, 1.25 + 0.9 * (half + x))
+            # A stand has low stumps at both ends, a cliff piece only where it runs out into the hill.
+            high = min(full, 1.25 + 0.9 * ((half - abs(x)) if "twin" in self.row else (half + x)))
             for y, z in ((-0.6, f + out_m + 0.2), (0.5, f + out_m), (high, f + 0.3 + (out_m - 0.3) * (1.0 - high / full)), (high, -4.0), (-0.6, -4.0)):
                 out.append(self.bend(Vector((x, y, z))))
+        if "twin" in self.row:
+            # One foot all round, so a ball finds no gap between the backs.
+            middle = Vector((0.0, 0.0, self.row["twin"]))
+            out += [turned(p + middle) - middle for p in out]
         return out
 
     def upper_hulls(self, soup, bays=8):
@@ -522,13 +500,24 @@ class Piece:
         return [marks[k] + marks[k + 1] for k in range(bays)]
 
 
-def open_sky(soups, rays=40, reach=7.0):
-    """For each corner the share of the open half sphere, from the near mesh, the floor and the rock behind."""
-    base = soups[0]
+def turned(p):
+    """A point of a stand's other half: turned half round its middle."""
+    return Vector((-p.x, p.y, -p.z))
+
+
+def both_halves(soup):
+    n, whole = len(soup.points), Soup()
+    whole.points = soup.points + [turned(p) for p in soup.points]
+    whole.faces = soup.faces + [(tuple(i + n for i in idx), *rest) for idx, *rest in soup.faces]
+    return whole
+
+
+def open_sky(soups, base, floor_to, rays=40, reach=7.0):
+    """For each corner the share of the open half sphere, from the drawn rock `base`, the floor and the rock behind."""
     pts = list(base.points)
     faces = [f[0] for f in base.faces]
     n = len(pts)
-    pts += [Vector(p) for p in ((-60, 0, 60), (60, 0, 60), (60, 0, -1), (-60, 0, -1))]
+    pts += [Vector(p) for p in ((-60, 0, 60), (60, 0, 60), (60, 0, floor_to), (-60, 0, floor_to))]
     faces += [(n, n + 1, n + 2), (n, n + 2, n + 3)]
     tree = BVHTree.FromPolygons(pts, faces)
     rng = random.Random(9)
@@ -625,15 +614,27 @@ def make(name):
     apart = piece.settle()
     near, spans = piece.build(True)
     far, _ = piece.build(False)
-    sky = open_sky([near, far])
+    foot, walls = piece.foot_hull(), piece.upper_hulls(near)
+    stand = "twin" in piece.row
+    if stand:
+        out = Vector((0.0, 0.0, piece.row["twin"]))
+        near.points, far.points = [p + out for p in near.points], [p + out for p in far.points]
+        foot, walls = [p + out for p in foot], [[p + out for p in wall] for wall in walls]
+        walls += [[turned(p) for p in wall] for wall in walls]
+    sky = open_sky([near, far], both_halves(near) if stand else near, -60 if stand else -1)
     sky = [drop_unseen(near, sky[0], 0.03), drop_unseen(far, sky[1], 0.12)]
     sky[1] = level(near, far, sky)
     root = common.empty(name + "_root")
     mat = bpy.data.materials.new("basalt_cliff")
     mat.use_backface_culling = True
-    to_object(name, near, sky[0], root, mat)
-    to_object(name + "_far", far, sky[1], root, mat)
-    solids = [to_solid("%s_hull%d" % (name, k), points, root) for k, points in enumerate([piece.foot_hull()] + piece.upper_hulls(near))]
+    drawn = [to_object(name, near, sky[0], root, mat), to_object(name + "_far", far, sky[1], root, mat)]
+    if stand:
+        for obj, other in zip(drawn, (name + "_turned", name + "_turned_far")):
+            half = bpy.data.objects.new(other, obj.data)
+            bpy.context.scene.collection.objects.link(half)
+            half.parent = root
+            half.rotation_euler.z = math.pi
+    solids = [to_solid("%s_hull%d" % (name, k), points, root) for k, points in enumerate([foot] + walls)]
     print("BASALT_CLIFF", json.dumps({"piece": name, "columns": len(spans), "stumps moved": len(piece.moved), "solid off by": apart, "near": near.triangles(), "far": far.triangles(), "solids": len(solids)}))
     return root
 
@@ -643,8 +644,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(MODELS))
     parser.add_argument("--seed", type=int, help="try another throw of the dice")
+    parser.add_argument("--only", choices=PIECES, help="build one piece")
     args = parser.parse_args(argv)
-    for name in PIECES:
+    for name in [args.only] if args.only else PIECES:
         common.reset()
         if args.seed is not None:
             PIECES[name]["seed"] = args.seed
