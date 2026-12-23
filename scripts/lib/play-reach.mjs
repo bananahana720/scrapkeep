@@ -23,7 +23,11 @@ export async function reach(stage, name) {
   console.log(out);
   const dir = path.join(userDir(out), "self-play-reach");
   const file = path.join(dir, "run.json");
-  const bot = launch(out, {
+  let bot;
+  const stop = () => bot?.kill();
+  process.once("SIGTERM", stop);
+  process.once("SIGINT", stop);
+  bot = launch(out, {
     headless: true,
     engine: ["--fixed-fps", "30"],
     game: [
@@ -38,9 +42,6 @@ export async function reach(stage, name) {
     ],
   });
   const done = once(bot, "exit");
-  const stop = () => bot.kill();
-  process.once("SIGTERM", stop);
-  process.once("SIGINT", stop);
   const found = new Set();
   function capture() {
     if (!existsSync(file)) return;
