@@ -105,6 +105,8 @@ func _on_rescue_completed(quest: String) -> void:
 	var anchors := {}
 	var world = ctx.root.get("world") if ctx.root != null else null
 	var rescue = world.get("rescue") if world != null else null
+	if rescue != null and rescue.has_method("guest_in") and rescue.guest_in(quest) != "":
+		return
 	if rescue != null and rescue.has_method("cage"):
 		var cage = rescue.cage(quest)
 		if cage is Node3D:

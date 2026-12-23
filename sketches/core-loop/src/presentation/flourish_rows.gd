@@ -26,12 +26,10 @@ const ROWS := {
 		]},
 	"rivet_freed": {"priority": 2, "pilot": "rivet", "quests": ["rivet"],
 		"full": [
-			{"kind": "panels", "at": 0.3, "for": 5.3,
-				"texts": ["The cage. Opened from inside.", ["They measured the bars. Twice.", "Visor up. Tiny proud eyes."],
-					["Moss packed spare lenses.", "Moss packed a spare visor.", "Moss had a feeling."]]},
+			{"kind": "sfx_word", "at": 0.0, "for": 1.2, "text": "KLANG", "anchor": "cage"},
 		],
 		"short": [
-			{"kind": "stamp", "at": 0.2, "for": 1.4, "text": "BACK ON SHIFT", "colour": "ARC"},
+			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "KLANG", "anchor": "cage"},
 		]},
 	"flume_warden_reveal": {"priority": 2,
 		"full": [
@@ -126,12 +124,10 @@ const ROWS := {
 		]},
 	"kest_freed": {"priority": 2, "pilot": "kest", "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
 		"full": [
-			{"kind": "panels", "at": 0.3, "for": 5.3,
-				"texts": ["The cage. Measured twice before opening.", ["She hovered over the latch. Then committed.", "Fuse lit. Dramatic pause. Clean exit."],
-					["Moss packed a longer fuse.", "Moss packed spare chalk for her.", "Moss knew she would wait for the count."]]},
+			{"kind": "sfx_word", "at": 0.0, "for": 1.2, "text": "WHUMP", "anchor": "cage"},
 		],
 		"short": [
-			{"kind": "stamp", "at": 0.2, "for": 1.4, "text": "BACK ON SHIFT", "colour": "ARC"},
+			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "WHUMP", "anchor": "cage"},
 		]},
 	"dig_clear": {"priority": 0, "on": "world_clear", "world_id": 2,
 		"full": [
@@ -192,12 +188,10 @@ const ROWS := {
 		]},
 	"tally_freed": {"priority": 2, "pilot": "tally", "on": "rescue", "world_id": 3, "quests": ["isles", "tally"],
 		"full": [
-			{"kind": "panels", "at": 0.3, "for": 5.3,
-				"texts": ["The cage. Lock picked before the latch cooled.", ["Key ring accounted for. Circuit back online.", "Tally checked the wire log. Three lines short."],
-					["Moss packed fresh jumper clips.", "Moss packed an honest ledger.", "Moss kept the switchboard warm."]]},
+			{"kind": "sfx_word", "at": 0.0, "for": 1.2, "text": "CLACK", "anchor": "cage"},
 		],
 		"short": [
-			{"kind": "stamp", "at": 0.2, "for": 1.4, "text": "BACK ON SHIFT", "colour": "ARC"},
+			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "CLACK", "anchor": "cage"},
 		]},
 	"highdraft_clear": {"priority": 0, "on": "stage_clear", "world_id": 3,
 		"full": [

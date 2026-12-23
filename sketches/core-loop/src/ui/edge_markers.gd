@@ -250,7 +250,7 @@ func targets() -> Array[Dictionary]:
 			for target in incoming_targets():
 				if worth_turning(target.at, _latch_key(target)):
 					out.append(target)
-			if not engaged:
+			if not engaged and not _thanking():
 				var gate = flow.get("gate")
 				var stop: Dictionary = gate.job_target() if gate != null and gate.has_method("job_target") else {}
 				if not stop.is_empty() and not worth_turning(stop.at, "job"):
@@ -346,6 +346,12 @@ func unfinished_sites() -> Array:
 	if game == null or game.world == null or game.world.activities == null:
 		return []
 	return game.world.activities.on_offer()
+
+
+# While a freed one says thank you, no side place calls. What comes at the ball still does.
+func _thanking() -> bool:
+	var rescue = game.world.get("rescue") if game.world != null else null
+	return rescue != null and rescue.thanking()
 
 
 func cage_targets() -> Array[Dictionary]:
