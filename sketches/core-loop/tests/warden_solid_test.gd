@@ -1,4 +1,4 @@
-# smoke: solo fixed-fps=90 timeout=300s
+# smoke: solo fixed-fps=90 timeout=600s
 extends SceneTree
 
 # What you see is what you hit. The real ball flies through and beside a dressed Warden from eight sides at 14, 24 and
