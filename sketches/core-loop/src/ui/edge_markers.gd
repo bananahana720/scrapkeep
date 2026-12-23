@@ -250,7 +250,7 @@ func targets() -> Array[Dictionary]:
 				out.append({"at": next, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
 			elif is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
 				pass
-			elif game.world.warden_asleep():
+			elif game.world != null and game.world.warden_asleep():
 				var job: Vector3 = game.world.warden_release().open_job_at(game.player.shown_position())
 				if job.is_finite():
 					out.append({"at": job, "kind": "route_opened", "icon": Objectives.glyph("find_activity"), "mark": true})
