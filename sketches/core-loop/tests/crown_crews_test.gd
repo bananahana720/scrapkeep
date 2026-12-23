@@ -211,6 +211,8 @@ func _cadence(carry, freed: bool) -> void:
 		var strikes := 0
 		for i in 8 * hz:
 			var was_live: bool = carry.live()
+			# Needles strike on the park's tick, so it runs along.
+			g.ctx.work_tick.step(1.0 / hz)
 			carry.step(1.0 / hz, Vector3(5, 30, -560), Vector3.BACK)
 			if not was_live and carry.live():
 				strikes += 1

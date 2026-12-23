@@ -16,8 +16,8 @@ const CLIP_SPEED := 30.0
 const MIN_LINE_CLEAR_M := 10.0
 # The packed wall sections that still stand, and their groups. Where one makes room for single columns, both go down and
 # BASALT_CLIFFS grows. At 0 the checks of the sections have nothing to look at and those of the cliffs carry on alone.
-const WALL_SECTIONS := 14
-const WALL_STANDS := 5
+const WALL_SECTIONS := 0
+const WALL_STANDS := 0
 
 var t := T.new("park_sinkhole_basalt_glance_test")
 

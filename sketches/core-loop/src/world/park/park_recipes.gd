@@ -165,6 +165,7 @@ const TIP_SUFFIX := "_tip"
 
 static var _budgets := {}
 static var _origins := {}
+static var _classes := {}
 static var _origins_read := false
 static var _origins_lock := Mutex.new()
 static var _ends := {}
@@ -186,18 +187,44 @@ static func ranges(budget: String) -> Dictionary:
 	return _budgets["classes"].get(budget, {}).get("ranges", {})
 
 
+static func _read_registry_locked() -> void:
+	if _origins_read:
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(REGISTRY_PATH))
+	if parsed is Dictionary:
+		for a in parsed.get("assets", []):
+			if a is Dictionary and a.get("id") is String:
+				if a.get("origin") is String:
+					_origins[a["id"]] = a["origin"]
+				if a.get("class") is String:
+					_classes[a["id"]] = a["class"]
+	_origins_read = true
+
+
 static func origin(recipe: String) -> String:
 	_origins_lock.lock()
-	if not _origins_read:
-		var parsed = JSON.parse_string(FileAccess.get_file_as_string(REGISTRY_PATH))
-		if parsed is Dictionary:
-			for a in parsed.get("assets", []):
-				if a is Dictionary and a.get("id") is String and a.get("origin") is String:
-					_origins[a["id"]] = a["origin"]
-		_origins_read = true
+	_read_registry_locked()
 	var out := String(_origins.get(recipe, ORIGIN_CENTRE))
 	_origins_lock.unlock()
 	return out
+
+
+static func asset_class(recipe: String) -> String:
+	_origins_lock.lock()
+	_read_registry_locked()
+	var out := String(_classes.get(recipe, ""))
+	_origins_lock.unlock()
+	return out
+
+
+static func range_budget(row: Dictionary) -> String:
+	var row_budget := String(row.get("budget", "landform"))
+	if row_budget != "detail":
+		return row_budget
+	var row_end := float(ranges(row_budget).get("base_end", 0.0))
+	var reg_budget := asset_class(String(row.get("recipe", "")))
+	var reg_end := float(ranges(reg_budget).get("base_end", 0.0))
+	return reg_budget if row_end > 0.0 and reg_end > row_end else row_budget
 
 
 static func ride_frame(row: Dictionary) -> Dictionary:
@@ -710,7 +737,7 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 			node.set_meta("tile_fit", tiles)
 			node.set_meta("tile_count", tile["count"])
 			node.set_meta("tile_stretch", tile["stretch"])
-	var r :=ranges(String(row.get("budget", "landform")))
+	var r := ranges(range_budget(row))
 	var base_end := float(r.get("base_end", 0.0))
 	var footing := Footings.fit(row, node.transform, at_origin, tiles, ground, ridden)
 	if not footing.is_empty():
@@ -738,6 +765,10 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 	for scene: Node in parts.get("base", []):
 		for f: Array in fits:
 			for view in _views(scene, node, body, f[0], baked, f[1]):
+				# The loose stones beside a road stay off where a drawn wall already stands in their place.
+				if row.get("no_levee", false) and String(view.name).ends_with("_levee"):
+					view.free()
+					continue
 				view.position.y += float(f[2])
 				if row.recipe == "net_deck" and view.name == "net_deck":
 					IndustrialKit.new().net_bollards(view, Rect2(-40, 0, 80, 80), 0.0)
@@ -1598,6 +1629,11 @@ static func _post_view(view_name: String, mesh: Mesh, material: Material, xfs: A
 
 static func _reset() -> void:
 	_anchor_lod_cache.clear()
+	_origins_lock.lock()
+	_origins.clear()
+	_classes.clear()
+	_origins_read = false
+	_origins_lock.unlock()
 
 
 static func _anchor_lod_mesh(source: Mesh, sides: int) -> ArrayMesh:

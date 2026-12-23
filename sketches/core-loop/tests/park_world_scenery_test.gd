@@ -21,7 +21,7 @@ const NODES := {1: "SpillwayScenery", 2: "DigScenery", 3: "HighdraftScenery"}
 # A tree this close outside a clear view shows the strip is cut from a planted bank, not an empty one.
 const NEAR_STRIP_M := 25.0
 # The packed basalt wall sections that still stand in the Sinkhole. A piece of single columns takes the place of one or more.
-const BASALT_WALLS := 14
+const BASALT_WALLS := 0
 
 var _t := T.new("park_world_scenery_test")
 
@@ -43,8 +43,7 @@ func _run() -> void:
 	game.flow.choose_class(0)
 	await physics_frame
 	var terrain = game.ctx.terrain
-	var thermals := 0
-	var surfaces := 0
+	var highdraft_promises := {"cloud_sea": 0, "far_land": 0, "sky_net": 0, "sky_net_expected": 0, "hanging_isle": 0, "crown_spire": 0}
 	for stage in range(1, 7):
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 		await physics_frame
@@ -115,10 +114,10 @@ func _run() -> void:
 				_t.check("stage %d cut faces raise grit" % stage, fx.faces.size() >= 6 and fx.grit.size() == 2, "%d faces" % fx.faces.size())
 				_t.check("stage %d's dig effects are live on entry" % stage, fx.active and fx.available)
 			3:
-				surfaces += _check_sky_surfaces(stage, stage_root, str(map.park))
+				_check_sky_surfaces(stage, stage_root, str(map.park))
+				_check_highdraft_promises(stage, stage_root, scenery, map, highdraft_promises)
 				var presence = scenery.get_node("Presence")
 				var placed: int = map.park["contraption_rows"].filter(func(row: Dictionary) -> bool: return row["kind"] == "thermal").size()
-				thermals += placed
 				_t.check("stage %d skins every thermal of its layout with vents and rising air" % stage,
 					presence.thermals.size() == placed and game.world.contraptions[stage].thermals.size() == placed,
 					"%d vents, %d in the layout" % [presence.thermals.size(), placed])
@@ -131,7 +130,14 @@ func _run() -> void:
 				var sky: Node3D = scenery.get_node("Sky")
 				_t.check("stage %d's sky rides with the ball" % stage, Vector2(sky.global_position.x - ball.x, sky.global_position.z - ball.z).length() < 1.0,
 					"sky %s, ball %s, visible %s, processing %s" % [sky.global_position, ball, presence.is_visible_in_tree(), presence.can_process()])
-	_t.check("the Highdraft has thermals, marked stone and net decks to look at", thermals > 0 and surfaces > 0, "%d thermals, %d surfaces" % [thermals, surfaces])
+	_t.check("the Highdraft draws cloud sea, far land, hemp net, hanging isle and spire",
+		int(highdraft_promises["cloud_sea"]) == 2
+		and int(highdraft_promises["far_land"]) == 2
+		and int(highdraft_promises["sky_net_expected"]) >= 1
+		and int(highdraft_promises["sky_net"]) == int(highdraft_promises["sky_net_expected"])
+		and int(highdraft_promises["hanging_isle"]) == 1
+		and int(highdraft_promises["crown_spire"]) == 1,
+		str(highdraft_promises))
 	# Stage 1 left memory when the run reached the Highdraft; entering it again builds its scenery again.
 	game.flow.enter_stage(1, Vector3.ZERO, false)
 	await physics_frame
@@ -230,12 +236,66 @@ func _check_sky_surfaces(stage: int, holder: Node, layout: String) -> int:
 	return deck + net
 
 
+func _check_highdraft_promises(stage: int, stage_root: Node3D, scenery: Node3D, map, counts: Dictionary) -> void:
+	var far := stage_root.get_node_or_null("FarLand") as Node3D
+	var cloud: MeshInstance3D = far.get_node_or_null("CloudSea") as MeshInstance3D if far != null else null
+	var has_cloud := cloud != null and cloud.is_visible_in_tree() and cloud.mesh != null and cloud.mesh.get_surface_count() > 0
+	var far_slices := 0
+	if far != null:
+		for view: MeshInstance3D in far.find_children("*", "MeshInstance3D", true, false):
+			if not view.is_visible_in_tree() or view.mesh == null or view.mesh.get_surface_count() == 0:
+				continue
+			var mat := view.get_active_material(0) as ShaderMaterial
+			if mat != null and mat.shader != null and mat.shader.resource_path.ends_with("far_land.gdshader"):
+				far_slices += 1
+	_t.check("stage %d draws its sea of cloud" % stage, has_cloud, "CloudSea=%s" % [str(cloud)])
+	_t.check("stage %d draws its far land" % stage, far_slices > 0, "%d far land meshes" % far_slices)
+	if has_cloud:
+		counts["cloud_sea"] = int(counts["cloud_sea"]) + 1
+	if far_slices > 0:
+		counts["far_land"] = int(counts["far_land"]) + 1
+	if map.has_method("sky_below") and float(map.sky_below()) > -INF:
+		counts["sky_net_expected"] = int(counts["sky_net_expected"]) + 1
+		var net := scenery.get_node_or_null("SkyNet") as MeshInstance3D
+		var has_net := net != null and net.is_visible_in_tree() and net.mesh != null and net.mesh.get_surface_count() > 0
+		_t.check("stage %d draws the hemp net below the decks" % stage, has_net, "SkyNet=%s" % [str(net)])
+		if has_net:
+			counts["sky_net"] = int(counts["sky_net"]) + 1
+	var mark: Dictionary = map.park.get("landmark", {})
+	var mark_kind := String(mark.get("kind", ""))
+	var mark_node := "Landmark_%s" % String(mark.get("id", ""))
+	if mark_kind == "sky_island":
+		var isle := stage_root.find_child(mark_node, true, false) as Node3D
+		var isle_meshes := _drawn_meshes(isle)
+		_t.check("stage %d draws the hanging mountain" % stage, isle_meshes > 0, "%s meshes=%d" % [mark_node, isle_meshes])
+		if isle_meshes > 0:
+			counts["hanging_isle"] = int(counts["hanging_isle"]) + 1
+	elif mark_kind == "spire":
+		var spire := stage_root.find_child(mark_node, true, false) as Node3D
+		var spire_meshes := _drawn_meshes(spire)
+		_t.check("stage %d draws the spire" % stage, spire_meshes > 0, "%s meshes=%d" % [mark_node, spire_meshes])
+		if spire_meshes > 0:
+			counts["crown_spire"] = int(counts["crown_spire"]) + 1
+
+
+static func _drawn_meshes(node: Node3D) -> int:
+	if node == null or not node.is_visible_in_tree():
+		return 0
+	var count := 0
+	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		if view.is_visible_in_tree() and view.mesh != null and view.mesh.get_surface_count() > 0:
+			count += 1
+	return count
+
+
 func _wait_stage_build(game, stage_root: Node3D, stage: int) -> void:
 	for _i in 240:
 		var scenery_done := Spillway.is_park_built(stage_root)
 		var c = game.world.contraptions.get(stage)
 		var contraptions_done: bool = c == null or c.is_built()
-		if scenery_done and contraptions_done:
+		var far = stage_root.get_node_or_null("FarLand")
+		var far_done: bool = far == null or not far.has_method("is_ready") or bool(far.call("is_ready"))
+		if scenery_done and contraptions_done and far_done:
 			return
 		await process_frame
 

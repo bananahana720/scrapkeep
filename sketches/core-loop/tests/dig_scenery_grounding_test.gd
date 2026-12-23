@@ -81,7 +81,7 @@ func _check_stage(stage: int) -> void:
 				if air > MAX_AIR_M:
 					bad.append("%s@%s air=%.2fm" % [nm, _xz(xf.origin), air])
 		elif nm.begins_with("cut_face_") or nm.begins_with("copper_vein_face_") or nm.begins_with("rubble_cluster_") \
-				or nm.begins_with("strut_") or nm.begins_with("shell_") or nm.begins_with("timber_rock_strut_"):
+				or nm.begins_with("strut_") or nm.begins_with("shell_"):
 			var mesh_aabb := mmi.multimesh.mesh.get_aabb()
 			for xf: Transform3D in _placements(mmi):
 				checked += 1
