@@ -7,8 +7,6 @@ const Habits := preload("res://src/combat/habits.gd")
 const Schema := preload("res://src/world/park/park_schema.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
-const GameEvents := preload("res://src/core/game_events.gd")
-const Habits := preload("res://src/combat/habits.gd")
 
 var t := T.new("perch_relay_test")
 
@@ -45,7 +43,7 @@ class Fleet:
 	var found := []
 	var ctx = null
 	var habits := Habits.new()
-	var _events := GameEvents.new()
+	var _events := preload("res://src/core/game_events.gd").new()
 
 	func events():
 		return _events
