@@ -272,7 +272,7 @@ func _last_piece() -> void:
 # The camera follows the ball, so a sign between the two would hide it. One beyond the ball is whole.
 func _sign_clears() -> void:
 	await _seconds(0.5)
-	var look: BaseMaterial3D = _mod.gloves.find_child("mind_glove_stop", true, false).material_override
+	var look: BaseMaterial3D = _mod.gloves.find_child("StopSign", true, false).get_node("Plate").material_override
 	var out: float = _game.camera.cam.global_position.distance_to(_game.player.ball_position())
 	var shown := func(at: float) -> float: return clampf(inverse_lerp(look.distance_fade_min_distance, look.distance_fade_max_distance, at), 0.0, 1.0)
 	_t.check("a stop sign in front of the ball is gone, and one behind it is whole", shown.call(out - 1.7) == 0.0 and shown.call(out + 0.3) == 1.0,
@@ -321,7 +321,7 @@ func _breaks() -> void:
 		if is_instance_valid(plate):
 			seen += 1.0 / Engine.physics_ticks_per_second if cam.is_position_in_frustum(plate.global_position) else 0.0
 			near = minf(near, plate.global_position.distance_to(_game.player.ball_position()))
-		if came < 0.0 and gloves.get_children().any(func(hand): return hand.has_node("mind_glove_stop") and hand.visible):
+		if came < 0.0 and gloves.get_children().any(func(hand): return hand.has_node("StopSign") and hand.visible):
 			came = clock
 		raised = clock if raised < 0.0 and _mod.room.kickers_up() else raised
 	_t.check("it is in the picture for half a second or more", seen >= 0.5, "%.2f s" % seen)
