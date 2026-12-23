@@ -28,7 +28,7 @@ from mathutils.geometry import tessellate_polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKETCH = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
-MATERIALS = ["painted", "steel", "cast", "rust", "rubber", "canvas", "timber", "brass", "glass", "rope", "enamel", "number", "stone"]
+MATERIALS = ["painted", "steel", "cast", "rust", "rubber", "canvas", "timber", "brass", "glass", "rope", "enamel", "number", "stone", "silver", "linen", "granite"]
 PAINTS = ["petrol", "red_lead", "graphite", "cream", "ochre", "slate"]
 POSES = ["rest", "notice", "windup", "strike", "spent", "work", "off", "crouch", "stumble", "wave", "brace", "hang", "gather", "release", "lean", "hop", "open", "dragged"]
 # Dust reaches this high, in metres.
