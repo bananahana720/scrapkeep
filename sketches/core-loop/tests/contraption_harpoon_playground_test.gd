@@ -289,6 +289,8 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 	sky_map.contraptions = [
 		{"kind": "cable", "id": "sky_drop_zip", "from": Vector3(0.0, Contraptions.MAST_MAX_H + 52.0, 0.0),
 			"to": Vector3(0.0, 10.0, 80.0), "radius": 4.0, "floor": 18.0},
+		{"kind": "cable", "id": "hung_zip", "from": Vector3(30.0, 12.0, 0.0), "to": Vector3(30.0, 10.0, 80.0), "radius": 4.0,
+			"floor": 18.0, "hung": true},
 	]
 	var sky_c = Contraptions.new()
 	holder.add_child(sky_c)
@@ -296,6 +298,9 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 	_t.check("high-drop zip (> MAST_MAX_H) skips floating from-mast while grounding to-mast",
 		sky_c.find_child("sky_drop_zip_MastFrom", true, false) == null
 		and sky_c.find_child("sky_drop_zip_MastTo", true, false) != null)
+	_t.check("a hung ring has no mast under it, and its cable still ends on one",
+		sky_c.find_child("hung_zip_MastFrom", true, false) == null
+		and sky_c.find_child("hung_zip_MastTo", true, false) != null)
 
 	# The cable lamps' chase respects MotionPrefs.reduced_motion and runs in motion.
 	var chase := lamp_mmi.material_override as ShaderMaterial

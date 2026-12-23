@@ -16,7 +16,7 @@ const HELP = `Keeps every park's baked maps in step with its layout file.
   --map park_dam     look at one park only (repeatable)
   --sketch-dir DIR   the Godot project (default sketches/core-loop)
 
-The drawn rock of the walls takes one to two minutes for a park. World 3 has none.
+The drawn rock of the walls takes one to two minutes for a park.
 Editing a park's layout file makes all of its maps out of date. Editing a
 file named in a bake tool's TOOL_FILES makes that map out of date in every park.`;
 
@@ -41,7 +41,7 @@ const STAGES = [
   },
   {
     tool: "park_cliff_bake",
-    parks: ["park_dam", "park_flume", "park_pit", "park_sinkhole"],
+    parks: ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"],
     meta: "cliffs.json",
     hashes: { park_sha256: "layout", bake_json_sha256: "bake.json" },
   },
