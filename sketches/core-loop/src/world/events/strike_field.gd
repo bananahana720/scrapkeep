@@ -106,7 +106,7 @@ func _engage(stage: int) -> void:
 		hand.receive_strike()
 
 
-# The hum keeps its length. It is the choice of the next needle that waits, for less than one tick.
+# Asked before a needle starts to hum, whose choice waits for less than one tick, and again as its hum runs out.
 func _strikes_on_tick(hum_s: float, step_s: float) -> bool:
 	var tick = _world.ctx.get("work_tick")
 	return tick == null or not tick.going() or tick.until(hum_s) < hum_s + step_s

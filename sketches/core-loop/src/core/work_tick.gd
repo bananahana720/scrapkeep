@@ -6,7 +6,8 @@ extends RefCounted
 #   held(turn)          when a tick is due and does not come: all work stands still for HOLD_S, then
 #                       runs HURRY times as fast until it has caught up with the steady tick
 #   work()              turns done so far: whole at each tick, the share of the next turn in between
-#   until(least_s)      seconds to the first tick at least that far away, late ones counted in
+#   until(least_s)      seconds to the first tick at least that far away, late ones counted in unless they are being
+#                       put off. Somebody may start or stop putting off after the answer, so ask again before acting on it.
 # silence() stops it in this park, stop() for the rest of the run.
 signal struck(turn: int, late: bool)
 signal held(turn: int)
@@ -139,7 +140,7 @@ func step(delta: float, give_way := false) -> void:
 
 
 func _time_of(turn: int) -> float:
-	var late := _due if turn >= _due else _late
+	var late := _due if turn >= _due and _clear_s <= 0.0 else _late
 	var steady := turn * PERIOD_S
 	if late == NONE or turn < late:
 		return steady
