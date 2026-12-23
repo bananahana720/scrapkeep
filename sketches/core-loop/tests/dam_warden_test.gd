@@ -213,12 +213,65 @@ func _way(w) -> void:
 	t.check("from the vent the foot of the next water is marked", go.size() == 1 and (go[0].at - d.foot(w)).slide(Vector3.UP).length() < 0.1, str(go))
 	t.check("with a sign on the mark", go.size() == 1 and go[0].icon != "")
 	d.count.time = Count.COUNT + 0.1
-	t.check("while the water runs the drum is the mark", w.where_now() == null and d.plate_targets(w).size() == 1)
+	t.check("while the water runs its foot is still the mark", w.where_now() == d.foot(w) and d.plate_targets(w).is_empty())
+	d.riding = true
+	t.check("on the water the drum is", w.where_now() == null and d.plate_targets(w).size() == 1)
+	d.riding = false
+	await _behind(w)
 	w.hp = 0.0
-	await physics_frame
+	for i in 2:
+		await physics_frame
 	t.check("once it has fallen the vent has its ring, its steam and its landing back", (vent.lid == null or not vent.lid.visible) and vent.ring.visible and vent.arm.visible and vent.guide.visible)
 	rose = await highest.call(5.0)
 	t.check("and throws a ball again", rose > 10.0, "%.1f m" % rose)
+
+
+# The ball stands in the yard with the dam behind the lens. The water that starts there calls at the edge.
+func _behind(w) -> void:
+	var p = game.player
+	var d = w.mount_driver
+	var hz := Engine.physics_ticks_per_second
+	var marks = game.hud.edge_markers
+	var at_edge := func() -> Array:
+		return marks.shown().filter(func(mark): return mark.has("head")).map(func(mark): return mark.head)
+	for look in [Vector3.FORWARD, Vector3.LEFT]:
+		_place(1.05, look)
+		for i in hz:
+			d.count.time = -1.0
+			game.camera.snap(look)
+			await physics_frame
+			await process_frame
+		d.count.time = Count.COUNT
+		var came := -1
+		var swelled := false
+		var kept := true
+		for i in hz:
+			game.camera.snap(look)
+			await physics_frame
+			await process_frame
+			var there: bool = at_edge.call() == [marks.WAVE]
+			came = i + 1 if there and came < 0 else came
+			kept = kept and (there or came < 0)
+			swelled = swelled or marks.shown().any(func(mark): return mark.get("swell", 1.0) > 1.2)
+		t.check("water that starts out of the picture has its wave at the edge within 0.2 s", d.sheet_live() and came > 0 and came <= 0.2 * hz, "%d ticks, %s" % [came, at_edge.call()])
+		t.check("it calls once and stays", kept and swelled, str(marks.shown()))
+	# Onto the water with the lens still looking out.
+	d.count.time = Count.COUNT + 0.1
+	var foot: Vector3 = d.foot(w)
+	p.reset_to(game.ctx.terrain.drop_point(foot.x, foot.z + 1.0, 1.05), Vector3.BACK * 30.0)
+	var heads := []
+	var right := true
+	for i in hz:
+		game.camera.snap(Vector3.FORWARD)
+		await physics_frame
+		await process_frame
+		if not d.riding:
+			break
+		heads.append(at_edge.call())
+		# High on the water the ball passes the drum, and a lens that looks out then has it in the picture.
+		var needs_none: bool = marks.in_picture(w, root.get_viewport().get_visible_rect().size, false)
+		right = right and (i < 2 or heads[-1] == ["dam"] or (needs_none and heads[-1].is_empty()))
+	t.check("once the ball is on the water the pin leads to the drum", heads.count(["dam"]) > 10 and right, str(heads))
 
 
 # Its drum has no guard to break, so it wears no cross and the hook neither offers nor bites it.

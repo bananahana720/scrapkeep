@@ -168,14 +168,20 @@ func plate_reading(_w) -> Dictionary:
 # Only a rider on the falling water reaches the drum. The water stands still once the last piece is off.
 func plate_targets(w) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if sheet_live() and w.hp > 0.0:
+	if riding and w.hp > 0.0:
 		out.append({"at": w.family_point_at(), "what": "ram"})
 	return out
 
 
-# Where the player should be: at the foot of the water that comes next, or null while it runs and the drum itself is the mark.
+# Where the player should be: at the foot of the water that comes next or runs now. Null once it carries them, for then
+# the drum itself is the mark.
 func where_now(w):
-	return null if sheet_live() else foot(w)
+	return null if riding else foot(w)
+
+
+# Whether that place can be used now.
+func where_open(_w) -> bool:
+	return sheet_live()
 
 
 func step(w, delta: float) -> void:

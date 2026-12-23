@@ -270,6 +270,11 @@ func where_now():
 	return mount_driver.where_now(self) if mount_driver != null and mount_driver.has_method("where_now") else null
 
 
+# Whether that place is open now.
+func where_open() -> bool:
+	return mount_driver != null and mount_driver.has_method("where_open") and mount_driver.where_open(self)
+
+
 func family_open() -> bool:
 	return _posture.staggered
 
