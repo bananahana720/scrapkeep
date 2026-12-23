@@ -13,6 +13,8 @@ const T := preload("res://tests/support/t.gd")
 const MIN_SUBJECT_SCREEN_FRACTION := 0.01
 # How far under the subject's feet the set's surface may lie.
 const SUPPORT_GAP_M := 1.0
+# The boss and his machine in their action shot, as a share of the picture's height.
+const MIN_BOSS_SHARE := 1.0 / 3.0
 
 var _t := T.new("title_intros_test")
 
@@ -132,7 +134,7 @@ func _playback(capture: String) -> void:
 	var display = game.presentation.title_stage
 	_t.check("bots and tests never autoplay", not display.intro_autoplay and not display.intro_playing())
 	var bodies := _bodies(root)
-	var rows := TitleIntros.ROWS.filter(func(row): return row.kind == "pilot").map(func(row): return row.id)
+	var rows := TitleIntros.ROWS.filter(func(row): return row.kind == "pilot").map(func(row): return row.id) + ["brindle"]
 	if capture != "":
 		var requested := OS.get_environment("TTL_INTRO_ROWS")
 		rows = requested.split(",") if requested != "" else ["sable"]
@@ -254,6 +256,13 @@ func _play_row(game: Node, display, id: String, capture: String) -> void:
 					and heading.has_theme_stylebox_override("normal") and heading.get_theme_stylebox("normal").content_margin_right >= 64.0)
 				var screen: Vector2 = display.camera.unproject_position(pod.global_position) / Vector2(display.viewport.size)
 				_t.check(id + " stays clear of the name card", screen.x > 0.2 and screen.x < 0.43, str(screen))
+		if id == "brindle":
+			_t.check("Brindle's opening shouts no words and draws no rays in " + player.shot_kind(),
+				player.get_node("TitleIntro/IntroOverlay").find_children("Sfx*", "", true, false).is_empty() and player.get_node("TitleIntro/IntroLines").mode != "speed")
+			_t.check("and his face has its light in " + player.shot_kind(), display.stage.get_node("BrindleFaceLight").visible)
+			if player.shot_kind() == "action":
+				var share := _height_share(display.camera, _world_box(display.stage.get_node("IntroSet/Subject")))
+				_t.check("Brindle and his machine fill a third of the picture's height", share >= MIN_BOSS_SHARE, "%.0f %%" % (share * 100.0))
 		if String(shots[i].kind) == "postcard":
 			# The label over the tiny subject is a whole sentence with an arrow under its middle:
 			# one word read as a caption that had lost its words, and a box as a speech bubble.
@@ -303,6 +312,7 @@ func _play_row(game: Node, display, id: String, capture: String) -> void:
 	await process_frame
 	_t.check(id + " removes its set and layer", display.stage.get_node_or_null("IntroSet") == null
 		and display.get_node_or_null("TitleIntroPlayer/TitleIntro") == null)
+	_t.check(id + " takes Brindle's light away again", not display.stage.get_node("BrindleFaceLight").visible)
 	_t.check(id + " cuts back to the deck", display.camera.position.distance_to(held.origin) < 1.5)
 	var sun := display.stage.get_node("PosterSun") as Sprite3D
 	_t.check(id + " gives the menu its own view and light back", not sun.visible and display.camp.visible
@@ -342,6 +352,16 @@ func _world_box(node: Node3D) -> AABB:
 		box = part if first else box.merge(part)
 		first = false
 	return box
+
+
+func _height_share(camera: Camera3D, box: AABB) -> float:
+	var top := INF
+	var bottom := -INF
+	for i in 8:
+		var y := camera.unproject_position(box.get_endpoint(i)).y
+		top = minf(top, y)
+		bottom = maxf(bottom, y)
+	return (bottom - top) / camera.get_viewport().get_visible_rect().size.y
 
 
 # The height of the highest set surface straight below a point, -INF where there is none. The tailwater is the water

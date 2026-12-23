@@ -92,6 +92,13 @@ func wear(hooked: bool) -> void:
 		mat.set_shader_parameter("burnt", 0.0 if hooked else SINGED)
 
 
+# Before he has anything to sell: a whole coat and empty paws.
+func empty_handed() -> void:
+	wear(true)
+	for thing in ["TicketRoll", "Tickets", "Slip"]:
+		_things[thing].hide()
+
+
 # From now on the thing goes where the bone goes. It must stand where the bone stands at rest.
 func hold(thing: Node3D, bone: String) -> void:
 	var paw := BoneAttachment3D.new()
