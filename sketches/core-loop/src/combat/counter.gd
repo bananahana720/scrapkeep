@@ -491,6 +491,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				_t = 0.0
 				caught_live = 0
 				_facts_phase(PHASE_STRIKE)
+				PackMind.struck(self, int(get_meta(AttackBudget.PACK_META, -1)), target)
 				_go_live()
 		Phase.LIVE:
 			_move(delta, _live_motion(to_ball))

@@ -139,7 +139,10 @@ func _roll(beside: float, pace: float, answers: bool) -> Array:
 			elif not shells.is_empty() and not seen.has(shell.get_instance_id()):
 				seen[shell.get_instance_id()] = true
 				var entry: Dictionary = shells[-1]
-				shell.exploded.connect(func(_at: Vector3, _radius: float, hit: bool): entry.met = hit)
+				shell.exploded.connect(func(at: Vector3, _radius: float, hit: bool):
+					entry.met = hit
+					entry.burst = at
+					entry.ball = ball.ball_position())
 		for shell in shells:
 			shell.left -= 1.0 / hz
 			if shell.off == INF and shell.left <= -2.0 / hz:

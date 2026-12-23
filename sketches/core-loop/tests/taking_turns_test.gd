@@ -4,12 +4,13 @@ extends SceneTree
 # A pack takes turns. One goes down on its haunches, its mark appears where the ball will be and stays there,
 # and the others wait until the ball has answered it. So a pack never has more than two marks on the ground.
 # Whoever rams the one that is about to strike stops its blow, the others jolt, and nobody starts another until
-# that has been felt. The order comes from the run's seed and differs from one try to the next.
-# --only=60, 90, 120, ram or order runs one part.
+# that has been felt. A ball that turns out of a mark rolls by before anybody starts again. The order comes from the run's seed and differs from one try to the next.
+# --only=60, 90, 120, ram, answer or order runs one part.
 # PLANT --plant-nobody-waits -> [60 Hz, run_down: never more than two marks at once]
 # PLANT --plant-moving-mark -> [60 Hz, run_down: a mark stays where it appeared]
 # PLANT --plant-no-crouch -> [60 Hz, run_down: a chaser is down for 0.3 s before its mark]
 # PLANT --plant-no-pause -> [a stopped blow buys 0.4 s without another]
+# PLANT --plant-forgets-the-answer -> [run_down: whoever turns out of a mark gets by without another]
 # PLANT --plant-by-heart -> [another try gets another order]
 
 const Game := preload("res://src/game.gd")
@@ -25,6 +26,11 @@ const T := preload("res://tests/support/t.gd")
 # Out of everybody's reach: nearer, whoever reaches furthest starts at a ball that was never seen coming.
 const RUN_UP := 78.0
 const PACE := 20.0
+# A player sees the mark, then turns this far.
+const SEES_S := 0.3
+const TURN_DEG := 25.0
+# Until then the turn has not carried the ball far enough to tell.
+const NOTICES_S := 0.1
 const WARNS := ["windup", "warn"]
 
 var _t := T.new("taking_turns_test")
@@ -51,6 +57,9 @@ func _run() -> void:
 		if _asked("order"):
 			_begun += 1
 			await _order(row)
+		if _asked("answer"):
+			_begun += 1
+			await _answer(row)
 		if row == "run_down" and _asked("ram"):
 			_begun += 1
 			await _ram()
@@ -173,6 +182,47 @@ func _order(row: String) -> void:
 	print("taking_turns %s orders: %s" % [row, orders])
 	_t.eq(row + ": the same try gets the same order", orders[0], orders[1])
 	_t.check(row + ": another try gets another order", orders.slice(2).any(func(order): return order != orders[0]), str(orders))
+	_begun -= 1
+
+
+# The ball turns away from the first mark. Whoever started before the turn may finish, nobody else starts until it is past them all.
+func _answer(row: String) -> void:
+	var answered := 0
+	var more: Array[String] = []
+	for turn in 6:
+		var pack := await _again(turn)
+		var hz := Engine.physics_ticks_per_second
+		_game.player.reset_to(_game.ctx.terrain.drop_point(YardMap.MIDDLE.x + (turn % 3 - 1) * 4.0, YardMap.MIDDLE.y - RUN_UP, 1.0), Vector3.BACK * PACE)
+		var way := Vector3.BACK
+		var turned := way
+		var seen := {}
+		var turns_at := -1
+		for i in 8 * hz:
+			var ball: Vector3 = _game.player.ball_position()
+			var living := pack.filter(func(enemy): return is_instance_valid(enemy) and not enemy.is_dead())
+			if turns_at >= 0 and i > turns_at and not living.any(func(enemy): return way.dot(enemy.global_position - ball) > 0.0):
+				break
+			if i == turns_at:
+				answered += 1
+				way = turned
+			if turns_at >= 0 and i >= turns_at and T.plant_active("--plant-forgets-the-answer"):
+				PackMind.forget_all()
+			_game.player.set_velocity_now(way * PACE + Vector3.UP * _game.player.state.velocity.y)
+			await physics_frame
+			for enemy in living:
+				if not is_instance_valid(enemy) or not _state(enemy) in WARNS + ["gather"]:
+					continue
+				var starts := not seen.has(enemy)
+				seen[enemy] = true
+				if turns_at < 0 and _state(enemy) in WARNS:
+					turns_at = i + roundi(SEES_S * hz)
+					var right := way.cross(Vector3.UP)
+					turned = way.rotated(Vector3.UP, signf(right.dot(enemy.global_position - ball) + 0.001) * deg_to_rad(TURN_DEG))
+				elif starts and turns_at >= 0 and i > turns_at + roundi(NOTICES_S * hz):
+					more.append("%s %.2f s after the turn" % [enemy.kind, (i - turns_at) / float(hz)])
+	print("taking_turns %s, answered %d: %s" % [row, answered, more])
+	_t.eq(row + ": every roll had a mark to answer", answered, 6)
+	_t.check(row + ": whoever turns out of a mark gets by without another", more.is_empty(), str(more))
 	_begun -= 1
 
 

@@ -3,6 +3,7 @@ extends RefCounted
 # has clearly left its mark. The next is whoever stands best for where the ball is going, from
 # another side than the last blow. A pack a fast ball runs at picks its opener beforehand,
 # because the longest arm would otherwise always be first.
+# A ball that gets out of a mark in time has answered this pack: it rolls by before anybody starts again.
 # AttackBudget and LandingBook still decide whether anybody may strike at all.
 #
 # A unit that takes turns has strike_point(), strikes_in(), ready_to_strike(soon), telegraph() and attack_range.
@@ -29,6 +30,9 @@ const LUCK := 0.3
 const AGAIN := 1.5
 # Whoever stands this near to the ball's line blocks neither side of it more than the other.
 const AHEAD_M := 0.5
+# This far from where it was going to be when the blow falls, the ball has steered, braked or boosted out of it.
+const ANSWER_M := 2.5
+const LET_BY_S := 3.0
 
 static var _packs := {}
 static var _rng := RandomNumberGenerator.new()
@@ -54,7 +58,8 @@ static func may(unit: Node3D, pack: int, target) -> bool:
 		return true
 	var mind := _mind(pack)
 	var id := unit.get_instance_id()
-	if LandingBook.now() < float(mind.free_from) or _taken(mind, unit, target):
+	_see_answer(mind, target)
+	if LandingBook.now() < float(mind.free_from) or _lets_by(mind, unit, pack, target) or _taken(mind, unit, target):
 		mind.bids.erase(id)
 		return false
 	if not _is_opener(mind, unit, pack, target):
@@ -85,11 +90,25 @@ static func took(unit: Node3D, pack: int, target, lead: float) -> void:
 	mind.holder = unit.get_instance_id()
 	mind.last = mind.holder
 	mind.left_since = INF
-	mind.lands = LandingBook.now() + LandingBook.ticks(lead)
+	_aim(mind, target, lead)
 	mind.opener = 0
 	mind.meets_from = LandingBook.now() + LandingBook.ticks(ANEW_S)
 	mind.yaw = _yaw(target, unit)
 	mind.bids.clear()
+
+
+# One that gathered itself first picks its aim again as its mark appears.
+static func aimed(unit: Node3D, pack: int, target, lead: float) -> void:
+	if _packs.has(pack) and _packs[pack].holder == unit.get_instance_id():
+		_aim(_packs[pack], target, lead)
+
+
+# Its blow falls now. Whether the ball got out of its way shows at this moment, not later.
+static func struck(unit: Node3D, pack: int, target) -> void:
+	if not _packs.has(pack) or _packs[pack].holder != unit.get_instance_id():
+		return
+	_see_answer(_packs[pack], target)
+	_packs[pack].there = Vector3.INF
 
 
 static func ended(unit: Node3D, pack: int) -> void:
@@ -100,6 +119,7 @@ static func ended(unit: Node3D, pack: int) -> void:
 		return
 	var now := LandingBook.now()
 	mind.holder = 0
+	mind.there = Vector3.INF
 	mind.meets_from = now + LandingBook.ticks(ANEW_S)
 	if now < float(mind.lands) and (unit.is_dead() or unit.is_knocked()):
 		stopped(unit, pack)
@@ -144,8 +164,36 @@ static func holder(pack: int) -> int:
 static func _mind(pack: int) -> Dictionary:
 	if not _packs.has(pack):
 		_packs[pack] = {"holder": 0, "last": 0, "left_since": INF, "yaw": INF, "opener": 0, "opener_until": 0.0,
-			"first": 0, "meets_from": 0.0, "free_from": 0.0, "lands": 0.0, "bids": {}}
+			"first": 0, "meets_from": 0.0, "free_from": 0.0, "lands": 0.0, "there": Vector3.INF, "let_by": 0.0, "bids": {}}
 	return _packs[pack]
+
+
+static func _aim(mind: Dictionary, target, lead: float) -> void:
+	mind.lands = LandingBook.now() + LandingBook.ticks(lead)
+	mind.there = BallSense.PackPressure.predict(target, lead)
+
+
+static func _see_answer(mind: Dictionary, target) -> void:
+	if not mind.there.is_finite() or LandingBook.slow():
+		return
+	var striker = instance_from_id(mind.holder) if mind.holder != 0 else null
+	if not is_instance_valid(striker) or striker.telegraph() == null:
+		return
+	var now := LandingBook.now()
+	var will_be: Vector3 = BallSense.PackPressure.predict(target, LandingBook.seconds(maxf(0.0, float(mind.lands) - now)))
+	if Vector2(will_be.x - mind.there.x, will_be.z - mind.there.z).length() > ANSWER_M:
+		mind.let_by = now + LandingBook.ticks(LET_BY_S)
+
+
+# The ball has answered this pack and is not past all of it yet.
+static func _lets_by(mind: Dictionary, unit: Node3D, pack: int, target) -> bool:
+	if LandingBook.now() >= float(mind.let_by) or LandingBook.slow():
+		return false
+	for other in unit.get_tree().get_nodes_in_group("enemy"):
+		if int(other.get_meta("pack_seq", -1)) == pack and not other.is_dead() and BallSense.of(target, other.global_position, other.radius).coming():
+			return true
+	mind.let_by = 0.0
+	return false
 
 
 # Somebody else's blow is under way and the ball still has to answer it, or the new one would cross it.

@@ -439,6 +439,7 @@ func _physics_process(delta: float) -> void:
 			elif _clock >= dur:
 				state = State.LUNGE
 				_clock = 0.0
+				PackMind.struck(self, int(get_meta(AttackBudget.PACK_META, -1)), target)
 				if _vaulting:
 					velocity = _vault_launch
 					if world_root != null and is_inside_tree():
@@ -760,6 +761,8 @@ func _step_gather(delta: float) -> void:
 	elif _clock >= aside.gather:
 		_low = 1.0
 		var aim := _strike_aim(0.0)
+		PackMind.aimed(self, int(get_meta(AttackBudget.PACK_META, -1)), target,
+			VAULT_WINDUP + VAULT_FLIGHT if _vaulting else _lunge_lead(aim) - aside.gather)
 		if _vaulting:
 			_begin_vault()
 		elif aim.length() < LUNGE_RANGE:

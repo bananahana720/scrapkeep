@@ -4,7 +4,7 @@ extends SceneTree
 # own line runs through the mark at the moment it strikes.
 # Use: godot --headless --fixed-fps 90 --path sketches/core-loop -s res://tools/turn_table.gd -- --yard=trio
 # --way=, --speed= and times=4 run one part, or each roll several times. "steer" rolls straight and answers
-# the first mark with one turn, "answer" turns away from every mark. "short" as a last word leaves out the warnings.
+# the first mark with one turn, "answer" turns away from every mark. --turn= is how far, in degrees. "short" as a last word leaves out the warnings.
 
 const Game := preload("res://src/game.gd")
 const Yard := preload("res://src/dev/yard.gd")
@@ -43,6 +43,7 @@ var _turned := 0.0
 var _turns := 0
 var _most_turned := 0.0
 var _seen := {}
+var _turn_deg := TURN_DEG
 
 
 func _initialize() -> void:
@@ -66,6 +67,7 @@ func _run() -> void:
 		_met += int(kind == "ram" and enemy.has_method("state_name") and enemy.state_name() == "lunge"))
 	_game.events.hold_started.connect(func(_kind, _at): _caught += 1)
 	print("turn | way | speed | side | who | starts s | ball off m | ball m/s | strikes after s | line is in the mark, s from the strike | came of it")
+	_turn_deg = float(_only("--turn=", [TURN_DEG])[0])
 	for way in _only("--way=", WAYS):
 		for speed in _only("--speed=", SPEEDS):
 			for i in int(_only("times=", [1])[0]):
@@ -148,7 +150,7 @@ func _turn(player, heading: Vector3) -> Vector3:
 		return heading
 	_turned = rad_to_deg(heading.angle_to(v))
 	_most_turned = maxf(_most_turned, _turned)
-	if _turned < TURN_DEG:
+	if _turned < _turn_deg:
 		return heading
 	_turn_at = INF
 	player.source.hold = {}
@@ -182,7 +184,7 @@ func _answer(now: float, heading: Vector3, speed: float) -> void:
 
 
 func _after_turn(ball: Vector3, heading: Vector3, speed: float, seconds: float, side: float) -> Vector3:
-	var aside := heading.rotated(Vector3.UP, -side * deg_to_rad(TURN_DEG))
+	var aside := heading.rotated(Vector3.UP, -side * deg_to_rad(_turn_deg))
 	return ball + heading * speed * minf(seconds, SEES_S) + aside * speed * maxf(0.0, seconds - SEES_S)
 
 
