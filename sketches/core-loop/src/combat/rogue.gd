@@ -5,6 +5,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
+const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
@@ -335,7 +336,14 @@ func _enter(next: int) -> void:
 	_clock = 0.0
 
 
+func break_attack() -> void:
+	if state in [State.WIND, State.STRIKE, State.CUE]:
+		_open_weak_window()
+
+
 func _begin_attack(to_ball: Vector3) -> void:
+	if OnTheHook.holds(self):
+		return
 	attacks += 1
 	attack = String(row.attacks[_next])
 	_next = (_next + 1) % row.attacks.size()
