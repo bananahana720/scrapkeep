@@ -1474,6 +1474,9 @@ static func pick_run_call(
 			if played_ids.has(rogue_id):
 				return {}
 			var node: Dictionary = PATCH_TRAIL[rogue_id]
+			# The radio may hear of it before the run's own books do, and both have to name the same room.
+			if args.size() > 1:
+				note_rogue_beaten(run, codex, rogue_id, args[1])
 			var spot := patch_spot(node.reveals, run_seed, map_id, patch_past(run, node.reveals))
 			if spot.is_empty():
 				return {}
