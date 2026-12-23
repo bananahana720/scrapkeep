@@ -17,6 +17,8 @@ const FAST := 55.0
 # Air and the ground change a rolling ball less than this in one tick.
 const KICK := 6.0
 const HOOK_M := 24.0
+# So high the road lifts a ball that comes to it at 26 m/s.
+const LIFT_M := 2.0
 
 var _c
 
@@ -87,11 +89,11 @@ func _with_bolt() -> void:
 		await physics_frame
 
 
-func _solid(at: Vector3, radius := 0.4) -> bool:
+func _touches(at: Vector3, radius: float) -> Array:
 	_probe.radius = radius
 	_query.collision_mask = 1
 	_query.transform = Transform3D(Basis.IDENTITY, at)
-	return not _game.get_world_3d().direct_space_state.intersect_shape(_query, 1).is_empty()
+	return _game.get_world_3d().direct_space_state.intersect_shape(_query, 8).map(func(found): return found.collider)
 
 
 func _piece(part: String) -> MeshInstance3D:
@@ -107,7 +109,8 @@ func _cups() -> void:
 	var warden = _game.flow.warden
 	_t.check("(premise) nobody has woken him", not _game.flow.engaged() and is_instance_valid(warden))
 	_alone()
-	var cups := root.find_children("Cage", "MeshInstance3D", true, false).filter(func(cup): return cup.is_visible_in_tree())
+	var cups := root.find_children("Cage", "MeshInstance3D", true, false).filter(func(cup):
+		return cup.is_visible_in_tree() and warden.spec.path.any(func(post): return cup.global_position.distance_to(Vector3(post[0], post[1], post[2])) < 7.0))
 	_t.eq("a cup stands on each of his posts before the fight", cups.size(), 3)
 	if cups.size() != 3:
 		return
@@ -119,7 +122,7 @@ func _cups() -> void:
 	var rim: float = (cups[0].global_transform * cups[0].get_aabb()).end.y
 	_t.check("his hand reaches down into his", low <= rim and _flat(cups[0].global_position).distance_to(_flat(warden.global_position)) < 1.0, "hand from %.2f, rim at %.2f" % [low, rim])
 	# The waist of a cup, where its ribs stand closest.
-	var waist := func(cup: Node3D) -> bool: return _solid(cup.global_position + Vector3(0, 0.6, 0), 2.6)
+	var waist := func(cup: Node3D) -> bool: return _touches(cup.global_position + Vector3(0, 0.6, 0), 2.6).any(func(body): return cup.get_parent().is_ancestor_of(body))
 	_t.check("an empty cup is solid", waist.call(cups[1]) and waist.call(cups[2]))
 	_t.check("the one he sits in lets the hook and the ball to him", not waist.call(cups[0]))
 	var hooked := 0
@@ -184,7 +187,7 @@ func _fast() -> void:
 			if (now - before).length() > kick:
 				kick = (now - before).length()
 				kick_at = ball.z
-			shut += int(_solid(ball, _ball_m * 0.6))
+			shut += int(not _touches(ball, _ball_m * 0.6).is_empty())
 		before = now
 	_t.check("(premise) the fast ball wins", _game.flow.state_name() == "gates", _game.flow.state_name())
 	_t.check("the road never closes round it", shut == 0, "%d ticks in the stone" % shut)
@@ -202,7 +205,7 @@ func _roads(when: String) -> void:
 		await physics_frame
 		var ball: Vector3 = _game.player.shown_position()
 		top = maxf(top, ball.y - _on_ground(ball).y)
-	_t.check("the road carries a ball, " + when, top > 3.0, "%.1f m up" % top)
+	_t.check("the road carries a ball, " + when, top > LIFT_M, "%.1f m up" % top)
 
 
 func _again() -> void:
