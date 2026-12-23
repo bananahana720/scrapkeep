@@ -442,7 +442,13 @@ func _shown_tip(fallback: Vector3) -> Vector3:
 	return line_view.cable_tip if line_view != null and line_view.cable.visible else fallback
 
 
-func _on_line_state(state: String, _target: Node3D, at: Vector3, _cause: String) -> void:
+func _empty_way() -> float:
+	return line_view.empty_way() if line_view != null else -1.0
+
+
+func _on_line_state(state: String, _target: Node3D, at: Vector3, cause: String) -> void:
+	if state == "dry_fire" and cause == "home":
+		return
 	if state == "smash_lands" and _was_hooked and line_view != null and line_view.cable.visible:
 		state = "let_go"
 	if state == "let_go" or state == "broke":
@@ -863,6 +869,12 @@ func step(delta: float) -> void:
 		_pose_head_world(head_pos, fairlead, state.get("anchor_normal", Vector3.ZERO) as Vector3)
 		if casting and head_node != null:
 			head_node.scale = Vector3.ONE * (1.0 + 1.65 * sin(PI * line_view.cast_progress))
+	elif _empty_way() >= 0.0:
+		head_pos = _shown_tip(fairlead)
+		line_active = true
+		_pose_head_world(head_pos, fairlead, Vector3.ZERO)
+		if head_node != null:
+			head_node.scale = Vector3.ONE * (1.0 + 1.65 * sin(PI * 0.5 * _empty_way()))
 	elif _dry_age >= 0.0:
 		var reach := DRY_DART_M * clampf(_dry_age / DRY_REACH_S, 0.0, 1.0)
 		var back := clampf((_dry_age - DRY_REACH_S) / maxf(0.01, DRY_TIME_S - DRY_REACH_S), 0.0, 1.0)
@@ -1037,8 +1049,9 @@ func _step_drive(delta: float, state: Dictionary, line_active: bool, fresh_hook:
 				target_omega = maxf(PAYOUT_BURST_OMEGA, delta_len / maxf(0.001, delta * DRIVE_RADIUS_M))
 			elif absf(delta_len) > 0.002:
 				target_omega = clampf(delta_len / maxf(0.001, delta * DRIVE_RADIUS_M), -28.0, 28.0)
-	elif _dry_age >= 0.0:
-		target_omega = PAYOUT_BURST_OMEGA if _dry_age <= DRY_REACH_S else RECOIL_OMEGA
+	elif _dry_age >= 0.0 or _empty_way() >= 0.0:
+		var out := _dry_age <= DRY_REACH_S if _empty_way() < 0.0 else _empty_way() < 1.0
+		target_omega = PAYOUT_BURST_OMEGA if out else RECOIL_OMEGA
 		_prev_length = span_len
 	elif _let_go_age >= 0.0 or _broke_age >= 0.0:
 		target_omega = RECOIL_OMEGA
@@ -1087,7 +1100,7 @@ func _step_actuators(state: Dictionary, line_active: bool, casting: bool) -> voi
 			summary["guide_m"] = guide_m
 			summary["toggle_deg"] = toggle_deg
 		"kest":
-			var in_flight := casting or _dry_age >= 0.0
+			var in_flight := casting or _dry_age >= 0.0 or _empty_way() >= 0.0
 			var fluke_deg := -50.0 if in_flight else 0.0
 			var trolley_m := 0.24 * skill_t if _skill_pulse_age >= 0.0 else (0.08 if hooked else 0.0)
 			_pose_bone_slide(mount_skeleton, _mount_rest, "trolley", Vector3(0.0, trolley_m, 0.0))
