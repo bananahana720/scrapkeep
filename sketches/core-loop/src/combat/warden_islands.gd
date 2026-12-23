@@ -32,9 +32,15 @@ const MISSED_S := 2.2
 const FLUNG_S := 1.9
 const FALL := 2.2
 const PLUCK_WARN := 0.9
-const BEATS := [1.6, 1.1]
 # The floor stays quiet from a cut until the Warden was hit or missed, and so long after that.
 const QUIET_S := 1.2
+# A blow is only aimed at a ball that has been down so long. After a cut its pilot sees the mountain lean first, and
+# nothing falls under a ball that rides a cable. A hop lower than this does not count as leaving the ground.
+const DOWN_S := 1.5
+const DOWN_M := 8.0
+# Rope and stone take turns. Between the end of one warning and the start of the next the floor is quiet: longer
+# after the first cut than after the second.
+const BETWEEN_S: Array[float] = [3.5, 2.5]
 const BALLAST_WARN := 1.15
 # The stone comes down so far ahead of the middle of its ring, where the ball sees it land.
 const STONE_AHEAD := 5.0
@@ -82,6 +88,10 @@ var island_tilt_deg := 0.0
 var island_sink := 0.0
 var tilt_away := Vector3.FORWARD
 var lean_deg := LEAN_DEG.duplicate()
+var between_s := BETWEEN_S.duplicate()
+var down_s := DOWN_S
+# Ropes thrown since the last stone.
+var ropes_running := 0
 
 # Which ropes are gone, how many blows the Warden took for them, and how often each attack came.
 var gone: Array[bool] = [false, false, false]
@@ -111,7 +121,7 @@ var _launch := Vector3.ZERO
 var _hazards: Array[Dictionary] = []
 var _reload := 2.0
 var _still := 0.0
-var _beats_left := 0
+var _down := 0.0
 var _next_string := 0
 var _near := false
 var _aloft := false
@@ -218,6 +228,7 @@ static func slice_at(index: int, height: float) -> Vector3:
 func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 	gone[i] = true
 	_since_cut = 0.0
+	_down = 0.0
 	_swing = -1.0
 	_meet = Vector3.INF
 	var way := v.slide(Vector3.UP).normalized()
@@ -332,7 +343,6 @@ func _strike(w, v: Vector3) -> void:
 	_flung = 0.0
 	_swing_from = _hang
 	_fling = heading * 62.0 + Vector3.UP * 34.0
-	_beats_left = 3
 	_reload = QUIET_S
 	_pay(w)
 
@@ -461,34 +471,45 @@ static func ballast_mark(parent: Node, terrain, at: Vector3, v: Vector3) -> Node
 
 func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 	_still = _still + delta if v.length() < 5.0 else 0.0
+	if w.target.state.grounded:
+		_down += delta
+	elif at.y > w.terrain.height(at.x, at.z) + DOWN_M:
+		_down = 0.0
 	if open() and not _missed:
 		_reload = maxf(_reload, QUIET_S)
 		return
 	_reload = maxf(0.0, _reload - delta)
-	if _reload > 0.00001:
+	if _reload > 0.00001 or _down < down_s:
 		return
-	var deck: float = w.terrain.height(at.x, at.z)
 	var string := _next_string if _next_string >= 0 and not gone[_next_string] else _next_rope(0)
-	if _beats_left > 0 and string >= 0:
-		# Start on the way down. Once the string is played it keeps the beat, even if the pilot takes off again.
-		if _beats_left == 3 and (v.y > 4.0 or at.y + v.y * PLUCK_WARN > deck + 8.0):
-			return
-		var lane := whip_mark(_view, w.terrain, string, at, v)
-		lane.name = "Pluck%d" % (string + 1)
-		_mark(lane, "pluck", PLUCK_WARN, string)
-		_view.throw_lash(lane.center, lane.dir, w.terrain, PLUCK_WARN)
-		plucks += 1
-		# The far drum can be beyond the audio pool's range. Let the string
-		# ring beside the pilot, still in the direction of the plucked foot.
-		_sound(w, "line_twang", at.move_toward(lane.center, 24.0), 0.85 if cuts() == 1 else 1.28, "threat_lane")
-		_next_string = _next_rope(string)
-		_beats_left -= 1
-		_reload = BEATS[clampi(cuts() - 1, 0, 1)] if _beats_left > 0 else 8.5
+	var warn := PLUCK_WARN
+	# A ball that stands can jump a rope but hardly leave the stone's ring, so it gets a second rope, never a third.
+	var stands := _still > 0.65
+	if string >= 0 and ropes_running < (2 if stands else 1):
+		_throw_rope(w, string, at, v)
+		ropes_running += 1
+	elif not stands:
+		_drop_stone(w, at, v)
+		ropes_running = 0
+		warn = BALLAST_WARN
+	else:
 		return
-	_beats_left = 0
-	if _still > 0.65:
-		return
-	_reload = 8.5
+	_reload = warn + between_s[clampi(cuts() - 1, 0, 1)]
+
+
+func _throw_rope(w, string: int, at: Vector3, v: Vector3) -> void:
+	var lane := whip_mark(_view, w.terrain, string, at, v)
+	lane.name = "Pluck%d" % (string + 1)
+	_mark(lane, "pluck", PLUCK_WARN, string)
+	_view.throw_lash(lane.center, lane.dir, w.terrain, PLUCK_WARN)
+	plucks += 1
+	# The far drum can be beyond the audio pool's range. Let the string
+	# ring beside the pilot, still in the direction of the plucked foot.
+	_sound(w, "line_twang", at.move_toward(lane.center, 24.0), 0.85 if cuts() == 1 else 1.28, "threat_lane")
+	_next_string = _next_rope(string)
+
+
+func _drop_stone(w, at: Vector3, v: Vector3) -> void:
 	stones += 1
 	var ring := ballast_mark(_view, w.terrain, at, v)
 	_mark(ring, "ballast", BALLAST_WARN)

@@ -2682,6 +2682,12 @@ func _tell_ropes(driver) -> void:
 	var was: Dictionary = _note.get("ropes", {})
 	if was.get("count", {}) == now:
 		return
+	if now.whips > int(was.get("count", {}).get("whips", 0)) and not driver.marks().is_empty():
+		# Where each rope was thrown at the ball, for tools/isle_attack_dodges.gd to ask what a jump would have done.
+		var ball: Vector3 = game.player.shown_position()
+		var v: Vector3 = game.player.state.velocity
+		print("ROPE_AT %s %d %.1f %s %.2f %.2f %.2f %.2f %.2f %.2f" % [class_id(), seed_value, game.run.stage_time,
+				String(driver.marks()[-1].name).trim_prefix("Pluck"), ball.x, ball.y, ball.z, v.x, v.y, v.z])
 	var first: float = was.get("first_s", game.run.stage_time if now.cuts > 0 else -1.0)
 	if first < 0.0 and now.cuts > 0:
 		first = game.run.stage_time

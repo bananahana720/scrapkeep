@@ -4,7 +4,7 @@ extends SceneTree
 # brakes, jumps, boosts or turns away? Real balls on the real bowl, the fight's own marks.
 #   godot --headless --audio-driver Dummy --fixed-fps 90 --path sketches/core-loop --script res://tools/isle_attack_dodges.gd
 # DODGE lines: hit / tried for each blow, speed and answer, and how far the ball was from where the blow was aimed. BLOW lines (alone with -- --blows): what a
-# blow does to a rolling ball.
+# blow does to a rolling ball. With -- --from=<log> the ropes a bot met (its ROPE_AT lines), each once with nothing done and once with a jump.
 const Tuning := preload("res://src/movement/tuning.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -55,10 +55,11 @@ func _run() -> void:
 	if "--blows" in OS.get_cmdline_user_args():
 		quit()
 		return
-	for blow in ["whip1", "whip2", "whip3", "ballast"]:
+	var thrown := _thrown()
+	for blow in ["whip1", "whip2", "whip3", "ballast"] if thrown == "" else []:
 		for speed: float in SPEEDS:
 			for answer: String in ANSWERS:
-				tally["%s at %d, %s" % [blow, speed, answer]] = [0, 0, 0.0, 0]
+				tally[_key({"blow": blow, "speed": speed, "answer": answer})] = [0, 0, 0.0, 0]
 				for k in PLACES:
 					jobs.append({"blow": blow, "speed": speed, "answer": answer, "k": k})
 	var trials: Array[Dictionary] = []
@@ -147,10 +148,42 @@ func _start(player) -> Dictionary:
 	var from := CENTRE + Vector3.BACK.rotated(Vector3.UP, turn) * RING_M
 	from.y = terrain.height(from.x, from.z) + Tuning.RADIUS * 1.05
 	var way := Vector3.FORWARD.rotated(Vector3.UP, turn + 0.35)
+	var waited := 0
+	if job.has("at"):
+		# The rope is aimed at once, from the very place and speed the bot had.
+		from = job.at
+		way = job.v.slide(Vector3.UP).normalized() if float(job.speed) > 0.1 else way
+		waited = ceili(RUN_UP_S * HZ) - 1
 	player.source.hold = {"move": Vector2(0, 1)}
 	player.drive_basis = Basis.looking_at(way)
 	player.reset_to(from, way * float(job.speed))
-	return {"player": player, "job": job, "way": way, "tick": 0, "mark": null, "aimed": 0, "warn": 0.0}
+	return {"player": player, "job": job, "way": way, "tick": waited, "mark": null, "aimed": 0, "warn": 0.0}
+
+
+func _key(job: Dictionary) -> String:
+	return "%s, %s" % [job.from, job.answer] if job.has("from") else "%s at %d, %s" % [job.blow, job.speed, job.answer]
+
+
+# The ropes a bot met, from its log. Returns the log's path, "" without one.
+func _thrown() -> String:
+	var path := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--from="):
+			path = arg.trim_prefix("--from=")
+	if path == "":
+		return ""
+	for line in FileAccess.get_file_as_string(path).split("\n"):
+		if not line.begins_with("ROPE_AT "):
+			continue
+		var word := line.split(" ", false)
+		var at := Vector3(word[5].to_float(), word[6].to_float(), word[7].to_float())
+		var v := Vector3(word[8].to_float(), word[9].to_float(), word[10].to_float())
+		for answer in ["nothing", "jump"]:
+			var job := {"blow": "whip" + word[4], "speed": v.slide(Vector3.UP).length(), "answer": answer, "k": 0,
+					"from": "%s %s t=%s rope %s" % [word[1], word[2], word[3], word[4]], "at": at, "v": v}
+			tally[_key(job)] = [0, 0, 0.0, 0]
+			jobs.append(job)
+	return path
 
 
 func _note_boost(_dir: Vector3, key: String) -> void:
@@ -181,7 +214,7 @@ func _step(trial: Dictionary) -> bool:
 		trial.warn = Islands.BALLAST_WARN if ballast else Islands.PLUCK_WARN
 		trial.aimed = trial.tick
 		trial.spot = at + v.slide(Vector3.UP) * trial.warn
-		player.events.boosted.connect(_note_boost.bind("%s at %d, %s" % [job.blow, job.speed, job.answer]), CONNECT_ONE_SHOT)
+		player.events.boosted.connect(_note_boost.bind(_key(job)), CONNECT_ONE_SHOT)
 		return false
 	var since := float(trial.tick - trial.aimed) / HZ
 	if job.answer == "boost_at_once" and trial.tick == trial.aimed + 1:
@@ -199,7 +232,7 @@ func _step(trial: Dictionary) -> bool:
 				player.drive_basis = Basis.looking_at(trial.way.rotated(Vector3.UP, PI * 0.5))
 	if since < trial.warn:
 		return false
-	var row: Array = tally["%s at %d, %s" % [job.blow, job.speed, job.answer]]
+	var row: Array = tally[_key(job)]
 	row[0] += int(trial.mark.contains(player.shown_position()))
 	row[1] += 1
 	row[2] += (player.shown_position() - trial.spot).slide(Vector3.UP).length()
