@@ -330,6 +330,11 @@ var cruise := 14.0
 var gravity := 26.0
 
 const CABLE_HANG := 1.3
+const GRATE_SIZES: Array[float] = [1.0, 0.8, 0.62, 0.5]
+const GRATE_GAP_M := 0.12
+const GRATE_REACH_M := 1.6
+## In these finishes a cable is a taut steel rope, also in a row that gives it no sag.
+const TAUT_ROPE_FINISHES := ["bore"]
 const CABLE_LAND_CLEAR := 1.05
 const CABLE_GRAPPLE_BOOST := 1.15
 const CABLE_SNAP_SCALE := 1.65
@@ -386,6 +391,7 @@ var _mast_mat: StandardMaterial3D
 var _bite_collar_mesh: ArrayMesh
 var guide_marks: GuideMarks
 var _last_ball := Vector3.ZERO
+var _loose_grates: Array[Dictionary] = []
 var _cache_rules
 var _puff_rng := RandomNumberGenerator.new()
 var _unbuilt: Array = []
@@ -443,6 +449,7 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	name = "Contraptions"
 	_activated = false
 	_bite_collars.clear()
+	_loose_grates.clear()
 	_fx_clock = 0.0
 	_last_ball = Vector3(spawn_xz.x, 0.0, spawn_xz.y) if spawn_xz.is_finite() else Vector3.ZERO
 	var world_num := _world_for_map(map)
@@ -978,6 +985,8 @@ func _delegated_to_grapple_sluice(id: String) -> bool:
 
 func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, steering := false, held := Vector3.ZERO) -> Array:
 	_last_ball = ball
+	if not _loose_grates.is_empty():
+		_seat_grates()
 	var facts := []
 	if not _pending_facts.is_empty():
 		facts.append_array(_pending_facts)
@@ -2007,8 +2016,8 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var from: Vector3 = spec["from"]
 	var to: Vector3 = spec["to"]
 	var roped: bool = spec.has("sag_m")
-	if roped:
-		add_child(SteelRope.build(from, to, float(spec["sag_m"])))
+	if roped or String(spec.get("finish", "")) in TAUT_ROPE_FINISHES:
+		add_child(SteelRope.build(from, to, float(spec.get("sag_m", 0.0))))
 	else:
 		var cable := MeshInstance3D.new()
 		cable.mesh = PropMeshes.grapple_cable_span(from.distance_to(to))
@@ -2778,6 +2787,7 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 	grate.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.64, 0.42, 0.0, "thermal_grate")
 	grate.position = base + Vector3.UP * 0.1
 	add_child(grate)
+	_loose_grates.append({"view": grate, "base": base, "radius": float(spec["radius"]) * 0.6})
 	var pylon := instantiate_landmark("highdraft_wind_pylon") if spec.get("finish", "wind") == "wind" else null
 	if pylon != null:
 		pylon.name = "HighdraftWindPylon"
@@ -2785,6 +2795,46 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 		_range_tree(pylon)
 		add_child(pylon)
 	return {"spec": spec, "base": base}
+
+
+# A vent may open in a piece of the park, such as a plate over a hole, that stands a little over the ground and is
+# narrower than the grate. Then the grate lies on that piece and is made small enough for it. The pieces' bodies are there
+# once the game steps.
+func _seat_grates() -> void:
+	var space := get_world_3d().direct_space_state
+	for loose: Dictionary in _loose_grates:
+		var grate: MeshInstance3D = loose["view"]
+		var middle := _solid_under(space, loose["base"])
+		if middle.is_empty():
+			continue
+		var up: Vector3 = middle["normal"]
+		var side := up.cross(Vector3.BACK).normalized()
+		var flat := Basis(side, up, side.cross(up))
+		var fits: float = GRATE_SIZES[-1]
+		for size: float in GRATE_SIZES:
+			var lies := true
+			for i in 8:
+				var turn := TAU * i / 8.0
+				var rim: Vector3 = middle["position"] + flat * Vector3(cos(turn), 0.0, sin(turn)) * float(loose["radius"]) * size
+				var hit := _solid_under(space, rim)
+				if hit.is_empty() or absf((hit["position"] - rim).dot(up)) > GRATE_GAP_M:
+					lies = false
+					break
+			if lies:
+				fits = size
+				break
+		grate.transform = Transform3D(flat.scaled_local(Vector3(fits, 1.0, fits)), middle["position"] + up * 0.1)
+	_loose_grates.clear()
+
+
+static func _solid_under(space: PhysicsDirectSpaceState3D, at: Vector3) -> Dictionary:
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * GRATE_REACH_M, at + Vector3.DOWN * GRATE_REACH_M)
+	for tries in 4:
+		var hit := space.intersect_ray(ray)
+		if hit.is_empty() or hit["collider"] is StaticBody3D:
+			return hit
+		ray.exclude = ray.exclude + [hit["rid"]]
+	return {}
 
 
 func _dial(at: Vector3, spec := {}) -> MeshInstance3D:
