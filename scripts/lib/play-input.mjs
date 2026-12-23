@@ -1,4 +1,4 @@
-export const fps = 30;
+export const fps = Number(process.env.SCRAPKEEP_PLAY_FPS) || 30;
 
 function keys(text) {
   const values = text.toUpperCase().split("+");

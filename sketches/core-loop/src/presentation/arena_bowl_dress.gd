@@ -419,6 +419,21 @@ func _calm_steel(color: Color, roughness := 0.50, metallic := 0.68) -> StandardM
 	return mat
 
 
+# Slag that has cooled where it ran: cracked grey crust, clearly paler than a hole in the floor.
+func _cold_crust() -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "cooled_slag"
+	mat.albedo_texture = load("res://assets/textures/pbr/nb3_w2_cinder_slag_albedo.png")
+	mat.albedo_color = Color("53575e")
+	mat.normal_enabled = true
+	mat.normal_texture = load("res://assets/textures/pbr/nb3_w2_cinder_slag_normal.png")
+	mat.roughness = 0.9
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / 5.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return mat
+
+
 func _vent_water_shader() -> ShaderMaterial:
 	var sh := Shader.new()
 	sh.code = """shader_type spatial;
@@ -585,18 +600,21 @@ func _surfaces(arena: Node3D) -> void:
 	var bank_mat := _bowl_material("bowl_sandstone_bank", 0, ah, nr)
 	var wall_mat := _bowl_material("bowl_rusted_rim", 2, ah, nr)
 	var ramp_mat := _bowl_material("bowl_cast_ramps", 3, ah, nr)
-	var mast_mat := _calm_steel(Palette.MAST_STEEL, 0.48, 0.72)
+	var mast_mat := _slot_material("foundry_steel")
+	mast_mat.albedo_color = Palette.MAST_STEEL
 	mast_mat.resource_name = "bowl_crane_masts"
-	mast_mat.vertex_color_use_as_albedo = true
-	# Darken the flat copper bank bands, pale rim repair ribs, and crane rail columns to calm painted soot-iron steel.
+	# Darken the flat copper bank bands and crane rail columns to calm painted soot-iron steel.
 	var dress := arena.get_node_or_null("ArenaBowlDress")
 	if dress != null:
-		for dark_name in ["BankCopperCourses", "RimRepairs", "CraneRails"]:
+		for dark_name in ["BankCopperCourses", "CraneRails"]:
 			var part := dress.get_node_or_null(dark_name) as MeshInstance3D
 			if part != null:
 				var band_mat := _calm_steel(Color("34363a"), 0.52, 0.66)
 				band_mat.resource_name = "foundry_steel"
 				part.material_override = band_mat
+		var pools := dress.get_node_or_null("CooledSlagPools") as MeshInstance3D
+		if pools != null:
+			pools.material_override = _cold_crust()
 	# Crisp 64-segment round rim + parallax 0.4 m deep rippling water shaft lit by a turquoise lamp underneath.
 	var water_mat := _vent_water_shader()
 	var rim_mat := _calm_steel(Color("b8bec2"), 0.44, 0.56)
@@ -720,7 +738,7 @@ func _rim_structure(wall: MeshInstance3D, radius: float, base_y: float) -> void:
 		if i % 3 == 1:
 			var lp := dir * (r_in - 0.45) + Vector3.UP * (base_y + 5.2)
 			Props.bevel_box(lamp, lp, Vector3(0.28, 0.42, 0.28))
-	var iron_mat := _calm_steel(Color("2a2928"), 0.50, 0.66)
+	var iron_mat := _calm_steel(Color("8c857c"), 0.50, 0.66)
 	iron.set_material(ClearViewProps.material(iron_mat))
 	var mesh := iron.commit()
 	var lamp_mat := StandardMaterial3D.new()
@@ -819,16 +837,17 @@ class SlagBowlPhaseRim extends Node3D:
 	var _clock := 0.0
 	var _shutter_deg := 6.0
 	var _vent_mat: StandardMaterial3D
+	# What the outlets wear. A lens behind a ball high on the bank stands right among them.
+	var _vent_paint: ShaderMaterial
 	var _shutters: Array[Node3D] = []
 	var _core_mesh: ArrayMesh
 
 	func _ready() -> void:
 		if AppShell.headless() or _vent_mat == null or _core_mesh == null:
 			return
-		var warm_mat := _vent_mat.duplicate() as StandardMaterial3D
-		warm_mat.emission_enabled = true
-		warm_mat.emission = Palette.AMBER
-		warm_mat.emission_energy_multiplier = 1.0
+		var warm_mat := _vent_paint.duplicate() as ShaderMaterial
+		warm_mat.set_shader_parameter("glow", Palette.AMBER)
+		warm_mat.set_shader_parameter("energy", 1.0)
 		var warm := MeshInstance3D.new()
 		warm.name = "RimVentGlowWarm"
 		warm.process_mode = Node.PROCESS_MODE_DISABLED
@@ -858,6 +877,8 @@ class SlagBowlPhaseRim extends Node3D:
 		_vent_mat = Palette.solid(Palette.AMBER, 0.0)
 		_vent_mat.resource_name = "slag_glow"
 		_vent_mat.vertex_color_use_as_albedo = true
+		_vent_paint = ClearViewProps.material(_vent_mat)
+		var housing_paint := ClearViewProps.material(housing_mat)
 		var housing_mesh := _cached(mesh_cache, "bowl_crucible_housing", func(st: SurfaceTool):
 			_box(st, Vector3.ZERO, Vector3(3.2, 1.8, 1.4), 0.12))
 		housing_mesh.surface_set_material(0, housing_mat)
@@ -868,15 +889,14 @@ class SlagBowlPhaseRim extends Node3D:
 		var shutter_mesh := _cached(mesh_cache, "bowl_crucible_shutter", func(st: SurfaceTool):
 			_box(st, Vector3.ZERO, Vector3(2.5, 0.56, 0.18), 0.04))
 		shutter_mesh.surface_set_material(0, housing_mat)
-		var housings := _vent_batch(housing_mesh, housing_mat)
-		var cores := _vent_batch(core_mesh, _vent_mat)
+		var housings := _vent_batch("OutletHousings", housing_mesh, housing_paint)
+		var cores := _vent_batch("OutletGlow", core_mesh, _vent_paint)
+		var places := outlets()
 		_shutters.clear()
 		for i in VENT_COUNT:
-			var angle := TAU * float(i) / float(VENT_COUNT) + PI / 8.0
 			var pivot := Node3D.new()
 			pivot.name = "BowlRimVent%d" % i
-			pivot.position = Vector3(cos(angle) * RIM_R, RIM_Y, sin(angle) * RIM_R)
-			pivot.basis = Basis(Vector3.UP, atan2(-cos(angle), -sin(angle)))
+			pivot.transform = places[i]
 			add_child(pivot)
 			housings.set_instance_transform(i, pivot.transform)
 			cores.set_instance_transform(i, pivot.transform.translated_local(Vector3(0.0, 0.0, 0.55)))
@@ -884,7 +904,7 @@ class SlagBowlPhaseRim extends Node3D:
 				var leaf := MeshInstance3D.new()
 				leaf.name = "ShutterTop" if sgn > 0.0 else "ShutterBottom"
 				leaf.mesh = shutter_mesh
-				leaf.material_override = housing_mat
+				leaf.material_override = housing_paint
 				leaf.position = Vector3(0.0, sgn * 0.48, 0.80)
 				leaf.set_meta("sign", sgn)
 				leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -892,12 +912,21 @@ class SlagBowlPhaseRim extends Node3D:
 				_shutters.append(leaf)
 		_apply(0.0)
 
-	func _vent_batch(mesh: Mesh, material: Material) -> MultiMesh:
+	# Where the outlets stand, from the middle of the bowl.
+	static func outlets() -> Array[Transform3D]:
+		var out: Array[Transform3D] = []
+		for i in VENT_COUNT:
+			var angle := TAU * float(i) / float(VENT_COUNT) + PI / 8.0
+			out.append(Transform3D(Basis(Vector3.UP, atan2(-cos(angle), -sin(angle))), Vector3(cos(angle) * RIM_R, RIM_Y, sin(angle) * RIM_R)))
+		return out
+
+	func _vent_batch(label: String, mesh: Mesh, material: Material) -> MultiMesh:
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.mesh = mesh
 		batch.instance_count = VENT_COUNT
 		var view := MultiMeshInstance3D.new()
+		view.name = label
 		view.multimesh = batch
 		view.material_override = material
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -960,6 +989,9 @@ class SlagBowlPhaseRim extends Node3D:
 			_vent_mat.albedo_color = col
 			_vent_mat.emission = col
 			_vent_mat.emission_energy_multiplier = FlashGuard.spike(energy, energy * (1.0 + amp * wave))
+			_vent_paint.set_shader_parameter("paint", col)
+			_vent_paint.set_shader_parameter("glow", col)
+			_vent_paint.set_shader_parameter("energy", _vent_mat.emission_energy_multiplier if lit else 0.0)
 
 	static func _cached(cache: Dictionary, key: String, builder: Callable) -> ArrayMesh:
 		if cache.has(key):

@@ -6,6 +6,7 @@ const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.g
 const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const PitJawRig := preload("res://src/combat/pit_jaw_rig.gd")
+const LaidPart := preload("res://src/combat/laid_part.gd")
 
 const JAW_RADIUS := 2.4
 const LEAD := 0.7
@@ -38,6 +39,7 @@ var _spring_spit := false
 var _spit_hit := false
 var _jaw: Node3D
 var _lips: Array[Node3D] = []
+var _laid: LaidPart
 var _jaw_rest := Vector3.ZERO
 var _jaw_set := Vector3.ZERO
 var _jaw_rig: PropMotionRig
@@ -98,6 +100,7 @@ func _build_tool() -> void:
 			else:
 				_visual_parent().add_child(mi)
 	_hardware = PitJawRig.new(_jaw, _lips)
+	_laid = LaidPart.new(_lips, Vector2(1.3, 2.18), 0.16, true)
 	_jaw_rest = Vector3(0.0, -half_height + 0.06, 0.0)
 	_jaw.position = _jaw_rest
 	_jaw_rig = PropMotionRig.new()
@@ -272,6 +275,7 @@ func _pose() -> void:
 	if _jaw == null:
 		return
 	var dt := get_physics_process_delta_time()
+	_laid.step(_jaw.top_level, _real_ball(), dt)
 	var motion := _creature_motion()
 	_pose_clock += dt
 	if not _jaw.top_level:
