@@ -8,7 +8,10 @@ extends "res://tests/island_moorings_test.gd"
 # PLANT --plant-dumb -> [a hop off the lid is answered] [the rope creaks]
 # PLANT --plant-often -> [a hop off the lid is answered: never twice in a second]
 # PLANT --plant-shove -> [the ball keeps its speed]
+# PLANT --plant-wide -> [the shiver is small]
+# PLANT --plant-restless -> [with reduced motion nothing shivers]
 const Winch := preload("res://src/combat/island_winch.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const SHIMS := 1.1
 # Where a ball stands in the middle of the lid, and near its edge.
 const LID_M := Winch.TOP + 0.3 + Tuning.RADIUS
@@ -82,7 +85,12 @@ func _pass(hz: int) -> void:
 	if T.plant_active("--plant-often"):
 		driver.answer_every_s = 0.0
 	for i in [1, 2]:
+		if T.plant_active("--plant-wide"):
+			hand.get_node("Moorings/Braid%d/Cords" % (i + 1)).shiver_m = 5.0
 		await _answers(i, player, driver, game.presentation.audio, hz)
+		MotionPrefs.reduced_motion = not T.plant_active("--plant-restless")
+		await _answers(i, player, driver, game.presentation.audio, hz, true)
+		MotionPrefs.reduced_motion = false
 		for row: Array in HOPS:
 			await _hop(i, row, player, tuning, driver, hz)
 	player.reset_to(LOW_AT, LOW_V)
@@ -143,7 +151,9 @@ func _rest(player: Player, hz: int) -> void:
 		await physics_frame
 
 
-func _answers(i: int, player: Player, driver, ear: Ear, hz: int) -> void:
+func _answers(i: int, player: Player, driver, ear: Ear, hz: int, calm := false) -> void:
+	var paint: ShaderMaterial = driver.view().get_node("Braid%d/Cords" % (i + 1)).material_override
+	var widest := 0.0
 	var foot: Vector3 = Islands.FEET[i]
 	var way: Vector3 = (Islands.TOPS[i] - foot).slide(Vector3.UP).normalized()
 	player.reset_to(foot - way * 9.0 + Vector3.UP * EDGE_M, way * 12.0)
@@ -158,6 +168,9 @@ func _answers(i: int, player: Player, driver, ear: Ear, hz: int) -> void:
 	for tick in roundi(hz * 1.7):
 		await physics_frame
 		var v := player.state.velocity
+		var thrown = paint.get_shader_parameter("shiver")
+		if thrown != null:
+			widest = maxf(widest, Vector3(thrown.x, thrown.y, thrown.z).length())
 		if driver.knocks > before and seen.is_empty() and T.plant_active("--plant-shove"):
 			player.set_velocity_now(v * Vector3(0.8, 1.0, 0.8))
 		var far: float = driver.view().shiver_at(i)
@@ -166,9 +179,14 @@ func _answers(i: int, player: Player, driver, ear: Ear, hz: int) -> void:
 				turned = maxf(turned, (v - was).slide(Vector3.UP).length())
 			seen.append(far)
 		was = v
-	var what := "%d Hz, rope %d: " % [hz, i + 1]
+	var what := "%d Hz, rope %d%s: " % [hz, i + 1, ", reduced motion" if calm else ""]
 	var creaks := ear.heard.filter(func(row: Array) -> bool: return row[0] == "guard_creak").size()
 	t.check(what + "the rope creaks", creaks == driver.knocks - before and creaks > 0, "%d creaks" % creaks)
+	if calm:
+		t.check(what + "with reduced motion nothing shivers", seen.is_empty() and widest < 0.001, "%.2f m" % widest)
+		await _rest(player, hz)
+		return
+	t.check(what + "the shiver is small", widest > 0.3 and widest < 0.501, "%.2f m" % widest)
 	var rises := seen.size() > 4
 	for k in range(1, seen.size()):
 		rises = rises and seen[k] > seen[k - 1]
