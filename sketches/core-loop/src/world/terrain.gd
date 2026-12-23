@@ -1018,10 +1018,16 @@ func rolled(delta: float, ball: Vector3, velocity: Vector3, on_floor: bool) -> v
 		_safe.roll(delta, ball, velocity, on_floor)
 
 
+# Whether the ball has been for a while where no way leads back into the park.
+func strayed() -> bool:
+	return _safe != null and _safe.strayed()
+
+
 # Where a ball that fell out goes, and how it moves there. In a park that is ground it stood on.
 func way_back(ball: Vector3, velocity: Vector3) -> Dictionary:
 	if _safe_ground() == null:
 		return {"at": rescue_point(ball), "velocity": Vector3(velocity.x, 0.0, velocity.z)}
+	_safe.came_back()
 	var at: Vector2 = _safe.place()
 	return {"at": drop_point(at.x, at.y), "velocity": _safe.velocity()}
 
