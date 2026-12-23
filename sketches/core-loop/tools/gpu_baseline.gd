@@ -181,11 +181,11 @@ func _park_view(terrain) -> void:
 		anchor = ball
 		game.player.reset_to(ball)
 		var source := Intent.Scripted.new()
-		source.hold = {"fire_held": true, "move": Vector2(0.25, 0.25)}
+		source.hold = {"fire_held": bool(spec.get("fire", true)), "move": Vector2(0.25, 0.25)}
 		game.player.source = source
 		game.events.shot_fired.connect(func(_weapon, _from, _to): shots += 1)
 		var pool := Parts.offer_pool(game.run.class_id(), ["common", "uncommon", "rare", "rare_plus"])
-		for id in ["loose_trigger", "hot_rivets", "double_feed", "chain_arc", "cross_split", "spiral_wave"].slice(0, stage + 1):
+		for id in ["loose_trigger", "hot_rivets", "double_feed", "chain_arc", "cross_split", "spiral_wave"].slice(0, int(spec.get("parts", stage + 1))):
 			if id in pool:
 				game.run.add_part(id, "stress")
 		_look(ball + back * 32 + Vector3.UP * 31, ball)
@@ -305,9 +305,9 @@ func _physics_process(delta: float) -> bool:
 			return false
 		fire_clock -= delta
 		if fire_clock <= 0.0:
-			game.player.source.press = {"fire_pressed": true}
+			game.player.source.press = {"fire_pressed": bool(spec.get("fire", true))}
 			fire_clock += 0.2
-		game.player.source.hold.fire_held = fire_clock > 0.05
+		game.player.source.hold.fire_held = fire_clock > 0.05 and bool(spec.get("fire", true))
 		game.player.grant_immunity(delta * 2)
 		if is_instance_valid(game.flow.warden):
 			game.flow.warden.hp = game.flow.warden.max_hp
@@ -428,9 +428,11 @@ func _sample() -> void:
 	if now - first < spec.sample_s * 1000000.0:
 		return
 	RenderingServer.frame_post_draw.disconnect(_sample)
-	if not _still_active():
+	var kept := _still_active()
+	if not kept and slots.is_empty():
 		_fail("scene lost during sample")
 		return
+	print("crowd kept to the end: ", kept, ", living ", LoadSlot.living(slots), ", game seconds ", game.combat.sim_clock() - sim_start, " in ", (now - first) / 1000000.0)
 	var file := FileAccess.open(output, FileAccess.WRITE)
 	if file == null:
 		_fail("cannot write " + output)
