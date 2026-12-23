@@ -177,11 +177,11 @@ def yawed(yaw):
 
 
 def beam(s, a, b, w, h, color, caps=True):
-    """A rectangular bar from a to b, w across and h up."""
+    """A rectangular bar from a to b, w across and h up; caps is one flag, or one for each end."""
     d = sky.norm(vsub(b, a))
     u, v = frame(d)
     ring = lambda p: [vadd(vadd(p, u, x * w / 2), v, y * h / 2) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    s.ring_solid(ring(a), ring(b), color, (caps, caps))
+    s.ring_solid(ring(a), ring(b), color, caps if isinstance(caps, tuple) else (caps, caps))
 
 
 def tube(s, a, b, r, n, color, r2=None, caps=True):
@@ -2130,9 +2130,99 @@ def isle_tip_col():
     return s
 
 
-def isle_hoists(s, far):
+ISLE_STAY_ON = -30.0      # below this height the stay lies on the rock
+ISLE_STAY_PROUD = 0.2     # metres it stands out of the rock; half that at the toe. Its clamps stand out 0.3
+ISLE_STAY_RAIL_END = -100.0
+
+
+def isle_rock(surf):
+    """The rock as it is now: the far view draws its iron into the same surface."""
+    out = sky.Surf("rock")
+    out.v, out.c, out.t = list(surf.v), list(surf.c), list(surf.t)
+    return out
+
+
+def isle_rock_r(hull, a, y):
+    """How far out the drawn rock reaches at angle a (0 is +z, a quarter turn is +x) and height y."""
+    dx, dz, out = math.sin(a), math.cos(a), 0.0
+    for t in hull.t:
+        q = [hull.v[i] for i in t]
+        if min(v[1] for v in q) > y or max(v[1] for v in q) < y:
+            continue
+        # The slice of the triangle at this height, as a segment, against the ray from the axis.
+        cut = []
+        for g, h in ((q[0], q[1]), (q[1], q[2]), (q[2], q[0])):
+            if (g[1] - y) * (h[1] - y) <= 0.0 and g[1] != h[1]:
+                k = (y - g[1]) / (h[1] - g[1])
+                cut.append((g[0] + (h[0] - g[0]) * k, g[2] + (h[2] - g[2]) * k))
+        for (x0, z0), (x1, z1) in zip(cut, cut[1:]):
+            s0, s1 = x0 * dz - z0 * dx, x1 * dz - z1 * dx
+            if s0 * s1 <= 0.0 and s0 != s1:
+                k = s0 / (s0 - s1)
+                out = max(out, (x0 + (x1 - x0) * k) * dx + (z0 + (z1 - z0) * k) * dz)
+    return out
+
+
+def isle_stay(s, hull, side, elbow, toe, color, collar):
+    """A lifting stay from the elbow of its winch to the keel's collar: free in the air, then a strap on the rock.
+
+    Half sunk and near black it looked like a slot into the mountain. It wears the iron of the six rails beside it,
+    is clamped down at the heights of their crosspieces and ends in a shoe that holds the collar, which reaches in to
+    the radius `collar` (None far away: no clamps and no shoe)."""
+    def way(y):
+        k = (elbow[1] - y) / (elbow[1] - toe[1])
+        x, z = elbow[0] + (toe[0] - elbow[0]) * k, elbow[2] + (toe[2] - elbow[2]) * k
+        a, r = math.atan2(x, z), math.hypot(x, z)
+        rail = side * TAU / 4
+        # Beside the rail as long as that runs, then in to the toe.
+        clear = 2.3 / r * smooth01(toe[1], ISLE_STAY_RAIL_END, y)
+        off = (a - rail) * side
+        return rail + side * max(off, clear)
+
+    def ring(y, w, proud, deep=1.2):
+        a = way(y)
+        across, out = (math.cos(a), 0.0, -math.sin(a)), (math.sin(a), 0.0, math.cos(a))
+        r = isle_rock_r(hull, a, y)
+        rock = max(r, *(isle_rock_r(hull, a + e * w / 2 / max(r, 1.0), y) for e in (-1, 1)))
+        face = vscale(out, rock + proud)
+        return [vadd(vadd((0.0, y, 0.0), face), across, e * w / 2) if d == 0 else
+                vadd(vadd(vadd((0.0, y, 0.0), face), across, e * w / 2), out, -deep) for e, d in ((-1, 1), (1, 1), (1, 0), (-1, 0))]
+
+    step = 27.0 if collar is None else 5.4
+    n = round((ISLE_STAY_ON - toe[1]) / step)
+    ys = [ISLE_STAY_ON + (toe[1] - ISLE_STAY_ON) * i / n for i in range(n + 1)]
+    rings = [ring(y, 2.1 - 0.5 * i / n, ISLE_STAY_PROUD * (1.0 - 0.5 * i / n)) for i, y in enumerate(ys)]
+    a = way(ys[0])
+    on = vadd(vscale(vadd(rings[0][2], rings[0][3]), 0.5), (math.sin(a), 0.0, math.cos(a)), -0.6)
+    beam(s, elbow, on, 2.1, 2.1, color, caps=False)
+
+    def strap(r0, r1, c):
+        """No face at the back: that lies in the rock."""
+        for i, j in ((1, 2), (2, 3), (3, 0)):
+            s.poly([r0[i], r0[j], r1[j], r1[i]], c, inside=vscale(vadd(r0[0], r1[1]), 0.5))
+
+    def grip(*rows):
+        for r0, r1 in zip(rows, rows[1:]):
+            strap(r0, r1, col("copper_dk"))
+        for end in (rows[0], rows[-1]):
+            s.poly(list(end), col("copper_dk"), inside=vscale(vadd(rows[0][0], rows[-1][2]), 0.5))
+
+    for r0, r1 in zip(rings, rings[1:]):
+        strap(r0, r1, color)
+    s.poly(list(rings[0]), color, inside=vscale(vadd(rings[1][0], rings[1][2]), 0.5))
+    if collar is None:
+        return
+    for y in [ISLE_STAY_ON] + [200.0 - (236.0 + 62.0 * m / 8) for m in (1, 3, 5, 7)]:
+        grip(ring(y + 0.45, 3.2, 0.3), ring(y - 0.45, 3.2, 0.3))
+    end = toe[1] - 0.7
+    grip(ring(toe[1] + 2.6, 2.2, 0.2), ring(toe[1], 2.4, 0.2), ring(end, 2.4, collar - isle_rock_r(hull, way(end), end)))
+
+
+def isle_hoists(s, hull, collar):
     """Paired winches carry the lifting stays down the outside of the island."""
+    far = collar is None
     for side, z, height in [(-1, 12.0, 34.0), (1, -24.0, 49.0)]:
+        iron = lerp(col("rust"), col("copper"), 0.3 * rnd(side + 1, 7))
         def p(r, y, depth=0.0):
             return (r * side, 200.0 + y, z + depth)
         tip = p(111, height - 4)
@@ -2147,8 +2237,8 @@ def isle_hoists(s, far):
             tube(s, p(110, height - 4, -4), p(110, height - 4, 4), 2.5, 8, col("iron"))
         elbow = p(99, -42)
         toe = (4.2 * side, -111.0, 0.0)
-        beam(s, tip, elbow, 2.1, 2.1, col("iron"), caps=False)
-        beam(s, elbow, toe, 2.1, 2.1, col("iron"), caps=False)
+        beam(s, tip, elbow, 2.1, 2.1, iron, caps=False)
+        isle_stay(s, hull, side, elbow, toe, iron, collar)
         beam(s, elbow, p(69, -42), 3.0, 3.0, col("rust"))
 
 
@@ -2173,7 +2263,9 @@ def build_sky_island():
             r = isle_hull_r(depth) * 0.97 + 1.4
             pts.append((r * math.sin(a), 200.0 - depth, r * math.cos(a)))
         for p, q in zip(pts, pts[1:]):
-            beam(st, p, q, 1.6, 1.1, lerp(col("rust"), col("copper"), 0.3 * rnd(k, 7)))
+            # Each length runs a little into the next one, whose own end closes the joint.
+            q_in = q if q is pts[-1] else vadd(q, sky.norm(vsub(q, p)), 0.15)
+            beam(st, p, q_in, 1.6, 1.1, lerp(col("rust"), col("copper"), 0.3 * rnd(k, 7)), caps=(True, q is pts[-1]))
         for p in pts[1:-1:2]:
             t = (math.cos(a), 0.0, -math.sin(a))
             beam(st, vadd(p, t, -1.6), vadd(p, t, 1.6), 0.6, 0.6, col("copper_dk"))
@@ -2221,12 +2313,15 @@ def build_sky_island():
     last = [vadd(p, ISLE_SHIFT) for p in sky.i_hull_ring(ISLE_COL_RING)]
     colm.poly(list(last), col("sandstone"), inside=(0.0, last[0][1] + 5.0, 0.0))
 
-    isle_hoists(st, False)
+    isle_hoists(st, base["elastomer"], isle_hull_r(collar_d) + 0.35)
     for view, sides, rings in [(mid, 40, 32), (far, 12, 9)]:
         is_far = view is far
         isle_skin(view, "far" if is_far else "mid", sides, rings)
         rig = view["elastomer"] if is_far else view["steel"]
-        isle_hoists(rig, is_far)
+        if is_far:
+            isle_hoists(rig, isle_rock(view["elastomer"]), None)
+        else:
+            isle_hoists(rig, view["elastomer"], isle_hull_r(collar_d) + 1.0)
         tube(rig, ISLE_TIP, grip, 0.5, 4, col("iron"))
         # Carry vertical keel ribs, copper waist/rim collars, and cantilevered gantry ledges
         # onto mid and far views so the Hanging Isle breaks up its cone silhouette as a citadel.
