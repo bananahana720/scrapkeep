@@ -25,6 +25,7 @@ static func attach(to) -> void:
 	wish.hub = to
 	to.root.add_child(wish)
 	to.walk_entered.connect(wish.settle)
+	to.pilot_quipped.connect(wish._on_said)
 
 
 func settle() -> void:
@@ -35,28 +36,54 @@ func settle() -> void:
 	var profile = hub.camp_store
 	if profile == null:
 		return
+	var there: Array = hub.crew_standing()
+	var homes: Array = Wishes.ids().filter(func(id: String): return Wishes.is_home(profile, id))
+	var fresh: Array = homes.filter(func(id: String): return id in there and not Wishes.thanked(profile, id))
 	var open := Wishes.open(profile)
-	var changed := false
-	for id: String in Wishes.ids():
-		var home := Wishes.is_home(profile, id)
-		if not home and (id != open or not id in hub.crew_standing()):
-			continue
-		var yard: Dictionary = Wishes.row(id).yard
-		var at: Vector2 = yard.at
-		_posts[id] = WishThing.post(hub.root, Layout.place(Vector3(at.x, hub.land.height(at.x, at.y), at.y), deg_to_rad(yard.yaw)))
-		if not home:
-			hub.ask(id, "wish_" + id, String(Wishes.row(id).wish))
-			continue
+	var waits: Array = [open] if open in there else []
+	if homes.is_empty() and waits.is_empty():
+		return
+	profile.transact(func() -> bool:
+		for id: String in homes:
+			Wishes.wake(profile, id)
+		for id: String in waits:
+			Wishes.visit(profile, id)
+		# Whoever has no thanks to say has said it by saying nothing.
+		for id: String in fresh:
+			if _line(id, "thanks") == "":
+				Wishes.thank(profile, id)
+		return profile.save())
+	for id: String in homes + waits:
+		var yard: Dictionary = Wishes.row(id)["yard"]
+		var at: Vector2 = yard["at"]
+		_posts[id] = WishThing.post(hub.root, Layout.place(Vector3(at.x, hub.land.height(at.x, at.y), at.y), deg_to_rad(yard["yaw"])))
+	for id: String in homes:
 		var thing := WishThing.hang(_posts[id], id)
 		if thing != null:
-			thing.rotation.y = PI * Wishes.mornings(profile, id)
-		Wishes.wake(profile, id)
-		if not Wishes.thanked(profile, id) and id in hub.crew_standing():
-			hub.ask(id, "thanks_" + id, String(Wishes.row(id).thanks))
-			Wishes.thank(profile, id)
-		changed = true
-	if changed:
-		profile.transact(profile.save)
+			thing.rotation.y = PI * (Wishes.mornings(profile, id) - 1)
+	for id: String in fresh:
+		hub.ask(id, "thanks_" + id, _line(id, "thanks"))
+	for id: String in waits:
+		if Wishes.due(profile, id):
+			hub.ask(id, "wish_" + id, _line(id, "wish"))
+
+
+static func _line(id: String, which: String) -> String:
+	return String(Wishes.row(id).get(which, ""))
+
+
+# A line counts once it is spoken, not when the walk begins.
+func _on_said(_speaker: String, row_id: String, _words: String) -> void:
+	var profile = hub.camp_store
+	for id: String in _posts:
+		if profile != null and row_id in ["wish_" + id, "thanks_" + id]:
+			profile.transact(func() -> bool:
+				if row_id.begins_with("wish_"):
+					Wishes.heard(profile, id)
+				else:
+					Wishes.thank(profile, id)
+				return profile.save())
+			return
 
 
 # The ids whose post stands in the yard, and whether their thing hangs on it.

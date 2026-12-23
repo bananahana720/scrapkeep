@@ -4,10 +4,11 @@ const Augments := preload("res://src/movement/augments.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Kit := preload("res://src/world/camp_kit.gd")
 const Wishes := preload("res://src/core/camp_wishes.gd")
+const Dressing := preload("res://src/world/kit_dressing.gd")
 
 # The thing somebody in Camp wishes for, on its post in a park. Touch the post or hook it, and the thing comes
-# loose and rides behind the ball for the rest of the run. A run that is won brings it home, one that is lost
-# leaves it on a post where the ball last stood.
+# loose and rides behind the ball for the rest of the run. A run that is won brings it home, after one that is lost
+# it is back on its post.
 
 const POST_M := 2.7
 const ARM_M := 0.75
@@ -30,8 +31,6 @@ var _map := ""
 var _stand: Node3D
 var _bite: StaticBody3D
 var _clock := 0.0
-var _last := Vector3.INF
-var _last_map := ""
 
 
 func setup(ctx_ref) -> void:
@@ -39,8 +38,7 @@ func setup(ctx_ref) -> void:
 	name = "WishThing"
 	ctx.events.stage_entered.connect(func(_stage: int, _retry: bool): _enter())
 	ctx.events.grapple_fired.connect(_on_hooked)
-	ctx.events.run_started.connect(func(_class_id: String): _last_map = "")
-	ctx.events.run_ended.connect(func(won: bool): Wishes.run_over(ctx, won, _last_map, _last))
+	ctx.events.run_ended.connect(func(won: bool): Wishes.run_over(ctx, won))
 
 
 # A post with an arm and a hook at its end, foot at `at`.
@@ -53,7 +51,8 @@ static func post(parent: Node3D, at: Transform3D) -> Node3D:
 	return kit.finish(parent, "WishPost", at)
 
 
-# The thing of a wish, hung from its top at the origin and no larger than `room`. Null when there is no such file.
+# The thing of a wish, hung from its top at the origin and no larger than `room`, with nothing in it that the ball or
+# the hook could touch. Null when there is no such file.
 static func view(id: String, room: Vector3) -> Node3D:
 	var path := String(Wishes.row(id).get("model", ""))
 	var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
@@ -61,6 +60,7 @@ static func view(id: String, room: Vector3) -> Node3D:
 		push_warning("wish %s: no model at '%s'" % [id, path])
 		return null
 	var model := scene.instantiate() as Node3D
+	_disarm(model)
 	var box := AABB()
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var at := Transform3D.IDENTITY
@@ -78,6 +78,17 @@ static func view(id: String, room: Vector3) -> Node3D:
 	holder.name = "Thing"
 	holder.add_child(model)
 	return holder
+
+
+static func _disarm(model: Node3D) -> void:
+	var solid: Array = model.find_children("*", "CollisionObject3D", true, false)
+	if model is CollisionObject3D:
+		solid.append(model)
+	for body: CollisionObject3D in solid:
+		body.collision_layer = 0
+		body.collision_mask = 0
+		for shape in body.get_children().filter(func(child): return child is CollisionShape3D or child is CollisionPolygon3D):
+			shape.free()
 
 
 # Hangs the thing on a post made above.
@@ -112,7 +123,7 @@ func _enter() -> void:
 	var waits := Wishes.today(ctx)
 	if _map == "" or waits.get("map", "") != _map:
 		return
-	var at: Vector3 = waits.at if waits.at is Vector3 else ctx.terrain.drop_point(waits.at.x, waits.at.y, 0.0)
+	var at: Vector3 = ctx.terrain.drop_point(waits.at.x, waits.at.y, 0.0)
 	_stand = post(self, Transform3D(Basis.from_scale(Vector3.ONE * TALL), at))
 	if hang(_stand, waits.id) == null:
 		_stand.queue_free()
@@ -122,7 +133,7 @@ func _enter() -> void:
 
 
 func _add_bite() -> void:
-	_bite = StaticBody3D.new()
+	_bite = Dressing.Bite.new()
 	_bite.name = "Bite"
 	_bite.collision_layer = Augments.GRAPPLE_HANDLE_MASK
 	_bite.collision_mask = 0
@@ -146,12 +157,10 @@ func _process(delta: float) -> void:
 func _physics_process(_delta: float) -> void:
 	if ctx == null or not ctx.flow.in_stage():
 		return
-	var ball: Vector3 = ctx.player.shown_position()
-	if ctx.player.state.grounded and _map != "":
-		_last = ball + Vector3.DOWN
-		_last_map = _map
 	if _id == "":
+		_drop_bite()
 		return
+	var ball: Vector3 = ctx.player.shown_position()
 	var off := ball - _stand.global_position
 	if Vector2(off.x, off.z).length() < TOUCH_M and off.y > -1.0 and off.y < TOUCH_HIGH_M:
 		_take()
@@ -161,6 +170,13 @@ func _physics_process(_delta: float) -> void:
 func _on_hooked(anchor: Vector3) -> void:
 	if _id != "" and anchor.distance_to(hook_at()) < HOOK_M:
 		_take()
+
+
+# An empty post is nothing to hook. A rope that hangs on it stays until the ball lets go.
+func _drop_bite() -> void:
+	if is_instance_valid(_bite) and not (ctx.player.kit.hooked and ctx.player.kit.anchor_body == _bite):
+		_bite.queue_free()
+		_bite = null
 
 
 func _take() -> void:
@@ -184,5 +200,3 @@ func _knock_over(way: Vector3) -> void:
 	create_tween().tween_method(func(turn: float):
 		if is_instance_valid(stand):
 			stand.basis = Basis(axis, turn) * start, 0.0, PI * 0.47, FALL_S).set_ease(Tween.EASE_IN)
-	if is_instance_valid(_bite):
-		_bite.collision_layer = 0

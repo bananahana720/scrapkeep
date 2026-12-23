@@ -45,7 +45,8 @@ func swing() -> Vector2:
 
 
 func _process(delta: float) -> void:
-	var id := Wishes.carried(_ctx.run)
+	# The run keeps it noted until the next one starts, so off the course the ball shows nothing.
+	var id := Wishes.carried(_ctx.run) if _ctx.flow.in_play() else ""
 	if id != _shown:
 		_shown = id
 		for child in get_children():

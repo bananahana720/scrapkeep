@@ -315,7 +315,7 @@ static func _merge_wishes(mine: Variant, other: Dictionary) -> Dictionary:
 	var out: Dictionary = (mine as Dictionary).duplicate(true) if mine is Dictionary else {}
 	for id in other:
 		var theirs: Variant = other[id]
-		if theirs is Dictionary and (not out.get(id) is Dictionary or (theirs.get("state") == "home" and out[id].get("state") != "home")):
+		if theirs is Dictionary and (not out.get(id) is Dictionary or (str(theirs.get("state")) == "home" and str(out[id].get("state")) != "home")):
 			out[id] = theirs.duplicate(true)
 	return out
 

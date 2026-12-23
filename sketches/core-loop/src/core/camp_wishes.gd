@@ -1,5 +1,6 @@
 extends RefCounted
 
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const RunFacts := preload("res://src/core/run_facts.gd")
 
 # What the pilots in Camp wish for: one thing each, that stands somewhere in a park and has an empty place in
@@ -11,7 +12,7 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 #   does     what it does in Camp every morning from then on, a name in camp_wish.gd
 #   wish, thanks   what the pilot says while it is missing, and on the first morning it is there; "" says nothing
 #
-# A row without a model waits until there is one: nobody wishes for it yet. Nothing in the game needs a wish, and
+# A row without a model, or one with a part missing, waits until it is whole: nobody wishes for it yet. Nothing in the game needs a wish, and
 # whoever rolls past the thing loses nothing.
 const ROWS := {
 	"runner_gunner": {"wish": "Post. Wants a whistle.", "thanks": "Whistle. Half flat. Mine."},
@@ -28,8 +29,9 @@ const ROWS := {
 
 const KEY := "wishes"
 const CARRYING := "carrying"
-const LEFT := "left"
 const HOME := "home"
+# A wish is said once, and then on every third visit to Camp only.
+const SAID_AGAIN := 3
 
 static var _rows: Dictionary = ROWS
 
@@ -45,19 +47,22 @@ static func reset_for_tests() -> void:
 
 # The pilots whose thing exists.
 static func ids() -> Array:
-	return _rows.keys().filter(func(id: String): return _rows[id].has("model"))
+	return _rows.keys().filter(func(id: String): return _whole(_rows[id]))
+
+
+static func _whole(what: Dictionary) -> bool:
+	var yard: Variant = what.get("yard")
+	return what.get("model") is String and what.get("at") is Vector2 and yard is Dictionary and yard.get("at") is Vector2 \
+		and (yard.get("yaw") is float or yard.get("yaw") is int) and ParkDefs.PARKS.any(func(park): return park["map"] == str(what.get("map")))
 
 
 static func row(id: String) -> Dictionary:
 	return _rows.get(id, {})
 
 
-# The one wish that is open now, or "". What was dropped on the way home comes first, then whoever was freed last.
+# The one wish that is open now, or "": of whoever was freed last.
 static func open(profile) -> String:
 	var there := ids()
-	for id: String in there:
-		if _kept(profile, id).get("state") == LEFT:
-			return id
 	var pilots: Array = profile.pilot_ids()
 	pilots.reverse()
 	for id in pilots:
@@ -70,21 +75,9 @@ static func is_home(profile, id: String) -> bool:
 	return _kept(profile, id).get("state") == HOME
 
 
-# Where the thing hangs today: {"map", "at"}. After a fall "at" is the full point the ball was last at.
-static func place(profile, id: String) -> Dictionary:
-	var kept := _kept(profile, id)
-	if kept.get("state") == LEFT:
-		var at: Array = kept.at
-		return {"map": String(kept.map), "at": Vector3(at[0], at[1], at[2])}
-	return {"map": String(row(id).get("map", "")), "at": row(id).get("at", Vector2.ZERO)}
-
-
 static func bring_home(profile, id: String) -> void:
-	_keep(profile, id, {"state": HOME})
-
-
-static func leave(profile, id: String, map: String, at: Vector3) -> void:
-	_keep(profile, id, {"state": LEFT, "map": map, "at": [at.x, at.y, at.z]})
+	if not is_home(profile, id):
+		_keep(profile, id, {"state": HOME, "slept": true})
 
 
 static func thanked(profile, id: String) -> bool:
@@ -97,13 +90,35 @@ static func thank(profile, id: String) -> void:
 	_keep(profile, id, kept)
 
 
-# How many mornings the thing has been home for.
+# Whether the wish is said on this visit to Camp.
+static func due(profile, id: String) -> bool:
+	var kept := _kept(profile, id)
+	return not kept.has("since") or int(kept["since"]) >= SAID_AGAIN
+
+
+static func visit(profile, id: String) -> void:
+	var kept := _kept(profile, id)
+	if kept.has("since"):
+		kept["since"] = int(kept["since"]) + 1
+		_keep(profile, id, kept)
+
+
+static func heard(profile, id: String) -> void:
+	var kept := _kept(profile, id)
+	kept["since"] = 0
+	_keep(profile, id, kept)
+
+
+# How many mornings the thing has been home for. A morning comes after a run, not with every walk through Camp.
 static func mornings(profile, id: String) -> int:
 	return int(_kept(profile, id).get("mornings", 0))
 
 
 static func wake(profile, id: String) -> void:
 	var kept := _kept(profile, id)
+	if not bool(kept.get("slept", false)):
+		return
+	kept["slept"] = false
 	kept["mornings"] = int(kept.get("mornings", 0)) + 1
 	_keep(profile, id, kept)
 
@@ -121,33 +136,43 @@ static func today(ctx) -> Dictionary:
 	if ctx.profile == null or carried(ctx.run) != "":
 		return {}
 	var id := open(ctx.profile)
-	return place(ctx.profile, id).merged({"id": id}) if id != "" else {}
+	return {"id": id, "map": row(id)["map"], "at": row(id)["at"]} if id != "" else {}
 
 
-# The run is over: what the ball carried is home when it was won, else it stays at `at` in the park `map`.
-static func run_over(ctx, won: bool, map: String, at: Vector3) -> void:
-	var id := carried(ctx.run)
-	if id == "" or ctx.profile == null:
+# The run is over: what the ball carried is home when it was won, else it is back on its post in the park.
+static func run_over(ctx, won: bool) -> void:
+	if ctx.profile == null:
+		return
+	var id := carried(ctx.run) if won else ""
+	var homes := ids().filter(func(other: String): return is_home(ctx.profile, other))
+	if id == "" and homes.is_empty():
 		return
 	ctx.profile.transact(func() -> bool:
-		if won:
+		for other: String in homes:
+			var kept := _kept(ctx.profile, other)
+			kept["slept"] = true
+			_keep(ctx.profile, other, kept)
+		if id != "":
 			bring_home(ctx.profile, id)
-		elif map != "":
-			leave(ctx.profile, id, map, at)
 		return ctx.profile.save())
 
 
-# A row of the save that makes no sense counts as none: the thing is back on its first post.
+# What the save says about a wish. What makes no sense in it counts as never written.
 static func _kept(profile, id: String) -> Dictionary:
 	var all: Variant = profile.camp_get(KEY, {})
 	var kept: Variant = all.get(id) if all is Dictionary else null
 	if not kept is Dictionary:
 		return {}
-	if kept.get("state") == HOME:
-		return kept
-	var at: Variant = kept.get("at")
-	var whole: bool = at is Array and at.size() == 3 and at.all(func(part): return part is float or part is int)
-	return kept if kept.get("state") == LEFT and whole and String(kept.get("map", "")) != "" else {}
+	var out: Dictionary = kept.duplicate()
+	if not out.get("state") is String:
+		out.erase("state")
+	for count: String in ["since", "mornings"]:
+		if out.has(count) and not (out[count] is float or out[count] is int):
+			out.erase(count)
+	for fact: String in ["slept", "thanked"]:
+		if out.has(fact) and not out[fact] is bool:
+			out.erase(fact)
+	return out
 
 
 static func _keep(profile, id: String, kept: Dictionary) -> void:
