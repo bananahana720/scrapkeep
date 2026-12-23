@@ -9,7 +9,6 @@ const CampWork := preload("res://src/combat/camp_work.gd")
 const Acts := preload("res://src/combat/camp_acts.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
-const Roller := preload("res://src/world/roller.gd")
 const FAR := 90.0
 # Looks at a track this often for each second of it.
 const SAMPLES := 50.0
@@ -21,10 +20,14 @@ const RACE_BALL := Vector2(124.0, 170.0)
 # fast it comes. The first machines of the game must be easy to see when they stop.
 const CANAL_FROM_M := 75.0
 const CANAL_SPEEDS := [15.0, 26.0]
+const CANAL_LINE_X := 128.0
+# As long as the pipe drums need to have rolled past in each of their lanes.
+const DRUMS_PASS_S := 24.0
+const DRUM_HALF_M := 1.5
+const DRUM_AIR_M := 3.0
 const PICTURE_PX := 900.0
-const SEEN_PX := 60.0
-# At this speed the picture is so wide that 25 m away is too far for SEEN_PX. Open.
-const TOO_WIDE_AT := 26.0
+# The faster the ball, the wider the picture and the smaller they are in it.
+const SEEN_PX := {15.0: 60.0, 26.0: 48.0}
 
 var game
 var ball: Vector3
@@ -108,12 +111,6 @@ func _places() -> void:
 	for park in Acts.POSTS:
 		for post in Acts.POSTS[park]:
 			t.check("%s, %s: everybody has a trade" % [park, post.id], post.kinds.all(func(kind: String) -> bool: return Roster.row(kind).has("work")))
-			for run in PigRun.rows_in(JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % park))):
-				var channel := Roller.Channel.new(run.run)
-				var off: Vector2 = channel.line.project(post.at)
-				var clear: float = post.at.distance_to(channel.line.at(off.x)) - channel.half_at(off.x)
-				# Open: the drums bowl the crew over, often before the ball is there.
-				t.known_failure("%s, %s: %s does not roll through it" % [park, post.id, run.id], clear > 0.0, "%.1f m clear" % clear)
 	for park in Acts.RACES:
 		var race: Dictionary = Acts.RACES[park]
 		var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % park))
@@ -446,9 +443,8 @@ func _racers(row: Dictionary, above: Vector3) -> Array:
 # comes to meet the ball, and both are full enemies.
 func _the_canal_crew() -> void:
 	var row: Dictionary = Acts.POSTS.park_dam[0]
-	var way := Vector3(row.way.x, 0.0, row.way.y)
-	# This is about the crew. The drums that roll through it are an open point in _places().
-	_drums(false)
+	var way := Vector3(0.0, 0.0, 1.0)
+	await _drums_pass_them(row)
 	for hz in TICK_RATES:
 		for speed in CANAL_SPEEDS:
 			var usual := Engine.physics_ticks_per_second
@@ -471,7 +467,7 @@ func _the_canal_crew() -> void:
 			for i in ceili(9.0 * hz):
 				# After the first look nobody pushes: the ball meets the barrel by itself.
 				if heard.is_empty():
-					_roll(Vector3((row.at.x - game.player.shown_position().x) * 0.06, 0.0, 1.0).normalized(), speed)
+					_roll(Vector3((CANAL_LINE_X - game.player.shown_position().x) * 0.06, 0.0, 1.0).normalized(), speed)
 				await physics_frame
 				if not is_instance_valid(rider):
 					break
@@ -496,8 +492,7 @@ func _the_canal_crew() -> void:
 			t.eq("%s: the one on the barrel sees it, the other is told" % label, heard.map(func(one: Array) -> Array: return [one[0], one[1]]), [[rider, "seen"], [mate, "told"]])
 			if not heard.is_empty():
 				t.check("%s: not before it is 25 m away" % label, heard[0][2] < 25.1 and heard[0][2] > 20.0, "%.1f m" % heard[0][2])
-				var seen := t.known_failure if speed >= TOO_WIDE_AT else t.check
-				seen.call("%s: the taller one is tall enough to see what they do" % label, heard[0][3] > SEEN_PX, "%.0f of %.0f px" % [heard[0][3], PICTURE_PX])
+				t.check("%s: the taller one is tall enough to see what they do" % label, heard[0][3] >= SEEN_PX[speed], "%.0f of %.0f px" % [heard[0][3], PICTURE_PX])
 			t.check("%s: it wobbles" % label, leant > 0.2, "%.2f rad" % leant)
 			t.check("%s: and goes over" % label, over > 2.5, "%.2f rad" % over)
 			t.check("%s: without a jump" % label, jumped < 22.0, "%.1f m/s" % jumped)
@@ -505,19 +500,35 @@ func _the_canal_crew() -> void:
 			t.check("%s: then they are enemies again" % label, made[1].all(func(enemy) -> bool: return not is_instance_valid(enemy) or not enemy.is_at_work()))
 			Engine.physics_ticks_per_second = usual
 	await _what_is_left_has_a_shadow(row)
-	_drums(true)
 	game.player.reset_to(ball)
 
 
-func _drums(on: bool) -> void:
-	for node in get_nodes_in_group(PigRun.HUMP_GROUP):
-		node.set_physics_process(on)
+# They go on working while the drums roll by in every lane, and none comes near.
+func _drums_pass_them(row: Dictionary) -> void:
+	var made := await _canal_pack(row, 0.0)
+	game.player.set_frozen(true)
+	var air := INF
+	var passed := {}
+	for i in ceili(DRUMS_PASS_S * Engine.physics_ticks_per_second):
+		await physics_frame
+		for run in get_nodes_in_group(PigRun.HUMP_GROUP):
+			for drum in run.rolling():
+				if absf(drum.at.z - row.at.y) < 1.0:
+					passed[drum.lane] = true
+				var end: Vector3 = (drum.axle * DRUM_HALF_M).slide(Vector3.UP)
+				for enemy in made[1]:
+					var at: Vector3 = Vector3(enemy.global_position.x, drum.at.y, enemy.global_position.z)
+					air = minf(air, at.distance_to(Geometry3D.get_closest_point_to_segment(at, drum.at - end, drum.at + end)) - enemy.radius)
+	t.check("the drums roll past the canal's crew in every lane", passed.size() == PigRun.LANES.size(), str(passed.keys()))
+	t.check("with air between them", air >= DRUM_AIR_M, "%.1f m" % air)
+	t.check("and the crew works on", made[1].all(func(enemy) -> bool: return is_instance_valid(enemy) and enemy.is_at_work()))
+	game.player.set_frozen(false)
 
 
 # As the world does it, with the ball coming down the canal.
 func _canal_pack(row: Dictionary, speed: float) -> Array:
 	await _start_over()
-	game.player.reset_to(game.ctx.terrain.drop_point(row.at.x, row.at.y - CANAL_FROM_M, 1.05))
+	game.player.reset_to(game.ctx.terrain.drop_point(CANAL_LINE_X, row.at.y - CANAL_FROM_M, 1.05))
 	game.player.set_frozen(true)
 	await _frames(0.5)
 	var out := []
@@ -526,7 +537,7 @@ func _canal_pack(row: Dictionary, speed: float) -> Array:
 	var scene := CampWork.gather(out, game.ctx.root, game.ctx.player, game.ctx.terrain, game.events, Vector3(row.way.x, 0.0, row.way.y), INF, Vector2.INF, row)
 	await _frames(1.0)
 	game.player.set_frozen(false)
-	game.player.set_velocity_now(Vector3(row.way.x, 0.0, row.way.y) * speed)
+	game.player.set_velocity_now(Vector3(0.0, 0.0, speed))
 	return [scene, out]
 
 

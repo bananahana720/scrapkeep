@@ -179,8 +179,10 @@ const RACES := {
 # `until`: the second of the act it starts over from while the ball is coming, so
 # that the one on the barrel is up there when it arrives. `ends`: "spill", it sees
 # the ball, wobbles and falls off, and the barrel rolls on towards the ball.
+# The canal's stands east of the pipe drums' way, 3 m clear of them, before their
+# rack, and at a slant, so that a ball coming down the drop sees all of it.
 const POSTS := {
-	"park_dam": [{"id": "canal", "at": Vector2(128.0, 8.0), "way": Vector2(0.0, 1.0), "kinds": ["chaser", "chaser"], "sets_up_m": 150.0,
+	"park_dam": [{"id": "canal", "at": Vector2(136.5, -78.0), "way": Vector2(0.7071, 0.7071), "kinds": ["chaser", "chaser"], "sets_up_m": 150.0,
 		"alert": 25.0, "until": 4.7, "ends": "spill"}],
 }
 # Where the ball rolls straight down a channel. A pack that comes down less than

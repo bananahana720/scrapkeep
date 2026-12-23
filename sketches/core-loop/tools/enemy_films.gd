@@ -253,8 +253,8 @@ func _canal() -> void:
 		for old in get_nodes_in_group("enemy"): old.queue_free()
 		await process_frame
 		_game.player.set_frozen(true)
-		_game.player.reset_to(_ground(row.at - row.way * 75.0) + Vector3.UP * 1.02, Vector3.ZERO)
-		_game.ctx.camera.snap(Vector3(row.way.x, 0, row.way.y))
+		_game.player.reset_to(_ground(Vector2(128.0, row.at.y - 75.0)) + Vector3.UP * 1.02, Vector3.ZERO)
+		_game.ctx.camera.snap(Vector3(0, 0, 1))
 		var pack := []
 		for i in row.kinds.size():
 			pack.append(_game.combat.spawn_enemy(row.kinds[i], _ground(row.at + Vector2(4.0 * i - 2.0, 0.0)) + Vector3.UP * 1.5))
@@ -272,7 +272,7 @@ func _canal() -> void:
 		var left := 150
 		for i in 900:
 			await process_frame
-			if not seen[0]: _roll(Vector3((row.at.x - _game.player.shown_position().x) * 0.06, 0.0, 1.0).normalized())
+			if not seen[0]: _roll(Vector3((128.0 - _game.player.shown_position().x) * 0.06, 0.0, 1.0).normalized())
 			else: left -= 1
 			if left <= 0: break
 		_src.hold = {}
