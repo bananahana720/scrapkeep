@@ -20,7 +20,9 @@ func run(t) -> void:
 	if T.plant_active("--plant-listed-trick"):
 		shown.append(unlisted[0])
 	t.check("a player without them is not shown the unlisted tricks", not unlisted.any(func(id): return id in shown), str(shown.size()))
-	t.eq("the rest of the list is whole", shown.size(), ids.size() - unlisted.size())
+	# A page about a machine no run can meet is left out too (codex_coverage_test holds which ones).
+	var listed: Array = _rows().filter(func(row): return not row.get("unmet", false) and row.id not in unlisted)
+	t.eq("the rest of the list is whole", shown.size(), listed.size())
 	fresh.free()
 	var all_the_rest = _codex(shown)
 	t.eq("the page can be filled without them", all_the_rest.completion("enemy"), 1.0)
