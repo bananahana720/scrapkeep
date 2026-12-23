@@ -77,7 +77,8 @@ func _scans() -> void:
 	_t.eq("planted: a word label at 24 px is found", _font_misses(fonts, 'x.add_child(_label(read["name"], 24, c))'), ["24"])
 	_t.eq("planted: a gap of 10 is found", _gap_misses(gaps, 'x.add_theme_constant_override("separation", 10)'), ["10"])
 	_t.check("planted: a Gradient is found", _gradient_miss("hud.gd", "var g := Gradient.new()"))
-	_t.check("planted: a third gradient in a counted file is found", _gradient_miss("ending_sequence.gd", "Gradient.new() ".repeat(3)))
+	_t.check("planted: a third texture on a counted file's gradient is found",
+		_gradient_miss("ending_sequence.gd", "Gradient.new() ".repeat(2) + "GradientTexture2D.new() ".repeat(3)))
 	var radii := RegEx.create_from_string(RADIUS_LITERAL)
 	var plates := RegEx.create_from_string(PLATE_LITERAL)
 	var gap_consts := RegEx.create_from_string(GAP_CONST)
@@ -152,8 +153,8 @@ func _radius_misses(regex: RegEx, text: String) -> Array:
 
 
 func _gradient_miss(file: String, text: String) -> bool:
-	var drawn := text.contains("Gradient.new()") or text.contains("GradientTexture")
-	return drawn and text.count("Gradient.new()") != GRADIENTS.get(file, -1)
+	var allowed: int = GRADIENTS.get(file, 0)
+	return text.count("Gradient.new()") != allowed or text.count("GradientTexture") != allowed
 
 
 func _contrast() -> void:

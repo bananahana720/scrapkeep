@@ -1960,9 +1960,8 @@ func _show_chase() -> void:
 	var codex = game.ctx.get("codex")
 	var sitting: bool = game.tuning != null and game.tuning.sitting()
 	var chase_plate := load(CHASE_PLATE_PATH) as Script
-	var won_as: String = game.run.class_id() if game.flow.run_won else ""
 	var read: Dictionary = chase_plate.call("reading", game.ctx.profile, game.ctx.stages.world_of(game.run.stage),
-		func(id): return codex != null and codex.known(id), sitting, won_as)
+		func(id): return codex != null and codex.known(id), sitting, game.flow.run_won)
 	if bool(chase_plate.call("shows", read)):
 		_chase = chase_plate.new(read)
 		var chase_style = _chase.get_theme_stylebox("panel")
