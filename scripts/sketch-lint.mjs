@@ -2649,6 +2649,25 @@ export function lintL32(sketchDir, prefix) {
   );
 }
 
+const RESOURCE_PATH = /^\[ext_resource\b.*\bpath="res:\/\/([^"]+)"/;
+
+export function lintL55(file, text, exists) {
+  return codeLines(text).flatMap(({ raw, number }) => {
+    const target = raw.match(RESOURCE_PATH)?.[1];
+    return target && !exists(target)
+      ? [
+          finding(
+            "L55",
+            file,
+            number,
+            `names res://${target}, which does not exist, so the whole file fails to load; take the entry out or name the new file`,
+            { unconditional: true },
+          ),
+        ]
+      : [];
+  });
+}
+
 function sources(directory, extensions) {
   return walkEntries(directory)
     .filter((entry) => !entry.dir && extensions.has(path.extname(entry.rel)))
@@ -2759,6 +2778,10 @@ export function lintSketch(sketch) {
   if (sketch === "core-loop") {
     for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
       findings.push(...lintL31(file.path, file.text));
+    const inSketch = (rel) => existsSync(path.join(directory, rel));
+    for (const folder of ["assets", "src", "tests", "tools"])
+      for (const file of sources(path.join(directory, folder), new Set([".tres", ".tscn"])))
+        findings.push(...lintL55(file.path, file.text, inSketch));
     // quirk: The proof export and the self-play pack carry tools/, so it has to compile in an export too.
     for (const file of sources(path.join(directory, "tools"), new Set([".gd"])))
       findings.push(...lintL40(file.path, file.text));
