@@ -329,8 +329,9 @@ func _ride(mouth: int, style: Array, entry: float, aim := 0.0) -> bool:
 				t.check("mouth %d: a view turned after the throw has its own keys" % mouth,
 					player.drive_basis == game.camera.yaw_basis())
 			near = minf(near, ball.distance_to(warden.global_position))
-		if fight.window_ring() != null:
-			_ringed.append(fight.window_ring().progress)
+		var plate = game.hud.boss_plate
+		if fight.flying >= 0 and plate != null and plate.open_left() > 0.0:
+			_ringed.append(plate.open_left())
 		if warden.chunks_left() < 4:
 			hit = true
 			break
@@ -341,9 +342,9 @@ func _ride(mouth: int, style: Array, entry: float, aim := 0.0) -> bool:
 		"hit" if hit else "missed"])
 	hold.move = Vector2.ZERO
 	hold.shift_held = false
-	# A miss runs the time out: the ring on the Warden closes all the way through it.
+	# A miss runs the time out: the shared ring's line on the Warden runs out with it.
 	if out >= 0.0 and not hit:
 		_missed += 1
-		t.check("mouth %d, %s: the time left closes on the Warden" % [mouth, style[0]],
-			_ringed.size() > hz and _ringed[-1] > _ringed[0] + 0.5, "%d frames" % _ringed.size())
+		t.check("mouth %d, %s: the time left runs out on the Warden" % [mouth, style[0]],
+			_ringed.size() > hz and _ringed[-1] < _ringed[0] - 0.5, "%d frames" % _ringed.size())
 	return hit

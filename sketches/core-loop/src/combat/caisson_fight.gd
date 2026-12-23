@@ -3,9 +3,6 @@ extends RefCounted
 const Enemy := preload("res://src/combat/enemy.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
 const Objectives := preload("res://src/core/objectives.gd")
-const Telegraph := preload("res://src/combat/telegraph.gd")
-const Threat := preload("res://src/combat/threat_grammar.gd")
-const Palette := preload("res://src/core/palette.gd")
 
 const BANK_BEYOND := 14.0
 const LAST_GUARDS := 2
@@ -61,7 +58,6 @@ var _nest := 0.0
 var _brood
 var _called := false
 var _lamped := false
-var _window: Node3D
 var _inside := false
 var _meet := Vector3.ZERO
 var _last := Vector3.INF
@@ -202,9 +198,9 @@ func targets(warden) -> Array:
 		"knock_caisson": return [{"what": "plate", "at": centre + Vector3.UP}]
 		"ride_tube":
 			# The lamps alone tell the tubes apart: the marks read the same.
-			var choices := [{"what": "tube", "at": approach(lit, warden.target.shown_position())}]
+			var choices := [{"what": "tube", "at": approach(lit, warden.target.shown_position()), "go": true}]
 			if alternate >= 0:
-				choices.append({"what": "tube", "at": approach(alternate, warden.target.shown_position())})
+				choices.append({"what": "tube", "at": approach(alternate, warden.target.shown_position()), "go": true})
 			return choices
 		"ram_warden": return [{"what": "ram", "at": warden.global_position}]
 	return []
@@ -248,7 +244,6 @@ func step(warden, delta: float) -> void:
 	if riding < 0 and flying < 0:
 		_floor(warden, ball, speed, delta)
 	_lamped = _lamped or lit >= 0
-	_show_window(warden)
 	rig.pose(delta, lit, _age, alternate)
 	rig.beckon(wants_knock())
 	if not warden.staggered():
@@ -384,32 +379,6 @@ func open_share() -> float:
 	return clampf(1.0 - _age / WINDOW, 0.0, 1.0) if flying >= 0 else -1.0
 
 
-func window_ring() -> Node3D:
-	return _window if is_instance_valid(_window) else null
-
-
-# The shared warning ring, in a tone that threatens nothing, closing on the Warden as the time
-# runs out, as wide as a ram reaches.
-func _show_window(warden) -> void:
-	if flying < 0 or not warden.staggered():
-		_drop_window()
-		return
-	var at: Vector3 = warden.global_position
-	if window_ring() == null:
-		_window = Telegraph.aerial_ring(warden.world_root, warden.terrain, Threat.Type.INSTANT, at,
-			TOUCH, 2.0, Palette.ARC)
-	var stride: Vector3 = at - _window.center
-	_window.center = at
-	_window.global_position += stride
-	_window.set_progress(_age / WINDOW)
-
-
-func _drop_window() -> void:
-	if window_ring() != null:
-		_window.queue_free()
-	_window = null
-
-
 func _knock(warden, i: int) -> void:
 	rig.kick(i)
 	_sound(warden, mouth(i), 35.0)
@@ -453,6 +422,8 @@ func _ride(warden, ball: Vector3, delta: float) -> void:
 		_age = 0.0
 		_meet = landing(centre, ball, warden.target.body().linear_velocity, warden.chunks_left() == 1, curve_of(bowl))
 		warden.open_guard(WINDOW)
+		# He calls from where he is, so the ear finds him as the ball comes out.
+		_sound(warden, warden.global_position, 35.0)
 	elif s < -way.mouth_m - 1.0 or not way.contains(ball, 2.0):
 		riding = -1
 
@@ -551,7 +522,6 @@ func _clear_bank() -> void:
 
 
 func lose(left: int) -> void:
-	_drop_window()
 	_left = left
 	if left == 1:
 		_clear_bank()

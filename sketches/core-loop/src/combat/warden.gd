@@ -367,8 +367,7 @@ func _step_encounter(delta: float) -> void:
 	_step_shrug(delta)
 	_step_slag(delta)
 	_step_choir(delta)
-	var left := float(mount_driver.open_share()) if mount_driver != null and mount_driver.has_method("open_share") else -1.0
-	_discharge.step(delta, charge_fraction(), staggered(), left)
+	_discharge.step(delta, charge_fraction(), staggered(), open_share())
 	if _discharge.visible:
 		_discharge.global_position = family_point_at()
 
@@ -1129,6 +1128,11 @@ func keys_basis(view: Basis, ball: Vector3, held: bool, grounded: bool, delta: f
 	if mount_driver != null and mount_driver.has_method("keys_basis"):
 		return mount_driver.keys_basis(view, ball, held, grounded, delta)
 	return view
+
+
+# How much of a timed opening is left, 1 to 0; below zero where no machine times it.
+func open_share() -> float:
+	return float(mount_driver.open_share()) if mount_driver != null and mount_driver.has_method("open_share") else -1.0
 
 
 # "" leaves the boss bar to the game's own rule; "wait" shows none; "warden" shows this one's.
