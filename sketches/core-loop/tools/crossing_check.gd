@@ -5,6 +5,7 @@ extends Node
 # ride off the Dam into the Flume. The counts follow from what is drawn, not from how fast the PC is.
 # --plant-cold rides and fires without waiting for the warm-up, so both counts must go over their limits.
 # --reject-ahead changes the ball's health in flight, so what was built ahead of it is thrown away at entry.
+# --list names everything drawn for the first time from the ride on, to find what a failing count is made of.
 
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 
@@ -24,6 +25,11 @@ var _seen := 0
 var _last := 0
 var _longest := 0
 var _entered := 0
+var _listing := "--list" in OS.get_cmdline_user_args()
+var _naming := false
+var _known := {}
+var _kinds_at_entry := Vector4i.ZERO
+var _kinds := Vector4i.ZERO
 
 
 func _ready() -> void:
@@ -34,13 +40,15 @@ func _ready() -> void:
 
 func _drawn() -> void:
 	var now := Time.get_ticks_usec()
-	var built := 0
-	for kind: RenderingServer.RenderingInfo in KINDS:
-		built += RenderingServer.get_rendering_info(kind)
+	for i in KINDS.size():
+		_kinds[i] = RenderingServer.get_rendering_info(KINDS[i])
+	var built := _kinds.x + _kinds.y + _kinds.z + _kinds.w
 	if _last:
 		_longest = maxi(_longest, now - _last)
 	if built != _seen:
 		print("CROSSING_FRAME n=%d pipelines=%d ms=%d" % [_frames, built - _seen, (now - _last) / 1000])
+		if _listing:
+			_note_new()
 	_seen = built
 	_last = now
 	_frames += 1
@@ -106,7 +114,9 @@ func _route() -> void:
 	game.events.stage_entered.connect(func(stage: int, _retry: bool) -> void:
 		if stage == 2 and not _entered:
 			_entered = _seen
+			_kinds_at_entry = _kinds
 			_longest = 0)
+	_naming = true
 	_ride_out()
 	if "--reject-ahead" in OS.get_cmdline_user_args():
 		while game.world.activities.last_ahead_steps.is_empty() and game.run.stage == 1:
@@ -117,6 +127,8 @@ func _route() -> void:
 	await _draw_frames(PARK_FRAMES)
 	var acts = game.world.activities
 	print("CROSSING_ADOPTED %d of %d, built ahead %d" % [acts.last_entry_adopted, acts.sites.size(), acts.last_ahead_steps.size()])
+	var after := _kinds - _kinds_at_entry
+	print("CROSSING_KINDS canvas=%d mesh=%d surface=%d draw=%d" % [after.x, after.y, after.z, after.w])
 	print("CROSSING_RESULT rocket=%d ride=%d crossing=%d longest_ms=%d" % [rocket, _entered - before, _seen - _entered, _longest / 1000])
 	get_tree().quit()
 
@@ -138,3 +150,66 @@ func _play(stage: int) -> void:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	print("CROSSING_PLAY stage=%d n=%d" % [stage, _frames])
+
+
+# One line for each new pairing of mesh layout and shader, with the first node that wears it.
+func _note_new() -> void:
+	var stack: Array[Node] = [get_tree().root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		stack.append_array(node.get_children(true))
+		if not node is GeometryInstance3D:
+			continue
+		for key: String in _wears(node):
+			if not _known.has(key):
+				_known[key] = true
+				if _naming:
+					print("CROSSING_NEW n=%d %s <- %s" % [_frames, key, node.get_path()])
+
+
+func _wears(node: GeometryInstance3D) -> PackedStringArray:
+	var kind := node.get_class()
+	var meshes: Array[Mesh] = []
+	if node is MeshInstance3D:
+		meshes.append(node.mesh)
+		if node.skin != null and node.skeleton != NodePath():
+			kind = "Skinned"
+	elif node is MultiMeshInstance3D and node.multimesh != null:
+		meshes.append(node.multimesh.mesh)
+		kind += " colors=%d" % int(node.multimesh.use_colors)
+	elif node is GPUParticles3D:
+		for i in node.draw_passes:
+			meshes.append(node.get_draw_pass_mesh(i))
+	elif node is CPUParticles3D:
+		meshes.append(node.mesh)
+	var out := PackedStringArray()
+	for mesh in meshes:
+		if mesh == null:
+			continue
+		for i in mesh.get_surface_count():
+			var material: Material = node.material_override
+			if material == null:
+				material = node.get_active_material(i) if node is MeshInstance3D else mesh.surface_get_material(i)
+			var format := str(mesh.surface_get_format(i)) if mesh is ArrayMesh else mesh.get_class()
+			out.append("%s fmt=%s %s" % [kind, format, _shader_of(material)])
+	if node.material_overlay != null:
+		out.append("%s overlay %s" % [kind, _shader_of(node.material_overlay)])
+	return out
+
+
+# A standard material's shader follows from its switches and from which textures it carries.
+func _shader_of(material: Material) -> String:
+	if material is ShaderMaterial and material.shader != null:
+		var path: String = material.shader.resource_path
+		return path if path != "" else "code%d" % material.shader.code.hash()
+	if material is BaseMaterial3D:
+		var switches := []
+		for property in material.get_property_list():
+			if not property.usage & PROPERTY_USAGE_STORAGE or property.name.begins_with("resource"):
+				continue
+			if property.type in [TYPE_BOOL, TYPE_INT]:
+				switches.append([property.name, material.get(property.name)])
+			elif property.type == TYPE_OBJECT:
+				switches.append([property.name, material.get(property.name) != null])
+		return "standard%d" % switches.hash()
+	return "none"
