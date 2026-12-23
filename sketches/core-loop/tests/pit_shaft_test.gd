@@ -46,6 +46,8 @@ func _run() -> void:
 	_t.check("the Warden stays beaten and its iron is not there", not is_instance_valid(_c.game.flow.warden) and not has_group(Rig.COVERS) and _c.game.flow.state_name() == "gates", _c.game.flow.state_name())
 	for hz: int in RATES:
 		Engine.physics_ticks_per_second = hz
+		# A ball that rolls through a card of the open gate leaves the Pit: each rate starts with the cards put away.
+		_c.game.build.gates.close()
 		await _rolls_in(hz)
 		for way: String in WAYS:
 			await _gets_out(way, "%s, %d Hz" % [way, hz], Vector3(2.0, 0.0, 0.0))
@@ -166,12 +168,17 @@ func _watch(way: String, label: String) -> void:
 			break
 	_player.source.hold = {}
 	var again := 0.0
+	var way_out := PackedStringArray()
 	for i in roundi(STAY_S * hz):
 		await physics_frame
+		if i % roundi(hz) == 0:
+			var now: Vector3 = _player.shown_position() - mouth
+			way_out.append("%.0f,%.0f,%.0f" % [now.x, now.y, now.z])
 		again = minf(again, _player.shown_position().y - mouth.y)
 	var end: Vector3 = _player.shown_position() - mouth
 	_t.check("%s: out of the shaft" % label, out >= 0.0, "deepest %.1f m, top %.1f m, out after %.1f s with %.1f m/s" % [deepest, top, out, leaves])
-	_t.check("%s: and stays out" % label, out >= 0.0 and again > -ShaftDraft.DEPTH, "rests %.0f m from the shaft, at %s" % [Vector2(end.x, end.z).length(), end.round()])
+	_t.check("%s: and stays out" % label, out >= 0.0 and again > -ShaftDraft.DEPTH, "ends %.0f m from the shaft with %.1f m/s, each second %s" % [Vector2(end.x, end.z).length(), _player.body().linear_velocity.length(), " ".join(way_out)])
+	_t.check("%s: still in the Pit" % label, game.flow.stage() == PIT, "stage %s, %s" % [game.flow.stage(), game.flow.state_name()])
 
 
 func _play(way: String, i: int, hz: float, turn: float) -> void:
