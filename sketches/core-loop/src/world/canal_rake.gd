@@ -23,6 +23,8 @@ const SWAY := 0.055
 const LOAD_HP := 24.0
 const REFILL_S := 9.0
 const PAID_LOADS := 2
+# How many loads have paid, in the list of what the park has given.
+const GIVEN := "load/"
 const GRAVITY := 22.0
 const HIT_M := 6.0
 const HIT_DAMAGE := 70.0
@@ -88,6 +90,8 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 	_period = float(row.period_s)
 	_scrap = int(row.scrap)
 	_pieces = _ctx.destructibles
+	if _ctx.get("given") != null:
+		_loads = int(_ctx.given.left_of(GIVEN + _id, 0))
 	_yaw = Basis(Vector3.UP, deg_to_rad(float(row.yaw_deg)))
 	_top = Vector3(row.at[0], _ctx.terrain.height(row.at[0], row.at[1]) + float(row.rise), row.at[1])
 	if draw:
@@ -99,6 +103,8 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 		phase = HOLDING
 		if draw:
 			_build_chain()
+		if _machine.gone():
+			_on_machine_ended("let_go", machine_point())
 	else:
 		_hang_load()
 
@@ -225,6 +231,8 @@ func _land(at: Vector3) -> void:
 	if _loads <= PAID_LOADS and _ctx.build != null and _ctx.build.scrap != null:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(load_id())
+		if _ctx.get("given") != null:
+			_ctx.given.take(GIVEN + _id, _loads)
 		_ctx.build.scrap.drop(at, _scrap, rng)
 
 

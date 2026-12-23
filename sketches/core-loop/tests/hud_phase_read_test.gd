@@ -1,4 +1,8 @@
 extends SceneTree
+# PLANT --plant-wrong-line -> [P5 phase two: roll over the valves]
+# PLANT --plant-line-in-the-way -> [P5 and it covers neither the ball nor the way ahead of it]
+# PLANT --plant-hasty-line -> [P5 one who keeps hitting never reads one]
+# PLANT --plant-cockpit-mark -> [P6 phase one: the one marker is on the hanging load]
 
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const BossSpot := preload("res://src/ui/boss_spot.gd")
@@ -15,6 +19,7 @@ const Objectives := preload("res://src/core/objectives.gd")
 const Panels := preload("res://src/build/panels.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const T := preload("res://tests/support/t.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 
 # Unit 20, the phase read and the panel read (world 1 plan, 23 Oct):
 #   P1  a plate bound without phases counts nothing and keeps its size, so a stage
@@ -26,14 +31,14 @@ const T := preload("res://tests/support/t.gd")
 #   P4  in the real Slag Bowl the HUD binds Brindle's own FightPhases: the plate follows
 #       jump_to_phase with a crack, and at 1280x720 and 1920x1080 it sits top-centre inside
 #       the top band, clear of the objective plate under it;
-#   P5  each phase has its own row for the marks, and none writes a word: the crane magnets
-#       then the cockpit, the vent caps then the cockpit, the baited charge, and the scooter on the
-#       eject. An open cockpit (a stagger, or a stun in the Scuttle) keeps the row, turns
-#       its glyph to the cockpit's and makes the row's second step the live one; while a Scuttle
-#       charge is committed the cockpit is not open, even through a stagger;
-#   P6  the markers point at the next move: each crane magnet, each vent cap, the cockpit while it
-#       is open, the scooter, and nothing while the row is the baited charge; the nearest one in
-#       view wears the one disc that says "hit this"; out of view only his own head is at the edge;
+#   P5  each phase has its own row, and its line names the one move that hurts him there: swing a load
+#       into the furnace, roll over a valve, lure him into the wall, ram the scooter. The line is not
+#       written while the player gets on; one who has gained nothing for STUCK_S reads the line of the
+#       phase that runs, never while a mark warns and once in a phase; the wait begins anew with each phase. An open cockpit (a stagger, or a
+#       stun after a crash) takes no hit of its own, so it changes neither the row, its glyph nor a step;
+#   P6  the markers point at the thing the line names and at nothing else: the hanging load and no load
+#       that does not hang, a valve that still stands, the scooter, and nothing while he is to be lured;
+#       the one in view wears the one disc that says "hit this"; out of view only his own head is at the edge;
 #   P7  a thing behind a wall or Brindle's wreck keeps a faint disc; a comic panel over a thing takes no mark;
 #   R1  the pause build read with all twelve panels held (a long list) sits on screen, left of
 #       the pause column and clear of it, from 1280x720 through 2560x1440, and so does the empty read;
@@ -157,29 +162,39 @@ func _arena_checks() -> void:
 	var boss = _game.boss
 	_t.check("P4 the plate reads Brindle's own phases", plate._phases == boss._phases and plate.phase_count() == 3, "%s" % plate.phase_count())
 	_t.eq("P4 phase one lit, no crack", [plate.phase_pips(), plate.turn_age() < 0.0], [["live", "ahead", "ahead"], true])
-	_t.eq("P5 phase one: the row is the crane magnets, without a word", _plate_row(), ["shoot_magnets", "", Objectives.glyph("shoot_magnets")])
-	_t.eq("P6 phase one: a marker for each crane magnet, tagged", _marks(),
-		[boss.ship.magnets.map(func(m): return m.global_position), "MAGNET", Objectives.glyph("shoot_magnets")])
+	_t.eq("P5 phase one: swing a load, and nothing is written yet", _plate_row(), _row("shoot_magnets", "Swing loads into the furnace"))
+	_t.eq("P6 phase one: with no load on a crane there is no marker", [boss.works.loads.all(func(l): return l.is_dead()), _marks()], [true, [[], "", ""]])
+	await _stuck_line(boss, "Swing loads into the furnace")
+	boss.works.lift(0, _game.player.shown_position(), _game.run)
+	for i in 4 * Engine.physics_ticks_per_second:
+		if not boss.works.loads[0].is_dead():
+			break
+		await physics_frame
+	_t.check("P6 (premise) a load hangs", not boss.works.loads[0].is_dead())
+	_t.check("P6 phase one: the one marker is on the hanging load", _marks_only(boss.works.loads[0]), str(_marks()))
 	boss._posture.staggered = true
-	_t.eq("P5 a stagger in phase one keeps the row and turns its glyph", [boss.staggered(), _plate_row()],
-		[true, ["shoot_magnets", "", Objectives.COCKPIT_GLYPH]])
-	_t.eq("P6 and the one marker moves to the cockpit", _marks(), [[boss.ship.cockpit_point()], "COCKPIT", Objectives.COCKPIT_GLYPH])
+	_t.eq("P5 a stagger in phase one keeps the row and its glyph", [boss.staggered(), _plate_row()], [true, _row("shoot_magnets", "Swing loads into the furnace")])
+	_t.check("P6 and the marker stays on the load", _marks_only(boss.works.loads[0]), str(_marks()))
 	_game.hud._process(0.0)
-	_t.eq("P5 the row's second step is live, on the reading and on the plate", [_game.hud.objective_reading()["step"], _game.hud._objective.step], [1, 1])
+	_t.eq("P5 the row has no second step", [_game.hud.objective_reading()["step"], _game.hud._objective.step], [0, 0])
 	boss._posture.staggered = false
-	_game.hud._process(0.0)
-	_t.eq("P5 and its first again when the cockpit shuts", [_game.hud.objective_reading()["step"], _game.hud._objective.step], [0, 0])
 	boss.jump_to_phase(2)
-	_t.eq("P5 phase two: the vent caps", _plate_row(), ["slam_caps", "", Objectives.glyph("slam_caps")])
-	_t.eq("P6 phase two: a marker for each vent cap, tagged", [_marks(), boss.ship.caps.size()],
-		[[boss.ship.caps.map(func(c): return c.global_position), "VENT CAP", Objectives.glyph("slam_caps")], 3])
-	# A stagger opens the cockpit in any phase, and the weak points pay nothing through it.
+	_t.eq("P5 phase two: roll over the valves", _plate_row(), _row("slam_caps", "Roll over the valves"))
+	var valve: Node3D = boss.works.nearest(_game.player.shown_position(), 2)
+	_t.check("P6 phase two: the one marker is on a valve that stands", valve in boss.works.vents and valve.visible and _marks_only(valve), str(_marks()))
+	valve.hide()
+	var next: Node3D = boss.works.nearest(_game.player.shown_position(), 2)
+	_t.check("P6 and it moves on when that valve is spent", next != valve and next in boss.works.vents and _marks_only(next), str(_marks()))
+	valve.show()
+	boss.works.no_gain(boss.works.STUCK_S[boss.phase])
+	boss.jump_to_phase(2)
+	_t.check("P5 each phase begins its wait anew", not boss.works.stuck())
+	await _stuck_line(boss, "Roll over the valves")
+	valve = boss.works.nearest(_game.player.shown_position(), 2)
 	boss._posture.staggered = true
-	_t.eq("P5 a stagger in phase two keeps the row and turns its glyph", [boss.staggered(), _plate_row()],
-		[true, ["slam_caps", "", Objectives.COCKPIT_GLYPH]])
-	_t.eq("P6 and the one marker moves to the cockpit", _marks(), [[boss.ship.cockpit_point()], "COCKPIT", Objectives.COCKPIT_GLYPH])
+	_t.eq("P5 a stagger in phase two keeps the row and its glyph", [boss.staggered(), _plate_row()], [true, _row("slam_caps", "Roll over the valves")])
+	_t.check("P6 and the marker stays on the valve", _marks_only(valve), str(_marks()))
 	boss._posture.staggered = false
-	_t.eq("P5 and the caps' glyph comes back when it ends", _plate_row(), ["slam_caps", "", Objectives.glyph("slam_caps")])
 	plate.advance(0.016)
 	_t.eq("P4 jump_to_phase(2) turns the parts", plate.phase_pips(), ["spent", "live", "ahead"])
 	_t.check("P4 and cracks the spent one", plate.turn_age() >= 0.0)
@@ -191,16 +206,105 @@ func _arena_checks() -> void:
 		_t.check("P4 %s plate top-centre, inside the screen" % tag, absf(rect.get_center().x - size.x * 0.5) < 2.0 and rect.position.y >= 0.0 and rect.end.y < size.y * 0.5, str(rect))
 		_t.check("P4 %s plate clear of the objective plate" % tag, not rect.intersects(objective), "plate %s objective %s" % [rect, objective])
 	hud.layout(hud._screen_size())
-	# The caps stand still. Phase one names nothing until a crane has lifted a load, and then it swings.
+	# The valves stand still. A load swings.
 	var named: Array = boss.plate_targets()
-	if _t.check("P6 (premise) phase two names a cap to hit", named.size() == 1, str(named)):
+	if _t.check("P6 (premise) phase two names a valve to hit", named.size() == 1, str(named)):
 		_marker_checks(named[0]["at"])
 		await _sight_checks(named[0]["at"])
 
 
+# The row the plate holds, what is written of it now, its glyph, and the line it would write.
 func _plate_row() -> Array:
 	var reading: Dictionary = _game.hud.objective_reading()
-	return [reading["id"], reading["words"], reading["icon"]]
+	var id: String = reading["id"]
+	if T.plant_active("--plant-wrong-line") and id == "slam_caps":
+		id = "shoot_magnets"
+	return [id, reading["words"], reading["icon"], Objectives.words(id)]
+
+
+static func _row(id: String, line: String) -> Array:
+	return [id, "", Objectives.glyph(id), line]
+
+
+# Whether the row's markers are one, and it stands on this thing.
+func _marks_only(thing: Node3D) -> bool:
+	var at: Array = _marks()[0]
+	if T.plant_active("--plant-cockpit-mark") and thing == _game.boss.works.loads[0]:
+		at = [_game.boss.ship.cockpit_point()]
+	return at.size() == 1 and at[0].distance_to(thing.global_position) < 0.5
+
+
+# Nothing is written while the player gets on. One who has gained nothing for STUCK_S reads the line of
+# this phase, only while no red mark is on the ground, and once in it.
+func _stuck_line(boss, line: String) -> void:
+	var said := {}
+	var over := 0
+	var hidden := 0
+	var last := -1
+	var gap := INF
+	var ticks := 0
+	var early := 0
+	for i in 3 * Engine.physics_ticks_per_second:
+		_game.run.heal(1000.0)
+		await physics_frame
+		early += 1 if _game.hud.objective_reading()["words"] != "" else 0
+	_t.eq("P5 a player who gets on reads nothing", [boss.works.stuck(), early], [false, 0])
+	var wait: float = boss.works.STUCK_S[boss.phase]
+	var turns := 0
+	boss.works.score(boss.phase, boss.works.mouth())
+	for i in boss.works.QUOTAS[boss.phase] - 2:
+		boss.works.no_gain(wait * (1.2 if T.plant_active("--plant-hasty-line") else 0.9))
+		for k in 8:
+			_game.run.heal(1000.0)
+			await physics_frame
+			turns += 1 if boss.works.stuck() or _game.hud.objective_reading()["words"] != "" else 0
+		boss.works.score(boss.phase, boss.works.mouth())
+	_t.eq("P5 one who keeps hitting never reads one", turns, 0)
+	boss.works.enter(boss.phase)
+	boss.works.no_gain(boss.works.STUCK_S[boss.phase])
+	_t.check("P5 (premise) nothing gained for long is being stuck", boss.works.stuck() and boss.plate_reading()["stuck"])
+	for i in 25 * Engine.physics_ticks_per_second:
+		_game.run.heal(1000.0)
+		await physics_frame
+		var words: String = _game.hud.objective_reading()["words"]
+		if words != "":
+			said[words] = true
+			ticks += 1
+			over += 1 if Threat.warning_up(self) else 0
+			hidden += 1 if _covers_the_way() else 0
+			if last >= 0 and i > last + 1:
+				gap = minf(gap, float(i - last) / Engine.physics_ticks_per_second)
+			last = i
+	_t.eq("P5 a stuck player reads this phase's line", said.keys(), [line])
+	_t.eq("P5 and it covers neither the ball nor the way ahead of it", hidden, 0)
+	_t.check("P5 once gone it stays away for a while", gap >= Objectives.StuckLine.AWAY_SECONDS - 0.05, "%.2f s" % gap)
+	_t.check("P5 once, for a few seconds, and never while a mark warns", over == 0 and ticks >= Objectives.StuckLine.READ_SECONDS * Engine.physics_ticks_per_second
+		and ticks <= Objectives.StuckLine.SECONDS * 1.5 * Engine.physics_ticks_per_second, "%d ticks, %d over a mark" % [ticks, over])
+	boss.works.score(boss.phase, boss.works.mouth())
+	_t.check("P5 and a gain ends it", not boss.works.stuck() and not boss.plate_reading()["stuck"])
+
+
+# Whether the written line lies over the ball or over the ground it rolls onto next, straight on or in a turn.
+func _covers_the_way() -> bool:
+	var cam: Camera3D = _game.camera.cam
+	var ball: Vector3 = _game.player.shown_position()
+	var ahead: Vector3 = -cam.global_basis.z.slide(Vector3.UP).normalized()
+	var line: Rect2 = _game.hud.objective_rect()
+	if T.plant_active("--plant-line-in-the-way"):
+		line.position = cam.unproject_position(ball)
+	for metres in [0.0, 5.0, 10.0, 20.0, 40.0]:
+		for turn in [-25.0, 0.0, 25.0]:
+			var at: Vector3 = ball + ahead.rotated(Vector3.UP, deg_to_rad(turn)) * metres
+			if line.intersects(_round(cam, at)):
+				return true
+	return false
+
+
+# The ball's own size on the screen at this spot.
+func _round(cam: Camera3D, at: Vector3) -> Rect2:
+	var middle := cam.unproject_position(at)
+	var half := middle.distance_to(cam.unproject_position(at + cam.global_basis.x))
+	return Rect2(middle - Vector2(half, half), Vector2(half, half) * 2.0)
 
 
 # What the markers point at for the row the plate shows now: the places, the tag they wear and the
@@ -245,13 +349,13 @@ func _marker_checks(at: Vector3) -> void:
 	# Two targets close together on the screen share one pair of brackets.
 	var boxes: Array[Dictionary] = []
 	for box in [Rect2(100, 100, 60, 60), Rect2(150, 110, 60, 60), Rect2(400, 100, 60, 60)]:
-		EdgeMarkers._group(boxes, {"box": box, "color": Color.WHITE, "tag": "VENT CAP", "targets": [box]})
+		EdgeMarkers._group(boxes, {"box": box, "color": Color.WHITE, "tag": "VALVE", "targets": [box]})
 	_t.eq("P6 boxes that touch share one pair of brackets", boxes.map(func(g): return [g["box"], g["targets"].size()]),
 		[[Rect2(100, 100, 110, 70), 2], [Rect2(400, 100, 60, 60), 1]])
 	# A box that bridges two groups takes both, and then a third that only the grown box touches.
 	var chain: Array[Dictionary] = []
 	for box in [Rect2(0, 0, 40, 40), Rect2(100, 0, 40, 40), Rect2(60, 60, 30, 30), Rect2(35, 30, 70, 35)]:
-		EdgeMarkers._group(chain, {"box": box, "color": Color.WHITE, "tag": "VENT CAP", "targets": [box]})
+		EdgeMarkers._group(chain, {"box": box, "color": Color.WHITE, "tag": "VALVE", "targets": [box]})
 	_t.eq("P6 a box that joins groups takes every group the joined box touches", chain.map(func(g): return [g["box"], g["targets"].size()]), [[Rect2(0, 0, 140, 90), 4]])
 	# A thing at the room's rim keeps its brackets: they move the least it takes to stand in the
 	# room while its middle stays inside them, and the tag goes under when there is no room over.
@@ -295,7 +399,9 @@ func _sight_checks(at: Vector3) -> void:
 	var cam_processing: bool = _game.camera.is_processing()
 	_game.camera.set_process(false)
 	_marks()
-	cam.look_at_from_position(at + Vector3(0.0, 0.0, 20.0), at)
+	# From inside the bowl: behind a valve there is only the bank.
+	var inward: Vector3 = (_game.boss.arena.global_position - at).slide(Vector3.UP).normalized()
+	cam.look_at_from_position(at + inward * 20.0, at)
 	var want: Vector2 = cam.unproject_position(at)
 	_t.check("P7 (premise) nothing stands between the camera and the cap", markers.in_sight(cam, at))
 	var wall := StaticBody3D.new()
@@ -306,14 +412,16 @@ func _sight_checks(at: Vector3) -> void:
 	shape.shape = box
 	wall.add_child(shape)
 	_game.add_child(wall)
-	wall.global_position = at + Vector3(0.0, 0.0, 10.0)
+	wall.look_at_from_position(at + inward * 10.0, at)
 	await _frames(2)
+	cam.look_at_from_position(at + inward * 20.0, at)
 	_t.check("P7 a wall between the camera and the thing hides it", not markers.in_sight(cam, at))
 	var on: Array = markers.markers(size).filter(func(m): return m.has("box") and m["box"].has_point(want))
 	_t.check("P7 behind a wall the mark is faint", on.size() == 1 and on[0]["tag"] == "" and on[0]["color"].a < 0.5,
 		"marks %s" % [on])
 	wall.free()
 	await _frames(2)
+	cam.look_at_from_position(at + inward * 20.0, at)
 	var edges: int = markers.markers(size).filter(func(m): return m.has("dir")).size()
 	var panel := Control.new()
 	panel.add_to_group(FlourishPlayer.AVOID_GROUP)
@@ -342,27 +450,26 @@ func _late_phase_rows() -> void:
 	if not _t.check("P5 the fight is still live", boss.active(), "state %s" % boss.state):
 		return
 	boss.jump_to_phase(3)
-	_t.eq("P5 phase three: bait the charge", _plate_row(), ["bait_charge", "", Objectives.glyph("bait_charge")])
-	_t.eq("P6 a baited charge names no one place, so nothing is marked", _marks(), [[], "", ""])
+	var lure := _row("bait_charge", "Lure him into the wall")
+	_t.eq("P5 phase three: lure him into the wall", _plate_row(), lure)
+	_t.eq("P6 the wall has no one place, so nothing is marked", _marks(), [[], "", ""])
 	boss._posture.staggered = true
-	_t.eq("P5 a stagger between charges keeps the row and turns its glyph", [boss.charge_coming(), _plate_row()], [false, ["bait_charge", "", Objectives.COCKPIT_GLYPH]])
-	# A stagger does not hold a Scuttle charge back. From the commit (the lane's tell) to the end of
-	# the run the plate keeps the charge's row, and no marker sends the player at the cockpit.
+	_t.eq("P5 a stagger between charges keeps the row and its glyph", [boss.charge_coming(), _plate_row()], [false, lure])
+	_t.eq("P6 and marks nothing", _marks(), [[], "", ""])
+	# A stagger does not hold a charge back. From the commit (the lane's tell) to the end of the run the row stays.
 	boss._commit_charge()
-	_t.eq("P5 a charge committed through the stagger keeps the charge's row", [boss.staggered(), boss.charge_coming(), _plate_row()],
-		[true, true, ["bait_charge", "", Objectives.glyph("bait_charge")]])
+	_t.eq("P5 a charge committed through the stagger keeps the row", [boss.staggered(), boss.charge_coming(), _plate_row()], [true, true, lure])
 	_t.eq("P6 and marks nothing", _marks(), [[], "", ""])
 	boss._charge["state"] = boss.CHARGE_RUN
-	_t.eq("P5 and through the run", [boss.charging(), _plate_row()], [true, ["bait_charge", "", Objectives.glyph("bait_charge")]])
-	_t.eq("P5 with the row's first step live", _game.hud.objective_reading()["step"], 0)
+	_t.eq("P5 and through the run", [boss.charging(), _plate_row()], [true, lure])
 	boss._posture.staggered = false
 	boss._stun(2.0)
-	_t.eq("P5 a stun keeps the row and turns its glyph", [boss.charge_coming(), _plate_row()], [false, ["bait_charge", "", Objectives.COCKPIT_GLYPH]])
-	_t.eq("P6 with its marker", _marks(), [[boss.ship.cockpit_point()], "COCKPIT", Objectives.COCKPIT_GLYPH])
-	_t.eq("P5 and the row's second step live", _game.hud.objective_reading()["step"], 1)
+	_t.eq("P5 a stun keeps the row and its glyph", [boss.charge_coming(), _plate_row()], [false, lure])
+	_t.eq("P6 and never sends the player at the open cockpit", _marks(), [[], "", ""])
+	_t.eq("P5 with no second step", _game.hud.objective_reading()["step"], 0)
 	boss._begin_eject()
-	_t.eq("P5 the eject: the scooter", _plate_row(), ["ram_scooter", "", Objectives.glyph("ram_scooter")])
-	_t.eq("P6 and the marker follows the scooter", _marks(), [[boss.scooter.global_position], "SCOOTER", Objectives.glyph("ram_scooter")])
+	_t.eq("P5 the eject: the scooter", _plate_row(), _row("ram_scooter", "Ram the Admiral's scooter"))
+	_t.check("P6 and the marker follows the scooter", _marks_only(boss.scooter), str(_marks()))
 	# The scooter lands across the arena from the ball, often with the wreck between: the wreck is
 	# world from the eject on and hides what is behind it like any wall.
 	await _frames(2)
