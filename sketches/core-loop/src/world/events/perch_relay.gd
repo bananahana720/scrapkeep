@@ -84,6 +84,7 @@ var _slabs: Array[StaticBody3D] = []
 # Everything that tips over: the piece, how it stood, the edge it turns on, the axis, the angle and the seconds.
 var _tipping: Array[Dictionary] = []
 var _shapes: Array[CollisionShape3D] = []
+var _solids: Array[Dictionary] = []
 var _halves: Array[StaticBody3D] = []
 var _shells: Array[Node3D] = []
 # The meshes the spire's halves had before their rods were cut.
@@ -395,6 +396,12 @@ func _let_through(piece: Node3D) -> void:
 		if not shape.disabled:
 			_shapes.append(shape)
 			shape.set_deferred("disabled", true)
+	# The park's posts hold their solids on the body itself, not as nodes under it.
+	for body: StaticBody3D in piece.find_children("*", "StaticBody3D", true, false):
+		for id in body.get_shape_owners():
+			if not body.is_shape_owner_disabled(id) and not body.shape_owner_get_owner(id) is CollisionShape3D:
+				_solids.append({"body": body, "id": id})
+				body.shape_owner_set_disabled.call_deferred(id, true)
 
 
 func _open_gap() -> void:
@@ -562,6 +569,10 @@ func restore() -> void:
 	for shape in _shapes:
 		if is_instance_valid(shape):
 			shape.set_deferred("disabled", false)
+	for solid in _solids:
+		if is_instance_valid(solid.body):
+			solid.body.shape_owner_set_disabled.call_deferred(solid.id, false)
+	_solids.clear()
 	for half in _halves + _slabs:
 		half.collision_layer = 0
 

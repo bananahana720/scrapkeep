@@ -4,6 +4,7 @@ const Hand := preload("res://src/combat/warden.gd")
 const Relay := preload("res://src/world/events/perch_relay.gd")
 const Strike := preload("res://src/world/events/carried_strike.gd")
 const Schema := preload("res://src/world/park/park_schema.gd")
+const Recipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
 
 var t := T.new("perch_relay_test")
@@ -357,16 +358,14 @@ func _fight(row: Dictionary, hz: int) -> void:
 	t.check("beside the lane nothing happens", hand.chunks_left() == 1 and carry.seconds_left() > 0.0)
 	roller.at = relay.destination - Vector3.BACK * relay.LANE_M
 	roller.travel = Vector3.BACK * 20
-	var stump := StaticBody3D.new()
-	var post_shape := CollisionShape3D.new()
-	var post_box := BoxShape3D.new()
-	post_box.size = Vector3(10, 24, 10)
-	post_shape.shape = post_box
-	stump.add_child(post_shape)
-	stump.set_meta("park_recipe", "anchor_hoodoo")
-	rows.add_child(stump)
-	stump.position = _foot(spec, 2)
-	await _approach(roller.at, hand, relay, arena, hz, post_shape)
+	# The park's own post, built as the game builds it.
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_crown.json"))
+	var foot := _foot(spec, 2)
+	var way_out: Dictionary = park.park_rows.filter(func(row): return row.id.begins_with("perch_spire_") and Vector2(row.at[0], row.at[1]) == Vector2(foot.x, foot.z)).front()
+	var stump := Recipes.place_row(way_out, rows, func(_x: float, _z: float) -> float: return foot.y)
+	var solids := _solids(stump)
+	t.check("(premise) the post in the way out is solid", solids > 0 and stump.global_position.is_equal_approx(foot), "%d at %s" % [solids, stump.global_position])
+	await _approach(roller.at, hand, relay, arena, hz, stump)
 	var road := relay.find_children("*", "StaticBody3D", true, false).filter(func(piece): return piece.collision_layer == 1)
 	var open := road.size() == 2 and stump.basis.y.z > 0.99
 	t.check("both halves of the spire lean away from the lane", rows.part("left").basis.y.x < -0.15 and rows.part("right").basis.y.x > 0.15)
@@ -380,9 +379,13 @@ func _fight(row: Dictionary, hz: int) -> void:
 	t.check("restore clears road and returns post", mast.visible and rows.part("foot").visible and rows.part("crack").visible
 			and rows.part("left").transform == Transform3D.IDENTITY and stump.basis.is_equal_approx(Basis.IDENTITY))
 	await physics_frame
-	t.check("restore returns the post collider", not post_shape.disabled)
+	t.eq("restore makes the post solid again", _solids(stump), solids)
 	relay.free()
 	arena.free()
+
+
+static func _solids(post: Node3D) -> int:
+	return Recipes.collider_shapes(post).filter(func(solid): return not solid.disabled and solid.body.collision_layer != 0).size()
 
 
 static func _foot(spec: Dictionary, post: int) -> Vector3:
@@ -530,7 +533,7 @@ func _mark(hand, roller, bowl, arena, hz: int) -> void:
 	t.check("overlap only hits once", hits.size() == 1)
 
 
-func _approach(at: Vector3, hand, relay, arena, hz: int, post_shape: CollisionShape3D) -> void:
+func _approach(at: Vector3, hand, relay, arena, hz: int, post: Node3D) -> void:
 	var floor_body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -562,7 +565,7 @@ func _approach(at: Vector3, hand, relay, arena, hz: int, post_shape: CollisionSh
 	var slowest := INF
 	for tick in hz * 5:
 		if tick == 1:
-			t.check("the post in the way out clears before impact", mind.phase == "knocked" and post_shape.disabled)
+			t.check("the post in the way out clears before impact", mind.phase == "knocked" and _solids(post) == 0, "%s, %d solid" % [mind.phase, _solids(post)])
 		if tick < hz:
 			mind.mount_offset(hand, 96.0 + float(tick + 1) / hz)
 		relay.step(1.0 / hz, player.shown_position())
