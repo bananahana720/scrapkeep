@@ -27,6 +27,8 @@ const SHOULDER_M := [12.0, -12.0, 14.5, -14.5]
 const ALONG_M := [0.0, 8.0, -8.0, 16.0, -16.0]
 const HOOK_GAP := 6.0
 const POST_ROOM := 2.9
+# Steel pipe, thin enough that a post never hides the ball from the player behind it.
+const POST_M := 0.18
 # No loose scrap lies this near a rack on the road: seen from the ball it would stand in front of a piece.
 const CLEAR_M := 14.0
 const BEAM_Y := 8.2
@@ -120,6 +122,8 @@ class Hook extends Node3D:
 	var tilt := Vector2.ZERO
 	var spin := Vector2.ZERO
 	var hoist := 0.0
+	# How far below the beam it hangs, so that its piece is over its own ground.
+	var level := 0.0
 	var open := true
 	var touching := false
 	# The old part of a swap stays in sight on its hook.
@@ -153,6 +157,8 @@ class Rack extends Node3D:
 	var sells_next := false
 	var hooks: Array[Hook] = []
 	var beam: Node3D
+	# How much higher the beam is where the ground beside the rack's middle rises.
+	var lift := 0.0
 	var shake := 0.0
 	var clock := 0.0
 
@@ -340,7 +346,8 @@ func ahead() -> Dictionary:
 # On the beam, and right under the price lights.
 func _name_points(rack: Rack, hook: Hook) -> Dictionary:
 	var low := TAG_Y - TAG.y * 0.5 if hook.leaf.visible else TAG_Y + TAG.y * 0.5 - HOLE_ROW_M - 0.15
-	return {"top": rack.to_global(Vector3(hook.position.x, BEAM_Y + BEAM_HALF_M, 0.0)), "low": rack.to_global(Vector3(hook.position.x, BEAM_Y + low, 0.0))}
+	var beam := BEAM_Y + rack.lift
+	return {"top": rack.to_global(Vector3(hook.position.x, beam + BEAM_HALF_M, 0.0)), "low": rack.to_global(Vector3(hook.position.x, beam + hook.level + low, 0.0))}
 
 
 func _look_ahead(ball: Vector3, velocity: Vector3, eye: Camera3D) -> void:
@@ -614,19 +621,26 @@ func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int)
 	rack.global_position = at
 	rack.global_basis = Basis.looking_at(facing.normalized(), Vector3.UP)
 	var half := float(rows.size() - 1) * 0.5 * HOOK_GAP + POST_ROOM
+	var grounds: Array = range(rows.size()).map(func(i: int) -> float: return _rise(rack, _hook_x(i, rows.size())))
+	rack.lift = maxf(0.0, grounds.max())
+	var beam_y := BEAM_Y + rack.lift
 	for s: float in [-1.0, 1.0]:
-		_box(rack, Vector3(0.55, BEAM_Y + 1.5, 0.55), Vector3(s * half, (BEAM_Y - 1.5) * 0.5, 0.0), _frame)
+		var foot := minf(0.0, _rise(rack, s * half)) - 1.5
+		PartShapes.Kit.tin(rack, POST_M * 0.5, POST_M * 0.5, beam_y - foot, Vector3(s * half, (beam_y + foot) * 0.5, 0.0), _frame, 10).name = "Post%d" % s
 		# Short enough to stay off the outer tags.
-		var brace := _box(rack, Vector3(0.3, 0.9, 0.3), Vector3(s * (half - 0.55), BEAM_Y - 0.55, 0.0), _frame)
+		var brace := _box(rack, Vector3(POST_M, 0.9, POST_M), Vector3(s * (half - 0.4), beam_y - 0.55, 0.0), _frame)
 		brace.rotation.z = -s * 0.75
 	rack.beam = Node3D.new()
-	rack.beam.position.y = BEAM_Y
+	rack.beam.position.y = beam_y
 	rack.add_child(rack.beam)
 	_box(rack.beam, Vector3(half * 2.0 + 1.0, 0.55, 0.55), Vector3.ZERO, _frame)
 	for i in rows.size():
 		var hook := Hook.new()
-		hook.position.x = (float(i) - float(rows.size() - 1) * 0.5) * HOOK_GAP
+		hook.level = grounds[i] - rack.lift
+		hook.position = Vector3(_hook_x(i, rows.size()), hook.level, 0.0)
 		rack.beam.add_child(hook)
+		if hook.level < -0.05:
+			_box(rack.beam, Vector3(POST_M, -hook.level, POST_M), Vector3(hook.position.x, hook.level * 0.5, 0.0), _frame)
 		_box(hook, Vector3(0.12, ROPE, 0.12), Vector3.DOWN * ROPE * 0.5, _dark)
 		_dress(hook, rows[i])
 		rack.hooks.append(hook)
@@ -634,6 +648,16 @@ func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int)
 		_hang_lamp(rack)
 	racks.append(rack)
 	return rack
+
+
+static func _hook_x(i: int, of: int) -> float:
+	return (float(i) - float(of - 1) * 0.5) * HOOK_GAP
+
+
+# How much higher the ground is this far to the side of the rack's middle.
+func _rise(rack: Rack, x: float) -> float:
+	var at := rack.to_global(Vector3(x, 0.0, 0.0))
+	return clampf(ctx.terrain.height(at.x, at.z) - ctx.terrain.height(rack.global_position.x, rack.global_position.z), -LEVEL_M, LEVEL_M)
 
 
 func _hang_lamp(rack: Rack) -> void:
@@ -646,8 +670,8 @@ func _hang_lamp(rack: Rack) -> void:
 		view.material_override = part[1]
 		view.position = LAMP_AT
 		rack.beam.add_child(view)
-	_lamp.global_position = rack.to_global(Vector3(0.0, BEAM_Y, 0.0) + LAMP_AT)
-	_lamp.look_at(rack.to_global(Vector3(0.0, BEAM_Y - ROPE, 0.0)))
+	_lamp.global_position = rack.beam.to_global(LAMP_AT)
+	_lamp.look_at(rack.beam.to_global(Vector3(0.0, -ROPE, 0.0)))
 	_lamp.visible = true
 
 
@@ -962,7 +986,7 @@ func _swing(hook: Hook, delta: float) -> void:
 	hook.tilt = (hook.tilt + hook.spin * delta).limit_length(SWING_MAX)
 	hook.rotation = Vector3(-hook.tilt.y, 0.0, hook.tilt.x)
 	hook.hoist = move_toward(hook.hoist, 0.0 if hook.open or hook.keeps else 1.0, delta / HOIST_S)
-	hook.position.y = HOIST_M * smoothstep(0.0, 1.0, hook.hoist)
+	hook.position.y = hook.level + HOIST_M * smoothstep(0.0, 1.0, hook.hoist)
 	if hook.row["kind"] == DEAR and hook.part != null and not MotionPrefs.reduced_motion:
 		# To and fro, never all the way round: seen from the side a pair would be one.
 		hook.age += delta
@@ -988,7 +1012,7 @@ func _sway(rack: Rack, delta: float) -> void:
 	rack.clock += delta
 	rack.shake = maxf(0.0, rack.shake - delta * 0.8)
 	var calm := 0.25 if MotionPrefs.reduced_motion else 1.0
-	rack.beam.position.y = BEAM_Y + sin(rack.clock * 24.0) * 0.22 * rack.shake * calm
+	rack.beam.position.y = BEAM_Y + rack.lift + sin(rack.clock * 24.0) * 0.22 * rack.shake * calm
 	rack.beam.rotation.z = sin(rack.clock * 17.0) * 0.025 * rack.shake * calm
 
 

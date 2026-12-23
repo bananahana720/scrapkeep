@@ -122,6 +122,7 @@ func _physics_process(_delta: float) -> bool:
 				_judge_turn()
 				_judge_tags()
 				_judge_shapes()
+				_judge_slope()
 				_judge_trade()
 				return _finish()
 	return false
@@ -368,6 +369,33 @@ func _judge_shapes() -> void:
 			wide = maxf(wide, Vector2(at.x, at.z).length())
 		_report("%s hangs as itself, without a glow, clear of posts, tag and ground" % id, skins == 3 and glows == 0 and wide > 1.0 and wide < HookRacks.POST_ROOM - 0.3
 			and high < HookRacks.ROPE + HookRacks.TAG_Y - HookRacks.TAG.y * 0.5 and HookRacks.BEAM_Y - HookRacks.ROPE + low > 0.0, "%d materials, %d glow, %.2f m to the side, %.2f to %.2f m" % [skins, glows, wide, low, high])
+
+
+# On ground that falls away to one side every piece still hangs over its own ground, and the frame stays level.
+func _judge_slope() -> void:
+	var terrain = _game.ctx.terrain
+	var way := Vector3(0.0, 0.0, 1.0)
+	var found := Vector2.INF
+	for i in 4000:
+		var at := AT + Vector2(-90.0 + 3.0 * (i % 60), -90.0 + 3.0 * (i / 60))
+		var left: float = terrain.height(at.x - HookRacks.HOOK_GAP, at.y) - terrain.height(at.x, at.y)
+		var right: float = terrain.height(at.x + HookRacks.HOOK_GAP, at.y) - terrain.height(at.x, at.y)
+		if left * right < 0.0 and absf(left) > 0.7 and absf(right) > 0.7 and absf(left) < 1.5 and absf(right) < 1.5:
+			found = at
+			break
+	_report("there is a slope to hang a rack on", found != Vector2.INF, str(found))
+	if found == Vector2.INF:
+		return
+	_racks.clear()
+	var rack = _racks.hang_shop(terrain.drop_point(found.x, found.y, 0.0), way, 1)
+	var over: Array = rack.hooks.map(func(hook) -> float: return hook.at().y - terrain.height(hook.at().x, hook.at().z))
+	var want := HookRacks.BEAM_Y - HookRacks.ROPE
+	_report("on a slope every piece hangs over its own ground", rack.hooks.size() == 3 and over.all(func(m: float) -> bool: return absf(m - want) < 0.05), "%s, wanted %.2f" % [over, want])
+	var thick := 0.0
+	for post: MeshInstance3D in rack.find_children("Post*", "MeshInstance3D", false, false):
+		thick = maxf(thick, post.get_aabb().size.x)
+	_report("a post is too thin to hide the ball", thick > 0.05 and thick < 0.2 * 2.0 * HookRacks.Tuning.RADIUS, "%.2f m thick" % thick)
+	_racks.clear()
 
 
 func _glows(mesh: Mesh) -> bool:
