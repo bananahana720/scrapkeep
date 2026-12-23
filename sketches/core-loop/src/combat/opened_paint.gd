@@ -11,8 +11,13 @@ const LISTENERS := &"_native_shader_source_visualizer"
 const LIVE: Array[StringName] = [&"albedo", &"emission", &"emission_energy", &"roughness", &"metallic", &"rim"]
 const EVERY := 16
 
+# An ask that got no answer is made again, but not for ever.
+const TRIES := 3
+
 static var _ear: Node
 static var _asked: Array = []
+# The coat and the paint whose answer can come now.
+static var _asking: Array = []
 # By the text itself: the engine frees its own shader with the last paint that uses it.
 static var _shaders: Dictionary[String, Shader] = {}
 
@@ -23,6 +28,10 @@ class Text:
 	var values: Array[StringName] = []
 	var live: Array[StringName] = []
 	var shader: Shader
+	# The engine's own shader that this text was read from.
+	var from: RID
+	var answered := false
+	var tries := 0
 
 
 # Paints the coat like its source is now. False while the engine has not given its text.
@@ -39,8 +48,15 @@ static func wear(coat: ShaderMaterial, source: Material, fresh: bool) -> bool:
 		coat.set_meta(&"text", text)
 	var paint := source as BaseMaterial3D
 	var switches := _switches(paint)
+	if fresh:
+		# A coat that another paint wore before must not keep its text.
+		text.shader = null
+		text.from = RID()
 	if fresh or switches != text.switches:
 		text.switches = switches
+		text.tries = 0
+		_ask(coat, paint)
+	elif not text.answered and text.tries < TRIES and not coat.has_meta(&"asked"):
 		_ask(coat, paint)
 	elif text.shader != null:
 		_copy(coat, paint, text.values if (Engine.get_process_frames() + coat.get_instance_id()) % EVERY == 0 else text.live)
@@ -52,7 +68,13 @@ static func waiting() -> int:
 	return _asked.size()
 
 
+# The engine's shader whose text this coat wears.
+static func text_from(coat: ShaderMaterial) -> RID:
+	return (coat.get_meta(&"text") as Text).from if coat.has_meta(&"text") else RID()
+
+
 static func reset_for_tests() -> void:
+	_asking = []
 	if is_instance_valid(_ear):
 		_ear.queue_free()
 	_ear = null
@@ -72,17 +94,43 @@ static func _ask(coat: ShaderMaterial, paint: BaseMaterial3D) -> void:
 		_ear.name = "OpenedPaint"
 		_ear.add_to_group(LISTENERS)
 		(Engine.get_main_loop() as SceneTree).root.add_child.call_deferred(_ear)
-	_asked.append([coat, paint])
-	paint.inspect_native_shader_code.call_deferred()
-
-
-# The engine answers in the order it was asked.
-func _inspect_shader(own: RID) -> void:
-	if _asked.is_empty():
-		return
-	var asked: Array = _asked.pop_front()
-	var coat: ShaderMaterial = asked[0]
 	var text: Text = coat.get_meta(&"text")
+	text.answered = false
+	text.tries += 1
+	coat.set_meta(&"asked", true)
+	var ask := [coat, paint]
+	_asked.append(ask)
+	_put.call_deferred(ask)
+
+
+# The answer names the engine's shader but not the paint it was asked for, and it can fail to come. So each ask stands
+# between two marks of its own: what comes between them is its answer, and a lost one leaves the others alone.
+static func _put(ask: Array) -> void:
+	_open.call_deferred(ask)
+	(ask[1] as BaseMaterial3D).inspect_native_shader_code()
+	_close.call_deferred(ask)
+
+
+static func _open(ask: Array) -> void:
+	_asking = ask
+
+
+static func _close(ask: Array) -> void:
+	_asking = []
+	_asked.erase(ask)
+	if (ask[0] as ShaderMaterial).has_meta(&"asked"):
+		(ask[0] as ShaderMaterial).remove_meta(&"asked")
+
+
+func _inspect_shader(own: RID) -> void:
+	# Somebody else may ask the engine too.
+	if _asking.is_empty():
+		return
+	var coat: ShaderMaterial = _asking[0]
+	var paint: BaseMaterial3D = _asking[1]
+	var text: Text = coat.get_meta(&"text")
+	text.answered = true
+	text.from = own
 	var code := RenderingServer.shader_get_code(own)
 	if code.is_empty():
 		text.shader = null
@@ -98,7 +146,7 @@ func _inspect_shader(own: RID) -> void:
 			text.values.append(StringName(value.name))
 		text.live = LIVE.filter(func(value): return value in text.values)
 	_take(coat, text.shader)
-	_copy(coat, asked[1], text.values)
+	_copy(coat, paint, text.values)
 
 
 static func _take(coat: ShaderMaterial, shader: Shader) -> void:

@@ -65,6 +65,8 @@ func _run() -> void:
 		OpenedPaint.wear(ShaderMaterial.new(), StandardMaterial3D.new(), true)
 		await process_frame
 		root.get_node("OpenedPaint").remove_from_group(OpenedPaint.LISTENERS)
+	else:
+		await _lost_answer()
 	var kinds := []
 	for world: int in BakeWarm.WORLD_KITS:
 		for kit: Script in BakeWarm.WORLD_KITS[world]:
@@ -99,6 +101,40 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
+# The engine's answer to one ask is lost. The next paint still wears its own text, and the lost one asks again.
+func _lost_answer() -> void:
+	var paints: Array[StandardMaterial3D] = []
+	var coats: Array[ShaderMaterial] = []
+	for i in 3:
+		paints.append(StandardMaterial3D.new())
+		coats.append(ShaderMaterial.new())
+	paints[1].rim_enabled = true
+	paints[2].emission_enabled = true
+	# Alone, for comparison.
+	var own: Array[RID] = []
+	for paint in paints:
+		var alone := ShaderMaterial.new()
+		OpenedPaint.wear(alone, paint, true)
+		await process_frame
+		own.append(OpenedPaint.text_from(alone))
+	# The one that is lost wore another paint before.
+	OpenedPaint.wear(coats[1], paints[0], true)
+	await process_frame
+	var ear := root.get_node("OpenedPaint")
+	OpenedPaint.wear(coats[0], paints[0], true)
+	ear.remove_from_group.call_deferred(OpenedPaint.LISTENERS)
+	OpenedPaint.wear(coats[1], paints[1], true)
+	ear.add_to_group.call_deferred(OpenedPaint.LISTENERS)
+	OpenedPaint.wear(coats[2], paints[2], true)
+	await process_frame
+	_t.check("a lost answer leaves its own coat without a text and nobody else's",
+		own[0] != own[1] and own[1] != own[2] and OpenedPaint.text_from(coats[0]) == own[0] and OpenedPaint.text_from(coats[1]) == RID()
+			and OpenedPaint.text_from(coats[2]) == own[2] and OpenedPaint.waiting() == 0)
+	OpenedPaint.wear(coats[1], paints[1], false)
+	await process_frame
+	_t.check("the lost one asks again and gets its own", OpenedPaint.text_from(coats[1]) == own[1])
+
+
 func _compare(body: Enemy, who: String) -> void:
 	for i in 6:
 		await process_frame
@@ -124,6 +160,9 @@ func _compare(body: Enemy, who: String) -> void:
 	ModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
 	var own := await _shot()
 	_cover = Cover.new()
+	# No picture may be drawn with a coat that still waits for its text.
+	var early := []
+	RenderingServer.frame_pre_draw.connect(func() -> void: early.append(OpenedPaint.waiting() + _cover.guessed().size()), CONNECT_ONE_SHOT)
 	_cover.present([body], from, from + behind, 120.0)
 	var coats := _cover.coat_count()
 	var open := await _shot()
@@ -131,6 +170,7 @@ func _compare(body: Enemy, who: String) -> void:
 	if AppShell.headless():
 		_t.check("%s: the engine answers for each of its %d paints" % [who, coats], OpenedPaint.waiting() == 0)
 	else:
+		_t.check("%s: its first open picture is drawn with the engine's text" % who, early == [0], str(early))
 		ModelKit.set_ball_silhouette(box.get_center() + behind.normalized() * size, size * 0.2)
 		var hole := await _shot()
 		ModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)
