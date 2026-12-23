@@ -130,12 +130,6 @@ func look_who_leads() -> void:
 	_left_behind = v.length() >= (ROLLS_ON if _left_behind else ROLLING) and behind > (BACK_AT if _left_behind else LEFT_AT)
 
 
-# The simpler motion far from the ball would undo a leap halfway, so it always moves in full.
-func _refresh_priority() -> void:
-	super._refresh_priority()
-	_is_priority = true
-
-
 # --- its hull stays slow enough to be rolled against ---
 
 # It can land half inside a slope or beside the ball. It climbs out and turns at these speeds
@@ -238,11 +232,6 @@ func pieces_left() -> int:
 
 func wears(piece: MeshInstance3D) -> bool:
 	return piece in _loose
-
-
-# The machine never goes white as a whole: a hit that counts shows by what comes off.
-func flash() -> void:
-	soa_dirty = true
 
 
 # --- the stage is its own ---

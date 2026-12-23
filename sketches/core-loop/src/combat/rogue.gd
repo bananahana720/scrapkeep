@@ -20,9 +20,12 @@ const SITE_FULL_M := 40.0
 const SCALE_MIN := 0.6
 const SCALE_MAX := 1.25
 
+# "drawn_whole": it moves in full and is drawn as itself at every distance, never in the crowd's batch.
+# The simpler motion far from the ball would undo a leap halfway.
+# "hits_by_parts": it never goes white as a whole. A hit that counts shows by what comes off.
 const ROWS := {
 	"rogue_crane": {"world": 1, "name": "Gate Crane No. 14", "crew": "14", "anthem": "anthem-gate-crane", "anthem_heavy": "anthem-gate-crane-heavy", "bpm": 140.0,
-		"hp": 640.0, "radius": 2.4, "half_height": 3.6, "attacks": ["sweep", "drop"], "fact": "rival_1", "script": "res://src/combat/rogue_fisher.gd"},
+		"hp": 640.0, "radius": 2.4, "half_height": 3.6, "attacks": ["sweep", "drop"], "fact": "rival_1", "script": "res://src/combat/rogue_fisher.gd", "drawn_whole": true, "hits_by_parts": true},
 	"rogue_skip": {"world": 2, "name": "Haul Skip No. 31", "crew": "31", "anthem": "anthem-haul-skip", "anthem_heavy": "anthem-haul-skip-heavy", "bpm": 145.0,
 		"hp": 700.0, "radius": 2.6, "half_height": 2.4, "attacks": ["haul", "dump"], "fact": "rival_2"},
 	"rogue_tender": {"world": 3, "name": "Cable Tender No. 7", "crew": "7", "anthem": "anthem-cable-tender", "anthem_heavy": "anthem-cable-tender-heavy", "bpm": 150.0,
@@ -146,6 +149,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		push_warning("rogue: unknown kind '%s', using rogue_crane" % kind)
 		kind = "rogue_crane"
 	row = ROWS[kind]
+	_refresh_priority()
 	_set_health(float(row.hp) * threat)
 	plating = spec.get("plating", Miniboss.DEFAULT_PLATING)
 	scrap_value = SCRAP
@@ -153,6 +157,18 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_set_leads()
 	_build_body()
 	_fit(1.0)
+
+
+func _refresh_priority() -> void:
+	super._refresh_priority()
+	_is_priority = _is_priority or bool(row.get("drawn_whole", false))
+
+
+func flash() -> void:
+	if not row.get("hits_by_parts", false):
+		super.flash()
+		return
+	soa_dirty = true
 
 
 func _set_leads() -> void:
