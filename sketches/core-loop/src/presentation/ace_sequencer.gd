@@ -3,6 +3,7 @@ extends RefCounted
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const TuneMoments := preload("res://src/presentation/tune_moments.gd")
 const DeckMoves := preload("res://src/presentation/deck_moves.gd")
+const MixRows := preload("res://src/presentation/mix_rows.gd")
 const WardenMusic := preload("res://src/presentation/warden_music.gd")
 
 
@@ -29,6 +30,8 @@ const DRUMS_IN_SPEED := 0.25
 const DRUMS_FULL_SPEED := 0.5
 const FILL_LEAST_MS := 120.0
 const LEAD_FLOOR := 0.5
+# While the ball only rolls, the band leaves room for the fight to come: these stems sit back until one starts.
+const ROLL_DB := {"drums": -6.0, "bass": -4.0}
 const LEAD_RETURN := ["return", "home"]
 const LEAD_WHOLE := ["open", "drop"]
 const PROTECTED := ["pivot", "drop", "break", "return", "home"]
@@ -177,6 +180,7 @@ var duck_target := 1.0
 var duck_until := 0
 var pause_gain := 1.0
 var pause_level := 1.0
+var roll_level := {"drums": 1.0, "bass": 1.0}
 var _serial := 0
 var native_mode := false
 
@@ -640,6 +644,26 @@ func parameter_gain(stem: String, at := "") -> float:
 	return lerpf(LEAD_FLOOR, 1.0, lift) if mode == "level" else lift
 
 
+func roll_gain(stem: String) -> float:
+	if mode != "level" or not ROLL_DB.has(stem) or not parameter_enabled or not parameters.has("speed"):
+		return 1.0
+	var fight := maxf(effective_pressure(), maxf(_parameter_danger_floor, fight_floor))
+	return db_to_linear(float(ROLL_DB[stem]) * (1.0 - smoothstep(MixRows.COMBAT_OFF, MixRows.COMBAT_ON, fight)))
+
+
+# Up within a beat, down over two bars. It runs on through a change of section, whose new voices join in
+# milliseconds: a fight often changes the section as it starts.
+func _step_roll(span: int) -> void:
+	for stem: String in ROLL_DB:
+		var want := roll_gain(stem)
+		var frames := grid_beat if want > roll_level[stem] else grid_bar * 2
+		roll_level[stem] = move_toward(roll_level[stem], want, (1.0 - db_to_linear(ROLL_DB[stem])) * span / maxf(frames, 1.0))
+
+
+func _roll_of(v: Voice) -> float:
+	return roll_level.get(v.stem, 1.0) if v.guest.is_empty() else 1.0
+
+
 func _lead_stripped(cadence := false) -> bool:
 	return _armour_thin() or (parameter_released and not lead_returned and not cadence)
 
@@ -987,6 +1011,7 @@ func _step_mix_native(span: int) -> void:
 	duck_level = move_toward(duck_level, duck_target, span / (float(grid_beat) if duck_target > duck_level else DUCK_DOWN))
 	pause_level = move_toward(pause_level, pause_gain, span / PAUSE_RAMP)
 	var l1 := level * duck_level * pause_level
+	_step_roll(span)
 	var pump_on := _has_active_pump() and grid_beat > 0
 	var pump_s1 := 0.0
 	if pump_on:
@@ -1010,7 +1035,7 @@ func _step_mix_native(span: int) -> void:
 				v.effective_gain = v.gain * l1 * (1.0 - v.pump_depth * pump_s1)
 			else:
 				v.effective_gain = v.gain * l1
-			v.effective_gain *= v.swell
+			v.effective_gain *= v.swell * _roll_of(v)
 	for s: Shot in shots:
 		if s.at > clock:
 			continue
@@ -1054,6 +1079,8 @@ func _mix(at: int, span: int) -> void:
 	pause_level = move_toward(pause_level, pause_gain, span / PAUSE_RAMP)
 	var l0 := level * d0 * p0
 	var l1 := level * duck_level * pause_level
+	var roll0: Dictionary = roll_level.duplicate()
+	_step_roll(span)
 	var pump_on := _has_active_pump() and grid_beat > 0
 	var pump_s0 := 0.0
 	var pump_s1 := 0.0
@@ -1090,12 +1117,14 @@ func _mix(at: int, span: int) -> void:
 			if w0 > 0.0 or v.wet > 0.0:
 				_lowpass(got, v, w0)
 			heard.append(got)
+			g0 *= float(roll0.get(v.stem, 1.0)) if v.guest.is_empty() else 1.0
+			var g1 := v.gain * _roll_of(v)
 			if pump_on and (pd0 > 0.0 or v.pump_depth > 0.0):
 				starts.append(g0 * sw0 * l0 * (1.0 - pd0 * pump_s0))
-				ends.append(v.gain * v.swell * l1 * (1.0 - v.pump_depth * pump_s1))
+				ends.append(g1 * v.swell * l1 * (1.0 - v.pump_depth * pump_s1))
 			else:
 				starts.append(g0 * sw0 * l0)
-				ends.append(v.gain * v.swell * l1)
+				ends.append(g1 * v.swell * l1)
 			var last := starts.size() - 1
 			plain = plain and starts[last] == ends[last] and starts[last] == starts[0]
 	if heard.is_empty():
@@ -1446,7 +1475,7 @@ func _open(clip: Dictionary, stem: String, from: int, gains: Dictionary, ramp: i
 		v.step = 1.0
 	else:
 		_ramp_to(v, g, ramp)
-	v.effective_gain = v.gain * level * duck_level * pause_level
+	v.effective_gain = v.gain * level * duck_level * pause_level * _roll_of(v)
 	opened += 1
 	open_usec += Time.get_ticks_usec() - began
 	return v
