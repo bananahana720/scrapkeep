@@ -15,6 +15,8 @@ const ASIDE := 0.42
 # From its seat past the rim to its place over the deck.
 const COME_SECONDS := 1.6
 const MODELS := "res://assets/models/bosses/"
+const STAND_UP := 8.0
+const EYE_BEHIND := 12.0
 const MODEL_STEMS := [
 	"waking_eye_head",
 	"waking_crown_back",
@@ -46,6 +48,7 @@ var _lens: StandardMaterial3D
 var _glass: StandardMaterial3D
 var _head := Node3D.new()
 var _rotor := Node3D.new()
+var _rubble: Node3D
 var _eyelid: Node3D
 var _pupil: Node3D
 var _iris_outer: Array[Node3D] = []
@@ -332,6 +335,7 @@ func _build_hub() -> void:
 			elif nm == "CollarStone":
 				view.material_override = _joint_vc
 			else:
+				_rubble = view
 				view.material_override = _iron_vc
 	else:
 		push_error("arena_waking_machine: missing waking_hub_collar")
@@ -397,7 +401,11 @@ func work(f: Floors, floor_y: float, gaze := Vector3.FORWARD) -> void:
 		# are in the picture and no leaf is behind it.
 		_head.position = _ahead(f.ball_at, gaze, 32.0, 2.4) + Vector3.UP * (7.6 + sin(t * 1.4) * 0.3)
 	elif k == 3:
-		_head.position = Vector3.UP * (7.2 + sin(t * 1.5) * 0.24)
+		var up := out_of_the_way(f.ball_at, gaze)
+		_hub.position.y = up
+		if _rubble != null:
+			_rubble.position.y = -1.3 * up
+		_head.position = Vector3.UP * (7.2 + up + sin(t * 1.5) * 0.24)
 		if f.reversing > 0.0:
 			# The head checks the return path before the clutch engages.
 			var wind := sin(PI * f.reversing / Floors.REVERSE_TIME)
@@ -431,6 +439,15 @@ func work(f: Floors, floor_y: float, gaze := Vector3.FORWARD) -> void:
 # It sleeps until somebody cracks its floor, blinks through the rest of the first one
 # and is wide awake from the second on.
 static func drowse(f: Floors) -> float:
+# On the third floor it stands in the middle, where balls roll. It never stops one: it gets up while
+# the ball, or the eye behind it, passes below, as it lifts its jaws on the first floor.
+static func out_of_the_way(ball: Vector3, gaze: Vector3) -> float:
+	var flat := Vector2(ball.x, ball.z)
+	var eye := flat - Vector2(gaze.x, gaze.z).normalized() * EYE_BEHIND
+	var near := Geometry2D.get_closest_point_to_segment(Vector2.ZERO, flat, eye).length()
+	return STAND_UP * (1.0 - smoothstep(8.0, 17.0, near))
+
+
 	if f.current_floor() != 1:
 		return 0.0
 	return 1.0 if f.last_struck < 0 and f.strikes.is_empty() else 0.5
