@@ -33,6 +33,8 @@ const GATHER_S := 0.3
 const REST_S := 4.0
 # One of a pack at a time, and then nobody for a while: most rams have to hit.
 const PACK_REST_S := 9.0
+# Whoever has not said for this long that it means to jump has thought better of it.
+const MEANS_S := 0.2
 const DROP_M := 2.0
 # From here on it lets its own attack be and watches the ball come.
 const WATCH_S := 2.2
@@ -55,6 +57,8 @@ const FAR_M := 4.2
 static var _rng := RandomNumberGenerator.new()
 # Per pack: when it may dodge again, in physics ticks.
 static var _pack_from := {}
+# Who of a pack means to jump, and when it last said so.
+static var _pack_means := {}
 
 var phase := Phase.NONE
 var gather := GATHER_S
@@ -76,11 +80,13 @@ var _came := false
 static func begin_stage(run_seed: int, stage: int, retries := 0) -> void:
 	_rng.seed = hash([run_seed, stage, retries, "side_step"])
 	_pack_from.clear()
+	_pack_means.clear()
 
 
 static func reset_for_tests() -> void:
 	_rng = RandomNumberGenerator.new()
 	_pack_from = {}
+	_pack_means = {}
 
 
 func reset() -> void:
@@ -95,14 +101,36 @@ func rest(delta: float) -> void:
 	_rest = maxf(0.0, _rest - delta)
 
 
+# Whether it will jump out of this ball's way sooner or later. Only one of a pack does: the first to say so,
+# as long as it keeps asking. The others in the ball's path are free to strike.
+func means_to(unit: Node3D, target, radius: float) -> bool:
+	if _rest > 0.0 or target.planar_velocity().length() < FAST_MPS or not _pack_ready(unit):
+		return false
+	var ball := BallSense.of(target, unit.global_position, radius)
+	return ball.coming() and ball.gap <= GRAZE_M and ball.above <= OVERHEAD_M and _speaks_for_pack(unit)
+
+
+static func _speaks_for_pack(unit: Node3D) -> bool:
+	var pack := _pack(unit)
+	if pack < 0:
+		return true
+	var id := unit.get_instance_id()
+	var now := Engine.get_physics_frames()
+	var said: Dictionary = _pack_means.get(pack, {})
+	if not said.is_empty() and said.id != id and now - int(said.at) <= roundi(MEANS_S * Engine.physics_ticks_per_second):
+		return false
+	_pack_means[pack] = {"id": id, "at": now}
+	return true
+
+
 # True while a fast ball comes straight at it and it means to jump. It stands and
 # watches then, and `phase` turns to LEAN in the tick it makes up its mind. Ask
 # only while nothing else keeps the machine busy.
 func watches(unit: Node3D, target, radius: float) -> bool:
-	if _rest > 0.0 or target.planar_velocity().length() < FAST_MPS or not _pack_ready(unit):
+	if not means_to(unit, target, radius):
 		return false
 	var ball := BallSense.of(target, unit.global_position, radius)
-	if not ball.coming() or ball.gap > GRAZE_M or ball.above > OVERHEAD_M or ball.seconds > WATCH_S:
+	if ball.seconds > WATCH_S:
 		return false
 	if _next < 0:
 		plan(next_way(), 1.0 if _rng.randf() < 0.5 else -1.0)

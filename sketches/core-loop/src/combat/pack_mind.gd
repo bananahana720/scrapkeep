@@ -4,6 +4,7 @@ extends RefCounted
 # another side than the last blow. A pack a fast ball runs at picks its opener beforehand,
 # because the longest arm would otherwise always be first.
 # A ball that gets out of a mark in time has answered this pack: it rolls by before anybody starts again.
+# A fast ball that keeps out of everybody's way gets one of them sent to where it is going.
 # AttackBudget and LandingBook still decide whether anybody may strike at all.
 #
 # A unit that takes turns has strike_point(), strikes_in(), ready_to_strike(soon), telegraph() and attack_range.
@@ -33,12 +34,20 @@ const AHEAD_M := 0.5
 # This far from where it was going to be when the blow falls, the ball has steered, braked or boosted out of it.
 const ANSWER_M := 2.5
 const LET_BY_S := 3.0
+# Whoever is sent to cut the corner keeps at it this long, and the pack looks this often whether to send one.
+const CUT_S := 4.0
+const LOOK_S := 0.1
+# How far ahead on the ball's way the pack looks for the one that stands best.
+const CUT_AHEAD_S := 1.5
 
+# A test may leave everybody trotting behind.
+static var sends_one := true
 static var _packs := {}
 static var _rng := RandomNumberGenerator.new()
 
 
 static func reset_for_tests() -> void:
+	sends_one = true
 	_packs = {}
 	_rng = RandomNumberGenerator.new()
 
@@ -119,6 +128,7 @@ static func ended(unit: Node3D, pack: int) -> void:
 		return
 	var now := LandingBook.now()
 	mind.holder = 0
+	mind.cut_until = 0.0
 	mind.there = Vector3.INF
 	mind.meets_from = now + LandingBook.ticks(ANEW_S)
 	if now < float(mind.lands) and (unit.is_dead() or unit.is_knocked()):
@@ -157,6 +167,44 @@ static func way_out(unit: Node3D, pack: int, ball: Vector3, right: Vector3) -> f
 	return -signf(off)
 
 
+# Whether this one is sent to where a fast ball is going, because the ball comes by nobody on its own.
+static func cuts_corner(unit: Node3D, pack: int, target) -> bool:
+	if pack < 0 or not sends_one or LandingBook.slow() or target.planar_velocity().length() < FAST_MPS:
+		return false
+	var mind := _mind(pack)
+	var now := LandingBook.now()
+	var sent = instance_from_id(mind.cutter) if mind.cutter != 0 else null
+	if not is_instance_valid(sent) or sent.is_dead():
+		mind.cut_until = 0.0
+	if now >= float(mind.cut_until) and now >= float(mind.look_at):
+		mind.look_at = now + LandingBook.ticks(LOOK_S)
+		var pick := _pick_cutter(mind, unit, pack, target)
+		if pick != 0:
+			mind.cutter = pick
+			mind.cut_until = now + LandingBook.ticks(CUT_S)
+	return now < float(mind.cut_until) and mind.cutter == unit.get_instance_id()
+
+
+static func _pick_cutter(mind: Dictionary, unit: Node3D, pack: int, target) -> int:
+	var there: Vector3 = BallSense.PackPressure.predict(target, CUT_AHEAD_S)
+	var best := 0
+	var nearest := INF
+	for other in unit.get_tree().get_nodes_in_group("enemy"):
+		if int(other.get_meta("pack_seq", -1)) != pack or other.is_dead() or not other.has_method("strike_point"):
+			continue
+		var ball := BallSense.of(target, other.global_position, other.radius)
+		if ball.coming() and ball.gap < float(other.attack_range):
+			return 0
+		var far: float = other.global_position.distance_squared_to(there)
+		# Not the same one twice while another can.
+		if other.get_instance_id() == int(mind.cutter):
+			far += 1.0e6
+		if other.has_method("cuts_corners") and other.ready_to_strike(SOON_S) and far < nearest:
+			nearest = far
+			best = other.get_instance_id()
+	return best
+
+
 static func holder(pack: int) -> int:
 	return int(_packs[pack].holder) if _packs.has(pack) else 0
 
@@ -164,7 +212,8 @@ static func holder(pack: int) -> int:
 static func _mind(pack: int) -> Dictionary:
 	if not _packs.has(pack):
 		_packs[pack] = {"holder": 0, "last": 0, "left_since": INF, "yaw": INF, "opener": 0, "opener_until": 0.0,
-			"first": 0, "meets_from": 0.0, "free_from": 0.0, "lands": 0.0, "there": Vector3.INF, "let_by": 0.0, "bids": {}}
+			"first": 0, "meets_from": 0.0, "free_from": 0.0, "lands": 0.0, "there": Vector3.INF, "let_by": 0.0, "bids": {},
+			"cutter": 0, "cut_until": 0.0, "look_at": 0.0}
 	return _packs[pack]
 
 
