@@ -229,10 +229,26 @@ func _capture_in_real_park(out_dir: String) -> void:
 	root.get_texture().get_image().save_jpg(out_dir.path_join("curtain_25m_with_frames.jpg"), 0.9)
 
 	# Hide intact loom_frames north of (0, 36) to simulate approaching after smashing through them.
+	# SmashShow attaches each piece's pivot (with Base + Threads children) directly under Destructibles.
+	var hidden_frames := 0
 	for n: Node in root.find_children("*", "Node3D", true, false):
-		var nm := String(n.name)
-		if nm.contains("loom_frames") or nm == "HdWarpFrames":
-			(n as Node3D).visible = false
+		var nd := n as Node3D
+		if nd == null or nd == curtain or curtain.is_ancestor_of(nd):
+			continue
+		var nm := String(nd.name)
+		if nm == "HdWarpFrames":
+			nd.visible = false
+			hidden_frames += 1
+		elif nd.get_child_count() > 0 and nd.get_child(0).get_node_or_null("Base") != null and nd.get_child(0).get_node_or_null("Threads") != null:
+			var gp := nd.global_position
+			if absf(gp.x) < 6.0 and gp.z >= -38.0 and gp.z <= 33.0:
+				nd.visible = false
+				hidden_frames += 1
+				print("CURTAIN hid frame %s at %s" % [nm, str(gp)])
+	# Also hide the SmashGroups loom_frames yarn lines if present.
+	for n: Node in root.find_children("Yarn*", "Node3D", true, false):
+		(n as Node3D).visible = false
+	print("CURTAIN hidden_warp_frames=%d" % hidden_frames)
 
 	# Also verify with a real clear 3/4 side angle so forward whip (+Z) and lift (+Y) show cleanly.
 	var shots: Array = [
