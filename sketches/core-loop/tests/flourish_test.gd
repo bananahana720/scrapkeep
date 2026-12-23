@@ -183,8 +183,13 @@ func _seeds() -> void:
 	var words := []
 	for id in ["rivet_freed", "kest_freed", "tally_freed"]:
 		for short in [false, true]:
-			words.append_array(Rows.pieces(id, short).filter(func(p): return p.kind != "sfx_word"))
-	_t.eq("22 a freeing shows no card or stamp: the freed one speaks, and only they", words, [])
+			words.append_array(Rows.pieces(id, short).filter(func(p): return p.kind not in ["sfx_word", "panels"]))
+	_t.eq("22 a freeing shows no card or stamp: the story panels and the freed one speak", words, [])
+	var drawn := []
+	for id in ["rivet_freed", "tally_freed"]:
+		for short in [false, true]:
+			drawn.append_array(Rows.pieces(id, short).filter(func(p): return p.kind == "sfx_word"))
+	_t.eq("22b a cage with story panels draws no sound word", drawn, [])
 
 
 func _budget() -> void:

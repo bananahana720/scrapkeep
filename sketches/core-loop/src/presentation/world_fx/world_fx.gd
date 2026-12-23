@@ -3,7 +3,6 @@ extends Node3D
 const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Kit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
-const Word := preload("res://src/presentation/world_fx/world_fx_word.gd")
 const Grain := preload("res://src/presentation/world_fx/world_fx_grain.gd")
 const WorldSound := preload("res://src/presentation/world_fx/world_fx_sound.gd")
 
@@ -20,7 +19,7 @@ const SPLASH_SPEED := 7.0
 const SPLASH_DROP := 4.0
 const SPLASH_COOL := 0.5
 # A draped sheet draws its own spreading ring and foam in the surface shader.
-const SHEET_SPLASH := {"effects": ["spill_splash_crown"], "word": ""}
+const SHEET_SPLASH := {"effects": ["spill_splash_crown"]}
 const VOICE_KEEP := 1.25
 const VOICE_KEEP_M := 5.0
 
@@ -316,8 +315,6 @@ func _play_row(hook: String, row: Dictionary, at: Vector3, tint: Color, size: fl
 		p.set_instance_shader_parameter("tint", tint if tint.a > 0.0 else Grain.tint(id, p.get_meta("grain", {})))
 		p.restart()
 		p.emitting = true
-	if row["word"] != "" and not reduced_motion:
-		Word.stamp(self, row["word"], at)
 	if WorldSound.row(hook).get("play", "") == "once" and not resting:
 		WorldSound.one_shot(hook, self, at, linear_to_db(size))
 

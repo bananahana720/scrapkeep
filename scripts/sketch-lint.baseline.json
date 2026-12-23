@@ -1343,11 +1343,8 @@
     "sketches/core-loop/src/world/victory_lap.gd": 1
   },
   "L47": {
-    "sketches/core-loop/src/core/companion.gd": 11,
     "sketches/core-loop/src/core/event_kinds.gd": 4,
     "sketches/core-loop/src/presentation/pilot_antics.gd": 4,
-    "sketches/core-loop/src/presentation/world_fx/world_fx_specs.gd": 5,
-    "sketches/core-loop/src/presentation/world_fx/world_fx.gd": 1,
     "sketches/core-loop/src/world/camp_skee.gd": 3
   },
   "L49": {

@@ -58,7 +58,9 @@ func _cage_check(cage, pilot_file: String) -> void:
 				and arrays[Mesh.ARRAY_COLOR] != null
 				and arrays[Mesh.ARRAY_COLOR].size() == arrays[Mesh.ARRAY_VERTEX].size(),
 				part_name + " draws its exported vertex colours")
-	_check(cage.find_children("*", "CollisionObject3D", true, false).is_empty(), "rescue has no new physics bodies")
+	# The bars are solid since a hit opens the cage: one body, their box, and nothing else.
+	var bodies: Array = cage.find_children("*", "CollisionObject3D", true, false)
+	_check(bodies.size() == 1 and bodies[0] is StaticBody3D and bodies[0].name == &"CageBars", "the cage's only physics body is its bars")
 	var pilot := cage.find_child("AnimatedPilot", true, false) as Node3D
 	_check(pilot != null and pilot.scene_file_path.ends_with(pilot_file), "correct existing pilot is seated")
 	if pilot != null:
