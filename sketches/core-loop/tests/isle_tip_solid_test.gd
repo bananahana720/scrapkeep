@@ -5,8 +5,9 @@ extends SceneTree
 # within 0.3 m of each other, from the heap at its foot up to 70 m above the ground. No edge that is not drawn catches a
 # ball: one that grazes the rock comes out with the line and the speed it has past the same body without edges, at 14, 20
 # and 28 m/s and at 60, 90 and 120 Hz. And the rock never closes round a ball that is where the mountain comes to stand.
-# Plants: --plant-cone (the plain cone it had before), --plant-rib (ribs of 0.25 m that are not drawn). For the last rule
-# take the check of the tip's own room out of isle_rig.gd's _harden.
+# Nowhere does the rock show through the iron that lies on it.
+# Plants: --plant-cone (the plain cone it had before), --plant-rib (ribs of 0.25 m that are not drawn), --plant-bulge (rock
+# that swells 0.25 m). For the rule about closing take the check of the tip's own room out of isle_rig.gd's _harden.
 
 const T := preload("res://tests/support/t.gd")
 const IsleRig := preload("res://src/world/park/isle_rig.gd")
@@ -113,6 +114,7 @@ func _run() -> void:
 	physics_interpolation = false
 	var solid := _solid()
 	_matches(solid)
+	_iron_on_top()
 	await _rolls(solid)
 	var rate := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
@@ -168,6 +170,42 @@ func _matches(solid: ConcavePolygonShape3D) -> void:
 					off += 1
 		t.check("what is %s" % ["drawn is solid", "solid is drawn"][way], off * 200 <= asked and most < [0.5, 1.0][way],
 				"%d of %d places more than 0.3 m apart, at most %.2f m" % [off, asked, most])
+
+
+# The line of light along the middle of each stay and rail lies over the rock everywhere, not only at its fixing points.
+func _iron_on_top() -> void:
+	var scene: Node = load("res://assets/models/park/landmark_sky_island.glb").instantiate()
+	var mesh: Mesh = (scene.find_child("landmark_sky_island", true, false) as MeshInstance3D).mesh
+	var rock := PackedVector3Array()
+	var lines := []
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var kind := mesh.surface_get_material(surface).resource_name
+		if kind == "elastomer":
+			for i in order:
+				rock.append(points[i])
+		elif kind == "steel":
+			var paint: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			for i in order.size():
+				var a := order[i]
+				var b := order[i - i % 3 + (i + 1) % 3]
+				# Grey and light at both ends: the middle of a bar.
+				if minf(paint[a].b, paint[b].b) > 0.28 and maxf(points[a].y, points[b].y) < -30.0:
+					lines.append([points[a], points[b]])
+	scene.free()
+	var tree := _tree(rock)
+	var swell := 0.25 if T.plant_active("--plant-bulge") else 0.0
+	var under := 0
+	var most := -INF
+	for line: Array in lines:
+		for k in 9:
+			var at: Vector3 = line[0].lerp(line[1], k / 8.0)
+			var over := _reach(tree, atan2(at.x, at.z), at.y) + swell - Vector2(at.x, at.z).length()
+			most = maxf(most, over)
+			under += int(over > 0.0)
+	t.check("the iron lies over the rock", lines.size() > 60 and under == 0, "%d places of %d lines under it, the rock at most %.2f m over the iron" % [under, lines.size(), most])
 
 
 # Many balls at once, each past a mountain of its own that is turned another way; half of the mountains are the smooth one.
