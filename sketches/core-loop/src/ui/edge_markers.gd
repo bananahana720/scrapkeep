@@ -84,7 +84,7 @@ const GLIDE_RAD_S := PI / 0.25
 const GLIDE_LANDS := 0.35
 const CREW_GAIN_M := 4.0
 # In a fight the lamp is out: the way to go is the machine. While that is out of the picture, its
-# own head stands at the edge.
+# own head stands at the edge. While a fight names a place, the place has the lamp there instead.
 const HEAD_DISC := 29.0
 const HEAD_PX := 42.0
 const HEAD_POINT := 14.0
@@ -635,7 +635,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		var bounds := job_view(size, target.tag) if job else screen
 		var inner := bounds.grow(-EDGE_HIDE_INSET) if job else inner_screen
 		var offscreen := projected == Vector2.INF or not bounds.has_point(projected)
-		var latch := not is_mark or job
+		var latch := not is_mark or job or target.has("go")
 		var hold_edge := latch and _edge_latched.has(key) and not inner.has_point(projected)
 		if offscreen or hold_edge:
 			if latch:
@@ -687,11 +687,14 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
 	if fighting():
-		away.clear()
+		# `all` holds what the fight wants now: no place while it names none, or while the machine lies open.
+		var sent := all.any(func(target): return target.has("go"))
+		away = away.filter(func(target): return target.has("go") and next_latched.has(_latch_key(target)))
 		var head := _foe_mark(cam, screen, inner_screen)
 		if not head.is_empty():
-			away.append(head)
-		elif point_out and is_instance_valid(foe):
+			if not sent:
+				away.append(head)
+		elif point_out and not sent and is_instance_valid(foe):
 			out.append(_head_beside(cam, view, taken, ball_at))
 	elif not lit.is_empty():
 		var far := sqrt(lit.m)
@@ -744,11 +747,13 @@ func fighting() -> bool:
 	return engaged or is_instance_valid(foe)
 
 
-# The one thing a fight wants struck or hooked now, as long as it is in the picture.
+# The one thing a fight wants struck or hooked now, as long as it is in the picture, or the place it sends to.
 func _one_aim(all: Array[Dictionary], cam: Camera3D, screen: Rect2, ball: Vector3) -> Array[Dictionary]:
 	var seen: Array[Dictionary] = []
 	for target in all:
-		if not foe_open and not cam.is_position_behind(target.at) and screen.has_point(cam.unproject_position(target.at)):
+		if foe_open:
+			continue
+		if target.has("go") or (not cam.is_position_behind(target.at) and screen.has_point(cam.unproject_position(target.at))):
 			seen.append(target)
 	if seen.size() > 1:
 		seen = [_one_lead(seen, ball)]
