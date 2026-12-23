@@ -674,6 +674,7 @@ func _test_horde_60fps_ran_phys_no_starvation(ball: Vector3) -> void:
 
 func _test_pool_resets() -> void:
 	var wd := WinchDrone.new()
+	wd.kind = "winch_drone"
 	root.add_child(wd)
 	wd.setup(_game.player, _game.ctx.terrain, _game, Callable(), 1.0, {})
 	wd.phase = WinchDrone.Phase.LIVE

@@ -12,6 +12,7 @@ const YardTable := preload("res://src/dev/yard_table.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Crew := preload("res://src/combat/cable_crew.gd")
+const Motion := preload("res://src/presentation/enemy_motion.gd")
 const T := preload("res://tests/support/t.gd")
 
 const KINDS := {"hooker": "tether_snap", "winch_drone": "cable_snap", "anchor_crew": "deck_winch"}
@@ -33,6 +34,7 @@ var hits := 0
 
 func _initialize() -> void:
 	SimClock.ticks = true
+	Motion.headless_idle = true
 	_run.call_deferred()
 
 
@@ -184,17 +186,25 @@ func _caught_rolling(kind: String) -> void:
 
 func _bowls_over() -> void:
 	await _clear()
-	var other = await _spawn("chaser", START.x + 25.0, START.y)
-	other.set_physics_process(false)
+	game.player.reset_to(_ground(START.x, START.y))
 	var unit = await _spawn("hooker", START.x - 6.0, START.y)
-	# The ball passes the other machine, the one behind it does not.
-	game.player.reset_to(_ground(START.x, START.y - 2.2), Vector3(SPEED, 0.0, 0.0))
+	game.player.reset_to(_ground(START.x, START.y), Vector3(SPEED, 0.0, 0.0))
 	unit.take_in_tow()
+	await _frames(hz)
+	# Behind the ball and in front of the machine on its line, so only that one can strike it.
+	var way: Vector3 = game.player.ball_position() - unit.global_position
+	way.y = 0.0
+	var at: Vector3 = unit.global_position + way.normalized() * 3.6
+	var other = await _spawn("chaser", at.x, at.z)
+	other.set_physics_process(false)
 	var before: float = other.hp
-	await _frames(hz * 2)
+	var apart := INF
+	for tick in hz / 2:
+		await physics_frame
+		apart = minf(apart, unit.global_position.distance_to(other.global_position))
 	unit.take_damage(unit.hp * 2.0)
 	t.check("whatever strikes it, it stays on the line", unit.towing() and not unit.is_dead(), "")
-	t.check("a machine in tow bowls over what it meets", unit.bowled > 0 and other.hp < before, "%d hits, %.0f damage" % [unit.bowled, before - other.hp])
+	t.check("a machine in tow bowls over what it meets", unit.bowled > 0 and other.hp < before, "%d hits, %.0f damage, %.1f m apart at the nearest" % [unit.bowled, before - other.hp, apart])
 	var gone: WeakRef = weakref(unit)
 	await _frames(hz * 3)
 	t.check("and falls apart when the line breaks", gone.get_ref() == null or gone.get_ref().is_dead(), "")

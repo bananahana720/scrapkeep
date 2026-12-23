@@ -265,6 +265,8 @@ func _one_at_a_time() -> void:
 	var thrown_at := -1
 	var next_at := -1
 	var way := Vector3.ZERO
+	# It rolls slowly: from a standstill the first touch of the stick sends it off at more than cruise.
+	game.player.reset_to(ball, -game.camera.yaw_basis().z * 5.0)
 	for tick in rate * 12:
 		for jaw in pair:
 			jaw.prime_attack()
@@ -272,9 +274,8 @@ func _one_at_a_time() -> void:
 		var busy := pair.filter(func(jaw): return jaw.phase != jaw.Phase.ROAM)
 		both += 1 if busy.size() > 1 else 0
 		if thrown_at < 0:
-			# A light touch at the last moment: full steering for longer and the ball rolls away over the jaw.
-			if busy.size() == 1 and busy[0].windup_run() > 0.98:
-				game.player.source.hold = {"move": Vector2(0.35, 0.0)}
+			if busy.size() == 1 and busy[0].windup_run() > 0.95:
+				game.player.source.hold = {"move": Vector2(1.0, 0.0)}
 			if pair[0].bitten + pair[1].bitten > 0:
 				thrown_at = tick
 		elif tick == thrown_at + 10:
@@ -295,6 +296,24 @@ func _one_at_a_time() -> void:
 	t.check("and then they do again", next_at > 0, "ball %s, on the floor %s, phases %s" % [game.player.ball_position() - ball, game.player.state.grounded, pair.map(func(jaw): return jaw.phase)])
 	for jaw in pair:
 		jaw.free()
+	game.player.reset_to(ball)
+	await _frames(30)
+
+
+# A standing ball that sets off just before the snap is gone in time.
+func _gets_away() -> void:
+	var unit = await _spawn(Vector3(9.0, 0.0, 3.0))
+	unit.hp = 100000.0
+	unit.prime_attack()
+	for tick in Engine.physics_ticks_per_second * 5:
+		await physics_frame
+		if unit.windup_run() > 0.85:
+			game.player.source.hold = {"move": Vector2(0.0, 1.0)}
+		if unit.bitten > 0 or unit.is_stuck():
+			break
+	t.check("a ball that sets off just before the snap gets away", unit.bitten == 0 and unit.is_stuck(), "%d bites, at %.1f m/s" % [unit.bitten, game.player.planar_velocity().length()])
+	game.player.source.hold = {}
+	unit.free()
 	game.player.reset_to(ball)
 	await _frames(30)
 
@@ -406,6 +425,7 @@ func _run() -> void:
 	await _bite()
 	await _keeps_its_way()
 	await _one_at_a_time()
+	await _gets_away()
 	await _crossed()
 	await _off_floor()
 	await _jumped()

@@ -20,7 +20,7 @@ func _check(label: String, ok: bool, detail: String) -> void:
 
 
 func _initialize() -> void:
-	for kind in ["mag_trapper", "gyro_jammer", "catch_trap", "bola_thrower"]:
+	for kind in ["gyro_jammer", "catch_trap", "bola_thrower"]:
 		_check("row " + kind, "hook" in Roster.ROWS[kind]["breaks"], "%s breaks %s" % [kind, Roster.ROWS[kind]["breaks"]])
 	for kind in ["netcaster"]:
 		if Roster.ROWS.has(kind):
@@ -73,10 +73,10 @@ func _initialize() -> void:
 		rig["events"].grapple_fired.emit(Vector3(0, 0, -10))
 		_check("no hook for " + String(row["mechanic"]), holds.holding() and broken.is_empty(), "held %s, broken %s" % [holds.held_kinds(), broken])
 		holds.clear()
-	var trapper: Dictionary = Roster.ROWS["mag_trapper"]
-	holds.catch(src, String(trapper["mechanic"]), trapper["breaks"])
+	var jammer: Dictionary = Roster.ROWS["gyro_jammer"]
+	holds.catch(src, String(jammer["mechanic"]), jammer["breaks"])
 	rig["events"].grapple_fired.emit(Vector3(0, 0, -10))
-	_check("hold_broken announces hook", broken == [["mag_pit", "hook"]], "broken %s" % [broken])
+	_check("hold_broken announces hook", broken == [["gyro_drift", "hook"]], "broken %s" % [broken])
 
 	# Straight overhead has no planar line: falls back to the velocity direction.
 	player.accel = Vector3.ZERO
