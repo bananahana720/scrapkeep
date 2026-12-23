@@ -71,6 +71,8 @@ export function shareShaders(out, env, store = shaderStore) {
 export function launch(out, { size, game, engine = [], headless = false, sink, fps = 60 }) {
   mkdirSync(out, { recursive: true });
   const env = buildGodotStateEnv(path.join(out, "state"));
+  // Scratch branch only: which part of the Mind's fight to start at.
+  if (process.env.MIND_FROM) env.MIND_FROM = process.env.MIND_FROM;
   ensureGodotStateDirs(env);
   if (!headless) shareShaders(out, env);
   const spec = buildGodotLaunchSpec({
