@@ -628,10 +628,14 @@ func setup(game_ref, menu_profile = null) -> void:
 	why_callout.ball_box = ball_rect
 	rack_name = RackName.new()
 	rack_name.playing = func() -> bool: return game.flow.in_play() and not _quiet and not (_busy != null and _busy.signs_wait())
+	rack_name.ball_box = ball_rect
 	add_child(rack_name)
 	if game.build != null:
 		rack_name.racks = game.build.racks
 		game.build.racks.bought.connect(func(row: Dictionary) -> void:
+			# In a fight the piece that flies onto the ball says it alone.
+			if _busy != null and _busy.fighting():
+				return
 			part_name.show_bought(RackWords.of(row))
 			_seat_part_name())
 	part_name = PartName.new()
