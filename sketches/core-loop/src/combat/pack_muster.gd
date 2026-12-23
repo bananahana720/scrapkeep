@@ -37,6 +37,11 @@ static func lives(kind: String, world: int, stage := 0) -> bool:
 	return int(row.get("world", 0)) == world and not row.get("event_only", false) and (stage <= 0 or stage >= int(row.get("from_stage", 1)))
 
 
+# A machine with no home world: every park sends a local stand-in, so no run meets it.
+static func homeless(kind: String) -> bool:
+	return governs(kind) and int(Roster.row(kind).get("world", 0)) == 0
+
+
 static func job(kind: String) -> String:
 	var row := Roster.row(kind)
 	if int(row.get("telegraph", -1)) == Roster.T_PROJECTILE:

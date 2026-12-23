@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 
+// Posts, catwalk and ladders lean in over the bowl's lip. They open with the wall behind them.
+#define CHASE_LIP_INSET 1.8
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 
 instance uniform float rout_fade = 0.0;

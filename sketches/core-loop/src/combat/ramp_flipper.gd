@@ -2,6 +2,7 @@ extends "res://src/combat/creature_counter.gd"
 
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const LaidPart := preload("res://src/combat/laid_part.gd")
 
 const PLATE_RADIUS := 3.6
 const LEAD := 0.9
@@ -30,6 +31,7 @@ var rides := 0
 var double_snaps := 0
 var turbo_launches := 0
 var _plate: MeshInstance3D
+var _laid: LaidPart
 var _side := Vector3.RIGHT
 var _kicker_dir := Vector3.FORWARD
 var _fold_t := 0.0
@@ -84,6 +86,7 @@ func _build_tool() -> void:
 	_plate.position = Vector3(0.0, CREW_HALF + 0.4, -0.4)
 	_plate.scale = Vector3.ONE * 0.4
 	_visual_parent().add_child(_plate)
+	_laid = LaidPart.new([_plate], Vector2.ONE * PLATE_RADIUS * 0.8, 0.22)
 
 
 static func _parts() -> Dictionary:
@@ -275,6 +278,7 @@ func _exit_tree() -> void:
 func _pose() -> void:
 	if _plate == null:
 		return
+	_laid.step(_plate.top_level, _real_ball(), get_physics_process_delta_time())
 	if not _plate.top_level:
 		if _fold_t > 0.0:
 			_fold_t = maxf(0.0, _fold_t - get_physics_process_delta_time())

@@ -287,6 +287,18 @@ static func incoming() -> Array:
 	return out
 
 
+# The machine whose hit lands first, null while none is on its way.
+static func next_striker() -> Node3D:
+	var first: Node3D = null
+	var soonest := INF
+	for entry in _entries.values():
+		var at := float(entry.tick)
+		if at >= now() and at < soonest and is_instance_valid(entry.unit):
+			soonest = at
+			first = entry.unit
+	return first
+
+
 static func _prune() -> void:
 	var cutoff := now() - ticks(row().gap)
 	for id in _entries.keys():

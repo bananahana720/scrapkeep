@@ -39,6 +39,7 @@ const FEATURES: Array = [
 	preload("res://src/world/camp_skee.gd"),
 	preload("res://src/ui/camp_scrapbook.gd"),
 	preload("res://src/world/camp_company.gd"),
+	preload("res://src/world/camp_wish.gd"),
 ]
 
 const GLB_DIR := "res://assets/models/camp/"
@@ -117,6 +118,7 @@ var _crew := {}
 var _react_cooldowns := {}
 var _life_clock := 0.0
 var _quipped := {}
+var _asks := {}
 var _pair_played_this_walk := false
 var _quip: Control
 var _quip_tile
@@ -356,6 +358,7 @@ func enter_walk() -> void:
 	fence.mend()
 	walks += 1
 	_quipped.clear()
+	_asks.clear()
 	_quip_rest = 0.0
 	_pair_played_this_walk = false
 	_cached_journal_pages_ready = false
@@ -1041,9 +1044,19 @@ func _let_one_speak() -> void:
 		_quip_from(nearest)
 
 
+# What somebody of the crew has to say on this walk instead of anything else. Without words they keep silent.
+func ask(class_id: String, row_id: String, words: String) -> void:
+	_asks[class_id] = [row_id, words]
+
+
 func _quip_from(class_id: String) -> void:
 	var figure: Node3D = _crew.get(class_id)
 	if not walking or figure == null or not figure.visible or _quipped.has(class_id):
+		return
+	if _asks.has(class_id):
+		_quipped[class_id] = true
+		if _asks[class_id][1] != "":
+			_speak(String(LoreRows.camp_quip(class_id)["speaker"]), _asks[class_id][0], _asks[class_id][1])
 		return
 	var flying_def = game.gate_pilot() if game != null and game.has_method("gate_pilot") else null
 	var flying_id := String(flying_def.id) if flying_def != null else ""
@@ -1069,10 +1082,14 @@ func _quip_from(class_id: String) -> void:
 		var second: Dictionary = lines[1]
 		var reply_who := String(LoreRows.SPEAKERS.get(String(second["speaker"]), String(second["speaker"])))
 		words = "%s\n%s: %s" % [String(lines[0]["text"]), reply_who, String(second["text"])]
+	_speak(speaker, String(beat["id"]), words)
+
+
+func _speak(speaker: String, row_id: String, words: String) -> void:
 	var audio = game.audio() if game != null and game.has_method("audio") else null
 	var voice_s: float = audio.call_in("camp_quip", speaker, words) if audio != null else 0.0
 	_show_quip(speaker, words, voice_s)
-	pilot_quipped.emit(speaker, String(beat["id"]), words)
+	pilot_quipped.emit(speaker, row_id, words)
 
 
 var _cached_journal_pages: Array = []
