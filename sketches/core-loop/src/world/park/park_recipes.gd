@@ -7,6 +7,7 @@ const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const Flora := preload("res://src/world/flora.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const LandmarkProxy := preload("res://src/presentation/landmark_proxy.gd")
@@ -94,7 +95,7 @@ const ROWS := {
 	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "field_lod": {"slickrock": {"sides": 5, "end": 250.0, "fade": 40.0}, "hoodoo_field": {"end": 250.0, "fade": 40.0}}},
 	"anchor_basalt": {"family": "anchors", "budget": "detail"},
 	"anchor_timber": {"family": "anchors", "budget": "detail"},
-	"anchor_saguaro": {"family": "anchors", "budget": "detail", "field_lod": {"saguaro_stand": {"end": 250.0, "fade": 40.0}}},
+	"anchor_saguaro": {"family": "anchors", "budget": "detail", "plants": ["saguaro", "saguaro_two", "saguaro_dead"], "field_lod": {"saguaro_stand": {"end": 250.0, "fade": 40.0}}},
 	"anchor_cairn": {"family": "anchors", "budget": "detail"},
 	"ore_bin": {"family": "workings", "budget": "landform"},
 	"ore_bin_row": {"family": "workings", "budget": "landform"},
@@ -1516,11 +1517,16 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 		material.albedo_color = GREYBOX_TINT
 		post_material = material
 	var dense_field := kit and xfs.size() > 24
+	# A few posts of a recipe that names its plants are drawn as those plants, close to and breakable.
+	var plants: Array = ROWS.get(recipe, {}).get("plants", [])
+	var planted := kit and not dense_field and not plants.is_empty()
+	if planted:
+		_plant_posts(node, row, plants, xfs, mixed)
 	# The outer slickrock fields have thousands of posts visible across the valley.
 	# Keep a closed silhouette with fewer facets beyond the near field, as far as the row says.
 	var lod: Dictionary = ROWS.get(recipe, {}).get("field_lod", {}).get(row.get("landform", ""), {})
 	var near := float(lod.get("near", ANCHOR_NEAR_END_M))
-	var cells := anchor_post_cells(xfs) if dense_field or mixed else {Vector2i.ZERO: xfs}
+	var cells := {} if planted else (anchor_post_cells(xfs) if dense_field or mixed else {Vector2i.ZERO: xfs})
 	var keys := cells.keys()
 	for cell: Vector2i in keys:
 		if kit:
@@ -1553,6 +1559,19 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 	node.set_meta("anchor_kit", kit)
 	tag_cover(node, row)
 	return node
+
+
+# Each post as the plant of its variant, the same one its collider was fitted to.
+static func _plant_posts(node: Node3D, row: Dictionary, plants: Array, xfs: Array, mixed: bool) -> void:
+	var placed := {}
+	for k in xfs.size():
+		var offset := int(mixed and _small_post(xfs[k]))
+		var species: String = plants[(anchor_variant(row) + offset) % ANCHOR_VARIANTS.size()]
+		if not placed.has(species):
+			placed[species] = [] as Array[Transform3D]
+		placed[species].append(node.transform * (xfs[k] as Transform3D))
+	# The plants are kept in world space, where the ball is.
+	Flora.perch(node, placed).transform = node.transform.affine_inverse()
 
 
 static var _anchor_lod_cache: Dictionary = {}
