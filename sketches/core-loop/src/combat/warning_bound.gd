@@ -35,7 +35,11 @@ static func _merge(node: Node, merged: Array) -> void:
 	for child in node.get_children():
 		if child is Node3D and not child.visible:
 			continue
-		if child is VisualInstance3D:
+		if child.has_method("lit_box"):
+			var lit: AABB = child.lit_box()
+			merged[0] = lit.merge(merged[0]) if merged[1] else lit
+			merged[1] = true
+		elif child is VisualInstance3D:
 			var box: AABB = child.get_aabb()
 			if box.size != Vector3.ZERO:
 				var world: AABB = child.global_transform * box

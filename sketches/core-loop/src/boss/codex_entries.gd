@@ -114,7 +114,7 @@ const MIND := [
 ]
 
 # Tricks no fight reports yet. The logbook lists one only for a player who already has it.
-const DETECTOR_PENDING := ["brindle_crane_drop"]
+const DETECTOR_PENDING := []
 
 const FLAVOUR := {
 	CRANE_DROP: {"speaker": "tally", "text": "Logged under unsolicited scrap returns. Brindle still invoiced the drop."},

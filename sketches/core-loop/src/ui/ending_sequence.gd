@@ -85,7 +85,8 @@ func start(game_ref, lap_stats := {}, prelude_only := false) -> void:
 	_order = _world_order()
 	_build_view()
 	_build_crew()
-	if lap.is_empty():
+	var untold := Worlds.ends_untold(game.ctx.stages.world_of(game.run.stage))
+	if lap.is_empty() and not untold:
 		_build_worlds()
 	if not prelude:
 		supper = _build_picture("supper")
@@ -99,7 +100,7 @@ func start(game_ref, lap_stats := {}, prelude_only := false) -> void:
 	_credits_source = credits_text(lap)
 	_credits_pages = _build_credits_pages(_credits_source)
 	_credits.text = _credits_source
-	if not lap.is_empty():
+	if untold or not lap.is_empty():
 		elapsed = WORLD_SECONDS * 3.0
 		_opened_at = elapsed
 	advance(0.0)

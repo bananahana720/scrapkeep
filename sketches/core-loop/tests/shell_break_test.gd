@@ -9,6 +9,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const ShellBurst := preload("res://src/presentation/shell_burst.gd")
 const ShellBreak := preload("res://src/presentation/shell_break.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
+const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("shell_break_test")
@@ -58,12 +59,33 @@ func _run() -> void:
 		_scaled_roll(hz)
 		for kind in ["chaser", "plated_brute"]:
 			_landing(kind, hz)
+	_own_part_clears_ball()
 	EnemyMotion.motion_scale = 0.0
 	_t.check("reduced motion keeps the quiet end of the clip", is_inf(EnemyMotion.split_time("chaser")))
 	EnemyMotion.motion_scale = motion
 	EnemyMotion.headless_idle = active
 	target.free()
 	quit(_t.verdict())
+
+
+# A machine's own barrel, in plain paint, flies with the kit's pieces or alone.
+func _own_part_clears_ball() -> void:
+	var scene := Node3D.new()
+	root.add_child(scene)
+	var body := Node3D.new()
+	scene.add_child(body)
+	var barrel := MeshInstance3D.new()
+	barrel.mesh = BoxMesh.new()
+	barrel.material_override = Palette.solid(Palette.RUST)
+	body.add_child(barrel)
+	for how in ["with the wreck", "alone"]:
+		var wreck: Node3D = EnemyMotion.fling(barrel, scene, Vector3.RIGHT) if how == "alone" \
+			else EnemyMotion.scatter(body, "mag_trapper", Vector3.RIGHT, Callable(), 0.0, {"loose": [barrel]})
+		var own := wreck.find_children("*", "MeshInstance3D", true, false).filter(func(view) -> bool: return view.mesh == barrel.mesh)
+		var paint: ShaderMaterial = own[0].get_active_material(0) as ShaderMaterial if own.size() == 1 else null
+		_t.check("a machine's own part clears the ball when it flies " + how, paint != null and EnemyModelKit.uses_sightline(paint.shader)
+			and paint.get_shader_parameter("base_albedo") == Palette.RUST, "%d parts, %s" % [own.size(), paint])
+	scene.free()
 
 
 func _scaled_roll(hz: int) -> void:

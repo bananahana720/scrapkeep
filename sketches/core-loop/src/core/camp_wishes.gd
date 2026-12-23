@@ -7,10 +7,13 @@ const RunFacts := preload("res://src/core/run_facts.gd")
 # the yard. A row is a pilot's id and:
 #
 #   model    the thing, a scene file; it is drawn to fit the place it hangs in
-#   map, at  the park and the spot (x, z) where it hangs on a post, in the open beside the main road
-#   yard     {"at": (x, z), "yaw": degrees}, the post in Camp that stands empty until it is home; "tall" makes post and
+#   map, at  the park and the spot (x, z) where it hangs on a post, in the open beside the main road; "post" is how high
+#            that post is, in metres
+#   yard     {"at": (x, z), "yaw": degrees}, the post in Camp that stands empty until it is home, in sight of the start
+#            and off the ways the ball takes from there, for nothing on it is solid; "tall" makes post and
 #            thing so much larger there, "pole" is how high a bare pole is before that, in metres
 #   stands   true when it sits on top of a bare pole instead of hanging from an arm
+#   glints   true when its metal catches the light while it hangs, in the park and in Camp
 #   does     what it does in Camp every morning from then on, a name in camp_wish.gd
 #   wish, thanks   what the pilot says while it is missing, and on the first morning it is there; "" says nothing
 #
@@ -25,7 +28,7 @@ const ROWS := {
 	"remembered_cannon": {"wish": "People knock, I gather. I have no knuckles.",
 		"thanks": "I have rung it. I was already in. Sorry."},
 	"pylon_engineer": {"model": "res://assets/models/camp/needle_cap.glb", "map": "park_crown", "at": Vector2(9.0, -512.0), "stands": true,
-		"yard": {"at": Vector2(8.6, 15.0), "yaw": 0.0, "tall": 1.34, "pole": 4.3}, "does": "spin",
+		"yard": {"at": Vector2(10.0, 4.0), "yaw": 0.0, "tall": 1.34, "pole": 4.3}, "does": "spin",
 		"wish": "That pole's bald. Not my business.", "thanks": "Didn't ask for it. Don't move it."},
 	"line_splicer": {"wish": "Never wanted a coat peg. My blanket likes the floor.",
 		"thanks": "Never asked for that. Is it staying up."},

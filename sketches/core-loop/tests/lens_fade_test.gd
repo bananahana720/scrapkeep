@@ -4,10 +4,11 @@ extends SceneTree
 # through them at speed, so one puff 1 to 3 m from the lens filled the screen. The dust fades out by
 # view distance, like the ball's trail (vfx.gd TRAIL_NEAR); the kill mark keeps its alpha and shrinks
 # to a share of the view instead. Headless: this pins the fade's distances, the shader text that
-# applies them, the parameters the materials carry and the mark's size cap.
+# applies them, the parameters the materials carry and the mark's size in the picture.
 const T := preload("res://tests/support/t.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
+const Vfx := preload("res://src/presentation/vfx.gd")
 
 var t := T.new("lens_fade_test")
 
@@ -48,43 +49,37 @@ func _run() -> void:
 	var mark := KillMark.new()
 	root.add_child(mark)
 	t.check("the mark's fade is gone", not mark._SHADER.contains("lens_fade"))
-	var drawn := {}
-	for d in [2.0, 7.5, 12.0]:
-		mark.clear()
-		mark.fire(Vector3(0.0, 0.0, -d), 3.0, Color.WHITE)
-		var slot: Dictionary = mark._slots[mark._next - 1 if mark._next > 0 else KillMark.POOL - 1]
-		slot["t"] = KillMark.POP
-		mark._draw(slot)
-		drawn[d] = (slot["node"] as Node3D).basis.get_scale().x
-		var m: ShaderMaterial = slot["mat"]
-		t.check("alpha at %s m is the pop curve's, not faded" % d, is_equal_approx(float(m.get_shader_parameter("alpha")),
-			float(KillMark.shape_at(KillMark.POP, 0)["alpha"])))
-	var natural := 1.5 * KillMark.OVERSHOOT
-	var screen_cap: float = (KillMark as GDScript).get_script_constant_map().get("SCREEN_CAP", 0.0)
-	var cap_half: float = screen_cap * 2.0 * 2.0 * tan(deg_to_rad(cam.fov) * 0.5) * 0.5
-	t.check("at 7.5 m the mark is today's size", is_equal_approx(drawn[7.5], natural))
-	t.check("beyond that the mark is today's size", is_equal_approx(drawn[12.0], natural))
-	t.check("at 2 m the mark is capped to the share of the view", is_equal_approx(drawn[2.0], cap_half) and drawn[2.0] < natural * 0.5)
+	# How much of the picture's height a mark takes at its widest: a drone's, and a merged kill at the density cap
+	# (2.5) by a full-might build (1.15), which is the largest the game draws.
+	for pair in [["drone", Vfx.KILL_MARK_M], ["heavy", Vfx.KILL_MARK_M * 2.5 * 1.15]]:
+		for eye: float in [3.0, 7.0, 8.0, 15.0, 30.0]:
+			var share := _peak_width(mark, pair[1], eye) / (2.0 * eye * tan(deg_to_rad(cam.fov) * 0.5))
+			t.check("a %s's mark %.0f m off is at most a fifth of the picture high" % [pair[0], eye], share <= 0.2001, "%.3f" % share)
+	var small := _peak_width(mark, 3.0, 12.0)
+	t.check("at 12 m a small mark is its own size", is_equal_approx(small, 3.0 * KillMark.OVERSHOOT), "%.3f m" % small)
 
-	# The largest mark the game draws: a merged kill at the density cap (2.5) by a full-might build
-	# (1.15), at its pop peak. The cap eases in, so crossing the edge mid-pop never snaps its size.
-	var big := 1.5 * 2.5 * 1.15 * KillMark.OVERSHOOT
-	var fov := 65.0
-	var edge_ratio := KillMark.cap(big, 7.49, fov) / KillMark.cap(big, 7.5, fov)
-	t.check("a merged mark does not snap at the edge (%.3f of its size just inside)" % edge_ratio, edge_ratio > 0.98)
-	var steps := 0
+	# Nothing snaps as the eye backs off from the largest mark.
+	var big := Vfx.KILL_MARK_M * 0.5 * 2.5 * 1.15 * KillMark.OVERSHOOT
 	var rising := true
 	var widest_step := 0.0
-	var last := big * KillMark.cap(big, 1.9, fov)
+	var last := big * KillMark.cap(big, 1.9, 65.0)
 	for i in range(0, 76):
-		var eye := 2.0 + i * 0.1
-		var size := big * KillMark.cap(big, eye, fov)
+		var size := big * KillMark.cap(big, 2.0 + i * 0.1, 65.0)
 		rising = rising and size >= last - 0.0001
 		widest_step = maxf(widest_step, absf(size - last) / big)
 		last = size
-		steps += 1
-	t.check("a merged mark never shrinks as the eye backs off, 2 to 9.5 m (%d steps)" % steps, steps > 0 and rising)
-	t.check("no 0.1 m step changes it by more than 6%% of its size (widest %.3f)" % widest_step, steps > 0 and widest_step < 0.06)
-	t.check("a merged mark is still capped well inside the edge",
-		big * KillMark.cap(big, 6.0, fov) < big * 0.6)
+	t.check("a merged mark never shrinks as the eye backs off, 2 to 9.5 m", rising)
+	t.check("no 0.1 m step changes it by more than 6%% of its size (widest %.3f)" % widest_step, widest_step < 0.06)
 	quit(t.verdict())
+
+
+# The width in metres of the mark at the top of its pop, at its own alpha.
+func _peak_width(mark: KillMark, size: float, eye: float) -> float:
+	mark.clear()
+	mark.fire(Vector3(0.0, 0.0, -eye), size, Color.WHITE)
+	mark.step(KillMark.LIFE * KillMark.POP)
+	var node: MeshInstance3D = mark.get_children().filter(func(child: Node3D): return child.visible)[0]
+	var alpha := float((node.material_override as ShaderMaterial).get_shader_parameter("alpha"))
+	t.check("its alpha is the pop curve's, not faded by distance", is_equal_approx(alpha,
+		float(KillMark.shape_at(KillMark.POP, 0)["alpha"])), "%.2f at %.0f m" % [alpha, eye])
+	return node.basis.get_scale().x * 2.0

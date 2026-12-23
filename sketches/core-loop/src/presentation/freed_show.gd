@@ -46,7 +46,7 @@ var _clip := ""
 var _t := 0.0
 
 
-func setup(body: Node3D, animator: AnimationPlayer, person: String, ball: Vector3, velocity: Vector3, ground: Callable) -> void:
+func setup(body: Node3D, animator: AnimationPlayer, person: String, ball: Vector3, velocity: Vector3, ground: Callable, look := Vector3.ZERO) -> void:
 	who = person
 	_row = PEOPLE.get(person, {})
 	_animator = animator
@@ -58,7 +58,7 @@ func setup(body: Node3D, animator: AnimationPlayer, person: String, ball: Vector
 	var span := PlainShapes.span(body)
 	_feet = -span.x * body.scale.y
 	_tall = (span.y - span.x) * body.scale.y
-	run.setup(at - Vector3.UP * _feet, ball, velocity, ground)
+	run.setup(at - Vector3.UP * _feet, ball, velocity, ground, look)
 	if _row.has("holds"):
 		_held = _thing(_row["holds"])
 		add_child(_held)

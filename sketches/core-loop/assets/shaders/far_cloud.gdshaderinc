@@ -12,6 +12,7 @@ const float SEA_PIXELS = 1024.0;
 // Near the parks the sea lies calm: the same heads at under half their size, from 22 m under its level to 22 m over it.
 const vec2 SEA_CALM = vec2(950.0, 3400.0);
 const float SEA_CALM_M = 22.0;
+const float SEA_SOFT = 13.0;
 // Cloud drifts against the pillars and climbs their windward side. far_land.gd draws where, over this many metres.
 uniform sampler2D sea_banks : filter_linear, repeat_disable, hint_default_black;
 const float SEA_BANKS_M = 5200.0;
@@ -42,7 +43,8 @@ vec4 sea_at(vec2 at, float t, float metres) {
 	float wild = smoothstep(SEA_CALM.x, SEA_CALM.y, length(at));
 	vec4 c = vec4(0.0);
 	if (wild < 1.0) {
-		vec4 calm = sea_rolling(at * 2.6, t, metres * 2.6);
+		// Seen from close above, sharp seams between the heads would look like paving, so here they are soft and wide.
+		vec4 calm = sea_rolling(at * 2.6, t, max(metres, SEA_SOFT) * 2.6);
 		float over = clamp((calm.z + 20.0) / 150.0, -1.0, 1.0);
 		c += vec4(calm.xy * 0.62, SEA_CALM_M * over * (1.5 - 0.5 * over * over), calm.w) * (1.0 - wild);
 	}
