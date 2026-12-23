@@ -62,6 +62,7 @@ const HordePool := preload("res://src/combat/horde_pool.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const ParkMachines := preload("res://src/world/park_machines.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
+const GrappleMark := preload("res://src/presentation/grapple_mark.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const WOG_SIGNAL_SHADER := preload("res://assets/materials/wog_signal.gdshader")
 const CINDER_SHADER := preload("res://assets/materials/dig_stone/cinder.gdshader")
@@ -208,7 +209,7 @@ const WORLD_LANDMARKS := {
 	2: ["dig_bore_thumper"],
 	3: ["highdraft_wind_pylon"],
 }
-const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "machine_words", "hero_chunks", "glide_sail"]
+const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "machine_words", "hero_chunks", "glide_sail", "grapple_mark"]
 const GLYPHS_A_FRAME := 4
 const EXTRA_FX_PER_FRAME := 2
 const EXTRA_MATS_PER_FRAME := 4
@@ -1266,6 +1267,11 @@ static func first_view(first: String, parent: Node) -> Node3D:
 			views = ScrapField.warm_views()
 		"glide_sail":
 			views = GlideSail.warm_views()
+		"grapple_mark":
+			var mark := GrappleMark.new()
+			mark.hold_paints()
+			mark.visible = true
+			views = [mark]
 		"mind_shaders":
 			_warm["mind_shaders"] = true
 			warm_mind_shaders()

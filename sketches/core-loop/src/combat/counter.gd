@@ -141,6 +141,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_crew_built = true
 		_build_crew()
 		_build_tool()
+		PaintKeep.hold(_material)
 		var parts := preload("res://src/combat/enemy_footprint.gd").attach(self, kind, half_height)
 		if kind in ["ballast_heavy", "gap_net"]:
 			_rim_parts = parts
