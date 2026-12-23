@@ -23,6 +23,7 @@ const RING_B := Vector2(30.0, 36.0)
 const MAST_R := 27.0
 const MAST_ANGLES := [45.0, 135.0, 225.0, 315.0]
 const MAST_HEIGHT := 20.0
+const MAST_CLEAR := 1.0
 const RAMP_ANGLES := [0.0, 180.0]
 const RAMP_FROM := 41.0
 const RAMP_TO := 25.0
@@ -48,6 +49,8 @@ var _quenched_until := [0.0, 0.0, 0.0, 0.0]
 var _vent_ready_at := [0.0, 0.0, 0.0, 0.0]
 var _crusts := {}
 var _lights
+# Every ramp and kicker: its shape and view, where it stands, and whether he has gone through it.
+var _wedges: Array[Dictionary] = []
 
 
 static func place(terrain, stage: int) -> Vector3:
@@ -187,15 +190,43 @@ func stands_clear(at: Vector3, heading: Vector3, half: Vector2) -> bool:
 		var offset: Vector2 = Vector2.from_angle(deg_to_rad(degrees)) * MAST_R - here
 		if absf(offset.dot(ahead)) < half.y + 1.0 and absf(offset.dot(ahead.orthogonal())) < half.x + 1.0:
 			return false
-	for degrees in RAMP_ANGLES:
-		var out := Vector2.from_angle(deg_to_rad(degrees))
-		if _boxes_meet(here, ahead, half, out * (RAMP_FROM + RAMP_TO) * 0.5, out, Vector2(RAMP_HALF_WIDTH, (RAMP_FROM - RAMP_TO) * 0.5)):
-			return false
-	for degrees in KICKER_ANGLES:
-		var out := Vector2.from_angle(deg_to_rad(degrees))
-		if _boxes_meet(here, ahead, half, out * KICKER_R, out, Vector2(KICKER_LENGTH * 0.5, KICKER_HALF_WIDTH)):
+	for wedge in _wedges:
+		if not wedge.broken and _boxes_meet(here, ahead, half, wedge.at, wedge.way, wedge.half):
 			return false
 	return true
+
+
+# Can a hull this wide run the whole lane without a mast in it? Masts are the one thing he cannot go through.
+func lane_misses_masts(from: Vector3, heading: Vector3, length: float, half: Vector2) -> bool:
+	var flat := from - global_position
+	var here := Vector2(flat.x, flat.z)
+	var ahead := Vector2(heading.x, heading.z).normalized()
+	for degrees in MAST_ANGLES:
+		var offset: Vector2 = Vector2.from_angle(deg_to_rad(degrees)) * MAST_R - here
+		var along := offset.dot(ahead)
+		if along > -half.y and along < length + half.y + MAST_CLEAR and absf(offset.dot(ahead.orthogonal())) < half.x + MAST_CLEAR:
+			return false
+	return true
+
+
+# His hull goes through sheet iron. A ramp or a kicker it meets flies apart and stays down for the fight.
+func smash(at: Vector3, heading: Vector3, half: Vector2) -> Array[Vector3]:
+	var flat := at - global_position
+	var down: Array[Vector3] = []
+	for wedge in _wedges:
+		if wedge.broken or not _boxes_meet(Vector2(flat.x, flat.z), Vector2(heading.x, heading.z).normalized(), half, wedge.at, wedge.way, wedge.half):
+			continue
+		wedge.broken = true
+		wedge.shape.disabled = true
+		wedge.view.hide()
+		var middle := global_position + Vector3(wedge.at.x, surface_height(wedge.at.length()) + wedge.top * 0.5, wedge.at.y)
+		BowlDress.clear_wedge(self, middle)
+		down.append(middle)
+	return down
+
+
+func wedges_standing() -> int:
+	return _wedges.filter(func(w): return not w.broken).size()
 
 
 # Two rectangles, each by centre, long axis and half size (across, along).
@@ -529,6 +560,9 @@ func _wedge(body: StaticBody3D, foot: Vector3, forward: Vector3, length: float, 
 		st.add_vertex(p)
 	var node := _mesh_node(st, null, label)
 	node.set_meta(WEDGE_FRAME, Transform3D(Basis(Vector3.UP.cross(f), Vector3.UP, f), foot))
+	var middle := foot + f * length * 0.5
+	_wedges.append({"shape": shape, "view": node, "at": Vector2(middle.x, middle.z), "way": Vector2(f.x, f.z),
+		"half": Vector2(half, length * 0.5), "top": top, "broken": false})
 
 
 func _vent(angle: float) -> void:

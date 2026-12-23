@@ -4,21 +4,24 @@ const BossModel := preload("res://src/boss/boss_model.gd")
 const Water := preload("res://src/world/park/dam_water.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
-const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
 const Lamp := preload("res://assets/models/world_one/dw_ground_lamp.glb")
 const ROWS := 26
 const COLS := 18
+# The breaking wave runs out from the gates over this much ground before the drum.
+const SPLASH_FROM := 9.5
+const SPLASH_M := 9.0
+const SPLASH_WIDTH := 16.5
 
 var _pool := MeshInstance3D.new()
 var _lanes: Array[Node3D] = []
 var _glass: Array[MeshInstance3D] = []
-var _boil := MeshInstance3D.new()
-var _lip := MeshInstance3D.new()
+var _steam: Node3D
+var _splash: Node3D
 var _on: Material
 var _off: Material
 var _last := Vector3.INF
-var _last_lip := Vector3.INF
-var _warning := Vector3.INF
 
 
 func build(w, lamp: Material, iron: Material) -> void:
@@ -52,45 +55,13 @@ func build(w, lamp: Material, iron: Material) -> void:
 	st.generate_normals()
 	_pool.mesh = st.commit()
 	_pool.material_override = Water.river_material(128.0, 84.0, true)
-	var warning := StandardMaterial3D.new()
-	warning.albedo_color = Color("ff562c")
-	warning.emission_enabled = true
-	warning.emission = Color("ff562c")
-	warning.emission_energy_multiplier = FlashGuard.emit(1.0)
-	warning.cull_mode = BaseMaterial3D.CULL_DISABLED
-	# The rim follows a steep bank at the yard edge. Keep the rear
-	# arc out of the lens when the camera crosses the slope.
-	warning.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-	warning.distance_fade_min_distance = 1.5
-	warning.distance_fade_max_distance = 4.0
-	_boil.material_override = warning
-	_lip.material_override = warning
-	for piece in [_pool, _boil, _lip]:
-		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(piece)
+	_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_pool)
 
 
 func _drape(w, at: Vector3, above: float) -> Vector3:
 	at.y = w.terrain.height(w.home.x + at.x, w.home.z + at.z) + above
 	return at
-
-
-# Project the rim and its inward teeth onto the actual ground. No standing
-# billboard, and no pole of steam to hide the approaching drum.
-func _rim(w, centre: Vector3, size: Vector2) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 48:
-		var corners := []
-		for j in [i, i + 1]:
-			var a := TAU * float(j) / 48.0
-			var edge := Vector3(size.x * cos(a), 0.0, size.y * sin(a))
-			corners.append(_drape(w, centre + edge, 0.36))
-			corners.append(_drape(w, centre + edge * (0.68 if j % 6 == 0 else 0.93), 0.36))
-		for k in [0, 1, 2, 2, 1, 3]:
-			st.add_vertex(corners[k])
-	st.generate_normals()
-	return st.commit()
 
 
 func pose(w, driver, base: Vector3) -> void:
@@ -118,13 +89,45 @@ func pose(w, driver, base: Vector3) -> void:
 			# A lamp the ball has reached would stand between it and the low chase lens.
 			light.visible = sight.is_zero_approx() or (light.global_position - lens).dot(sight.normalized()) > sight.length() + (0.0 if light.visible else 1.5)
 			_glass[i * 3 + k].material_override = _on if k < count.lit_steps() else _off
-	_lip.visible = count.phase > 1 and count.time >= 0.0 and not count.live()
-	if _lip.visible and base != _last_lip:
-		_last_lip = base
-		_lip.mesh = _rim(w, base + Vector3.BACK * 5.0, Vector2(8.25, 4.5))
 	_last = line
-	var vent = driver.vent
-	_boil.visible = vent.remaining > 0.0
-	if _boil.visible and _warning != vent.centre:
-		_warning = vent.centre
-		_boil.mesh = _rim(w, to_local(_warning), Vector2.ONE * Vent.RADIUS)
+	_warn_steam(w, driver.vent)
+	_warn_splash(w, count, base)
+
+
+# Both blows of the winch are said in the danger light every other attack uses, so its bars
+# fill to the hit here too.
+func _warn_steam(w, vent) -> void:
+	if vent.remaining <= 0.0:
+		_steam = _land(_steam)
+		return
+	if _steam == null or _steam.center.x != vent.centre.x or _steam.center.z != vent.centre.z:
+		_drop(_steam)
+		_steam = Telegraph.ring(self, w.terrain, Threat.Type.INSTANT, vent.centre, Vent.RADIUS, Vent.HEIGHT)
+	_steam.set_progress(1.0 - vent.remaining / Vent.WARNING)
+
+
+func _warn_splash(w, count, base: Vector3) -> void:
+	if count.live():
+		_splash = _land(_splash)
+		return
+	if count.phase < 2 or count.time < 0.0:
+		_drop(_splash)
+		_splash = null
+		return
+	var from := to_global(base + Vector3.BACK * SPLASH_FROM)
+	if _splash == null or _splash.center.x != from.x or _splash.center.z != from.z:
+		_drop(_splash)
+		_splash = Telegraph.lane(self, w.terrain, Threat.Type.INSTANT, from, Vector3.FORWARD, SPLASH_M, SPLASH_WIDTH, Vent.HEIGHT)
+	_splash.set_progress(count.time / Count.COUNT)
+
+
+func _land(mark: Node3D) -> Node3D:
+	if mark != null:
+		mark.set_progress(1.0)
+	_drop(mark)
+	return null
+
+
+func _drop(mark: Node3D) -> void:
+	if mark != null:
+		mark.queue_free()

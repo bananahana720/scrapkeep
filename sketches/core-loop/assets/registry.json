@@ -44754,6 +44754,162 @@
    }
   },
   {
+   "id": "scene_dam_gate_crew_break",
+   "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_gate_crew_break_lod1",
+   "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_gate_crew_break_lod2",
+   "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_gauge_board",
+   "path": "res://assets/models/park/scenes/dam/dam_gauge_board.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_gauge_board_lod1",
+   "path": "res://assets/models/park/scenes/dam/dam_gauge_board_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_gauge_board_lod2",
+   "path": "res://assets/models/park/scenes/dam/dam_gauge_board_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_stoplog_rack",
+   "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_stoplog_rack_lod1",
+   "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_stoplog_rack_lod2",
+   "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_wash_line",
+   "path": "res://assets/models/park/scenes/dam/dam_wash_line.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_wash_line_lod1",
+   "path": "res://assets/models/park/scenes/dam/dam_wash_line_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "scene_dam_wash_line_lod2",
+   "path": "res://assets/models/park/scenes/dam/dam_wash_line_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "licence": "Project-authored",
+    "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
    "id": "shaft_drop",
    "path": "res://assets/models/park/shaft_drop.glb",
    "class": "park_large",
@@ -57216,159 +57372,6 @@
    "exception_why": "Uses World 3 scan-based PBR material slots (8 draws max)."
   },
   {
-   "id": "w3_rope_walk",
-   "path": "res://assets/models/world_three/w3_rope_walk.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/presentation/world3_scenes.gd",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_rope_walk.py",
-    "note": "24 m open ropewalk shed with 7 m hemp-drying poles, Hit_wheel, and Hit_strands nodes."
-   },
-   "exception": {
-    "tris": 16000,
-    "verts": 48000,
-    "draws": 5
-   },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
-  },
-  {
-   "id": "w3_rope_walk_lod1",
-   "path": "res://assets/models/world_three/w3_rope_walk_lod1.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/presentation/world3_scenes.gd",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_rope_walk.py",
-    "note": "Mid LOD1 of w3_rope_walk."
-   },
-   "exception": {
-    "tris": 16000,
-    "verts": 48000,
-    "draws": 5
-   },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
-  },
-  {
-   "id": "w3_rope_walk_lod2",
-   "path": "res://assets/models/world_three/w3_rope_walk_lod2.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/presentation/world3_scenes.gd",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_rope_walk.py",
-    "note": "Far LOD2 of w3_rope_walk."
-   },
-   "exception": {
-    "tris": 16000,
-    "verts": 48000,
-    "draws": 5
-   },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
-  },
-  {
-   "id": "w3_lightning_hut",
-   "path": "res://assets/models/world_three/w3_lightning_hut.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/presentation/world3_scenes.gd",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
-    "note": "Low squat granite-and-sod lightning keeper hut on unequal lashed timber posts, steady amber lamp pane, bent roof rod, Hit_bell, and Hit_spool."
-   },
-   "exception": {
-    "tris": 12000,
-    "verts": 48000,
-    "draws": 6
-   },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
-  },
-  {
-   "id": "w3_lightning_hut_lod1",
-   "path": "res://assets/models/world_three/w3_lightning_hut_lod1.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/presentation/world3_scenes.gd",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
-    "note": "Mid LOD1 of w3_lightning_hut."
-   },
-   "exception": {
-    "tris": 12000,
-    "verts": 48000,
-    "draws": 6
-   },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
-  },
-  {
-   "id": "w3_lightning_hut_lod2",
-   "path": "res://assets/models/world_three/w3_lightning_hut_lod2.glb",
-   "class": "park_large",
-   "ships": true,
-   "loader": "src/presentation/world3_scenes.gd",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
-    "note": "Far LOD2 of w3_lightning_hut."
-   },
-   "exception": {
-    "tris": 12000,
-    "verts": 48000,
-    "draws": 6
-   },
-   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
-  },
-  {
-   "id": "w3_mender_stool",
-   "path": "res://assets/models/world_three/w3_mender_stool.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "Islands park (wired separately)",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_mender_stool.py",
-    "note": "Low three-legged ash stool with weathered wool cap, worn leather work gloves, and a 42 cm wooden netting needle loaded with pale raw-linen twine."
-   },
-   "exception": {
-    "tris": 2000,
-    "verts": 4600,
-    "draws": 3
-   },
-   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
-  },
-  {
-   "id": "w3_mender_stool_lod1",
-   "path": "res://assets/models/world_three/w3_mender_stool_lod1.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "Islands park (wired separately)",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_mender_stool.py",
-    "note": "Mid LOD1 of w3_mender_stool."
-   },
-   "exception": {
-    "tris": 2000,
-    "verts": 4600,
-    "draws": 3
-   },
-   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
-  },
-  {
-   "id": "w3_mender_stool_lod2",
-   "path": "res://assets/models/world_three/w3_mender_stool_lod2.glb",
-   "class": "prop",
-   "ships": true,
-   "loader": "Islands park (wired separately)",
-   "provenance": {
-    "recipe": "tools/blender/world_three/scene_mender_stool.py",
-    "note": "Far LOD2 of w3_mender_stool."
-   },
-   "exception": {
-    "tris": 2000,
-    "verts": 4600,
-    "draws": 3
-   },
-   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
-  },
-  {
    "id": "iron_hatch",
    "path": "res://assets/models/world_three/iron_hatch.glb",
    "class": "park_large",
@@ -57628,6 +57631,39 @@
    "exception_why": "Base shoes (cast_bronze) + hinged Foot (ash_spar, ash_beam, canvas, cast_bronze, tarred_rope) = 6 draws."
   },
   {
+   "id": "w3_glove_bench",
+   "path": "res://assets/models/world_three/w3_glove_bench.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_glove_bench.py",
+    "note": "Weathered ash crew bench with four varied pairs of work gloves and one empty pair-wide gap showing a cleaner outline in the dust; runtime ground-fitted legs and storm rope."
+   }
+  },
+  {
+   "id": "w3_glove_bench_lod1",
+   "path": "res://assets/models/world_three/w3_glove_bench_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_glove_bench.py",
+    "note": "Mid LOD1 of w3_glove_bench."
+   }
+  },
+  {
+   "id": "w3_glove_bench_lod2",
+   "path": "res://assets/models/world_three/w3_glove_bench_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_glove_bench.py",
+    "note": "Far LOD2 of w3_glove_bench."
+   }
+  },
+  {
    "id": "w3_hollow_stone",
    "path": "res://assets/models/world_three/w3_hollow_stone.glb",
    "class": "park_large",
@@ -57716,6 +57752,159 @@
     ],
     "note": "Simple closed collision proxy for w3_hollow_stone matching opening (5.8x5.8), room (9x6.5x7), and flat floor y=0."
    }
+  },
+  {
+   "id": "w3_lightning_hut",
+   "path": "res://assets/models/world_three/w3_lightning_hut.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
+    "note": "Low squat granite-and-sod lightning keeper hut on unequal lashed timber posts, steady amber lamp pane, bent roof rod, Hit_bell, and Hit_spool."
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 48000,
+    "draws": 6
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
+  },
+  {
+   "id": "w3_lightning_hut_lod1",
+   "path": "res://assets/models/world_three/w3_lightning_hut_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
+    "note": "Mid LOD1 of w3_lightning_hut."
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 48000,
+    "draws": 6
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
+  },
+  {
+   "id": "w3_lightning_hut_lod2",
+   "path": "res://assets/models/world_three/w3_lightning_hut_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
+    "note": "Far LOD2 of w3_lightning_hut."
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 48000,
+    "draws": 6
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
+  },
+  {
+   "id": "w3_mender_stool",
+   "path": "res://assets/models/world_three/w3_mender_stool.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Islands park (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_mender_stool.py",
+    "note": "Low three-legged ash stool with weathered wool cap, worn leather work gloves, and a 42 cm wooden netting needle loaded with pale raw-linen twine."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
+  },
+  {
+   "id": "w3_mender_stool_lod1",
+   "path": "res://assets/models/world_three/w3_mender_stool_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Islands park (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_mender_stool.py",
+    "note": "Mid LOD1 of w3_mender_stool."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
+  },
+  {
+   "id": "w3_mender_stool_lod2",
+   "path": "res://assets/models/world_three/w3_mender_stool_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Islands park (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_mender_stool.py",
+    "note": "Far LOD2 of w3_mender_stool."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
+  },
+  {
+   "id": "w3_rope_walk",
+   "path": "res://assets/models/world_three/w3_rope_walk.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_rope_walk.py",
+    "note": "24 m open ropewalk shed with 7 m hemp-drying poles, Hit_wheel, and Hit_strands nodes."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 5
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
+  },
+  {
+   "id": "w3_rope_walk_lod1",
+   "path": "res://assets/models/world_three/w3_rope_walk_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_rope_walk.py",
+    "note": "Mid LOD1 of w3_rope_walk."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 5
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
+  },
+  {
+   "id": "w3_rope_walk_lod2",
+   "path": "res://assets/models/world_three/w3_rope_walk_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_rope_walk.py",
+    "note": "Far LOD2 of w3_rope_walk."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 5
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
   },
   {
    "id": "bc_floor_bulged",
@@ -59713,8 +59902,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -59724,8 +59913,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -59735,8 +59924,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -59779,8 +59968,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -59790,8 +59979,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -59801,8 +59990,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60010,8 +60199,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60021,8 +60210,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived tangent-space normal)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60032,8 +60221,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived calibrated roughness)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60076,8 +60265,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60087,8 +60276,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived tangent-space normal)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60098,8 +60287,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived calibrated roughness)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60131,8 +60320,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_normal()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60142,8 +60331,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_roughness()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60174,7 +60363,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless procedural bake, wrap diff <= 0.0002)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60184,7 +60374,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60194,7 +60385,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60237,8 +60429,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
-    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
-    "note": "512x512 seamless pale dry 3-strand helical manila/hemp rope albedo (runs along V, wraps U)."
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60248,8 +60440,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
-    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
-    "note": "512x512 seamless tangent-space normal map (+Y up) for mooring rope."
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60259,8 +60451,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
-    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
-    "note": "512x512 seamless roughness map for mooring rope."
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60270,8 +60462,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
-    "note": "1024x1024 tileable vivid signal-orange painted surface albedo (no wood grain)."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60281,8 +60473,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
-    "note": "1024x1024 tileable normal map for signal-orange paint."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60292,8 +60484,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
-    "note": "1024x1024 tileable roughness map for signal-orange paint."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60303,7 +60495,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless riveted teal enamel bake, wrap diff <= 0.0002)"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60313,7 +60506,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60323,7 +60517,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60443,7 +60638,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless wired glass bake, wrap diff <= 0.0004)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60453,7 +60649,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60463,7 +60660,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60704,9 +60902,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze hammered bronze)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "none",
-    "note": "Plain cast hammered bronze, soft overlapping peen marks, subtle green patina in lows, bright worn highs. No panels or rivets."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60716,8 +60913,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze tangent-space normal)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "none"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60727,8 +60924,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze roughness)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "none"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -60738,9 +60935,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope laid hemp rope)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v",
-    "note": "Single thick 3-strand laid rope along V, near black tarred valleys with brown hemp strands."
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60750,8 +60946,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope tangent-space normal)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60761,8 +60957,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope roughness)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -60890,6 +61086,30 @@
     "recipe": "tools/pack_surfaces.py",
     "source": "assets/textures/surfaces/foundry.LICENSE.txt (Poly Haven, CC0)",
     "note": "2D array (4x3, 1024 px layers), OpenGL normal with roughness in alpha, for the Brindle cast house arena"
+   }
+  },
+  {
+   "id": "granite_plain.webp",
+   "path": "res://assets/textures/surfaces/granite_plain.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/granite_plain.py",
+    "source": "assets/textures/surfaces/world_three.LICENSE.txt (Poly Haven, CC0)",
+    "note": "marble_cliff_05 in the grey of World 3's granite, for the title, where no park's scans are loaded"
+   }
+  },
+  {
+   "id": "granite_plain_n.webp",
+   "path": "res://assets/textures/surfaces/granite_plain_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/granite_plain.py",
+    "source": "assets/textures/surfaces/world_three.LICENSE.txt (Poly Haven, CC0)",
+    "note": "OpenGL normal of the same scan"
    }
   },
   {
@@ -61032,8 +61252,7 @@
    "ships": true,
    "loader": "res://src/ui/ui_tokens.gd nine_patch()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + 9-patch post-process (256x256, M=32, opaque #3E2219 center)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "drawn as HTML and CSS: dark steel plate with one worn upper edge, rendered to 256x256, 9-patch M=32"
    }
   },
   {
@@ -61043,8 +61262,7 @@
    "ships": true,
    "loader": "res://src/ui/ui_tokens.gd nine_patch()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + 9-patch post-process (256x256, M=32, opaque #242A28 center)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "drawn as HTML and CSS: dark steel plate with one worn upper edge, rendered to 256x256, 9-patch M=32"
    }
   },
   {
@@ -61054,8 +61272,7 @@
    "ships": true,
    "loader": "res://src/ui/ui_tokens.gd nine_patch()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + 9-patch post-process (256x256, M=32, opaque #10262A center, zero bolts, #9DFF3C corner seam)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "drawn as HTML and CSS: dark steel plate with one worn upper edge, rendered to 256x256, 9-patch M=32"
    }
   },
   {
@@ -61065,8 +61282,7 @@
    "ships": true,
    "loader": "res://src/ui/ui_tokens.gd nine_patch()",
    "provenance": {
-    "recipe": "gemini-api image -m gemini-nano-banana-3 + 9-patch post-process (256x256, M=32, opaque #161918 center, rough chalk rule + masking tape corners)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "drawn as HTML and CSS: dark steel plate with one worn upper edge, rendered to 256x256, 9-patch M=32"
    }
   },
   {
@@ -61082,8 +61298,8 @@
    "ships": true,
    "loader": "assets/materials/dig_mechanical/enamel.tres (Camp Hub and Dig enamel)",
    "provenance": {
-    "recipe": "tools/nano_banana/generate_pbr_suite.py + process_pbr_suite.py",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -63061,6 +63277,8 @@
   "geyser_launcher_drum",
   "geyser_launcher_fittings",
   "geyser_launcher_grate",
+  "granite_plain.webp",
+  "granite_plain_n.webp",
   "granite_tops.webp",
   "grapple_cannon_drive",
   "grapple_cannon_head",
@@ -63887,6 +64105,18 @@
   "sand_ground_height",
   "sand_ground_normal",
   "sand_ground_roughness",
+  "scene_dam_gate_crew_break",
+  "scene_dam_gate_crew_break_lod1",
+  "scene_dam_gate_crew_break_lod2",
+  "scene_dam_gauge_board",
+  "scene_dam_gauge_board_lod1",
+  "scene_dam_gauge_board_lod2",
+  "scene_dam_stoplog_rack",
+  "scene_dam_stoplog_rack_lod1",
+  "scene_dam_stoplog_rack_lod2",
+  "scene_dam_wash_line",
+  "scene_dam_wash_line_lod1",
+  "scene_dam_wash_line_lod2",
   "scorched_concrete_detail.png",
   "scrap_coin",
   "scrap_crate",
@@ -64318,11 +64548,23 @@
   "w3_cast_bronze_albedo.png",
   "w3_cast_bronze_normal.png",
   "w3_cast_bronze_roughness.png",
+  "w3_glove_bench",
+  "w3_glove_bench_lod1",
+  "w3_glove_bench_lod2",
   "w3_highdraft_wind_pylon",
   "w3_hollow_stone",
   "w3_hollow_stone_far",
   "w3_hollow_stone_mid",
   "w3_hollow_stone_solid",
+  "w3_lightning_hut",
+  "w3_lightning_hut_lod1",
+  "w3_lightning_hut_lod2",
+  "w3_mender_stool",
+  "w3_mender_stool_lod1",
+  "w3_mender_stool_lod2",
+  "w3_rope_walk",
+  "w3_rope_walk_lod1",
+  "w3_rope_walk_lod2",
   "w3_scrap_block",
   "w3_scrap_block_lod1",
   "w3_scrap_block_lod2",
@@ -64357,15 +64599,6 @@
   "w3_stone_b",
   "w3_stone_b_lod1",
   "w3_stone_b_lod2",
-  "w3_lightning_hut",
-  "w3_lightning_hut_lod1",
-  "w3_lightning_hut_lod2",
-  "w3_net_frame",
-  "w3_net_frame_lod1",
-  "w3_net_frame_lod2",
-  "w3_rope_walk",
-  "w3_rope_walk_lod1",
-  "w3_rope_walk_lod2",
   "w3_tarred_rope_albedo.png",
   "w3_tarred_rope_normal.png",
   "w3_tarred_rope_roughness.png",

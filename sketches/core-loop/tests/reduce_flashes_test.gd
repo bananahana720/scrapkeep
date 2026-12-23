@@ -2,14 +2,13 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
-const EdgeFlash := preload("res://src/presentation/edge_flash.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Reduce flashes (Andrew, design question 7, 17 Oct 2026): a saved toggle on the settings
 # page that cuts the brightness of flashes and stops strobes. Measured on the real nodes:
-# the hit edge flash, glyph alphas, an enemy's hit whitening, the tenacity bracket's blink,
-# comic sound words and FlashGuard's rate cap; plus the save round trip and launch. Rendered peak brightness
+# the edge tint, glyph alphas, an enemy's hit whitening, the tenacity bracket's blink,
+# that no sound word is written, and FlashGuard's rate cap; plus the save round trip and launch. Rendered peak brightness
 # per site comes from tools/flash_capture.gd and still_compare --peak.
 
 var _t := T.new("reduce_flashes_test")
@@ -75,18 +74,17 @@ func _sites() -> void:
 	var vfx = _game.presentation.vfx
 	var ball: Vector3 = _game.player.ball_position()
 
-	# RF-4: the hit edge flash keeps the information share, still visible.
+	# RF-4: the edge tint keeps the information share, still visible.
 	_game.set_reduce_flashes(false)
-	edge.flash(Vector2.LEFT, Color.RED, 0.8, 0.4)
+	edge.pulse_rim(Color.RED, 0.8, 0.4)
 	var full: float = edge.alpha
 	_game.set_reduce_flashes(true)
-	edge.flash(Vector2.LEFT, Color.RED, 0.8, 0.4)
-	_t.near("RF-4 edge flash keeps the information share", edge.alpha, full * FlashGuard.INFO_SHARE)
+	edge.pulse_rim(Color.RED, 0.8, 0.4)
+	_t.near("RF-4 the edge tint keeps the information share", edge.alpha, full * FlashGuard.INFO_SHARE)
 	_game.set_reduced_motion(true)
-	edge.flash(Vector2.LEFT, Color.RED, 0.8, 0.4)
-	_t.check("RF-4 with reduced motion too, the lower share wins and the hit still reads", absf(edge.alpha - full * SettingsStore.REDUCED_FLASH) < 0.001 and edge.alpha > 0.1, "%f" % edge.alpha)
+	edge.pulse_rim(Color.RED, 0.8, 0.4)
+	_t.check("RF-4 with reduced motion too, the lower share wins and it still shows", absf(edge.alpha - full * SettingsStore.REDUCED_FLASH) < 0.001 and edge.alpha > 0.1, "%f" % edge.alpha)
 	_game.set_reduced_motion(false)
-	_notch(edge)
 
 	# RF-5: a pop glyph drops to the decorative share, a reach ring to the information share.
 	_game.set_reduce_flashes(false)
@@ -129,30 +127,13 @@ func _sites() -> void:
 	_t.check("RF-7 the bracket blinks off normally and holds steady with the toggle", blinked_off and holds._bracket.visible, "off-phase visible %s" % holds._bracket.visible)
 	holds.immune_left = 0.0
 
-	# RF-9: comic sound words (player and machine) dim their coloured face, keep their ink outline.
-	var pfx = _game.presentation.player_fx
+	# RF-9: no sound word is written over a hit, so there is none to dim.
 	var mfx = _game.presentation.machine_fx
-	var faces := {}
 	for mode in [false, true]:
 		_game.set_reduce_flashes(mode)
-		for w in pfx._words:
-			w["t"] = 1.0
-			(w["node"] as Label3D).visible = false
-		pfx._last_word = -1.0e9
-		pfx._word_seen = {}
-		var stamped: bool = pfx.word("wham", ball + Vector3.UP * 1.8)
-		var label: Label3D = null
-		for w in pfx._words:
-			if w["id"] == "wham" and (w["node"] as Label3D).visible:
-				label = w["node"]
-		mfx.word("KLANG", ball + Vector3.UP * 2.0, Color(0.9, 0.7, 0.3), true)
-		var mlabel: Label3D = mfx._words[(mfx._word_next - 1 + mfx._words.size()) % mfx._words.size()]["node"]
-		faces[mode] = {"stamped": stamped, "player": label.modulate.a if label != null else -1.0, "player_ink": label.outline_modulate.a if label != null else -1.0,
-			"machine": mlabel.modulate.a, "machine_ink": mlabel.outline_modulate.a}
-	_t.check("RF-9 a player sound word's face keeps the information share, its outline stays", faces[false]["stamped"] and faces[true]["stamped"] \
-		and absf(faces[true]["player"] - faces[false]["player"] * FlashGuard.INFO_SHARE) < 0.001 and faces[true]["player_ink"] == faces[false]["player_ink"], "%s" % [faces])
-	_t.check("RF-9 a machine word's face keeps the information share, its outline stays", absf(faces[true]["machine"] - faces[false]["machine"] * FlashGuard.INFO_SHARE) < 0.001 \
-		and faces[true]["machine_ink"] == faces[false]["machine_ink"], "%s" % [faces])
+		var written: bool = mfx.word("KLANG", ball + Vector3.UP * 2.0, Color(0.9, 0.7, 0.3), true)
+		var up: Array = _game.presentation.find_children("*", "Label3D", true, false).filter(func(label): return label.is_visible_in_tree() and label.text == "KLANG")
+		_t.check("RF-9 no sound word is written, reduced %s" % mode, not written and up.is_empty(), "written %s, up %s" % [written, up])
 
 	# RF-8: no repeating pulse over 3 Hz.
 	_t.check("RF-8 the rate cap is 3 Hz", FlashGuard.rate(20.0) <= 3.0 and FlashGuard.rate(2.0) == 2.0 and FlashGuard.blink(false), "cap")
@@ -168,35 +149,3 @@ func _distance(a: Color, b: Color) -> float:
 func _finish() -> void:
 	_game.set_reduce_flashes(false)
 	quit(_t.verdict())
-
-
-# RF-4b (FX-06): the flash dims, but a hit from a known side also gets a steady ink notch on that
-# edge, the same NOTCH_S in every mode, inside the screen with its tip on the edge toward the
-# source. An unknown source flashes every edge and draws no notch.
-func _notch(edge) -> void:
-	var shown := []
-	for mode in [[false, false], [true, false], [false, true], [true, true]]:
-		_game.set_reduce_flashes(mode[0])
-		_game.set_reduced_motion(mode[1])
-		edge.flash(Vector2.LEFT, Color.RED, 0.3, 0.4)
-		edge._process(EdgeFlash.NOTCH_S - 0.05)
-		var held: bool = edge.notch_shown()
-		edge._process(0.06)
-		shown.append([held, edge.notch_shown()])
-	_game.set_reduce_flashes(false)
-	_game.set_reduced_motion(false)
-	_t.eq("RF-4b the notch holds NOTCH_S in every mode, then clears", shown, [[true, false], [true, false], [true, false], [true, false]])
-	edge.flash(Vector2.ZERO, Color.RED, 0.3, 0.4)
-	_t.check("RF-4b an unknown source draws no notch", not edge.notch_shown())
-	var view := Vector2(1600, 900)
-	var inside := Rect2(Vector2.ZERO, view)
-	var placed := true
-	for i in 720:
-		var toward := Vector2.from_angle(TAU * i / 720.0)
-		var wedge: PackedVector2Array = EdgeFlash.notch_points(toward, view)
-		var tip := wedge[0]
-		var on_edge := minf(minf(tip.x, view.x - tip.x), minf(tip.y, view.y - tip.y)) <= EdgeFlash.NOTCH_INSET + 0.5
-		var facing := (tip - view * 0.5).normalized().dot(toward.normalized()) > 0.7
-		placed = placed and on_edge and facing and Array(wedge).all(func(p): return inside.has_point(p))
-	_t.check("RF-4b the notch's tip sits on the edge toward the source, the wedge on screen", placed)
-
