@@ -19,6 +19,7 @@ func _run() -> void:
 	for hz: int in [60, 90, 120]:
 		for slope: float in [0.0, -0.08]:
 			_throws_its_load(hz, slope)
+		_is_heard_to_topple(hz)
 	quit(_t.verdict())
 
 
@@ -65,6 +66,35 @@ func _throws_its_load(hz: int, slope: float) -> void:
 	_t.check("%s: none sinks in" % what, under > 0.0, "%.2f m" % under)
 	_t.check("%s: they come down ahead of the ball" % what, ahead > 1.0, "%.1f m" % ahead)
 	_t.check("%s: and lie still soon after" % what, still - first < 2.6 and first < INF, "%.1f s" % (still - first))
+	show.free()
+
+
+# It wins against a slow ball, and topples over on its lap of honour.
+func _is_heard_to_topple(hz: int) -> void:
+	var show := BarrowShow.new()
+	show.open = func(_path: String) -> AudioStream: return AudioStreamGenerator.new()
+	root.add_child(show)
+	show.setup({"way": [[0.0, 0.0], [0.0, 60.0]], "wide_m": 8.0}, 3, func(_x: float, _z: float) -> float: return 0.0)
+	var ball := Vector3(0.0, 1.0, -40.0)
+	var falls := 0
+	var early := 0
+	var ringing := 0
+	var over := 0.0
+	for i in hz * 16:
+		ball.z += 12.0 / hz
+		show.step(1.0 / hz, ball, Vector3.BACK * 12.0)
+		var now := show.happened.any(func(one: Array) -> bool: return one[0] == "falls")
+		show.happened.clear()
+		var loud := show.load_out().filter(func(loose: Node3D) -> bool: return _voice(loose).playing).size()
+		falls += 1 if now else 0
+		if ringing == 0:
+			ringing = loud
+			over = absf(show.race.roll)
+		if falls == 0:
+			early = maxi(early, loud)
+	_t.eq("%d Hz: the winner topples over once" % hz, falls, 1)
+	_t.eq("%d Hz: and all it carries is heard, which was quiet until then" % hz, [early, ringing], [0, 4])
+	_t.check("%d Hz: as its side meets the ground" % hz, over > 1.2, "%.2f rad" % over)
 	show.free()
 
 

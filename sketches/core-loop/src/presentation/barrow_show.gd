@@ -36,6 +36,9 @@ const SOUNDS := {
 }
 # As the barrow lands from a jump, its load only stirs.
 const STIR := 0.3
+# When it topples over on its lap of honour, all of it rattles at once as its side meets the ground: that far over.
+const TOPPLE := 0.6
+const TOPPLED := 1.25
 const HEAR_M := 9.0
 const GRAVITY := 22.0
 const BOUNCE := 0.48
@@ -50,6 +53,7 @@ var _wheel := Node3D.new()
 var _load: Array[Loose] = []
 var _spilt := -1.0
 var _stirs := 0
+var _toppling := false
 # What happened since the last read, the race and the load: [what, where, how hard].
 var happened: Array = []
 # Where a sound comes from: path in, stream out.
@@ -124,7 +128,13 @@ func step(dt: float, ball: Vector3, velocity: Vector3) -> void:
 		elif thing[0] == "lands":
 			_load[_stirs % _load.size()].sound(STIR)
 			_stirs += 1
+		elif thing[0] == "falls":
+			_toppling = true
 	race.happened.clear()
+	if _toppling and absf(race.roll) >= TOPPLED:
+		_toppling = false
+		for loose in _load:
+			loose.sound(TOPPLE)
 	_draw()
 	_fly(dt)
 
