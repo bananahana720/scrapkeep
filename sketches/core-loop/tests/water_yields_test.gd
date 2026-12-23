@@ -57,9 +57,9 @@ func _run() -> void:
 	var path := PipeSweep.frames(ROW)
 	_spot = path[SPOT]
 	for rate in RATES:
-		Engine.physics_ticks_per_second = rate
+		await _at_rate(rate)
 		await _yields(rate)
-	Engine.physics_ticks_per_second = 60
+	await _at_rate(60)
 	var stubborn := _channel(Stubborn.new(), ROW)
 	_ride(0.0)
 	_rider.key = AGAINST
@@ -69,6 +69,14 @@ func _run() -> void:
 	_rider.free()
 	await _dry_plate(path)
 	quit(_t.verdict())
+
+
+## Steps still owed to the running frame keep the old length, so the new rate starts with the next one. physics_frame
+## comes before the nodes step: from here on, each wait for it is one whole step.
+func _at_rate(rate: int) -> void:
+	Engine.physics_ticks_per_second = rate
+	await process_frame
+	await physics_frame
 
 
 func _yields(rate: int) -> void:
@@ -137,9 +145,9 @@ func _ride(aside: float) -> void:
 	_rider.drive_basis = Basis.looking_at(_spot.forward)
 
 
+## One step of the water. A slow frame takes several steps, so frames are not counted.
 func _step() -> void:
 	await physics_frame
-	await process_frame
 
 
 ## The water's pull toward the inside of the bend.
