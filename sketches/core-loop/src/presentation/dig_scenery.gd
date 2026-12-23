@@ -263,7 +263,7 @@ func _park_step() -> bool:
 		5:
 			var patch: Dictionary = ParkDefs.FLOOR_PATCHES.get(_sites.map.title, {})
 			if patch.has("gallery"):
-				MineGallery.hang(_fx, patch.gallery, Transform3D.IDENTITY, _sites.height)
+				MineGallery.hang(_fx, patch.gallery, Transform3D.IDENTITY, _sites.height, _vault != null)
 			_fit_volumes(_scenery)
 			_fx.finish_build()
 			_phase = 6

@@ -352,7 +352,7 @@ static func style_of(id: String) -> int:
 		return 0
 	if id in ["spill_falls_mist", "lm_dam_foot_mist"]:
 		return 7
-	if id in ["weather_dust_streaks", "lm_sinkhole_vortex"]:
+	if id == "weather_dust_streaks":
 		return 6
 	if id in ["dig_rockfall_dust", "dig_vent_steam", "dig_drill_grit"]:
 		return 5
