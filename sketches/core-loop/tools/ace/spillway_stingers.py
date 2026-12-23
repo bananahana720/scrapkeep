@@ -23,7 +23,6 @@ world). In the Spillway's D Dorian they are:
   sting_cold_open        a plucked climb: D A C D, the run's first morning
   sting_rivet_cage       KLANG: a cage-bar clang, then a bright release bell on A
   sting_warden_reveal    a low brass fall onto the flat second (D to Eb), a held sub
-  sting_bowl_handoff     a horn call down from A to D into Brindle's bowl
   sting_spillway_clear   a bell run up the scale, D to D, and a held major sixth glint
 
 The Dig (E Phrygian) plays the first four an octave and more lower: a dark pluck that rubs the flat second, heavy
@@ -52,7 +51,7 @@ from cut_stingers import PROJECT, RATE, finish, level, lufs, true_peak_db, write
 ZONES = {"1_1": 0, "1_2": 2}
 CUES = ("riser_dam_siren", "drop_flood_horn", "drop_flash_flood", "drop_spill_dropship", "drop_relic_wake",
         "drop_spill_boiler", "drop_cracked_wall", "drop_reactor_blow", "drop_sluice_surge")
-STINGS = ("sting_cold_open", "sting_rivet_cage", "sting_warden_reveal", "sting_bowl_handoff", "sting_spillway_clear")
+STINGS = ("sting_cold_open", "sting_rivet_cage", "sting_warden_reveal", "sting_spillway_clear")
 DAM = ("riser_dam_siren", "drop_flood_horn", "drop_flash_flood", "drop_spill_dropship", "drop_relic_wake", "drop_spill_boiler")
 FLUME = ("drop_flash_flood", "drop_spill_dropship", "drop_relic_wake", "drop_cracked_wall", "drop_reactor_blow", "drop_sluice_surge")
 BY_ZONE = {"1_1": DAM, "1_2": FLUME}
@@ -317,18 +316,6 @@ def sting_warden_reveal(w):
         glass = bell(w["lead"] + w["tension"] + 12, 1.5 + tail, 1.2, w["bell"]) * (0.6 + 0.4 * np.sin(2 * np.pi * 9.0 * st))
         x += place(n, 0.5, glass * np.minimum(st / 0.3, 1.0) * w["shimmer"])
     return x
-
-
-def sting_bowl_handoff(w):
-    n = int(2.0 * RATE)
-    harmonics, rolloff = w["brass"]
-    vibrato, attack = 0.15 * w["vibrato"], w["attack"]
-    call1 = tone(w["lead"] - 5, 0.7, harmonics, rolloff, vibrato) * env(t_of(0.7), 0.04 * attack, 0.4, 0.1)
-    call2 = tone(w["lead"] - 12, 1.3, harmonics, rolloff, vibrato) * env(t_of(1.3), 0.04 * attack, 0.6, 0.3)
-    lo, hi, cut, amount = w["rumble"]
-    tail = lowpass(noise(n, lo, hi), cut) * env(t_of(2.0), 0.4, 0.6, 0.2) * amount
-    call1, call2 = (choke(drive(call, w["drive"]), w["choke"]) for call in (call1, call2))
-    return place(n, 0.0, call1) + place(n, 0.5, call2) + tail
 
 
 def sting_spillway_clear(w):

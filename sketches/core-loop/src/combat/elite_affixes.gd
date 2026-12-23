@@ -9,6 +9,9 @@ const WordBudget := preload("res://src/core/word_budget.gd")
 
 const FLASH_ALPHA_SHARE := 0.35
 const FLASH_SPIKE_SHARE := 0.30
+const RIGS := "affix_rig"
+# The machine that says its name keeps it until another warning one is this much nearer to the ball.
+const NAME_KEEP_M := 3.0
 
 
 static func reset_for_tests() -> void:
@@ -317,6 +320,8 @@ static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius
 	rig.name = "EliteAffixRig"
 	rig.set_meta("affix_id", affix_id)
 	rig.set_meta("affix_tier", t)
+	rig.set_meta("warns", false)
+	rig.add_to_group(RIGS)
 	var crown := MeshInstance3D.new()
 	crown.name = "AffixCrown"
 	crown.mesh = crown_mesh(affix_id)
@@ -353,9 +358,12 @@ static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius
 	badge.fixed_size = true
 	badge.pixel_size = 0.0019
 	badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	badge.modulate = Palette.SAND
+	badge.modulate = Palette.LEDGER_CREAM
 	badge.outline_modulate = Palette.CHARCOAL
-	badge.outline_size = 7
+	badge.outline_size = 14
+	badge.no_depth_test = true
+	badge.render_priority = 5
+	badge.outline_render_priority = 4
 	badge.position.y = half_height + crown.mesh.get_aabb().end.y * crown.scale.y * 1.24 + 0.91
 	badge.visibility_range_end = 25.0
 	badge.visibility_range_end_margin = 4.0
@@ -404,7 +412,26 @@ static func apply_to_enemy(enemy: Node3D, affix_id: String, affix_world := 1) ->
 	return true
 
 
-static func step_affix_rig(rig: Node3D, delta: float, warn_progress := 0.0, calm := false, flash_guarded := false) -> void:
+# One name at a time: of all the machines that warn, the one nearest to the ball says what it is.
+static func _says_name(rig: Node3D, ball: Vector3) -> bool:
+	if not ball.is_finite() or not rig.is_inside_tree():
+		return true
+	var mine := _name_gap(rig, ball)
+	for other: Node3D in rig.get_tree().get_nodes_in_group(RIGS):
+		if other == rig or not other.get_meta("warns") or not other.is_visible_in_tree():
+			continue
+		var gap := _name_gap(other, ball)
+		if gap < mine or gap == mine and other.get_instance_id() < rig.get_instance_id():
+			return false
+	return true
+
+
+static func _name_gap(rig: Node3D, ball: Vector3) -> float:
+	var says := (rig.get_node("ShapeCarrier") as Label3D).visible
+	return rig.global_position.distance_to(ball) - (NAME_KEEP_M if says else 0.0)
+
+
+static func step_affix_rig(rig: Node3D, delta: float, warn_progress := 0.0, calm := false, flash_guarded := false, ball := Vector3.INF) -> void:
 	if rig == null or not is_instance_valid(rig):
 		return
 	var reduced := calm or MotionPrefs.reduced_motion
@@ -413,7 +440,8 @@ static func step_affix_rig(rig: Node3D, delta: float, warn_progress := 0.0, calm
 	var badge := rig.get_node("ShapeCarrier") as Label3D
 	var tier := int(rig.get_meta("affix_tier", 1))
 	var u := clampf(warn_progress, 0.0, 1.0)
-	badge.visible = u > 0.0
+	rig.set_meta("warns", u > 0.0)
+	badge.visible = u > 0.0 and _says_name(rig, ball)
 	if not reduced:
 		aura.rotate_y(-delta * lerpf(0.8, 3.0, u))
 		# Keep the working end aligned with the attack even while idling.

@@ -55,7 +55,7 @@ class ParkWins:
 		relay.relay.begin()
 		relay.relay_wave_s = 100.0
 		relay.relay_gap_s = 100.0
-		_watch_relay(relay, relay.relay.rule.T, relay.global_position)
+		_watch_relay(relay, relay.relay.rule["T"], relay.global_position)
 		var altar := _build("ambush_altar", Vector2(130, 100))
 		altar.started = true
 		_watch_ambush(altar, altar.global_position, 0.0)

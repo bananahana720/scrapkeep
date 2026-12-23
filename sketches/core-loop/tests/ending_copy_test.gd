@@ -2,7 +2,8 @@
 extends SceneTree
 
 # Rule (src/ui/ending_sequence.gd, unit ST3): world k's picture shows world k's two ENDING lines
-# in order, then the credits show close and sign over supper. Every ENDING line is at most 14 words.
+# in order; no words stand under the supper, but its table still turns to each closing line's node, and
+# to ENDING.empty_to when the home list is empty. Every ENDING line is at most 14 words.
 # ending_pictures_test owns what each picture shows.
 
 const Game := preload("res://src/game.gd")
@@ -25,22 +26,26 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_copy_table()
+	# With "isles" home the list holds every closing line; with nobody home it ends on empty_to.
+	await _ending_of(["isles"], Worlds.ENDING.close_to)
+	await _ending_of([], [Worlds.ENDING.close_to[0], Worlds.ENDING.empty_to])
+	quit(_t.verdict())
+
+
+func _ending_of(freed: Array, looked_at: Array) -> void:
 	await _boot()
 	await _frames(2)
 	_game.flow.enter_stage(StageDefs.COUNT, Vector3.ZERO, false)
 	await _frames(2)
 	_t.check("fixture has no Dig geometry", not _game.ctx.terrain.is_built(StageDefs.first_of(2)))
-	# Every closing line plays only for a run that brought Tally home.
-	_game.run.extra[_game.run.FREED_KEY] = ["isles"]
+	_game.run.extra[_game.run.FREED_KEY] = freed
 	_force_win()
 	var seq = _game.screens.ending_sequence
-	if not _t.check("ending sequence starts", is_instance_valid(seq) and seq.active):
-		_finish()
-		return
-	seq.set_process(false)
-	_play_copy(seq)
-	seq.skip()
-	_finish()
+	if _t.check("ending sequence starts", is_instance_valid(seq) and seq.active):
+		seq.set_process(false)
+		_play_copy(seq, looked_at)
+		seq.skip()
+	_game.free()
 
 
 func _boot() -> void:
@@ -70,7 +75,8 @@ func _copy_table() -> void:
 	_t.eq("each closing line says who it is about", Worlds.ENDING.close_about.size(), Worlds.ENDING.close.size())
 	_t.eq("with Tally home both closing lines play", Worlds.ending_close(["tally"]), Worlds.ENDING.close)
 	_t.eq("without Tally the Tally line stays unsaid", Worlds.ending_close(["runner_gunner"]), [Worlds.ENDING.close[0]])
-	_t.eq("with nobody home the empty place is named", Worlds.ending_close([]), [Worlds.ENDING.close[0], Worlds.BOSSES.mind.epitaph])
+	_t.eq("with nobody home no further words come", Worlds.ending_close([]), [Worlds.ENDING.close[0]])
+	_t.eq("and the table still looks at the empty place", Worlds.ending_close_to([], 1), Worlds.ENDING.empty_to)
 	var longest := 0
 	var fragment := false
 	for line in lines:
@@ -81,8 +87,10 @@ func _copy_table() -> void:
 	_t.eq("no ENDING line repeats", _unique(lines).size(), lines.size())
 
 
-func _play_copy(seq) -> void:
+func _play_copy(seq, looked_at: Array) -> void:
 	var seen: Array = []
+	var under_supper: Array = []
+	var looks: Array = []
 	var step := 0.25
 	var t := 0.0
 	var phase_seen: Array = []
@@ -91,14 +99,21 @@ func _play_copy(seq) -> void:
 		seq.advance(t - seq.elapsed)
 		if not phase_seen.has(seq.phase):
 			phase_seen.append(seq.phase)
-		if seq.phase != "flyover" and seq._copy.visible and seq._copy.text != "" and not _tail_is(seen, seq._copy.text):
-			seen.append(seq._copy.text)
+		var words: String = seq.words_shown()
+		if seq.phase in ["credits", "supper"]:
+			if words != "":
+				under_supper.append(words)
+			var look: String = seq.supper.heeding()
+			if look != "" and not _tail_is(looks, look):
+				looks.append(look)
+		elif seq.phase != "flyover" and words != "" and not _tail_is(seen, words):
+			seen.append(words)
 	var want: Array = []
 	for world in Worlds.ROWS:
 		want.append_array(Worlds.ENDING.log[int(world.id)])
-	want.append_array(Worlds.ENDING.close)
-	want.append(Worlds.ENDING.sign)
-	_t.eq("ST3-1 copy plays each world's rows, then close, then sign, once each", seen, want)
+	_t.eq("ST3-1 copy plays each world's rows once each", seen, want)
+	_t.check("no words stand under the supper", under_supper.is_empty(), str(under_supper.slice(0, 1)))
+	_t.eq("the table turns to what each closing line is about", looks, looked_at)
 	_t.eq("phases run fly-over, copy, credits, supper", phase_seen, ["flyover", "copy", "credits", "supper"])
 
 
@@ -123,8 +138,3 @@ func _force_win() -> void:
 func _frames(count: int) -> void:
 	for i in count:
 		await physics_frame
-
-
-func _finish() -> void:
-	_game.free()
-	quit(_t.verdict())

@@ -416,14 +416,15 @@ func fraction() -> float:
 	return clampf(progress / maxf(0.01, duration), 0.0, 1.0)
 
 
-func advance(delta: float, ball: Vector3, is_sealed := false) -> bool:
+# `low` is false for a ball that only passes far overhead: before the fight that is no arrival.
+func advance(delta: float, ball: Vector3, is_sealed := false, low := true) -> bool:
 	if phase == READY:
 		return false
 	var was_sealed := sealed
 	sealed = is_sealed
 	if was_sealed != sealed:
 		_refresh()
-	if not in_ring(ball):
+	if not in_ring(ball) or (is_sealed and not low):
 		return false
 	phase = CHARGING
 	if is_sealed:

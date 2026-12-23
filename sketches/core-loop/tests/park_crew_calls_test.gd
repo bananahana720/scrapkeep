@@ -19,13 +19,22 @@ const CLIMBS := {2: ["dam", "Brindle"], 4: ["pit", "Waking"], 6: ["islands", "Fo
 var t := T.new("park_crew_calls_test")
 
 
+class Ground:
+	var park := {}
+
+	func map() -> Ground:
+		return self
+
+
 # Use the game's bus and the actual bubble, without an opening, raid or other speech on screen.
 class Workshop extends Node:
 	var game = self
 	var events := GameEvents.new()
 	var flow := Flow.new()
 	var run := RunState.new()
-	var ctx := {"stages": ParkDefs, "profile": null}
+	var terrain := Ground.new()
+	var ctx := {"stages": ParkDefs, "profile": null, "terrain": terrain}
+	var player = null
 	var codex = null
 	var stop := {}
 	var opening = self
@@ -68,37 +77,38 @@ func _run() -> void:
 		host.events.beacon_unsealed.emit(0)
 		t.check("no crew claims a missing gate on stage %d" % stage, not bubble.visible)
 		host.events.beacon_unsealed.emit(stage)
-		_heard(bubble, CREWS[i], "gate %d" % stage)
+		_silent(bubble, "gate %d" % stage)
 		host.events.run_started.emit("")
 		host.events.event_announced.emit(EVENTS[i], 5.0, Vector3.ZERO)
 		t.check("crew waits for %s to land" % EVENTS[i], not bubble.visible)
 		host.events.event_started.emit(EVENTS[i])
-		_heard(bubble, CREWS[i], EVENTS[i])
+		_silent(bubble, EVENTS[i])
 		host.events.run_started.emit("")
 		var alternate: String = ParkDefs.EVENT_RHYTHMS[ParkDefs.of(stage).map].alternate
 		host.events.event_started.emit(alternate)
-		_heard(bubble, CREWS[i], alternate)
+		_silent(bubble, alternate)
 	host.events.run_started.emit("")
 	host.run.stage = 3
 	host.events.world_fact.emit("wall_crumbled", Vector3.ZERO)
-	_heard(bubble, "dig_crew", "a Dig wall gives way")
+	_silent(bubble, "a Dig wall gives way")
 	for job in [[2, "ambush_altar", "flume_crew"], [3, "ambush_altar", "dig_crew"],
 			[4, "hauler_bounty", "moss"], [5, "surge_run", "roost_crew"], [6, "hauler_bounty", "mind"]]:
 		host.run.stage = job[0]
 		host.events.run_started.emit("")
 		host.events.activity_done.emit(job[1], Vector3.ZERO)
-		_heard(bubble, job[2], "%s on stage %d" % [job[1], job[0]])
+		_silent(bubble, "%s on stage %d" % [job[1], job[0]])
 	for stage in FRONTS:
 		host.run.stage = stage
 		host.events.run_started.emit("")
 		host.events.event_started.emit(FRONTS[stage])
-		_heard(bubble, CREWS[stage - 1], FRONTS[stage])
+		_silent(bubble, FRONTS[stage])
 		var zone := "%d-2" % ParkDefs.world_of(stage)
 		var lines := LoreRows.ROWS.filter(func(r): return r.zone == zone and r.kind == "exchange")
 		var intro := LoreRows.ROWS.filter(func(r): return r.zone == zone and r.get("subject") == "warden")
 		t.check(zone + " carries the previous park into the first line", lines[0].text.to_lower().contains(CLIMBS[stage][0]))
 		t.check(zone + " the local crew answers", lines.any(func(r): return LoreRows.voice_of(r) == CREWS[stage - 1]))
 		t.check(zone + " the Warden sighting names the boss ahead", intro[0].text.contains(CLIMBS[stage][1]))
+	await _park_lines(host, bubble)
 	var before := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
@@ -106,6 +116,41 @@ func _run() -> void:
 	Engine.physics_ticks_per_second = before
 	host.free()
 	quit(t.verdict())
+
+
+# A park's own first line is said once, after the crew's hello and in the same bubble.
+func _park_lines(host: Workshop, bubble: Bubble) -> void:
+	for row in [[3, "headframe"], [4, "sinkhole"], [5, "sky_island"], [6, "spire"]]:
+		host.run.stage = row[0]
+		host.terrain.park = {"landmark": {"kind": row[1]}}
+		var line: String = "Moss: " + LoreRows.arrival_line(row[1])["line"]
+		host.events.run_started.emit("")
+		host.events.stage_entered.emit(row[0], false)
+		await _frames(2)
+		t.check("the hello comes first at the %s" % row[1], bubble.visible and bubble.mood == "exchange", bubble.text)
+		bubble.dismiss_exchange()
+		await _frames(2)
+		t.eq("then Moss's line at the %s" % row[1], [bubble.visible, bubble.text], [true, line])
+		await _spoken(bubble)
+		host.events.stage_entered.emit(row[0], true)
+		await _frames(3)
+		t.check("a second try at the %s starts without it" % row[1], not bubble.visible, bubble.text)
+	host.terrain.park = {}
+	host.events.run_started.emit("")
+	await _frames(2)
+	t.check("nothing is said twice", not bubble.visible, bubble.text)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await process_frame
+
+
+# The line that is up goes, and its fade is over.
+func _spoken(bubble: Bubble) -> void:
+	bubble.hush()
+	while bubble.visible:
+		await process_frame
 
 
 func _handoffs(host: Workshop, bubble: Bubble, hz: int) -> void:
@@ -139,6 +184,11 @@ func _handoffs(host: Workshop, bubble: Bubble, hz: int) -> void:
 			await process_frame
 			await process_frame
 			t.check(tag + "drops a queued direction if the job ended", not bubble.visible, bubble.text)
+
+
+# The radio keeps only what a player needs there and then: these happenings have rows it no longer says.
+func _silent(bubble: Bubble, cause: String) -> void:
+	t.check("the radio says nothing for %s" % cause, not bubble.visible, bubble.text)
 
 
 func _heard(bubble: Bubble, who: String, cause: String) -> void:

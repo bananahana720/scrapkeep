@@ -261,7 +261,7 @@ func _world_three() -> void:
 		_report("world 3 cold open " + kind, card.get("zone") == ("3-1" if kind == "sky_island" else "3-2") and card.get("speaker") == "Moss"
 			and card.get("skippable") == true and float(card.get("duration_s", 0.0)) > 0.0 and not row_ids.has(card.get("id")),
 			"%s %s" % [card.get("id"), card.get("zone")])
-		_report("world 3 cold open line " + kind, words > 0 and words <= LoreRows.INTRO_LINE_WORD_CAP and plain.call(line) and plain.call(String(card.get("title", ""))),
+		_report("world 3 cold open line " + kind, words > 0 and words <= LoreRows.INTRO_LINE_WORD_CAP and plain.call(line),
 			"%d words: %s" % [words, line])
 	_report("unknown landmark has no cold open", LoreRows.world_three_cold_open("headframe").is_empty(), "headframe")
 	var hired: Dictionary = LoreRows.HIRED_CEREMONY

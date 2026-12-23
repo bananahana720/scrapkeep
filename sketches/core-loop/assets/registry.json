@@ -11500,6 +11500,42 @@
    }
   },
   {
+   "id": "machine_burrower.glb",
+   "path": "res://assets/models/machines/burrower.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in burrower.json"
+   }
+  },
+  {
+   "id": "machine_burrower_far.glb",
+   "path": "res://assets/models/machines/burrower_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_burrower_parts.glb",
+   "path": "res://assets/models/machines/burrower_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_chaser.glb",
    "path": "res://assets/models/machines/chaser.glb",
    "class": "enemy",
@@ -11562,6 +11598,42 @@
   {
    "id": "machine_dispatcher_parts.glb",
    "path": "res://assets/models/machines/dispatcher_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_drill_crew.glb",
+   "path": "res://assets/models/machines/drill_crew.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in drill_crew.json"
+   }
+  },
+  {
+   "id": "machine_drill_crew_far.glb",
+   "path": "res://assets/models/machines/drill_crew_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_drill_crew_parts.glb",
+   "path": "res://assets/models/machines/drill_crew_parts.glb",
    "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
@@ -11644,6 +11716,42 @@
    }
   },
   {
+   "id": "machine_lamp_swarm.glb",
+   "path": "res://assets/models/machines/lamp_swarm.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in lamp_swarm.json"
+   }
+  },
+  {
+   "id": "machine_lamp_swarm_far.glb",
+   "path": "res://assets/models/machines/lamp_swarm_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_lamp_swarm_parts.glb",
+   "path": "res://assets/models/machines/lamp_swarm_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_lobber.glb",
    "path": "res://assets/models/machines/lobber.glb",
    "class": "enemy",
@@ -11716,6 +11824,42 @@
    }
   },
   {
+   "id": "machine_pit_jaw.glb",
+   "path": "res://assets/models/machines/pit_jaw.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in pit_jaw.json"
+   }
+  },
+  {
+   "id": "machine_pit_jaw_far.glb",
+   "path": "res://assets/models/machines/pit_jaw_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_pit_jaw_parts.glb",
+   "path": "res://assets/models/machines/pit_jaw_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
    "id": "machine_plated_brute.glb",
    "path": "res://assets/models/machines/plated_brute.glb",
    "class": "enemy",
@@ -11742,6 +11886,42 @@
   {
    "id": "machine_plated_brute_parts.glb",
    "path": "res://assets/models/machines/plated_brute_parts.glb",
+   "class": "machine_parts",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the named parts that can come off, each about its own middle"
+   }
+  },
+  {
+   "id": "machine_prop_crew.glb",
+   "path": "res://assets/models/machines/prop_crew.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "skinned, one bone for each part; poses and pieces in prop_crew.json"
+   }
+  },
+  {
+   "id": "machine_prop_crew_far.glb",
+   "path": "res://assets/models/machines/prop_crew_far.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "res://src/presentation/machine_body.gd",
+   "provenance": {
+    "recipe": "tools/blender/machines/build.py",
+    "source": "original",
+    "note": "the crowd's batch, at rest"
+   }
+  },
+  {
+   "id": "machine_prop_crew_parts.glb",
+   "path": "res://assets/models/machines/prop_crew_parts.glb",
    "class": "machine_parts",
    "ships": true,
    "loader": "res://src/presentation/machine_body.gd",
@@ -12213,26 +12393,28 @@
    "class": "detail",
    "origin": "base_centre",
    "ships": true,
-   "loader": "src/world/park/park_recipes.gd place_anchor_field: the post mesh of an anchor_field row whose recipe is its family (ANCHOR_KITS), one variant per row by row-id hash, one MultiMesh per field, Y scaled by tall / 10 with authored y -1 at the box collider's bottom, quarter turns per post; the -col box is never drawn and the field keeps its BoxShape3D colliders; material enamel; no detail shells",
+   "loader": "src/world/park/park_recipes.gd place_anchor_field: one mesh for the drawing, the solids (hulls per band of anchors/anchor_fit.json) and the fit; Y scaled by tall / 10 with authored y -1 one metre under the ground, quarter turns per post; world_rock",
    "provenance": {
-    "recipe": "tools/blender/park/anchors.py",
-    "notes": "harpoon anchor posts for the 877 greybox:anchor_field park rows (placeholder burndown); authoring contract in the recipe docstring; build log with sha256: artifacts/local/anchors/build_log.json (local evidence)"
+    "recipe": "tools/blender/park/hoodoo_from_spires.py",
+    "source": "assets/models/rubble/w1_spire_a.glb (its row names the scans)",
+    "licence": "CC0 1.0 Universal",
+    "notes": "the Crown's hook posts and perches; all 3,000 triangles stay, the foot goes to y -3 because the posts stand on slopes"
    },
    "bounds": {
     "min": [
-     -4,
-     -1,
-     -4
+     -2.768,
+     -3,
+     -2.414
     ],
     "max": [
-     4,
+     3.098,
      9,
-     4
+     2.471
     ],
     "size": [
-     8,
-     10,
-     8
+     5.866,
+     12,
+     4.885
     ]
    }
   },
@@ -12242,26 +12424,28 @@
    "class": "detail",
    "origin": "base_centre",
    "ships": true,
-   "loader": "src/world/park/park_recipes.gd place_anchor_field: the post mesh of an anchor_field row whose recipe is its family (ANCHOR_KITS), one variant per row by row-id hash, one MultiMesh per field, Y scaled by tall / 10 with authored y -1 at the box collider's bottom, quarter turns per post; the -col box is never drawn and the field keeps its BoxShape3D colliders; material enamel; no detail shells",
+   "loader": "src/world/park/park_recipes.gd place_anchor_field: one mesh for the drawing, the solids (hulls per band of anchors/anchor_fit.json) and the fit; Y scaled by tall / 10 with authored y -1 one metre under the ground, quarter turns per post; world_rock",
    "provenance": {
-    "recipe": "tools/blender/park/anchors.py",
-    "notes": "harpoon anchor posts for the 877 greybox:anchor_field park rows (placeholder burndown); authoring contract in the recipe docstring; build log with sha256: artifacts/local/anchors/build_log.json (local evidence)"
+    "recipe": "tools/blender/park/hoodoo_from_spires.py",
+    "source": "assets/models/rubble/w1_spire_b.glb (its row names the scans)",
+    "licence": "CC0 1.0 Universal",
+    "notes": "the Crown's hook posts and perches; all 3,000 triangles stay, the foot goes to y -3 because the posts stand on slopes"
    },
    "bounds": {
     "min": [
-     -4,
-     -1,
-     -4
+     -2.043,
+     -3,
+     -3.037
     ],
     "max": [
-     4,
+     3.98,
      9,
-     4
+     2.531
     ],
     "size": [
-     8,
-     10,
-     8
+     6.023,
+     12,
+     5.568
     ]
    }
   },
@@ -12271,26 +12455,28 @@
    "class": "detail",
    "origin": "base_centre",
    "ships": true,
-   "loader": "src/world/park/park_recipes.gd place_anchor_field: the post mesh of an anchor_field row whose recipe is its family (ANCHOR_KITS), one variant per row by row-id hash, one MultiMesh per field, Y scaled by tall / 10 with authored y -1 at the box collider's bottom, quarter turns per post; the -col box is never drawn and the field keeps its BoxShape3D colliders; material enamel; no detail shells",
+   "loader": "src/world/park/park_recipes.gd place_anchor_field: one mesh for the drawing, the solids (hulls per band of anchors/anchor_fit.json) and the fit; Y scaled by tall / 10 with authored y -1 one metre under the ground, quarter turns per post; world_rock",
    "provenance": {
-    "recipe": "tools/blender/park/anchors.py",
-    "notes": "harpoon anchor posts for the 877 greybox:anchor_field park rows (placeholder burndown); authoring contract in the recipe docstring; build log with sha256: artifacts/local/anchors/build_log.json (local evidence)"
+    "recipe": "tools/blender/park/hoodoo_from_spires.py",
+    "source": "assets/models/rubble/w1_spire_c.glb (its row names the scans)",
+    "licence": "CC0 1.0 Universal",
+    "notes": "the Crown's hook posts and perches; all 3,000 triangles stay, the foot goes to y -3 because the posts stand on slopes"
    },
    "bounds": {
     "min": [
-     -4,
-     -1,
-     -4
+     -3.724,
+     -3,
+     -3.532
     ],
     "max": [
-     4,
+     3.98,
      9,
-     4
+     2.937
     ],
     "size": [
-     8,
-     10,
-     8
+     7.704,
+     12,
+     6.469
     ]
    }
   },
@@ -14207,12 +14393,12 @@
     ],
     "max": [
      25,
-     15.7733,
+     16.5067,
      30
     ],
     "size": [
      50,
-     15.7333,
+     16.4667,
      60
     ]
    }
@@ -14230,12 +14416,12 @@
    "bounds": {
     "min": [
      -25,
-     5.2467,
+     5.2417,
      -27.05
     ],
     "max": [
      25,
-     15.2733,
+     15.2683,
      -8.95
     ],
     "size": [
@@ -14257,19 +14443,19 @@
    },
    "bounds": {
     "min": [
-     -23.9613,
+     -24.7932,
      0.1835,
-     -28.2349
+     -29.9838
     ],
     "max": [
-     23.6761,
-     15.5905,
+     23.2578,
+     15.8333,
      29.924
     ],
     "size": [
-     47.6374,
-     15.407,
-     58.1589
+     48.051,
+     15.6498,
+     59.9078
     ]
    }
   },
@@ -14706,18 +14892,18 @@
    "bounds": {
     "min": [
      -12,
-     -0.523,
-     -118
+     -16.443,
+     -40
     ],
     "max": [
      12,
-     20.2332,
-     118
+     20.0646,
+     40
     ],
     "size": [
      24,
-     20.7562,
-     236
+     36.5076,
+     80
     ]
    }
   },
@@ -14734,18 +14920,18 @@
    "bounds": {
     "min": [
      -12,
-     -0.4869,
-     -112.5497
+     -16.3435,
+     -36.9056
     ],
     "max": [
      12,
-     19.6852,
-     114.8744
+     20.0322,
+     37.1774
     ],
     "size": [
      24,
-     20.1721,
-     227.4241
+     36.3757,
+     74.083
     ]
    }
   },
@@ -14761,19 +14947,19 @@
    },
    "bounds": {
     "min": [
-     -10.6169,
-     -0.2779,
-     -117.6432
+     -11.9139,
+     -16.327,
+     -39.908
     ],
     "max": [
-     11.3265,
-     20.1841,
-     117.6854
+     11.8689,
+     20.0507,
+     39.9622
     ],
     "size": [
-     21.9434,
-     20.462,
-     235.3286
+     23.7828,
+     36.3777,
+     79.8702
     ]
    }
   },
@@ -14874,17 +15060,17 @@
    "bounds": {
     "min": [
      -12,
-     -0.523,
+     -0.7496,
      -118
     ],
     "max": [
      12,
-     20.2332,
+     70.7392,
      118
     ],
     "size": [
      24,
-     20.7562,
+     71.4888,
      236
     ]
    }
@@ -14902,17 +15088,17 @@
    "bounds": {
     "min": [
      -12,
-     -0.4872,
+     -0.4892,
      -106.9919
     ],
     "max": [
      12,
-     19.7028,
+     65.9934,
      113.0485
     ],
     "size": [
      24,
-     20.19,
+     66.4826,
      220.0404
     ]
    }
@@ -14929,19 +15115,19 @@
    },
    "bounds": {
     "min": [
-     -11.6494,
-     -0.2949,
-     -117.768
+     -11.7954,
+     -0.6396,
+     -117.52
     ],
     "max": [
-     11.7186,
-     20.1884,
-     117.7989
+     11.9838,
+     70.751,
+     117.6934
     ],
     "size": [
-     23.368,
-     20.4833,
-     235.5669
+     23.7792,
+     71.3906,
+     235.2134
     ]
    }
   },
@@ -16478,7 +16664,7 @@
    "bounds": {
     "min": [
      -11,
-     -8.2729,
+     -8.1192,
      -165.8
     ],
     "max": [
@@ -16488,7 +16674,7 @@
     ],
     "size": [
      22,
-     41.6409,
+     41.4872,
      331.6
     ]
    }
@@ -16533,19 +16719,19 @@
    },
    "bounds": {
     "min": [
-     -10.2602,
-     -7.8386,
+     -10.6113,
+     -7.8064,
      -165.7542
     ],
     "max": [
-     10.9747,
-     33.058,
-     165.663
+     10.9384,
+     33.099,
+     165.5897
     ],
     "size": [
-     21.2349,
-     40.8966,
-     331.4172
+     21.5497,
+     40.9054,
+     331.3439
     ]
    }
   },
@@ -16567,12 +16753,12 @@
     ],
     "max": [
      11,
-     33.4114,
+     34.686,
      170
     ],
     "size": [
      22,
-     40.4552,
+     41.7298,
      340
     ]
    }
@@ -16590,18 +16776,18 @@
    "bounds": {
     "min": [
      -11,
-     -3.6839,
+     -3.8131,
      -166.3299
     ],
     "max": [
      11,
-     31.7037,
-     159.6266
+     34.4378,
+     168.5462
     ],
     "size": [
      22,
-     35.3876,
-     325.9565
+     38.2509,
+     334.8761
     ]
    }
   },
@@ -16617,19 +16803,19 @@
    },
    "bounds": {
     "min": [
-     -10.7935,
-     -6.7389,
-     -169.6273
+     -10.9942,
+     -6.7655,
+     -155.5883
     ],
     "max": [
-     9.5018,
-     33.2929,
-     169.3598
+     10.9267,
+     33.6369,
+     169.4004
     ],
     "size": [
-     20.2953,
-     40.0318,
-     338.9871
+     21.9209,
+     40.4024,
+     324.9887
     ]
    }
   },
@@ -17338,17 +17524,17 @@
    "bounds": {
     "min": [
      -4,
-     -0.4263,
+     -0.1813,
      -22.5
     ],
     "max": [
      4,
-     8.2191,
+     14.8304,
      22.5
     ],
     "size": [
      8,
-     8.6454,
+     15.0117,
      45.0
     ]
    }
@@ -17366,18 +17552,18 @@
    "bounds": {
     "min": [
      -4,
-     -0.3482,
-     -20.7627
+     -0.1663,
+     -20.636
     ],
     "max": [
      4,
-     8.226,
-     20.53
+     14.7763,
+     22.5
     ],
     "size": [
      8,
-     8.5742,
-     41.2927
+     14.9426,
+     43.136
     ]
    }
   },
@@ -17393,19 +17579,19 @@
    },
    "bounds": {
     "min": [
-     -3.8772,
+     -3.8747,
      0.0382,
-     -22.3571
+     -22.3291
     ],
     "max": [
-     3.9074,
+     3.986,
      8.1902,
-     21.4317
+     11.3637
     ],
     "size": [
-     7.7846,
+     7.8607,
      8.152,
-     43.7888
+     33.6928
     ]
    }
   },
@@ -47553,10 +47739,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47566,10 +47752,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break_lod1.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47579,10 +47765,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_gate_crew_break_lod2.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47592,10 +47778,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_gauge_board.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47605,10 +47791,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_gauge_board_lod1.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47618,12 +47804,45 @@
    "path": "res://assets/models/park/scenes/dam/dam_gauge_board_lod2.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
+   }
+  },
+  {
+   "id": "dam_scene_atlas_albedo",
+   "path": "res://assets/models/park/scenes/dam/dam_scene_atlas_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "park_scenes.gd ATLAS",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Composed from assets/textures/pbr tiles: timber beam, hot steel and cast bronze (Poly Haven CC0, materials.LICENSE.txt) and sailcloth (original, tools/material_surfaces.py)."
+   }
+  },
+  {
+   "id": "dam_scene_atlas_normal",
+   "path": "res://assets/models/park/scenes/dam/dam_scene_atlas_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "park_scenes.gd ATLAS",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Composed from assets/textures/pbr tiles: timber beam, hot steel and cast bronze (Poly Haven CC0, materials.LICENSE.txt) and sailcloth (original, tools/material_surfaces.py)."
+   }
+  },
+  {
+   "id": "dam_scene_atlas_orm",
+   "path": "res://assets/models/park/scenes/dam/dam_scene_atlas_orm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "park_scenes.gd ATLAS",
+   "provenance": {
+    "recipe": "tools/blender/scenes/build_dam_scenes.py",
+    "source": "Composed from assets/textures/pbr tiles: timber beam, hot steel and cast bronze (Poly Haven CC0, materials.LICENSE.txt) and sailcloth (original, tools/material_surfaces.py)."
    }
   },
   {
@@ -47631,10 +47850,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47644,10 +47863,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack_lod1.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47657,10 +47876,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_stoplog_rack_lod2.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47670,10 +47889,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_wash_line.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47683,10 +47902,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_wash_line_lod1.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -47696,10 +47915,10 @@
    "path": "res://assets/models/park/scenes/dam/dam_wash_line_lod2.glb",
    "class": "prop",
    "ships": true,
-   "loader": "park_scenes.gd (StandardMaterial3D PBR tiles)",
+   "loader": "park_scenes.gd (one atlas material)",
    "provenance": {
     "recipe": "tools/blender/scenes/build_dam_scenes.py",
-    "source": "Project-authored procedural Blender geometry with origin/t3/look-materials PBR tiles.",
+    "source": "Project-authored procedural Blender geometry; one surface per mesh, drawn from the Dam scene atlas with tints in vertex colours.",
     "licence": "Project-authored",
     "note": "Real-size Dam storytelling scene with Hit_<what> pivot node on real hinge, axis X."
    }
@@ -48230,6 +48449,18 @@
    "provenance": {
     "source": "Original Spillway canyon and watercourse relief",
     "recipe": "Scatter short ledges and groups of riparian sedge in the washes and pockets at the feet of the slot canyon walls."
+   }
+  },
+  {
+   "id": "spillway_sluice_mouth",
+   "path": "res://assets/models/park/spillway_sluice_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original Spillway relief and pressure works",
+    "recipe": "tools/blender/park/sluice_mouth.py: the slope behind the middle gate as one sheet of poured concrete on the baked ground, with torn bars, side frames and a lintel let into it."
    }
   },
   {
@@ -49610,12 +49841,12 @@
    "path": "res://assets/models/rubble/w1_spire_a.glb",
    "class": "prop",
    "ships": true,
-   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs) & anchor_hoodoo visual override",
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
    "provenance": {
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_boulder_03, namaqualand_boulder_04, namaqualand_boulder_05",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_a, textureless world_rock."
+    "note": "W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), source of anchor_hoodoo_a, textureless world_rock."
    },
    "exception": {
     "tris": 3100,
@@ -49634,7 +49865,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_boulder_03, namaqualand_boulder_04, namaqualand_boulder_05",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_a, textureless world_rock."
+    "note": "W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), source of anchor_hoodoo_a, textureless world_rock."
    }
   },
   {
@@ -49647,7 +49878,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_boulder_03, namaqualand_boulder_04, namaqualand_boulder_05",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_a, textureless world_rock."
+    "note": "W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), source of anchor_hoodoo_a, textureless world_rock."
    }
   },
   {
@@ -49660,7 +49891,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_boulder_03, namaqualand_boulder_04, namaqualand_boulder_05",
     "licence": "CC0 1.0 Universal",
-    "note": "Closed collision solid for w1_spire_a (within 0.2 m of LOD0). W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_a, textureless world_rock."
+    "note": "Closed collision solid for w1_spire_a (within 0.2 m of LOD0). W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), source of anchor_hoodoo_a, textureless world_rock."
    }
   },
   {
@@ -49668,12 +49899,12 @@
    "path": "res://assets/models/rubble/w1_spire_b.glb",
    "class": "prop",
    "ships": true,
-   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs) & anchor_hoodoo visual override",
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
    "provenance": {
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_cliff_01, namaqualand_boulder_03, namaqualand_boulder_06, boulder_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_b, textureless world_rock."
+    "note": "W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), source of anchor_hoodoo_b, textureless world_rock."
    },
    "exception": {
     "tris": 3100,
@@ -49692,7 +49923,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_cliff_01, namaqualand_boulder_03, namaqualand_boulder_06, boulder_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_b, textureless world_rock."
+    "note": "W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), source of anchor_hoodoo_b, textureless world_rock."
    }
   },
   {
@@ -49705,7 +49936,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_cliff_01, namaqualand_boulder_03, namaqualand_boulder_06, boulder_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_b, textureless world_rock."
+    "note": "W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), source of anchor_hoodoo_b, textureless world_rock."
    }
   },
   {
@@ -49718,7 +49949,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_cliff_01, namaqualand_boulder_03, namaqualand_boulder_06, boulder_01",
     "licence": "CC0 1.0 Universal",
-    "note": "Closed collision solid for w1_spire_b (within 0.2 m of LOD0). W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_b, textureless world_rock."
+    "note": "Closed collision solid for w1_spire_b (within 0.2 m of LOD0). W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), source of anchor_hoodoo_b, textureless world_rock."
    }
   },
   {
@@ -49726,12 +49957,12 @@
    "path": "res://assets/models/rubble/w1_spire_c.glb",
    "class": "prop",
    "ships": true,
-   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs) & anchor_hoodoo visual override",
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
    "provenance": {
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_cliff_01, boulder_01, namaqualand_boulder_04, namaqualand_boulder_05, namaqualand_boulder_03",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_c, textureless world_rock."
+    "note": "W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), source of anchor_hoodoo_c, textureless world_rock."
    },
    "exception": {
     "tris": 3100,
@@ -49750,7 +49981,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_cliff_01, boulder_01, namaqualand_boulder_04, namaqualand_boulder_05, namaqualand_boulder_03",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_c, textureless world_rock."
+    "note": "W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), source of anchor_hoodoo_c, textureless world_rock."
    }
   },
   {
@@ -49763,7 +49994,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_cliff_01, boulder_01, namaqualand_boulder_04, namaqualand_boulder_05, namaqualand_boulder_03",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_c, textureless world_rock."
+    "note": "W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), source of anchor_hoodoo_c, textureless world_rock."
    }
   },
   {
@@ -49776,7 +50007,7 @@
     "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
     "source": "Poly Haven CC0 scans: namaqualand_cliff_01, boulder_01, namaqualand_boulder_04, namaqualand_boulder_05, namaqualand_boulder_03",
     "licence": "CC0 1.0 Universal",
-    "note": "Closed collision solid for w1_spire_c (within 0.2 m of LOD0). W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_c, textureless world_rock."
+    "note": "Closed collision solid for w1_spire_c (within 0.2 m of LOD0). W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), source of anchor_hoodoo_c, textureless world_rock."
    }
   },
   {
@@ -60798,6 +61029,140 @@
    "exception_why": "Separate Bed (2), Drum (2), Tooth (1), and Tooth2 (1) nodes."
   },
   {
+   "id": "mn_bell.glb",
+   "path": "res://assets/models/world_three/mn_bell.glb",
+   "class": "warden_kit",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_bell.py"
+   }
+  },
+  {
+   "id": "mn_body.glb",
+   "path": "res://assets/models/world_three/mn_body.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_body_pillar.py"
+   }
+  },
+  {
+   "id": "mn_card.glb",
+   "path": "res://assets/models/world_three/mn_card.glb",
+   "class": "warden_kit",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_cabinet.py"
+   }
+  },
+  {
+   "id": "mn_card_cabinet.glb",
+   "path": "res://assets/models/world_three/mn_card_cabinet.glb",
+   "class": "warden_kit",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_cabinet.py"
+   }
+  },
+  {
+   "id": "mn_card_cabinet_broken.glb",
+   "path": "res://assets/models/world_three/mn_card_cabinet_broken.glb",
+   "class": "warden_kit",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_cabinet.py"
+   }
+  },
+  {
+   "id": "mn_clock_hand.glb",
+   "path": "res://assets/models/world_three/mn_clock_hand.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_clock_hand.py"
+   }
+  },
+  {
+   "id": "mn_glove.glb",
+   "path": "res://assets/models/world_three/mn_glove.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_glove.py"
+   }
+  },
+  {
+   "id": "mn_head.glb",
+   "path": "res://assets/models/world_three/mn_head.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "exception": {
+    "draws": 35,
+    "why": "9 separately articulated fan arms (Arm_1..9) each with merged iron rail/mullion/enamel block + dimmable Lamp_n panel, plus Dial/Glass/Hour/Minute/WorksFrame/WorksGears"
+   },
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_head.py"
+   }
+  },
+  {
+   "id": "mn_legs.glb",
+   "path": "res://assets/models/world_three/mn_legs.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_legs.py"
+   }
+  },
+  {
+   "id": "mn_pillar.glb",
+   "path": "res://assets/models/world_three/mn_pillar.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_body_pillar.py"
+   }
+  },
+  {
+   "id": "mn_ramp.glb",
+   "path": "res://assets/models/world_three/mn_ramp.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_ramp.py"
+   }
+  },
+  {
+   "id": "mn_weight.glb",
+   "path": "res://assets/models/world_three/mn_weight.glb",
+   "class": "warden_kit",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_weight.py"
+   }
+  },
+  {
+   "id": "mn_weight_chain.glb",
+   "path": "res://assets/models/world_three/mn_weight_chain.glb",
+   "class": "warden_kit",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_weight.py"
+   }
+  },
+  {
    "id": "secret_storm_shelter",
    "path": "res://assets/models/world_three/secret_storm_shelter.glb",
    "class": "park_large",
@@ -65040,6 +65405,30 @@
    }
   },
   {
+   "id": "mind_ah.webp",
+   "path": "res://assets/textures/surfaces/mind_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/arena_mind_dress.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/mind.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array (4x2, 1024 px layers), albedo with AO and height in alpha, for the Mind clockworks machine and hall"
+   }
+  },
+  {
+   "id": "mind_nr.webp",
+   "path": "res://assets/textures/surfaces/mind_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/arena_mind_dress.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/mind.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array (4x2, 1024 px layers), OpenGL normal with roughness in alpha, for the Mind clockworks machine and hall"
+   }
+  },
+  {
    "id": "trough_staves_ah.webp",
    "path": "res://assets/textures/surfaces/trough_staves_ah.webp",
    "class": "texture",
@@ -67393,6 +67782,9 @@
   "dam_powerhouse",
   "dam_powerhouse_detail1",
   "dam_powerhouse_detail2",
+  "dam_scene_atlas_albedo",
+  "dam_scene_atlas_normal",
+  "dam_scene_atlas_orm",
   "dam_service_ledge",
   "dam_service_ledge_detail1",
   "dam_service_ledge_detail2",
@@ -69258,27 +69650,42 @@
   "machine_boom_tender.glb",
   "machine_boom_tender_far.glb",
   "machine_boom_tender_parts.glb",
+  "machine_burrower.glb",
+  "machine_burrower_far.glb",
+  "machine_burrower_parts.glb",
   "machine_chaser.glb",
   "machine_chaser_far.glb",
   "machine_chaser_parts.glb",
   "machine_dispatcher.glb",
   "machine_dispatcher_far.glb",
   "machine_dispatcher_parts.glb",
+  "machine_drill_crew.glb",
+  "machine_drill_crew_far.glb",
+  "machine_drill_crew_parts.glb",
   "machine_foreman.glb",
   "machine_foreman_far.glb",
   "machine_foreman_parts.glb",
   "machine_hooker.glb",
   "machine_hooker_far.glb",
   "machine_hooker_parts.glb",
+  "machine_lamp_swarm.glb",
+  "machine_lamp_swarm_far.glb",
+  "machine_lamp_swarm_parts.glb",
   "machine_lobber.glb",
   "machine_lobber_far.glb",
   "machine_lobber_parts.glb",
   "machine_mag_trapper.glb",
   "machine_mag_trapper_far.glb",
   "machine_mag_trapper_parts.glb",
+  "machine_pit_jaw.glb",
+  "machine_pit_jaw_far.glb",
+  "machine_pit_jaw_parts.glb",
   "machine_plated_brute.glb",
   "machine_plated_brute_far.glb",
   "machine_plated_brute_parts.glb",
+  "machine_prop_crew.glb",
+  "machine_prop_crew_far.glb",
+  "machine_prop_crew_parts.glb",
   "machine_ramp_flipper.glb",
   "machine_ramp_flipper_far.glb",
   "machine_ramp_flipper_parts.glb",
@@ -69323,9 +69730,11 @@
   "mesa_shelf_edge_12x0p01x840_detail2",
   "mesa_shelf_edge_detail1",
   "mesa_shelf_edge_detail2",
+  "mind_ah.webp",
   "mind_hand",
   "mind_hand_M1_M2_cast_atlas.png",
   "mind_hand_M4_signal_atlas.png",
+  "mind_nr.webp",
   "mine_lift_dismantled",
   "mine_lift_dismantled_oak_end_grain.png",
   "mine_lift_dismantled_oak_wood.png",
@@ -69354,6 +69763,19 @@
   "ml_timber_crib",
   "ml_timber_crib_lod1",
   "ml_timber_crib_lod2",
+  "mn_bell.glb",
+  "mn_body.glb",
+  "mn_card.glb",
+  "mn_card_cabinet.glb",
+  "mn_card_cabinet_broken.glb",
+  "mn_clock_hand.glb",
+  "mn_glove.glb",
+  "mn_head.glb",
+  "mn_legs.glb",
+  "mn_pillar.glb",
+  "mn_ramp.glb",
+  "mn_weight.glb",
+  "mn_weight_chain.glb",
   "mooring_reel",
   "mortar_crate",
   "mortar_crate_burst",
@@ -70062,6 +70484,7 @@
   "spillway_shingle",
   "spillway_skylight.png",
   "spillway_slot_banks",
+  "spillway_sluice_mouth",
   "spillway_sluice_race",
   "spillway_trestle_springs",
   "spillway_tunnel",

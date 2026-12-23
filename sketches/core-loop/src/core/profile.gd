@@ -33,6 +33,10 @@ const SHAPE := {
 	"tunes": SafeStore.STRINGS,
 	"radio": SafeStore.DICT,
 	"camp": SafeStore.DICT,
+	"kits": SafeStore.STRING_MAP,
+	"days": SafeStore.DICT,
+	"supper_owed": SafeStore.DICT,
+	"memory": SafeStore.DICT,
 }
 
 const LOCK_WAIT_MS := 250
@@ -255,6 +259,7 @@ static func merge(ours: Dictionary, theirs: Dictionary) -> Dictionary:
 			mine["sockets"] = other["sockets"].duplicate()
 		out["companion"] = mine
 	out["camp"] = _merge_camp(out.get("camp", {}), theirs.get("camp", {}))
+	out["memory"] = _merge_memory(out.get("memory", {}), theirs.get("memory", {}))
 	var times: Dictionary = theirs.get("achievements", {})
 	for id in times:
 		if not out["achievements"].has(id) or times[id] < out["achievements"][id]:
@@ -276,6 +281,14 @@ static func merge(ours: Dictionary, theirs: Dictionary) -> Dictionary:
 	for slot in worn:
 		if not out["equipped"].has(slot):
 			out["equipped"][slot] = worn[slot]
+	var kits: Dictionary = out.get("kits", {})
+	kits.merge(theirs.get("kits", {}))
+	out["kits"] = kits
+	var days: Dictionary = theirs.get("days", {})
+	var their_mornings = days.get("mornings", 0)
+	var our_mornings = out.get("days", {}).get("mornings", 0)
+	if SafeStore.is_count(their_mornings) and (not SafeStore.is_count(our_mornings) or int(their_mornings) > int(our_mornings)):
+		out["days"] = days.duplicate(true)
 	for key in theirs:
 		if not out.has(key):
 			out[key] = theirs[key]
@@ -285,6 +298,19 @@ static func merge(ours: Dictionary, theirs: Dictionary) -> Dictionary:
 		int(ours_gen) if SafeStore.is_count(ours_gen) else 0,
 		int(theirs_gen) if SafeStore.is_count(theirs_gen) else 0
 	)
+	return out
+
+
+# The writer that has met more runs knows the last one; every line keeps its latest hearing.
+static func _merge_memory(mine: Dictionary, other: Dictionary) -> Dictionary:
+	var newer: bool = int(other.get("runs", 0)) > int(mine.get("runs", 0))
+	var out: Dictionary = (other if newer else mine).duplicate(true)
+	var older: Dictionary = mine if newer else other
+	var heard: Dictionary = out.get("heard", {})
+	for id in older.get("heard", {}):
+		heard[id] = maxi(int(heard.get(id, 0)), int(older.heard[id]))
+	if not heard.is_empty():
+		out["heard"] = heard
 	return out
 
 
@@ -515,12 +541,39 @@ func run_tallies(run_id: String) -> Dictionary:
 	return totals
 
 
+# What the supper of a won run still has to show; empty when none is owed (src/core/flow.gd).
+func supper_owed() -> Dictionary:
+	return _doc["supper_owed"].duplicate(true)
+
+
+func set_supper_owed(owed: Dictionary) -> void:
+	_doc["supper_owed"] = owed.duplicate(true)
+
+
 func last_pilot() -> String:
 	return String(_doc["last_pilot"])
 
 
 func set_last_pilot(id: String) -> void:
 	_doc["last_pilot"] = id
+
+
+# The first kit pick a pilot last rolled with. A run started without the pilot page takes it again.
+func kept_kit(pilot: String) -> String:
+	return String(_doc["kits"].get(pilot, ""))
+
+
+func keep_kit(pilot: String, node_id: String) -> void:
+	_doc["kits"][pilot] = node_id
+
+
+# Read it through core/last_day.gd.
+func days() -> Dictionary:
+	return _doc["days"].duplicate(true)
+
+
+func set_days(doc: Dictionary) -> void:
+	_doc["days"] = doc.duplicate(true)
 
 
 func companion() -> Dictionary:
@@ -646,6 +699,15 @@ func radio() -> Dictionary:
 
 func set_radio(doc: Dictionary) -> void:
 	_doc["radio"] = doc.duplicate(true)
+
+
+# What the lines remember from run to run (line_memory.gd).
+func memory() -> Dictionary:
+	return _doc["memory"].duplicate(true)
+
+
+func set_memory(doc: Dictionary) -> void:
+	_doc["memory"] = doc.duplicate(true)
 
 
 func camp() -> Dictionary:
@@ -798,6 +860,8 @@ func _defaults() -> Dictionary:
 		"equipped": {},
 		"stats": {},
 		"last_pilot": "",
+		"kits": {},
+		"days": {},
 		"settled": [],
 		"companion": {},
 		"rewards_settled": false,
@@ -806,6 +870,8 @@ func _defaults() -> Dictionary:
 		"tunes": [],
 		"radio": {},
 		"camp": {},
+		"supper_owed": {},
+		"memory": {},
 	}
 
 
