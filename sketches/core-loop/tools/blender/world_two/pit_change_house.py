@@ -74,6 +74,7 @@ class Tube:
 
     def __init__(self, rows, around, down, rng, folds=0.10, pinch=1.0):
         self.around, self.down = around, down
+        self.sewn, self.columns, self.rings = around, range(around), range(down)
         phase = [rng.uniform(0, math.tau) for _ in range(4)]
         self.points = []
         for j in range(down):
@@ -100,6 +101,33 @@ class Tube:
                 sharp = (1.0 - abs(n) * 2.6)
                 self.points[j * self.around + i] = p + (p - mid).normalized() * deep * max(sharp, -0.6) * min(1.0, (j - 2) / 5)
         return self
+
+    def thin(self, columns, rings):
+        """Drops points once the cloth hangs. What stays keeps the direction it had among all of them, so the small folds
+        are still in the light. columns, rings: how many, or which."""
+        def pick(want, of, ends):
+            return sorted({round(k * (of - ends) / (want - ends)) for k in range(want)}) if isinstance(want, int) else sorted(want)
+        columns, rings = pick(columns, self.around, 0), pick(rings, self.down, 1)
+        out = self.outward()
+        keep = [j * self.around + i for j in rings for i in columns]
+        self.points, self.normals = [self.points[k] for k in keep], [out[k] for k in keep]
+        self.columns, self.rings = columns, rings
+        n, m = self.around, self.down = len(columns), len(rings)
+        self.faces = [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in range(m - 1) for i in range(n)]
+        return self
+
+    def outward(self):
+        out = [Vector() for _ in self.points]
+        for f in self.faces:
+            a, b, c, d = (self.points[k] for k in f)
+            n = (c - a).cross(d - b)
+            for k in f:
+                out[k] += n
+        return [n.normalized() for n in out]
+
+    def cell(self, k):
+        """Which of the cells it was sewn from a face begins in."""
+        return self.rings[k // self.around] * self.sewn + self.columns[k % self.around]
 
     def drape(self, pinned, over=(), frames=42, stiff=0.6, grow=0.05):
         mesh = bpy.data.meshes.new("drape")
@@ -149,22 +177,32 @@ class Cloths:
     def __init__(self):
         self.sheets = []
 
-    def add(self, points, faces, colour, dusty=1.0):
-        """colour: a triple, or a call (face index) -> triple."""
-        self.sheets.append((points, faces, colour if callable(colour) else (lambda _k, c=colour: c), dusty))
+    def add(self, points, faces, colour, dusty=1.0, normals=None):
+        """colour: a triple, or a call (face index) -> triple. normals: where the points face, if not as their faces do."""
+        self.sheets.append((points, faces, colour if callable(colour) else (lambda _k, c=colour: c), dusty, normals))
 
-    def tube(self, t, colour, lined=0.35, dusty=1.0):
-        self.add(t.points, t.faces, colour, dusty)
+    def tube(self, t, colour, lined=0.2, dusty=1.0):
+        """colour: a triple, or a call (cell as sewn) -> triple."""
+        self.add(t.points, t.faces, (lambda k: colour(t.cell(k))) if callable(colour) else colour, dusty, t.normals)
         first = int((t.down - 1) * (1.0 - lined)) * t.around
-        out = [Vector() for _ in t.points]
-        for f in t.faces:
-            a, b, c, d = (t.points[k] for k in f)
-            n = (c - a).cross(d - b)
-            for k in f:
-                out[k] += n
-        inside = [p - n.normalized() * 0.0045 for p, n in zip(t.points, out)]
-        self.add(inside, [tuple(reversed(f)) for f in t.faces[first:]],
-                 shade(colour(0) if callable(colour) else colour, 0.42), 0.0)
+        inside = [p - n * 0.0045 for p, n in zip(t.points, t.outward())]
+        # Turned over, but split along the same corner as the cloth, or the two would cross where a cell is bent.
+        self.add(inside, [(a, d, c, b) for a, b, c, d in t.faces[first:]],
+                 shade(colour(0) if callable(colour) else colour, 0.42), 0.0, [-n for n in t.normals])
+
+    def dots(self, t, cells, colour, out=0.004):
+        """Single cells of the cloth as it was sewn, laid on what is left of it."""
+        points = []
+        for j, i in cells:
+            for dj, di in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                a, b = max(k for k, v in enumerate(t.rings[:-1]) if v <= j), max(k for k, v in enumerate(t.columns) if v <= i)
+                far = t.columns[b + 1] if b + 1 < t.around else t.sewn
+                u, v = (j + dj - t.rings[a]) / (t.rings[a + 1] - t.rings[a]), (i + di - t.columns[b]) / (far - t.columns[b])
+                around = [(a * t.around + b, (1 - u) * (1 - v)), ((a + 1) * t.around + b, u * (1 - v)),
+                          (a * t.around + (b + 1) % t.around, (1 - u) * v), ((a + 1) * t.around + (b + 1) % t.around, u * v)]
+                way = sum((t.normals[k] * w for k, w in around), Vector()).normalized()
+                points.append((sum((t.points[k] * w for k, w in around), Vector()) + way * out, way))
+        self.add([p for p, _w in points], [tuple(range(k, k + 4)) for k in range(0, len(points), 4)], colour, 1.0, [w for _p, w in points])
 
     def band(self, t, top, bottom, colour, out=0.008):
         """A strip round a tube: a belt, a hem, a cuff."""
@@ -175,9 +213,9 @@ class Cloths:
             rows += [p + (Vector((p.x - mid.x, p.y - mid.y, 0)).normalized() * out) for p in ring]
         n = t.around
         self.add(rows, [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n)
-                        for j in range(bottom - top) for i in range(n)], colour)
+                        for j in range(bottom - top) for i in range(n)], colour, 1.0, t.normals[top * n:(bottom + 1) * n])
 
-    def patch(self, t, outline, colour, out=0.010, fine=0.03):
+    def patch(self, t, outline, colour, out=0.010, fine=0.07):
         """A flat shape (x, z) laid on the front of a tube: a lapel, a pocket, a shirt front."""
         tree = BVHTree.FromPolygons(t.points, t.faces)
         bm = bmesh.new()
@@ -202,7 +240,7 @@ class Cloths:
 
     def write(self, part, lift, rng):
         points, faces = [], []
-        for pts, fcs, _c, _d in self.sheets:
+        for pts, fcs, _c, _d, _n in self.sheets:
             base = len(points)
             points += pts
             faces += [tuple(k + base for k in f) for f in fcs]
@@ -213,28 +251,33 @@ class Cloths:
             rays.append((math.sqrt(1 - u * u) * math.cos(a), math.sqrt(1 - u * u) * math.sin(a), u))
         seed = Vector((rng.uniform(0, 90), rng.uniform(0, 90), rng.uniform(0, 90)))
         idx = part._slot("flat_paint")
+        faces_to = part.bm.verts.layers.float_vector.new("faces_to")
         top = max(p.z for p in points)
-        for pts, fcs, colour, dusty in self.sheets:
+        for pts, fcs, colour, dusty, normals in self.sheets:
             bm = bmesh.new()
             vs = [bm.verts.new(p) for p in pts]
             made = [bm.faces.new([vs[k] for k in f]) for f in fcs]
             bm.normal_update()
+            way = {v: normals[k] if normals else v.normal.copy() for k, v in enumerate(vs)}
             open_to = {}
             for v in vs:
                 if not v.link_faces:
                     continue
-                turn = v.normal.to_track_quat("Z", "Y")
-                start = v.co + v.normal * 0.006
+                turn = way[v].to_track_quat("Z", "Y")
+                start = v.co + way[v] * 0.006
                 hits = sum(1 for r in rays if tree.ray_cast(start, turn @ Vector(r), 0.22)[0] is not None)
                 open_to[v] = 1.0 - 0.50 * hits / len(rays)
             news = {v: part.bm.verts.new(v.co + lift) for v in open_to}
+            if normals:
+                for v, new in news.items():
+                    new[faces_to] = way[v]
             for k, f in enumerate(made):
                 nf = part.bm.faces.new([news[v] for v in f.verts])
                 nf.material_index, nf.smooth = idx, True
                 base = colour(k)
                 for loop, v in zip(nf.loops, f.verts):
                     grit = noise.noise(v.co * 9.0 + seed) * 0.5 + 0.5
-                    lies = max(v.normal.z, 0.0) ** 0.55 + 0.45 * max(0.0, 1.0 - (top - v.co.z) / 0.30)
+                    lies = max(way[v].z, 0.0) ** 0.55 + 0.45 * max(0.0, 1.0 - (top - v.co.z) / 0.30)
                     dust = min(0.88, dusty * (0.07 + lies * (0.55 + 0.75 * grit)))
                     worn = 1.25 + 0.20 * noise.noise(v.co * 3.1 + seed)
                     loop[part.col] = common.rgba(shade(blend(shade(base, worn), CLOTH_DUST, dust), open_to[v]))
@@ -257,9 +300,10 @@ def sleeves(c, body, rng, colour, wide=1.0, long=0.60, cuff=None):
         t = Tube(rows, 20, 30, rng, folds=0.10)
         t.drape(lambda j: 1.0 if j < 8 else (0.3 if j < 13 else 0.0), frames=20, grow=0.06)
         t.crease(rng, 0.007)
+        t.thin(10, (0, 2, 4, 7, 10, 13, 16, 19, 22, 25, 27, 29))
         c.tube(t, colour, lined=0.12)
         if cuff:
-            c.band(t, t.down - 3, t.down - 1, cuff, 0.005)
+            c.band(t, t.down - 2, t.down - 1, cuff, 0.005)
 
 
 def legs(c, rng, colour, top, long, wide=1.0):
@@ -273,9 +317,13 @@ def legs(c, rng, colour, top, long, wide=1.0):
         t = Tube(rows, 22, 38, rng, folds=0.17, pinch=1.35)
         t.drape(lambda j: 1.0 if j < 2 else 0.0, frames=20, grow=0.08)
         t.crease(rng, 0.010)
-        c.tube(t, colour, lined=0.1, dusty=0.45)
         out.append(t)
     return out
+
+
+def wear_legs(c, tubes, colour):
+    for t in tubes:
+        c.tube(t.thin(11, 20), colour, lined=0.1, dusty=0.45)
 
 
 def both(points):
@@ -283,11 +331,11 @@ def both(points):
 
 
 def striped(t, colour, line, every):
-    return lambda k: line if (k % t.around) % every == 0 else colour
+    return lambda k: line if (k % t.sewn) % every == 0 else colour
 
 
 def checked(t, colour, line, every):
-    return lambda k: blend(colour, line, 0.5 * ((k % t.around) % every == 0) + 0.5 * ((k // t.around) % every == 0))
+    return lambda k: blend(colour, line, 0.5 * ((k % t.sewn) % every == 0) + 0.5 * ((k // t.sewn) % every == 0))
 
 
 def bundle(spec, rng):
@@ -300,8 +348,10 @@ def bundle(spec, rng):
         body = Tube(rows, 60, 58, rng, folds=0.13)
         waist = round(0.5 * 57)
         body.drape(lambda j: 1.0 if j < 6 else (0.85 if abs(j - waist) < 2 else 0.0), frames=30, stiff=0.8, grow=0.03)
-        c.tube(body, lambda k: spec["line"] if (k * 7 + (k // 60) * 3) % 23 == 0 else cloth, lined=0.5)
-        c.band(body, waist - 1, waist + 1, spec["trim"])
+        body.thin(30, sorted({*range(0, 58, 3), 57, waist - 1, waist + 1}))
+        c.tube(body, cloth)
+        c.dots(body, [(k // 60, k % 60) for k in range(60 * 57) if (k * 7 + (k // 60) * 3) % 23 == 0], spec["line"])
+        c.band(body, body.rings.index(waist - 1), body.rings.index(waist + 1), spec["trim"])
         sleeves(c, body, rng, cloth, 0.80, 0.20, spec["trim"])
         c.patch(body, [(-0.07, -0.02), (0.0, -0.10), (0.07, -0.02), (0.045, 0.0), (-0.045, 0.0)], spec["trim"])
         return c
@@ -312,12 +362,16 @@ def bundle(spec, rng):
     under = legs(c, rng, spec["trousers"], -long + 0.22, spec.get("leg", 0.80))
     body.drape(lambda j: 1.0 if j < 15 else (0.4 if j < 18 else 0.0), over=under, frames=34, stiff=0.15 if kind == "shirt" else 1.2)
     body.crease(rng, 0.007 if kind == "shirt" else 0.004, 3.0, 7.0)
-    paint = cloth
+    wear_legs(c, under, spec["trousers"])
+    # A stripe is one sewn cell wide, so both its edges stay.
+    paint, columns, rings = cloth, 26, 17
     if spec.get("pattern") == "stripe":
         paint = striped(body, cloth, spec["line"], 4)
+        columns = [k for k in range(52) if k % 4 < 2]
     elif spec.get("pattern") == "check":
         paint = checked(body, cloth, spec["line"], 5)
-    c.tube(body, paint)
+        columns, rings = [k for k in range(52) if k % 5 in (0, 1, 3)], [k for k in range(40) if k % 5 < 2 or k == 39]
+    c.tube(body.thin(columns, rings), paint)
     if kind == "shirt":
         for side in both([(0.0, -0.045), (0.055, -0.085), (0.075, -0.030), (0.045, 0.004)]):
             c.patch(body, side, shade(cloth, 1.12), 0.012)
@@ -429,9 +483,11 @@ def hung(k, rng):
     top = at(x, BEAM_Y, 0)
     lift = Vector((0, 0, 0))
     bundle(spec, rng).write(p, lift, rng)
+    turn = Matrix.Rotation(rng.uniform(-0.22, 0.22), 4, "Z")
+    faces_to = p.bm.verts.layers.float_vector["faces_to"]
     for v in p.bm.verts:
         v.co *= SIZE
-    turn = Matrix.Rotation(rng.uniform(-0.22, 0.22), 4, "Z")
+        v[faces_to] = turn.to_3x3() @ v[faces_to]
     bmesh.ops.transform(p.bm, matrix=Matrix.Translation(at(x, neck, 0)) @ turn, verts=p.bm.verts[:])
     base = at(x, neck, 0)
     p.rod("canal_timber", base + turn @ Vector((-0.23, 0, -0.06)), base + turn @ Vector((0, 0, 0.0)), 0.013, 6, WOOD)
@@ -441,6 +497,13 @@ def hung(k, rng):
         (felt_hat if spec["hat"] == "felt" else flat_cap)(p, spec["felt"], base + Vector((0, -0.07, 0.12)), rng)
     chain(p, base + Vector((0, 0, 0.17)), top, shade(RUSTED, 0.8))
     return p, top
+
+
+def light(mesh):
+    """The directions the fine cloth had. Wood, iron and hats have none and keep their own."""
+    kept = mesh.attributes["faces_to"]
+    mesh.normals_split_custom_set_from_vertices([tuple(d.vector) for d in kept.data])
+    mesh.attributes.remove(mesh.attributes["faces_to"])
 
 
 def empty_hook(k, rng):
@@ -805,7 +868,7 @@ def build():
     pick = os.environ.get("PICK")
     for k in range(HUNG) if not pick else map(int, pick.split(",")):
         part, top = hung(k, random.Random(40 + k))
-        stand(part, root, top)
+        light(stand(part, root, top).data)
     for k in range(PLACES - HUNG):
         part, top = empty_hook(k, random.Random(80 + k))
         stand(part, root, top)
