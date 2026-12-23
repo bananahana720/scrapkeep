@@ -16,6 +16,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
+const WardenSolid := preload("res://src/combat/warden_solid.gd")
 
 signal counter_hit(amount: float, shove: Vector3)
 
@@ -345,6 +346,8 @@ func _physics_process(delta: float) -> void:
 	_pose(delta)
 	if _frozen_tick != Engine.get_physics_frames():
 		_step_encounter(delta)
+	if _solid != null:
+		_solid.follow()
 
 
 # The open core and park machinery keep stage time even while a hit holds the pose.
@@ -969,8 +972,24 @@ func _exit_tree() -> void:
 			lane["node"].queue_free()
 
 
+var _drum: CollisionShape3D
+var _solid: WardenSolid
+
+
+# The picture brings its bones, and the solid body takes their shape. Without a picture it is the plain drum again.
+func wear_solid(skeleton: Skeleton3D) -> void:
+	if _solid != null:
+		_solid.release()
+		_solid = null
+		_drum.disabled = false
+	if WardenSolid.fits(mounting, skeleton):
+		_solid = WardenSolid.new(self, mounting, skeleton)
+		_drum.disabled = true
+
+
 func _build_body() -> void:
 	var shape := CollisionShape3D.new()
+	_drum = shape
 	var cylinder := CylinderShape3D.new()
 	cylinder.radius = RADIUS
 	cylinder.height = HALF_HEIGHT * 2.0
