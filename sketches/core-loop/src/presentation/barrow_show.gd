@@ -225,7 +225,7 @@ func _make_drops() -> void:
 	many.instance_count = DROPS
 	_drops.name = "Drops"
 	_drops.multimesh = many
-	_drops.material_override = PlainShapes.piece(ball, WATER, Vector3.ZERO).material_override
+	_drops.material_override = PlainShapes.coat(WATER)
 	_drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_drops.visible = false
 	add_child(_drops)
