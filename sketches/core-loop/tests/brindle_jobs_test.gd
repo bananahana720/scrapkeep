@@ -26,6 +26,8 @@ func _init() -> void:
 		_weighs(hz, "heavier", "scale_write")
 		_weighs(hz, "much_heavier", "scale_impressed")
 		_weighs(hz, "", "scale_missed")
+		_carries_coal(hz)
+	_puts_nothing_down_twice()
 	quit(_t.verdict())
 
 
@@ -102,6 +104,58 @@ func _weighs(hz: int, found: String, last_move: String) -> void:
 	var what := "%d Hz, %s" % [hz, found if found != "" else "beside the plate"]
 	_t.eq("his moves at the scales, " + what, names, ["scale_rise", "scale_watch"] + (["scale_look"] if found != "" else []) + [last_move, "scale_work"])
 	_t.eq("he looks at the arm, at you, at the arm, " + what, eyes, [0.0, 1.0, 0.0] if found != "" else [])
+
+
+# He walks to and fro, stops for whoever comes, and goes on where he was.
+func _carries_coal(hz: int) -> void:
+	var a := Vector2(15.5, -431.0)
+	var b := Vector2(15.5, -426.0)
+	var walk := Jobs.Walk.new(a, b, Vector2(3.0, -470.0))
+	var dt := 1.0 / hz
+	var far := 0.0
+	var fastest := 0.0
+	var home := 0
+	var second_ago := a
+	for i in 60 * hz:
+		if i % hz == 0:
+			fastest = maxf(fastest, second_ago.distance_to(walk.at))
+			second_ago = walk.at
+		var before := walk.at
+		walk.step(dt, "work")
+		far = maxf(far, walk.at.distance_to(a))
+		if walk.at.is_equal_approx(a) and not before.is_equal_approx(a):
+			home += 1
+	_t.near("he goes the whole way and no further, %d Hz" % hz, far, 5.0, 0.01)
+	_t.check("never faster than his feet, %d Hz" % hz, fastest <= Jobs.Walk.MPS + 0.005, "%.3f m/s" % fastest)
+	_t.eq("two rounds and a half in a minute, %d Hz" % hz, home, 2)
+	var greets := Jobs.Walk.toward(Vector2(3.0, -470.0) - a)
+	walk.yaw = greets + PI * 0.98
+	var stood := walk.at
+	for i in int(0.45 * hz):
+		walk.step(dt, "rise")
+	_t.near("he faces you before he bends down, %d Hz" % hz, angle_difference(walk.yaw, greets), 0.0, 0.001)
+	for state in ["hold", "after"]:
+		for i in hz:
+			walk.step(dt, state)
+	_t.check("and stays where the bucket stands, %d Hz" % hz, walk.at == stood and is_zero_approx(angle_difference(walk.yaw, greets)))
+
+
+# Whoever comes back while the bucket stands on the ground is waved at again. Once he has it in his paws he finishes lifting it.
+func _puts_nothing_down_twice() -> void:
+	for back in [[1.0, ["coal_wave"]], [1.6, ["coal_walk", "coal_down"]]]:
+		var mind := Jobs.Mind.new(Jobs.JOBS.coal.hooked, {"coal_down": 1.5, "coal_up": 2.6})
+		for i in 270:
+			mind.step(1.0 / 90.0, 0.0, 3.0, 4.0)
+		while mind.state != "after":
+			mind.step(1.0 / 90.0, 0.0, 60.0, 60.0)
+		for i in int(back[0] * 90):
+			mind.step(1.0 / 90.0, 0.0, 60.0, 60.0)
+		var moves := []
+		for i in 180:
+			var move := mind.step(1.0 / 90.0, 0.0, 3.0, 4.0)
+			if move != "":
+				moves.append(move)
+		_t.eq("back %.1f s after you left" % back[0], moves.slice(0, back[1].size()), back[1])
 
 
 func _speaks_of_known_moments() -> void:

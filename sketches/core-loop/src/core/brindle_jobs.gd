@@ -19,11 +19,21 @@ const ROWS := {
 		"at": Vector2(-12.0, -470.0),
 		"looks_at": Vector2(0.0, -507.0),
 	},
+	"park_kilns": {
+		"job": "coal",
+		# Beside the first run, behind its first fire. The roads part to the left before him and to the right after him, so
+		# nobody cuts a bend here.
+		"at": Vector2(15.5, -431.0),
+		"walks_to": Vector2(15.5, -426.0),
+		"looks_at": Vector2(3.0, -470.0),
+	},
 }
 
 # held: what of the furniture he takes in his paw, {node: bone}. lamp: the one lantern he works by.
 # work: nobody there. rise: he has seen you. hold: until you are past. greet: as you go by. after: once you are gone.
 # Only at the scales: look: the plate felt you. book: he writes it down. awed: you are much heavier than last time.
+# Only with the bucket, where he goes to and fro between the row's "at" and "walks_to": free_paws: he has nothing to sell.
+# back_s: so long after you left his paws are still free, and he goes on waving when you come back.
 const JOBS := {
 	"desk": {
 		# How far in front of him the middle of the desk stands: src/presentation/ticket_stand.gd.
@@ -39,6 +49,14 @@ const JOBS := {
 		"held": {"Counter": "counter", "Rider": "rider", "Pebble1": "pebble"},
 		"hooked": {"work": "scale_work", "rise": "scale_rise", "hold": "scale_watch", "greet": "", "after": "scale_missed", "look": "scale_look", "book": "scale_write", "awed": "scale_impressed"},
 		"singed": {"work": "scale_work", "rise": "scale_rise", "hold": "scale_watch", "greet": "", "after": "scale_missed", "look": "scale_look", "book": "scale_write", "awed": "scale_impressed"},
+	},
+	# He carries one bucket of coal, warm at last, and puts it down to wave: src/presentation/coal_bucket.gd.
+	"coal": {
+		"free_paws": true,
+		"lamp": {"energy": 1.4, "range_m": 3.0},
+		"held": {"Bucket": "bucket"},
+		"hooked": {"work": "coal_walk", "rise": "coal_down", "hold": "coal_wave", "greet": "", "after": "coal_up", "back_s": 1.3},
+		"singed": {"work": "coal_walk", "rise": "coal_down", "hold": "coal_wave", "greet": "", "after": "coal_up", "back_s": 1.3},
 	},
 }
 
@@ -108,7 +126,10 @@ class Mind:
 			"after", "book", "awed":
 				# He lets nothing come between him and his book.
 				if state == "after" and (coming or metres < NEAR_M):
-					return _start("rise")
+					if not moves.has("back_s"):
+						return _start("rise")
+					if float(_lengths.get(moves.after, 0.0)) - left < float(moves.back_s):
+						return _start("hold")
 				if left <= 0.0:
 					return _start("work")
 		return ""
@@ -137,3 +158,38 @@ class Mind:
 		var move := String(moves[next])
 		left = float(_lengths.get(move, 0.0))
 		return move
+
+
+# His way with the bucket, to and fro between two places. He turns on the spot, and only while he has the bucket in his paws:
+# on the ground it would go round with him.
+class Walk:
+	const MPS := 0.5  # as fast as his feet go in coal_walk: tools/blender/pilots/brindle_moves.py
+	const TURN := 2.6  # radians a second at the end of his way
+	const WHIRL := 7.5  # and when somebody comes: half round before he bends down
+	const STEPS_OFF := 0.35  # he sets off once he looks this nearly along his way
+
+	var at: Vector2
+	var yaw: float
+	var _ends: Array[Vector2]
+	var _to := 1
+	var _greets: float
+
+	func _init(from: Vector2, to: Vector2, looks_at: Vector2) -> void:
+		_ends = [from, to]
+		at = from
+		yaw = toward(to - from)
+		_greets = toward(looks_at - from)
+
+	static func toward(way: Vector2) -> float:
+		return atan2(-way.x, -way.y)
+
+	func step(dt: float, state: String) -> void:
+		if state == "rise":
+			yaw = rotate_toward(yaw, _greets, WHIRL * dt)
+		elif state == "work":
+			var along := toward(_ends[_to] - _ends[1 - _to])
+			yaw = rotate_toward(yaw, along, TURN * dt)
+			if absf(angle_difference(yaw, along)) < STEPS_OFF:
+				at = at.move_toward(_ends[_to], MPS * dt)
+				if at.is_equal_approx(_ends[_to]):
+					_to = 1 - _to

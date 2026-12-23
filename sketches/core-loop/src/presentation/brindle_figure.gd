@@ -10,7 +10,7 @@ const GLASS := preload("res://assets/shaders/character_spectacles.gdshader")
 const MODEL := "res://assets/models/brindle.glb"
 const ART := "res://assets/textures/characters/brindle_%s.webp"
 const ART_KINDS := ["fur_c", "fur_f", "gear_c", "gear_n", "gear_m"]
-const LOOPS := ["desk_work", "desk_offer", "desk_bill_hold", "scale_work", "scale_watch"]
+const LOOPS := ["desk_work", "desk_offer", "desk_bill_hold", "scale_work", "scale_watch", "coal_walk", "coal_wave"]
 const BLEND_S := 0.12
 const SINGED := 1.0
 const LOOK := {
@@ -33,6 +33,10 @@ const FACES := {
 	"scale_write": [[0.0, "", 0.0], [0.4, "wince_squint", 0.5], [1.6, "cheer_grin", 0.8], [2.6, "", 0.0]],
 	"scale_impressed": [[0.0, "shout_open", 1.0], [0.6, "blink", 1.0], [0.75, "shout_open", 1.0], [1.6, "cheer_grin", 0.7], [2.9, "", 0.0]],
 	"scale_missed": [[0.0, "", 0.0], [0.6, "brace_grimace", 0.5], [1.2, "", 0.0]],
+	"coal_walk": [[0.0, "", 0.0], [1.4, "blink", 1.0], [1.55, "", 0.0], [2.6, "cheer_grin", 1.0], [4.2, "", 0.0]],
+	"coal_down": [[0.0, "shout_open", 0.7], [0.45, "brace_grimace", 0.5], [0.9, "cheer_grin", 1.0]],
+	"coal_wave": [[0.0, "cheer_grin", 1.0]],
+	"coal_up": [[0.0, "cheer_grin", 0.7], [1.5, "brace_grimace", 0.5], [2.1, "", 0.0]],
 }
 const SHAPES := ["blink", "wince_squint", "cheer_grin", "brace_grimace", "shout_open", "species_quirk"]
 const FACE_RATE := 16.0
@@ -92,10 +96,10 @@ func wear(hooked: bool) -> void:
 		mat.set_shader_parameter("burnt", 0.0 if hooked else SINGED)
 
 
-# Before he has anything to sell: a whole coat and empty paws.
-func empty_handed() -> void:
-	wear(true)
-	for thing in ["TicketRoll", "Tickets", "Slip"]:
+# Where he has nothing to sell: his coat and empty paws.
+func empty_handed(hooked := true) -> void:
+	wear(hooked)
+	for thing in ["TicketRoll", "Tickets", "Slip", "Bill", "BillRoll", "Pen"]:
 		_things[thing].hide()
 
 

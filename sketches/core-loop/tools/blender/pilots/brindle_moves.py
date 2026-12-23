@@ -34,6 +34,8 @@ JOINTS = {
     "counter": ((-0.20, 0.68, 1.24), "root"),
     "rider": ((-0.10, 0.68, 1.24), "counter"),
     "pebble": ((-0.33, 0.68, 0.982), "root"),
+    # His bucket of coal, where he puts it down: tools/blender/coal_bucket.py.
+    "bucket": ((0, 0.56, 0), "root"),
 }
 for _s, _x in ((".R", 1), (".L", -1)):
     _at = lambda x, y, z, k=_x: (x * k, y, z)
@@ -101,7 +103,7 @@ class Own(body.Rig):
                     b.keyframe_insert("scale", frame=f)
 
 
-MOVED = {"root", "pelvis", "bill_roll", "stamp", "slip", "specs", "brow", "rider", "pebble"}
+MOVED = {"root", "pelvis", "bucket", "bill_roll", "stamp", "slip", "specs", "brow", "rider", "pebble"}
 SIZED = {"bill", "bill_roll", "slip", "strip.1", "hold.L", "pen"}
 
 
@@ -133,10 +135,11 @@ def limb_turns(top, end, pole, rest):
     return three(mid - top, n) @ three(b0 - a0, n0).T, three(tip - mid, n) @ three(c0 - b0, n0).T, mid, tip
 
 
-def solve(c):
-    """Channels to {bone: (own turn, own move, size)}."""
+def solve(c, place=None):
+    """Channels to {bone: (own turn, own move, size)}. place: filled with where every bone ends up."""
     at = {k: v3(j[0]) for k, j in JOINTS.items()}
-    turn, place, out = {}, {}, {}
+    turn, out = {}, {}
+    place = {} if place is None else place
 
     def put(k, world=None, own=None, move=None, size=1.0):
         parent = JOINTS[k][1]
@@ -169,10 +172,10 @@ def solve(c):
         put("hold" + s, own=np.eye(3, dtype=F), size=c["roll"] if x < 0 else 1.0)
         hip = place["pelvis"] + turn["pelvis"] @ (at["thigh" + s] - at["pelvis"])
         rest = (at["thigh" + s], at["shin" + s], at["foot" + s])
-        up, low, _m, _t = limb_turns(hip, at["foot" + s] + v3((x * 0.02, 0.0, c["toes"])), v3((x * 0.25, 1, 0.1)), rest)
+        up, low, _m, _t = limb_turns(hip, at["foot" + s] + v3((x * 0.02, c[side + "_step"][0], c["toes"] + c[side + "_step"][1])), v3((x * 0.25, 1, 0.1)), rest)
         put("thigh" + s, up)
         put("shin" + s, low)
-        put("foot" + s, rot(x=-c["toes"] * 500))
+        put("foot" + s, rot(x=-c["toes"] * 500 - c[side + "_step"][1] * 220))
     put("pen", own=np.eye(3, dtype=F), size=c["pen"])
     # The strip hangs from his claws: every joint falls a bit further, and swings after the paw.
     for i in (1, 2, 3):
@@ -185,6 +188,11 @@ def solve(c):
         put("stamp", hand, move=place["hand.R"] + hand @ v3((-0.005, 0.105, -0.115)) - at["stamp"])
     else:
         put("stamp", own=np.eye(3, dtype=F))
+    # The bucket hangs upright from both paws by its handle, or stands where he put it down.
+    grip = sum(place["hand" + s] + turn["hand" + s] @ v3((0, 0.105, -0.045)) for s in (".R", ".L")) / 2
+    place["grip"] = grip
+    hang = rot(x=c["bucket_swing"])
+    put("bucket", hang if c["bucket_held"] > 0.5 else np.eye(3, dtype=F), move=(grip - hang @ v3((0, 0, HANDLE)) - at["bucket"]) if c["bucket_held"] > 0.5 else None)
     put("counter", own=turned((0, 0, c["tilt"])))
     put("rider", own=np.eye(3, dtype=F), move=(c["rider"], 0, 0))
     pan = place["counter"] + turn["counter"] @ (at["pebble"] - at["counter"])
@@ -215,7 +223,8 @@ def pose_at(keys, t):
     return out
 
 
-STEPS = {"stamp_held"}
+STEPS = {"stamp_held", "bucket_held"}
+HANDLE = 0.44  # how high the bucket's handle stands over its foot
 DOWN, AHEAD = (0, 0, -1), (0, 1, 0)
 SEATED = {
     "sit": (0, -0.12, -0.135), "hips": (4, 0, 0), "spine": (8, 0, 0), "chest": (6, 0, 0), "neck": (0, 0, 0), "head": (4, 4, 0),
@@ -224,6 +233,7 @@ SEATED = {
     "l_at": (-0.10, 0.400, TABLE + 0.052), "l_point": (0.45, 1, -0.05), "l_palm": DOWN, "l_pole": (1, -0.5, -0.4), "l_curl": 4,
     "roll": 0.01, "strip": 0.01, "pen": 0.01, "droop": 14, "sway": 0, "bill": 0, "bill_out": 0,
     "tilt": 0, "rider": 0, "pebble": 0, "pebble_turn": 0,
+    "r_step": (0, 0), "l_step": (0, 0), "bucket_held": 0, "bucket_swing": 0,
     "stamp_held": 1, "slip": 1, "slip_at": (0.09, 0.53, TABLE + 0.002), "slip_yaw": 3,
 }
 PILE = (-0.24, 0.54, TABLE + 0.040)
@@ -241,6 +251,18 @@ WEIGH = SEATED | {
 } | SLIDE(0.0)
 BOOK = {"r_at": (0.27, 0.42, TOP + 0.112), "r_point": (-0.05, 1, -0.45), "r_palm": (-0.7, 0, -0.7), "r_curl": 40, "pen": 1.0}
 TO_ARM = {"spine": (2, 19, 0), "chest": (-2, 26, 0), "neck": (-4, 15, 0), "head": (-12, 36, 0)}  # the tall arm, far to his right and above him
+
+# In the Kilns he walks with one bucket of coal before his belly, leaning back against its weight.
+CARRY = STAND | {
+    "sit": (0, 0.0, -0.035), "spine": (-3, 0, 0), "chest": (-5, 0, 0), "neck": (4, 0, 0), "head": (4, 0, 0), "slip": 0.01, "bucket_held": 1,
+    "r_at": (0.075, 0.415, 0.735), "r_point": (-0.30, 1, -0.25), "r_palm": DOWN, "r_curl": 52,
+    "l_at": (-0.075, 0.415, 0.735), "l_point": (0.30, 1, -0.25), "l_palm": DOWN, "l_curl": 52,
+}
+# Bent down until the bucket touches the ground: _put_down() moves his paws so that it does.
+LOW = {"sit": (0, -0.10, -0.265), "hips": (8, 0, 0), "spine": (17, 0, 0), "chest": (12, 0, 0), "neck": (-4, 0, 0), "head": (-10, 0, 0),
+       "r_at": (0.075, 0.46, 0.49), "l_at": (-0.075, 0.46, 0.49), "r_step": (0, 0), "l_step": (0, 0), "bucket_swing": 0}
+CYCLE, STRIDE, STANCE = 1.2, 0.36, 0.6  # seconds for two steps, metres a foot travels under him, share of the time it is down
+WALK_MPS = STRIDE / (STANCE * CYCLE)  # src/core/brindle_jobs.gd moves him as fast
 
 CLIPS = {
     # Nobody comes. He stamps, squares the pile, looks up and down an empty queue, sighs, takes the next one.
@@ -360,6 +382,74 @@ def _upright(keys):
                 k[name] = (k[name][0] * share, *k[name][1:])
 
 
+def _put_down():
+    """LOW with the bucket's foot exactly at its place on the ground."""
+    pose = SEATED | CARRY | LOW
+    for _ in range(4):
+        place = {}
+        solve(pose, place)
+        off = v3(JOINTS["bucket"][0]) + v3((0, 0, HANDLE)) - place["grip"]
+        for side in ("r_at", "l_at"):
+            pose[side] = tuple(float(x) for x in v3(pose[side]) + off)
+    print("BRINDLE bucket misses the ground by %.4f" % float(np.linalg.norm(off)))
+    return LOW | {"r_at": pose["r_at"], "l_at": pose["l_at"]}
+
+
+def _step(u):
+    u %= 1.0
+    if u < STANCE:
+        return (STRIDE / 2 - STRIDE * u / STANCE, 0.0)
+    w = (u - STANCE) / (1 - STANCE)
+    return (-STRIDE / 2 + STRIDE * w * w * (3 - 2 * w), 0.075 * math.sin(math.pi * w))
+
+
+def _walk(rounds):
+    """The walk on the spot, a key for every frame that is written: a foot on the ground moves evenly or it would slide."""
+    keys = [(0.0, SEATED | CARRY)]
+    frames = round(CYCLE * 30)
+    for f in range(0, frames * rounds + 1, 2):
+        u = f / frames
+        sway, bob = math.sin(math.tau * (u - 0.05)), math.cos(2 * math.tau * (u - 0.05))
+        x, y, z = CARRY["r_at"]
+        lift = 0.012 * bob
+        keys.append((f / 30, {
+            "r_step": _step(u), "l_step": _step(u + 0.5), "sit": (0.030 * sway, 0.0, -0.040 - 0.014 * bob), "hips": (0, 5 * math.cos(math.tau * u), 3.5 * sway),
+            "chest": (-5, -4 * math.cos(math.tau * u), -3.5 * sway), "bucket_swing": 5 * math.sin(2 * math.tau * u + 0.8),
+            "r_at": (x + 0.022 * sway, y, z + lift), "l_at": (-x + 0.022 * sway, y, z + lift)}))
+    # Every now and then a fond look down at it: it is warm.
+    look = [(0.0, (4, 0, 0), 0, 0.0), (2.2, (4, 0, 0), 0, 0.0), (2.7, (24, 0, 6), 10, 0.014), (3.9, (24, 0, -4), 10, 0.014), (4.4, (4, 0, 0), 0, 0.0), (rounds * CYCLE, (4, 0, 0), 0, 0.0)]
+    keys += [(t, {"head": head, "ears": ears, "brow": brow}) for t, head, ears, brow in look]
+    return sorted(keys, key=lambda k: k[0])
+
+
+def _coal():
+    low = _put_down()
+    start = SEATED | CARRY
+    CLIPS["coal_walk"] = (4 * CYCLE, _walk(4))
+    hello = {"r_at": (0.40, 0.16, 1.46), "r_point": (0.10, 0.10, 1), "r_palm": (0.05, 1, 0.10), "r_pole": (1, -0.2, -0.5), "r_curl": 4}
+    rest = {"l_at": (-0.40, 0.18, 0.76), "l_point": (0.25, 0.8, -0.55), "l_palm": (0.8, 0, -0.5), "l_curl": 14}
+    # Somebody comes: down with it first, one does not drop coal, then up with the paw.
+    # The first half second he turns to whoever comes, the bucket still in his paws: src/core/brindle_jobs.gd.
+    CLIPS["coal_down"] = (1.5, [
+        (0.0, start), (0.12, {"head": (-8, 0, 0), "ears": 18, "brow": 0.022, "bucket_swing": -14}), (0.42, {"r_step": (0, 0), "l_step": (0, 0), "bucket_swing": 8, "sit": CARRY["sit"]}),
+        (0.78, low), (0.82, {"bucket_held": 0}), (0.86, {"r_at": low["r_at"], "l_at": low["l_at"], "sit": low["sit"], "head": low["head"]}),
+        (1.30, hello | rest | {"sit": (0, 0.03, 0.03), "toes": 0.03, "hips": (0, 0, 0), "spine": (0, 0, 0), "chest": (-3, 0, -3), "neck": (0, 0, 0), "head": (-6, 0, 5)}),
+        (1.5, hello | rest | {"sit": (0, 0.02, 0.0), "toes": 0.0, "ears": 14, "brow": 0.018, "jaw": 5})])
+    up = _end("coal_down")
+    x, y, z = hello["r_at"]
+    side = lambda way: {"r_at": (x + 0.03 + 0.12 * way, y, z - 0.02 * abs(way)), "r_point": (0.12 + 0.75 * way, 0.10, 1), "chest": (-3, 0, -3 - 4 * way), "head": (-6, 0, 5 + 5 * way)}
+    CLIPS["coal_wave"] = (1.6, [
+        (0.0, up), (0.20, side(1)), (0.60, side(-1)), (1.00, side(1)), (1.40, side(-1)), (1.6, up)])
+    # Nobody there any more: the paw sinks, a look into the bucket, and off he goes with it.
+    CLIPS["coal_up"] = (2.6, [
+        (0.0, up), (0.45, {"r_at": (0.40, 0.18, 0.80), "r_point": (-0.25, 0.8, -0.55), "r_palm": (-0.8, 0, -0.5), "r_curl": 14, "head": (-2, 0, 0), "ears": 6, "brow": 0.006, "jaw": 0, "chest": (0, 0, 0)}),
+        (0.80, {"head": (22, 0, 5), "brow": 0.014, "neck": (6, 0, 0), "ears": 10, "r_at": (0.40, 0.18, 0.80), "l_at": rest["l_at"], "sit": (0, 0.0, 0.0), "hips": (0, 0, 0), "spine": (4, 0, 0)}),
+        (1.15, {"head": (20, 0, 5), "sit": (0, 0.0, 0.0), "spine": (4, 0, 0), "chest": (2, 0, 0)}),
+        (1.60, low | {k: CARRY[k] for k in ("r_point", "r_palm", "l_point", "l_palm")} | {"r_curl": 10, "l_curl": 10, "r_pole": SEATED["r_pole"]}),
+        (1.75, {k: low[k] for k in ("sit", "hips", "spine", "chest", "neck", "head", "r_at", "l_at")} | {"bucket_held": 1, "r_curl": 52, "l_curl": 52}),
+        (2.25, {"sit": (0, 0.02, 0.02), "head": (-2, 0, 0), "brow": 0.004, "ears": 4}), (2.6, start)])
+
+
 def _write():
     _upright(CLIPS["desk_work"][1])
     up = _end("desk_rise")
@@ -430,6 +520,7 @@ def _write():
         (0.0, ready), (0.35, {"ears": 0, "brow": 0.004, "shrug": 0, "pen": 1.0, "r_at": ready["r_at"]}), (0.60, {"shrug": 7, "head": (-2, 0, 0)}),
         (0.95, {"shrug": -4, "ears": -16, "brow": -0.006, "head": (14, 0, 0), "spine": (12, 0, 0), "chest": (10, 0, 0), "pen": 0.01, "tilt": 0}),
         (1.5, {"r_at": (0.12, 0.38, 1.02), "head": (14, 0, 0)}), (2.4, WEIGH | {"tilt": 3.5})])
+    _coal()
 
 
 _write()
