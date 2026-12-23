@@ -59,6 +59,8 @@ const DOOR_S := 0.55
 # The ball's own shade on the ground: how wide and how dark.
 const SHADE_M := 3.2
 const SHADE := 0.88
+# How much of its day the lining of the ball keeps before the first light: the fire is the warmest thing there.
+const LINING := 0.5
 # The two tins behind the seat, in the ball's metres, and when each lands.
 const TINS := [[Vector3(-0.24, -0.44, 0.56), 84.0, 0.55], [Vector3(0.25, -0.44, 0.54), 97.0, 1.15]]
 const SHORT_LANDS := [0.14, 0.34]
@@ -354,6 +356,7 @@ func _stand_ball(stage) -> void:
 	_shell = stage.seat_shell(_ball, String(stage.PILOT_ALIASES.get(String(_pilot.id), String(_pilot.id))), _pilot.color)
 	if _shell.is_empty():
 		return
+	_dim_lining()
 	if _shell.pilot != null:
 		_shell.pilot.process_mode = Node.PROCESS_MODE_ALWAYS
 		var live: SkeletonModifier3D = PilotLiveliness.attach(_shell.pilot, String(_pilot.id))
@@ -367,6 +370,38 @@ func _stand_ball(stage) -> void:
 		tin.visible = false
 		_shell.pod.add_child(tin)
 		_tins.append(tin)
+
+
+# This ball wears its own copies, so that the one in the park keeps its colours.
+func _dim_lining() -> void:
+	var copies := {}
+	for view: MeshInstance3D in _ball.find_children("*", "MeshInstance3D", true, false):
+		if view.material_override != null:
+			view.material_override = _dimmed(view.material_override, copies)
+		elif view.mesh != null:
+			for k in view.mesh.get_surface_count():
+				var worn := view.get_active_material(k)
+				var dim := _dimmed(worn, copies)
+				if dim != worn:
+					view.set_surface_override_material(k, dim)
+
+
+func _dimmed(worn: Material, copies: Dictionary) -> Material:
+	var paint := worn as ShaderMaterial
+	if paint == null or paint.shader == null or copies.has(worn):
+		return copies.get(worn, worn)
+	copies[worn] = worn
+	for part: String in ["lining", "lining_frame", "lining_hub"]:
+		var had = paint.get_shader_parameter(part)
+		if had == null:
+			had = RenderingServer.shader_get_parameter_default(paint.shader.get_rid(), part)
+		if had == null:
+			continue
+		if copies[worn] == worn:
+			copies[worn] = paint.duplicate()
+		var full: Vector3 = Vector3(had.r, had.g, had.b) if had is Color else had
+		copies[worn].set_shader_parameter(part, full * LINING)
+	return copies[worn]
 
 
 # The low lamp throws the ball's shadow far to the side; this is the dark right under it, where it touches.

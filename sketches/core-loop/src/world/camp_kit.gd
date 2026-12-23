@@ -23,6 +23,7 @@ const MATERIALS := {
 	"new_plank": ["w1_timber", 2.6, Color(2.3, 1.85, 1.4), 0.0, 1.0],
 	"oak": ["w1_timber_beam", 0.9, Color(1.35, 1.05, 0.80), 0.0, 0.62],
 	"oak_dark": ["w1_timber_beam", 0.9, Color(0.80, 0.58, 0.42), 0.0, 0.62],
+	"bench_plank": ["w1_timber", 1.4, Color(2.3, 1.85, 1.4), 0.0, 1.0],
 	"concrete": ["nb3_w1_dam_concrete", 4.0, Color(0.62, 0.50, 0.42), 0.0, 1.0],
 	"canvas": ["nb3_w3_sailcloth_canopy", 3.4, Color(0.52, 0.41, 0.28), 0.0, 1.0, true],
 	"leather": ["nb3_w3_sailcloth_canopy", 1.1, Color(0.26, 0.145, 0.08), 0.0, 0.75, true],

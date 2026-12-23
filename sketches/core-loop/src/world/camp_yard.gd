@@ -734,6 +734,11 @@ func _stove() -> void:
 	var holder := _hold(kit, "stove", {"door": Vector3(-0.78, 0.58, 0.3), "pipe": Vector3(-0.60, 1.77, -0.22), "tins": Vector3(0.63, 1.07, -0.09)}, STOVE_SIZE)
 	var made := _model(STOVE, holder, Transform3D(Basis.from_scale(Vector3.ONE * STOVE_SIZE), Vector3.ZERO))
 	stove_door = made.find_child("Door", true, false)
+	# The bench is looked at from an arm's length: its boards wear a finer cut of the same wood.
+	for view: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
+		for k in view.mesh.get_surface_count():
+			if view.get_surface_override_material(k) == Kit.material("new_plank"):
+				view.set_surface_override_material(k, Kit.material("bench_plank"))
 	# Loaf, string, pencil and the rest are small: from further off nobody can tell them apart.
 	for view: MeshInstance3D in _model(STOVE_THINGS, made, Transform3D.IDENTITY).find_children("*", "MeshInstance3D", true, false):
 		view.visibility_range_end = 45.0
