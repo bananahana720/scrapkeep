@@ -54,10 +54,12 @@ const FADE_FROM_M := 150.0
 const FADE_OVER_M := 50.0
 # A track gets darker, wider lines the farther it lies from the lens, so that it looks as strong at 45 m as close by.
 # It begins to at the first of these and has it all at the second. The lens is about 7 m behind the ball.
-const FAR_FROM_M := 24.0
-const FAR_ALL_M := 48.0
+const FAR_FROM_M := 15.0
+const FAR_ALL_M := 45.0
 const FAR_WIDER := 0.35
 const FAR_SHARE := 0.9
+# Seen at so flat an angle, a light edge in the ground's own colour is lost in it.
+const FAR_PALER := 0.5
 # Over the near one, so that the two are always drawn in this order.
 const FAR_LIFT_M := 0.05
 const FAR := "far"
@@ -152,7 +154,7 @@ class FarLines extends Node3D:
 		# A groove has its light on the side away from the sun.
 		var side := "left" if near.basis.x.dot(to_sun) > 0.0 else "right"
 		line.texture_albedo = load(PICTURES % [FAR, tile + "_" + side, "colour"])
-		line.modulate = near.modulate
+		line.modulate = near.modulate.lerp(Color.WHITE, FAR_PALER)
 		line.albedo_mix = FAR_SHARE
 		line.size = near.size
 		line.upper_fade = near.upper_fade

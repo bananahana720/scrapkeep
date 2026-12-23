@@ -192,10 +192,10 @@ def far(tile, rng):
     sunny = -1.0 if tile.endswith("left") else 1.0
     ragged = 0.03 * noise(rng, 0.2, 0.5) * loose(tile)
     line = 1.0 - step(0.09, 0.15, np.abs(np.abs(UU) - WHEEL_M + ragged))
-    edge = np.exp(-(((np.abs(UU + ragged - sunny * 0.21) - WHEEL_M) / 0.055) ** 2)) * (1.0 - line)
+    edge = np.exp(-(((np.abs(UU + ragged - sunny * 0.22) - WHEEL_M) / 0.075) ** 2)) * (1.0 - line)
     band = 1.0 - step(BAND_M - 0.04, BAND_M + 0.04, np.abs(UU) + ragged)
-    strength = np.maximum.reduce([0.45 * band, 0.97 * line, 0.8 * edge])
-    tone = 0.20 * (1 - line) * (1 - edge) + 0.035 * line + 0.95 * edge
+    strength = np.maximum.reduce([0.45 * band, 0.97 * line, 0.9 * edge])
+    tone = 0.16 * (1 - line) * (1 - edge) + 0.035 * line + 0.95 * edge
     return tone, strength, np.zeros_like(UU), None, None
 
 

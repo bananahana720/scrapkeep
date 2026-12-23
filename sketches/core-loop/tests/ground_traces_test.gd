@@ -77,7 +77,7 @@ func _initialize() -> void:
 class StubTerrain:
 	signal stage_built(index: int)
 
-	var park := {"trace_rows": [{"id": "way", "kind": "track", "points": [[0, 0], [0, 40]]}]}
+	var park := {"map": "park_dam", "trace_rows": [{"id": "way", "kind": "track", "points": [[0, 0], [0, 40]]}]}
 	var maps := [null]
 	var home := Node3D.new()
 	var ready := false
