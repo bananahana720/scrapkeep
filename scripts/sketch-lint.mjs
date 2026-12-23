@@ -309,7 +309,8 @@ export const LIGHT_OWNERS = {
   },
   "src/presentation/title_intro_player.gd": {
     sites: 1,
-    owner: "the light on Brindle's face, under the title's stage, session-lived; hidden outside his openings",
+    owner:
+      "the light on Brindle's face, under the title's stage, session-lived; hidden outside his openings",
   },
   "src/ui/class_preview.gd": {
     sites: 2,
