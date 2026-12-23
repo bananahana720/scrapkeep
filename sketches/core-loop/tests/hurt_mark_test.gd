@@ -7,6 +7,7 @@ const T := preload("res://tests/support/t.gd")
 # along -Z, so +Z is behind the ball.
 # PLANT --plant-turned -> [a blow from behind stands under the ball]
 # PLANT --plant-one-size -> [a quarter of a hit is short and thin]
+# PLANT --plant-bare -> [the picture stands clear of the ball]: the mark hears nothing of the ball's armour
 
 const VIEW := Vector2i(1600, 900)
 const BEHIND := Vector3(0.0, 1.0, 9.0)
@@ -44,8 +45,16 @@ class Run extends RefCounted:
 		return last or "--plant-one-size" in OS.get_cmdline_user_args()
 
 
+class Build extends RefCounted:
+	var reach := 1.0
+
+	func shell_reach() -> float:
+		return 1.0 if "--plant-bare" in OS.get_cmdline_user_args() else reach
+
+
 class World extends RefCounted:
 	var run := Run.new()
+	var build := Build.new()
 	var events := Bus.new()
 	var flow := Flow.new()
 	var player := Ball.new()
@@ -76,6 +85,7 @@ func _run() -> void:
 	_sides(world, mark)
 	_one_at_a_time(world, mark)
 	_by_cost(world, mark)
+	_clear_of_the_ball(world, mark)
 	view.free()
 	quit(_t.verdict())
 
@@ -106,6 +116,56 @@ func _sides(world: World, mark) -> void:
 	_hit(world, "chaser", BEHIND)
 	_t.check("outside play nothing is marked", not mark.shown())
 	world.flow.playing = true
+
+
+# From every side, bare or grown with armour, near the lens or far: the picture is whole on the screen and
+# never on the ball. As the blow's side goes round the ball it slides along, and springs once at most.
+func _clear_of_the_ball(world: World, mark) -> void:
+	var cam: Camera3D = world.camera.cam
+	var stood := cam.global_transform
+	var ball := world.player.shown_position()
+	mark.in_sight = func(_cam, _place) -> bool: return false
+	# The last one looks uphill: the ball stands so low that under it there is no room for the picture.
+	for pose: Array in [[Vector3(0.0, 5.0, 9.5), 1.5], [Vector3(0.0, 3.6, 7.0), 1.5], [Vector3(0.0, 3.6, 7.0), 4.0]]:
+		var eye: Vector3 = pose[0]
+		cam.look_at_from_position(eye, Vector3(0.0, pose[1], -2.0))
+		for reach: float in [1.0, 1.4, 1.6]:
+			world.build.reach = reach
+			for heavy: bool in [false, true]:
+				var on_ball := []
+				var off_screen := []
+				var springs := 0
+				var last := Vector2.INF
+				mark.clear()
+				for degrees in range(0, 360, 2):
+					var side := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(degrees)) * 9.0 + ball
+					_hit(world, "chaser", side, 5.0, heavy)
+					var at: Dictionary = mark.shape()
+					var middle: Vector2 = mark.rect().get_center()
+					var ball_px: float = at.centre.distance_to(cam.unproject_position(ball + cam.global_basis.x * maxf(reach, 1.32)))
+					if middle.distance_to(at.centre) < ball_px + at.disc:
+						on_ball.append(degrees)
+					if not Rect2(Vector2.ZERO, Vector2(VIEW)).encloses(mark.rect()):
+						off_screen.append(degrees)
+					springs += int(last.is_finite() and middle.distance_to(last) > 40.0)
+					last = middle
+				var what := "%.1f m away%s, armour to %.1f m, %s" % [eye.distance_to(ball), " uphill" if pose[1] > 2.0 else "", reach, "heavy" if heavy else "light"]
+				_t.eq("the picture stands clear of the ball: %s" % what, on_ball, [])
+				_t.eq("and is whole on the screen: %s" % what, off_screen, [])
+				_t.check("and springs once at most: %s" % what, springs <= 1, "%d times" % springs)
+	# Straight from behind, a little to either side in turn.
+	var ways := {}
+	var least := INF
+	for i in 20:
+		_hit(world, "chaser", ball + Vector3(0.4 if i % 2 == 0 else -0.4, 0.0, 9.0), 5.0, true)
+		ways[mark.rect().get_center().x > VIEW.x * 0.5] = true
+		var at: Dictionary = mark.shape()
+		least = minf(least, absf(at.way.angle_to(at.seat)))
+	_t.check("from straight behind, with no room under the ball, the picture goes round it", least > 0.1, "%.2f" % least)
+	_t.eq("and keeps to one side", ways.size(), 1)
+	cam.global_transform = stood
+	mark.in_sight = Callable()
+	mark.clear()
 
 
 func _one_at_a_time(world: World, mark) -> void:

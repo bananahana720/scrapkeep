@@ -141,7 +141,9 @@ func _masts() -> void:
 				if wall < 16.0:
 					continue
 				var length := minf(way.length() + 10.0, wall)
-				var run := Works.run_out(arena, from, way.normalized(), length, _half, length >= wall, 4.0, 1.0)
+				var run := Works.wall_run(arena, from, way.normalized(), from + way, _half)
+				if run.is_empty():
+					run = Works.short_run(arena, from, way.normalized(), length, _half, 4.0)
 				if T.plant_active("--plant-blind-lane"):
 					run = {"heading": way.normalized(), "length": length}
 				runs += 1
@@ -161,7 +163,7 @@ func _ramps() -> void:
 	var foot: Vector3 = arena.point_at(0.0, 33.0)
 	var shapes := func() -> int: return arena.get_node("Bowl").get_children().filter(func(s): return s is CollisionShape3D and s.disabled).size()
 	if not T.plant_active("--plant-iron-ramp"):
-		_boss.works.plough(foot, Vector3.BACK, _half.y, _half.x, {})
+		_boss.works.plough(foot, Vector3.BACK, _half.y, _half.x)
 	var ramps: Array = arena.get_children().filter(func(n): return n.get_meta("bowl_surface", "") == "Ramp" and not n.visible)
 	await physics_frame
 	_t.check("a ramp under his hull goes down and stays down",

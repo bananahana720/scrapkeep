@@ -92,8 +92,6 @@ func _build_tool() -> void:
 		_material.roughness = 0.52
 		_material.next_pass = InkOutline.ink("enemy")
 		for part in parts:
-			if part.mesh != null and part.mesh.has_meta("bake_safe"):
-				part.mesh.remove_meta("bake_safe")
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
 			mi.mesh = part.mesh

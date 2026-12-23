@@ -22,6 +22,8 @@ const FALL_ACCEL_FRACTION := 0.6
 const CLIMB_SECONDS := 2.0
 # A hand pulled down by a delivery lies this long before it climbs back.
 const LIE_SECONDS := 0.7
+# The share of the climb that only goes up.
+const CLIMB_UP_FIRST := 0.4
 const BOWL_DROP := 30.0
 const MARK_M := 9.0
 const RIM_M := 126.0
@@ -327,7 +329,7 @@ func _spires(warden, delta: float) -> Vector3:
 			# Even the 39 m drop from the apex lands at 55.7 m/s.
 			var ramp := minf(s, FALL_ACCEL_FRACTION)
 			var distance := 0.5 * ramp * ramp / FALL_ACCEL_FRACTION + (s - ramp)
-			return _from.lerp(_to, distance / (1.0 - 0.5 * FALL_ACCEL_FRACTION))
+			return _by_way_of(1.0 - (1.0 - s) * (1.0 - s), distance / (1.0 - 0.5 * FALL_ACCEL_FRACTION))
 		"down":
 			return _to
 		"climb":
@@ -336,8 +338,15 @@ func _spires(warden, delta: float) -> Vector3:
 			if s >= 1.0:
 				perch_clock = _cycle - FIRST_HOP_S if _relay and warden.chunks_left() > 1 else 0.0
 				return _land()
-			return _from.lerp(_to, smoothstep(0.0, 1.0, s))
+			return _by_way_of(smoothstep(CLIMB_UP_FIRST, 1.0, s), smoothstep(0.0, 1.0, s))
 	return _offset
+
+
+# He is off the ball's line before he is low, and high again before he crosses it on the way back.
+func _by_way_of(across: float, height: float) -> Vector3:
+	var at := _from.lerp(_to, across)
+	at.y = lerpf(_from.y, _to.y, height)
+	return at
 
 
 func _begin(next: String, from: Vector3, to: Vector3) -> void:

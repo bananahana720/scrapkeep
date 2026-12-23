@@ -61,7 +61,7 @@ func _run() -> void:
 		var walls: Node3D = dress.get_node("ShaftCutFaces")
 		for view in walls.get_children():
 			for placement: Transform3D in view.get_meta("placements", []):
-				var xf: Transform3D = Transform3D(Basis.IDENTITY, -mod._center) * view.global_transform * placement
+				var xf: Transform3D = Transform3D(Basis.IDENTITY, -mod.arena_center()) * view.global_transform * placement
 				var local_bounds: AABB = view.multimesh.mesh.get_aabb()
 				var radial := Vector2(xf.origin.x, xf.origin.z).normalized()
 				var outside := true
@@ -72,7 +72,7 @@ func _run() -> void:
 		var camera_radius: float = mod.PAD_RADIUS + ChaseCamera.PROFILES["boss"]["arm"] + 2.0
 		for view: MultiMeshInstance3D in dress.find_children("*", "MultiMeshInstance3D", true, false):
 			for placement: Transform3D in view.get_meta("placements", []):
-				var xf: Transform3D = Transform3D(Basis.IDENTITY, -mod._center) * view.global_transform * placement
+				var xf: Transform3D = Transform3D(Basis.IDENTITY, -mod.arena_center()) * view.global_transform * placement
 				var bounds: AABB = view.multimesh.mesh.get_aabb()
 				var radial := Vector2(xf.origin.x, xf.origin.z).normalized()
 				var clear := true
@@ -92,14 +92,13 @@ func _run() -> void:
 			if child is MeshInstance3D:
 				_t.check("greybox floor is textured stone", child.material_override is ShaderMaterial and _material_valid(child.material_override))
 	if dress != null:
-		var top: StaticBody3D = mod._floor_bodies[1]
+		var top: StaticBody3D = mod.floor_bodies()[1]
 		var top_skin := top.get_node_or_null("FloorDressing")
-		mod._dropping = 1
-		mod._drop_left = 0.0
+		mod.jump_to_phase(2)
 		await physics_frame
 		await process_frame
-		_t.check("forced floor drop frees its dressing", not is_instance_valid(top) and not is_instance_valid(top_skin) and not mod._floor_bodies.has(1))
-		_t.check("lower floors and shaft survive the drop", is_instance_valid(mod._floor_bodies[2]) and mod._floor_bodies[2].has_node("FloorDressing") and is_instance_valid(dress))
+		_t.check("forced floor drop frees its dressing", not is_instance_valid(top) and not is_instance_valid(top_skin) and not mod.floor_bodies().has(1))
+		_t.check("lower floors and shaft survive the drop", is_instance_valid(mod.floor_bodies()[2]) and mod.floor_bodies()[2].has_node("FloorDressing") and is_instance_valid(dress))
 		await physics_frame
 		_t.near("reactor light follows the actual core after a drop", dress._reactor_light.global_position.distance_to(mod.warden.family_point_at()), 0.0, 0.001)
 	mod.exit_arena()
@@ -133,7 +132,7 @@ func _fallback(mod) -> void:
 
 
 func _bodies(mod) -> Array:
-	return [mod.pad] + mod._floor_bodies.values()
+	return [mod.pad] + mod.floor_bodies().values()
 
 
 func _colliders(mod) -> Array:

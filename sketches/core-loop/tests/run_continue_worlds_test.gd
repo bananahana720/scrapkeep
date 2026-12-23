@@ -3,7 +3,8 @@ extends SceneTree
 const Continued := preload("res://tests/support/continued_run.gd")
 const T := preload("res://tests/support/t.gd")
 
-# One park of each later world: every walled cache and every cage is opened, the game is closed and continued.
+# One park of each world: the game is closed and continued while the cage is shut, then with every walled cache and every
+# cage opened. What was shut stands there shut, what was opened stands there open.
 
 var _t := T.new("run_continue_worlds_test")
 var _c
@@ -16,16 +17,28 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _c.start(1)
-	for stage in [3, 5]:
+	for stage in [1, 3, 5]:
 		await _park(stage)
 	_c.close()
 	quit(_t.verdict())
+
+
+# [quest, open] of every cage that stands.
+func _cages() -> Array:
+	return _c.game.world.rescue.cages.map(func(c): return [c.quest, c.spent])
 
 
 func _park(stage: int) -> void:
 	var game = _c.game
 	game.flow.enter_stage(stage, Vector3(0.0, 0.0, 14.0), false)
 	await _c.built()
+	var cages: Array = _cages()
+	_t.check("%d: a shut cage stands there" % stage, not cages.is_empty() and cages.all(func(c): return not c[1]), str(cages))
+	game.flow.keep_now()
+	_t.check("%d: Continue goes on before anything is opened" % stage, await _c.again())
+	game = _c.game
+	await _c.built()
+	_t.eq("%d: and the cage is as it was" % stage, _cages(), cages)
 	game.run.add_cogs(500 + stage)
 	game.run.add_scrap(20, Vector3.ZERO)
 	var names := {}
@@ -41,7 +54,7 @@ func _park(stage: int) -> void:
 		if s.wall != null and not s.done:
 			game.world.activities.carve_near(s.global_position, 0.5)
 			opened += 1
-	for cage in game.world.rescue.waiting():
+	for cage in game.world.rescue.cages:
 		game.world.rescue.complete(cage.quest)
 		opened += 1
 	await _c.ticks(3)
@@ -58,6 +71,6 @@ func _park(stage: int) -> void:
 		if s.wall != null:
 			_t.check("%d: %s stays open" % [stage, s.given_id], s.done)
 			game.world.activities.carve_near(s.global_position, 0.5)
-	_t.check("%d: no cage waits" % stage, game.world.rescue.waiting().is_empty())
+	_t.eq("%d: every cage stands there open" % stage, _cages(), cages.map(func(c): return [c[0], true]))
 	await _c.ticks(3)
 	_t.eq("%d: nothing pays twice" % stage, _c.difference(before, _c.held()), "")

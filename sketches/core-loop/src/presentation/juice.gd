@@ -235,6 +235,7 @@ func wire_optional() -> void:
 	SignalWire.listen(events, "carved", _on_carved)
 	SignalWire.listen(events, "bumped", _on_bumped)
 	SignalWire.listen(events, "enemy_walled", _on_walled)
+	SignalWire.listen(events, "enemy_fell", _on_fell)
 	SignalWire.listen(events, "posture_changed", _on_posture)
 	SignalWire.listen(events, "boss_defeated", _on_boss_defeated)
 
@@ -249,7 +250,7 @@ func _on_carved(_at: Vector3, seconds: float, speed: float) -> void:
 	var share := clampf(seconds / 1.2, 0.4, 1.0)
 	var preset := punch_preset()
 	var couple := _speed_boost_mult()
-	if audio != null:
+	if audio != null and not _win_plays_out():
 		audio.play("carved", lerpf(-4.0, 0.0, share), clampf(speed / CARVE_PITCH_SPEED, 0.85, 1.25))
 	var travel: Vector3 = player.planar_velocity() if player != null else Vector3.FORWARD
 	var dir := travel.normalized() if travel.length() > 0.2 else Vector3.FORWARD
@@ -263,6 +264,11 @@ func _on_carved(_at: Vector3, seconds: float, speed: float) -> void:
 	if not _reduced_motion:
 		squash(-0.12 * share * float(preset["move_squash"]), dir)
 	rumble("carved", share)
+
+
+func _win_plays_out() -> bool:
+	var flow = ctx.get("flow") if ctx != null else null
+	return flow != null and flow.has_method("plays_out") and flow.plays_out()
 
 
 static func collision_share(row: Dictionary, speed: float) -> float:
@@ -298,6 +304,17 @@ func _on_walled(_enemy: Node3D, at: Vector3, normal: Vector3, speed: float) -> v
 		vfx.play_fx("enemy_walled", at, Color.TRANSPARENT, "", normal)
 	if player != null and at.distance_to(player.shown_position()) <= float(row["near_m"]):
 		request_shake(float(row["shake"]) * share, 0.15, "enemy_walled")
+
+
+func _on_fell(at: Vector3, speed: float) -> void:
+	var row := EventKinds.juice("enemy_fell")
+	if speed < float(row["min_speed"]):
+		return
+	var share := collision_share(row, speed)
+	if audio != null:
+		audio.play_at("enemy_fell", at, _span(row["db"], share), _span(row["pitch"], share))
+	if vfx != null:
+		vfx.play_fx("enemy_fell", at, Color.TRANSPARENT, "", Vector3.UP)
 
 
 func on_prop_kicked(at: Vector3, mode: String, speed: float, tags: Array) -> void:
