@@ -78,6 +78,8 @@ const RAMP_WIDTH := 13.0
 const RAMP_ARC := TAU * 5.0 / 6.0
 const RAMP_HEIGHT := 10.0
 const ENTRY := 21.5
+# How far ahead of the ride its planks already lie. Whoever lands on one of them rides on from there.
+const LAID_AHEAD := 1.35
 const RAMP_STEPS := 48
 # A jump, even a double one, stays part of the climb.
 const RIDE_HEADROOM := 9.0
@@ -702,7 +704,7 @@ func ride(p: Vector3, grounded: bool) -> bool:
 	var h := ramp_height(p)
 	if h <= 0.0 or p.y < h - 0.2 or p.y > h + RIDE_HEADROOM:
 		riding = false
-	elif grounded and (h < 2.0 or ramp_angle(p) <= built_angle):
+	elif grounded and (h < 2.0 or ramp_angle(p) <= built_angle + LAID_AHEAD * 0.8):
 		riding = true
 	if riding:
 		ride_angle = ramp_angle(p)

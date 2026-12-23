@@ -779,7 +779,7 @@ func _physics_process(dt: float) -> void:
 
 
 func _lay_planks(f: Floors) -> void:
-	var front := (f.built_angle + 1.35) * Floors.RAMP_STEPS / Floors.RAMP_ARC
+	var front := (f.built_angle + Floors.LAID_AHEAD) * Floors.RAMP_STEPS / Floors.RAMP_ARC
 	for i in _boards.size():
 		var board := _boards[i]
 		var lift := smoothstep(-2.0, 2.0, i - front)
