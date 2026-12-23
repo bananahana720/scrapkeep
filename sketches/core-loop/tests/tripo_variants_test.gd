@@ -242,11 +242,11 @@ func _check_parts() -> void:
 			"winch_pawl", "riveted_shell", "cracked_plating", "thin_pickings", "load_dividend", "vent_baffle", "bladestorm_rotor", "spiral_wave",
 			"runner_overclock", "pylon_capacitor", "spare_cell", "chain_arc", "cross_split", "loose_trigger"]:
 		ModelVariants.set_enabled(true, true)  # every file is judged here, rejected or not (ruling dr)
-		var piece: Node3D = acc._piece(id)
+		var piece: Node3D = acc.piece(id)
 		var own := piece.get_node_or_null("Own") as MeshInstance3D
 		_check(own != null and own.material_override != null, "%s shows its own shape with the switch on" % id)
 		ModelVariants.set_enabled(false)
-		var plain_piece: Node3D = acc._piece(id)
+		var plain_piece: Node3D = acc.piece(id)
 		ModelVariants.set_enabled(true)
 		var feet := func(node: Node3D) -> Array:
 			var out := []
@@ -267,11 +267,11 @@ func _check_parts() -> void:
 			_check(own.mesh.get_surface_count() == 1, "%s shape is one draw" % id)
 		piece.free()
 		ModelVariants.set_enabled(false)
-		piece = acc._piece(id)
+		piece = acc.piece(id)
 		_check(piece.get_node_or_null("Own") == null and piece.get_child_count() > 0, "%s draws its family primitive with the switch off" % id)
 		piece.free()
 	ModelVariants.set_enabled(true)
-	var plain: Node3D = acc._piece("admirals_crest")
+	var plain: Node3D = acc.piece("admirals_crest")
 	_check(plain.get_node_or_null("Own") == null and plain.get_child_count() > 0, "a part with no Tripo file keeps its family primitive with the switch on")
 	plain.free()
 	ModelVariants.set_enabled(false)

@@ -297,7 +297,7 @@ void fragment() {
 		SamplePBR iron = tex_grad(3.0, plate_uv, dx_xz / 3.6, dy_xz / 3.6);
 		// Desaturate strictly to neutral cool-grey cast iron (ZERO olive, ZERO orange/red!).
 		float iron_lum = dot(iron.col, vec3(0.299, 0.587, 0.114));
-		iron.col = mix(vec3(iron_lum), iron.col, 0.05) * vec3(0.76, 0.78, 0.80) * (0.80 + 0.32 * p_rnd);
+		iron.col = mix(vec3(iron_lum), iron.col, 0.05) * vec3(1.82, 1.87, 1.92) * (0.80 + 0.32 * p_rnd);
 
 		// Macro oil/scorch/drag-wear variation across the floor.
 		float wear = fbm(p_xz * 0.11 + vec2(2.1, 4.7));
@@ -412,9 +412,10 @@ void fragment() {
 		vec2 p_dx = vec2(du.x, -dy.x) / 2.4;
 		vec2 p_dy = vec2(du.y, -dy.y) / 2.4;
 		SamplePBR plate = tex_grad(plate_layer, p_uv, p_dx, p_dy);
-		// Pull rust darker and toward red-brown / soot iron (orange belongs strictly to Brindle's attacks!).
+		// Rust toward red-brown soot iron (orange belongs strictly to Brindle's attacks!), pale enough
+		// that plates and columns still read from the ball's height in the rim's own shade.
 		float p_lum = dot(plate.col, vec3(0.299, 0.587, 0.114));
-		plate.col = mix(vec3(p_lum), plate.col, 0.34) * vec3(0.50, 0.38, 0.35) * (0.72 + 0.34 * p_seed);
+		plate.col = mix(vec3(p_lum), plate.col, 0.34) * vec3(3.00, 2.28, 2.10) * (0.72 + 0.34 * p_seed);
 
 		// Lapped seams + crisp rivet rows along horizontal & vertical plate edges.
 		float seam_x = 1.0 - smoothstep(0.014, 0.042, min(p_f.x, 1.0 - p_f.x) * 2.4);
@@ -429,7 +430,6 @@ void fragment() {
 		float streak = fbm(vec2(arc_len * 2.8, h_y * 0.35)) * (1.0 - p_f.y);
 		out_col = plate.col * (1.0 - 0.38 * max(seam_x, seam_y)) * mix(0.84, 1.0, lap_step) * mix(1.0, 0.72, streak * 0.65);
 		out_col = mix(out_col, vec3(0.09, 0.075, 0.072), rivets * 0.68);
-		out_col *= mix(0.62, 1.0, smoothstep(0.0, 1.2, h_y));
 		out_rough = clamp(plate.rough, 0.44, 0.90);
 		out_metal = mix(0.38, 0.68, smoothstep(0.75, 0.35, plate.rough));
 		out_ao *= mix(1.0, 0.45, max(seam_x, seam_y) * 0.8);

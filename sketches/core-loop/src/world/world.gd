@@ -40,6 +40,9 @@ const Destructibles := preload("res://src/world/destructibles.gd")
 const FlumeChute := preload("res://src/world/flume_chute.gd")
 const DominoRun := preload("res://src/world/domino_run.gd")
 const ThrowLine := preload("res://src/world/throw_line.gd")
+const FenderRows := preload("res://src/world/fender_rows.gd")
+const FenderRun := preload("res://src/world/fender_run.gd")
+const SceneSet := preload("res://src/world/scene_set.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
@@ -124,6 +127,7 @@ var breach
 var neutral_works: Node3D
 var domino_runs: Array[DominoRun] = []
 var throw_lines: Array[ThrowLine] = []
+var fender_run: FenderRun
 var _set_pieces: Array[Node3D] = []
 var falls: PitProps
 var _fallen := {}
@@ -887,7 +891,7 @@ func _host_set_pieces(stage: int, map) -> void:
 	for row in park.get("domino_rows", []):
 		var run := DominoRun.new()
 		ctx.root.add_child(run)
-		run.setup(ctx, row, ground, dress)
+		run.setup(ctx, row, ground, presentation.w1_riding if dress.is_valid() else dress)
 		if dress.is_valid():
 			presentation.dress_world_rock(run)
 		domino_runs.append(run)
@@ -898,6 +902,20 @@ func _host_set_pieces(stage: int, map) -> void:
 		line.setup(ctx, row, ground, ctx.tuning.f("gravity"))
 		throw_lines.append(line)
 		_set_pieces.append(line)
+	var fenders := FenderRows.of(String(park.get("map", "")))
+	if not fenders.is_empty():
+		fender_run = FenderRun.new()
+		ctx.root.add_child(fender_run)
+		fender_run.setup(ctx, fenders, ground, dress)
+		_set_pieces.append(fender_run)
+	# Only to look at, so a run without a picture leaves them out.
+	if ParkTerrain.draw_regions:
+		for row in SceneSet.rows_of(String(park.get("map", ""))):
+			var place := SceneSet.new()
+			ctx.root.add_child(place)
+			place.setup(row, {"player": ctx.player, "ground": ground, "gravity": ctx.tuning.f("gravity"),
+				"dust": _ensure_destructibles(map).raise_dust, "sfx": _park_sfx})
+			_set_pieces.append(place)
 
 
 func _release_set_pieces() -> void:
@@ -908,6 +926,7 @@ func _release_set_pieces() -> void:
 	_set_pieces.clear()
 	domino_runs.clear()
 	throw_lines.clear()
+	fender_run = null
 
 
 # The stage's falling loads. What a ball has knocked out stays out until the stage is left for good.
