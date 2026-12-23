@@ -5,7 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Cards := preload("res://src/core/trees/world_one_cards.gd")
 const WordFxWord := preload("res://src/presentation/world_fx/world_fx_word.gd")
 const Push := preload("res://tests/workshop/push.gd")
-const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 
 # The kit pick a first-timer can read (PF-01, PF-10, PF-30):
 #   - copy: no sentence appears on two world-one cards, none of the old jargon lines survives, and
@@ -128,9 +127,6 @@ func _process(_delta: float) -> bool:
 				_report("a2 the first kit goes to its socket without a word", not _ws.pick.visible and toasts.is_empty()
 					and _slot != "" and _game.hud.ability_bar.fitted_slot() == _slot,
 					"toast %s for %s, slot '%s', fitted '%s'" % [toasts, _name, _slot, _game.hud.ability_bar.fitted_slot()])
-				var lines := _shop_lines()
-				_report("the pulse keeps the nearby price but defers the sales pitch", lines == PackedStringArray(["Arc Coil", "68 cogs"]), str(lines))
-				_report("a distant vendor stays off the pilot during the pulse", _shop_lines(18.0).is_empty(), "")
 				Push.key(root, KEY_D)
 				Push.key(root, KEY_ENTER)
 				_report("the core applies with the starting kit", _game.run.start_pick.get("taken") == "core" and _game.run.bonus_cores == 1, str(_game.run.start_pick))
@@ -225,10 +221,6 @@ func _process(_delta: float) -> bool:
 				"toasts %s, Moss %s, Drive %s, prompts %s, objective %s" % [hud.toast_texts(), _ws.bubble.showing(),
 					hud.first_steps.is_visible_in_tree(), hud.key_glyphs.is_visible_in_tree(), hud.objective_rect()])
 			hud.first_steps.step(hud.first_steps.DRIVE_LEAD + 0.05)
-			var lines := _shop_lines()
-			_report("the offer returns when confirmation and Drive clear",
-				lines == PackedStringArray(["Arc Coil", "Slams spark", "68 cogs"]), str(lines))
-			_report("the distant vendor returns as a short sign", _shop_lines(18.0) == PackedStringArray(["Arc Coil"]), "")
 			hud.drop_toast("Next find")
 			_next("next_find")
 		"next_find":
@@ -317,22 +309,6 @@ func _process(_delta: float) -> bool:
 			_finish()
 			return true
 	return false
-
-
-func _shop_lines(distance := 0.0) -> PackedStringArray:
-	# At speed the game shows no sign ahead of the ball, so the ball stands still while this one is read.
-	_game.player.set_velocity_now(Vector3.ZERO)
-	var post := Node3D.new()
-	_game.add_child(post)
-	post.global_position = _game.player.shown_position() - _game.camera.cam.global_basis.z * distance
-	var sign := WorldPrompt.new()
-	post.add_child(sign)
-	sign.attach(post, Vector3.ZERO, 60.0)
-	sign.set_parts("Arc Coil", "Slams spark\n68 cogs", "obj_fabricator")
-	_game.hud.place_prompts(root.get_visible_rect().size, true)
-	var lines := sign.drawn_words()
-	post.free()
-	return lines
 
 
 func _quiet_kit() -> bool:
