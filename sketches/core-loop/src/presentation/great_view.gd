@@ -56,8 +56,8 @@ var _shadow: Array[Decal] = []
 var _grit: MultiMeshInstance3D
 var _look: ShaderMaterial
 var _signs: Array[Dictionary] = []
-var _red := HeatView.paint(RED, 1.5)
-var _dark := HeatView.paint(StokerView.BRONZE.darkened(0.4), 0.0)
+var _red := StokerView.near_thin(HeatView.paint(RED, 1.5))
+var _dark := StokerView.near_thin(HeatView.paint(StokerView.BRONZE.darkened(0.4), 0.0))
 var _rumble_in := 0.0
 var _grind_in := 0.0
 var _bell_in := 0.0
@@ -165,6 +165,7 @@ func _set_signs(road: GreatCrossing) -> void:
 			var bar := _bar()
 			disc.add_child(bar)
 			post.add_child(disc)
+			StokerView.clear_of_the_ball(post)
 			add_child(post)
 			post.transform = Transform3D(Basis(right, Vector3.UP, right.cross(Vector3.UP)), at)
 			_signs.append({"road": road, "side": side, "disc": disc, "face": face, "bar": bar, "shown": 0.0, "post": post})

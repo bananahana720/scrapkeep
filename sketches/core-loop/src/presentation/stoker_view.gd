@@ -21,6 +21,7 @@ const EMBER := Color(1.0, 0.72, 0.30)
 const SEEN_M := 420.0
 # A cloud is thin so close to the eye that it never covers the picture.
 const THIN_M := Vector2(5.0, 26.0)
+const NEAR_M := Vector2(9.0, 15.0)
 # Everybody has a small lamp of their own, seen from far off. Pale, since what glows orange is the ball.
 const LAMP := Color(0.93, 1.0, 0.80)
 const LAMP_HALO_M := 2.6
@@ -102,6 +103,20 @@ static func thin(cloud: GPUParticles3D) -> GPUParticles3D:
 	look.distance_fade_min_distance = THIN_M.x
 	look.distance_fade_max_distance = THIN_M.y
 	return cloud
+
+
+# Everything solid under `on` goes thin where it is nearer to the eye than the ball is, so that it never stands before the ball.
+static func clear_of_the_ball(on: Node3D) -> void:
+	for part: MeshInstance3D in on.find_children("*", "MeshInstance3D", true, false):
+		if part.material_override is StandardMaterial3D:
+			part.material_override = near_thin(part.material_override)
+
+
+static func near_thin(look: StandardMaterial3D) -> StandardMaterial3D:
+	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	look.distance_fade_min_distance = NEAR_M.x
+	look.distance_fade_max_distance = NEAR_M.y
+	return look
 
 
 static func box(size: Vector3, at: Vector3, colour: Color, glow := 0.0) -> MeshInstance3D:

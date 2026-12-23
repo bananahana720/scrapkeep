@@ -117,6 +117,7 @@ func _dress() -> void:
 		_disc.add_child(spoke)
 	_brush.add_child(_box(Vector3(5.2, 0.16, 0.16), Vector3(0, 1.0, row.brush.ahead - 0.9), BRONZE, 0.1))
 	_brush.add_child(_box(Vector3(0.16, 0.16, 2.6), Vector3(0, 1.0, 2.0), BRONZE, 0.1))
+	StokerView.clear_of_the_ball(_brush)
 	_fan = StokerView.thin(HeatView.cloud(70, 0.8, Vector2(1.8, 1.8), Color(DUST, 0.3), Color(DUST, 0.0)))
 	_fan.local_coords = false
 	var way: ParticleProcessMaterial = _fan.process_material
