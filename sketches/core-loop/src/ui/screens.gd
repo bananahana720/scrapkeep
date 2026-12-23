@@ -78,6 +78,13 @@ const TIP_SERIAL := 33
 const LATCH_CUE_AFTER := 0.5
 const LATCH_DIM := 0.12
 const BODY_WIDTH := 1000.0
+# How far the plate behind a block of numbers reaches past it.
+const PLATE_PAD := Vector2(UiTokens.GAP_XXL, UiTokens.GAP_L + UiTokens.GAP_XS)
+# The run ledger's window onto its lines; a won run's page has room for more of them.
+const LEDGER_WINDOW := 116.0
+const LEDGER_WINDOW_WON := 232.0
+# A won run's numbers stand on the place just left, dimmed enough to read them.
+const WON_VEIL := 0.7
 const MEMO_FONT := UiTokens.BODY
 const MEMO_SERIAL := 48
 # Keys that move focus. The jukebox and the radio page leave them to their own controls.
@@ -1946,8 +1953,9 @@ func _show_chase() -> void:
 	var codex = game.ctx.get("codex")
 	var sitting: bool = game.tuning != null and game.tuning.sitting()
 	var chase_plate := load(CHASE_PLATE_PATH) as Script
+	var won_as: String = game.run.class_id() if game.flow.run_won else ""
 	var read: Dictionary = chase_plate.call("reading", game.ctx.profile, game.ctx.stages.world_of(game.run.stage),
-		func(id): return codex != null and codex.known(id), sitting)
+		func(id): return codex != null and codex.known(id), sitting, won_as)
 	if bool(chase_plate.call("shows", read)):
 		_chase = chase_plate.new(read)
 		var chase_style = _chase.get_theme_stylebox("panel")
@@ -2011,7 +2019,9 @@ func _run_ledger() -> void:
 	plate.bg_color = Palette.CHARCOAL.lerp(Palette.COPPER, 0.09)
 	plate.border_width_left = 5
 	_recap.add_theme_stylebox_override("panel", plate)
-	_recap.custom_minimum_size = Vector2(396.0, 132.0)
+	var window := LEDGER_WINDOW_WON if game.flow.run_won else LEDGER_WINDOW
+	_recap.custom_minimum_size = Vector2(396.0, window + plate.get_margin(SIDE_TOP) + plate.get_margin(SIDE_BOTTOM))
+	_recap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var scroll := ScrollContainer.new()
 	scroll.focus_mode = Control.FOCUS_ALL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -2029,7 +2039,7 @@ func _run_ledger() -> void:
 	crest.custom_minimum_size = Vector2(26, 26)
 	head.add_child(crest)
 	var pilot := String(run.summary()["class"])
-	var stage := "%s   •   %s   /   Stage %d" % [pilot, world.get("name", "Works"), game.ctx.stages.local(run.stage)]
+	var stage := "%s   •   %s   /   Stage %d/%d" % [pilot, world.get("name", "Works"), run.stage, game.flow.run_stage_count()]
 	head.add_child(UiDraw.label(UiTokens.CAPTION, Palette.AMBER, stage))
 	var rule := ColorRect.new()
 	rule.custom_minimum_size.y = 2.0
@@ -2083,18 +2093,40 @@ func _run_ledger() -> void:
 	var text := UiDraw.label(UiTokens.CAPTION, Palette.AMBER, "Synergies    " + joined, HORIZONTAL_ALIGNMENT_LEFT)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(text)
+	# The window ends under the last line that fits whole, so no line is cut through; the rest scrolls.
+	scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	column.sort_children.connect(func(): _end_on_a_line.call_deferred(scroll, column, window))
+
+
+static func whole_lines(column: Control, window: float) -> float:
+	var lines := {}
+	for part: Control in column.get_children():
+		var pieces: Array = part.get_children() if part is HFlowContainer else [part]
+		for piece: Control in pieces:
+			var top: float = piece.position.y + (part.position.y if part is HFlowContainer else 0.0)
+			lines[top] = maxf(lines.get(top, 0.0), top + piece.size.y)
+	var end := 0.0
+	for bottom: float in lines.values():
+		if bottom <= window:
+			end = maxf(end, bottom)
+	return end
+
+
+func _end_on_a_line(scroll, column, window: float) -> void:
+	if is_instance_valid(scroll) and is_instance_valid(column):
+		scroll.custom_minimum_size.y = whole_lines(column, window)
 
 
 func _summary_stats() -> void:
 	_run_ledger()
 	_stats.add_theme_constant_override("separation", UiTokens.GAP_XXXL + UiTokens.GAP_L)
 	var summary_rows := load(SUMMARY_ROWS_PATH) as Script
-	for block in summary_rows.call("grouped", summary_chips(game.run.summary(), game.flow.run_stage_count())):
+	for block in summary_rows.call("grouped", summary_chips(game.run.summary(), game.flow.run_stage_count()), game.flow.run_won):
 		var group := VBoxContainer.new()
 		group.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		group.add_theme_constant_override("separation", UiTokens.GAP_S)
 		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		PageShell.attach_plate_backing(group, UiTokens.Hand.KEEPER, 0.0, Vector2(UiTokens.GAP_XXL, UiTokens.GAP_L + UiTokens.GAP_XS))
+		PageShell.attach_plate_backing(group, UiTokens.Hand.KEEPER, 0.0, PLATE_PAD)
 		if block[0] != "":
 			var head := _label(STAT_WORD_FONT)
 			head.text = block[0]
@@ -2228,7 +2260,12 @@ func _layout_backdrop() -> void:
 			_content.anchor_top = 0.62
 		elif _seal != null:
 			_veil.color = Color((load(VICTORY_SEAL_PATH) as Script).get("INK"), 0.91)
-		_content.add_theme_constant_override("separation", UiTokens.GAP_S if _state in END_STATES else 24)
+		# The number plates reach past their rows; a won run's page has the height to give them.
+		var won_page: bool = _state == "summary" and game.flow.run_won
+		if won_page:
+			_veil.color = Color((load(VICTORY_SEAL_PATH) as Script).get("INK"), WON_VEIL)
+		var gap := PLATE_PAD.y + UiTokens.GAP_S if won_page else float(UiTokens.GAP_S)
+		_content.add_theme_constant_override("separation", int(gap) if _state in END_STATES else 24)
 		if not _walking:
 			_content.alignment = BoxContainer.ALIGNMENT_CENTER
 

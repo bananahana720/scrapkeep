@@ -540,7 +540,7 @@
     "sketches/core-loop/tests/durability_test.gd": 20,
     "sketches/core-loop/tests/eject_mark_test.gd": 1,
     "sketches/core-loop/tests/elite_affix_test.gd": 13,
-    "sketches/core-loop/tests/ending_copy_test.gd": 5,
+    "sketches/core-loop/tests/ending_copy_test.gd": 1,
     "sketches/core-loop/tests/ending_routes_test.gd": 6,
     "sketches/core-loop/tests/ending_sequence_test.gd": 5,
     "sketches/core-loop/tests/ending_snapshot_walk_test.gd": 1,

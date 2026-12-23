@@ -1653,6 +1653,7 @@ func go_to_supper() -> void:
 	supper_due = false
 	var screens = _screens()
 	if screens != null and screens.has_method("start_supper"):
+		_drop_lap()
 		screens.start_supper()
 	else:
 		show_title()
@@ -1927,7 +1928,10 @@ func _set_state(next: int) -> void:
 		start_card.hide_card()
 	if state == next:
 		return
-	if next != LAP:
+	# The crater stays behind the won run's numbers, the picture of the place just left.
+	if next == SUMMARY and is_instance_valid(lap):
+		lap.stand_behind()
+	elif next != LAP:
 		_drop_lap()
 	if next not in [GATES, LAUNCH]:
 		_clear_exit_ride()

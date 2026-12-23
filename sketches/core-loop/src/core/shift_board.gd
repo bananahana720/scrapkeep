@@ -7,7 +7,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const RowCheck := preload("res://src/core/row_check.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 
-const FIELDS := ["name", "text", "when", "stamp", "pays", "pilot"]
+const FIELDS := ["name", "text", "when", "stamp", "pays", "pilot", "any_win"]
 const WORLD_FIELDS := ["name", "text", "when", "stamp", "pays", "pilot", "act", "gate_rung", "hidden_until_stamped"]
 const PAY_KINDS := ["pilot", "cosmetic", "item", "tune", "option"]
 const WORLD_PAY_KINDS := ["pilot", "cosmetic", "item", "tune", "option", "mark"]
@@ -17,15 +17,15 @@ const TEXT_WORDS := 12
 const PUNCH_STAT := "shift.punches"
 
 const RUNGS := {
-	"clock_in": {"name": "Clocked In", "text": "Finish your first shift, however it ends.",
+	"clock_in": {"name": "Clocked In", "text": "Finish your first shift, however it ends.", "any_win": true,
 		"when": {"earned": "ach_d7_salt_skip"}, "stamp": "CLOCKED IN", "pays": {"cosmetic": "trail_salt_skip"}},
-	"first_warden": {"name": "Warden Breaker", "text": "Break a Warden's core in the Spillway.",
+	"first_warden": {"name": "Warden Breaker", "text": "Break a Warden's core in the Spillway.", "any_win": true,
 		"when": {"earned": "warden_broken"}, "stamp": "LOGGED", "pays": {"cosmetic": "paint_any_night"}},
 	"rivet_freed": {"name": "Rivet Freed", "text": "Find the cage on the dam and ram it open.",
 		"when": {"earned": "rivet_rescued"}, "stamp": "HIRED", "pays": {"pilot": "runner_gunner"}},
 	"lost_tape": {"name": "Lost Tape", "text": "Something by the flume weir still plays. Find it.",
 		"when": {"tune": "secret-lost-tape"}, "stamp": "FOUND", "pays": {"tune": "secret-lost-tape"}},
-	"brindle_routed": {"name": "Brindle Routed", "text": "Rout Admiral Brindle in the Slag Bowl.",
+	"brindle_routed": {"name": "Brindle Routed", "text": "Rout Admiral Brindle in the Slag Bowl.", "any_win": true,
 		"when": {"earned": "brindle_routed"}, "stamp": "HIRED", "pays": {"pilot": "tarn"}},
 	"mark_sable": {"name": "Sable's Mark", "text": "Rout Brindle flying Sable.", "pilot": "pylon_engineer",
 		"when": {"earned": "brindle_mark_sable"}, "stamp": "LOGGED", "pays": {"item": "strike_pocket"}},
@@ -158,8 +158,12 @@ static func shown(id: String, profile, sitting := false) -> bool:
 	return (def != null and def.starter) or (profile != null and profile.has_pilot(pilot))
 
 
-static func next_rung(profile, sitting := false) -> String:
+# `won_as` is the pilot of a run that was just won: what any win does, or that pilot's win, is no longer
+# something to try next, whether or not the board has marked it off yet.
+static func next_rung(profile, sitting := false, won_as := "") -> String:
 	for id in RUNGS:
+		if won_as != "" and (RUNGS[id].get("any_win", false) or String(RUNGS[id].get("pilot", "")) == won_as):
+			continue
 		if shown(id, profile, sitting) and not stamped(id, profile):
 			return id
 	return ""
@@ -315,10 +319,10 @@ static func _deeds_sentence(ids: Array) -> String:
 	return "You %smarked off %s on the shift board." % ["clocked in and " if clocked else "", list]
 
 
-static func reading(profile, sitting := false) -> Dictionary:
+static func reading(profile, sitting := false, won_as := "") -> Dictionary:
 	var shown_ids: Array = RUNGS.keys().filter(func(id): return shown(id, profile, sitting))
 	var done: Array = shown_ids.filter(func(id): return stamped(id, profile))
-	var next := next_rung(profile, sitting)
+	var next := next_rung(profile, sitting, won_as)
 	var out := {"stamped": done.size(), "shown": shown_ids.size(), "next": next, "next_name": "", "next_text": "",
 		"next_pays": "", "holes": holes_on_card(profile), "holes_max": int(TIME_CARD["holes"]),
 		"card_next": "", "items_open": opened_items(profile).size()}
