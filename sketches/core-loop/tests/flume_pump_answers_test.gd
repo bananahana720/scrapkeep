@@ -75,26 +75,37 @@ func _shut() -> void:
 	driver.swing.lift = 0.0
 
 
-# Whoever looks at the wheel hooks the wheel, also past a small machine in front of it.
+# Whoever looks at the wheel hooks the wheel, also past a small machine on the floor in front of it: with the view as it
+# rides along, the dot on the floor between the two, and with the dot on the wheel itself.
 func _small_machine() -> void:
 	var p = game.player
 	p.reset_to(_at(2.0, 24.0))
 	await _frames(Engine.physics_ticks_per_second)
 	var look: Vector3 = (driver.pressure.origin - _at(2.0, 24.0)) * Vector3(1, 0, 1)
-	game.camera.snap(look.normalized())
-	var small = game.ctx.spawner.spawn_enemy("chaser", _at(2.0, 17.0))
-	await _frames(12)
-	t.check("a small machine stands before the wheel", is_instance_valid(small) and small.is_in_group("enemy"))
-	t.eq("the aim is the wheel", p.kit.aim.get("body"), w)
-	p.source.hold = {"harpoon_held": true}
-	p.source.press = {"harpoon_pressed": true}
-	await _frames(20)
-	t.eq("the line holds the wheel", p.kit.anchor_body, w)
-	p.source.hold = {}
-	p.release_grapple()
-	if is_instance_valid(small):
-		small.queue_free()
-	await _frames(2)
+	for on_wheel in [false, true]:
+		var case := "dot on the wheel" if on_wheel else "riding view"
+		p.reset_to(_at(2.0, 24.0))
+		game.camera.snap(look.normalized())
+		var small = game.ctx.spawner.spawn_enemy("chaser", _at(2.0, 17.0))
+		await _frames(12)
+		if on_wheel:
+			for i in 8:
+				var to: Vector3 = game.camera.aim_origin().direction_to(driver.grip_point())
+				game.camera.pitch += asin(to.y) - asin(game.camera.aim_forward().y)
+				await _frames(1)
+			var off: float = game.camera.aim_forward().angle_to(driver.grip_point() - game.camera.aim_origin())
+			t.check(case + ": the dot is on it", rad_to_deg(off) < 1.0, "%.1f degrees" % rad_to_deg(off))
+		t.check(case + ": a small machine stands before the wheel", is_instance_valid(small) and small.is_in_group("enemy"))
+		t.eq(case + ": the aim is the wheel", p.kit.aim.get("body"), w)
+		p.source.hold = {"harpoon_held": true}
+		p.source.press = {"harpoon_pressed": true}
+		await _frames(20)
+		t.eq(case + ": the line holds the wheel", p.kit.anchor_body, w)
+		p.source.hold = {}
+		p.release_grapple()
+		if is_instance_valid(small):
+			small.queue_free()
+		await _frames(2)
 
 
 # The skirt stops nobody who does not hit it head on, and a blow against it is answered.
