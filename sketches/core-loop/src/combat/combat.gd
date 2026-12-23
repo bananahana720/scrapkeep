@@ -1657,6 +1657,7 @@ func pending_strike_source() -> String:
 	return _pending.get("source", "")
 
 
+# "futile" is true when the target takes nothing at all just now, however hard the hit.
 func pending_strike_result(enemy: Node3D) -> Dictionary:
 	if is_instance_valid(enemy) and not _pending.is_empty() and int(_pending.get("id", 0)) == enemy.get_instance_id():
 		var pend_res = _pending.get("result")

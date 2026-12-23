@@ -369,6 +369,7 @@ func advance(delta: float) -> void:
 	phase_clock += delta
 	if _phases != null:
 		_phases.tick(clock)
+	ship.step_turn(delta)
 	var ball: Vector3 = ctx.player.shown_position()
 	_rescue(ball)
 	arena.step(clock)
@@ -1270,6 +1271,12 @@ func _slide_ring(h, band: Vector2) -> void:
 	var out := smoothstep(0.0, 1.0, (h.age + _delta) / h.aim_seconds)
 	h.r_out = lerpf(Rules.FURNACE_CLOSE_BAND.x + 1.5, band.y, out)
 	h.r_in = lerpf(Rules.FURNACE_CLOSE_BAND.x, band.x, out)
+
+
+# While he visibly changes nothing counts. He waits longer than that before he attacks, and those are free hits.
+# However slowly the change plays, it never shuts him for longer than that wait.
+func _turning() -> bool:
+	return state == FIGHT and phase > 1 and ship.turning() and _in_transition()
 
 
 func _in_transition() -> bool:
@@ -2314,7 +2321,7 @@ func take_damage(target, _amount: float, full: bool, part: String) -> float:
 
 
 func fight(target) -> String:
-	return "posture" if target.role == "hull" else "plating"
+	return "posture" if target.role == "hull" or (target.role == "cap" and _turning()) else "plating"
 
 
 func posture() -> float:
@@ -2342,6 +2349,9 @@ func chunk_cracked() -> bool:
 
 
 func judge_hit(target, kind: String, punch: float, smash: bool, tier: int) -> Dictionary:
+	if target.role in ["hull", "cap"] and _turning():
+		return {"kind": kind, "punch": punch, "plating": plating_for(target, kind, ""), "full": false, "dealt": 0.0, "part": "", "shred": false,
+			"gain": 0.0, "glance": false, "shatter": false, "crack": false, "contact": kind in Rules.CONTACT_KINDS, "futile": true}
 	if target.role != "hull" or state != FIGHT:
 		return {}
 	var part := ""
@@ -2357,13 +2367,13 @@ func judge_hit(target, kind: String, punch: float, smash: bool, tier: int) -> Di
 		result["shatter"] = false
 		result["dealt"] = 0.0
 		result["crack"] = true
-	if _held() or _in_transition():
+	if _held():
 		_bank(result)
 	return result
 
 
 func _pressure(kind: String, result: Dictionary) -> void:
-	if _posture.staggered or (_held() and not banking()) or _in_transition() or not bool(result.get("full", false)):
+	if _posture.staggered or (_held() and not banking()) or _turning() or not bool(result.get("full", false)):
 		return
 	var judged := _posture.judge({"kind": kind, "punch": float(result.get("punch", 0.0)),
 			"plating": float(result.get("plating", 0.0)), "charging": charging(), "frame": Engine.get_physics_frames()})
@@ -2375,7 +2385,7 @@ func _pressure(kind: String, result: Dictionary) -> void:
 func _apply_posture(result: Dictionary) -> void:
 	var before := _posture_signature()
 	var was_staggered: bool = _posture.staggered
-	if _held() or _in_transition():
+	if _held() or _turning():
 		result = result.duplicate()
 		_bank(result)
 	if result.get("shatter", false):
@@ -2390,7 +2400,7 @@ func _apply_posture(result: Dictionary) -> void:
 func _step_posture(delta: float) -> void:
 	var before := _posture_signature()
 	var was_staggered: bool = _posture.staggered
-	if (_held() or _in_transition()) and not _posture.staggered:
+	if (_held() or _turning()) and not _posture.staggered:
 		_posture.idle = 0.0
 	_posture.step(delta)
 	_sync_stagger(was_staggered)
