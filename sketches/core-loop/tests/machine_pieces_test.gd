@@ -45,7 +45,7 @@ func _run() -> void:
 	game.player.reset_to(game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05))
 	await _frames(0.5)
 	at = game.ctx.terrain.drop_point(spawn.x + 24.0, spawn.z, 1.5)
-	var kinds := MachineBody.BUILT.filter(func(kind: String) -> bool: return MachineBody.built(kind) and not WindupRows.ROWS.get(kind, {}).get("death", {}).is_empty())
+	var kinds := MachineBody.BUILT.filter(func(kind: String) -> bool: return MachineBody.parts_scene(kind) != null and not WindupRows.ROWS.get(kind, {}).get("death", {}).is_empty())
 	t.check("there are crew machines", kinds.size() >= 2, str(kinds))
 	for kind in kinds:
 		await _breaks(kind)
@@ -57,7 +57,7 @@ func _run() -> void:
 
 # The meshes of a kind's own file, biggest first.
 func _in_file(kind: String) -> Array:
-	var scene: Node = (load(MachineBody.DIR + kind + "_parts.glb") as PackedScene).instantiate()
+	var scene: Node = MachineBody.parts_scene(kind).instantiate()
 	var meshes: Array = scene.find_children("*", "MeshInstance3D", true, false).map(func(view) -> Mesh: return view.mesh)
 	meshes.sort_custom(func(a: Mesh, b: Mesh) -> bool: return a.get_aabb().get_volume() > b.get_aabb().get_volume())
 	scene.free()
@@ -147,6 +147,7 @@ func _several_together(kind: String) -> void:
 # The body stands without a list of pieces, as it does when the file is missing.
 func _missing_file(kind: String) -> void:
 	await _all_gone()
+	t.check("nobody asks for a file that is not there", MachineBody.parts_scene("no_such_machine") == null)
 	var row: Dictionary = MachineBody.stock(kind)
 	var pieces: Dictionary = row.pieces
 	row.pieces = {}
