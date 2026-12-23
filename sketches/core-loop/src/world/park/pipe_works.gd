@@ -29,6 +29,9 @@ const BAND_M := 4.0
 const WET_M := 1.8
 ## The longest edge of a triangle left beside a hole.
 const CUT_EDGE_M := 1.2
+## A ball counts as in the channel this far along from the nearest frame, and this far past the floor's edge.
+const ALONG_M := PipeSweep.STEP_M * 2.0
+const BESIDE_M := 1.0
 const PUSH_MPS2 := 14.0
 ## How fast water in a bend brings the ball's travel round to the channel's heading, per second.
 const CARRY_RATE := 4.0
@@ -54,8 +57,41 @@ class Kicker:
 	var intact := true
 
 
-class Flow:
+## A channel's frames, and a box round every place in it: a ball outside is in no part of the channel.
+class Way:
 	var path: Array
+	var bounds: AABB
+
+	func _init(frames: Array) -> void:
+		path = frames
+		bounds = AABB(path[0].at, Vector3.ZERO)
+		for f: PipeSweep.Frame in path:
+			var wide := f.half + BESIDE_M
+			var reach := f.forward.abs() * ALONG_M + f.right.abs() * wide \
+				+ f.up.abs() * (PipeSweep.rise(f, wide) + WET_M)
+			bounds = bounds.expand(f.at - reach).expand(f.at + reach)
+		# Room for rounding, so that the box never decides.
+		bounds = bounds.grow(0.1)
+
+	## The frame where a ball touches the channel, or -1 when it is elsewhere, in the air or underneath.
+	func place(ball: Vector3) -> int:
+		if not bounds.has_point(ball):
+			return -1
+		var best := 0
+		for i in path.size():
+			if path[i].at.distance_squared_to(ball) < path[best].at.distance_squared_to(ball):
+				best = i
+		var near: PipeSweep.Frame = path[best]
+		var rel := ball - near.at
+		var across := rel.dot(near.right)
+		if absf(rel.dot(near.forward)) > ALONG_M or absf(across) > near.half + BESIDE_M:
+			return -1
+		var height := rel.dot(near.up) - PipeSweep.rise(near, across)
+		return best if height >= 0.0 and height <= WET_M else -1
+
+
+class Flow:
+	var way: Way
 	var speed := 0.0
 	var push := 0.0
 	var carry := 0.0
@@ -185,7 +221,7 @@ func rider() -> Node3D:
 ## The channel a ball at `ball` rolls in, or nothing.
 func channel_under(ball: Vector3) -> String:
 	for id: String in _channels:
-		if _place_in(_channels[id], ball) >= 0:
+		if _channels[id].place(ball) >= 0:
 			return id
 	return ""
 
@@ -218,7 +254,8 @@ func _physics_process(delta: float) -> void:
 
 func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 	var path: Array[PipeSweep.Frame] = paths[row["id"]]
-	_channels[String(row["id"])] = path
+	var way := Way.new(path)
+	_channels[String(row["id"])] = way
 	var whole := PipeSweep.surface(path)
 	var tris := whole
 	for hole: Array in row.get("holes", []):
@@ -234,7 +271,7 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 		_lids[String(row["lid"])] = [under, holed]
 	if float(row.get("flow_mps", 0.0)) > 0.0:
 		var flow := Flow.new()
-		flow.path = path
+		flow.way = way
 		flow.speed = float(row["flow_mps"])
 		flow.push = float(row.get("push", PUSH_MPS2))
 		flow.carry = float(row.get("carry", 0.0))
@@ -458,10 +495,10 @@ func _material(tint: String) -> StandardMaterial3D:
 func _push_along(ball: Vector3, velocity: Vector3, boosting: bool, delta: float) -> void:
 	_swing = move_toward(_swing, 1.0, delta / TAKES_BACK_S)
 	for flow in _flows:
-		var i := _place_in(flow.path, ball)
+		var i := flow.way.place(ball)
 		if i < 0:
 			continue
-		var near: PipeSweep.Frame = flow.path[i]
+		var near: PipeSweep.Frame = flow.way.path[i]
 		var share := 1.0
 		if not flow.wet.is_empty():
 			var off := absf(PipeSweep.along_plate(near, (ball - near.at).dot(near.right)) - flow.wet[i].z)
@@ -485,21 +522,6 @@ func _push_along(ball: Vector3, velocity: Vector3, boosting: bool, delta: float)
 func _hand() -> Vector3:
 	var aside: float = _player.intent.move.x
 	return _player.drive_basis.x * aside if absf(aside) >= HAND else Vector3.ZERO
-
-
-## The frame of `path` where a ball touches the channel, or -1 when it is elsewhere, in the air or underneath.
-static func _place_in(path: Array, ball: Vector3) -> int:
-	var best := 0
-	for i in path.size():
-		if path[i].at.distance_squared_to(ball) < path[best].at.distance_squared_to(ball):
-			best = i
-	var near: PipeSweep.Frame = path[best]
-	var rel := ball - near.at
-	var across := rel.dot(near.right)
-	if absf(rel.dot(near.forward)) > PipeSweep.STEP_M * 2.0 or absf(across) > near.half + 1.0:
-		return -1
-	var height := rel.dot(near.up) - PipeSweep.rise(near, across)
-	return best if height >= 0.0 and height <= WET_M else -1
 
 
 ## A sideways force, at right angles to the travel, so it turns a ball without spending its speed. No

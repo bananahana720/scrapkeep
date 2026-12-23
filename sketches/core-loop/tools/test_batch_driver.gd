@@ -48,6 +48,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const GroundLight := preload("res://src/combat/ground_light.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const PaintKeep := preload("res://src/core/paint_keep.gd")
 const IconShapes := preload("res://src/core/icon_shapes.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
@@ -344,6 +345,7 @@ func _reset() -> void:
 	CampKit.reset_for_tests()
 	Synergies.reset_for_tests()
 	SimClock.reset_for_tests()
+	PaintKeep.reset_for_tests()
 	RadioTakes.reset_for_tests()
 	MusicCredit.reset_for_tests()
 	WardenMusic.reset_for_tests()
@@ -413,7 +415,7 @@ func _reset() -> void:
 	UiTokens.reduced_motion = false
 	ControlsDiagram.CONTROLS = ControlsDiagram.controls()
 	_clear_dir("user://test-%d" % OS.get_process_id())
-	Glyphs.device = "kbm"
+	Glyphs.reset_for_tests()
 	Keycap.witness = Callable()
 	SettingsPages.last_page = 0
 	StageLocks.active = true

@@ -214,7 +214,7 @@ const WORLD_LANDMARKS := {
 	2: ["dig_bore_thumper"],
 	3: ["highdraft_wind_pylon"],
 }
-const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "machine_words", "hero_chunks", "glide_sail"]
+const FIRSTS := ["scrap_pickup", "armour_read", "synergy_ring", "arc_mark", "machine_words", "hero_chunks", "glide_sail", "grapple_mark"]
 const GLYPHS_A_FRAME := 4
 const EXTRA_FX_PER_FRAME := 2
 const EXTRA_MATS_PER_FRAME := 4
@@ -1326,6 +1326,11 @@ static func first_view(first: String, parent: Node) -> Node3D:
 			views = ScrapField.warm_views()
 		"glide_sail":
 			views = GlideSail.warm_views()
+		"grapple_mark":
+			var mark := GrappleMark.new()
+			mark.hold_paints()
+			mark.visible = true
+			views = [mark]
 		"mind_shaders":
 			_warm["mind_shaders"] = true
 			warm_mind_shaders()
@@ -1504,14 +1509,14 @@ static func unready_kit_meshes(kits: Array) -> Array:
 	var out := []
 	for kit in kits:
 		if kit is Script and _has_parts_fn(kit):
-			for mesh in _parts_meshes(kit):
+			for mesh in kit_meshes(kit):
 				if mesh is ArrayMesh and not (mesh.has_meta("bake_safe") or mesh.get_meta("bake_tangents_ok", false)):
 					out.append(kind_of(kit))
 					break
 	return out
 
 
-static func _parts_meshes(kit: Script) -> Array:
+static func kit_meshes(kit: Script) -> Array:
 	return meshes(kit.call("_parts"))
 
 
@@ -1529,7 +1534,7 @@ static func warm(item) -> void:
 	_warm[item] = true
 	if item is Script:
 		if _has_parts_fn(item):
-			for mesh in _parts_meshes(item):
+			for mesh in kit_meshes(item):
 				BakeLook.tangent_safe(mesh)
 	elif ResourceLoader.exists(item):
 		var scene := _held.get(item) as PackedScene

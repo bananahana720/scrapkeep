@@ -20,6 +20,7 @@ const _EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const PaintKeep := preload("res://src/core/paint_keep.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
@@ -2199,6 +2200,8 @@ func _add_capsule(capsule_radius: float, capsule_height: float, color: Color) ->
 	add_child(shape)
 	_base_color = color
 	_material = Palette.solid(color)
+	# Lit as well: the small parts of a plain crew glow, and most kinds throw that crew away at once.
+	PaintKeep.hold_lit_and_unlit(_material)
 	var mesh := MeshInstance3D.new()
 	var capsule_mesh := CapsuleMesh.new()
 	capsule_mesh.radius = capsule_radius
@@ -2513,7 +2516,11 @@ func _dress_bake() -> void:
 		_dressed = true
 		sync_shader_instances(true)
 		var owned := owned_materials()
+		for paint in owned:
+			PaintKeep.hold(paint)
 		BakeLook.dress(self, owned)
+		for paint in owned:
+			PaintKeep.hold_lit_and_unlit(paint)
 		var role := "warden" if kind in ["warden", "miniboss"] else "enemy"
 		var use_single_pass := bool(_EnemyModelKit.single_pass_outline_enabled)
 		if role == "warden" or not use_single_pass:
