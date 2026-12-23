@@ -4,6 +4,7 @@ extends Node
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Granite := preload("res://assets/shaders/keel_road.gdshader")
+const LandingWave := preload("res://src/world/park/landing_wave.gd")
 
 const TETHER := "tether"
 const TETHER_LENGTH := 13.0
@@ -64,6 +65,7 @@ var _stamp: Decal
 var _dust: CPUParticles3D
 # Dust and stones of the blow.
 var _litter := []
+var _wave: LandingWave
 var _clear_view := false
 var _down := false
 var _start := -1.0
@@ -102,6 +104,8 @@ const HEAP_REACH := Vector2(4.0, 13.0)
 const RISE_S := Vector2(0.2, 0.65)
 const RISE_FROM_M := 6.0
 const RESEAT_S := 0.28
+# How hard the camera shakes when it goes in. The camera leaves it out for a pilot who wants little motion.
+const LAND_SHAKE := 1.0
 const STONE_DUST := Color(0.5, 0.485, 0.455)
 
 
@@ -375,7 +379,7 @@ func shed_dust() -> void:
 	_dust.emitting = true
 
 
-static func _keel_dust() -> CPUParticles3D:
+static func _dust_look() -> StandardMaterial3D:
 	var puff := GradientTexture2D.new()
 	puff.fill = GradientTexture2D.FILL_RADIAL
 	puff.fill_from = Vector2(0.5, 0.5)
@@ -397,8 +401,12 @@ static func _keel_dust() -> CPUParticles3D:
 	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	look.distance_fade_min_distance = 10.0
 	look.distance_fade_max_distance = 24.0
+	return look
+
+
+static func _keel_dust() -> CPUParticles3D:
 	var card := QuadMesh.new()
-	card.material = look
+	card.material = _dust_look()
 	var dust := CPUParticles3D.new()
 	dust.name = "KeelDust"
 	dust.mesh = card
@@ -456,6 +464,7 @@ func _land(delta: float) -> void:
 		var ball: Vector3 = _pilot.shown_position()
 		var ahead := (_place() - ball).slide(Vector3.UP).normalized()
 		_shade_from = ball - ahead * 190.0
+		_lay_wave()
 	var t := minf(1.0, (_release - _start) / LIFT_TIME)
 	if is_instance_valid(_shade):
 		# Its shade comes first, from behind the ball and over it, and waits where the tip will stand.
@@ -494,10 +503,24 @@ func _strike() -> void:
 	stones.global_position = foot + Vector3.UP
 	stones.emitting = true
 	_litter.append(stones)
+	if is_instance_valid(_wave):
+		_wave.roll(_pilot)
+	if _pilot.has_signal("shockwave"):
+		_pilot.shockwave.emit(foot, LAND_SHAKE)
 	if tip != null:
 		tip.global_transform = landmark.global_transform
 	if _pilot.events != null:
 		_pilot.events.world_fact.emit(LANDED_FACT, foot)
+
+
+# Made ready while the mountain still comes down, so that the blow itself has nothing to build.
+func _lay_wave() -> void:
+	var look: StandardMaterial3D = _dust_look()
+	look.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_wave = LandingWave.new()
+	landmark.add_child(_wave)
+	_litter.append(_wave)
+	_wave.lay(_foot(), rest.origin + Vector3.BACK * GATES_AT, _ground, STONE_DUST, look, _chip())
 
 
 # Never puts a new surface under or into a rolling ball: as long as one is in the way, the ground stays as it is.
@@ -680,7 +703,7 @@ func _blow(at: Vector3, spread: Vector3, speed: float) -> void:
 	dust.emitting = true
 
 
-static func _stones() -> CPUParticles3D:
+static func _chip() -> Mesh:
 	# One angular chip, every face for itself.
 	var chip := SurfaceTool.new()
 	chip.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -697,9 +720,13 @@ static func _stones() -> CPUParticles3D:
 	var dark := _granite()
 	dark.set_shader_parameter("pale", 0.5)
 	stone.surface_set_material(0, dark)
+	return stone
+
+
+static func _stones() -> CPUParticles3D:
 	var stones := CPUParticles3D.new()
 	stones.name = "BlowStones"
-	stones.mesh = stone
+	stones.mesh = _chip()
 	stones.one_shot = true
 	stones.emitting = false
 	stones.explosiveness = 1.0
