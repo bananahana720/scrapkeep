@@ -221,14 +221,14 @@ def burrower():
     segs = 12 if kit.COARSE else 20
     # Wide sloped thrown-up earth mound (kind=STONE -> takes park ground dust_color, matte 0.95 roughness!)
     mk.lathe([(0.0, 1.06), (0.0, 2.26), (0.14, 2.12), (0.34, 1.78), (0.48, 1.46), (0.48, 1.24), (0.38, 1.06)],
-             (0, 0, -0.02), None, segs, "stone")
-    # Every rubble rock sits firmly half-buried inside the sloped mound cone (zero hovering blocks!).
+             (0, 0, 0.0), None, segs, "stone")
+    # Every rubble rock sits firmly half-buried inside the sloped mound cone (lowest corner >= -0.02 so collider seats flush!).
     for i in range(9):
         a = math.tau * i / 9 + 0.18 * (i % 3)
         r = 1.66 + 0.08 * (i % 2)
         rx, ry = math.cos(a), math.sin(a)
-        mk.box((0.50 + 0.12 * (i % 2), 0.42 + 0.08 * ((i + 1) % 3), 0.34 + 0.08 * (i % 3)),
-               (rx * r, ry * r, 0.18 + 0.02 * (i % 2)), (4 * (i % 2), 6 - 4 * (i % 2), math.degrees(a) + 18 * i), "stone", ch=0.06)
+        mk.box((0.50 + 0.12 * (i % 2), 0.42 + 0.08 * ((i + 1) % 3), 0.30 + 0.06 * (i % 3)),
+               (rx * r, ry * r, 0.24 + 0.02 * (i % 2)), (4 * (i % 2), 6 - 4 * (i % 2), math.degrees(a) + 18 * i), "stone", ch=0.06)
     # Visible cast hinge brackets welded onto the iron collar + hinged steel clamp jaws pivoted EXACTLY at the hinge pin!
     for side, s in (("L", -1), ("R", 1)):
         hx = s * 1.24

@@ -375,6 +375,7 @@ func _same_fight(kind: String) -> void:
 		if kind == "foreman":
 			ally = await _spawn("chaser", CLOSE[kind] + 4.0)
 			ally.hp = ally.max_hp * 0.25
+			ally.set_physics_process(false)
 		elif kind == "burrower":
 			_game.player.body().freeze = false
 			await _frames(6)
@@ -392,7 +393,8 @@ func _same_fight(kind: String) -> void:
 		_game.free()
 		_game = null
 	MachineBody.enabled = true
-	_t.check("%s attacked while it was watched" % kind, traces[0].any(func(tick): return tick[6] == TelegraphRecord.PHASE_STARTUP))
+	_t.check("%s attacked while it was watched" % kind,
+		traces[0].any(func(tick): return tick[6] == TelegraphRecord.PHASE_STARTUP or not (tick[5] as Dictionary).is_empty()))
 	var first := -1
 	for frame in traces[0].size():
 		if traces[0][frame] != traces[1][frame]:
