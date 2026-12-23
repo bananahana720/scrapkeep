@@ -7,14 +7,17 @@ extends RefCounted
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 
-const HEAVE_SPEED := 6.0
+# Below this the ball stands. One that still rolls has to get it off the ground too, or it would roll through it.
+const HEAVE_SPEED := 1.5
 const FULL_SPEED := 24.0
 # How far the near side comes up at full speed, and how far anything may turn.
 const LIFT_M := 2.6
 const TURN_MAX := 0.33
 const UP_S := 0.14
-# A ball that stays under it does not hold it up for ever.
-const HOLD_MAX_S := 0.9
+const UP_SLOW_S := 0.35
+# The air between the ball and the underside. Over a ball near the far edge the whole thing comes up.
+const GAP_M := 0.15
+const RISE_SPEED := 20.0
 const FALL := 30.0
 const BOUNCE := 0.28
 const REST_SPEED := 1.2
@@ -105,7 +108,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, radius: float) -> Arra
 				_live[id] = _heave(prop, flat / speed, speed)
 				out.append({"what": "up", "at": ball, "speed": speed, "tags": prop["tags"]})
 	for id: int in _live.keys():
-		var hit := _run(id, delta)
+		var hit := _run(id, delta, ball, radius)
 		if hit > 0.0:
 			out.append({"what": "down", "at": _live[id]["edge"], "speed": hit, "tags": _props[id]["tags"]})
 		if _live[id].get("done", false):
@@ -130,42 +133,57 @@ func _heave(prop: Dictionary, push: Vector3, speed: float) -> Dictionary:
 		near = minf(near, along)
 	# It turns over its far edge. A tall one turns less, so that its top does not swing out.
 	var length := maxf(far - near, box.size.y * base.basis.get_scale().y)
-	var share := clampf(speed / FULL_SPEED, 0.3, 1.0) * (CALM_SHARE if MotionPrefs.reduced_motion else 1.0)
+	var calm: bool = MotionPrefs.reduced_motion
 	return {"t": 0.0, "axis": Vector3.UP.cross(push).normalized(), "pivot": base.origin + push * far, "edge": base.origin + push * near,
-		"length": length, "top": minf(LIFT_M / length, TURN_MAX) * share, "angle": 0.0, "turning": 0.0, "falls": false, "push": push, "from": base}
+		"length": length, "top": minf(LIFT_M / length, TURN_MAX) * (CALM_SHARE if calm else 1.0), "calm": calm,
+		"up_s": lerpf(UP_SLOW_S, UP_S, clampf(speed / FULL_SPEED, 0.0, 1.0)), "rise": 0.0, "sinking": 0.0, "angle": 0.0, "turning": 0.0, "falls": false, "push": push, "from": base}
 
 
 # Returns how fast the edge came down, on the tick it lands.
-func _run(id: int, delta: float) -> float:
+func _run(id: int, delta: float, ball: Vector3, radius: float) -> float:
 	var move: Dictionary = _live[id]
 	var prop: Dictionary = _props[id]
 	move["t"] += delta
 	var t: float = move["t"]
 	var hit := 0.0
 	if not move["falls"]:
-		move["angle"] = float(move["top"]) * (1.0 - pow(1.0 - minf(t / UP_S, 1.0), 3.0))
-		move["falls"] = t >= UP_S and (not _inside.has(id) or t >= HOLD_MAX_S)
+		move["angle"] = float(move["top"]) * (1.0 - pow(1.0 - minf(t / float(move["up_s"]), 1.0), 3.0))
+		if _inside.has(id):
+			move["rise"] = move_toward(float(move["rise"]), _rise_for(move, ball, radius), RISE_SPEED * delta)
+		else:
+			move["falls"] = t >= float(move["up_s"])
 	else:
+		move["sinking"] += FALL * delta
+		move["rise"] = maxf(float(move["rise"]) - float(move["sinking"]) * delta, 0.0)
 		move["turning"] -= FALL / float(move["length"]) * delta
-		move["angle"] += float(move["turning"]) * delta
-		if move["angle"] <= 0.0:
+		move["angle"] = maxf(float(move["angle"]) + float(move["turning"]) * delta, 0.0)
+		if move["angle"] <= 0.0 and move["rise"] <= 0.0:
 			hit = -float(move["turning"]) * float(move["length"])
-			move["angle"] = 0.0
 			move["turning"] = hit * BOUNCE / float(move["length"])
 			if hit * BOUNCE < REST_SPEED:
 				move["done"] = true
 	var from: Transform3D = move["from"]
 	var pivot: Vector3 = move["pivot"]
 	var turn := Basis(move["axis"] as Vector3, float(move["angle"]))
-	var going := SHOVED_M * minf(t / UP_S, 1.0)
+	var going := SHOVED_M * minf(t / float(move["up_s"]), 1.0)
 	var first: Vector3 = prop["first"]
 	var shoved := (from.origin + (move["push"] as Vector3) * going - first).limit_length(SHOVED_MAX_M)
 	var slid := first + shoved - from.origin
-	_place(prop, Transform3D(turn * from.basis, pivot + turn * (from.origin - pivot) + slid))
+	_place(prop, Transform3D(turn * from.basis, pivot + turn * (from.origin - pivot) + slid + Vector3.UP * float(move["rise"])))
 	if move.get("done", false):
 		prop["base"] = Transform3D(from.basis, from.origin + slid)
 		_place(prop, prop["base"])
 	return hit
+
+
+# How far the whole thing has to come up so that its underside clears the ball, over what its turning gives there.
+func _rise_for(move: Dictionary, ball: Vector3, radius: float) -> float:
+	if move["calm"]:
+		return 0.0
+	var pivot: Vector3 = move["pivot"]
+	var back := maxf((pivot - ball).dot(move["push"] as Vector3) - radius, 0.0)
+	var top := minf(ball.y - pivot.y, radius) + radius + GAP_M
+	return maxf(top - back * sin(float(move["top"])), 0.0)
 
 
 func _place(prop: Dictionary, xf: Transform3D) -> void:
