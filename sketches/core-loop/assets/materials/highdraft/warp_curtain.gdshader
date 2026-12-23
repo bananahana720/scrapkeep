@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 // Pale thin round undyed hemp warp threads hanging from the Loom curtain crossbar.
 // Pure visual shader: reads ball position/velocity and camera sightline uniforms
@@ -122,17 +122,22 @@ void vertex() {
 	p.y += max(cord_lift, lift_y * hang);
 
 	// When a post breaks, the crossbar swings completely outside x = -6..6 and lies flat beside
-	// the road; threads follow the fallen bar and drape limp over the edge on the deck.
+	// the road; threads keep their round tube radius (no collapse!) and drape over the bar edge.
 	if (u_fall > 0.001) {
 		float f = u_fall * u_fall * (3.0 - 2.0 * u_fall);
 		float u_bar = clamp((sx + 4.4) / 8.8, 0.0, 1.0);
 		float fall_x = u_fall_bar_x + sin(phase * 2.3) * 0.08;
 		float fall_z = u_fall_bar_z + (u_bar - 0.5) * 8.8 * u_fall_dir;
-		float drape_out = u_fall_side * (0.25 + frac * slen * 0.42);
-		float drape_y = -(6.0 - 0.34 * 0.45) + 0.055 + 0.015 * sin(phase);
-		p.x = mix(p.x, fall_x + drape_out + sin(phase * 3.1 + frac * 4.0) * 0.08, f);
-		p.z = mix(p.z, fall_z + cos(phase * 2.7 + frac * 3.0) * 0.12, f);
-		p.y = mix(p.y, drape_y, f);
+		float drape_out = u_fall_side * (0.18 + frac * slen * 0.45);
+		// Emerge cleanly over the top of the 0.34 m fallen crossbar, then spill limp onto the deck.
+		float drape_h = mix(0.36, 0.11, smoothstep(0.0, 0.22, frac)) + 0.015 * sin(phase);
+		float drape_y = -(6.0 - 0.34 * 0.45) + drape_h;
+		vec3 fall_pos = vec3(
+			fall_x + drape_out + sin(phase * 3.1 + frac * 4.0) * 0.10,
+			drape_y + VERTEX.x * 1.1,
+			fall_z + cos(phase * 2.7 + frac * 3.0) * 0.12 + VERTEX.z * 1.1
+		);
+		p = mix(p, fall_pos, f);
 	}
 
 	VERTEX = p;
