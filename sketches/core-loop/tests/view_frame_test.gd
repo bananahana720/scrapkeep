@@ -53,13 +53,14 @@ func _run() -> void:
 	# A wall whose face looks along -X, for the kick.
 	_box(Vector3(62, 20, 0), Vector3(2, 40, 40))
 	var rate := Engine.physics_ticks_per_second
-	for hz in [60, 90, 120]:
+	var clocks := [60, 90, 120]
+	for hz: int in clocks:
 		Engine.physics_ticks_per_second = hz
 		for own_view in [true, false]:
 			await _actions(hz, own_view)
 	Engine.physics_ticks_per_second = rate
 	world.free()
-	await _air_steer()
+	await _air_steer(clocks)
 	Engine.physics_ticks_per_second = rate
 	quit(t.verdict())
 
@@ -168,7 +169,7 @@ func _actions(hz: int, own_view: bool) -> void:
 
 # Long Spool's surge after a released grapple pushes a ball in the air the way the held key means,
 # wherever the view looks. The same ride without the part is the measure of the push alone.
-func _air_steer() -> void:
+func _air_steer(clocks: Array) -> void:
 	StageLocks.active = false
 	var game = Game.new()
 	game.test_mode = true
@@ -185,13 +186,13 @@ func _air_steer() -> void:
 		if i > 40 and game.flow.in_play() and game.ctx.terrain.is_ready(1):
 			break
 	t.check("air: a run is in play", game.flow.in_play())
-	var high: Vector3 = player.shown_position() + Vector3.UP * 60.0
+	var high: Vector3 = player.shown_position() + Vector3(0.0, 60.0, 0.0)
 	var rate := Engine.physics_ticks_per_second
 	var gained := {}
 	for spool: bool in [false, true]:
 		if spool:
 			game.run.add_part("long_spool", "test")
-		for hz: int in [60, 90, 120]:
+		for hz: int in clocks:
 			Engine.physics_ticks_per_second = hz
 			for turn: float in [0.0, PI / 2.0, PI]:
 				player.source.hold.move = Vector2.ZERO
