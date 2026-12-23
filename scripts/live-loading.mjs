@@ -340,7 +340,6 @@ for (const stream of [child.stdout, child.stderr])
           process.kill(gamePid, "SIGSTOP");
           setTimeout(() => process.kill(gamePid, "SIGCONT"), 1500);
         }
-        // This run ends by itself, so that the driver and the game save what they compiled.
         if (name === "end") finishCapture();
         else if (goal !== "flume" && goal && name === (goal === "park" ? "change" : "retry")) {
           finishCapture();

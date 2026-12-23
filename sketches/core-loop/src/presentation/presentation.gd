@@ -234,7 +234,7 @@ func setup(ctx_ref, staged := false) -> void:
 	ceremony.carded.connect(func(part_id: String): banner.mark_seen(RewardCeremony.FIND_CARD + part_id))
 	panel_fx = PanelFx.new()
 	add_child(panel_fx)
-	panel_fx.setup(ctx, audio)
+	panel_fx.setup(ctx, audio, vfx)
 	flourish = FlourishPlayer.new()
 	add_child(flourish)
 	flourish.setup(ctx)
