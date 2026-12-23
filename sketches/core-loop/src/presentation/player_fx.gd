@@ -486,7 +486,7 @@ func _on_pinned(victim: Node3D, _damage: float) -> void:
 		_pin_times.pop_front()
 	if _pin_times.size() == STRIKE_PINS and is_instance_valid(victim) and victim.is_inside_tree() and not DullHit.futile(ctx, victim):
 		if vfx != null:
-			vfx.twin_ring(victim, Palette.BRASS)
+			vfx.beat_light(victim, Palette.BRASS)
 		impact_frame(victim.global_position, 0.8)
 
 
@@ -499,14 +499,14 @@ func on_beat_hit(enemy: Node3D, kind: String) -> void:
 # Untyped: Godot rejects a freed instance for a typed parameter before is_instance_valid() runs.
 func _beat_burst(enemy, kind: String) -> void:
 	spawned["on_beat"] = spawned.get("on_beat", 0) + 1
-	# Two rings mean the ball hit in time: a tool or a blast keeps its plain ring, and a kill its stamp.
+	# The strongest light means the ball hit in time: a tool or a blast keeps its plain light, and a kill its stamp.
 	if (not is_instance_valid(enemy) or not enemy.is_inside_tree() or not kind in CONTACT_KINDS or rout_owns_hit(enemy)
 			or (enemy.has_method("is_dead") and enemy.is_dead()) or _clock - _last_beat < BEAT_GAP_S):
 		return
 	_last_beat = _clock
 	spawned["beat_burst"] = spawned.get("beat_burst", 0) + 1
 	if vfx != null:
-		vfx.twin_ring(enemy)
+		vfx.beat_light(enemy)
 
 
 func clear() -> void:

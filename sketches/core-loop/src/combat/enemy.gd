@@ -15,6 +15,7 @@ const _Chase := preload("res://src/movement/chase_camera.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
+const StruckCream := preload("res://src/combat/struck_cream.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const _EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
@@ -189,12 +190,17 @@ var _rally_target := Vector3.ZERO
 # Duration, paint mix and time to peak in seconds. All hits respond on
 # contact. A sweep rolls the highlights along the line without delaying damage.
 const SOLO_HIT := Vector3(DEFAULT_HIT_FLASH_SECONDS, 1.0, 0.0)
+# Metres round the place struck that a hit turns cream.
+const HIT_CREAM_M := 1.6
 const CROWD_HITS := [
 	Vector3(0.15, 0.38, 0.046), Vector3(0.085, 0.52, 0.0),
 	Vector3(0.125, 0.42, 0.032), Vector3(0.105, 0.48, 0.016),
 ]
 var _hit_profile := SOLO_HIT
 var _flash := 0.0
+# Where the last hit's cream sits, in this body's own space.
+var _flash_spot := Vector3.ZERO
+var _struck_cream := StruckCream.new()
 var _strike_frames := 0
 # How long the strike's red light still burns after its blow cost the ball something.
 var _strike_held := 0.0
@@ -360,6 +366,7 @@ var _shader_instances: Array[GeometryInstance3D] = []
 var _shader_rest_emit: Dictionary = {}
 var _masked_hulls: Array[GeometryInstance3D] = []
 var _shader_sync_dirty := true
+var _last_inst_spot := Vector4.ZERO
 var _last_inst_flash := Vector4(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_emit := Color(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_energy := -1.0
@@ -1033,7 +1040,19 @@ func flash() -> void:
 	_hit_profile = profile
 	_flash = 1.0
 	soa_dirty = true
+	_flash_spot = _struck_spot()
 	_paint_flash()
+
+
+# Where the blow being told of landed, or else the side the ball is on, in this body's own space.
+func _struck_spot() -> Vector3:
+	var at: Vector3 = _impact_look.get("at", Vector3.INF)
+	if not at.is_finite():
+		var player = target.get("player") if is_instance_valid(target) and "player" in target else target
+		if not is_inside_tree() or not is_instance_valid(player) or not player.has_method("shown_position"):
+			return Vector3.ZERO
+		at = ImpactLook.contact_point(self, player.shown_position())
+	return to_local(at)
 
 
 func _hit_light() -> float:
@@ -2061,14 +2080,16 @@ func shader_instances() -> Array[GeometryInstance3D]:
 	return _shader_instances.duplicate()
 
 
-func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, emit_energy: float) -> void:
+# `spot` is the place struck and how far round it a hit's cream reaches; no reach paints the whole body.
+func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, emit_energy: float, spot := Vector4.ZERO) -> void:
 	if _shader_sync_dirty:
 		sync_shader_instances()
 	if _shader_instances.is_empty():
 		return
 	var fv := Vector4(flash_col.r, flash_col.g, flash_col.b, flash_mix)
-	if fv == _last_inst_flash and emit_col == _last_inst_emit and is_equal_approx(emit_energy, _last_inst_energy):
+	if fv == _last_inst_flash and spot == _last_inst_spot and emit_col == _last_inst_emit and is_equal_approx(emit_energy, _last_inst_energy):
 		return
+	_last_inst_spot = spot
 	_last_inst_flash = fv
 	_last_inst_emit = emit_col
 	_last_inst_energy = emit_energy
@@ -2084,6 +2105,7 @@ func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, 
 					part_fv.w *= 0.65
 					part_energy *= 0.22
 			gi.set_instance_shader_parameter("inst_flash_albedo", part_fv)
+			gi.set_instance_shader_parameter("inst_flash_spot", spot)
 			var gid := gi.get_instance_id()
 			if emit_energy <= 0.0 and _shader_rest_emit.has(gid):
 				var rest: Dictionary = _shader_rest_emit[gid]
@@ -2110,12 +2132,20 @@ func _paint_flash() -> void:
 	var w := FlashGuard.whiten(light)
 	var energy := FlashGuard.spike(0.0, light * 2.0 * _hit_profile.y)
 	var emit_c := EventKinds.role_color("neutral")
-	_push_instance_shader(Color(1.0, 1.0, 0.85), w, emit_c, energy)
+	var spot := to_global(_flash_spot) if is_inside_tree() else _flash_spot
+	_push_instance_shader(Color(1.0, 1.0, 0.85), w, emit_c, energy, Vector4(spot.x, spot.y, spot.z, HIT_CREAM_M))
+	# A body wider than the cream's reach takes it on the struck part only; its own paint stays.
+	var in_part := radius > HIT_CREAM_M
+	if in_part:
+		_struck_cream.paint(self, spot, HIT_CREAM_M, Color(1.0, 1.0, 0.85), w, emit_c, energy)
 	if _material != null:
-		_material.albedo_color = _base_color.lerp(Color(1.0, 1.0, 0.85), w)
+		_material.albedo_color = _base_color if in_part else _base_color.lerp(Color(1.0, 1.0, 0.85), w)
 		_material.emission_enabled = true
 		_material.emission = emit_c
-		_material.emission_energy_multiplier = energy
+		if in_part:
+			_material.emission_energy_multiplier = 0.0
+		else:
+			_material.emission_energy_multiplier = energy
 
 
 func _update_flash(delta: float) -> void:
@@ -2187,6 +2217,7 @@ func _settle_look() -> void:
 
 func _apply_rest_look() -> void:
 	_push_instance_shader(Color(1.0, 1.0, 0.85), 0.0, Color.BLACK, 0.0)
+	_struck_cream.lift()
 	if _material == null:
 		return
 	_material.albedo_color = _base_color
