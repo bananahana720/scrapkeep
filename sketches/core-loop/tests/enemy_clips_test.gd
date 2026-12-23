@@ -526,6 +526,33 @@ func _upgraded_combatants() -> void:
 		await _frames(1)
 
 
+# A machine without a crew body breaks up along its row: every part after the
+# first comes off by itself, also one whose row names two places for it.
+func _parts_come_loose() -> void:
+	for kind in EnemyClips.ROWS:
+		var rows: Dictionary = EnemyClips.ROWS[kind].parts
+		if rows.size() < 2:
+			continue
+		var enemy = _spawn(kind)
+		var wanted := []
+		for part_name in rows.keys().slice(1):
+			for spec in rows[part_name]:
+				var part := EnemyClips.resolve_part(enemy.reaction_pivot, spec)
+				if part != null:
+					wanted.append(part)
+		await _frames(2)
+		var driver = enemy.seated_clips()
+		if driver == null or wanted.is_empty():
+			enemy.free()
+			continue
+		var loose: Array = driver.loose_parts()
+		_t.check("%s breaks into the parts of its row" % kind,
+			wanted.all(func(part): return part in loose) and driver.part_named(rows.keys()[1]) in wanted,
+			"%d of %d" % [loose.size(), wanted.size()])
+		enemy.free()
+		await _frames(1)
+
+
 func _run() -> void:
 	await _boot()
 	await _headless_default()
@@ -534,6 +561,7 @@ func _run() -> void:
 	await _per_kind()
 	await _spillway_rigs()
 	await _upgraded_combatants()
+	await _parts_come_loose()
 	await _chaser_cycle()
 	await _bola_cycle()
 	await _carried_parts()
