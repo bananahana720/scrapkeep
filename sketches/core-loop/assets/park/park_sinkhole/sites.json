@@ -3,5 +3,5 @@
   {"id": "sinkhole_mb_mid", "at": [-158, -438], "radius_m": 28, "near": "lava_channel_17", "third": "mid", "miniboss": "rogue_skip"},
   {"id": "sinkhole_mb_late", "at": [40, -344], "radius_m": 38, "near": "tube_mouth", "third": "late", "miniboss": "rogue_skip"}],
  "risk_rows": [
-  {"id": "sinkhole_west_gallery", "route": "west_gallery", "hazards": ["cenote_drain"], "reward": "west_gallery_kicker",
+  {"id": "sinkhole_west_gallery", "route": "west_gallery", "hazards": ["gallery_lamps"], "reward": "west_gallery_kicker",
    "payload": {"kind": "double_core_cache", "cores": 2, "at": [-224, -208]}}]}
