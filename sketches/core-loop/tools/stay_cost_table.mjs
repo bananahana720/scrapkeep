@@ -34,7 +34,7 @@ const SETS = [
   ["crown", "now, resting ball", null, [3], "rest"],
   ["crown", "A cutters 2, kites 3+3", [[CUT, 2], [K, 3], [K, 3]], [2, 3]],
   ["crown", "B cutters 2, heavies 3, kites 6", [[CUT, 2], [HEAVY, 3], [K, 6]], [2, 3]],
-  ["crown", "C kites 3+6+6", [[K, 3], [K, 6], [K, 6]], [1, 2, 3]],
+  ["crown", "C kites 1+1+2", [[K, 1], [K, 1], [K, 2]], [1, 2, 3]],
 ];
 
 const rows = [];
