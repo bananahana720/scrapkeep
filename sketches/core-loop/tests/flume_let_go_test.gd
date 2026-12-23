@@ -69,7 +69,7 @@ func _let_go(from: float, speed: float, side: float, far: float, wait: float) ->
 	var sign_at := -1
 	var let := -1
 	var beside := INF
-	for tick in hz * 5:
+	for tick in hz * 9:
 		await _frames(1)
 		game.run.hp = game.run.max_hp
 		var v: Vector3 = p.planar_velocity()
@@ -87,5 +87,7 @@ func _let_go(from: float, speed: float, side: float, far: float, wait: float) ->
 			let = tick
 			p.source.hold = {"move": Vector2(0, 1)}
 			p.source.press = {"harpoon_released": true}
+	print("  %s: the sign comes after %.1f s, let go after %.1f s" % [case, float(sign_at) / hz, float(let) / hz])
+	t.check(case + ": the sign comes", sign_at >= 0)
 	t.eq(case + ": the ball flies in", w.posture_model().chunks, 2)
 	t.check(case + ": and not by a hair", beside < INSIDE, "%.1f m beside the middle" % beside)

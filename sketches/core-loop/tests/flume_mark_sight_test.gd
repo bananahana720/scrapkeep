@@ -1,12 +1,13 @@
-# smoke: solo timeout=120s fixed-fps=90 (stands in the pump's drum behind a plate and before a moving gate leaf)
+# smoke: solo timeout=180s fixed-fps=90 (stands in the pump's drum behind a plate and before a moving gate leaf)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const Pressure := preload("res://src/combat/flume_pressure.gd")
 const T := preload("res://tests/support/t.gd")
 # Two marks fit in this time.
-const WATCH := 5.5
+const WATCH := 2.0 * Pressure.ROLLS_EVERY + 0.5
 var t := T.new("flume_mark_sight_test")
 var game
 var driver

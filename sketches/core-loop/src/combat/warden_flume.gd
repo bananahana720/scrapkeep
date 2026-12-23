@@ -10,14 +10,19 @@ const OFFER_REACH := 11.5
 # Low enough for the hook to take it with a level view, high enough for a ball to roll underneath.
 const REST_HEIGHT := 5.0
 const OFFER_DIP := 1.5
-const RAM_SPEED := 12.0
+# A blow counts from a speed that takes a run-up. A slower one gets a dull answer and winds nothing.
+const RAM_SPEED := 20.0
+const NUDGE_SPEED := 6.0
 # Slower than this round the pump, the ball turns nothing. Fast enough to wind a cap open is fast enough to fly in.
 const TURN_SPEED := 8.0
-# The floor below the grip. The hook takes everything from there up to the grip as one body.
-const BODY_FROM := &"hook_body_from"
 const SLEW := 4.0
+# With a ball on the line the wheel has weight: it goes round with the ball, makes up what is missing this fast, and never
+# gains or loses more than this in a second, nor turns faster than this. A wheel that jumps to its place flings the ball.
+const FOLLOWS := 8.0
+const WEIGHT := 12.0
+const DRAWS := 2.6
 # How far ahead of a hooked ball the wheel runs, and up to which speed. Below STARTS the ball has no way round yet.
-const LEAD := 0.6
+const LEAD := 0.9
 const CARRY := 22.0
 # Once a ball on the line has turned round, the wheel comes to its other side this fast, in radians a second. Any faster,
 # a short tight line would snatch the ball off the floor.
@@ -91,7 +96,12 @@ var _at_skirt := false
 var _inward := 0.0
 var _side := 0.0
 var _lead := 0.0
+# A ball is on the line, also while a mouth stands open and nothing winds.
+var _hangs := false
 var _turned_round := false
+var _turns := 0.0
+var _hub := Vector3.INF
+var _hub_moves := Vector3.ZERO
 var _skirt: StaticBody3D
 var _trace := OS.has_environment("PUMP_TRACE")
 var _source := ""
@@ -117,16 +127,21 @@ func install(w) -> void:
 	_offer(w, true)
 
 
-# While there is something to hold, the pump is hooked as a handle: the view alone counts, however steeply it hangs over the ball.
+# While there is something to hold, whoever looks at any part of the pump hooks the wheel, however steeply it hangs over the
+# ball. At other times the pump keeps an empty list of handles, so no hook marks it or takes it.
 func _offer(w, on: bool) -> void:
 	w.set_harpoon_anchor(on)
 	if on:
-		w.collision_layer |= Augments.GRAPPLE_HANDLE_MASK
-		w.set_meta(Augments.HANDLES, [w])
-		w.set_meta(BODY_FROM, grip_foot())
-	else:
 		w.remove_meta(Augments.HANDLES)
-		w.remove_meta(BODY_FROM)
+		w.set_meta(Augments.BODY_FROM, grip_foot())
+	else:
+		w.set_meta(Augments.HANDLES, [])
+		w.remove_meta(Augments.BODY_FROM)
+
+
+# The wheel is there to hook in exactly the places and moments in which a line on it would hold.
+func _holds() -> bool:
+	return swing.return_left <= 0.0 and (swing.phase < 3 or _bank_reach)
 
 
 func _stand(w) -> void:
@@ -170,8 +185,12 @@ func jerk() -> float:
 
 
 func grip_point() -> Vector3:
+	return _grip_at(arm_yaw + jerk())
+
+
+func _grip_at(yaw: float) -> Vector3:
 	var height := REST_HEIGHT + swing.height() - sin(PI * swing.help_left / 2.0) * OFFER_DIP
-	var reach := Vector3.RIGHT.rotated(Vector3.UP, arm_yaw + jerk()) * (REST_REACH + arm_extension())
+	var reach := Vector3.RIGHT.rotated(Vector3.UP, yaw) * (REST_REACH + arm_extension())
 	return pressure.origin + reach + Vector3.UP * height
 
 
@@ -191,7 +210,7 @@ func core_point() -> Vector3:
 # the other way. Going the wrong way, nobody helps, and against a ball that still rolls fast the wheel does not pull: the
 # player's own steering brings it to a turn first.
 func _ahead(to: Vector3, motion: Vector3, held: Vector3) -> float:
-	if not swing.hooked:
+	if not _hangs:
 		_side = 0.0
 		_turned_round = false
 		return 0.0
@@ -217,12 +236,31 @@ func mount_offset(w, time: float) -> Vector3:
 	var dt := maxf(0.0, time - _arm_time)
 	_arm_time = time
 	if is_instance_valid(w.target):
+		_hangs = _line_on(w)
 		var to: Vector3 = w.target.shown_position() - pressure.origin
 		if Vector2(to.x, to.z).length() > 3.0:
-			var want := _ahead(to, w.target.planar_velocity(), w.target.held_heading())
-			_lead = move_toward(_lead, want, (PULLS if _turned_round else SLEW) * dt) if swing.hooked else want
-			arm_yaw = rotate_toward(arm_yaw, atan2(-to.z, to.x) + _lead, SLEW * dt)
+			var motion: Vector3 = w.target.planar_velocity()
+			var want := _ahead(to, motion, w.target.held_heading())
+			var goes_round := clampf(to.cross(motion).y / Vector2(to.x, to.z).length_squared(), -DRAWS, DRAWS)
+			_lead = move_toward(_lead, want, (PULLS if _turned_round else SLEW) * dt) if _hangs else want
+			var place := atan2(-to.z, to.x) + _lead
+			if _hangs:
+				var push := FOLLOWS * FOLLOWS * angle_difference(arm_yaw, place) + 2.0 * FOLLOWS * (goes_round - _turns)
+				_turns = clampf(_turns + clampf(push, -WEIGHT, WEIGHT) * dt, -DRAWS, DRAWS)
+				arm_yaw = wrapf(arm_yaw + _turns * dt, -PI, PI)
+			else:
+				_turns = goes_round
+				arm_yaw = rotate_toward(arm_yaw, place, SLEW * dt)
+	var hub := _grip_at(arm_yaw)
+	_hub_moves = (hub - _hub) / dt if dt > 0.0 and _hub.is_finite() else Vector3.ZERO
+	_hub = hub
 	return (core_point() if w.staggered() else grip_point()) - w.home
+
+
+# The body jumps between the wheel and the open mouth, and the wheel jerks when it is swung the wrong way. The line hangs on
+# the wheel all the while and must not feel either.
+func grip_velocity() -> Vector3:
+	return _hub_moves
 
 
 # Only in the second round, from the air, does the way into the open mouth take a smash.
@@ -244,7 +282,7 @@ func _line_state(state: String, target, _at: Vector3, _cause: String, w) -> void
 func step(w, dt: float) -> void:
 	var ctx = w.fleet.ctx
 	if w.harpoon_anchor:
-		w.set_meta(BODY_FROM, grip_foot())
+		w.set_meta(Augments.BODY_FROM, grip_foot())
 	if is_instance_valid(_view):
 		_view.pose(w, self)
 	if gate != null:
@@ -281,6 +319,9 @@ func step(w, dt: float) -> void:
 	_hold_helpers(w, swing.hooked or swing.unproven() or swing.phase == 3 or w.staggered())
 	_water(w, dt, ball, v)
 	_touch_skirt(w, offset, v)
+	var attached := _line_on(w)
+	if swing.phase == 3 and not attached:
+		_bank_reach = offset.length() >= Swing.TROUGH + (0.5 if _bank_reach else 1.5)
 	if w.staggered():
 		if booms.within(booms.live, rel) and v.length() >= TURN_SPEED:
 			var posture: PumpPosture = w.posture_model()
@@ -291,24 +332,24 @@ func step(w, dt: float) -> void:
 		if _landed:
 			# Missed from the air, the ball can still roll in: the mouth comes down to the floor for it.
 			_tip(maxf(0.0, swing.rise - dt / Swing.CLIMB_TIME))
+		if not attached and w.harpoon_anchor != _holds():
+			_offer(w, _holds())
 		return
 	_landed = false
-	var attached := _line_on(w)
-	if not swing.hooked and swing.return_left > 0.0 and attached:
+	if attached and not swing.hooked and not _holds():
+		# A line that went on while the mouth stood open, and then the horn was torn off.
 		pilot.cut_line("out_of_reach")
 		attached = false
-	if swing.phase == 3 and not swing.hooked:
-		_bank_reach = offset.length() >= (Swing.TROUGH if _bank_reach else Swing.TROUGH + 1.0)
-		if attached and not _bank_reach:
-			pilot.cut_line("out_of_reach")
-			attached = false
 	if attached and not swing.hooked:
 		_log(w, "hook")
 	var gap: float = pilot.kit.rope - ball.distance_to(grip_point())
 	_wind(w, dt, rel, v, attached)
 	var cap := -1 if attached else booms.struck(rel, v, RAM_SPEED)
 	var rammed := cap >= 0 and not _in_cap
-	_in_cap = cap >= 0
+	var nudged := -1 if attached else booms.struck(rel, v, NUDGE_SPEED)
+	if nudged >= 0 and cap < 0 and not _in_cap:
+		_cue(w, "nudge")
+	_in_cap = nudged >= 0
 	if rammed:
 		booms.live = cap
 	var returning := swing.return_left > 0.0
@@ -327,7 +368,6 @@ func step(w, dt: float) -> void:
 	if swing.hooked:
 		pilot.set_line_heat(swing.heat)
 	if returning and swing.return_left <= 0.0:
-		_offer(w, true)
 		_cue(w, "offer")
 	match beat:
 		Swing.Beat.HELPING:
@@ -344,10 +384,10 @@ func step(w, dt: float) -> void:
 			_cue(w, "early")
 		Swing.Beat.VENT:
 			pilot.cut_line("vent")
-			if swing.return_left > 0.0:
-				_offer(w, false)
 			_cue(w, "vent")
 			_hurt(w, "vent", rel.normalized())
+	if not swing.hooked and w.harpoon_anchor != _holds():
+		_offer(w, _holds())
 
 
 func _tip(rise: float) -> void:
@@ -547,7 +587,7 @@ func plate_targets(warden) -> Array[Dictionary]:
 	if _is_flume(warden):
 		if warden.staggered() or swing.ready():
 			out.append({"at": core_point(), "what": "core"})
-		elif warden.harpoon_anchor and not _line_on(warden) and (swing.phase < 3 or _bank_reach):
+		elif warden.harpoon_anchor and not _line_on(warden):
 			out.append({"at": warden.global_position, "what": "latch"})
 	return out
 

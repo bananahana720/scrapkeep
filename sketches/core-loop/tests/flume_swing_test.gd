@@ -41,7 +41,7 @@ func _lift(hz: int, speed: float) -> void:
 	for round_no: int in [1, 2]:
 		s = Swing.new()
 		s.phase = round_no
-		_turn(s, hz, speed, 24.0 * (PI if round_no == 1 else PI * 0.5) * 0.5 / speed)
+		_turn(s, hz, speed, 24.0 * s.needed() * 0.5 / speed)
 		t.near(label + " half of round %d's way buys half" % round_no, s.lift, 0.5, 0.01)
 		t.near(label + " heat follows the lid", s.heat, 0.275, 0.01)
 	var duration := 24.0 * PI / (4.0 * speed)
@@ -62,11 +62,11 @@ func _release(hz: int) -> void:
 	t.near("pawl holds early", s.lift, paid)
 	for release in [true, false]:
 		s = Swing.new()
-		_turn(s, hz, 24.0, PI - 0.1)
-		t.check("not before half a turn", not s.ready())
+		_turn(s, hz, 24.0, s.needed() - 0.1)
+		t.check("not before the whole way", not s.ready())
 		s = Swing.new()
-		_turn(s, hz, 24.0, PI + dt)
-		t.check("hot after half a turn", s.ready())
+		_turn(s, hz, 24.0, s.needed() + dt)
+		t.check("hot after it", s.ready())
 		var beat := s.step(dt, Vector2.ZERO, Vector2.ZERO, false, 0.0, release)
 		t.eq("only a release opens", beat, Swing.Beat.OPEN if release else Swing.Beat.EARLY)
 	s = Swing.new()
@@ -99,15 +99,16 @@ func _release(hz: int) -> void:
 
 func _buy_time(hz: int) -> void:
 	var dt := 1.0 / hz
-	for degrees in [180, 270, 342]:
+	for more: float in [0.0, 90.0, 162.0]:
 		var s := Swing.new()
-		var seconds: float = degrees / 180.0
+		var degrees := rad_to_deg(s.needed()) + more
+		var seconds := degrees / 180.0
 		for i in roundi(seconds * hz) + 1:
 			var radial := Vector2.RIGHT.rotated(PI * i * dt)
 			s.step(dt, radial * 8.0, -radial.orthogonal() * 27.0, true, 0.0, false)
 		var beat := s.step(dt, Vector2.RIGHT, Vector2.ZERO, false, 0.0, true)
 		t.eq("earned opening at %d degrees" % degrees, beat, Swing.Beat.OPEN)
-		t.near("arc buys time %d Hz" % hz, s.open_seconds(), minf(8.0, (degrees - 90) / 30.0), 0.03)
+		t.near("arc buys time %d Hz" % hz, s.open_seconds(), minf(8.0, 3.0 + more / 30.0), 0.03)
 	var s := Swing.new()
 	for phase in 3:
 		s.lift = 1.0
@@ -153,7 +154,6 @@ func _help(hz: int) -> void:
 func _tracks() -> void:
 	var s := Swing.new()
 	for phase in 3:
-		t.eq("floor, bank, mouth", s.minimum_radius(), [0.0, 15.0, 23.0][phase])
 		for i in 4:
 			var beat := s.step(0.1, Vector2.RIGHT * 24, Vector2.LEFT * 14, false, 0, false, false, true)
 			t.eq("ram %d" % i, beat, Swing.Beat.RAM if i < 3 else Swing.Beat.OPEN)
@@ -163,8 +163,14 @@ func _tracks() -> void:
 			t.eq("new track starts cold", s.lift, 0.0)
 			s.step(0.1, Vector2.RIGHT * 10, Vector2.DOWN * 14, true, 0, false)
 			s.step(0.1, Vector2.RIGHT.rotated(0.1) * 10, Vector2.DOWN * 14, true, 0, false)
-			t.eq("lost lane cannot pull", s.lift, 0.0)
+			t.eq("while the wheel swings away nothing winds", s.lift, 0.0)
 			s.step(0.1, Vector2.RIGHT, Vector2.ZERO, false, 0, true)
+			# However near the ball is when the line goes on, a tight line winds.
+			var near := Swing.new()
+			near.phase = s.phase
+			for step in 3:
+				near.step(0.1, Vector2.RIGHT.rotated(0.1 * step) * 10, Vector2.DOWN.rotated(0.1 * step) * 14, true, 0, false)
+			t.check("piece %d winds from ten metres too" % s.phase, near.lift > 0.0, "%.2f" % near.lift)
 
 
 func _entrance(hz: int) -> void:
@@ -220,16 +226,25 @@ func _beat_of_marks(hz: int) -> void:
 	var dt := 1.0 / hz
 	var aside := Vector3.RIGHT * 20.0
 	for phase in [1, 2, 3]:
-		var p := Pressure.new()
-		var laid: Array[float] = []
-		for i in hz * 9:
-			var before := p.warning
-			p.step_strike(dt, phase, aside, Vector3.ZERO, false)
-			if before == 0.0 and p.warning > 0.0:
-				laid.append(i * dt)
-		t.check("piece %d lays marks" % phase, laid.size() >= 3)
-		for n in laid.size() - 1:
-			t.near("%d Hz piece %d, mark to mark" % [hz, phase], laid[n + 1] - laid[n], Pressure.EVERY, 2.01 * dt)
+		for on_line: bool in [true, false]:
+			var every := Pressure.ROLLS_EVERY if phase == 1 and not on_line else Pressure.EVERY
+			var p := Pressure.new()
+			var laid: Array[float] = []
+			for i in roundi(hz * (every * 2.0 + 2.0)):
+				var before := p.warning
+				p.step_strike(dt, phase, aside, Vector3.ZERO, on_line)
+				if before == 0.0 and p.warning > 0.0:
+					laid.append(i * dt)
+			var case := "%d Hz piece %d %s" % [hz, phase, "on the line" if on_line else "rolling"]
+			t.check(case + ": lays marks", laid.size() >= 3)
+			for n in laid.size() - 1:
+				t.near(case + ": mark to mark", laid[n + 1] - laid[n], every, 2.01 * dt)
+	# Whoever catches the wheel after a long roll meets a mark on the swing at once, not seconds later.
+	var caught := Pressure.new()
+	for i in hz * 5:
+		caught.step_strike(dt, 1, aside, Vector3.ZERO, false)
+	caught.step_strike(dt, 1, aside, Vector3.ZERO, true)
+	t.near("%d Hz: the first swing has its mark" % hz, caught.warning, Pressure.WARN, 0.0001)
 	var p := Pressure.new()
 	for i in hz * 4:
 		p.step_strike(dt, 2, aside, Vector3.ZERO, false, false)
@@ -437,11 +452,14 @@ func _ahead_where_it_bends(hz: int) -> void:
 					break
 				at += v * dt
 			t.check("%d Hz, %s, way %+.0f: who changes nothing is hit" % [hz, "drawn in by the line" if drawn else "bending on the bank", side], hit)
-	# The first piece teaches: its mark lies where the ball is, and rolling on is enough.
-	var first := Pressure.new()
-	for i in hz:
-		first.step_strike(dt, 1, Vector3(20, 1, 0), Vector3.BACK * 20.0, false)
-	t.near("the first piece marks the spot itself", Vector2(first.strike.x, first.strike.z).distance_to(Vector2(20, 0)), 0.0)
+	# The first ride on the line teaches: its mark lies where the ball is, and going on is enough. A ball that only rolls
+	# about in the first round has the mark on its way.
+	for on_line: bool in [true, false]:
+		var first := Pressure.new()
+		for i in hz:
+			first.step_strike(dt, 1, Vector3(20, 1, 0), Vector3.BACK * 20.0, on_line)
+		var ahead_by := first.strike.z
+		t.near("round one, %s: how far ahead the mark lies" % ("on the line" if on_line else "rolling"), ahead_by, 0.0 if on_line else 20.0 * Pressure.WARN, 0.01)
 
 
 # The whole swing with the line's own pull, from every way in. The horn is passed while the cap is open: for at least half
@@ -469,7 +487,7 @@ func _let_go(hz: int) -> void:
 			var fastest := 0.0
 			var frame := 0.0
 			var vented := false
-			for i in 6 * hz:
+			for i in 10 * hz:
 				handle = rotate_toward(handle, Booms.yaw_of(at), 4.0 * dt)
 				var grip := Vector3.RIGHT.rotated(Vector3.UP, handle) * 9.2 + Vector3.UP * 5.0
 				var dir := (grip - at).normalized()

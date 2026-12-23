@@ -2,13 +2,12 @@ extends RefCounted
 
 # The pawl keeps the lift between pulls. Only the last tooth can open the cap, and only once its horn stands in place.
 const TURN := PI / 2.0
-# In the first round the cap needs twice the way, so the ball meets a mark and the player sees the cap follow the turn.
-const FIRST_TURN := PI
+# In the first round the cap needs three times the way, so the ball meets a mark and the player sees the cap follow the turn.
+const FIRST_TURN := PI * 1.5
 const MIN_ACROSS := 8.0
 const SLACK := 0.4
 const FUSE := 1.2
 const LAST_STRAND := 0.5
-const BANK := 15.0
 const TROUGH := 23.0
 const RIM := 40.0
 # Four blows open a cap. The line does it in one swing.
@@ -56,10 +55,6 @@ func needed() -> float:
 
 func open_seconds() -> float:
 	return minf(8.0, 3.0 * (1.0 + _extra / TURN))
-
-
-func minimum_radius() -> float:
-	return [0.0, BANK, TROUGH][phase - 1]
 
 
 func answer_height() -> float:
@@ -156,7 +151,7 @@ func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: floa
 		_extra = 0.0
 		hooked = true
 		_previous = offset
-	if radius >= minimum_radius() and radius <= RIM:
+	if radius <= RIM:
 		_caught = true
 	# Once caught, follow the tightening spiral all the way in.
 	var spin := offset.normalized().cross(motion)

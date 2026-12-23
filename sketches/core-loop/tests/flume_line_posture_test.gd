@@ -193,7 +193,7 @@ func _pump_view(w) -> void:
 	driver.clock += 0.5
 	view.pose(w, driver)
 	var wound: float = caps[booms.live].rotation.z
-	t.check("winding lifts one cap part of the way", wound < -0.5 and wound > -1.0)
+	t.check("winding lifts one cap part of the way", wound < -1.0 and wound > -1.4)
 	t.eq("only that one", caps.filter(func(c: Node3D) -> bool: return not is_zero_approx(c.rotation.z)).size(), 1)
 	t.near("the horn stands where the ball is judged", throats[booms.live].global_position.distance_to(driver.core_point()), 0.0, 0.01)
 	w.apply_posture_hit({"gain": 100.0, "lift": true})
@@ -276,7 +276,7 @@ func _swing(id: String, speed: float) -> void:
 	t.eq("pilot equipped", p.class_def.id, id)
 	p.grapple_to(driver.grip_point(), Vector3.LEFT, w)
 	p.source.hold = {"harpoon_held": true}
-	for tick in Engine.physics_ticks_per_second * 4:
+	for tick in Engine.physics_ticks_per_second * 7:
 		await physics_frame
 		if driver.swing.ready() and driver.booms.nearness() > 0.6:
 			break

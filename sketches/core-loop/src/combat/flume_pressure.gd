@@ -5,6 +5,8 @@ const WARN := 1.2
 const SPRAY := 0.32
 # From one mark to the next.
 const EVERY := 2.5
+# In the first round, for a ball that only rolls: time to look at the pump and find the wheel.
+const ROLLS_EVERY := 7.5
 # A lost piece buys the player this long to look at it before the next mark is laid.
 const REST := 1.5
 const RADIUS := 5.0
@@ -42,6 +44,7 @@ var surge
 var _cool := 0.40
 var _rest := 0.0
 var _met := false
+var _laid := false
 var _floor := HotFloor.new()
 var _opening := Vector3.ZERO
 var _way := Vector3.ZERO
@@ -89,17 +92,20 @@ func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: boo
 	if surge != null and (surge.elapsed < RISE + FLOOD or surge.front > surge.route.total):
 		return false
 	_cool -= dt
-	if _cool <= 0.0 and _rest <= 0.0 and seen:
+	var longer := ROLLS_EVERY - EVERY if phase == 1 and not swinging and _laid else 0.0
+	if _cool <= -longer and _rest <= 0.0 and seen:
 		var aim := ball - origin
 		if not _opening.is_zero_approx():
 			aim = _opening
 			_opening = Vector3.ZERO
-		elif phase > 1:
+		elif phase > 1 or not swinging:
+			# Only the first ride on the line gets its marks behind it. Whoever just drives about has them on the way.
 			aim = ahead(ball, v, swinging) - origin
 		aim.y = 0.0
 		strike = origin + aim.limit_length(FLOOR)
 		warning = WARN
 		_cool = EVERY - WARN
+		_laid = true
 	return false
 
 
