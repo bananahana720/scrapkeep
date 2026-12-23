@@ -13,6 +13,7 @@ const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
 const HordeCover := preload("res://src/combat/horde_cover.gd")
+const NearLens := preload("res://src/combat/near_lens.gd")
 
 const MODELS := "res://assets/models/world_two/%s.glb"
 const LOG_MODEL := "res://assets/models/world_two/camp_prop_crew_log.glb"
@@ -598,6 +599,7 @@ func _model(model: String, at: Vector3, facing: Basis, parent: Node) -> Node3D:
 			EnemyCampBodies.dress_rock(node, "world_rock" if model == "pit_shored_brow" else "world_rock_loose")
 	parent.add_child(node)
 	node.transform = Transform3D(facing, at)
+	NearLens.stand(node)
 	return node
 
 

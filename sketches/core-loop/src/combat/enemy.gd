@@ -159,6 +159,8 @@ func lod_slot_id() -> int:
 	return _unit_serial
 var radius := 1.0
 var half_height := 1.5
+# Too near to the lens to be drawn. It fights and is hit as ever, but no mark may hang on it.
+var gone_at_lens := false
 # A ranked body is scaled whole, so its hull, hit shape and far batch agree.
 var body_size := 1.0
 var mark_size := 1.0
@@ -2333,6 +2335,12 @@ func hull_reach() -> float:
 func hull_parts() -> Array[GeometryInstance3D]:
 	_cache_lod_nodes()
 	return _hull_parts
+
+
+# Everything of it that is drawn, with the parts that open for the ball by themselves.
+func drawn_parts() -> Array[GeometryInstance3D]:
+	_cache_lod_nodes()
+	return _lod_geos
 
 
 func apply_shadow_lod(cast_shadows: bool) -> void:

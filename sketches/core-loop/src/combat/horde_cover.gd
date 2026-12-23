@@ -6,6 +6,7 @@ const Enemy := preload("res://src/combat/enemy.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const Weathered := preload("res://assets/shaders/craft_master_weathering.gdshader")
 const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const NearLens := preload("res://src/combat/near_lens.gd")
 
 # Keep a small pool of the same opaque paint used for the far silhouettes.
 # Stock materials stay on the scene nodes so attack lamps and hit paints
@@ -44,7 +45,7 @@ func clear() -> void:
 	_open.clear()
 
 
-func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: Array = []) -> void:
+func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: Array = [], near: NearLens = null) -> void:
 	var distance := eye.distance_to(ball)
 	if distance <= radius:
 		clear()
@@ -61,13 +62,14 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 		var center: Vector3 = body.global_position - ball
 		var reach: float = body.hull_reach()
 		var ahead := clampf(center.dot(toward), 0.0, distance)
-		if center.distance_squared_to(toward * ahead) > reach * reach:
+		var thin := near != null and near.thins(body)
+		if not thin and center.distance_squared_to(toward * ahead) > reach * reach:
 			continue
 		for piece: Variant in body.hull_parts():
 			# A shed armour plate can disappear between two draws.
 			if not is_instance_valid(piece):
 				continue
-			_consider(piece, eye, ball, toward, distance, radius, seen)
+			_consider(piece, eye, ball, toward, distance, radius, seen, thin)
 	for part in hulls:
 		_consider(part, eye, ball, toward, distance, radius, seen)
 	clear()
@@ -75,26 +77,30 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 
 
 func _consider(part: GeometryInstance3D, eye: Vector3, ball: Vector3, toward: Vector3, distance: float,
-		radius: float, seen: Dictionary[int, bool]) -> void:
+		radius: float, seen: Dictionary[int, bool], always := false) -> void:
 	if seen.has(part.get_instance_id()):
 		return
 	if part.layers == 0 or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
 		return
 	var box := part.global_transform * part.get_aabb()
-	var at := box.get_center() - ball
-	var depth := at.dot(toward)
-	var extent := box.size.dot(toward.abs()) * 0.5
-	if depth + extent <= 0.0 or depth - extent >= distance:
-		return
-	# Restore outside the outer rim, clear inside it. The shader makes
-	# the exact cut per pixel and keeps the rest of the shape solid.
-	var margin := radius * (2.0 if covers(part) else 1.6)
-	if not box.grow(margin).intersects_segment(ball, eye) is Vector3:
+	if not always and not _crosses(part, box, eye, ball, toward, distance, radius):
 		return
 	if _paint(part):
 		var id := part.get_instance_id()
 		_open.erase(id)
 		seen[id] = part.material_override != null or part is MultiMeshInstance3D
+
+
+func _crosses(part: GeometryInstance3D, box: AABB, eye: Vector3, ball: Vector3, toward: Vector3, distance: float, radius: float) -> bool:
+	var at := box.get_center() - ball
+	var depth := at.dot(toward)
+	var extent := box.size.dot(toward.abs()) * 0.5
+	if depth + extent <= 0.0 or depth - extent >= distance:
+		return false
+	# Restore outside the outer rim, clear inside it. The shader makes
+	# the exact cut per pixel and keeps the rest of the shape solid.
+	var margin := radius * (2.0 if covers(part) else 1.6)
+	return box.grow(margin).intersects_segment(ball, eye) is Vector3
 
 
 func _paint(part: GeometryInstance3D) -> bool:
