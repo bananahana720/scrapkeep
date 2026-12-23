@@ -204,6 +204,45 @@ class Surface:
         for i in range(len(pts) - 1):
             self.rod(pts[i], pts[i + 1], r, tone, sides=sides, mottle=mottle)
 
+    def tube_curve(self, pts, r, tone=G_WOOD_A, sides=6, mottle=0.04, grain_tones=None, cap=True):
+        """Continuous mitered tube along a polyline with shared rings at every joint (zero wedge gaps)."""
+        n = len(pts)
+        if n < 2:
+            return
+        # Planar curves in XY keep v = +Z constant so wood grain never twists.
+        rings = []
+        for k in range(n):
+            if k == 0:
+                t = norm3(sub(pts[1], pts[0]))
+                miter = 1.0
+            elif k == n - 1:
+                t = norm3(sub(pts[-1], pts[-2]))
+                miter = 1.0
+            else:
+                d0 = norm3(sub(pts[k], pts[k - 1]))
+                d1 = norm3(sub(pts[k + 1], pts[k]))
+                t = norm3(add3(d0, d1))
+                # Scale radius along the bisector plane so the cross-section stays circular across bends.
+                denom = max(0.5, dot(t, d0))
+                miter = min(1.35, 1.0 / denom)
+            u = norm3(cross(t, (0.0, 0.0, 1.0)))
+            v = norm3(cross(t, u))
+            ring = []
+            for i in range(sides):
+                ang = 2.0 * math.pi * i / sides
+                off = add3(scale3(u, math.cos(ang) * r * miter), scale3(v, math.sin(ang) * r))
+                ring.append(add3(pts[k], off))
+            rings.append(ring)
+        for k in range(n - 1):
+            base_pts = rings[k] + rings[k + 1]
+            for i in range(sides):
+                inext = (i + 1) % sides
+                gt = tone if grain_tones is None else grain_tones[i % len(grain_tones)]
+                self.add(base_pts, [(i, inext, sides + inext, sides + i)], gt, mottle=mottle)
+        if cap:
+            self.add(rings[0], [tuple(range(sides))], tone, mottle=mottle)
+            self.add(rings[-1], [tuple(range(sides - 1, -1, -1))], tone, mottle=mottle)
+
     def sinker(self, x, y, z, r=0.085, h=0.18, tone=G_DARK):
         self.rod((x, y, z), (x, y + h, z), r, tone, sides=4, r_end=r * 0.72)
 
@@ -258,11 +297,10 @@ def build_frame(base, col):
         # Simple box collider for arch foot/lower leg only (clear lane stays >= 11.4 m wide).
         col.box((px - 0.52, -0.75, -0.52), (px + 0.52, 6.20, 0.52))
 
-    # Smooth 12-segment curved bent-bow arch rib with weathered wood grain running along the curve.
+    # Smooth 12-segment continuous mitered bent-bow arch rib (shared rings, zero joint gaps).
     segs = 12
     arch = [arch_pt(math.pi * k / segs) for k in range(segs + 1)]
-    for k in range(segs):
-        base.rod(arch[k], arch[k + 1], ARCH_R, G_WOOD_A, sides=6, grain_tones=(G_WOOD_A, G_WOOD_B, G_WOOD_A))
+    base.tube_curve(arch, ARCH_R, G_WOOD_A, sides=6, mottle=0.07, grain_tones=(G_WOOD_A, G_WOOD_B, G_WOOD_A))
     # Dark tarred rope collars wrapped cleanly tangent to the rib.
     for k in (2, 4, 6, 8, 10):
         tang = norm3(sub(arch[k + 1], arch[k - 1]))
@@ -280,7 +318,7 @@ def build_frame(base, col):
         u = -1.0 + 2.0 * k / 10.0
         xx = u * (HEAD_HALF_X + 0.42)
         hpts.append((xx, head_rope_y(xx), 0.0))
-    base.rope_curve(hpts, R_HEAD, G_HEMP_OLD, sides=5, mottle=0.04)
+    base.tube_curve(hpts, R_HEAD, G_HEMP_OLD, sides=5, mottle=0.04)
 
 
 def _in_hole(x, y):
