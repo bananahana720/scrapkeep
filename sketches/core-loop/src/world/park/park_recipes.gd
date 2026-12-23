@@ -1625,6 +1625,11 @@ static func _post_view(view_name: String, mesh: Mesh, material: Material, xfs: A
 
 static func _reset() -> void:
 	_anchor_lod_cache.clear()
+	_origins_lock.lock()
+	_origins.clear()
+	_classes.clear()
+	_origins_read = false
+	_origins_lock.unlock()
 
 
 static func _anchor_lod_mesh(source: Mesh, sides: int) -> ArrayMesh:
