@@ -750,8 +750,12 @@ func take_start_pick(index: int) -> bool:
 	var options := start_pick_options()
 	if index < 0 or index >= options.size():
 		return false
-	var id := String(options[index])
-	if not StartPicks.apply(self, class_id(), id):
+	return take_hung_gift(String(options[index]))
+
+
+# By name: a gift rack gives what hangs on it, also when the run's three have changed since.
+func take_hung_gift(id: String) -> bool:
+	if not start_pick_pending() or not _stage_entered or not StartPicks.apply(self, class_id(), id):
 		return false
 	start_pick["taken"] = id
 	return true
