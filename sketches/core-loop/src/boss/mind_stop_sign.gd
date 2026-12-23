@@ -1,7 +1,7 @@
 extends Node3D
 
-# A stop sign: eight sides and a bar across, read by its shape before its colour. At rest it is dull iron with a bar of
-# cold steel. Red would say "this hurts you now" and cream "yours to use", and it means neither: this way is shut.
+# A stop sign: eight sides and a bar across, read by its shape before its colour. At rest it is dull iron with a rim and
+# a bar of cold steel. The rim carries the eight corners where the plate is as dark as what stands behind it. Red would say "this hurts you now" and cream "yours to use", and it means neither: this way is shut.
 # When it refuses a blow it flashes white and is dull again at once.
 
 const Palette := preload("res://src/core/palette.gd")
@@ -10,13 +10,15 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const R := 1.3
 const THICK := 0.12
-const IRON := Palette.STEEL_PLATE
+const RIM := 0.13
+# Bluer than iron is: the low sun over this floor turns a plain dark grey brown.
+const IRON := Color("0d1b26")
 const BAR := Palette.SLATE_INK
 const WHITE := Color("eef4f8")
 const FLASH_SECONDS := 0.28
 const FLASH := 2.2
-# The bar carries a little light of its own, so the sign reads on the shaded side of the machine.
-const BAR_LIT := 0.3
+# The bar and the rim carry a little light of their own, so the sign reads on the shaded side of the machine.
+const BAR_LIT := 0.5
 # Nearer to the camera than the ball it thins out over this many metres, so it never hides the ball.
 const THINS := 1.5
 
@@ -29,6 +31,7 @@ func _init() -> void:
 	name = "StopSign"
 	_part("Plate", "mind_stop_plate", _stop_plate, _plate)
 	_part("Bar", "mind_stop_bar", _stop_bar, _bar)
+	_part("Rim", "mind_stop_rim", _stop_rim, _bar)
 	_show()
 
 
@@ -97,9 +100,23 @@ static func _stop_plate() -> ArrayMesh:
 	return st.commit()
 
 
+static func _stop_rim() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var front := Vector3.FORWARD * (THICK + 0.02)
+	for k in 8:
+		var a := Vector3.UP.rotated(Vector3.BACK, TAU * (k + 0.5) / 8.0)
+		var b := Vector3.UP.rotated(Vector3.BACK, TAU * (k + 1.5) / 8.0)
+		for p in [a * (R - RIM), a * R, b * R, a * (R - RIM), b * R, b * (R - RIM)]:
+			st.add_vertex(p + front)
+	st.generate_normals()
+	return st.commit()
+
+
 static func _stop_bar() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	PropMeshes.bevel_box(st, Vector3.FORWARD * THICK, Vector3(R * 1.35, R * 0.42, 0.12), 0.03)
+	PropMeshes.bevel_box(st, Vector3.FORWARD * THICK, Vector3(R * 1.6, R * 0.58, 0.12), 0.03)
 	st.generate_normals()
 	return st.commit()

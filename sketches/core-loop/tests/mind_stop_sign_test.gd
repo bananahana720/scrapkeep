@@ -32,7 +32,7 @@ func _run() -> void:
 	var signs := gloves.find_children("StopSign", "", true, false)
 	_t.eq("every glove holds up a sign", signs.size(), MindGuard.GLOVES)
 	_t.check("at rest none is red or cream", signs.all(func(stop): return _colours(stop).all(_says_nothing_else)), str(_colours(signs[0])))
-	_t.check("the bar stands out from the plate", _light(signs[0], "Bar") - _light(signs[0], "Plate") > 0.4)
+	_t.check("the bar and the rim stand out from the plate", minf(_light(signs[0], "Bar"), _light(signs[0], "Rim")) - _light(signs[0], "Plate") > 0.4)
 	_t.check("planted: danger red and usable cream would be seen", not _says_nothing_else(StopSign.Palette.HAZARD) and not _says_nothing_else(StopSign.Palette.LEDGER_CREAM))
 	var dull := _colours(signs[0])
 	var met: Node3D = signs[0].get_parent()
@@ -80,7 +80,7 @@ func _tower(gloves: MindGloves) -> void:
 
 static func _colours(stop: Node) -> Array:
 	var out := []
-	for part in ["Plate", "Bar"]:
+	for part in ["Plate", "Bar", "Rim"]:
 		var look: BaseMaterial3D = stop.get_node(part).material_override
 		out.append(look.albedo_color)
 		out.append(look.emission)
