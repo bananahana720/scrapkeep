@@ -20,6 +20,7 @@ import {
   summarizeRun,
 } from "./gates-lib.mjs";
 import { pool, runProcess, stateEnv } from "./proc.mjs";
+import { claimState, KEEP_SWITCH, settleState } from "../lib/run-state.mjs";
 
 const root = REPO_ROOT;
 const godot = configuredGodotBin();
@@ -59,6 +60,7 @@ for (const arg of process.argv.slice(2)) {
   else if (k === "resume") opts.resume = true;
   else if (k === "dry-run") opts.dryRun = true;
   else if (k === "strict") opts.strict = true;
+  else if (arg === KEEP_SWITCH) continue;
   else die("unknown option " + arg);
 }
 
@@ -182,13 +184,16 @@ async function runGates() {
       path.join(dir, "cmd.txt"),
       `GODOT_BIN=${godot}\ncd ${root}\n${godot} ${args.join(" ")}\n`,
     );
+    claimState(path.join(dir, "state"));
     const p = await runProcess(godot, root, args, {
       env: stateEnv(path.join(dir, "state")),
       timeout: KIND_TIMEOUT_MS,
       logFile: path.join(dir, "log.txt"),
     });
     const row = parseNdjson(read(path.join(out, "bots.ndjson"))).at(-1) ?? null;
-    return { p, row, ok: !p.timedOut && p.exit === 0 && row !== null };
+    const ok = !p.timedOut && p.exit === 0 && row !== null;
+    settleState(path.join(dir, "state"), { ok, text: p.text });
+    return { p, row, ok };
   }
   const record = (job, { p, row }, rerun) => {
     const line = {
