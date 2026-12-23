@@ -3086,8 +3086,10 @@ func _break_wall(s: Site) -> void:
 	s.wall.position += Vector3.DOWN * 400.0
 	s.wall.visible = false
 	if s.has_meta("front_state"):
-		var ball_v: Vector3 = ctx.player.state.velocity if ctx != null and ctx.player != null and ctx.player.state != null else Vector3.ZERO
-		SecretFronts.break_open(s, s.get_meta("front_state"), s, Callable(SfxBank, "stream"), ball_v)
+		var rolling: bool = ctx != null and ctx.player != null and ctx.player.state != null
+		var ball_v: Vector3 = ctx.player.state.velocity if rolling else Vector3.ZERO
+		var ball_at: Vector3 = ctx.player.ball_position() if rolling else Vector3.INF
+		SecretFronts.break_open(s, s.get_meta("front_state"), s, Callable(SfxBank, "stream"), ball_v, ball_at)
 	if s.fired_glow != null:
 		s.fired_glow.emission_enabled = true
 		s.fired_glow.emission = Palette.SAND

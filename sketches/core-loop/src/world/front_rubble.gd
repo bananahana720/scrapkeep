@@ -1,0 +1,195 @@
+extends Node3D
+
+# The pieces of a broken front. Each one falls from where it stood and lies flat on the ground, or
+# fades there, and what stays standing rests on the piece below it. They are drawn only, so nothing
+# here can touch the ball. Positions are those of the site, whose floor is at height 0.
+
+const GRAVITY := 24.0
+const SPREAD_M_S := 30.0 # how fast the break runs outward from where the ball hit
+const LAYER_M := 0.012 # lying pieces are lifted by a few of these, so that their faces do not fight
+const LAYERS := 5
+const FADE_AFTER_S := 1.2
+const FADE_S := 0.5
+const STUB_M := 2.4 # brickwork left at the sides of the mouth, this high at the edge
+const STUB_SLOPE := 1.8 # and this much lower for each metre inward
+const FOOT_M := 0.05 # a brick whose top is lower than this lies in the ground and stays
+
+static var _boxes := {}
+
+var _pieces: Array[Dictionary] = []
+var _age := 0.0
+
+
+# A piece that leaves from `from` (its centre). `draw` is called with its transform and its size, 1 to 0.
+func add(size: Vector3, from: Vector3, velocity: Vector3, delay: float, yaw: float, turns: int, fades: bool,
+		draw: Callable) -> void:
+	var lie := Basis.IDENTITY
+	if size.x < size.y and size.x <= size.z:
+		lie = Basis(Vector3.BACK, PI * 0.5)
+	elif size.z < size.y:
+		lie = Basis(Vector3.RIGHT, PI * 0.5)
+	var half := minf(size.x, minf(size.y, size.z)) * 0.5
+	var rest_y := half + LAYER_M * float(_pieces.size() % LAYERS)
+	var fall := maxf(from.y - rest_y, 0.0)
+	var land := (velocity.y + sqrt(velocity.y * velocity.y + 2.0 * GRAVITY * fall)) / GRAVITY
+	var piece := {"size": size, "from": from, "velocity": velocity, "delay": delay, "land": maxf(land, 0.001),
+		"rest_y": rest_y, "lie": lie, "yaw": yaw, "turns": turns, "fades": fades, "draw": draw, "standing": false}
+	_pieces.append(piece)
+	_draw(piece)
+
+
+# A piece that stays where it was built.
+func keep(box: AABB, draw: Callable) -> void:
+	var piece := {"size": box.size, "from": box.get_center(), "draw": draw, "standing": true}
+	_pieces.append(piece)
+	_draw(piece)
+
+
+# Every piece at rest at once: for a front that was already broken when the ball arrived.
+func settle() -> void:
+	_age = 1000.0
+	for piece in _pieces:
+		_draw(piece)
+	set_process(false)
+
+
+# The box of every piece that is drawn now.
+func drawn() -> Array[AABB]:
+	var out: Array[AABB] = []
+	for piece in _pieces:
+		var size: Vector3 = piece["size"]
+		if _left(piece) > 0.0:
+			out.append(_pose(piece) * AABB(-size * 0.5, size))
+	return out
+
+
+func _process(delta: float) -> void:
+	_age += delta
+	var busy := false
+	for piece in _pieces:
+		if piece["standing"] or piece.get("done", false):
+			continue
+		_draw(piece)
+		var end: float = piece["delay"] + piece["land"] + (FADE_AFTER_S + FADE_S if piece["fades"] else 0.0)
+		if _age >= end:
+			piece["done"] = true
+		else:
+			busy = true
+	set_process(busy)
+
+
+func _left(piece: Dictionary) -> float:
+	if piece["standing"] or not piece["fades"]:
+		return 1.0
+	return 1.0 - clampf((_age - piece["delay"] - piece["land"] - FADE_AFTER_S) / FADE_S, 0.0, 1.0)
+
+
+func _pose(piece: Dictionary) -> Transform3D:
+	var from: Vector3 = piece["from"]
+	if piece["standing"]:
+		return Transform3D(Basis.IDENTITY, from)
+	var land: float = piece["land"]
+	var u := clampf(_age - piece["delay"], 0.0, land)
+	var v: Vector3 = piece["velocity"]
+	var at := from + v * u + Vector3.DOWN * (GRAVITY * u * u * 0.5)
+	var w := u / land
+	if w >= 1.0:
+		at.y = piece["rest_y"]
+	var lie: Basis = piece["lie"]
+	var turned := Basis(Vector3.UP, piece["yaw"] * w) * Basis(Vector3.RIGHT, TAU * float(piece["turns"]) * w)
+	return Transform3D(turned * Basis.IDENTITY.slerp(lie, w), at)
+
+
+func _draw(piece: Dictionary) -> void:
+	(piece["draw"] as Callable).call(_pose(piece), _left(piece))
+
+
+# The velocity of a piece at `from` when the ball comes through at `hit`, and how long it holds first.
+static func throw(from: Vector3, hit: Vector3, ball_velocity: Vector3, rng: RandomNumberGenerator) -> Dictionary:
+	var push := Vector3(ball_velocity.x, 0.0, ball_velocity.z)
+	var speed := clampf(push.length(), 8.0, 26.0)
+	push = Vector3.FORWARD if push.length() < 0.5 else push.normalized()
+	var away := Vector3(from.x - hit.x, from.y - hit.y, 0.0)
+	var reach := away.length()
+	var near := clampf(1.0 - reach / 6.0, 0.0, 1.0)
+	var velocity := push.rotated(Vector3.UP, rng.randf_range(-0.45, 0.45)) * speed * (0.08 + 0.3 * near) * rng.randf_range(0.6, 1.2)
+	velocity += away.normalized() * 3.0 * near
+	velocity.y += rng.randf_range(0.0, 2.5) * near
+	return {"velocity": velocity, "delay": reach / SPREAD_M_S}
+
+
+# The bricks of a wall that is one mesh: the box of each part that shares no corner with another.
+static func boxes(mesh: Mesh) -> Array[AABB]:
+	var key := mesh.resource_path if mesh.resource_path != "" else str(mesh.get_instance_id())
+	if _boxes.has(key):
+		return _boxes[key]
+	var out: Array[AABB] = []
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if index.is_empty():
+			index = PackedInt32Array(range(points.size()))
+		var parent := PackedInt32Array(range(points.size()))
+		var seen := {}
+		for i in points.size():
+			var corner := Vector3i((points[i] * 1000.0).round())
+			if seen.has(corner):
+				parent[_find(parent, i)] = _find(parent, seen[corner])
+			else:
+				seen[corner] = i
+		for t in range(0, index.size(), 3):
+			var a := _find(parent, index[t])
+			parent[_find(parent, index[t + 1])] = a
+			parent[_find(parent, index[t + 2])] = a
+		var found := {}
+		for i in points.size():
+			var r := _find(parent, i)
+			if found.has(r):
+				found[r] = (found[r] as AABB).expand(points[i])
+			else:
+				found[r] = AABB(points[i], Vector3.ZERO)
+		for box: AABB in found.values():
+			out.append(box)
+	_boxes[key] = out
+	return out
+
+
+static func _find(parent: PackedInt32Array, i: int) -> int:
+	while parent[i] != i:
+		parent[i] = parent[parent[i]]
+		i = parent[i]
+	return i
+
+
+# Which bricks stay when the wall breaks: the footing in the ground, and a stepped stub at each side
+# in which every brick rests on a brick that stays.
+static func stubs(bricks: Array[AABB]) -> Array[bool]:
+	var out: Array[bool] = []
+	out.resize(bricks.size())
+	if bricks.is_empty():
+		return out
+	var left := INF
+	var right := -INF
+	for box in bricks:
+		left = minf(left, box.position.x)
+		right = maxf(right, box.end.x)
+	var order := range(bricks.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return bricks[a].position.y < bricks[b].position.y)
+	var kept: Array[AABB] = []
+	for i: int in order:
+		var box := bricks[i]
+		var inward := minf(box.get_center().x - left, right - box.get_center().x)
+		var stays := box.end.y <= FOOT_M
+		if not stays and box.end.y <= STUB_M - inward * STUB_SLOPE:
+			stays = box.position.y <= FOOT_M or kept.any(func(under: AABB) -> bool: return rests_on(box, under))
+		if stays:
+			out[i] = true
+			kept.append(box)
+	return out
+
+
+static func rests_on(upper: AABB, under: AABB) -> bool:
+	var along := minf(upper.end.x, under.end.x) - maxf(upper.position.x, under.position.x)
+	var deep := minf(upper.end.z, under.end.z) - maxf(upper.position.z, under.position.z)
+	return absf(upper.position.y - under.end.y) <= 0.1 and along >= upper.size.x * 0.25 and deep > 0.0
