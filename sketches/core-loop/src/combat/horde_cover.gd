@@ -61,13 +61,20 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 		var center: Vector3 = body.global_position - ball
 		var reach: float = body.hull_reach()
 		var ahead := clampf(center.dot(toward), 0.0, distance)
-		if center.distance_squared_to(toward * ahead) > reach * reach:
+		# The machine may be out of the way while what it laid down at the ball is not.
+		var apart := body.part_apart()
+		var aside := center.distance_squared_to(toward * ahead) > reach * reach
+		if aside and apart == null:
 			continue
 		for piece: Variant in body.hull_parts():
 			# A shed armour plate can disappear between two draws.
 			if not is_instance_valid(piece):
 				continue
-			_consider(piece, eye, ball, toward, distance, radius, seen)
+			var laid: bool = apart != null and (piece == apart or apart.is_ancestor_of(piece))
+			if aside and not laid:
+				continue
+			# A laid down plate fades at the lens too, beside the line to the ball.
+			_consider(piece, eye, ball, toward, distance, radius, seen, ModelKit.LENS_FADE.y if laid else 0.0)
 	for part in hulls:
 		_consider(part, eye, ball, toward, distance, radius, seen)
 	clear()
@@ -75,26 +82,31 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: A
 
 
 func _consider(part: GeometryInstance3D, eye: Vector3, ball: Vector3, toward: Vector3, distance: float,
-		radius: float, seen: Dictionary[int, bool]) -> void:
+		radius: float, seen: Dictionary[int, bool], at_lens := 0.0) -> void:
 	if seen.has(part.get_instance_id()):
 		return
 	if part.layers == 0 or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
 		return
 	var box := part.global_transform * part.get_aabb()
-	var at := box.get_center() - ball
-	var depth := at.dot(toward)
-	var extent := box.size.dot(toward.abs()) * 0.5
-	if depth + extent <= 0.0 or depth - extent >= distance:
-		return
-	# Restore outside the outer rim, clear inside it. The shader makes
-	# the exact cut per pixel and keeps the rest of the shape solid.
-	var margin := radius * (2.0 if covers(part) else 1.6)
-	if not box.grow(margin).intersects_segment(ball, eye) is Vector3:
+	if not (at_lens > 0.0 and box.grow(at_lens).has_point(eye)) and not _crosses(part, box, eye, ball, toward, distance, radius):
 		return
 	if _paint(part):
 		var id := part.get_instance_id()
 		_open.erase(id)
 		seen[id] = part.material_override != null or part is MultiMeshInstance3D
+
+
+# Does it lie on the line from the ball to the lens?
+func _crosses(part: GeometryInstance3D, box: AABB, eye: Vector3, ball: Vector3, toward: Vector3, distance: float, radius: float) -> bool:
+	var at := box.get_center() - ball
+	var depth := at.dot(toward)
+	var extent := box.size.dot(toward.abs()) * 0.5
+	if depth + extent <= 0.0 or depth - extent >= distance:
+		return false
+	# Restore outside the outer rim, clear inside it. The shader makes
+	# the exact cut per pixel and keeps the rest of the shape solid.
+	var margin := radius * (2.0 if covers(part) else 1.6)
+	return box.grow(margin).intersects_segment(ball, eye) is Vector3
 
 
 func _paint(part: GeometryInstance3D) -> bool:
