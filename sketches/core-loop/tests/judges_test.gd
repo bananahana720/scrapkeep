@@ -3,6 +3,7 @@ extends SceneTree
 # The three judges at the dam: their numbers, and that they stand before the ball is past.
 
 const Judges := preload("res://src/presentation/judges.gd")
+const PaintedNumber := preload("res://src/presentation/painted_number.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("judges_test")
@@ -38,7 +39,7 @@ func _verdicts() -> void:
 
 func _every_number_can_be_painted() -> void:
 	for number in Judges.TOP:
-		_t.check("%d has strokes" % number, Judges.STROKES.has(str(number)))
+		_t.check("%d has strokes" % number, PaintedNumber.STROKES.has(str(number)))
 
 
 func _judges() -> Judges:
