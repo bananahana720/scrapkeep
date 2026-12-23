@@ -9,9 +9,11 @@ extends SceneTree
 #   --meeting=2 asks for the second meeting;
 #   --site=own takes the park's own rogue place, --way=x,z the direction to come from;
 #   --via=x,z;x,z;… starts on that road and rolls along it until the fight begins (pass: to its end);
-#   --at=x,z puts the site somewhere else; --alone=1 keeps the rest of the park's crew home.
+#   --pace=30 holds the ball at that speed while it is on the ground (the log then tells how long the machine was in the picture);
+#   --at=x,z puts the site somewhere else; --ahead=x,z;x,z gives its place these stands down the way to try them out; --alone=1 keeps the rest of the park's crew home.
 
 const Game := preload("res://src/game.gd")
+const Hitscan := preload("res://src/combat/hitscan.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -32,7 +34,7 @@ const JOLT := 4.0
 const LETS_GO := 3.5
 
 var _before := Vector3.ZERO
-var _args := {"stage": "1", "site": "0", "style": "ram", "seconds": "75", "dir": "", "log": "", "at": "", "alone": "0", "seed": "7", "meeting": "1", "radius": "", "way": "", "via": ""}
+var _args := {"stage": "1", "site": "0", "style": "ram", "seconds": "75", "dir": "", "log": "", "at": "", "alone": "0", "seed": "7", "meeting": "1", "radius": "", "way": "", "via": "", "pace": "0", "ahead": ""}
 var _game
 var _src := Intent.Scripted.new()
 var _frame := 0
@@ -100,6 +102,11 @@ func _main() -> void:
 	var plan := RogueDirector.plan(1, _game.ctx.stages.world_of(stage), {"schema": RogueDirector.SCHEMA, "miniboss_sites": [site]}, int(_args.meeting))
 	if String(_args.at) != "":
 		plan.at = Vector2(float(String(_args.at).get_slice(",", 0)), float(String(_args.at).get_slice(",", 1)))
+	if String(_args.ahead) != "":
+		plan.place = plan.place.duplicate(true)
+		plan.place.goes_ahead = Array(String(_args.ahead).split(";", false)).map(func(spot): return [float(spot.get_slice(",", 0)), float(spot.get_slice(",", 1))])
+		for spot in plan.place.goes_ahead:
+			_note("a stand at %s, ground %.1f" % [spot, terrain.height(spot[0], spot[1])])
 	if String(_args.radius) != "":
 		plan.radius_m = float(_args.radius)
 		plan.trigger_m = plan.radius_m + RogueDirector.TRIGGER_PAD_M
@@ -146,6 +153,10 @@ func _ride(way: Vector2, seconds: float) -> void:
 	var met := false
 	var jumping := false
 	var next_place := PLACE_EVERY_S
+	var seen_s := 0.0
+	var unseen := {}
+	var seen_ahead := 0.0
+	var longest_ahead := 0.0
 	var casting := false
 	var throws := 0
 	var hits := 0
@@ -197,6 +208,18 @@ func _ride(way: Vector2, seconds: float) -> void:
 		near_s += dt if gap < 30.0 else 0.0
 		slowest = minf(slowest, _speed())
 		_note_jolt(ball)
+		var why := _hides(rogue)
+		if why != "":
+			var ahead: String = "ahead" if (rogue.global_position - ball).dot(_game.player.planar_velocity()) > 0.0 else "behind"
+			unseen[ahead + ", " + why] = snappedf(unseen.get(ahead + ", " + why, 0.0) + dt, 0.001)
+		if why == "":
+			seen_s += dt
+			# Down on the ground, further on than the ball.
+			var lies_ahead: bool = (rogue.global_position - ball).dot(_game.player.planar_velocity()) > 0.0 and not (rogue.has_method("in_flight") and rogue.in_flight())
+			seen_ahead = seen_ahead + dt if lies_ahead else 0.0
+			longest_ahead = maxf(longest_ahead, seen_ahead)
+		else:
+			seen_ahead = 0.0
 		if last_body.is_finite():
 			var step := rogue.global_position - last_body
 			fastest_body = maxf(fastest_body, step.length() / dt)
@@ -218,7 +241,7 @@ func _ride(way: Vector2, seconds: float) -> void:
 			var throwing := _does(rogue, ["THROW", "FALL", "RUSH"])
 			if was_throwing and not throwing:
 				throws += 1
-				_note("throw %d %s, warned %.2f s, ball %.1f m from the middle" % [throws, "hit" if rogue.hits_landed > hits else "missed", warned, mark_off])
+				_note("throw %d %s, warned %.2f s, ball %.1f m from the middle, at %s" % [throws, "hit" if rogue.hits_landed > hits else "missed", warned, mark_off, ball.round()])
 				hits = rogue.hits_landed
 				since_throw = 0.0
 				lowest = INF
@@ -257,7 +280,8 @@ func _ride(way: Vector2, seconds: float) -> void:
 				_note("opens %.1f m above the ball, %s" % [rogue.global_position.y - rogue.half_height - ball.y + 1.0,
 					"a ball gets there" if rogue.ball_can_come(rogue.global_position, ball) else "NO BALL GETS THERE"])
 			_note("%-14s hp %4.0f  gap %3.0f m  ball %2.0f m/s" % [now, rogue.hp, gap, _speed()])
-	_note("throws %d, hits %d" % [throws, hits])
+	_note("not in the picture (seconds): %s" % [unseen])
+	_note("throws %d, hits %d; in the picture for %.1f s, at the longest %.1f s on end standing ahead" % [throws, hits, seen_s, longest_ahead])
 	if ended < 0.0:
 		_note("end: hp %.0f, %.1f s within 30 m, its fastest step %.0f m/s, ball's slowest %.0f" % [
 			rogue.hp if is_instance_valid(rogue) else -1.0, near_s, fastest_body, slowest])
@@ -360,7 +384,31 @@ func _goal(rogue: Node3D, ball: Vector3) -> Vector3:
 	return ball + _game.player.planar_velocity() if held and near == 90.0 else best
 
 
+# Empty while its middle or its top is inside the picture with no wall before it, else what keeps it out.
+func _hides(rogue: Node3D) -> String:
+	var cam := root.get_viewport().get_camera_3d()
+	var why := "outside the picture"
+	for up in [0.0, rogue.half_height * 0.8]:
+		var at: Vector3 = rogue.global_position + Vector3.UP * up
+		if cam == null or not cam.is_position_in_frustum(at):
+			continue
+		var hit := cam.get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(cam.global_position, at, Hitscan.WORLD))
+		if hit.is_empty():
+			return ""
+		why = "%s at z %d" % [hit.collider.name, roundi(hit.position.z / 10.0) * 10]
+	return why
+
+
+func _hold_pace() -> void:
+	var v: Vector3 = _game.player.planar_velocity()
+	var pace := float(_args.pace)
+	if pace > 0.0 and v.length() > 3.0 and _game.player.state.grounded and absf(v.length() - pace) > 0.5:
+		_game.player.set_velocity_now(v.normalized() * pace + Vector3.UP * _game.player.state.velocity.y)
+
+
 func _drive(heading: Vector3, dt: float) -> void:
+	_hold_pace()
 	_game.camera.yaw = rotate_toward(_game.camera.yaw, atan2(-heading.x, -heading.z), TURN_RATE * dt)
 	_src.hold["move"] = Vector2(0.0, 1.0)
 	_boost_left -= dt

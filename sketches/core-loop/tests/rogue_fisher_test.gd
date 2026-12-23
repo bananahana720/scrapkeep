@@ -4,6 +4,8 @@ const Game := preload("res://src/game.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 const Rival := preload("res://src/combat/rival.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const RogueDirector := preload("res://src/world/rogue_director.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const View := preload("res://src/combat/rival_view.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
@@ -62,6 +64,8 @@ func _run() -> void:
 		_check(is_equal_approx(root.get_physics_process_delta_time(), 1.0 / hz), "%d Hz: bodies move at the rate the test steps" % hz)
 		_waits(hz)
 		_warns(hz)
+		_keeps_its_paint(hz)
+		_goes_ahead(hz)
 		_opens_in_reach(hz)
 		_opens_where_a_ball_gets_to(hz)
 		_rams(hz)
@@ -69,6 +73,7 @@ func _run() -> void:
 		_drags_from_afar(hz)
 		_near_is_enough(hz)
 		_throws_after(hz)
+		_lets_a_ball_go(hz)
 		_throw_hits(hz)
 		_throws_the_ball_off(hz)
 		_never_stops_the_ball(hz)
@@ -114,6 +119,58 @@ func _waits(hz: int) -> void:
 	rogue.step_sim(1.0 / hz)
 	_check(rogue.act == rogue.Act.LEAP, "%d Hz: it starts once the ball is past the line" % hz)
 	rogue.free()
+
+
+# The light a blow leaves on whoever dealt it does not lie on a machine that opens: it opens in its own paint.
+# Shut, the same machine shows that the light would be seen here.
+func _keeps_its_paint(hz: int) -> void:
+	var rogue := _crane()
+	_ball_at(rogue, 20.0)
+	rogue.begin_act(rogue.Act.OPEN)
+	rogue.step_sim(1.0 / hz)
+	var before := _paint(rogue)
+	rogue.hold_strike_light(0.6)
+	var same := before.size() > 0
+	for _i in ceili(hz * 0.7):
+		rogue.step_sim(1.0 / hz)
+		same = same and _paint(rogue) == before
+	_check(same and rogue.is_weak(), "%d Hz: open after its blow, it keeps its own paint and texture" % hz)
+	rogue.begin_act(rogue.Act.AIM)
+	rogue.step_sim(1.0 / hz)
+	before = _paint(rogue)
+	rogue.hold_strike_light(0.6)
+	_check(_paint(rogue) != before, "%d Hz: (control) shut, the light is seen on it" % hz)
+	rogue.free()
+
+
+# Every part but the core, which is meant to light up.
+func _paint(body: Node3D) -> Array:
+	var out := []
+	for part in body.find_children("*", "MeshInstance3D", true, false):
+		var mat := part.material_override as StandardMaterial3D
+		if mat != null and not String(part.name).contains("Core"):
+			out.append([part.name, mat.albedo_color, mat.albedo_texture, mat.emission_enabled, mat.shading_mode])
+	return out
+
+
+# Down the canal of its own place: whatever the ball's speed, it leaves its rim in time to stand ahead of it.
+func _goes_ahead(hz: int) -> void:
+	var place: Dictionary = RogueDirector.read_sites("park_dam").rogue_places[0]
+	for speed in [22.0, 30.0, 38.0]:
+		var rogue := _crane(place)
+		rogue.global_position = game.ctx.terrain.drop_point(99.0, 0.0, rogue.half_height + 0.1)
+		var z := -98.0
+		while not rogue.in_flight() and z < 60.0:
+			game.player.reset_to(game.ctx.terrain.drop_point(128.0, z, 1.05), Vector3(0.0, 0.0, speed))
+			rogue.step_sim(1.0 / hz)
+			z += speed / hz
+		var spot: Vector3 = rogue.goes_to
+		var before: float = rogue.seconds_ahead(spot) if spot.is_finite() else -INF
+		_check(rogue.in_flight() and spot.z > z and before >= 1.2, "%d Hz: a ball at %.0f m/s, at z %.0f, sends it to z %.0f, %.1f s before the ball" % [hz, speed, z, spot.z, before])
+		# The timber gate at z 100 is taller than it is: behind that nobody sees it wait.
+		_check(spot.z < 96.0, "%d Hz: it waits on the near side of the timber gate, at z %.0f" % [hz, spot.z])
+		_check(absf(spot.x - 128.0) - Tuning.RADIUS >= 8.0, "%d Hz: %.1f m beside the way of the ball's edge" % [hz, absf(spot.x - 128.0) - Tuning.RADIUS])
+		rogue.free()
 
 
 func _warns(hz: int) -> void:
@@ -372,13 +429,14 @@ func _throws_nothing_solid(hz: int) -> void:
 		rogue.free()
 
 
-# Out of its reach it opens for nobody, but a ball that rolls away still gets a throw. One that
-# comes back does not, and neither does one too far off to be hit.
+# Nothing is thrown after a ball that drives away. One that hardly rolls gets a throw from as far as
+# it reaches, one that comes back does not, and neither does one too far off to be hit.
 func _throws_after(hz: int) -> void:
 	var rogue := _crane()
 	rogue.started = true
-	for row in [[80.0, 20.0, true], [80.0, -20.0, false], [130.0, 20.0, false]]:
+	for row in [[80.0, 20.0, false], [80.0, 3.0, true], [80.0, -20.0, false], [130.0, 3.0, false]]:
 		_ball_at(rogue, row[0], Vector3(row[1], 0.0, 0.0))
+		rogue.look_who_leads()
 		_check(rogue.can_throw_after() == row[2], "%d Hz: %.0f m off at %.0f m/s it %s" % [hz, row[0], row[1], "throws after it" if row[2] else "follows first"])
 	rogue.free()
 
@@ -506,6 +564,57 @@ func _lands_in_view(hz: int) -> void:
 	var blind := _lands(hz, Vector3.FORWARD, Vector3.BACK * 30.0)
 	View.plant = ""
 	_check(blind.is_finite() and blind.dot(Vector3.FORWARD) < 0.0, "%d Hz: without the rule it would land %.0f m behind the ball" % [hz, blind.dot(Vector3.BACK)])
+
+
+# The ball drives off while it holds something up: that drops with one clang, it hangs there and begins
+# nothing more, until the ball turns round. Then it warns as long as ever. What already flies flies on.
+func _lets_a_ball_go(hz: int) -> void:
+	var rogue := _crane()
+	rogue.started = true
+	_ball_at(rogue, 20.0)
+	var clangs := []
+	var hits := []
+	rogue.clanked.connect(func(spot: Vector3): clangs.append(spot))
+	rogue.hit_player.connect(func(_amount: float, _shove: Vector3): hits.append(true))
+	rogue.begin_act(rogue.Act.LIFT)
+	rogue.step_sim(1.0 / hz)
+	_ball_at(rogue, 12.0, Vector3(34.0, 0.0, 0.0))
+	rogue.step_sim(1.0 / hz)
+	_check(rogue.act == rogue.Act.LIFT, "%d Hz: a ball 12 m past it has not left it behind yet" % hz)
+	_ball_at(rogue, 18.0, Vector3(34.0, 0.0, 0.0))
+	rogue.step_sim(1.0 / hz)
+	_check(rogue.act == rogue.Act.SLUMP and rogue.telegraph() == null and rogue.carries() == null and clangs.size() == 1,
+		"%d Hz: 18 m past it, what it lifted drops with %d clang and its mark is gone" % [hz, clangs.size()])
+	_ball_at(rogue, 12.0, Vector3(34.0, 0.0, 0.0))
+	rogue.step_sim(1.0 / hz)
+	_check(rogue.is_left_behind(), "%d Hz: back at 12 m that has not ended, so nothing flickers" % hz)
+	var began := false
+	for i in hz * 5:
+		_ball_at(rogue, 60.0, Vector3(34.0, 0.0, 0.0))
+		rogue.step_sim(1.0 / hz)
+		began = began or rogue.act in [rogue.Act.LIFT, rogue.Act.THROW, rogue.Act.CAST, rogue.Act.FLY]
+	_check(not began and hits.is_empty(), "%d Hz: for 5 s it begins nothing against a ball that drives away" % hz)
+	var seconds := 0.0
+	var warned := 0.0
+	while not rogue.act in [rogue.Act.THROW, rogue.Act.FLY] and seconds < 12.0:
+		_ball_at(rogue, 30.0, Vector3(-8.0, 0.0, 0.0))
+		rogue.step_sim(1.0 / hz)
+		seconds += 1.0 / hz
+		warned += 1.0 / hz if rogue.act in [rogue.Act.LIFT, rogue.Act.CAST] else 0.0
+	_check(seconds < 9.0 and warned >= LEAST_WARNING - 0.001, "%d Hz: the ball turns round and %.1f s later something flies, %.2f s of that shown" % [hz, seconds, warned])
+	rogue.free()
+	var other := _crane()
+	other.started = true
+	_ball_at(other, 20.0)
+	other.begin_act(other.Act.LIFT)
+	for i in hz * 4:
+		if other.act != other.Act.LIFT:
+			break
+		other.step_sim(1.0 / hz)
+	_ball_at(other, 40.0, Vector3(30.0, 0.0, 0.0))
+	other.step_sim(1.0 / hz)
+	_check(other.act == other.Act.THROW, "%d Hz: what is in the air when the ball drives off flies on" % hz)
+	other.free()
 
 
 # With no place in sight it does not whirl its hook for ever.

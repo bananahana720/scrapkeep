@@ -262,6 +262,10 @@ func state_name() -> String:
 	return ["stalk", "wind", "strike", "weak", "turn", "cue"][state]
 
 
+func _is_open() -> bool:
+	return is_weak()
+
+
 func is_weak() -> bool:
 	return state == State.WEAK
 
