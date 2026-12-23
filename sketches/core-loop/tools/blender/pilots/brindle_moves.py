@@ -34,6 +34,8 @@ JOINTS = {
     "counter": ((-0.20, 0.68, 1.24), "root"),
     "rider": ((-0.10, 0.68, 1.24), "counter"),
     "pebble": ((-0.33, 0.68, 0.982), "root"),
+    # The ink pot at the front edge of the weighing desk.
+    "ink": ((0.46, 0.815, 0.88), "root"),
     # His bucket of coal, where he puts it down: tools/blender/coal_bucket.py.
     "bucket": ((0, 0.56, 0), "root"),
 }
@@ -103,7 +105,7 @@ class Own(body.Rig):
                     b.keyframe_insert("scale", frame=f)
 
 
-MOVED = {"root", "pelvis", "bucket", "bill_roll", "stamp", "slip", "specs", "brow", "rider", "pebble"}
+MOVED = {"root", "pelvis", "bucket", "bill_roll", "stamp", "slip", "specs", "brow", "rider", "pebble", "ink"}
 SIZED = {"bill", "bill_roll", "slip", "strip.1", "hold.L", "pen"}
 
 
@@ -199,6 +201,7 @@ def solve(c, place=None):
     palm = turn["hand.L"]
     held = place["hand.L"] + palm @ v3((0.012, 0.150, -0.048))
     put("pebble", rot(x=c["pebble_turn"]) if c["pebble"] < 0.01 else palm @ rot(x=c["pebble_turn"]), move=pan * (1 - c["pebble"]) + held * c["pebble"] - at["pebble"])
+    put("ink", own=np.eye(3, dtype=F), move=(*c["ink"], 0))
     put("slip", own=turned((0, c["slip_yaw"], 0)), move=v3(c["slip_at"]) - at["slip"], size=max(c["slip"], 0.01))
     return out
 
@@ -232,7 +235,7 @@ SEATED = {
     "r_at": (0.30, 0.435, TABLE + 0.118), "r_point": (-0.05, 1, -0.10), "r_palm": DOWN, "r_pole": (1, -0.5, -0.4), "r_curl": 38,
     "l_at": (-0.10, 0.400, TABLE + 0.052), "l_point": (0.45, 1, -0.05), "l_palm": DOWN, "l_pole": (1, -0.5, -0.4), "l_curl": 4,
     "roll": 0.01, "strip": 0.01, "pen": 0.01, "droop": 14, "sway": 0, "bill": 0, "bill_out": 0,
-    "tilt": 0, "rider": 0, "pebble": 0, "pebble_turn": 0,
+    "tilt": 0, "rider": 0, "pebble": 0, "pebble_turn": 0, "ink": (0, 0),
     "r_step": (0, 0), "l_step": (0, 0), "bucket_held": 0, "bucket_swing": 0,
     "stamp_held": 1, "slip": 1, "slip_at": (0.09, 0.53, TABLE + 0.002), "slip_yaw": 3,
 }
@@ -364,6 +367,10 @@ CLIPS = {
     "scale_impressed": (3.8, []),
     # You went past beside the plate. All that wood polished for nothing.
     "scale_missed": (2.4, []),
+    # A fight comes near: the ink pot away from the edge, a paw on the book, and on with it, bent low. Once in a while he peers at them.
+    "scale_shield": (1.6, []),
+    "scale_guard": (4.0, []),
+    "scale_ease": (2.0, []),
 }
 
 
@@ -420,6 +427,31 @@ def _walk(rounds):
     look = [(0.0, (4, 0, 0), 0, 0.0), (2.2, (4, 0, 0), 0, 0.0), (2.7, (24, 0, 6), 10, 0.014), (3.9, (24, 0, -4), 10, 0.014), (4.4, (4, 0, 0), 0, 0.0), (rounds * CYCLE, (4, 0, 0), 0, 0.0)]
     keys += [(t, {"head": head, "ears": ears, "brow": brow}) for t, head, ears, brow in look]
     return sorted(keys, key=lambda k: k[0])
+
+
+def _guard():
+    """The ink pot goes round the book, from the front edge to between book and scale, always before the same paw."""
+    beside, behind = {"r_at": (0.575, 0.665, TOP + 0.075), "r_point": (-0.20, 1, -0.22), "r_palm": (-1, -0.1, -0.1), "r_curl": 14}, {"r_point": (-0.55, 1, -0.30), "r_palm": (-0.75, -0.65, 0), "r_curl": 40}
+    front, safe = {"r_at": (0.125, 0.670, TOP + 0.085), "ink": (-0.45, 0.005)}, {"r_at": (0.130, 0.500, TOP + 0.085), "ink": (-0.48, -0.175)}
+    low = {"spine": (17, 3, 0), "chest": (17, 5, 0), "neck": (0, 0, 0), "head": (-7, 8, 0), "ears": -14, "shrug": 7, "brow": -0.008, "sit": (0, 0.0, -0.045), "specs": 0.012,
+           "l_at": (0.075, 0.455, TOP + 0.075), "l_point": (0.42, 1, -0.12), "l_palm": DOWN, "l_curl": 6}
+    line = lambda t0, t1, x0, x1: [(t0 + (t1 - t0) * i / 6, {"r_at": (x0 + (x1 - x0) * i / 6 + (0.018 if i % 2 else -0.018), 0.42 - 0.012 * (i % 2), TOP + 0.112)}) for i in range(7)]
+    CLIPS["scale_shield"] = (1.6, [
+        (0.0, WEIGH), (0.12, {"head": (-8, 0, 0), "ears": 18, "brow": 0.022, "tilt": 0, "rider": 0, "l_at": WEIGH["l_at"], "chest": (4, 0, 0), "ink": (0, 0)}),
+        (0.40, beside | {"spine": (18, 6, 0), "chest": (15, 8, 0), "head": (-2, 14, 0), "ears": 4, "brow": 0.010, "sit": (0, 0.05, 0.0), "ink": (0, 0)}),
+        (0.78, behind | front | {"chest": (17, -4, 0), "head": (0, 0, 0)}), (1.02, safe | {"spine": (14, 2, 0), "chest": (12, 0, 0), "l_at": (-0.30, 0.42, TOP + 0.09), "l_point": WEIGH["l_point"]}),
+        (1.22, {"r_at": (0.20, 0.40, TOP + 0.22), "pen": 1.0}), (1.36, low), (1.6, BOOK)])
+    at_book = _end("scale_shield")
+    CLIPS["scale_guard"] = (4.0, [
+        (0.0, at_book), *line(0.10, 0.90, 0.26, 0.38), *line(1.05, 1.60, 0.26, 0.36),
+        (1.62, {k: low[k] for k in ("head", "ears", "brow", "sit", "shrug", "specs")}), (1.74, {"r_at": (0.36, 0.41, TOP + 0.16)}),
+        (1.80, {"sit": (0, -0.02, -0.105), "head": (14, 6, 0), "ears": -22, "shrug": 11}), (2.05, {"sit": (0, -0.02, -0.105), "head": (14, 6, 0), "ears": -20, "spine": low["spine"], "chest": low["chest"]}),
+        (2.35, {"sit": (0, 0.0, -0.01), "spine": (9, 2, 0), "chest": (9, 3, 0), "head": (-8, 0, 0), "ears": 14, "shrug": 0, "brow": 0.022, "specs": 0.020}), (2.95, {"sit": (0, 0.0, -0.01), "spine": (9, 2, 0), "chest": (9, 3, 0), "head": (-8, 0, 0), "ears": 12, "brow": 0.006, "r_at": (0.36, 0.41, TOP + 0.16)}),
+        *line(3.15, 3.85, 0.26, 0.34), (3.25, {k: low[k] for k in ("spine", "chest", "head", "ears", "brow", "sit", "shrug", "specs")}), (4.0, at_book)])
+    CLIPS["scale_ease"] = (2.0, [
+        (0.0, at_book), (0.35, {"head": (-6, 0, 0), "ears": 10, "brow": 0.016, "sit": (0, 0.0, 0.0), "shrug": 0, "spine": (8, 0, 0), "chest": (6, 0, 0), "r_at": (0.24, 0.40, TOP + 0.20), "pen": 1.0}),
+        (0.60, {"head": (-4, 0, 0), "pen": 0.01, "l_at": low["l_at"], "l_point": low["l_point"], "ink": at_book["ink"]}), (0.85, safe | behind | {"spine": (14, 2, 0), "chest": (12, 0, 0), "head": (2, 2, 0), "l_at": WEIGH["l_at"], "l_point": WEIGH["l_point"], "ears": 0, "brow": 0.0}),
+        (1.08, front | {"chest": (16, -2, 0)}), (1.45, beside | {"spine": (17, 6, 0), "chest": (15, 8, 0), "head": (-2, 14, 0), "ink": (0, 0)}), (1.60, beside | {"ink": (0, 0)}), (2.0, WEIGH | {"tilt": 3.5})])
 
 
 def _coal():
@@ -520,6 +552,7 @@ def _write():
         (0.0, ready), (0.35, {"ears": 0, "brow": 0.004, "shrug": 0, "pen": 1.0, "r_at": ready["r_at"]}), (0.60, {"shrug": 7, "head": (-2, 0, 0)}),
         (0.95, {"shrug": -4, "ears": -16, "brow": -0.006, "head": (14, 0, 0), "spine": (12, 0, 0), "chest": (10, 0, 0), "pen": 0.01, "tilt": 0}),
         (1.5, {"r_at": (0.12, 0.38, 1.02), "head": (14, 0, 0)}), (2.4, WEIGH | {"tilt": 3.5})])
+    _guard()
     _coal()
 
 

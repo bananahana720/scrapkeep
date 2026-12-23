@@ -30,6 +30,9 @@ func _init() -> void:
 		for speed in [20.0, 33.0, 44.0]:
 			_waves_ahead(hz, speed)
 	_puts_nothing_down_twice()
+	for hz in RATES:
+		_covers_his_book(hz)
+	_a_fight_has_no_flicker()
 	quit(_t.verdict())
 
 
@@ -173,6 +176,47 @@ func _puts_nothing_down_twice() -> void:
 			if move != "":
 				moves.append(move)
 		_t.eq("back %.1f s after you left" % back[0], moves.slice(0, back[1].size()), back[1])
+
+
+# A fight beside the desk: he covers the book, lets the ball roll by, and still takes the weight when it rolls over the plate.
+func _covers_his_book(hz: int) -> void:
+	var lengths := {"scale_rise": 0.7, "scale_shield": 1.6, "scale_guard": 4.0, "scale_ease": 2.0, "scale_look": 2.2, "scale_write": 3.4}
+	var mind := Jobs.Mind.new(Jobs.JOBS.scales.hooked, lengths)
+	var moves := []
+	var peers := 0
+	var saw := 0.0
+	for i in 24 * hz:
+		var t := float(i) / hz
+		var move := mind.step(1.0 / hz, 1.0 if t > 1.0 and t < 9.0 else 0.0, 9.0, 12.0 if t < 9.0 else 60.0, t > 2.0 and t < 20.0)
+		if i == 11 * hz:
+			move = mind.weighed("heavier")
+		if move != "":
+			moves.append(move)
+		if mind.state == "guard" and mind.attention() > saw:
+			peers += 1
+		saw = mind.attention()
+	_t.eq("a fight comes first, then the weight, then the fight again, %d Hz" % hz, moves,
+		["scale_rise", "scale_watch", "scale_shield", "scale_guard", "scale_look", "scale_write", "scale_work", "scale_shield", "scale_guard", "scale_ease", "scale_work"])
+	_t.eq("he peers at them once every four seconds, %d Hz" % hz, peers, 2)
+	var desk := Jobs.Mind.new(Jobs.JOBS.desk.hooked, LENGTHS)
+	_t.eq("nobody else has a book to cover, %d Hz" % hz, desk.step(1.0 / hz, 0.0, 60.0, 60.0, true), "")
+
+
+func _a_fight_has_no_flicker() -> void:
+	var fight := Jobs.Fight.new()
+	var turns := 0
+	var was := false
+	for i in 90 * 10:
+		if fight.step(1.0 / 90.0, 20.0 + 5.0 * sin(i * 0.4)) != was:
+			was = not was
+			turns += 1
+	_t.eq("somebody at the edge starts it once", turns, 1)
+	for i in 90:
+		fight.step(1.0 / 90.0, INF)
+	_t.check("a second of quiet is not the end", fight.on)
+	for i in 100:
+		fight.step(1.0 / 90.0, INF)
+	_t.check("two are", not fight.on)
 
 
 func _speaks_of_known_moments() -> void:

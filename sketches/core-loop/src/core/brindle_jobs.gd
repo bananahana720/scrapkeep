@@ -32,6 +32,7 @@ const ROWS := {
 # held: what of the furniture he takes in his paw, {node: bone}. lamp: the one lantern he works by.
 # work: nobody there. rise: he has seen you. hold: until you are past. greet: as you go by. after: once you are gone.
 # Only at the scales: look: the plate felt you. book: he writes it down. awed: you are much heavier than last time.
+# shield: a fight comes near and he covers his work. guard: he goes on writing under it. ease: it is over.
 # Only with the bucket, where he goes to and fro between the row's "at" and "walks_to": free_paws: he has nothing to sell.
 # back_s: so long after you left his paws are still free, and he goes on waving when you come back.
 # sees_s: he notices you so long before you are there, SEES_S without it. A bucket takes its time to put down.
@@ -47,9 +48,9 @@ const JOBS := {
 	# He stands at his own desk in front of the weighing hut: src/presentation/weigh_hut.gd.
 	"scales": {
 		"lamp": {"energy": 1.1, "range_m": 2.6},
-		"held": {"Counter": "counter", "Rider": "rider", "Pebble1": "pebble"},
-		"hooked": {"work": "scale_work", "rise": "scale_rise", "hold": "scale_watch", "greet": "", "after": "scale_missed", "look": "scale_look", "book": "scale_write", "awed": "scale_impressed"},
-		"singed": {"work": "scale_work", "rise": "scale_rise", "hold": "scale_watch", "greet": "", "after": "scale_missed", "look": "scale_look", "book": "scale_write", "awed": "scale_impressed"},
+		"held": {"Counter": "counter", "Rider": "rider", "Pebble1": "pebble", "Ink": "ink"},
+		"hooked": {"work": "scale_work", "rise": "scale_rise", "hold": "scale_watch", "greet": "", "after": "scale_missed", "look": "scale_look", "book": "scale_write", "awed": "scale_impressed", "shield": "scale_shield", "guard": "scale_guard", "ease": "scale_ease"},
+		"singed": {"work": "scale_work", "rise": "scale_rise", "hold": "scale_watch", "greet": "", "after": "scale_missed", "look": "scale_look", "book": "scale_write", "awed": "scale_impressed", "shield": "scale_shield", "guard": "scale_guard", "ease": "scale_ease"},
 	},
 	# He carries one bucket of coal, warm at last, and puts it down to wave: src/presentation/coal_bucket.gd.
 	"coal": {
@@ -69,6 +70,8 @@ const LEFT_M := 17.0
 const LEFT_S := 0.35
 # He looks at the arm, at you, at the arm: when his eyes are on you, in seconds after the plate felt you.
 const EYES_ON_YOU := Vector2(0.85, 1.45)
+# While he covers his book: when he peers at the fight, in seconds of the move he goes on with.
+const PEERS := Vector2(2.2, 3.0)
 
 
 static func row(map_id: String) -> Dictionary:
@@ -92,6 +95,7 @@ class Mind:
 	var _greeted := false
 	var _lengths: Dictionary
 	var _found := ""
+	var _guarding := 0.0
 
 	# lengths: seconds of every move that is played once.
 	func _init(own_moves: Dictionary, lengths: Dictionary) -> void:
@@ -100,11 +104,15 @@ class Mind:
 		_lengths = lengths
 
 	# seconds: until the ball is nearest, 0 when it is going away. past: metres it will miss him by. metres: how far it is now.
+	# fight: somebody is fighting right beside him. His book comes first then, and the ball may roll by.
 	# Returns the move that starts now, or "".
-	func step(dt: float, seconds: float, past: float, metres: float) -> String:
+	func step(dt: float, seconds: float, past: float, metres: float, fight := false) -> String:
 		left = maxf(0.0, left - dt)
+		_guarding += dt
 		var coming := seconds > 0.0 and seconds < sees_s and past < SEES_PAST_M
 		_away = 0.0 if metres < LEFT_M or coming else _away + dt
+		if fight and moves.has("shield") and state in ["work", "rise", "hold", "after", "ease"]:
+			return _start("shield")
 		match state:
 			"work":
 				if coming or metres < NEAR_M:
@@ -123,6 +131,16 @@ class Mind:
 			"greet":
 				if left <= 0.0:
 					return _start("after" if _away >= LEFT_S else "hold")
+			"shield":
+				if left <= 0.0:
+					_guarding = 0.0
+					return _start("guard")
+			"guard":
+				if not fight:
+					return _start("ease")
+			"ease":
+				if left <= 0.0:
+					return _start("work")
 			"look":
 				if left <= 0.0:
 					return _start("awed" if _found == "much_heavier" else "book")
@@ -150,6 +168,9 @@ class Mind:
 			"look":
 				var since := float(_lengths.get(moves.look, 0.0)) - left
 				return 1.0 if since > EYES_ON_YOU.x and since < EYES_ON_YOU.y else 0.0
+			"guard":
+				var into := fmod(_guarding, float(_lengths.get(moves.guard, INF)))
+				return 1.0 if into > PEERS.x and into < PEERS.y else 0.0
 			"after":
 				return clampf(1.0 - (float(_lengths.get(moves.after, 1.0)) - left - 0.4) / 0.4, 0.0, 1.0)
 		return 0.0
@@ -161,6 +182,22 @@ class Mind:
 		var move := String(moves[next])
 		left = float(_lengths.get(move, 0.0))
 		return move
+
+
+# Whether there is a fight beside him: it begins when somebody hostile is near, and is over when all of them have been away a while.
+class Fight:
+	const NEAR := 20.0
+	const FAR := 27.0
+	const OVER_S := 2.0
+
+	var on := false
+	var _quiet := 0.0
+
+	# metres: to the nearest of them, INF without any.
+	func step(dt: float, metres: float) -> bool:
+		_quiet = 0.0 if metres < (FAR if on else NEAR) else _quiet + dt
+		on = _quiet < OVER_S if on else _quiet <= 0.0
+		return on
 
 
 # His way with the bucket, to and fro between two places. He turns on the spot, and only while he has the bucket in his paws:

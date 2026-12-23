@@ -22,6 +22,7 @@ const HEAP_M := 1.6
 const FURNITURE := {"desk": Stand, "scales": Hut, "coal": Coal}
 # His book: the last weight he wrote down, kept from run to run.
 const BOOK := "brindle_last_weight"
+const FOE_EVERY_S := 0.2
 const FLAME := Color("ffc27a")
 
 var ctx
@@ -34,6 +35,9 @@ var _wanted: Array[String] = []
 var _hooked := true
 var _met := false
 var _walk: Jobs.Walk
+var _fight: Jobs.Fight
+var _foe := Vector3.INF
+var _looks_in := 0.0
 var _lamp: Node3D
 # Never freed with a stage: a light that goes with one takes the renderer down.
 var _lantern: OmniLight3D
@@ -92,6 +96,7 @@ func _leave() -> void:
 	figure = null
 	hut = null
 	_walk = null
+	_fight = null
 	_lamp = null
 	mind = null
 	_row = {}
@@ -111,7 +116,7 @@ func _process(delta: float) -> void:
 	var at: Vector3 = ctx.player.shown_position()
 	var near := BallSense.sense(at, ctx.player.planar_velocity(), 0.0, place, 0.0, mind.sees_s)
 	var metres := Vector2(at.x - place.x, at.z - place.z).length()
-	var move := mind.step(delta, near.seconds, near.gap, metres)
+	var move := mind.step(delta, near.seconds, near.gap, metres, _fights(delta, place))
 	if hut != null and hut.step(delta, at - Vector3(0.0, Tuning.RADIUS, 0.0)):
 		move = mind.weighed(_weigh())
 	if move != "":
@@ -120,8 +125,21 @@ func _process(delta: float) -> void:
 		_tell()
 	if _walk != null:
 		_go_on(delta)
-	figure.gaze.target = at
+	figure.gaze.target = _foe if mind.state == "guard" else at
 	figure.gaze.attention = mind.attention()
+
+
+# Whether somebody fights beside him, and where the nearest of them is.
+func _fights(delta: float, place: Vector3) -> bool:
+	if _fight == null:
+		return false
+	_looks_in -= delta
+	if _looks_in <= 0.0:
+		_looks_in = FOE_EVERY_S
+		var near: Array[Node3D] = ctx.spawner.spatial_hash.query_nearest_k(place, Jobs.Fight.FAR, 1)
+		_foe = near[0].global_position if not near.is_empty() else Vector3.INF
+	var metres := Vector2(_foe.x - place.x, _foe.z - place.z).length() if _foe.is_finite() else INF
+	return _fight.step(delta, metres)
 
 
 # On his way with the bucket, the light of the coals with him.
@@ -177,6 +195,7 @@ func _stand(got: Dictionary) -> void:
 	var furniture
 	if _row.job == "scales":
 		hut = Hut.new()
+		_fight = Jobs.Fight.new()
 		add_child(hut)
 		hut.global_transform = place
 		hut.build(got[Hut.MODEL], _art(got, Hut.ART, PaintedProp.KINDS))
