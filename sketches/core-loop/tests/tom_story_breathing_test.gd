@@ -360,6 +360,7 @@ func _check_stage6_foreman_crown_line() -> void:
 	_bubble.hide()
 	_bubble._intros_played.clear()
 	_game.events.boss_arena_entered.emit()
+	_game.hud.launch_card.hide()
 	_bubble._process(0.1)
 	_t.eq("MossBubble 3-2 Crown pre-boss intro surfaces Foreman crown line",
 		_bubble.text, "The Foreman: %s" % expected_crown)
