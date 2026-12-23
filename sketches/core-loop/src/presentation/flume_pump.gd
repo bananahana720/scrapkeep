@@ -190,15 +190,7 @@ func _tower() -> void:
 	_glow = _part(self, ring, Vector3.UP * 0.14, _grip, false)
 	# The pool expands with the rim and belongs to the same stage mesh.
 	var spill := ShaderMaterial.new()
-	spill.shader = Shader.new()
-	spill.shader.code = """shader_type spatial;
-render_mode unshaded, depth_draw_never;
-uniform vec4 gold : source_color;
-void fragment() {
-	float radius = length(UV * 2.0 - 1.0);
-	ALBEDO = gold.rgb;
-	ALPHA = 0.5 * (1.0 - smoothstep(0.25, 1.0, radius));
-}"""
+	spill.shader = preload("res://src/presentation/flume_spill.gdshader")
 	spill.set_shader_parameter("gold", _grip.albedo_color)
 	var pool := PlaneMesh.new()
 	pool.size = Vector2(11.2, 11.2)
@@ -214,6 +206,19 @@ func build(w) -> void:
 	name = "FlumePump"
 	top_level = true
 	global_position = w.mount_driver.pressure.origin
+	_assemble()
+	pose(w, w.mount_driver)
+
+
+# The whole pump with no Warden to drive it: drawing it builds the pump's shaders before its park is entered.
+static func sample() -> Node3D:
+	var pump := new()
+	pump._assemble()
+	pump.name = "FlumePumpSample"
+	return pump
+
+
+func _assemble() -> void:
 	for node in [_lid, _eye, _shutters, _arm, _flood]:
 		add_child(node)
 	_tower()
@@ -228,7 +233,6 @@ func build(w) -> void:
 	_danger = _part(self, footprint, Vector3.ZERO, _warning, false)
 	_danger.name = "Danger"
 	_danger.custom_aabb = AABB(Vector3(-0.5, 0, -0.5), Vector3(1, 3.5, 1))
-	pose(w, w.mount_driver)
 
 
 func pose(w, driver) -> void:

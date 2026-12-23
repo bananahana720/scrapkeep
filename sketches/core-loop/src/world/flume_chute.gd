@@ -31,6 +31,18 @@ const HOOP_EVERY := 4
 const PLANKS := [Color(0.62, 0.60, 0.57), Color(0.55, 0.53, 0.51)]
 const HOOP := Color(0.40, 0.38, 0.37)
 const FLOOR := Color(0.47, 0.47, 0.48)
+const SAMPLE_M := 24.0
+const SAMPLE_MODELS := ["trough_cradle", "trough_band", "trough_legs_12", "trough_legs_24", "trough_legs_48",
+	"head_gate_frame", "head_gate_board", "rail_run", "boom_log"]
+
+
+# Takes what a sample would hand to a park's destructibles, and only shows it.
+class Shelf:
+	extends Node3D
+
+	func add_piece(piece: Dictionary) -> void:
+		add_child(piece["visual"])
+		add_child(piece["remains"])
 
 var trough: Trough
 
@@ -38,6 +50,27 @@ var _ground := Callable()
 var _flying: Array[Dictionary] = []
 var _water: StandardMaterial3D
 var _material := Callable()
+
+
+static func sample_files() -> Array:
+	return SAMPLE_MODELS.map(func(model: String) -> String: return MODELS + model + ".glb")
+
+
+# A short length at the origin with one of everything the whole trough draws, and no body: drawing it builds
+# the trough's shaders before the park that holds it is entered.
+static func sample(row: Dictionary, dress: Callable) -> Node3D:
+	var half := SAMPLE_M * 0.5
+	var short := row.merged({"points": [[0.0, SAMPLE_M, 0.0], [0.0, SAMPLE_M, SAMPLE_M]], "boards": [0.0, half],
+		"rails": [[0.0, half, 22.0]], "logs": [[0.0, half, 0.0, 0.0]]}, true)
+	var chute := new()
+	var shelf := Shelf.new()
+	chute.add_child(shelf)
+	chute.setup(short, func(_x: float, _z: float) -> float: return 0.0, shelf, dress)
+	chute.name = "FlumeChuteSample"
+	chute.top_level = false
+	for body in chute.find_children("*", "CollisionObject3D", true, false):
+		body.free()
+	return chute
 
 
 static func trough_of(row: Dictionary) -> Trough:
