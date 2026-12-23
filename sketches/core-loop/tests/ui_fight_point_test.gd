@@ -324,6 +324,15 @@ func _high_behind(plain: Node3D, hz: int) -> void:
 		var overhead := ball + Vector3.UP * (14.0 - EdgeMarkers.HEAD_LIFT_M)
 		var hangs := _edges(plain, [overhead + Vector3.LEFT, overhead + Vector3.RIGHT], hz)
 		_t.check("%d Hz: right over the ball, lens tilted %.1f, it is never at the bottom" % [hz, pitch], hangs.bottom == 0 and (hangs.top > 0 or pitch > 0.0), str(hangs))
+	# Standing still under it and looking up from the ground to nearly overhead and down again.
+	plain.global_position = Vector3(0.0, top, 16.0)
+	var tilted := {"top": 0, "bottom": 0}
+	for i in hz * 2:
+		var pitch := lerpf(-0.3, 1.2, pingpong(float(i) / hz, 1.0))
+		_cam.look_at_from_position(ball + Vector3.UP * 2.0 + (Vector3.BACK * cos(pitch) + Vector3.DOWN * sin(pitch)) * 7.5, ball + Vector3.UP * 2.0)
+		for mark: Dictionary in _shown(plain):
+			tilted["bottom" if mark.dir.y > 0.0 else "top"] += 1
+	_t.check("%d Hz: looking up does not throw it to the top" % hz, tilted.top == 0 and tilted.bottom > hz, str(tilted))
 	_cam.global_transform = game_lens
 
 
