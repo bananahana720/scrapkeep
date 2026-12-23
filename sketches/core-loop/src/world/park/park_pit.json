@@ -841,7 +841,7 @@
   {"id": "moab_brow", "kind": "shored_brow", "at": [-112, -6], "yaw_deg": 0},
   {"id": "moab_rick_1", "kind": "log_rick", "at": [10, -150], "yaw_deg": 0},
   {"id": "moab_rick_2", "kind": "log_rick", "at": [15.5, -150.5], "yaw_deg": 20, "roll_m": 50},
-  {"id": "moab_rick_3", "kind": "log_rick", "at": [22.5, -149], "yaw_deg": -8, "roll_m": 2, "down": true},
+  {"id": "moab_rick_3", "kind": "log_rick", "at": [22.5, -152.5], "yaw_deg": -8, "roll_m": 4, "down": true},
   {"id": "moab_rick_4", "kind": "log_rick", "at": [28, -150], "yaw_deg": 0},
   {"id": "moab_rick_5", "kind": "log_rick", "at": [35.5, -151], "yaw_deg": -17, "roll_m": 50}
  ]

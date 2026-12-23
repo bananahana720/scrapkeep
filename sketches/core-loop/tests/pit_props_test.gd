@@ -431,7 +431,7 @@ func _check_rates() -> void:
 # The module alone: one rick stands and one lies burst before anyone came, its logs at rest just in front of it.
 func _check_down() -> void:
 	var fallen: Dictionary = (_rows["rick"] as Dictionary).duplicate()
-	fallen.merge({"id": "burst", "roll_m": 2, "down": true}, true)
+	fallen.merge({"id": "burst", "roll_m": 4, "down": true}, true)
 	var pieces := Destructibles.new()
 	root.add_child(pieces)
 	pieces.build({"destructible_rows": []}, {"no_visuals": true})
