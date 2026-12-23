@@ -16,7 +16,8 @@ const T := preload("res://tests/support/t.gd")
 #   - it is the player's own, a pad's when a pad was used last; of two the first, and the second once that is pressed;
 #   - it stands there only while the move would do something, six seconds at most, and never again once it was done;
 #   - a Warden, another card, another key and a thing to open in front of the ball come first;
-#   - one press of the use key opens the thing or makes the move, on the rope too, never both.
+#   - one press of the use key opens the thing or makes the move, on the rope too, never both;
+#   - a turn that needs no key costs no search in front of the ball.
 #
 #   --plant-hint-deaf    nothing in front of the ball ever has the use key first
 #   --plant-hint-forgets the move is never counted as done
@@ -37,6 +38,7 @@ var _in_front := false
 var _opened := 0
 var _saves := 0
 var _crowded := 0
+var _searched := 0
 
 
 func _initialize() -> void:
@@ -169,7 +171,9 @@ func _new_run(pilot: String, turns: Array) -> void:
 	_combat.poles.thrown = 0
 	_learned()
 	_game.hud.key_glyphs.new_run()
-	_player.interact_claim = func(_face: bool) -> bool: return _in_front and not T.plant_active("--plant-hint-deaf")
+	_player.interact_claim = func(_face: bool) -> bool:
+		_searched += 1
+		return _in_front and not T.plant_active("--plant-hint-deaf")
 	_stand()
 	for i in 20 * Engine.physics_ticks_per_second:
 		if not _game.hud.launch_card.showing() and _player.state.grounded:
@@ -341,6 +345,14 @@ func _other_pilots() -> void:
 	_source.press = {"fire_pressed": true}
 	await _pass_time(0.5)
 	_t.eq("the throw is what counts", _profile.uses("turn_t_carry"), 1)
+
+	var searches := []
+	for turns in [[], ["turn_t_leap"]]:
+		await _new_run("tarn", turns)
+		_searched = 0
+		await _pass_time(1.0)
+		searches.append(_searched)
+	_t.eq("a turn without a key of its own adds no search in front of the ball", searches[1], searches[0])
 
 	await _new_run("demolitions_caster", ["turn_k_wait"])
 	_player.abilities.refill()
