@@ -76,3 +76,10 @@ bool chase_cut(vec3 chase_eye, mat4 chase_view, vec2 chase_pixel) {
 	float chase_opacity = chase_coverage(chase_eye, chase_view);
 	return chase_opacity < 1.0 && chase_opacity <= fract(52.982 * fract(dot(chase_pixel, vec2(0.06711, 0.00584))));
 }
+
+// The same for a surface that balls ride on. A face hides only what lies behind it, so a floor or a bank with the
+// ball in front of it stays whole, however steep. `normal` is the face's own, towards the eye.
+bool chase_cut_ridden(vec3 chase_eye, vec3 normal, mat4 chase_view, vec2 chase_pixel) {
+	vec3 chase_ball = (chase_view * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	return dot(chase_ball - chase_eye, normal) < 0.4 * horde_sight_ball.w && chase_cut(chase_eye, chase_view, chase_pixel);
+}

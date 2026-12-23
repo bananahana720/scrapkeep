@@ -1166,6 +1166,11 @@ func harpoon_landing() -> bool:
 	return _harpoon_landing
 
 
+## What the ball was slamming through gave way, so the slam is used up and the level speed stays.
+func spend_slam() -> void:
+	Augments.spend_slam(kit)
+
+
 func slam_key_busy() -> bool:
 	return kit.hooked or kit.mounted or _ctrl_claimed or kit.brake_from_ground
 
