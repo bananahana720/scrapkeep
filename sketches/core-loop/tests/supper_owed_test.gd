@@ -1,4 +1,4 @@
-# smoke: fixed-fps=60
+# smoke: fixed-fps=60 timeout=360s (boots the game about two dozen times; 144 to 196 s run alone on the Mac Studio)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
