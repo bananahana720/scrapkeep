@@ -107,6 +107,7 @@ var _lids := {}
 var _veils := {}
 var _curtains := {}
 var _spinning: Array[Node3D] = []
+var _wheel_paints := {}
 var _thread_box: BoxMesh
 var _warp_box: BoxMesh
 var _cloth_mats: Array[ShaderMaterial] = []
@@ -332,6 +333,9 @@ func _model(file: String, half_height: float) -> Node3D:
 	for part: GeometryInstance3D in low.find_children("*", "GeometryInstance3D", true, false):
 		part.visibility_range_end = SEEN_M
 		part.visibility_range_end_margin = 20.0
+	if file == WHEEL:
+		# A cable runs close past it, and the chase camera with it.
+		ClearViewProps.mark(low, _wheel_paints)
 	return pivot
 
 

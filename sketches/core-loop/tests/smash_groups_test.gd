@@ -200,6 +200,7 @@ func _decks() -> void:
 
 	await _ramp(groups)
 
+	_wheel_opens_for_the_camera()
 	for wheel: Array in [["east_wheel", Vector2(80, 650), Vector2(0.57, 0.82)], ["west_wheel", Vector2(-140, 492), Vector2(-0.98, -0.19)]]:
 		var hook: Vector2 = wheel[1]
 		var way: Vector2 = (wheel[2] as Vector2).normalized()
@@ -378,3 +379,31 @@ func _drop(at: Vector2) -> Dictionary:
 		if low < deck - 30.0 and _g.player.state.grounded and ball.y > deck - 4.0:
 			return {"out": true, "seconds": clock, "low": low}
 	return {"out": false, "seconds": clock, "low": low, "at": _g.player.ball_position()}
+
+
+# The cable passes a covered wheel so close that the chase camera can end up between its spokes.
+func _wheel_opens_for_the_camera() -> void:
+	var show := SmashShow.new()
+	root.add_child(show)
+	show.stand_wheel(Transform3D.IDENTITY)
+	var cover: Dictionary = show.dress("wheel_cover", 1.2, "cover", 0)
+	for part: Array in [["wheel", show.get_child(0)], ["cover", cover["visual"]], ["blown cover", cover["remains"]]]:
+		_t.check("the %s opens where the camera is" % part[0], _closed_paints(part[1]) == 0, "%d paints stay shut" % _closed_paints(part[1]))
+	var plain := MeshInstance3D.new()
+	plain.mesh = BoxMesh.new()
+	plain.material_override = StandardMaterial3D.new()
+	_t.check("planted: a plain paint counts as shut", _closed_paints(plain) == 1)
+	plain.free()
+	cover["visual"].free()
+	cover["remains"].free()
+	show.free()
+
+
+func _closed_paints(at: Node3D) -> int:
+	var shut := 0
+	for view: MeshInstance3D in ([at] if at is MeshInstance3D else []) + at.find_children("*", "MeshInstance3D", true, false):
+		for i in view.mesh.get_surface_count():
+			var paint := view.get_active_material(i)
+			if not (paint is ShaderMaterial and "chase_cut(" in paint.shader.code):
+				shut += 1
+	return shut
