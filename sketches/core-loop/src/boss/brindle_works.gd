@@ -48,6 +48,10 @@ const SPIN_S := 0.7
 const HONK_NEAR := 14.0
 # A crash is baited, never given away: shorter than this and he has not charged at all.
 const RUN_UP := 16.0
+const CLANG_DB := 3.0
+const CLANG_PITCH := 0.42
+const CLANG_NEAR := 18.0
+const CLANG_CARRY_DB := 12.0
 const VALVE_SKEW := [0.48, -0.48, 0.48, -0.48]
 var loads: Array[Load] = []
 var toss := Toss.new()
@@ -182,7 +186,18 @@ func score(phase: int, at: Vector3, part := "cockpit") -> void:
 	_idle = 0.0
 	if _audio != null:
 		_audio.play_at("slammed", at, -2.0, 0.78, "SFX", "smash_crack")
+		if phase == 1:
+			_audio.play_at("slammed", at, CLANG_DB + _carry(at), CLANG_PITCH, "SFX", "bat_return_clang")
 	struck.emit(part, hits >= QUOTAS[phase])
+
+
+# The load lands a second after the throw, when the ball has rolled on. This gives back what the distance
+# takes, so the furnace is heard from where it stands without a look at it.
+func _carry(at: Vector3) -> float:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera == null:
+		return 0.0
+	return clampf(linear_to_db(camera.global_position.distance_to(at) / CLANG_NEAR), 0.0, CLANG_CARRY_DB)
 
 
 func mouth() -> Vector3:
@@ -701,9 +716,9 @@ static func short_run(arena, from: Vector3, heading: Vector3, wanted: float, hal
 	return {"heading": heading, "length": shortest, "into_wall": false}
 
 
-# Crashes still owed in the charge phase. The other phases keep the bar's own count.
+# Hits still owed in this phase: loads, then valves, then crashes. The bar loses one piece for each.
 func tally(phase: int) -> Dictionary:
-	if phase != 3:
+	if phase < 1 or phase >= QUOTAS.size():
 		return {}
 	return {"of": QUOTAS[phase], "left": QUOTAS[phase] - hits}
 

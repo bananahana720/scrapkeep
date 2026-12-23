@@ -82,6 +82,7 @@ var _deck: Node3D
 var _guide_frame := Transform3D.IDENTITY
 var _counterweight := Vector3.ZERO
 var _buckle := 0.0
+var _jolt := INF
 var _carriage: MeshInstance3D
 var _rollers := []
 var _struts: Array[MeshInstance3D] = []
@@ -601,7 +602,24 @@ func pivot(i: int) -> Vector3:
 	return _drive.axle(i) if _drive != null else _deck.to_global(CRANE_PIVOTS[i])
 
 
+# A load has gone home in his furnace: one hard knock through hull and cranes.
+func jolt() -> void:
+	_jolt = 0.0
+
+
+func knocked() -> bool:
+	return _jolt < JOLT_S
+
+
+func _knock() -> float:
+	if _jolt >= JOLT_S or _reduced_motion():
+		return 0.0
+	return sin(TAU * _jolt / JOLT_BEAT) * pow(1.0 - _jolt / JOLT_S, 2.0)
+
+
 func brace_cranes(port, starboard, delta: float) -> void:
+	_jolt += delta
+	var knock := _knock()
 	var reduced := _reduced_motion()
 	_scorches[0].trace(port, delta, reduced)
 	_scorches[1].trace(starboard, delta, reduced)
@@ -624,7 +642,7 @@ func brace_cranes(port, starboard, delta: float) -> void:
 		tilt *= 1.0 - 0.45 * maxf(compression, 0.0)
 	var port_load := 0.0 if reduced else CraneBoom.touchdown(port)
 	var landing := 0.0 if reduced else CraneBoom.touchdown(starboard) - port_load
-	if tilt == 0.0 and compression == 0.0 and landing == 0.0 and bowed == 0.0 and _buckle == 0.0 and _deck.transform == Transform3D.IDENTITY:
+	if tilt == 0.0 and compression == 0.0 and landing == 0.0 and bowed == 0.0 and _buckle == 0.0 and knock == 0.0 and _deck.transform == Transform3D.IDENTITY:
 		return
 	var lean := Basis.from_euler(Vector3(0.28, -0.165, -0.145) * tilt)
 	# Pivot at the drums on the compressed end of the carriage.
@@ -650,6 +668,10 @@ func brace_cranes(port, starboard, delta: float) -> void:
 		var heel := Vector3(3.65, 0.8, 4.7)
 		var kick := Basis.from_euler(Vector3(0.42, 0.11, -0.17))
 		sprung = sprung.interpolate_with(Transform3D(kick, heel - kick * heel - Vector3.UP * 0.28), _buckle)
+	if knock != 0.0:
+		var stern := Vector3(0.0, 0.8, 4.7)
+		var nod := Basis(Vector3.RIGHT, -JOLT_NOD * knock)
+		sprung *= Transform3D(nod, stern - nod * stern + Vector3.DOWN * JOLT_DROP * knock)
 	_deck.transform = sprung
 	_follow_suspension()
 
@@ -899,6 +921,10 @@ func cue(clip: String, token := 0) -> void:
 
 const BRACE_DROP := 0.35
 const BRACE_PITCH := -0.075
+const JOLT_S := 0.5
+const JOLT_BEAT := 0.24
+const JOLT_NOD := 0.11
+const JOLT_DROP := 0.4
 
 
 func set_hook_brace(on: bool, token := 0) -> void:

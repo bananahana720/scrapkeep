@@ -821,6 +821,8 @@ func _swept(h, ball: Vector3) -> bool:
 
 func _machine_hit(part: String, done: bool) -> void:
 	_publish("boss_weak_point_hit", [part])
+	if phase == 1:
+		ship.jolt()
 	if phase == 1 and not done:
 		_apply_posture({"gain": BossPosture.FULL})
 	if done:
