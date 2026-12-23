@@ -6,7 +6,7 @@ extends SceneTree
 # rolls by a jump out of its way counts as well: it goes past again every few seconds.
 # "walled" is a still ball with a block between the two: whoever stands pressed against it goes round it.
 # --only=chaser or --only=splitter_pod runs one kind, --ball=still, creeps, rolls or walled one way they meet.
-# --half=1 or 2 runs four of the eight sides.
+# --half=1 or 2 runs four of the eight sides, --from=135 only that one.
 # PLANT --plant-stands-about -> [chaser, ball still: every one of them attacks soon]
 # PLANT --plant-never-goes-round -> [chaser, ball walled: every one of them attacks soon]
 
@@ -22,6 +22,8 @@ const KINDS := ["chaser", "splitter_pod"]
 const SIDES := 8
 const FROM_M := 14.0
 const SOON_S := 5.0
+# A ball that rolls by gives it a second pass, a block in between costs it the way round.
+const LATER_S := {"rolls": 7.0, "walled": 7.0}
 const WATCH_S := 10.0
 const BEFORE_S := 1.5
 const STARTS := ["gather", "windup", "warn"]
@@ -31,7 +33,6 @@ const WAYS := {"still": [0.0, 1.0], "creeps": [3.0, 6.0], "rolls": [14.0, INF], 
 const BY_M := 4.0
 const ROLLS_FROM_M := 28.0
 const BACK_S := 4.0
-const SECOND_PASS_S := 7.0
 # It stands this far from the ball, a little askew, once turned to the left and once to the right.
 const BLOCK := Vector3(6.0, 3.0, 1.5)
 const BLOCK_M := 10.4
@@ -68,11 +69,11 @@ func _run() -> void:
 			var waits: Array[float] = []
 			# Two from each side: one circles the ball to the left, the next to the right.
 			for i in 2 * SIDES:
-				if not _asked("--half=", "1" if i < SIDES else "2"):
+				if not _asked("--half=", "1" if i < SIDES else "2") or not _asked("--from=", str(floori(i * 0.5) * 360 / SIDES)):
 					continue
 				waits.append(await _meet(kind, way, TAU * floorf(i * 0.5) / SIDES, BLOCK_ASKEW if i % 4 < 2 else -BLOCK_ASKEW))
 			print("lone_attack %s, ball %s: seconds to the first warning %s" % [kind, way, waits.map(func(s): return "%.1f" % s)])
-			_t.check("%s, ball %s: every one of them attacks soon" % [kind, way], waits.max() <= (SECOND_PASS_S if way == "rolls" else SOON_S),
+			_t.check("%s, ball %s: every one of them attacks soon" % [kind, way], waits.max() <= float(LATER_S.get(way, SOON_S)),
 				"longest %.1f s" % waits.max())
 	quit(_t.verdict())
 
