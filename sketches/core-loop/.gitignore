@@ -9,6 +9,7 @@ assets/music_ace/.gdignore
 !assets/textures/surfaces/*.webp.import
 !assets/textures/water/*.png.import
 !assets/textures/fx/*.png.import
+!assets/textures/traces/*.png.import
 !assets/textures/ui/*.png.import
 !assets/textures/characters/*.webp.import
 !assets/textures/camp/*.png.import
@@ -17,6 +18,7 @@ assets/music_ace/.gdignore
 !assets/models/camp/story/*_enamel.png.import
 !assets/models/rubble/*_albedo.jpg.import
 !assets/textures/rubble/*.jpg.import
+!assets/textures/camp/story/*.png.import
 !assets/cosmetics/decals/*.png.import
 !assets/models/warden_mantle_*.png.import
 !assets/models/world_one/dw_*.png.import

@@ -2,12 +2,13 @@ extends RefCounted
 
 # What people tied to the high decks: landing curves of patched sailcloth (rows with a "catch" field), long cloths
 # that hang over the bare cliff below them, rope and shackles along every edge a row calls "roped", and a cloth runner
-# with flags at its end over every worn way a row gives a "runner". Also the traces that lead to a park's secrets.
+# with flags at its end over every worn way a row gives a "runner". Also the marks in cloth.
 # It follows the ground and carries no collision.
 
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const GroundTraces := preload("res://src/presentation/ground_traces.gd")
 const SAILCLOTH := preload("res://assets/materials/highdraft/sailcloth.gdshader")
 const RUNNER := preload("res://assets/materials/highdraft/runner_cloth.gdshader")
 const WEAVE := "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png"
@@ -71,7 +72,8 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 		if row.has("runner"):
 			_runner(root, row, ground, kit)
 	for row: Dictionary in map.park.get("trace_rows", []):
-		_trace(root, row, ground, kit)
+		if TRACE_M.has(row["kind"]):
+			_trace(root, row, ground, kit)
 	for piece: String in kit:
 		_place(root, piece, kit[piece])
 	_ropes(root, ropes)
@@ -214,14 +216,7 @@ static func _out(lie: Callable, u: float) -> Vector2:
 
 # A cloth laid along the worn way, and two flags to roll out between where it ends.
 static func _runner(root: Node3D, row: Dictionary, ground: Callable, kit: Dictionary) -> void:
-	var curve := Curve2D.new()
-	var points: Array = row["points"]
-	for i in points.size():
-		var at := Vector2(float(points[i][0]), float(points[i][1]))
-		var before := Vector2(float(points[maxi(i - 1, 0)][0]), float(points[maxi(i - 1, 0)][1]))
-		var after := Vector2(float(points[mini(i + 1, points.size() - 1)][0]), float(points[mini(i + 1, points.size() - 1)][1]))
-		var bend := (after - before).normalized() * minf(at.distance_to(before), at.distance_to(after)) * 0.33
-		curve.add_point(at, -bend, bend)
+	var curve := GroundTraces.way(row["points"])
 	var half: float = (float(row["width_m"]) + RUNNER_SPARE_M) * 0.5
 	var material := ShaderMaterial.new()
 	material.shader = RUNNER

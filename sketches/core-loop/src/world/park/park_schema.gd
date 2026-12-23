@@ -157,8 +157,18 @@ const TIP_FIELDS := {"at": "v2", "size": "v2", "yaw_deg": "n", "rise_deg": "n"}
 const RUNNER_COLOURS := ["madder", "indigo", "ochre"]
 const RUNNER_MARKS := ["chevron", "diamond", "bar"]
 const RUNNER_FIELDS := {"colour": RUNNER_COLOURS, "mark": RUNNER_MARKS}
-# Small things that give a secret away: a mat a ball came down on, one new square on old cloth, a torn sail on a mast.
-const TRACE_FIELDS := {"id": "s", "kind": ["dent", "patch", "split_sail"], "at": "v2", "yaw_deg": "n"}
+# Marks on the ground (ground_traces.gd): "track", a ball's track along "points"; "skid", braked to "at"; "stop", waited
+# at "at" and rolled on. "yaw_deg" is the way it rolled. On cloth, only in a park with an air row (highdraft_cloth.gd):
+# "dent", a mat a ball came down on; "patch", one new square on old cloth; "split_sail", a torn sail on a mast.
+# Any of them can have a small thing "beside" it, at "beside_at".
+const TRACE_FIELDS := {"id": "s", "kind": ["track", "skid", "stop", "scratches", "arrow", "knocks", "circle", "dent", "patch", "split_sail"]}
+const TRACE_CLOTH := ["patch", "split_sail"]
+const TRACE_POINTS := ["track", "circle"]
+const TRACE_SPOT_FIELDS := {"at": "v2", "yaw_deg": "n"}
+const TRACE_BESIDE_FIELDS := {
+	"beside": ["crumbs", "glove", "boot_print", "grease", "hello"],
+	"beside_at": "v2",
+}
 const MUSIC_LAYER_PREFIX := "layer_"
 const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest": "s", "pilot": "s", "prompt": "s"}
 const COUNTERWEIGHT_FIELDS := {"by": ["counterweight"], "skip": "v2", "wheel": "v2", "skip_yaw_deg": "n"}
@@ -401,7 +411,11 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			if row is Dictionary and row.has("side") and not (row.get("kind") == "line" and (row["side"] is int or row["side"] is float) and absf(row["side"]) == 1.0):
 				_add(out, String(row.get("id", "ring_rows")), "ring_side", "only a line names the side its rack hangs on, 1 or -1")
 	if park.has("trace_rows"):
-		_rows(out, park, "trace_rows", TRACE_FIELDS)
+		var traces := _rows(out, park, "trace_rows", TRACE_FIELDS)
+		for id in traces:
+			_trace_row(out, id, traces[id])
+			if traces[id]["kind"] in TRACE_CLOTH and not park.has("air"):
+				_add(out, id, "cloth", "a %s hangs on cloth, and only a park with an air row has any" % traces[id]["kind"])
 	if park.has("smash_rows"):
 		var groups := _rows(out, park, "smash_rows", SMASH_FIELDS)
 		for id in groups:
@@ -719,10 +733,23 @@ static func _waymarks(out: Array, waymarks: Array, places: Dictionary) -> void:
 		seen[w] = true
 
 
-static func _wear_row(out: Array, id: String, row: Dictionary) -> void:
-	var points: Array = row["points"]
+static func _trace_row(out: Array, id: String, row: Dictionary) -> void:
+	if row["kind"] in TRACE_POINTS:
+		if _fields(out, id, row, {"points": "a"}):
+			_line_points(out, id, row["points"])
+	else:
+		_fields(out, id, row, TRACE_SPOT_FIELDS)
+	if row.has("beside") or row.has("beside_at"):
+		_fields(out, id, row, TRACE_BESIDE_FIELDS)
+
+
+static func _line_points(out: Array, id: String, points: Array) -> void:
 	if points.size() < 2 or not points.all(func(p): return _is_vec(p, 2)):
 		_add(out, id, "points", "points must be two or more [x, z] pairs")
+
+
+static func _wear_row(out: Array, id: String, row: Dictionary) -> void:
+	_line_points(out, id, row["points"])
 	if float(row["width_m"]) <= 0.0:
 		_add(out, id, "width", "width_m %s must be above 0" % str(row["width_m"]))
 	if row.has("runner"):
@@ -733,7 +760,7 @@ static func land_errors(park: Dictionary) -> Array:
 	var out := []
 	var ways := _rows(out, park, "way_rows", ParkLand.WAY_FIELDS) if park.has("way_rows") else {}
 	for id in ways:
-		_line_points(out, id, ways[id]["points"], [3, 4])
+		_way_points(out, id, ways[id]["points"], [3, 4])
 	var land := _rows(out, park, "land_rows", {"id": "s", "op": ParkLand.OPS.keys()}) if park.has("land_rows") else {}
 	for id in land:
 		var row: Dictionary = land[id]
@@ -742,7 +769,7 @@ static func land_errors(park: Dictionary) -> Array:
 		if row["op"] == "road" and row.has("way") == row.has("points"):
 			_add(out, id, "points", "a road follows a way or its own points, one of the two")
 		elif row.has("points"):
-			_line_points(out, id, row["points"], [3])
+			_way_points(out, id, row["points"], [3])
 		if row.has("way") and not ways.has(row["way"]):
 			_add(out, id, "reference", "%s is no way row" % str(row["way"]))
 		for key in ["soft_m", "over_m", "radius_m", "half_m", "every"]:
@@ -751,7 +778,7 @@ static func land_errors(park: Dictionary) -> Array:
 	return out
 
 
-static func _line_points(out: Array, id: String, points, sizes: Array) -> void:
+static func _way_points(out: Array, id: String, points, sizes: Array) -> void:
 	if not points is Array or points.size() < 2 or not points.all(func(p): return sizes.any(func(n): return _is_vec(p, n))):
 		_add(out, id, "points", "points must be two or more [x, z, y], and a way's may add a speed")
 		return

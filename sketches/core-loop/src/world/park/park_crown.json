@@ -1382,6 +1382,11 @@
    "width_m": 6.0
   }
  ],
+ "trace_rows": [
+  {"id": "between_the_needles", "kind": "track", "points": [[-4.5, -590], [-4.5, -505]]},
+  {"id": "yard_stop", "kind": "stop", "at": [4.5, -206], "yaw_deg": 0},
+  {"id": "crown_perches", "kind": "track", "points": [[-5, 62], [-4.1, 138]]}
+ ],
  "ring_rows": [
   {"id": "ring_line", "kind": "line", "at": [0, -547], "heading_deg": 0, "side": -1}
  ],
