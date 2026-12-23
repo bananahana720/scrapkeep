@@ -99,7 +99,7 @@ const OVER_UNTIL := 0.8
 # The place a fight sends the player to is marked this high over the ground.
 const WHERE_LIFT_M := 3.0
 const GOALS := ["warden_engaged", "beacon_charge_changed", "pack_arrived", "reward_offered", "boss_arena_entered", "event_announced"]
-const MOUNT_ROWS := ["ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
+const MOUNT_ROWS := ["ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop", "cut_rope"]
 
 var game
 var objective_id := ""
