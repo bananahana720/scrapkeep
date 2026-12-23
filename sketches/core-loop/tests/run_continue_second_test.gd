@@ -2,6 +2,7 @@ extends SceneTree
 
 const Continued := preload("res://tests/support/continued_run.gd")
 const Panels := preload("res://src/build/panels.gd")
+const Progress := preload("res://src/core/progress.gd")
 const T := preload("res://tests/support/t.gd")
 
 # A run ends, by death or by the ending, and the next one is begun, closed and continued. What comes back is the second
@@ -65,6 +66,10 @@ func _twice(ending: String) -> void:
 			doc.now.run.run_id = second)
 	_t.check("%s: Continue goes on with the new run" % ending, await _c.again())
 	game = _c.game
+	# Continue copies into the run what the profile was ever paid, so that nothing pays twice.
+	for id in game.ctx.profile.settled_ids():
+		if not String(id).begins_with(Progress.SHIFT_RECEIPT) and not id in before.run.settled:
+			before.run.settled.append(id)
 	_t.eq("%s: it is as it was" % ending, _c.difference(before, _c.held()), "")
 	await _c.built()
 	_fresh(game, ending, "the continued run", first)
