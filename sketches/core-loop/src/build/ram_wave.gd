@@ -1,28 +1,26 @@
 extends Node3D
 
-# A pair's wave: a broken ring of low crests that runs out from a hit along the ground, stands for a
-# moment at the edge of what it reaches, and sinks. Pale over a dark foot, so it holds against bright
-# ground, red danger marks and shade alike. It touches nothing: whoever starts it deals the hits.
+# A pair's wave: the ground swells up round a hit and the swell runs out in a closed ring, highest as it
+# leaves and flat where it ends. Its lip is pale over a dark front, so it holds against bright ground, red
+# danger marks and shade alike. It touches nothing: whoever starts it deals the hits.
 
 const Palette := preload("res://src/core/palette.gd")
-const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
-const CRESTS := 28
-const GAP := 0.2
+const PIECES := 48
 const POOL := 4
 const START_M := 0.9
-const RUN_M_PER_S := 20.0
-const STAND_S := 0.2
-const RISE_SHARE := 0.2
-const HEIGHT_M := 0.75
-# A wave twice as wide stands nearly twice as high.
-const HEIGHT_PER_M := 0.14
+const RUN_M_PER_S := 17.0
+const SINK_S := 0.12
+const RISE_SHARE := 0.15
+# Of the height it leaves with, what is left at its edge.
+const EDGE_SHARE := 0.4
+const HEIGHT_M := 0.6
+const HEIGHT_PER_M := 0.09
 const FULL_M := 6.0
-const DEPTH := 0.8
-const FOOT := 0.34
-const STILL_HEIGHT := 0.6
-# How far the ground under a crest may lie from the height of the hit, for each metre outwards.
+const DEPTH := 1.3
+const STILL_HEIGHT := 0.5
+# How far the ground under the ring may lie from the height of the hit, for each metre outwards.
 const SLOPE := 0.8
 const STEP_M := 1.6
 
@@ -59,7 +57,7 @@ func setup(terrain) -> void:
 	set_process(false)
 
 
-# `at` is the hit; the crests stop at `radius`.
+# `at` is the hit; the ring ends at `radius`.
 func start(at: Vector3, radius: float) -> void:
 	if _waves.is_empty():
 		return
@@ -89,7 +87,7 @@ func _process(delta: float) -> void:
 		if not wave["on"]:
 			continue
 		wave["age"] += delta
-		if wave["age"] >= _run_s(wave) + STAND_S:
+		if wave["age"] >= _run_s(wave) + SINK_S:
 			wave["on"] = false
 			wave["view"].visible = false
 			continue
@@ -113,56 +111,61 @@ static func _height(wave: Dictionary) -> float:
 	var full := HEIGHT_M + maxf(0.0, float(wave["radius"]) - FULL_M) * HEIGHT_PER_M
 	if MotionPrefs.reduced_motion:
 		return full * STILL_HEIGHT
-	var run_s := _run_s(wave)
-	var up := smoothstep(0.0, run_s * RISE_SHARE, float(wave["age"]))
-	var down := smoothstep(run_s, run_s + STAND_S, float(wave["age"]))
-	return full * lerpf(0.35, 1.0, up) * (1.0 - down)
+	var run := float(wave["age"]) / _run_s(wave)
+	var up := lerpf(0.4, 1.0, smoothstep(0.0, RISE_SHARE, run))
+	var left := lerpf(1.0, EDGE_SHARE, clampf(run, 0.0, 1.0))
+	return full * up * left * (1.0 - smoothstep(0.0, SINK_S, float(wave["age"]) - _run_s(wave)))
 
 
 func _lay(wave: Dictionary) -> void:
 	var at: Vector3 = wave["at"]
 	var reach := _reach(wave)
 	var height := maxf(_height(wave), 0.01)
-	var width := TAU * reach / CRESTS * (1.0 - GAP)
-	var crests: MultiMesh = wave["view"].multimesh
+	var pieces: MultiMesh = wave["view"].multimesh
 	var slack := STEP_M + reach * SLOPE
-	for i in CRESTS:
-		var turn := TAU * i / CRESTS
-		var out := Vector3(sin(turn), 0.0, cos(turn))
-		var spot := at + out * reach
-		if _terrain != null:
-			spot.y = clampf(_terrain.height(spot.x, spot.z), at.y - slack, at.y + slack)
-		# Every other crest stands lower: a churned edge, not a hoop.
-		var tall := height * (1.0 if i % 2 == 0 else 0.72)
-		crests.set_instance_transform(i, Transform3D(Basis(Vector3(out.z, 0.0, -out.x) * width, Vector3.UP * tall, out * DEPTH), spot))
+	var from := _on_ground(at, reach, 0, slack)
+	for i in PIECES:
+		var to := _on_ground(at, reach, i + 1, slack)
+		var out := Vector3.RIGHT.rotated(Vector3.UP, -TAU * (i + 0.5) / PIECES)
+		pieces.set_instance_transform(i, Transform3D(Basis(from - to, Vector3.UP * height, out * DEPTH), (from + to) * 0.5))
+		from = to
+
+
+func _on_ground(at: Vector3, reach: float, i: int, slack: float) -> Vector3:
+	var spot := at + Vector3.RIGHT.rotated(Vector3.UP, -TAU * i / PIECES) * reach
+	if _terrain != null:
+		spot.y = clampf(_terrain.height(spot.x, spot.z), at.y - slack, at.y + slack)
+	return spot
 
 
 static func _view() -> MultiMeshInstance3D:
 	if _mesh == null:
-		_mesh = _crest()
-		_materials = [Palette.solid(Palette.LEDGER_CREAM, 0.7), Palette.solid(Palette.CHARCOAL)]
+		_mesh = _swell()
+		_materials = [Palette.solid(Palette.LEDGER_CREAM, 0.8), Palette.solid(Palette.SAND, 0.15), Palette.solid(Palette.CHARCOAL)]
 		for i in _materials.size():
 			_mesh.surface_set_material(i, _materials[i])
-	var crests := MultiMesh.new()
-	crests.transform_format = MultiMesh.TRANSFORM_3D
-	crests.mesh = _mesh
-	crests.instance_count = CRESTS
+	var pieces := MultiMesh.new()
+	pieces.transform_format = MultiMesh.TRANSFORM_3D
+	pieces.mesh = _mesh
+	pieces.instance_count = PIECES
 	var view := MultiMeshInstance3D.new()
-	view.multimesh = crests
+	view.multimesh = pieces
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return view
 
 
-# One crest, a unit wide, high and deep, leaning outwards (+z): the pale blade, then its dark foot.
-static func _crest() -> ArrayMesh:
+# One piece, a unit wide, high and deep, leaning outwards (+z): the lip, the back behind it, the dark front.
+static func _swell() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
-	_prism(mesh, PackedVector2Array([Vector2(-0.32, FOOT), Vector2(0.3, 1.0), Vector2(0.44, 0.94), Vector2(0.26, FOOT)]), 0.5)
-	_prism(mesh, PackedVector2Array([Vector2(-0.6, -0.3), Vector2(-0.36, FOOT), Vector2(0.32, FOOT), Vector2(0.5, -0.3)]), 0.56)
+	_prism(mesh, PackedVector2Array([Vector2(-0.22, 0.7), Vector2(0.02, 0.92), Vector2(0.24, 1.0), Vector2(0.4, 0.88), Vector2(0.2, 0.62)]))
+	_prism(mesh, PackedVector2Array([Vector2(-1.0, -0.3), Vector2(-0.62, 0.3), Vector2(-0.22, 0.72), Vector2(0.2, 0.7), Vector2(0.16, -0.3)]))
+	_prism(mesh, PackedVector2Array([Vector2(0.1, -0.3), Vector2(0.16, 0.66), Vector2(0.3, 0.74), Vector2(0.3, 0.3), Vector2(0.44, -0.3)]))
 	return mesh
 
 
 # A convex profile of (z, y) points drawn out along x.
-static func _prism(mesh: ArrayMesh, profile: PackedVector2Array, half_width: float) -> void:
+static func _prism(mesh: ArrayMesh, profile: PackedVector2Array) -> void:
+	var half_width := 0.51
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)

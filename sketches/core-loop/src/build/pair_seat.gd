@@ -2,8 +2,8 @@ extends Node3D
 
 # Where a hunted pair sits on the ball, low at the back and level: the half that is held, and beside it
 # a hole in the outline of the other. A half that arrives goes in along its hole, then the ring turns a
-# quarter and holds it: the pair's outline closes in on the seat meanwhile, and the closed pair burns
-# brighter until its first hit has spent that. A ball model may name the place with a node `pair_a`; AT
+# quarter and holds it: the pair's outline closes in on the seat meanwhile. It stays round the pair, which
+# burns brighter, until the first hit has spent that. A ball model may name the place with a node `pair_a`; AT
 # stands in for it.
 
 const Hunts := preload("res://src/build/hunts.gd")
@@ -26,10 +26,14 @@ const PROUD := 0.07
 const DROP_S := 0.12
 const TURN_S := 0.2
 const DROP_FROM := 0.7
-const LINE_FROM := 6.0
+# The outline starts this much larger, above the seat so the ground cuts none of it off.
+const LINE_FROM := 3.6
+const LINE_UP := 0.8
 const LINE_BACK := 0.5
+const LINE_OVER := 0.02
+const PAIR_MIDDLE := 0.19
 const GLOW := 0.35
-const CHARGED_GLOW := 1.6
+const CHARGED_GLOW := 0.9
 
 static var _metals := {}
 
@@ -117,6 +121,7 @@ func take_in(part_id: String, parts: Array) -> bool:
 	show_parts(parts)
 	if _missing >= 0 or _pair != Hunts.pair_of(part_id):
 		return false
+	_drop_line()
 	_lock_left = DROP_S + TURN_S
 	_arriving = _halves[Hunts.side_of(part_id)]
 	if not MotionPrefs.reduced_motion:
@@ -135,12 +140,20 @@ func charge(on: bool) -> void:
 	if _halves.size() < 2:
 		return
 	_charged = on
+	if not on:
+		_drop_line()
 	for side in _halves.size():
 		_halves[side].material_override = _metal(("charged%d" if _charged else "%d") % side)
 
 
 func charged() -> bool:
 	return _charged
+
+
+func _drop_line() -> void:
+	if _line != null:
+		_line.queue_free()
+		_line = null
 
 
 func _rebuild() -> void:
@@ -214,12 +227,10 @@ func _lock(delta: float) -> void:
 	_halves[0].rotation.y = PI * 0.5 * (1.0 - pow(1.0 - turned, 3.0))
 	var in_by := spent / (DROP_S + TURN_S)
 	if _line != null:
-		_line.scale = Vector3.ONE * lerpf(LINE_FROM, 1.0, in_by * in_by)
-		_line.position.y = lerpf(LINE_BACK, PairShapes.THICK[1], in_by)
+		var size := lerpf(LINE_FROM, 1.0, in_by * in_by)
+		_line.scale = Vector3.ONE * size
+		_line.position = Vector3(-PAIR_MIDDLE * (size - 1.0), lerpf(LINE_BACK, PairShapes.THICK[1] + LINE_OVER, in_by), -LINE_UP * (1.0 - in_by * in_by))
 	if _lock_left == 0.0:
-		if _line != null:
-			_line.queue_free()
-			_line = null
 		closed.emit(_pair)
 
 
