@@ -170,7 +170,8 @@ func setup(ctx, staged := false) -> void:
 		await get_tree().process_frame
 	cast_hero()
 	if draws != null:
-		# The title opens once the driver is done with everything the first park shows.
+		# Everything the first park shows stands before the driver is asked. A piece that came
+		# later with a shader of its own would wait behind all the others, and the picture with it.
 		var warm := ctx.root.get_node_or_null("BakeWarm") as Node
 		if warm != null:
 			warm.prepare_first_park()
