@@ -264,20 +264,21 @@ def claw(look):
     return k
 
 
-BOOM = [(1.095, -0.130), (1.165, 0.100), (1.135, 0.460), (0.945, 0.860), (0.720, 1.160), (0.590, 1.345)]  # out and up, on the right side
-SAIL_AT = 11  # the step of the arm's line that carries the glide sail
+# The arms keep low and close to the glass: what stands high or thick there hides the way ahead.
+BOOM = [(1.095, -0.130), (1.140, 0.080), (1.085, 0.400), (0.925, 0.700), (0.690, 0.970), (0.505, 1.150)]  # out and up, on the right side
+BOOM_R = (0.055, 0.045)  # at the foot and at the head
+HEAD_X, HEAD_Z, HEAD = 0.298, 1.165, 0.70  # where the electrodes face each other, and their size
+SAIL_AT = (1.234, 0.600)  # the glide sail hangs here, on a bracket: right and up from the middle of the ball
 
 
 def sail_mounts(gun):
     """SailMountL and SailMountR sit just outside arm and cable and turn with the arms. Not mirrored: x is right on both."""
-    at = body.curve([v3((x, 0.0, z)) for x, z in BOOM], 5)[SAIL_AT]
-    at = at * (1 + 0.140 / float(np.linalg.norm(at))) - v3((0, 0, RING_Z))
     for name, s in (("SailMountL", -1), ("SailMountR", 1)):
         mark = bpy.data.objects.new(name, None)
         bpy.context.scene.collection.objects.link(mark)
         mark.parent = gun
-        mark.location = (s * at[0], 0.0, at[2])
-        print("MOUNT", name, [round(float(c), 3) for c in (s * at[0], at[2] + RING_Z)])
+        mark.location = (s * SAIL_AT[0], 0.0, SAIL_AT[1] - RING_Z)
+        print("MOUNT", name, (s * SAIL_AT[0], SAIL_AT[1]))
 
 
 def booms(k, look):
@@ -297,26 +298,29 @@ def booms(k, look):
             for z in (-0.026, 0.026):
                 k.put(hexbolt(spot(1.151, RING_Z + z) + v3((0, y, 0)), (s, 0, 0), 0.017, 0.013), "8d8a83", STEEL)
         line = body.curve([spot(x, z) for x, z in BOOM], 5)
-        k.put(body.tube("boom", line, np.linspace(0.082, 0.068, len(line)), 14), look["boom"], BRASS, flat=50)
+        k.put(body.tube("boom", line, np.linspace(*BOOM_R, len(line)), 14), look["boom"], BRASS, flat=50)
         ways = np.gradient(line, axis=0)
         ways /= length(ways)[:, None]
         for i in (1, 9, 17):
-            r = 0.082 - 0.014 * i / (len(line) - 1)
-            k.put(body.lathe("collar", line[i] - ways[i] * 0.026, ways[i], [(r * 0.9, 0.0), (r + 0.014, 0.0), (r + 0.018, 0.008), (r + 0.018, 0.044), (r + 0.014, 0.052), (r * 0.9, 0.052)], 16), *(("e8dab6", PAINT) if i == 9 else (look["trim"], BRASS)), flat=35)
+            r = BOOM_R[0] + (BOOM_R[1] - BOOM_R[0]) * i / (len(line) - 1)
+            k.put(body.lathe("collar", line[i] - ways[i] * 0.026, ways[i], [(r * 0.9, 0.0), (r + 0.010, 0.0), (r + 0.013, 0.008), (r + 0.013, 0.044), (r + 0.010, 0.052), (r * 0.9, 0.052)], 16), *(("e8dab6", PAINT) if i == 9 else (look["trim"], BRASS)), flat=35)
         # A spring round the foot of the arm takes the knocks.
         turns = np.linspace(0, 1, 97)
         middle, side_y = np.stack([np.interp(turns * 5.0 + 1.9, range(len(line)), np.array(line)[:, c]) for c in range(3)], 1), v3((0, 1, 0))
         across = np.cross(ways[4], side_y)
-        coil = [m + (across * math.cos(t * math.tau * 6) + side_y * math.sin(t * math.tau * 6)) * 0.099 for m, t in zip(middle, turns)]
-        k.put(body.tube("spring", coil, [0.0125] * len(coil), 7), "8f8b83", STEEL, flat=60)
-        cable = [q * (1 + 0.112 / float(np.linalg.norm(q))) for q in line[8:-2]]
-        k.put(body.tube("cable", [line[7], *cable, line[-1]], [0.020] * (len(cable) + 2), 7), "2a2421", HIDE)
+        coil = [m + (across * math.cos(t * math.tau * 6) + side_y * math.sin(t * math.tau * 6)) * 0.068 for m, t in zip(middle, turns)]
+        k.put(body.tube("spring", coil, [0.0095] * len(coil), 7), "8f8b83", STEEL, flat=60)
+        cable = [q * (1 + 0.074 / float(np.linalg.norm(q))) for q in line[8:-2]]
+        k.put(body.tube("cable", [line[7], *cable, line[-1]], [0.013] * (len(cable) + 2), 7), "2a2421", HIDE)
+        # The bracket for the glide sail: a short pin with an eye, from the arm out to where the sail hangs.
+        k.put(body.tube("bracket", [line[12], spot(*SAIL_AT)], [0.020, 0.016], 8), "77736c", STEEL)
+        k.put(body.lathe("eye", spot(*SAIL_AT) - v3((0, 0.022, 0)), (0, 1, 0), [(0.014, 0.0), (0.034, 0.0), (0.036, 0.006), (0.036, 0.038), (0.034, 0.044), (0.014, 0.044)], 16), look["trim"], BRASS, flat=35)
         # the head: a dark coil case, two glazed skirts, a copper ball
-        way = v3((-s, 0, 0))
-        k.put(body.lathe("case", spot(0.625, 1.360), way, [(0.0, -0.070), (0.090, -0.070), (0.122, -0.050), (0.122, 0.040), (0.106, 0.050), (0.106, 0.124), (0.122, 0.132), (0.122, 0.176), (0.086, 0.196), (0.0, 0.196)], 20), "4c4843", STEEL, flat=35)
-        k.put(body.lathe("band", spot(0.565, 1.360), way, [(0.100, -0.006), (0.115, -0.003), (0.115, 0.061), (0.100, 0.064)], 20), "b5673a", BRASS, flat=35)
-        k.put(body.lathe("skirts", spot(0.440, 1.360), way, [(0.044, 0.0), (0.084, 0.010), (0.096, 0.024), (0.091, 0.036), (0.048, 0.052), (0.072, 0.060), (0.082, 0.073), (0.077, 0.084), (0.040, 0.100), (0.0, 0.102)], 22), "efe4c8", GLAZE, flat=60)
-        k.put(body.lathe("tip", spot(0.345, 1.360), way, [(0.022, 0.0), (0.022, 0.056), (0.044, 0.062), (0.059, 0.084), (0.062, 0.106), (0.052, 0.134), (0.028, 0.154), (0.0, 0.158)], 18), "c77a45", BRASS, flat=60)
+        way, small = v3((-s, 0, 0)), lambda rows: [(r * HEAD, h * HEAD) for r, h in rows]
+        k.put(body.lathe("case", spot(HEAD_X + 0.280 * HEAD, HEAD_Z), way, small([(0.0, -0.070), (0.090, -0.070), (0.122, -0.050), (0.122, 0.040), (0.106, 0.050), (0.106, 0.124), (0.122, 0.132), (0.122, 0.176), (0.086, 0.196), (0.0, 0.196)]), 20), "4c4843", STEEL, flat=35)
+        k.put(body.lathe("band", spot(HEAD_X + 0.220 * HEAD, HEAD_Z), way, small([(0.100, -0.006), (0.115, -0.003), (0.115, 0.061), (0.100, 0.064)]), 20), "b5673a", BRASS, flat=35)
+        k.put(body.lathe("skirts", spot(HEAD_X + 0.095 * HEAD, HEAD_Z), way, small([(0.044, 0.0), (0.084, 0.010), (0.096, 0.024), (0.091, 0.036), (0.048, 0.052), (0.072, 0.060), (0.082, 0.073), (0.077, 0.084), (0.040, 0.100), (0.0, 0.102)]), 22), "efe4c8", GLAZE, flat=60)
+        k.put(body.lathe("tip", spot(HEAD_X, HEAD_Z), way, small([(0.022, 0.0), (0.022, 0.056), (0.044, 0.062), (0.059, 0.084), (0.062, 0.106), (0.052, 0.134), (0.028, 0.154), (0.0, 0.158)]), 18), "c77a45", BRASS, flat=60)
     for ob in k.obs[first:]:
         ob.data.transform(Matrix.Translation((0, BUILT_R - RING_R, -RING_Z)))
 

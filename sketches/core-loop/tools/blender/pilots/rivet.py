@@ -52,7 +52,7 @@ def head_clay():
     c.add(limb((0, -0.050, 0.12), (0, -0.03, -0.05), 0.138, 0.140), 0.08, "neck")
     # Soft clumps of fur in the skull itself, so that its edge is not a smooth egg.
     for a, b, r_ in (((0.128, 0.030, 0.140), (0.208, -0.045, 0.108), 0.050), ((0.110, 0.040, 0.095), (0.168, -0.020, 0.044), 0.044),
-                     ((0.010, -0.050, 0.318), (0.014, -0.165, 0.350), 0.046), ((0.112, -0.080, 0.262), (0.158, -0.178, 0.262), 0.044)):
+                     ((0.010, -0.050, 0.318), (0.014, -0.165, 0.350), 0.046)):
         c.add(limb(a, b, r_, 0.013), 0.045)
     c.cut(egg(EYE, (0.0442, 0.0442, 0.0442)), 0.003)
     return c
@@ -218,7 +218,7 @@ def brow_strip(side, heights):
     half = 0.0105 * (1 - 0.72 * t ** 2.4) * np.sqrt(np.clip(t / 0.09 + 0.25, 0, 1))
     across = np.stack([-slope, np.ones(cols)], 1) / np.sqrt(1 + slope ** 2)[:, None]
     rows, deep = [], np.arange(0.24, -0.06, -0.001)
-    for a, h in ((-1.0, -0.0060), (-0.72, 0.0022), (0.0, 0.0048), (0.72, 0.0022), (1.0, -0.0060)):
+    for a, h in ((-1.0, -0.0060), (-0.72, 0.0012), (0.0, 0.0036), (0.72, 0.0012), (1.0, -0.0060)):
         frayed = half * (1 + (0.05 + 0.20 * t ** 2) * np.sin(t * 31 + a * 2.2))
         px, pz = x + across[:, 0] * a * frayed, z + across[:, 1] * a * frayed
         ask = np.stack([np.repeat(px, len(deep)), np.tile(deep, cols), np.repeat(pz, len(deep))], 1).astype(F)
@@ -226,7 +226,7 @@ def brow_strip(side, heights):
         y, met = deep[np.argmax(solid, 1)], solid.any(1)  # a high brow may run past the edge of the skull: there it follows its own line
         soft = np.polyval(np.polyfit(t[met], y[met], 3 if met.all() else 2), t)  # it bridges the hollow over the eye and never dips into it
         y = np.where(met, y, soft)
-        at = np.stack([px, np.maximum(y, soft - 0.005), pz], 1).astype(F)
+        at = np.stack([px, np.maximum(y, soft - 0.012), pz], 1).astype(F)
         rows.append(at + HEAD.grad(at, 0.006)[0] * h)
     pts = np.stack(rows, 1).reshape(-1, 3)
     pts[:, 0] *= side
@@ -420,7 +420,7 @@ def jaw_move(deg):
     return lambda p: body.turn_about(p, J_PIVOT, (1, 0, 0), -deg, ramp(p[:, 1], 0.03, 0.11))
 
 
-JAWS = {"shout_open": jaw_move(24), "cheer_grin": jaw_move(9), "brace_grimace": jaw_move(3)}
+JAWS = {"shout_open": jaw_move(24), "cheer_grin": jaw_move(4.5), "brace_grimace": jaw_move(3)}
 
 say("solids")
 head = HEAD.mesh("head", (-0.24, -0.23, -0.10), (0.24, 0.40, 0.42), 0.0045, 2700)
@@ -637,11 +637,16 @@ for s in (1, -1):
     keep(gear, body.lathe("pad", at - n * 0.004, n, [(0.0, 0.0), (0.040, 0.0), (0.043, 0.008), (0.038, 0.018), (0.026, 0.020), (0.0, 0.020)], 22), {"head": 1.0}, STRAP)
     if s > 0:
         keep(gear, body.lathe("cup", at + n * 0.012, n, [(0.0, 0.0), (0.030, 0.0), (0.032, 0.006), (0.022, 0.020), (0.012, 0.028), (0.0, 0.029)], 20), {"head": 1.0}, BRASS)
-        # The seat hangs in a round rail 0.57 from the middle and 0.21 down. The head is drawn larger about its bone, so its place is counted back.
-        rail_at = AT["head"] + (v3((0.550, -0.150, -0.185)) - AT["head"]) / HEAD_SIZE
-        rod = body.curve([at + n * 0.036, at + v3((0.085, -0.010, 0.000)), rail_at + v3((-0.030, 0.012, 0.150)), rail_at + v3((-0.002, 0.000, 0.040)), rail_at], 5)
-        keep(gear, body.tube("rod", rod, [0.0062] * len(rod), 8), {"head": 1.0}, BRASS)
-        keep(gear, body.lathe("foot", rod[-1], rod[-1] - rod[-3], [(0.0, -0.034), (0.010, -0.032), (0.012, -0.012), (0.024, -0.002), (0.026, 0.006), (0.0, 0.007)], 16), {"head": 1.0}, STEEL)
+        # The foot stands on the round rail of the seat, 0.57 from the middle and 0.21 down, and stays there: no clip moves the root.
+        # The upper end goes with the head. Between them the rod bends. `held` is the share of the head, which is drawn larger about
+        # its bone, so every point is counted back from where it has to end up.
+        neck_, grown = AT["head"], HEAD_SIZE - 1
+        cup_at, rail_at = neck_ + (at + n * 0.036 - neck_) * HEAD_SIZE, v3((0.550, -0.150, -0.185))
+        line = body.curve([cup_at, cup_at + v3((0.120, -0.015, 0.000)), rail_at + v3((-0.045, 0.018, 0.225)), rail_at + v3((-0.003, 0.000, 0.060)), rail_at], 7)
+        held = ramp(np.linspace(0, 1, len(line)), 0.90, 0.06).astype(F)
+        rod = (line + np.outer(held * grown, neck_)) / (1 + held * grown)[:, None]
+        keep(gear, body.tube("rod", rod, 0.0092 / (1 + held * grown), 8), {"head": np.repeat(held, 8), "root": 1 - np.repeat(held, 8)}, BRASS)
+        keep(gear, body.lathe("foot", rail_at, rail_at - line[-3], [(0.0, -0.050), (0.015, -0.048), (0.018, -0.018), (0.036, -0.003), (0.039, 0.009), (0.0, 0.010)], 16), {"root": 1.0}, STEEL)
 
 # nose, lids, mouth, whiskers
 snout = SNOUT.mesh("snout", (-0.05, 0.28, 0.10), (0.05, 0.43, 0.20), 0.0018, 900)
