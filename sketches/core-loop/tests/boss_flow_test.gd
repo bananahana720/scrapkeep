@@ -135,7 +135,8 @@ func _clash_checks() -> void:
 	var hull = _boss.ship.hull
 	var spot: Vector3 = _boss.arena.point_at(0.3, 30.0, 1.0)
 	Harness.put_ball(_game, spot)
-	for _tick in int(6.0 / DT):
+	# He lets a bank that is about to burn go first.
+	for _tick in int(12.0 / DT):
 		if _boss.charging():
 			break
 		_boss.advance(DT)

@@ -71,6 +71,8 @@ func _crashes() -> void:
 	var plates: Array = throat.find_children("CrashPlate*", "MeshInstance3D", true, false)
 	var embers: Array = throat.find_children("CrashEmber*", "MeshInstance3D", true, false)
 	var angle := 0.6
+	var way := 1.0
+	var dodged: Object = null
 	var was := false
 	var crashes := 0
 	var bad := []
@@ -81,9 +83,15 @@ func _crashes() -> void:
 	for i in roundi(110.0 * HZ):
 		if _boss.phase != 3 or _boss.state != _boss.FIGHT:
 			break
-		angle += 15.0 / 52.0 * dt
+		# The wall is what a dodge earns: the player turns the ball back once his lane stands still.
+		for h in _boss.active_hazards():
+			if h.attack_id == "charge" and not h.aiming() and h != dodged:
+				dodged = h
+				way = -way
+		_game.player.intent.move = Vector2.RIGHT * way
+		angle += way * 15.0 / 52.0 * dt
 		Harness.put_ball(_game, _boss.arena.point_at(angle, 52.0, 1.05))
-		_game.player.state.velocity = _boss.arena.tangent(angle) * 15.0
+		_game.player.state.velocity = _boss.arena.tangent(angle) * 15.0 * way
 		_game.run.heal(1000.0)
 		_boss.advance(dt)
 		var open: bool = _boss.stunned() or _boss.staggered()

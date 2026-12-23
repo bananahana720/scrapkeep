@@ -1521,6 +1521,8 @@ func _step_charges(delta: float, ball: Vector3) -> void:
 			if _backout.busy():
 				var stand := _backout.step(delta, ball)
 				ship.move_to(Vector3(stand.x, arena.ground(stand) + _backout.height(), stand.z), ship.heading)
+				if _charge["state"] == CHARGE_STUN:
+					_keep_dry()
 			elif _charge["state"] == CHARGE_REST and not _in_transition() and ship.global_position.distance_to(ball) > clearance:
 				_turn_ship(_aim_at(ball), Rules.CHARGE_TURN_RATE, delta)
 				var at: Vector3 = ship.global_position + ship.heading * Rules.CIRCLE_SPEED * 0.45 * delta
@@ -1876,6 +1878,13 @@ func _dry_ground() -> void:
 			h.part(ship.global_position, Rules.OPEN_DRY_R)
 		else:
 			h.finish()
+
+
+# He backs out while he is still open.
+func _keep_dry() -> void:
+	for h in hazards:
+		if is_instance_valid(h) and h is BankFlood and h.is_live():
+			h.widen(ship.global_position, Rules.OPEN_DRY_R)
 
 
 # What the bar counts: one pip for each ask left in this phase.
