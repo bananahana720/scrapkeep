@@ -7,21 +7,20 @@ const Bindings := preload("res://src/core/bindings.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const CraftTurns := preload("res://src/core/craft_turns.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
-const FirstSteps := preload("res://src/ui/first_steps.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const TurnMoves := preload("res://src/combat/turn_moves.gd")
 const T := preload("res://tests/support/t.gd")
 
 # smoke: timeout=300s
-# The keys of a craft turn, beside the ball (turn_moves.gd, first_steps.gd):
-#   - they are the player's own, a pad's when a pad was used last, two of them in the order they are pressed;
-#   - they stand there only while the move would do something, six seconds at most, and never again once it was done;
-#   - a Warden, another card and a thing to open in front of the ball come first;
+# The key of a craft turn, beside the ball (turn_moves.gd, first_steps.gd, key_glyphs.gd):
+#   - it is the player's own, a pad's when a pad was used last; of two the first, and the second once that is pressed;
+#   - it stands there only while the move would do something, six seconds at most, and never again once it was done;
+#   - a Warden, another card, another key and a thing to open in front of the ball come first;
 #   - one press of the use key opens the thing or makes the move, on the rope too, never both.
 #
 #   --plant-hint-deaf    nothing in front of the ball ever has the use key first
 #   --plant-hint-forgets the move is never counted as done
-#   --plant-hint-crowds  the hint does not look for other keys (first_steps.gd is changed before it loads)
+#   --plant-hint-crowds  the hint does not wait behind other keys (key_glyphs.gd is changed before it loads)
 
 const SABLE := "pylon_engineer"
 const START := Vector3(0.0, 401.5, 0.0)
@@ -37,6 +36,7 @@ var _source := Intent.Scripted.new()
 var _in_front := false
 var _opened := 0
 var _saves := 0
+var _crowded := 0
 
 
 func _initialize() -> void:
@@ -45,8 +45,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	if T.plant_active("--plant-hint-crowds"):
-		var looks := " or _key_beside_ball()"
-		var script: GDScript = FirstSteps
+		var looks := "not alone or "
+		var script: GDScript = KeyGlyphs
 		_t.check("the plant finds its place", script.source_code.contains(looks))
 		script.source_code = script.source_code.replace(looks, "")
 		script.reload()
@@ -76,6 +76,7 @@ func _run() -> void:
 	await _one_press()
 	await _two_keys()
 	await _other_pilots()
+	_t.eq("never two lessons side by side, not for one tick", _crowded, 0)
 	Glyphs.device = "kbm"
 	_game.free()
 	quit(_t.verdict())
@@ -113,6 +114,7 @@ func _pass_time(seconds: float) -> bool:
 		_hush()
 		await physics_frame
 		seen = seen or not _keys().is_empty()
+		_look()
 	return seen
 
 
@@ -120,18 +122,20 @@ func _until_keys(want: bool, seconds := 3.0) -> bool:
 	for i in roundi(seconds * Engine.physics_ticks_per_second):
 		_hush()
 		await physics_frame
+		_look()
 		if _keys().is_empty() != want:
 			return true
 	return false
 
 
+# One tick with the turn's key beside the first steps' own is one too many.
+func _look() -> void:
+	_crowded += int(not _keys().is_empty() and not _lessons.shown.is_empty())
+
+
 func _keys() -> Array:
-	var out := []
-	for lesson in _lessons.shown:
-		if String(lesson["id"]).begins_with("turn_"):
-			for part in lesson["parts"]:
-				out.append(part["key"])
-	return out
+	var keys = _game.hud.key_glyphs
+	return keys.shown_glyphs() if keys.shown_prompts().any(func(id): return id.begins_with("turn_")) else []
 
 
 # Whoever has a craft turn has long learned the keys everybody begins with. In a save of its own each time: a lesson
@@ -213,13 +217,13 @@ func _shown_and_done() -> void:
 	await process_frame
 	await process_frame
 	var ball: Rect2 = _game.hud.ball_rect()
-	_t.check("it stands clear of the ball", _lessons.word_rects().all(func(rect): return not rect.intersects(ball)),
-		"%s over %s" % [_lessons.word_rects(), ball])
+	_t.check("it stands clear of the ball", _game.hud.key_glyphs.word_rects().all(func(rect): return not rect.intersects(ball)),
+		"%s over %s" % [_game.hud.key_glyphs.word_rects(), ball])
 	_t.check("it goes after six seconds", await _until_keys(false, 6.5))
 	_in_front = true
 	await _pass_time(0.3)
 	_in_front = false
-	_t.check("and stays away as long as nothing changes, whatever came in between", not await _pass_time(6.0), str(_lessons.shown_ids()))
+	_t.check("and stays away as long as nothing changes, whatever came in between", not await _pass_time(6.0), str(_keys()))
 	machine.global_position = START + Vector3(0.0, 0.0, -200.0)
 	await _pass_time(1.0)
 	machine.global_position = START + AHEAD
@@ -254,6 +258,12 @@ func _others_first() -> void:
 		and _game.hud.key_glyphs.shown_verbs() == ["harpoon"], "%s, aim %s" % [_game.hud.key_glyphs.shown_verbs(), _player.kit.aim])
 	_learned()
 	_t.check("and the move's own follows", await _until_keys(true))
+	_profile.glyph_uses["roll"] = 0
+	_lessons.new_run()
+	await _pass_time(0.1)
+	_t.check("the steering keys come first while they are still to learn", _keys().is_empty() and "roll" in _lessons.shown_ids(), str(_lessons.shown_ids()))
+	_profile.glyph_uses["roll"] = 99
+	_t.check("and give it back", await _until_keys(true))
 	var flow = _game.flow
 	if not is_instance_valid(flow.warden):
 		flow.warden = _machine(START + Vector3(0.0, -0.5, -40.0))
@@ -298,14 +308,14 @@ func _two_keys() -> void:
 		_machine(START + Vector3(0.0, -0.5, -12.0))
 		_player.abilities.refill()
 		_t.check("%s: a machine ahead brings the keys" % turn, await _until_keys(true))
-		_t.eq("the tool, then the trigger", _keys(), ["key_2", "key_lmb"])
+		_t.eq("first the tool", _keys(), ["key_2"])
 		Glyphs.device = "pad"
 		await _pass_time(0.1)
-		_t.eq("the pad's, once it was used", _keys(), ["pad_du", "pad_rt"])
+		_t.eq("the pad's, once it was used", _keys(), ["pad_du"])
 		Glyphs.device = "kbm"
 		_source.press = {"slot_pick": 1}
 		await _pass_time(0.1)
-		_t.eq("with the tool in hand only the trigger", _keys(), ["key_lmb"])
+		_t.eq("with the tool in hand the trigger", _keys(), ["key_lmb"])
 		_source.press = {"fire_pressed": true, "fire_held": true}
 		_t.check("the trigger does it and the hint goes", await _until_keys(false, 2.0) and _profile.uses(turn) == 1, "used %d" % _profile.uses(turn))
 
@@ -315,7 +325,7 @@ func _other_pilots() -> void:
 	_machine(START + Vector3(0.0, -0.5, -7.0))
 	_player.abilities.refill()
 	_t.check("Tarn: a machine in reach brings the keys", await _until_keys(true))
-	_t.eq("the clamp, then the trigger", _keys(), ["key_2", "key_lmb"])
+	_t.eq("first the clamp", _keys(), ["key_2"])
 	var claw = _combat.get_node("TarnClaw")
 	_source.press = {"slot_pick": 1}
 	await _pass_time(0.1)
@@ -338,11 +348,11 @@ func _other_pilots() -> void:
 	_t.check("Kest: no charge out, no keys", not await _pass_time(1.0))
 	_combat.sticky.drop(START + Vector3(1.0, -1.0, -14.0), 1.0, 5.0, 60.0, 0.0, 3.0, 0.0)
 	_t.check("a charge beside a machine brings the keys", await _until_keys(true))
-	_t.eq("the line, then the trigger", _keys(), ["key_2", "key_lmb"])
+	_t.eq("first the line", _keys(), ["key_2"])
 
 	for turn in ["turn_p_crash", "turn_p_pin"]:
 		await _new_run("line_splicer", [turn])
 		_t.check("Patch, %s: nothing marked, no key" % turn, not await _pass_time(0.5))
 		var first := _machine(START + Vector3(0.0, 0.0, -16.0))
 		_t.check("a machine is marked: the hook key", await _until_keys(true) and _keys() == ["key_rmb"], str(_keys()))
-		_t.check("it stands at the machine", _lessons.shown.any(func(lesson): return lesson["world"].distance_to(first.global_position) < 4.0))
+		_t.check("it stands at the machine", _game.hud.key_glyphs.prompt_point(turn).distance_to(first.global_position) < 4.0)
