@@ -9,6 +9,7 @@ const Game := preload("res://src/game.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const Director := preload("res://src/world/director.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 const LoadSlot := preload("res://tools/load_slot.gd")
 # How far along the way from the start to the beacon the overlook stands. Most of the Crown is built before its middle.
 const OVERLOOK_SHARE := {"park_crown": 0.25}
@@ -51,6 +52,7 @@ var waited := 0.0
 var fight := "respawn"
 var fallen := 0
 var struck := 0
+var sampling := false
 
 
 func _initialize() -> void:
@@ -58,6 +60,8 @@ func _initialize() -> void:
 	spec = JSON.parse_string(FileAccess.get_file_as_string(input))
 	output = input.get_base_dir().path_join("frames.json")
 	stage = int(spec.get("stage", 0))
+	# Without a picture nothing is timed; a set number of steps then does the same work every time.
+	SimClock.ticks = DisplayServer.get_name() == "headless"
 	fight = String(spec.get("fight", fight))
 	_setup.call_deferred()
 
@@ -148,10 +152,10 @@ func _setup() -> void:
 	if DisplayServer.get_name() == "headless":
 		# The dummy renderer can verify setup but must never produce a timing receipt.
 		_begin_combat_sample()
-		for tick in (900 if not slots.is_empty() else 90):
+		for tick in int(spec.get("ticks", 900 if not slots.is_empty() else 90)):
 			await physics_frame
 		await process_frame
-		if not _still_active():
+		if fight == "respawn" and not _still_active():
 			_fail("scene did not stay active")
 			return
 		print("SETUP OK ", spec.id, " ", game.flow.state_name(), " ", _workload())
@@ -291,6 +295,7 @@ func _begin_combat_sample() -> void:
 	peak_bolts = 0
 	fallen = 0
 	struck = 0
+	sampling = true
 	if fight == "real":
 		game.world.director.stage_time = float(spec.get("stage_time", 180.0))
 		game.world.director.paused = false
@@ -344,7 +349,7 @@ func _physics_end() -> void:
 	if physics_start != 0:
 		physics_usec += Time.get_ticks_usec() - physics_start
 		physics_start = 0
-		if not slots.is_empty() and (fight != "real" or first == 0):
+		if not slots.is_empty() and (fight != "real" or not sampling):
 			var ball: Vector3 = game.player.shown_position()
 			for slot in slots:
 				slot.maintain(ball, game.ctx.spawner, _ground)
