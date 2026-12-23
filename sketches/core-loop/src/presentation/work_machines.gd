@@ -403,6 +403,8 @@ func prepare_frame() -> void:
 			var status := BackgroundLoads.status(p)
 			if status == ResourceLoader.THREAD_LOAD_LOADED:
 				_scenes[p] = BackgroundLoads.take(p) as PackedScene
+			elif status == ResourceLoader.THREAD_LOAD_FAILED:
+				BackgroundLoads.drop(p)
 			if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				_loading.erase(p)
 		var next_row: Dictionary = _pending_rows[0]

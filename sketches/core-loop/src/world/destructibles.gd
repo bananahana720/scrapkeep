@@ -25,6 +25,10 @@ const RAM_MIN_PER_CRUISE := 0.85
 const REFUSED_FLOOR := 0.4
 const REFUSED_GAP_S := 3.0
 const CONTACT_M := BALL_RADIUS + 0.5
+const DROP_GAP_M := 0.35
+## A floor gives way this many ticks of fall before the drawn ball would touch it. The drawn ball
+## trails the physics ball, and a slam that touches the floor is anchored there, above the hole.
+const DROP_LEAD_TICKS := 7.0
 const HEADING_COS := 0.5
 const JUMP_RESET_M := 20.0
 const CAMP_BASE_HIT := 90.0
@@ -115,6 +119,7 @@ var _chain_breaks := 0
 var _clock := 0.0
 var _prev := Vector3.ZERO
 var _have_prev := false
+var _floor_gave := false
 var _last_heft := 1
 var _swing_heft_bonus := 0
 var _cruise := 14.0
@@ -174,6 +179,9 @@ class Piece extends RefCounted:
 	# No body: it is broken through, never run into.
 	var passable := false
 	var refused_at := -1000.0
+	var tint := ""
+	var torn := false
+	var drop_mps := 0.0
 	var body: StaticBody3D = null
 	var shape: CollisionShape3D = null
 	var mesh: MeshInstance3D = null
@@ -796,6 +804,7 @@ func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 
 	_have_prev = true
 	if _pieces.is_empty():
 		return
+	_land_on(ball_pos, velocity, heft_class, dt)
 	var flat_v := Vector3(velocity.x, 0.0, velocity.z)
 	var flat := flat_v.length()
 	if velocity.is_zero_approx():
@@ -807,7 +816,7 @@ func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 
 	var contacts: Array[Dictionary] = []
 	var effective_heft := mini(TIER_MAX, heft_class + clampi(_swing_heft_bonus, 0, 1))
 	for p in _near(from, ball_pos + motion, reach + BALL_RADIUS):
-		if not p.intact:
+		if not p.intact or p.drop_mps > 0.0:
 			continue
 		if p.max_hp > 0.0:
 			if p.only_by != "" and p.only_by != _contact_move(p):
@@ -826,7 +835,8 @@ func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 
 		var seen := _sweep(p, from, to)
 		var dir: Vector3 = seen["dir"]
 		var dist: float = seen["dist"]
-		if dist > reach or heading.dot(dir) < HEADING_COS:
+		var leaned_on := p.torn and dist <= CONTACT_M
+		if dist > reach or (heading.dot(dir) < HEADING_COS and not leaned_on):
 			continue
 		if p.loose or (effective_heft >= p.tier and flat >= _bar(p.tier)):
 			_shatter(p, seen["at"], heading, flat, false, "", effective_heft)
@@ -1051,6 +1061,28 @@ func _live_cruise() -> float:
 	return _cruise
 
 
+# A row's `drop_mps` makes its piece a floor: a ball rolls over it, and one that comes down on it at
+# that speed or faster goes through. A slam reaches it as any blast does.
+func _land_on(ball_pos: Vector3, velocity: Vector3, heft: int, dt: float) -> void:
+	var down := -velocity.y
+	var fall := maxf(0.0, down) * dt * DROP_LEAD_TICKS + DROP_GAP_M
+	for p in _near(ball_pos, ball_pos, BALL_RADIUS + fall):
+		if not p.intact or p.drop_mps <= 0.0 or down < p.drop_mps:
+			continue
+		var local := p.basis.inverse() * (ball_pos - p.centre)
+		var gap := local.y - p.half.y - BALL_RADIUS
+		if gap >= -BALL_RADIUS and gap <= fall and absf(local.x) <= p.half.x and absf(local.z) <= p.half.z:
+			_shatter(p, _closest(p, ball_pos), Vector3.DOWN, velocity.length(), false, "", heft)
+			_floor_gave = true
+
+
+## True once after a floor gave way under the ball.
+func take_floor_gave() -> bool:
+	var gave := _floor_gave
+	_floor_gave = false
+	return gave
+
+
 func _bar(tier: int) -> float:
 	return WALL_SPEED if tier <= 1 else _live_cruise() * RAM_MIN_PER_CRUISE
 
@@ -1093,6 +1125,10 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 			var flash := p.centre if p.spark_scale < 1.0 else at + Vector3.UP * 0.9
 			spawn_sparks(flash, 12, dir, speed, false, p.spark_scale)
 		var n := SHARDS_LIGHT if p.tier <= 2 else SHARDS_HEAVY
+		if p.tint != "":
+			var place := Transform3D(p.basis, p.centre)
+			Kit.braced_burst(self, place, p.half * 2.0, place.affine_inverse() * at, dir * speed)
+			n = 0
 		for i in n:
 			_throw(_shards, p, at, dir, speed, FAMILY_BY_TIER.get(p.tier, "scrap"))
 		_throw(_puffs, p, at, Vector3.UP, 0.0, "puff")
@@ -1382,7 +1418,11 @@ func _register(row: Dictionary) -> Piece:
 	p.centre = _vec(row["at"])
 	p.half = _vec(row["size"]) * 0.5
 	p.basis = Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0)))) * Basis(Vector3.RIGHT, deg_to_rad(float(row.get("pitch_deg", 0.0))))
-	p.family = String(row.get("family", FAMILY_BY_TIER.get(p.tier, "scrap")))
+	p.tint = String(row.get("tint", ""))
+	p.torn = bool(row.get("torn", false))
+	# What stands half open holds no ball, however slow or light. Until then it is cover like any other piece.
+	p.loose = p.torn
+	p.family = String(row.get("family", "steel" if p.tint != "" else FAMILY_BY_TIER.get(p.tier, "scrap")))
 	p.max_hp = maxf(0.0, float(row.get("hp", 0.0)))
 	p.hp = p.max_hp
 	p.break_by = String(row.get("break_by", ""))
@@ -1427,6 +1467,7 @@ func _register(row: Dictionary) -> Piece:
 			p.spin_rate = CAMP_SPIN_RAD_S
 			_animate(p)
 	p.order = _order.size()
+	p.drop_mps = float(row.get("drop_mps", 0.0))
 	var box := AABB()
 	var first := true
 	for sx in [-1.0, 1.0]:
@@ -1525,11 +1566,11 @@ func _make_mesh(p: Piece) -> void:
 		var node := MeshInstance3D.new()
 		node.name = "Intact_" + p.id
 		var size := p.half * 2.0
-		var key := "%d:%.3f:%.3f:%.3f" % [p.tier, size.x, size.y, size.z]
+		var key := "%d:%.3f:%.3f:%.3f:%s:%s" % [p.tier, size.x, size.y, size.z, p.tint, p.torn]
 		if not _piece_meshes.has(key):
-			_piece_meshes[key] = Kit.piece_mesh(p.tier, size)
+			_piece_meshes[key] = Kit.piece_mesh(p.tier, size) if p.tint == "" else Kit.braced_mesh(size, p.torn)
 		node.mesh = _piece_meshes[key]
-		node.material_override = _material
+		node.material_override = _material if p.tint == "" else null
 		node.transform = Transform3D(p.basis, p.centre)
 		if maxf(size.x, maxf(size.y, size.z)) < BIG_EXTENT_M:
 			node.visibility_range_end = VIEW_END_M
@@ -1537,6 +1578,12 @@ func _make_mesh(p: Piece) -> void:
 			node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(node)
 		p.mesh = node
+		if p.tint != "":
+			var frame := MeshInstance3D.new()
+			frame.name = "Frame_" + p.id
+			frame.mesh = Kit.braced_frame(size)
+			frame.transform = node.transform
+			add_child(frame)
 
 
 func _make_shard_mesh(family: String) -> void:
