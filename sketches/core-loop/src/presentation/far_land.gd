@@ -49,6 +49,8 @@ var _slices: Array[MeshInstance3D] = []
 var _environment: Environment
 var _seen := []
 var _guests: Array[MeshInstance3D] = []
+# The cloud as it looks to a lens under its top.
+var _inside: MeshInstance3D
 # The clock towers, which only an arena behind the park shows, and what their lights do.
 var _towers: MeshInstance3D
 var _lights: Tween
@@ -271,6 +273,7 @@ func finish() -> void:
 		_stand_pillars()
 		var cloud := _sheet("CloudSea", _files.cloud_shader, Vector2(25000, 25000), Vector2i.ZERO, Vector3.ZERO)
 		get_node("CloudSea").mesh = _sea_mesh()
+		_inside_cloud()
 		cloud.render_priority = Material.RENDER_PRIORITY_MIN + 1
 		for paint in _paints:
 			paint.set_shader_parameter("sea_level", _row.sea)
@@ -397,6 +400,23 @@ func _stand_pillars() -> void:
 		_pillars.append([parts[0], parts[1], size, meshes, 2])
 
 
+# Over the whole picture, and only while the lens may be under the top of the cloud.
+func _inside_cloud() -> void:
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2.ONE * 2.0
+	var paint := ShaderMaterial.new()
+	paint.shader = _files.inside_shader
+	paint.render_priority = Material.RENDER_PRIORITY_MAX
+	_inside = MeshInstance3D.new()
+	_inside.name = "CloudInside"
+	_inside.mesh = sheet
+	_inside.material_override = paint
+	_inside.visible = false
+	_always_drawn(_inside)
+	add_child(_inside)
+	_paints.append(paint)
+
+
 func _stand_towers() -> void:
 	var model: Node = _files.towers[0].instantiate()
 	_towers = model.find_child("Towers", true, false)
@@ -435,7 +455,14 @@ func _show_slices() -> void:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera != null:
 		show_levels(camera.global_position)
+		show_inside(camera.global_position)
 		show_slices(camera.get_frustum().slice(2))
+
+
+func show_inside(eye: Vector3) -> void:
+	const CALM_TOP_M := 24.0
+	if is_instance_valid(_inside):
+		_inside.visible = eye.y < _row.sea + CALM_TOP_M
 
 
 func show_slices(sides: Array) -> void:
