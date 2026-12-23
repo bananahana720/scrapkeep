@@ -122,11 +122,7 @@
   {"id": "firing", "kind": "firing", "y": null, "every_s": [90, 150], "rise_s": 6, "for_s": 20, "of": [["great_hearth_1", "great_hearth_2", "great_hearth_3", "great_hearth_4", "great_hearth_5", "great_hearth_6", "great_draught"], ["bottle_2"], ["bottle_3"], ["bottle_1"]]}
  ],
  "event_rows": [],
- "home_rows": [
-  {"id": "floor_stokers", "enemy": "chaser", "site": "crater", "landform": "meteor_crater", "advantage": "The yard floor is flat and wide, and a lunge crosses it.", "counter": "Come down a bank fast and go through them.", "reinforce": {"from_tier": 1, "every_s": 30, "max_alive": 4, "pack": "kilns_stokers"}, "break": {"by": "ram", "hp": 60, "scrap": 14}, "stops_kind": true, "dormant": false, "post": {"at": [24, 66], "yaw_deg": 200}},
-  {"id": "salt_rakers", "enemy": "prop_crew", "site": "salt_hill", "landform": "travertine_terrace", "advantage": "They hold the pans, where a slow ball slides away from them.", "counter": "Drop on them from the pan above.", "reinforce": {"from_tier": 1, "every_s": 30, "max_alive": 4, "pack": "kilns_rakers"}, "break": {"by": "slam", "hp": 60, "scrap": 14}, "stops_kind": true, "dormant": false, "post": {"at": [-224, -217], "yaw_deg": 40}},
-  {"id": "hall_lamps", "enemy": "lamp_swarm", "site": "scorched_bank", "landform": "lava_tube", "advantage": "They hang over the long bank and drift with whoever slows.", "counter": "Keep the speed of the bank and roll through the light.", "reinforce": {"from_tier": 1, "every_s": 30, "max_alive": 4, "pack": "kilns_lamps"}, "break": {"by": "ram", "hp": 60, "scrap": 14}, "stops_kind": true, "dormant": false, "post": {"at": [162, -110], "yaw_deg": 300}}
- ],
+ "home_rows": [],
  "contraption_rows": [],
  "weather_rows": [
   {"id": "still_night", "kind": "clear", "trigger": {"on": "always"}, "lead_s": 0, "live_s": 0, "gap_s": 0, "fog": {"density": 0, "color": "#2c3a54"}, "sky": "clear", "sound": "canyon_dawn_bed", "event_odds": {}, "handling": "none"}

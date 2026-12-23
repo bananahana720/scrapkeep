@@ -1,6 +1,7 @@
 extends SceneTree
 
 # PLANT --plant-hard-cart -> [no push takes speed from the ball, 60 Hz]
+# PLANT --plant-lie-there -> [nothing they knock over is between ball and camera, 26 m/s, 60 Hz]
 # PLANT --plant-late-pots -> [no pot comes down beside or behind a ball that rolls past, 25 m/s]
 
 const T := preload("res://tests/support/t.gd")
@@ -64,6 +65,9 @@ func _initialize() -> void:
 	_check_standing()
 	for rate: int in RATES:
 		_check_runaway(rate)
+		_check_from_above(rate)
+		_check_pusher(rate)
+		_check_view(rate)
 	_check_place()
 	quit(_t.verdict())
 
@@ -75,7 +79,11 @@ func _crew(ball: Ball, seed_value: int, from := Vector3(0, 0, -30), to := Vector
 	works.set_physics_process(false)
 	var crew: Stokers = Late.new() if T.plant_active("--plant-late-pots") else Stokers.new()
 	root.add_child(crew)
-	crew.setup(ball, works, CrewDefs.STOKERS, func(_x, z): return -falls * z, from, to, seed_value)
+	var row: Dictionary = CrewDefs.STOKERS.duplicate(true)
+	if T.plant_active("--plant-lie-there"):
+		row.flung.body_m = 0.0
+		row.flung.cart_m = 0.0
+	crew.setup(ball, works, row, func(_x, z): return -falls * z, from, to, seed_value)
 	return crew
 
 
@@ -195,6 +203,8 @@ func _check_runaway(rate: int) -> void:
 	crew.cart_at = Vector3.ZERO
 	ball.at = Vector3(0.4, 1.0 - SLOPE * 14.0, 14.0)
 	var told := {"ran": 0.0, "from": 0.0, "tipped": 0.0, "to": 0.0, "burns": 0, "behind": 0, "righted": false}
+	# When one of them comes by the ball, and how far beside it.
+	var by := {"at": 0.0, "beside": 0.0}
 	crew.ran_away.connect(func():
 		told.ran = crew.clock
 		told.from = crew.cart_at.z)
@@ -209,11 +219,108 @@ func _check_runaway(rate: int) -> void:
 		crew.step(1.0 / rate)
 		ball.state.velocity += Vector3(ball.pull.x, 0, ball.pull.z) / rate
 		ball.at += ball.state.velocity / rate
+		if told.ran > 0.0 and by.at == 0.0:
+			var one: Vector3 = crew.folk[CrewDefs.STOKERS.passer.who].at
+			if one.z > ball.at.z:
+				by.at = crew.clock - told.ran
+				by.beside = absf(one.x - ball.at.x)
+	_t.check("one of them comes by close beside the ball, %d Hz" % rate, by.at > 0.0 and by.at < 1.6 and by.beside < 6.0 and by.beside > 2.0, "%.1f m beside after %.2f s" % [by.beside, by.at])
 	_t.check("on a slope the cart pushes a slow ball aside and gets away, %d Hz" % rate, told.ran > 0.0)
 	_t.check("it tips by itself further down and burns there, %d Hz" % rate, told.tipped > told.ran and told.to - told.from > 20.0 and told.burns >= CrewDefs.STOKERS.hearth.pieces, "%.0f m in %.1f s" % [told.to - told.from, told.tipped - told.ran])
 	_t.check("all four are after it, and then they set it up again, %d Hz" % rate, told.behind == 4 and told.righted, "%d behind it" % told.behind)
 	crew.works.free()
 	crew.free()
+
+
+# On the slope a ball rolls down faster and faster.
+func _roll_down(crew: Stokers, ball: Ball, dt: float) -> void:
+	ball.pull = Vector3.ZERO
+	crew.step(dt)
+	ball.state.velocity += (Vector3(ball.pull.x, 0, ball.pull.z) + Vector3(0, 0, 26.0 * SLOPE * 5.0 / 7.0)) * dt
+	ball.at += ball.state.velocity * dt
+	ball.at.y = 1.0 - SLOPE * ball.at.z
+
+
+# Slowly down at them: the cart is away before the ball is there and runs on ahead of it with the four between. Fast: it is hit.
+func _check_from_above(rate: int) -> void:
+	for speed: float in [8.0, 12.0, 17.0, 26.0]:
+		for up: bool in [false, true]:
+			var ball := Ball.new()
+			var crew := _crew(ball, 4, Vector3(0, 0, -30), Vector3(0, 0, 30), SLOPE)
+			while (crew.cart_way.z < 0.0) != up:
+				crew.reset()
+			ball.at = crew.cart_at + Vector3(0.3, 1.0, -45.0)
+			ball.state.velocity = Vector3(0, -SLOPE * speed, speed)
+			var told := {"ran": 0.0, "hit": false}
+			crew.ran_away.connect(func(): told.ran = crew.clock)
+			crew.tipped.connect(func(_at, _way, closing): told.hit = told.hit or closing > 0.0)
+			var nearest := INF
+			var between := 0
+			for i in int(8.0 * rate):
+				_roll_down(crew, ball, 1.0 / rate)
+				if told.ran > 0.0 and crew.clock - told.ran < 2.0:
+					nearest = minf(nearest, crew.cart_at.z - ball.at.z)
+					between = maxi(between, crew.folk.filter(func(one): return one.at.z > ball.at.z and one.at.z < crew.cart_at.z).size())
+			var how := "%d m/s, on its way %s, %d Hz" % [speed, "up" if up else "down", rate]
+			if speed < CrewDefs.STOKERS.runaway.slower_than - 3.0 + 0.1:
+				_t.check("the cart runs ahead of a ball that comes down, " + how, told.ran > 0.0 and nearest > 4.0, "%.1f m ahead at least" % nearest)
+				_t.eq("with the four between, " + how, between, 4)
+			else:
+				_t.check("a fast one from above hits it, " + how, told.hit and told.ran == 0.0)
+			crew.works.free()
+			crew.free()
+
+
+# From above past the cart and into one of them: it slips from the others' hands.
+func _check_pusher(rate: int) -> void:
+	var ball := Ball.new()
+	var crew := _crew(ball, 4, Vector3(0, 0, -30), Vector3(0, 0, 30), SLOPE)
+	while crew.cart_way.z < 0.0:
+		crew.reset()
+	var told := {"ran": 0.0, "over": 0}
+	crew.ran_away.connect(func(): told.ran = crew.clock)
+	crew.knocked_over.connect(func(_who, _v): told.over += 1)
+	ball.at = crew.folk[1].at + Vector3(-1.9, 1.0, -7.0)
+	ball.state.velocity = Vector3(0, -SLOPE * 24.0, 24.0)
+	for i in rate:
+		_roll_down(crew, ball, 1.0 / rate)
+	_t.check("one of them goes over and the cart gets away, %d Hz" % rate, told.over >= 1 and told.ran > 0.0, "%d over" % told.over)
+	crew.works.free()
+	crew.free()
+
+
+# From the ball back to where the camera hangs lies nothing of theirs, once the ball is through.
+func _check_view(rate: int) -> void:
+	for speed: float in [15.0, 26.0, 40.0]:
+		var least := INF
+		var over := 0
+		var sides := {}
+		for beside: float in [-0.9, 0.0, 0.7]:
+			var ball := Ball.new()
+			var crew := _crew(ball, 4)
+			ball.at = crew.cart_at + Vector3(beside, 1.0, 55.0)
+			ball.state.velocity = Vector3(0, 0, -speed)
+			var hit := {"yes": false}
+			crew.tipped.connect(func(_at, _way, _closing): hit.yes = true)
+			for i in int((60.0 / speed + 2.0) * rate):
+				ball.pull = Vector3.ZERO
+				crew.step(1.0 / rate)
+				ball.at += ball.state.velocity / rate
+				if not hit.yes:
+					continue
+				var things := crew.folk.filter(func(one): return one.down > 0.0).map(func(one): return [one.at, CrewDefs.STOKERS.wide * 0.5]) + [[crew.cart_at, CrewDefs.STOKERS.cart.size[2] * 0.5]]
+				over = maxi(over, things.size() - 1)
+				for one in crew.folk:
+					if one.down > 0.0 and absf(one.at.x - ball.at.x) > 5.0:
+						sides[signf(one.at.x - ball.at.x)] = true
+				for thing: Array in things:
+					var behind: float = thing[0].z - ball.at.z
+					if behind > 4.0 and behind < 11.0:
+						least = minf(least, absf(thing[0].x - ball.at.x) - thing[1])
+			crew.works.free()
+			crew.free()
+		_t.check("nothing they knock over is between ball and camera, %d m/s, %d Hz" % [speed, rate], least > 5.0 and over > 0, "%.1f m beside the line at least, %d over" % [least, over])
+		_t.eq("they part to both sides, %d m/s, %d Hz" % [speed, rate], sides.size(), 2)
 
 
 # A ball that goes round and round them at 17 m for twelve seconds: one pot after another, never two at once.
@@ -243,9 +350,13 @@ func _check_place() -> void:
 		var carts := PackedVector2Array()
 		var burns := PackedVector2Array()
 		var strayed := 0.0
+		var thrown := 0.0
 		for seed_value in 3:
-			strayed = maxf(strayed, _tease(yard, seed_value, carts, burns))
+			var far := _tease(yard, seed_value, carts, burns)
+			strayed = maxf(strayed, far.x)
+			thrown = maxf(thrown, far.y)
 		_t.check("%s: the cart keeps to its line" % id, strayed < CrewDefs.STOKERS.cart.strays + 0.2, "%.1f m" % strayed)
+		_t.check("%s: a cart that is hit lands no farther from it than it is thrown" % id, thrown < CrewDefs.STOKERS.cart.strays + CrewDefs.STOKERS.flung.cart_m + 0.2, "%.1f m" % thrown)
 		var out := 0.0
 		for at in carts:
 			out = maxf(out, at.distance_to(yard.level.at))
@@ -269,13 +380,14 @@ func _check_place() -> void:
 		and is_equal_approx(CrewDefs.off_the_door(south, Vector2(0, -40)), 4.0))
 
 
-# How far the cart strays from its line. Where it goes and what burns is added to `carts` and `burns`.
-func _tease(yard: Dictionary, seed_value: int, carts: PackedVector2Array, burns: PackedVector2Array) -> float:
+# How far the cart strays from its line: pushed, and from being hit until it is back. Where it goes and what burns is added to `carts` and `burns`.
+func _tease(yard: Dictionary, seed_value: int, carts: PackedVector2Array, burns: PackedVector2Array) -> Vector2:
 	var from := Vector3(yard.from.x, 0, yard.from.y)
 	var to := Vector3(yard.to.x, 0, yard.to.y)
 	var ball := Ball.new()
 	var crew := _crew(ball, seed_value + 1, from, to)
-	var strayed := 0.0
+	var strayed := Vector2.ZERO
+	var hit := false
 	var rounds := 0
 	for i in 120 * 60:
 		if i % 150 == 0:
@@ -287,7 +399,12 @@ func _tease(yard: Dictionary, seed_value: int, carts: PackedVector2Array, burns:
 		ball.pull = Vector3.ZERO
 		crew.step(1.0 / 60)
 		ball.at += ball.state.velocity / 60.0 if i % 150 < 95 else Vector3.ZERO
-		strayed = maxf(strayed, crew.cart_at.distance_to(Geometry3D.get_closest_point_to_segment(crew.cart_at, from, to)))
+		var far := crew.cart_at.distance_to(Geometry3D.get_closest_point_to_segment(crew.cart_at, from, to))
+		hit = crew.state == Stokers.TIPPED or (hit and far > CrewDefs.STOKERS.cart.strays)
+		if hit:
+			strayed.y = maxf(strayed.y, far)
+		else:
+			strayed.x = maxf(strayed.x, far)
 		carts.append(Vector2(crew.cart_at.x, crew.cart_at.z))
 		for fire in crew.fires:
 			var at := Vector2(fire.at.x, fire.at.z)

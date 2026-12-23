@@ -90,7 +90,7 @@ func _view(r: Dictionary) -> Node3D:
 			up = HeatWorks.SUNK_M.fire - r.size.y * 0.5 + 0.05
 			color = BLUE if r.row.has("top") else FIRE
 			glow = 1.6
-			view.add_child(_flames(r.size, r.row.has("top")))
+			view.add_child(flames(r.size, r.row.has("top")))
 		"pool":
 			mesh.size.y = 0.1
 			up = 0.08
@@ -100,7 +100,7 @@ func _view(r: Dictionary) -> Node3D:
 			color = GLAZE if r.row.get("form", "") == "glass" else WAX
 			glow = 0.12
 			if r.row.has("loose"):
-				var gap := _flames(Vector3(r.size.x, 0.2, 3.0), false)
+				var gap := flames(Vector3(r.size.x, 0.2, 3.0), false)
 				gap.position.y = -r.size.y * 0.5
 				gap.emitting = false
 				view.add_child(gap)
@@ -141,7 +141,7 @@ func _fuse(r: Dictionary) -> Node3D:
 	var look := paint(Color.WHITE, 0.0)
 	look.vertex_color_use_as_albedo = true
 	rope.material_override = look
-	var spark := _cloud(60, 0.5, Vector2(0.5, 0.5), Color(1.0, 0.85, 0.5, 1.0), Color(1.0, 0.3, 0.05, 0.0))
+	var spark := cloud(60, 0.5, Vector2(0.5, 0.5), Color(1.0, 0.85, 0.5, 1.0), Color(1.0, 0.3, 0.05, 0.0))
 	var fly: ParticleProcessMaterial = spark.process_material
 	fly.direction = Vector3.UP
 	fly.spread = 70.0
@@ -283,7 +283,7 @@ static func paint(color: Color, glow: float) -> StandardMaterial3D:
 	return look
 
 
-static func _cloud(count: int, life: float, size: Vector2, color: Color, fade: Color) -> GPUParticles3D:
+static func cloud(count: int, life: float, size: Vector2, color: Color, fade: Color) -> GPUParticles3D:
 	var out := GPUParticles3D.new()
 	out.amount = count
 	out.lifetime = life
@@ -314,8 +314,8 @@ static func _cloud(count: int, life: float, size: Vector2, color: Color, fade: C
 	return out
 
 
-static func _flames(size: Vector3, blue: bool) -> GPUParticles3D:
-	var out := _cloud(int(size.x * size.z * 0.5), 0.7, Vector2(1.6, 2.4), Color(0.35, 0.65, 1.0, 0.55) if blue else Color(1.0, 0.72, 0.3, 0.55), Color(0.2, 0.1, 0.9, 0.0) if blue else Color(0.9, 0.2, 0.05, 0.0))
+static func flames(size: Vector3, blue: bool) -> GPUParticles3D:
+	var out := cloud(int(size.x * size.z * 0.5), 0.7, Vector2(1.6, 2.4), Color(0.35, 0.65, 1.0, 0.55) if blue else Color(1.0, 0.72, 0.3, 0.55), Color(0.2, 0.1, 0.9, 0.0) if blue else Color(0.9, 0.2, 0.05, 0.0))
 	var way: ParticleProcessMaterial = out.process_material
 	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	way.emission_box_extents = Vector3(size.x * 0.5, 0.1, size.z * 0.5)
@@ -329,7 +329,7 @@ static func _flames(size: Vector3, blue: bool) -> GPUParticles3D:
 
 # Air is seen by what it carries: sparks along the whole draught, faster than a ball rolls.
 static func _embers(size: Vector3) -> GPUParticles3D:
-	var out := _cloud(int(clampf(size.x * size.z * 0.06, 40.0, 320.0)), 1.5, Vector2(0.4, 0.4), Color(1.0, 0.7, 0.3, 0.9), Color(1.0, 0.25, 0.05, 0.0))
+	var out := cloud(int(clampf(size.x * size.z * 0.06, 40.0, 320.0)), 1.5, Vector2(0.4, 0.4), Color(1.0, 0.7, 0.3, 0.9), Color(1.0, 0.25, 0.05, 0.0))
 	var way: ParticleProcessMaterial = out.process_material
 	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	way.emission_box_extents = Vector3(size.x * 0.5, minf(size.y, 16.0) * 0.5, size.z * 0.5)
@@ -343,7 +343,7 @@ static func _embers(size: Vector3) -> GPUParticles3D:
 
 
 func _puff(at: Vector3, heat: float) -> void:
-	var out := _cloud(70, 1.6, Vector2(5, 5), Color(0.95, 0.97, 1.0, 0.3), Color(0.8, 0.86, 0.95, 0.0))
+	var out := cloud(70, 1.6, Vector2(5, 5), Color(0.95, 0.97, 1.0, 0.3), Color(0.8, 0.86, 0.95, 0.0))
 	out.one_shot = true
 	out.explosiveness = 0.94
 	var way: ParticleProcessMaterial = out.process_material
@@ -376,7 +376,7 @@ func _dress_ball() -> void:
 	_shell.material_override = _shell_look
 	add_child(_shell)
 	_shell.top_level = true
-	_sparks = _cloud(90, 0.8, Vector2(0.35, 0.35), Color(1.0, 0.8, 0.4, 1.0), Color(1.0, 0.25, 0.05, 0.0))
+	_sparks = cloud(90, 0.8, Vector2(0.35, 0.35), Color(1.0, 0.8, 0.4, 1.0), Color(1.0, 0.25, 0.05, 0.0))
 	var way: ParticleProcessMaterial = _sparks.process_material
 	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	way.emission_sphere_radius = 0.9
@@ -386,7 +386,7 @@ func _dress_ball() -> void:
 	_sparks.local_coords = false
 	add_child(_sparks)
 	_sparks.top_level = true
-	_trail = _cloud(80, 1.1, Vector2(2.6, 2.6), Color(0.95, 0.97, 1.0, 0.4), Color(0.8, 0.86, 0.95, 0.0))
+	_trail = cloud(80, 1.1, Vector2(2.6, 2.6), Color(0.95, 0.97, 1.0, 0.4), Color(0.8, 0.86, 0.95, 0.0))
 	_trail.local_coords = false
 	_trail.emitting = false
 	add_child(_trail)

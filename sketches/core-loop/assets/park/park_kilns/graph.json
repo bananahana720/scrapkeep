@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "8b2335f005061f2528316dde0abcf0e271ce2d00fe24976f936934e53955fc26",
+  "bake_sha256": "16cfd58bbcfeddf8f4b0da13b3df71b50cc90b74854ee779e489be5265fe5474",
   "beacon_ok": false,
   "breaches": [
     {
@@ -19,18 +19,6 @@
       "detail": "a enemy_camp is none of on-line, reward or risk",
       "pocket": "hall_camp",
       "rule": "count"
-    },
-    {
-      "action": "move",
-      "detail": "within 40 m of the door: home salt_rakers (site salt_hill)",
-      "pocket": "rake_camp",
-      "rule": "clear_ring"
-    },
-    {
-      "action": "move",
-      "detail": "within 40 m of the door: home hall_lamps (site scorched_bank)",
-      "pocket": "hall_camp",
-      "rule": "clear_ring"
     }
   ],
   "bytes": 1732022,
@@ -55,12 +43,10 @@
   "longest_est_m": 3211,
   "map": "park_kilns",
   "nodes": 40401,
-  "park_sha256": "5ec530bff015a41aef558a371e996a64567643bd9987ba2ad5720865d939b084",
+  "park_sha256": "3748f34aa6fe21aa96f8718ce91eb660ff27220ed4529a696fb04a8c233b7f82",
   "pockets": [
     {
-      "clear_ring": [
-        "home salt_rakers (site salt_hill)"
-      ],
+      "clear_ring": [],
       "d_landmark": 771,
       "d_spawn": 444,
       "detour_m": 203,
@@ -87,9 +73,7 @@
       "site": "salt_hill"
     },
     {
-      "clear_ring": [
-        "home hall_lamps (site scorched_bank)"
-      ],
+      "clear_ring": [],
       "d_landmark": 650,
       "d_spawn": 531,
       "detour_m": 177,

@@ -81,7 +81,16 @@ const STOKERS := {
 	"sees_wide": 4.5,
 	"stay_s": 0.8,
 	# A cart that has pushed somebody aside where the ground falls this much gets away from them. It runs down until it tips.
-	"runaway": {"falls": 0.04, "gains": 7.0, "most": 17.0, "for_s": 2.6, "turn_dps": 50.0, "weaves": 0.45, "weave_s": 0.8},
+	"runaway": {"falls": 0.04, "gains": 7.0, "most": 17.0, "for_s": 2.6, "turn_dps": 50.0, "weaves": 0.45, "weave_s": 0.8,
+		# A ball that comes from above slower than "slower_than" does not find them behind the cart: it slips out of their hands
+		# and starts at "starts", ahead of the ball, and runs longer. The same when a ball from above takes one of them off it.
+		"slower_than": 20.0, "starts": 5.0, "ahead_for_s": 4.5},
+	# When it got away uphill of the ball, one of them comes by close beside it on the cart's side, so that you turn round.
+	"passer": {"who": 3, "beside_m": 4.0, "late_s": 0.2, "past_m": 5.0},
+	# What a fast ball knocks over lands so far to the side of its line that nothing of it is between ball and camera, which
+	# hangs "behind_m" behind the ball, and little of it in the picture, which is wide. Whoever is nearer to the line than "split_m"
+	# goes the way his own place is, so that they part.
+	"flung": {"body_m": 9.0, "cart_m": 8.5, "split_m": 1.8, "behind_m": 8.0, "most_s": 0.45},
 	# After it, one behind the other, faster than they ever run otherwise.
 	"chase": [[-0.7, -5.0], [0.8, -6.2], [-1.0, -7.6], [0.6, -9.0]],
 	"chase_run": 13.0,
@@ -101,7 +110,7 @@ const STOKERS := {
 # Where a crew works, in map metres (x, z): one row per place, and nothing about the place anywhere else. The cart goes to
 # and fro between "from" and "to". "hearth" is the standing fire it starts from, eight metres clear of it.
 const PLACES := {
-	"top_yard": {"map": "park_kilns", "crew": STOKERS, "from": Vector2(-43.7, 482.9), "to": Vector2(-40.0, 505.0), "hearth": Vector2(-45.0, 475.0),
+	"top_yard": {"map": "park_kilns", "at_work": true, "crew": STOKERS, "from": Vector2(-43.7, 482.9), "to": Vector2(-40.0, 505.0), "hearth": Vector2(-45.0, 475.0),
 		# All of it is level.
 		"level": {"at": Vector2(0.0, 440.0), "radius_m": 88.0}},
 }
@@ -133,3 +142,9 @@ static func off_the_door(door: Dictionary, at: Vector2) -> float:
 	var half: float = door.house_m * 0.5
 	var ahead := off.dot(look)
 	return Vector2(maxf(0.0, absf(off.dot(look.orthogonal())) - half), maxf(0.0, maxf(half - ahead, ahead - half - door.free_m))).length()
+
+
+# The places of a map where a crew is at work. While there is one, nobody else is sent to that map: "at_work" false brings
+# its packs back.
+static func at_work(map: String) -> Array:
+	return PLACES.keys().filter(func(id: String) -> bool: return PLACES[id].map == map and PLACES[id].at_work)

@@ -1,7 +1,8 @@
 extends Node3D
 # Four who push a cart of coals to and fro and throw burning pots in front of a ball that comes near. A pot leaves a patch
 # of fire (heat_works.gd), and a ball that rolls through it glows. When the ball comes at them they get behind the cart and
-# push it at the ball. Where the ground falls it then gets away from them, and they run after it until it tips. Hit, the
+# push it at the ball. Where the ground falls it gets away from them, ahead of a ball that comes down slowly, and they run
+# after it until it tips. Hit, the
 # cart tips and its coals make one long hearth the way the ball went. From the side they go over like skittles, get up and
 # go on. Nothing here is solid and nothing takes speed. Rows: crew_defs.gd.
 
@@ -37,6 +38,8 @@ var cart_at := Vector3.ZERO
 var cart_way := Vector3.FORWARD
 # 0 upright, 1 on its side.
 var tip := 0.0
+# To its right or to its left.
+var tip_side := 1
 var folk: Array[Dictionary] = []
 var fires: Array[Dictionary] = []
 var pots: Array[Dictionary] = []
@@ -44,6 +47,9 @@ var _ends: Array[Vector3] = []
 var _to := 0
 var _until := 0.0
 var _run := 0.0
+# Which side of the ball the one who comes by it runs on, 0 for nobody.
+var _passes := 0
+var _cart_flung := {}
 var _pot_in := 0.0
 # The curve the ball is rolling, radians a second, and which way it rolled a tick ago.
 var _bend := 0.0
@@ -73,6 +79,8 @@ func reset() -> void:
 	folk.clear()
 	state = WORK
 	tip = 0.0
+	_passes = 0
+	_cart_flung = {}
 	_rest = 0.0
 	_bend = 0.0
 	_rolled = Vector3.ZERO
@@ -81,7 +89,7 @@ func reset() -> void:
 	cart_way = cart_at.direction_to(_ends[_to])
 	_pot_in = _rng.randf_range(0.6, row.pots.every_s)
 	for i in int(row.count):
-		folk.append({"at": _spot(row.spots[i]), "way": cart_way, "speed": 0.0, "down": 0.0, "winds": 0.0, "to": Vector3.INF,
+		folk.append({"at": _spot(row.spots[i]), "way": cart_way, "speed": 0.0, "down": 0.0, "winds": 0.0, "to": Vector3.INF, "flung": {},
 			# Nobody is quite as quick as the next one.
 			"quick": _rng.randf_range(0.85, 1.1), "late": _rng.randf_range(0.0, 0.18)})
 
@@ -123,6 +131,9 @@ func _look(here: Vector3, velocity: Vector3) -> void:
 		return
 	var coming := BallSense.sense(here, velocity, 0.0, cart_at, row.sees_wide)
 	if coming.hits() and coming.touch < row.sees_s and _flat(velocity).length() > 4.0:
+		if _flat(velocity).length() < row.runaway.slower_than and _from_above(here, velocity):
+			_let_go()
+			return
 		if state == WORK:
 			state = BRACE
 			for i in folk.size():
@@ -131,6 +142,34 @@ func _look(here: Vector3, velocity: Vector3) -> void:
 		_until = clock + row.stay_s
 	elif state == BRACE and clock >= _until:
 		state = WORK
+
+
+# Whether the ground falls enough here for the cart to run, and the ball comes down it.
+func _from_above(here: Vector3, velocity: Vector3) -> bool:
+	var down := _slope()
+	return down.length() >= row.runaway.falls and _flat(velocity).normalized().dot(down.normalized()) > 0.6 and _flat(cart_at - here).dot(down) > 0.0
+
+
+# The way the ground falls at the cart, metres a metre.
+func _slope() -> Vector3:
+	return Vector3(_on_ground(cart_at + Vector3.LEFT).y - _on_ground(cart_at + Vector3.RIGHT).y, 0.0,
+		_on_ground(cart_at + Vector3.FORWARD).y - _on_ground(cart_at + Vector3.BACK).y) * 0.5
+
+
+# It slips out of their hands downhill. A cart that was on its way up rolls back.
+func _let_go() -> void:
+	if cart_way.dot(_slope()) < 0.0:
+		cart_way = -cart_way
+	_get_away(row.runaway.starts, row.runaway.ahead_for_s)
+
+
+func _get_away(speed: float, seconds: float) -> void:
+	state = RUNAWAY
+	_run = speed
+	_until = clock + seconds
+	for one in folk:
+		one.winds = 0.0
+	ran_away.emit()
 
 
 func pushers() -> int:
@@ -143,6 +182,8 @@ func pushers() -> int:
 
 func _step_cart(delta: float, here: Vector3, velocity: Vector3) -> void:
 	if state == TIPPED:
+		if not _cart_flung.is_empty():
+			cart_at = _on_ground(_fly(_cart_flung, delta))
 		tip = move_toward(tip, 1.0 if clock < _until else 0.0, delta / (0.35 if clock < _until else row.cart.right_s))
 		if clock >= _until and tip <= 0.0:
 			state = WORK
@@ -184,9 +225,8 @@ func _falls() -> float:
 # Nobody pushes it: down the steepest way, faster and faster and weaving, until it tips over by itself.
 func _run_on(delta: float, here: Vector3, velocity: Vector3) -> void:
 	_run = minf(_run + row.runaway.gains * delta, row.runaway.most)
-	var slope := Vector3(_on_ground(cart_at + Vector3.LEFT).y - _on_ground(cart_at + Vector3.RIGHT).y, 0.0,
-		_on_ground(cart_at + Vector3.FORWARD).y - _on_ground(cart_at + Vector3.BACK).y)
-	if slope.length() > 0.01:
+	var slope := _slope()
+	if slope.length() > 0.005:
 		var weave: float = row.runaway.weaves * sin(TAU * clock / row.runaway.weave_s)
 		cart_way = _turned(cart_way, slope.normalized().rotated(Vector3.UP, weave), deg_to_rad(row.runaway.turn_dps) * delta)
 	cart_at = _on_ground(cart_at + cart_way * _run * delta)
@@ -218,7 +258,7 @@ func _meet_cart(here: Vector3, velocity: Vector3, speed: float) -> void:
 		return
 	# The ball's own run tips it. Whoever stands in its way is only pushed aside.
 	if -_flat(velocity).dot(off.normalized()) >= row.tips_at:
-		_tip(velocity, closing)
+		_tip(velocity, closing, here)
 	elif _rest <= 0.0:
 		_rest = row.shove.rest_s
 		var right := cart_way.cross(Vector3.UP)
@@ -226,15 +266,32 @@ func _meet_cart(here: Vector3, velocity: Vector3, speed: float) -> void:
 		_pushes.append({"change": Sweepers.turned_off(velocity, right * side) * row.shove.side + Vector3.UP * row.shove.up, "over": row.shove.over_s, "left": row.shove.over_s})
 		shoved.emit(side)
 		if state != RUNAWAY and _falls() >= row.runaway.falls:
-			state = RUNAWAY
-			_run = speed
-			_until = clock + row.runaway.for_s
-			for one in folk:
-				one.winds = 0.0
-			ran_away.emit()
+			_passes = -side
+			_get_away(speed, row.runaway.for_s)
 
 
-func _tip(velocity: Vector3, closing: float) -> void:
+# Out of the line of a ball that is `here`, to the side it is on already or else to `or_side`, far enough and before the camera is there.
+func _off_the_line(at: Vector3, here: Vector3, velocity: Vector3, metres: float, or_side: int) -> Dictionary:
+	var way := _flat(velocity).normalized()
+	var right := way.cross(Vector3.UP)
+	var off := _flat(at - here).dot(right)
+	var side := signf(off) if absf(off) > row.flung.split_m else float(or_side)
+	return {"from": at, "to": at + right * side * maxf(0.0, metres - off * side), "gone": 0.0,
+		"whole": minf(row.flung.most_s, row.flung.behind_m / maxf(_flat(velocity).length(), 1.0))}
+
+
+static func _fly(flung: Dictionary, delta: float) -> Vector3:
+	flung.gone = minf(flung.gone + delta, flung.whole)
+	return (flung.from as Vector3).lerp(flung.to, ease(flung.gone / flung.whole, 0.5))
+
+
+# Tipped by a ball that is `here`, or by itself.
+func _tip(velocity: Vector3, closing: float, here := Vector3.INF) -> void:
+	_passes = 0
+	_cart_flung = {}
+	if here.is_finite():
+		_cart_flung = _off_the_line(cart_at, here, velocity, row.flung.cart_m, 1 if _flat(cart_at - here).dot(_flat(velocity).cross(Vector3.UP)) >= 0.0 else -1)
+		tip_side = 1 if (_cart_flung.to - _cart_flung.from).dot(cart_way.cross(Vector3.UP)) >= 0.0 else -1
 	state = TIPPED
 	_until = clock + row.cart.lie_s
 	var way := _flat(velocity).normalized() if _flat(velocity).length() > 1.0 else -cart_way
@@ -334,11 +391,15 @@ func _step_folk(delta: float, here: Vector3, velocity: Vector3) -> void:
 		var one := folk[i]
 		if one.down > 0.0:
 			one.down -= delta
+			if not one.flung.is_empty():
+				one.at = _on_ground(_fly(one.flung, delta))
 			continue
 		var place := _spot(row.braced[i] if state == BRACE else (row.chase[i] if state == RUNAWAY else row.spots[i]))
 		if state == TIPPED:
 			# Round the cart, looking at it.
 			place = _on_ground(cart_at + Vector3.BACK.rotated(Vector3.UP, TAU * i / folk.size() + 0.4) * 3.4)
+		if state == RUNAWAY:
+			place = _after_it(i, place, here)
 		var off := _flat(place - one.at)
 		if state == BRACE and clock < _until - row.stay_s - row.sees_s + one.late:
 			off = Vector3.ZERO
@@ -348,6 +409,27 @@ func _step_folk(delta: float, here: Vector3, velocity: Vector3) -> void:
 		var look := _flat(here - one.at) if one.winds > 0.0 else (_flat(cart_at - one.at) if state == TIPPED else cart_way)
 		one.way = _turned(one.way, look.normalized(), TAU * delta)
 		_bowl(i, here, velocity)
+
+
+# Whoever stands in the way of a cart that has got away gets out of it first. The one who comes by the ball keeps beside it
+# until he is past.
+func _after_it(i: int, place: Vector3, here: Vector3) -> Vector3:
+	var at: Vector3 = folk[i].at
+	var right := cart_way.cross(Vector3.UP)
+	var off := _flat(at - cart_at)
+	var across := off.dot(right)
+	if off.dot(cart_way) > -row.cart.size[2] * 0.5 - 0.5 and absf(across) < row.cart.size[0] * 0.5 + row.wide * 0.5:
+		return at + right * (3.0 if across >= 0.0 else -3.0)
+	if _passes == 0 or i != row.passer.who:
+		return place
+	if clock < _until - row.runaway.for_s + row.passer.late_s:
+		return at
+	var past := _flat(at - here).dot(cart_way)
+	if past > row.passer.past_m:
+		_passes = 0
+		return place
+	var beside: Vector3 = right * _passes * row.passer.beside_m
+	return _on_ground(here + beside + cart_way * (row.passer.past_m + 3.0 if past > -2.0 or absf(_flat(at - here).dot(right) - _passes * row.passer.beside_m) < 1.0 else 0.0))
 
 
 # The cart in front of them takes the ball first. From anywhere else they go over, and the ball feels nothing.
@@ -361,7 +443,10 @@ func _bowl(i: int, here: Vector3, velocity: Vector3) -> void:
 		return
 	one.down = row.down_s + row.up_s
 	one.winds = 0.0
+	one.flung = _off_the_line(one.at, here, velocity, row.flung.body_m, 1 if i % 2 == 0 else -1)
 	knocked_over.emit(i, velocity)
+	if state != TIPPED and state != RUNAWAY and _from_above(here, velocity):
+		_let_go()
 
 
 func _pay_out(delta: float) -> void:

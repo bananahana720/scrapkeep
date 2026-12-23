@@ -2,6 +2,7 @@ extends Node
 
 const Audio := preload("res://src/presentation/audio.gd")
 const HeatView := preload("res://src/presentation/heat_view.gd")
+const StokerView := preload("res://src/presentation/stoker_view.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
@@ -92,6 +93,8 @@ const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
 const SET_KEY := "set:"
 const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
 # Loaded when the hole is opened: it brings the far land, and none of that belongs at the title.
+const CREW_HEARD_M := 55.0
+const CREW_FAINTER_M := 45.0
 const CRATER_SCENERY := "res://src/presentation/crater_scenery.gd"
 
 
@@ -111,6 +114,13 @@ func light_hole(ride: Node, on: bool) -> void:
 		load(CRATER_SCENERY).take_surface(ride)
 	else:
 		GraphicsPreset.clear_lighting(environment, "hole")
+
+
+# A crew is heard from far off: its sound comes from its own side, close enough to be let through, and fainter with the way.
+func _hear_crew(at: Vector3, db: float, pitch: float, sound: String) -> void:
+	var here: Vector3 = ctx.player.shown_position()
+	var far := maxf(0.0, at.distance_to(here) - CREW_HEARD_M)
+	audio.play_at("boss_phase_changed", here + (at - here).limit_length(CREW_HEARD_M), db - far / CREW_FAINTER_M, pitch, "SFX", sound)
 
 
 func setup(ctx_ref, staged := false) -> void:
@@ -152,6 +162,9 @@ func setup(ctx_ref, staged := false) -> void:
 		var heat_view := HeatView.new()
 		add_child(heat_view)
 		ctx.events.heat_laid.connect(func(works: Node3D) -> void: heat_view.show_works(ctx.player, works))
+		ctx.events.crews_laid.connect(func(crews: Node3D) -> void:
+			for i in crews.crews.size():
+				StokerView.new().show_crew(crews.crews[i], _hear_crew, i + 1))
 	machine_fx = MachineFx.new()
 	add_child(machine_fx)
 	machine_fx.setup(ctx)

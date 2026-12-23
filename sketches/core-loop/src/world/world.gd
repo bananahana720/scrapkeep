@@ -17,6 +17,7 @@ const Launch := preload("res://src/world/launch.gd")
 const CodexWorld := preload("res://src/world/codex_world.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
+const Crews := preload("res://src/world/crews.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
 const TerrainEventView := preload("res://src/world/terrain_event_view.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -97,6 +98,7 @@ var discoveries: Array = []
 
 var contraptions := {}
 var heat_works: HeatWorks
+var crews: Crews
 var _building := {}
 var _entry_skip_frame := -1
 var terrain_view
@@ -383,6 +385,9 @@ func _add_contraptions(_active_stage := -1) -> void:
 
 
 func _lay_heat(stage: int, m) -> void:
+	if is_instance_valid(crews):
+		crews.queue_free()
+	crews = null
 	if is_instance_valid(heat_works):
 		heat_works.queue_free()
 	heat_works = null
@@ -398,6 +403,17 @@ func _lay_heat(stage: int, m) -> void:
 	ctx.deep_beat.struck.connect(heat_works.beat_struck)
 	heat_works.loosened.connect(ctx.deep_beat.let_go)
 	ctx.events.heat_laid.emit(heat_works)
+	_set_crews_to_work(stage)
+
+
+func _set_crews_to_work(stage: int) -> void:
+	var places: Array = Crews.CrewDefs.at_work(String(ctx.flow.stage_def().get("map", "")))
+	if places.is_empty():
+		return
+	crews = Crews.new()
+	terrain.geometry_root(stage).add_child(crews)
+	crews.setup(ctx.player, heat_works, places, Callable(terrain, "height"), ctx.run.run_seed)
+	ctx.events.crews_laid.emit(crews)
 
 
 func strike_field():

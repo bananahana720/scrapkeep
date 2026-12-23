@@ -15,6 +15,7 @@ const BallastHeavy := preload("res://src/combat/ballast_heavy.gd")
 const DIG_WORLD := 2
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
+const CrewDefs := preload("res://src/world/crew_defs.gd")
 
 const KIND_NAMES := ["chaser", "lobber", "mag_trapper", "bola_thrower", "hooker", "plated_brute", "netcaster",
 	"deflector", "winch_drone", "gyro_jammer", "swatter", "ramp_flipper", "catch_trap", "reactor_relic",
@@ -154,9 +155,12 @@ var _forward_homes: Array[Dictionary] = []
 var _stopped_kinds := {}
 var _home_timers := {}
 var _home_doors := {}
+# A stage where crews work gets nobody sent to it.
+var _sends := true
 
 
 func author(def: Dictionary, stages) -> void:
+	_sends = CrewDefs.at_work(String(def.get("map", ""))).is_empty()
 	authored = _packs_of(def, stages)
 	elite = _elite_of(def, stages)
 	elite_arrival = int(def["elite_arrival"] if def.has("elite_arrival") else stages.elite_arrival())
@@ -447,7 +451,7 @@ func advance(delta: float, alive_count: int, ball := Vector2.ZERO, velocity := V
 				fallen.append(a)
 	for a in fallen:
 		_succeed(a, due)
-	if paused:
+	if paused or not _sends:
 		return due
 	var quiet := _breathe(delta, ball, _heading(velocity, forward))
 	if not quiet and _park_map != null:
