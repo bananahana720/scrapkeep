@@ -137,7 +137,7 @@
   "wear_rows": [
     {"id": "lookout_canvas_race", "points": [[0, -740], [0, -690], [-6, -612]], "width_m": 6.5},
     {"id": "halt_haul_ruts", "points": [[0, -478], [4, -440], [0, -402], [0, -386]], "width_m": 6.5},
-    {"id": "loom_west_turn", "points": [[0, -86], [-30, -40], [-62, 0], [-67, 45]], "width_m": 6.0, "runner": {"colour": "madder", "mark": "chevron"}},
+    {"id": "loom_west_turn", "points": [[0, -86], [-30, -40], [-62, 0], [-67, 45]], "width_m": 6.0, "runner": {"colour": "indigo", "mark": "chevron"}},
     {"id": "loom_quay_race", "points": [[0, -86], [-50, -52], [-110, -40], [-172, -38]], "width_m": 6.0},
     {"id": "loom_kite_race", "points": [[0, -86], [40, -50], [92, -40], [138, -38]], "width_m": 6.0, "runner": {"colour": "indigo", "mark": "diamond"}},
     {"id": "loom_south_run", "points": [[0, -86], [0, 0], [0, 122]], "width_m": 6.5, "runner": {"colour": "ochre", "mark": "bar"}},
