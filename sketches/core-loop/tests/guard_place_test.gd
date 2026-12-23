@@ -15,9 +15,10 @@ const T := preload("res://tests/support/t.gd")
 # (b) the post is level, free ground;
 # (c) from the edge of the guard's fight to the nearest hanging part is at least CLEAR_M: whoever fights the
 #     guard rams no part by accident, and a ball at the rack leaves the guard asleep.
-# (d) a ball that stops BEFORE_M short of the post on the way from the rack wakes it; whoever aims at the part has the
-#     real hook on it for HOOK_S, while the guard lives and keeps the part;
-# (e) from FAR_M away the guard and its part are still drawn, not the crowd's stand-in, which wears nothing.
+# (d) from FAR_M away and in a crowd the guard sleeps at its post and is still drawn with its part, not as the
+#     crowd's stand-in, which wears nothing;
+# (e) a ball that stops BEFORE_M short of the post on the way from the rack wakes it; whoever aims at the part has the
+#     real hook on it for HOOK_S, while the guard lives and keeps the part.
 # Planted: a post CLEAR_M nearer than allowed is refused; a guard that no longer stands out is swapped.
 # smoke: solo timeout=240s
 
@@ -114,6 +115,19 @@ func _post(row: Dictionary, park) -> void:
 		await _ticks(roundi(BUY_S * Engine.physics_ticks_per_second / rack[0].hooks.size()))
 		_t.check(id + " sleeps while somebody buys " + String(hook.row["kind"]), not guard.guard.bounty_woken)
 
+	# Far away, with a crowd round the post.
+	var away := toward * FAR_M
+	var crowd := _crowd(at - away * 0.1)
+	_game.player.reset_to(_ground(at + away) + Vector3.UP * 1.05)
+	await _ticks(180)
+	var model: Node3D = guard.guard.crowd_model_root()
+	_t.check(id + " is drawn with its part from far away", guard.part_id != "" and model.is_visible_in_tree() and not guard.guard.is_proxy_rendered())
+	var left := Vector2(guard.guard.global_position.x, guard.guard.global_position.z).distance_to(at)
+	_t.check(id + " sleeps at its post in a crowd", left < 1.0 and not guard.guard.bounty_woken, "%.1f m from it" % left)
+	for machine in crowd:
+		if is_instance_valid(machine):
+			machine.queue_free()
+
 	var stop := _ground(at - toward * BEFORE_M) + Vector3.UP * 1.05
 	var marked := 0
 	for i in roundi(MEET_S * Engine.physics_ticks_per_second):
@@ -128,16 +142,15 @@ func _post(row: Dictionary, park) -> void:
 	_t.check(id + " can be hooked by a ball that stops for it", guard.guard.bounty_woken and hook_s >= HOOK_S, "%.1f s of %.0f s" % [hook_s, MEET_S])
 	_t.check(id + " still lives and wears the part", guard.state == PartGuard.WORN and not guard.guard.is_dead(), str(guard.guard.global_position.round()))
 
-	var away := (at - Vector2(near.x, near.z)).normalized() * FAR_M
-	_game.player.reset_to(_ground(at + away) + Vector3.UP * 1.05)
-	for i in CROWD:
-		_game.ctx.spawner.spawn_enemy("chaser", _ground(at - away * 0.1 + Vector2(3.0 * i, 0.0)) + Vector3.UP)
-	await _ticks(90)
-	var model: Node3D = guard.guard.crowd_model_root()
-	_t.check(id + " is drawn with its part from far away", guard.part_id != "" and model.is_visible_in_tree() and not guard.guard.is_proxy_rendered())
+	_crowd(at - away * 0.1)
 	guard.guard.stand_out(false)
+	_game.player.reset_to(_ground(at + away) + Vector3.UP * 1.05)
 	await _ticks(90)
 	_t.check("planted: a machine that does not stand out is swapped", not model.is_visible_in_tree())
+
+
+func _crowd(at: Vector2) -> Array:
+	return range(CROWD).map(func(i: int): return _game.ctx.spawner.spawn_enemy("chaser", _ground(at + Vector2(3.0 * i, 0.0)) + Vector3.UP))
 
 
 func _ground(at: Vector2) -> Vector3:
