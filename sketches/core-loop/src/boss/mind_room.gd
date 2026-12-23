@@ -18,7 +18,10 @@ const RINGS := [6.5, 13.5, 22.0, 30.0]
 const RING_WIDE := 0.62
 const CABINETS := 6
 const CABINET_R := 31.0
-const CABINET_DARK := 0.3
+# Dark wood: orange in this hall is only ever the lane that hurts.
+const CABINET_WOOD := Color("4b3629")
+# What is left of the wood and of the cards when the hall's light is gone.
+const CABINET_DARK := [0.45, 0.3]
 const CABINET_REACH := 2.3
 const CABINET_UP := 4.2
 const CABINET_TOP := 3.78
@@ -53,8 +56,8 @@ var _kickers: Array[StaticBody3D] = []
 var _kick := 0.0
 var _kick_want := 0.0
 var _cards: Array[Dictionary] = []
-var _loose_looks: Array[StandardMaterial3D] = [_see_past(Palette.solid(Palette.LEDGER_CREAM)), _see_past(Palette.solid(Palette.COPPER))]
-var _box_looks: Array[StandardMaterial3D] = [_see_past(PropMeshes.weathered_material(Palette.COPPER, 0.7, 0.25)), _see_past(Palette.solid(Palette.LEDGER_CREAM))]
+var _loose_looks: Array[StandardMaterial3D] = [_see_past(Palette.solid(Palette.LEDGER_CREAM)), _see_past(Palette.solid(CABINET_WOOD))]
+var _box_looks: Array[StandardMaterial3D] = [_see_past(PropMeshes.weathered_material(CABINET_WOOD, 0.85, 0.0, 0.0, "", false)), _see_past(Palette.solid(Palette.LEDGER_CREAM))]
 var _axle: StaticBody3D
 var _wreck: StaticBody3D
 var _wrecked := false
@@ -260,12 +263,11 @@ func _cabinet(angle: float) -> Node3D:
 	return box
 
 
-# The cabinets and their cards are the brightest things in the room. When its light goes they go with it: `lit` 1 to 0.
+# The cards are the brightest things in the room. When its light goes they and their cabinets go with it: `lit` 1 to 0.
 func dim(lit: float) -> void:
-	var share := lerpf(CABINET_DARK, 1.0, lit)
 	for looks in [_box_looks, [_loose_looks[1], _loose_looks[0]]]:
 		for k in 2:
-			looks[k].albedo_color = Color((Palette.COPPER if k == 0 else Palette.LEDGER_CREAM) * share, 1.0)
+			looks[k].albedo_color = Color((CABINET_WOOD if k == 0 else Palette.LEDGER_CREAM) * lerpf(CABINET_DARK[k], 1.0, lit), 1.0)
 
 
 # How bright the cabinets are, against how they were in the fight.

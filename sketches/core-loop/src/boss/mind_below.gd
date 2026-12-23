@@ -17,6 +17,8 @@ const PRIORITY := 3
 const TIN := "res://assets/models/camp/story/lunch_tin_closed.glb"
 # The hall is built for machines, and a tin has to be seen hopping from across it.
 const TIN_SCALE := 4.0
+# Bare tin: paler than the dark walls behind it, darker than the ball, and never the cream of what a player can use.
+const TIN_GREY := Color("b4bbbf")
 const SHAFT := preload("res://src/boss/mind_below.gdshader")
 
 # While the machine still fights: a pair every so often. The first blow stops the machine, and for a second after the other
@@ -111,11 +113,20 @@ func _add_tin(k: int, top: Dictionary) -> void:
 		return
 	var tin := (load(TIN) as PackedScene).instantiate() as Node3D
 	tin.scale = Vector3.ONE * TIN_SCALE
+	_bare(tin)
 	BossModel.thin_near_camera(tin)
 	add_child(tin)
 	var at: Vector3 = top["box"].position + Vector3.UP * float(top["up"])
 	_tins.append({"node": tin, "at": at, "hop": Vector3.ZERO, "box": top["box"], "up": float(top["up"]), "turn": 1.3 * k})
 	_pose_tin(_tins.back())
+
+
+# The enamel is worn off all of it. The edges and the clasp keep their own darker metal.
+static func _bare(tin: Node3D) -> void:
+	for view: MeshInstance3D in tin.find_children("*", "MeshInstance3D", true, false):
+		for surface in view.mesh.get_surface_count():
+			if view.mesh.surface_get_material(surface).resource_name == "tin_enamel":
+				view.set_surface_override_material(surface, PropMeshes.weathered_material(TIN_GREY, 0.6, 0.1, 0.0, "", false))
 
 
 # The machine breaks: its loose parts fly out over the floor, more than half of them to where the player looks.
