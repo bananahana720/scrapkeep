@@ -6,8 +6,10 @@ const SHADER := preload("res://assets/shaders/worn_surface.gdshader")
 const LAMP := preload("res://assets/shaders/machine_lamp.gdshader")
 const LAMP_WARM := Color("ffe2a6")
 const LAMP_RED := Color("ff3420")
+# The dye of the Islands' own sails: assets/materials/highdraft/sailcloth.gdshader.
+const INDIGO := Color("385778")
 # Rows of PAINTS in tools/blender/machines/kit.py.
-const PAINTS := [Color("3f8a84"), Color("6b3d2c"), Color("2b2d30"), Color("ddcb9a"), Color("c07c26"), Color("46525a")]
+const PAINTS := [Color("3f8a84"), Color("6b3d2c"), Color("2b2d30"), Color("ddcb9a"), Color("c07c26"), Color("46525a"), INDIGO]
 const DUST := Color("9c6b48")
 # A machine between the camera and the ball fades from the second distance to the first.
 const LENS_FADE := Vector2(2.75, 4.5)

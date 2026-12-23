@@ -26,6 +26,8 @@ const BAT_DISC_RADIUS := 3.2
 const BOOMERANG_RINGOUT_KNOCK := 34.0
 const RIM_SEARCH := 28.0
 const RIM_DROP := 4.0
+# A ring that has landed out there is lost. The crew bolts on the next one this much later.
+const NEW_RING_S := 1.2
 
 var throws := 0
 var cuts := 0
@@ -53,6 +55,7 @@ var _boom_batted := false
 var _body: MeshInstance3D
 var _throw_arm: MeshInstance3D
 var _pose_clock := 0.0
+var _bare_left := 0.0
 
 
 class ShearRig extends CreatureRig:
@@ -132,6 +135,15 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		_disc = machine.shot()
+		_disc.name = "CutterRing"
+		_disc.visible = false
+		add_child(_disc)
+		return
 	_fittings = ShearRig.new(_visual_parent())
 	_material.rim_enabled = true
 	_material.rim = 0.48
@@ -167,6 +179,10 @@ static func _parts() -> Array:
 
 
 func _pose() -> void:
+	if _bare_left > 0.0:
+		_bare_left -= get_physics_process_delta_time()
+		if _bare_left <= 0.0 and not _disc.top_level:
+			machine.show_load(1.0)
 	if _body == null or _throw_arm == null:
 		return
 	var cock := clampf(_t / warn_seconds, 0.0, 1.0) if phase == Phase.WARN else 0.0
@@ -272,7 +288,7 @@ func _live(_delta: float) -> bool:
 	if _boomerang:
 		return _live_boomerang(ring)
 	if _t < FLIGHT:
-		_disc.top_level = true
+		_let_fly()
 		_disc.global_position = Threat.flight_point(_launch, _target, _bump, _t / FLIGHT)
 		_disc.rotate_y(SPIN_RATE)
 		ring.set_progress(_t / FLIGHT)
@@ -283,6 +299,9 @@ func _live(_delta: float) -> bool:
 	# The flight never takes the ring to its end, so the landing is drawn as the disc arrives.
 	ring.land()
 	_rest_disc()
+	if machine != null:
+		_bare_left = NEW_RING_S
+		machine.show_load(0.0)
 	throws += 1
 	var player = _player()
 	var ball := _real_ball()
@@ -319,7 +338,7 @@ func _live_boomerang(lane: Node3D) -> bool:
 		return false
 	var player = _player()
 	var ball := _real_ball()
-	_disc.top_level = true
+	_let_fly()
 	_disc.rotate_y(SPIN_RATE * 1.4)
 	if _t < BOOMERANG_OUT:
 		returning_disc = false
@@ -406,7 +425,27 @@ func _on_end() -> void:
 	_rest_disc()
 
 
+# With a machine the ring leaves the spindle bare for as long as it is out.
+func _let_fly() -> void:
+	if machine != null and not _disc.top_level:
+		_disc.basis = Basis.IDENTITY
+		machine.show_load(0.0)
+		_disc.visible = true
+	_disc.top_level = true
+	if machine != null:
+		_disc.scale = Vector3.ONE * body_size
+
+
+func _reset_tool_for_pool() -> void:
+	_bare_left = 0.0
+	_rest_disc()
+
+
 func _rest_disc() -> void:
+	if machine != null:
+		_disc.visible = false
+		if _bare_left <= 0.0:
+			machine.show_load(1.0)
 	if _disc != null:
 		_disc.top_level = false
 		_disc.position = Vector3(0.0, CREW_HALF + 1.0, 0.0)

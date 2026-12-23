@@ -23,7 +23,7 @@ os.makedirs(out, exist_ok=True)
 SHOW = {"painted": (0.10, 0.17, 0.16), "steel": (0.55, 0.55, 0.53), "cast": (0.09, 0.09, 0.09), "rust": (0.20, 0.08, 0.04), "rubber": (0.03, 0.03, 0.03),
         "canvas": (0.45, 0.38, 0.27), "timber": (0.28, 0.20, 0.13), "brass": (0.55, 0.36, 0.12), "glass": (0.4, 0.05, 0.03), "rope": (0.35, 0.27, 0.17), "enamel": (0.7, 0.65, 0.5), "number": (0.65, 0.58, 0.42), "stone": (0.40, 0.25, 0.15),
         "silver": (0.36, 0.33, 0.28), "linen": (0.62, 0.55, 0.42), "granite": (0.42, 0.42, 0.41)}
-PAINT = {"petrol": (0.10, 0.20, 0.19), "red_lead": (0.33, 0.09, 0.05), "graphite": (0.06, 0.065, 0.07), "cream": (0.65, 0.58, 0.42), "ochre": (0.50, 0.28, 0.07), "slate": (0.17, 0.20, 0.23)}
+PAINT = {"petrol": (0.10, 0.20, 0.19), "red_lead": (0.33, 0.09, 0.05), "graphite": (0.06, 0.065, 0.07), "cream": (0.65, 0.58, 0.42), "ochre": (0.50, 0.28, 0.07), "slate": (0.17, 0.20, 0.23), "indigo": (0.12, 0.21, 0.36)}
 black = opt.get("black") == "1"
 size = int(opt.get("size", 480))
 scale = float(opt.get("scale", 9.5))
@@ -88,7 +88,7 @@ for kind in opt.get("kinds", ",".join(ALL)).split(","):
             m.strike_pose(pose)
             # Red while it warns, warm the rest of the time. What it throws is gone once it has thrown.
             for show, i in lamps:
-                show.data[i].color = (1.0, 0.035, 0.014, 1) if pose in ("gather", "windup", "strike") else (1.0, 0.76, 0.38, 1)
+                show.data[i].color = (1.0, 0.035, 0.014, 1) if pose in ("gather", "windup", "strike", "charge", "rush", "hurl", "hurled", "haul", "hauling") else (1.0, 0.76, 0.38, 1)
             if "Muzzle" in m.sockets and m.load:
                 m.objects[m.load].hide_render = pose in ("strike", "spent")
             sc.render.filepath = os.path.join(out, "%s-%s-%s.png" % (kind, pose, turn))

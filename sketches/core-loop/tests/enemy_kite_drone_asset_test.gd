@@ -1,5 +1,6 @@
 extends SceneTree
 
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Game := preload("res://src/game.gd")
 const Kite := preload("res://src/combat/kite_drone.gd")
 const T := preload("res://tests/support/t.gd")
@@ -10,6 +11,8 @@ var fixture: Node3D
 
 
 func _initialize() -> void:
+	# The old bodies still stand behind the "machines off" switch. This is their test.
+	MachineBody.enabled = false
 	if "--asset-fixture" in OS.get_cmdline_user_args():
 		fixture = Node3D.new()
 		root.add_child(fixture)

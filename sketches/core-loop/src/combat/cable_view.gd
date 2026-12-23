@@ -15,6 +15,9 @@ var _player
 var _pieces: MultiMesh
 var _end := Vector3.ZERO
 var _broken := -1.0
+# What the line has at its far end, or null. It is drawn this far short of the ball.
+var _hook: Node3D
+var _hook_short := 0.0
 
 
 func _init(unit) -> void:
@@ -34,6 +37,16 @@ func _init(unit) -> void:
 	drawn.custom_aabb = AABB(Vector3.ONE * -60.0, Vector3.ONE * 120.0)
 	add_child(drawn)
 	set_process(false)
+
+
+func carry(hook: Node3D, short: float) -> void:
+	_hook = hook
+	_hook_short = short
+	add_child(hook)
+
+
+func has_hook() -> bool:
+	return _hook != null
 
 
 func tie(player) -> void:
@@ -76,6 +89,9 @@ func _process(delta: float) -> void:
 		var next := span * t + Vector3.DOWN * sag * 4.0 * t * (1.0 - t)
 		_pieces.set_instance_transform(i, _piece(at, next))
 		at = next
+	if _hook != null and span.length() > 0.1:
+		var way := span.normalized()
+		_hook.transform = Transform3D(Basis.looking_at(way, Vector3.RIGHT if absf(way.y) > 0.95 else Vector3.UP).scaled_local(_hook.scale), span - way * minf(_hook_short, span.length()))
 
 
 static func _piece(a: Vector3, b: Vector3) -> Transform3D:

@@ -1,0 +1,366 @@
+{
+ "parts": {
+  "CutterCart": [
+   "",
+   0.0,
+   0.55,
+   -0.0
+  ],
+  "WheelL": [
+   "CutterCart",
+   -0.88,
+   0.55,
+   -0.22
+  ],
+  "WheelR": [
+   "CutterCart",
+   0.88,
+   0.55,
+   -0.22
+  ],
+  "WheelTail": [
+   "CutterCart",
+   0.0,
+   0.24,
+   1.36
+  ],
+  "CutterDrum": [
+   "CutterCart",
+   0.0,
+   1.18,
+   -0.0
+  ],
+  "Look": [
+   "CutterCart",
+   0.0,
+   2.16,
+   -0.52
+  ],
+  "CutterHead": [
+   "CutterCart",
+   0.0,
+   2.86,
+   -0.0
+  ],
+  "CutterDisc": [
+   "CutterHead",
+   0.0,
+   3.3,
+   -0.0
+  ]
+ },
+ "poses": {
+  "rest": {
+   "CutterHead": [
+    0,
+    0,
+    0,
+    -0.1132,
+    0.0,
+    -0.0,
+    0.99357
+   ]
+  },
+  "notice": {
+   "CutterHead": [
+    0,
+    0,
+    0,
+    0.10453,
+    0.0,
+    -0.0,
+    0.99452
+   ],
+   "CutterCart": [
+    0,
+    0,
+    0,
+    0.02618,
+    0.0,
+    -0.0,
+    0.99966
+   ]
+  },
+  "windup": {
+   "CutterCart": [
+    0,
+    0,
+    0.1,
+    0.06105,
+    0.0,
+    -0.0,
+    0.99813
+   ],
+   "CutterHead": [
+    0,
+    0,
+    0,
+    0.54464,
+    0.0,
+    -0.0,
+    0.83867
+   ],
+   "CutterDisc": [
+    0,
+    0,
+    0,
+    0.0,
+    0.99619,
+    -0.0,
+    0.08716
+   ],
+   "CutterDrum": [
+    0,
+    0,
+    0,
+    0.0,
+    0.99619,
+    -0.0,
+    0.08716
+   ]
+  },
+  "release": {
+   "CutterHead": [
+    0,
+    0,
+    0,
+    0.0,
+    0.0,
+    -0.0,
+    1.0
+   ],
+   "CutterDisc": [
+    0,
+    0,
+    0,
+    -0.0,
+    0.25882,
+    -0.0,
+    -0.96593
+   ]
+  },
+  "strike": {
+   "CutterCart": [
+    0,
+    0,
+    -0.1,
+    -0.06976,
+    0.0,
+    -0.0,
+    0.99756
+   ],
+   "CutterHead": [
+    0,
+    0,
+    0,
+    -0.29237,
+    0.0,
+    -0.0,
+    0.9563
+   ]
+  },
+  "spent": {
+   "CutterCart": [
+    0,
+    0,
+    -0.06,
+    -0.04362,
+    0.0,
+    -0.0,
+    0.99905
+   ],
+   "CutterHead": [
+    0,
+    0,
+    0,
+    -0.65606,
+    0.0,
+    -0.0,
+    0.75471
+   ]
+  },
+  "work": {
+   "CutterHead": [
+    0,
+    0,
+    0,
+    -0.20791,
+    0.0,
+    -0.0,
+    0.97815
+   ],
+   "CutterDisc": [
+    0,
+    0,
+    0,
+    0.0,
+    0.5,
+    -0.0,
+    0.86603
+   ]
+  },
+  "off": {
+   "CutterHead": [
+    0,
+    0,
+    0,
+    -0.32557,
+    0.0,
+    -0.0,
+    0.94552
+   ],
+   "CutterCart": [
+    0,
+    0,
+    0,
+    -0.02618,
+    0.0,
+    -0.0,
+    0.99966
+   ]
+  },
+  "stumble": {
+   "CutterCart": [
+    0.05,
+    0.06,
+    0,
+    0.04267,
+    0.06225,
+    -0.13365,
+    0.98815
+   ],
+   "CutterHead": [
+    0,
+    0,
+    0,
+    -0.25406,
+    0.04939,
+    -0.18431,
+    0.94818
+   ]
+  },
+  "hang": {
+   "CutterCart": [
+    0,
+    0,
+    0,
+    0.0,
+    0.0,
+    -0.10453,
+    0.99452
+   ],
+   "CutterHead": [
+    0,
+    0,
+    0,
+    -0.40056,
+    -0.07063,
+    0.15864,
+    0.89967
+   ]
+  }
+ },
+ "rolls": {
+  "WheelL": 0.55,
+  "WheelR": 0.55,
+  "WheelTail": 0.24
+ },
+ "load": "CutterDisc",
+ "sprung": "",
+ "sway": 1.0,
+ "spent": 0.6,
+ "breaks": [
+  {
+   "name": "Part_Cart",
+   "bone": "CutterCart",
+   "weight": 1.1,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.06,
+    1.08,
+    0.4051
+   ]
+  },
+  {
+   "name": "Part_Drum",
+   "bone": "CutterDrum",
+   "weight": 0.8,
+   "rolls": true,
+   "tool": true,
+   "heart": [
+    0.0,
+    0.35,
+    -0.0
+   ]
+  },
+  {
+   "name": "Part_WheelL",
+   "bone": "WheelL",
+   "weight": 0.35,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Part_WheelR",
+   "bone": "WheelR",
+   "weight": 0.35,
+   "rolls": true,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "look",
+   "bone": "Look",
+   "weight": 0.3,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0,
+    0.0019,
+    0.2512
+   ]
+  },
+  {
+   "name": "load",
+   "bone": "CutterDisc",
+   "weight": 0.6,
+   "rolls": false,
+   "tool": false,
+   "heart": [
+    0.0187,
+    0.0,
+    0.0016
+   ]
+  }
+ ],
+ "sockets": {
+  "WarningLamp": [
+   "Look",
+   0.0,
+   -0.0065,
+   -0.1298,
+   0.0,
+   -0.0499,
+   -0.9988
+  ],
+  "Muzzle": [
+   "CutterDisc",
+   0.0,
+   0.0,
+   -0.0,
+   0.0,
+   1.0,
+   -0.0
+  ]
+ }
+}

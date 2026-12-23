@@ -2,6 +2,7 @@
 # counter.gd SHA256 56b1e9fd180b0c5c06ba67013011c12a26d6f6f1989cb6c140620334b06f0cca -> 5e3d17ed123286ed2c22808f3051a76d450e56697828d7277cef3b8f0af7c554; merged pack stagger, rename and shared-recovery changes.
 extends SceneTree
 
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Anchor := preload("res://src/combat/anchor_crew.gd")
 const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/world_three/enemy_anchor_crew.glb"
@@ -18,6 +19,8 @@ var fixture: Node3D
 
 
 func _initialize() -> void:
+	# The old bodies still stand behind the "machines off" switch. This is their test.
+	MachineBody.enabled = false
 	_run.call_deferred()
 
 

@@ -146,6 +146,11 @@ func _build_tool() -> void:
 	_mat_slack = Palette.unshaded(Color(Palette.CHARCOAL.lerp(Palette.SLATE, 0.40), 0.65))
 	_mat_slack.vertex_color_use_as_albedo = true
 	Palette.surface_grain(_mat_slack)
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		return
 	var parts := _parts()
 	if not parts.is_empty():
 		_crew.free()

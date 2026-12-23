@@ -7,15 +7,16 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 const DIR := "res://assets/models/machines/"
-const BUILT := ["chaser", "lobber", "boom_tender", "plated_brute", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew"]
+const BUILT := ["chaser", "lobber", "boom_tender", "plated_brute", "hooker", "ramp_flipper", "mag_trapper", "dispatcher", "foreman", "drill_crew", "burrower", "lamp_swarm", "prop_crew",
+	"line_cutter", "anchor_crew", "kite_drone", "ballast_heavy", "gap_net"]
 const REST := "rest"
 # Each wind-up and the blow it ends in. The enemy says which one it is: windup_name().
-const BLOWS := {"windup": "strike", "charge": "rush", "hurl": "hurled"}
-const LANDED := ["strike", "rush", "hurled"]
+const BLOWS := {"windup": "strike", "charge": "rush", "hurl": "hurled", "haul": "hauling"}
+const LANDED := ["strike", "rush", "hurled", "hauling"]
 # Seconds to reach each pose from the one before it. The blow is fast, everything else has weight.
 const REACH := {"rest": 0.75, "notice": 0.22, "windup": 0.10, "strike": 0.06, "spent": 0.22, "work": 0.4, "off": 0.9,
 	"crouch": 0.16, "stumble": 0.10, "wave": 0.26, "brace": 0.2, "hang": 0.16, "lean": 0.16, "hop": 0.08, "open": 0.1, "gather": 0.15, "dragged": 0.12,
-	"charge": 0.10, "rush": 0.08, "hurl": 0.10, "hurled": 0.06}
+	"charge": 0.10, "rush": 0.08, "hurl": 0.10, "hurled": 0.06, "haul": 0.10, "hauling": 0.12}
 const STRIKE_HOLD := 0.16
 const SPENT_HOLD := 0.60
 const NOTICE_HOLD := 0.7
@@ -42,16 +43,23 @@ const SHUFFLE_YAW := 0.14
 const SHUFFLE_HOP := 0.15
 const SHUFFLE_LAG_ROLL := 0.24
 const SHUFFLE_LAG_PITCH := 0.11
+# What flies beats these parts to hold itself up, and rides up as they come down. In these poses it holds them still.
+const SAILS := {"kite_drone": {"KiteWingL": -1.0, "KiteWingR": 1.0}}
+const SAILS_HELD := ["windup", "strike", "rush", "spent", "off"]
+const BEAT := 0.30
+const BEAT_RATE := 5.4
+const BEAT_LIFT := 0.20
+const BEAT_BLEND := 5.0
 # Landed badly, it reels from side to side this often, less each time.
 const REEL_S := 0.8
 const REELS := 2.0
 const REEL := 0.24
 # While it answers a ball like this its head stays on that ball.
-const WATCHING := ["notice", "windup", "strike", "charge", "rush", "hurl", "hurled", "crouch", "lean", "hop", "open", "stumble", "gather"]
+const WATCHING := ["notice", "windup", "strike", "charge", "rush", "hurl", "hurled", "haul", "hauling", "crouch", "lean", "hop", "open", "stumble", "gather"]
 # It looks a little over the ball, at whoever sits behind it.
 const LOOK_OVER := 1.6
 # Its lamp burns red in these, and this fast it gets there and back, in parts per second.
-const RED := ["gather", "windup", "strike", "charge", "rush", "hurl", "hurled"]
+const RED := ["gather", "windup", "strike", "charge", "rush", "hurl", "hurled", "haul", "hauling"]
 const LAMP_RATE := Vector2(14.0, 5.0)
 # A kind that throws has a pose "release". So far along the wind-up its arm starts up from behind,
 # and it gets there in the tick in which the shot leaves.
@@ -113,6 +121,8 @@ var _head := Vector2.ZERO
 var _head_bone := -1
 var _sprung_bone := -1
 var _sway_bone := -1
+var _sails := {}
+var _beat := 0.0
 var _clock := 0.0
 var _last_at := Vector3.INF
 var _speed := 0.0
@@ -173,6 +183,7 @@ static func stand(kind_name: String, parent: Node3D, feet: float, yaw := 0.0) ->
 	body._head_bone = body.skeleton.find_bone(HEAD)
 	body._sprung_bone = body.skeleton.find_bone(String(row.table.get("sprung", "")))
 	body._sway_bone = body.skeleton.find_bone(String(SHUFFLE_SWAY.get(kind_name, "")))
+	body._sails = SAILS.get(kind_name, {})
 	body._add_sockets()
 	parent.add_child(body)
 	body.settle()
@@ -316,6 +327,7 @@ func settle() -> void:
 	_notice_left = 0.0
 	_was_working = false
 	_answer = ""
+	_beat = 0.0
 	_risen_from = "notice"
 	_rising = "windup"
 	_look_point = Vector3.INF
@@ -373,9 +385,14 @@ func mouth() -> Vector3:
 	return skeleton.global_transform * (_row.mouth as Vector3)
 
 
+# A named spot on it that moves with its part, or null.
+func socket(socket_name: String) -> Node3D:
+	return skeleton.get_node_or_null("On%s/%s" % [socket_name, socket_name])
+
+
 # The top of its exhaust pipe, or null.
 func exhaust() -> Node3D:
-	return skeleton.get_node_or_null("OnExhaust/Exhaust")
+	return socket("Exhaust")
 
 
 # One load of what it throws, ready to fly. Null if this kind throws nothing.
@@ -435,6 +452,7 @@ func _physics_process(delta: float) -> void:
 	_turn_head(delta)
 	var red := 1.0 if _pose in RED else 0.0
 	_burn(move_toward(_lamp, red, (LAMP_RATE.x if red > _lamp else LAMP_RATE.y) * delta))
+	_beat = move_toward(_beat, 0.0 if _sails.is_empty() or _pose in SAILS_HELD else 1.0, BEAT_BLEND * delta)
 	show_wear(snappedf(1.0 - clampf(enemy.hp / maxf(enemy.max_hp, 0.001), 0.0, 1.0), 0.05))
 	_write()
 	_hold_still(delta)
@@ -596,6 +614,7 @@ func _write() -> void:
 	var roof_lag := sin(maxf(0.0, shove_phase - 0.14) * TAU) * deg_to_rad(5.0) * flat_gait if prop_walk else 0.0
 	# Lamp swarm: lamp nods & 3-phase turn-taking sway (arms/heads 120 deg apart; feet stay grounded).
 	var lamp_cycle := _clock * 5.2
+	var beating := sin(_clock * BEAT_RATE + 0.4 * sin(_clock * BEAT_RATE)) * _beat * sway
 	for i in _off.size():
 		var off := _off[i]
 		var rot := _rot[i]
@@ -606,6 +625,7 @@ func _write() -> void:
 				shake = TREMBLE * _reach * sin(_clock * 70.0) * sway
 			if _answer == "open" and clip_time < REEL_S:
 				shake += REEL * sin(clip_time / REEL_S * REELS * TAU) * (1.0 - clip_time / REEL_S) * sway
+			off.y -= BEAT_LIFT * beating
 			var jolt := sin(_clock * 23.0) * minf(absf(_speed), 8.0) * 0.0016 * sway
 			if gait > 0.0:
 				rot = Quaternion(Vector3.UP, step_side * SHUFFLE_YAW * gait) * Quaternion(Vector3.RIGHT, _lean.x + (step_lift - 0.5) * 0.08 * gait) * Quaternion(Vector3.BACK, _lean.y + shake + step_side * SHUFFLE_ROLL * gait) * rot
@@ -634,6 +654,8 @@ func _write() -> void:
 			var idx := bone_name.right(1).to_int()
 			var phase := lamp_cycle + float(idx) * TAU / 3.0 - 0.55
 			rot = Quaternion(Vector3.RIGHT, sin(phase) * deg_to_rad(10.0) * flat_gait) * rot
+		elif _sails.has(bone_name):
+			rot = Quaternion(Vector3.BACK, float(_sails[bone_name]) * BEAT * beating) * rot
 		elif i == _sway_bone and gait > 0.0:
 			rot = Quaternion(Vector3.BACK, -lag_side * SHUFFLE_LAG_ROLL * gait) * Quaternion(Vector3.RIGHT, sin(beat * 2.0 - 0.7) * SHUFFLE_LAG_PITCH * gait) * rot
 		elif i == _sprung_bone:

@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
@@ -53,6 +54,8 @@ func _check_surfaces(node: Node, tag: String) -> void:
 
 
 func _initialize() -> void:
+	# Clips and moving parts of the old bodies, behind the "machines off" switch. Machines pose themselves: machine_bodies_test.
+	MachineBody.enabled = false
 	_run.call_deferred()
 
 

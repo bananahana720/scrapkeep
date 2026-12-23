@@ -6,6 +6,9 @@ const LANE_LENGTH := 18.0
 const LANE_WIDTH := 2.4
 const POST_HEIGHT := 1.2
 const HP := 60.0
+# The anchor on the line, small beside the ball it has caught, and how far behind the ball its middle hangs.
+const CAUGHT_SIZE := 0.55
+const CAUGHT_SHORT := 1.5
 
 var _windup_rig: Skeleton3D
 var _reel: MeshInstance3D
@@ -22,6 +25,8 @@ var _tab_axes := PackedVector3Array()
 var _tab_lift := INF
 var _hook_offset := INF
 var _mount_active := false
+var _anchor_out := false
+var _dragged := false
 
 
 func _configure(threat: float) -> void:
@@ -47,6 +52,11 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		return
 	_fit_deck()
 	var parts := _parts()
 	if not parts.is_empty():
@@ -86,6 +96,26 @@ func _build_tool() -> void:
 		return
 	_cylinder(0.55, 0.9, Palette.CHARCOAL, Vector3(0.0, 0.9, -CREW_RADIUS - 0.5))
 	_box(Vector3(0.3, POST_HEIGHT * 2.0, 0.3), Palette.CHARCOAL, Vector3(0.0, POST_HEIGHT, -CREW_RADIUS - 0.5))
+
+
+func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
+	super(target_ref, terrain_ref, root_ref, live_ref, threat, spec_ref)
+	_anchor_out = false
+	_dragged = false
+	if machine != null and not _line.has_hook():
+		var caught: MeshInstance3D = machine.shot()
+		caught.scale = Vector3.ONE * CAUGHT_SIZE
+		_line.carry(caught, CAUGHT_SHORT)
+
+
+# The one anchor it has is on the stock or on the line.
+func _show_anchor() -> void:
+	if _line.visible != _anchor_out:
+		_anchor_out = _line.visible
+		machine.show_load(0.0 if _anchor_out else 1.0)
+	if torn_off() != _dragged:
+		_dragged = torn_off()
+		machine.answer("dragged" if _dragged else "")
 
 
 func _fit_deck() -> void:
@@ -139,6 +169,8 @@ static func _parts() -> Dictionary:
 
 
 func _pose() -> void:
+	if machine != null:
+		_show_anchor()
 	if _windup_rig == null:
 		return
 	var holding := towing()

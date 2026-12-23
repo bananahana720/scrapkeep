@@ -1,10 +1,13 @@
 extends SceneTree
 
+const MachineBody := preload("res://src/presentation/machine_body.gd")
 const Anchor := preload("res://src/combat/anchor_crew.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
 func _initialize() -> void:
+	# The old bodies still stand behind the "machines off" switch. This is their test.
+	MachineBody.enabled = false
 	var t := T.new("fub_anchor_reel_test")
 	var path := "res://assets/models/world_three/enemy_anchor_crew.glb"
 	var original := load(path) as PackedScene

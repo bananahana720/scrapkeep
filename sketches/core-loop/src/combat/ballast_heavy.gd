@@ -24,6 +24,9 @@ const SLAM_SHOVE := 16.0
 const SLAM_LIFT := 5.0
 const STAKE_BACK := 4.0
 const STAKE_REACH := 2.2
+# The rope from its tail to the stake.
+const GUY_THICK := 0.05
+const GUY_COLOUR := Color("4a3b2e")
 const SLAB_SIZE := Vector3(2.2, 0.5, 1.2)
 const BRAKE_DROP := 0.3
 const PRIMARY_WARN := 1.1
@@ -61,6 +64,7 @@ var _pose_clock := 0.0
 var _counter_tug := false
 var _tug_dir := Vector3.FORWARD
 var _tug_stake_temp := false
+var _guy: MeshInstance3D
 static var _shared: Array = []
 
 
@@ -78,7 +82,29 @@ func _configure(threat: float) -> void:
 	impact_resist = 0.6
 
 
+func windup_name() -> String:
+	return "haul" if _counter_tug else "windup"
+
+
 func _build_tool() -> void:
+	if EnemyClips.has_machine(kind):
+		_crew.free()
+		_crew = null
+		machine = EnemyClips.stand_machine(kind, _visual_parent(), -half_height, PI)
+		_guy = MeshInstance3D.new()
+		_guy.name = "GuyRope"
+		var rope := CylinderMesh.new()
+		rope.top_radius = GUY_THICK
+		rope.bottom_radius = GUY_THICK
+		rope.height = 1.0
+		rope.radial_segments = 6
+		rope.rings = 0
+		rope.material = Palette.solid(GUY_COLOUR, 0.0, false)
+		_guy.mesh = rope
+		_guy.top_level = true
+		_guy.visible = false
+		add_child(_guy)
+		return
 	var parts := _parts()
 	if not parts.is_empty():
 		_crew.free()
@@ -286,7 +312,21 @@ func _on_end() -> void:
 		_snap_stake()
 
 
+func _draw_guy() -> void:
+	_guy.visible = is_instance_valid(stake)
+	if not _guy.visible:
+		return
+	var from: Vector3 = machine.socket("Guy").global_position
+	var to := stake.global_position + Vector3.UP * 1.3
+	var length := maxf(from.distance_to(to), 0.01)
+	var way := (to - from) / length if length > 0.01 else Vector3.BACK
+	_guy.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, way)).scaled_local(Vector3(1.0, length, 1.0)), (from + to) * 0.5)
+
+
 func _pose() -> void:
+	if machine != null:
+		_draw_guy()
+		return
 	var lift := clampf(_t / warn_seconds, 0.0, 1.0) if phase == Phase.WARN else 0.0
 	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
 	if motion > 0.0:

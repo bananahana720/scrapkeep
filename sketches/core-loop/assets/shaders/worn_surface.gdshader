@@ -41,6 +41,9 @@ const int ROPE = 9;
 const int ENAMEL = 10;
 const int NUMBER = 11;
 const int STONE = 12;
+const int SILVER = 13;
+const int LINEN = 14;
+const int GRANITE = 15;
 
 varying flat vec3 ball_view;
 
@@ -161,11 +164,12 @@ void fragment() {
 		rough = 0.84;
 		bump = texture(surface_nr, vec3(UV / 0.6, 5.0)).rgb;
 		bump_depth = 0.5;
-	} else if (kind == CANVAS || kind == ROPE) {
+	} else if (kind == CANVAS || kind == ROPE || kind == LINEN) {
 		// The scan has a seam. Fold the cloth so that only the plain part is used.
 		vec2 cloth = vec2(0.03 + 0.34 * abs(fract(UV.x * 0.8) * 2.0 - 1.0), UV.y / 0.5);
 		float weave = grey(texture(surface_ah, vec3(cloth, 6.0)).rgb) / 0.14;
-		col = (kind == CANVAS ? vec3(0.40, 0.32, 0.21) : vec3(0.27, 0.19, 0.11)) * mix(0.62, 1.25, clamp(weave * 0.6, 0.0, 1.0));
+		vec3 thread = kind == CANVAS ? vec3(0.40, 0.32, 0.21) : kind == LINEN ? vec3(0.62, 0.55, 0.42) : vec3(0.27, 0.19, 0.11);
+		col = thread * mix(0.62, 1.25, clamp(weave * 0.6, 0.0, 1.0));
 		rough = 0.92;
 		bump = texture(surface_nr, vec3(cloth, 6.0)).rgb;
 		if (kind == ROPE) {
@@ -181,9 +185,17 @@ void fragment() {
 		rough = 0.86;
 		bump = texture(surface_nr, vec3(UV / 1.2, 7.0)).rgb;
 		bump_depth = 1.1;
-	} else if (kind == STONE) {
-		// Broken out of the ground it stands on.
-		col = dust_color * mix(0.55, 1.2, clamp(grey(scan(UV, 0.8, 4.0).rgb) / 0.11, 0.0, 1.0));
+	} else if (kind == SILVER) {
+		// Spars that stood in the sun until the brown went out of them.
+		vec4 wood = scan(UV, 1.2, 7.0);
+		col = vec3(0.37, 0.345, 0.30) * mix(0.45, 1.35, clamp(grey(wood.rgb) / 0.23, 0.0, 1.0));
+		col = mix(col, col * 1.35, wear * 0.6 * sky);
+		rough = 0.88;
+		bump = texture(surface_nr, vec3(UV / 1.2, 7.0)).rgb;
+		bump_depth = 1.1;
+	} else if (kind == STONE || kind == GRANITE) {
+		// Broken out of the ground it stands on, or cut somewhere else and brought here.
+		col = (kind == STONE ? dust_color : vec3(0.42, 0.42, 0.405)) * mix(0.55, 1.2, clamp(grey(scan(UV, 0.8, 4.0).rgb) / 0.11, 0.0, 1.0));
 		rough = 0.95;
 		bump = texture(surface_nr, vec3(UV / 0.8, 4.0)).rgb;
 		bump_depth = 1.2;
