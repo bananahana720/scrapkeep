@@ -24,12 +24,14 @@ const RunClock := preload("res://src/build/run_clock.gd")
 const Shop := preload("res://src/build/shop.gd")
 const Lanes := preload("res://src/build/lanes.gd")
 const RunState := preload("res://src/core/run_state.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Relics := preload("res://src/build/relics.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
 const MakerBonuses := preload("res://src/build/maker_bonuses.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
 const Panels := preload("res://src/build/panels.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const Consumables := preload("res://src/build/consumables.gd")
@@ -41,6 +43,7 @@ const SHELL_SCRAP_PER_HP := 5.0
 const SHELL_AIR_FACTOR := 0.75
 const RIVETED_SHELL := "riveted_shell"
 const RIVETED_ARMOUR := HotwireRules.RIVETED_ARMOUR
+const RIVETED_SHARE := HotwireRules.RIVETED_SHARE
 const RIVETED_AIR_FACTOR := HotwireRules.RIVETED_AIR_FACTOR
 const SHELL_VAULT_WINDOW := 2.0
 const SHELL_AIR_FACTOR_VAULT := 1.25
@@ -91,6 +94,11 @@ var dropper = Panels.Dropper.new()
 var panel_rng := RandomNumberGenerator.new()
 var scrap_rng := RandomNumberGenerator.new()
 var chain_rng := RandomNumberGenerator.new()
+const GATE_CARDS := "gate_cards"
+const LOOT := "loot"
+const LAID := "laid_scrap"
+const LYING := "lying"
+const RINGS := "rings"
 var _vaults_paid := 0
 var _overtimes_paid := 0
 var called_shot: Node3D
@@ -259,6 +267,12 @@ func setup(ctx_ref) -> void:
 	ctx.events.stage_content_cleared.connect(_on_stage_content_cleared)
 	ctx.events.enemy_killed.connect(_on_enemy_killed)
 	ctx.events.flow_changed.connect(_on_flow_changed)
+	if ctx.get("given") != null:
+		ctx.given.keep(GATE_CARDS, func() -> Array: return gates.offers.map(func(offer): return offer["part_id"]))
+		ctx.given.keep(LOOT, _loot_now)
+		ctx.given.keep(LAID, scrap.laid_gone)
+		ctx.given.keep(LYING, scrap.lying)
+		ctx.given.keep(RINGS, fabricators.sales)
 	ctx.events.part_gained.connect(_on_part_gained)
 	ctx.events.part_gained.connect(_on_relic_gained)
 	ctx.events.panel_gained.connect(func(_id: String, _count: int, _at: Vector3, _jackpot: bool):
@@ -961,6 +975,10 @@ func shell_scrap_per_hp() -> float:
 	return SHELL_SCRAP_PER_HP / (RIVETED_ARMOUR if shell_held() else 1.0)
 
 
+func shell_armour_share() -> float:
+	return RIVETED_SHARE if shell_held() else DamageRule.ARMOUR_SHARE
+
+
 func _on_warden_broken_hotwire(_stage: int) -> void:
 	var world := maxi(ctx.run.world, 1)
 	if world != _hotwire_world:
@@ -1061,6 +1079,7 @@ func _step_tread(delta: float) -> void:
 
 func _apply_shell() -> void:
 	ctx.run.scrap_per_hp = shell_scrap_per_hp()
+	ctx.run.armour_share = shell_armour_share()
 	if shell_fitted():
 		ctx.tuning.set_mod("air_control", ctx.tuning.mod("air_control") * shell_air_factor())
 	_note_air_factor()
@@ -1353,9 +1372,45 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_speed_tier = ctx.player.speed_tier()
 	scrap.lay_out(ctx.terrain, ctx.terrain.scrap_lines(stage), ctx.flow.stage_def()["scrap_density"], ctx.rng)
 	scrap.lay_trail(ctx.terrain, ctx.terrain.scrap_trail(stage))
+	scrap.note_laid(_kept(LAID, []))
+	scrap.lay_again(_kept(LYING, []))
 	scrap.set_deferred_sync(true)
 	fabricators.lay_out(ctx.terrain, stage, _class_id(), ctx.rng, ctx.run.parts)
+	fabricators.stand_sold(_kept(RINGS))
+	_loot_as_left(_kept(LOOT))
 	recompute(true)
+
+
+func _kept(id: String, fallback: Variant = null) -> Variant:
+	return ctx.given.kept(id, fallback) if ctx.get("given") != null else fallback
+
+
+# The luck of the park's drops goes on where it stood: leaving never draws again. A stream's state needs all 64 bits,
+# more than a JSON number holds.
+func _loot_now() -> Dictionary:
+	return {"vaults": _vaults_paid, "overtimes": _overtimes_paid, "dry": dropper.dry,
+		"streams": [loot_rng, panel_rng, scrap_rng, chain_rng].map(func(rng): return str(rng.state)),
+		"caches": _caches_before() if _caches_pending else scrap.caches().map(func(cache): return ParkGiven.spot(cache["foot"]))}
+
+
+# The caches that waited when the run was closed, or null when all of them are still to come.
+func _caches_before() -> Variant:
+	var loot: Variant = _kept(LOOT)
+	return loot.get("caches") if loot is Dictionary else null
+
+
+func _loot_as_left(left: Variant) -> void:
+	if not left is Dictionary:
+		return
+	_vaults_paid = int(left.get("vaults", 0))
+	_overtimes_paid = int(left.get("overtimes", 0))
+	dropper.dry = int(left.get("dry", 0))
+	var streams: Variant = left.get("streams")
+	if streams is Array and streams.size() == 4 and streams.all(func(state): return state is String and state.is_valid_int()):
+		var i := 0
+		for rng in [loot_rng, panel_rng, scrap_rng, chain_rng]:
+			rng.state = String(streams[i]).to_int()
+			i += 1
 
 
 func _on_stage_content_cleared(reason: String) -> void:
@@ -1553,10 +1608,14 @@ func _place_rib_caches() -> void:
 			return
 		spots.append(at if ground == null else ground)
 	_caches_pending = false
+	var waiting: Variant = _caches_before()
 	for at in spots:
-		scrap.drop_panel(at, Panels.draw(rng, _class_id()), false, true)
+		var panel := Panels.draw(rng, _class_id())
+		if not waiting is Array or waiting.any(func(foot): return ParkGiven.at_spot(foot, Vector3.INF).distance_to(at) < CACHE_SAME_M):
+			scrap.drop_panel(at, panel, false, true)
 
 
+const CACHE_SAME_M := 1.0
 const CACHE_RAY_UP := 2.0
 const CACHE_RAY_DOWN := 1.0
 const CACHE_WAIT_TICKS := 30
@@ -1640,9 +1699,11 @@ func _active_row(id: String) -> Dictionary:
 
 
 func _on_flow_changed(state: String) -> void:
-	if state != "gates" or gates.is_open():
+	if state != "gates" or gates.is_open() or gate_taken():
 		return
 	var stage: int = ctx.flow.stage()
+	if _open_same_gates(stage):
+		return
 	var rarities: Array = called_shot.gate_rarities()
 	var call_met: bool = called_shot.high_impact_met()
 	var gate_rng := _offer_rng("gates")
@@ -1686,6 +1747,28 @@ func _on_flow_changed(state: String) -> void:
 			ctx.events.quick_break.emit(stage, clock.fight_seconds(), offer["at"])
 
 
+# The cards that hung there when the run was closed.
+func _open_same_gates(stage: int) -> bool:
+	var before: Variant = ctx.given.kept(GATE_CARDS) if ctx.get("given") != null else null
+	if not before is Array or before.is_empty() or not before.all(func(id): return id is String and _is_offer(id)):
+		return false
+	var offers: Array = gates.open(before.duplicate(), ctx.player.ball_position(), _heading(), ctx.run.parts)
+	gates.visible = ctx.flow.presenting_gates()
+	if gates.visible:
+		_open_dear_ring(offers, stage)
+		ctx.events.reward_offered.emit(offers)
+	return true
+
+
+static func _is_offer(id: String) -> bool:
+	return ActiveOffers.is_offer(id) or Consumables.is_offer(id) or Parts.def(id) != null
+
+
+# Whether the park's card has been taken already.
+func gate_taken() -> bool:
+	return ctx.get("given") != null and ctx.given.taken(GATE_CARDS)
+
+
 func _offer_rng(source: String) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([ctx.rng.seed, ctx.flow.run_key(), ctx.flow.stage(), source])
@@ -1693,6 +1776,8 @@ func _offer_rng(source: String) -> RandomNumberGenerator:
 
 
 func _on_gate_chosen(part_id: String) -> void:
+	if ctx.get("given") != null:
+		ctx.given.take(GATE_CARDS)
 	if ActiveOffers.is_offer(part_id):
 		var rack = active_rack()
 		if rack != null and not scrapless():
@@ -1992,16 +2077,19 @@ func _step_fabricators(ball: Vector3, delta: float) -> void:
 		if kind == Fabricators.KIND_REPAIR:
 			if ctx.run.hp < ctx.run.max_hp - 0.01 and ctx.run.spend_cogs(cost):
 				fabricators.sold(fab)
+				ctx.events.world_fact.emit("forge_sold", fab["at"])
 				ctx.run.heal(ctx.run.max_hp * RingRows.REPAIR_SHARE)
 		elif kind == Fabricators.KIND_DEAR:
 			var part_id := String(fab.get("part_id", ""))
 			if part_id != "" and ctx.run.spend_cogs(cost):
 				fabricators.sold(fab)
+				ctx.events.world_fact.emit("forge_sold", fab["at"])
 				ctx.run.add_part(part_id, "dear_ring")
 		else:
 			var part_id: String = fab["part_id"]
 			if ctx.run.spend_cogs(cost):
 				fabricators.sold(fab)
+				ctx.events.world_fact.emit("forge_sold", fab["at"])
 				ctx.run.add_part(part_id, "fabricator")
 
 

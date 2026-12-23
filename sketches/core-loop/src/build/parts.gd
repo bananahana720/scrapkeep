@@ -1024,8 +1024,8 @@ const BURDEN_SCRAP_LOSS := 0.05
 const BURDEN_MAGNET_LOSS := 0.10
 const HOTWIRED := {
 	"riveted_shell": {"name": "Riveted Shell", "tags": ["mass"], "maker": "fleet_surplus", "needs_armor": true, "recycle_commons": 2,
-		"label": "{armor} armour. Air steering \u2212{steer}%.",
-		"upside": {"icon": "cat_defense", "words": "{armor_x}x armour"},
+		"label": "Armour takes {armor} of a hit, not {armor_bare}. Air steering \u2212{steer}%.",
+		"upside": {"icon": "cat_defense", "words": "Armour takes {armor}"},
 		"downside": {"icon": "cat_mobility", "words": "Air steering \u2212{steer}%"}},
 	"spark_tread": {"name": "Spark Tread", "tags": ["kinetic", "arc"], "maker": "spillway_works", "needs_armor": true, "recycle_commons": 3,
 		"label": "Big signature hits. {wear} rolling wear.",
