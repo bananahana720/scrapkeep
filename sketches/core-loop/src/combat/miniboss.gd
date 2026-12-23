@@ -3,6 +3,7 @@ extends "res://src/combat/enemy.gd"
 const SimClock := preload("res://src/core/sim_clock.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
+const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -332,7 +333,14 @@ func _enter(next: int) -> void:
 		_discharge.burst(CoreDischarge.Beat.IDLE)
 
 
+func break_attack() -> void:
+	if state in [State.SLAM_CROUCH, State.SLAM_LEAP, State.CHARGE_BRACE, State.CHARGE, State.CUE]:
+		_open_weak_window()
+
+
 func _begin_attack(to_ball: Vector3) -> void:
+	if OnTheHook.holds(self):
+		return
 	attacks += 1
 	if _next_attack == 0:
 		# It lands as the ring fills, at the end of the crouch and the leap, on ground it can reach.

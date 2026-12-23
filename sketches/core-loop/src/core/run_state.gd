@@ -1476,6 +1476,70 @@ func to_cleared_doc(tree, launch_velocity: Vector3) -> Dictionary:
 	return doc
 
 
+# What a run holds in the middle of a park and no entrance document carries.
+const PARK_ONLY := {"stage_time": "num", "tier_closed": "bool", "companion_salvage": "dict", "consumable_state": "dict", "loop_tally": "dict"}
+
+
+# The run as it stands inside a park: today's values in the form of an entrance document, and what only a park knows.
+func to_now_doc(tree) -> Dictionary:
+	var was := cleared
+	var doc := to_cleared_doc(tree, Vector3.ZERO)
+	cleared = was
+	return {"run": doc.duplicate(true), "park": {
+		"stage_time": stage_time, "tier_closed": _tier_closed, "companion_salvage": companion_salvage.duplicate(true),
+		"consumable_state": consumable_state.duplicate(true), "loop_tally": loop_tally.duplicate(),
+	}}
+
+
+static func validate_now_doc(doc) -> String:
+	if not doc is Dictionary or not doc.get("run") is Dictionary or not doc.get("park") is Dictionary:
+		return "not a run inside a park"
+	for key in PARK_ONLY:
+		if not _entrance_kind_ok(doc.park.get(key), PARK_ONLY[key]):
+			return "wrong type for %s (expected %s)" % [key, PARK_ONLY[key]]
+	if float(doc.park.stage_time) < 0.0:
+		return "stage_time is negative"
+	return validate_entrance_doc(doc.run)
+
+
+# Puts the run back as it stood inside the park it has just entered. What a retry returns to stays the entrance.
+func take_up_now(doc: Dictionary) -> bool:
+	if validate_now_doc(doc) != "" or String(doc.run.run_id) != run_id or int(doc.run.stage) != stage:
+		return false
+	var entrance := _snapshot
+	var starts := _stage_starts
+	var spent := death_save_spent
+	var tries := retries_spent
+	var ran := run_time
+	var totals := tallies()
+	var met := _seen_wardens
+	from_entrance_doc(doc.run)
+	_snapshot = entrance
+	_stage_starts = starts
+	cleared = false
+	landed = false
+	death_save_spent = death_save_spent or spent
+	merge_retries_spent(tries)
+	_seen_wardens.merge(met)
+	run_time = maxf(run_time, ran)
+	reconcile_tallies(totals)
+	stage_time = float(doc.park.stage_time)
+	_tier_closed = bool(doc.park.tier_closed)
+	companion_salvage = _whole_numbers(doc.park.companion_salvage)
+	consumable_state = _whole_numbers(doc.park.consumable_state)
+	loop_tally = _whole_numbers(doc.park.loop_tally)
+	return true
+
+
+# JSON hands every number back as a float.
+static func _whole_numbers(from: Dictionary) -> Dictionary:
+	var out := from.duplicate(true)
+	for key in out:
+		if out[key] is float and out[key] == floorf(out[key]) and not String(key).ends_with("_left"):
+			out[key] = int(out[key])
+	return out
+
+
 static func _entrance_kind_ok(value, kind: String) -> bool:
 	var t := typeof(value)
 	var is_num := t == TYPE_INT or t == TYPE_FLOAT

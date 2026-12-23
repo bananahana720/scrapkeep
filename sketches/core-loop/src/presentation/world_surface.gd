@@ -30,7 +30,7 @@ const PARKS := {
 		"stack": "world_three", "beds": Vector4(14, 0, 1, 2), "floor": HIGHDRAFT,
 		"rock_shader": "res://assets/park/highdraft_wall.gdshader", "tops": GRANITE_TOPS,
 		# Yards where people worked, laid with dry stone.
-		"paved": ["loom_yard", "loom_net_pad", "loom_bench", "mooring_pad", "quay_winch_pad", "kite_winch_pad", "lookout_shoulder", "rope_field"],
+		"paved": ["loom_yard", "loom_net_pad", "loom_bench", "mooring_pad", "quay_winch_pad", "kite_winch_pad", "lookout_shoulder"],
 	},
 	"park_crown": {
 		"stack": "world_three", "beds": Vector4(10, 0, 1, 2), "floor": HIGHDRAFT,
@@ -41,6 +41,9 @@ const PARKS := {
 	"hole": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY, "deposits": false},
 }
 const DEPOSIT_SIDE := 801
+const WORKS_SIDE := 1024
+const WORKS_LAYERS := 2
+const WORKS_HEADER := 8
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const STACK := "res://assets/textures/surfaces/%s_%s.webp"
 
@@ -53,6 +56,8 @@ var _nr: TextureLayered
 var _bedding: Texture2D
 var _deposits: Texture2D
 var _lava: Texture2D
+var _works: TextureLayered
+var _works_rect := Vector4.ZERO
 var _tops: Texture2D
 var _cover: Texture2D
 
@@ -142,6 +147,17 @@ static func is_granite(id: String) -> bool:
 	return PARKS.get(id, {}).has("tops")
 
 
+# Single-draw granite + north-side moss + mast + iron eye + cream hook band for Islands anchor cairns.
+static func cairn_granite() -> ShaderMaterial:
+	var slot := "anchor_cairn_granite"
+	if not _model_materials.has(slot):
+		var material := ShaderMaterial.new()
+		material.resource_name = slot
+		material.shader = load("res://assets/shaders/anchor_cairn.gdshader")
+		_model_materials[slot] = material
+	return _model_materials[slot]
+
+
 static func rock_material(id: String) -> ShaderMaterial:
 	var row: Dictionary = PARKS.get(id, {})
 	if not row.has("rock_shader"):
@@ -166,6 +182,7 @@ func load_park(id: String, rows: Array) -> void:
 	_deposits = _read_deposits(id) if _row.get("deposits", true) else null
 	if _row.has("column_m"):
 		_lava = _lava_field(rows)
+	_read_works("res://assets/park/%s/works.bin" % id)
 	if _row.has("tops"):
 		_tops = load(_row.tops)
 		_cover = _cover_map(rows, _row)
@@ -230,6 +247,27 @@ static func _read_deposits(id: String) -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
+# Ruts, spill, brine and bench lips, see tools/park_works.gd.
+# A park that was never dug has no such map.
+func _read_works(path: String) -> void:
+	if not FileAccess.file_exists(path):
+		return
+	var bytes := WORKS_SIDE * WORKS_SIDE * 4
+	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	if file == null or file.get_length() != WORKS_HEADER + bytes * WORKS_LAYERS:
+		push_error("Invalid park works map %s" % path)
+		return
+	_works_rect = Vector4(file.get_float(), file.get_float(), WORKS_SIDE, WORKS_SIDE)
+	var layers: Array[Image] = []
+	for i in WORKS_LAYERS:
+		var image := Image.create_from_data(WORKS_SIDE, WORKS_SIDE, false, Image.FORMAT_RGBA8, file.get_buffer(bytes))
+		image.generate_mipmaps()
+		layers.append(image)
+	var works := Texture2DArray.new()
+	works.create_from_images(layers)
+	_works = works
+
+
 # Five centimetres per texel keeps thin dark joints visible up close.
 # Row one records bed identity and distance below the last hard lip.
 # Walk down twice to carry over ledges from the previous period.
@@ -268,6 +306,8 @@ func activate() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_nr", _nr)
 	RenderingServer.global_shader_parameter_set(&"world_deposits", _deposits)
 	RenderingServer.global_shader_parameter_set(&"world_lava", _lava)
+	RenderingServer.global_shader_parameter_set(&"world_works", _works)
+	RenderingServer.global_shader_parameter_set(&"world_works_rect", _works_rect if _works != null else Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_tops", _tops)
 	RenderingServer.global_shader_parameter_set(&"world_cover", _cover)
 	RenderingServer.global_shader_parameter_set(&"world_bedding", _bedding)
@@ -300,6 +340,8 @@ static func reset() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_floor_layers", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_deposits", null)
 	RenderingServer.global_shader_parameter_set(&"world_lava", null)
+	RenderingServer.global_shader_parameter_set(&"world_works", null)
+	RenderingServer.global_shader_parameter_set(&"world_works_rect", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"world_tops", null)
 	RenderingServer.global_shader_parameter_set(&"world_cover", null)
 	RenderingServer.global_shader_parameter_set(&"world_bedding", null)

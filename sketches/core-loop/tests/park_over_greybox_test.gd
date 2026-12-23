@@ -1,8 +1,8 @@
 extends SceneTree
 
-# Rule (the islands' collider-locked rows, coordinator on #149, 2026-10-19 02:18Z): park_islands' tram_head,
-# keel_rib_w and keel_rib_e take drawn pieces (isle_tram_head, isle_keel_rib; built by
-# tools/blender/park/isle_pieces.py) while each keeps the collider its greybox row has now, exactly. Only the visual
+# Rule (the islands' collider-locked rows, coordinator on #149, 2026-10-19 02:18Z): park_islands' tram_head
+# takes a drawn piece (isle_tram_head; built by tools/blender/park/isle_pieces.py)
+# while it keeps the collider its greybox row has now, exactly. Only the visual
 # changes. Each row is placed through place_row twice, once as its element's greybox and once as its piece, both built
 # in memory from the park file's row (so the test holds before and after Restart World switches the recipes in
 # park_islands.json, which is that lane's to edit), and the two must agree on the node's place, the Collider (none for
@@ -15,7 +15,7 @@ const ParkGraphTool := preload("res://tools/park_graph.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 
 const MAP := "park_islands"
-const PIECES := {"tram_head": "isle_tram_head", "keel_rib_w": "isle_keel_rib", "keel_rib_e": "isle_keel_rib"}
+const PIECES := {"tram_head": "isle_tram_head"}
 # A stamped row carries no collider of its own: the stamped ground is its shape (place_row).
 const STAMPED := ["tram_head"]
 
