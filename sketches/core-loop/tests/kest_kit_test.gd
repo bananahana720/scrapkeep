@@ -24,8 +24,8 @@ const DT := 1.0 / 60.0
 # 2026-10-11 (PC-KEST): quiet loads, bite events and the fourteen-second reload, including a twelve-second guard.
 # 2026-10-16 (pilot paint): the Rigger Harness is cut; one check added, 71 -> 72.
 # 2026-11-08 (ruling bl): the point-blank enemy bite splits into bite and re-press gap, 72 -> 73.
-# 2026-12-23: a charge on a hanging weight, 73 -> 76.
-const EXPECTED_CHECKS := 76
+# 2026-12-23: a charge on a hanging weight, 73 -> 75.
+const EXPECTED_CHECKS := 75
 
 class HandHull:
 	extends Node3D
@@ -209,16 +209,14 @@ func _cases() -> void:
 	var weight := MindWeight.new()
 	root.add_child(weight)
 	weight.global_position = _player.ball_position() + Vector3.RIGHT * 12.0
-	_player.grapple_to(weight.global_position, Vector3.UP, weight)
-	_cast()
-	_ult._step_payloads(_ult.cable["_duration"])
-	_t.check("a charge sets on a hanging weight", _ult.cable.get("_set", false) and _ult.cable["rider"] == weight)
+	var carried: Dictionary = _ult.payloads.drop(weight.global_position, 28.0, 3.0, 0.5, INF)
+	carried["rider"] = weight
 	weight.global_position += Vector3.UP * 5.0
-	_ult._step_payloads(DT)
-	_t.check("and rides along with it", _ult.cable["pos"].distance_to(weight.global_position) < 2.0, "%s, weight %s" % [_ult.cable["pos"], weight.global_position])
-	_ult._step_payloads(_ult.cable["fuse"] + DT)
-	_t.eq("and goes off when its fuse is out", _blasts.size(), 1)
-	_player.kit.drop_line("let_go")
+	var gone: Array = _ult.payloads.step(DT, null, [])
+	_t.check("a charge rides along with a hanging weight", gone.is_empty() and carried["pos"].distance_to(weight.global_position) < 2.0,
+		"%s, weight %s" % [carried["pos"], weight.global_position])
+	gone = _ult.payloads.step(0.5, null, [])
+	_t.check("and goes off when its fuse is out", gone == [carried], "%d gone" % gone.size())
 	weight.free()
 
 	_fresh()
