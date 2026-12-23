@@ -9,12 +9,11 @@ const CraftTurns := preload("res://src/core/craft_turns.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
-const KitArt := preload("res://src/ui/kit_art.gd")
 const TurnMoves := preload("res://src/combat/turn_moves.gd")
 const T := preload("res://tests/support/t.gd")
 
 # smoke: timeout=300s
-# The keys of a craft turn, on its card and beside the ball (turn_moves.gd, first_steps.gd):
+# The keys of a craft turn, beside the ball (turn_moves.gd, first_steps.gd):
 #   - they are the player's own, a pad's when a pad was used last, two of them in the order they are pressed;
 #   - they stand there only while the move would do something, six seconds at most, and never again once it was done;
 #   - a Warden, another card and a thing to open in front of the ball come first;
@@ -85,23 +84,23 @@ func _run() -> void:
 func _cards() -> void:
 	for id in TurnMoves.HELPED:
 		var press: Array = CraftTurns.press(id)
-		_t.check("%s names its keys on the card" % id, not press.is_empty() and KitArt.press_keys(id).size() == press.size(), str(press))
+		_t.check("%s names keys there are pictures for" % id, not press.is_empty() and Glyphs.of_press(press).size() == press.size(), str(press))
 	for class_id in CraftTurns.ROWS:
 		for row in CraftTurns.ROWS[class_id]:
 			for side in row["pair"]:
 				_t.check("%s asks only for keys there are" % side["id"], side.get("press", []).all(func(name):
 					return Bindings.VERBS.has(name) or InputMap.has_action(name)), str(side.get("press", [])))
-	_t.eq("two keys, in order", KitArt.press_keys("turn_l_tag"), ["key_2", "key_lmb"])
-	_t.eq("no key on a plain upgrade", KitArt.press_keys("s_cannonball"), [])
+	_t.eq("two keys, in order", Glyphs.of_press(CraftTurns.press("turn_l_tag")), ["key_2", "key_lmb"])
+	_t.eq("no key on a plain upgrade", Glyphs.of_press(CraftTurns.press("s_cannonball")), [])
 	Glyphs.device = "pad"
-	_t.eq("on a pad its own", KitArt.press_keys("turn_l_tag"), ["pad_du", "pad_rt"])
+	_t.eq("on a pad its own", Glyphs.of_press(CraftTurns.press("turn_l_tag")), ["pad_du", "pad_rt"])
 	Glyphs.device = "kbm"
 	var usual := InputMap.action_get_events("cl_interact")
 	InputMap.action_erase_events("cl_interact")
 	var other := InputEventKey.new()
 	other.physical_keycode = KEY_H
 	InputMap.action_add_event("cl_interact", other)
-	_t.eq("a key the player moved", KitArt.press_keys("turn_s_pass"), ["key_h"])
+	_t.eq("a key the player moved", Glyphs.of_press(CraftTurns.press("turn_s_pass")), ["key_h"])
 	InputMap.action_erase_events("cl_interact")
 	for event in usual:
 		InputMap.action_add_event("cl_interact", event)

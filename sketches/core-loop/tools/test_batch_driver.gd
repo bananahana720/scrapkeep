@@ -45,6 +45,7 @@ const Projectile := preload("res://src/combat/projectile.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const IconShapes := preload("res://src/core/icon_shapes.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
+const Keycap := preload("res://src/ui/keycap.gd")
 const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -376,6 +377,7 @@ func _reset() -> void:
 	ControlsDiagram.CONTROLS = ControlsDiagram.controls()
 	_clear_dir("user://test-%d" % OS.get_process_id())
 	Glyphs.device = "kbm"
+	Keycap.witness = Callable()
 	SettingsPages.last_page = 0
 	StageLocks.active = true
 	EnemyMotion.headless_idle = false

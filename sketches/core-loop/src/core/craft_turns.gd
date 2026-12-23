@@ -3,6 +3,9 @@ extends RefCounted
 # How far the hook chain counts with no turn taken, with one, and so on.
 const CHAIN_CAPS := [6, 9, 12, 16, 24]
 
+# Which tool a press belongs to. The key to open and use things belongs to none.
+const TOOL_OF := {"fire": "weapon", "boost": "movement", "cl_bay_2": "special", "haul": "smash", "harpoon": "line"}
+
 # A pilot's craft turns once when a world falls. A turn is a pair, both sides change what the
 # buttons do, and both sides cost something. A pilot without rows here keeps the plain upgrades.
 # "dead" names the upgrades a side makes useless; the tree stops offering those.
@@ -143,6 +146,15 @@ static func press(id: String, table: Dictionary = ROWS) -> Array:
 		if not side.is_empty():
 			return side.get("press", [])
 	return []
+
+
+# The tool in the display whose key starts the move, else the one the turn is fitted to. "" is no turn.
+static func tool(id: String, table: Dictionary = ROWS) -> String:
+	for class_id in table:
+		var side := node(class_id, id, table)
+		if not side.is_empty():
+			return TOOL_OF.get(side.get("press", [""])[0], side["key"])
+	return ""
 
 
 static func dead(class_id: String, taken: Array, table: Dictionary = ROWS) -> Array:
