@@ -3,10 +3,12 @@ extends SceneTree
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const FoeShapes := preload("res://src/ui/foe_shapes.gd")
 const WardenDam := preload("res://src/combat/warden_dam.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 
 # In a fight there is no goal lamp: the way to go is the machine. While it is in the picture nothing
 # points at it. Once it has left the picture its own head stands at the edge, and stays until the
-# machine is well back inside. A fight may hand over one place, "where now", and marks it.
+# machine is well back inside. A fight may hand over one place, "where now", and marks it. While it does,
+# the edge leads there as well, under a wave, and the machine's head means only the machine.
 # Near the Warden nothing else is offered either, nor a side place far behind the ball.
 
 const SIZE := Vector2(1280.0, 720.0)
@@ -24,8 +26,14 @@ class Guided:
 	extends Node3D
 	var place = null
 
+	# Null in a fight without water.
+	var runs = false
+
 	func where_now():
 		return place
+
+	func where_open():
+		return runs
 
 
 class Rigged:
@@ -102,10 +110,26 @@ func _run() -> void:
 	var over := _cam.unproject_position(warden.place + Vector3.UP * EdgeMarkers.WHERE_LIFT_M)
 	_t.check("the place is marked where it is, and nothing in a fight is a lamp", shown.filter(func(m): return m.has("box") and m.box.has_point(over)).size() == 1
 		and not _lamps(shown), "%s, place at %s" % [shown, over])
+	_t.check("and the machine beside the picture does not call away from it", not shown.any(func(m): return m.has("head")), str(shown))
 
 	warden.place = Vector3(60.0, 0.0, 0.0)
 	shown = _shown(warden)
-	_t.check("a place out of the picture gets no mark, only the machine does", shown.size() == 1 and shown[0].get("head", "") == "reactor" and shown[0].dir.x < 0.0, str(shown))
+	_t.check("a place out of the picture has a wave at the edge toward it", shown.size() == 1 and shown[0].get("head", "") == EdgeMarkers.WAVE and shown[0].dir.x > 0.0, str(shown))
+	warden.runs = null
+	shown = _shown(warden)
+	_t.check("in a fight without water the machine's own head stays, and no wave", shown.size() == 1 and shown[0].get("head", "") == "reactor", str(shown))
+	warden.runs = false
+	warden.place = null
+	shown = _shown(warden)
+	_t.check("with no place named the head leads to the machine", shown.size() == 1 and shown[0].get("head", "") == "reactor" and shown[0].dir.x < 0.0, str(shown))
+	warden.place = _cam.project_position(Vector2(SIZE.x - EdgeMarkers.EDGE_HIDE_INSET * 0.5, SIZE.y * 0.5), 40.0) - Vector3.UP * EdgeMarkers.WHERE_LIFT_M
+	_t.check("a place just inside the border has no wave", not _shown(warden).any(func(m): return m.has("head")))
+	var rim_place: Vector3 = warden.place
+	warden.place = Vector3(60.0, 0.0, 0.0)
+	_shown(warden)
+	warden.place = rim_place
+	_t.check("but a wave that is there stays", _shown(warden).any(func(m): return m.get("head", "") == EdgeMarkers.WAVE))
+	await _calls(warden)
 
 	warden.place = null
 	var plain := Plain.new()
@@ -143,6 +167,33 @@ func _run() -> void:
 	_offers(plain)
 	_marks.free()
 	quit(_t.verdict())
+
+
+# Water that starts to run out of the picture swells its sign once. In the picture it needs no call.
+func _calls(warden) -> void:
+	var clock := [SimClock.ticks, SimClock.movie_input]
+	SimClock.ticks = true
+	SimClock.movie_input = true
+	for place in [Vector3(60.0, 0.0, 0.0), Vector3(6.0, 0.0, -20.0)]:
+		warden.place = place
+		warden.runs = false
+		_shown(warden)
+		warden.runs = true
+		var sizes := []
+		for pause in 24:
+			sizes.append_array(_shown(warden).filter(func(m): return m.has("head")).map(func(m): return m.swell))
+			for i in 2:
+				await physics_frame
+		if place.x > 50.0:
+			var top: float = sizes.max()
+			var peak := sizes.find(top)
+			_t.check("water that starts beside the picture swells its sign once", top > 1.35 and sizes[-1] == 1.0
+				and range(1, sizes.size()).all(func(i): return sizes[i] >= sizes[i - 1] if i <= peak else sizes[i] <= sizes[i - 1]), str(sizes))
+		else:
+			_t.eq("water that starts in the picture has no sign at the edge", sizes, [])
+	warden.runs = false
+	SimClock.ticks = clock[0]
+	SimClock.movie_input = clock[1]
 
 
 # While a picture explains it, the machine in plain sight wears its head beside it, off the ball.
@@ -260,8 +311,9 @@ func _aims(guided: Node3D) -> void:
 	_t.check("a place to go to is not a thing to hit", not _shown(guided).any(func(m): return m.get("here", false)))
 
 	var dam := WardenDam.new()
-	_t.eq("the dam's drum cannot be reached before the water falls", dam.plate_targets(Core.new()).size(), 0)
 	dam.count.time = dam.count.COUNT + 0.1
+	_t.eq("the dam's drum cannot be reached from beside the falling water", dam.plate_targets(Core.new()).size(), 0)
+	dam.riding = true
 	_t.check("on the falling water the drum is the thing to hit", dam.sheet_live()
 		and dam.plate_targets(Core.new()).map(func(t): return t.at) == [Vector3(1.0, 2.0, 3.0)])
 	var broken := Core.new()

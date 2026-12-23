@@ -14,9 +14,23 @@ class Floor extends RefCounted:
 		return x * 0.02
 
 
+class Ball extends RefCounted:
+	func shown_position() -> Vector3:
+		return Vector3(40.0, 1.0, -110.0)
+
+
+class Run extends RefCounted:
+	var player := Ball.new()
+
+
+class Fleet extends RefCounted:
+	var ctx := Run.new()
+
+
 class Winch extends RefCounted:
 	var terrain := Floor.new()
 	var home := Vector3(40.0, 0.0, -30.0)
+	var fleet := Fleet.new()
 
 
 class Driver extends RefCounted:
