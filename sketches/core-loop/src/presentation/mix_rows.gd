@@ -32,7 +32,7 @@ const FIGHT_MIXES := {
 			"reward_offered", "milestone_won", "event_announced", "event_started", "heft_class_changed",
 			"synergy_discovered", "ultimate_peak", "ultimate_landed", "special_drop",
 			"boss_arena_entered", "boss_phase_changed", "boss_defeated"],
-		"kick": {"hz": 300.0, "db": -6.0, "hold_s": 0.07, "back_s": 0.12, "gap_s": 0.2, "slam_from": 0.5, "force_from": 24.0},
+		"kick": {"hz": 300.0, "db": -6.0, "hold_s": 0.07, "back_s": 0.12, "gap_s": 0.2, "slam_from": 0.5, "force_from": 45.0},
 		"rest": {"in_s": 1.0, "out_s": 2.0, "db": -7.0, "low": {"hz": 200.0, "db": 3.0}, "high": {"hz": 3000.0, "db": 4.5},
 			"warn_comp": {"threshold_db": -30.0, "ratio": 1.4, "attack_us": 1000.0, "release_ms": 150.0, "gain_db": 0.0}},
 		"warn": {"hz": 300.0, "db": -6.0},

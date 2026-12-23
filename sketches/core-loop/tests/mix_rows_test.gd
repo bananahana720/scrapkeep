@@ -248,6 +248,14 @@ func _fight_mix() -> void:
 	audio.music_dsp.step_kick(float(kick["back_s"]) * 0.5 + 0.001)
 	_check("and are whole after %.2f s" % (float(kick["hold_s"]) + float(kick["back_s"])), absf(open.call()) < 0.01 and float(kick["hold_s"]) + float(kick["back_s"]) <= 0.2, str(open.call()))
 	_check("the hole lies under the tune", float(kick["hz"]) <= 300.0)
+	var machine := Node3D.new()
+	_game.add_child(machine)
+	for blow: Array in [["ram", 39.0, false], ["ram", 53.0, true], ["rocket", 53.0, false]]:
+		fresh.call("room")
+		audio.music_dsp.step_kick(10.0)
+		_game.ctx.events.enemy_struck.emit(machine, blow[0], blow[1])
+		_check("a %s of %.0f opens the lows: %s" % blow, (open.call() < 0.0) == blow[2], str(open.call()))
+	machine.queue_free()
 	var rest := AudioServer.get_bus_index(MixRows.REST_BUS)
 	var master := AudioServer.get_bus_effect(AudioServer.get_bus_index("Master"), 0) as AudioEffectCompressor
 	var on := func(): return range(AudioServer.get_bus_effect_count(rest)).all(func(i): return AudioServer.is_bus_effect_enabled(rest, i))
