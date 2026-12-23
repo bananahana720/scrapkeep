@@ -364,14 +364,15 @@ func over(at: Vector3) -> int:
 	return sector(at) if current_floor() > 0 and at.length() > 2.0 and at.distance_to(target(sector(at))) < 4.0 else -1
 
 
-# How fast a roll has to be there to count, 0 where no roll can.
+# How fast a roll has to be there to count. 0: there is nothing to do there. INF: only a slam counts,
+# as on a cracked leaf of the first floor, so a roll of any speed is told no.
 func asks_speed(i: int) -> float:
 	if opening >= 0 or not _wanted(i) or last_struck == i:
 		return 0.0
-	if ready(i):
-		return OPEN_SPEED if current_floor() > 1 else 0.0
 	if current_floor() == 1 and leaves[i] != WHOLE:
-		return 0.0
+		return INF
+	if ready(i):
+		return OPEN_SPEED
 	return 8.0 if leaves[i] == PATCH and not patch_holds else RAM_SPEED
 
 

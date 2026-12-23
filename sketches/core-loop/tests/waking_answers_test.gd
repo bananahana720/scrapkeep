@@ -31,7 +31,7 @@ func _run() -> void:
 	await _slow_rolls()
 	await _help()
 	await _found()
-	t.check("every check was reached", t.checks == 24, "%d of 24" % t.checks)
+	t.check("every check was reached", t.checks == 25, "%d of 25" % t.checks)
 	game.free()
 	quit(t.verdict())
 
@@ -191,6 +191,17 @@ func _slow_rolls() -> void:
 		heard.append([cues.count("clank"), cues.count("armor_crack")])
 	t.check("a roll too slow for a blow is answered, once in a while, and is no blow", heard[0] == [1, 0] and heard[1] == [0, 0], str(heard))
 	t.check("a fast one cracks and does not knock", heard[2] == [0, 1], str(heard))
+	# On the first floor a cracked leaf wants a slam. There a roll is told no at any speed.
+	await _fresh(1)
+	await _ticks(10)
+	f.next_attack = f.age + 60.0
+	f.strike(Floors.spoke(1) * Floors.RING, true, 0.0)
+	f.last_struck = -1
+	var before: int = audio.cue_log_total
+	var over := Floors.spoke(1) * Floors.RING
+	await _roll_over(over, Vector3.UP.cross(over.normalized()) * 18.0)
+	var told: int = audio.cues_since(before).filter(func(cue): return cue[1] == "clank").size()
+	t.check("a roll over a cracked leaf of the first floor is not met with silence", told == 1 and f.leaves[1] == Floors.CRACK, "%d knocks" % told)
 
 
 func _roll_over(leaf: Vector3, travel: Vector3) -> void:

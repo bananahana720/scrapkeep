@@ -25,6 +25,14 @@ var _began := 0.0
 var _damage := {}
 var _entered := false
 var _report: Array = []
+# For the FIGHT line: one for each fight, with the seconds in all and on each floor, the lowest health, the
+# leaves mended and slabs dropped on floor two, the slabs on the ramp, the ticks the ball spent inside the
+# machine's picture on each floor, and what hurt it. It asks nothing that the fight's first version did not
+# have, so this file can be laid into an older state for the other side of a table.
+var _low := 1.0
+var _mends := 0
+var _slabs := {}
+var _inside := {}
 
 
 func _initialize() -> void:
@@ -65,6 +73,10 @@ func _next() -> void:
 	_began = 0.0
 	_damage = {}
 	_entered = false
+	_low = 1.0
+	_mends = 0
+	_slabs = {}
+	_inside = {}
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -87,6 +99,9 @@ func _physics_process(delta: float) -> bool:
 		_game.events.player_hit.connect(func(amount: float, source: String):
 			if _entered:
 				_damage[source] = snappedf(float(_damage.get(source, 0.0)) + amount, 0.1))
+		_game.events.boss_attack_telegraphed.connect(func(id: String, _s: float):
+			if _entered and id == "waking_fall":
+				_slabs[_game.ctx.boss.phase] = _slabs.get(_game.ctx.boss.phase, 0) + 1)
 		return false
 	_seconds += delta
 	if flow.state_name() in ["stage", "beacon"] and is_instance_valid(flow.warden):
@@ -97,13 +112,28 @@ func _physics_process(delta: float) -> bool:
 		if not _entered:
 			_entered = true
 		_boss_seconds += delta
+		_note_fight(_game.ctx.boss)
 	var over: bool = _driver.tick(delta)
 	if flow.state_name() == "victory" or over or _seconds >= BUDGET:
 		var label := "%s class %d" % [policy, _runs[_run][1]]
 		_phases.append(_boss_seconds - _began)
+		print("FIGHT %s:%d:%d %s total %.0f floors %s low %.0f%% mends %d slabs %s inside %s hurt %s" % [policy, _runs[_run][1], _runs[_run][2],
+			flow.state_name(), _boss_seconds, _phases.map(func(s): return roundi(s)), _low * 100.0, _mends, _slabs, _inside, _damage])
 		_report.append({"run": label, "state": flow.state_name(), "boss_s": _boss_seconds,
 			"phases": _phases.duplicate(), "damage": _damage})
 		_t.check("%s wins" % label, _entered and flow.state_name() == "victory", str(_report.back()))
 		_t.check("%s plays four phases under 50 s each" % label, _phases.size() == 4 and _phases.min() > 0 and _phases.max() < 50.0, str(_phases))
 		_next()
 	return false
+
+
+func _note_fight(boss) -> void:
+	if boss == null or boss.get("floors") == null or not boss.active():
+		return
+	_low = minf(_low, _game.run.hp / _game.run.max_hp)
+	if boss.phase == 2:
+		_mends = maxi(_mends, boss.floors.repaired)
+	var face: Vector3 = boss.machine_at() if boss.has_method("machine_at") else boss.whereabouts()
+	if _game.player.shown_position().distance_to(face) < 5.4:
+		var where := "end" if boss.seating() > 0.0 else str(boss.phase)
+		_inside[where] = _inside.get(where, 0) + 1
